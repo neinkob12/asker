@@ -1,7 +1,8 @@
 # Köln Tycoon 3D (Arbeitstitel) – Konzept
 
-Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session). Es gibt noch kein Spiel, nur das
-Stil-Labor (Abschnitt „Design-Phase“). Dieses Dokument ist die Referenz für den 3D-Ableger. Das 2D-Spiel bleibt, wie es
+Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor. Es gibt noch
+kein Spiel, nur das Labor (Abschnitt „Ergebnis des Stil-Labors“ mit den Entscheidungen, die jetzt anstehen). Dieses
+Dokument ist die Referenz für den 3D-Ableger. Das 2D-Spiel bleibt, wie es
 ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine Entscheidung ändert, ändert sie hier.
 
 ## Die Idee
@@ -36,7 +37,7 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 | Aufstieg | Läufer, die man sieht: Sie stehen wirklich an den Spots, man bringt Ware vorbei und holt Geld ab. Leutnants und mehr später wie im 2D-Spiel. |
 | Zeit | Ein Spieltag dauert 24 Minuten (eine Spielminute pro Sekunde). Schlafen spult vor. Voller Lauf aus Tag, Dämmerung, Nacht und Wetter. |
 | Figuren | Stilisierte Menschen mit normalen Proportionen, kantigen Flächen und einfachen Gesichtern. Frisur, Bart, Jacke und Kette kommen aus dem Look-System, damit Peter oder Toni aussehen wie auf ihrem Porträt. |
-| Modelle und Bewegungen | Noch offen: Im Stil-Labor stehen eine im Code gebaute Figur und eine freie Fertig-Figur nebeneinander, entschieden wird nach Augenschein. |
+| Modelle und Bewegungen | Noch offen: Im Stil-Labor stehen im Code gebaute Figuren und freie Fertig-Figuren nebeneinander, entschieden wird nach Augenschein. Vorschlag nach dem Labor: Figuren aus dem Code (siehe „Ergebnis des Stil-Labors“). |
 | Stimmen | Wichtige Figuren (Lieferanten, Stammkunden, Polizei, Gangs) sprechen mit der vorhandenen Sprachausgabe, dazu Untertitel. Passanten bekommen kurze Sprechblasen. |
 | Straßenleben | Belebt, aber übersichtlich: 20 bis 30 Leute in Sichtweite, fahrende und parkende Autos, die KVB. Nachts weniger. |
 | Look | „Nachtschicht in Low Poly“: düster und stimmungsvoll, nasser Asphalt, Laternen in Bernstein, Neon von Büdchen und Dönerläden, Nebel in der Ferne. Tagsüber grau und gedeckt. |
@@ -138,10 +139,10 @@ Regeln, damit es dabei bleibt:
 
 ## Design-Phase (vor jeder Umsetzung)
 
-Das Design wird am **Stil-Labor** festgelegt ([Auftrag 53](../auftraege/53-3d-stil-labor.md)): eine kleine Ecke am
-Chlodwigplatz aus echten Grundrissen, mit Severinstorburg, Büdchen und ein paar Häusern, bei Nacht, in der Dämmerung
-und am Tag. Dazu zwei Figuren zum Vergleich: eine im Code gebaut, eine aus einem freien Paket. Man kann durchlaufen,
-und es gibt Bilder in `docs/3d/stil/`.
+Das Design wird am **Stil-Labor** festgelegt ([Auftrag 53](../auftraege/53-3d-stil-labor.md), gebaut): eine Ecke am
+Chlodwigplatz aus echten Grundrissen, mit Severinstorburg, Büdchen und den Häusern drumherum, bei Nacht, in der
+Dämmerung und am Tag. Dazu Figuren zum Vergleich: im Code gebaut und aus einem freien Paket. Man kann durchlaufen
+(`npm run dev`, dann `/3d/`), und es gibt Bilder in `docs/3d/stil/`.
 
 Am Stil-Labor wird entschieden:
 
@@ -151,6 +152,95 @@ Am Stil-Labor wird entschieden:
 4. Was man in der Ego-Sicht sieht (Hände, Anzeige).
 
 Erst danach beginnt das Spiel.
+
+## Ergebnis des Stil-Labors (zur Entscheidung)
+
+Das Labor steht (`src/game3d/`, Beschreibung in [`src/game3d/README.md`](../../src/game3d/README.md)). Die Bilder in
+[`docs/3d/stil/`](stil/) sind ohne Grafikkarte gerechnet (`npm run screenshot:3d`); **Bilder pro Sekunde sagen sie nicht**,
+die zeigt das Bedienfeld im Browser auf dem eigenen Rechner. Gemessen sind Draw Calls und Dreiecke: je Ansicht
+150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke, mit Läden, Laternen, Autos und sieben Figuren. Das Budget
+(400 und 1,5 Millionen) bleibt also mehrfach frei.
+
+**Was gebaut ist:** 440 × 440 m Chlodwigplatz aus Overture Maps (798 Häuser, 176 Straßen und Wege, Grün, 104 Bäume),
+Severinstorburg von Hand, ein Büdchen als fester Laden am Platz, Pixel-Texturen aus dem Code (Putz, Klinker, Schaufenster, Rollläden mit Graffiti,
+Schilder in Pixelschrift, 32 erfundene Läden), Nacht, Dämmerung und Tag mit Regen und nassem Boden, sieben Figuren in
+einer Reihe (vier aus dem Code, drei aus dem Paket, stehend und gehend), zwei Passanten auf der Straße, Durchlaufen
+in Ego-Sicht mit Kollision.
+
+### 1. Stimmung und Licht
+
+Vorschlag: **Nacht und Dämmerung sind der Hauptlook**, der Tag bleibt grau und gedeckt. Die Nacht trägt das Bild:
+Laternen in Bernstein, warm erleuchtete Schaufenster, Neon der Spielhalle, Regen, Nebel, ein dunkelvioletter Himmel mit
+Sternen. In der Dämmerung steht die Severinstorburg als Silhouette gegen den Himmel, das ist das stärkste Bild des
+Labors. Am Tag liest man Fassaden, Schilder und Gesichter am besten.
+
+| Bild | |
+| --- | --- |
+| [Platz bei Nacht](stil/01-platz-nacht.jpg), [ohne Regen](stil/02-platz-nacht-trocken.jpg) | Nasser Boden und Regen machen die Nacht dichter; trocken wirkt sie leerer, aber lesbarer. |
+| [Platz in der Dämmerung](stil/03-platz-daemmerung.jpg), [am Tag](stil/04-platz-tag.jpg) | Dieselbe Stelle in drei Stimmungen. |
+| [Torburg bei Nacht](stil/05-torburg-nacht.jpg), [Gasse bei Nacht](stil/06-gasse-nacht.jpg), [Gasse am Tag](stil/07-gasse-tag.jpg) | Die Ecke am Platz und eine Wohnstraße. |
+| [Ring in der Dämmerung](stil/09-ring-daemmerung.jpg), [Überblick Dämmerung](stil/10-ueberblick-daemmerung.jpg), [Überblick Nacht](stil/11-ueberblick-nacht.jpg) | Von oben sieht man, dass die Laternen die Straßen zeichnen. |
+
+Offen: Soll es **immer regnen** (Look) oder nur manchmal (Wetter aus dem 2D-Spiel)? Wie dunkel darf es werden, ohne dass
+man Gesichter nicht mehr liest? Gesichter bei Nacht brauchen vermutlich einen schwachen Ausgleich (Laterne am Treffpunkt
+oder Gesichtslicht).
+
+### 2. Größe der Pixel
+
+[Vergleich](stil/08-pixelgroesse-vergleich.jpg): **16 Pixel pro Meter** wirkt eindeutig als Pixelkunst (grobe Schrift auf
+den Schildern, deutliche Körnung im Asphalt), **32 Pixel pro Meter** ist feiner und wirkt eher wie gewöhnliches Low Poly
+mit etwas Körnung. Draw Calls und Dreiecke sind gleich, nur der Atlas wird größer. Vorschlag: **16 als Standard**, weil
+das der Stil ist, den du gewählt hast, 32 bleibt als Einstellung. (Fensterläden und Graffiti sehen bei den beiden Größen
+verschieden aus, weil der Zufall je Größe anders läuft; das ist kein Unterschied des Stils.)
+
+### 3. Figuren
+
+Bilder: [Reihe am Tag](stil/12-figuren-tag.jpg), [bei Nacht](stil/13-figuren-nacht.jpg),
+[gehend](stil/14-figuren-gehen.jpg), [Seitenansicht Code](stil/15-gang-code.jpg) und
+[Paket](stil/16-gang-paket.jpg), [Nahaufnahme Code | Paket | Code](stil/17-nah-code-paket-code.jpg) sowie
+[Murat](stil/18-nah-murat.jpg), [Jana](stil/19-nah-jana.jpg), [Hein](stil/20-nah-hein.jpg), [Kerim](stil/21-nah-kerim.jpg).
+
+| | Aus dem Code (`people/figure.ts`) | Aus dem Paket (Quaternius, CC0) |
+| --- | --- | --- |
+| Stil | Kantig mit Pixel-Gesicht, passt zur Welt | Glatt und ruhig, wirkt wie aus einem anderen Spiel |
+| Look-System | Alles kommt mit: Frisur, Bart, Brille, Kopfbedeckung, Oberteil, Kette, Narbe, Veilchen, Tattoo, Goldzahn, Ohrringe, Maske, Zigarette mit Glut | Nur Haut, Haar und Oberteil lassen sich umfärben, das Gesicht nicht |
+| Porträt = Figur | Ja, dieselbe Beschreibung wie im Handy | Nein |
+| Bewegung | Von Hand gerechnet (Atmen, Wiegen, Umsehen, Gang mit Knie und Armschwung), wirkt steifer | Fertige Clips (Idle, Walk, Run, Wave …), wirkt natürlicher |
+| Kosten | 1 Draw Call, rund 700 Dreiecke, 11 Knochen | rund 6.200 Dreiecke, 62 Knochen, Material je Figur |
+| Lizenz | eigen | CC0, belegt in `public/game3d/models/LIZENZ.md`; nur Pakete mit klarer Lizenz |
+
+Vorschlag: **auf den Figuren aus dem Code aufbauen.** Nur sie tragen das Look-System, und 20 bis 30 Leute in Sichtweite
+sind damit billig. Die Bewegung ist ihre Schwäche: Gewichtsverlagerung, weichere Schritte und Gesten kommen als
+nächste Runde, die Clips des Pakets dienen als Vorbild. Das Paket bleibt als Reserve für Passanten.
+
+### 4. Hände und Anzeige in der Ego-Sicht
+
+Noch nicht im Labor: Die Ego-Sicht zeigt bisher nur die Welt (Hände nur beim Handeln, Antwort 27). Vorschlag für die
+nächste Runde im Labor: Hände mit Handy, Tütchen und Geld in dem Stil der Figuren, eine ruhige Anzeige (Uhr, Geld,
+Fadenkreuz), das Handy in der Hand.
+
+### Was Daten und Labor gezeigt haben
+
+- **Gebäudehöhen fehlen.** Nur 6 der 798 Häuser haben in Overture eine Höhe, 73 % weder Höhe noch Geschosse. Die Häuser
+  bekommen Geschosse, Stil und Dach fest aus einem Schlüssel (`keyedRandom`), die Torburg und St. Severin sind von
+  Hand. Wer einen bestimmten Block genauer haben will, trägt ihn als Ausnahme ein.
+- **Durchgänge, Plätze und Straßenmöbel fehlen** in den Daten. Das Tor der Severinstorburg ist von Hand; Laternen,
+  Bäume und parkende Autos setzt das Labor nach Regeln. Bänke, Mülltonnen, Fahrräder und Poller fehlen noch und kommen
+  mit der Etappe „Kiez begehbar“.
+- **Namen.** Nur Wahrzeichen (Severinstorburg, St. Severin) behalten ihren Namen aus den Daten, alle Läden, Kneipen
+  und Personen sind erfunden (Regel HEIKEL). Ein Test hält das fest (`world/data/chlodwigplatz.test.ts`).
+- **Licht.** Das Labor kommt mit zwölf echten Lichtern aus: Die nächsten Laternen und Schaufenster bekommen sie (neu
+  verteilt alle 0,2 Sekunden), alles andere leuchtet über die Leucht-Schicht und die Lichtflecken am Boden.
+
+### Entscheidungen, die jetzt anstehen
+
+| Frage | Vorschlag |
+| --- | --- |
+| Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau; Regen oft, aber nicht immer |
+| Pixelgröße | 16 als Standard, 32 als Einstellung |
+| Figuren | Aus dem Code, Bewegung verbessern; Paket nur als Reserve |
+| Nächste Runde im Labor | Hände und Anzeige in der Ego-Sicht, Gesichter bei Nacht, bessere Bewegung |
+| Danach | Fahrplan unten, Schritt 1 „Kiez begehbar“ |
 
 ## Fahrplan (Vorschlag für nach der Design-Phase)
 

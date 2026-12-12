@@ -45,6 +45,21 @@ describe('Ordnerregeln (check-boundaries)', () => {
     expect(checkImport(f('src/map/GameMap.ts'), '../core')).toBeNull();
   });
 
+  it('der 3D-Ableger nutzt nur den Kern, und das 2D-Spiel nichts aus ihm', () => {
+    const file = f('src/game3d/world/props.ts');
+    expect(checkImport(file, '../../core')).toBeNull();
+    expect(checkImport(file, '../../core/rng')).toMatch(/Kern/);
+    expect(checkImport(f('src/game3d/people/figure.test.ts'), '../../core/testing')).toBeNull();
+    expect(checkImport(file, '../../modules/roads')).toMatch(/keine Module/);
+    expect(checkImport(file, '../../ui')).toMatch(/Oberfläche/);
+    expect(checkImport(file, '../../map')).toMatch(/Oberfläche/);
+    expect(checkImport(file, 'three')).toBeNull();
+    expect(checkImport(file, './geo')).toBeNull();
+    expect(checkImport(f('src/modules/spots/index.ts'), '../../game3d/world/geo')).toMatch(/3D-Ableger/);
+    expect(checkImport(f('src/ui/shell/Hud.tsx'), '../../game3d/lab/main')).toMatch(/3D-Ableger/);
+    expect(checkImport(f('src/core/sim.ts'), '../game3d/world/geo')).toMatch(/3D-Ableger/);
+  });
+
   it('findet auch Modul-Erweiterungen und dynamische Importe', () => {
     const src =
       "import a from './a';\nexport { b } from '../b';\ndeclare module '../../core' {}\nconst c = import('./c');";

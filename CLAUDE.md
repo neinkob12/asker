@@ -1,6 +1,7 @@
 # Köln Tycoon – Hinweise für Claude-Sessions
 
 Browserspiel (Vite + TypeScript + Preact + MapLibre). Was das Spiel werden soll: `docs/konzept.md`.
+Daneben entsteht ein 3D-Ableger in Ego-Sicht (eigenes Spiel, gleiche Welt): `docs/3d/konzept.md`, Code `src/game3d/`.
 Ausführliche Architektur mit allen Modulen, APIs, Befehlen und Ereignissen: `docs/architektur.md`.
 Recherche zur echten Gang-Szene (je Stadt 12 Veedel, Vorschläge mit Stufen ECHT/NAH/HEIKEL, Kölner Randbezirke):
 `docs/recherche/README.md`. Wer an Gangs (`gangs/data.ts`, `gangs/texts*.ts`) oder neuen Veedeln arbeitet, liest das zuerst;
@@ -427,6 +428,16 @@ Ankunft einen kleinen Einstieg (etwa ein halber Spieltag Umsatz): `cargo` (Hambu
 Öffnungsfensters, `firstOpeningEnd`; spots Version 6), `order` (München: Bestellung über `scriptedOrder` mit `amount`
 und `priceFactor`, sobald Ware im Lager liegt) und `delivery` (Frankfurt: Probe ins erste Lager). Was auf ein Lager wartet,
 steht in `CityState.openings` (city Version 8) und prüft `tickOpenings` stündlich.
+Auftrag 53 (3D-Ableger, `docs/3d/konzept.md`, `docs/auftraege/53-3d-stil-labor.md`): Ein eigenes Spiel in Ego-Sicht (Low Poly
+mit Pixel-Texturen, Gaming-PC im Browser, nicht Handy), Start am Chlodwigplatz; noch ohne Spielregeln, es steht das
+**Stil-Labor** (zweiter Einstieg `3d/index.html` neben `index.html`, `vite.config.ts` `input`, Code `src/game3d/`,
+Beschreibung `src/game3d/README.md`, ausprobieren mit `npm run dev` und `/3d/`, Bilder mit `npm run screenshot:3d`). Kiez aus
+Overture-Daten (`tools/build-kiez.py`, `world/data/`, nur Wahrzeichen behalten Namen, Läden und Kneipen sind erfunden),
+Pixel-Texturen im Code (`textures/`), Welt (`world/`), Figuren aus dem Code nach dem Look-System (`people/figure.ts`) und
+aus einem freien Paket (`people/packFigure.ts`, CC0, Herkunft in `public/game3d/models/LIZENZ.md`). `src/game3d` darf den
+Kern (`src/core/index.ts`) benutzen, aber keine Module und keine Oberfläche des 2D-Spiels; Würfe fest aus einem Schlüssel
+(`keyedRandom`), nie `Math.random()`. Entschieden ist noch nicht: Stimmung, Pixelgröße, Figuren (Vorschläge mit Bildern in
+`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"), Ego-Sicht mit Händen und Anzeige fehlt im Labor noch.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze
@@ -444,6 +455,7 @@ src/ui/        Oberfläche (dunkel; iPhone als Zentrale): Shell, Registries, Bau
 src/map/       Grundkarte (MapLibre, gedämpfter Look), Registry für Karten-Layer, Effekt-Werkzeuge (3D-Fahrzeuge, Hotspots …)
 src/audio/     Musik und Soundeffekte (für Module über src/ui erreichbar)
 src/playtest/  Tests über alle Module: Bot fürs Balancing (bot.ts), Spielende (endings.test.ts)
+src/game3d/    3D-Ableger in Ego-Sicht (zurzeit das Stil-Labor, Einstieg 3d/index.html), siehe docs/3d/konzept.md
 scripts/       Ordnerregel-Check, Vorlagen-Test, Screenshots, Ende-zu-Ende-Test, Durchspielen im Browser
 ```
 
@@ -460,6 +472,7 @@ nur in `tick`, Befehls-Handlern und Ereignis-Handlern. Alles ist deterministisch
 4. Der Kern importiert keine Module, keine UI, keine Karte.
 5. UI und Karte importieren keine Module; die melden sich über Registries an.
 6. Keine Top-Level-Nutzung fremder Module (nur in Funktionen), sonst gibt es Import-Zyklen.
+7. Der 3D-Ableger `src/game3d` nutzt vom 2D-Spiel nur den Kern über `src/core/index.ts` (keine Module, keine UI, keine Karte), und das 2D-Spiel importiert nichts aus `src/game3d`.
 
 ## Sprachregel
 

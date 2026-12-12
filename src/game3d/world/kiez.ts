@@ -1,0 +1,149 @@
+// Baut einen Kiez aus seinen Daten zusammen: Boden, Häuser, Wahrzeichen, Straßenmöbel, Licht. Liefert alles, was das
+// Spiel später braucht: die Szene, die Kollision (Wände als Strecken), die Höhe des Bodens und Schalter für Stimmung,
+// Regen und Pixelgröße.
+
+import { Group, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { type Atmosphere, createAtmosphere, type MoodId } from './atmosphere';
+import { type BuildingsResult, buildBuildings } from './buildings';
+import { AreaIndex, ringArea, type SegmentGrid } from './geo';
+import { buildGround, CURB } from './ground';
+import { buildSeverinstor } from './landmark';
+import { createMaterials, type KiezMaterials } from './materials';
+import { buildProps, type PropsResult } from './props';
+import type { KiezArea, KiezBuilding, KiezData } from './types';
+
+export interface KiezOptions {
+  /** Pixel pro Meter der Texturen (16 oder 32). */
+  density: number;
+  /** Feste Läden: ein Punkt im Haus und die Kennung des Ladens. */
+  shops?: readonly { at: readonly [number, number]; shop: string }[];
+}
+
+export interface Kiez {
+  group: Group;
+  data: KiezData;
+  materials: KiezMaterials;
+  atmosphere: Atmosphere;
+  buildings: BuildingsResult;
+  props: PropsResult;
+  /** Alles, wogegen man läuft: Hauswände, Autos, Laternen, Bäume, das Tor. ref ≥ 0 = Haus, -1 = anderes. */
+  collision: SegmentGrid;
+  /** Höhe des Bodens an einem Punkt (Daten-Koordinaten): Gehweg oder Fahrbahn. */
+  groundAt(x: number, y: number): number;
+  setMood(mood: MoodId, rain: boolean): void;
+  setDensity(density: number): void;
+  update(dt: number, camera: PerspectiveCamera): void;
+  stats: { buildings: number; shops: number; lamps: number; trees: number; cars: number };
+  dispose(): void;
+}
+
+/** Dreht Ringe in die vereinbarte Richtung (außen gegen den Uhrzeigersinn, Löcher im Uhrzeigersinn). */
+function normalize<T extends KiezArea | KiezBuilding>(item: T): T {
+  const flip = (ring: readonly number[]): number[] => {
+    const out: number[] = [];
+    for (let i = ring.length - 2; i >= 0; i -= 2) out.push(ring[i], ring[i + 1]);
+    return out;
+  };
+  const ring = ringArea(item.ring) < 0 ? flip(item.ring) : item.ring;
+  const holes = item.holes?.map((hole) => (ringArea(hole) > 0 ? flip(hole) : hole));
+  return ring === item.ring && !holes ? item : { ...item, ring, holes };
+}
+
+/** Lage der Severinstorburg: aus dem Grundriss in den Daten (Mitte und Drehung des Hauptbaus). */
+const GATE = { x: -17.5, y: 6.5, angle: (12.4 * Math.PI) / 180, width: 15, depth: 11 };
+const GATE_WING = { x: -17.4, z: -3.9, length: 18.5, depth: 3.4, height: 6.4, rotY: (-21.7 * Math.PI) / 180 };
+
+export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezData, options: KiezOptions): Kiez {
+  const data: KiezData = {
+    ...source,
+    buildings: source.buildings.map(normalize),
+    blocks: source.blocks.map(normalize),
+    green: source.green.map(normalize),
+    water: source.water.map(normalize),
+  };
+  const materials = createMaterials(options.density);
+  const group = new Group();
+  group.name = `kiez:${data.id}`;
+  scene.add(group);
+
+  const blocks = new AreaIndex(data.blocks, 24);
+  group.add(buildGround(data, materials, blocks));
+
+  // Das Tor steht an der Stelle seines Grundrisses; dort wird kein gewöhnliches Haus gebaut.
+  const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');
+  const skip = new Set<number>(gateIndex >= 0 ? [gateIndex] : []);
+  const lookup = new AreaIndex(data.buildings);
+  const shops: Record<number, string> = {};
+  for (const entry of options.shops ?? []) {
+    const index = lookup.find(entry.at[0], entry.at[1]);
+    if (index >= 0) shops[index] = entry.shop;
+  }
+  const buildings = buildBuildings(data, materials, { skip, shops });
+  group.add(buildings.group);
+
+  const collision = buildings.walls;
+  if (gateIndex >= 0) {
+    const gate = buildSeverinstor(materials, { width: GATE.width, depth: GATE.depth, wing: GATE_WING });
+    gate.group.position.set(GATE.x, CURB, -GATE.y);
+    gate.group.rotation.y = GATE.angle;
+    group.add(gate.group);
+    const cos = Math.cos(GATE.angle);
+    const sin = Math.sin(GATE.angle);
+    const toData = (lx: number, lz: number): [number, number] => [
+      GATE.x + lx * cos + lz * sin,
+      GATE.y + lx * sin - lz * cos,
+    ];
+    for (const [x0, z0, x1, z1] of gate.colliders) {
+      const a = toData(x0, z0);
+      const b = toData(x1, z1);
+      collision.add({ ax: a[0], ay: a[1], bx: b[0], by: b[1], ref: -1 });
+    }
+  }
+
+  const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops);
+  group.add(props.group);
+  for (const [ax, ay, bx, by] of props.colliders) collision.add({ ax, ay, bx, by, ref: -1 });
+
+  const atmosphere = createAtmosphere(scene, renderer);
+  atmosphere.setSources(props.lights);
+
+  const apply = () => {
+    materials.setGlow(atmosphere.night * 0.9);
+    materials.setWetness(atmosphere.wetness);
+    props.setNight(atmosphere.night, atmosphere.fogDensity);
+  };
+
+  const kiez: Kiez = {
+    group,
+    data,
+    materials,
+    atmosphere,
+    buildings,
+    props,
+    collision,
+    groundAt: (x, y) => (blocks.find(x, y) >= 0 ? CURB : 0),
+    setMood(mood, rain) {
+      atmosphere.set(mood, rain);
+      apply();
+    },
+    setDensity(density) {
+      materials.setDensity(density);
+    },
+    update(dt, camera) {
+      atmosphere.update(dt, camera);
+    },
+    stats: {
+      buildings: buildings.count,
+      shops: buildings.shops.length,
+      lamps: props.counts.lamps,
+      trees: props.counts.trees,
+      cars: props.counts.cars,
+    },
+    dispose() {
+      props.dispose();
+      atmosphere.dispose();
+      scene.remove(group);
+    },
+  };
+  return kiez;
+}

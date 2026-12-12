@@ -1,0 +1,155 @@
+// Bilder aus dem Stil-Labor des 3D-Spiels (Auftrag 53): öffnet /3d/ im Browser ohne Fenster, stellt Blickpunkt,
+// Tageszeit, Regen und Pixelgröße ein und speichert je Einstellung ein Bild.
+//
+//   npm run screenshot:3d                         alle Bilder der Liste unten nach docs/3d/stil/
+//   npm run screenshot:3d -- --nur=platz-nacht    nur Bilder, deren Name so anfängt (mehrere mit Komma)
+//   npm run screenshot:3d -- --out=screenshots/3d --groesse=1920x1080
+//
+// Ohne Grafikkarte rechnet der Browser die Bilder in Software: Das dauert pro Bild einige Sekunden.
+
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { launchBrowser, startServer } from './browser.mjs';
+
+/** Name des Bildes → Einstellungen des Labors. */
+const SHOTS = [
+  { name: 'platz-nacht', ansicht: 'platz', zeit: 'nacht', regen: 1, pixel: 16 },
+  { name: 'platz-nacht-trocken', ansicht: 'platz', zeit: 'nacht', regen: 0, pixel: 16 },
+  { name: 'platz-daemmerung', ansicht: 'platz', zeit: 'daemmerung', regen: 0, pixel: 16 },
+  { name: 'platz-tag', ansicht: 'platz', zeit: 'tag', regen: 0, pixel: 16 },
+  { name: 'torburg-nacht', ansicht: 'torburg', zeit: 'nacht', regen: 1, pixel: 16 },
+  { name: 'torburg-tag', ansicht: 'torburg', zeit: 'tag', regen: 0, pixel: 16 },
+  { name: 'kreisel-nacht', ansicht: 'kreisel', zeit: 'nacht', regen: 1, pixel: 16 },
+  { name: 'ring-nacht', ansicht: 'ring', zeit: 'nacht', regen: 1, pixel: 16 },
+  { name: 'ring-daemmerung', ansicht: 'ring', zeit: 'daemmerung', regen: 0, pixel: 16 },
+  { name: 'gasse-nacht', ansicht: 'gasse', zeit: 'nacht', regen: 1, pixel: 16 },
+  { name: 'gasse-tag', ansicht: 'gasse', zeit: 'tag', regen: 0, pixel: 16 },
+  { name: 'pixel-16', ansicht: 'gasse', zeit: 'tag', regen: 0, pixel: 16 },
+  { name: 'pixel-32', ansicht: 'gasse', zeit: 'tag', regen: 0, pixel: 32 },
+  { name: 'figuren-nacht', ansicht: 'figuren', zeit: 'nacht', regen: 0, pixel: 16 },
+  { name: 'figuren-gehen', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, gehen: 1 },
+  {
+    name: 'gang-code',
+    ansicht: 'figuren',
+    zeit: 'tag',
+    regen: 0,
+    pixel: 16,
+    fokus: 0,
+    seite: 1,
+    gehen: 1,
+    solo: 1,
+    abstand: 3.4,
+    hoehe: 0.95,
+  },
+  {
+    name: 'gang-paket',
+    ansicht: 'figuren',
+    zeit: 'tag',
+    regen: 0,
+    pixel: 16,
+    fokus: 1,
+    seite: 1,
+    gehen: 1,
+    solo: 1,
+    abstand: 3.4,
+    hoehe: 0.95,
+  },
+  { name: 'nah-murat', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 0 },
+  { name: 'nah-paketmann', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 1 },
+  { name: 'nah-jana', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 2 },
+  { name: 'nah-hein', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 4 },
+  { name: 'nah-kerim', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 6 },
+  { name: 'figuren-tag', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16 },
+  { name: 'ueberblick-daemmerung', ansicht: 'ueberblick', zeit: 'daemmerung', regen: 0, pixel: 16 },
+  { name: 'ueberblick-nacht', ansicht: 'ueberblick', zeit: 'nacht', regen: 0, pixel: 16 },
+];
+
+function option(name, fallback) {
+  const hit = process.argv.find((arg) => arg.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : fallback;
+}
+
+const out = resolve(option('out', 'docs/3d/stil'));
+const only = option('nur', '').split(',').filter(Boolean);
+const [width, height] = option('groesse', '1600x900').split('x').map(Number);
+const frames = Number(option('bilder', '4'));
+const shots = SHOTS.filter((shot) => only.length === 0 || only.some((prefix) => shot.name.startsWith(prefix)));
+if (shots.length === 0) {
+  console.error(`Kein Bild passt zu --nur=${only.join(',')}. Namen: ${SHOTS.map((shot) => shot.name).join(', ')}`);
+  process.exit(1);
+}
+
+mkdirSync(out, { recursive: true });
+const { server, base } = await startServer(5196);
+const browser = await launchBrowser();
+let failed = 0;
+try {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  for (const shot of shots) {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    const query = new URLSearchParams({
+      ansicht: shot.ansicht,
+      zeit: shot.zeit,
+      regen: String(shot.regen),
+      pixel: String(shot.pixel),
+      ui: '0',
+    });
+    if (shot.fokus !== undefined) {
+      query.set('fokus', String(shot.fokus));
+      query.set('namen', '0');
+    }
+    for (const key of ['seite', 'gehen', 'solo', 'abstand', 'hoehe'])
+      if (shot[key] !== undefined) query.set(key, String(shot[key]));
+    const started = Date.now();
+    await page.goto(`${base}3d/?${query}`, { waitUntil: 'load', timeout: 120_000 });
+    try {
+      await page.waitForFunction(
+        (count) => (window.kiezLab?.lab.frames ?? 0) >= count && window.kiezLab.lab.peopleReady,
+        frames,
+        {
+          timeout: 240_000,
+          polling: 250,
+        },
+      );
+      // Ein paar Bilder nach dem Laden der Figuren, damit ihre Haltung und die Schilder stehen.
+      await page.evaluate(
+        (count) =>
+          new Promise((done) => {
+            const start = window.kiezLab.lab.frames;
+            const check = () =>
+              window.kiezLab.lab.frames >= start + count ? done(true) : requestAnimationFrame(check);
+            check();
+          }),
+        frames,
+      );
+      const stats = await page.evaluate(() => {
+        const lab = window.kiezLab;
+        lab.stage.stop();
+        return { calls: lab.stage.stats.calls, triangles: lab.stage.stats.triangles, ...lab.kiez.stats };
+      });
+      await page.screenshot({ path: `${out}/${shot.name}.png` });
+      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      console.log(
+        `${shot.name}.png  (${seconds} s, ${stats.calls} Draw Calls, ${Math.round(stats.triangles / 1000)} Tsd. Dreiecke)`,
+      );
+    } catch (error) {
+      failed++;
+      console.error(`${shot.name}: ${error.message.split('\n')[0]}`);
+    }
+    if (errors.length > 0) {
+      failed++;
+      console.error(`${shot.name}: Fehler im Browser:\n  ${[...new Set(errors)].slice(0, 6).join('\n  ')}`);
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+console.log(`${shots.length - failed} von ${shots.length} Bildern nach ${out}`);
+process.exit(failed > 0 ? 1 : 0);

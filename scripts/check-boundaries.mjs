@@ -6,6 +6,8 @@
 //      preact, maplibre-gl, three). Der Rest eines Moduls bleibt DOM-frei, damit die Simulation überall läuft.
 //   4. Der Kern importiert keine Module, keine UI und keine Karte.
 //   5. UI und Karte importieren keine Module (die werden automatisch gefunden) und den Kern nur über index.ts.
+//   6. Der 3D-Ableger (src/game3d) nutzt vom 2D-Spiel nur den Kern über src/core/index.ts, keine Module, keine
+//      Oberfläche, keine Karte. Umgekehrt importiert das 2D-Spiel nichts aus src/game3d (Auftrag 53).
 //
 // Aufruf: node scripts/check-boundaries.mjs  (läuft in `npm run lint`)
 
@@ -27,7 +29,7 @@ function normalize(absPath) {
 function classify(target) {
   let m = target.match(/^src\/modules\/([^/]+)(\/(.*))?$/);
   if (m) return { area: 'module', module: m[1], entry: !m[2] };
-  m = target.match(/^src\/(core|ui|map)(\/(.*))?$/);
+  m = target.match(/^src\/(core|ui|map|game3d)(\/(.*))?$/);
   if (m) return { area: m[1], entry: !m[2], path: m[3] ?? '' };
   return { area: 'other' };
 }
@@ -37,7 +39,7 @@ function locate(file) {
   const rel = relative(ROOT, file).split(sep).join('/');
   let m = rel.match(/^src\/modules\/([^/]+)\/(.*)$/);
   if (m) return { area: 'module', module: m[1], inUi: m[2].startsWith('ui/'), rel };
-  m = rel.match(/^src\/(core|ui|map)\//);
+  m = rel.match(/^src\/(core|ui|map|game3d)\//);
   if (m) return { area: m[1], rel };
   return { area: 'other', rel };
 }
@@ -62,6 +64,20 @@ export function checkImport(file, spec) {
   }
   if (spec.endsWith('.css')) return null;
   const target = classify(normalize(resolve(dirname(file), spec)));
+
+  if (target.area === 'game3d' && from.area !== 'game3d') {
+    return 'Das 2D-Spiel importiert nichts aus dem 3D-Ableger (src/game3d).';
+  }
+  if (from.area === 'game3d') {
+    if (target.area === 'module') return 'Das 3D-Spiel nutzt keine Module des 2D-Spiels.';
+    if (target.area === 'ui' || target.area === 'map') {
+      return 'Das 3D-Spiel nutzt nicht die Oberfläche und Karte des 2D-Spiels.';
+    }
+    if (target.area === 'core' && !target.entry && !(isTest && target.path === 'testing')) {
+      return `Den Kern nur über src/core/index.ts importieren${isTest ? ' (Tests auch src/core/testing.ts)' : ''}.`;
+    }
+    return null;
+  }
 
   if (from.area === 'module') {
     if (target.area === 'module' && target.module !== from.module && !target.entry) {
