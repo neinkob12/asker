@@ -7,6 +7,7 @@ import { type Look, lookFor } from '../../core';
 import { createFigure } from '../people/figure';
 import { cycleSeconds } from '../people/motion';
 import { createPackFigure } from '../people/packFigure';
+import type { Mood } from '../people/paintFace';
 import type { Figure, GestureKind } from '../people/types';
 import { GALLERY } from './gallery';
 import { FIGURE_ROW, GAIT_SHEET, GALLERY_ROW, galleryY } from './views';
@@ -132,6 +133,8 @@ export interface LabPeople {
   setGait(on: boolean): void;
   /** Die Vielfalt zeigen: eine Gruppe der Galerie, auf Wunsch von hinten (null: Galerie aus, die Reihe steht wieder da). */
   setGallery(group: number | null, back?: boolean): void;
+  /** Gesichtsausdruck aller Figuren der Galerie (null: jede ihren eigenen). */
+  setMood(mood: Mood | null): void;
   setLabels(on: boolean): void;
   update(dt: number, camera: Camera): void;
   dispose(): void;
@@ -163,6 +166,8 @@ export function createLabPeople(
   /** Die Galerie: alle Figuren auf einmal gebaut, zu sehen ist eine Gruppe. */
   const gallery: Figure[] = [];
   let galleryBuilding: Promise<void> | null = null;
+  /** Stimmung für alle Figuren der Galerie (null: jede zeigt ihre eigene). */
+  let moodOverride: Mood | null = null;
   let galleryState: { group: number; back: boolean } | null = options.gallery ?? null;
   const tags: Array<{ element: HTMLElement; figure: Figure }> = [];
   const walkers: Array<{ figure: Figure; y: number; dir: 1 | -1; x: number }> = [];
@@ -173,6 +178,7 @@ export function createLabPeople(
     figure.object.rotation.y = facing;
     figure.object.visible = !gaitOn && galleryState === null;
     figure.setNightLift(lift);
+    if (moodOverride) figure.setMood(moodOverride);
     scene.add(figure.object);
     figures.push(figure);
   };
@@ -197,6 +203,7 @@ export function createLabPeople(
       GALLERY.forEach((entry, i) => {
         const key = `lab:gal:${i}`;
         const figure = createFigure(lookFor(key, entry.name, { ...CLEAN, ...entry.look }), key, entry.options);
+        figure.setMood(moodOverride ?? entry.mood ?? 'neutral');
         figure.setNightLift(lift);
         figure.object.visible = false;
         scene.add(figure.object);
@@ -307,6 +314,14 @@ export function createLabPeople(
       galleryState = group === null ? null : { group, back };
       refresh();
       if (group !== null) void buildGallery();
+    },
+    setMood(mood) {
+      moodOverride = mood;
+      gallery.forEach((figure, i) => {
+        figure.setMood(mood ?? GALLERY[i].mood ?? 'neutral');
+      });
+      // Die Reihe zeigt entweder die gewählte Stimmung oder ihr ruhiges Gesicht.
+      for (const figure of figures) figure.setMood(mood ?? 'neutral');
     },
     setLabels(on) {
       labels = on;

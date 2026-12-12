@@ -2,32 +2,51 @@
 // Gesicht ist 12 × 14 Pixel groß (anderthalb Zentimeter pro Pixel): Augen drei Pixel breit, Mund vier. Wer mehr zeigen
 // will (Narbe, Veilchen, Goldzahn), setzt einzelne Pixel.
 //
-// Die Vorderseite des Kopfes gibt es in vier Bildern: in Ruhe, beim Blinzeln und mit halb und ganz offenem Mund. Die
-// Figur tauscht zur Laufzeit nur die Bildkoordinaten der vier Ecken (face.ts), alles andere bleibt gleich.
+// Die Vorderseite des Kopfes gibt es in vier Bildern: in Ruhe, beim Blinzeln und mit halb und ganz offenem Mund, und das
+// für jede Stimmung (neutral, froh, wütend, ängstlich, traurig). Die Figur tauscht zur Laufzeit nur die Bildkoordinaten
+// der vier Ecken (face.ts), alles andere bleibt gleich.
 
 import { type Color, mix, shade } from '../textures/pixels';
 import { DARK, fill, frontCols, GOLD, type PaintContext, pickWeighted, sideList, WHITE } from './paintKit';
 import type { Patch } from './sheet';
 
-/** Zustand des Gesichts in einem Bild: Augen offen oder zu, Mund zu, halb oder ganz offen. */
+/** Stimmung im Gesicht: Brauen, Augen und Mund zeigen sie, der Rest bleibt gleich. */
+export const MOODS = ['neutral', 'happy', 'angry', 'scared', 'sad'] as const;
+export type Mood = (typeof MOODS)[number];
+
+export const MOOD_LABELS: Record<Mood, string> = {
+  neutral: 'Ruhig',
+  happy: 'Froh',
+  angry: 'Wütend',
+  scared: 'Ängstlich',
+  sad: 'Traurig',
+};
+
+/** Zustand des Gesichts in einem Bild: Augen offen oder zu, Mund zu, halb oder ganz offen, dazu die Stimmung. */
 export interface FaceState {
   blink: boolean;
   mouth: 0 | 1 | 2;
+  mood: Mood;
 }
 
 export type FrameName = 'rest' | 'blink' | 'half' | 'wide';
 
-/** Die vier Bilder der Kopfvorderseite in der Reihenfolge der Namen. */
-export const FRAME_STATES: Record<FrameName, FaceState> = {
+/** Die vier Bilder der Kopfvorderseite in der Reihenfolge der Namen (Augen und Mund; die Stimmung kommt dazu). */
+const PHASES: Record<FrameName, Pick<FaceState, 'blink' | 'mouth'>> = {
   rest: { blink: false, mouth: 0 },
   blink: { blink: true, mouth: 0 },
   half: { blink: false, mouth: 1 },
   wide: { blink: false, mouth: 2 },
 };
-export const FRAME_NAMES = Object.keys(FRAME_STATES) as FrameName[];
+export const FRAME_NAMES = Object.keys(PHASES) as FrameName[];
+
+export function frameState(name: FrameName, mood: Mood): FaceState {
+  return { ...PHASES[name], mood };
+}
 
 export interface FaceFrame {
   name: FrameName;
+  mood: Mood;
   patch: Patch;
 }
 
@@ -70,7 +89,7 @@ function styleOf(ctx: PaintContext): FaceStyle {
 
 // ------------------------------------------------------------------------------------------------------ Kopf und Bilder
 
-/** Malt Kopf, Nase und Ohren und gibt die vier Bilder der Vorderseite zurück (das erste ist die Vorderseite selbst). */
+/** Malt Kopf, Nase und Ohren und gibt die Bilder der Vorderseite zurück (vier je Stimmung) (das erste ist die Vorderseite selbst). */
 export function paintFace(ctx: PaintContext): FaceFrame[] {
   const { body, rng, skin } = ctx;
   fill(body.head, skin, rng, 0.04);
@@ -90,15 +109,18 @@ export function paintFace(ctx: PaintContext): FaceFrame[] {
   paintEars(ctx);
   paintSides(ctx);
 
-  // Haut und Bart sind gemalt: Davon gehen die vier Bilder aus, jedes bekommt dann seine Augen und seinen Mund.
+  // Haut und Bart sind gemalt: Davon gehen alle Bilder aus, jedes bekommt dann seine Augen und seinen Mund.
   const style = styleOf(ctx);
-  const frames: FaceFrame[] = [{ name: 'rest', patch: f }];
-  for (const name of FRAME_NAMES.slice(1)) {
-    const patch = ctx.parts.sheet.patch(f.w, f.h);
-    patch.copyFrom(f);
-    frames.push({ name, patch });
+  const frames: FaceFrame[] = [{ name: 'rest', mood: 'neutral', patch: f }];
+  for (const mood of MOODS) {
+    for (const name of FRAME_NAMES) {
+      if (mood === 'neutral' && name === 'rest') continue;
+      const patch = ctx.parts.sheet.patch(f.w, f.h);
+      patch.copyFrom(f);
+      frames.push({ name, mood, patch });
+    }
   }
-  for (const frame of frames) paintFront(ctx, frame.patch, FRAME_STATES[frame.name], style);
+  for (const frame of frames) paintFront(ctx, frame.patch, frameState(frame.name, frame.mood), style);
   return frames;
 }
 
@@ -127,7 +149,7 @@ export function paintBalaclava(ctx: PaintContext, frames: readonly FaceFrame[]):
     f.grain(rng, 0.1);
     // Augenschlitz: ein Streifen Haut, die Augen kommen neu darauf.
     f.rect(1, 4, f.w - 2, 4, skin);
-    paintEyes(ctx, f, FRAME_STATES[frame.name], style);
+    paintEyes(ctx, f, frameState(frame.name, frame.mood), style);
   }
   for (const [patch, isLeft] of sideList(h)) patch.rect(frontCols(patch, isLeft, 3), 4, 3, 4, skin);
 }
@@ -219,6 +241,7 @@ function paintSides(ctx: PaintContext): void {
 
 function paintEyes(ctx: PaintContext, f: Patch, state: FaceState, style: FaceStyle): void {
   const { look, skin, hair } = ctx;
+  const { mood } = state;
   const cx = f.w / 2;
   const eyeY = 5;
   const left = Math.round(cx - 1 - 3);
@@ -229,22 +252,55 @@ function paintEyes(ctx: PaintContext, f: Patch, state: FaceState, style: FaceSty
   // und dunkle Streifen wie ein Strichcode.
   const white = look.glasses === 'none' || look.glasses === 'sun' ? EYE_WHITE : mix(skin, 0xd6e0ea, 0.5);
   for (const x of [left, right]) {
+    const outer = x === left ? x : x + 2;
     if (state.blink) {
       // Lid zu: eine dunkle Linie, bei Frauen mit Wimpern.
       f.rect(x, eyeY + 1, 3, 1, mix(skin, 0x1a1008, 0.62));
-    } else if (look.eyes === 'narrow') {
+    } else if (mood === 'scared') {
+      // Weit aufgerissen: eine Zeile mehr Weiß, die Iris klein in der Mitte.
+      f.rect(x, eyeY - 1, 3, 3, white);
+      f.set(x + 1, eyeY, style.iris);
+      f.set(x + 1, eyeY + 1, style.iris);
+    } else if (look.eyes === 'narrow' || mood === 'angry' || mood === 'happy') {
       f.rect(x, eyeY + 1, 3, 1, white);
       f.set(x + 1, eyeY + 1, style.iris);
     } else {
       f.rect(x, eyeY, 3, 2, white);
       f.rect(x + 1, eyeY, 1, 2, style.iris);
     }
-    if (look.eyes === 'heavy') f.rect(x, eyeY - 1, 3, 1, lid);
+    if (!state.blink) {
+      if (mood === 'angry') f.rect(x, eyeY, 3, 1, lid);
+      if (mood === 'happy') {
+        // Wangen drücken von unten: das Auge ist ein Spalt, darunter hebt sich die Haut.
+        f.rect(x, eyeY, 3, 1, mix(skin, 0x2a1810, 0.3));
+        f.rect(x, eyeY + 2, 3, 1, mix(skin, 0xffffff, 0.12));
+        // Rote Wangen.
+        f.set(x === left ? x - 1 : x + 3, eyeY + 3, mix(skin, 0xc0504a, 0.35));
+      }
+      if (mood === 'sad') {
+        // Das obere Lid hängt auf der Außenseite, die Ränder sind gerötet.
+        f.set(outer, eyeY, lid);
+        f.set(x + 1, eyeY, lid);
+        f.rect(x, eyeY + 2, 3, 1, mix(skin, 0xb04a4a, 0.4));
+      }
+    } else if (mood === 'happy') {
+      // Lachende Augen: ein kleiner Bogen nach oben.
+      const ink = mix(skin, 0x1a1008, 0.62);
+      f.rect(x, eyeY + 1, 3, 1, skin);
+      f.set(x, eyeY + 1, ink);
+      f.set(x + 1, eyeY, ink);
+      f.set(x + 2, eyeY + 1, ink);
+    }
+    if (look.eyes === 'heavy' && mood !== 'angry') f.rect(x, eyeY - 1, 3, 1, lid);
     if (look.eyes === 'rings') f.rect(x, eyeY + 2, 3, 1, mix(skin, 0x4a2c3a, 0.45));
     if (look.feminine) f.rect(x - 1, eyeY - 1, 3 + 2, 1, mix(skin, 0x1a1210, 0.7));
   }
-  // Brauen.
   const row = look.eyes === 'heavy' ? eyeY - 3 : eyeY - 2;
+  if (mood !== 'neutral') {
+    paintMoodBrows(f, mood, left, right, row, browColor, look.brows === 'heavy');
+    return;
+  }
+  // Brauen.
   if (look.brows === 'heavy') {
     f.rect(left, row - 1, 3, 2, browColor);
     f.rect(right, row - 1, 3, 2, browColor);
@@ -261,11 +317,119 @@ function paintEyes(ctx: PaintContext, f: Patch, state: FaceState, style: FaceSty
   }
 }
 
+/** Brauen je Stimmung: wütend fallen sie zur Mitte, ängstlich und traurig steigen sie innen, froh sind sie leicht gehoben. */
+function paintMoodBrows(
+  f: Patch,
+  mood: Mood,
+  left: number,
+  right: number,
+  row: number,
+  color: Color,
+  heavy: boolean,
+): void {
+  // Pro Auge Pixel von außen nach innen (dx 0..2) mit der Zeile relativ zu `row`.
+  const shapes: Record<Exclude<Mood, 'neutral'>, readonly [number, number][]> = {
+    angry: [
+      [0, -1],
+      [1, 0],
+      [2, 1],
+    ],
+    scared: [
+      [0, -1],
+      [1, -2],
+      [2, -2],
+    ],
+    sad: [
+      [0, 0],
+      [1, -1],
+      [2, -2],
+    ],
+    happy: [
+      [0, -1],
+      [1, -2],
+      [2, -1],
+    ],
+  };
+  const place = (x: number, dx: number, dy: number): void => {
+    f.set(x + dx, row + dy, color);
+    if (heavy) f.set(x + dx, row + dy + 1, color);
+  };
+  for (const [dx, dy] of shapes[mood as Exclude<Mood, 'neutral'>]) {
+    place(left, dx, dy);
+    // Rechts gespiegelt: innen ist links vom Auge.
+    place(right, 2 - dx, dy);
+  }
+}
+
 function paintMouth(ctx: PaintContext, f: Patch, state: FaceState): void {
   const { look, skin } = ctx;
   const x = Math.round(f.w / 2 - 2);
   const lip = mix(skin, look.feminine ? 0xa23a52 : 0x8a3a38, look.feminine ? 0.7 : 0.5);
   const dark = shade(lip, 0.7);
+  switch (state.mood) {
+    case 'happy':
+      // Lächeln: Mundwinkel nach oben; wer ohnehin grinst, grinst breiter.
+      if (look.mouth === 'grin') {
+        paintGrin(look, f, x, lip);
+        f.set(x - 1, 10, lip);
+        f.set(x + 4, 10, lip);
+      } else {
+        f.rect(x, 10, 4, 1, lip);
+        f.set(x - 1, 9, lip);
+        f.set(x + 4, 9, lip);
+      }
+      break;
+    case 'angry':
+      // Zusammengebissen: ein dunkler Strich, die Winkel fallen.
+      f.rect(x, 10, 4, 1, dark);
+      f.rect(x + 1, 10, 2, 1, mix(WHITE, dark, 0.35));
+      f.set(x - 1, 11, dark);
+      f.set(x + 4, 11, dark);
+      break;
+    case 'scared':
+      // Ein kleines O.
+      f.rect(x + 1, 10, 2, 2, MOUTH_INSIDE);
+      f.set(x, 10, lip);
+      f.set(x + 3, 10, lip);
+      break;
+    case 'sad':
+      f.rect(x + 1, 10, 2, 1, dark);
+      f.set(x, 11, dark);
+      f.set(x + 3, 11, dark);
+      f.set(x - 1, 12, dark);
+      f.set(x + 4, 12, dark);
+      break;
+    default:
+      paintNeutralMouth(look, f, x, lip, dark);
+  }
+  if (state.mouth === 0) return;
+  if (state.mood === 'scared') {
+    // Das O öffnet sich nach unten.
+    f.rect(x + 1, 12, 2, 1, MOUTH_INSIDE);
+    if (state.mouth === 2) f.rect(x, 11, 4, 1, MOUTH_INSIDE);
+    return;
+  }
+  // Offener Mund: unter der Oberlippe ein dunkler Streifen (halb) bzw. breiter mit der Unterlippe darunter (ganz). Wer
+  // die Zähne zeigt, zeigt sie weiter: Die Zeile darunter öffnet sich.
+  f.rect(x + 1, 11, 2, 1, MOUTH_INSIDE);
+  if (state.mouth === 2) {
+    f.rect(x, 11, 4, 1, MOUTH_INSIDE);
+    f.rect(x + 1, 12, 2, 1, lip);
+  }
+}
+
+function paintGrin(look: PaintContext['look'], f: Patch, x: number, lip: Color): void {
+  f.rect(x, 10, 4, 1, WHITE);
+  f.rect(x, 11, 4, 1, lip);
+  if (look.teeth === 'gold') f.rect(x + 1, 10, 2, 1, GOLD);
+  if (look.teeth === 'grill') {
+    f.rect(x, 10, 4, 1, 0xc8ccd8);
+    f.set(x + 1, 10, 0x8c90a0);
+    f.set(x + 3, 10, 0x8c90a0);
+  }
+}
+
+function paintNeutralMouth(look: PaintContext['look'], f: Patch, x: number, lip: Color, dark: Color): void {
   switch (look.mouth) {
     case 'neutral':
       f.rect(x, 10, 4, 1, lip);
@@ -275,19 +439,11 @@ function paintMouth(ctx: PaintContext, f: Patch, state: FaceState): void {
       f.set(x - 1, 11, dark);
       f.set(x + 4, 11, dark);
       break;
-    case 'grin': {
-      f.rect(x, 10, 4, 1, WHITE);
-      f.rect(x, 11, 4, 1, lip);
+    case 'grin':
+      paintGrin(look, f, x, lip);
       f.set(x - 1, 9, lip);
       f.set(x + 4, 9, lip);
-      if (look.teeth === 'gold') f.rect(x + 1, 10, 2, 1, GOLD);
-      if (look.teeth === 'grill') {
-        f.rect(x, 10, 4, 1, 0xc8ccd8);
-        f.set(x + 1, 10, 0x8c90a0);
-        f.set(x + 3, 10, 0x8c90a0);
-      }
       break;
-    }
     case 'smirk':
       f.rect(x, 10, 4, 1, lip);
       f.set(x + 4, 9, lip);
@@ -297,14 +453,6 @@ function paintMouth(ctx: PaintContext, f: Patch, state: FaceState): void {
       f.set(x, 11, dark);
       f.set(x + 3, 11, dark);
       break;
-  }
-  if (state.mouth === 0) return;
-  // Offener Mund: unter der Oberlippe ein dunkler Streifen (halb) bzw. breiter mit der Unterlippe darunter (ganz). Wer
-  // die Zähne zeigt, zeigt sie weiter: Die Zeile darunter öffnet sich.
-  f.rect(x + 1, 11, 2, 1, MOUTH_INSIDE);
-  if (state.mouth === 2) {
-    f.rect(x, 11, 4, 1, MOUTH_INSIDE);
-    f.rect(x + 1, 12, 2, 1, lip);
   }
 }
 

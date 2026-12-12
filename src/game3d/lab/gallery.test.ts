@@ -10,7 +10,7 @@ describe('Galerie der Vielfalt im Labor', () => {
     expect(GALLERY_GROUP).toBe(GALLERY_ROW.count);
     expect(GALLERY.length % GALLERY_GROUP).toBe(0);
     expect(GALLERY_GROUPS).toBe(GALLERY.length / GALLERY_GROUP);
-    expect(GALLERY_GROUPS).toBeGreaterThanOrEqual(4);
+    expect(GALLERY_GROUPS).toBeGreaterThanOrEqual(5);
   });
 
   it('gibt jeder Figur einen eigenen Namen und einen Hinweis, was an ihr zu sehen ist', () => {

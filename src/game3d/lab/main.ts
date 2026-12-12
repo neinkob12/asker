@@ -2,13 +2,14 @@
 // festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Pixelgröße der Texturen, Art der Figuren.
 //
 // Adresse: /3d/ (Entwicklung: npm run dev, dann http://localhost:5173/3d/). Parameter für Bilder:
-//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|vielfalt|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1
+//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|vielfalt|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1|auto
 //   &pixel=16|32  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
 //   &seite=1 (Nahaufnahme von der Seite)  &gehen=1 (die Reihe geht auf der Stelle)  &solo=1 (nur die Figur im Fokus)  &abstand=  &hoehe=
 //   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)  &blick=0 (die Figuren sehen den Spieler nicht an)
 //   &haende=handy|uebergabe|faeuste (Ego-Hände sofort in dieser Haltung; im Spiel: Tab Handy, G Übergabe, F Fäuste)
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
-//   &gruppe=1..4 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
+//   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
+//   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -18,10 +19,12 @@ import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
+import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
 import { buildKiez } from '../world/kiez';
+import { isRaining, weatherPlan } from '../world/weather';
 import { GALLERY_GROUPS } from './gallery';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
@@ -29,6 +32,13 @@ import { FIGURE_ROW, LAB_SHOPS, VIEWS } from './views';
 
 const MOOD_PARAM: Record<string, MoodId> = { nacht: 'night', daemmerung: 'dusk', tag: 'day' };
 const NIGHT_LIFT: Record<MoodId, number> = { night: 1, dusk: 0.5, day: 0 };
+const MOOD_FACE_PARAM: Partial<Record<string, Mood>> = {
+  neutral: 'neutral',
+  froh: 'happy',
+  wuetend: 'angry',
+  aengstlich: 'scared',
+  traurig: 'sad',
+};
 const GESTURE_PARAM: Partial<Record<string, GestureKind>> = {
   winken: 'wave',
   handy: 'phone',
@@ -45,7 +55,9 @@ function start(): void {
   const params = new URLSearchParams(window.location.search);
   const state = {
     mood: MOOD_PARAM[params.get('zeit') ?? ''] ?? ('night' as MoodId),
-    rain: params.has('regen') ? params.get('regen') === '1' : true,
+    /** Regen: 'auto' folgt dem Wetterplan (nur manchmal), '1' dauernd, '0' nie. */
+    rainMode: (['0', '1'].includes(params.get('regen') ?? '') ? params.get('regen') : 'auto') as '0' | '1' | 'auto',
+    rain: params.get('regen') === '1',
     density: params.get('pixel') === '32' ? 32 : 16,
     view: VIEWS.find((view) => view.id === params.get('ansicht'))?.id ?? VIEWS[0].id,
     gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
@@ -54,6 +66,8 @@ function start(): void {
     /** Ansicht „Vielfalt“: welche Gruppe der Galerie (ab 0) und von hinten? */
     group: Math.min(GALLERY_GROUPS - 1, Math.max(0, Math.round(Number(params.get('gruppe') ?? 1)) - 1 || 0)),
     back: params.get('rueck') === '1',
+    /** Gesichtsausdruck aller Figuren der Galerie (null: jede ihren eigenen). */
+    face: MOOD_FACE_PARAM[params.get('stimmung') ?? ''] ?? (null as Mood | null),
   };
 
   const stage = createStage(container);
@@ -140,12 +154,15 @@ function start(): void {
       {
         label: 'Regen',
         choices: [
-          { value: true, label: 'An' },
-          { value: false, label: 'Aus' },
+          { value: 'auto', label: 'Mal so, mal so' },
+          { value: '1', label: 'Dauernd' },
+          { value: '0', label: 'Nie' },
         ],
-        get: () => state.rain,
-        set: (value: boolean) => {
-          state.rain = value;
+        get: () => state.rainMode,
+        set: (value: '0' | '1' | 'auto') => {
+          state.rainMode = value;
+          clock = 0;
+          state.rain = value === '1';
           applyMood();
         },
       },
@@ -204,6 +221,18 @@ function start(): void {
         },
       },
       {
+        label: 'Gesichter',
+        choices: [
+          { value: null, label: 'Je eigener' },
+          ...MOODS.map((mood) => ({ value: mood as Mood | null, label: MOOD_LABELS[mood] })),
+        ],
+        get: () => state.face,
+        set: (value: Mood | null) => {
+          state.face = value;
+          people.setMood(value);
+        },
+      },
+      {
         label: 'Vielfalt: von hinten',
         choices: [
           { value: false, label: 'Aus' },
@@ -235,6 +264,7 @@ function start(): void {
     follow: params.get('blick') !== '0',
     gallery: state.view === 'vielfalt' ? { group: state.group, back: state.back } : null,
   });
+  people.setMood(state.face);
   const showLabels = () =>
     people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
   const lab = { frames: 0, peopleReady: false };
@@ -270,11 +300,22 @@ function start(): void {
     if (event.button === 0 && document.pointerLockElement === stage.renderer.domElement) hands.punch();
   });
 
+  // Wetter: Im Modus „Mal so, mal so“ regnet es nur manchmal, nach einem festen Plan (world/weather.ts).
+  const weather = weatherPlan('labor');
+  let clock = 0;
   let sinceStats = 1;
   let lastYaw = player.yaw;
   let lastPitch = player.pitch;
   stage.onFrame((dt) => {
     lab.frames++;
+    if (state.rainMode === 'auto') {
+      clock += dt;
+      const raining = isRaining(weather, clock);
+      if (raining !== state.rain) {
+        state.rain = raining;
+        applyMood();
+      }
+    }
     player.update(dt);
     // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
     hands.update(dt, {
@@ -310,6 +351,8 @@ function start(): void {
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);
+        // Wer den Regen von Hand setzt, schaltet den Wetterplan ab.
+        if (next.rain !== undefined) state.rainMode = next.rain ? '1' : '0';
         if (next.density !== undefined) kiez.setDensity(state.density);
         applyMood();
         if (next.view !== undefined) applyView();

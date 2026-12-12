@@ -2,6 +2,7 @@
 // Figur aus dem freien Paket, damit man beide nebeneinander stellen und vergleichen kann.
 
 import type { Object3D, Vector3 } from 'three';
+import type { Mood } from './paintFace';
 
 /** Kleine Gesten, die ein Gegenüber im Gespräch oder bei einem Abcheck zeigt. */
 export const GESTURES = ['wave', 'phone', 'give', 'talk'] as const;
@@ -30,6 +31,8 @@ export interface Figure {
    * Der Kopf dreht sich nur in Grenzen, wer hinter der Figur steht, wird nicht angesehen.
    */
   lookAt(point: Vector3 | null): void;
+  /** Stimmung im Gesicht (Brauen, Augen, Mund); das Blinzeln und Reden läuft darüber weiter. */
+  setMood(mood: Mood): void;
   /** Hebt Gesicht und Hände im Dunkeln an, damit man sie lesen kann: 0 = aus (Tag), 1 = voll (Nacht). */
   setNightLift(amount: number): void;
   dispose(): void;

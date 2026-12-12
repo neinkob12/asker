@@ -449,9 +449,12 @@ Haltungen als Daten in `POSES`; Tab, G, F und `?haende=`) auf einer zweiten Eben
 Kamera, Tiefe gelöscht, vor dem Bloom) und die ruhige Anzeige (`createHud`: Uhr, Termin, Geld, Ort mit Aufmerksamkeit,
 Fadenkreuz mit Hinweis; `?anzeige=0`). `src/game3d` darf den
 Kern (`src/core/index.ts`) benutzen, aber keine Module und keine Oberfläche des 2D-Spiels; Würfe fest aus einem Schlüssel
-(`keyedRandom`), nie `Math.random()`. Entschieden ist noch nicht: Stimmung und Pixelgröße (Vorschläge mit Bildern in
-`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"), dazu drei Fragen zu den Figuren (Rollen zuerst, Vorbilder und
-Form, Gesichtsausdruck: "Offene Punkte" 8 bis 10); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
+(`keyedRandom`), nie `Math.random()`. Vierte Runde (Antworten des Spielers vom 12.12.2026): zuerst Kunden, Dealer und Läufer (Vielfalt `&gruppe=5`), Vorbild
+Schedule 1 nur dunkler (Kölner Street, Regen, Abend, Gasse; nicht pixeliger), **Gesichter zeigen Stimmung** (`Mood` in
+`people/paintFace.ts`: ruhig, froh, wütend, ängstlich, traurig, je vier Bilder; `Figure.setMood`, Labor `&stimmung=`) und
+**Regen nur manchmal** (`world/weather.ts`, Labor `&regen=auto|0|1`, Standard auto). Noch offen: kantig oder leicht
+abgeschrägt und die Pixelgröße (Vorschläge mit Bildern in `docs/3d/konzept.md`, "Ergebnis des Stil-Labors", "Offene
+Punkte" 9); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze

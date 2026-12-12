@@ -146,12 +146,26 @@ const SHOTS = [
     abstand: 0.85,
     hoehe: 1.66,
   })),
-  // Die Vielfalt: vier Gruppen zu je fünf Figuren, von vorn und von hinten, dazu eine bei Nacht und Regen.
-  ...[1, 2, 3, 4].flatMap((gruppe) => [
+  // Die Vielfalt: fünf Gruppen zu je fünf Figuren, von vorn und von hinten, dazu eine bei Nacht und Regen.
+  ...[1, 2, 3, 4, 5].flatMap((gruppe) => [
     { name: `vielfalt-${gruppe}`, ansicht: 'vielfalt', zeit: 'tag', regen: 0, pixel: 16, gruppe },
     { name: `vielfalt-${gruppe}-rueck`, ansicht: 'vielfalt', zeit: 'tag', regen: 0, pixel: 16, gruppe, rueck: 1 },
   ]),
   { name: 'vielfalt-1-nacht', ansicht: 'vielfalt', zeit: 'nacht', regen: 1, pixel: 16, gruppe: 1 },
+  { name: 'vielfalt-5-nacht', ansicht: 'vielfalt', zeit: 'nacht', regen: 1, pixel: 16, gruppe: 5 },
+  // Stimmung im Gesicht: dieselbe Figur in allen fünf Ausdrücken, nah.
+  ...['neutral', 'froh', 'wuetend', 'aengstlich', 'traurig'].map((stimmung) => ({
+    name: `stimmung-${stimmung}`,
+    ansicht: 'figuren',
+    zeit: 'tag',
+    regen: 0,
+    pixel: 16,
+    fokus: 2,
+    solo: 1,
+    abstand: 0.85,
+    hoehe: 1.66,
+    stimmung,
+  })),
   { name: 'nah-murat', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 0 },
   { name: 'nah-paketmann', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 1 },
   { name: 'nah-jana', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 2 },
@@ -216,6 +230,7 @@ try {
       'blick',
       'gruppe',
       'rueck',
+      'stimmung',
     ])
       if (shot[key] !== undefined) query.set(key, String(shot[key]));
     const started = Date.now();

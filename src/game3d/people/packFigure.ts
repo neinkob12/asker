@@ -141,6 +141,7 @@ export async function createPackFigure(kind: PackKind, key: string, look: PackLo
     },
     // Die Figuren aus dem Paket sehen nicht hin: Ihr Skelett hat keinen Kopfknochen, den wir ansprechen könnten.
     lookAt(): void {},
+    setMood(): void {},
     // Nur die Hautfläche (Gesicht, Hände) leuchtet mit einem Bruchteil ihrer Farbe.
     setNightLift(amount: number): void {
       for (const material of materials) {

@@ -19,11 +19,11 @@ Taste noch einmal legt die Hände weg. Das Bedienfeld links schaltet Tageszeit, 
 Hände, Anzeige und Blickpunkt um und zeigt Bilder pro Sekunde, Draw Calls und Dreiecke.
 
 Adressparameter (für Bilder und zum Teilen eines Blicks): `?ansicht=platz|torburg|buedchen|figuren|vielfalt|kreisel|ring|gasse|ueberblick`,
-`&zeit=nacht|daemmerung|tag`, `&regen=0|1`, `&pixel=16|32`, `&ui=0` (ohne Bedienfeld), `&namen=0` (ohne Schilder über den
+`&zeit=nacht|daemmerung|tag`, `&regen=auto|0|1` (Standard auto: Regen nur manchmal nach festem Plan, 1 dauernd, 0 nie), `&stimmung=neutral|froh|wuetend|aengstlich|traurig` (Gesichtsausdruck aller Figuren), `&pixel=16|32`, `&ui=0` (ohne Bedienfeld), `&namen=0` (ohne Schilder über den
 Figuren), `&fokus=0..6` (Nahaufnahme einer Figur der Reihe) mit `&seite=1`, `&solo=1`, `&abstand=`, `&hoehe=`, `&gehen=1`
 (die Reihe geht auf der Stelle), `&geste=winken|handy|uebergabe|reden` (die Reihe zeigt eine Geste),
 `&haende=handy|uebergabe|faeuste` (Ego-Hände sofort in dieser Haltung), `&anzeige=0` (ohne Uhr, Geld, Ort und Fadenkreuz),
-`&hinweis=1` (Anzeige mit dem Hinweis „E Ansprechen“), `&gruppe=1..4` und `&rueck=1` (Ansicht „Vielfalt“: welche fünf
+`&hinweis=1` (Anzeige mit dem Hinweis „E Ansprechen“), `&gruppe=1..5` und `&rueck=1` (Ansicht „Vielfalt“: welche fünf
 Figuren, von hinten), `&blick=0` (die Figuren sehen den Spieler nicht an). In der Konsole: `window.kiezLab` (Bühne, Welt,
 Spieler, Hände, `set({ mood, rain, density, view })`).
 
@@ -34,7 +34,7 @@ Spieler, Hände, `set({ mood, rain, density, view })`).
 src/game3d/
   engine/              Bühne (Renderer, Nachbearbeitung, zweite Ebene für die Hände, Messwerte) und Spieler (Ego-Sicht, Kollision)
   textures/            Pixel-Leinwand, Fassaden-Atlas mit Leucht-Schicht, Kacheln und Läden (alles im Code gemalt)
-  world/               Kiez aus Daten: Boden, Häuser, Wahrzeichen, Laternen und Zubehör, Himmel und Wetter
+  world/               Kiez aus Daten: Boden, Häuser, Wahrzeichen, Laternen und Zubehör, Himmel und Wetter (`weather.ts`: Regenplan)
     data/              Kiez-Daten (erzeugt, nicht von Hand ändern)
   people/              Figuren: aus dem Code (Look-System, Knochen, Gang, Gesten, Gesicht, Zubehör, Requisiten) und aus einem freien Paket
   ego/                 Ego-Sicht: Hände mit Handy, Übergabe und Fäusten (Arm-Berechnung, Posen) und die ruhige Anzeige

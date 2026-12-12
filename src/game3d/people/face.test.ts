@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { keyedRandom, lookFor } from '../../core';
 import { BLINK_SECONDS, createFaceDriver, mouthFrame } from './face';
 import { buildFigureData } from './figure';
-import { FRAME_NAMES, type FrameName } from './paintFace';
+import { FRAME_NAMES, type FrameName, MOODS, type Mood } from './paintFace';
 import { patchUv } from './parts';
 import type { Patch } from './sheet';
 
@@ -109,25 +109,30 @@ describe('Bilder der Kopfvorderseite', () => {
     skin: 2,
   });
   const data = buildFigureData(look, 'gesicht');
-  const frame = (name: FrameName): Patch => {
-    const found = data.frames.find((entry) => entry.name === name);
-    if (!found) throw new Error(`Bild ${name} fehlt`);
+  const frame = (name: FrameName, mood: Mood = 'neutral'): Patch => {
+    const found = data.frames.find((entry) => entry.name === name && entry.mood === mood);
+    if (!found) throw new Error(`Bild ${mood}:${name} fehlt`);
     return found.patch;
   };
 
-  it('malt vier Bilder in der Reihenfolge der Namen; das erste ist die Vorderseite des Kopfes selbst', () => {
-    expect(data.frames.map((entry) => entry.name)).toEqual(FRAME_NAMES);
+  it('malt vier Bilder je Stimmung in der Reihenfolge der Namen; das erste ist die Vorderseite des Kopfes selbst', () => {
+    expect(data.frames.filter((entry) => entry.mood === 'neutral').map((entry) => entry.name)).toEqual(FRAME_NAMES);
+    expect(data.frames).toHaveLength(FRAME_NAMES.length * MOODS.length);
+    expect(data.frames[0].mood).toBe('neutral');
     expect(frame('rest')).toBe(data.parts.boxes[0].faces.front);
   });
 
   it('legt die vier Bilder in verschiedene, gleich große Rechtecke des Bogens', () => {
-    const patches = FRAME_NAMES.map(frame);
+    const patches = FRAME_NAMES.map((name) => frame(name));
     for (const patch of patches) {
       expect(patch.w).toBe(patches[0].w);
       expect(patch.h).toBe(patches[0].h);
     }
     const spots = new Set(patches.map((patch) => `${patch.x},${patch.y}`));
     expect(spots.size).toBe(4);
+    // Auch alle Bilder aller Stimmungen liegen an eigenen Stellen.
+    const all = new Set(data.frames.map((entry) => `${entry.patch.x},${entry.patch.y}`));
+    expect(all.size).toBe(data.frames.length);
   });
 
   it('unterscheidet die Bilder nur dort, wo sich etwas bewegt: Augen beim Blinzeln, Mund beim Reden', () => {
@@ -169,5 +174,65 @@ describe('Bilder der Kopfvorderseite', () => {
       firsts.add(corners[0].join(','));
     }
     expect(firsts.size).toBe(4);
+  });
+});
+
+describe('Stimmung im Gesicht', () => {
+  const look = lookFor('stimmung', 'Probe', {
+    age: 30,
+    feminine: false,
+    hair: 'short',
+    glasses: 'none',
+    mask: 'none',
+    hat: 'none',
+    beard: 'none',
+    scar: 'none',
+    bruise: false,
+    tattoo: 'none',
+    eyes: 'open',
+    brows: 'soft',
+    mouth: 'neutral',
+    mouthItem: 'none',
+    skin: 2,
+  });
+  const data = buildFigureData(look, 'stimmung');
+  const frame = (name: FrameName, mood: Mood): Patch => {
+    const found = data.frames.find((entry) => entry.name === name && entry.mood === mood);
+    if (!found) throw new Error(`Bild ${mood}:${name} fehlt`);
+    return found.patch;
+  };
+  const rowsDiffer = (a: Patch, b: Patch, rows: number[]): boolean =>
+    rows.some((py) =>
+      Array.from({ length: a.w }, (_, px) => pixel(data, a, px, py) !== pixel(data, b, px, py)).some(Boolean),
+    );
+
+  it('malt jede Stimmung anders: Brauen (Zeilen 1 bis 4), Augen (5, 6) und Mund (9 bis 11)', () => {
+    const calm = frame('rest', 'neutral');
+    for (const mood of MOODS.filter((entry) => entry !== 'neutral')) {
+      const other = frame('rest', mood);
+      expect(rowsDiffer(calm, other, [1, 2, 3, 4]), `${mood} Brauen`).toBe(true);
+      expect(rowsDiffer(calm, other, [9, 10, 11]), `${mood} Mund`).toBe(true);
+    }
+  });
+
+  it('unterscheidet alle fünf Stimmungen voneinander', () => {
+    const faces = MOODS.map((mood) => frame('rest', mood));
+    for (let i = 0; i < faces.length; i++)
+      for (let j = i + 1; j < faces.length; j++)
+        expect(rowsDiffer(faces[i], faces[j], [1, 2, 3, 4, 5, 6, 9, 10, 11]), `${MOODS[i]} / ${MOODS[j]}`).toBe(true);
+  });
+
+  it('blinzelt in jeder Stimmung und öffnet den Mund beim Reden, ohne die Stirn anzurühren', () => {
+    for (const mood of MOODS) {
+      const rest = frame('rest', mood);
+      expect(rowsDiffer(rest, frame('blink', mood), [5, 6]), `${mood} Blinzeln`).toBe(true);
+      expect(rowsDiffer(rest, frame('wide', mood), [11, 12]), `${mood} Mund auf`).toBe(true);
+      expect(rowsDiffer(rest, frame('wide', mood), [0, 1, 2, 3, 4]), `${mood} Stirn`).toBe(false);
+    }
+  });
+
+  it('lässt die ruhigen Bilder so, wie sie vor den Stimmungen waren (Mund und Augen der Figur)', () => {
+    // Ruhig mit offenem Mund unterscheidet sich vom ruhigen Gesicht nur im Mund.
+    expect(rowsDiffer(frame('rest', 'neutral'), frame('half', 'neutral'), [5, 6])).toBe(false);
   });
 });

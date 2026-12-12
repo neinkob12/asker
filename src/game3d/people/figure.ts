@@ -23,7 +23,7 @@ import { createFaceDriver } from './face';
 import { gazeAt } from './gaze';
 import { createMotion } from './motion';
 import { paintFigure } from './paint';
-import type { FaceFrame, FrameName } from './paintFace';
+import type { FaceFrame, FrameName, Mood } from './paintFace';
 import { type Body, earsCovered, liftDark } from './paintKit';
 import { Parts, patchUv } from './parts';
 import { createPhone } from './props';
@@ -181,7 +181,7 @@ export function buildFigureData(
 /** Anteil der eigenen Farbe, mit dem Gesicht und Hände im Dunkeln mitleuchten (in der Figur nach Tageszeit skaliert). */
 const FACE_LIFT = 0.38;
 
-/** Gesicht (alle vier Bilder, die Seiten, Nase, Ohren) und Hände leuchten ein wenig mit, sonst sind sie bei Nacht dunkle Flecken. */
+/** Gesicht (alle Bilder, die Seiten, Nase, Ohren) und Hände leuchten ein wenig mit, sonst sind sie bei Nacht dunkle Flecken. */
 function liftFace(body: Body, frames: readonly FaceFrame[]): void {
   for (const frame of frames) frame.patch.lift(FACE_LIFT);
   const dim = FACE_LIFT * 0.8;
@@ -233,13 +233,19 @@ export function createFigure(look: Look, key: string, options: FigureOptions = {
   // Das Gesicht: Die Vorderseite des Kopfes ist der erste Quader, seine vier ersten Punkte die Vorderfläche. Zum Blinzeln
   // und Reden wechseln wir nur deren Bildkoordinaten auf eines der vier Bilder.
   const uv = geometry.getAttribute('uv') as BufferAttribute;
-  const corners = new Map(frames.map((frame) => [frame.name, patchUv(sheet, frame.patch)] as const));
-  let shownFrame: FrameName = 'rest';
+  const corners = new Map<string, ReturnType<typeof patchUv>>(
+    frames.map((frame) => [`${frame.mood}:${frame.name}`, patchUv(sheet, frame.patch)] as const),
+  );
+  let mood: Mood = 'neutral';
+  let phase: FrameName = 'rest';
+  let shownKey = 'neutral:rest';
   const showFrame = (name: FrameName): void => {
-    if (name === shownFrame) return;
-    const at = corners.get(name);
+    phase = name;
+    const key = `${mood}:${name}`;
+    if (key === shownKey) return;
+    const at = corners.get(key);
     if (!at) return;
-    shownFrame = name;
+    shownKey = key;
     for (let i = 0; i < 4; i++) uv.setXY(i, at[i][0], at[i][1]);
     uv.needsUpdate = true;
   };
@@ -296,6 +302,10 @@ export function createFigure(look: Look, key: string, options: FigureOptions = {
     lookAt(point: Vector3 | null): void {
       hasTarget = point !== null;
       if (point) target.copy(point);
+    },
+    setMood(next: Mood): void {
+      mood = next;
+      showFrame(phase);
     },
     setNightLift(amount: number): void {
       // Die Leuchtschicht trägt das Gesichtslicht und die Glut; am Tag ist beides unsichtbar.

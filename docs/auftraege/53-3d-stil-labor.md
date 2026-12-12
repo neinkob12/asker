@@ -79,6 +79,16 @@ ein Draw Call und ein Bogen von 256 × 256 Pixeln je Figur; nichts wird geladen.
   Code neu gerechnet.
 - [x] Entscheidung „Figuren aus dem Code“ in `docs/3d/konzept.md`, `CLAUDE.md` und `src/game3d/README.md` festgehalten.
 
+### Vierte Runde (Antworten des Spielers vom 12.12.2026)
+
+Antworten: zuerst Kunden, Dealer und Läufer; Vorbild Schedule 1, aber dunkler (mehr Kölner Street, Regen, dunkler Abend,
+Gasse, nicht pixeliger); Gesichter zeigen Stimmung; es regnet nur manchmal.
+
+- [x] Stimmung im Gesicht: fünf Ausdrücke (`Mood`), je vier Bilder, `Figure.setMood`, Labor `&stimmung=` und Auswahl im Bedienfeld, Tests.
+- [x] Rollen: Gruppe 5 der Vielfalt mit zwei Kunden, zwei Dealern und einem Läufer, je mit eigener Stimmung.
+- [x] Regen nur manchmal: `world/weather.ts` (fester Plan, getestet), Labor `&regen=auto` als Standard.
+- [ ] Offen: kantig oder leicht abgeschrägt (Vorbild Schedule 1) und Pixelgröße; weicher Übergang zwischen trocken und Regen.
+
 ## Fertig, wenn
 
 - Der Spieler an Bildern und im Browser entscheiden kann: Stimmung bei Nacht und Tag, Pixelgröße, Figuren aus dem Code
@@ -89,8 +99,9 @@ ein Draw Call und ein Bogen von 256 × 256 Pixeln je Figur; nichts wird geladen.
 
 Die Vorschläge zu Stimmung und Pixelgröße stehen mit Bildern in `docs/3d/konzept.md`, Abschnitt „Ergebnis des
 Stil-Labors (zur Entscheidung)“, dazu der Abschnitt „Hände und Anzeige in der Ego-Sicht“. **Entschieden ist: Figuren aus
-dem Code.** Offen für den Spieler: Stimmung (immer Regen oder manchmal) und Pixelgröße; dazu drei Fragen zu den Figuren
-(Rollen zuerst, Vorbilder und Form, Gesichtsausdruck), siehe „Offene Punkte“ 8 bis 10 in `docs/3d/konzept.md`.
+dem Code.** Entschieden in der vierten Runde: Rollen zuerst Kunden, Dealer, Läufer; Vorbild Schedule 1 nur dunkler; Gesichter zeigen
+Stimmung; Regen nur manchmal. Offen für den Spieler: kantig oder leicht abgeschrägt, und die Pixelgröße („Offene
+Punkte“ 9 in `docs/3d/konzept.md`).
 
 ## Danach
 

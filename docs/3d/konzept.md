@@ -3,8 +3,9 @@
 Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in drei
 Runden (Welt und Figuren; dann bessere Bewegung, Gesichter bei Nacht, Hände und Anzeige in der Ego-Sicht; dann Details an
 den Figuren aus dem Code). **Entschieden: Die Figuren kommen aus dem Code** (Auftrag des Spielers vom 12.12.2026, „Mach
-Code Figuren und füge Details hinzu“). Offen sind noch Stimmung und Pixelgröße (Abschnitt „Ergebnis des Stil-Labors“ mit
-den Entscheidungen, die jetzt anstehen). Es gibt noch kein Spiel, nur das Labor. Dieses Dokument ist die Referenz für den
+Code Figuren und füge Details hinzu“). Vierte Runde nach den Antworten des Spielers vom 12.12.2026 (Rollen, Vorbild, Stimmung im Gesicht, Regen nur manchmal,
+siehe „Vierte Runde“). Offen sind noch die Form (kantig oder leicht abgeschrägt) und die Pixelgröße (Abschnitt „Ergebnis
+des Stil-Labors“ mit den Entscheidungen, die jetzt anstehen). Es gibt noch kein Spiel, nur das Labor. Dieses Dokument ist die Referenz für den
 3D-Ableger. Das 2D-Spiel bleibt, wie es ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine
 Entscheidung ändert, ändert sie hier.
 
@@ -233,8 +234,8 @@ Bewegung war ihre Schwäche; die zweite Runde hat sie verbessert (Füße als eig
 Gewichtsverlagerung, Gesten über dem Gang, alles als reine Mathematik in `people/motion.ts` mit Tests), die dritte hat
 Gesicht, Körper und Kleidung nachgelegt. Die Geste „Handy“ trägt ein Handy als Requisite (Tütchen und Geld halten die
 Ego-Hände). Was bleibt: Es ist kein Ersatz für aufgenommene Bewegungen, Rennen, Ducken und Stürzen fehlen, und der
-Gesichtsausdruck wechselt nicht mit der Stimmung (Blinzeln, Reden und Blickrichtung gibt es, Wut, Angst oder Lächeln
-noch nicht). Das Paket bleibt nur als Reserve für Passanten im Hintergrund.
+Gesichtsausdruck wechselt erst seit der vierten Runde mit der Stimmung (froh, wütend, ängstlich, traurig); er wird
+noch nicht aus dem Spiel gesteuert. Das Paket bleibt nur als Reserve für Passanten im Hintergrund.
 
 #### Dritte Runde: Details an den Figuren aus dem Code
 
@@ -254,12 +255,34 @@ von 256 × 256 Pixeln, nichts wird geladen, alles hängt weiter am Look-System u
 
 **Die Vielfalt-Ansicht** (Ansicht „Vielfalt“ im Bedienfeld, `?ansicht=vielfalt`) zeigt 20 erfundene Figuren in vier
 Gruppen zu je fünf (`lab/gallery.ts`: Dienst und Straße, Alltag, Szene, Körperbau und Alter), umschaltbar mit
-`&gruppe=1..4` und von hinten mit `&rueck=1`. Jede trägt ein Schild mit dem, was an ihr auffallen soll. Ein Test sorgt
+`&gruppe=1..5` und von hinten mit `&rueck=1`. Jede trägt ein Schild mit dem, was an ihr auffallen soll. Ein Test sorgt
 dafür, dass die Ansicht wirklich Vielfalt zeigt: jedes Zubehör, schmal und kräftig, jung und alt, beide Dienstkleidungen,
 beide Geschlechter, mindestens fünf Hauttöne. Alle Namen sind erfunden (Regel HEIKEL).
 
-Vorschläge, was jetzt fehlt, stehen unten bei „Offene Punkte“: welche Rollen zuerst fertig werden sollen, ob es
-Referenzbilder gibt und ob die Figuren kantig bleiben oder leicht abgeschrägt werden.
+Was jetzt fehlte, hat der Spieler in der vierten Runde beantwortet (siehe unten).
+
+#### Vierte Runde: Rollen, Vorbild, Stimmung im Gesicht, Regen nur manchmal
+
+Antworten des Spielers (12.12.2026): **Zuerst kommen Kunden, Dealer und Läufer.** Vorbild ist *Schedule 1* („ganz gut,
+aber ein bisschen mehr“): nicht pixeliger, sondern ein anderer, dunklerer Touch, mehr Kölner Street, Regenwetter, dunkler
+Abend, Gasse. **Gesichter sollen Stimmung zeigen.** **Es soll nur manchmal regnen, nicht immer.**
+
+- **Stimmung im Gesicht.** Fünf Ausdrücke (`Mood` in `people/paintFace.ts`: ruhig, froh, wütend, ängstlich, traurig),
+  je vier Bilder (Ruhe, Blinzeln, Mund halb und ganz offen), also 20 Bilder im Bogen statt vier. Gezeigt wird die Stimmung
+  an Brauen, Augen, Mund und ein paar Pixeln der Wangen; `Figure.setMood(mood)` tauscht sie zur Laufzeit, Blinzeln und
+  Reden laufen darüber weiter. Das ruhige Gesicht ist pixelgleich zu vorher. Messen: pro Figur kommen rund 3 % des
+  Bogens dazu.
+- **Rollen.** Gruppe 5 der Vielfalt (`&gruppe=5`): Kunde Dieter (verzweifelt), Kundin Jule (froh), Dealer Ali (ruhig,
+  Kette, Goldzahn), Dealer Boris (wütend), Läufer Mo (nervös, Kapuze, Bauchtasche). Alle Namen sind erfunden.
+- **Regen.** Das Labor regnet im Standard „Mal so, mal so“ (`&regen=auto`, `world/weather.ts`): trocken 150 bis 330
+  Sekunden, dann 45 bis 120 Sekunden Regen, fest aus einem Schlüssel gewürfelt. `&regen=1` regnet dauernd (die Bilder),
+  `&regen=0` nie. Der Wechsel ist noch ein harter Schnitt (Nebel, Himmel und Licht springen).
+- **Vorbild.** Schedule 1 zeigt eher leicht abgerundete, weichere Figuren: Das hängt an der Frage „kantig oder leicht
+  abgeschrägt“, die noch offen ist.
+
+Bilder: [Fünf Stimmungen](stil/40-stimmungen.jpg), [Rollen](stil/41-rollen-kunden-dealer-laeufer.jpg),
+[von hinten](stil/42-rollen-von-hinten.jpg), [bei Nacht und Regen](stil/43-rollen-nacht-regen.jpg),
+[Gasse bei Nacht im Regen](stil/44-gasse-nacht-regen.jpg).
 
 ### 4. Hände und Anzeige in der Ego-Sicht
 
@@ -304,9 +327,9 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
 
 | Frage | Vorschlag |
 | --- | --- |
-| Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau; Regen oft, aber nicht immer |
+| Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau, dunkler Kölner Straßen-Touch (Gasse, Abend); **Regen nur manchmal** (Entschieden 12.12.2026) |
 | Pixelgröße | 16 als Standard, 32 als Einstellung |
-| Figuren | **Entschieden (12.12.2026): aus dem Code**, mit Details (Gesicht, Körperbau, Zubehör, Dienstkleidung); Paket nur als Reserve |
+| Figuren | **Entschieden (12.12.2026): aus dem Code**, mit Details (Gesicht, Körperbau, Zubehör, Dienstkleidung) und Stimmung im Gesicht; Paket nur als Reserve; zuerst Kunden, Dealer und Läufer |
 | Ego-Sicht | Hände nur im Handeln, Anzeige mit vier Dingen (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz) |
 | Nächste Runde im Labor | Nur, falls Stimmung oder Pixelgröße noch Bilder brauchen oder die Figuren eine Rolle mehr brauchen (siehe „Offene Punkte“); sonst beginnt der Fahrplan |
 | Danach | Fahrplan unten, Schritt 1 „Kiez begehbar“ |
@@ -334,11 +357,10 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
 6. **Ton.** Schritte, Stadt, Musik im Kiez (aus Kneipen und Autos statt als Hintergrund?).
 7. **Echte Namen.** Straßennamen und Wahrzeichen sind echt. Läden, Kneipen und Personen bleiben erfunden (Regel HEIKEL
    aus `docs/recherche/README.md`).
-8. **Figuren: Rollen zuerst.** Die Details sind für beliebige Looks gebaut. Welche Rollen als Erstes eine eigene
-   Ausstattung bekommen sollen (Kunden, Dealer und Läufer, Gang-Leute, Polizei, Zoll und Sicherheit, Wirte und
-   Verkäufer), hängt am Fahrplan: Der erste Abcheck braucht Kunden und Passanten, Schritt 4 die Polizei.
-9. **Figuren: Vorbilder und Form.** Gibt es Bilder oder Spiele, an denen sich die Figuren messen sollen? Und bleiben sie
-   so kantig wie jetzt, oder dürfen Köpfe und Schultern leicht abgeschrägt werden (etwas mehr Dreiecke, ein weicheres
-   Bild, der Pixel-Look bleibt über die Textur)?
-10. **Gesichtsausdruck.** Blinzeln, Reden und Blickrichtung gibt es. Sollen Gesichter auch Stimmung zeigen (Wut, Angst,
-    Lächeln), etwa beim Feilschen und bei der Polizei-Kontrolle? Das wären weitere Gesichtsbilder je Figur.
+8. **Figuren: Rollen zuerst.** *Beantwortet (12.12.2026): Kunden, Dealer und Läufer zuerst.* Danach Gang-Leute, Polizei,
+   Zoll und Sicherheit, Wirte und Verkäufer (Schritt 4 braucht die Polizei).
+9. **Figuren: Vorbilder und Form.** *Vorbild beantwortet: Schedule 1, aber dunkler, mehr Kölner Street, Regen nur
+   manchmal, nicht pixeliger.* **Noch offen:** Bleiben die Figuren so kantig wie jetzt, oder dürfen Köpfe und Schultern
+   leicht abgeschrägt werden (etwas mehr Dreiecke, weicheres Bild, der Pixel-Look bleibt über die Textur)? Schedule 1
+   spricht für leicht abgeschrägt; ein Vergleichsbild wäre der nächste Schritt.
+10. **Gesichtsausdruck.** *Beantwortet (12.12.2026): Gesichter zeigen Stimmung* (vierte Runde, fünf Ausdrücke).

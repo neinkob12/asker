@@ -1,9 +1,11 @@
-// Die Vielfalt im Stil-Labor: zwanzig Figuren aus dem Code, jede mit etwas anderem zum Ansehen (Dienstkleidung, Zubehör,
-// Körperbau, Alter, Haare, Schmuck). Sie stehen in vier Gruppen zu fünf; die Ansicht „Vielfalt“ zeigt eine Gruppe, auf
+// Die Vielfalt im Stil-Labor: fünfundzwanzig Figuren aus dem Code, jede mit etwas anderem zum Ansehen (Dienstkleidung, Zubehör,
+// Körperbau, Alter, Haare, Schmuck, Stimmung). Sie stehen in fünf Gruppen zu fünf, die fünfte sind die ersten Rollen des
+// Spiels (Kunden, Dealer, Läufer); die Ansicht „Vielfalt“ zeigt eine Gruppe, auf
 // Wunsch von hinten (Rucksack, Bauchtasche, Schal sieht man erst dort ganz). Alle Namen und Gesichter sind erfunden.
 
 import type { Look } from '../../core';
 import type { FigureOptions } from '../people/figure';
+import type { Mood } from '../people/paintFace';
 
 export interface GalleryEntry {
   name: string;
@@ -11,6 +13,8 @@ export interface GalleryEntry {
   note: string;
   look: Partial<Look>;
   options?: FigureOptions;
+  /** Gesichtsausdruck der Figur (ohne Angabe ruhig). */
+  mood?: Mood;
 }
 
 export const GALLERY: readonly GalleryEntry[] = [
@@ -330,6 +334,99 @@ export const GALLERY: readonly GalleryEntry[] = [
       brows: 'hard',
     },
     options: { accessory: 'waistbag' },
+  },
+  // Gruppe 5: Kunden, Dealer, Läufer (die ersten Rollen des Spiels, jede mit einer anderen Stimmung im Gesicht)
+  {
+    name: 'Kunde Dieter',
+    note: 'Stammkunde, verzweifelt, Ringe unter den Augen',
+    look: {
+      age: 49,
+      feminine: false,
+      skin: 1,
+      hair: 'short',
+      hairColor: 5,
+      beard: 'stubble',
+      top: 'jacket',
+      topColor: 5,
+      eyes: 'rings',
+      brows: 'soft',
+      mouth: 'tired',
+    },
+    options: { accessory: 'bag', build: 'slim' },
+    mood: 'sad',
+  },
+  {
+    name: 'Kundin Jule',
+    note: 'Feiernde Kundin, freut sich auf den Abend',
+    look: {
+      age: 24,
+      feminine: true,
+      skin: 1,
+      hair: 'ponytail',
+      hairColor: 3,
+      top: 'bomber',
+      topColor: 6,
+      earring: 'hoops',
+      mouth: 'grin',
+    },
+    options: { accessory: 'waistbag', build: 'slim' },
+    mood: 'happy',
+  },
+  {
+    name: 'Dealer Ali',
+    note: 'Ruhig, Kette, Cap nach hinten, Goldzahn',
+    look: {
+      age: 27,
+      feminine: false,
+      skin: 3,
+      hat: 'backcap',
+      top: 'puffer',
+      topColor: 0,
+      chain: 'thick',
+      teeth: 'gold',
+      brows: 'hard',
+      eyes: 'narrow',
+      mouth: 'smirk',
+    },
+    options: { accessory: 'waistbag', watch: true },
+    mood: 'neutral',
+  },
+  {
+    name: 'Dealer Boris',
+    note: 'Wütend, Lederjacke, Halstattoo',
+    look: {
+      age: 35,
+      feminine: false,
+      skin: 0,
+      hair: 'buzz',
+      hairColor: 1,
+      beard: 'full',
+      top: 'leather',
+      topColor: 1,
+      tattoo: 'neck',
+      brows: 'heavy',
+      mouth: 'hard',
+    },
+    options: { accessory: 'none', build: 'stocky' },
+    mood: 'angry',
+  },
+  {
+    name: 'Läufer Mo',
+    note: 'Nervös, Kapuze, Bauchtasche, hält Ausschau',
+    look: {
+      age: 18,
+      feminine: false,
+      skin: 2,
+      hat: 'hood',
+      top: 'hoodie',
+      topColor: 4,
+      mask: 'none',
+      eyes: 'open',
+      brows: 'soft',
+      mouth: 'neutral',
+    },
+    options: { accessory: 'waistbag', build: 'slim' },
+    mood: 'scared',
   },
 ];
 
