@@ -311,8 +311,8 @@ höchstens fünf Nachrichten pro Stunde zwischen Sessions: Befunde für alle ste
 machen, die Leute sehen), Low Poly, für den PC im Browser. Fragerunde mit 30 Fragen als Pop-ups; alle Entscheidungen
 stehen in [`docs/3d/konzept.md`](../3d/konzept.md): eigenes Spiel im selben Repo mit der Welt des 2D-Spiels, Start am
 Chlodwigplatz aus echten Grundrissen, „Nachtschicht in Low Poly“ mit Pixel-Texturen, Gaming-PC. Vor der Umsetzung wird
-das Design an einem Stil-Labor geklärt (eigener Einstieg `3d/index.html`, Code unter `src/game3d/`). Das 2D-Spiel bleibt
-unberührt.
+das Design an einem Stil-Labor geklärt (eigener Einstieg `3d/index.html`, Code unter `src/game3d/`; gebaut in zwei
+Runden: Welt und Figuren, dann Bewegung, Gesichter bei Nacht, Hände und Anzeige). Das 2D-Spiel bleibt unberührt.
 
 ## Mergen
 

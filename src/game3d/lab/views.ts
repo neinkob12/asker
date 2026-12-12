@@ -10,6 +10,9 @@ export interface LabView {
   free?: boolean;
 }
 
+/** Acht Figuren auf einer Linie von Norden nach Süden, jede in einer anderen Phase des Gangs, alle mit Blick nach Süden. */
+export const GAIT_SHEET = { x: 7.2, y: -25, step: 0.95, count: 8, speed: 1.4 };
+
 export const VIEWS: readonly LabView[] = [
   { id: 'platz', label: 'Platz', eye: [-6.5, -57, 1.7], target: [-17.5, 6, 9] },
   { id: 'torburg', label: 'Torburg', eye: [-4, -15, 1.7], target: [-17.5, 5, 12.5] },
@@ -19,6 +22,14 @@ export const VIEWS: readonly LabView[] = [
   { id: 'ring', label: 'Ubierring', eye: [28, -80.5, 1.7], target: [150, -48, 4] },
   { id: 'gasse', label: 'Seitenstraße', eye: [-58, -112.5, 1.7], target: [-140, -137, 4] },
   { id: 'ueberblick', label: 'Überblick', eye: [70, -150, 70], target: [-12, -25, 0], free: true },
+  // Der Gang in acht Bildern nebeneinander (Seitenansicht auf Hüfthöhe, schwebende Kamera).
+  {
+    id: 'gang',
+    label: 'Gang',
+    eye: [GAIT_SHEET.x - 5.4, GAIT_SHEET.y, 1.05],
+    target: [GAIT_SHEET.x, GAIT_SHEET.y, 0.98],
+    free: true,
+  },
 ];
 
 /** Wo die Figuren zum Vergleich stehen: vor dem Büdchen am Platz, in einer Reihe von Norden nach Süden, Blick nach Westen. */

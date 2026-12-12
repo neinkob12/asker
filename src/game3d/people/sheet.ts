@@ -2,7 +2,7 @@
 // Brust, Ärmel, Hosenbein …). Dazu eine zweite Schicht für alles, was leuchtet (Handy-Bildschirm, Glut der Zigarette).
 // Figuren haben feinere Pixel als die Häuser (64 statt 16 pro Meter), sonst hätte ein Gesicht nur drei Pixel Breite.
 
-import { type Color, mix, PixelCanvas } from '../textures/pixels';
+import { type Color, mix, PixelCanvas, shade } from '../textures/pixels';
 
 /** Pixel pro Meter auf einer Figur. Ein Pixel ist gut anderthalb Zentimeter. */
 export const FIGURE_DENSITY = 64;
@@ -89,6 +89,20 @@ export class Patch {
   /** Leuchtet im Dunkeln in dieser Farbe. */
   glow(px: number, py: number, color: Color): void {
     if (this.inside(px, py)) this.sheet.glow.set(this.x + px, this.y + py, color);
+  }
+
+  /**
+   * Lässt die Fläche im Dunkeln mit einem Bruchteil ihrer eigenen Farbe mitleuchten (Gesichter und Hände, damit man sie
+   * bei Nacht lesen kann). Was schon leuchtet (Glut), bleibt unberührt.
+   */
+  lift(factor: number): void {
+    const { glow } = this.sheet;
+    for (let py = 0; py < this.h; py++) {
+      for (let px = 0; px < this.w; px++) {
+        if (glow.get(this.x + px, this.y + py) === 0)
+          glow.set(this.x + px, this.y + py, shade(this.get(px, py), factor));
+      }
+    }
   }
 
   /** Ausschnitt mit eigenen Koordinaten. */

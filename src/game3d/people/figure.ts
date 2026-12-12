@@ -1,24 +1,27 @@
 // Figur aus dem Code: ein kantiger Mensch aus Quadern mit Pixel-Textur, gemalt aus dem Look-System des Spiels (Hautton,
-// Gesicht, Frisur, Bart, Brille, Mütze, Oberteil, Schmuck). Elf Knochen, jeder Quader hängt fest an einem; Gang und
-// Ruhehaltung sind von Hand gerechnet. Ein Netz, ein Material, ein Draw Call pro Figur, etwa 700 Dreiecke.
+// Gesicht, Frisur, Bart, Brille, Mütze, Oberteil, Schmuck). Dreizehn Knochen (rig.ts), jeder Quader hängt fest an einem;
+// Gang, Stand und Gesten rechnet motion.ts von Hand. Ein Netz, ein Material, ein Draw Call pro Figur, etwa 700 Dreiecke.
 
 import {
-  Bone,
   CanvasTexture,
   Group,
   LinearMipmapLinearFilter,
   MeshStandardMaterial,
   NearestFilter,
-  Skeleton,
   SkinnedMesh,
   SRGBColorSpace,
 } from 'three';
 import { keyedRandom, type Look } from '../../core';
 import { type Color, shade } from '../textures/pixels';
+import { createMotion } from './motion';
 import { type Body, paintFigure } from './paint';
-import { BONE_IDS, type BoneId, Parts } from './parts';
+import { Parts } from './parts';
+import { createPhone } from './props';
+import { buildRig, FOOT, type Shape, shapeOf } from './rig';
 import { FIGURE_DENSITY, Sheet } from './sheet';
 import type { Figure } from './types';
+
+export type { Shape } from './rig';
 
 const hex = (value: string): Color => Number.parseInt(value.slice(1), 16);
 // Dieselben Farben wie die Porträts im Handy (src/ui, LOOK_COLORS): Eine Figur hat hier denselben Hautton wie dort.
@@ -32,61 +35,12 @@ const SHOES = [
   { upper: 0x6a4a2c, sole: 0x1e1a16 },
 ];
 
-const PARENT: Record<BoneId, BoneId | null> = {
-  hips: null,
-  spine: 'hips',
-  head: 'spine',
-  armL: 'spine',
-  elbowL: 'armL',
-  armR: 'spine',
-  elbowR: 'armR',
-  legL: 'hips',
-  kneeL: 'legL',
-  legR: 'hips',
-  kneeR: 'legR',
-};
+/** Hautton und Farbe des Oberteils eines Looks (auch für die Arme in Ego-Sicht). */
+export const skinColor = (look: Look): Color => SKIN[Math.min(SKIN.length - 1, Math.max(0, look.skin))];
+export const topColor = (look: Look): Color => TOP[look.topColor % TOP.length];
 
-export interface Shape {
-  torsoW: number;
-  torsoD: number;
-  pelvisW: number;
-  armW: number;
-  legW: number;
-  headW: number;
-  scale: number;
-}
-
-function shapeOf(look: Look, rng: () => number): Shape {
-  const feminine = look.feminine;
-  return {
-    torsoW: feminine ? 20 : 23,
-    torsoD: feminine ? 13 : 14,
-    pelvisW: feminine ? 24 : 23,
-    armW: feminine ? 5 : 6,
-    legW: feminine ? 9 : 10,
-    headW: { narrow: 11, oval: 12, round: 13, square: 13 }[look.face],
-    scale: (feminine ? 0.95 : 1) * (0.97 + rng() * 0.07),
-  };
-}
-
-/** Gelenke in der Grundhaltung, in Pixeln (x links der Figur, y von den Füßen, z nach vorn). */
-function pivots(shape: Shape): Record<BoneId, readonly [number, number, number]> {
-  const armX = shape.torsoW / 2 + shape.armW / 2 + 0.2;
-  const legX = shape.legW / 2 + 0.6;
-  return {
-    hips: [0, 54, 0],
-    spine: [0, 66, 0],
-    head: [0, 97, 0],
-    armL: [armX, 94, 0],
-    elbowL: [armX, 76, 0],
-    armR: [-armX, 94, 0],
-    elbowR: [-armX, 76, 0],
-    legL: [legX, 54, 0],
-    kneeL: [legX, 28, 0],
-    legR: [-legX, 54, 0],
-    kneeR: [-legX, 28, 0],
-  };
-}
+/** Körpergröße in Pixeln des Bogens (Fußsohle bis Scheitel ohne Mütze). */
+const HEIGHT_PX = 115;
 
 /** Körperteile: links angelegt, rechts als Spiegelbild mit denselben Bildern. */
 function buildBody(parts: Parts, shape: Shape): Body {
@@ -100,14 +54,20 @@ function buildBody(parts: Parts, shape: Shape): Body {
   const foreArm = parts.box('elbowL', [armX, 67, 0], [shape.armW - 1, 18, 6]);
   const hand = parts.box('elbowL', [armX, 55, 0.5], [shape.armW - 1, 6, 6]);
   const thigh = parts.box('legL', [legX, 41, 0], [shape.legW, 27, 11]);
-  const shin = parts.box('kneeL', [legX, 17, 0], [shape.legW - 2, 22, 9]);
-  const shoe = parts.box('kneeL', [legX, 3, 3.5], [shape.legW - 2, 6, 17]);
+  // Das Schienbein reicht zwei Pixel in den Schuh hinein, damit beim Abrollen des Fußes keine Lücke am Knöchel aufgeht.
+  const shin = parts.box('kneeL', [legX, 16, 0], [shape.legW - 2, 24, 9]);
+  // Der Schuh hängt am Fußknochen (Gelenk am Knöchel) und ist einen Pixel breiter als das Bein.
+  const shoe = parts.box(
+    'footL',
+    [legX, (FOOT.sole + 1) / 2, 3.5],
+    [shape.legW - 1, FOOT.sole + 1, FOOT.heel + FOOT.toe],
+  );
   parts.mirror(upperArm, 'armR');
   parts.mirror(foreArm, 'elbowR');
   parts.mirror(hand, 'elbowR');
   parts.mirror(thigh, 'legR');
   parts.mirror(shin, 'kneeR');
-  parts.mirror(shoe, 'kneeR');
+  parts.mirror(shoe, 'footR');
   return { head, neck, torso, pelvis, upperArm, foreArm, hand, thigh, shin, shoe };
 }
 
@@ -122,7 +82,7 @@ export function buildFigureData(
   const parts = new Parts(sheet);
   const body = buildBody(parts, shape);
 
-  const top = TOP[look.topColor % TOP.length];
+  const top = topColor(look);
   const matching = look.top === 'tracksuit' || look.top === 'suit';
   const pants = matching ? shade(top, 0.92) : PANTS[Math.floor(rng() * PANTS.length)];
   const shoe =
@@ -132,14 +92,29 @@ export function buildFigureData(
     rng,
     parts,
     body,
-    skin: SKIN[Math.min(SKIN.length - 1, Math.max(0, look.skin))],
+    skin: skinColor(look),
     hair: HAIR[look.hairColor % HAIR.length],
     top,
     pants,
     shoe,
   });
+  liftFace(body);
   sheet.bleed();
   return { parts, sheet, shape, rng };
+}
+
+/** Anteil der eigenen Farbe, mit dem Gesicht und Hände im Dunkeln mitleuchten (in der Figur nach Tageszeit skaliert). */
+const FACE_LIFT = 0.38;
+
+/** Gesicht (vorn und seitlich) und Hände leuchten ein wenig mit, sonst sind sie bei Nacht nur dunkle Flecken. */
+function liftFace(body: Body): void {
+  const { front, px, nx } = body.head.faces;
+  front.lift(FACE_LIFT);
+  px.lift(FACE_LIFT * 0.8);
+  nx.lift(FACE_LIFT * 0.8);
+  for (const patch of [body.hand.faces.front, body.hand.faces.back, body.hand.faces.px, body.hand.faces.nx]) {
+    patch.lift(FACE_LIFT * 0.8);
+  }
 }
 
 /** Baut eine Figur nach dem Look. `key` bestimmt alles, was der Look offen lässt (Hose, Schuhe, Körnung, Größe). */
@@ -163,32 +138,13 @@ export function createFigure(look: Look, key: string): Figure {
     metalness: 0,
   });
 
-  // Skelett.
-  const scale = 1 / FIGURE_DENSITY;
-  const pivot = pivots(shape);
-  const bones = new Map<BoneId, Bone>();
-  for (const id of BONE_IDS) {
-    const bone = new Bone();
-    bone.name = id;
-    bones.set(id, bone);
-  }
-  const bone = (id: BoneId): Bone => bones.get(id) as Bone;
-  for (const id of BONE_IDS) {
-    const p = pivot[id];
-    const parent = PARENT[id];
-    if (parent) {
-      const q = pivot[parent];
-      bone(id).position.set((p[0] - q[0]) * scale, (p[1] - q[1]) * scale, (p[2] - q[2]) * scale);
-      bone(parent).add(bone(id));
-    } else {
-      bone(id).position.set(p[0] * scale, p[1] * scale, p[2] * scale);
-    }
-  }
+  // Skelett und Netz.
+  const rig = buildRig(shape);
   const geometry = parts.geometry();
   const mesh = new SkinnedMesh(geometry, material);
-  mesh.add(bone('hips'));
+  mesh.add(rig.root);
   mesh.updateMatrixWorld(true);
-  mesh.bind(new Skeleton(BONE_IDS.map(bone)));
+  mesh.bind(rig.skeleton);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // Die Hülle des Netzes kennt die Bewegung der Knochen nicht.
@@ -197,49 +153,30 @@ export function createFigure(look: Look, key: string): Figure {
   root.add(mesh);
   root.scale.setScalar(shape.scale);
 
-  // Bewegung von Hand: Ruhe (Atmen, Gewicht verlagern, umsehen) und Gehen (Schritt, Armschwung, Wippen).
-  const hips = bone('hips');
-  const spine = bone('spine');
-  const head = bone('head');
-  const baseY = pivot.hips[1] * scale;
-  let time = rng() * 30;
-  let phase = rng() * Math.PI * 2;
-  let walk = 0;
+  const motion = createMotion(rig, rng);
+  // Das Handy liegt in der rechten Hand und ist nur bei der Geste „Handy“ zu sehen.
+  const phone = createPhone();
+  phone.object.position.set(0, -19 / FIGURE_DENSITY, 3.6 / FIGURE_DENSITY);
+  phone.object.visible = false;
+  rig.bones.elbowR.add(phone.object);
 
   return {
     kind: 'code',
     object: root,
-    height: 115 * scale * shape.scale,
+    height: (HEIGHT_PX / FIGURE_DENSITY) * shape.scale,
     update(dt: number, speed: number): void {
-      time += dt;
-      walk += (Math.min(1, speed / 1.2) - walk) * Math.min(1, dt * 8);
-      phase += dt * speed * 4.2;
-      const amp = walk * Math.min(1.5, 0.75 + speed * 0.12);
-      const s = Math.sin(phase);
-      const c = Math.cos(phase);
-      const idle = 1 - walk;
-      const breath = Math.sin(time * 1.7);
-
-      hips.position.y = baseY + walk * (Math.abs(c) * 0.026 - 0.013) + idle * breath * 0.0015;
-      hips.rotation.z = walk * s * 0.045 + idle * Math.sin(time * 0.55) * 0.018;
-      hips.rotation.y = walk * s * 0.08;
-      spine.rotation.y = -walk * s * 0.14 + idle * Math.sin(time * 0.4) * 0.03;
-      spine.rotation.x = 0.04 + idle * breath * 0.008 + walk * 0.05;
-      head.rotation.y = idle * Math.sin(time * 0.37 + 1) * 0.35 + walk * s * 0.05;
-      head.rotation.x = -0.02 + idle * Math.sin(time * 0.29) * 0.06 - walk * 0.03;
-
-      bone('legL').rotation.x = -s * 0.6 * amp + idle * 0.02;
-      bone('legR').rotation.x = s * 0.6 * amp - idle * 0.02;
-      bone('kneeL').rotation.x = 0.04 + Math.max(0, c) * 0.95 * amp;
-      bone('kneeR').rotation.x = 0.04 + Math.max(0, -c) * 0.95 * amp;
-      bone('armL').rotation.x = s * 0.55 * amp + idle * breath * 0.01;
-      bone('armR').rotation.x = -s * 0.55 * amp - idle * breath * 0.01;
-      bone('armL').rotation.z = 0.05;
-      bone('armR').rotation.z = -0.05;
-      bone('elbowL').rotation.x = -(0.16 + 0.5 * Math.max(0, -s) * amp + idle * 0.03 * breath);
-      bone('elbowR').rotation.x = -(0.16 + 0.5 * Math.max(0, s) * amp);
+      motion.update(dt, speed);
+      phone.object.visible = motion.shown.kind === 'phone' && motion.shown.weight > 0.35;
+    },
+    gesture(kind, seconds): void {
+      motion.gesture(kind, seconds);
+    },
+    setNightLift(amount: number): void {
+      // Die Leuchtschicht trägt das Gesichtslicht und die Glut; am Tag ist beides unsichtbar.
+      material.emissiveIntensity = amount;
     },
     dispose(): void {
+      phone.dispose();
       geometry.dispose();
       material.dispose();
       texture.dispose();

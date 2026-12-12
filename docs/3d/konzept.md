@@ -1,6 +1,7 @@
 # Köln Tycoon 3D (Arbeitstitel) – Konzept
 
-Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor. Es gibt noch
+Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in zwei
+Runden (Welt und Figuren; dann bessere Bewegung, Gesichter bei Nacht, Hände und Anzeige in der Ego-Sicht). Es gibt noch
 kein Spiel, nur das Labor (Abschnitt „Ergebnis des Stil-Labors“ mit den Entscheidungen, die jetzt anstehen). Dieses
 Dokument ist die Referenz für den 3D-Ableger. Das 2D-Spiel bleibt, wie es
 ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine Entscheidung ändert, ändert sie hier.
@@ -158,14 +159,15 @@ Erst danach beginnt das Spiel.
 Das Labor steht (`src/game3d/`, Beschreibung in [`src/game3d/README.md`](../../src/game3d/README.md)). Die Bilder in
 [`docs/3d/stil/`](stil/) sind ohne Grafikkarte gerechnet (`npm run screenshot:3d`); **Bilder pro Sekunde sagen sie nicht**,
 die zeigt das Bedienfeld im Browser auf dem eigenen Rechner. Gemessen sind Draw Calls und Dreiecke: je Ansicht
-150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke, mit Läden, Laternen, Autos und sieben Figuren. Das Budget
-(400 und 1,5 Millionen) bleibt also mehrfach frei.
+150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke, mit Läden, Laternen, Autos und sieben Figuren, dazu die Hände mit
+11 bis 42 Draw Calls und unter 600 Dreiecken (höchstens 226 Draw Calls zusammen). Das Budget (400 und 1,5 Millionen)
+bleibt also mehrfach frei.
 
 **Was gebaut ist:** 440 × 440 m Chlodwigplatz aus Overture Maps (798 Häuser, 176 Straßen und Wege, Grün, 104 Bäume),
 Severinstorburg von Hand, ein Büdchen als fester Laden am Platz, Pixel-Texturen aus dem Code (Putz, Klinker, Schaufenster, Rollläden mit Graffiti,
 Schilder in Pixelschrift, 32 erfundene Läden), Nacht, Dämmerung und Tag mit Regen und nassem Boden, sieben Figuren in
-einer Reihe (vier aus dem Code, drei aus dem Paket, stehend und gehend), zwei Passanten auf der Straße, Durchlaufen
-in Ego-Sicht mit Kollision.
+einer Reihe (vier aus dem Code, drei aus dem Paket, stehend und gehend, dazu Gesten), zwei Passanten auf der Straße,
+Durchlaufen in Ego-Sicht mit Kollision, Hände mit Handy, Übergabe und Fäusten und eine ruhige Anzeige.
 
 ### 1. Stimmung und Licht
 
@@ -181,9 +183,12 @@ Labors. Am Tag liest man Fassaden, Schilder und Gesichter am besten.
 | [Torburg bei Nacht](stil/05-torburg-nacht.jpg), [Gasse bei Nacht](stil/06-gasse-nacht.jpg), [Gasse am Tag](stil/07-gasse-tag.jpg) | Die Ecke am Platz und eine Wohnstraße. |
 | [Ring in der Dämmerung](stil/09-ring-daemmerung.jpg), [Überblick Dämmerung](stil/10-ueberblick-daemmerung.jpg), [Überblick Nacht](stil/11-ueberblick-nacht.jpg) | Von oben sieht man, dass die Laternen die Straßen zeichnen. |
 
-Offen: Soll es **immer regnen** (Look) oder nur manchmal (Wetter aus dem 2D-Spiel)? Wie dunkel darf es werden, ohne dass
-man Gesichter nicht mehr liest? Gesichter bei Nacht brauchen vermutlich einen schwachen Ausgleich (Laterne am Treffpunkt
-oder Gesichtslicht).
+**Gesichter bei Nacht** sind in der zweiten Runde gelöst: Das Gesicht liegt in der Leucht-Schicht der Figur und wird nachts
+um einen festen Betrag angehoben (`setNightLift`), das Licht der Welt bleibt, wie es ist. Vorher-nachher:
+[Gesichter bei Nacht](stil/24-nacht-gesichter.jpg). Man liest Augen, Brauen und Mund jetzt auch dort, wo keine Laterne steht.
+
+Offen: Soll es **immer regnen** (Look) oder nur manchmal (Wetter aus dem 2D-Spiel)? Wie dunkel darf es werden, solange
+man Gesichter liest? (Mit dem Gesichtslicht geht es dunkler als vorher.)
 
 ### 2. Größe der Pixel
 
@@ -199,25 +204,50 @@ Bilder: [Reihe am Tag](stil/12-figuren-tag.jpg), [bei Nacht](stil/13-figuren-nac
 [gehend](stil/14-figuren-gehen.jpg), [Seitenansicht Code](stil/15-gang-code.jpg) und
 [Paket](stil/16-gang-paket.jpg), [Nahaufnahme Code | Paket | Code](stil/17-nah-code-paket-code.jpg) sowie
 [Murat](stil/18-nah-murat.jpg), [Jana](stil/19-nah-jana.jpg), [Hein](stil/20-nah-hein.jpg), [Kerim](stil/21-nah-kerim.jpg).
+Zweite Runde: [Gang in Phasen](stil/22-gang-phasen.jpg) (ein Schritt in acht Phasen, Seitenansicht) und
+[Gesten](stil/23-gesten.jpg) (Winken, Handy, Übergabe, Reden).
 
 | | Aus dem Code (`people/figure.ts`) | Aus dem Paket (Quaternius, CC0) |
 | --- | --- | --- |
 | Stil | Kantig mit Pixel-Gesicht, passt zur Welt | Glatt und ruhig, wirkt wie aus einem anderen Spiel |
 | Look-System | Alles kommt mit: Frisur, Bart, Brille, Kopfbedeckung, Oberteil, Kette, Narbe, Veilchen, Tattoo, Goldzahn, Ohrringe, Maske, Zigarette mit Glut | Nur Haut, Haar und Oberteil lassen sich umfärben, das Gesicht nicht |
 | Porträt = Figur | Ja, dieselbe Beschreibung wie im Handy | Nein |
-| Bewegung | Von Hand gerechnet (Atmen, Wiegen, Umsehen, Gang mit Knie und Armschwung), wirkt steifer | Fertige Clips (Idle, Walk, Run, Wave …), wirkt natürlicher |
-| Kosten | 1 Draw Call, rund 700 Dreiecke, 11 Knochen | rund 6.200 Dreiecke, 62 Knochen, Material je Figur |
+| Bewegung | Von Hand gerechnet: Gang mit Knie und abrollendem Fuß, Becken und Schultern drehen gegeneinander, Gewicht wandert über das Standbein, Atmen und Umsehen im Stand, vier Gesten (Winken, Handy, Übergabe, Reden). Seit der zweiten Runde weich genug für Kulisse und Gegenüber | Fertige Clips (Idle, Walk, Run, Wave …), wirkt natürlicher |
+| Kosten | 1 Draw Call, rund 700 Dreiecke, 13 Knochen (das Handy nur, solange die Geste „Handy“ läuft) | rund 6.200 Dreiecke, 62 Knochen, Material je Figur |
 | Lizenz | eigen | CC0, belegt in `public/game3d/models/LIZENZ.md`; nur Pakete mit klarer Lizenz |
 
 Vorschlag: **auf den Figuren aus dem Code aufbauen.** Nur sie tragen das Look-System, und 20 bis 30 Leute in Sichtweite
-sind damit billig. Die Bewegung ist ihre Schwäche: Gewichtsverlagerung, weichere Schritte und Gesten kommen als
-nächste Runde, die Clips des Pakets dienen als Vorbild. Das Paket bleibt als Reserve für Passanten.
+sind damit billig. Die Bewegung war ihre Schwäche; die zweite Runde hat sie verbessert (Füße als eigene Knochen, ein Schritt
+mit Abrollen und Gewichtsverlagerung, Gesten über dem Gang, alles als reine Mathematik in `people/motion.ts` mit Tests).
+Die Geste „Handy“ trägt ein Handy als Requisite (Tütchen und Geld halten die Ego-Hände). Was bleibt: Es ist kein Ersatz für aufgenommene Bewegungen,
+Rennen, Ducken und Stürzen fehlen, und die Gesichter ändern ihren Ausdruck nicht. Das Paket bleibt als Reserve für
+Passanten.
 
 ### 4. Hände und Anzeige in der Ego-Sicht
 
-Noch nicht im Labor: Die Ego-Sicht zeigt bisher nur die Welt (Hände nur beim Handeln, Antwort 27). Vorschlag für die
-nächste Runde im Labor: Hände mit Handy, Tütchen und Geld in dem Stil der Figuren, eine ruhige Anzeige (Uhr, Geld,
-Fadenkreuz), das Handy in der Hand.
+Gebaut in der zweiten Runde (`src/game3d/ego/`). Im Labor: **Tab** zieht das Handy, **G** streckt die Hände zur
+Übergabe aus, **F** ballt die Fäuste (Linksklick schlägt zu); dieselbe Taste noch einmal legt die Hände weg. Nach
+Antwort 27 sind Hände nur zu sehen, wenn man etwas tut; sonst ist das Bild frei.
+
+| Bild | |
+| --- | --- |
+| [Handy bei Nacht](stil/25-haende-handy-nacht.jpg), [am Tag](stil/26-haende-handy-tag.jpg) | Die rechte Hand hält das Handy mit Uhr, Nachricht und Dock; der Bildschirm wirft nachts einen bläulichen Schein auf die Hand. |
+| [Übergabe](stil/27-haende-uebergabe-nacht.jpg) | Zwei offene Hände mit Tütchen und Geld vor dem Gegenüber, die Hände ragen nicht in die Figur. |
+| [Fäuste](stil/28-haende-faeuste-nacht.jpg), [Schlag](stil/29-haende-schlag-nacht.jpg) | Gekämpft wird nur mit Fäusten (Frage 16): zwei Fäuste in Deckung, ein Linksklick schlägt mit der rechten Hand aus. |
+| [Anzeige bei Nacht](stil/30-anzeige-nacht.jpg), [am Tag](stil/31-anzeige-tag.jpg) | Uhr mit Wochentag und Wetter, darunter der nächste Termin; unten links sauberes Geld und Schwarzgeld; unten rechts Ort und „Aufmerksamkeit“; in der Mitte ein Punkt, der bei einem Ziel zum Ring wird und die Taste nennt. |
+
+Wie es gebaut ist: Die Arme sind zwei Quader-Knochen, die ein Zwei-Knochen-Rechner (`ego/arm.ts`) aus Schulter und
+Handposition beugt; die Haltungen stehen als Daten in `ego/poses.ts` und werden weich überblendet, dazu Gehen, Atmen
+und Nachschwingen mit der Maus. Haut und Ärmel kommen aus dem Look des Spielers, das Handy zeigt einen eigenen
+Pixel-Bildschirm. Die Hände haben eine **zweite Ebene** (eigene Kamera, eigenes Licht, nach der Welt gezeichnet, Tiefe
+gelöscht): So ragen sie nie in Wände, der Bloom erfasst sie trotzdem. Die Anzeige ist HTML im Look „Glas“ des 2D-Spiels
+und kostet keinen Draw Call. Die Hände sind aus einzelnen Quadern und kosten 11 (Handy), 28 (Fäuste) bis 42 (Übergabe)
+Draw Calls, aber nur 120 bis 500 Dreiecke; wird es eng, lassen sie sich zu einem Netz zusammenfassen.
+
+Vorschlag: **Hände nur im Handeln** (Handy ziehen, Übergabe, Kampf), dazu die schlichte Anzeige. Die Anzeige bleibt auf
+vier Dinge begrenzt (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz mit Hinweis); alles andere steckt im Handy, wie im
+2D-Spiel. Offen: Wie viel vom Handy man in der Hand bedient (nur ansehen oder auch antippen), ob der Spieler seinen Hautton
+selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (Rückstoß, Treffer-Wackeln).
 
 ### Was Daten und Labor gezeigt haben
 
@@ -238,8 +268,9 @@ Fadenkreuz), das Handy in der Hand.
 | --- | --- |
 | Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau; Regen oft, aber nicht immer |
 | Pixelgröße | 16 als Standard, 32 als Einstellung |
-| Figuren | Aus dem Code, Bewegung verbessern; Paket nur als Reserve |
-| Nächste Runde im Labor | Hände und Anzeige in der Ego-Sicht, Gesichter bei Nacht, bessere Bewegung |
+| Figuren | Aus dem Code (Bewegung und Gesichter bei Nacht sind jetzt besser); Paket nur als Reserve |
+| Ego-Sicht | Hände nur im Handeln, Anzeige mit vier Dingen (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz) |
+| Nächste Runde im Labor | Nur, falls Stimmung, Pixelgröße oder Figuren noch Bilder brauchen; sonst beginnt der Fahrplan |
 | Danach | Fahrplan unten, Schritt 1 „Kiez begehbar“ |
 
 ## Fahrplan (Vorschlag für nach der Design-Phase)

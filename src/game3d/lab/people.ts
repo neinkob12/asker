@@ -4,9 +4,10 @@
 import { type Camera, type Scene, Vector3 } from 'three';
 import { type Look, lookFor } from '../../core';
 import { createFigure } from '../people/figure';
+import { cycleSeconds } from '../people/motion';
 import { createPackFigure } from '../people/packFigure';
-import type { Figure } from '../people/types';
-import { FIGURE_ROW } from './views';
+import type { Figure, GestureKind } from '../people/types';
+import { FIGURE_ROW, GAIT_SHEET } from './views';
 
 interface Standing {
   /** Wird über der Figur angezeigt. */
@@ -110,11 +111,20 @@ export function figureY(index: number): number {
   return FIGURE_ROW.y - (index - (ROW.length - 1) / 2) * FIGURE_ROW.step;
 }
 
+/** Wie lange eine im Labor gewählte Geste gehalten wird (praktisch: bis man sie abwählt). */
+const HOLD = 1_000_000;
+
 export interface LabPeople {
   /** Alle Figuren sind geladen und stehen in der Szene. */
   readonly ready: Promise<void>;
   /** Nur die n-te Figur der Reihe zeigen (null: alle). Für Nahaufnahmen ohne Nachbarn im Bild. */
   solo(index: number | null): void;
+  /** Alle Figuren der Reihe zeigen diese Geste (null: keine). */
+  setGesture(kind: GestureKind | null): void;
+  /** Gesichtslicht aller Figuren: 0 = aus (Tag), 1 = voll (Nacht). */
+  setNightLift(amount: number): void;
+  /** Die Reihe durch acht Figuren in acht Phasen des Gangs ersetzen (für Bilder vom Gang). */
+  setGait(on: boolean): void;
   setLabels(on: boolean): void;
   update(dt: number, camera: Camera): void;
   dispose(): void;
@@ -124,10 +134,16 @@ export function createLabPeople(
   scene: Scene,
   container: HTMLElement,
   groundAt: (x: number, y: number) => number,
-  /** Die Reihe geht auf der Stelle (für Bilder vom Gang). */
-  walkInPlace = false,
+  options: { walkInPlace?: boolean; gesture?: GestureKind | null } = {},
 ): LabPeople {
+  const walkInPlace = options.walkInPlace ?? false;
+  let gesture = options.gesture ?? null;
   const figures: Figure[] = [];
+  /** Die acht Phasen des Gangs: stehen eingefroren, werden nicht weiterbewegt. */
+  const gait: Figure[] = [];
+  let gaitOn = false;
+  let gaitBuilding: Promise<void> | null = null;
+  let lift = 0;
   const row: Figure[] = [];
   const tags: Array<{ element: HTMLElement; figure: Figure }> = [];
   const walkers: Array<{ figure: Figure; y: number; dir: 1 | -1; x: number }> = [];
@@ -136,8 +152,46 @@ export function createLabPeople(
   const place = (figure: Figure, x: number, y: number, facing: number): void => {
     figure.object.position.set(x, groundAt(x, y), -y);
     figure.object.rotation.y = facing;
+    figure.object.visible = !gaitOn;
+    figure.setNightLift(lift);
     scene.add(figure.object);
     figures.push(figure);
+  };
+
+  const buildGait = (): Promise<void> => {
+    gaitBuilding ??= (async () => {
+      const look = lookFor('lab:gang', 'Gang', {
+        ...CLEAN,
+        age: 28,
+        feminine: false,
+        skin: 2,
+        hair: 'short',
+        hairColor: 1,
+        top: 'jacket',
+        topColor: 0,
+      });
+      const frame = 1 / 60;
+      for (let i = 0; i < GAIT_SHEET.count; i++) {
+        // Derselbe Schlüssel: gleiche Figur, gleicher Anfang. Erst einlaufen, dann i/8 eines Zyklus weiter.
+        const figure = createFigure(look, 'lab:gang');
+        for (let k = 0; k < 120; k++) figure.update(frame, GAIT_SHEET.speed);
+        const extra = (i / GAIT_SHEET.count) * cycleSeconds(GAIT_SHEET.speed);
+        for (let t = 0; t < extra; t += frame) figure.update(frame, GAIT_SHEET.speed);
+        const y = GAIT_SHEET.y + ((GAIT_SHEET.count - 1) / 2 - i) * GAIT_SHEET.step;
+        figure.object.position.set(GAIT_SHEET.x, groundAt(GAIT_SHEET.x, y), -y);
+        // Blick nach Süden (+Z).
+        figure.object.rotation.y = 0;
+        figure.object.visible = gaitOn;
+        figure.setNightLift(lift);
+        scene.add(figure.object);
+        gait.push(figure);
+      }
+    })();
+    return gaitBuilding;
+  };
+
+  const applyGesture = (): void => {
+    for (const figure of row) figure.gesture(gesture, HOLD);
   };
 
   const ready = (async () => {
@@ -167,6 +221,8 @@ export function createLabPeople(
       place(figure, x, y, dir === -1 ? Math.PI : 0);
       walkers.push({ figure, x, y, dir });
     }
+    applyGesture();
+    if (gaitBuilding) await gaitBuilding;
   })();
 
   const projected = new Vector3();
@@ -174,6 +230,21 @@ export function createLabPeople(
     ready,
     solo(index) {
       for (const figure of figures) figure.object.visible = index === null || figure === row[index];
+    },
+    setGesture(kind) {
+      gesture = kind;
+      applyGesture();
+    },
+    setNightLift(amount) {
+      lift = amount;
+      for (const figure of [...figures, ...gait]) figure.setNightLift(amount);
+    },
+    setGait(on) {
+      gaitOn = on;
+      // Im Gang-Bild stehen nur die acht Phasen; die Reihe und die Läufer sind ausgeblendet.
+      for (const figure of figures) figure.object.visible = !on;
+      for (const figure of gait) figure.object.visible = on;
+      if (on) void buildGait();
     },
     setLabels(on) {
       labels = on;
@@ -206,7 +277,7 @@ export function createLabPeople(
       }
     },
     dispose() {
-      for (const figure of figures) {
+      for (const figure of [...figures, ...gait]) {
         scene.remove(figure.object);
         figure.dispose();
       }

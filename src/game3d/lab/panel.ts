@@ -60,8 +60,7 @@ export function createPanel(container: HTMLElement, title: string, subtitle: str
   }
   const stats = element('div', 'lab-stats');
   const hint = element('div', 'lab-hint');
-  const cross = element('div', 'lab-cross');
-  container.append(root, stats, hint, cross);
+  container.append(root, stats, hint);
   const refresh = () => {
     for (const update of updates) update();
   };
@@ -79,7 +78,6 @@ export function createPanel(container: HTMLElement, title: string, subtitle: str
       root.hidden = !visible;
       stats.hidden = !visible;
       hint.hidden = !visible;
-      cross.hidden = !visible;
     },
   };
 }

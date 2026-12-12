@@ -17,6 +17,8 @@ export const BONE_IDS = [
   'kneeL',
   'legR',
   'kneeR',
+  'footL',
+  'footR',
 ] as const;
 export type BoneId = (typeof BONE_IDS)[number];
 

@@ -20,6 +20,8 @@ export interface Player {
   pitch: number;
   /** Läuft der Spieler gerade selbst (Zeigersperre oder Tasten)? */
   readonly locked: boolean;
+  /** Aktuelles Lauftempo in m/s (weich gemittelt). */
+  readonly speed: number;
   /** Stellt Ort und Blick: Auge auf (x, y, eye), Blick zum Ziel. free = Kamera schwebt (Überblick), keine Schwerkraft. */
   lookFrom(eye: readonly [number, number, number], target: readonly [number, number, number], free?: boolean): void;
   update(dt: number): void;
@@ -124,6 +126,9 @@ export function createPlayer(
     pitch: 0,
     get locked() {
       return locked;
+    },
+    get speed() {
+      return speed;
     },
     lookFrom(eye, target, floating = false) {
       player.x = eye[0];

@@ -2,13 +2,22 @@
 // festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Pixelgröße der Texturen, Art der Figuren.
 //
 // Adresse: /3d/ (Entwicklung: npm run dev, dann http://localhost:5173/3d/). Parameter für Bilder:
-//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1
+//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1
 //   &pixel=16|32  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
 //   &seite=1 (Nahaufnahme von der Seite)  &gehen=1 (die Reihe geht auf der Stelle)  &solo=1 (nur die Figur im Fokus)  &abstand=  &hoehe=
+//   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)
+//   &haende=handy|uebergabe|faeuste (Ego-Hände sofort in dieser Haltung; im Spiel: Tab Handy, G Übergabe, F Fäuste)
+//   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 
 import './lab.css';
+import { lookFor } from '../../core';
+import { createHands } from '../ego/hands';
+import { createHud } from '../ego/hud';
+import { LAB_TIMES } from '../ego/phoneScreen';
+import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
+import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
 import { buildKiez } from '../world/kiez';
@@ -17,6 +26,16 @@ import { createLabPeople, figureY } from './people';
 import { FIGURE_ROW, LAB_SHOPS, VIEWS } from './views';
 
 const MOOD_PARAM: Record<string, MoodId> = { nacht: 'night', daemmerung: 'dusk', tag: 'day' };
+const NIGHT_LIFT: Record<MoodId, number> = { night: 1, dusk: 0.5, day: 0 };
+const GESTURE_PARAM: Partial<Record<string, GestureKind>> = {
+  winken: 'wave',
+  handy: 'phone',
+  uebergabe: 'give',
+  reden: 'talk',
+};
+const HANDS_PARAM: Partial<Record<string, HandState>> = { handy: 'phone', uebergabe: 'give', faeuste: 'fists' };
+/** Tasten für die Ego-Hände: noch einmal drücken legt sie wieder weg. */
+const HAND_KEYS: Partial<Record<string, HandState>> = { Tab: 'phone', KeyG: 'give', KeyF: 'fists' };
 
 function start(): void {
   const container = document.getElementById('lab');
@@ -27,9 +46,33 @@ function start(): void {
     rain: params.has('regen') ? params.get('regen') === '1' : true,
     density: params.get('pixel') === '32' ? 32 : 16,
     view: VIEWS.find((view) => view.id === params.get('ansicht'))?.id ?? VIEWS[0].id,
+    gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
+    hands: HANDS_PARAM[params.get('haende') ?? ''] ?? ('none' as HandState),
+    hud: params.get('anzeige') !== '0',
   };
 
   const stage = createStage(container);
+  // Die Anzeige: im Labor mit erfundenen Werten (Uhrzeit nach Tageszeit, siehe applyMood).
+  const hud = createHud(container, {
+    time: LAB_TIMES.night.time,
+    day: LAB_TIMES.night.day,
+    weather: 'Regen',
+    place: 'Chlodwigplatz',
+    district: 'Südstadt',
+    clean: 320,
+    dirty: 1250,
+    heat: 0.35,
+    appointment: { who: 'Hein', where: 'Büdchen am Tor', at: LAB_TIMES.night.next, meters: 40 },
+    prompt: params.get('hinweis') === '1' ? { key: 'E', text: 'Ansprechen', target: 'Murat' } : null,
+  });
+  hud.setVisible(state.hud);
+  // Die Hände des Spielers: eigene Szene, die über die Welt gelegt wird (siehe ego/hands.ts).
+  const hands = createHands(
+    lookFor('lab:spieler', 'Du', { feminine: false, age: 26, skin: 3, top: 'hoodie', topColor: 2 }),
+    'lab:spieler',
+  );
+  const handsLayer = stage.addOverlay(hands.scene, hands.camera);
+  hands.warm(stage.renderer);
   const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { density: state.density, shops: LAB_SHOPS });
   const player = createPlayer(
     stage.camera,
@@ -42,6 +85,17 @@ function start(): void {
 
   const applyMood = () => {
     kiez.setMood(state.mood, state.rain);
+    // Gesichter und Hände leuchten im Dunkeln etwas mit (Nacht ganz, Dämmerung halb, Tag nicht).
+    people.setNightLift(NIGHT_LIFT[state.mood]);
+    hands.setMood(state.mood, state.rain);
+    hands.setNightLift(NIGHT_LIFT[state.mood]);
+    const clock = LAB_TIMES[state.mood];
+    hud.set({
+      time: clock.time,
+      day: clock.day,
+      weather: state.rain ? 'Regen' : state.mood === 'day' ? 'Bedeckt' : 'Klar',
+      appointment: { who: 'Hein', where: 'Büdchen am Tor', at: clock.next, meters: 40 },
+    });
     const bloom = kiez.atmosphere.bloom;
     stage.setBloom(bloom.strength, bloom.radius, bloom.threshold);
   };
@@ -49,9 +103,16 @@ function start(): void {
     const view = VIEWS.find((entry) => entry.id === state.view) ?? VIEWS[0];
     player.lookFrom(view.eye, view.target, view.free);
     showLabels();
+    people.setGait(state.view === 'gang');
   };
 
-  const HINT = 'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen';
+  const HINT = 'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste';
+  const setHands = (value: HandState, instant = false) => {
+    state.hands = value;
+    hands.setState(value, instant);
+    handsLayer.setEnabled(hands.visible);
+    panel.refresh();
+  };
   const panel = createPanel(
     container,
     'Stil-Labor · Chlodwigplatz',
@@ -95,6 +156,39 @@ function start(): void {
         },
       },
       {
+        label: 'Geste',
+        choices: [
+          { value: null, label: 'Keine' },
+          ...(Object.keys(GESTURE_LABELS) as GestureKind[]).map((kind) => ({
+            value: kind,
+            label: GESTURE_LABELS[kind],
+          })),
+        ],
+        get: () => state.gesture,
+        set: (value: GestureKind | null) => {
+          state.gesture = value;
+          people.setGesture(value);
+        },
+      },
+      {
+        label: 'Hände (Tab · G · F)',
+        choices: HAND_STATES.map((value) => ({ value, label: HAND_STATE_LABELS[value] })),
+        get: () => state.hands,
+        set: (value: HandState) => setHands(value),
+      },
+      {
+        label: 'Anzeige',
+        choices: [
+          { value: true, label: 'An' },
+          { value: false, label: 'Aus' },
+        ],
+        get: () => state.hud,
+        set: (value: boolean) => {
+          state.hud = value;
+          hud.setVisible(value);
+        },
+      },
+      {
         label: 'Blickpunkt',
         choices: VIEWS.map((view) => ({ value: view.id, label: view.label })),
         get: () => state.view,
@@ -108,7 +202,10 @@ function start(): void {
   panel.setHint(HINT);
   panel.setVisible(params.get('ui') !== '0');
 
-  const people = createLabPeople(stage.scene, container, kiez.groundAt, params.get('gehen') === '1');
+  const people = createLabPeople(stage.scene, container, kiez.groundAt, {
+    walkInPlace: params.get('gehen') === '1',
+    gesture: state.gesture,
+  });
   const showLabels = () => people.setLabels(state.view === 'figuren' && params.get('namen') !== '0');
   const lab = { frames: 0, peopleReady: false };
   people.ready.then(() => {
@@ -130,11 +227,34 @@ function start(): void {
 
   applyMood();
   applyView();
+  setHands(state.hands, true);
+
+  window.addEventListener('keydown', (event) => {
+    const wanted = HAND_KEYS[event.code];
+    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    setHands(state.hands === wanted ? 'none' : wanted);
+  });
+  // Mit erhobenen Fäusten schlägt ein Klick zu (die Maus ist dann schon im Spiel gefangen).
+  stage.renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (event.button === 0 && document.pointerLockElement === stage.renderer.domElement) hands.punch();
+  });
 
   let sinceStats = 1;
+  let lastYaw = player.yaw;
+  let lastPitch = player.pitch;
   stage.onFrame((dt) => {
     lab.frames++;
     player.update(dt);
+    // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
+    hands.update(dt, {
+      speed: player.speed,
+      yawRate: (player.yaw - lastYaw) / Math.max(dt, 1e-3),
+      pitchRate: (player.pitch - lastPitch) / Math.max(dt, 1e-3),
+    });
+    lastYaw = player.yaw;
+    lastPitch = player.pitch;
+    handsLayer.setEnabled(hands.visible);
     kiez.update(dt, stage.camera);
     people.update(dt, stage.camera);
     sinceStats += dt;
@@ -156,6 +276,7 @@ function start(): void {
       stage,
       kiez,
       player,
+      hands,
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);

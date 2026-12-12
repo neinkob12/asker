@@ -41,6 +41,23 @@ den zweiten Einstieg, `package.json` das Skript `screenshot:3d`.
 - [x] Tests: `world/geo.test.ts`, `world/data/chlodwigplatz.test.ts`, `people/figure.test.ts` (400 Looks, gültige
   Geometrie, gleiche Eingabe gleiche Figur).
 
+### Zweite Runde (Bewegung, Gesichter, Ego-Sicht)
+
+Nach „Mach weiter“ mit den empfohlenen Vorgaben (Nacht und Dämmerung als Hauptlook, 16 Pixel pro Meter als Standard mit
+32 wählbar, Code-Figuren als Basis); alles bleibt im Labor umschaltbar.
+
+- [x] Bessere Bewegung der Code-Figuren: 13 Knochen mit Füßen, Gang mit abrollendem Fuß und Gewichtsverlagerung, Becken
+  und Schultern gegeneinander, Gesten (Winken, Handy, Übergabe, Reden), das Handy als Requisite (`people/motion.ts`,
+  `people/props.ts`, Tests `motion.test.ts`); die Paket-Figuren spielen gehaltene Gesten als Schleife.
+- [x] Gesichter bei Nacht lesbar: Gesichtslicht in der Leucht-Schicht (`setNightLift`), Bilder vorher und nachher.
+- [x] Ego-Sicht mit Händen (`ego/`): Handy mit Bildschirm, Übergabe mit Tütchen und Geld, Fäuste mit Schlag; Tab, G, F;
+  Arm-Rechner und Posen mit Tests (`arm.test.ts`, `poses.test.ts`); zweite Ebene der Bühne für die Hände
+  (`stage.addOverlay`).
+- [x] Ruhige Anzeige im Stil „Glas“ (`ego/hud.ts`, Test `hud.test.ts`): Uhr, Termin, Geld, Ort mit Aufmerksamkeit,
+  Fadenkreuz mit Hinweis.
+- [x] Bilder 22 bis 31 in `docs/3d/stil/` (`npm run screenshot:3d`, neue Bilder: `gang-phasen-*`, `geste-*`, `nacht-*`,
+  `haende-*`, `anzeige-*`); die Bilder 1 bis 21 sind mit dem neuen Code neu gerechnet.
+
 ## Fertig, wenn
 
 - Der Spieler an Bildern und im Browser entscheiden kann: Stimmung bei Nacht und Tag, Pixelgröße, Figuren aus dem Code
@@ -50,8 +67,8 @@ den zweiten Einstieg, `package.json` das Skript `screenshot:3d`.
 ## Ergebnis
 
 Die Vorschläge zu Stimmung, Pixelgröße und Figuren stehen mit Bildern in `docs/3d/konzept.md`, Abschnitt „Ergebnis des
-Stil-Labors (zur Entscheidung)“. Entscheiden muss der Spieler; offen ist außerdem die Ego-Sicht mit Händen und Anzeige,
-die das Labor noch nicht zeigt.
+Stil-Labors (zur Entscheidung)“, dazu der Abschnitt „Hände und Anzeige in der Ego-Sicht“. Entscheiden muss der Spieler:
+Stimmung (immer Regen oder manchmal), Pixelgröße, Figuren.
 
 ## Danach
 

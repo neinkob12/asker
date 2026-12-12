@@ -434,10 +434,16 @@ mit Pixel-Texturen, Gaming-PC im Browser, nicht Handy), Start am Chlodwigplatz; 
 Beschreibung `src/game3d/README.md`, ausprobieren mit `npm run dev` und `/3d/`, Bilder mit `npm run screenshot:3d`). Kiez aus
 Overture-Daten (`tools/build-kiez.py`, `world/data/`, nur Wahrzeichen behalten Namen, Läden und Kneipen sind erfunden),
 Pixel-Texturen im Code (`textures/`), Welt (`world/`), Figuren aus dem Code nach dem Look-System (`people/figure.ts`) und
-aus einem freien Paket (`people/packFigure.ts`, CC0, Herkunft in `public/game3d/models/LIZENZ.md`). `src/game3d` darf den
+aus einem freien Paket (`people/packFigure.ts`, CC0, Herkunft in `public/game3d/models/LIZENZ.md`). Die Code-Figuren haben 13
+Knochen mit Füßen, einen Gang mit Gewichtsverlagerung, Gesten (`GestureKind`, `Figure.gesture`) und nachts ein Gesichtslicht
+(`Figure.setNightLift`); gerechnet wird in `people/motion.ts` (reine Mathematik, getestet), Requisiten stehen in
+`people/props.ts`. Die Ego-Sicht (`ego/`): Hände mit Handy, Übergabe und Fäusten (`createHands`, Arm-Rechner `solveArm`,
+Haltungen als Daten in `POSES`; Tab, G, F und `?haende=`) auf einer zweiten Ebene der Bühne (`stage.addOverlay`: eigene
+Kamera, Tiefe gelöscht, vor dem Bloom) und die ruhige Anzeige (`createHud`: Uhr, Termin, Geld, Ort mit Aufmerksamkeit,
+Fadenkreuz mit Hinweis; `?anzeige=0`). `src/game3d` darf den
 Kern (`src/core/index.ts`) benutzen, aber keine Module und keine Oberfläche des 2D-Spiels; Würfe fest aus einem Schlüssel
 (`keyedRandom`), nie `Math.random()`. Entschieden ist noch nicht: Stimmung, Pixelgröße, Figuren (Vorschläge mit Bildern in
-`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"), Ego-Sicht mit Händen und Anzeige fehlt im Labor noch.
+`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze

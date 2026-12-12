@@ -79,7 +79,8 @@ function paintLegs(ctx: PaintContext): void {
   // Knieknick und Saum.
   for (const patch of [s.front, s.back, s.px, s.nx]) {
     patch.rect(0, 0, patch.w, 1, shade(pants, 0.84));
-    patch.rect(0, patch.h - 2, patch.w, 2, shade(pants, 0.86));
+    // Der Saum sitzt zwei Pixel über dem unteren Rand: Das Schienbein steckt dort schon im Schuh.
+    patch.rect(0, patch.h - 4, patch.w, 2, shade(pants, 0.86));
   }
   if (look.top === 'tracksuit') {
     for (const patch of [t.px, t.nx, s.px, s.nx]) patch.rect(Math.floor(patch.w / 2), 0, 1, patch.h, WHITE);

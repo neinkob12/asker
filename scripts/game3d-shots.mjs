@@ -54,6 +54,81 @@ const SHOTS = [
     abstand: 3.4,
     hoehe: 0.95,
   },
+  // Der Gang in acht Phasen (größer gerendert, die Figuren sind klein im Bild).
+  { name: 'gang-phasen-tag', ansicht: 'gang', zeit: 'tag', regen: 0, pixel: 16, size: [2400, 1350] },
+  { name: 'gang-phasen-nacht', ansicht: 'gang', zeit: 'nacht', regen: 0, pixel: 16, size: [2400, 1350] },
+  // Gesten der Figur aus dem Code (Murat von vorn).
+  ...['winken', 'handy', 'uebergabe', 'reden'].map((geste) => ({
+    name: `geste-${geste}`,
+    ansicht: 'figuren',
+    zeit: 'tag',
+    regen: 0,
+    pixel: 16,
+    fokus: 0,
+    solo: 1,
+    abstand: 2.7,
+    hoehe: 1.15,
+    geste,
+  })),
+  // Ego-Hände (ego/hands.ts) mit der Anzeige (ego/hud.ts): Handy am Büdchen, Übergabe und Fäuste gegenüber einer Figur.
+  { name: 'haende-handy-nacht', ansicht: 'buedchen', zeit: 'nacht', regen: 1, pixel: 16, haende: 'handy', anzeige: 1 },
+  { name: 'haende-handy-tag', ansicht: 'buedchen', zeit: 'tag', regen: 0, pixel: 16, haende: 'handy', anzeige: 1 },
+  {
+    name: 'haende-uebergabe-nacht',
+    ansicht: 'figuren',
+    zeit: 'nacht',
+    regen: 1,
+    pixel: 16,
+    fokus: 0,
+    abstand: 1.5,
+    hoehe: 1.3,
+    haende: 'uebergabe',
+    anzeige: 1,
+  },
+  {
+    name: 'haende-faeuste-nacht',
+    ansicht: 'figuren',
+    zeit: 'nacht',
+    regen: 1,
+    pixel: 16,
+    fokus: 6,
+    abstand: 1.7,
+    hoehe: 1.5,
+    haende: 'faeuste',
+    anzeige: 1,
+  },
+  // Der Schlag auf dem Höhepunkt: rechte Faust ganz vorn.
+  {
+    name: 'haende-schlag-nacht',
+    ansicht: 'figuren',
+    zeit: 'nacht',
+    regen: 1,
+    pixel: 16,
+    fokus: 6,
+    abstand: 1.7,
+    hoehe: 1.5,
+    haende: 'faeuste',
+    anzeige: 1,
+    schlag: 1,
+  },
+  // Nur die Anzeige: Uhr, Termin, Geld, Ort, Aufmerksamkeit, Fadenkreuz mit Hinweis auf die Taste.
+  {
+    name: 'anzeige-nacht',
+    ansicht: 'figuren',
+    zeit: 'nacht',
+    regen: 1,
+    pixel: 16,
+    fokus: 0,
+    abstand: 3.4,
+    hoehe: 1.45,
+    anzeige: 1,
+    hinweis: 1,
+  },
+  { name: 'anzeige-tag', ansicht: 'platz', zeit: 'tag', regen: 0, pixel: 16, anzeige: 1 },
+  // Gesichter bei Nacht und Regen (mit Gesichtslicht, siehe people/figure.ts setNightLift).
+  { name: 'nacht-murat', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 0 },
+  { name: 'nacht-jana', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 2 },
+  { name: 'nacht-kerim', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 6 },
   { name: 'nah-murat', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 0 },
   { name: 'nah-paketmann', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 1 },
   { name: 'nah-jana', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 2 },
@@ -87,6 +162,7 @@ try {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   for (const shot of shots) {
     const page = await context.newPage();
+    if (shot.size) await page.setViewportSize({ width: shot.size[0], height: shot.size[1] });
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('console', (message) => {
@@ -103,7 +179,9 @@ try {
       query.set('fokus', String(shot.fokus));
       query.set('namen', '0');
     }
-    for (const key of ['seite', 'gehen', 'solo', 'abstand', 'hoehe'])
+    // Die Anzeige ist nur auf den Bildern an, die sie zeigen sollen.
+    query.set('anzeige', String(shot.anzeige ?? 0));
+    for (const key of ['seite', 'gehen', 'solo', 'abstand', 'hoehe', 'geste', 'haende', 'hinweis'])
       if (shot[key] !== undefined) query.set(key, String(shot[key]));
     const started = Date.now();
     await page.goto(`${base}3d/?${query}`, { waitUntil: 'load', timeout: 120_000 });
@@ -127,11 +205,16 @@ try {
           }),
         frames,
       );
-      const stats = await page.evaluate(() => {
+      const stats = await page.evaluate((punch) => {
         const lab = window.kiezLab;
         lab.stage.stop();
+        // schlag: ein Bild auf dem Höhepunkt des Schlags (die halbe Dauer ist vorbei).
+        if (punch) {
+          lab.hands.punch();
+          lab.stage.renderOnce(0.14);
+        }
         return { calls: lab.stage.stats.calls, triangles: lab.stage.stats.triangles, ...lab.kiez.stats };
-      });
+      }, Boolean(shot.schlag));
       await page.screenshot({ path: `${out}/${shot.name}.png` });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       console.log(

@@ -25,12 +25,23 @@ export interface StageStats {
   triangles: number;
 }
 
+/** Eine zweite Szene mit eigener Kamera, die über die Welt gelegt wird (Ego-Hände, später Anzeigen im Raum). */
+export interface StageOverlay {
+  /** Ausgeschaltet kostet die Ebene nichts. */
+  setEnabled(on: boolean): void;
+}
+
 export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: PerspectiveCamera;
   stats: StageStats;
   setBloom(strength: number, radius: number, threshold: number): void;
+  /**
+   * Legt eine Szene über das Bild der Welt: Die Tiefe wird vorher gelöscht (Hände stecken nie in einer Wand), die
+   * Farbe bleibt, und der Bloom wirkt noch darüber. Das Seitenverhältnis der Kamera führt die Bühne selbst nach.
+   */
+  addOverlay(scene: Scene, camera: PerspectiveCamera): StageOverlay;
   /** Wird vor jedem Bild aufgerufen (dt in Sekunden, höchstens 0,1). */
   onFrame(callback: (dt: number, time: number) => void): void;
   start(): void;
@@ -70,6 +81,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.5, 0.8);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const overlayCameras: PerspectiveCamera[] = [];
 
   const resize = () => {
     const width = Math.max(1, container.clientWidth);
@@ -81,6 +93,10 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
     composer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    for (const overlay of overlayCameras) {
+      overlay.aspect = width / height;
+      overlay.updateProjectionMatrix();
+    }
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -124,6 +140,22 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       bloom.strength = strength;
       bloom.radius = radius;
       bloom.threshold = threshold;
+    },
+    addOverlay(overlayScene, overlayCamera) {
+      const pass = new RenderPass(overlayScene, overlayCamera);
+      pass.clear = false;
+      pass.clearDepth = true;
+      pass.enabled = false;
+      // Vor den Bloom, damit Handy-Schirm und helle Stellen der Hände mitleuchten.
+      composer.insertPass(pass, composer.passes.indexOf(bloom));
+      overlayCameras.push(overlayCamera);
+      overlayCamera.aspect = size.x / size.y;
+      overlayCamera.updateProjectionMatrix();
+      return {
+        setEnabled(on) {
+          pass.enabled = on;
+        },
+      };
     },
     onFrame(callback) {
       callbacks.push(callback);
