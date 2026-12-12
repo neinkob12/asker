@@ -4,7 +4,7 @@ import { lookFor } from '../../core';
 import { buildFigureData } from './figure';
 import { createMotion, gesturePose } from './motion';
 import { BONE_IDS, type BoneId } from './parts';
-import { buildRig, type Rig } from './rig';
+import { buildRig, FOOT, type Rig } from './rig';
 import { FIGURE_DENSITY } from './sheet';
 import { GESTURES } from './types';
 
@@ -59,8 +59,12 @@ describe('Bewegung der Figur aus dem Code', () => {
     const { parts, rig } = setup('knochen');
     expect(BONE_IDS).toHaveLength(13);
     expect(rig.skeleton.bones).toHaveLength(13);
-    expect(parts.boxes.filter((box) => box.bone === 'footL')).toHaveLength(1);
-    expect(parts.boxes.filter((box) => box.bone === 'footR')).toHaveLength(1);
+    // Der Schuh ist der erste Quader am Fußknochen; Knöchelrand und Kappe hängen mit am selben Knochen.
+    for (const bone of ['footL', 'footR'] as const) {
+      const onFoot = parts.boxes.filter((box) => box.bone === bone);
+      expect(onFoot.length).toBeGreaterThanOrEqual(1);
+      expect(onFoot[0].size[1]).toBe(FOOT.sole + 1);
+    }
   });
 
   it('steht mit beiden Füßen auf dem Boden, auch beim Verlagern des Gewichts', () => {
@@ -149,7 +153,11 @@ describe('Bewegung der Figur aus dem Code', () => {
 
   it('zeigt Gesten: Winken hebt die Hand über die Schulter und sie kommt wieder herunter', () => {
     const figure = setup('winken');
-    const hand = figure.parts.boxes.find((box) => box.bone === 'elbowR' && box.size[1] === 6);
+    // Die Handfläche der rechten Hand: das Spiegelbild der linken (gleiche Höhe und Größe, am rechten Ellbogen).
+    const palm = figure.body.hand;
+    const hand = figure.parts.boxes.find(
+      (box) => box.bone === 'elbowR' && box.at[1] === palm.at[1] && box.size[1] === palm.size[1],
+    );
     if (!hand) throw new Error('Hand fehlt');
     const handY = (): number => {
       figure.rig.root.updateMatrixWorld(true);

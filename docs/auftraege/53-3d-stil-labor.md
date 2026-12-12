@@ -58,17 +58,39 @@ Nach „Mach weiter“ mit den empfohlenen Vorgaben (Nacht und Dämmerung als Ha
 - [x] Bilder 22 bis 31 in `docs/3d/stil/` (`npm run screenshot:3d`, neue Bilder: `gang-phasen-*`, `geste-*`, `nacht-*`,
   `haende-*`, `anzeige-*`); die Bilder 1 bis 21 sind mit dem neuen Code neu gerechnet.
 
+### Dritte Runde (Details an den Figuren aus dem Code)
+
+Nach „Mach Code Figuren und füge Details hinzu, was brauchst du noch“: Die Figuren aus dem Code sind entschieden (das
+Paket bleibt Reserve für Passanten im Hintergrund), jetzt bekommen sie Gesicht, Körper und Ausstattung. Weiter ein Netz,
+ein Draw Call und ein Bogen von 256 × 256 Pixeln je Figur; nichts wird geladen.
+
+- [x] Gesicht: Nase und Ohren als Quader, vier Augenbilder (Blinzeln, Reden), der Kopf folgt einem Ziel
+  (`people/face.ts`, `people/gaze.ts`, `people/paintFace.ts`; Tests `face.test.ts`, `gaze.test.ts`); Brille rund, eckig
+  oder als Sonnenbrille, Bart, Brauen, Narbe, Veilchen, Tattoo, Goldzahn, Maske, Sturmhaube.
+- [x] Körper und Kleidung: Körperbau schmal bis kräftig mit Bauch und Haltung nach Alter (`people/rig.ts`, Test
+  `rig.test.ts`), Kragen, Gürtel mit Schnalle, Taschen, Kapuze, Schuhdetails (`people/paint.ts`); sehr dunkle Farben werden
+  aufgehellt und bekommen Kanten (`people/paintKit.ts`, Test `paintKit.test.ts`).
+- [x] Zubehör und Dienst: Rucksack, Bauchtasche, Kopfhörer, Schal, Tüte, Uhr; Polizei und Zoll mit Abzeichen,
+  Schulterklappen, Gürtel und Funkgerät, **ohne Waffen** (Frage 16) (`people/details.ts`, Test `details.test.ts`).
+- [x] Bogen mit Packer (MaxRects, `people/sheet.ts`, Test `sheet.test.ts`): im Schnitt zu 25 %, höchstens zu 34 % belegt;
+  im Mittel 390 Dreiecke je Figur, höchstens 564 (`people/figure.test.ts`).
+- [x] Labor: Ansicht „Vielfalt“ mit 20 erfundenen Figuren in vier Gruppen (`lab/gallery.ts`, Test `gallery.test.ts`;
+  `&gruppe=1..4`, `&rueck=1`, `&blick=0`), neue Bilder 32 bis 39 in `docs/3d/stil/`; die Bilder 12 bis 23 sind mit dem neuen
+  Code neu gerechnet.
+- [x] Entscheidung „Figuren aus dem Code“ in `docs/3d/konzept.md`, `CLAUDE.md` und `src/game3d/README.md` festgehalten.
+
 ## Fertig, wenn
 
 - Der Spieler an Bildern und im Browser entscheiden kann: Stimmung bei Nacht und Tag, Pixelgröße, Figuren aus dem Code
-  oder aus dem Paket.
+  oder aus dem Paket (Figuren: am 12.12.2026 entschieden, Code).
 - `npm run check` und `npm run build` grün sind und das 2D-Spiel unverändert läuft.
 
 ## Ergebnis
 
-Die Vorschläge zu Stimmung, Pixelgröße und Figuren stehen mit Bildern in `docs/3d/konzept.md`, Abschnitt „Ergebnis des
-Stil-Labors (zur Entscheidung)“, dazu der Abschnitt „Hände und Anzeige in der Ego-Sicht“. Entscheiden muss der Spieler:
-Stimmung (immer Regen oder manchmal), Pixelgröße, Figuren.
+Die Vorschläge zu Stimmung und Pixelgröße stehen mit Bildern in `docs/3d/konzept.md`, Abschnitt „Ergebnis des
+Stil-Labors (zur Entscheidung)“, dazu der Abschnitt „Hände und Anzeige in der Ego-Sicht“. **Entschieden ist: Figuren aus
+dem Code.** Offen für den Spieler: Stimmung (immer Regen oder manchmal) und Pixelgröße; dazu drei Fragen zu den Figuren
+(Rollen zuerst, Vorbilder und Form, Gesichtsausdruck), siehe „Offene Punkte“ 8 bis 10 in `docs/3d/konzept.md`.
 
 ## Danach
 

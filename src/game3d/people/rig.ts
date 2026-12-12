@@ -2,9 +2,12 @@
 // Fußkontakt im Test nachrechnen lassen. Dreizehn Knochen: Hüfte, Wirbelsäule, Kopf, je Seite Arm, Ellbogen, Bein, Knie, Fuß.
 
 import { Bone, Skeleton } from 'three';
-import type { Look } from '../../core';
+import type { Look, TopStyle } from '../../core';
 import { BONE_IDS, type BoneId } from './parts';
 import { FIGURE_DENSITY } from './sheet';
+
+/** Körperbau: schmal, normal oder kräftig. */
+export type Build = 'slim' | 'normal' | 'stocky';
 
 export interface Shape {
   torsoW: number;
@@ -14,18 +17,63 @@ export interface Shape {
   legW: number;
   headW: number;
   scale: number;
+  build: Build;
+  /** Wie weit der Bauch vorsteht (Pixel, 0 = flach). */
+  belly: number;
+  /** Haltung: Oberkörper hängt nach vorn (Bogenmaß, 0 = aufrecht). Wächst mit dem Alter. */
+  stoop: number;
 }
 
-export function shapeOf(look: Look, rng: () => number): Shape {
+/** Wie dick die Kleidung aufträgt (Pixel an Rumpf und Armen): Daunenjacken sind prall, Anzüge liegen an. */
+const BULK: Partial<Record<TopStyle, number>> = {
+  puffer: 2,
+  raincoat: 1,
+  hoodie: 1,
+  bomber: 1,
+  leather: 0.6,
+  tracksuit: 0.6,
+};
+
+/** Maße, die der Körperbau gegenüber „normal“ verschiebt: Rumpf breit und tief, Becken, Arm, Bein. */
+const BUILD: Record<Build, { torsoW: number; torsoD: number; pelvisW: number; armW: number; legW: number }> = {
+  slim: { torsoW: -2, torsoD: -1, pelvisW: -1, armW: -1, legW: -1 },
+  normal: { torsoW: 0, torsoD: 0, pelvisW: 0, armW: 0, legW: 0 },
+  stocky: { torsoW: 3, torsoD: 2, pelvisW: 2, armW: 1, legW: 1 },
+};
+
+/** Körperbau aus Alter und Geschlecht: Junge eher schmal, Ältere eher kräftig. Fester Wurf aus `detail`. */
+export function buildOf(look: Look, detail: () => number): Build {
+  const roll = detail();
+  const slim = look.feminine ? 0.35 : look.age < 25 ? 0.42 : look.age < 45 ? 0.28 : 0.15;
+  const stocky = look.feminine ? 0.14 : look.age < 25 ? 0.12 : look.age < 45 ? 0.27 : 0.4;
+  return roll < slim ? 'slim' : roll < slim + stocky ? 'stocky' : 'normal';
+}
+
+/** `want` erzwingt einen Körperbau (für Vergleiche im Labor); gewürfelt wird trotzdem, damit der Würfelfluss gleich bleibt. */
+export function shapeOf(look: Look, rng: () => number, detail: () => number = rng, want?: Build): Shape {
   const feminine = look.feminine;
+  const rolled = buildOf(look, detail);
+  const build = want ?? rolled;
+  const by = BUILD[build];
+  const bulk = BULK[look.top] ?? 0;
+  const roundTo = (value: number): number => Math.round(value);
+  const stocky = build === 'stocky';
+  // Bauch: bei kräftigen Männern ab Mitte dreißig, bei älteren auch ohne.
+  const bellyRoll = detail();
+  const belly =
+    !feminine && look.age >= 34 ? (stocky ? 1.5 + bellyRoll * 2 : look.age >= 48 && bellyRoll < 0.45 ? 1.5 : 0) : 0;
   return {
-    torsoW: feminine ? 20 : 23,
-    torsoD: feminine ? 13 : 14,
-    pelvisW: feminine ? 24 : 23,
-    armW: feminine ? 5 : 6,
-    legW: feminine ? 9 : 10,
+    torsoW: roundTo((feminine ? 20 : 23) + by.torsoW + bulk),
+    torsoD: roundTo((feminine ? 13 : 14) + by.torsoD + bulk * 0.6),
+    pelvisW: roundTo((feminine ? 24 : 23) + by.pelvisW + bulk * 0.5),
+    armW: Math.max(4, roundTo((feminine ? 5 : 6) + by.armW + bulk * 0.5)),
+    legW: Math.max(8, roundTo((feminine ? 9 : 10) + by.legW)),
     headW: { narrow: 11, oval: 12, round: 13, square: 13 }[look.face],
-    scale: (feminine ? 0.95 : 1) * (0.97 + rng() * 0.07),
+    scale: (feminine ? 0.95 : 1) * (0.95 + rng() * 0.1),
+    build,
+    belly,
+    // Ab Mitte vierzig hängt der Rücken, mit achtzig deutlich (höchstens etwa acht Grad).
+    stoop: Math.min(0.14, Math.max(0, (look.age - 42) / 260)) + detail() * 0.012,
   };
 }
 

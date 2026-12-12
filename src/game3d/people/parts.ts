@@ -43,6 +43,21 @@ export interface Box {
   faces: Faces;
 }
 
+/** Bildkoordinaten (0 bis 1) der vier Ecken eines Rechtecks im Bogen, in der Reihenfolge der Ecken eines Quaders. */
+export function patchUv(sheet: Sheet, patch: Patch): ReadonlyArray<readonly [number, number]> {
+  const u0 = patch.x / sheet.w;
+  const u1 = (patch.x + patch.w) / sheet.w;
+  const v1 = 1 - patch.y / sheet.h;
+  const v0 = 1 - (patch.y + patch.h) / sheet.h;
+  const [a, b] = patch.flip ? [u1, u0] : [u0, u1];
+  return [
+    [a, v0],
+    [b, v0],
+    [b, v1],
+    [a, v1],
+  ];
+}
+
 export class Parts {
   readonly boxes: Box[] = [];
   private readonly underside: Patch;
@@ -98,17 +113,7 @@ export class Parts {
     type Vec = readonly [number, number, number];
     const quad = (corners: readonly [Vec, Vec, Vec, Vec], n: Vec, patch: Patch, bone: number): void => {
       const base = position.length / 3;
-      const u0 = patch.x / sheet.w;
-      const u1 = (patch.x + patch.w) / sheet.w;
-      const v1 = 1 - patch.y / sheet.h;
-      const v0 = 1 - (patch.y + patch.h) / sheet.h;
-      const [a, b] = patch.flip ? [u1, u0] : [u0, u1];
-      const corner: ReadonlyArray<readonly [number, number]> = [
-        [a, v0],
-        [b, v0],
-        [b, v1],
-        [a, v1],
-      ];
+      const corner = patchUv(sheet, patch);
       corners.forEach((c, i) => {
         position.push(c[0], c[1], c[2]);
         normal.push(n[0], n[1], n[2]);

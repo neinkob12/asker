@@ -1,5 +1,6 @@
 // Die Figuren im Stil-Labor: vor dem Büdchen am Platz stehen abwechselnd Figuren aus dem Code und aus dem freien Paket in
 // einer Reihe, damit man sie nebeneinander vergleichen kann. Zwei weitere laufen auf dem Gehweg auf und ab (nur live).
+// Dazu die Galerie (gallery.ts) mit zwanzig Figuren aus dem Code in vier Gruppen, in der Ansicht „Vielfalt“.
 
 import { type Camera, type Scene, Vector3 } from 'three';
 import { type Look, lookFor } from '../../core';
@@ -7,7 +8,8 @@ import { createFigure } from '../people/figure';
 import { cycleSeconds } from '../people/motion';
 import { createPackFigure } from '../people/packFigure';
 import type { Figure, GestureKind } from '../people/types';
-import { FIGURE_ROW, GAIT_SHEET } from './views';
+import { GALLERY } from './gallery';
+import { FIGURE_ROW, GAIT_SHEET, GALLERY_ROW, galleryY } from './views';
 
 interface Standing {
   /** Wird über der Figur angezeigt. */
@@ -111,6 +113,9 @@ export function figureY(index: number): number {
   return FIGURE_ROW.y - (index - (ROW.length - 1) / 2) * FIGURE_ROW.step;
 }
 
+/** Bis zu diesem Abstand (Meter) sehen die Figuren den Spieler an. */
+const FOLLOW_RANGE = 7;
+
 /** Wie lange eine im Labor gewählte Geste gehalten wird (praktisch: bis man sie abwählt). */
 const HOLD = 1_000_000;
 
@@ -125,6 +130,8 @@ export interface LabPeople {
   setNightLift(amount: number): void;
   /** Die Reihe durch acht Figuren in acht Phasen des Gangs ersetzen (für Bilder vom Gang). */
   setGait(on: boolean): void;
+  /** Die Vielfalt zeigen: eine Gruppe der Galerie, auf Wunsch von hinten (null: Galerie aus, die Reihe steht wieder da). */
+  setGallery(group: number | null, back?: boolean): void;
   setLabels(on: boolean): void;
   update(dt: number, camera: Camera): void;
   dispose(): void;
@@ -134,9 +141,17 @@ export function createLabPeople(
   scene: Scene,
   container: HTMLElement,
   groundAt: (x: number, y: number) => number,
-  options: { walkInPlace?: boolean; gesture?: GestureKind | null } = {},
+  options: {
+    walkInPlace?: boolean;
+    gesture?: GestureKind | null;
+    follow?: boolean;
+    /** Die Galerie von Anfang an zeigen (die Figuren sind dann beim Fertigwerden von `ready` gebaut). */
+    gallery?: { group: number; back: boolean } | null;
+  } = {},
 ): LabPeople {
   const walkInPlace = options.walkInPlace ?? false;
+  // Wer in der Nähe steht, sieht den Spieler an (Kopf folgt der Kamera).
+  const follow = options.follow ?? true;
   let gesture = options.gesture ?? null;
   const figures: Figure[] = [];
   /** Die acht Phasen des Gangs: stehen eingefroren, werden nicht weiterbewegt. */
@@ -145,6 +160,10 @@ export function createLabPeople(
   let gaitBuilding: Promise<void> | null = null;
   let lift = 0;
   const row: Figure[] = [];
+  /** Die Galerie: alle Figuren auf einmal gebaut, zu sehen ist eine Gruppe. */
+  const gallery: Figure[] = [];
+  let galleryBuilding: Promise<void> | null = null;
+  let galleryState: { group: number; back: boolean } | null = options.gallery ?? null;
   const tags: Array<{ element: HTMLElement; figure: Figure }> = [];
   const walkers: Array<{ figure: Figure; y: number; dir: 1 | -1; x: number }> = [];
   let labels = false;
@@ -152,10 +171,47 @@ export function createLabPeople(
   const place = (figure: Figure, x: number, y: number, facing: number): void => {
     figure.object.position.set(x, groundAt(x, y), -y);
     figure.object.rotation.y = facing;
-    figure.object.visible = !gaitOn;
+    figure.object.visible = !gaitOn && galleryState === null;
     figure.setNightLift(lift);
     scene.add(figure.object);
     figures.push(figure);
+  };
+
+  /** Wer zu sehen ist: die Reihe samt Läufern, die acht Phasen des Gangs oder eine Gruppe der Galerie. */
+  const refresh = (): void => {
+    for (const figure of figures) figure.object.visible = !gaitOn && galleryState === null;
+    for (const figure of gait) figure.object.visible = gaitOn;
+    gallery.forEach((figure, i) => {
+      const shown = galleryState !== null && Math.floor(i / GALLERY_ROW.count) === galleryState.group;
+      figure.object.visible = shown;
+      if (!shown || galleryState === null) return;
+      const y = galleryY(i % GALLERY_ROW.count);
+      figure.object.position.set(GALLERY_ROW.x, groundAt(GALLERY_ROW.x, y), -y);
+      // Von vorn: Blick nach Westen (zur Kamera); von hinten: nach Osten, die Kamera sieht den Rücken.
+      figure.object.rotation.y = galleryState.back ? Math.PI / 2 : -Math.PI / 2;
+    });
+  };
+
+  const buildGallery = (): Promise<void> => {
+    galleryBuilding ??= (async () => {
+      GALLERY.forEach((entry, i) => {
+        const key = `lab:gal:${i}`;
+        const figure = createFigure(lookFor(key, entry.name, { ...CLEAN, ...entry.look }), key, entry.options);
+        figure.setNightLift(lift);
+        figure.object.visible = false;
+        scene.add(figure.object);
+        gallery.push(figure);
+        const element = document.createElement('div');
+        element.className = 'lab-tag lab-tag--code';
+        element.textContent = `${entry.name} · ${entry.note}`;
+        element.hidden = !labels;
+        container.append(element);
+        tags.push({ element, figure });
+      });
+      applyGesture();
+      refresh();
+    })();
+    return galleryBuilding;
   };
 
   const buildGait = (): Promise<void> => {
@@ -191,7 +247,7 @@ export function createLabPeople(
   };
 
   const applyGesture = (): void => {
-    for (const figure of row) figure.gesture(gesture, HOLD);
+    for (const figure of [...row, ...gallery]) figure.gesture(gesture, HOLD);
   };
 
   const ready = (async () => {
@@ -223,6 +279,8 @@ export function createLabPeople(
     }
     applyGesture();
     if (gaitBuilding) await gaitBuilding;
+    if (galleryState) await buildGallery();
+    refresh();
   })();
 
   const projected = new Vector3();
@@ -237,14 +295,18 @@ export function createLabPeople(
     },
     setNightLift(amount) {
       lift = amount;
-      for (const figure of [...figures, ...gait]) figure.setNightLift(amount);
+      for (const figure of [...figures, ...gait, ...gallery]) figure.setNightLift(amount);
     },
     setGait(on) {
       gaitOn = on;
       // Im Gang-Bild stehen nur die acht Phasen; die Reihe und die Läufer sind ausgeblendet.
-      for (const figure of figures) figure.object.visible = !on;
-      for (const figure of gait) figure.object.visible = on;
+      refresh();
       if (on) void buildGait();
+    },
+    setGallery(group, back = false) {
+      galleryState = group === null ? null : { group, back };
+      refresh();
+      if (group !== null) void buildGallery();
     },
     setLabels(on) {
       labels = on;
@@ -261,12 +323,24 @@ export function createLabPeople(
       }
       for (const figure of figures) {
         const walking = walkers.some((walker) => walker.figure === figure);
+        const near = follow && figure.object.position.distanceTo(camera.position) < FOLLOW_RANGE;
+        figure.lookAt(near ? camera.position : null);
         figure.update(dt, walking ? 1.35 : walkInPlace ? 1.4 : 0);
+      }
+      for (const figure of gallery) {
+        if (!figure.object.visible) continue;
+        const near = follow && figure.object.position.distanceTo(camera.position) < FOLLOW_RANGE;
+        figure.lookAt(near ? camera.position : null);
+        figure.update(dt, walkInPlace ? 1.4 : 0);
       }
       if (!labels) return;
       const width = window.innerWidth;
       const height = window.innerHeight;
       for (const { element, figure } of tags) {
+        if (!figure.object.visible) {
+          element.style.display = 'none';
+          continue;
+        }
         projected.copy(figure.object.position);
         projected.y += figure.height + 0.22;
         projected.project(camera);
@@ -277,7 +351,7 @@ export function createLabPeople(
       }
     },
     dispose() {
-      for (const figure of [...figures, ...gait]) {
+      for (const figure of [...figures, ...gait, ...gallery]) {
         scene.remove(figure.object);
         figure.dispose();
       }

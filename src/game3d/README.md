@@ -18,13 +18,14 @@ zieht das Handy, G streckt die Hände zur Übergabe aus (Ware und Geld), F ballt
 Taste noch einmal legt die Hände weg. Das Bedienfeld links schaltet Tageszeit, Regen, Pixelgröße, Geste der Figurenreihe,
 Hände, Anzeige und Blickpunkt um und zeigt Bilder pro Sekunde, Draw Calls und Dreiecke.
 
-Adressparameter (für Bilder und zum Teilen eines Blicks): `?ansicht=platz|torburg|buedchen|figuren|kreisel|ring|gasse|ueberblick`,
+Adressparameter (für Bilder und zum Teilen eines Blicks): `?ansicht=platz|torburg|buedchen|figuren|vielfalt|kreisel|ring|gasse|ueberblick`,
 `&zeit=nacht|daemmerung|tag`, `&regen=0|1`, `&pixel=16|32`, `&ui=0` (ohne Bedienfeld), `&namen=0` (ohne Schilder über den
 Figuren), `&fokus=0..6` (Nahaufnahme einer Figur der Reihe) mit `&seite=1`, `&solo=1`, `&abstand=`, `&hoehe=`, `&gehen=1`
 (die Reihe geht auf der Stelle), `&geste=winken|handy|uebergabe|reden` (die Reihe zeigt eine Geste),
 `&haende=handy|uebergabe|faeuste` (Ego-Hände sofort in dieser Haltung), `&anzeige=0` (ohne Uhr, Geld, Ort und Fadenkreuz),
-`&hinweis=1` (Anzeige mit dem Hinweis „E Ansprechen“). In der Konsole: `window.kiezLab` (Bühne, Welt, Spieler, Hände,
-`set({ mood, rain, density, view })`).
+`&hinweis=1` (Anzeige mit dem Hinweis „E Ansprechen“), `&gruppe=1..4` und `&rueck=1` (Ansicht „Vielfalt“: welche fünf
+Figuren, von hinten), `&blick=0` (die Figuren sehen den Spieler nicht an). In der Konsole: `window.kiezLab` (Bühne, Welt,
+Spieler, Hände, `set({ mood, rain, density, view })`).
 
 ## Aufbau
 
@@ -35,10 +36,10 @@ src/game3d/
   textures/            Pixel-Leinwand, Fassaden-Atlas mit Leucht-Schicht, Kacheln und Läden (alles im Code gemalt)
   world/               Kiez aus Daten: Boden, Häuser, Wahrzeichen, Laternen und Zubehör, Himmel und Wetter
     data/              Kiez-Daten (erzeugt, nicht von Hand ändern)
-  people/              Figuren: aus dem Code (Look-System, Knochen, Gang, Gesten, Requisiten) und aus einem freien Paket
+  people/              Figuren: aus dem Code (Look-System, Knochen, Gang, Gesten, Gesicht, Zubehör, Requisiten) und aus einem freien Paket
   ego/                 Ego-Sicht: Hände mit Handy, Übergabe und Fäusten (Arm-Berechnung, Posen) und die ruhige Anzeige
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
-  lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe
+  lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
 public/game3d/models/  freie Modelle mit Herkunft und Lizenz (LIZENZ.md)
 ```
 
@@ -68,10 +69,29 @@ in der Szene ist X = x, Y nach oben, Z = −y.
 
 ## Figuren
 
-- **Aus dem Code** (`people/figure.ts`, `paint.ts`, `parts.ts`, `rig.ts`, `motion.ts`, `sheet.ts`): kantiger Mensch aus
-  Quadern, ein Netz mit dreizehn Knochen (mit Füßen), eigener Pixel-Bogen von 64 Pixeln pro Meter, gemalt aus dem
-  Look-System (`lookFor`/`personLook`: Hautton, Gesicht, Frisur, Bart, Brille, Mütze, Oberteil, Kette, Narbe …). Ein Draw
-  Call und rund 700 Dreiecke pro Figur.
+- **Aus dem Code** (`people/figure.ts`, `paint.ts`, `paintFace.ts`, `paintKit.ts`, `details.ts`, `parts.ts`, `rig.ts`,
+  `motion.ts`, `sheet.ts`): kantiger Mensch aus Quadern, ein Netz mit dreizehn Knochen (mit Füßen), eigener Pixel-Bogen
+  von 256 × 256 Pixeln bei 64 Pixeln pro Meter, gemalt aus dem Look-System (`lookFor`/`personLook`: Hautton, Gesicht,
+  Frisur, Bart, Brille, Mütze, Oberteil, Kette, Narbe …). **Entschieden (12.12.2026): So sind die Figuren im Spiel**, das
+  Paket bleibt Reserve für Passanten. Ein Draw Call und im Mittel rund 390 Dreiecke pro Figur (höchstens 564; im Mittel
+  33 Quader, höchstens 47).
+  - **Aufbau** (`parts.ts`, `sheet.ts`): `Parts.box(bone, at, size)` legt einen Quader an und malt seine fünf Flächen auf
+    den Bogen (`Sheet`, ein MaxRects-Packer mit einem Pixel Rand, wirft bei Überlauf; `usage` zeigt die Belegung: im
+    Mittel 25 %, höchstens 34 %); `parts.geometry()` führt alle Quader zu einem Netz zusammen. Der Kopf ist immer der
+    erste Quader, seine Vorderseite tauscht die Augenbilder.
+  - **Gesicht** (`paintFace.ts`, `face.ts`, `gaze.ts`): Nase und Ohren sind eigene Quader (mit Ohrstecker und Creolen),
+    die Augen gibt es in vier Bildern (offen, zu, halb, weit). Der `FaceDriver` tauscht sie zum Blinzeln (alle 2 bis 7
+    Sekunden, manchmal doppelt) und für die Mundbewegung beim Reden, indem er vier UV-Werte der Kopf-Vorderseite
+    umschreibt (kein neues Netz). `Figure.lookAt(Ziel)` dreht den Kopf zum Ziel (reine Rechnung `gazeAt` mit Grenzen für
+    Drehen und Nicken, getestet in `gaze.test.ts`); das Labor lässt Figuren in 7 m Nähe den Spieler ansehen. Brille (rund,
+    eckig, Sonne), Bart, Brauen, Narbe, Veilchen, Tattoo, Goldzahn, Maske und Sturmhaube sind eigene Zeichnungen.
+  - **Körper und Zubehör** (`rig.ts`, `paint.ts`, `details.ts`): `Build` (schmal, normal, kräftig) mit Bauch und
+    gebeugter Haltung nach Alter; Kragen, Gürtel mit Schnalle, Taschen, Reißverschlüsse, Kapuze mit Schnüren,
+    Schuhkappen, Uhr. Zubehör (`ACCESSORIES`: Rucksack, Bauchtasche, Kopfhörer, Schal, Tüte) würfelt aus einem eigenen
+    Strom (`keyedRandom('figure:<Schlüssel>:details')`, `planDetails`, `FigureOptions`), damit ein neues Stück bestehende
+    Gesichter nicht verschiebt, und bekommt eine Farbe, die sich von der Jacke absetzt (`contrasting`). Polizei und Zoll
+    tragen Abzeichen, Schulterklappen, Gürtel und Funkgerät, **ohne Waffen** (Frage 16). Sehr dunkle Farben hellt
+    `liftDark` leicht auf, `edge` setzt helle Kanten (`paintKit.ts`), damit eine schwarze Jacke nicht als Loch im Bild steht.
   - **Bewegung** (`motion.ts`, reine Mathematik, getestet in `motion.test.ts`): Gang mit Knie und Fuß (zwei Gelenke
     je Bein, der Fuß rollt ab und bleibt am Boden), Becken und Schultern drehen gegeneinander, Gewicht wandert über das
     Standbein, Atmen und Umsehen im Stand. Gesten (`GestureKind`): Winken, Handy, Übergabe, Reden; sie liegen über dem
@@ -106,7 +126,9 @@ in der Szene ist X = x, Y nach oben, Z = −y.
 ## Messwerte
 
 Mit Figuren und Läden rechnet jede Ansicht etwa 150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke (Budget im
-Konzept: 400 und 1,5 Millionen). Die Hände sind aus einzelnen Quadern und kosten je nach Haltung 11 (Handy), 28 (Fäuste)
+Konzept: 400 und 1,5 Millionen). Eine Figur aus dem Code kostet einen Draw Call und im Mittel 390 Dreiecke; die Ansicht
+„Vielfalt“ (fünf Figuren samt Welt) braucht 88 bis 101 Draw Calls und rund 260 Tausend Dreiecke. Die Hände sind aus
+einzelnen Quadern und kosten je nach Haltung 11 (Handy), 28 (Fäuste)
 bis 42 (Übergabe) Draw Calls, aber nur 120 bis 500 Dreiecke; die Anzeige ist HTML und kostet keinen Draw Call. Wird es
 eng, lassen sich die Quader der Hände zu einem Netz zusammenfassen. Die Bilder entstehen ohne Grafikkarte; **Bilder pro
 Sekunde sind dort nicht aussagekräftig**, die zeigt das Bedienfeld im Browser auf dem eigenen Rechner.

@@ -2,12 +2,13 @@
 // festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Pixelgröße der Texturen, Art der Figuren.
 //
 // Adresse: /3d/ (Entwicklung: npm run dev, dann http://localhost:5173/3d/). Parameter für Bilder:
-//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1
+//   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|vielfalt|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1
 //   &pixel=16|32  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
 //   &seite=1 (Nahaufnahme von der Seite)  &gehen=1 (die Reihe geht auf der Stelle)  &solo=1 (nur die Figur im Fokus)  &abstand=  &hoehe=
-//   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)
+//   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)  &blick=0 (die Figuren sehen den Spieler nicht an)
 //   &haende=handy|uebergabe|faeuste (Ego-Hände sofort in dieser Haltung; im Spiel: Tab Handy, G Übergabe, F Fäuste)
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
+//   &gruppe=1..4 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -21,6 +22,7 @@ import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
 import { buildKiez } from '../world/kiez';
+import { GALLERY_GROUPS } from './gallery';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
 import { FIGURE_ROW, LAB_SHOPS, VIEWS } from './views';
@@ -49,6 +51,9 @@ function start(): void {
     gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
     hands: HANDS_PARAM[params.get('haende') ?? ''] ?? ('none' as HandState),
     hud: params.get('anzeige') !== '0',
+    /** Ansicht „Vielfalt“: welche Gruppe der Galerie (ab 0) und von hinten? */
+    group: Math.min(GALLERY_GROUPS - 1, Math.max(0, Math.round(Number(params.get('gruppe') ?? 1)) - 1 || 0)),
+    back: params.get('rueck') === '1',
   };
 
   const stage = createStage(container);
@@ -104,6 +109,7 @@ function start(): void {
     player.lookFrom(view.eye, view.target, view.free);
     showLabels();
     people.setGait(state.view === 'gang');
+    people.setGallery(state.view === 'vielfalt' ? state.group : null, state.back);
   };
 
   const HINT = 'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste';
@@ -189,6 +195,27 @@ function start(): void {
         },
       },
       {
+        label: 'Vielfalt: Gruppe',
+        choices: Array.from({ length: GALLERY_GROUPS }, (_, i) => ({ value: i, label: String(i + 1) })),
+        get: () => state.group,
+        set: (value: number) => {
+          state.group = value;
+          applyView();
+        },
+      },
+      {
+        label: 'Vielfalt: von hinten',
+        choices: [
+          { value: false, label: 'Aus' },
+          { value: true, label: 'An' },
+        ],
+        get: () => state.back,
+        set: (value: boolean) => {
+          state.back = value;
+          applyView();
+        },
+      },
+      {
         label: 'Blickpunkt',
         choices: VIEWS.map((view) => ({ value: view.id, label: view.label })),
         get: () => state.view,
@@ -205,8 +232,11 @@ function start(): void {
   const people = createLabPeople(stage.scene, container, kiez.groundAt, {
     walkInPlace: params.get('gehen') === '1',
     gesture: state.gesture,
+    follow: params.get('blick') !== '0',
+    gallery: state.view === 'vielfalt' ? { group: state.group, back: state.back } : null,
   });
-  const showLabels = () => people.setLabels(state.view === 'figuren' && params.get('namen') !== '0');
+  const showLabels = () =>
+    people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
   const lab = { frames: 0, peopleReady: false };
   people.ready.then(() => {
     lab.peopleReady = true;

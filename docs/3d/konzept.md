@@ -1,10 +1,12 @@
 # Köln Tycoon 3D (Arbeitstitel) – Konzept
 
-Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in zwei
-Runden (Welt und Figuren; dann bessere Bewegung, Gesichter bei Nacht, Hände und Anzeige in der Ego-Sicht). Es gibt noch
-kein Spiel, nur das Labor (Abschnitt „Ergebnis des Stil-Labors“ mit den Entscheidungen, die jetzt anstehen). Dieses
-Dokument ist die Referenz für den 3D-Ableger. Das 2D-Spiel bleibt, wie es
-ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine Entscheidung ändert, ändert sie hier.
+Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in drei
+Runden (Welt und Figuren; dann bessere Bewegung, Gesichter bei Nacht, Hände und Anzeige in der Ego-Sicht; dann Details an
+den Figuren aus dem Code). **Entschieden: Die Figuren kommen aus dem Code** (Auftrag des Spielers vom 12.12.2026, „Mach
+Code Figuren und füge Details hinzu“). Offen sind noch Stimmung und Pixelgröße (Abschnitt „Ergebnis des Stil-Labors“ mit
+den Entscheidungen, die jetzt anstehen). Es gibt noch kein Spiel, nur das Labor. Dieses Dokument ist die Referenz für den
+3D-Ableger. Das 2D-Spiel bleibt, wie es ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine
+Entscheidung ändert, ändert sie hier.
 
 ## Die Idee
 
@@ -37,8 +39,8 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 | Handy | Das Spiel-Handy aus dem 2D-Spiel, in 3D in der Hand. Die Welt läuft weiter, während man draufschaut. |
 | Aufstieg | Läufer, die man sieht: Sie stehen wirklich an den Spots, man bringt Ware vorbei und holt Geld ab. Leutnants und mehr später wie im 2D-Spiel. |
 | Zeit | Ein Spieltag dauert 24 Minuten (eine Spielminute pro Sekunde). Schlafen spult vor. Voller Lauf aus Tag, Dämmerung, Nacht und Wetter. |
-| Figuren | Stilisierte Menschen mit normalen Proportionen, kantigen Flächen und einfachen Gesichtern. Frisur, Bart, Jacke und Kette kommen aus dem Look-System, damit Peter oder Toni aussehen wie auf ihrem Porträt. |
-| Modelle und Bewegungen | Noch offen: Im Stil-Labor stehen im Code gebaute Figuren und freie Fertig-Figuren nebeneinander, entschieden wird nach Augenschein. Vorschlag nach dem Labor: Figuren aus dem Code (siehe „Ergebnis des Stil-Labors“). |
+| Figuren | Stilisierte Menschen mit normalen Proportionen, kantigen Flächen und einfachen Gesichtern. Frisur, Bart, Jacke und Kette kommen aus dem Look-System, damit Peter oder Toni aussehen wie auf ihrem Porträt. Dazu Körperbau (schmal bis kräftig), Zubehör (Rucksack, Kopfhörer, Schal, Tüte, Uhr) und Dienstkleidung für Polizei und Zoll. |
+| Modelle und Bewegungen | **Entschieden (12.12.2026): Figuren aus dem Code** (`people/figure.ts`), die Bewegung von Hand gerechnet (`people/motion.ts`). Die freien Fertig-Figuren (Quaternius, CC0) bleiben nur als Reserve für Passanten im Hintergrund. |
 | Stimmen | Wichtige Figuren (Lieferanten, Stammkunden, Polizei, Gangs) sprechen mit der vorhandenen Sprachausgabe, dazu Untertitel. Passanten bekommen kurze Sprechblasen. |
 | Straßenleben | Belebt, aber übersichtlich: 20 bis 30 Leute in Sichtweite, fahrende und parkende Autos, die KVB. Nachts weniger. |
 | Look | „Nachtschicht in Low Poly“: düster und stimmungsvoll, nasser Asphalt, Laternen in Bernstein, Neon von Büdchen und Dönerläden, Nebel in der Ferne. Tagsüber grau und gedeckt. |
@@ -167,7 +169,10 @@ bleibt also mehrfach frei.
 Severinstorburg von Hand, ein Büdchen als fester Laden am Platz, Pixel-Texturen aus dem Code (Putz, Klinker, Schaufenster, Rollläden mit Graffiti,
 Schilder in Pixelschrift, 32 erfundene Läden), Nacht, Dämmerung und Tag mit Regen und nassem Boden, sieben Figuren in
 einer Reihe (vier aus dem Code, drei aus dem Paket, stehend und gehend, dazu Gesten), zwei Passanten auf der Straße,
-Durchlaufen in Ego-Sicht mit Kollision, Hände mit Handy, Übergabe und Fäusten und eine ruhige Anzeige.
+Durchlaufen in Ego-Sicht mit Kollision, Hände mit Handy, Übergabe und Fäusten und eine ruhige Anzeige. In der dritten
+Runde kamen Details an den Figuren aus dem Code dazu (Gesicht, Körperbau, Zubehör, Dienstkleidung) und die
+Vielfalt-Ansicht mit 20 Figuren. Eine Gruppe von fünf Figuren samt Welt kostet 88 bis 101 Draw Calls und rund 260
+Tausend Dreiecke; auf eine Figur entfallen davon ein Draw Call und rund 390 Dreiecke.
 
 ### 1. Stimmung und Licht
 
@@ -205,23 +210,56 @@ Bilder: [Reihe am Tag](stil/12-figuren-tag.jpg), [bei Nacht](stil/13-figuren-nac
 [Paket](stil/16-gang-paket.jpg), [Nahaufnahme Code | Paket | Code](stil/17-nah-code-paket-code.jpg) sowie
 [Murat](stil/18-nah-murat.jpg), [Jana](stil/19-nah-jana.jpg), [Hein](stil/20-nah-hein.jpg), [Kerim](stil/21-nah-kerim.jpg).
 Zweite Runde: [Gang in Phasen](stil/22-gang-phasen.jpg) (ein Schritt in acht Phasen, Seitenansicht) und
-[Gesten](stil/23-gesten.jpg) (Winken, Handy, Übergabe, Reden).
+[Gesten](stil/23-gesten.jpg) (Winken, Handy, Übergabe, Reden). Dritte Runde (Details, siehe unten):
+[Dienst und Straße](stil/32-vielfalt-dienst.jpg), [Alltag](stil/33-vielfalt-alltag.jpg),
+[Szene](stil/34-vielfalt-szene.jpg), [Körperbau und Alter](stil/35-vielfalt-koerper.jpg),
+[alle von hinten](stil/36-vielfalt-von-hinten.jpg), [bei Nacht und Regen](stil/37-vielfalt-nacht.jpg),
+[vier Gesichter ganz nah](stil/38-gesichter-nah.jpg) und [Köpfe vorher und nachher](stil/39-koepfe-vorher-nachher.jpg).
 
 | | Aus dem Code (`people/figure.ts`) | Aus dem Paket (Quaternius, CC0) |
 | --- | --- | --- |
 | Stil | Kantig mit Pixel-Gesicht, passt zur Welt | Glatt und ruhig, wirkt wie aus einem anderen Spiel |
 | Look-System | Alles kommt mit: Frisur, Bart, Brille, Kopfbedeckung, Oberteil, Kette, Narbe, Veilchen, Tattoo, Goldzahn, Ohrringe, Maske, Zigarette mit Glut | Nur Haut, Haar und Oberteil lassen sich umfärben, das Gesicht nicht |
 | Porträt = Figur | Ja, dieselbe Beschreibung wie im Handy | Nein |
+| Gesicht | Nase und Ohren als eigene Quader, Augen in vier Bildern (offen, zu, halb, weit) für Blinzeln und Reden, der Kopf folgt einem Ziel | Festes Gesicht |
+| Körper und Zubehör | Körperbau schmal bis kräftig, Bauch und Haltung nach Alter, Kragen, Gürtel, Taschen, Schuhkappen, Uhr; Rucksack, Bauchtasche, Kopfhörer, Schal, Tüte; Dienstkleidung für Polizei und Zoll | Nur das Oberteil in anderer Farbe |
 | Bewegung | Von Hand gerechnet: Gang mit Knie und abrollendem Fuß, Becken und Schultern drehen gegeneinander, Gewicht wandert über das Standbein, Atmen und Umsehen im Stand, vier Gesten (Winken, Handy, Übergabe, Reden). Seit der zweiten Runde weich genug für Kulisse und Gegenüber | Fertige Clips (Idle, Walk, Run, Wave …), wirkt natürlicher |
-| Kosten | 1 Draw Call, rund 700 Dreiecke, 13 Knochen (das Handy nur, solange die Geste „Handy“ läuft) | rund 6.200 Dreiecke, 62 Knochen, Material je Figur |
+| Kosten | 1 Draw Call, im Mittel rund 390 Dreiecke (höchstens 564), 13 Knochen (das Handy nur, solange die Geste „Handy“ läuft) | rund 6.200 Dreiecke, 62 Knochen, Material je Figur |
 | Lizenz | eigen | CC0, belegt in `public/game3d/models/LIZENZ.md`; nur Pakete mit klarer Lizenz |
 
-Vorschlag: **auf den Figuren aus dem Code aufbauen.** Nur sie tragen das Look-System, und 20 bis 30 Leute in Sichtweite
-sind damit billig. Die Bewegung war ihre Schwäche; die zweite Runde hat sie verbessert (Füße als eigene Knochen, ein Schritt
-mit Abrollen und Gewichtsverlagerung, Gesten über dem Gang, alles als reine Mathematik in `people/motion.ts` mit Tests).
-Die Geste „Handy“ trägt ein Handy als Requisite (Tütchen und Geld halten die Ego-Hände). Was bleibt: Es ist kein Ersatz für aufgenommene Bewegungen,
-Rennen, Ducken und Stürzen fehlen, und die Gesichter ändern ihren Ausdruck nicht. Das Paket bleibt als Reserve für
-Passanten.
+**Entschieden (12.12.2026): auf den Figuren aus dem Code aufbauen.** Nur sie tragen das Look-System, und 20 bis 30 Leute
+in Sichtweite sind damit billig (rund 390 Dreiecke und 1 Draw Call je Figur, das Paket braucht das Sechzehnfache). Die
+Bewegung war ihre Schwäche; die zweite Runde hat sie verbessert (Füße als eigene Knochen, ein Schritt mit Abrollen und
+Gewichtsverlagerung, Gesten über dem Gang, alles als reine Mathematik in `people/motion.ts` mit Tests), die dritte hat
+Gesicht, Körper und Kleidung nachgelegt. Die Geste „Handy“ trägt ein Handy als Requisite (Tütchen und Geld halten die
+Ego-Hände). Was bleibt: Es ist kein Ersatz für aufgenommene Bewegungen, Rennen, Ducken und Stürzen fehlen, und der
+Gesichtsausdruck wechselt nicht mit der Stimmung (Blinzeln, Reden und Blickrichtung gibt es, Wut, Angst oder Lächeln
+noch nicht). Das Paket bleibt nur als Reserve für Passanten im Hintergrund.
+
+#### Dritte Runde: Details an den Figuren aus dem Code
+
+Auftrag vom 12.12.2026: „Mach Code Figuren und füge Details hinzu.“ Jede Figur bleibt ein einziges Netz mit einem Bogen
+von 256 × 256 Pixeln, nichts wird geladen, alles hängt weiter am Look-System und an einem festen Schlüssel
+(`keyedRandom`): Dieselbe Person sieht immer gleich aus. Zubehör und kleine Unterschiede würfeln aus einem eigenen Strom
+(`…:details`), damit ein neues Stück die Gesichter und Frisuren bestehender Figuren nicht verschiebt.
+
+| | Was dazugekommen ist |
+| --- | --- |
+| Gesicht | Nase und Ohren sind eigene Quader (Profil, Nasenlöcher, Ohrstecker und Creolen). Die Augen gibt es in vier Bildern: Blinzeln alle 2 bis 7 Sekunden (manchmal doppelt), der Mund bewegt sich beim Reden, und der Kopf folgt einem Ziel (`Figure.lookAt`, Rechnung in `people/gaze.ts` mit Grenzen für Drehen und Nicken; im Labor sehen Figuren in 7 m Nähe den Spieler an, `&blick=0` schaltet das ab). Brille (rund, eckig, Sonnenbrille), Bart, Brauen, Narbe, Veilchen, Tattoo, Goldzahn, Maske und Sturmhaube sind eigene Zeichnungen |
+| Körper | Körperbau schmal, normal oder kräftig, dazu Bauch und gebeugte Haltung nach Alter. Kragen, Gürtel mit Schnalle, Taschen an der Jeans, Kapuze mit Schnüren, Reißverschluss und Nähte, Schuhkappen und -kragen, Uhr |
+| Zubehör | Rucksack, Bauchtasche, Kopfhörer, Schal und Tüte in der Hand. Ihre Farbe setzt sich von der Jacke ab (`contrasting`), sonst verschwindet ein roter Schal im roten Mantel |
+| Dienst | Polizei und Zoll tragen Dienstmütze, Abzeichen, Schulterklappen, Gürtel mit Schnalle, Taschen und Funkgerät; dunkelblaue (Polizei) oder dunkelgrüne Hose (Zoll) und schwarze Schuhe. **Ohne Waffen** (Frage 16: gekämpft wird nur mit Fäusten, auch Schlagstock und Spray fehlen) |
+| Dunkle Kleidung | Sehr dunkle Farben werden leicht aufgehellt (`liftDark`) und bekommen helle Kanten (`edge`), damit eine schwarze Jacke nicht als Loch im Bild steht, vor allem bei Nacht |
+| Kosten | Im Mittel 390 Dreiecke und 33 Quader je Figur (höchstens 564 und 47), 1 Draw Call. Der Bogen ist im Schnitt zu 25 % belegt (höchstens 34 %); ein Packer (MaxRects) legt die Flächen, Tests halten 400 zufällige Looks und die vollgepackten mit jedem Zubehör unter der Grenze |
+
+**Die Vielfalt-Ansicht** (Ansicht „Vielfalt“ im Bedienfeld, `?ansicht=vielfalt`) zeigt 20 erfundene Figuren in vier
+Gruppen zu je fünf (`lab/gallery.ts`: Dienst und Straße, Alltag, Szene, Körperbau und Alter), umschaltbar mit
+`&gruppe=1..4` und von hinten mit `&rueck=1`. Jede trägt ein Schild mit dem, was an ihr auffallen soll. Ein Test sorgt
+dafür, dass die Ansicht wirklich Vielfalt zeigt: jedes Zubehör, schmal und kräftig, jung und alt, beide Dienstkleidungen,
+beide Geschlechter, mindestens fünf Hauttöne. Alle Namen sind erfunden (Regel HEIKEL).
+
+Vorschläge, was jetzt fehlt, stehen unten bei „Offene Punkte“: welche Rollen zuerst fertig werden sollen, ob es
+Referenzbilder gibt und ob die Figuren kantig bleiben oder leicht abgeschrägt werden.
 
 ### 4. Hände und Anzeige in der Ego-Sicht
 
@@ -268,9 +306,9 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
 | --- | --- |
 | Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau; Regen oft, aber nicht immer |
 | Pixelgröße | 16 als Standard, 32 als Einstellung |
-| Figuren | Aus dem Code (Bewegung und Gesichter bei Nacht sind jetzt besser); Paket nur als Reserve |
+| Figuren | **Entschieden (12.12.2026): aus dem Code**, mit Details (Gesicht, Körperbau, Zubehör, Dienstkleidung); Paket nur als Reserve |
 | Ego-Sicht | Hände nur im Handeln, Anzeige mit vier Dingen (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz) |
-| Nächste Runde im Labor | Nur, falls Stimmung, Pixelgröße oder Figuren noch Bilder brauchen; sonst beginnt der Fahrplan |
+| Nächste Runde im Labor | Nur, falls Stimmung oder Pixelgröße noch Bilder brauchen oder die Figuren eine Rolle mehr brauchen (siehe „Offene Punkte“); sonst beginnt der Fahrplan |
 | Danach | Fahrplan unten, Schritt 1 „Kiez begehbar“ |
 
 ## Fahrplan (Vorschlag für nach der Design-Phase)
@@ -296,3 +334,11 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
 6. **Ton.** Schritte, Stadt, Musik im Kiez (aus Kneipen und Autos statt als Hintergrund?).
 7. **Echte Namen.** Straßennamen und Wahrzeichen sind echt. Läden, Kneipen und Personen bleiben erfunden (Regel HEIKEL
    aus `docs/recherche/README.md`).
+8. **Figuren: Rollen zuerst.** Die Details sind für beliebige Looks gebaut. Welche Rollen als Erstes eine eigene
+   Ausstattung bekommen sollen (Kunden, Dealer und Läufer, Gang-Leute, Polizei, Zoll und Sicherheit, Wirte und
+   Verkäufer), hängt am Fahrplan: Der erste Abcheck braucht Kunden und Passanten, Schritt 4 die Polizei.
+9. **Figuren: Vorbilder und Form.** Gibt es Bilder oder Spiele, an denen sich die Figuren messen sollen? Und bleiben sie
+   so kantig wie jetzt, oder dürfen Köpfe und Schultern leicht abgeschrägt werden (etwas mehr Dreiecke, ein weicheres
+   Bild, der Pixel-Look bleibt über die Textur)?
+10. **Gesichtsausdruck.** Blinzeln, Reden und Blickrichtung gibt es. Sollen Gesichter auch Stimmung zeigen (Wut, Angst,
+    Lächeln), etwa beim Feilschen und bei der Polizei-Kontrolle? Das wären weitere Gesichtsbilder je Figur.

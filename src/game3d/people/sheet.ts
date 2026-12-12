@@ -105,6 +105,23 @@ export class Patch {
     }
   }
 
+  /** Kopiert einen Ausschnitt eines anderen Rechtecks (nur das Bild) an eine Stelle dieses Rechtecks. */
+  blit(from: Patch, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number): void {
+    for (let py = 0; py < sh; py++) {
+      for (let px = 0; px < sw; px++) this.set(dx + px, dy + py, from.get(sx + px, sy + py));
+    }
+  }
+
+  /** Übernimmt Bild und Leuchtschicht eines gleich großen Rechtecks (Ausgangspunkt für Abwandlungen wie ein Blinzelbild). */
+  copyFrom(other: Patch): void {
+    for (let py = 0; py < this.h; py++) {
+      for (let px = 0; px < this.w; px++) {
+        this.sheet.color.set(this.x + px, this.y + py, other.sheet.color.get(other.x + px, other.y + py));
+        this.sheet.glow.set(this.x + px, this.y + py, other.sheet.glow.get(other.x + px, other.y + py));
+      }
+    }
+  }
+
   /** Ausschnitt mit eigenen Koordinaten. */
   sub(px: number, py: number, pw: number, ph: number): Patch {
     const x0 = Math.min(this.w - 1, Math.max(0, Math.round(px)));
@@ -120,13 +137,26 @@ export class Patch {
   }
 }
 
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const contains = (outer: Rect, inner: Rect): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.w <= outer.x + outer.w &&
+  inner.y + inner.h <= outer.y + outer.h;
+
 export class Sheet {
   readonly color: PixelCanvas;
   readonly glow: PixelCanvas;
   private readonly patches: Patch[] = [];
-  private cursorX = 1;
-  private cursorY = 1;
-  private shelf = 0;
+  /** Freie Rechtecke (Verfahren „MaxRects“): Jedes neue Rechteck kommt in die engste Lücke, in die es passt. */
+  private free: Rect[];
+  private reserved = 0;
 
   constructor(
     readonly w = 256,
@@ -136,23 +166,65 @@ export class Sheet {
     this.glow = new PixelCanvas(w, h);
     this.color.fill(0x808080);
     this.glow.fill(0x000000);
+    this.free = [{ x: 0, y: 0, w, h }];
   }
 
-  /** Neues Rechteck (Maße werden aufgerundet). Zwischen den Rechtecken bleiben zwei Pixel Rand. */
+  /** Wie viel vom Bogen belegt ist (0 bis 1, die Ränder um die Rechtecke mitgezählt). */
+  get usage(): number {
+    return this.reserved / (this.w * this.h);
+  }
+
+  /** Neues Rechteck (Maße werden aufgerundet). Rundherum bleibt ein Pixel Rand für `bleed`. */
   patch(width: number, height: number): Patch {
     const w = Math.max(1, Math.ceil(width - 0.01));
     const h = Math.max(1, Math.ceil(height - 0.01));
-    if (this.cursorX + w + 1 > this.w) {
-      this.cursorX = 1;
-      this.cursorY += this.shelf + 2;
-      this.shelf = 0;
+    const need = { w: w + 2, h: h + 2 };
+    // Beste Lücke: der kleinste Rest an der kürzeren Seite, bei Gleichstand an der längeren.
+    let best: Rect | null = null;
+    let bestShort = Number.POSITIVE_INFINITY;
+    let bestLong = Number.POSITIVE_INFINITY;
+    for (const rect of this.free) {
+      if (rect.w < need.w || rect.h < need.h) continue;
+      const short = Math.min(rect.w - need.w, rect.h - need.h);
+      const long = Math.max(rect.w - need.w, rect.h - need.h);
+      if (short < bestShort || (short === bestShort && long < bestLong)) {
+        best = rect;
+        bestShort = short;
+        bestLong = long;
+      }
     }
-    if (this.cursorY + h + 1 > this.h) throw new Error('Der Bogen der Figur ist voll.');
-    const patch = new Patch(this, this.cursorX, this.cursorY, w, h);
-    this.cursorX += w + 2;
-    this.shelf = Math.max(this.shelf, h);
+    if (!best) throw new Error('Der Bogen der Figur ist voll.');
+    this.occupy({ x: best.x, y: best.y, w: need.w, h: need.h });
+    const patch = new Patch(this, best.x + 1, best.y + 1, w, h);
     this.patches.push(patch);
     return patch;
+  }
+
+  /** Nimmt ein Rechteck aus den freien heraus: Jede freie Fläche, die es schneidet, bleibt in bis zu vier Resten erhalten. */
+  private occupy(used: Rect): void {
+    this.reserved += used.w * used.h;
+    const next: Rect[] = [];
+    for (const rect of this.free) {
+      const apart =
+        used.x >= rect.x + rect.w ||
+        used.x + used.w <= rect.x ||
+        used.y >= rect.y + rect.h ||
+        used.y + used.h <= rect.y;
+      if (apart) {
+        next.push(rect);
+        continue;
+      }
+      if (used.x > rect.x) next.push({ x: rect.x, y: rect.y, w: used.x - rect.x, h: rect.h });
+      if (used.x + used.w < rect.x + rect.w) {
+        next.push({ x: used.x + used.w, y: rect.y, w: rect.x + rect.w - used.x - used.w, h: rect.h });
+      }
+      if (used.y > rect.y) next.push({ x: rect.x, y: rect.y, w: rect.w, h: used.y - rect.y });
+      if (used.y + used.h < rect.y + rect.h) {
+        next.push({ x: rect.x, y: used.y + used.h, w: rect.w, h: rect.y + rect.h - used.y - used.h });
+      }
+    }
+    // Rechtecke, die in einem anderen liegen, brauchen wir nicht (bei Gleichheit bleibt das erste).
+    this.free = next.filter((a, i) => !next.some((b, j) => i !== j && contains(b, a) && (!contains(a, b) || j < i)));
   }
 
   /** Zieht die Ränder aller Rechtecke ein Pixel nach außen: So mischt sich in der Ferne nichts vom Nachbarn hinein. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lookFor } from '../../core';
+import { ACCESSORIES } from './details';
 import { buildFigureData } from './figure';
 import { BONE_IDS } from './parts';
 
@@ -10,6 +11,8 @@ describe('Figur aus dem Code', () => {
       const { parts, sheet, shape } = buildFigureData(look, `test:${i}`);
       expect(parts.boxes.length).toBeGreaterThanOrEqual(16);
       expect(sheet.w).toBe(256);
+      // Mit Nase, Ohren, Händen und Zubehör bleibt reichlich Platz im Bogen (gemessen: höchstens gut ein Drittel belegt).
+      expect(sheet.usage).toBeLessThan(0.5);
       expect(shape.scale).toBeGreaterThan(0.9);
       expect(shape.scale).toBeLessThan(1.1);
     }
@@ -84,5 +87,84 @@ describe('Figur aus dem Code', () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     const c = buildFigureData(look, 'y').sheet.color.data;
     expect(Buffer.from(a).equals(Buffer.from(c))).toBe(false);
+  });
+
+  it('findet für die vollsten Figuren noch Platz: jedes Zubehör an Looks mit viel Haar, Kapuze und Dienstkleidung', () => {
+    const crowded = [
+      { hair: 'dreads' as const, hat: 'hood' as const, top: 'hoodie' as const, mouthItem: 'joint' as const },
+      {
+        hair: 'afro' as const,
+        glasses: 'round' as const,
+        earring: 'hoops' as const,
+        tattoo: 'face' as const,
+        teeth: 'grill' as const,
+      },
+      { hair: 'long' as const, mask: 'ffp' as const, top: 'puffer' as const, chain: 'pendant' as const },
+      { hat: 'police' as const, top: 'jacket' as const },
+      { hat: 'balaclava' as const, top: 'tracksuit' as const },
+    ];
+    for (const [i, partial] of crowded.entries()) {
+      for (const accessory of ACCESSORIES) {
+        const look = lookFor(`voll:${i}`, 'Voll', partial);
+        const { sheet } = buildFigureData(look, `voll:${i}`, { accessory, watch: true, build: 'stocky' });
+        expect(sheet.usage).toBeLessThan(0.6);
+      }
+    }
+  });
+
+  it('malt Nase und Ohren als eigene Quader am Kopf, und zwar nur, wo sie nicht verdeckt sind', () => {
+    const bare = buildFigureData(lookFor('nase', 'Nase', { hair: 'short', hat: 'none', mask: 'none' }), 'nase');
+    expect(bare.body.nose.bone).toBe('head');
+    expect(bare.body.ear?.bone).toBe('head');
+    expect(bare.body.earRight?.bone).toBe('head');
+    // Die Nase steht vor dem Gesicht, die Ohren seitlich.
+    expect(bare.body.nose.at[2]).toBeGreaterThan(bare.body.head.at[2] + bare.body.head.size[2] / 2 - 1);
+    expect(bare.body.ear?.at[0]).toBeGreaterThan(bare.body.head.size[0] / 2 - 1);
+    expect(bare.body.earRight?.at[0]).toBeLessThan(-(bare.body.head.size[0] / 2) + 1);
+    // Lange Haare, Kapuze und Sturmhaube verdecken die Ohren: Dann gibt es keine.
+    for (const partial of [{ hair: 'long' as const }, { hat: 'hood' as const }, { hat: 'balaclava' as const }]) {
+      const covered = buildFigureData(lookFor('verdeckt', 'Verdeckt', partial), 'verdeckt');
+      expect(covered.body.ear).toBeNull();
+      expect(covered.body.earRight).toBeNull();
+    }
+  });
+
+  it('gibt kräftigen Männern ab Mitte dreißig einen Bauch als eigenen Quader und anderen keinen', () => {
+    const stocky = buildFigureData(lookFor('bauch', 'Bauch', { age: 55, feminine: false }), 'bauch', {
+      build: 'stocky',
+    });
+    expect(stocky.body.belly).not.toBeNull();
+    expect(stocky.shape.belly).toBeGreaterThanOrEqual(1.5);
+    const young = buildFigureData(lookFor('jung', 'Jung', { age: 25, feminine: false }), 'jung', { build: 'slim' });
+    expect(young.body.belly).toBeNull();
+  });
+
+  it('hellt sehr dunkle Kleidung auf, damit Nähte und Steppung nicht im Schwarz verschwinden', () => {
+    const look = lookFor('schwarz', 'Schwarz', { top: 'tee', topColor: 1, hat: 'none' });
+    const { sheet, body } = buildFigureData(look, 'schwarz');
+    const t = body.torso.faces.front;
+    let sum = 0;
+    for (let i = 0; i < 8; i++) {
+      const color = sheet.color.get(t.x + 4 + i, t.y + 14);
+      sum += ((color >> 16) & 255) + ((color >> 8) & 255) + (color & 255);
+    }
+    // Das Schwarz der Palette (0x1b1b20) liegt bei etwa 29; gehoben sind es über 34.
+    expect(sum / 24).toBeGreaterThan(34);
+  });
+
+  it('gibt Polizei und Zoll feste Hosen und schwarze Schuhe, egal wie gewürfelt wird', () => {
+    const colorOf = (hat: 'police' | 'customs', key: string): number => {
+      const { sheet, body } = buildFigureData(lookFor(key, key, { hat, top: 'jacket' }), key, { accessory: 'none' });
+      const t = body.thigh.faces.front;
+      // Mitte des Oberschenkels, unterhalb der aufgehellten Stellen.
+      return sheet.color.get(t.x + 3, t.y + t.h - 3);
+    };
+    // Mehrere Schlüssel: Die Hose bleibt dieselbe, nur die Körnung wackelt.
+    const police = [0, 1, 2, 3].map((i) => colorOf('police', `pol:${i}`));
+    for (const color of police) expect(((color >> 16) & 255) + ((color >> 8) & 255)).toBeLessThan(0x80);
+    const blueish = police.every((color) => (color & 255) > ((color >> 16) & 255));
+    expect(blueish).toBe(true);
+    const customs = [0, 1, 2, 3].map((i) => colorOf('customs', `zoll:${i}`));
+    for (const color of customs) expect((color >> 8) & 255).toBeGreaterThanOrEqual(color & 255);
   });
 });

@@ -139,6 +139,8 @@ export async function createPackFigure(kind: PackKind, key: string, look: PackLo
       shown.play();
       gestureLeft = seconds ?? Math.min(3.2, duration);
     },
+    // Die Figuren aus dem Paket sehen nicht hin: Ihr Skelett hat keinen Kopfknochen, den wir ansprechen könnten.
+    lookAt(): void {},
     // Nur die Hautfläche (Gesicht, Hände) leuchtet mit einem Bruchteil ihrer Farbe.
     setNightLift(amount: number): void {
       for (const material of materials) {

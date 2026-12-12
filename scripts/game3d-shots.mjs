@@ -129,6 +129,29 @@ const SHOTS = [
   { name: 'nacht-murat', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 0 },
   { name: 'nacht-jana', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 2 },
   { name: 'nacht-kerim', ansicht: 'figuren', zeit: 'nacht', regen: 1, pixel: 16, fokus: 6 },
+  // Gesichter ganz nah (die Figuren sehen die Kamera an): Nase, Ohren, Augen, Brille, Bart.
+  ...[
+    ['murat', 0],
+    ['jana', 2],
+    ['hein', 4],
+    ['kerim', 6],
+  ].map(([name, fokus]) => ({
+    name: `gesicht-${name}`,
+    ansicht: 'figuren',
+    zeit: 'tag',
+    regen: 0,
+    pixel: 16,
+    fokus,
+    solo: 1,
+    abstand: 0.85,
+    hoehe: 1.66,
+  })),
+  // Die Vielfalt: vier Gruppen zu je fünf Figuren, von vorn und von hinten, dazu eine bei Nacht und Regen.
+  ...[1, 2, 3, 4].flatMap((gruppe) => [
+    { name: `vielfalt-${gruppe}`, ansicht: 'vielfalt', zeit: 'tag', regen: 0, pixel: 16, gruppe },
+    { name: `vielfalt-${gruppe}-rueck`, ansicht: 'vielfalt', zeit: 'tag', regen: 0, pixel: 16, gruppe, rueck: 1 },
+  ]),
+  { name: 'vielfalt-1-nacht', ansicht: 'vielfalt', zeit: 'nacht', regen: 1, pixel: 16, gruppe: 1 },
   { name: 'nah-murat', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 0 },
   { name: 'nah-paketmann', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 1 },
   { name: 'nah-jana', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16, fokus: 2 },
@@ -181,7 +204,19 @@ try {
     }
     // Die Anzeige ist nur auf den Bildern an, die sie zeigen sollen.
     query.set('anzeige', String(shot.anzeige ?? 0));
-    for (const key of ['seite', 'gehen', 'solo', 'abstand', 'hoehe', 'geste', 'haende', 'hinweis'])
+    for (const key of [
+      'seite',
+      'gehen',
+      'solo',
+      'abstand',
+      'hoehe',
+      'geste',
+      'haende',
+      'hinweis',
+      'blick',
+      'gruppe',
+      'rueck',
+    ])
       if (shot[key] !== undefined) query.set(key, String(shot[key]));
     const started = Date.now();
     await page.goto(`${base}3d/?${query}`, { waitUntil: 'load', timeout: 120_000 });

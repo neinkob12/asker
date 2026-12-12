@@ -200,16 +200,27 @@ const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give
 
 // ---------------------------------------------------------------------------------------------------- Bewegung
 
+export interface MotionOptions {
+  /** Haltung: wie weit der Oberkörper nach vorn hängt (Bogenmaß). */
+  stoop?: number;
+}
+
 export interface Motion {
   /** Ein Bild weiter: dt in Sekunden, speed in m/s. */
   update(dt: number, speed: number): void;
   gesture(kind: GestureKind | null, seconds?: number): void;
+  /**
+   * Der Kopf folgt einem Ziel: Drehung gegenüber der Blickrichtung des Körpers (Bogenmaß, Yaw positiv = zur linken Seite
+   * der Figur, Pitch positiv = nach unten) und wie stark das gilt (0 bis 1). Mit Gewicht 0 sieht die Figur sich um wie sonst.
+   */
+  look(yaw: number, pitch: number, weight: number): void;
   /** Welche Geste gerade zu sehen ist (auch beim Ausblenden) und wie stark (0 bis 1). */
   readonly shown: { kind: GestureKind | null; weight: number };
 }
 
-export function createMotion(rig: Rig, rng: () => number): Motion {
+export function createMotion(rig: Rig, rng: () => number, options: MotionOptions = {}): Motion {
   const { bones } = rig;
+  const stoop = options.stoop ?? 0;
   const scale = 1 / FIGURE_DENSITY;
   const left = newFoot();
   const right = newFoot();
@@ -226,6 +237,10 @@ export function createMotion(rig: Rig, rng: () => number): Motion {
   let lean = rng() < 0.5 ? -1 : 1;
   let leanGoal = lean;
   let untilShift = 2 + rng() * 5;
+
+  let lookYaw = 0;
+  let lookPitch = 0;
+  let lookWeight = 0;
 
   let gesture: GestureKind | null = null;
   let gestureTime = 0;
@@ -250,6 +265,11 @@ export function createMotion(rig: Rig, rng: () => number): Motion {
 
   return {
     shown,
+    look(yaw, pitch, weight): void {
+      lookYaw = yaw;
+      lookPitch = pitch;
+      lookWeight = clamp(weight, 0, 1);
+    },
     gesture(kind, seconds): void {
       queued = null;
       if (kind && shown.kind && shown.kind !== kind && shown.weight > 0.05) {
@@ -323,7 +343,7 @@ export function createMotion(rig: Rig, rng: () => number): Motion {
       const pelvisYaw = -g * PELVIS_YAW * swing * pace;
       bones.hips.rotation.set(0, pelvisYaw, roll);
       const spineBase: Euler = [
-        0.03 + 0.025 * Math.min(speed, 3) * g + (1 - g) * breath * 0.007,
+        0.03 + stoop + 0.025 * Math.min(speed, 3) * g + (1 - g) * breath * 0.007,
         g * (PELVIS_YAW + SHOULDER_YAW) * swing * pace + (1 - g) * Math.sin(time * 0.4) * 0.03,
         -roll * 0.6,
       ];
@@ -365,18 +385,25 @@ export function createMotion(rig: Rig, rng: () => number): Motion {
       euler('elbowL', [-elbowLeft - (1 - g) * 0.03 * breath, 0, 0], pose, w);
       euler('elbowR', [-elbowRight, 0, 0], pose, w);
       euler('spine', spineBase, pose, w);
-      // Der Kopf gleicht die Drehung des Oberkörpers aus und sieht im Stehen umher.
+      // Der Kopf gleicht die Drehung des Oberkörpers (und die Haltung) aus und sieht im Stehen umher, solange er kein
+      // Ziel hat; mit Ziel dreht er sich zu ihm und der Oberkörper ein Stück mit.
       const bodyYaw = pelvisYaw + spineBase[1];
+      const glance = 1 - lookWeight;
       euler(
         'head',
         [
-          -0.02 - g * 0.03 + (1 - g) * Math.sin(time * 0.29) * 0.06,
-          -bodyYaw * 0.8 + (1 - g) * Math.sin(time * 0.37 + 1) * 0.35,
+          -0.02 - g * 0.03 - stoop * 0.55 + (1 - g) * Math.sin(time * 0.29) * 0.06 * glance,
+          -bodyYaw * 0.8 + (1 - g) * Math.sin(time * 0.37 + 1) * 0.35 * glance,
           -roll * 0.3,
         ],
         pose,
         w,
       );
+      if (lookWeight > 0) {
+        bones.head.rotation.y += lookYaw * 0.7 * lookWeight;
+        bones.head.rotation.x += lookPitch * 0.8 * lookWeight;
+        bones.spine.rotation.y += lookYaw * 0.3 * lookWeight;
+      }
     },
   };
 }

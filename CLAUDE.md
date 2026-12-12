@@ -437,13 +437,21 @@ Pixel-Texturen im Code (`textures/`), Welt (`world/`), Figuren aus dem Code nach
 aus einem freien Paket (`people/packFigure.ts`, CC0, Herkunft in `public/game3d/models/LIZENZ.md`). Die Code-Figuren haben 13
 Knochen mit Füßen, einen Gang mit Gewichtsverlagerung, Gesten (`GestureKind`, `Figure.gesture`) und nachts ein Gesichtslicht
 (`Figure.setNightLift`); gerechnet wird in `people/motion.ts` (reine Mathematik, getestet), Requisiten stehen in
-`people/props.ts`. Die Ego-Sicht (`ego/`): Hände mit Handy, Übergabe und Fäusten (`createHands`, Arm-Rechner `solveArm`,
+`people/props.ts`. **Entschieden (12.12.2026): Figuren aus dem Code**, das Paket bleibt nur Reserve für Passanten. Dritte
+Runde (Details): Gesicht mit Nase und Ohren als Quader, vier Augenbildern (Blinzeln, Reden: `FaceDriver` in
+`people/face.ts`) und `Figure.lookAt` (Rechnung `people/gaze.ts`), gezeichnet in `people/paintFace.ts`; Körperbau (`Build`,
+`people/rig.ts`), Zubehör und Dienstkleidung für Polizei und Zoll **ohne Waffen** (`people/details.ts`: `planDetails`,
+`FigureOptions`, eigener Würfelstrom `…:details`), Farbhelfer `liftDark` und `edge` in `people/paintKit.ts`, ein Bogen mit
+MaxRects-Packer (`people/sheet.ts`; im Mittel 390 Dreiecke, 1 Draw Call je Figur). Die Labor-Ansicht „Vielfalt“
+(`?ansicht=vielfalt&gruppe=1..4&rueck=1`, Daten `lab/gallery.ts`) zeigt 20 erfundene Figuren, `&blick=0` schaltet das
+Ansehen der Kamera ab. Die Ego-Sicht (`ego/`): Hände mit Handy, Übergabe und Fäusten (`createHands`, Arm-Rechner `solveArm`,
 Haltungen als Daten in `POSES`; Tab, G, F und `?haende=`) auf einer zweiten Ebene der Bühne (`stage.addOverlay`: eigene
 Kamera, Tiefe gelöscht, vor dem Bloom) und die ruhige Anzeige (`createHud`: Uhr, Termin, Geld, Ort mit Aufmerksamkeit,
 Fadenkreuz mit Hinweis; `?anzeige=0`). `src/game3d` darf den
 Kern (`src/core/index.ts`) benutzen, aber keine Module und keine Oberfläche des 2D-Spiels; Würfe fest aus einem Schlüssel
-(`keyedRandom`), nie `Math.random()`. Entschieden ist noch nicht: Stimmung, Pixelgröße, Figuren (Vorschläge mit Bildern in
-`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
+(`keyedRandom`), nie `Math.random()`. Entschieden ist noch nicht: Stimmung und Pixelgröße (Vorschläge mit Bildern in
+`docs/3d/konzept.md`, Abschnitt "Ergebnis des Stil-Labors"), dazu drei Fragen zu den Figuren (Rollen zuerst, Vorbilder und
+Form, Gesichtsausdruck: "Offene Punkte" 8 bis 10); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze
