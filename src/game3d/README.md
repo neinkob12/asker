@@ -40,6 +40,8 @@ src/game3d/
     data/              Kiez-Daten (erzeugt, nicht von Hand ändern)
   people/              Figuren: aus dem Code (Look-System, Knochen, Gang, Gesten, Gesicht, Zubehör, Requisiten) und aus einem freien Paket
   ego/                 Ego-Sicht: Hände mit Handy, Übergabe und Fäusten (Arm-Berechnung, Posen) und die ruhige Anzeige
+  tools/build-trees.py modelliert die Bäume in Blender (`pip install bpy`, Python 3.13) und schreibt `world/data/trees.json`
+                       und `tools/trees.blend` (zum Nachbearbeiten); fest gewürfelt, neu erzeugen ergibt dieselben Bäume
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
   life/                Leben auf der Straße: Passanten, Szenen, Verkehr, Stadtbahn, Tauben (Logik ohne three.js plus *View.ts)
   lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
@@ -76,8 +78,8 @@ in der Szene ist X = x, Y nach oben, Z = −y.
    Variante und Geschosse kommen fest aus einem Schlüssel (`keyedRandom`).
 4. **Boden und Zubehör.** `world/ground.ts` (Asphalt, Gehweg, Bordstein mit Stein oben, Rinne, Pflaster, Gleise,
    Mittelstriche), `world/props.ts` (Laternen: Peitschenmast an Hauptstraßen, Laterne in Wohnstraßen und auf Plätzen,
-   mit echten Lichtern, Lichtschein am Boden und Hof im Dunst), `world/trees.ts` (Bäume aus Stamm, Ästen und vielen
-   Blätterbüscheln, drei Wuchsformen instanziert, Wind), `world/cars.ts` (fünf Automodelle aus einem Seitenprofil mit
+   mit echten Lichtern, Lichtschein am Boden und Hof im Dunst), `world/trees.ts` (fünf Low-Poly-Bäume aus Blender: Linde,
+   Pappel, Platane, Ahorn, Birke, je 500 bis 700 Dreiecke, Modelle in `world/data/trees.json`, instanziert, Wind), `world/cars.ts` (fünf Automodelle aus einem Seitenprofil mit
    Radkästen und runden Kanten, Lack mit Klarlack), `world/street.ts` (Mülltonnen an den Haustüren, Papierkörbe,
    Altglas, Fahrräder an Laternen und Bügeln, E-Roller, Poller, Litfaßsäulen, Außengastro mit Schirmen und
    Lichterketten, Auslagen der Büdchen, Bänke, Wartehäuschen an den Gleisen, Verkehrsschilder, Ampelmasten mit dunklen

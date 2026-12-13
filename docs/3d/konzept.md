@@ -355,7 +355,8 @@ die „Nachtschicht“, jetzt als stilisierter Realismus mit vielen Details („
   (auch umgefallen), Poller, Litfaßsäulen mit erfundenen Plakaten, Außengastro mit Schirmen, Lichterketten und Tafeln,
   Kisten und Zeitungen vor den Büdchen, Bänke, Wartehäuschen an den Gleisen mit Werbevitrine, Verkehrsschilder,
   Ampelmasten (Lichter dunkel; ihre Lage steht für das Spiel bereit), Gullys, Kanaldeckel, Laub und Müll am Boden.
-- **Bäume und Autos:** Kronen aus vielen kleinen Blätterbüscheln mit Wind statt kantiger Ballen; fünf Automodelle aus
+- **Bäume und Autos:** echte Low-Poly-Bäume aus Blender (Rückmeldung vom 13.12.: die Blätterkarten wirkten „gemalt“;
+  jetzt fünf Arten mit verzweigtem Stamm und facettierter Krone, eine Farbe je Fläche, Wind); fünf Automodelle aus
   einem Seitenprofil mit Radkästen, runden Kanten, Scheiben, Säulen, Spiegeln und Klarlack.
 - **Licht:** weicher Himmel mit Lichtglocke, weiche Schatten, Hof um jede Laterne im Dunst (stärker bei Regen),
   Farbkorrektur mit Teiltönung (Schatten kühl, Lichter Bernstein), Vignette und feinem Korn.

@@ -461,7 +461,8 @@ Fünfte Runde (13.12.2026, Fragerunde in `docs/3d/konzept.md`): **kein Pixel-Loo
 Kopf mit Morph-Zielen, Kiefer-, Augen- und Lid-Knochen, gemalte Haut, Mimik mit weichen Stimmungen und Haltung,
 ferne Stufe ab 10 m ohne Schatten, `FAR_DISTANCE`); die Quader-Figur bleibt als `createBlockFigure`. **Leben auf der Straße**
 (`life/`, `createLife`: Passanten mit Wegsuche, Szenen, Verkehr mit Ampeln und Kreisel, Stadtbahn ohne Logo, Tauben;
-Labor `&leben=0`, `&zeitpunkt=`). Budget 600 Draw Calls und 3 Mio. Dreiecke.
+Labor `&leben=0`, `&zeitpunkt=`). Bäume sind echte Low-Poly-Modelle aus Blender (`tools/build-trees.py` mit dem
+Python-Paket `bpy`, Ausgabe `world/data/trees.json` und `tools/trees.blend`). Budget 600 Draw Calls und 3 Mio. Dreiecke.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze
