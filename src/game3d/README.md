@@ -219,6 +219,30 @@ bis 42 (Übergabe) Draw Calls, aber nur 120 bis 500 Dreiecke; die Anzeige ist HT
 eng, lassen sich die Quader der Hände zu einem Netz zusammenfassen. Die Bilder entstehen ohne Grafikkarte; **Bilder pro
 Sekunde sind dort nicht aussagekräftig**, die zeigt das Bedienfeld im Browser auf dem eigenen Rechner.
 
+## Fahrzeuge aus Blender
+
+Alle Fahrzeuge sind in Blender modelliert (`tools/build-vehicles.py`, Python-Paket `bpy`; ohne Argumente alle Modelle, mit
+Modellnamen ein Teillauf nach `/tmp/vehicles-partial.json`). Ausgabe: `world/data/vehicles.json` (rund 1,4 MB: Lagen in
+Tausendstel als Int16, Normalen Int8, Verdeckung Uint8, Indizes Uint16, Base64) und `tools/vehicles.blend`. Modelle: `klein`,
+`kombi`, `limousine`, `suv`, `van` (auch parkender Transporter), `taxi` (Dachschild mit dem einzigen erlaubten Text "TAXI"),
+`bike`, `escooter`, `stroller`, `tram_head`, `tram_tail` (rot-weiß, ohne Logo, mit Gelenk, Stromabnehmer und Scheinwerfern).
+Karosserie als Querschnitts-Loft mit Subsurf, Radhäuser per Boolean, Scheiben, Lampen, Kühlergrill und Türfugen als auf die
+Hülle projizierte Flächen, Felgen mit Speichen, Reifen mit Profilkante; Kennzeichen und Schriftzüge sind erfunden, keine Marke.
+
+Jedes Teil trägt eine Art (`paint`, `glass`, `rubber`, `chrome`, `plastic`, `interior`, `light_front`, `light_rear`, `metal`,
+`plate`, `body`, `window_lit`, `sign`); `world/vehicles.ts` vereint die Teile einer Stufe zu einer Geometrie (Attribut
+`aSurf` = Art und Verdeckung) und `createVehicleMaterial` liest daraus Rauheit, Metall, Klarlack und Leuchten. Der Lack ist je
+Instanz tönbar (`setVehiclePaint`, Farbe weiter fest aus dem Schlüssel), Bremslichter je Instanz (`setVehicleBrake`),
+Scheinwerfer und Rücklichter leuchten nachts (`setNight`). **Zwei Stufen je Modell**: nah rund 7 Tausend Dreiecke je Auto
+(Fahrrad 3,4 Tausend, Bahnwagen 5,2 Tausend), fern 500 bis 900; nah bis `NEAR_DISTANCE` (26 m), fern bis `HIDE_DISTANCE`
+(120 m), dahinter fehlen Autos. Ein Draw Call je Modell und Stufe; die parkenden Autos sortiert `ParkedField` in
+`world/cars.ts` nur nach 3 m Kamerabewegung oder 0,5 s neu, der Verkehr (`life/trafficView.ts`) je Bild, die Bahn
+(`life/tramView.ts`) und der Kinderwagen (`life/walkersView.ts`) schalten die Stufe nach Abstand.
+
+Messung (Labor, Tag, ohne Regen, Draw Calls / Tausend Dreiecke), vorher gegen nachher: Platz 467 / 2516 gegen 433 / 2390,
+Bädchen 419 / 2434 gegen 396 / 2309, Ring 390 / 2369 gegen 361 / 2178, Kreisel 541 / 3039 gegen 516 / 2972 (Nacht Kreisel
+483 / 2848). Die Fahrzeuge kosten also weniger als die Quader-Modelle vorher. Test: `world/vehicles.test.ts`.
+
 ## Lizenzen
 
 Overture Maps Foundation (Gebäude, Straßen, Grün) unter ODbL 1.0, © OpenStreetMap-Mitwirkende; Esri Community Maps

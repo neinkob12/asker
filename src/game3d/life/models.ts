@@ -1,7 +1,7 @@
-// Modelle für das Straßenleben, alle aus dem Code: Autos, Lieferwagen, Taxi, Fahrrad, E-Roller, Kinderwagen, Schirm,
-// Hund, Taube, Gitarre, Stadtbahn. Glatte Low-Poly-Formen (Profile mit abgerundeten Kanten, Kugeln, Kapseln) statt
-// Quadern, Farben als Eckenfarben, damit ein Modell nur wenige Netze braucht. Jedes Modell ist entlang +X gebaut
-// (vorn), Y oben, Z zur Seite; Füße bzw. Räder stehen auf y = 0.
+// Kleine Modelle für das Straßenleben, aus dem Code: Schirm, Hund, Taube, Gitarre, dazu die Bausteine (`part`, `merge`,
+// `profile`, `tube`) für Masten und Bahnsteige. Fahrzeuge (Autos, Taxi, Lieferwagen, Fahrrad, E-Roller, Stadtbahn,
+// Kinderwagen) sind echte Modelle aus Blender: `world/vehicles.ts`, erzeugt von `tools/build-vehicles.py`. Jedes Modell
+// ist entlang +X gebaut (vorn), Y oben, Z zur Seite; Füße bzw. Räder stehen auf y = 0.
 
 import {
   type BufferGeometry,
@@ -16,7 +16,6 @@ import {
   Quaternion,
   Shape,
   SphereGeometry,
-  TorusGeometry,
   Vector2,
   Vector3,
 } from 'three';
@@ -144,144 +143,10 @@ export function clipProfile(
   return out;
 }
 
-// ------------------------------------------------------------------------------------------------ Fahrzeuge
-
-/** Drei Netze je Fahrzeug: Lack (Farbe je Fahrzeug), Rest (Glas, Reifen, Kunststoff) und Lampen (leuchten). */
-export interface VehicleModel {
-  paint: BufferGeometry;
-  trim: BufferGeometry;
-  lamps: BufferGeometry;
-}
+// ------------------------------------------------------------------------------------------------ Farben
 
 const WHITE = 0xffffff;
-const GLASS = 0x1a222b;
-const TYRE = 0x18191b;
-const RIM = 0x9da3aa;
 const PLASTIC = 0x2a2c30;
-const HEAD = 0xfff2d8;
-const TAIL = 0xff2414;
-
-interface CarShape {
-  length: number;
-  width: number;
-  body: (readonly [number, number])[];
-  glass: (readonly [number, number])[];
-  roof: (readonly [number, number])[];
-  wheel: number;
-  base: number;
-  light: number;
-}
-
-const CARS: Record<'hatch' | 'sedan', CarShape> = {
-  hatch: {
-    length: 3.9,
-    width: 1.74,
-    body: [
-      [-1.94, 0.3],
-      [1.88, 0.3],
-      [1.95, 0.55],
-      [1.86, 0.76],
-      [0.72, 0.9],
-      [-1.86, 0.95],
-      [-1.95, 0.7],
-    ],
-    glass: [
-      [0.75, 0.86],
-      [0.04, 1.38],
-      [-1.4, 1.4],
-      [-1.85, 0.92],
-    ],
-    roof: [
-      [0.06, 1.35],
-      [-1.41, 1.37],
-      [-1.43, 1.44],
-      [0.0, 1.43],
-    ],
-    wheel: 0.31,
-    base: 2.45,
-    light: 0.68,
-  },
-  sedan: {
-    length: 4.7,
-    width: 1.8,
-    body: [
-      [-2.34, 0.3],
-      [2.28, 0.3],
-      [2.35, 0.55],
-      [2.24, 0.75],
-      [0.95, 0.87],
-      [-1.5, 0.94],
-      [-2.28, 0.97],
-      [-2.35, 0.72],
-    ],
-    glass: [
-      [0.98, 0.84],
-      [0.22, 1.37],
-      [-1.0, 1.39],
-      [-1.62, 0.91],
-    ],
-    roof: [
-      [0.24, 1.34],
-      [-1.02, 1.36],
-      [-1.04, 1.43],
-      [0.18, 1.42],
-    ],
-    wheel: 0.32,
-    base: 2.8,
-    light: 0.66,
-  },
-};
-
-function wheels(base: number, width: number, r: number, trim: BufferGeometry[]): void {
-  for (const x of [base / 2, -base / 2]) {
-    for (const side of [1, -1]) {
-      const z = side * (width / 2 - 0.13);
-      trim.push(part(new CylinderGeometry(r, r, 0.22, 14), TYRE, { x, y: r, z, rx: Math.PI / 2 }));
-      trim.push(part(new CylinderGeometry(r * 0.55, r * 0.55, 0.225, 10), RIM, { x, y: r, z, rx: Math.PI / 2 }));
-    }
-  }
-}
-
-function carModel(shape: CarShape, taxi: boolean): VehicleModel {
-  const { length: l, width: w } = shape;
-  const paint = [part(profile(shape.body, w, 0.08), WHITE), part(profile(shape.roof, w - 0.18, 0.03), WHITE)];
-  const trim = [part(profile(shape.glass, w - 0.2, 0.05), GLASS)];
-  // Kühlergrill und Stoßfänger hinten als dunkle Leisten.
-  trim.push(part(profile(rect(-0.05, 0.36, 0.05, 0.5), w - 0.3, 0.02), PLASTIC, { x: l / 2 + 0.02 }));
-  trim.push(part(profile(rect(-0.05, 0.34, 0.05, 0.46), w - 0.2, 0.02), PLASTIC, { x: -l / 2 - 0.01 }));
-  // Spiegel.
-  for (const side of [1, -1]) {
-    trim.push(part(new SphereGeometry(0.07, 6, 4), PLASTIC, { x: 0.6, y: 0.98, z: side * (w / 2 + 0.04), sx: 0.8 }));
-  }
-  wheels(shape.base, w, shape.wheel, trim);
-  const lamps: BufferGeometry[] = [];
-  for (const side of [1, -1]) {
-    lamps.push(
-      part(new SphereGeometry(0.1, 8, 5), HEAD, {
-        x: l / 2 - 0.04,
-        y: shape.light,
-        z: side * (w / 2 - 0.3),
-        sx: 0.4,
-        sz: 1.5,
-      }),
-    );
-    lamps.push(
-      part(new SphereGeometry(0.08, 8, 5), TAIL, {
-        x: -l / 2 + 0.02,
-        y: shape.light + 0.12,
-        z: side * (w / 2 - 0.25),
-        sx: 0.35,
-        sz: 1.9,
-      }),
-    );
-  }
-  if (taxi) {
-    lamps.push(
-      part(profile(rect(-0.24, 0, 0.24, 0.14), 0.16, 0.03), 0xffe7a0, { y: shape.roof[2][1] - 0.01, x: -0.4 }),
-    );
-  }
-  return { paint: merge(paint), trim: merge(trim), lamps: merge(lamps) };
-}
 
 function rect(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   return [
@@ -290,153 +155,6 @@ function rect(x0: number, y0: number, x1: number, y1: number): [number, number][
     [x1, y1],
     [x0, y1],
   ];
-}
-
-/** Lieferwagen mit hohem Kasten, schräger Frontscheibe und Seitenfenstern am Fahrerhaus. */
-function vanModel(): VehicleModel {
-  const l = 5.4;
-  const w = 2.0;
-  const body: [number, number][] = [
-    [-2.7, 0.36],
-    [2.6, 0.36],
-    [2.7, 0.62],
-    [2.62, 1.0],
-    [1.95, 1.14],
-    [1.38, 2.18],
-    [1.08, 2.4],
-    [-2.7, 2.4],
-  ];
-  const paint = [part(profile(body, w, 0.1), WHITE)];
-  // Frontscheibe: eine dünne Scheibe knapp vor der Schräge.
-  const a = [1.95, 1.14];
-  const b = [1.38, 2.18];
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const nx = (b[1] - a[1]) / len;
-  const ny = -(b[0] - a[0]) / len;
-  const out = (p: number[], d: number, t: number): [number, number] => [
-    p[0] + nx * d + ((b[0] - a[0]) / len) * t,
-    p[1] + ny * d + ((b[1] - a[1]) / len) * t,
-  ];
-  const trim = [
-    part(
-      profile([out(a, 0.02, 0.05), out(b, 0.02, -0.08), out(b, 0.06, -0.08), out(a, 0.06, 0.05)], w - 0.22, 0.02),
-      GLASS,
-    ),
-  ];
-  for (const side of [1, -1]) {
-    trim.push(
-      part(
-        profile(
-          [
-            [1.88, 1.22],
-            [1.36, 2.1],
-            [0.95, 2.1],
-            [0.95, 1.22],
-          ],
-          0.02,
-          0,
-        ),
-        GLASS,
-        { z: side * (w / 2 + 0.105) },
-      ),
-    );
-    trim.push(part(new SphereGeometry(0.09, 6, 4), PLASTIC, { x: 1.85, y: 1.6, z: side * (w / 2 + 0.12), sx: 0.6 }));
-  }
-  trim.push(part(profile(rect(-0.05, 0.4, 0.05, 0.62), w - 0.2, 0.02), PLASTIC, { x: l / 2 + 0.03 }));
-  wheels(3.3, w, 0.34, trim);
-  const lamps: BufferGeometry[] = [];
-  for (const side of [1, -1]) {
-    lamps.push(
-      part(new SphereGeometry(0.11, 8, 5), HEAD, {
-        x: l / 2 - 0.02,
-        y: 0.82,
-        z: side * (w / 2 - 0.3),
-        sx: 0.4,
-        sz: 1.4,
-      }),
-    );
-    lamps.push(
-      part(profile(rect(-0.03, 0, 0.03, 0.3), 0.14, 0.01), TAIL, {
-        x: -l / 2 - 0.02,
-        y: 0.7,
-        z: side * (w / 2 - 0.12),
-      }),
-    );
-  }
-  return { paint: merge(paint), trim: merge(trim), lamps: merge(lamps) };
-}
-
-/** Stadtrad: Rahmen in Lackfarbe, Räder, Sattel, Lenker, kleine Lampen. */
-function bikeModel(): VehicleModel {
-  const r = 0.34;
-  const rear = [-0.53, r];
-  const front = [0.53, r];
-  const crank = [-0.05, 0.3];
-  const seat = [-0.18, 0.84];
-  const headTop = [0.38, 0.88];
-  const headLow = [0.43, 0.62];
-  const frame = 0.022;
-  const paint = [
-    tube(crank, seat, frame, WHITE),
-    tube(seat, headTop, frame, WHITE),
-    tube(crank, headLow, frame * 1.2, WHITE),
-    tube(crank, rear, frame * 0.8, WHITE),
-    tube(seat, rear, frame * 0.8, WHITE),
-    tube(headLow, headTop, frame * 1.2, WHITE),
-    tube([0.43, 0.62, 0.05], [0.53, r, 0.05], 0.015, WHITE),
-    tube([0.43, 0.62, -0.05], [0.53, r, -0.05], 0.015, WHITE),
-  ];
-  const trim = [
-    part(new TorusGeometry(r, 0.03, 6, 18), TYRE, { x: rear[0], y: r }),
-    part(new TorusGeometry(r, 0.03, 6, 18), TYRE, { x: front[0], y: r }),
-    part(new CylinderGeometry(0.03, 0.03, 0.1, 6), RIM, { x: rear[0], y: r, rx: Math.PI / 2 }),
-    part(new CylinderGeometry(0.03, 0.03, 0.1, 6), RIM, { x: front[0], y: r, rx: Math.PI / 2 }),
-    part(new CapsuleGeometry(0.05, 0.14, 3, 6), PLASTIC, { x: -0.2, y: 0.9, rz: Math.PI / 2, sz: 0.8 }),
-    tube([0.36, 0.98, -0.28], [0.36, 0.98, 0.28], 0.016, PLASTIC),
-    tube(headTop, [0.36, 0.98], 0.018, PLASTIC),
-    tube(crank, [-0.05, 0.3, 0.12], 0.012, PLASTIC),
-  ];
-  const lamps = [
-    part(new SphereGeometry(0.035, 6, 4), HEAD, { x: 0.47, y: 0.82 }),
-    part(new SphereGeometry(0.03, 6, 4), TAIL, { x: -0.6, y: 0.75 }),
-  ];
-  return { paint: merge(paint), trim: merge(trim), lamps: merge(lamps) };
-}
-
-/** E-Roller zum Leihen: Trittbrett, Lenkstange, kleine Räder. Farbe je Anbieter (erfunden). */
-function scooterModel(): VehicleModel {
-  const r = 0.11;
-  const paint = [
-    part(profile(rect(-0.42, 0.1, 0.36, 0.16), 0.17, 0.03), WHITE),
-    tube([0.4, 0.14], [0.36, 1.05], 0.022, WHITE),
-  ];
-  const trim = [
-    part(new TorusGeometry(r, 0.03, 6, 14), TYRE, { x: -0.45, y: r }),
-    part(new TorusGeometry(r, 0.03, 6, 14), TYRE, { x: 0.45, y: r }),
-    tube([0.36, 1.05, -0.24], [0.36, 1.05, 0.24], 0.016, PLASTIC),
-  ];
-  const lamps = [
-    part(new SphereGeometry(0.03, 6, 4), HEAD, { x: 0.39, y: 0.95 }),
-    part(new SphereGeometry(0.025, 6, 4), TAIL, { x: -0.44, y: 0.2 }),
-  ];
-  return { paint: merge(paint), trim: merge(trim), lamps: merge(lamps) };
-}
-
-export function vehicleModel(kind: VehicleKind): VehicleModel {
-  switch (kind) {
-    case 'hatch':
-      return carModel(CARS.hatch, false);
-    case 'sedan':
-      return carModel(CARS.sedan, false);
-    case 'taxi':
-      return carModel(CARS.sedan, true);
-    case 'van':
-      return vanModel();
-    case 'bike':
-      return bikeModel();
-    case 'escooter':
-      return scooterModel();
-  }
 }
 
 /** Lackfarben je Art (gedeckt, wie in einer echten Straße; Taxis elfenbein, Lieferwagen meist weiß). */
@@ -450,38 +168,6 @@ export const PAINTS: Readonly<Record<VehicleKind, readonly number[]>> = {
 };
 
 // ------------------------------------------------------------------------------------------------ Zubehör
-
-/** Kinderwagen, geschoben von −X: Wanne und Verdeck in Stoff (Farbe je Wagen), Gestell und Räder dunkel. */
-export function strollerModel(): { fabric: BufferGeometry; frame: BufferGeometry } {
-  const fabric = [
-    part(new SphereGeometry(0.36, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), WHITE, {
-      y: 0.74,
-      sx: 1.15,
-      sy: 0.55,
-      sz: 0.72,
-    }),
-    // Verdeck: Viertelkugel hinten oben.
-    part(new SphereGeometry(0.34, 12, 6, Math.PI / 2, Math.PI, 0, Math.PI / 2), 0xdddddd, {
-      x: -0.12,
-      y: 0.74,
-      sx: 0.95,
-      sy: 0.8,
-      sz: 0.74,
-    }),
-  ];
-  const frame = [part(new TorusGeometry(0.41, 0.03, 5, 18), PLASTIC, { y: 0.74, rx: Math.PI / 2, sz: 0.62, sx: 1.04 })];
-  for (const side of [1, -1]) {
-    const z = side * 0.24;
-    frame.push(tube([0.28, 0.12, z], [-0.05, 0.55, z], 0.016, PLASTIC));
-    frame.push(tube([-0.28, 0.13, z], [-0.05, 0.55, z], 0.016, PLASTIC));
-    frame.push(tube([-0.05, 0.55, z], [-0.62, 1.0, z], 0.016, PLASTIC));
-    for (const x of [0.28, -0.28]) {
-      frame.push(part(new TorusGeometry(x > 0 ? 0.1 : 0.13, 0.025, 5, 12), TYRE, { x, y: x > 0 ? 0.1 : 0.13, z }));
-    }
-  }
-  frame.push(tube([-0.62, 1.0, -0.26], [-0.62, 1.0, 0.26], 0.02, PLASTIC));
-  return { fabric: merge(fabric), frame: merge(frame) };
-}
 
 /** Regenschirm: offenes Dach (Farbe je Schirm) mit Stock; Ursprung am Griff. */
 export function umbrellaModel(): BufferGeometry {
@@ -579,92 +265,9 @@ export function pigeonModel(): { body: BufferGeometry; head: BufferGeometry; win
 
 // ------------------------------------------------------------------------------------------------ Stadtbahn
 
-export interface TramSectionModel {
-  /** Lack, Türen, Dach, Stromabnehmer (Eckenfarben). */
-  body: BufferGeometry;
-  /** Fensterband (leuchtet nachts von innen). */
-  windows: BufferGeometry;
-  /** Scheinwerfer und Zielanzeige (leuchten). */
-  lamps: BufferGeometry;
-}
+// ------------------------------------------------------------------------------------------------ Stadtbahn
 
-/** Länge eines Wagenteils der Stadtbahn (Meter) und Abstand der Teile. */
+/** Länge eines Wagenteils der Stadtbahn (Meter) und Abstand der Teile (passt zu `tools/build-vehicles.py`). */
 export const TRAM_SECTION = 14.4;
 export const TRAM_GAP = 0.7;
 export const TRAM_WIDTH = 2.4;
-
-const TRAM_RED = 0xc8202a;
-const TRAM_WHITE = 0xeeeeea;
-
-/**
- * Ein Wagenteil, Kopf nach +X (head = Führerstand mit schräger Front). Rot-Weiß ohne Schriftzug oder Zeichen eines
- * echten Unternehmens; die Zielanzeige zeigt nur ein leuchtendes Band.
- */
-export function tramSectionModel(head: boolean, tail: 'head' | 'tail'): TramSectionModel {
-  const half = TRAM_SECTION / 2;
-  const w = TRAM_WIDTH;
-  const outline: [number, number][] = head
-    ? [
-        [-half, 0.38],
-        [half - 0.15, 0.38],
-        [half + 0.1, 0.8],
-        [half + 0.02, 2.3],
-        [half - 0.45, 3.12],
-        [half - 0.8, 3.25],
-        [-half + 0.12, 3.25],
-        [-half, 3.12],
-      ]
-    : [
-        [-half, 0.38],
-        [half, 0.38],
-        [half, 3.12],
-        [half - 0.12, 3.25],
-        [-half + 0.12, 3.25],
-        [-half, 3.12],
-      ];
-  const body: BufferGeometry[] = [
-    part(profile(clipProfile(outline, 1.02, 'below'), w, 0.1), TRAM_RED),
-    part(profile(clipProfile(outline, 1.02, 'above'), w, 0.1), TRAM_WHITE),
-    // Roter Streifen unter dem Dach.
-    part(profile(clipProfile(clipProfile(outline, 2.62, 'above'), 2.78, 'below'), w + 0.02, 0.06), TRAM_RED),
-    // Dach mit Aufbauten.
-    part(profile(rect(-half + 0.6, 3.2, half - 1.2, 3.42), w - 0.5, 0.08), 0x8d9196),
-    part(profile(rect(-2.2, 3.4, 1.6, 3.75), 1.4, 0.1), 0x9da1a6),
-  ];
-  // Türen: dunkle Felder, etwas vor der Wand.
-  for (const x of [-half + 2.2, half - 3.6]) {
-    body.push(part(profile(rect(x - 0.65, 0.5, x + 0.65, 2.42), w + 0.05, 0.02), 0x2b3036));
-    body.push(part(profile(rect(x - 0.02, 0.5, x + 0.02, 2.42), w + 0.07, 0), 0x8d9196));
-  }
-  if (head) {
-    // Stromabnehmer (Scherenform) auf dem Dach.
-    const base = [0.2, 3.75];
-    const knee = [-0.45, 4.85];
-    const top = [0.1, 5.72];
-    for (const z of [-0.3, 0.3]) {
-      body.push(tube([base[0], base[1], z], [knee[0], knee[1], z], 0.025, 0x3a3d42));
-      body.push(tube([knee[0], knee[1], z], [top[0], top[1], z], 0.02, 0x3a3d42));
-    }
-    body.push(tube([top[0], top[1], -0.65], [top[0], top[1], 0.65], 0.03, 0x2a2c30));
-  } else {
-    // Faltenbalg zum nächsten Teil.
-    body.push(part(profile(rect(half, 0.6, half + TRAM_GAP, 3.0), w - 0.3, 0.05), 0x2b2d31));
-  }
-  // Fensterband (inkl. Frontscheibe), etwas breiter als der Wagen.
-  const band = clipProfile(clipProfile(outline, 1.32, 'above'), 2.45, 'below').map(([x, y]): [number, number] => [
-    Math.max(-half + 0.35, x),
-    y,
-  ]);
-  // Die Rundung der Karosserie reicht 0,1 m über den Umriss hinaus, das Fensterband etwas weiter (Frontscheibe).
-  const windows = [part(profile(band, w + 0.03, 0.04, 0.13), WHITE)];
-  const lamps: BufferGeometry[] = [];
-  if (head) {
-    const color = tail === 'tail' ? TAIL : HEAD;
-    for (const z of [-0.85, 0.85]) {
-      lamps.push(part(new SphereGeometry(0.11, 8, 5), color, { x: half + 0.08, y: 0.95, z, sx: 0.4, sz: 1.3 }));
-    }
-    // Zielanzeige: leuchtendes Band über der Frontscheibe.
-    lamps.push(part(profile(rect(half - 0.42, 2.55, half - 0.18, 2.78), 1.4, 0.02), 0xffa53a, { x: 0.02 }));
-  }
-  return { body: merge(body), windows: merge(windows), lamps: merge(lamps) };
-}

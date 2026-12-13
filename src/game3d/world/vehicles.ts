@@ -1,0 +1,322 @@
+// Fahrzeuge aus Blender (`tools/build-vehicles.py`, Ausgabe `data/vehicles.json`): Autos, Taxi, Lieferwagen, Fahrrad,
+// E-Roller, Stadtbahn und Kinderwagen, je Modell zwei Stufen ("near" voll detailliert, "far" wenige hundert Dreiecke).
+// Die Teile eines Modells (Lack, Glas, Gummi, Chrom, Kunststoff, Lichter ...) werden zu einer Geometrie vereint; die Art
+// einer Ecke steht im Attribut `aSurf` (x: Art, y: Verdeckung), die Eigenschaften der Art (Rauheit, Metall, Klarlack,
+// Leuchten) liegen im Material (`createVehicleMaterial`). Ein Modell kostet so einen Draw Call je Stufe, der Lack ist je
+// Instanz tönbar (`aPaint`), die Bremslichter gehen je Instanz an (`aState`).
+
+import {
+  BufferGeometry,
+  Color,
+  DynamicDrawUsage,
+  Float32BufferAttribute,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Int8BufferAttribute,
+  MeshPhysicalMaterial,
+  Uint16BufferAttribute,
+  type WebGLProgramParametersWithUniforms,
+} from 'three';
+import vehicleData from './data/vehicles.json';
+
+export type VehicleLod = 'near' | 'far';
+
+/** Bis hierhin (Meter Abstand zur Kamera) wird die detaillierte Stufe gezeichnet, darüber die einfache. */
+export const NEAR_DISTANCE = 26;
+/** Ab hier (Meter) fehlen Autos ganz. */
+export const HIDE_DISTANCE = 120;
+
+/** Arten in der Reihenfolge der JSON-Datei (Index = Wert in `aSurf.x`). */
+export const KINDS = vehicleData.kinds as readonly string[];
+
+interface RawPart {
+  k: number;
+  c: number[];
+  n: number;
+  p: string;
+  nm: string;
+  ao: string;
+  i: string;
+}
+
+export interface RawModel {
+  length?: number;
+  width?: number;
+  height?: number;
+  wheels?: number[][];
+  lods: Record<VehicleLod, RawPart[]>;
+}
+
+export const VEHICLE_MODELS = vehicleData.models as unknown as Record<string, RawModel>;
+export type VehicleModelName = keyof typeof vehicleData.models;
+
+export function bytesOf(text: string): Uint8Array {
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function srgbToLinear(v: number): number {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** Die Teile eines Modells als Rohdaten (für Tests und Zählungen): Ecken, Dreiecke je Art. */
+export function partStats(model: string, lod: VehicleLod): { kind: string; vertices: number; triangles: number }[] {
+  return VEHICLE_MODELS[model].lods[lod].map((part) => ({
+    kind: KINDS[part.k],
+    vertices: part.n,
+    triangles: bytesOf(part.i).byteLength / 6,
+  }));
+}
+
+const cache = new Map<string, BufferGeometry>();
+
+/** Geometrie eines Modells (alle Teile in einer): Lage, Normale, Farbe (linear), `aSurf` (Art, Verdeckung). */
+export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry {
+  const key = `${model}:${lod}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const parts = VEHICLE_MODELS[model]?.lods[lod];
+  if (!parts) throw new Error(`Fahrzeug ${model}/${lod} fehlt`);
+  const total = parts.reduce((sum, part) => sum + part.n, 0);
+  const position = new Float32Array(total * 3);
+  const normal = new Int8Array(total * 3);
+  const color = new Float32Array(total * 3);
+  const surf = new Float32Array(total * 2);
+  const index: number[] = [];
+  let base = 0;
+  for (const part of parts) {
+    const p = new Int16Array(bytesOf(part.p).buffer.slice(0));
+    const nm = new Int8Array(bytesOf(part.nm).buffer.slice(0));
+    const ao = bytesOf(part.ao);
+    const idx = new Uint16Array(bytesOf(part.i).buffer.slice(0));
+    const r = srgbToLinear(part.c[0]);
+    const g = srgbToLinear(part.c[1]);
+    const b = srgbToLinear(part.c[2]);
+    for (let v = 0; v < part.n; v++) {
+      const o = (base + v) * 3;
+      position[o] = p[v * 3] / 1000;
+      position[o + 1] = p[v * 3 + 1] / 1000;
+      position[o + 2] = p[v * 3 + 2] / 1000;
+      normal[o] = nm[v * 3];
+      normal[o + 1] = nm[v * 3 + 1];
+      normal[o + 2] = nm[v * 3 + 2];
+      color[o] = r;
+      color[o + 1] = g;
+      color[o + 2] = b;
+      surf[(base + v) * 2] = part.k;
+      surf[(base + v) * 2 + 1] = ao[v] / 255;
+    }
+    for (let i = 0; i < idx.length; i++) index.push(idx[i] + base);
+    base += part.n;
+  }
+  if (total > 65535) throw new Error(`Fahrzeug ${model}: zu viele Ecken`);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new Int8BufferAttribute(normal, 3, true));
+  geometry.setAttribute('color', new Float32BufferAttribute(color, 3));
+  geometry.setAttribute('aSurf', new Float32BufferAttribute(surf, 2));
+  geometry.setIndex(new Uint16BufferAttribute(Uint16Array.from(index), 1));
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  cache.set(key, geometry);
+  return geometry;
+}
+
+export function disposeVehicleGeometries(): void {
+  for (const geometry of cache.values()) geometry.dispose();
+  cache.clear();
+}
+
+/** Länge, Breite und Höhe eines Fahrzeugs (Meter). */
+export function vehicleSize(model: string): { length: number; width: number; height: number } {
+  const m = VEHICLE_MODELS[model];
+  return { length: m.length ?? 4, width: m.width ?? 1.8, height: m.height ?? 1.5 };
+}
+
+// ------------------------------------------------------------------------------------------------ Material
+
+/**
+ * Eigenschaften je Art: Rauheit, Metall, Klarlack, Leuchten (0 keins, 1 vorn, 2 hinten, 3 Fenster, 4 Schild). Die Tabelle
+ * steht im Shader; die Reihenfolge muss zu `KINDS` passen.
+ */
+const SURFACES: readonly [number, number, number, number][] = [
+  [0.3, 0.45, 1, 0], // paint
+  [0.05, 0.3, 0.6, 0], // glass
+  [0.92, 0, 0, 0], // rubber
+  [0.14, 1, 0, 0], // chrome
+  [0.55, 0, 0, 0], // plastic
+  [0.95, 0, 0, 0], // interior
+  [0.1, 0.1, 0.5, 1], // light_front
+  [0.18, 0, 0.5, 2], // light_rear
+  [0.42, 0.85, 0, 0], // metal
+  [0.45, 0, 0, 0], // plate
+  [0.33, 0.25, 1, 0], // body
+  [0.05, 0.3, 0.6, 3], // window_lit
+  [0.4, 0, 0, 4], // sign
+];
+
+export interface VehicleMaterial extends MeshPhysicalMaterial {
+  /** 0 Tag bis 1 Nacht: Scheinwerfer, Rücklichter, Fenster der Bahn und Schilder leuchten stärker. */
+  setNight(night: number): void;
+  /** Lichter dauerhaft aus (parkende Autos). */
+  setLightsOn(on: boolean): void;
+}
+
+/** Ein Material für alle Fahrzeuge: liest `aSurf`, `aPaint` und `aState` und setzt je Art Rauheit, Metall, Klarlack, Glühen. */
+export function createVehicleMaterial(options: { lights?: boolean } = {}): VehicleMaterial {
+  const material = new MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.4,
+    metalness: 0.2,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+  }) as VehicleMaterial;
+  const uniforms = {
+    uHead: { value: 0 },
+    uTail: { value: 0 },
+    uCabin: { value: 0 },
+    uSign: { value: 0.4 },
+  };
+  let night = 0;
+  let lightsOn = options.lights ?? true;
+  const apply = () => {
+    const on = lightsOn ? 1 : 0;
+    uniforms.uHead.value = on * (0.25 + night * 2.4);
+    uniforms.uTail.value = on * (0.3 + night * 2.0);
+    uniforms.uCabin.value = night * 0.9;
+    uniforms.uSign.value = 0.5 + night * 1.2;
+  };
+  material.setNight = (value: number) => {
+    night = value;
+    apply();
+  };
+  material.setLightsOn = (on: boolean) => {
+    lightsOn = on;
+    apply();
+  };
+  apply();
+  const table = SURFACES.map((s) => `vec4(${s.map((v) => v.toFixed(3)).join(', ')})`).join(',\n    ');
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        attribute vec2 aSurf;
+        attribute vec3 aPaint;
+        attribute vec2 aState;
+        varying vec2 vSurf;
+        varying vec3 vPaint;
+        varying vec2 vState;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `#include <begin_vertex>
+        vSurf = aSurf;
+        vPaint = aPaint;
+        vState = aState;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        uniform float uHead;
+        uniform float uTail;
+        uniform float uCabin;
+        uniform float uSign;
+        varying vec2 vSurf;
+        varying vec3 vPaint;
+        varying vec2 vState;
+        const vec4 SURF[${SURFACES.length}] = vec4[${SURFACES.length}](
+    ${table});
+        vec4 surfOf(float kind) { return SURF[int(kind + 0.5)]; }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        float kindId = floor(vSurf.x + 0.5);
+        vec4 surfaceInfo = surfOf(kindId);
+        if (kindId < 0.5) diffuseColor.rgb = vPaint;
+        diffuseColor.rgb *= mix(0.22, 1.0, vSurf.y);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        /* glsl */ `#include <roughnessmap_fragment>
+        roughnessFactor = surfaceInfo.x;`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        /* glsl */ `#include <metalnessmap_fragment>
+        metalnessFactor = surfaceInfo.y;`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        /* glsl */ `#include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+          material.clearcoat = surfaceInfo.z;
+        #endif`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `#include <emissivemap_fragment>
+        float glowKind = surfaceInfo.w;
+        float glow = 0.0;
+        if (glowKind > 0.5 && glowKind < 1.5) glow = uHead;
+        else if (glowKind > 1.5 && glowKind < 2.5) glow = uTail + vState.x * 2.2;
+        else if (glowKind > 2.5 && glowKind < 3.5) glow = uCabin;
+        else if (glowKind > 3.5) glow = uSign;
+        totalEmissiveRadiance += diffuseColor.rgb * glow / mix(0.22, 1.0, vSurf.y);`,
+      );
+  };
+  material.customProgramCacheKey = () => 'vehicle-material-1';
+  return material;
+}
+
+// ------------------------------------------------------------------------------------------------ Instanzen
+
+export interface VehicleMesh extends InstancedMesh {
+  paint: InstancedBufferAttribute;
+  state: InstancedBufferAttribute;
+}
+
+/** Eine InstancedMesh mit Lackfarbe (`aPaint`, linear) und Zustand (`aState`: x Bremslicht) je Instanz. */
+export function createVehicleMesh(geometry: BufferGeometry, material: VehicleMaterial, capacity: number): VehicleMesh {
+  const mesh = new InstancedMesh(geometry, material, capacity) as unknown as VehicleMesh;
+  // Eigene Attribute je Mesh, damit die Geometrie von mehreren Meshes geteilt werden kann.
+  const own = new BufferGeometry();
+  for (const name of Object.keys(geometry.attributes)) own.setAttribute(name, geometry.getAttribute(name));
+  own.setIndex(geometry.getIndex());
+  own.boundingSphere = geometry.boundingSphere;
+  own.boundingBox = geometry.boundingBox;
+  mesh.geometry = own;
+  mesh.paint = new InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
+  mesh.state = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  mesh.paint.setUsage(DynamicDrawUsage);
+  mesh.state.setUsage(DynamicDrawUsage);
+  own.setAttribute('aPaint', mesh.paint);
+  own.setAttribute('aState', mesh.state);
+  mesh.count = 0;
+  return mesh;
+}
+
+const tint = new Color();
+
+/** Lackfarbe der Instanz (0xRRGGBB, sRGB). */
+export function setVehiclePaint(mesh: VehicleMesh, index: number, hex: number): void {
+  tint.set(hex);
+  mesh.paint.setXYZ(index, tint.r, tint.g, tint.b);
+}
+
+/** Bremslicht der Instanz (0 aus, 1 an). */
+export function setVehicleBrake(mesh: VehicleMesh, index: number, brake: number): void {
+  mesh.state.setX(index, brake);
+}
+
+export function vehicleMeshChanged(mesh: VehicleMesh): void {
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.paint.needsUpdate = true;
+  mesh.state.needsUpdate = true;
+}

@@ -17,11 +17,22 @@ import {
   Vector3,
 } from 'three';
 import type { Figure } from '../people/types';
+import {
+  createVehicleMaterial,
+  createVehicleMesh,
+  HIDE_DISTANCE,
+  NEAR_DISTANCE,
+  setVehicleBrake,
+  setVehiclePaint,
+  type VehicleMesh,
+  vehicleGeometry,
+  vehicleMeshChanged,
+} from '../world/vehicles';
 import type { Cast, FigureClock } from './cast';
 import { figureYaw, modelYaw } from './geom';
 import { softSpot } from './glow';
 import { type LaneNet, lightColor } from './lanes';
-import { merge, PAINTS, part, profile, tube, vehicleModel } from './models';
+import { merge, PAINTS, part, profile, tube } from './models';
 import { VEHICLE_KINDS, VEHICLE_SPECS, type Vehicle, type VehicleKind } from './traffic';
 
 const CAPACITY: Readonly<Record<VehicleKind, number>> = {
@@ -33,10 +44,20 @@ const CAPACITY: Readonly<Record<VehicleKind, number>> = {
   escooter: 8,
 };
 
+/** Modell in `world/data/vehicles.json` je Fahrzeugart. */
+const MODEL_OF: Readonly<Record<VehicleKind, string>> = {
+  hatch: 'klein',
+  sedan: 'limousine',
+  van: 'van',
+  taxi: 'taxi',
+  bike: 'bike',
+  escooter: 'escooter',
+};
+
+/** Je Art eine Liste für die detaillierte und eine für die einfache Stufe (ein Draw Call je Stufe). */
 interface KindMeshes {
-  paint: InstancedMesh;
-  trim: InstancedMesh;
-  lamps: InstancedMesh;
+  near: VehicleMesh;
+  far: VehicleMesh;
 }
 
 export interface TrafficView {
@@ -46,32 +67,21 @@ export interface TrafficView {
 }
 
 export function createTrafficView(group: Group, net: LaneNet, cast: Cast, clock: FigureClock): TrafficView {
-  const paintMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 });
-  const trimMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.15 });
-  const lampMaterial = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const material = createVehicleMaterial();
   const meshes = new Map<VehicleKind, KindMeshes>();
-  const disposables: { dispose(): void }[] = [paintMaterial, trimMaterial, lampMaterial];
+  const disposables: { dispose(): void }[] = [material];
   for (const kind of VEHICLE_KINDS) {
-    const model = vehicleModel(kind);
-    const make = (
-      geometry: typeof model.paint,
-      material: MeshStandardMaterial | MeshBasicMaterial,
-      shadow: boolean,
-    ) => {
-      const mesh = new InstancedMesh(geometry, material, CAPACITY[kind]);
+    const make = (lod: 'near' | 'far') => {
+      const mesh = createVehicleMesh(vehicleGeometry(MODEL_OF[kind], lod), material, CAPACITY[kind]);
       mesh.count = 0;
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = shadow;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       group.add(mesh);
-      disposables.push(geometry);
+      disposables.push(mesh.geometry);
       return mesh;
     };
-    meshes.set(kind, {
-      paint: make(model.paint, paintMaterial, true),
-      trim: make(model.trim, trimMaterial, true),
-      lamps: make(model.lamps, lampMaterial, false),
-    });
+    meshes.set(kind, { near: make('near'), far: make('far') });
   }
 
   // Scheinwerferkegel: ein länglicher Lichtfleck vor jedem Auto, nur nachts.
@@ -168,32 +178,35 @@ export function createTrafficView(group: Group, net: LaneNet, cast: Cast, clock:
   return {
     setNight(value) {
       night = value;
+      material.setNight(value);
       beamMaterial.opacity = 0.32 * night;
     },
     update(dt, vehicles, time, camera) {
-      const counts = new Map<VehicleKind, number>(VEHICLE_KINDS.map((k) => [k, 0]));
+      const counts = new Map<VehicleKind, [number, number]>(VEHICLE_KINDS.map((k) => [k, [0, 0]]));
+      const camX = camera.position.x;
+      const camZ = camera.position.z;
       let beamCount = 0;
       const alive = new Set<number>();
       for (const v of vehicles) {
         const kind = v.kind;
-        const index = counts.get(kind) ?? 0;
+        const dist = Math.hypot(v.x - camX, -v.y - camZ);
+        if (dist > HIDE_DISTANCE) continue;
+        const slot = counts.get(kind) as [number, number];
+        const lod = dist < NEAR_DISTANCE ? 0 : 1;
+        const index = slot[lod];
         if (index >= CAPACITY[kind]) continue;
-        counts.set(kind, index + 1);
+        slot[lod] = index + 1;
         const m = meshes.get(kind) as KindMeshes;
+        const mesh = lod === 0 ? m.near : m.far;
         const yaw = modelYaw(v.dx, v.dy);
         quat.setFromAxisAngle(up, yaw);
         pos.set(v.x, 0, -v.y);
         matrix.compose(pos, quat, scale);
-        m.paint.setMatrixAt(index, matrix);
-        m.trim.setMatrixAt(index, matrix);
-        m.lamps.setMatrixAt(index, matrix);
+        mesh.setMatrixAt(index, matrix);
         const paints = PAINTS[kind];
-        color.set(paints[v.paint % paints.length]);
-        m.paint.setColorAt(index, color);
-        // Lampen: tags schwach, nachts hell; beim Bremsen heller (die Rücklichter fallen dann auf).
-        const glow = 0.55 + night * 1.8 + (v.braking ? 1.1 : 0);
-        color.setRGB(glow, glow, glow);
-        m.lamps.setColorAt(index, color);
+        setVehiclePaint(mesh, index, paints[v.paint % paints.length]);
+        // Bremslichter: beim Bremsen heller (die Rücklichter fallen dann auf).
+        setVehicleBrake(mesh, index, v.braking ? 1 : 0);
         if (!VEHICLE_SPECS[kind].edge && night > 0.05 && beamCount < 60) {
           pos.set(
             v.x + v.dx * (VEHICLE_SPECS[kind].length / 2 + 4.8),
@@ -233,12 +246,11 @@ export function createTrafficView(group: Group, net: LaneNet, cast: Cast, clock:
         }
       }
       for (const [kind, m] of meshes) {
-        const count = counts.get(kind) ?? 0;
-        for (const mesh of [m.paint, m.trim, m.lamps]) {
-          mesh.count = count;
-          mesh.instanceMatrix.needsUpdate = true;
-          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        }
+        const [nearCount, farCount] = counts.get(kind) as [number, number];
+        m.near.count = nearCount;
+        m.far.count = farCount;
+        vehicleMeshChanged(m.near);
+        vehicleMeshChanged(m.far);
       }
       beams.count = beamCount;
       beams.instanceMatrix.needsUpdate = true;
@@ -259,7 +271,7 @@ export function createTrafficView(group: Group, net: LaneNet, cast: Cast, clock:
     dispose() {
       for (const rider of riders.values()) cast.release(rider);
       riders.clear();
-      for (const m of meshes.values()) for (const mesh of [m.paint, m.trim, m.lamps]) group.remove(mesh);
+      for (const m of meshes.values()) group.remove(m.near, m.far);
       for (const d of disposables) d.dispose();
     },
   };
