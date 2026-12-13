@@ -1,36 +1,34 @@
-// Die Materialien des Kiezes: ein Fassaden-Material für alle Häuser (Atlas), dazu Böden mit sich wiederholenden
-// Texturen. Wenige Materialien heißt wenige Draw Calls. Die Pixelgröße (16 oder 32 Pixel pro Meter) lässt sich im
-// Stil-Labor umschalten: Dann werden alle Texturen neu gemalt.
+// Die Materialien des Kiezes: ein Fassaden-Material für alle Häuser (Atlas mit Farbe, Leuchten, Normalen, Rauheit),
+// dazu Böden mit sich wiederholenden Texturen. Wenige Materialien heißt wenige Draw Calls. Die Texturqualität (Pixel
+// pro Meter) lässt sich im Stil-Labor umschalten: Dann werden alle Texturen neu gemalt.
+//
+// Zwei kleine Zusätze im Shader (onBeforeCompile):
+//   - Fassade: Jedes Fenster trägt eine eigene Lichtfarbe (Attribut glowTint: warm, kühl, gedimmt) und Fernseher
+//     flackern bläulich (Kanal w > 0), im Takt der Uhr uTime.
+//   - Böden: Nässe dunkelt ab und macht glatt, Pfützen entstehen aus einem Rauschen in Weltkoordinaten (nie sichtbar
+//     gekachelt), dazu großflächige Helligkeitsflecken gegen das Wiederholen der Textur.
 
 import {
-  type CanvasTexture,
   Color,
   DoubleSide,
+  type Material,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  NearestFilter,
-  NoColorSpace,
-  type Texture,
+  type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { keyedRandom } from '../../core';
-import { type Atlas, buildAtlas, repeatTexture } from '../textures/atlas';
-import type { PixelCanvas } from '../textures/pixels';
+import { type Atlas, buildAtlas, QUALITY_DENSITY, type TextureQuality } from '../textures/atlas';
+import { repeatSurface, type SurfacePainter, type SurfaceTextures } from '../textures/canvas';
 import {
-  facadeTiles,
   paintAsphalt,
   paintCobble,
+  paintCurb,
   paintGrass,
+  paintGutter,
   paintPavement,
   paintRoof,
   paintTuff,
-} from '../textures/tiles';
-
-/** Kantenlänge der Bodentexturen in Metern. */
-const GROUND_SIZE = 4;
-/** Kantenlänge der Pfützen-Karte in Metern (größer als das Muster, damit sich Pfützen nicht sichtbar wiederholen). */
-const PUDDLE_SIZE = 24;
-
-type Painter = (canvas: PixelCanvas, d: number) => void;
+} from '../textures/surfaces';
+import { facadeTiles } from '../textures/tiles';
 
 export interface KiezMaterials {
   atlas: Atlas;
@@ -41,103 +39,241 @@ export interface KiezMaterials {
   grass: MeshStandardMaterial;
   roof: MeshStandardMaterial;
   tuff: MeshStandardMaterial;
-  /** Einfarbige Kleinteile (Laternen, Bäume, Autos) mit Farbe pro Ecke. */
+  curb: MeshStandardMaterial;
+  gutter: MeshStandardMaterial;
+  /** Kleinteile (Laternen, Möbel, Autos) mit Farbe pro Ecke: matt. */
   props: MeshStandardMaterial;
-  /** Leuchtende Kleinteile (Lampenköpfe, Rücklichter): Farbe pro Ecke, ohne Schatten und Licht. */
+  /** Dasselbe glänzend und metallisch (Masten, Fahrräder, Chrom). */
+  metal: MeshStandardMaterial;
+  /** Dunkles, glattes Glas (Autoscheiben, Schaukästen). */
+  glass: MeshStandardMaterial;
+  /** Leuchtende Kleinteile (Lampenköpfe, Lichterketten, Rücklichter): Farbe pro Ecke, ohne Schatten und Licht. */
   glowProps: MeshBasicMaterial;
   /** Markierungen auf der Fahrbahn. */
   marking: MeshStandardMaterial;
   rail: MeshStandardMaterial;
-  density: number;
-  /** Malt alle Texturen mit anderer Pixelgröße neu. */
-  setDensity(density: number): void;
-  /** Nässe von 0 (trocken) bis 1 (Regen): macht Asphalt und Gehweg glatt und dunkel. */
+  quality: TextureQuality;
+  /** Malt alle Texturen in anderer Qualität neu. */
+  setQuality(quality: TextureQuality): void;
+  /** Nässe von 0 (trocken) bis 1 (Regen): macht Böden dunkel und glatt, ab etwa 0,3 stehen Pfützen. */
   setWetness(wet: number): void;
   /** Wie stark Fenster und Schilder leuchten (0 am Tag). */
   setGlow(strength: number): void;
+  /** Zeit für flackernde Fernseher (Sekunden). */
+  update(time: number): void;
+  dispose(): void;
 }
 
-/** Pfützen als Rauheit: dunkle Flecken sind glatt (spiegeln), der Rest bleibt rau. */
-function paintPuddles(canvas: PixelCanvas, d: number): void {
-  const rng = keyedRandom('ground:puddles');
-  canvas.fill(0xffffff);
-  const count = 26;
-  for (let i = 0; i < count; i++) {
-    const cx = rng() * canvas.w;
-    const cy = rng() * canvas.h;
-    const rx = (0.5 + rng() * 1.6) * d;
-    const ry = (0.3 + rng() * 0.9) * d;
-    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
-      for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        if (dx * dx + dy * dy <= 1) {
-          // Über den Rand hinaus weiterzählen: Die Textur wiederholt sich.
-          const px = ((x % canvas.w) + canvas.w) % canvas.w;
-          const py = ((y % canvas.h) + canvas.h) % canvas.h;
-          canvas.set(px, py, 0x101010);
-        }
-      }
-    }
+/** Bodenflächen: Kantenlänge in Metern, Pixel pro Meter bei hoher Qualität, Stärke der Normalen. */
+const SURFACES = {
+  asphalt: { painter: paintAsphalt, size: 8, density: 128, normal: 1.2, rough: 1, puddles: 1, macro: 0.6, wet: 0.6 },
+  pavement: {
+    painter: paintPavement,
+    size: 6,
+    density: 128,
+    normal: 2.6,
+    rough: 1,
+    puddles: 0.45,
+    macro: 0.5,
+    wet: 0.7,
+  },
+  cobble: { painter: paintCobble, size: 4, density: 192, normal: 3.6, rough: 1, puddles: 0.8, macro: 0.5, wet: 0.65 },
+  grass: { painter: paintGrass, size: 4, density: 128, normal: 2, rough: 1, puddles: 0, macro: 0.7, wet: 0.85 },
+  roof: { painter: paintRoof, size: 4, density: 96, normal: 2, rough: 1, puddles: 0, macro: 0.5, wet: 0.8 },
+  tuff: { painter: paintTuff, size: 4, density: 128, normal: 5, rough: 1, puddles: 0, macro: 0.4, wet: 0.85 },
+  curb: { painter: paintCurb, size: 4, density: 128, normal: 3, rough: 1, puddles: 0, macro: 0.2, wet: 0.7 },
+  gutter: { painter: paintGutter, size: 2, density: 192, normal: 5, rough: 1, puddles: 0.9, macro: 0.3, wet: 0.6 },
+} satisfies Record<
+  string,
+  {
+    painter: SurfacePainter;
+    size: number;
+    density: number;
+    normal: number;
+    rough: number;
+    puddles: number;
+    macro: number;
+    wet: number;
   }
+>;
+type SurfaceId = keyof typeof SURFACES;
+/** Rinne und Bordstein sind schmaler als die Textur: Die Bodenteile legen ihre UVs selbst (siehe ground.ts). */
+const SURFACE_HEIGHT: Partial<Record<SurfaceId, number>> = { curb: 0.5, gutter: 0.375 };
+
+const NOISE_GLSL = /* glsl */ `
+  varying vec3 vWorldG;
+  float hashG(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noiseG(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hashG(i), hashG(i + vec2(1.0, 0.0)), u.x), mix(hashG(i + vec2(0.0, 1.0)), hashG(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbmG(vec2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) { s += a * noiseG(p); p *= 2.03; a *= 0.5; }
+    return s;
+  }
+`;
+
+function worldVarying(shader: WebGLProgramParametersWithUniforms): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorldG;')
+    .replace(
+      '#include <fog_vertex>',
+      `#include <fog_vertex>
+      vec4 worldG = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        worldG = instanceMatrix * worldG;
+      #endif
+      vWorldG = (modelMatrix * worldG).xyz;`,
+    );
 }
 
-export function createMaterials(density: number): KiezMaterials {
-  const atlas = buildAtlas(facadeTiles(), density);
+/** Nässe, Pfützen und große Flecken für einen Boden. */
+function groundShader(
+  material: MeshStandardMaterial,
+  wet: { value: number },
+  options: { puddles: number; macro: number; darken: number },
+): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWet = wet;
+    shader.uniforms.uPuddles = { value: options.puddles };
+    shader.uniforms.uMacro = { value: options.macro };
+    shader.uniforms.uDarken = { value: options.darken };
+    worldVarying(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWet;
+        uniform float uPuddles;
+        uniform float uMacro;
+        uniform float uDarken;
+        ${NOISE_GLSL}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float macroG = fbmG(vWorldG.xz * 0.07);
+        diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * macroG, uMacro);
+        float puddleG = 0.0;
+        if (uPuddles > 0.0 && uWet > 0.2) {
+          float n = fbmG(vWorldG.xz * 0.21 + vec2(17.0, 3.0)) + 0.18 * noiseG(vWorldG.xz * 1.7);
+          float threshold = mix(0.86, 0.7, smoothstep(0.2, 1.0, uWet));
+          puddleG = smoothstep(threshold, threshold + 0.035, n) * uPuddles;
+        }
+        diffuseColor.rgb *= mix(1.0, uDarken, uWet);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, puddleG);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.42 + 0.06, uWet);
+        roughnessFactor = mix(roughnessFactor, 0.035, puddleG);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        normal = normalize(mix(normal, nonPerturbedNormal, clamp(puddleG + uWet * 0.25, 0.0, 1.0)));`,
+      );
+  };
+  material.customProgramCacheKey = () => 'kiez-ground';
+}
+
+/** Fenster mit eigener Lichtfarbe, Fernseher flackern. */
+function facadeShader(material: MeshStandardMaterial, time: { value: number }): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 glowTint;\nvarying vec4 vGlowTint;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlowTint = glowTint;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec4 vGlowTint;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float flickG = 1.0;
+        if (vGlowTint.a > 0.0) {
+          float s = vGlowTint.a * 97.0;
+          float cut = step(0.62, fract(sin(floor(uTime * 2.3 + s) * 12.9898) * 43758.5453));
+          flickG = 0.62 + 0.18 * sin(uTime * 6.1 + s) + 0.12 * sin(uTime * 15.7 + s * 2.1) + 0.3 * cut;
+        }
+        totalEmissiveRadiance *= vGlowTint.rgb * flickG;`,
+      );
+  };
+  material.customProgramCacheKey = () => 'kiez-facade';
+}
+
+export function createMaterials(quality: TextureQuality): KiezMaterials {
+  const atlas = buildAtlas(facadeTiles(), quality);
+  const time = { value: 0 };
+  const wet = { value: 0 };
 
   const facade = new MeshStandardMaterial({
     map: atlas.color,
     emissiveMap: atlas.glow,
+    normalMap: atlas.normal,
+    roughnessMap: atlas.rough,
     emissive: new Color(0xffffff),
     emissiveIntensity: 1,
-    roughness: 0.92,
+    roughness: 1,
     metalness: 0,
   });
+  facadeShader(facade, time);
   atlas.onChange(() => {
     facade.map = atlas.color;
     facade.emissiveMap = atlas.glow;
+    facade.normalMap = atlas.normal;
+    facade.roughnessMap = atlas.rough;
     facade.needsUpdate = true;
   });
 
-  const ground = (painter: Painter, roughness: number) => {
-    const texture = repeatTexture(GROUND_SIZE, density, painter);
-    texture.repeat.set(1 / GROUND_SIZE, 1 / GROUND_SIZE);
-    return { painter, material: new MeshStandardMaterial({ map: texture, roughness, metalness: 0 }) };
+  const densityFactor = (q: TextureQuality) => QUALITY_DENSITY[q] / QUALITY_DENSITY.high;
+  const paintSurface = (id: SurfaceId, q: TextureQuality): SurfaceTextures => {
+    const spec = SURFACES[id];
+    const height = SURFACE_HEIGHT[id];
+    const textures = repeatSurface(spec.size, Math.round(spec.density * densityFactor(q)), spec.painter, {
+      normal: spec.normal * densityFactor(q),
+      height,
+    });
+    // UVs sind Meter: das Muster wiederholt sich nach size Metern.
+    for (const texture of [textures.map, textures.normalMap, textures.roughnessMap]) {
+      texture.repeat.set(1 / spec.size, 1 / (height ?? spec.size));
+    }
+    return textures;
   };
-  const grounds = {
-    asphalt: ground(paintAsphalt, 0.95),
-    pavement: ground(paintPavement, 0.95),
-    cobble: ground(paintCobble, 0.95),
-    grass: ground(paintGrass, 1),
-    roof: ground(paintRoof, 0.9),
-    tuff: ground(paintTuff, 0.95),
-  };
+  const surfaces = {} as Record<SurfaceId, { material: MeshStandardMaterial; textures: SurfaceTextures }>;
+  for (const id of Object.keys(SURFACES) as SurfaceId[]) {
+    const spec = SURFACES[id];
+    const textures = paintSurface(id, quality);
+    const material = new MeshStandardMaterial({
+      map: textures.map,
+      normalMap: textures.normalMap,
+      roughnessMap: textures.roughnessMap,
+      roughness: spec.rough,
+      metalness: 0,
+    });
+    groundShader(material, wet, { puddles: spec.puddles, macro: spec.macro, darken: spec.wet });
+    surfaces[id] = { material, textures };
+  }
 
-  // Pfützen: eine Rauheits-Karte in grober Auflösung (acht Pixel pro Meter reichen, die Kanten bleiben pixelig).
-  const makePuddles = (): CanvasTexture => {
-    const texture = repeatTexture(PUDDLE_SIZE, 8, paintPuddles);
-    texture.repeat.set(1 / PUDDLE_SIZE, 1 / PUDDLE_SIZE);
-    texture.minFilter = NearestFilter;
-    texture.generateMipmaps = false;
-    texture.colorSpace = NoColorSpace;
-    return texture;
-  };
-  const puddles = makePuddles();
-  grounds.asphalt.material.roughnessMap = puddles;
-
-  const props = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, flatShading: true });
+  const props = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02 });
+  const metal = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.65 });
+  const glass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.1 });
   const glowProps = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: true });
   const marking = new MeshStandardMaterial({
     color: 0xd8d6cc,
-    roughness: 0.8,
+    roughness: 0.55,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
   const rail = new MeshStandardMaterial({
-    color: 0x8a8f96,
-    roughness: 0.3,
-    metalness: 0.8,
+    color: 0x9aa0a8,
+    roughness: 0.25,
+    metalness: 0.9,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
@@ -146,43 +282,56 @@ export function createMaterials(density: number): KiezMaterials {
   const materials: KiezMaterials = {
     atlas,
     facade,
-    asphalt: grounds.asphalt.material,
-    pavement: grounds.pavement.material,
-    cobble: grounds.cobble.material,
-    grass: grounds.grass.material,
-    roof: grounds.roof.material,
-    tuff: grounds.tuff.material,
+    asphalt: surfaces.asphalt.material,
+    pavement: surfaces.pavement.material,
+    cobble: surfaces.cobble.material,
+    grass: surfaces.grass.material,
+    roof: surfaces.roof.material,
+    tuff: surfaces.tuff.material,
+    curb: surfaces.curb.material,
+    gutter: surfaces.gutter.material,
     props,
+    metal,
+    glass,
     glowProps,
     marking,
     rail,
-    density,
-    setDensity(next) {
-      if (next === materials.density) return;
-      materials.density = next;
-      atlas.setDensity(next);
-      for (const entry of Object.values(grounds)) {
-        const old = entry.material.map as Texture;
-        const texture = repeatTexture(GROUND_SIZE, next, entry.painter);
-        texture.repeat.set(1 / GROUND_SIZE, 1 / GROUND_SIZE);
-        entry.material.map = texture;
+    quality,
+    setQuality(next) {
+      if (next === materials.quality) return;
+      materials.quality = next;
+      atlas.setQuality(next);
+      for (const id of Object.keys(surfaces) as SurfaceId[]) {
+        const entry = surfaces[id];
+        const old = entry.textures;
+        entry.textures = paintSurface(id, next);
+        entry.material.map = entry.textures.map;
+        entry.material.normalMap = entry.textures.normalMap;
+        entry.material.roughnessMap = entry.textures.roughnessMap;
         entry.material.needsUpdate = true;
         old.dispose();
       }
     },
-    setWetness(wet) {
-      // Trocken: überall rau. Nass: Pfützen spiegeln (Rauheit aus der Karte), der Rest glänzt matt.
-      grounds.asphalt.material.roughness = 0.95 - wet * 0.4;
-      grounds.asphalt.material.roughnessMap = wet > 0.05 ? puddles : null;
-      grounds.asphalt.material.color.setScalar(1 - wet * 0.3);
-      grounds.asphalt.material.needsUpdate = true;
-      grounds.pavement.material.roughness = 0.95 - wet * 0.35;
-      grounds.pavement.material.color.setScalar(1 - wet * 0.22);
-      grounds.cobble.material.roughness = 0.95 - wet * 0.45;
-      grounds.cobble.material.color.setScalar(1 - wet * 0.25);
+    setWetness(value) {
+      wet.value = value;
+      // Nasse Markierungen und Schienen glänzen mit.
+      marking.roughness = 0.55 - value * 0.35;
+      rail.roughness = 0.25 - value * 0.15;
     },
     setGlow(strength) {
       facade.emissiveIntensity = strength;
+    },
+    update(seconds) {
+      time.value = seconds;
+    },
+    dispose() {
+      atlas.dispose();
+      for (const entry of Object.values(surfaces)) {
+        entry.textures.dispose();
+        entry.material.dispose();
+      }
+      const all: Material[] = [facade, props, metal, glass, glowProps, marking, rail];
+      for (const material of all) material.dispose();
     },
   };
   return materials;

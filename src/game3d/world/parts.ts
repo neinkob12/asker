@@ -63,7 +63,13 @@ function cylinderUv(geometry: BufferGeometry, radius: number): void {
 }
 
 export class PartBin {
-  private readonly lists = new Map<Material, BufferGeometry[]>();
+  private readonly lists = new Map<Material, Map<string, BufferGeometry[]>>();
+
+  /**
+   * chunk: Kantenlänge der Kacheln in Metern, nach denen die Teile getrennt werden (dann lässt die Grafikkarte Kacheln
+   * außerhalb des Blicks weg). Ohne Angabe wird alles je Material zu einem Netz.
+   */
+  constructor(private readonly chunk = 0) {}
 
   /** Nimmt eine frische Geometrie (sie wird verändert und gehört danach dem Sammler). */
   add(source: BufferGeometry, material: Material, options: PartOptions = {}): void {
@@ -99,9 +105,16 @@ export class PartBin {
       }
       geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
     }
-    const list = this.lists.get(material);
+    const key =
+      this.chunk > 0 ? `${Math.floor((options.x ?? 0) / this.chunk)}:${Math.floor((options.z ?? 0) / this.chunk)}` : '';
+    let byChunk = this.lists.get(material);
+    if (!byChunk) {
+      byChunk = new Map();
+      this.lists.set(material, byChunk);
+    }
+    const list = byChunk.get(key);
     if (list) list.push(geometry);
-    else this.lists.set(material, [geometry]);
+    else byChunk.set(key, [geometry]);
   }
 
   get empty(): boolean {
@@ -112,14 +125,18 @@ export class PartBin {
   build(name: string, shadows = true): Group {
     const group = new Group();
     group.name = name;
-    for (const [material, list] of this.lists) {
-      const merged = mergeGeometries(list, false);
-      for (const geometry of list) geometry.dispose();
-      if (!merged) continue;
-      const mesh = new Mesh(merged, material);
-      mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
-      group.add(mesh);
+    for (const [material, byChunk] of this.lists) {
+      for (const list of byChunk.values()) {
+        const merged = mergeGeometries(list, false);
+        for (const geometry of list) geometry.dispose();
+        if (!merged) continue;
+        merged.computeBoundingSphere();
+        const mesh = new Mesh(merged, material);
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+        mesh.matrixAutoUpdate = false;
+        group.add(mesh);
+      }
     }
     this.lists.clear();
     return group;

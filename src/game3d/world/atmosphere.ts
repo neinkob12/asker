@@ -1,6 +1,6 @@
 // Himmel, Licht und Wetter des Kiezes. Drei Stimmungen zum Vergleichen: Nacht („Nachtschicht“: dunkel, Bernstein der
-// Laternen, Neon, Dunst), Dämmerung und ein grauer Tag. Der Himmel ist ein Verlauf in Stufen (passt zu den
-// Pixel-Texturen), Sterne sind einzelne Pixel, der Mond ein kleines Pixelbild.
+// Laternen, Neon, Dunst), Dämmerung und ein grauer Tag. Der Himmel ist ein weicher Verlauf mit Lichtglocke über der
+// Stadt, Sterne sind feine Punkte, Mond und Sonne glatte Scheiben.
 //
 // Echte Lichter sind teuer: Von allen Laternen und Läden bekommen nur die nächsten an der Kamera eines, die übrigen
 // sieht man nur als Leuchten und als Lichtschein am Boden.
@@ -19,7 +19,6 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
-  NearestFilter,
   type PerspectiveCamera,
   PMREMGenerator,
   PointLight,
@@ -36,7 +35,7 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { keyedRandom } from '../../core';
-import { PixelCanvas } from '../textures/pixels';
+import { makeCanvas } from '../textures/canvas';
 import type { LightSource } from './props';
 
 export type MoodId = 'night' | 'dusk' | 'day';
@@ -128,30 +127,35 @@ export interface Atmosphere {
 }
 
 function discTexture(kind: 'moon' | 'sun'): CanvasTexture {
-  const size = 16;
-  const canvas = new PixelCanvas(size, size);
-  const base = kind === 'moon' ? 0xe8ecf4 : 0xffd9a0;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2);
-      if (r <= size / 2 - 1) canvas.set(x, y, base);
-    }
-  }
+  const size = 128;
+  const { canvas, ctx } = makeCanvas(size, size);
+  ctx.clearRect(0, 0, size, size);
+  const r = size / 2 - 2;
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, r);
+  const base = kind === 'moon' ? [232, 236, 244] : [255, 217, 160];
+  gradient.addColorStop(0, `rgb(${base.join(',')})`);
+  gradient.addColorStop(0.85, `rgb(${base.map((v) => Math.round(v * 0.93)).join(',')})`);
+  gradient.addColorStop(1, `rgba(${base.join(',')},0)`);
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, r, 0, Math.PI * 2);
+  ctx.fill();
   if (kind === 'moon') {
-    // Ein paar Krater.
-    for (const [x, y, w, h] of [
-      [4, 4, 3, 2],
-      [9, 6, 2, 2],
-      [6, 10, 3, 2],
-      [11, 10, 1, 1],
+    // Ein paar weiche Meere.
+    for (const [x, y, rr] of [
+      [0.36, 0.34, 0.12],
+      [0.6, 0.42, 0.09],
+      [0.45, 0.64, 0.13],
+      [0.7, 0.66, 0.05],
     ]) {
-      canvas.rect(x, y, w, h, 0xb8c0d0);
+      const spot = ctx.createRadialGradient(x * size, y * size, 0, x * size, y * size, rr * size);
+      spot.addColorStop(0, 'rgba(150,160,184,0.55)');
+      spot.addColorStop(1, 'rgba(150,160,184,0)');
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, size, size);
     }
   }
-  const texture = new CanvasTexture(canvas.toCanvas());
-  texture.magFilter = NearestFilter;
-  texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
+  const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
@@ -189,15 +193,17 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
       varying vec3 vDir;
       void main() {
         vec3 dir = normalize(vDir);
-        // Verlauf in Stufen: 36 Bänder vom Horizont zum Zenit.
-        float h = floor(clamp(dir.y, -0.1, 1.0) * 36.0 + 0.5) / 36.0;
+        // Weicher Verlauf vom Horizont zum Zenit.
+        float h = clamp(dir.y, -0.1, 1.0);
         vec3 color = mix(horizon, mid, smoothstep(0.0, 0.3, h));
         color = mix(color, zenith, smoothstep(0.25, 0.8, h));
         color = mix(color, horizon * 0.55, smoothstep(0.0, -0.1, h));
-        // Schein um Sonne oder Mond, ebenfalls gestuft.
+        // Schein um Sonne oder Mond: ein enger und ein weiter Hof.
         float near = max(dot(dir, normalize(sunDir)), 0.0);
-        float halo = floor(pow(near, 48.0) * 5.0 + 0.5) / 5.0;
+        float halo = pow(near, 48.0) * 0.8 + pow(near, 6.0) * 0.12;
         color += glow * halo * 0.22;
+        // Über der Stadt hellt der Dunst den Horizont ein wenig auf (Lichtglocke).
+        color += glow * 0.05 * (1.0 - smoothstep(0.0, 0.25, h));
         gl_FragColor = vec4(color, 1.0);
       }
     `,
@@ -251,8 +257,7 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
     fog: false,
     depthTest: false,
     depthWrite: false,
-    alphaTest: 0.5,
-    transparent: false,
+    transparent: true,
   });
   const disc = new Sprite(discMaterial);
   disc.renderOrder = -1;
@@ -275,6 +280,9 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
   sun.shadow.camera.far = 420;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.06;
+  // Weiche Schattenkanten.
+  sun.shadow.radius = 2.5;
+  sun.shadow.blurSamples = 12;
   group.add(sun, sun.target);
   const sunDir = new Vector3(0, 1, 0);
 

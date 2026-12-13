@@ -1,11 +1,13 @@
 # Köln Tycoon 3D (Arbeitstitel) – Konzept
 
-Stand: 12.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in drei
+Stand: 13.12.2026, nach der Fragerunde mit 30 Fragen (Pop-ups in der Session) und dem gebauten Stil-Labor in drei
 Runden (Welt und Figuren; dann bessere Bewegung, Gesichter bei Nacht, Hände und Anzeige in der Ego-Sicht; dann Details an
 den Figuren aus dem Code). **Entschieden: Die Figuren kommen aus dem Code** (Auftrag des Spielers vom 12.12.2026, „Mach
 Code Figuren und füge Details hinzu“). Vierte Runde nach den Antworten des Spielers vom 12.12.2026 (Rollen, Vorbild, Stimmung im Gesicht, Regen nur manchmal,
-siehe „Vierte Runde“). Offen sind noch die Form (kantig oder leicht abgeschrägt) und die Pixelgröße (Abschnitt „Ergebnis
-des Stil-Labors“ mit den Entscheidungen, die jetzt anstehen). Es gibt noch kein Spiel, nur das Labor. Dieses Dokument ist die Referenz für den
+siehe „Vierte Runde“). **Entschieden (13.12.2026): kein Pixel-Look mehr.** Die Welt ist glatt und detailreich (feine
+Texturen, mehr Geometrie, viel Kleinzeug auf der Straße, siehe „Fünfte Runde: Welt glatt und detailreich“). Offen ist
+noch die Form der Figuren (kantig oder leicht abgeschrägt, Abschnitt „Ergebnis des Stil-Labors“ mit den Entscheidungen,
+die jetzt anstehen). Es gibt noch kein Spiel, nur das Labor. Dieses Dokument ist die Referenz für den
 3D-Ableger. Das 2D-Spiel bleibt, wie es ist, und steht weiter in [`docs/konzept.md`](../konzept.md). Wer eine
 Entscheidung ändert, ändert sie hier.
 
@@ -44,8 +46,8 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 | Modelle und Bewegungen | **Entschieden (12.12.2026): Figuren aus dem Code** (`people/figure.ts`), die Bewegung von Hand gerechnet (`people/motion.ts`). Die freien Fertig-Figuren (Quaternius, CC0) bleiben nur als Reserve für Passanten im Hintergrund. |
 | Stimmen | Wichtige Figuren (Lieferanten, Stammkunden, Polizei, Gangs) sprechen mit der vorhandenen Sprachausgabe, dazu Untertitel. Passanten bekommen kurze Sprechblasen. |
 | Straßenleben | Belebt, aber übersichtlich: 20 bis 30 Leute in Sichtweite, fahrende und parkende Autos, die KVB. Nachts weniger. |
-| Look | „Nachtschicht in Low Poly“: düster und stimmungsvoll, nasser Asphalt, Laternen in Bernstein, Neon von Büdchen und Dönerläden, Nebel in der Ferne. Tagsüber grau und gedeckt. |
-| Oberflächen | Pixel-Texturen: kleine, grobe Texturen für Klinker, Putz und Asphalt, im Code erzeugt. |
+| Look | „Nachtschicht“ als stilisierter Realismus: düster und stimmungsvoll, nasser Asphalt, Laternen in Bernstein, Neon von Büdchen und Dönerläden, Nebel in der Ferne. Tagsüber grau und gedeckt. Viele Details, „nicht GTA 6, aber viel los“. |
+| Oberflächen | **Entschieden (13.12.2026): alles glatt und detailreich, kein Pixel-Look.** Feine Texturen im Code (32 oder 64 Pixel pro Meter, linear gefiltert, mit Normalen- und Rauheitskarten), Fassaden mit Tiefe, Straßenmöbel aus glatten Grundformen. |
 | Ego-Sicht | Hände nur, wenn man etwas tut (Handy, Tütchen, Geld, Tür, Fäuste). Sonst ist das Bild frei. |
 | Mitspieler | Erst Einzelspieler. Gebaut wird so, dass später zwei bis vier Freunde im selben Kiez spielen könnten. |
 | Zielrechner | Gaming-PC im Browser. Kein iPad, kein Handy. |
@@ -78,8 +80,8 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 | 22 | Herkunft von Modellen und Bewegungen | Im Stil-Labor vergleichen |
 | 23 | Sprechen die Figuren | Stimme für wichtige Figuren |
 | 24 | Leben auf der Straße | Belebt, aber übersichtlich |
-| 25 | Grundstimmung | Nachtschicht in Low Poly |
-| 26 | Oberflächen | Pixel-Texturen |
+| 25 | Grundstimmung | Nachtschicht (anfangs in Low Poly, seit 13.12.2026 stilisierter Realismus) |
+| 26 | Oberflächen | Pixel-Texturen; **geändert am 13.12.2026: glatt und detailreich, kein Pixel-Look** |
 | 27 | Was man von sich selbst sieht | Hände, wenn du etwas tust |
 | 28 | Mit Freunden spielen | Erst allein, Koop offen halten |
 | 29 | Zielrechner | Gaming-PC |
@@ -117,18 +119,18 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 ## Machbarkeit: gut aussehen und flüssig laufen
 
 Zielrechner ist ein Gaming-PC im Browser (Antwort 29). three.js mit WebGL bleibt, weil der Baukasten, die Tests und die
-Screenshots darauf aufbauen. Low Poly mit Pixel-Texturen ist dafür ein dankbarer Stil: wenige Dreiecke, kleine
-Texturen, die Stimmung kommt aus Licht, Nebel und Farbe.
+Screenshots darauf aufbauen. Die Welt ist seit dem 13.12.2026 glatt und detailreich (stilisierter Realismus); die
+Stimmung kommt weiter aus Licht, Nebel und Farbe, dazu aus vielen kleinen Dingen auf der Straße.
 
 | Posten | Budget im Bild |
 | --- | --- |
 | Bilder pro Sekunde | 60 in Full HD, auf starken Karten auch in höherer Auflösung |
-| Dreiecke | bis etwa 1,5 Mio. |
-| Draw Calls | bis etwa 400 |
+| Dreiecke | bis etwa 3 Mio. (seit 13.12.2026, vorher 1,5 Mio.) |
+| Draw Calls | bis etwa 600 (seit 13.12.2026, vorher 400) |
 | Sichtweite | 250 bis 400 m, dahinter Nebel und Silhouetten |
 | Menschen | 20 bis 30 animiert in Sichtweite, weiter weg vereinfacht |
 | Echte Lichter | Sonne oder Mond mit Schatten, dazu 8 bis 12 Lampen in der Nähe; alle anderen Lichter sind leuchtende Flächen mit Schein |
-| Texturen | ein gemeinsamer Atlas aus Pixel-Kacheln (16 oder 32 Pixel pro Meter), im Code erzeugt, nichts wird geladen |
+| Texturen | ein gemeinsamer Fassaden-Atlas (32 oder 64 Pixel pro Meter, Farbe, Leuchten, Normalen, Rauheit) und Bodentexturen zum Wiederholen, im Code gemalt, nichts wird geladen |
 
 Regeln, damit es dabei bleibt:
 
@@ -151,7 +153,8 @@ Dämmerung und am Tag. Dazu Figuren zum Vergleich: im Code gebaut und aus einem 
 Am Stil-Labor wird entschieden:
 
 1. Stimmung und Licht bei Nacht und am Tag.
-2. Größe der Pixel (16 oder 32 Pixel pro Meter) und wie viel echte Form die Fassaden bekommen.
+2. Größe der Pixel (16 oder 32 Pixel pro Meter) und wie viel echte Form die Fassaden bekommen. *Entschieden am 13.12.2026:
+   kein Pixel-Look, glatt und detailreich.*
 3. Figuren: im Code gebaut oder aus einem Paket, und wie einfach die Gesichter sind.
 4. Was man in der Ego-Sicht sieht (Hände, Anzeige).
 
@@ -197,6 +200,8 @@ Offen: Soll es **immer regnen** (Look) oder nur manchmal (Wetter aus dem 2D-Spie
 man Gesichter liest? (Mit dem Gesichtslicht geht es dunkler als vorher.)
 
 ### 2. Größe der Pixel
+
+*Überholt am 13.12.2026: Es gibt keinen Pixel-Look mehr (siehe „Fünfte Runde“).*
 
 [Vergleich](stil/08-pixelgroesse-vergleich.jpg): **16 Pixel pro Meter** wirkt eindeutig als Pixelkunst (grobe Schrift auf
 den Schildern, deutliche Körnung im Asphalt), **32 Pixel pro Meter** ist feiner und wirkt eher wie gewöhnliches Low Poly
@@ -310,14 +315,46 @@ vier Dinge begrenzt (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz mit Hinweis);
 2D-Spiel. Offen: Wie viel vom Handy man in der Hand bedient (nur ansehen oder auch antippen), ob der Spieler seinen Hautton
 selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (Rückstoß, Treffer-Wackeln).
 
+### Fünfte Runde: Welt glatt und detailreich (13.12.2026)
+
+Entscheidung des Spielers: **Pixel-Look ganz aufgeben**, feinere Texturen, mehr Geometrie, nichts klobig. Vorbild bleibt
+die „Nachtschicht“, jetzt als stilisierter Realismus mit vielen Details („nicht GTA 6, aber viel los“). Umgesetzt im Labor
+(nur die Welt; die Figuren baut eine eigene Runde um, Passanten, Verkehr und Straßenbahn eine weitere):
+
+| Bild | Was zu sehen ist |
+| --- | --- |
+| [Vorher und nachher](stil/45-welt-vorher-nachher.jpg) | Derselbe Blick über den Platz bei Nacht und Regen, links mit Pixel-Texturen, rechts glatt. |
+| [Platz bei Nacht](stil/01-platz-nacht.jpg), [am Tag](stil/04-platz-tag.jpg), [Gasse](stil/06-gasse-nacht.jpg), [Ring in der Dämmerung](stil/09-ring-daemmerung.jpg) | Die Ansichten der ersten Runde, neu aufgenommen. |
+| [Vor den Läden](stil/46-strasse-nah-nacht.jpg), [Parkende Autos](stil/47-autos-nacht.jpg) | Nah dran: Außengastro, Laternen mit Hof im Dunst, Rinne und Bordstein, Autos mit Klarlack. |
+| [Texturqualität](stil/48-texturqualitaet-vergleich.jpg) | Links mittel (32 Pixel pro Meter), rechts hoch (64, Standard). Draw Calls und Dreiecke sind gleich, nur der Atlas wird größer. |
+
+- **Texturen:** im Code gemalt wie bisher, aber glatt (Verläufe, Rauschen, Fugen, Schmutz, echte Schrift), 32 oder 64
+  Pixel pro Meter (Einstellung „Texturqualität“, Standard hoch), lineare Filter mit Mipmaps und Anisotropie, dazu
+  Normalen- und Rauheitskarten. Böden wiederholen sich als eigene Texturen mit Pfützen und Nässe im Shader.
+- **Fassaden mit Tiefe:** Fenster und Türen zurückgesetzt mit Laibung, Fensterbank und Sturz, Gardinen, Jalousien,
+  Rollläden halb unten, Licht in jedem Fenster etwas anders warm, Fernseher flackern bläulich; Gesimse, Dachrinnen,
+  Fallrohre, Klingelschilder, Hausnummern, Satellitenschüsseln, Klimageräte, Blumenkästen, Plakate und Tags im
+  Erdgeschoss (alles erfunden).
+- **Straße:** Mülltonnen an den Haustüren, Papierkörbe, Altglas, Fahrräder an Laternen, Bügeln und Hauswänden, E-Roller
+  (auch umgefallen), Poller, Litfaßsäulen mit erfundenen Plakaten, Außengastro mit Schirmen, Lichterketten und Tafeln,
+  Kisten und Zeitungen vor den Büdchen, Bänke, Wartehäuschen an den Gleisen mit Werbevitrine, Verkehrsschilder,
+  Ampelmasten (Lichter dunkel; ihre Lage steht für das Spiel bereit), Gullys, Kanaldeckel, Laub und Müll am Boden.
+- **Bäume und Autos:** Kronen aus vielen kleinen Blätterbüscheln mit Wind statt kantiger Ballen; fünf Automodelle aus
+  einem Seitenprofil mit Radkästen, runden Kanten, Scheiben, Säulen, Spiegeln und Klarlack.
+- **Licht:** weicher Himmel mit Lichtglocke, weiche Schatten, Hof um jede Laterne im Dunst (stärker bei Regen),
+  Farbkorrektur mit Teiltönung (Schatten kühl, Lichter Bernstein), Vignette und feinem Korn.
+- **Kosten:** etwa 270 bis 400 Draw Calls und 1,8 bis 3 Millionen Dreiecke je Ansicht (gezählt mit dem Schattenbild);
+  das Budget steigt dafür auf etwa 600 Draw Calls und 3 Millionen Dreiecke. Gespart wird, indem jedes Möbel einmal als
+  Vorlage gebaut und dann je Material und 90-Meter-Kachel zu einem Netz verschmolzen wird, Bäume sind instanziert.
+
 ### Was Daten und Labor gezeigt haben
 
 - **Gebäudehöhen fehlen.** Nur 6 der 798 Häuser haben in Overture eine Höhe, 73 % weder Höhe noch Geschosse. Die Häuser
   bekommen Geschosse, Stil und Dach fest aus einem Schlüssel (`keyedRandom`), die Torburg und St. Severin sind von
   Hand. Wer einen bestimmten Block genauer haben will, trägt ihn als Ausnahme ein.
 - **Durchgänge, Plätze und Straßenmöbel fehlen** in den Daten. Das Tor der Severinstorburg ist von Hand; Laternen,
-  Bäume und parkende Autos setzt das Labor nach Regeln. Bänke, Mülltonnen, Fahrräder und Poller fehlen noch und kommen
-  mit der Etappe „Kiez begehbar“.
+  Bäume, parkende Autos und seit dem 13.12.2026 auch Straßenmöbel (Tonnen, Fahrräder, Bänke, Poller, Schilder …) setzt
+  das Labor nach Regeln aus festen Schlüsseln.
 - **Namen.** Nur Wahrzeichen (Severinstorburg, St. Severin) behalten ihren Namen aus den Daten, alle Läden, Kneipen
   und Personen sind erfunden (Regel HEIKEL). Ein Test hält das fest (`world/data/chlodwigplatz.test.ts`).
 - **Licht.** Das Labor kommt mit zwölf echten Lichtern aus: Die nächsten Laternen und Schaufenster bekommen sie (neu
@@ -328,10 +365,10 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
 | Frage | Vorschlag |
 | --- | --- |
 | Stimmung | Nacht und Dämmerung als Hauptlook, Tag grau, dunkler Kölner Straßen-Touch (Gasse, Abend); **Regen nur manchmal** (Entschieden 12.12.2026) |
-| Pixelgröße | 16 als Standard, 32 als Einstellung |
+| Pixelgröße | **Entfällt (13.12.2026):** kein Pixel-Look; Texturqualität mittel (32) oder hoch (64 Pixel pro Meter, Standard) |
 | Figuren | **Entschieden (12.12.2026): aus dem Code**, mit Details (Gesicht, Körperbau, Zubehör, Dienstkleidung) und Stimmung im Gesicht; Paket nur als Reserve; zuerst Kunden, Dealer und Läufer |
 | Ego-Sicht | Hände nur im Handeln, Anzeige mit vier Dingen (Uhr, Geld, Ort mit Aufmerksamkeit, Fadenkreuz) |
-| Nächste Runde im Labor | Nur, falls Stimmung oder Pixelgröße noch Bilder brauchen oder die Figuren eine Rolle mehr brauchen (siehe „Offene Punkte“); sonst beginnt der Fahrplan |
+| Nächste Runde im Labor | Nur, falls Stimmung oder Welt noch Bilder brauchen oder die Figuren eine Rolle mehr brauchen (siehe „Offene Punkte“); sonst beginnt der Fahrplan |
 | Danach | Fahrplan unten, Schritt 1 „Kiez begehbar“ |
 
 ## Fahrplan (Vorschlag für nach der Design-Phase)
@@ -361,6 +398,7 @@ selbst wählt und ob die Fäuste Griff-Animationen mit mehr Gewicht bekommen (R�
    Zoll und Sicherheit, Wirte und Verkäufer (Schritt 4 braucht die Polizei).
 9. **Figuren: Vorbilder und Form.** *Vorbild beantwortet: Schedule 1, aber dunkler, mehr Kölner Street, Regen nur
    manchmal, nicht pixeliger.* **Noch offen:** Bleiben die Figuren so kantig wie jetzt, oder dürfen Köpfe und Schultern
-   leicht abgeschrägt werden (etwas mehr Dreiecke, weicheres Bild, der Pixel-Look bleibt über die Textur)? Schedule 1
+   leicht abgeschrägt werden (etwas mehr Dreiecke, weicheres Bild)? Seit dem 13.12.2026 ist die Welt glatt (kein
+   Pixel-Look); die Figuren baut eine eigene Runde passend dazu um. Schedule 1
    spricht für leicht abgeschrägt; ein Vergleichsbild wäre der nächste Schritt.
 10. **Gesichtsausdruck.** *Beantwortet (12.12.2026): Gesichter zeigen Stimmung* (vierte Runde, fünf Ausdrücke).

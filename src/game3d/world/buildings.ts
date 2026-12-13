@@ -1,18 +1,25 @@
 // Häuser aus den Grundrissen der Kartendaten. Jedes Haus bekommt fest aus seinem Index einen Baustil, eine Farbe und
-// eine Höhe. Die Fassade wird Achse für Achse aus Kacheln des Atlas gelegt (Pixelmaß bleibt erhalten, Reste werden
-// als glatte Wand aufgefüllt), Wände zum Nachbarn bleiben Brandwände, zur Straße hin gibt es Türen, Fenster, Tore und
-// Läden. Das Dach weicht an Straßen- und Hofseite zurück (Mansarde oder Ziegeldach), an Brandwänden nicht.
+// eine Höhe. Die Fassade wird Achse für Achse aus Kacheln des Atlas gelegt (Reste werden als glatte Wand aufgefüllt),
+// Wände zum Nachbarn bleiben Brandwände, zur Straße hin gibt es Türen, Fenster, Tore und Läden. Fenster, Türen und
+// Schaufenster sitzen als echte Nischen in der Wand (Laibung, Fensterbank, beim Altbau eine Verdachung), Gesimse
+// laufen als Leisten um das Haus. Dazu Kleinteile an der Fassade: Fallrohre, Satellitenschüsseln, Klimageräte,
+// Blumenkästen, Schornsteine. Das Dach weicht an Straßen- und Hofseite zurück (Mansarde oder Ziegeldach), an
+// Brandwänden nicht.
 
-import { Group, Mesh } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, SphereGeometry } from 'three';
 import { keyedRandom } from '../../core';
 import type { AtlasTile } from '../textures/atlas';
+import { shade } from '../textures/canvas';
 import {
   type FacadeStyle,
   GROUND_BAY,
   GROUND_HEIGHT,
+  type Opening,
+  openingsFor,
   ROOF_COLORS,
   ROOF_TILE_WIDTH,
   SHOP_HEIGHT,
+  SHOP_OPENING,
   SHOPS,
   type ShopDef,
   STYLES,
@@ -25,6 +32,7 @@ import { AreaIndex, insetRing, type Ring, ringArea, ringCentroid, ringSize, Segm
 import { CURB } from './ground';
 import type { KiezMaterials } from './materials';
 import { ChunkedBuilder, type MeshBuilder } from './mesh';
+import { PartBin } from './parts';
 import type { KiezBuilding, KiezData, KiezRoad } from './types';
 
 /** Ein Laden an einer Fassade: für Lichtschein auf dem Gehweg, Lichter und Figuren davor. */
@@ -41,9 +49,19 @@ export interface ShopFront {
   building: number;
 }
 
+/** Eine Haustür an der Straße (für Mülltonnen, Fahrräder und später Figuren). */
+export interface DoorSpot {
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  building: number;
+}
+
 export interface BuildingsResult {
   group: Group;
   shops: ShopFront[];
+  doors: DoorSpot[];
   /** Welches Haus steht an einem Punkt? */
   index: AreaIndex<KiezBuilding>;
   /** Alle Hauswände, für die Kollision. ref = Index des Hauses. */
@@ -207,6 +225,17 @@ function layout(len: number, bay: number): { n: number; w: number; pad: number }
   return { n: full, w: bay, pad: (len - full * bay) / 2 };
 }
 
+/** Lichtfarben der Wohnungen bei Nacht: warm, sehr warm, kühles LED-Weiß, gedimmt (Faktoren auf das Leuchten). */
+const ROOM_TINTS: readonly (readonly [number, number, number])[] = [
+  [1, 0.94, 0.82],
+  [1.08, 0.84, 0.6],
+  [0.86, 0.95, 1.12],
+  [0.62, 0.5, 0.38],
+  [1.12, 0.78, 0.5],
+  [0.95, 0.9, 0.86],
+];
+const ZINC = 0x8a9096;
+
 export function buildBuildings(
   data: KiezData,
   materials: KiezMaterials,
@@ -223,11 +252,15 @@ export function buildBuildings(
   const plans: (Plan | null)[] = data.buildings.map((building, i) =>
     options.skip?.has(i) ? null : planBuilding(data, building, i),
   );
-  const facade = new ChunkedBuilder(110);
+  const facade = new ChunkedBuilder(110, false, true);
   const roofs = new ChunkedBuilder(110);
+  /** Kleinteile an Fassade und Dach (Fallrohre, Schüsseln, Klimageräte, Schornsteine): Farbe pro Ecke. */
+  const details = new PartBin(110);
   const shops: ShopFront[] = [];
+  const doors: DoorSpot[] = [];
   const shopUse = new Map<string, number>();
   const stone = atlas.tile('flat:stone');
+  const metal = atlas.tile('flat:metal');
 
   /** Ordnet die Kanten eines Rings ein: Brandwand, Straßenseite oder Hof. */
   const edgesOf = (plan: Plan, ring: Ring, hole: boolean): Edge[] => {
@@ -286,6 +319,203 @@ export function buildBuildings(
     e.ay + e.ty * s + e.ny * out,
     h,
   ];
+  /** Punkt einer Kante in Szenen-Koordinaten (für die Kleinteile). */
+  const scene = (e: Edge, s: number, h: number, out = 0) => {
+    const p = point(e, s, h, out);
+    return { x: p[0], y: h, z: -p[1] };
+  };
+
+  /** Waagerechte Leiste vor der Wand (Gesims, Fensterbank): Vorderseite, Oberseite, Unterseite. */
+  const ledge = (
+    b: MeshBuilder,
+    e: Edge,
+    s0: number,
+    s1: number,
+    h0: number,
+    h1: number,
+    out: number,
+    t: AtlasTile,
+  ) => {
+    b.flatQuad(point(e, s0, h0, out), point(e, s1, h0, out), point(e, s1, h1, out), point(e, s0, h1, out), t);
+    b.flatQuad(point(e, s0, h1, out), point(e, s1, h1, out), point(e, s1, h1), point(e, s0, h1), t);
+    b.flatQuad(point(e, s0, h0), point(e, s1, h0), point(e, s1, h0, out), point(e, s0, h0, out), t, 0x8a8a8a);
+    // Stirnseiten an den Enden.
+    b.flatQuad(point(e, s0, h0), point(e, s0, h0, out), point(e, s0, h1, out), point(e, s0, h1), t, 0xb0b0b0);
+    b.flatQuad(point(e, s1, h0, out), point(e, s1, h0), point(e, s1, h1), point(e, s1, h1, out), t, 0xb0b0b0);
+  };
+
+  interface CellStyle {
+    reveal: AtlasTile;
+    sill: AtlasTile | null;
+    /** Verdachung über dem Fenster (Altbau). */
+    hood: AtlasTile | null;
+    style: StyleId;
+    street: boolean;
+    rng: () => number;
+    /** Lichtfarbe des Fensters (null: neutral). */
+    tint: readonly [number, number, number, number] | null;
+  }
+
+  /**
+   * Ein Feld der Fassade mit seinen Öffnungen: Die Wand wird um jede Öffnung herum gelegt, die Öffnung sitzt depth
+   * Meter tief mit Laibung ringsum, darin der Ausschnitt der Kachel (Rahmen, Glas, Tür).
+   */
+  const cell = (
+    b: MeshBuilder,
+    e: Edge,
+    s0: number,
+    s1: number,
+    h0: number,
+    h1: number,
+    tile: AtlasTile,
+    openings: readonly Opening[],
+    cs: CellStyle | null,
+  ) => {
+    const p0 = point(e, s0, 0);
+    const p1 = point(e, s1, 0);
+    if (openings.length === 0 || !cs) {
+      b.wall(p0[0], p0[1], p1[0], p1[1], h0, h1, tile);
+      return;
+    }
+    const L = s1 - s0;
+    const H = h1 - h0;
+    const sx = L / tile.w;
+    const sy = H / tile.h;
+    const o = openings[0];
+    const a = o.x * sx;
+    const c = (o.x + o.w) * sx;
+    const top = h1 - o.y * sy;
+    const bottom = h1 - (o.y + o.h) * sy;
+    const piece = (from: number, to: number, lo: number, hi: number) => {
+      if (to - from < 1e-4 || hi - lo < 1e-4) return;
+      const q0 = point(e, s0 + from, 0);
+      const q1 = point(e, s0 + to, 0);
+      b.wall(q0[0], q0[1], q1[0], q1[1], lo, hi, tile, from / L, to / L, (lo - h0) / H, (hi - h0) / H);
+    };
+    piece(0, a, h0, h1);
+    piece(c, L, h0, h1);
+    piece(a, c, top, h1);
+    piece(a, c, h0, bottom);
+    const d = o.depth;
+    const sl = s0 + a;
+    const sr = s0 + c;
+    // Laibung: links, rechts, oben, unten (Normalen zur Öffnung hin).
+    b.flatQuad(
+      point(e, sl, bottom, 0),
+      point(e, sl, bottom, -d),
+      point(e, sl, top, -d),
+      point(e, sl, top, 0),
+      cs.reveal,
+      0xc8c8c8,
+    );
+    b.flatQuad(
+      point(e, sr, bottom, -d),
+      point(e, sr, bottom, 0),
+      point(e, sr, top, 0),
+      point(e, sr, top, -d),
+      cs.reveal,
+      0xc8c8c8,
+    );
+    b.flatQuad(
+      point(e, sl, top, -d),
+      point(e, sr, top, -d),
+      point(e, sr, top, 0),
+      point(e, sl, top, 0),
+      cs.reveal,
+      0x909090,
+    );
+    if (o.kind !== 'door' && o.kind !== 'gate') {
+      b.flatQuad(
+        point(e, sl, bottom, 0),
+        point(e, sr, bottom, 0),
+        point(e, sr, bottom, -d),
+        point(e, sl, bottom, -d),
+        cs.reveal,
+      );
+    }
+    // Die Öffnung selbst, tief in der Wand, mit eigener Lichtfarbe.
+    if (cs.tint) b.setTint(cs.tint[0], cs.tint[1], cs.tint[2], cs.tint[3]);
+    const q0 = point(e, sl, 0, -d);
+    const q1 = point(e, sr, 0, -d);
+    b.wall(q0[0], q0[1], q1[0], q1[1], bottom, top, tile, a / L, c / L, (bottom - h0) / H, (top - h0) / H);
+    b.setTint();
+    if (o.kind !== 'window') return;
+    const angle = Math.atan2(e.ty, e.tx);
+    const mid = (sl + sr) / 2;
+    if (cs.sill) {
+      // Fensterbank: ragt etwas vor und reicht bis an den Rahmen.
+      const out = 0.07;
+      const at = point(e, mid, 0, (out - d) / 2);
+      b.box(at[0], at[1], bottom - 0.055, c - a + 0.14, d + out, 0.055, angle, cs.sill);
+    }
+    if (cs.hood) {
+      const at = point(e, mid, 0, 0.07);
+      b.box(at[0], at[1], top + 0.16, c - a + 0.5, 0.14, 0.1, angle, cs.hood);
+      const cap = point(e, mid, 0, 0.08);
+      b.box(cap[0], cap[1], top + 0.26, c - a + 0.58, 0.16, 0.05, angle, cs.hood);
+    }
+    if (!cs.street) return;
+    const rng = cs.rng;
+    const roll = rng();
+    if ((cs.style === 'altbau' || cs.style === 'fifties') && roll < 0.07) {
+      // Blumenkasten mit Pflanzen.
+      const at = scene(e, mid, bottom, 0.16);
+      details.add(new BoxGeometry(c - a - 0.1, 0.18, 0.2), materials.props, {
+        x: at.x,
+        y: bottom + 0.09,
+        z: at.z,
+        rotY: angle,
+        color: rng() < 0.5 ? 0x8a4a2a : 0x3a3c40,
+      });
+      for (let k = 0; k < 5; k++) {
+        const f = scene(e, sl + 0.1 + ((c - a - 0.2) * (k + 0.5)) / 5, bottom, 0.16);
+        details.add(new SphereGeometry(0.11 + rng() * 0.05, 7, 5), materials.props, {
+          x: f.x,
+          y: bottom + 0.24,
+          z: f.z,
+          color: rng() < 0.3 ? 0xc0283a : rng() < 0.5 ? 0xe8c840 : 0x3a6a2a,
+        });
+      }
+    } else if (cs.style !== 'altbau' && roll < 0.09) {
+      // Klimagerät unter dem Fenster, mit Gitter und Rohr.
+      const at = scene(e, sr + 0.15, bottom - 0.5, 0.17);
+      details.add(new BoxGeometry(0.78, 0.52, 0.3), materials.props, {
+        x: at.x,
+        y: bottom - 0.5,
+        z: at.z,
+        rotY: angle,
+        color: 0xd8d8d2,
+      });
+      const fan = scene(e, sr + 0.05, bottom - 0.5, 0.33);
+      details.add(new CylinderGeometry(0.18, 0.18, 0.02, 14), materials.props, {
+        x: fan.x,
+        y: bottom - 0.5,
+        z: fan.z,
+        rotX: Math.PI / 2,
+        rotY: angle,
+        color: 0x3a3c40,
+      });
+    } else if (roll < 0.12) {
+      // Satellitenschüssel am Fenster, nach Süden gedreht.
+      const at = scene(e, sr + 0.35, top - 0.3, 0.3);
+      details.add(new CylinderGeometry(0.03, 0.03, 0.35, 5), materials.metal, {
+        x: at.x,
+        y: top - 0.3,
+        z: at.z,
+        rotZ: Math.PI / 2,
+        rotY: angle + Math.PI / 2,
+        color: 0x9a9a96,
+      });
+      details.add(new CylinderGeometry(0.34, 0.06, 0.12, 18, 1, true), materials.props, {
+        x: at.x,
+        y: top - 0.25,
+        z: at.z,
+        rotX: -1.1,
+        rotY: Math.PI * 0.9,
+        color: 0xe4e4de,
+      });
+    }
+  };
 
   /** Legt ein senkrechtes Band aus Kacheln entlang einer Kante. */
   const band = (
@@ -295,7 +525,7 @@ export function buildBuildings(
     h1: number,
     bay: number,
     filler: AtlasTile,
-    pick: (i: number, n: number) => AtlasTile,
+    pick: (i: number, n: number) => { tile: AtlasTile; openings: readonly Opening[]; cs: CellStyle | null },
   ): { n: number; w: number; pad: number } => {
     const plan = layout(e.len, bay);
     const share = Math.min(1, plan.pad / filler.w);
@@ -308,9 +538,8 @@ export function buildBuildings(
       b.wall(q0[0], q0[1], q1[0], q1[1], h0, h1, filler, 1 - share, 1);
     }
     for (let i = 0; i < plan.n; i++) {
-      const p0 = point(e, plan.pad + i * plan.w, 0);
-      const p1 = point(e, plan.pad + (i + 1) * plan.w, 0);
-      b.wall(p0[0], p0[1], p1[0], p1[1], h0, h1, pick(i, plan.n));
+      const choice = pick(i, plan.n);
+      cell(b, e, plan.pad + i * plan.w, plan.pad + (i + 1) * plan.w, h0, h1, choice.tile, choice.openings, choice.cs);
     }
     return plan;
   };
@@ -332,11 +561,15 @@ export function buildBuildings(
     if (!plan) continue;
     const { building, style, variant } = plan;
     const rng = keyedRandom(`facade:${data.id}:${plan.index}`);
+    // Eigener Strom für die neuen Kleinteile, damit Läden und Fenster der Häuser gleich bleiben.
+    const detailRng = keyedRandom(`facade:${data.id}:${plan.index}:details`);
     const center = ringCentroid(building.ring);
     const b = facade.at(center.x, center.y);
     const tile = (kind: string) => atlas.tile(tileId(style.id, variant.id, kind));
     const flatWall = tile('flatwall');
     const flatTrim = tile('flattrim');
+    const reveal = tile('reveal');
+    const sillTile = style.id === 'klinker' ? stone : style.id === 'modern' ? metal : flatTrim;
     const rings: { ring: Ring; hole: boolean; edges: Edge[] }[] = [
       { ring: building.ring, hole: false, edges: edgesOf(plan, building.ring, false) },
       ...(building.holes ?? []).map((hole) => ({ ring: hole, hole: true, edges: edgesOf(plan, hole, true) })),
@@ -352,6 +585,7 @@ export function buildBuildings(
       }
     }
     let gateUsed = false;
+    let pipeUsed = false;
 
     for (const { edges } of rings) {
       for (const e of edges) {
@@ -395,6 +629,17 @@ export function buildBuildings(
           }
           continue;
         }
+
+        const street = e.road !== null;
+        const cellStyle = (tint: CellStyle['tint'] = null): CellStyle => ({
+          reveal,
+          sill: sillTile,
+          hood: style.id === 'altbau' ? flatTrim : null,
+          style: style.id,
+          street,
+          rng: detailRng,
+          tint,
+        });
 
         // ---------------------------------------------------------------------------------------- Erdgeschoss
         const fields = layout(e.len, GROUND_BAY);
@@ -440,21 +685,28 @@ export function buildBuildings(
           b.wall(q0[0], q0[1], e.bx, e.by, CURB, groundTop, gwall, 1 - share, 1);
         }
         for (let i = 0; i < fields.n; i++) {
-          const p0 = point(e, fields.pad + i * fields.w, 0);
-          const p1 = point(e, fields.pad + (i + 1) * fields.w, 0);
+          const f0 = fields.pad + i * fields.w;
+          const f1 = fields.pad + (i + 1) * fields.w;
           if (kinds[i] === 'shop' && shop) {
             const door = i === shopStart + Math.floor(shop.bays / 2);
-            b.wall(
-              p0[0],
-              p0[1],
-              p1[0],
-              p1[1],
+            cell(
+              b,
+              e,
+              f0,
+              f1,
               CURB,
               CURB + SHOP_HEIGHT,
               atlas.tile(shopTile(shop.id, door ? 'door' : 'glass')),
+              [SHOP_OPENING],
+              { ...cellStyle(), sill: null, hood: null, reveal: atlas.tile('flat:dark') },
             );
           } else {
-            b.wall(p0[0], p0[1], p1[0], p1[1], CURB, groundTop, tile(kinds[i]));
+            const kind = kinds[i];
+            cell(b, e, f0, f1, CURB, groundTop, tile(kind), openingsFor(style.id, kind), cellStyle());
+            if (kind === 'gdoor') {
+              const at = point(e, (f0 + f1) / 2, 0, 0.6);
+              doors.push({ x: at[0], y: at[1], nx: e.nx, ny: e.ny, building: plan.index });
+            }
           }
         }
         if (shop) {
@@ -462,10 +714,13 @@ export function buildBuildings(
           const s1 = s0 + shop.bays * fields.w;
           const p0 = point(e, s0, 0);
           const p1 = point(e, s1, 0);
-          b.wall(p0[0], p0[1], p1[0], p1[1], CURB + SHOP_HEIGHT, groundTop, atlas.tile(shopTile(shop.id, 'sign')));
+          addSign(b, e, s0, s1, shop);
           shops.push({ shop, ax: p0[0], ay: p0[1], bx: p1[0], by: p1[1], nx: e.nx, ny: e.ny, building: plan.index });
           addShopExtras(b, e, s0, s1, shop, rng);
         }
+        // Gesims über dem Erdgeschoss.
+        if (style.id === 'altbau') ledge(b, e, 0, e.len, groundTop - 0.24, groundTop, 0.13, flatTrim);
+        else if (style.id !== 'modern') ledge(b, e, 0, e.len, groundTop - 0.12, groundTop, 0.05, flatTrim);
 
         // -------------------------------------------------------------------------------------- Obergeschosse
         const wallTile = tile('wall');
@@ -476,32 +731,87 @@ export function buildBuildings(
             const roll = rng();
             // Zum Hof hin brennt seltener Licht.
             const lit = e.road ? 0.24 : 0.14;
-            return tile(roll < lit ? 'lit' : roll < lit + 0.07 ? 'tv' : roll < lit + 0.25 ? 'blind' : 'win');
+            const kind =
+              roll < lit
+                ? 'lit'
+                : roll < lit + 0.07
+                  ? 'tv'
+                  : roll < lit + 0.2
+                    ? 'blind'
+                    : roll < lit + 0.3
+                      ? 'half'
+                      : 'win';
+            const curtain = kind === 'win' && detailRng() < 0.4 ? 'winc' : kind;
+            let tint: CellStyle['tint'] = null;
+            if (curtain === 'lit' || curtain === 'half') {
+              const t = ROOM_TINTS[Math.floor(detailRng() * ROOM_TINTS.length)];
+              tint = [t[0], t[1], t[2], 0];
+            } else if (curtain === 'tv') tint = [0.9, 0.96, 1.1, 0.05 + detailRng() * 0.95];
+            return { tile: tile(curtain), openings: openingsFor(style.id, curtain), cs: cellStyle(tint) };
           });
+          // Stockwerksgesims beim Altbau.
+          if (style.id === 'altbau' && floor > 0) ledge(b, e, 0, e.len, h0 - 0.18, h0, 0.07, flatTrim);
         }
         if (plan.balconies && e.road && bays.n >= 2) {
-          // Balkone: eine Spalte je Haus, ab dem ersten Obergeschoss.
+          // Balkone: eine Spalte je Haus, ab dem ersten Obergeschoss, mit Brüstung aus Blech.
           const column = Math.floor(rng() * bays.n);
           const angle = Math.atan2(e.ty, e.tx);
           for (let floor = 0; floor < plan.upper; floor++) {
-            const mid = point(e, bays.pad + (column + 0.5) * bays.w, 0, 0.5);
-            b.box(mid[0], mid[1], groundTop + floor * style.floor - 0.1, bays.w - 0.5, 1, 1.05, angle, flatTrim);
+            const h = groundTop + floor * style.floor;
+            const mid = point(e, bays.pad + (column + 0.5) * bays.w, 0, 0.6);
+            b.box(mid[0], mid[1], h - 0.1, bays.w - 0.4, 1.2, 0.18, angle, flatTrim);
+            const front = point(e, bays.pad + (column + 0.5) * bays.w, 0, 1.17);
+            b.box(front[0], front[1], h + 0.08, bays.w - 0.4, 0.05, 0.95, angle, metal);
+            for (const side of [-1, 1]) {
+              const sp = point(e, bays.pad + (column + 0.5) * bays.w + side * (bays.w / 2 - 0.22), 0, 0.6);
+              b.box(sp[0], sp[1], h + 0.08, 0.05, 1.15, 0.95, angle, metal);
+            }
           }
         }
         if (style.id === 'altbau' || style.id === 'fifties') {
-          // Traufgesims: ein schmaler Kasten unter dem Dach wirft eine Schattenkante.
-          const out = style.id === 'altbau' ? 0.28 : 0.18;
-          const h0 = plan.eave - 0.2;
-          const h1 = plan.eave + 0.06;
-          b.flatQuad(point(e, 0, h0), point(e, e.len, h0), point(e, e.len, h0, out), point(e, 0, h0, out), flatTrim);
-          b.flatQuad(
-            point(e, 0, h0, out),
-            point(e, e.len, h0, out),
-            point(e, e.len, h1, out),
-            point(e, 0, h1, out),
-            flatTrim,
-          );
-          b.flatQuad(point(e, 0, h1), point(e, 0, h1, out), point(e, e.len, h1, out), point(e, e.len, h1), flatTrim);
+          // Traufgesims: ein Kasten unter dem Dach wirft eine Schattenkante.
+          const out = style.id === 'altbau' ? 0.32 : 0.2;
+          ledge(b, e, 0, e.len, plan.eave - 0.26, plan.eave + 0.06, out, flatTrim);
+          if (style.id === 'altbau') ledge(b, e, 0, e.len, plan.eave - 0.4, plan.eave - 0.26, 0.12, flatTrim);
+        }
+        if (plan.roof === 'mansard' || plan.roof === 'pitched') {
+          // Dachrinne an der Traufe.
+          const mid = scene(e, e.len / 2, plan.eave + 0.08, (style.id === 'altbau' ? 0.32 : 0.2) + 0.08);
+          details.add(new CylinderGeometry(0.075, 0.075, e.len, 8, 1), materials.metal, {
+            x: mid.x,
+            y: mid.y,
+            z: mid.z,
+            rotZ: Math.PI / 2,
+            rotY: Math.atan2(e.ty, e.tx),
+            color: ZINC,
+          });
+        }
+        if (street && !pipeUsed && e.len > 5) {
+          // Fallrohr an einem Ende der Straßenseite, unten mit Knie in den Sockel.
+          pipeUsed = true;
+          const s = detailRng() < 0.5 ? 0.18 : e.len - 0.18;
+          const height = plan.eave - CURB - 0.25;
+          const at = scene(e, s, 0, 0.1);
+          details.add(new CylinderGeometry(0.055, 0.055, height, 8, 1), materials.metal, {
+            x: at.x,
+            y: CURB + 0.25 + height / 2,
+            z: at.z,
+            color: ZINC,
+          });
+          for (let k = 1; k < plan.upper + 1; k++) {
+            details.add(new CylinderGeometry(0.07, 0.07, 0.05, 8, 1), materials.metal, {
+              x: at.x,
+              y: groundTop + (k - 0.5) * style.floor,
+              z: at.z,
+              color: shade(ZINC, 0.8),
+            });
+          }
+          details.add(new CylinderGeometry(0.075, 0.075, 0.3, 8, 1), materials.metal, {
+            x: at.x,
+            y: CURB + 0.15,
+            z: at.z,
+            color: 0x4a4e52,
+          });
         }
       }
     }
@@ -562,7 +872,13 @@ export function buildBuildings(
           );
         }
         for (let k = 0; k < cut.n; k++) {
-          piece(cut.pad + k * cut.w, cut.pad + (k + 1) * cut.w, tile(rng() < 0.16 ? 'toplit' : 'top'));
+          const lit = rng() < 0.16;
+          if (lit) {
+            const t = ROOM_TINTS[Math.floor(detailRng() * ROOM_TINTS.length)];
+            b.setTint(t[0], t[1], t[2], 0);
+          }
+          piece(cut.pad + k * cut.w, cut.pad + (k + 1) * cut.w, tile(lit ? 'toplit' : 'top'));
+          b.setTint();
         }
       });
       // Löcher (Höfe) laufen senkrecht hoch.
@@ -580,6 +896,7 @@ export function buildBuildings(
         }
       }
       roofBuilder.flat({ ring: topRing, holes: building.holes }, plan.top);
+      addChimneys(topRing, plan, detailRng);
       continue;
     }
     // Flaches Dach mit Rand (Neubau) oder ein Haus, das für ein geneigtes Dach zu schmal ist.
@@ -600,7 +917,9 @@ export function buildBuildings(
           continue;
         }
         if (rimTile && Math.abs(plan.top - plan.eave - RIM) < 0.01) {
-          band(b, e, plan.eave, plan.top, style.bay, rimTile, () => rimTile);
+          band(b, e, plan.eave, plan.top, style.bay, rimTile, () => ({ tile: rimTile, openings: [], cs: null }));
+          // Blechabdeckung der Attika.
+          ledge(b, e, 0, e.len, plan.top - 0.04, plan.top + 0.03, 0.04, metal);
         } else {
           b.flatQuad(
             point(e, 0, plan.eave),
@@ -613,26 +932,117 @@ export function buildBuildings(
       }
     }
     roofBuilder.flat({ ring: building.ring, holes: building.holes }, plan.top);
+    addRoofUnits(building.ring, plan, detailRng);
+  }
+
+  /** Schornsteine aus Klinker auf geneigten Dächern, mit Abdeckung. */
+  function addChimneys(ring: Ring, plan: Plan, rng: () => number): void {
+    const count = rng() < 0.3 ? 0 : rng() < 0.6 ? 1 : 2;
+    const c = ringCentroid(ring);
+    const n = ringSize(ring);
+    for (let i = 0; i < count; i++) {
+      const k = Math.floor(rng() * n);
+      const x = ring[k * 2] + (c.x - ring[k * 2]) * (0.25 + rng() * 0.2);
+      const y = ring[k * 2 + 1] + (c.y - ring[k * 2 + 1]) * (0.25 + rng() * 0.2);
+      if (index.find(x, y) !== plan.index) continue;
+      const height = 0.8 + rng() * 0.9;
+      const color = rng() < 0.6 ? 0x7a4a3a : 0x8a8478;
+      details.add(new BoxGeometry(0.55, height, 0.7), materials.props, {
+        x,
+        y: plan.top + height / 2 - 0.1,
+        z: -y,
+        color,
+      });
+      details.add(new BoxGeometry(0.68, 0.08, 0.83), materials.props, {
+        x,
+        y: plan.top + height - 0.06,
+        z: -y,
+        color: 0x5a5a56,
+      });
+      if (rng() < 0.5) {
+        details.add(new CylinderGeometry(0.09, 0.09, 0.4, 8), materials.metal, {
+          x: x + 0.12,
+          y: plan.top + height + 0.15,
+          z: -y,
+          color: 0x6a6e72,
+        });
+      }
+    }
+  }
+
+  /** Auf Flachdächern: Lüfter, Klimakästen, eine Antenne. */
+  function addRoofUnits(ring: Ring, plan: Plan, rng: () => number): void {
+    const c = ringCentroid(ring);
+    if (index.find(c.x, c.y) !== plan.index || plan.shed) return;
+    const count = Math.floor(rng() * 3);
+    for (let i = 0; i < count; i++) {
+      const x = c.x + (rng() - 0.5) * 4;
+      const y = c.y + (rng() - 0.5) * 4;
+      if (index.find(x, y) !== plan.index) continue;
+      const w = 0.8 + rng() * 1.2;
+      details.add(new BoxGeometry(w, 0.7 + rng() * 0.5, 0.8 + rng() * 0.6), materials.props, {
+        x,
+        y: plan.top + 0.45,
+        z: -y,
+        rotY: rng() * Math.PI,
+        color: rng() < 0.5 ? 0xb8b8b2 : 0x8a8e92,
+      });
+    }
+    if (rng() < 0.5) {
+      details.add(new CylinderGeometry(0.025, 0.025, 2.6, 5), materials.metal, {
+        x: c.x + 1,
+        y: plan.top + 1.3,
+        z: -(c.y - 1),
+        color: 0x5a5e62,
+      });
+      details.add(new BoxGeometry(1.2, 0.03, 0.03), materials.metal, {
+        x: c.x + 1,
+        y: plan.top + 2.3,
+        z: -(c.y - 1),
+        rotY: rng() * Math.PI,
+        color: 0x5a5e62,
+      });
+    }
+  }
+
+  /** Ladenschild als Kasten vor der Wand: vorn die Kachel, Seiten in der Farbe des Ladens. */
+  function addSign(b: MeshBuilder, e: Edge, s0: number, s1: number, shop: ShopDef): void {
+    const out = shop.light === 'box' ? 0.14 : 0.06;
+    const h0 = CURB + SHOP_HEIGHT + 0.02;
+    const h1 = CURB + GROUND_HEIGHT - 0.06;
+    const front = atlas.tile(shopTile(shop.id, 'sign'));
+    const side = atlas.tile(`flat:shop:${shop.id}`);
+    const p0 = point(e, s0 + 0.05, 0, out);
+    const p1 = point(e, s1 - 0.05, 0, out);
+    b.wall(p0[0], p0[1], p1[0], p1[1], h0, h1, front);
+    ledge(b, e, s0 + 0.05, s1 - 0.05, h0, h1, out, side);
   }
 
   /** Markise und Ausleger: echte Bauteile vor der Fassade, damit die Straße Tiefe bekommt. */
   function addShopExtras(b: MeshBuilder, e: Edge, s0: number, s1: number, shop: ShopDef, rng: () => number): void {
-    const cloth = atlas.tile(`flat:shop:${shop.id}`);
-    if ((shop.interior === 'food' || shop.interior === 'pub') && rng() < 0.6) {
+    if (
+      (shop.interior === 'food' || shop.interior === 'pub' || shop.id === 'cafe' || shop.id === 'eis') &&
+      rng() < 0.6
+    ) {
+      const cloth = atlas.tile(`awning:${shop.id}`);
       const h0 = CURB + SHOP_HEIGHT - 0.02;
-      const h1 = h0 - 0.45;
-      const out = 1.25;
-      const a0 = point(e, s0 + 0.1, h0, 0.02);
-      const b0 = point(e, s1 - 0.1, h0, 0.02);
-      const a1 = point(e, s0 + 0.1, h1, out);
-      const b1 = point(e, s1 - 0.1, h1, out);
-      // Oberseite, Unterseite und die Blende vorn.
-      b.flatQuad(a1, b1, b0, a0, cloth);
-      b.flatQuad(b1, a1, a0, b0, cloth, 0xb0b0b0);
-      const a2 = point(e, s0 + 0.1, h1 - 0.22, out);
-      const b2 = point(e, s1 - 0.1, h1 - 0.22, out);
-      b.flatQuad(a2, b2, b1, a1, cloth);
-      b.flatQuad(b2, a2, a1, b1, cloth, 0xb0b0b0);
+      const h1 = h0 - 0.55;
+      const out = 1.5;
+      // Stoffbahnen von einem Meter, damit die Streifen gleich breit bleiben.
+      for (let s = s0 + 0.1; s < s1 - 0.11; s += 1) {
+        const sEnd = Math.min(s1 - 0.1, s + 1);
+        const share = sEnd - s;
+        const a0 = point(e, s, h0, 0.02);
+        const b0 = point(e, sEnd, h0, 0.02);
+        const a1 = point(e, s, h1, out);
+        const b1 = point(e, sEnd, h1, out);
+        b.quad(a1, b1, b0, a0, cloth, 0, share);
+        b.quad(b1, a1, a0, b0, cloth, 0, share, 0x909090);
+        const a2 = point(e, s, h1 - 0.24, out);
+        const b2 = point(e, sEnd, h1 - 0.24, out);
+        b.quad(a2, b2, b1, a1, cloth, 0, share);
+        b.quad(b2, a2, a1, b1, cloth, 0, share, 0x909090);
+      }
     }
     if (shop.night && shop.interior !== 'plain') {
       // Ausleger: leuchtender Kasten quer zur Fassade, am Ende des Ladens.
@@ -662,12 +1072,15 @@ export function buildBuildings(
   for (const geometry of roofs.build()) {
     const mesh = new Mesh(geometry, materials.roof);
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }
+  if (!details.empty) group.add(details.build('facade-details'));
   return {
     group,
     shops,
+    doors,
     index,
     walls,
     heights: plans.map((plan) => plan?.top ?? 0),
