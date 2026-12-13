@@ -13,6 +13,8 @@ export default defineConfig({
     // Eigene Dateien für Bibliotheken und Straßennetze (Auftrag 47, Punkt 5): Sie ändern sich selten und bleiben nach
     // einem neuen Deploy im Browser-Cache, nur der Spielcode wird neu geladen; der Browser lädt die Teile parallel.
     rolldownOptions: {
+      // Zwei Seiten: das Spiel und das Stil-Labor des 3D-Spiels unter /3d/ (Auftrag 53).
+      input: { main: 'index.html', lab3d: '3d/index.html' },
       output: {
         advancedChunks: {
           groups: [

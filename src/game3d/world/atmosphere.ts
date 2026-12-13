@@ -1,0 +1,463 @@
+// Himmel, Licht und Wetter des Kiezes. Drei Stimmungen zum Vergleichen: Nacht („Nachtschicht“: dunkel, Bernstein der
+// Laternen, Neon, Dunst), Dämmerung und ein grauer Tag. Der Himmel ist ein Verlauf in Stufen (passt zu den
+// Pixel-Texturen), Sterne sind einzelne Pixel, der Mond ein kleines Pixelbild.
+//
+// Echte Lichter sind teuer: Von allen Laternen und Läden bekommen nur die nächsten an der Kamera eines, die übrigen
+// sieht man nur als Leuchten und als Lichtschein am Boden.
+
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  NearestFilter,
+  type PerspectiveCamera,
+  PMREMGenerator,
+  PointLight,
+  Points,
+  PointsMaterial,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  Vector3,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+} from 'three';
+import { keyedRandom } from '../../core';
+import { PixelCanvas } from '../textures/pixels';
+import type { LightSource } from './props';
+
+export type MoodId = 'night' | 'dusk' | 'day';
+
+export interface Mood {
+  label: string;
+  sky: { zenith: number; mid: number; horizon: number; glow: number };
+  fog: { color: number; density: number };
+  hemi: { sky: number; ground: number; intensity: number };
+  /** Sonne bzw. Mond: Richtung als Himmelsrichtung (Grad, 0 = Norden, im Uhrzeigersinn) und Höhe über dem Horizont. */
+  sun: { color: number; intensity: number; azimuth: number; elevation: number; disc: 'moon' | 'sun' | 'none' };
+  exposure: number;
+  /** 0 am Tag, 1 in der Nacht: Fenster, Schilder, Laternen, Lichtschein. */
+  night: number;
+  stars: number;
+  bloom: { strength: number; radius: number; threshold: number };
+  /** Stärke der Spiegelung des Himmels (nasse Straße). */
+  env: number;
+  /** Helligkeit der echten Laternen-Lichter. */
+  lamp: number;
+  /** Nässe ohne Regen (feuchte Nacht). */
+  damp: number;
+}
+
+export const MOODS: Record<MoodId, Mood> = {
+  night: {
+    label: 'Nacht',
+    sky: { zenith: 0x060914, mid: 0x111a30, horizon: 0x33293c, glow: 0x6a7ca8 },
+    fog: { color: 0x121a2b, density: 0.0072 },
+    hemi: { sky: 0x5266a0, ground: 0x2c2622, intensity: 1.5 },
+    sun: { color: 0x9db4e0, intensity: 0.85, azimuth: 150, elevation: 40, disc: 'moon' },
+    exposure: 1.1,
+    night: 1,
+    stars: 1,
+    bloom: { strength: 0.3, radius: 0.5, threshold: 0.9 },
+    env: 0.9,
+    lamp: 52,
+    damp: 0.45,
+  },
+  dusk: {
+    label: 'Dämmerung',
+    sky: { zenith: 0x1b2448, mid: 0x5d4a7a, horizon: 0xe08a58, glow: 0xffb070 },
+    fog: { color: 0x55425c, density: 0.0058 },
+    hemi: { sky: 0x7a76a8, ground: 0x3c2e2a, intensity: 1.3 },
+    sun: { color: 0xff9a5c, intensity: 1.7, azimuth: 252, elevation: 9, disc: 'sun' },
+    exposure: 1.05,
+    night: 0.85,
+    stars: 0.3,
+    bloom: { strength: 0.26, radius: 0.5, threshold: 0.92 },
+    env: 0.8,
+    lamp: 36,
+    damp: 0.25,
+  },
+  day: {
+    label: 'Tag',
+    sky: { zenith: 0x8d9aa6, mid: 0xa9b3ba, horizon: 0xc6cac9, glow: 0xe8e4da },
+    fog: { color: 0xb6bdc2, density: 0.0042 },
+    hemi: { sky: 0xdfe7ef, ground: 0x6c6862, intensity: 1.9 },
+    sun: { color: 0xfff1de, intensity: 2.0, azimuth: 172, elevation: 50, disc: 'none' },
+    exposure: 0.95,
+    night: 0,
+    stars: 0,
+    bloom: { strength: 0.08, radius: 0.4, threshold: 0.97 },
+    env: 0.55,
+    lamp: 0,
+    damp: 0,
+  },
+};
+
+const REAL_LIGHTS = 12;
+const RAIN_DROPS = 2400;
+const RAIN_BOX = 30;
+const RAIN_HEIGHT = 16;
+const SHADOW_REACH = 75;
+
+export interface Atmosphere {
+  group: Group;
+  mood: MoodId;
+  rain: boolean;
+  /** Wie stark die Nacht ist (0..1) und die Nässe (0..1): für Materialien und Lichtschein. */
+  readonly night: number;
+  readonly wetness: number;
+  readonly fogDensity: number;
+  readonly bloom: Mood['bloom'];
+  set(mood: MoodId, rain: boolean): void;
+  setSources(sources: readonly LightSource[]): void;
+  update(dt: number, camera: PerspectiveCamera): void;
+  dispose(): void;
+}
+
+function discTexture(kind: 'moon' | 'sun'): CanvasTexture {
+  const size = 16;
+  const canvas = new PixelCanvas(size, size);
+  const base = kind === 'moon' ? 0xe8ecf4 : 0xffd9a0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2);
+      if (r <= size / 2 - 1) canvas.set(x, y, base);
+    }
+  }
+  if (kind === 'moon') {
+    // Ein paar Krater.
+    for (const [x, y, w, h] of [
+      [4, 4, 3, 2],
+      [9, 6, 2, 2],
+      [6, 10, 3, 2],
+      [11, 10, 1, 1],
+    ]) {
+      canvas.rect(x, y, w, h, 0xb8c0d0);
+    }
+  }
+  const texture = new CanvasTexture(canvas.toCanvas());
+  texture.magFilter = NearestFilter;
+  texture.minFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosphere {
+  const group = new Group();
+  group.name = 'atmosphere';
+  scene.add(group);
+
+  // ------------------------------------------------------------------------------------------- Himmel
+  const skyUniforms = {
+    zenith: { value: new Color() },
+    mid: { value: new Color() },
+    horizon: { value: new Color() },
+    glow: { value: new Color() },
+    sunDir: { value: new Vector3(0, 1, 0) },
+  };
+  const skyMaterial = new ShaderMaterial({
+    uniforms: skyUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        vec4 mv = modelViewMatrix * vec4(position, 0.0);
+        gl_Position = projectionMatrix * vec4(mv.xyz, 1.0);
+        gl_Position.z = gl_Position.w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 zenith;
+      uniform vec3 mid;
+      uniform vec3 horizon;
+      uniform vec3 glow;
+      uniform vec3 sunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 dir = normalize(vDir);
+        // Verlauf in Stufen: 36 Bänder vom Horizont zum Zenit.
+        float h = floor(clamp(dir.y, -0.1, 1.0) * 36.0 + 0.5) / 36.0;
+        vec3 color = mix(horizon, mid, smoothstep(0.0, 0.3, h));
+        color = mix(color, zenith, smoothstep(0.25, 0.8, h));
+        color = mix(color, horizon * 0.55, smoothstep(0.0, -0.1, h));
+        // Schein um Sonne oder Mond, ebenfalls gestuft.
+        float near = max(dot(dir, normalize(sunDir)), 0.0);
+        float halo = floor(pow(near, 48.0) * 5.0 + 0.5) / 5.0;
+        color += glow * halo * 0.22;
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+    side: BackSide,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const sky = new Mesh(new SphereGeometry(1, 32, 16), skyMaterial);
+  sky.renderOrder = -3;
+  sky.frustumCulled = false;
+  group.add(sky);
+  // Derselbe Himmel als Umgebung für Spiegelungen.
+  const envScene = new Scene();
+  const envSky = new Mesh(new SphereGeometry(1, 32, 16), skyMaterial);
+  envSky.scale.setScalar(10);
+  envScene.add(envSky);
+  const pmrem = new PMREMGenerator(renderer);
+  let envTarget: WebGLRenderTarget | null = null;
+
+  // Sterne: einzelne Pixel auf der oberen Halbkugel.
+  const starRng = keyedRandom('sky:stars');
+  const starPositions: number[] = [];
+  for (let i = 0; i < 520; i++) {
+    const azimuth = starRng() * Math.PI * 2;
+    const elevation = Math.asin(0.06 + starRng() * 0.94);
+    starPositions.push(
+      Math.cos(elevation) * Math.cos(azimuth),
+      Math.sin(elevation),
+      Math.cos(elevation) * Math.sin(azimuth),
+    );
+  }
+  const starGeometry = new BufferGeometry();
+  starGeometry.setAttribute('position', new Float32BufferAttribute(starPositions, 3));
+  const starMaterial = new PointsMaterial({
+    color: 0xdfe8ff,
+    size: 2,
+    sizeAttenuation: false,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const stars = new Points(starGeometry, starMaterial);
+  stars.renderOrder = -2;
+  stars.frustumCulled = false;
+  group.add(stars);
+
+  const discs = { moon: discTexture('moon'), sun: discTexture('sun') };
+  const discMaterial = new SpriteMaterial({
+    map: discs.moon,
+    fog: false,
+    depthTest: false,
+    depthWrite: false,
+    alphaTest: 0.5,
+    transparent: false,
+  });
+  const disc = new Sprite(discMaterial);
+  disc.renderOrder = -1;
+  disc.frustumCulled = false;
+  group.add(disc);
+
+  // -------------------------------------------------------------------------------------------- Licht
+  const fog = new FogExp2(0x000000, 0.01);
+  scene.fog = fog;
+  const hemi = new HemisphereLight(0xffffff, 0x000000, 1);
+  group.add(hemi);
+  const sun = new DirectionalLight(0xffffff, 1);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -SHADOW_REACH;
+  sun.shadow.camera.right = SHADOW_REACH;
+  sun.shadow.camera.top = SHADOW_REACH;
+  sun.shadow.camera.bottom = -SHADOW_REACH;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 420;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.06;
+  group.add(sun, sun.target);
+  const sunDir = new Vector3(0, 1, 0);
+
+  const real: PointLight[] = [];
+  for (let i = 0; i < REAL_LIGHTS; i++) {
+    const light = new PointLight(0xffffff, 0, 24, 1.6);
+    light.visible = true;
+    group.add(light);
+    real.push(light);
+  }
+  let sources: readonly LightSource[] = [];
+  let order: { source: LightSource; d: number }[] = [];
+  let sinceSort = 1;
+
+  // -------------------------------------------------------------------------------------------- Regen
+  const rainRng = keyedRandom('sky:rain');
+  const drops = new Float32Array(RAIN_DROPS * 3);
+  for (let i = 0; i < RAIN_DROPS; i++) {
+    drops[i * 3] = (rainRng() - 0.5) * RAIN_BOX;
+    drops[i * 3 + 1] = rainRng() * RAIN_HEIGHT;
+    drops[i * 3 + 2] = (rainRng() - 0.5) * RAIN_BOX;
+  }
+  const rainPositions = new Float32Array(RAIN_DROPS * 6);
+  const rainGeometry = new BufferGeometry();
+  rainGeometry.setAttribute('position', new Float32BufferAttribute(rainPositions, 3));
+  const rainMaterial = new LineBasicMaterial({
+    color: 0xa8bcd8,
+    transparent: true,
+    opacity: 0.17,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  });
+  const rainLines = new LineSegments(rainGeometry, rainMaterial);
+  rainLines.frustumCulled = false;
+  rainLines.visible = false;
+  group.add(rainLines);
+
+  let current = MOODS.night;
+  let lampStrength = 0;
+
+  const atmosphere: Atmosphere = {
+    group,
+    mood: 'night',
+    rain: false,
+    get night() {
+      return current.night;
+    },
+    get wetness() {
+      return atmosphere.rain ? 1 : current.damp;
+    },
+    get fogDensity() {
+      return fog.density;
+    },
+    get bloom() {
+      return current.bloom;
+    },
+    set(mood, rain) {
+      atmosphere.mood = mood;
+      atmosphere.rain = rain;
+      current = MOODS[mood];
+      skyUniforms.zenith.value.set(current.sky.zenith);
+      skyUniforms.mid.value.set(current.sky.mid);
+      skyUniforms.horizon.value.set(current.sky.horizon);
+      skyUniforms.glow.value.set(current.sky.glow);
+      const azimuth = (current.sun.azimuth * Math.PI) / 180;
+      const elevation = (current.sun.elevation * Math.PI) / 180;
+      // Norden ist -Z, Osten +X.
+      sunDir.set(
+        Math.sin(azimuth) * Math.cos(elevation),
+        Math.sin(elevation),
+        -Math.cos(azimuth) * Math.cos(elevation),
+      );
+      skyUniforms.sunDir.value.copy(sunDir);
+      fog.color.set(current.fog.color);
+      fog.density = current.fog.density * (rain ? 1.55 : 1);
+      // Bei Regen ist der Himmel bedeckt: Verlauf zum Dunst hin, keine Sterne, kein Mond.
+      if (rain) {
+        skyUniforms.zenith.value.lerp(fog.color, 0.55);
+        skyUniforms.mid.value.lerp(fog.color, 0.6);
+        skyUniforms.horizon.value.lerp(fog.color, 0.5);
+        skyUniforms.glow.value.multiplyScalar(0.25);
+      }
+      hemi.color.set(current.hemi.sky);
+      hemi.groundColor.set(current.hemi.ground);
+      hemi.intensity = current.hemi.intensity * (rain ? 0.85 : 1);
+      sun.color.set(current.sun.color);
+      sun.intensity = current.sun.intensity * (rain ? 0.45 : 1);
+      const starlight = rain ? 0 : current.stars;
+      starMaterial.color.set(0xdfe8ff).multiplyScalar(starlight);
+      stars.visible = starlight > 0.01;
+      disc.visible = current.sun.disc !== 'none' && !rain;
+      if (current.sun.disc !== 'none') discMaterial.map = discs[current.sun.disc];
+      discMaterial.color.set(current.sun.disc === 'sun' ? 0xffc890 : 0xffffff);
+      discMaterial.needsUpdate = true;
+      rainLines.visible = rain;
+      lampStrength = current.lamp;
+      renderer.toneMappingExposure = current.exposure;
+      // Umgebung für Spiegelungen neu aufnehmen.
+      envTarget?.dispose();
+      envTarget = pmrem.fromScene(envScene, 0, 0.1, 100);
+      scene.environment = envTarget.texture;
+      scene.environmentIntensity = current.env;
+      sinceSort = 1;
+    },
+    setSources(next) {
+      sources = next;
+      sinceSort = 1;
+    },
+    update(dt, camera) {
+      const eye = camera.position;
+      sky.position.copy(eye);
+      sky.scale.setScalar(camera.far * 0.9);
+      stars.position.copy(eye);
+      stars.scale.setScalar(camera.far * 0.85);
+      disc.position.copy(eye).addScaledVector(sunDir, camera.far * 0.8);
+      disc.scale.setScalar(camera.far * 0.8 * 0.075);
+
+      // Schatten: Die Lichtkamera folgt der Kamera in groben Schritten (sonst flimmern die Kanten).
+      const step = 4;
+      sun.target.position.set(Math.round(eye.x / step) * step, 0, Math.round(eye.z / step) * step);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir, 200);
+      sun.target.updateMatrixWorld();
+
+      // Echte Lichter an die nächsten Quellen hängen.
+      sinceSort += dt;
+      if (sinceSort > 0.2) {
+        sinceSort = 0;
+        order = sources
+          .map((source) => ({ source, d: Math.hypot(source.x - eye.x, source.z - eye.z) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, REAL_LIGHTS + 1);
+      }
+      // Die letzte der Reihe blendet aus, bevor eine andere ihren Platz nimmt: kein Springen.
+      const edge = order.length > REAL_LIGHTS ? order[REAL_LIGHTS].d : 90;
+      for (let i = 0; i < REAL_LIGHTS; i++) {
+        const light = real[i];
+        const entry = order[i];
+        if (!entry || lampStrength <= 0) {
+          light.intensity = 0;
+          continue;
+        }
+        const fade = Math.min(1, Math.max(0, (edge - entry.d) / Math.max(4, edge * 0.3)));
+        light.position.set(entry.source.x, entry.source.y, entry.source.z);
+        light.color.set(entry.source.color);
+        light.distance = entry.source.distance;
+        light.intensity = entry.source.intensity * lampStrength * fade;
+      }
+
+      if (rainLines.visible) {
+        // Tropfen fallen schräg, um die Kamera herum in einer Kiste, die sich wiederholt.
+        const fall = 15 * dt;
+        const drift = 2.2 * dt;
+        for (let i = 0; i < RAIN_DROPS; i++) {
+          let y = drops[i * 3 + 1] - fall;
+          let x = drops[i * 3] + drift;
+          if (y < 0) y += RAIN_HEIGHT;
+          if (x > RAIN_BOX / 2) x -= RAIN_BOX;
+          drops[i * 3] = x;
+          drops[i * 3 + 1] = y;
+          // Um die Kamera wickeln: Die Kiste wandert mit, die Tropfen bleiben an ihrem Ort.
+          const wx = eye.x + ((((x - eye.x) % RAIN_BOX) + RAIN_BOX * 1.5) % RAIN_BOX) - RAIN_BOX / 2;
+          const wz = eye.z + ((((drops[i * 3 + 2] - eye.z) % RAIN_BOX) + RAIN_BOX * 1.5) % RAIN_BOX) - RAIN_BOX / 2;
+          const wy = eye.y - 4 + y;
+          rainPositions[i * 6] = wx;
+          rainPositions[i * 6 + 1] = wy;
+          rainPositions[i * 6 + 2] = wz;
+          rainPositions[i * 6 + 3] = wx - 0.045;
+          rainPositions[i * 6 + 4] = wy + 0.34;
+          rainPositions[i * 6 + 5] = wz;
+        }
+        (rainGeometry.getAttribute('position') as Float32BufferAttribute).set(rainPositions);
+        rainGeometry.getAttribute('position').needsUpdate = true;
+      }
+    },
+    dispose() {
+      envTarget?.dispose();
+      pmrem.dispose();
+      discs.moon.dispose();
+      discs.sun.dispose();
+      scene.fog = null;
+      scene.environment = null;
+      scene.remove(group);
+    },
+  };
+  return atmosphere;
+}

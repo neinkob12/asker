@@ -1,0 +1,442 @@
+/* Stil-Labor des 3D-Spiels: Bild über die ganze Seite, Bedienung als dunkles Glas darüber. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #05070c;
+  color: #e9edf3;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+#lab {
+  position: fixed;
+  inset: 0;
+}
+
+.stage__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.lab-panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 264px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: rgba(12, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 1.35;
+  user-select: none;
+}
+
+.lab-panel h1 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.lab-panel p {
+  margin: 0 0 10px;
+  color: #9aa6b8;
+  font-size: 12px;
+}
+
+.lab-row {
+  margin-top: 10px;
+}
+
+.lab-row__label {
+  margin-bottom: 5px;
+  color: #9aa6b8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lab-row__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.lab-button {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #dfe5ee;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lab-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lab-button.is-active {
+  border-color: #ffb45e;
+  background: rgba(255, 180, 94, 0.2);
+  color: #ffd9a8;
+}
+
+.lab-stats {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(12, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #c6d0de;
+  font:
+    12px / 1.5 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.lab-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #c6d0de;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lab-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #05070c;
+  color: #9aa6b8;
+  font-size: 14px;
+}
+
+/* Versteckt gewinnt immer, auch gegen Klassen mit eigenem display. */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: das hidden-Attribut muss jede Klasse überstimmen */
+  display: none !important;
+}
+
+/* Namensschilder über den Figuren (Ansicht „Figuren“). */
+.lab-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(10, 14, 24, 0.78);
+  color: #f2f5fa;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lab-tag--code {
+  border-bottom: 2px solid #f0b050;
+}
+
+.lab-tag--pack {
+  border-bottom: 2px solid #5ab0f0;
+}
+
+/* Anzeige in Ego-Sicht (ego/hud.ts): ruhiges Glas wie im Spiel-Handy, Farben nach Bedeutung. */
+.hud {
+  --hud-glass: rgba(14, 18, 26, 0.55);
+  --hud-line: rgba(255, 255, 255, 0.1);
+  --hud-text: #eef2f8;
+  --hud-dim: #9aa6b8;
+  --hud-money: #30d158;
+  --hud-dirty: #d891ff;
+  --hud-warn: #ff9f0a;
+  --hud-danger: #ff7b73;
+  --hud-place: #6ab2ff;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--hud-text);
+  font-family: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-glass {
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  border-radius: 12px;
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.hud__top {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.hud-clock {
+  padding: 6px 18px 7px;
+  text-align: center;
+}
+
+.hud-clock__time {
+  display: block;
+  font:
+    700 30px / 1 "Barlow Condensed",
+    "Arial Narrow",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.hud-clock__sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--hud-dim);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-appointment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hud-appointment__icon {
+  box-sizing: border-box;
+  width: 11px;
+  height: 17px;
+  border: 2px solid var(--hud-place);
+  border-radius: 3px;
+}
+
+.hud-appointment__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.hud-appointment__who {
+  font-weight: 700;
+}
+
+.hud-appointment__where {
+  color: var(--hud-dim);
+  font-size: 12px;
+}
+
+.hud-appointment__when {
+  margin-left: 6px;
+  color: var(--hud-place);
+  font-weight: 600;
+}
+
+.hud__money {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-money {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 12px;
+  white-space: nowrap;
+}
+
+.hud-money__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hud-money);
+}
+
+.hud-money--dirty .hud-money__dot {
+  background: var(--hud-dirty);
+}
+
+.hud-money__label {
+  min-width: 48px;
+  color: var(--hud-dim);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.hud-money__value {
+  margin-left: auto;
+  color: var(--hud-money);
+  font:
+    700 18px / 1 "Barlow Condensed",
+    "Arial Narrow",
+    system-ui,
+    sans-serif;
+}
+
+.hud-money--dirty .hud-money__value {
+  color: var(--hud-dirty);
+}
+
+.hud-where {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  min-width: 188px;
+  padding: 8px 14px 10px;
+  white-space: nowrap;
+}
+
+.hud-where__place {
+  font:
+    700 18px / 1.1 "Barlow Condensed",
+    "Arial Narrow",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.hud-where__district {
+  color: var(--hud-dim);
+  font-size: 12px;
+}
+
+.hud-heat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.hud-heat__label {
+  color: var(--hud-dim);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.hud-heat__steps {
+  display: flex;
+  gap: 3px;
+}
+
+.hud-heat__step {
+  width: 9px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hud-heat__step.is-lit {
+  background: #ffd27a;
+}
+
+.hud-heat__step.is-lit[data-level="3"],
+.hud-heat__step.is-lit[data-level="4"] {
+  background: var(--hud-warn);
+}
+
+.hud-heat__step.is-lit[data-level="5"] {
+  background: var(--hud-danger);
+}
+
+.hud-cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border: 0 solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition:
+    width 0.16s ease,
+    height 0.16s ease,
+    margin 0.16s ease,
+    border-width 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.hud-cross.is-active {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-width: 2px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.hud-prompt {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px 6px 7px;
+  font-size: 14px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.hud-prompt__key {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0d1118;
+  font: 700 13px / 1 inherit;
+}
+
+.hud-prompt__target {
+  font-weight: 700;
+}

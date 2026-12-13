@@ -305,6 +305,15 @@ fünf Kollegen-Sessions (A Jagd, B Kontrolle und Papiere, C Kampf und Tresor, D 
 Bewerbung), jede mit eigenen Ordnern, Notizen in `49/<teil>.md`, Schwierigkeit als Simulation im Test. Das Büro erlaubt
 höchstens fünf Nachrichten pro Stunde zwischen Sessions: Befunde für alle stehen deshalb im Plan.
 
+### Neues Spiel: Köln Tycoon 3D in Ego-Sicht (Fragerunde vom 12.12.2026)
+
+[Auftrag 53](53-3d-stil-labor.md): Der Spieler will das Spiel als 3D-Spiel in Ego-Sicht (selbst herumlaufen, Abchecks
+machen, die Leute sehen), Low Poly, für den PC im Browser. Fragerunde mit 30 Fragen als Pop-ups; alle Entscheidungen
+stehen in [`docs/3d/konzept.md`](../3d/konzept.md): eigenes Spiel im selben Repo mit der Welt des 2D-Spiels, Start am
+Chlodwigplatz aus echten Grundrissen, „Nachtschicht in Low Poly“ mit Pixel-Texturen, Gaming-PC. Vor der Umsetzung wird
+das Design an einem Stil-Labor geklärt (eigener Einstieg `3d/index.html`, Code unter `src/game3d/`; gebaut in zwei
+Runden: Welt und Figuren, dann Bewegung, Gesichter bei Nacht, Hände und Anzeige). Das 2D-Spiel bleibt unberührt.
+
 ## Mergen
 
 - Ein PR wird gemergt, sobald er fertig und die CI grün ist. Die Reihenfolge in Phase 1 ist egal.
