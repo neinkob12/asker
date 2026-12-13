@@ -85,6 +85,22 @@ Wunsch des Spielers vom 12.12.2026 (sinngemäß):
 | 29 | Zielrechner | Gaming-PC |
 | 30 | Nächster Schritt | Stil-Labor bauen |
 
+## Fragerunde vom 13.12.2026 (Optik der Ego-Sicht)
+
+Auftrag: Figuren viel echter, nicht eckig, Gefühle, die stimmen, viel mehr Details und Leben. Erst Chlodwigplatz und
+Südstadt, bis es richtig gut aussieht.
+
+| Nr. | Frage | Antwort |
+| --- | --- | --- |
+| 31 | Wie entstehen die Figuren | Weich aus dem Code (runde Körper, Look-System, Gang und Gesten bleiben) |
+| 32 | Pixel-Look | Alles glatt und detailreich (auch die Welt) |
+| 33 | Gefühle im Gesicht | Bewegliches Gesicht: Brauen, Lider, Mundwinkel, Kiefer und Augen, Stimmungen gleiten, der Körper spielt mit |
+| 34 | Leben auf der Straße | Leute unterwegs, Szenen und Grüppchen, Verkehr und KVB, Details in der Straße (alle vier) |
+| 35 | Leistung | Detail zuerst, 60 fps (rund 3 Mio. Dreiecke, 600 Draw Calls, ferne Figuren einfacher) |
+
+Damit sind Frage 21 („stilisierte Menschen“) und 26 („Pixel-Texturen“) neu beantwortet. Umsetzung der Figuren:
+`src/game3d/README.md`, Abschnitt "Figuren" (`people/soft/`).
+
 ## Was aus dem 2D-Spiel kommt
 
 | Baustein | Wo | Nutzen in 3D |

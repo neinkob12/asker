@@ -69,7 +69,33 @@ in der Szene ist X = x, Y nach oben, Z = −y.
 
 ## Figuren
 
-- **Aus dem Code** (`people/figure.ts`, `paint.ts`, `paintFace.ts`, `paintKit.ts`, `details.ts`, `parts.ts`, `rig.ts`,
+- **Weiche Figuren** (`people/soft/`, seit 13.12.2026 die Figur hinter `createFigure`): runde Körper aus dem Code statt
+  Quadern, weiter aus dem Look-System, mit demselben Skelett, Gang, Gesten und Würfelströmen wie vorher.
+  - **Netz** (`soft/mesh.ts`, `SoftMesh`): Röhren aus Ringen (`loft`, Ringe mit Superellipse und Auswölbung), Ellipsoide,
+    runde Quader und Röhren entlang eines Pfades (`tube`, parallel mitgeführte Achsen). Jeder Punkt trägt Farbe,
+    Knochengewichte (weich an Schulter, Ellbogen, Hüfte, Knie, Hals) und `surface` (Rauheit, Nachtlicht). Gerechnet wird
+    in Pixeln zu 1/64 m, `geometry()` macht Meter daraus.
+  - **Körper** (`soft/body.ts`): Rumpf aus einem Profil mit Brust, Bauch und Po, Hals, Arme mit Ärmelsaum und Bündchen,
+    Hände mit vier gekrümmten Fingern und Daumen, Beine mit Hosensaum, Schuhe. Oberteile färben den Rumpf (offene Jacke,
+    Anzug mit V, Tanktop, Steppnähte der Daunenjacke, Streifen der Trainingsjacke).
+  - **Kopf und Gesicht** (`soft/head.ts`): Kopf als Gitter über (θ, φ), vorn dichter, mit Nase, Wangen, Kinn,
+    Augenhöhlen und einem Mundspalt; Mundhöhle, Zähne (Goldzahn, Grill), Augäpfel mit Iris und Pupille, Lider als Schalen.
+    Acht Morph-Ziele (`MORPHS`: Mundwinkel links/rechts hoch, runter, Lippen pressen, spitzen, Brauen innen/außen hoch,
+    Brauen runter) und Knochen für Kiefer, Augen und Lider (`soft/rig.ts`, `FACE_BONES`).
+  - **Haut** (`soft/paintHead.ts`, Malbrett `soft/raster.ts`): eine Textur von 512 × 256 Pixeln je Kopf mit Schattierung,
+    Röte, Falten nach Alter, Bartschatten, Brauen aus Härchen, Lippen, Narben, Veilchen, Tattoos und Haaransatz.
+  - **Mimik** (`soft/expression.ts`): Stimmungen (`MOOD_SHAPES`) gleiten weich ineinander, dazu Blinzeln, kleine
+    Blicksprünge (ängstlich unruhiger), Reden mit Kiefer und Lippen und die Grundzüge aus dem Look (`lookFace`). Der Körper
+    spielt mit (`MOOD_POSTURE`, `Motion.setPosture`: traurig sinkt, wütend macht breit, ängstlich zieht die Arme an).
+  - **Haar, Mützen, Zubehör** (`soft/wear.ts`): Frisuren als Schalen über dem Kopf (Fade, Cornrows, Dreads, Zopf …),
+    Kopfbedeckungen, Brille, Ohrringe, Bart, Maske, Zigarette, Kragen, Kapuze, Reißverschluss, Krawatte, Ketten, Rucksack,
+    Bauchtasche, Kopfhörer, Schal, Tüte, Uhr, Dienstkleidung **ohne Waffen**.
+  - **Zwei Stufen** (`FAR_DISTANCE` 13 m, `FAR_LEVEL`): nah im Mittel rund 29.000 Dreiecke, fern rund 8.300 (weniger
+    Teilungen, jeder zweite Ring, keine Zähne); die ferne Stufe wird erst gebaut, wenn die Figur weit weg ist, und tauscht
+    nur die Geometrie. Zwei Draw Calls je Figur (Körper, Kopf mit Morphs). Tests in `soft/soft.test.ts`.
+- **Quader-Figur** (alt, `createBlockFigure`, Daten `buildFigureData`): bleibt als Vergleich und für die bestehenden
+  Tests der Bausteine darunter.
+- **Aus dem Code, Quader** (`people/figure.ts`, `paint.ts`, `paintFace.ts`, `paintKit.ts`, `details.ts`, `parts.ts`, `rig.ts`,
   `motion.ts`, `sheet.ts`): kantiger Mensch aus Quadern, ein Netz mit dreizehn Knochen (mit Füßen), eigener Pixel-Bogen
   von 256 × 256 Pixeln bei 64 Pixeln pro Meter, gemalt aus dem Look-System (`lookFor`/`personLook`: Hautton, Gesicht,
   Frisur, Bart, Brille, Mütze, Oberteil, Kette, Narbe …). **Entschieden (12.12.2026): So sind die Figuren im Spiel**, das
