@@ -402,10 +402,10 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       const cosL = Math.cos(cycle - 0.2);
       const cosR = -cosL;
       const idleArm = breath * 0.01;
-      const elbowLeft = 0.2 + 0.55 * Math.max(0, -cosL) * g * pace;
-      const elbowRight = 0.2 + 0.55 * Math.max(0, -cosR) * g * pace;
-      euler('armL', [armAmp * cosL + idleArm, 0, 0.05 + posture.armsOut], pose, w);
-      euler('armR', [armAmp * cosR - idleArm, 0, -0.05 - posture.armsOut], pose, w);
+      const elbowLeft = 0.34 + 0.55 * Math.max(0, -cosL) * g * pace;
+      const elbowRight = 0.38 + 0.55 * Math.max(0, -cosR) * g * pace;
+      euler('armL', [armAmp * cosL + idleArm + 0.07, 0, 0.09 + posture.armsOut], pose, w);
+      euler('armR', [armAmp * cosR - idleArm + 0.05, 0, -0.09 - posture.armsOut], pose, w);
       euler('elbowL', [-elbowLeft - (1 - g) * 0.03 * breath - posture.elbows, 0, 0], pose, w);
       euler('elbowR', [-elbowRight - posture.elbows, 0, 0], pose, w);
       euler('spine', spineBase, pose, w);
