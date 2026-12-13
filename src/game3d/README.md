@@ -205,6 +205,47 @@ Figuren kommen nur über `createFigure` aus `people/` (Looks aus `personLook` mi
 aus dem Code (`models.ts`, Farbe je Ecke, gleiche Teile instanziert). Sparen: Figuren über 40 m rechnen nur jedes dritte
 Bild, über 90 m sind sie aus; Passanten leben im Umkreis von 95 m, Fahrzeuge von 170 m, neue kommen außer Sicht am Rand.
 
+## Häuser aus Blender
+
+Die Fassaden bleiben aus Kacheln des Atlas gelegt, dazu kommt eine **Bauteil-Bibliothek aus Blender**:
+`tools/build-facade-parts.py` (Python-Paket `bpy`, Python 3.13) baut 75 Teile und 13 Profile, schreibt
+`world/data/facade-parts.json` (rund 440 KB: Millimeter als ganze Zahlen, Normalen und Farben als Indizes in Tabellen,
+Dreiecksindizes je Material) und `tools/facade-parts.blend` (alle Teile nebeneinander zum Weiterbauen). Alles ist fest
+gebaut, neu erzeugen ergibt dieselben Teile.
+
+- **Teile** (`world/facadeParts.ts`, `PartSink.add`): Fenster je Stil in zwei Varianten mit Rahmen, Flügeln und Sprossen,
+  Stuck-Faschen mit Verdachung, Schlussstein und Konsolen, Werkstein-Stürze, Fensterbänke, Fensterläden, Rollladenkästen,
+  französische Balkone, Kellerfenster mit Gitter, Gründerzeit-Türen mit Portal und Stufen, Haustüren, Tore, Balkone aus
+  Gusseisen und Beton, Erker, Schaufenster-Rahmen, Markisen-Arme, Ausleger, Eckquader, Gauben (Mansarde und Ziegeldach),
+  Dachfenster, Schornsteine, Fallrohr-Teile, Klimageräte, Schüsseln, Blumenkästen, Lampen, Klingeltafeln.
+- **Profile** (`PartSink.sweep`): Hauptgesims, Stockwerksgesims, Sockel, Attika-Abdeckung, Windbrett, Ortgang, First,
+  Dachrinne; sie werden mit Gehrung entlang der Hauskanten gezogen.
+- **Material-Klassen** (`stone`, `wood`, `accent`, `metal`, `glass`, `tile`, `roofing`, `plant`): Jedes Teil hat Farbe je
+  Ecke; der Browser tönt je Haus ein (Stein und Stuck mit der Zierfarbe des Hauses, Holz mit der Rahmenfarbe, Türen
+  mit der Türfarbe, Firstziegel mit der Dachfarbe). Metall und Glas laufen im Material `props`, damit jede Kachel einen
+  Draw Call weniger braucht.
+- **Dächer** (`world/roofs.ts`, reine Rechnung mit Test): Satteldach und Walmdach über dem kleinsten Rechteck um den
+  Grundriss (First parallel zur langen Seite, Neigung 34 Grad, Überstand nur, wo kein Nachbar steht, Walm nur an freien
+  Enden), Mansarde mit echten Gauben, abgestumpftes Dach für Grundrisse, die kein Rechteck sind. Brandwände sind eigene
+  Kacheln (`firewall:0..3` in `textures/tiles.ts`: Flecken, Risse, abgeplatzter Putz, Umriss eines Nachbarhauses).
+  Häuser ohne Höhe in den Daten haben je Haus leicht andere Geschosshöhen, so stehen die Traufen einer Zeile versetzt.
+
+**Stufen** (`world/buildings.ts`, `update(Kamera)` aus `kiez.update`; neu gerechnet wird nach 3 m Weg oder alle 30
+Bilder, mit Spielraum an den Grenzen): Die Häuser sind in Kacheln von 160 m und 80 m geordnet. Stufe 3 (weit, ab
+rund 220 m): Wandflächen und Dach. Stufe 2 (fern, ab rund 70 m): glatte Wände mit den gemalten Fenstern. Stufe 1 (mittel):
+Nischen mit einfachen Bänken, Türen, Tore, Schaufenster-Rahmen, Balkone, Erker, Gesimse, Dachränder, Schornsteine. Stufe 0
+(nah, etwa 20 m) ist eine Auflage in Kacheln von 40 m aus Bauteilen: Fenster mit Faschen, Läden, Gauben, Eckquader,
+Klingeln, Lampen, Rohrschellen. Fehlende Kacheln entstehen beim ersten Bedarf, alle Häuser einmal in Stufe 2 beim Laden
+(so entstehen Läden und Türen wie zuvor). Bauteile und Entscheidungen fallen mit festen Würfen (`hash01`, `keyedRandom`) auf
+jeder Stufe gleich; die Würfelfolge der alten Fassaden bleibt unverändert.
+
+**Messwerte** (Bilder ohne Grafikkarte, Tag, trocken, Leben an; Draw Calls / Tausend Dreiecke, vorher → nachher):
+Platz 467 / 2516 → 466 / 1882, Büdchen 419 / 2434 → 419 / 1806, Ubierring 390 / 2369 → 392 / 1786, Kreisel 541 / 3002 →
+533 / 2284, Seitenstraße 336 / 1903 → 335 / 1717, Überblick 513 / 3031 → 470 / 1408. Die Häuser kosten also trotz der
+Bauteile weniger Dreiecke als vorher (die fernen Stufen sparen mehr, als die Nähe kostet) bei gleich vielen Draw Calls.
+Spielraum zum Feinstellen: `DETAIL_CUT` (Abstand der Auflage, 20 m; 30 m kostet in der Seitenstraße rund 300 Tausend
+Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.mjs`, `lodStats()` am `BuildingsResult`.
+
 ## Messwerte
 
 Alles zusammen (glatte Welt, weiche Figuren, Leben auf der Straße) rechnet auf Augenhöhe rund 400 bis 460 Draw Calls und 2,5 bis 2,9 Millionen Dreiecke (gezählt wird alles, was
