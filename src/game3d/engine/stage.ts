@@ -1,4 +1,5 @@
-// Bühne des 3D-Spiels: Renderer, Kamera, Nachbearbeitung (Bloom für Neon und Fenster) und die Bildschleife.
+// Bühne des 3D-Spiels: Renderer, Kamera, Nachbearbeitung (Bloom für Neon und Fenster, zum Schluss eine leichte
+// Farbkorrektur mit Vignette und feinem Korn) und die Bildschleife.
 // Für den PC im Browser gebaut: WebGL 2, Schatten, Kantenglättung. Zählt Bilder pro Sekunde, Draw Calls und Dreiecke
 // mit, damit das Budget aus docs/3d/konzept.md prüfbar bleibt.
 
@@ -16,6 +17,7 @@ import {
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 export interface StageStats {
@@ -58,6 +60,48 @@ export interface StageOptions {
   antialias?: boolean;
 }
 
+/**
+ * Farbkorrektur nach dem Tonemapping (im fertigen sRGB-Bild): etwas mehr Kontrast in den Mitten, Schatten leicht
+ * kühl, Lichter leicht warm (Nachtschicht: Bernstein gegen Blau), eine weiche Vignette und sehr feines Korn, das
+ * Farbstufen im dunklen Himmel und im Nebel bricht.
+ */
+const GRADE_SHADER = {
+  name: 'GradeShader',
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float time;
+    varying vec2 vUv;
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+    }
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 c = texel.rgb;
+      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // Sanfte S-Kurve um die Mitte.
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+      // Teiltönung: Schatten Richtung Blaugrün, Lichter Richtung Bernstein.
+      vec3 shadowTint = vec3(-0.012, 0.004, 0.02);
+      vec3 lightTint = vec3(0.02, 0.008, -0.02);
+      c += shadowTint * (1.0 - smoothstep(0.0, 0.45, luma)) + lightTint * smoothstep(0.45, 1.0, luma);
+      // Vignette.
+      vec2 d = vUv - 0.5;
+      c *= 1.0 - smoothstep(0.35, 0.95, length(d * vec2(1.25, 1.0))) * 0.32;
+      // Korn: ein halber Farbschritt, gegen Stufen im Dunkeln.
+      c += (hash(vUv * 1024.0 + fract(time) * 17.0) - 0.5) * (1.6 / 255.0);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), texel.a);
+    }
+  `,
+};
+
 export function createStage(container: HTMLElement, options: StageOptions = {}): Stage {
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -81,6 +125,8 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.5, 0.8);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GRADE_SHADER);
+  composer.addPass(grade);
   const overlayCameras: PerspectiveCamera[] = [];
 
   const resize = () => {
@@ -113,6 +159,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   const draw = (dt: number) => {
     time += dt;
     for (const callback of callbacks) callback(dt, time);
+    grade.uniforms.time.value = time;
     renderer.info.reset();
     const before = performance.now();
     composer.render(dt);

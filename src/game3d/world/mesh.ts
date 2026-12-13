@@ -14,8 +14,19 @@ export class MeshBuilder {
   readonly uvs: number[] = [];
   readonly colors: number[] = [];
   readonly indices: number[] = [];
+  /** Lichtfarbe der Fenster je Ecke (r, g, b, Flackern), nur mit withTint. */
+  readonly tints: number[] = [];
+  private tint: [number, number, number, number] = [1, 1, 1, 0];
 
-  constructor(readonly withColors = false) {}
+  constructor(
+    readonly withColors = false,
+    readonly withTint = false,
+  ) {}
+
+  /** Lichtfarbe für die folgenden Ecken (Fenster nachts warm, kühl oder flackernd); ohne Angabe wieder neutral. */
+  setTint(r = 1, g = 1, b = 1, flicker = 0): void {
+    this.tint = [r, g, b, flicker];
+  }
 
   get vertexCount(): number {
     return this.positions.length / 3;
@@ -30,6 +41,7 @@ export class MeshBuilder {
     this.positions.push(x, h, -y);
     this.normals.push(nx, nh, -ny);
     this.uvs.push(u, v);
+    if (this.withTint) this.tints.push(...this.tint);
     if (this.withColors) {
       // Farben stehen in sRGB, die Grafikkarte rechnet linear.
       this.colors.push(
@@ -256,6 +268,7 @@ export class MeshBuilder {
     geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
     geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
     if (this.withColors) geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    if (this.withTint) geometry.setAttribute('glowTint', new Float32BufferAttribute(this.tints, 4));
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();
@@ -276,13 +289,14 @@ export class ChunkedBuilder {
   constructor(
     private readonly size = 110,
     private readonly withColors = false,
+    private readonly withTint = false,
   ) {}
 
   at(x: number, y: number): MeshBuilder {
     const key = `${Math.floor(x / this.size)}:${Math.floor(y / this.size)}`;
     let builder = this.chunks.get(key);
     if (!builder) {
-      builder = new MeshBuilder(this.withColors);
+      builder = new MeshBuilder(this.withColors, this.withTint);
       this.chunks.set(key, builder);
     }
     return builder;

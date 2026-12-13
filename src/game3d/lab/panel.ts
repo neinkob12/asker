@@ -1,4 +1,4 @@
-// Bedienung des Stil-Labors: ein kleines Feld mit Schaltern für Tageszeit, Regen, Pixelgröße und Blickpunkt, dazu
+// Bedienung des Stil-Labors: ein kleines Feld mit Schaltern für Tageszeit, Regen, Texturqualität und Blickpunkt, dazu
 // Zähler (Bilder pro Sekunde, Draw Calls, Dreiecke). Schlichtes DOM, ohne Framework: Das Labor soll für sich stehen.
 
 export interface PanelChoice<T extends string | number | boolean> {

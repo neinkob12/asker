@@ -1,9 +1,9 @@
 // Stil-Labor des 3D-Spiels (Auftrag 53): eine Ecke am Chlodwigplatz zum Ansehen und Durchlaufen. Hier wird das Design
-// festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Pixelgröße der Texturen, Art der Figuren.
+// festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Texturqualität, Art der Figuren.
 //
 // Adresse: /3d/ (Entwicklung: npm run dev, dann http://localhost:5173/3d/). Parameter für Bilder:
 //   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|vielfalt|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1|auto
-//   &pixel=16|32  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
+//   &textur=mittel|hoch (Texturqualität, Standard hoch)  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
 //   &seite=1 (Nahaufnahme von der Seite)  &gehen=1 (die Reihe geht auf der Stelle)  &solo=1 (nur die Figur im Fokus)  &abstand=  &hoehe=
 //   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)  &blick=0 (die Figuren sehen den Spieler nicht an)
 //   &haende=handy|uebergabe|faeuste (Ego-Hände sofort in dieser Haltung; im Spiel: Tab Handy, G Übergabe, F Fäuste)
@@ -23,6 +23,7 @@ import { createStage } from '../engine/stage';
 import { createLife } from '../life';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
+import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
 import { buildKiez } from '../world/kiez';
@@ -60,7 +61,7 @@ function start(): void {
     /** Regen: 'auto' folgt dem Wetterplan (nur manchmal), '1' dauernd, '0' nie. */
     rainMode: (['0', '1'].includes(params.get('regen') ?? '') ? params.get('regen') : 'auto') as '0' | '1' | 'auto',
     rain: params.get('regen') === '1',
-    density: params.get('pixel') === '32' ? 32 : 16,
+    quality: (params.get('textur') === 'mittel' ? 'medium' : 'high') as TextureQuality,
     view: VIEWS.find((view) => view.id === params.get('ansicht'))?.id ?? VIEWS[0].id,
     gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
     hands: HANDS_PARAM[params.get('haende') ?? ''] ?? ('none' as HandState),
@@ -94,7 +95,7 @@ function start(): void {
   );
   const handsLayer = stage.addOverlay(hands.scene, hands.camera);
   hands.warm(stage.renderer);
-  const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { density: state.density, shops: LAB_SHOPS });
+  const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { quality: state.quality, shops: LAB_SHOPS });
   const player = createPlayer(
     stage.camera,
     stage.renderer.domElement,
@@ -170,15 +171,15 @@ function start(): void {
         },
       },
       {
-        label: 'Pixel pro Meter',
+        label: 'Texturqualität',
         choices: [
-          { value: 16, label: '16 (grob)' },
-          { value: 32, label: '32 (fein)' },
+          { value: 'medium', label: 'Mittel (32 px/m)' },
+          { value: 'high', label: 'Hoch (64 px/m)' },
         ],
-        get: () => state.density,
-        set: (value: number) => {
-          state.density = value;
-          kiez.setDensity(value);
+        get: () => state.quality,
+        set: (value: TextureQuality) => {
+          state.quality = value;
+          kiez.setQuality(value);
         },
       },
       {
@@ -374,7 +375,7 @@ function start(): void {
         Object.assign(state, next);
         // Wer den Regen von Hand setzt, schaltet den Wetterplan ab.
         if (next.rain !== undefined) state.rainMode = next.rain ? '1' : '0';
-        if (next.density !== undefined) kiez.setDensity(state.density);
+        if (next.quality !== undefined) kiez.setQuality(state.quality);
         applyMood();
         if (next.view !== undefined) applyView();
         panel.refresh();

@@ -455,6 +455,13 @@ Schedule 1 nur dunkler (Kölner Street, Regen, Abend, Gasse; nicht pixeliger), *
 **Regen nur manchmal** (`world/weather.ts`, Labor `&regen=auto|0|1`, Standard auto). Noch offen: kantig oder leicht
 abgeschrägt und die Pixelgröße (Vorschläge mit Bildern in `docs/3d/konzept.md`, "Ergebnis des Stil-Labors", "Offene
 Punkte" 9); Hände und Anzeige zeigt das Labor seit der zweiten Runde.
+Fünfte Runde (13.12.2026, Fragerunde in `docs/3d/konzept.md`): **kein Pixel-Look mehr**, Welt glatt und detailreich
+(Texturen in Metern mit Normalen und Rauheit, zurückgesetzte Fenster, Straßenmöbel, Bäume, Autos, Farbkorrektur in
+`engine/stage.ts`, Labor `&textur=mittel|hoch`). **Weiche Figuren** hinter `createFigure` (`people/soft/`: runde Körper,
+Kopf mit Morph-Zielen, Kiefer-, Augen- und Lid-Knochen, gemalte Haut, Mimik mit weichen Stimmungen und Haltung,
+ferne Stufe ab 10 m ohne Schatten, `FAR_DISTANCE`); die Quader-Figur bleibt als `createBlockFigure`. **Leben auf der Straße**
+(`life/`, `createLife`: Passanten mit Wegsuche, Szenen, Verkehr mit Ampeln und Kreisel, Stadtbahn ohne Logo, Tauben;
+Labor `&leben=0`, `&zeitpunkt=`). Budget 600 Draw Calls und 3 Mio. Dreiecke.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze

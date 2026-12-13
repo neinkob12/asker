@@ -177,8 +177,11 @@ function skinMap(raster: Raster): DataTexture {
 
 // ------------------------------------------------------------------------------------------------------ Figur
 
+/** Zuletzt gesehene Hauptkamera (für Schattenbilder, die vor dem Hauptbild gezeichnet werden). */
+const viewer = new Vector3(0, 1.7, 0);
+
 /** Ab diesem Abstand (Meter) zeichnet die Figur ihre ferne Stufe. */
-export const FAR_DISTANCE = 13;
+export const FAR_DISTANCE = 10;
 /** Teilungen der fernen Stufe gegenüber der nahen. */
 export const FAR_LEVEL = 0.45;
 
@@ -232,14 +235,11 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
   }
   root.scale.setScalar(shape.scale);
 
-  // Stufe nach Abstand zur Kamera (mit Spielraum, damit nichts flackert). Schattenkameras zählen nicht.
-  const camAt = new Vector3();
+  // Stufe nach Abstand zur Kamera (mit Spielraum, damit nichts flackert).
   const selfAt = new Vector3();
-  bodyMesh.onBeforeRender = (_renderer, _scene, camera) => {
-    if (!(camera as { isPerspectiveCamera?: boolean }).isPerspectiveCamera) return;
-    camAt.setFromMatrixPosition(camera.matrixWorld);
+  const applyLevel = (): void => {
     selfAt.setFromMatrixPosition(root.matrixWorld);
-    const d = camAt.distanceTo(selfAt);
+    const d = viewer.distanceTo(selfAt);
     const wantFar = isFar ? d > FAR_DISTANCE - 2 : d > FAR_DISTANCE;
     if (wantFar === isFar) return;
     if (wantFar && !far) {
@@ -250,6 +250,15 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
     const set = isFar && far ? far : near;
     bodyMesh.geometry = set.body;
     headMesh.geometry = set.head;
+    // Ferne Figuren werfen keinen Schatten (das Schattenbild zeichnete jede Figur ein zweites Mal).
+    bodyMesh.castShadow = !isFar;
+    headMesh.castShadow = !isFar;
+  };
+  // Die Hauptkamera merkt sich jede gezeichnete Figur; entschieden wird in `update` (auch für Figuren außerhalb des
+  // Bildes, die das Schattenbild sonst in voller Stufe zeichnen würde).
+  bodyMesh.onBeforeRender = (_renderer, _scene, camera) => {
+    if ((camera as { isPerspectiveCamera?: boolean }).isPerspectiveCamera)
+      viewer.setFromMatrixPosition(camera.matrixWorld);
   };
 
   const motion = createMotion(rig, data.rng, { stoop: shape.stoop });
@@ -306,6 +315,7 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
     height: (115 / FIGURE_DENSITY) * shape.scale,
     update(dt: number, speed: number): void {
       const step = Math.min(dt, 0.1);
+      applyLevel();
       updateLook(step);
       motion.update(dt, speed);
       phone.object.visible = motion.shown.kind === 'phone' && motion.shown.weight > 0.35;
