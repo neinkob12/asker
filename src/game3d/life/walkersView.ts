@@ -19,11 +19,18 @@ import {
 } from 'three';
 import { keyedRandom } from '../../core';
 import type { Figure } from '../people/types';
+import {
+  createVehicleMaterial,
+  createVehicleMesh,
+  setVehiclePaint,
+  vehicleGeometry,
+  vehicleMeshChanged,
+} from '../world/vehicles';
 import type { Cast, CastGroup, FigureClock } from './cast';
 import type { Walker, WalkerKind } from './crowd';
 import { figureYaw } from './geom';
 import type { GlowPoints } from './glow';
-import { dogModel, strollerModel, umbrellaModel } from './models';
+import { dogModel, umbrellaModel } from './models';
 
 /** Welche Figuren ein Passant braucht: Gruppe und Ersatzgruppen; Pärchen brauchen zwei. */
 const CASTING: Readonly<Record<WalkerKind, { group: CastGroup; fallback: CastGroup[]; night?: CastGroup }>> = {
@@ -81,21 +88,24 @@ export function createWalkersView(
   const dogHead = new InstancedMesh(dog.head, coatMaterial, MAX_DOGS);
   const dogTail = new InstancedMesh(dog.tail, coatMaterial, MAX_DOGS);
   const dogLegs = new InstancedMesh(dog.leg, coatMaterial, MAX_DOGS * 4);
-  const stroller = strollerModel();
-  const fabricMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  const frameMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.4 });
-  const strollerFabric = new InstancedMesh(stroller.fabric, fabricMaterial, MAX_STROLLERS);
-  const strollerFrame = new InstancedMesh(stroller.frame, frameMaterial, MAX_STROLLERS);
+  // Kinderwagen aus Blender (nur die nahe Stufe: sie sind immer in Spielernähe), Stoff in Farbe je Wagen.
+  const strollerGeometry = vehicleGeometry('stroller', 'near');
+  const strollerMaterial = createVehicleMaterial();
+  const strollers3d = createVehicleMesh(strollerGeometry, strollerMaterial, MAX_STROLLERS);
   const umbrellaGeometry = umbrellaModel();
   const umbrellaMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: DoubleSide });
   const umbrellas = new InstancedMesh(umbrellaGeometry, umbrellaMaterial, MAX_UMBRELLAS);
-  const instanced = [dogBody, dogHead, dogTail, dogLegs, strollerFabric, strollerFrame, umbrellas];
+  const instanced = [dogBody, dogHead, dogTail, dogLegs, umbrellas];
   for (const mesh of instanced) {
     mesh.count = 0;
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
   }
+  strollers3d.count = 0;
+  strollers3d.castShadow = true;
+  strollers3d.frustumCulled = false;
+  group.add(strollers3d);
   // Leinen: eine Linie je Hund.
   const leashPositions = new Float32Array(MAX_DOGS * 6);
   const leashGeometry = new BufferGeometry();
@@ -310,10 +320,8 @@ export function createWalkersView(
           pos.set(sx, groundAt(sx, sy), -sy);
           scale.setScalar(1);
           matrix.compose(pos, quat, scale);
-          strollerFabric.setMatrixAt(i, matrix);
-          strollerFrame.setMatrixAt(i, matrix);
-          color.set(d.stroller);
-          strollerFabric.setColorAt(i, color);
+          strollers3d.setMatrixAt(i, matrix);
+          setVehiclePaint(strollers3d, i, d.stroller);
         }
         // Schirm bei Regen (nicht beim Joggen und nicht mit Kinderwagen oder Hund an der Hand).
         if (rain && d.umbrella >= 0 && w.kind !== 'jogger' && w.kind !== 'stroller') {
@@ -340,8 +348,8 @@ export function createWalkersView(
       dogHead.count = dogs;
       dogTail.count = dogs;
       dogLegs.count = dogs * 4;
-      strollerFabric.count = strollers;
-      strollerFrame.count = strollers;
+      strollers3d.count = strollers;
+      vehicleMeshChanged(strollers3d);
       umbrellas.count = umbrellaCount;
       for (const mesh of instanced) {
         mesh.instanceMatrix.needsUpdate = true;
@@ -357,19 +365,11 @@ export function createWalkersView(
         group.remove(mesh);
         mesh.dispose();
       }
-      group.remove(leashes);
-      for (const g of [
-        dog.body,
-        dog.head,
-        dog.tail,
-        dog.leg,
-        stroller.fabric,
-        stroller.frame,
-        umbrellaGeometry,
-        leashGeometry,
-      ])
+      group.remove(strollers3d, leashes);
+      strollers3d.dispose();
+      for (const g of [dog.body, dog.head, dog.tail, dog.leg, strollerGeometry, umbrellaGeometry, leashGeometry])
         g.dispose();
-      for (const m of [coatMaterial, fabricMaterial, frameMaterial, umbrellaMaterial, leashMaterial]) m.dispose();
+      for (const m of [coatMaterial, strollerMaterial, umbrellaMaterial, leashMaterial]) m.dispose();
     },
   };
 }

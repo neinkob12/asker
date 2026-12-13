@@ -11,15 +11,26 @@ import {
   type Group,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
+  Quaternion,
+  Vector3,
 } from 'three';
 import type { SegmentGrid } from '../world/geo';
 import type { KiezData } from '../world/types';
+import {
+  createVehicleMaterial,
+  createVehicleMesh,
+  NEAR_DISTANCE,
+  type VehicleMesh,
+  vehicleGeometry,
+  vehicleMeshChanged,
+} from '../world/vehicles';
 import { Polyline } from './geom';
-import { merge, part, TRAM_GAP, TRAM_SECTION, tramSectionModel, tube } from './models';
+import { merge, part, TRAM_GAP, TRAM_SECTION, tube } from './models';
 import { type TramPlan, tramAt, tramPlan } from './tramPlan';
 
 export interface TramStopSpot {
@@ -45,6 +56,10 @@ export interface TramView {
   dispose(): void;
 }
 
+const UP = new Vector3(0, 1, 0);
+const UNIT = new Vector3(1, 1, 1);
+const matrix = new Matrix4();
+const position = new Vector3();
 const TRAIN = TRAM_SECTION * 2 + TRAM_GAP;
 const PLATFORM_FROM = 1.45;
 const PLATFORM_TO = 3.25;
@@ -54,7 +69,7 @@ interface Train {
   plan: TramPlan;
   /** Verzögerung durch den Spieler im Gleis (Sekunden). */
   delay: number;
-  sections: { body: Mesh; windows: Mesh; lamps: Mesh }[];
+  sections: { near: VehicleMesh; far: VehicleMesh }[];
   lastDeparture: number;
   wasDwelling: boolean;
 }
@@ -71,36 +86,30 @@ export function createTramView(
   const rails = data.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line));
   const lines = rails.filter((poly) => poly.length > 200).slice(0, 2);
   const disposables: { dispose(): void }[] = [];
-  const bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.2 });
-  const windowMaterial = new MeshStandardMaterial({
-    color: 0x1b232c,
-    roughness: 0.12,
-    metalness: 0.4,
-    emissive: 0xffeccc,
-    emissiveIntensity: 0,
-  });
-  const lampMaterial = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  disposables.push(bodyMaterial, windowMaterial, lampMaterial);
-
-  const front = tramSectionModel(true, 'head');
-  const back = tramSectionModel(true, 'tail');
-  disposables.push(front.body, front.windows, front.lamps, back.body, back.windows, back.lamps);
+  const material = createVehicleMaterial({ lights: true });
+  disposables.push(material);
+  // Je Wagenteil (Kopf vorn, Kopf hinten) zwei Stufen; die ferne wird ab NEAR_DISTANCE gezeigt.
+  const geometries = (['tram_head', 'tram_tail'] as const).map((name) => ({
+    near: vehicleGeometry(name, 'near'),
+    far: vehicleGeometry(name, 'far'),
+  }));
+  for (const g of geometries) disposables.push(g.near, g.far);
 
   const trains: Train[] = lines.map((line, i) => {
     const stopAt = Math.min(line.length - 5, line.project(options.stop.x, options.stop.y).s + TRAIN / 2);
     const plan = tramPlan(line.length, stopAt, { period: 160, offset: i * 78, dwell: 22, train: TRAIN });
-    const sections = [front, back].map((model) => {
-      const body = new Mesh(model.body, bodyMaterial);
-      const windows = new Mesh(model.windows, windowMaterial);
-      const lamps = new Mesh(model.lamps, lampMaterial);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      for (const mesh of [body, windows, lamps]) {
-        mesh.matrixAutoUpdate = true;
+    const sections = geometries.map((model) => {
+      const make = (geometry: BufferGeometry) => {
+        const mesh = createVehicleMesh(geometry, material, 1);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
         mesh.visible = false;
+        mesh.count = 1;
         group.add(mesh);
-      }
-      return { body, windows, lamps };
+        return mesh;
+      };
+      return { near: make(model.near), far: make(model.far) };
     });
     return { line, plan, delay: 0, sections, lastDeparture: -1e3, wasDwelling: false };
   });
@@ -286,11 +295,10 @@ export function createTramView(
       return train ? train.lastDeparture : 1e3;
     },
     setNight(night) {
-      windowMaterial.emissiveIntensity = 0.85 * night;
-      lampMaterial.color.setScalar(0.6 + night * 1.6);
+      material.setNight(night);
       glowMaterial.color.setScalar(0.6 + night * 1.4);
     },
-    update(dt, time, player) {
+    update(dt, time, player, camera) {
       activeCount = 0;
       for (const train of trains) {
         let state = tramAt(train.plan, time - train.delay);
@@ -311,9 +319,8 @@ export function createTramView(
         train.wasDwelling = state.dwelling;
         if (!state.active) {
           for (const section of train.sections) {
-            section.body.visible = false;
-            section.windows.visible = false;
-            section.lamps.visible = false;
+            section.near.visible = false;
+            section.far.visible = false;
           }
           continue;
         }
@@ -331,10 +338,17 @@ export function createTramView(
           const g = options.groundAt(cx, cy);
           // Nur Teile ganz auf der Strecke (am Ende gestaucht sähe man sie sonst als Stummel).
           const visible = backS >= 0 && frontS <= train.line.length;
-          for (const mesh of [section.body, section.windows, section.lamps]) {
-            mesh.position.set(cx, g, -cy);
-            mesh.rotation.set(0, yaw, 0);
-            mesh.visible = visible;
+          const close = Math.hypot(cx - camera.position.x, -cy - camera.position.z) < NEAR_DISTANCE + TRAM_SECTION / 2;
+          const rotation = new Quaternion().setFromAxisAngle(UP, yaw);
+          matrix.compose(position.set(cx, g, -cy), rotation, UNIT);
+          for (const [mesh, show] of [
+            [section.near, close],
+            [section.far, !close],
+          ] as const) {
+            mesh.setMatrixAt(0, matrix);
+            mesh.instanceMatrix.needsUpdate = true;
+            vehicleMeshChanged(mesh);
+            mesh.visible = visible && show;
           }
         });
       }
@@ -342,7 +356,7 @@ export function createTramView(
     dispose() {
       for (const train of trains) {
         for (const section of train.sections) {
-          group.remove(section.body, section.windows, section.lamps);
+          group.remove(section.near, section.far);
         }
       }
       for (const d of disposables) d.dispose();
