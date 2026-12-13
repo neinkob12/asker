@@ -26,6 +26,7 @@ import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
+import { GALLERY_PER_ROW, GALLERY_SPACING, galleryIds } from '../world/gallery';
 import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
 import { GALLERY_GROUPS } from './gallery';
@@ -276,6 +277,7 @@ function start(): void {
       : createLife(stage.scene, kiez, {
           keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
         });
+  const ids = galleryIds(window.location.search);
   const moment = params.get('zeitpunkt');
   const showLabels = () =>
     people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
@@ -285,7 +287,24 @@ function start(): void {
     showLabels();
     // ?fokus=<n>: ganz nah an die n-te Figur der Reihe (für Nahaufnahmen von Gesichtern).
     const focus = params.get('fokus');
-    if (focus !== null) {
+    const gallery = kiez.props.gallery;
+    if (gallery) {
+      // ?moebel=alle|<kennungen>: Möbelgalerie. fokus=<n>: n-tes Möbel, abstand/hoehe wie bei den Figuren.
+      const distance = Number(params.get('abstand') ?? 9);
+      const height = Number(params.get('hoehe') ?? 1);
+      const rise = Number(params.get('oben') ?? 1.6);
+      const first = focus === null ? null : Number(focus);
+      const cols = GALLERY_PER_ROW;
+      const gx =
+        first === null
+          ? gallery.x
+          : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * GALLERY_SPACING;
+      const gy =
+        first === null
+          ? gallery.y
+          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * GALLERY_SPACING;
+      player.lookFrom([gx, gy - distance, rise], [gx, gy, height], true);
+    } else if (focus !== null) {
       const y = figureY(Number(focus));
       const distance = Number(params.get('abstand') ?? 1.9);
       const height = Number(params.get('hoehe') ?? 1.5);

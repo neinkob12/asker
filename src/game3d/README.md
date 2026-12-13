@@ -243,6 +243,34 @@ Messung (Labor, Tag, ohne Regen, Draw Calls / Tausend Dreiecke), vorher gegen na
 Bädchen 419 / 2434 gegen 396 / 2309, Ring 390 / 2369 gegen 361 / 2178, Kreisel 541 / 3039 gegen 516 / 2972 (Nacht Kreisel
 483 / 2848). Die Fahrzeuge kosten also weniger als die Quader-Modelle vorher. Test: `world/vehicles.test.ts`.
 
+## Straßenmöbel aus Blender
+
+Alle Möbel und Kleinteile der Straße sind echte Modelle aus Blender (Fasen, Schrauben, Rippen, Griffe, Scharniere,
+Räder): Mülltonne, Papierkorb, Altglascontainer, Fahrräder (zwei Rahmen und ein Wrack), E-Roller, Poller, Litfaßsäule,
+Bistro-Tische und -Stühle, Schirm, Bank, Fahrradbügel, Wartehäuschen, Haltestellenschild, Verkehrsschilder, Ampel,
+Kistenstapel, Zeitungsständer, Aufsteller, Kübel, Peitschenmast und Laterne, dazu Hydrant, Briefkasten (gelb, ohne
+Zeichen), Abfallstation, Absperrgitter, Bauzaun, Leitkegel, Fahrkartenautomat, Paketstation (grau), Verteilerkasten,
+Gullydeckel und Straßenablauf.
+
+- **Skript:** `tools/build-furniture.py` (Bibliothek `furniture_geo.py`, Modelle in `furniture_models*.py`), gestartet
+  im Ordner `tools` mit dem Python-Paket `bpy`: `python build-furniture.py [Namen]`. Es schreibt
+  `world/data/furniture.json` (ca. 0,8 MB) und `tools/furniture.blend` (Objekte je Modell und Stufe).
+- **Format:** je Modell vier Detailstufen; je Stufe Teile nach Material (Metall, Lack, Glas, Holz, Kunststoff, Gummi,
+  Licht, Stoff, Stein, Druck). Positionen in Millimetern, weiche Normalen aus Blender (`mesh.corner_normals`),
+  Palettenfarbe je Ecke, bei bedruckten Flächen UVs; ein zlib-Block je Teil. `t: 1` heißt tönbar (Lack der Tonne, Stoff des
+  Schirms), `slot` ist der Platz im Druck-Atlas (`ad`, `face`, `crate`, `papers` füllt das Exemplar über `prints`).
+- **Laufzeit:** `world/furniture.ts` (`FurnitureLayer.add(id, x, y, h, heading, { tint, rotX, scale, prints })`)
+  entpackt einmal und verschmilzt je Kachel, Stufe und Material zu einem Netz. Stufe 0 nah, ab 25 m ohne Kleinteile,
+  ab 60 m grobe Form, ab 120 m Silhouette (nur hohe Dinge), ab 260 m nichts. Ab Stufe 1 fallen Metall und Glas ins feste
+  Material, ab Stufe 2 alles (weniger Zeichenaufrufe); für Stufe 2 und 3 gibt es zusätzlich Kacheln von 80 und 160 m,
+  die ihre feinen Kacheln ersetzen, sobald sie ganz in der Ferne liegen. Neu sortiert wird nur alle 0,5 s oder nach 3 m.
+  Orte und Würfe bleiben in `street.ts`, `props.ts` (Lampen mit Licht und Hof) und `decals.ts` (Gully, Ablauf).
+- **Ansehen:** Labor mit `?moebel=alle` oder `?moebel=bin240,bench` (dazu `dreh`, `abstand`, `hoehe`, `oben`).
+- **Messwerte** (Tag, ohne Leben, Zeichenaufrufe / Dreiecke, vorher → nachher): Platz 373 / 2204k → 402 / 2223k,
+  Büdchen 341 / 2125k → 363 / 2140k, Ring 322 / 2201k → 348 / 2150k, Kreisel 399 / 2561k → 396 / 2368k,
+  Gasse 270 / 1729k → 302 / 1724k; Platz nachts 421 / 2602k. Die Möbel kosten höchstens etwa 30 Zeichenaufrufe.
+- **Grenzen:** Rauheit und Glanz gibt es nur je Sammler (fest, Lack, Metall, Glas, Licht, Druck), nicht je Material.
+
 ## Lizenzen
 
 Overture Maps Foundation (Gebäude, Straßen, Grün) unter ODbL 1.0, © OpenStreetMap-Mitwirkende; Esri Community Maps

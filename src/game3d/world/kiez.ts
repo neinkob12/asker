@@ -134,7 +134,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     update(dt, camera) {
       clock += dt;
       materials.update(clock);
-      props.update(clock);
+      props.update(clock, camera);
       atmosphere.update(dt, camera);
     },
     stats: {

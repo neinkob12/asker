@@ -5,20 +5,15 @@
 import {
   AdditiveBlending,
   BufferGeometry,
+  type Camera,
   CanvasTexture,
-  CircleGeometry,
-  CylinderGeometry,
   Float32BufferAttribute,
   Group,
-  LatheGeometry,
   LinearFilter,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
-  QuadraticBezierCurve3,
   ShaderMaterial,
-  TubeGeometry,
-  Vector2,
   Vector3,
 } from 'three';
 import { keyedRandom } from '../../core';
@@ -27,12 +22,14 @@ import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
 import { buildCars } from './cars';
 import { buildDecals } from './decals';
+import { FurnitureLayer, type FurnitureView } from './furniture';
+import { buildGallery } from './gallery';
 import { type AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
 import { CURB } from './ground';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
-import { limb, Occupancy, type PropContext, place, postCollider, type Template, TemplateBuilder } from './placement';
+import { materialOf, Occupancy, type PropContext, postCollider } from './placement';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
 import type { KiezArea, KiezBuilding, KiezData, KiezRoad } from './types';
@@ -60,7 +57,11 @@ export interface PropsResult {
   /** Lichtschein am Boden und Höfe um die Laternen: 0 am Tag, 1 in der Nacht. fog = Dichte des Dunstes. */
   setNight(strength: number, fogDensity: number, wetness: number): void;
   /** Wind in den Bäumen. */
-  update(time: number): void;
+  update(time: number, camera?: Camera): void;
+  /** Straßenmöbel: Zählung nach Modell, gezeichnete Stufen (für Messungen und Tests). */
+  furniture: { view: FurnitureView; count: number };
+  /** Platz für die Möbelgalerie des Labors (`?moebel=…`), sonst null. */
+  gallery: { x: number; y: number } | null;
   dispose(): void;
 }
 
@@ -95,90 +96,6 @@ function poolTexture(): CanvasTexture {
   texture.minFilter = LinearFilter;
   texture.generateMipmaps = false;
   return texture;
-}
-
-/** Peitschenmast an Hauptstraßen: schlanker Mast, Bogen zur Fahrbahn (+X), flache Leuchte mit Glas nach unten. */
-function mastLamp(): Template {
-  const t = new TemplateBuilder();
-  const color = 0x4a5056;
-  t.add('metal', new CylinderGeometry(0.17, 0.2, 0.7, 14, 1).translate(0, 0.35, 0), color, { crease: Math.PI / 4 });
-  t.add(
-    'metal',
-    new CylinderGeometry(0.065, 0.1, MAST_HEIGHT - 0.4, 14, 1).translate(0, (MAST_HEIGHT - 0.4) / 2, 0),
-    color,
-    {
-      crease: Math.PI / 3,
-    },
-  );
-  const curve = new QuadraticBezierCurve3(
-    new Vector3(0, MAST_HEIGHT - 0.45, 0),
-    new Vector3(0, MAST_HEIGHT + 0.25, 0),
-    new Vector3(ARM_REACH, MAST_HEIGHT + 0.1, 0),
-  );
-  t.add('metal', new TubeGeometry(curve, 12, 0.055, 8, false), color, { crease: Math.PI / 3 });
-  const head = new LatheGeometry(
-    [
-      new Vector2(0.001, 0.12),
-      new Vector2(0.16, 0.11),
-      new Vector2(0.3, 0.06),
-      new Vector2(0.34, 0),
-      new Vector2(0.3, -0.02),
-    ],
-    20,
-  );
-  head.scale(1.25, 1, 0.8);
-  head.translate(ARM_REACH + 0.1, MAST_HEIGHT + 0.04, 0);
-  t.add('metal', head, 0x3a3e44, { crease: Math.PI / 4 });
-  const glass = new CircleGeometry(0.3, 20);
-  glass.rotateX(Math.PI / 2);
-  glass.scale(1.25, 1, 0.8);
-  glass.translate(ARM_REACH + 0.1, MAST_HEIGHT + 0.02, 0);
-  t.add('glow', glass, 0xffe2b0);
-  return t.build();
-}
-
-/** Laterne in Wohnstraßen und auf Plätzen: Mast mit Laterne obendrauf (Glas leuchtet, Dach mit Spitze). */
-function lanternLamp(): Template {
-  const t = new TemplateBuilder();
-  const color = 0x27332e;
-  t.add('metal', new CylinderGeometry(0.11, 0.15, 0.9, 12, 1).translate(0, 0.45, 0), color, { crease: Math.PI / 4 });
-  t.add('metal', new CylinderGeometry(0.15, 0.15, 0.06, 12, 1).translate(0, 0.9, 0), color);
-  t.add(
-    'metal',
-    new CylinderGeometry(0.05, 0.07, LANTERN_HEIGHT - 1.0, 10, 1).translate(0, 0.9 + (LANTERN_HEIGHT - 1.0) / 2, 0),
-    color,
-    {
-      crease: Math.PI / 3,
-    },
-  );
-  const top = LANTERN_HEIGHT - 0.1;
-  t.add('metal', new CylinderGeometry(0.12, 0.08, 0.12, 12, 1).translate(0, top, 0), color);
-  // Glaskörper: sechseckig, oben breiter.
-  const glass = new CylinderGeometry(0.22, 0.15, 0.55, 6, 1, true);
-  glass.translate(0, top + 0.06 + 0.275, 0);
-  t.add('glow', glass, 0xffdca2);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    t.add(
-      'metal',
-      limb(
-        new Vector3(Math.cos(a) * 0.15, top + 0.06, Math.sin(a) * 0.15),
-        new Vector3(Math.cos(a) * 0.22, top + 0.62, Math.sin(a) * 0.22),
-        0.012,
-        0.012,
-        4,
-      ),
-      color,
-    );
-  }
-  const roof = new LatheGeometry(
-    [new Vector2(0.3, 0), new Vector2(0.2, 0.12), new Vector2(0.06, 0.26), new Vector2(0.001, 0.3)],
-    6,
-  );
-  roof.translate(0, top + 0.6, 0);
-  t.add('metal', roof, color, { crease: Math.PI / 5 });
-  t.add('metal', limb(new Vector3(0, top + 0.88, 0), new Vector3(0, top + 1.05, 0), 0.03, 0.004, 6), color);
-  return t.build();
 }
 
 export function buildProps(
@@ -225,6 +142,10 @@ export function buildProps(
     clearcoatRoughness: 0.12,
   });
   const CHUNK = 90;
+  const furniture = new FurnitureLayer(
+    (bucket) => materialOf(ctx, bucket),
+    (id) => prints.tile(id),
+  );
   const ctx: PropContext = {
     data,
     materials,
@@ -241,6 +162,7 @@ export function buildProps(
       glow: new PartBin(CHUNK),
       print: new PartBin(CHUNK),
     },
+    furniture,
     colliders: [],
     print: printMaterial,
     paint: paintMaterial,
@@ -266,8 +188,6 @@ export function buildProps(
   const halos: number[] = [];
 
   // ------------------------------------------------------------------------------------------ Laternen
-  const mast = mastLamp();
-  const lantern = lanternLamp();
   const lamps: number[] = [];
   const lampSpots: { x: number; y: number }[] = [];
   data.roads.forEach((road: KiezRoad, index) => {
@@ -297,13 +217,13 @@ export function buildProps(
           // Arm zeigt zur Fahrbahn.
           const ax = p.dy * tryside;
           const ay = -p.dx * tryside;
-          place(ctx, mast, x, y, ground, Math.atan2(ay, ax));
+          furniture.add('mast', x, y, ground, Math.atan2(ay, ax));
           lx = x + ax * (ARM_REACH + 0.1);
           ly = y + ay * (ARM_REACH + 0.1);
           lh = ground + MAST_HEIGHT - 0.05;
           halos.push(lx, lh - 0.1, -ly, 2.2);
         } else {
-          place(ctx, lantern, x, y, ground, rng() * Math.PI);
+          furniture.add('lantern', x, y, ground, rng() * Math.PI);
           halos.push(lx, lh, -ly, 1.6);
         }
         lights.push({
@@ -340,7 +260,7 @@ export function buildProps(
   for (const spot of plaza) {
     if (lampSpots.some((other) => Math.hypot(other.x - spot.x, other.y - spot.y) < 17)) continue;
     const lh = CURB + LANTERN_HEIGHT + 0.3;
-    place(ctx, lantern, spot.x, spot.y, CURB, keyedRandom(`plazalamp:${spot.x}:${spot.y}`)() * Math.PI);
+    furniture.add('lantern', spot.x, spot.y, CURB, keyedRandom(`plazalamp:${spot.x}:${spot.y}`)() * Math.PI);
     halos.push(spot.x, lh, -spot.y, 1.6);
     lights.push({ x: spot.x, y: lh - 0.3, z: -spot.y, color: LAMP_COLOR, intensity: 0.85, distance: 20 });
     pool(spot.x, spot.y, CURB + 0.03, 5.5, 5.5, 1, 0, LAMP_COLOR);
@@ -395,9 +315,12 @@ export function buildProps(
   const trees = buildTrees(ctx);
   group.add(...trees.meshes);
   const cars = buildCars(ctx);
-  const street = buildStreet(ctx, { doors, shops, lamps, prints });
+  const street = buildStreet(ctx, { doors, shops, lamps });
   const decals = buildDecals(ctx, decalAtlas, shops, data.trees);
   group.add(decals.mesh);
+  const gallery = buildGallery(ctx);
+  const furnitureView = furniture.build();
+  group.add(furnitureView.group);
 
   group.add(ctx.bins.solid.build('props-solid'));
   group.add(ctx.bins.paint.build('props-paint'));
@@ -533,12 +456,16 @@ export function buildProps(
       materials.glowProps.color.setScalar(0.35 + strength * 0.65);
       printMaterial.emissiveIntensity = strength * 0.9;
     },
-    update(time) {
+    furniture: { view: furnitureView, count: furniture.count },
+    gallery,
+    update(time, camera) {
       trees.update(time);
+      if (camera) furnitureView.update(camera, time);
     },
     dispose() {
       poolMap.dispose();
       trees.dispose();
+      furnitureView.dispose();
       prints.dispose();
       decalAtlas.dispose();
       printMaterial.dispose();
