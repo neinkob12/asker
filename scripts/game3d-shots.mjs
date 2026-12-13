@@ -174,6 +174,12 @@ const SHOTS = [
   { name: 'figuren-tag', ansicht: 'figuren', zeit: 'tag', regen: 0, pixel: 16 },
   { name: 'ueberblick-daemmerung', ansicht: 'ueberblick', zeit: 'daemmerung', regen: 0, pixel: 16 },
   { name: 'ueberblick-nacht', ansicht: 'ueberblick', zeit: 'nacht', regen: 0, pixel: 16 },
+  // Leben auf der Straße (life/): Passanten, Szenen, Verkehr, Stadtbahn, Tauben, zu einem festen Zeitpunkt angehalten.
+  { name: 'leben-platz-tag', ansicht: 'platz', zeit: 'tag', regen: 0, pixel: 16, zeitpunkt: 95 },
+  { name: 'leben-buedchen-nacht', ansicht: 'buedchen', zeit: 'nacht', regen: 0, pixel: 16, zeitpunkt: 60 },
+  { name: 'leben-ring-tag', ansicht: 'ring', zeit: 'tag', regen: 0, pixel: 16, zeitpunkt: 30 },
+  { name: 'leben-kreisel-daemmerung', ansicht: 'kreisel', zeit: 'daemmerung', regen: 0, pixel: 16, zeitpunkt: 70 },
+  { name: 'leben-platz-regen', ansicht: 'platz', zeit: 'nacht', regen: 1, pixel: 16, zeitpunkt: 40 },
 ];
 
 function option(name, fallback) {
@@ -231,13 +237,22 @@ try {
       'gruppe',
       'rueck',
       'stimmung',
+      'leben',
+      'zeitpunkt',
     ])
       if (shot[key] !== undefined) query.set(key, String(shot[key]));
+    // Leben auf der Straße: auf Bildern der Figuren aus (ruhiger Hintergrund), sonst an und zu einem festen Zeitpunkt.
+    const figureShot = shot.fokus !== undefined || ['vielfalt', 'gang', 'figuren'].includes(shot.ansicht);
+    if (shot.leben === undefined && figureShot) query.set('leben', '0');
+    else if (shot.zeitpunkt === undefined) query.set('zeitpunkt', '45');
     const started = Date.now();
     await page.goto(`${base}3d/?${query}`, { waitUntil: 'load', timeout: 120_000 });
     try {
       await page.waitForFunction(
-        (count) => (window.kiezLab?.lab.frames ?? 0) >= count && window.kiezLab.lab.peopleReady,
+        (count) =>
+          (window.kiezLab?.lab.frames ?? 0) >= count &&
+          window.kiezLab.lab.peopleReady &&
+          window.kiezLab.lab.lifeReady !== false,
         frames,
         {
           timeout: 240_000,
@@ -263,12 +278,18 @@ try {
           lab.hands.punch();
           lab.stage.renderOnce(0.14);
         }
-        return { calls: lab.stage.stats.calls, triangles: lab.stage.stats.triangles, ...lab.kiez.stats };
+        return {
+          calls: lab.stage.stats.calls,
+          triangles: lab.stage.stats.triangles,
+          ...lab.kiez.stats,
+          life: lab.life ? { ...lab.life.stats } : null,
+        };
       }, Boolean(shot.schlag));
       await page.screenshot({ path: `${out}/${shot.name}.png` });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       console.log(
-        `${shot.name}.png  (${seconds} s, ${stats.calls} Draw Calls, ${Math.round(stats.triangles / 1000)} Tsd. Dreiecke)`,
+        `${shot.name}.png  (${seconds} s, ${stats.calls} Draw Calls, ${Math.round(stats.triangles / 1000)} Tsd. Dreiecke` +
+          (stats.life ? `, ${stats.life.people} Leute, ${stats.life.vehicles + stats.life.trams} Fahrzeuge)` : ')'),
       );
     } catch (error) {
       failed++;

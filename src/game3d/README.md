@@ -24,8 +24,9 @@ Figuren), `&fokus=0..6` (Nahaufnahme einer Figur der Reihe) mit `&seite=1`, `&so
 (die Reihe geht auf der Stelle), `&geste=winken|handy|uebergabe|reden` (die Reihe zeigt eine Geste),
 `&haende=handy|uebergabe|faeuste` (Ego-Hände sofort in dieser Haltung), `&anzeige=0` (ohne Uhr, Geld, Ort und Fadenkreuz),
 `&hinweis=1` (Anzeige mit dem Hinweis „E Ansprechen“), `&gruppe=1..5` und `&rueck=1` (Ansicht „Vielfalt“: welche fünf
-Figuren, von hinten), `&blick=0` (die Figuren sehen den Spieler nicht an). In der Konsole: `window.kiezLab` (Bühne, Welt,
-Spieler, Hände, `set({ mood, rain, density, view })`).
+Figuren, von hinten), `&blick=0` (die Figuren sehen den Spieler nicht an), `&leben=0` (ohne Passanten, Verkehr, Bahn und
+Tauben), `&zeitpunkt=<Sekunden>` (das Leben so weit vorspulen und dann anhalten, für gleiche Bilder). In der Konsole:
+`window.kiezLab` (Bühne, Welt, Spieler, Hände, Leben, `set({ mood, rain, density, view })`).
 
 ## Aufbau
 
@@ -39,6 +40,7 @@ src/game3d/
   people/              Figuren: aus dem Code (Look-System, Knochen, Gang, Gesten, Gesicht, Zubehör, Requisiten) und aus einem freien Paket
   ego/                 Ego-Sicht: Hände mit Handy, Übergabe und Fäusten (Arm-Berechnung, Posen) und die ruhige Anzeige
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
+  life/                Leben auf der Straße: Passanten, Szenen, Verkehr, Stadtbahn, Tauben (Logik ohne three.js plus *View.ts)
   lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
 public/game3d/models/  freie Modelle mit Herkunft und Lizenz (LIZENZ.md)
 ```
@@ -123,9 +125,42 @@ in der Szene ist X = x, Y nach oben, Z = −y.
   Veedel und fünfstufige „Aufmerksamkeit“ (Heat); in der Mitte ein Punkt, der bei einem Ziel zum Ring wird und den Hinweis
   „E Ansprechen <Name>“ zeigt. Die Werte im Labor sind Platzhalter.
 
+## Leben auf der Straße
+
+`life/` belebt den Kiez: `createLife(scene, kiez, { key, places, keepClear })` gibt `update(dt, camera)`, `setMood(mood,
+rain)`, `stats`, `advance(sekunden)` und `dispose` zurück. Was wo los ist (Plätze, Haltestelle, Ampeln, Taubenplätze,
+Szenen), steht als Daten in `places.ts` (`CHLODWIGPLATZ_LIFE`). Die Rechnung ist reine Logik ohne three.js und DOM und
+getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`keyedRandom('life:…')`).
+
+- **Passanten** (`paths.ts`, `crowd.ts`): Wegnetz auf den Gehwegen (Linien neben den Fahrbahnen, Fußwege, Raster auf den
+  Plätzen, Überwege an Kreuzungen), nur wo man stehen kann (Block, kein Haus, nicht auf den Gleisen) und ohne Kante durch
+  eine Wand. Jeder hat ein Ziel 40 bis 150 m weit (ein gutes Drittel auf einem Platz) und läuft es mit A* ab: bummeln,
+  einkaufen mit Tüten, Hund Gassi führen, joggen, Kinderwagen schieben, aufs Handy schauen, Pärchen, ältere Leute. Man
+  hält sich rechts, weicht einander und dem Spieler aus (persönlicher Raum gut ein Meter) und bleibt ab und zu stehen.
+  Nachts weniger und andere Leute, bei Regen ein Teil mit Schirm.
+- **Szenen** (`scenes.ts`): Schlange am Büdchen, Raucher vor der Kneipe (Glut, nachts mit Licht), Grüppchen, die reden
+  (`talk`, Blick zueinander), ein Streit (`angry`/`scared`), ein Straßenmusiker mit Gitarre und Zuhörern, jemand, der beim
+  Telefonieren auf und ab geht, ein Pärchen vor dem Schaufenster, Wartende an der Haltestelle, die einsteigen.
+- **Verkehr** (`lanes.ts`, `traffic.ts`): Spuren aus `data.roads` mit Rechtsverkehr und Einbahnstraßen, Bögen über die
+  Kreuzungen, Ampeln an einigen Kreuzungen (zwei Gruppen, nicht im Kreisel). Autos, Taxis, Lieferwagen, Radfahrer und
+  E-Roller halten Abstand entlang der Spur, warten an einer Haltelinie, die nicht in fremde Spuren ragt, und fahren nur in
+  eine Kreuzung, wenn kein kreuzender oder einmündender Weg belegt ist (`junctionConflicts`); in den Kreisel fädelt nur ein,
+  wer ihn halb leer findet. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
+- **Stadtbahn** (`tramPlan.ts`, `tramView.ts`): zwei Züge aus je zwei Teilen in Rot-Weiß ohne Logo oder Schriftzug, auf den
+  Gleisen mit Fahrdraht und Masten, halten an der Haltestelle mit Bahnsteig, Wartehäuschen und Anzeige; Fahrplan als
+  Tabelle (anfahren, rollen, bremsen, 22 s halten). Steht der Spieler im Gleis, wartet der Zug.
+- **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
+  an einem anderen Platz.
+
+Figuren kommen nur über `createFigure` aus `people/` (Looks aus `personLook` mit eigenen Schlüsseln, Gruppen in
+`cast.ts`), eigene Modelle (Fahrzeuge, Bahn, Hund, Tauben, Kinderwagen, Rad, Schirm, Gitarre) sind weiche Low-Poly-Formen
+aus dem Code (`models.ts`, Farbe je Ecke, gleiche Teile instanziert). Sparen: Figuren über 40 m rechnen nur jedes dritte
+Bild, über 90 m sind sie aus; Passanten leben im Umkreis von 95 m, Fahrzeuge von 170 m, neue kommen außer Sicht am Rand.
+
 ## Messwerte
 
-Mit Figuren und Läden rechnet jede Ansicht etwa 150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke (Budget im
+Mit dem Leben auf der Straße (Standard) rechnen die Ansichten 304 bis 364 Draw Calls und 387 bis 455 Tausend Dreiecke
+bei 29 bis 56 Leuten und 12 bis 25 Fahrzeugen (nachts weniger). Ohne Leben (`&leben=0`) rechnet jede Ansicht etwa 150 bis 200 Draw Calls und 275 bis 342 Tausend Dreiecke (Budget im
 Konzept: 400 und 1,5 Millionen). Eine Figur aus dem Code kostet einen Draw Call und im Mittel 390 Dreiecke; die Ansicht
 „Vielfalt“ (fünf Figuren samt Welt) braucht 88 bis 101 Draw Calls und rund 260 Tausend Dreiecke. Die Hände sind aus
 einzelnen Quadern und kosten je nach Haltung 11 (Handy), 28 (Fäuste)

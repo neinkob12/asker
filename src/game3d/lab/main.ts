@@ -10,6 +10,7 @@
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
+//   &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -19,6 +20,7 @@ import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
+import { createLife } from '../life';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { MoodId } from '../world/atmosphere';
@@ -106,6 +108,7 @@ function start(): void {
     kiez.setMood(state.mood, state.rain);
     // Gesichter und Hände leuchten im Dunkeln etwas mit (Nacht ganz, Dämmerung halb, Tag nicht).
     people.setNightLift(NIGHT_LIFT[state.mood]);
+    life?.setMood(state.mood, state.rain);
     hands.setMood(state.mood, state.rain);
     hands.setNightLift(NIGHT_LIFT[state.mood]);
     const clock = LAB_TIMES[state.mood];
@@ -265,9 +268,17 @@ function start(): void {
     gallery: state.view === 'vielfalt' ? { group: state.group, back: state.back } : null,
   });
   people.setMood(state.face);
+  // Leben auf der Straße (life/): Passanten, Szenen, Verkehr, Stadtbahn, Tauben. Die Figurenreihe bleibt frei.
+  const life =
+    params.get('leben') === '0'
+      ? null
+      : createLife(stage.scene, kiez, {
+          keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
+        });
+  const moment = params.get('zeitpunkt');
   const showLabels = () =>
     people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
-  const lab = { frames: 0, peopleReady: false };
+  const lab = { frames: 0, peopleReady: false, lifeReady: life === null };
   people.ready.then(() => {
     lab.peopleReady = true;
     showLabels();
@@ -328,13 +339,22 @@ function start(): void {
     handsLayer.setEnabled(hands.visible);
     kiez.update(dt, stage.camera);
     people.update(dt, stage.camera);
+    if (life) {
+      life.update(dt, stage.camera);
+      // &zeitpunkt=: sobald alle Figuren stehen, vorspulen und anhalten (fester Zustand für Bilder).
+      if (!lab.lifeReady && life.ready) {
+        if (moment !== null) life.advance(Number(moment) || 0, stage.camera);
+        lab.lifeReady = true;
+      }
+    }
     sinceStats += dt;
     if (sinceStats > 0.5) {
       sinceStats = 0;
       const s = stage.stats;
       panel.setStats(
         `${s.fps.toFixed(0).padStart(3)} Bilder/s\n${String(s.calls).padStart(3)} Draw Calls\n${(s.triangles / 1000).toFixed(0).padStart(3)} Tsd. Dreiecke\n` +
-          `${kiez.stats.buildings} Häuser · ${kiez.stats.lamps} Laternen`,
+          `${kiez.stats.buildings} Häuser · ${kiez.stats.lamps} Laternen` +
+          (life ? `\n${life.stats.people} Leute · ${life.stats.vehicles + life.stats.trams} Fahrzeuge` : ''),
       );
     }
   });
@@ -348,6 +368,7 @@ function start(): void {
       kiez,
       player,
       hands,
+      life,
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);
