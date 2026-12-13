@@ -1447,6 +1447,9 @@ export function facadeTiles(): TileDef[] {
   for (const [id, color] of Object.entries(ROOF_COLORS)) {
     defs.push({ id: `roof:${id}`, w: ROOF_TILE_WIDTH, h: ROOF_TILE_HEIGHT, paint: roofPainter(color, id) });
   }
+  FIREWALL_COLORS.forEach((color, i) => {
+    defs.push({ id: `firewall:${i}`, w: FIREWALL_W, h: FIREWALL_H, paint: firewallPainter(color, i) });
+  });
   // Einfarbige Flächen für Bauteile ohne Muster (Laibungen, Gesimse, Brandwände, Markisen): ein kleines Feld je Farbe,
   // mit etwas Körnung, damit auch glatte Teile nicht wie Plastik wirken.
   const flat = (id: string, color: Color, glow?: Color, rough = 0.85) => {
@@ -1533,6 +1536,114 @@ function roofPainter(color: Color, id: string): Painter {
     // First oben und Regenrinne unten.
     box(t, 0, 0, w, 0.12, { color: shade(color, 0.6), bump: 0.7 });
     box(t, 0, h - 0.12, w, 0.12, { color: 0x6a7076, bump: 0.7, rough: 0.4 });
+  };
+}
+
+/**
+ * Brandwände: Putz oder Backstein ohne Fenster, mit Geschichte. Vier Farben, jede Kachel 4 × 12 m (Boden unten). Zu
+ * sehen sind Wasserstreifen unter Rinnen und Simsen, Risse, abgeplatzter Putz mit blankem Backstein, der Umriss
+ * eines abgerissenen Nachbarhauses (Dachschräge und Schornsteinruß), verblasste Werbung ohne Schrift und Flecken
+ * vom Efeu. Die Häuser legen sie nach der Höhe über dem Gehweg an (Streifen von 4 m Breite).
+ */
+export const FIREWALL_COLORS = [0xcfc4a8, 0xbfa57a, 0x9aa0a2, 0x8a5240] as const;
+export const FIREWALL_W = 4;
+export const FIREWALL_H = 12;
+
+function firewallPainter(color: Color, index: number): Painter {
+  return (t) => {
+    const rng = keyedRandom(`firewall:${index}`);
+    const { w, h } = t;
+    const brick = index === 3;
+    if (brick) {
+      const course = 0.1;
+      const stone = 0.3;
+      const joint = 0.014;
+      box(t, 0, 0, w, h, { color: mix(shade(color, 0.55), 0x8a8478, 0.45), bump: 0.36, rough: 0.95 });
+      for (let y = 0, row = 0; y < h; y += course, row++) {
+        for (let x = row % 2 === 0 ? 0 : -stone / 2; x < w; x += stone) {
+          const tone = 0.82 + rng() * 0.3;
+          box(t, x + joint / 2, y + joint / 2, stone - joint, course - joint, {
+            color: shade(rng() < 0.12 ? mix(color, 0x2a1a14, 0.35) : color, tone),
+            bump: 0.6 + rng() * 0.06,
+            rough: 0.8 + rng() * 0.1,
+            radius: 0.008,
+          });
+        }
+      }
+    } else {
+      box(t, 0, 0, w, h, { color, bump: 0.5, rough: 0.93 });
+      texture(t, 0, 0, w, h, { grain: 0.18, cloud: 0.3, bump: 0.42, scale: 0.4, seed: index * 7 });
+      // Abgeplatzter Putz: unregelmäßige Fenster in den Backstein darunter.
+      for (let i = 0; i < 3; i++) {
+        const px = rng() * (w - 1);
+        const py = rng() * (h - 2.5);
+        const pw = 0.5 + rng() * 0.9;
+        const ph = 0.4 + rng() * 0.9;
+        box(t, px, py, pw, ph, { color: mix(0x8a4a3a, color, 0.25), bump: 0.3, rough: 0.9 });
+        for (let by = py; by < py + ph; by += 0.1) {
+          for (let bx = px + ((by * 10) % 2 === 0 ? 0 : 0.15); bx < px + pw; bx += 0.3) {
+            box(t, bx + 0.01, by + 0.01, Math.min(0.28, px + pw - bx), 0.08, {
+              color: shade(mix(0x8a4a3a, 0xb8683f, rng() * 0.4), 0.8 + rng() * 0.3),
+              bump: 0.6,
+            });
+          }
+        }
+        // Putzkante um die Fehlstelle.
+        box(t, px - 0.03, py - 0.03, pw + 0.06, 0.03, { color: shade(color, 0.8), bump: 0.7 });
+        box(t, px - 0.03, py + ph, pw + 0.06, 0.03, { color: shade(color, 1.1), bump: 0.7 });
+      }
+    }
+    // Umriss eines abgerissenen Nachbarhauses: Dachschräge, Ruß vom Schornstein.
+    const ground = h;
+    const roofY = ground - 5.5 - rng() * 2.5;
+    t.color.save();
+    t.color.fillStyle = css(shade(color, 0.78), 0.28);
+    t.color.beginPath();
+    t.color.moveTo(0, roofY + 1.4);
+    t.color.lineTo(w * 0.5, roofY);
+    t.color.lineTo(w, roofY + 1.4);
+    t.color.lineTo(w, ground);
+    t.color.lineTo(0, ground);
+    t.color.closePath();
+    t.color.fill();
+    t.color.restore();
+    vshade(t.color, w * 0.55, roofY, 0.35, 2.6, 0x1c1a18, 0.28, 0);
+    // Verblasste Werbung: Rechteck mit Streifen, keine Schrift.
+    const ax = 0.6 + rng() * 1.2;
+    const ay = ground - 7 - rng() * 2;
+    const ad = [0xb8402a, 0x2a5a8a, 0xd8b030][index % 3];
+    box(t, ax, ay, 1.9, 1.3, { color: mix(color, ad, 0.4), bump: 0.52, rough: 0.9, alpha: 0.5 });
+    for (let k = 0; k < 4; k++)
+      box(t, ax + 0.15, ay + 0.15 + k * 0.28, 1.6 - k * 0.2, 0.12, { color: mix(color, 0xf2f2e8, 0.5), alpha: 0.35 });
+    // Wasserstreifen und Flecken.
+    for (let i = 0; i < 9; i++) {
+      const x = rng() * w;
+      vshade(
+        t.color,
+        x,
+        rng() * h * 0.8,
+        0.06 + rng() * 0.2,
+        h * (0.12 + rng() * 0.3),
+        0x1c1812,
+        0.14 + rng() * 0.16,
+        0,
+      );
+    }
+    for (let i = 0; i < 6; i++)
+      blob(
+        t.color,
+        rng() * w,
+        rng() * h,
+        0.4 + rng() * 0.9,
+        0.3 + rng() * 0.8,
+        rng() < 0.6 ? 0x3a3428 : 0xf0efe4,
+        0.08,
+      );
+    for (let i = 0; i < 4; i++) crack(t, rng, rng() * w, rng() * h * 0.8, 0.6 + rng() * 1.4, shade(color, 0.4));
+    // Efeu unten.
+    if (index % 2 === 0)
+      for (let i = 0; i < 14; i++) blob(t.color, rng() * w, ground - rng() * 2.2, 0.3, 0.25, 0x3a5a2a, 0.45);
+    vshade(t.color, 0, ground - 1.2, w, 1.2, 0x16140e, 0, 0.4);
   };
 }
 
