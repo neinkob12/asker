@@ -61,7 +61,7 @@ export function buildDecals(
         const x = p.x - p.dy * off * side;
         const y = p.y + p.dx * off * side;
         if (!inside(x, y) || ctx.blocks.find(x, y) >= 0) continue;
-        decal('gully', x, y, Math.atan2(p.dy, p.dx), 0.6, 0.4);
+        ctx.furniture.add('drain', x, y, ctx.groundAt(x, y), Math.atan2(p.dy, p.dx));
       }
       for (let s = 3 + rng() * 6; s < total - 3; s += 5 + rng() * 9) {
         if (rng() > 0.45) continue;
@@ -83,7 +83,7 @@ export function buildDecals(
       const x = p.x - p.dy * off;
       const y = p.y + p.dx * off;
       if (!inside(x, y) || ctx.blocks.find(x, y) >= 0) continue;
-      decal('manhole', x, y, rng() * Math.PI, 0.8, 0.8);
+      ctx.furniture.add('manhole', x, y, ctx.groundAt(x, y), rng() * Math.PI);
     }
     for (let s = 8 + rng() * 10; s < total - 8; s += 9 + rng() * 14) {
       if (rng() > 0.5) continue;

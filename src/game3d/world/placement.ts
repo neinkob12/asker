@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PrintTile } from '../textures/props';
+import type { FurnitureLayer } from './furniture';
 import type { AreaIndex, SegmentGrid } from './geo';
 import type { KiezMaterials } from './materials';
 import type { PartBin } from './parts';
@@ -80,6 +81,8 @@ export interface PropContext {
   roadGrid: SegmentGrid;
   occupied: Occupancy;
   bins: PropBins;
+  /** Straßenmöbel aus Blender (furniture.ts): je Kachel und Detailstufe verschmolzen, Stufe nach Abstand der Kamera. */
+  furniture: FurnitureLayer;
   /** Hindernisse für die Kollision [ax, ay, bx, by]. */
   colliders: number[][];
   /** Material der bedruckten Teile (Druck-Atlas). */

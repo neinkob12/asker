@@ -1,38 +1,18 @@
 // Straßenmöbel und Kleinkram, der eine Straße belebt: Mülltonnen an den Haustüren, Papierkörbe, Altglascontainer,
-// Fahrräder an Laternen und Bügeln, E-Roller (auch umgefallen), Poller, Litfaßsäulen, Außengastro mit Lichterketten,
-// Auslagen der Büdchen, Bänke, Wartehäuschen an den Gleisen, Verkehrsschilder und Ampelmasten (nur der Mast, die
-// Lichter schaltet später das Spiel). Alles glatte Grundformen, einmal als Vorlage gebaut und dann nur kopiert;
-// fest gewürfelt aus Schlüsseln (gleicher Kiez = gleiche Straße).
+// Fahrräder an Laternen und Bügeln, E-Roller (auch umgefallen), Poller, Litfaßsäulen, Außengastro mit Stühlen, Tischen
+// und Schirmen, Auslagen der Büdchen, Bänke, Wartehäuschen an den Gleisen, Verkehrsschilder und Ampelmasten (nur der
+// Mast, die Lichter schaltet später das Spiel), dazu Hydranten, Briefkästen, Verteilerkästen, Absperrungen einer
+// Baustelle, Paketstation, Gullydeckel. Die Modelle stammen aus Blender (`tools/build-furniture.py`, `furniture.ts`, in
+// Detailstufen nach Abstand); hier steht nur, WO etwas steht. Fest gewürfelt aus Schlüsseln (gleicher Kiez = gleiche
+// Straße).
 
-import {
-  type BufferGeometry,
-  CircleGeometry,
-  ConeGeometry,
-  CylinderGeometry,
-  LatheGeometry,
-  PlaneGeometry,
-  SphereGeometry,
-  TorusGeometry,
-  Vector2,
-  Vector3,
-} from 'three';
+import { SphereGeometry, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
-import type { PrintAtlas } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
+import type { FurnitureOptions } from './furniture';
 import { lineLength, pointAlong } from './geo';
 import { CURB } from './ground';
-import {
-  boxCollider,
-  limb,
-  onSidewalk,
-  type PropContext,
-  place,
-  postCollider,
-  printUv,
-  roundedBox,
-  type Template,
-  TemplateBuilder,
-} from './placement';
+import { boxCollider, limb, onSidewalk, type PropContext, postCollider } from './placement';
 
 /** Ein Ampelmast: Lage des Mastes und die Richtung, in die die Lichter zeigen (für das Spiel, das sie schaltet). */
 export interface SignalSpot {
@@ -51,437 +31,6 @@ export interface StreetResult {
 
 const MAJOR: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary']);
 const RESIDENTIAL: ReadonlySet<string> = new Set(['residential', 'living_street']);
-const TRIM = 0x1a1b1d;
-const POLE = 0x5c6066;
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number): BufferGeometry => {
-  const geometry = roundedBox(w, h, d, Math.min(w, h, d) * 0.18, 1, 1);
-  geometry.translate(x, y, z);
-  return geometry;
-};
-const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 12): BufferGeometry => {
-  const geometry = new CylinderGeometry(r1, r0, h, seg, 1);
-  geometry.translate(x, y + h / 2, z);
-  return geometry;
-};
-const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-
-// ------------------------------------------------------------------------------------------------ Vorlagen
-
-/** Mülltonne (240 Liter) auf zwei Rädern, Vorderseite +X. Lack = Farbe der Tonne. */
-function wheelieBin(): Template {
-  const t = new TemplateBuilder();
-  const body = roundedBox(0.72, 0.95, 0.58, 0.06, 1, 2);
-  // Nach unten schmaler.
-  const p = body.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const k = 0.92 + ((p.getY(i) + 0.475) / 0.95) * 0.08;
-    p.setX(i, p.getX(i) * k);
-    p.setZ(i, p.getZ(i) * k);
-  }
-  body.translate(0, 0.52, 0);
-  t.add('solid', body, undefined, { paint: true, crease: Math.PI / 4 });
-  t.add('solid', box(0.8, 0.06, 0.62, 0.02, 1.03, 0), undefined, { paint: true });
-  t.add('solid', box(0.06, 0.05, 0.5, -0.4, 0.98, 0), TRIM);
-  for (const side of [1, -1]) {
-    const wheel = new CylinderGeometry(0.1, 0.1, 0.05, 8, 1);
-    wheel.rotateX(Math.PI / 2);
-    wheel.translate(-0.34, 0.1, side * 0.27);
-    t.add('solid', wheel, TRIM);
-  }
-  return t.build();
-}
-
-/** Papierkorb an einem Pfosten. */
-function litterBin(): Template {
-  const t = new TemplateBuilder();
-  t.add('metal', cyl(0.035, 0.035, 1.0, 0, 0, -0.26, 8), POLE);
-  t.add('solid', cyl(0.22, 0.24, 0.62, 0, 0.3, 0, 16), 0x505458, { crease: Math.PI / 4 });
-  t.add('solid', cyl(0.245, 0.245, 0.05, 0, 0.88, 0, 16), 0xd2691e);
-  t.add('solid', cyl(0.2, 0.2, 0.01, 0, 0.93, 0, 16), 0x0c0c0c);
-  return t.build();
-}
-
-/** Altglascontainer, rund und hoch, mit Einwurf oben. Lack = Farbe (weiß, grün, braun). */
-function glassContainer(): Template {
-  const t = new TemplateBuilder();
-  const body = roundedBox(1.3, 1.55, 1.3, 0.3, 3);
-  body.translate(0, 0.9, 0);
-  t.add('solid', body, undefined, { paint: true, crease: Math.PI / 4 });
-  const neck = new CylinderGeometry(0.22, 0.32, 0.22, 16, 1);
-  neck.translate(0, 1.78, 0);
-  t.add('solid', neck, undefined, { paint: true, crease: Math.PI / 4 });
-  t.add('solid', cyl(0.14, 0.14, 0.02, 0, 1.885, 0, 16), 0x0a0a0a);
-  const hook = new TorusGeometry(0.1, 0.025, 6, 12);
-  hook.translate(0, 2.0, 0);
-  t.add('metal', hook, 0x8a8e94);
-  for (const [x, z] of [
-    [0.5, 0.5],
-    [-0.5, 0.5],
-    [0.5, -0.5],
-    [-0.5, -0.5],
-  ]) {
-    t.add('solid', cyl(0.05, 0.05, 0.14, x, 0, z, 6), TRIM);
-  }
-  return t.build();
-}
-
-/** Fahrrad, Vorderrad bei +X. Lack = Rahmenfarbe. */
-function bicycle(): Template {
-  const t = new TemplateBuilder();
-  const r = 0.34;
-  for (const x of [0.52, -0.52]) {
-    const tire = new TorusGeometry(r, 0.02, 5, 18);
-    tire.translate(x, r, 0);
-    t.add('solid', tire, 0x0e0e0e);
-    const rim = new TorusGeometry(r - 0.03, 0.008, 3, 16);
-    rim.translate(x, r, 0);
-    t.add('metal', rim, 0xb0b4b8);
-    t.add('metal', limb(v(x, r, -0.02), v(x, r, 0.02), 0.025, 0.025, 6, true), 0x808488);
-  }
-  const bb = v(0.02, 0.3, 0);
-  const seat = v(-0.16, 0.86, 0);
-  const head = v(0.42, 0.9, 0);
-  const tube = (a: Vector3, b: Vector3, rr = 0.016) =>
-    t.add('metal', limb(a, b, rr, rr, 6), undefined, { paint: true });
-  tube(bb, seat);
-  tube(bb, head);
-  tube(seat.clone().add(v(0.02, -0.06, 0)), head.clone().add(v(0, -0.06, 0)));
-  tube(bb, v(-0.52, r, 0.04), 0.012);
-  tube(bb, v(-0.52, r, -0.04), 0.012);
-  tube(seat, v(-0.52, r, 0.04), 0.011);
-  tube(seat, v(-0.52, r, -0.04), 0.011);
-  tube(head, v(0.52, r, 0), 0.016);
-  t.add('metal', limb(head, v(0.38, 1.02, 0), 0.014, 0.014, 6), 0x707478);
-  t.add('metal', limb(v(0.38, 1.02, -0.27), v(0.38, 1.02, 0.27), 0.012, 0.012, 6), 0x707478);
-  for (const side of [1, -1])
-    t.add('solid', limb(v(0.38, 1.02, side * 0.2), v(0.38, 1.02, side * 0.28), 0.02, 0.02, 6, true), TRIM);
-  t.add('metal', limb(seat, v(-0.18, 0.94, 0), 0.012, 0.012, 6), 0x707478);
-  const saddle = roundedBox(0.26, 0.05, 0.12, 0.02, 1);
-  saddle.translate(-0.19, 0.97, 0);
-  t.add('solid', saddle, 0x161616);
-  // Schutzblech hinten und Gepäckträger.
-  t.add('metal', limb(v(-0.3, 0.72, 0), v(-0.7, 0.66, 0), 0.03, 0.03, 4), 0x2a2a2a);
-  return t.build();
-}
-
-/** E-Roller, Vorderrad bei +X. Lack = Farbe des Verleihs (erfunden). */
-function scooter(): Template {
-  const t = new TemplateBuilder();
-  const deck = roundedBox(0.8, 0.07, 0.17, 0.03, 1);
-  deck.translate(0, 0.13, 0);
-  t.add('solid', deck, undefined, { paint: true });
-  for (const x of [0.42, -0.42]) {
-    const wheel = new CylinderGeometry(0.1, 0.1, 0.05, 14, 1);
-    wheel.rotateX(Math.PI / 2);
-    wheel.translate(x, 0.1, 0);
-    t.add('solid', wheel, 0x111111);
-  }
-  t.add('solid', limb(v(0.42, 0.12, 0), v(0.36, 1.08, 0), 0.025, 0.022, 8), undefined, { paint: true });
-  t.add('metal', limb(v(0.36, 1.08, -0.24), v(0.36, 1.08, 0.24), 0.014, 0.014, 6), 0x2a2a2a);
-  t.add('solid', box(0.1, 0.05, 0.1, 0.38, 1.0, 0), 0x202020);
-  t.add('solid', limb(v(-0.4, 0.2, 0), v(-0.48, 0.22, 0), 0.06, 0.06, 8), undefined, { paint: true });
-  return t.build();
-}
-
-/** Poller, schwarz mit hellem Ring. */
-function bollard(): Template {
-  const t = new TemplateBuilder();
-  t.add('solid', cyl(0.085, 0.08, 0.86, 0, 0, 0, 12), 0x2a2c2e, { crease: Math.PI / 4 });
-  const top = new SphereGeometry(0.08, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2);
-  top.translate(0, 0.86, 0);
-  t.add('solid', top, 0x2a2c2e, { crease: Math.PI / 3 });
-  t.add('solid', cyl(0.087, 0.087, 0.06, 0, 0.66, 0, 12), 0xd8d8d0);
-  return t.build();
-}
-
-/** Litfaßsäule: Sockel, rundum Plakate, Kuppel mit Spitze. */
-function advertisingColumn(prints: PrintAtlas): Template {
-  const t = new TemplateBuilder();
-  t.add('solid', cyl(0.78, 0.72, 0.3, 0, 0, 0, 24), 0x2a3a2a, { crease: Math.PI / 4 });
-  const side = new CylinderGeometry(0.68, 0.68, 2.4, 32, 1, true);
-  side.translate(0, 0.3 + 1.2, 0);
-  t.add('print', printUv(side, prints.tile('litfass')), 0xffffff, { crease: Math.PI / 3 });
-  t.add('solid', cyl(0.74, 0.74, 0.1, 0, 2.7, 0, 24), 0x2a3a2a, { crease: Math.PI / 4 });
-  const dome = new LatheGeometry(
-    [
-      new Vector2(0.001, 0.62),
-      new Vector2(0.2, 0.58),
-      new Vector2(0.45, 0.45),
-      new Vector2(0.66, 0.18),
-      new Vector2(0.74, 0),
-    ],
-    24,
-  );
-  dome.translate(0, 2.8, 0);
-  t.add('solid', dome, 0x2a3a2a, { crease: Math.PI / 3 });
-  t.add('metal', limb(v(0, 3.4, 0), v(0, 3.75, 0), 0.05, 0.005, 8), 0x7a6a3a);
-  return t.build();
-}
-
-/** Bistrotisch mit zwei Stühlen, Tisch in der Mitte, Stühle bei ±X. */
-function bistroSet(): Template {
-  const t = new TemplateBuilder();
-  t.add('solid', cyl(0.3, 0.3, 0.03, 0, 0.73, 0, 20), 0xd8d4cc, { crease: Math.PI / 4 });
-  t.add('metal', cyl(0.025, 0.025, 0.72, 0, 0.01, 0, 8), 0x3a3a3a);
-  t.add('metal', cyl(0.22, 0.22, 0.02, 0, 0, 0, 16), 0x3a3a3a);
-  for (const side of [1, -1]) {
-    const cx = side * 0.55;
-    t.add('solid', box(0.42, 0.04, 0.42, cx, 0.45, 0), 0x6a4a30);
-    for (const [lx, lz] of [
-      [0.18, 0.18],
-      [-0.18, 0.18],
-      [0.18, -0.18],
-      [-0.18, -0.18],
-    ]) {
-      t.add('metal', limb(v(cx + lx, 0, lz), v(cx + lx * 0.95, 0.44, lz * 0.95), 0.012, 0.012, 5), 0x2a2a2a);
-    }
-    // Lehne außen.
-    const bx = cx + side * 0.2;
-    t.add('metal', limb(v(bx, 0.45, 0.18), v(bx + side * 0.04, 0.86, 0.18), 0.012, 0.012, 5), 0x2a2a2a);
-    t.add('metal', limb(v(bx, 0.45, -0.18), v(bx + side * 0.04, 0.86, -0.18), 0.012, 0.012, 5), 0x2a2a2a);
-    t.add('solid', box(0.03, 0.2, 0.4, bx + side * 0.035, 0.74, 0), 0x6a4a30);
-  }
-  return t.build();
-}
-
-/** Sonnenschirm mit Fuß (Lack = Stoff). */
-function parasol(): Template {
-  const t = new TemplateBuilder();
-  t.add('solid', cyl(0.25, 0.25, 0.08, 0, 0, 0, 16), 0x3a3a3a);
-  t.add('metal', cyl(0.025, 0.025, 2.3, 0, 0.08, 0, 8), 0xd8d4cc);
-  const canopy = new ConeGeometry(1.25, 0.45, 8, 1, true);
-  canopy.translate(0, 2.25, 0);
-  t.add('solid', canopy, undefined, { paint: true });
-  const under = new ConeGeometry(1.24, 0.44, 8, 1, true);
-  under.rotateX(Math.PI);
-  under.translate(0, 2.25, 0);
-  // Unterseite: die Kegelfläche von innen, damit der Stoff von unten sichtbar bleibt.
-  const p = under.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setY(i, 2.25 * 2 - p.getY(i) - 0.005);
-  t.add('solid', under, undefined, { paint: true });
-  return t.build();
-}
-
-/** Bank mit Holzlatten auf Metallfüßen, Sitzfläche entlang X, Lehne bei -Z. */
-function bench(): Template {
-  const t = new TemplateBuilder();
-  for (let i = 0; i < 3; i++) t.add('solid', box(1.8, 0.035, 0.11, 0, 0.44, 0.1 - i * 0.13), 0x7a5634);
-  for (let i = 0; i < 2; i++) t.add('solid', box(1.8, 0.1, 0.03, 0, 0.62 + i * 0.16, -0.24 - i * 0.03), 0x7a5634);
-  for (const x of [0.75, -0.75]) {
-    t.add('metal', limb(v(x, 0, 0.16), v(x, 0.42, 0.12), 0.022, 0.022, 6), 0x2e3236);
-    t.add('metal', limb(v(x, 0, -0.18), v(x, 0.86, -0.28), 0.022, 0.022, 6), 0x2e3236);
-    t.add('metal', limb(v(x, 0.42, 0.16), v(x, 0.42, -0.22), 0.018, 0.018, 6), 0x2e3236);
-  }
-  return t.build();
-}
-
-/** Fahrradbügel (Bogen aus Rohr). */
-function bikeStand(): Template {
-  const t = new TemplateBuilder();
-  const arc = new TorusGeometry(0.4, 0.024, 6, 14, Math.PI);
-  arc.translate(0, 0.45, 0);
-  t.add('metal', arc, 0x8a8e94);
-  for (const x of [0.4, -0.4]) t.add('metal', cyl(0.024, 0.024, 0.45, x, 0, 0, 6), 0x8a8e94);
-  return t.build();
-}
-
-/** Wartehäuschen der Stadtbahn: Rückwand und Seiten aus Glas, Dach, Werbevitrine, Bank. Vorderseite +Z. */
-function tramShelter(prints: PrintAtlas, ad: number): Template {
-  const t = new TemplateBuilder();
-  const w = 4.2;
-  const d = 1.5;
-  const h = 2.4;
-  for (const x of [w / 2, -w / 2, w / 2 - 1.3]) {
-    t.add('metal', cyl(0.04, 0.04, h, x, 0, -d / 2, 8), 0x6a7076);
-    if (x !== w / 2 - 1.3) t.add('metal', cyl(0.04, 0.04, h, x, 0, d / 2 - 0.2, 8), 0x6a7076);
-  }
-  const back = new PlaneGeometry(w - 1.3, h - 0.3);
-  back.translate(-0.65, h / 2 + 0.05, -d / 2);
-  t.add('glass', back, 0x24323a);
-  const backB = back.clone();
-  backB.rotateY(Math.PI);
-  backB.translate(-1.3, 0, -d);
-  t.add('glass', backB, 0x24323a);
-  for (const x of [-w / 2]) {
-    const side = new PlaneGeometry(d - 0.3, h - 0.3);
-    side.rotateY(Math.PI / 2);
-    side.translate(x, h / 2 + 0.05, -0.15);
-    t.add('glass', side, 0x24323a);
-    const sideB = side.clone();
-    sideB.rotateY(Math.PI);
-    sideB.translate(2 * x, 0, -0.3);
-    t.add('glass', sideB, 0x24323a);
-  }
-  // Werbevitrine: leuchtet nachts.
-  const vitrine = box(1.3, 2.0, 0.16, w / 2 - 0.65, 1.15, -d / 2);
-  t.add('solid', vitrine, 0x3a3e44);
-  for (const z of [0.085, -0.085]) {
-    const face = new PlaneGeometry(1.15, 1.75);
-    if (z < 0) face.rotateY(Math.PI);
-    face.translate(w / 2 - 0.65, 1.15, -d / 2 + z);
-    t.add('print', printUv(face, prints.tile(`ad:${ad}`)), 0xffffff);
-  }
-  // Dach.
-  const roof = roundedBox(w + 0.3, 0.12, d + 0.2, 0.05, 1);
-  roof.translate(0, h + 0.06, 0);
-  t.add('solid', roof, 0x4a5056);
-  const roofGlass = new PlaneGeometry(w + 0.1, d);
-  roofGlass.rotateX(-Math.PI / 2);
-  roofGlass.translate(0, h - 0.002, 0);
-  t.add('glow', roofGlass, 0xd8e0e8);
-  // Bank an der Rückwand.
-  t.add('solid', box(2.2, 0.05, 0.36, -0.7, 0.46, -d / 2 + 0.3), 0x8a9096);
-  for (const x of [0.25, -1.65]) t.add('metal', cyl(0.03, 0.03, 0.45, x, 0, -d / 2 + 0.3, 6), 0x6a7076);
-  return t.build();
-}
-
-/** Haltestellenschild: Mast mit grünem H-Schild und Fahrplan. */
-function stopSign(prints: PrintAtlas): Template {
-  const t = new TemplateBuilder();
-  t.add('metal', cyl(0.04, 0.04, 2.9, 0, 0, 0, 8), POLE);
-  for (const back of [false, true]) {
-    const disc = new CircleGeometry(0.25, 24);
-    if (back) disc.rotateY(Math.PI);
-    disc.translate(0, 2.65, back ? -0.03 : 0.03);
-    t.add('print', printUv(disc, prints.tile('sign:stop')), 0xffffff);
-  }
-  t.add(
-    'solid',
-    cyl(0.255, 0.255, 0.05, 0, 0, 0, 24)
-      .rotateX(Math.PI / 2)
-      .translate(0, 2.65, 0.03),
-    0xd8d8d0,
-  );
-  const table = new PlaneGeometry(0.4, 0.56);
-  table.translate(0, 1.5, 0.045);
-  t.add('print', printUv(table, prints.tile('timetable')), 0xffffff);
-  t.add('solid', box(0.46, 0.62, 0.05, 0, 1.5, 0.015), 0x2a2e34);
-  return t.build();
-}
-
-/** Verkehrsschild am Mast (Vorderseite +Z). round: rundes Schild, sonst eckig mit Seitenverhältnis. */
-function roadSign(prints: PrintAtlas, id: string, shape: 'round' | 'square' | 'wide' | 'triangle'): Template {
-  const t = new TemplateBuilder();
-  t.add('metal', cyl(0.035, 0.035, 2.75, 0, 0, 0, 8), 0x9a9ea4);
-  const y = 2.4;
-  let front: BufferGeometry;
-  if (shape === 'round') front = new CircleGeometry(0.3, 28);
-  else if (shape === 'wide') front = new PlaneGeometry(0.8, 0.3);
-  else front = new PlaneGeometry(0.6, 0.6);
-  front.translate(0, y, 0.045);
-  t.add('print', printUv(front, prints.tile(id)), 0xffffff);
-  const backing =
-    shape === 'round'
-      ? new CylinderGeometry(0.3, 0.3, 0.02, 28, 1).rotateX(Math.PI / 2)
-      : shape === 'wide'
-        ? roundedBox(0.8, 0.3, 0.02, 0.02, 1)
-        : roundedBox(0.6, 0.6, 0.02, 0.03, 1);
-  if (shape === 'triangle') {
-    // Dreieck: Rückseite als flaches Prisma.
-    backing.dispose();
-    const tri = new CylinderGeometry(0.34, 0.34, 0.02, 3, 1);
-    tri.rotateX(Math.PI / 2);
-    tri.translate(0, y + 0.07, 0.03);
-    t.add('solid', tri, 0x8a8e94);
-  } else {
-    backing.translate(0, y, 0.03);
-    t.add('solid', backing, 0x8a8e94);
-  }
-  // Schellen am Mast.
-  t.add('metal', cyl(0.045, 0.045, 0.04, 0, y + 0.15, 0, 8), 0x7a7e84);
-  t.add('metal', cyl(0.045, 0.045, 0.04, 0, y - 0.19, 0, 8), 0x7a7e84);
-  return t.build();
-}
-
-/** Ampelmast mit Gehäuse (drei dunkle Linsen) zur Fahrbahn (+Z) und einem kleinen Fußgängerlicht. */
-function signalPole(): Template {
-  const t = new TemplateBuilder();
-  t.add('metal', cyl(0.07, 0.065, 3.3, 0, 0, 0, 12), 0x6a6e74);
-  t.add('solid', cyl(0.12, 0.12, 0.2, 0, 0, 0, 12), 0x3a3c40);
-  const housing = roundedBox(0.3, 0.92, 0.22, 0.05, 2);
-  housing.translate(0, 2.75, 0.17);
-  t.add('solid', housing, 0x1a1c1e, { crease: Math.PI / 4 });
-  const lenses = [0x3a0c0a, 0x3a2a0a, 0x0a2a16];
-  lenses.forEach((color, i) => {
-    const lens = new CircleGeometry(0.095, 20);
-    lens.translate(0, 3.03 - i * 0.28, 0.285);
-    t.add('glass', lens, color);
-    // Schute über jedem Licht.
-    const visor = new CylinderGeometry(0.11, 0.11, 0.14, 12, 1, true, -Math.PI / 2, Math.PI);
-    visor.rotateX(Math.PI / 2);
-    visor.translate(0, 3.03 - i * 0.28, 0.35);
-    t.add('solid', visor, 0x1a1c1e);
-  });
-  // Fußgängerlicht seitlich, Anforderungstaster.
-  const walk = roundedBox(0.22, 0.46, 0.16, 0.03, 1);
-  walk.translate(0.17, 2.05, 0);
-  walk.rotateY(Math.PI / 2);
-  t.add('solid', walk, 0x1a1c1e);
-  t.add('solid', box(0.12, 0.2, 0.08, 0, 1.05, 0.1), 0xd8b020);
-  return t.build();
-}
-
-/** Getränkekisten, gestapelt (Lack = Farbe der Kiste), die oberste zeigt Flaschen. */
-function crateStack(prints: PrintAtlas, layers: number): Template {
-  const t = new TemplateBuilder();
-  for (let i = 0; i < layers; i++) {
-    t.add('solid', box(0.4, 0.3, 0.3, 0, 0.15 + i * 0.305, 0), undefined, { paint: true });
-  }
-  const top = new PlaneGeometry(0.38, 0.28);
-  top.rotateX(-Math.PI / 2);
-  top.translate(0, layers * 0.305 + 0.002, 0);
-  t.add('print', printUv(top, prints.tile('crate')), 0xffffff);
-  return t.build();
-}
-
-/** Zeitungsständer: Metallgestell mit schrägem Fach. Vorderseite +Z. */
-function newsRack(prints: PrintAtlas): Template {
-  const t = new TemplateBuilder();
-  for (const x of [0.45, -0.45]) {
-    t.add('metal', limb(v(x, 0, -0.15), v(x, 1.0, -0.05), 0.012, 0.012, 5), 0x6a6e74);
-    t.add('metal', limb(v(x, 0, 0.2), v(x, 0.5, 0.15), 0.012, 0.012, 5), 0x6a6e74);
-  }
-  const shelf = new PlaneGeometry(0.9, 0.5);
-  shelf.rotateX(-0.9);
-  shelf.translate(0, 0.72, 0.05);
-  t.add('print', printUv(shelf, prints.tile('papers')), 0xffffff);
-  const back = roundedBox(0.92, 0.52, 0.02, 0.01, 1);
-  back.rotateX(-0.9);
-  back.translate(0, 0.715, 0.04);
-  t.add('solid', back, 0x3a3e44);
-  return t.build();
-}
-
-/** Aufsteller (Kundenstopper), zwei Tafeln als Dach. Vorderseite +Z. */
-function aFrame(prints: PrintAtlas, id: string): Template {
-  const t = new TemplateBuilder();
-  for (const side of [1, -1]) {
-    const board = roundedBox(0.62, 0.86, 0.025, 0.01, 1);
-    board.translate(0, 0.43, 0);
-    board.rotateX(side * -0.18);
-    board.translate(0, 0, side * 0.09);
-    t.add('solid', board, 0x5a3e28);
-    const face = new PlaneGeometry(0.54, 0.74);
-    if (side < 0) face.rotateY(Math.PI);
-    face.translate(0, 0.44, side * 0.0135);
-    face.rotateX(side * -0.18);
-    face.translate(0, 0, side * 0.09);
-    t.add('print', printUv(face, prints.tile(id)), 0xffffff);
-  }
-  return t.build();
-}
-
-/** Blumenkübel aus Beton mit Grün. */
-function planter(): Template {
-  const t = new TemplateBuilder();
-  t.add('solid', cyl(0.42, 0.48, 0.5, 0, 0, 0, 16), 0x9a968c, { crease: Math.PI / 4 });
-  const bush = new SphereGeometry(0.42, 10, 6);
-  bush.scale(1, 0.7, 1);
-  bush.translate(0, 0.6, 0);
-  t.add('solid', bush, 0x3a5a30);
-  return t.build();
-}
 
 // ------------------------------------------------------------------------------------------------ Aufbau
 
@@ -491,51 +40,61 @@ const BIKE_COLORS = [0x1a1a1a, 0x2a4a7a, 0x8a1a1a, 0xd8d8d0, 0x2a5a3a, 0x6a6e74,
 const SCOOTER_COLORS = [0x6ab83a, 0x2aa89a, 0xe05a8a, 0xe8a020];
 const CRATE_COLORS = [0x2a5a2a, 0xc0281f, 0x1e4a8a, 0xd8b030, 0x3a3a3a];
 const PARASOL_COLORS = [0xe8e0cc, 0xc0281f, 0x2a4a3a, 0xe8e0cc];
+const PLANTERS = ['planter', 'planter2', 'planterbox'];
+const CHAIR_TINTS = [0x2f4a3a, 0x2a2e36, 0x6a2a24, 0x3a4a62];
+
+type SignKind = 'oneway' | 'yield' | '30' | 'noparking' | 'crossing';
+/** Verkehrsschilder: Modell (Form) und Druck im Atlas. */
+const SIGNS: Record<SignKind, { model: string; print: string }> = {
+  '30': { model: 'sign_round', print: 'sign:30' },
+  noparking: { model: 'sign_round', print: 'sign:noparking' },
+  yield: { model: 'sign_triangle', print: 'sign:yield' },
+  oneway: { model: 'sign_wide', print: 'sign:oneway' },
+  crossing: { model: 'sign_square', print: 'sign:crossing' },
+};
 
 export interface StreetInput {
   doors: readonly DoorSpot[];
   shops: readonly ShopFront[];
   /** Stellen der Laternen [x, y, …]. */
   lamps: readonly number[];
-  prints: PrintAtlas;
 }
 
 export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult {
   const { data, occupied } = ctx;
-  const { prints } = input;
   const counts: Record<string, number> = {};
   const count = (key: string) => {
     counts[key] = (counts[key] ?? 0) + 1;
   };
-  const T = {
-    bin: wheelieBin(),
-    litter: litterBin(),
-    glass: glassContainer(),
-    bike: bicycle(),
-    scooter: scooter(),
-    bollard: bollard(),
-    column: advertisingColumn(prints),
-    bistro: bistroSet(),
-    parasol: parasol(),
-    bench: bench(),
-    stand: bikeStand(),
-    stop: stopSign(prints),
-    signal: signalPole(),
-    news: newsRack(prints),
-    chalk: aFrame(prints, 'chalk'),
-    standee: aFrame(prints, 'standee'),
-    menu: aFrame(prints, 'menu'),
-    planter: planter(),
-    crates: [crateStack(prints, 1), crateStack(prints, 2), crateStack(prints, 3)],
-    signs: {
-      '30': roadSign(prints, 'sign:30', 'round'),
-      noparking: roadSign(prints, 'sign:noparking', 'round'),
-      yield: roadSign(prints, 'sign:yield', 'triangle'),
-      oneway: roadSign(prints, 'sign:oneway', 'wide'),
-      crossing: roadSign(prints, 'sign:crossing', 'square'),
-    },
-  };
   const ground = (x: number, y: number) => ctx.groundAt(x, y);
+  /** Stellt ein Möbel auf den Boden (lift: Höhe darüber). */
+  const put = (id: string, x: number, y: number, heading: number, options?: FurnitureOptions, lift = 0) =>
+    ctx.furniture.add(id, x, y, ground(x, y) + lift, heading, options);
+  /** Ein Fahrrad: meist ein Stadtrad oder Damenrad, selten ein Wrack. */
+  const putBike = (x: number, y: number, heading: number, rng: () => number, lean: number) => {
+    const roll = rng();
+    const id = roll < 0.05 ? 'bikewreck' : roll < 0.6 ? 'bike' : 'bike2';
+    const tint = BIKE_COLORS[Math.floor(rng() * BIKE_COLORS.length)];
+    put(id, x, y, heading, { tint, rotX: id === 'bikewreck' ? lean * 1.8 : lean });
+    return id;
+  };
+  /** Ein Bistro-Satz: Tisch mit zwei bis drei Stühlen, Lage lokal zur Blickrichtung des Satzes. */
+  const bistroSet = (x: number, y: number, heading: number, rng: () => number, seed: number) => {
+    const c = Math.cos(heading);
+    const sn = Math.sin(heading);
+    const local = (lx: number, lz: number) => ({ x: x + lx * c + lz * sn, y: y + lx * sn - lz * c });
+    put(rng() < 0.5 ? 'table' : 'table2', x, y, heading);
+    const tint = CHAIR_TINTS[seed % CHAIR_TINTS.length];
+    const model = seed % 2 === 0 ? 'chair' : 'chair2';
+    const a = local(-0.55, 0);
+    const b = local(0.55, 0);
+    put(model, a.x, a.y, heading + (rng() - 0.5) * 0.3, { tint });
+    put(model, b.x, b.y, heading + Math.PI + (rng() - 0.5) * 0.3, { tint });
+    if (rng() < 0.45) {
+      const q = local(0, 0.55);
+      put(model, q.x, q.y, heading + Math.PI / 2 + (rng() - 0.5) * 0.3, { tint });
+    }
+  };
   /** Lage neben einer Fassade: s längs (t), out nach außen (n). */
   const along = (x: number, y: number, tx: number, ty: number, nx: number, ny: number, s: number, out: number) => ({
     x: x + tx * s + nx * out,
@@ -559,7 +118,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const p = along(door.x, door.y, tx, ty, door.nx, door.ny, dir * (1.1 + k * 0.66), -0.15 + rng() * 0.08);
         if (!onSidewalk(ctx, p.x, p.y, 0.2) || !occupied.free(p.x, p.y, 0.3)) break;
         const heading = headingOf(door.nx, door.ny) + (rng() - 0.5) * 0.25;
-        place(ctx, T.bin, p.x, p.y, ground(p.x, p.y), heading, BIN_COLORS[Math.floor(rng() * BIN_COLORS.length)]);
+        put('bin240', p.x, p.y, heading, { tint: BIN_COLORS[Math.floor(rng() * BIN_COLORS.length)] });
         occupied.take(p.x, p.y, 0.35);
         boxCollider(ctx, p.x, p.y, heading, 0.36, 0.3);
         count('bins');
@@ -570,9 +129,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       const p = along(door.x, door.y, tx, ty, door.nx, door.ny, (rng() < 0.5 ? -1 : 1) * (2.2 + rng()), -0.05);
       if (onSidewalk(ctx, p.x, p.y, 0.15) && occupied.free(p.x, p.y, 0.6)) {
         const heading = headingOf(tx, ty) + (rng() < 0.5 ? 0 : Math.PI);
-        place(ctx, T.bike, p.x, p.y, ground(p.x, p.y), heading, BIKE_COLORS[Math.floor(rng() * BIKE_COLORS.length)], {
-          rotX: (heading > 0 ? 1 : -1) * 0.12,
-        });
+        putBike(p.x, p.y, heading, rng, (heading > 0 ? 1 : -1) * 0.12);
         occupied.take(p.x, p.y, 0.6);
         count('bikes');
       }
@@ -596,9 +153,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       const p = { x: x + tx * 0.45, y: y + ty * 0.45 };
       if (occupied.free(p.x, p.y, 0.5) && onSidewalk(ctx, p.x, p.y, 0.3, 0.2)) {
         const heading = headingOf(tx, ty);
-        place(ctx, T.bike, p.x, p.y, ground(p.x, p.y), heading, BIKE_COLORS[Math.floor(rng() * BIKE_COLORS.length)], {
-          rotX: 0.1,
-        });
+        putBike(p.x, p.y, heading, rng, 0.1);
         occupied.take(p.x, p.y, 0.5);
         count('bikes');
       }
@@ -612,7 +167,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
               p.x - (n.segment.ax + (n.segment.bx - n.segment.ax) * n.t),
             )
           : 0;
-        place(ctx, T.litter, p.x, p.y, ground(p.x, p.y), away + Math.PI / 2);
+        put('litter', p.x, p.y, away + Math.PI / 2);
         occupied.take(p.x, p.y, 0.4);
         postCollider(ctx, p.x, p.y, 0.25);
         count('litter');
@@ -660,7 +215,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           const toward = (end === 0 ? -1 : 1) * (crossing ? -1 : 1);
           const heading = facing(p.dx * toward, p.dy * toward);
           if (crossing) {
-            place(ctx, T.signal, p.x, p.y, ground(p.x, p.y), heading);
+            put('signal', p.x, p.y, heading);
             const h = ground(p.x, p.y);
             signals.push({
               x: p.x,
@@ -673,7 +228,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
             count('signals');
             continue;
           }
-          let sign: keyof typeof T.signs | null = null;
+          let sign: SignKind | null = null;
           if (road.oneway && end === 0) sign = 'oneway';
           else if (RESIDENTIAL.has(road.class) && other && MAJOR.has(data.roads[other.segment.ref].class))
             sign = rng() < 0.5 ? 'yield' : '30';
@@ -681,7 +236,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           else if (rng() < 0.3) sign = 'noparking';
           else if (rng() < 0.15) sign = 'crossing';
           if (!sign) continue;
-          place(ctx, T.signs[sign], p.x, p.y, ground(p.x, p.y), heading);
+          put(SIGNS[sign].model, p.x, p.y, heading, { prints: { face: SIGNS[sign].print } });
           postCollider(ctx, p.x, p.y, 0.1);
           occupied.take(p.x, p.y, 1.0);
           count('signs');
@@ -694,15 +249,15 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           const p = curbside(road.line, 0, s, side, road.width / 2 - 1.2);
           if (!onSidewalk(ctx, p.x, p.y, 1.0, -10) || !occupied.free(p.x, p.y, 1.2)) continue;
           if (roll < 0.45) {
-            place(ctx, T.bench, p.x, p.y, ground(p.x, p.y), facing(-p.nx, -p.ny));
+            put('bench', p.x, p.y, facing(-p.nx, -p.ny));
             boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.9, 0.3);
             count('benches');
           } else if (roll < 0.75) {
-            place(ctx, T.planter, p.x, p.y, ground(p.x, p.y), 0);
+            put(PLANTERS[Math.floor(rng() * PLANTERS.length)], p.x, p.y, headingOf(p.dx, p.dy));
             postCollider(ctx, p.x, p.y, 0.45);
             count('planters');
           } else {
-            place(ctx, T.stand, p.x, p.y, ground(p.x, p.y), headingOf(p.nx, p.ny));
+            put('bikestand', p.x, p.y, headingOf(p.nx, p.ny));
             count('stands');
           }
           occupied.take(p.x, p.y, 1.2);
@@ -716,16 +271,14 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           for (let k = 0; k < n; k++) {
             const q = { x: p.x + p.dx * k * 1.0, y: p.y + p.dy * k * 1.0 };
             if (!onSidewalk(ctx, q.x, q.y, 0.8, 0.3) || !occupied.free(q.x, q.y, 0.45)) break;
-            place(ctx, T.stand, q.x, q.y, ground(q.x, q.y), headingOf(p.nx, p.ny));
+            put('bikestand', q.x, q.y, headingOf(p.nx, p.ny));
             if (rng() < 0.55) {
-              place(
-                ctx,
-                T.bike,
+              putBike(
                 q.x + p.dx * 0.12,
                 q.y + p.dy * 0.12,
-                ground(q.x, q.y),
                 headingOf(p.nx, p.ny) + (rng() < 0.5 ? Math.PI : 0),
-                BIKE_COLORS[Math.floor(rng() * BIKE_COLORS.length)],
+                rng,
+                0,
               );
               count('bikes');
             }
@@ -738,20 +291,42 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           // E-Roller: meist ordentlich, manchmal umgefallen.
           const fallen = rng() < 0.3;
           const heading = headingOf(p.dx, p.dy) + (rng() - 0.5) * (fallen ? 2 : 0.6);
-          place(
-            ctx,
-            T.scooter,
+          put(
+            'scooter',
             p.x,
             p.y,
-            ground(p.x, p.y) + (fallen ? 0.1 : 0),
             heading,
-            SCOOTER_COLORS[Math.floor(rng() * SCOOTER_COLORS.length)],
             {
+              tint: SCOOTER_COLORS[Math.floor(rng() * SCOOTER_COLORS.length)],
               rotX: fallen ? Math.PI / 2 - 0.08 : 0.08,
             },
+            fallen ? 0.1 : 0,
           );
           occupied.take(p.x, p.y, 0.6);
           count('scooters');
+        } else if (roll < 0.34) {
+          // Hydrant am Rand, etwas weiter hinten Verteilerkasten oder Briefkasten.
+          if (!occupied.free(p.x, p.y, 0.6)) continue;
+          const kind = rng();
+          const heading = facing(p.nx, p.ny);
+          if (kind < 0.4) {
+            put('hydrant', p.x, p.y, heading);
+            postCollider(ctx, p.x, p.y, 0.12);
+            count('hydrants');
+          } else if (kind < 0.7) {
+            put('mailbox', p.x, p.y, heading);
+            postCollider(ctx, p.x, p.y, 0.2);
+            count('mailboxes');
+          } else if (kind < 0.9) {
+            put('cabinet', p.x, p.y, heading);
+            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.6, 0.25);
+            count('cabinets');
+          } else {
+            put('litterstation', p.x, p.y, heading);
+            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.5, 0.3);
+            count('litterStations');
+          }
+          occupied.take(p.x, p.y, 0.8);
         } else if (roll < 0.4 && MAJOR.has(road.class)) {
           // Poller an der Bordsteinkante, drei bis fünf.
           const n = 3 + Math.floor(rng() * 3);
@@ -759,7 +334,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           for (let k = 0; k < n; k++) {
             const q = { x: q0.x + q0.dx * k * 1.6, y: q0.y + q0.dy * k * 1.6 };
             if (!onSidewalk(ctx, q.x, q.y, 0.6, 0.1) || !occupied.free(q.x, q.y, 0.3)) break;
-            place(ctx, T.bollard, q.x, q.y, ground(q.x, q.y), 0);
+            put('bollard', q.x, q.y, 0);
             occupied.take(q.x, q.y, 0.3);
             postCollider(ctx, q.x, q.y, 0.09);
             count('bollards');
@@ -784,14 +359,14 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       for (let s = 1.2; s < len - 0.8; s += 2.2) {
         const p = at(s, 1.3);
         if (!onSidewalk(ctx, p.x, p.y, 0.3, 0.9) || !occupied.free(p.x, p.y, 0.8)) continue;
-        place(ctx, T.bistro, p.x, p.y, ground(p.x, p.y), headingOf(tx, ty) + (rng() - 0.5) * 0.3);
+        bistroSet(p.x, p.y, headingOf(tx, ty) + (rng() - 0.5) * 0.3, rng, i);
         postCollider(ctx, p.x, p.y, 0.35);
         occupied.take(p.x, p.y, 0.8);
         count('tables');
         if (umbrellas && s + 2.2 < len) {
           const u = at(s + 1.1, 1.4);
           if (onSidewalk(ctx, u.x, u.y, 0.3, 0.5)) {
-            place(ctx, T.parasol, u.x, u.y, ground(u.x, u.y), rng(), PARASOL_COLORS[i % PARASOL_COLORS.length]);
+            put('parasol', u.x, u.y, rng(), { tint: PARASOL_COLORS[i % PARASOL_COLORS.length] });
             postCollider(ctx, u.x, u.y, 0.05);
           }
         }
@@ -822,14 +397,9 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       }
       const board = at(len - 0.4, 0.7);
       if (onSidewalk(ctx, board.x, board.y, 0.3, 0.6) && occupied.free(board.x, board.y, 0.4)) {
-        place(
-          ctx,
-          shop.interior === 'pub' ? T.chalk : T.menu,
-          board.x,
-          board.y,
-          ground(board.x, board.y),
-          facing(-tx, -ty) + 0.3,
-        );
+        put('aframe', board.x, board.y, facing(-tx, -ty) + 0.3, {
+          prints: { face: shop.interior === 'pub' ? 'chalk' : 'menu' },
+        });
         occupied.take(board.x, board.y, 0.4);
         count('boards');
       }
@@ -840,15 +410,9 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const p = at(s, 0.3);
         if (!onSidewalk(ctx, p.x, p.y, 0.1, 0.8)) continue;
         if (rng() < 0.25) continue;
-        place(
-          ctx,
-          T.crates[Math.floor(rng() * 3)],
-          p.x,
-          p.y,
-          ground(p.x, p.y),
-          headingOf(tx, ty) + (rng() - 0.5) * 0.15,
-          CRATE_COLORS[Math.floor(rng() * CRATE_COLORS.length)],
-        );
+        put(`crates${1 + Math.floor(rng() * 3)}`, p.x, p.y, headingOf(tx, ty) + (rng() - 0.5) * 0.15, {
+          tint: CRATE_COLORS[Math.floor(rng() * CRATE_COLORS.length)],
+        });
         occupied.take(p.x, p.y, 0.25);
       }
       ctx.colliders.push([
@@ -859,13 +423,13 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       ]);
       const n = at(len - 1.0, 0.45);
       if (onSidewalk(ctx, n.x, n.y, 0.1, 0.8) && occupied.free(n.x, n.y, 0.5)) {
-        place(ctx, T.news, n.x, n.y, ground(n.x, n.y), facing(front.nx, front.ny));
+        put('news', n.x, n.y, facing(front.nx, front.ny));
         occupied.take(n.x, n.y, 0.5);
         boxCollider(ctx, n.x, n.y, headingOf(tx, ty), 0.45, 0.2);
       }
       const a = at(len + 0.3, 1.2);
       if (onSidewalk(ctx, a.x, a.y, 0.2, 0.6) && occupied.free(a.x, a.y, 0.4)) {
-        place(ctx, T.standee, a.x, a.y, ground(a.x, a.y), facing(front.nx, front.ny) - 0.4);
+        put('aframe', a.x, a.y, facing(front.nx, front.ny) - 0.4, { prints: { face: 'standee' } });
         occupied.take(a.x, a.y, 0.4);
       }
       count('kioskDisplays');
@@ -886,7 +450,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
   let plazaBenches = 0;
   for (const spot of open) {
     if (columns < 3 && occupied.free(spot.x, spot.y, 12)) {
-      place(ctx, T.column, spot.x, spot.y, ground(spot.x, spot.y), keyedRandom(`column:${spot.x}:${spot.y}`)() * 6);
+      put('column', spot.x, spot.y, keyedRandom(`column:${spot.x}:${spot.y}`)() * 6);
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2;
         const b = ((k + 1) / 8) * Math.PI * 2;
@@ -908,7 +472,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       [0xd8d8d0, 0x2a6a3a, 0x6a4a2a].forEach((color, k) => {
         const x = spot.x + Math.cos(dir) * (k - 1) * 1.45;
         const y = spot.y + Math.sin(dir) * (k - 1) * 1.45;
-        place(ctx, T.glass, x, y, ground(x, y), dir, color);
+        put('glasscont', x, y, dir, { tint: color });
         boxCollider(ctx, x, y, dir, 0.66, 0.66);
       });
       occupied.take(spot.x, spot.y, 3);
@@ -918,12 +482,47 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
     }
     // Bänke auf dem Platz, mit Blick zur Mitte des Kiezes.
     if (plazaBenches < 10 && occupied.free(spot.x, spot.y, 7)) {
-      place(ctx, T.bench, spot.x, spot.y, ground(spot.x, spot.y), facing(-spot.x, -spot.y));
+      put('bench', spot.x, spot.y, facing(-spot.x, -spot.y));
       boxCollider(ctx, spot.x, spot.y, facing(-spot.x, -spot.y), 0.9, 0.3);
       occupied.take(spot.x, spot.y, 1.2);
       plazaBenches++;
       count('benches');
     }
+  }
+
+  // ------------------------------------------------------- Baustelle und Paketstation am Rand des Platzes
+  let site = false;
+  let parcel = false;
+  for (const spot of open.slice(Math.floor(open.length * 0.3))) {
+    const near = ctx.roadGrid.nearest(spot.x, spot.y, 20);
+    const dir = near ? Math.atan2(near.segment.by - near.segment.ay, near.segment.bx - near.segment.ax) : 0;
+    if (!site && occupied.free(spot.x, spot.y, 5)) {
+      // Absperrgitter, Barke und Leitkegel im Bogen.
+      const rng = keyedRandom(`site:${data.id}:${spot.x}:${spot.y}`);
+      for (let k = 0; k < 3; k++) {
+        const x = spot.x + Math.cos(dir) * (k - 1) * 2.0;
+        const y = spot.y + Math.sin(dir) * (k - 1) * 2.0;
+        put('fence', x, y, dir);
+        boxCollider(ctx, x, y, dir, 1.0, 0.08);
+      }
+      put('barricade', spot.x - Math.sin(dir) * 1.4, spot.y + Math.cos(dir) * 1.4, dir + 0.1);
+      boxCollider(ctx, spot.x - Math.sin(dir) * 1.4, spot.y + Math.cos(dir) * 1.4, dir, 0.9, 0.1);
+      for (const k of [-1, 1]) {
+        put('cone', spot.x + Math.cos(dir) * k * 3.2, spot.y + Math.sin(dir) * k * 3.2, rng() * 6);
+      }
+      occupied.take(spot.x, spot.y, 4.5);
+      site = true;
+      count('constructionSites');
+      continue;
+    }
+    if (!parcel && site && occupied.free(spot.x, spot.y, 3)) {
+      put('parcel', spot.x, spot.y, dir + Math.PI / 2);
+      boxCollider(ctx, spot.x, spot.y, dir + Math.PI / 2, 0.8, 0.3);
+      occupied.take(spot.x, spot.y, 2);
+      parcel = true;
+      count('parcelStations');
+    }
+    if (site && parcel) break;
   }
 
   // ------------------------------------------------------------------- Wartehäuschen an den Gleisen
@@ -957,19 +556,27 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         if (!corners || !occupied.free(x, y, 2.4)) continue;
         // Vorderseite zum Gleis.
         const heading = facing(-nx, -ny);
-        place(ctx, tramShelter(prints, railStops.length % 4), x, y, ground(x, y), heading);
+        put('shelter', x, y, heading, { prints: { ad: `ad:${railStops.length % 4}` } });
         const sx = x + p.dx * 3.0 - nx * 0.3;
         const sy = y + p.dy * 3.0 - ny * 0.3;
-        place(ctx, T.stop, sx, sy, ground(sx, sy), heading);
+        put('stopsign', sx, sy, heading);
         boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(p.dy, p.dx), 2.1, 0.05);
         postCollider(ctx, sx, sy, 0.08);
         occupied.take(x, y, 2.6);
         railStops.push({ x, y });
         count('tramShelters');
+        // Fahrkartenautomat neben dem Häuschen.
+        const tk = { x: x + p.dx * 2.7 + nx * 0.3, y: y + p.dy * 2.7 + ny * 0.3 };
+        if (onSidewalk(ctx, tk.x, tk.y, 0.4, -10) && occupied.free(tk.x, tk.y, 0.6)) {
+          put('ticket', tk.x, tk.y, heading);
+          boxCollider(ctx, tk.x, tk.y, Math.atan2(p.dy, p.dx), 0.5, 0.25);
+          occupied.take(tk.x, tk.y, 0.6);
+          count('ticketMachines');
+        }
         // Bank und Papierkorb daneben.
         const b = { x: x - p.dx * 3.6, y: y - p.dy * 3.6 };
         if (onSidewalk(ctx, b.x, b.y, 0.6, -10) && occupied.free(b.x, b.y, 1)) {
-          place(ctx, T.bench, b.x, b.y, ground(b.x, b.y), heading);
+          put('bench', b.x, b.y, heading);
           occupied.take(b.x, b.y, 1);
           count('benches');
         }
