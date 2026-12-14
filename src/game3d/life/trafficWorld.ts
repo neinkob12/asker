@@ -13,9 +13,9 @@ import { BUS_WIDTH, type BusSim, createBusSim } from './busPlan';
 import type { Polyline } from './geom';
 import type { LaneNet } from './lanes';
 import { computeRailZones, type RailZones } from './railZones';
-import { createTraffic, type Mover, TRAFFIC_STEP, type TrafficMix, type TrafficSim, type TramTrain } from './traffic';
+import { createTraffic, type Mover, TRAFFIC_STEP, type TrafficMix, type TrafficSim } from './traffic';
 import { createTramSim, type TramSim } from './tramSim';
-import { BUS_LINES, type BusLine, TRAIN_LENGTH } from './transit';
+import { BUS_LINES, type BusLine } from './transit';
 
 /** Luft (Meter) um Fahrzeuge, die den Zug aufhalten: so weit weicht die gezeichnete Karosserie in Kurven von der Rechnung ab. */
 const BODY_SWING = 0.4;
@@ -96,7 +96,6 @@ export function createTrafficWorld(options: TrafficWorldOptions): TrafficWorld {
   const buses = createBusSim(net, options.half, key, traffic, options.lines ?? BUS_LINES);
   let acc = 0;
   let tick = 0;
-  const trains: TramTrain[] = [];
   const solids: Box[] = [];
   const obstacles: Box[] = [];
   const point = { x: 0, y: 0, dx: 1, dy: 0 };
@@ -138,20 +137,6 @@ export function createTrafficWorld(options: TrafficWorldOptions): TrafficWorld {
     return out;
   };
 
-  const syncTrains = () => {
-    trains.length = 0;
-    for (const run of tram.runs) {
-      if (!run.state.active) continue;
-      trains.push({
-        track: run.track,
-        head: run.state.s,
-        tail: run.state.s - TRAIN_LENGTH,
-        speed: run.state.speed,
-        held: run.held,
-      });
-    }
-  };
-
   const stepInput = (input: WorldInput) => {
     solids.length = 0;
     if (input.solids) for (const box of input.solids) solids.push(box);
@@ -160,7 +145,10 @@ export function createTrafficWorld(options: TrafficWorldOptions): TrafficWorld {
       movers: input.movers,
       mix: input.mix,
       time: input.time,
-      trams: coupled ? trains : undefined,
+      railEta: coupled
+        ? (track: number, t0: number, t1: number, out: { enter: number; leave: number }) =>
+            tram.forecast(track, t0, t1, out)
+        : undefined,
       tramBodies: coupled ? tram.bodies() : undefined,
       solids: coupled ? solids : undefined,
     };
@@ -195,7 +183,6 @@ export function createTrafficWorld(options: TrafficWorldOptions): TrafficWorld {
     },
     vehicleBoxes,
     fill(input) {
-      syncTrains();
       traffic.fill(stepInput(input));
       buses.fill({ time: input.time, night: input.night });
     },
@@ -208,7 +195,6 @@ export function createTrafficWorld(options: TrafficWorldOptions): TrafficWorld {
         player: input.player,
         obstacles: coupled ? [...tramObstacles(), ...people] : undefined,
       });
-      syncTrains();
       acc += dt;
       while (acc >= TRAFFIC_STEP) {
         acc -= TRAFFIC_STEP;

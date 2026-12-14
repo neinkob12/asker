@@ -17,21 +17,22 @@ const log = (name: string, report: FlowReport) => {
 };
 
 describe('Verkehrsfluss am Chlodwigplatz', () => {
-  for (const key of ['flow', 'zwei', 'drei']) {
+  for (const key of ['flow', 'zwei', 'drei', 'vier', 'fuenf']) {
     it(`fließt fünf Minuten lang (${key}): Busse kommen voran, niemand wird dauernd entfernt`, () => {
       // Ohne Attrappen (Spielerauto, abgestellte Roller) und ohne die Welt: der reine Fluss von Autos, Rädern, Bussen und Bahn.
       const report = runFlow({ key, dummies: false, parked: false });
       log(key, report);
       expect(report.samples).toBeGreaterThan(1000);
-      // Ziel waren 35 % und 60 s (vor der Vorfahrt der Bahn: 25 %, 45 s). Mit Vorfahrt der Bahn staut sich der Kreisel länger,
-      // wenn ein Zug im Gleis wartet (offen, siehe README, Abschnitt "Verkehr und Bahn").
-      expect(report.standing).toBeLessThan(0.85);
-      expect(report.longestIdle).toBeLessThan(500);
+      // Der Kreisel mit zwei Gleisquerungen: Gemessen werden etwa 10 bis 15 % Stillstand und höchstens etwa 55 s; die Grenzen
+      // sind die Ziele (35 %, 60 s), nicht der Stand. Die Bahn wird nicht aufgehalten (Vorfahrt ohne Warten im Gleis).
+      expect(report.standing).toBeLessThan(0.35);
+      expect(report.longestIdle).toBeLessThan(60);
+      expect(report.tramHeld).toBeLessThan(25);
       // Jede Linie legt Strecke zurück (ein Bus mindestens 150 m), und es gibt Halte.
       for (const line of BUS_LINES) expect(report.busDistance.get(line.id) ?? 0, line.id).toBeGreaterThan(40);
       expect(report.busStops).toBeGreaterThan(0);
-      // Entfernt wird, wer 45 s festsitzt: vor der Bahn-Vorfahrt 4 bis 17 in fünf Minuten.
-      expect(report.removed).toBeLessThan(30);
+      // Entfernt wird, wer 45 s festsitzt (oder weit weg 14 s): gemessen 0 bis 4, vor der Bahn-Vorfahrt 4 bis 17.
+      expect(report.removed).toBeLessThan(20);
     }, 120000);
   }
 

@@ -57,6 +57,16 @@ export interface FlowReport {
   /** Größte Querbeschleunigung (m/s²) und größte Änderung der Drehrate je Schritt (rad/s) unter Autos. */
   maxLateral: number;
   maxYawJump: number;
+  /** Zum Suchen von Knoten: wodurch Fahrzeuge gebremst wurden, als sie 20 s still standen (Art der Bremse ohne Nummern). */
+  stuckWhy: Map<string, number>;
+  /** Wer die stehenden Fahrzeuge letztlich aufhält (Wurzel der Schlange, alle 3 s gezählt): Art des Grundes und Spur. */
+  rootWhy: Map<string, number>;
+  /** Was die Bahn hält: Art, Spur und Grund des Fahrzeugs im Gleis (Sekunden). */
+  tramWhy: Map<string, number>;
+  /** Längste Zeit, die ein Zug am Stück gehalten wurde (Sekunden). */
+  tramHeldMax: number;
+  /** Mittlere Zahl der Fahrzeuge (Autos, Räder, Busse) in der Welt. */
+  meanVehicles: number;
 }
 
 export interface FlowOptions {
@@ -161,7 +171,16 @@ export function runFlow(
     samples: 0,
     maxLateral: 0,
     maxYawJump: 0,
+    stuckWhy: new Map(),
+    rootWhy: new Map(),
+    tramWhy: new Map(),
+    tramHeldMax: 0,
+    meanVehicles: 0,
   };
+  let vehicleSum = 0;
+  let vehicleCount = 0;
+  const wasStuck = new Set<number>();
+  const heldFor = new Map<number, number>();
   let standing = 0;
   const over60 = new Set<number>();
   const lastFront = new Map<number, number>();
@@ -243,11 +262,27 @@ export function runFlow(
       if (run.state.active) seenTrains.add(run.dep.id);
       if (run.held && run.state.active && !run.state.dwelling) {
         report.tramHeld += TRAFFIC_STEP;
+        const m = /^(\w+)#(-?\d+)/.exec(run.why);
+        const who = m
+          ? [...traffic.vehicles, ...traffic.buses].find((v) => v.id === Math.abs(Number(m[2])))
+          : undefined;
+        const kind = who
+          ? `${m?.[1]} lane ${who.lane} ${who.why.replace(/[0-9.]+/g, '#')}`
+          : run.why.replace(/[0-9.-]+/g, '#');
+        report.tramWhy.set(kind, (report.tramWhy.get(kind) ?? 0) + TRAFFIC_STEP);
       }
+      const hold = heldFor.get(run.dep.id) ?? 0;
+      heldFor.set(run.dep.id, run.held && !run.state.dwelling ? hold + TRAFFIC_STEP : 0);
+      report.tramHeldMax = Math.max(report.tramHeldMax, heldFor.get(run.dep.id) ?? 0);
     }
     for (const v of traffic.vehicles) {
       if (v.idle > report.longestIdle && !v.excused) report.longestIdle = v.idle;
       if (v.idle > 60) over60.add(v.id);
+      if (v.idle > 20 && !wasStuck.has(v.id) && !v.excused) {
+        wasStuck.add(v.id);
+        const kind = `${v.bus ? 'bus' : 'car'} ${v.why.replace(/[0-9.]+/g, '#')} @${v.lane}`;
+        report.stuckWhy.set(kind, (report.stuckWhy.get(kind) ?? 0) + 1);
+      }
       // Querbeschleunigung und Drehrate der Bahn (Autos, nicht Räder).
       if (v.kind !== 'bike' && v.kind !== 'escooter') {
         report.maxLateral = Math.max(report.maxLateral, v.speed * v.speed * Math.abs(v.kappa));
@@ -306,6 +341,24 @@ export function runFlow(
     }
     for (const id of chassis.keys()) if (!active.has(id)) chassis.delete(id);
     if (time < 30 || i % sampleEvery !== 0) continue;
+    if (i % 90 === 0) {
+      const all = [...traffic.vehicles, ...traffic.buses];
+      const byId = new Map(all.map((v) => [v.id, v]));
+      for (const v of all) {
+        if (v.speed >= 0.3) continue;
+        let root = v;
+        for (let hop = 0; hop < 30; hop++) {
+          const m = /^(?:follow|merge) (\d+)/.exec(root.why);
+          const next = m ? byId.get(Number(m[1])) : undefined;
+          if (!next || next === root) break;
+          root = next;
+        }
+        const kind = `${root.why.replace(/[0-9.]+/g, '#') || (root.bus?.dwell ? 'dwell' : 'free')} @${root.lane}`;
+        report.rootWhy.set(kind, (report.rootWhy.get(kind) ?? 0) + 1);
+      }
+    }
+    vehicleSum += traffic.vehicles.length + traffic.buses.length;
+    vehicleCount++;
     for (const v of [...traffic.vehicles, ...traffic.buses]) {
       report.samples++;
       if (v.speed < 0.3) standing++;
@@ -376,6 +429,7 @@ export function runFlow(
   report.busStops = wasDwelling.size;
   report.removed = traffic.removedStuck;
   report.trains = seenTrains.size;
+  report.meanVehicles = vehicleSum / Math.max(1, vehicleCount);
   return { ...report, traffic, world };
 }
 

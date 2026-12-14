@@ -13,18 +13,16 @@ import { runFlow } from './flowHarness';
 
 /** Paare, die nicht Sache des Verkehrs sind: Räder, die die Welt in die Gleise gestellt hat (Geometrie der Welt). */
 const WORLD = new Set(['parkedbike/tram', 'parkedbike/van', 'car/parkedbike']);
-/** Offen: Zwei Gelenkbusse, die aus verschiedenen Bögen in dieselbe Spur einbiegen (höchstens eine Berührung in zehn Minuten, Tiefe etwa 1 m). */
-const OPEN = 'bus/bus';
 
 describe('strenge Probe: nichts fährt in etwas anderes', () => {
-  for (const key of ['flow', 'zwei', 'drei']) {
+  for (const key of ['flow', 'zwei', 'drei', 'vier', 'fuenf']) {
     it(`zehn Minuten (${key}): keine Berührung zwischen Fahrzeugen, Bahn und Bussen`, () => {
       const report = runFlow({ key, seconds: 600, dummies: false });
-      const hits = [...report.overlaps].filter(([pair]) => !WORLD.has(pair) && pair !== OPEN);
+      const hits = [...report.overlaps].filter(([pair]) => !WORLD.has(pair));
       expect(hits, `${report.worstAt}`).toEqual([]);
-      expect(report.overlaps.get(OPEN) ?? 0).toBeLessThanOrEqual(1);
-      // Nicht grün durch Entfernen: vorher 14 bis 19 in zehn Minuten.
-      expect(report.removed).toBeLessThan(30);
+      // Nicht grün durch Entfernen: vorher 14 bis 19 in zehn Minuten, jetzt 0 bis 4.
+      expect(report.removed).toBeLessThan(20);
+      expect(report.tramHeld).toBeLessThan(25);
       expect(report.trains).toBeGreaterThan(5);
     }, 300000);
   }

@@ -97,6 +97,15 @@ const PACE_UP = 0.2;
 /** Abstand der Prüfpunkte im Lichtraum (Meter). */
 const SAMPLE = 1;
 
+/** Ergebnis von `TramSim.forecast`. */
+export interface TramForecast {
+  enter: number;
+  leave: number;
+}
+
+/** So weit (Sekunden) schaut `forecast` voraus. */
+const FORECAST_HORIZON = 40;
+
 export interface TramInput {
   /** Der Spieler zu Fuß (er hält den Zug an, wenn er im Gleis steht). */
   player: { x: number; y: number };
@@ -121,6 +130,12 @@ export interface TramSim {
   /** Wird gerufen, wenn der Zug des Spielers am Kartenrand gewendet hat (alte und neue Nummer des Zuges). */
   onTurn: ((from: number, to: number) => void) | null;
   setNight(night: number): void;
+  /**
+   * Wann ein Zug das Gleisstück [t0, t1] (Meter ab Gleisanfang) belegt, aus dem Fahrverlauf vorausgerechnet (ohne weitere
+   * Verzögerung): `enter` Sekunden bis die Spitze bei `t0` ist (<= 0: schon da), `leave` bis das Ende `t1` hinter sich hat.
+   * Der früheste Zug, der das Stück noch nicht verlassen hat; ohne Zug `enter` und `leave` unendlich.
+   */
+  forecast(track: number, t0: number, t1: number, out: TramForecast): TramForecast;
   /** Meldet den Zug, in dem der Spieler fährt (oder null), und ob er in einer Tür steht (dann fährt der Zug nicht los). */
   setRide(id: number | null, hold: boolean): void;
   update(dt: number, time: number, input: TramInput): void;
@@ -379,10 +394,55 @@ export function createTramSim(options: TramSimOptions): TramSim {
     }
   };
 
+  /** Weg der Spitze eines Zuges `ahead` Sekunden später (nach dem Fahrverlauf, auch vor der Einfahrt und nach der Ausfahrt). */
+  const headAfter = (run: TrainRun, ahead: number): number => {
+    const profile = tracks[run.track].profile;
+    if (run.terminal) return run.terminal.s + run.terminal.v * ahead;
+    const local = run.state.local + ahead;
+    if (local < 0) return profile.start + profile.vmax * local;
+    if (local >= profile.runTime) return Number.POSITIVE_INFINITY;
+    return tramAt(profile, local).s;
+  };
+
+  /** Erster Zeitpunkt in [0, FORECAST_HORIZON], an dem `reach(ahead)` wahr wird (monoton); unendlich, wenn nie. */
+  const firstTime = (reach: (ahead: number) => boolean): number => {
+    if (reach(0)) return 0;
+    if (!reach(FORECAST_HORIZON)) return Number.POSITIVE_INFINITY;
+    let lo = 0;
+    let hi = FORECAST_HORIZON;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (reach(mid)) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  };
+
+  const forecast = (track: number, t0: number, t1: number, out: TramForecast): TramForecast => {
+    out.enter = Number.POSITIVE_INFINITY;
+    out.leave = Number.POSITIVE_INFINITY;
+    for (const run of runs) {
+      if (run.track !== track) continue;
+      if (run.state.local >= tracks[track].profile.runTime && !run.terminal) continue;
+      const leave = firstTime((a) => headAfter(run, a) - TRAIN_LENGTH > t1);
+      // Das Ende ist schon vorbei: dieser Zug ist keine Sorge mehr.
+      if (leave <= 0) continue;
+      let enter = firstTime((a) => headAfter(run, a) >= t0);
+      // Steht er gerade wegen eines Hindernisses, kommt er nicht pünktlich; trotzdem nicht als "sofort" zählen.
+      if (run.held && enter > 0) enter = Math.max(enter, 4);
+      if (enter < out.enter) {
+        out.enter = enter;
+        out.leave = leave;
+      }
+    }
+    return out;
+  };
+
   return {
     tracks,
     timetable,
     runs,
+    forecast,
     dropped,
     dwelling: (track) => standing[track] ?? false,
     sinceDeparture: (track) => since[track] ?? 1e3,
