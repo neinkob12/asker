@@ -29,6 +29,7 @@ import {
   paintTuff,
 } from '../textures/surfaces';
 import { facadeTiles } from '../textures/tiles';
+import { LAYERS, layerOffset } from './layers';
 
 export interface KiezMaterials {
   atlas: Atlas;
@@ -40,6 +41,8 @@ export interface KiezMaterials {
   roof: MeshStandardMaterial;
   tuff: MeshStandardMaterial;
   curb: MeshStandardMaterial;
+  /** Dasselbe Granit für Linien auf Pflasterbändern (liegt eine Schicht höher als curb). */
+  stone: MeshStandardMaterial;
   gutter: MeshStandardMaterial;
   /** Kleinteile (Laternen, Möbel, Autos) mit Farbe pro Ecke: matt. */
   props: MeshStandardMaterial;
@@ -52,6 +55,8 @@ export interface KiezMaterials {
   /** Markierungen auf der Fahrbahn. */
   marking: MeshStandardMaterial;
   rail: MeshStandardMaterial;
+  /** Rillen neben den Schienen. */
+  groove: MeshStandardMaterial;
   quality: TextureQuality;
   /** Malt alle Texturen in anderer Qualität neu. */
   setQuality(quality: TextureQuality): void;
@@ -78,9 +83,10 @@ const SURFACES = {
     wet: 0.7,
   },
   cobble: { painter: paintCobble, size: 4, density: 192, normal: 3.6, rough: 1, puddles: 0.8, macro: 0.5, wet: 0.65 },
-  grass: { painter: paintGrass, size: 4, density: 128, normal: 2, rough: 1, puddles: 0, macro: 0.7, wet: 0.85 },
+  grass: { painter: paintGrass, size: 8, density: 96, normal: 2.2, rough: 1, puddles: 0, macro: 0.55, wet: 0.85 },
   roof: { painter: paintRoof, size: 4, density: 96, normal: 2, rough: 1, puddles: 0, macro: 0.5, wet: 0.8 },
   tuff: { painter: paintTuff, size: 4, density: 128, normal: 5, rough: 1, puddles: 0, macro: 0.4, wet: 0.85 },
+  stone: { painter: paintCurb, size: 4, density: 128, normal: 3, rough: 1, puddles: 0, macro: 0.2, wet: 0.7 },
   curb: { painter: paintCurb, size: 4, density: 128, normal: 3, rough: 1, puddles: 0, macro: 0.2, wet: 0.7 },
   gutter: { painter: paintGutter, size: 2, density: 192, normal: 5, rough: 1, puddles: 0.9, macro: 0.3, wet: 0.6 },
 } satisfies Record<
@@ -97,8 +103,16 @@ const SURFACES = {
   }
 >;
 type SurfaceId = keyof typeof SURFACES;
+/** Schicht (Polygon-Versatz) der Bodenmaterialien, siehe layers.ts. */
+const SURFACE_LAYER: Partial<Record<SurfaceId, (typeof LAYERS)[keyof typeof LAYERS]>> = {
+  cobble: LAYERS.inlay,
+  grass: LAYERS.green,
+  curb: LAYERS.curbTop,
+  stone: LAYERS.inlayLine,
+  gutter: LAYERS.gutter,
+};
 /** Rinne und Bordstein sind schmaler als die Textur: Die Bodenteile legen ihre UVs selbst (siehe ground.ts). */
-const SURFACE_HEIGHT: Partial<Record<SurfaceId, number>> = { curb: 0.5, gutter: 0.375 };
+const SURFACE_HEIGHT: Partial<Record<SurfaceId, number>> = { curb: 0.5, stone: 0.5, gutter: 0.375 };
 
 const NOISE_GLSL = /* glsl */ `
   varying vec3 vWorldG;
@@ -115,6 +129,23 @@ const NOISE_GLSL = /* glsl */ `
     for (int i = 0; i < 4; i++) { s += a * noiseG(p); p *= 2.03; a *= 0.5; }
     return s;
   }
+`;
+
+/**
+ * Rasen: Die Textur wird ein zweites Mal gedreht und in anderer Größe gelesen und nach Weltposition mit dem ersten Mal
+ * gemischt (Flecken von rund zwanzig Metern), dazu wandert der Farbton von saftig nach trocken. So wiederholt sich
+ * die Kachel nirgends sichtbar.
+ */
+const GRASS_MAP_GLSL = /* glsl */ `
+  vec2 grassUvA = vMapUv;
+  vec2 grassUvB = mat2(0.80, -0.60, 0.60, 0.80) * vMapUv * 0.43 + vec2(0.37, 0.61);
+  float grassMix = smoothstep(0.35, 0.65, fbmG(vWorldG.xz * 0.045 + vec2(3.0, 9.0)));
+  vec4 grassSample = mix(texture2D(map, grassUvA), texture2D(map, grassUvB), grassMix);
+  float grassHue = fbmG(vWorldG.xz * 0.021 + vec2(41.0, 7.0));
+  grassSample.rgb *= mix(vec3(1.10, 1.02, 0.78), vec3(0.84, 1.0, 0.92), smoothstep(0.25, 0.75, grassHue));
+  float grassTrodden = smoothstep(0.66, 0.8, fbmG(vWorldG.xz * 0.16 + vec2(5.0, 23.0)));
+  grassSample.rgb = mix(grassSample.rgb, grassSample.rgb * vec3(1.25, 1.0, 0.7) + vec3(0.05, 0.03, 0.0), grassTrodden * 0.55);
+  diffuseColor *= grassSample;
 `;
 
 function worldVarying(shader: WebGLProgramParametersWithUniforms): void {
@@ -135,7 +166,7 @@ function worldVarying(shader: WebGLProgramParametersWithUniforms): void {
 function groundShader(
   material: MeshStandardMaterial,
   wet: { value: number },
-  options: { puddles: number; macro: number; darken: number },
+  options: { puddles: number; macro: number; darken: number; grass?: boolean },
 ): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWet = wet;
@@ -155,7 +186,7 @@ function groundShader(
       )
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `${options.grass ? GRASS_MAP_GLSL : '#include <map_fragment>'}
         float macroG = fbmG(vWorldG.xz * 0.07);
         diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * macroG, uMacro);
         float puddleG = 0.0;
@@ -254,8 +285,9 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
       roughnessMap: textures.roughnessMap,
       roughness: spec.rough,
       metalness: 0,
+      ...layerOffset(SURFACE_LAYER[id] ?? LAYERS.asphalt),
     });
-    groundShader(material, wet, { puddles: spec.puddles, macro: spec.macro, darken: spec.wet });
+    groundShader(material, wet, { puddles: spec.puddles, macro: spec.macro, darken: spec.wet, grass: id === 'grass' });
     surfaces[id] = { material, textures };
   }
 
@@ -266,18 +298,16 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
   const marking = new MeshStandardMaterial({
     color: 0xd8d6cc,
     roughness: 0.55,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    ...layerOffset(LAYERS.marking),
   });
   const rail = new MeshStandardMaterial({
     color: 0x9aa0a8,
     roughness: 0.25,
     metalness: 0.9,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    ...layerOffset(LAYERS.rail),
   });
+  // Rillen neben den Schienenköpfen (Rillenschiene in der Fahrbahn): dunkler Schlitz.
+  const groove = new MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.85, ...layerOffset(LAYERS.groove) });
 
   const materials: KiezMaterials = {
     atlas,
@@ -289,6 +319,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     roof: surfaces.roof.material,
     tuff: surfaces.tuff.material,
     curb: surfaces.curb.material,
+    stone: surfaces.stone.material,
     gutter: surfaces.gutter.material,
     props,
     metal,
@@ -296,6 +327,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     glowProps,
     marking,
     rail,
+    groove,
     quality,
     setQuality(next) {
       if (next === materials.quality) return;
@@ -330,7 +362,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
         entry.textures.dispose();
         entry.material.dispose();
       }
-      const all: Material[] = [facade, props, metal, glass, glowProps, marking, rail];
+      const all: Material[] = [facade, props, metal, glass, glowProps, marking, rail, groove];
       for (const material of all) material.dispose();
     },
   };
