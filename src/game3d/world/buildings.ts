@@ -79,10 +79,14 @@ export interface BuildingsResult {
   count: number;
   /**
    * Wählt für die Kamerastelle (Szenen-Koordinaten) die Detailstufe jeder Kachel und baut, was fehlt. Billig, wenn die
-   * Kamera still steht; rechnet nur alle halbe Sekunde oder nach ein paar Metern Weg neu.
+   * Kamera still steht; rechnet nur alle halbe Sekunde oder nach ein paar Metern Weg neu. Fehlende Kacheln baut sie
+   * nicht auf einmal, sondern über mehrere Bilder (Zeitbudget je Aufruf, Nachbarkacheln im Voraus); bis dahin steht die
+   * gröbere Stufe. Mit `force` wird alles sofort fertig (Bildschirmfotos, Tests).
    */
   update(position: { x: number; y?: number; z: number }, force?: boolean): void;
   /** Zählt Kacheln je Stufe (für Messung und Tests). */
+  /** Baut die wartenden Kacheln weiter (Zeitbudget je Aufruf); jedes Bild einmal aufrufen. */
+  build(): void;
   lodStats(): { tiles: number; level: number[]; built: number };
 }
 
@@ -133,7 +137,11 @@ const KEEP_OVERLAYS = 6;
 /** Spielraum gegen Hin- und Herspringen an einer Grenze. */
 const LOD_MARGIN = 8;
 /** So viele nahe und mittlere Kacheln bleiben im Speicher (die zuletzt gebrauchten fliegen zuerst raus). */
-const KEEP_NEAR_SETS = 16;
+const KEEP_NEAR_SETS = 24;
+/** Zeit je update()-Aufruf für den Bau von Kacheln (Millisekunden) und wie weit im Voraus gebaut wird (Meter). */
+const BUILD_BUDGET_MS = 3.5;
+const PRELOAD_AHEAD = 28;
+const JUMP_DISTANCE = 60;
 /** Alle so viele Aufrufe von update() wird neu gerechnet, sonst nur nach so vielen Metern Weg. */
 const UPDATE_EVERY = 30;
 const UPDATE_MOVE = 3;
@@ -1670,29 +1678,82 @@ export function buildBuildings(
     for (const [leaf, sink] of sinks) leaf.sets.set(2, finish(sink, `haeuser:${leaf.key}:2`, 2));
   }
 
-  const setOf = (tile: Tile, level: Level): Group => {
-    let g = tile.sets.get(level);
-    if (!g) {
-      const sink = newSink();
-      for (const i of tile.houses) {
-        const plan = plans[i];
-        if (plan) emitHouse(plan, level, sink, false);
+  /** Bauaufträge: Häuser einer Kachel stückweise in eine Senke legen (mit Zeitbudget), am Ende fertig machen. */
+  interface Job {
+    key: string;
+    houses: readonly number[];
+    level: Level;
+    sink: Sink;
+    at: number;
+    done: (sink: Sink) => void;
+  }
+  const jobs: Job[] = [];
+  const queued = new Map<string, Job>();
+  const enqueue = (
+    key: string,
+    houses: readonly number[],
+    level: Level,
+    done: (sink: Sink) => void,
+    urgent: boolean,
+  ) => {
+    const known = queued.get(key);
+    if (known) {
+      // Wird es jetzt gebraucht, rückt es nach vorn.
+      if (urgent && jobs[0] !== known) {
+        jobs.splice(jobs.indexOf(known), 1);
+        jobs.unshift(known);
       }
-      g = finish(sink, `haeuser:${tile.key}:${level}`, level);
-      tile.sets.set(level, g);
+      return;
     }
-    return g;
+    const job: Job = { key, houses, level, sink: newSink(), at: 0, done };
+    queued.set(key, job);
+    if (urgent) jobs.unshift(job);
+    else jobs.push(job);
   };
-  const overlayGroup = (overlay: Overlay): Group => {
-    if (!overlay.group) {
-      const sink = newSink();
-      for (const i of overlay.houses) {
-        const plan = plans[i];
-        if (plan) emitHouse(plan, 0, sink, false);
+  /** Arbeitet Aufträge ab, solange das Budget reicht (Millisekunden); true, wenn etwas fertig wurde. */
+  const work = (budget: number): boolean => {
+    const end = performance.now() + budget;
+    let finished = false;
+    while (jobs.length > 0 && performance.now() < end) {
+      const job = jobs[0];
+      while (job.at < job.houses.length && performance.now() < end) {
+        const plan = plans[job.houses[job.at++]];
+        if (plan) emitHouse(plan, job.level, job.sink, false);
       }
-      overlay.group = finish(sink, `haeuser:auflage:${overlay.key}`, 0);
+      if (job.at < job.houses.length) break;
+      jobs.shift();
+      queued.delete(job.key);
+      job.done(job.sink);
+      finished = true;
     }
-    return overlay.group;
+    return finished;
+  };
+  const wantSet = (tile: Tile, level: Level, urgent: boolean): Group | undefined => {
+    const g = tile.sets.get(level);
+    if (g) return g;
+    enqueue(
+      `${tile.key}:${level}`,
+      tile.houses,
+      level,
+      (sink) => {
+        tile.sets.set(level, finish(sink, `haeuser:${tile.key}:${level}`, level));
+      },
+      urgent,
+    );
+    return undefined;
+  };
+  const wantOverlay = (overlay: Overlay): Group | null => {
+    if (overlay.group) return overlay.group;
+    enqueue(
+      `auflage:${overlay.key}`,
+      overlay.houses,
+      0,
+      (sink) => {
+        overlay.group = finish(sink, `haeuser:auflage:${overlay.key}`, 0);
+      },
+      true,
+    );
+    return null;
   };
 
   /** Abstand der Kamera zum Quader einer Kachel (die Höhe der Kamera über dem Boden zählt mit). */
@@ -1712,6 +1773,7 @@ export function buildBuildings(
   let calls = 0;
   let lastX = Number.NaN;
   let lastY = Number.NaN;
+  let lastH = 0;
   let counter = 0;
   const hide = (tile: Tile) => {
     for (const g of tile.sets.values()) g.visible = false;
@@ -1724,15 +1786,22 @@ export function buildBuildings(
     if (tile.depth === 0) {
       tile.state = levelFor(d, BIG_CUTS, tile.state);
       if (tile.state > 0) {
-        for (const c of tile.children) hide(c);
-        setOf(tile, tile.state === 1 ? 2 : 3).visible = true;
-        return;
+        // Die große Kachel als Ganzes: Solange sie noch gebaut wird, zeigen die kleinen Kacheln weiter ihre Stufe.
+        const whole = wantSet(tile, tile.state === 1 ? 2 : 3, true);
+        if (whole) {
+          for (const c of tile.children) hide(c);
+          whole.visible = true;
+          return;
+        }
       }
       for (const c of tile.children) choose(c, px, py, ph);
       return;
     }
     tile.state = levelFor(d, LEAF_CUTS, tile.state);
-    setOf(tile, tile.state === 0 ? 1 : 2).visible = true;
+    // Stufe 1 (nah) fehlt vielleicht noch: Bis sie fertig ist, bleibt die Stufe 2 stehen (die gibt es von Anfang an).
+    const level: Level = tile.state === 0 ? 1 : 2;
+    const set = wantSet(tile, level, true) ?? tile.sets.get(2);
+    if (set) set.visible = true;
   };
   const refresh = (px: number, py: number, ph: number) => {
     counter++;
@@ -1746,7 +1815,8 @@ export function buildBuildings(
       overlay.shown = wanted;
       if (wanted) {
         overlay.used = counter;
-        overlayGroup(overlay).visible = true;
+        const g = wantOverlay(overlay);
+        if (g) g.visible = true;
       } else if (overlay.group) overlay.group.visible = false;
     }
     // Alte, gerade nicht gebrauchte Auflagen und Stufe-1-Kacheln freigeben.
@@ -1757,6 +1827,17 @@ export function buildBuildings(
         if (o.group) dispose(o.group);
         o.group = null;
       }
+    }
+    // Im Voraus: Nahstufen der Kacheln, auf die man zuläuft, und die großen Kacheln im weiteren Umkreis.
+    for (const leaf of leaves) {
+      if (leaf.sets.has(1)) continue;
+      const d = boxDistance(leaf.x0, leaf.y0, SIZES[1], px, py, ph);
+      if (d < LEAF_CUTS[0] + LOD_MARGIN + PRELOAD_AHEAD) wantSet(leaf, 1, false);
+    }
+    for (const root of roots.values()) {
+      const d = boxDistance(root.x0, root.y0, SIZES[0], px, py, ph);
+      if (d < BIG_CUTS[0] + LOD_MARGIN + PRELOAD_AHEAD * 2) wantSet(root, 2, false);
+      if (d < BIG_CUTS[1] + LOD_MARGIN + PRELOAD_AHEAD * 2) wantSet(root, 3, false);
     }
     const cached = leaves.filter((leaf) => leaf.sets.has(1) && !leaf.sets.get(1)?.visible);
     if (cached.length > KEEP_NEAR_SETS) {
@@ -1788,10 +1869,22 @@ export function buildBuildings(
       const py = -position.z;
       calls++;
       const moved = Math.hypot(px - lastX, py - lastY);
+      // Ein Sprung der Kamera (anderer Blickpunkt) baut sofort fertig, sonst stünde dort kurz die grobe Stufe.
+      if (!Number.isFinite(moved) || moved > JUMP_DISTANCE) force = true;
       if (!force && Number.isFinite(moved) && moved < UPDATE_MOVE && calls % UPDATE_EVERY !== 0) return;
       lastX = px;
       lastY = py;
-      refresh(px, py, Math.max(0, (position.y ?? 0) - 2));
+      lastH = Math.max(0, (position.y ?? 0) - 2);
+      refresh(px, py, lastH);
+      // Fehlende Kacheln: über mehrere Bilder bauen; wurde eine fertig, die Auswahl gleich noch einmal.
+      if (force) {
+        while (jobs.length > 0) work(1e9);
+        refresh(px, py, lastH);
+      }
+    },
+    /** Pro Bild aufrufen: baut mit dem Zeitbudget weiter, auch wenn sich die Kamera nicht bewegt. */
+    build() {
+      if (jobs.length > 0 && work(BUILD_BUDGET_MS) && Number.isFinite(lastX)) refresh(lastX, lastY, lastH);
     },
     lodStats() {
       const level = [0, 0, 0, 0];

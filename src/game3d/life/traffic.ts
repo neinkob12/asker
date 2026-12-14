@@ -39,6 +39,8 @@ export interface Vehicle {
   speed: number;
   /** Seitlicher Versatz (Meter, rechts positiv): Radfahrer am Rand, Autos weichen Radfahrern aus. */
   shift: number;
+  /** Seitlicher Versatz zum Spurrand (Rad, Roller): wächst und schrumpft stetig, auf Kreuzungen 0. */
+  side: number;
   x: number;
   y: number;
   dx: number;
@@ -55,6 +57,11 @@ export interface Vehicle {
   /** Bogen, den das Heck noch nicht ganz verlassen hat (-1: keiner); zählt weiter als belegt. */
   leaving: number;
 }
+
+/** Fester Schritt der Verkehrssimulation (Sekunden); das Bild interpoliert dazwischen (trafficView.ts). */
+export const TRAFFIC_STEP = 1 / 30;
+/** Wie schnell der Versatz zum Spurrand wechselt (m/s). */
+const SIDE_RATE = 1.2;
 
 export interface TrafficMix {
   /** Gewünschte Zahl an Fahrzeugen im Umkreis. */
@@ -133,9 +140,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const place = (vehicle: Vehicle) => {
     const lane = net.lanes[vehicle.lane];
     lane.poly.at(vehicle.s, point);
-    const spec = VEHICLE_SPECS[vehicle.kind];
-    const edge = spec.edge ? Math.max(0, lane.width / 4 - 0.55) : 0;
-    const side = edge + vehicle.shift;
+    const side = vehicle.side + vehicle.shift;
     vehicle.x = point.x + point.dy * side;
     vehicle.y = point.y - point.dx * side;
     vehicle.dx = point.dx;
@@ -164,6 +169,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
         s,
         speed: lane.speed * VEHICLE_SPECS[kind].pace * 0.8,
         shift: 0,
+        side: VEHICLE_SPECS[kind].edge ? Math.max(0, lane.width / 4 - 0.55) : 0,
         x: point.x,
         y: point.y,
         dx: point.dx,
@@ -358,6 +364,11 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
         const shiftGoal = bike && gap < 14 ? -0.75 : 0;
         v.shift += Math.max(-dt, Math.min(dt, shiftGoal - v.shift));
         v.s += v.speed * dt;
+        // Räder halten sich auf der Straße am Rand, in Kreuzungsbögen mittig (sonst ragen sie in die Ecke auf den Bordstein).
+        if (spec.edge) {
+          const goal = lane.road >= 0 ? Math.max(0, lane.width / 4 - 0.55) : 0;
+          v.side += Math.max(-SIDE_RATE * dt, Math.min(SIDE_RATE * dt, goal - v.side));
+        }
         const distance = Math.hypot(v.x - input.player.x, v.y - input.player.y);
         // Wer weit weg lange festsitzt, verschwindet (löst seltene Knoten, ohne dass es jemand sieht).
         const far = distance > TRAFFIC_RADIUS || (v.stuck > 10 && distance > 45);

@@ -17,7 +17,7 @@ import { buildWalkGraph, type WalkEnv } from './paths';
 import { createPigeonsView } from './pigeonsView';
 import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
 import { createScenes, type ScenePlace } from './scenes';
-import { createTraffic, type TrafficMix } from './traffic';
+import { createTraffic, TRAFFIC_STEP, type TrafficMix } from './traffic';
 import { createTrafficView } from './trafficView';
 import { createTramView } from './tramView';
 import { createWalkersView } from './walkersView';
@@ -155,7 +155,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     collision: kiez.collision,
   });
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
-  const trafficView = createTrafficView(group, lanes, cast, clock);
+  const trafficView = createTrafficView(group, lanes, cast, clock, kiez.groundAt);
   const pigeonsView = createPigeonsView(
     group,
     places.flocks.reduce((a, b) => a + b, 0),
@@ -216,6 +216,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
   let time = 0;
   let frozen = false;
   let filled = false;
+  /** Verkehr rechnet in festen Schritten; das Bild interpoliert dazwischen. */
+  let trafficAcc = 0;
+  let trafficTick = 0;
   let scenesBuilt = false;
   const player = { x: 0, y: 0 };
   const lastPlayer = { x: Number.NaN, y: Number.NaN };
@@ -250,7 +253,12 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
-    traffic.step(dt, { player, movers, mix: trafficMix(), time });
+    trafficAcc += dt;
+    while (trafficAcc >= TRAFFIC_STEP) {
+      trafficAcc -= TRAFFIC_STEP;
+      traffic.step(TRAFFIC_STEP, { player, movers, mix: trafficMix(), time });
+      trafficTick++;
+    }
     // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
     const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
     for (const w of crowd.walkers)
@@ -263,7 +271,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     clock.frame++;
     glows.begin();
     walkersView.update(dt, crowd.walkers, camera, glows);
-    trafficView.update(dt, traffic.vehicles, time, camera);
+    trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
     tram.update(dt, time, player, camera);
     scenes.update(dt, camera, glows, tram);
     pigeonsView.update(flocks, kiez.groundAt, mood !== 'night');
@@ -300,8 +308,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       return cast.ready && scenesBuilt;
     },
     update(dt, camera) {
-      if (!cast.ready) cast.build(3);
-      if (!scenesBuilt) scenesBuilt = scenes.build(2);
+      if (!cast.ready) cast.build(1);
+      if (!scenesBuilt) scenesBuilt = scenes.build(1);
       if (frozen) return;
       const step0 = Math.min(dt, 0.1);
       syncPlayer(camera);

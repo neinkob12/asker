@@ -246,6 +246,27 @@ Bauteile weniger Dreiecke als vorher (die fernen Stufen sparen mehr, als die Nä
 Spielraum zum Feinstellen: `DETAIL_CUT` (Abstand der Auflage, 20 m; 30 m kostet in der Seitenstraße rund 300 Tausend
 Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.mjs`, `lodStats()` am `BuildingsResult`.
 
+## Flüssigkeit
+
+Zwei Arten von Rucklern, getrennt behandelt (Messen: `node scripts/game3d-frames.mjs`, siehe Kopf der Datei; `&fps=1` im Labor
+zeigt Bilder pro Sekunde und das längste Bild der letzten Sekunde).
+
+**Fahrzeuge.** Der Verkehr rechnet in festen Schritten (`TRAFFIC_STEP`, 30 Hz, Zähler `tick` in `life/index.ts`); das Bild
+interpoliert zwischen dem letzten und dem jetzigen Schritt (`trafficView.ts`, Anteil `alpha`), die Bildrate spielt keine Rolle
+mehr. Die Fahrtrichtung kommt nicht mehr als Tangente des Segments (Knick an jedem Wegpunkt), sondern aus einem Fahrgestell
+(`life/chassis.ts`, reine Mathematik, getestet): Die Simulation liefert die Vorderachse, die Hinterachse folgt im Abstand der
+halben Länge, die Richtung ist die Verbindung und dreht sich höchstens um Strecke / `MIN_TURN_RADIUS`. Aus Drehrate und Tempo
+folgt die Neigung (Autos neigen sich leicht nach außen, Räder und Roller legen sich nach innen), aus der Beschleunigung das
+Nicken beim Bremsen. Räder und Roller fahren in Kreuzungsbögen mittig (`Vehicle.side` wechselt stetig, vorher sprang der
+Versatz und schob sie auf den Bordstein), die Höhe folgt dem Boden unter beiden Rädern (`groundAt`, weich nachgeführt).
+Nicht umgesetzt: sichtbar einschlagende Vorderräder (die Räder sind Teil der Karosserie-Geometrie im Blender-Modell).
+
+**Hänger.** Hauskacheln werden nicht mehr beim Überschreiten einer Stufengrenze auf einmal gebaut: `buildings.update` legt
+Aufträge an (Haus für Haus, Zeitbudget `BUILD_BUDGET_MS` je Bild über `buildings.build()`), baut Nachbarkacheln im Voraus
+(`PRELOAD_AHEAD`) und zeigt bis dahin die grobe Stufe; Kamerasprünge und der erste Aufruf bauen sofort fertig. Figuren des
+Vorrats und der Szenen entstehen eine pro Bild, das Labor übersetzt nach dem Start alle Shader einmal (`warmShaders`, auch von
+versteckten Objekten).
+
 ## Messwerte
 
 Alles zusammen (glatte Welt, weiche Figuren, Leben auf der Straße) rechnet auf Augenhöhe rund 400 bis 460 Draw Calls und 2,5 bis 2,9 Millionen Dreiecke (gezählt wird alles, was

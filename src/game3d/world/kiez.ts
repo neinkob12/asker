@@ -137,6 +137,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
       props.update(clock, camera);
       atmosphere.update(dt, camera);
       buildings.update(camera.position);
+      buildings.build();
     },
     stats: {
       buildings: buildings.count,
