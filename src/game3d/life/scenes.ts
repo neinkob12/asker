@@ -62,6 +62,8 @@ interface Member {
   ember: number;
   /** Ausgeblendet (z. B. in die Bahn gestiegen). */
   away: boolean;
+  /** Für immer weg (zum Beispiel nach einem Kampf): kommt nicht wieder. */
+  gone?: boolean;
 }
 
 interface LiveScene {
@@ -93,7 +95,9 @@ export interface Scenes {
   /** Wie viele Leute gerade in Szenen stehen. */
   readonly people: number;
   /** Leute in aktiven Szenen mit Figur (zum Anfassen: Schlagen, Anrempeln). */
-  members(): { key: string; x: number; y: number; figure: Figure }[];
+  members(): { key: string; group: string; x: number; y: number; figure: Figure }[];
+  /** Nimmt einen Mitspieler für immer aus der Szene (Kennung wie bei `members`). */
+  remove(key: string): void;
   dispose(): void;
 }
 
@@ -346,13 +350,28 @@ export function createScenes(
         for (const member of scene.members) member.figure?.setNightLift(n);
       }
     },
+    remove(key) {
+      for (const scene of scenes) {
+        scene.members.forEach((member, i) => {
+          if (`${scene.place.key}:${i}` !== key) return;
+          member.away = true;
+          member.gone = true;
+        });
+      }
+    },
     members() {
-      const out: { key: string; x: number; y: number; figure: Figure }[] = [];
+      const out: { key: string; group: string; x: number; y: number; figure: Figure }[] = [];
       for (const scene of scenes) {
         if (!scene.active) continue;
         scene.members.forEach((member, i) => {
           if (member.away || !member.figure?.object.visible) return;
-          out.push({ key: `${scene.place.key}:${i}`, x: member.x, y: member.y, figure: member.figure });
+          out.push({
+            key: `${scene.place.key}:${i}`,
+            group: scene.place.key,
+            x: member.x,
+            y: member.y,
+            figure: member.figure,
+          });
         });
       }
       return out;
@@ -407,13 +426,13 @@ export function createScenes(
           if (tram.dwelling(line)) {
             scene.dwell += dt;
             members.forEach((member, i) => {
-              if (scene.dwell > 3 + i * 1.5) member.away = true;
+              if (scene.dwell > 3 + i * 1.5 && !member.gone) member.away = true;
             });
           } else {
             scene.dwell = 0;
             const since = tram.sinceDeparture(line);
             members.forEach((member, i) => {
-              if (member.away && since > 12 + i * 14) member.away = false;
+              if (member.away && !member.gone && since > 12 + i * 14) member.away = false;
             });
           }
         }

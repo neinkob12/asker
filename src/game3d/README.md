@@ -257,9 +257,44 @@ und heben die Arme). Das Gesicht zeigt Angst oder Wut (`Figure.setMood`), die Fi
 im Umkreis von 9 m schauen hin und bleiben stehen oder rennen weg (`alarm`); Leute in Szenen rennen nie, sie stehen
 fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke der Straße werden ignoriert
 (`take` in `life/fights.ts`). Wer weggerannt ist, verschwindet am Ende seines Wegs (`startFlee` in `life/crowd.ts`).
-Treffer-Gefühl: Kamera-Ruck (`Player.kick`), Faust stoppt am Ziel und federt zurück (`Hands.impact`), die Aufmerksamkeit
-in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Spieler, noch keine Folgen im Spiel
-(Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+**Kampf, Fallen, K.O. und Tod (Runde 8):**
+
+- **Steuerung (Labor):** F = Fäuste; Klick = Schlag, die Fäuste wechseln sich ab; Taste halten = ausholen, loslassen =
+  schwerer Schlag; rechte Maustaste = Deckung (`Hands.block`, `life.setBlocking`). Beim Treffer: Hit-Stop von 45 bis 70 ms
+  (Welt steht, Hände und Blick laufen weiter), Kamera-Ruck zur Schlagseite, Aufmerksamkeit steigt (Schlag 0,07, schwer 0,1,
+  Sturz 0,18, K.O. 0,35, Tod 0,6).
+- **Treffer mit Kraft und Richtung** (`people/reactions.ts`, `hitPose`): Kopf oder Körper, Seite nach Schlagarm; der Kopf
+  schnappt weg, der Oberkörper dreht, bei Körpertreffern klappt er nach vorn. Taumeln geht mit echten Schritten rückwärts
+  (der Gang läuft mit negativem Tempo, `Motion.update`), nicht als Gleiten.
+- **Fallen** (`people/ragdoll.ts`, rein, getestet): ein Verlet-Skelett aus 16 Massepunkten (Schritt 1/120 s, Abstandsketten,
+  Gelenkgrenzen an Knien und Ellbogen, Boden mit Bordstein über `groundAt`). Ein „Tonus“-Plan je Fallart (`back`, `side`,
+  `knees`, `forward`, `limp`) trägt die Hüfte, lässt die Knie einknicken, den Oberkörper verzögert folgen, die Hände fangen
+  oder hängen schlaff (bei K.O.), der Kopf schwingt. Die Art wählt `chooseFall` fest aus Schlüssel, Richtung und Kraft.
+  `poseOf` macht aus den Punkten Knochen-Drehungen, `Motion.setOverride` legt sie auf das Skelett (`FightControl`,
+  `people/fightControl.ts`; nur weiche Figuren haben es, Block- und Paketfiguren kippen als Ganzes).
+- **Aufstehen** (`people/rise.ts`): Aufstützen, Knien, Hocke, Stehen als Schlüsselwinkel; die Hüfte folgt aus dem
+  Bodenkontakt der Vorwärtskinematik (nichts steckt im Boden, nichts schwebt), danach geht die Figur benommen in den Gang
+  über (`dazed`).
+- **Gesundheit, K.O. und Tod:** jede Figur hat Gesundheit aus Wesen und Körperbau (`TOUGHNESS`, fester Schlüssel).
+  Wenige Treffer (`KNOCKDOWN_FORCE`) werfen um, genug Schaden macht bewusstlos (`ko`, Augen zu über `Figure.fight`, Arme
+  hängen); weitere schwere Treffer auf eine Liegende oder ein schnelles Auto (`KILL_FORCE`) töten (`dead`: regungslos, Augen
+  zu, schlaffe Haltung; kein Blut, keine Wunden, keine Waffen). Leichen verschwinden unauffällig, wenn niemand hinsieht
+  (über 14 m entfernt und hinter dem Spieler, nach 50 s, oder über 70 m weg). Das Gesicht bleibt nach der Reaktion bei
+  Schmerz, Wut oder Angst (nicht mehr sofort „ruhig“).
+- **Gegenschlag:** Wesen bestimmt, ob jemand flieht, sich deckt, schubst oder zurückschlägt (`FIGHT_BACK`). Der Schlag hat
+  eine sichtbare Vorwarnung von etwa 0,35 s (`TIMING.windup`, Geste `punch`) und lässt sich durch Zurückweichen oder Blocken
+  vermeiden (`attackLands`: `hit | blocked | miss`). Höchstens zwei Angreifer gleichzeitig (`MAX_ATTACKS`); Freunde aus
+  derselben Szene helfen manchmal. Polizei schlägt nie mit Waffen zu.
+- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) rechnet
+  Gesundheit mit Erholung nach 6 s Pause; Anzeige nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
+  Bei 0 kippt die Kamera, es wird schwarz, nach 4,5 s steht man am selben Ort mit halber Gesundheit wieder auf.
+- **Umstehende** (`alarm`): rennen weg, bleiben und schauen, filmen mit dem Handy (Geste `film`) oder knien sich hin.
+- **Schnittstelle für andere:** `life.strike({ x, y, dirX, dirY, force, source: 'fist' | 'vehicle' })` (Kraft: Schlag
+  `FORCE.jab` 0,3, schwer `FORCE.heavy` 0,62, Auto `VEHICLE_FORCE(speed)`); `life.punch(player, { hand, heavy })` bleibt wie
+  bisher aufrufbar; `life.people()`, `life.lying`, `life.attackers`. Labor: `kiezLab.fight` (`people()`, `face(i, abstand,
+  von)`) für Bildfolgen.
+
+Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
 
 ## Fahren
 
