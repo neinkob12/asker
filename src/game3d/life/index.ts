@@ -1,0 +1,353 @@
+// Leben auf der Straße (3D-Ableger): Passanten mit Zielen, Szenen und Grüppchen, Verkehr mit Ampeln, die Stadtbahn mit
+// Haltestelle, Tauben und Hunde. createLife hängt alles an eine Szene und rechnet es jedes Bild um den Spieler herum.
+// Die Logik (Wegnetz, Spuren, Fahrplan, Ausweichen, Schwärme) liegt in reinen Modulen ohne three.js und ist getestet;
+// hier wird sie verbunden und ins Bild gebracht.
+
+import { Group, type Object3D, type Scene } from 'three';
+import type { MoodId } from '../world/atmosphere';
+import { SegmentGrid } from '../world/geo';
+import type { Kiez } from '../world/kiez';
+import { createCast, FigureClock } from './cast';
+import { type CrowdMix, createCrowd } from './crowd';
+import { createFlocks } from './flock';
+import { segmentsCross } from './geom';
+import { GlowPoints } from './glow';
+import { buildLanes } from './lanes';
+import { buildWalkGraph, type WalkEnv } from './paths';
+import { createPigeonsView } from './pigeonsView';
+import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
+import { createScenes, type ScenePlace } from './scenes';
+import { createTraffic, type TrafficMix } from './traffic';
+import { createTrafficView } from './trafficView';
+import { createTramView } from './tramView';
+import { createWalkersView } from './walkersView';
+
+export interface LifeOptions {
+  /** Schlüssel für allen Zufall (gleicher Schlüssel = gleiches Leben). */
+  key?: string;
+  /** Orte des Kiezes (Plätze, Haltestelle, Szenen). */
+  places?: LifePlaces;
+  /** Stellen, die frei bleiben (z. B. die Figurenreihe des Labors). */
+  keepClear?: readonly { x: number; y: number; r: number }[];
+}
+
+export interface LifeStats {
+  /** Leute im Bild (Passanten mit Figur und Leute in Szenen). */
+  people: number;
+  /** Fahrzeuge (Autos, Räder, Roller) und Züge. */
+  vehicles: number;
+  trams: number;
+  pigeons: number;
+  /** Knoten im Wegnetz und Fahrspuren (zur Kontrolle). */
+  walkNodes: number;
+  lanes: number;
+}
+
+export interface Life {
+  /** Sind alle Figuren gebaut? (Vorher fehlen Passanten im Bild.) */
+  readonly ready: boolean;
+  readonly stats: LifeStats;
+  readonly group: Group;
+  update(dt: number, camera: Object3D): void;
+  setMood(mood: MoodId, rain: boolean): void;
+  /**
+   * Spult die Simulation um `seconds` vor (feste Schritte, ohne Bild) und hält sie dann an: ein fester Zustand der
+   * Straße für Bilder (Labor: &zeitpunkt=). Baut vorher alle Figuren.
+   */
+  advance(seconds: number, camera: Object3D): void;
+  /** Angehalten (nach advance) oder wieder laufen lassen. */
+  setFrozen(frozen: boolean): void;
+  dispose(): void;
+}
+
+const CROWD_MIX: Readonly<Record<MoodId, CrowdMix>> = {
+  day: {
+    count: 36,
+    kinds: { stroll: 4, shopper: 3, dog: 1.5, jogger: 1, stroller: 1.1, phone: 2, couple: 1.7, elder: 1.6 },
+  },
+  dusk: {
+    count: 30,
+    kinds: { stroll: 4, shopper: 2, dog: 1.6, jogger: 1, stroller: 0.5, phone: 2, couple: 2.2, elder: 0.8 },
+  },
+  night: { count: 15, kinds: { stroll: 4, dog: 0.9, jogger: 0.3, phone: 2.5, couple: 2.4, elder: 0.2 } },
+};
+const TRAFFIC_MIX: Readonly<Record<MoodId, TrafficMix>> = {
+  day: { cars: 18, bikes: 6 },
+  dusk: { cars: 16, bikes: 4 },
+  night: { cars: 9, bikes: 2 },
+};
+const NIGHT_LIFT: Readonly<Record<MoodId, number>> = { night: 1, dusk: 0.5, day: 0 };
+/** Fester Schritt der Simulation beim Vorspulen. */
+const ADVANCE_STEP = 1 / 20;
+
+export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}): Life {
+  const key = options.key ?? kiez.data.id;
+  const places = options.places ?? CHLODWIGPLATZ_LIFE;
+  const data = kiez.data;
+  const group = new Group();
+  group.name = 'life';
+  scene.add(group);
+
+  // ------------------------------------------------------------------------------------- Umgebung der Fußgänger
+  const rails = new SegmentGrid(12);
+  data.roads.forEach((road, i) => {
+    if (road.class === 'rail') rails.addLine(road.line, i);
+  });
+  const keepClear = options.keepClear ?? [];
+  const onBlock = (x: number, y: number) => kiez.groundAt(x, y) > 0.05;
+  const standable = (x: number, y: number, clearance = 0.55): boolean => {
+    if (Math.abs(x) > data.half - 2 || Math.abs(y) > data.half - 2) return false;
+    if (!onBlock(x, y)) return false;
+    if (kiez.buildings.index.find(x, y) >= 0) return false;
+    if (rails.nearest(x, y, 2.6)) return false;
+    if (kiez.collision.nearest(x, y, clearance)) return false;
+    for (const c of keepClear) if (Math.hypot(x - c.x, y - c.y) < c.r) return false;
+    return true;
+  };
+  const crossesWall = (ax: number, ay: number, bx: number, by: number): boolean => {
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    const reach = Math.hypot(bx - ax, by - ay) / 2 + 0.2;
+    let hit = false;
+    const test = (s: { ax: number; ay: number; bx: number; by: number }) => {
+      if (!hit && segmentsCross(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by)) hit = true;
+    };
+    kiez.collision.near(mx, my, reach, test);
+    if (!hit) rails.near(mx, my, reach, test);
+    return hit;
+  };
+  const env: WalkEnv = {
+    standable: (x, y) => standable(x, y),
+    open: (ax, ay, bx, by) => !crossesWall(ax, ay, bx, by),
+  };
+  const graph = buildWalkGraph(data.roads, env, { plazas: places.plazas, half: data.half });
+
+  // ------------------------------------------------------------------------------------------- Simulationen
+  const crowd = createCrowd(graph, env, key, { onRoad: (x, y) => !onBlock(x, y), hotspots: places.plazas });
+  const lanes = buildLanes(data.roads, { half: data.half, lights: places.lights });
+  const traffic = createTraffic(lanes, key);
+  /** Nächste freie Stelle (Spirale) um einen Punkt, mit Abstand zu Hindernissen. */
+  const freeSpot = (x: number, y: number, clearance: number): { x: number; y: number } | null => {
+    for (let r = 0; r <= 7; r += 0.5) {
+      const steps = Math.max(1, Math.round(r * 4));
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        if (standable(px, py, clearance)) return { x: px, y: py };
+      }
+    }
+    return null;
+  };
+  const pigeonSpots = places.pigeons
+    .map(([x, y]) => freeSpot(x, y, 1.2))
+    .filter((spot): spot is { x: number; y: number } => spot !== null);
+  const flocks = createFlocks(pigeonSpots, places.flocks, key, (x, y) => standable(x, y, 0.3));
+
+  // ------------------------------------------------------------------------------------------------- Bild
+  const cast = createCast(group);
+  const clock = new FigureClock();
+  const glows = new GlowPoints(160, 0.09);
+  group.add(glows.object);
+  const tram = createTramView(group, data, {
+    stop: { x: places.stop[0], y: places.stop[1] },
+    groundAt: kiez.groundAt,
+    collision: kiez.collision,
+  });
+  const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
+  const trafficView = createTrafficView(group, lanes, cast, clock);
+  const pigeonsView = createPigeonsView(
+    group,
+    places.flocks.reduce((a, b) => a + b, 0),
+  );
+
+  // Szenen: an Läden (Ladenfront aus den Häusern) oder an freien Orten.
+  const scenePlaces: ScenePlace[] = [];
+  for (const plan of places.scenes) {
+    if (plan.kind === 'stop') {
+      const spots = tram.spots.filter((spot) => spot.line === plan.line);
+      if (spots.length === 0) continue;
+      scenePlaces.push({
+        kind: 'stop',
+        key: plan.key,
+        x: spots[0].x,
+        y: spots[0].y,
+        fx: spots[0].dx,
+        fy: spots[0].dy,
+        when: plan.when,
+        size: plan.size,
+        spots,
+      });
+      continue;
+    }
+    let anchor: { x: number; y: number; fx: number; fy: number } | null = null;
+    if (plan.shop) {
+      let best = Number.POSITIVE_INFINITY;
+      for (const front of kiez.buildings.shops) {
+        if (front.shop.id !== plan.shop) continue;
+        const mx = (front.ax + front.bx) / 2;
+        const my = (front.ay + front.by) / 2;
+        const d = Math.hypot(mx - plan.near[0], my - plan.near[1]);
+        if (d >= best) continue;
+        const out = plan.out ?? 1.2;
+        const spot = freeSpot(mx + front.nx * out, my + front.ny * out, 0.45);
+        if (!spot) continue;
+        best = d;
+        // Die Leute sehen zum Laden (gegen die Richtung nach außen).
+        anchor = { x: spot.x, y: spot.y, fx: -front.nx, fy: -front.ny };
+      }
+    }
+    if (!anchor && !plan.shop) {
+      const spot = freeSpot(plan.near[0], plan.near[1], 1.4);
+      const [fx, fy] = plan.facing ?? [1, 0];
+      const len = Math.hypot(fx, fy) || 1;
+      if (spot) anchor = { x: spot.x, y: spot.y, fx: fx / len, fy: fy / len };
+    }
+    if (!anchor) continue;
+    // Schlange: Die Reihe läuft an der Front entlang; ist dort kein Platz, wird sie kürzer.
+    scenePlaces.push({ kind: plan.kind, key: plan.key, ...anchor, when: plan.when, size: plan.size });
+  }
+  const scenes = createScenes(group, scenePlaces, clock, kiez.groundAt);
+
+  // ------------------------------------------------------------------------------------------------ Ablauf
+  let mood: MoodId = 'night';
+  let rain = false;
+  let night = 1;
+  let time = 0;
+  let frozen = false;
+  let filled = false;
+  let scenesBuilt = false;
+  const player = { x: 0, y: 0 };
+  const lastPlayer = { x: Number.NaN, y: Number.NaN };
+  const stats: LifeStats = {
+    people: 0,
+    vehicles: 0,
+    trams: 0,
+    pigeons: 0,
+    walkNodes: graph.x.length,
+    lanes: lanes.roadLanes.length,
+  };
+
+  const crowdMix = (): CrowdMix => {
+    const base = CROWD_MIX[mood];
+    if (!rain) return base;
+    // Bei Regen sind weniger unterwegs, kaum Jogger.
+    return { count: Math.round(base.count * 0.65), kinds: { ...base.kinds, jogger: (base.kinds.jogger ?? 0) * 0.2 } };
+  };
+  const trafficMix = (): TrafficMix => {
+    const base = TRAFFIC_MIX[mood];
+    return rain ? { cars: base.cars + 2, bikes: Math.round(base.bikes * 0.35) } : base;
+  };
+
+  const step = (dt: number) => {
+    time += dt;
+    const mix = crowdMix();
+    if (!filled) {
+      crowd.fill({ player, mix, obstacles: [] });
+      traffic.fill({ player, movers: [], mix: trafficMix(), time });
+      filled = true;
+    }
+    crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
+    const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
+    movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
+    traffic.step(dt, { player, movers, mix: trafficMix(), time });
+    // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
+    const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
+    for (const w of crowd.walkers)
+      threats.push({ x: w.x, y: w.y, r: w.kind === 'jogger' ? 4 : w.kind === 'dog' ? 3 : 1.3 });
+    for (const dog of walkersView.dogs()) threats.push({ x: dog.x, y: dog.y, r: 3.2 });
+    flocks.step(dt, threats);
+  };
+
+  const render = (dt: number, camera: Object3D) => {
+    clock.frame++;
+    glows.begin();
+    walkersView.update(dt, crowd.walkers, camera, glows);
+    trafficView.update(dt, traffic.vehicles, time, camera);
+    tram.update(dt, time, player, camera);
+    scenes.update(dt, camera, glows, tram);
+    pigeonsView.update(flocks, kiez.groundAt, mood !== 'night');
+    glows.end();
+    // Passanten mit Figur (ohne die auf Rad und Roller) und Leute in Szenen.
+    stats.people = cast.inUse - countRiders() + scenes.people;
+    stats.vehicles = traffic.vehicles.length;
+    stats.trams = tram.active;
+    stats.pigeons = mood !== 'night' ? places.flocks.reduce((a, b) => a + b, 0) : 0;
+  };
+  const countRiders = () => {
+    let riders = 0;
+    for (const v of traffic.vehicles) if (v.kind === 'bike' || v.kind === 'escooter') riders++;
+    return riders;
+  };
+
+  const syncPlayer = (camera: Object3D) => {
+    player.x = camera.position.x;
+    player.y = -camera.position.z;
+    // Sprung (anderer Blickpunkt): Die Straße um den neuen Ort sofort füllen.
+    if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
+      crowd.walkers.length = 0;
+      traffic.vehicles.length = 0;
+      filled = false;
+    }
+    lastPlayer.x = player.x;
+    lastPlayer.y = player.y;
+  };
+
+  const life: Life = {
+    group,
+    stats,
+    get ready() {
+      return cast.ready && scenesBuilt;
+    },
+    update(dt, camera) {
+      if (!cast.ready) cast.build(3);
+      if (!scenesBuilt) scenesBuilt = scenes.build(2);
+      if (frozen) return;
+      const step0 = Math.min(dt, 0.1);
+      syncPlayer(camera);
+      step(step0);
+      render(step0, camera);
+    },
+    setMood(next, wet) {
+      mood = next;
+      rain = wet;
+      night = kiez.atmosphere.night;
+      cast.setNightLift(NIGHT_LIFT[next]);
+      scenes.setMood(next, NIGHT_LIFT[next]);
+      walkersView.setMood(night, wet);
+      trafficView.setNight(night);
+      tram.setNight(night);
+      // Neue Szenen der Tageszeit brauchen vielleicht noch Figuren.
+      scenesBuilt = false;
+    },
+    advance(seconds, camera) {
+      cast.build(1e4);
+      scenes.build(1e4);
+      scenesBuilt = true;
+      syncPlayer(camera);
+      const steps = Math.round(seconds / ADVANCE_STEP);
+      // Die letzten zwei Sekunden auch im Bild rechnen, damit Haltung und Gang der Figuren stimmen.
+      const visibleFrom = Math.max(0, steps - Math.round(2 / ADVANCE_STEP));
+      for (let i = 0; i < steps; i++) {
+        step(ADVANCE_STEP);
+        if (i >= visibleFrom) render(ADVANCE_STEP, camera);
+      }
+      if (steps === 0) render(ADVANCE_STEP, camera);
+      frozen = true;
+    },
+    setFrozen(value) {
+      frozen = value;
+    },
+    dispose() {
+      walkersView.dispose();
+      trafficView.dispose();
+      tram.dispose();
+      scenes.dispose();
+      pigeonsView.dispose();
+      cast.dispose();
+      glows.dispose();
+      scene.remove(group);
+    },
+  };
+  return life;
+}

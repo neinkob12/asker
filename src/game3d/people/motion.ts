@@ -205,6 +205,20 @@ export interface MotionOptions {
   stoop?: number;
 }
 
+/**
+ * Körpersprache über dem Gang: Oberkörper vor (positiv) oder zurück, Kopf gesenkt (positiv), Arme vom Körper weg,
+ * Ellbogen gebeugt, Wippen im Stand. Alles in Bogenmaß bzw. Anteilen; 0 überall = ruhige Grundhaltung.
+ */
+export interface Posture {
+  spine: number;
+  head: number;
+  armsOut: number;
+  elbows: number;
+  bounce: number;
+}
+
+export const NEUTRAL_POSTURE: Posture = { spine: 0, head: 0, armsOut: 0, elbows: 0, bounce: 0 };
+
 export interface Motion {
   /** Ein Bild weiter: dt in Sekunden, speed in m/s. */
   update(dt: number, speed: number): void;
@@ -216,6 +230,8 @@ export interface Motion {
   look(yaw: number, pitch: number, weight: number): void;
   /** Welche Geste gerade zu sehen ist (auch beim Ausblenden) und wie stark (0 bis 1). */
   readonly shown: { kind: GestureKind | null; weight: number };
+  /** Körpersprache (Stimmung); gleitet weich hinüber. */
+  setPosture(posture: Posture): void;
 }
 
 export function createMotion(rig: Rig, rng: () => number, options: MotionOptions = {}): Motion {
@@ -248,6 +264,8 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
   /** Eine neue Geste wartet, bis die alte ausgeblendet ist (sonst springt die Haltung). */
   let queued: { kind: GestureKind; seconds: number } | null = null;
   const shown: Motion['shown'] = { kind: null, weight: 0 };
+  let postureGoal: Posture = NEUTRAL_POSTURE;
+  const posture: Posture = { ...NEUTRAL_POSTURE };
 
   const euler = (id: PoseBone, base: Euler, pose: Pose, weight: number): void => {
     const target = pose[id];
@@ -265,6 +283,9 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
 
   return {
     shown,
+    setPosture(next): void {
+      postureGoal = next;
+    },
     look(yaw, pitch, weight): void {
       lookYaw = yaw;
       lookPitch = pitch;
@@ -292,6 +313,9 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       psi = (psi + dt * gait.rate * (speed > 0.05 ? 1 : 0)) % 1;
       const g = smooth(walk);
       const breath = Math.sin(time * 1.7);
+      const pk = 1 - Math.exp(-dt * 3);
+      for (const key of Object.keys(posture) as (keyof Posture)[])
+        posture[key] += (postureGoal[key] - posture[key]) * pk;
 
       // Gewicht verlagern: alle paar Sekunden aufs andere Bein.
       untilShift -= dt;
@@ -322,7 +346,7 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       // Hüfthöhe: so tief, dass beide Füße am Boden ihr Ziel erreichen; nie höher als gestreckt stehen.
       const bound = (f: FootPose): number => f.y + SLACK * Math.sqrt(Math.max(1, REACH * REACH - f.z * f.z));
       const hipY = Math.min(softMin(bound(left), bound(right), 3), LEG.hip + 1);
-      bones.hips.position.y = hipY * scale;
+      bones.hips.position.y = (hipY + (1 - walk) * posture.bounce * Math.abs(Math.sin(time * 4.2))) * scale;
 
       solveLeg(left.z, left.y, hipY, angles);
       bones.legL.rotation.set(-angles.thigh, 0, 0);
@@ -343,7 +367,7 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       const pelvisYaw = -g * PELVIS_YAW * swing * pace;
       bones.hips.rotation.set(0, pelvisYaw, roll);
       const spineBase: Euler = [
-        0.03 + stoop + 0.025 * Math.min(speed, 3) * g + (1 - g) * breath * 0.007,
+        0.03 + stoop + posture.spine + 0.025 * Math.min(speed, 3) * g + (1 - g) * breath * 0.007,
         g * (PELVIS_YAW + SHOULDER_YAW) * swing * pace + (1 - g) * Math.sin(time * 0.4) * 0.03,
         -roll * 0.6,
       ];
@@ -378,12 +402,12 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       const cosL = Math.cos(cycle - 0.2);
       const cosR = -cosL;
       const idleArm = breath * 0.01;
-      const elbowLeft = 0.2 + 0.55 * Math.max(0, -cosL) * g * pace;
-      const elbowRight = 0.2 + 0.55 * Math.max(0, -cosR) * g * pace;
-      euler('armL', [armAmp * cosL + idleArm, 0, 0.05], pose, w);
-      euler('armR', [armAmp * cosR - idleArm, 0, -0.05], pose, w);
-      euler('elbowL', [-elbowLeft - (1 - g) * 0.03 * breath, 0, 0], pose, w);
-      euler('elbowR', [-elbowRight, 0, 0], pose, w);
+      const elbowLeft = 0.34 + 0.55 * Math.max(0, -cosL) * g * pace;
+      const elbowRight = 0.38 + 0.55 * Math.max(0, -cosR) * g * pace;
+      euler('armL', [armAmp * cosL + idleArm + 0.07, 0, 0.09 + posture.armsOut], pose, w);
+      euler('armR', [armAmp * cosR - idleArm + 0.05, 0, -0.09 - posture.armsOut], pose, w);
+      euler('elbowL', [-elbowLeft - (1 - g) * 0.03 * breath - posture.elbows, 0, 0], pose, w);
+      euler('elbowR', [-elbowRight - posture.elbows, 0, 0], pose, w);
       euler('spine', spineBase, pose, w);
       // Der Kopf gleicht die Drehung des Oberkörpers (und die Haltung) aus und sieht im Stehen umher, solange er kein
       // Ziel hat; mit Ziel dreht er sich zu ihm und der Oberkörper ein Stück mit.
@@ -392,7 +416,12 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       euler(
         'head',
         [
-          -0.02 - g * 0.03 - stoop * 0.55 + (1 - g) * Math.sin(time * 0.29) * 0.06 * glance,
+          -0.02 -
+            g * 0.03 -
+            stoop * 0.55 +
+            posture.head -
+            posture.spine * 0.6 +
+            (1 - g) * Math.sin(time * 0.29) * 0.06 * glance,
           -bodyYaw * 0.8 + (1 - g) * Math.sin(time * 0.37 + 1) * 0.35 * glance,
           -roll * 0.3,
         ],

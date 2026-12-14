@@ -7,3 +7,4 @@ playwright-report
 screenshots
 __pycache__/
 .venv-roads/
+*.blend1

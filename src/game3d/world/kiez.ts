@@ -1,8 +1,9 @@
 // Baut einen Kiez aus seinen Daten zusammen: Boden, Häuser, Wahrzeichen, Straßenmöbel, Licht. Liefert alles, was das
 // Spiel später braucht: die Szene, die Kollision (Wände als Strecken), die Höhe des Bodens und Schalter für Stimmung,
-// Regen und Pixelgröße.
+// Regen und Texturqualität.
 
 import { Group, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import type { TextureQuality } from '../textures/atlas';
 import { type Atmosphere, createAtmosphere, type MoodId } from './atmosphere';
 import { type BuildingsResult, buildBuildings } from './buildings';
 import { AreaIndex, ringArea, type SegmentGrid } from './geo';
@@ -13,8 +14,8 @@ import { buildProps, type PropsResult } from './props';
 import type { KiezArea, KiezBuilding, KiezData } from './types';
 
 export interface KiezOptions {
-  /** Pixel pro Meter der Texturen (16 oder 32). */
-  density: number;
+  /** Texturqualität: Pixel pro Meter an Fassaden und Böden (mittel oder hoch). */
+  quality: TextureQuality;
   /** Feste Läden: ein Punkt im Haus und die Kennung des Ladens. */
   shops?: readonly { at: readonly [number, number]; shop: string }[];
 }
@@ -31,7 +32,7 @@ export interface Kiez {
   /** Höhe des Bodens an einem Punkt (Daten-Koordinaten): Gehweg oder Fahrbahn. */
   groundAt(x: number, y: number): number;
   setMood(mood: MoodId, rain: boolean): void;
-  setDensity(density: number): void;
+  setQuality(quality: TextureQuality): void;
   update(dt: number, camera: PerspectiveCamera): void;
   stats: { buildings: number; shops: number; lamps: number; trees: number; cars: number };
   dispose(): void;
@@ -61,7 +62,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     green: source.green.map(normalize),
     water: source.water.map(normalize),
   };
-  const materials = createMaterials(options.density);
+  const materials = createMaterials(options.quality);
   const group = new Group();
   group.name = `kiez:${data.id}`;
   scene.add(group);
@@ -100,7 +101,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     }
   }
 
-  const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops);
+  const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops, buildings.doors);
   group.add(props.group);
   for (const [ax, ay, bx, by] of props.colliders) collision.add({ ax, ay, bx, by, ref: -1 });
 
@@ -110,9 +111,10 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
   const apply = () => {
     materials.setGlow(atmosphere.night * 0.9);
     materials.setWetness(atmosphere.wetness);
-    props.setNight(atmosphere.night, atmosphere.fogDensity);
+    props.setNight(atmosphere.night, atmosphere.fogDensity, atmosphere.wetness);
   };
 
+  let clock = 0;
   const kiez: Kiez = {
     group,
     data,
@@ -126,11 +128,15 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
       atmosphere.set(mood, rain);
       apply();
     },
-    setDensity(density) {
-      materials.setDensity(density);
+    setQuality(quality) {
+      materials.setQuality(quality);
     },
     update(dt, camera) {
+      clock += dt;
+      materials.update(clock);
+      props.update(clock, camera);
       atmosphere.update(dt, camera);
+      buildings.update(camera.position);
     },
     stats: {
       buildings: buildings.count,
@@ -141,6 +147,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     },
     dispose() {
       props.dispose();
+      materials.dispose();
       atmosphere.dispose();
       scene.remove(group);
     },

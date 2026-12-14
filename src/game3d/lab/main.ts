@@ -1,15 +1,16 @@
 // Stil-Labor des 3D-Spiels (Auftrag 53): eine Ecke am Chlodwigplatz zum Ansehen und Durchlaufen. Hier wird das Design
-// festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Pixelgröße der Texturen, Art der Figuren.
+// festgelegt, bevor das Spiel gebaut wird: Stimmung und Licht, Texturqualität, Art der Figuren.
 //
 // Adresse: /3d/ (Entwicklung: npm run dev, dann http://localhost:5173/3d/). Parameter für Bilder:
 //   ?ansicht=platz|torburg|kreisel|ring|gasse|figuren|gang|vielfalt|ueberblick  &zeit=nacht|daemmerung|tag  &regen=0|1|auto
-//   &pixel=16|32  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
+//   &textur=mittel|hoch (Texturqualität, Standard hoch)  &ui=0 (ohne Bedienfeld)  &namen=0 (ohne Schilder)  &fokus=0..6 (Nahaufnahme einer Figur der Reihe)
 //   &seite=1 (Nahaufnahme von der Seite)  &gehen=1 (die Reihe geht auf der Stelle)  &solo=1 (nur die Figur im Fokus)  &abstand=  &hoehe=
 //   &geste=winken|handy|uebergabe|reden (die Reihe zeigt eine Geste)  &blick=0 (die Figuren sehen den Spieler nicht an)
 //   &haende=handy|uebergabe|faeuste (Ego-Hände sofort in dieser Haltung; im Spiel: Tab Handy, G Übergabe, F Fäuste)
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
+//   &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -19,10 +20,13 @@ import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
+import { createLife } from '../life';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
+import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
+import { GALLERY_PER_ROW, GALLERY_SPACING, galleryIds } from '../world/gallery';
 import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
 import { GALLERY_GROUPS } from './gallery';
@@ -58,7 +62,7 @@ function start(): void {
     /** Regen: 'auto' folgt dem Wetterplan (nur manchmal), '1' dauernd, '0' nie. */
     rainMode: (['0', '1'].includes(params.get('regen') ?? '') ? params.get('regen') : 'auto') as '0' | '1' | 'auto',
     rain: params.get('regen') === '1',
-    density: params.get('pixel') === '32' ? 32 : 16,
+    quality: (params.get('textur') === 'mittel' ? 'medium' : 'high') as TextureQuality,
     view: VIEWS.find((view) => view.id === params.get('ansicht'))?.id ?? VIEWS[0].id,
     gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
     hands: HANDS_PARAM[params.get('haende') ?? ''] ?? ('none' as HandState),
@@ -92,7 +96,7 @@ function start(): void {
   );
   const handsLayer = stage.addOverlay(hands.scene, hands.camera);
   hands.warm(stage.renderer);
-  const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { density: state.density, shops: LAB_SHOPS });
+  const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { quality: state.quality, shops: LAB_SHOPS });
   const player = createPlayer(
     stage.camera,
     stage.renderer.domElement,
@@ -106,6 +110,7 @@ function start(): void {
     kiez.setMood(state.mood, state.rain);
     // Gesichter und Hände leuchten im Dunkeln etwas mit (Nacht ganz, Dämmerung halb, Tag nicht).
     people.setNightLift(NIGHT_LIFT[state.mood]);
+    life?.setMood(state.mood, state.rain);
     hands.setMood(state.mood, state.rain);
     hands.setNightLift(NIGHT_LIFT[state.mood]);
     const clock = LAB_TIMES[state.mood];
@@ -167,15 +172,15 @@ function start(): void {
         },
       },
       {
-        label: 'Pixel pro Meter',
+        label: 'Texturqualität',
         choices: [
-          { value: 16, label: '16 (grob)' },
-          { value: 32, label: '32 (fein)' },
+          { value: 'medium', label: 'Mittel (32 px/m)' },
+          { value: 'high', label: 'Hoch (64 px/m)' },
         ],
-        get: () => state.density,
-        set: (value: number) => {
-          state.density = value;
-          kiez.setDensity(value);
+        get: () => state.quality,
+        set: (value: TextureQuality) => {
+          state.quality = value;
+          kiez.setQuality(value);
         },
       },
       {
@@ -265,15 +270,41 @@ function start(): void {
     gallery: state.view === 'vielfalt' ? { group: state.group, back: state.back } : null,
   });
   people.setMood(state.face);
+  // Leben auf der Straße (life/): Passanten, Szenen, Verkehr, Stadtbahn, Tauben. Die Figurenreihe bleibt frei.
+  const life =
+    params.get('leben') === '0'
+      ? null
+      : createLife(stage.scene, kiez, {
+          keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
+        });
+  const ids = galleryIds(window.location.search);
+  const moment = params.get('zeitpunkt');
   const showLabels = () =>
     people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
-  const lab = { frames: 0, peopleReady: false };
+  const lab = { frames: 0, peopleReady: false, lifeReady: life === null };
   people.ready.then(() => {
     lab.peopleReady = true;
     showLabels();
     // ?fokus=<n>: ganz nah an die n-te Figur der Reihe (für Nahaufnahmen von Gesichtern).
     const focus = params.get('fokus');
-    if (focus !== null) {
+    const gallery = kiez.props.gallery;
+    if (gallery) {
+      // ?moebel=alle|<kennungen>: Möbelgalerie. fokus=<n>: n-tes Möbel, abstand/hoehe wie bei den Figuren.
+      const distance = Number(params.get('abstand') ?? 9);
+      const height = Number(params.get('hoehe') ?? 1);
+      const rise = Number(params.get('oben') ?? 1.6);
+      const first = focus === null ? null : Number(focus);
+      const cols = GALLERY_PER_ROW;
+      const gx =
+        first === null
+          ? gallery.x
+          : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * GALLERY_SPACING;
+      const gy =
+        first === null
+          ? gallery.y
+          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * GALLERY_SPACING;
+      player.lookFrom([gx, gy - distance, rise], [gx, gy, height], true);
+    } else if (focus !== null) {
       const y = figureY(Number(focus));
       const distance = Number(params.get('abstand') ?? 1.9);
       const height = Number(params.get('hoehe') ?? 1.5);
@@ -328,13 +359,22 @@ function start(): void {
     handsLayer.setEnabled(hands.visible);
     kiez.update(dt, stage.camera);
     people.update(dt, stage.camera);
+    if (life) {
+      life.update(dt, stage.camera);
+      // &zeitpunkt=: sobald alle Figuren stehen, vorspulen und anhalten (fester Zustand für Bilder).
+      if (!lab.lifeReady && life.ready) {
+        if (moment !== null) life.advance(Number(moment) || 0, stage.camera);
+        lab.lifeReady = true;
+      }
+    }
     sinceStats += dt;
     if (sinceStats > 0.5) {
       sinceStats = 0;
       const s = stage.stats;
       panel.setStats(
         `${s.fps.toFixed(0).padStart(3)} Bilder/s\n${String(s.calls).padStart(3)} Draw Calls\n${(s.triangles / 1000).toFixed(0).padStart(3)} Tsd. Dreiecke\n` +
-          `${kiez.stats.buildings} Häuser · ${kiez.stats.lamps} Laternen`,
+          `${kiez.stats.buildings} Häuser · ${kiez.stats.lamps} Laternen` +
+          (life ? `\n${life.stats.people} Leute · ${life.stats.vehicles + life.stats.trams} Fahrzeuge` : ''),
       );
     }
   });
@@ -348,12 +388,13 @@ function start(): void {
       kiez,
       player,
       hands,
+      life,
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);
         // Wer den Regen von Hand setzt, schaltet den Wetterplan ab.
         if (next.rain !== undefined) state.rainMode = next.rain ? '1' : '0';
-        if (next.density !== undefined) kiez.setDensity(state.density);
+        if (next.quality !== undefined) kiez.setQuality(state.quality);
         applyMood();
         if (next.view !== undefined) applyView();
         panel.refresh();
