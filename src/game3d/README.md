@@ -422,8 +422,17 @@ Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese,
 - **Boden** (`world/ground.ts`): Rasen mit Bordstein-Einfassung (`EDGING`), Wege als Pflaster-Einlage mit Bordsteinnaht,
   Gleise bündig mit Rillen, Absenkungen und Rampen an Übergängen (aus den Fußwegen erkannt), Zebrastreifen (Straßen ohne Ampel)
   oder gestrichelte Furten, Haltelinien. `buildGround` liefert `crossings`.
-- **Wiese:** Textur `paintGrass` (8 m Kachel, in Metern, ohne sichtbare Wiederholung, Kahlstellen, Klee, Laub), im Shader zwei
-  gedrehte Proben nach Weltposition (`GRASS_MAP_GLSL`). Echte Halme in `world/grass.ts` (instanziert, `GRASS_NEAR` 26 m, Wind).
+- **Wiese (14.12.2026, überarbeitet):** Das Rasenfeld (`world/lawn.ts`: trocken, saftig, Erde, Trampelpfade) steht identisch in TS
+  und GLSL (`LAWN_GLSL`, ganzzahlige Hashes); Boden-Shader und Halme lesen dasselbe Feld, darum gibt es keinen Ring bei der
+  Grenze der Halme. `world/grass.ts`: nahe Büschel (9 Halme, 5 je Quadratmeter-Raster 0,2 m, bis 12 m), ferne (3 Dreiecke, bis 40 m),
+  Blumen (Gänseblümchen, Löwenzahn, Klee, bis 10 m), Laub unter Bäumen, dichter Rand an der Einfassung. Jede Instanz trägt Ton und
+  Rang in `instanceColor`; der Shader schrumpft sie, wenn die Dichte der Entfernung unter ihren Rang fällt (weiches Ausblenden),
+  dazu Wind und dunkler Fuß. Pfade (`setLawnPaths`) schneiden spitze Ecken ab. Kein Schatten von Halmen. Nasser Boden dunkler (`wetUniform`).
+- **Übergänge (14.12.2026):** `world/clip.ts` (Zerlegen und Beschneiden von Flächen), `world/crossings.ts` (reine Geometrie: Übergänge
+  senkrecht von Bordstein zu Bordstein, Absenkungen `Drop`, Zebra, Furt, Haltelinie, Rillenplatten), `world/ground.ts` (Bordstein
+  und Rinne mit Gehrung durchgehend, Rampen mit Flanken, Pflaster nur auf Flächen mit Nahtstein, Gullys und Schächte). Die Prüfung
+  ohne Browser steht in `world/ground.test.ts`. Die grüne Kiste am Platz war ein freistehendes OSM-Häuschen ohne Merkmale: ersetzt durch
+  eine Trafostation (`world/substation.ts`).
 - **Platz von Hand** (`world/plaza.ts`, Daten `world/data/chlodwigplatz-plaza.ts` in Achsenkoordinaten: `s` zum Platz, `t` nach
   Osten): Vorplatz mit Fächer aus Steinbändern zum Tor, Brunnen, Sitzinseln, Beete mit Hecke, Fahrradbügel, Poller, Laternenraster,
   Lichterketten für den Abend. Baumscheiben für jeden Baum auf Pflaster (`treeSpots`). Bänke allgemein (`street.ts`): neben einem

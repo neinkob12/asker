@@ -59,6 +59,29 @@ export function paintAsphalt(t: Layers): void {
   }
 }
 
+/**
+ * Blindenleitfeld (Rippenplatten, 60 cm Kante = vier Platten à 30 cm): helles Beton-Gelbgrau, auf jeder Platte sieben
+ * erhabene Rippen quer zur Gehrichtung, dazwischen glatt. Die Rippen sitzen in der Höhenschicht, damit sie im Streiflicht
+ * Schatten werfen.
+ */
+export function paintTactile(t: Layers): void {
+  const rng = keyedRandom('surface:tactile');
+  const slab = 0.3;
+  const joint = 0.012;
+  box(t, 0, 0, t.w, t.h, { color: 0x77736a, bump: 0.3, rough: 1 });
+  for (let y = 0; y < t.h - 1e-6; y += slab) {
+    for (let x = 0; x < t.w - 1e-6; x += slab) {
+      const color = shade(0xcbc5ae, 0.94 + rng() * 0.1);
+      box(t, x + joint / 2, y + joint / 2, slab - joint, slab - joint, { color, bump: 0.4, rough: 0.8, radius: 0.01 });
+      for (let k = 0; k < 7; k++) {
+        const rx = x + 0.03 + k * 0.04;
+        box(t, rx, y + 0.02, 0.022, slab - 0.04, { color: shade(color, 1.07), bump: 0.95, rough: 0.7, radius: 0.011 });
+      }
+    }
+  }
+  noise(t.color, 0, 0, t.w, t.h, 'grain', 0.1, 0.25);
+}
+
 /** Gehwegplatten 30 × 30 cm aus Beton mit Sandfugen, einzelne fleckig, gesprungen oder mit Kaugummi. */
 export function paintPavement(t: Layers): void {
   const rng = keyedRandom('surface:pavement');
