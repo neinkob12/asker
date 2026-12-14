@@ -208,9 +208,7 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   E-Roller halten Abstand entlang der Spur, warten an einer Haltelinie, die nicht in fremde Spuren ragt, und fahren nur in
   eine Kreuzung, wenn kein kreuzender oder einmündender Weg belegt ist (`junctionConflicts`); in den Kreisel fädelt nur ein,
   wer ihn halb leer findet. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
-- **Stadtbahn** (`tramPlan.ts`, `tramView.ts`): zwei Züge aus je zwei Teilen in Rot-Weiß ohne Logo oder Schriftzug, auf den
-  Gleisen mit Fahrdraht und Masten, halten an der Haltestelle mit Bahnsteig, Wartehäuschen und Anzeige; Fahrplan als
-  Tabelle (anfahren, rollen, bremsen, 22 s halten). Steht der Spieler im Gleis, wartet der Zug.
+- **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.
 
@@ -259,6 +257,49 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
 Treffer-Gefühl: Kamera-Ruck (`Player.kick`), Faust stoppt am Ziel und federt zurück (`Hands.impact`), die Aufmerksamkeit
 in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Spieler, noch keine Folgen im Spiel
 (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+
+## Bahn und Bus
+
+Stadtbahn und Busse am Chlodwigplatz, mit Fahrplan, Halt und Zielanzeigen. **Ohne Logo, Schriftzug oder Wappen**: nur Farben
+(Weiß, Rot, dunkles Fensterband), Formen, Liniennummern und Ziele. Was von der Kölner Linienführung stimmt und was nicht
+nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
+
+- **Modelle** (`tools/build-vehicles.py`, Ausgabe `world/data/transit.json`, getrennt von `vehicles.json`; ein Lauf mit
+  `--write` und Modellnamen ersetzt nur diese Modelle in den Dateien): `tram_head` (mit Stromabnehmer am Fahrdraht, 5,5 m) und
+  `tram_tail` (je ein Wagenteil, 14,4 m, 2,67 m breit, Führerstand bei +X), `tram_door` (ein Türflügel, eigene Instanzen, damit
+  er aufgehen kann), `bus_solo` (12 m), `bus_front` und `bus_rear` (Gelenkbus, 9,5 + 8,6 m mit Faltenbalg-Stummeln).
+  Bahn: Querschnitts-Loft mit Subsurf, Hülle als dünne Schale mit **offenen** Fenster- und Türöffnungen (Boolean), dahinter
+  Innenraum mit Sitzen, Haltestangen, Deckenlicht (nachts leuchtend, Art `window_lit`) und Fahrgast-Silhouetten; große
+  gewölbte Frontscheibe, Scheinwerfer und Rücklichter, Zielanzeige als Vertiefung, Türtaster (grün), Kupplung, Drehgestelle mit
+  Schürzen, Dachklimageräte, Faltenbalg. Bus: Loft, Frontscheibe, Zielanzeige vorn und seitlich, Türen als Aufdruck, Radhäuser,
+  Spiegel, Dachanlagen. Nah rund 13 Tausend Dreiecke je Bahnteil (ein Zug nah: höchstens zwei Teile), fern rund 1 Tausend;
+  Bus nah 4 bis 5,5 Tausend. Die Zielanzeigen sind **Vierecke aus einem Schildatlas** (`life/signs.ts`: LED-Punktraster
+  orange auf Schwarz, Abfahrtstafel, Haltestellenschild; ein Draw Call), nicht im Modell; das Modell liefert nur Ort und
+  Richtung (`signs` in `transit.json`).
+- **Daten** (`life/transit.ts`, reine Daten): Linien 15 (Chorweiler / Ubierring) und 16 (Niehl / Bonn-Bad Godesberg),
+  Takt (`TRAM_HEADWAY`: tags 105 s, nachts 270 s je Richtung, mit kleinem Schlüssel-Jitter; im Spiel dichter als in
+  Wirklichkeit), Aufenthalt `TRAM_DWELL` 20 s, Buslinien 132, 133, 106, 142 mit Strecke (Wegpunkte), Haltestellen
+  (`world/data/transitStops.ts`) und Takt.
+- **Bahn** (`life/tramPlan.ts`): Bewegung als ruckbegrenzte S-Kurve (`accelCurve`: Beschleunigung steigt und fällt weich,
+  Ort und Tempo geschlossen berechnet, Bremsen ist dieselbe Kurve rückwärts), Tür-Ablauf (öffnen 1,2 s nach dem Stillstand, schließen
+  4,4 s vor der Abfahrt; die Klingel ist nur ein Kommentar, kein Ton), Fahrplan `createTimetable` (Linien im Wechsel, Gleis für
+  Gleis, Nachttakt; Abfahrten fest aus `keyedRandom`). Die Anzeige an der Haltestelle (`Abfahrtstafel`) liest denselben Plan
+  (`upcoming`) und zeichnet nur bei geändertem Text neu. `life/tramView.ts` setzt je Zug vier Wagenteile (zwei gekuppelte
+  Wagen, hintere Teile gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
+  Bahnsteigseite (Stöpsel-Tür), Zielanzeige vorn und hinten, und hält an, wenn der Spieler im Gleis steht oder der Zug davor
+  zu nah ist.
+- **Bus** (`life/busPlan.ts`, `life/busView.ts`): eigene Simulation, die den Verkehr nur liest. Der Weg einer Linie wird
+  aus Wegpunkten über die Fahrspuren (`life/lanes.ts`) und Bögen der Kreuzungen berechnet (`buildRoute`, kürzester Weg), die
+  Haltestelle ist ein Bogenpunkt auf der Spur. Der Bus bremst vor dem Vordermann (Auto, Bus, Fußgänger auf der Fahrbahn),
+  hält an roten Ampeln (`lightColor`) und fährt nur in eine Kreuzung, wenn dort nichts im Weg ist; dann steht er 10 bis 18 s an der
+  Haltestelle und fährt weiter. Die Busse zählen für den Verkehr als Hindernis (`movers()`), damit Autos dahinter bremsen. Gelenkbusse
+  werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
+- **Haltestellen**: Häuschen und Schild der Bahn in `tramView.ts` (Bahnsteig, Wartehäuschen, Schild mit Name und Linien,
+  Abfahrtstafel), Häuschen und Schild der Bushaltestellen in `world/street.ts` (`busShelters`, Möbel `shelter`, `stopsign`).
+- **Stöße**: `Life.footprints()` liefert (aus `TramView.footprints()` und `BusSim.footprints()`) die aktuellen
+  Rechtecke (`Footprint`: Mitte, Richtung, halbe Länge und Breite) für `engine/player.ts`.
+- **Messwerte** (Labor, Ring, Tag, vorher gegen nachher): siehe unten im Bericht der Änderung; Budget war +20 Draw Calls und
+  +120 Tausend Dreiecke. Tests: `life/tramPlan.test.ts`, `life/busPlan.test.ts`, `world/vehicles.test.ts`.
 
 ## Häuser aus Blender
 
@@ -371,10 +412,10 @@ Sekunde sind dort nicht aussagekräftig**, die zeigt das Bedienfeld im Browser a
 ## Fahrzeuge aus Blender
 
 Alle Fahrzeuge sind in Blender modelliert (`tools/build-vehicles.py`, Python-Paket `bpy`; ohne Argumente alle Modelle, mit
-Modellnamen ein Teillauf nach `/tmp/vehicles-partial.json`). Ausgabe: `world/data/vehicles.json` (rund 1,4 MB: Lagen in
+Modellnamen ein Teillauf nach `/tmp/vehicles-partial.json`). Ausgabe: `world/data/vehicles.json` (rund 1,2 MB: Lagen in
 Tausendstel als Int16, Normalen Int8, Verdeckung Uint8, Indizes Uint16, Base64) und `tools/vehicles.blend`. Modelle: `klein`,
 `kombi`, `limousine`, `suv`, `van` (auch parkender Transporter), `taxi` (Dachschild mit dem einzigen erlaubten Text "TAXI"),
-`bike`, `escooter`, `stroller`, `tram_head`, `tram_tail` (rot-weiß, ohne Logo, mit Gelenk, Stromabnehmer und Scheinwerfern).
+`bike`, `escooter`, `stroller`. Bahn und Busse stehen in `world/data/transit.json` (siehe "Bahn und Bus").
 Karosserie als Querschnitts-Loft mit Subsurf, Radhäuser per Boolean, Scheiben, Lampen, Kühlergrill und Türfugen als auf die
 Hülle projizierte Flächen, Felgen mit Speichen, Reifen mit Profilkante; Kennzeichen und Schriftzüge sind erfunden, keine Marke.
 

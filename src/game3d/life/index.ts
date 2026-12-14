@@ -8,6 +8,8 @@ import type { DynamicColliders } from '../engine/colliders';
 import type { MoodId } from '../world/atmosphere';
 import { SegmentGrid } from '../world/geo';
 import type { Kiez } from '../world/kiez';
+import { createBusSim } from './busPlan';
+import { createBusView } from './busView';
 import { createCast, FigureClock } from './cast';
 import { type CrowdMix, createCrowd } from './crowd';
 import { BODY_RADIUS, createFights, type PunchResult } from './fights';
@@ -19,9 +21,11 @@ import { buildWalkGraph, type WalkEnv } from './paths';
 import { createPigeonsView } from './pigeonsView';
 import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
 import { createScenes, type ScenePlace } from './scenes';
+import { createSignBoard } from './signs';
 import { createTraffic, type TrafficMix, VEHICLE_SPECS } from './traffic';
 import { createTrafficView } from './trafficView';
 import { createTramView } from './tramView';
+import type { Footprint } from './transit';
 import { createWalkersView } from './walkersView';
 
 export interface LifeOptions {
@@ -62,6 +66,8 @@ export interface Life {
    * Straße für Bilder (Labor: &zeitpunkt=). Baut vorher alle Figuren.
    */
   advance(seconds: number, camera: Object3D): void;
+  /** Aktuelle Rechtecke von Bahn und Bus (für Stöße mit dem Spieler). */
+  footprints(): Footprint[];
   /** Angehalten (nach advance) oder wieder laufen lassen. */
   setFrozen(frozen: boolean): void;
   /** Ein Schlag des Spielers von (x, y) mit Blick yaw: trifft, wer davor steht (life/fights.ts). */
@@ -160,12 +166,18 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
   const clock = new FigureClock();
   const glows = new GlowPoints(160, 0.09);
   group.add(glows.object);
+  const board = createSignBoard(64);
+  group.add(board.object);
   const tram = createTramView(group, data, {
     stop: { x: places.stop[0], y: places.stop[1] },
     groundAt: kiez.groundAt,
     collision: kiez.collision,
     colliders: options.colliders,
+    board,
+    key,
   });
+  const buses = createBusSim(lanes, data.half, key);
+  const busView = createBusView(group, lanes, buses, board, kiez.groundAt);
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
   const trafficView = createTrafficView(group, lanes, cast, clock);
   const pigeonsView = createPigeonsView(
@@ -252,19 +264,32 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     return rain ? { cars: base.cars + 2, bikes: Math.round(base.bikes * 0.35) } : base;
   };
 
+  const movers0 = () => crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
+  const busInput = (movers: readonly { x: number; y: number; onRoad: boolean }[]) => ({
+    time,
+    night,
+    player,
+    movers,
+    vehicles: traffic.vehicles,
+  });
+
   const step = (dt: number) => {
     time += dt;
     const mix = crowdMix();
     if (!filled) {
       crowd.fill({ player, mix, obstacles: [] });
       traffic.fill({ player, movers: [], mix: trafficMix(), time });
+      buses.fill(busInput(movers0()));
       filled = true;
     }
     fights.update(dt);
     crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
+    const people = movers.slice();
+    movers.push(...buses.movers());
     traffic.step(dt, { player, movers, mix: trafficMix(), time });
+    buses.step(dt, busInput(people));
     // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
     const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
     for (const w of crowd.walkers)
@@ -288,6 +313,10 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
         vy: v.dy * v.speed,
       });
     }
+    // Busse: Rechtecke aus dem Busplan.
+    buses.footprints().forEach((f, i) => {
+      target.addBox(f.x, f.y, Math.atan2(f.dy, f.dx), f.halfLength, f.halfWidth, { id: -5000 - i });
+    });
     // Passanten: ein Kreis je Körper; Pärchen zwei, Kinderwagen und Hund dazu.
     for (const w of crowd.walkers) {
       const vx = w.dx * w.speed;
@@ -311,6 +340,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     walkersView.update(dt, crowd.walkers, camera, glows);
     trafficView.update(dt, traffic.vehicles, time, camera);
     tram.update(dt, time, player, camera);
+    busView.update(camera);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
     fights.apply(camera);
@@ -335,6 +365,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
       crowd.walkers.length = 0;
       traffic.vehicles.length = 0;
+      buses.buses.length = 0;
       filled = false;
     }
     lastPlayer.x = player.x;
@@ -365,6 +396,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       walkersView.setMood(night, wet);
       trafficView.setNight(night);
       tram.setNight(night);
+      busView.setNight(night);
+      board.setNight(night);
       // Neue Szenen der Tageszeit brauchen vielleicht noch Figuren.
       scenesBuilt = false;
     },
@@ -383,6 +416,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       if (steps === 0) render(ADVANCE_STEP, camera);
       frozen = true;
     },
+    footprints() {
+      return [...tram.footprints(), ...buses.footprints()];
+    },
     setFrozen(value) {
       frozen = value;
     },
@@ -398,6 +434,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       walkersView.dispose();
       trafficView.dispose();
       tram.dispose();
+      busView.dispose();
+      group.remove(board.object);
+      board.dispose();
       scenes.dispose();
       pigeonsView.dispose();
       cast.dispose();

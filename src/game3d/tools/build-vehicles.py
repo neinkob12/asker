@@ -21,7 +21,8 @@ Ausgabe:
 
 Aufruf (Blender als Python-Paket, `pip install bpy`, braucht Python 3.13):
   python3 src/game3d/tools/build-vehicles.py            alles
-  python3 src/game3d/tools/build-vehicles.py klein bike nur diese Modelle (Zwischenstand, schreibt die Datei nicht)
+  python3 src/game3d/tools/build-vehicles.py klein bike nur diese Modelle (Zwischenstand, schreibt nach /tmp)
+  python3 src/game3d/tools/build-vehicles.py tram_head --write  nur diese Modelle, in die echten Dateien eingetragen
 
 Alles ist fest gewürfelt (Zufallszahlen aus festem Startwert), neu erzeugen ergibt dieselben Modelle. Es kommen keine echten
 Marken, Logos oder Schriftzüge vor; Nummernschilder und Aufschriften sind erfunden (nur "TAXI" ist erlaubt).
@@ -42,6 +43,7 @@ from mathutils.bvhtree import BVHTree  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_JSON = ROOT / "world" / "data" / "vehicles.json"
+OUT_TRANSIT = ROOT / "world" / "data" / "transit.json"
 OUT_BLEND = Path(__file__).resolve().parent / "vehicles.blend"
 
 # Arten, in der Reihenfolge des Index in der JSON-Datei
@@ -691,6 +693,10 @@ def evaluate(bm, mods):
     """Wendet Modifier auf ein Netz an (Liste (Art, Eigenschaften)); gibt ein neues Netz zurück."""
     mesh = bpy.data.meshes.new("e")
     bm.to_mesh(mesh)
+    # Material-Plätze, damit Blender die Materialnummern der Flächen nicht auf 0 kappt.
+    keep = bpy.data.materials.new("keep")
+    for _ in range(max(1, max((f.material_index for f in bm.faces), default=0) + 1)):
+        mesh.materials.append(keep)
     obj = bpy.data.objects.new("e", mesh)
     bpy.context.scene.collection.objects.link(obj)
     extra = []
@@ -707,6 +713,7 @@ def evaluate(bm, mods):
     out = bpy.data.meshes.new_from_object(ev)
     bpy.data.objects.remove(obj)
     bpy.data.meshes.remove(mesh)
+    bpy.data.materials.remove(keep)
     res = new_bm()
     res.from_mesh(out)
     bpy.data.meshes.remove(out)
@@ -1251,190 +1258,599 @@ def make_stroller(detail):
 
 
 # ------------------------------------------------------------------------------------------------ Stadtbahn
+# Ein Wagenteil (14,4 m, Führerstand vorn bei +X, Gelenk hinten bei -X). Zwei Teile bilden einen Wagen, zwei Wagen einen
+# Zug in Doppeltraktion (vier Teile). `tram_head` trägt einen Stromabnehmer, `tram_tail` nicht. Ob vorn weiße Scheinwerfer
+# oder hinten rote Lichter leuchten, wählt der Browser je Instanz (`aState.y`). Die Türflügel sind ein eigenes Modell
+# (`tram_door`), damit sie aufgehen können; die Zielanzeigen sind Flächen mit Textur im Browser (Ort und Größe stehen in
+# `signs`). Kein Logo, kein Schriftzug: Lack weiß mit rotem Band unter den Fenstern, rote Front, dunkles Fensterband.
 
 TRAM_HALF = 7.2
-TRAM_W = 1.2
-TRAM_RED = 0xC8202A
-TRAM_WHITE = 0xEEEEEA
-TRAM_ROWS = [  # (z, halbe Breite) von unten nach oben
-    (0.38, 1.11),
-    (0.56, 1.185),
-    (1.02, 1.2),
-    (1.32, 1.2),
-    (2.45, 1.2),
-    (2.62, 1.2),
-    (2.78, 1.185),
-    (3.12, 1.05),
-    (3.25, 0.82),
-    (3.285, 0.0),
+TRAM_RED = 0xC4121A
+TRAM_WHITE = 0xEFEFEA
+TRAM_DARK = 0x16181B
+TRAM_GREY = 0x8D9196
+TRAM_FLOOR = 0.62
+TRAM_DOORS = (-3.0, 2.9)  # Mitte der Doppeltüren im Wagenteil
+TRAM_DOOR_W = 1.3
+TRAM_SILL = 1.40  # Unterkante der Fenster
+TRAM_WTOP = 2.34  # Oberkante der Fenster
+# Querschnitt von unten nach oben: (z, halbe Breite, Material der Fläche darüber)
+TRAM_ROWS = [
+    (0.36, 1.12, "red"),
+    (0.50, 1.30, "red"),
+    (0.62, 1.325, "red"),
+    (1.00, 1.332, "red"),
+    (1.40, 1.335, "dark"),
+    (1.90, 1.340, "dark"),
+    (2.42, 1.335, "white"),
+    (2.62, 1.30, "white"),
+    (2.86, 1.20, "white"),
+    (3.06, 1.02, "white"),
+    (3.20, 0.74, "roof"),
+    (3.29, 0.40, "roof"),
+    (3.32, 0.0, "roof"),
 ]
+PASSENGER_COLORS = [0x2B3544, 0x4A3A33, 0x5C2F2F, 0x2F4A3C, 0x6B6F76, 0x1D1F23, 0xA9824F, 0x3B2F5C]
+SKIN_COLORS = [0xC99872, 0xE0B48F, 0x8A5A3C, 0xA97B58, 0x5E3B26]
 
 
-def make_tram(tail: bool, detail: str):
-    near = detail == "near"
-    name = "tram_tail" if tail else "tram_head"
-    asm = Asm(f"{name}-{detail}")
-    half = TRAM_HALF
-    top = pchip([(-half, 3.285), (half - 1.2, 3.285), (half - 0.5, 3.12), (half - 0.05, 2.5), (half + 0.1, 2.0)])
-    bot = pchip([(-half, 0.38), (half - 0.9, 0.38), (half - 0.25, 0.46), (half + 0.1, 0.8)])
-    nose = pchip([(-half, 1.0), (half - 1.6, 1.0), (half - 0.7, 0.93), (half, 0.8), (half + 0.1, 0.74)])
-    zs = [r[0] for r in TRAM_ROWS]
-    xs = sorted(set([-half, -half + 0.3, -half + 1.0, half - 3.8, half - 2.8, half - 2.0, half - 1.2, half - 0.7, half - 0.35, half - 0.1, half + 0.1]
-                    + [-half + 0.7 * k * 2 for k in range(1, 9)]))
-    if not near:
-        xs = [-half, -half + 1.0, half - 3.0, half - 1.2, half - 0.5, half + 0.1]
-    S = {
-        "red": asm.slot("body", TRAM_RED), "white": asm.slot("body", TRAM_WHITE), "roof": asm.slot("body", 0x8D9196),
-        "dark": asm.slot("interior", 0x1A1C1F),
-    }
-    rows = TRAM_ROWS if near else [TRAM_ROWS[i] for i in (0, 2, 4, 6, 7, 9)]
+def to_scene(v):
+    """Blender (x vorn, y links, z oben) -> Szene (x vorn, y oben, z = -y)."""
+    return [round(v[0], 3), round(v[2], 3), round(-v[1], 3)]
+
+
+def tram_profiles():
+    """Dachlinie, Unterkante und Breitenfaktor entlang des Wagenteils (Blender X)."""
+    top = pchip([(-7.2, 3.32), (5.0, 3.32), (5.8, 3.28), (6.4, 3.17), (6.85, 2.97), (7.05, 2.72), (7.28, 2.0),
+                 (7.46, 1.46), (7.58, 1.2)])
+    bot = pchip([(-7.2, 0.36), (6.5, 0.36), (7.2, 0.40), (7.5, 0.5), (7.58, 0.62)])
+    wid = pchip([(-7.2, 1.0), (5.6, 1.0), (6.5, 0.97), (7.0, 0.90), (7.3, 0.79), (7.5, 0.64), (7.58, 0.5)])
+    return top, bot, wid
+
+
+def tram_loft(near: bool, S):
+    """Wagenkasten als Querschnitts-Loft (Material je Zeile), vor der Glättung."""
+    top, bot, wid = tram_profiles()
+    z_lo, z_hi = TRAM_ROWS[0][0], TRAM_ROWS[-1][0]
+    rows = TRAM_ROWS if near else [TRAM_ROWS[i] for i in (0, 1, 3, 4, 6, 8, 10, 12)]
+    xs = (
+        [-7.2, -6.95, -5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 5.9, 6.5, 6.85, 7.08, 7.28, 7.43, 7.53, 7.58]
+        if near
+        else [-7.2, -6.0, 2.0, 5.0, 6.4, 7.0, 7.4, 7.58]
+    )
     bm = new_bm()
-    grid = []
+    rings = []
     for x in xs:
-        zt, zb, wf = top(x), bot(x), nose(x)
-        # Zeilenhöhen: untere Zeilen ab Boden, obere bis Dach mit der Dachkurve gestaucht
-        col = []
-        z_lo, z_hi = TRAM_ROWS[0][0], TRAM_ROWS[-1][0]
-        for (z, w) in rows:
-            t = (z - z_lo) / (z_hi - z_lo)
-            zz = zb + (zt - zb) * t if x > half - 1.3 else z
-            col.append((w * wf, zz))
-        grid.append(col)
-    vv = []
-    for x, col in zip(xs, grid):
-        right = [bm.verts.new((x, -w, z)) for (w, z) in col[:-1]]
-        center = bm.verts.new((x, 0, col[-1][1]))
-        left = [bm.verts.new((x, w, z)) for (w, z) in reversed(col[:-1])]
-        bot_c = bm.verts.new((x, 0, col[0][1]))
-        vv.append((bot_c, right, center, left))
-    # Ring: unten-Mitte, rechts hoch, Mitte oben, links runter
-    rings = [[v[0]] + v[1] + [v[2]] + v[3] for v in vv]
+        zt, zb, wf = top(x), bot(x), wid(x)
+        pts = [(w * wf, zb + (zt - zb) * (z - z_lo) / (z_hi - z_lo)) for (z, w, _m) in rows]
+        right = [bm.verts.new((x, -w, z)) for (w, z) in pts[:-1]]
+        center = bm.verts.new((x, 0, pts[-1][1]))
+        left = [bm.verts.new((x, w, z)) for (w, z) in reversed(pts[:-1])]
+        under = bm.verts.new((x, 0, pts[0][1]))
+        rings.append(right + [center] + left + [under])
     n = len(rings[0])
-    row_mat = []
-    for k in range(len(rows) - 1):
-        z = rows[k][0]
-        row_mat.append(S["red"] if z < 1.0 or (2.6 < z < 2.78) else S["white"])
+    k_rows = len(rows) - 1
     for i in range(len(rings) - 1):
         for j in range(n):
             k = (j + 1) % n
-            f = bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
-            # Zeile bestimmen: rechts j = 0 (Boden) .. ; Index 0 = unten Mitte
-            seg_ = j - 1 if j <= len(rows) - 1 else (n - 1 - j)
-            if j == 0 or j == n - 1:
-                f.material_index = S["dark"]
-            elif j >= len(rows) - 1 and j <= len(rows):
-                f.material_index = S["roof"]
+            f = bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]))
+            if j < k_rows:
+                row = j
+            elif j < 2 * k_rows:
+                row = 2 * k_rows - 1 - j
             else:
-                kk = j - 1 if j < len(rows) else (n - 1 - j) - 0
-                kk = min(max(kk, 0), len(row_mat) - 1)
-                f.material_index = row_mat[kk] if kk < len(rows) - 2 else S["roof"]
+                row = -1
+            f.material_index = S["dark"] if row < 0 else S[rows[row][2]]
     for ring_, flip in ((rings[0], False), (rings[-1], True)):
-        f = bm.faces.new(ring_[::-1] if not flip else ring_)
-        f.material_index = S["white"]
+        f = bm.faces.new(ring_ if flip else ring_[::-1])
+        f.material_index = S["dark"] if not flip else S["red"]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    if near:
-        body = subsurf(bm, 1)
-    else:
-        body = bm
-    if near:
-        bm.free()
-    surf = Surface(body)
-    mesh = bpy.data.meshes.new("b")
-    body.to_mesh(mesh)
-    asm.bm.from_mesh(mesh)
-    bpy.data.meshes.remove(mesh)
-    W = TRAM_W
-    flat = (4, 2) if near else (1, 1)
-    # Seitenfenster und Türen (auf die Wand projiziert)
-    door_x = [-half + 2.6, half - 4.6]
-    windows = []
-    x = -half + 0.9
-    while x < half - 1.4:
-        windows.append(x)
-        x += 2.0
-    segments = []
-    spans = [(-half + 0.45, door_x[0] - 0.85), (door_x[0] + 0.85, door_x[1] - 0.85), (door_x[1] + 0.85, half - 1.3)]
-    for a0, a1 in spans:
-        n_w = max(1, round((a1 - a0) / 2.0))
-        wd = (a1 - a0) / n_w
-        for k in range(n_w):
-            segments.append((a0 + k * wd + 0.09, a0 + (k + 1) * wd - 0.09))
-    glass_kind = "window_lit"
+    return bm, rings, rows
+
+
+def tram_cutter():
+    """Fenster- und Türöffnungen als ein Netz (durch die ganze Breite)."""
+    cut = new_bm()
+    for a, b in [(-6.75, -3.85), (-2.15, -0.1), (0.1, 2.12), (3.68, 5.55)]:
+        merge_into(cut, rbox(((a + b) / 2, 0, (TRAM_SILL + TRAM_WTOP) / 2), (b - a, 3.2, TRAM_WTOP - TRAM_SILL), 0.07, 2))
+    for dx in TRAM_DOORS:
+        merge_into(cut, rbox((dx, 0, (0.60 + 2.34) / 2), (TRAM_DOOR_W, 3.2, 2.34 - 0.60), 0.04, 1))
+    return cut
+
+
+def tram_passengers(asm, near: bool, seed: int):
+    rnd = random.Random(seed)
+    seats = [(-6.5, -4.1), (-1.9, 1.9), (3.9, 5.6)]
     for sy in (1, -1):
-        for x0, x1 in segments:
-            for grow, kind, colr, lift in ((0.02, "plastic", 0x0C0D0F, 0.004), (0.0, glass_kind, 0x161D24, 0.009)):
-                corners = [(x0 - grow, 1.4 - grow), (x1 + grow, 1.4 - grow), (x1 + grow, 2.4 + grow), (x0 - grow, 2.4 + grow)]
-                b = quad_patch(surf, corners, flat[0], flat[1], lambda u, v, sy=sy: (u, sy * (W + 2), v), (0, -sy, 0), lift)
-                if b:
-                    asm.add(b, kind, colr)
-        for dx in door_x:
-            for off in (-0.45, 0.45):
-                x0, x1 = dx + off - 0.38, dx + off + 0.38
-                corners = [(x0, 0.5), (x1, 0.5), (x1, 2.42), (x0, 2.42)]
-                b = quad_patch(surf, corners, flat[0], flat[1], lambda u, v, sy=sy: (u, sy * (W + 2), v), (0, -sy, 0), 0.01)
-                if b:
-                    asm.add(b, "plastic", 0x30353B)
-                if near:
-                    corners = [(x0 + 0.06, 1.3), (x1 - 0.06, 1.3), (x1 - 0.06, 2.3), (x0 + 0.06, 2.3)]
-                    b = quad_patch(surf, corners, flat[0], flat[1], lambda u, v, sy=sy: (u, sy * (W + 2), v), (0, -sy, 0), 0.013)
-                    if b:
-                        asm.add(b, glass_kind, 0x161D24)
-            # Mittelfuge
-            b = ribbon(surf, [(dx, z) for z in (0.5, 1.4, 2.42)], 0.02, lambda u, v, sy=sy: (u, sy * (W + 2), v), (0, -sy, 0), 0.012)
-            if b:
-                asm.add(b, "plastic", 0x8D9196)
-    # Frontscheibe, Lampen, Zielanzeige, Stoßfänger
-    fx = half + 2.0
-    wf = lambda u, v: (fx, u, v)
-    for corners, kind, colr, lift in (
-        ([(-0.85, 1.32), (0.85, 1.32), (0.85, 2.55), (-0.85, 2.55)], "glass", 0x161D24, 0.012),
-        ([(-0.9, 1.26), (0.9, 1.26), (0.9, 2.62), (-0.9, 2.62)], "plastic", 0x0C0D0F, 0.007),
+        for a, b in seats:
+            ln = b - a
+            cx = (a + b) / 2
+            asm.add(rbox((cx, sy * 1.02, 0.84), (ln, 0.42, 0.44), 0.04, 1), "interior", 0x25282C)
+            asm.add(rbox((cx, sy * 1.02, 1.07), (ln, 0.44, 0.08), 0.03, 1), "plastic", 0x3B4E7A)
+            asm.add(rbox((cx, sy * 1.235, 1.40), (ln, 0.07, 0.58), 0.03, 1), "plastic", 0x3B4E7A)
+    people = []
+    for sy in (1, -1):
+        for a, b in seats:
+            slots = max(1, int((b - a) / 0.62))
+            for i in range(slots):
+                if rnd.random() < 0.55:
+                    px = a + 0.32 + i * (b - a - 0.64) / max(1, slots - 1) if slots > 1 else (a + b) / 2
+                    people.append((px, sy * 1.0, True))
+    for dx in TRAM_DOORS:
+        for _ in range(2):
+            if rnd.random() < 0.65:
+                people.append((dx + rnd.uniform(-1.3, 1.3), rnd.uniform(-0.4, 0.4), False))
+    segs = 8 if near else 5
+    for (px, py, seated) in people:
+        coat = rnd.choice(PASSENGER_COLORS)
+        skin = rnd.choice(SKIN_COLORS)
+        if seated:
+            asm.add(rbox((px, py, 1.38), (0.40, 0.26, 0.62), 0.07, 1), "plastic", coat)
+            asm.add(sphere((px, py, 1.83), 0.112, segs, 5), "plastic", skin)
+        else:
+            asm.add(rbox((px, py, 1.52), (0.42, 0.27, 0.72), 0.08, 1), "plastic", coat)
+            asm.add(rbox((px, py, 0.98), (0.30, 0.22, 0.78), 0.05, 1), "plastic", 0x24262B)
+            asm.add(sphere((px, py, 2.02), 0.118, segs, 5), "plastic", skin)
+    for dx in TRAM_DOORS:
+        for sx in (-0.78, 0.78):
+            for sy in (0.62, -0.62):
+                asm.add(tube((dx + sx, sy, TRAM_FLOOR), (dx + sx, sy, 2.30), 0.022, 0.022, 6), "chrome", 0xD7D3C2)
+    for sy in (0.52, -0.52):
+        asm.add(tube((-6.8, sy, 2.28), (6.0, sy, 2.28), 0.018, 0.018, 5), "chrome", 0xD7D3C2)
+
+
+def solid_shell(smooth, S, thickness=0.06):
+    """Hülle mit Wandstärke (Innenseite = Wandverkleidung), Rand dunkel."""
+    mesh = bpy.data.meshes.new("shell")
+    smooth.to_mesh(mesh)
+    # Ohne Material-Plätze kappt Blender die Materialnummern beim Auswerten auf 0 (dann wäre alles rot).
+    dummy = bpy.data.materials.new("dummy")
+    for _ in range(60):
+        mesh.materials.append(dummy)
+    obj = bpy.data.objects.new("shell", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    mod = obj.modifiers.new("solid", "SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = -1.0
+    mod.material_offset = 20
+    mod.material_offset_rim = 40
+    mod.use_rim = True
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
+    bpy.data.objects.remove(obj)
+    bpy.data.meshes.remove(mesh)
+    bpy.data.materials.remove(dummy)
+    shell = new_bm()
+    shell.from_mesh(out)
+    bpy.data.meshes.remove(out)
+    for f in shell.faces:
+        if f.material_index >= 40:
+            f.material_index = S["rim"]
+        elif f.material_index >= 20:
+            f.material_index = S["lining"]
+    return shell
+
+
+def make_tram(pantograph: bool, detail: str):
+    near = detail == "near"
+    name = "tram_head" if pantograph else "tram_tail"
+    asm = Asm(f"{name}-{detail}")
+    S = {
+        "red": asm.slot("body", TRAM_RED),
+        "white": asm.slot("body", TRAM_WHITE),
+        "roof": asm.slot("body", TRAM_GREY),
+        "dark": asm.slot("plastic", TRAM_DARK),
+        "lining": asm.slot("window_lit", 0x8A8F95),
+        "rim": asm.slot("plastic", 0x25282C),
+    }
+    loft, rings, rows = tram_loft(near, S)
+    if near:
+        loft.edges.layers.float.get("crease_edge") or loft.edges.layers.float.new("crease_edge")
+        loft.edges.ensure_lookup_table()
+        k_rows = len(rows) - 1
+        for j, val in ((1, 0.9), (3, 0.5), (4, 0.9), (6, 0.9), (2 * k_rows - 1, 0.5), (2 * k_rows - 4, 0.9)):
+            for i in range(len(rings) - 1):
+                e = loft.edges.get((rings[i][j], rings[i + 1][j]))
+                if e:
+                    set_crease(loft, [e], val)
+        for ring_ in (rings[0], rings[-1]):
+            for j in range(len(ring_)):
+                e = loft.edges.get((ring_[j], ring_[(j + 1) % len(ring_)]))
+                if e:
+                    set_crease(loft, [e], 1.0)
+        smooth = subsurf(loft, 1)
+        loft.free()
+    else:
+        smooth = loft
+    surf = Surface(smooth)
+    if near:
+        shell = solid_shell(smooth, S)
+        cutter = tram_cutter()
+        for f in cutter.faces:
+            f.material_index = S["rim"]
+        shell = boolean_cut(shell, cutter)
+        cutter.free()
+        merge_into(asm.bm, shell)
+    else:
+        merge_into(asm.bm, smooth.copy())
+    extra = tram_details(asm, surf, near, pantograph)
+    smooth.free()
+    return asm, extra
+
+
+def tram_details(asm, surf, near, pantograph):
+    fx = 9.0
+    front = lambda u, v: (fx, u, v)
+    nu = 8 if near else 3
+    # Frontscheibe: groß, leicht gewölbt, mit dunklem Rahmen
+    for corners, kind, colr, lift, bulge in (
+        ([(-0.98, 1.34), (0.98, 1.34), (0.9, 2.66), (-0.9, 2.66)], "plastic", 0x0C0D0F, 0.007, 0.0),
+        ([(-0.93, 1.39), (0.93, 1.39), (0.85, 2.6), (-0.85, 2.6)], "glass", 0x1B2530, 0.014, 0.03),
     ):
-        b = quad_patch(surf, corners, 8 if near else 2, 5 if near else 1, wf, (-1, 0, 0), lift)
+        b = quad_patch(surf, corners, nu, 6 if near else 2, front, (-1, 0, 0), lift, bulge)
         if b:
             asm.add(b, kind, colr)
+    # Scheinwerfer (weiß) und Rückleuchten (rot) in der roten Front
     for sy in (1, -1):
-        lamp_kind = "light_rear" if tail else "light_front"
-        colr = 0xE01810 if tail else 0xFFF3D6
-        b = quad_patch(surf, [(sy * 0.72, 0.72), (sy * 0.95, 0.72), (sy * 0.95, 0.9), (sy * 0.72, 0.9)] if sy > 0 else [(-0.95, 0.72), (-0.72, 0.72), (-0.72, 0.9), (-0.95, 0.9)], 4, 2, wf, (-1, 0, 0), 0.01)
-        if b:
-            asm.add(b, lamp_kind, colr)
-    b = quad_patch(surf, [(-0.7, 2.66), (0.7, 2.66), (0.7, 2.82), (-0.7, 2.82)], 6 if near else 2, 2 if near else 1, wf, (-1, 0, 0), 0.01)
+        for (a, b_), kind, colr in (((0.60, 0.95), "light_front", 0xFFF3D6), ((0.36, 0.56), "light_rear", 0xE01810)):
+            lo, hi = sorted((sy * a, sy * b_))
+            b = quad_patch(surf, [(lo, 0.74), (hi, 0.74), (hi, 0.94), (lo, 0.94)], 4 if near else 1, 2 if near else 1, front, (-1, 0, 0), 0.012)
+            if b:
+                asm.add(b, kind, colr)
+    # Zielanzeige: dunkle Blende über der Scheibe (die Schrift legt der Browser darauf)
+    signs = []
+    b = quad_patch(surf, [(-0.62, 2.84), (0.62, 2.84), (0.62, 3.04), (-0.62, 3.04)], 6 if near else 2, 2 if near else 1, front, (-1, 0, 0), 0.009)
     if b:
-        asm.add(b, "sign", 0xFFA53A)
+        asm.add(b, "plastic", 0x08090A)
+    hit = surf.hit(front(0, 2.94), (-1, 0, 0))
+    if hit:
+        loc, nrm = hit[0] + hit[1] * 0.014, hit[1]
+        signs.append({"id": "front", "p": to_scene(loc), "n": to_scene(nrm), "w": 1.14, "h": 0.17})
+    # Kupplung und Stoßfänger
+    asm.add(rbox((7.64, 0, 0.58), (0.26, 0.38, 0.24), 0.05, 1), "metal", 0x4A4D52)
     if near:
-        asm.add(rbox((half + 0.06, 0, 0.47), (0.2, 2.0, 0.22), 0.05, 2), "plastic", 0x25282C)
-        # Scheibenwischer
-        b = ribbon(surf, [(-0.5, 1.55), (0.0, 1.6), (0.55, 1.55)], 0.02, wf, (-1, 0, 0), 0.016)
+        asm.add(rbox((7.55, 0, 0.45), (0.22, 1.9, 0.14), 0.05, 2), "plastic", 0x25282C)
+        b = ribbon(surf, [(-0.5, 1.55), (0.0, 1.6), (0.55, 1.55)], 0.02, front, (-1, 0, 0), 0.02)
         if b:
             asm.add(b, "plastic", 0x08090A)
-    # Dach: Aufbauten und Stromabnehmer
-    asm.add(rbox((-1.0, 0, 3.4), (5.0, 1.0, 0.22), 0.06, 2 if near else 1), "body", 0x9DA1A6)
-    asm.add(rbox((2.4, 0, 3.37), (2.2, 1.3, 0.14), 0.05, 1), "body", 0x8D9196)
-    base = Vector((0.3, 0, 3.52))
-    knee = Vector((-0.55, 0, 4.7))
-    tip = Vector((0.2, 0, 5.62))
-    for sy in (1, -1):
-        sd = 8 if near else 4
-        asm.add(tube(base + Vector((0, sy * 0.3, 0)), knee + Vector((0, sy * 0.3, 0)), 0.026, 0.02, sd), "metal", 0x3A3D42)
-        asm.add(tube(knee + Vector((0, sy * 0.3, 0)), tip + Vector((0, sy * 0.3, 0)), 0.02, 0.016, sd), "metal", 0x3A3D42)
-    asm.add(tube(tip + Vector((0, -0.65, 0)), tip + Vector((0, 0.65, 0)), 0.03, 0.03, 8 if near else 4), "metal", 0x2A2C30)
-    if near:
-        asm.add(tube(tip + Vector((0, -0.55, 0.0)), tip + Vector((0, 0.55, 0.0)), 0.014, 0.014, 6), "chrome", 0x55585C)
+        # Spiegel
         for sy in (1, -1):
-            asm.add(rbox((base.x, sy * 0.3, base.z - 0.04), (0.5, 0.14, 0.1), 0.02), "interior", 0x2A2C30)
-    # Drehgestelle mit Rädern unter dem Boden
-    for bx in (half - 3.0, -half + 3.0):
+            asm.add(tube((6.5, sy * 1.30, 2.0), (6.45, sy * 1.50, 2.08), 0.02, 0.02, 6), "plastic", 0x25282C)
+            asm.add(rbox((6.42, sy * 1.55, 2.12), (0.06, 0.20, 0.30), 0.02, 1), "plastic", 0x25282C)
+        # Türtaster außen
+        for sy in (1, -1):
+            for dx in TRAM_DOORS:
+                for off in (-0.82, 0.82):
+                    asm.add(tube((dx + off, sy * 1.336, 1.15), (dx + off, sy * 1.362, 1.15), 0.04, 0.04, 10), "sign", 0x3CCB6A)
+    # Seitenfenster und Türen als Aufkleber (nur fern)
+    if not near:
+        for sy in (1, -1):
+            side = lambda u, v, sy=sy: (u, sy * 4, v)
+            for a, b_ in [(-6.75, -3.85), (-2.15, 2.12), (3.68, 5.55)]:
+                b = quad_patch(surf, [(a, TRAM_SILL), (b_, TRAM_SILL), (b_, TRAM_WTOP), (a, TRAM_WTOP)], 2, 1, side, (0, -sy, 0), 0.01)
+                if b:
+                    asm.add(b, "window_lit", 0x1B232B)
+            for dx in TRAM_DOORS:
+                b = quad_patch(surf, [(dx - 0.65, 0.6), (dx + 0.65, 0.6), (dx + 0.65, 2.34), (dx - 0.65, 2.34)], 1, 1, side, (0, -sy, 0), 0.012)
+                if b:
+                    asm.add(b, "window_lit", 0x242B33)
+    # Dach: Aufbauten
+    asm.add(rbox((-1.6, 0, 3.45), (3.6, 1.5, 0.26), 0.07, 2 if near else 1), "body", 0x9DA1A6)
+    asm.add(rbox((2.2, 0, 3.40), (2.0, 1.2, 0.16), 0.05, 1), "body", 0x8D9196)
+    if near:
+        for k in range(5):
+            asm.add(rbox((-2.9 + k * 0.62, 0, 3.595), (0.34, 1.2, 0.03), 0.01, 1), "plastic", 0x5F6368)
+    if pantograph:
+        base = Vector((-4.6, 0, 3.5))
+        knee = Vector((-5.9, 0, 4.55))
+        tip = Vector((-4.5, 0, 5.38))
+        sd = 8 if near else 4
+        for sy in (0.07, -0.07):
+            asm.add(tube(base + Vector((0, sy, 0)), knee + Vector((0, sy, 0)), 0.04, 0.03, sd), "metal", 0x3A3D42)
+            asm.add(tube(knee + Vector((0, sy, 0)), tip + Vector((0, sy, 0)), 0.03, 0.025, sd), "metal", 0x3A3D42)
+        asm.add(tube(tip + Vector((0, -0.95, 0)), tip + Vector((0, 0.95, 0)), 0.03, 0.03, sd), "metal", 0x2A2C30)
+        asm.add(tube(tip + Vector((-0.1, -0.85, 0.04)), tip + Vector((-0.1, 0.85, 0.04)), 0.014, 0.014, 5), "chrome", 0x55585C)
+        asm.add(tube(tip + Vector((0.1, -0.85, 0.04)), tip + Vector((0.1, 0.85, 0.04)), 0.014, 0.014, 5), "chrome", 0x55585C)
+        if near:
+            asm.add(rbox((base.x, 0, base.z - 0.06), (0.8, 0.5, 0.1), 0.02, 1), "interior", 0x2A2C30)
+            for sy in (1, -1):
+                asm.add(tube((base.x, sy * 0.25, 3.45), (base.x, sy * 0.25, 3.52), 0.05, 0.05, 8), "plastic", 0xC9B58A)
+            asm.add(tube(knee, (-4.6, 0.0, 4.1), 0.012, 0.012, 5), "metal", 0x3A3D42)
+    # Drehgestelle
+    for bx in (4.3, -6.3):
         for sy in (1, -1):
             for dx in (-0.9, 0.9):
                 w_ = lathe([(0.0, 0.05), (0.31, 0.05), (0.34, 0.03), (0.34, -0.03), (0.0, -0.03)], 16 if near else 8)
                 xf_verts(w_, Matrix.Translation((bx + dx, sy * 0.73, 0.34)))
                 asm.add(w_, "metal", 0x4A4D52)
-        asm.add(rbox((bx, 0, 0.3), (2.4, 1.2, 0.16), 0.03), "interior", 0x25272B)
-    # Übergang (Balg) am hinteren Ende, damit zwei Teile als ein Zug wirken
-    asm.add(rbox((-half - 0.3, 0, 1.8), (0.6, 2.0, 2.5), 0.06, 1), "interior", 0x2B2D31)
+        asm.add(rbox((bx, 0, 0.30), (2.4, 1.2, 0.16), 0.03), "interior", 0x25272B)
+        if near:
+            for dx in (-0.9, 0.9):
+                asm.add(tube((bx + dx, -0.73, 0.34), (bx + dx, 0.73, 0.34), 0.04, 0.04, 6), "metal", 0x3A3D42)
+    # Gelenk: Faltenbalg am hinteren Ende
+    asm.add(rbox((-7.38, 0, 1.78), (0.30, 2.5, 2.8), 0.06, 1), "rubber", 0x1A1A1C)
+    if near:
+        for k in range(4):
+            asm.add(rbox((-7.27 - k * 0.075, 0, 1.78), (0.04, 2.56, 2.86), 0.015, 1), "rubber", 0x242426)
+    # Innenraum
+    if near:
+        asm.add(rbox((-0.6, 0, TRAM_FLOOR - 0.04), (13.4, 2.5, 0.08), 0.01, 1), "interior", 0x4A4E54)
+        asm.add(rbox((-0.6, 0, 2.43), (12.6, 0.34, 0.04), 0.01, 1), "window_lit", 0xFFF1CC)
+        asm.add(rbox((-7.12, 0, 1.5), (0.06, 2.4, 1.9), 0.01, 1), "interior", 0x2B2D31)
+        asm.add(rbox((6.1, 0, 1.2), (0.06, 2.2, 1.2), 0.01, 1), "interior", 0x2B2D31)
+        tram_passengers(asm, near, 7 if pantograph else 11)
+    return {
+        "length": 14.4,
+        "width": 2.67,
+        "height": 3.32,
+        "signs": signs,
+        "doors": list(TRAM_DOORS),
+        "doorWidth": TRAM_DOOR_W,
+    }
+
+
+def make_tram_door(detail: str):
+    """Ein Türflügel (0,64 m breit, Mitte bei x = 0), geschlossen in der Öffnung bei y = 0."""
+    near = detail == "near"
+    asm = Asm(f"tram_door-{detail}")
+    w, t = 0.645, 0.035
+    z0, z1 = 0.60, 2.32
+    zs = 1.38
+    asm.add(rbox((0, 0, (z0 + zs) / 2), (w, t, zs - z0), 0.012, 1), "body", TRAM_RED)
+    asm.add(rbox((0, 0, (zs + z1) / 2), (w - 0.05, t * 0.8, z1 - zs - 0.05), 0.01, 1), "glass", 0x1B2530)
+    if near:
+        asm.add(rbox((0, 0, z1 - 0.012), (w, t, 0.05), 0.01, 1), "plastic", 0x25282C)
+        asm.add(rbox((0, 0, zs + 0.01), (w, t * 1.2, 0.05), 0.01, 1), "plastic", 0x25282C)
+        for sx in (-1, 1):
+            asm.add(rbox((sx * (w / 2 - 0.012), 0, (zs + z1) / 2), (0.03, t * 1.3, z1 - zs), 0.008, 1), "rubber", 0x1A1A1C)
+        asm.add(rbox((0, 0, z0 + 0.03), (w, t * 1.2, 0.05), 0.008, 1), "plastic", 0x25282C)
+    return asm, {"length": w, "width": t, "height": z1}
+
+
+
+# ------------------------------------------------------------------------------------------------ Busse
+# Solobus (12 m) und Gelenkbus aus zwei Teilen (`bus_front` 9 m mit Führerstand, `bus_rear` 8,1 m; dazwischen der Faltenbalg,
+# zusammen 18 m): weiß mit roter Fläche unter den Fenstern, rote Front, ohne Logo und Schriftzug. Fenster und Türen sind
+# aufgelegte Flächen, Räder mit dunklem Radkasten, Zielanzeige wie bei der Bahn eine Fläche mit Textur im Browser.
+
+BUS_ROWS = [
+    (0.34, 1.14, "dark"),
+    (0.46, 1.25, "red"),
+    (0.62, 1.275, "red"),
+    (0.98, 1.28, "red"),
+    (1.05, 1.28, "white"),
+    (2.30, 1.272, "white"),
+    (2.48, 1.255, "white"),
+    (2.86, 1.18, "white"),
+    (3.00, 0.92, "white"),
+    (3.09, 0.5, "roof"),
+    (3.12, 0.0, "roof"),
+]
+BUS_SPECS = {
+    # Länge, Radachsen (x, Zwillingsreifen), Türen (x, Breite) an der rechten Seite, Fensterstreifen, Zielanzeige vorn/seitlich
+    "bus_solo": dict(half=6.0, nose=True, tail=True, axles=[3.3, -3.0], doors=[(4.6, 1.15), (0.9, 1.25)],
+                     spans=[(5.35, 5.78), (3.9, 5.15), (-0.9, 0.25), (-2.2, -0.9), (-5.7, -2.2)]),
+    "bus_front": dict(half=4.5, nose=True, tail=False, axles=[3.1, -3.4], doors=[(3.2, 1.15), (-1.0, 1.25)],
+                      spans=[(3.9, 4.3), (2.5, 3.7), (-0.4, 0.2), (-2.0, -1.65), (-4.2, -1.65)]),
+    "bus_rear": dict(half=4.05, nose=False, tail=True, axles=[-2.1], doors=[(1.9, 1.25)],
+                     spans=[(-0.4, 1.2), (-3.9, -0.4)]),
+}
+
+
+def bus_loft(spec, near, S):
+    h = spec["half"]
+    pts_top = [(-h, 3.12), (h, 3.12)]
+    if spec["nose"]:
+        pts_top = [(-h, 3.12), (h - 1.8, 3.12), (h - 0.9, 3.06), (h - 0.35, 2.92), (h - 0.08, 2.82), (h, 2.72)]
+        bot_front = [(h - 0.4, 0.36), (h, 0.44)]
+        wid_front = [(h - 1.0, 1.0), (h - 0.35, 0.975), (h - 0.06, 0.93), (h, 0.9)]
+    else:
+        bot_front = [(h, 0.36)]
+        wid_front = [(h, 1.0)]
+    if spec["tail"]:
+        pts_top = [(-h, 2.92), (-h + 0.12, 3.02), (-h + 0.5, 3.1), (-h + 1.0, 3.12)] + [p for p in pts_top if p[0] > -h + 1.0]
+        bot_back = [(-h, 0.4), (-h + 0.4, 0.36)]
+        wid_back = [(-h, 0.93), (-h + 0.5, 0.98), (-h + 1.1, 1.0)]
+    else:
+        bot_back = [(-h, 0.36)]
+        wid_back = [(-h, 1.0)]
+    top = pchip(pts_top)
+    bot = pchip(bot_back + [(-h + 1.0, 0.34), (h - 1.0, 0.34)] + bot_front)
+    wid = pchip(wid_back + [(-h + 1.3, 1.0), (h - 1.3 if spec["nose"] else h - 0.3, 1.0)] + wid_front)
+    z_lo, z_hi = BUS_ROWS[0][0], BUS_ROWS[-1][0]
+    rows = BUS_ROWS if near else [BUS_ROWS[i] for i in (0, 1, 3, 4, 6, 7, 9, 10)]
+    xs = sorted(set([-h, -h + 0.12, -h + 0.5, -h + 1.1, -h * 0.5, 0.0, h * 0.5, h - 1.6, h - 0.9, h - 0.35, h - 0.08, h] if near
+                    else [-h, -h + 0.5, -h + 1.4, 0.0, h - 1.6, h - 0.6, h - 0.08, h]))
+    bm = new_bm()
+    rings = []
+    for x in xs:
+        zt, zb, wf = top(x), bot(x), wid(x)
+        pts = [(w * wf, zb + (zt - zb) * (z - z_lo) / (z_hi - z_lo)) for (z, w, _m) in rows]
+        right = [bm.verts.new((x, -w, z)) for (w, z) in pts[:-1]]
+        center = bm.verts.new((x, 0, pts[-1][1]))
+        left = [bm.verts.new((x, w, z)) for (w, z) in reversed(pts[:-1])]
+        under = bm.verts.new((x, 0, pts[0][1]))
+        rings.append(right + [center] + left + [under])
+    n = len(rings[0])
+    k_rows = len(rows) - 1
+    for i in range(len(rings) - 1):
+        for j in range(n):
+            k = (j + 1) % n
+            f = bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]))
+            row = j if j < k_rows else (2 * k_rows - 1 - j if j < 2 * k_rows else -1)
+            f.material_index = S["dark"] if row < 0 else S[rows[row][2]]
+    for ring_, flip in ((rings[0], False), (rings[-1], True)):
+        f = bm.faces.new(ring_ if flip else ring_[::-1])
+        f.material_index = S["red"] if flip and spec["nose"] else S["dark"] if not flip and not spec["tail"] else S["white"]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm, rings, rows
+
+
+def disc_decal(surf, center, radius, to_origin, direction, offset, segs=14, floor=0.36):
+    """Scheibe auf der Fläche (Radkasten); was unter dem Wagenboden läge, wird abgeflacht."""
+    bm = new_bm()
+    cu, cv = center
+    cvert = surf.project(to_origin(cu, cv), direction, offset)
+    if cvert is None:
+        bm.free()
+        return None
+    ring = []
+    for i in range(segs):
+        a = i / segs * math.tau
+        u, v = cu + math.cos(a) * radius, max(floor, cv + math.sin(a) * radius)
+        p = surf.project(to_origin(u, v), direction, offset)
+        if p is None:
+            bm.free()
+            return None
+        ring.append(bm.verts.new(p))
+    c = bm.verts.new(cvert)
+    for i in range(segs):
+        bm.faces.new((c, ring[i], ring[(i + 1) % segs]))
+    mid = surf.hit(to_origin(cu, cv), direction)
+    orient(bm, mid[1] if mid else Vector((0, 0, 1)))
+    return bm
+
+
+def make_bus(name: str, detail: str):
+    near = detail == "near"
+    spec = BUS_SPECS[name]
+    h = spec["half"]
+    asm = Asm(f"{name}-{detail}")
+    S = {
+        "red": asm.slot("body", TRAM_RED),
+        "white": asm.slot("body", TRAM_WHITE),
+        "roof": asm.slot("body", TRAM_GREY),
+        "dark": asm.slot("plastic", TRAM_DARK),
+    }
+    loft, rings, rows = bus_loft(spec, near, S)
+    if near:
+        loft.edges.layers.float.get("crease_edge") or loft.edges.layers.float.new("crease_edge")
+        loft.edges.ensure_lookup_table()
+        k_rows = len(rows) - 1
+        for j, val in ((1, 0.9), (3, 0.5), (4, 0.9), (6, 0.9)):
+            for i in range(len(rings) - 1):
+                e = loft.edges.get((rings[i][j], rings[i + 1][j]))
+                if e:
+                    set_crease(loft, [e], val)
+        for ring_ in (rings[0], rings[-1]):
+            for j in range(len(ring_)):
+                e = loft.edges.get((ring_[j], ring_[(j + 1) % len(ring_)]))
+                if e:
+                    set_crease(loft, [e], 1.0)
+        body = subsurf(loft, 1)
+        loft.free()
+    else:
+        body = loft
+    surf = Surface(body)
+    merge_into(asm.bm, body.copy())
+    signs = []
+    fx = h + 2.0
+    front = lambda u, v: (fx, u, v)
+    if spec["nose"]:
+        for corners, kind, colr, lift, bulge in (
+            ([(-1.08, 1.10), (1.08, 1.10), (1.08, 2.58), (-1.08, 2.58)], "plastic", 0x0C0D0F, 0.007, 0.0),
+            ([(-1.03, 1.15), (1.03, 1.15), (1.03, 2.53), (-1.03, 2.53)], "glass", 0x1B2530, 0.014, 0.02),
+        ):
+            b = quad_patch(surf, corners, 8 if near else 2, 5 if near else 1, front, (-1, 0, 0), lift, bulge)
+            if b:
+                asm.add(b, kind, colr)
+        for sy in (1, -1):
+            lo, hi = sorted((sy * 0.86, sy * 1.12))
+            b = quad_patch(surf, [(lo, 0.6), (hi, 0.6), (hi, 0.82), (lo, 0.82)], 4 if near else 1, 2 if near else 1, front, (-1, 0, 0), 0.012)
+            if b:
+                asm.add(b, "light_front", 0xFFF3D6)
+        b = quad_patch(surf, [(-0.95, 2.58), (0.95, 2.58), (0.95, 2.80), (-0.95, 2.80)], 6 if near else 2, 2 if near else 1, front, (-1, 0, 0), 0.009)
+        if b:
+            asm.add(b, "plastic", 0x08090A)
+        hit = surf.hit(front(0, 2.69), (-1, 0, 0))
+        if hit:
+            signs.append({"id": "front", "p": to_scene(hit[0] + hit[1] * 0.014), "n": to_scene(hit[1]), "w": 1.8, "h": 0.2})
+        asm.add(rbox((h - 0.02, 0, 0.5), (0.2, 2.2, 0.2), 0.05, 1), "plastic", 0x25282C)
+        if near:
+            for sy in (1, -1):
+                asm.add(tube((h - 0.5, sy * 1.2, 2.2), (h - 0.55, sy * 1.42, 2.3), 0.02, 0.02, 6), "plastic", 0x25282C)
+                asm.add(rbox((h - 0.55, sy * 1.46, 2.3), (0.07, 0.07, 0.5), 0.02, 1), "plastic", 0x25282C)
+            b = ribbon(surf, [(-0.6, 1.55), (0.0, 1.62), (0.6, 1.55)], 0.02, front, (-1, 0, 0), 0.02)
+            if b:
+                asm.add(b, "plastic", 0x08090A)
+    if spec["tail"]:
+        rear = lambda u, v: (-h - 2.0, u, v)
+        for sy in (1, -1):
+            lo, hi = sorted((sy * 0.78, sy * 1.08))
+            b = quad_patch(surf, [(lo, 0.7), (hi, 0.7), (hi, 1.2), (lo, 1.2)], 3 if near else 1, 3 if near else 1, rear, (1, 0, 0), 0.01)
+            if b:
+                asm.add(b, "light_rear", 0xE01810)
+        b = quad_patch(surf, [(-0.8, 1.55), (0.8, 1.55), (0.8, 2.5), (-0.8, 2.5)], 4 if near else 1, 3 if near else 1, rear, (1, 0, 0), 0.01)
+        if b:
+            asm.add(b, "window_lit", 0x2B3540)
+        asm.add(rbox((-h + 0.05, 0, 0.5), (0.2, 2.2, 0.2), 0.05, 1), "plastic", 0x25282C)
+    # Seitenflächen: Fenster, Türen, Radkästen
+    glass_col = 0x2B3540
+    for sy in (1, -1):
+        side = lambda u, v, sy=sy: (u, sy * 4, v)
+        sdir = (0, -sy, 0)
+        right_side = sy < 0
+        door_xs = [d[0] for d in spec["doors"]] if right_side else []
+        for a, b_ in spec["spans"]:
+            if not right_side and a > h - 1.2 and spec["nose"]:
+                b_ = min(b_, h - 0.9)
+            b = quad_patch(surf, [(a, 1.08), (b_, 1.08), (b_, 2.28), (a, 2.28)], 3 if near else 1, 2 if near else 1, side, sdir, 0.012)
+            if b:
+                asm.add(b, "window_lit", glass_col)
+        if right_side:
+            for dx, dw in spec["doors"]:
+                x0, x1 = dx - dw / 2, dx + dw / 2
+                for lo, hi, kind, colr, lift in (
+                    (0.36, 2.30, "plastic", 0x2E3236, 0.010),
+                ):
+                    b = quad_patch(surf, [(x0, lo), (x1, lo), (x1, hi), (x0, hi)], 2 if near else 1, 3 if near else 1, side, sdir, lift)
+                    if b:
+                        asm.add(b, kind, colr)
+                for xa, xb in ((x0 + 0.05, dx - 0.015), (dx + 0.015, x1 - 0.05)):
+                    b = quad_patch(surf, [(xa, 1.07), (xb, 1.07), (xb, 2.25), (xa, 2.25)], 2 if near else 1, 3 if near else 1, side, sdir, 0.016)
+                    if b:
+                        asm.add(b, "window_lit", 0x3A4755)
+                    b = quad_patch(surf, [(xa, 0.40), (xb, 0.40), (xb, 1.03), (xa, 1.03)], 2 if near else 1, 2 if near else 1, side, sdir, 0.016)
+                    if b:
+                        asm.add(b, "body", TRAM_RED)
+        for ax in spec["axles"]:
+            b = disc_decal(surf, (ax, 0.52), 0.66, side, sdir, 0.011, 16 if near else 8)
+            if b:
+                asm.add(b, "interior", 0x0B0B0C)
+    # Zielanzeige an der rechten Seite, über der Vordertür
+    if spec["nose"]:
+        dx0 = spec["doors"][0][0]
+        sx = dx0 + 1.3 if dx0 + 1.3 < h - 0.3 else dx0 - 1.3
+        side_r = lambda u, v: (u, -4, v)
+        b = quad_patch(surf, [(sx - 0.55, 2.0), (sx + 0.55, 2.0), (sx + 0.55, 2.22), (sx - 0.55, 2.22)], 4 if near else 1, 2 if near else 1, side_r, (0, 1, 0), 0.016)
+        if b:
+            asm.add(b, "plastic", 0x08090A)
+        hit = surf.hit(side_r(sx, 2.11), (0, 1, 0))
+        if hit:
+            signs.append({"id": "side", "p": to_scene(hit[0] + hit[1] * 0.02), "n": to_scene(hit[1]), "w": 1.05, "h": 0.2})
+    # Räder
+    for ax in spec["axles"]:
+        for sy in (1, -1):
+            for mesh_, kind, colr in wheel_parts(0.52, 0.17, detail, 6):
+                xf_verts(mesh_, Matrix.Translation((ax, 0, 0.52)) @ Matrix.Rotation(math.pi if sy < 0 else 0, 4, "Z") @ Matrix.Translation((0, 1.12, 0)))
+                asm.add(mesh_, kind, colr)
+    # Dach
+    if spec["nose"] or name == "bus_rear":
+        asm.add(rbox((-h * 0.25, 0, 3.22), (min(3.4, h * 0.9), 1.7, 0.26), 0.07, 1), "body", 0x9DA1A6)
+    # Faltenbalg
+    if name == "bus_front":
+        asm.add(rbox((-h - 0.25, 0, 1.7), (0.55, 2.36, 2.7), 0.07, 1), "rubber", 0x1A1A1C)
+        if near:
+            for k in range(5):
+                asm.add(rbox((-h - 0.05 - k * 0.1, 0, 1.7), (0.04, 2.42, 2.76), 0.015, 1), "rubber", 0x242426)
+    if name == "bus_rear":
+        asm.add(rbox((h + 0.25, 0, 1.7), (0.55, 2.36, 2.7), 0.07, 1), "rubber", 0x1A1A1C)
+        if near:
+            for k in range(5):
+                asm.add(rbox((h + 0.05 + k * 0.1, 0, 1.7), (0.04, 2.42, 2.76), 0.015, 1), "rubber", 0x242426)
     body.free()
-    return asm
+    return asm, {"length": 2 * h + (0.5 if name != "bus_solo" else 0), "width": 2.56, "height": 3.12, "signs": signs}
+
 
 
 # ------------------------------------------------------------------------------------------------ Ausgabe
@@ -1556,17 +1972,24 @@ for _name in CARS:
 MODELS["bike"] = make_bike
 MODELS["escooter"] = make_scooter
 MODELS["stroller"] = make_stroller
-MODELS["tram_head"] = lambda detail: make_tram(False, detail)
-MODELS["tram_tail"] = lambda detail: make_tram(True, detail)
+MODELS["tram_head"] = lambda detail: make_tram(True, detail)
+MODELS["tram_tail"] = lambda detail: make_tram(False, detail)
+MODELS["tram_door"] = make_tram_door
+for _bus in BUS_SPECS:
+    MODELS[_bus] = (lambda detail, _bus=_bus: make_bus(_bus, detail))
 
 EXTRA = {
     "klein": dict(length=3.9, width=1.74),
 }
 
 
+TRANSIT = ("tram_head", "tram_tail", "tram_door", "bus_solo", "bus_front", "bus_rear")
+
+
 def main(argv) -> int:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     only = [a for a in argv if not a.startswith("-")]
+    write = "--write" in argv
     names = only or list(MODELS)
     data = {"version": 1, "units": "mm", "kinds": KINDS, "models": {}}
     total = 0
@@ -1587,15 +2010,29 @@ def main(argv) -> int:
             p = CARS[name]
             entry.update(length=p["length"], width=p["width"], height=p["roof"], wheels=[[p["axle"], p["r"]], [-p["axle"], p["r"]]])
         data["models"][name] = entry
-    if only:
+    if only and not write:
         out = Path("/tmp/vehicles-partial.json")
-    else:
-        out = OUT_JSON
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, separators=(",", ":")))
+        out.write_text(json.dumps(data, separators=(",", ":")))
+        print(f"geschrieben: {out} ({out.stat().st_size // 1024} KB), Dreiecke gesamt {total}")
+        return 0
+    # Autos, Räder und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (je unter 1,5 MB).
+    for path, keep in ((OUT_JSON, lambda n: n not in TRANSIT), (OUT_TRANSIT, lambda n: n in TRANSIT)):
+        models = {n: m for n, m in data["models"].items() if keep(n)}
+        if only:
+            old = json.loads(path.read_text()) if path.exists() else {"version": 1, "units": "mm", "kinds": KINDS, "models": {}}
+            old["models"].update(models)
+            old["kinds"] = KINDS
+            file_data = old
+        else:
+            file_data = dict(data, models=models)
+        if not models:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(file_data, separators=(",", ":")))
+        print(f"geschrieben: {path} ({path.stat().st_size // 1024} KB)")
     if not only:
         bpy.ops.wm.save_as_mainfile(filepath=str(OUT_BLEND))
-    print(f"geschrieben: {out} ({out.stat().st_size // 1024} KB), Dreiecke gesamt {total}")
+    print(f"Dreiecke gesamt {total}")
     return 0
 
 

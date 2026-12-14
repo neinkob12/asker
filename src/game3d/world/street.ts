@@ -9,6 +9,7 @@
 import { SphereGeometry, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
 import type { DoorSpot, ShopFront } from './buildings';
+import { BUS_STOP_POINTS } from './data/transitStops';
 import type { FurnitureOptions } from './furniture';
 import { lineLength, pointAlong, SegmentGrid } from './geo';
 import { CURB } from './ground';
@@ -637,5 +638,28 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
     }
     void index;
   });
+
+  // ------------------------------------------------------------ Bushaltestellen: Häuschen und Schild rechts der Fahrbahn
+  for (const [, [sx, sy, dx, dy]] of Object.entries(BUS_STOP_POINTS)) {
+    // Rechts in Fahrtrichtung: (dy, -dx). Vom Rand der Fahrbahn nach außen den ersten freien Gehwegplatz nehmen.
+    for (let off = 3.4; off <= 7.5; off += 0.4) {
+      const nx = dy;
+      const ny = -dx;
+      const x = sx + nx * off;
+      const y = sy + ny * off;
+      if (!onSidewalk(ctx, x, y, 1.1, 0.2) || !occupied.free(x, y, 2.2)) continue;
+      const heading = facing(-nx, -ny);
+      put('shelter', x, y, heading, { prints: { ad: `ad:${Math.abs(Math.round(sx)) % 4}` } });
+      boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(dy, dx), 2.1, 0.05);
+      // Schild vor dem Häuschen, an der Haltestelle der Front.
+      const px = x + dx * 2.9 - nx * 0.2;
+      const py = y + dy * 2.9 - ny * 0.2;
+      put('stopsign', px, py, heading);
+      postCollider(ctx, px, py, 0.08);
+      occupied.take(x, y, 2.4);
+      count('busShelters');
+      break;
+    }
+  }
   return { signals, counts };
 }

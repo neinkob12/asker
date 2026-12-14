@@ -1,45 +1,120 @@
 import { describe, expect, it } from 'vitest';
-import { tramAt, tramPlan } from './tramPlan';
+import { createTimetable, minutesLabel, sectionSpans, tramAt, tramProfile } from './tramPlan';
+import { TRAIN_LENGTH, TRAM_DWELL, TRAM_HEADWAY } from './transit';
 
-describe('Fahrplan der Stadtbahn', () => {
-  const plan = tramPlan(440, 180, { period: 160, dwell: 20, train: 30 });
+const LENGTH = 460;
+const STOP = 250;
+
+describe('Bewegung der Stadtbahn', () => {
+  const profile = tramProfile(LENGTH, STOP);
 
   it('hält genau an der Haltestelle und steht dort so lange wie vorgesehen', () => {
-    expect(plan.dwellFrom).toBeGreaterThan(0);
-    expect(plan.dwellTo - plan.dwellFrom).toBeCloseTo(20, 0);
-    const mid = tramAt(plan, (plan.dwellFrom + plan.dwellTo) / 2);
+    expect(profile.dwellTo - profile.dwellFrom).toBeCloseTo(TRAM_DWELL, 5);
+    const mid = tramAt(profile, (profile.dwellFrom + profile.dwellTo) / 2);
     expect(mid.dwelling).toBe(true);
-    expect(mid.s).toBeCloseTo(180, 0);
-    expect(Math.abs(mid.speed)).toBeLessThan(0.05);
+    expect(mid.s).toBeCloseTo(STOP, 3);
+    expect(mid.speed).toBeLessThan(0.01);
   });
 
-  it('fährt nur vorwärts, nie schneller als erlaubt, und verlässt den Ausschnitt', () => {
-    let last = -1e9;
-    for (let t = 0; t < plan.runTime; t += 0.2) {
-      const state = tramAt(plan, t);
-      expect(state.active).toBe(true);
-      expect(state.s).toBeGreaterThanOrEqual(last - 1e-6);
-      expect(state.speed).toBeLessThanOrEqual(11.2);
-      last = state.s;
+  it('öffnet die Türen im Stand und schließt sie vor der Abfahrt', () => {
+    expect(tramAt(profile, profile.dwellFrom - 1).doors).toBe(0);
+    expect(tramAt(profile, profile.doorsOpenFrom + 3).doors).toBe(1);
+    expect(tramAt(profile, profile.dwellTo + 0.5).doors).toBe(0);
+  });
+
+  it('fährt nur vorwärts, ohne Sprünge in Ort und Tempo', () => {
+    let last = tramAt(profile, 0);
+    let maxAccel = 0;
+    const dt = 0.05;
+    for (let t = dt; t < profile.runTime; t += dt) {
+      const state = tramAt(profile, t);
+      expect(state.s).toBeGreaterThanOrEqual(last.s - 1e-9);
+      expect(state.speed).toBeLessThanOrEqual(profile.vmax + 1e-6);
+      maxAccel = Math.max(maxAccel, Math.abs(state.speed - last.speed) / dt);
+      // Der Ort folgt dem Tempo.
+      expect(state.s - last.s).toBeCloseTo(((state.speed + last.speed) / 2) * dt, 1);
+      last = state;
     }
-    expect(last).toBeGreaterThan(440);
-    expect(plan.runTime).toBeLessThan(160);
+    expect(maxAccel).toBeLessThan(1.3);
+    expect(last.s).toBeGreaterThan(LENGTH);
   });
 
-  it('kommt im Takt wieder', () => {
-    const a = tramAt(plan, 37);
-    const b = tramAt(plan, 37 + 160 * 3);
-    expect(b.s).toBeCloseTo(a.s, 5);
-    // Nach der Fahrt ist bis zum nächsten Zug Ruhe.
-    expect(tramAt(plan, plan.runTime + 1).active).toBe(false);
+  it('besteht aus vier Teilen hintereinander', () => {
+    const spans = sectionSpans(100);
+    expect(spans).toHaveLength(4);
+    for (let i = 1; i < spans.length; i++) expect(spans[i].front).toBeLessThan(spans[i - 1].back + 1e-9);
+    expect(spans[0].front - spans[3].back).toBeCloseTo(TRAIN_LENGTH, 0);
   });
+});
 
-  it('bremst sanft (kein Sprung im Tempo)', () => {
-    let lastSpeed = tramAt(plan, 0).speed;
-    for (let t = 0.1; t < plan.runTime; t += 0.1) {
-      const speed = tramAt(plan, t).speed;
-      expect(Math.abs(speed - lastSpeed)).toBeLessThan(0.5);
-      lastSpeed = speed;
+describe('Fahrplan der Stadtbahn', () => {
+  const profile = tramProfile(LENGTH, STOP);
+  const make = () =>
+    createTimetable({
+      lines: 2,
+      key: 'test',
+      tracks: [0, 1].map(() => ({ runTime: profile.runTime, arrive: profile.dwellFrom, leave: profile.dwellTo })),
+    });
+
+  it('fährt im Takt, tags dichter als nachts, und wechselt die Linien', () => {
+    const table = make();
+    table.extend(3000);
+    for (const track of [0, 1]) {
+      const spawns = table.all(track).map((d) => d.spawn);
+      for (let i = 1; i < spawns.length; i++) {
+        const gap = spawns[i] - spawns[i - 1];
+        expect(gap).toBeGreaterThanOrEqual(TRAM_HEADWAY.min);
+        expect(gap).toBeLessThanOrEqual(TRAM_HEADWAY.day * (1 + TRAM_HEADWAY.jitter) + 1e-6);
+      }
+      const lines = new Set(
+        table
+          .all(track)
+          .slice(0, 6)
+          .map((d) => d.line),
+      );
+      expect(lines.size).toBe(2);
     }
+    const night = make();
+    night.setNight(1, 0);
+    night.extend(3000);
+    expect(night.all(0).length).toBeLessThan(table.all(0).length * 0.6);
+  });
+
+  it('lässt nie zwei Züge am selben Halt stehen und hält den Abstand', () => {
+    const table = make();
+    table.extend(4000);
+    for (const track of [0, 1]) {
+      for (let t = 0; t < 3500; t += 1) {
+        const trains = table.trainsOn(track, t).map((d) => tramAt(profile, t - d.spawn));
+        const standing = trains.filter((s) => s.dwelling);
+        expect(standing.length).toBeLessThanOrEqual(1);
+        const fronts = trains
+          .filter((s) => s.active)
+          .map((s) => s.s)
+          .sort((a, b) => b - a);
+        for (let i = 1; i < fronts.length; i++) expect(fronts[i - 1] - fronts[i]).toBeGreaterThan(TRAIN_LENGTH);
+      }
+    }
+  });
+
+  it('ist bei gleichem Schlüssel gleich', () => {
+    const a = make();
+    const b = make();
+    a.extend(1000);
+    b.extend(1000);
+    expect(a.all(0)).toEqual(b.all(0));
+  });
+
+  it('zeigt die nächsten Halte für die Tafel', () => {
+    const table = make();
+    table.extend(1000);
+    const next = table.upcoming(0, 100, 3);
+    expect(next.length).toBeGreaterThan(0);
+    expect(next[0].arrival).toBeLessThan(next[next.length - 1].arrival + 1);
+  });
+
+  it('beschriftet Wartezeiten', () => {
+    expect(minutesLabel(10)).toBe('sofort');
+    expect(minutesLabel(95)).toBe('2 min');
   });
 });

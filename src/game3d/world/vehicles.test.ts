@@ -22,6 +22,10 @@ const NAMES = [
   'stroller',
   'tram_head',
   'tram_tail',
+  'tram_door',
+  'bus_solo',
+  'bus_front',
+  'bus_rear',
 ];
 const CARS = ['klein', 'kombi', 'limousine', 'suv', 'van', 'taxi'];
 
@@ -33,7 +37,7 @@ describe('Fahrzeuge aus Blender (tools/build-vehicles.py)', () => {
     expect(KINDS).toEqual(expect.arrayContaining(['paint', 'glass', 'rubber', 'chrome', 'light_front', 'light_rear']));
     for (const name of NAMES) {
       expect(total(name, 'near'), name).toBeGreaterThan(total(name, 'far'));
-      expect(total(name, 'far'), name).toBeGreaterThan(100);
+      expect(total(name, 'far'), name).toBeGreaterThan(name === 'tram_door' ? 50 : 100);
     }
   });
 
@@ -71,6 +75,40 @@ describe('Fahrzeuge aus Blender (tools/build-vehicles.py)', () => {
       expect(size.height, name).toBeLessThan(2.8);
       const kinds = partStats(name, 'near').map((p) => p.kind);
       expect(kinds, name).toEqual(expect.arrayContaining(['paint', 'glass', 'rubber', 'light_front', 'light_rear']));
+    }
+  });
+
+  it('hat Bahn und Busse in Größe, mit Anzeigen und unter dem Eckenlimit', () => {
+    for (const name of ['tram_head', 'tram_tail']) {
+      const size = vehicleSize(name);
+      expect(size.length, name).toBeGreaterThan(13.5);
+      expect(size.length, name).toBeLessThan(15.5);
+      expect(size.width, name).toBeGreaterThan(2.5);
+      expect(size.width, name).toBeLessThan(2.8);
+      expect(size.height, name).toBeLessThan(3.6);
+      expect(
+        VEHICLE_MODELS[name].signs?.some((sign) => sign.id === 'front'),
+        name,
+      ).toBe(true);
+      expect(VEHICLE_MODELS[name].doors?.length, name).toBe(2);
+      expect(total(name, 'near'), name).toBeLessThan(15000);
+      expect(total(name, 'far'), name).toBeLessThan(1500);
+    }
+    for (const name of ['bus_solo', 'bus_front', 'bus_rear']) {
+      const size = vehicleSize(name);
+      expect(size.width, name).toBeGreaterThan(2.4);
+      expect(size.width, name).toBeLessThan(2.8);
+      expect(size.height, name).toBeLessThan(3.4);
+      expect(total(name, 'near'), name).toBeLessThan(7000);
+      const signs = VEHICLE_MODELS[name].signs?.map((sign) => sign.id) ?? [];
+      if (name !== 'bus_rear') expect(signs, name).toContain('front');
+    }
+    expect(vehicleSize('bus_solo').length).toBeGreaterThan(11);
+    for (const name of ['tram_head', 'tram_tail', 'tram_door', 'bus_solo', 'bus_front', 'bus_rear']) {
+      for (const lod of ['near', 'far'] as const) {
+        const vertices = partStats(name, lod).reduce((n, p) => n + p.vertices, 0);
+        expect(vertices, `${name} ${lod}`).toBeLessThan(65535);
+      }
     }
   });
 
