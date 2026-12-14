@@ -243,7 +243,7 @@ export function createBlockFigure(look: Look, key: string, options: FigureOption
     uv.needsUpdate = true;
   };
 
-  const motion = createMotion(rig, rng, { stoop: shape.stoop });
+  const motion = createMotion(rig, rng, { stoop: shape.stoop, bodyScale: shape.scale });
   const face = createFaceDriver(rng);
   // Das Handy liegt in der rechten Hand und ist nur bei der Geste „Handy“ zu sehen.
   const phone = createPhone();
@@ -285,6 +285,7 @@ export function createBlockFigure(look: Look, key: string, options: FigureOption
     height: (HEIGHT_PX / FIGURE_DENSITY) * shape.scale,
     update(dt: number, speed: number): void {
       updateLook(Math.min(dt, 0.1));
+      motion.setHeading(root.rotation.y);
       motion.update(dt, speed);
       phone.object.visible = motion.shown.kind === 'phone' && motion.shown.weight > 0.35;
       showFrame(face.update(dt, motion.shown.kind === 'talk' ? motion.shown.weight : 0));

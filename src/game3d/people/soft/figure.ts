@@ -54,6 +54,9 @@ import {
   type WearInput,
 } from './wear';
 
+/** Größe des Kopfknochens gegenüber dem gebauten Kopf (der Kopf wächst um den Hals herum). */
+const HEAD_SCALE = 1.07;
+
 /** Körpersprache je Stimmung. */
 export const MOOD_POSTURE: Record<Mood, Posture> = {
   neutral: { spine: 0, head: 0, armsOut: 0, elbows: 0, bounce: 0 },
@@ -224,6 +227,8 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
   root.add(headMesh);
   root.updateMatrixWorld(true);
   bodyMesh.bind(rig.skeleton);
+  // Der Kopf ist einen Hauch größer als gemessen (Kopf zu Körper etwa 1 : 7,3): Mit kleinem Kopf wirkt der Rumpf klobig.
+  rig.bones.head.scale.setScalar(HEAD_SCALE);
   headMesh.bind(rig.skeleton);
   headMesh.updateMorphTargets();
   // Großzügige Hülle (die Knochen bewegen das Netz), damit Figuren außerhalb des Bildes nicht gezeichnet werden.
@@ -261,7 +266,7 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
       viewer.setFromMatrixPosition(camera.matrixWorld);
   };
 
-  const motion = createMotion(rig, data.rng, { stoop: shape.stoop });
+  const motion = createMotion(rig, data.rng, { stoop: shape.stoop, bodyScale: shape.scale });
   const expression = createExpression(look, keyedRandom(`figure:${key}:mimik`));
   const influences = headMesh.morphTargetInfluences ?? [];
 
@@ -317,6 +322,7 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
       const step = Math.min(dt, 0.1);
       applyLevel();
       updateLook(step);
+      motion.setHeading(object.rotation.y);
       motion.update(dt, speed);
       phone.object.visible = motion.shown.kind === 'phone' && motion.shown.weight > 0.35;
       const talking = motion.shown.kind === 'talk' ? motion.shown.weight : 0;

@@ -117,6 +117,20 @@ in der Szene ist X = x, Y nach oben, Z = −y.
   - **Zwei Stufen** (`FAR_DISTANCE` 10 m, `FAR_LEVEL`, fern ohne Schatten): nah im Mittel rund 29.000 Dreiecke, fern rund 8.300 (weniger
     Teilungen, jeder zweite Ring, keine Zähne); die ferne Stufe wird erst gebaut, wenn die Figur weit weg ist, und tauscht
     nur die Geometrie. Zwei Draw Calls je Figur (Körper, Kopf mit Morphs). Tests in `soft/soft.test.ts`.
+- **Gang und Laufen** (`people/motion.ts`, reine Rechnung, getestet in `motion.test.ts`; Überarbeitung 14.12.2026, Rückmeldung
+  „klobig“): Der Kontaktpunkt des Fußes steht in der Standphase fest in der Welt (Ferse, Sohle, Ballen; Bahn aus
+  Schrittlänge und Abrollen, `rollOffset`), die Frequenz folgt aus Tempo und Schrittlänge, Test „rutschen“ misst die Eckpunkte
+  der Sohle (vorher 24 Prozent des Tempos, jetzt etwa 4 bis 5). Tempo bestimmt Standanteil, Absenkung und Fußhub
+  (`STANCE_BY_SPEED`, `DROP_BY_SPEED`, `LIFT_BY_SPEED`); ab etwa 2 m/s Übergang in einen Lauf mit Flugphase, Ellbogen
+  rechtwinklig, Vorlage. Das Becken kippt zur Schwungbeinseite (die Beine neigen sich, damit die Füße unter dem Körper
+  bleiben), wandert über das Standbein und dreht gegen die Schultern; die Ellbogen laufen den Schultern mit Phasenversatz
+  nach. Kleine Schritte beim Anfahren (`stepAmount`). Jede Figur hat einen festen Gangstil (`GaitStyle`, `gaitStyleOf`:
+  Schritt, Armschwung, Hüftschwung, Neigung, Hub, Unruhe im Stand; Ältere kürzer und gedämpft) aus einem eigenen
+  `keyedRandom`-Strom. **Drehen auf der Stelle:** Die Figuren melden ihre Blickrichtung mit `motion.setHeading(yaw)`; aus der
+  Änderung rechnet die Bewegung Tritte auf der Stelle, der Standfuß dreht gegen den Körper (Sprünge über 90 Grad zählen als
+  Umsetzen). `MotionOptions.bodyScale` rechnet das Tempo auf die Figur um. Labor: `?ansicht=gang` mit `&gangtempo=<m/s>`,
+  `&gangwinkel=<Grad>` (-90 von vorn, 90 von hinten) und `&gangschluessel=<Schlüssel>`. Körper: Daunenjacken weniger
+  ballonartig (Kammern wölben sich zwischen den Nähten), Arme etwas schlanker, Kopf 7 Prozent größer (`HEAD_SCALE`).
 - **Quader-Figur** (alt, `createBlockFigure`, Daten `buildFigureData`): bleibt als Vergleich und für die bestehenden
   Tests der Bausteine darunter.
 - **Aus dem Code, Quader** (`people/figure.ts`, `paint.ts`, `paintFace.ts`, `paintKit.ts`, `details.ts`, `parts.ts`, `rig.ts`,
