@@ -396,16 +396,32 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
 - **Animationen aus dem Netz:** gesucht (Quaternius, Kenney, OpenGameArt, KayKit, three.js-Beispiele): im eingeschränkten
   Netz nicht erreichbar (403), nichts verwendet und nichts ohne Lizenz übernommen. Alle Haltungen sind von Hand als Daten
   gesetzt; kein Eintrag in `public/game3d/models/LIZENZ.md` nötig.
-- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) rechnet
-  Gesundheit mit Erholung nach 6 s Pause; Anzeige nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
-  Bei 0 kippt die Kamera, es wird schwarz, nach 4,5 s steht man am selben Ort mit halber Gesundheit wieder auf.
+- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) ist der
+  kleine Spielerzustand: Gesundheit mit Erholung nach 6 s Pause, **Joints** (Start 2), **Geld** (sauber, schwarz) und der
+  Ablauf beim Hinfallen. Anzeige der Leiste nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
+- **Sterben** (Wunsch des Spielers: „nicht einfach wieder aufstehen“): Bei Gesundheit 0 (Treffer, hoher Fall, alles läuft
+  über `hurt`) liegt der Spieler (`Phase 'down'`): Kamera sackt in 0,9 s zu Boden und kippt zur Seite (`downness`), das Bild
+  wird grau, dunkel und leicht unscharf (CSS-Filter auf einer eigenen Fläche in `fightUi.ts`, nicht der Bühnenstapel),
+  kein Ton, keine Bewegung (`player.setDown`), im Auto zuerst `driving.exit()`, Angreifer lassen ab und gehen weiter
+  (`life.setPlayerDown` → `fights`: sie sehen den Spieler als fern, es kommen keine Schläge mehr). Nach 1,4 s erscheint
+  das ruhige Glas-Feld mit zwei Möglichkeiten und einem dünnen Balken für die Frist (`VITALS.downTimeout` 20 s):
+  **J oder 1: Joint rauchen** (`reviveWithJoint`, nur mit Vorrat): Hände heben ihn, die linke zündet mit dem Feuerzeug an,
+  ein Zug (Glut leuchtet), Rauch kommt als weiche Sprites aus dem Mund (Ablauf als Daten in `ego/joint.ts`, `jointFrame`,
+  Haltung `'joint'` in `poses.ts`, `Hands.setJointProgress`); danach rappelt er sich in 2,2 s auf (über die Knie), hat
+  `jointHealth` 35 % der Gesundheit und ist 6 s benommen (leichtes Schwanken, Tempo ×0,72 über `speedScale`); ein Joint
+  weniger. **Enter oder 2: Aufgeben** (auch automatisch nach der Frist): Schwarzblende (1,2 s), schwarz mit der Zeile
+  „Du wachst … auf · 6 Stunden später“ (3,2 s), in dieser Zeit `respawn`: Ort = Ansicht „Büdchen“ (`RESPAWN_VIEW`),
+  volle Gesundheit, **Schwarzgeld −30 % (mindestens 100 €, nie mehr als da ist)**, sauberes Geld bleibt, Uhr der Anzeige
+  +6 h (`clockPlus`); dann Blende auf, die Anzeige zeigt den neuen Betrag und kurz „−375 €“ (`hud.showLoss`). Ohne Joint
+  ist die erste Zeile gedimmt. Werte alle in `VITALS`. Labor: `kiezLab.vitals` (`state`, `kill()`, `joint()`, `giveUp()`),
+  `&tot=1` (gleich am Boden), `&joints=n` (Vorrat). Ein hoher Fall (über 2,5 m, `fallDamage`) kostet Gesundheit.
 - **Umstehende** (`alarm`): rennen weg, bleiben und schauen, filmen mit dem Handy (Geste `film`) oder knien sich hin.
 - **Schnittstelle für andere:** `life.strike({ x, y, dirX, dirY, force, source: 'fist' | 'vehicle' })` (Kraft: Schlag
   `FORCE.jab` 0,3, schwer `FORCE.heavy` 0,62, Auto `VEHICLE_FORCE(speed)`); `life.punch(player, { hand, heavy })` bleibt wie
   bisher aufrufbar; `life.people()`, `life.lying`, `life.attackers`. Labor: `kiezLab.fight` (`people()`, `face(i, abstand,
   von)`) für Bildfolgen.
 
-Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl. Geld und Joints sind im Labor erfunden.
 
 ## Fahren
 

@@ -56,6 +56,8 @@ export interface Player {
   /** Am Boden (K.o.): keine Bewegung und kein Sprung, der Blick bleibt frei. Die Kamera setzt dann das Spiel (lab). */
   setDown(on: boolean): void;
   readonly down: boolean;
+  /** Tempo-Faktor zu Fuß (benommen: unter 1), 1 = normal. */
+  setSpeedScale(scale: number): void;
   /**
    * Aufprall der letzten Landung (m/s nach unten), einmal abgeholt; 0, wenn seit dem letzten Aufruf keine war.
    * Für Schaden bei hohem Fall (`fallDamage`) und die Hände.
@@ -95,6 +97,7 @@ export function createPlayer(
   };
   let landing = 0;
   let down = false;
+  let speedScale = 1;
   /** Einmaliger Druck auf die Leertaste, bis der nächste Schritt ihn verbraucht. */
   let jumpPressed = false;
   let kickPitch = 0;
@@ -226,6 +229,9 @@ export function createPlayer(
     get down() {
       return down;
     },
+    setSpeedScale(scale) {
+      speedScale = Number.isFinite(scale) ? Math.max(0.1, Math.min(1.5, scale)) : 1;
+    },
     takeLanding() {
       const impact = landing;
       landing = 0;
@@ -260,7 +266,7 @@ export function createPlayer(
         body.y = player.y;
         advance(
           body,
-          { forward, strafe, yaw: player.yaw, run, jumpPressed, jumpHeld: !still && keys.has('Space') },
+          { forward, strafe, yaw: player.yaw, run, jumpPressed, jumpHeld: !still && keys.has('Space'), speedScale },
           world,
           Math.min(dt, 0.1),
         );

@@ -32,6 +32,8 @@ export interface HudData {
   dirty: number;
   /** Aufmerksamkeit der Polizei, 0 bis 1. */
   heat: number;
+  /** Vorrat an Joints (Wiederbeleben am Boden); ohne Angabe keine Anzeige. */
+  joints?: number;
   appointment: HudAppointment | null;
   prompt: HudPrompt | null;
 }
@@ -40,6 +42,8 @@ export interface Hud {
   readonly root: HTMLElement;
   /** Ändert einzelne Werte; alles andere bleibt. */
   set(data: Partial<HudData>): void;
+  /** Zeigt kurz einen Verlust neben dem Schwarzgeld („−375 €“); danach blendet er sich selbst aus. */
+  showLoss(amount: number): void;
   setVisible(visible: boolean): void;
 }
 
@@ -97,7 +101,7 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
 
   // Unten links: Geld.
   const money = element('div', 'hud__money');
-  const chip = (kind: 'clean' | 'dirty', label: string) => {
+  const chip = (kind: 'clean' | 'dirty' | 'joints', label: string) => {
     const box = element('div', `hud-glass hud-money hud-money--${kind}`);
     const dot = element('i', 'hud-money__dot');
     const text = element('span', 'hud-money__label', label);
@@ -108,6 +112,11 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
   };
   const cleanValue = chip('clean', 'Sauber');
   const dirtyValue = chip('dirty', 'Schwarz');
+  const dirtyChip = dirtyValue.parentElement as HTMLElement;
+  const loss = element('em', 'hud-money__loss');
+  dirtyChip.append(loss);
+  const jointsValue = chip('joints', 'Joints');
+  const jointsChip = jointsValue.parentElement as HTMLElement;
 
   // Unten rechts: Ort und Aufmerksamkeit.
   const where = element('div', 'hud-glass hud-where');
@@ -144,6 +153,9 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
     }
     cleanValue.textContent = formatEuro(data.clean);
     dirtyValue.textContent = formatEuro(data.dirty);
+    jointsChip.hidden = data.joints === undefined;
+    jointsValue.textContent = String(data.joints ?? 0);
+    jointsChip.dataset.empty = (data.joints ?? 0) <= 0 ? '1' : '0';
     place.textContent = data.place;
     district.textContent = data.district;
     const lit = heatSteps(data.heat);
@@ -171,6 +183,13 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
     set(next) {
       Object.assign(data, next);
       render();
+    },
+    showLoss(amount) {
+      loss.textContent = `−${formatEuro(amount)}`;
+      // Die Animation neu starten (Klasse weg, Layout lesen, Klasse wieder dran).
+      loss.classList.remove('is-on');
+      void loss.offsetWidth;
+      loss.classList.toggle('is-on', amount > 0);
     },
     setVisible(visible) {
       root.hidden = !visible;

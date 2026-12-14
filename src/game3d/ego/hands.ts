@@ -5,17 +5,23 @@
 
 import {
   BoxGeometry,
-  type CanvasTexture,
+  CanvasTexture,
+  ConeGeometry,
+  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PointLight,
   Quaternion,
   Scene,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   Vector3,
   type WebGLRenderer,
 } from 'three';
@@ -25,6 +31,7 @@ import { createBag, createCash, createPhone, type Prop, pixelTexture } from '../
 import { PixelCanvas, shade } from '../textures/pixels';
 import type { MoodId } from '../world/atmosphere';
 import { type ArmSolution, type HandFrame, handFrame, solveArm } from './arm';
+import { JOINT_DRAG, jointFrame } from './joint';
 import { drawPhoneScreen, LAB_TIMES } from './phoneScreen';
 import {
   ARM,
@@ -72,6 +79,11 @@ export interface Hands {
   block(on: boolean): void;
   /** Die Faust ist auf ein Ziel getroffen: Sie stoppt kurz am Ziel und federt zurück (stärker bei strength 1). */
   impact(strength?: number): void;
+  /**
+   * Fortschritt des Rauchens 0 bis 1 (Haltung `'joint'`): anzünden, Zug, Rauch (ego/joint.ts). Ohne Aufruf bleibt die
+   * Hand beim Zug am Mund.
+   */
+  setJointProgress(progress: number): void;
   setMood(mood: MoodId, rain: boolean): void;
   /** Übersetzt Shader und lädt Bilder schon jetzt, damit das erste Heben des Handys nicht ruckelt. */
   warm(renderer: WebGLRenderer): void;
@@ -287,6 +299,79 @@ export function createHands(look: Look, key: string): Hands {
   bag.object.position.set(0, -0.01, 0.0025);
   cash.object.position.set(0, 0, 0.003);
   cash.object.scale.setScalar(0.78);
+  // Joint (rechte Hand, zwischen Daumen und Zeigefinger) und Feuerzeug (linke Hand), nur im Zustand 'joint' sichtbar.
+  const jointPaper = new MeshStandardMaterial({ color: 0xe9e3d3, roughness: 0.95 });
+  const jointTip = new MeshStandardMaterial({ color: 0xb59c6a, roughness: 0.95 });
+  const jointEmber = new MeshBasicMaterial({ color: 0x3a2018, toneMapped: false });
+  const jointGeometry = new CylinderGeometry(0.0042, 0.0048, 0.08, 10);
+  const tipGeometry = new CylinderGeometry(0.0039, 0.0039, 0.014, 10);
+  const emberGeometry = new CylinderGeometry(0.0044, 0.0049, 0.007, 10);
+  const jointObject = new Group();
+  const stick = new Mesh(jointGeometry, jointPaper);
+  const filter = new Mesh(tipGeometry, jointTip);
+  filter.position.y = -0.047;
+  const ember = new Mesh(emberGeometry, jointEmber);
+  ember.position.y = 0.0435;
+  jointObject.add(stick, filter, ember);
+  // Zwischen Daumen und Zeigefinger: Das Filterende steckt in der Faust, die Glut zeigt nach vorn (weg vom Mund).
+  jointObject.rotation.set(-Math.PI / 2, 0.12, 0);
+  jointObject.position.set(-0.034, -0.03, -0.118);
+  right.hand.add(jointObject);
+  const lighterMetal = new MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.35, metalness: 0.7 });
+  const flameMaterial = new MeshBasicMaterial({ color: 0xffa640, toneMapped: false, transparent: true, opacity: 0.95 });
+  const lighterObject = new Group();
+  lighterObject.add(box(lighterMetal, 0.021, 0.05, 0.011, 0, 0, 0));
+  const lighterCap = box(lighterMetal, 0.021, 0.008, 0.012, 0, 0.029, 0);
+  const flame = new Mesh(new ConeGeometry(0.009, 0.042, 8), flameMaterial);
+  flame.position.set(0, 0.06, 0);
+  lighterObject.add(lighterCap, flame);
+  // Der Körper steckt in der Faust, die Flamme ragt nach vorn über die Fingerspitzen.
+  lighterObject.rotation.set(-Math.PI / 2, 0, 0);
+  lighterObject.position.set(0.004, -0.028, -0.082);
+  left.hand.add(lighterObject);
+  jointObject.visible = false;
+  lighterObject.visible = false;
+
+  // Rauch: weiche Wölkchen in der Hände-Szene (Sprites, eine Textur), laufen nach dem Zug aus dem Mund nach vorn.
+  const smokeCanvas = document.createElement('canvas');
+  smokeCanvas.width = smokeCanvas.height = 64;
+  const smokeContext = smokeCanvas.getContext('2d');
+  if (smokeContext) {
+    const gradient = smokeContext.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.85)');
+    gradient.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    smokeContext.fillStyle = gradient;
+    smokeContext.fillRect(0, 0, 64, 64);
+  }
+  const smokeTexture = new CanvasTexture(smokeCanvas);
+  smokeTexture.colorSpace = SRGBColorSpace;
+  const smokeRng = keyedRandom(`hands:smoke:${key}`);
+  interface Puff {
+    sprite: Sprite;
+    life: number;
+    total: number;
+    velocity: Vector3;
+    size: number;
+  }
+  const puffs: Puff[] = Array.from({ length: 18 }, () => {
+    const material = new SpriteMaterial({
+      map: smokeTexture,
+      color: 0xd8d8d8,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      opacity: 0,
+    });
+    const sprite = new Sprite(material);
+    sprite.visible = false;
+    scene.add(sprite);
+    return { sprite, life: 0, total: 1, velocity: new Vector3(), size: 0.1 };
+  });
+  let smokeDebt = 0;
+  let puffsAlive = 0;
+  let jointProgress = JOINT_DRAG;
+
   // Der Schein des Handys sitzt vor dem Bildschirm an der Hand (immer in der Szene, nur die Stärke ändert sich: So
   // bleibt die Zahl der Lichter gleich und es gibt keine neuen Shader beim Heben des Handys).
   right.hand.add(glow);
@@ -386,6 +471,10 @@ export function createHands(look: Look, key: string): Hands {
   const goals = new Map<HandState, { left: Pose; right: Pose }>();
   const targets = (): { left: Pose; right: Pose } => {
     const shown: HandState = blocking && state === 'fists' ? 'guard' : state;
+    if (shown === 'joint') {
+      const f = jointFrame(jointProgress);
+      return { left: toPose(f.left), right: toPose(f.right) };
+    }
     let goal = goals.get(shown);
     if (!goal) {
       const pose = POSES[shown];
@@ -404,6 +493,39 @@ export function createHands(look: Look, key: string): Hands {
     bag.object.visible = state === 'give';
     cash.object.visible = state === 'give';
     glow.intensity = state === 'phone' ? glowBase : 0;
+    jointObject.visible = state === 'joint';
+    lighterObject.visible = state === 'joint';
+  };
+
+  /** Rauch: neue Wölkchen nach Menge, alte steigen, wachsen und blenden aus. */
+  const stepSmoke = (dt: number, amount: number): void => {
+    smokeDebt += amount * 7 * dt;
+    while (smokeDebt >= 1) {
+      smokeDebt -= 1;
+      const puff = puffs.find((entry) => entry.life <= 0);
+      if (!puff) break;
+      puff.life = puff.total = 1.7 + smokeRng() * 1.0;
+      puff.sprite.position.set((smokeRng() - 0.5) * 0.04, -0.09 + smokeRng() * 0.02, -0.2);
+      puff.velocity.set((smokeRng() - 0.5) * 0.05, 0.02 + smokeRng() * 0.05, -0.1 - smokeRng() * 0.1);
+      puff.size = 0.05;
+      puff.sprite.visible = true;
+    }
+    puffsAlive = 0;
+    for (const puff of puffs) {
+      if (puff.life <= 0) continue;
+      puff.life -= dt;
+      if (puff.life <= 0) {
+        puff.sprite.visible = false;
+        continue;
+      }
+      puffsAlive++;
+      const age = 1 - puff.life / puff.total;
+      puff.sprite.position.addScaledVector(puff.velocity, dt);
+      puff.velocity.multiplyScalar(Math.exp(-dt * 0.8));
+      const size = 0.06 + 0.3 * Math.sqrt(age);
+      puff.sprite.scale.set(size, size, 1);
+      puff.sprite.material.opacity = Math.min(1, age * 6) * (1 - age) * 0.42;
+    }
   };
 
   return {
@@ -413,7 +535,7 @@ export function createHands(look: Look, key: string): Hands {
       return state;
     },
     get visible() {
-      return shown;
+      return shown || puffsAlive > 0;
     },
     setState(next, instant = false) {
       state = next;
@@ -454,6 +576,9 @@ export function createHands(look: Look, key: string): Hands {
       impactLeft = PUNCH.impact;
       impactPower = strength;
     },
+    setJointProgress(progress) {
+      jointProgress = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+    },
     setMood(mood, rain) {
       // Das Handy zeigt die Uhrzeit der Tageszeit.
       const clock = LAB_TIMES[mood];
@@ -483,6 +608,17 @@ export function createHands(look: Look, key: string): Hands {
     },
     update(dt, motion) {
       time += dt;
+      // Joint: Glut und Flamme folgen dem Ablauf, Rauch kommt nach dem Zug.
+      let smokeAmount = 0;
+      if (state === 'joint') {
+        const f = jointFrame(jointProgress);
+        jointEmber.color.setRGB(0.23 + 2.4 * f.ember, 0.1 + 0.55 * f.ember, 0.06 + 0.12 * f.ember);
+        flame.visible = f.flame > 0.05;
+        const flicker = 1 + Math.sin(time * 37) * 0.12 + Math.sin(time * 23) * 0.08;
+        flame.scale.set(f.flame * flicker, f.flame * (0.9 + 0.25 * flicker), f.flame * flicker);
+        smokeAmount = f.smoke;
+      }
+      stepSmoke(dt, smokeAmount);
       const k = 1 - Math.exp(-dt * 10);
       const goal = targets();
       for (const arm of arms) settle(arm, arm.side === 1 ? goal.right : goal.left, k);
@@ -523,6 +659,10 @@ export function createHands(look: Look, key: string): Hands {
       for (const material of [skinMaterial, clothMaterial, ribMaterial]) material.dispose();
       for (const texture of [...textures, screen]) texture.dispose();
       for (const prop of props) prop.dispose();
+      for (const geometry of [jointGeometry, tipGeometry, emberGeometry, flame.geometry]) geometry.dispose();
+      for (const material of [jointPaper, jointTip, jointEmber, lighterMetal, flameMaterial]) material.dispose();
+      for (const puff of puffs) puff.sprite.material.dispose();
+      smokeTexture.dispose();
     },
   };
 }

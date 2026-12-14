@@ -108,6 +108,8 @@ export interface BodyInput {
   jumpPressed: boolean;
   /** Leertaste gehalten. */
   jumpHeld: boolean;
+  /** Tempo-Faktor (benommen: unter 1); ohne Angabe 1. */
+  speedScale?: number;
 }
 
 export function createBody(x = 0, y = 0, foot = 0): BodyState {
@@ -180,7 +182,7 @@ export function surfaceAt(world: BodyWorld, x: number, y: number, foot: number, 
 export function stepBody(body: BodyState, input: BodyInput, world: BodyWorld, dt: number): void {
   // ------------------------------------------------------------------------------------ Wunsch und Sprungtaste
   const len = Math.hypot(input.forward, input.strafe);
-  const wishSpeed = len > 0 ? (input.run ? RUN : WALK) : 0;
+  const wishSpeed = len > 0 ? (input.run ? RUN : WALK) * (input.speedScale ?? 1) : 0;
   // Vorwärts in Daten-Koordinaten: (-sin yaw, cos yaw); rechts davon: (cos yaw, sin yaw).
   const fx = -Math.sin(input.yaw);
   const fy = Math.cos(input.yaw);
