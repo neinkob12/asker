@@ -4,6 +4,7 @@
 
 import { FURNITURE_IDS } from './furniture';
 import { onSidewalk, type PropContext } from './placement';
+import { buildVehicleGallery, VEHICLE_GALLERY_SPACING, type VehicleGallery, vehicleGalleryIds } from './vehicleGallery';
 
 /** Abstand der Möbel in der Galerie (Meter). */
 export const GALLERY_SPACING = 3.4;
@@ -21,28 +22,32 @@ const PRINTS: Record<string, Record<string, string>> = {
   shelter: { ad: 'ad:1' },
 };
 
+/** Wo die Galerie steht (Mitte der Reihe) und wie weit die Stücke auseinanderstehen. */
+export interface GalleryPlace {
+  x: number;
+  y: number;
+  spacing: number;
+  /** Nur bei `?fahrzeuge=…`: die Fahrzeuge (Meshes und Material) für die Szene. */
+  vehicles?: VehicleGallery;
+}
+
 export function galleryIds(search: string): string[] {
+  const vehicles = vehicleGalleryIds(search);
+  if (vehicles.length > 0) return vehicles;
   const value = new URLSearchParams(search).get('moebel');
   if (!value) return [];
   if (value === 'alle' || value === '1') return [...FURNITURE_IDS];
   return value.split(',').filter((id) => FURNITURE_IDS.includes(id));
 }
 
-/** Sucht eine freie Fläche in der Nähe der Mitte und stellt die Möbel darauf. Gibt die Mitte der ersten Reihe zurück. */
-export function buildGallery(ctx: PropContext): { x: number; y: number } | null {
-  if (typeof window === 'undefined') return null;
-  const ids = galleryIds(window.location.search);
-  if (ids.length === 0) return null;
-  const rows = Math.ceil(ids.length / GALLERY_PER_ROW);
-  const width = Math.min(ids.length, GALLERY_PER_ROW) * GALLERY_SPACING;
-  const depth = rows * GALLERY_SPACING + 2;
+/** Sucht eine freie Fläche in der Nähe der Mitte für ein Feld aus `width` mal `depth` Metern (Ecke oben links). */
+export function findFreeSpot(ctx: PropContext, width: number, depth: number): { x: number; y: number } {
   const candidates: { x: number; y: number; d: number }[] = [];
   for (let y = -ctx.data.half + 10; y < ctx.data.half - 10; y += 4) {
     for (let x = -ctx.data.half + 10; x < ctx.data.half - 10; x += 4)
       candidates.push({ x, y, d: Math.hypot(x, y + 40) });
   }
   candidates.sort((a, b) => a.d - b.d);
-  let spot = { x: 0, y: -40 };
   for (const c of candidates) {
     let free = true;
     for (let dy = 0; dy <= depth && free; dy += 3) {
@@ -50,11 +55,22 @@ export function buildGallery(ctx: PropContext): { x: number; y: number } | null 
         if (!onSidewalk(ctx, c.x + dx, c.y - dy, 1.2, 0.5) || !ctx.occupied.free(c.x + dx, c.y - dy, 1.4)) free = false;
       }
     }
-    if (free) {
-      spot = c;
-      break;
-    }
+    if (free) return { x: c.x, y: c.y };
   }
+  return { x: 0, y: -40 };
+}
+
+/** Sucht eine freie Fläche in der Nähe der Mitte und stellt die Möbel darauf. Gibt die Mitte der ersten Reihe zurück. */
+export function buildGallery(ctx: PropContext): GalleryPlace | null {
+  if (typeof window === 'undefined') return null;
+  const vehicles = buildVehicleGallery(ctx, findFreeSpot);
+  if (vehicles) return { x: vehicles.x, y: vehicles.y, spacing: VEHICLE_GALLERY_SPACING, vehicles };
+  const ids = galleryIds(window.location.search);
+  if (ids.length === 0) return null;
+  const rows = Math.ceil(ids.length / GALLERY_PER_ROW);
+  const width = Math.min(ids.length, GALLERY_PER_ROW) * GALLERY_SPACING;
+  const depth = rows * GALLERY_SPACING + 2;
+  const spot = findFreeSpot(ctx, width, depth);
   const heading = (Number(new URLSearchParams(window.location.search).get('dreh') ?? 0) * Math.PI) / 180;
   ids.forEach((id, i) => {
     const col = i % GALLERY_PER_ROW;
@@ -63,5 +79,5 @@ export function buildGallery(ctx: PropContext): { x: number; y: number } | null 
     const y = spot.y - row * GALLERY_SPACING;
     ctx.furniture.add(id, x, y, ctx.groundAt(x, y), heading, { tint: TINTS[i % TINTS.length], prints: PRINTS[id] });
   });
-  return { x: spot.x + width / 2, y: spot.y - ((rows - 1) * GALLERY_SPACING) / 2 };
+  return { x: spot.x + width / 2, y: spot.y - ((rows - 1) * GALLERY_SPACING) / 2, spacing: GALLERY_SPACING };
 }

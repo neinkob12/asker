@@ -627,15 +627,49 @@ Modellnamen ein Teillauf nach `/tmp/vehicles-partial.json`). Ausgabe: `world/dat
 Tausendstel als Int16, Normalen Int8, Verdeckung Uint8, Indizes Uint16, Base64) und `tools/vehicles.blend`. Modelle: `klein`,
 `kombi`, `limousine`, `suv`, `van` (auch parkender Transporter), `taxi` (Dachschild mit dem einzigen erlaubten Text "TAXI"),
 `bike`, `escooter`, `stroller`. Bahn und Busse stehen in `world/data/transit.json` (siehe "Bahn und Bus").
-Karosserie als Querschnitts-Loft mit Subsurf, Radhäuser per Boolean, Scheiben, Lampen, Kühlergrill und Türfugen als auf die
-Hülle projizierte Flächen, Felgen mit Speichen, Reifen mit Profilkante; Kennzeichen und Schriftzüge sind erfunden, keine Marke.
+**Straßenfahrzeuge neu (14.12.2026, `tools/road_vehicles.py`):** Autos, Fahrrad und E-Roller sind sauber gebaut statt aus
+aufgelegten Flächen. Ein geschlossener Körper (Querschnitts-Loft mit Subsurf), alle Einzelheiten sind **Mulden** darin:
+Ein Schneidkörper folgt der Hülle (Boden `depth` darunter, Kappe darüber) und wird per Boolean abgezogen, sein Boden ist
+das Glas, die Linse oder das Schild (eigenes Material), die Wände sind dunkle Dichtung. Glas liegt 11 mm unter dem Blech
+(nie bündig, kein Flimmern), Fugen (Türen, Haube, Heckklappe) sind 6 mm tiefe Rillen im Blech, Radkästen sind echte
+Ausschnitte (Reifen plus 8,5 cm Luft). Spiegel, Griffe, Auspuff, Dachreling, Antennenflosse, Taxi-Schild und Stoßfänger
+des Vans werden mit dem Körper vereinigt; Grillstäbe und die Schrift "TAXI" liegen davor. Jeder Schnitt läuft einzeln
+(`safe_cut`: verwirft das Ergebnis, wenn das Netz offen wird oder zusammenfällt), die Liste `SKIPPED` bleibt leer.
+**Innenraum fehlt bewusst:** Das Glas ist nicht durchsichtig, Sitze wären nie zu sehen. **Ferne Stufe:** der nahe Körper
+mit Blender-Decimate (Collapse, spiegelsymmetrisch) auf etwa 520 Dreiecke, dazu einfache Räder (rund 670 Dreiecke je Auto).
+Bahn, Busse und Kinderwagen entstehen weiter in `build-vehicles.py`.
+
+**Räder sind eigene Teile** (nur nah; fern sind sie im Körper): `wheelParts.near[id]` mit Ursprung in der Radmitte (Achse =
+z, außen nach `side`), `wheels` (`id`, Lage `x`/`y`/`z` in Szenenkoordinaten, `r`, `steer`, `side`), dazu `wheelbase`,
+`track`, `wheelRadius`. Autos haben `fl`, `fr`, `rl`, `rr` (vorn schlagen ein), Zweiräder `front`, `rear` (`side: 'c'`) und
+`forkParts.near` (Gabel mit Lenker und Frontlicht) samt `steer: { pivot, axis }`. **Die Radunterkante liegt bei y = 0**
+(Prüfwert `wheelBottom`, höchstens 2 mm), der Ursprung des Fahrzeugs ist die Mitte am Boden.
+
+API in `world/vehicles.ts`: `vehicleGeometry(model, lod)` wie bisher (Körper und Räder in Ruhelage, ein Draw Call);
+wer Räder dreht, nimmt `vehicleBodyGeometry`, `vehicleWheelGeometry(model, wheelId)`, `vehicleForkGeometry(model)`,
+`vehicleWheels(model)`, `vehicleSteer(model)` und rechnet die Lage mit `wheelMatrix(wheel, spin, steer, out)`
+(vorwärts rollen = `spin` negativ, `steer` positiv nach links) und `steerMatrix(spec, angle, out)` (Zweirad: Gabel, Lenker
+und Vorderrad zusammen). Die vorhandenen Nutzer (`life/trafficView.ts`, `world/cars.ts`, `drive/carView.ts`) nehmen weiter
+`vehicleGeometry`; Rollen und Einschlagen im Verkehr und im Fahrzeug des Spielers sind noch nicht angeschlossen. Parkende
+Autos stehen 12 mm über der Fahrbahn (`REST_LIFT` in `world/cars.ts`), damit die Reifen nicht in Rinne und Markierungen
+stecken.
+
+**Prüfungen** (`Built.checks` im JSON, Test `world/roadVehicles.test.ts`): offene Kanten 0, entartete Flächen 0, doppelte
+Flächen 0, Volumen positiv, Glas mindestens 8 mm unter der Hülle (gemessen 9,8 bis 10,8 mm), Radunterkante höchstens 2 mm
+von 0; je Teil keine doppelten oder entarteten Dreiecke und ein Dreiecksbudget je Stufe. Das Fahrrad hat Rohre aus offenen
+Stücken (60 offene Kanten), seine Prüfung gilt nur der Radunterkante.
+
+**Galerie im Labor:** `?ansicht=ueberblick&fahrzeuge=alle` (oder `fahrzeuge=klein,van`) stellt die Fahrzeuge in eine Reihe
+(`world/vehicleGallery.ts`, 6,4 m Abstand, Nase nach Osten, `&dreh=`, `&stufe=far`, `&fokus=<n>`, `&abstand=`, `&hoehe=`,
+`&oben=`, `&zeit=tag|nacht`), gleiche Kamera-Parameter wie bei den Möbeln. Neu erzeugen:
+`python3 tools/build-vehicles.py klein kombi limousine suv van taxi bike escooter --write` (Bahn und Busse bleiben unberührt).
 
 Jedes Teil trägt eine Art (`paint`, `glass`, `rubber`, `chrome`, `plastic`, `interior`, `light_front`, `light_rear`, `metal`,
 `plate`, `body`, `window_lit`, `sign`); `world/vehicles.ts` vereint die Teile einer Stufe zu einer Geometrie (Attribut
 `aSurf` = Art und Verdeckung) und `createVehicleMaterial` liest daraus Rauheit, Metall, Klarlack und Leuchten. Der Lack ist je
 Instanz tönbar (`setVehiclePaint`, Farbe weiter fest aus dem Schlüssel), Bremslichter je Instanz (`setVehicleBrake`),
-Scheinwerfer und Rücklichter leuchten nachts (`setNight`). **Zwei Stufen je Modell**: nah rund 7 Tausend Dreiecke je Auto
-(Fahrrad 3,4 Tausend, Bahnwagen 5,2 Tausend), fern 500 bis 900; nah bis `NEAR_DISTANCE` (26 m), fern bis `HIDE_DISTANCE`
+Scheinwerfer und Rücklichter leuchten nachts (`setNight`). **Zwei Stufen je Modell**: nah rund 8 Tausend Dreiecke je Auto
+(Fahrrad 2,5 Tausend, Bahnwagen 5,2 Tausend), fern 500 bis 900; nah bis `NEAR_DISTANCE` (26 m), fern bis `HIDE_DISTANCE`
 (120 m), dahinter fehlen Autos. Ein Draw Call je Modell und Stufe; die parkenden Autos sortiert `ParkedField` in
 `world/cars.ts` nur nach 3 m Kamerabewegung oder 0,5 s neu, der Verkehr (`life/trafficView.ts`) je Bild, die Bahn
 (`life/tramView.ts`) und der Kinderwagen (`life/walkersView.ts`) schalten die Stufe nach Abstand.

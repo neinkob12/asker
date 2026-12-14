@@ -49,6 +49,8 @@ const TWO_WHEELER_CAPACITY: Readonly<Record<string, number>> = { bike: 260, esco
 const sizeOf = (id: string) => TWO_WHEELER_SIZE[id] ?? vehicleSize(id);
 
 const REFRESH_SECONDS = 0.5;
+/** Parkende Autos stehen 12 mm über der Fahrbahn: so liegen die Reifen über Rinne und Markierungen (siehe world/layers.ts), nicht darin. */
+const REST_LIFT = 0.012;
 const REFRESH_METERS = 3;
 
 export interface CarsResult {
@@ -178,7 +180,7 @@ class ParkedField extends Object3D {
       const d2 = dx * dx + dz * dz;
       if (d2 > hide2) continue;
       quaternion.setFromAxisAngle(axis, car.heading);
-      position.set(car.x, this.rest[car.model] ?? 0, -car.y);
+      position.set(car.x, (this.rest[car.model] ?? 0) + REST_LIFT, -car.y);
       matrix.compose(position, quaternion, unit);
       const list = d2 < near2 ? this.near : this.far;
       const count = d2 < near2 ? counts : farCounts;
