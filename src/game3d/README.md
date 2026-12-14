@@ -451,6 +451,30 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
   von)`) für Bildfolgen.
 
 Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl. Geld und Joints sind im Labor erfunden.
+- **Hinfallen, Liegen, Aufstehen, Weglaufen (Runde 11):** Auslöser: „Die fallen nicht natürlich zu Boden … rennen nicht
+  weg.“ Der Sturz (`people/fall.ts`) läuft jetzt in Phasen aus Schlüsselhaltungen je Sturzart (`people/fallClips.ts`:
+  `back`, `side`, `forward`, `knees`, `limp`, je 7 bis 9 Schlüssel mit Lockerung `ease` 'in' = schwerkraftartig, 'settle'
+  und flach aufgesetztem Fuß `plant`). Kopf, Arme, Ellbogen, Knie und Füße hängen an gedämpften Drehfedern
+  (`people/spring.ts`, `SPRINGS` in `fall.ts`) und hinken dem Rumpf hinterher; der Aufprall (`def.kicks` zur Zeit
+  `contact`) stößt sie an. Der Standfuß bleibt bis zum Abheben (`lift`) fest (Hüfte folgt dem Knöchelanker, höchstens 5 cm
+  Rutschen), danach läuft die Haltung ihren Weg plus Rutschen aus dem Schwung (`plan.velocity`, `SLIDE_TAU`). Schwingt ein
+  Glied die Hüfte höher als `MAX_LIFT` (3 cm), nimmt der Nachlauf stetig ab (`LAG_STEP_DOWN`), nie in Stufen. Kleine
+  Unterschiede je Person kommen aus `keyedRandom('fall:<Schlüssel>:<Art>')` (`variantFrom`, `FallPlan.seed`). Liegt die
+  Figur, ist sie gestreckt und flach (Rücken, Seite, Bauch), Hüfte, Schultern und Kopf höchstens 0,3 m über dem Boden
+  (`kiez.groundAt`, also auch am Bordstein). `nudge` zuckt Kopf, Arme und Rumpf der Liegenden; `settled` ist erst nach
+  dem Abklingen wahr.
+  Aufstehen (`people/rise.ts`, `RISE_SECONDS` 2,9 s): aus der Rückenlage Rollen zur Seite (`ROLL`), Ellbogenstütze (`PROP`),
+  ein Knie hoch, Hocke, Stehen mit kurzem Benommensein (`DAZED`, Hand am Kopf); aus der Bauchlage über den Vierfüßlerstand.
+  Weglaufen (`people/reactions.ts`): Feiglinge zucken 0,3 s (`TIMING.flinch`) und laufen los (`staggerTime`), schauen
+  einmal nach 2 bis 4 s über die Schulter (`glanceAt`, `ReactionFrame.glance`; `life/fights.ts` dreht dazu den Blick auf
+  den Verfolger); leichte Treffer lassen einen Läufer nur stolpern (`RUNNER_POISE`, kein Niederschlagen unter
+  `KNOCKDOWN_FORCE`). Kämpfer unter dem Schwellwert `yields` (`people/fighter.ts`) geben auf, heben die deckende Hand
+  (`yielded`, `YIELD_HAND`) und laufen weg. Umstehende bei einer Schlägerei: einzelne filmen, manche weichen einen Schritt
+  zurück (`'back'`), andere laufen. Messen: `scripts` liegen nicht im Repo, die Wurfreihe (36 bis 72 Passanten, Jab, Jab,
+  schwerer Schlag) steht in `FIGHT_SHARES` (30 % Flucht, 25 % decken, 45 % kämpfen). Tests: `people/fall.test.ts`
+  (flache Lage, Körperlänge, Richtung, Standfuß, Sprünge, Aufstehen), `people/reactions.test.ts`.
+
+Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
 
 ## Fahren
 

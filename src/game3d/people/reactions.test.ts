@@ -263,9 +263,9 @@ describe('Umstehende', () => {
     expect(dead.get('film') ?? 0).toBeGreaterThan(10);
     expect(dead.get('gawk') ?? 0).toBeGreaterThan(10);
     expect(dead.get('kneel') ?? 0).toBeGreaterThan(0);
-    // Bei einer Schlägerei wird nicht gefilmt oder gekniet.
+    // Bei einer Schlägerei wird nicht gekniet; einzelne filmen.
     const fight = outcomes('fight');
-    expect(fight.get('film') ?? 0).toBe(0);
+    expect(fight.get('film') ?? 0).toBeGreaterThan(0);
     expect(fight.get('kneel') ?? 0).toBe(0);
   });
   it('wer nicht weglaufen kann, bleibt und schaut', () => {
@@ -337,5 +337,68 @@ describe('Haltung beim Treffer', () => {
     const left = hitPose({ force: 0.5, px: 0.7, pz: -0.7, zone: 'head', side: 1 }, 0.08);
     const right = hitPose({ force: 0.5, px: -0.7, pz: -0.7, zone: 'head', side: -1 }, 0.08);
     expect(Math.sign(left.head?.[1] ?? 0)).toBe(-Math.sign(right.head?.[1] ?? 0));
+  });
+});
+
+describe('Weglaufen und Aufgeben (Runde 11)', () => {
+  it('Verteilung bei Jab, Jab, schwerem Schlag: etwa 30 % fliehen, 25 % decken, 45 % kämpfen', () => {
+    const n = 1000;
+    const counts = { flee: 0, cover: 0, fight: 0 };
+    for (let i = 0; i < n; i++) {
+      const key = `passant:${i}`;
+      const state = newReaction(key, true);
+      let fled = false;
+      hit(state, 0.3);
+      run(state, 0.6, { playerDist: 1.2 });
+      fled = fled || state.phase === 'flee';
+      hit(state, 0.3);
+      run(state, 0.6, { playerDist: 1.8 });
+      fled = fled || state.phase === 'flee';
+      if (fled) counts.flee++;
+      else if (temperOf(key) === 'steady') counts.cover++;
+      else counts.fight++;
+    }
+    expect(Math.abs(counts.flee / n - FIGHT_SHARES.flee)).toBeLessThan(0.08);
+    expect(Math.abs(counts.cover / n - FIGHT_SHARES.cover)).toBeLessThan(0.08);
+    expect(Math.abs(counts.fight / n - FIGHT_SHARES.fight)).toBeLessThan(0.08);
+  });
+  it('Feigling zuckt 0,3 s, schaut einmal nach 2 bis 4 s über die Schulter und läuft immer weiter', () => {
+    const cowards: string[] = [];
+    for (let i = 0; cowards.length < 40; i++) if (temperOf(`feig:${i}`) === 'coward') cowards.push(`feig:${i}`);
+    for (const key of cowards) {
+      const state = newReaction(key, true);
+      hit(state, 0.3);
+      expect(state.phase).toBe('stagger');
+      run(state, 0.2);
+      expect(state.phase).toBe('stagger');
+      run(state, 0.2);
+      expect(state.phase).toBe('flee');
+      expect(state.glanceAt).toBeGreaterThanOrEqual(2);
+      expect(state.glanceAt).toBeLessThanOrEqual(4);
+      let glances = 0;
+      let was = false;
+      for (let t = 0; t < 8; t += 0.05) {
+        const f = stepReaction(state, 0.05, { playerDist: 5 });
+        if (f.glance && !was) glances++;
+        was = f.glance;
+        expect(f.fleeing).toBe(true);
+      }
+      expect(glances).toBe(1);
+    }
+  });
+  it('ein leichter Treffer wirft einen Läufer nicht um, ein schwerer schon', () => {
+    const state = newReaction(keyWith('coward'), true);
+    hit(state, 0.3);
+    run(state, 0.8);
+    expect(state.phase).toBe('flee');
+    for (let i = 0; i < 2; i++) {
+      expect(hit(state, 0.3).outcome).toBe('stagger');
+      run(state, 0.8);
+      expect(state.phase).toBe('flee');
+    }
+    const heavy = newReaction(keyWith('coward'), true);
+    hit(heavy, 0.3);
+    run(heavy, 0.8);
+    expect(hit(heavy, 0.9).outcome).toMatch(/fall|ko/);
   });
 });
