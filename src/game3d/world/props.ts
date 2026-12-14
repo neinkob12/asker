@@ -20,16 +20,18 @@ import { keyedRandom } from '../../core';
 import { makeCanvas } from '../textures/canvas';
 import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
-import { buildCars } from './cars';
+import { buildCars, type ParkedCars } from './cars';
 import { buildDecals } from './decals';
 import { FurnitureLayer, type FurnitureView } from './furniture';
 import { buildGallery } from './gallery';
-import { type AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
+import { AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
+import { buildGrass } from './grass';
 import { CURB } from './ground';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
-import { materialOf, Occupancy, type PropContext, postCollider } from './placement';
+import { materialOf, Occupancy, type PropContext, postCollider, treeSpots } from './placement';
+import { buildPlaza } from './plaza';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
 import type { KiezArea, KiezBuilding, KiezData, KiezRoad } from './types';
@@ -60,6 +62,8 @@ export interface PropsResult {
   update(time: number, camera?: Camera): void;
   /** Straßenmöbel: Zählung nach Modell, gezeichnete Stufen (für Messungen und Tests). */
   furniture: { view: FurnitureView; count: number };
+  /** Die geparkten Autos: eines nehmen und fahren, eines abstellen (Fahren, `drive/`). */
+  parked: ParkedCars;
   /** Platz für die Möbelgalerie des Labors (`?moebel=…`), sonst null. */
   gallery: { x: number; y: number } | null;
   dispose(): void;
@@ -96,6 +100,13 @@ function poolTexture(): CanvasTexture {
   texture.minFilter = LinearFilter;
   texture.generateMipmaps = false;
   return texture;
+}
+
+/** Zählungen zusammenlegen (gleiche Namen addieren sich). */
+function mergeCounts(...lists: Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const list of lists) for (const [key, value] of Object.entries(list)) out[key] = (out[key] ?? 0) + value;
+  return out;
 }
 
 export function buildProps(
@@ -151,6 +162,7 @@ export function buildProps(
     materials,
     buildings,
     blocks,
+    greens: new AreaIndex(data.green, 16),
     walls,
     roadGrid,
     occupied: new Occupancy(4),
@@ -168,6 +180,9 @@ export function buildProps(
     paint: paintMaterial,
     groundAt,
   };
+
+  // Plätze gestalten (Pflaster, Brunnen, Baumscheiben, Beete, Bänke …) vor den Laternen: Die Laternen des Plans stehen fest.
+  const plaza = buildPlaza(ctx, treeSpots(ctx));
 
   /** Lichtfleck am Boden: Mitte, halbe Größe längs und quer, Richtung, Farbe. */
   const pool = (x: number, y: number, h: number, half: number, deep: number, dx: number, dy: number, color: number) => {
@@ -246,28 +261,34 @@ export function buildProps(
     }
   });
 
-  // Plätze: Laternen auch mitten auf freien Flächen, damit ein Platz nachts nicht schwarz bleibt.
-  const plaza: { x: number; y: number; d: number }[] = [];
+  // Plätze: Laternen auch mitten auf freien Flächen, damit ein Platz nachts nicht schwarz bleibt. Zuerst die des Plans
+  // (von Hand), dann ein Raster mit mindestens 17 Metern Abstand, Reihe für Reihe von Norden nach Süden.
+  const plazaLamp = (x: number, y: number) => {
+    const lh = CURB + LANTERN_HEIGHT + 0.3;
+    furniture.add('lantern', x, y, CURB, keyedRandom(`plazalamp:${x}:${y}`)() * Math.PI);
+    halos.push(x, lh, -y, 1.6);
+    lights.push({ x, y: lh - 0.3, z: -y, color: LAMP_COLOR, intensity: 0.85, distance: 20 });
+    pool(x, y, CURB + 0.03, 5.5, 5.5, 1, 0, LAMP_COLOR);
+    lamps.push(x, y);
+    lampSpots.push({ x, y });
+    postCollider(ctx, x, y, 0.14);
+    ctx.occupied.take(x, y, 0.6);
+  };
+  for (const spot of plaza.lamps) plazaLamp(spot.x, spot.y);
+  const open: { x: number; y: number; row: number }[] = [];
   for (let y = -data.half + 8; y < data.half - 8; y += 4) {
     for (let x = -data.half + 8; x < data.half - 8; x += 4) {
       if (blocks.find(x, y) < 0 || buildings.find(x, y) >= 0 || walls.nearest(x, y, 4)) continue;
+      if (ctx.greens.find(x, y) >= 0) continue;
       const near = roadGrid.nearest(x, y, 14);
       if (near && near.d < data.roads[near.segment.ref].width / 2 + 2.5) continue;
-      plaza.push({ x, y, d: Math.hypot(x, y) });
+      open.push({ x, y, row: Math.round(y / 14) });
     }
   }
-  plaza.sort((a, b) => a.d - b.d);
-  for (const spot of plaza) {
+  open.sort((a, b) => b.row - a.row || a.x - b.x);
+  for (const spot of open) {
     if (lampSpots.some((other) => Math.hypot(other.x - spot.x, other.y - spot.y) < 17)) continue;
-    const lh = CURB + LANTERN_HEIGHT + 0.3;
-    furniture.add('lantern', spot.x, spot.y, CURB, keyedRandom(`plazalamp:${spot.x}:${spot.y}`)() * Math.PI);
-    halos.push(spot.x, lh, -spot.y, 1.6);
-    lights.push({ x: spot.x, y: lh - 0.3, z: -spot.y, color: LAMP_COLOR, intensity: 0.85, distance: 20 });
-    pool(spot.x, spot.y, CURB + 0.03, 5.5, 5.5, 1, 0, LAMP_COLOR);
-    lamps.push(spot.x, spot.y);
-    lampSpots.push(spot);
-    postCollider(ctx, spot.x, spot.y, 0.14);
-    ctx.occupied.take(spot.x, spot.y, 0.6);
+    plazaLamp(spot.x, spot.y);
   }
 
   // ------------------------------------------------------------------------------------- Läden: Schein
@@ -314,6 +335,9 @@ export function buildProps(
   // ------------------------------------------------------------------ Bäume, Autos, Möbel, Flecken
   const trees = buildTrees(ctx);
   group.add(...trees.meshes);
+  if (plaza.group) group.add(plaza.group);
+  const grass = buildGrass(ctx);
+  group.add(...grass.meshes);
   const cars = buildCars(ctx);
   const street = buildStreet(ctx, { doors, shops, lamps });
   const decals = buildDecals(ctx, decalAtlas, shops, data.trees);
@@ -440,13 +464,14 @@ export function buildProps(
     group,
     lights,
     colliders: ctx.colliders,
+    parked: cars.parked,
     lamps,
     signals: street.signals,
     counts: {
       lamps: lampSpots.length,
       trees: trees.count,
       cars: cars.count,
-      street: street.counts,
+      street: mergeCounts(street.counts, plaza.counts),
       decals: decals.count,
     },
     setNight(strength, fogDensity, wetness) {
@@ -460,11 +485,14 @@ export function buildProps(
     gallery,
     update(time, camera) {
       trees.update(time);
+      if (camera) grass.update(time, camera);
       if (camera) furnitureView.update(camera, time);
     },
     dispose() {
       poolMap.dispose();
       trees.dispose();
+      grass.dispose();
+      plaza.dispose();
       furnitureView.dispose();
       prints.dispose();
       decalAtlas.dispose();

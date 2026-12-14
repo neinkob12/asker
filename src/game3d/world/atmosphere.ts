@@ -115,6 +115,8 @@ export interface Atmosphere {
   group: Group;
   mood: MoodId;
   rain: boolean;
+  /** Der Spieler steht in einem Raum: Es regnet dort nicht (die Tropfen werden nicht gezeichnet). */
+  indoor: boolean;
   /** Wie stark die Nacht ist (0..1) und die Nässe (0..1): für Materialien und Lichtschein. */
   readonly night: number;
   readonly wetness: number;
@@ -327,6 +329,7 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
     group,
     mood: 'night',
     rain: false,
+    indoor: false,
     get night() {
       return current.night;
     },
@@ -431,6 +434,7 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
         light.intensity = entry.source.intensity * lampStrength * fade;
       }
 
+      rainLines.visible = atmosphere.rain && !atmosphere.indoor;
       if (rainLines.visible) {
         // Tropfen fallen schräg, um die Kamera herum in einer Kiste, die sich wiederholt.
         const fall = 15 * dt;

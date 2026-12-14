@@ -75,6 +75,8 @@ export interface PropContext {
   materials: KiezMaterials;
   buildings: AreaIndex<KiezBuilding>;
   blocks: AreaIndex<KiezArea>;
+  /** Grünflächen (Rasen): Hier stehen keine Bänke, Wartehäuschen oder Schilder. */
+  greens: AreaIndex<KiezArea>;
   /** Hauswände. */
   walls: SegmentGrid;
   /** Mittellinien der Fahrbahnen (ref = Index der Straße). */
@@ -96,7 +98,7 @@ export interface PropContext {
 export function onSidewalk(ctx: PropContext, x: number, y: number, wall = 0.5, road = 0.6): boolean {
   const { data } = ctx;
   if (Math.abs(x) > data.half - 2 || Math.abs(y) > data.half - 2) return false;
-  if (ctx.blocks.find(x, y) < 0 || ctx.buildings.find(x, y) >= 0) return false;
+  if (ctx.blocks.find(x, y) < 0 || ctx.buildings.find(x, y) >= 0 || ctx.greens.find(x, y) >= 0) return false;
   if (wall > 0 && ctx.walls.nearest(x, y, wall)) return false;
   const near = ctx.roadGrid.nearest(x, y, 14);
   if (near && near.d < ctx.data.roads[near.segment.ref].width / 2 + road) return false;
@@ -260,4 +262,21 @@ export function printUv(geometry: BufferGeometry, tile: PrintTile): BufferGeomet
     uv.setXY(i, tile.u0 + uv.getX(i) * (tile.u1 - tile.u0), tile.v0 + uv.getY(i) * (tile.v1 - tile.v0));
   }
   return geometry;
+}
+
+/**
+ * Die Stellen, an denen Bäume stehen (dieselbe Auswahl wie in trees.ts: nicht im Haus, nicht an der Wand, höchstens
+ * einer je drei Meter). Wer etwas um die Bäume baut (Baumscheiben, Bänke), geht von diesen Stellen aus.
+ */
+export function treeSpots(ctx: PropContext): { x: number; y: number }[] {
+  const { data } = ctx;
+  const spots: { x: number; y: number }[] = [];
+  for (let i = 0; i < data.trees.length; i += 2) {
+    const x = data.trees[i];
+    const y = data.trees[i + 1];
+    if (ctx.buildings.find(x, y) >= 0 || ctx.walls.nearest(x, y, 1.2)) continue;
+    if (spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 3)) continue;
+    spots.push({ x, y });
+  }
+  return spots;
 }

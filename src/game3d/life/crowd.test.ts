@@ -22,6 +22,17 @@ const env: WalkEnv = {
 describe('Passanten', () => {
   const graph = buildWalkGraph(roads, env, { half: 150 });
 
+  it('ein Fahrer, der aus dem Auto steigt, rennt auf dem Wegnetz weg und verschwindet am Ende', () => {
+    const crowd = createCrowd(graph, env, 'fahrer', { onRoad });
+    const runner = crowd.spawnRunner(1, 1, 2.2);
+    expect(runner).not.toBeNull();
+    expect(runner?.fleeing).toBe(true);
+    expect(runner?.tempo).toBe(2.2);
+    const input = { player: { x: 0, y: 0 }, mix: { count: 0, kinds: {} }, obstacles: [] };
+    for (let i = 0; i < 4000 && crowd.walkers.includes(runner as never); i++) crowd.step(0.05, input);
+    expect(crowd.walkers.includes(runner as never)).toBe(false);
+  });
+
   it('füllen den Umkreis, gehen auf dem Gehweg und halten Abstand zum Spieler', () => {
     const crowd = createCrowd(graph, env, 'test', { onRoad });
     const player = { x: 30, y: 30 };

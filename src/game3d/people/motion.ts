@@ -1,12 +1,18 @@
 // Bewegung der Figur aus dem Code, von Hand gerechnet und ohne Aufnahme:
-// - Gehen: Jeder Fuß folgt einer Bahn (Fersenaufsatz, Abrollen, Abheben, Schwung nach vorn); aus Hüfthöhe und Fußziel
-//   rechnet eine Zwei-Knochen-Rechnung (IK) Hüfte und Knie. So steht der Fuß auf dem Boden, statt durch ihn zu fahren
-//   oder zu schweben, und die Hüfte sinkt im Doppelschritt von selbst.
+// - Gehen und Laufen: Jeder Fuß folgt einer Bahn (Fersenaufsatz, Abrollen über Sohle und Ballen, Abheben, Schwung nach
+//   vorn); aus Hüfthöhe und Fußziel rechnet eine Zwei-Knochen-Rechnung (IK) Hüfte und Knie. Der Kontaktpunkt des Fußes
+//   steht in der Standphase fest in der Welt (die Bahn wird aus Schrittlänge und Abrollen gerechnet, nicht geschätzt), die
+//   Schrittfrequenz folgt aus Tempo und Schrittlänge. Ab etwa 2 m/s geht das Gehen in einen Lauf mit Flugphase über.
+//   Becken und Schultern drehen gegeneinander, das Becken senkt sich zur Schwungbeinseite und wandert über das Standbein,
+//   die Ellbogen laufen den Schultern nach. Jede Figur hat dazu ihren festen Gangstil (Schritt, Armschwung, Hüfte).
+// - Drehen auf der Stelle: Aus der Drehung des Körpers (`setHeading`) werden kleine Schritte; der Standfuß dreht gegen.
 // - Stehen: Atmen, Gewicht von einem Bein aufs andere, das freie Bein nur auf dem Ballen, Kopf sieht sich um.
 // - Gesten: Winken, Handy, Übergabe, Reden; die Arme blenden weich in die Geste und wieder heraus.
 // Alles in Pixeln des Bogens (1/64 m) und in Bogenmaß; geschrieben werden nur Drehungen und die Position der Hüfte.
 
-import { ankleHeight, LEG, type Rig } from './rig';
+import { keyedRandom } from '../../core';
+import { isReaction, REACTION_SECONDS, reactionPose } from './reactions';
+import { ankleHeight, FOOT, LEG, type Rig } from './rig';
 import { FIGURE_DENSITY } from './sheet';
 import type { GestureKind } from './types';
 
@@ -15,10 +21,13 @@ const REACH = LEG.thigh + LEG.shin;
 /** Ein Bein ist nie ganz durchgestreckt (ein Hauch weniger als die volle Länge). */
 const SLACK = 0.992;
 /** Drehung des Beckens und der Schultern gegeneinander beim Gehen (Bogenmaß). */
-const PELVIS_YAW = 0.07;
-const SHOULDER_YAW = 0.08;
+const PELVIS_YAW = 0.085;
+const SHOULDER_YAW = 0.115;
 /** Das freie Bein im Stand dreht den Fuß nach außen. */
 const TOE_OUT = 0.18;
+/** Der Körper legt in der Standphase etwas mehr Weg zurück als der Knöchel: ein Hauch Gleiten ist unsichtbar, ein
+ *  kurzer Schritt kostet sonst zu schnelle Schritte (die Beine der Figur sind kurz). */
+const SLIP = 1.06;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -26,6 +35,7 @@ const smooth = (t: number): number => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
 };
+const wrapAngle = (a: number): number => a - TAU * Math.round(a / TAU);
 
 /** Kurve durch Stützstellen [t, Wert], dazwischen sanft (Ein- und Ausklang an jeder Stelle). */
 function curve(keys: ReadonlyArray<readonly [number, number]>, t: number): number {
@@ -40,11 +50,11 @@ function curve(keys: ReadonlyArray<readonly [number, number]>, t: number): numbe
   return keys[keys.length - 1][1];
 }
 
-/** Kubischer Verlauf von p0 nach p1 mit gleicher Steigung `m` an beiden Enden (Anschluss an die Standphase ohne Knick). */
-function hermite(p0: number, p1: number, m: number, u: number): number {
+/** Kubischer Verlauf von p0 nach p1 mit den Steigungen m0 und m1 an den Enden (Anschluss an die Standphase ohne Knick). */
+function hermite(p0: number, p1: number, m0: number, m1: number, u: number): number {
   const u2 = u * u;
   const u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m;
+  return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m1;
 }
 
 /** Weiches Minimum: Ecken im Verlauf der Hüfthöhe werden abgerundet. */
@@ -58,16 +68,42 @@ function softMin(a: number, b: number, k: number): number {
 /** Neigung des Fußes (Spitze nach unten positiv) über die Standphase: Ferse setzt auf, Sohle flach, Ferse hebt ab. */
 const STANCE_PITCH = [
   [0, -0.3],
-  [0.14, 0],
-  [0.55, 0],
-  [1, 0.55],
+  [0.12, 0],
+  [0.5, 0],
+  [1, 0.6],
 ] as const;
 /** … und über den Schwung: Spitze hängt, kommt hoch, die Zehen heben sich vor dem nächsten Aufsatz. */
 const SWING_PITCH = [
-  [0, 0.55],
-  [0.3, 0.38],
-  [0.7, 0],
+  [0, 0.6],
+  [0.28, 0.42],
+  [0.68, 0],
   [1, -0.3],
+] as const;
+
+/** Anteil des Zyklus, in dem ein Fuß am Boden bleibt, über dem Tempo (m/s): Gehen ~0,62, Laufen unter 0,5 (Flugphase). */
+const STANCE_BY_SPEED = [
+  [0.4, 0.66],
+  [1.4, 0.62],
+  [2.0, 0.57],
+  [2.7, 0.46],
+  [3.6, 0.4],
+  [5.5, 0.35],
+] as const;
+/** Wie tief die Hüfte im Doppelschritt sinken darf (Pixel); daraus folgt die Schrittlänge. */
+const DROP_BY_SPEED = [
+  [0.4, 3.4],
+  [1.4, 5],
+  [2.7, 6.6],
+  [3.6, 8],
+  [5.5, 9.5],
+] as const;
+/** Höhe des Fußes im Schwung (Pixel). */
+const LIFT_BY_SPEED = [
+  [0.4, 3],
+  [1.4, 4.4],
+  [2.4, 6],
+  [3.4, 9.5],
+  [5.5, 12],
 ] as const;
 
 interface Gait {
@@ -75,29 +111,54 @@ interface Gait {
   rate: number;
   /** Anteil des Zyklus, in dem ein Fuß am Boden bleibt. */
   stance: number;
-  /** Halber Weg, den der Fuß am Boden relativ zur Hüfte zurücklegt (Pixel). */
+  /** Halber Weg, den der Knöchel in der Standphase relativ zur Hüfte zurücklegt (Pixel). */
   half: number;
+  /** Weg des Körpers über dem Boden während einer Standphase (Pixel): Knöchelweg plus Abrollen. */
+  travel: number;
   /** Höhe des Fußes im Schwung (Pixel). */
   lift: number;
+  /** 0 = Gehen, 1 = Laufen. */
+  run: number;
 }
 
-function gaitFor(speed: number): Gait {
-  // Schrittlänge wächst mit dem Tempo (Spaziergang etwa 1,2 m, Rennen etwa 3 m pro Zyklus).
-  const stride = 0.9 + 0.38 * speed;
-  const stance = clamp(0.62 - 0.0476 * (speed - 1.4), 0.42, 0.62);
-  // Wie tief die Hüfte im Doppelschritt sinken darf; daraus folgt, wie weit der Fuß vor und hinter dem Körper aufsetzt.
-  const drop = clamp(4 + (speed - 1.4), 3.2, 8);
+/** Wie weit der Knöchel bei dieser Fußneigung von seiner Lage bei flachem Fuß abweicht (Kontaktpunkt fest am Boden). */
+function rollOffset(pitch: number): number {
+  const s = Math.sin(pitch);
+  return pitch < 0
+    ? FOOT.heel * (Math.cos(pitch) - 1) + FOOT.sole * s
+    : FOOT.toe * (1 - Math.cos(pitch)) + FOOT.sole * s;
+}
+const ROLL_SPAN = rollOffset(STANCE_PITCH[3][1]) - rollOffset(STANCE_PITCH[0][1]);
+
+/**
+ * Gang für ein Tempo (m/s im Raum der Figur). `step` ist der Schrittfaktor der Figur (Persönlichkeit, Alter),
+ * `amp` blendet kleine Schritte beim Anfahren und Abbremsen ein.
+ */
+function gaitFor(speed: number, step: number, amp: number, pxPerMeter: number): Gait {
+  const stance = curve(STANCE_BY_SPEED, speed);
+  const drop = curve(DROP_BY_SPEED, speed);
+  const half = Math.sqrt(REACH * REACH - (REACH - drop) ** 2) * step * amp;
+  const travel = 2 * half + ROLL_SPAN;
+  // Weg des Körpers pro Zyklus; daraus die Frequenz, damit der Fuß in der Standphase nicht rutscht.
+  const stridePx = ((travel / stance) * SLIP) / 1;
   return {
-    rate: speed / stride,
+    rate: (speed * pxPerMeter) / stridePx,
     stance,
-    half: Math.sqrt(REACH * REACH - (REACH - drop) ** 2),
-    lift: 3.5 + 0.8 * Math.min(speed, 3),
+    half,
+    travel,
+    lift: curve(LIFT_BY_SPEED, speed) * (0.55 + 0.45 * amp),
+    run: smooth((speed - 1.9) / 1.3),
   };
 }
 
 /** Dauer eines Gangzyklus (zwei Schritte) in Sekunden bei diesem Tempo (m/s). */
 export function cycleSeconds(speed: number): number {
-  return 1 / gaitFor(speed).rate;
+  return 1 / gaitFor(speed, 1, stepAmount(speed), FIGURE_DENSITY).rate;
+}
+
+/** Kleine Schritte beim Anfahren: unter 1 m/s schrumpft die Schrittlänge, ab 1,2 m/s ist sie voll. */
+function stepAmount(speed: number): number {
+  return 0.42 + 0.58 * smooth((speed - 0.2) / 1.0);
 }
 
 interface FootPose {
@@ -107,22 +168,35 @@ interface FootPose {
   y: number;
   /** Neigung des Fußes zur Welt, Spitze nach unten positiv. */
   pitch: number;
+  /** Phase des Fußes: 0 bis 1 in der Standphase, darüber (bis 2) im Schwung, als Anteil. */
+  swing: number;
 }
 
-const newFoot = (): FootPose => ({ z: 0, y: LEG.ankle, pitch: 0 });
+const newFoot = (): FootPose => ({ z: 0, y: LEG.ankle, pitch: 0, swing: 0 });
 
+/** Bahn eines Fußes im Gangzyklus. psi = Phase des Zyklus (0 = Ferse setzt auf), amount = wie sehr gegangen wird. */
 function walkFoot(psi: number, gait: Gait, amount: number, out: FootPose): void {
-  const { stance, half } = gait;
+  const { stance, travel } = gait;
+  // Standphase: Der Kontaktpunkt (erst Ferse, dann Sohle, dann Ballen) steht fest; der Körper geht darüber hinweg.
+  const stanceZ = (s: number): number => {
+    const f0 = rollOffset(amount * curve(STANCE_PITCH, 0));
+    const f1 = rollOffset(amount * curve(STANCE_PITCH, 1));
+    return rollOffset(amount * curve(STANCE_PITCH, s)) - travel * (s - 0.5) - (f0 + f1) / 2;
+  };
   let lift = 0;
   if (psi < stance) {
     const s = psi / stance;
-    out.z = half - 2 * half * s;
+    out.z = stanceZ(s);
     out.pitch = amount * curve(STANCE_PITCH, s);
+    out.swing = 0;
   } else {
     const u = (psi - stance) / (1 - stance);
-    out.z = hermite(-half, half, (-2 * half * (1 - stance)) / stance, u);
+    const slope = (-travel / stance) * (1 - stance);
+    out.z = hermite(stanceZ(1), stanceZ(0), slope, slope, u);
     out.pitch = amount * curve(SWING_PITCH, u);
-    lift = gait.lift * Math.sin(Math.PI * u) ** 1.2;
+    // Der Fuß hebt früh ab (Knie beugt in der ersten Hälfte am stärksten) und setzt weich auf.
+    lift = gait.lift * Math.sin(Math.PI * Math.min(1, u ** 0.85)) ** 1.1;
+    out.swing = u;
   }
   out.y = ankleHeight(out.pitch) + lift;
 }
@@ -152,6 +226,8 @@ type Pose = Partial<Record<PoseBone, Euler>>;
 
 /** Zielhaltung der Arme (und des Kopfes) für eine Geste, `t` = Sekunden seit dem Beginn. */
 export function gesturePose(kind: GestureKind, t: number): Pose {
+  // Reaktionen auf Schläge (hit, guard) rechnet reactions.ts.
+  if (isReaction(kind)) return reactionPose(kind, t);
   switch (kind) {
     case 'wave':
       // Rechter Arm nach vorn, Unterarm senkrecht, die Hand wedelt zur Seite.
@@ -196,13 +272,44 @@ export function gesturePose(kind: GestureKind, t: number): Pose {
 }
 
 /** Wie lange eine Geste standardmäßig dauert, wenn nichts anderes gesagt wird. */
-const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give: 3, talk: 6 };
+const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give: 3, talk: 6, ...REACTION_SECONDS };
 
 // ---------------------------------------------------------------------------------------------------- Bewegung
 
 export interface MotionOptions {
-  /** Haltung: wie weit der Oberkörper nach vorn hängt (Bogenmaß). */
+  /** Haltung: wie weit der Oberkörper nach vorn hängt (Bogenmaß). Wächst mit dem Alter und kürzt auch die Schritte. */
   stoop?: number;
+  /** Maßstab der Figur in der Welt (Standard 1): Das Tempo in m/s wird auf die Figur umgerechnet, damit die Füße nicht rutschen. */
+  bodyScale?: number;
+}
+
+/** Fester Gangstil einer Figur: aus dem Schlüssel gewürfelt, nicht vom Zufall der Laufzeit abhängig. */
+export interface GaitStyle {
+  /** Schrittlänge (1 = Durchschnitt). */
+  step: number;
+  /** Armschwung. */
+  arms: number;
+  /** Hüftschwung und Wanken des Beckens. */
+  sway: number;
+  /** Zusätzliche Neigung des Oberkörpers (Bogenmaß). */
+  lean: number;
+  /** Wie viel das Knie im Schwung beugt und der Fuß abhebt. */
+  lift: number;
+  /** Atem und Zappeln im Stand. */
+  idle: number;
+}
+
+/** Gangstil aus einem Zufallsstrom; `age` 0 (jung) bis 1 (sehr alt) kürzt die Schritte und dämpft Schwung. */
+export function gaitStyleOf(rand: () => number, age: number): GaitStyle {
+  const old = clamp(age, 0, 1);
+  return {
+    step: (0.93 + 0.14 * rand()) * (1 - 0.16 * old),
+    arms: (0.7 + 0.6 * rand()) * (1 - 0.35 * old),
+    sway: (0.75 + 0.6 * rand()) * (1 + 0.25 * old),
+    lean: (rand() - 0.5) * 0.06,
+    lift: (0.85 + 0.3 * rand()) * (1 - 0.25 * old),
+    idle: 0.8 + 0.5 * rand(),
+  };
 }
 
 /**
@@ -232,27 +339,52 @@ export interface Motion {
   readonly shown: { kind: GestureKind | null; weight: number };
   /** Körpersprache (Stimmung); gleitet weich hinüber. */
   setPosture(posture: Posture): void;
+  /**
+   * Blickrichtung des Körpers in der Welt (Yaw in Bogenmaß), jedes Bild vor `update` zu melden. Aus der Änderung
+   * rechnet die Bewegung Drehen auf der Stelle (kleine Schritte); Sprünge über einen Viertelkreis gelten als Umsetzen.
+   */
+  setHeading(yaw: number): void;
+  /** Der Gangstil dieser Figur (nur zum Ansehen). */
+  readonly style: GaitStyle;
 }
 
 export function createMotion(rig: Rig, rng: () => number, options: MotionOptions = {}): Motion {
   const { bones } = rig;
   const stoop = options.stoop ?? 0;
+  const bodyScale = options.bodyScale ?? 1;
   const scale = 1 / FIGURE_DENSITY;
   const left = newFoot();
   const right = newFoot();
+  const stepL = newFoot();
+  const stepR = newFoot();
   const idleL = newFoot();
   const idleR = newFoot();
   const angles: LegAngles = { thigh: 0, flex: 0 };
+  // Der Stil kommt aus einem eigenen Strom (ein Wert aus `rng` als Schlüssel), nicht aus dem Lauf des Zufalls danach.
+  const style = gaitStyleOf(keyedRandom(`motion:${Math.floor(rng() * 1e9)}`), stoop / 0.14);
 
   let time = rng() * 30;
   let psi = rng();
   /** Wie sehr die Figur geht (0 = steht, 1 = geht). */
   let walk = 0;
+  /** Wie sehr die Figur auf der Stelle dreht (kleine Schritte). */
+  let turnStep = 0;
   let speed = 0;
   /** Gewicht auf dem linken (+1) oder rechten (−1) Bein, weich nachgezogen. */
   let lean = rng() < 0.5 ? -1 : 1;
   let leanGoal = lean;
   let untilShift = 2 + rng() * 5;
+
+  // Drehung des Körpers (Blickrichtung in der Welt, ohne Sprünge), gemeldet über `setHeading`.
+  let reported: number | null = null;
+  let lastReported: number | null = null;
+  let heading = 0;
+  let turnRate = 0;
+  /** Pro Fuß: Blickrichtung beim Aufsetzen (+ Vorhalt) und Fußdrehung beim Abheben, Phase im letzten Bild. */
+  const planted = [0, 0];
+  const liftYaw = [0, 0];
+  const lastSwing = [0, 0];
+  const footYaw = [0, 0];
 
   let lookYaw = 0;
   let lookPitch = 0;
@@ -281,10 +413,31 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
     );
   };
 
+  /** Ein Schritt auf der Stelle (beim Drehen): Fuß hebt wenig ab und setzt wieder an derselben Stelle auf. */
+  const spinFoot = (phase: number, out: FootPose): void => {
+    const hold = 0.58;
+    out.z = 1.2;
+    if (phase < hold) {
+      out.pitch = 0;
+      out.y = ankleHeight(0);
+      out.swing = 0;
+      return;
+    }
+    const u = (phase - hold) / (1 - hold);
+    const arc = Math.sin(Math.PI * u);
+    out.pitch = 0.16 * arc;
+    out.y = ankleHeight(out.pitch) + 2.8 * arc;
+    out.swing = u;
+  };
+
   return {
     shown,
+    style,
     setPosture(next): void {
       postureGoal = next;
+    },
+    setHeading(yaw): void {
+      reported = yaw;
     },
     look(yaw, pitch, weight): void {
       lookYaw = yaw;
@@ -308,10 +461,38 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       time += dt;
       speed += (v - speed) * Math.min(1, dt * 6);
       walk += ((v > 0.12 ? 1 : 0) - walk) * Math.min(1, dt * 7);
-      const moving = Math.max(speed, 0.2);
-      const gait = gaitFor(moving);
-      psi = (psi + dt * gait.rate * (speed > 0.05 ? 1 : 0)) % 1;
+
+      // Drehung des Körpers: Änderung der gemeldeten Blickrichtung, große Sprünge sind Umsetzen und zählen nicht.
+      let rawRate = 0;
+      if (reported !== null) {
+        if (lastReported === null) {
+          heading = reported;
+          planted[0] = reported;
+          planted[1] = reported;
+        } else if (dt > 0) {
+          const d = wrapAngle(reported - lastReported);
+          if (Math.abs(d) < Math.PI / 2) {
+            heading += d;
+            rawRate = d / dt;
+          } else {
+            // Umgesetzt: die Füße stehen neu zum Körper.
+            heading += d;
+            planted[0] += d;
+            planted[1] += d;
+          }
+        }
+        lastReported = reported;
+      }
+      turnRate += (clamp(rawRate, -8, 8) - turnRate) * Math.min(1, dt * 9);
+
+      const localSpeed = speed / bodyScale;
+      const gait = gaitFor(Math.max(localSpeed, 0.2), style.step, stepAmount(localSpeed), FIGURE_DENSITY);
+      const stepsInPlace = (1 - walk) * smooth((Math.abs(turnRate) - 0.45) / 0.8);
+      turnStep += (stepsInPlace - turnStep) * Math.min(1, dt * 6);
+      const spinRate = 0.85 + 0.22 * Math.min(Math.abs(turnRate), 4);
+      psi = (psi + dt * (speed > 0.05 ? gait.rate : turnStep > 0.05 ? spinRate : 0)) % 1;
       const g = smooth(walk);
+      const run = gait.run * g;
       const breath = Math.sin(time * 1.7);
       const pk = 1 - Math.exp(-dt * 3);
       for (const key of Object.keys(posture) as (keyof Posture)[])
@@ -321,55 +502,105 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       untilShift -= dt;
       if (untilShift <= 0) {
         leanGoal = -leanGoal;
-        untilShift = 4 + rng() * 6;
+        untilShift = (3.5 + rng() * 6) / style.idle;
       }
       lean += (leanGoal - lean) * Math.min(1, dt * 1.6);
       const freeL = (1 - lean) / 2;
       const freeR = (1 + lean) / 2;
 
-      // Fußziele: Gehen und Stehen, je nach `walk` überblendet.
+      // Fußziele: Stehen, Schritte beim Drehen, Gehen; je nach `walk` und `turnStep` überblendet.
       walkFoot(psi, gait, g, left);
       walkFoot((psi + 0.5) % 1, gait, g, right);
+      spinFoot(psi, stepL);
+      spinFoot((psi + 0.5) % 1, stepR);
       idleL.z = 1.2 + 2.6 * freeL;
-      idleL.pitch = 0.16 * freeL;
+      idleL.pitch = 0.13 * freeL * freeL;
       idleL.y = ankleHeight(idleL.pitch);
       idleR.z = 1.2 + 2.6 * freeR;
-      idleR.pitch = 0.16 * freeR;
+      idleR.pitch = 0.13 * freeR * freeR;
       idleR.y = ankleHeight(idleR.pitch);
-      left.z = lerp(idleL.z, left.z, g);
-      left.y = lerp(idleL.y, left.y, g);
-      left.pitch = lerp(idleL.pitch, left.pitch, g);
-      right.z = lerp(idleR.z, right.z, g);
-      right.y = lerp(idleR.y, right.y, g);
-      right.pitch = lerp(idleR.pitch, right.pitch, g);
+      const mix = (walkF: FootPose, stepF: FootPose, idleF: FootPose, out: FootPose): void => {
+        const baseZ = lerp(idleF.z, stepF.z, turnStep);
+        const baseY = lerp(idleF.y, stepF.y, turnStep);
+        const baseP = lerp(idleF.pitch, stepF.pitch, turnStep);
+        out.z = lerp(baseZ, walkF.z, g);
+        out.y = lerp(baseY, walkF.y, g);
+        out.pitch = lerp(baseP, walkF.pitch, g);
+        out.swing = g > 0.5 ? walkF.swing : turnStep > 0.3 ? stepF.swing : 0;
+      };
+      mix(left, stepL, idleL, left);
+      mix(right, stepR, idleR, right);
+
+      // Fußdrehung beim Drehen und Kurven: Der Standfuß dreht gegen den Körper (bleibt in der Welt), im Schwung dreht
+      // er mit einem kleinen Vorhalt in die neue Richtung.
+      const lead = clamp(turnRate * 0.12, -0.5, 0.5);
+      const feet = [left, right];
+      for (let i = 0; i < 2; i++) {
+        const f = feet[i];
+        const stanceYaw = clamp(-(heading - planted[i]), -0.9, 0.9);
+        if (f.swing > 0 && lastSwing[i] === 0) liftYaw[i] = footYaw[i];
+        if (f.swing === 0 && lastSwing[i] > 0) planted[i] = heading + lead;
+        footYaw[i] = f.swing > 0 ? lerp(liftYaw[i], lead, smooth(f.swing)) : stanceYaw;
+        lastSwing[i] = f.swing;
+      }
+      // Die Füße liegen seitlich der Körpermitte: Dreht der Körper über dem Standfuß, wandert der Fuß in dessen Raum nach vorn bzw. hinten.
+      const legX = bones.legL.position.x * FIGURE_DENSITY;
+      left.z += legX * -footYaw[0];
+      right.z += -legX * -footYaw[1];
+
+      // Hüfte: Das Becken kippt zur Seite des Schwungbeins und wandert über das Standbein.
+      const cycle = TAU * psi;
+      const pace = Math.min(1, localSpeed / 1.4);
+      const side = Math.cos(cycle - TAU * 0.3);
+      const swing = Math.cos(cycle - 0.2);
+      const sway = style.sway;
+      const roll = g * (0.052 + 0.01 * run) * sway * side * pace + (1 - g) * 0.03 * lean;
+      const hipX = g * 1.5 * sway * side * pace + (1 - g) * 1.0 * lean * style.idle;
+      // Der Pivot jedes Beines hebt oder senkt sich mit dem Kippen des Beckens (Pixel).
+      const pivotL = legX * Math.sin(roll);
+      const pivotR = -legX * Math.sin(roll);
 
       // Hüfthöhe: so tief, dass beide Füße am Boden ihr Ziel erreichen; nie höher als gestreckt stehen.
-      const bound = (f: FootPose): number => f.y + SLACK * Math.sqrt(Math.max(1, REACH * REACH - f.z * f.z));
-      const hipY = Math.min(softMin(bound(left), bound(right), 3), LEG.hip + 1);
+      const bound = (f: FootPose, pivot: number): number =>
+        f.y + SLACK * Math.sqrt(Math.max(1, REACH * REACH - f.z * f.z)) - pivot;
+      const hipY = Math.min(softMin(bound(left, pivotL), bound(right, pivotR), 3), LEG.hip + 1);
       bones.hips.position.y = (hipY + (1 - walk) * posture.bounce * Math.abs(Math.sin(time * 4.2))) * scale;
+      bones.hips.position.x = hipX * scale;
 
-      solveLeg(left.z, left.y, hipY, angles);
-      bones.legL.rotation.set(-angles.thigh, 0, 0);
+      // Seitlich: Die Beine neigen sich so, dass die Füße unter dem Körper bleiben, auch wenn Becken kippt und wandert.
+      const legZ = (f: FootPose, pivot: number): number => -hipX / Math.max(20, hipY + pivot - f.y) - roll;
+      const lz = legZ(left, pivotL);
+      const rz = legZ(right, pivotR);
+      const toeOut = (1 - g) * (1 - turnStep);
+      solveLeg(left.z, left.y, hipY + pivotL, angles);
+      bones.legL.rotation.set(-angles.thigh, 0, lz);
       bones.kneeL.rotation.set(angles.flex, 0, 0);
-      bones.footL.rotation.set(left.pitch + angles.thigh - angles.flex, TOE_OUT * freeL * (1 - g), 0);
-      solveLeg(right.z, right.y, hipY, angles);
-      bones.legR.rotation.set(-angles.thigh, 0, 0);
+      bones.footL.rotation.set(
+        left.pitch + angles.thigh - angles.flex,
+        footYaw[0] + TOE_OUT * freeL * toeOut,
+        -lz - roll,
+      );
+      solveLeg(right.z, right.y, hipY + pivotR, angles);
+      bones.legR.rotation.set(-angles.thigh, 0, rz);
       bones.kneeR.rotation.set(angles.flex, 0, 0);
-      bones.footR.rotation.set(right.pitch + angles.thigh - angles.flex, -TOE_OUT * freeR * (1 - g), 0);
+      bones.footR.rotation.set(
+        right.pitch + angles.thigh - angles.flex,
+        footYaw[1] - TOE_OUT * freeR * toeOut,
+        -rz - roll,
+      );
 
-      // Becken und Oberkörper: Beim Gehen dreht das Becken mit dem Schwungbein nach vorn, die Schultern dagegen.
-      const cycle = TAU * psi;
-      const swing = Math.cos(cycle - 0.2);
-      const side = Math.cos(cycle - TAU * 0.3);
-      const pace = Math.min(1, speed / 1.4);
-      const roll = g * 0.04 * side * pace + (1 - g) * 0.03 * lean;
-      bones.hips.position.x = (g * 1.1 * side * pace + (1 - g) * 0.9 * lean) * scale;
-      const pelvisYaw = -g * PELVIS_YAW * swing * pace;
+      // Becken und Oberkörper: Das Becken dreht mit dem Schwungbein nach vorn, die Schultern dagegen.
+      const pelvisYaw = -g * PELVIS_YAW * sway * swing * pace;
       bones.hips.rotation.set(0, pelvisYaw, roll);
       const spineBase: Euler = [
-        0.03 + stoop + posture.spine + 0.025 * Math.min(speed, 3) * g + (1 - g) * breath * 0.007,
-        g * (PELVIS_YAW + SHOULDER_YAW) * swing * pace + (1 - g) * Math.sin(time * 0.4) * 0.03,
-        -roll * 0.6,
+        0.03 +
+          stoop +
+          style.lean +
+          posture.spine +
+          (0.02 * Math.min(localSpeed, 3) + 0.1 * run) * g +
+          (1 - g) * breath * 0.007 * style.idle,
+        g * (PELVIS_YAW + SHOULDER_YAW) * sway * swing * pace + (1 - g) * Math.sin(time * 0.4) * 0.03,
+        -roll * 0.75,
       ];
 
       // Gesten: Zielhaltung und wie stark sie gerade gilt.
@@ -397,15 +628,22 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       const pose: Pose = shown.kind ? gesturePose(shown.kind, gestureTime) : {};
       const w = smooth(weight);
 
-      // Arme und Kopf: Gehen, Stehen, darüber die Geste.
-      const armAmp = (0.34 + 0.08 * Math.min(speed, 3)) * g;
+      // Arme: Der Arm schwingt aus der Schulter gegen das gleichseitige Bein, der Ellbogen läuft nach und beugt am
+      // stärksten, wenn der Arm vorn ist; beim Laufen sind die Ellbogen rechtwinklig und der Schwung größer.
+      const armAmp =
+        (0.3 + 0.07 * Math.min(localSpeed, 3) + 0.3 * run) * g * style.arms * Math.min(1, 0.45 + 0.55 * pace);
       const cosL = Math.cos(cycle - 0.2);
       const cosR = -cosL;
-      const idleArm = breath * 0.01;
-      const elbowLeft = 0.34 + 0.55 * Math.max(0, -cosL) * g * pace;
-      const elbowRight = 0.38 + 0.55 * Math.max(0, -cosR) * g * pace;
-      euler('armL', [armAmp * cosL + idleArm + 0.07, 0, 0.09 + posture.armsOut], pose, w);
-      euler('armR', [armAmp * cosR - idleArm + 0.05, 0, -0.09 - posture.armsOut], pose, w);
+      const idleArm = breath * 0.01 * style.idle;
+      const flexBase = 0.3 + 0.9 * run;
+      const flexSwing = (0.55 + 0.25 * run) * g * pace * style.arms;
+      const lag = 0.75;
+      const elbowLeft = flexBase + flexSwing * 0.5 * (1 - Math.cos(cycle - 0.2 - lag));
+      const elbowRight = flexBase + 0.04 + flexSwing * 0.5 * (1 - Math.cos(cycle - 0.2 + Math.PI - lag));
+      // Beim Gehen schwingen die Arme leicht nach innen (vor dem Körper) und beim Zurückschwingen nach außen.
+      const cross = 0.05 * g * pace;
+      euler('armL', [armAmp * cosL + idleArm + 0.07, 0, 0.09 + posture.armsOut + cross * cosL], pose, w);
+      euler('armR', [armAmp * cosR - idleArm + 0.05, 0, -0.09 - posture.armsOut - cross * cosR], pose, w);
       euler('elbowL', [-elbowLeft - (1 - g) * 0.03 * breath - posture.elbows, 0, 0], pose, w);
       euler('elbowR', [-elbowRight - posture.elbows, 0, 0], pose, w);
       euler('spine', spineBase, pose, w);
@@ -418,12 +656,14 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
         [
           -0.02 -
             g * 0.03 -
-            stoop * 0.55 +
+            style.lean * 0.5 -
+            stoop * 0.55 -
+            run * 0.1 +
             posture.head -
             posture.spine * 0.6 +
             (1 - g) * Math.sin(time * 0.29) * 0.06 * glance,
-          -bodyYaw * 0.8 + (1 - g) * Math.sin(time * 0.37 + 1) * 0.35 * glance,
-          -roll * 0.3,
+          -bodyYaw * 0.85 + (1 - g) * Math.sin(time * 0.37 + 1) * 0.35 * glance,
+          -roll * 0.5 - spineBase[2] * 0.4,
         ],
         pose,
         w,

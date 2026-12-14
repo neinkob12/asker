@@ -6,6 +6,7 @@ import { keyedRandom } from '../../core';
 import type { PrintAtlas } from '../textures/props';
 import type { ShopFront } from './buildings';
 import { lineLength, pointAlong } from './geo';
+import { LAYERS, layerOffset } from './layers';
 import type { PropContext } from './placement';
 
 export function buildDecals(
@@ -22,7 +23,7 @@ export function buildDecals(
   /** Ein Fleck: Mitte, Länge (entlang angle) und Breite in Metern. */
   const decal = (id: string, x: number, y: number, angle: number, length: number, width: number) => {
     const tile = atlas.tile(id);
-    const h = ctx.groundAt(x, y) + 0.008;
+    const h = ctx.groundAt(x, y) + LAYERS.decal.h;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const corner = (u: number, v: number) => {
@@ -133,9 +134,7 @@ export function buildDecals(
     depthWrite: false,
     roughness: 0.75,
     metalness: 0.05,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    ...layerOffset(LAYERS.decal),
   });
   const mesh = new Mesh(geometry, material);
   mesh.name = 'decals';

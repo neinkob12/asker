@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { lookFor } from '../../core';
+import { keyedRandom, lookFor } from '../../core';
 import { buildFigureData } from './figure';
-import { createMotion, gesturePose } from './motion';
+import { createMotion, gaitStyleOf, gesturePose } from './motion';
 import { BONE_IDS, type BoneId } from './parts';
 import { buildRig, FOOT, type Rig } from './rig';
 import { FIGURE_DENSITY } from './sheet';
@@ -45,6 +45,26 @@ function soleY(rig: Rig, parts: ReturnType<typeof setup>['parts'], bone: 'footL'
     }
   }
   return low;
+}
+
+/** Die vier unteren Ecken des Schuhs in Pixeln (Raum der Hüfte, nach der Bewegung). */
+function soleCorners(rig: Rig, parts: ReturnType<typeof setup>['parts'], bone: 'footL' | 'footR'): Vector3[] {
+  rig.root.updateMatrixWorld(true);
+  const shoe = parts.boxes.find((box) => box.bone === bone);
+  if (!shoe) throw new Error('Schuh fehlt');
+  const out: Vector3[] = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      out.push(
+        skinned(rig, bone, [
+          shoe.at[0] + (sx * shoe.size[0]) / 2,
+          shoe.at[1] - shoe.size[1] / 2,
+          shoe.at[2] + (sz * shoe.size[2]) / 2,
+        ]),
+      );
+    }
+  }
+  return out;
 }
 
 function run(figure: ReturnType<typeof setup>, seconds: number, speed: number, each?: () => void): void {
@@ -101,6 +121,92 @@ describe('Bewegung der Figur aus dem Code', () => {
       expect(touchingL / frames).toBeGreaterThan(0.5);
       expect(touchingL / frames).toBeLessThan(0.85);
     }
+  });
+
+  it('lässt den Standfuß nicht rutschen: Kontaktpunkte stehen in der Welt fest', () => {
+    for (const speed of [0.7, 1.4, 2.0, 3.2]) {
+      const figure = setup(`rutschen:${speed}`);
+      run(figure, 4, speed);
+      const was = [false, false, false, false];
+      const last: number[] = [0, 0, 0, 0];
+      let slid = 0;
+      let samples = 0;
+      let distance = 0;
+      for (let i = 0; i < 480; i++) {
+        figure.motion.update(DT, speed);
+        distance += speed * 64 * DT;
+        soleCorners(figure.rig, figure.parts, 'footL').forEach((corner, k) => {
+          const world = corner.z + distance;
+          if (corner.y < 0.35) {
+            if (was[k]) {
+              slid += Math.abs(world - last[k]) / DT / 64;
+              samples++;
+            }
+            was[k] = true;
+          } else was[k] = false;
+          last[k] = world;
+        });
+      }
+      // Im Mittel gleitet der Fuß in der Standphase mit weniger als 12 Prozent des Tempos.
+      expect(samples).toBeGreaterThan(100);
+      expect(slid / samples).toBeLessThan(0.12 * speed + 0.03);
+    }
+  });
+
+  it('gibt jeder Figur einen festen Gangstil; Ältere gehen mit kürzeren Schritten und weniger Schwung', () => {
+    const a = gaitStyleOf(keyedRandom('stil'), 0);
+    const b = gaitStyleOf(keyedRandom('stil'), 0);
+    expect(a).toEqual(b);
+    const old = gaitStyleOf(keyedRandom('stil'), 1);
+    expect(old.step).toBeLessThan(a.step);
+    expect(old.arms).toBeLessThan(a.arms);
+    const other = gaitStyleOf(keyedRandom('anders'), 0);
+    expect(other.step).not.toBeCloseTo(a.step, 4);
+  });
+
+  it('dreht auf der Stelle mit kleinen Schritten: Füße heben sich abwechselnd, der Standfuß dreht gegen', () => {
+    const figure = setup('drehen');
+    run(figure, 1, 0);
+    let yaw = 0;
+    const lifted = { l: 0, r: 0 };
+    let counter = 0;
+    for (let i = 0; i < 240; i++) {
+      yaw += 2 * DT;
+      figure.motion.setHeading(yaw);
+      figure.motion.update(DT, 0);
+      const l = soleY(figure.rig, figure.parts, 'footL');
+      const r = soleY(figure.rig, figure.parts, 'footR');
+      if (i > 60) {
+        if (l > 0.8) lifted.l++;
+        if (r > 0.8) lifted.r++;
+        if (Math.min(l, r) < 0.4 && Math.abs(figure.rig.bones.footL.rotation.y) > 0.1) counter++;
+      }
+    }
+    expect(lifted.l).toBeGreaterThan(10);
+    expect(lifted.r).toBeGreaterThan(10);
+    expect(counter).toBeGreaterThan(20);
+    for (const id of BONE_IDS) expect(Number.isFinite(figure.rig.bones[id].rotation.y)).toBe(true);
+  });
+
+  it('hält den Oberkörper beim Gehen ruhig: Kopf bleibt etwa in der Mitte über dem Becken', () => {
+    const figure = setup('kopf');
+    run(figure, 3, 1.4);
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    run(figure, 2, 1.4, () => {
+      figure.rig.root.updateMatrixWorld(true);
+      const head = figure.rig.bones.head.getWorldPosition(new Vector3()).multiplyScalar(FIGURE_DENSITY);
+      minX = Math.min(minX, head.x);
+      maxX = Math.max(maxX, head.x);
+      minY = Math.min(minY, head.y);
+      maxY = Math.max(maxY, head.y);
+    });
+    // Seitlich höchstens ±2,5 Pixel (4 cm), auf und ab höchstens 6 Pixel (knapp 10 cm).
+    expect(maxX - minX).toBeLessThan(5);
+    expect(maxY - minY).toBeLessThan(6);
+    expect(maxY - minY).toBeGreaterThan(1);
   });
 
   it('bewegt jeden Knochen stetig: kein Sprung von einem Bild zum nächsten', () => {

@@ -25,6 +25,7 @@ import {
   ROOF_COLORS,
   ROOF_TILE_HEIGHT,
   ROOF_TILE_WIDTH,
+  SHOP_DOOR_OPENING,
   SHOP_HEIGHT,
   SHOP_OPENING,
   SHOPS,
@@ -36,8 +37,9 @@ import {
   tileId,
 } from '../textures/tiles';
 import { PartSink, type Tints } from './facadeParts';
-import { AreaIndex, insetRing, type Ring, ringArea, ringCentroid, ringSize, SegmentGrid } from './geo';
+import { AreaIndex, insetRing, pointInArea, type Ring, ringArea, ringCentroid, ringSize, SegmentGrid } from './geo';
 import { CURB } from './ground';
+import { type InteriorPlan, planInterior } from './interiors/plan';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { gableFits, type Pt, type RoofGeometry, type RoofRect, roofGeometry, roofRect, roofRise } from './roofs';
@@ -70,6 +72,8 @@ export interface BuildingsResult {
   group: Group;
   shops: ShopFront[];
   doors: DoorSpot[];
+  /** Läden mit begehbarem Innenraum (Pläne für `world/interiors`); an ihrer Front bleibt in Stufe 0 und 1 ein Loch. */
+  interiors: InteriorPlan[];
   /** Welches Haus steht an einem Punkt? */
   index: AreaIndex<KiezBuilding>;
   /** Alle Hauswände, für die Kollision. ref = Index des Hauses. */
@@ -79,10 +83,14 @@ export interface BuildingsResult {
   count: number;
   /**
    * Wählt für die Kamerastelle (Szenen-Koordinaten) die Detailstufe jeder Kachel und baut, was fehlt. Billig, wenn die
-   * Kamera still steht; rechnet nur alle halbe Sekunde oder nach ein paar Metern Weg neu.
+   * Kamera still steht; rechnet nur alle halbe Sekunde oder nach ein paar Metern Weg neu. Fehlende Kacheln baut sie
+   * nicht auf einmal, sondern über mehrere Bilder (Zeitbudget je Aufruf, Nachbarkacheln im Voraus); bis dahin steht die
+   * gröbere Stufe. Mit `force` wird alles sofort fertig (Bildschirmfotos, Tests).
    */
   update(position: { x: number; y?: number; z: number }, force?: boolean): void;
   /** Zählt Kacheln je Stufe (für Messung und Tests). */
+  /** Baut die wartenden Kacheln weiter (Zeitbudget je Aufruf); jedes Bild einmal aufrufen. */
+  build(): void;
   lodStats(): { tiles: number; level: number[]; built: number };
 }
 
@@ -133,7 +141,11 @@ const KEEP_OVERLAYS = 6;
 /** Spielraum gegen Hin- und Herspringen an einer Grenze. */
 const LOD_MARGIN = 8;
 /** So viele nahe und mittlere Kacheln bleiben im Speicher (die zuletzt gebrauchten fliegen zuerst raus). */
-const KEEP_NEAR_SETS = 16;
+const KEEP_NEAR_SETS = 24;
+/** Zeit je update()-Aufruf für den Bau von Kacheln (Millisekunden) und wie weit im Voraus gebaut wird (Meter). */
+const BUILD_BUDGET_MS = 3.5;
+const PRELOAD_AHEAD = 28;
+const JUMP_DISTANCE = 60;
 /** Alle so viele Aufrufe von update() wird neu gerechnet, sonst nur nach so vielen Metern Weg. */
 const UPDATE_EVERY = 30;
 const UPDATE_MOVE = 3;
@@ -367,6 +379,8 @@ interface CellStyle {
   floorNo: number;
   ground: boolean;
   window: string;
+  /** Die Öffnung bleibt leer: Dahinter steht ein gebauter Innenraum (Läden mit Raum). */
+  hollow?: boolean;
 }
 
 export function buildBuildings(
@@ -390,6 +404,9 @@ export function buildBuildings(
   const shopUse = new Map<string, number>();
   /** Welcher Laden an welcher Kante steht, damit jede Stufe dieselben Läden zeigt (Läden würfelt nur der erste Lauf). */
   const shopMemo = new Map<string, ShopDef | null>();
+  /** Läden mit Innenraum (Schlüssel Haus:Kante); jede Stufe bekommt dieselbe Antwort. Ein Haus hat höchstens einen. */
+  const interiorMemo = new Map<string, InteriorPlan | null>();
+  const interiorHouses = new Set<number>();
   const stone = atlas.tile('flat:stone');
   const metal = atlas.tile('flat:metal');
 
@@ -506,6 +523,38 @@ export function buildBuildings(
       hip: [hipAt(0), hipAt(1)],
     });
   }
+
+  /** Plan des Innenraums für einen Laden an einer Kante (oder null: bleibt gemalt). */
+  const interiorOf = (
+    plan: Plan,
+    e: Edge,
+    shop: ShopDef,
+    fields: { n: number; w: number; pad: number },
+    shopStart: number,
+  ): InteriorPlan | null => {
+    const key = `${plan.index}:${e.slot}`;
+    if (interiorMemo.has(key)) return interiorMemo.get(key) ?? null;
+    let result: InteriorPlan | null = null;
+    if (!interiorHouses.has(plan.index)) {
+      const area = { ring: plan.building.ring, holes: plan.building.holes };
+      result = planInterior({
+        building: plan.index,
+        slot: e.slot,
+        shopId: shop.id,
+        bays: shop.bays,
+        fieldWidth: fields.w,
+        doorField: Math.floor(shop.bays / 2),
+        edge: { ax: e.ax, ay: e.ay, tx: e.tx, ty: e.ty, nx: e.nx, ny: e.ny, len: e.len },
+        s0: fields.pad + shopStart * fields.w,
+        ring: plan.building.ring,
+        holes: plan.building.holes,
+        inside: (x, y) => pointInArea(x, y, area),
+      });
+      if (result) interiorHouses.add(plan.index);
+    }
+    interiorMemo.set(key, result);
+    return result;
+  };
 
   const pickShop = (
     rng: () => number,
@@ -670,7 +719,7 @@ export function buildBuildings(
         cs.reveal,
         0x909090,
       );
-      if (o.kind !== 'door' && o.kind !== 'gate') {
+      if (o.kind !== 'door' && o.kind !== 'gate' && bottom > h0 + 0.001) {
         b.flatQuad(
           point(e, sl, bottom, 0),
           point(e, sr, bottom, 0),
@@ -681,9 +730,11 @@ export function buildBuildings(
       }
       // Die Öffnung selbst, tief in der Wand, mit eigener Lichtfarbe.
       if (cs.tint) b.setTint(cs.tint[0], cs.tint[1], cs.tint[2], cs.tint[3]);
-      const q0 = point(e, sl, 0, -d);
-      const q1 = point(e, sr, 0, -d);
-      b.wall(q0[0], q0[1], q1[0], q1[1], bottom, top, t, a / L, c / L, (bottom - h0) / H, (top - h0) / H);
+      if (!cs.hollow) {
+        const q0 = point(e, sl, 0, -d);
+        const q1 = point(e, sr, 0, -d);
+        b.wall(q0[0], q0[1], q1[0], q1[1], bottom, top, t, a / L, c / L, (bottom - h0) / H, (top - h0) / H);
+      }
       b.setTint();
       const angle = rotOf(e);
       const mid = (sl + sr) / 2;
@@ -877,6 +928,9 @@ export function buildBuildings(
             shopStart = Math.floor(rng() * (fields.n - shop.bays + 1));
           }
         }
+        // Läden mit Innenraum (Auftrag „Läden von innen“): In den nahen Stufen bleibt die Front offen.
+        const interior = shop ? interiorOf(plan, e, shop, fields, shopStart) : null;
+        const hollow = interior !== null && level <= 1;
         for (let i = 0; i < fields.n; i++) {
           if (shop && i >= shopStart && i < shopStart + shop.bays) kinds.push('shop');
           else if (!e.road) kinds.push(rng() < 0.3 ? 'gwall' : 'gwin');
@@ -919,10 +973,16 @@ export function buildBuildings(
               CURB,
               CURB + SHOP_HEIGHT,
               atlas.tile(shopTile(shop.id, door ? 'door' : 'glass')),
-              [SHOP_OPENING],
-              { ...cellStyle(null, seed, 0, true, 'ground'), sill: null, hood: null, reveal: atlas.tile('flat:dark') },
+              [hollow && door ? SHOP_DOOR_OPENING : SHOP_OPENING],
+              {
+                ...cellStyle(null, seed, 0, true, 'ground'),
+                sill: null,
+                hood: null,
+                reveal: atlas.tile('flat:dark'),
+                hollow,
+              },
             );
-            if (base) {
+            if (base && !interior) {
               const sf = scene(e, (f0 + f1) / 2, CURB + SHOP_HEIGHT - 0.125 - SHOP_OPENING.h, 0);
               const alu = hash01(plan.index, 13) < 0.5;
               parts.add(
@@ -1670,29 +1730,82 @@ export function buildBuildings(
     for (const [leaf, sink] of sinks) leaf.sets.set(2, finish(sink, `haeuser:${leaf.key}:2`, 2));
   }
 
-  const setOf = (tile: Tile, level: Level): Group => {
-    let g = tile.sets.get(level);
-    if (!g) {
-      const sink = newSink();
-      for (const i of tile.houses) {
-        const plan = plans[i];
-        if (plan) emitHouse(plan, level, sink, false);
+  /** Bauaufträge: Häuser einer Kachel stückweise in eine Senke legen (mit Zeitbudget), am Ende fertig machen. */
+  interface Job {
+    key: string;
+    houses: readonly number[];
+    level: Level;
+    sink: Sink;
+    at: number;
+    done: (sink: Sink) => void;
+  }
+  const jobs: Job[] = [];
+  const queued = new Map<string, Job>();
+  const enqueue = (
+    key: string,
+    houses: readonly number[],
+    level: Level,
+    done: (sink: Sink) => void,
+    urgent: boolean,
+  ) => {
+    const known = queued.get(key);
+    if (known) {
+      // Wird es jetzt gebraucht, rückt es nach vorn.
+      if (urgent && jobs[0] !== known) {
+        jobs.splice(jobs.indexOf(known), 1);
+        jobs.unshift(known);
       }
-      g = finish(sink, `haeuser:${tile.key}:${level}`, level);
-      tile.sets.set(level, g);
+      return;
     }
-    return g;
+    const job: Job = { key, houses, level, sink: newSink(), at: 0, done };
+    queued.set(key, job);
+    if (urgent) jobs.unshift(job);
+    else jobs.push(job);
   };
-  const overlayGroup = (overlay: Overlay): Group => {
-    if (!overlay.group) {
-      const sink = newSink();
-      for (const i of overlay.houses) {
-        const plan = plans[i];
-        if (plan) emitHouse(plan, 0, sink, false);
+  /** Arbeitet Aufträge ab, solange das Budget reicht (Millisekunden); true, wenn etwas fertig wurde. */
+  const work = (budget: number): boolean => {
+    const end = performance.now() + budget;
+    let finished = false;
+    while (jobs.length > 0 && performance.now() < end) {
+      const job = jobs[0];
+      while (job.at < job.houses.length && performance.now() < end) {
+        const plan = plans[job.houses[job.at++]];
+        if (plan) emitHouse(plan, job.level, job.sink, false);
       }
-      overlay.group = finish(sink, `haeuser:auflage:${overlay.key}`, 0);
+      if (job.at < job.houses.length) break;
+      jobs.shift();
+      queued.delete(job.key);
+      job.done(job.sink);
+      finished = true;
     }
-    return overlay.group;
+    return finished;
+  };
+  const wantSet = (tile: Tile, level: Level, urgent: boolean): Group | undefined => {
+    const g = tile.sets.get(level);
+    if (g) return g;
+    enqueue(
+      `${tile.key}:${level}`,
+      tile.houses,
+      level,
+      (sink) => {
+        tile.sets.set(level, finish(sink, `haeuser:${tile.key}:${level}`, level));
+      },
+      urgent,
+    );
+    return undefined;
+  };
+  const wantOverlay = (overlay: Overlay): Group | null => {
+    if (overlay.group) return overlay.group;
+    enqueue(
+      `auflage:${overlay.key}`,
+      overlay.houses,
+      0,
+      (sink) => {
+        overlay.group = finish(sink, `haeuser:auflage:${overlay.key}`, 0);
+      },
+      true,
+    );
+    return null;
   };
 
   /** Abstand der Kamera zum Quader einer Kachel (die Höhe der Kamera über dem Boden zählt mit). */
@@ -1712,6 +1825,7 @@ export function buildBuildings(
   let calls = 0;
   let lastX = Number.NaN;
   let lastY = Number.NaN;
+  let lastH = 0;
   let counter = 0;
   const hide = (tile: Tile) => {
     for (const g of tile.sets.values()) g.visible = false;
@@ -1724,15 +1838,22 @@ export function buildBuildings(
     if (tile.depth === 0) {
       tile.state = levelFor(d, BIG_CUTS, tile.state);
       if (tile.state > 0) {
-        for (const c of tile.children) hide(c);
-        setOf(tile, tile.state === 1 ? 2 : 3).visible = true;
-        return;
+        // Die große Kachel als Ganzes: Solange sie noch gebaut wird, zeigen die kleinen Kacheln weiter ihre Stufe.
+        const whole = wantSet(tile, tile.state === 1 ? 2 : 3, true);
+        if (whole) {
+          for (const c of tile.children) hide(c);
+          whole.visible = true;
+          return;
+        }
       }
       for (const c of tile.children) choose(c, px, py, ph);
       return;
     }
     tile.state = levelFor(d, LEAF_CUTS, tile.state);
-    setOf(tile, tile.state === 0 ? 1 : 2).visible = true;
+    // Stufe 1 (nah) fehlt vielleicht noch: Bis sie fertig ist, bleibt die Stufe 2 stehen (die gibt es von Anfang an).
+    const level: Level = tile.state === 0 ? 1 : 2;
+    const set = wantSet(tile, level, true) ?? tile.sets.get(2);
+    if (set) set.visible = true;
   };
   const refresh = (px: number, py: number, ph: number) => {
     counter++;
@@ -1746,7 +1867,8 @@ export function buildBuildings(
       overlay.shown = wanted;
       if (wanted) {
         overlay.used = counter;
-        overlayGroup(overlay).visible = true;
+        const g = wantOverlay(overlay);
+        if (g) g.visible = true;
       } else if (overlay.group) overlay.group.visible = false;
     }
     // Alte, gerade nicht gebrauchte Auflagen und Stufe-1-Kacheln freigeben.
@@ -1757,6 +1879,17 @@ export function buildBuildings(
         if (o.group) dispose(o.group);
         o.group = null;
       }
+    }
+    // Im Voraus: Nahstufen der Kacheln, auf die man zuläuft, und die großen Kacheln im weiteren Umkreis.
+    for (const leaf of leaves) {
+      if (leaf.sets.has(1)) continue;
+      const d = boxDistance(leaf.x0, leaf.y0, SIZES[1], px, py, ph);
+      if (d < LEAF_CUTS[0] + LOD_MARGIN + PRELOAD_AHEAD) wantSet(leaf, 1, false);
+    }
+    for (const root of roots.values()) {
+      const d = boxDistance(root.x0, root.y0, SIZES[0], px, py, ph);
+      if (d < BIG_CUTS[0] + LOD_MARGIN + PRELOAD_AHEAD * 2) wantSet(root, 2, false);
+      if (d < BIG_CUTS[1] + LOD_MARGIN + PRELOAD_AHEAD * 2) wantSet(root, 3, false);
     }
     const cached = leaves.filter((leaf) => leaf.sets.has(1) && !leaf.sets.get(1)?.visible);
     if (cached.length > KEEP_NEAR_SETS) {
@@ -1779,6 +1912,7 @@ export function buildBuildings(
     group,
     shops,
     doors,
+    interiors: [...interiorMemo.values()].filter((p): p is InteriorPlan => p !== null),
     index,
     walls,
     heights: plans.map((plan) => plan?.top ?? 0),
@@ -1788,10 +1922,22 @@ export function buildBuildings(
       const py = -position.z;
       calls++;
       const moved = Math.hypot(px - lastX, py - lastY);
+      // Ein Sprung der Kamera (anderer Blickpunkt) baut sofort fertig, sonst stünde dort kurz die grobe Stufe.
+      if (!Number.isFinite(moved) || moved > JUMP_DISTANCE) force = true;
       if (!force && Number.isFinite(moved) && moved < UPDATE_MOVE && calls % UPDATE_EVERY !== 0) return;
       lastX = px;
       lastY = py;
-      refresh(px, py, Math.max(0, (position.y ?? 0) - 2));
+      lastH = Math.max(0, (position.y ?? 0) - 2);
+      refresh(px, py, lastH);
+      // Fehlende Kacheln: über mehrere Bilder bauen; wurde eine fertig, die Auswahl gleich noch einmal.
+      if (force) {
+        while (jobs.length > 0) work(1e9);
+        refresh(px, py, lastH);
+      }
+    },
+    /** Pro Bild aufrufen: baut mit dem Zeitbudget weiter, auch wenn sich die Kamera nicht bewegt. */
+    build() {
+      if (jobs.length > 0 && work(BUILD_BUDGET_MS) && Number.isFinite(lastX)) refresh(lastX, lastY, lastH);
     },
     lodStats() {
       const level = [0, 0, 0, 0];

@@ -8,6 +8,7 @@ import { type Atmosphere, createAtmosphere, type MoodId } from './atmosphere';
 import { type BuildingsResult, buildBuildings } from './buildings';
 import { AreaIndex, ringArea, type SegmentGrid } from './geo';
 import { buildGround, CURB } from './ground';
+import { createInteriors, type Interiors } from './interiors/layer';
 import { buildSeverinstor } from './landmark';
 import { createMaterials, type KiezMaterials } from './materials';
 import { buildProps, type PropsResult } from './props';
@@ -27,6 +28,8 @@ export interface Kiez {
   atmosphere: Atmosphere;
   buildings: BuildingsResult;
   props: PropsResult;
+  /** Begehbare Läden (Räume, Öffnungszeiten, Türen, Leute). */
+  interiors: Interiors;
   /** Alles, wogegen man läuft: Hauswände, Autos, Laternen, Bäume, das Tor. ref ≥ 0 = Haus, -1 = anderes. */
   collision: SegmentGrid;
   /** Höhe des Bodens an einem Punkt (Daten-Koordinaten): Gehweg oder Fahrbahn. */
@@ -68,7 +71,8 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
   scene.add(group);
 
   const blocks = new AreaIndex(data.blocks, 24);
-  group.add(buildGround(data, materials, blocks));
+  const ground = buildGround(data, materials, blocks);
+  group.add(ground.group);
 
   // Das Tor steht an der Stelle seines Grundrisses; dort wird kein gewöhnliches Haus gebaut.
   const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');
@@ -103,7 +107,17 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
 
   const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops, buildings.doors);
   group.add(props.group);
-  for (const [ax, ay, bx, by] of props.colliders) collision.add({ ax, ay, bx, by, ref: -1 });
+  const colliderSegments = props.colliders.map(([ax, ay, bx, by]) => {
+    const segment = { ax, ay, bx, by, ref: -1 };
+    collision.add(segment);
+    return segment;
+  });
+  // Geparkte Autos müssen ihre Strecken wiederfinden, wenn der Spieler eines nimmt.
+  props.parked.bind(collision, colliderSegments);
+
+  // Begehbare Läden: lösen die Fassadenkante der Häuser mit Innenraum in Wandstücke und eine Tür auf.
+  const interiors = createInteriors(buildings.interiors, collision, materials);
+  group.add(interiors.group);
 
   const atmosphere = createAtmosphere(scene, renderer);
   atmosphere.setSources(props.lights);
@@ -122,10 +136,12 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     atmosphere,
     buildings,
     props,
+    interiors,
     collision,
     groundAt: (x, y) => (blocks.find(x, y) >= 0 ? CURB : 0),
     setMood(mood, rain) {
       atmosphere.set(mood, rain);
+      interiors.setMood(mood);
       apply();
     },
     setQuality(quality) {
@@ -135,8 +151,11 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
       clock += dt;
       materials.update(clock);
       props.update(clock, camera);
-      atmosphere.update(dt, camera);
       buildings.update(camera.position);
+      interiors.update(dt, camera);
+      atmosphere.indoor = interiors.inside;
+      atmosphere.update(dt, camera);
+      buildings.build();
     },
     stats: {
       buildings: buildings.count,
@@ -146,6 +165,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
       cars: props.counts.cars,
     },
     dispose() {
+      interiors.dispose();
       props.dispose();
       materials.dispose();
       atmosphere.dispose();

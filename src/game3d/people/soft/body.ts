@@ -73,7 +73,7 @@ const TOP_BULK: Record<TopStyle, { torso: number; arm: number }> = {
   jacket: { torso: 0.7, arm: 0.45 },
   leather: { torso: 0.6, arm: 0.4 },
   bomber: { torso: 0.9, arm: 0.6 },
-  puffer: { torso: 1.15, arm: 0.8 },
+  puffer: { torso: 0.8, arm: 0.55 },
   suit: { torso: 0.5, arm: 0.35 },
   raincoat: { torso: 0.85, arm: 0.55 },
   tracksuit: { torso: 0.5, arm: 0.4 },
@@ -213,7 +213,8 @@ export function buildBody(mesh: SoftMesh, look: Look, shape: Shape, colors: Body
   for (const y of ys) {
     const s = sample(y);
     const cloth = y >= hem ? bulk.torso : 0.25;
-    const puffer = look.top === 'puffer' && y >= hem ? 0.35 * Math.cos(((y - hem) / 4.2) * Math.PI * 2) : 0;
+    // Daune: Die Kammern wölben sich zwischen den Nähten, an der Naht liegt der Stoff eng an.
+    const puffer = look.top === 'puffer' && y >= hem ? 0.5 * Math.cos(((y - hem) / 4.2) * Math.PI * 2) : 0;
     const chest = bust * Math.exp(-(((y - 84) / 4) ** 2));
     const belly = shape.belly * Math.exp(-(((y - 71) / 6) ** 2));
     const glutes = 1.1 * Math.exp(-(((y - 53) / 3.5) ** 2));
@@ -297,7 +298,7 @@ function buildArm(
   const ax = armXOf(shape) * side;
   const arm = side > 0 ? B.armL : B.armR;
   const elbow = side > 0 ? B.elbowL : B.elbowR;
-  const k = (fem ? 0.86 : 1) * (shape.build === 'stocky' ? 1.1 : shape.build === 'slim' ? 0.9 : 1);
+  const k = (fem ? 0.86 : 1) * (shape.build === 'stocky' ? 1.08 : shape.build === 'slim' ? 0.9 : 1) * 0.95;
   // Höhe → Halbmesser zur Seite, nach vorn, Versatz nach vorn.
   const profile: Array<[number, number, number, number]> = [
     [95.6, 0.6, 0.6, 0],
@@ -346,7 +347,7 @@ function buildArm(
   for (const y of ys) {
     const [ru, rv, z] = at(y);
     const cloth = isSleeve(y) ? clothBulk + (sleeve.cuff && y < 61.2 ? 0.25 : 0) : 0;
-    const puff = look.top === 'puffer' && isSleeve(y) ? 0.25 * Math.cos(((y - 60) / 3.6) * Math.PI * 2) : 0;
+    const puff = look.top === 'puffer' && isSleeve(y) ? 0.35 * Math.cos(((y - 60) / 3.6) * Math.PI * 2) : 0;
     const top = y > 94.6 ? 0.3 : 1;
     rings.push({
       c: [ax, y, z],

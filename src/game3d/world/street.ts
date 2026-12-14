@@ -9,10 +9,11 @@
 import { SphereGeometry, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
 import type { DoorSpot, ShopFront } from './buildings';
+import { BUS_STOP_POINTS } from './data/transitStops';
 import type { FurnitureOptions } from './furniture';
-import { lineLength, pointAlong } from './geo';
+import { lineLength, pointAlong, SegmentGrid } from './geo';
 import { CURB } from './ground';
-import { boxCollider, limb, onSidewalk, type PropContext, postCollider } from './placement';
+import { boxCollider, limb, onSidewalk, type PropContext, postCollider, treeSpots } from './placement';
 
 /** Ein Ampelmast: Lage des Mastes und die Richtung, in die die Lichter zeigen (für das Spiel, das sie schaltet). */
 export interface SignalSpot {
@@ -447,7 +448,6 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
   open.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
   let columns = 0;
   let glassSites = 0;
-  let plazaBenches = 0;
   for (const spot of open) {
     if (columns < 3 && occupied.free(spot.x, spot.y, 12)) {
       put('column', spot.x, spot.y, keyedRandom(`column:${spot.x}:${spot.y}`)() * 6);
@@ -478,15 +478,68 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       occupied.take(spot.x, spot.y, 3);
       glassSites++;
       count('glassContainers');
-      continue;
     }
-    // Bänke auf dem Platz, mit Blick zur Mitte des Kiezes.
-    if (plazaBenches < 10 && occupied.free(spot.x, spot.y, 7)) {
-      put('bench', spot.x, spot.y, facing(-spot.x, -spot.y));
-      boxCollider(ctx, spot.x, spot.y, facing(-spot.x, -spot.y), 0.9, 0.3);
-      occupied.take(spot.x, spot.y, 1.2);
-      plazaBenches++;
+  }
+
+  // ------------------------------------------------------------------------------------- Bänke unter Bäumen
+  // Eine Bank steht neben einem Baum (Rücken zum Stamm), blickt dorthin, wo am meisten Platz ist, und hat einen Papierkorb
+  // daneben. Nie mitten im Laufweg (Wege, Fußgängerzonen), nie an der Fahrbahnkante, nie vor einer Tür und nie mit dem
+  // Blick gegen eine Wand. Ein Teil der Bäume bekommt eine, die Auswahl fällt fest aus dem Schlüssel.
+  {
+    const walkways = new SegmentGrid(12);
+    data.roads.forEach((road, i) => {
+      if (road.class === 'footway' || road.class === 'pedestrian' || road.class === 'steps')
+        walkways.addLine(road.line, i);
+    });
+    /** Frei zum Sitzen: auf dem Gehweg, nicht am Weg, nicht an der Kante, nicht vor einer Tür. */
+    const benchOk = (x: number, y: number) => {
+      if (!onSidewalk(ctx, x, y, 0.9, 2.4) || !occupied.free(x, y, 1.1)) return false;
+      const way = walkways.nearest(x, y, 6);
+      if (way) {
+        const road = data.roads[way.segment.ref];
+        // Wege brauchen anderthalb Meter, Fußgängerzonen nur den Mittelstreifen (dort läuft man, am Rand sitzt man).
+        const keep = road.class === 'pedestrian' ? Math.max(0.5, road.width / 2 - 1.3) : 1.7;
+        if (way.d < keep) return false;
+      }
+      return !input.doors.some((door) => Math.hypot(door.x - x, door.y - y) < 2.4);
+    };
+    const trees = treeSpots(ctx);
+    let placed = 0;
+    for (const [index, tree] of trees.entries()) {
+      if (placed >= 26) break;
+      const rng = keyedRandom(`treebench:${data.id}:${index}`);
+      if (rng() > 0.42 || ctx.greens.find(tree.x, tree.y) >= 0) continue;
+      let best: { x: number; y: number; angle: number; score: number } | null = null;
+      for (let k = 0; k < 8; k++) {
+        const angle = (k / 8) * Math.PI * 2 + rng() * 0.3;
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        const x = tree.x + dx * 1.9;
+        const y = tree.y + dy * 1.9;
+        if (!benchOk(x, y)) continue;
+        // Wie weit reicht der Blick nach vorn (bis zu zwölf Meter, bis Wand oder Fahrbahn)?
+        let reach = 0;
+        while (reach < 12 && onSidewalk(ctx, x + dx * (reach + 1.4), y + dy * (reach + 1.4), 0.5, 0.8)) reach++;
+        const score = reach + rng() * 0.5;
+        if (reach >= 5 && (!best || score > best.score)) best = { x, y, angle, score };
+      }
+      if (!best) continue;
+      const heading = facing(Math.cos(best.angle), Math.sin(best.angle));
+      put('bench', best.x, best.y, heading);
+      boxCollider(ctx, best.x, best.y, heading, 0.9, 0.3);
+      occupied.take(best.x, best.y, 1.2);
       count('benches');
+      placed++;
+      // Papierkorb daneben, an der Seite der Bank.
+      const side = rng() < 0.5 ? 1 : -1;
+      const bx = best.x - Math.sin(best.angle) * 1.25 * side;
+      const by = best.y + Math.cos(best.angle) * 1.25 * side;
+      if (rng() < 0.8 && benchOk(bx, by)) {
+        put('litter', bx, by, best.angle);
+        postCollider(ctx, bx, by, 0.25);
+        occupied.take(bx, by, 0.5);
+        count('litter');
+      }
     }
   }
 
@@ -585,5 +638,28 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
     }
     void index;
   });
+
+  // ------------------------------------------------------------ Bushaltestellen: Häuschen und Schild rechts der Fahrbahn
+  for (const [, [sx, sy, dx, dy]] of Object.entries(BUS_STOP_POINTS)) {
+    // Rechts in Fahrtrichtung: (dy, -dx). Vom Rand der Fahrbahn nach außen den ersten freien Gehwegplatz nehmen.
+    for (let off = 3.4; off <= 7.5; off += 0.4) {
+      const nx = dy;
+      const ny = -dx;
+      const x = sx + nx * off;
+      const y = sy + ny * off;
+      if (!onSidewalk(ctx, x, y, 1.1, 0.2) || !occupied.free(x, y, 2.2)) continue;
+      const heading = facing(-nx, -ny);
+      put('shelter', x, y, heading, { prints: { ad: `ad:${Math.abs(Math.round(sx)) % 4}` } });
+      boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(dy, dx), 2.1, 0.05);
+      // Schild vor dem Häuschen, an der Haltestelle der Front.
+      const px = x + dx * 2.9 - nx * 0.2;
+      const py = y + dy * 2.9 - ny * 0.2;
+      put('stopsign', px, py, heading);
+      postCollider(ctx, px, py, 0.08);
+      occupied.take(x, y, 2.4);
+      count('busShelters');
+      break;
+    }
+  }
   return { signals, counts };
 }

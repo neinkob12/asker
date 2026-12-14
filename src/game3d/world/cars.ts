@@ -6,7 +6,7 @@
 
 import { Matrix4, Object3D, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
-import { lineLength, pointAlong } from './geo';
+import { lineLength, pointAlong, type Segment, type SegmentGrid } from './geo';
 import { boxCollider, type PropContext } from './placement';
 import type { KiezRoad } from './types';
 import {
@@ -38,20 +38,67 @@ const MODELS = [
   { id: 'van', weight: 1 },
 ] as const;
 
+/** Weitere Modelle, die nur durch den Spieler dazukommen (ein Taxi, das er aus dem Verkehr geklaut und abgestellt hat). */
+const EXTRA_MODELS = ['taxi'] as const;
+/** Platz für abgestellte Autos des Spielers je Modell (zusätzlich zu den geparkten). */
+const SPARE = 8;
+
 const REFRESH_SECONDS = 0.5;
 const REFRESH_METERS = 3;
 
 export interface CarsResult {
   count: number;
   meshes: Object3D[];
+  parked: ParkedCars;
+}
+
+/** Ein geparktes Auto (Lage, Lack in sRGB-Hex, Maße des Modells). */
+export interface ParkedCar {
+  id: number;
+  /** Name des Modells in `vehicles.json`. */
+  model: string;
+  x: number;
+  y: number;
+  heading: number;
+  paint: number;
+  /** Halbe Länge und halbe Breite. */
+  hx: number;
+  hz: number;
+}
+
+/**
+ * Zugriff auf die geparkten Autos für den Spieler: eines nehmen (es verschwindet aus den Instanzen und aus der Kollision),
+ * eines abstellen (es kommt in die Instanzen und die Kollision zurück).
+ */
+export interface ParkedCars {
+  /** Lebende Autos im Umkreis. */
+  near(x: number, y: number, radius: number): ParkedCar[];
+  take(id: number): ParkedCar | null;
+  put(car: { model: string; x: number; y: number; heading: number; paint: number }): ParkedCar;
+  /** Hängt die Kollision ein: `segments[i]` gehört zu `colliders[i]` der Props (vier je Auto). */
+  bind(grid: SegmentGrid, segments: readonly Segment[]): void;
 }
 
 interface Parked {
+  id: number;
   model: number;
   x: number;
   y: number;
   heading: number;
   paint: number;
+  alive: boolean;
+  /** Erste der vier Strecken in den Hindernissen der Props (−1: erst nach `bind` angelegt). */
+  collider: number;
+  segments: Segment[];
+}
+
+/** Ecken des Rechtecks als vier Strecken (wie `boxCollider`). */
+function boxSegments(x: number, y: number, heading: number, hx: number, hz: number): Segment[] {
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const corner = (lx: number, lz: number): [number, number] => [x + lx * cos + lz * sin, y + lx * sin - lz * cos];
+  const c = [corner(-hx, -hz), corner(hx, -hz), corner(hx, hz), corner(-hx, hz)];
+  return c.map((p, i) => ({ ax: p[0], ay: p[1], bx: c[(i + 1) % 4][0], by: c[(i + 1) % 4][1], ref: -1 }));
 }
 
 const matrix = new Matrix4();
@@ -71,6 +118,12 @@ class ParkedField extends Object3D {
 
   constructor(private readonly cars: Parked[]) {
     super();
+  }
+
+  /** Beim nächsten Bild sofort neu sortieren (ein Auto kam oder ging). */
+  refresh(): void {
+    this.lastTime = -1e9;
+    this.last.set(1e9, 0, 0);
   }
 
   watch(mesh: VehicleMesh): void {
@@ -98,6 +151,7 @@ class ParkedField extends Object3D {
     const near2 = NEAR_DISTANCE * NEAR_DISTANCE;
     const hide2 = HIDE_DISTANCE * HIDE_DISTANCE;
     for (const car of this.cars) {
+      if (!car.alive) continue;
       const dx = car.x - camera.x;
       const dz = -car.y - camera.z;
       const d2 = dx * dx + dz * dz;
@@ -109,6 +163,10 @@ class ParkedField extends Object3D {
       const count = d2 < near2 ? counts : farCounts;
       const mesh = list[car.model];
       const index = count[car.model]++;
+      if (index >= mesh.instanceMatrix.count) {
+        count[car.model]--;
+        continue;
+      }
       mesh.setMatrixAt(index, matrix);
       setVehiclePaint(mesh, index, car.paint);
     }
@@ -126,7 +184,8 @@ class ParkedField extends Object3D {
 /** Stellt Autos an den Fahrbahnrand: rechts in Fahrtrichtung, links dagegen, mit Lücken. */
 export function buildCars(ctx: PropContext): CarsResult {
   const { data } = ctx;
-  const sizes = MODELS.map((m) => vehicleSize(m.id));
+  const ids: string[] = [...MODELS.map((m) => m.id), ...EXTRA_MODELS];
+  const sizes = ids.map((id) => vehicleSize(id));
   const total = MODELS.reduce((sum, m) => sum + m.weight, 0);
   const cars: Parked[] = [];
   const spots: { x: number; y: number }[] = [];
@@ -164,7 +223,17 @@ export function buildCars(ctx: PropContext): CarsResult {
         spots.push({ x, y });
         // Rechts parkt man in Fahrtrichtung, links dagegen; nicht ganz gerade.
         const heading = Math.atan2(p.dy, p.dx) + (side === 1 ? Math.PI : 0) + (rng() - 0.5) * 0.04;
-        cars.push({ model: k, x, y, heading, paint: PAINTS[Math.floor(rng() * PAINTS.length)] });
+        cars.push({
+          id: cars.length,
+          model: k,
+          x,
+          y,
+          heading,
+          paint: PAINTS[Math.floor(rng() * PAINTS.length)],
+          alive: true,
+          collider: ctx.colliders.length,
+          segments: [],
+        });
         boxCollider(ctx, x, y, heading, model.length / 2, model.width / 2);
         ctx.occupied.take(x, y, model.length / 2);
       }
@@ -172,14 +241,14 @@ export function buildCars(ctx: PropContext): CarsResult {
   });
   const field = new ParkedField(cars);
   const material = createVehicleMaterial({ lights: false });
-  const perModel = MODELS.map((_, i) => cars.filter((car) => car.model === i).length);
-  MODELS.forEach((m, i) => {
-    const capacity = Math.max(1, perModel[i]);
+  const perModel = ids.map((_, i) => cars.filter((car) => car.model === i).length);
+  ids.forEach((id, i) => {
+    const capacity = Math.max(1, perModel[i]) + SPARE;
     for (const [lod, list] of [
       ['near', field.near],
       ['far', field.far],
     ] as const) {
-      const mesh = createVehicleMesh(vehicleGeometry(m.id, lod), material, capacity);
+      const mesh = createVehicleMesh(vehicleGeometry(id, lod), material, capacity);
       mesh.frustumCulled = false;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -197,5 +266,61 @@ export function buildCars(ctx: PropContext): CarsResult {
     group.add(field);
     return group;
   };
-  return { count: spots.length, meshes: [field] };
+
+  // Zugriff für den Spieler (Auto nehmen und abstellen).
+  let grid: SegmentGrid | null = null;
+  const toCar = (car: Parked): ParkedCar => ({
+    id: car.id,
+    model: ids[car.model],
+    x: car.x,
+    y: car.y,
+    heading: car.heading,
+    paint: car.paint,
+    hx: sizes[car.model].length / 2,
+    hz: sizes[car.model].width / 2,
+  });
+  const parked: ParkedCars = {
+    near(x, y, radius) {
+      const out: ParkedCar[] = [];
+      for (const car of cars) {
+        if (car.alive && Math.hypot(car.x - x, car.y - y) <= radius) out.push(toCar(car));
+      }
+      return out;
+    },
+    take(id) {
+      const car = cars[id];
+      if (!car?.alive) return null;
+      car.alive = false;
+      for (const segment of car.segments) grid?.remove(segment);
+      car.segments = [];
+      field.refresh();
+      return toCar(car);
+    },
+    put(input) {
+      const model = Math.max(0, ids.indexOf(input.model));
+      const car: Parked = {
+        id: cars.length,
+        model,
+        x: input.x,
+        y: input.y,
+        heading: input.heading,
+        paint: input.paint,
+        alive: true,
+        collider: -1,
+        segments: boxSegments(input.x, input.y, input.heading, sizes[model].length / 2, sizes[model].width / 2),
+      };
+      cars.push(car);
+      for (const segment of car.segments) grid?.add(segment);
+      field.refresh();
+      return toCar(car);
+    },
+    bind(target, segments) {
+      grid = target;
+      for (const car of cars) {
+        if (car.collider >= 0 && car.segments.length === 0)
+          car.segments = segments.slice(car.collider, car.collider + 4);
+      }
+    },
+  };
+  return { count: spots.length, meshes: [field], parked };
 }
