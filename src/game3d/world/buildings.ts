@@ -25,6 +25,7 @@ import {
   ROOF_COLORS,
   ROOF_TILE_HEIGHT,
   ROOF_TILE_WIDTH,
+  SHOP_DOOR_OPENING,
   SHOP_HEIGHT,
   SHOP_OPENING,
   SHOPS,
@@ -36,8 +37,9 @@ import {
   tileId,
 } from '../textures/tiles';
 import { PartSink, type Tints } from './facadeParts';
-import { AreaIndex, insetRing, type Ring, ringArea, ringCentroid, ringSize, SegmentGrid } from './geo';
+import { AreaIndex, insetRing, pointInArea, type Ring, ringArea, ringCentroid, ringSize, SegmentGrid } from './geo';
 import { CURB } from './ground';
+import { type InteriorPlan, planInterior } from './interiors/plan';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { gableFits, type Pt, type RoofGeometry, type RoofRect, roofGeometry, roofRect, roofRise } from './roofs';
@@ -70,6 +72,8 @@ export interface BuildingsResult {
   group: Group;
   shops: ShopFront[];
   doors: DoorSpot[];
+  /** Läden mit begehbarem Innenraum (Pläne für `world/interiors`); an ihrer Front bleibt in Stufe 0 und 1 ein Loch. */
+  interiors: InteriorPlan[];
   /** Welches Haus steht an einem Punkt? */
   index: AreaIndex<KiezBuilding>;
   /** Alle Hauswände, für die Kollision. ref = Index des Hauses. */
@@ -367,6 +371,8 @@ interface CellStyle {
   floorNo: number;
   ground: boolean;
   window: string;
+  /** Die Öffnung bleibt leer: Dahinter steht ein gebauter Innenraum (Läden mit Raum). */
+  hollow?: boolean;
 }
 
 export function buildBuildings(
@@ -390,6 +396,9 @@ export function buildBuildings(
   const shopUse = new Map<string, number>();
   /** Welcher Laden an welcher Kante steht, damit jede Stufe dieselben Läden zeigt (Läden würfelt nur der erste Lauf). */
   const shopMemo = new Map<string, ShopDef | null>();
+  /** Läden mit Innenraum (Schlüssel Haus:Kante); jede Stufe bekommt dieselbe Antwort. Ein Haus hat höchstens einen. */
+  const interiorMemo = new Map<string, InteriorPlan | null>();
+  const interiorHouses = new Set<number>();
   const stone = atlas.tile('flat:stone');
   const metal = atlas.tile('flat:metal');
 
@@ -506,6 +515,38 @@ export function buildBuildings(
       hip: [hipAt(0), hipAt(1)],
     });
   }
+
+  /** Plan des Innenraums für einen Laden an einer Kante (oder null: bleibt gemalt). */
+  const interiorOf = (
+    plan: Plan,
+    e: Edge,
+    shop: ShopDef,
+    fields: { n: number; w: number; pad: number },
+    shopStart: number,
+  ): InteriorPlan | null => {
+    const key = `${plan.index}:${e.slot}`;
+    if (interiorMemo.has(key)) return interiorMemo.get(key) ?? null;
+    let result: InteriorPlan | null = null;
+    if (!interiorHouses.has(plan.index)) {
+      const area = { ring: plan.building.ring, holes: plan.building.holes };
+      result = planInterior({
+        building: plan.index,
+        slot: e.slot,
+        shopId: shop.id,
+        bays: shop.bays,
+        fieldWidth: fields.w,
+        doorField: Math.floor(shop.bays / 2),
+        edge: { ax: e.ax, ay: e.ay, tx: e.tx, ty: e.ty, nx: e.nx, ny: e.ny, len: e.len },
+        s0: fields.pad + shopStart * fields.w,
+        ring: plan.building.ring,
+        holes: plan.building.holes,
+        inside: (x, y) => pointInArea(x, y, area),
+      });
+      if (result) interiorHouses.add(plan.index);
+    }
+    interiorMemo.set(key, result);
+    return result;
+  };
 
   const pickShop = (
     rng: () => number,
@@ -670,7 +711,7 @@ export function buildBuildings(
         cs.reveal,
         0x909090,
       );
-      if (o.kind !== 'door' && o.kind !== 'gate') {
+      if (o.kind !== 'door' && o.kind !== 'gate' && bottom > h0 + 0.001) {
         b.flatQuad(
           point(e, sl, bottom, 0),
           point(e, sr, bottom, 0),
@@ -681,9 +722,11 @@ export function buildBuildings(
       }
       // Die Öffnung selbst, tief in der Wand, mit eigener Lichtfarbe.
       if (cs.tint) b.setTint(cs.tint[0], cs.tint[1], cs.tint[2], cs.tint[3]);
-      const q0 = point(e, sl, 0, -d);
-      const q1 = point(e, sr, 0, -d);
-      b.wall(q0[0], q0[1], q1[0], q1[1], bottom, top, t, a / L, c / L, (bottom - h0) / H, (top - h0) / H);
+      if (!cs.hollow) {
+        const q0 = point(e, sl, 0, -d);
+        const q1 = point(e, sr, 0, -d);
+        b.wall(q0[0], q0[1], q1[0], q1[1], bottom, top, t, a / L, c / L, (bottom - h0) / H, (top - h0) / H);
+      }
       b.setTint();
       const angle = rotOf(e);
       const mid = (sl + sr) / 2;
@@ -877,6 +920,9 @@ export function buildBuildings(
             shopStart = Math.floor(rng() * (fields.n - shop.bays + 1));
           }
         }
+        // Läden mit Innenraum (Auftrag „Läden von innen“): In den nahen Stufen bleibt die Front offen.
+        const interior = shop ? interiorOf(plan, e, shop, fields, shopStart) : null;
+        const hollow = interior !== null && level <= 1;
         for (let i = 0; i < fields.n; i++) {
           if (shop && i >= shopStart && i < shopStart + shop.bays) kinds.push('shop');
           else if (!e.road) kinds.push(rng() < 0.3 ? 'gwall' : 'gwin');
@@ -919,10 +965,16 @@ export function buildBuildings(
               CURB,
               CURB + SHOP_HEIGHT,
               atlas.tile(shopTile(shop.id, door ? 'door' : 'glass')),
-              [SHOP_OPENING],
-              { ...cellStyle(null, seed, 0, true, 'ground'), sill: null, hood: null, reveal: atlas.tile('flat:dark') },
+              [hollow && door ? SHOP_DOOR_OPENING : SHOP_OPENING],
+              {
+                ...cellStyle(null, seed, 0, true, 'ground'),
+                sill: null,
+                hood: null,
+                reveal: atlas.tile('flat:dark'),
+                hollow,
+              },
             );
-            if (base) {
+            if (base && !interior) {
               const sf = scene(e, (f0 + f1) / 2, CURB + SHOP_HEIGHT - 0.125 - SHOP_OPENING.h, 0);
               const alu = hash01(plan.index, 13) < 0.5;
               parts.add(
@@ -1779,6 +1831,7 @@ export function buildBuildings(
     group,
     shops,
     doors,
+    interiors: [...interiorMemo.values()].filter((p): p is InteriorPlan => p !== null),
     index,
     walls,
     heights: plans.map((plan) => plan?.top ?? 0),

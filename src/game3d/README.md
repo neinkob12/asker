@@ -279,6 +279,40 @@ Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese,
   Baum, Blick dorthin, wo Platz ist, nicht im Laufweg, nicht an der Kante, nicht vor Türen, Papierkorb daneben.
 - **Ansehen:** Labor `?ansicht=platz&frei=1&ort=x,y,z&ziel=x,y,z` (freie Kamera, von oben: `ziel` y +0,1 über `ort`).
 
+## Läden von innen
+
+Sechs Ladenarten sind begehbar (`world/interiors/`): Büdchen und Eckkiosk (`kiosk`), Kneipe (`pub`), Waschsalon
+(`laundromat`), Döner/Grill/Imbiss/Pizza (`snack`), Backstube (`bakery`), Trinkhalle/Späti/Getränkemarkt (`spaeti`).
+Zuordnung Laden → Art in `INTERIOR_KIND` (`plan.ts`). Pro Haus bekommt nur der erste passende Laden einen Raum, und
+nur, wenn der Raum (Tiefe je Art in `KIND_DEPTH`, 5 bis 9,5 m, Höhe 3 m) ins Haus passt (`planInterior`, reine Rechnung).
+
+- **Fassade:** `buildings.ts` fragt beim Bauen eines Ladenfelds `interiorOf` und lässt dann in den Stufen 0 und 1 die
+  Rückwand der Öffnung weg (`CellStyle.hollow`), das Feld mit der Tür bekommt die höhere Öffnung `SHOP_DOOR_OPENING`.
+  Die Stufen 2 und 3 bleiben die gemalte Wand. Aus der Ferne ersetzt `layer.ts` den Raum durch zwei gemalte Flächen
+  (offen und dunkel), so entsteht nie ein Loch.
+- **Raum:** `RoomBuilder` (`kit.ts`) baut in Raumkoordinaten (u entlang der Front, v ins Haus, h hoch) Quader,
+  Zylinder, Wände und Böden mit eingebranntem Licht (Lampen mit Abfall, kein Schatten, Leuchtwerte über 1 für den Bloom).
+  Ein Mesh je Laden (ein Bogen `atlas.ts` mit allen Texturen im Code, erfundene Aufschriften), dazu eine Glasfläche.
+  Hülle in `shell.ts`, Bausteine in `props.ts`, die Einrichtung je Art in `kinds/<art>.ts` (Daten und Bauplan, dazu die
+  Leute mit Aussehen und Stimmung). Gebaut wird erst unter 40 m (gehalten bis 46 m), Leute einzeln pro Bild unter
+  28 m, Animation unter etwa 22 m.
+- **Leben:** Tür öffnet sich bei Annäherung (nur bei offenem Laden), Trommeln drehen sich (`spin<Tempo>`-Gruppen),
+  Spielautomat und Leuchtschild flackern (`blink`). Die Leute sehen den Spieler an (`Figure.lookAt`), Hinweis im
+  Fadenkreuz „Hallo sagen (E)“ (`Interiors.prompt()`, Taste E: `interact()` winkt). Ohne Spielregeln, kein Kauf.
+- **Öffnungszeiten** als Daten (`hours.ts`): Kiosk 6 bis 3 Uhr, Kneipe 15 bis 4 Uhr, Waschsalon 7 bis 22 Uhr,
+  Imbiss 11 bis 3 Uhr, Backstube 5:30 bis 18 Uhr, Späti 8 bis 2 Uhr. Zu: Raum dunkel, Tür mit Kollision verschlossen,
+  Tafel aus. Der Waschsalon hat `night: false` (kein Schein auf dem Gehweg nach 22 Uhr).
+- **Kollision:** Der Raum bringt seine Wände und Möbel als Strecken in das vorhandene `SegmentGrid` (`remove` nimmt
+  die Fassadenkante des Ladens heraus, davor Wandstücke links und rechts der Tür, 1,2 m Lücke). `engine/player.ts`
+  und `life/paths.ts` blieben unberührt.
+- **Regen:** `Atmosphere.indoor` (aus `Interiors.inside`) schaltet die Regenlinien im Raum ab.
+- **Labor:** `?ansicht=kiosk|kneipe|waschsalon|imbiss|spaeti|baecker|trinkhalle|grill|eckkiosk`, `&richtung=hinein|zurueck|seite|aussen|fenster`
+  und `&uhr=<Stunde>` (erzwingt die Uhrzeit, etwa für geschlossene Läden).
+- **Messwerte:** Auf Augenhöhe im Raum 276 bis 361 Draw Calls und 1,2 bis 1,8 Mio. Dreiecke; ein Raum kostet im
+  Schnitt unter 40 000 Dreiecke und einen Draw Call für Raum und Glas.
+- **Neue Ladenart:** Eintrag in `INTERIOR_KIND` und `KIND_DEPTH`, `hours.ts`, eine Datei in `kinds/`, Eintrag in
+  `KINDS` (`layer.ts`); `kinds.test.ts` prüft Hindernisse, Tür frei, Plätze der Leute und das Dreiecksbudget.
+
 ## Messwerte
 
 Alles zusammen (glatte Welt, weiche Figuren, Leben auf der Straße) rechnet auf Augenhöhe rund 400 bis 460 Draw Calls und 2,5 bis 2,9 Millionen Dreiecke (gezählt wird alles, was

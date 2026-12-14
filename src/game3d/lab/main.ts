@@ -27,12 +27,13 @@ import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
 import { GALLERY_PER_ROW, GALLERY_SPACING, galleryIds } from '../world/gallery';
+import { roomToWorld } from '../world/interiors/plan';
 import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
 import { GALLERY_GROUPS } from './gallery';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
-import { FIGURE_ROW, LAB_SHOPS, VIEWS } from './views';
+import { FIGURE_ROW, LAB_SHOPS, ROOM_CAMS, type RoomCam, roomCamera, VIEWS } from './views';
 
 const MOOD_PARAM: Record<string, MoodId> = { nacht: 'night', daemmerung: 'dusk', tag: 'day' };
 const NIGHT_LIFT: Record<MoodId, number> = { night: 1, dusk: 0.5, day: 0 };
@@ -64,6 +65,8 @@ function start(): void {
     rain: params.get('regen') === '1',
     quality: (params.get('textur') === 'mittel' ? 'medium' : 'high') as TextureQuality,
     view: VIEWS.find((view) => view.id === params.get('ansicht'))?.id ?? VIEWS[0].id,
+    /** Blick in die Läden (Ansichten mit Raum): hinein, zurück, Seite, von draußen, durchs Fenster. */
+    cam: (ROOM_CAMS.find((cam) => cam === params.get('richtung')) ?? 'hinein') as RoomCam,
     gesture: GESTURE_PARAM[params.get('geste') ?? ''] ?? null,
     hands: HANDS_PARAM[params.get('haende') ?? ''] ?? ('none' as HandState),
     hud: params.get('anzeige') !== '0',
@@ -106,8 +109,16 @@ function start(): void {
     },
   );
 
+  /** Stunde der Tageszeit im Labor (aus der Uhr der Anzeige); &uhr=14.5 setzt sie von Hand (Öffnungszeiten der Läden). */
+  const hourOf = (mood: MoodId): number => {
+    const forced = Number(params.get('uhr'));
+    if (params.get('uhr') !== null && Number.isFinite(forced)) return forced;
+    const [h, min] = LAB_TIMES[mood].time.split(':').map(Number);
+    return h + min / 60;
+  };
   const applyMood = () => {
     kiez.setMood(state.mood, state.rain);
+    kiez.interiors.setHour(hourOf(state.mood));
     // Gesichter und Hände leuchten im Dunkeln etwas mit (Nacht ganz, Dämmerung halb, Tag nicht).
     people.setNightLift(NIGHT_LIFT[state.mood]);
     life?.setMood(state.mood, state.rain);
@@ -125,6 +136,24 @@ function start(): void {
   };
   const applyView = () => {
     const view = VIEWS.find((entry) => entry.id === state.view) ?? VIEWS[0];
+    if (view.room) {
+      // Der nächste Laden dieser Art am Platz: Auge und Ziel kommen aus seinem Plan.
+      const shop = view.room.shop;
+      const plans = kiez.buildings.interiors
+        .filter((plan) => plan.shopId === shop)
+        .sort((a, b) => Math.hypot(a.ox, a.oy + 30) - Math.hypot(b.ox, b.oy + 30));
+      const plan = plans[0];
+      if (plan) {
+        const cam = roomCamera(state.cam, plan.width, plan.depth, plan.doorU);
+        const at = (p: readonly [number, number, number]): [number, number, number] => {
+          const [x, y] = roomToWorld(plan, p[0], p[1]);
+          return [x, y, p[2] + 0.14];
+        };
+        player.lookFrom(at(cam.eye), at(cam.target), view.free);
+        showLabels();
+        return;
+      }
+    }
     // Eigener Kamerastand für Bilder: ?ort=x,y,z&ziel=x,y,z (&frei=1 schwebt).
     const at = (name: string) => {
       const v = (params.get(name) ?? '').split(',').map(Number);
@@ -257,6 +286,18 @@ function start(): void {
         },
       },
       {
+        label: 'Blick im Laden',
+        choices: ROOM_CAMS.map((value) => ({
+          value,
+          label: { hinein: 'Hinein', zurueck: 'Zurück', seite: 'Seite', aussen: 'Außen', fenster: 'Fenster' }[value],
+        })),
+        get: () => state.cam,
+        set: (value: RoomCam) => {
+          state.cam = value;
+          applyView();
+        },
+      },
+      {
         label: 'Blickpunkt',
         choices: VIEWS.map((view) => ({ value: view.id, label: view.label })),
         get: () => state.view,
@@ -342,6 +383,10 @@ function start(): void {
   const weather = weatherPlan('labor');
   let clock = 0;
   let sinceStats = 1;
+  let lastPrompt = '';
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyE' && !event.repeat) kiez.interiors.interact();
+  });
   let lastYaw = player.yaw;
   let lastPitch = player.pitch;
   stage.onFrame((dt) => {
@@ -365,6 +410,13 @@ function start(): void {
     lastPitch = player.pitch;
     handsLayer.setEnabled(hands.visible);
     kiez.update(dt, stage.camera);
+    // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
+    const shopPrompt = kiez.interiors.prompt();
+    const promptKey = shopPrompt ? `${shopPrompt.text}|${shopPrompt.target}` : '';
+    if (promptKey !== lastPrompt && params.get('hinweis') !== '1') {
+      lastPrompt = promptKey;
+      hud.set({ prompt: shopPrompt });
+    }
     people.update(dt, stage.camera);
     if (life) {
       life.update(dt, stage.camera);

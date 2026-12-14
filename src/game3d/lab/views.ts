@@ -8,6 +8,33 @@ export interface LabView {
   target: readonly [number, number, number];
   /** Schwebende Kamera (Überblick). */
   free?: boolean;
+  /** Blick in einen begehbaren Laden (Kennung aus SHOPS): Auge und Ziel gibt der Plan des Ladens vor (`roomCamera`). */
+  room?: { shop: string };
+}
+
+/** Blickpunkte im Raum: hinein (an der Tür), zurück (von hinten zur Tür), Seite, von draußen und durchs Schaufenster. */
+export const ROOM_CAMS = ['hinein', 'zurueck', 'seite', 'aussen', 'fenster'] as const;
+export type RoomCam = (typeof ROOM_CAMS)[number];
+
+/** Auge und Ziel (u, v, Höhe in Raumkoordinaten) für einen Blick in einen Raum der Breite w und Tiefe d. */
+export function roomCamera(
+  cam: RoomCam,
+  w: number,
+  d: number,
+  doorU: number,
+): { eye: [number, number, number]; target: [number, number, number] } {
+  switch (cam) {
+    case 'zurueck':
+      return { eye: [w / 2, d - 0.9, 1.65], target: [doorU, 0, 1.5] };
+    case 'seite':
+      return { eye: [0.7, d * 0.55, 1.65], target: [w, d * 0.45, 1.2] };
+    case 'aussen':
+      return { eye: [doorU + 0.4, -5.5, 1.7], target: [w / 2, d * 0.5, 1.3] };
+    case 'fenster':
+      return { eye: [doorU - 2.2, -1.1, 1.65], target: [doorU + 1.6, d * 0.5, 1.2] };
+    default:
+      return { eye: [doorU, 0.9, 1.65], target: [w / 2, d, 1.35] };
+  }
 }
 
 /** Acht Figuren auf einer Linie von Norden nach Süden, jede in einer anderen Phase des Gangs, alle mit Blick nach Süden. */
@@ -43,6 +70,24 @@ export const VIEWS: readonly LabView[] = [
     eye: [GALLERY_ROW.x - GALLERY_ROW.distance, GALLERY_ROW.y, 1.55],
     target: [GALLERY_ROW.x, GALLERY_ROW.y, 1],
   },
+  // Begehbare Läden (Ansichten mit &richtung=hinein|zurueck|seite|aussen|fenster).
+  ...[
+    ['kiosk', 'Büdchen innen', 'buedchen'],
+    ['kneipe', 'Kneipe innen', 'kneipe'],
+    ['waschsalon', 'Waschsalon innen', 'waschsalon'],
+    ['imbiss', 'Imbiss innen', 'imbiss'],
+    ['spaeti', 'Getränkemarkt innen', 'getraenke'],
+    ['baecker', 'Bäckerei innen', 'backstube'],
+    ['trinkhalle', 'Trinkhalle innen', 'trinkhalle'],
+    ['grill', 'Grill innen', 'grill'],
+    ['eckkiosk', 'Eck-Kiosk innen', 'eckkiosk'],
+  ].map(([id, label, shop]) => ({
+    id,
+    label,
+    eye: [0, 0, 1.7] as const,
+    target: [0, 1, 1.5] as const,
+    room: { shop },
+  })),
   // Der Gang in acht Bildern nebeneinander (Seitenansicht auf Hüfthöhe, schwebende Kamera).
   {
     id: 'gang',
