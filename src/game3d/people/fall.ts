@@ -61,6 +61,9 @@ export function fallTurn(
 /** Eine Zuckwelle: steigt weich an und klingt ohne Schwingen ab. */
 const bump = (u: number): number => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 2);
 const TWITCH_SECONDS = 0.55;
+export const FALL_POWER = 1.55;
+export const BOUNCE_SECONDS = 0.3;
+export const BOUNCE_HEIGHT = 0.05;
 
 export function createFall(start: BodyPose, plan: FallPlan, dims: BodyDims, ground: GroundFn): Fall {
   const clip = FALL_CLIPS[plan.kind];
@@ -76,8 +79,27 @@ export function createFall(start: BodyPose, plan: FallPlan, dims: BodyDims, grou
   let twitchDir: [number, number] = [0, 0];
   let twitchForce = 0;
 
-  const sample = (t: number): BodyPose =>
-    sampleClip(clip, t / scale, { mirror: placed.mirror, turn: placed.turn, dims, ground, from: startFrom, origin });
+  // Zeit nach Schwerkraft: Die Knie geben langsam nach, der Körper fällt mit wachsender Geschwindigkeit (s ~ t^FALL_POWER) und
+  // schlägt mit dem größten Tempo auf; danach federt er einmal leicht zurück, bevor er liegt.
+  const sample = (t: number): BodyPose => {
+    const tn = clamp(t / base, 0, 1);
+    const warped = base * tn ** FALL_POWER;
+    const pose = sampleClip(clip, warped / scale, {
+      mirror: placed.mirror,
+      turn: placed.turn,
+      dims,
+      ground,
+      from: startFrom,
+      origin,
+    });
+    const since = t - base;
+    if (since > 0 && since < BOUNCE_SECONDS) {
+      const u = since / BOUNCE_SECONDS;
+      const lift = BOUNCE_HEIGHT * Math.min(1, 0.35 + f) * Math.sin(Math.PI * u) * (1 - u);
+      pose.hips = [pose.hips[0], pose.hips[1] + lift, pose.hips[2]];
+    }
+    return pose;
+  };
 
   const withTwitch = (pose: BodyPose): BodyPose => {
     if (twitch < 0) return pose;
@@ -101,7 +123,7 @@ export function createFall(start: BodyPose, plan: FallPlan, dims: BodyDims, grou
 
   return {
     get settled() {
-      return time >= base && twitch < 0;
+      return time >= base + BOUNCE_SECONDS && twitch < 0;
     },
     get time() {
       return time;
@@ -116,12 +138,12 @@ export function createFall(start: BodyPose, plan: FallPlan, dims: BodyDims, grou
         if (twitch >= TWITCH_SECONDS) twitch = -1;
       }
     },
-    pose: () => withTwitch(sample(Math.min(time, base))),
+    pose: () => withTwitch(sample(Math.min(time, base + BOUNCE_SECONDS))),
     points() {
-      return fk(withTwitch(sample(Math.min(time, base))), dims);
+      return fk(withTwitch(sample(Math.min(time, base + BOUNCE_SECONDS))), dims);
     },
     hips() {
-      return withTwitch(sample(Math.min(time, base))).hips;
+      return withTwitch(sample(Math.min(time, base + BOUNCE_SECONDS))).hips;
     },
     shiftOrigin(dx, dz) {
       origin[0] -= dx;
@@ -129,7 +151,7 @@ export function createFall(start: BodyPose, plan: FallPlan, dims: BodyDims, grou
       startFrom.hips = [startFrom.hips[0] - dx, startFrom.hips[1], startFrom.hips[2] - dz];
     },
     nudge(dirX, dirZ, force) {
-      if (time < base) return;
+      if (time < base + BOUNCE_SECONDS) return;
       twitch = 0;
       twitchDir = [Math.sign(dirX) || 1, Math.sign(dirZ) || 1];
       twitchForce = clamp(force, 0.15, 1);

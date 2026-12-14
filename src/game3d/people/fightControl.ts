@@ -24,6 +24,7 @@ export function createFightControl(
   rig: Rig,
   motion: Motion,
   onCondition: (condition: Partial<Condition>) => void,
+  onFist: (amount: number) => void = () => {},
 ): FightControl {
   const dims = dimsOf(rig);
   const readPose = (): BodyPose => {
@@ -43,6 +44,7 @@ export function createFightControl(
     setImpact: (impact) => motion.setImpact(impact),
     setCrouch: (amount) => motion.setCrouch(amount),
     setCondition: onCondition,
+    setFist: onFist,
     setDrive: (speed) => motion.setDrive(speed),
   };
 }

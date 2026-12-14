@@ -11,7 +11,8 @@ import { type Object3D, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
 import { MELEE, type MeleeCandidate, pickTarget } from '../ego/melee';
 import { pushFromBox } from '../engine/colliders';
-import { BLOCK_CLIP, PUNCH_CLIPS, SLIP_CLIP, STANCE_CLIP, sampleClip } from '../people/clips';
+import { mirrorPose, solveBox } from '../people/boxing';
+import { moveSpec } from '../people/boxingMoves';
 import { createFall, type Fall } from '../people/fall';
 import { answerPunch, BLOCKED_SHARE, interrupt } from '../people/fighter';
 import type { BodyPose } from '../people/ragdoll';
@@ -106,6 +107,14 @@ export interface PlayerHit {
 export interface FightProbe {
   key: string;
   phase: string;
+  /** Stufe des Gegners im Kampf (Bereitschaft, Ausholen, Block ...), sonst leer. */
+  stage: string;
+  temper: string;
+  /** Posen-Art im Kampf (Stand, Schlag, Block ...) und Gewichte der Überschreibung. */
+  pose: string;
+  legW: number;
+  upperW: number;
+  moving: boolean;
   /** Wurzel der Figur (Daten-Koordinaten) und Blickrichtung. */
   x: number;
   y: number;
@@ -189,6 +198,9 @@ interface Entry {
   upperW: number;
   /** Händigkeit im Kampf: +1 Rechtshänder (linke Seite vorn), −1 Linkshänder. */
   hand: 1 | -1;
+  /** Laufzeit im Kampf (Federn) und fester Wert aus dem Schlüssel (Haltung). */
+  clock: number;
+  seed: number;
   /** Liegt die Figur schon an ihrem Ort (Wurzel nachgezogen)? */
   rooted: boolean;
   /** Zeit am Boden (Sekunden) für das stille Verschwinden. */
@@ -385,6 +397,8 @@ export function createFights(env: {
         legW: 0,
         upperW: 0,
         hand: keyedRandom(`fight:hand:${key}`)() < 0.12 ? -1 : 1,
+        clock: 0,
+        seed: keyedRandom(`fight:build:${key}`)(),
         rooted: false,
         lyingPose: null,
         rise: null,
@@ -674,6 +688,12 @@ export function createFights(env: {
         out.push({
           key: entry.key,
           phase: entry.state.phase,
+          stage: entry.state.fighter?.stage ?? '',
+          temper: entry.state.temper,
+          pose: entry.frame?.fight?.pose.kind ?? '',
+          legW: entry.legW,
+          upperW: entry.upperW,
+          moving: entry.frame?.fight?.moving ?? false,
           x: o.position.x,
           y: -o.position.z,
           yaw: o.rotation.y,
@@ -905,23 +925,36 @@ export function createFights(env: {
 
         // Kampfhaltung: im Stand der ganze Körper aus den Schlüsselhaltungen, in Bewegung nur Arme, Rumpf und Kopf.
         if (fight && ff && !frame.ragdoll) {
-          const clip =
-            ff.pose.kind === 'stance'
-              ? STANCE_CLIP
-              : ff.pose.kind === 'block'
-                ? BLOCK_CLIP
-                : ff.pose.kind === 'slip'
-                  ? SLIP_CLIP
-                  : PUNCH_CLIPS[ff.pose.kind];
-          const pose = sampleClip(clip, ff.pose.t, {
-            mirror: entry.hand,
-            dims: fight.dims(),
-            ground: groundFor(entry),
+          entry.clock += dt;
+          const aimZ = Math.max(0.35, Math.min(1.05, dist - 0.15));
+          const spec = moveSpec(ff.pose.kind, ff.pose.t, {
+            target: [0, 1.58, aimZ],
+            clock: entry.clock,
+            seed: entry.seed,
+            shock: ff.pose.kind === 'block' ? Math.max(0, 1 - ff.pose.t / 0.3) : 0,
           });
+          spec.upperOnly = ff.moving && ff.pose.kind === 'stance';
+          const solved = solveBox(fight.dims(), spec);
+          const pose = entry.hand === -1 ? mirrorPose(solved.pose) : solved.pose;
+          fight.setFist(solved.fist);
           const legGoal = ff.moving && ff.pose.kind === 'stance' ? 0 : 1;
           entry.legW += (legGoal - entry.legW) * (1 - Math.exp(-dt * 9));
           entry.upperW += (1 - entry.upperW) * (1 - Math.exp(-dt * 12));
           fight.setPose(pose, entry.legW, entry.upperW);
+        } else if (fight && phase === 'stagger' && !frame.ragdoll) {
+          // Nach dem Treffer: Kopf eingezogen, Arme an Kopf und Körper statt ausgebreitet; Mutige halten die Deckung.
+          entry.clock += dt;
+          const kind = entry.state.temper === 'tough' ? 'block' : 'cover';
+          const spec = moveSpec(kind, entry.state.t, {
+            clock: entry.clock,
+            seed: entry.seed,
+            shock: Math.max(0, 1 - entry.state.t / 0.5),
+          });
+          spec.upperOnly = true;
+          const solved = solveBox(fight.dims(), spec);
+          entry.upperW += (1 - entry.upperW) * (1 - Math.exp(-dt * 20));
+          fight.setFist(kind === 'block' ? 1 : 0.3);
+          fight.setPose(entry.hand === -1 ? mirrorPose(solved.pose) : solved.pose, 0, entry.upperW);
         } else if (fight && !frame.ragdoll && entry.upperW > 0) {
           // Kampf zu Ende: die Haltung löst sich weich.
           entry.upperW = Math.max(0, entry.upperW - dt * 6);

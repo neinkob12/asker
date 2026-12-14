@@ -682,6 +682,7 @@ function start(): void {
       kiez,
       player,
       hands,
+      handsLayer,
       life,
       colliders,
       punch: throwPunch,

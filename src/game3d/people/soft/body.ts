@@ -395,21 +395,29 @@ function buildHand(mesh: SoftMesh, skin: number, ax: number, side: 1 | -1, bone:
     power: 2.4,
   }));
   mesh.loft(palm, { segments: 12, capStart: true, capEnd: true });
-  // Finger: Zeigefinger vorn (+Z), kleiner Finger hinten. Gekrümmt zur Handfläche (−side · X) hin.
+  // Finger: Zeigefinger vorn (+Z), kleiner Finger hinten. Gekrümmt zur Handfläche (−side · X) hin. Dazu das Morph-Ziel
+  // „Faust“: Jeder Ring hat eine zweite Lage, in der der Finger zuerst quer über die Handfläche, dann an ihr zurück und
+  // mit der Kuppe in die Hand läuft (Abstand zur Handfläche `d`, Höhe `y`, je Ring der Länge nach).
   const fingers: Array<[number, number, number]> = [
     [1.45, 4.1, 0.5],
     [0.5, 4.6, 0.52],
     [-0.45, 4.3, 0.5],
     [-1.35, 3.4, 0.43],
   ];
+  const FIST_D = [0, 0.95, 1.95, 2.55, 2.45, 1.75, 1.05];
+  const FIST_Y = [54.2, 53.5, 53.7, 55.0, 56.6, 57.5, 57.5];
   for (const [fz, len, r] of fingers) {
     const rings: Ring[] = [];
     const steps = 6;
+    const k = len / 4.4;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const curl = 0.9 * t * t;
       const y = 54.2 - len * s * (t - 0.12 * t * t);
       const rr = r * s * (1 - 0.18 * t) * (i === steps ? 0.55 : 1);
+      // Kürzere Finger rollen sich weniger weit ein.
+      const fy = 54.2 + (FIST_Y[i] - 54.2) * k * s;
+      const fd = FIST_D[i] * (0.85 + 0.15 * k) * s;
       rings.push({
         c: [x0 - side * curl * s, y, 0.2 + fz * s],
         u: X,
@@ -419,11 +427,15 @@ function buildHand(mesh: SoftMesh, skin: number, ax: number, side: 1 | -1, bone:
         weights: w,
         color: i === steps ? mixHex(skin, 0xe8c8c0, 0.25) : skin,
         surface: SKIN_SURFACE,
+        fist: { c: [x0 - side * fd, fy, 0.2 + fz * s] },
       });
     }
     mesh.loft(rings, { segments: 8, capEnd: true });
   }
-  // Daumen: vorn innen an der Handfläche, nach vorn unten.
+  // Daumen: vorn innen an der Handfläche, nach vorn unten; in der Faust liegt er quer über den Fingern.
+  const THUMB_D = [0.35, 1.45, 2.6, 3.2, 3.3, 3.2];
+  const THUMB_Y = [57.0, 58.0, 57.7, 56.6, 55.6, 55.0];
+  const THUMB_Z = [1.65, 2.15, 2.1, 1.7, 1.0, 0.3];
   const thumb: Ring[] = [];
   for (let i = 0; i <= 5; i++) {
     const t = i / 5;
@@ -437,6 +449,7 @@ function buildHand(mesh: SoftMesh, skin: number, ax: number, side: 1 | -1, bone:
       weights: w,
       color: skin,
       surface: SKIN_SURFACE,
+      fist: { c: [x0 - side * THUMB_D[i] * s, 57 + (THUMB_Y[i] - 57) * s, 0.2 + THUMB_Z[i] * s] },
     });
   }
   mesh.loft(thumb, { segments: 8, capEnd: true });

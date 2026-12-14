@@ -5,7 +5,7 @@
 // (`keyedRandom`), nie mit dem Zufall der Laufzeit. Die Zahlen stehen als Daten oben.
 
 import { keyedRandom } from '../../core';
-import { impactTime, PUNCH_TIMING, type PunchKind, punchLength } from './clips';
+import { impactTime, PUNCH_TIMING, type PunchKind, punchLength } from './boxingMoves';
 
 /** Wie die Gegenwehr aussieht: Angriffslust, Reichweite, Trefferflächen (Daten je Typ). */
 export interface Style {
@@ -51,7 +51,7 @@ export const STYLES = {
       { moves: ['shove'], weight: 0.7 },
       { moves: ['jab'], weight: 0.3 },
     ],
-    block: 0.5,
+    block: 0.62,
     slip: 0.1,
     approach: 1.5,
     armor: 0,
@@ -62,12 +62,15 @@ export const STYLES = {
 export type StyleId = keyof typeof STYLES;
 
 /** Reichweite je Schlag (Meter, von Körpermitte zu Körpermitte). */
-export const PUNCH_REACH: Record<PunchKind, number> = { jab: 1.38, cross: 1.4, hook: 1.3, shove: 1.15 };
+export const PUNCH_REACH: Record<PunchKind, number> = { jab: 1.05, cross: 1.08, hook: 0.98, shove: 0.95 };
 /** Schaden am Spieler je Schlag (Anteil der vollen Gesundheit) und wie viel davon ein Block durchlässt. */
 export const PUNCH_DAMAGE: Record<PunchKind, number> = { jab: 0.085, cross: 0.14, hook: 0.19, shove: 0.035 };
 export const BLOCKED_SHARE = 0.15;
 /** Der Abstand, den der Gegner im Kampf hält (Meter), und das Zeitfenster der Bereitschaft. */
-export const FIGHT_RANGE = { near: 0.85, far: 1.25 } as const;
+/** So lange hält eine Abwehr die Deckung oben (Sekunden). */
+export const BLOCK_HOLD = 0.75;
+
+export const FIGHT_RANGE = { near: 0.72, far: 1.0 } as const;
 
 export type Stage = 'approach' | 'ready' | 'windup' | 'strike' | 'recover' | 'block' | 'slip' | 'back';
 
@@ -181,6 +184,8 @@ export function interrupt(f: Fighter, kind: 'block' | 'slip' | 'flinch'): void {
     f.dwellLeft = 0.2;
     return;
   }
+  // Eine laufende Abwehr hält weiter, wird aber nicht verlängert (sonst blockt, wer immer nachschlägt, ewig).
+  if (kind === 'block' && f.stage === 'block') return;
   enter(f, kind);
 }
 
@@ -320,9 +325,9 @@ export function stepFighter(f: Fighter, input: FighterInput): FighterFrame {
       break;
     }
     case 'block': {
-      frame.pose = { kind: 'block', t: 0.2 };
+      frame.pose = { kind: 'block', t: f.t };
       frame.turnRate = 4;
-      if (f.t >= 0.4) {
+      if (f.t >= BLOCK_HOLD) {
         // Nach dem Abwehren folgt oft der Gegenschlag.
         enter(f, 'ready');
         f.dwellLeft = roll(f, 'counter') < s.aggression * 0.6 ? 0.05 : between(roll(f, 'dwell'), s.dwell);
