@@ -8,19 +8,20 @@ import {
   createVehicleMaterial,
   createVehicleMesh,
   NEAR_DISTANCE,
+  restOffset,
   setVehicleBrake,
   VEHICLE_MODELS,
   type VehicleMesh,
   vehicleGeometry,
   vehicleMeshChanged,
 } from '../world/vehicles';
-import { type Bus, type BusSim, routeAt } from './busPlan';
+import { type BusSim, routeAt } from './busPlan';
 import type { LaneNet } from './lanes';
 import type { SignBoard } from './signs';
 import { BUS_LINES, BUS_SECTIONS } from './transit';
 
 export interface BusView {
-  update(camera: Object3D): void;
+  update(camera: Object3D, alpha?: number): void;
   setNight(night: number): void;
   readonly active: number;
   dispose(): void;
@@ -59,6 +60,12 @@ export function createBusView(
   groundAt: (x: number, y: number) => number,
 ): BusView {
   const material = createVehicleMaterial({ lights: true });
+  // Anhebung je Modell: Die Unterseite der Räder liegt auf dem Boden (aus der Geometrie gemessen).
+  const rest = {
+    bus_solo: restOffset('bus_solo'),
+    bus_front: restOffset('bus_front'),
+    bus_rear: restOffset('bus_rear'),
+  };
   const disposables: { dispose(): void }[] = [material];
   const makeMesh = (model: string, lod: 'near' | 'far', capacity = CAPACITY): VehicleMesh => {
     const mesh = createVehicleMesh(vehicleGeometry(model, lod), material, capacity);
@@ -123,8 +130,8 @@ export function createBusView(
   };
 
   /** Wagenteil mit Mitte `back + half` hinter der Front (Bogenlänge) als Matrix. */
-  const sectionMatrix = (bus: Bus, centerArc: number, half: number): Matrix4 | null => {
-    const route = sim.routes[bus.line];
+  const sectionMatrix = (centerArc: number, half: number, line: number, lift: number): Matrix4 | null => {
+    const route = sim.routes[line];
     if (!route) return null;
     const front = routeAt(net, route, Math.max(0, centerArc + half), { ...a });
     const back = routeAt(net, route, Math.max(0, centerArc - half), { x: 0, y: 0, dx: 1, dy: 0 });
@@ -132,14 +139,20 @@ export function createBusView(
     const cy = (front.y + back.y) / 2;
     const yaw = Math.atan2(front.y - back.y, front.x - back.x);
     rotation.setFromAxisAngle(UP, yaw);
-    return matrix.compose(position.set(cx, groundAt(cx, cy), -cy), rotation, UNIT).clone();
+    return matrix
+      .compose(
+        position.set(cx, Math.max(groundAt(cx, cy), groundAt(front.x, front.y), groundAt(back.x, back.y)) + lift, -cy),
+        rotation,
+        UNIT,
+      )
+      .clone();
   };
 
   return {
     get active() {
       return active;
     },
-    update(camera) {
+    update(camera, alpha = 1) {
       active = 0;
       const used = { solo: [0, 0], front: [0, 0], rear: [0, 0] };
       let leaves = 0;
@@ -166,16 +179,19 @@ export function createBusView(
                 smooth((bus.dwell - 0.3) / DOOR_TIME),
               )
             : 0;
+        // Zwischen zwei festen Schritten des Verkehrs überblenden (Sprünge, etwa nach einem Neusetzen, nicht).
+        const jump = Math.abs(bus.s - bus.prevS) > 6;
+        const arc = jump ? bus.s : bus.prevS + (bus.s - bus.prevS) * Math.max(0, Math.min(1, alpha));
         const artic = BUS_LINES[bus.line].model === 'artic';
         const parts: { model: 'bus_solo' | 'bus_front' | 'bus_rear'; matrix: Matrix4 | null }[] = artic
           ? [
-              { model: 'bus_front', matrix: sectionMatrix(bus, bus.s - FRONT_HALF, FRONT_HALF) },
+              { model: 'bus_front', matrix: sectionMatrix(arc - FRONT_HALF, FRONT_HALF, bus.line, rest.bus_front) },
               {
                 model: 'bus_rear',
-                matrix: sectionMatrix(bus, bus.s - 2 * FRONT_HALF - BELLOWS - REAR_HALF, REAR_HALF),
+                matrix: sectionMatrix(arc - 2 * FRONT_HALF - BELLOWS - REAR_HALF, REAR_HALF, bus.line, rest.bus_rear),
               },
             ]
-          : [{ model: 'bus_solo', matrix: sectionMatrix(bus, bus.s - SOLO_HALF, SOLO_HALF) }];
+          : [{ model: 'bus_solo', matrix: sectionMatrix(arc - SOLO_HALF, SOLO_HALF, bus.line, rest.bus_solo) }];
         parts.forEach((part, k) => {
           if (!part.matrix) return;
           const cx = position.setFromMatrixPosition(part.matrix);
