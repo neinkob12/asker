@@ -33,7 +33,7 @@ import { createScenes, type ScenePlace } from './scenes';
 import { createSignBoard } from './signs';
 import { createTraffic, TRAFFIC_STEP, type TrafficMix, VEHICLE_SPECS } from './traffic';
 import { createTrafficView } from './trafficView';
-import { createTramView } from './tramView';
+import { createTramView, type TramView } from './tramView';
 import type { Footprint } from './transit';
 import { createWalkersView } from './walkersView';
 
@@ -120,6 +120,8 @@ export interface Life {
   advance(seconds: number, camera: Object3D): void;
   /** Aktuelle Rechtecke von Bahn und Bus (für Stöße mit dem Spieler). */
   footprints(): Footprint[];
+  /** Die Stadtbahn (für das Mitfahren, life/tramRide.ts). */
+  readonly tram: TramView;
   /** Fahrzeuge im Verkehr (Autos, Räder und Roller), die stehen oder fahren, im Umkreis um einen Punkt. */
   trafficCars(x: number, y: number, radius: number): TrafficCar[];
   /**
@@ -458,7 +460,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     glows.begin();
     walkersView.update(dt, crowd.walkers, camera, glows);
     trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
-    tram.update(dt, time, player, camera);
+    tram.update(dt, time, player, camera, glows);
     busView.update(camera, trafficAcc / TRAFFIC_STEP);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
@@ -582,6 +584,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     footprints() {
       return [...tram.footprints(), ...buses.footprints()];
     },
+    tram,
     setFrozen(value) {
       frozen = value;
     },

@@ -66,3 +66,17 @@ Zielanzeigen und Schilder tragen nur Liniennummern und Orte.
 
 **Zum Prüfen:** Fotos der K4500 von vorn und von der Seite (Front, Verteilung von Rot und Weiß, Türen, Zahl der Fenster);
 Datenblatt (Türzahl, Fußbodenhöhe, Drehgestelle); Fotos der Stadtbusse (Rot oder Weiß vorherrschend, Türen).
+
+## Zwei Bahn-Typen (Dezember 2026)
+
+Nach drei Fotobeschreibungen des Spielers gibt es zwei Typen im Spiel: Niederflur (rundes rotes Gesicht, große Scheibe mit
+Zielanzeige, Scheinwerfer in dunklen schrägen Taschen, weiße Mittelteile mit dunklen Fensterrahmen, Boden rund 0,46 m) und
+Hochflur (roter Kopf mit schräger Kante, weißer Kasten mit großen Einzelfenstern in schwarzem Rahmen, hellgraue Schürze,
+Boden 1 m, Gelenk mit dunklem Balg, innen rote Sitze, dunkelgrauer Boden, weiße Wände). Der dritte Typ (neue eckige
+Niederflurbahn mit schwarzer Maske) ist **nicht** gebaut.
+
+**Zuordnung zu den Linien ist erfunden und nicht geprüft:** Linie 15 (Ring, oberirdisch) fährt im Spiel Niederflur, Linie 16
+Hochflur, damit man beide am Chlodwigplatz sieht. Welche Wagen wirklich auf welcher Linie fahren, ist nicht nachgeschlagen
+(Hinweis aus der Erinnerung: auf Ring und Nord-Süd-Strecke fahren je nach Tag beide Bauarten). Ebenso unbelegt sind die Maße
+des Hochflurwagens (hier 13,975 m je Einheit, zwei gekuppelt), Türzahl und Sitzteilung. Kein Logo, kein Betreiberschriftzug,
+kein Wappen, keine Herstellernamen, keine echten Wagennummern; Linienummer und Ziel stehen nur auf der Anzeige.

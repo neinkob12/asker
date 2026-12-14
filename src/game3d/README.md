@@ -419,10 +419,29 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   von `build-vehicles.py`, Aufruf mit Modellnamen und `--write` ersetzt nur diese Modelle, ohne `--write` Zwischenstand nach
   `/tmp`). **Vorbild** ist die Kölner Niederflur-Stadtbahn K4500 (dreiteilig, 28,5 m, 2,65 m breit) und der Kölner Linienbus;
   Belege und Unbelegtes: `docs/recherche/kvb-chlodwigplatz.md`, Abschnitt "Fahrzeuge: Form und Farben". **Kein Logo, kein
-  Schriftzug, kein Wappen, keine Herstellernamen.** Eine Bahn besteht aus **`tram_cab`** (Kopfteil mit Führerstand bei +X,
-  9,4 m, Drehgestell, Faltenbalg hinten), **`tram_mid`** (Mittelteil 8,6 m mit Drehgestell, Stromabnehmer und Balg an beiden
-  Enden) und **`tram_door`** (ein Türflügel, eigene Instanz); der Zug fährt in Doppeltraktion, also sechs Teile (`TRAM_PARTS` in
-  `life/transit.ts`, Abstand der Teile `TRAM_JOINT` 0,55 m, der Köpfe `TRAM_COUPLER` 0,5 m). Busse: **`bus_solo`** (12 m, drei
+  Schriftzug, kein Wappen, keine Herstellernamen.** Es gibt **zwei Bahn-Typen** (Dezember 2026, nach Fotobeschreibungen des
+  Spielers, Wagentypen frei nach Kölner Vorbild, nicht belegt): **Niederflur `nf`** (Linie 15: rundes rotes Gesicht, große
+  Scheibe, Zielanzeige in der Scheibe, Scheinwerfer in dunklen, schrägen Taschen, rote Schürze, Spiegel an Armen, Boden 0,46 m)
+  aus **`tram_nf_cab`** (Kopfteil 9,4 m mit Führerstand, Drehgestell, Stromabnehmer nur am Mittelteil), **`tram_nf_mid`** (8,6 m,
+  Stromabnehmer, zwei Türen) und **`tram_nf_door`**; und **Hochflur `hf`** (Linie 16: roter Kopf mit schräger Kante zum weißen
+  Kasten, große Einzelfenster mit schwarzem Rahmen, hellgraue Schürze, schwarzes Band unter der Scheibe, Boden 1,0 m mit
+  Trittstufen, Gelenk mit dunklem Balg) aus **`tram_hf_cab`** (Kopf mit Stromabnehmer, 13,975 m), **`tram_hf_cabb`** (zweiter Teil
+  ohne Stromabnehmer, gedreht gekuppelt) und **`tram_hf_door`**. Ein Zug sind je zwei gekuppelte Einheiten (`TRAM_TYPES` in
+  `life/transit.ts`, Teile, Versätze, Bodenhöhe, Türmodell; `TRAIN_LENGTH` rund 57,5 m für beide), Abstand der Teile
+  `TRAM_JOINT`, der Köpfe `TRAM_COUPLER`. Die Linie wählt den Typ (`TRAM_LINES[].kind`): 15 Niederflur, 16 Hochflur; als
+  Zuordnung ist das erfunden (die Kölner Ring-Linien sind Niederflur, die Nord-Süd-Linien hochflurig). Rot `#D8232A`, Weiß
+  `#F0EEE8`, Maske und Spiegel schwarz, Schürze/Dach grau; die rote Fläche ist per Ebenenschnitt gegen das Weiß abgesetzt
+  (`paint_red_zone`). Das Innere ist Teil des nahen Modells (weiße Wände, Lichtbänder, rote Sitze mit Schale, Haltestangen,
+  Führerstandswand mit Tür, Gelenkpfeiler mit Durchgang, gebackene sitzende Fahrgäste, rund 40 % der Plätze besetzt) und liefert
+  seine Maße für das Mitfahren (`ride` in `transit.json`: Boden, Halbbreite, Gelenke, Sitze, Hindernisse). Dreiecke nah: nf
+  Kopf 9,7 Tsd., nf Mitte 9,5 Tsd. (Zug rund 58 Tsd.), hf Kopf 14,7 Tsd., hf Teil 16,6 Tsd. (Zug rund 63 Tsd.); fern 1,2 bis
+  2,4 Tsd. Das Fenster ist eine echte Öffnung, es gibt keine eigene Glasscheibe (siehe "Offen"). `transit.json` ist damit
+  rund 2 MB groß. **Wichtig beim Neubauen:** Ein voller Lauf von `build-transit.py` verändert die Busmodelle (nicht
+  reproduzierbar zum eingecheckten Stand); darum nur die Bahn-Modelle mit Namen und `--write` bauen:
+  `python3 tools/build-transit.py tram_nf_cab tram_nf_mid tram_nf_door tram_hf_cab tram_hf_cabb tram_hf_door --write` auf
+  dem eingecheckten JSON (die Datei wird beim Schreiben nur an diesen Modellen ersetzt, wenn sie vorher geladen wird; ein
+  Lauf ohne Namen schreibt alles neu).
+  Busse: **`bus_solo`** (12 m, drei
   Türen), **`bus_front`** (9 m, zwei Türen) und **`bus_rear`** (8,1 m, zwei Türen) mit 1 m Faltenbalg dazwischen (`BUS_SECTIONS`),
   **`bus_door`** (ein Türflügel). Alle Maße, die die Logik braucht, stehen als Daten in `life/transit.ts`; Zahl und Lage der
   Türen steht im Modell (`doors`, Mitten im Modell, `doorWidth`) und wird von den Ansichten gelesen.
@@ -441,7 +460,7 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   Modell liefert nur Ort und Richtung (`signs` in `transit.json`).
 - **Daten** (`life/transit.ts`, reine Daten): Linien 15 (Chorweiler / Ubierring) und 16 (Niehl / Bonn-Bad Godesberg),
   Takt (`TRAM_HEADWAY`: tags 105 s, nachts 270 s je Richtung, mit kleinem Schlüssel-Jitter; im Spiel dichter als in
-  Wirklichkeit), Aufenthalt `TRAM_DWELL` 20 s, Buslinien 132, 133, 106, 142 mit Strecke (Wegpunkte), Haltestellen
+  Wirklichkeit), Aufenthalt `TRAM_DWELL` 26 s, Buslinien 132, 133, 106, 142 mit Strecke (Wegpunkte), Haltestellen
   (`world/data/transitStops.ts`) und Takt.
 - **Bahn** (`life/tramPlan.ts`): Bewegung als ruckbegrenzte S-Kurve (`accelCurve`: Beschleunigung steigt und fällt weich,
   Ort und Tempo geschlossen berechnet, Bremsen ist dieselbe Kurve rückwärts), Tür-Ablauf (öffnen 1,2 s nach dem Stillstand, schließen
@@ -457,6 +476,24 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   10 bis 18 s an der Haltestelle und fährt weiter. Das Bild überblendet zwischen zwei Schritten (`update(camera, alpha)`).
   Gelenkbusse werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
   **Türen**: `busView.ts` öffnet die Flügel (`bus_door`, rechte Seite) kurz nach dem Anhalten (`bus.dwell > 0`) und schließt sie vor der Abfahrt.
+- **Mitfahren** (`life/tramRide.ts`, Mathematik und Tests in `life/tramRideMath.ts`): Echtes Hineingehen im **bewegten
+  Bezugssystem**. Der Spieler hat im Zug die Koordinaten `t` (Meter hinter der Zugspitze) und `w` (seitlich, Türen rechts,
+  w < 0); `worldToTrain`/`trainToWorld` rechnen über die Abschnitts-Posen des Zuges (`TramView.trains()`: `SectionPose`
+  je Wagenteil, mit Kurven) um. Wer bei offener Tür (Türen ≥ 90 %, Zug steht) in den Türbereich geht, steigt nach 0,2 s Zugehen
+  ein, oder mit **E** („Einsteigen“); im Wagen gibt es Kollision mit Wänden, Sitzen, Führerstandswand und geschlossenen Türen
+  (`resolveRide`, Rechteck-Hindernisse aus `ride.solids`), Durchgänge an den Gelenken, **E** setzt (nächster freier Sitz bis
+  1,1 m) und steht wieder auf, **E** an der offenen Tür steigt aus (der Spieler läuft selbst hinaus). Während `player.setDriving`
+  schreibt der Spieler-Code nur noch den relativen Blickwinkel; Kamera und `player.x/y` setzt `tramRide` jeden Schritt nach dem
+  Leben (`life.update`, dann `tramRide.update`). Der Zug hält an, solange der Spieler in der Tür steht (`TramView.setRide`:
+  `run.delay`), und fährt nie mit offenen Türen ab. Gefühl: weiches Nicken bei Anfahren und Bremsen, Neigen in Kurven,
+  Schienenschaukeln, Bodenrampe an der Tür (Hochflur: Stufe), Warnblinken der Türen (`DOOR_LAMP`, über `glows`), nachts
+  leuchtendes Innenlicht (`window_lit`). **Ende der Strecke**: Fährt der Spieler mit, bremst der Zug am Rand des Ausschnitts
+  auf `line.length - TERMINAL_GAP`, steht `TERMINAL_STAND` 3,5 s (Abblenden „Endstation. Der Zug wendet.“) und kommt über
+  `timetable.insert`/`remove` auf dem anderen Gleis wieder herein; der Spieler wird dabei gespiegelt (`mirrorBody`, Blick + π)
+  und bleibt im Wagen (`TramView.onTurn`, `tramRide` wartet ein paar Bilder auf den neuen Zug). Der Lab-Aufruf
+  `window.kiezLab.ride` (`boardNow`, `info`, `prompt`, `interact`) dient den Proben; Tests: `tramRideMath.test.ts` (Umrechnung,
+  Hindernisse, Durchgang, Boden, Sitze), `tramPlan.test.ts` (Wenden im Fahrplan). Ein Dauerlauf im Browser (Einsteigen,
+  Hinsetzen, über zehn Wendungen) blieb im Ausschnitt.
 - **Haltestellen**: Häuschen und Schild der Bahn in `tramView.ts` (Bahnsteig, Wartehäuschen, Schild mit Name und Linien,
   Abfahrtstafel), Häuschen und Schild der Bushaltestellen in `world/street.ts` (`busShelters`, Möbel `shelter`, `stopsign`).
 - **Stöße**: `Life.footprints()` liefert (aus `TramView.footprints()` und `BusSim.footprints()`) die aktuellen

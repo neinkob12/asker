@@ -29,6 +29,7 @@ import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
 import { createLife } from '../life';
 import type { PunchResult } from '../life/fights';
+import { createTramRide } from '../life/tramRide';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
@@ -366,6 +367,20 @@ function start(): void {
       lastPrompt = '';
     },
   });
+  // Stadtbahn: durch die offene Tür einsteigen, mitfahren, hinsetzen, aussteigen (life/tramRide.ts).
+  const tramRide = createTramRide({
+    player,
+    camera: stage.camera,
+    life,
+    groundAt: kiez.groundAt,
+    container,
+    canBoard: () => !driving.active,
+    onMode: (on) => {
+      if (on) setHands('none', true);
+      hud.set({ prompt: null });
+      lastPrompt = '';
+    },
+  });
   const ids = galleryIds(window.location.search);
   const moment = params.get('zeitpunkt');
   const showLabels = () =>
@@ -416,7 +431,8 @@ function start(): void {
 
   window.addEventListener('keydown', (event) => {
     const wanted = HAND_KEYS[event.code];
-    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey || driving.active) return;
+    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey || driving.active || tramRide.active)
+      return;
     event.preventDefault();
     setHands(state.hands === wanted ? 'none' : wanted);
   });
@@ -431,11 +447,11 @@ function start(): void {
   const fightUi = createFightUi(container);
   /** Kurzes Einfrieren beim Treffer (Hit-Stop): Welt und Leben stehen, Spieler und Hände laufen weiter. */
   let hitStop = 0;
-  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active;
+  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active && !tramRide.active;
   const canvas = stage.renderer.domElement;
   const inGame = () => document.pointerLockElement === canvas;
   canvas.addEventListener('pointerdown', (event) => {
-    if (!inGame() || driving.active) return;
+    if (!inGame() || driving.active || tramRide.active) return;
     if (event.button === 0 && fists()) held = 0;
     if (event.button === 2 && fists()) {
       hands.block(true);
@@ -513,6 +529,8 @@ function start(): void {
   let lastPrompt = '';
   window.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyE' || event.repeat) return;
+    // In oder an der Stadtbahn: Einsteigen, Hinsetzen, Aufstehen, Aussteigen.
+    if (tramRide.interact()) return;
     // Im Auto: aussteigen. Sonst hat der Laden Vorrang, wenn er einen Hinweis zeigt, sonst das Auto neben einem.
     if (driving.active) driving.exit();
     else if (kiez.interiors.prompt()) kiez.interiors.interact();
@@ -573,7 +591,11 @@ function start(): void {
     handsLayer.setEnabled(hands.visible);
     kiez.update(worldDt, stage.camera);
     // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
-    const shopPrompt = driving.active ? driving.prompt() : (kiez.interiors.prompt() ?? driving.prompt());
+    const shopPrompt = tramRide.active
+      ? tramRide.prompt()
+      : driving.active
+        ? driving.prompt()
+        : (tramRide.prompt() ?? kiez.interiors.prompt() ?? driving.prompt());
     const promptKey = shopPrompt
       ? `${shopPrompt.text}|${shopPrompt.target}|${'after' in shopPrompt ? shopPrompt.after : ''}`
       : '';
@@ -583,6 +605,8 @@ function start(): void {
     }
     people.update(dt, stage.camera);
     life?.update(worldDt, stage.camera);
+    // Nach dem Leben: Kamera und Zug im selben Bild.
+    tramRide.update(dt);
   };
   stage.onFrame((dt) => {
     lab.frames++;
@@ -668,6 +692,7 @@ function start(): void {
         },
         life,
       },
+      ride: tramRide,
       drive: {
         /** Steigt ein: in das Auto in Reichweite, sonst in das nächste geparkte im Umkreis von 60 m. */
         enter: () => driving.enter() || driving.enterNearest(60),

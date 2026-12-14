@@ -113,6 +113,20 @@ describe('Fahrplan der Stadtbahn', () => {
     expect(next[0].arrival).toBeLessThan(next[next.length - 1].arrival + 1);
   });
 
+  it('nimmt einen gewendeten Zug auf das andere Gleis und wieder heraus', () => {
+    const table = make();
+    table.extend(600);
+    const before = table.all(1).length;
+    const moved = table.insert(1, 123, 0);
+    expect(table.all(1).length).toBe(before + 1);
+    const spawns = table.all(1).map((d) => d.spawn);
+    expect([...spawns].sort((a, b) => a - b)).toEqual(spawns);
+    expect(moved.track).toBe(1);
+    table.remove(moved.id);
+    expect(table.all(1).length).toBe(before);
+    expect(table.all(1).some((d) => d.id === moved.id)).toBe(false);
+  });
+
   it('beschriftet Wartezeiten', () => {
     expect(minutesLabel(10)).toBe('sofort');
     expect(minutesLabel(95)).toBe('2 min');
