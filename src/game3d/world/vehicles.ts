@@ -17,6 +17,7 @@ import {
   Uint16BufferAttribute,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import transitData from './data/transit.json';
 import vehicleData from './data/vehicles.json';
 
 export type VehicleLod = 'near' | 'far';
@@ -39,16 +40,30 @@ interface RawPart {
   i: string;
 }
 
+/** Zielanzeige eines Modells: Mitte, Blickrichtung (Normale) und Größe in Metern, in Szenenkoordinaten des Modells. */
+export interface RawSign {
+  id: string;
+  p: [number, number, number];
+  n: [number, number, number];
+  w: number;
+  h: number;
+}
+
 export interface RawModel {
   length?: number;
   width?: number;
   height?: number;
   wheels?: number[][];
+  /** Zielanzeigen (Bahn und Bus) und Türen der Bahn (Mitte der Doppeltür im Wagenteil, Breite). */
+  signs?: RawSign[];
+  doors?: number[];
+  doorWidth?: number;
   lods: Record<VehicleLod, RawPart[]>;
 }
 
-export const VEHICLE_MODELS = vehicleData.models as unknown as Record<string, RawModel>;
-export type VehicleModelName = keyof typeof vehicleData.models;
+// Autos und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (beide unter 1,5 MB).
+export const VEHICLE_MODELS = { ...vehicleData.models, ...transitData.models } as unknown as Record<string, RawModel>;
+export type VehicleModelName = keyof typeof vehicleData.models | keyof typeof transitData.models;
 
 export function bytesOf(text: string): Uint8Array {
   const raw = atob(text);
@@ -186,7 +201,7 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
     const on = lightsOn ? 1 : 0;
     uniforms.uHead.value = on * (0.25 + night * 2.4);
     uniforms.uTail.value = on * (0.3 + night * 2.0);
-    uniforms.uCabin.value = night * 0.9;
+    uniforms.uCabin.value = night * 1.5;
     uniforms.uSign.value = 0.5 + night * 1.2;
   };
   material.setNight = (value: number) => {
@@ -264,14 +279,19 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
         /* glsl */ `#include <emissivemap_fragment>
         float glowKind = surfaceInfo.w;
         float glow = 0.0;
-        if (glowKind > 0.5 && glowKind < 1.5) glow = uHead;
-        else if (glowKind > 1.5 && glowKind < 2.5) glow = uTail + vState.x * 2.2;
+        // vState.y: 0 Auto (vorn und hinten wie üblich), 1 Bahn fährt vorwärts (nur weiße Lichter), 2 Bahn fährt rückwärts
+        // (nur rote Lichter), 3 beide Lichter aus (Führerstand in der Mitte des Zuges).
+        float lampMode = floor(vState.y + 0.5);
+        float headOn = (lampMode < 0.5 || (lampMode > 0.5 && lampMode < 1.5)) ? 1.0 : 0.0;
+        float tailOn = (lampMode < 0.5 || (lampMode > 1.5 && lampMode < 2.5)) ? 1.0 : 0.0;
+        if (glowKind > 0.5 && glowKind < 1.5) glow = uHead * headOn;
+        else if (glowKind > 1.5 && glowKind < 2.5) glow = uTail * tailOn + vState.x * 2.2 * tailOn;
         else if (glowKind > 2.5 && glowKind < 3.5) glow = uCabin;
         else if (glowKind > 3.5) glow = uSign;
         totalEmissiveRadiance += diffuseColor.rgb * glow / mix(0.22, 1.0, vSurf.y);`,
       );
   };
-  material.customProgramCacheKey = () => 'vehicle-material-1';
+  material.customProgramCacheKey = () => 'vehicle-material-2';
   return material;
 }
 
@@ -308,6 +328,11 @@ const tint = new Color();
 export function setVehiclePaint(mesh: VehicleMesh, index: number, hex: number): void {
   tint.set(hex);
   mesh.paint.setXYZ(index, tint.r, tint.g, tint.b);
+}
+
+/** Lichter der Instanz: 0 Auto, 1 Bahn vorwärts (weiß), 2 Bahn rückwärts (rot), 3 beide aus. */
+export function setVehicleLamps(mesh: VehicleMesh, index: number, mode: 0 | 1 | 2 | 3): void {
+  mesh.state.setY(index, mode);
 }
 
 /** Bremslicht der Instanz (0 aus, 1 an). */

@@ -262,12 +262,3 @@ export function pigeonModel(): { body: BufferGeometry; head: BufferGeometry; win
   ]);
   return { body, head, wing };
 }
-
-// ------------------------------------------------------------------------------------------------ Stadtbahn
-
-// ------------------------------------------------------------------------------------------------ Stadtbahn
-
-/** Länge eines Wagenteils der Stadtbahn (Meter) und Abstand der Teile (passt zu `tools/build-vehicles.py`). */
-export const TRAM_SECTION = 14.4;
-export const TRAM_GAP = 0.7;
-export const TRAM_WIDTH = 2.4;
