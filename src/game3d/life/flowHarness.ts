@@ -88,6 +88,9 @@ export interface FlowOptions {
   coupled?: boolean;
 }
 
+/** Die Welt des laufenden `runFlow` (für Nachforschungen im `watch`-Rückruf). */
+export const current: { world: ReturnType<typeof createTrafficWorld> | null } = { world: null };
+
 export const net = buildLanes(K.roads, { half: K.half, lights: CHLODWIGPLATZ_LIFE.lights });
 const rails = K.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line));
 
@@ -125,7 +128,7 @@ interface Dummy {
 
 export function runFlow(
   options: FlowOptions = {},
-  watch?: (info: { time: number; boxes: Box[]; pair: [Box, Box]; depth: number }) => void,
+  watch?: (info: { time: number; boxes: Box[]; pair: [Box, Box]; depth: number; first: boolean }) => void,
 ): FlowReport & {
   traffic: ReturnType<typeof createTrafficWorld>['traffic'];
   world: ReturnType<typeof createTrafficWorld>;
@@ -142,6 +145,7 @@ export function runFlow(
     coupled: options.coupled,
   });
   const { traffic, buses } = world;
+  current.world = world;
   const player = options.player ?? { x: 0, y: -60 };
   const baseMovers: Mover[] = options.movers ?? [{ x: player.x, y: player.y, onRoad: false }];
   const movers: Mover[] = [...baseMovers];
@@ -414,7 +418,7 @@ export function runFlow(
                 report.worstOverlap = depth;
                 report.worstAt = `${pair} t=${time.toFixed(1)} (${a.x.toFixed(1)},${a.y.toFixed(1)}) ${depth.toFixed(2)}`;
               }
-              if (!touching.has(id)) watch?.({ time, boxes: all, pair: [a, b], depth });
+              watch?.({ time, boxes: all, pair: [a, b], depth, first: !touching.has(id) });
             }
             if (!set.has(id)) store.set(pair, (store.get(pair) ?? 0) + 1);
           }

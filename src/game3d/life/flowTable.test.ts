@@ -10,7 +10,7 @@ describe.skipIf(!process.env.FLOW_TABLE)('Messtabelle', () => {
       const r = runFlow({
         key,
         seconds: Number(process.env.FLOW_SECONDS ?? 600),
-        dummies: false,
+        dummies: Boolean(process.env.FLOW_DUMMIES),
         cars: process.env.FLOW_CARS ? Number(process.env.FLOW_CARS) : undefined,
         bikes: process.env.FLOW_BIKES ? Number(process.env.FLOW_BIKES) : undefined,
       });

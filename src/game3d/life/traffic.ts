@@ -168,6 +168,9 @@ const RAIL_MARGIN = 1;
 /** So weit (Meter) hinter dem Lichtraum zählt der Platz, in dem ein Fahrzeug stehen kann, und der Abstand je Fahrzeug darin. */
 const STORAGE = 35;
 const STORAGE_GAP = 1.5;
+/** Seitenabstand (Meter) beim Vorbeifahren an festen Körpern auf der Fahrbahn und das Tempo dabei (m/s). */
+const PASS_CLEAR = 1.0;
+const PASS_SPEED = 4.5;
 /** Wer an der Einmündung steht und weiter als so weit (Meter) davor, hält den Ring nicht auf. */
 const MERGE_NEAR = 3;
 /** Ein Fahrzeug im Gleisbereich wartet nur auf einen Einfädelnden, dessen Nase weniger weit (Meter) vor der Einmündung ist. */
@@ -696,8 +699,23 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
     hops: number;
     /** Wie weit (Meter, links negativ) das Fahrzeug ausscheren muss, um an einem festen Körper vor ihm vorbeizukommen; 0: nichts im Weg. */
     pass: number;
+    /** Ein fester Körper ist vor oder neben dem Fahrzeug nah genug, dass der Seitenabstand gehalten werden muss. */
+    hold: boolean;
+    /** ... und liegt weniger als 10 m vor der Front (oder daneben): langsam vorbei. */
+    near: boolean;
   }
-  const look: Look = { gap: 0, hard: 0, bike: false, reason: false, person: 0, curve: 0, hops: 99, pass: 0 };
+  const look: Look = {
+    gap: 0,
+    hard: 0,
+    bike: false,
+    reason: false,
+    person: 0,
+    curve: 0,
+    hops: 99,
+    pass: 0,
+    hold: false,
+    near: false,
+  };
 
   /** Alles, was vor `v` bremst: schreibt in `look`. */
   const lookAhead = (v: Vehicle, input: TrafficStepInput) => {
@@ -774,8 +792,12 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
     // 2. Körper vor der Front (auch quer stehende), kurze Reichweite.
     let hard = Number.POSITIVE_INFINITY;
     let solidAhead = Number.POSITIVE_INFINITY;
-    let pass = 0;
-    let passAt = Number.POSITIVE_INFINITY;
+    let needLeft = 0;
+    let needRight = 0;
+    let nearest = Number.POSITIVE_INFINITY;
+    let nearestSide = 0;
+    let hold = false;
+    let near = false;
     const data = bodies.data;
     const owner = bodies.owner;
     const hw = v.width / 2;
@@ -784,24 +806,40 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
       const rx = data[k * 3] - v.x;
       const ry = data[k * 3 + 1] - v.y;
       const a = rx * v.dx + ry * v.dy;
-      if (a <= 0 || a > half + 14 + data[k * 3 + 2]) continue;
-      const lateral = Math.abs(rx * v.dy - ry * v.dx);
       const r = data[k * 3 + 2];
+      const signed = rx * v.dy - ry * v.dx;
+      // Feste Körper (Auto des Spielers, abgestellte Räder): Seitenabstand halten, solange die Karosserie auch nur ein Stück
+      // daneben liegt (nicht nur davor, sonst schwenkt das Fahrzeug zurück, während es noch neben ihm ist).
+      if (bodies.solid[k] && a > -half - r - 0.5 && a < half + 18 + r) {
+        const need = hw + r + PASS_CLEAR - Math.abs(signed);
+        if (need > -0.3) {
+          hold = true;
+          if (a < half + 10 + r) near = true;
+          if (need > 0) {
+            if (signed >= 0) needLeft = Math.max(needLeft, need);
+            else needRight = Math.max(needRight, need);
+            if (Math.abs(signed) < nearest) {
+              nearest = Math.abs(signed);
+              nearestSide = signed >= 0 ? -1 : 1;
+            }
+          }
+        }
+      }
+      if (a <= 0 || a > half + 14 + r) continue;
+      const lateral = Math.abs(signed);
       if (lateral >= hw + r + 0.05) continue;
       // Gegenverkehr, der nur streift, zählt nicht; wer schon neben uns steht (a < half) auch nicht.
       const d = a - half - r;
       if (d < -r * 2) continue;
       if (d < hard) hard = d;
       if (bodies.solid[k] && d < solidAhead) solidAhead = d;
-      // Wie weit müsste man ausweichen, um mit Abstand daran vorbeizukommen (links negativ)?
-      if (bodies.solid[k] && d < passAt && d < 18) {
-        const signed = rx * v.dy - ry * v.dx;
-        const need = hw + r + 0.6 - Math.abs(signed);
-        if (need > 0) {
-          pass = signed >= 0 ? -need : need;
-          passAt = d;
-        }
-      }
+    }
+    // Wohin ausweichen: wer schon zur Seite gerückt ist, bleibt auf der Seite (links: negativ).
+    let pass = 0;
+    if (needLeft > 0 || needRight > 0) {
+      const side = Math.abs(v.shift) > 0.4 ? Math.sign(v.shift) : nearestSide;
+      pass = side < 0 ? -needLeft : needRight;
+      if (pass === 0) pass = side < 0 ? needRight : -needLeft;
     }
 
     // 3. Personen auf der Fahrbahn.
@@ -996,6 +1034,8 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
     look.bike = bike;
     look.person = person;
     look.pass = pass;
+    look.hold = hold;
+    look.near = near;
     look.curve = curve;
     const base = reason || lightHold || railHold || (person < 8 && person === gap);
     const lead = leader as Vehicle | null;
@@ -1057,6 +1097,7 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
       ? Math.min(lane.speed * 0.92, 11.5)
       : Math.min((spec as VehicleSpec).max, lane.speed * (spec as VehicleSpec).pace * v.temper);
     cruise = Math.min(cruise, look.curve);
+    if (look.near && look.hold) cruise = Math.min(cruise, PASS_SPEED);
     const comfort = run ? BUS_COMFORT : COMFORT;
     let want = Math.min(
       approachSpeed(cruise, look.gap, comfort, keepOf(v)),
@@ -1099,12 +1140,14 @@ export function createTraffic(net: LaneNet, key: string, options: TrafficOptions
     v.blocked = still && look.person < 5 ? v.blocked + dt : Math.max(0, v.blocked - dt);
     let shiftGoal = look.bike && look.gap < 14 ? -0.75 : 0;
     if (v.blocked > EVADE_AFTER && !edge && oncomingFree(v)) shiftGoal = -Math.min(EVADE_SHIFT, lane.evade);
-    // Ein fester Körper vor uns (abgestelltes Rad, Spielerauto): mit Abstand vorbeifahren, sobald es der Platz in der
-    // eigenen Spur erlaubt oder die Gegenspur frei ist; sonst davor warten.
-    if (look.pass !== 0 && !run) {
+    // Ein fester Körper vor oder neben uns (abgestelltes Rad, Spielerauto): mit Abstand vorbeifahren, wenn es der Platz in der
+    // eigenen Spur erlaubt oder die Gegenspur frei ist, und den Abstand halten, bis das Heck vorbei ist; sonst davor warten.
+    if (look.hold) {
       const slack = Math.max(0, lane.strip / 2 - v.width / 2 - 0.1);
-      const want = v.shift + look.pass;
-      if (Math.abs(want) <= slack + 0.3 || (want < 0 && oncomingFree(v) && -want <= lane.evade)) shiftGoal = want;
+      const goal = v.shift + look.pass;
+      const leftOk = look.pass >= 0 || goal >= 0 || -goal <= slack || (oncomingFree(v) && -goal <= lane.evade);
+      const rightOk = look.pass <= 0 || goal <= Math.max(v.shift, slack + 0.3);
+      if (leftOk && rightOk) shiftGoal = goal;
     }
     // Ein Bus rückt vor und nach der Haltestelle an den Bordstein (die Spur liegt mittig im Streifen, die Haltestelle am Rand).
     if (run && lane.road >= 0) {
