@@ -331,7 +331,7 @@ export function createDriving(env: DrivingEnv): Driving {
     playerCar.struck = 0;
     worstImpact = 0;
     view.show(spec.model, paint);
-    if (spec.twoWheeled) rider.show(spec.model as 'bike' | 'escooter');
+    if (spec.twoWheeled) rider.show(spec.model as 'bike' | 'escooter', instant);
     player.setDriving(true);
     player.yaw = 0;
     player.pitch = 0;
@@ -612,7 +612,7 @@ export function createDriving(env: DrivingEnv): Driving {
       car.tuning = chaseTuning(car.spec.length, car.spec.twoWheeled, mode);
       // Der Fahrer sitzt in der Haubenkamera im Bild des Fahrers selbst: Er ist dort nicht zu sehen.
       if (car.spec.twoWheeled) {
-        if (mode === 'hood') rider.hide();
+        if (mode === 'hood') rider.hide(true);
         else rider.show(car.spec.model as 'bike' | 'escooter');
       }
       // Weiche Kamerafahrt von der jetzigen zur neuen Ansicht.
@@ -624,6 +624,8 @@ export function createDriving(env: DrivingEnv): Driving {
     },
     update(dt, camera) {
       if (!car) {
+        // Der Fahrer steigt noch ab (kurze Bewegung), das Fahrzeug steht schon.
+        rider.tick(dt);
         // Aussteigen: Der Ego-Blick steht (von `player.update`), die Kamera fährt von der letzten Lage der Verfolgerkamera hin.
         if (transition?.dir === 'out') {
           target.pos.copy(camera.position);
@@ -694,6 +696,8 @@ export function createDriving(env: DrivingEnv): Driving {
 
       const s = c.sim.state;
       c.braking = (input.brake > 0 && s.u > 0.3) || (input.handbrake && !c.spec.twoWheeled);
+      // Im Stand neigt sich das Rad zum Standbein, auf dem der Fahrer steht (der Fahrer setzt den Fuß dort auf).
+      if (c.spec.twoWheeled) body.roll -= rider.standLean;
       view.place({
         x: pose.x,
         y: pose.y,
@@ -706,6 +710,7 @@ export function createDriving(env: DrivingEnv): Driving {
         twoWheeled: c.spec.twoWheeled,
         steer: body.steer,
         wheelSpin: body.wheelSpin,
+        crank: rider.crank,
       });
       if (c.spec.twoWheeled) {
         rider.place(
@@ -716,7 +721,11 @@ export function createDriving(env: DrivingEnv): Driving {
             lift: body.lift,
             roll: body.roll,
             pitch: body.pitch,
-            speed: Math.abs(s.u),
+            speed: s.u,
+            steer: body.steer,
+            spin: body.wheelSpin,
+            throttle: input.throttle,
+            brake: input.brake,
           },
           dt,
         );

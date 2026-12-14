@@ -1261,10 +1261,12 @@ def make_bike(detail: str) -> Built:
     near = detail == "near"
     asm = Asm(f"bike-{detail}")
     fork = Asm(f"bike-fork-{detail}")
+    crank = Asm(f"bike-crank-{detail}")
     r = 0.34
     rear, front = Vector((-0.53, 0, r)), Vector((0.53, 0, r))
     bb = Vector((-0.06, 0, 0.30))
-    seat = Vector((-0.2, 0, 0.8))
+    # Sattelhöhe passend zur Beinlänge der Figur (Hüfte ~0,94 m, Bein 0,77 m bis zum Knöchel): Sattel oben bei 0,85 m
+    seat = Vector((-0.2, 0, 0.72))
     head_top = Vector((0.4, 0, 0.86))
     head_low = Vector((0.45, 0, 0.64))
     fr = 0.0235 if near else 0.03
@@ -1279,8 +1281,8 @@ def make_bike(detail: str) -> Built:
     fork.add(tube(head_low + Vector((0, -0.03, 0)), head_low + Vector((0, 0.03, 0)), fr * 0.65, fr * 0.65, sides), "metal", 0xA6AAB0)
     fork.add(tube(head_low, head_top, 0.017, 0.017, 6), "metal", 0xB0B4BA)
     # Sattel, Stütze
-    asm.add(tube(seat, (-0.2, 0, 0.88), 0.014, 0.014, 6), "metal", 0xB0B4BA)
-    asm.add(rbox((-0.22, 0, 0.905), (0.27, 0.13, 0.045), 0.02, 2 if near else 1), "plastic", 0x2A2420)
+    asm.add(tube(seat, (-0.2, 0, 0.80), 0.014, 0.014, 6), "metal", 0xB0B4BA)
+    asm.add(rbox((-0.22, 0, 0.825), (0.27, 0.13, 0.045), 0.02, 2 if near else 1), "plastic", 0x2A2420)
     # Lenker (an der Gabel)
     fork.add(tube((0.4, 0, 0.86), (0.36, 0, 0.98), 0.014, 0.014, 6), "metal", 0xB0B4BA)
     bar = polyline_tube([(0.31, -0.29, 0.965), (0.345, -0.22, 0.99), (0.36, 0, 0.995), (0.345, 0.22, 0.99), (0.31, 0.29, 0.965)], 0.0105, 6 if near else 4)
@@ -1293,9 +1295,11 @@ def make_bike(detail: str) -> Built:
     # Kurbel, Pedale, Kettenblatt, Kette
     asm.add(tube((bb.x, -0.08, bb.z), (bb.x, 0.08, bb.z), 0.015, 0.015, 8), "metal", 0x8A8E94)
     if near:
-        for sy, dz in ((1, 0.17), (-1, -0.17)):
-            asm.add(tube((bb.x, sy * 0.085, bb.z), (bb.x, sy * 0.085, bb.z + dz), 0.011, 0.011, 6), "metal", 0x8A8E94)
-            asm.add(rbox((bb.x, sy * 0.13, bb.z + dz), (0.1, 0.07, 0.02), 0.005), "plastic", 0x151618)
+        # Kurbeln mit Pedalen: eigener Teil um die Tretlagerachse (Ursprung des Teils = Tretlager), Ruhelage waagerecht
+        # (rechts vorn, links hinten); der Browser dreht sie mit der Fahrt.
+        for sy, dx in ((1, -0.17), (-1, 0.17)):
+            crank.add(tube((0, sy * 0.085, 0), (dx, sy * 0.085, 0), 0.011, 0.011, 6), "metal", 0x8A8E94)
+            crank.add(rbox((dx, sy * 0.13, 0), (0.1, 0.07, 0.02), 0.005), "plastic", 0x151618)
         ring_ = lathe([(0.075, 0.07), (0.075, 0.075), (0.02, 0.075)], 14)
         xf_verts(ring_, Matrix.Translation((bb.x, 0, bb.z)))
         asm.add(ring_, "metal", 0x9A9EA4)
@@ -1314,6 +1318,8 @@ def make_bike(detail: str) -> Built:
             wasm.add(mesh, kind, color)
         out.wheels.append(dict(spec=dict(id=wid, x=ctr.x, y=0.0, z=ctr.z, r=r, steer=(wid == "front"), side="c"), asm=wasm))
     out.fork = fork
+    out.crank = crank
+    out.crank_at = bb
     out.extra["steer"] = dict(pivot=[head_low.x, head_low.z, 0.0], axis=[head_top.x - head_low.x, head_top.z - head_low.z, 0.0])
     return out
 
@@ -1472,12 +1478,14 @@ def build_entry(name: str, index: int = 0, log=print) -> dict:
         separate = detail == "near"
         prepared_body = Prepared(built.body, Vector((0, 0, 0)))
         prepared_fork = Prepared(built.fork, Vector((0, 0, 0))) if getattr(built, "fork", None) else None
+        crank_asm = getattr(built, "crank", None)
+        prepared_crank = Prepared(crank_asm, Vector(built.crank_at)) if crank_asm is not None and crank_asm.slots else None
         wheel_prep = []
         for w in built.wheels:
             spec = w["spec"]
             center = Vector((spec["x"], spec["y"], spec["z"]))
             wheel_prep.append(Prepared(w["asm"], center))
-        everything = [prepared_body] + ([prepared_fork] if prepared_fork else []) + wheel_prep
+        everything = [prepared_body] + ([prepared_fork] if prepared_fork else []) + ([prepared_crank] if prepared_crank else []) + wheel_prep
         rays = 10 if detail == "near" else 6
         body_parts, body_tris = export_prepared(everything, rays, prepared_body)
         total_tris = body_tris
@@ -1486,6 +1494,11 @@ def build_entry(name: str, index: int = 0, log=print) -> dict:
             total_tris += ft
         else:
             fork_parts = []
+        if prepared_crank:
+            crank_parts, ct = export_prepared(everything, rays, prepared_crank)
+            total_tris += ct
+        else:
+            crank_parts = []
         wheel_parts = []
         for pr in wheel_prep:
             parts, wt = export_prepared(everything, rays, pr)
@@ -1500,6 +1513,9 @@ def build_entry(name: str, index: int = 0, log=print) -> dict:
                 entry["wheelParts"]["near"][key] = parts
             if fork_parts:
                 entry["forkParts"] = {"near": fork_parts}
+            if crank_parts:
+                entry["crankParts"] = {"near": crank_parts}
+                entry["crank"] = dict(x=built.crank_at.x, y=built.crank_at.z, z=0.0, length=0.17)
         else:
             # Ferne Stufe: Räder (und Gabel) fest im Körper, Lage in Szenenkoordinaten
             merged = _merge_far(built, body_parts, fork_parts, wheel_prep, wheel_parts)
@@ -1522,6 +1538,8 @@ def build_entry(name: str, index: int = 0, log=print) -> dict:
             w["asm"].free()
         if getattr(built, "fork", None):
             built.fork.free()
+        if getattr(built, "crank", None):
+            built.crank.free()
         for pr in everything:
             bpy.data.meshes.remove(pr.mesh)
     entry["triangles"] = stats
@@ -1587,6 +1605,8 @@ def _blender_copy(built: Built, location) -> None:
         to_blender_object(w["asm"], (location[0] + spec["x"], location[1] + spec["y"], location[2] + spec["z"]))
     if getattr(built, "fork", None):
         to_blender_object(built.fork, location)
+    if getattr(built, "crank", None) and built.crank.slots:
+        to_blender_object(built.crank, (location[0] + built.crank_at.x, location[1] + built.crank_at.y, location[2] + built.crank_at.z))
 
 
 # ------------------------------------------------------------------------------------------------ Prüfungen

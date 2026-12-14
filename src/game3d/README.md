@@ -406,8 +406,45 @@ Dreiecke (gleich wie zu Fuß).
 - Bus und Bahn sind Hindernisse, schieben aber nichts; der Verkehr weicht dem Spielerauto nur durch Bremsen aus (kein
   Hupen, kein Ausscheren, keine Unfälle zwischen Verkehrsfahrzeugen).
 - Kein Ton (Motor, Reifen, Aufprall), keine Folgen im Spiel (Polizei, Schaden am Auto, Tankfüllung).
-- Autos sind vom Typ Klein, Kombi, Limousine, SUV, Van oder Taxi; Räder und Roller fährt der Spieler nicht.
+- Autos sind vom Typ Klein, Kombi, Limousine, SUV, Van oder Taxi; Rad und Roller fährt der Spieler auch (siehe unten).
 - Die Fahrphysik ist nur im Stand der Rechnung geprüft (Tests), nicht mit Lenkrad oder Controller.
+
+### Fahrer auf Rad und E-Roller
+
+Die Haltung kommt aus den **Kontaktpunkten des Fahrzeugs** (`people/ridePose.ts`, reine Mathematik, `ridePose.test.ts`):
+Sattel, Griffe (drehen mit dem Lenker um die Lenkachse `vehicleSteer`), Tretlager mit Kurbel und Pedal bzw. Oberkante des
+Brettes. `RIDE_SPECS` hält sie als Daten für `bike` und `escooter` (aus `tools/road_vehicles.py`; ein Test vergleicht
+Lenkachse und Tretlager mit dem Modell). `solveRide(spec, dims, input)` rechnet daraus die Drehung jedes Knochens (`BodyPose`
+der Figur, `dims` von `figure.fight.dims()`): Das Becken sitzt auf dem Sattel; der Oberkörper neigt sich (Becken und Wirbelsäule
+teilen die Neigung) so weit, dass die Arme leicht gebeugt an den Griffen ankommen (Suche, `ARM_REACH`); Arme und Beine mit
+Zwei-Knochen-IK, Knie vorn und etwas außen, Ellbogen außen unten; die Füße stehen mit dem Ballen auf Pedal oder Brett. Auf dem
+Roller stehen die Füße hintereinander (vorn längs, hinten quer), das Becken ist gedreht, die Schultern drehen zum Lenker
+zurück, die Hüfte hängt mit gebeugten Knien über dem Brett. Test: Hände und Knöchel höchstens 2 cm von den Zielen, über den
+ganzen Kurbelumlauf, mit Lenkeinschlag, Gas und Bremse; keine überstreckten Knie und Ellbogen.
+
+`people/rideAnimator.ts` bewegt die Haltung (`createRideAnimator(figure, kind)`, ein Aufruf `update(frame)` je Bild, setzt die
+Haltung als Überschreibung `figure.fight.setPose`): Kurbelwinkel aus der Raddrehung (Übersetzung `GEAR_RATIO`; im Leerlauf
+gleiten die Pedale in die Waagerechte, im Stand steht das linke vorn), auf dem Roller stößt sich der hintere Fuß bis
+`KICK_SPEED` ab (Phase `KICK_RATE`, hebt ab, schiebt auf dem Boden, kommt zurück), im Stand geht der rechte Fuß auf den Boden und
+das Rad neigt sich dazu (`STAND_TILT`, der Spieler neigt das Fahrzeug über `standLean`), Oberkörper nach vorn beim Beschleunigen
+und zurück beim Bremsen, Lehnen in die Kurve (Fahrer 35 % mehr als das Fahrzeug), Kopf schaut in die Kurve, Wiegen im Takt der
+Pedale, Federung über Stöße (`bob`), Aufsteigen und Absteigen in 0,5 s (`mount`, Versatz `offset` neben dem Fahrzeug mit
+Hüpfer, die Figur geht von der Gehhaltung in die Fahrhaltung über). `placeRider` stellt die Figur wie das Fahrzeug (Kurs,
+Nicken, Lehnen) mit einer Vierteldrehung. Der Spieler: `drive/riderView.ts`; die Fahrer im Verkehr: `life/trafficView.ts`
+(gleicher Animator; Räder im Verkehr treten nicht, ihre Kurbeln sind fest im Modell, und sie setzen im Stand keinen Fuß ab).
+
+**Kurbeln:** Beim Fahrrad sind Kurbeln und Pedale ein eigener Teil des Modells (`crankParts`, Ursprung = Tretlager `crank`,
+Ruhelage waagerecht, rechts vorn); `vehicleGeometry` enthält sie in Ruhelage, `vehicleGeometryWithoutCranks` und
+`vehicleBodyGeometry` lassen sie weg, `vehicleCrankGeometry` liefert sie zum Drehen (`CarView` zeichnet sie als eigene Instanz,
+`CarPlacement.crank`). Wer Rad und Roller aus Körper, Rädern und Gabel zusammensetzt, muss die Kurbel selbst anhängen. Der
+Sattel des Rades sitzt auf 0,85 m (vorher 0,93 m: Die Beine der Figur reichten nicht zu den Pedalen).
+
+**Boden unter den Rädern** (`drive/contact.ts`): eine Funktion für alle Fahrzeuge des Spielers, `wheelBottom(ground, x, y,
+heading, radius)`: die Unterkante eines Rades (Bogen des Radius) über dem Boden an einer Stufe wie dem Bordstein; das Rad
+stützt sich schon vor der Kante darauf ab, die Achse steigt auf dem Bogen. `advanceCar` tastet damit vorn und hinten ab.
+Zweiräder haben eine **starre** Aufhängung (`SuspensionSpec.rigid`): Höhe und Nicken folgen den beiden Radunterkanten ohne Feder,
+nur das Lehnen federt. Vorher sank das Vorderrad des Rollers am Bordstein ins Pflaster (Feder hinkte, Punktabtastung). Test:
+`drive/contact.test.ts` (beide Unterkanten ±1 cm über die Stufe).
 
 ## Bahn und Bus
 

@@ -17,6 +17,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { createRideAnimator, placeRider, type RideAnimator, type RideKind } from '../people/rideAnimator';
 import type { Figure } from '../people/types';
 import {
   createVehicleMaterial,
@@ -30,7 +31,7 @@ import {
   vehicleGeometry,
   vehicleMeshChanged,
 } from '../world/vehicles';
-import type { Cast, FigureClock } from './cast';
+import { type Cast, type FigureClock, LOD_FAR } from './cast';
 import { blend, type Chassis, createChassis, followRear, lerpStep, type Tilt, updateTilt } from './chassis';
 import { modelYaw } from './geom';
 import { softSpot } from './glow';
@@ -213,6 +214,9 @@ export function createTrafficView(
   }
 
   const riders = new Map<number, Figure>();
+  // Haltung der Fahrer: dieselbe Rechnung wie beim Spieler (people/ridePose.ts); Fahrräder im Verkehr treten nicht, sie rollen
+  // mit waagerechten Pedalen (die Kurbeln sind fest im Modell), und halten ohne Fuß am Boden.
+  const animators = new Map<number, RideAnimator>();
   const matrix = new Matrix4();
   const quat = new Quaternion();
   const pos = new Vector3();
@@ -342,16 +346,36 @@ export function createTrafficView(
             rider = cast.take('rider', ['casual', 'sporty', 'night']) ?? undefined;
             if (rider) {
               riders.set(v.id, rider);
-              rider.object.rotation.order = 'YXZ';
             }
           }
           if (rider) {
-            const bike = kind === 'bike';
-            const back = bike ? -0.12 : -0.05;
-            rider.object.position.set(bx + ch.hx * back, ch.lift + (bike ? 0.3 : 0.17), -(by + ch.hy * back));
-            rider.object.rotation.set(bike ? 0.28 : 0.06, Math.atan2(ch.hx, -ch.hy), -ch.roll);
-            const distance = rider.object.position.distanceTo(camera.position);
-            const shown = clock.tick(rider, dt, bike && pose.speed > 0.5 ? 0.95 : 0, distance);
+            let anim = animators.get(v.id);
+            if (!anim) {
+              anim = createRideAnimator(rider, kind as RideKind, { stand: kind !== 'bike' });
+              animators.set(v.id, anim);
+            }
+            const distance = Math.hypot(bx - camera.position.x, -by - camera.position.z);
+            // Weit weg und im Verteilertakt nur die Lage; die Haltung rechnet, wenn die Figur gezeichnet wird (nah genug).
+            if (distance < LOD_FAR) {
+              anim.update({
+                dt,
+                speed: pose.speed,
+                roll: ch.roll,
+                steer: Math.atan(v.kappa * (kind === 'bike' ? 1.06 : 0.91)),
+                throttle: pose.speed > 0.8 ? 1 : 0,
+                brake: v.braking ? 1 : 0,
+                lift: ch.lift,
+              });
+            }
+            placeRider(
+              rider.object,
+              { x: bx, y: ch.lift + (rest.get(kind) ?? 0), z: -by },
+              ch.yaw,
+              ch.roll,
+              ch.pitch,
+              anim.offset,
+            );
+            const shown = clock.tick(rider, dt, 0, distance);
             rider.object.visible = shown;
           }
         }
@@ -359,7 +383,8 @@ export function createTrafficView(
       for (const [id, pose] of poses) if (pose.seen !== frameNo) poses.delete(id);
       for (const [id, rider] of riders) {
         if (!alive.has(id)) {
-          rider.object.rotation.order = 'XYZ';
+          animators.get(id)?.release();
+          animators.delete(id);
           cast.release(rider);
           riders.delete(id);
         }
@@ -388,6 +413,8 @@ export function createTrafficView(
       }
     },
     dispose() {
+      for (const anim of animators.values()) anim.release();
+      animators.clear();
       for (const rider of riders.values()) cast.release(rider);
       riders.clear();
       for (const m of meshes.values()) group.remove(m.near, m.far);

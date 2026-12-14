@@ -19,7 +19,9 @@ import {
   setVehicleBrake,
   setVehiclePaint,
   type VehicleMesh,
-  vehicleGeometry,
+  vehicleCrank,
+  vehicleCrankGeometry,
+  vehicleGeometryWithoutCranks,
   vehicleMeshChanged,
 } from '../world/vehicles';
 import type { CarSpec } from './model';
@@ -45,6 +47,8 @@ export interface CarPlacement {
   /** Lenkwinkel und Drehwinkel der Räder (nur wirksam, wenn der Lader eigene Räder liefert: `setWheels`). */
   steer?: number;
   wheelSpin?: number;
+  /** Fahrrad: Winkel der rechten Kurbel (0 = waagerecht vorn, wächst gegen den Uhrzeigersinn von rechts gesehen). */
+  crank?: number;
 }
 
 export interface CarView {
@@ -73,7 +77,8 @@ export function createCarView(): CarView {
   const material = createVehicleMaterial();
   const meshes = new Map<string, VehicleMesh>();
   for (const model of DRIVABLE_MODELS) {
-    const mesh = createVehicleMesh(vehicleGeometry(model, 'near'), material, 1);
+    // Die Kurbeln des Fahrrads zeichnet `crankMesh` (sie drehen mit der Fahrt), darum hier ohne die festen.
+    const mesh = createVehicleMesh(vehicleGeometryWithoutCranks(model), material, 1);
     mesh.count = 0;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -103,7 +108,24 @@ export function createCarView(): CarView {
   beam.visible = false;
   group.add(beam);
 
+  // Kurbeln mit Pedalen um das Tretlager (nur Fahrrad).
+  const crankGeometry = vehicleCrankGeometry('bike');
+  const crankHub = vehicleCrank('bike');
+  const crankMesh = crankGeometry ? createVehicleMesh(crankGeometry, material, 1) : null;
+  if (crankMesh) {
+    crankMesh.count = 0;
+    crankMesh.castShadow = true;
+    crankMesh.frustumCulled = false;
+    crankMesh.visible = false;
+    group.add(crankMesh);
+  }
+  const crankMatrix = new Matrix4();
+  const crankTurn = new Quaternion();
+  const crankAxis = new Vector3(0, 0, 1);
+  const crankAt = new Vector3();
+
   let active: VehicleMesh | null = null;
+  let activeModel = '';
   let night = 0;
   let wheelSpec: CarSpec | null = null;
   let wheelHandles: readonly WheelHandle[] | null = null;
@@ -112,6 +134,11 @@ export function createCarView(): CarView {
     group,
     show(model, paint) {
       active = meshes.get(model) ?? (meshes.get('klein') as VehicleMesh);
+      activeModel = meshes.has(model) ? model : 'klein';
+      if (crankMesh) {
+        crankMesh.visible = activeModel === 'bike';
+        crankMesh.count = activeModel === 'bike' ? 1 : 0;
+      }
       for (const mesh of meshes.values()) {
         mesh.visible = mesh === active;
         mesh.count = mesh === active ? 1 : 0;
@@ -121,6 +148,11 @@ export function createCarView(): CarView {
     },
     hide() {
       active = null;
+      activeModel = '';
+      if (crankMesh) {
+        crankMesh.visible = false;
+        crankMesh.count = 0;
+      }
       for (const mesh of meshes.values()) {
         mesh.visible = false;
         mesh.count = 0;
@@ -141,6 +173,12 @@ export function createCarView(): CarView {
       active.setMatrixAt(0, matrix);
       setVehicleBrake(active, 0, p.braking ? 1 : 0);
       vehicleMeshChanged(active);
+      if (crankMesh && crankHub && activeModel === 'bike') {
+        crankTurn.setFromAxisAngle(crankAxis, p.crank ?? 0);
+        crankMatrix.compose(crankAt.set(crankHub.x, crankHub.y, crankHub.z), crankTurn, unit).premultiply(matrix);
+        crankMesh.setMatrixAt(0, crankMatrix);
+        vehicleMeshChanged(crankMesh);
+      }
       if (wheelSpec && wheelHandles) applyWheels(wheelSpec, wheelHandles, p.steer ?? 0, p.wheelSpin ?? 0);
       // Scheinwerferkegel flach auf der Straße vor dem Auto.
       euler.set(0, p.heading, 0, 'YZX');
@@ -159,6 +197,7 @@ export function createCarView(): CarView {
     },
     dispose() {
       for (const mesh of meshes.values()) mesh.geometry.dispose();
+      crankMesh?.geometry.dispose();
       beamGeometry.dispose();
       beamMaterial.dispose();
       (beamMaterial.map as { dispose(): void } | null)?.dispose();
