@@ -35,7 +35,9 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { keyedRandom } from '../../core';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import { makeCanvas } from '../textures/canvas';
+import { createLightPicker } from './lightPicker';
 import type { LightSource } from './props';
 
 export type MoodId = 'night' | 'dusk' | 'day';
@@ -60,6 +62,12 @@ export interface Mood {
   damp: number;
 }
 
+/** Bloom einer Stimmung aus den Stellschrauben in `engine/lightStyle.ts`. */
+function bloomOf(id: MoodId): Mood['bloom'] {
+  const b = LIGHT_STYLE.bloom;
+  return { strength: b.strength[id], radius: b.radius[id], threshold: b.threshold[id] };
+}
+
 export const MOODS: Record<MoodId, Mood> = {
   night: {
     label: 'Nacht',
@@ -70,7 +78,7 @@ export const MOODS: Record<MoodId, Mood> = {
     exposure: 1.1,
     night: 1,
     stars: 1,
-    bloom: { strength: 0.3, radius: 0.5, threshold: 0.9 },
+    bloom: bloomOf('night'),
     env: 0.9,
     lamp: 52,
     damp: 0.45,
@@ -84,7 +92,7 @@ export const MOODS: Record<MoodId, Mood> = {
     exposure: 1.05,
     night: 0.85,
     stars: 0.3,
-    bloom: { strength: 0.26, radius: 0.5, threshold: 0.92 },
+    bloom: bloomOf('dusk'),
     env: 0.8,
     lamp: 36,
     damp: 0.25,
@@ -98,7 +106,7 @@ export const MOODS: Record<MoodId, Mood> = {
     exposure: 0.95,
     night: 0,
     stars: 0,
-    bloom: { strength: 0.08, radius: 0.4, threshold: 0.97 },
+    bloom: bloomOf('day'),
     env: 0.55,
     lamp: 0,
     damp: 0,
@@ -110,6 +118,7 @@ const RAIN_DROPS = 2400;
 const RAIN_BOX = 30;
 const RAIN_HEIGHT = 16;
 const SHADOW_REACH = 75;
+const UP = new Vector3(0, 1, 0);
 
 export interface Atmosphere {
   group: Group;
@@ -273,7 +282,7 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
   group.add(hemi);
   const sun = new DirectionalLight(0xffffff, 1);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(LIGHT_STYLE.shadow.mapSize, LIGHT_STYLE.shadow.mapSize);
   sun.shadow.camera.left = -SHADOW_REACH;
   sun.shadow.camera.right = SHADOW_REACH;
   sun.shadow.camera.top = SHADOW_REACH;
@@ -296,8 +305,11 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
     real.push(light);
   }
   let sources: readonly LightSource[] = [];
-  let order: { source: LightSource; d: number }[] = [];
-  let sinceSort = 1;
+  const picker = createLightPicker({ slots: REAL_LIGHTS, ...LIGHT_STYLE.lights });
+  const lightBasisRight = new Vector3();
+  const lightBasisUp = new Vector3();
+  const lightForward = new Vector3();
+  const snapTarget = new Vector3();
 
   // -------------------------------------------------------------------------------------------- Regen
   const rainRng = keyedRandom('sky:rain');
@@ -388,11 +400,10 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
       envTarget = pmrem.fromScene(envScene, 0, 0.1, 100);
       scene.environment = envTarget.texture;
       scene.environmentIntensity = current.env;
-      sinceSort = 1;
     },
     setSources(next) {
       sources = next;
-      sinceSort = 1;
+      picker.setSources(next);
     },
     update(dt, camera) {
       const eye = camera.position;
@@ -403,35 +414,39 @@ export function createAtmosphere(scene: Scene, renderer: WebGLRenderer): Atmosph
       disc.position.copy(eye).addScaledVector(sunDir, camera.far * 0.8);
       disc.scale.setScalar(camera.far * 0.8 * 0.075);
 
-      // Schatten: Die Lichtkamera folgt der Kamera in groben Schritten (sonst flimmern die Kanten).
-      const step = 4;
-      sun.target.position.set(Math.round(eye.x / step) * step, 0, Math.round(eye.z / step) * step);
+      // Schatten: Die Lichtkamera folgt der Kamera und rastet im Raum der Lichtkamera auf ganze Texel ein. So wandern die
+      // Texel der Schattenkarte nie unter den Kanten durch (das war das Flimmern der Schattenränder beim Gehen).
+      lightForward.copy(sunDir).negate();
+      lightBasisRight.crossVectors(lightForward, UP).normalize();
+      lightBasisUp.crossVectors(lightBasisRight, lightForward).normalize();
+      const texelSize = ((SHADOW_REACH * 2) / LIGHT_STYLE.shadow.mapSize) * LIGHT_STYLE.shadow.snapTexels;
+      const along = Math.round((eye.x * lightBasisRight.x + eye.z * lightBasisRight.z) / texelSize) * texelSize;
+      const across = Math.round((eye.x * lightBasisUp.x + eye.z * lightBasisUp.z) / texelSize) * texelSize;
+      // Fußpunkt auf dem Boden (y = 0), dessen Anteile in der Lichtebene genau `along` und `across` sind.
+      snapTarget
+        .set(eye.x, 0, eye.z)
+        .addScaledVector(lightBasisRight, along - (eye.x * lightBasisRight.x + eye.z * lightBasisRight.z))
+        .addScaledVector(lightBasisUp, across - (eye.x * lightBasisUp.x + eye.z * lightBasisUp.z));
+      sun.target.position.copy(snapTarget);
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 200);
       sun.target.updateMatrixWorld();
 
-      // Echte Lichter an die nächsten Quellen hängen.
-      sinceSort += dt;
-      if (sinceSort > 0.2) {
-        sinceSort = 0;
-        order = sources
-          .map((source) => ({ source, d: Math.hypot(source.x - eye.x, source.z - eye.z) }))
-          .sort((a, b) => a.d - b.d)
-          .slice(0, REAL_LIGHTS + 1);
-      }
-      // Die letzte der Reihe blendet aus, bevor eine andere ihren Platz nimmt: kein Springen.
-      const edge = order.length > REAL_LIGHTS ? order[REAL_LIGHTS].d : 90;
+      // Echte Lichter: gewählte Quellen mit weichem Ein- und Ausblenden (siehe lightPicker.ts).
+      picker.update(dt, eye.x, eye.z);
       for (let i = 0; i < REAL_LIGHTS; i++) {
         const light = real[i];
-        const entry = order[i];
-        if (!entry || lampStrength <= 0) {
+        const slot = picker.slots[i];
+        const source = slot.source >= 0 ? sources[slot.source] : undefined;
+        if (!source || lampStrength <= 0 || slot.weight <= 0) {
           light.intensity = 0;
           continue;
         }
-        const fade = Math.min(1, Math.max(0, (edge - entry.d) / Math.max(4, edge * 0.3)));
-        light.position.set(entry.source.x, entry.source.y, entry.source.z);
-        light.color.set(entry.source.color);
-        light.distance = entry.source.distance;
-        light.intensity = entry.source.intensity * lampStrength * fade;
+        // Weiche Kurve statt linear: Der Anfang und das Ende des Blendens sind sanft.
+        const w = slot.weight * slot.weight * (3 - 2 * slot.weight);
+        light.position.set(source.x, source.y, source.z);
+        light.color.set(source.color);
+        light.distance = source.distance;
+        light.intensity = source.intensity * lampStrength * w;
       }
 
       rainLines.visible = atmosphere.rain && !atmosphere.indoor;

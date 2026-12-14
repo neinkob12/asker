@@ -146,6 +146,8 @@ export interface Fights {
   apply(camera: Object3D): void;
   /** Der Spieler deckt sich (rechte Maustaste): Schläge der Gegner werden abgefangen. */
   setBlocking(on: boolean): void;
+  /** Der Spieler liegt am Boden: Angreifer lassen ab (kein Nachtreten) und gehen weiter, es kommen keine Schläge mehr. */
+  setPlayerDown(on: boolean): void;
   /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
   takePlayerHits(): PlayerHit[];
   /** Alle Figuren, die man schlagen kann (Ort in Daten-Koordinaten und Phase der Reaktion); zum Ausprobieren und Prüfen. */
@@ -266,6 +268,7 @@ export function createFights(env: {
   const look = new Vector3();
   const playerHits: PlayerHit[] = [];
   let blocking = false;
+  let playerDown = false;
   let playerAt: PlayerRef = { x: 0, y: 0, yaw: 0 };
 
   const release = (entry: Entry) => {
@@ -474,6 +477,7 @@ export function createFights(env: {
 
   /** Der Spieler wird angegriffen: trifft der Schlag, wird er geblockt oder verfehlt er? */
   const landAttack = (entry: Entry, kind: AttackKind) => {
+    if (playerDown) return;
     const c = centerOf(entry, entry.figure, entry.baseX, entry.baseY);
     const dx = playerAt.x - c.x;
     const dy = playerAt.y - c.y;
@@ -668,6 +672,9 @@ export function createFights(env: {
     setBlocking(on) {
       blocking = on;
     },
+    setPlayerDown(on) {
+      playerDown = on;
+    },
     takePlayerHits() {
       return playerHits.splice(0, playerHits.length);
     },
@@ -817,7 +824,8 @@ export function createFights(env: {
         const selfAttacking = isAttacking(entry.state) ? 1 : 0;
         const frame = stepReaction(entry.state, dt, {
           settled: entry.fall ? entry.fall.settled : true,
-          playerDist: dist,
+          // Wer am Boden liegt, ist für die Angreifer weit weg: Sie lassen ab und gehen ihrer Wege.
+          playerDist: playerDown ? 99 : dist,
           playerAngle: angleToPlayer,
           attackers: attacking - selfAttacking,
         });

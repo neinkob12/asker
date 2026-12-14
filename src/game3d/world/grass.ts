@@ -374,12 +374,15 @@ export function buildGrass(ctx: PropContext): GrassResult {
           if (density < 1 && rng() > density) continue;
           if (!inside(x, y)) continue;
           if (rng() > lawnVitality(x, -y) * 1.05) continue;
-          into.add(x, -y, size * tall(x, -y), tone, angle, rank);
+          // Horste: in Flecken dichter und höher, dazwischen lichter und kürzer (nicht gleichmäßig wie ein Raster).
+          const clump = lawnValue(x * 0.9 + 5, -y * 0.9 + 9);
+          if (clump < 0.34 && rng() < 0.55) continue;
+          into.add(x, -y, size * tall(x, -y) * (0.78 + 0.5 * clump), tone, angle, rank);
         }
       }
     };
-    scatter(NEAR_CELL, near, 0.75, 1.35);
-    scatter(FAR_CELL, far, 0.8, 1.4);
+    scatter(NEAR_CELL, near, 0.5, 0.95);
+    scatter(FAR_CELL, far, 0.6, 1.05);
     // Blumen: Gänseblümchen, Löwenzahn und Klee, in Flecken (dort, wo das Rauschen hoch steht).
     const flowerCell = Math.sqrt(1 / FLOWER_DENSITY);
     for (let gx = Math.floor(box.x0 / flowerCell); gx <= Math.ceil(box.x1 / flowerCell); gx++) {

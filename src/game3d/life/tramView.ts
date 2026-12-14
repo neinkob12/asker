@@ -31,6 +31,7 @@ import {
 } from 'three';
 import type { DynamicColliders } from '../engine/colliders';
 import type { SegmentGrid } from '../world/geo';
+import { LAYERS } from '../world/layers';
 import { type GroundField, rectPts } from '../world/raised';
 import type { KiezData } from '../world/types';
 import {
@@ -106,8 +107,8 @@ const DOOR_PLUG = 0.1;
 const DOOR_SLIDE = 0.62;
 const DOOR_HALF = 0.325;
 const DOOR_WALL = 1.3;
-/** Höhe der Schienenoberkante über dem Boden (Meter, `LAYERS.rail`). */
-const RAIL_TOP = 0.014;
+/** Höhe der Schienenoberkante über dem Boden (Meter, `LAYERS.rail`): Der Gleiskörper ist überall eben (world/trackbed.ts). */
+const RAIL_TOP = LAYERS.rail.h;
 const LEAVES_PER_TRAIN = 32;
 
 /** Was die Darstellung je Zug zusätzlich hält: Anzeigetafeln vorn und hinten. */

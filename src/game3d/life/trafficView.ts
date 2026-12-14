@@ -22,6 +22,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import { createRideAnimator, placeRider, type RideAnimator, type RideKind } from '../people/rideAnimator';
 import type { Figure } from '../people/types';
 import {
@@ -114,6 +115,9 @@ interface Pose {
   speed: number;
   accel: number;
   seen: number;
+  /** Weich geführtes Bremslicht (0..1) und bis wann es mindestens an bleibt (Spielsekunden). */
+  brake: number;
+  brakeUntil: number;
 }
 
 const TILT: Readonly<Record<VehicleKind, Tilt>> = {
@@ -280,7 +284,7 @@ export function createTrafficView(
     setNight(value) {
       night = value;
       material.setNight(value);
-      beamMaterial.opacity = 0.32 * night;
+      beamMaterial.opacity = LIGHT_STYLE.vehicle.beamOpacity * night;
     },
     update(dt, vehicles, time, camera, frame) {
       const counts = new Map<VehicleKind, [number, number, number]>(VEHICLE_KINDS.map((k) => [k, [0, 0, 0]]));
@@ -307,6 +311,8 @@ export function createTrafficView(
             speed: v.speed,
             accel: 0,
             seen: frameNo,
+            brake: 0,
+            brakeUntil: -1,
           };
           poses.set(v.id, pose);
         }
@@ -408,7 +414,13 @@ export function createTrafficView(
         const paints = PAINTS[kind];
         setVehiclePaint(mesh, index, paints[v.paint % paints.length]);
         // Bremslichter: beim Bremsen heller (die Rücklichter fallen dann auf).
-        setVehicleBrake(mesh, index, v.braking ? 1 : 0);
+        // (Die Simulation schaltet `braking` bei jeder kleinen Verzögerung um: Das Licht hält mindestens `brakeHold` Sekunden
+        // und blendet weich ein und aus, sonst flackert es bei jedem Anrollen im Stau.)
+        if (v.braking) pose.brakeUntil = time + LIGHT_STYLE.vehicle.brakeHold;
+        const brakeTarget = time < pose.brakeUntil ? 1 : 0;
+        const brakeTime = brakeTarget > pose.brake ? LIGHT_STYLE.vehicle.brakeAttack : LIGHT_STYLE.vehicle.brakeRelease;
+        pose.brake += (brakeTarget - pose.brake) * Math.min(1, dt / brakeTime);
+        setVehicleBrake(mesh, index, pose.brake);
         if (!spec.edge && night > 0.05 && beamCount < 60) {
           const reach = spec.length / 2 + 4.8;
           euler.set(0, ch.yaw, 0, 'YZX');

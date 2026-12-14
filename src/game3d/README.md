@@ -88,9 +88,38 @@ in der Szene ist X = x, Y nach oben, Z = −y.
    `world/landmark.ts` (Severinstorburg von Hand). Was wo steht, würfeln Schlüssel; `placement.ts` hält fest, wo schon
    etwas steht, und baut jedes Möbel einmal als Vorlage, die dann nur kopiert und je Material und Kachel verschmolzen wird.
 5. **Stimmung.** `world/atmosphere.ts`: Nacht, Dämmerung, Tag mit weichem Himmel und Lichtglocke, Sternen, Mond, Nebel,
-   Hemisphärenlicht, Mond oder Sonne mit weichen Schatten, zwölf echte Lichter, die alle 0,2 Sekunden den nächsten
+   Hemisphärenlicht, Mond oder Sonne mit weichen Schatten, zwölf echte Lichter (weich ein- und ausgeblendet, siehe „Ruhiges Licht“), die den nächsten
    Quellen zugeteilt werden, Regen und nasser Boden mit Pfützen und Spiegelung. Nachbearbeitung (`engine/stage.ts`):
    Bloom, Tonemapping, Farbkorrektur mit leichter Teiltönung (Schatten kühl, Lichter Bernstein), Vignette und feinem Korn.
+
+## Ruhiges Licht
+
+Rückmeldung des Spielers: Das Licht flackert, die Blendsterne auf Lampen, Scheinwerfern und Autolack sind zu stark. Alle
+Stellschrauben stehen an einem Ort: `engine/lightStyle.ts` (`LIGHT_STYLE`).
+
+Ursachen (gemessen mit `scripts/game3d-flicker.mjs`, Nacht, `leben=0`, kleine Kamerabewegung, Kennzahl „Spitze“ = 99,9 %-Quantil
+der zweiten Differenz der Kachelhelligkeit, vorher → nachher):
+
+- **Z-Fighting am Wartehäuschen** (Glasscheibe und deckungsgleicher „Sichtstreifen“ im Blender-Modell): größte Einzelquelle,
+  Ring 80,6 → 7,9. Behoben mit `polygonOffset` am Glas (`world/materials.ts`).
+- **Bloom mit hartem Schwellwert** auf HDR-Funken: eigener Vorfilter (`BLOOM_PREFILTER` in `engine/stage.ts`: vier Taps mit
+  Karis-Gewicht, Kappung je Tap, weiches Knie), dazu `hdrMax` im Fragment-Shader. Danach bringt Bloom kein Flimmern mehr.
+- **Echte Punktlichter** (Glanz auf Pflaster, Asphalt): `world/lightPicker.ts` blendet Lichter weich über `fadeSeconds` und
+  wechselt eine Quelle erst, wenn sie ausgeblendet ist; Schattenkamera rastet in Texelschritten ein.
+- **Fensterfernseher**: harter Schnitt mit 2,3 Hz → langsames Wogen und alle 5 s ein Szenenwechsel mit Überblendung.
+- **Bremslichter** (`life/trafficView.ts`): glätten statt jedes kleine Bremsen an- und auszuschalten (Wechsel pro Minute −74 %).
+- **Glanzlichter auf Lack, Glas und Chrom**: größere Rauheit (`smooth`, `vehicle.clearcoatRoughness`), schwächere
+  Scheinwerfer (`vehicle.headNight`, `beamOpacity`), kleinere Höfe (`halo`).
+
+Messung (Ring 80,6 → 7,9; Gasse 15,7 → 10,0; Platz 15,3 → 7,6; zeitabhängig Gasse 2,4 → 0,6): das Ziel „3-mal kleiner“
+ist beim Ring und beim Zeitflackern erreicht, bei Gasse und Platz nur etwa 1,6- bis 2,5-fach (Zickzack 1,9- bis 2,5-fach). Rest:
+Glitzern auf Kopfsteinpflaster, Baumkronen-Facetten, Fensterkanten. Nicht angefasst: Läden von innen (`world/interiors/layer.ts`),
+Bremslichter der Busse. Bildzeit unverändert (Software-Renderer, Platz 1745 → 1760 ms), Draw Calls und Dreiecke gleich.
+Die Messung läuft mit SwiftShader; auf einer echten GPU (MSAA, anisotrope Filter) kann es anders aussehen. Regen ist nicht
+in den Zahlen (Tropfen dominieren), sondern nur auf Bildern geprüft.
+
+Messen: `node scripts/game3d-flicker.mjs --szenen=gasse,platz --zeit=nacht --leben=0 --bewegung=gehen --laeufe=warm,normal,bloom:bloom,lichter:lichter`
+(Schalter bloom, env, lichter, schatten, korn, regen, glas, moebel; Ausgabe `ergebnis.json`, Heatmaps, Bilder).
 
 ## Figuren
 
@@ -314,11 +343,21 @@ für Spieler auf der Fahrbahn (`life/traffic.ts`, `movers`), die Bahn hält vor 
 Handbremse: `engine/player.ts` nimmt den Druck nur an, solange `driving` aus ist, und `setDriving` räumt Tasten und Puffer
 ab). Die Rechnung steht in `engine/body.ts` (reine Mathematik, getestet in `body.test.ts`): feste Teilschritte von
 höchstens 1/120 s (`advance`, unabhängig von der Bildrate). Werte: Sprunghöhe `JUMP_HEIGHT` 0,95 m, Schwerkraft 22 m/s²
-(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,45 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
+(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,3 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
 Sprung (`CUT_FACTOR`, etwa ein Drittel der Höhe), Coyote-Zeit 0,1 s, Sprungpuffer 0,12 s (zu früh gedrückt springt beim
-Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), Landung federt die Kamera
-ein und nickt kurz (`landDip`, `kick`), die Hände schwingen mit (`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon
-und bleibt, Ducken gibt es nicht.
+Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), die Hände schwingen mit
+(`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon und bleibt, Ducken gibt es nicht.
+**Landung (Rückmeldung „sieht ruckelig und zu hart aus“):** Ursache war die Kamera, nicht die Physik: `player.ts` setzte beim
+Aufsetzen `landDip` und `kick` in einem Bild um (14 cm und 0,06 rad Stufe, danach `exp(-9 t)`, bei 144 Hz anders als bei 60).
+Jetzt rechnet `engine/eye.ts` (reine Rechnung, `eye.test.ts`) das Auge: Die Landung ist ein Stoß in eine kritisch gedämpfte
+Feder (`LAND_W` 20, Zielhöhe `LAND_HOLD` 0,09 s tiefer, `LAND_GAIN` rechnet die Spitze auf die gewollte Tiefe), Tiefpunkt nach
+gut 0,1 s, zurück in 0,23 s ohne Nachschwingen; Tiefe aus der Fallgeschwindigkeit (`landingDepth`: 3 bis 10 cm, unter
+`SOFT_LANDING` nichts), Nicken `NOD_PER_DIP` über dieselbe Feder, Absprung `TAKEOFF_DIP`. Stufen am Boden (Bordstein) hält das
+Auge und gleitet hinterher (`lag`, Feder `LAG_W_GROUND`), das Kopfwippen blendet nach der Landung weich ein (`bobAmp`). Das
+Tempo bleibt bei der Landung erhalten, nur ein hoher Fall bremst (`landingKeep`, ab `BRAKING_LANDING`) und über 2,5 m tut er
+weh (`fallDamage`, `FALL_DAMAGE_SPEED` 12 m/s, im Labor `takeFall`). `player.takeLanding()` und `player.eye` geben Aufprall und
+Einfedern weiter; die Hände hängen dem Einfedern hinterher (`HandsMotion.dip`/`nod`). Messung im Browser (60 Hz, Sprung aus
+dem Stand): Stufe beim Aufsetzen vorher 10 cm in einem Bild, nachher höchstens 1,6 cm; Tiefpunkt 7,7 cm; bei 144 Hz 0,7 cm.
 **Höhenkollision:** Der Spieler hat eine Höhe über Grund (`foot`, Szenen-Höhe der Füße; der Boden kommt aus `groundAt`).
 Jede Strecke im `SegmentGrid` kann eine Oberkante `top` haben (`Segment.top`, absolut in der Szene; `kind` nennt die Art),
 Körper in `DynamicColliders` ebenso (`BodyOptions.top`, `pushOut(…, feet)`); ohne Angabe sind sie unendlich hoch wie bisher
@@ -406,16 +445,32 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
 - **Animationen aus dem Netz:** gesucht (Quaternius, Kenney, OpenGameArt, KayKit, three.js-Beispiele): im eingeschränkten
   Netz nicht erreichbar (403), nichts verwendet und nichts ohne Lizenz übernommen. Alle Haltungen sind von Hand als Daten
   gesetzt; kein Eintrag in `public/game3d/models/LIZENZ.md` nötig.
-- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) rechnet
-  Gesundheit mit Erholung nach 6 s Pause; Anzeige nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
-  Bei 0 kippt die Kamera, es wird schwarz, nach 4,5 s steht man am selben Ort mit halber Gesundheit wieder auf.
+- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) ist der
+  kleine Spielerzustand: Gesundheit mit Erholung nach 6 s Pause, **Joints** (Start 2), **Geld** (sauber, schwarz) und der
+  Ablauf beim Hinfallen. Anzeige der Leiste nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
+- **Sterben** (Wunsch des Spielers: „nicht einfach wieder aufstehen“): Bei Gesundheit 0 (Treffer, hoher Fall, alles läuft
+  über `hurt`) liegt der Spieler (`Phase 'down'`): Kamera sackt in 0,9 s zu Boden und kippt zur Seite (`downness`), das Bild
+  wird grau, dunkel und leicht unscharf (CSS-Filter auf einer eigenen Fläche in `fightUi.ts`, nicht der Bühnenstapel),
+  kein Ton, keine Bewegung (`player.setDown`), im Auto zuerst `driving.exit()`, Angreifer lassen ab und gehen weiter
+  (`life.setPlayerDown` → `fights`: sie sehen den Spieler als fern, es kommen keine Schläge mehr). Nach 1,4 s erscheint
+  das ruhige Glas-Feld mit zwei Möglichkeiten und einem dünnen Balken für die Frist (`VITALS.downTimeout` 20 s):
+  **J oder 1: Joint rauchen** (`reviveWithJoint`, nur mit Vorrat): Hände heben ihn, die linke zündet mit dem Feuerzeug an,
+  ein Zug (Glut leuchtet), Rauch kommt als weiche Sprites aus dem Mund (Ablauf als Daten in `ego/joint.ts`, `jointFrame`,
+  Haltung `'joint'` in `poses.ts`, `Hands.setJointProgress`); danach rappelt er sich in 2,2 s auf (über die Knie), hat
+  `jointHealth` 35 % der Gesundheit und ist 6 s benommen (leichtes Schwanken, Tempo ×0,72 über `speedScale`); ein Joint
+  weniger. **Enter oder 2: Aufgeben** (auch automatisch nach der Frist): Schwarzblende (1,2 s), schwarz mit der Zeile
+  „Du wachst … auf · 6 Stunden später“ (3,2 s), in dieser Zeit `respawn`: Ort = Ansicht „Büdchen“ (`RESPAWN_VIEW`),
+  volle Gesundheit, **Schwarzgeld −30 % (mindestens 100 €, nie mehr als da ist)**, sauberes Geld bleibt, Uhr der Anzeige
+  +6 h (`clockPlus`); dann Blende auf, die Anzeige zeigt den neuen Betrag und kurz „−375 €“ (`hud.showLoss`). Ohne Joint
+  ist die erste Zeile gedimmt. Werte alle in `VITALS`. Labor: `kiezLab.vitals` (`state`, `kill()`, `joint()`, `giveUp()`),
+  `&tot=1` (gleich am Boden), `&joints=n` (Vorrat). Ein hoher Fall (über 2,5 m, `fallDamage`) kostet Gesundheit.
 - **Umstehende** (`alarm`): rennen weg, bleiben und schauen, filmen mit dem Handy (Geste `film`) oder knien sich hin.
 - **Schnittstelle für andere:** `life.strike({ x, y, dirX, dirY, force, source: 'fist' | 'vehicle' })` (Kraft: Schlag
   `FORCE.jab` 0,3, schwer `FORCE.heavy` 0,62, Auto `VEHICLE_FORCE(speed)`); `life.punch(player, { hand, heavy })` bleibt wie
   bisher aufrufbar; `life.people()`, `life.lying`, `life.attackers`. Labor: `kiezLab.fight` (`people()`, `face(i, abstand,
   von)`) für Bildfolgen.
 
-Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl. Geld und Joints sind im Labor erfunden.
 
 ## Fahren
 
@@ -689,6 +744,25 @@ Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.m
   (`ParkedField.liftOf`). Tests: `life/groundHeight.test.ts` (Inventar auf dem echten Chlodwigplatz, sichtbare Oberkante gegen
   Höhenfeld unter 2 cm), `world/raised.test.ts`, `drive/raisedDrive.test.ts`.
 
+- **Gleiskörper (Rückmeldung 16.12.2026, „Die Schienen liegen falsch im Boden“):** Die Gleislinien laufen im Kiez durch die Insel des
+  Platzes und über lange Strecken durch Gehwegflächen (Mittelstreifen der Severinstraße). Die Schienen waren flache Bänder in der Höhe der
+  Unterlage und stiegen an jedem Bordstein als Stufe auf, im Rasen wuchs Gras neben ihnen. **Regel** (`world/trackbed.ts`,
+  `applyTrackBeds`, läuft in `buildKiez` und `buildHeadlessWorld` gleich nach `normalize`): Entlang jeder Gleislinie liegt ein Streifen
+  `BED_HALF` = 1,45 m je Seite (Lichtraum der Bahn, zugleich die Bahnsteigkante `PLATFORM_FROM`) auf Höhe der Fahrbahn 0. Er wird aus den
+  Gehweg- und Rasenflächen **herausgeschnitten** (Polygon-Differenz `subtractPolygon`, reine Geometrie), der Rasen mit `GREEN_MARGIN` 0,6 m
+  mehr (Gehwegrand statt doppeltem Stein). Weil die Flächen einfache Ringe bleiben, entstehen Bordstein, Einfassung, Höhenfeld, Wegsuche,
+  Möbel, Rasenfeld und Halme am Rand des Streifens von selbst und kennen ihn alle (eine Wahrheit, nichts muss einzeln ausgespart werden).
+  Doppelgleise (Abstand 2,9 bis 3,5 m) werden über `gapRuns` zu einem Streifen vereint (kein Steg zwischen den Gleisen). Reste, die dabei
+  schmaler als 1 m würden, entfallen ganz: Liegt die Kante einer Fläche weniger als `SNAP_REACH` hinter dem Streifen, rückt dessen Kante
+  über sie hinaus (`bedOutlineSnapped`), sonst bliebe eine lange dünne Spitze mit Bordstein. Bäume näher als `TREE_MIN` rücken seitlich weg
+  (die Baumscheibe lag im Lichtraum). `KiezData.trackBeds` hält Linie, Breite und das Pflaster.
+  **Belag:** In der Fahrbahn Asphalt; wo der Streifen vorher Gehweg oder Rasen war, Kleinpflaster (`materials.trackFloor`, Schicht
+  `LAYERS.trackFloor` 2 mm über der Fahrbahn, Rinne am Rand frei). **Schienen:** Rillenschiene mit 6,5 cm Kopf (`RAIL_HEAD_WIDTH`) und
+  12,5 cm Rille (`RAIL_GROOVE_WIDTH`), Spurweite 1,435 m, Oberkante `LAYERS.rail.h` = 1,4 cm; `RAIL_TOP` in `life/tramView.ts` liest
+  denselben Wert. Prüfung: `world/trackbed.test.ts` (Lichtraum alle 0,5 m längs, quer an fünf Stellen: Höhe unter 2 cm, keine Stufe,
+  kein Gehweg, Rasen oder Erhöhung; Zuschnitt verändert weit weg nichts), `world/ground.test.ts` und `life/groundHeight.test.ts` laufen mit
+  den zugeschnittenen Daten. Wer neue Daten mit Gleisen anlegt, ruft `applyTrackBeds` vor dem Bauen (beide Einstiege tun es).
+
 Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese, sinnlose Bänke):
 
 - **Ebenenordnung** steht in `world/layers.ts` (`CURB`, `LAYERS`, `layerOffset`): jede Bodenschicht hat eine feste Höhe und ein
@@ -820,6 +894,19 @@ des Vans werden mit dem Körper vereinigt; Grillstäbe und die Schrift "TAXI" li
 **Innenraum fehlt bewusst:** Das Glas ist nicht durchsichtig, Sitze wären nie zu sehen. **Ferne Stufe:** der nahe Körper
 mit Blender-Decimate (Collapse, spiegelsymmetrisch) auf etwa 520 Dreiecke, dazu einfache Räder (rund 670 Dreiecke je Auto).
 Bahn, Busse und Kinderwagen entstehen weiter in `build-vehicles.py`.
+
+**Reifen und Fenster (14.12.2026, Überarbeitung nach dem Probespielen):** Reifen haben echte Breiten (`tire` je Auto in
+`CARS`: Kleinwagen 195 mm, Kombi, Limousine und Taxi 215, SUV 245, Lieferwagen 225; vorher 137 bzw. 156 mm, weil das Profil nur
+von -0,3 bis 1,0 der halben Breite reichte). `wheel_geometry` baut einen geschlossenen Reifen (Flanke, Fase, Lauffläche mit einer
+Längsrille, Innenseite zu), eine Felge mit Horn und zurückgesetztem Bett, Speichen und Nabe dahinter und zwei Teller, die den
+Raum schließen. Die Spur folgt aus der Breite (`FENDER_GAP`: Außenflanke 25 mm hinter der breitesten Stelle), die Radkästen
+lassen `ARCH_CLEAR` = 6,5 cm Luft; `wheels[].x/y/z/r` und `wheelRadius` bleiben die Maße fürs Fahrmodell (Radius unverändert,
+`tireWidth` steht zusätzlich im Eintrag). Der Test prüft Breite je Klasse, Außenflanke 1 bis 4 cm hinter dem Kotflügel und
+dass der Reifen bei vollem Einschlag (32 Grad) im Radkasten bleibt. **Lack in Fenstern:** Eine Fensterschnittform (`pocket`) hatte
+eine Kappe, die über einer Wölbung als Sehne unter das Blech tauchte; dann blieb beim Boolean eine Insel Lack im Fenster stehen
+(Kombi vorne, Lieferwagen hinten). `pocket` tastet jetzt je Dreieck mehrere Stellen ab und hebt Kappe und senkt Boden dort, wo
+Abstand fehlt. Der Test `kein Lack vor dem Glas` schießt von jedem Glasdreieck einen Strahl nach außen und meldet jeden Lack
+innerhalb von 12 cm (Spiegel stehen als `mirrors` im Eintrag und sind ausgenommen).
 
 **Räder sind eigene Teile** (nur nah; fern sind sie im Körper): `wheelParts.near[id]` mit Ursprung in der Radmitte (Achse =
 z, außen nach `side`), `wheels` (`id`, Lage `x`/`y`/`z` in Szenenkoordinaten, `r`, `steer`, `side`), dazu `wheelbase`,

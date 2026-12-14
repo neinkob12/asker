@@ -16,6 +16,7 @@ import type { SolidSpec } from './placement';
 import { buildProps, type PropsResult } from './props';
 import { GroundField } from './raised';
 import { buildSubstation, isSubstation } from './substation';
+import { applyTrackBeds } from './trackbed';
 import type { KiezArea, KiezBuilding, KiezData } from './types';
 
 export interface KiezOptions {
@@ -81,13 +82,14 @@ const GATE = { x: -17.5, y: 6.5, angle: (12.4 * Math.PI) / 180, width: 15, depth
 const GATE_WING = { x: -17.4, z: -3.9, length: 18.5, depth: 3.4, height: 6.4, rotY: (-21.7 * Math.PI) / 180 };
 
 export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezData, options: KiezOptions): Kiez {
-  const data: KiezData = {
+  // Gleiskörper: Gehweg und Rasen weichen den Gleisen (trackbed.ts), danach lesen alle dieselben Flächen.
+  const data: KiezData = applyTrackBeds({
     ...source,
     buildings: source.buildings.map(normalize),
     blocks: source.blocks.map(normalize),
     green: source.green.map(normalize),
     water: source.water.map(normalize),
-  };
+  });
   const materials = createMaterials(options.quality);
   const group = new Group();
   group.name = `kiez:${data.id}`;

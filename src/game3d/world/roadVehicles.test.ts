@@ -33,9 +33,13 @@ const BUDGET: Record<string, [number, number]> = {
 };
 
 type Entry = {
+  width: number;
+  tireWidth?: number;
+  mirrors?: [number, number, number][];
+  wheels: { id: string; x: number; y: number; z: number; r: number; steer: boolean }[];
   checks: Record<string, number | null>;
-  lods: Record<string, { p: string; i: string }[]>;
-  wheelParts: { near: Record<string, { p: string; i: string }[]> };
+  lods: Record<string, { k: number; p: string; i: string }[]>;
+  wheelParts: { near: Record<string, { k: number; p: string; i: string }[]> };
 };
 const MODELS = vehicleData.models as unknown as Record<string, Entry>;
 
@@ -149,6 +153,149 @@ describe('Straßenfahrzeuge: Netz', () => {
   for (const name of BIKES) {
     it(`${name}: Radunterkante bei 0`, () => {
       expect(Math.abs(MODELS[name].checks.wheelBottom as number)).toBeLessThanOrEqual(0.002);
+    });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ Reifen und Radkästen
+
+const KIND_NAMES = vehicleData.kinds as string[];
+
+/** Echte Reifenbreiten (ganze Breite in Metern): Kleinwagen 185 bis 195 mm, Kombi und Limousine 205 bis 225, SUV 235 bis 255, Lieferwagen 215 bis 235. */
+const TIRE_WIDTH: Record<string, [number, number]> = {
+  klein: [0.185, 0.205],
+  kombi: [0.205, 0.225],
+  limousine: [0.205, 0.225],
+  taxi: [0.205, 0.225],
+  suv: [0.235, 0.255],
+  van: [0.215, 0.235],
+};
+
+/** Abstand der Radkastenkante vom Reifen (`ARCH_CLEAR` in tools/road_vehicles.py). */
+const ARCH_CLEAR = 0.065;
+const FULL_LOCK = (32 * Math.PI) / 180;
+
+/** Eckpunkte der Teile einer Art (Meter, im Modell). */
+function pointsOf(parts: { k: number; p: string }[], kind: string): Vector3[] {
+  const out: Vector3[] = [];
+  for (const part of parts) {
+    if (KIND_NAMES[part.k] !== kind) continue;
+    const p = new Int16Array(bytesOf(part.p).buffer.slice(0));
+    for (let v = 0; v < p.length; v += 3) out.push(new Vector3(p[v] / 1000, p[v + 1] / 1000, p[v + 2] / 1000));
+  }
+  return out;
+}
+
+describe('Straßenfahrzeuge: Reifen und Radkästen', () => {
+  for (const name of CARS) {
+    it(`${name}: Reifen so breit wie echte (${TIRE_WIDTH[name].join(' bis ')} m), Außenflanke nah am Kotflügel`, () => {
+      const entry = MODELS[name];
+      for (const wheel of entry.wheels) {
+        const rubber = pointsOf(entry.wheelParts.near[wheel.id], 'rubber');
+        const lateral = rubber.map((q) => q.z);
+        const width = Math.max(...lateral) - Math.min(...lateral);
+        expect(width).toBeGreaterThanOrEqual(TIRE_WIDTH[name][0]);
+        expect(width).toBeLessThanOrEqual(TIRE_WIDTH[name][1]);
+        // Reifen mittig um die Radmitte; Außenflanke 1 bis 4 cm hinter der breitesten Stelle des Wagens
+        expect(Math.abs(Math.max(...lateral) + Math.min(...lateral))).toBeLessThan(0.004);
+        const gap = entry.width / 2 - (Math.abs(wheel.z) + width / 2);
+        expect(gap).toBeGreaterThanOrEqual(0.01);
+        expect(gap).toBeLessThanOrEqual(0.04);
+        // Innenflanke bleibt mindestens 5 cm von der Innenwand des Radhauses weg (Radhaus beginnt 0,42 m innerhalb der Breite)
+        expect(Math.abs(wheel.z) - width / 2).toBeGreaterThan(entry.width / 2 - 0.42 + 0.05);
+      }
+    });
+
+    it(`${name}: Reifen bleibt auch bei vollem Lenkeinschlag im Radkasten`, () => {
+      const entry = MODELS[name];
+      const m = new Matrix4();
+      for (const wheel of vehicleWheels(name)) {
+        const rubber = pointsOf(entry.wheelParts.near[wheel.id], 'rubber');
+        for (const steer of wheel.steer ? [-FULL_LOCK, 0, FULL_LOCK] : [0]) {
+          wheelMatrix(wheel, 0.7, steer, m);
+          for (const q of rubber) {
+            const world = q.clone().applyMatrix4(m);
+            // Radkasten: Zylinder um die Achse (quer zum Wagen) mit Radius Reifen plus ARCH_CLEAR
+            const radius = Math.hypot(world.x - wheel.x, world.y - wheel.y);
+            expect(radius).toBeLessThan(wheel.r + ARCH_CLEAR - 0.01);
+          }
+        }
+      }
+    });
+  }
+
+  it('Zweiräder: Reifen bleiben schmal', () => {
+    for (const name of BIKES) {
+      const entry = MODELS[name];
+      for (const wheel of entry.wheels) {
+        const rubber = pointsOf(entry.wheelParts.near[wheel.id], 'rubber');
+        const lateral = rubber.map((q) => q.z);
+        expect(Math.max(...lateral) - Math.min(...lateral)).toBeLessThan(0.07);
+      }
+    }
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ Lack im Fenster
+
+/** Dreiecke (Eckpunkte in Metern) aller Teile einer Art. */
+function trianglesOf(parts: { k: number; p: string; i: string }[], kind: string): Vector3[][] {
+  const out: Vector3[][] = [];
+  for (const part of parts) {
+    if (KIND_NAMES[part.k] !== kind) continue;
+    const p = new Int16Array(bytesOf(part.p).buffer.slice(0));
+    const idx = new Uint16Array(bytesOf(part.i).buffer.slice(0));
+    const at = (i: number) => new Vector3(p[i * 3] / 1000, p[i * 3 + 1] / 1000, p[i * 3 + 2] / 1000);
+    for (let t = 0; t < idx.length; t += 3) out.push([at(idx[t]), at(idx[t + 1]), at(idx[t + 2])]);
+  }
+  return out;
+}
+
+/** Trifft der Strahl das Dreieck? Gibt die Strecke bis zum Treffer zurück (Möller-Trumbore), sonst null. */
+function rayTriangle(origin: Vector3, dir: Vector3, tri: Vector3[]): number | null {
+  const e1 = tri[1].clone().sub(tri[0]);
+  const e2 = tri[2].clone().sub(tri[0]);
+  const h = dir.clone().cross(e2);
+  const a = e1.dot(h);
+  if (Math.abs(a) < 1e-12) return null;
+  const f = 1 / a;
+  const s = origin.clone().sub(tri[0]);
+  const u = f * s.dot(h);
+  if (u < 0 || u > 1) return null;
+  const q = s.clone().cross(e1);
+  const v = f * dir.dot(q);
+  if (v < 0 || u + v > 1) return null;
+  const t = f * e2.dot(q);
+  return t > 1e-5 ? t : null;
+}
+
+describe('Straßenfahrzeuge: Fenster', () => {
+  for (const name of CARS) {
+    it(`${name}: kein Lack vor dem Glas (keine Karosserie-Inseln in den Fensteröffnungen, beide Seiten)`, () => {
+      const entry = MODELS[name];
+      const glass = trianglesOf(entry.lods.near, 'glass');
+      const paint = trianglesOf(entry.lods.near, 'paint');
+      expect(glass.length).toBeGreaterThan(100);
+      const center = new Vector3(0, 0.5, 0);
+      const covered: string[] = [];
+      for (const tri of glass) {
+        const c = tri[0].clone().add(tri[1]).add(tri[2]).divideScalar(3);
+        // Außenspiegel (Spiegelglas, Gehäuse davor) sind kein Fehler
+        if ((entry.mirrors ?? []).some((m) => c.distanceTo(new Vector3(...m)) < 0.3)) continue;
+        const n = tri[1].clone().sub(tri[0]).cross(tri[2].clone().sub(tri[0]));
+        if (n.length() < 1e-9) continue;
+        n.normalize();
+        if (n.dot(c.clone().sub(center)) < 0) n.negate();
+        const origin = c.clone().addScaledVector(n, 0.0015);
+        for (const p of paint) {
+          const t = rayTriangle(origin, n, p);
+          if (t !== null && t < 0.12) {
+            covered.push(`${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)} in ${(t * 1000).toFixed(0)} mm`);
+            break;
+          }
+        }
+      }
+      expect(covered).toEqual([]);
     });
   }
 });
