@@ -188,6 +188,21 @@ export class SegmentGrid {
     }
   }
 
+  /** Nimmt eine Strecke wieder heraus (dieselbe Instanz, die `add` bekommen hat). */
+  remove(segment: Segment): void {
+    const x0 = Math.floor(Math.min(segment.ax, segment.bx) / this.cell);
+    const x1 = Math.floor(Math.max(segment.ax, segment.bx) / this.cell);
+    const y0 = Math.floor(Math.min(segment.ay, segment.by) / this.cell);
+    const y1 = Math.floor(Math.max(segment.ay, segment.by) / this.cell);
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const list = this.cells.get(this.key(cx, cy));
+        const at = list?.indexOf(segment) ?? -1;
+        if (list && at >= 0) list.splice(at, 1);
+      }
+    }
+  }
+
   addRing(ring: Ring, ref: number): void {
     const n = ringSize(ring);
     for (let i = 0; i < n; i++) {

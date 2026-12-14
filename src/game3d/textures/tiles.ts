@@ -158,6 +158,16 @@ export const SHOP_OPENING: Opening = {
   kind: 'shop',
 };
 
+/** Wie SHOP_OPENING, aber bis zum Boden: das Tür-Feld eines Ladens mit Innenraum (Seitenteile, Tür, Oberlicht). */
+export const SHOP_DOOR_OPENING: Opening = {
+  x: 0.125,
+  y: 0.125,
+  w: GROUND_BAY - 0.25,
+  h: SHOP_HEIGHT - 0.125,
+  depth: 0.14,
+  kind: 'shop',
+};
+
 /** Öffnungen einer Kachel des Stils (kind wie in tileId). */
 export function openingsFor(style: StyleId, kind: string): Opening[] {
   if ((WINDOW_KINDS as readonly string[]).includes(kind)) {
@@ -914,7 +924,7 @@ export const SHOPS: readonly ShopDef[] = [
     fg: 0xffffff,
     light: 'box',
     interior: 'plain',
-    night: true,
+    night: false,
     spill: 0xcfe4ff,
     bays: 3,
   },
