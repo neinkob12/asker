@@ -34,6 +34,7 @@ import { materialOf, Occupancy, type PropContext, postCollider, treeSpots } from
 import { buildPlaza } from './plaza';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
+import { twoWheelerFor } from './twoWheelers';
 import type { KiezArea, KiezBuilding, KiezData, KiezRoad } from './types';
 
 /** Eine Lichtquelle des Kiezes. Nur die nächsten bekommen ein echtes Licht (siehe atmosphere.ts). */
@@ -157,6 +158,15 @@ export function buildProps(
     (bucket) => materialOf(ctx, bucket),
     (id) => prints.tile(id),
   );
+  // Fahrräder und stehende Roller der Straße sind keine Möbelkacheln, sondern Instanzen bei den geparkten Autos: Der
+  // Spieler kann sie nehmen (drive/). Sie werden gesammelt und nach dem Straßenbau bei den Autos aufgestellt.
+  const twoWheelers: { model: string; x: number; y: number; heading: number; paint: number }[] = [];
+  furniture.intercept = (id, x, y, heading, options) => {
+    const wheeler = twoWheelerFor(id, options);
+    if (!wheeler) return false;
+    twoWheelers.push({ ...wheeler, x, y, heading });
+    return true;
+  };
   const ctx: PropContext = {
     data,
     materials,
@@ -340,6 +350,8 @@ export function buildProps(
   group.add(...grass.meshes);
   const cars = buildCars(ctx);
   const street = buildStreet(ctx, { doors, shops, lamps });
+  furniture.intercept = null;
+  for (const wheeler of twoWheelers) cars.parked.put(wheeler);
   const decals = buildDecals(ctx, decalAtlas, shops, data.trees);
   group.add(decals.mesh);
   const gallery = buildGallery(ctx);

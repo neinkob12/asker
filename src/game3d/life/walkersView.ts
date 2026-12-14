@@ -327,7 +327,8 @@ export function createWalkersView(
           setVehiclePaint(strollers3d, i, d.stroller);
         }
         // Schirm bei Regen (nicht beim Joggen und nicht mit Kinderwagen oder Hund an der Hand).
-        if (rain && d.umbrella >= 0 && w.kind !== 'jogger' && w.kind !== 'stroller') {
+        // (Wer getroffen wurde und liegt, lässt den Schirm fallen: sonst schwebt er an der alten Stelle.)
+        if (rain && d.umbrella >= 0 && !w.rooted && w.kind !== 'jogger' && w.kind !== 'stroller') {
           for (const figure of d.figures) {
             if (umbrellaCount >= MAX_UMBRELLAS || !figure.object.visible) break;
             const p = figure.object.position;
