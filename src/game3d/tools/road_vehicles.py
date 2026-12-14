@@ -45,7 +45,8 @@ SHARP = math.radians(38)
 GLASS_DEPTH = 0.011  # Glas liegt so tief unter dem Blech (mindestens 8 mm gefordert)
 GROOVE_DEPTH = 0.006
 GROOVE_WIDTH = 0.0065
-ARCH_CLEAR = 0.085  # Abstand der Radkastenkante vom Reifen
+FENDER_GAP = 0.025  # Außenflanke des Reifens liegt so weit innerhalb der breitesten Stelle der Karosserie
+ARCH_CLEAR = 0.065  # Abstand der Radkastenkante vom Reifen (Lenkeinschlag 32 Grad bleibt frei, siehe roadVehicles.test.ts)
 
 
 def configure(kinds: list[str], look: dict) -> None:
@@ -522,12 +523,46 @@ def pocket(surf, outline, to_origin, direction, depth, floor_idx, rim_idx, edge=
             cache[key] = (res[0], res[1].normalized())
         return cache[key]
 
-    solid = new_bm()
-    low, high = [], []
+    # Eine Sehne über eine Wölbung liegt unter dem Blech: Die Kappe darf nirgends unter die Oberfläche tauchen, sonst bleibt
+    # eine Insel Lack im Fenster stehen (Fehler am Kombi, 14.12.2026), und der Boden nirgends flacher als 8 mm unter sie.
+    # Je Dreieck werden mehrere Stellen abgetastet; fehlt Abstand, wandert die betroffene Ecke nach (höchstens 8 Durchgänge).
+    lows = []
+    highs = []
     for u, v in pts:
         loc, nrm = probe(u, v)
-        low.append(solid.verts.new(loc - nrm * depth))
-        high.append(solid.verts.new(loc + nrm * over))
+        lows.append(loc - nrm * depth)
+        highs.append(loc + nrm * over)
+    weights = [(1 / 3, 1 / 3, 1 / 3), (0.5, 0.5, 0.0), (0.0, 0.5, 0.5), (0.5, 0.0, 0.5), (0.6, 0.2, 0.2), (0.2, 0.6, 0.2), (0.2, 0.2, 0.6)]
+    samples = []
+    for tri in tris:
+        for w in weights:
+            uu = sum(w[k] * pts[tri[k]][0] for k in range(3))
+            vv = sum(w[k] * pts[tri[k]][1] for k in range(3))
+            res = surf.hit(to_origin(uu, vv), direction)
+            if res is not None:
+                samples.append((tri, w, res[0], res[1].normalized()))
+    for _ in range(8):
+        moved = False
+        for tri, w, loc, nrm in samples:
+            hi = sum((highs[tri[k]] * w[k] for k in range(3)), Vector((0, 0, 0)))
+            lo = sum((lows[tri[k]] * w[k] for k in range(3)), Vector((0, 0, 0)))
+            gap_hi = (hi - loc).dot(nrm)  # Kappe über dem Blech (mindestens 6 mm)
+            gap_lo = (loc - lo).dot(nrm)  # Boden unter dem Blech (mindestens 0,8 · depth)
+            if gap_hi < 0.006:
+                for k in range(3):
+                    highs[tri[k]] = highs[tri[k]] + nrm * (0.006 - gap_hi + 0.002)
+                moved = True
+            if gap_lo < 0.8 * depth:
+                for k in range(3):
+                    lows[tri[k]] = lows[tri[k]] - nrm * (0.8 * depth - gap_lo + 0.001)
+                moved = True
+        if not moved:
+            break
+    solid = new_bm()
+    low, high = [], []
+    for k in range(len(pts)):
+        low.append(solid.verts.new(lows[k]))
+        high.append(solid.verts.new(highs[k]))
     count: dict = {}
     for tri in tris:
         for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
@@ -558,7 +593,7 @@ def union_all(parts: list):
 CARS = {
     # Länge, Breite, Radradius, Achsabstand (vorn), Bodenfreiheit; Profile von hinten (-x) nach vorn (+x)
     "klein": dict(
-        length=3.9, width=1.74, r=0.30, axle=1.2, clear=0.17, belt=0.93, tumble=0.17, roof=1.47,
+        tire=0.195, length=3.9, width=1.74, r=0.30, axle=1.2, clear=0.17, belt=0.93, tumble=0.17, roof=1.47,
         top=[(-1.95, 0.86), (-1.9, 0.98), (-1.7, 1.18), (-1.4, 1.38), (-1.0, 1.455), (0.0, 1.47), (0.45, 1.40),
              (0.82, 0.97), (1.2, 0.93), (1.65, 0.85), (1.88, 0.73), (1.95, 0.63)],
         bot=[(-1.95, 0.36), (-1.78, 0.22), (-1.3, 0.17), (1.3, 0.17), (1.75, 0.22), (1.95, 0.33)],
@@ -566,7 +601,7 @@ CARS = {
         body="hatch", nose=0.70, plate_z=0.42,
     ),
     "kombi": dict(
-        length=4.65, width=1.80, r=0.32, axle=1.4, clear=0.17, belt=0.96, tumble=0.17, roof=1.47,
+        tire=0.215, length=4.65, width=1.80, r=0.32, axle=1.4, clear=0.17, belt=0.96, tumble=0.17, roof=1.47,
         top=[(-2.325, 0.98), (-2.28, 1.12), (-2.15, 1.34), (-1.95, 1.455), (-1.0, 1.47), (0.15, 1.46), (0.55, 1.36),
              (0.98, 0.99), (1.4, 0.95), (2.0, 0.85), (2.25, 0.73), (2.325, 0.62)],
         bot=[(-2.325, 0.36), (-2.1, 0.22), (-1.5, 0.17), (1.5, 0.17), (2.05, 0.22), (2.325, 0.34)],
@@ -574,7 +609,7 @@ CARS = {
         body="wagon", nose=0.72, plate_z=0.45,
     ),
     "limousine": dict(
-        length=4.7, width=1.82, r=0.32, axle=1.4, clear=0.17, belt=0.95, tumble=0.18, roof=1.44,
+        tire=0.215, length=4.7, width=1.82, r=0.32, axle=1.4, clear=0.17, belt=0.95, tumble=0.18, roof=1.44,
         top=[(-2.35, 0.90), (-2.3, 0.98), (-1.95, 1.0), (-1.62, 0.99), (-1.25, 1.18), (-0.85, 1.40), (-0.2, 1.445),
              (0.25, 1.43), (0.6, 1.30), (0.98, 0.98), (1.5, 0.94), (2.1, 0.83), (2.32, 0.72), (2.35, 0.66)],
         bot=[(-2.35, 0.38), (-2.15, 0.22), (-1.5, 0.17), (1.5, 0.17), (2.1, 0.22), (2.35, 0.34)],
@@ -582,7 +617,7 @@ CARS = {
         body="sedan", nose=0.74, plate_z=0.45,
     ),
     "suv": dict(
-        length=4.5, width=1.86, r=0.37, axle=1.38, clear=0.24, belt=1.1, tumble=0.13, roof=1.66,
+        tire=0.245, length=4.5, width=1.86, r=0.37, axle=1.38, clear=0.24, belt=1.1, tumble=0.13, roof=1.66,
         top=[(-2.25, 1.10), (-2.2, 1.28), (-2.05, 1.58), (-1.8, 1.66), (-0.8, 1.675), (0.1, 1.66), (0.5, 1.5),
              (0.88, 1.13), (1.3, 1.1), (1.9, 1.03), (2.2, 0.93), (2.25, 0.82)],
         bot=[(-2.25, 0.40), (-2.05, 0.28), (-1.5, 0.24), (1.5, 0.24), (2.0, 0.28), (2.25, 0.38)],
@@ -590,7 +625,7 @@ CARS = {
         body="suv", nose=0.95, plate_z=0.52,
     ),
     "van": dict(
-        length=5.4, width=2.0, r=0.34, axle=1.65, clear=0.22, belt=1.28, tumble=0.04, roof=2.38,
+        tire=0.225, length=5.4, width=2.0, r=0.34, axle=1.65, clear=0.22, belt=1.28, tumble=0.04, roof=2.38,
         top=[(-2.7, 2.30), (-2.64, 2.36), (-2.4, 2.39), (-0.5, 2.40), (1.1, 2.39), (1.45, 2.3), (1.95, 1.34),
              (2.1, 1.22), (2.45, 1.05), (2.65, 0.9), (2.7, 0.8)],
         bot=[(-2.7, 0.50), (-2.5, 0.34), (-2.0, 0.24), (2.0, 0.24), (2.5, 0.3), (2.7, 0.4)],
@@ -744,42 +779,58 @@ def car_skin(p, S, detail):
 # ------------------------------------------------------------------------------------------------ Räder
 
 
-def wheel_geometry(r: float, w: float, detail: str, spokes: int = 5):
-    """Ein Rad um die Y-Achse, Außenseite nach +Y: Liste (Netz, Art, Farbe). w = halbe Reifenbreite."""
+def closed_lathe(profile, segments):
+    """Dreht ein geschlossenes Profil (Liste (Radius, Abstand auf der Achse), Ende läuft zum Anfang zurück) um die Achse Y."""
+    return lathe(list(profile) + [profile[0]], segments)
+
+
+def wheel_geometry(r: float, b: float, detail: str, spokes: int = 5):
+    """Ein Rad um die Y-Achse, Reifen mittig um y = 0, Außenseite nach +Y: Liste (Netz, Art, Farbe). b = ganze Reifenbreite.
+
+    Der Reifen ist ein geschlossener Körper mit runder Schulter, zwei Längsrillen im Profil und geschlossener Innenseite.
+    Die Felge sitzt mit Tiefe darin: Horn (Lippe) außen, Felgenbett zurückgesetzt, Speichen und Nabe dahinter, ein dunkler
+    Teller (Bremsscheibe) schließt den Raum. Das Rad dreht sich um y = 0, der Reifenradius `r` bleibt das Maß fürs Fahrmodell.
+    """
     parts = []
     rr = r * 0.64
     h = r - rr
     if detail == "near":
         segs = 16
-        prof = [
-            (rr * 0.9, -0.3 * w), (r - 0.012, -0.3 * w), (r, -0.1 * w), (r - 0.007, -0.06 * w), (r - 0.007, 0.06 * w),
-            (r, 0.1 * w), (r, 0.45 * w), (rr + 0.62 * h, 0.97 * w), (rr + 0.14 * h, w), (rr, 0.84 * w),
-        ]
-        parts.append((lathe(prof, segs), "rubber", 0x141416))
-        rim = [(rr + 0.006, 0.84 * w), (rr - 0.012, 0.9 * w), (rr * 0.94, 0.82 * w), (rr * 0.9, 0.55 * w), (rr * 0.5, 0.35 * w)]
-        parts.append((lathe(rim, segs), "metal", 0xB9BCC2))
-        hub = [(0.0, 0.72 * w), (rr * 0.13, 0.72 * w), (rr * 0.17, 0.66 * w), (rr * 0.28, 0.58 * w), (rr * 0.28, 0.3 * w), (0.0, 0.3 * w)]
+        side = [(rr + 0.014, 0.42 * b), (rr + 0.45 * h, 0.5 * b), (r - 0.012, 0.43 * b)]
+        tread = [(r, 0.33 * b), (r, 0.07 * b)]
+        outer = side + tread
+        inner = [(rad, -y) for rad, y in reversed(outer)]
+        # Mitte: eine Längsrille (V-Profil, 7 mm tief); die Schulter ist gerundet (Flanke, Fase, Lauffläche)
+        parts.append((closed_lathe(outer + [(r - 0.007, 0.0)] + inner, segs), "rubber", 0x141416))
+        rim = [(rr + 0.004, 0.45 * b), (rr * 0.88, 0.24 * b), (rr * 0.8, -0.38 * b), (rr + 0.02, -0.4 * b)]
+        parts.append((closed_lathe(rim, segs), "metal", 0xB9BCC2))
+        hub = [(0.0, 0.26 * b), (rr * 0.17, 0.24 * b), (rr * 0.26, 0.2 * b), (rr * 0.26, 0.1 * b)]
         parts.append((lathe(hub, 8), "chrome", 0xC9CCD2))
         sp = new_bm()
         for i in range(spokes):
             a = i / spokes * math.tau + 0.3
-            spoke = rbox((0, 0, 0), (rr * 0.66, 0.05, 0.062), 0.0, 1)
+            spoke = rbox((0, 0, 0), (rr * 0.66, 0.035, 0.06), 0.0, 1)
             for v in spoke.verts:
                 v.co.x += rr * 0.6
-                v.co.y = 0.74 * w
+                v.co.y = 0.21 * b
             xf_verts(spoke, Matrix.Rotation(a, 4, "Y"))
             merge_into(sp, spoke)
         parts.append((sp, "metal", 0xB9BCC2))
-        disc = [(rr * 0.28, 0.2 * w), (rr * 0.8, 0.2 * w), (rr * 0.8, 0.12 * w), (rr * 0.28, 0.12 * w)]
-        parts.append((lathe(disc, 12), "metal", 0x6A6D72))
-        cal = rbox((rr * 0.6, 0.0, 0), (rr * 0.36, 0.12 * w * 2, rr * 0.28), 0.0, 1)
-        place(cal, (0, 0.2 * w, 0), None)
+        # Zwei Teller schließen den Raum hinter den Speichen (vorn die dunkle Bremsscheibe, hinten die Innenseite)
+        for y, sign, color in ((0.1 * b, 1, 0x4A4D52), (-0.38 * b, -1, 0x2A2C30)):
+            plate = lathe([(0.0, y), (rr * 0.8, y)], 16)
+            for f in plate.faces:
+                if f.normal.y * sign < 0:
+                    f.normal_flip()
+            parts.append((plate, "metal", color))
+        cal = rbox((rr * 0.6, 0.0, 0), (rr * 0.36, 0.05 * b, rr * 0.28), 0.0, 1)
+        place(cal, (0, 0.14 * b, 0), None)
         parts.append((cal, "metal", 0x8A2020))
     else:
         segs = 8
-        prof = [(r, -0.2 * w), (r, 0.5 * w), (rr + 0.3 * h, w)]
-        parts.append((lathe(prof, segs), "rubber", 0x141416))
-        parts.append((lathe([(0.0, 0.88 * w), (rr * 0.98, 0.84 * w)], segs), "metal", 0xA8ACB2))
+        prof = [(r, -0.4 * b), (r, 0.4 * b), (rr * 0.9, 0.45 * b)]
+        parts.append((closed_lathe(prof, segs), "rubber", 0x141416))
+        parts.append((lathe([(0.0, 0.46 * b), (rr * 0.96, 0.44 * b)], segs), "metal", 0xA8ACB2))
     return parts
 
 
@@ -1083,6 +1134,7 @@ def _make_car(name: str, p: dict, detail: str, wheels_detail: str) -> Built:
 
     # ---- Anbauteile: werden mit dem Körper vereinigt
     attach = []
+    mirrors: list[list[float]] = []  # Mitten der Außenspiegel (Szenenkoordinaten): Die Prüfung "kein Lack im Fenster" nimmt sie aus
     if near:
         xm = w0 - 0.2 + (0.05 if body_type == "van" else 0)
         zm = belt + 0.07
@@ -1090,6 +1142,7 @@ def _make_car(name: str, p: dict, detail: str, wheels_detail: str) -> Built:
         for sy in (1, -1):
             big = body_type == "van"
             yc = sy * (wside + (0.14 if big else 0.1))
+            mirrors.append(scene_pos(Vector((xm - 0.02, yc, zm))))
             housing = rbox((xm - 0.02, yc, zm), (0.12, 0.17 if not big else 0.12, 0.13 if not big else 0.3), 0.035, 2)
             for f in housing.faces:
                 f.material_index = S["paint"]
@@ -1207,8 +1260,8 @@ def _make_car(name: str, p: dict, detail: str, wheels_detail: str) -> Built:
     out.reference = ref
 
     # ---- Räder
-    tw = 0.105 if r < 0.34 else 0.12
-    wy = W - 0.165
+    tw = p["tire"]  # ganze Reifenbreite (m)
+    wy = W - FENDER_GAP - tw / 2  # Außenflanke 25 mm hinter der Kotflügelkante
     spec = []
     for sx, fid in ((1, "f"), (-1, "r")):
         for sy, sid in ((1, "l"), (-1, "r")):
@@ -1222,7 +1275,7 @@ def _make_car(name: str, p: dict, detail: str, wheels_detail: str) -> Built:
             xf_verts(wb, Matrix.Rotation(math.pi / 8 * (1 if w["x"] > 0 else 3), 4, "Y"))
             wasm.add(wb, kind, color)
         out.wheels.append(dict(spec=w, asm=wasm))
-    out.extra = dict(length=p["length"], width=p["width"], height=p["roof"], wheelbase=2 * axle, track=2 * wy, wheelRadius=r)
+    out.extra = dict(length=p["length"], width=p["width"], height=p["roof"], wheelbase=2 * axle, track=2 * wy, wheelRadius=r, tireWidth=tw, mirrors=mirrors)
     return out
 
 
