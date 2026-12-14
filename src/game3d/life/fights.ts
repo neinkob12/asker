@@ -112,6 +112,11 @@ export interface FightProbe {
   temper: string;
   /** Posen-Art im Kampf (Stand, Schlag, Block ...) und Gewichte der Überschreibung. */
   pose: string;
+  /** Fallart (leer, solange die Figur nicht fällt oder liegt) und ob sie sich gerade umsieht. */
+  fall: string;
+  glance: boolean;
+  /** Zustand des Passanten (Fehlersuche). */
+  walk: string;
   legW: number;
   upperW: number;
   moving: boolean;
@@ -691,6 +696,11 @@ export function createFights(env: {
           stage: entry.state.fighter?.stage ?? '',
           temper: entry.state.temper,
           pose: entry.frame?.fight?.pose.kind ?? '',
+          fall: entry.fall?.kind ?? '',
+          glance: entry.frame?.glance ?? false,
+          walk: entry.walker
+            ? `f${+entry.walker.fleeing} r${+entry.walker.rooted} v${entry.walker.speed.toFixed(2)} t${entry.walker.tempo} w${entry.walker.wait} p${entry.walker.pause.toFixed(1)} s${entry.sx.toFixed(1)}`
+            : 'none',
           legW: entry.legW,
           upperW: entry.upperW,
           moving: entry.frame?.fight?.moving ?? false,
@@ -892,6 +902,16 @@ export function createFights(env: {
           entry.sy += entry.dirY * speedNow * dt;
           entry.speed = speedNow;
           drive = (entry.dirX * facing[0] + entry.dirY * facing[1]) * speedNow;
+        } else if (phase === 'gawk' && entry.state.bystander === 'back' && entry.state.t < 1.0) {
+          // Umstehende weichen zwei Schritte vom Geschehen zurück (Blick bleibt dorthin gerichtet).
+          const away = Math.hypot(center.x - entry.threat.x, center.y - entry.threat.y) || 1;
+          const ax = (center.x - entry.threat.x) / away;
+          const ay = (center.y - entry.threat.y) / away;
+          const v = 1.15 * (1 - entry.state.t);
+          entry.sx += ax * v * dt;
+          entry.sy += ay * v * dt;
+          entry.speed = v;
+          drive = (ax * facing[0] + ay * facing[1]) * v;
         } else if (ff) {
           // Auf den Spieler zu und um ihn herum (nie in ihn hinein).
           const d = dist || 1;
@@ -1017,6 +1037,10 @@ export function createFights(env: {
           if (entry.watch) {
             const p = entry.watch.object.position;
             look.set(p.x, p.y + entry.watch.height * 0.9, p.z);
+            control.lookAt(look);
+          } else if (frame.fleeing && frame.glance) {
+            // Ein Blick über die Schulter nach dem, vor dem man wegläuft.
+            look.set(entry.threat.x, object.position.y + entry.figure.height * 0.9, -entry.threat.y);
             control.lookAt(look);
           } else if (frame.frozen || frame.fleeing) {
             control.lookAt(frame.fleeing || frame.ragdoll ? null : camera.position);

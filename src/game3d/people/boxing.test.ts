@@ -97,11 +97,11 @@ describe('Sturz: Schwerkraft', () => {
     let maxJump = 0;
     for (let i = 1; i < ys.length; i++) maxJump = Math.max(maxJump, Math.abs(ys[i] - ys[i - 1]));
     expect(maxJump).toBeLessThan(0.15);
-    // Abwärtsgeschwindigkeit in der zweiten Hälfte des Falls größer als in der ersten.
-    const mid = Math.floor((fall.duration * 60) / 2);
-    const v1 = ys[0] - ys[mid];
-    const v2 = ys[mid] - ys[Math.floor(fall.duration * 60)];
-    expect(v2).toBeGreaterThan(v1 * 0.8);
+    // Die Hüfte sackt beschleunigt: im zweiten Viertel des Falls sinkt sie schneller als im ersten.
+    const q = Math.floor((fall.duration * 60) / 4);
+    const v1 = ys[0] - ys[q];
+    const v2 = ys[q] - ys[2 * q];
+    expect(v2).toBeGreaterThan(v1);
     expect(fall.settled).toBe(true);
     expect(fall.hips()[1]).toBeLessThan(0.45);
   });

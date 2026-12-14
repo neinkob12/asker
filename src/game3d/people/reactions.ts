@@ -210,6 +210,8 @@ export const POISE_ZONE: Readonly<Record<Zone, number>> = { head: 1.25, body: 1 
 export const POISE_REGEN = { delay: 0.8, perSecond: 0.4 } as const;
 export const POISE_MAX: Readonly<Record<Temper, number>> = { coward: 0.85, steady: 1, tough: 1.3 };
 export const KNOCKDOWN_FORCE = 0.5;
+/** Anteil der Standfestigkeit, den ein Treffer einem Fliehenden nimmt (leichte Treffer bringen ihn nur ins Stolpern). */
+export const RUNNER_POISE = 0.3;
 export const HEAVY_FLOOR = 0.55;
 /** Wucht, ab der ein Auto sofort tötet, und ab der es bewusstlos schlägt. */
 export const KILL_FORCE = 1.1;
@@ -221,6 +223,8 @@ export const TIMING = {
   /** Taumeln: Grundzeit plus Zeit je Wucht. */
   stagger: 0.42,
   staggerPerForce: 0.5,
+  /** Wer wegläuft, zuckt nur so lange zusammen (Sekunden). */
+  flinch: 0.3,
   /** Liegen bei Bewusstsein, bewusstlos (Grundzeit und Spanne). */
   lieMin: 3,
   lieSpan: 3,
@@ -240,6 +244,9 @@ export const TIMING = {
 
 /** Tempo der Flucht im Verhältnis zum Gehtempo der Figur. */
 export const FLEE_TEMPO = 3.7;
+/** So lange hebt ein Aufgebender die Hand, und so lange dauert der Blick über die Schulter (Sekunden). */
+export const YIELD_HAND = 0.9;
+export const GLANCE_SECONDS = 0.9;
 
 export type Phase =
   | 'idle'
@@ -255,7 +262,7 @@ export type Phase =
   | 'calm'
   | 'dead';
 
-export type Bystander = 'flee' | 'gawk' | 'film' | 'kneel';
+export type Bystander = 'flee' | 'gawk' | 'film' | 'kneel' | 'back';
 export type AttackKind = PunchKind;
 
 export interface ReactionState {
@@ -296,6 +303,10 @@ export interface ReactionState {
   key: string;
   /** Der Sturz wurde gemeldet (Rechnung des Falls läuft in fall.ts). */
   fallSent: boolean;
+  /** Hat die Figur aufgegeben (zu wenig Gesundheit)? Dann hebt sie beim Weglaufen abwehrend die Hand. */
+  yielded: boolean;
+  /** Wann (Sekunden nach Fluchtbeginn) sich die Figur einmal über die Schulter umsieht. */
+  glanceAt: number;
 }
 
 export function newReaction(key: string, canFlee: boolean): ReactionState {
@@ -329,6 +340,8 @@ export function newReaction(key: string, canFlee: boolean): ReactionState {
     lingerMood: 'neutral',
     key,
     fallSent: false,
+    yielded: false,
+    glanceAt: 2 + 2 * keyedRandom(`fight:glance:${key}`)(),
   };
 }
 
@@ -348,6 +361,12 @@ const enter = (state: ReactionState, phase: Phase): void => {
   state.phase = phase;
   state.t = 0;
 };
+
+/** Wer wegläuft, zuckt nur kurz zusammen (0,3 s) und rennt dann; alle anderen taumeln länger, je nach Wucht. */
+export const staggerTime = (state: ReactionState): number =>
+  state.temper === 'coward' && state.canFlee
+    ? TIMING.flinch
+    : TIMING.stagger + TIMING.staggerPerForce * state.lastForce;
 
 /** Die Figur nimmt den Kampf auf (Stil nach Wesen). */
 const startFight = (state: ReactionState): void => {
@@ -425,11 +444,18 @@ export function strike(state: ReactionState, spec: StrikeSpec): StrikeResult {
     enter(state, 'fall');
     return { outcome: 'ko', damage, ko: true };
   }
-  const poiseCost = (spec.force * POISE_ZONE[spec.zone] * 1.1) / (0.55 + 0.45 * TOUGHNESS[state.temper]);
+  // Wer wegläuft (oder gleich wegläuft), wird von leichten Treffern nur ins Stolpern gebracht, nicht umgeworfen.
+  const runner =
+    state.temper === 'coward' &&
+    state.canFlee &&
+    (state.phase === 'idle' || state.phase === 'stagger' || state.phase === 'flee');
+  const poiseCost =
+    ((spec.force * POISE_ZONE[spec.zone] * 1.1) / (0.55 + 0.45 * TOUGHNESS[state.temper])) *
+    (runner ? RUNNER_POISE : 1);
   state.poise = Math.max(0, state.poise - poiseCost);
   if (
     vehicle ||
-    state.poise <= 0 ||
+    (state.poise <= 0 && !(runner && spec.force < KNOCKDOWN_FORCE)) ||
     (spec.force >= KNOCKDOWN_FORCE && state.poise < HEAVY_FLOOR * POISE_MAX[state.temper])
   ) {
     enter(state, 'fall');
@@ -485,7 +511,7 @@ export function fallPlanOf(
   velocity: [number, number],
 ): FallPlan {
   const c = chooseFall(key, hit, ko);
-  return { kind: c.kind, dir: c.dir, force: hit.force, ko, velocity, mirror: c.mirror };
+  return { kind: c.kind, dir: c.dir, force: hit.force, ko, velocity, mirror: c.mirror, seed: key };
 }
 
 /**
@@ -520,6 +546,19 @@ export function alarm(
   if (!state.canFlee && roll < fleeShare) {
     // Wer nicht weg kann, duckt sich weg und schaut.
     state.bystander = 'gawk';
+    state.lingerMood = 'scared';
+    enter(state, 'gawk');
+    return 'gawk';
+  }
+  // Schlägerei: einzelne filmen, andere weichen ein, zwei Schritte zurück.
+  if (severity === 'fight' && roll > 0.82 && roll < 0.9) {
+    state.bystander = 'film';
+    state.lingerMood = 'neutral';
+    enter(state, 'gawk');
+    return 'film';
+  }
+  if (severity === 'fight' && roll >= 0.3 && roll < 0.45 && near < 7) {
+    state.bystander = 'back';
     state.lingerMood = 'scared';
     enter(state, 'gawk');
     return 'gawk';
@@ -560,6 +599,8 @@ export interface ReactionFrame {
   /** Die Figur wird vom Ablauf gehalten (kein Gehen des Passanten). */
   frozen: boolean;
   fleeing: boolean;
+  /** Der Fliehende sieht sich gerade nach dem Verfolger um. */
+  glance: boolean;
   /** Mitte der Reaktion zum Hinsehen (Umstehende schauen auf den Ort des Schlags). */
   looks: boolean;
   /** Ist die Reaktion vorbei und die Figur wieder ganz normal? */
@@ -607,7 +648,7 @@ export function stepReaction(state: ReactionState, dt: number, input: StepInput 
   // Übergänge.
   switch (state.phase) {
     case 'stagger':
-      if (state.t >= TIMING.stagger + TIMING.staggerPerForce * state.lastForce) {
+      if (state.t >= staggerTime(state)) {
         // Nach dem Taumeln entscheidet das Wesen: fliehen oder kämpfen (auch die, die sich nur decken).
         if (state.temper === 'coward' && state.canFlee) enter(state, 'flee');
         else if (near < 9) startFight(state);
@@ -633,6 +674,7 @@ export function stepReaction(state: ReactionState, dt: number, input: StepInput 
       });
       if (fightFrame.land) events.push('attack-land');
       if (fightFrame.yields) {
+        state.yielded = true;
         state.lingerMood = 'scared';
         enter(state, 'flee');
         state.fighter = null;
@@ -704,6 +746,7 @@ export function stepReaction(state: ReactionState, dt: number, input: StepInput 
     pain: 0,
     frozen: false,
     fleeing: false,
+    glance: false,
     looks: false,
     done: false,
     knockSpeed: 0,
@@ -723,7 +766,7 @@ export function stepReaction(state: ReactionState, dt: number, input: StepInput 
       break;
     case 'stagger': {
       // Rückstoß: schnell weg vom Schlag, dann ausklingen (Schritte nach hinten, kein Rutschen).
-      const total = TIMING.stagger + TIMING.staggerPerForce * state.lastForce;
+      const total = staggerTime(state);
       const left = clamp(1 - state.t / total, 0, 1);
       frame.knockSpeed = (0.7 + 2.3 * state.lastForce) * left;
       frame.gesture = 'hit';
@@ -782,6 +825,9 @@ export function stepReaction(state: ReactionState, dt: number, input: StepInput 
     case 'flee':
       frame.mood = 'scared';
       frame.fleeing = true;
+      // Wer aufgegeben hat, hebt beim Weggehen abwehrend die Hand; alle sehen sich einmal um.
+      if (state.yielded && state.t < YIELD_HAND) frame.gesture = 'guard';
+      frame.glance = state.t >= state.glanceAt && state.t < state.glanceAt + GLANCE_SECONDS;
       break;
     case 'gawk':
       frame.mood = state.lingerMood === 'neutral' ? null : state.lingerMood;

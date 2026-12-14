@@ -384,6 +384,8 @@ export interface FallPlan {
   velocity: [number, number];
   /** Fest aus dem Schlüssel: +1 oder −1 (welche Seite, welcher Arm zuerst). */
   mirror: 1 | -1;
+  /** Schlüssel der Person: kleine Unterschiede im Sturz (Armhaltung, Beine, Kopfseite) würfeln fest daraus. */
+  seed?: string;
 }
 
 /** Bodenhöhe an (x, z) im Raum der Figur. */

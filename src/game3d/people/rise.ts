@@ -29,10 +29,10 @@ const PROP: Keys = {
   elbowR: [-0.12, 0, 0],
   armL: [-0.75, 0, -0.1],
   elbowL: [-0.9, 0, 0],
-  legL: [-1.38, 0, 0.18],
-  legR: [-1.2, 0, -0.22],
-  kneeL: [0.35, 0, 0],
-  kneeR: [0.75, 0, 0],
+  legL: [-1.7, 0, 0.18],
+  legR: [-1.5, 0, -0.22],
+  kneeL: [1.6, 0, 0],
+  kneeR: [1.7, 0, 0],
   footL: [-0.1, 0.1, 0],
   footR: [-0.1, -0.1, 0],
 };
@@ -69,6 +69,23 @@ const CROUCH: Keys = {
   kneeR: [1.5, 0, 0],
   footL: [-0.15, 0, 0],
   footR: [-0.15, 0, 0],
+};
+
+/** Tiefe Hocke beim Hochkommen aus dem Sitzen: der Oberkörper kippt nach vorn über die Füße, die Hände stützen vorn. */
+const SQUAT: Keys = {
+  hips: [0.28, 0.2, 0],
+  spine: [0.38, 0, 0],
+  head: [-0.3, 0, 0],
+  armR: [-1.0, 0, -0.2],
+  elbowR: [-0.25, 0, 0],
+  armL: [-0.9, 0, 0.2],
+  elbowL: [-0.3, 0, 0],
+  legL: [-1.85, 0, 0.16],
+  legR: [-1.75, 0, -0.2],
+  kneeL: [2.1, 0, 0],
+  kneeR: [2.0, 0, 0],
+  footL: [-0.3, 0, 0],
+  footR: [-0.3, 0, 0],
 };
 
 /** Vierfüßler: auf Bauch und Händen, wenn die Figur auf dem Gesicht lag; aus dieser Haltung kommt das Knien. */
@@ -128,7 +145,40 @@ const ease = (x: number): number => {
 };
 
 /** Wo der Körper beim Aufstehen steht (Anteil 0 bis 1 der Gesamtzeit). */
-export const RISE_AT = { prop: 0.36, kneel: 0.62, crouch: 0.8, stand: 1 } as const;
+export const RISE_AT = { roll: 0.2, prop: 0.4, kneel: 0.6, crouch: 0.78, stand: 0.92, end: 1 } as const;
+export const RISE_SECONDS = 2.9;
+
+/** Zur Seite rollen: Schulter vor, Kopf hebt sich, der untere Arm drückt, ein Bein zieht an. */
+const ROLL: Keys = {
+  hips: [-1.3, 0.95, 0.1],
+  spine: [0.15, -0.25, 0],
+  head: [0.35, 0, 0],
+  armR: [0.7, 0, -0.9],
+  elbowR: [-0.3, 0, 0],
+  armL: [-1.3, 0, 0.3],
+  elbowL: [-0.9, 0, 0],
+  legL: [-1.5, 0, 0.12],
+  kneeL: [1.6, 0, 0],
+  legR: [-1.25, 0, -0.1],
+  kneeR: [1.5, 0, 0],
+  footL: [0.1, 0, 0],
+  footR: [0.1, 0, 0],
+};
+
+/** Benommen stehen: leicht gebückt, die Hand am Kopf bzw. Kiefer. */
+const DAZED: Keys = {
+  hips: [0.05, 0, 0],
+  spine: [0.14, 0, 0],
+  head: [0.18, 0, 0],
+  armR: [-2.0, 0.2, -0.25],
+  elbowR: [-1.9, 0, 0],
+  armL: [-0.1, 0, 0.1],
+  elbowL: [-0.25, 0, 0],
+  legL: [-0.06, 0, 0.04],
+  kneeL: [0.12, 0, 0],
+  legR: [-0.04, 0, -0.04],
+  kneeR: [0.1, 0, 0],
+};
 
 /** Liegt die Figur auf dem Gesicht (der Bauch zeigt nach unten)? Dann geht es über den Vierfüßler statt über das Aufstützen. */
 export function isFaceDown(pose: BodyPose): boolean {
@@ -151,35 +201,50 @@ const blend = (a: Record<BoneId, Quat>, b: Record<BoneId, Quat>, t: number): Rec
 };
 
 /**
- * Haltung beim Aufstehen. `from` ist die Lage am Boden, `t` der Fortschritt (0 bis 1). Die Hüfte wandert zum Ursprung
- * der Figur (dort steht sie am Ende), und ihre Höhe folgt aus dem Bodenkontakt.
+ * Haltung beim Aufstehen. `from` ist die Lage am Boden, `t` der Fortschritt (0 bis 1). Aus der Rückenlage (oder
+ * Seitenlage): zur Seite rollen, auf den Arm stützen, ein Knie nachziehen, hochdrücken, benommen stehen. Aus der
+ * Bauchlage: Vierfüßler, Knien, Hocke, Stehen. Die Hüfte sitzt immer so hoch, dass der tiefste Punkt auf dem Boden liegt.
  */
 export function risePose(from: BodyPose, t: number, mirror: 1 | -1, dims: BodyDims, ground: GroundFn): RiseFrame {
   const prop = keysToPose(PROP, mirror);
   const kneel = keysToPose(KNEEL, mirror);
   const crouch = keysToPose(CROUCH, mirror);
-  const stand = keysToPose({}, mirror);
+  const stand = keysToPose(DAZED, mirror);
   const down = isFaceDown(from);
-  let q: Record<BoneId, Quat>;
-  if (down) {
-    // Gesicht nach unten: Vierfüßler, Knien, Hocke, Stehen.
-    const four = keysToPose(ALL_FOURS, mirror);
-    if (t < RISE_AT.prop) q = blend(from.q, four, ease(t / RISE_AT.prop));
-    else if (t < RISE_AT.kneel) q = blend(four, kneel, ease((t - RISE_AT.prop) / (RISE_AT.kneel - RISE_AT.prop)));
-    else if (t < RISE_AT.crouch) q = blend(kneel, crouch, ease((t - RISE_AT.kneel) / (RISE_AT.crouch - RISE_AT.kneel)));
-    else q = blend(crouch, stand, ease((t - RISE_AT.crouch) / (RISE_AT.stand - RISE_AT.crouch)));
-  } else if (t < RISE_AT.prop) q = blend(from.q, prop, ease(t / RISE_AT.prop));
-  else if (t < RISE_AT.kneel) q = blend(prop, kneel, ease((t - RISE_AT.prop) / (RISE_AT.kneel - RISE_AT.prop)));
-  else if (t < RISE_AT.crouch) q = blend(kneel, crouch, ease((t - RISE_AT.kneel) / (RISE_AT.crouch - RISE_AT.kneel)));
-  else q = blend(crouch, stand, ease((t - RISE_AT.crouch) / (RISE_AT.stand - RISE_AT.crouch)));
-  // Die Hüfte bleibt, wo die Figur liegt (der Aufrufer hat die Wurzel dorthin gesetzt): nichts rutscht über den Boden.
-  const slide = ease(t / 0.8);
+  const stops: { at: number; q: Record<BoneId, Quat> }[] = down
+    ? [
+        { at: 0, q: from.q },
+        { at: RISE_AT.prop, q: keysToPose(ALL_FOURS, mirror) },
+        { at: RISE_AT.kneel, q: kneel },
+        { at: RISE_AT.crouch, q: crouch },
+        { at: RISE_AT.stand, q: stand },
+      ]
+    : [
+        { at: 0, q: from.q },
+        { at: RISE_AT.roll, q: keysToPose(ROLL, mirror) },
+        { at: RISE_AT.prop, q: prop },
+        { at: 0.47, q: keysToPose(SQUAT, mirror) },
+        { at: 0.68, q: crouch },
+        { at: RISE_AT.stand, q: stand },
+      ];
+  let q = stops[stops.length - 1].q;
+  for (let i = 1; i < stops.length; i++) {
+    if (t < stops[i].at) {
+      const a = stops[i - 1];
+      const b = stops[i];
+      q = blend(a.q, b.q, ease((t - a.at) / (b.at - a.at)));
+      break;
+    }
+  }
+  // Die Hüfte bleibt, wo die Figur liegt (der Aufrufer hat die Wurzel dorthin gesetzt): nichts rutscht über den Boden;
+  // erst beim Hochdrücken wandert sie zum Ursprung der Figur.
+  const slide = ease((t - RISE_AT.kneel) / (RISE_AT.stand - RISE_AT.kneel));
   const x = from.hips[0] * (1 - slide);
   const z = from.hips[2] * (1 - slide);
   const pose: BodyPose = { hips: [x, from.hips[1], z] as V3, q };
   const gap = groundGap(fk(pose, dims), ground);
   pose.hips = [x, from.hips[1] - gap, z];
   // Am Ende gleitet die Haltung in den Gang über.
-  const weight = 1 - ease((t - 0.9) / 0.1);
+  const weight = 1 - ease((t - RISE_AT.stand) / (RISE_AT.end - RISE_AT.stand));
   return { pose, weight };
 }

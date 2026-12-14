@@ -41,7 +41,7 @@ export const STYLES = {
     slip: 0.14,
     approach: 2.2,
     armor: 0.4,
-    yields: 0,
+    yields: 0.18,
     dwell: [0.25, 0.55],
   },
   /** Wer sich eher deckt und schubst, wenn man zu nah kommt. */
@@ -55,7 +55,7 @@ export const STYLES = {
     slip: 0.1,
     approach: 1.5,
     armor: 0,
-    yields: 0.25,
+    yields: 0.3,
     dwell: [0.45, 0.9],
   },
 } as const satisfies Record<string, Style>;
