@@ -26,7 +26,7 @@ export interface Shape {
 
 /** Wie dick die Kleidung aufträgt (Pixel an Rumpf und Armen): Daunenjacken sind prall, Anzüge liegen an. */
 const BULK: Partial<Record<TopStyle, number>> = {
-  puffer: 2,
+  puffer: 1.2,
   raincoat: 1,
   hoodie: 1,
   bomber: 1,

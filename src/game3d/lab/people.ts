@@ -236,14 +236,17 @@ export function createLabPeople(
       const frame = 1 / 60;
       for (let i = 0; i < GAIT_SHEET.count; i++) {
         // Derselbe Schlüssel: gleiche Figur, gleicher Anfang. Erst einlaufen, dann i/8 eines Zyklus weiter.
-        const figure = createFigure(look, 'lab:gang');
-        for (let k = 0; k < 120; k++) figure.update(frame, GAIT_SHEET.speed);
-        const extra = (i / GAIT_SHEET.count) * cycleSeconds(GAIT_SHEET.speed);
-        for (let t = 0; t < extra; t += frame) figure.update(frame, GAIT_SHEET.speed);
+        // Adresse: &gangtempo=<m/s> (Standard 1,4), &gangwinkel=<Grad> (0 Seite, -90 von vorn, 90 von hinten).
+        const query = new URLSearchParams(location.search);
+        const speed = Number(query.get('gangtempo')) || GAIT_SHEET.speed;
+        const figure = createFigure(look, query.get('gangschluessel') ?? 'lab:gang');
+        for (let k = 0; k < 120; k++) figure.update(frame, speed);
+        const extra = (i / GAIT_SHEET.count) * cycleSeconds(speed);
+        for (let t = 0; t < extra; t += frame) figure.update(frame, speed);
         const y = GAIT_SHEET.y + ((GAIT_SHEET.count - 1) / 2 - i) * GAIT_SHEET.step;
         figure.object.position.set(GAIT_SHEET.x, groundAt(GAIT_SHEET.x, y), -y);
-        // Blick nach Süden (+Z).
-        figure.object.rotation.y = 0;
+        // Blick nach Süden (+Z), mit &gangwinkel= gedreht.
+        figure.object.rotation.y = ((Number(query.get('gangwinkel')) || 0) * Math.PI) / 180;
         figure.object.visible = gaitOn;
         figure.setNightLift(lift);
         scene.add(figure.object);
