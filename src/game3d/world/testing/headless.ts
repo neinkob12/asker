@@ -11,6 +11,7 @@ import { solidsOf } from '../kiez';
 import { createMaterials, type KiezMaterials } from '../materials';
 import { buildProps, type PropsResult } from '../props';
 import { GroundField } from '../raised';
+import { applyTrackBeds } from '../trackbed';
 import type { KiezArea, KiezBuilding, KiezData } from '../types';
 
 /** Eine Leinwand, die alles annimmt und nichts malt (Bilddaten sind leer). */
@@ -99,13 +100,13 @@ export function buildHeadlessWorld(
   options: { doorZones?: boolean } = {},
 ): HeadlessWorld {
   installCanvasStub();
-  const data: KiezData = {
+  const data: KiezData = applyTrackBeds({
     ...source,
     buildings: source.buildings.map(normalize),
     blocks: source.blocks.map(normalize),
     green: source.green.map(normalize),
     water: source.water.map(normalize),
-  };
+  });
   const materials = createMaterials('medium');
   const blocks = new AreaIndex(data.blocks, 24);
   const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');

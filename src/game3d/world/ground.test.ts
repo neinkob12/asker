@@ -6,6 +6,7 @@ import { KIEZ_CHLODWIGPLATZ } from './data/chlodwigplatz';
 import { AreaIndex, SegmentGrid, segmentDistance } from './geo';
 import { buildGround, CURB } from './ground';
 import { LAYERS } from './layers';
+import { applyTrackBeds } from './trackbed';
 
 // Der Boden wird ohne Grafik gebaut (Materialien sind nur Namen) und dann als Dreiecke geprüft: Liegen die Übergänge quer
 // und von Bordstein zu Bordstein, bleibt alles Markierte auf der Fahrbahn, endet das Pflaster am Bordstein, gibt es
@@ -17,7 +18,7 @@ interface Tri {
   p: [number, number, number][];
 }
 
-const data = KIEZ_CHLODWIGPLATZ;
+const data = applyTrackBeds(KIEZ_CHLODWIGPLATZ);
 const blocks = new AreaIndex(data.blocks, 24);
 const materials = new Proxy({}, { get: (_target, name) => ({ tag: String(name) }) });
 const ground = buildGround(data, materials as never, blocks);
