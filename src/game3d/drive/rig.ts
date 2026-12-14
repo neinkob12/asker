@@ -56,8 +56,11 @@ export function clearDistance(
     const x = from.x + (to.x - from.x) * t;
     const y = from.y + (to.y - from.y) * t;
     let blocked = false;
-    // Alle Strecken zählen (auch Laternen und Bäume mit ref −1, die `nearest` überspringt).
+    // Alle hohen Strecken zählen (auch Laternen und Bäume mit ref −1, die `nearest` überspringt). Niedriges, über das
+    // die Kamera hinwegsieht (geparkte Autos, Bänke, Kübel mit `top`), zählt nicht: Sonst rutschte die Kamera ins eigene
+    // Auto, sobald direkt dahinter eines parkt.
     walls.near(x, y, margin, (seg) => {
+      if (seg.kind === 'car' || seg.top !== undefined) return;
       if (!blocked && segmentDistance(x, y, seg.ax, seg.ay, seg.bx, seg.by).d <= margin) blocked = true;
     });
     if (blocked) return Math.max(0, total * ((i - 1) / steps) - 0.2);
