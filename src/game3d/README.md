@@ -333,18 +333,30 @@ Stadtbahn und Busse am Chlodwigplatz, mit Fahrplan, Halt und Zielanzeigen. **Ohn
 (Weiß, Rot, dunkles Fensterband), Formen, Liniennummern und Ziele. Was von der Kölner Linienführung stimmt und was nicht
 nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
 
-- **Modelle** (`tools/build-vehicles.py`, Ausgabe `world/data/transit.json`, getrennt von `vehicles.json`; ein Lauf mit
-  `--write` und Modellnamen ersetzt nur diese Modelle in den Dateien): `tram_head` (mit Stromabnehmer am Fahrdraht, 5,5 m) und
-  `tram_tail` (je ein Wagenteil, 14,4 m, 2,67 m breit, Führerstand bei +X), `tram_door` (ein Türflügel, eigene Instanzen, damit
-  er aufgehen kann), `bus_solo` (12 m), `bus_front` und `bus_rear` (Gelenkbus, 9,5 + 8,6 m mit Faltenbalg-Stummeln).
-  Bahn: Querschnitts-Loft mit Subsurf, Hülle als dünne Schale mit **offenen** Fenster- und Türöffnungen (Boolean), dahinter
-  Innenraum mit Sitzen, Haltestangen, Deckenlicht (nachts leuchtend, Art `window_lit`) und Fahrgast-Silhouetten; große
-  gewölbte Frontscheibe, Scheinwerfer und Rücklichter, Zielanzeige als Vertiefung, Türtaster (grün), Kupplung, Drehgestelle mit
-  Schürzen, Dachklimageräte, Faltenbalg. Bus: Loft, Frontscheibe, Zielanzeige vorn und seitlich, Türen als Aufdruck, Radhäuser,
-  Spiegel, Dachanlagen. Nah rund 13 Tausend Dreiecke je Bahnteil (ein Zug nah: höchstens zwei Teile), fern rund 1 Tausend;
-  Bus nah 4 bis 5,5 Tausend. Die Zielanzeigen sind **Vierecke aus einem Schildatlas** (`life/signs.ts`: LED-Punktraster
-  orange auf Schwarz, Abfahrtstafel, Haltestellenschild; ein Draw Call), nicht im Modell; das Modell liefert nur Ort und
-  Richtung (`signs` in `transit.json`).
+- **Modelle** (`tools/build-transit.py`, Ausgabe `world/data/transit.json` und `tools/transit.blend`; das Skript nutzt die Helfer
+  von `build-vehicles.py`, Aufruf mit Modellnamen und `--write` ersetzt nur diese Modelle, ohne `--write` Zwischenstand nach
+  `/tmp`). **Vorbild** ist die Kölner Niederflur-Stadtbahn K4500 (dreiteilig, 28,5 m, 2,65 m breit) und der Kölner Linienbus;
+  Belege und Unbelegtes: `docs/recherche/kvb-chlodwigplatz.md`, Abschnitt "Fahrzeuge: Form und Farben". **Kein Logo, kein
+  Schriftzug, kein Wappen, keine Herstellernamen.** Eine Bahn besteht aus **`tram_cab`** (Kopfteil mit Führerstand bei +X,
+  9,4 m, Drehgestell, Faltenbalg hinten), **`tram_mid`** (Mittelteil 8,6 m mit Drehgestell, Stromabnehmer und Balg an beiden
+  Enden) und **`tram_door`** (ein Türflügel, eigene Instanz); der Zug fährt in Doppeltraktion, also sechs Teile (`TRAM_PARTS` in
+  `life/transit.ts`, Abstand der Teile `TRAM_JOINT` 0,55 m, der Köpfe `TRAM_COUPLER` 0,5 m). Busse: **`bus_solo`** (12 m, drei
+  Türen), **`bus_front`** (9 m, zwei Türen) und **`bus_rear`** (8,1 m, zwei Türen) mit 1 m Faltenbalg dazwischen (`BUS_SECTIONS`),
+  **`bus_door`** (ein Türflügel). Alle Maße, die die Logik braucht, stehen als Daten in `life/transit.ts`; Zahl und Lage der
+  Türen steht im Modell (`doors`, Mitten im Modell, `doorWidth`) und wird von den Ansichten gelesen.
+  **Aufbau**: Die Hülle ist ein Querschnitts-Loft (Reihen mit Höhe und halber Breite, Schienenoberkante und Straße bei y = 0)
+  mit **echten Öffnungen**: Fenster, Türen und Radausschnitte sind fehlende Flächen, die Hülle bekommt per Solidify
+  Wandstärke, dahinter liegt der Innenraum (Boden, Sitze, Haltestangen, Deckenlicht, Fahrgäste, Stirnwände an den Gelenken).
+  Die Front ist eine geneigte, ebene **Platte** mit Viertelellipsen als Rundung zur Hülle; Scheibe (mit Rahmen und Wischern),
+  Zielanzeige-Vertiefung, Scheinwerfer, Schlusslichter und Kupplung liegen mit mindestens 8 mm Abstand auf der Platte, nie
+  deckungsgleich mit dem Blech. Das Fensterband ist dunkel (Pfosten), die Räder haben Unterkante bei y = 0 und stehen im
+  Radausschnitt der Schürze. Bahn: rote Schürze und Türen, weißer Kasten, helles Dach mit Dachgeräten, Einholm-Stromabnehmer
+  bis zum Fahrdraht (5,5 m), grüne Türtaster, Trittplatten. Bus: weiß mit rotem Band unter den Fenstern, dunkle Schürze,
+  Zielanzeige vorn oben und seitlich, Spiegel, Klimaanlage auf dem Dach, Zwillingsreifen an der Hinterachse. Dreiecke nah:
+  `tram_cab` rund 7,3 Tsd., `tram_mid` 6,9 Tsd., `bus_solo` 11 Tsd., `bus_front` 8,5 Tsd., `bus_rear` 7,5 Tsd.; fern 1,2 bis
+  2,4 Tsd. (ein durchgehendes Fensterband statt Pfosten). Die Zielanzeigen sind **Vierecke aus einem Schildatlas**
+  (`life/signs.ts`: LED-Punktraster orange auf Schwarz, Abfahrtstafel, Haltestellenschild; ein Draw Call), nicht im Modell; das
+  Modell liefert nur Ort und Richtung (`signs` in `transit.json`).
 - **Daten** (`life/transit.ts`, reine Daten): Linien 15 (Chorweiler / Ubierring) und 16 (Niehl / Bonn-Bad Godesberg),
   Takt (`TRAM_HEADWAY`: tags 105 s, nachts 270 s je Richtung, mit kleinem Schlüssel-Jitter; im Spiel dichter als in
   Wirklichkeit), Aufenthalt `TRAM_DWELL` 20 s, Buslinien 132, 133, 106, 142 mit Strecke (Wegpunkte), Haltestellen
@@ -353,16 +365,17 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   Ort und Tempo geschlossen berechnet, Bremsen ist dieselbe Kurve rückwärts), Tür-Ablauf (öffnen 1,2 s nach dem Stillstand, schließen
   4,4 s vor der Abfahrt; die Klingel ist nur ein Kommentar, kein Ton), Fahrplan `createTimetable` (Linien im Wechsel, Gleis für
   Gleis, Nachttakt; Abfahrten fest aus `keyedRandom`). Die Anzeige an der Haltestelle (`Abfahrtstafel`) liest denselben Plan
-  (`upcoming`) und zeichnet nur bei geändertem Text neu. `life/tramView.ts` setzt je Zug vier Wagenteile (zwei gekuppelte
-  Wagen, hintere Teile gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
+  (`upcoming`) und zeichnet nur bei geändertem Text neu. `life/tramView.ts` setzt je Zug sechs Wagenteile (zwei gekuppelte
+  dreiteilige Wagen, hintere Köpfe gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
   Bahnsteigseite (Stöpsel-Tür), Zielanzeige vorn und hinten, und hält an, wenn der Spieler im Gleis steht oder der Zug davor
-  zu nah ist.
+  zu nah ist. Die Wagen stehen mit der Schienenoberkante (`RAIL_TOP`, 1,4 cm über dem Boden) auf den Schienen.
 - **Bus** (`life/busPlan.ts`, `life/busView.ts`): eigene Simulation, die den Verkehr nur liest. Der Weg einer Linie wird
   aus Wegpunkten über die Fahrspuren (`life/lanes.ts`) und Bögen der Kreuzungen berechnet (`buildRoute`, kürzester Weg), die
   Haltestelle ist ein Bogenpunkt auf der Spur. Der Bus bremst vor dem Vordermann (Auto, Bus, Fußgänger auf der Fahrbahn),
   hält an roten Ampeln (`lightColor`) und fährt nur in eine Kreuzung, wenn dort nichts im Weg ist; dann steht er 10 bis 18 s an der
   Haltestelle und fährt weiter. Die Busse zählen für den Verkehr als Hindernis (`movers()`), damit Autos dahinter bremsen. Gelenkbusse
-  werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
+  werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen. **Türen**: `busView.ts` öffnet die Flügel (`bus_door`, rechte
+  Seite) kurz nach dem Anhalten (`bus.dwell > 0`) und schließt sie vor der Abfahrt; die Zeiten stehen als Konstanten oben in der Datei.
 - **Haltestellen**: Häuschen und Schild der Bahn in `tramView.ts` (Bahnsteig, Wartehäuschen, Schild mit Name und Linien,
   Abfahrtstafel), Häuschen und Schild der Bushaltestellen in `world/street.ts` (`busShelters`, Möbel `shelter`, `stopsign`).
 - **Stöße**: `Life.footprints()` liefert (aus `TramView.footprints()` und `BusSim.footprints()`) die aktuellen

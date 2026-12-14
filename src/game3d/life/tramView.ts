@@ -1,11 +1,12 @@
-// Die Stadtbahn auf dem Ring: Züge in Doppeltraktion (vier Wagenteile, weiß mit rotem Band, ohne Logo oder Schriftzug) nach
+// Die Stadtbahn auf dem Ring: Züge in Doppeltraktion (zwei dreiteilige Niederflurwagen, weiß mit roter Schürze, ohne Logo oder Schriftzug) nach
 // Fahrplan (tramPlan.ts) in beiden Richtungen, mit Halt an der Haltestelle (Türen öffnen sich sichtbar). Dazu Fahrdraht
 // und Masten über den Gleisen, zwei Bahnsteige mit Wartehäuschen, Haltestellenschild mit Namen und Liniennummern und eine
 // Abfahrtstafel, die mit dem Fahrplan stimmt. Steht der Spieler im Gleis, bleibt der Zug stehen, bis er weg ist.
 //
-// Wagenteile: je Zug zweimal `tram_head` (mit Stromabnehmer) und zweimal `tram_tail`, alle mit Führerstand bei +X; die
-// hinteren Teile jedes Wagens sind um 180° gedreht. Weiße Scheinwerfer vorn, rote Lichter hinten, in der Mitte des Zuges
-// aus (`setVehicleLamps`). Die Türflügel sind `tram_door` (eigene Instanzen, damit sie aufgehen können).
+// Wagenteile (`TRAM_PARTS` in transit.ts): je Wagen `tram_cab`, `tram_mid` (mit Stromabnehmer), `tram_cab`, der Führerstand
+// bei +X; das hintere Kopfteil jedes Wagens ist um 180° gedreht. Weiße Scheinwerfer vorn, rote Lichter hinten, in der Mitte
+// des Zuges aus (`setVehicleLamps`). Die Türflügel sind `tram_door` (eigene Instanzen, damit sie aufgehen können). Das
+// Modell hat Schienenoberkante bei y = 0; die Schiene liegt `RAIL_TOP` über dem Boden.
 
 import {
   BoxGeometry,
@@ -40,7 +41,7 @@ import { Polyline } from './geom';
 import { merge, part, tube } from './models';
 import type { SignBoard } from './signs';
 import { createTimetable, type Departure, minutesLabel, sectionSpans, tramAt, tramProfile } from './tramPlan';
-import { type Footprint, TRAIN_LENGTH, TRAM_LINES, TRAM_SECTION, TRAM_WIDTH } from './transit';
+import { type Footprint, TRAIN_LENGTH, TRAM_LINES, TRAM_PARTS, TRAM_WIDTH } from './transit';
 
 export interface TramStopSpot {
   x: number;
@@ -80,6 +81,9 @@ const DOOR_PLUG = 0.1;
 const DOOR_SLIDE = 0.62;
 const DOOR_HALF = 0.325;
 const DOOR_WALL = 1.3;
+/** Höhe der Schienenoberkante über dem Boden (Meter, `LAYERS.rail`). */
+const RAIL_TOP = 0.014;
+const LEAVES_PER_TRAIN = 32;
 
 interface TrackInfo {
   line: Polyline;
@@ -140,7 +144,7 @@ export function createTramView(
   });
 
   // Je Wagenteil zwei Stufen; die ferne wird ab NEAR_DISTANCE gezeigt. Instanzen für alle Züge in einem Mesh.
-  const capacity = tracks.length * PER_TRACK * 2;
+  const trains = tracks.length * PER_TRACK;
   const makeMesh = (model: string, lod: 'near' | 'far', count: number): VehicleMesh => {
     const geometry = vehicleGeometry(model, lod);
     const mesh = createVehicleMesh(geometry, material, count);
@@ -152,15 +156,25 @@ export function createTramView(
     disposables.push(mesh.geometry);
     return mesh;
   };
-  const heads = { near: makeMesh('tram_head', 'near', capacity), far: makeMesh('tram_head', 'far', capacity) };
-  const tails = { near: makeMesh('tram_tail', 'near', capacity), far: makeMesh('tram_tail', 'far', capacity) };
-  const leafMesh = makeMesh('tram_door', 'near', capacity * 2 * 8);
+  const perTrain = (model: string) => TRAM_PARTS.filter((part) => part.model === model).length;
+  const parts = {
+    tram_cab: {
+      near: makeMesh('tram_cab', 'near', trains * perTrain('tram_cab')),
+      far: makeMesh('tram_cab', 'far', trains * perTrain('tram_cab')),
+    },
+    tram_mid: {
+      near: makeMesh('tram_mid', 'near', trains * perTrain('tram_mid')),
+      far: makeMesh('tram_mid', 'far', trains * perTrain('tram_mid')),
+    },
+  };
+  const leafMesh = makeMesh('tram_door', 'near', trains * LEAVES_PER_TRAIN);
 
   // Orte der Zielanzeigen im Modell (Szenenkoordinaten des Modells).
-  const signOf = (model: string) => VEHICLE_MODELS[model].signs?.find((sign) => sign.id === 'front');
-  const headSign = signOf('tram_head');
-  const tailSign = signOf('tram_tail');
-  const doorXs = VEHICLE_MODELS.tram_head.doors ?? [-3, 2.9];
+  const frontSign = VEHICLE_MODELS.tram_cab.signs?.find((sign) => sign.id === 'front');
+  const doorXs = {
+    tram_cab: VEHICLE_MODELS.tram_cab.doors ?? [],
+    tram_mid: VEHICLE_MODELS.tram_mid.doors ?? [],
+  };
 
   // ------------------------------------------------------------------------------ Fahrdraht, Masten, Bahnsteige, Häuschen
   const wire: number[] = [];
@@ -358,7 +372,7 @@ export function createTramView(
   const shift = new Matrix4();
 
   /** Setzt eine Zielanzeige des Modells (Ort `sign` im Modell) mit der Matrix des Wagenteils in die Welt. */
-  const placeSign = (quad: number, sign: NonNullable<typeof headSign>, world: Matrix4) => {
+  const placeSign = (quad: number, sign: NonNullable<typeof frontSign>, world: Matrix4) => {
     const n = new Vector3(...sign.n).normalize();
     const up = new Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize();
     const right = new Vector3().crossVectors(up, n).normalize();
@@ -408,7 +422,7 @@ export function createTramView(
       timetable.extend(time + 420);
       activeCount = 0;
       feet.length = 0;
-      const used = { headNear: 0, headFar: 0, tailNear: 0, tailFar: 0, leaves: 0 };
+      const used = { tram_cab: [0, 0], tram_mid: [0, 0], leaves: 0 };
       const live = new Set<number>();
       tracks.forEach((track, ti) => {
         since[ti] += dt;
@@ -457,21 +471,22 @@ export function createTramView(
           let frontSection: Matrix4 | null = null;
           let rearSection: Matrix4 | null = null;
           spans.forEach((span, k) => {
+            const part = TRAM_PARTS[k];
             const a = track.line.at(span.front, p0);
             const b = track.line.at(span.back, p1);
             const cx = (a.x + b.x) / 2;
             const cy = (a.y + b.y) / 2;
             let yaw = Math.atan2(a.y - b.y, a.x - b.x);
-            const rotated = k % 2 === 1;
+            const rotated = part.rotated;
             if (rotated) yaw += Math.PI;
-            const g = options.groundAt(cx, cy);
+            const g = options.groundAt(cx, cy) + RAIL_TOP;
             // Nur Teile ganz auf der Strecke (am Ende gestaucht sähe man sie sonst als Stummel).
             const visible = span.back >= 0 && span.front <= track.line.length;
             const dxs = (a.x - b.x) / (Math.hypot(a.x - b.x, a.y - b.y) || 1);
             const dys = (a.y - b.y) / (Math.hypot(a.x - b.x, a.y - b.y) || 1);
             if (visible && options.colliders)
-              options.colliders.addBox(cx, cy, yaw, TRAM_SECTION / 2, TRAM_WIDTH / 2, {
-                id: -1000 - dep.id * 4 - k,
+              options.colliders.addBox(cx, cy, yaw, part.length / 2, TRAM_WIDTH / 2, {
+                id: -1000 - dep.id * 8 - k,
                 vx: a.dx * state.speed,
                 vy: a.dy * state.speed,
               });
@@ -481,32 +496,29 @@ export function createTramView(
                 y: cy,
                 dx: dxs,
                 dy: dys,
-                halfLength: TRAM_SECTION / 2,
+                halfLength: part.length / 2,
                 halfWidth: TRAM_WIDTH / 2,
                 kind: 'tram',
               });
             rotation.setFromAxisAngle(UP, yaw);
             matrix.compose(position.set(cx, g, -cy), rotation, UNIT);
             if (k === 0) frontSection = matrix.clone();
-            if (k === 3) rearSection = matrix.clone();
+            if (k === TRAM_PARTS.length - 1) rearSection = matrix.clone();
             if (!visible) return;
-            const close =
-              Math.hypot(cx - camera.position.x, -cy - camera.position.z) < NEAR_DISTANCE + TRAM_SECTION / 2;
-            const isHead = k % 2 === 0;
-            const pair = isHead ? heads : tails;
-            const mesh = close ? pair.near : pair.far;
-            const slot = isHead ? (close ? used.headNear++ : used.headFar++) : close ? used.tailNear++ : used.tailFar++;
+            const close = Math.hypot(cx - camera.position.x, -cy - camera.position.z) < NEAR_DISTANCE + part.length / 2;
+            const mesh = parts[part.model][close ? 'near' : 'far'];
+            const slot = used[part.model][close ? 0 : 1]++;
             mesh.setMatrixAt(slot, matrix);
             // Scheinwerfer vorn, Rücklichter hinten, in der Mitte des Zuges aus.
-            setVehicleLamps(mesh, slot, k === 0 ? 1 : k === 3 ? 2 : 3);
+            setVehicleLamps(mesh, slot, k === 0 ? 1 : k === TRAM_PARTS.length - 1 ? 2 : 3);
             if (close) {
-              // Türflügel: zwei Türen mit je zwei Flügeln auf jeder Seite; geöffnet nur auf der Bahnsteigseite (rechts).
+              // Türflügel: je Tür zwei Flügel auf jeder Seite; geöffnet nur auf der Bahnsteigseite (rechts).
               const open = rotated ? -1 : 1;
               for (const side of [1, -1]) {
                 const opened = side === open ? state.doors : 0;
                 const plug = smooth(opened / 0.35) * DOOR_PLUG;
                 const slide = smooth((opened - 0.3) / 0.7) * DOOR_SLIDE;
-                for (const dx of doorXs) {
+                for (const dx of doorXs[part.model]) {
                   for (const leaf of [-1, 1]) {
                     offset.set(dx + leaf * (DOOR_HALF + slide), 0, side * (DOOR_WALL + plug));
                     leafMatrix.copy(matrix).multiply(shift.makeTranslation(offset.x, offset.y, offset.z));
@@ -516,8 +528,8 @@ export function createTramView(
               }
             }
           });
-          if (frontSection && headSign) placeSign(run.quads[0], headSign, frontSection);
-          if (rearSection && tailSign) placeSign(run.quads[1], tailSign, rearSection);
+          if (frontSection && frontSign) placeSign(run.quads[0], frontSign, frontSection);
+          if (rearSection && frontSign) placeSign(run.quads[1], frontSign, rearSection);
         });
         standing[ti] = anyStanding;
       });
@@ -527,10 +539,10 @@ export function createTramView(
         running.delete(id);
       }
       for (const [mesh, count] of [
-        [heads.near, used.headNear],
-        [heads.far, used.headFar],
-        [tails.near, used.tailNear],
-        [tails.far, used.tailFar],
+        [parts.tram_cab.near, used.tram_cab[0]],
+        [parts.tram_cab.far, used.tram_cab[1]],
+        [parts.tram_mid.near, used.tram_mid[0]],
+        [parts.tram_mid.far, used.tram_mid[1]],
         [leafMesh, used.leaves],
       ] as const) {
         mesh.count = count;
@@ -559,7 +571,8 @@ export function createTramView(
     dispose() {
       for (const run of running.values()) release(run);
       running.clear();
-      for (const mesh of [heads.near, heads.far, tails.near, tails.far, leafMesh]) group.remove(mesh);
+      for (const mesh of [parts.tram_cab.near, parts.tram_cab.far, parts.tram_mid.near, parts.tram_mid.far, leafMesh])
+        group.remove(mesh);
       for (const d of disposables) d.dispose();
     },
   };

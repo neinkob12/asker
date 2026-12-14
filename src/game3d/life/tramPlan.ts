@@ -5,7 +5,7 @@
 // three.js, getestet in tramPlan.test.ts.
 
 import { keyedRandom } from '../../core';
-import { SECTION_OFFSETS, TRAIN_LENGTH, TRAM_DWELL, TRAM_HEADWAY, TRAM_SECTION } from './transit';
+import { SECTION_OFFSETS, TRAIN_LENGTH, TRAM_DWELL, TRAM_HEADWAY, TRAM_PARTS } from './transit';
 
 // ------------------------------------------------------------------------------------------------ Fahrverlauf
 
@@ -194,7 +194,7 @@ export function tramAt(profile: TramProfile, local: number): TramState {
 
 /** Bogenlängen von Vorder- und Hinterkante jedes Wagenteils bei Spitze `s` (Teil 0 vorn). */
 export function sectionSpans(s: number): { front: number; back: number }[] {
-  return SECTION_OFFSETS.map((offset) => ({ front: s - offset, back: s - offset - TRAM_SECTION }));
+  return SECTION_OFFSETS.map((offset, i) => ({ front: s - offset, back: s - offset - TRAM_PARTS[i].length }));
 }
 
 // ------------------------------------------------------------------------------------------------ Fahrplan

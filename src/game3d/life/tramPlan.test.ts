@@ -39,11 +39,11 @@ describe('Bewegung der Stadtbahn', () => {
     expect(last.s).toBeGreaterThan(LENGTH);
   });
 
-  it('besteht aus vier Teilen hintereinander', () => {
+  it('besteht aus sechs Teilen hintereinander (zwei Wagen zu je drei)', () => {
     const spans = sectionSpans(100);
-    expect(spans).toHaveLength(4);
+    expect(spans).toHaveLength(6);
     for (let i = 1; i < spans.length; i++) expect(spans[i].front).toBeLessThan(spans[i - 1].back + 1e-9);
-    expect(spans[0].front - spans[3].back).toBeCloseTo(TRAIN_LENGTH, 0);
+    expect(spans[0].front - spans[5].back).toBeCloseTo(TRAIN_LENGTH, 0);
   });
 });
 
