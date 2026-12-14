@@ -849,6 +849,19 @@ des Vans werden mit dem Körper vereinigt; Grillstäbe und die Schrift "TAXI" li
 mit Blender-Decimate (Collapse, spiegelsymmetrisch) auf etwa 520 Dreiecke, dazu einfache Räder (rund 670 Dreiecke je Auto).
 Bahn, Busse und Kinderwagen entstehen weiter in `build-vehicles.py`.
 
+**Reifen und Fenster (14.12.2026, Überarbeitung nach dem Probespielen):** Reifen haben echte Breiten (`tire` je Auto in
+`CARS`: Kleinwagen 195 mm, Kombi, Limousine und Taxi 215, SUV 245, Lieferwagen 225; vorher 137 bzw. 156 mm, weil das Profil nur
+von -0,3 bis 1,0 der halben Breite reichte). `wheel_geometry` baut einen geschlossenen Reifen (Flanke, Fase, Lauffläche mit einer
+Längsrille, Innenseite zu), eine Felge mit Horn und zurückgesetztem Bett, Speichen und Nabe dahinter und zwei Teller, die den
+Raum schließen. Die Spur folgt aus der Breite (`FENDER_GAP`: Außenflanke 25 mm hinter der breitesten Stelle), die Radkästen
+lassen `ARCH_CLEAR` = 6,5 cm Luft; `wheels[].x/y/z/r` und `wheelRadius` bleiben die Maße fürs Fahrmodell (Radius unverändert,
+`tireWidth` steht zusätzlich im Eintrag). Der Test prüft Breite je Klasse, Außenflanke 1 bis 4 cm hinter dem Kotflügel und
+dass der Reifen bei vollem Einschlag (32 Grad) im Radkasten bleibt. **Lack in Fenstern:** Eine Fensterschnittform (`pocket`) hatte
+eine Kappe, die über einer Wölbung als Sehne unter das Blech tauchte; dann blieb beim Boolean eine Insel Lack im Fenster stehen
+(Kombi vorne, Lieferwagen hinten). `pocket` tastet jetzt je Dreieck mehrere Stellen ab und hebt Kappe und senkt Boden dort, wo
+Abstand fehlt. Der Test `kein Lack vor dem Glas` schießt von jedem Glasdreieck einen Strahl nach außen und meldet jeden Lack
+innerhalb von 12 cm (Spiegel stehen als `mirrors` im Eintrag und sind ausgenommen).
+
 **Räder sind eigene Teile** (nur nah; fern sind sie im Körper): `wheelParts.near[id]` mit Ursprung in der Radmitte (Achse =
 z, außen nach `side`), `wheels` (`id`, Lage `x`/`y`/`z` in Szenenkoordinaten, `r`, `steer`, `side`), dazu `wheelbase`,
 `track`, `wheelRadius`. Autos haben `fl`, `fr`, `rl`, `rr` (vorn schlagen ein), Zweiräder `front`, `rear` (`side: 'c'`) und
