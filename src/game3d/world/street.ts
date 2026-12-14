@@ -13,7 +13,7 @@ import { BUS_STOP_POINTS } from './data/transitStops';
 import type { FurnitureOptions } from './furniture';
 import { lineLength, pointAlong, SegmentGrid } from './geo';
 import { CURB } from './ground';
-import { boxCollider, limb, onSidewalk, type PropContext, postCollider, treeSpots } from './placement';
+import { boxCollider, limb, onSidewalk, type PropContext, postCollider, pushCollider, treeSpots } from './placement';
 
 /** Ein Ampelmast: Lage des Mastes und die Richtung, in die die Lichter zeigen (für das Spiel, das sie schaltet). */
 export interface SignalSpot {
@@ -121,7 +121,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const heading = headingOf(door.nx, door.ny) + (rng() - 0.5) * 0.25;
         put('bin240', p.x, p.y, heading, { tint: BIN_COLORS[Math.floor(rng() * BIN_COLORS.length)] });
         occupied.take(p.x, p.y, 0.35);
-        boxCollider(ctx, p.x, p.y, heading, 0.36, 0.3);
+        boxCollider(ctx, p.x, p.y, heading, 0.36, 0.3, 'bin');
         count('bins');
       }
     }
@@ -170,7 +170,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           : 0;
         put('litter', p.x, p.y, away + Math.PI / 2);
         occupied.take(p.x, p.y, 0.4);
-        postCollider(ctx, p.x, p.y, 0.25);
+        postCollider(ctx, p.x, p.y, 0.25, 'litter');
         count('litter');
       }
     }
@@ -224,7 +224,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
               heading: Math.atan2(p.dy * toward, p.dx * toward),
               lights: [h + 3.03, h + 2.75, h + 2.47],
             });
-            postCollider(ctx, p.x, p.y, 0.15);
+            postCollider(ctx, p.x, p.y, 0.15, 'signal');
             occupied.take(p.x, p.y, 1.2);
             count('signals');
             continue;
@@ -238,7 +238,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           else if (rng() < 0.15) sign = 'crossing';
           if (!sign) continue;
           put(SIGNS[sign].model, p.x, p.y, heading, { prints: { face: SIGNS[sign].print } });
-          postCollider(ctx, p.x, p.y, 0.1);
+          postCollider(ctx, p.x, p.y, 0.1, 'sign');
           occupied.take(p.x, p.y, 1.0);
           count('signs');
         }
@@ -251,11 +251,11 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           if (!onSidewalk(ctx, p.x, p.y, 1.0, -10) || !occupied.free(p.x, p.y, 1.2)) continue;
           if (roll < 0.45) {
             put('bench', p.x, p.y, facing(-p.nx, -p.ny));
-            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.9, 0.3);
+            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.9, 0.3, 'bench');
             count('benches');
           } else if (roll < 0.75) {
             put(PLANTERS[Math.floor(rng() * PLANTERS.length)], p.x, p.y, headingOf(p.dx, p.dy));
-            postCollider(ctx, p.x, p.y, 0.45);
+            postCollider(ctx, p.x, p.y, 0.45, 'planter');
             count('planters');
           } else {
             put('bikestand', p.x, p.y, headingOf(p.nx, p.ny));
@@ -284,7 +284,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
               count('bikes');
             }
             occupied.take(q.x, q.y, 0.45);
-            postCollider(ctx, q.x, q.y, 0.4);
+            postCollider(ctx, q.x, q.y, 0.4, 'bikestand');
             count('stands');
           }
         } else if (roll < 0.3) {
@@ -312,19 +312,19 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           const heading = facing(p.nx, p.ny);
           if (kind < 0.4) {
             put('hydrant', p.x, p.y, heading);
-            postCollider(ctx, p.x, p.y, 0.12);
+            postCollider(ctx, p.x, p.y, 0.12, 'hydrant');
             count('hydrants');
           } else if (kind < 0.7) {
             put('mailbox', p.x, p.y, heading);
-            postCollider(ctx, p.x, p.y, 0.2);
+            postCollider(ctx, p.x, p.y, 0.2, 'mailbox');
             count('mailboxes');
           } else if (kind < 0.9) {
             put('cabinet', p.x, p.y, heading);
-            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.6, 0.25);
+            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.6, 0.25, 'cabinet');
             count('cabinets');
           } else {
             put('litterstation', p.x, p.y, heading);
-            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.5, 0.3);
+            boxCollider(ctx, p.x, p.y, headingOf(p.dx, p.dy), 0.5, 0.3, 'litterstation');
             count('litterStations');
           }
           occupied.take(p.x, p.y, 0.8);
@@ -337,7 +337,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
             if (!onSidewalk(ctx, q.x, q.y, 0.6, 0.1) || !occupied.free(q.x, q.y, 0.3)) break;
             put('bollard', q.x, q.y, 0);
             occupied.take(q.x, q.y, 0.3);
-            postCollider(ctx, q.x, q.y, 0.09);
+            postCollider(ctx, q.x, q.y, 0.09, 'bollard');
             count('bollards');
           }
         }
@@ -361,14 +361,14 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const p = at(s, 1.3);
         if (!onSidewalk(ctx, p.x, p.y, 0.3, 0.9) || !occupied.free(p.x, p.y, 0.8)) continue;
         bistroSet(p.x, p.y, headingOf(tx, ty) + (rng() - 0.5) * 0.3, rng, i);
-        postCollider(ctx, p.x, p.y, 0.35);
+        postCollider(ctx, p.x, p.y, 0.35, 'table');
         occupied.take(p.x, p.y, 0.8);
         count('tables');
         if (umbrellas && s + 2.2 < len) {
           const u = at(s + 1.1, 1.4);
           if (onSidewalk(ctx, u.x, u.y, 0.3, 0.5)) {
             put('parasol', u.x, u.y, rng(), { tint: PARASOL_COLORS[i % PARASOL_COLORS.length] });
-            postCollider(ctx, u.x, u.y, 0.05);
+            postCollider(ctx, u.x, u.y, 0.05, 'parasol');
           }
         }
       }
@@ -415,18 +415,16 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           tint: CRATE_COLORS[Math.floor(rng() * CRATE_COLORS.length)],
         });
         occupied.take(p.x, p.y, 0.25);
+        // Die Kisten halten auf, aber nur dort, wo wirklich welche stehen (nicht quer vor einer Tür).
+        const a = at(s - 0.25, 0.55);
+        const b = at(s + 0.25, 0.55);
+        pushCollider(ctx, [a.x, a.y, b.x, b.y], 'crates');
       }
-      ctx.colliders.push([
-        at(0.2, 0.55).x,
-        at(0.2, 0.55).y,
-        at(Math.min(len, 3.2), 0.55).x,
-        at(Math.min(len, 3.2), 0.55).y,
-      ]);
       const n = at(len - 1.0, 0.45);
       if (onSidewalk(ctx, n.x, n.y, 0.1, 0.8) && occupied.free(n.x, n.y, 0.5)) {
         put('news', n.x, n.y, facing(front.nx, front.ny));
         occupied.take(n.x, n.y, 0.5);
-        boxCollider(ctx, n.x, n.y, headingOf(tx, ty), 0.45, 0.2);
+        boxCollider(ctx, n.x, n.y, headingOf(tx, ty), 0.45, 0.2, 'news');
       }
       const a = at(len + 0.3, 1.2);
       if (onSidewalk(ctx, a.x, a.y, 0.2, 0.6) && occupied.free(a.x, a.y, 0.4)) {
@@ -454,12 +452,16 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2;
         const b = ((k + 1) / 8) * Math.PI * 2;
-        ctx.colliders.push([
-          spot.x + Math.cos(a) * 0.75,
-          spot.y + Math.sin(a) * 0.75,
-          spot.x + Math.cos(b) * 0.75,
-          spot.y + Math.sin(b) * 0.75,
-        ]);
+        pushCollider(
+          ctx,
+          [
+            spot.x + Math.cos(a) * 0.75,
+            spot.y + Math.sin(a) * 0.75,
+            spot.x + Math.cos(b) * 0.75,
+            spot.y + Math.sin(b) * 0.75,
+          ],
+          'column',
+        );
       }
       occupied.take(spot.x, spot.y, 2.5);
       columns++;
@@ -473,7 +475,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const x = spot.x + Math.cos(dir) * (k - 1) * 1.45;
         const y = spot.y + Math.sin(dir) * (k - 1) * 1.45;
         put('glasscont', x, y, dir, { tint: color });
-        boxCollider(ctx, x, y, dir, 0.66, 0.66);
+        boxCollider(ctx, x, y, dir, 0.66, 0.66, 'glasscont');
       });
       occupied.take(spot.x, spot.y, 3);
       glassSites++;
@@ -526,7 +528,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       if (!best) continue;
       const heading = facing(Math.cos(best.angle), Math.sin(best.angle));
       put('bench', best.x, best.y, heading);
-      boxCollider(ctx, best.x, best.y, heading, 0.9, 0.3);
+      boxCollider(ctx, best.x, best.y, heading, 0.9, 0.3, 'bench');
       occupied.take(best.x, best.y, 1.2);
       count('benches');
       placed++;
@@ -536,7 +538,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       const by = best.y + Math.cos(best.angle) * 1.25 * side;
       if (rng() < 0.8 && benchOk(bx, by)) {
         put('litter', bx, by, best.angle);
-        postCollider(ctx, bx, by, 0.25);
+        postCollider(ctx, bx, by, 0.25, 'litter');
         occupied.take(bx, by, 0.5);
         count('litter');
       }
@@ -556,10 +558,10 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const x = spot.x + Math.cos(dir) * (k - 1) * 2.0;
         const y = spot.y + Math.sin(dir) * (k - 1) * 2.0;
         put('fence', x, y, dir);
-        boxCollider(ctx, x, y, dir, 1.0, 0.08);
+        boxCollider(ctx, x, y, dir, 1.0, 0.08, 'fence');
       }
       put('barricade', spot.x - Math.sin(dir) * 1.4, spot.y + Math.cos(dir) * 1.4, dir + 0.1);
-      boxCollider(ctx, spot.x - Math.sin(dir) * 1.4, spot.y + Math.cos(dir) * 1.4, dir, 0.9, 0.1);
+      boxCollider(ctx, spot.x - Math.sin(dir) * 1.4, spot.y + Math.cos(dir) * 1.4, dir, 0.9, 0.1, 'barricade');
       for (const k of [-1, 1]) {
         put('cone', spot.x + Math.cos(dir) * k * 3.2, spot.y + Math.sin(dir) * k * 3.2, rng() * 6);
       }
@@ -570,7 +572,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
     }
     if (!parcel && site && occupied.free(spot.x, spot.y, 3)) {
       put('parcel', spot.x, spot.y, dir + Math.PI / 2);
-      boxCollider(ctx, spot.x, spot.y, dir + Math.PI / 2, 0.8, 0.3);
+      boxCollider(ctx, spot.x, spot.y, dir + Math.PI / 2, 0.8, 0.3, 'parcel');
       occupied.take(spot.x, spot.y, 2);
       parcel = true;
       count('parcelStations');
@@ -613,8 +615,8 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const sx = x + p.dx * 3.0 - nx * 0.3;
         const sy = y + p.dy * 3.0 - ny * 0.3;
         put('stopsign', sx, sy, heading);
-        boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(p.dy, p.dx), 2.1, 0.05);
-        postCollider(ctx, sx, sy, 0.08);
+        boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(p.dy, p.dx), 2.1, 0.05, 'shelter');
+        postCollider(ctx, sx, sy, 0.08, 'sign');
         occupied.take(x, y, 2.6);
         railStops.push({ x, y });
         count('tramShelters');
@@ -622,7 +624,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         const tk = { x: x + p.dx * 2.7 + nx * 0.3, y: y + p.dy * 2.7 + ny * 0.3 };
         if (onSidewalk(ctx, tk.x, tk.y, 0.4, -10) && occupied.free(tk.x, tk.y, 0.6)) {
           put('ticket', tk.x, tk.y, heading);
-          boxCollider(ctx, tk.x, tk.y, Math.atan2(p.dy, p.dx), 0.5, 0.25);
+          boxCollider(ctx, tk.x, tk.y, Math.atan2(p.dy, p.dx), 0.5, 0.25, 'ticket');
           occupied.take(tk.x, tk.y, 0.6);
           count('ticketMachines');
         }
@@ -650,12 +652,12 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       if (!onSidewalk(ctx, x, y, 1.1, 0.2) || !occupied.free(x, y, 2.2)) continue;
       const heading = facing(-nx, -ny);
       put('shelter', x, y, heading, { prints: { ad: `ad:${Math.abs(Math.round(sx)) % 4}` } });
-      boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(dy, dx), 2.1, 0.05);
+      boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(dy, dx), 2.1, 0.05, 'shelter');
       // Schild vor dem Häuschen, an der Haltestelle der Front.
       const px = x + dx * 2.9 - nx * 0.2;
       const py = y + dy * 2.9 - ny * 0.2;
       put('stopsign', px, py, heading);
-      postCollider(ctx, px, py, 0.08);
+      postCollider(ctx, px, py, 0.08, 'sign');
       occupied.take(x, y, 2.4);
       count('busShelters');
       break;

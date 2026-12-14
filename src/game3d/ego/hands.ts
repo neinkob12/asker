@@ -41,6 +41,8 @@ import {
 export interface HandsMotion {
   /** Lauftempo in m/s. */
   speed: number;
+  /** Senkrechte Geschwindigkeit des Spielers in m/s (oben positiv): beim Springen schwingen die Hände mit. */
+  vertical?: number;
   /** Wie schnell sich der Blick dreht (Bogenmaß pro Sekunde): nach links und nach oben positiv. */
   yawRate: number;
   pitchRate: number;
@@ -54,8 +56,17 @@ export interface Hands {
   readonly visible: boolean;
   /** Wechselt die Haltung; instant = ohne Übergang (für Bilder). */
   setState(state: HandState, instant?: boolean): void;
-  /** Rechte Faust nach vorn (nur mit erhobenen Fäusten); false, wenn gerade kein Schlag möglich ist. */
-  punch(): boolean;
+  /**
+   * Eine Faust nach vorn (nur mit erhobenen Fäusten); false, wenn gerade kein Schlag möglich ist. Ohne Angabe wechseln
+   * die Fäuste sich ab (rechts, links, rechts …); `heavy` holt weiter aus und schlägt schwerer zu.
+   */
+  punch(options?: { arm?: 'left' | 'right'; heavy?: boolean }): boolean;
+  /** Welcher Arm schlägt als Nächstes? */
+  readonly nextArm: 'left' | 'right';
+  /** Aufziehen für einen schweren Schlag: 0 (nichts) bis 1 (ganz zurück). */
+  charge(amount: number): void;
+  /** Block: Die Fäuste gehen vor das Gesicht (nur mit erhobenen Fäusten). */
+  block(on: boolean): void;
   /** Die Faust ist auf ein Ziel getroffen: Sie stoppt kurz am Ziel und federt zurück (stärker bei strength 1). */
   impact(strength?: number): void;
   setMood(mood: MoodId, rain: boolean): void;
@@ -281,6 +292,12 @@ export function createHands(look: Look, key: string): Hands {
   let state: HandState = 'none';
   let time = 0;
   let punchLeft = 0;
+  /** Welche Faust schlägt (+1 rechts), wie lange der Schlag dauert, wie weit er reicht. */
+  let punchSide: 1 | -1 = 1;
+  let punchTotal: number = PUNCH.seconds;
+  let punchReach: number = PUNCH.reach;
+  let chargeAmount = 0;
+  let blocking = false;
   /** Rückprall nach einem Treffer: Sekunden übrig und Stärke. */
   let impactLeft = 0;
   let impactPower = 0;
@@ -312,17 +329,22 @@ export function createHands(look: Look, key: string): Hands {
   const applyArm = (arm: ArmRig): void => {
     const { now, solution } = arm;
     scratch.copy(now.wrist);
-    if (arm.side === 1 && punchLeft > 0) {
-      const bump = Math.sin(Math.PI * (1 - punchLeft / PUNCH.seconds));
-      scratch.x -= 0.04 * bump;
+    if (arm.side === punchSide && punchLeft > 0) {
+      const bump = Math.sin(Math.PI * (1 - punchLeft / punchTotal));
+      scratch.x -= arm.side * 0.04 * bump;
       scratch.y += PUNCH.lift * bump;
-      scratch.z -= PUNCH.reach * bump;
+      scratch.z -= punchReach * bump;
       if (impactLeft > 0) {
         // Die Faust stoppt am Ziel (der Weg nach vorn wird gekappt) und federt kurz zurück, die Hand zuckt.
         const back = Math.sin(Math.PI * (1 - impactLeft / PUNCH.impact));
-        scratch.z += PUNCH.reach * bump * 0.45 * impactPower + 0.03 * back * impactPower;
+        scratch.z += punchReach * bump * 0.45 * impactPower + 0.03 * back * impactPower;
         scratch.x += 0.012 * Math.sin(time * 90) * back * impactPower;
       }
+    } else if (arm.side === 1 && chargeAmount > 0 && punchLeft <= 0) {
+      // Aufziehen: Die rechte Faust geht zurück und nach außen, die Schulter dreht ein.
+      scratch.z += PUNCH.windBack * chargeAmount;
+      scratch.x += 0.035 * chargeAmount;
+      scratch.y -= 0.025 * chargeAmount;
     }
     solveArm(arm.shoulder, scratch, now.pole, ARM.upper, ARM.lower, solution);
     span(arm.upper, arm.shoulder, solution.elbow, 0.082);
@@ -357,11 +379,12 @@ export function createHands(look: Look, key: string): Hands {
   // Zielhaltungen je Zustand, einmal gebaut (nur gelesen).
   const goals = new Map<HandState, { left: Pose; right: Pose }>();
   const targets = (): { left: Pose; right: Pose } => {
-    let goal = goals.get(state);
+    const shown: HandState = blocking && state === 'fists' ? 'guard' : state;
+    let goal = goals.get(shown);
     if (!goal) {
-      const pose = POSES[state];
+      const pose = POSES[shown];
       goal = { left: toPose(pose.left ?? HIDDEN.left), right: toPose(pose.right ?? HIDDEN.right) };
-      goals.set(state, goal);
+      goals.set(shown, goal);
     }
     return goal;
   };
@@ -400,11 +423,25 @@ export function createHands(look: Look, key: string): Hands {
         root.visible = true;
       }
     },
-    punch() {
+    get nextArm() {
+      return punchSide === 1 ? 'left' : 'right';
+    },
+    punch(options = {}) {
       if (state !== 'fists' || punchLeft > 0) return false;
-      punchLeft = PUNCH.seconds;
+      // Ohne Angabe wechseln die Fäuste sich ab.
+      punchSide = options.arm ? (options.arm === 'right' ? 1 : -1) : punchSide === 1 ? -1 : 1;
+      punchTotal = options.heavy ? PUNCH.heavySeconds : PUNCH.seconds;
+      punchReach = options.heavy ? PUNCH.heavyReach : PUNCH.reach;
+      punchLeft = punchTotal;
       impactLeft = 0;
+      chargeAmount = 0;
       return true;
+    },
+    charge(amount) {
+      chargeAmount = Math.max(0, Math.min(1, amount));
+    },
+    block(on) {
+      blocking = on;
     },
     impact(strength = 1) {
       if (punchLeft <= 0) return;
@@ -448,10 +485,13 @@ export function createHands(look: Look, key: string): Hands {
 
       // Wippen beim Gehen, Atmen, und die Hände hängen dem Blick leicht hinterher.
       bobPhase += dt * motion.speed * 2.3;
-      const walking = Math.min(1, motion.speed / 2.5);
+      const vertical = motion.vertical ?? 0;
+      // In der Luft kein Schrittwippen; die Hände bleiben beim Steigen etwas zurück und heben sich beim Fallen.
+      const walking = Math.abs(vertical) > 0.05 ? 0 : Math.min(1, motion.speed / 2.5);
+      const jumpLag = Math.max(-0.045, Math.min(0.04, -vertical * 0.007));
       const lag = (rate: number) => Math.max(-0.05, Math.min(0.05, rate * 0.014));
       sway.x += (lag(motion.yawRate) - sway.x) * k;
-      sway.y += (-lag(motion.pitchRate) - sway.y) * k;
+      sway.y += (-lag(motion.pitchRate) + jumpLag - sway.y) * k;
       root.position.set(
         sway.x + Math.cos(bobPhase) * 0.006 * walking,
         sway.y + Math.abs(Math.sin(bobPhase)) * -0.008 * walking + Math.sin(time * 1.6) * 0.0015,

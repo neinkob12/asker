@@ -5,24 +5,57 @@
 // Netz war hier nicht abrufbar (siehe docs/recherche/kvb-chlodwigplatz.md, dort steht, was nicht nachgeprüft ist). Die
 // Zielanzeigen nennen nur Orte und Liniennummern, kein Logo und keinen Schriftzug eines Unternehmens.
 
-/** Länge eines Wagenteils der Stadtbahn (Meter) und Abstände im Zug (passt zu `tools/build-vehicles.py`). */
 import { BUS_STOP_POINTS } from '../world/data/transitStops';
 
-export const TRAM_SECTION = 14.4;
-/** Abstand zweier Teile eines Wagens (Faltenbalg) und zweier gekuppelter Wagen (Kupplung). */
-export const TRAM_JOINT = 0.7;
-export const TRAM_COUPLER = 0.45;
-export const TRAM_WIDTH = 2.67;
-/** Zug in Doppeltraktion: zwei Wagen aus je zwei Teilen. */
-export const TRAM_SECTIONS = 4;
-/** Abstand der Vorderkante jedes Teils zur Spitze des Zuges (Meter). */
-export const SECTION_OFFSETS: readonly number[] = [
-  0,
-  TRAM_SECTION + TRAM_JOINT,
-  2 * TRAM_SECTION + TRAM_JOINT + TRAM_COUPLER,
-  3 * TRAM_SECTION + 2 * TRAM_JOINT + TRAM_COUPLER,
+/**
+ * Aufbau der Stadtbahn (Bauart wie die Kölner Niederflurwagen, dreiteilig; Maße aus `tools/build-transit.py`, dort stehen
+ * die Modelle). Ein Wagen besteht aus Kopfteil, Mittelteil und Kopfteil (Gelenke mit Faltenbalg), ein Zug fährt in
+ * Doppeltraktion (zwei Wagen, an den Köpfen gekuppelt). Das hintere Kopfteil jedes Wagens ist um 180° gedreht.
+ */
+
+export interface TramPart {
+  model: 'tram_cab' | 'tram_mid';
+  /** Länge des Wagenteils ohne Faltenbalg (Meter). */
+  length: number;
+  /** Um 180° gedreht (Führerstand zeigt nach hinten). */
+  rotated: boolean;
+}
+
+const CAB = 9.4;
+const MID = 8.6;
+export const TRAM_PARTS: readonly TramPart[] = [
+  { model: 'tram_cab', length: CAB, rotated: false },
+  { model: 'tram_mid', length: MID, rotated: false },
+  { model: 'tram_cab', length: CAB, rotated: true },
+  { model: 'tram_cab', length: CAB, rotated: false },
+  { model: 'tram_mid', length: MID, rotated: false },
+  { model: 'tram_cab', length: CAB, rotated: true },
 ];
-export const TRAIN_LENGTH = 4 * TRAM_SECTION + 2 * TRAM_JOINT + TRAM_COUPLER;
+/** Abstand zweier Teile eines Wagens (Faltenbalg) und zweier gekuppelter Wagen (Kupplung). */
+export const TRAM_JOINT = 0.55;
+export const TRAM_COUPLER = 0.5;
+export const TRAM_WIDTH = 2.65;
+export const TRAM_SECTIONS = TRAM_PARTS.length;
+/** Abstand der Vorderkante jedes Teils zur Spitze des Zuges (Meter). */
+export const SECTION_OFFSETS: readonly number[] = (() => {
+  const out: number[] = [];
+  let at = 0;
+  TRAM_PARTS.forEach((part, i) => {
+    out.push(at);
+    const next = TRAM_PARTS[i + 1];
+    at += part.length + (next && next.model === 'tram_cab' && part.model === 'tram_cab' ? TRAM_COUPLER : TRAM_JOINT);
+  });
+  return out;
+})();
+export const TRAIN_LENGTH = SECTION_OFFSETS[TRAM_SECTIONS - 1] + TRAM_PARTS[TRAM_SECTIONS - 1].length;
+
+/** Aufbau der Busse (Meter): Länge der Teile und Faltenbalg des Gelenkbusses (passt zu `tools/build-transit.py`). */
+export const BUS_SECTIONS = {
+  solo: 12,
+  front: 9,
+  rear: 8.1,
+  bellows: 1,
+} as const;
 
 /** Ein Fahrzeug als Rechteck für Stöße (Mitte, Blickrichtung, halbe Länge und Breite in Metern). */
 export interface Footprint {

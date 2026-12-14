@@ -3,7 +3,8 @@
 // Anfang der nächsten. An einigen Kreuzungen stehen Ampeln mit zwei Gruppen (längs und quer). Reine Logik ohne three.js.
 
 import type { KiezRoad } from '../world/types';
-import { offsetLine, Polyline } from './geom';
+import { cutLine, filletLine, LanePath, smoothBend } from './curves';
+import { offsetLine } from './geom';
 
 /** Straßen, auf denen Autos fahren. */
 export const DRIVE_CLASSES: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'residential']);
@@ -17,7 +18,7 @@ export const CRUISE: Readonly<Record<string, number>> = {
 
 export interface Lane {
   id: number;
-  poly: Polyline;
+  poly: LanePath;
   /** Index der Straße in den Daten; -1 bei einem Bogen über die Kreuzung. */
   road: number;
   /** Knoten am Anfang und Ende (nur bei Spuren auf Straßen, sonst -1). */
@@ -112,7 +113,7 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
     const add = (line: number[], from: number, to: number) => {
       const lane: Lane = {
         id: lanes.length,
-        poly: new Polyline(line),
+        poly: new LanePath(filletLine(line, CORNER_RADIUS)),
         road: index,
         from,
         to,
@@ -179,31 +180,55 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
     lane.hold = hold;
   }
 
+  // Welche Spuren haben Nachfolger? Nur dort wird das Ende gekürzt (sonst bleibt es am Rand des Ausschnitts stehen).
+  const targetsOf = (lane: Lane): number[] => {
+    const all = roadLanesFrom(lanes, roadCount, lane.to);
+    const others = all.filter((j) => lanes[j].road !== lane.road);
+    return others.length > 0 ? others : all;
+  };
+  const hasPredecessor = new Set<number>();
+  const targets: number[][] = [];
+  for (let i = 0; i < roadCount; i++) {
+    targets.push(targetsOf(lanes[i]));
+    for (const j of targets[i]) hasPredecessor.add(j);
+  }
+  // Die Bögen sollen die ganze Kreuzung ausfüllen: Die Spuren enden und beginnen ein Stück vor dem Knoten.
+  const cutEnd: number[] = [];
+  const cutStart: number[] = [];
+  for (let i = 0; i < roadCount; i++) {
+    const lane = lanes[i];
+    const room = lane.poly.length * TRIM_SHARE;
+    cutEnd.push(targets[i].length > 0 ? Math.min(room, nodes[lane.to].roads.size >= 3 ? TRIM : TRIM_SMALL) : 0);
+    cutStart.push(hasPredecessor.has(i) ? Math.min(room, nodes[lane.from].roads.size >= 3 ? TRIM : TRIM_SMALL) : 0);
+  }
+  for (let i = 0; i < roadCount; i++) {
+    const lane = lanes[i];
+    if (cutStart[i] + cutEnd[i] > 0) lane.poly = new LanePath(cutLine(lane.poly, cutStart[i], cutEnd[i]));
+    lane.hold = Math.max(MIN_HOLD, lane.hold - cutEnd[i]);
+  }
+
   // Bögen über die Kreuzungen: vom Ende jeder Spur zum Anfang der Spuren, die dort beginnen (ohne Wenden).
   for (let i = 0; i < roadCount; i++) {
     const lane = lanes[i];
     const end = lane.poly.at(lane.poly.length);
     const ex = end.x;
     const ey = end.y;
-    const node = nodes[lane.to];
-    let targets = roadLanesFrom(lanes, roadCount, lane.to).filter((j) => lanes[j].road !== lane.road);
-    if (targets.length === 0) targets = roadLanesFrom(lanes, roadCount, lane.to);
-    if (targets.length === 0) {
+    if (targets[i].length === 0) {
       lane.exit = Math.abs(ex) > options.half - 8 || Math.abs(ey) > options.half - 8;
       continue;
     }
-    for (const j of targets) {
+    for (const j of targets[i]) {
       const target = lanes[j];
       const start = target.poly.at(0);
-      const curve = bend(ex, ey, end.dx, end.dy, start.x, start.y, start.dx, start.dy, node.x, node.y);
+      const curve = smoothBend(ex, ey, end.dx, end.dy, start.x, start.y, start.dx, start.dy);
       const junction: Lane = {
         id: lanes.length,
-        poly: new Polyline(curve),
+        poly: new LanePath(curve),
         road: -1,
         from: -1,
         to: -1,
         next: [j],
-        speed: Math.min(lane.speed, target.speed) * (turnFactor(end.dx, end.dy, start.dx, start.dy) * 0.5 + 0.5),
+        speed: Math.min(lane.speed, target.speed),
         width: Math.min(lane.width, target.width),
         light: null,
         exit: false,
@@ -229,8 +254,16 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
   return { lanes, roadLanes, lights };
 }
 
-/** So weit vor dem Ende einer Spur liegt die Haltelinie (Meter). */
+/** So weit vor dem Ende einer Spur liegt die Haltelinie (Meter), bevor die Spuren gekürzt werden. */
 export const STOP_BACK = 2;
+/** Radius, mit dem die Ecken der Spurlinien gerundet werden (Meter). */
+const CORNER_RADIUS = 10;
+/** So viel Spur (Meter) überlassen Knoten mit mindestens drei Straßen bzw. einfache Übergänge den Bögen, höchstens dieser Anteil der Spur. */
+const TRIM = 7;
+const TRIM_SMALL = 3.5;
+const TRIM_SHARE = 0.4;
+/** Kleinster Abstand der Haltelinie zum (gekürzten) Spurende. */
+const MIN_HOLD = 0.6;
 /** Abstand der wartenden Front zu fremden Spuren und die größte Haltelinie (Meter). */
 const HOLD_CLEAR = 3;
 const HOLD_MAX = 12;
@@ -238,51 +271,6 @@ const HOLD_MAX = 12;
 function roadLanesFrom(lanes: readonly Lane[], count: number, node: number): number[] {
   const out: number[] = [];
   for (let j = 0; j < count; j++) if (lanes[j].from === node) out.push(j);
-  return out;
-}
-
-/** 1 = geradeaus, 0 = rechtwinklig, darunter Wenden. */
-function turnFactor(ax: number, ay: number, bx: number, by: number): number {
-  return Math.max(0, ax * bx + ay * by);
-}
-
-/** Bogen als quadratische Kurve: Kontrollpunkt ist der Schnitt der beiden Fahrtrichtungen (sonst die Kreuzungsmitte). */
-function bend(
-  ax: number,
-  ay: number,
-  adx: number,
-  ady: number,
-  bx: number,
-  by: number,
-  bdx: number,
-  bdy: number,
-  cx: number,
-  cy: number,
-): number[] {
-  const gap = Math.hypot(bx - ax, by - ay);
-  if (gap < 0.4) return [ax, ay, bx, by];
-  // Schnitt der Geraden a + t·da und b − u·db.
-  const det = adx * -bdy - ady * -bdx;
-  let kx = cx;
-  let ky = cy;
-  if (Math.abs(det) > 0.15) {
-    const t = ((bx - ax) * -bdy - (by - ay) * -bdx) / det;
-    if (t > 0 && t < gap * 2) {
-      kx = ax + adx * t;
-      ky = ay + ady * t;
-    }
-  } else {
-    // Fast gerade: Mitte als Kontrollpunkt.
-    kx = (ax + bx) / 2;
-    ky = (ay + by) / 2;
-  }
-  const out: number[] = [];
-  const steps = Math.max(2, Math.min(8, Math.ceil(gap / 2)));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const u = 1 - t;
-    out.push(u * u * ax + 2 * u * t * kx + t * t * bx, u * u * ay + 2 * u * t * ky + t * t * by);
-  }
   return out;
 }
 

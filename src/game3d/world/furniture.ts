@@ -227,6 +227,11 @@ function shadeOf(ny: number, y: number): number {
 
 export class FurnitureLayer {
   private readonly items: Item[] = [];
+  /**
+   * Haken: Wer ein Möbel übernimmt (zum Beispiel ein Fahrrad, das der Spieler nehmen kann), gibt true zurück; es kommt
+   * dann nicht in die verschmolzenen Kacheln.
+   */
+  intercept: ((id: string, x: number, y: number, heading: number, options: FurnitureOptions) => boolean) | null = null;
 
   constructor(
     private readonly materialOf: (bucket: Bucket) => Material,
@@ -242,6 +247,7 @@ export class FurnitureLayer {
    * Hochachse (wie bei `place`).
    */
   add(id: string, x: number, y: number, h: number, heading: number, options: FurnitureOptions = {}): void {
+    if (this.intercept?.(id, x, y, heading, options)) return;
     const model = furnitureModel(id);
     const scale = options.scale ?? 1;
     const quaternion = new Quaternion().setFromEuler(new Euler(options.rotX ?? 0, heading, options.rotZ ?? 0, 'YXZ'));

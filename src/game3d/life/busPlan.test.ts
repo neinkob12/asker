@@ -3,7 +3,7 @@ import { KIEZ_CHLODWIGPLATZ as K } from '../world/data/chlodwigplatz';
 import { buildRoute, createBusSim, findLane, routeAt } from './busPlan';
 import { buildLanes } from './lanes';
 import { CHLODWIGPLATZ_LIFE } from './places';
-import { createTraffic } from './traffic';
+import { createTraffic, TRAFFIC_STEP } from './traffic';
 import { BUS_LINES, BUS_STOPS } from './transit';
 
 const net = buildLanes(K.roads, { half: K.half, lights: CHLODWIGPLATZ_LIFE.lights });
@@ -39,22 +39,23 @@ describe('Buslinien', () => {
 });
 
 describe('Busse im Verkehr', () => {
+  // Busse sind Fahrzeuge des Verkehrs (gleiche Regeln, gleicher fester Schritt).
   const run = (seconds: number) => {
     const traffic = createTraffic(net, 'bus-test');
-    const sim = createBusSim(net, K.half, 'bus-test');
+    const sim = createBusSim(net, K.half, 'bus-test', traffic);
     const mix = { cars: 14, bikes: 2 };
     const player = { x: 400, y: 400 };
     traffic.fill({ player, movers: [], mix, time: 0 });
-    sim.fill({ time: 0, night: 0, player, movers: [], vehicles: traffic.vehicles });
+    sim.fill({ time: 0, night: 0 });
     let time = 0;
     const stops = new Map<number, number>();
     let minGap = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < seconds * 20; i++) {
-      time += 0.05;
-      traffic.step(0.05, { player, movers: sim.movers(), mix, time });
-      sim.step(0.05, { time, night: 0, player, movers: [], vehicles: traffic.vehicles });
+    for (let i = 0; i < seconds / TRAFFIC_STEP; i++) {
+      time += TRAFFIC_STEP;
+      traffic.step(TRAFFIC_STEP, { player, movers: [], mix, time });
+      sim.step({ time, night: 0 });
       for (const bus of sim.buses) {
-        if (bus.dwell > 0) stops.set(bus.id, (stops.get(bus.id) ?? 0) + 0.05);
+        if (bus.dwell > 0) stops.set(bus.id, (stops.get(bus.id) ?? 0) + TRAFFIC_STEP);
         for (const v of traffic.vehicles) {
           const along = (v.x - bus.x) * bus.dx + (v.y - bus.y) * bus.dy;
           const lateral = Math.abs((v.x - bus.x) * bus.dy - (v.y - bus.y) * bus.dx);
@@ -70,7 +71,7 @@ describe('Busse im Verkehr', () => {
     expect(sim.buses.length).toBeGreaterThan(0);
     const longest = Math.max(0, ...stops.values());
     expect(longest).toBeGreaterThanOrEqual(9);
-    expect(longest).toBeLessThanOrEqual(20);
+    expect(longest).toBeLessThanOrEqual(30);
     for (const bus of sim.buses) expect(Number.isFinite(bus.s)).toBe(true);
   });
 

@@ -10,8 +10,9 @@
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
-//   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; im Spiel: E steigt ein und aus, W Gas, S Bremse und
-//   Rückwärts, A D lenken, Leertaste Handbremse, V Kamera Fahrersitz oder Verfolger)
+//   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; &auto=rad oder &auto=roller: auf dem nächsten Fahrrad bzw.
+//   E-Roller; im Spiel: E steigt ein, auf oder ab, W Gas (Rad: treten), S Bremse und Rückwärts, A D lenken, Leertaste
+//   Handbremse, V Kamera Verfolger, weit oder Motorhaube, Maus dreht die Kamera um das Fahrzeug; zu Fuß springt die Leertaste)
 //   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
@@ -22,6 +23,7 @@ import { createHud } from '../ego/hud';
 import { MELEE } from '../ego/melee';
 import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
+import { downness, hurt, newVitals, stepVitals } from '../ego/vitals';
 import { DynamicColliders } from '../engine/colliders';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
@@ -32,10 +34,11 @@ import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
-import { GALLERY_PER_ROW, GALLERY_SPACING, galleryIds } from '../world/gallery';
+import { GALLERY_PER_ROW, galleryIds } from '../world/gallery';
 import { roomToWorld } from '../world/interiors/plan';
 import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
+import { createFightUi } from './fightUi';
 import { GALLERY_GROUPS } from './gallery';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
@@ -114,9 +117,15 @@ function start(): void {
   const player = createPlayer(
     stage.camera,
     stage.renderer.domElement,
-    { collision: kiez.collision, dynamic: colliders, groundAt: kiez.groundAt, half: kiez.data.half },
+    {
+      collision: kiez.collision,
+      dynamic: colliders,
+      solids: kiez.solids,
+      groundAt: kiez.groundAt,
+      half: kiez.data.half,
+    },
     (locked) => {
-      panel.setHint(locked ? 'WASD laufen · Umschalt rennen · Esc gibt die Maus frei' : HINT);
+      panel.setHint(locked ? 'WASD laufen · Umschalt rennen · Leertaste springen · Esc gibt die Maus frei' : HINT);
     },
   );
 
@@ -180,7 +189,7 @@ function start(): void {
   };
 
   const HINT =
-    'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste · E Auto nehmen (dann W S A D, Leertaste, V)';
+    'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Leertaste springen · E Auto nehmen oder grüßen · Tab Handy · G Übergabe · F Fäuste (im Auto: W S A D, Leertaste Handbremse, V)';
   const setHands = (value: HandState, instant = false) => {
     state.hands = value;
     hands.setState(value, instant);
@@ -381,14 +390,13 @@ function start(): void {
       const rise = Number(params.get('oben') ?? 1.6);
       const first = focus === null ? null : Number(focus);
       const cols = GALLERY_PER_ROW;
+      const spacing = gallery.spacing;
       const gx =
-        first === null
-          ? gallery.x
-          : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * GALLERY_SPACING;
+        first === null ? gallery.x : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * spacing;
       const gy =
         first === null
           ? gallery.y
-          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * GALLERY_SPACING;
+          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * spacing;
       player.lookFrom([gx, gy - distance, rise], [gx, gy, height], true);
     } else if (focus !== null) {
       const y = figureY(Number(focus));
@@ -415,26 +423,87 @@ function start(): void {
   // Mit erhobenen Fäusten schlägt ein Klick zu (die Maus ist dann schon im Spiel gefangen).
   // Der Treffer zählt, wenn die Faust vorn ist (MELEE.impactAt): Wer dann im Kegel vor dem Spieler steht, wird getroffen.
   let swing = -1;
-  stage.renderer.domElement.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || document.pointerLockElement !== stage.renderer.domElement || driving.active) return;
-    throwPunch();
+  let swingHeavy = false;
+  /** Seit wann die linke Taste gehalten wird (Sekunden, −1 = nicht gedrückt): Halten holt aus, Loslassen schlägt hart zu. */
+  let held = -1;
+  const CHARGE_SECONDS = 0.45;
+  const vitals = newVitals();
+  const fightUi = createFightUi(container);
+  /** Kurzes Einfrieren beim Treffer (Hit-Stop): Welt und Leben stehen, Spieler und Hände laufen weiter. */
+  let hitStop = 0;
+  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active;
+  const canvas = stage.renderer.domElement;
+  const inGame = () => document.pointerLockElement === canvas;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!inGame() || driving.active) return;
+    if (event.button === 0 && fists()) held = 0;
+    if (event.button === 2 && fists()) {
+      hands.block(true);
+      life?.setBlocking(true);
+    }
   });
-  const throwPunch = () => {
-    if (hands.punch()) swing = MELEE.impactAt;
+  window.addEventListener('pointerup', (event) => {
+    if (event.button === 0 && held >= 0) {
+      const heavy = held >= CHARGE_SECONDS;
+      held = -1;
+      hands.charge(0);
+      throwPunch(heavy);
+    }
+    if (event.button === 2) {
+      hands.block(false);
+      life?.setBlocking(false);
+    }
+  });
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  const throwPunch = (heavy = false) => {
+    if (hands.punch({ heavy })) {
+      swing = heavy ? MELEE.impactAt + 0.14 : MELEE.impactAt;
+      swingHeavy = heavy;
+    }
   };
   const resolveSwing = (dt: number) => {
+    if (held >= 0) {
+      held += dt;
+      hands.charge(Math.min(1, held / CHARGE_SECONDS));
+    }
     if (swing < 0) return;
     swing -= dt;
     if (swing >= 0) return;
     swing = -1;
-    const result = life?.punch({ x: player.x, y: player.y, yaw: player.yaw });
+    const heavy = swingHeavy;
+    // nextArm ist der andere Arm als der, der gerade zugeschlagen hat.
+    const usedArm: 'L' | 'R' = hands.nextArm === 'left' ? 'R' : 'L';
+    const result = life?.punch(
+      { x: player.x, y: player.y, yaw: player.yaw, pitch: player.pitch },
+      { hand: usedArm, heavy },
+    );
     lab.lastPunch = result ?? null;
     if (!result?.hit) return;
-    hands.impact(result.down ? 1 : 0.8);
-    // Kamera-Ruck nach oben und leicht zur Seite, die Aufmerksamkeit steigt (nicht über 1).
-    player.kick(0.035);
-    heat = Math.min(1, heat + 0.07);
+    hands.impact(result.down ? 1 : heavy ? 0.95 : 0.8);
+    // Kamera-Ruck, kurzes Einfrieren und steigende Aufmerksamkeit (Totschlag zieht die Polizei am stärksten an).
+    player.kick(heavy ? 0.055 : 0.035, (usedArm === 'L' ? -1 : 1) * 0.012);
+    hitStop = heavy || result.down ? 0.07 : 0.045;
+    const more = result.dead ? 0.6 : result.ko ? 0.35 : result.down ? 0.18 : heavy ? 0.1 : 0.07;
+    heat = Math.min(1, heat + more);
     hud.set({ heat });
+  };
+  /** Gegenschläge auf den Spieler: Ruck, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
+  const takeHits = () => {
+    for (const hit of life?.takePlayerHits() ?? []) {
+      if (hit.result === 'blocked') {
+        player.kick(0.015);
+        continue;
+      }
+      if (hit.result !== 'hit') continue;
+      player.kick(0.05, 0.03);
+      hitStop = Math.max(hitStop, 0.05);
+      if (hurt(vitals, hit.damage)) {
+        held = -1;
+        hands.charge(0);
+        hands.block(false);
+        life?.setBlocking(false);
+      }
+    }
   };
 
   // Wetter: Im Modus „Mal so, mal so“ regnet es nur manchmal, nach einem festen Plan (world/weather.ts).
@@ -483,25 +552,37 @@ function start(): void {
     player.update(dt);
     driving.update(dt, stage.camera);
     resolveSwing(dt);
+    takeHits();
+    stepVitals(vitals, dt);
+    const lying = downness(vitals);
+    stage.camera.rotation.z = lying * 0.9;
+    stage.camera.position.y -= lying * 1.1;
+    fightUi.update(vitals);
+    // Hit-Stop: die Welt steht einen Augenblick, Spieler und Hände laufen weiter.
+    const worldDt = hitStop > 0 ? 0 : dt;
+    hitStop = Math.max(0, hitStop - dt);
     // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
     hands.update(dt, {
       speed: player.speed,
+      vertical: player.verticalSpeed,
       yawRate: (player.yaw - lastYaw) / Math.max(dt, 1e-3),
       pitchRate: (player.pitch - lastPitch) / Math.max(dt, 1e-3),
     });
     lastYaw = player.yaw;
     lastPitch = player.pitch;
     handsLayer.setEnabled(hands.visible);
-    kiez.update(dt, stage.camera);
+    kiez.update(worldDt, stage.camera);
     // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
     const shopPrompt = driving.active ? driving.prompt() : (kiez.interiors.prompt() ?? driving.prompt());
-    const promptKey = shopPrompt ? `${shopPrompt.text}|${shopPrompt.target}` : '';
+    const promptKey = shopPrompt
+      ? `${shopPrompt.text}|${shopPrompt.target}|${'after' in shopPrompt ? shopPrompt.after : ''}`
+      : '';
     if (promptKey !== lastPrompt && params.get('hinweis') !== '1') {
       lastPrompt = promptKey;
       hud.set({ prompt: shopPrompt });
     }
     people.update(dt, stage.camera);
-    life?.update(dt, stage.camera);
+    life?.update(worldDt, stage.camera);
   };
   stage.onFrame((dt) => {
     lab.frames++;
@@ -547,7 +628,10 @@ function start(): void {
     }
   });
   // &auto=1: gleich im nächsten geparkten Auto sitzen (Bilder und Tests).
-  if (params.get('auto') === '1') driving.enterNearest(80);
+  const autoStart = params.get('auto');
+  if (autoStart === '1') driving.enterNearest(80);
+  else if (autoStart === 'rad') driving.enterNearest(80, 'bike');
+  else if (autoStart === 'roller') driving.enterNearest(80, 'escooter');
   stage.start();
 
   // Für Bildschirmfotos und zum Ausprobieren in der Konsole.
@@ -562,9 +646,33 @@ function start(): void {
       colliders,
       punch: throwPunch,
       simulate,
+      /** Kampf ausprobieren: Leute in der Nähe und den Spieler vor eine von ihnen stellen. */
+      fight: {
+        people: () => life?.people() ?? [],
+        /** Stellt den Spieler `distance` Meter vor die Person mit dem Index `index` (nächste zuerst) und lässt ihn sie ansehen. */
+        face(index = 0, distance = 1, from = 0) {
+          const people = (life?.people() ?? [])
+            .filter((p) => p.phase === 'idle')
+            .map((p) => ({ ...p, d: Math.hypot(p.x - player.x, p.y - player.y) }))
+            .sort((a, b) => a.d - b.d);
+          const target = people[index];
+          if (!target) return null;
+          // Von der Seite, aus der die Person kommt (from = 0: von vorn, ±π/2: von der Seite).
+          const heading = target.heading;
+          const dirX = Math.sin(heading + from);
+          const dirY = -Math.cos(heading + from);
+          const ex = target.x + dirX * distance;
+          const ey = target.y + dirY * distance;
+          player.lookFrom([ex, ey, 0], [target.x, target.y, 1.5]);
+          return target;
+        },
+        life,
+      },
       drive: {
         /** Steigt ein: in das Auto in Reichweite, sonst in das nächste geparkte im Umkreis von 60 m. */
         enter: () => driving.enter() || driving.enterNearest(60),
+        /** Steigt in das nächste geparkte Fahrzeug eines Modells (`'bike'`, `'escooter'`, `'klein'` …) im Umkreis. */
+        enterModel: (model: string, radius = 60) => driving.enterNearest(radius, model),
         exit: () => driving.exit(),
         hold: driving.hold,
         place: driving.place,

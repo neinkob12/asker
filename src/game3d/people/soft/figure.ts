@@ -25,6 +25,7 @@ import {
 } from 'three';
 import { keyedRandom, type Look } from '../../../core';
 import { type DetailPlan, type FigureOptions, planDetails, wearsUniform } from '../details';
+import { createFightControl } from '../fightControl';
 import { gazeAt } from '../gaze';
 import { createMotion, type Posture } from '../motion';
 import type { Mood } from '../paintFace';
@@ -32,9 +33,9 @@ import { HAIR, PANTS, SHOES, skinColor, topColor, UNIFORM_PANTS } from '../palet
 import { createPhone } from '../props';
 import { type Shape, shapeOf } from '../rig';
 import { FIGURE_DENSITY } from '../sheet';
-import type { Figure } from '../types';
+import type { Condition, Figure } from '../types';
 import { buildBody } from './body';
-import { createExpression } from './expression';
+import { createExpression, LID_CLOSED } from './expression';
 import { buildHead, HEAD_TEXTURE, type HeadSpec, headSpec, MORPHS } from './head';
 import { mixHex, SoftMesh, shadeHex } from './mesh';
 import { paintHead } from './paintHead';
@@ -312,11 +313,16 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
     motion.look(lookYaw, lookPitch, lookWeight);
   };
 
+  // Zustand nach einem Kampf: Augen zu, Schmerz im Gesicht (gleitet weich hinüber).
+  const goal: Condition = { shut: 0, pain: 0 };
+  const cond: Condition = { shut: 0, pain: 0 };
+  const fight = createFightControl(rig, motion, (c) => Object.assign(goal, c));
   const face = rig.face;
   const object: Object3D = root;
   return {
     kind: 'code',
     object,
+    fight,
     height: (115 / FIGURE_DENSITY) * shape.scale,
     update(dt: number, speed: number): void {
       const step = Math.min(dt, 0.1);
@@ -324,7 +330,8 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
       updateLook(step);
       motion.setHeading(object.rotation.y);
       motion.update(dt, speed);
-      phone.object.visible = motion.shown.kind === 'phone' && motion.shown.weight > 0.35;
+      phone.object.visible =
+        (motion.shown.kind === 'phone' || motion.shown.kind === 'film') && motion.shown.weight > 0.35;
       const talking = motion.shown.kind === 'talk' ? motion.shown.weight : 0;
       const pose = expression.update(step, {
         talking,
@@ -332,6 +339,20 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
         gazePitch: hasTarget ? eyePitch : motion.shown.kind === 'phone' ? 0.3 : 0,
         gazeWeight: hasTarget ? lookWeight : motion.shown.kind === 'phone' ? motion.shown.weight : 0,
       });
+      const k = 1 - Math.exp(-step * 9);
+      cond.shut += (goal.shut - cond.shut) * k;
+      cond.pain += (goal.pain - cond.pain) * k;
+      if (cond.shut > 0.002 || cond.pain > 0.002) {
+        // Bewusstlos: Lider zu, Kiefer locker, Blick nach oben gedreht; Schmerz: Brauen hoch, Mund gepresst, Lider zusammen.
+        const { shut, pain } = cond;
+        pose.lidUpper += (LID_CLOSED - pose.lidUpper) * shut + 0.3 * pain * (1 - shut);
+        pose.lidLower += 0.2 * pain + 0.1 * shut;
+        pose.jaw = pose.jaw * (1 - shut) + 0.07 * shut + 0.05 * pain;
+        pose.eyePitch -= 0.25 * shut;
+        pose.morphs.browInnerUp = Math.max(pose.morphs.browInnerUp, 0.9 * pain);
+        pose.morphs.frown = Math.max(pose.morphs.frown, 0.65 * pain);
+        pose.morphs.press = Math.max(pose.morphs.press, 0.45 * pain * (1 - shut));
+      }
       MORPHS.forEach((id, i) => {
         influences[i] = pose.morphs[id];
       });
@@ -341,8 +362,8 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
       for (const lid of [face.lidUL, face.lidUR]) lid.rotation.set(pose.lidUpper, pose.eyeYaw * 0.35, 0);
       for (const lid of [face.lidLL, face.lidLR]) lid.rotation.set(-pose.lidLower, pose.eyeYaw * 0.25, 0);
     },
-    gesture(kind, seconds): void {
-      motion.gesture(kind, seconds);
+    gesture(kind, seconds, immediate): void {
+      motion.gesture(kind, seconds, immediate);
     },
     lookAt(point: Vector3 | null): void {
       hasTarget = point !== null;

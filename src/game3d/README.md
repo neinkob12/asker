@@ -44,7 +44,7 @@ src/game3d/
                        und `tools/trees.blend` (zum Nachbearbeiten); fest gewürfelt, neu erzeugen ergibt dieselben Bäume
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
   life/                Leben auf der Straße: Passanten, Szenen, Verkehr, Stadtbahn, Tauben (Logik ohne three.js plus *View.ts)
-  drive/               Autos klauen und fahren: Fahrphysik, Stöße, Kamera, Zielsuche (Logik ohne three.js) und `index.ts` als Verbindung
+  drive/               Autos, Räder und Roller klauen und fahren: Fahrphysik, Federung, Stöße, Verfolgerkamera, Zielsuche (Logik ohne three.js) und `index.ts` als Verbindung
   lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
 public/game3d/models/  freie Modelle mit Herkunft und Lizenz (LIZENZ.md)
 ```
@@ -210,7 +210,15 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   Kreuzungen, Ampeln an einigen Kreuzungen (zwei Gruppen, nicht im Kreisel). Autos, Taxis, Lieferwagen, Radfahrer und
   E-Roller halten Abstand entlang der Spur, warten an einer Haltelinie, die nicht in fremde Spuren ragt, und fahren nur in
   eine Kreuzung, wenn kein kreuzender oder einmündender Weg belegt ist (`junctionConflicts`); in den Kreisel fädelt nur ein,
-  wer ihn halb leer findet. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
+  wer ihn halb leer findet. Drei Schichten gegen Ineinanderfahren: Abstand in der Spurkette (auch auf Geschwister-Bögen), Reservierung der
+  Kreuzungsbögen samt Platz dahinter und eine Körperprüfung, die nie umgangen wird. Wer lange ohne echten Grund steht, wird
+  nach 14 s und mehr als 45 m Abstand zum Spieler oder nach 45 s herausgenommen (`removedStuck`); steht ein Mensch auf der
+  Fahrbahn, weicht ein Auto nach 4 s aus, wenn der Gegenverkehr frei ist, sonst wartet es. **Kurven** (`curves.ts`): Ecken werden
+  gerundet, Bögen sind quintische Kurven (Richtung und Krümmung stetig, `LanePath`); das Tempo folgt der Krümmung
+  (`LATERAL_ACCEL` 2,2 m/s²) und der Verkehr bremst vorher. `trafficView.ts` leitet daraus Vorder- und Hinterachse ab. Messen:
+  `life/flowHarness.ts` und `flow.test.ts` (5 Minuten ohne Fenster: Stillstand, Überlappungen, Busstrecken, Querbeschleunigung;
+  `FLOW_LOG=1` zeigt die Zahlen). Die Reifen stehen auf dem Boden, weil die Unterseite aus der Geometrie gemessen wird
+  (`restOffset` in `world/vehicles.ts`), geparkte Autos rücken von der Bordsteinkante. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
 - **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.
@@ -246,6 +254,27 @@ Bewegliche, dann die festen Strecken, damit niemand durch eine Wand gedrückt wi
 (x Osten, y Norden), `heading` = Richtung der Längsachse (0 = Osten, gegen den Uhrzeigersinn). Fahrzeuge bremsen schon
 für Spieler auf der Fahrbahn (`life/traffic.ts`, `movers`), die Bahn hält vor ihm, Passanten weichen aus (`life/crowd.ts`).
 
+**Springen und Höhe (Rückmeldung des Spielers: „Man kann nicht springen“):** Die Leertaste springt zu Fuß (im Auto bleibt sie
+Handbremse: `engine/player.ts` nimmt den Druck nur an, solange `driving` aus ist, und `setDriving` räumt Tasten und Puffer
+ab). Die Rechnung steht in `engine/body.ts` (reine Mathematik, getestet in `body.test.ts`): feste Teilschritte von
+höchstens 1/120 s (`advance`, unabhängig von der Bildrate). Werte: Sprunghöhe `JUMP_HEIGHT` 0,95 m, Schwerkraft 22 m/s²
+(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,45 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
+Sprung (`CUT_FACTOR`, etwa ein Drittel der Höhe), Coyote-Zeit 0,1 s, Sprungpuffer 0,12 s (zu früh gedrückt springt beim
+Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), Landung federt die Kamera
+ein und nickt kurz (`landDip`, `kick`), die Hände schwingen mit (`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon
+und bleibt, Ducken gibt es nicht.
+**Höhenkollision:** Der Spieler hat eine Höhe über Grund (`foot`, Szenen-Höhe der Füße; der Boden kommt aus `groundAt`).
+Jede Strecke im `SegmentGrid` kann eine Oberkante `top` haben (`Segment.top`, absolut in der Szene; `kind` nennt die Art),
+Körper in `DynamicColliders` ebenso (`BodyOptions.top`, `pushOut(…, feet)`); ohne Angabe sind sie unendlich hoch wie bisher
+(Hauswände, Bäume, Laternen, Tonnen, Kästen, Autos). Eine Strecke hält die Füße nur auf, solange sie mehr als eine
+Toleranz unter `top` sind (am Boden `STEP_UP` 0,3 m, in der Luft `STEP_TOLERANCE` 0,08 m): Stufen bis 0,3 m geht man
+hinauf (Bordstein, Schwelle; die Augenhöhe folgt weich), höhere Dinge nur springend. Niedrige Körper mit Standfläche
+(`solids`, `PropsResult.solids`, `kiez.solids`) tragen: man landet und läuft darauf, geht über die Kante hinaus und fällt,
+bis `STEP_DOWN` 0,35 m bleibt man am Boden. Die Höhen stehen als Daten in `COLLIDER_TOP` (`world/placement.ts`, über die
+`kind`-Angabe von `postCollider`/`boxCollider`/`pushCollider`): Kisten vor dem Büdchen 0,5, Kübel 0,6, Bank 0,45 (die
+Sitzfläche), Bistrotisch 0,75, Fahrradbügel 0,8, Poller 0,9, Hydrant 0,75; Tonnen, Kästen, Zäune und Autos sind zu hoch zum
+Springen. Hauswände haben nie eine Oberkante: Niemand kommt springend in ein Haus oder aus der Welt (Test mit Dauerspringen
+gegen Wand und Rand).
 **Schlagen:** Mit F hat man die Fäuste, ein Klick schlägt zu (im Labor: Maus gefangen, `kiezLab.punch()` zum Probieren,
 `kiezLab.simulate(dt)` rechnet Schritte ohne Zeichnen). Der Treffer zählt, wenn die Faust vorn ist (`MELEE.impactAt`):
 `ego/melee.ts` (`pickTarget`) wählt, wen man vor sich hat (1,15 m bis zur Körperkante, Kegel von 50° plus Körperbreite;
@@ -257,60 +286,113 @@ und heben die Arme). Das Gesicht zeigt Angst oder Wut (`Figure.setMood`), die Fi
 im Umkreis von 9 m schauen hin und bleiben stehen oder rennen weg (`alarm`); Leute in Szenen rennen nie, sie stehen
 fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke der Straße werden ignoriert
 (`take` in `life/fights.ts`). Wer weggerannt ist, verschwindet am Ende seines Wegs (`startFlee` in `life/crowd.ts`).
-Treffer-Gefühl: Kamera-Ruck (`Player.kick`), Faust stoppt am Ziel und federt zurück (`Hands.impact`), die Aufmerksamkeit
-in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Spieler, noch keine Folgen im Spiel
-(Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+**Kampf, Fallen, K.O. und Tod (Runde 8):**
+
+- **Steuerung (Labor):** F = Fäuste; Klick = Schlag, die Fäuste wechseln sich ab; Taste halten = ausholen, loslassen =
+  schwerer Schlag; rechte Maustaste = Deckung (`Hands.block`, `life.setBlocking`). Beim Treffer: Hit-Stop von 45 bis 70 ms
+  (Welt steht, Hände und Blick laufen weiter), Kamera-Ruck zur Schlagseite, Aufmerksamkeit steigt (Schlag 0,07, schwer 0,1,
+  Sturz 0,18, K.O. 0,35, Tod 0,6).
+- **Treffer mit Kraft und Richtung** (`people/reactions.ts`, `hitPose`): Kopf oder Körper, Seite nach Schlagarm; der Kopf
+  schnappt weg, der Oberkörper dreht, bei Körpertreffern klappt er nach vorn. Taumeln geht mit echten Schritten rückwärts
+  (der Gang läuft mit negativem Tempo, `Motion.update`), nicht als Gleiten.
+- **Fallen** (`people/ragdoll.ts`, rein, getestet): ein Verlet-Skelett aus 16 Massepunkten (Schritt 1/120 s, Abstandsketten,
+  Gelenkgrenzen an Knien und Ellbogen, Boden mit Bordstein über `groundAt`). Ein „Tonus“-Plan je Fallart (`back`, `side`,
+  `knees`, `forward`, `limp`) trägt die Hüfte, lässt die Knie einknicken, den Oberkörper verzögert folgen, die Hände fangen
+  oder hängen schlaff (bei K.O.), der Kopf schwingt. Die Art wählt `chooseFall` fest aus Schlüssel, Richtung und Kraft.
+  `poseOf` macht aus den Punkten Knochen-Drehungen, `Motion.setOverride` legt sie auf das Skelett (`FightControl`,
+  `people/fightControl.ts`; nur weiche Figuren haben es, Block- und Paketfiguren kippen als Ganzes).
+- **Aufstehen** (`people/rise.ts`): Aufstützen, Knien, Hocke, Stehen als Schlüsselwinkel; die Hüfte folgt aus dem
+  Bodenkontakt der Vorwärtskinematik (nichts steckt im Boden, nichts schwebt), danach geht die Figur benommen in den Gang
+  über (`dazed`).
+- **Gesundheit, K.O. und Tod:** jede Figur hat Gesundheit aus Wesen und Körperbau (`TOUGHNESS`, fester Schlüssel).
+  Wenige Treffer (`KNOCKDOWN_FORCE`) werfen um, genug Schaden macht bewusstlos (`ko`, Augen zu über `Figure.fight`, Arme
+  hängen); weitere schwere Treffer auf eine Liegende oder ein schnelles Auto (`KILL_FORCE`) töten (`dead`: regungslos, Augen
+  zu, schlaffe Haltung; kein Blut, keine Wunden, keine Waffen). Leichen verschwinden unauffällig, wenn niemand hinsieht
+  (über 14 m entfernt und hinter dem Spieler, nach 50 s, oder über 70 m weg). Das Gesicht bleibt nach der Reaktion bei
+  Schmerz, Wut oder Angst (nicht mehr sofort „ruhig“).
+- **Gegenschlag:** Wesen bestimmt, ob jemand flieht, sich deckt, schubst oder zurückschlägt (`FIGHT_BACK`). Der Schlag hat
+  eine sichtbare Vorwarnung von etwa 0,35 s (`TIMING.windup`, Geste `punch`) und lässt sich durch Zurückweichen oder Blocken
+  vermeiden (`attackLands`: `hit | blocked | miss`). Höchstens zwei Angreifer gleichzeitig (`MAX_ATTACKS`); Freunde aus
+  derselben Szene helfen manchmal. Polizei schlägt nie mit Waffen zu.
+- **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) rechnet
+  Gesundheit mit Erholung nach 6 s Pause; Anzeige nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
+  Bei 0 kippt die Kamera, es wird schwarz, nach 4,5 s steht man am selben Ort mit halber Gesundheit wieder auf.
+- **Umstehende** (`alarm`): rennen weg, bleiben und schauen, filmen mit dem Handy (Geste `film`) oder knien sich hin.
+- **Schnittstelle für andere:** `life.strike({ x, y, dirX, dirY, force, source: 'fist' | 'vehicle' })` (Kraft: Schlag
+  `FORCE.jab` 0,3, schwer `FORCE.heavy` 0,62, Auto `VEHICLE_FORCE(speed)`); `life.punch(player, { hand, heavy })` bleibt wie
+  bisher aufrufbar; `life.people()`, `life.lying`, `life.attackers`. Labor: `kiezLab.fight` (`people()`, `face(i, abstand,
+  von)`) für Bildfolgen.
+
+Noch kein Schaden im Spiel selbst (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
 
 ## Fahren
 
-Wunsch des Spielers: „Autos klauen: einsteigen und wegfahren.“ Wer neben einem Auto steht (Abstand zur Karosserie unter
-2,2 m, Blick bevorzugt), sieht „E Einsteigen“. Ein geparktes Auto steht (`ParkedCars` in `world/cars.ts`), eines im Verkehr
-nur, wenn es steht oder langsamer als 3 m/s fährt. Mit E sitzt der Spieler drin; E noch einmal steigt aus (nur unter
-2,5 m/s), das Auto bleibt als geparktes Auto mit Kollision dort stehen. Läden haben Vorrang: Zeigt der Laden einen Hinweis
-(„Hallo sagen“), gilt E dort.
+Wunsch des Spielers: „Autos klauen: einsteigen und wegfahren“, in **dritter Person**, mit gutem Fahrgefühl, dazu Fahrräder
+und E-Roller. Wer neben einem Fahrzeug steht (Abstand unter 2,2 m, Blick bevorzugt), sieht „E Einsteigen“ bzw. „E Aufsteigen“
+(Rad, Roller). Ein geparktes steht (`ParkedCars` in `world/cars.ts`), eines im Verkehr nur, wenn es steht oder langsamer als
+3 m/s fährt. E noch einmal steigt aus bzw. ab (Auto unter 2,5 m/s, Zweirad unter 4 m/s), das Fahrzeug bleibt dort stehen.
+Läden haben Vorrang: Zeigt der Laden einen Hinweis („Hallo sagen“), gilt E dort. Das Cockpit (flaches Bild mit Lenkrad) ist
+ganz weg; die Haubenkamera (V) sitzt ohne Innenraum vorn am Wagen.
 
 **Dateien (`src/game3d/drive/`)**
 
 | Datei | Inhalt |
 | --- | --- |
-| `model.ts` | Fahrphysik (reine Mathematik, getestet): Fahrradmodell mit Quertempo und Griff, Gas, Bremse und Rückwärts, Handbremse (Heck rutscht), weiches Einlenken und Rückstellen, Lenkwinkel nach Tempo und Reifengriff begrenzt, fester Schritt `DRIVE_STEP` (1/60 s) mit `carPose` fürs Bild |
-| `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken (Wände, Laternen, Bäume, Möbel, geparkte Autos), gegen Rechtecke (Verkehr, Bus, Bahn) und Kreise (Leute); Antwort mit Federn, Schrammen und Anecken |
-| `target.ts` | Zielsuche beim Einsteigen (`pickCar`) |
-| `rig.ts` | Fahrersitz, Mausblick mit weicher Rückkehr zur Fahrtrichtung, Abstand der Verfolgerkamera vor Wänden |
-| `carView.ts` | das gefahrene Auto im Bild (ein Draw Call, Modell und Lack wie vorher, Bremslicht, bei Nacht Scheinwerferkegel) |
-| `index.ts` | `createDriving`: Ein- und Aussteigen, Eingabe, Kamera, Lenkrad und Armaturenbrett als eigene Ebene |
+| `model.ts` | Fahrphysik (reine Mathematik, getestet): Fahrradmodell mit Längs-, Quertempo und Gierrate, Gas und Bremse mit Pedalglättung, Rückwärts erst nach Stillstand (`REVERSE_DELAY`), Untersteuern, Tempo-abhängiger Lenkeinschlag, Handbremse (Heck verliert weich Griff und gewinnt ihn zurück), Ausrollen; alle Werte je Modell als Daten in `MODELS`; fester Schritt `DRIVE_STEP` (1/60 s), `carPose`/`bodyPose` fürs Bild |
+| `suspension.ts` | gefederter Aufbau (Heben, Rollen, Nicken) aus vier Radhöhen plus Beschleunigung und Querkraft; Zweiräder lehnen sich in die Kurve |
+| `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken, Rechtecke und (optional) Kreise; Antwort mit Federn, Schrammen, Anecken |
+| `rig.ts` | Verfolgerkamera als reine Mathematik: gefedert hinter und über dem Wagen, schaut in die Kurve, zieht bei Tempo zurück (Sichtfeld wächst), freie Maus mit Rückkehr nach `LOOK_HOLD` (1,5 s), Wandabstand per Strahl mit weichem Verkürzen, Blick nach hinten erst nach `REVERSE_VIEW_AFTER` Rückwärtsfahrt; Modi `chase`, `far`, `hood` |
+| `wheels.ts` | Rechnung für Raddrehen und Lenken (Ackermann) für eine Liste von Radobjekten (`applyWheels`); `CarView.setWheels` ist vorbereitet, aber **noch nicht angeschlossen**, weil die Modelle ihre Räder noch eingebacken haben |
+| `riderView.ts` | Fahrerfigur auf Rad und Roller (Figur aus `createFigure`, lehnt mit dem Zweirad) |
+| `carView.ts` | das gefahrene Fahrzeug im Bild (ein Draw Call, Modell und Lack, Bremslicht, Scheinwerferkegel bei Nacht, nicht bei Zweirädern) |
+| `probe.ts`, `probe.test.ts` | Fahr-Bot (Pure Pursuit) und Messungen: 0 auf 50 km/h, Bremsweg, Wendekreis, Slalom, Kurve mit Vollgas, Handbremsrutsch; die Tests prüfen die Kennzahlen je Modell |
+| `target.ts` | Zielsuche beim Einsteigen (`pickCar`), Namen, `isRideModel` |
+| `index.ts` | `createDriving`: Ein- und Aussteigen mit weichem Kameraübergang (`TRANSITION_SECONDS` 0,5 s), Eingabe, Kamera, Fahrerfigur, Aufmerksamkeit |
 
-**Tasten:** W Gas, S Bremse und Rückwärts, A D Lenken, Leertaste Handbremse, V Kamera (Fahrersitz oder Verfolger), E ein-
-und aussteigen, Maus: umsehen (der Blick kehrt nach 0,9 s Ruhe weich zur Fahrtrichtung zurück). Tempo in km/h unten.
+Dazu `world/twoWheelers.ts` (Maße und Hilfen für Rad `bike` und E-Roller `escooter`). Geparkte Räder und aufrechte Roller aus
+den Straßenmöbeln werden über `FurnitureLayer.intercept` zu Instanzen in `ParkedCars` (Kapazität 260 bzw. 120), damit man
+sie nehmen und wieder abstellen kann; Möbelkacheln, die schon zusammengefasst sind, lassen sich nicht einzeln leeren.
+
+**Tasten:** W Gas, S Bremse und Rückwärts, A D Lenken, Leertaste Handbremse, V Kamera (Verfolger, weit, Haube), E ein- und
+aussteigen bzw. auf- und absteigen, Maus: umsehen (der Blick kehrt nach 1,5 s Ruhe weich zurück). Tempo in km/h unten.
+
+**Fahrgefühl (Messwerte der Tests):** 0 auf 50 km/h in 3,3 bis 4,4 s (Van etwa 6 s), Bremsen aus 50 km/h auf 10 bis 12,5 m,
+Wendekreis Kleinwagen 9,3 m bis SUV 12,3 m (Van 15,6 m), Ausrollen von 50 auf 36 km/h in etwa 3,3 s. Rad bis 25 km/h
+(W = treten, weiches Anfahren), Roller bis 20 km/h, beide wendig (Wendekreis um 3 m), fallen nie um und stehen bei hartem
+Aufprall (über 3 m/s).
 
 **Wie es zusammenhängt**
 
 - Der Fahrer eines Autos aus dem Verkehr steigt links aus und rennt auf dem Wegnetz davon (`life.takeTrafficCar`,
   `crowd.spawnRunner`); das Auto ist aus dem Verkehr genommen. Die Aufmerksamkeit steigt beim Klauen (30 % geparkt, 50 %
   Verkehr) und bei harten Stößen (+5 % ab 6 m/s).
-- Das Spielerauto steht jedes Bild als Rechteck in den beweglichen Hindernissen (`PLAYER_CAR_ID`) und als drei Punkte
+- Das Spielerfahrzeug steht jedes Bild als Rechteck in den beweglichen Hindernissen (`PLAYER_CAR_ID`) und als drei Punkte
   unter den Fußgängern der Verkehrssimulation: Der Verkehr bremst davor und wartet.
-- Passanten: Wer in der Fahrlinie steht (Tempo über 3 m/s), rennt weg. Wen das Auto ab 2 m/s trotzdem erwischt (`RUN_OVER_SPEED`),
-  fällt hin, liegt und steht wieder auf (`knockDown` in `people/reactions.ts`, `fights.runOver`). Unter 2 m/s sind Leute fest wie
-  Wände. Kein Blut, keine Toten.
-- Beim Klauen nimmt `ParkedCars.take` das Auto aus den Instanzen und die vier Strecken aus dem `SegmentGrid`; `put` stellt es
-  mit gleichem Modell und Lack wieder hin. Im Auto zeigt `Player` nichts mehr an (`setDriving`), die Maus gibt dem Fahren
-  einen Blickversatz.
-- Fester Schritt: Die Physik rechnet in 1/60-s-Schritten, Kollision nach jedem Schritt, das Bild interpoliert Lage und
-  Kurs (`carPose`); Neigung und Nicken des Aufbaus folgen weich (wie beim Verkehr). Die Kamera weitet den Blick bis +7° bei
-  Höchsttempo, Neigung und Nicken zählen nur zu einem Drittel.
-- Fahrersitz: Die Karosserie ist dort aus, ein Lenkrad (dreht mit dem Lenkwinkel), Armaturenbrett, Dachkante und Säulen
-  stehen als eigene Ebene (`stage.addOverlay`) davor. Verfolger (V): Kamera hinter dem Wagen, folgt dem Kurs mit 0,35 s Verzug
-  und rückt vor Wänden heran.
+- **Leute sind nie fest** (`solidCircles: false`). `carAmongPeople` in `life/index.ts` lässt Fußgänger in der Fahrlinie
+  ausweichen; ab `RUN_OVER_SPEED` (1,1 m/s) trifft das Fahrzeug, `fights.runOver` wird nur an dieser einen Stelle gerufen,
+  `PlayerCar.struck` bremst das Fahrzeug leicht (`PERSON_DRAG`). Kein Blut, keine Toten.
+- **Ursache des Schirm-Fehlers:** Leute waren unter 2 m/s feste Kreise, das Auto blieb an ihnen hängen (auch an liegenden),
+  und der Schirm war eine Instanz, die vor `fights.apply` gesetzt wurde und beim Hinfallen oder Wegschieben schwebend am
+  alten Ort blieb. Beides behoben (nie fest; kein Schirm bei `rooted`). Der Fehler ließ sich im Labor nicht Bild für Bild
+  genau nachstellen, die Ursachen stammen aus dem Lesen des Codes.
+- Beim Klauen nimmt `ParkedCars.take` das Fahrzeug aus den Instanzen und die Strecken aus dem `SegmentGrid` (Zweiräder haben
+  keine); `put` stellt es mit gleichem Modell und Lack wieder hin. Im Fahrzeug zeigt `Player` nichts mehr an
+  (`setDriving`), Ego-Hände sind aus.
+- Fester Schritt: Physik in 1/60-s-Schritten, Kollision nach jedem Schritt, das Bild interpoliert Lage und Kurs, die Kamera
+  rechnet aus dem interpolierten Stand, daher kein Zittern auch bei schwankendem `dt` (Test in `rig.test.ts`).
+- Zweiräder: Neigung mit umgekehrtem Vorzeichen wie bei `life/trafficView.ts`, Fahrer sitzt drauf, Kamera näher und tiefer,
+  Gehsteige sind befahrbar.
 
-**Stellschrauben:** `TOP_SPEED_FACTOR` (Höchsttempo = Verkehrstempo × 1,9, `model.ts`), `HANDLING` je Art (Beschleunigung,
-Bremse, Anschlag, Griff, Radstand), `GRIP_HANDBRAKE`, `STEER_IN`/`STEER_OUT`; `BOUNCE`, `SCRAPE`, `SPIN` in `collide.ts`;
-`EXIT_MAX_SPEED`, `HEAT_*`, `FOV_BOOST` in `index.ts`; `ENTER_REACH` und `ENTER_MAX_SPEED` in `target.ts`; `LOOK_HOLD` und
-`LOOK_RETURN` in `rig.ts`.
+**Stellschrauben:** `MODELS` in `model.ts` (Höchsttempo, Beschleunigung, Bremse, Lenkanschlag, Griff, Federung je Modell),
+`DRAG`, `HANDBRAKE_YAW`, `HANDBRAKE_YAW_LIMIT`, `REVERSE_DELAY`; `BOUNCE`, `SCRAPE`, `SPIN` in `collide.ts`;
+`EXIT_MAX_SPEED`, `EXIT_MAX_SPEED_RIDE`, `TRANSITION_SECONDS`, `HEAT_*` in `index.ts`; `ENTER_REACH` und `ENTER_MAX_SPEED`
+in `target.ts`; `LOOK_HOLD`, `LOOK_RETURN`, `REVERSE_VIEW_AFTER` und `chaseTuning` in `rig.ts`; `RUN_OVER_SPEED` in
+`life/index.ts`.
 
-**Labor:** `&auto=1` setzt den Spieler in das nächste geparkte Auto. Haken: `kiezLab.drive.enter()` (Auto in Reichweite, sonst
-das nächste im Umkreis von 60 m), `.exit()`, `.state` (Tempo, Lage, Kamera, stärkster Stoß), `.hold({ throttle, brake, steer,
-handbrake })` (Eingabe von Hand, `null` gibt die Tasten frei), `.place(x, y, heading, speed)`, `.setCamera('cockpit' | 'chase')`;
+**Labor:** `&auto=1` setzt den Spieler in das nächste geparkte Auto, `&auto=rad` aufs Rad, `&auto=roller` auf den Roller.
+Haken: `kiezLab.drive.enter()` (Auto in Reichweite, sonst das nächste im Umkreis von 60 m), `.enterModel(modell, radius)`,
+`.exit()`, `.state` (Tempo, Gang, Lage, Kamera, stärkster Stoß), `.hold({ throttle, brake, steer, handbrake })` (Eingabe von
+Hand, `null` gibt die Tasten frei), `.place(x, y, heading, speed)`, `.setCamera('chase' | 'far' | 'hood')`;
 `kiezLab.simulate(dt)` rechnet das Fahren mit.
 
 **Gemessen** (Chlodwigplatz, Chromium ohne Grafikkarte, Auflösung 1280 × 800): im Auto 320–350 Draw Calls und 1,4–1,8 Mio.
@@ -320,7 +402,7 @@ Dreiecke (gleich wie zu Fuß).
 
 - Die Vorderräder sind im Blender-Modell nicht getrennt: Sie schlagen nicht ein und drehen sich nicht (nur das Lenkrad dreht).
   Dafür müsste `tools/build-vehicles.py` die Räder als eigene Teile ausgeben.
-- Die Karosserie wirft im Fahrersitz keinen Schatten (sie ist dort aus); Spiegel, Tür und Motorhaube fehlen im Vordergrund.
+- Das gefahrene Fahrzeug ist in der Verfolgerkamera voll sichtbar; kein Innenraum (Haubenkamera ohne Cockpit).
 - Bus und Bahn sind Hindernisse, schieben aber nichts; der Verkehr weicht dem Spielerauto nur durch Bremsen aus (kein
   Hupen, kein Ausscheren, keine Unfälle zwischen Verkehrsfahrzeugen).
 - Kein Ton (Motor, Reifen, Aufprall), keine Folgen im Spiel (Polizei, Schaden am Auto, Tankfüllung).
@@ -333,18 +415,30 @@ Stadtbahn und Busse am Chlodwigplatz, mit Fahrplan, Halt und Zielanzeigen. **Ohn
 (Weiß, Rot, dunkles Fensterband), Formen, Liniennummern und Ziele. Was von der Kölner Linienführung stimmt und was nicht
 nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
 
-- **Modelle** (`tools/build-vehicles.py`, Ausgabe `world/data/transit.json`, getrennt von `vehicles.json`; ein Lauf mit
-  `--write` und Modellnamen ersetzt nur diese Modelle in den Dateien): `tram_head` (mit Stromabnehmer am Fahrdraht, 5,5 m) und
-  `tram_tail` (je ein Wagenteil, 14,4 m, 2,67 m breit, Führerstand bei +X), `tram_door` (ein Türflügel, eigene Instanzen, damit
-  er aufgehen kann), `bus_solo` (12 m), `bus_front` und `bus_rear` (Gelenkbus, 9,5 + 8,6 m mit Faltenbalg-Stummeln).
-  Bahn: Querschnitts-Loft mit Subsurf, Hülle als dünne Schale mit **offenen** Fenster- und Türöffnungen (Boolean), dahinter
-  Innenraum mit Sitzen, Haltestangen, Deckenlicht (nachts leuchtend, Art `window_lit`) und Fahrgast-Silhouetten; große
-  gewölbte Frontscheibe, Scheinwerfer und Rücklichter, Zielanzeige als Vertiefung, Türtaster (grün), Kupplung, Drehgestelle mit
-  Schürzen, Dachklimageräte, Faltenbalg. Bus: Loft, Frontscheibe, Zielanzeige vorn und seitlich, Türen als Aufdruck, Radhäuser,
-  Spiegel, Dachanlagen. Nah rund 13 Tausend Dreiecke je Bahnteil (ein Zug nah: höchstens zwei Teile), fern rund 1 Tausend;
-  Bus nah 4 bis 5,5 Tausend. Die Zielanzeigen sind **Vierecke aus einem Schildatlas** (`life/signs.ts`: LED-Punktraster
-  orange auf Schwarz, Abfahrtstafel, Haltestellenschild; ein Draw Call), nicht im Modell; das Modell liefert nur Ort und
-  Richtung (`signs` in `transit.json`).
+- **Modelle** (`tools/build-transit.py`, Ausgabe `world/data/transit.json` und `tools/transit.blend`; das Skript nutzt die Helfer
+  von `build-vehicles.py`, Aufruf mit Modellnamen und `--write` ersetzt nur diese Modelle, ohne `--write` Zwischenstand nach
+  `/tmp`). **Vorbild** ist die Kölner Niederflur-Stadtbahn K4500 (dreiteilig, 28,5 m, 2,65 m breit) und der Kölner Linienbus;
+  Belege und Unbelegtes: `docs/recherche/kvb-chlodwigplatz.md`, Abschnitt "Fahrzeuge: Form und Farben". **Kein Logo, kein
+  Schriftzug, kein Wappen, keine Herstellernamen.** Eine Bahn besteht aus **`tram_cab`** (Kopfteil mit Führerstand bei +X,
+  9,4 m, Drehgestell, Faltenbalg hinten), **`tram_mid`** (Mittelteil 8,6 m mit Drehgestell, Stromabnehmer und Balg an beiden
+  Enden) und **`tram_door`** (ein Türflügel, eigene Instanz); der Zug fährt in Doppeltraktion, also sechs Teile (`TRAM_PARTS` in
+  `life/transit.ts`, Abstand der Teile `TRAM_JOINT` 0,55 m, der Köpfe `TRAM_COUPLER` 0,5 m). Busse: **`bus_solo`** (12 m, drei
+  Türen), **`bus_front`** (9 m, zwei Türen) und **`bus_rear`** (8,1 m, zwei Türen) mit 1 m Faltenbalg dazwischen (`BUS_SECTIONS`),
+  **`bus_door`** (ein Türflügel). Alle Maße, die die Logik braucht, stehen als Daten in `life/transit.ts`; Zahl und Lage der
+  Türen steht im Modell (`doors`, Mitten im Modell, `doorWidth`) und wird von den Ansichten gelesen.
+  **Aufbau**: Die Hülle ist ein Querschnitts-Loft (Reihen mit Höhe und halber Breite, Schienenoberkante und Straße bei y = 0)
+  mit **echten Öffnungen**: Fenster, Türen und Radausschnitte sind fehlende Flächen, die Hülle bekommt per Solidify
+  Wandstärke, dahinter liegt der Innenraum (Boden, Sitze, Haltestangen, Deckenlicht, Fahrgäste, Stirnwände an den Gelenken).
+  Die Front ist eine geneigte, ebene **Platte** mit Viertelellipsen als Rundung zur Hülle; Scheibe (mit Rahmen und Wischern),
+  Zielanzeige-Vertiefung, Scheinwerfer, Schlusslichter und Kupplung liegen mit mindestens 8 mm Abstand auf der Platte, nie
+  deckungsgleich mit dem Blech. Das Fensterband ist dunkel (Pfosten), die Räder haben Unterkante bei y = 0 und stehen im
+  Radausschnitt der Schürze. Bahn: rote Schürze und Türen, weißer Kasten, helles Dach mit Dachgeräten, Einholm-Stromabnehmer
+  bis zum Fahrdraht (5,5 m), grüne Türtaster, Trittplatten. Bus: weiß mit rotem Band unter den Fenstern, dunkle Schürze,
+  Zielanzeige vorn oben und seitlich, Spiegel, Klimaanlage auf dem Dach, Zwillingsreifen an der Hinterachse. Dreiecke nah:
+  `tram_cab` rund 7,3 Tsd., `tram_mid` 6,9 Tsd., `bus_solo` 11 Tsd., `bus_front` 8,5 Tsd., `bus_rear` 7,5 Tsd.; fern 1,2 bis
+  2,4 Tsd. (ein durchgehendes Fensterband statt Pfosten). Die Zielanzeigen sind **Vierecke aus einem Schildatlas**
+  (`life/signs.ts`: LED-Punktraster orange auf Schwarz, Abfahrtstafel, Haltestellenschild; ein Draw Call), nicht im Modell; das
+  Modell liefert nur Ort und Richtung (`signs` in `transit.json`).
 - **Daten** (`life/transit.ts`, reine Daten): Linien 15 (Chorweiler / Ubierring) und 16 (Niehl / Bonn-Bad Godesberg),
   Takt (`TRAM_HEADWAY`: tags 105 s, nachts 270 s je Richtung, mit kleinem Schlüssel-Jitter; im Spiel dichter als in
   Wirklichkeit), Aufenthalt `TRAM_DWELL` 20 s, Buslinien 132, 133, 106, 142 mit Strecke (Wegpunkte), Haltestellen
@@ -353,16 +447,16 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   Ort und Tempo geschlossen berechnet, Bremsen ist dieselbe Kurve rückwärts), Tür-Ablauf (öffnen 1,2 s nach dem Stillstand, schließen
   4,4 s vor der Abfahrt; die Klingel ist nur ein Kommentar, kein Ton), Fahrplan `createTimetable` (Linien im Wechsel, Gleis für
   Gleis, Nachttakt; Abfahrten fest aus `keyedRandom`). Die Anzeige an der Haltestelle (`Abfahrtstafel`) liest denselben Plan
-  (`upcoming`) und zeichnet nur bei geändertem Text neu. `life/tramView.ts` setzt je Zug vier Wagenteile (zwei gekuppelte
-  Wagen, hintere Teile gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
+  (`upcoming`) und zeichnet nur bei geändertem Text neu. `life/tramView.ts` setzt je Zug sechs Wagenteile (zwei gekuppelte
+  dreiteilige Wagen, hintere Köpfe gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
   Bahnsteigseite (Stöpsel-Tür), Zielanzeige vorn und hinten, und hält an, wenn der Spieler im Gleis steht oder der Zug davor
-  zu nah ist.
-- **Bus** (`life/busPlan.ts`, `life/busView.ts`): eigene Simulation, die den Verkehr nur liest. Der Weg einer Linie wird
-  aus Wegpunkten über die Fahrspuren (`life/lanes.ts`) und Bögen der Kreuzungen berechnet (`buildRoute`, kürzester Weg), die
-  Haltestelle ist ein Bogenpunkt auf der Spur. Der Bus bremst vor dem Vordermann (Auto, Bus, Fußgänger auf der Fahrbahn),
-  hält an roten Ampeln (`lightColor`) und fährt nur in eine Kreuzung, wenn dort nichts im Weg ist; dann steht er 10 bis 18 s an der
-  Haltestelle und fährt weiter. Die Busse zählen für den Verkehr als Hindernis (`movers()`), damit Autos dahinter bremsen. Gelenkbusse
-  werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
+  zu nah ist. Die Wagen stehen mit der Schienenoberkante (`RAIL_TOP`, 1,4 cm über dem Boden) auf den Schienen.
+- **Bus** (`life/busPlan.ts`, `life/busView.ts`): Busse sind Fahrzeuge in `traffic.ts` (`traffic.buses`, `Vehicle.bus`) mit
+  denselben Regeln wie Autos und demselben festen Schritt; `busPlan.ts` baut nur Linienwege (`buildRoute`, kürzester Weg über
+  Spuren und Bögen), den Fahrplan (Abstand der Busse je Linie) und die Sicht fürs Bild (`Bus`, `footprints()`). Der Bus hält
+  10 bis 18 s an der Haltestelle und fährt weiter. Das Bild überblendet zwischen zwei Schritten (`update(camera, alpha)`).
+  Gelenkbusse werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
+  **Türen**: `busView.ts` öffnet die Flügel (`bus_door`, rechte Seite) kurz nach dem Anhalten (`bus.dwell > 0`) und schließt sie vor der Abfahrt.
 - **Haltestellen**: Häuschen und Schild der Bahn in `tramView.ts` (Bahnsteig, Wartehäuschen, Schild mit Name und Linien,
   Abfahrtstafel), Häuschen und Schild der Bushaltestellen in `world/street.ts` (`busShelters`, Möbel `shelter`, `stopsign`).
 - **Stöße**: `Life.footprints()` liefert (aus `TramView.footprints()` und `BusSim.footprints()`) die aktuellen
@@ -422,8 +516,17 @@ Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese,
 - **Boden** (`world/ground.ts`): Rasen mit Bordstein-Einfassung (`EDGING`), Wege als Pflaster-Einlage mit Bordsteinnaht,
   Gleise bündig mit Rillen, Absenkungen und Rampen an Übergängen (aus den Fußwegen erkannt), Zebrastreifen (Straßen ohne Ampel)
   oder gestrichelte Furten, Haltelinien. `buildGround` liefert `crossings`.
-- **Wiese:** Textur `paintGrass` (8 m Kachel, in Metern, ohne sichtbare Wiederholung, Kahlstellen, Klee, Laub), im Shader zwei
-  gedrehte Proben nach Weltposition (`GRASS_MAP_GLSL`). Echte Halme in `world/grass.ts` (instanziert, `GRASS_NEAR` 26 m, Wind).
+- **Wiese (14.12.2026, überarbeitet):** Das Rasenfeld (`world/lawn.ts`: trocken, saftig, Erde, Trampelpfade) steht identisch in TS
+  und GLSL (`LAWN_GLSL`, ganzzahlige Hashes); Boden-Shader und Halme lesen dasselbe Feld, darum gibt es keinen Ring bei der
+  Grenze der Halme. `world/grass.ts`: nahe Büschel (9 Halme, 5 je Quadratmeter-Raster 0,2 m, bis 12 m), ferne (3 Dreiecke, bis 40 m),
+  Blumen (Gänseblümchen, Löwenzahn, Klee, bis 10 m), Laub unter Bäumen, dichter Rand an der Einfassung. Jede Instanz trägt Ton und
+  Rang in `instanceColor`; der Shader schrumpft sie, wenn die Dichte der Entfernung unter ihren Rang fällt (weiches Ausblenden),
+  dazu Wind und dunkler Fuß. Pfade (`setLawnPaths`) schneiden spitze Ecken ab. Kein Schatten von Halmen. Nasser Boden dunkler (`wetUniform`).
+- **Übergänge (14.12.2026):** `world/clip.ts` (Zerlegen und Beschneiden von Flächen), `world/crossings.ts` (reine Geometrie: Übergänge
+  senkrecht von Bordstein zu Bordstein, Absenkungen `Drop`, Zebra, Furt, Haltelinie, Rillenplatten), `world/ground.ts` (Bordstein
+  und Rinne mit Gehrung durchgehend, Rampen mit Flanken, Pflaster nur auf Flächen mit Nahtstein, Gullys und Schächte). Die Prüfung
+  ohne Browser steht in `world/ground.test.ts`. Die grüne Kiste am Platz war ein freistehendes OSM-Häuschen ohne Merkmale: ersetzt durch
+  eine Trafostation (`world/substation.ts`).
 - **Platz von Hand** (`world/plaza.ts`, Daten `world/data/chlodwigplatz-plaza.ts` in Achsenkoordinaten: `s` zum Platz, `t` nach
   Osten): Vorplatz mit Fächer aus Steinbändern zum Tor, Brunnen, Sitzinseln, Beete mit Hecke, Fahrradbügel, Poller, Laternenraster,
   Lichterketten für den Abend. Baumscheiben für jeden Baum auf Pflaster (`treeSpots`). Bänke allgemein (`street.ts`): neben einem
@@ -432,7 +535,7 @@ Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese,
 
 ## Läden von innen
 
-Sechs Ladenarten sind begehbar (`world/interiors/`): Büdchen und Eckkiosk (`kiosk`), Kneipe (`pub`), Waschsalon
+Sechs Raumarten sind begehbar (Café und Eis nutzen die Backstube, Spielhalle und Shisha die Kneipe) (`world/interiors/`): Büdchen und Eckkiosk (`kiosk`), Kneipe (`pub`), Waschsalon
 (`laundromat`), Döner/Grill/Imbiss/Pizza (`snack`), Backstube (`bakery`), Trinkhalle/Späti/Getränkemarkt (`spaeti`).
 Zuordnung Laden → Art in `INTERIOR_KIND` (`plan.ts`). Pro Haus bekommt nur der erste passende Laden einen Raum, und
 nur, wenn der Raum (Tiefe je Art in `KIND_DEPTH`, 5 bis 9,5 m, Höhe 3 m) ins Haus passt (`planInterior`, reine Rechnung).
@@ -463,6 +566,24 @@ nur, wenn der Raum (Tiefe je Art in `KIND_DEPTH`, 5 bis 9,5 m, Höhe 3 m) ins Ha
   Schnitt unter 40 000 Dreiecke und einen Draw Call für Raum und Glas.
 - **Neue Ladenart:** Eintrag in `INTERIOR_KIND` und `KIND_DEPTH`, `hours.ts`, eine Datei in `kinds/`, Eintrag in
   `KINDS` (`layer.ts`); `kinds.test.ts` prüft Hindernisse, Tür frei, Plätze der Leute und das Dreiecksbudget.
+
+- **Zugang (Rückmeldung: „ich kann nicht rein, weil irgendwas davor steht“):** Vor jeder Ladentür bleibt ein Streifen frei
+  (`world/doorZones.ts`, `DOOR_APPROACH` 2,6 m, Tür 1,2 m breit plus Rand `DOOR_MARGIN` 0,9 m für Stühle und Schirme): Straßenmöbel
+  (`onSidewalk`), Plätze (`onPavement`), Laternen, Bäume (`treeSpots`) und geparkte Autos halten Abstand. Das ist eine Regel
+  der Platzierung, keine Einzelfälle. Vorher standen bei 17 von 25 Läden Zeitungsständer (9), Schirme (4) oder Tische (4) im
+  Streifen, bei 4 von 25 kam ein Körper mit Spielerradius nicht hinein; jetzt 0 von 32. Die Kisten vor dem Büdchen halten nur
+  dort auf, wo wirklich welche stehen. `access.test.ts` baut die echte Welt ohne Browser (`world/testing/headless.ts`: Leinwand-
+  Attrappe, kein Renderer) und prüft für jeden Laden: Gehweg vor der Tür, Streifen 1,2 × 2,5 m (bis 1,6 m in den Raum) ohne
+  Strecke, Körper vom Gehweg bis einen Meter hinein und wieder hinaus (mit der echten Bewegung aus `engine/body.ts`), dazu
+  ohne die Regel mindestens fünf zugestellte Läden (der Test hat Zähne).
+- **Erkennbar:** Fußmatte in der Farbe des Ladens vor der Tür, über der Tür bei offenem Laden das Neonschild „GEÖFFNET“, bei
+  geschlossenem ein Rollgitter über der ganzen Front mit Pappschild „GESCHLOSSEN“ (Kachel `shutter` in `textures/tiles.ts`,
+  Textur `signClosed`); Matten, Schilder und Rollgitter sind je ein Netz für alle Läden (drei Draw Calls, bei Stunden- und
+  Stimmungswechsel neu gebaut). Blickt man aus 6 m zur Tür, zeigt die Anzeige „Büdchen am Tor · offen bis 3 Uhr“ bzw.
+  „· geschlossen, öffnet um 15 Uhr“ (`Interiors.prompt()` gibt `key: ''` und `after`; `doorPrompt`). Die Tür geht von selbst auf
+  (3,4 m), das Türblatt hat keine Kollision. Mehr Läden: neben Büdchen, Kneipe, Waschsalon, Imbiss, Backstube und Späti haben
+  jetzt auch Café und Eisdiele (Art Backstube) sowie Spielhalle und Shisha-Bar (Art Kneipe) einen Raum: 32 statt 25 Läden am
+  Chlodwigplatz (126 Läden insgesamt; Friseur, Apotheke, Tattoo … brauchen eigene Räume, offen).
 
 ## Flüssigkeit
 
@@ -506,15 +627,49 @@ Modellnamen ein Teillauf nach `/tmp/vehicles-partial.json`). Ausgabe: `world/dat
 Tausendstel als Int16, Normalen Int8, Verdeckung Uint8, Indizes Uint16, Base64) und `tools/vehicles.blend`. Modelle: `klein`,
 `kombi`, `limousine`, `suv`, `van` (auch parkender Transporter), `taxi` (Dachschild mit dem einzigen erlaubten Text "TAXI"),
 `bike`, `escooter`, `stroller`. Bahn und Busse stehen in `world/data/transit.json` (siehe "Bahn und Bus").
-Karosserie als Querschnitts-Loft mit Subsurf, Radhäuser per Boolean, Scheiben, Lampen, Kühlergrill und Türfugen als auf die
-Hülle projizierte Flächen, Felgen mit Speichen, Reifen mit Profilkante; Kennzeichen und Schriftzüge sind erfunden, keine Marke.
+**Straßenfahrzeuge neu (14.12.2026, `tools/road_vehicles.py`):** Autos, Fahrrad und E-Roller sind sauber gebaut statt aus
+aufgelegten Flächen. Ein geschlossener Körper (Querschnitts-Loft mit Subsurf), alle Einzelheiten sind **Mulden** darin:
+Ein Schneidkörper folgt der Hülle (Boden `depth` darunter, Kappe darüber) und wird per Boolean abgezogen, sein Boden ist
+das Glas, die Linse oder das Schild (eigenes Material), die Wände sind dunkle Dichtung. Glas liegt 11 mm unter dem Blech
+(nie bündig, kein Flimmern), Fugen (Türen, Haube, Heckklappe) sind 6 mm tiefe Rillen im Blech, Radkästen sind echte
+Ausschnitte (Reifen plus 8,5 cm Luft). Spiegel, Griffe, Auspuff, Dachreling, Antennenflosse, Taxi-Schild und Stoßfänger
+des Vans werden mit dem Körper vereinigt; Grillstäbe und die Schrift "TAXI" liegen davor. Jeder Schnitt läuft einzeln
+(`safe_cut`: verwirft das Ergebnis, wenn das Netz offen wird oder zusammenfällt), die Liste `SKIPPED` bleibt leer.
+**Innenraum fehlt bewusst:** Das Glas ist nicht durchsichtig, Sitze wären nie zu sehen. **Ferne Stufe:** der nahe Körper
+mit Blender-Decimate (Collapse, spiegelsymmetrisch) auf etwa 520 Dreiecke, dazu einfache Räder (rund 670 Dreiecke je Auto).
+Bahn, Busse und Kinderwagen entstehen weiter in `build-vehicles.py`.
+
+**Räder sind eigene Teile** (nur nah; fern sind sie im Körper): `wheelParts.near[id]` mit Ursprung in der Radmitte (Achse =
+z, außen nach `side`), `wheels` (`id`, Lage `x`/`y`/`z` in Szenenkoordinaten, `r`, `steer`, `side`), dazu `wheelbase`,
+`track`, `wheelRadius`. Autos haben `fl`, `fr`, `rl`, `rr` (vorn schlagen ein), Zweiräder `front`, `rear` (`side: 'c'`) und
+`forkParts.near` (Gabel mit Lenker und Frontlicht) samt `steer: { pivot, axis }`. **Die Radunterkante liegt bei y = 0**
+(Prüfwert `wheelBottom`, höchstens 2 mm), der Ursprung des Fahrzeugs ist die Mitte am Boden.
+
+API in `world/vehicles.ts`: `vehicleGeometry(model, lod)` wie bisher (Körper und Räder in Ruhelage, ein Draw Call);
+wer Räder dreht, nimmt `vehicleBodyGeometry`, `vehicleWheelGeometry(model, wheelId)`, `vehicleForkGeometry(model)`,
+`vehicleWheels(model)`, `vehicleSteer(model)` und rechnet die Lage mit `wheelMatrix(wheel, spin, steer, out)`
+(vorwärts rollen = `spin` negativ, `steer` positiv nach links) und `steerMatrix(spec, angle, out)` (Zweirad: Gabel, Lenker
+und Vorderrad zusammen). Die vorhandenen Nutzer (`life/trafficView.ts`, `world/cars.ts`, `drive/carView.ts`) nehmen weiter
+`vehicleGeometry`; Rollen und Einschlagen im Verkehr und im Fahrzeug des Spielers sind noch nicht angeschlossen. Parkende
+Autos stehen 12 mm über der Fahrbahn (`REST_LIFT` in `world/cars.ts`), damit die Reifen nicht in Rinne und Markierungen
+stecken.
+
+**Prüfungen** (`Built.checks` im JSON, Test `world/roadVehicles.test.ts`): offene Kanten 0, entartete Flächen 0, doppelte
+Flächen 0, Volumen positiv, Glas mindestens 8 mm unter der Hülle (gemessen 9,8 bis 10,8 mm), Radunterkante höchstens 2 mm
+von 0; je Teil keine doppelten oder entarteten Dreiecke und ein Dreiecksbudget je Stufe. Das Fahrrad hat Rohre aus offenen
+Stücken (60 offene Kanten), seine Prüfung gilt nur der Radunterkante.
+
+**Galerie im Labor:** `?ansicht=ueberblick&fahrzeuge=alle` (oder `fahrzeuge=klein,van`) stellt die Fahrzeuge in eine Reihe
+(`world/vehicleGallery.ts`, 6,4 m Abstand, Nase nach Osten, `&dreh=`, `&stufe=far`, `&fokus=<n>`, `&abstand=`, `&hoehe=`,
+`&oben=`, `&zeit=tag|nacht`), gleiche Kamera-Parameter wie bei den Möbeln. Neu erzeugen:
+`python3 tools/build-vehicles.py klein kombi limousine suv van taxi bike escooter --write` (Bahn und Busse bleiben unberührt).
 
 Jedes Teil trägt eine Art (`paint`, `glass`, `rubber`, `chrome`, `plastic`, `interior`, `light_front`, `light_rear`, `metal`,
 `plate`, `body`, `window_lit`, `sign`); `world/vehicles.ts` vereint die Teile einer Stufe zu einer Geometrie (Attribut
 `aSurf` = Art und Verdeckung) und `createVehicleMaterial` liest daraus Rauheit, Metall, Klarlack und Leuchten. Der Lack ist je
 Instanz tönbar (`setVehiclePaint`, Farbe weiter fest aus dem Schlüssel), Bremslichter je Instanz (`setVehicleBrake`),
-Scheinwerfer und Rücklichter leuchten nachts (`setNight`). **Zwei Stufen je Modell**: nah rund 7 Tausend Dreiecke je Auto
-(Fahrrad 3,4 Tausend, Bahnwagen 5,2 Tausend), fern 500 bis 900; nah bis `NEAR_DISTANCE` (26 m), fern bis `HIDE_DISTANCE`
+Scheinwerfer und Rücklichter leuchten nachts (`setNight`). **Zwei Stufen je Modell**: nah rund 8 Tausend Dreiecke je Auto
+(Fahrrad 2,5 Tausend, Bahnwagen 5,2 Tausend), fern 500 bis 900; nah bis `NEAR_DISTANCE` (26 m), fern bis `HIDE_DISTANCE`
 (120 m), dahinter fehlen Autos. Ein Draw Call je Modell und Stufe; die parkenden Autos sortiert `ParkedField` in
 `world/cars.ts` nur nach 3 m Kamerabewegung oder 0,5 s neu, der Verkehr (`life/trafficView.ts`) je Bild, die Bahn
 (`life/tramView.ts`) und der Kinderwagen (`life/walkersView.ts`) schalten die Stufe nach Abstand.

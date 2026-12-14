@@ -1,11 +1,22 @@
-// Verkehr als Simulation: Autos, Lieferwagen, Taxis, Radfahrer und E-Roller fahren auf den Spuren (lanes.ts), halten
-// Abstand, bremsen vor Fußgängern, dem Spieler und roten Ampeln und biegen an Kreuzungen ab. Fahrzeuge leben nur in
-// einem Umkreis um den Spieler: Am Rand kommen neue hinzu, weit weg verschwinden sie. Reine Logik ohne three.js; der
-// Zufall kommt fest aus einem Schlüssel (keyedRandom).
+// Verkehr als Simulation: Autos, Lieferwagen, Taxis, Radfahrer, E-Roller und die Busse (als Fahrzeuge mit fester Route)
+// fahren auf den Spuren (lanes.ts), halten Abstand, bremsen vor Fußgängern, dem Spieler und roten Ampeln, nehmen Kurven mit
+// dem Tempo, das die Querbeschleunigung erlaubt, und biegen an Kreuzungen ab. Fahrzeuge leben nur in einem Umkreis um den
+// Spieler: Am Rand kommen neue hinzu, weit weg verschwinden sie. Reine Logik ohne three.js; der Zufall kommt fest aus
+// einem Schlüssel (keyedRandom).
+//
+// Wie sich Fahrzeuge nicht ineinander schieben (drei Schichten):
+//  1. Reihenfolge entlang der Spuren: Jedes Fahrzeug folgt der Kette seiner nächsten Spuren und hält Abstand zum
+//     Vordermann (Mitte zu Mitte, abzüglich halber Längen). Das gilt für Busse und Autos gleich.
+//  2. Bögen über Kreuzungen werden reserviert (`held`, `occupied`): Hinein darf nur, wer keinen kreuzenden oder
+//     einmündenden Bogen belegt findet und dahinter Platz für die ganze Länge hat. Lange Fahrzeuge belegen alle Bögen,
+//     die ihr Körper noch deckt (`trail`).
+//  3. Körperprüfung (`bodies`): Egal, was die Reservierung sagt, ein Fahrzeug fährt nie in einen Körper vor sich.
+//     Wer lange ohne Grund steht, darf die Reservierung übergehen (löst Knoten), die Körperprüfung nie.
 
 import { keyedRandom } from '../../core';
 import { type LinePoint, segmentDistance, segmentsCross } from './geom';
 import { approachSpeed, type LaneNet, lightColor } from './lanes';
+import { BUS_DWELL } from './transit';
 
 export const VEHICLE_KINDS = ['hatch', 'sedan', 'van', 'taxi', 'bike', 'escooter'] as const;
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
@@ -29,12 +40,37 @@ export const VEHICLE_SPECS: Readonly<Record<VehicleKind, VehicleSpec>> = {
   escooter: { length: 1.2, width: 0.55, pace: 0.6, max: 5.6, edge: true },
 };
 
+/** Weg einer Buslinie über die Spuren (Straßenspuren und Bögen über Kreuzungen). */
+export interface RoutePlan {
+  lanes: number[];
+  /** Bogenlänge am Anfang jeder Spur. */
+  starts: number[];
+  length: number;
+  /** Bogenlänge, bei der ein Bus startet (Anfang der Strecke) und bei der die Front an der Haltestelle steht. */
+  begin: number;
+  stops: number[];
+}
+
+/** Was einen Bus von einem Auto unterscheidet: feste Route und Haltestellen. */
+export interface BusRun {
+  line: number;
+  route: RoutePlan;
+  /** Index der aktuellen Spur (`Vehicle.lane`) in `route.lanes`. */
+  index: number;
+  /** Nächste Haltestelle (Index in route.stops); gleich der Zahl der Halte, wenn keine mehr kommt. */
+  stop: number;
+  /** Sekunden Halt, die noch bleiben (> 0: steht an der Haltestelle). */
+  dwell: number;
+}
+
 export interface Vehicle {
   id: number;
+  /** Bei Bussen (`bus !== null`) ohne Bedeutung. */
   kind: VehicleKind;
   /** Farbe (Index in die Liste der Lackfarben). */
   paint: number;
   lane: number;
+  /** Mitte des Fahrzeugs auf der Spur (Meter ab Spuranfang). */
   s: number;
   speed: number;
   /** Seitlicher Versatz (Meter, rechts positiv): Radfahrer am Rand, Autos weichen Radfahrern aus. */
@@ -45,17 +81,34 @@ export interface Vehicle {
   y: number;
   dx: number;
   dy: number;
+  /** Krümmung der Bahn an der Mitte (1/m, links positiv): Das Bild rechnet damit die Vorderachse. */
+  kappa: number;
+  /** Maße des Körpers (Meter). */
+  length: number;
+  width: number;
   /** Bremst gerade (Bremslichter). */
   braking: boolean;
-  /** Wie lange schon fast stillstehend (Sekunden): löst Knoten an Kreuzungen. */
+  /** Wie lange schon ohne guten Grund fast stillstehend (Sekunden): löst Knoten an Kreuzungen. */
   stuck: number;
+  /** Wie lange schon fast stillstehend, gleich aus welchem Grund (Sekunden, zum Prüfen). */
+  idle: number;
+  /** Steht aus gutem Grund (Ampel, Haltestelle, Person, oder der Vordermann steht aus gutem Grund). */
+  excused: boolean;
+  /** Wie viele Glieder zwischen dem Fahrzeug und dem guten Grund (Ampel, Haltestelle, Person) liegen; große Zahl: keiner. */
+  hops: number;
+  /** Was das Fahrzeug gerade bremst (nur zum Prüfen und Suchen von Knoten). */
+  why: string;
+  /** Wie lange schon vor einer Person oder dem Spielerauto auf der Fahrbahn (Sekunden). */
+  blocked: number;
   /** Eigener Spielraum beim Tempo (0,9 bis 1,1). */
   temper: number;
-  /** Gewählter Bogen über die nächste Kreuzung (-1: noch keiner) und ob er frei gegeben ist. */
-  plan: number;
-  granted: boolean;
-  /** Bogen, den das Heck noch nicht ganz verlassen hat (-1: keiner); zählt weiter als belegt. */
-  leaving: number;
+  /** Spuren, die schon gewählt sind (nächste zuerst). */
+  path: number[];
+  /** Bögen, die frei gegeben sind, aber die Mitte noch nicht erreicht hat. */
+  held: number[];
+  /** Spuren hinter der Mitte, die der Körper noch deckt (jüngste zuerst): zählen als belegt. */
+  trail: number[];
+  bus: BusRun | null;
 }
 
 /** Fester Schritt der Verkehrssimulation (Sekunden); das Bild interpoliert dazwischen (trafficView.ts). */
@@ -92,16 +145,45 @@ const SPAWN_MAX = 150;
 const LOOK_AHEAD = 32;
 const ACCEL = 2.2;
 const BRAKE = 5.5;
+/** Bequemes Bremsen (m/s²) für Autos und Busse. */
+const COMFORT = 3.2;
+const BUS_ACCEL = 1.3;
+const BUS_COMFORT = 2.4;
 /** So weit muss das Heck hinter einem Bogen sein, bis er wieder frei ist (Meter). */
 const LEAVE_CLEAR = 3;
 /** Wege durch eine Kreuzung, die sich näher kommen, schließen sich aus (Meter). */
-const PATH_WIDTH = 1.9;
+const PATH_WIDTH = 2.4;
+/** Nach so vielen Sekunden Stillstand ohne Grund darf ein Fahrzeug die Reservierung übergehen. */
+const STUCK_RESERVE = 7;
+/** Wer nicht beim Spieler ist und so lange ohne Grund steht, verschwindet (löst seltene Knoten). */
+const STUCK_REMOVE_FAR = 14;
+const STUCK_REMOVE = 45;
+/** Nach so vielen Sekunden vor einer Person auf der Fahrbahn weicht ein Auto aus (Meter nach links). */
+const EVADE_AFTER = 4;
+const EVADE_SHIFT = 2.1;
+/** So viele Fahrzeuge hintereinander dürfen auf einen guten Grund (Ampel, Haltestelle) zurückgehen. */
+const EXCUSE_HOPS = 12;
 
 export interface TrafficSim {
+  /** Autos, Lieferwagen, Taxis, Räder und Roller. */
   readonly vehicles: Vehicle[];
+  /** Busse (Fahrzeuge mit Route), im Verkehr mitgerechnet, aber in einer eigenen Liste. */
+  readonly buses: Vehicle[];
+  /** Wie oft Fahrzeuge wegen Dauerstillstand entfernt wurden (zur Kontrolle). */
+  readonly removedStuck: number;
+  /** Wer wegen Dauerstillstand entfernt wurde und wodurch er gebremst wurde (nur zum Suchen von Knoten). */
+  readonly removals: readonly string[];
   step(dt: number, input: TrafficStepInput): void;
   /** Füllt den Umkreis sofort auf (beim Start, ohne Mindestabstand zum Spieler). */
   fill(input: TrafficStepInput): void;
+  /** Setzt einen Bus mit der Mitte auf Bogenlänge `arc` der Route; null, wenn dort schon etwas steht. */
+  spawnBus(route: RoutePlan, line: number, arc: number, length: number, width: number, speed: number): Vehicle | null;
+  /** Ist auf der Route ab `arc` über `length` Meter Platz (kein Körper im Weg)? */
+  routeClear(route: RoutePlan, arc: number, length: number): boolean;
+  /** Entfernt alle Fahrzeuge (Sprung des Spielers). */
+  clear(): void;
+  /** Mitte und Richtung auf der Route bei Bogenlänge `arc`. */
+  routePoint(route: RoutePlan, arc: number, out: LinePoint): LinePoint;
 }
 
 const CAR_KINDS: readonly [VehicleKind, number][] = [
@@ -115,17 +197,51 @@ const BIKE_KINDS: readonly [VehicleKind, number][] = [
   ['escooter', 1.2],
 ];
 
+/** Index der Spur, auf der Bogenlänge `arc` der Route liegt. */
+export function routeIndexOf(route: RoutePlan, arc: number): number {
+  let lo = 0;
+  let hi = route.starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (route.starts[mid] <= arc) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Kreise, die einen Körper abdecken: (x, y, Radius) hintereinander. */
+interface Bodies {
+  data: number[];
+  owner: Vehicle[];
+}
+
 export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const rng = keyedRandom(`life:traffic:${key}`);
   const vehicles: Vehicle[] = [];
+  const buses: Vehicle[] = [];
   let nextId = 1;
+  let removedStuck = 0;
+  const removals: string[] = [];
   const point: LinePoint = { x: 0, y: 0, dx: 1, dy: 0 };
+  const probe: LinePoint = { x: 0, y: 0, dx: 1, dy: 0 };
   // Spuren nach Länge gewichtet (lange Straßen bekommen mehr Autos).
   const weights = net.roadLanes.map((id) => net.lanes[id].poly.length);
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const conflicts = junctionConflicts(net);
   /** Wie viele Fahrzeuge auf einem Bogen sind oder ihn für sich frei haben. */
   const occupied = new Int32Array(net.lanes.length);
+  /** Quellspur jedes Bogens (die Spur, von der er abgeht). */
+  const sourceOf = new Int32Array(net.lanes.length).fill(-1);
+  for (const lane of net.lanes) if (lane.road >= 0) for (const j of lane.next) sourceOf[j] = lane.id;
+  // Kette der Spuren vor einem Fahrzeug (wiederverwendet).
+  const CHAIN = 14;
+  /** Markierung in `chainOf` für Nachbarbögen (Zahl + Index des Bogens in der Kette) und wie weit ihr gemeinsamer Anfang reicht. */
+  const SIBLING = 100;
+  const SIBLING_ZONE = 9;
+  const chainIds = new Int32Array(CHAIN);
+  const chainBase = new Float64Array(CHAIN);
+  const chainOf = new Int32Array(net.lanes.length).fill(-1);
+  const bodies: Bodies = { data: [], owner: [] };
 
   const pickWeighted = <T>(entries: readonly [T, number][]): T => {
     const sum = entries.reduce((a, [, w]) => a + w, 0);
@@ -137,14 +253,100 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     return entries[entries.length - 1][0];
   };
 
-  const place = (vehicle: Vehicle) => {
-    const lane = net.lanes[vehicle.lane];
-    lane.poly.at(vehicle.s, point);
-    const side = vehicle.side + vehicle.shift;
-    vehicle.x = point.x + point.dy * side;
-    vehicle.y = point.y - point.dx * side;
-    vehicle.dx = point.dx;
-    vehicle.dy = point.dy;
+  const isBike = (v: Vehicle) => v.bus === null && VEHICLE_SPECS[v.kind].edge;
+  const keepOf = (v: Vehicle): number => (v.bus ? 2.6 : isBike(v) ? 1.2 : 2.2);
+
+  const place = (v: Vehicle) => {
+    const lane = net.lanes[v.lane];
+    lane.poly.at(v.s, point);
+    const side = v.side + v.shift;
+    v.x = point.x + point.dy * side;
+    v.y = point.y - point.dx * side;
+    v.dx = point.dx;
+    v.dy = point.dy;
+    v.kappa = lane.poly.curvatureAt(v.s);
+  };
+
+  const routePoint = (route: RoutePlan, arc: number, out: LinePoint): LinePoint => {
+    const index = routeIndexOf(route, arc);
+    return net.lanes[route.lanes[index]].poly.at(Math.max(0, arc - route.starts[index]), out);
+  };
+
+  const newVehicle = (kind: VehicleKind, lane: number, s: number, speed: number): Vehicle => {
+    const spec = VEHICLE_SPECS[kind];
+    const v: Vehicle = {
+      id: nextId++,
+      kind,
+      paint: Math.floor(rng() * 1000),
+      lane,
+      s,
+      speed,
+      shift: 0,
+      side: spec.edge ? Math.max(0, net.lanes[lane].width / 4 - 0.55) : 0,
+      x: 0,
+      y: 0,
+      dx: 1,
+      dy: 0,
+      kappa: 0,
+      length: spec.length,
+      width: spec.width,
+      braking: false,
+      stuck: 0,
+      idle: 0,
+      blocked: 0,
+      excused: false,
+      hops: 99,
+      why: '',
+      temper: 0.9 + rng() * 0.2,
+      path: [],
+      held: [],
+      trail: [],
+      bus: null,
+    };
+    place(v);
+    return v;
+  };
+
+  /** Körper aller Fahrzeuge als Kreise (einmal je Schritt). */
+  const buildBodies = () => {
+    const data = bodies.data;
+    const owner = bodies.owner;
+    data.length = 0;
+    owner.length = 0;
+    const circles = (v: Vehicle) => {
+      if (v.bus) {
+        const route = v.bus.route;
+        const center = route.starts[v.bus.index] + v.s;
+        const r = v.width / 2;
+        const count = Math.max(2, Math.ceil(v.length / (r * 1.7)));
+        for (let k = 0; k < count; k++) {
+          const arc = center + v.length / 2 - r - ((v.length - 2 * r) * k) / (count - 1);
+          routePoint(route, Math.max(0, arc), probe);
+          data.push(probe.x, probe.y, r);
+          owner.push(v);
+        }
+        return;
+      }
+      const r = v.width / 2;
+      const reach = Math.max(0, v.length / 2 - r);
+      const count = reach < 0.2 ? 1 : 3;
+      for (let k = 0; k < count; k++) {
+        const along = count === 1 ? 0 : (k - 1) * reach;
+        data.push(v.x + v.dx * along, v.y + v.dy * along, r);
+        owner.push(v);
+      }
+    };
+    for (const v of vehicles) circles(v);
+    for (const v of buses) circles(v);
+  };
+
+  /** Reihenfolge der Schritte: Belegung und Körper stehen zu Beginn jedes Schritts; beim Füllen vor dem ersten fehlen sie. */
+  let prepared = false;
+  const countOccupiedIfNeeded = () => {
+    if (prepared) return;
+    countOccupied();
+    buildBodies();
+    prepared = true;
   };
 
   const trySpawn = (input: TrafficStepInput, bike: boolean, near: boolean): boolean => {
@@ -154,141 +356,49 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       while (index < weights.length - 1 && roll > weights[index]) roll -= weights[index++];
       const laneId = net.roadLanes[index];
       const lane = net.lanes[laneId];
-      // Radfahrer meiden den Ring nicht, aber fahren lieber in Wohnstraßen.
       const s = rng() * lane.poly.length;
       lane.poly.at(s, point);
       const d = Math.hypot(point.x - input.player.x, point.y - input.player.y);
       if (d > SPAWN_MAX || d < (near ? 8 : SPAWN_MIN)) continue;
-      if (vehicles.some((v) => Math.hypot(v.x - point.x, v.y - point.y) < 11)) continue;
       const kind = pickWeighted(bike ? BIKE_KINDS : CAR_KINDS);
-      const vehicle: Vehicle = {
-        id: nextId++,
-        kind,
-        paint: Math.floor(rng() * 1000),
-        lane: laneId,
-        s,
-        speed: lane.speed * VEHICLE_SPECS[kind].pace * 0.8,
-        shift: 0,
-        side: VEHICLE_SPECS[kind].edge ? Math.max(0, lane.width / 4 - 0.55) : 0,
-        x: point.x,
-        y: point.y,
-        dx: point.dx,
-        dy: point.dy,
-        braking: false,
-        stuck: 0,
-        temper: 0.9 + rng() * 0.2,
-        plan: -1,
-        granted: false,
-        leaving: -1,
-      };
-      place(vehicle);
-      vehicles.push(vehicle);
+      const spec = VEHICLE_SPECS[kind];
+      if (!spotFree(point.x, point.y, spec.length / 2 + 6)) continue;
+      const v = newVehicle(kind, laneId, s, lane.speed * spec.pace * 0.8);
+      // Nicht vor eine Schlange oder rote Ampel setzen, die es mit dem Anfangstempo nicht mehr schafft.
+      countOccupiedIfNeeded();
+      lookAhead(v, input);
+      for (const a of v.held) occupied[a]--;
+      v.held.length = 0;
+      v.path.length = 0;
+      v.speed = Math.min(v.speed, look.curve);
+      const stopping = (v.speed * v.speed) / (2 * COMFORT) + keepOf(v) + 3;
+      if (look.gap < stopping || look.hard < 4) continue;
+      vehicles.push(v);
       return true;
+    }
+    return false;
+  };
+
+  /** Liegt im Umkreis (Meter) von (x, y) kein Fahrzeugkörper? */
+  const spotFree = (x: number, y: number, radius: number): boolean => {
+    for (const v of vehicles) if (Math.hypot(v.x - x, v.y - y) < radius + v.length / 2) return false;
+    for (const b of buses) if (busTouches(b, x, y, radius)) return false;
+    return true;
+  };
+  const busTouches = (b: Vehicle, x: number, y: number, radius: number): boolean => {
+    const run = b.bus as BusRun;
+    const center = run.route.starts[run.index] + b.s;
+    for (let d = -b.length / 2; d <= b.length / 2 + 0.01; d += 3) {
+      routePoint(run.route, Math.max(0, center + d), probe);
+      if (Math.hypot(probe.x - x, probe.y - y) < radius + b.width / 2) return true;
     }
     return false;
   };
 
   const counts = () => {
     let bikes = 0;
-    for (const v of vehicles) if (VEHICLE_SPECS[v.kind].edge) bikes++;
+    for (const v of vehicles) if (isBike(v)) bikes++;
     return { cars: vehicles.length - bikes, bikes };
-  };
-
-  /** Abstand zum nächsten Hindernis vor dem Fahrzeug (Fahrzeuge, Fußgänger auf der Fahrbahn, Ampel). */
-  const gapAhead = (v: Vehicle, input: TrafficStepInput): { gap: number; bike: boolean } => {
-    const spec = VEHICLE_SPECS[v.kind];
-    let gap = Number.POSITIVE_INFINITY;
-    let bike = false;
-    const ignoreCross = v.stuck > 12;
-    // Vorne auf der eigenen Spur und den nächsten zwei: Abstand entlang der Spur (in Kurven zuverlässiger als quer).
-    const lane = net.lanes[v.lane];
-    const chain: [number, number][] = [[v.lane, -v.s]];
-    const first = v.plan >= 0 ? v.plan : lane.next.length === 1 ? lane.next[0] : -1;
-    if (first >= 0) {
-      chain.push([first, lane.poly.length - v.s]);
-      const second = net.lanes[first].next;
-      if (second.length === 1) chain.push([second[0], lane.poly.length - v.s + net.lanes[first].poly.length]);
-    }
-    for (const o of vehicles) {
-      if (o === v) continue;
-      const link = chain.find(([id]) => id === o.lane);
-      if (link) {
-        const ahead = link[1] + o.s;
-        if (ahead < 0 || (ahead === 0 && o.id > v.id) || ahead > LOOK_AHEAD) continue;
-        const other = VEHICLE_SPECS[o.kind];
-        // Ein Rad am Rand lässt Platz zum Vorbeifahren, wenn das Auto nach links rückt.
-        const free = ahead - (spec.length + other.length) / 2;
-        if (free < gap) {
-          gap = free;
-          bike = other.edge && !spec.edge;
-        }
-        continue;
-      }
-      const rx = o.x - v.x;
-      const ry = o.y - v.y;
-      const ahead = rx * v.dx + ry * v.dy;
-      if (ahead <= 0 || ahead > LOOK_AHEAD) continue;
-      const lateral = Math.abs(rx * v.dy - ry * v.dx);
-      const other = VEHICLE_SPECS[o.kind];
-      if (lateral > (spec.width + other.width) / 2 + 0.25) continue;
-      const along = o.dx * v.dx + o.dy * v.dy;
-      // Gegenverkehr stört nicht; Querverkehr nur, solange man nicht schon lange steht.
-      if (along < -0.5) continue;
-      if (along < 0.6 && ignoreCross) continue;
-      const free = ahead - (spec.length + other.length) / 2;
-      if (free < gap) {
-        gap = free;
-        bike = other.edge && !spec.edge;
-      }
-    }
-    for (const m of input.movers) {
-      if (!m.onRoad) continue;
-      const rx = m.x - v.x;
-      const ry = m.y - v.y;
-      const ahead = rx * v.dx + ry * v.dy;
-      if (ahead <= 0 || ahead > LOOK_AHEAD) continue;
-      if (Math.abs(rx * v.dy - ry * v.dx) > spec.width / 2 + 0.9) continue;
-      gap = Math.min(gap, ahead - spec.length / 2 - 0.6);
-    }
-    // Ampel am Ende der Spur.
-    if (lane.light) {
-      const light = net.lights[lane.light.index];
-      const color = lightColor(input.time, light.offset, lane.light.group);
-      const toStop = lane.poly.length - lane.hold - v.s - spec.length / 2;
-      if (color !== 'green' && toStop > -1) {
-        // Bei Gelb fährt durch, wer nicht mehr bequem halten kann.
-        const canStop = toStop > (v.speed * v.speed) / (2 * 4);
-        if (color === 'red' || canStop) gap = Math.min(gap, toStop + keepOf(spec));
-      }
-    }
-    // Vor der Kreuzung: Bogen wählen und nur hinein, wenn kein kreuzender oder einmündender Bogen belegt ist und am
-    // Ziel Platz ist. So fädeln Autos nacheinander ein, statt sich zu überlappen.
-    if (lane.road >= 0 && lane.next.length > 0 && !v.granted) {
-      const toEnd = lane.poly.length - lane.hold - v.s - spec.length / 2;
-      if (toEnd < (v.speed * v.speed) / 5 + 5 && gap > toEnd && toEnd > -lane.hold) {
-        if (v.plan < 0) v.plan = chooseNext(v.lane);
-        if (canEnter(v, v.plan)) {
-          v.granted = true;
-          occupied[v.plan]++;
-        } else gap = Math.min(gap, Math.max(0, toEnd) + keepOf(spec) * 0.8);
-      }
-    }
-    return { gap, bike };
-  };
-
-  const canEnter = (v: Vehicle, junction: number): boolean => {
-    for (const c of conflicts[junction]) if (occupied[c] > 0) return false;
-    const target = net.lanes[junction].next[0];
-    if (target === undefined) return true;
-    const room = VEHICLE_SPECS[v.kind].length + 2.5;
-    // Wer in einen Kreisel einfädelt, lässt ihn halb leer (sonst steht der Ring im Kreis fest).
-    let used = 0;
-    for (const o of vehicles) {
-      if (o === v || o.lane !== target) continue;
-      if (o.s - VEHICLE_SPECS[o.kind].length / 2 < room) return false;
-      used += VEHICLE_SPECS[o.kind].length + 2;
-    }
-    return !net.lanes[junction].entry || used + room < net.lanes[target].poly.length * 0.5;
   };
 
   /** Nächster Bogen: lieber geradeaus als abbiegen. */
@@ -303,31 +413,463 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     return pickWeighted(options);
   };
 
-  const advanceLane = (v: Vehicle): boolean => {
-    let lane = net.lanes[v.lane];
-    while (v.s > lane.poly.length) {
-      if (lane.next.length === 0) return false;
-      v.s -= lane.poly.length;
-      const next = v.plan >= 0 && lane.next.includes(v.plan) ? v.plan : chooseNext(v.lane);
-      if (v.granted) occupied[v.plan]--;
-      v.plan = -1;
-      v.granted = false;
-      occupied[v.lane]--;
-      if (lane.road < 0) {
-        if (v.leaving >= 0) occupied[v.leaving]--;
-        v.leaving = v.lane;
-        occupied[v.leaving]++;
+  /** Die Spur nach `last`, wenn `ahead` Spuren schon gewählt sind: Route beim Bus, sonst Zufall mit Vorliebe geradeaus. */
+  const pickNext = (v: Vehicle, last: number): number | undefined => {
+    if (v.bus) return v.bus.route.lanes[v.bus.index + 1 + v.path.length];
+    const lane = net.lanes[last];
+    if (lane.next.length === 0) return undefined;
+    return lane.next.length === 1 ? lane.next[0] : chooseNext(last);
+  };
+
+  /** Baut die Kette der nächsten Spuren bis `reach` Meter hinter der Mitte. Gibt die Zahl der Glieder zurück. */
+  const buildChain = (v: Vehicle, reach: number): number => {
+    let n = 0;
+    chainIds[0] = v.lane;
+    chainBase[0] = -v.s;
+    n = 1;
+    let end = chainBase[0] + net.lanes[v.lane].poly.length;
+    let last = v.lane;
+    let k = 0;
+    while (end < reach && n < CHAIN) {
+      let next: number | undefined = v.path[k];
+      if (next === undefined) {
+        next = pickNext(v, last);
+        if (next === undefined) break;
+        v.path.push(next);
       }
-      v.lane = next;
-      occupied[v.lane]++;
-      lane = net.lanes[v.lane];
+      chainIds[n] = next;
+      chainBase[n] = end;
+      end += net.lanes[next].poly.length;
+      last = next;
+      n++;
+      k++;
+    }
+    return n;
+  };
+
+  /** Die Spur, in die `laneId` für dieses Fahrzeug übergeht (Route beim Bus, sonst die erste Möglichkeit). */
+  const nextOnWay = (v: Vehicle, laneId: number): number | undefined => {
+    if (v.bus) {
+      const at = v.bus.route.lanes.indexOf(laneId, v.bus.index);
+      return at >= 0 ? v.bus.route.lanes[at + 1] : undefined;
+    }
+    return net.lanes[laneId].next[0];
+  };
+
+  const ownsLane = (v: Vehicle, laneId: number): boolean =>
+    v.lane === laneId || v.held.includes(laneId) || v.trail.includes(laneId);
+
+  /** Darf `v` in den Bogen (frei von kreuzenden und einmündenden Bögen, dahinter Platz für die ganze Länge)? */
+  /** Fährt `o` auf demselben Weg hinter `v` her (dann wartet er auf `v`, nicht umgekehrt)? */
+  const isBehind = (o: Vehicle, v: Vehicle): boolean =>
+    o.path.includes(v.lane) || o.held.includes(v.lane) || v.trail.includes(o.lane) || (o.lane === v.lane && o.s < v.s);
+
+  let whyNot = '';
+  /** Wer den Eintritt verwehrt (für die Frage, ob das Warten einen guten Grund hat). */
+  let blocker: Vehicle | null = null;
+  const canEnter = (v: Vehicle, arc: number, bypass: boolean): boolean => {
+    blocker = null;
+    for (const c of conflicts[arc]) {
+      if (occupied[c] === 0) continue;
+      for (const list of [vehicles, buses]) {
+        for (const o of list) {
+          if (o === v || !ownsLane(o, c) || isBehind(o, v)) continue;
+          whyNot = `conflict ${c}`;
+          blocker = o;
+          return false;
+        }
+      }
+    }
+    const target = net.lanes[arc].next[0];
+    if (target === undefined) return true;
+    // Wer lange festsitzt, verlangt nur noch Platz für die Nase (sonst steht ein Knoten für immer). Kreuzende Bögen
+    // übergeht niemand: Dort würden sich Körper durchdringen.
+    const room = bypass ? 3 : v.length + 1.5;
+    // Platz hinter dem Bogen: Der nächste Körper auf der Strecke dahinter muss mehr als die ganze Länge entfernt sein.
+    let offset = 0;
+    let laneId = target;
+    for (let steps = 0; steps < 8 && offset < room; steps++) {
+      for (const list of [vehicles, buses]) {
+        for (const o of list) {
+          if (o === v || o.lane !== laneId || offset + o.s - o.length / 2 >= room) continue;
+          whyNot = `room ${o.id}`;
+          blocker = o;
+          return false;
+        }
+      }
+      const lane = net.lanes[laneId];
+      offset += lane.poly.length;
+      const next = nextOnWay(v, laneId);
+      if (next === undefined) break;
+      laneId = next;
+    }
+    // Wer in einen Kreisel einfädelt, lässt dem Ring den Vortritt: Kommt dort schon einer an, wartet er.
+    if (net.lanes[arc].entry) {
+      for (const c of conflicts[arc]) {
+        if (net.lanes[c].next[0] !== target) continue;
+        const from = sourceOf[c];
+        if (from < 0) continue;
+        const reach = net.lanes[from].poly.length;
+        for (const list of [vehicles, buses]) {
+          for (const o of list) {
+            if (o === v || o.lane !== from || reach - o.s - o.length / 2 >= 12 + o.speed * 1.5) continue;
+            whyNot = `ring ${o.id}`;
+            blocker = o;
+            return false;
+          }
+        }
+      }
     }
     return true;
   };
 
+  interface Look {
+    /** Abstand der Front zum nächsten Hindernis auf der Kette (Meter). */
+    gap: number;
+    /** Abstand zu einem Körper direkt vor der Front (Meter). */
+    hard: number;
+    /** Das Hindernis in `gap` ist ein Rad am Rand (Autos rücken nach links). */
+    bike: boolean;
+    /** Wartet an Ampel, Haltestelle oder vor einer Person: guter Grund zum Stehen. */
+    reason: boolean;
+    /** Nächste Person (oder das Spielerauto) auf der Fahrbahn vor der Front. */
+    person: number;
+    /** Tempo, das die Kurven vorn zulassen. */
+    curve: number;
+    /** Abstand (Glieder) zum guten Grund des Wartens; 99: keiner. */
+    hops: number;
+  }
+  const look: Look = { gap: 0, hard: 0, bike: false, reason: false, person: 0, curve: 0, hops: 99 };
+
+  /** Alles, was vor `v` bremst: schreibt in `look`. */
+  const lookAhead = (v: Vehicle, input: TrafficStepInput) => {
+    const half = v.length / 2;
+    const run = v.bus;
+    let gap = Number.POSITIVE_INFINITY;
+    let bike = false;
+    let reason = false;
+    let leader: Vehicle | null = null;
+    let why = '';
+    let redIndex = Number.POSITIVE_INFINITY;
+    const accelDecel = run ? BUS_COMFORT : COMFORT;
+    const n = buildChain(v, half + LOOK_AHEAD + v.speed * 0.5);
+    for (let i = 0; i < n; i++) chainOf[chainIds[i]] = i;
+    // Bögen, die von derselben Spur abgehen wie ein Bogen der Kette, teilen sich am Anfang die Fahrbahn.
+    for (let i = 1; i < n; i++) {
+      if (net.lanes[chainIds[i]].road >= 0) continue;
+      for (const sib of net.lanes[chainIds[i - 1]].next) if (chainOf[sib] < 0) chainOf[sib] = SIBLING + i;
+    }
+    const stuckFree = v.stuck > STUCK_RESERVE;
+
+    // 1. Fahrzeuge vor uns auf der Kette.
+    const follow = (o: Vehicle) => {
+      if (o === v) return;
+      let at = chainOf[o.lane];
+      if (at < 0) return;
+      if (at >= SIBLING) {
+        // Auf einem Nachbarbogen zählt nur, wer noch nah am gemeinsamen Anfang steht.
+        if (o.s > SIBLING_ZONE) return;
+        at -= SIBLING;
+      }
+      const ahead = chainBase[at] + o.s;
+      if (ahead < 0 || (ahead === 0 && o.id > v.id) || ahead > LOOK_AHEAD + half) return;
+      const free = ahead - (v.length + o.length) / 2;
+      if (free < gap) {
+        gap = free;
+        bike = isBike(o) && !isBike(v);
+        leader = o;
+        why = `follow ${o.id}`;
+      }
+    };
+    for (const o of vehicles) follow(o);
+    for (const o of buses) follow(o);
+
+    // 2. Körper vor der Front (auch quer stehende), kurze Reichweite.
+    let hard = Number.POSITIVE_INFINITY;
+    const data = bodies.data;
+    const owner = bodies.owner;
+    const hw = v.width / 2;
+    for (let k = 0; k < owner.length; k++) {
+      if (owner[k] === v) continue;
+      const rx = data[k * 3] - v.x;
+      const ry = data[k * 3 + 1] - v.y;
+      const a = rx * v.dx + ry * v.dy;
+      if (a <= 0 || a > half + 14 + data[k * 3 + 2]) continue;
+      const lateral = Math.abs(rx * v.dy - ry * v.dx);
+      const r = data[k * 3 + 2];
+      if (lateral >= hw + r + 0.05) continue;
+      // Gegenverkehr, der nur streift, zählt nicht; wer schon neben uns steht (a < half) auch nicht.
+      const d = a - half - r;
+      if (d < -r * 2) continue;
+      if (d < hard) hard = d;
+    }
+
+    // 3. Personen auf der Fahrbahn.
+    let person = Number.POSITIVE_INFINITY;
+    for (const m of input.movers) {
+      if (!m.onRoad) continue;
+      const rx = m.x - v.x;
+      const ry = m.y - v.y;
+      const ahead = rx * v.dx + ry * v.dy;
+      if (ahead <= 0 || ahead > LOOK_AHEAD) continue;
+      if (Math.abs(rx * v.dy - ry * v.dx) > hw + 0.9) continue;
+      person = Math.min(person, ahead - half - 0.6);
+    }
+    if (person < gap) {
+      gap = person;
+      bike = false;
+      leader = null;
+      why = 'person';
+    }
+
+    // 4. Ampeln auf den Spuren der Kette.
+    let lightHold = false;
+    for (let i = 0; i < n; i++) {
+      const lane = net.lanes[chainIds[i]];
+      if (!lane.light) continue;
+      const light = net.lights[lane.light.index];
+      const color = lightColor(input.time, light.offset, lane.light.group);
+      const toStop = chainBase[i] + lane.poly.length - lane.hold - half;
+      if (color !== 'green' && toStop > -1) {
+        // Bei Gelb fährt durch, wer nicht mehr bequem halten kann.
+        const canStop = toStop > (v.speed * v.speed) / (2 * 4);
+        if (color === 'red' || canStop) {
+          const g = toStop + keepOf(v);
+          if (g < gap) {
+            gap = g;
+            bike = false;
+            leader = null;
+            why = `light ${color}`;
+          }
+          if (toStop < 14) lightHold = true;
+          if (i < redIndex) redIndex = i;
+        }
+      }
+    }
+
+    // 5. Bögen über Kreuzungen: frei geben lassen, bevor die Front sie erreicht.
+    const threshold = (v.speed * v.speed) / 5 + 5;
+    for (let i = 1; i < n; i++) {
+      const arc = chainIds[i];
+      if (net.lanes[arc].road >= 0) continue;
+      const toArc = chainBase[i] - half;
+      if (toArc > threshold || i > redIndex) break;
+      if (v.held.includes(arc)) continue;
+      if (canEnter(v, arc, stuckFree)) {
+        v.held.push(arc);
+        occupied[arc]++;
+      } else {
+        const g = Math.max(0, toArc) + keepOf(v) * 0.8;
+        if (g < gap) {
+          gap = g;
+          bike = false;
+          leader = blocker;
+          why = `arc ${arc} ${whyNot}`;
+        }
+        break;
+      }
+    }
+
+    // 6. Haltestelle des Busses (die Front steht am Halteort).
+    if (run && run.stop < run.route.stops.length) {
+      const front = run.route.starts[run.index] + v.s + half;
+      const stopGap = run.route.stops[run.stop] - front;
+      if (stopGap < -2.5) run.stop++;
+      else if (stopGap < gap) {
+        gap = stopGap + keepOf(v) - 0.2;
+        bike = false;
+        leader = null;
+        why = 'stop';
+        if (stopGap < 8) reason = true;
+      }
+    }
+
+    // 7. Kurven: Tempo, das die Querbeschleunigung noch erlaubt, mit Bremsweg davor.
+    let curve = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < n; i++) {
+      const lane = net.lanes[chainIds[i]];
+      const from = Math.max(0, -chainBase[i] - 1);
+      const to = Math.min(lane.poly.length, half + LOOK_AHEAD + v.speed - chainBase[i]);
+      for (let s = from; s <= to; s += 1.5) {
+        const limit = lane.poly.limitAt(s);
+        if (limit >= 50) continue;
+        const d = Math.max(0, chainBase[i] + s - half);
+        const allowed = Math.sqrt(limit * limit + 2 * (accelDecel - 0.4) * d);
+        if (allowed < curve) curve = allowed;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      chainOf[chainIds[i]] = -1;
+      if (i > 0) for (const sib of net.lanes[chainIds[i - 1]].next) chainOf[sib] = -1;
+    }
+
+    if (hard < gap - 2 && hard < 6) why = 'body';
+    v.why = why;
+    look.gap = gap;
+    look.hard = hard;
+    look.bike = bike;
+    look.person = person;
+    look.curve = curve;
+    const base = reason || lightHold || (person < 8 && person === gap);
+    const lead = leader as Vehicle | null;
+    look.hops = base ? 0 : lead && lead.hops < EXCUSE_HOPS ? lead.hops + 1 : 99;
+    look.reason = look.hops < 99;
+  };
+
+  /** Beim Wechsel auf die nächste Spur. Gibt false zurück, wenn das Fahrzeug den Ausschnitt verlässt. */
+  const advanceLane = (v: Vehicle): boolean => {
+    let lane = net.lanes[v.lane];
+    while (v.s > lane.poly.length) {
+      let next = v.path.shift();
+      if (next === undefined) next = pickNext(v, v.lane);
+      if (next === undefined) return false;
+      v.s -= lane.poly.length;
+      v.trail.unshift(v.lane);
+      const held = v.held.indexOf(next);
+      if (held >= 0) v.held.splice(held, 1);
+      v.lane = next;
+      if (v.bus) v.bus.index++;
+      lane = net.lanes[v.lane];
+    }
+    // Spuren hinter dem Heck, die der Körper nicht mehr deckt, fallen aus der Liste.
+    let need = v.length / 2 + LEAVE_CLEAR - v.s;
+    let keep = 0;
+    while (need > 0 && keep < v.trail.length) {
+      need -= net.lanes[v.trail[keep]].poly.length;
+      keep++;
+    }
+    v.trail.length = keep;
+    return true;
+  };
+
+  const countOccupied = () => {
+    occupied.fill(0);
+    const add = (v: Vehicle) => {
+      occupied[v.lane]++;
+      for (const a of v.held) occupied[a]++;
+      for (const t of v.trail) occupied[t]++;
+    };
+    for (const v of vehicles) add(v);
+    for (const v of buses) add(v);
+  };
+
+  /** Ein Fahrzeug um dt weiter; gibt false zurück, wenn es entfernt werden soll. */
+  const advance = (v: Vehicle, dt: number, input: TrafficStepInput): boolean => {
+    const run = v.bus;
+    const lane = net.lanes[v.lane];
+    const edge = isBike(v);
+    lookAhead(v, input);
+    const spec = run ? null : VEHICLE_SPECS[v.kind];
+    let cruise = run
+      ? Math.min(lane.speed * 0.92, 11.5)
+      : Math.min((spec as VehicleSpec).max, lane.speed * (spec as VehicleSpec).pace * v.temper);
+    cruise = Math.min(cruise, look.curve);
+    const comfort = run ? BUS_COMFORT : COMFORT;
+    let want = Math.min(
+      approachSpeed(cruise, look.gap, comfort, keepOf(v)),
+      approachSpeed(cruise, look.hard, 4.5, 0.45),
+    );
+    let stopped = false;
+    if (run) {
+      if (run.dwell > 0) {
+        want = 0;
+        stopped = true;
+        run.dwell -= dt;
+        if (run.dwell <= 0) {
+          run.dwell = 0;
+          run.stop++;
+        }
+      } else if (run.stop < run.route.stops.length) {
+        const front = run.route.starts[run.index] + v.s + v.length / 2;
+        if (run.route.stops[run.stop] - front < 0.7 && v.speed < 0.4) {
+          const roll = keyedRandom(`life:bus:dwell:${key}:${run.line}:${v.id}:${run.stop}`)();
+          run.dwell = BUS_DWELL.min + roll * (BUS_DWELL.max - BUS_DWELL.min);
+          want = 0;
+          stopped = true;
+        }
+      }
+    }
+    const before = v.speed;
+    const accel = run ? BUS_ACCEL : ACCEL;
+    const hard = look.gap < 6 && v.speed > 2 ? BRAKE : run ? BUS_COMFORT : BRAKE;
+    v.speed = want > v.speed ? Math.min(want, v.speed + accel * dt) : Math.max(want, v.speed - hard * dt);
+    v.braking = v.speed < before - 0.5 * dt || (v.speed < 0.3 && (look.gap < 6 || stopped));
+    v.excused = look.reason || stopped;
+    v.hops = stopped ? 0 : look.hops;
+    const still = v.speed < 0.3;
+    v.idle = still ? v.idle + dt : 0;
+    const waiting = still && (look.gap < 8 || look.hard < 4) && !stopped;
+    if (waiting && !look.reason) v.stuck += dt;
+    else v.stuck = Math.max(0, v.stuck - dt * 2);
+    // Vor einer Person auf der Fahrbahn: nach einer Weile links vorbei, wenn die Gegenspur frei ist.
+    v.blocked = still && look.person < 5 ? v.blocked + dt : Math.max(0, v.blocked - dt);
+    let shiftGoal = look.bike && look.gap < 14 ? -0.75 : 0;
+    if (v.blocked > EVADE_AFTER && !edge && oncomingFree(v)) shiftGoal = -EVADE_SHIFT;
+    v.shift += Math.max(-dt, Math.min(dt, shiftGoal - v.shift));
+    v.s += v.speed * dt;
+    // Räder halten sich auf der Straße am Rand, in Kreuzungsbögen mittig (sonst ragen sie in die Ecke auf den Bordstein).
+    if (edge) {
+      const goal = lane.road >= 0 ? Math.max(0, lane.width / 4 - 0.55) : 0;
+      v.side += Math.max(-SIDE_RATE * dt, Math.min(SIDE_RATE * dt, goal - v.side));
+    }
+    if (!advanceLane(v)) return false;
+    if (run && v.lane === run.route.lanes[run.route.lanes.length - 1] && v.s > net.lanes[v.lane].poly.length - 0.5)
+      return false;
+    place(v);
+    return true;
+  };
+
+  /** Ist links neben dem Fahrzeug (Gegenspur) auf den nächsten 25 m nichts, das entgegenkommt? */
+  const oncomingFree = (v: Vehicle): boolean => {
+    for (let k = 0; k < bodies.owner.length; k++) {
+      const o = bodies.owner[k];
+      if (o === v) continue;
+      const rx = bodies.data[k * 3] - v.x;
+      const ry = bodies.data[k * 3 + 1] - v.y;
+      const a = rx * v.dx + ry * v.dy;
+      if (a < -8 || a > 25) continue;
+      const left = -(rx * v.dy - ry * v.dx);
+      if (left > 0.5 && left < 6) return false;
+    }
+    return true;
+  };
+
+  const spawnInput: TrafficStepInput = { player: { x: 0, y: 0 }, movers: [], mix: { cars: 0, bikes: 0 }, time: 0 };
+
   const sim: TrafficSim = {
     vehicles,
+    buses,
+    get removedStuck() {
+      return removedStuck;
+    },
+    removals,
+    routePoint,
+    clear() {
+      vehicles.length = 0;
+      buses.length = 0;
+    },
+    routeClear(route, arc, length) {
+      const mid = arc + length / 2;
+      routePoint(route, Math.max(0, mid), point);
+      return spotFree(point.x, point.y, length / 2 + 4);
+    },
+    spawnBus(route, line, arc, length, width, speed) {
+      const index = routeIndexOf(route, arc);
+      const lane = route.lanes[index];
+      const s = arc - route.starts[index];
+      const stop = route.stops.findIndex((at) => at > arc + length / 2);
+      const v = newVehicle('van', lane, s, speed);
+      v.length = length;
+      v.width = width;
+      v.side = 0;
+      v.temper = 1;
+      place(v);
+      v.bus = { line, route, index, stop: stop < 0 ? route.stops.length : stop, dwell: 0 };
+      buses.push(v);
+      return v;
+    },
     fill(input) {
+      prepared = false;
       const want = input.mix;
       for (let i = 0; i < 80; i++) {
         const now = counts();
@@ -341,47 +883,38 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       const now = counts();
       if (now.cars < input.mix.cars) trySpawn(input, false, false);
       else if (now.bikes < input.mix.bikes) trySpawn(input, true, false);
-      occupied.fill(0);
-      for (const v of vehicles) {
-        occupied[v.lane]++;
-        if (v.granted) occupied[v.plan]++;
-        if (v.leaving >= 0) occupied[v.leaving]++;
-      }
-
-      for (let i = vehicles.length - 1; i >= 0; i--) {
-        const v = vehicles[i];
-        const spec = VEHICLE_SPECS[v.kind];
-        const lane = net.lanes[v.lane];
-        const { gap, bike } = gapAhead(v, input);
-        const cruise = Math.min(spec.max, lane.speed * spec.pace * v.temper);
-        const want = approachSpeed(cruise, gap, 3.2, keepOf(spec));
-        const before = v.speed;
-        v.speed = want > v.speed ? Math.min(want, v.speed + ACCEL * dt) : Math.max(want, v.speed - BRAKE * dt);
-        v.braking = v.speed < before - 0.5 * dt || (v.speed < 0.3 && gap < 6);
-        v.stuck = v.speed < 0.3 && gap < 8 ? v.stuck + dt : Math.max(0, v.stuck - dt * 2);
-        if (v.stuck > 20) v.stuck = 0;
-        // Autos rücken nach links, wenn vor ihnen ein Rad fährt; sonst zurück in die Spur.
-        const shiftGoal = bike && gap < 14 ? -0.75 : 0;
-        v.shift += Math.max(-dt, Math.min(dt, shiftGoal - v.shift));
-        v.s += v.speed * dt;
-        // Räder halten sich auf der Straße am Rand, in Kreuzungsbögen mittig (sonst ragen sie in die Ecke auf den Bordstein).
-        if (spec.edge) {
-          const goal = lane.road >= 0 ? Math.max(0, lane.width / 4 - 0.55) : 0;
-          v.side += Math.max(-SIDE_RATE * dt, Math.min(SIDE_RATE * dt, goal - v.side));
+      countOccupied();
+      buildBodies();
+      prepared = true;
+      spawnInput.time = input.time;
+      spawnInput.movers = input.movers;
+      const run = (list: Vehicle[]) => {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const v = list[i];
+          const alive = advance(v, dt, input);
+          const distance = Math.hypot(v.x - input.player.x, v.y - input.player.y);
+          // Wer weit weg lange festsitzt, verschwindet (löst seltene Knoten, ohne dass es jemand sieht).
+          // Busse leben auf ihrer Route, auch weit weg (sie verschwinden am Ende der Strecke).
+          const gone =
+            (!v.bus && distance > TRAFFIC_RADIUS) ||
+            (v.stuck > STUCK_REMOVE_FAR && distance > 45) ||
+            v.stuck > STUCK_REMOVE;
+          if (!alive || gone) {
+            if (alive && gone && v.stuck > STUCK_REMOVE_FAR) {
+              removedStuck++;
+              if (removals.length < 30)
+                removals.push(
+                  `${v.bus ? 'bus' : v.kind} ${v.id} lane ${v.lane} s ${v.s.toFixed(1)} (${v.x.toFixed(0)},${v.y.toFixed(0)}) ${v.why}`,
+                );
+            }
+            // Bögen, die er hielt, werden frei.
+            for (const a of v.held) occupied[a]--;
+            list.splice(i, 1);
+          }
         }
-        const distance = Math.hypot(v.x - input.player.x, v.y - input.player.y);
-        // Wer weit weg lange festsitzt, verschwindet (löst seltene Knoten, ohne dass es jemand sieht).
-        const far = distance > TRAFFIC_RADIUS || (v.stuck > 10 && distance > 45);
-        if (!advanceLane(v) || far) {
-          vehicles.splice(i, 1);
-          continue;
-        }
-        if (v.leaving >= 0 && v.s - spec.length / 2 > LEAVE_CLEAR) {
-          occupied[v.leaving]--;
-          v.leaving = -1;
-        }
-        place(v);
-      }
+      };
+      run(vehicles);
+      run(buses);
     },
   };
   return sim;
@@ -396,7 +929,7 @@ export function junctionConflicts(net: LaneNet): number[][] {
   const source = new Map<number, number>();
   for (const lane of net.lanes) if (lane.road >= 0) for (const j of lane.next) source.set(j, lane.id);
   const junctions = net.lanes.filter((lane) => lane.road < 0);
-  // Weg durch die Kreuzung: von der Haltelinie über den Bogen bis LEAVE_CLEAR hinter den Anfang der Zielspur.
+  // Weg durch die Kreuzung: ein Stück vor dem Bogen, der Bogen und LEAVE_CLEAR hinter dem Anfang der Zielspur.
   const paths = junctions.map((lane) => {
     const points: number[] = [];
     const from = net.lanes[source.get(lane.id) ?? lane.id];
@@ -443,6 +976,3 @@ function pathsTouch(a: readonly number[], b: readonly number[]): boolean {
   }
   return false;
 }
-
-/** Abstand, den ein Fahrzeug zum Vordermann hält (Meter). */
-const keepOf = (spec: VehicleSpec): number => (spec.edge ? 1.2 : 2.2);

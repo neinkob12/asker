@@ -50,6 +50,7 @@ export const TEXTURES = [
   ['priceSpaeti', 2, 1],
   ['drinksPub', 2, 2],
   ['signOpen', 2, 1],
+  ['signClosed', 2, 1],
   ['signBeer', 2, 1],
   ['signWash', 2, 1],
   ['signPrivate', 1, 1],

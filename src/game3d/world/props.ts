@@ -22,18 +22,21 @@ import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
 import { buildCars, type ParkedCars } from './cars';
 import { buildDecals } from './decals';
+import { DoorZones } from './doorZones';
 import { FurnitureLayer, type FurnitureView } from './furniture';
-import { buildGallery } from './gallery';
+import { buildGallery, type GalleryPlace } from './gallery';
 import { AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
 import { buildGrass } from './grass';
 import { CURB } from './ground';
+import type { InteriorPlan } from './interiors/plan';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
-import { materialOf, Occupancy, type PropContext, postCollider, treeSpots } from './placement';
+import { materialOf, Occupancy, type PropContext, postCollider, type SolidSpec, treeSpots } from './placement';
 import { buildPlaza } from './plaza';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
+import { twoWheelerFor } from './twoWheelers';
 import type { KiezArea, KiezBuilding, KiezData, KiezRoad } from './types';
 
 /** Eine Lichtquelle des Kiezes. Nur die nächsten bekommen ein echtes Licht (siehe atmosphere.ts). */
@@ -51,6 +54,10 @@ export interface PropsResult {
   lights: LightSource[];
   /** Hindernisse für die Kollision in Daten-Koordinaten [ax, ay, bx, by]. */
   colliders: number[][];
+  /** Art jedes Hindernisses (gleicher Index wie `colliders`). */
+  colliderKinds: string[];
+  /** Standflächen niedriger Hindernisse zum Daraufspringen. */
+  solids: SolidSpec[];
   /** Stellen der Laternen in Daten-Koordinaten [x, y, …] (für Figuren und Kamera). */
   lamps: number[];
   /** Ampelmasten mit der Höhe ihrer Lichter (die Lichter schaltet das Spiel, hier sind sie dunkel). */
@@ -65,7 +72,7 @@ export interface PropsResult {
   /** Die geparkten Autos: eines nehmen und fahren, eines abstellen (Fahren, `drive/`). */
   parked: ParkedCars;
   /** Platz für die Möbelgalerie des Labors (`?moebel=…`), sonst null. */
-  gallery: { x: number; y: number } | null;
+  gallery: GalleryPlace | null;
   dispose(): void;
 }
 
@@ -117,6 +124,7 @@ export function buildProps(
   walls: SegmentGrid,
   shops: readonly ShopFront[],
   doors: readonly DoorSpot[],
+  interiors: readonly InteriorPlan[] = [],
 ): PropsResult {
   const group = new Group();
   group.name = 'props';
@@ -157,6 +165,15 @@ export function buildProps(
     (bucket) => materialOf(ctx, bucket),
     (id) => prints.tile(id),
   );
+  // Fahrräder und stehende Roller der Straße sind keine Möbelkacheln, sondern Instanzen bei den geparkten Autos: Der
+  // Spieler kann sie nehmen (drive/). Sie werden gesammelt und nach dem Straßenbau bei den Autos aufgestellt.
+  const twoWheelers: { model: string; x: number; y: number; heading: number; paint: number }[] = [];
+  furniture.intercept = (id, x, y, heading, options) => {
+    const wheeler = twoWheelerFor(id, options);
+    if (!wheeler) return false;
+    twoWheelers.push({ ...wheeler, x, y, heading });
+    return true;
+  };
   const ctx: PropContext = {
     data,
     materials,
@@ -166,6 +183,7 @@ export function buildProps(
     walls,
     roadGrid,
     occupied: new Occupancy(4),
+    doorZones: new DoorZones(interiors),
     bins: {
       solid: new PartBin(CHUNK),
       paint: new PartBin(CHUNK),
@@ -176,6 +194,8 @@ export function buildProps(
     },
     furniture,
     colliders: [],
+    colliderKinds: [],
+    solids: [],
     print: printMaterial,
     paint: paintMaterial,
     groundAt,
@@ -223,6 +243,7 @@ export function buildProps(
         if (Math.abs(x) > data.half || Math.abs(y) > data.half) continue;
         if (blocks.find(x, y) < 0 || buildings.find(x, y) >= 0) continue;
         if (walls.nearest(x, y, main ? 2.2 : 0.9)) continue;
+        if (ctx.doorZones.blocked(x, y, 0.5)) continue;
         if (lampSpots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 13)) continue;
         const ground = CURB;
         let lx = x;
@@ -252,7 +273,7 @@ export function buildProps(
         pool(lx, ly, groundAt(lx, ly) + 0.03, main ? 7.5 : 5.5, main ? 7.5 : 5.5, 1, 0, LAMP_COLOR);
         lamps.push(x, y);
         lampSpots.push({ x, y });
-        postCollider(ctx, x, y, main ? 0.18 : 0.14);
+        postCollider(ctx, x, y, main ? 0.18 : 0.14, 'lamp');
         ctx.occupied.take(x, y, 0.6);
         placed = true;
         break;
@@ -271,7 +292,7 @@ export function buildProps(
     pool(x, y, CURB + 0.03, 5.5, 5.5, 1, 0, LAMP_COLOR);
     lamps.push(x, y);
     lampSpots.push({ x, y });
-    postCollider(ctx, x, y, 0.14);
+    postCollider(ctx, x, y, 0.14, 'lamp');
     ctx.occupied.take(x, y, 0.6);
   };
   for (const spot of plaza.lamps) plazaLamp(spot.x, spot.y);
@@ -279,6 +300,7 @@ export function buildProps(
   for (let y = -data.half + 8; y < data.half - 8; y += 4) {
     for (let x = -data.half + 8; x < data.half - 8; x += 4) {
       if (blocks.find(x, y) < 0 || buildings.find(x, y) >= 0 || walls.nearest(x, y, 4)) continue;
+      if (ctx.doorZones.blocked(x, y, 0.5)) continue;
       if (ctx.greens.find(x, y) >= 0) continue;
       const near = roadGrid.nearest(x, y, 14);
       if (near && near.d < data.roads[near.segment.ref].width / 2 + 2.5) continue;
@@ -340,9 +362,12 @@ export function buildProps(
   group.add(...grass.meshes);
   const cars = buildCars(ctx);
   const street = buildStreet(ctx, { doors, shops, lamps });
+  furniture.intercept = null;
+  for (const wheeler of twoWheelers) cars.parked.put(wheeler);
   const decals = buildDecals(ctx, decalAtlas, shops, data.trees);
   group.add(decals.mesh);
   const gallery = buildGallery(ctx);
+  if (gallery?.vehicles) group.add(...gallery.vehicles.meshes);
   const furnitureView = furniture.build();
   group.add(furnitureView.group);
 
@@ -464,6 +489,8 @@ export function buildProps(
     group,
     lights,
     colliders: ctx.colliders,
+    colliderKinds: ctx.colliderKinds,
+    solids: ctx.solids,
     parked: cars.parked,
     lamps,
     signals: street.signals,
@@ -480,6 +507,7 @@ export function buildProps(
       haloMaterial.uniforms.strength.value = strength * (0.22 + Math.min(0.5, fogDensity * 18) + wetness * 0.18);
       materials.glowProps.color.setScalar(0.35 + strength * 0.65);
       printMaterial.emissiveIntensity = strength * 0.9;
+      gallery?.vehicles?.material.setNight(strength);
     },
     furniture: { view: furnitureView, count: furniture.count },
     gallery,

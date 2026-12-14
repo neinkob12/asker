@@ -12,7 +12,15 @@ import { createBusSim } from './busPlan';
 import { createBusView } from './busView';
 import { createCast, FigureClock } from './cast';
 import { type CrowdMix, createCrowd, startFlee } from './crowd';
-import { BODY_RADIUS, createFights, type PunchResult } from './fights';
+import {
+  BODY_RADIUS,
+  createFights,
+  type PlayerHit,
+  type PlayerRef,
+  type PunchOptions,
+  type PunchResult,
+  type StrikeSpec,
+} from './fights';
 import { createFlocks } from './flock';
 import { segmentDistance, segmentsCross } from './geom';
 import { GlowPoints } from './glow';
@@ -46,7 +54,7 @@ export interface LifeOptions {
 /** Kennung des Spielerautos unter den beweglichen Hindernissen (das eigene Auto überspringt sie bei der Kollision). */
 export const PLAYER_CAR_ID = -9000;
 /** Ab diesem Tempo (m/s) wirft das Spielerauto Passanten um, statt an ihnen anzuhalten. */
-export const RUN_OVER_SPEED = 2;
+export const RUN_OVER_SPEED = 1.1;
 
 /** Das Auto, das der Spieler fährt: Das Leben bremst davor, weicht ihm aus und merkt sich seine Körper. */
 export interface PlayerCar {
@@ -59,6 +67,8 @@ export interface PlayerCar {
   /** Tempo in Weltkoordinaten (m/s). */
   vx: number;
   vy: number;
+  /** Wie viele Passanten das Fahrzeug seit dem letzten Lesen getroffen hat; wer es liest, setzt es auf 0 zurück. */
+  struck?: number;
 }
 
 /** Ein Auto im Verkehr, das der Spieler nehmen könnte. */
@@ -110,7 +120,7 @@ export interface Life {
   advance(seconds: number, camera: Object3D): void;
   /** Aktuelle Rechtecke von Bahn und Bus (für Stöße mit dem Spieler). */
   footprints(): Footprint[];
-  /** Autos im Verkehr, die stehen oder fahren (ohne Räder und Roller), im Umkreis um einen Punkt. */
+  /** Fahrzeuge im Verkehr (Autos, Räder und Roller), die stehen oder fahren, im Umkreis um einen Punkt. */
   trafficCars(x: number, y: number, radius: number): TrafficCar[];
   /**
    * Nimmt ein Auto aus dem Verkehr (der Spieler steigt ein): Der Fahrer steigt links aus und rennt auf dem Wegnetz davon.
@@ -122,9 +132,22 @@ export interface Life {
   /** Angehalten (nach advance) oder wieder laufen lassen. */
   setFrozen(frozen: boolean): void;
   /** Ein Schlag des Spielers von (x, y) mit Blick yaw: trifft, wer davor steht (life/fights.ts). */
-  punch(player: { x: number; y: number; yaw: number }): PunchResult;
-  /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind. */
+  punch(player: { x: number; y: number; yaw: number; pitch?: number }, options?: PunchOptions): PunchResult;
+  /**
+   * Ein Treffer von außen mit Ort, Richtung und Wucht (Daten-Koordinaten; Jab 0,3, schwerer Schlag 0,6, Auto ab Tempo
+   * etwa 0,2 + 0,07 · m/s, ab 0,8 bewusstlos, ab 1,1 tot): `source: 'fist' | 'vehicle'`. Trifft den nächsten im Umkreis.
+   */
+  strike(spec: StrikeSpec): PunchResult;
+  /** Alle Figuren, die man schlagen kann (Ort, Phase, Blickrichtung); zum Ausprobieren. */
+  people(): { x: number; y: number; phase: string; key: string; heading: number }[];
+  /** Der Spieler deckt sich (Block): Gegenschläge werden abgefangen. */
+  setBlocking(on: boolean): void;
+  /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
+  takePlayerHits(): PlayerHit[];
+  /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind, wie viele reglos liegen, wie viele den Spieler angreifen. */
   readonly reacting: number;
+  readonly lying: number;
+  readonly attackers: number;
   dispose(): void;
 }
 
@@ -231,7 +254,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     board,
     key,
   });
-  const buses = createBusSim(lanes, data.half, key);
+  const buses = createBusSim(lanes, data.half, key, traffic);
   const busView = createBusView(group, lanes, buses, board, kiez.groundAt);
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
   const trafficView = createTrafficView(group, lanes, cast, clock, kiez.groundAt);
@@ -287,7 +310,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     scenePlaces.push({ kind: plan.kind, key: plan.key, ...anchor, when: plan.when, size: plan.size });
   }
   const scenes = createScenes(group, scenePlaces, clock, kiez.groundAt);
-  const fights = createFights({ crowd, walkersView, scenes });
+  const fights = createFights({ crowd, walkersView, scenes, groundAt: kiez.groundAt });
+  const playerRef: PlayerRef = { x: 0, y: 0, yaw: 0, pitch: 0 };
 
   // ------------------------------------------------------------------------------------------------ Ablauf
   let mood: MoodId = 'night';
@@ -323,14 +347,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     return rain ? { cars: base.cars + 2, bikes: Math.round(base.bikes * 0.35) } : base;
   };
 
-  const movers0 = () => crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
-  const busInput = (movers: readonly { x: number; y: number; onRoad: boolean }[]) => ({
-    time,
-    night,
-    player,
-    movers,
-    vehicles: traffic.vehicles,
-  });
+  const busInput = () => ({ time, night });
 
   const step = (dt: number) => {
     time += dt;
@@ -338,10 +355,10 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     if (!filled) {
       crowd.fill({ player, mix, obstacles: [] });
       traffic.fill({ player, movers: [], mix: trafficMix(), time });
-      buses.fill(busInput(movers0()));
+      buses.fill(busInput());
       filled = true;
     }
-    fights.update(dt);
+    fights.update(dt, playerRef);
     crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     if (playerCar) {
@@ -354,15 +371,13 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
         movers.push({ x: px, y: py, onRoad: !onBlock(px, py) });
       }
     } else movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
-    const people = movers.slice();
-    movers.push(...buses.movers());
     trafficAcc += dt;
     while (trafficAcc >= TRAFFIC_STEP) {
       trafficAcc -= TRAFFIC_STEP;
       traffic.step(TRAFFIC_STEP, { player, movers, mix: trafficMix(), time });
       trafficTick++;
+      buses.step(busInput());
     }
-    buses.step(dt, busInput(people));
     if (playerCar) carAmongPeople(playerCar);
     // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
     const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
@@ -373,13 +388,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     publishColliders();
   };
 
-  /** Passanten vor dem Spielerauto springen weg; wen es trotzdem erwischt, fällt hin und steht wieder auf. */
+  /**
+   * Passanten vor dem Fahrzeug des Spielers weichen aus (zu Fuß bei Schritttempo, rennend bei Tempo). Wen es ab
+   * Schritttempo trotzdem berührt, fällt hin und steht wieder auf (kein Blut, keine Toten). Nie bleibt ein Fahrzeug an
+   * einer Person hängen: Leute sind für das Fahrzeug keine festen Hindernisse. Der einzige Aufruf der Trefferreaktion
+   * (`fights.runOver`) steht hier.
+   */
   const carAmongPeople = (car: PlayerCar) => {
     const speed = Math.hypot(car.vx, car.vy);
-    if (speed < 3) {
-      if (speed >= RUN_OVER_SPEED) fights.runOver(car, car.vx, car.vy);
-      return;
-    }
+    if (speed < 0.3) return;
     const fx = Math.cos(car.heading);
     const fy = Math.sin(car.heading);
     for (const w of crowd.walkers) {
@@ -388,10 +405,10 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       const ry = w.y - car.y;
       const along = rx * fx + ry * fy;
       const side = Math.abs(rx * fy - ry * fx);
-      if (along < 0 || along > car.hx + speed * 0.9 + 1.5 || side > car.hz + 1.7) continue;
-      startFlee(w, car.x, car.y, 2.4);
+      if (along < 0 || along > car.hx + speed * 0.9 + 1.5 || side > car.hz + 1.2) continue;
+      startFlee(w, car.x, car.y, speed < 3 ? 1.8 : 2.4);
     }
-    if (speed >= RUN_OVER_SPEED) fights.runOver(car, car.vx, car.vy);
+    if (speed >= RUN_OVER_SPEED) car.struck = (car.struck ?? 0) + fights.runOver(car, car.vx, car.vy);
   };
 
   /** Trägt alles Bewegliche, durch das der Spieler nicht laufen darf, in die Kollision ein (neu in jedem Schritt). */
@@ -442,7 +459,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     walkersView.update(dt, crowd.walkers, camera, glows);
     trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
     tram.update(dt, time, player, camera);
-    busView.update(camera);
+    busView.update(camera, trafficAcc / TRAFFIC_STEP);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
     fights.apply(camera);
@@ -464,11 +481,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     // Im Auto zählt das Auto, nicht die Kamera (die kann hinter dem Wagen hängen).
     player.x = playerCar ? playerCar.x : camera.position.x;
     player.y = playerCar ? playerCar.y : -camera.position.z;
+    playerRef.x = player.x;
+    playerRef.y = player.y;
+    playerRef.yaw = camera.rotation.y;
+    playerRef.pitch = camera.rotation.x;
     // Sprung (anderer Blickpunkt): Die Straße um den neuen Ort sofort füllen.
     if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
       crowd.walkers.length = 0;
-      traffic.vehicles.length = 0;
-      buses.buses.length = 0;
+      traffic.clear();
+      buses.clear();
       filled = false;
     }
     lastPlayer.x = player.x;
@@ -523,7 +544,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       const out: TrafficCar[] = [];
       for (const v of traffic.vehicles) {
         const spec = VEHICLE_SPECS[v.kind];
-        if (spec.edge || Math.hypot(v.x - x, v.y - y) > radius) continue;
+        if (Math.hypot(v.x - x, v.y - y) > radius) continue;
         out.push({
           id: v.id,
           kind: v.kind,
@@ -564,8 +585,26 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     setFrozen(value) {
       frozen = value;
     },
-    punch(from) {
-      return fights.punch(from);
+    punch(from, options) {
+      return fights.punch(from, options);
+    },
+    strike(spec) {
+      return fights.strike(spec);
+    },
+    people() {
+      return fights.people();
+    },
+    setBlocking(on) {
+      fights.setBlocking(on);
+    },
+    takePlayerHits() {
+      return fights.takePlayerHits();
+    },
+    get lying() {
+      return fights.lying;
+    },
+    get attackers() {
+      return fights.attackers;
     },
     get reacting() {
       return fights.active;

@@ -1,13 +1,14 @@
 // Haltungen der Hände in Ego-Sicht. Alles in Metern im Raum der Kamera: x nach rechts, y nach oben, −z nach vorn.
 // Hände zeigen sich nur, wenn man etwas tut (Handy, Tütchen und Geld, Fäuste); sonst ist das Bild frei.
 
-export type HandState = 'none' | 'phone' | 'give' | 'fists';
-export const HAND_STATES: readonly HandState[] = ['none', 'phone', 'give', 'fists'];
+export type HandState = 'none' | 'phone' | 'give' | 'fists' | 'guard';
+export const HAND_STATES: readonly HandState[] = ['none', 'phone', 'give', 'fists', 'guard'];
 export const HAND_STATE_LABELS: Record<HandState, string> = {
   none: 'Keine',
   phone: 'Handy',
   give: 'Übergabe',
   fists: 'Fäuste',
+  guard: 'Deckung',
 };
 
 type Vec = readonly [number, number, number];
@@ -122,7 +123,36 @@ export const POSES: Record<HandState, StatePose> = {
       pole: [0.5, -1, 0.15],
     },
   },
+  // Block (rechte Maustaste): beide Fäuste hoch vor das Gesicht, die Unterarme stehen fast senkrecht, die Ellbogen eng.
+  guard: {
+    left: {
+      wrist: [-0.1, -0.075, -0.3],
+      aim: [0.25, 0.8, -0.55],
+      palm: [0.8, -0.15, 0.4],
+      curl: 0.95,
+      thumb: 1,
+      pole: [-0.45, -1, 0.4],
+    },
+    right: {
+      wrist: [0.1, -0.075, -0.3],
+      aim: [-0.25, 0.8, -0.55],
+      palm: [-0.8, -0.15, 0.4],
+      curl: 0.95,
+      thumb: 1,
+      pole: [0.45, -1, 0.4],
+    },
+  },
 };
 
-/** Wie weit die rechte Faust beim Schlag nach vorn fährt (Meter) und wie lange das dauert (Sekunden). */
-export const PUNCH = { reach: 0.17, lift: 0.03, seconds: 0.28, impact: 0.16 };
+/** Wie weit eine Faust beim Schlag nach vorn fährt (Meter) und wie lange das dauert (Sekunden). */
+export const PUNCH = {
+  reach: 0.17,
+  lift: 0.03,
+  seconds: 0.28,
+  impact: 0.16,
+  /** Schwerer Schlag (nach dem Aufziehen): weiter, länger, mit mehr Schwung. */
+  heavyReach: 0.26,
+  heavySeconds: 0.36,
+  /** Aufziehen: Wie weit die Faust zurückgeht (Meter) bei vollem Aufziehen. */
+  windBack: 0.1,
+} as const;

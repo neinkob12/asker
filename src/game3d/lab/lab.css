@@ -444,6 +444,14 @@ body {
   font-weight: 700;
 }
 
+.hud-prompt__after {
+  opacity: 0.85;
+}
+
+.hud-prompt [hidden] {
+  display: none;
+}
+
 /* Tempo im Auto (drive/): klein unten in der Mitte, im Stil der Anzeige. */
 .drive-speed {
   position: fixed;
@@ -466,4 +474,43 @@ body {
 
 .drive-speed[hidden] {
   display: none;
+}
+
+/* Kampf: Lebensleiste, roter Rand, Schwarzblende */
+.fight-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.fight-edge {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(170, 20, 20, 0.55) 100%);
+}
+.fight-fade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #000;
+}
+.fight-health {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  width: 160px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.fight-health i {
+  display: block;
+  height: 100%;
+  background: #d8d8d0;
+}
+.fight-health[data-low="1"] i {
+  background: #c0392b;
 }

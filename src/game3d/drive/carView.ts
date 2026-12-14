@@ -22,9 +22,11 @@ import {
   vehicleGeometry,
   vehicleMeshChanged,
 } from '../world/vehicles';
+import type { CarSpec } from './model';
+import { applyWheels, type WheelHandle } from './wheels';
 
 /** Modelle, die man fahren kann (Namen in `vehicles.json`). */
-export const DRIVABLE_MODELS = ['klein', 'kombi', 'limousine', 'suv', 'van', 'taxi'] as const;
+export const DRIVABLE_MODELS = ['klein', 'kombi', 'limousine', 'suv', 'van', 'taxi', 'bike', 'escooter'] as const;
 
 export interface CarPlacement {
   /** Mitte in Daten-Koordinaten, Kurs (Bogenmaß), Höhe über dem Boden. */
@@ -38,14 +40,22 @@ export interface CarPlacement {
   braking: boolean;
   /** Länge des Autos (Scheinwerferkegel liegt davor). */
   length: number;
+  /** Rad und Roller: Das Fahrzeug lehnt sich in die Kurve (statt zu rollen) und hat keinen Scheinwerferkegel. */
+  twoWheeled?: boolean;
+  /** Lenkwinkel und Drehwinkel der Räder (nur wirksam, wenn der Lader eigene Räder liefert: `setWheels`). */
+  steer?: number;
+  wheelSpin?: number;
 }
 
 export interface CarView {
   readonly group: Group;
   show(model: string, paint: number): void;
   hide(): void;
-  /** Die Karosserie zeigen (Verfolger) oder verbergen (Fahrersitz: Armaturenbrett und Lenkrad ersetzen sie). */
-  setBodyVisible(visible: boolean): void;
+  /**
+   * Eigene Räder des Modells (sobald der Lader sie liefert, siehe wheels.ts): Sie schlagen ein und drehen sich mit
+   * `place`. `null` schaltet es ab (die Räder sind dann Teil der Karosserie).
+   */
+  setWheels(spec: CarSpec | null, handles: readonly WheelHandle[] | null): void;
   place(placement: CarPlacement): void;
   setNight(night: number): void;
   dispose(): void;
@@ -94,19 +104,20 @@ export function createCarView(): CarView {
   group.add(beam);
 
   let active: VehicleMesh | null = null;
-  let bodyVisible = true;
   let night = 0;
+  let wheelSpec: CarSpec | null = null;
+  let wheelHandles: readonly WheelHandle[] | null = null;
 
   return {
     group,
     show(model, paint) {
       active = meshes.get(model) ?? (meshes.get('klein') as VehicleMesh);
       for (const mesh of meshes.values()) {
-        mesh.visible = mesh === active && bodyVisible;
+        mesh.visible = mesh === active;
         mesh.count = mesh === active ? 1 : 0;
       }
       setVehiclePaint(active, 0, paint);
-      beam.visible = night > 0.05;
+      beam.visible = night > 0.05 && model !== 'bike' && model !== 'escooter';
     },
     hide() {
       active = null;
@@ -116,19 +127,21 @@ export function createCarView(): CarView {
       }
       beam.visible = false;
     },
-    setBodyVisible(visible) {
-      bodyVisible = visible;
-      if (active) active.visible = visible;
+    setWheels(spec, handles) {
+      wheelSpec = spec;
+      wheelHandles = handles;
     },
     place(p) {
       if (!active) return;
-      euler.set(p.roll, p.heading, p.pitch, 'YZX');
+      // Zweiräder lehnen sich nach innen (wie im Verkehr, trafficView): Rollen zählt hier nach außen.
+      euler.set(p.twoWheeled ? -p.roll : p.roll, p.heading, p.pitch, 'YZX');
       quaternion.setFromEuler(euler);
       position.set(p.x, p.lift, -p.y);
       matrix.compose(position, quaternion, unit);
       active.setMatrixAt(0, matrix);
       setVehicleBrake(active, 0, p.braking ? 1 : 0);
       vehicleMeshChanged(active);
+      if (wheelSpec && wheelHandles) applyWheels(wheelSpec, wheelHandles, p.steer ?? 0, p.wheelSpin ?? 0);
       // Scheinwerferkegel flach auf der Straße vor dem Auto.
       euler.set(0, p.heading, 0, 'YZX');
       quaternion.setFromEuler(euler);
@@ -136,13 +149,13 @@ export function createCarView(): CarView {
       position.set(p.x + Math.cos(p.heading) * reach, 0.03, -(p.y + Math.sin(p.heading) * reach));
       beam.position.copy(position);
       beam.quaternion.copy(quaternion);
-      beam.visible = night > 0.05;
+      beam.visible = night > 0.05 && !p.twoWheeled;
     },
     setNight(value) {
       night = value;
       material.setNight(value);
       beamMaterial.opacity = 0.32 * night;
-      beam.visible = active !== null && night > 0.05;
+      beam.visible = active !== null && night > 0.05 && beam.visible;
     },
     dispose() {
       for (const mesh of meshes.values()) mesh.geometry.dispose();

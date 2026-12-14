@@ -11,7 +11,8 @@
 // Alles in Pixeln des Bogens (1/64 m) und in Bogenmaß; geschrieben werden nur Drehungen und die Position der Hüfte.
 
 import { keyedRandom } from '../../core';
-import { isReaction, REACTION_SECONDS, reactionPose } from './reactions';
+import { type BodyPose, type Quat, qSlerp } from './ragdoll';
+import { hitPose, type Impact, isReaction, REACTION_SECONDS, reactionPose } from './reactions';
 import { ankleHeight, FOOT, LEG, type Rig } from './rig';
 import { FIGURE_DENSITY } from './sheet';
 import type { GestureKind } from './types';
@@ -329,7 +330,7 @@ export const NEUTRAL_POSTURE: Posture = { spine: 0, head: 0, armsOut: 0, elbows:
 export interface Motion {
   /** Ein Bild weiter: dt in Sekunden, speed in m/s. */
   update(dt: number, speed: number): void;
-  gesture(kind: GestureKind | null, seconds?: number): void;
+  gesture(kind: GestureKind | null, seconds?: number, immediate?: boolean): void;
   /**
    * Der Kopf folgt einem Ziel: Drehung gegenüber der Blickrichtung des Körpers (Bogenmaß, Yaw positiv = zur linken Seite
    * der Figur, Pitch positiv = nach unten) und wie stark das gilt (0 bis 1). Mit Gewicht 0 sieht die Figur sich um wie sonst.
@@ -346,6 +347,17 @@ export interface Motion {
   setHeading(yaw: number): void;
   /** Der Gangstil dieser Figur (nur zum Ansehen). */
   readonly style: GaitStyle;
+  /** Wucht und Richtung des letzten Treffers: formt die Geste `hit` (Kopf schnappt, Rumpf dreht, Arme rudern). */
+  setImpact(impact: Impact | null): void;
+  /** Geht in die Hocke (0 = aufrecht, 1 = tief). */
+  setCrouch(amount: number): void;
+  /**
+   * Eine Haltung von außen (Fall, Liegen, Aufstehen): Drehung jedes Knochens und Ort der Hüfte; `weight` blendet gegen
+   * die eigene Bewegung (1 = nur die Haltung). null gibt die Figur wieder frei.
+   */
+  setOverride(pose: BodyPose | null, weight?: number): void;
+  /** Tempo der Beine von außen (m/s, negativ = rückwärts); null = das Tempo, das `update` bekommt. */
+  setDrive(speed: number | null): void;
 }
 
 export function createMotion(rig: Rig, rng: () => number, options: MotionOptions = {}): Motion {
@@ -389,6 +401,11 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
   let lookYaw = 0;
   let lookPitch = 0;
   let lookWeight = 0;
+  let impact: Impact | null = null;
+  let drive: number | null = null;
+  let crouchGoal = 0;
+  let crouchNow = 0;
+  let override: { pose: BodyPose; weight: number } | null = null;
 
   let gesture: GestureKind | null = null;
   let gestureTime = 0;
@@ -436,6 +453,18 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
     setPosture(next): void {
       postureGoal = next;
     },
+    setImpact(next): void {
+      impact = next;
+    },
+    setDrive(next): void {
+      drive = next;
+    },
+    setCrouch(amount): void {
+      crouchGoal = clamp(amount, 0, 1);
+    },
+    setOverride(pose, weight = 1): void {
+      override = pose ? { pose, weight: clamp(weight, 0, 1) } : null;
+    },
     setHeading(yaw): void {
       reported = yaw;
     },
@@ -444,9 +473,9 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       lookPitch = pitch;
       lookWeight = clamp(weight, 0, 1);
     },
-    gesture(kind, seconds): void {
+    gesture(kind, seconds, immediate): void {
       queued = null;
-      if (kind && shown.kind && shown.kind !== kind && shown.weight > 0.05) {
+      if (kind && shown.kind && shown.kind !== kind && shown.weight > 0.05 && !immediate) {
         queued = { kind, seconds: seconds ?? GESTURE_SECONDS[kind] };
         gestureLeft = 0;
         return;
@@ -456,11 +485,13 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       gestureLeft = kind ? (seconds ?? GESTURE_SECONDS[kind]) : 0;
       if (kind) shown.kind = kind;
     },
-    update(dt, v): void {
+    update(dt, vIn): void {
+      const v = drive ?? vIn;
       dt = Math.min(dt, 0.1);
       time += dt;
       speed += (v - speed) * Math.min(1, dt * 6);
-      walk += ((v > 0.12 ? 1 : 0) - walk) * Math.min(1, dt * 7);
+      crouchNow += (crouchGoal - crouchNow) * Math.min(1, dt * 7);
+      walk += ((Math.abs(v) > 0.12 ? 1 : 0) - walk) * Math.min(1, dt * 7);
 
       // Drehung des Körpers: Änderung der gemeldeten Blickrichtung, große Sprünge sind Umsetzen und zählen nicht.
       let rawRate = 0;
@@ -485,12 +516,15 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       }
       turnRate += (clamp(rawRate, -8, 8) - turnRate) * Math.min(1, dt * 9);
 
-      const localSpeed = speed / bodyScale;
+      // Negatives Tempo = rückwärts gehen (Taumeln): derselbe Gang, die Phase läuft zurück.
+      const dirSign = speed < 0 ? -1 : 1;
+      const localSpeed = Math.abs(speed) / bodyScale;
       const gait = gaitFor(Math.max(localSpeed, 0.2), style.step, stepAmount(localSpeed), FIGURE_DENSITY);
       const stepsInPlace = (1 - walk) * smooth((Math.abs(turnRate) - 0.45) / 0.8);
       turnStep += (stepsInPlace - turnStep) * Math.min(1, dt * 6);
       const spinRate = 0.85 + 0.22 * Math.min(Math.abs(turnRate), 4);
-      psi = (psi + dt * (speed > 0.05 ? gait.rate : turnStep > 0.05 ? spinRate : 0)) % 1;
+      psi =
+        (((psi + dt * (Math.abs(speed) > 0.05 ? dirSign * gait.rate : turnStep > 0.05 ? spinRate : 0)) % 1) + 1) % 1;
       const g = smooth(walk);
       const run = gait.run * g;
       const breath = Math.sin(time * 1.7);
@@ -563,7 +597,7 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
       // Hüfthöhe: so tief, dass beide Füße am Boden ihr Ziel erreichen; nie höher als gestreckt stehen.
       const bound = (f: FootPose, pivot: number): number =>
         f.y + SLACK * Math.sqrt(Math.max(1, REACH * REACH - f.z * f.z)) - pivot;
-      const hipY = Math.min(softMin(bound(left, pivotL), bound(right, pivotR), 3), LEG.hip + 1);
+      const hipY = Math.min(softMin(bound(left, pivotL), bound(right, pivotR), 3), LEG.hip + 1) - crouchNow * 21;
       bones.hips.position.y = (hipY + (1 - walk) * posture.bounce * Math.abs(Math.sin(time * 4.2))) * scale;
       bones.hips.position.x = hipX * scale;
 
@@ -625,7 +659,11 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
         }
       }
       shown.weight = weight;
-      const pose: Pose = shown.kind ? gesturePose(shown.kind, gestureTime) : {};
+      const pose: Pose = shown.kind
+        ? shown.kind === 'hit' && impact
+          ? hitPose(impact, gestureTime)
+          : gesturePose(shown.kind, gestureTime)
+        : {};
       const w = smooth(weight);
 
       // Arme: Der Arm schwingt aus der Schulter gegen das gleichseitige Bein, der Ellbogen läuft nach und beugt am
@@ -672,6 +710,21 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
         bones.head.rotation.y += lookYaw * 0.7 * lookWeight;
         bones.head.rotation.x += lookPitch * 0.8 * lookWeight;
         bones.spine.rotation.y += lookYaw * 0.3 * lookWeight;
+      }
+      if (override) {
+        const w = override.weight;
+        for (const id of Object.keys(override.pose.q) as (keyof BodyPose['q'])[]) {
+          const bone = bones[id];
+          const from = bone.quaternion;
+          const q: Quat = qSlerp([from.x, from.y, from.z, from.w], override.pose.q[id], w);
+          bone.quaternion.set(q[0], q[1], q[2], q[3]);
+        }
+        const h = override.pose.hips;
+        bones.hips.position.set(
+          lerp(bones.hips.position.x, h[0], w),
+          lerp(bones.hips.position.y, h[1], w),
+          lerp(bones.hips.position.z, h[2], w),
+        );
       }
     },
   };

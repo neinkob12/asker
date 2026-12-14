@@ -1,21 +1,25 @@
 // Der Spieler in Ego-Sicht: Maus zum Umsehen (Zeigersperre nach einem Klick, sonst Ziehen mit gedrückter Taste), WASD
-// oder Pfeiltasten zum Laufen, Umschalt zum Rennen. Kollision als Kreis gegen Strecken (Hauswände, Autos, Laternen),
-// die Augenhöhe folgt dem Boden (Bordstein). Positionen in Daten-Koordinaten (x Osten, y Norden).
+// oder Pfeiltasten zum Laufen, Umschalt zum Rennen, Leertaste zum Springen. Kollision als Kreis gegen Strecken
+// (Hauswände, Autos, Laternen) mit Höhe: niedrige Hindernisse überspringt man, auf Bänken und Kübeln landet man, kleine
+// Stufen geht man hinauf (Rechnung in engine/body.ts, getestet). Die Augenhöhe folgt dem Boden weich. Positionen in
+// Daten-Koordinaten (x Osten, y Norden).
 
 import type { PerspectiveCamera } from 'three';
-import { type SegmentGrid, segmentDistance } from '../world/geo';
-import { type DynamicColliders, pushOut } from './colliders';
+import type { SegmentGrid } from '../world/geo';
+import { advance, type BodyWorld, createBody, EYE, HARD_LANDING, PLAYER_RADIUS, WALK } from './body';
+import type { DynamicColliders } from './colliders';
 
-export interface PlayerWorld {
+export { PLAYER_RADIUS };
+
+export interface PlayerWorld extends BodyWorld {
   collision: SegmentGrid;
   /**
    * Bewegliche Hindernisse (Autos, Leute, Bahn), die das Leben auf der Straße jedes Bild neu einträgt
    * (engine/colliders.ts). Sie schieben den Spieler auch weg, wenn er still steht.
    */
   dynamic?: DynamicColliders;
-  groundAt(x: number, y: number): number;
-  /** Halbe Kantenlänge des begehbaren Quadrats. */
-  half: number;
+  /** Niedrige feste Körper mit Oberkante (Bänke, Kübel, Tische), auf denen man landen kann. */
+  solids?: DynamicColliders;
 }
 
 export interface Player {
@@ -26,8 +30,16 @@ export interface Player {
   pitch: number;
   /** Läuft der Spieler gerade selbst (Zeigersperre oder Tasten)? */
   readonly locked: boolean;
-  /** Aktuelles Lauftempo in m/s (weich gemittelt). */
+  /** Aktuelles Lauftempo in m/s (weich gemittelt; in der Luft das waagerechte Tempo). */
   readonly speed: number;
+  /** Senkrechte Geschwindigkeit in m/s (oben positiv), 0 am Boden. */
+  readonly verticalSpeed: number;
+  /** Steht der Spieler auf dem Boden oder einer Fläche (nicht in der Luft)? */
+  readonly grounded: boolean;
+  /** Höhe der Füße in der Szene (Meter). */
+  readonly foot: number;
+  /** Ein Sprung per Leertaste (auch für Tests und Haken); gilt wie ein Tastendruck. */
+  jump(): void;
   /** Radius des Körpers für die Kollision (Meter). */
   readonly radius: number;
   /** Stellt Ort und Blick: Auge auf (x, y, eye), Blick zum Ziel. free = Kamera schwebt (Überblick), keine Schwerkraft. */
@@ -45,14 +57,7 @@ export interface Player {
   dispose(): void;
 }
 
-const EYE = 1.68;
-/** Radius des Spielerkörpers (Meter); auch für Kollision mit Leuten und Autos. */
-export const PLAYER_RADIUS = 0.38;
 const RADIUS = PLAYER_RADIUS;
-const WALK = 2.5;
-const RUN = 5.6;
-/** Längster Schritt zwischen zwei Kollisionsprüfungen (kleiner als der Radius, sonst läuft man bei Ruckeln durch Wände). */
-const MAX_STEP = 0.2;
 
 export function createPlayer(
   camera: PerspectiveCamera,
@@ -65,9 +70,15 @@ export function createPlayer(
   let dragging = false;
   let free = false;
   let height = EYE;
-  let ground = 0;
   let bob = 0;
   let speed = 0;
+  const body = createBody();
+  /** Augenhöhe der Füße: folgt `body.foot` weich (Stufen, Bordstein), in der Luft ohne Verzögerung. */
+  let eyeFoot = 0;
+  /** Einmaliger Druck auf die Leertaste, bis der nächste Schritt ihn verbraucht. */
+  let jumpPressed = false;
+  /** Wie tief die Kamera nach einer Landung eingefedert ist (Meter), klingt ab. */
+  let landDip = 0;
   let kickPitch = 0;
   let kickYaw = 0;
   let driving = false;
@@ -97,6 +108,11 @@ export function createPlayer(
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement) return;
+    // Im Auto gehört die Leertaste der Handbremse (drive/), zu Fuß dem Sprung.
+    if (event.code === 'Space' && !driving) {
+      if (!event.repeat) jumpPressed = true;
+      event.preventDefault();
+    }
     keys.add(event.code);
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code))
       free = false;
@@ -113,45 +129,6 @@ export function createPlayer(
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
 
-  /** Schiebt den Kreis des Spielers aus allen Strecken in der Nähe heraus. */
-  const resolve = () => {
-    for (let pass = 0; pass < 3; pass++) {
-      let moved = false;
-      // Erst das Bewegliche (Autos, Leute, Bahn), dann die festen Strecken: Wer von einem Auto an die Wand geschoben
-      // wird, bleibt trotzdem draußen. Der Körper gleitet an den Flächen entlang, weil nur der Teil quer dazu wegfällt.
-      if (world.dynamic) {
-        const out = pushOut(player.x, player.y, RADIUS, world.dynamic);
-        if (out.moved) {
-          player.x = out.x;
-          player.y = out.y;
-          moved = true;
-        }
-      }
-      world.collision.near(player.x, player.y, RADIUS + 0.1, (segment) => {
-        const hit = segmentDistance(player.x, player.y, segment.ax, segment.ay, segment.bx, segment.by);
-        if (hit.d >= RADIUS) return;
-        const cx = segment.ax + (segment.bx - segment.ax) * hit.t;
-        const cy = segment.ay + (segment.by - segment.ay) * hit.t;
-        let nx = player.x - cx;
-        let ny = player.y - cy;
-        const len = Math.hypot(nx, ny);
-        if (len < 1e-6) {
-          // Genau auf der Strecke: quer zur Strecke hinaus.
-          const sl = Math.hypot(segment.bx - segment.ax, segment.by - segment.ay) || 1;
-          nx = (segment.by - segment.ay) / sl;
-          ny = -(segment.bx - segment.ax) / sl;
-        } else {
-          nx /= len;
-          ny /= len;
-        }
-        player.x = cx + nx * RADIUS;
-        player.y = cy + ny * RADIUS;
-        moved = true;
-      });
-      if (!moved) break;
-    }
-  };
-
   const player: Player = {
     x: 0,
     y: 0,
@@ -163,12 +140,35 @@ export function createPlayer(
     get speed() {
       return speed;
     },
+    get verticalSpeed() {
+      return body.vz;
+    },
+    get grounded() {
+      return body.grounded;
+    },
+    get foot() {
+      return body.foot;
+    },
+    jump() {
+      jumpPressed = true;
+    },
     radius: RADIUS,
     lookFrom(eye, target, floating = false) {
       player.x = eye[0];
       player.y = eye[1];
       free = floating;
-      ground = world.groundAt(player.x, player.y);
+      const ground = world.groundAt(player.x, player.y);
+      body.foot = ground;
+      body.vz = 0;
+      body.vx = 0;
+      body.vy = 0;
+      body.speed = 0;
+      body.grounded = true;
+      body.sinceGround = 0;
+      body.buffer = 0;
+      jumpPressed = false;
+      eyeFoot = ground;
+      landDip = 0;
       height = floating ? eye[2] : ground + EYE;
       // Blickrichtung in der Szene: X = x, Z = -y.
       const dx = target[0] - eye[0];
@@ -181,7 +181,18 @@ export function createPlayer(
     setDriving(on) {
       driving = on;
       speed = 0;
+      body.speed = 0;
+      body.vx = 0;
+      body.vy = 0;
+      jumpPressed = false;
       keys.clear();
+      if (!on) {
+        // Aus dem Auto: wieder zu Fuß auf dem Boden.
+        body.foot = world.groundAt(player.x, player.y);
+        body.vz = 0;
+        body.grounded = true;
+        eyeFoot = body.foot;
+      }
     },
     get driving() {
       return driving;
@@ -204,33 +215,37 @@ export function createPlayer(
         (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const strafe =
         (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      const wanted = forward !== 0 || strafe !== 0 ? (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK) : 0;
-      speed += (wanted - speed) * Math.min(1, dt * 10);
-      if (!free && speed > 0.01) {
-        const len = Math.hypot(forward, strafe) || 1;
-        // Vorwärts in Daten-Koordinaten: (-sin yaw, cos yaw); rechts davon: (cos yaw, sin yaw).
-        const fx = -Math.sin(player.yaw);
-        const fy = Math.cos(player.yaw);
-        const rx = Math.cos(player.yaw);
-        const ry = Math.sin(player.yaw);
-        const distance = speed * dt;
-        const steps = Math.max(1, Math.ceil(distance / MAX_STEP));
-        for (let i = 0; i < steps; i++) {
-          player.x += ((fx * forward + rx * strafe) / len) * (distance / steps);
-          player.y += ((fy * forward + ry * strafe) / len) * (distance / steps);
-          resolve();
-        }
-        const limit = world.half - 3;
-        player.x = Math.max(-limit, Math.min(limit, player.x));
-        player.y = Math.max(-limit, Math.min(limit, player.y));
-        bob += speed * dt * 2.1;
-      }
-      // Auch im Stand: Ein fahrendes Auto oder ein Passant schiebt den Spieler weg.
-      if (!free && world.dynamic && !(speed > 0.01)) resolve();
+      const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
       if (!free) {
-        ground += (world.groundAt(player.x, player.y) - ground) * Math.min(1, dt * 14);
-        height = ground + EYE + Math.sin(bob * Math.PI) * 0.028 * Math.min(1, speed / WALK);
+        // Der Körper rechnet in festen Teilschritten (engine/body.ts); andere dürfen player.x/y verschoben haben.
+        body.x = player.x;
+        body.y = player.y;
+        advance(
+          body,
+          { forward, strafe, yaw: player.yaw, run, jumpPressed, jumpHeld: keys.has('Space') },
+          world,
+          Math.min(dt, 0.1),
+        );
+        jumpPressed = false;
+        player.x = body.x;
+        player.y = body.y;
+        speed = body.speed;
+        if (body.landed > 0) {
+          // Landung: Kamera federt ein und nickt kurz nach unten, stärker bei hartem Aufprall.
+          const hard = Math.min(1, Math.max(0, body.landed - 1) / (HARD_LANDING + 3));
+          landDip = Math.min(0.16, landDip + 0.02 + hard * 0.12);
+          kickPitch -= 0.012 + hard * 0.05;
+        }
+        if (speed > 0.01 && body.grounded) bob += speed * dt * 2.1;
+        const rate = body.grounded ? 14 : 60;
+        eyeFoot += (body.foot - eyeFoot) * Math.min(1, dt * rate);
+        const walking = body.grounded ? Math.min(1, speed / WALK) : 0;
+        height = eyeFoot + EYE - landDip + Math.sin(bob * Math.PI) * 0.028 * walking;
+      } else {
+        jumpPressed = false;
+        speed += (0 - speed) * Math.min(1, dt * 10);
       }
+      landDip *= Math.exp(-dt * 9);
       camera.position.set(player.x, height, -player.y);
       const decay = Math.exp(-dt * 11);
       kickPitch *= decay;

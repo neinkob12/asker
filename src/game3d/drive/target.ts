@@ -70,4 +70,9 @@ export const CAR_NAMES: Readonly<Record<string, string>> = {
   suv: 'SUV',
   van: 'Lieferwagen',
   taxi: 'Taxi',
+  bike: 'Fahrrad',
+  escooter: 'E-Roller',
 };
+
+/** Rad und Roller: man steigt auf und ab, nicht ein und aus. */
+export const isRideModel = (model: string): boolean => model === 'bike' || model === 'escooter';

@@ -13,8 +13,11 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Int8BufferAttribute,
+  type Matrix4,
   MeshPhysicalMaterial,
+  Quaternion,
   Uint16BufferAttribute,
+  Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import transitData from './data/transit.json';
@@ -49,11 +52,40 @@ export interface RawSign {
   h: number;
 }
 
+/**
+ * Ein Rad eines Straßenfahrzeugs (nur die nahe Stufe hat sie als eigene Teile). Lage der Radmitte in Szenenkoordinaten des
+ * Modells (x vorn, y oben, z rechts, Ursprung Fahrzeugmitte am Boden; die Radunterkante liegt bei y = 0), `r` der Radius.
+ * `steer`: das Rad schlägt mit der Lenkung ein (Vorderrad). `side`: 'l' links (z < 0), 'r' rechts, 'c' mittig (Zweirad).
+ */
+export interface WheelSpec {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  steer: boolean;
+  side: 'l' | 'r' | 'c';
+}
+
+/** Drehpunkt und Achse der Lenkung eines Zweirads (Gabel mit Lenker und Vorderrad), in Szenenkoordinaten. */
+export interface SteerSpec {
+  pivot: [number, number, number];
+  axis: [number, number, number];
+}
+
 export interface RawModel {
   length?: number;
   width?: number;
   height?: number;
-  wheels?: number[][];
+  /** Räder mit Lage (siehe `WheelSpec`), nur Straßenfahrzeuge; Radstand und Spurweite in Metern. */
+  wheels?: WheelSpec[];
+  wheelbase?: number;
+  track?: number;
+  wheelRadius?: number;
+  steer?: SteerSpec;
+  /** Teile der Räder (je Rad Teile um die Radmitte) und der Gabel mit Lenker, nur nah; in der fernen Stufe sind sie im Körper. */
+  wheelParts?: { near: Record<string, RawPart[]> };
+  forkParts?: { near: RawPart[] };
   /** Zielanzeigen (Bahn und Bus) und Türen der Bahn (Mitte der Doppeltür im Wagenteil, Breite). */
   signs?: RawSign[];
   doors?: number[];
@@ -79,7 +111,13 @@ function srgbToLinear(v: number): number {
 
 /** Die Teile eines Modells als Rohdaten (für Tests und Zählungen): Ecken, Dreiecke je Art. */
 export function partStats(model: string, lod: VehicleLod): { kind: string; vertices: number; triangles: number }[] {
-  return VEHICLE_MODELS[model].lods[lod].map((part) => ({
+  const raw = VEHICLE_MODELS[model];
+  const parts = [...raw.lods[lod]];
+  if (lod === 'near') {
+    parts.push(...(raw.forkParts?.near ?? []));
+    for (const wheel of raw.wheels ?? []) parts.push(...(raw.wheelParts?.near[wheel.id] ?? []));
+  }
+  return parts.map((part) => ({
     kind: KINDS[part.k],
     vertices: part.n,
     triangles: bytesOf(part.i).byteLength / 6,
@@ -88,21 +126,22 @@ export function partStats(model: string, lod: VehicleLod): { kind: string; verti
 
 const cache = new Map<string, BufferGeometry>();
 
-/** Geometrie eines Modells (alle Teile in einer): Lage, Normale, Farbe (linear), `aSurf` (Art, Verdeckung). */
-export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry {
-  const key = `${model}:${lod}`;
-  const cached = cache.get(key);
-  if (cached) return cached;
-  const parts = VEHICLE_MODELS[model]?.lods[lod];
-  if (!parts) throw new Error(`Fahrzeug ${model}/${lod} fehlt`);
-  const total = parts.reduce((sum, part) => sum + part.n, 0);
+interface PartItem {
+  part: RawPart;
+  /** Verschiebung in Metern (Szenenkoordinaten), für Räder um die Radmitte. */
+  at?: readonly [number, number, number];
+}
+
+/** Baut aus Teilen eine Geometrie: Lage, Normale, Farbe (linear), `aSurf` (Art, Verdeckung). */
+function geometryOf(label: string, items: readonly PartItem[]): BufferGeometry {
+  const total = items.reduce((sum, item) => sum + item.part.n, 0);
   const position = new Float32Array(total * 3);
   const normal = new Int8Array(total * 3);
   const color = new Float32Array(total * 3);
   const surf = new Float32Array(total * 2);
   const index: number[] = [];
   let base = 0;
-  for (const part of parts) {
+  for (const { part, at } of items) {
     const p = new Int16Array(bytesOf(part.p).buffer.slice(0));
     const nm = new Int8Array(bytesOf(part.nm).buffer.slice(0));
     const ao = bytesOf(part.ao);
@@ -110,11 +149,14 @@ export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry 
     const r = srgbToLinear(part.c[0]);
     const g = srgbToLinear(part.c[1]);
     const b = srgbToLinear(part.c[2]);
+    const dx = at?.[0] ?? 0;
+    const dy = at?.[1] ?? 0;
+    const dz = at?.[2] ?? 0;
     for (let v = 0; v < part.n; v++) {
       const o = (base + v) * 3;
-      position[o] = p[v * 3] / 1000;
-      position[o + 1] = p[v * 3 + 1] / 1000;
-      position[o + 2] = p[v * 3 + 2] / 1000;
+      position[o] = p[v * 3] / 1000 + dx;
+      position[o + 1] = p[v * 3 + 1] / 1000 + dy;
+      position[o + 2] = p[v * 3 + 2] / 1000 + dz;
       normal[o] = nm[v * 3];
       normal[o + 1] = nm[v * 3 + 1];
       normal[o + 2] = nm[v * 3 + 2];
@@ -127,7 +169,7 @@ export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry 
     for (let i = 0; i < idx.length; i++) index.push(idx[i] + base);
     base += part.n;
   }
-  if (total > 65535) throw new Error(`Fahrzeug ${model}: zu viele Ecken`);
+  if (total > 65535) throw new Error(`Fahrzeug ${label}: zu viele Ecken`);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
   geometry.setAttribute('normal', new Int8BufferAttribute(normal, 3, true));
@@ -136,8 +178,120 @@ export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry 
   geometry.setIndex(new Uint16BufferAttribute(Uint16Array.from(index), 1));
   geometry.computeBoundingSphere();
   geometry.computeBoundingBox();
-  cache.set(key, geometry);
   return geometry;
+}
+
+function cached(key: string, make: () => BufferGeometry): BufferGeometry {
+  let geometry = cache.get(key);
+  if (!geometry) {
+    geometry = make();
+    cache.set(key, geometry);
+  }
+  return geometry;
+}
+
+function bodyItems(model: string, lod: VehicleLod): PartItem[] {
+  const parts = VEHICLE_MODELS[model]?.lods[lod];
+  if (!parts) throw new Error(`Fahrzeug ${model}/${lod} fehlt`);
+  return parts.map((part) => ({ part }));
+}
+
+/** Räder und Gabel in Ruhelage (nur die nahe Stufe hat sie getrennt, in der fernen stecken sie schon im Körper). */
+function riggingItems(model: string, lod: VehicleLod): PartItem[] {
+  const raw = VEHICLE_MODELS[model];
+  if (lod !== 'near') return [];
+  const items: PartItem[] = (raw.forkParts?.near ?? []).map((part) => ({ part }));
+  for (const wheel of raw.wheels ?? []) {
+    for (const part of raw.wheelParts?.near[wheel.id] ?? []) items.push({ part, at: [wheel.x, wheel.y, wheel.z] });
+  }
+  return items;
+}
+
+/**
+ * Geometrie eines Modells (alle Teile in einer, Räder in Ruhelage): Lage, Normale, Farbe (linear), `aSurf` (Art, Verdeckung).
+ * Wer Räder drehen oder einschlagen will, nimmt stattdessen `vehicleBodyGeometry` und `vehicleWheelGeometry`.
+ */
+export function vehicleGeometry(model: string, lod: VehicleLod): BufferGeometry {
+  return cached(`${model}:${lod}`, () =>
+    geometryOf(`${model}/${lod}`, [...bodyItems(model, lod), ...riggingItems(model, lod)]),
+  );
+}
+
+/** Nur der Körper ohne Räder (und beim Zweirad ohne Gabel mit Lenker). In der fernen Stufe gleich `vehicleGeometry`. */
+export function vehicleBodyGeometry(model: string, lod: VehicleLod): BufferGeometry {
+  return cached(`${model}:${lod}:body`, () => geometryOf(`${model}/${lod}/body`, bodyItems(model, lod)));
+}
+
+/**
+ * Ein Rad um seine Mitte (Ursprung = Radmitte, Achse = z). Nur nah. Drehen: `rotation.z -= Weg / r` (beim Vorwärtsrollen
+ * negativ), einschlagen: Drehung um y vor der Rollbewegung, positiv = nach links. Siehe `wheelMatrix`.
+ */
+export function vehicleWheelGeometry(model: string, wheelId: string): BufferGeometry {
+  return cached(`${model}:wheel:${wheelId}`, () => {
+    const parts = VEHICLE_MODELS[model]?.wheelParts?.near[wheelId];
+    if (!parts) throw new Error(`Rad ${model}/${wheelId} fehlt`);
+    return geometryOf(
+      `${model}/${wheelId}`,
+      parts.map((part) => ({ part })),
+    );
+  });
+}
+
+/** Gabel mit Lenker eines Zweirads (nur nah), in Lage des Fahrzeugs; Drehpunkt `vehicleSteer(model)`. */
+export function vehicleForkGeometry(model: string): BufferGeometry | null {
+  const parts = VEHICLE_MODELS[model]?.forkParts?.near;
+  if (!parts) return null;
+  return cached(`${model}:fork`, () =>
+    geometryOf(
+      `${model}/fork`,
+      parts.map((part) => ({ part })),
+    ),
+  );
+}
+
+/** Die Räder eines Fahrzeugs (leer bei Bahn, Bus, Kinderwagen). */
+export function vehicleWheels(model: string): readonly WheelSpec[] {
+  return VEHICLE_MODELS[model]?.wheels ?? [];
+}
+
+/** Lenkachse eines Zweirads, sonst null. */
+export function vehicleSteer(model: string): SteerSpec | null {
+  return VEHICLE_MODELS[model]?.steer ?? null;
+}
+
+const spinAxis = new Vector3(0, 0, 1);
+const turnAxis = new Vector3(0, 1, 0);
+const spinQuat = new Quaternion();
+const turnQuat = new Quaternion();
+
+/**
+ * Matrix eines Rads im Modell: Radmitte, dann einschlagen (`steer`, Bogenmaß, positiv nach links, nur bei Rädern mit `steer`),
+ * dann Drehung der Achse (`spin`, Bogenmaß, vorwärts rollen = negativ). Mit der Matrix des Fahrzeugs multiplizieren.
+ */
+export function wheelMatrix(wheel: WheelSpec, spin: number, steer: number, out: Matrix4): Matrix4 {
+  spinQuat.setFromAxisAngle(spinAxis, spin);
+  turnQuat.setFromAxisAngle(turnAxis, wheel.steer ? steer : 0);
+  turnQuat.multiply(spinQuat);
+  return out.compose(tmpPosition.set(wheel.x, wheel.y, wheel.z), turnQuat, UNIT);
+}
+
+const UNIT = new Vector3(1, 1, 1);
+const tmpPosition = new Vector3();
+const tmpAxis = new Vector3();
+
+/**
+ * Matrix der Lenkung eines Zweirads: Drehung um die Achse des Steuerrohrs durch den Drehpunkt (positiv nach links). Gilt für
+ * Gabel, Lenker und Vorderrad zusammen; das Vorderrad dreht sich zusätzlich mit `wheelMatrix` (ohne `steer`) in dieser Lage.
+ */
+export function steerMatrix(spec: SteerSpec, angle: number, out: Matrix4): Matrix4 {
+  tmpAxis.set(spec.axis[0], spec.axis[1], spec.axis[2]).normalize();
+  turnQuat.setFromAxisAngle(tmpAxis, angle);
+  tmpPosition.set(spec.pivot[0], spec.pivot[1], spec.pivot[2]);
+  // Drehung um einen Punkt: p' = pivot + R (p - pivot) = R p + (pivot - R pivot)
+  out.compose(tmpPosition.set(0, 0, 0), turnQuat, UNIT);
+  const rotated = tmpPosition.set(spec.pivot[0], spec.pivot[1], spec.pivot[2]).applyQuaternion(turnQuat);
+  out.setPosition(spec.pivot[0] - rotated.x, spec.pivot[1] - rotated.y, spec.pivot[2] - rotated.z);
+  return out;
 }
 
 export function disposeVehicleGeometries(): void {
@@ -149,6 +303,17 @@ export function disposeVehicleGeometries(): void {
 export function vehicleSize(model: string): { length: number; width: number; height: number } {
   const m = VEHICLE_MODELS[model];
   return { length: m.length ?? 4, width: m.width ?? 1.8, height: m.height ?? 1.5 };
+}
+
+/**
+ * Wie weit ein Modell angehoben werden muss, damit seine Unterseite (Reifen) genau auf dem Boden liegt. Gemessen an der
+ * Geometrie, nicht angenommen: Sitzt die Unterseite im Modell etwas zu tief oder zu hoch, steht das Fahrzeug trotzdem
+ * richtig. Begrenzt auf −5 bis +10 cm, damit ein einzelner Ausreißer im Modell nichts verschiebt.
+ */
+export function restOffset(model: string): number {
+  const geometry = vehicleGeometry(model, 'near');
+  const low = geometry.boundingBox?.min.y ?? 0;
+  return Math.max(-0.05, Math.min(0.1, -low));
 }
 
 // ------------------------------------------------------------------------------------------------ Material
