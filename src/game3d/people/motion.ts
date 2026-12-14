@@ -275,6 +275,9 @@ export function gesturePose(kind: GestureKind, t: number): Pose {
 /** Wie lange eine Geste standardmäßig dauert, wenn nichts anderes gesagt wird. */
 const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give: 3, talk: 6, ...REACTION_SECONDS };
 
+/** Knochen des Oberkörpers: Für sie gilt bei einer Haltung von außen ein eigenes Gewicht. */
+const UPPER_BONES: ReadonlySet<string> = new Set(['spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR']);
+
 // ---------------------------------------------------------------------------------------------------- Bewegung
 
 export interface MotionOptions {
@@ -355,7 +358,7 @@ export interface Motion {
    * Eine Haltung von außen (Fall, Liegen, Aufstehen): Drehung jedes Knochens und Ort der Hüfte; `weight` blendet gegen
    * die eigene Bewegung (1 = nur die Haltung). null gibt die Figur wieder frei.
    */
-  setOverride(pose: BodyPose | null, weight?: number): void;
+  setOverride(pose: BodyPose | null, weight?: number, upperWeight?: number): void;
   /** Tempo der Beine von außen (m/s, negativ = rückwärts); null = das Tempo, das `update` bekommt. */
   setDrive(speed: number | null): void;
 }
@@ -405,7 +408,7 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
   let drive: number | null = null;
   let crouchGoal = 0;
   let crouchNow = 0;
-  let override: { pose: BodyPose; weight: number } | null = null;
+  let override: { pose: BodyPose; weight: number; upper: number } | null = null;
 
   let gesture: GestureKind | null = null;
   let gestureTime = 0;
@@ -462,8 +465,8 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
     setCrouch(amount): void {
       crouchGoal = clamp(amount, 0, 1);
     },
-    setOverride(pose, weight = 1): void {
-      override = pose ? { pose, weight: clamp(weight, 0, 1) } : null;
+    setOverride(pose, weight = 1, upperWeight = weight): void {
+      override = pose ? { pose, weight: clamp(weight, 0, 1), upper: clamp(upperWeight, 0, 1) } : null;
     },
     setHeading(yaw): void {
       reported = yaw;
@@ -716,9 +719,13 @@ export function createMotion(rig: Rig, rng: () => number, options: MotionOptions
         for (const id of Object.keys(override.pose.q) as (keyof BodyPose['q'])[]) {
           const bone = bones[id];
           const from = bone.quaternion;
-          const q: Quat = qSlerp([from.x, from.y, from.z, from.w], override.pose.q[id], w);
+          // Arme, Rumpf und Kopf können stärker gelten als Hüfte und Beine (Kampfstand im Gehen).
+          const wb = UPPER_BONES.has(id) ? override.upper : w;
+          if (wb <= 0) continue;
+          const q: Quat = qSlerp([from.x, from.y, from.z, from.w], override.pose.q[id], wb);
           bone.quaternion.set(q[0], q[1], q[2], q[3]);
         }
+        if (w <= 0) return;
         const h = override.pose.hips;
         bones.hips.position.set(
           lerp(bones.hips.position.x, h[0], w),
