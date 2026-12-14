@@ -79,7 +79,7 @@ in der Szene ist X = x, Y nach oben, Z = −y.
 4. **Boden und Zubehör.** `world/ground.ts` (Asphalt, Gehweg, Bordstein mit Stein oben, Rinne, Pflaster, Gleise,
    Mittelstriche), `world/props.ts` (Laternen: Peitschenmast an Hauptstraßen, Laterne in Wohnstraßen und auf Plätzen,
    mit echten Lichtern, Lichtschein am Boden und Hof im Dunst), `world/trees.ts` (fünf Low-Poly-Bäume aus Blender: Linde,
-   Pappel, Platane, Ahorn, Birke, je 500 bis 700 Dreiecke, Modelle in `world/data/trees.json`, instanziert, Wind), `world/cars.ts` (fünf Automodelle aus einem Seitenprofil mit
+   Pappel, Platane, Ahorn, Birke, je 700 bis 860 Dreiecke, Modelle in `world/data/trees.json`, instanziert, Wind). Die Krone ist ein einziger geschlossener Körper: Laubballen werden in Blender per exakter Boolean-Vereinigung verschmolzen, dann eingedampft (jede Kante gehört zu genau zwei Dreiecken, Normalen außen, `world/trees.test.ts` prüft das). Früher wurden innere Flächen einzeln gelöscht; dabei entstanden Löcher, durch die man durch die Krone sah. Hauptäste laufen in die Krone, einzelne Blattbüschel sitzen am Rand, die Unterseite ist dunkler gefärbt als das Dach, `world/cars.ts` (fünf Automodelle aus einem Seitenprofil mit
    Radkästen und runden Kanten, Lack mit Klarlack), `world/street.ts` (Mülltonnen an den Haustüren, Papierkörbe,
    Altglas, Fahrräder an Laternen und Bügeln, E-Roller, Poller, Litfaßsäulen, Außengastro mit Schirmen und
    Lichterketten, Auslagen der Büdchen, Bänke, Wartehäuschen an den Gleisen, Verkehrsschilder, Ampelmasten mit dunklen
