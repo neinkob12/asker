@@ -23,7 +23,7 @@ import type { DoorSpot, ShopFront } from './buildings';
 import { buildCars, type ParkedCars } from './cars';
 import { buildDecals } from './decals';
 import { FurnitureLayer, type FurnitureView } from './furniture';
-import { buildGallery } from './gallery';
+import { buildGallery, type GalleryPlace } from './gallery';
 import { AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
 import { buildGrass } from './grass';
 import { CURB } from './ground';
@@ -65,7 +65,7 @@ export interface PropsResult {
   /** Die geparkten Autos: eines nehmen und fahren, eines abstellen (Fahren, `drive/`). */
   parked: ParkedCars;
   /** Platz für die Möbelgalerie des Labors (`?moebel=…`), sonst null. */
-  gallery: { x: number; y: number } | null;
+  gallery: GalleryPlace | null;
   dispose(): void;
 }
 
@@ -343,6 +343,7 @@ export function buildProps(
   const decals = buildDecals(ctx, decalAtlas, shops, data.trees);
   group.add(decals.mesh);
   const gallery = buildGallery(ctx);
+  if (gallery?.vehicles) group.add(...gallery.vehicles.meshes);
   const furnitureView = furniture.build();
   group.add(furnitureView.group);
 
@@ -480,6 +481,7 @@ export function buildProps(
       haloMaterial.uniforms.strength.value = strength * (0.22 + Math.min(0.5, fogDensity * 18) + wetness * 0.18);
       materials.glowProps.color.setScalar(0.35 + strength * 0.65);
       printMaterial.emissiveIntensity = strength * 0.9;
+      gallery?.vehicles?.material.setNight(strength);
     },
     furniture: { view: furnitureView, count: furniture.count },
     gallery,

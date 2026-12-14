@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Fahrzeuge für das 3D-Labor, modelliert in Blender (bpy) und für den Browser ausgegeben.
 
-Modelle: sechs Autos (Kleinwagen, Kombi, Limousine, SUV, Lieferwagen, Taxi), Fahrrad, E-Roller, Stadtbahn (Kopfteil vorn
-und hinten) und Kinderwagen. Jedes Modell in zwei Stufen: "near" (voll detailliert: glatte Karosserie aus einem
-Querschnitts-Loft mit Subdivision Surface, Radkästen per Boolean, Scheibenrahmen und Dichtungen, Türspalte, Griffe,
-Spiegel, Scheinwerfer mit Linse, Rückleuchten, Grill, Stoßfänger, Auspuff, Kennzeichen, Räder mit Reifenprofil, Felgen und
-Bremsscheibe) und "far" (400 bis 900 Dreiecke, ohne Kleinteile).
+Modelle: sechs Autos (Kleinwagen, Kombi, Limousine, SUV, Lieferwagen, Taxi), Fahrrad und E-Roller (gebaut in
+`road_vehicles.py`, siehe dort), Stadtbahn (Kopfteil vorn und hinten), Busse und Kinderwagen (hier). Jedes Modell in zwei
+Stufen: "near" (voll detailliert) und "far" (wenige hundert Dreiecke). Bei den Straßenfahrzeugen sind die Räder eigene Teile
+mit Drehpunkt in der Radmitte (`wheelParts`), beim Zweirad auch die Gabel mit Lenker (`forkParts`).
 
 Jede Fläche trägt ein Material (Stelle im Blender-Modell). Der Browser kennt diese Arten ("kinds"):
   paint (Lack, tönbar je Fahrzeug), glass, rubber, chrome, plastic, interior (dunkel), light_front, light_rear (leuchten
@@ -36,7 +35,10 @@ import struct
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import bpy  # zuerst: bringt bmesh und mathutils mit
+import road_vehicles  # noqa: E402  Straßenfahrzeuge (Autos, Fahrrad, Roller) mit eigenen Rädern
 import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
@@ -324,180 +326,6 @@ def point_in_poly(x, z, poly):
     return inside
 
 
-# ------------------------------------------------------------------------------------------------ Autos
-
-CARS = {
-    # length, width, wheel radius, axle x (front), clearance; Profile von hinten (-x) nach vorn (+x)
-    "klein": dict(
-        length=3.9, width=1.74, r=0.30, axle=1.2, clear=0.17, belt=0.93, tumble=0.17, roof=1.47,
-        top=[(-1.95, 0.86), (-1.9, 0.98), (-1.7, 1.18), (-1.4, 1.38), (-1.0, 1.455), (0.0, 1.47), (0.45, 1.40),
-             (0.82, 0.97), (1.2, 0.93), (1.65, 0.85), (1.88, 0.73), (1.95, 0.63)],
-        bot=[(-1.95, 0.36), (-1.78, 0.22), (-1.3, 0.17), (1.3, 0.17), (1.75, 0.22), (1.95, 0.33)],
-        wind=(0.82, 0.08), rear=(-1.1, -1.83),  # (Fuß der Frontscheibe, Dachvorderkante), (Dachhinterkante, Fuß Heck)
-        body="hatch", nose=0.70, win_b=-0.08, plate_z=0.42, deck=0.9, hood_top=0.93,
-    ),
-    "kombi": dict(
-        length=4.65, width=1.80, r=0.32, axle=1.4, clear=0.17, belt=0.96, tumble=0.17, roof=1.47,
-        top=[(-2.325, 0.98), (-2.28, 1.12), (-2.15, 1.34), (-1.95, 1.455), (-1.0, 1.47), (0.15, 1.46), (0.55, 1.36),
-             (0.98, 0.99), (1.4, 0.95), (2.0, 0.85), (2.25, 0.73), (2.325, 0.62)],
-        bot=[(-2.325, 0.36), (-2.1, 0.22), (-1.5, 0.17), (1.5, 0.17), (2.05, 0.22), (2.325, 0.34)],
-        wind=(0.98, 0.15), rear=(-1.95, -2.26),
-        body="wagon", nose=0.72, win_b=-0.1, plate_z=0.45, deck=0.98, hood_top=0.96,
-    ),
-    "limousine": dict(
-        length=4.7, width=1.82, r=0.32, axle=1.4, clear=0.17, belt=0.95, tumble=0.18, roof=1.44,
-        top=[(-2.35, 0.90), (-2.3, 0.98), (-1.95, 1.0), (-1.62, 0.99), (-1.25, 1.18), (-0.85, 1.40), (-0.2, 1.445),
-             (0.25, 1.43), (0.6, 1.30), (0.98, 0.98), (1.5, 0.94), (2.1, 0.83), (2.32, 0.72), (2.35, 0.66)],
-        bot=[(-2.35, 0.38), (-2.15, 0.22), (-1.5, 0.17), (1.5, 0.17), (2.1, 0.22), (2.35, 0.34)],
-        wind=(0.98, 0.18), rear=(-0.95, -1.5),
-        body="sedan", nose=0.74, win_b=-0.12, plate_z=0.45, deck=1.0, hood_top=0.96,
-    ),
-    "suv": dict(
-        length=4.5, width=1.86, r=0.37, axle=1.38, clear=0.24, belt=1.1, tumble=0.13, roof=1.66,
-        top=[(-2.25, 1.10), (-2.2, 1.28), (-2.05, 1.58), (-1.8, 1.66), (-0.8, 1.675), (0.1, 1.66), (0.5, 1.5),
-             (0.88, 1.13), (1.3, 1.1), (1.9, 1.03), (2.2, 0.93), (2.25, 0.82)],
-        bot=[(-2.25, 0.40), (-2.05, 0.28), (-1.5, 0.24), (1.5, 0.24), (2.0, 0.28), (2.25, 0.38)],
-        wind=(0.9, 0.12), rear=(-2.0, -2.2),
-        body="suv", nose=0.95, win_b=-0.1, plate_z=0.52, deck=1.1, hood_top=1.1,
-    ),
-    "van": dict(
-        length=5.4, width=2.0, r=0.34, axle=1.65, clear=0.22, belt=1.28, tumble=0.04, roof=2.38,
-        top=[(-2.7, 2.30), (-2.64, 2.36), (-2.4, 2.39), (-0.5, 2.40), (1.1, 2.39), (1.45, 2.3), (1.95, 1.34),
-             (2.1, 1.22), (2.45, 1.05), (2.65, 0.9), (2.7, 0.8)],
-        bot=[(-2.7, 0.50), (-2.5, 0.34), (-2.0, 0.24), (2.0, 0.24), (2.5, 0.3), (2.7, 0.4)],
-        wind=(1.95, 1.25), rear=(-2.4, -2.66),
-        body="van", nose=1.02, win_b=0.4, plate_z=0.62, deck=2.3, hood_top=1.22,
-    ),
-}
-CARS["taxi"] = dict(CARS["limousine"], body="taxi")
-
-
-def car_stations(p, detail):
-    L = p["length"] / 2
-    keys = [p["wind"][0], p["wind"][1], p["rear"][0], p["rear"][1], p["wind"][0] - 0.15, p["rear"][0] + 0.15]
-    ends = [L, L - 0.05, L - 0.16, L - 0.36, -L, -L + 0.05, -L + 0.16, -L + 0.36]
-    xs = set(round(v, 3) for v in keys + ends)
-    step = 0.4 if detail == "near" else 0.6
-    x = -L + 0.5
-    while x < L - 0.5:
-        xs.add(round(x, 3))
-        x += step
-    xs = sorted(xs)
-    out = [xs[0]]
-    gap = 0.1 if detail == "near" else 0.14
-    for x in xs[1:]:
-        if x - out[-1] >= gap or x in (L, -L):
-            out.append(x)
-    return out
-
-
-def car_body(p, S, detail="near"):
-    """Karosserie als Loft aus Querschnitten (Blender: X vorn, Y seitlich, Z oben). Gibt (bmesh, funktionen) zurück."""
-    L = p["length"] / 2
-    W = p["width"] / 2
-    top = pchip(p["top"])
-    bot = pchip(p["bot"])
-    wind0, wind1 = p["wind"]
-    rear0, rear1 = p["rear"]
-
-    def cab(x):
-        # 0 vor der Frontscheibe und hinter der Heckscheibe, 1 im Dach
-        front = smoothstep(wind0, wind1, x) if wind0 > wind1 else smoothstep(wind0, wind1, x)
-        back = smoothstep(rear1, rear0, x)
-        return min(front, back)
-
-    nose = pchip([(-L, 0.8), (-L + 0.25, 0.96), (-L + 0.7, 1.0), (L - 0.7, 1.0), (L - 0.25, 0.95), (L, 0.8)])
-    van = p["body"] == "van"
-
-    def width(x):
-        return W * nose(x)
-
-    def belt_z(x):
-        c = cab(x)
-        zt = top(x)
-        return zt - 0.09 + (p["belt"] - (zt - 0.09)) * c if not van else (zt - 0.09) + (p["belt"] - (zt - 0.09)) * min(1, c * 1.0)
-
-    ring_defs = []
-
-    def ring(x):
-        zt, zb, wv, c = top(x), bot(x), width(x), cab(x)
-        zbelt = min(belt_z(x), zt - 0.04)
-        edge_drop = 0.035 + 0.04 * c
-        zedge = zt - edge_drop
-        tum = p["tumble"]
-        w_belt = wv * 0.975
-        w_mid = wv * (0.975 - 0.35 * tum * c)
-        w_edge = wv * (0.94 - tum * c)
-        w_q = w_edge * 0.5
-        pts = [
-            (0.0, zb),
-            (wv * 0.78, zb),
-            (wv * 0.965, zb + (zbelt - zb) * 0.1),
-            (wv, zb + (zbelt - zb) * 0.52),
-            (w_belt, zbelt),
-            (w_mid, (zbelt + zedge) / 2),
-            (w_edge, zedge),
-            (w_q, zt - 0.004),
-            (0.0, zt),
-        ]
-        return pts
-
-    xs = car_stations(p, detail)
-    rings = [ring(x) for x in xs]
-    if detail == "far":
-        # weniger Punkte: Unterseite, Seite, Gürtel, Dachkante, Mitte
-        rings = [[r[0], r[1], r[3], r[4], r[6], r[8]] for r in rings]
-    bm = new_bm()
-    n_half = len(rings[0])
-    grid = []
-    for x, r in zip(xs, rings):
-        verts = []
-        # rechts (Y negativ in Blender = rechts, wir bauen symmetrisch): von unten Mitte nach oben Mitte, dann links zurück
-        for (y, z) in r:
-            verts.append(bm.verts.new((x, -y, z)))
-        for (y, z) in reversed(r[1:-1]):
-            verts.append(bm.verts.new((x, y, z)))
-        grid.append(verts)
-    m = len(grid[0])
-    near = detail == "near"
-    clad = p.get("clad", 1)
-
-    def seg(j):
-        return j if j < n_half - 1 else 2 * n_half - 3 - j
-
-    for i in range(len(grid) - 1):
-        at_end = abs((xs[i] + xs[i + 1]) / 2) > L - 0.42
-        for j in range(m):
-            k = (j + 1) % m
-            f = bm.faces.new((grid[i][j], grid[i][k], grid[i + 1][k], grid[i + 1][j]))
-            sg = seg(j)
-            mat = S["paint"]
-            if sg == 0:
-                mat = S["interior"]
-            elif near and sg == 1:
-                mat = S["plastic"]
-            elif near and sg == 2 and clad >= 2:
-                mat = S["plastic"]
-            f.material_index = mat
-    # Stirnflächen als Leiter aus Vierecken (damit der untere Stoßfänger ein eigenes Material bekommen kann)
-    for g, flip in ((grid[0], False), (grid[-1], True)):
-        faces = []
-        top_i = n_half - 1
-        for kk in range(1, top_i - 1):
-            quad = [g[kk], g[kk + 1], g[m - kk - 1], g[m - kk]]
-            faces.append((bm.faces.new(quad[::-1] if flip else quad), kk))
-        tri = [g[top_i - 1], g[top_i], g[top_i + 1]]
-        faces.append((bm.faces.new(tri[::-1] if flip else tri), top_i - 1))
-        base = [g[0], g[m - 1], g[1]]
-        faces.append((bm.faces.new(base[::-1] if flip else base), 0))
-        for f, kk in faces:
-            f.material_index = S["plastic"] if near and 1 <= kk <= 2 else (S["interior"] if kk == 0 else S["paint"])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # Kanten für Creases: Schulterlinie und Kappenränder
-    funcs = dict(top=top, bot=bot, width=width, cab=cab, belt=belt_z)
-    return bm, funcs, grid, n_half
-
-
 def set_crease(bm, edges, value):
     layer = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
     for e in edges:
@@ -731,335 +559,6 @@ def boolean_cut(body, cutter):
     return res
 
 
-def mirror_y(bm):
-    xf_verts(bm, Matrix.Scale(-1, 4, (0, 1, 0)))
-    bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    return bm
-
-
-def body_pane_polys(p):
-    """Seitenscheiben als Vierecke im Seitenriss (x, z), Ecken unten vorn, unten hinten, oben hinten, oben vorn."""
-    w0, w1 = p["wind"]
-    r0, r1 = p["rear"]
-    belt, roof = p["belt"], p["roof"]
-    ztop = roof - 0.105
-    zb = belt + 0.025
-    t = (ztop - belt) / (roof - belt)
-    xa_top = w0 + (w1 - w0) * t - 0.06
-    xa_bot = w0 - 0.05
-    xb = w0 - 0.95
-    body = p["body"]
-    if body == "van":
-        return [[(w0 - 0.07, zb), (w0 - 0.95, zb), (w0 - 0.95, 2.18), (w0 - 0.38, 2.18)]], xb
-    panes = [[(xa_bot, zb), (xb + 0.02, zb), (xb + 0.02, ztop), (xa_top, ztop)]]
-    if body in ("sedan", "taxi"):
-        back_b, back_t = r1 + 0.2, r0 + 0.05
-    elif body == "wagon":
-        back_b, back_t = r1 + 0.1, r0 + 0.04
-    else:
-        back_b, back_t = r1 + 0.12, r0 + 0.05
-    panes.append([(xb - 0.05, zb), (back_b, zb), (back_t, ztop), (xb - 0.05, ztop)])
-    return panes, xb
-
-
-def lift_decal(bm, surf, direction, extra):
-    """Schiebt ein auf die Fläche projiziertes Teil um extra weiter entlang seiner eigenen Normalen nach außen."""
-    bm.normal_update()
-    for v in bm.verts:
-        v.co += v.normal * extra
-
-
-def make_car(name: str, p: dict, detail: str):
-    near = detail == "near"
-    asm = Asm(f"{name}-{detail}")
-    L, W = p["length"] / 2, p["width"] / 2
-    r, axle = p["r"], p["axle"]
-    clear = p["clear"]
-    body_type = p["body"]
-    w0, w1 = p["wind"]
-    r0, r1 = p["rear"]
-    belt, roof = p["belt"], p["roof"]
-    S = {
-        k: asm.slot(*v)
-        for k, v in dict(
-            paint=("paint", 0xFFFFFF),
-            glass=("glass", 0x10161C),
-            plastic=("plastic", 0x151618),
-            interior=("interior", 0x0B0B0C),
-        ).items()
-    }
-    sub, funcs, grid, n_half = car_body(p, S, detail)
-    m = len(grid[0])
-    top, bot, width, cab = funcs["top"], funcs["bot"], funcs["width"], funcs["cab"]
-    if near:
-        sub.edges.layers.float.get("crease_edge") or sub.edges.layers.float.new("crease_edge")
-        sub.edges.ensure_lookup_table()
-        for j, val in ((4, 0.6), (m - 4, 0.6), (1, 1.0), (m - 1, 1.0), (2, 0.35), (m - 2, 0.35)):
-            for i in range(len(grid) - 1):
-                e = sub.edges.get((grid[i][j], grid[i + 1][j]))
-                if e:
-                    set_crease(sub, [e], val)
-        for ring_ in (grid[0], grid[-1]):
-            for j in range(m):
-                e = sub.edges.get((ring_[j], ring_[(j + 1) % m]))
-                if e:
-                    set_crease(sub, [e], 1.0)
-        body = subsurf(sub, 1)
-        sub.free()
-        cut = new_bm()
-        for sx in (1, -1):
-            for sy in (1, -1):
-                merge_into(cut, tube((sx * axle, sy * (W - 0.42), r), (sx * axle, sy * (W + 0.2), r), r + 0.085, r + 0.085, 28))
-        body = boolean_cut(body, cut)
-        cut.free()
-        bmesh.ops.recalc_face_normals(body, faces=body.faces)
-        # Radkästen: Schnittflächen des Ausschnitts dunkel
-        body.faces.ensure_lookup_table()
-        for f in body.faces:
-            c = f.calc_center_median()
-            ay = abs(c.y)
-            if ay < W - 0.56:
-                continue
-            for wx in (axle, -axle):
-                d = math.hypot(c.x - wx, c.z - r)
-                if d < r + 0.1 and ((abs(f.normal.y) < 0.6 and abs(d - (r + 0.085)) < 0.03) or ay < W - 0.37):
-                    f.material_index = S["interior"]
-    else:
-        body = sub
-    surf = Surface(body)
-
-    # ---- Scheiben: auf die Karosserie projiziert, mit schwarzer Dichtung darunter
-    corners_side, xb = body_pane_polys(p)
-    tum = p["tumble"]
-
-    def inner_w(x):
-        return width(x) * (0.94 - tum * cab(x)) - 0.09
-
-    def glass_decal(corners, to_origin, direction, grow=0.0):
-        cx = sum(c[0] for c in corners) / 4
-        cz = sum(c[1] for c in corners) / 4
-
-        def at(u, v):
-            a, b, c_, d = corners
-            x = (1 - u) * (1 - v) * a[0] + u * (1 - v) * b[0] + u * v * c_[0] + (1 - u) * v * d[0]
-            z = (1 - u) * (1 - v) * a[1] + u * (1 - v) * b[1] + u * v * c_[1] + (1 - u) * v * d[1]
-            x += grow * (1 if x > cx else -1)
-            z += grow * (1 if z > cz else -1)
-            return to_origin(x, z)
-
-        return patch(surf, (0, 1), (0, 1), 9 if near else 3, 3 if near else 1, at, direction, 0.0)
-
-    def add_glass(corners, to_origin, direction):
-        if near:
-            b = glass_decal(corners, to_origin, direction, 0.018)
-            if b:
-                lift_decal(b, surf, direction, 0.006)
-                asm.add(b, "plastic", 0x08090A)
-        g = glass_decal(corners, to_origin, direction, 0.0)
-        if g:
-            lift_decal(g, surf, direction, 0.011 if near else 0.006)
-            asm.add(g, "glass", 0x10161C)
-
-    for corners in corners_side:
-        for sy in (1, -1):
-            add_glass(corners, lambda x, z, sy=sy: (x, sy * (W + 1), z), (0, -sy, 0))
-    wsh = [(w0 - 0.025, -inner_w(w0 - 0.025)), (w0 - 0.025, inner_w(w0 - 0.025)), (w1 + 0.05, inner_w(w1 + 0.05)), (w1 + 0.05, -inner_w(w1 + 0.05))]
-    add_glass(wsh, lambda x, y: (x, y, 4.0), (0, 0, -1))
-    if p["body"] != "van":
-        rg = [(r1 + 0.05, -inner_w(r1 + 0.05)), (r1 + 0.05, inner_w(r1 + 0.05)), (r0 - 0.05, inner_w(r0 - 0.05)), (r0 - 0.05, -inner_w(r0 - 0.05))]
-        add_glass(rg, lambda x, y: (x, y, 4.0), (0, 0, -1))
-    bm_mesh = bpy.data.meshes.new("b")
-    body.to_mesh(bm_mesh)
-    asm.bm.from_mesh(bm_mesh)  # Materialstellen stimmen mit den Stellen von asm überein
-    bpy.data.meshes.remove(bm_mesh)
-
-    # ---- Räder
-    wcenters = []
-    for sx in (1, -1):
-        for sy in (1, -1):
-            wy = sy * (W - 0.165)
-            for k, (wb, kind, color) in enumerate(wheel_parts(r, 0.105 if r < 0.34 else 0.12, detail)):
-                if sy < 0:
-                    mirror_y(wb)
-                xf_verts(wb, Matrix.Translation((sx * axle, wy, r)) @ Matrix.Rotation(0.35 * (sx + 2), 4, "Y"))
-                asm.add(wb, kind, color)
-            wcenters.append((sx * axle, wy, r))
-
-    # ---- Lichter
-    zt_f, zt_r = top(L), top(-L)
-    zb_f, zb_r = bot(L), bot(-L)
-    if body_type == "van":
-        lf = [(0.52 * W, zb_f + 0.3), (0.78 * W, zb_f + 0.3), (0.78 * W, zb_f + 0.46), (0.52 * W, zb_f + 0.44)]
-        lr = [(0.62 * W, 0.85), (0.8 * W, 0.85), (0.8 * W, 1.55), (0.62 * W, 1.55)]
-    elif body_type == "suv":
-        lf = [(0.42 * W, zt_f - 0.2), (0.75 * W, zt_f - 0.2), (0.75 * W, zt_f - 0.03), (0.42 * W, zt_f - 0.075)]
-        lr = [(0.5 * W, zt_r - 0.34), (0.77 * W, zt_r - 0.34), (0.77 * W, zt_r - 0.07), (0.5 * W, zt_r - 0.1)]
-    else:
-        lf = [(0.4 * W, zt_f - 0.185), (0.75 * W, zt_f - 0.165), (0.75 * W, zt_f - 0.03), (0.4 * W, zt_f - 0.07)]
-        lr = [(0.45 * W, zt_r - 0.3), (0.77 * W, zt_r - 0.3), (0.77 * W, zt_r - 0.065), (0.45 * W, zt_r - 0.1)]
-
-    def lamp(corners, front, kind, color, off, bulge, grow=0.0, nu=8, nv=3):
-        direction = (-1, 0, 0) if front else (1, 0, 0)
-        xo = L + 1 if front else -L - 1
-        for sy in (1, -1):
-            cs = [(sy * c[0], c[1]) for c in corners]
-            if sy < 0:
-                cs = [cs[1], cs[0], cs[3], cs[2]]
-            b = quad_patch(surf, cs, nu if near else 2, nv if near else 1, lambda u, v: (xo, u, v), direction, off, bulge if near else 0.0, grow)
-            if b is not None:
-                asm.add(b, kind, color)
-
-    if near:
-        lamp(lf, True, "plastic", 0x151618, 0.0015, 0.0, 0.02)
-        lamp(lr, False, "plastic", 0x151618, 0.0015, 0.0, 0.018)
-    lamp(lf, True, "light_front", 0xFFF3D6, 0.004, 0.012)
-    lamp(lr, False, "light_rear", 0xE01810, 0.004, 0.01)
-
-    if near:
-        # Grill, Lufteinlässe
-        gz0 = zt_f - 0.2 if body_type != "van" else zb_f + 0.46
-        gz1 = gz0 + (0.1 if body_type != "van" else 0.26)
-        gw = 0.27 * W
-        for sy in (0,):
-            b = patch(surf, (-gw, gw), (gz0, gz1), 8, 2, lambda u, v: (L + 1, u, v), (-1, 0, 0), 0.003)
-            if b:
-                asm.add(b, "plastic", 0x0C0D0E)
-            for k in range(3):
-                zc = gz0 + (k + 1) * (gz1 - gz0) / 4
-                b = patch(surf, (-gw + 0.02, gw - 0.02), (zc - 0.006, zc + 0.006), 8, 1, lambda u, v: (L + 1, u, v), (-1, 0, 0), 0.009)
-                if b:
-                    asm.add(b, "chrome", 0xB8BCC2)
-            fr = patch(surf, (-gw - 0.015, gw + 0.015), (gz0 - 0.012, gz1 + 0.012), 8, 2, lambda u, v: (L + 1, u, v), (-1, 0, 0), 0.0015)
-            if fr:
-                asm.add(fr, "chrome", 0x9A9EA4)
-        iz0, iz1 = zb_f + 0.07, zb_f + 0.17
-        for sy in (1, -1):
-            ya, yb = sorted((sy * 0.30 * W, sy * 0.6 * W))
-            b = patch(surf, (ya, yb), (iz0, iz1), 6, 2, lambda u, v: (L + 1, u, v), (-1, 0, 0), 0.003)
-            if b:
-                asm.add(b, "plastic", 0x08090A)
-        # Kennzeichen
-        for front in (True, False):
-            sgn = 1 if front else -1
-            pz = p["plate_z"] + (0 if front else 0.12)
-            res = surf.hit((sgn * (L + 1), 0, pz), (-sgn, 0, 0))
-            if res:
-                px = res[0].x + sgn * 0.011
-                asm.add(rbox((px, 0, pz), (0.012, 0.52, 0.11), 0.0), "plate", 0xE8E8E0)
-                asm.add(rbox((px + sgn * 0.002, -0.2375, pz), (0.014, 0.045, 0.11), 0.0), "plate", 0x1F3FA0)
-                rng = random.Random(f"{name}-{front}")
-                for k in range(6):
-                    cx = -0.16 + k * 0.062 + (0.03 if k > 2 else 0)
-                    asm.add(rbox((px + sgn * 0.003, cx, pz), (0.012, 0.038, rng.choice((0.062, 0.062, 0.05))), 0.0), "plate", 0x1A1A1C)
-        # Spiegel
-        xm = w0 - 0.2 + (0.05 if body_type == "van" else 0)
-        zm = belt + 0.07
-        wside = width(xm) * 0.975
-        for sy in (1, -1):
-            big = body_type == "van"
-            housing = rbox((xm - 0.02, sy * (wside + (0.14 if big else 0.1)), zm), (0.12, 0.17 if not big else 0.12, 0.13 if not big else 0.3), 0.035, 2)
-            asm.add(housing, "paint", 0xFFFFFF)
-            face = rbox((xm - 0.085, sy * (wside + (0.14 if big else 0.1)), zm), (0.012, 0.14 if not big else 0.1, 0.095 if not big else 0.24), 0.004)
-            asm.add(face, "glass", 0x23272D)
-            asm.add(rbox((xm + 0.03, sy * (wside + 0.03), zm - 0.05), (0.07, 0.1, 0.05), 0.012), "plastic", 0x151618)
-        # Türgriffe und Türspalte
-        hz = belt - 0.075
-        handles = [xb + 0.28]
-        if body_type != "van":
-            handles.append(xb - 0.62)
-        for hx in handles:
-            for sy in (1, -1):
-                res = surf.hit((hx, sy * (W + 1), hz), (0, -sy, 0))
-                if res:
-                    asm.add(rbox((hx, res[0].y + sy * 0.01, hz), (0.17, 0.028, 0.032), 0.01, 1), "paint", 0xFFFFFF)
-        x_f0 = w0 - 0.3
-        x_r0 = max(xb - 0.95, -axle + r + 0.1)
-        seams = [x_f0, xb] + ([x_r0] if body_type != "van" else [])
-        if body_type == "van":
-            seams = [x_f0, xb, -0.9]
-        for sx_ in seams:
-            for sy in (1, -1):
-                b = ribbon(surf, [(sx_, clear + 0.17 + 0.04 * k) for k in range(0)] + [(sx_, z) for z in (clear + 0.17, (clear + belt) / 2, belt - 0.0)], 0.007,
-                           lambda u, v, sy=sy: (u, sy * (W + 1), v), (0, -sy, 0), 0.0015)
-                if b:
-                    asm.add(b, "plastic", 0x0A0A0B)
-        # Haube
-        for sy in (1, -1):
-            b = ribbon(surf, [(x, 0.0) for x in (w0 + 0.04, L - 0.5)], 0.007, lambda u, v, sy=sy: (u, sy * 0.66 * W, 3.0), (0, 0, -1), 0.0015)
-            if b:
-                asm.add(b, "plastic", 0x0A0A0B)
-        b = ribbon(surf, [(y, 0.0) for y in [-0.66 * W + 0.0 + k * (1.32 * W) / 5 for k in range(6)]], 0.007, lambda u, v: (w0 + 0.04, u, 3.0), (0, 0, -1), 0.0015)
-        if b:
-            asm.add(b, "plastic", 0x0A0A0B)
-        # Heckklappe
-        if body_type in ("klein", "hatch", "wagon", "suv", "van"):
-            zlo = bot(-L) + 0.2
-            b = ribbon(surf, [(y, zlo) for y in [-0.7 * W + k * 1.4 * W / 6 for k in range(7)]], 0.007, lambda u, v: (-L - 1, u, v), (1, 0, 0), 0.0015)
-            if b:
-                asm.add(b, "plastic", 0x0A0A0B)
-            for sy in (1, -1):
-                b = ribbon(surf, [(sy * 0.7 * W, z) for z in (zlo, (zlo + top(-L)) / 2, top(-L) - 0.02)], 0.007, lambda u, v: (-L - 1, u, v), (1, 0, 0), 0.0015)
-                if b:
-                    asm.add(b, "plastic", 0x0A0A0B)
-        if body_type == "van":
-            b = ribbon(surf, [(0.0, z) for z in (0.55, 1.2, 1.9, 2.25)], 0.01, lambda u, v: (-L - 1, u, v), (1, 0, 0), 0.0015)
-            if b:
-                asm.add(b, "plastic", 0x0A0A0B)
-        # Scheibenwischer
-        for sy in (1, -1):
-            a = surf.project((w0 - 0.07, sy * 0.1 * W, 3.0), (0, 0, -1), 0.005)
-            e = surf.project((w0 - 0.2, sy * 0.58 * W, 3.0), (0, 0, -1), 0.005)
-            if a and e:
-                asm.add(tube(a, e, 0.006, 0.006, 4), "plastic", 0x08080A)
-        # Auspuff
-        asm.add(tube((-L + 0.12, 0.32 * W, 0.26), (-L - 0.03, 0.32 * W, 0.26), 0.034, 0.034, 12), "chrome", 0xB8BCC2)
-        # Dachreling (Kombi, SUV) und Antenne
-        if body_type in ("wagon", "suv"):
-            for sy in (1, -1):
-                ya = sy * 0.36 * W
-                a = surf.project((r0 + 0.3, ya, 4.0), (0, 0, -1), 0.045)
-                e = surf.project((w1 - 0.15, ya, 4.0), (0, 0, -1), 0.045)
-                if a and e:
-                    asm.add(tube(a, e, 0.015, 0.015, 8), "metal", 0xA0A4AA)
-                    for x in (a.x + 0.1, e.x - 0.1):
-                        q = surf.project((x, ya, 4.0), (0, 0, -1), 0.0)
-                        if q:
-                            asm.add(tube(q, (q.x, q.y, q.z + 0.045), 0.012, 0.012, 6), "metal", 0xA0A4AA)
-        if body_type in ("sedan", "taxi", "klein", "hatch", "suv"):
-            q = surf.project((r0 + 0.15, 0.0, 4.0), (0, 0, -1), 0.0)
-            if q:
-                asm.add(rbox((q.x, 0, q.z + 0.025), (0.13, 0.05, 0.05), 0.015, 1), "plastic", 0x151618)
-        # Taxi: Dachschild mit Aufschrift
-        if body_type == "taxi":
-            xs_ = (w1 + r0) / 2 + 0.1
-            q = surf.project((xs_, 0.0, 4.0), (0, 0, -1), 0.0)
-            if q:
-                zc = q.z + 0.1
-                asm.add(rbox((xs_, 0, q.z + 0.03), (0.2, 0.46, 0.03), 0.008), "plastic", 0x151618)
-                asm.add(rbox((xs_, 0, zc + 0.02), (0.17, 0.52, 0.1), 0.03, 2), "sign", 0xFFE9A8)
-                for sgn in (1, -1):
-                    txt = text_mesh("TAXI", 0.07, 0.004)
-                    rot = Matrix(((0, 0, sgn), (sgn, 0, 0), (0, 1, 0))) if sgn == 1 else Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0)))
-                    xf_verts(txt, Matrix.Translation((xs_ + sgn * 0.0855, 0, zc + 0.02)) @ rot.to_4x4())
-                    asm.add(txt, "plastic", 0x151618)
-        # Lieferwagen: Trittbrett, Schiebetür-Schiene, Seitenschutz
-        if body_type == "van":
-            asm.add(rbox((-L - 0.04, 0, 0.5), (0.1, W * 1.5, 0.1), 0.02, 1), "plastic", 0x151618)
-            for sy in (1, -1):
-                res = surf.hit((-1.2, sy * (W + 1), 1.4), (0, -sy, 0))
-                if res:
-                    for z in (1.0, 1.15):
-                        pass
-                    b = ribbon(surf, [(x, 0.62) for x in (-2.2, -1.5, -0.9, -0.3)], 0.016, lambda u, v, sy=sy: (u, sy * (W + 1), v), (0, -sy, 0), 0.002)
-                    if b:
-                        asm.add(b, "plastic", 0x151618)
-                    b = ribbon(surf, [(x, 1.55) for x in (-2.2, -1.5, -0.9, -0.3)], 0.014, lambda u, v, sy=sy: (u, sy * (W + 1), v), (0, -sy, 0), 0.002)
-                    if b:
-                        asm.add(b, "plastic", 0x151618)
-    body.free()
-    return asm
-
-
 def text_mesh(text: str, size: float, depth: float):
     """Schrift als Netz, Ebene XY, Grundfläche +Z (Tiefe depth), zentriert."""
     curve = bpy.data.curves.new("txt", "FONT")
@@ -1091,129 +590,6 @@ def ring_torus(radius, tube_r, segs=24, tube_segs=6, y=0.0):
         a = i / tube_segs * math.tau
         prof.append((radius + math.cos(a) * tube_r, y + math.sin(a) * tube_r))
     return lathe(prof, segs)
-
-
-def spoked_wheel(asm, center, r_out, tube_r, spokes, near, rim_color=0xB9BCC2, tyre_color=0x1A1A1C):
-    """Speichenrad um die Y-Achse an center (Blender-Koordinaten)."""
-    cx, cy, cz = center
-    segs = 26 if near else 12
-    tyre = ring_torus(r_out - tube_r, tube_r, segs, 6 if near else 4)
-    xf_verts(tyre, Matrix.Translation(center))
-    asm.add(tyre, "rubber", tyre_color)
-    rim = ring_torus(r_out - tube_r * 2 - 0.004, 0.0075, segs, 4)
-    xf_verts(rim, Matrix.Translation(center))
-    asm.add(rim, "metal", rim_color)
-    hub = tube((cx, cy - 0.045, cz), (cx, cy + 0.045, cz), 0.022, 0.022, 10 if near else 5)
-    asm.add(hub, "metal", 0xA0A4AA)
-    if near:
-        sp = new_bm()
-        r_rim = r_out - tube_r * 2 - 0.004
-        for i in range(spokes):
-            a = i / spokes * math.tau
-            off = 0.03 if i % 2 == 0 else -0.03
-            p0 = Vector((cx + math.cos(a) * 0.02, cy + off, cz + math.sin(a) * 0.02))
-            p1 = Vector((cx + math.cos(a + 0.18) * r_rim, cy, cz + math.sin(a + 0.18) * r_rim))
-            merge_into(sp, tube(p0, p1, 0.0028, 0.0028, 3, caps=False))
-        asm.add(sp, "metal", 0xC8CBD0)
-
-
-def make_bike(detail):
-    near = detail == "near"
-    asm = Asm(f"bike-{detail}")
-    r = 0.34
-    rear, front = Vector((-0.53, 0, r)), Vector((0.53, 0, r))
-    bb = Vector((-0.06, 0, 0.30))
-    seat = Vector((-0.2, 0, 0.8))
-    head_top = Vector((0.4, 0, 0.86))
-    head_low = Vector((0.45, 0, 0.64))
-    fr = 0.0235 if near else 0.03
-    sides = 8 if near else 4
-    fr_parts = [
-        (bb, seat), (seat, head_top), (bb, head_low), (head_low, head_top),
-    ]
-    for a_, b_ in fr_parts:
-        asm.add(tube(a_, b_, fr, fr, sides), "paint", 0xFFFFFF)
-    for sy in (1, -1):
-        asm.add(tube(bb + Vector((0, sy * 0.05, 0)), rear + Vector((0, sy * 0.055, 0)), fr * 0.7, fr * 0.7, sides), "paint", 0xFFFFFF)
-        asm.add(tube(seat + Vector((0, sy * 0.02, 0)), rear + Vector((0, sy * 0.055, 0)), fr * 0.6, fr * 0.6, sides), "paint", 0xFFFFFF)
-        asm.add(tube(head_low + Vector((0, sy * 0.03, 0)), front + Vector((0, sy * 0.05, 0)), fr * 0.65, fr * 0.55, sides), "metal", 0xA6AAB0)
-    asm.add(tube((0.4, -0.03, 0.74), (0.4, 0.03, 0.74), 0.02, 0.02, 8), "metal", 0xA6AAB0)
-    spoked_wheel(asm, rear, r, 0.028, 16, near)
-    spoked_wheel(asm, front, r, 0.028, 16, near)
-    # Sattel, Sattelstütze
-    asm.add(tube(seat, (-0.2, 0, 0.88), 0.014, 0.014, 6), "metal", 0xB0B4BA)
-    asm.add(rbox((-0.22, 0, 0.905), (0.27, 0.13, 0.045), 0.02, 2 if near else 1), "plastic", 0x2A2420)
-    # Lenker mit Griffen, Vorbau
-    asm.add(tube((0.4, 0, 0.86), (0.36, 0, 0.98), 0.014, 0.014, 6), "metal", 0xB0B4BA)
-    bar = polyline_tube([(0.31, -0.29, 0.965), (0.345, -0.22, 0.99), (0.36, 0, 0.995), (0.345, 0.22, 0.99), (0.31, 0.29, 0.965)], 0.0105, 6 if near else 4)
-    asm.add(bar, "metal", 0xB0B4BA)
-    for sy in (1, -1):
-        asm.add(tube((0.31, sy * 0.2, 0.975), (0.285, sy * 0.3, 0.963), 0.0165, 0.0165, 8 if near else 4), "rubber", 0x1C1C1E)
-        if near:
-            asm.add(tube((0.335, sy * 0.19, 0.99), (0.27, sy * 0.19, 0.96), 0.006, 0.004, 4), "plastic", 0x151618)
-    # Kurbel, Pedale, Kettenblatt, Kette
-    cr = new_bm()
-    merge_into(cr, tube((bb.x, -0.08, bb.z + 0.0), (bb.x, 0.08, bb.z), 0.015, 0.015, 8))
-    asm.add(cr, "metal", 0x8A8E94)
-    if near:
-        for sy, dz in ((1, 0.17), (-1, -0.17)):
-            asm.add(tube((bb.x, sy * 0.085, bb.z), (bb.x, sy * 0.085, bb.z + dz), 0.011, 0.011, 6), "metal", 0x8A8E94)
-            asm.add(rbox((bb.x, sy * 0.13, bb.z + dz), (0.1, 0.07, 0.02), 0.005), "plastic", 0x151618)
-        ring_ = lathe([(0.075, 0.07), (0.075, 0.075), (0.02, 0.075)], 14)
-        xf_verts(ring_, Matrix.Translation((bb.x, 0, bb.z)))
-        asm.add(ring_, "metal", 0x9A9EA4)
-        chain = polyline_tube([(bb.x, 0.072, bb.z + 0.075), (rear.x, 0.072, rear.z + 0.032), (rear.x, 0.072, rear.z - 0.032), (bb.x, 0.072, bb.z - 0.075)] + [(bb.x, 0.072, bb.z + 0.075)], 0.006, 4)
-        asm.add(chain, "plastic", 0x25272B)
-        # Schutzblech vorn und hinten (Bögen)
-        for ctr, sgn in ((rear, 1), (front, 1)):
-            pts = []
-            for k in range(11):
-                a = math.radians(30 + k * 12) if ctr is rear else math.radians(60 + k * 12)
-                a = math.radians(20 + k * 15) if ctr is rear else math.radians(25 + k * 15)
-                pts.append((ctr.x + math.cos(a) * (r + 0.015), 0, ctr.z + math.sin(a) * (r + 0.015)))
-            asm.add(polyline_tube(pts, 0.032, 4, caps=False), "paint", 0xFFFFFF)
-        # Gepäckträger hinten
-        asm.add(rbox((-0.62, 0, 0.62), (0.3, 0.12, 0.012), 0.004), "metal", 0x8A8E94)
-        for sy in (1, -1):
-            asm.add(tube((-0.55, sy * 0.05, 0.62), rear + Vector((0, sy * 0.05, 0)), 0.006, 0.006, 4), "metal", 0x8A8E94)
-    # Lichter
-    asm.add(sphere((0.43, 0, 0.84), 0.04, 10 if near else 5, 6 if near else 3, (1.3, 1, 1)), "light_front", 0xFFF1CF)
-    asm.add(rbox((-0.62, 0, 0.5), (0.05, 0.05, 0.03), 0.008), "light_rear", 0xE01810)
-    return asm
-
-
-def make_scooter(detail):
-    near = detail == "near"
-    asm = Asm(f"escooter-{detail}")
-    r = 0.11
-    asm.add(rbox((-0.02, 0, 0.13), (0.78, 0.17, 0.05), 0.02, 2 if near else 1), "paint", 0xFFFFFF)
-    asm.add(rbox((-0.02, 0, 0.158), (0.6, 0.14, 0.012), 0.004), "plastic", 0x1C1D20)
-    # Räder: Reifen (Gummi), Felge, Motornabe hinten
-    for x, big in ((-0.45, True), (0.46, False)):
-        tyre = ring_torus(r - 0.03, 0.032, 16 if near else 8, 6 if near else 4)
-        xf_verts(tyre, Matrix.Translation((x, 0, r)))
-        asm.add(tyre, "rubber", 0x18181A)
-        hub = tube((x, -0.05, r), (x, 0.05, r), 0.052, 0.052, 12 if near else 6)
-        asm.add(hub, "metal", 0xA6AAB0)
-        for sy in (1, -1):
-            asm.add(tube((x, sy * 0.04, r), (x, sy * 0.065, r), 0.015, 0.015, 8 if near else 4), "plastic", 0x151618)
-    # Lenkstange
-    asm.add(tube((0.4, 0, 0.14), (0.36, 0, 1.04), 0.0205, 0.0205, 10 if near else 5), "paint", 0xFFFFFF)
-    asm.add(tube((0.385, 0, 0.55), (0.382, 0, 0.59), 0.03, 0.03, 8 if near else 4), "metal", 0xA6AAB0)
-    asm.add(tube((0.36, -0.25, 1.05), (0.36, 0.25, 1.05), 0.0165, 0.0165, 8 if near else 4), "metal", 0xB0B4BA)
-    for sy in (1, -1):
-        asm.add(tube((0.36, sy * 0.19, 1.05), (0.36, sy * 0.27, 1.05), 0.021, 0.021, 8 if near else 4), "rubber", 0x1C1C1E)
-    asm.add(rbox((0.37, 0, 1.075), (0.07, 0.12, 0.03), 0.01), "plastic", 0x151618)
-    asm.add(rbox((0.395, 0, 0.19), (0.06, 0.08, 0.06), 0.015), "paint", 0xFFFFFF)
-    if near:
-        # Schutzblech hinten, Bremsscheibe, Ständer, Lichter
-        pts = [(-0.45 + math.cos(math.radians(a)) * (r + 0.02), 0, r + math.sin(math.radians(a)) * (r + 0.02)) for a in range(15, 166, 15)]
-        asm.add(polyline_tube(pts, 0.05, 4, caps=False), "paint", 0xFFFFFF)
-        asm.add(tube((-0.2, 0.0, 0.09), (-0.28, 0.0, 0.02), 0.01, 0.01, 6), "metal", 0x8A8E94)
-        asm.add(rbox((0.405, 0, 0.9), (0.03, 0.07, 0.03), 0.008), "plastic", 0x151618)
-    asm.add(sphere((0.42, 0, 0.96), 0.03, 8 if near else 5, 5 if near else 3, (0.7, 1.3, 1.3)), "light_front", 0xFFF1CF)
-    asm.add(rbox((-0.5, 0, 0.19), (0.03, 0.07, 0.025), 0.008), "light_rear", 0xE01810)
-    return asm
 
 
 def make_stroller(detail):
@@ -1959,29 +1335,15 @@ def register(name):
     return deco
 
 
-def car_model(name):
-    def build(detail):
-        p = CARS[name]
-        return make_car(name, p, detail)
-
-    return build
-
-
-for _name in CARS:
-    MODELS[_name] = car_model(_name)
-MODELS["bike"] = make_bike
-MODELS["escooter"] = make_scooter
+# Autos, Taxi, Lieferwagen, Fahrrad und E-Roller baut road_vehicles.py (eigene Räder, Mulden statt aufgelegter Flächen).
+for _name in road_vehicles.NAMES:
+    MODELS[_name] = None
 MODELS["stroller"] = make_stroller
 MODELS["tram_head"] = lambda detail: make_tram(True, detail)
 MODELS["tram_tail"] = lambda detail: make_tram(False, detail)
 MODELS["tram_door"] = make_tram_door
 for _bus in BUS_SPECS:
     MODELS[_bus] = (lambda detail, _bus=_bus: make_bus(_bus, detail))
-
-EXTRA = {
-    "klein": dict(length=3.9, width=1.74),
-}
-
 
 TRANSIT = ("tram_head", "tram_tail", "tram_door", "bus_solo", "bus_front", "bus_rear")
 
@@ -1993,7 +1355,12 @@ def main(argv) -> int:
     names = only or list(MODELS)
     data = {"version": 1, "units": "mm", "kinds": KINDS, "models": {}}
     total = 0
+    road_vehicles.configure(KINDS, BLENDER_LOOK)
     for i, name in enumerate(names):
+        if name in road_vehicles.NAMES:
+            data["models"][name] = road_vehicles.build_entry(name, i)
+            total += sum(data["models"][name]["triangles"].values())
+            continue
         entry = {"lods": {}}
         for j, detail in enumerate(("near", "far")):
             asm = MODELS[name](detail)
@@ -2006,9 +1373,6 @@ def main(argv) -> int:
             print(f"{name}-{detail}: {tris} Dreiecke, {len(parts)} Teile")
             total += tris
             asm.bm.free()
-        if name in CARS:
-            p = CARS[name]
-            entry.update(length=p["length"], width=p["width"], height=p["roof"], wheels=[[p["axle"], p["r"]], [-p["axle"], p["r"]]])
         data["models"][name] = entry
     if only and not write:
         out = Path("/tmp/vehicles-partial.json")

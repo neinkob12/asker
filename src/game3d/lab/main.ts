@@ -32,7 +32,7 @@ import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
 import type { MoodId } from '../world/atmosphere';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
-import { GALLERY_PER_ROW, GALLERY_SPACING, galleryIds } from '../world/gallery';
+import { GALLERY_PER_ROW, galleryIds } from '../world/gallery';
 import { roomToWorld } from '../world/interiors/plan';
 import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
@@ -381,14 +381,13 @@ function start(): void {
       const rise = Number(params.get('oben') ?? 1.6);
       const first = focus === null ? null : Number(focus);
       const cols = GALLERY_PER_ROW;
+      const spacing = gallery.spacing;
       const gx =
-        first === null
-          ? gallery.x
-          : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * GALLERY_SPACING;
+        first === null ? gallery.x : gallery.x - (Math.min(ids.length, cols) / 2 - 0.5 - (first % cols)) * spacing;
       const gy =
         first === null
           ? gallery.y
-          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * GALLERY_SPACING;
+          : gallery.y + ((Math.ceil(ids.length / cols) - 1) / 2 - Math.floor(first / cols)) * spacing;
       player.lookFrom([gx, gy - distance, rise], [gx, gy, height], true);
     } else if (focus !== null) {
       const y = figureY(Number(focus));
