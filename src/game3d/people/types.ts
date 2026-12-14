@@ -7,7 +7,7 @@ import type { BodyPose, Points } from './ragdoll';
 import type { Impact } from './reactions';
 
 /** Kleine Gesten, die ein Gegenüber im Gespräch oder bei einem Abcheck zeigt. */
-export const GESTURES = ['wave', 'phone', 'give', 'talk', 'hit', 'guard', 'punch', 'shove', 'film'] as const;
+export const GESTURES = ['wave', 'phone', 'give', 'talk', 'hit', 'guard', 'punch', 'shove', 'film', 'stance'] as const;
 export type GestureKind = (typeof GESTURES)[number];
 
 export const GESTURE_LABELS: Record<GestureKind, string> = {
@@ -20,6 +20,7 @@ export const GESTURE_LABELS: Record<GestureKind, string> = {
   punch: 'Gegenschlag',
   shove: 'Schubsen',
   film: 'Filmen',
+  stance: 'Kampfstand',
 };
 
 /** Gesicht und Körper nach einem Kampf: Augen zu (bewusstlos, tot) und Schmerz (Brauen, Lider, Mund). */
@@ -40,7 +41,7 @@ export interface FightControl {
   /** Maße der Knochen (für die Vorwärtskinematik). */
   dims(): import('./ragdoll').BodyDims;
   /** Haltung von außen übernehmen (null = die eigene Bewegung gilt wieder); weight blendet gegen die Bewegung. */
-  setPose(pose: BodyPose | null, weight?: number): void;
+  setPose(pose: BodyPose | null, weight?: number, upperWeight?: number): void;
   setImpact(impact: Impact | null): void;
   setCrouch(amount: number): void;
   setCondition(condition: Partial<Condition>): void;

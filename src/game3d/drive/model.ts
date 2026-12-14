@@ -16,6 +16,7 @@
 import { turnToward } from '../life/chassis';
 import type { VehicleKind } from '../life/traffic';
 import { isTwoWheelerModel, TWO_WHEELER_SIZE } from '../world/twoWheelers';
+import { type GroundFn, wheelBottom } from './contact';
 import {
   type BodyMotion,
   copyBodyMotion,
@@ -110,6 +111,7 @@ const TWO_WHEEL_SPRINGS: SuspensionSpec = {
   pitchPerAccel: 0.004,
   pitchMax: 0.05,
   terrainRoll: false,
+  rigid: true,
 };
 
 type Handling = Pick<
@@ -599,16 +601,17 @@ export function createCarSim(state: CarState, ground = 0): CarSim {
   };
 }
 
-/** Bodenhöhe an einem Ort (Daten-Koordinaten); ohne Angabe ist der Boden flach auf null. */
-export type GroundFn = (x: number, y: number) => number;
+export type { GroundFn };
 
 const wheelGround = (s: CarState, spec: CarSpec, ground: GroundFn, out: WheelGround): WheelGround => {
   const c = Math.cos(s.heading);
   const sn = Math.sin(s.heading);
   const a = spec.wheelbase / 2;
-  const b = spec.track / 2;
-  // Vorn/hinten entlang der Fahrtrichtung, links = 90° gegen den Uhrzeigersinn.
-  const at = (f: number, l: number) => ground(s.x + c * f - sn * l, s.y + sn * f + c * l);
+  // Zweiräder rollen auf einer Linie; ihre „Spur“ ist nur das Maß der Gabel.
+  const b = spec.suspension.rigid ? 0 : spec.track / 2;
+  const r = spec.wheelRadius;
+  // Vorn/hinten entlang der Fahrtrichtung, links = 90° gegen den Uhrzeigersinn; Höhe der Radunterkante (siehe contact.ts).
+  const at = (f: number, l: number) => wheelBottom(ground, s.x + c * f - sn * l, s.y + sn * f + c * l, s.heading, r);
   out.fl = at(a, b);
   out.fr = at(a, -b);
   out.rl = at(-a, b);

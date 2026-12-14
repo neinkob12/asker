@@ -73,6 +73,23 @@ export interface SteerSpec {
   axis: [number, number, number];
 }
 
+/**
+ * Innenraum eines Wagenteils zum Mitfahren (Bahn, `tools/build-transit.py`): Bodenhöhe, halbe Innenbreite, Ausdehnung des
+ * Teils, Wand zum Führerstand, Gelenke (−1 hinten, 1 vorn), Sitzplätze (Ort im Modell, Blickrichtung ±1 in x, besetzt) und
+ * Rechtecke der Sitze (x0, x1, y0, y1) für die Kollision. Modellkoordinaten: x vorn, y links (Blender).
+ */
+export interface RideMeta {
+  floor: number;
+  halfWidth: number;
+  x0: number;
+  x1: number;
+  cabWall: number | null;
+  joints: number[];
+  seats: { x: number; y: number; dir: 1 | -1; taken: boolean }[];
+  solids: [number, number, number, number][];
+  ceiling: number;
+}
+
 export interface RawModel {
   length?: number;
   width?: number;
@@ -86,14 +103,19 @@ export interface RawModel {
   /** Teile der Räder (je Rad Teile um die Radmitte) und der Gabel mit Lenker, nur nah; in der fernen Stufe sind sie im Körper. */
   wheelParts?: { near: Record<string, RawPart[]> };
   forkParts?: { near: RawPart[] };
+  /** Kurbeln mit Pedalen (nur Fahrrad, nur nah): Teile um das Tretlager `crank`, Ruhelage waagerecht, rechts vorn. */
+  crankParts?: { near: RawPart[] };
+  crank?: { x: number; y: number; z: number; length: number };
   /** Zielanzeigen (Bahn und Bus) und Türen der Bahn (Mitte der Doppeltür im Wagenteil, Breite). */
   signs?: RawSign[];
   doors?: number[];
   doorWidth?: number;
+  /** Innenraum zum Mitfahren (nur Bahn). */
+  ride?: RideMeta;
   lods: Record<VehicleLod, RawPart[]>;
 }
 
-// Autos und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (beide unter 1,5 MB).
+// Autos und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (vehicles.json unter 1,5 MB, transit.json mit den Innenräumen der Bahn rund 2 MB).
 export const VEHICLE_MODELS = { ...vehicleData.models, ...transitData.models } as unknown as Record<string, RawModel>;
 export type VehicleModelName = keyof typeof vehicleData.models | keyof typeof transitData.models;
 
@@ -114,7 +136,7 @@ export function partStats(model: string, lod: VehicleLod): { kind: string; verti
   const raw = VEHICLE_MODELS[model];
   const parts = [...raw.lods[lod]];
   if (lod === 'near') {
-    parts.push(...(raw.forkParts?.near ?? []));
+    parts.push(...(raw.forkParts?.near ?? []), ...(raw.crankParts?.near ?? []));
     for (const wheel of raw.wheels ?? []) parts.push(...(raw.wheelParts?.near[wheel.id] ?? []));
   }
   return parts.map((part) => ({
@@ -204,7 +226,15 @@ function riggingItems(model: string, lod: VehicleLod): PartItem[] {
   for (const wheel of raw.wheels ?? []) {
     for (const part of raw.wheelParts?.near[wheel.id] ?? []) items.push({ part, at: [wheel.x, wheel.y, wheel.z] });
   }
+  items.push(...crankItems(model));
   return items;
+}
+
+/** Kurbeln und Pedale in Ruhelage (waagerecht) am Tretlager. */
+function crankItems(model: string): PartItem[] {
+  const raw = VEHICLE_MODELS[model];
+  const at: [number, number, number] = [raw.crank?.x ?? 0, raw.crank?.y ?? 0, raw.crank?.z ?? 0];
+  return (raw.crankParts?.near ?? []).map((part) => ({ part, at }));
 }
 
 /**
@@ -222,6 +252,14 @@ export function vehicleBodyGeometry(model: string, lod: VehicleLod): BufferGeome
   return cached(`${model}:${lod}:body`, () => geometryOf(`${model}/${lod}/body`, bodyItems(model, lod)));
 }
 
+/** Karosserie mit festen Kurbeln in Ruhelage (für Fahrräder, deren Kurbeln niemand dreht, etwa im Verkehr). */
+export function vehicleBodyWithCranksGeometry(model: string): BufferGeometry {
+  if (!VEHICLE_MODELS[model]?.crankParts) return vehicleBodyGeometry(model, 'near');
+  return cached(`${model}:near:body+crank`, () =>
+    geometryOf(`${model}/near/body+crank`, [...bodyItems(model, 'near'), ...crankItems(model)]),
+  );
+}
+
 /**
  * Ein Rad um seine Mitte (Ursprung = Radmitte, Achse = z). Nur nah. Drehen: `rotation.z -= Weg / r` (beim Vorwärtsrollen
  * negativ), einschlagen: Drehung um y vor der Rollbewegung, positiv = nach links. Siehe `wheelMatrix`.
@@ -235,6 +273,40 @@ export function vehicleWheelGeometry(model: string, wheelId: string): BufferGeom
       parts.map((part) => ({ part })),
     );
   });
+}
+
+/**
+ * Wie `vehicleGeometry` (nah), aber ohne Kurbeln: Wer die Kurbeln selbst dreht (`vehicleCrankGeometry`), nimmt diese
+ * Geometrie für das Fahrzeug, damit die festen Kurbeln nicht doppelt neben den drehenden stehen. Ohne Kurbeln im Modell
+ * gleich `vehicleGeometry`.
+ */
+export function vehicleGeometryWithoutCranks(model: string): BufferGeometry {
+  if (!VEHICLE_MODELS[model]?.crankParts) return vehicleGeometry(model, 'near');
+  return cached(`${model}:near:nocrank`, () => {
+    const raw = VEHICLE_MODELS[model];
+    const items: PartItem[] = [...bodyItems(model, 'near'), ...(raw.forkParts?.near ?? []).map((part) => ({ part }))];
+    for (const wheel of raw.wheels ?? []) {
+      for (const part of raw.wheelParts?.near[wheel.id] ?? []) items.push({ part, at: [wheel.x, wheel.y, wheel.z] });
+    }
+    return geometryOf(`${model}/near/nocrank`, items);
+  });
+}
+
+/** Kurbeln mit Pedalen um das Tretlager (Ursprung = Tretlager; Drehen um z, siehe `vehicleCrank`), sonst null. */
+export function vehicleCrankGeometry(model: string): BufferGeometry | null {
+  const parts = VEHICLE_MODELS[model]?.crankParts?.near;
+  if (!parts) return null;
+  return cached(`${model}:crank`, () =>
+    geometryOf(
+      `${model}/crank`,
+      parts.map((part) => ({ part })),
+    ),
+  );
+}
+
+/** Lage des Tretlagers (Szenenkoordinaten) und Länge der Kurbel, sonst null. */
+export function vehicleCrank(model: string): { x: number; y: number; z: number; length: number } | null {
+  return VEHICLE_MODELS[model]?.crank ?? null;
 }
 
 /** Gabel mit Lenker eines Zweirads (nur nah), in Lage des Fahrzeugs; Drehpunkt `vehicleSteer(model)`. */

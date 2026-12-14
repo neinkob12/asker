@@ -1,10 +1,10 @@
-// Räder drehen und einschlagen (reine Mathematik, getestet). Die Fahrzeugmodelle haben ihre Räder heute fest in der
-// Karosserie; sobald der Lader sie als eigene Teile liefert (eine Liste von Rad-Objekten mit Lage am Fahrzeug), setzt
-// `applyWheels` Einschlag und Drehwinkel jedes Rades. Bis dahin ist es abgeschaltet (`CarView.setWheels(null)`).
+// Einschlag der Räder (reine Mathematik, getestet): Ackermann für die beiden Vorderräder, Drehwinkel je Rad. Die Matrizen
+// der Räder im Bild stehen in `world/wheelRig.ts`, das Auto des Spielers setzt sie in `carView.ts`.
 //
 // Achsen im Modell wie bei den Fahrzeugen: +X nach vorn, +Y nach oben, Seitenachse Z (links liegt bei −Z). Ein Rad rollt
 // vorwärts, wenn es um −Z dreht.
 
+import { ackermann } from '../world/wheelRig';
 import type { CarSpec } from './model';
 
 export interface WheelSlot {
@@ -35,17 +35,7 @@ export function wheelLayout(spec: CarSpec): WheelSlot[] {
   ];
 }
 
-/**
- * Einschlag der beiden Vorderräder bei Lenkwinkel `steer` (Bogenmaß, links positiv) nach Ackermann: Das kurveninnere
- * Rad schlägt weiter ein als das äußere. Rückgabe: [links, rechts].
- */
-export function ackermann(steer: number, wheelbase: number, track: number): [number, number] {
-  if (Math.abs(steer) < 1e-6) return [0, 0];
-  const radius = wheelbase / Math.tan(Math.abs(steer));
-  const inner = Math.atan(wheelbase / Math.max(1e-3, radius - track / 2));
-  const outer = Math.atan(wheelbase / (radius + track / 2));
-  return steer > 0 ? [inner, outer] : [-outer, -inner];
-}
+export { ackermann };
 
 export interface WheelAngles {
   /** Einschlag um die Hochachse (Bogenmaß, links positiv) und Drehwinkel um die Achse (wächst beim Vorwärtsfahren). */
@@ -61,23 +51,4 @@ export function wheelAngles(spec: CarSpec, layout: readonly WheelSlot[], steer: 
     // Der Drehwinkel gehört zum Radradius des Modells; ein Rad mit anderem Radius dreht sich entsprechend langsamer oder schneller.
     spin: spin * (spec.wheelRadius / slot.radius),
   }));
-}
-
-/** Ein Rad im Bild: ein Objekt mit Euler-Drehung (z. B. `Object3D`) und seinem Platz am Fahrzeug. */
-export interface WheelHandle {
-  object: { rotation: { set(x: number, y: number, z: number, order?: string): unknown } };
-  slot: WheelSlot;
-}
-
-/** Setzt Einschlag und Drehung auf die Räder (Reihenfolge Y dann Z: erst einschlagen, dann um die Achse drehen). */
-export function applyWheels(spec: CarSpec, handles: readonly WheelHandle[], steer: number, spin: number): void {
-  const angles = wheelAngles(
-    spec,
-    handles.map((h) => h.slot),
-    steer,
-    spin,
-  );
-  handles.forEach((handle, i) => {
-    handle.object.rotation.set(0, angles[i].steer, -angles[i].spin, 'YZX');
-  });
 }

@@ -11,7 +11,7 @@ import { keyedRandom } from '../../core';
 import type { DoorSpot, ShopFront } from './buildings';
 import { BUS_STOP_POINTS } from './data/transitStops';
 import type { FurnitureOptions } from './furniture';
-import { lineLength, pointAlong, SegmentGrid } from './geo';
+import { lineLength, pointAlong, SegmentGrid, segmentDistance } from './geo';
 import { CURB } from './ground';
 import { boxCollider, limb, onSidewalk, type PropContext, postCollider, pushCollider, treeSpots } from './placement';
 
@@ -582,6 +582,18 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
 
   // ------------------------------------------------------------------- Wartehäuschen an den Gleisen
   const railStops: { x: number; y: number }[] = [];
+  // Abstand zu JEDEM Gleis, nicht nur zu dem, an dem das Häuschen hängt: Am Platz liegen mehrere Gleise
+  // nebeneinander im Pflaster, das Häuschen stand sonst auf dem Nachbargleis.
+  const railLines = data.roads.filter((road) => road.class === 'rail').map((road) => road.line);
+  const RAIL_CLEAR = 2.0;
+  const offRails = (px: number, py: number, margin = RAIL_CLEAR): boolean => {
+    for (const line of railLines) {
+      for (let i = 2; i < line.length; i += 2) {
+        if (segmentDistance(px, py, line[i - 2], line[i - 1], line[i], line[i + 1]).d < margin) return false;
+      }
+    }
+    return true;
+  };
   data.roads.forEach((road, index) => {
     if (road.class !== 'rail') return;
     const total = lineLength(road.line);
@@ -607,8 +619,12 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
           [-2.2, 0.6],
           [2.2, -0.9],
           [-2.2, -0.9],
-        ].every(([a, b]) => onSidewalk(ctx, x + p.dx * a + nx * b, y + p.dy * a + ny * b, 0.3, -10));
-        if (!corners || !occupied.free(x, y, 2.4)) continue;
+        ].every(([a, b]) => {
+          const cx = x + p.dx * a + nx * b;
+          const cy = y + p.dy * a + ny * b;
+          return onSidewalk(ctx, cx, cy, 0.3, -10) && offRails(cx, cy);
+        });
+        if (!corners || !offRails(x, y) || !occupied.free(x, y, 2.4)) continue;
         // Vorderseite zum Gleis.
         const heading = facing(-nx, -ny);
         put('shelter', x, y, heading, { prints: { ad: `ad:${railStops.length % 4}` } });
@@ -622,7 +638,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         count('tramShelters');
         // Fahrkartenautomat neben dem Häuschen.
         const tk = { x: x + p.dx * 2.7 + nx * 0.3, y: y + p.dy * 2.7 + ny * 0.3 };
-        if (onSidewalk(ctx, tk.x, tk.y, 0.4, -10) && occupied.free(tk.x, tk.y, 0.6)) {
+        if (onSidewalk(ctx, tk.x, tk.y, 0.4, -10) && offRails(tk.x, tk.y) && occupied.free(tk.x, tk.y, 0.6)) {
           put('ticket', tk.x, tk.y, heading);
           boxCollider(ctx, tk.x, tk.y, Math.atan2(p.dy, p.dx), 0.5, 0.25, 'ticket');
           occupied.take(tk.x, tk.y, 0.6);
@@ -630,7 +646,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
         }
         // Bank und Papierkorb daneben.
         const b = { x: x - p.dx * 3.6, y: y - p.dy * 3.6 };
-        if (onSidewalk(ctx, b.x, b.y, 0.6, -10) && occupied.free(b.x, b.y, 1)) {
+        if (onSidewalk(ctx, b.x, b.y, 0.6, -10) && offRails(b.x, b.y) && occupied.free(b.x, b.y, 1)) {
           put('bench', b.x, b.y, heading);
           occupied.take(b.x, b.y, 1);
           count('benches');
@@ -649,7 +665,7 @@ export function buildStreet(ctx: PropContext, input: StreetInput): StreetResult 
       const ny = -dx;
       const x = sx + nx * off;
       const y = sy + ny * off;
-      if (!onSidewalk(ctx, x, y, 1.1, 0.2) || !occupied.free(x, y, 2.2)) continue;
+      if (!onSidewalk(ctx, x, y, 1.1, 0.2) || !offRails(x, y, 3.2) || !occupied.free(x, y, 2.2)) continue;
       const heading = facing(-nx, -ny);
       put('shelter', x, y, heading, { prints: { ad: `ad:${Math.abs(Math.round(sx)) % 4}` } });
       boxCollider(ctx, x + nx * 0.75, y + ny * 0.75, Math.atan2(dy, dx), 2.1, 0.05, 'shelter');

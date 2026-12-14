@@ -8,46 +8,84 @@
 import { BUS_STOP_POINTS } from '../world/data/transitStops';
 
 /**
- * Aufbau der Stadtbahn (Bauart wie die Kölner Niederflurwagen, dreiteilig; Maße aus `tools/build-transit.py`, dort stehen
- * die Modelle). Ein Wagen besteht aus Kopfteil, Mittelteil und Kopfteil (Gelenke mit Faltenbalg), ein Zug fährt in
- * Doppeltraktion (zwei Wagen, an den Köpfen gekuppelt). Das hintere Kopfteil jedes Wagens ist um 180° gedreht.
+ * Aufbau der Stadtbahn in zwei Bauarten (Maße aus `tools/build-transit.py`, dort stehen die Modelle; Vorbilder und Stand
+ * in docs/recherche/kvb-chlodwigplatz.md). Ein Zug fährt in Doppeltraktion (zwei Wagen, an den Köpfen gekuppelt); das
+ * hintere Kopfteil jedes Wagens ist um 180° gedreht.
+ *   nf  Niederflur: Wagen aus Kopfteil, Mittelteil, Kopfteil (zwei Gelenke), Boden 0,46 m
+ *   hf  Hochflur: Wagen aus zwei Kopfteilen (ein Gelenk in der Mitte), Boden 1,00 m; das erste Kopfteil trägt den Stromabnehmer
  */
+export type TramKind = 'nf' | 'hf';
 
 export interface TramPart {
-  model: 'tram_cab' | 'tram_mid';
+  model: 'tram_nf_cab' | 'tram_nf_mid' | 'tram_hf_cab' | 'tram_hf_cabb';
   /** Länge des Wagenteils ohne Faltenbalg (Meter). */
   length: number;
   /** Um 180° gedreht (Führerstand zeigt nach hinten). */
   rotated: boolean;
 }
 
-const CAB = 9.4;
-const MID = 8.6;
-export const TRAM_PARTS: readonly TramPart[] = [
-  { model: 'tram_cab', length: CAB, rotated: false },
-  { model: 'tram_mid', length: MID, rotated: false },
-  { model: 'tram_cab', length: CAB, rotated: true },
-  { model: 'tram_cab', length: CAB, rotated: false },
-  { model: 'tram_mid', length: MID, rotated: false },
-  { model: 'tram_cab', length: CAB, rotated: true },
-];
+export interface TramType {
+  kind: TramKind;
+  parts: readonly TramPart[];
+  /** Abstand der Vorderkante jedes Teils zur Spitze des Zuges (Meter). */
+  offsets: readonly number[];
+  length: number;
+  /** Höhe des Wagenbodens über der Schienenoberkante (Meter). */
+  floor: number;
+  /** Modell des Türflügels. */
+  door: 'tram_nf_door' | 'tram_hf_door';
+}
+
 /** Abstand zweier Teile eines Wagens (Faltenbalg) und zweier gekuppelter Wagen (Kupplung). */
 export const TRAM_JOINT = 0.55;
 export const TRAM_COUPLER = 0.5;
 export const TRAM_WIDTH = 2.65;
-export const TRAM_SECTIONS = TRAM_PARTS.length;
-/** Abstand der Vorderkante jedes Teils zur Spitze des Zuges (Meter). */
-export const SECTION_OFFSETS: readonly number[] = (() => {
-  const out: number[] = [];
+
+const isHead = (part: TramPart) => part.model.endsWith('cab') || part.model.endsWith('cabb');
+
+function makeType(kind: TramKind, parts: readonly TramPart[], floor: number, door: TramType['door']): TramType {
+  const offsets: number[] = [];
   let at = 0;
-  TRAM_PARTS.forEach((part, i) => {
-    out.push(at);
-    const next = TRAM_PARTS[i + 1];
-    at += part.length + (next && next.model === 'tram_cab' && part.model === 'tram_cab' ? TRAM_COUPLER : TRAM_JOINT);
+  parts.forEach((part, i) => {
+    offsets.push(at);
+    const next = parts[i + 1];
+    at +=
+      part.length + (next && isHead(next) && isHead(part) && part.rotated && !next.rotated ? TRAM_COUPLER : TRAM_JOINT);
   });
-  return out;
-})();
-export const TRAIN_LENGTH = SECTION_OFFSETS[TRAM_SECTIONS - 1] + TRAM_PARTS[TRAM_SECTIONS - 1].length;
+  return { kind, parts, offsets, length: offsets[parts.length - 1] + parts[parts.length - 1].length, floor, door };
+}
+
+const NF_CAB = 9.4;
+const NF_MID = 8.6;
+const HF_CAB = 13.975;
+export const TRAM_TYPES: Record<TramKind, TramType> = {
+  nf: makeType(
+    'nf',
+    [
+      { model: 'tram_nf_cab', length: NF_CAB, rotated: false },
+      { model: 'tram_nf_mid', length: NF_MID, rotated: false },
+      { model: 'tram_nf_cab', length: NF_CAB, rotated: true },
+      { model: 'tram_nf_cab', length: NF_CAB, rotated: false },
+      { model: 'tram_nf_mid', length: NF_MID, rotated: false },
+      { model: 'tram_nf_cab', length: NF_CAB, rotated: true },
+    ],
+    0.46,
+    'tram_nf_door',
+  ),
+  hf: makeType(
+    'hf',
+    [
+      { model: 'tram_hf_cab', length: HF_CAB, rotated: false },
+      { model: 'tram_hf_cabb', length: HF_CAB, rotated: true },
+      { model: 'tram_hf_cab', length: HF_CAB, rotated: false },
+      { model: 'tram_hf_cabb', length: HF_CAB, rotated: true },
+    ],
+    1.0,
+    'tram_hf_door',
+  ),
+};
+/** Beide Bauarten sind gleich lang, damit der Zug an derselben Stelle hält (Bahnsteig, Fahrplan). */
+export const TRAIN_LENGTH = TRAM_TYPES.nf.length;
 
 /** Aufbau der Busse (Meter): Länge der Teile und Faltenbalg des Gelenkbusses (passt zu `tools/build-transit.py`). */
 export const BUS_SECTIONS = {
@@ -71,24 +109,26 @@ export interface Footprint {
 
 export interface TramLine {
   id: string;
+  /** Bauart der Wagen auf dieser Linie. */
+  kind: TramKind;
   /** Ziel in Richtung Westen (Ring, zur Innenstadt) und Osten (zum Rhein). */
   west: string;
   east: string;
 }
 
 /**
- * Stadtbahnlinien an der Haltestelle: Die 15 endet im Süden am Ubierring, die 16 fährt weiter nach Bonn. Die Ziele im
- * Westen sind nicht nachgeprüft (siehe Recherche).
+ * Stadtbahnlinien an der Haltestelle: Die 15 (Ring, Niederflur) endet im Süden am Ubierring, die 16 (Nord-Süd, Hochflur)
+ * fährt weiter nach Bonn. Welche Linie welche Bauart fährt und die Ziele im Westen sind nicht nachgeprüft (siehe Recherche).
  */
 export const TRAM_LINES: readonly TramLine[] = [
-  { id: '15', west: 'Chorweiler', east: 'Ubierring' },
-  { id: '16', west: 'Niehl', east: 'Bonn-Bad Godesberg' },
+  { id: '15', kind: 'nf', west: 'Chorweiler', east: 'Ubierring' },
+  { id: '16', kind: 'hf', west: 'Niehl', east: 'Bonn-Bad Godesberg' },
 ];
 
 /** Takt je Richtung (Sekunden zwischen zwei Zügen): tagsüber dichter, nachts seltener. Gerafft gegenüber dem echten Takt. */
 export const TRAM_HEADWAY = { day: 105, night: 270, jitter: 0.12, min: 80 } as const;
 /** Halt an der Haltestelle (Sekunden): Türen öffnen sich kurz nach dem Stehen und schließen vor der Abfahrt. */
-export const TRAM_DWELL = 20;
+export const TRAM_DWELL = 26;
 
 /** Waypoint auf einer Fahrspur: Ort und ungefähre Fahrtrichtung (wählt die Spur und ihre Richtung). */
 export interface Waypoint {

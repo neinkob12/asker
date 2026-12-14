@@ -13,7 +13,7 @@
 //   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; &auto=rad oder &auto=roller: auf dem nächsten Fahrrad bzw.
 //   E-Roller; im Spiel: E steigt ein, auf oder ab, W Gas (Rad: treten), S Bremse und Rückwärts, A D lenken, Leertaste
 //   Handbremse, V Kamera Verfolger, weit oder Motorhaube, Maus dreht die Kamera um das Fahrzeug; zu Fuß springt die Leertaste)
-//   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
+//   &spuren=1 (Spurlage auf den Boden zeichnen)  &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -29,6 +29,7 @@ import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
 import { createLife } from '../life';
 import type { PunchResult } from '../life/fights';
+import { createTramRide } from '../life/tramRide';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
@@ -40,6 +41,7 @@ import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
 import { createFightUi } from './fightUi';
 import { GALLERY_GROUPS } from './gallery';
+import { addLaneDebug } from './laneDebug';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
 import { FIGURE_ROW, LAB_SHOPS, ROOM_CAMS, type RoomCam, roomCamera, VIEWS } from './views';
@@ -348,6 +350,8 @@ function start(): void {
           colliders,
           keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
         });
+  // &spuren=1: Spurlage, freie Fahrbahn und Parkstreifen flach auf den Boden gezeichnet (lab/laneDebug.ts).
+  if (params.get('spuren') === '1') addLaneDebug(stage.scene, kiez);
   // Autos klauen und fahren (drive/): E steigt ein und aus, die Kamera gehört dann dem Fahren.
   const driving = createDriving({
     stage,
@@ -360,6 +364,20 @@ function start(): void {
       heat = Math.min(1, heat + amount);
       hud.set({ heat });
     },
+    onMode: (on) => {
+      if (on) setHands('none', true);
+      hud.set({ prompt: null });
+      lastPrompt = '';
+    },
+  });
+  // Stadtbahn: durch die offene Tür einsteigen, mitfahren, hinsetzen, aussteigen (life/tramRide.ts).
+  const tramRide = createTramRide({
+    player,
+    camera: stage.camera,
+    life,
+    groundAt: kiez.groundAt,
+    container,
+    canBoard: () => !driving.active,
     onMode: (on) => {
       if (on) setHands('none', true);
       hud.set({ prompt: null });
@@ -416,7 +434,8 @@ function start(): void {
 
   window.addEventListener('keydown', (event) => {
     const wanted = HAND_KEYS[event.code];
-    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey || driving.active) return;
+    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey || driving.active || tramRide.active)
+      return;
     event.preventDefault();
     setHands(state.hands === wanted ? 'none' : wanted);
   });
@@ -431,11 +450,11 @@ function start(): void {
   const fightUi = createFightUi(container);
   /** Kurzes Einfrieren beim Treffer (Hit-Stop): Welt und Leben stehen, Spieler und Hände laufen weiter. */
   let hitStop = 0;
-  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active;
+  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active && !tramRide.active;
   const canvas = stage.renderer.domElement;
   const inGame = () => document.pointerLockElement === canvas;
   canvas.addEventListener('pointerdown', (event) => {
-    if (!inGame() || driving.active) return;
+    if (!inGame() || driving.active || tramRide.active) return;
     if (event.button === 0 && fists()) held = 0;
     if (event.button === 2 && fists()) {
       hands.block(true);
@@ -479,6 +498,12 @@ function start(): void {
     );
     lab.lastPunch = result ?? null;
     if (!result?.hit) return;
+    if (result.outcome === 'blocked') {
+      player.kick(0.012, 0);
+      hitStop = 0.03;
+      hands.impact(0.5);
+      return;
+    }
     hands.impact(result.down ? 1 : heavy ? 0.95 : 0.8);
     // Kamera-Ruck, kurzes Einfrieren und steigende Aufmerksamkeit (Totschlag zieht die Polizei am stärksten an).
     player.kick(heavy ? 0.055 : 0.035, (usedArm === 'L' ? -1 : 1) * 0.012);
@@ -487,16 +512,22 @@ function start(): void {
     heat = Math.min(1, heat + more);
     hud.set({ heat });
   };
-  /** Gegenschläge auf den Spieler: Ruck, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
+  /** Kippen der Kamera nach einem Treffer (Bogenmaß), klingt ab. */
+  let hitRoll = 0;
+  /** Gegenschläge auf den Spieler: Ruck in Schlagrichtung, Kippen, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
   const takeHits = () => {
     for (const hit of life?.takePlayerHits() ?? []) {
       if (hit.result === 'blocked') {
-        player.kick(0.015);
+        player.kick(0.015 + hit.damage * 0.5, hit.side * 0.012);
+        hands.impact(0.4);
         continue;
       }
       if (hit.result !== 'hit') continue;
-      player.kick(0.05, 0.03);
-      hitStop = Math.max(hitStop, 0.05);
+      // Der Kopf schnappt weg: Ein Haken von rechts dreht den Blick nach links, jeder Treffer nickt nach oben und kippt.
+      const hard = Math.min(1, hit.damage / 0.19);
+      player.kick(0.03 + 0.07 * hard, hit.side * (0.035 + 0.075 * hard));
+      hitRoll += -hit.side * (0.03 + 0.05 * hard);
+      hitStop = Math.max(hitStop, 0.05 + 0.04 * hard);
       if (hurt(vitals, hit.damage)) {
         held = -1;
         hands.charge(0);
@@ -513,6 +544,8 @@ function start(): void {
   let lastPrompt = '';
   window.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyE' || event.repeat) return;
+    // In oder an der Stadtbahn: Einsteigen, Hinsetzen, Aufstehen, Aussteigen.
+    if (tramRide.interact()) return;
     // Im Auto: aussteigen. Sonst hat der Laden Vorrang, wenn er einen Hinweis zeigt, sonst das Auto neben einem.
     if (driving.active) driving.exit();
     else if (kiez.interiors.prompt()) kiez.interiors.interact();
@@ -555,7 +588,8 @@ function start(): void {
     takeHits();
     stepVitals(vitals, dt);
     const lying = downness(vitals);
-    stage.camera.rotation.z = lying * 0.9;
+    hitRoll *= Math.exp(-dt * 7);
+    stage.camera.rotation.z = lying * 0.9 + hitRoll;
     stage.camera.position.y -= lying * 1.1;
     fightUi.update(vitals);
     // Hit-Stop: die Welt steht einen Augenblick, Spieler und Hände laufen weiter.
@@ -573,7 +607,11 @@ function start(): void {
     handsLayer.setEnabled(hands.visible);
     kiez.update(worldDt, stage.camera);
     // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
-    const shopPrompt = driving.active ? driving.prompt() : (kiez.interiors.prompt() ?? driving.prompt());
+    const shopPrompt = tramRide.active
+      ? tramRide.prompt()
+      : driving.active
+        ? driving.prompt()
+        : (tramRide.prompt() ?? kiez.interiors.prompt() ?? driving.prompt());
     const promptKey = shopPrompt
       ? `${shopPrompt.text}|${shopPrompt.target}|${'after' in shopPrompt ? shopPrompt.after : ''}`
       : '';
@@ -583,6 +621,8 @@ function start(): void {
     }
     people.update(dt, stage.camera);
     life?.update(worldDt, stage.camera);
+    // Nach dem Leben: Kamera und Zug im selben Bild.
+    tramRide.update(dt);
   };
   stage.onFrame((dt) => {
     lab.frames++;
@@ -668,6 +708,7 @@ function start(): void {
         },
         life,
       },
+      ride: tramRide,
       drive: {
         /** Steigt ein: in das Auto in Reichweite, sonst in das nächste geparkte im Umkreis von 60 m. */
         enter: () => driving.enter() || driving.enterNearest(60),

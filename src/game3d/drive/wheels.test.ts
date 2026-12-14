@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specForModel } from './model';
-import { ackermann, applyWheels, type WheelHandle, wheelAngles, wheelLayout } from './wheels';
+import { ackermann, wheelAngles, wheelLayout } from './wheels';
 
 describe('Räder', () => {
   it('Auto hat vier Räder, Zweirad zwei', () => {
@@ -30,30 +30,5 @@ describe('Räder', () => {
       if (!slot.front) expect(angles[i].steer).toBe(0);
       else expect(Math.abs(angles[i].steer)).toBeGreaterThan(0.3);
     });
-  });
-
-  it('setzt Einschlag und Drehung auf eine Liste von Objekten', () => {
-    const spec = specForModel('suv');
-    const rotations: number[][] = [];
-    const handles: WheelHandle[] = wheelLayout(spec).map((slot) => {
-      const rec: number[] = [];
-      rotations.push(rec);
-      return {
-        slot,
-        object: {
-          rotation: {
-            set(x: number, y: number, z: number) {
-              rec.length = 0;
-              rec.push(x, y, z);
-            },
-          },
-        },
-      };
-    });
-    applyWheels(spec, handles, 0.3, 4);
-    // Vorwärts rollen: Drehung um −Z.
-    for (const rec of rotations) expect(rec[2]).toBeCloseTo(-4, 6);
-    expect(rotations[0][1]).not.toBe(0);
-    expect(rotations[2][1]).toBe(0);
   });
 });

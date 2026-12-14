@@ -5,7 +5,7 @@
 // three.js, getestet in tramPlan.test.ts.
 
 import { keyedRandom } from '../../core';
-import { SECTION_OFFSETS, TRAIN_LENGTH, TRAM_DWELL, TRAM_HEADWAY, TRAM_PARTS } from './transit';
+import { TRAIN_LENGTH, TRAM_DWELL, TRAM_HEADWAY, TRAM_TYPES, type TramKind } from './transit';
 
 // ------------------------------------------------------------------------------------------------ Fahrverlauf
 
@@ -193,8 +193,9 @@ export function tramAt(profile: TramProfile, local: number): TramState {
 }
 
 /** Bogenlängen von Vorder- und Hinterkante jedes Wagenteils bei Spitze `s` (Teil 0 vorn). */
-export function sectionSpans(s: number): { front: number; back: number }[] {
-  return SECTION_OFFSETS.map((offset, i) => ({ front: s - offset, back: s - offset - TRAM_PARTS[i].length }));
+export function sectionSpans(s: number, kind: TramKind = 'nf'): { front: number; back: number }[] {
+  const type = TRAM_TYPES[kind];
+  return type.offsets.map((offset, i) => ({ front: s - offset, back: s - offset - type.parts[i].length }));
 }
 
 // ------------------------------------------------------------------------------------------------ Fahrplan
@@ -226,6 +227,10 @@ export interface Timetable {
   upcoming(track: number, t: number, count: number): { departure: Departure; arrival: number; here: boolean }[];
   /** Alle Abfahrten eines Gleises (zum Prüfen). */
   all(track: number): readonly Departure[];
+  /** Setzt einen Zug außer der Reihe auf ein Gleis (etwa nach dem Wenden am Kartenrand), einsortiert nach `spawn`. */
+  insert(track: number, spawn: number, line: number): Departure;
+  /** Nimmt eine Abfahrt aus dem Fahrplan. */
+  remove(id: number): void;
 }
 
 export function createTimetable(options: TimetableOptions): Timetable {
@@ -289,6 +294,20 @@ export function createTimetable(options: TimetableOptions): Timetable {
     },
     all(track) {
       return lists[track];
+    },
+    insert(track, spawn, line) {
+      const departure: Departure = { id: nextId++, track, line, spawn };
+      const list = lists[track];
+      let at = list.length;
+      while (at > 0 && list[at - 1].spawn > spawn) at--;
+      list.splice(at, 0, departure);
+      return departure;
+    },
+    remove(id) {
+      for (const list of lists) {
+        const at = list.findIndex((d) => d.id === id);
+        if (at >= 0) list.splice(at, 1);
+      }
     },
   };
   return timetable;

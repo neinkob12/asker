@@ -6,7 +6,6 @@
 import { Group, type Object3D, type Scene } from 'three';
 import type { DynamicColliders } from '../engine/colliders';
 import type { MoodId } from '../world/atmosphere';
-import { SegmentGrid } from '../world/geo';
 import type { Kiez } from '../world/kiez';
 import { createBusSim } from './busPlan';
 import { createBusView } from './busView';
@@ -15,6 +14,7 @@ import { type CrowdMix, createCrowd, startFlee } from './crowd';
 import {
   BODY_RADIUS,
   createFights,
+  type FightProbe,
   type PlayerHit,
   type PlayerRef,
   type PunchOptions,
@@ -22,19 +22,19 @@ import {
   type StrikeSpec,
 } from './fights';
 import { createFlocks } from './flock';
-import { segmentDistance, segmentsCross } from './geom';
 import { GlowPoints } from './glow';
 import { buildLanes } from './lanes';
 import { PAINTS } from './models';
-import { buildWalkGraph, type WalkEnv } from './paths';
 import { createPigeonsView } from './pigeonsView';
 import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
 import { createScenes, type ScenePlace } from './scenes';
+import { createCrossingSignals } from './signals';
 import { createSignBoard } from './signs';
 import { createTraffic, TRAFFIC_STEP, type TrafficMix, VEHICLE_SPECS } from './traffic';
 import { createTrafficView } from './trafficView';
-import { createTramView } from './tramView';
+import { createTramView, type TramView } from './tramView';
 import type { Footprint } from './transit';
+import { createWalkSetup } from './walkEnv';
 import { createWalkersView } from './walkersView';
 
 export interface LifeOptions {
@@ -120,6 +120,8 @@ export interface Life {
   advance(seconds: number, camera: Object3D): void;
   /** Aktuelle Rechtecke von Bahn und Bus (für Stöße mit dem Spieler). */
   footprints(): Footprint[];
+  /** Die Stadtbahn (für das Mitfahren, life/tramRide.ts). */
+  readonly tram: TramView;
   /** Fahrzeuge im Verkehr (Autos, Räder und Roller), die stehen oder fahren, im Umkreis um einen Punkt. */
   trafficCars(x: number, y: number, radius: number): TrafficCar[];
   /**
@@ -144,6 +146,8 @@ export interface Life {
   setBlocking(on: boolean): void;
   /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
   takePlayerHits(): PlayerHit[];
+  /** Messpunkte der Figuren im Kampf (Proben und Tests). */
+  inspectFights(): FightProbe[];
   /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind, wie viele reglos liegen, wie viele den Spieler angreifen. */
   readonly reacting: number;
   readonly lying: number;
@@ -180,46 +184,24 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
   scene.add(group);
 
   // ------------------------------------------------------------------------------------- Umgebung der Fußgänger
-  const rails = new SegmentGrid(12);
-  data.roads.forEach((road, i) => {
-    if (road.class === 'rail') rails.addLine(road.line, i);
-  });
-  const keepClear = [...(options.keepClear ?? []), ...(places.obstacles ?? [])];
-  const onBlock = (x: number, y: number) => kiez.groundAt(x, y) > 0.05;
-  const standable = (x: number, y: number, clearance = 0.55): boolean => {
-    if (Math.abs(x) > data.half - 2 || Math.abs(y) > data.half - 2) return false;
-    if (!onBlock(x, y)) return false;
-    if (kiez.buildings.index.find(x, y) >= 0) return false;
-    if (rails.nearest(x, y, 2.6)) return false;
-    if (kiez.collision.nearest(x, y, clearance)) return false;
-    for (const c of keepClear) if (Math.hypot(x - c.x, y - c.y) < c.r) return false;
-    return true;
-  };
-  const crossesWall = (ax: number, ay: number, bx: number, by: number): boolean => {
-    const mx = (ax + bx) / 2;
-    const my = (ay + by) / 2;
-    const reach = Math.hypot(bx - ax, by - ay) / 2 + 0.2;
-    let hit = false;
-    const test = (s: { ax: number; ay: number; bx: number; by: number }) => {
-      if (!hit && segmentsCross(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by)) hit = true;
-    };
-    kiez.collision.near(mx, my, reach, test);
-    if (!hit) rails.near(mx, my, reach, test);
-    // Runde Hindernisse (Brunnen): Der Weg darf nicht durch sie führen.
-    for (const o of places.obstacles ?? []) {
-      if (!hit && segmentDistance(o.x, o.y, ax, ay, bx, by).d < o.r) hit = true;
-    }
-    return hit;
-  };
-  const env: WalkEnv = {
-    standable: (x, y) => standable(x, y),
-    open: (ax, ay, bx, by) => !crossesWall(ax, ay, bx, by),
-  };
-  const graph = buildWalkGraph(data.roads, env, { plazas: places.plazas, half: data.half });
+  const keepClear = options.keepClear ?? [];
+  const walk = createWalkSetup(kiez, places, keepClear);
+  const { env, graph, onBlock, standable } = walk;
 
   // ------------------------------------------------------------------------------------------- Simulationen
-  const crowd = createCrowd(graph, env, key, { onRoad: (x, y) => !onBlock(x, y), hotspots: places.plazas });
   const lanes = buildLanes(data.roads, { half: data.half, lights: places.lights });
+  const crowd = createCrowd(graph, env, key, {
+    onRoad: (x, y) => !onBlock(x, y),
+    hotspots: places.plazas,
+    signal: createCrossingSignals(lanes.lights),
+    doors: kiez.buildings.doors,
+    fronts: kiez.buildings.shops.map((f) => ({
+      x: (f.ax + f.bx) / 2,
+      y: (f.ay + f.by) / 2,
+      nx: f.nx,
+      ny: f.ny,
+    })),
+  });
   const traffic = createTraffic(lanes, key);
   /** Nächste freie Stelle (Spirale) um einen Punkt, mit Abstand zu Hindernissen. */
   const freeSpot = (x: number, y: number, clearance: number): { x: number; y: number } | null => {
@@ -359,7 +341,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       filled = true;
     }
     fights.update(dt, playerRef);
-    crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
+    crowd.step(dt, {
+      player,
+      mix,
+      obstacles: scenes.obstacles(),
+      yaw: Math.atan2(Math.cos(playerRef.yaw), -Math.sin(playerRef.yaw)),
+      time,
+      vehicles: traffic.vehicles,
+      rain,
+    });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     if (playerCar) {
       // Das Auto des Spielers: drei Punkte entlang seiner Länge (ein Punkt wäre für die anderen Fahrzeuge zu schmal).
@@ -458,7 +448,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     glows.begin();
     walkersView.update(dt, crowd.walkers, camera, glows);
     trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
-    tram.update(dt, time, player, camera);
+    tram.update(dt, time, player, camera, glows);
     busView.update(camera, trafficAcc / TRAFFIC_STEP);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
@@ -582,6 +572,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     footprints() {
       return [...tram.footprints(), ...buses.footprints()];
     },
+    tram,
     setFrozen(value) {
       frozen = value;
     },
@@ -599,6 +590,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     },
     takePlayerHits() {
       return fights.takePlayerHits();
+    },
+    inspectFights() {
+      return fights.inspect();
     },
     get lying() {
       return fights.lying;

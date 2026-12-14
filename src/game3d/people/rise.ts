@@ -71,6 +71,23 @@ const CROUCH: Keys = {
   footR: [-0.15, 0, 0],
 };
 
+/** Vierfüßler: auf Bauch und Händen, wenn die Figur auf dem Gesicht lag; aus dieser Haltung kommt das Knien. */
+const ALL_FOURS: Keys = {
+  hips: [1.3, 0, 0],
+  spine: [-0.15, 0, 0],
+  head: [-0.7, 0, 0],
+  armL: [-1.3, 0, 0.15],
+  elbowL: [-0.2, 0, 0],
+  armR: [-1.3, 0, -0.15],
+  elbowR: [-0.2, 0, 0],
+  legL: [-1.2, 0, 0.06],
+  legR: [-1.2, 0, -0.06],
+  kneeL: [1.35, 0, 0],
+  kneeR: [1.35, 0, 0],
+  footL: [1.0, 0, 0],
+  footR: [1.0, 0, 0],
+};
+
 const BONES: readonly BoneId[] = [
   'hips',
   'spine',
@@ -113,6 +130,14 @@ const ease = (x: number): number => {
 /** Wo der Körper beim Aufstehen steht (Anteil 0 bis 1 der Gesamtzeit). */
 export const RISE_AT = { prop: 0.36, kneel: 0.62, crouch: 0.8, stand: 1 } as const;
 
+/** Liegt die Figur auf dem Gesicht (der Bauch zeigt nach unten)? Dann geht es über den Vierfüßler statt über das Aufstützen. */
+export function isFaceDown(pose: BodyPose): boolean {
+  const q = pose.q.hips;
+  // Wohin zeigt die Vorderseite (z) der Hüfte?
+  const y = 2 * (q[1] * q[2] - q[0] * q[3]);
+  return y < -0.45;
+}
+
 export interface RiseFrame {
   pose: BodyPose;
   /** Gewicht gegen die eigene Bewegung (1 am Boden, 0 am Ende, dann übernimmt der Gang). */
@@ -134,12 +159,20 @@ export function risePose(from: BodyPose, t: number, mirror: 1 | -1, dims: BodyDi
   const kneel = keysToPose(KNEEL, mirror);
   const crouch = keysToPose(CROUCH, mirror);
   const stand = keysToPose({}, mirror);
+  const down = isFaceDown(from);
   let q: Record<BoneId, Quat>;
-  if (t < RISE_AT.prop) q = blend(from.q, prop, ease(t / RISE_AT.prop));
+  if (down) {
+    // Gesicht nach unten: Vierfüßler, Knien, Hocke, Stehen.
+    const four = keysToPose(ALL_FOURS, mirror);
+    if (t < RISE_AT.prop) q = blend(from.q, four, ease(t / RISE_AT.prop));
+    else if (t < RISE_AT.kneel) q = blend(four, kneel, ease((t - RISE_AT.prop) / (RISE_AT.kneel - RISE_AT.prop)));
+    else if (t < RISE_AT.crouch) q = blend(kneel, crouch, ease((t - RISE_AT.kneel) / (RISE_AT.crouch - RISE_AT.kneel)));
+    else q = blend(crouch, stand, ease((t - RISE_AT.crouch) / (RISE_AT.stand - RISE_AT.crouch)));
+  } else if (t < RISE_AT.prop) q = blend(from.q, prop, ease(t / RISE_AT.prop));
   else if (t < RISE_AT.kneel) q = blend(prop, kneel, ease((t - RISE_AT.prop) / (RISE_AT.kneel - RISE_AT.prop)));
   else if (t < RISE_AT.crouch) q = blend(kneel, crouch, ease((t - RISE_AT.kneel) / (RISE_AT.crouch - RISE_AT.kneel)));
   else q = blend(crouch, stand, ease((t - RISE_AT.crouch) / (RISE_AT.stand - RISE_AT.crouch)));
-  // Die Hüfte rückt zum Ursprung (beim Sitzen und Knien schiebt sich der Körper zurück an seinen Platz).
+  // Die Hüfte bleibt, wo die Figur liegt (der Aufrufer hat die Wurzel dorthin gesetzt): nichts rutscht über den Boden.
   const slide = ease(t / 0.8);
   const x = from.hips[0] * (1 - slide);
   const z = from.hips[2] * (1 - slide);

@@ -3,6 +3,7 @@
 // Gleisen oder zu nah an einem Hindernis liegt, fällt weg; Verbindungen durch eine Wand auch. Reine Logik ohne three.js:
 // Was „begehbar“ ist, sagt die Umgebung (WalkEnv), damit Tests mit einfachen Flächen auskommen.
 
+import type { Crossing } from '../world/ground';
 import type { KiezRoad } from '../world/types';
 import { offsetLine, PointGrid, Polyline } from './geom';
 
@@ -11,6 +12,8 @@ export interface WalkEnv {
   standable(x: number, y: number): boolean;
   /** Ist die Strecke frei, ohne Wand dazwischen? */
   open(ax: number, ay: number, bx: number, by: number): boolean;
+  /** Liegt hier etwas Festes (Haus, Wand, Möbel, Baum, Brunnen) im Umkreis r? Ohne Angabe: nein. */
+  solid?(x: number, y: number, r: number): boolean;
 }
 
 export interface WalkGraph {
@@ -22,6 +25,23 @@ export interface WalkGraph {
   /** Größe je Teil. */
   componentSize: number[];
   grid: PointGrid;
+  /** Die Übergänge im Netz (nur, wenn sie aus der Welt kamen): zwischen zwei Knoten, die Strecke quert die Fahrbahn. */
+  crossings: WalkCrossing[];
+}
+
+/** Ein Übergang als Kante des Wegnetzes. */
+export interface WalkCrossing {
+  /** Knoten auf den beiden Gehwegen. */
+  a: number;
+  b: number;
+  /** Mitte, Richtung der Fahrbahn (Einheitsvektor), Länge zwischen den Knoten. */
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  length: number;
+  /** Mit Ampel (Furt) oder ohne (Zebrastreifen). */
+  signalled: boolean;
 }
 
 export interface WalkGraphOptions {
@@ -33,6 +53,11 @@ export interface WalkGraphOptions {
   plazas?: readonly { x: number; y: number; r: number }[];
   /** Halbe Kantenlänge des Ausschnitts: Punkte am Rand fallen weg. */
   half?: number;
+  /**
+   * Die Übergänge der Welt (Zebrastreifen und Furten, nur wenige: die Daten kennen nicht alle). Dazu entstehen immer
+   * Überwege an den Enden der Straßen (an Kreuzungen quert man auch ohne Streifen).
+   */
+  crossings?: readonly Crossing[];
 }
 
 /** Fahrbahnen mit Gehweg auf beiden Seiten. */
@@ -52,6 +77,17 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
   const links: number[][] = [];
   const grid = new PointGrid(6);
 
+  /** Strecke frei und überall Gehweg (auch zwischen den Punkten: dünne Pfosten liegen oft genau dazwischen). */
+  const edgeOk = (ax: number, ay: number, bx: number, by: number): boolean => {
+    if (!env.open(ax, ay, bx, by)) return false;
+    const len = Math.hypot(bx - ax, by - ay);
+    const samples = Math.floor(len / 0.8);
+    for (let k = 1; k <= samples; k++) {
+      const t = k / (samples + 1);
+      if (!env.standable(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+    }
+    return true;
+  };
   const link = (a: number, b: number) => {
     if (a === b || links[a].includes(b)) return;
     links[a].push(b);
@@ -86,7 +122,7 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
     for (let i = 0; i <= count; i++) {
       const p = poly.at((i / count) * poly.length);
       const index = node(p.x, p.y);
-      if (index >= 0 && prev >= 0 && env.open(x[prev], y[prev], x[index], y[index])) link(prev, index);
+      if (index >= 0 && prev >= 0 && edgeOk(x[prev], y[prev], x[index], y[index])) link(prev, index);
       prev = index;
     }
   };
@@ -112,10 +148,9 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
   for (let i = 0; i < x.length; i++) {
     grid.near(x[i], y[i], LINK, (j) => {
       if (j <= i || Math.hypot(x[j] - x[i], y[j] - y[i]) > LINK) return;
-      if (env.open(x[i], y[i], x[j], y[j])) link(i, j);
+      if (edgeOk(x[i], y[i], x[j], y[j])) link(i, j);
     });
   }
-  // Überwege: kurz hinter dem Anfang und vor dem Ende jeder Straße mit Gehwegen, auf langen Straßen auch dazwischen.
   const nearestNode = (px: number, py: number, radius: number): number => {
     let found = -1;
     let best = radius;
@@ -128,6 +163,49 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
     });
     return found;
   };
+  const crossingEdges: WalkCrossing[] = [];
+  const crossingKeys = new Set<number>();
+  const addCrossing = (a: number, b: number, tx: number, ty: number, signalled: boolean) => {
+    const key = Math.min(a, b) * 100000 + Math.max(a, b);
+    if (crossingKeys.has(key)) return;
+    crossingKeys.add(key);
+    link(a, b);
+    crossingEdges.push({
+      a,
+      b,
+      x: (x[a] + x[b]) / 2,
+      y: (y[a] + y[b]) / 2,
+      tx,
+      ty,
+      length: Math.hypot(x[a] - x[b], y[a] - y[b]),
+      signalled,
+    });
+  };
+  // Überwege: die Übergänge der Welt (Knoten kurz hinter dem Bordstein, Anschluss an die Gehwege daneben) ...
+  for (const c of options.crossings ?? []) {
+    const ends: number[] = [];
+    for (const [from, to] of [
+      [c.a, c.b],
+      [c.b, c.a],
+    ] as const) {
+      const len = Math.hypot(from.x - to.x, from.y - to.y) || 1;
+      const ux = (from.x - to.x) / len;
+      const uy = (from.y - to.y) / len;
+      let found = -1;
+      for (const inward of [0.9, 1.4, 2.0]) {
+        found = node(from.x + ux * inward, from.y + uy * inward);
+        if (found >= 0) break;
+      }
+      if (found < 0) break;
+      // Anschluss an die Gehwege: die nächsten Knoten (links und rechts) in der Nähe.
+      grid.near(x[found], y[found], 5.5, (j) => {
+        if (j !== found && env.open(x[found], y[found], x[j], y[j])) link(found, j);
+      });
+      ends.push(found);
+    }
+    if (ends.length === 2 && ends[0] !== ends[1]) addCrossing(ends[0], ends[1], c.tx, c.ty, c.signalled);
+  }
+  // ... und kurz hinter dem Anfang und vor dem Ende jeder Straße mit Gehwegen, auf langen Straßen auch dazwischen.
   for (const road of roads) {
     if (!SIDEWALK_CLASSES.has(road.class)) continue;
     const poly = new Polyline(road.line);
@@ -142,7 +220,12 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
       const b = nearestNode(p.x - p.dy * offset, p.y + p.dx * offset, 2.6);
       if (a < 0 || b < 0) continue;
       if (Math.hypot(x[a] - x[b], y[a] - y[b]) > road.width + margin * 2 + 3) continue;
-      if (env.open(x[a], y[a], x[b], y[b])) link(a, b);
+      if (env.open(x[a], y[a], x[b], y[b])) {
+        const tx = -(y[b] - y[a]);
+        const ty = x[b] - x[a];
+        const len = Math.hypot(tx, ty) || 1;
+        addCrossing(a, b, tx / len, ty / len, false);
+      }
     }
   }
 
@@ -167,7 +250,7 @@ export function buildWalkGraph(roads: readonly KiezRoad[], env: WalkEnv, options
     }
     componentSize.push(size);
   }
-  return { x, y, links, component, componentSize, grid };
+  return { x, y, links, component, componentSize, grid, crossings: crossingEdges };
 }
 
 /** Nächster Knoten zu einem Punkt (innerhalb von radius), sonst -1. */
@@ -244,7 +327,7 @@ export function smoothWalkPath(graph: WalkGraph, nodes: readonly number[], env: 
 function shortcutOk(ax: number, ay: number, bx: number, by: number, env: WalkEnv): boolean {
   const len = Math.hypot(bx - ax, by - ay);
   if (!env.open(ax, ay, bx, by)) return false;
-  const samples = Math.ceil(len / 1.5);
+  const samples = Math.ceil(len / 1.0);
   for (let k = 1; k < samples; k++) {
     const t = k / samples;
     if (!env.standable(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;

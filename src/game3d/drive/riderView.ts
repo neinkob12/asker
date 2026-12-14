@@ -1,10 +1,12 @@
 // Der Spieler als Figur auf Rad oder E-Roller (Verfolgerkamera): eine Figur aus dem Code, gebaut beim ersten Aufsteigen.
-// Haltung und Lage wie bei den Fahrern im Verkehr (`life/trafficView.ts`): Sie sitzt etwas hinter der Mitte, beugt sich
-// auf dem Rad nach vorn, lehnt sich mit dem Fahrzeug in die Kurve und tritt beim Fahren (Gehtempo der Figur).
+// Die Haltung rechnet `people/ridePose.ts` aus den Kontaktpunkten des Fahrzeugs (Becken auf dem Sattel, Hände an den
+// Griffen, Füße auf Pedalen oder Brett); `people/rideAnimator.ts` bewegt sie (Kurbel, Abstoßen, Lehnen, Fuß am Boden im
+// Stand, Auf- und Absteigen).
 
 import type { Scene } from 'three';
 import { type Look, lookFor } from '../../core';
 import { createFigure } from '../people/figure';
+import { createRideAnimator, placeRider, type RideAnimator, type RideKind } from '../people/rideAnimator';
 import type { Figure } from '../people/types';
 
 /** Der Fahrer, wie er im Bild steht. */
@@ -16,15 +18,28 @@ export interface RiderPlacement {
   /** Rollen des Fahrzeugs (nach außen positiv, wie bei `carView`) und Nicken. */
   roll: number;
   pitch: number;
-  /** Tempo (m/s). */
+  /** Tempo vorwärts (m/s, rückwärts negativ). */
   speed: number;
+  /** Lenkwinkel (links positiv), Drehwinkel des Hinterrades, Gas und Bremse (0 bis 1). */
+  steer?: number;
+  spin?: number;
+  throttle?: number;
+  brake?: number;
 }
 
 export interface RiderView {
-  show(kind: 'bike' | 'escooter'): void;
-  hide(): void;
+  /** Steigt auf (mit kurzer Bewegung; `instant` ohne). */
+  show(kind: RideKind, instant?: boolean): void;
+  /** Steigt ab (kurze Bewegung, danach unsichtbar) oder verschwindet sofort. */
+  hide(instant?: boolean): void;
   place(p: RiderPlacement, dt: number): void;
+  /** Ein Bild ohne Fahrzeug: lässt das Absteigen auslaufen. */
+  tick(dt: number): void;
   setNight(night: number): void;
+  /** Neigung des Rades im Stand (Bogenmaß, rechts positiv); das Fahrzeug neigt sich damit zum Standbein. */
+  readonly standLean: number;
+  /** Winkel der rechten Kurbel (Bogenmaß). */
+  readonly crank: number;
   readonly visible: boolean;
   dispose(): void;
 }
@@ -40,42 +55,88 @@ const PLAYER_LOOK: Partial<Look> = {
 
 export function createRiderView(scene: Scene): RiderView {
   let figure: Figure | null = null;
-  let kind: 'bike' | 'escooter' = 'bike';
+  const animators = new Map<RideKind, RideAnimator>();
+  let kind: RideKind = 'bike';
   let shown = false;
+  let leaving = false;
   let night = 0;
+  let last: RiderPlacement | null = null;
+  const animator = (): RideAnimator => {
+    let a = animators.get(kind);
+    if (!a) {
+      a = createRideAnimator(ensure(), kind, { mounted: false });
+      animators.set(kind, a);
+    }
+    return a;
+  };
   const ensure = (): Figure => {
     if (figure) return figure;
     figure = createFigure(lookFor('drive:rider', '', PLAYER_LOOK), 'drive:rider', { accessory: 'backpack' });
-    figure.object.rotation.order = 'YXZ';
     figure.object.visible = false;
     figure.setNightLift(night);
     scene.add(figure.object);
     return figure;
   };
+  const finishLeaving = (): void => {
+    leaving = false;
+    shown = false;
+    if (figure) figure.object.visible = false;
+    for (const a of animators.values()) a.release();
+  };
+  const step = (p: RiderPlacement, dt: number): void => {
+    const f = ensure();
+    const a = animator();
+    a.update({
+      dt,
+      speed: p.speed,
+      roll: p.roll,
+      steer: p.steer ?? 0,
+      spin: p.spin,
+      throttle: p.throttle,
+      brake: p.brake,
+      lift: p.lift,
+    });
+    placeRider(f.object, { x: p.x, y: p.lift, z: -p.y }, p.heading, p.roll, p.pitch, a.offset);
+    f.update(dt, 0);
+    if (leaving && a.mounted <= 0) finishLeaving();
+  };
   return {
-    show(next) {
+    show(next, instant = false) {
       kind = next;
       shown = true;
-      ensure().object.visible = true;
+      leaving = false;
+      const f = ensure();
+      f.object.visible = true;
+      animator().mount(true, instant);
     },
-    hide() {
-      shown = false;
-      if (figure) figure.object.visible = false;
+    hide(instant = false) {
+      if (!shown) return;
+      if (instant || !figure || !last) {
+        finishLeaving();
+        return;
+      }
+      leaving = true;
+      animator().mount(false);
     },
     place(p, dt) {
       if (!shown) return;
-      const f = ensure();
-      const bike = kind === 'bike';
-      const hx = Math.cos(p.heading);
-      const hy = Math.sin(p.heading);
-      const back = bike ? -0.12 : -0.05;
-      f.object.position.set(p.x + hx * back, p.lift + (bike ? 0.3 : 0.17), -(p.y + hy * back));
-      f.object.rotation.set((bike ? 0.28 : 0.06) + p.pitch, Math.atan2(hx, -hy), -p.roll);
-      f.update(dt, bike && p.speed > 0.5 ? 0.95 : 0);
+      last = { ...p };
+      step(p, dt);
+    },
+    tick(dt) {
+      if (!shown || !leaving || !last) return;
+      // Das Fahrzeug steht; der Fahrer steigt noch ab.
+      step({ ...last, speed: 0, throttle: 0, brake: 0 }, dt);
     },
     setNight(value) {
       night = value;
       figure?.setNightLift(value);
+    },
+    get standLean() {
+      return shown && !leaving ? (animators.get(kind)?.standLean ?? 0) : 0;
+    },
+    get crank() {
+      return animators.get(kind)?.crank ?? 0;
     },
     get visible() {
       return shown;
@@ -85,6 +146,7 @@ export function createRiderView(scene: Scene): RiderView {
       scene.remove(figure.object);
       figure.dispose();
       figure = null;
+      animators.clear();
     },
   };
 }

@@ -2,12 +2,15 @@
 // (Einbahnstraßen auf der rechten Hälfte). Wo Straßen sich treffen, verbinden kurze Bögen das Ende einer Spur mit dem
 // Anfang der nächsten. An einigen Kreuzungen stehen Ampeln mit zwei Gruppen (längs und quer). Reine Logik ohne three.js.
 
+import { BUS_ROAD_NAMES } from '../world/data/transitStops';
+import { bikeSide, DRIVE_ROAD_CLASSES, isBusRoad, type LaneSpace, roadSpace } from '../world/roadSpace';
 import type { KiezRoad } from '../world/types';
-import { cutLine, filletLine, LanePath, smoothBend } from './curves';
-import { offsetLine } from './geom';
+import { bendWithRoom, createRoadway } from './clearance';
+import { cutLine, filletLine, LanePath } from './curves';
+import { offsetLine, reverseLine } from './geom';
 
 /** Straßen, auf denen Autos fahren. */
-export const DRIVE_CLASSES: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'residential']);
+export const DRIVE_CLASSES: ReadonlySet<string> = DRIVE_ROAD_CLASSES;
 /** Wunschtempo je Straßenart in m/s (Stadt: 50 auf dem Ring, 30 in den Wohnstraßen). */
 export const CRUISE: Readonly<Record<string, number>> = {
   primary: 12.5,
@@ -27,8 +30,14 @@ export interface Lane {
   next: number[];
   /** Wunschtempo (m/s). */
   speed: number;
-  /** Breite der Fahrbahn: wie weit Radfahrer nach rechts rücken können. */
+  /** Breite der Fahrbahn (Bordstein zu Bordstein). */
   width: number;
+  /** Breite des freien Streifens dieser Spur (ohne Parkstreifen, bei zwei Richtungen die halbe freie Fahrbahn). */
+  strip: number;
+  /** So weit rücken Räder und Roller in ihrer Spur nach rechts (Rand des freien Streifens, Abstand zu Türen). */
+  bikeSide: number;
+  /** So weit (Meter) darf ein Auto zum Ausweichen nach links rücken, ohne Bordstein oder Parker zu treffen. */
+  evade: number;
   /** Ampel am Ende der Spur. */
   light: { index: number; group: 0 | 1 } | null;
   /** Führt aus dem Ausschnitt hinaus. */
@@ -110,7 +119,7 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
     const a = nodeAt(road.line[0], road.line[1], index);
     const b = nodeAt(road.line[n - 2], road.line[n - 1], index);
     const speed = CRUISE[road.class] ?? 8;
-    const add = (line: number[], from: number, to: number) => {
+    const add = (line: number[], from: number, to: number, space: LaneSpace) => {
       const lane: Lane = {
         id: lanes.length,
         poly: new LanePath(filletLine(line, CORNER_RADIUS)),
@@ -120,6 +129,9 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
         next: [],
         speed,
         width: road.width,
+        strip: space.strip,
+        bikeSide: bikeSide(space),
+        evade: space.evade,
         light: null,
         exit: false,
         entry: false,
@@ -128,15 +140,13 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
       lanes.push(lane);
       roadLanes.push(lane.id);
     };
-    // Rechts von der Mittellinie fahren; Einbahnstraßen nutzen die rechte Hälfte, schmale die Mitte.
-    if (road.oneway) {
-      add(offsetLine(road.line, road.width >= 6 ? road.width / 4 : 0), a, b);
-    } else {
-      const offset = road.width / 4;
-      add(offsetLine(road.line, offset), a, b);
-      const back: number[] = [];
-      for (let i = n - 2; i >= 0; i -= 2) back.push(road.line[i], road.line[i + 1]);
-      add(offsetLine(back, offset), b, a);
+    // Die Spuren liegen mittig in der freien Fahrbahn (siehe world/roadSpace.ts): Einbahnstraße in der Mitte der freien
+    // Breite, zwei Richtungen je in der Mitte ihrer Hälfte (rechts der Mitte); der Parkstreifen bleibt frei.
+    const space = roadSpace(road, isBusRoad(road, BUS_ROAD_NAMES));
+    add(offsetLine(road.line, space.forward.center), a, b, space.forward);
+    if (space.backward) {
+      // Die Gegenspur läuft gegen die Linie: Ihr Rechts ist das Links der Linie.
+      add(offsetLine(reverseLine(road.line), -space.backward.center), b, a, space.backward);
     }
   });
 
@@ -207,6 +217,7 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
     lane.hold = Math.max(MIN_HOLD, lane.hold - cutEnd[i]);
   }
 
+  const roadway = createRoadway(roads);
   // Bögen über die Kreuzungen: vom Ende jeder Spur zum Anfang der Spuren, die dort beginnen (ohne Wenden).
   for (let i = 0; i < roadCount; i++) {
     const lane = lanes[i];
@@ -220,7 +231,8 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
     for (const j of targets[i]) {
       const target = lanes[j];
       const start = target.poly.at(0);
-      const curve = smoothBend(ex, ey, end.dx, end.dy, start.x, start.y, start.dx, start.dy);
+      // Der Bogen holt aus, bis die Karosserie auf der Fahrbahn bleibt (kein Schneiden der Ecken über den Bordstein).
+      const curve = bendWithRoom(ex, ey, end.dx, end.dy, start.x, start.y, start.dx, start.dy, roadway);
       const junction: Lane = {
         id: lanes.length,
         poly: new LanePath(curve),
@@ -230,6 +242,9 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
         next: [j],
         speed: Math.min(lane.speed, target.speed),
         width: Math.min(lane.width, target.width),
+        strip: Math.min(lane.strip, target.strip),
+        bikeSide: 0,
+        evade: 0,
         light: null,
         exit: false,
         entry:
@@ -253,6 +268,9 @@ export function buildLanes(roads: readonly KiezRoad[], options: LaneOptions): La
   }
   return { lanes, roadLanes, lights };
 }
+
+/** So viel Luft (Meter, beide Seiten zusammen) braucht ein Fahrzeug im Streifen seiner Spur; schmalere Gassen meidet es. */
+export const NARROW_SPARE = 1.1;
 
 /** So weit vor dem Ende einer Spur liegt die Haltelinie (Meter), bevor die Spuren gekürzt werden. */
 export const STOP_BACK = 2;

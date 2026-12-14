@@ -27,6 +27,11 @@ export interface SuspensionSpec {
   pitchMax: number;
   /** Folgt das Rollen dem Boden (Autos) oder nur der Querkraft (Zweiräder lehnen sich selbst)? */
   terrainRoll: boolean;
+  /**
+   * Starr: Höhe und Nicken folgen dem Boden unter den Rädern ohne Feder (Zweiräder: beide Räder stehen immer auf dem Boden,
+   * kein Einsinken und kein Schweben beim Bordstein).
+   */
+  rigid?: boolean;
 }
 
 /** Die Höhen des Bodens unter den Rädern: vorn links/rechts, hinten links/rechts (Meter). */
@@ -82,6 +87,14 @@ export function stepBody(
   const terrainPitch = Math.atan2(front - rear, Math.max(0.5, wheelbase));
   const rollGoal = terrainRoll + clamp(lateral * spec.rollPerLateral, -spec.rollMax, spec.rollMax);
   const pitchGoal = terrainPitch + clamp(accel * spec.pitchPerAccel, -spec.pitchMax, spec.pitchMax);
+  if (spec.rigid) {
+    body.z = mean;
+    body.zv = 0;
+    body.pitch = terrainPitch;
+    body.pitchV = 0;
+    [body.roll, body.rollV] = spring(body.roll, body.rollV, rollGoal, spec.roll.w, spec.roll.zeta, dt);
+    return;
+  }
   [body.z, body.zv] = spring(body.z, body.zv, mean, spec.heave.w, spec.heave.zeta, dt);
   [body.roll, body.rollV] = spring(body.roll, body.rollV, rollGoal, spec.roll.w, spec.roll.zeta, dt);
   [body.pitch, body.pitchV] = spring(body.pitch, body.pitchV, pitchGoal, spec.pitch.w, spec.pitch.zeta, dt);
