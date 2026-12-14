@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KIEZ_CHLODWIGPLATZ as K } from '../world/data/chlodwigplatz';
-import { buildRoute, createBusSim, findLane, routeAt } from './busPlan';
+import { BUS_ROAD_NAMES } from '../world/data/transitStops';
+import { isBusRoad, parkingOf } from '../world/roadSpace';
+import { BUS_WIDTH, buildRoute, createBusSim, findLane, routeAt } from './busPlan';
 import { buildLanes } from './lanes';
 import { CHLODWIGPLATZ_LIFE } from './places';
 import { createTraffic, TRAFFIC_STEP } from './traffic';
@@ -27,6 +29,29 @@ describe('Buslinien', () => {
         routeAt(net, route, route.starts[i] - 0.01, p);
         routeAt(net, route, route.starts[i] + 0.01, q);
         expect(Math.hypot(p.x - q.x, p.y - q.y), `${line.id} ${i}`).toBeLessThan(1.5);
+      }
+    }
+  });
+
+  it('fahren nur über Straßen, auf denen kein Parkstreifen zu schmal für sie ist', () => {
+    // Wo ein Bus fährt, parkt höchstens eine Seite (Namen in BUS_ROAD_NAMES), und die freie Fahrbahn jeder Spur ist
+    // breiter als der Bus mit Luft.
+    for (const line of BUS_LINES) {
+      const route = buildRoute(net, line, K.half);
+      if (!route) continue;
+      for (const id of route.lanes) {
+        const lane = net.lanes[id];
+        if (lane.road < 0) continue;
+        const road = K.roads[lane.road];
+        const park = parkingOf(road, isBusRoad(road, BUS_ROAD_NAMES));
+        if (park.right || park.left) {
+          expect(
+            isBusRoad(road, BUS_ROAD_NAMES),
+            `${line.id}: ${road.name} hat Parkstreifen, ist aber nicht als Busstraße eingetragen`,
+          ).toBe(true);
+          expect(park.right && park.left, `${road.name}`).toBe(false);
+        }
+        expect(lane.strip, `${line.id} ${road.name}`).toBeGreaterThan(BUS_WIDTH + 1);
       }
     }
   });

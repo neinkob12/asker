@@ -6,8 +6,10 @@
 
 import { Matrix4, Object3D, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { keyedRandom } from '../../core';
+import { BUS_ROAD_NAMES, BUS_STOP_CLEAR, BUS_STOP_POINTS } from './data/transitStops';
 import { lineLength, pointAlong, type Segment, type SegmentGrid } from './geo';
 import { boxCollider, type PropContext } from './placement';
+import { isBusRoad, PARK_CURB_GAP, parkingOf } from './roadSpace';
 import { isTwoWheelerModel, TWO_WHEELER_SIZE } from './twoWheelers';
 import type { KiezRoad } from './types';
 import {
@@ -22,8 +24,6 @@ import {
   vehicleMeshChanged,
   vehicleSize,
 } from './vehicles';
-
-const PARKING_CLASSES: ReadonlySet<string> = new Set(['secondary', 'tertiary', 'residential', 'living_street']);
 
 /** Lacke: viel Grau, Schwarz, Weiß und Silber wie in jeder deutschen Straße, dazu ein paar Farben. */
 const PAINTS = [
@@ -213,10 +213,13 @@ export function buildCars(ctx: PropContext): CarsResult {
   const cars: Parked[] = [];
   const spots: { x: number; y: number }[] = [];
   data.roads.forEach((road: KiezRoad, index) => {
-    if (!PARKING_CLASSES.has(road.class) || road.width < 5.5) return;
+    // Wo geparkt wird, bestimmt `roadSpace.ts` (damit die Spuren des Verkehrs nie in einem Parkstreifen liegen).
+    const park = parkingOf(road, isBusRoad(road, BUS_ROAD_NAMES));
+    if (!park.right && !park.left) return;
     const length = lineLength(road.line);
     const rng = keyedRandom(`cars:${data.id}:${index}`);
-    const sides = road.width >= 7.5 ? [1, -1] : [rng() < 0.5 ? 1 : -1];
+    // +1: rechts der Linie (Autos in Linienrichtung), −1: links (gegen die Linie, in Einbahnstraßen auch längs).
+    const sides = [park.right ? 1 : 0, park.left ? -1 : 0].filter((side) => side !== 0);
     for (const side of sides) {
       let s = 9 + rng() * 6;
       while (s < length - 9) {
@@ -233,26 +236,36 @@ export function buildCars(ctx: PropContext): CarsResult {
           continue;
         }
         const p = pointAlong(road.line, s + model.length / 2);
-        const off = road.width / 2 - model.width / 2 - 0.22;
-        let x = p.x - p.dy * off * side;
-        let y = p.y + p.dx * off * side;
+        const off = road.width / 2 - model.width / 2 - PARK_CURB_GAP;
+        // Rechts der Linie: Normale (dy, −dx).
+        let x = p.x + p.dy * off * side;
+        let y = p.y - p.dx * off * side;
         // Die Räder stehen auf der Fahrbahn, nicht im Bordstein: Steht ein Rad auf dem Gehweg, rückt das Auto zur Mitte.
         const heading0 = Math.atan2(p.dy, p.dx);
         for (let tries = 0; tries < 4 && wheelOnCurb(ctx, x, y, heading0, model.length, model.width); tries++) {
-          x += p.dy * 0.08 * side;
-          y -= p.dx * 0.08 * side;
+          x -= p.dy * 0.08 * side;
+          y += p.dx * 0.08 * side;
         }
         s += model.length + 0.8 + rng() * 1.3;
         if (Math.abs(x) > data.half - 4 || Math.abs(y) > data.half - 4) continue;
         if (ctx.blocks.find(x, y) >= 0 || ctx.buildings.find(x, y) >= 0) continue;
         if (ctx.doorZones.blocked(x, y, model.length / 2)) continue;
+        // Haltebucht: An Bushaltestellen bleibt der Straßenrand frei.
+        if (
+          Object.values(BUS_STOP_POINTS).some(
+            ([sx, sy]) => Math.hypot(sx - x, sy - y) < BUS_STOP_CLEAR + model.length / 2,
+          )
+        )
+          continue;
         // Nicht auf einer Kreuzung parken: keine andere Straße direkt daneben.
         const other = ctx.roadGrid.nearest(x, y, 9, index);
-        if (other && other.d < data.roads[other.segment.ref].width / 2 + 1.5) continue;
+        // (Der Wagen ragt mit seiner halben Länge zur Seite, wenn er nah an der Einmündung steht; die Bögen der Kreuzung brauchen Platz.)
+        if (other && other.d < data.roads[other.segment.ref].width / 2 + model.length / 2 + 0.8) continue;
         if (spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 4.4)) continue;
         spots.push({ x, y });
         // Rechts parkt man in Fahrtrichtung, links dagegen; nicht ganz gerade.
-        const heading = Math.atan2(p.dy, p.dx) + (side === 1 ? Math.PI : 0) + (rng() - 0.5) * 0.04;
+        const against = side === -1 && road.oneway !== true;
+        const heading = Math.atan2(p.dy, p.dx) + (against ? Math.PI : 0) + (rng() - 0.5) * 0.04;
         cars.push({
           id: cars.length,
           model: k,

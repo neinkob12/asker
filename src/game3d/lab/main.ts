@@ -13,7 +13,7 @@
 //   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; &auto=rad oder &auto=roller: auf dem nächsten Fahrrad bzw.
 //   E-Roller; im Spiel: E steigt ein, auf oder ab, W Gas (Rad: treten), S Bremse und Rückwärts, A D lenken, Leertaste
 //   Handbremse, V Kamera Verfolger, weit oder Motorhaube, Maus dreht die Kamera um das Fahrzeug; zu Fuß springt die Leertaste)
-//   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
+//   &spuren=1 (Spurlage auf den Boden zeichnen)  &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -40,6 +40,7 @@ import { buildKiez } from '../world/kiez';
 import { isRaining, weatherPlan } from '../world/weather';
 import { createFightUi } from './fightUi';
 import { GALLERY_GROUPS } from './gallery';
+import { addLaneDebug } from './laneDebug';
 import { createPanel } from './panel';
 import { createLabPeople, figureY } from './people';
 import { FIGURE_ROW, LAB_SHOPS, ROOM_CAMS, type RoomCam, roomCamera, VIEWS } from './views';
@@ -348,6 +349,8 @@ function start(): void {
           colliders,
           keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
         });
+  // &spuren=1: Spurlage, freie Fahrbahn und Parkstreifen flach auf den Boden gezeichnet (lab/laneDebug.ts).
+  if (params.get('spuren') === '1') addLaneDebug(stage.scene, kiez);
   // Autos klauen und fahren (drive/): E steigt ein und aus, die Kamera gehört dann dem Fahren.
   const driving = createDriving({
     stage,
