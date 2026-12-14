@@ -24,6 +24,8 @@ import {
   setVehiclePaint,
   type VehicleMesh,
   vehicleBodyGeometry,
+  vehicleCrank,
+  vehicleCrankGeometry,
   vehicleForkGeometry,
   vehicleGeometry,
   vehicleMeshChanged,
@@ -59,6 +61,8 @@ export interface CarPlacement {
   handbrake?: boolean;
   /** Bodenhöhe an einem Ort (Daten-Koordinaten); ohne Angabe ist der Boden flach auf null. */
   groundAt?: WheelGround;
+  /** Fahrrad: Winkel der rechten Kurbel (0 = waagerecht vorn, wächst gegen den Uhrzeigersinn von rechts gesehen). */
+  crank?: number;
 }
 
 export interface CarView {
@@ -146,6 +150,22 @@ export function createCarView(): CarView {
   beam.visible = false;
   group.add(beam);
 
+  // Kurbeln mit Pedalen um das Tretlager (nur Fahrrad).
+  const crankGeometry = vehicleCrankGeometry('bike');
+  const crankHub = vehicleCrank('bike');
+  const crankMesh = crankGeometry ? createVehicleMesh(crankGeometry, material, 1) : null;
+  if (crankMesh) {
+    crankMesh.count = 0;
+    crankMesh.castShadow = true;
+    crankMesh.frustumCulled = false;
+    crankMesh.visible = false;
+    group.add(crankMesh);
+  }
+  const crankMatrix = new Matrix4();
+  const crankTurn = new Quaternion();
+  const crankAxis = new Vector3(0, 0, 1);
+  const crankAt = new Vector3();
+
   let active: Rig | null = null;
   let night = 0;
   /** Drehwinkel der Hinterräder (stehen bei blockierender Handbremse) und letzter Drehwinkel der Fahrsimulation. */
@@ -207,10 +227,18 @@ export function createCarView(): CarView {
       setVehiclePaint(active.body, 0, paint);
       rearSpin = 0;
       lastSpin = Number.NaN;
+      if (crankMesh) {
+        crankMesh.visible = shown.model === 'bike';
+        crankMesh.count = shown.model === 'bike' ? 1 : 0;
+      }
       beam.visible = night > 0.05 && model !== 'bike' && model !== 'escooter';
     },
     hide() {
       active = null;
+      if (crankMesh) {
+        crankMesh.visible = false;
+        crankMesh.count = 0;
+      }
       each((mesh) => {
         mesh.visible = false;
         mesh.count = 0;
@@ -228,6 +256,12 @@ export function createCarView(): CarView {
       setVehicleBrake(active.body, 0, p.braking ? 1 : 0);
       vehicleMeshChanged(active.body);
       if (active.wheels) placeWheels(active, p);
+      if (crankMesh && crankHub && active.model === 'bike') {
+        crankTurn.setFromAxisAngle(crankAxis, p.crank ?? 0);
+        crankMatrix.compose(crankAt.set(crankHub.x, crankHub.y, crankHub.z), crankTurn, unit).premultiply(matrix);
+        crankMesh.setMatrixAt(0, crankMatrix);
+        vehicleMeshChanged(crankMesh);
+      }
       // Scheinwerferkegel flach auf der Straße vor dem Auto.
       euler.set(0, p.heading, 0, 'YZX');
       quaternion.setFromEuler(euler);
@@ -245,6 +279,7 @@ export function createCarView(): CarView {
     },
     dispose() {
       each((mesh) => mesh.geometry.dispose());
+      crankMesh?.geometry.dispose();
       beamGeometry.dispose();
       beamMaterial.dispose();
       (beamMaterial.map as { dispose(): void } | null)?.dispose();
