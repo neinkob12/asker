@@ -219,6 +219,22 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   `life/flowHarness.ts` und `flow.test.ts` (5 Minuten ohne Fenster: Stillstand, Überlappungen, Busstrecken, Querbeschleunigung;
   `FLOW_LOG=1` zeigt die Zahlen). Die Reifen stehen auf dem Boden, weil die Unterseite aus der Geometrie gemessen wird
   (`restOffset` in `world/vehicles.ts`), geparkte Autos rücken von der Bordsteinkante. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
+  **Spurlage** (`world/roadSpace.ts`, Regel für Parker und Spuren zugleich): Die befahrbare Breite ist die Fahrbahn (Bordstein zu
+  Bordstein, `road.width`) minus die Parkstreifen (`PARK_DEPTH` 2,22 m, Parkplätze gibt es nur, wo daneben noch Platz bleibt: zwei
+  Richtungen brauchen `LANE_STRIP_MIN` 2,6 m je Spur, eine Einbahnspur `ONEWAY_STRIP_MIN` 3,1 m; kürzer als 24 m gar nicht; Straßen
+  mit Buslinie (`BUS_ROAD_NAMES` in `world/data/transitStops.ts`) höchstens eine Seite und 24 m um jede Haltestelle keine, vor
+  Einmündungen halten Parker eine halbe Wagenlänge zusätzlich frei). Darin liegt jede Spur mittig: eine Einbahnspur in der Mitte der
+  freien Breite, bei zwei Richtungen je eine in der Mitte ihrer Hälfte; passen zwei Richtungen nicht nebeneinander, bleibt eine Spur
+  (`squeezed`). Räder und Roller rücken in ihrer Spur an den rechten Rand (`bikeSide`, mehr Abstand zu parkenden Autos wegen der
+  Türen), Autos bleiben mittig; Transporter meiden Gassen unter `NARROW_SPARE` Luft (`Lane.strip`). Ein Bus rückt vor und nach der
+  Haltestelle an den Bordstein (`BUS_PULL_IN`/`BUS_PULL_OUT`). Die Kreuzungsbögen holen aus, bis die Wagenecken auf der Fahrbahn
+  bleiben (`life/clearance.ts`: `bendWithRoom` probiert Tangentenlängen, `relaxBend` schiebt Punkte von der Ecke weg; wenige enge
+  Abbieger am Kartenrand und am Alteburger Platz streifen den Rand um bis zu 0,4 m). Prüfen: `life/laneAudit.ts` und
+  `laneAudit.test.ts` messen gegen die echten Bordsteine (`blocks`), die geparkten Autos und die Gleise und fahren fünf Minuten
+  Verkehr mit Bussen gegen die Parker (`LANE_LOG=1` gibt die Zahlen aus); `roadSpace.test.ts` die Regel. Sehen: Labor `&spuren=1`
+  (`lab/laneDebug.ts`) zeichnet die freie Fahrbahn grün, den Parkstreifen rot, die Umrisse der Parker orange, die Spurmitte weiß
+  (dunkel am Anfang, hell am Ende), die Bögen cyan und die Gleise blau auf den Boden. Der Fluss am Kreisel hängt an kurzen
+  Ringspuren: `LEAVE_CLEAR` 2 m, siehe `life/flow.test.ts`.
 - **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.

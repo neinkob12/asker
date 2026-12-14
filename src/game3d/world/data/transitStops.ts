@@ -12,3 +12,13 @@ export const BUS_STOP_POINTS = {
   /** Ubierring Richtung Platz, neben der Bahn. */
   ubier: [60.0, -61.2, -0.97, -0.23],
 } as const satisfies Record<string, StopPoint>;
+
+/**
+ * Straßen mit Buslinie, auf denen geparkt wird (Namen aus den Kiez-Daten; die Ringe und der Platz sind
+ * Hauptstraßen ohne Parkstreifen). Dort parkt höchstens eine Seite, und an den Haltestellen (`BUS_STOP_CLEAR`) niemand.
+ * `life/busPlan.test.ts` prüft, dass keine Linie über eine andere Straße mit Parkstreifen fährt.
+ */
+export const BUS_ROAD_NAMES: readonly string[] = ['Bonner Straße'];
+
+/** So weit (Meter) um eine Haltestelle bleibt der Straßenrand frei von parkenden Autos (Halt des Gelenkbusses). */
+export const BUS_STOP_CLEAR = 24;

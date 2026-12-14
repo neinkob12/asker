@@ -15,7 +15,7 @@
 
 import { keyedRandom } from '../../core';
 import { type LinePoint, segmentDistance, segmentsCross } from './geom';
-import { approachSpeed, type LaneNet, lightColor } from './lanes';
+import { approachSpeed, type LaneNet, lightColor, NARROW_SPARE } from './lanes';
 import { BUS_DWELL } from './transit';
 
 export const VEHICLE_KINDS = ['hatch', 'sedan', 'van', 'taxi', 'bike', 'escooter'] as const;
@@ -150,7 +150,7 @@ const COMFORT = 3.2;
 const BUS_ACCEL = 1.3;
 const BUS_COMFORT = 2.4;
 /** So weit muss das Heck hinter einem Bogen sein, bis er wieder frei ist (Meter). */
-const LEAVE_CLEAR = 3;
+const LEAVE_CLEAR = 2;
 /** Wege durch eine Kreuzung, die sich näher kommen, schließen sich aus (Meter). */
 const PATH_WIDTH = 2.4;
 /** Nach so vielen Sekunden Stillstand ohne Grund darf ein Fahrzeug die Reservierung übergehen. */
@@ -159,6 +159,11 @@ const STUCK_RESERVE = 7;
 const STUCK_REMOVE_FAR = 14;
 const STUCK_REMOVE = 45;
 /** Nach so vielen Sekunden vor einer Person auf der Fahrbahn weicht ein Auto aus (Meter nach links). */
+/** Bus am Bordstein: ab so viel Metern vor der Haltestelle rückt er nach rechts, bis so viele dahinter wieder zurück. */
+const BUS_PULL_IN = 30;
+const BUS_PULL_OUT = 14;
+const BUS_PULL_MAX = 2;
+const BUS_CURB_GAP = 0.4;
 const EVADE_AFTER = 4;
 const EVADE_SHIFT = 2.1;
 /** So viele Fahrzeuge hintereinander dürfen auf einen guten Grund (Ampel, Haltestelle) zurückgehen. */
@@ -282,7 +287,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       s,
       speed,
       shift: 0,
-      side: spec.edge ? Math.max(0, net.lanes[lane].width / 4 - 0.55) : 0,
+      side: spec.edge ? net.lanes[lane].bikeSide : 0,
       x: 0,
       y: 0,
       dx: 1,
@@ -362,6 +367,8 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       if (d > SPAWN_MAX || d < (near ? 8 : SPAWN_MIN)) continue;
       const kind = pickWeighted(bike ? BIKE_KINDS : CAR_KINDS);
       const spec = VEHICLE_SPECS[kind];
+      // In schmalen Gassen fahren keine Transporter.
+      if (lane.strip < spec.width + NARROW_SPARE) continue;
       if (!spotFree(point.x, point.y, spec.length / 2 + 6)) continue;
       const v = newVehicle(kind, laneId, s, lane.speed * spec.pace * 0.8);
       // Nicht vor eine Schlange oder rote Ampel setzen, die es mit dem Anfangstempo nicht mehr schafft.
@@ -402,13 +409,15 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   };
 
   /** Nächster Bogen: lieber geradeaus als abbiegen. */
-  const chooseNext = (laneId: number): number => {
+  const chooseNext = (laneId: number, width = 0): number => {
     const lane = net.lanes[laneId];
     const end = lane.poly.at(lane.poly.length);
     const options = lane.next.map((id): [number, number] => {
       const target = net.lanes[net.lanes[id].next[0] ?? id];
       const start = target.poly.at(0);
-      return [id, 0.4 + 2 * Math.max(0, end.dx * start.dx + end.dy * start.dy) ** 2];
+      // Breite Fahrzeuge meiden Gassen, in die sie nicht mit Luft passen (wenn es eine andere Wahl gibt).
+      const fits = target.strip >= width + NARROW_SPARE ? 1 : 0.02;
+      return [id, fits * (0.4 + 2 * Math.max(0, end.dx * start.dx + end.dy * start.dy) ** 2)];
     });
     return pickWeighted(options);
   };
@@ -418,7 +427,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     if (v.bus) return v.bus.route.lanes[v.bus.index + 1 + v.path.length];
     const lane = net.lanes[last];
     if (lane.next.length === 0) return undefined;
-    return lane.next.length === 1 ? lane.next[0] : chooseNext(last);
+    return lane.next.length === 1 ? lane.next[0] : chooseNext(last, v.width);
   };
 
   /** Baut die Kette der nächsten Spuren bis `reach` Meter hinter der Mitte. Gibt die Zahl der Glieder zurück. */
@@ -804,12 +813,21 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     // Vor einer Person auf der Fahrbahn: nach einer Weile links vorbei, wenn die Gegenspur frei ist.
     v.blocked = still && look.person < 5 ? v.blocked + dt : Math.max(0, v.blocked - dt);
     let shiftGoal = look.bike && look.gap < 14 ? -0.75 : 0;
-    if (v.blocked > EVADE_AFTER && !edge && oncomingFree(v)) shiftGoal = -EVADE_SHIFT;
+    if (v.blocked > EVADE_AFTER && !edge && oncomingFree(v)) shiftGoal = -Math.min(EVADE_SHIFT, lane.evade);
+    // Ein Bus rückt vor und nach der Haltestelle an den Bordstein (die Spur liegt mittig im Streifen, die Haltestelle am Rand).
+    if (run && lane.road >= 0) {
+      const front = run.route.starts[run.index] + v.s + v.length / 2;
+      const next = run.route.stops[run.stop];
+      const last = run.stop > 0 ? run.route.stops[run.stop - 1] : Number.NEGATIVE_INFINITY;
+      if (run.dwell > 0 || (next !== undefined && next - front < BUS_PULL_IN) || front - last < BUS_PULL_OUT) {
+        shiftGoal = Math.max(0, Math.min(BUS_PULL_MAX, lane.strip / 2 - v.width / 2 - BUS_CURB_GAP));
+      }
+    }
     v.shift += Math.max(-dt, Math.min(dt, shiftGoal - v.shift));
     v.s += v.speed * dt;
     // Räder halten sich auf der Straße am Rand, in Kreuzungsbögen mittig (sonst ragen sie in die Ecke auf den Bordstein).
     if (edge) {
-      const goal = lane.road >= 0 ? Math.max(0, lane.width / 4 - 0.55) : 0;
+      const goal = lane.road >= 0 ? lane.bikeSide : 0;
       v.side += Math.max(-SIDE_RATE * dt, Math.min(SIDE_RATE * dt, goal - v.side));
     }
     if (!advanceLane(v)) return false;
