@@ -10,7 +10,7 @@
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
-//   &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
+//   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
@@ -425,6 +425,32 @@ function start(): void {
   let heat = HEAT_BASE;
   let lastYaw = player.yaw;
   let lastPitch = player.pitch;
+  // &fps=1: kleine Anzeige mit Bildern pro Sekunde und dem längsten Bild der letzten Sekunde.
+  let fpsBox: HTMLDivElement | null = null;
+  if (params.get('fps') === '1') {
+    fpsBox = document.createElement('div');
+    fpsBox.style.cssText =
+      'position:fixed;right:8px;bottom:8px;z-index:9;padding:4px 8px;border-radius:4px;background:rgba(0,0,0,.6);' +
+      'color:#9f9;font:12px/1.3 monospace;pointer-events:none;white-space:pre';
+    document.body.append(fpsBox);
+  }
+  const fpsWindow: { t: number; dt: number }[] = [];
+  let fpsClock = 0;
+  /**
+   * Übersetzt alle Shader einmal jetzt, auch die der gerade versteckten Dinge (Figuren im Vorrat, Fahrzeuge, die erst
+   * später ins Bild kommen). Sonst hängt das Spiel beim ersten Auftauchen kurz, weil der Browser das Programm erst dann baut.
+   */
+  const warmShaders = () => {
+    const hidden: { visible: boolean }[] = [];
+    stage.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
+    stage.renderer.compile(stage.scene, stage.camera);
+    for (const object of hidden) object.visible = false;
+  };
   /** Ein Schritt von Spieler, Händen, Kiez und Leben (ohne Zeichnen); auch von Hand aufrufbar, für Proben. */
   const simulate = (dt: number) => {
     player.update(dt);
@@ -451,6 +477,16 @@ function start(): void {
   };
   stage.onFrame((dt) => {
     lab.frames++;
+    if (fpsBox) {
+      fpsClock += dt;
+      fpsWindow.push({ t: fpsClock, dt });
+      while (fpsWindow.length > 1 && fpsClock - fpsWindow[0].t > 1) fpsWindow.shift();
+      if (lab.frames % 6 === 0) {
+        const longest = Math.max(...fpsWindow.map((frame) => frame.dt));
+        fpsBox.textContent = `${fpsWindow.length} Bilder/s\nlängstes Bild ${(longest * 1000).toFixed(0)} ms`;
+        fpsBox.style.color = longest > 0.033 ? '#fc6' : '#9f9';
+      }
+    }
     if (state.rainMode === 'auto') {
       clock += dt;
       const raining = isRaining(weather, clock);
@@ -464,6 +500,7 @@ function start(): void {
     if (life && !lab.lifeReady && life.ready) {
       if (moment !== null) life.advance(Number(moment) || 0, stage.camera);
       lab.lifeReady = true;
+      warmShaders();
     }
     sinceStats += dt;
     if (sinceStats > 0.5) {

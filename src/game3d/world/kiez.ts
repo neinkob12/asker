@@ -149,6 +149,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
       interiors.update(dt, camera);
       atmosphere.indoor = interiors.inside;
       atmosphere.update(dt, camera);
+      buildings.build();
     },
     stats: {
       buildings: buildings.count,
