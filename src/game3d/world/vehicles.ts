@@ -73,6 +73,23 @@ export interface SteerSpec {
   axis: [number, number, number];
 }
 
+/**
+ * Innenraum eines Wagenteils zum Mitfahren (Bahn, `tools/build-transit.py`): Bodenhöhe, halbe Innenbreite, Ausdehnung des
+ * Teils, Wand zum Führerstand, Gelenke (−1 hinten, 1 vorn), Sitzplätze (Ort im Modell, Blickrichtung ±1 in x, besetzt) und
+ * Rechtecke der Sitze (x0, x1, y0, y1) für die Kollision. Modellkoordinaten: x vorn, y links (Blender).
+ */
+export interface RideMeta {
+  floor: number;
+  halfWidth: number;
+  x0: number;
+  x1: number;
+  cabWall: number | null;
+  joints: number[];
+  seats: { x: number; y: number; dir: 1 | -1; taken: boolean }[];
+  solids: [number, number, number, number][];
+  ceiling: number;
+}
+
 export interface RawModel {
   length?: number;
   width?: number;
@@ -93,10 +110,12 @@ export interface RawModel {
   signs?: RawSign[];
   doors?: number[];
   doorWidth?: number;
+  /** Innenraum zum Mitfahren (nur Bahn). */
+  ride?: RideMeta;
   lods: Record<VehicleLod, RawPart[]>;
 }
 
-// Autos und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (beide unter 1,5 MB).
+// Autos und Kleinteile stehen in vehicles.json, Bahn und Busse in transit.json (vehicles.json unter 1,5 MB, transit.json mit den Innenräumen der Bahn rund 2 MB).
 export const VEHICLE_MODELS = { ...vehicleData.models, ...transitData.models } as unknown as Record<string, RawModel>;
 export type VehicleModelName = keyof typeof vehicleData.models | keyof typeof transitData.models;
 
