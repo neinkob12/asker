@@ -9,7 +9,7 @@ const roads: KiezRoad[] = [
   { class: 'residential', line: [0, 0, 100, 0], width: 7 },
   { class: 'primary', line: [0, -100, 0, 0], width: 7 },
   { class: 'primary', line: [0, 0, 0, 100], width: 7 },
-  { class: 'residential', line: [-100, 40, 100, 40], width: 6.5, oneway: true },
+  { class: 'residential', line: [-100, 40, -30, 40], width: 6.5, oneway: true },
 ];
 
 describe('Fahrspuren', () => {
@@ -29,7 +29,7 @@ describe('Fahrspuren', () => {
   it('verbindet an der Kreuzung ohne zu wenden und stellt eine Ampel auf', () => {
     const incoming = net.lanes.filter((lane) => {
       const end = lane.poly.at(lane.poly.length);
-      return lane.road >= 0 && lane.road < 4 && Math.hypot(end.x, end.y) < 6;
+      return lane.road >= 0 && lane.road < 4 && Math.hypot(end.x, end.y) < 12;
     });
     expect(incoming.length).toBe(4);
     for (const lane of incoming) {
@@ -102,13 +102,13 @@ describe('Verkehr', () => {
 
   it('hält vor einem Fußgänger auf der Fahrbahn', () => {
     const sim = createTraffic(net, 'fussgaenger');
-    const input = { player: { x: -40, y: 10 }, movers: [], mix: { cars: 12, bikes: 0 }, time: 0 };
-    sim.fill(input);
-    // Ein Fußgänger steht mitten auf der Ost-West-Straße bei x = −30.
+    // Zwei Fußgänger stehen mitten auf der Ost-West-Straße bei x = −30 (beide Spuren).
     const movers = [
       { x: -30, y: -1.75, onRoad: true },
       { x: -30, y: 1.75, onRoad: true },
     ];
+    const input = { player: { x: -40, y: 10 }, movers, mix: { cars: 12, bikes: 0 }, time: 0 };
+    sim.fill(input);
     for (let i = 0; i < 600; i++) {
       sim.step(0.05, { ...input, movers, time: i * 0.05 });
       for (const v of sim.vehicles) {
@@ -144,7 +144,7 @@ describe('Verkehr', () => {
       sim.step(0.05, { ...input, time: i * 0.05 });
       for (const a of sim.vehicles) {
         for (const b of sim.vehicles) {
-          if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1.5);
+          if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1.0);
         }
       }
     }

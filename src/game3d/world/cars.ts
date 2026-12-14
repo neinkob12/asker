@@ -14,6 +14,7 @@ import {
   createVehicleMesh,
   HIDE_DISTANCE,
   NEAR_DISTANCE,
+  restOffset,
   setVehiclePaint,
   type VehicleMesh,
   vehicleGeometry,
@@ -101,6 +102,20 @@ function boxSegments(x: number, y: number, heading: number, hx: number, hz: numb
   return c.map((p, i) => ({ ax: p[0], ay: p[1], bx: c[(i + 1) % 4][0], by: c[(i + 1) % 4][1], ref: -1 }));
 }
 
+/** Steht eines der vier Räder (an den Ecken, leicht eingerückt) auf einem Gehweg-Block? */
+function wheelOnCurb(ctx: PropContext, x: number, y: number, heading: number, length: number, width: number): boolean {
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  for (const lx of [-0.36, 0.36]) {
+    for (const lz of [-0.5, 0.5]) {
+      const a = lx * length;
+      const b = lz * width;
+      if (ctx.blocks.find(x + a * cos - b * sin, y + a * sin + b * cos) >= 0) return true;
+    }
+  }
+  return false;
+}
+
 const matrix = new Matrix4();
 const quaternion = new Quaternion();
 const axis = new Vector3(0, 1, 0);
@@ -115,6 +130,8 @@ class ParkedField extends Object3D {
   private readonly last = new Vector3(1e9, 0, 0);
   private lastTime = -1e9;
   private clock = 0;
+  /** Anhebung je Modell, damit die Reifen auf dem Boden stehen (aus der Geometrie gemessen). */
+  rest: number[] = [];
 
   constructor(private readonly cars: Parked[]) {
     super();
@@ -157,7 +174,7 @@ class ParkedField extends Object3D {
       const d2 = dx * dx + dz * dz;
       if (d2 > hide2) continue;
       quaternion.setFromAxisAngle(axis, car.heading);
-      position.set(car.x, 0, -car.y);
+      position.set(car.x, this.rest[car.model] ?? 0, -car.y);
       matrix.compose(position, quaternion, unit);
       const list = d2 < near2 ? this.near : this.far;
       const count = d2 < near2 ? counts : farCounts;
@@ -211,8 +228,14 @@ export function buildCars(ctx: PropContext): CarsResult {
         }
         const p = pointAlong(road.line, s + model.length / 2);
         const off = road.width / 2 - model.width / 2 - 0.22;
-        const x = p.x - p.dy * off * side;
-        const y = p.y + p.dx * off * side;
+        let x = p.x - p.dy * off * side;
+        let y = p.y + p.dx * off * side;
+        // Die Räder stehen auf der Fahrbahn, nicht im Bordstein: Steht ein Rad auf dem Gehweg, rückt das Auto zur Mitte.
+        const heading0 = Math.atan2(p.dy, p.dx);
+        for (let tries = 0; tries < 4 && wheelOnCurb(ctx, x, y, heading0, model.length, model.width); tries++) {
+          x += p.dy * 0.08 * side;
+          y -= p.dx * 0.08 * side;
+        }
         s += model.length + 0.8 + rng() * 1.3;
         if (Math.abs(x) > data.half - 4 || Math.abs(y) > data.half - 4) continue;
         if (ctx.blocks.find(x, y) >= 0 || ctx.buildings.find(x, y) >= 0) continue;
@@ -240,6 +263,7 @@ export function buildCars(ctx: PropContext): CarsResult {
     }
   });
   const field = new ParkedField(cars);
+  field.rest = ids.map((id) => restOffset(id));
   const material = createVehicleMaterial({ lights: false });
   const perModel = ids.map((_, i) => cars.filter((car) => car.model === i).length);
   ids.forEach((id, i) => {

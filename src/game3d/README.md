@@ -210,7 +210,15 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   Kreuzungen, Ampeln an einigen Kreuzungen (zwei Gruppen, nicht im Kreisel). Autos, Taxis, Lieferwagen, Radfahrer und
   E-Roller halten Abstand entlang der Spur, warten an einer Haltelinie, die nicht in fremde Spuren ragt, und fahren nur in
   eine Kreuzung, wenn kein kreuzender oder einmündender Weg belegt ist (`junctionConflicts`); in den Kreisel fädelt nur ein,
-  wer ihn halb leer findet. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
+  wer ihn halb leer findet. Drei Schichten gegen Ineinanderfahren: Abstand in der Spurkette (auch auf Geschwister-Bögen), Reservierung der
+  Kreuzungsbögen samt Platz dahinter und eine Körperprüfung, die nie umgangen wird. Wer lange ohne echten Grund steht, wird
+  nach 14 s und mehr als 45 m Abstand zum Spieler oder nach 45 s herausgenommen (`removedStuck`); steht ein Mensch auf der
+  Fahrbahn, weicht ein Auto nach 4 s aus, wenn der Gegenverkehr frei ist, sonst wartet es. **Kurven** (`curves.ts`): Ecken werden
+  gerundet, Bögen sind quintische Kurven (Richtung und Krümmung stetig, `LanePath`); das Tempo folgt der Krümmung
+  (`LATERAL_ACCEL` 2,2 m/s²) und der Verkehr bremst vorher. `trafficView.ts` leitet daraus Vorder- und Hinterachse ab. Messen:
+  `life/flowHarness.ts` und `flow.test.ts` (5 Minuten ohne Fenster: Stillstand, Überlappungen, Busstrecken, Querbeschleunigung;
+  `FLOW_LOG=1` zeigt die Zahlen). Die Reifen stehen auf dem Boden, weil die Unterseite aus der Geometrie gemessen wird
+  (`restOffset` in `world/vehicles.ts`), geparkte Autos rücken von der Bordsteinkante. Nachts Scheinwerfer mit Lichtkegel auf der Straße und Rücklichter, die beim Bremsen heller werden.
 - **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.
@@ -357,12 +365,11 @@ nachgeprüft ist, steht in `docs/recherche/kvb-chlodwigplatz.md`.
   Wagen, hintere Teile gedreht), Lichter je Teil (`setVehicleLamps`: vorn weiß, hinten rot, Mitte aus), Türflügel auf der
   Bahnsteigseite (Stöpsel-Tür), Zielanzeige vorn und hinten, und hält an, wenn der Spieler im Gleis steht oder der Zug davor
   zu nah ist.
-- **Bus** (`life/busPlan.ts`, `life/busView.ts`): eigene Simulation, die den Verkehr nur liest. Der Weg einer Linie wird
-  aus Wegpunkten über die Fahrspuren (`life/lanes.ts`) und Bögen der Kreuzungen berechnet (`buildRoute`, kürzester Weg), die
-  Haltestelle ist ein Bogenpunkt auf der Spur. Der Bus bremst vor dem Vordermann (Auto, Bus, Fußgänger auf der Fahrbahn),
-  hält an roten Ampeln (`lightColor`) und fährt nur in eine Kreuzung, wenn dort nichts im Weg ist; dann steht er 10 bis 18 s an der
-  Haltestelle und fährt weiter. Die Busse zählen für den Verkehr als Hindernis (`movers()`), damit Autos dahinter bremsen. Gelenkbusse
-  werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
+- **Bus** (`life/busPlan.ts`, `life/busView.ts`): Busse sind Fahrzeuge in `traffic.ts` (`traffic.buses`, `Vehicle.bus`) mit
+  denselben Regeln wie Autos und demselben festen Schritt; `busPlan.ts` baut nur Linienwege (`buildRoute`, kürzester Weg über
+  Spuren und Bögen), den Fahrplan (Abstand der Busse je Linie) und die Sicht fürs Bild (`Bus`, `footprints()`). Der Bus hält
+  10 bis 18 s an der Haltestelle und fährt weiter. Das Bild überblendet zwischen zwei Schritten (`update(camera, alpha)`).
+  Gelenkbusse werden als zwei Teile gezeichnet, die auf dem Weg nachlaufen.
 - **Haltestellen**: Häuschen und Schild der Bahn in `tramView.ts` (Bahnsteig, Wartehäuschen, Schild mit Name und Linien,
   Abfahrtstafel), Häuschen und Schild der Bushaltestellen in `world/street.ts` (`busShelters`, Möbel `shelter`, `stopsign`).
 - **Stöße**: `Life.footprints()` liefert (aus `TramView.footprints()` und `BusSim.footprints()`) die aktuellen

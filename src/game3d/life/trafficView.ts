@@ -23,6 +23,7 @@ import {
   createVehicleMesh,
   HIDE_DISTANCE,
   NEAR_DISTANCE,
+  restOffset,
   setVehicleBrake,
   setVehiclePaint,
   type VehicleMesh,
@@ -93,6 +94,9 @@ const TILT: Readonly<Record<VehicleKind, Tilt>> = {
   escooter: { roll: 0.04, rollMax: 0.22, pitch: 0, pitchMax: 0 },
 };
 /** Fahrräder und Roller legen sich in die Kurve (nach innen), Autos neigen sich leicht nach außen. */
+/** Achsabstand als Anteil der Fahrzeuglänge. */
+const AXLE_SHARE = 0.6;
+
 const LEANS: ReadonlySet<VehicleKind> = new Set(['bike', 'escooter']);
 
 export interface TrafficView {
@@ -109,6 +113,8 @@ export function createTrafficView(
   groundAt: (x: number, y: number) => number = () => 0,
 ): TrafficView {
   const material = createVehicleMaterial();
+  // Anhebung je Art, damit die Unterseite des Modells auf dem Boden liegt (aus der Geometrie gemessen).
+  const rest = new Map<VehicleKind, number>(VEHICLE_KINDS.map((k) => [k, restOffset(MODEL_OF[k])]));
   const meshes = new Map<VehicleKind, KindMeshes>();
   const disposables: { dispose(): void }[] = [material];
   for (const kind of VEHICLE_KINDS) {
@@ -238,7 +244,7 @@ export function createTrafficView(
         let pose = poses.get(v.id);
         if (!pose) {
           pose = {
-            chassis: createChassis(v.x, v.y, v.dx, v.dy, spec.length * 0.5),
+            chassis: createChassis(v.x, v.y, v.dx, v.dy, spec.length * AXLE_SHARE),
             tick: frame.tick,
             px: v.x,
             py: v.y,
@@ -275,20 +281,31 @@ export function createTrafficView(
         if (dist > HIDE_DISTANCE) {
           ch.fx = x;
           ch.fy = y;
-          ch.rx = x - v.dx * spec.length * 0.5;
-          ch.ry = y - v.dy * spec.length * 0.5;
+          ch.rx = x - v.dx * spec.length * AXLE_SHARE;
+          ch.ry = y - v.dy * spec.length * AXLE_SHARE;
           ch.hx = v.dx;
           ch.hy = v.dy;
           continue;
         }
-        followRear(ch, x, y, spec.length * 0.5, v.dx, v.dy);
+        // Die Simulation liefert die Mitte des Fahrzeugs auf einem Weg mit stetiger Richtung und Krümmung. Daraus die
+        // Vorderachse (halber Achsabstand voraus, zur Kurveninnenseite versetzt), die Hinterachse folgt, die Karosserie
+        // sitzt in der Mitte zwischen beiden und zeigt von hinten nach vorn.
+        const wb = spec.length * AXLE_SHARE;
+        const bend = (v.kappa * wb * wb) / 8;
+        followRear(ch, x + v.dx * wb * 0.5 - v.dy * bend, y + v.dy * wb * 0.5 + v.dx * bend, wb, v.dx, v.dy);
+        const bx = (ch.fx + ch.rx) / 2;
+        const by = (ch.fy + ch.ry) / 2;
         updateTilt(ch, dt, pose.speed, pose.accel, TILT[kind]);
         // Boden: Räder bleiben auf der Straße, am Bordstein steigen sie weich auf die Kante.
         let ground = 0;
         if (spec.edge) {
-          ground = groundAt(x, y);
+          ground = groundAt(bx, by);
           const hl = spec.length / 2;
-          ground = Math.max(ground, groundAt(x + ch.hx * hl, y + ch.hy * hl), groundAt(x - ch.hx * hl, y - ch.hy * hl));
+          ground = Math.max(
+            ground,
+            groundAt(bx + ch.hx * hl, by + ch.hy * hl),
+            groundAt(bx - ch.hx * hl, by - ch.hy * hl),
+          );
           ch.lift += (ground - ch.lift) * blend(dt, 0.08);
         }
         const slot = counts.get(kind) as [number, number];
@@ -302,7 +319,7 @@ export function createTrafficView(
         // Datenachsen (x Osten, y Norden) zur Szene (z = −y): Gier um Y, Nicken um Z (Nase hoch positiv), Rollen um X.
         euler.set(lean ? -ch.roll : ch.roll, ch.yaw, ch.pitch, 'YZX');
         quat.setFromEuler(euler);
-        pos.set(x, ch.lift, -y);
+        pos.set(bx, ch.lift + (rest.get(kind) ?? 0), -by);
         matrix.compose(pos, quat, scale);
         mesh.setMatrixAt(index, matrix);
         const paints = PAINTS[kind];
@@ -313,7 +330,7 @@ export function createTrafficView(
           const reach = spec.length / 2 + 4.8;
           euler.set(0, ch.yaw, 0, 'YZX');
           quat.setFromEuler(euler);
-          pos.set(x + ch.hx * reach, 0.03, -(y + ch.hy * reach));
+          pos.set(bx + ch.hx * reach, 0.03, -(by + ch.hy * reach));
           matrix.compose(pos, quat, scale);
           beams.setMatrixAt(beamCount++, matrix);
         }
@@ -331,7 +348,7 @@ export function createTrafficView(
           if (rider) {
             const bike = kind === 'bike';
             const back = bike ? -0.12 : -0.05;
-            rider.object.position.set(x + ch.hx * back, ch.lift + (bike ? 0.3 : 0.17), -(y + ch.hy * back));
+            rider.object.position.set(bx + ch.hx * back, ch.lift + (bike ? 0.3 : 0.17), -(by + ch.hy * back));
             rider.object.rotation.set(bike ? 0.28 : 0.06, Math.atan2(ch.hx, -ch.hy), -ch.roll);
             const distance = rider.object.position.distanceTo(camera.position);
             const shown = clock.tick(rider, dt, bike && pose.speed > 0.5 ? 0.95 : 0, distance);

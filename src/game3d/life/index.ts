@@ -231,7 +231,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     board,
     key,
   });
-  const buses = createBusSim(lanes, data.half, key);
+  const buses = createBusSim(lanes, data.half, key, traffic);
   const busView = createBusView(group, lanes, buses, board, kiez.groundAt);
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
   const trafficView = createTrafficView(group, lanes, cast, clock, kiez.groundAt);
@@ -323,14 +323,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     return rain ? { cars: base.cars + 2, bikes: Math.round(base.bikes * 0.35) } : base;
   };
 
-  const movers0 = () => crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
-  const busInput = (movers: readonly { x: number; y: number; onRoad: boolean }[]) => ({
-    time,
-    night,
-    player,
-    movers,
-    vehicles: traffic.vehicles,
-  });
+  const busInput = () => ({ time, night });
 
   const step = (dt: number) => {
     time += dt;
@@ -338,7 +331,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     if (!filled) {
       crowd.fill({ player, mix, obstacles: [] });
       traffic.fill({ player, movers: [], mix: trafficMix(), time });
-      buses.fill(busInput(movers0()));
+      buses.fill(busInput());
       filled = true;
     }
     fights.update(dt);
@@ -354,15 +347,13 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
         movers.push({ x: px, y: py, onRoad: !onBlock(px, py) });
       }
     } else movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
-    const people = movers.slice();
-    movers.push(...buses.movers());
     trafficAcc += dt;
     while (trafficAcc >= TRAFFIC_STEP) {
       trafficAcc -= TRAFFIC_STEP;
       traffic.step(TRAFFIC_STEP, { player, movers, mix: trafficMix(), time });
       trafficTick++;
+      buses.step(busInput());
     }
-    buses.step(dt, busInput(people));
     if (playerCar) carAmongPeople(playerCar);
     // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
     const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
@@ -442,7 +433,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     walkersView.update(dt, crowd.walkers, camera, glows);
     trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
     tram.update(dt, time, player, camera);
-    busView.update(camera);
+    busView.update(camera, trafficAcc / TRAFFIC_STEP);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
     fights.apply(camera);
@@ -467,8 +458,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     // Sprung (anderer Blickpunkt): Die Straße um den neuen Ort sofort füllen.
     if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
       crowd.walkers.length = 0;
-      traffic.vehicles.length = 0;
-      buses.buses.length = 0;
+      traffic.clear();
+      buses.clear();
       filled = false;
     }
     lastPlayer.x = player.x;

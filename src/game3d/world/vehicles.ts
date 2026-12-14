@@ -151,6 +151,17 @@ export function vehicleSize(model: string): { length: number; width: number; hei
   return { length: m.length ?? 4, width: m.width ?? 1.8, height: m.height ?? 1.5 };
 }
 
+/**
+ * Wie weit ein Modell angehoben werden muss, damit seine Unterseite (Reifen) genau auf dem Boden liegt. Gemessen an der
+ * Geometrie, nicht angenommen: Sitzt die Unterseite im Modell etwas zu tief oder zu hoch, steht das Fahrzeug trotzdem
+ * richtig. Begrenzt auf −5 bis +10 cm, damit ein einzelner Ausreißer im Modell nichts verschiebt.
+ */
+export function restOffset(model: string): number {
+  const geometry = vehicleGeometry(model, 'near');
+  const low = geometry.boundingBox?.min.y ?? 0;
+  return Math.max(-0.05, Math.min(0.1, -low));
+}
+
 // ------------------------------------------------------------------------------------------------ Material
 
 /**
