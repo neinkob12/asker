@@ -31,6 +31,7 @@ import {
 } from 'three';
 import type { DynamicColliders } from '../engine/colliders';
 import type { SegmentGrid } from '../world/geo';
+import { type GroundField, rectPts } from '../world/raised';
 import type { KiezData } from '../world/types';
 import {
   createVehicleMaterial,
@@ -45,7 +46,7 @@ import {
 } from '../world/vehicles';
 import { Polyline } from './geom';
 import type { GlowPoints } from './glow';
-import { merge, part, tube } from './models';
+import { merge, part, profile, tube } from './models';
 import type { SignBoard } from './signs';
 import {
   createTimetable,
@@ -122,6 +123,12 @@ const UP = new Vector3(0, 1, 0);
 const UNIT = new Vector3(1, 1, 1);
 const PLATFORM_FROM = 1.45;
 const PLATFORM_TO = 3.25;
+/** Höhe der Bahnsteigkante über dem Boden darunter, Länge einer Platte (längs) und Stärke der Platte (Meter). */
+const PLATFORM_HEIGHT = 0.22;
+const PLATFORM_SLAB = 2.05;
+const PLATFORM_SLAB_THICKNESS = 0.24;
+/** Länge der Rampe an jedem Ende (12 %: ein Rad schafft sie, ohne abzusteigen). */
+const PLATFORM_RAMP = 1.9;
 /** Höhe des Fahrdrahts über dem Gleis (Meter); der Stromabnehmer des Modells reicht bis 5,4. */
 const WIRE = 5.5;
 /** Mehr als so viele Züge je Gleis gleichzeitig gibt es nicht (der Takt lässt höchstens zwei zu). */
@@ -174,6 +181,8 @@ export function createTramView(
   options: {
     stop: { x: number; y: number };
     groundAt(x: number, y: number): number;
+    /** Das Höhenfeld der Welt: Die Bahnsteige und ihre Rampen melden sich hier an (sonst stünde man im Bahnsteig). */
+    ground: GroundField;
     collision: SegmentGrid;
     /** Hier trägt jeder sichtbare Wagen sein Rechteck ein (der Spieler läuft nicht durch die Bahn). */
     colliders?: DynamicColliders;
@@ -253,7 +262,8 @@ export function createTramView(
   const glassParts: Geometry[] = [];
   const spots: TramStopSpot[] = [];
   const at = { x: 0, y: 0, dx: 1, dy: 0 };
-  const onBlock = (x: number, y: number) => options.groundAt(x, y) > 0.05;
+  const ground = options.ground;
+  const onBlock = (x: number, y: number) => ground.onPavement(x, y);
   const infoBoards: { track: number; cell: number; text: string }[] = [];
   tracks.forEach((track, li) => {
     const { line } = track;
@@ -268,37 +278,101 @@ export function createTramView(
       const mx = p.x + p.dy * 2.2;
       const my = p.y - p.dx * 2.2;
       if (!onBlock(mx, my)) continue;
-      const g = options.groundAt(mx, my);
+      // Der Mast steht auf dem Boden unter ihm (am Halt auf dem Bahnsteig), der Ausleger hängt am Fahrdraht über dem Gleis.
+      const g = ground.heightAt(mx, my);
+      const arm = ground.baseAt(p.x, p.y) + WIRE + 0.2;
       statics.push(tube([mx, g, -my], [mx, g + 6.3, -my], 0.09, 0x4a4f55, 8));
-      statics.push(
-        tube([mx, g + WIRE + 0.2, -my], [p.x - p.dy * 0.3, g + WIRE + 0.2, -(p.y - p.dx * 0.3)], 0.035, 0x4a4f55, 5),
-      );
+      statics.push(tube([mx, arm, -my], [p.x - p.dy * 0.3, arm, -(p.y - p.dx * 0.3)], 0.035, 0x4a4f55, 5));
       options.collision.add({ ax: mx - 0.15, ay: my, bx: mx + 0.15, by: my, ref: -1 });
       options.collision.add({ ax: mx, ay: my - 0.15, bx: mx, by: my + 0.15, ref: -1 });
     }
-    // Bahnsteig: rechts vom Gleis, so lang wie der Zug am Halt.
+    // Bahnsteig: rechts vom Gleis, so lang wie der Zug am Halt. Jede Platte meldet ihre Fläche und Höhe im Höhenfeld an
+    // (Oberkante = Boden darunter + PLATFORM_HEIGHT); die Längsseiten bekommen dort eine Wand, wo sie höher als eine
+    // befahrbare Stufe sind.
     const head = track.profile.stopAt;
     const from = Math.max(0, head - TRAIN_LENGTH - 1.5);
     const to = Math.min(line.length, head + 1);
+    const mid = (PLATFORM_FROM + PLATFORM_TO) / 2;
+    const half = (PLATFORM_TO - PLATFORM_FROM) / 2;
+    let firstTop = Number.NaN;
+    let lastTop = Number.NaN;
     for (let s = from; s < to; s += 2) {
       const p = line.at(s + 1, { ...at });
-      const mid = (PLATFORM_FROM + PLATFORM_TO) / 2;
       const cx = p.x + p.dy * mid;
       const cy = p.y - p.dx * mid;
-      const g = options.groundAt(p.x, p.y);
+      const top = ground.baseAt(cx, cy) + PLATFORM_HEIGHT;
+      if (Number.isNaN(firstTop)) firstTop = top;
+      lastTop = top;
       const yaw = Math.atan2(p.dy, p.dx);
       statics.push(
-        part(new BoxGeometry(2.05, 0.24, PLATFORM_TO - PLATFORM_FROM), 0x8f8d88, {
+        part(new BoxGeometry(PLATFORM_SLAB, PLATFORM_SLAB_THICKNESS, 2 * half), 0x8f8d88, {
           x: cx,
-          y: g + 0.1,
+          y: top - PLATFORM_SLAB_THICKNESS / 2,
           z: -cy,
           ry: yaw,
         }),
       );
-      // Weiße Kante am Gleis.
+      ground.add({
+        shape: 'poly',
+        kind: 'platform',
+        pts: rectPts(cx, cy, yaw, PLATFORM_SLAB / 2, half),
+        top,
+        walls: [0, 2],
+      });
+      // Weiße Kante am Gleis: ein Zentimeter über der Platte.
       const ex = p.x + p.dy * (PLATFORM_FROM + 0.12);
       const ey = p.y - p.dx * (PLATFORM_FROM + 0.12);
-      statics.push(part(new BoxGeometry(2.05, 0.02, 0.18), 0xe9e4cf, { x: ex, y: g + 0.23, z: -ey, ry: yaw }));
+      statics.push(
+        part(new BoxGeometry(PLATFORM_SLAB, 0.012, 0.18), 0xe9e4cf, { x: ex, y: top + 0.006, z: -ey, ry: yaw }),
+      );
+    }
+    // Rampen an beiden Enden (wie an echten Bahnsteigen): Räder und Roller kommen hinauf, ohne dass die Kante eine Wand ist.
+    if (!Number.isNaN(firstTop)) {
+      for (const end of [
+        { s: from, dir: -1, top: firstTop },
+        { s: to, dir: 1, top: lastTop },
+      ]) {
+        const q = line.at(end.s, { ...at });
+        const ax = q.dx * end.dir;
+        const ay = q.dy * end.dir;
+        // Rechts vom Gleis (in Fahrtrichtung): (dy, −dx).
+        const rx = q.dy;
+        const ry = -q.dx;
+        const lowX = q.x + ax * PLATFORM_RAMP + rx * mid;
+        const lowY = q.y + ay * PLATFORM_RAMP + ry * mid;
+        const lowBase = ground.baseAt(lowX, lowY);
+        const rise = end.top - lowBase;
+        if (rise < 0.02) continue;
+        const corner = (along: number, across: number): [number, number] => [
+          q.x + ax * along + rx * across,
+          q.y + ay * along + ry * across,
+        ];
+        const pts = [
+          ...corner(PLATFORM_RAMP, mid - half),
+          ...corner(PLATFORM_RAMP, mid + half),
+          ...corner(0, mid + half),
+          ...corner(0, mid - half),
+        ];
+        ground.add({
+          shape: 'poly',
+          kind: 'platform',
+          pts,
+          top: lowBase,
+          heights: [lowBase, lowBase, end.top, end.top],
+          walls: [1, 3],
+        });
+        // Keil: steigt in +x, steht mit dem tiefen Ende auf dem Boden; +x zeigt zur Platte.
+        const wedge = profile(
+          [
+            [0, 0],
+            [PLATFORM_RAMP, 0],
+            [PLATFORM_RAMP, rise],
+          ],
+          2 * half,
+          0,
+        );
+        statics.push(part(wedge, 0x8f8d88, { x: lowX, y: lowBase, z: -lowY, ry: Math.atan2(-ay, -ax) }));
+      }
     }
     // Wartehäuschen in der Mitte des Bahnsteigs, Schild am Kopfende.
     const middle = line.at((from + to) / 2, { ...at });

@@ -126,6 +126,8 @@ export interface RideInput {
   accel: number;
   /** Im Stand: 0 = beide Füße auf Pedalen/Brett, 1 = rechter Fuß steht auf dem Boden. */
   stand: number;
+  /** Höhe des Bodens unter dem Standfuß über der Fläche unter den Rädern (Meter; an einer Bahnsteigkante steht der Fuß tiefer). */
+  footGround?: number;
   /** Roller: Phase des Abstoßens (0 und 1 = Fuß auf dem Brett) und wie sehr er sich abstößt (0 bis 1). */
   kick: number;
   kickAmount: number;
@@ -284,7 +286,11 @@ export function solveRide(spec: RideSpec, dims: BodyDims, input: RideInput): Rid
     // Stand: der rechte Fuß steht neben dem Rad auf dem Boden.
     if (standing > 0) {
       // Das Rad neigt sich dabei um STAND_TILT zum Standbein: In seinem Raum liegt der Boden dort höher.
-      const down = vehicleToFigure([c.hub[0] + 0.04, spec.ground + 0.012 + 0.33 * Math.sin(STAND_TILT), 0.33]);
+      const down = vehicleToFigure([
+        c.hub[0] + 0.04,
+        spec.ground + 0.012 + 0.33 * Math.sin(STAND_TILT) + clamp(input.footGround ?? 0, -0.3, 0.3),
+        0.33,
+      ]);
       ballR = lerp3(ballR, down, smooth(standing));
       pitchR = lerp(pitchR, 0.02, standing);
     }
@@ -337,7 +343,11 @@ export function solveRide(spec: RideSpec, dims: BodyDims, input: RideInput): Rid
     spineYaw = 0.4;
     // Stand: der rechte Fuß geht seitlich auf den Boden (Roller im Stand: man stützt sich nicht auf, nur bei Bedarf).
     if (standing > 0) {
-      ballR = lerp3(ballR, vehicleToFigure([d.rearBall - 0.05, spec.ground + 0.01, 0.3]), smooth(standing));
+      ballR = lerp3(
+        ballR,
+        vehicleToFigure([d.rearBall - 0.05, spec.ground + 0.01 + clamp(input.footGround ?? 0, -0.3, 0.3), 0.3]),
+        smooth(standing),
+      );
       yawR = lerp(yawR, -0.2, standing);
     }
     // Hüfte über der Mitte zwischen den Füßen, in den Knien leicht gebeugt; beim Abstoßen tiefer.

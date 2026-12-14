@@ -23,6 +23,8 @@ export interface RiderPlacement {
   /** Lenkwinkel (links positiv), Drehwinkel des Hinterrades, Gas und Bremse (0 bis 1). */
   steer?: number;
   spin?: number;
+  /** Boden unter dem Standfuß über der Fläche unter den Rädern (Meter). */
+  footGround?: number;
   throttle?: number;
   brake?: number;
 }
@@ -95,6 +97,7 @@ export function createRiderView(scene: Scene): RiderView {
       throttle: p.throttle,
       brake: p.brake,
       lift: p.lift,
+      footGround: p.footGround,
     });
     placeRider(f.object, { x: p.x, y: p.lift, z: -p.y }, p.heading, p.roll, p.pitch, a.offset);
     f.update(dt, 0);

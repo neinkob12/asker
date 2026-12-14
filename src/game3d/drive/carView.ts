@@ -34,6 +34,7 @@ import {
   type WheelSpec,
 } from '../world/vehicles';
 import { axleMatrix, bikeMatrices, type WheelGround } from '../world/wheelRig';
+import { wheelBottom } from './contact';
 import { ackermann } from './wheels';
 
 /** Modelle, die man fahren kann (Namen in `vehicles.json`). */
@@ -83,6 +84,11 @@ const yawMatrix = new Matrix4();
 const wheelOut = new Matrix4();
 const bikeOut = { front: new Matrix4(), rear: new Matrix4(), fork: new Matrix4() };
 const flat: WheelGround = () => 0;
+/** Die Räder eines Autos stehen mit dem Bogen auf dem Boden (drive/contact.ts), nicht mit einem Punkt. */
+let contactGround: WheelGround = flat;
+let contactHeading = 0;
+let contactRadius = 0;
+const contact: WheelGround = (x, y) => wheelBottom(contactGround, x, y, contactHeading, contactRadius);
 
 /** Karosserie, Räder und Gabel eines Modells. */
 interface Rig {
@@ -206,9 +212,13 @@ export function createCarView(): CarView {
     position.set(p.x, 0, -p.y);
     yawMatrix.compose(position, quaternion, unit);
     const [left, right] = ackermann(steer, rig.wheelbase, rig.track);
+    contactGround = p.groundAt ?? flat;
+    contactHeading = p.heading;
     rig.specs.forEach((wheel, i) => {
       const turn = !wheel.steer ? 0 : wheel.side === 'l' ? left : right;
-      axleMatrix(wheel, yawMatrix, wheel.steer ? -front : -rearSpin, turn, wheelOut, p.groundAt ?? flat);
+      // Der Boden unter dem Rad ist die Unterkante des Bogens (an einer Kante stützt sich das Rad schon vor der Achse ab).
+      contactRadius = wheel.r;
+      axleMatrix(wheel, yawMatrix, wheel.steer ? -front : -rearSpin, turn, wheelOut, p.groundAt ? contact : flat);
       wheels.setMatrixAt(i, wheelOut);
     });
     vehicleMeshChanged(wheels);

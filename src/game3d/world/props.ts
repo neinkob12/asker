@@ -34,6 +34,7 @@ import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
 import { materialOf, Occupancy, type PropContext, postCollider, type SolidSpec, treeSpots } from './placement';
 import { buildPlaza } from './plaza';
+import type { Raised } from './raised';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
 import { twoWheelerFor } from './twoWheelers';
@@ -58,6 +59,8 @@ export interface PropsResult {
   colliderKinds: string[];
   /** Standflächen niedriger Hindernisse zum Daraufspringen. */
   solids: SolidSpec[];
+  /** Bodenflächen mit eigener Höhe (Beete, Baumscheiben) fürs Höhenfeld (raised.ts). */
+  raised: Raised[];
   /** Stellen der Laternen in Daten-Koordinaten [x, y, …] (für Figuren und Kamera). */
   lamps: number[];
   /** Ampelmasten mit der Höhe ihrer Lichter (die Lichter schaltet das Spiel, hier sind sie dunkel). */
@@ -196,6 +199,7 @@ export function buildProps(
     colliders: [],
     colliderKinds: [],
     solids: [],
+    raised: [],
     print: printMaterial,
     paint: paintMaterial,
     groundAt,
@@ -491,6 +495,7 @@ export function buildProps(
     colliders: ctx.colliders,
     colliderKinds: ctx.colliderKinds,
     solids: ctx.solids,
+    raised: ctx.raised,
     parked: cars.parked,
     lamps,
     signals: street.signals,

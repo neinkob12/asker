@@ -84,6 +84,11 @@ export interface ParkedCars {
   put(car: { model: string; x: number; y: number; heading: number; paint: number }): ParkedCar;
   /** Hängt die Kollision ein: `segments[i]` gehört zu `colliders[i]` der Props (vier je Auto). */
   bind(grid: SegmentGrid, segments: readonly Segment[]): void;
+  /**
+   * Die Höhe des Bodens (Höhenfeld): Abgestellte Fahrzeuge (Räder, Roller und alles, was der Spieler abstellt) stehen darauf,
+   * auf dem Gehweg und auf dem Bahnsteig also nicht im Boden. Die Autos am Fahrbahnrand bleiben auf der Fahrbahn.
+   */
+  setGround(ground: (x: number, y: number) => number): void;
 }
 
 interface Parked {
@@ -94,6 +99,8 @@ interface Parked {
   heading: number;
   paint: number;
   alive: boolean;
+  /** Steht auf dem Boden unter sich (abgestellt) statt auf der Fahrbahn (am Rand geparkt). */
+  onGround: boolean;
   /** Erste der vier Strecken in den Hindernissen der Props (−1: erst nach `bind` angelegt). */
   collider: number;
   segments: Segment[];
@@ -138,9 +145,31 @@ class ParkedField extends Object3D {
   private clock = 0;
   /** Anhebung je Modell, damit die Reifen auf dem Boden stehen (aus der Geometrie gemessen). */
   rest: number[] = [];
+  /** Länge und Breite je Modell (für die Räder, auf denen ein abgestelltes Fahrzeug steht). */
+  sizes: { length: number; width: number }[] = [];
+  /** Bodenhöhe für abgestellte Fahrzeuge (null: überall 0). */
+  ground: ((x: number, y: number) => number) | null = null;
 
   constructor(private readonly cars: Parked[]) {
     super();
+  }
+
+  /** Höhe des Bodens unter den Rädern eines abgestellten Fahrzeugs (die höchste der vier Aufstandsstellen). */
+  private liftOf(car: Parked): number {
+    if (!car.onGround || !this.ground) return 0;
+    const size = this.sizes[car.model];
+    if (!size) return this.ground(car.x, car.y);
+    const cos = Math.cos(car.heading);
+    const sin = Math.sin(car.heading);
+    let h = this.ground(car.x, car.y);
+    for (const lx of [-0.36, 0.36]) {
+      for (const lz of [-0.5, 0.5]) {
+        const a = lx * size.length;
+        const b = lz * size.width;
+        h = Math.max(h, this.ground(car.x + a * cos - b * sin, car.y + a * sin + b * cos));
+      }
+    }
+    return h;
   }
 
   /** Beim nächsten Bild sofort neu sortieren (ein Auto kam oder ging). */
@@ -180,7 +209,7 @@ class ParkedField extends Object3D {
       const d2 = dx * dx + dz * dz;
       if (d2 > hide2) continue;
       quaternion.setFromAxisAngle(axis, car.heading);
-      position.set(car.x, (this.rest[car.model] ?? 0) + REST_LIFT, -car.y);
+      position.set(car.x, (this.rest[car.model] ?? 0) + REST_LIFT + this.liftOf(car), -car.y);
       matrix.compose(position, quaternion, unit);
       const list = d2 < near2 ? this.near : this.far;
       const count = d2 < near2 ? counts : farCounts;
@@ -274,6 +303,7 @@ export function buildCars(ctx: PropContext): CarsResult {
           heading,
           paint: PAINTS[Math.floor(rng() * PAINTS.length)],
           alive: true,
+          onGround: false,
           collider: ctx.colliders.length,
           segments: [],
         });
@@ -284,6 +314,7 @@ export function buildCars(ctx: PropContext): CarsResult {
   });
   const field = new ParkedField(cars);
   field.rest = ids.map((id) => restOffset(id));
+  field.sizes = sizes;
   const material = createVehicleMaterial({ lights: false });
   const perModel = ids.map((_, i) => cars.filter((car) => car.model === i).length);
   ids.forEach((id, i) => {
@@ -350,6 +381,7 @@ export function buildCars(ctx: PropContext): CarsResult {
         heading: input.heading,
         paint: input.paint,
         alive: true,
+        onGround: true,
         collider: -1,
         // Räder und Roller stehen ohne Kollision (man läuft und fährt daran vorbei, sie sind keine Wand).
         segments: isTwoWheelerModel(input.model)
@@ -360,6 +392,10 @@ export function buildCars(ctx: PropContext): CarsResult {
       for (const segment of car.segments) grid?.add(segment);
       field.refresh();
       return toCar(car);
+    },
+    setGround(ground) {
+      field.ground = ground;
+      field.refresh();
     },
     bind(target, segments) {
       grid = target;

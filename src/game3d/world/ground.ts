@@ -21,6 +21,7 @@ import { AreaIndex, lineLength, pointAlong, SegmentGrid, segmentDistance } from 
 import { CURB, EDGING, LAYERS } from './layers';
 import type { KiezMaterials } from './materials';
 import { ChunkedBuilder, MeshBuilder } from './mesh';
+import type { Raised } from './raised';
 import type { KiezArea, KiezData, KiezRoad } from './types';
 
 export type { Crossing, Drop, Mark };
@@ -275,6 +276,8 @@ export interface GroundResult {
   drops: Drop[];
   /** Alle Markierungen der Übergänge. */
   marks: Mark[];
+  /** Erhöhungen, die der Boden baut (Rampen der Absenkungen, Einfassung der Rasenflächen), für das Höhenfeld (raised.ts). */
+  raised: Raised[];
 }
 
 /** Ein Streifen eines Rings (Bordsteinoberseite, Rinne, Einfassung) auf einem Stück [s0, s1] der Kante i, mit Gehrung. */
@@ -351,6 +354,7 @@ function pavedBand(item: KiezRoad, id: number): PavedBand {
 export function buildGround(data: KiezData, materials: KiezMaterials, blocks: AreaIndex<KiezArea>): GroundResult {
   const group = new Group();
   group.name = 'ground';
+  const raised: Raised[] = [];
 
   // Asphalt: eine große Fläche, etwas über den Ausschnitt hinaus (der Rand verschwindet im Dunst).
   const reach = data.half + 80;
@@ -518,6 +522,13 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     const nl = Math.hypot(slope, 1);
     const ramp = ramps.at(drop.x0, drop.y0);
     quadUp(ramp, [p0, p1, q1, q0], [(ox * slope) / nl, (oy * slope) / nl, 1 / nl]);
+    raised.push({
+      shape: 'poly',
+      kind: 'ramp',
+      pts: [p0[0], p0[1], p1[0], p1[1], q1[0], q1[1], q0[0], q0[1]],
+      top: CURB,
+      heights: [p0[2], p1[2], q1[2], q0[2]],
+    });
     // Seitlich nach außen: quer zur Rampe, auf der Seite von p1 in Richtung der Kante.
     let lx = -drop.fy;
     let ly = drop.fx;
@@ -561,6 +572,14 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       const base = blocks.find(mx, my) >= 0 ? CURB : 0;
       wallPiece(edge, ax, ay, bx, by, base, CURB + EDGING, run);
       ringStrip(edge, ring, inner, i, 0, len, SEAM_WIDTH, CURB + EDGING, run);
+      // Die Einfassung ist ein Streifen auf Höhe `CURB + EDGING`; wo sie an die Fahrbahn grenzt, ist sie eine Stufe.
+      raised.push({
+        shape: 'poly',
+        kind: 'edging',
+        pts: [ax, ay, bx, by, inner[j][0], inner[j][1], inner[i][0], inner[i][1]],
+        top: CURB + EDGING,
+        walls: [0],
+      });
       run += len;
     }
   }
@@ -789,5 +808,5 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }
-  return { group, crossings: found, drops: allDrops, marks };
+  return { group, crossings: found, drops: allDrops, marks, raised };
 }

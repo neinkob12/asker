@@ -231,6 +231,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
   const tram = createTramView(group, data, {
     stop: { x: places.stop[0], y: places.stop[1] },
     groundAt: kiez.groundAt,
+    ground: kiez.ground,
     collision: kiez.collision,
     colliders: options.colliders,
     board,

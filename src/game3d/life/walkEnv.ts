@@ -14,6 +14,8 @@ export interface WalkWorld {
   buildings: { index: { find(x: number, y: number): number } };
   collision: SegmentGrid;
   groundAt(x: number, y: number): number;
+  /** Das Höhenfeld: `onPavement` fragt nur nach Gehweg oder Fahrbahn, ohne Rasen und Erhöhungen (Bahnsteig, Rampe). */
+  ground?: { onPavement(x: number, y: number): boolean };
   crossings?: readonly Crossing[];
 }
 
@@ -38,13 +40,22 @@ export function createWalkSetup(
     if (road.class === 'rail') rails.addLine(road.line, i);
   });
   const keepClear = [...keepClearExtra, ...(places.obstacles ?? [])];
-  const onBlock = (x: number, y: number) => world.groundAt(x, y) > 0.05;
+  const onBlock = (x: number, y: number) => world.ground?.onPavement(x, y) ?? world.groundAt(x, y) > 0.05;
+  /** Eine Wand in der Nähe? Stufen (Bahnsteigkanten, Rasenkanten) zählen nicht: Zu Fuß steigt man hinauf. */
+  const nearWall = (x: number, y: number, clearance: number): boolean => {
+    let hit = false;
+    world.collision.near(x, y, clearance, (s) => {
+      if (hit || s.kind === 'step') return;
+      if (segmentDistance(x, y, s.ax, s.ay, s.bx, s.by).d <= clearance) hit = true;
+    });
+    return hit;
+  };
   const standable = (x: number, y: number, clearance = 0.55): boolean => {
     if (Math.abs(x) > data.half - 2 || Math.abs(y) > data.half - 2) return false;
     if (!onBlock(x, y)) return false;
     if (world.buildings.index.find(x, y) >= 0) return false;
     if (rails.nearest(x, y, 2.6)) return false;
-    if (world.collision.nearest(x, y, clearance)) return false;
+    if (nearWall(x, y, clearance)) return false;
     for (const c of keepClear) if (Math.hypot(x - c.x, y - c.y) < c.r) return false;
     return true;
   };
@@ -53,7 +64,8 @@ export function createWalkSetup(
     const my = (ay + by) / 2;
     const reach = Math.hypot(bx - ax, by - ay) / 2 + 0.2;
     let hit = false;
-    const test = (s: { ax: number; ay: number; bx: number; by: number }) => {
+    const test = (s: { ax: number; ay: number; bx: number; by: number; kind?: string }) => {
+      if (s.kind === 'step') return;
       if (!hit && segmentsCross(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by)) hit = true;
     };
     world.collision.near(mx, my, reach, test);

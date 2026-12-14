@@ -729,6 +729,9 @@ export function createDriving(env: DrivingEnv): Driving {
             spin: body.wheelSpin,
             throttle: input.throttle,
             brake: input.brake,
+            // Im Stand setzt der Fahrer den rechten Fuß auf den Boden neben dem Rad (an einer Kante liegt er höher oder tiefer).
+            footGround:
+              kiez.groundAt(pose.x + Math.sin(pose.heading) * 0.35, pose.y - Math.cos(pose.heading) * 0.35) - body.lift,
           },
           dt,
         );

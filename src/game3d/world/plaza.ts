@@ -302,6 +302,9 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
     const soil = new CircleGeometry(1.0, 18);
     soil.rotateX(-Math.PI / 2);
     solid.add(soil, mat.props, { x: tree.x, y: h + 0.022, z: -tree.y, color: SOIL[index % SOIL.length] });
+    // Fürs Höhenfeld: Erde und Rost liegen bei +0,022 bis +0,04 (hier +0,03), der Rahmen bei +0,05.
+    ctx.raised.push({ shape: 'disc', kind: 'pit', x: tree.x, y: tree.y, r: 1.0, top: h + 0.03 });
+    ctx.raised.push({ shape: 'disc', kind: 'pitRim', x: tree.x, y: tree.y, r: 1.26, r0: 1.0, top: h + 0.05 });
     const frame = new RingGeometry(1.0, 1.26, 20);
     frame.rotateX(-Math.PI / 2);
     solid.add(frame, mat.props, { x: tree.x, y: h + 0.05, z: -tree.y, color: rng() < 0.5 ? STONE : 0x7c786e });
@@ -350,6 +353,21 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
         rotY: heading,
         color: 0x4a3b2a,
       });
+      // Höhenfeld: die Erde 6 cm hoch, die Randsteine 15 cm (Maße der Boxen unten, Ecken über die Achsenkoordinaten).
+      const rect = (a0: number, a1: number, b0: number, b1: number) => [
+        ...at(a0, b0),
+        ...at(a1, b0),
+        ...at(a1, b1),
+        ...at(a0, b1),
+      ];
+      ctx.raised.push({ shape: 'poly', kind: 'bed', pts: rect(s0, s1, t0, t1), top: CURB + 0.06 });
+      for (const kerb of [
+        rect(s0 - 0.08, s0 + 0.08, t0, t1),
+        rect(s1 - 0.08, s1 + 0.08, t0, t1),
+        rect(s0, s1, t0 - 0.08, t0 + 0.08),
+        rect(s0, s1, t1 - 0.08, t1 + 0.08),
+      ])
+        ctx.raised.push({ shape: 'poly', kind: 'bedKerb', pts: kerb, top: CURB + 0.15 });
       // Randsteine rundherum als vier Boxen.
       for (const [es, et, w, l] of [
         [s0, (t0 + t1) / 2, width, 0.16],

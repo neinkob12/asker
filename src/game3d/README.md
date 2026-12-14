@@ -498,6 +498,11 @@ Zweiräder haben eine **starre** Aufhängung (`SuspensionSpec.rigid`): Höhe und
 nur das Lehnen federt. Vorher sank das Vorderrad des Rollers am Bordstein ins Pflaster (Feder hinkte, Punktabtastung). Test:
 `drive/contact.test.ts` (beide Unterkanten ±1 cm über die Stufe).
 
+**Boden unter den Rädern (15.12.2026):** `wheelBottom` (`drive/contact.ts`) tastet den Bogen des Rades ab und verfeinert Sprünge
+(Kanten) per Halbieren, so sinkt auch an Bahnsteigkante und Bordstein nichts mehr ein (höchstens 1 cm, im Test geprüft). Auch die
+Räder des Autos (`carView`) nutzen den Bogenkontakt. Der stehende Fuß des Fahrers folgt der Höhe unter ihm (`footGround` in
+`RideInput`, geglättet in `rideAnimator`). Die Höhenwahrheit steht unter „Platz und Boden“.
+
 ## Bahn und Bus
 
 Stadtbahn und Busse am Chlodwigplatz, mit Fahrplan, Halt und Zielanzeigen. **Ohne Logo, Schriftzug oder Wappen**: nur Farben
@@ -632,6 +637,17 @@ Spielraum zum Feinstellen: `DETAIL_CUT` (Abstand der Auflage, 20 m; 30 m kostet 
 Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.mjs`, `lodStats()` am `BuildingsResult`.
 
 ## Platz und Boden
+
+- **Eine Wahrheit für die Bodenhöhe (15.12.2026, Rad „buggt im Boden“):** `world/raised.ts` (`GroundField`, `Kiez.ground`) kennt
+  Pflaster, Fahrbahn und Wiese als Grundhöhe und alles Erhöhte als eingetragene Fläche (`poly` konvex, mit `heights` als schiefe
+  Ebene, oder `disc` mit `r0` als Ring; Art `platform`, `ramp`, `edging`, `bed`, `bedKerb`, `pit`, `pitRim`). `kiez.groundAt` ist
+  `field.heightAt`. **Wer etwas Sichtbares über den Boden hebt, trägt Fläche und Oberkante dort ein** (Bahnsteig in `life/tramView.ts`,
+  Rampen und Einfassung in `ground.ts`, Beete und Baumscheiben in `plaza.ts`), sonst sinken Räder und Füße ein. Kanten, die höher sind
+  als `RIDE_STEP` (0,18 m), bekommen eine Stufenwand (`Segment.kind 'step'`, `top` = Höhe oben); niedrigere rollt man hinauf
+  (`wheelBottom` stützt sich an der Kante ab), zu Fuß steigt man mit `STEP_UP`. Passanten behandeln Stufenwände als begehbar
+  (`walkEnv`). Bahnsteige haben an beiden Enden Auffahrten. Geparkte Räder und Roller stehen auf der Höhe unter ihren Rädern
+  (`ParkedField.liftOf`). Tests: `life/groundHeight.test.ts` (Inventar auf dem echten Chlodwigplatz, sichtbare Oberkante gegen
+  Höhenfeld unter 2 cm), `world/raised.test.ts`, `drive/raisedDrive.test.ts`.
 
 Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese, sinnlose Bänke):
 
