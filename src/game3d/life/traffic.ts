@@ -14,8 +14,10 @@
 //     Wer lange ohne Grund steht, darf die Reservierung übergehen (löst Knoten), die Körperprüfung nie.
 
 import { keyedRandom } from '../../core';
+import type { Box } from './bodies';
 import { type LinePoint, segmentDistance, segmentsCross } from './geom';
 import { approachSpeed, type LaneNet, lightColor, NARROW_SPARE } from './lanes';
+import type { RailCrossing, RailZones } from './railZones';
 import { BUS_DWELL } from './transit';
 
 export const VEHICLE_KINDS = ['hatch', 'sedan', 'van', 'taxi', 'bike', 'escooter'] as const;
@@ -90,6 +92,8 @@ export interface Vehicle {
   braking: boolean;
   /** Wie lange schon ohne guten Grund fast stillstehend (Sekunden): löst Knoten an Kreuzungen. */
   stuck: number;
+  /** Sekunden, die das Fahrzeug nach langem Warten noch die Reservierung übergehen darf (sonst kriecht es: los, halt, los). */
+  freed: number;
   /** Wie lange schon fast stillstehend, gleich aus welchem Grund (Sekunden, zum Prüfen). */
   idle: number;
   /** Steht aus gutem Grund (Ampel, Haltestelle, Person, oder der Vordermann steht aus gutem Grund). */
@@ -136,6 +140,22 @@ export interface TrafficStepInput {
   mix: TrafficMix;
   /** Zeit der Ampeln (Sekunden). */
   time: number;
+  /** Wann ein Zug ein Gleisstück belegt (`TramSim.forecast`): Die Bahn hat Vorrang (siehe `railZones.ts`). */
+  railEta?: (
+    track: number,
+    t0: number,
+    t1: number,
+    out: { enter: number; leave: number },
+  ) => { enter: number; leave: number };
+  /** Die Wagenteile der Bahn als Körper: Kein Fahrzeug fährt in sie hinein. */
+  tramBodies?: readonly Box[];
+  /** Feste Körper auf oder neben der Fahrbahn (Auto des Spielers, abgestellte Räder und Autos): davor wartet der Verkehr und weicht aus. */
+  solids?: readonly Box[];
+}
+
+export interface TrafficOptions {
+  /** Wo die Spuren in den Lichtraum der Bahn ragen (`computeRailZones`). */
+  zones?: RailZones;
 }
 
 /** Fahrzeuge leben in diesem Umkreis um den Spieler; neue kommen zwischen SPAWN_MIN und SPAWN_MAX hinzu. */
@@ -143,6 +163,27 @@ export const TRAFFIC_RADIUS = 170;
 const SPAWN_MIN = 60;
 const SPAWN_MAX = 150;
 const LOOK_AHEAD = 32;
+/** Reserve (Sekunden), die ein Fahrzeug über die Zeit zum Räumen eines Gleisbereichs hinaus verlangt. */
+const RAIL_MARGIN = 1;
+/** So weit (Meter) hinter dem Lichtraum zählt der Platz, in dem ein Fahrzeug stehen kann, und der Abstand je Fahrzeug darin. */
+const STORAGE = 35;
+const STORAGE_GAP = 1.5;
+/** Seitenabstand (Meter) beim Vorbeifahren an festen Körpern auf der Fahrbahn und das Tempo dabei (m/s). */
+const PASS_CLEAR = 1.0;
+const PASS_SPEED = 4.5;
+/** Wer an der Einmündung steht und weiter als so weit (Meter) davor, hält den Ring nicht auf. */
+const MERGE_NEAR = 3;
+/** Ein Fahrzeug im Gleisbereich wartet nur auf einen Einfädelnden, dessen Nase weniger weit (Meter) vor der Einmündung ist. */
+const MERGE_ZONE = 8;
+/** Zusätzlicher Abstand (Meter) beim Einfädeln, bis die Wege zweier Bögen zusammenfallen. */
+const MERGE_GAP = 3.5;
+/** Höchstens so viel vom Kreisel (Anteil der Länge) darf mit Fahrzeugen belegt sein, wenn ein weiteres einfährt; Abstand je Fahrzeug. */
+const RING_FILL = 0.35;
+const RING_GAP = 1.5;
+/** Gewicht, mit dem ein Fahrzeug im Kreisel eine Ausfahrt gegenüber einer weiteren Runde bevorzugt. */
+const RING_LEAVE = 3;
+/** Ein Rundweg (Kreisel) ist höchstens so lang (Meter). */
+const RING_MAX = 160;
 const ACCEL = 2.2;
 const BRAKE = 5.5;
 /** Bequemes Bremsen (m/s²) für Autos und Busse. */
@@ -155,6 +196,8 @@ const LEAVE_CLEAR = 2;
 const PATH_WIDTH = 2.4;
 /** Nach so vielen Sekunden Stillstand ohne Grund darf ein Fahrzeug die Reservierung übergehen. */
 const STUCK_RESERVE = 7;
+/** So lange (Sekunden) darf es danach die Reservierung weiter übergehen. */
+const FREED_FOR = 8;
 /** Wer nicht beim Spieler ist und so lange ohne Grund steht, verschwindet (löst seltene Knoten). */
 const STUCK_REMOVE_FAR = 14;
 const STUCK_REMOVE = 45;
@@ -217,10 +260,13 @@ export function routeIndexOf(route: RoutePlan, arc: number): number {
 /** Kreise, die einen Körper abdecken: (x, y, Radius) hintereinander. */
 interface Bodies {
   data: number[];
-  owner: Vehicle[];
+  /** Zu welchem Fahrzeug der Kreis gehört; null: fester Körper (Bahn, Auto des Spielers, Abgestelltes). */
+  owner: (Vehicle | null)[];
+  /** Ob der Kreis zu einem festen Körper gehört, an dem ein Auto nach einer Weile vorbeifährt (Solid), nicht zur Bahn. */
+  solid: boolean[];
 }
 
-export function createTraffic(net: LaneNet, key: string): TrafficSim {
+export function createTraffic(net: LaneNet, key: string, options: TrafficOptions = {}): TrafficSim {
   const rng = keyedRandom(`life:traffic:${key}`);
   const vehicles: Vehicle[] = [];
   const buses: Vehicle[] = [];
@@ -235,18 +281,34 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const conflicts = junctionConflicts(net);
   /** Wie viele Fahrzeuge auf einem Bogen sind oder ihn für sich frei haben. */
   const occupied = new Int32Array(net.lanes.length);
+  /** Kreisel: Spuren, die zu einem kurzen Rundweg gehören (Nummer des Kreisels, sonst -1), und die Länge jedes Rundwegs. */
+  const { ringOf, ringLength } = findRings(net);
+  const ringLoad = new Float64Array(ringLength.length);
   /** Quellspur jedes Bogens (die Spur, von der er abgeht). */
   const sourceOf = new Int32Array(net.lanes.length).fill(-1);
   for (const lane of net.lanes) if (lane.road >= 0) for (const j of lane.next) sourceOf[j] = lane.id;
+  /** Bögen, die in dieselbe Spur münden wie ein Bogen (Einfädeln, Reißverschluss): Wer näher an der Einmündung ist, fährt zuerst. */
+  const mergers: number[][] = net.lanes.map(() => []);
+  for (const a of net.lanes) {
+    if (a.road >= 0 || a.next.length === 0) continue;
+    for (const b of net.lanes) if (b.road < 0 && b.id !== a.id && b.next[0] === a.next[0]) mergers[a.id].push(b.id);
+  }
   // Kette der Spuren vor einem Fahrzeug (wiederverwendet).
   const CHAIN = 14;
   /** Markierung in `chainOf` für Nachbarbögen (Zahl + Index des Bogens in der Kette) und wie weit ihr gemeinsamer Anfang reicht. */
   const SIBLING = 100;
   const SIBLING_ZONE = 9;
+  /** Markierung in `chainOf` für Bögen, die in dieselbe Spur münden wie ein Bogen der Kette (Zahl + Index der Zielspur). */
+  const MERGE = 1000;
   const chainIds = new Int32Array(CHAIN);
   const chainBase = new Float64Array(CHAIN);
   const chainOf = new Int32Array(net.lanes.length).fill(-1);
-  const bodies: Bodies = { data: [], owner: [] };
+  const bodies: Bodies = { data: [], owner: [], solid: [] };
+  const zones: RailZones = options.zones ?? [];
+  let railEta: TrafficStepInput['railEta'];
+  const eta = { enter: 0, leave: 0 };
+  let tramBodies: readonly Box[] = [];
+  let solids: readonly Box[] = [];
 
   const pickWeighted = <T>(entries: readonly [T, number][]): T => {
     const sum = entries.reduce((a, [, w]) => a + w, 0);
@@ -297,6 +359,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       width: spec.width,
       braking: false,
       stuck: 0,
+      freed: 0,
       idle: 0,
       blocked: 0,
       excused: false,
@@ -316,8 +379,10 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const buildBodies = () => {
     const data = bodies.data;
     const owner = bodies.owner;
+    const solid = bodies.solid;
     data.length = 0;
     owner.length = 0;
+    solid.length = 0;
     const circles = (v: Vehicle) => {
       if (v.bus) {
         const route = v.bus.route;
@@ -329,6 +394,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
           routePoint(route, Math.max(0, arc), probe);
           data.push(probe.x, probe.y, r);
           owner.push(v);
+          solid.push(false);
         }
         return;
       }
@@ -339,10 +405,25 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
         const along = count === 1 ? 0 : (k - 1) * reach;
         data.push(v.x + v.dx * along, v.y + v.dy * along, r);
         owner.push(v);
+        solid.push(false);
       }
     };
     for (const v of vehicles) circles(v);
     for (const v of buses) circles(v);
+    // Feste Körper: Kreise entlang der Länge (die Breite bestimmt den Radius).
+    const fixed = (box: Box, isSolid: boolean) => {
+      const r = Math.max(0.2, box.hw);
+      const reach = Math.max(0, box.hl - r);
+      const count = reach < 0.2 ? 1 : Math.ceil(reach / (r * 0.8)) + 1;
+      for (let k = 0; k < count; k++) {
+        const along = count === 1 ? 0 : -reach + (2 * reach * k) / (count - 1);
+        data.push(box.x + box.dx * along, box.y + box.dy * along, r);
+        owner.push(null);
+        solid.push(isSolid);
+      }
+    };
+    for (const box of tramBodies) fixed(box, false);
+    for (const box of solids) fixed(box, true);
   };
 
   /** Reihenfolge der Schritte: Belegung und Körper stehen zu Beginn jedes Schritts; beim Füllen vor dem ersten fehlen sie. */
@@ -370,6 +451,8 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       // In schmalen Gassen fahren keine Transporter.
       if (lane.strip < spec.width + NARROW_SPARE) continue;
       if (!spotFree(point.x, point.y, spec.length / 2 + 6)) continue;
+      // Nicht in oder knapp vor den Lichtraum der Bahn setzen.
+      if ((zones[laneId] ?? []).some((z) => s > z.s0 - spec.length - 4 && s < z.s1 + spec.length + 2)) continue;
       const v = newVehicle(kind, laneId, s, lane.speed * spec.pace * 0.8);
       // Nicht vor eine Schlange oder rote Ampel setzen, die es mit dem Anfangstempo nicht mehr schafft.
       countOccupiedIfNeeded();
@@ -390,6 +473,8 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const spotFree = (x: number, y: number, radius: number): boolean => {
     for (const v of vehicles) if (Math.hypot(v.x - x, v.y - y) < radius + v.length / 2) return false;
     for (const b of buses) if (busTouches(b, x, y, radius)) return false;
+    for (const box of solids) if (Math.hypot(box.x - x, box.y - y) < radius + box.hl + box.hw) return false;
+    for (const box of tramBodies) if (Math.hypot(box.x - x, box.y - y) < radius + box.hl + box.hw) return false;
     return true;
   };
   const busTouches = (b: Vehicle, x: number, y: number, radius: number): boolean => {
@@ -417,7 +502,9 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       const start = target.poly.at(0);
       // Breite Fahrzeuge meiden Gassen, in die sie nicht mit Luft passen (wenn es eine andere Wahl gibt).
       const fits = target.strip >= width + NARROW_SPARE ? 1 : 0.02;
-      return [id, fits * (0.4 + 2 * Math.max(0, end.dx * start.dx + end.dy * start.dy) ** 2)];
+      // Im Kreisel fährt man nicht gern mehrere Runden: Wer hinauskann, tut es mit gutem Grund öfter.
+      const leaves = ringOf[laneId] >= 0 && ringOf[target.id] < 0 ? RING_LEAVE : 1;
+      return [id, leaves * fits * (0.4 + 2 * Math.max(0, end.dx * start.dx + end.dy * start.dy) ** 2)];
     });
     return pickWeighted(options);
   };
@@ -468,18 +555,62 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
   const ownsLane = (v: Vehicle, laneId: number): boolean =>
     v.lane === laneId || v.held.includes(laneId) || v.trail.includes(laneId);
 
+  /** Spuren vor `laneId` im Ring (samt Abstand ihres Endes zum Ende von `laneId`, Meter) bis 45 m davor. */
+  const upstreamCache = new Map<number, [number, number][]>();
+  const upstream = (laneId: number): [number, number][] => {
+    const cached = upstreamCache.get(laneId);
+    if (cached) return cached;
+    const out: [number, number][] = [[laneId, 0]];
+    const seen = new Set([laneId]);
+    for (let i = 0; i < out.length; i++) {
+      const [id, behind] = out[i];
+      if (ringOf[id] < 0) continue;
+      for (const lane of net.lanes) {
+        if (!lane.next.includes(id) || seen.has(lane.id) || ringOf[lane.id] < 0) continue;
+        const dist = behind + net.lanes[id].poly.length;
+        if (dist > 60) continue;
+        seen.add(lane.id);
+        out.push([lane.id, dist]);
+      }
+    }
+    upstreamCache.set(laneId, out);
+    return out;
+  };
+
   /** Darf `v` in den Bogen (frei von kreuzenden und einmündenden Bögen, dahinter Platz für die ganze Länge)? */
   /** Fährt `o` auf demselben Weg hinter `v` her (dann wartet er auf `v`, nicht umgekehrt)? */
   const isBehind = (o: Vehicle, v: Vehicle): boolean =>
     o.path.includes(v.lane) || o.held.includes(v.lane) || v.trail.includes(o.lane) || (o.lane === v.lane && o.s < v.s);
+
+  /** Ragt das Fahrzeug (Nase bis Heck, auch auf den Spuren hinter der Mitte) in den Lichtraum der Bahn? */
+  const inRailZone = (v: Vehicle): boolean => {
+    if (zones.length === 0) return false;
+    const half = v.length / 2;
+    for (const z of zones[v.lane] ?? []) if (v.s + half > z.s0 && v.s - half < z.s1) return true;
+    for (const t of v.trail) if ((zones[t] ?? []).length > 0) return true;
+    return false;
+  };
 
   let whyNot = '';
   /** Wer den Eintritt verwehrt (für die Frage, ob das Warten einen guten Grund hat). */
   let blocker: Vehicle | null = null;
   const canEnter = (v: Vehicle, arc: number, bypass: boolean): boolean => {
     blocker = null;
+    const ringArc = !net.lanes[arc].entry;
+    // In den Kreisel fährt nur, wer ihn nicht füllt: Ein voller Ring steht für immer (jeder wartet auf den Nächsten).
+    if (!ringArc) {
+      const ring = ringOf[net.lanes[arc].next[0] ?? -1];
+      if (ring >= 0 && ringLoad[ring] + v.length + RING_GAP > RING_FILL * ringLength[ring]) {
+        whyNot = 'ring full';
+        blocker = null;
+        return false;
+      }
+    }
     for (const c of conflicts[arc]) {
       if (occupied[c] === 0) continue;
+      // Ein Bogen im Ring hat Vorfahrt vor Einfahrenden: Wer in dieselbe Spur mündet, ist für ihn ein Vordermann (siehe
+      // `MERGE` in `lookAhead`), kein Grund zu warten.
+      if (ringArc && net.lanes[c].next[0] === net.lanes[arc].next[0]) continue;
       for (const list of [vehicles, buses]) {
         for (const o of list) {
           if (o === v || !ownsLane(o, c) || isBehind(o, v)) continue;
@@ -491,6 +622,11 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     }
     const target = net.lanes[arc].next[0];
     if (target === undefined) return true;
+    // Ein Bogen ohne kreuzende oder einmündende Wege (im Ring, geradeaus mit Vorfahrt) hat niemanden, den er blockieren könnte:
+    // Dort regelt allein der Abstand zum Vordermann. Ein "Platz dahinter" würde nur zusätzlich Ketten von Wartenden schaffen.
+    if (conflicts[arc].length === 0 && !net.lanes[arc].entry) return true;
+    // Wer im Gleisbereich ist, bleibt dort nicht stehen, um auf Platz hinter dem Bogen zu warten: Er folgt seinem Vordermann.
+    if (inRailZone(v)) return true;
     // Wer lange festsitzt, verlangt nur noch Platz für die Nase (sonst steht ein Knoten für immer). Kreuzende Bögen
     // übergeht niemand: Dort würden sich Körper durchdringen.
     const room = bypass ? 3 : v.length + 1.5;
@@ -512,24 +648,38 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       if (next === undefined) break;
       laneId = next;
     }
-    // Wer in einen Kreisel einfädelt, lässt dem Ring den Vortritt: Kommt dort schon einer an, wartet er.
+    // Wer in einen Kreisel einfädelt, lässt dem Ring den Vortritt: Kommt dort einer an (auf der Spur vor dem Ringbogen oder
+    // weiter davor), der die Einmündung in ~3 s erreicht, wartet er.
     if (net.lanes[arc].entry) {
       for (const c of conflicts[arc]) {
         if (net.lanes[c].next[0] !== target) continue;
         const from = sourceOf[c];
         if (from < 0) continue;
-        const reach = net.lanes[from].poly.length;
-        for (const list of [vehicles, buses]) {
-          for (const o of list) {
-            if (o === v || o.lane !== from || reach - o.s - o.length / 2 >= 12 + o.speed * 1.5) continue;
-            whyNot = `ring ${o.id}`;
-            blocker = o;
-            return false;
+        for (const [laneId, behind] of upstream(from)) {
+          const reach = net.lanes[laneId].poly.length + behind;
+          for (const list of [vehicles, buses]) {
+            for (const o of list) {
+              if (o === v || o.lane !== laneId || reach - o.s - o.length / 2 >= 12 + o.speed * 3) continue;
+              whyNot = `ring ${o.id}`;
+              blocker = o;
+              return false;
+            }
           }
         }
       }
     }
     return true;
+  };
+
+  /** Kommt auf einem der Gleise dieser Zone ein Zug, der sie innerhalb von `within` Sekunden erreicht, oder ist einer dort? */
+  const railClosed = (crossings: readonly RailCrossing[], within: number): boolean => {
+    if (!railEta) return false;
+    for (const c of crossings) {
+      railEta(c.track, c.t0, c.t1, eta);
+      // Der Zug ist noch nicht durch (sonst hätte `railEta` ihn übersprungen) und kommt, bevor wir hinaus sind.
+      if (eta.enter < within) return true;
+    }
+    return false;
   };
 
   interface Look {
@@ -547,8 +697,25 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     curve: number;
     /** Abstand (Glieder) zum guten Grund des Wartens; 99: keiner. */
     hops: number;
+    /** Wie weit (Meter, links negativ) das Fahrzeug ausscheren muss, um an einem festen Körper vor ihm vorbeizukommen; 0: nichts im Weg. */
+    pass: number;
+    /** Ein fester Körper ist vor oder neben dem Fahrzeug nah genug, dass der Seitenabstand gehalten werden muss. */
+    hold: boolean;
+    /** ... und liegt weniger als 10 m vor der Front (oder daneben): langsam vorbei. */
+    near: boolean;
   }
-  const look: Look = { gap: 0, hard: 0, bike: false, reason: false, person: 0, curve: 0, hops: 99 };
+  const look: Look = {
+    gap: 0,
+    hard: 0,
+    bike: false,
+    reason: false,
+    person: 0,
+    curve: 0,
+    hops: 99,
+    pass: 0,
+    hold: false,
+    near: false,
+  };
 
   /** Alles, was vor `v` bremst: schreibt in `look`. */
   const lookAhead = (v: Vehicle, input: TrafficStepInput) => {
@@ -568,19 +735,48 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       if (net.lanes[chainIds[i]].road >= 0) continue;
       for (const sib of net.lanes[chainIds[i - 1]].next) if (chainOf[sib] < 0) chainOf[sib] = SIBLING + i;
     }
-    const stuckFree = v.stuck > STUCK_RESERVE;
+    // Bögen, die in dieselbe Spur münden wie ein Bogen der Kette: Der Vordermann ist, wer der Einmündung näher ist.
+    for (let i = 1; i < n; i++) {
+      if (net.lanes[chainIds[i - 1]].road >= 0 || net.lanes[chainIds[i]].road < 0) continue;
+      for (const other of mergers[chainIds[i - 1]]) if (chainOf[other] < 0) chainOf[other] = MERGE + i;
+    }
+    if (v.stuck > STUCK_RESERVE) v.freed = FREED_FOR;
+    const stuckFree = v.freed > 0;
 
     // 1. Fahrzeuge vor uns auf der Kette.
     const follow = (o: Vehicle) => {
       if (o === v) return;
       let at = chainOf[o.lane];
       if (at < 0) return;
-      if (at >= SIBLING) {
+      let ahead: number;
+      if (at >= MERGE) {
+        // Auf einem Bogen, der in dieselbe Spur mündet: So weit vor uns wäre seine Mitte, wenn sein Bogen unserer Kette folgte.
+        at -= MERGE;
+        ahead = chainBase[at] - net.lanes[o.lane].poly.length + o.s;
+        // Wer mit der Nase zuerst an der Einmündung ist, fährt zuerst (Gleichstand: der mit der kleineren Nummer).
+        const lead = ahead + o.length / 2 - half;
+        if (lead < 0 || (lead === 0 && o.id > v.id)) return;
+        // Wer im Gleisbereich ist, wartet dort auf niemanden; und wer noch weit vor der Einmündung steht, ist keine Spitze.
+        const toMerge = net.lanes[o.lane].poly.length - o.s - o.length / 2;
+        if (inRailZone(v) && toMerge > MERGE_ZONE) return;
+        if (o.speed < 1 && toMerge > MERGE_NEAR) return;
+        if (ahead < LOOK_AHEAD + half) {
+          // Die Wege laufen schräg zusammen: Bis sie sich ganz decken, ragen die Körper nebeneinander in die Breite.
+          const free = ahead - (v.length + o.length) / 2 - MERGE_GAP;
+          if (free < gap) {
+            gap = free;
+            bike = isBike(o) && !isBike(v);
+            leader = o;
+            why = `merge ${o.id}`;
+          }
+        }
+        return;
+      } else if (at >= SIBLING) {
         // Auf einem Nachbarbogen zählt nur, wer noch nah am gemeinsamen Anfang steht.
         if (o.s > SIBLING_ZONE) return;
         at -= SIBLING;
-      }
-      const ahead = chainBase[at] + o.s;
+        ahead = chainBase[at] + o.s;
+      } else ahead = chainBase[at] + o.s;
       if (ahead < 0 || (ahead === 0 && o.id > v.id) || ahead > LOOK_AHEAD + half) return;
       const free = ahead - (v.length + o.length) / 2;
       if (free < gap) {
@@ -595,6 +791,13 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
 
     // 2. Körper vor der Front (auch quer stehende), kurze Reichweite.
     let hard = Number.POSITIVE_INFINITY;
+    let solidAhead = Number.POSITIVE_INFINITY;
+    let needLeft = 0;
+    let needRight = 0;
+    let nearest = Number.POSITIVE_INFINITY;
+    let nearestSide = 0;
+    let hold = false;
+    let near = false;
     const data = bodies.data;
     const owner = bodies.owner;
     const hw = v.width / 2;
@@ -603,14 +806,40 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       const rx = data[k * 3] - v.x;
       const ry = data[k * 3 + 1] - v.y;
       const a = rx * v.dx + ry * v.dy;
-      if (a <= 0 || a > half + 14 + data[k * 3 + 2]) continue;
-      const lateral = Math.abs(rx * v.dy - ry * v.dx);
       const r = data[k * 3 + 2];
+      const signed = rx * v.dy - ry * v.dx;
+      // Feste Körper (Auto des Spielers, abgestellte Räder): Seitenabstand halten, solange die Karosserie auch nur ein Stück
+      // daneben liegt (nicht nur davor, sonst schwenkt das Fahrzeug zurück, während es noch neben ihm ist).
+      if (bodies.solid[k] && a > -half - r - 0.5 && a < half + 18 + r) {
+        const need = hw + r + PASS_CLEAR - Math.abs(signed);
+        if (need > -0.3) {
+          hold = true;
+          if (a < half + 10 + r) near = true;
+          if (need > 0) {
+            if (signed >= 0) needLeft = Math.max(needLeft, need);
+            else needRight = Math.max(needRight, need);
+            if (Math.abs(signed) < nearest) {
+              nearest = Math.abs(signed);
+              nearestSide = signed >= 0 ? -1 : 1;
+            }
+          }
+        }
+      }
+      if (a <= 0 || a > half + 14 + r) continue;
+      const lateral = Math.abs(signed);
       if (lateral >= hw + r + 0.05) continue;
       // Gegenverkehr, der nur streift, zählt nicht; wer schon neben uns steht (a < half) auch nicht.
       const d = a - half - r;
       if (d < -r * 2) continue;
       if (d < hard) hard = d;
+      if (bodies.solid[k] && d < solidAhead) solidAhead = d;
+    }
+    // Wohin ausweichen: wer schon zur Seite gerückt ist, bleibt auf der Seite (links: negativ).
+    let pass = 0;
+    if (needLeft > 0 || needRight > 0) {
+      const side = Math.abs(v.shift) > 0.4 ? Math.sign(v.shift) : nearestSide;
+      pass = side < 0 ? -needLeft : needRight;
+      if (pass === 0) pass = side < 0 ? needRight : -needLeft;
     }
 
     // 3. Personen auf der Fahrbahn.
@@ -624,6 +853,9 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       if (Math.abs(rx * v.dy - ry * v.dx) > hw + 0.9) continue;
       person = Math.min(person, ahead - half - 0.6);
     }
+    // Ein fester Körper auf der Fahrbahn (Auto des Spielers, abgestelltes Rad) zählt wie ein Mensch: davor halten,
+    // nach einer Weile vorbeifahren, wenn die Gegenspur frei ist.
+    if (solidAhead < LOOK_AHEAD) person = Math.min(person, solidAhead + 0.4);
     if (person < gap) {
       gap = person;
       bike = false;
@@ -656,6 +888,85 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       }
     }
 
+    // 4b. Gleise: Die Bahn hat Vorrang, und im Gleis wird nie gewartet. Vor dem Lichtraum hält, wer einen Zug kommen sieht
+    // oder wer ihn nicht ganz räumen könnte (kommt ein Zug, bevor er hinaus ist; fehlt dahinter Platz für die ganze Länge).
+    // Wer schon drin ist, fährt hinaus. Zonen, die ineinander übergehen (Bogen und Ring, zwei Gleise), sind eine.
+    let railHold = false;
+    if (zones.length > 0) {
+      const found: { from: number; to: number; crossings: RailCrossing[]; lane: number }[] = [];
+      let open: (typeof found)[number] | null = null;
+      for (let i = 0; i < n; i++) {
+        const list = zones[chainIds[i]];
+        if (!list || list.length === 0) continue;
+        for (const zone of list) {
+          const za = chainBase[i] + zone.s0;
+          const zb = chainBase[i] + zone.s1;
+          if (open && za - open.to < 3) {
+            open.to = Math.max(open.to, zb);
+            open.crossings = open.crossings.concat(zone.crossings);
+            continue;
+          }
+          open = { from: za, to: zb, crossings: zone.crossings.slice(), lane: i };
+          found.push(open);
+        }
+      }
+      for (let zi = 0; zi < found.length; zi++) {
+        const zone = found[zi];
+        const toZone = zone.from - half;
+        const behind = zone.to + half;
+        // Schon ganz hindurch (das Heck ist hinter dem Lichtraum) oder mit der Nase schon drin.
+        if (behind < 0 || toZone < -0.2 || toZone > LOOK_AHEAD + v.speed * 0.5) continue;
+        // Weg, den das Fahrzeug fahren muss, bis sein Heck hinter dem Lichtraum ist (Nase bis zum Ende plus ganze Länge).
+        const run = zone.to + v.length - half;
+        // Zeit dafür (aus dem Stand beschleunigt es, sonst fährt es mit seinem Tempo) mit etwas Reserve.
+        const accel = v.bus ? BUS_ACCEL : ACCEL;
+        const need = (Math.sqrt(v.speed * v.speed + 2 * accel * Math.max(0, run)) - v.speed) / accel + RAIL_MARGIN;
+        let closed = railClosed(zone.crossings, need);
+        let railWhy = 'rail closed';
+        // Erst kurz vor dem Lichtraum festlegen (davor bremst nur, was ohnehin bremst) und dann nur einfahren, wenn dahinter
+        // Platz für die ganze Länge ist (der Speicher bis zum nächsten Lichtraum oder 35 m).
+        if (!closed && !stuckFree && toZone < (v.speed * v.speed) / 5 + 6) {
+          let end = zone.to + STORAGE;
+          if (found[zi + 1]) end = Math.min(end, found[zi + 1].from - 1);
+          const lastLane = net.lanes[chainIds[n - 1]];
+          const chainEnd = chainBase[n - 1] + lastLane.poly.length;
+          // Am Rand des Ausschnitts fährt das Fahrzeug aus der Welt: Dort braucht es keinen Platz dahinter.
+          if (end > chainEnd && (lastLane.exit || lastLane.next.length === 0)) end = zone.to + 1e3;
+          else end = Math.min(end, chainEnd);
+          let used = v.length + STORAGE_GAP;
+          const claim = (o: Vehicle) => {
+            if (o === v) return;
+            let at = chainOf[o.lane];
+            if (at < 0 || (at >= SIBLING && at < MERGE)) return;
+            // Wer von einem Bogen in unsere Spur einfädelt, nimmt dort bald Platz weg.
+            let pos: number;
+            if (at >= MERGE) {
+              at -= MERGE;
+              pos = chainBase[at] - net.lanes[o.lane].poly.length + o.s;
+            } else pos = chainBase[at] + o.s;
+            if (pos > 0 && pos <= end) used += o.length + STORAGE_GAP;
+          };
+          for (const o of vehicles) claim(o);
+          for (const o of buses) claim(o);
+          // Der Speicher zählt ab dem Ende des Lichtraums.
+          if (used > end - zone.to) {
+            closed = true;
+            railWhy = 'rail storage';
+          }
+        }
+        if (!closed) continue;
+        if (toZone < gap) {
+          gap = toZone;
+          bike = false;
+          leader = null;
+          why = railWhy;
+        }
+        if (toZone < 14 && railWhy === 'rail closed') railHold = true;
+        // Ein Bogen mit Gleis wird erst reserviert, wenn der Lichtraum frei ist.
+        redIndex = Math.min(redIndex, Math.max(0, net.lanes[chainIds[zone.lane]].road < 0 ? zone.lane - 1 : zone.lane));
+      }
+    }
+
     // 5. Bögen über Kreuzungen: frei geben lassen, bevor die Front sie erreicht.
     const threshold = (v.speed * v.speed) / 5 + 5;
     for (let i = 1; i < n; i++) {
@@ -674,6 +985,8 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
           bike = false;
           leader = blocker;
           why = `arc ${arc} ${whyNot}`;
+          // Wer dem Ring den Vortritt lässt (oder auf Platz im Ring wartet), hat einen guten Grund zum Stehen.
+          if (whyNot.startsWith('ring')) reason = true;
         }
         break;
       }
@@ -710,16 +1023,21 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     for (let i = 0; i < n; i++) {
       chainOf[chainIds[i]] = -1;
       if (i > 0) for (const sib of net.lanes[chainIds[i - 1]].next) chainOf[sib] = -1;
+      if (i > 0) for (const other of mergers[chainIds[i - 1]]) chainOf[other] = -1;
     }
 
     if (hard < gap - 2 && hard < 6) why = 'body';
+    else if (why === '' && curve < 0.8) why = 'curve';
     v.why = why;
     look.gap = gap;
     look.hard = hard;
     look.bike = bike;
     look.person = person;
+    look.pass = pass;
+    look.hold = hold;
+    look.near = near;
     look.curve = curve;
-    const base = reason || lightHold || (person < 8 && person === gap);
+    const base = reason || lightHold || railHold || (person < 8 && person === gap);
     const lead = leader as Vehicle | null;
     look.hops = base ? 0 : lead && lead.hops < EXCUSE_HOPS ? lead.hops + 1 : 99;
     look.reason = look.hops < 99;
@@ -760,6 +1078,12 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     };
     for (const v of vehicles) add(v);
     for (const v of buses) add(v);
+    ringLoad.fill(0);
+    for (const list of [vehicles, buses])
+      for (const v of list) {
+        const ring = ringOf[v.lane];
+        if (ring >= 0) ringLoad[ring] += v.length + RING_GAP;
+      }
   };
 
   /** Ein Fahrzeug um dt weiter; gibt false zurück, wenn es entfernt werden soll. */
@@ -773,6 +1097,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
       ? Math.min(lane.speed * 0.92, 11.5)
       : Math.min((spec as VehicleSpec).max, lane.speed * (spec as VehicleSpec).pace * v.temper);
     cruise = Math.min(cruise, look.curve);
+    if (look.near && look.hold) cruise = Math.min(cruise, PASS_SPEED);
     const comfort = run ? BUS_COMFORT : COMFORT;
     let want = Math.min(
       approachSpeed(cruise, look.gap, comfort, keepOf(v)),
@@ -798,6 +1123,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
         }
       }
     }
+    v.freed = Math.max(0, v.freed - dt);
     const before = v.speed;
     const accel = run ? BUS_ACCEL : ACCEL;
     const hard = look.gap < 6 && v.speed > 2 ? BRAKE : run ? BUS_COMFORT : BRAKE;
@@ -814,6 +1140,15 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     v.blocked = still && look.person < 5 ? v.blocked + dt : Math.max(0, v.blocked - dt);
     let shiftGoal = look.bike && look.gap < 14 ? -0.75 : 0;
     if (v.blocked > EVADE_AFTER && !edge && oncomingFree(v)) shiftGoal = -Math.min(EVADE_SHIFT, lane.evade);
+    // Ein fester Körper vor oder neben uns (abgestelltes Rad, Spielerauto): mit Abstand vorbeifahren, wenn es der Platz in der
+    // eigenen Spur erlaubt oder die Gegenspur frei ist, und den Abstand halten, bis das Heck vorbei ist; sonst davor warten.
+    if (look.hold) {
+      const slack = Math.max(0, lane.strip / 2 - v.width / 2 - 0.1);
+      const goal = v.shift + look.pass;
+      const leftOk = look.pass >= 0 || goal >= 0 || -goal <= slack || (oncomingFree(v) && -goal <= lane.evade);
+      const rightOk = look.pass <= 0 || goal <= Math.max(v.shift, slack + 0.3);
+      if (leftOk && rightOk) shiftGoal = goal;
+    }
     // Ein Bus rückt vor und nach der Haltestelle an den Bordstein (die Spur liegt mittig im Streifen, die Haltestelle am Rand).
     if (run && lane.road >= 0) {
       const front = run.route.starts[run.index] + v.s + v.length / 2;
@@ -852,6 +1187,13 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     return true;
   };
 
+  /** Merkt sich Bahn und feste Körper dieses Schritts (die Körperkreise werden daraus neu gebaut). */
+  const take = (input: TrafficStepInput) => {
+    railEta = input.railEta;
+    tramBodies = input.tramBodies ?? [];
+    solids = input.solids ?? [];
+  };
+
   const spawnInput: TrafficStepInput = { player: { x: 0, y: 0 }, movers: [], mix: { cars: 0, bikes: 0 }, time: 0 };
 
   const sim: TrafficSim = {
@@ -888,6 +1230,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     },
     fill(input) {
       prepared = false;
+      take(input);
       const want = input.mix;
       for (let i = 0; i < 80; i++) {
         const now = counts();
@@ -897,6 +1240,7 @@ export function createTraffic(net: LaneNet, key: string): TrafficSim {
     },
     step(dt, input) {
       if (dt <= 0) return;
+      take(input);
       // Neue Fahrzeuge am Rand des Umkreises, höchstens eines pro Schritt.
       const now = counts();
       if (now.cars < input.mix.cars) trySpawn(input, false, false);
@@ -971,6 +1315,9 @@ export function junctionConflicts(net: LaneNet): number[][] {
       const lb = junctions[b];
       if (Math.hypot(centers[a].x - centers[b].x, centers[a].y - centers[b].y) > 45) continue;
       if (source.get(la.id) === source.get(lb.id)) continue;
+      // Hintereinander im selben Strom (der Bogen mündet in die Spur, aus der der andere abgeht): kein Konflikt, dort regelt
+      // der Abstand zum Vordermann die Reihenfolge (sonst passt nur ein Fahrzeug auf kurze Stücke im Kreisel).
+      if (la.next[0] === source.get(lb.id) || lb.next[0] === source.get(la.id)) continue;
       if (la.next[0] === lb.next[0] || pathsTouch(paths[a], paths[b])) {
         conflicts[la.id].push(lb.id);
         conflicts[lb.id].push(la.id);
@@ -993,4 +1340,47 @@ function pathsTouch(a: readonly number[], b: readonly number[]): boolean {
     }
   }
   return false;
+}
+
+/** Findet Kreisel: Spuren, die auf einem Rundweg von höchstens `RING_MAX` Metern liegen, der zu sich zurückführt. */
+export function findRings(net: LaneNet): { ringOf: Int32Array; ringLength: number[] } {
+  const ringOf = new Int32Array(net.lanes.length).fill(-1);
+  const ringLength: number[] = [];
+  const path: number[] = [];
+  const hit = (start: number, ring: number) => {
+    const walk = (id: number, length: number): boolean => {
+      let found = false;
+      for (const next of net.lanes[id].next) {
+        if (next === start) {
+          for (const p of path) ringOf[p] = ring;
+          found = true;
+          continue;
+        }
+        const total = length + net.lanes[next].poly.length;
+        if (total > RING_MAX || path.includes(next)) continue;
+        path.push(next);
+        if (walk(next, total)) found = true;
+        path.pop();
+      }
+      return found;
+    };
+    path.length = 0;
+    path.push(start);
+    return walk(start, net.lanes[start].poly.length);
+  };
+  // Nur Spuren, in die ein Einfädel-Bogen führt, können Teil eines Kreisels sein.
+  for (const lane of net.lanes) {
+    if (!lane.entry) continue;
+    const target = lane.next[0];
+    if (target === undefined || ringOf[target] >= 0) continue;
+    const ring = ringLength.length;
+    if (hit(target, ring)) {
+      let total = 0;
+      ringOf.forEach((r, id) => {
+        if (r === ring) total += net.lanes[id].poly.length;
+      });
+      ringLength.push(total);
+    }
+  }
+  return { ringOf, ringLength };
 }

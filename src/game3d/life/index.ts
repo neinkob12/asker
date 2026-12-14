@@ -7,7 +7,8 @@ import { Group, type Object3D, type Scene } from 'three';
 import type { DynamicColliders } from '../engine/colliders';
 import type { MoodId } from '../world/atmosphere';
 import type { Kiez } from '../world/kiez';
-import { createBusSim } from './busPlan';
+import { isTwoWheelerModel } from '../world/twoWheelers';
+import { type Box, boxAt } from './bodies';
 import { createBusView } from './busView';
 import { createCast, FigureClock } from './cast';
 import { type CrowdMix, createCrowd, startFlee } from './crowd';
@@ -22,6 +23,7 @@ import {
   type StrikeSpec,
 } from './fights';
 import { createFlocks } from './flock';
+import { Polyline } from './geom';
 import { GlowPoints } from './glow';
 import { buildLanes } from './lanes';
 import { PAINTS } from './models';
@@ -30,8 +32,9 @@ import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
 import { createScenes, type ScenePlace } from './scenes';
 import { createCrossingSignals } from './signals';
 import { createSignBoard } from './signs';
-import { createTraffic, TRAFFIC_STEP, type TrafficMix, VEHICLE_SPECS } from './traffic';
+import { type TrafficMix, VEHICLE_SPECS } from './traffic';
 import { createTrafficView } from './trafficView';
+import { createTrafficWorld } from './trafficWorld';
 import { createTramView, type TramView } from './tramView';
 import type { Footprint } from './transit';
 import { createWalkSetup } from './walkEnv';
@@ -204,7 +207,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       ny: f.ny,
     })),
   });
-  const traffic = createTraffic(lanes, key);
+  const world = createTrafficWorld({
+    net: lanes,
+    half: data.half,
+    key,
+    rails: data.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line)),
+    stop: { x: places.stop[0], y: places.stop[1] },
+  });
+  const traffic = world.traffic;
+  const buses = world.buses;
   /** Nächste freie Stelle (Spirale) um einen Punkt, mit Abstand zu Hindernissen. */
   const freeSpot = (x: number, y: number, clearance: number): { x: number; y: number } | null => {
     for (let r = 0; r <= 7; r += 0.5) {
@@ -238,8 +249,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     colliders: options.colliders,
     board,
     key,
+    sim: world.tram,
   });
-  const buses = createBusSim(lanes, data.half, key, traffic);
   const busView = createBusView(group, lanes, buses, board, kiez.groundAt);
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
   const trafficView = createTrafficView(group, lanes, cast, clock, kiez.groundAt);
@@ -306,8 +317,6 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
   let frozen = false;
   let filled = false;
   /** Verkehr rechnet in festen Schritten; das Bild interpoliert dazwischen. */
-  let trafficAcc = 0;
-  let trafficTick = 0;
   let scenesBuilt = false;
   const player = { x: 0, y: 0 };
   let playerCar: PlayerCar | null = null;
@@ -332,15 +341,32 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     return rain ? { cars: base.cars + 2, bikes: Math.round(base.bikes * 0.35) } : base;
   };
 
-  const busInput = () => ({ time, night });
+  /** Erste Nummer, die nicht zu den Autos und Rädern der Welt gehört: was danach abgestellt wird, hat der Spieler hingestellt. */
+  const firstPlayerParked = kiez.props.parked.near(0, 0, 1e6).reduce((m, c) => Math.max(m, c.id + 1), 0);
+  const solidList: Box[] = [];
+  /**
+   * Feste Körper auf der Fahrbahn, die der Verkehr kennen muss: das Auto des Spielers, abgestellte Räder und Roller und
+   * alles, was der Spieler abgestellt hat. Die Autos am Fahrbahnrand stehen in ihren Streifen und brauchen das nicht.
+   */
+  const trafficSolids = (): Box[] => {
+    solidList.length = 0;
+    if (playerCar)
+      solidList.push(boxAt(playerCar.x, playerCar.y, playerCar.heading, playerCar.hx, playerCar.hz, 'player'));
+    for (const car of kiez.props.parked.near(player.x, player.y, 60)) {
+      const left = car.id >= firstPlayerParked;
+      if (!left && !isTwoWheelerModel(car.model)) continue;
+      // 'parked': stand schon in der Welt (der Zug lässt sich davon nicht aufhalten); 'left': hat der Spieler hingestellt.
+      solidList.push(boxAt(car.x, car.y, car.heading, car.hx, car.hz, left ? 'left' : 'parked', -1 - car.id));
+    }
+    return solidList;
+  };
 
   const step = (dt: number) => {
     time += dt;
     const mix = crowdMix();
     if (!filled) {
       crowd.fill({ player, mix, obstacles: [] });
-      traffic.fill({ player, movers: [], mix: trafficMix(), time });
-      buses.fill(busInput());
+      world.fill({ player, movers: [], mix: trafficMix(), time, night, solids: trafficSolids() });
       filled = true;
     }
     fights.update(dt, playerRef);
@@ -354,23 +380,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       rain,
     });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
-    if (playerCar) {
-      // Das Auto des Spielers: drei Punkte entlang seiner Länge (ein Punkt wäre für die anderen Fahrzeuge zu schmal).
-      const c = Math.cos(playerCar.heading);
-      const sn = Math.sin(playerCar.heading);
-      for (const k of [-0.85, 0, 0.85]) {
-        const px = playerCar.x + c * playerCar.hx * k;
-        const py = playerCar.y + sn * playerCar.hx * k;
-        movers.push({ x: px, y: py, onRoad: !onBlock(px, py) });
-      }
-    } else movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
-    trafficAcc += dt;
-    while (trafficAcc >= TRAFFIC_STEP) {
-      trafficAcc -= TRAFFIC_STEP;
-      traffic.step(TRAFFIC_STEP, { player, movers, mix: trafficMix(), time });
-      trafficTick++;
-      buses.step(busInput());
-    }
+    // Zu Fuß: der Spieler ist ein Mensch auf der Fahrbahn; im Auto ist er ein fester Körper (unten in `trafficSolids`).
+    if (!playerCar) movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
+    world.update(dt, { player, movers, mix: trafficMix(), time, night, solids: trafficSolids() });
     if (playerCar) carAmongPeople(playerCar);
     // Tauben flattern auf, wenn jemand zu nah kommt: der Spieler, Hunde, Jogger, eilige Passanten.
     const threats: { x: number; y: number; r: number }[] = [{ x: player.x, y: player.y, r: 4.5 }];
@@ -450,9 +462,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     clock.frame++;
     glows.begin();
     walkersView.update(dt, crowd.walkers, camera, glows);
-    trafficView.update(dt, traffic.vehicles, time, camera, { tick: trafficTick, alpha: trafficAcc / TRAFFIC_STEP });
+    trafficView.update(dt, traffic.vehicles, time, camera, { tick: world.tick, alpha: world.alpha });
     tram.update(dt, time, player, camera, glows);
-    busView.update(camera, trafficAcc / TRAFFIC_STEP);
+    busView.update(camera, world.alpha);
     scenes.update(dt, camera, glows, tram);
     // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
     fights.apply(camera);
@@ -481,8 +493,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     // Sprung (anderer Blickpunkt): Die Straße um den neuen Ort sofort füllen.
     if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
       crowd.walkers.length = 0;
-      traffic.clear();
-      buses.clear();
+      world.clear();
       filled = false;
     }
     lastPlayer.x = player.x;

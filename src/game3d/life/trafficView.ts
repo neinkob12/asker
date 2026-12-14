@@ -44,7 +44,16 @@ import {
 } from '../world/vehicles';
 import { ackermann, axleMatrix, bikeMatrices, rollAngle, steerFromCurvature } from '../world/wheelRig';
 import { type Cast, type FigureClock, LOD_FAR } from './cast';
-import { blend, type Chassis, createChassis, followRear, lerpStep, type Tilt, updateTilt } from './chassis';
+import {
+  AXLE_SHARE,
+  blend,
+  type Chassis,
+  createChassis,
+  followVehicle,
+  lerpStep,
+  type Tilt,
+  updateTilt,
+} from './chassis';
 import { modelYaw } from './geom';
 import { softSpot } from './glow';
 import { type LaneNet, lightColor } from './lanes';
@@ -120,9 +129,6 @@ const TILT: Readonly<Record<VehicleKind, Tilt>> = {
   escooter: { roll: 0.04, rollMax: 0.22, pitch: 0, pitchMax: 0 },
 };
 /** Fahrräder und Roller legen sich in die Kurve (nach innen), Autos neigen sich leicht nach außen. */
-/** Achsabstand als Anteil der Fahrzeuglänge. */
-const AXLE_SHARE = 0.6;
-
 const LEANS: ReadonlySet<VehicleKind> = new Set(['bike', 'escooter']);
 
 export interface TrafficView {
@@ -269,6 +275,7 @@ export function createTrafficView(
   let groundNow = 0;
   const groundFn = () => groundNow;
   const poses = new Map<number, Pose>();
+  const body = { x: 0, y: 0 };
   let frameNo = 0;
   const LIGHT_COLORS = { red: 0xff2a1a, yellow: 0xffb020, green: 0x2cff7a };
   let night = 0;
@@ -343,13 +350,11 @@ export function createTrafficView(
         // Die Simulation liefert die Mitte des Fahrzeugs auf einem Weg mit stetiger Richtung und Krümmung. Daraus die
         // Vorderachse (halber Achsabstand voraus, zur Kurveninnenseite versetzt), die Hinterachse folgt, die Karosserie
         // sitzt in der Mitte zwischen beiden und zeigt von hinten nach vorn.
-        const wb = spec.length * AXLE_SHARE;
-        const bend = (v.kappa * wb * wb) / 8;
         const lastFx = ch.fx;
         const lastFy = ch.fy;
-        followRear(ch, x + v.dx * wb * 0.5 - v.dy * bend, y + v.dy * wb * 0.5 + v.dx * bend, wb, v.dx, v.dy);
-        const bx = (ch.fx + ch.rx) / 2;
-        const by = (ch.fy + ch.ry) / 2;
+        followVehicle(ch, x, y, v.dx, v.dy, v.kappa, spec.length, body);
+        const bx = body.x;
+        const by = body.y;
         // Räder: gefahrene Strecke (Sprünge zählen nicht) und weich nachgeführter Einschlag aus der Krümmung der Bahn.
         const moved = Math.hypot(ch.fx - lastFx, ch.fy - lastFy);
         if (moved < 3) pose.travelled += moved;

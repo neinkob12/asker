@@ -284,6 +284,31 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   (`lab/laneDebug.ts`) zeichnet die freie Fahrbahn grün, den Parkstreifen rot, die Umrisse der Parker orange, die Spurmitte weiß
   (dunkel am Anfang, hell am Ende), die Bögen cyan und die Gleise blau auf den Boden. Der Fluss am Kreisel hängt an kurzen
   Ringspuren: `LEAVE_CLEAR` 2 m, siehe `life/flow.test.ts`.
+- **Verkehr und Bahn (Runde 11)**: Verkehr, Busse und Bahn sind eine Simulation (`life/trafficWorld.ts`, `createTrafficWorld`; das Leben
+  und die Probe benutzen genau sie). Die Bahnbewegung steht ohne Bild in `life/tramSim.ts` (`tramView.ts` zeichnet nur noch,
+  `options.sim`). **Bahn als Signal, nicht als Verhandlung:** `TramSim.forecast(Gleis, t0, t1)` rechnet aus dem Fahrprofil, wann der
+  nächste Zug den Lichtraum erreicht und wann er ihn verlässt (`TramForecast`, gehaltene Züge frühestens in 4 s). `traffic.ts`
+  (Schritt 4b) fasst die Gleisbereiche einer Fahrstrecke zusammen (`life/railZones.ts`), rechnet die Zeit, die das Fahrzeug zum
+  Räumen braucht, und hält davor, wenn der Zug früher kommt (`railClosed`); wer schon drin ist, fährt hinaus. **Nie im Gleis
+  warten:** Ein Fahrzeug fährt nur ein, wenn hinter der Zone Platz für seine ganze Länge ist (`STORAGE`, Ansprüche anderer
+  Fahrzeuge und Einfädler zählen mit; an Ausfahrten ohne Weiterführung entfällt es), sonst steht es davor (`rail storage`).
+  **Kreisel:** Der Ring hat Vorfahrt (Einfahrer warten nur auf Ringfahrzeuge, die in etwa 3 s kommen, `upstream`), eine Einfahrt
+  nimmt nur, wenn der Ring höchstens zu `RING_FILL` (35 %) gefüllt ist, Bögen in dieselbe Spur (89/92 u. a.) fädeln im
+  Reißverschluss (`mergers`, `MERGE_GAP`), Ausfahrten haben im Ring mehr Gewicht (`RING_LEAVE`). Wer lange blockiert war, darf
+  `FREED_FOR` Sekunden die Sperren übergehen (`freed`, gegen Wackeln). **Busse** sind jetzt alle Solo (12 m; Gelenkbusse der
+  Linien 132/133 stauten den Ring). Sichtbare Fahrzeuge im Mittel 26 bis 27 statt 28. Umgekehrt bremst der Zug für alles im
+  Gleis (`TramSim.update`; `BODY_SWING`, Notbremsung `PACE_EMERGENCY`). Eine sichtbare Bahn-Ampel gibt es noch nicht, nur die
+  Regel. **Feste Körper** (`solids`: Spielerauto, Räder und Roller, Quelle `life/index.ts` `trafficSolids`): ab Bremsweg davor
+  langsam (`PASS_SPEED`), vorbei mit `PASS_CLEAR` (1,0 m) Seitenabstand, wenn der Platz in der eigenen Spur reicht oder die
+  Gegenspur frei ist, auch Busse; sonst warten. **Strenge Probe** (`flowHarness.ts`, `strict.test.ts`, Messschleife
+  `flowTable.test.ts` mit `FLOW_TABLE=1`, Umgebung `FLOW_KEYS`, `FLOW_DUMMIES` …): alle Körper in der Lage, die das Bild
+  zeichnet, jeder Schritt, ab 5 cm, nach Paar-Art. Werte (Fluss, 10 min): Stillstand 10 bis 14 %, längster Stillstand 20 bis
+  56 s, Bahn nie gehalten, entfernt 0 bis 4, 0 Überlappungen von Autos, Bussen und Bahn. **Offen:** (1) Mit Attrappen (Spielerauto,
+  stehende Räder, alle 40 s irgendwo hingesetzt) bleiben flache Berührungen und Staus, besonders wenn die Attrappe in Ring oder
+  Gleis landet; das ist mehr eine Eigenschaft der Attrappe als des Verkehrs. (2) Ein 7 m langer Zulauf mit Ampel (Spur 69) lässt
+  pro Umlauf nur ein Auto durch (Stillstand bis 100 s in einzelnen Schlüsseln). (3) Von der Welt auf die Fahrbahn oder in die Gleise
+  gestellte Räder (`parkedbike/…`) sind Sache der Welt. Die Karosserie der Autos folgt dem Boden nicht (Nicken und Rollen
+  auf 0,045 bis 0,06 rad begrenzt): das schräge Auto auf dem Bild des Spielers war die Überlappung in der Kurve, kein Kippen.
 - **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.
