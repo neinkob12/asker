@@ -40,6 +40,8 @@ export interface KiezMaterials {
   asphalt: MeshStandardMaterial;
   pavement: MeshStandardMaterial;
   cobble: MeshStandardMaterial;
+  /** Pflaster im Gleiskörper (liegt knapp über der Fahrbahn, unter den Rillen der Schienen). */
+  trackFloor: MeshStandardMaterial;
   grass: MeshStandardMaterial;
   roof: MeshStandardMaterial;
   tuff: MeshStandardMaterial;
@@ -90,6 +92,16 @@ const SURFACES = {
     wet: 0.7,
   },
   cobble: { painter: paintCobble, size: 4, density: 192, normal: 3.6, rough: 1, puddles: 0.8, macro: 0.5, wet: 0.65 },
+  trackFloor: {
+    painter: paintCobble,
+    size: 4,
+    density: 192,
+    normal: 3.2,
+    rough: 1,
+    puddles: 0.8,
+    macro: 0.5,
+    wet: 0.65,
+  },
   grass: { painter: paintGrass, size: 8, density: 96, normal: 2.2, rough: 1, puddles: 0, macro: 0.55, wet: 0.85 },
   roof: { painter: paintRoof, size: 4, density: 96, normal: 2, rough: 1, puddles: 0, macro: 0.5, wet: 0.8 },
   tuff: { painter: paintTuff, size: 4, density: 128, normal: 5, rough: 1, puddles: 0, macro: 0.4, wet: 0.85 },
@@ -114,6 +126,7 @@ type SurfaceId = keyof typeof SURFACES;
 /** Schicht (Polygon-Versatz) der Bodenmaterialien, siehe layers.ts. */
 const SURFACE_LAYER: Partial<Record<SurfaceId, (typeof LAYERS)[keyof typeof LAYERS]>> = {
   cobble: LAYERS.inlay,
+  trackFloor: LAYERS.trackFloor,
   grass: LAYERS.green,
   curb: LAYERS.curbTop,
   stone: LAYERS.inlayLine,
@@ -357,6 +370,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     asphalt: surfaces.asphalt.material,
     pavement: surfaces.pavement.material,
     cobble: surfaces.cobble.material,
+    trackFloor: surfaces.trackFloor.material,
     grass: surfaces.grass.material,
     roof: surfaces.roof.material,
     tuff: surfaces.tuff.material,

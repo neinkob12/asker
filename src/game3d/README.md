@@ -698,6 +698,25 @@ Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.m
   (`ParkedField.liftOf`). Tests: `life/groundHeight.test.ts` (Inventar auf dem echten Chlodwigplatz, sichtbare Oberkante gegen
   Höhenfeld unter 2 cm), `world/raised.test.ts`, `drive/raisedDrive.test.ts`.
 
+- **Gleiskörper (Rückmeldung 16.12.2026, „Die Schienen liegen falsch im Boden“):** Die Gleislinien laufen im Kiez durch die Insel des
+  Platzes und über lange Strecken durch Gehwegflächen (Mittelstreifen der Severinstraße). Die Schienen waren flache Bänder in der Höhe der
+  Unterlage und stiegen an jedem Bordstein als Stufe auf, im Rasen wuchs Gras neben ihnen. **Regel** (`world/trackbed.ts`,
+  `applyTrackBeds`, läuft in `buildKiez` und `buildHeadlessWorld` gleich nach `normalize`): Entlang jeder Gleislinie liegt ein Streifen
+  `BED_HALF` = 1,45 m je Seite (Lichtraum der Bahn, zugleich die Bahnsteigkante `PLATFORM_FROM`) auf Höhe der Fahrbahn 0. Er wird aus den
+  Gehweg- und Rasenflächen **herausgeschnitten** (Polygon-Differenz `subtractPolygon`, reine Geometrie), der Rasen mit `GREEN_MARGIN` 0,6 m
+  mehr (Gehwegrand statt doppeltem Stein). Weil die Flächen einfache Ringe bleiben, entstehen Bordstein, Einfassung, Höhenfeld, Wegsuche,
+  Möbel, Rasenfeld und Halme am Rand des Streifens von selbst und kennen ihn alle (eine Wahrheit, nichts muss einzeln ausgespart werden).
+  Doppelgleise (Abstand 2,9 bis 3,5 m) werden über `gapRuns` zu einem Streifen vereint (kein Steg zwischen den Gleisen). Reste, die dabei
+  schmaler als 1 m würden, entfallen ganz: Liegt die Kante einer Fläche weniger als `SNAP_REACH` hinter dem Streifen, rückt dessen Kante
+  über sie hinaus (`bedOutlineSnapped`), sonst bliebe eine lange dünne Spitze mit Bordstein. Bäume näher als `TREE_MIN` rücken seitlich weg
+  (die Baumscheibe lag im Lichtraum). `KiezData.trackBeds` hält Linie, Breite und das Pflaster.
+  **Belag:** In der Fahrbahn Asphalt; wo der Streifen vorher Gehweg oder Rasen war, Kleinpflaster (`materials.trackFloor`, Schicht
+  `LAYERS.trackFloor` 2 mm über der Fahrbahn, Rinne am Rand frei). **Schienen:** Rillenschiene mit 6,5 cm Kopf (`RAIL_HEAD_WIDTH`) und
+  12,5 cm Rille (`RAIL_GROOVE_WIDTH`), Spurweite 1,435 m, Oberkante `LAYERS.rail.h` = 1,4 cm; `RAIL_TOP` in `life/tramView.ts` liest
+  denselben Wert. Prüfung: `world/trackbed.test.ts` (Lichtraum alle 0,5 m längs, quer an fünf Stellen: Höhe unter 2 cm, keine Stufe,
+  kein Gehweg, Rasen oder Erhöhung; Zuschnitt verändert weit weg nichts), `world/ground.test.ts` und `life/groundHeight.test.ts` laufen mit
+  den zugeschnittenen Daten. Wer neue Daten mit Gleisen anlegt, ruft `applyTrackBeds` vor dem Bauen (beide Einstiege tun es).
+
 Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese, sinnlose Bänke):
 
 - **Ebenenordnung** steht in `world/layers.ts` (`CURB`, `LAYERS`, `layerOffset`): jede Bodenschicht hat eine feste Höhe und ein

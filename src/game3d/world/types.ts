@@ -51,6 +51,15 @@ export interface KiezArea {
   holes?: readonly (readonly number[])[];
 }
 
+/** Gleiskörper einer Gleislinie (siehe trackbed.ts): ein Streifen auf Fahrbahnhöhe mit Pflaster, wo vorher Gehweg lag. */
+export interface KiezTrackBed {
+  line: readonly number[];
+  /** Halbe Breite des Streifens. */
+  half: number;
+  /** Pflaster als konvexe Vielecke (flache Zahlenfolgen). */
+  floor: readonly (readonly number[])[];
+}
+
 export interface KiezData {
   id: string;
   name: string;
@@ -71,4 +80,6 @@ export interface KiezData {
   water: readonly KiezArea[];
   /** Einzelne Bäume aus den Kartendaten [x0, y0, x1, y1, …]. */
   trees: readonly number[];
+  /** Gleiskörper (nur nach `applyTrackBeds`): die Flächen oben sind dann dort ausgeschnitten. */
+  trackBeds?: readonly KiezTrackBed[];
 }

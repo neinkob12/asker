@@ -22,6 +22,7 @@ import { CURB, EDGING, LAYERS } from './layers';
 import type { KiezMaterials } from './materials';
 import { ChunkedBuilder, MeshBuilder } from './mesh';
 import type { Raised } from './raised';
+import { RAIL_GAUGE } from './trackbed';
 import type { KiezArea, KiezData, KiezRoad } from './types';
 
 export type { Crossing, Drop, Mark };
@@ -29,7 +30,10 @@ export { CURB };
 
 const MARKED: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary']);
 const DRIVABLE: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street']);
-const RAIL_GAUGE = 1.435;
+
+/** Schienenkopf (Rillenschiene) und der dunkle Schlitz darum, Meter: ein schmales Stahlband mit je drei Zentimetern Rille. */
+const RAIL_HEAD_WIDTH = 0.065;
+const RAIL_GROOVE_WIDTH = 0.125;
 
 /** Breite der Bordsteine (oben sichtbar) und der Rinne davor. */
 const CURB_WIDTH = 0.24;
@@ -681,6 +685,17 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       emitConvex(markings, mark.poly, LAYERS.marking.h);
     }
   }
+  // Belag im Gleiskörper: Pflaster, wo der Streifen vorher durch Gehweg oder Rasen lief (trackbed.ts); in der Fahrbahn
+  // bleibt es Asphalt. Das Pflaster liegt knapp über der Fahrbahn und lässt die Rinne am Bordstein frei.
+  const bedFloor = new ChunkedBuilder(140);
+  for (const bed of data.trackBeds ?? []) {
+    for (const piece of bed.floor) {
+      const poly: P2[] = [];
+      for (let i = 0; i < piece.length; i += 2) poly.push([piece[i], piece[i + 1]]);
+      emitConvex(bedFloor.at(poly[0][0], poly[0][1]), poly, LAYERS.trackFloor.h);
+    }
+  }
+  addMeshes(group, bedFloor, materials.trackFloor);
   const nearCrossing = found.map((c) => ({
     x: (c.a.x + c.b.x) / 2,
     y: (c.a.y + c.b.y) / 2,
@@ -704,8 +719,8 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       for (const piece of splitByLevel(line, levelEdges, levelAt)) {
         const base = piece.level === 'green' ? LAYERS.green.h : piece.level === 'block' ? CURB : 0;
         for (const side of [-1, 1]) {
-          grooves.ribbon(piece.points, 0.19, base + LAYERS.groove.h, (side * RAIL_GAUGE) / 2);
-          rails.ribbon(piece.points, 0.07, base + LAYERS.rail.h, (side * RAIL_GAUGE) / 2);
+          grooves.ribbon(piece.points, RAIL_GROOVE_WIDTH, base + LAYERS.groove.h, (side * RAIL_GAUGE) / 2);
+          rails.ribbon(piece.points, RAIL_HEAD_WIDTH, base + LAYERS.rail.h, (side * RAIL_GAUGE) / 2);
         }
       }
       return;
