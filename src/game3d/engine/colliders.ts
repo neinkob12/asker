@@ -22,6 +22,11 @@ export interface CircleBody {
   /** Eigene Geschwindigkeit (m/s), nur zur Auskunft. */
   vx: number;
   vy: number;
+  /**
+   * Höhe der Oberkante (absolut in der Szene). Ohne Angabe ist der Körper unendlich hoch: Wer höher als `top` steht
+   * (springend, auf einer Bank), wird nicht weggeschoben und kann darauf landen (`supportAt`).
+   */
+  top?: number;
 }
 
 export interface BoxBody {
@@ -35,6 +40,7 @@ export interface BoxBody {
   id: number;
   vx: number;
   vy: number;
+  top?: number;
 }
 
 export type Body = CircleBody | BoxBody;
@@ -43,6 +49,8 @@ export interface BodyOptions {
   id?: number;
   vx?: number;
   vy?: number;
+  /** Höhe der Oberkante (absolut in der Szene), sonst unendlich hoch. */
+  top?: number;
 }
 
 /** Sammlung der beweglichen Hindernisse eines Bildes. Hält die Körper in einem Raster (schnelles Nachschlagen). */
@@ -57,12 +65,26 @@ export class DynamicColliders {
   }
 
   addCircle(x: number, y: number, r: number, options: BodyOptions = {}): void {
-    this.insert({ kind: 'circle', x, y, r, id: options.id ?? -1, vx: options.vx ?? 0, vy: options.vy ?? 0 }, r);
+    this.insert(
+      { kind: 'circle', x, y, r, id: options.id ?? -1, vx: options.vx ?? 0, vy: options.vy ?? 0, top: options.top },
+      r,
+    );
   }
 
   addBox(x: number, y: number, heading: number, hx: number, hz: number, options: BodyOptions = {}): void {
     this.insert(
-      { kind: 'box', x, y, heading, hx, hz, id: options.id ?? -1, vx: options.vx ?? 0, vy: options.vy ?? 0 },
+      {
+        kind: 'box',
+        x,
+        y,
+        heading,
+        hx,
+        hz,
+        id: options.id ?? -1,
+        vx: options.vx ?? 0,
+        vy: options.vy ?? 0,
+        top: options.top,
+      },
       Math.hypot(hx, hz),
     );
   }
@@ -194,7 +216,8 @@ export interface PushOutResult {
 
 /**
  * Holt einen Kreis aus allen beweglichen Körpern heraus (bis zu drei Durchgänge, damit zwei Körper nebeneinander
- * nicht gegeneinander schieben). `skip` lässt einen Körper aus (der eigene).
+ * nicht gegeneinander schieben). `skip` lässt einen Körper aus (der eigene); `feet` ist die Höhe der Füße (Szene), damit
+ * niedrige Körper mit `top` Springende nicht aufhalten.
  */
 export function pushOut(
   x: number,
@@ -202,6 +225,7 @@ export function pushOut(
   radius: number,
   dynamic: DynamicColliders,
   skip: number | null = null,
+  feet = Number.NEGATIVE_INFINITY,
 ): PushOutResult {
   let px = x;
   let py = y;
@@ -210,6 +234,8 @@ export function pushOut(
     let moved = false;
     dynamic.near(px, py, radius + 0.2, (body) => {
       if (skip !== null && body.id === skip) return;
+      // Wer mit den Füßen schon über der Oberkante ist (springend oder auf einer Bank), stößt nicht an.
+      if (body.top !== undefined && feet >= body.top - STEP_TOLERANCE) return;
       const push = body.kind === 'circle' ? pushFromCircle(px, py, radius, body) : pushFromBox(px, py, radius, body);
       if (push.dx === 0 && push.dy === 0) return;
       px += push.dx;
@@ -220,4 +246,31 @@ export function pushOut(
     if (!moved) break;
   }
   return { x: px, y: py, moved: px !== x || py !== y, hit };
+}
+
+/** Wie weit unter der Oberkante die Füße noch sein dürfen, damit ein Körper nicht aufhält (Kante nimmt man mit). */
+export const STEP_TOLERANCE = 0.08;
+
+/** Liegt der Punkt im Körper (Kreis oder Rechteck)? */
+export function bodyContains(body: Body, x: number, y: number): boolean {
+  if (body.kind === 'circle') return Math.hypot(x - body.x, y - body.y) < body.r;
+  const cos = Math.cos(body.heading);
+  const sin = Math.sin(body.heading);
+  const ox = x - body.x;
+  const oy = y - body.y;
+  return Math.abs(ox * cos + oy * sin) < body.hx && Math.abs(ox * sin - oy * cos) < body.hz;
+}
+
+/**
+ * Höhe der obersten Standfläche unter dem Punkt, auf die man von `feet` aus kommt (Oberkante höchstens `reach` über den
+ * Füßen); `null`, wenn keine da ist. Körper ohne `top` tragen nicht.
+ */
+export function supportAt(dynamic: DynamicColliders, x: number, y: number, feet: number, reach: number): number | null {
+  let best: number | null = null;
+  dynamic.near(x, y, 0.1, (body) => {
+    if (body.top === undefined || body.top > feet + reach) return;
+    if (!bodyContains(body, x, y)) return;
+    if (best === null || body.top > best) best = body.top;
+  });
+  return best;
 }

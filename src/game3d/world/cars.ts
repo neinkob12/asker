@@ -220,6 +220,7 @@ export function buildCars(ctx: PropContext): CarsResult {
         s += model.length + 0.8 + rng() * 1.3;
         if (Math.abs(x) > data.half - 4 || Math.abs(y) > data.half - 4) continue;
         if (ctx.blocks.find(x, y) >= 0 || ctx.buildings.find(x, y) >= 0) continue;
+        if (ctx.doorZones.blocked(x, y, model.length / 2)) continue;
         // Nicht auf einer Kreuzung parken: keine andere Straße direkt daneben.
         const other = ctx.roadGrid.nearest(x, y, 9, index);
         if (other && other.d < data.roads[other.segment.ref].width / 2 + 1.5) continue;
@@ -238,7 +239,7 @@ export function buildCars(ctx: PropContext): CarsResult {
           collider: ctx.colliders.length,
           segments: [],
         });
-        boxCollider(ctx, x, y, heading, model.length / 2, model.width / 2);
+        boxCollider(ctx, x, y, heading, model.length / 2, model.width / 2, 'car');
         ctx.occupied.take(x, y, model.length / 2);
       }
     }

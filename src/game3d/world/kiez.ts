@@ -3,14 +3,16 @@
 // Regen und Texturqualität.
 
 import { Group, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { DynamicColliders } from '../engine/colliders';
 import type { TextureQuality } from '../textures/atlas';
 import { type Atmosphere, createAtmosphere, type MoodId } from './atmosphere';
 import { type BuildingsResult, buildBuildings } from './buildings';
-import { AreaIndex, ringArea, type SegmentGrid } from './geo';
+import { AreaIndex, ringArea, type Segment, type SegmentGrid } from './geo';
 import { buildGround, CURB } from './ground';
 import { createInteriors, type Interiors } from './interiors/layer';
 import { buildSeverinstor } from './landmark';
 import { createMaterials, type KiezMaterials } from './materials';
+import type { SolidSpec } from './placement';
 import { buildProps, type PropsResult } from './props';
 import type { KiezArea, KiezBuilding, KiezData } from './types';
 
@@ -32,6 +34,8 @@ export interface Kiez {
   interiors: Interiors;
   /** Alles, wogegen man läuft: Hauswände, Autos, Laternen, Bäume, das Tor. ref ≥ 0 = Haus, -1 = anderes. */
   collision: SegmentGrid;
+  /** Niedrige feste Hindernisse mit Oberkante (`top`): Der Spieler kann darauf springen und landen (engine/body.ts). */
+  solids: DynamicColliders;
   /** Höhe des Bodens an einem Punkt (Daten-Koordinaten): Gehweg oder Fahrbahn. */
   groundAt(x: number, y: number): number;
   setMood(mood: MoodId, rain: boolean): void;
@@ -51,6 +55,16 @@ function normalize<T extends KiezArea | KiezBuilding>(item: T): T {
   const ring = ringArea(item.ring) < 0 ? flip(item.ring) : item.ring;
   const holes = item.holes?.map((hole) => (ringArea(hole) > 0 ? flip(hole) : hole));
   return ring === item.ring && !holes ? item : { ...item, ring, holes };
+}
+
+/** Standflächen als Körper mit Oberkante (einmal gebaut, nie geleert). */
+export function solidsOf(specs: readonly SolidSpec[]): DynamicColliders {
+  const solids = new DynamicColliders();
+  for (const spec of specs) {
+    if (spec.shape === 'circle') solids.addCircle(spec.x, spec.y, spec.r, { top: spec.top });
+    else solids.addBox(spec.x, spec.y, spec.heading, spec.hx, spec.hz, { top: spec.top });
+  }
+  return solids;
 }
 
 /** Lage der Severinstorburg: aus dem Grundriss in den Daten (Mitte und Drehung des Hauptbaus). */
@@ -105,13 +119,25 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     }
   }
 
-  const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops, buildings.doors);
+  const props = buildProps(
+    data,
+    materials,
+    buildings.index,
+    blocks,
+    buildings.walls,
+    buildings.shops,
+    buildings.doors,
+    buildings.interiors,
+  );
   group.add(props.group);
-  const colliderSegments = props.colliders.map(([ax, ay, bx, by]) => {
-    const segment = { ax, ay, bx, by, ref: -1 };
+  const colliderSegments = props.colliders.map(([ax, ay, bx, by, top], i) => {
+    const segment: Segment = { ax, ay, bx, by, ref: -1, kind: props.colliderKinds[i] || undefined };
+    if (top !== undefined) segment.top = top;
     collision.add(segment);
     return segment;
   });
+  // Standflächen niedriger Hindernisse (Bänke, Kübel, Tische): Darauf kann der Spieler landen.
+  const solids = solidsOf(props.solids);
   // Geparkte Autos müssen ihre Strecken wiederfinden, wenn der Spieler eines nimmt.
   props.parked.bind(collision, colliderSegments);
 
@@ -138,6 +164,7 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     props,
     interiors,
     collision,
+    solids,
     groundAt: (x, y) => (blocks.find(x, y) >= 0 ? CURB : 0),
     setMood(mood, rain) {
       atmosphere.set(mood, rain);

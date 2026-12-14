@@ -23,7 +23,7 @@ import { CHLODWIGPLATZ_PLAZA } from './data/chlodwigplatz-plaza';
 import { band, CURB, stoneBand } from './ground';
 import { LAYERS } from './layers';
 import { MeshBuilder } from './mesh';
-import { boxCollider, limb, type PropContext, postCollider } from './placement';
+import { boxCollider, limb, type PropContext, postCollider, pushCollider } from './placement';
 
 /** Ein Punkt in Achsenkoordinaten: s längs der Achse vom Torbogen, t quer (positiv nach Osten). */
 export type AxisPoint = readonly [s: number, t: number];
@@ -123,7 +123,10 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
   /** Winkel einer Richtung (dx, dy) in Daten-Koordinaten, damit lokal +Z dorthin zeigt (Bänke, Möbel). */
   const facing = (dx: number, dy: number) => Math.atan2(dy, dx) + Math.PI / 2;
   const onPavement = (x: number, y: number) =>
-    ctx.blocks.find(x, y) >= 0 && ctx.buildings.find(x, y) < 0 && ctx.greens.find(x, y) < 0;
+    ctx.blocks.find(x, y) >= 0 &&
+    ctx.buildings.find(x, y) < 0 &&
+    ctx.greens.find(x, y) < 0 &&
+    !ctx.doorZones.blocked(x, y, 0.5);
   /** Setzt ein Möbel auf den Boden, wenn der Platz dort Pflaster ist. */
   const put = (
     id: string,
@@ -276,12 +279,16 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
       const b = ((k + 1) / 12) * Math.PI * 2;
-      ctx.colliders.push([
-        fx + Math.cos(a) * (r + 0.15),
-        fy + Math.sin(a) * (r + 0.15),
-        fx + Math.cos(b) * (r + 0.15),
-        fy + Math.sin(b) * (r + 0.15),
-      ]);
+      pushCollider(
+        ctx,
+        [
+          fx + Math.cos(a) * (r + 0.15),
+          fy + Math.sin(a) * (r + 0.15),
+          fx + Math.cos(b) * (r + 0.15),
+          fy + Math.sin(b) * (r + 0.15),
+        ],
+        'fountain',
+      );
     }
     ctx.occupied.take(fx, fy, 6.5);
     count('fountains');
@@ -408,21 +415,21 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
       const [tx, ty] = at(...bench.face);
       const heading = facing(tx - x, ty - y);
       if (!put('bench', x, y, heading)) continue;
-      boxCollider(ctx, x, y, heading, 0.9, 0.3);
+      boxCollider(ctx, x, y, heading, 0.9, 0.3, 'bench');
       ctx.occupied.take(x, y, 1.0);
       count('benches');
     }
     for (const bin of plan.bins) {
       const [x, y] = at(...bin.at);
       if (!put('litter', x, y, 0)) continue;
-      postCollider(ctx, x, y, 0.25);
+      postCollider(ctx, x, y, 0.25, 'litter');
       ctx.occupied.take(x, y, 0.5);
       count('bins');
     }
     for (const planter of plan.planters) {
       const [x, y] = at(...planter.at);
       if (!put(planter.model, x, y, plan.axis.angle)) continue;
-      postCollider(ctx, x, y, 0.45);
+      postCollider(ctx, x, y, 0.45, 'planter');
       ctx.occupied.take(x, y, 0.8);
       count('planters');
     }
@@ -436,7 +443,7 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
         // Bügel quer zur Reihe, Räder daran (jeder zweite besetzt).
         const heading = plan.axis.angle;
         if (!put('bikestand', x, y, heading)) continue;
-        postCollider(ctx, x, y, 0.4);
+        postCollider(ctx, x, y, 0.4, 'bikestand');
         ctx.occupied.take(x, y, 0.5);
         count('stands');
         if (rng() < 0.5) {
@@ -461,7 +468,7 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
         const f = n > 1 ? k / (n - 1) : 0;
         const [x, y] = at(row.from[0] + (row.to[0] - row.from[0]) * f, row.from[1] + (row.to[1] - row.from[1]) * f);
         if (!put('bollard', x, y, 0)) continue;
-        postCollider(ctx, x, y, 0.09);
+        postCollider(ctx, x, y, 0.09, 'bollard');
         ctx.occupied.take(x, y, 0.4);
         count('bollards');
       }
@@ -491,7 +498,7 @@ export function buildPlaza(ctx: PropContext, trees: readonly { x: number; y: num
         },
       );
       solid.add(new CylinderGeometry(0.03, 0.03, 0.2, 6), mat.metal, { x, y: CURB + 1.15, z: -y, color: 0x6a6e74 });
-      postCollider(ctx, x, y, 0.3);
+      postCollider(ctx, x, y, 0.3, 'drinking');
       ctx.occupied.take(x, y, 0.7);
       count('drinkingFountains');
     }

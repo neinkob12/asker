@@ -41,6 +41,8 @@ import {
 export interface HandsMotion {
   /** Lauftempo in m/s. */
   speed: number;
+  /** Senkrechte Geschwindigkeit des Spielers in m/s (oben positiv): beim Springen schwingen die Hände mit. */
+  vertical?: number;
   /** Wie schnell sich der Blick dreht (Bogenmaß pro Sekunde): nach links und nach oben positiv. */
   yawRate: number;
   pitchRate: number;
@@ -448,10 +450,13 @@ export function createHands(look: Look, key: string): Hands {
 
       // Wippen beim Gehen, Atmen, und die Hände hängen dem Blick leicht hinterher.
       bobPhase += dt * motion.speed * 2.3;
-      const walking = Math.min(1, motion.speed / 2.5);
+      const vertical = motion.vertical ?? 0;
+      // In der Luft kein Schrittwippen; die Hände bleiben beim Steigen etwas zurück und heben sich beim Fallen.
+      const walking = Math.abs(vertical) > 0.05 ? 0 : Math.min(1, motion.speed / 2.5);
+      const jumpLag = Math.max(-0.045, Math.min(0.04, -vertical * 0.007));
       const lag = (rate: number) => Math.max(-0.05, Math.min(0.05, rate * 0.014));
       sway.x += (lag(motion.yawRate) - sway.x) * k;
-      sway.y += (-lag(motion.pitchRate) - sway.y) * k;
+      sway.y += (-lag(motion.pitchRate) + jumpLag - sway.y) * k;
       root.position.set(
         sway.x + Math.cos(bobPhase) * 0.006 * walking,
         sway.y + Math.abs(Math.sin(bobPhase)) * -0.008 * walking + Math.sin(time * 1.6) * 0.0015,

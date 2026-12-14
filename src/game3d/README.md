@@ -246,6 +246,27 @@ Bewegliche, dann die festen Strecken, damit niemand durch eine Wand gedrückt wi
 (x Osten, y Norden), `heading` = Richtung der Längsachse (0 = Osten, gegen den Uhrzeigersinn). Fahrzeuge bremsen schon
 für Spieler auf der Fahrbahn (`life/traffic.ts`, `movers`), die Bahn hält vor ihm, Passanten weichen aus (`life/crowd.ts`).
 
+**Springen und Höhe (Rückmeldung des Spielers: „Man kann nicht springen“):** Die Leertaste springt zu Fuß (im Auto bleibt sie
+Handbremse: `engine/player.ts` nimmt den Druck nur an, solange `driving` aus ist, und `setDriving` räumt Tasten und Puffer
+ab). Die Rechnung steht in `engine/body.ts` (reine Mathematik, getestet in `body.test.ts`): feste Teilschritte von
+höchstens 1/120 s (`advance`, unabhängig von der Bildrate). Werte: Sprunghöhe `JUMP_HEIGHT` 0,95 m, Schwerkraft 22 m/s²
+(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,45 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
+Sprung (`CUT_FACTOR`, etwa ein Drittel der Höhe), Coyote-Zeit 0,1 s, Sprungpuffer 0,12 s (zu früh gedrückt springt beim
+Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), Landung federt die Kamera
+ein und nickt kurz (`landDip`, `kick`), die Hände schwingen mit (`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon
+und bleibt, Ducken gibt es nicht.
+**Höhenkollision:** Der Spieler hat eine Höhe über Grund (`foot`, Szenen-Höhe der Füße; der Boden kommt aus `groundAt`).
+Jede Strecke im `SegmentGrid` kann eine Oberkante `top` haben (`Segment.top`, absolut in der Szene; `kind` nennt die Art),
+Körper in `DynamicColliders` ebenso (`BodyOptions.top`, `pushOut(…, feet)`); ohne Angabe sind sie unendlich hoch wie bisher
+(Hauswände, Bäume, Laternen, Tonnen, Kästen, Autos). Eine Strecke hält die Füße nur auf, solange sie mehr als eine
+Toleranz unter `top` sind (am Boden `STEP_UP` 0,3 m, in der Luft `STEP_TOLERANCE` 0,08 m): Stufen bis 0,3 m geht man
+hinauf (Bordstein, Schwelle; die Augenhöhe folgt weich), höhere Dinge nur springend. Niedrige Körper mit Standfläche
+(`solids`, `PropsResult.solids`, `kiez.solids`) tragen: man landet und läuft darauf, geht über die Kante hinaus und fällt,
+bis `STEP_DOWN` 0,35 m bleibt man am Boden. Die Höhen stehen als Daten in `COLLIDER_TOP` (`world/placement.ts`, über die
+`kind`-Angabe von `postCollider`/`boxCollider`/`pushCollider`): Kisten vor dem Büdchen 0,5, Kübel 0,6, Bank 0,45 (die
+Sitzfläche), Bistrotisch 0,75, Fahrradbügel 0,8, Poller 0,9, Hydrant 0,75; Tonnen, Kästen, Zäune und Autos sind zu hoch zum
+Springen. Hauswände haben nie eine Oberkante: Niemand kommt springend in ein Haus oder aus der Welt (Test mit Dauerspringen
+gegen Wand und Rand).
 **Schlagen:** Mit F hat man die Fäuste, ein Klick schlägt zu (im Labor: Maus gefangen, `kiezLab.punch()` zum Probieren,
 `kiezLab.simulate(dt)` rechnet Schritte ohne Zeichnen). Der Treffer zählt, wenn die Faust vorn ist (`MELEE.impactAt`):
 `ego/melee.ts` (`pickTarget`) wählt, wen man vor sich hat (1,15 m bis zur Körperkante, Kegel von 50° plus Körperbreite;
@@ -463,7 +484,7 @@ Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese,
 
 ## Läden von innen
 
-Sechs Ladenarten sind begehbar (`world/interiors/`): Büdchen und Eckkiosk (`kiosk`), Kneipe (`pub`), Waschsalon
+Sechs Raumarten sind begehbar (Café und Eis nutzen die Backstube, Spielhalle und Shisha die Kneipe) (`world/interiors/`): Büdchen und Eckkiosk (`kiosk`), Kneipe (`pub`), Waschsalon
 (`laundromat`), Döner/Grill/Imbiss/Pizza (`snack`), Backstube (`bakery`), Trinkhalle/Späti/Getränkemarkt (`spaeti`).
 Zuordnung Laden → Art in `INTERIOR_KIND` (`plan.ts`). Pro Haus bekommt nur der erste passende Laden einen Raum, und
 nur, wenn der Raum (Tiefe je Art in `KIND_DEPTH`, 5 bis 9,5 m, Höhe 3 m) ins Haus passt (`planInterior`, reine Rechnung).
@@ -494,6 +515,24 @@ nur, wenn der Raum (Tiefe je Art in `KIND_DEPTH`, 5 bis 9,5 m, Höhe 3 m) ins Ha
   Schnitt unter 40 000 Dreiecke und einen Draw Call für Raum und Glas.
 - **Neue Ladenart:** Eintrag in `INTERIOR_KIND` und `KIND_DEPTH`, `hours.ts`, eine Datei in `kinds/`, Eintrag in
   `KINDS` (`layer.ts`); `kinds.test.ts` prüft Hindernisse, Tür frei, Plätze der Leute und das Dreiecksbudget.
+
+- **Zugang (Rückmeldung: „ich kann nicht rein, weil irgendwas davor steht“):** Vor jeder Ladentür bleibt ein Streifen frei
+  (`world/doorZones.ts`, `DOOR_APPROACH` 2,6 m, Tür 1,2 m breit plus Rand `DOOR_MARGIN` 0,9 m für Stühle und Schirme): Straßenmöbel
+  (`onSidewalk`), Plätze (`onPavement`), Laternen, Bäume (`treeSpots`) und geparkte Autos halten Abstand. Das ist eine Regel
+  der Platzierung, keine Einzelfälle. Vorher standen bei 17 von 25 Läden Zeitungsständer (9), Schirme (4) oder Tische (4) im
+  Streifen, bei 4 von 25 kam ein Körper mit Spielerradius nicht hinein; jetzt 0 von 32. Die Kisten vor dem Büdchen halten nur
+  dort auf, wo wirklich welche stehen. `access.test.ts` baut die echte Welt ohne Browser (`world/testing/headless.ts`: Leinwand-
+  Attrappe, kein Renderer) und prüft für jeden Laden: Gehweg vor der Tür, Streifen 1,2 × 2,5 m (bis 1,6 m in den Raum) ohne
+  Strecke, Körper vom Gehweg bis einen Meter hinein und wieder hinaus (mit der echten Bewegung aus `engine/body.ts`), dazu
+  ohne die Regel mindestens fünf zugestellte Läden (der Test hat Zähne).
+- **Erkennbar:** Fußmatte in der Farbe des Ladens vor der Tür, über der Tür bei offenem Laden das Neonschild „GEÖFFNET“, bei
+  geschlossenem ein Rollgitter über der ganzen Front mit Pappschild „GESCHLOSSEN“ (Kachel `shutter` in `textures/tiles.ts`,
+  Textur `signClosed`); Matten, Schilder und Rollgitter sind je ein Netz für alle Läden (drei Draw Calls, bei Stunden- und
+  Stimmungswechsel neu gebaut). Blickt man aus 6 m zur Tür, zeigt die Anzeige „Büdchen am Tor · offen bis 3 Uhr“ bzw.
+  „· geschlossen, öffnet um 15 Uhr“ (`Interiors.prompt()` gibt `key: ''` und `after`; `doorPrompt`). Die Tür geht von selbst auf
+  (3,4 m), das Türblatt hat keine Kollision. Mehr Läden: neben Büdchen, Kneipe, Waschsalon, Imbiss, Backstube und Späti haben
+  jetzt auch Café und Eisdiele (Art Backstube) sowie Spielhalle und Shisha-Bar (Art Kneipe) einen Raum: 32 statt 25 Läden am
+  Chlodwigplatz (126 Läden insgesamt; Friseur, Apotheke, Tattoo … brauchen eigene Räume, offen).
 
 ## Flüssigkeit
 

@@ -16,14 +16,14 @@ import {
 import { keyedRandom, lookFor } from '../../../core';
 import { createFigure } from '../../people/figure';
 import type { Figure } from '../../people/types';
-import { shopTile } from '../../textures/tiles';
+import { SHOPS, shopTile } from '../../textures/tiles';
 import type { MoodId } from '../atmosphere';
 import type { Segment, SegmentGrid } from '../geo';
 import { CURB } from '../ground';
 import type { KiezMaterials } from '../materials';
 import { MeshBuilder } from '../mesh';
 import { paintInteriorAtlas } from './atlas';
-import { isOpenAt } from './hours';
+import { isOpenAt, OPENING_HOURS } from './hours';
 import { bakery } from './kinds/bakery';
 import { kiosk } from './kinds/kiosk';
 import { laundromat } from './kinds/laundromat';
@@ -32,7 +32,8 @@ import { snack } from './kinds/snack';
 import { spaeti } from './kinds/spaeti';
 import type { PersonSpec, RoomKind } from './kinds/types';
 import { type AnimGroup, type BlinkGroup, type Layer, RoomBuilder } from './kit';
-import { INNER, type InteriorKind, type InteriorPlan, inRoom, roomToWorld } from './plan';
+import { INNER, type InteriorKind, type InteriorPlan, inRoom, roomToWorld, worldToRoom } from './plan';
+import { texRect } from './texLayout';
 
 const KINDS: Readonly<Record<InteriorKind, RoomKind>> = { kiosk, pub, laundromat, snack, bakery, spaeti };
 
@@ -47,11 +48,29 @@ const ANIMATE_NEAR = 22;
 const DOOR_OPEN = 1.75;
 /** Wie nah man der Tür kommen muss, damit sie aufgeht (Meter, Luftlinie von der Türmitte). */
 const DOOR_REACH = 3.4;
+/** Aus dieser Nähe zeigt die Anzeige, ob der Laden offen ist, wenn man zur Tür sieht. */
+const DOOR_HINT_REACH = 6;
+/** Mindestwert von cos(Winkel zwischen Blick und Tür) für den Hinweis (etwa 40°). */
+const DOOR_HINT_VIEW = 0.76;
+/** Höhe des Rollgitters (bis zur Oberkante der Scheiben) und seine Lage in der Laibung. */
+const SHUTTER_HEIGHT = 2.9;
+const SHUTTER_V = INNER * 0.5;
+/** Fußmatte vor der Tür: Breite, Tiefe (Meter) und Abstand zur Fassade. */
+const MAT_WIDTH = 1.0;
+const MAT_DEPTH = 0.7;
+const MAT_GAP = 0.06;
+/** Schild über der Tür (Meter über dem Boden). */
+const SIGN_WIDTH = 0.9;
+const SIGN_LOW = 2.36;
+const SIGN_HIGH = 2.81;
 
 export interface InteriorPrompt {
+  /** Taste (leer: nur eine Anzeige, etwa vor einer Ladentür). */
   key: string;
   text: string;
   target: string;
+  /** Zusatz nach dem Namen (etwa „offen bis 3 Uhr“). */
+  after?: string;
 }
 
 export interface Interiors {
@@ -137,6 +156,38 @@ const CALM_LOOK = {
   hat: 'none',
 } as const;
 
+/** „3 Uhr“, „5:30 Uhr“: Stunde (auch über 24 hinaus) als Uhrzeit des Tages. */
+export function hourLabel(hour: number): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  const m = Math.round((hour - Math.floor(hour)) * 60);
+  return m === 0 ? `${h} Uhr` : `${h}:${String(m).padStart(2, '0')} Uhr`;
+}
+
+/** Der Name auf dem Schild in Schreibweise für die Anzeige („BÜDCHEN AM TOR“ wird „Büdchen am Tor“). */
+export function shopLabel(shopId: string): string {
+  const sign = SHOPS.find((shop) => shop.id === shopId)?.sign ?? shopId;
+  const small = new Set(['am', 'an', 'im', 'zum', 'zur', 'der', 'die', 'das', 'und', 'bei', 'vom']);
+  return sign
+    .toLocaleLowerCase('de')
+    .split(' ')
+    .map((word, index) =>
+      index > 0 && small.has(word) ? word : word.charAt(0).toLocaleUpperCase('de') + word.slice(1),
+    )
+    .join(' ');
+}
+
+/** Hinweis für die Anzeige vor einer Ladentür: offen mit Schließzeit, oder geschlossen mit Öffnungszeit. */
+export function doorPrompt(kind: InteriorKind, shopId: string, hour: number): InteriorPrompt {
+  const open = isOpenAt(kind, hour);
+  const hours = OPENING_HOURS[kind];
+  return {
+    key: '',
+    text: '',
+    target: shopLabel(shopId),
+    after: open ? `· offen bis ${hourLabel(hours.close)}` : `· geschlossen, öffnet um ${hourLabel(hours.open)}`,
+  };
+}
+
 export function createInteriors(
   plans: readonly InteriorPlan[],
   collision: SegmentGrid,
@@ -146,6 +197,10 @@ export function createInteriors(
   const group = new Group();
   group.name = 'interiors';
   let atlasTexture: ReturnType<typeof paintInteriorAtlas> | null = null;
+  const interiorAtlas = () => {
+    if (!atlasTexture) atlasTexture = paintInteriorAtlas();
+    return atlasTexture;
+  };
   let hour = options.hour ?? 23.8;
   let mood: MoodId = options.mood ?? 'night';
   let clock = 0;
@@ -156,6 +211,8 @@ export function createInteriors(
   let lookX = 0;
   let lookY = 1;
   let target: { entry: Entry; person: Person } | null = null;
+  /** Die Ladentür, zu der man gerade hinsieht (für den Hinweis „offen“ oder „geschlossen“). */
+  let doorTarget: Entry | null = null;
 
   const world = (plan: InteriorPlan, u: number, v: number) => roomToWorld(plan, u, v);
 
@@ -211,6 +268,85 @@ export function createInteriors(
     buildCollision(entry);
     return entry;
   });
+
+  // ------------------------------------------------------------------ Erkennbar: Matte, Schild, Rollgitter
+  // Fußmatten (fest, ein Netz für alle Läden), Schilder und Rollgitter (ändern sich mit den Öffnungszeiten, wenige
+  // Vierecke; sie werden bei Stundenwechsel neu gebaut). Alles zusammen drei Draw Calls für alle Läden.
+  const matsMesh = new Mesh(new BufferGeometry(), materials.facade);
+  matsMesh.name = 'laeden:matten';
+  const shuttersMesh = new Mesh(new BufferGeometry(), materials.facade);
+  shuttersMesh.name = 'laeden:rollgitter';
+  shuttersMesh.receiveShadow = true;
+  const signsMaterial = new MeshBasicMaterial({ vertexColors: true, map: interiorAtlas() });
+  const signsMesh = new Mesh(new BufferGeometry(), signsMaterial);
+  signsMesh.name = 'laeden:schilder';
+  group.add(matsMesh, shuttersMesh, signsMesh);
+  buildMats();
+  rebuildDynamic();
+
+  /** Eine Matte in der Farbe des Ladens vor jeder Tür (ein flacher Quader, daher kein Flimmern auf dem Pflaster). */
+  function buildMats(): void {
+    const b = new MeshBuilder(false, true);
+    for (const plan of plans) {
+      const tile = materials.atlas.tile(`flat:shop:${plan.shopId}`);
+      const [x, y] = world(plan, plan.doorU, -(MAT_GAP + MAT_DEPTH / 2));
+      b.box(x, y, CURB, MAT_WIDTH, MAT_DEPTH, 0.025, Math.atan2(plan.ty, plan.tx), tile);
+    }
+    matsMesh.geometry.dispose();
+    matsMesh.geometry = b.build();
+  }
+
+  /** Rollgitter vor den geschlossenen und Schilder an allen Türen, nach dem Stand der Öffnungszeiten. */
+  function rebuildDynamic(): void {
+    const shutter = materials.atlas.tile('shutter');
+    const closed = new MeshBuilder(false, true);
+    const signs = new MeshBuilder(true, false);
+    const openRect = texRect('signOpen');
+    const closedRect = texRect('signClosed');
+    const dim = mood === 'day' ? 0xffffff : mood === 'dusk' ? 0xc8c8c8 : 0x8a8a8a;
+    for (const entry of entries) {
+      const { plan } = entry;
+      const sign = (
+        rect: typeof openRect,
+        u: number,
+        v: number,
+        low: number,
+        high: number,
+        width: number,
+        color: number,
+      ) => {
+        const a = world(plan, u - width / 2, v);
+        const c = world(plan, u + width / 2, v);
+        signs.quad(
+          [a[0], a[1], CURB + low],
+          [c[0], c[1], CURB + low],
+          [c[0], c[1], CURB + high],
+          [a[0], a[1], CURB + high],
+          rect,
+          0,
+          1,
+          color,
+        );
+      };
+      if (entry.open) {
+        sign(openRect, plan.doorU, INNER - 0.015, SIGN_LOW, SIGN_HIGH, SIGN_WIDTH, 0xffffff);
+        continue;
+      }
+      const FW = plan.fieldWidth;
+      for (let f = 0; f < plan.bays; f++) {
+        const a = world(plan, f * FW + 0.125, SHUTTER_V);
+        const c = world(plan, (f + 1) * FW - 0.125, SHUTTER_V);
+        closed.wall(a[0], a[1], c[0], c[1], CURB, CURB + SHUTTER_HEIGHT, shutter);
+      }
+      sign(closedRect, plan.doorU, SHUTTER_V - 0.02, 1.15, 1.6, SIGN_WIDTH, dim);
+    }
+    shuttersMesh.geometry.dispose();
+    shuttersMesh.geometry = closed.build();
+    shuttersMesh.visible = !closed.empty;
+    signsMesh.geometry.dispose();
+    signsMesh.geometry = signs.build();
+    signsMesh.visible = !signs.empty;
+  }
 
   /** Gemalte Scheiben für die Ferne (Fassadenmaterial, dasselbe Bild wie früher) und eine dunkle für „geschlossen“. */
   function buildFar(entry: Entry): void {
@@ -283,7 +419,6 @@ export function createInteriors(
   // ---------------------------------------------------------------------------------------- Raum bauen
   function buildRoom(entry: Entry): void {
     const { plan } = entry;
-    if (!atlasTexture) atlasTexture = paintInteriorAtlas();
     const rb = new RoomBuilder(plan.width, plan.depth, plan.height);
     entry.kind.build(rb, plan, keyedRandom(`interior:${plan.key}`));
     const room = new Group();
@@ -291,7 +426,7 @@ export function createInteriors(
     entry.room = room;
     group.add(room);
 
-    const solidMat = new MeshBasicMaterial({ vertexColors: true, map: atlasTexture });
+    const solidMat = new MeshBasicMaterial({ vertexColors: true, map: interiorAtlas() });
     const glassMat = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.2 });
     entry.solidMat = solidMat;
     entry.glassMat = glassMat;
@@ -455,17 +590,22 @@ export function createInteriors(
     },
     setHour(next) {
       hour = next;
+      let changed = false;
       for (const entry of entries) {
         const open = isOpenAt(entry.plan.kind, hour);
         if (open !== entry.open) {
           entry.open = open;
+          changed = true;
           if (entry.room) applyState(entry);
           else setFar(entry);
         }
       }
+      if (changed) rebuildDynamic();
     },
     setMood(next) {
+      const moodChanged = mood !== next;
       mood = next;
+      if (moodChanged) rebuildDynamic();
       for (const entry of entries) {
         if (entry.room) applyState(entry);
         for (const person of entry.people)
@@ -483,10 +623,21 @@ export function createInteriors(
       inside = false;
       let peopleBuilt = false;
       target = null;
+      doorTarget = null;
+      let bestDoor = Number.POSITIVE_INFINITY;
       let bestTarget = 0.9;
       for (const entry of entries) {
         const d = Math.hypot(entry.centerX - eyeX, entry.centerY - eyeY);
         entry.distance = d;
+        // Hinweis vor der Tür: nah dran, draußen, zur Tür gesehen.
+        const doorDistance = Math.hypot(entry.doorX - eyeX, entry.doorY - eyeY);
+        if (doorDistance < DOOR_HINT_REACH && doorDistance < bestDoor && worldToRoom(entry.plan, eyeX, eyeY)[1] < 0.4) {
+          const facing = ((entry.doorX - eyeX) * lookX + (entry.doorY - eyeY) * lookY) / Math.max(doorDistance, 0.01);
+          if (facing > DOOR_HINT_VIEW || doorDistance < 1.2) {
+            bestDoor = doorDistance;
+            doorTarget = entry;
+          }
+        }
         const wantNear = d < (entry.near ? NEAR_HOLD : NEAR);
         if (wantNear !== entry.near) {
           entry.near = wantNear;
@@ -554,8 +705,10 @@ export function createInteriors(
       }
     },
     prompt() {
-      if (!target) return null;
-      return { key: 'E', text: target.person.spec.prompt, target: target.person.spec.name };
+      if (target) return { key: 'E', text: target.person.spec.prompt, target: target.person.spec.name };
+      const door: Entry | null = doorTarget;
+      if (!door) return null;
+      return doorPrompt(door.plan.kind, door.plan.shopId, hour);
     },
     interact() {
       const person = target?.person;
@@ -593,6 +746,8 @@ export function createInteriors(
         for (const segment of entry.segments) collision.remove(segment);
         if (entry.doorSegment && entry.doorClosedAdded) collision.remove(entry.doorSegment);
       }
+      for (const mesh of [matsMesh, shuttersMesh, signsMesh]) mesh.geometry.dispose();
+      signsMaterial.dispose();
       atlasTexture?.dispose();
       group.parent?.remove(group);
     },

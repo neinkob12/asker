@@ -758,6 +758,19 @@ const PAINTERS: Record<TexName, Paint> = {
     c.fillRect(0, 0, w, h);
     neon(c, 'GEÖFFNET', w / 2, h / 2, 44, 0xff4a5a);
   },
+  signClosed: (c, w, h) => {
+    // Pappschild an der Tür: weiß mit roter Schrift, ein Loch zum Aufhängen.
+    c.fillStyle = '#e8e4da';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b02a22';
+    c.lineWidth = 6;
+    c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#8a8a86';
+    c.beginPath();
+    c.arc(w / 2, 14, 5, 0, Math.PI * 2);
+    c.fill();
+    text(c, 'GESCHLOSSEN', w / 2, h * 0.58, 30, '#b02a22', 'center');
+  },
   signBeer: (c, w, h) => {
     c.fillStyle = '#05050a';
     c.fillRect(0, 0, w, h);

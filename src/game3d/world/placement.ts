@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PrintTile } from '../textures/props';
+import type { DoorZones } from './doorZones';
 import type { FurnitureLayer } from './furniture';
 import type { AreaIndex, SegmentGrid } from './geo';
 import type { KiezMaterials } from './materials';
@@ -82,11 +83,17 @@ export interface PropContext {
   /** Mittellinien der Fahrbahnen (ref = Index der Straße). */
   roadGrid: SegmentGrid;
   occupied: Occupancy;
+  /** Freie Streifen vor den Türen der begehbaren Läden: Hier steht nichts (world/doorZones.ts). */
+  doorZones: DoorZones;
   bins: PropBins;
   /** Straßenmöbel aus Blender (furniture.ts): je Kachel und Detailstufe verschmolzen, Stufe nach Abstand der Kamera. */
   furniture: FurnitureLayer;
-  /** Hindernisse für die Kollision [ax, ay, bx, by]. */
+  /** Hindernisse für die Kollision [ax, ay, bx, by] und, wenn man darüber springen kann, die Höhe der Oberkante. */
   colliders: number[][];
+  /** Art jedes Hindernisses (gleicher Index wie `colliders`; leer, wenn ohne Art). */
+  colliderKinds: string[];
+  /** Standflächen niedriger Hindernisse (Bänke, Kübel, Tische): Auf ihnen kann der Spieler landen. */
+  solids: SolidSpec[];
   /** Material der bedruckten Teile (Druck-Atlas). */
   print: Material;
   /** Material des Autolacks. */
@@ -94,10 +101,20 @@ export interface PropContext {
   groundAt(x: number, y: number): number;
 }
 
+/** Standfläche eines niedrigen Hindernisses (Kreis oder gedrehtes Rechteck), Oberkante absolut in der Szene. */
+export type SolidSpec =
+  | { shape: 'circle'; x: number; y: number; r: number; top: number; kind: string }
+  | { shape: 'box'; x: number; y: number; heading: number; hx: number; hz: number; top: number; kind: string };
+
+/** Abstand (Meter) neben dem Türstreifen, in dem Straßenmöbel nicht stehen (Stühle, Schirme und Kübel ragen hinein). */
+export const DOOR_MARGIN = 0.9;
+
 /** Liegt der Punkt auf freiem Gehweg (nicht im Haus, nicht an der Wand, nicht auf der Fahrbahn)? */
 export function onSidewalk(ctx: PropContext, x: number, y: number, wall = 0.5, road = 0.6): boolean {
   const { data } = ctx;
   if (Math.abs(x) > data.half - 2 || Math.abs(y) > data.half - 2) return false;
+  // Vor Ladentüren bleibt ein Streifen frei; der Rand ist so breit, dass auch Stühle und Schirme daneben nicht hineinragen.
+  if (ctx.doorZones.blocked(x, y, DOOR_MARGIN)) return false;
   if (ctx.blocks.find(x, y) < 0 || ctx.buildings.find(x, y) >= 0 || ctx.greens.find(x, y) >= 0) return false;
   if (wall > 0 && ctx.walls.nearest(x, y, wall)) return false;
   const near = ctx.roadGrid.nearest(x, y, 14);
@@ -105,18 +122,69 @@ export function onSidewalk(ctx: PropContext, x: number, y: number, wall = 0.5, r
   return true;
 }
 
-/** Ein Pfosten als Hindernis (Kreuz aus zwei Strecken). */
-export function postCollider(ctx: PropContext, x: number, y: number, r: number): void {
-  ctx.colliders.push([x - r, y, x + r, y], [x, y - r, x, y + r]);
+/**
+ * Höhe der Oberkante (Meter über dem Boden) für Hindernisse, die niedrig genug sind, um darüber zu springen. Alles, was
+ * hier fehlt, ist für den Spieler unendlich hoch (Tonnen, Kästen, Bäume, Autos, Wände). Der Sprung des Spielers reicht
+ * etwa 0,95 m hoch (`JUMP_HEIGHT` in engine/body.ts): bis 1,0 m kommt er auf Kisten, Kübel, Bänke und Tische.
+ */
+export const COLLIDER_TOP: Readonly<Record<string, number>> = {
+  /** Ausgelegte Kisten vor dem Büdchen. */
+  crates: 0.5,
+  /** Blumenkübel und Pflanzkasten. */
+  planter: 0.6,
+  /** Bank: die Sitzfläche (die Lehne zählt nicht). */
+  bench: 0.45,
+  /** Bistrotisch. */
+  table: 0.75,
+  /** Fahrradbügel. */
+  bikestand: 0.8,
+  /** Poller. */
+  bollard: 0.9,
+  /** Hydrant. */
+  hydrant: 0.75,
+  /** Beetrand und Brunnenrand. */
+  rim: 0.45,
+};
+
+/** Ab dieser halben Kantenlänge (Meter) kann man auf einem niedrigen Hindernis stehen (kleinere überspringt man nur). */
+const PLATFORM_MIN_HALF = 0.25;
+
+/** Trägt eine Strecke mit Art und Höhe in die Hindernisse ein. */
+export function pushCollider(ctx: PropContext, line: readonly [number, number, number, number], kind?: string): void {
+  const top = kind ? COLLIDER_TOP[kind] : undefined;
+  const entry: number[] = [line[0], line[1], line[2], line[3]];
+  if (top !== undefined) entry.push(ctx.groundAt((line[0] + line[2]) / 2, (line[1] + line[3]) / 2) + top);
+  ctx.colliders.push(entry);
+  ctx.colliderKinds.push(kind ?? '');
+}
+
+/** Ein Pfosten als Hindernis (Kreuz aus zwei Strecken). Mit Art: niedrige Dinge haben eine Höhe, runde auch eine Standfläche. */
+export function postCollider(ctx: PropContext, x: number, y: number, r: number, kind?: string): void {
+  pushCollider(ctx, [x - r, y, x + r, y], kind);
+  pushCollider(ctx, [x, y - r, x, y + r], kind);
+  const top = kind ? COLLIDER_TOP[kind] : undefined;
+  if (top !== undefined && r >= PLATFORM_MIN_HALF)
+    ctx.solids.push({ shape: 'circle', x, y, r, top: ctx.groundAt(x, y) + top, kind: kind ?? '' });
 }
 
 /** Ein gedrehtes Rechteck als Hindernis (Mitte, halbe Länge längs heading, halbe Breite quer). */
-export function boxCollider(ctx: PropContext, x: number, y: number, heading: number, hx: number, hz: number): void {
+export function boxCollider(
+  ctx: PropContext,
+  x: number,
+  y: number,
+  heading: number,
+  hx: number,
+  hz: number,
+  kind?: string,
+): void {
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
   const corner = (lx: number, lz: number): [number, number] => [x + lx * cos + lz * sin, y + lx * sin - lz * cos];
   const c = [corner(-hx, -hz), corner(hx, -hz), corner(hx, hz), corner(-hx, hz)];
-  for (let i = 0; i < 4; i++) ctx.colliders.push([c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]);
+  for (let i = 0; i < 4; i++) pushCollider(ctx, [c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]], kind);
+  const top = kind ? COLLIDER_TOP[kind] : undefined;
+  if (top !== undefined && Math.min(hx, hz) >= PLATFORM_MIN_HALF)
+    ctx.solids.push({ shape: 'box', x, y, heading, hx, hz, top: ctx.groundAt(x, y) + top, kind: kind ?? '' });
 }
 
 /**
@@ -275,6 +343,7 @@ export function treeSpots(ctx: PropContext): { x: number; y: number }[] {
     const x = data.trees[i];
     const y = data.trees[i + 1];
     if (ctx.buildings.find(x, y) >= 0 || ctx.walls.nearest(x, y, 1.2)) continue;
+    if (ctx.doorZones.blocked(x, y, 0.6)) continue;
     if (spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 3)) continue;
     spots.push({ x, y });
   }

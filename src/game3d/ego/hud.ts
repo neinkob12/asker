@@ -17,6 +17,8 @@ export interface HudPrompt {
   text: string;
   /** Wen oder was man vor sich hat. */
   target: string;
+  /** Zusatz hinter dem Namen (etwa „· offen bis 3 Uhr“). */
+  after?: string;
 }
 
 export interface HudData {
@@ -125,7 +127,8 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
   const promptKey = element('kbd', 'hud-prompt__key');
   const promptText = element('span', 'hud-prompt__text');
   const promptTarget = element('b', 'hud-prompt__target');
-  prompt.append(promptKey, promptText, promptTarget);
+  const promptAfter = element('span', 'hud-prompt__after');
+  prompt.append(promptKey, promptText, promptTarget, promptAfter);
 
   root.append(top, money, where, cross, prompt);
   container.append(root);
@@ -153,8 +156,12 @@ export function createHud(container: HTMLElement, initial: HudData): Hud {
     cross.classList.toggle('is-active', data.prompt !== null);
     if (data.prompt) {
       promptKey.textContent = data.prompt.key;
+      promptKey.hidden = data.prompt.key === '';
       promptText.textContent = data.prompt.text;
+      promptText.hidden = data.prompt.text === '';
       promptTarget.textContent = data.prompt.target;
+      promptAfter.textContent = data.prompt.after ?? '';
+      promptAfter.hidden = !data.prompt.after;
     }
   };
   render();
