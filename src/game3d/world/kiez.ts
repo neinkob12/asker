@@ -68,7 +68,8 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
   scene.add(group);
 
   const blocks = new AreaIndex(data.blocks, 24);
-  group.add(buildGround(data, materials, blocks));
+  const ground = buildGround(data, materials, blocks);
+  group.add(ground.group);
 
   // Das Tor steht an der Stelle seines Grundrisses; dort wird kein gewöhnliches Haus gebaut.
   const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');

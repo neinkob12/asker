@@ -10,7 +10,6 @@ import {
   type Group,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  Path,
   Shape,
 } from 'three';
 import type { KiezMaterials } from './materials';
@@ -84,26 +83,25 @@ export function buildSeverinstor(materials: KiezMaterials, size: GateSize): Land
     }
   };
 
-  // Torbau mit Durchfahrt: Stirnfläche mit Spitzbogen als Loch, in die Tiefe gezogen.
+  // Torbau mit Durchfahrt: Stirnfläche mit Spitzbogen, in die Tiefe gezogen. Der Bogen ist eine Kerbe im Umriss und
+  // KEIN Loch: Ein Loch, dessen Unterkante auf der Unterkante des Umrisses liegt, gäbe der Durchfahrt einen eigenen
+  // Boden (zwei deckungsgleiche Flächen in Höhe des Pflasters, das flimmerte).
   const front = new Shape();
   front.moveTo(-width / 2, 0);
-  front.lineTo(width / 2, 0);
-  front.lineTo(width / 2, baseHeight);
-  front.lineTo(-width / 2, baseHeight);
-  front.closePath();
-  const arch = new Path();
-  arch.moveTo(-ARCH_WIDTH / 2, 0);
-  arch.lineTo(-ARCH_WIDTH / 2, ARCH_SPRING);
+  front.lineTo(-ARCH_WIDTH / 2, 0);
+  front.lineTo(-ARCH_WIDTH / 2, ARCH_SPRING);
   // Spitzbogen aus wenigen geraden Stücken.
   const steps = 5;
   const rise = (t: number) => ARCH_SPRING + (ARCH_TOP - ARCH_SPRING) * Math.sin((t * Math.PI) / 2);
   for (let i = 1; i <= steps; i++)
-    arch.lineTo(-ARCH_WIDTH / 2 + (ARCH_WIDTH / 2) * (i / steps) ** 1.5, rise(i / steps));
+    front.lineTo(-ARCH_WIDTH / 2 + (ARCH_WIDTH / 2) * (i / steps) ** 1.5, rise(i / steps));
   for (let i = steps - 1; i >= 0; i--)
-    arch.lineTo(ARCH_WIDTH / 2 - (ARCH_WIDTH / 2) * (i / steps) ** 1.5, rise(i / steps));
-  arch.lineTo(ARCH_WIDTH / 2, 0);
-  arch.closePath();
-  front.holes.push(arch);
+    front.lineTo(ARCH_WIDTH / 2 - (ARCH_WIDTH / 2) * (i / steps) ** 1.5, rise(i / steps));
+  front.lineTo(ARCH_WIDTH / 2, 0);
+  front.lineTo(width / 2, 0);
+  front.lineTo(width / 2, baseHeight);
+  front.lineTo(-width / 2, baseHeight);
+  front.closePath();
   // Die UVs von ExtrudeGeometry sind schon in Metern.
   bin.add(new ExtrudeGeometry(front, { depth, bevelEnabled: false, curveSegments: 1 }), tuff, { z: -depth / 2 });
 

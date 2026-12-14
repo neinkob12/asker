@@ -3,7 +3,21 @@
 // (Fugen halten Wasser und bleiben matt, abgefahrene Steine glänzen). Jede Fläche ist nahtlos (siehe wrapped).
 
 import { keyedRandom } from '../../core';
-import { blob, box, crack, css, gray, type Layers, line, mix, noise, shade, texture, wrapped } from './canvas';
+import {
+  blob,
+  box,
+  type Color,
+  crack,
+  css,
+  gray,
+  type Layers,
+  line,
+  mix,
+  noise,
+  shade,
+  texture,
+  wrapped,
+} from './canvas';
 
 /** Asphalt: dunkel, feine Körnung aus Splitt, Flickstellen mit Teernaht, Risse, Ölflecken. */
 export function paintAsphalt(t: Layers): void {
@@ -178,21 +192,137 @@ export function paintGutter(t: Layers): void {
 
 const pick = <T>(rng: () => number, list: readonly T[]): T => list[Math.floor(rng() * list.length)];
 
-/** Rasen: Grüntöne mit Halmen, Kleeflecken und kahlen Stellen. */
+/**
+ * Rasen (acht Meter Kante): Grund in zwei Grüntönen, darüber große Flecken (trocken, saftig, kahle Erde), Trampelstellen
+ * mit Steinchen, Halme in jeder Richtung, Klee, Gänseblümchen und gefallenes Laub. Die Fläche mischt der Shader
+ * zusätzlich nach Weltposition (siehe `world/materials.ts`), damit man die Wiederholung nicht sieht.
+ */
 export function paintGrass(t: Layers): void {
   const rng = keyedRandom('surface:grass');
-  box(t, 0, 0, t.w, t.h, { color: 0x4c6a3c, bump: 0.5, rough: 0.95 });
-  noise(t.color, 0, 0, t.w, t.h, 'cloud', 3, 0.45);
-  for (let i = 0; i < 2600; i++) {
+  const base = 0x4f7138;
+  box(t, 0, 0, t.w, t.h, { color: base, bump: 0.45, rough: 0.95 });
+  // Die Rauschbilder sind nahtlos, wenn die Kante ein Vielfaches ihrer Größe ist (acht Meter: 8, 4, 2, 1, 0,2 …).
+  noise(t.color, 0, 0, t.w, t.h, 'cloud', 8, 0.5, 3);
+  noise(t.color, 0, 0, t.w, t.h, 'cloud', 2, 0.35, 5);
+
+  // Große Flecken: saftig, ausgebleicht, dunkel im Schatten.
+  const patches: [Color, number, number, number][] = [
+    [0x3b5c2c, 36, 1.2, 0.34],
+    [0x6f8c45, 34, 1.1, 0.32],
+    [0x8d9a52, 22, 1.0, 0.3],
+    [0x5f7a3a, 30, 0.7, 0.3],
+  ];
+  for (const [color, count, size, alpha] of patches) {
+    for (let i = 0; i < count; i++) {
+      const rx = size * (0.6 + rng() * 1.1);
+      wrapped(t, rng() * t.w, rng() * t.h, rx, (x, y) =>
+        blob(t.color, x, y, rx, rx * (0.5 + rng() * 0.6), color, alpha),
+      );
+    }
+  }
+  // Kahle Stellen und Trampelpfade: Erde, im Rand ausgefranst, mit Steinchen und plattgetretenen Halmen.
+  const soils = [0x6e5a3c, 0x7a6644, 0x5c4a32];
+  for (let i = 0; i < 9; i++) {
+    const cx = rng() * t.w;
+    const cy = rng() * t.h;
+    const size = 0.25 + rng() * 0.5;
+    wrapped(t, cx, cy, size * 2, (x, y) => {
+      blob(t.color, x, y, size * 1.6, size, soils[i % 3], 0.5);
+      blob(t.bump, x, y, size * 1.3, size * 0.8, 0x707070, 0.5);
+      for (let k = 0; k < 40; k++) {
+        const a = rng() * Math.PI * 2;
+        const r = size * (0.2 + rng() * 1.4);
+        const px = x + Math.cos(a) * r * 1.4;
+        const py = y + Math.sin(a) * r;
+        blob(t.color, px, py, 0.05 + rng() * 0.07, 0.04 + rng() * 0.05, soils[Math.floor(rng() * 3)], 0.55);
+      }
+    });
+  }
+  // Ein Trampelpfad läuft quer über die Fläche und schließt sich am Rand (Wiederholung stört nicht).
+  const pathY = t.h * (0.3 + rng() * 0.4);
+  for (let x = 0; x <= t.w; x += 0.22) {
+    const y = pathY + Math.sin((x / t.w) * Math.PI * 2) * 0.55 + Math.sin(x * 3.1) * 0.07;
+    blob(t.color, x, y, 0.38, 0.17 + 0.05 * Math.sin(x * 5), 0x6a5a3c, 0.3);
+    blob(t.bump, x, y, 0.34, 0.14, 0x808080, 0.3);
+  }
+  // Steinchen und Erdkrümel.
+  for (let i = 0; i < 160; i++) {
     const x = rng() * t.w;
     const y = rng() * t.h;
-    const color = pick(rng, [0x6a8a4a, 0x3a5230, 0x587a40, 0x7a9a58, 0x44603a]);
-    line(t.color, [x, y, x + (rng() - 0.5) * 0.03, y - 0.04 - rng() * 0.05], css(color, 0.8), 0.006);
+    t.color.fillStyle = css(mix(0x8a8478, 0x5a4a34, rng()), 0.85);
+    t.color.beginPath();
+    t.color.arc(x, y, 0.008 + rng() * 0.012, 0, Math.PI * 2);
+    t.color.fill();
   }
-  for (let i = 0; i < 4; i++) {
-    wrapped(t, rng() * t.w, rng() * t.h, 0.6, (x, y) => blob(t.color, x, y, 0.4, 0.3, 0x6a5a3a, 0.3));
+
+  // Halme: dicht, in alle Richtungen, hell nach oben, dunkel am Fuß.
+  const blades = [0x6a8c48, 0x3a5430, 0x58803c, 0x86a45a, 0x466a34, 0x9aae66, 0x2f4a2a];
+  const count = Math.round(t.w * t.h * 230);
+  for (let i = 0; i < count; i++) {
+    const x = rng() * t.w;
+    const y = rng() * t.h;
+    const a = rng() * Math.PI * 2;
+    const len = 0.035 + rng() * 0.075;
+    const bend = (rng() - 0.5) * 0.03;
+    const color = pick(rng, blades);
+    wrapped(t, x, y, 0.12, (px, py) => {
+      const pts = [
+        px,
+        py,
+        px + Math.cos(a) * len * 0.5 + bend,
+        py + Math.sin(a) * len * 0.5,
+        px + Math.cos(a) * len,
+        py + Math.sin(a) * len,
+      ];
+      line(t.color, pts, css(color, 0.6 + rng() * 0.3), 0.007 + rng() * 0.004);
+      line(t.bump, pts, gray(0.62), 0.006);
+    });
   }
-  noise(t.bump, 0, 0, t.w, t.h, 'grain', 0.15, 0.6);
+  // Klee: kleine Büschel aus drei runden Blättchen, selten ein Gänseblümchen.
+  for (let i = 0; i < 90; i++) {
+    const cx = rng() * t.w;
+    const cy = rng() * t.h;
+    const tone = pick(rng, [0x5f9a4a, 0x70aa52, 0x4a8a3e]);
+    wrapped(t, cx, cy, 0.25, (x, y) => {
+      for (let k = 0; k < 5; k++) {
+        const px = x + (rng() - 0.5) * 0.18;
+        const py = y + (rng() - 0.5) * 0.18;
+        for (let l = 0; l < 3; l++) {
+          const a = (l / 3) * Math.PI * 2 + rng();
+          blob(t.color, px + Math.cos(a) * 0.012, py + Math.sin(a) * 0.012, 0.014, 0.012, tone, 0.95);
+        }
+      }
+      if (rng() < 0.18) {
+        t.color.fillStyle = css(0xf0ece0, 0.95);
+        t.color.beginPath();
+        t.color.arc(x, y, 0.011, 0, Math.PI * 2);
+        t.color.fill();
+        t.color.fillStyle = css(0xe0b838, 1);
+        t.color.beginPath();
+        t.color.arc(x, y, 0.004, 0, Math.PI * 2);
+        t.color.fill();
+      }
+    });
+  }
+  // Laub: kleine Blätter in Ocker und Rost.
+  const leaves = [0xb08a34, 0x9a5a2a, 0xc2a040, 0x7a5a2a, 0xa8742e];
+  for (let i = 0; i < 150; i++) {
+    const x = rng() * t.w;
+    const y = rng() * t.h;
+    const a = rng() * Math.PI;
+    wrapped(t, x, y, 0.1, (px, py) => {
+      t.color.save();
+      t.color.translate(px, py);
+      t.color.rotate(a);
+      t.color.fillStyle = css(pick(rng, leaves), 0.85);
+      t.color.beginPath();
+      t.color.ellipse(0, 0, 0.026 + rng() * 0.02, 0.012 + rng() * 0.008, 0, 0, Math.PI * 2);
+      t.color.fill();
+      t.color.restore();
+    });
+  }
+  noise(t.bump, 0, 0, t.w, t.h, 'grain', 0.2, 0.55);
+  noise(t.bump, 0, 0, t.w, t.h, 'cloud', 1, 0.2, 9);
 }
 
 /** Flachdach: Bitumenbahnen mit Nähten und Kiesschüttung. */

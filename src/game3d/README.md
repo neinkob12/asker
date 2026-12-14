@@ -260,6 +260,25 @@ Bauteile weniger Dreiecke als vorher (die fernen Stufen sparen mehr, als die Nä
 Spielraum zum Feinstellen: `DETAIL_CUT` (Abstand der Auflage, 20 m; 30 m kostet in der Seitenstraße rund 300 Tausend
 Dreiecke mehr), `LEAF_CUTS` und `BIG_CUTS`. Messen: `node scripts/game3d-shots.mjs`, `lodStats()` am `BuildingsResult`.
 
+## Platz und Boden
+
+Ebenen und Übergänge (Feedback 14.12.2026: Z-Fighting im Tor, schlechte Wiese, sinnlose Bänke):
+
+- **Ebenenordnung** steht in `world/layers.ts` (`CURB`, `LAYERS`, `layerOffset`): jede Bodenschicht hat eine feste Höhe und ein
+  `polygonOffset`. Neue Flächen am Boden nehmen eine Ebene von dort, nie eine eigene Höhe.
+- **Ursache im Tor:** Der Bogen der Severinstorburg war ein Loch im Umriss, dessen Unterkante mit dem Umriss zusammenfiel;
+  die Extrusion legte einen Tuff-Boden auf Höhe 0 genau auf das Pflaster. Jetzt ist der Bogen eine Kerbe im Umriss (`landmark.ts`).
+- **Boden** (`world/ground.ts`): Rasen mit Bordstein-Einfassung (`EDGING`), Wege als Pflaster-Einlage mit Bordsteinnaht,
+  Gleise bündig mit Rillen, Absenkungen und Rampen an Übergängen (aus den Fußwegen erkannt), Zebrastreifen (Straßen ohne Ampel)
+  oder gestrichelte Furten, Haltelinien. `buildGround` liefert `crossings`.
+- **Wiese:** Textur `paintGrass` (8 m Kachel, in Metern, ohne sichtbare Wiederholung, Kahlstellen, Klee, Laub), im Shader zwei
+  gedrehte Proben nach Weltposition (`GRASS_MAP_GLSL`). Echte Halme in `world/grass.ts` (instanziert, `GRASS_NEAR` 26 m, Wind).
+- **Platz von Hand** (`world/plaza.ts`, Daten `world/data/chlodwigplatz-plaza.ts` in Achsenkoordinaten: `s` zum Platz, `t` nach
+  Osten): Vorplatz mit Fächer aus Steinbändern zum Tor, Brunnen, Sitzinseln, Beete mit Hecke, Fahrradbügel, Poller, Laternenraster,
+  Lichterketten für den Abend. Baumscheiben für jeden Baum auf Pflaster (`treeSpots`). Bänke allgemein (`street.ts`): neben einem
+  Baum, Blick dorthin, wo Platz ist, nicht im Laufweg, nicht an der Kante, nicht vor Türen, Papierkorb daneben.
+- **Ansehen:** Labor `?ansicht=platz&frei=1&ort=x,y,z&ziel=x,y,z` (freie Kamera, von oben: `ziel` y +0,1 über `ort`).
+
 ## Messwerte
 
 Alles zusammen (glatte Welt, weiche Figuren, Leben auf der Straße) rechnet auf Augenhöhe rund 400 bis 460 Draw Calls und 2,5 bis 2,9 Millionen Dreiecke (gezählt wird alles, was

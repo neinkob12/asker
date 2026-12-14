@@ -125,7 +125,14 @@ function start(): void {
   };
   const applyView = () => {
     const view = VIEWS.find((entry) => entry.id === state.view) ?? VIEWS[0];
-    player.lookFrom(view.eye, view.target, view.free);
+    // Eigener Kamerastand für Bilder: ?ort=x,y,z&ziel=x,y,z (&frei=1 schwebt).
+    const at = (name: string) => {
+      const v = (params.get(name) ?? '').split(',').map(Number);
+      return v.length === 3 && v.every(Number.isFinite) ? (v as [number, number, number]) : null;
+    };
+    const eye = at('ort') ?? view.eye;
+    const target = at('ziel') ?? view.target;
+    player.lookFrom(eye, target, params.get('frei') === '1' || (view.free ?? false));
     showLabels();
     people.setGait(state.view === 'gang');
     people.setGallery(state.view === 'vielfalt' ? state.group : null, state.back);
