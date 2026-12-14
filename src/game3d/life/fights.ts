@@ -7,11 +7,13 @@
 
 import { type Object3D, Vector3 } from 'three';
 import { type MeleeCandidate, pickTarget } from '../ego/melee';
+import { pushFromBox } from '../engine/colliders';
 import {
   alarm,
   FLEE_TEMPO,
   fallOffset,
   isFleeing,
+  knockDown,
   newReaction,
   type ReactionFrame,
   type ReactionState,
@@ -43,6 +45,11 @@ export interface PunchResult {
 export interface Fights {
   /** Ein Schlag von (x, y) mit Blick yaw (Daten-Koordinaten, siehe engine/player.ts). */
   punch(player: { x: number; y: number; yaw: number }): PunchResult;
+  /**
+   * Ein Auto (gedrehtes Rechteck) fährt mit `speed` in Richtung (dirX, dirY): Wer darin steht, fällt hin und steht nach
+   * einer Weile wieder auf (kein Blut, keine Toten). Gibt zurück, wie viele Figuren es erwischt hat.
+   */
+  runOver(car: { x: number; y: number; heading: number; hx: number; hz: number }, dirX: number, dirY: number): number;
   /** Ein Schritt der Simulation: Abläufe weiterschalten, Passanten anhalten oder wegschicken. */
   update(dt: number): void;
   /** Nach dem Zeichnen der Figuren: Rückstoß, Sturz und Drehung auf die Figuren legen. */
@@ -220,6 +227,21 @@ export function createFights(env: { crowd: Crowd; walkersView: WalkersView; scen
         down: entry.state.phase === 'fall',
         flees: entry.state.temper === 'coward' && entry.walker !== null,
       };
+    },
+    runOver(car, dirX, dirY) {
+      let count = 0;
+      for (const target of candidates()) {
+        const push = pushFromBox(target.x, target.y, target.r + 0.1, car);
+        if (push.dx === 0 && push.dy === 0) continue;
+        const entry = entryFor(target.figure, target.key, target.walker);
+        // Weg vom Auto: in Fahrtrichtung, im Stand von der Mitte des Autos weg.
+        const moving = Math.hypot(dirX, dirY) > 0.5;
+        if (!knockDown(entry.state, moving ? dirX : target.x - car.x, moving ? dirY : target.y - car.y)) continue;
+        entry.threat = { x: car.x, y: car.y };
+        entry.watch = null;
+        count++;
+      }
+      return count;
     },
     update(dt) {
       for (const entry of [...entries.values()]) {

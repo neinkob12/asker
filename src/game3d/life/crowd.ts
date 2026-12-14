@@ -101,6 +101,11 @@ export interface CrowdOptions {
 
 export interface Crowd {
   readonly walkers: Walker[];
+  /**
+   * Ein Passant erscheint bei (x, y) und rennt von dort auf dem Wegnetz weg (der Fahrer, den der Spieler aus dem Auto
+   * geholt hat). Gibt ihn zurück, oder null, wenn kein Weg in der Nähe liegt.
+   */
+  spawnRunner(x: number, y: number, tempo: number): Walker | null;
   step(dt: number, input: CrowdInput): void;
   fill(input: CrowdInput): void;
 }
@@ -198,6 +203,47 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
 
   const crowd: Crowd = {
     walkers,
+    spawnRunner(x, y, tempo) {
+      // Nächster Knoten des Wegnetzes im Umkreis, dann irgendein Weg von dort.
+      let start = -1;
+      let best = 18;
+      for (const i of usable) {
+        const d = Math.hypot(graph.x[i] - x, graph.y[i] - y);
+        if (d < best) {
+          best = d;
+          start = i;
+        }
+      }
+      if (start < 0) return null;
+      let way = route(start);
+      for (let attempt = 0; attempt < 5 && !way; attempt++) way = route(start);
+      // Erst zum Knoten, dann den Weg entlang (findet sich keiner, endet er am Knoten und ist dort weg).
+      const path = new Polyline([x, y, graph.x[start], graph.y[start], ...(way ? way.path.points.slice(2) : [])]);
+      path.at(0, point);
+      const kind: WalkerKind = 'stroll';
+      const walker: Walker = {
+        id: nextId++,
+        kind,
+        seed: Math.floor(rng() * 1e9),
+        path,
+        s: 0,
+        x,
+        y,
+        dx: point.dx,
+        dy: point.dy,
+        speed: WALKER_SPECS[kind].speed,
+        lateral: 0,
+        pause: 0,
+        untilPause: 1e9,
+        goal: way?.goal ?? start,
+        onRoad: options.onRoad(x, y),
+        tempo,
+        fleeing: true,
+        rooted: false,
+      };
+      walkers.push(walker);
+      return walker;
+    },
     fill(input) {
       for (let i = 0; i < input.mix.count * 3 && walkers.length < input.mix.count; i++) trySpawn(input, true);
     },

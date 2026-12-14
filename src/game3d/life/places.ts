@@ -34,6 +34,8 @@ export interface LifePlaces {
   pigeons: readonly (readonly [number, number])[];
   flocks: readonly number[];
   scenes: readonly ScenePlan[];
+  /** Runde Hindernisse für Passanten (Brunnen): Dort steht niemand, und kein Weg führt hindurch. */
+  obstacles?: readonly { x: number; y: number; r: number }[];
 }
 
 const ALL: readonly MoodId[] = ['day', 'dusk', 'night'];
@@ -41,6 +43,8 @@ const DAYTIME: readonly MoodId[] = ['day', 'dusk'];
 const EVENING: readonly MoodId[] = ['dusk', 'night'];
 
 export const CHLODWIGPLATZ_LIFE: LifePlaces = {
+  // Der Brunnen (world/data/chlodwigplatz-plaza.ts): Mitte aus dem Plan, Radius des Beckens 2,95 m plus Rand.
+  obstacles: [{ x: -11.05, y: -22.84, r: 3.5 }],
   plazas: [
     { x: -8, y: -38, r: 30 },
     { x: -6, y: -8, r: 12 },

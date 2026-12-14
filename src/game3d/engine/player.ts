@@ -34,6 +34,13 @@ export interface Player {
   lookFrom(eye: readonly [number, number, number], target: readonly [number, number, number], free?: boolean): void;
   /** Kurzer Ruck der Kamera (Treffer, Rempler): Bogenmaß nach oben und zur Seite, klingt in etwa einer Drittelsekunde ab. */
   kick(pitch: number, yaw?: number): void;
+  /**
+   * Der Spieler sitzt im Auto (drive/): Tasten und Kamera gehören dann dem Fahren. Die Maus dreht weiter `yaw` und
+   * `pitch`; das Fahren liest sie als Blick relativ zum Auto. Der Ruck klingt weiter ab (`kickOffset`).
+   */
+  setDriving(on: boolean): void;
+  readonly driving: boolean;
+  readonly kickOffset: { pitch: number; yaw: number };
   update(dt: number): void;
   dispose(): void;
 }
@@ -63,6 +70,8 @@ export function createPlayer(
   let speed = 0;
   let kickPitch = 0;
   let kickYaw = 0;
+  let driving = false;
+  const kickOffset = { pitch: 0, yaw: 0 };
 
   const turn = (dx: number, dy: number) => {
     player.yaw -= dx * 0.0022;
@@ -169,11 +178,28 @@ export function createPlayer(
       player.pitch = Math.atan2(dh, Math.hypot(dx, dz));
       bob = 0;
     },
+    setDriving(on) {
+      driving = on;
+      speed = 0;
+      keys.clear();
+    },
+    get driving() {
+      return driving;
+    },
+    kickOffset,
     kick(pitch, yaw = 0) {
       kickPitch += pitch;
       kickYaw += yaw;
     },
     update(dt) {
+      if (driving) {
+        const decayDriving = Math.exp(-dt * 11);
+        kickPitch *= decayDriving;
+        kickYaw *= decayDriving;
+        kickOffset.pitch = kickPitch;
+        kickOffset.yaw = kickYaw;
+        return;
+      }
       const forward =
         (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const strafe =

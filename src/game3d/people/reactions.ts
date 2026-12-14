@@ -138,6 +138,21 @@ export function strike(state: ReactionState, dirX: number, dirY: number): boolea
   return true;
 }
 
+/**
+ * Ein Auto erwischt die Figur: Sie geht sofort zu Boden (ohne die Treffer eines Schlags) und steht nach dem Liegen wieder
+ * auf. Gibt false zurück, wenn sie schon am Boden liegt.
+ */
+export function knockDown(state: ReactionState, dirX: number, dirY: number): boolean {
+  if (isDown(state)) return false;
+  const len = Math.hypot(dirX, dirY) || 1;
+  state.dirX = dirX / len;
+  state.dirY = dirY / len;
+  state.sinceHit = 0;
+  state.hits++;
+  enter(state, 'fall');
+  return true;
+}
+
 /** Etwas Schlimmes passiert in der Nähe: Wer sich nicht fürchtet, bleibt stehen und schaut hin, manche rennen weg. */
 export function alarm(state: ReactionState, key: string): void {
   if (state.phase !== 'idle') return;

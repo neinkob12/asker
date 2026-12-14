@@ -10,10 +10,13 @@
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
+//   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; im Spiel: E steigt ein und aus, W Gas, S Bremse und
+//   Rückwärts, A D lenken, Leertaste Handbremse, V Kamera Fahrersitz oder Verfolger)
 //   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
 import { lookFor } from '../../core';
+import { createDriving } from '../drive';
 import { createHands } from '../ego/hands';
 import { createHud } from '../ego/hud';
 import { MELEE } from '../ego/melee';
@@ -130,6 +133,7 @@ function start(): void {
     // Gesichter und Hände leuchten im Dunkeln etwas mit (Nacht ganz, Dämmerung halb, Tag nicht).
     people.setNightLift(NIGHT_LIFT[state.mood]);
     life?.setMood(state.mood, state.rain);
+    driving.setMood(kiez.atmosphere.night);
     hands.setMood(state.mood, state.rain);
     hands.setNightLift(NIGHT_LIFT[state.mood]);
     const clock = LAB_TIMES[state.mood];
@@ -175,7 +179,8 @@ function start(): void {
     people.setGallery(state.view === 'vielfalt' ? state.group : null, state.back);
   };
 
-  const HINT = 'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste';
+  const HINT =
+    'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste · E Auto nehmen (dann W S A D, Leertaste, V)';
   const setHands = (value: HandState, instant = false) => {
     state.hands = value;
     hands.setState(value, instant);
@@ -334,6 +339,24 @@ function start(): void {
           colliders,
           keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
         });
+  // Autos klauen und fahren (drive/): E steigt ein und aus, die Kamera gehört dann dem Fahren.
+  const driving = createDriving({
+    stage,
+    kiez,
+    life,
+    player,
+    colliders,
+    container,
+    addHeat: (amount) => {
+      heat = Math.min(1, heat + amount);
+      hud.set({ heat });
+    },
+    onMode: (on) => {
+      if (on) setHands('none', true);
+      hud.set({ prompt: null });
+      lastPrompt = '';
+    },
+  });
   const ids = galleryIds(window.location.search);
   const moment = params.get('zeitpunkt');
   const showLabels = () =>
@@ -385,7 +408,7 @@ function start(): void {
 
   window.addEventListener('keydown', (event) => {
     const wanted = HAND_KEYS[event.code];
-    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!wanted || event.repeat || event.ctrlKey || event.metaKey || event.altKey || driving.active) return;
     event.preventDefault();
     setHands(state.hands === wanted ? 'none' : wanted);
   });
@@ -393,7 +416,7 @@ function start(): void {
   // Der Treffer zählt, wenn die Faust vorn ist (MELEE.impactAt): Wer dann im Kegel vor dem Spieler steht, wird getroffen.
   let swing = -1;
   stage.renderer.domElement.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || document.pointerLockElement !== stage.renderer.domElement) return;
+    if (event.button !== 0 || document.pointerLockElement !== stage.renderer.domElement || driving.active) return;
     throwPunch();
   });
   const throwPunch = () => {
@@ -420,7 +443,11 @@ function start(): void {
   let sinceStats = 1;
   let lastPrompt = '';
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyE' && !event.repeat) kiez.interiors.interact();
+    if (event.code !== 'KeyE' || event.repeat) return;
+    // Im Auto: aussteigen. Sonst hat der Laden Vorrang, wenn er einen Hinweis zeigt, sonst das Auto neben einem.
+    if (driving.active) driving.exit();
+    else if (kiez.interiors.prompt()) kiez.interiors.interact();
+    else driving.enter();
   });
   let heat = HEAT_BASE;
   let lastYaw = player.yaw;
@@ -454,6 +481,7 @@ function start(): void {
   /** Ein Schritt von Spieler, Händen, Kiez und Leben (ohne Zeichnen); auch von Hand aufrufbar, für Proben. */
   const simulate = (dt: number) => {
     player.update(dt);
+    driving.update(dt, stage.camera);
     resolveSwing(dt);
     // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
     hands.update(dt, {
@@ -466,7 +494,7 @@ function start(): void {
     handsLayer.setEnabled(hands.visible);
     kiez.update(dt, stage.camera);
     // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
-    const shopPrompt = kiez.interiors.prompt();
+    const shopPrompt = driving.active ? driving.prompt() : (kiez.interiors.prompt() ?? driving.prompt());
     const promptKey = shopPrompt ? `${shopPrompt.text}|${shopPrompt.target}` : '';
     if (promptKey !== lastPrompt && params.get('hinweis') !== '1') {
       lastPrompt = promptKey;
@@ -518,6 +546,8 @@ function start(): void {
       );
     }
   });
+  // &auto=1: gleich im nächsten geparkten Auto sitzen (Bilder und Tests).
+  if (params.get('auto') === '1') driving.enterNearest(80);
   stage.start();
 
   // Für Bildschirmfotos und zum Ausprobieren in der Konsole.
@@ -532,6 +562,18 @@ function start(): void {
       colliders,
       punch: throwPunch,
       simulate,
+      drive: {
+        /** Steigt ein: in das Auto in Reichweite, sonst in das nächste geparkte im Umkreis von 60 m. */
+        enter: () => driving.enter() || driving.enterNearest(60),
+        exit: () => driving.exit(),
+        hold: driving.hold,
+        place: driving.place,
+        setCamera: driving.setCamera,
+        get state() {
+          return driving.info;
+        },
+        driving,
+      },
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);

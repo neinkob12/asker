@@ -4,6 +4,7 @@ import {
   fallOffset,
   HITS_TO_FALL,
   isDown,
+  knockDown,
   newReaction,
   stepReaction,
   strike,
@@ -143,5 +144,25 @@ describe('Sturz um die Hüfte', () => {
     const down = fallOffset(Math.PI / 2, 1.75);
     expect(down.z).toBeCloseTo(1.75 * 0.52, 6);
     expect(down.y).toBeCloseTo(0.14, 6);
+  });
+});
+
+describe('Vom Auto erwischt', () => {
+  it('fällt sofort hin (auch wer sich sonst stellt), liegt, steht wieder auf und rennt oder deckt sich', () => {
+    for (const temper of ['coward', 'steady', 'tough'] as const) {
+      const state = newReaction(keyWith(temper), true);
+      expect(knockDown(state, 1, 0)).toBe(true);
+      expect(state.phase).toBe('fall');
+      expect(stepReaction(state, TIMING.fall + 0.01).tilt).toBeGreaterThan(1.5);
+      // Liegt, steht wieder auf, ist am Ende nicht mehr am Boden.
+      for (let t = 0; t < 20; t += 0.05) stepReaction(state, 0.05);
+      expect(isDown(state)).toBe(false);
+    }
+  });
+
+  it('wer schon am Boden liegt, wird nicht noch einmal erwischt', () => {
+    const state = newReaction(keyWith('steady'), true);
+    knockDown(state, 1, 0);
+    expect(knockDown(state, 0, 1)).toBe(false);
   });
 });

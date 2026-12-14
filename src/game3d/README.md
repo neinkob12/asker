@@ -44,6 +44,7 @@ src/game3d/
                        und `tools/trees.blend` (zum Nachbearbeiten); fest gewürfelt, neu erzeugen ergibt dieselben Bäume
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
   life/                Leben auf der Straße: Passanten, Szenen, Verkehr, Stadtbahn, Tauben (Logik ohne three.js plus *View.ts)
+  drive/               Autos klauen und fahren: Fahrphysik, Stöße, Kamera, Zielsuche (Logik ohne three.js) und `index.ts` als Verbindung
   lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
 public/game3d/models/  freie Modelle mit Herkunft und Lizenz (LIZENZ.md)
 ```
@@ -199,7 +200,9 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   eine Wand. Jeder hat ein Ziel 40 bis 150 m weit (ein gutes Drittel auf einem Platz) und läuft es mit A* ab: bummeln,
   einkaufen mit Tüten, Hund Gassi führen, joggen, Kinderwagen schieben, aufs Handy schauen, Pärchen, ältere Leute. Man
   hält sich rechts, weicht einander und dem Spieler aus (persönlicher Raum gut ein Meter) und bleibt ab und zu stehen.
-  Nachts weniger und andere Leute, bei Regen ein Teil mit Schirm.
+  Nachts weniger und andere Leute, bei Regen ein Teil mit Schirm. Runde Hindernisse (der Brunnen) stehen in
+  `LifePlaces.obstacles`: Dort steht niemand, und kein Weg führt hindurch (`SegmentGrid.nearest` überspringt Strecken mit
+  `ref` −1, darum zählte der Brunnenring für die Passanten nicht).
 - **Szenen** (`scenes.ts`): Schlange am Büdchen, Raucher vor der Kneipe (Glut, nachts mit Licht), Grüppchen, die reden
   (`talk`, Blick zueinander), ein Streit (`angry`/`scared`), ein Straßenmusiker mit Gitarre und Zuhörern, jemand, der beim
   Telefonieren auf und ab geht, ein Pärchen vor dem Schaufenster, Wartende an der Haltestelle, die einsteigen.
@@ -257,6 +260,72 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
 Treffer-Gefühl: Kamera-Ruck (`Player.kick`), Faust stoppt am Ziel und federt zurück (`Hands.impact`), die Aufmerksamkeit
 in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Spieler, noch keine Folgen im Spiel
 (Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+
+## Fahren
+
+Wunsch des Spielers: „Autos klauen: einsteigen und wegfahren.“ Wer neben einem Auto steht (Abstand zur Karosserie unter
+2,2 m, Blick bevorzugt), sieht „E Einsteigen“. Ein geparktes Auto steht (`ParkedCars` in `world/cars.ts`), eines im Verkehr
+nur, wenn es steht oder langsamer als 3 m/s fährt. Mit E sitzt der Spieler drin; E noch einmal steigt aus (nur unter
+2,5 m/s), das Auto bleibt als geparktes Auto mit Kollision dort stehen. Läden haben Vorrang: Zeigt der Laden einen Hinweis
+(„Hallo sagen“), gilt E dort.
+
+**Dateien (`src/game3d/drive/`)**
+
+| Datei | Inhalt |
+| --- | --- |
+| `model.ts` | Fahrphysik (reine Mathematik, getestet): Fahrradmodell mit Quertempo und Griff, Gas, Bremse und Rückwärts, Handbremse (Heck rutscht), weiches Einlenken und Rückstellen, Lenkwinkel nach Tempo und Reifengriff begrenzt, fester Schritt `DRIVE_STEP` (1/60 s) mit `carPose` fürs Bild |
+| `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken (Wände, Laternen, Bäume, Möbel, geparkte Autos), gegen Rechtecke (Verkehr, Bus, Bahn) und Kreise (Leute); Antwort mit Federn, Schrammen und Anecken |
+| `target.ts` | Zielsuche beim Einsteigen (`pickCar`) |
+| `rig.ts` | Fahrersitz, Mausblick mit weicher Rückkehr zur Fahrtrichtung, Abstand der Verfolgerkamera vor Wänden |
+| `carView.ts` | das gefahrene Auto im Bild (ein Draw Call, Modell und Lack wie vorher, Bremslicht, bei Nacht Scheinwerferkegel) |
+| `index.ts` | `createDriving`: Ein- und Aussteigen, Eingabe, Kamera, Lenkrad und Armaturenbrett als eigene Ebene |
+
+**Tasten:** W Gas, S Bremse und Rückwärts, A D Lenken, Leertaste Handbremse, V Kamera (Fahrersitz oder Verfolger), E ein-
+und aussteigen, Maus: umsehen (der Blick kehrt nach 0,9 s Ruhe weich zur Fahrtrichtung zurück). Tempo in km/h unten.
+
+**Wie es zusammenhängt**
+
+- Der Fahrer eines Autos aus dem Verkehr steigt links aus und rennt auf dem Wegnetz davon (`life.takeTrafficCar`,
+  `crowd.spawnRunner`); das Auto ist aus dem Verkehr genommen. Die Aufmerksamkeit steigt beim Klauen (30 % geparkt, 50 %
+  Verkehr) und bei harten Stößen (+5 % ab 6 m/s).
+- Das Spielerauto steht jedes Bild als Rechteck in den beweglichen Hindernissen (`PLAYER_CAR_ID`) und als drei Punkte
+  unter den Fußgängern der Verkehrssimulation: Der Verkehr bremst davor und wartet.
+- Passanten: Wer in der Fahrlinie steht (Tempo über 3 m/s), rennt weg. Wen das Auto ab 2 m/s trotzdem erwischt (`RUN_OVER_SPEED`),
+  fällt hin, liegt und steht wieder auf (`knockDown` in `people/reactions.ts`, `fights.runOver`). Unter 2 m/s sind Leute fest wie
+  Wände. Kein Blut, keine Toten.
+- Beim Klauen nimmt `ParkedCars.take` das Auto aus den Instanzen und die vier Strecken aus dem `SegmentGrid`; `put` stellt es
+  mit gleichem Modell und Lack wieder hin. Im Auto zeigt `Player` nichts mehr an (`setDriving`), die Maus gibt dem Fahren
+  einen Blickversatz.
+- Fester Schritt: Die Physik rechnet in 1/60-s-Schritten, Kollision nach jedem Schritt, das Bild interpoliert Lage und
+  Kurs (`carPose`); Neigung und Nicken des Aufbaus folgen weich (wie beim Verkehr). Die Kamera weitet den Blick bis +7° bei
+  Höchsttempo, Neigung und Nicken zählen nur zu einem Drittel.
+- Fahrersitz: Die Karosserie ist dort aus, ein Lenkrad (dreht mit dem Lenkwinkel), Armaturenbrett, Dachkante und Säulen
+  stehen als eigene Ebene (`stage.addOverlay`) davor. Verfolger (V): Kamera hinter dem Wagen, folgt dem Kurs mit 0,35 s Verzug
+  und rückt vor Wänden heran.
+
+**Stellschrauben:** `TOP_SPEED_FACTOR` (Höchsttempo = Verkehrstempo × 1,9, `model.ts`), `HANDLING` je Art (Beschleunigung,
+Bremse, Anschlag, Griff, Radstand), `GRIP_HANDBRAKE`, `STEER_IN`/`STEER_OUT`; `BOUNCE`, `SCRAPE`, `SPIN` in `collide.ts`;
+`EXIT_MAX_SPEED`, `HEAT_*`, `FOV_BOOST` in `index.ts`; `ENTER_REACH` und `ENTER_MAX_SPEED` in `target.ts`; `LOOK_HOLD` und
+`LOOK_RETURN` in `rig.ts`.
+
+**Labor:** `&auto=1` setzt den Spieler in das nächste geparkte Auto. Haken: `kiezLab.drive.enter()` (Auto in Reichweite, sonst
+das nächste im Umkreis von 60 m), `.exit()`, `.state` (Tempo, Lage, Kamera, stärkster Stoß), `.hold({ throttle, brake, steer,
+handbrake })` (Eingabe von Hand, `null` gibt die Tasten frei), `.place(x, y, heading, speed)`, `.setCamera('cockpit' | 'chase')`;
+`kiezLab.simulate(dt)` rechnet das Fahren mit.
+
+**Gemessen** (Chlodwigplatz, Chromium ohne Grafikkarte, Auflösung 1280 × 800): im Auto 320–350 Draw Calls und 1,4–1,8 Mio.
+Dreiecke (gleich wie zu Fuß).
+
+**Offen**
+
+- Die Vorderräder sind im Blender-Modell nicht getrennt: Sie schlagen nicht ein und drehen sich nicht (nur das Lenkrad dreht).
+  Dafür müsste `tools/build-vehicles.py` die Räder als eigene Teile ausgeben.
+- Die Karosserie wirft im Fahrersitz keinen Schatten (sie ist dort aus); Spiegel, Tür und Motorhaube fehlen im Vordergrund.
+- Bus und Bahn sind Hindernisse, schieben aber nichts; der Verkehr weicht dem Spielerauto nur durch Bremsen aus (kein
+  Hupen, kein Ausscheren, keine Unfälle zwischen Verkehrsfahrzeugen).
+- Kein Ton (Motor, Reifen, Aufprall), keine Folgen im Spiel (Polizei, Schaden am Auto, Tankfüllung).
+- Autos sind vom Typ Klein, Kombi, Limousine, SUV, Van oder Taxi; Räder und Roller fährt der Spieler nicht.
+- Die Fahrphysik ist nur im Stand der Rechnung geprüft (Tests), nicht mit Lenkrad oder Controller.
 
 ## Bahn und Bus
 

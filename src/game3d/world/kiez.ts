@@ -107,7 +107,13 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
 
   const props = buildProps(data, materials, buildings.index, blocks, buildings.walls, buildings.shops, buildings.doors);
   group.add(props.group);
-  for (const [ax, ay, bx, by] of props.colliders) collision.add({ ax, ay, bx, by, ref: -1 });
+  const colliderSegments = props.colliders.map(([ax, ay, bx, by]) => {
+    const segment = { ax, ay, bx, by, ref: -1 };
+    collision.add(segment);
+    return segment;
+  });
+  // Geparkte Autos müssen ihre Strecken wiederfinden, wenn der Spieler eines nimmt.
+  props.parked.bind(collision, colliderSegments);
 
   // Begehbare Läden: lösen die Fassadenkante der Häuser mit Innenraum in Wandstücke und eine Tür auf.
   const interiors = createInteriors(buildings.interiors, collision, materials);

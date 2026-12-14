@@ -20,7 +20,7 @@ import { keyedRandom } from '../../core';
 import { makeCanvas } from '../textures/canvas';
 import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
-import { buildCars } from './cars';
+import { buildCars, type ParkedCars } from './cars';
 import { buildDecals } from './decals';
 import { FurnitureLayer, type FurnitureView } from './furniture';
 import { buildGallery } from './gallery';
@@ -62,6 +62,8 @@ export interface PropsResult {
   update(time: number, camera?: Camera): void;
   /** Straßenmöbel: Zählung nach Modell, gezeichnete Stufen (für Messungen und Tests). */
   furniture: { view: FurnitureView; count: number };
+  /** Die geparkten Autos: eines nehmen und fahren, eines abstellen (Fahren, `drive/`). */
+  parked: ParkedCars;
   /** Platz für die Möbelgalerie des Labors (`?moebel=…`), sonst null. */
   gallery: { x: number; y: number } | null;
   dispose(): void;
@@ -462,6 +464,7 @@ export function buildProps(
     group,
     lights,
     colliders: ctx.colliders,
+    parked: cars.parked,
     lamps,
     signals: street.signals,
     counts: {
