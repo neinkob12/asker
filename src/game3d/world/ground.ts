@@ -4,17 +4,29 @@
 // jeder Schicht stehen in layers.ts: Wo zwei Flächen übereinanderliegen, gewinnt immer die obere (kein Flimmern).
 
 import { Group, Mesh, MeshStandardMaterial } from 'three';
-import { AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
+import { keyedRandom } from '../../core';
+import { AreaTriangles, insideConvex, miterOffset, type Pt as P2, segmentCut } from './clip';
+import {
+  type Crossing,
+  crossingMarks,
+  DROP_REACH,
+  type Drop,
+  dropsAcross,
+  type EdgeRef,
+  lineCrossings,
+  type Mark,
+  planCrossings,
+} from './crossings';
+import { AreaIndex, lineLength, pointAlong, SegmentGrid, segmentDistance } from './geo';
 import { CURB, EDGING, LAYERS } from './layers';
 import type { KiezMaterials } from './materials';
 import { ChunkedBuilder, MeshBuilder } from './mesh';
 import type { KiezArea, KiezData, KiezRoad } from './types';
 
+export type { Crossing, Drop, Mark };
 export { CURB };
 
 const MARKED: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary']);
-/** Straßen mit Ampel an der Furt (Fußgänger bekommen dort keinen Zebrastreifen, sondern eine Furt aus zwei Linien). */
-const SIGNALLED: ReadonlySet<string> = new Set(['primary', 'secondary']);
 const DRIVABLE: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street']);
 const RAIL_GAUGE = 1.435;
 
@@ -23,10 +35,9 @@ const CURB_WIDTH = 0.24;
 const GUTTER_WIDTH = 0.375;
 /** Breite der Randsteinreihe um Pflasterbänder und der Einfassung von Rasen. */
 const SEAM_WIDTH = 0.18;
-/** Abgesenkter Bordstein: Breite der Rampe längs der Kante und wie weit sie in die Fahrbahn ragt. */
-const DROP_WIDTH = 2.4;
-const DROP_REACH = 0.8;
 const DROP_END = 0.004;
+/** Breite der Absenkung an einer Fußgängerzone (höchstens, die Zone kann breiter sein). */
+const PEDESTRIAN_DROP_MAX = 6;
 
 type Pt = readonly [number, number, number];
 
@@ -118,15 +129,53 @@ function bandPiece(
   }
 }
 
-/** Band entlang eines ganzen Rings (Pflasterbänder, Einfassungen). */
+/** Versatz eines geschlossenen Rings nach innen (negativ: außen) mit Gehrung: ein Punkt je Ringpunkt. */
+export function ringOffset(ring: readonly number[], w: number): P2[] {
+  const n = ring.length / 2;
+  const closed = [ring[n * 2 - 2], ring[n * 2 - 1], ...ring, ring[0], ring[1]];
+  return miterOffset(closed, w).slice(1, n + 1);
+}
+
+/** Band entlang eines ganzen Rings (Pflasterbänder, Einfassungen), an den Ecken mit Gehrung ohne Lücke. */
 export function band(builder: MeshBuilder, ring: readonly number[], w0: number, w1: number, h: number): void {
   const n = ring.length / 2;
+  const at = (w: number): P2[] =>
+    w === 0 ? Array.from({ length: n }, (_, i): P2 => [ring[i * 2], ring[i * 2 + 1]]) : ringOffset(ring, w);
+  const from = at(w0);
+  const to = at(w1);
   let run = 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    bandPiece(builder, ring[i * 2], ring[i * 2 + 1], ring[j * 2], ring[j * 2 + 1], w0, w1, h, run);
-    run += Math.hypot(ring[j * 2] - ring[i * 2], ring[j * 2 + 1] - ring[i * 2 + 1]);
+    const len = Math.hypot(ring[j * 2] - ring[i * 2], ring[j * 2 + 1] - ring[i * 2 + 1]);
+    if (len < 0.02) continue;
+    const base = builder.vertexCount;
+    builder.vertex(from[i][0], from[i][1], h, 0, 0, 1, run, Math.abs(w0));
+    builder.vertex(from[j][0], from[j][1], h, 0, 0, 1, run + len, Math.abs(w0));
+    builder.vertex(to[j][0], to[j][1], h, 0, 0, 1, run + len, Math.abs(w1));
+    builder.vertex(to[i][0], to[i][1], h, 0, 0, 1, run, Math.abs(w1));
+    if (w1 > w0) {
+      builder.triangle(base, base + 1, base + 2);
+      builder.triangle(base, base + 2, base + 3);
+    } else {
+      builder.triangle(base, base + 2, base + 1);
+      builder.triangle(base, base + 3, base + 2);
+    }
+    run += len;
   }
+}
+
+/** Konvexes Vieleck flach auf Höhe h (UV in Metern, Ecken in beliebiger Richtung). */
+function emitConvex(builder: MeshBuilder, poly: readonly P2[], h: number): void {
+  if (poly.length < 3) return;
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const j = (i + 1) % poly.length;
+    area += poly[i][0] * poly[j][1] - poly[j][0] * poly[i][1];
+  }
+  const pts = area >= 0 ? poly : poly.slice().reverse();
+  const base = builder.vertexCount;
+  for (const p of pts) builder.vertex(p[0], p[1], h, 0, 0, 1, p[0], p[1]);
+  for (let k = 1; k + 1 < pts.length; k++) builder.triangle(base, base + k, base + k + 1);
 }
 
 /** Band aus Stein entlang einer Linie: u längs, v quer (je Seite eine Hälfte, ohne Überlappung in der Mitte). */
@@ -180,75 +229,6 @@ function addMeshes(group: Group, builder: ChunkedBuilder, material: Mesh['materi
   }
 }
 
-/** Schnitt zweier Strecken: Anteil t auf a–b und u auf c–d, sonst null. */
-function cut(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  cx: number,
-  cy: number,
-  dx: number,
-  dy: number,
-): { t: number; u: number } | null {
-  const rx = bx - ax;
-  const ry = by - ay;
-  const sx = dx - cx;
-  const sy = dy - cy;
-  const den = rx * sy - ry * sx;
-  if (Math.abs(den) < 1e-9) return null;
-  const t = ((cx - ax) * sy - (cy - ay) * sx) / den;
-  const u = ((cx - ax) * ry - (cy - ay) * rx) / den;
-  if (t < 0 || t >= 1 || u < 0 || u >= 1) return null;
-  return { t, u };
-}
-
-interface Crossed {
-  /** Meter vom Anfang der Linie. */
-  s: number;
-  x: number;
-  y: number;
-  /** Kennung der Ringkante (Ring · 65536 + Kante) und Lage darauf in Metern. */
-  edge: number;
-  along: number;
-  /** Winkel zwischen Linie und Kante (Betrag des Sinus: 1 = rechtwinklig). */
-  sine: number;
-}
-
-/** Alle Stellen, an denen eine Linie eine Ringkante der Gehwegflächen schneidet, sortiert nach s. */
-function crossings(line: readonly number[], edges: SegmentGrid): Crossed[] {
-  const out: Crossed[] = [];
-  let s = 0;
-  for (let i = 2; i < line.length; i += 2) {
-    const ax = line[i - 2];
-    const ay = line[i - 1];
-    const bx = line[i];
-    const by = line[i + 1];
-    const len = Math.hypot(bx - ax, by - ay);
-    if (len < 1e-6) continue;
-    const seen = new Set<unknown>();
-    edges.near((ax + bx) / 2, (ay + by) / 2, len / 2 + 0.5, (edge) => {
-      if (seen.has(edge)) return;
-      seen.add(edge);
-      const hit = cut(ax, ay, bx, by, edge.ax, edge.ay, edge.bx, edge.by);
-      if (!hit) return;
-      const elen = Math.hypot(edge.bx - edge.ax, edge.by - edge.ay);
-      const sine = Math.abs((bx - ax) * (edge.by - edge.ay) - (by - ay) * (edge.bx - edge.ax)) / (len * elen);
-      out.push({
-        s: s + hit.t * len,
-        x: ax + (bx - ax) * hit.t,
-        y: ay + (by - ay) * hit.t,
-        edge: edge.ref,
-        along: hit.u * elen,
-        sine,
-      });
-    });
-    s += len;
-  }
-  out.sort((a, b) => a.s - b.s);
-  return out;
-}
-
 /** Was unter einem Punkt liegt: Fahrbahn, Gehweg oder Rasen. */
 type Level = 'road' | 'block' | 'green';
 
@@ -259,7 +239,7 @@ function splitByLevel(
   levelAt: (x: number, y: number) => Level,
 ): { points: number[]; level: Level }[] {
   const total = lineLength(line);
-  const cuts = crossings(line, edges).map((c) => c.s);
+  const cuts = lineCrossings(line, edges).map((c) => c.s);
   const bounds = [0, ...cuts.filter((s) => s > 0.05 && s < total - 0.05), total];
   const pieces: { points: number[]; level: Level }[] = [];
   for (let k = 0; k + 1 < bounds.length; k++) {
@@ -286,22 +266,86 @@ function splitByLevel(
   return pieces;
 }
 
-/** Ein Übergang für Fußgänger: von A (Gehweg) über die Fahrbahn nach B (Gehweg). */
-export interface Crossing {
-  a: { x: number; y: number };
-  b: { x: number; y: number };
-  road: KiezRoad;
-  /** Richtung der Fahrbahn am Übergang. */
-  tx: number;
-  ty: number;
-  /** Mit Ampel (Furt aus zwei Linien) oder ohne (Zebrastreifen). */
-  signalled: boolean;
-}
-
+/** Alles, was der Boden an Plänen mitliefert (für Passanten, Ampeln und die Prüfungen in den Tests). */
 export interface GroundResult {
   group: Group;
   /** Die Übergänge, für Haltelinien, Ampeln und die Wegsuche der Passanten. */
   crossings: Crossing[];
+  /** Alle Absenkungen der Bordsteine (an Übergängen und an Fußgängerzonen). */
+  drops: Drop[];
+  /** Alle Markierungen der Übergänge. */
+  marks: Mark[];
+}
+
+/** Ein Streifen eines Rings (Bordsteinoberseite, Rinne, Einfassung) auf einem Stück [s0, s1] der Kante i, mit Gehrung. */
+function ringStrip(
+  builder: MeshBuilder,
+  ring: readonly number[],
+  off: readonly P2[],
+  i: number,
+  s0: number,
+  s1: number,
+  w: number,
+  h: number,
+  run: number,
+): void {
+  const n = ring.length / 2;
+  const j = (i + 1) % n;
+  const ax = ring[i * 2];
+  const ay = ring[i * 2 + 1];
+  const len = Math.hypot(ring[j * 2] - ax, ring[j * 2 + 1] - ay);
+  if (len < 0.05 || s1 - s0 < 0.02) return;
+  const tx = (ring[j * 2] - ax) / len;
+  const ty = (ring[j * 2 + 1] - ay) / len;
+  const nx = -ty;
+  const ny = tx;
+  const p0: P2 = [ax + tx * s0, ay + ty * s0];
+  const p1: P2 = [ax + tx * s1, ay + ty * s1];
+  const o0: P2 = s0 <= 1e-6 ? off[i] : [p0[0] + nx * w, p0[1] + ny * w];
+  const o1: P2 = s1 >= len - 1e-6 ? off[j] : [p1[0] + nx * w, p1[1] + ny * w];
+  const v = Math.abs(w);
+  const base = builder.vertexCount;
+  builder.vertex(p0[0], p0[1], h, 0, 0, 1, run + s0, 0);
+  builder.vertex(p1[0], p1[1], h, 0, 0, 1, run + s1, 0);
+  builder.vertex(o1[0], o1[1], h, 0, 0, 1, run + s1, v);
+  builder.vertex(o0[0], o0[1], h, 0, 0, 1, run + s0, v);
+  if (w > 0) {
+    builder.triangle(base, base + 1, base + 2);
+    builder.triangle(base, base + 2, base + 3);
+  } else {
+    builder.triangle(base, base + 2, base + 1);
+    builder.triangle(base, base + 3, base + 2);
+  }
+}
+
+/** Ein Pflasterband (Fußgängerzone): Vierecke je Teilstück der Linie und die Seiten der Randsteinreihe. */
+interface PavedBand {
+  id: number;
+  /** Teilstücke, gegen den Uhrzeigersinn. */
+  quads: P2[][];
+  left: P2[];
+  right: P2[];
+  /** Innere Kante der Randsteinreihe links und rechts. */
+  innerLeft: P2[];
+  innerRight: P2[];
+}
+
+const lerp = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function pavedBand(item: KiezRoad, id: number): PavedBand {
+  const half = item.width / 2;
+  const left = miterOffset(item.line, half);
+  const right = miterOffset(item.line, -half);
+  const quads: P2[][] = [];
+  for (let i = 0; i + 1 < left.length; i++) quads.push([right[i], right[i + 1], left[i + 1], left[i]]);
+  return {
+    id,
+    quads,
+    left,
+    right,
+    innerLeft: miterOffset(item.line, half - SEAM_WIDTH),
+    innerRight: miterOffset(item.line, -(half - SEAM_WIDTH)),
+  };
 }
 
 export function buildGround(data: KiezData, materials: KiezMaterials, blocks: AreaIndex<KiezArea>): GroundResult {
@@ -338,6 +382,13 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       ringId++;
     }
   }
+  const edgeRef = (id: number): EdgeRef | null => {
+    const ring = rings[Math.floor(id / 65536)]?.ring;
+    if (!ring) return null;
+    const i = id % 65536;
+    const j = (i + 1) % (ring.length / 2);
+    return { ax: ring[i * 2], ay: ring[i * 2 + 1], bx: ring[j * 2], by: ring[j * 2 + 1], ref: id };
+  };
   // Für Linien (Schienen, Pflasterbänder): Kanten von Gehweg UND Rasen, dazu die Frage nach der Unterlage.
   const levelEdges = new SegmentGrid(24);
   for (const entry of rings) levelEdges.addRing(entry.ring, entry.id);
@@ -361,47 +412,42 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
   data.roads.forEach((item, i) => {
     if (DRIVABLE.has(item.class) || item.class === 'service') driveGrid.addLine(item.line, i);
   });
+  const isBlock = (x: number, y: number) => blocks.find(x, y) >= 0;
+  const triangles = new AreaTriangles(data.blocks, 12);
 
   // ---------------------------------------------------------------------------- Übergänge für Fußgänger
-  const found: Crossing[] = [];
-  /** Lücken im Bordstein (Absenkungen): Kante → Streifen [von, bis] in Metern. */
-  const drops = new Map<number, [number, number][]>();
-  const drop = (edge: number, along: number) => {
-    const list = drops.get(edge) ?? [];
-    list.push([along - DROP_WIDTH / 2, along + DROP_WIDTH / 2]);
-    drops.set(edge, list);
+  const found = planCrossings({ roads: data.roads, edges, blocks, driveGrid });
+  /** Lücken im Bordstein (Absenkungen) je Kante. */
+  const drops = new Map<number, Drop[]>();
+  const allDrops: Drop[] = [];
+  const addDrop = (drop: Drop) => {
+    const list = drops.get(drop.edge) ?? [];
+    list.push(drop);
+    drops.set(drop.edge, list);
+    allDrops.push(drop);
   };
+  for (const crossing of found) for (const drop of crossing.drops) addDrop(drop);
+  // Fußgängerzonen münden in die Fahrbahn: dort sinkt der Bordstein über die ganze Breite der Zone.
   for (const item of data.roads) {
-    if (item.class !== 'footway') continue;
-    const hits: Crossed[] = [];
-    for (const c of crossings(item.line, edges)) {
-      const last = hits[hits.length - 1];
-      if (last && c.s - last.s < 0.3) continue;
-      hits.push(c);
-    }
-    for (let k = 0; k + 1 < hits.length; k++) {
-      const a = hits[k];
-      const b = hits[k + 1];
-      const length = b.s - a.s;
-      if (length < 3 || length > 28) continue;
-      const mid = pointAlong(item.line, (a.s + b.s) / 2);
-      if (blocks.find(mid.x, mid.y) >= 0) continue;
-      if (a.sine < 0.4 || b.sine < 0.4) continue;
-      const near = driveGrid.nearest(mid.x, mid.y, 14);
-      if (!near) continue;
-      const kind = data.roads[near.segment.ref];
-      if (near.d > kind.width / 2 + 1.5 || kind.class === 'service') continue;
-      const len = Math.hypot(near.segment.bx - near.segment.ax, near.segment.by - near.segment.ay) || 1;
-      found.push({
-        a,
-        b,
-        road: kind,
-        tx: (near.segment.bx - near.segment.ax) / len,
-        ty: (near.segment.by - near.segment.ay) / len,
-        signalled: SIGNALLED.has(kind.class),
-      });
-      drop(a.edge, a.along);
-      drop(b.edge, b.along);
+    if (item.class !== 'pedestrian') continue;
+    const total = lineLength(item.line);
+    for (const c of lineCrossings(item.line, edges)) {
+      const before = pointAlong(item.line, Math.max(0, c.s - 0.4));
+      const after = pointAlong(item.line, Math.min(total, c.s + 0.4));
+      const onBlockBefore = levelAt(before.x, before.y) !== 'road';
+      const onBlockAfter = levelAt(after.x, after.y) !== 'road';
+      if (onBlockBefore === onBlockAfter) continue;
+      const len = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+      const sign = onBlockBefore ? 1 : -1;
+      const result = dropsAcross(
+        edges,
+        c.x,
+        c.y,
+        (sign * (after.x - before.x)) / len,
+        (sign * (after.y - before.y)) / len,
+        Math.min(item.width, PEDESTRIAN_DROP_MAX),
+      );
+      for (const drop of result.drops) addDrop(drop);
     }
   }
 
@@ -415,10 +461,11 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     pavement.at(block.ring[0], block.ring[1]).flat(block, LAYERS.pavement.h);
     const edge = curbs.at(block.ring[0], block.ring[1]);
     const gutter = gutters.at(block.ring[0], block.ring[1]);
-    const ramp = ramps.at(block.ring[0], block.ring[1]);
     for (const ring of [block.ring, ...(block.holes ?? [])]) {
       const id = ringIds.get(ring) ?? 0;
       const n = ring.length / 2;
+      const inner = ringOffset(ring, CURB_WIDTH);
+      const outer = ringOffset(ring, -GUTTER_WIDTH);
       let run = 0;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
@@ -432,7 +479,7 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
         const ty = (by - ay) / len;
         // Streifen der Kante ohne Bordstein (Absenkungen), zusammengeführt.
         const gaps = (drops.get(id * 65536 + i) ?? [])
-          .map(([g0, g1]) => [Math.max(0, g0), Math.min(len, g1)] as [number, number])
+          .map((d) => [Math.max(0, d.s0), Math.min(len, d.s1)] as [number, number])
           .filter(([g0, g1]) => g1 - g0 > 0.2)
           .sort((p, q) => p[0] - q[0]);
         const solid: [number, number][] = [];
@@ -443,33 +490,44 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
         }
         if (cursor < len) solid.push([cursor, len]);
         for (const [s0, s1] of solid) {
-          const px = ax + tx * s0;
-          const py = ay + ty * s0;
-          const qx = ax + tx * s1;
-          const qy = ay + ty * s1;
-          wallPiece(edge, px, py, qx, qy, 0, CURB, run + s0);
-          bandPiece(edge, px, py, qx, qy, 0, CURB_WIDTH, LAYERS.curbTop.h, run + s0);
-          bandPiece(gutter, px, py, qx, qy, 0, -GUTTER_WIDTH, LAYERS.gutter.h, run + s0);
-        }
-        // Rampe in jeder Lücke: von Gehweghöhe an der Kante sanft hinab auf die Fahrbahn, mit zwei Flanken.
-        const ox = ty;
-        const oy = -tx;
-        for (const [g0, g1] of gaps) {
-          const p0: Pt = [ax + tx * g0, ay + ty * g0, CURB];
-          const p1: Pt = [ax + tx * g1, ay + ty * g1, CURB];
-          const q0: Pt = [p0[0] + ox * DROP_REACH, p0[1] + oy * DROP_REACH, DROP_END];
-          const q1: Pt = [p1[0] + ox * DROP_REACH, p1[1] + oy * DROP_REACH, DROP_END];
-          const slope = CURB / DROP_REACH;
-          const nl = Math.hypot(slope, 1);
-          quadUp(ramp, [p0, p1, q1, q0], [(ox * slope) / nl, (oy * slope) / nl, 1 / nl]);
-          const f0: Pt = [p0[0], p0[1], 0];
-          const f1: Pt = [p1[0], p1[1], 0];
-          flank(edge, f0, p0, [q0[0], q0[1], 0], -tx, -ty);
-          flank(edge, f1, [q1[0], q1[1], 0], p1, tx, ty);
+          wallPiece(edge, ax + tx * s0, ay + ty * s0, ax + tx * s1, ay + ty * s1, 0, CURB, run + s0);
+          ringStrip(edge, ring, inner, i, s0, s1, CURB_WIDTH, LAYERS.curbTop.h, run);
+          ringStrip(gutter, ring, outer, i, s0, s1, -GUTTER_WIDTH, LAYERS.gutter.h, run);
         }
         run += len;
       }
     }
+  }
+  // Rampen: von Gehweghöhe an der Kante sanft hinab auf die Fahrbahn, mit zwei Flanken. Die Seiten gehen in Richtung des
+  // Übergangs (nicht rechtwinklig zur Kante), das Ende liegt parallel zur Kante.
+  for (const drop of allDrops) {
+    const ref = edgeRef(drop.edge);
+    if (!ref) continue;
+    const len = Math.hypot(ref.bx - ref.ax, ref.by - ref.ay);
+    const tx = (ref.bx - ref.ax) / len;
+    const ty = (ref.by - ref.ay) / len;
+    const ox = ty;
+    const oy = -tx;
+    const cosine = drop.fx * ox + drop.fy * oy;
+    const run = DROP_REACH / cosine;
+    const p0: Pt = [drop.x0, drop.y0, CURB];
+    const p1: Pt = [drop.x1, drop.y1, CURB];
+    const q0: Pt = [p0[0] + drop.fx * run, p0[1] + drop.fy * run, DROP_END];
+    const q1: Pt = [p1[0] + drop.fx * run, p1[1] + drop.fy * run, DROP_END];
+    const slope = CURB / DROP_REACH;
+    const nl = Math.hypot(slope, 1);
+    const ramp = ramps.at(drop.x0, drop.y0);
+    quadUp(ramp, [p0, p1, q1, q0], [(ox * slope) / nl, (oy * slope) / nl, 1 / nl]);
+    // Seitlich nach außen: quer zur Rampe, auf der Seite von p1 in Richtung der Kante.
+    let lx = -drop.fy;
+    let ly = drop.fx;
+    if (lx * tx + ly * ty < 0) {
+      lx = -lx;
+      ly = -ly;
+    }
+    const flanks = curbs.at(drop.x0, drop.y0);
+    flank(flanks, [p0[0], p0[1], 0], p0, [q0[0], q0[1], 0], -lx, -ly);
+    flank(flanks, [p1[0], p1[1], 0], [q1[0], q1[1], 0], p1, lx, ly);
   }
   addMeshes(group, pavement, materials.pavement);
   addMeshes(group, curbs, materials.curb);
@@ -486,6 +544,7 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     green.at(area.ring[0], area.ring[1]).flat(area, LAYERS.green.h);
     const edge = edgings.at(area.ring[0], area.ring[1]);
     const ring = area.ring;
+    const inner = ringOffset(ring, SEAM_WIDTH);
     const n = ring.length / 2;
     let run = 0;
     for (let i = 0; i < n; i++) {
@@ -501,7 +560,7 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       const my = (ay + by) / 2 - ((bx - ax) / len) * 0.5;
       const base = blocks.find(mx, my) >= 0 ? CURB : 0;
       wallPiece(edge, ax, ay, bx, by, base, CURB + EDGING, run);
-      bandPiece(edge, ax, ay, bx, by, 0, SEAM_WIDTH, CURB + EDGING, run);
+      ringStrip(edge, ring, inner, i, 0, len, SEAM_WIDTH, CURB + EDGING, run);
       run += len;
     }
   }
@@ -520,30 +579,107 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     group.add(mesh);
   }
 
-  // ----------------------------------------- Fußgängerzonen, Schienen und Markierungen auf der Fahrbahn
+  // -------------------------------------------------------------- Fußgängerzonen: Pflaster mit Randsteinreihe
+  // Das Pflaster wird an den Gehwegflächen zugeschnitten (es endet genau am Bordstein, nie auf der Fahrbahn); die
+  // Randsteinreihe läuft an beiden Seiten innen am Rand und über die freien Enden, nicht über Kreuzungen von Bändern.
   const cobble = new ChunkedBuilder(140);
   const seams = new ChunkedBuilder(140);
-  const markings = new MeshBuilder();
-  const grooves = new MeshBuilder();
-  data.roads.forEach((item: KiezRoad) => {
-    const line = item.line;
-    if (item.class === 'pedestrian') {
-      // Pflasterband, in der Fahrbahn niedriger als auf dem Gehweg (jeweils auf Höhe der Schicht); ringsum eine
-      // Randsteinreihe, damit der Wechsel der Beläge eine Naht hat statt einer harten Kante.
-      for (const piece of splitByLevel(line, levelEdges, levelAt)) {
-        if (piece.level === 'green') continue;
-        const h = piece.level === 'block' ? LAYERS.inlay.h : LAYERS.marking.h;
-        cobble.at(piece.points[0], piece.points[1]).ribbon(piece.points, item.width, h);
-        band(
-          seams.at(piece.points[0], piece.points[1]),
-          ribbonOutline(piece.points, item.width + SEAM_WIDTH * 2),
-          0,
-          SEAM_WIDTH,
-          h,
-        );
-      }
-      return;
+  const bands = data.roads.filter((item) => item.class === 'pedestrian').map((item, id) => pavedBand(item, id));
+  const insideOther = (x: number, y: number, self: number) =>
+    bands.some((other) => other.id !== self && other.quads.some((q) => insideConvex(x, y, q)));
+  for (const paved of bands) {
+    for (const quad of paved.quads) {
+      for (const piece of triangles.clip(quad)) emitConvex(cobble.at(piece[0][0], piece[0][1]), piece, LAYERS.inlay.h);
     }
+    // Seiten: das Stück der Randsteinreihe, ohne die Teile, die in einem anderen Band liegen.
+    for (const [outerSide, innerSide] of [
+      [paved.left, paved.innerLeft],
+      [paved.right, paved.innerRight],
+    ] as const) {
+      for (let i = 0; i + 1 < outerSide.length; i++) {
+        const a = outerSide[i];
+        const b = outerSide[i + 1];
+        const ts = [0, 1];
+        for (const other of bands) {
+          if (other.id === paved.id) continue;
+          for (const q of other.quads) {
+            for (let k = 0; k < 4; k++) {
+              const hit = segmentCut(a, b, q[k], q[(k + 1) % 4]);
+              if (hit) ts.push(hit.t);
+            }
+          }
+        }
+        ts.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < ts.length; k++) {
+          if (ts[k + 1] - ts[k] < 1e-3) continue;
+          const mid = lerp(a, b, (ts[k] + ts[k + 1]) / 2);
+          if (insideOther(mid[0], mid[1], paved.id)) continue;
+          const poly = [
+            lerp(a, b, ts[k]),
+            lerp(a, b, ts[k + 1]),
+            lerp(innerSide[i], innerSide[i + 1], ts[k + 1]),
+            lerp(innerSide[i], innerSide[i + 1], ts[k]),
+          ];
+          for (const piece of triangles.clip(poly)) {
+            emitConvex(seams.at(piece[0][0], piece[0][1]), piece, LAYERS.inlayLine.h);
+          }
+        }
+      }
+    }
+    // Enden: Randsteine quer über das Band, wenn das Ende frei im Gehweg liegt.
+    const last = paved.left.length - 1;
+    for (const k of [0, last]) {
+      const here = paved.left[k];
+      const there = paved.right[k];
+      const next = paved.left[k === 0 ? 1 : last - 1];
+      const dx = next[0] - here[0];
+      const dy = next[1] - here[1];
+      const length = Math.hypot(dx, dy) || 1;
+      const ix = (dx / length) * SEAM_WIDTH;
+      const iy = (dy / length) * SEAM_WIDTH;
+      const cap: P2[] = [here, there, [there[0] + ix, there[1] + iy], [here[0] + ix, here[1] + iy]];
+      const cx = (here[0] + there[0]) / 2 + ix / 2;
+      const cy = (here[1] + there[1]) / 2 + iy / 2;
+      if (insideOther(cx, cy, paved.id)) continue;
+      for (const piece of triangles.clip(cap)) {
+        emitConvex(seams.at(piece[0][0], piece[0][1]), piece, LAYERS.inlayLine.h);
+      }
+    }
+  }
+
+  // ----------------------------------------------------------- Schienen und Markierungen auf der Fahrbahn
+  const markings = new MeshBuilder();
+  const tactile = new ChunkedBuilder(140);
+  const grooves = new MeshBuilder();
+  const marks: Mark[] = [];
+  for (const crossing of found) marks.push(...crossingMarks(crossing, isBlock));
+  for (const mark of marks) {
+    if (mark.kind === 'tactile') {
+      for (const piece of triangles.clip(mark.poly)) {
+        emitConvex(tactile.at(piece[0][0], piece[0][1]), piece, LAYERS.inlay.h);
+      }
+    } else {
+      emitConvex(markings, mark.poly, LAYERS.marking.h);
+    }
+  }
+  const nearCrossing = found.map((c) => ({
+    x: (c.a.x + c.b.x) / 2,
+    y: (c.a.y + c.b.y) / 2,
+    r: Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y) / 2 + 5,
+  }));
+  /** Liegt ein Punkt auf einer anderen befahrbaren Straße (Einmündung, Kreuzung)? Dort gibt es keinen Mittelstrich. */
+  const onOtherRoad = (x: number, y: number, own: number) => {
+    let hit = false;
+    driveGrid.near(x, y, 12, (segment) => {
+      if (hit || segment.ref === own) return;
+      const other = data.roads[segment.ref];
+      const d = segmentDistance(x, y, segment.ax, segment.ay, segment.bx, segment.by).d;
+      if (d < other.width / 2) hit = true;
+    });
+    return hit;
+  };
+  data.roads.forEach((item: KiezRoad, index) => {
+    const line = item.line;
     if (item.class === 'rail') {
       // Zwei Schienen mit Rillen daneben, Stück für Stück auf der Höhe des Bodens darunter: Fahrbahn oder Gehweg.
       for (const piece of splitByLevel(line, levelEdges, levelAt)) {
@@ -556,72 +692,86 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       return;
     }
     if (MARKED.has(item.class) && !item.oneway && item.width >= 6.5) {
-      // Mittelstreifen: drei Meter Strich, sechs Meter Lücke.
+      // Mittelstreifen: drei Meter Strich, sechs Meter Lücke; nicht an Übergängen und Einmündungen.
       const total = lineLength(line);
       for (let s = 4; s + 3 < total - 4; s += 9) {
         const a = pointAlong(line, s);
+        const m = pointAlong(line, s + 1.5);
         const b = pointAlong(line, s + 3);
+        if (nearCrossing.some((c) => [a, m, b].some((p) => Math.hypot(p.x - c.x, p.y - c.y) < c.r))) continue;
+        if ([a, m, b].some((p) => onOtherRoad(p.x, p.y, index))) continue;
         markings.ribbon([a.x, a.y, b.x, b.y], 0.12, LAYERS.marking.h);
       }
     }
   });
 
-  // Zebrastreifen (ohne Ampel) oder Furt aus zwei Linien (mit Ampel), davor Haltelinien.
-  for (const c of found) {
-    const dx = c.b.x - c.a.x;
-    const dy = c.b.y - c.a.y;
-    const length = Math.hypot(dx, dy);
-    const fx = dx / length;
-    const fy = dy / length;
-    // Richtung der Fahrbahn so wählen, dass sie quer zum Übergang liegt; nx, ny = quer zur Fahrbahn.
-    const rx = c.tx;
-    const ry = c.ty;
-    const cosine = Math.abs(fx * -ry + fy * rx);
-    if (cosine < 0.6) continue;
-    const h = LAYERS.marking.h;
-    const inner0 = DROP_REACH + 0.15;
-    const inner1 = length - DROP_REACH - 0.15;
-    if (inner1 - inner0 < 2) continue;
-    const crossingWidth = c.signalled ? 3.6 : 3.2;
-    if (c.signalled) {
-      // Furt: zwei Linien, 15 cm breit, 0,5 m gestrichelt (Strich 0,5 m, Lücke 0,25 m) an den Rändern des Übergangs.
-      for (const side of [-1, 1]) {
-        for (let s = inner0; s + 0.5 < inner1; s += 0.75) {
-          const x0 = c.a.x + fx * s + rx * side * (crossingWidth / 2);
-          const y0 = c.a.y + fy * s + ry * side * (crossingWidth / 2);
-          markings.ribbon([x0, y0, x0 + fx * 0.5, y0 + fy * 0.5], 0.15, h);
-        }
+  // Gullys in der Rinne am Bordstein (alle 30 m, nicht an Absenkungen) und Kanaldeckel in den Fahrspuren.
+  const grates = new MeshBuilder();
+  const rng = keyedRandom(`ground:${data.id}`);
+  for (const entry of rings) {
+    const ring = entry.ring;
+    const n = ring.length / 2;
+    let run = 0;
+    let next = 6 + rng() * 20;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ax = ring[i * 2];
+      const ay = ring[i * 2 + 1];
+      const len = Math.hypot(ring[j * 2] - ax, ring[j * 2 + 1] - ay);
+      if (len < 0.05) continue;
+      const tx = (ring[j * 2] - ax) / len;
+      const ty = (ring[j * 2 + 1] - ay) / len;
+      const ox = ty;
+      const oy = -tx;
+      const mine = drops.get(entry.id * 65536 + i) ?? [];
+      while (next < run + len) {
+        const s = next - run;
+        next += 30;
+        if (s < 1.5 || s > len - 1.5 || mine.some((d) => s > d.s0 - 1.6 && s < d.s1 + 1.6)) continue;
+        const x = ax + tx * s + ox * (GUTTER_WIDTH / 2);
+        const y = ay + ty * s + oy * (GUTTER_WIDTH / 2);
+        // Nur an Kanten, die an eine befahrbare Straße grenzen.
+        const near = driveGrid.nearest(x + ox * 1.5, y + oy * 1.5, 6);
+        if (!near || near.d > data.roads[near.segment.ref].width / 2 + 2.5) continue;
+        if (nearCrossing.some((c) => Math.hypot(x - c.x, y - c.y) < c.r - 2)) continue;
+        const hl = 0.28;
+        const hw = 0.15;
+        grates.ribbon([x - tx * hl, y - ty * hl, x + tx * hl, y + ty * hl], hw * 2, LAYERS.groove.h);
       }
-    } else {
-      // Zebra: Balken längs der Fahrbahn (4 m lang, 0,5 m breit), alle 1 m quer.
-      const step = 1 / Math.max(0.6, cosine);
-      for (let s = inner0 + 0.25; s + 0.25 < inner1; s += step) {
-        const x0 = c.a.x + fx * s - (rx * crossingWidth) / 2;
-        const y0 = c.a.y + fy * s - (ry * crossingWidth) / 2;
-        markings.ribbon([x0, y0, x0 + rx * crossingWidth, y0 + ry * crossingWidth], 0.5, h);
-      }
+      run += len;
     }
-    // Haltelinien: je Fahrtrichtung eine Linie vor dem Übergang über die rechte Fahrbahnhälfte.
-    const mx = (c.a.x + c.b.x) / 2;
-    const my = (c.a.y + c.b.y) / 2;
-    const half = c.road.width / 2 - 0.4;
-    const gap = crossingWidth / 2 + 0.8;
-    const directions = c.road.oneway ? [1] : [1, -1];
-    for (const dir of directions) {
-      // Fahrt in Richtung dir·(rx, ry): der Verkehr kommt von hinten, die rechte Seite ist (ry, -rx)·dir.
-      const sx = mx - rx * dir * gap;
-      const sy = my - ry * dir * gap;
-      const qx = ry * dir;
-      const qy = -rx * dir;
-      // Die Linie reicht von der Mitte nach rechts bis zum Rand; die Mitte der Fahrbahn liegt bei der Linie.
-      const dist = Math.min(half, c.road.oneway ? half : half);
-      const near = c.road.oneway ? -half : 0.2;
-      markings.ribbon([sx + qx * near, sy + qy * near, sx + qx * dist, sy + qy * dist], 0.5, h);
+  }
+  data.roads.forEach((item, index) => {
+    if (!MARKED.has(item.class) && item.class !== 'residential') return;
+    const total = lineLength(item.line);
+    const own = keyedRandom(`manhole:${data.id}:${index}`);
+    for (let s = 8 + own() * 30; s < total - 6; s += 38 + own() * 30) {
+      const p = pointAlong(item.line, s);
+      const lateral = (own() - 0.5) * (item.width - 3);
+      const x = p.x - p.dy * lateral;
+      const y = p.y + p.dx * lateral;
+      if (isBlock(x, y) || onOtherRoad(x, y, index)) continue;
+      if (nearCrossing.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + 1)) continue;
+      const ring: number[] = [];
+      for (let k = 0; k < 14; k++)
+        ring.push(x + Math.cos((k / 14) * Math.PI * 2) * 0.33, y + Math.sin((k / 14) * Math.PI * 2) * 0.33);
+      emitConvex(
+        grates,
+        Array.from({ length: 14 }, (_, k): P2 => [ring[k * 2], ring[k * 2 + 1]]),
+        LAYERS.groove.h,
+      );
+      band(rails, ring, 0, 0.035, LAYERS.rail.h);
     }
+  });
+  if (!grates.empty) {
+    const mesh = new Mesh(grates.build(), materials.groove);
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
   }
 
   addMeshes(group, cobble, materials.cobble);
-  addMeshes(group, seams, materials.curb);
+  addMeshes(group, seams, materials.stone);
+  addMeshes(group, tactile, materials.tactile);
   if (!markings.empty) {
     const mesh = new Mesh(markings.build(), materials.marking);
     mesh.matrixAutoUpdate = false;
@@ -639,5 +789,5 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }
-  return { group, crossings: found };
+  return { group, crossings: found, drops: allDrops, marks };
 }

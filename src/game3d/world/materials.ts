@@ -26,9 +26,11 @@ import {
   paintGutter,
   paintPavement,
   paintRoof,
+  paintTactile,
   paintTuff,
 } from '../textures/surfaces';
 import { facadeTiles } from '../textures/tiles';
+import { LAWN_GLSL, lawnUniforms } from './lawn';
 import { LAYERS, layerOffset } from './layers';
 
 export interface KiezMaterials {
@@ -44,6 +46,8 @@ export interface KiezMaterials {
   /** Dasselbe Granit für Linien auf Pflasterbändern (liegt eine Schicht höher als curb). */
   stone: MeshStandardMaterial;
   gutter: MeshStandardMaterial;
+  /** Blindenleitfeld hinter den abgesenkten Bordsteinen. */
+  tactile: MeshStandardMaterial;
   /** Kleinteile (Laternen, Möbel, Autos) mit Farbe pro Ecke: matt. */
   props: MeshStandardMaterial;
   /** Dasselbe glänzend und metallisch (Masten, Fahrräder, Chrom). */
@@ -58,6 +62,8 @@ export interface KiezMaterials {
   /** Rillen neben den Schienen. */
   groove: MeshStandardMaterial;
   quality: TextureQuality;
+  /** Die Nässe als Uniform (0 trocken, 1 Regen), für Halme und andere Teile, die mit dem Boden nass werden. */
+  wetUniform: { value: number };
   /** Malt alle Texturen in anderer Qualität neu. */
   setQuality(quality: TextureQuality): void;
   /** Nässe von 0 (trocken) bis 1 (Regen): macht Böden dunkel und glatt, ab etwa 0,3 stehen Pfützen. */
@@ -88,6 +94,7 @@ const SURFACES = {
   tuff: { painter: paintTuff, size: 4, density: 128, normal: 5, rough: 1, puddles: 0, macro: 0.4, wet: 0.85 },
   stone: { painter: paintCurb, size: 4, density: 128, normal: 3, rough: 1, puddles: 0, macro: 0.2, wet: 0.7 },
   curb: { painter: paintCurb, size: 4, density: 128, normal: 3, rough: 1, puddles: 0, macro: 0.2, wet: 0.7 },
+  tactile: { painter: paintTactile, size: 0.6, density: 512, normal: 5, rough: 1, puddles: 0, macro: 0.1, wet: 0.7 },
   gutter: { painter: paintGutter, size: 2, density: 192, normal: 5, rough: 1, puddles: 0.9, macro: 0.3, wet: 0.6 },
 } satisfies Record<
   string,
@@ -110,6 +117,7 @@ const SURFACE_LAYER: Partial<Record<SurfaceId, (typeof LAYERS)[keyof typeof LAYE
   curb: LAYERS.curbTop,
   stone: LAYERS.inlayLine,
   gutter: LAYERS.gutter,
+  tactile: LAYERS.inlay,
 };
 /** Rinne und Bordstein sind schmaler als die Textur: Die Bodenteile legen ihre UVs selbst (siehe ground.ts). */
 const SURFACE_HEIGHT: Partial<Record<SurfaceId, number>> = { curb: 0.5, stone: 0.5, gutter: 0.375 };
@@ -133,18 +141,23 @@ const NOISE_GLSL = /* glsl */ `
 
 /**
  * Rasen: Die Textur wird ein zweites Mal gedreht und in anderer Größe gelesen und nach Weltposition mit dem ersten Mal
- * gemischt (Flecken von rund zwanzig Metern), dazu wandert der Farbton von saftig nach trocken. So wiederholt sich
- * die Kachel nirgends sichtbar.
+ * gemischt (die Kachel wiederholt sich nirgends sichtbar). Darüber legt das Rasenfeld (`world/lawn.ts`, dieselbe Rechnung
+ * setzt die Halme): saftig, trocken-gelblich, kahle Erde und Trampelpfade. Die Halme tragen dieselbe Farbe, darum gibt es
+ * keinen Ring, wo sie enden.
  */
 const GRASS_MAP_GLSL = /* glsl */ `
   vec2 grassUvA = vMapUv;
   vec2 grassUvB = mat2(0.80, -0.60, 0.60, 0.80) * vMapUv * 0.43 + vec2(0.37, 0.61);
   float grassMix = smoothstep(0.35, 0.65, fbmG(vWorldG.xz * 0.045 + vec2(3.0, 9.0)));
   vec4 grassSample = mix(texture2D(map, grassUvA), texture2D(map, grassUvB), grassMix);
-  float grassHue = fbmG(vWorldG.xz * 0.021 + vec2(41.0, 7.0));
-  grassSample.rgb *= mix(vec3(1.10, 1.02, 0.78), vec3(0.84, 1.0, 0.92), smoothstep(0.25, 0.75, grassHue));
-  float grassTrodden = smoothstep(0.66, 0.8, fbmG(vWorldG.xz * 0.16 + vec2(5.0, 23.0)));
-  grassSample.rgb = mix(grassSample.rgb, grassSample.rgb * vec3(1.25, 1.0, 0.7) + vec3(0.05, 0.03, 0.0), grassTrodden * 0.55);
+  vec2 lawnP = vWorldG.xz;
+  float lawnDryV = lawnDry(lawnP);
+  float lawnLushV = lawnLush(lawnP);
+  float lawnSoil = max(lawnBare(lawnP) * 0.95, lawnPath(lawnP));
+  grassSample.rgb *= mix(vec3(0.94, 1.03, 0.84), vec3(1.34, 1.14, 0.7), lawnDryV) * (1.0 - 0.18 * lawnLushV);
+  float lawnLum = dot(grassSample.rgb, vec3(0.3, 0.55, 0.15)) / 0.16;
+  vec3 lawnSoilColor = vec3(0.2, 0.135, 0.075) * (0.55 + 0.7 * clamp(lawnLum, 0.3, 1.6));
+  grassSample.rgb = mix(grassSample.rgb, lawnSoilColor, lawnSoil);
   diffuseColor *= grassSample;
 `;
 
@@ -173,6 +186,7 @@ function groundShader(
     shader.uniforms.uPuddles = { value: options.puddles };
     shader.uniforms.uMacro = { value: options.macro };
     shader.uniforms.uDarken = { value: options.darken };
+    if (options.grass) Object.assign(shader.uniforms, lawnUniforms);
     worldVarying(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -182,7 +196,8 @@ function groundShader(
         uniform float uPuddles;
         uniform float uMacro;
         uniform float uDarken;
-        ${NOISE_GLSL}`,
+        ${NOISE_GLSL}
+        ${options.grass ? LAWN_GLSL : ''}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -210,7 +225,8 @@ function groundShader(
         normal = normalize(mix(normal, nonPerturbedNormal, clamp(puddleG + uWet * 0.25, 0.0, 1.0)));`,
       );
   };
-  material.customProgramCacheKey = () => 'kiez-ground';
+  // Der Rasen hat einen eigenen Shadertext: eigener Schlüssel, sonst teilt er das Programm der anderen Böden.
+  material.customProgramCacheKey = () => (options.grass ? 'kiez-ground-grass' : 'kiez-ground');
 }
 
 /** Fenster mit eigener Lichtfarbe, Fernseher flackern. */
@@ -321,6 +337,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     curb: surfaces.curb.material,
     stone: surfaces.stone.material,
     gutter: surfaces.gutter.material,
+    tactile: surfaces.tactile.material,
     props,
     metal,
     glass,
@@ -329,6 +346,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     rail,
     groove,
     quality,
+    wetUniform: wet,
     setQuality(next) {
       if (next === materials.quality) return;
       materials.quality = next;
