@@ -76,6 +76,7 @@ export function buildTrees(ctx: PropContext): TreesResult {
     const x = data.trees[i];
     const y = data.trees[i + 1];
     if (ctx.buildings.find(x, y) >= 0 || ctx.walls.nearest(x, y, 1.2)) continue;
+    if (ctx.doorZones.blocked(x, y, 0.6)) continue;
     if (spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 3)) continue;
     spots.push({ x, y });
   }
@@ -146,7 +147,7 @@ export function buildTrees(ctx: PropContext): TreesResult {
       crowns.setColorAt(k, tint);
       bark.setScalar(0.85 + rng() * 0.3);
       woods.setColorAt(k, bark);
-      postCollider(ctx, spot.x, spot.y, 0.25);
+      postCollider(ctx, spot.x, spot.y, 0.25, 'tree');
       ctx.occupied.take(spot.x, spot.y, 0.9);
     });
     for (const mesh of [woods, crowns]) {

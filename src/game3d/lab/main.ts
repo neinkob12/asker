@@ -11,7 +11,7 @@
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
 //   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; im Spiel: E steigt ein und aus, W Gas, S Bremse und
-//   Rückwärts, A D lenken, Leertaste Handbremse, V Kamera Fahrersitz oder Verfolger)
+//   Rückwärts, A D lenken, Leertaste Handbremse, V Kamera Fahrersitz oder Verfolger; zu Fuß springt die Leertaste)
 //   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
@@ -114,9 +114,15 @@ function start(): void {
   const player = createPlayer(
     stage.camera,
     stage.renderer.domElement,
-    { collision: kiez.collision, dynamic: colliders, groundAt: kiez.groundAt, half: kiez.data.half },
+    {
+      collision: kiez.collision,
+      dynamic: colliders,
+      solids: kiez.solids,
+      groundAt: kiez.groundAt,
+      half: kiez.data.half,
+    },
     (locked) => {
-      panel.setHint(locked ? 'WASD laufen · Umschalt rennen · Esc gibt die Maus frei' : HINT);
+      panel.setHint(locked ? 'WASD laufen · Umschalt rennen · Leertaste springen · Esc gibt die Maus frei' : HINT);
     },
   );
 
@@ -180,7 +186,7 @@ function start(): void {
   };
 
   const HINT =
-    'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Tab Handy · G Übergabe · F Fäuste · E Auto nehmen (dann W S A D, Leertaste, V)';
+    'Klick ins Bild: umsehen · WASD laufen · Umschalt rennen · Leertaste springen · E Auto nehmen oder grüßen · Tab Handy · G Übergabe · F Fäuste (im Auto: W S A D, Leertaste Handbremse, V)';
   const setHands = (value: HandState, instant = false) => {
     state.hands = value;
     hands.setState(value, instant);
@@ -486,6 +492,7 @@ function start(): void {
     // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
     hands.update(dt, {
       speed: player.speed,
+      vertical: player.verticalSpeed,
       yawRate: (player.yaw - lastYaw) / Math.max(dt, 1e-3),
       pitchRate: (player.pitch - lastPitch) / Math.max(dt, 1e-3),
     });
@@ -495,7 +502,9 @@ function start(): void {
     kiez.update(dt, stage.camera);
     // Läden: Hinweis „Hallo sagen“, wenn man eine Person im Laden ansieht.
     const shopPrompt = driving.active ? driving.prompt() : (kiez.interiors.prompt() ?? driving.prompt());
-    const promptKey = shopPrompt ? `${shopPrompt.text}|${shopPrompt.target}` : '';
+    const promptKey = shopPrompt
+      ? `${shopPrompt.text}|${shopPrompt.target}|${'after' in shopPrompt ? shopPrompt.after : ''}`
+      : '';
     if (promptKey !== lastPrompt && params.get('hinweis') !== '1') {
       lastPrompt = promptKey;
       hud.set({ prompt: shopPrompt });

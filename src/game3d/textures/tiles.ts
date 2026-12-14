@@ -1444,6 +1444,28 @@ export function facadeTiles(): TileDef[] {
       }
     }
   }
+  // Rollgitter vor geschlossenen Läden (Läden mit Innenraum, world/interiors/layer.ts): graue Lamellen mit Schloss.
+  defs.push({
+    id: 'shutter',
+    w: GROUND_BAY,
+    h: SHOP_HEIGHT,
+    paint: (t) => {
+      const slat = 0.075;
+      for (let y = 0, i = 0; y < t.h; y += slat, i++) {
+        const lit = i % 2 === 0;
+        box(t, 0, y, t.w, slat, {
+          color: lit ? 0x7c8086 : 0x686c72,
+          bump: lit ? 0.6 : 0.4,
+          rough: 0.5,
+          glow: 0x000000,
+        });
+        box(t, 0, y + slat - 0.012, t.w, 0.012, { color: 0x3a3c40, bump: 0.2, rough: 0.7, glow: 0x000000 });
+      }
+      // Schloss und Griff unten, ein Streifen Dreck am Sockel.
+      box(t, t.w / 2 - 0.09, t.h - 0.42, 0.18, 0.1, { color: 0x2c2e32, bump: 0.7, rough: 0.4, glow: 0x000000 });
+      box(t, 0, t.h - 0.08, t.w, 0.08, { color: 0x56595e, bump: 0.55, rough: 0.6, glow: 0x000000 });
+    },
+  });
   for (const shop of SHOPS) {
     defs.push({ id: shopTile(shop.id, 'glass'), w: GROUND_BAY, h: SHOP_HEIGHT, paint: shopGlassPainter(shop, false) });
     defs.push({ id: shopTile(shop.id, 'door'), w: GROUND_BAY, h: SHOP_HEIGHT, paint: shopGlassPainter(shop, true) });

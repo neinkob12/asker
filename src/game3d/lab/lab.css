@@ -444,6 +444,14 @@ body {
   font-weight: 700;
 }
 
+.hud-prompt__after {
+  opacity: 0.85;
+}
+
+.hud-prompt [hidden] {
+  display: none;
+}
+
 /* Tempo im Auto (drive/): klein unten in der Mitte, im Stil der Anzeige. */
 .drive-speed {
   position: fixed;

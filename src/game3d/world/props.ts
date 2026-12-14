@@ -22,15 +22,17 @@ import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
 import { buildCars, type ParkedCars } from './cars';
 import { buildDecals } from './decals';
+import { DoorZones } from './doorZones';
 import { FurnitureLayer, type FurnitureView } from './furniture';
 import { buildGallery } from './gallery';
 import { AreaIndex, lineLength, pointAlong, SegmentGrid } from './geo';
 import { buildGrass } from './grass';
 import { CURB } from './ground';
+import type { InteriorPlan } from './interiors/plan';
 import type { KiezMaterials } from './materials';
 import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
-import { materialOf, Occupancy, type PropContext, postCollider, treeSpots } from './placement';
+import { materialOf, Occupancy, type PropContext, postCollider, type SolidSpec, treeSpots } from './placement';
 import { buildPlaza } from './plaza';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
@@ -51,6 +53,10 @@ export interface PropsResult {
   lights: LightSource[];
   /** Hindernisse für die Kollision in Daten-Koordinaten [ax, ay, bx, by]. */
   colliders: number[][];
+  /** Art jedes Hindernisses (gleicher Index wie `colliders`). */
+  colliderKinds: string[];
+  /** Standflächen niedriger Hindernisse zum Daraufspringen. */
+  solids: SolidSpec[];
   /** Stellen der Laternen in Daten-Koordinaten [x, y, …] (für Figuren und Kamera). */
   lamps: number[];
   /** Ampelmasten mit der Höhe ihrer Lichter (die Lichter schaltet das Spiel, hier sind sie dunkel). */
@@ -117,6 +123,7 @@ export function buildProps(
   walls: SegmentGrid,
   shops: readonly ShopFront[],
   doors: readonly DoorSpot[],
+  interiors: readonly InteriorPlan[] = [],
 ): PropsResult {
   const group = new Group();
   group.name = 'props';
@@ -166,6 +173,7 @@ export function buildProps(
     walls,
     roadGrid,
     occupied: new Occupancy(4),
+    doorZones: new DoorZones(interiors),
     bins: {
       solid: new PartBin(CHUNK),
       paint: new PartBin(CHUNK),
@@ -176,6 +184,8 @@ export function buildProps(
     },
     furniture,
     colliders: [],
+    colliderKinds: [],
+    solids: [],
     print: printMaterial,
     paint: paintMaterial,
     groundAt,
@@ -223,6 +233,7 @@ export function buildProps(
         if (Math.abs(x) > data.half || Math.abs(y) > data.half) continue;
         if (blocks.find(x, y) < 0 || buildings.find(x, y) >= 0) continue;
         if (walls.nearest(x, y, main ? 2.2 : 0.9)) continue;
+        if (ctx.doorZones.blocked(x, y, 0.5)) continue;
         if (lampSpots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < 13)) continue;
         const ground = CURB;
         let lx = x;
@@ -252,7 +263,7 @@ export function buildProps(
         pool(lx, ly, groundAt(lx, ly) + 0.03, main ? 7.5 : 5.5, main ? 7.5 : 5.5, 1, 0, LAMP_COLOR);
         lamps.push(x, y);
         lampSpots.push({ x, y });
-        postCollider(ctx, x, y, main ? 0.18 : 0.14);
+        postCollider(ctx, x, y, main ? 0.18 : 0.14, 'lamp');
         ctx.occupied.take(x, y, 0.6);
         placed = true;
         break;
@@ -271,7 +282,7 @@ export function buildProps(
     pool(x, y, CURB + 0.03, 5.5, 5.5, 1, 0, LAMP_COLOR);
     lamps.push(x, y);
     lampSpots.push({ x, y });
-    postCollider(ctx, x, y, 0.14);
+    postCollider(ctx, x, y, 0.14, 'lamp');
     ctx.occupied.take(x, y, 0.6);
   };
   for (const spot of plaza.lamps) plazaLamp(spot.x, spot.y);
@@ -279,6 +290,7 @@ export function buildProps(
   for (let y = -data.half + 8; y < data.half - 8; y += 4) {
     for (let x = -data.half + 8; x < data.half - 8; x += 4) {
       if (blocks.find(x, y) < 0 || buildings.find(x, y) >= 0 || walls.nearest(x, y, 4)) continue;
+      if (ctx.doorZones.blocked(x, y, 0.5)) continue;
       if (ctx.greens.find(x, y) >= 0) continue;
       const near = roadGrid.nearest(x, y, 14);
       if (near && near.d < data.roads[near.segment.ref].width / 2 + 2.5) continue;
@@ -464,6 +476,8 @@ export function buildProps(
     group,
     lights,
     colliders: ctx.colliders,
+    colliderKinds: ctx.colliderKinds,
+    solids: ctx.solids,
     parked: cars.parked,
     lamps,
     signals: street.signals,

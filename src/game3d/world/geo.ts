@@ -161,6 +161,14 @@ export interface Segment {
   by: number;
   /** Frei belegbar: Index des Gebäudes oder der Straße. */
   ref: number;
+  /**
+   * Höhe der Oberkante über dem Boden an dieser Stelle (Meter, absolut in der Szene). Ohne Angabe ist die Strecke
+   * unendlich hoch (Hauswand): Der Spieler kommt weder darüber noch darauf. Bänke, Kübel und Kisten haben eine Höhe,
+   * über die man springen kann (engine/body.ts).
+   */
+  top?: number;
+  /** Art des Hindernisses (Bank, Tonne …), nur zur Auskunft in Tests und Proben. */
+  kind?: string;
 }
 
 /** Gitter über Strecken: nächste Straße zu einem Punkt, Wände in der Nähe des Spielers. */
