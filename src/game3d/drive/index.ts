@@ -706,6 +706,9 @@ export function createDriving(env: DrivingEnv): Driving {
         twoWheeled: c.spec.twoWheeled,
         steer: body.steer,
         wheelSpin: body.wheelSpin,
+        wheelRadius: c.spec.wheelRadius,
+        handbrake: input.handbrake && !c.spec.twoWheeled,
+        groundAt: kiez.groundAt,
       });
       if (c.spec.twoWheeled) {
         rider.place(
