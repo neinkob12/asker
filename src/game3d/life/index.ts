@@ -12,7 +12,15 @@ import { createBusSim } from './busPlan';
 import { createBusView } from './busView';
 import { createCast, FigureClock } from './cast';
 import { type CrowdMix, createCrowd, startFlee } from './crowd';
-import { BODY_RADIUS, createFights, type PunchResult } from './fights';
+import {
+  BODY_RADIUS,
+  createFights,
+  type PlayerHit,
+  type PlayerRef,
+  type PunchOptions,
+  type PunchResult,
+  type StrikeSpec,
+} from './fights';
 import { createFlocks } from './flock';
 import { segmentDistance, segmentsCross } from './geom';
 import { GlowPoints } from './glow';
@@ -124,9 +132,22 @@ export interface Life {
   /** Angehalten (nach advance) oder wieder laufen lassen. */
   setFrozen(frozen: boolean): void;
   /** Ein Schlag des Spielers von (x, y) mit Blick yaw: trifft, wer davor steht (life/fights.ts). */
-  punch(player: { x: number; y: number; yaw: number }): PunchResult;
-  /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind. */
+  punch(player: { x: number; y: number; yaw: number; pitch?: number }, options?: PunchOptions): PunchResult;
+  /**
+   * Ein Treffer von außen mit Ort, Richtung und Wucht (Daten-Koordinaten; Jab 0,3, schwerer Schlag 0,6, Auto ab Tempo
+   * etwa 0,2 + 0,07 · m/s, ab 0,8 bewusstlos, ab 1,1 tot): `source: 'fist' | 'vehicle'`. Trifft den nächsten im Umkreis.
+   */
+  strike(spec: StrikeSpec): PunchResult;
+  /** Alle Figuren, die man schlagen kann (Ort, Phase, Blickrichtung); zum Ausprobieren. */
+  people(): { x: number; y: number; phase: string; key: string; heading: number }[];
+  /** Der Spieler deckt sich (Block): Gegenschläge werden abgefangen. */
+  setBlocking(on: boolean): void;
+  /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
+  takePlayerHits(): PlayerHit[];
+  /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind, wie viele reglos liegen, wie viele den Spieler angreifen. */
   readonly reacting: number;
+  readonly lying: number;
+  readonly attackers: number;
   dispose(): void;
 }
 
@@ -289,7 +310,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     scenePlaces.push({ kind: plan.kind, key: plan.key, ...anchor, when: plan.when, size: plan.size });
   }
   const scenes = createScenes(group, scenePlaces, clock, kiez.groundAt);
-  const fights = createFights({ crowd, walkersView, scenes });
+  const fights = createFights({ crowd, walkersView, scenes, groundAt: kiez.groundAt });
+  const playerRef: PlayerRef = { x: 0, y: 0, yaw: 0, pitch: 0 };
 
   // ------------------------------------------------------------------------------------------------ Ablauf
   let mood: MoodId = 'night';
@@ -336,7 +358,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       buses.fill(busInput());
       filled = true;
     }
-    fights.update(dt);
+    fights.update(dt, playerRef);
     crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     if (playerCar) {
@@ -459,6 +481,10 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     // Im Auto zählt das Auto, nicht die Kamera (die kann hinter dem Wagen hängen).
     player.x = playerCar ? playerCar.x : camera.position.x;
     player.y = playerCar ? playerCar.y : -camera.position.z;
+    playerRef.x = player.x;
+    playerRef.y = player.y;
+    playerRef.yaw = camera.rotation.y;
+    playerRef.pitch = camera.rotation.x;
     // Sprung (anderer Blickpunkt): Die Straße um den neuen Ort sofort füllen.
     if (Number.isFinite(lastPlayer.x) && Math.hypot(player.x - lastPlayer.x, player.y - lastPlayer.y) > 40) {
       crowd.walkers.length = 0;
@@ -559,8 +585,26 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     setFrozen(value) {
       frozen = value;
     },
-    punch(from) {
-      return fights.punch(from);
+    punch(from, options) {
+      return fights.punch(from, options);
+    },
+    strike(spec) {
+      return fights.strike(spec);
+    },
+    people() {
+      return fights.people();
+    },
+    setBlocking(on) {
+      fights.setBlocking(on);
+    },
+    takePlayerHits() {
+      return fights.takePlayerHits();
+    },
+    get lying() {
+      return fights.lying;
+    },
+    get attackers() {
+      return fights.attackers;
     },
     get reacting() {
       return fights.active;

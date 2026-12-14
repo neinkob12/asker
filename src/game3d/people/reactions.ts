@@ -1,29 +1,89 @@
-// Wie eine Figur auf einen Schlag reagiert (Kollision und Schlagen, siehe README). Reine Rechnung ohne three.js:
-// - Haltungen der Arme für die Gesten `hit` (Hand zum Gesicht, Zusammenzucken) und `guard` (Arme zum Schutz hoch),
-//   die motion.ts über `reactionPose` einhängt;
-// - ein kleiner Ablauf je Figur (`ReactionState`): Taumeln, Deckung, Sturz, Liegen, Aufstehen, Flucht. Wer nach
-//   dem ersten Treffer flieht und wer sich stellt, steht fest im Schlüssel der Figur (`temperOf`, keyedRandom).
-// Kein Blut und keine Waffen: Es wird getaumelt, gestürzt und weggelaufen, das Gesicht zeigt Angst oder Wut.
+// Wie eine Figur auf Schläge reagiert und sich wehrt (Kollision und Schlagen, siehe README). Reine Rechnung ohne three.js:
+// - Haltungen für die Gesten `hit` (Treffer mit Wucht und Richtung), `guard`, `punch` und `shove` (Gegenschlag) und
+//   `film` (Handy hoch), die motion.ts über `reactionPose` einhängt;
+// - ein Ablauf je Figur (`ReactionState`): Taumeln mit echten Schritten, Deckung, Gegenwehr (zugehen, ausholen,
+//   schlagen), Sturz, Liegen (bei Bewusstsein oder bewusstlos), Aufstehen, Flucht; Umstehende erschrecken, schauen,
+//   filmen oder gehen in die Hocke. Wer flieht, sich stellt oder zurückschlägt, steht fest im Schlüssel der Figur.
+// - Gesundheit: Jede Figur hält eine Weile aus (Wesen und Schlüssel), danach geht sie K.o.; wer bewusstlos liegt und
+//   weiter getroffen oder überrollt wird, stirbt (liegt reglos, Augen zu). Kein Blut, keine Wunden, keine Waffen.
+// Der Sturz selbst läuft in ragdoll.ts; hier steht nur, wann und wie gefallen wird (`chooseFall`).
 
 import { keyedRandom } from '../../core';
 import type { Mood } from './paintFace';
+import type { FallKind, FallPlan } from './ragdoll';
 import type { GestureKind } from './types';
 
-export type ReactionKind = Extract<GestureKind, 'hit' | 'guard'>;
+export type ReactionKind = Extract<GestureKind, 'hit' | 'guard' | 'punch' | 'shove' | 'film'>;
 
-export const isReaction = (kind: GestureKind): kind is ReactionKind => kind === 'hit' || kind === 'guard';
+export const isReaction = (kind: GestureKind): kind is ReactionKind =>
+  kind === 'hit' || kind === 'guard' || kind === 'punch' || kind === 'shove' || kind === 'film';
 
 /** Wie lange die Gesten stehen, wenn nichts anderes gesagt wird (Sekunden). */
-export const REACTION_SECONDS: Record<ReactionKind, number> = { hit: 1.1, guard: 6 };
+export const REACTION_SECONDS: Record<ReactionKind, number> = { hit: 1.1, guard: 6, punch: 1, shove: 0.9, film: 12 };
 
 type Euler = readonly [number, number, number];
 type PoseBone = 'armL' | 'elbowL' | 'armR' | 'elbowR' | 'head' | 'spine';
 export type ReactionPose = Partial<Record<PoseBone, Euler>>;
 
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const ease = (x: number): number => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// ------------------------------------------------------------------------------------------------------ Treffer
+
+export type Zone = 'head' | 'body';
+export type StrikeSource = 'fist' | 'vehicle' | 'shove';
+
+/** Wucht und Richtung eines Treffers, so wie der Körper sie spürt (Raum der Figur: x links, z vorn). */
+export interface Impact {
+  /** Stärke 0 bis 1,5. */
+  force: number;
+  /** Richtung, in die der Körper geschoben wird (Einheit): ein Schlag von vorn schiebt nach hinten (z = −1). */
+  px: number;
+  pz: number;
+  zone: Zone;
+  /** Welcher Arm hat geschlagen (+1 = linker des Schlagenden)? Bestimmt, wohin der Kopf wegdreht. */
+  side: 1 | -1;
+}
+
+/**
+ * Haltung beim Treffer, t = Sekunden seit dem Schlag: Der Kopf schnappt in Schlagrichtung weg und kommt langsam zurück,
+ * der Oberkörper dreht und biegt sich, die Arme rudern nach außen und oben, dann fangen sie das Gleichgewicht.
+ */
+export function hitPose(impact: Impact, t: number): ReactionPose {
+  const f = clamp(impact.force, 0.1, 1.4);
+  const snap = Math.exp(-t * 3.4) * ease(t / 0.035);
+  const slow = Math.exp(-t * 1.6) * ease(t / 0.06);
+  const head = impact.zone === 'head' ? 1 : 0.55;
+  // Kopf: nickt in Schubrichtung (nach hinten z < 0), kippt zur Seite, dreht weg.
+  const headX = impact.pz * 0.62 * f * head * snap;
+  const headZ = -impact.px * 0.5 * f * head * snap;
+  const headY = -impact.px * 0.7 * f * head * snap - impact.side * 0.25 * f * head * snap;
+  // Oberkörper: geht mit, beim Körpertreffer klappt er nach vorn (Luft weg).
+  const bend = impact.zone === 'body' ? 0.45 * f * Math.exp(-t * 2.2) * ease(t / 0.07) : 0;
+  const spineX = impact.pz * 0.3 * f * slow + bend;
+  const spineZ = -impact.px * 0.25 * f * slow;
+  const spineY = -impact.px * 0.4 * f * slow;
+  // Arme: rudern kurz nach außen und oben, mit leichtem Flattern.
+  const flail = Math.exp(-t * 2.4) * ease(t / 0.08) * clamp(0.5 + f, 0.5, 1.4);
+  const wobble = 0.12 * Math.sin(t * 13);
+  const bodyHit = impact.zone === 'body' ? 1 : 0;
+  return {
+    armL: [-0.55 * flail - 0.2 - 0.5 * bodyHit * flail + wobble, 0, 0.35 + 0.85 * flail],
+    armR: [-0.55 * flail - 0.2 - 0.5 * bodyHit * flail - wobble, 0, -0.35 - 0.85 * flail],
+    elbowL: [-0.5 - 0.7 * flail, 0, 0],
+    elbowR: [-0.5 - 0.7 * flail, 0, 0],
+    head: [headX, headY, headZ],
+    spine: [spineX, spineY, spineZ],
+  };
+}
+
 /** Zielhaltung der Arme, des Kopfes und des Oberkörpers; t = Sekunden seit dem Beginn. */
 export function reactionPose(kind: ReactionKind, t: number): ReactionPose {
   if (kind === 'hit') {
-    // Zusammenzucken: Kopf ruckt weg, eine Hand fährt zum Gesicht, die andere fängt das Gleichgewicht.
+    // Ohne Angaben zum Treffer (Probe in der Galerie): Zusammenzucken, Hand zum Gesicht.
     const flinch = Math.exp(-t * 5);
     return {
       armR: [-0.95, 0, 0.5],
@@ -32,6 +92,50 @@ export function reactionPose(kind: ReactionKind, t: number): ReactionPose {
       elbowL: [-0.3, 0, 0],
       head: [0.25 + 0.18 * flinch, 0.5 * flinch, 0.1 * flinch],
       spine: [0.2 + 0.16 * flinch, -0.12 * flinch, 0],
+    };
+  }
+  if (kind === 'punch') {
+    // Ausholen (0 bis 0,36 s): rechter Arm zurück und angewinkelt, Schulter dreht ein, die linke Hand deckt das Gesicht.
+    // Schlag (0,36 bis 0,5 s): Rumpf dreht durch, der Arm schnellt nach vorn. Danach pendelt er zurück.
+    const wind = ease(t / 0.34);
+    const hit = ease((t - 0.34) / 0.1);
+    const back = ease((t - 0.62) / 0.35);
+    const w = wind * (1 - hit) + 0.0;
+    const reach = hit * (1 - back);
+    return {
+      armR: [0.45 * w - 1.45 * reach - 0.1 * (1 - w - reach), 0, -0.3 * w - 0.1 * reach],
+      elbowR: [-2.1 * w - 0.15 * reach - 0.4 * (1 - w - reach), 0, 0],
+      armL: [-1.0 * (wind - 0.5 * back), 0, -0.15],
+      elbowL: [-1.9 * (wind - 0.5 * back), 0, 0],
+      spine: [0.12 * wind, 0.55 * w - 0.5 * reach, 0],
+      head: [0.1 * wind - 0.06 * reach, -0.3 * w + 0.3 * reach, 0],
+    };
+  }
+  if (kind === 'shove') {
+    // Beide Hände vor die Brust, dann die Arme gestreckt nach vorn.
+    const wind = ease(t / 0.22);
+    const hit = ease((t - 0.22) / 0.1);
+    const back = ease((t - 0.45) / 0.35);
+    const reach = hit * (1 - back);
+    return {
+      armL: [-0.9 * wind - 0.55 * reach, 0, 0.25 - 0.2 * reach],
+      armR: [-0.9 * wind - 0.55 * reach, 0, -0.25 + 0.2 * reach],
+      elbowL: [-1.6 * wind + 1.45 * reach, 0, 0],
+      elbowR: [-1.6 * wind + 1.45 * reach, 0, 0],
+      spine: [0.1 * wind + 0.18 * reach, 0, 0],
+      head: [0.05, 0, 0],
+    };
+  }
+  if (kind === 'film') {
+    // Das Handy vor dem Gesicht, Kopf leicht vorgestreckt, die Hand zittert ein wenig.
+    const tremble = 0.015 * Math.sin(t * 9);
+    return {
+      armR: [-1.38 + tremble, 0, -0.18],
+      elbowR: [-1.25, 0, 0],
+      armL: [-0.45, 0, -0.1],
+      elbowL: [-1.2, 0, 0],
+      head: [0.04, 0.04 * Math.sin(t * 0.7), 0],
+      spine: [0.05, 0, 0],
     };
   }
   // Deckung: beide Unterarme senkrecht vor Gesicht und Brust, leicht gebückt, die Hände zittern ein wenig.
@@ -46,12 +150,9 @@ export function reactionPose(kind: ReactionKind, t: number): ReactionPose {
   };
 }
 
-// ----------------------------------------------------------------------------------------------- Ablauf
+// ----------------------------------------------------------------------------------------------------- Wesen
 
 export type Temper = 'coward' | 'steady' | 'tough';
-
-/** Treffer, bis die Figur zu Boden geht (Feiglinge fliehen schon nach dem ersten). */
-export const HITS_TO_FALL: Readonly<Record<Temper, number>> = { coward: 99, steady: 2, tough: 3 };
 
 /** Wer flieht, wer sich stellt: fest aus dem Schlüssel der Figur (ängstliche fliehen, die anderen heben die Arme). */
 export function temperOf(key: string): Temper {
@@ -59,27 +160,78 @@ export function temperOf(key: string): Temper {
   return roll < 0.42 ? 'coward' : roll < 0.74 ? 'steady' : 'tough';
 }
 
-export type Phase = 'idle' | 'stagger' | 'guard' | 'fall' | 'down' | 'rise' | 'flee' | 'gawk';
+/** Wie viel eine Figur aushält (Gesundheit zu Beginn, Mittel). */
+export const TOUGHNESS: Readonly<Record<Temper, number>> = { coward: 0.8, steady: 1, tough: 1.35 };
+/** Wie oft eine Figur hintereinander zurückschlägt, höchstens. */
+export const MAX_ATTACKS: Readonly<Record<Temper, number>> = { coward: 0, steady: 2, tough: 3 };
+/** Wahrscheinlichkeit, nach einem Treffer zurückzuschlagen. */
+export const FIGHT_BACK: Readonly<Record<Temper, number>> = { coward: 0, steady: 0.5, tough: 0.85 };
+
+/** Schaden je Zone (Faktor auf die Wucht). */
+export const ZONE_DAMAGE: Readonly<Record<Zone, number>> = { head: 1.25, body: 0.85 };
+/** Ab dieser Wucht geht jeder zu Boden (schwerer Schlag, Auto), ab so viel Rest-Gesundheit auch ohne. */
+export const KNOCKDOWN_FORCE = 0.5;
+export const WOBBLY_HEALTH = 0.3;
+/** Wucht, ab der ein Auto sofort tötet, und ab der es bewusstlos schlägt. */
+export const KILL_FORCE = 1.1;
+export const KNOCKOUT_FORCE = 0.8;
+/** Wie viel „Trauma“ ein Mensch am Boden verträgt, bevor er stirbt (Schläge zählen mit 0,7 × Wucht, Autos voll). */
+export const DEATH_TRAUMA = 1;
 
 export const TIMING = {
-  /** Taumeln nach dem Treffer. */
-  stagger: 0.5,
+  /** Taumeln: Grundzeit plus Zeit je Wucht. */
+  stagger: 0.42,
+  staggerPerForce: 0.5,
   /** Deckung, bis sich die Figur beruhigt (ohne neuen Treffer). */
-  guard: 7,
-  /** Sturz, Liegen (Spanne), Aufstehen. */
-  fall: 0.55,
-  lieMin: 3.5,
-  lieSpan: 2.5,
-  rise: 1.1,
+  guard: 6,
+  /** Zugehen auf den Gegner, höchstens. */
+  close: 1.3,
+  /** Ausholen, bis der Schlag landet, und Nachwirkung. */
+  windup: 0.36,
+  swing: 0.14,
+  recover: 0.5,
+  /** Liegen bei Bewusstsein, bewusstlos (Grundzeit und Spanne). */
+  lieMin: 2.2,
+  lieSpan: 2.2,
+  koMin: 20,
+  koSpan: 20,
+  /** Aufstehen und Benommenheit danach. */
+  rise: 2.8,
+  dazed: 1.6,
   /** Umstehende schauen so lange hin. */
-  gawk: 4,
-  /** Weg des Rückstoßes (Meter) und wie schnell er wieder ausgeglichen wird (Sekunden). */
-  knock: 0.3,
-  knockBack: 0.9,
+  gawk: 6,
+  gawkDead: 16,
+  /** Nach der Aufregung bleibt die Miene noch so lange. */
+  linger: 7,
 };
 
 /** Tempo der Flucht im Verhältnis zum Gehtempo der Figur. */
 export const FLEE_TEMPO = 2.3;
+/** Tempo des Zugehens beim Gegenangriff (m/s). */
+export const CLOSE_SPEED = 1.9;
+/** Reichweite eines Gegenschlags (Meter, von Körpermitte zu Körpermitte). */
+export const ATTACK_REACH = 1.25;
+
+export type Phase =
+  | 'idle'
+  | 'stagger'
+  | 'guard'
+  | 'close'
+  | 'windup'
+  | 'swing'
+  | 'recover'
+  | 'fall'
+  | 'down'
+  | 'ko'
+  | 'rise'
+  | 'dazed'
+  | 'flee'
+  | 'gawk'
+  | 'calm'
+  | 'dead';
+
+export type Bystander = 'flee' | 'gawk' | 'film' | 'kneel';
+export type AttackKind = 'punch' | 'shove';
 
 export interface ReactionState {
   phase: Phase;
@@ -87,206 +239,551 @@ export interface ReactionState {
   t: number;
   hits: number;
   temper: Temper;
-  /** Wie lange die Figur liegt (Sekunden, aus dem Schlüssel). */
+  /** Gesundheit (0 = bewusstlos) und wie viel am Anfang da war. */
+  health: number;
+  maxHealth: number;
+  /** Folgen von Schlägen und Überrollen am Boden (≥ DEATH_TRAUMA = tot). */
+  trauma: number;
+  /** Wie lange die Figur liegt (Sekunden, aus dem Schlüssel), bewusst und bewusstlos. */
   lie: number;
-  /** Richtung des letzten Schlags (Daten-Koordinaten, Einheit) und Zeit seitdem. */
+  koLie: number;
+  /** Richtung des letzten Schlags (Daten-Koordinaten, Einheit), Zeit seitdem, Wucht des letzten Treffers. */
   dirX: number;
   dirY: number;
   sinceHit: number;
+  lastForce: number;
+  /** Hat der letzte Treffer den Kopf getroffen? Auf welcher Seite? */
+  zone: Zone;
+  side: 1 | -1;
   /** Kann die Figur weglaufen (Passanten ja, Leute in Szenen stehen fest)? */
   canFlee: boolean;
+  /** Gegenangriffe bisher, Art des laufenden, Zeit seit dem letzten. */
+  attacks: number;
+  attack: AttackKind;
+  /** Wie sich ein Umstehender verhält (nur mit `gawk`). */
+  bystander: Bystander | null;
+  /** Wurde die Figur bewusstlos oder tot, ohne dass sie liegt (Fall läuft)? */
+  koPending: boolean;
+  deadPending: boolean;
+  /** Miene, die nach der Aufregung bleibt. */
+  lingerMood: Mood;
+  key: string;
+  /** Der Sturz wurde gemeldet (Rechnung des Falls läuft in ragdoll.ts). */
+  fallSent: boolean;
 }
 
 export function newReaction(key: string, canFlee: boolean): ReactionState {
   const temper = temperOf(key);
   const rng = keyedRandom(`fight:lie:${key}`);
+  const effective: Temper = !canFlee && temper === 'coward' ? 'steady' : temper;
+  const maxHealth = TOUGHNESS[effective] * (0.88 + 0.28 * rng());
   return {
     phase: 'idle',
     t: 0,
     hits: 0,
     // Wer nicht weglaufen kann, stellt sich (statt zu fliehen).
-    temper: !canFlee && temper === 'coward' ? 'steady' : temper,
+    temper: effective,
+    health: maxHealth,
+    maxHealth,
+    trauma: 0,
     lie: TIMING.lieMin + rng() * TIMING.lieSpan,
+    koLie: TIMING.koMin + rng() * TIMING.koSpan,
     dirX: 0,
     dirY: 1,
     sinceHit: 99,
+    lastForce: 0,
+    zone: 'body',
+    side: 1,
     canFlee,
+    attacks: 0,
+    attack: 'punch',
+    bystander: null,
+    koPending: false,
+    deadPending: false,
+    lingerMood: 'neutral',
+    key,
+    fallSent: false,
   };
 }
 
-/** Nimmt die Figur gerade keinen weiteren Treffer an (am Boden)? */
+const isLyingPhase = (phase: Phase): boolean => phase === 'down' || phase === 'ko' || phase === 'dead';
+/** Liegt die Figur (oder fällt, steht auf)? Dann steht sie nicht und kann nicht gehen. */
 export const isDown = (state: ReactionState): boolean =>
-  state.phase === 'fall' || state.phase === 'down' || state.phase === 'rise';
+  state.phase === 'fall' || isLyingPhase(state.phase) || state.phase === 'rise';
+export const isDead = (state: ReactionState): boolean => state.phase === 'dead';
+export const isUnconscious = (state: ReactionState): boolean => state.phase === 'ko' || state.phase === 'dead';
+/** Greift die Figur gerade an (zählt für die Grenze von zwei Angreifern)? */
+export const isAttacking = (state: ReactionState): boolean =>
+  state.phase === 'close' || state.phase === 'windup' || state.phase === 'swing' || state.phase === 'recover';
 
 const enter = (state: ReactionState, phase: Phase): void => {
   state.phase = phase;
   state.t = 0;
 };
 
-/**
- * Ein Schlag trifft die Figur (Richtung des Schlags in Daten-Koordinaten). Gibt false zurück, wenn nichts passiert
- * (wer am Boden liegt, wird nicht weiter geschlagen).
- */
-export function strike(state: ReactionState, dirX: number, dirY: number): boolean {
-  if (isDown(state)) return false;
-  const len = Math.hypot(dirX, dirY) || 1;
-  state.dirX = dirX / len;
-  state.dirY = dirY / len;
-  state.sinceHit = 0;
-  state.hits++;
-  enter(state, state.hits >= HITS_TO_FALL[state.temper] ? 'fall' : 'stagger');
-  return true;
+export type Outcome = 'none' | 'stagger' | 'fall' | 'ko' | 'dead' | 'twitch';
+
+export interface StrikeSpec {
+  /** Richtung des Schlags in Daten-Koordinaten (vom Schlagenden zur Figur). */
+  dirX: number;
+  dirY: number;
+  force: number;
+  zone: Zone;
+  source: StrikeSource;
+  side?: 1 | -1;
+}
+
+/** Was ein Schlag bewirkt (rein gerechnet, der Aufrufer setzt es um). */
+export interface StrikeResult {
+  outcome: Outcome;
+  /** Schaden an der Gesundheit. */
+  damage: number;
+  /** Ging die Figur durch diesen Treffer bewusstlos zu Boden (oder lag sie schon)? */
+  ko: boolean;
 }
 
 /**
- * Ein Auto erwischt die Figur: Sie geht sofort zu Boden (ohne die Treffer eines Schlags) und steht nach dem Liegen wieder
- * auf. Gibt false zurück, wenn sie schon am Boden liegt.
+ * Ein Treffer: ändert Gesundheit und Ablauf. Wer steht, taumelt oder fällt; wer liegt, zuckt (bewusstlos kommen
+ * Schläge und Überrollen als Trauma zusammen: genug davon und die Figur ist tot).
  */
-export function knockDown(state: ReactionState, dirX: number, dirY: number): boolean {
-  if (isDown(state)) return false;
-  const len = Math.hypot(dirX, dirY) || 1;
-  state.dirX = dirX / len;
-  state.dirY = dirY / len;
+export function strike(state: ReactionState, spec: StrikeSpec): StrikeResult {
+  const none: StrikeResult = { outcome: 'none', damage: 0, ko: false };
+  if (state.phase === 'dead' || state.phase === 'fall') return none;
+  const len = Math.hypot(spec.dirX, spec.dirY) || 1;
+  state.dirX = spec.dirX / len;
+  state.dirY = spec.dirY / len;
   state.sinceHit = 0;
   state.hits++;
-  enter(state, 'fall');
-  return true;
+  state.lastForce = spec.force;
+  state.zone = spec.zone;
+  state.side = spec.side ?? 1;
+  const damage = spec.force * ZONE_DAMAGE[spec.zone];
+  const vehicle = spec.source === 'vehicle';
+
+  // Wer am Boden liegt (bewusstlos oder nicht), kann noch mehr abbekommen.
+  if (isLyingPhase(state.phase) || state.phase === 'rise') {
+    const unconscious = state.phase === 'ko';
+    state.health = Math.max(0, state.health - damage * 0.6);
+    const weight = vehicle ? 1 : unconscious ? 0.7 : 0.35;
+    state.trauma += spec.force >= (vehicle ? 0.2 : 0.3) ? spec.force * weight : 0;
+    if (state.trauma >= DEATH_TRAUMA && unconscious) {
+      enter(state, 'dead');
+      return { outcome: 'dead', damage, ko: true };
+    }
+    if (state.phase !== 'ko' && state.health <= 0) {
+      enter(state, 'ko');
+      return { outcome: 'ko', damage, ko: true };
+    }
+    // Wer wieder aufsteht, wird erneut niedergeschlagen: zurück ins Liegen.
+    if (state.phase === 'rise') enter(state, 'down');
+    return { outcome: 'twitch', damage, ko: unconscious };
+  }
+
+  state.health = Math.max(0, state.health - damage);
+  // Auto: tötet ab KILL_FORCE, schlägt ab KNOCKOUT_FORCE bewusstlos.
+  if (vehicle && spec.force >= KILL_FORCE) {
+    state.deadPending = true;
+    enter(state, 'fall');
+    return { outcome: 'dead', damage, ko: true };
+  }
+  if ((vehicle && spec.force >= KNOCKOUT_FORCE) || state.health <= 0) {
+    state.koPending = true;
+    enter(state, 'fall');
+    return { outcome: 'ko', damage, ko: true };
+  }
+  if (vehicle || spec.force >= KNOCKDOWN_FORCE || state.health < WOBBLY_HEALTH * state.maxHealth) {
+    enter(state, 'fall');
+    return { outcome: 'fall', damage, ko: false };
+  }
+  enter(state, 'stagger');
+  return { outcome: 'stagger', damage, ko: false };
 }
 
-/** Etwas Schlimmes passiert in der Nähe: Wer sich nicht fürchtet, bleibt stehen und schaut hin, manche rennen weg. */
-export function alarm(state: ReactionState, key: string): void {
-  if (state.phase !== 'idle') return;
-  const roll = keyedRandom(`fight:bystander:${key}`)();
-  if (roll < 0.3 && state.canFlee) enter(state, 'flee');
-  else if (roll < 0.85) enter(state, 'gawk');
+/** Fallart, Seite und Richtung aus Schlüssel, Schubrichtung und Zone (fest, keine Zufallswürfe der Laufzeit). */
+export function chooseFall(
+  key: string,
+  hit: { px: number; pz: number; zone: Zone; force: number; source: StrikeSource },
+  ko: boolean,
+): { kind: FallKind; dir: [number, number]; mirror: 1 | -1 } {
+  const rng = keyedRandom(`fight:fall:${key}:${Math.round(hit.force * 10)}`);
+  const roll = rng();
+  const mirror: 1 | -1 = rng() < 0.5 ? 1 : -1;
+  const len = Math.hypot(hit.px, hit.pz) || 1;
+  const push: [number, number] = [hit.px / len, hit.pz / len];
+  // Von hinten geschubst: nach vorn. Von der Seite: zur Seite.
+  const fromBehind = push[1] > 0.55;
+  const sideways = Math.abs(push[0]) > 0.75;
+  let kind: FallKind;
+  if (ko && roll < 0.3) kind = 'limp';
+  else if (sideways) kind = 'side';
+  else if (fromBehind) kind = roll < 0.45 ? 'knees' : 'forward';
+  else if (hit.source === 'vehicle') kind = roll < 0.7 ? 'back' : 'side';
+  else if (hit.zone === 'body' && roll < 0.55) kind = roll < 0.3 ? 'knees' : 'forward';
+  else kind = roll < 0.62 ? 'back' : 'side';
+  // Beim Doppeltklappen geht der Körper nach vorn, sonst in Schubrichtung (seitlich: auf die gewürfelte Seite).
+  let dir: [number, number] = push;
+  if (kind === 'knees' || kind === 'forward') dir = [push[0] * 0.3, 1];
+  else if (kind === 'side')
+    dir = Math.abs(push[0]) > 0.5 ? [Math.sign(push[0]), push[1] * 0.3] : [mirror, push[1] * 0.45];
+  else if (kind === 'limp') dir = [push[0] * 0.5, push[1] * 0.5 || -0.3];
+  const dl = Math.hypot(dir[0], dir[1]) || 1;
+  return { kind, dir: [dir[0] / dl, dir[1] / dl], mirror };
+}
+
+/** Plan für ragdoll.ts aus den Angaben zum Treffer. */
+export function fallPlanOf(
+  key: string,
+  hit: { px: number; pz: number; zone: Zone; force: number; source: StrikeSource },
+  ko: boolean,
+  velocity: [number, number],
+): FallPlan {
+  const c = chooseFall(key, hit, ko);
+  return { kind: c.kind, dir: c.dir, force: hit.force, ko, velocity, mirror: c.mirror };
+}
+
+/**
+ * Etwas Schlimmes passiert in der Nähe: Wer sich nicht fürchtet, bleibt stehen und schaut hin, manche rennen weg, einzelne
+ * filmen mit dem Handy oder gehen in die Hocke. `near` = Meter zum Geschehen, `friend` = gehört zur Gruppe des Opfers
+ * (hilft manchmal mit).
+ */
+export function alarm(
+  state: ReactionState,
+  severity: 'fight' | 'ko' | 'dead',
+  options: { near?: number; friend?: boolean } = {},
+): Bystander | 'help' | null {
+  if (state.phase !== 'idle' && state.phase !== 'calm') return null;
+  const rng = keyedRandom(`fight:bystander:${state.key}:${severity}`);
+  const roll = rng();
+  const near = options.near ?? 9;
+  if (
+    severity === 'fight' &&
+    options.friend &&
+    state.temper !== 'coward' &&
+    roll < (state.temper === 'tough' ? 0.4 : 0.15)
+  ) {
+    state.attack = 'punch';
+    enter(state, 'close');
+    return 'help';
+  }
+  const fleeShare = severity === 'dead' ? 0.5 : severity === 'ko' ? 0.28 : 0.3;
+  if (roll < fleeShare && state.canFlee) {
+    state.lingerMood = 'scared';
+    enter(state, 'flee');
+    return 'flee';
+  }
+  if (!state.canFlee && roll < fleeShare) {
+    // Wer nicht weg kann, duckt sich weg und schaut.
+    state.bystander = 'gawk';
+    state.lingerMood = 'scared';
+    enter(state, 'gawk');
+    return 'gawk';
+  }
+  if (severity !== 'fight' && near < 7 && roll > 0.9) {
+    state.bystander = 'kneel';
+    state.lingerMood = 'scared';
+    enter(state, 'gawk');
+    return 'kneel';
+  }
+  if (severity !== 'fight' && roll > 0.68) {
+    state.bystander = 'film';
+    state.lingerMood = 'scared';
+    enter(state, 'gawk');
+    return 'film';
+  }
+  if (roll < 0.9) {
+    state.bystander = 'gawk';
+    state.lingerMood = severity === 'fight' ? 'neutral' : 'scared';
+    enter(state, 'gawk');
+    return 'gawk';
+  }
+  return null;
 }
 
 /** Die Figur flieht jetzt (das Wegnetz setzt der Aufrufer um). */
 export const isFleeing = (state: ReactionState): boolean => state.phase === 'flee';
 
+/** Ereignisse, die ein Schritt auslösen kann; der Aufrufer setzt sie um. */
+export type ReactionEvent = 'fall' | 'rise' | 'attack-start' | 'attack-land' | 'attack-miss';
+
 export interface ReactionFrame {
-  /** Kippwinkel nach hinten (0 = steht, π/2 = liegt). */
-  tilt: number;
-  /** Rückstoß in Daten-Koordinaten (Meter). */
-  knockX: number;
-  knockY: number;
   gesture: GestureKind | null;
   mood: Mood | null;
-  /** Die Figur bleibt stehen (kein Gehen). */
+  /** Augen zu (0 bis 1) und Schmerz im Gesicht (0 bis 1). */
+  shut: number;
+  pain: number;
+  /** Die Figur wird vom Ablauf gehalten (kein Gehen des Passanten). */
   frozen: boolean;
-  /** Läuft weg. */
   fleeing: boolean;
   /** Mitte der Reaktion zum Hinsehen (Umstehende schauen auf den Ort des Schlags). */
   looks: boolean;
   /** Ist die Reaktion vorbei und die Figur wieder ganz normal? */
   done: boolean;
+  /** Tempo des Rückstoßes (m/s) in Richtung des Schlags: Taumeln mit echten Schritten. */
+  knockSpeed: number;
+  /** Geht auf den Gegner zu. */
+  advance: boolean;
+  /** Hocke (0 bis 1). */
+  crouch: number;
+  /** Liegt der Körper am Boden (Ragdoll läuft oder ruht)? */
+  ragdoll: boolean;
+  /** Das Aufstehen läuft: Fortschritt 0 bis 1 (sonst −1). */
+  rise: number;
+  /** Benommen nach dem Aufstehen (Schwanken). */
+  dazed: boolean;
+  /** Der Gegenschlag: Art und Art der Vorwarnung (0 bis 1 über das Ausholen, danach 1). */
+  attack: AttackKind | null;
+  events: ReactionEvent[];
 }
 
-const ease = (x: number): number => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
+export interface StepInput {
+  /** Hat sich der Körper beruhigt (ragdoll.settled)? */
+  settled?: boolean;
+  /** Abstand zum Spieler (Meter). */
+  playerDist?: number;
+  /** Wie viele greifen schon an (außer dieser Figur)? Ab zwei bleibt sie in Deckung. */
+  attackers?: number;
+}
 
-/** Stimmung im Gesicht: Feiglinge haben Angst, wer sich stellt, wird wütend (nach dem Sturz hat jeder Angst). */
-const moodOf = (state: ReactionState): Mood =>
-  state.temper === 'coward' || state.hits >= HITS_TO_FALL[state.temper] ? 'scared' : 'angry';
+const MAX_ATTACKERS = 2;
 
 /** Ein Schritt weiter (dt Sekunden): ändert den Ablauf und liefert, wie die Figur gerade aussieht. */
-export function stepReaction(state: ReactionState, dt: number): ReactionFrame {
+export function stepReaction(state: ReactionState, dt: number, input: StepInput = {}): ReactionFrame {
   state.t += dt;
   state.sinceHit += dt;
+  const events: ReactionEvent[] = [];
+  const near = input.playerDist ?? 99;
+  const afterHit = (): Phase => {
+    // Nach dem Taumeln entscheidet das Wesen: fliehen, zuschlagen oder sich decken.
+    if (state.temper === 'coward' && state.canFlee) return 'flee';
+    const roll = keyedRandom(`fight:back:${state.key}:${state.hits}`)();
+    const crowded = (input.attackers ?? 0) >= MAX_ATTACKERS;
+    if (!crowded && state.attacks < MAX_ATTACKS[state.temper] && roll < FIGHT_BACK[state.temper] && near < 4) {
+      state.attack =
+        keyedRandom(`fight:kind:${state.key}:${state.attacks}`)() < (state.temper === 'tough' ? 0.2 : 0.45)
+          ? 'shove'
+          : 'punch';
+      return 'close';
+    }
+    return 'guard';
+  };
   // Übergänge.
   switch (state.phase) {
     case 'stagger':
-      if (state.t >= TIMING.stagger) enter(state, state.temper === 'coward' && state.canFlee ? 'flee' : 'guard');
+      if (state.t >= TIMING.stagger + TIMING.staggerPerForce * state.lastForce) enter(state, afterHit());
       break;
     case 'guard':
-      if (state.t >= TIMING.guard) enter(state, 'idle');
+      if (state.t >= TIMING.guard) {
+        state.lingerMood = state.temper === 'coward' ? 'scared' : 'angry';
+        enter(state, 'calm');
+      }
+      break;
+    case 'close':
+      if (near <= ATTACK_REACH - 0.15) {
+        enter(state, 'windup');
+        events.push('attack-start');
+      } else if (state.t >= TIMING.close || near > 6) enter(state, 'guard');
+      break;
+    case 'windup':
+      if (state.t >= TIMING.windup) {
+        enter(state, 'swing');
+        events.push('attack-land');
+      }
+      break;
+    case 'swing':
+      if (state.t >= TIMING.swing) {
+        state.attacks++;
+        enter(state, 'recover');
+      }
+      break;
+    case 'recover':
+      if (state.t >= TIMING.recover) {
+        const again =
+          state.attacks < MAX_ATTACKS[state.temper] &&
+          near < 3 &&
+          (input.attackers ?? 0) < MAX_ATTACKERS &&
+          keyedRandom(`fight:again:${state.key}:${state.attacks}`)() < 0.6;
+        if (again) {
+          state.attack = 'punch';
+          const close = near <= ATTACK_REACH - 0.15;
+          enter(state, close ? 'windup' : 'close');
+          if (close) events.push('attack-start');
+        } else enter(state, 'guard');
+      }
       break;
     case 'fall':
-      if (state.t >= TIMING.fall) enter(state, 'down');
+      if (!state.fallSent) {
+        state.fallSent = true;
+        events.push('fall');
+      }
+      // Liegen, sobald der Körper ruht (oder nach höchstens ein paar Sekunden).
+      if ((input.settled && state.t > 0.5) || state.t > 5) {
+        state.fallSent = false;
+        enter(state, state.deadPending ? 'dead' : state.koPending ? 'ko' : 'down');
+        state.deadPending = false;
+        state.koPending = false;
+      }
       break;
     case 'down':
-      if (state.t >= state.lie) enter(state, 'rise');
+      if (state.t >= state.lie) {
+        enter(state, 'rise');
+        events.push('rise');
+      }
+      break;
+    case 'ko':
+      if (state.t >= state.koLie) {
+        // Wer bewusstlos war, kommt mit halber Gesundheit zu sich.
+        state.health = state.maxHealth * 0.5;
+        state.trauma *= 0.5;
+        enter(state, 'rise');
+        events.push('rise');
+      }
       break;
     case 'rise':
-      if (state.t >= TIMING.rise) enter(state, state.canFlee ? 'flee' : 'guard');
+      if (state.t >= TIMING.rise) enter(state, 'dazed');
+      break;
+    case 'dazed':
+      if (state.t >= TIMING.dazed) {
+        state.lingerMood = state.temper === 'tough' ? 'angry' : 'scared';
+        enter(state, state.temper === 'coward' && state.canFlee ? 'flee' : state.temper === 'tough' ? 'guard' : 'calm');
+      }
       break;
     case 'gawk':
-      if (state.t >= TIMING.gawk) enter(state, 'idle');
+      if (state.t >= (state.bystander === 'gawk' || state.bystander === null ? TIMING.gawk : TIMING.gawkDead))
+        enter(state, 'calm');
+      break;
+    case 'calm':
+      if (state.t >= TIMING.linger) {
+        state.bystander = null;
+        enter(state, 'idle');
+      }
       break;
     default:
       break;
   }
-  // Rückstoß: schnell weg vom Schlag, dann langsam wieder zurück an den Platz.
-  const k = state.sinceHit;
-  const kick = k < 0.12 ? ease(k / 0.12) : 1 - ease((k - 0.12) / TIMING.knockBack);
-  const knock = state.hits > 0 ? TIMING.knock * kick * (isDown(state) ? 2.4 : 1) : 0;
+
   const frame: ReactionFrame = {
-    tilt: 0,
-    knockX: state.dirX * knock,
-    knockY: state.dirY * knock,
     gesture: null,
     mood: null,
+    shut: 0,
+    pain: 0,
     frozen: false,
     fleeing: false,
     looks: false,
     done: false,
+    knockSpeed: 0,
+    advance: false,
+    crouch: 0,
+    ragdoll: false,
+    rise: -1,
+    dazed: false,
+    attack: null,
+    events,
   };
+  const painNow = clamp(state.lastForce * 2.2, 0, 1) * Math.exp(-state.sinceHit / 6);
+  const fightMood: Mood = state.temper === 'coward' ? 'scared' : 'angry';
   switch (state.phase) {
     case 'idle':
       frame.done = true;
       break;
-    case 'stagger':
+    case 'stagger': {
+      // Rückstoß: schnell weg vom Schlag, dann ausklingen (Schritte nach hinten, kein Rutschen).
+      const total = TIMING.stagger + TIMING.staggerPerForce * state.lastForce;
+      const left = clamp(1 - state.t / total, 0, 1);
+      frame.knockSpeed = (0.7 + 2.3 * state.lastForce) * left;
       frame.gesture = 'hit';
-      frame.mood = moodOf(state);
+      frame.mood = fightMood;
+      frame.pain = Math.max(painNow, 0.5);
       frame.frozen = true;
       break;
+    }
     case 'guard':
       frame.gesture = 'guard';
-      frame.mood = moodOf(state);
+      frame.mood = fightMood;
+      frame.pain = painNow * 0.5;
       frame.frozen = true;
+      break;
+    case 'close':
+      frame.mood = 'angry';
+      frame.frozen = true;
+      frame.advance = true;
+      frame.gesture = 'guard';
+      break;
+    case 'windup':
+    case 'swing':
+    case 'recover':
+      frame.mood = 'angry';
+      frame.frozen = true;
+      frame.attack = state.attack;
+      frame.gesture = state.attack;
       break;
     case 'fall':
-      frame.gesture = 'hit';
       frame.mood = 'scared';
+      frame.pain = Math.max(painNow, 0.7);
+      frame.shut = state.koPending || state.deadPending ? 1 : 0;
       frame.frozen = true;
-      frame.tilt = (Math.PI / 2) * ease(state.t / TIMING.fall) ** 1.6;
+      frame.ragdoll = true;
       break;
     case 'down':
-      frame.gesture = 'hit';
       frame.mood = 'scared';
+      frame.pain = Math.max(painNow, 0.6) * Math.exp(-state.t / 3);
+      frame.shut = state.t < 0.7 ? 0.6 : 0;
       frame.frozen = true;
-      frame.tilt = Math.PI / 2;
+      frame.ragdoll = true;
+      break;
+    case 'ko':
+      frame.mood = 'neutral';
+      frame.shut = 1;
+      frame.frozen = true;
+      frame.ragdoll = true;
+      break;
+    case 'dead':
+      frame.mood = 'neutral';
+      frame.shut = 1;
+      frame.frozen = true;
+      frame.ragdoll = true;
       break;
     case 'rise':
-      frame.gesture = 'guard';
       frame.mood = 'scared';
+      frame.pain = 0.5;
       frame.frozen = true;
-      frame.tilt = (Math.PI / 2) * (1 - ease(state.t / TIMING.rise));
+      frame.rise = clamp(state.t / TIMING.rise, 0, 1);
+      frame.ragdoll = state.t < TIMING.rise;
+      break;
+    case 'dazed':
+      frame.mood = 'scared';
+      frame.pain = 0.4;
+      frame.frozen = true;
+      frame.dazed = true;
+      frame.gesture = 'guard';
       break;
     case 'flee':
       frame.mood = 'scared';
       frame.fleeing = true;
       break;
     case 'gawk':
-      frame.mood = 'scared';
+      frame.mood = state.lingerMood === 'neutral' ? null : state.lingerMood;
       frame.frozen = true;
       frame.looks = true;
+      if (state.bystander === 'film') frame.gesture = 'film';
+      if (state.bystander === 'kneel') frame.crouch = ease(state.t / 0.7);
+      break;
+    case 'calm':
+      // Nach der Aufregung geht es weiter, aber die Miene bleibt (Schreck, Wut), statt gleich ruhig zu sein.
+      frame.mood = state.lingerMood === 'neutral' ? null : state.lingerMood;
       break;
   }
   return frame;
 }
 
-/**
- * Wohin sich eine gekippte Figur verschieben muss, damit sie um die Hüfte fällt statt um die Füße: Versatz im
- * Körperraum der Figur (x rechts, y oben, z nach vorn) für den Kippwinkel `tilt` (0 bis π/2, nach hinten).
- */
-export function fallOffset(tilt: number, height: number): { y: number; z: number } {
-  const hip = height * 0.52;
-  // Hüfte bleibt über dem Fleck und sinkt auf Liegehöhe.
-  const lying = 0.14;
-  const f = tilt / (Math.PI / 2);
-  const hipY = hip + (lying - hip) * f;
-  return { y: hipY - hip * Math.cos(tilt), z: hip * Math.sin(tilt) };
+/** Der Gegenschlag trifft den Spieler? Er muss in Reichweite und im Blickfeld sein (Zurückweichen oder Blocken entgeht). */
+export function attackLands(
+  attack: AttackKind,
+  geometry: { dist: number; angle: number; blocking: boolean },
+): 'hit' | 'blocked' | 'miss' {
+  const reach = attack === 'shove' ? ATTACK_REACH - 0.1 : ATTACK_REACH;
+  if (geometry.dist > reach || Math.abs(geometry.angle) > 0.65) return 'miss';
+  return geometry.blocking ? 'blocked' : 'hit';
 }
+
+/** Schaden am Spieler je Gegenschlag. */
+export const ATTACK_DAMAGE: Readonly<Record<AttackKind, number>> = { punch: 0.2, shove: 0.05 };
