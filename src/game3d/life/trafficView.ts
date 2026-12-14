@@ -1,8 +1,13 @@
-// Der Verkehr im Bild: je Fahrzeugart drei InstancedMeshes (Lack, Rest, Lampen), Scheinwerferkegel auf dem Asphalt
+// Der Verkehr im Bild: je Fahrzeugart eine nahe und eine ferne Stufe als InstancedMesh, Scheinwerferkegel auf dem Asphalt
 // bei Nacht, Figuren auf Rad und E-Roller, Ampelmasten mit Lampen. Liest nur die Simulation (traffic.ts, lanes.ts).
+// Nah (unter NEAR_DISTANCE) sind die Räder eigene Instanzen (ein InstancedMesh je Art, dazu bei Rad und Roller die Gabel):
+// Sie rollen mit der gefahrenen Strecke, die Vorderräder schlagen nach der Krümmung der Bahn ein (Ackermann), beim Zweirad
+// lenkt die Gabel leicht. Auto-Räder hängen an der Achse auf dem Boden, Zweirad-Räder lehnen sich mit dem Rahmen. Fern
+// bleibt das Fahrzeug zusammengesetzt und starr.
 
 import {
   AdditiveBlending,
+  type BufferGeometry,
   Color,
   Euler,
   type Group,
@@ -27,9 +32,15 @@ import {
   setVehicleBrake,
   setVehiclePaint,
   type VehicleMesh,
+  vehicleBodyGeometry,
+  vehicleForkGeometry,
   vehicleGeometry,
   vehicleMeshChanged,
+  vehicleWheelGeometry,
+  vehicleWheels,
+  type WheelSpec,
 } from '../world/vehicles';
+import { ackermann, axleMatrix, bikeMatrices, rollAngle, steerFromCurvature } from '../world/wheelRig';
 import type { Cast, FigureClock } from './cast';
 import { blend, type Chassis, createChassis, followRear, lerpStep, type Tilt, updateTilt } from './chassis';
 import { modelYaw } from './geom';
@@ -59,8 +70,15 @@ const MODEL_OF: Readonly<Record<VehicleKind, string>> = {
 
 /** Je Art eine Liste für die detaillierte und eine für die einfache Stufe (ein Draw Call je Stufe). */
 interface KindMeshes {
+  /** Nah: Karosserie ohne Räder, wenn das Modell getrennte Räder hat (sonst zusammengesetzt). */
   near: VehicleMesh;
   far: VehicleMesh;
+  wheels: VehicleMesh | null;
+  fork: VehicleMesh | null;
+  specs: readonly WheelSpec[];
+  wheelbase: number;
+  track: number;
+  bike: boolean;
 }
 
 /** Wo das Bild zwischen den festen Schritten der Simulation steht. */
@@ -79,6 +97,9 @@ interface Pose {
   py: number;
   cx: number;
   cy: number;
+  /** Gefahrene Strecke der Vorderachse (Meter) und weich geführter Einschlag der Vorderräder (links positiv). */
+  travelled: number;
+  steer: number;
   /** Tempo und Beschleunigung aus den Schritten. */
   speed: number;
   accel: number;
@@ -118,8 +139,11 @@ export function createTrafficView(
   const meshes = new Map<VehicleKind, KindMeshes>();
   const disposables: { dispose(): void }[] = [material];
   for (const kind of VEHICLE_KINDS) {
-    const make = (lod: 'near' | 'far') => {
-      const mesh = createVehicleMesh(vehicleGeometry(MODEL_OF[kind], lod), material, CAPACITY[kind]);
+    const model = MODEL_OF[kind];
+    const specs = vehicleWheels(model);
+    const separate = specs.length > 0;
+    const make = (geometry: BufferGeometry, capacity: number) => {
+      const mesh = createVehicleMesh(geometry, material, capacity);
       mesh.count = 0;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -128,7 +152,20 @@ export function createTrafficView(
       disposables.push(mesh.geometry);
       return mesh;
     };
-    meshes.set(kind, { near: make('near'), far: make('far') });
+    const front = specs.find((w) => w.steer);
+    const rear = specs.find((w) => !w.steer);
+    const forkGeometry = vehicleForkGeometry(model);
+    meshes.set(kind, {
+      near: make(separate ? vehicleBodyGeometry(model, 'near') : vehicleGeometry(model, 'near'), CAPACITY[kind]),
+      far: make(vehicleGeometry(model, 'far'), CAPACITY[kind]),
+      // Alle Räder eines Modells sind gleich: eine Geometrie, eine Instanz je Rad.
+      wheels: separate ? make(vehicleWheelGeometry(model, specs[0].id), CAPACITY[kind] * specs.length) : null,
+      fork: forkGeometry ? make(forkGeometry, CAPACITY[kind]) : null,
+      specs,
+      wheelbase: front && rear ? front.x - rear.x : 2.5,
+      track: front ? Math.abs(front.z) * 2 : 1.5,
+      bike: forkGeometry !== null,
+    });
   }
 
   // Scheinwerferkegel: ein länglicher Lichtfleck vor jedem Auto, nur nachts.
@@ -219,6 +256,10 @@ export function createTrafficView(
   const scale = new Vector3(1, 1, 1);
   const color = new Color();
   const euler = new Euler(0, 0, 0, 'YZX');
+  const wheelMat = new Matrix4();
+  const bikeOut = { front: new Matrix4(), rear: new Matrix4(), fork: new Matrix4() };
+  let groundNow = 0;
+  const groundFn = () => groundNow;
   const poses = new Map<number, Pose>();
   let frameNo = 0;
   const LIGHT_COLORS = { red: 0xff2a1a, yellow: 0xffb020, green: 0x2cff7a };
@@ -231,7 +272,7 @@ export function createTrafficView(
       beamMaterial.opacity = 0.32 * night;
     },
     update(dt, vehicles, time, camera, frame) {
-      const counts = new Map<VehicleKind, [number, number]>(VEHICLE_KINDS.map((k) => [k, [0, 0]]));
+      const counts = new Map<VehicleKind, [number, number, number]>(VEHICLE_KINDS.map((k) => [k, [0, 0, 0]]));
       const camX = camera.position.x;
       const camZ = camera.position.z;
       let beamCount = 0;
@@ -250,6 +291,8 @@ export function createTrafficView(
             py: v.y,
             cx: v.x,
             cy: v.y,
+            travelled: 0,
+            steer: 0,
             speed: v.speed,
             accel: 0,
             seen: frameNo,
@@ -292,9 +335,14 @@ export function createTrafficView(
         // sitzt in der Mitte zwischen beiden und zeigt von hinten nach vorn.
         const wb = spec.length * AXLE_SHARE;
         const bend = (v.kappa * wb * wb) / 8;
+        const lastFx = ch.fx;
+        const lastFy = ch.fy;
         followRear(ch, x + v.dx * wb * 0.5 - v.dy * bend, y + v.dy * wb * 0.5 + v.dx * bend, wb, v.dx, v.dy);
         const bx = (ch.fx + ch.rx) / 2;
         const by = (ch.fy + ch.ry) / 2;
+        // Räder: gefahrene Strecke (Sprünge zählen nicht) und weich nachgeführter Einschlag aus der Krümmung der Bahn.
+        const moved = Math.hypot(ch.fx - lastFx, ch.fy - lastFy);
+        if (moved < 3) pose.travelled += moved;
         updateTilt(ch, dt, pose.speed, pose.accel, TILT[kind]);
         // Boden: Räder bleiben auf der Straße, am Bordstein steigen sie weich auf die Kante.
         let ground = 0;
@@ -308,7 +356,7 @@ export function createTrafficView(
           );
           ch.lift += (ground - ch.lift) * blend(dt, 0.08);
         }
-        const slot = counts.get(kind) as [number, number];
+        const slot = counts.get(kind) as [number, number, number];
         const lod = dist < NEAR_DISTANCE ? 0 : 1;
         const index = slot[lod];
         if (index >= CAPACITY[kind]) continue;
@@ -322,6 +370,32 @@ export function createTrafficView(
         pos.set(bx, ch.lift + (rest.get(kind) ?? 0), -by);
         matrix.compose(pos, quat, scale);
         mesh.setMatrixAt(index, matrix);
+        if (lod === 0 && m.wheels) {
+          const wheels = m.wheels;
+          const spin = rollAngle(pose.travelled, m.specs[0].r);
+          const limit = m.bike ? 0.3 : 0.6;
+          const goal = steerFromCurvature(v.kappa, m.wheelbase, limit) * (m.bike ? 0.6 : 1);
+          pose.steer += (goal - pose.steer) * blend(dt, 0.12);
+          if (m.bike) {
+            bikeMatrices(MODEL_OF[kind], matrix, spin, pose.steer, bikeOut);
+            wheels.setMatrixAt(slot[2]++, bikeOut.front);
+            wheels.setMatrixAt(slot[2]++, bikeOut.rear);
+            if (m.fork) m.fork.setMatrixAt(index, bikeOut.fork);
+          } else {
+            // Auto: nur die Gierung, die Räder bleiben an der Achse auf dem Boden unter der geneigten Karosserie.
+            euler.set(0, ch.yaw, 0, 'YZX');
+            quat.setFromEuler(euler);
+            pos.set(bx, 0, -by);
+            wheelMat.compose(pos, quat, scale);
+            groundNow = ch.lift + (rest.get(kind) ?? 0);
+            const [left, right] = ackermann(pose.steer, m.wheelbase, m.track);
+            for (const wheel of m.specs) {
+              const turn = !wheel.steer ? 0 : wheel.side === 'l' ? left : right;
+              axleMatrix(wheel, wheelMat, spin, turn, matrix, groundFn);
+              wheels.setMatrixAt(slot[2]++, matrix);
+            }
+          }
+        }
         const paints = PAINTS[kind];
         setVehiclePaint(mesh, index, paints[v.paint % paints.length]);
         // Bremslichter: beim Bremsen heller (die Rücklichter fallen dann auf).
@@ -365,11 +439,21 @@ export function createTrafficView(
         }
       }
       for (const [kind, m] of meshes) {
-        const [nearCount, farCount] = counts.get(kind) as [number, number];
+        const [nearCount, farCount, wheelCount] = counts.get(kind) as [number, number, number];
         m.near.count = nearCount;
         m.far.count = farCount;
         vehicleMeshChanged(m.near);
         vehicleMeshChanged(m.far);
+        if (m.wheels) {
+          m.wheels.count = wheelCount;
+          m.wheels.visible = wheelCount > 0;
+          m.wheels.instanceMatrix.needsUpdate = true;
+        }
+        if (m.fork) {
+          m.fork.count = nearCount;
+          m.fork.visible = nearCount > 0;
+          m.fork.instanceMatrix.needsUpdate = true;
+        }
       }
       beams.count = beamCount;
       beams.instanceMatrix.needsUpdate = true;
@@ -390,7 +474,11 @@ export function createTrafficView(
     dispose() {
       for (const rider of riders.values()) cast.release(rider);
       riders.clear();
-      for (const m of meshes.values()) group.remove(m.near, m.far);
+      for (const m of meshes.values()) {
+        group.remove(m.near, m.far);
+        if (m.wheels) group.remove(m.wheels);
+        if (m.fork) group.remove(m.fork);
+      }
       for (const d of disposables) d.dispose();
     },
   };

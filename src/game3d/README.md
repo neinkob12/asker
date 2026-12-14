@@ -342,9 +342,9 @@ ganz weg; die Haubenkamera (V) sitzt ohne Innenraum vorn am Wagen.
 | `suspension.ts` | gefederter Aufbau (Heben, Rollen, Nicken) aus vier Radhöhen plus Beschleunigung und Querkraft; Zweiräder lehnen sich in die Kurve |
 | `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken, Rechtecke und (optional) Kreise; Antwort mit Federn, Schrammen, Anecken |
 | `rig.ts` | Verfolgerkamera als reine Mathematik: gefedert hinter und über dem Wagen, schaut in die Kurve, zieht bei Tempo zurück (Sichtfeld wächst), freie Maus mit Rückkehr nach `LOOK_HOLD` (1,5 s), Wandabstand per Strahl mit weichem Verkürzen, Blick nach hinten erst nach `REVERSE_VIEW_AFTER` Rückwärtsfahrt; Modi `chase`, `far`, `hood` |
-| `wheels.ts` | Rechnung für Raddrehen und Lenken (Ackermann) für eine Liste von Radobjekten (`applyWheels`); `CarView.setWheels` ist vorbereitet, aber **noch nicht angeschlossen**, weil die Modelle ihre Räder noch eingebacken haben |
+| `wheels.ts` | Raddrehen und Lenken: `ackermann` (aus `world/wheelRig.ts`), `wheelLayout`, `wheelAngles`; die Matrizen im Bild stehen in `world/wheelRig.ts` |
 | `riderView.ts` | Fahrerfigur auf Rad und Roller (Figur aus `createFigure`, lehnt mit dem Zweirad) |
-| `carView.ts` | das gefahrene Fahrzeug im Bild (ein Draw Call, Modell und Lack, Bremslicht, Scheinwerferkegel bei Nacht, nicht bei Zweirädern) |
+| `carView.ts` | das gefahrene Fahrzeug im Bild (Karosserie ohne Räder plus ein InstancedMesh für die Räder, bei Zweirädern auch die Gabel; Räder rollen mit `wheelSpin`, Vorderräder schlagen nach Ackermann ein, bei blockierender Handbremse stehen die Hinterräder; Lack, Bremslicht, Scheinwerferkegel bei Nacht, nicht bei Zweirädern) |
 | `probe.ts`, `probe.test.ts` | Fahr-Bot (Pure Pursuit) und Messungen: 0 auf 50 km/h, Bremsweg, Wendekreis, Slalom, Kurve mit Vollgas, Handbremsrutsch; die Tests prüfen die Kennzahlen je Modell |
 | `target.ts` | Zielsuche beim Einsteigen (`pickCar`), Namen, `isRideModel` |
 | `index.ts` | `createDriving`: Ein- und Aussteigen mit weichem Kameraübergang (`TRANSITION_SECONDS` 0,5 s), Eingabe, Kamera, Fahrerfigur, Aufmerksamkeit |
@@ -649,8 +649,16 @@ API in `world/vehicles.ts`: `vehicleGeometry(model, lod)` wie bisher (Körper un
 wer Räder dreht, nimmt `vehicleBodyGeometry`, `vehicleWheelGeometry(model, wheelId)`, `vehicleForkGeometry(model)`,
 `vehicleWheels(model)`, `vehicleSteer(model)` und rechnet die Lage mit `wheelMatrix(wheel, spin, steer, out)`
 (vorwärts rollen = `spin` negativ, `steer` positiv nach links) und `steerMatrix(spec, angle, out)` (Zweirad: Gabel, Lenker
-und Vorderrad zusammen). Die vorhandenen Nutzer (`life/trafficView.ts`, `world/cars.ts`, `drive/carView.ts`) nehmen weiter
-`vehicleGeometry`; Rollen und Einschlagen im Verkehr und im Fahrzeug des Spielers sind noch nicht angeschlossen. Parkende
+und Vorderrad zusammen). `world/wheelRig.ts` (reine Mathematik, getestet) rechnet daraus die Matrizen im Bild: `axleMatrix` hängt ein Autorad an die
+Achse auf dem Boden (Gierung des Fahrzeugs, Höhe = Boden + Radmitte; die Karosserie darf darüber federn, nicken und rollen,
+die Radunterkante bleibt auf dem Boden, Prüfung im Test), `bikeMatrices` lässt beim Zweirad Hinterrad und Rahmen zusammen
+lehnen und Gabel, Lenker und Vorderrad um das Steuerrohr lenken; `rollAngle` (Strecke / Radius), `steerFromCurvature`.
+Angeschlossen: das Fahrzeug des Spielers (`drive/carView.ts`, Einschlag aus dem Lenkwinkel, Rollen aus `wheelSpin`) und die
+nahe Stufe im Verkehr (`life/trafficView.ts`: Karosserie ohne Räder plus ein InstancedMesh für alle Räder und bei
+Rad/Roller eines für die Gabel; Einschlag aus der Krümmung der Bahn, weich nachgeführt, Rollen aus der Strecke der
+Vorderachse; ferne Stufe bleibt zusammengesetzt). Das kostet je Fahrzeugart höchstens zwei Draw Calls mehr (Räder, Gabel),
+sichtbar nur, wenn nahe Fahrzeuge der Art da sind. Starr und zusammengesetzt bleiben parkende Autos (`world/cars.ts`)
+und die Busse (`life/busView.ts`: ihre Räder liegen in `transit.json` nicht als eigene Teile vor). Parkende
 Autos stehen 12 mm über der Fahrbahn (`REST_LIFT` in `world/cars.ts`), damit die Reifen nicht in Rinne und Markierungen
 stecken.
 
