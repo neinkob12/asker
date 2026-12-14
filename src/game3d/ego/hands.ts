@@ -46,6 +46,9 @@ export interface HandsMotion {
   /** Wie schnell sich der Blick dreht (Bogenmaß pro Sekunde): nach links und nach oben positiv. */
   yawRate: number;
   pitchRate: number;
+  /** Einfedern der Kamera bei Landung und Absprung (Meter nach unten) und Nicken nach vorn (Bogenmaß). */
+  dip?: number;
+  nod?: number;
 }
 
 export interface Hands {
@@ -303,6 +306,9 @@ export function createHands(look: Look, key: string): Hands {
   let impactPower = 0;
   let bobPhase = 0;
   const sway = new Vector3();
+  /** Die Hände hängen dem Einfedern des Kopfes hinterher: gefilterte Werte von Kamera-Tiefe und -Nicken. */
+  let trailDip = 0;
+  let trailNod = 0;
   const scratch = new Vector3();
   const basis = new Matrix4();
   const frame: HandFrame = { across: new Vector3(), dorsal: new Vector3(), back: new Vector3() };
@@ -490,8 +496,16 @@ export function createHands(look: Look, key: string): Hands {
       const walking = Math.abs(vertical) > 0.05 ? 0 : Math.min(1, motion.speed / 2.5);
       const jumpLag = Math.max(-0.045, Math.min(0.04, -vertical * 0.007));
       const lag = (rate: number) => Math.max(-0.05, Math.min(0.05, rate * 0.014));
+      // Federt der Kopf ein, bleiben die Hände einen Augenblick oben (relativ zur Kamera steigen sie) und folgen dann.
+      const kTrail = 1 - Math.exp(-dt * 9);
+      trailDip += ((motion.dip ?? 0) - trailDip) * kTrail;
+      trailNod += ((motion.nod ?? 0) - trailNod) * kTrail;
+      const dipLag = Math.max(
+        -0.05,
+        Math.min(0.05, ((motion.dip ?? 0) - trailDip) * 0.9 + ((motion.nod ?? 0) - trailNod) * 0.5),
+      );
       sway.x += (lag(motion.yawRate) - sway.x) * k;
-      sway.y += (-lag(motion.pitchRate) + jumpLag - sway.y) * k;
+      sway.y += (-lag(motion.pitchRate) + jumpLag + dipLag - sway.y) * k;
       root.position.set(
         sway.x + Math.cos(bobPhase) * 0.006 * walking,
         sway.y + Math.abs(Math.sin(bobPhase)) * -0.008 * walking + Math.sin(time * 1.6) * 0.0015,

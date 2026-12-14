@@ -294,11 +294,21 @@ für Spieler auf der Fahrbahn (`life/traffic.ts`, `movers`), die Bahn hält vor 
 Handbremse: `engine/player.ts` nimmt den Druck nur an, solange `driving` aus ist, und `setDriving` räumt Tasten und Puffer
 ab). Die Rechnung steht in `engine/body.ts` (reine Mathematik, getestet in `body.test.ts`): feste Teilschritte von
 höchstens 1/120 s (`advance`, unabhängig von der Bildrate). Werte: Sprunghöhe `JUMP_HEIGHT` 0,95 m, Schwerkraft 22 m/s²
-(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,45 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
+(Anfangsgeschwindigkeit 6,5 m/s), beim Fallen ×1,3 (knackig, Flugzeit gut 0,5 s), kurzer Druck gibt einen niedrigen
 Sprung (`CUT_FACTOR`, etwa ein Drittel der Höhe), Coyote-Zeit 0,1 s, Sprungpuffer 0,12 s (zu früh gedrückt springt beim
-Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), Landung federt die Kamera
-ein und nickt kurz (`landDip`, `kick`), die Hände schwingen mit (`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon
-und bleibt, Ducken gibt es nicht.
+Aufsetzen sofort), Luftsteuerung `AIR_CONTROL` (das Absprungtempo bleibt, Lenken nur begrenzt), die Hände schwingen mit
+(`HandsMotion.vertical`). Sprinten (Umschalt) gab es schon und bleibt, Ducken gibt es nicht.
+**Landung (Rückmeldung „sieht ruckelig und zu hart aus“):** Ursache war die Kamera, nicht die Physik: `player.ts` setzte beim
+Aufsetzen `landDip` und `kick` in einem Bild um (14 cm und 0,06 rad Stufe, danach `exp(-9 t)`, bei 144 Hz anders als bei 60).
+Jetzt rechnet `engine/eye.ts` (reine Rechnung, `eye.test.ts`) das Auge: Die Landung ist ein Stoß in eine kritisch gedämpfte
+Feder (`LAND_W` 20, Zielhöhe `LAND_HOLD` 0,09 s tiefer, `LAND_GAIN` rechnet die Spitze auf die gewollte Tiefe), Tiefpunkt nach
+gut 0,1 s, zurück in 0,23 s ohne Nachschwingen; Tiefe aus der Fallgeschwindigkeit (`landingDepth`: 3 bis 10 cm, unter
+`SOFT_LANDING` nichts), Nicken `NOD_PER_DIP` über dieselbe Feder, Absprung `TAKEOFF_DIP`. Stufen am Boden (Bordstein) hält das
+Auge und gleitet hinterher (`lag`, Feder `LAG_W_GROUND`), das Kopfwippen blendet nach der Landung weich ein (`bobAmp`). Das
+Tempo bleibt bei der Landung erhalten, nur ein hoher Fall bremst (`landingKeep`, ab `BRAKING_LANDING`) und über 2,5 m tut er
+weh (`fallDamage`, `FALL_DAMAGE_SPEED` 12 m/s, im Labor `takeFall`). `player.takeLanding()` und `player.eye` geben Aufprall und
+Einfedern weiter; die Hände hängen dem Einfedern hinterher (`HandsMotion.dip`/`nod`). Messung im Browser (60 Hz, Sprung aus
+dem Stand): Stufe beim Aufsetzen vorher 10 cm in einem Bild, nachher höchstens 1,6 cm; Tiefpunkt 7,7 cm; bei 144 Hz 0,7 cm.
 **Höhenkollision:** Der Spieler hat eine Höhe über Grund (`foot`, Szenen-Höhe der Füße; der Boden kommt aus `groundAt`).
 Jede Strecke im `SegmentGrid` kann eine Oberkante `top` haben (`Segment.top`, absolut in der Szene; `kind` nennt die Art),
 Körper in `DynamicColliders` ebenso (`BodyOptions.top`, `pushOut(…, feet)`); ohne Angabe sind sie unendlich hoch wie bisher

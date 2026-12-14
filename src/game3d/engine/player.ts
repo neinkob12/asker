@@ -6,8 +6,9 @@
 
 import type { PerspectiveCamera } from 'three';
 import type { SegmentGrid } from '../world/geo';
-import { advance, type BodyWorld, createBody, EYE, HARD_LANDING, PLAYER_RADIUS, WALK } from './body';
+import { advance, type BodyWorld, createBody, EYE, PLAYER_RADIUS } from './body';
 import type { DynamicColliders } from './colliders';
+import { createEye, eyeOffset, eyePitch, resetEye, stepEye } from './eye';
 
 export { PLAYER_RADIUS };
 
@@ -52,6 +53,16 @@ export interface Player {
    */
   setDriving(on: boolean): void;
   readonly driving: boolean;
+  /** Am Boden (K.o.): keine Bewegung und kein Sprung, der Blick bleibt frei. Die Kamera setzt dann das Spiel (lab). */
+  setDown(on: boolean): void;
+  readonly down: boolean;
+  /**
+   * Aufprall der letzten Landung (m/s nach unten), einmal abgeholt; 0, wenn seit dem letzten Aufruf keine war.
+   * Für Schaden bei hohem Fall (`fallDamage`) und die Hände.
+   */
+  takeLanding(): number;
+  /** Einfedern der Kamera (Meter nach unten) und Nicken nach vorn (Bogenmaß): die Hände machen es verzögert mit. */
+  readonly eye: { readonly dip: number; readonly nod: number };
   readonly kickOffset: { pitch: number; yaw: number };
   update(dt: number): void;
   dispose(): void;
@@ -70,15 +81,22 @@ export function createPlayer(
   let dragging = false;
   let free = false;
   let height = EYE;
-  let bob = 0;
   let speed = 0;
   const body = createBody();
-  /** Augenhöhe der Füße: folgt `body.foot` weich (Stufen, Bordstein), in der Luft ohne Verzögerung. */
-  let eyeFoot = 0;
+  /** Kamerahöhe und Nicken aus dem Körper (engine/eye.ts): Stufen, Landung, Absprung, Kopfwippen. */
+  const eyeRig = createEye();
+  const eyeInfo = {
+    get dip() {
+      return eyeRig.dip;
+    },
+    get nod() {
+      return eyeRig.nod;
+    },
+  };
+  let landing = 0;
+  let down = false;
   /** Einmaliger Druck auf die Leertaste, bis der nächste Schritt ihn verbraucht. */
   let jumpPressed = false;
-  /** Wie tief die Kamera nach einer Landung eingefedert ist (Meter), klingt ab. */
-  let landDip = 0;
   let kickPitch = 0;
   let kickYaw = 0;
   let driving = false;
@@ -110,7 +128,7 @@ export function createPlayer(
     if (event.target instanceof HTMLInputElement) return;
     // Im Auto gehört die Leertaste der Handbremse (drive/), zu Fuß dem Sprung.
     if (event.code === 'Space' && !driving) {
-      if (!event.repeat) jumpPressed = true;
+      if (!event.repeat && !down) jumpPressed = true;
       event.preventDefault();
     }
     keys.add(event.code);
@@ -167,8 +185,8 @@ export function createPlayer(
       body.sinceGround = 0;
       body.buffer = 0;
       jumpPressed = false;
-      eyeFoot = ground;
-      landDip = 0;
+      resetEye(eyeRig, ground, body.jumps);
+      landing = 0;
       height = floating ? eye[2] : ground + EYE;
       // Blickrichtung in der Szene: X = x, Z = -y.
       const dx = target[0] - eye[0];
@@ -176,7 +194,6 @@ export function createPlayer(
       const dh = target[2] - (floating ? eye[2] : ground + EYE);
       player.yaw = Math.atan2(-dx, -dz);
       player.pitch = Math.atan2(dh, Math.hypot(dx, dz));
-      bob = 0;
     },
     setDriving(on) {
       driving = on;
@@ -191,12 +208,30 @@ export function createPlayer(
         body.foot = world.groundAt(player.x, player.y);
         body.vz = 0;
         body.grounded = true;
-        eyeFoot = body.foot;
+        resetEye(eyeRig, body.foot, body.jumps);
       }
     },
     get driving() {
       return driving;
     },
+    setDown(on) {
+      down = on;
+      jumpPressed = false;
+      if (on) {
+        body.vx = 0;
+        body.vy = 0;
+        body.speed = 0;
+      }
+    },
+    get down() {
+      return down;
+    },
+    takeLanding() {
+      const impact = landing;
+      landing = 0;
+      return impact;
+    },
+    eye: eyeInfo,
     kickOffset,
     kick(pitch, yaw = 0) {
       kickPitch += pitch;
@@ -211,18 +246,21 @@ export function createPlayer(
         kickOffset.yaw = kickYaw;
         return;
       }
-      const forward =
-        (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const strafe =
-        (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const still = down;
+      const forward = still
+        ? 0
+        : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const strafe = still
+        ? 0
+        : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      const run = !still && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
       if (!free) {
         // Der Körper rechnet in festen Teilschritten (engine/body.ts); andere dürfen player.x/y verschoben haben.
         body.x = player.x;
         body.y = player.y;
         advance(
           body,
-          { forward, strafe, yaw: player.yaw, run, jumpPressed, jumpHeld: keys.has('Space') },
+          { forward, strafe, yaw: player.yaw, run, jumpPressed, jumpHeld: !still && keys.has('Space') },
           world,
           Math.min(dt, 0.1),
         );
@@ -230,27 +268,24 @@ export function createPlayer(
         player.x = body.x;
         player.y = body.y;
         speed = body.speed;
-        if (body.landed > 0) {
-          // Landung: Kamera federt ein und nickt kurz nach unten, stärker bei hartem Aufprall.
-          const hard = Math.min(1, Math.max(0, body.landed - 1) / (HARD_LANDING + 3));
-          landDip = Math.min(0.16, landDip + 0.02 + hard * 0.12);
-          kickPitch -= 0.012 + hard * 0.05;
-        }
-        if (speed > 0.01 && body.grounded) bob += speed * dt * 2.1;
-        const rate = body.grounded ? 14 : 60;
-        eyeFoot += (body.foot - eyeFoot) * Math.min(1, dt * rate);
-        const walking = body.grounded ? Math.min(1, speed / WALK) : 0;
-        height = eyeFoot + EYE - landDip + Math.sin(bob * Math.PI) * 0.028 * walking;
+        if (body.landed > 0) landing = Math.max(landing, body.landed);
+        const step = Math.min(dt, 0.1);
+        stepEye(
+          eyeRig,
+          { grounded: body.grounded, foot: body.foot, speed, landed: body.landed, jumps: body.jumps },
+          step,
+        );
+        height = body.foot + EYE + eyeOffset(eyeRig);
       } else {
         jumpPressed = false;
         speed += (0 - speed) * Math.min(1, dt * 10);
       }
-      landDip *= Math.exp(-dt * 9);
       camera.position.set(player.x, height, -player.y);
       const decay = Math.exp(-dt * 11);
       kickPitch *= decay;
       kickYaw *= decay;
-      camera.rotation.set(player.pitch + kickPitch, player.yaw + kickYaw, 0);
+      // Das Nicken der Landung kommt stetig aus der Feder (engine/eye.ts), nicht als Ruck.
+      camera.rotation.set(player.pitch + kickPitch + (free ? 0 : eyePitch(eyeRig)), player.yaw + kickYaw, 0);
     },
     dispose() {
       dom.removeEventListener('mousedown', onMouseDown);

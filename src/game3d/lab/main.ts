@@ -24,6 +24,7 @@ import { MELEE } from '../ego/melee';
 import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
 import { downness, hurt, newVitals, stepVitals } from '../ego/vitals';
+import { fallDamage } from '../engine/body';
 import { DynamicColliders } from '../engine/colliders';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
@@ -528,13 +529,25 @@ function start(): void {
       player.kick(0.03 + 0.07 * hard, hit.side * (0.035 + 0.075 * hard));
       hitRoll += -hit.side * (0.03 + 0.05 * hard);
       hitStop = Math.max(hitStop, 0.05 + 0.04 * hard);
-      if (hurt(vitals, hit.damage)) {
-        held = -1;
-        hands.charge(0);
-        hands.block(false);
-        life?.setBlocking(false);
-      }
+      if (hurt(vitals, hit.damage)) goDown();
     }
+  };
+  /** Der Spieler geht zu Boden: Fäuste runter, nichts mehr gehalten. */
+  const goDown = () => {
+    held = -1;
+    hands.charge(0);
+    hands.block(false);
+    life?.setBlocking(false);
+  };
+  /** Aufprall nach einem hohen Fall (über 2,5 m): Schaden, harter Stoß; normale Sprünge kosten nichts. */
+  const takeFall = () => {
+    const impact = player.takeLanding();
+    const damage = fallDamage(impact);
+    if (damage <= 0) return;
+    player.kick(0.07, 0);
+    hands.impact(0.6);
+    hitStop = Math.max(hitStop, 0.06);
+    if (hurt(vitals, damage)) goDown();
   };
 
   // Wetter: Im Modus „Mal so, mal so“ regnet es nur manchmal, nach einem festen Plan (world/weather.ts).
@@ -583,6 +596,7 @@ function start(): void {
   /** Ein Schritt von Spieler, Händen, Kiez und Leben (ohne Zeichnen); auch von Hand aufrufbar, für Proben. */
   const simulate = (dt: number) => {
     player.update(dt);
+    takeFall();
     driving.update(dt, stage.camera);
     resolveSwing(dt);
     takeHits();
@@ -601,6 +615,8 @@ function start(): void {
       vertical: player.verticalSpeed,
       yawRate: (player.yaw - lastYaw) / Math.max(dt, 1e-3),
       pitchRate: (player.pitch - lastPitch) / Math.max(dt, 1e-3),
+      dip: player.eye.dip,
+      nod: player.eye.nod,
     });
     lastYaw = player.yaw;
     lastPitch = player.pitch;

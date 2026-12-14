@@ -31,7 +31,7 @@ export const JUMP_HEIGHT = 0.95;
 /** Schwerkraft beim Steigen (m/s²). */
 export const GRAVITY = 22;
 /** Beim Fallen wirkt die Schwerkraft so viel stärker: kurzer Hang oben, schneller Abstieg. */
-export const FALL_FACTOR = 1.45;
+export const FALL_FACTOR = 1.3;
 /** Zusätzliche Schwerkraft beim Steigen, wenn die Taste schon los ist (niedriger Sprung bei kurzem Druck). */
 export const CUT_FACTOR = 3.2;
 /** Anfangsgeschwindigkeit nach oben (m/s). */
@@ -48,6 +48,22 @@ export const STEP_DOWN = 0.35;
 export const AIR_CONTROL = 2.4;
 /** Fallgeschwindigkeit, über der die Landung ein Nicken auslöst (m/s). */
 export const HARD_LANDING = 3;
+/** Ab dieser Aufprallgeschwindigkeit (m/s, etwa ein Fall aus 1,3 m) bremst die Landung das waagerechte Tempo ab. */
+export const BRAKING_LANDING = 8.5;
+/** Ab dieser Aufprallgeschwindigkeit (m/s, etwa ein Fall aus 2,5 m) tut der Aufprall weh. */
+export const FALL_DAMAGE_SPEED = 12;
+/** Gesundheit (Anteil an der vollen) je m/s über `FALL_DAMAGE_SPEED`. */
+export const FALL_DAMAGE_PER_SPEED = 0.07;
+
+/** Schaden durch einen Aufprall mit dieser Geschwindigkeit (Anteil an der vollen Gesundheit), 0 bei normalen Sprüngen. */
+export function fallDamage(impact: number): number {
+  return impact > FALL_DAMAGE_SPEED ? Math.min(1, (impact - FALL_DAMAGE_SPEED) * FALL_DAMAGE_PER_SPEED + 0.1) : 0;
+}
+
+/** Wie viel vom waagerechten Tempo nach der Landung bleibt: bei normalen Sprüngen alles, bei hohem Fall weniger. */
+export function landingKeep(impact: number): number {
+  return impact > BRAKING_LANDING ? Math.max(0.45, 1 - (impact - BRAKING_LANDING) * 0.12) : 1;
+}
 
 export interface BodyWorld {
   /** Feste Hindernisse (Strecken, einige mit Oberkante `top`). */
@@ -246,6 +262,11 @@ export function stepBody(body: BodyState, input: BodyInput, world: BodyWorld, dt
       const surface = surfaceAt(world, body.x, body.y, before, STEP_TOLERANCE);
       if (body.foot <= surface) {
         body.landed = Math.max(body.landed, -body.vz);
+        // Nur bei hohem Fall bremst die Landung das Tempo; sonst läuft man weiter (kein Abstoppen).
+        const keep = landingKeep(-body.vz);
+        body.vx *= keep;
+        body.vy *= keep;
+        body.speed *= keep;
         body.foot = surface;
         body.vz = 0;
         body.grounded = true;
