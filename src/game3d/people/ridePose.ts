@@ -162,7 +162,7 @@ export interface RideSolution {
 // ------------------------------------------------------------------------------------------------------ Zwei Knochen
 
 /** Gelenk eines Gliedes aus Wurzel, Ziel und Längen; `pole` zeigt, wohin es ausbeult. Liefert das Gelenk und die Beuge. */
-function twoBone(root: V3, target: V3, a: number, b: number, pole: V3): { joint: V3; end: V3; bulge: V3 } {
+export function twoBone(root: V3, target: V3, a: number, b: number, pole: V3): { joint: V3; end: V3; bulge: V3 } {
   const toward = sub(target, root);
   const raw = len(toward);
   const longest = (a + b) * 0.9995;
@@ -182,7 +182,7 @@ function twoBone(root: V3, target: V3, a: number, b: number, pole: V3): { joint:
  * Knochenrahmen eines Gliedes (x = Gelenkachse, −y zeigt zum Kind, z = Vorderseite) aus dem oberen Stück `down`
  * (Richtung zum Kind) und der Ausbeulung. Beine beulen nach vorn aus (Knie), Arme nach hinten (Ellbogen).
  */
-function limbQuat(down: V3, hinge: V3): Quat {
+export function limbQuat(down: V3, hinge: V3): Quat {
   const y = mul(norm(down, [0, -1, 0]), -1);
   const x = norm(cross(y, hinge), [1, 0, 0]);
   return qFromBasis(x, y, cross(x, y));

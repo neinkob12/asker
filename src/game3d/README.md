@@ -361,6 +361,26 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
   Schaden oder ein schwerer Treffer wirft um; sie erholt sich nach 0,8 s. Ein Treffer beim Ausholen zuckt nur (Panzer).
   Wer flieht, verschwindet erst über 20 m vom Spieler (`FLEE_VANISH_DISTANCE` in `life/crowd.ts`, vorher sofort am Ende
   eines kurzen Wegs, das war das „Spawnen“ nach dem Schlagen).
+- **Zweite Überarbeitung des Kampfs (Runde 10):** Auslöser: Gegner schlugen mit „falschen Händen“, ohne Fäuste, ohne
+  Deckung, ohne Flucht, ohne Block, und fielen steif. Ursachen und Neubau:
+  - **Fäuste:** Die weichen Figuren hatten nur offene Hände. Jede Hand hat jetzt ein Morph-Ziel „Faust“ (`Ring.fist` in
+    `soft/mesh.ts`, gebaut in `soft/body.ts` `buildHand`, Einfluss über `FightControl.setFist`, weich geblendet in
+    `soft/figure.ts`).
+  - **Haltung und Schläge als Ziele statt Winkelclips** (`people/boxing.ts` + `people/boxingMoves.ts`, rein, getestet in
+    `boxing.test.ts`): `solveBox` rechnet aus Zielen (Fuß, Becken, Wirbelsäule, Blick, Hand mit Ellbogenrichtung und
+    Drehung) mit Zweigelenk-IK die Haltung; die Füße bleiben fest, die Hüfte sitzt so tief wie nötig. Der Kampfstand ist ein
+    echter Boxstand (Fäuste am Kinn, Ellbogen innen, Kinn gesenkt, vorderer Fuß vor), der Jab kommt mit der vorderen Hand, der
+    Cross mit der hinteren und mit Hüfte, Schulter und Hinterfuß, der Haken im Bogen, der Schubser mit beiden offenen Händen.
+    Die Faust landet im Treffer auf dem Kopf des Spielers (Ziel = Kameraposition minus 0,15 m; Test: unter 10 cm).
+    Linkshänder (12 %, fest aus dem Schlüssel) sind die gespiegelte Haltung (`mirrorPose`).
+  - **Deckung und Block:** Nach einem Treffer heben Figuren die Arme an Kopf und Körper (`cover` bei Ängstlichen und
+    Gelassenen, Deckung bei Mutigen) statt sie auszubreiten; ein Block hält `BLOCK_HOLD` = 0,75 s und wird nicht verlängert
+    (`interrupt`), sonst blockte, wer immer nachschlägt, ewig. Die Reichweiten sind kürzer, passend zur Armlänge
+    (`PUNCH_REACH` etwa 1,0 m, `FIGHT_RANGE` 0,72 bis 1,0 m).
+  - **Flucht:** `FLEE_TEMPO` 3,7 (gemessen etwa 3,9 m/s, vorher 2,3 mal Gehtempo = 2,4 m/s); verschwinden erst ab 20 m.
+  - **Fallen:** `createFall` läuft nach der Schwerkraft (Weg wächst mit t^1,55, größtes Tempo beim Aufschlag), danach federt
+    der Körper einmal zurück (`BOUNCE_*`) und liegt erst dann still (`settled`).
+  - Messung der Verteilung ohne Bild: `stats.mjs` im Arbeitsordner der Runde; im Spiel gelten weiter `FIGHT_SHARES`.
 - **Prüfen:** `life.inspectFights()` (`Fights.inspect`) liefert Weltpunkte und Phase je kämpfender Figur; Probe in
   `kiezLab.life.inspectFights()`, Bildfolgen mit `kiezLab.simulate(dt)` und `stage.renderOnce`.
 - **Animationen aus dem Netz:** gesucht (Quaternius, Kenney, OpenGameArt, KayKit, three.js-Beispiele): im eingeschränkten

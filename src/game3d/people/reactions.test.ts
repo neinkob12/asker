@@ -180,7 +180,7 @@ describe('Ablauf', () => {
     const stages: string[] = [];
     let windupSeen = 0;
     for (let t = 0; t < 12; t += 0.02) {
-      const f = stepReaction(s, 0.02, { playerDist: t < 0.5 ? 2.2 : 1.1, playerAngle: 0, attackers: 0 });
+      const f = stepReaction(s, 0.02, { playerDist: t < 0.5 ? 2.2 : 0.85, playerAngle: 0, attackers: 0 });
       if (f.attack) lands.push(f.attack);
       const st = s.fighter?.stage ?? s.phase;
       if (stages[stages.length - 1] !== st) stages.push(st);
@@ -203,16 +203,16 @@ describe('Ablauf', () => {
     hit(s, 0.3);
     let struck = false;
     for (let t = 0; t < 8; t += 0.02) {
-      stepReaction(s, 0.02, { playerDist: 1.1, attackers: 2 });
+      stepReaction(s, 0.02, { playerDist: 0.85, attackers: 2 });
       if (isAttacking(s)) struck = true;
     }
     expect(struck).toBe(false);
   });
   it('Gegenschlag: Zurückweichen, Seitwärts und Blocken entgehen ihm', () => {
-    expect(attackLands('jab', { dist: 1.0, angle: 0.1, blocking: false })).toBe('hit');
-    expect(attackLands('jab', { dist: 1.8, angle: 0.1, blocking: false })).toBe('miss');
-    expect(attackLands('cross', { dist: 1.0, angle: 0.9, blocking: false })).toBe('miss');
-    expect(attackLands('hook', { dist: 1.0, angle: 0.1, blocking: true })).toBe('blocked');
+    expect(attackLands('jab', { dist: 0.8, angle: 0.1, blocking: false })).toBe('hit');
+    expect(attackLands('jab', { dist: 1.5, angle: 0.1, blocking: false })).toBe('miss');
+    expect(attackLands('cross', { dist: 0.8, angle: 0.9, blocking: false })).toBe('miss');
+    expect(attackLands('hook', { dist: 0.8, angle: 0.1, blocking: true })).toBe('blocked');
     expect(ATTACK_DAMAGE.shove).toBeLessThan(ATTACK_DAMAGE.jab);
     expect(ATTACK_DAMAGE.jab).toBeLessThan(ATTACK_DAMAGE.hook);
   });

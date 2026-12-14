@@ -47,7 +47,7 @@ describe('Fallen mit Haltungen', () => {
           const a = frames[i - 1];
           const b = frames[i];
           maxStep = Math.max(maxStep, Math.hypot(b.hips[0] - a.hips[0], b.hips[1] - a.hips[1], b.hips[2] - a.hips[2]));
-          if (b.t >= 1.05) {
+          if (b.t >= fall.duration + 0.4) {
             for (const n of PARTS) {
               const v =
                 Math.hypot(

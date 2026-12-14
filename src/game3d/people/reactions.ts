@@ -9,7 +9,7 @@
 // Der Sturz selbst läuft in ragdoll.ts; hier steht nur, wann und wie gefallen wird (`chooseFall`).
 
 import { keyedRandom } from '../../core';
-import type { PunchKind } from './clips';
+import type { PunchKind } from './boxingMoves';
 import {
   type Fighter,
   type FighterFrame,
@@ -239,7 +239,7 @@ export const TIMING = {
 };
 
 /** Tempo der Flucht im Verhältnis zum Gehtempo der Figur. */
-export const FLEE_TEMPO = 2.3;
+export const FLEE_TEMPO = 3.7;
 
 export type Phase =
   | 'idle'

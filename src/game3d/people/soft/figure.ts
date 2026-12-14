@@ -211,7 +211,19 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
     g.morphTargetsRelative = true;
     return g;
   };
-  const near = { body: data.body.geometry(), head: headGeometryOf(data) };
+  // Faust: Morph-Ziel der Finger im Körpernetz (ein Wert für beide Hände).
+  const bodyGeometryOf = (d: SoftFigureData): BufferGeometry => {
+    const g = d.body.geometry();
+    g.morphAttributes.position = [
+      new Float32BufferAttribute(
+        d.body.fist.map((v) => v / FIGURE_DENSITY),
+        3,
+      ),
+    ];
+    g.morphTargetsRelative = true;
+    return g;
+  };
+  const near = { body: bodyGeometryOf(data), head: headGeometryOf(data) };
   // Ferne Stufe: gleiche Figur mit weniger Teilungen, erst gebaut, wenn sie gebraucht wird.
   let far: { body: BufferGeometry; head: BufferGeometry } | null = null;
   let isFar = false;
@@ -232,6 +244,7 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
   rig.bones.head.scale.setScalar(HEAD_SCALE);
   headMesh.bind(rig.skeleton);
   headMesh.updateMorphTargets();
+  bodyMesh.updateMorphTargets();
   // Großzügige Hülle (die Knochen bewegen das Netz), damit Figuren außerhalb des Bildes nicht gezeichnet werden.
   const hull = new Sphere(new Vector3(0, 0.95, 0), 1.35);
   for (const mesh of [bodyMesh, headMesh]) {
@@ -250,7 +263,7 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
     if (wantFar === isFar) return;
     if (wantFar && !far) {
       const lean = buildSoftFigureData(look, key, options, FAR_LEVEL);
-      far = { body: lean.body.geometry(), head: headGeometryOf(lean) };
+      far = { body: bodyGeometryOf(lean), head: headGeometryOf(lean) };
     }
     isFar = wantFar;
     const set = isFar && far ? far : near;
@@ -316,7 +329,17 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
   // Zustand nach einem Kampf: Augen zu, Schmerz im Gesicht (gleitet weich hinüber).
   const goal: Condition = { shut: 0, pain: 0 };
   const cond: Condition = { shut: 0, pain: 0 };
-  const fight = createFightControl(rig, motion, (c) => Object.assign(goal, c));
+  // Faust: 0 = Hand locker, 1 = geballt (beide Hände), weich nachgezogen.
+  let fistGoal = 0;
+  let fistNow = 0;
+  const fight = createFightControl(
+    rig,
+    motion,
+    (c) => Object.assign(goal, c),
+    (amount) => {
+      fistGoal = Math.min(1, Math.max(0, amount));
+    },
+  );
   const face = rig.face;
   const object: Object3D = root;
   return {
@@ -356,6 +379,10 @@ export function createSoftFigure(look: Look, key: string, options: FigureOptions
       MORPHS.forEach((id, i) => {
         influences[i] = pose.morphs[id];
       });
+      fistNow += (fistGoal - fistNow) * (1 - Math.exp(-step * 22));
+      if (Math.abs(fistGoal - fistNow) < 0.004) fistNow = fistGoal;
+      const bodyInfluences = bodyMesh.morphTargetInfluences;
+      if (bodyInfluences) bodyInfluences[0] = fistNow;
       face.jaw.rotation.x = pose.jaw;
       face.eyeL.rotation.set(pose.eyePitch, pose.eyeYaw, 0);
       face.eyeR.rotation.set(pose.eyePitch, pose.eyeYaw, 0);
