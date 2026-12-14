@@ -54,8 +54,10 @@ export interface Hands {
   readonly visible: boolean;
   /** Wechselt die Haltung; instant = ohne Übergang (für Bilder). */
   setState(state: HandState, instant?: boolean): void;
-  /** Rechte Faust nach vorn (nur mit erhobenen Fäusten). */
-  punch(): void;
+  /** Rechte Faust nach vorn (nur mit erhobenen Fäusten); false, wenn gerade kein Schlag möglich ist. */
+  punch(): boolean;
+  /** Die Faust ist auf ein Ziel getroffen: Sie stoppt kurz am Ziel und federt zurück (stärker bei strength 1). */
+  impact(strength?: number): void;
   setMood(mood: MoodId, rain: boolean): void;
   /** Übersetzt Shader und lädt Bilder schon jetzt, damit das erste Heben des Handys nicht ruckelt. */
   warm(renderer: WebGLRenderer): void;
@@ -279,6 +281,9 @@ export function createHands(look: Look, key: string): Hands {
   let state: HandState = 'none';
   let time = 0;
   let punchLeft = 0;
+  /** Rückprall nach einem Treffer: Sekunden übrig und Stärke. */
+  let impactLeft = 0;
+  let impactPower = 0;
   let bobPhase = 0;
   const sway = new Vector3();
   const scratch = new Vector3();
@@ -312,6 +317,12 @@ export function createHands(look: Look, key: string): Hands {
       scratch.x -= 0.04 * bump;
       scratch.y += PUNCH.lift * bump;
       scratch.z -= PUNCH.reach * bump;
+      if (impactLeft > 0) {
+        // Die Faust stoppt am Ziel (der Weg nach vorn wird gekappt) und federt kurz zurück, die Hand zuckt.
+        const back = Math.sin(Math.PI * (1 - impactLeft / PUNCH.impact));
+        scratch.z += PUNCH.reach * bump * 0.45 * impactPower + 0.03 * back * impactPower;
+        scratch.x += 0.012 * Math.sin(time * 90) * back * impactPower;
+      }
     }
     solveArm(arm.shoulder, scratch, now.pole, ARM.upper, ARM.lower, solution);
     span(arm.upper, arm.shoulder, solution.elbow, 0.082);
@@ -390,7 +401,15 @@ export function createHands(look: Look, key: string): Hands {
       }
     },
     punch() {
-      if (state === 'fists' && punchLeft <= 0) punchLeft = PUNCH.seconds;
+      if (state !== 'fists' || punchLeft > 0) return false;
+      punchLeft = PUNCH.seconds;
+      impactLeft = 0;
+      return true;
+    },
+    impact(strength = 1) {
+      if (punchLeft <= 0) return;
+      impactLeft = PUNCH.impact;
+      impactPower = strength;
     },
     setMood(mood, rain) {
       // Das Handy zeigt die Uhrzeit der Tageszeit.
@@ -425,6 +444,7 @@ export function createHands(look: Look, key: string): Hands {
       const goal = targets();
       for (const arm of arms) settle(arm, arm.side === 1 ? goal.right : goal.left, k);
       if (punchLeft > 0) punchLeft = Math.max(0, punchLeft - dt);
+      if (impactLeft > 0) impactLeft = Math.max(0, impactLeft - dt);
 
       // Wippen beim Gehen, Atmen, und die Hände hängen dem Blick leicht hinterher.
       bobPhase += dt * motion.speed * 2.3;

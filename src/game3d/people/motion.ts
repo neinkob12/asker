@@ -11,6 +11,7 @@
 // Alles in Pixeln des Bogens (1/64 m) und in Bogenmaß; geschrieben werden nur Drehungen und die Position der Hüfte.
 
 import { keyedRandom } from '../../core';
+import { isReaction, REACTION_SECONDS, reactionPose } from './reactions';
 import { ankleHeight, FOOT, LEG, type Rig } from './rig';
 import { FIGURE_DENSITY } from './sheet';
 import type { GestureKind } from './types';
@@ -225,6 +226,8 @@ type Pose = Partial<Record<PoseBone, Euler>>;
 
 /** Zielhaltung der Arme (und des Kopfes) für eine Geste, `t` = Sekunden seit dem Beginn. */
 export function gesturePose(kind: GestureKind, t: number): Pose {
+  // Reaktionen auf Schläge (hit, guard) rechnet reactions.ts.
+  if (isReaction(kind)) return reactionPose(kind, t);
   switch (kind) {
     case 'wave':
       // Rechter Arm nach vorn, Unterarm senkrecht, die Hand wedelt zur Seite.
@@ -269,7 +272,7 @@ export function gesturePose(kind: GestureKind, t: number): Pose {
 }
 
 /** Wie lange eine Geste standardmäßig dauert, wenn nichts anderes gesagt wird. */
-const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give: 3, talk: 6 };
+const GESTURE_SECONDS: Record<GestureKind, number> = { wave: 3.2, phone: 6, give: 3, talk: 6, ...REACTION_SECONDS };
 
 // ---------------------------------------------------------------------------------------------------- Bewegung
 

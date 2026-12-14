@@ -16,11 +16,14 @@ import './lab.css';
 import { lookFor } from '../../core';
 import { createHands } from '../ego/hands';
 import { createHud } from '../ego/hud';
+import { MELEE } from '../ego/melee';
 import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
+import { DynamicColliders } from '../engine/colliders';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
 import { createLife } from '../life';
+import type { PunchResult } from '../life/fights';
 import { MOOD_LABELS, MOODS, type Mood } from '../people/paintFace';
 import { GESTURE_LABELS, type GestureKind } from '../people/types';
 import type { TextureQuality } from '../textures/atlas';
@@ -53,6 +56,9 @@ const GESTURE_PARAM: Partial<Record<string, GestureKind>> = {
 const HANDS_PARAM: Partial<Record<string, HandState>> = { handy: 'phone', uebergabe: 'give', faeuste: 'fists' };
 /** Tasten für die Ego-Hände: noch einmal drücken legt sie wieder weg. */
 const HAND_KEYS: Partial<Record<string, HandState>> = { Tab: 'phone', KeyG: 'give', KeyF: 'fists' };
+
+/** Grundwert der Aufmerksamkeit in der Anzeige (erfunden im Labor). */
+const HEAT_BASE = 0.35;
 
 function start(): void {
   const container = document.getElementById('lab');
@@ -87,7 +93,7 @@ function start(): void {
     district: 'Südstadt',
     clean: 320,
     dirty: 1250,
-    heat: 0.35,
+    heat: HEAT_BASE,
     appointment: { who: 'Hein', where: 'Büdchen am Tor', at: LAB_TIMES.night.next, meters: 40 },
     prompt: params.get('hinweis') === '1' ? { key: 'E', text: 'Ansprechen', target: 'Murat' } : null,
   });
@@ -100,10 +106,12 @@ function start(): void {
   const handsLayer = stage.addOverlay(hands.scene, hands.camera);
   hands.warm(stage.renderer);
   const kiez = buildKiez(stage.scene, stage.renderer, KIEZ_CHLODWIGPLATZ, { quality: state.quality, shops: LAB_SHOPS });
+  // Bewegliche Hindernisse (Autos, Leute, Bahn): das Leben trägt sie ein, der Spieler läuft nicht hindurch.
+  const colliders = new DynamicColliders();
   const player = createPlayer(
     stage.camera,
     stage.renderer.domElement,
-    { collision: kiez.collision, groundAt: kiez.groundAt, half: kiez.data.half },
+    { collision: kiez.collision, dynamic: colliders, groundAt: kiez.groundAt, half: kiez.data.half },
     (locked) => {
       panel.setHint(locked ? 'WASD laufen · Umschalt rennen · Esc gibt die Maus frei' : HINT);
     },
@@ -323,13 +331,20 @@ function start(): void {
     params.get('leben') === '0'
       ? null
       : createLife(stage.scene, kiez, {
+          colliders,
           keepClear: Array.from({ length: 7 }, (_, i) => ({ x: FIGURE_ROW.x, y: figureY(i), r: 1.1 })),
         });
   const ids = galleryIds(window.location.search);
   const moment = params.get('zeitpunkt');
   const showLabels = () =>
     people.setLabels((state.view === 'figuren' || state.view === 'vielfalt') && params.get('namen') !== '0');
-  const lab = { frames: 0, peopleReady: false, lifeReady: life === null };
+  const lab = {
+    frames: 0,
+    peopleReady: false,
+    lifeReady: life === null,
+    /** Ergebnis des letzten Schlags (zum Prüfen). */
+    lastPunch: null as PunchResult | null,
+  };
   people.ready.then(() => {
     lab.peopleReady = true;
     showLabels();
@@ -375,9 +390,29 @@ function start(): void {
     setHands(state.hands === wanted ? 'none' : wanted);
   });
   // Mit erhobenen Fäusten schlägt ein Klick zu (die Maus ist dann schon im Spiel gefangen).
+  // Der Treffer zählt, wenn die Faust vorn ist (MELEE.impactAt): Wer dann im Kegel vor dem Spieler steht, wird getroffen.
+  let swing = -1;
   stage.renderer.domElement.addEventListener('pointerdown', (event) => {
-    if (event.button === 0 && document.pointerLockElement === stage.renderer.domElement) hands.punch();
+    if (event.button !== 0 || document.pointerLockElement !== stage.renderer.domElement) return;
+    throwPunch();
   });
+  const throwPunch = () => {
+    if (hands.punch()) swing = MELEE.impactAt;
+  };
+  const resolveSwing = (dt: number) => {
+    if (swing < 0) return;
+    swing -= dt;
+    if (swing >= 0) return;
+    swing = -1;
+    const result = life?.punch({ x: player.x, y: player.y, yaw: player.yaw });
+    lab.lastPunch = result ?? null;
+    if (!result?.hit) return;
+    hands.impact(result.down ? 1 : 0.8);
+    // Kamera-Ruck nach oben und leicht zur Seite, die Aufmerksamkeit steigt (nicht über 1).
+    player.kick(0.035);
+    heat = Math.min(1, heat + 0.07);
+    hud.set({ heat });
+  };
 
   // Wetter: Im Modus „Mal so, mal so“ regnet es nur manchmal, nach einem festen Plan (world/weather.ts).
   const weather = weatherPlan('labor');
@@ -387,19 +422,13 @@ function start(): void {
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyE' && !event.repeat) kiez.interiors.interact();
   });
+  let heat = HEAT_BASE;
   let lastYaw = player.yaw;
   let lastPitch = player.pitch;
-  stage.onFrame((dt) => {
-    lab.frames++;
-    if (state.rainMode === 'auto') {
-      clock += dt;
-      const raining = isRaining(weather, clock);
-      if (raining !== state.rain) {
-        state.rain = raining;
-        applyMood();
-      }
-    }
+  /** Ein Schritt von Spieler, Händen, Kiez und Leben (ohne Zeichnen); auch von Hand aufrufbar, für Proben. */
+  const simulate = (dt: number) => {
     player.update(dt);
+    resolveSwing(dt);
     // Die Hände hängen dem Blick leicht hinterher: Drehgeschwindigkeit aus der Kamera.
     hands.update(dt, {
       speed: player.speed,
@@ -418,17 +447,32 @@ function start(): void {
       hud.set({ prompt: shopPrompt });
     }
     people.update(dt, stage.camera);
-    if (life) {
-      life.update(dt, stage.camera);
-      // &zeitpunkt=: sobald alle Figuren stehen, vorspulen und anhalten (fester Zustand für Bilder).
-      if (!lab.lifeReady && life.ready) {
-        if (moment !== null) life.advance(Number(moment) || 0, stage.camera);
-        lab.lifeReady = true;
+    life?.update(dt, stage.camera);
+  };
+  stage.onFrame((dt) => {
+    lab.frames++;
+    if (state.rainMode === 'auto') {
+      clock += dt;
+      const raining = isRaining(weather, clock);
+      if (raining !== state.rain) {
+        state.rain = raining;
+        applyMood();
       }
+    }
+    simulate(dt);
+    // &zeitpunkt=: sobald alle Figuren stehen, vorspulen und anhalten (fester Zustand für Bilder).
+    if (life && !lab.lifeReady && life.ready) {
+      if (moment !== null) life.advance(Number(moment) || 0, stage.camera);
+      lab.lifeReady = true;
     }
     sinceStats += dt;
     if (sinceStats > 0.5) {
       sinceStats = 0;
+      // Die Aufmerksamkeit klingt langsam ab, bis zum Grundwert.
+      if (heat > HEAT_BASE) {
+        heat = Math.max(HEAT_BASE, heat - 0.012);
+        hud.set({ heat });
+      }
       const s = stage.stats;
       panel.setStats(
         `${s.fps.toFixed(0).padStart(3)} Bilder/s\n${String(s.calls).padStart(3)} Draw Calls\n${(s.triangles / 1000).toFixed(0).padStart(3)} Tsd. Dreiecke\n` +
@@ -448,6 +492,9 @@ function start(): void {
       player,
       hands,
       life,
+      colliders,
+      punch: throwPunch,
+      simulate,
       state,
       set(next: Partial<typeof state>) {
         Object.assign(state, next);

@@ -19,6 +19,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
+import type { DynamicColliders } from '../engine/colliders';
 import type { SegmentGrid } from '../world/geo';
 import type { KiezData } from '../world/types';
 import {
@@ -81,6 +82,8 @@ export function createTramView(
     stop: { x: number; y: number };
     groundAt(x: number, y: number): number;
     collision: SegmentGrid;
+    /** Hier trägt jeder sichtbare Wagen sein Rechteck ein (der Spieler läuft nicht durch die Bahn). */
+    colliders?: DynamicColliders;
   },
 ): TramView {
   const rails = data.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line));
@@ -338,6 +341,12 @@ export function createTramView(
           const g = options.groundAt(cx, cy);
           // Nur Teile ganz auf der Strecke (am Ende gestaucht sähe man sie sonst als Stummel).
           const visible = backS >= 0 && frontS <= train.line.length;
+          if (visible && options.colliders)
+            options.colliders.addBox(cx, cy, yaw, TRAM_SECTION / 2, 1.3, {
+              id: -1000 - i,
+              vx: a.dx * state.speed,
+              vy: a.dy * state.speed,
+            });
           const close = Math.hypot(cx - camera.position.x, -cy - camera.position.z) < NEAR_DISTANCE + TRAM_SECTION / 2;
           const rotation = new Quaternion().setFromAxisAngle(UP, yaw);
           matrix.compose(position.set(cx, g, -cy), rotation, UNIT);

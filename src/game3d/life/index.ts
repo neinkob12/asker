@@ -4,11 +4,13 @@
 // hier wird sie verbunden und ins Bild gebracht.
 
 import { Group, type Object3D, type Scene } from 'three';
+import type { DynamicColliders } from '../engine/colliders';
 import type { MoodId } from '../world/atmosphere';
 import { SegmentGrid } from '../world/geo';
 import type { Kiez } from '../world/kiez';
 import { createCast, FigureClock } from './cast';
 import { type CrowdMix, createCrowd } from './crowd';
+import { BODY_RADIUS, createFights, type PunchResult } from './fights';
 import { createFlocks } from './flock';
 import { segmentsCross } from './geom';
 import { GlowPoints } from './glow';
@@ -17,7 +19,7 @@ import { buildWalkGraph, type WalkEnv } from './paths';
 import { createPigeonsView } from './pigeonsView';
 import { CHLODWIGPLATZ_LIFE, type LifePlaces } from './places';
 import { createScenes, type ScenePlace } from './scenes';
-import { createTraffic, type TrafficMix } from './traffic';
+import { createTraffic, type TrafficMix, VEHICLE_SPECS } from './traffic';
 import { createTrafficView } from './trafficView';
 import { createTramView } from './tramView';
 import { createWalkersView } from './walkersView';
@@ -29,6 +31,11 @@ export interface LifeOptions {
   places?: LifePlaces;
   /** Stellen, die frei bleiben (z. B. die Figurenreihe des Labors). */
   keepClear?: readonly { x: number; y: number; r: number }[];
+  /**
+   * Hier trägt das Leben jedes Bild seine festen Körper ein (Autos, Räder, Bahn, Passanten, Hunde), damit der Spieler
+   * nicht hindurchläuft (engine/colliders.ts, PlayerWorld.dynamic).
+   */
+  colliders?: DynamicColliders;
 }
 
 export interface LifeStats {
@@ -57,6 +64,10 @@ export interface Life {
   advance(seconds: number, camera: Object3D): void;
   /** Angehalten (nach advance) oder wieder laufen lassen. */
   setFrozen(frozen: boolean): void;
+  /** Ein Schlag des Spielers von (x, y) mit Blick yaw: trifft, wer davor steht (life/fights.ts). */
+  punch(player: { x: number; y: number; yaw: number }): PunchResult;
+  /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind. */
+  readonly reacting: number;
   dispose(): void;
 }
 
@@ -153,6 +164,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     stop: { x: places.stop[0], y: places.stop[1] },
     groundAt: kiez.groundAt,
     collision: kiez.collision,
+    colliders: options.colliders,
   });
   const walkersView = createWalkersView(group, cast, clock, kiez.groundAt);
   const trafficView = createTrafficView(group, lanes, cast, clock);
@@ -208,6 +220,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     scenePlaces.push({ kind: plan.kind, key: plan.key, ...anchor, when: plan.when, size: plan.size });
   }
   const scenes = createScenes(group, scenePlaces, clock, kiez.groundAt);
+  const fights = createFights({ crowd, walkersView, scenes });
 
   // ------------------------------------------------------------------------------------------------ Ablauf
   let mood: MoodId = 'night';
@@ -247,6 +260,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       traffic.fill({ player, movers: [], mix: trafficMix(), time });
       filled = true;
     }
+    fights.update(dt);
     crowd.step(dt, { player, mix, obstacles: scenes.obstacles() });
     const movers = crowd.walkers.map((w) => ({ x: w.x, y: w.y, onRoad: w.onRoad }));
     movers.push({ x: player.x, y: player.y, onRoad: !onBlock(player.x, player.y) });
@@ -257,6 +271,38 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       threats.push({ x: w.x, y: w.y, r: w.kind === 'jogger' ? 4 : w.kind === 'dog' ? 3 : 1.3 });
     for (const dog of walkersView.dogs()) threats.push({ x: dog.x, y: dog.y, r: 3.2 });
     flocks.step(dt, threats);
+    publishColliders();
+  };
+
+  /** Trägt alles Bewegliche, durch das der Spieler nicht laufen darf, in die Kollision ein (neu in jedem Schritt). */
+  const publishColliders = () => {
+    const target = options.colliders;
+    if (!target) return;
+    target.clear();
+    // Fahrzeuge (Autos, Lieferwagen, Taxis, Räder, Roller): gedrehte Rechtecke in Fahrtrichtung.
+    for (const v of traffic.vehicles) {
+      const spec = VEHICLE_SPECS[v.kind];
+      target.addBox(v.x, v.y, Math.atan2(v.dy, v.dx), spec.length / 2, spec.width / 2, {
+        id: -v.id,
+        vx: v.dx * v.speed,
+        vy: v.dy * v.speed,
+      });
+    }
+    // Passanten: ein Kreis je Körper; Pärchen zwei, Kinderwagen und Hund dazu.
+    for (const w of crowd.walkers) {
+      const vx = w.dx * w.speed;
+      const vy = w.dy * w.speed;
+      if (w.kind === 'couple') {
+        target.addCircle(w.x + w.dy * 0.34, w.y - w.dx * 0.34, BODY_RADIUS, { id: w.id, vx, vy });
+        target.addCircle(w.x - w.dy * 0.34, w.y + w.dx * 0.34, BODY_RADIUS, { id: w.id, vx, vy });
+      } else {
+        target.addCircle(w.x, w.y, BODY_RADIUS, { id: w.id, vx, vy });
+      }
+      if (w.kind === 'stroller') target.addCircle(w.x + w.dx * 0.95, w.y + w.dy * 0.95, 0.4, { id: w.id, vx, vy });
+    }
+    for (const dog of walkersView.dogs()) target.addCircle(dog.x, dog.y, 0.25);
+    // Stehende Leute in Szenen (Schlange, Raucher, Musiker mit Koffer).
+    for (const o of scenes.obstacles()) target.addCircle(o.x, o.y, Math.min(o.r, 0.4));
   };
 
   const render = (dt: number, camera: Object3D) => {
@@ -266,6 +312,8 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     trafficView.update(dt, traffic.vehicles, time, camera);
     tram.update(dt, time, player, camera);
     scenes.update(dt, camera, glows, tram);
+    // Schläge: Rückstoß, Sturz und Blick der Getroffenen liegen zuletzt über allem anderen.
+    fights.apply(camera);
     pigeonsView.update(flocks, kiez.groundAt, mood !== 'night');
     glows.end();
     // Passanten mit Figur (ohne die auf Rad und Roller) und Leute in Szenen.
@@ -338,7 +386,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     setFrozen(value) {
       frozen = value;
     },
+    punch(from) {
+      return fights.punch(from);
+    },
+    get reacting() {
+      return fights.active;
+    },
     dispose() {
+      fights.dispose();
+      options.colliders?.clear();
       walkersView.dispose();
       trafficView.dispose();
       tram.dispose();

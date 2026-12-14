@@ -4,7 +4,7 @@
 // leben nur in einem Umkreis um den Spieler. Reine Logik ohne three.js, Zufall fest aus einem Schlüssel.
 
 import { keyedRandom } from '../../core';
-import { type LinePoint, Polyline } from './geom';
+import { type LinePoint, Polyline, reverseLine } from './geom';
 import { findWalkPath, smoothWalkPath, type WalkEnv, type WalkGraph } from './paths';
 
 export const WALKER_KINDS = ['stroll', 'shopper', 'dog', 'jogger', 'stroller', 'phone', 'couple', 'elder'] as const;
@@ -59,6 +59,27 @@ export interface Walker {
   goal: number;
   /** Auf der Fahrbahn (Überweg)? */
   onRoad: boolean;
+  /** Faktor auf das Gehtempo (1 = normal; auf der Flucht höher, siehe `startFlee`). */
+  tempo: number;
+  /** Rennt weg: bleibt nicht stehen und verschwindet am Ende des Weges. */
+  fleeing: boolean;
+  /** Steht fest (getroffen, am Boden): weicht auch dem Spieler nicht seitlich aus. */
+  rooted: boolean;
+}
+
+/**
+ * Der Passant rennt von (fromX, fromY) weg (nach einem Schlag, einem Streit in der Nähe): Kommt die Gefahr von
+ * vorn, kehrt er auf seinem Weg um; am Ende des Weges verschwindet er.
+ */
+export function startFlee(w: Walker, fromX: number, fromY: number, tempo: number): void {
+  w.fleeing = true;
+  w.tempo = tempo;
+  w.pause = 0;
+  const ahead = (fromX - w.x) * w.dx + (fromY - w.y) * w.dy;
+  if (ahead > 0) {
+    w.path = new Polyline(reverseLine(w.path.points));
+    w.s = Math.max(0, w.path.length - w.s);
+  }
 }
 
 export interface CrowdInput {
@@ -165,6 +186,9 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
         untilPause: between(spec.pauseEvery) * (0.3 + rng() * 0.7),
         goal: way.goal,
         onRoad: false,
+        tempo: 1,
+        fleeing: false,
+        rooted: false,
       };
       walkers.push(walker);
       return true;
@@ -207,7 +231,7 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
           w.speed = Math.max(0, w.speed - dt * 3);
         } else {
           w.untilPause -= dt;
-          if (w.untilPause <= 0 && !w.onRoad) {
+          if (w.untilPause <= 0 && !w.onRoad && !w.fleeing) {
             w.pause = between(spec.pauseFor);
             w.untilPause = between(spec.pauseEvery);
           }
@@ -242,9 +266,9 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
         }
         for (const o of input.obstacles) consider(o.x, o.y, o.r * 2, false, false);
         consider(input.player.x, input.player.y, 0.6, false, true);
-        lateralGoal = Math.max(-1.4, Math.min(1.9, lateralGoal));
-        const want = w.pause > 0 ? 0 : spec.speed * slow;
-        w.speed += Math.max(-dt * 4, Math.min(dt * 2, want - w.speed));
+        lateralGoal = w.rooted ? w.lateral : Math.max(-1.4, Math.min(1.9, lateralGoal));
+        const want = w.pause > 0 || w.rooted ? 0 : spec.speed * slow * w.tempo;
+        w.speed += Math.max(-dt * 4, Math.min(dt * (w.fleeing ? 5 : 2), want - w.speed));
         w.s += w.speed * dt;
         // Seitlich nur, wo man stehen kann (nicht in die Hauswand, nicht auf die Fahrbahn).
         const onRoad = options.onRoad(point.x, point.y);
@@ -256,7 +280,8 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
         }
         w.lateral += Math.max(-dt * 0.9, Math.min(dt * 0.9, target - w.lateral));
         if (w.s >= w.path.length) {
-          const next = route(w.goal);
+          // Wer weggerannt ist, ist weg.
+          const next = w.fleeing ? null : route(w.goal);
           if (!next) {
             walkers.splice(i, 1);
             continue;
