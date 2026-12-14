@@ -4,9 +4,15 @@
 
 import type { PerspectiveCamera } from 'three';
 import { type SegmentGrid, segmentDistance } from '../world/geo';
+import { type DynamicColliders, pushOut } from './colliders';
 
 export interface PlayerWorld {
   collision: SegmentGrid;
+  /**
+   * Bewegliche Hindernisse (Autos, Leute, Bahn), die das Leben auf der Straße jedes Bild neu einträgt
+   * (engine/colliders.ts). Sie schieben den Spieler auch weg, wenn er still steht.
+   */
+  dynamic?: DynamicColliders;
   groundAt(x: number, y: number): number;
   /** Halbe Kantenlänge des begehbaren Quadrats. */
   half: number;
@@ -22,14 +28,20 @@ export interface Player {
   readonly locked: boolean;
   /** Aktuelles Lauftempo in m/s (weich gemittelt). */
   readonly speed: number;
+  /** Radius des Körpers für die Kollision (Meter). */
+  readonly radius: number;
   /** Stellt Ort und Blick: Auge auf (x, y, eye), Blick zum Ziel. free = Kamera schwebt (Überblick), keine Schwerkraft. */
   lookFrom(eye: readonly [number, number, number], target: readonly [number, number, number], free?: boolean): void;
+  /** Kurzer Ruck der Kamera (Treffer, Rempler): Bogenmaß nach oben und zur Seite, klingt in etwa einer Drittelsekunde ab. */
+  kick(pitch: number, yaw?: number): void;
   update(dt: number): void;
   dispose(): void;
 }
 
 const EYE = 1.68;
-const RADIUS = 0.38;
+/** Radius des Spielerkörpers (Meter); auch für Kollision mit Leuten und Autos. */
+export const PLAYER_RADIUS = 0.38;
+const RADIUS = PLAYER_RADIUS;
 const WALK = 2.5;
 const RUN = 5.6;
 /** Längster Schritt zwischen zwei Kollisionsprüfungen (kleiner als der Radius, sonst läuft man bei Ruckeln durch Wände). */
@@ -49,6 +61,8 @@ export function createPlayer(
   let ground = 0;
   let bob = 0;
   let speed = 0;
+  let kickPitch = 0;
+  let kickYaw = 0;
 
   const turn = (dx: number, dy: number) => {
     player.yaw -= dx * 0.0022;
@@ -94,6 +108,16 @@ export function createPlayer(
   const resolve = () => {
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
+      // Erst das Bewegliche (Autos, Leute, Bahn), dann die festen Strecken: Wer von einem Auto an die Wand geschoben
+      // wird, bleibt trotzdem draußen. Der Körper gleitet an den Flächen entlang, weil nur der Teil quer dazu wegfällt.
+      if (world.dynamic) {
+        const out = pushOut(player.x, player.y, RADIUS, world.dynamic);
+        if (out.moved) {
+          player.x = out.x;
+          player.y = out.y;
+          moved = true;
+        }
+      }
       world.collision.near(player.x, player.y, RADIUS + 0.1, (segment) => {
         const hit = segmentDistance(player.x, player.y, segment.ax, segment.ay, segment.bx, segment.by);
         if (hit.d >= RADIUS) return;
@@ -130,6 +154,7 @@ export function createPlayer(
     get speed() {
       return speed;
     },
+    radius: RADIUS,
     lookFrom(eye, target, floating = false) {
       player.x = eye[0];
       player.y = eye[1];
@@ -143,6 +168,10 @@ export function createPlayer(
       player.yaw = Math.atan2(-dx, -dz);
       player.pitch = Math.atan2(dh, Math.hypot(dx, dz));
       bob = 0;
+    },
+    kick(pitch, yaw = 0) {
+      kickPitch += pitch;
+      kickYaw += yaw;
     },
     update(dt) {
       const forward =
@@ -170,12 +199,17 @@ export function createPlayer(
         player.y = Math.max(-limit, Math.min(limit, player.y));
         bob += speed * dt * 2.1;
       }
+      // Auch im Stand: Ein fahrendes Auto oder ein Passant schiebt den Spieler weg.
+      if (!free && world.dynamic && !(speed > 0.01)) resolve();
       if (!free) {
         ground += (world.groundAt(player.x, player.y) - ground) * Math.min(1, dt * 14);
         height = ground + EYE + Math.sin(bob * Math.PI) * 0.028 * Math.min(1, speed / WALK);
       }
       camera.position.set(player.x, height, -player.y);
-      camera.rotation.set(player.pitch, player.yaw, 0);
+      const decay = Math.exp(-dt * 11);
+      kickPitch *= decay;
+      kickYaw *= decay;
+      camera.rotation.set(player.pitch + kickPitch, player.yaw + kickYaw, 0);
     },
     dispose() {
       dom.removeEventListener('mousedown', onMouseDown);

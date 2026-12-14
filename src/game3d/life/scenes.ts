@@ -92,6 +92,8 @@ export interface Scenes {
   obstacles(): { x: number; y: number; r: number }[];
   /** Wie viele Leute gerade in Szenen stehen. */
   readonly people: number;
+  /** Leute in aktiven Szenen mit Figur (zum Anfassen: Schlagen, Anrempeln). */
+  members(): { key: string; x: number; y: number; figure: Figure }[];
   dispose(): void;
 }
 
@@ -343,6 +345,17 @@ export function createScenes(
       for (const scene of scenes) {
         for (const member of scene.members) member.figure?.setNightLift(n);
       }
+    },
+    members() {
+      const out: { key: string; x: number; y: number; figure: Figure }[] = [];
+      for (const scene of scenes) {
+        if (!scene.active) continue;
+        scene.members.forEach((member, i) => {
+          if (member.away || !member.figure?.object.visible) return;
+          out.push({ key: `${scene.place.key}:${i}`, x: member.x, y: member.y, figure: member.figure });
+        });
+      }
+      return out;
     },
     obstacles() {
       const out: { x: number; y: number; r: number }[] = [];

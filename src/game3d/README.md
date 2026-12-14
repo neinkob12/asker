@@ -205,6 +205,47 @@ Figuren kommen nur über `createFigure` aus `people/` (Looks aus `personLook` mi
 aus dem Code (`models.ts`, Farbe je Ecke, gleiche Teile instanziert). Sparen: Figuren über 40 m rechnen nur jedes dritte
 Bild, über 90 m sind sie aus; Passanten leben im Umkreis von 95 m, Fahrzeuge von 170 m, neue kommen außer Sicht am Rand.
 
+## Kollision und Schlagen
+
+**Feste Hindernisse** (Hauswände, Laternen, Bäume, Straßenmöbel, parkende Autos, Bahnsteigkante) stehen als Strecken im
+`SegmentGrid` der Welt (`kiez.collision`); `world/placement.ts` legt sie mit `postCollider` (Kreuz) und `boxCollider`
+(gedrehtes Rechteck) an. **Bewegliches** (fahrende Autos, Räder, Roller, die Bahn, Passanten samt Pärchen, Kinderwagen
+und Hund, Leute in Szenen) trägt `life/index.ts` jedes Schritt neu in ein `DynamicColliders` ein (`engine/colliders.ts`).
+
+Die Schnittstelle, auch für alles, was später dazukommt (etwa ein Auto, das der Spieler selbst fährt):
+
+```ts
+const dynamic = new DynamicColliders();             // einmal anlegen
+createPlayer(camera, dom, { collision, dynamic, groundAt, half });   // der Spieler schiebt sich daran heraus
+createLife(scene, kiez, { colliders: dynamic });    // das Leben füllt es
+dynamic.clear();                                    // jedes Bild: Bewegliches neu eintragen
+dynamic.addCircle(x, y, r, { id, vx, vy });
+dynamic.addBox(x, y, heading, halfLength, halfWidth, { id, vx, vy });   // heading wie bei boxCollider
+pushOut(x, y, radius, dynamic, skipId?)             // Ort, an dem ein Kreis frei steht (Autos als Kreis: skipId = eigener Körper)
+pushFromBox / pushFromCircle                        // die Einzelrechnungen (Kreis gegen gedrehtes Rechteck bzw. Kreis)
+```
+
+Der Spieler ist ein Kreis (`PLAYER_RADIUS` 0,38 m) und wird aus jedem Körper entlang der kürzesten Strecke geschoben:
+Er gleitet an Flächen entlang, an Ecken rutscht er herum, ein fahrendes Auto schiebt ihn weg (auch im Stand). Erst das
+Bewegliche, dann die festen Strecken, damit niemand durch eine Wand gedrückt wird. Positionen in Daten-Koordinaten
+(x Osten, y Norden), `heading` = Richtung der Längsachse (0 = Osten, gegen den Uhrzeigersinn). Fahrzeuge bremsen schon
+für Spieler auf der Fahrbahn (`life/traffic.ts`, `movers`), die Bahn hält vor ihm, Passanten weichen aus (`life/crowd.ts`).
+
+**Schlagen:** Mit F hat man die Fäuste, ein Klick schlägt zu (im Labor: Maus gefangen, `kiezLab.punch()` zum Probieren,
+`kiezLab.simulate(dt)` rechnet Schritte ohne Zeichnen). Der Treffer zählt, wenn die Faust vorn ist (`MELEE.impactAt`):
+`ego/melee.ts` (`pickTarget`) wählt, wen man vor sich hat (1,15 m bis zur Körperkante, Kegel von 50° plus Körperbreite;
+bei mehreren der näher an der Blickrichtung), `life/fights.ts` setzt die Wirkung auf die Figur, `people/reactions.ts`
+rechnet den Ablauf (rein, getestet): Rückstoß, Zusammenzucken (Geste `hit`), Taumeln, Deckung (Geste `guard`), nach zwei
+oder drei Treffern Sturz um die Hüfte, einige Sekunden liegen, aufstehen, weglaufen. **Wer flieht und wer sich stellt,
+steht fest im Schlüssel der Figur** (`temperOf`: Feiglinge rennen nach dem ersten Treffer weg, die anderen werden wütend
+und heben die Arme). Das Gesicht zeigt Angst oder Wut (`Figure.setMood`), die Figur dreht sich zum Spieler. Umstehende
+im Umkreis von 9 m schauen hin und bleiben stehen oder rennen weg (`alarm`); Leute in Szenen rennen nie, sie stehen
+fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke der Straße werden ignoriert
+(`take` in `life/fights.ts`). Wer weggerannt ist, verschwindet am Ende seines Wegs (`startFlee` in `life/crowd.ts`).
+Treffer-Gefühl: Kamera-Ruck (`Player.kick`), Faust stoppt am Ziel und federt zurück (`Hands.impact`), die Aufmerksamkeit
+in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Spieler, noch keine Folgen im Spiel
+(Polizei, Ruf): Das Labor zeigt nur das Gefühl.
+
 ## Häuser aus Blender
 
 Die Fassaden bleiben aus Kacheln des Atlas gelegt, dazu kommt eine **Bauteil-Bibliothek aus Blender**:

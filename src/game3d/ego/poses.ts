@@ -125,4 +125,4 @@ export const POSES: Record<HandState, StatePose> = {
 };
 
 /** Wie weit die rechte Faust beim Schlag nach vorn fährt (Meter) und wie lange das dauert (Sekunden). */
-export const PUNCH = { reach: 0.17, lift: 0.03, seconds: 0.28 };
+export const PUNCH = { reach: 0.17, lift: 0.03, seconds: 0.28, impact: 0.16 };

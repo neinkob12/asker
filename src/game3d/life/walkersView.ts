@@ -64,6 +64,8 @@ export interface WalkersView {
   setMood(night: number, rain: boolean): void;
   /** Wo Hunde gerade sind (Tauben fliegen auf, wenn einer kommt). */
   dogs(): { x: number; y: number }[];
+  /** Die Figuren eines Passanten (Pärchen: zwei); leer, solange er keine hat. */
+  figuresOf(id: number): readonly Figure[];
   dispose(): void;
 }
 
@@ -188,6 +190,7 @@ export function createWalkersView(
       rain = r;
     },
     dogs: () => dogPositions,
+    figuresOf: (id) => dressed.get(id)?.figures ?? [],
     update(dt, walkers, camera, glows) {
       const alive = new Set<number>();
       let dogs = 0;

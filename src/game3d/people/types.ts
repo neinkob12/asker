@@ -5,7 +5,7 @@ import type { Object3D, Vector3 } from 'three';
 import type { Mood } from './paintFace';
 
 /** Kleine Gesten, die ein Gegenüber im Gespräch oder bei einem Abcheck zeigt. */
-export const GESTURES = ['wave', 'phone', 'give', 'talk'] as const;
+export const GESTURES = ['wave', 'phone', 'give', 'talk', 'hit', 'guard'] as const;
 export type GestureKind = (typeof GESTURES)[number];
 
 export const GESTURE_LABELS: Record<GestureKind, string> = {
@@ -13,6 +13,8 @@ export const GESTURE_LABELS: Record<GestureKind, string> = {
   phone: 'Handy',
   give: 'Übergabe',
   talk: 'Reden',
+  hit: 'Getroffen',
+  guard: 'Deckung',
 };
 
 export interface Figure {
