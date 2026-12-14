@@ -88,9 +88,38 @@ in der Szene ist X = x, Y nach oben, Z = −y.
    `world/landmark.ts` (Severinstorburg von Hand). Was wo steht, würfeln Schlüssel; `placement.ts` hält fest, wo schon
    etwas steht, und baut jedes Möbel einmal als Vorlage, die dann nur kopiert und je Material und Kachel verschmolzen wird.
 5. **Stimmung.** `world/atmosphere.ts`: Nacht, Dämmerung, Tag mit weichem Himmel und Lichtglocke, Sternen, Mond, Nebel,
-   Hemisphärenlicht, Mond oder Sonne mit weichen Schatten, zwölf echte Lichter, die alle 0,2 Sekunden den nächsten
+   Hemisphärenlicht, Mond oder Sonne mit weichen Schatten, zwölf echte Lichter (weich ein- und ausgeblendet, siehe „Ruhiges Licht“), die den nächsten
    Quellen zugeteilt werden, Regen und nasser Boden mit Pfützen und Spiegelung. Nachbearbeitung (`engine/stage.ts`):
    Bloom, Tonemapping, Farbkorrektur mit leichter Teiltönung (Schatten kühl, Lichter Bernstein), Vignette und feinem Korn.
+
+## Ruhiges Licht
+
+Rückmeldung des Spielers: Das Licht flackert, die Blendsterne auf Lampen, Scheinwerfern und Autolack sind zu stark. Alle
+Stellschrauben stehen an einem Ort: `engine/lightStyle.ts` (`LIGHT_STYLE`).
+
+Ursachen (gemessen mit `scripts/game3d-flicker.mjs`, Nacht, `leben=0`, kleine Kamerabewegung, Kennzahl „Spitze“ = 99,9 %-Quantil
+der zweiten Differenz der Kachelhelligkeit, vorher → nachher):
+
+- **Z-Fighting am Wartehäuschen** (Glasscheibe und deckungsgleicher „Sichtstreifen“ im Blender-Modell): größte Einzelquelle,
+  Ring 80,6 → 7,9. Behoben mit `polygonOffset` am Glas (`world/materials.ts`).
+- **Bloom mit hartem Schwellwert** auf HDR-Funken: eigener Vorfilter (`BLOOM_PREFILTER` in `engine/stage.ts`: vier Taps mit
+  Karis-Gewicht, Kappung je Tap, weiches Knie), dazu `hdrMax` im Fragment-Shader. Danach bringt Bloom kein Flimmern mehr.
+- **Echte Punktlichter** (Glanz auf Pflaster, Asphalt): `world/lightPicker.ts` blendet Lichter weich über `fadeSeconds` und
+  wechselt eine Quelle erst, wenn sie ausgeblendet ist; Schattenkamera rastet in Texelschritten ein.
+- **Fensterfernseher**: harter Schnitt mit 2,3 Hz → langsames Wogen und alle 5 s ein Szenenwechsel mit Überblendung.
+- **Bremslichter** (`life/trafficView.ts`): glätten statt jedes kleine Bremsen an- und auszuschalten (Wechsel pro Minute −74 %).
+- **Glanzlichter auf Lack, Glas und Chrom**: größere Rauheit (`smooth`, `vehicle.clearcoatRoughness`), schwächere
+  Scheinwerfer (`vehicle.headNight`, `beamOpacity`), kleinere Höfe (`halo`).
+
+Messung (Ring 80,6 → 7,9; Gasse 15,7 → 10,0; Platz 15,3 → 7,6; zeitabhängig Gasse 2,4 → 0,6): das Ziel „3-mal kleiner“
+ist beim Ring und beim Zeitflackern erreicht, bei Gasse und Platz nur etwa 1,6- bis 2,5-fach (Zickzack 1,9- bis 2,5-fach). Rest:
+Glitzern auf Kopfsteinpflaster, Baumkronen-Facetten, Fensterkanten. Nicht angefasst: Läden von innen (`world/interiors/layer.ts`),
+Bremslichter der Busse. Bildzeit unverändert (Software-Renderer, Platz 1745 → 1760 ms), Draw Calls und Dreiecke gleich.
+Die Messung läuft mit SwiftShader; auf einer echten GPU (MSAA, anisotrope Filter) kann es anders aussehen. Regen ist nicht
+in den Zahlen (Tropfen dominieren), sondern nur auf Bildern geprüft.
+
+Messen: `node scripts/game3d-flicker.mjs --szenen=gasse,platz --zeit=nacht --leben=0 --bewegung=gehen --laeufe=warm,normal,bloom:bloom,lichter:lichter`
+(Schalter bloom, env, lichter, schatten, korn, regen, glas, moebel; Ausgabe `ergebnis.json`, Heatmaps, Bilder).
 
 ## Figuren
 
