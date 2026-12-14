@@ -27,14 +27,14 @@ export interface WalkerSpec {
 }
 
 export const WALKER_SPECS: Readonly<Record<WalkerKind, WalkerSpec>> = {
-  stroll: { speed: 1.3, pauseEvery: [40, 90], pauseFor: [2, 5], width: 0.6 },
-  shopper: { speed: 1.2, pauseEvery: [25, 45], pauseFor: [3, 7], width: 0.8 },
-  dog: { speed: 1.15, pauseEvery: [12, 22], pauseFor: [2, 5], width: 0.9 },
-  jogger: { speed: 2.8, pauseEvery: [400, 600], pauseFor: [0, 0], width: 0.6 },
-  stroller: { speed: 1.1, pauseEvery: [50, 90], pauseFor: [3, 6], width: 0.9 },
-  phone: { speed: 1.05, pauseEvery: [14, 26], pauseFor: [4, 9], width: 0.6 },
-  couple: { speed: 1.15, pauseEvery: [35, 70], pauseFor: [3, 6], width: 1.3 },
-  elder: { speed: 0.9, pauseEvery: [30, 60], pauseFor: [3, 6], width: 0.7 },
+  stroll: { speed: 1.1, pauseEvery: [40, 90], pauseFor: [2, 5], width: 0.6 },
+  shopper: { speed: 1.0, pauseEvery: [25, 45], pauseFor: [3, 7], width: 0.8 },
+  dog: { speed: 0.95, pauseEvery: [12, 22], pauseFor: [2, 5], width: 0.9 },
+  jogger: { speed: 2.6, pauseEvery: [400, 600], pauseFor: [0, 0], width: 0.6 },
+  stroller: { speed: 0.9, pauseEvery: [50, 90], pauseFor: [3, 6], width: 0.9 },
+  phone: { speed: 0.85, pauseEvery: [14, 26], pauseFor: [4, 9], width: 0.6 },
+  couple: { speed: 0.95, pauseEvery: [35, 70], pauseFor: [3, 6], width: 1.3 },
+  elder: { speed: 0.75, pauseEvery: [30, 60], pauseFor: [3, 6], width: 0.7 },
 };
 
 /** Mischung der Arten (Gewichte) und gewünschte Zahl im Umkreis. */

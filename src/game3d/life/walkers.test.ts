@@ -49,11 +49,11 @@ describe('Passanten im Dauerlauf', () => {
     expect(sum((r) => r.removalsInView)).toBeLessThanOrEqual(1);
   });
 
-  it('Gehtempo natürlich: Median 1,2 bis 1,4 m/s, nur Jogger schnell', () => {
+  it('Gehtempo gemächlich: Median 0,85 bis 1,2 m/s, nur Jogger schnell', () => {
     for (const r of [...reports, rainy]) {
-      expect(r.pace.median).toBeGreaterThan(1.1);
-      expect(r.pace.median).toBeLessThan(1.4);
-      expect(r.pace.max).toBeLessThan(1.8);
+      expect(r.pace.median).toBeGreaterThan(0.85);
+      expect(r.pace.median).toBeLessThan(1.2);
+      expect(r.pace.max).toBeLessThan(1.6);
       expect(r.pace.jogger).toBeGreaterThan(2.4);
       expect(r.pace.jogger).toBeLessThan(3.3);
     }
