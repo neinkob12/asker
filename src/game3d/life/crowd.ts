@@ -105,6 +105,9 @@ export interface Walker {
  * Der Passant rennt von (fromX, fromY) weg (nach einem Schlag, einem Streit in der Nähe): Kommt die Gefahr von
  * vorn, kehrt er auf seinem Weg um; am Ende des Weges verschwindet er.
  */
+/** Wer wegrennt, verschwindet erst, wenn er so weit vom Spieler weg ist (Meter). */
+const FLEE_VANISH_DISTANCE = 20;
+
 export function startFlee(w: Walker, fromX: number, fromY: number, tempo: number): void {
   w.fleeing = true;
   w.tempo = tempo;
@@ -828,7 +831,9 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
         // Am Ende des Weges.
         if (w.s >= w.path.length - 0.5 - w.speed * 0.1) {
           const dPlayer = Math.hypot(w.x - px, w.y - py);
-          if (w.fleeing) {
+          // Wer weggerannt ist, ist weg, aber erst ein Stück vom Spieler entfernt (sonst verschwände ein Getroffener
+          // nach ein paar Metern vor den Augen); vorher rennt er auf einem neuen Weg weiter.
+          if (w.fleeing && dPlayer > FLEE_VANISH_DISTANCE) {
             walkers.splice(i, 1);
             continue;
           }

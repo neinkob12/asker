@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import type { PunchKind as AttackKind } from './clips';
 import {
   ATTACK_DAMAGE,
-  ATTACK_REACH,
   alarm,
   attackLands,
   chooseFall,
   DEATH_TRAUMA,
-  FIGHT_BACK,
+  FIGHT_SHARES,
   hitPose,
+  isAttacking,
   isDead,
   isDown,
   KILL_FORCE,
   newReaction,
+  POISE_REGEN,
   type ReactionState,
   stepReaction,
   strike,
@@ -165,52 +167,80 @@ describe('Ablauf', () => {
     expect(stepReaction(state, 0.05).dazed).toBe(true);
     run(state, TIMING.dazed + 0.1);
     // Nach der Benommenheit: Deckung, Ruhe oder Flucht, aber die Miene bleibt (nicht gleich ruhig).
-    expect(['guard', 'calm', 'flee']).toContain(state.phase);
+    expect(['fight', 'calm', 'flee']).toContain(state.phase);
     let moods = 0;
     for (let t = 0; t < 30 && !stepReaction(state, 0.1).done; t += 0.1) if (stepReaction(state, 0).mood) moods++;
     expect(moods).toBeGreaterThan(10);
     expect(run(state, 40).done).toBe(true);
   });
-  it('wer zurückschlägt: zugehen, ausholen (Vorwarnung), Schlag, Pause', () => {
-    let state: ReactionState | null = null;
-    for (let i = 0; i < 200 && !state; i++) {
-      const s = newReaction(`probe:${i}`, true);
-      if (s.temper !== 'tough') continue;
-      hit(s, 0.3);
-      run(s, 2, { playerDist: 1.0, attackers: 0 });
-      if (['close', 'windup', 'swing', 'recover'].includes(s.phase) || s.attacks > 0)
-        state = newReaction(`probe:${i}`, true);
-    }
-    expect(state).not.toBeNull();
-    const s = state as ReactionState;
-    hit(s, 0.3);
-    const phases: string[] = [];
-    let events: string[] = [];
-    for (let t = 0; t < 4; t += 0.02) {
-      const f = stepReaction(s, 0.02, { playerDist: t < 0.9 ? 2.5 : 1.0, attackers: 0 });
-      events = events.concat(f.events);
-      if (phases[phases.length - 1] !== s.phase) phases.push(s.phase);
-    }
-    const seq = phases.join('>');
-    expect(seq).toMatch(/stagger>close>windup>swing>recover/);
-    expect(events).toContain('attack-start');
-    expect(events).toContain('attack-land');
-    // Zwischen Beginn des Ausholens und Treffer liegt die Vorwarnung.
-    expect(TIMING.windup).toBeGreaterThanOrEqual(0.3);
-  });
-  it('höchstens zwei Angreifer: mit zwei anderen Angreifern bleibt sie in Deckung', () => {
+  it('wer zurückschlägt: geht zu, holt sichtbar aus, trifft und schlägt wieder (nicht nur einmal)', () => {
     const s = newReaction(keyWith('tough'), true);
     hit(s, 0.3);
-    run(s, 1.5, { playerDist: 1, attackers: 2 });
-    expect(['close', 'windup', 'swing', 'recover']).not.toContain(s.phase);
+    const lands: AttackKind[] = [];
+    const stages: string[] = [];
+    let windupSeen = 0;
+    for (let t = 0; t < 12; t += 0.02) {
+      const f = stepReaction(s, 0.02, { playerDist: t < 0.5 ? 2.2 : 1.1, playerAngle: 0, attackers: 0 });
+      if (f.attack) lands.push(f.attack);
+      const st = s.fighter?.stage ?? s.phase;
+      if (stages[stages.length - 1] !== st) stages.push(st);
+      if (s.fighter?.stage === 'windup') windupSeen += 0.02;
+    }
+    expect(stages.slice(0, 3)).toEqual(['stagger', 'approach', 'ready']);
+    expect(lands.length).toBeGreaterThanOrEqual(4);
+    // Vor jedem Schlag liegt ein sichtbares Ausholen (mindestens 0,22 s im Schnitt).
+    expect(windupSeen / lands.length).toBeGreaterThan(0.22);
   });
-  it('Gegenschlag: Zurückweichen und Blocken entgehen ihm', () => {
-    expect(attackLands('punch', { dist: 1.0, angle: 0.1, blocking: false })).toBe('hit');
-    expect(attackLands('punch', { dist: ATTACK_REACH + 0.3, angle: 0.1, blocking: false })).toBe('miss');
-    expect(attackLands('punch', { dist: 1.0, angle: 1.2, blocking: false })).toBe('miss');
-    expect(attackLands('punch', { dist: 1.0, angle: 0.1, blocking: true })).toBe('blocked');
-    expect(ATTACK_DAMAGE.shove).toBeLessThan(ATTACK_DAMAGE.punch);
-    expect(FIGHT_BACK.coward).toBe(0);
+  it('Verteilung: etwa 30 % fliehen, 25 % decken und schubsen, 45 % kämpfen', () => {
+    const count = { coward: 0, steady: 0, tough: 0 };
+    for (let i = 0; i < 2000; i++) count[temperOf(`mix:${i}`)]++;
+    expect(count.coward / 2000).toBeCloseTo(FIGHT_SHARES.flee, 1);
+    expect(count.steady / 2000).toBeCloseTo(FIGHT_SHARES.cover, 1);
+    expect(count.tough / 2000).toBeCloseTo(FIGHT_SHARES.fight, 1);
+  });
+  it('höchstens zwei Angreifer: mit zwei anderen Angreifern holt sie nicht aus', () => {
+    const s = newReaction(keyWith('tough'), true);
+    hit(s, 0.3);
+    let struck = false;
+    for (let t = 0; t < 8; t += 0.02) {
+      stepReaction(s, 0.02, { playerDist: 1.1, attackers: 2 });
+      if (isAttacking(s)) struck = true;
+    }
+    expect(struck).toBe(false);
+  });
+  it('Gegenschlag: Zurückweichen, Seitwärts und Blocken entgehen ihm', () => {
+    expect(attackLands('jab', { dist: 1.0, angle: 0.1, blocking: false })).toBe('hit');
+    expect(attackLands('jab', { dist: 1.8, angle: 0.1, blocking: false })).toBe('miss');
+    expect(attackLands('cross', { dist: 1.0, angle: 0.9, blocking: false })).toBe('miss');
+    expect(attackLands('hook', { dist: 1.0, angle: 0.1, blocking: true })).toBe('blocked');
+    expect(ATTACK_DAMAGE.shove).toBeLessThan(ATTACK_DAMAGE.jab);
+    expect(ATTACK_DAMAGE.jab).toBeLessThan(ATTACK_DAMAGE.hook);
+  });
+});
+
+describe('Standfestigkeit', () => {
+  it('leichte Treffer lassen taumeln, erst mehrere schnell hintereinander werfen um', () => {
+    const s = newReaction(keyWith('steady'), true);
+    expect(hit(s, 0.3).outcome).toBe('stagger');
+    run(s, 0.4, { playerDist: 9 });
+    s.phase = 'idle';
+    expect(hit(s, 0.3).outcome).toBe('stagger');
+    s.phase = 'idle';
+    expect(hit(s, 0.3, 'head').outcome).toBe('fall');
+  });
+  it('ein schwerer Treffer wirft um', () => {
+    expect(hit(newReaction(keyWith('tough'), true), 0.62, 'head').outcome).toBe('fall');
+    expect(hit(newReaction(keyWith('steady'), true), 0.62).outcome).toBe('fall');
+  });
+  it('zwischen den Treffern erholt sich die Standfestigkeit', () => {
+    const s = newReaction(keyWith('steady'), true);
+    hit(s, 0.3);
+    const low = s.poise;
+    run(s, 2.5, { playerDist: 9 });
+    expect(POISE_REGEN.perSecond * 2.5).toBeGreaterThan(0.3);
+    expect(s.poise).toBeGreaterThan(low + 0.2);
+    s.phase = 'idle';
+    expect(hit(s, 0.3).outcome).toBe('stagger');
   });
 });
 

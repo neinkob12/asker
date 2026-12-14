@@ -331,12 +331,15 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
 - **Treffer mit Kraft und Richtung** (`people/reactions.ts`, `hitPose`): Kopf oder Körper, Seite nach Schlagarm; der Kopf
   schnappt weg, der Oberkörper dreht, bei Körpertreffern klappt er nach vorn. Taumeln geht mit echten Schritten rückwärts
   (der Gang läuft mit negativem Tempo, `Motion.update`), nicht als Gleiten.
-- **Fallen** (`people/ragdoll.ts`, rein, getestet): ein Verlet-Skelett aus 16 Massepunkten (Schritt 1/120 s, Abstandsketten,
-  Gelenkgrenzen an Knien und Ellbogen, Boden mit Bordstein über `groundAt`). Ein „Tonus“-Plan je Fallart (`back`, `side`,
-  `knees`, `forward`, `limp`) trägt die Hüfte, lässt die Knie einknicken, den Oberkörper verzögert folgen, die Hände fangen
-  oder hängen schlaff (bei K.O.), der Kopf schwingt. Die Art wählt `chooseFall` fest aus Schlüssel, Richtung und Kraft.
-  `poseOf` macht aus den Punkten Knochen-Drehungen, `Motion.setOverride` legt sie auf das Skelett (`FightControl`,
-  `people/fightControl.ts`; nur weiche Figuren haben es, Block- und Paketfiguren kippen als Ganzes).
+- **Fallen** (`people/fall.ts`, `people/clips.ts`, rein, getestet): seit Runde 9 aus von Hand gesetzten Schlüsselhaltungen
+  statt aus dem Verlet-Skelett (`ragdoll.ts` liefert nur noch Vorwärtskinematik `fk`, `poseOf`, `groundGap`; `createRagdoll`
+  ist nicht mehr in Gebrauch). Fallarten `back`, `side`, `knees`, `forward`, `limp` mit vier Haltungen (Einknicken, Kippen,
+  Aufschlag, Ausliegen mit weicher Landung `settle`); Dauer 1,0 s (leicht) bis 0,85 s (hart), danach liegt alles still
+  (Test: eine Sekunde nach dem Treffer alle Punkte unter 0,05 m/s, Hüfte springt nie mehr als 0,15 m je Schritt, flach auch
+  am Bordstein). Die Hüfte folgt aus dem Bodenkontakt. Liegt die Figur, wandert die Wurzel mit höchstens 0,7 m/s zur Hüfte
+  (`reroot` in `life/fights.ts`), die Hüfte bleibt dabei, wo sie ist (vorher sprang die Wurzel um bis zu 0,5 m).
+  `Motion.setOverride(pose, weight, upperWeight)` legt Haltungen auf das Skelett (`FightControl`); nur weiche Figuren haben
+  es, Block- und Paketfiguren kippen als Ganzes.
 - **Aufstehen** (`people/rise.ts`): Aufstützen, Knien, Hocke, Stehen als Schlüsselwinkel; die Hüfte folgt aus dem
   Bodenkontakt der Vorwärtskinematik (nichts steckt im Boden, nichts schwebt), danach geht die Figur benommen in den Gang
   über (`dazed`).
@@ -346,10 +349,23 @@ fest. Während einer Reaktion gehört die Figur dem Ablauf: Gesten und Blicke de
   zu, schlaffe Haltung; kein Blut, keine Wunden, keine Waffen). Leichen verschwinden unauffällig, wenn niemand hinsieht
   (über 14 m entfernt und hinter dem Spieler, nach 50 s, oder über 70 m weg). Das Gesicht bleibt nach der Reaktion bei
   Schmerz, Wut oder Angst (nicht mehr sofort „ruhig“).
-- **Gegenschlag:** Wesen bestimmt, ob jemand flieht, sich deckt, schubst oder zurückschlägt (`FIGHT_BACK`). Der Schlag hat
-  eine sichtbare Vorwarnung von etwa 0,35 s (`TIMING.windup`, Geste `punch`) und lässt sich durch Zurückweichen oder Blocken
-  vermeiden (`attackLands`: `hit | blocked | miss`). Höchstens zwei Angreifer gleichzeitig (`MAX_ATTACKS`); Freunde aus
-  derselben Szene helfen manchmal. Polizei schlägt nie mit Waffen zu.
+- **Gegner** (`people/fighter.ts`, rein, `people/duel.test.ts`): Kampfstand, Annähern, Abstand halten (kreisen, rein und raus),
+  Kombinationen Jab, Jab-Cross, Jab-Cross-Haken mit sichtbarem Ausholen von 0,3 bis 0,44 s (`PUNCH_TIMING`, Haltungen
+  `PUNCH_CLIPS` in `people/clips.ts`), Treffer nur, wenn der Spieler in Reichweite ist und nicht deckt (`PUNCH_REACH`,
+  `attackLands`; Deckung lässt 15 % durch), Blocken (`answerPunch`: `block`, `slip`, `hit`; beim Ausholen und Schlagen
+  immer `hit`, das ist das Zeitfenster für Gegenschläge). Die Verteilung ist Daten: `FIGHT_SHARES` (30 % fliehen, 25 %
+  decken und schubsen, 45 % kämpfen), Stile `STYLES` (Raufbold, Schubser). Höchstens zwei Angreifer, Freunde helfen manchmal.
+  Treffer auf den Spieler: Ruck der Kamera zur Schlagseite, Rollen, Hit-Stop, roter Rand. Messwerte der Simulation: ein
+  stehender Spieler verliert gegen einen normalen Gegner in etwa 10 s (6 bis 13 s), wer blockt und ausweicht gewinnt meist.
+- **Standhaftigkeit** (`poise` in `people/reactions.ts`): Leichte Treffer lassen taumeln (Schritte rückwärts), nur genug
+  Schaden oder ein schwerer Treffer wirft um; sie erholt sich nach 0,8 s. Ein Treffer beim Ausholen zuckt nur (Panzer).
+  Wer flieht, verschwindet erst über 20 m vom Spieler (`FLEE_VANISH_DISTANCE` in `life/crowd.ts`, vorher sofort am Ende
+  eines kurzen Wegs, das war das „Spawnen“ nach dem Schlagen).
+- **Prüfen:** `life.inspectFights()` (`Fights.inspect`) liefert Weltpunkte und Phase je kämpfender Figur; Probe in
+  `kiezLab.life.inspectFights()`, Bildfolgen mit `kiezLab.simulate(dt)` und `stage.renderOnce`.
+- **Animationen aus dem Netz:** gesucht (Quaternius, Kenney, OpenGameArt, KayKit, three.js-Beispiele): im eingeschränkten
+  Netz nicht erreichbar (403), nichts verwendet und nichts ohne Lizenz übernommen. Alle Haltungen sind von Hand als Daten
+  gesetzt; kein Eintrag in `public/game3d/models/LIZENZ.md` nötig.
 - **Spieler:** `life.takePlayerHits()` liefert Treffer (Schaden, Richtung); `ego/vitals.ts` (rein, getestet) rechnet
   Gesundheit mit Erholung nach 6 s Pause; Anzeige nur unter voller Gesundheit (`lab/fightUi.ts`), roter Rand bei Treffern.
   Bei 0 kippt die Kamera, es wird schwarz, nach 4,5 s steht man am selben Ort mit halber Gesundheit wieder auf.

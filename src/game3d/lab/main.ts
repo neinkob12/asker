@@ -498,6 +498,12 @@ function start(): void {
     );
     lab.lastPunch = result ?? null;
     if (!result?.hit) return;
+    if (result.outcome === 'blocked') {
+      player.kick(0.012, 0);
+      hitStop = 0.03;
+      hands.impact(0.5);
+      return;
+    }
     hands.impact(result.down ? 1 : heavy ? 0.95 : 0.8);
     // Kamera-Ruck, kurzes Einfrieren und steigende Aufmerksamkeit (Totschlag zieht die Polizei am stärksten an).
     player.kick(heavy ? 0.055 : 0.035, (usedArm === 'L' ? -1 : 1) * 0.012);
@@ -506,16 +512,22 @@ function start(): void {
     heat = Math.min(1, heat + more);
     hud.set({ heat });
   };
-  /** Gegenschläge auf den Spieler: Ruck, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
+  /** Kippen der Kamera nach einem Treffer (Bogenmaß), klingt ab. */
+  let hitRoll = 0;
+  /** Gegenschläge auf den Spieler: Ruck in Schlagrichtung, Kippen, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
   const takeHits = () => {
     for (const hit of life?.takePlayerHits() ?? []) {
       if (hit.result === 'blocked') {
-        player.kick(0.015);
+        player.kick(0.015 + hit.damage * 0.5, hit.side * 0.012);
+        hands.impact(0.4);
         continue;
       }
       if (hit.result !== 'hit') continue;
-      player.kick(0.05, 0.03);
-      hitStop = Math.max(hitStop, 0.05);
+      // Der Kopf schnappt weg: Ein Haken von rechts dreht den Blick nach links, jeder Treffer nickt nach oben und kippt.
+      const hard = Math.min(1, hit.damage / 0.19);
+      player.kick(0.03 + 0.07 * hard, hit.side * (0.035 + 0.075 * hard));
+      hitRoll += -hit.side * (0.03 + 0.05 * hard);
+      hitStop = Math.max(hitStop, 0.05 + 0.04 * hard);
       if (hurt(vitals, hit.damage)) {
         held = -1;
         hands.charge(0);
@@ -576,7 +588,8 @@ function start(): void {
     takeHits();
     stepVitals(vitals, dt);
     const lying = downness(vitals);
-    stage.camera.rotation.z = lying * 0.9;
+    hitRoll *= Math.exp(-dt * 7);
+    stage.camera.rotation.z = lying * 0.9 + hitRoll;
     stage.camera.position.y -= lying * 1.1;
     fightUi.update(vitals);
     // Hit-Stop: die Welt steht einen Augenblick, Spieler und Hände laufen weiter.

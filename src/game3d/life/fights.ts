@@ -8,15 +8,18 @@
 // Kein Blut, keine Waffen: taumeln, stürzen, aufstehen, weglaufen, reglos liegen.
 
 import { type Object3D, Vector3 } from 'three';
+import { keyedRandom } from '../../core';
 import { MELEE, type MeleeCandidate, pickTarget } from '../ego/melee';
 import { pushFromBox } from '../engine/colliders';
-import { type BodyPose, createRagdoll, type FallPlan, type Ragdoll } from '../people/ragdoll';
+import { BLOCK_CLIP, PUNCH_CLIPS, SLIP_CLIP, STANCE_CLIP, sampleClip } from '../people/clips';
+import { createFall, type Fall } from '../people/fall';
+import { answerPunch, BLOCKED_SHARE, interrupt } from '../people/fighter';
+import type { BodyPose } from '../people/ragdoll';
 import {
   ATTACK_DAMAGE,
   type AttackKind,
   alarm,
   attackLands,
-  CLOSE_SPEED,
   FLEE_TEMPO,
   fallPlanOf,
   isAttacking,
@@ -61,7 +64,7 @@ export interface PunchResult {
   ko: boolean;
   dead: boolean;
   /** Was der Treffer bewirkt hat. */
-  outcome: 'none' | 'stagger' | 'fall' | 'ko' | 'dead' | 'twitch';
+  outcome: 'none' | 'stagger' | 'fall' | 'ko' | 'dead' | 'twitch' | 'blocked' | 'dodged';
 }
 
 export interface PunchOptions {
@@ -86,6 +89,9 @@ export interface StrikeSpec {
 }
 
 /** Was die Gegenwehr dem Spieler antut. */
+/** So weit wandert die Wurzel einer liegenden Figur höchstens je Schritt zur Hüfte (Meter). */
+const REROOT_STEP = 0.012;
+
 export interface PlayerHit {
   kind: AttackKind;
   result: 'hit' | 'blocked' | 'miss';
@@ -93,6 +99,19 @@ export interface PlayerHit {
   /** Woher der Schlag kam (Daten-Koordinaten). */
   fromX: number;
   fromY: number;
+  /** Mit welcher Seite geschlagen wurde (+1 = von rechts aus Sicht des Spielers, −1 = von links): gibt dem Ruck die Richtung. */
+  side: 1 | -1;
+}
+
+export interface FightProbe {
+  key: string;
+  phase: string;
+  /** Wurzel der Figur (Daten-Koordinaten) und Blickrichtung. */
+  x: number;
+  y: number;
+  yaw: number;
+  /** Körperpunkte in Weltmaßen: [x Osten, Höhe, y Norden]. */
+  points: Record<string, [number, number, number]>;
 }
 
 export interface PlayerRef {
@@ -122,6 +141,8 @@ export interface Fights {
   takePlayerHits(): PlayerHit[];
   /** Alle Figuren, die man schlagen kann (Ort in Daten-Koordinaten und Phase der Reaktion); zum Ausprobieren und Prüfen. */
   people(): { x: number; y: number; phase: string; key: string; heading: number }[];
+  /** Messpunkte der Figuren in einer Reaktion (Welt: x Osten, h Höhe, y Norden), für Proben und Tests. */
+  inspect(): FightProbe[];
   /** Wie viele Figuren sind gerade in einer Reaktion? Wie viele davon liegen reglos (bewusstlos oder tot)? */
   readonly active: number;
   readonly lying: number;
@@ -160,13 +181,18 @@ interface Entry {
   free: number;
   /** Letzter Treffer (zum Formen von Sturz und Haltung). */
   lastHit: { px: number; pz: number; zone: Zone; force: number; source: StrikeSource; side: 1 | -1 } | null;
-  ragdoll: Ragdoll | null;
+  fall: Fall | null;
   lyingPose: BodyPose | null;
   rise: { from: BodyPose; mirror: 1 | -1 } | null;
+  /** Wie stark die Kampfhaltung gerade gilt: Beine und Hüfte (Stand) und Oberkörper (immer im Kampf). */
+  legW: number;
+  upperW: number;
+  /** Händigkeit im Kampf: +1 Rechtshänder (linke Seite vorn), −1 Linkshänder. */
+  hand: 1 | -1;
+  /** Liegt die Figur schon an ihrem Ort (Wurzel nachgezogen)? */
+  rooted: boolean;
   /** Zeit am Boden (Sekunden) für das stille Verschwinden. */
   lyingFor: number;
-  /** Fortschritt des Gegenschlags: Wurde schon gewertet? */
-  attackDone: boolean;
 }
 
 /** Die ursprünglichen Methoden einer Figur, solange die Straße sie nicht mehr steuern darf. */
@@ -272,7 +298,7 @@ export function createFights(env: {
     if (!entry) return { x: baseX, y: baseY };
     let x = baseX + entry.sx;
     let y = baseY + entry.sy;
-    const pose = entry.lyingPose ?? entry.ragdoll?.pose();
+    const pose = entry.lyingPose ?? entry.fall?.pose();
     if (pose && entry.frame?.ragdoll) {
       const scale = figure.object.scale.x;
       const [dx, dy] = toData(entry.yaw, pose.hips[0] * scale, pose.hips[2] * scale);
@@ -355,11 +381,14 @@ export function createFights(env: {
         mode: 'free',
         free: 1,
         lastHit: null,
-        ragdoll: null,
+        fall: null,
+        legW: 0,
+        upperW: 0,
+        hand: keyedRandom(`fight:hand:${key}`)() < 0.12 ? -1 : 1,
+        rooted: false,
         lyingPose: null,
         rise: null,
         lyingFor: 0,
-        attackDone: false,
       };
       entries.set(figure, entry);
       figure.object.rotation.order = 'YXZ';
@@ -368,44 +397,69 @@ export function createFights(env: {
     return entry;
   };
 
+  /** Bodenhöhe im Raum der Figur: gemessen an der Höhe der Wurzel (die setzt `apply` aus dem Boden unter ihr). */
   const groundFor = (entry: Entry) => {
     const at = env.groundAt;
     const scale = entry.figure.object.scale.x || 1;
-    const baseGround = at ? at(entry.baseX, entry.baseY) : 0;
     return (lx: number, lz: number): number => {
       if (!at) return 0;
       const [dx, dy] = toData(entry.yaw, lx * scale, lz * scale);
-      return (at(entry.baseX + entry.sx + dx, entry.baseY + entry.sy + dy) - baseGround) / scale;
+      const rootGround = at(entry.baseX + entry.sx, entry.baseY + entry.sy);
+      return (at(entry.baseX + entry.sx + dx, entry.baseY + entry.sy + dy) - rootGround) / scale;
     };
   };
 
-  /** Fällt die Figur jetzt: Gerüst aus den Knochen im letzten Bild aufbauen, Schwung vom Taumeln mitnehmen. */
+  /** Fällt die Figur jetzt: Ausgangshaltung aus den Knochen im letzten Bild, der Rückstoß des Taumelns steckt in der Hüfte. */
   const startFall = (entry: Entry) => {
     const fight = entry.figure.fight;
     const hit = entry.lastHit;
     if (!fight || !hit) return;
     const scale = entry.figure.object.scale.x || 1;
-    const points = fight.points();
-    // Der Rückstoß des Taumelns steckt jetzt im Körper (Raum der Figur).
+    const start = fight.readPose();
+    // Der Rückstoß des Taumelns steckt jetzt im Körper (Raum der Figur): die Wurzel bleibt, die Hüfte trägt den Versatz.
     const [lx, lz] = toLocal(entry.yaw, entry.sx / scale, entry.sy / scale);
-    for (const part of Object.keys(points) as (keyof typeof points)[]) {
-      points[part][0] += lx;
-      points[part][2] += lz;
-    }
+    start.hips = [start.hips[0] + lx, start.hips[1], start.hips[2] + lz];
     const [vx, vz] = toLocal(entry.yaw, (entry.dirX * entry.speed) / scale, (entry.dirY * entry.speed) / scale);
     const ko = entry.state.koPending || entry.state.deadPending;
-    const plan: FallPlan = fallPlanOf(entry.key, hit, ko, [vx, vz]);
-    // Autos schleudern nach oben.
-    entry.ragdoll = createRagdoll(points, plan, groundFor(entry));
+    const plan = fallPlanOf(entry.key, hit, ko, [vx, vz]);
+    entry.fall = createFall(start, plan, fight.dims(), groundFor(entry));
     entry.sx = 0;
     entry.sy = 0;
     entry.speed = 0;
     entry.lyingPose = null;
     entry.rise = null;
+    entry.legW = 0;
+    entry.upperW = 0;
   };
 
-  /** Der Spieler wird angegriffen: trifft der Schlag, schiebt oder verfehlt er? */
-  const landAttack = (entry: Entry) => {
+  /**
+   * Die Figur liegt: Die Wurzel wandert an den Ort der Hüfte, damit alles Weitere (Aufstehen, Weitergehen) von dort
+   * ausgeht und nichts zurückspringt.
+   */
+  /**
+   * Liegt die Figur, wandert die Wurzel allmählich an die Stelle der Hüfte (höchstens `REROOT_STEP` je Schritt), die
+   * Haltung wird entsprechend zurückgeschoben, die Hüfte bleibt also, wo sie ist. Liefert true, wenn fertig.
+   */
+  const reroot = (entry: Entry): boolean => {
+    const fall = entry.fall;
+    if (!fall) return true;
+    const scale = entry.figure.object.scale.x || 1;
+    const pose = fall.pose();
+    const rest = Math.hypot(pose.hips[0], pose.hips[2]);
+    const take = Math.min(rest, REROOT_STEP / scale);
+    const k = rest > 1e-9 ? take / rest : 0;
+    const mx = pose.hips[0] * k;
+    const mz = pose.hips[2] * k;
+    const [dx, dy] = toData(entry.yaw, mx * scale, mz * scale);
+    entry.sx += dx;
+    entry.sy += dy;
+    fall.shiftOrigin(mx, mz);
+    entry.lyingPose = fall.pose();
+    return rest - take < 1e-6;
+  };
+
+  /** Der Spieler wird angegriffen: trifft der Schlag, wird er geblockt oder verfehlt er? */
+  const landAttack = (entry: Entry, kind: AttackKind) => {
     const c = centerOf(entry, entry.figure, entry.baseX, entry.baseY);
     const dx = playerAt.x - c.x;
     const dy = playerAt.y - c.y;
@@ -414,16 +468,19 @@ export function createFights(env: {
     const fx = Math.sin(entry.yaw);
     const fy = -Math.cos(entry.yaw);
     const angle = dist < 1e-6 ? 0 : Math.acos(Math.max(-1, Math.min(1, (dx * fx + dy * fy) / dist)));
-    const kind = entry.state.attack;
     const result = attackLands(kind, { dist, angle, blocking });
+    // Von welcher Seite kommt der Schlag? Rechts vom Spieler (Blickrichtung (−sin yaw, cos yaw)) = +1.
+    const rightX = Math.cos(playerAt.yaw);
+    const rightY = Math.sin(playerAt.yaw);
+    const side: 1 | -1 = (c.x - playerAt.x) * rightX + (c.y - playerAt.y) * rightY >= 0 ? 1 : -1;
     playerHits.push({
       kind,
       result,
-      damage: result === 'hit' ? ATTACK_DAMAGE[kind] : result === 'blocked' ? ATTACK_DAMAGE[kind] * 0.15 : 0,
+      damage: result === 'hit' ? ATTACK_DAMAGE[kind] : result === 'blocked' ? ATTACK_DAMAGE[kind] * BLOCKED_SHARE : 0,
       fromX: c.x,
       fromY: c.y,
+      side,
     });
-    entry.attackDone = true;
   };
 
   /** Den Treffer auf eine Figur anwenden: Zustand, Haltung, Umstehende. */
@@ -442,6 +499,45 @@ export function createFights(env: {
   ): PunchResult => {
     const entry = entryFor(target.figure, target.key, target.walker, target.sceneKey, target.group);
     const wasIdle = entry.state.phase === 'idle' || entry.state.phase === 'calm';
+    // Wer im Kampf steht, wehrt Schläge von vorn manchmal ab oder weicht aus.
+    const fighter = entry.state.phase === 'fight' ? entry.state.fighter : null;
+    if (fighter && spec.source === 'fist') {
+      const toPlayer = figureYaw(spec.from.x - target.x, spec.from.y - target.y);
+      const front = Math.abs(angleDelta(entry.yaw, toPlayer)) < 1.1;
+      const answer = front ? answerPunch(fighter, spec.force >= FORCE.heavy - 0.01) : 'hit';
+      const distance0 = Math.hypot(target.x - spec.from.x, target.y - spec.from.y);
+      if (answer === 'block') {
+        interrupt(fighter, 'block');
+        entry.state.poise = Math.max(0, entry.state.poise - spec.force * 0.35);
+        entry.state.health = Math.max(0, entry.state.health - spec.force * 0.1);
+        const l = Math.hypot(spec.dirX, spec.dirY) || 1;
+        entry.dirX = spec.dirX / l;
+        entry.dirY = spec.dirY / l;
+        entry.sx += entry.dirX * (spec.force >= FORCE.heavy - 0.01 ? 0.3 : 0.1);
+        entry.sy += entry.dirY * (spec.force >= FORCE.heavy - 0.01 ? 0.3 : 0.1);
+        return {
+          hit: true,
+          distance: distance0,
+          down: false,
+          flees: false,
+          ko: false,
+          dead: false,
+          outcome: 'blocked',
+        };
+      }
+      if (answer === 'slip') {
+        interrupt(fighter, 'slip');
+        return {
+          hit: false,
+          distance: distance0,
+          down: false,
+          flees: false,
+          ko: false,
+          dead: false,
+          outcome: 'dodged',
+        };
+      }
+    }
     const result = strike(entry.state, {
       dirX: spec.dirX,
       dirY: spec.dirY,
@@ -470,13 +566,14 @@ export function createFights(env: {
     entry.lastHit = hit;
     entry.threat = { x: spec.from.x, y: spec.from.y };
     entry.watch = null;
-    entry.attackDone = false;
     const control = controls.get(entry.figure);
     const fight = entry.figure.fight;
     if (result.outcome === 'twitch') {
-      // Wer schon liegt, zuckt (und der Körper rollt ein Stück).
-      entry.ragdoll?.nudge(hit.px, hit.pz, Math.min(1, spec.force));
-      entry.lyingPose = null;
+      // Wer schon liegt, zuckt einmal; wer steht und im Schlag steckt, steckt den Treffer weg (kein Taumeln).
+      if (entry.fall) {
+        entry.fall.nudge(hit.px, hit.pz, Math.min(1, spec.force));
+        entry.lyingPose = null;
+      } else fight?.setImpact({ force: spec.force * 0.5, px: hit.px, pz: hit.pz, zone: spec.zone, side: spec.side });
     } else {
       fight?.setImpact({ force: spec.force, px: hit.px, pz: hit.pz, zone: spec.zone, side: spec.side });
       if (control) {
@@ -505,7 +602,6 @@ export function createFights(env: {
         }
         witness.threat = { x: spec.from.x, y: spec.from.y };
         witness.watch = target.figure;
-        witness.attackDone = false;
       }
     }
     return {
@@ -560,6 +656,31 @@ export function createFights(env: {
     },
     takePlayerHits() {
       return playerHits.splice(0, playerHits.length);
+    },
+    inspect() {
+      const out: FightProbe[] = [];
+      for (const entry of entries.values()) {
+        const fight = entry.figure.fight;
+        if (!fight) continue;
+        const o = entry.figure.object;
+        const scale = o.scale.x || 1;
+        const points: FightProbe['points'] = {};
+        const local = fight.points();
+        for (const [name, p] of Object.entries(local)) {
+          const wx = p[0] * scale * Math.cos(o.rotation.y) + p[2] * scale * Math.sin(o.rotation.y);
+          const wz = -p[0] * scale * Math.sin(o.rotation.y) + p[2] * scale * Math.cos(o.rotation.y);
+          points[name] = [o.position.x + wx, o.position.y + p[1] * scale, -(o.position.z + wz)];
+        }
+        out.push({
+          key: entry.key,
+          phase: entry.state.phase,
+          x: o.position.x,
+          y: -o.position.z,
+          yaw: o.rotation.y,
+          points,
+        });
+      }
+      return out;
     },
     people() {
       return candidates().map((c) => ({
@@ -669,11 +790,15 @@ export function createFights(env: {
           continue;
         }
         const center = centerOf(entry, entry.figure, entry.baseX, entry.baseY);
-        const dist = Math.hypot(playerAt.x - center.x, playerAt.y - center.y);
+        const toX0 = playerAt.x - center.x;
+        const toY0 = playerAt.y - center.y;
+        const dist = Math.hypot(toX0, toY0);
+        const angleToPlayer = dist < 1e-6 ? 0 : Math.abs(angleDelta(entry.yaw, figureYaw(toX0, toY0)));
         const selfAttacking = isAttacking(entry.state) ? 1 : 0;
         const frame = stepReaction(entry.state, dt, {
-          settled: entry.ragdoll ? entry.ragdoll.settled : true,
+          settled: entry.fall ? entry.fall.settled : true,
           playerDist: dist,
+          playerAngle: angleToPlayer,
           attackers: attacking - selfAttacking,
         });
         entry.frame = frame;
@@ -682,13 +807,12 @@ export function createFights(env: {
         // Ereignisse.
         for (const event of frame.events) {
           if (event === 'fall') startFall(entry);
-          else if (event === 'rise' && entry.ragdoll) {
-            entry.rise = { from: entry.ragdoll.pose(), mirror: entry.lastHit && entry.lastHit.px < 0 ? -1 : 1 };
-            entry.lyingPose = null;
-          } else if (event === 'attack-start') {
-            entry.attackDone = false;
-            control?.gesture(entry.state.attack, 1, true);
-          } else if (event === 'attack-land' && !entry.attackDone) landAttack(entry);
+          else if (event === 'rise' && entry.fall) {
+            entry.rise = {
+              from: entry.lyingPose ?? entry.fall.pose(),
+              mirror: entry.lastHit && entry.lastHit.px < 0 ? -1 : 1,
+            };
+          } else if (event === 'attack-land' && frame.attack) landAttack(entry, frame.attack);
         }
         if (frame.done) {
           rebase(entry);
@@ -737,26 +861,31 @@ export function createFights(env: {
         fight?.setCondition({ shut: frame.shut, pain: frame.pain });
         fight?.setCrouch(frame.crouch);
 
-        // Bewegung: Rückstoß mit Schritten, Zugehen auf den Gegner, Heimweg.
+        // Bewegung: Rückstoß mit Schritten, Kampfbewegung, Heimweg.
         let drive: number | null = null;
         const speedNow = frame.knockSpeed;
         const phase = entry.state.phase;
         const facing: [number, number] = [Math.sin(entry.yaw), -Math.cos(entry.yaw)];
+        const ff = frame.fight;
         if (phase === 'stagger') {
           entry.sx += entry.dirX * speedNow * dt;
           entry.sy += entry.dirY * speedNow * dt;
           entry.speed = speedNow;
           drive = (entry.dirX * facing[0] + entry.dirY * facing[1]) * speedNow;
-        } else if (frame.advance) {
-          const dx = playerAt.x - center.x;
-          const dy = playerAt.y - center.y;
-          const d = Math.hypot(dx, dy) || 1;
-          if (d > 0.95) {
-            entry.sx += (dx / d) * CLOSE_SPEED * dt;
-            entry.sy += (dy / d) * CLOSE_SPEED * dt;
-            drive = CLOSE_SPEED;
-          }
-        } else if (!entry.ragdoll || !frame.ragdoll) {
+        } else if (ff) {
+          // Auf den Spieler zu und um ihn herum (nie in ihn hinein).
+          const d = dist || 1;
+          const tx = toX0 / d;
+          const ty = toY0 / d;
+          let forward = ff.forward;
+          if (forward > 0 && dist < 0.78) forward = 0;
+          const mx = tx * forward + -ty * ff.side;
+          const my = ty * forward + tx * ff.side;
+          entry.sx += mx * dt;
+          entry.sy += my * dt;
+          const along = mx * facing[0] + my * facing[1];
+          drive = ff.moving ? (Math.abs(along) > 0.2 ? along : ff.side !== 0 ? 0.55 : 0) : 0;
+        } else if (!entry.fall || !frame.ragdoll) {
           // Scene-Leute gehen nach der Aufregung auf ihren Platz zurück; Passanten übernimmt der Weg (rebase).
           const left = Math.hypot(entry.sx, entry.sy);
           if (left > 0.02 && !entry.walker && phase !== 'idle') {
@@ -767,48 +896,77 @@ export function createFights(env: {
           }
         }
         fight?.setDrive(drive);
-        if (!frame.ragdoll && entry.ragdoll && phase !== 'rise') {
-          entry.ragdoll = null;
+        if (!frame.ragdoll && entry.fall && phase !== 'rise') {
+          entry.fall = null;
           entry.rise = null;
+          entry.lyingPose = null;
           fight?.setPose(null);
         }
 
+        // Kampfhaltung: im Stand der ganze Körper aus den Schlüsselhaltungen, in Bewegung nur Arme, Rumpf und Kopf.
+        if (fight && ff && !frame.ragdoll) {
+          const clip =
+            ff.pose.kind === 'stance'
+              ? STANCE_CLIP
+              : ff.pose.kind === 'block'
+                ? BLOCK_CLIP
+                : ff.pose.kind === 'slip'
+                  ? SLIP_CLIP
+                  : PUNCH_CLIPS[ff.pose.kind];
+          const pose = sampleClip(clip, ff.pose.t, {
+            mirror: entry.hand,
+            dims: fight.dims(),
+            ground: groundFor(entry),
+          });
+          const legGoal = ff.moving && ff.pose.kind === 'stance' ? 0 : 1;
+          entry.legW += (legGoal - entry.legW) * (1 - Math.exp(-dt * 9));
+          entry.upperW += (1 - entry.upperW) * (1 - Math.exp(-dt * 12));
+          fight.setPose(pose, entry.legW, entry.upperW);
+        } else if (fight && !frame.ragdoll && entry.upperW > 0) {
+          // Kampf zu Ende: die Haltung löst sich weich.
+          entry.upperW = Math.max(0, entry.upperW - dt * 6);
+          entry.legW = Math.max(0, entry.legW - dt * 6);
+          if (entry.upperW <= 0) fight.setPose(null);
+        }
+
         // Liegen und Aufstehen.
-        if (frame.ragdoll && entry.ragdoll && fight) {
+        if (frame.ragdoll && entry.fall && fight) {
           if (phase === 'rise' && entry.rise) {
             const frameRise = risePose(entry.rise.from, frame.rise, entry.rise.mirror, fight.dims(), groundFor(entry));
             fight.setPose(frameRise.pose, frameRise.weight);
             entry.lyingPose = frameRise.pose;
           } else {
-            const r = entry.ragdoll;
+            const r = entry.fall;
             if (!r.settled || !entry.lyingPose) {
               r.step(dt);
               entry.lyingPose = r.pose();
               fight.setPose(entry.lyingPose, 1);
             }
+            // Liegt die Figur, gehört die Wurzel an ihren Ort (einmal beim Ankommen).
+            if (r.settled && (phase === 'down' || phase === 'ko' || phase === 'dead') && !entry.rooted) {
+              entry.rooted = reroot(entry);
+              fight.setPose(entry.lyingPose, 1);
+            }
           }
-        } else if (frame.ragdoll && !entry.ragdoll && !fight) {
+        } else if (frame.ragdoll && !entry.fall && !fight) {
           // Figuren ohne Gerüst (andere Bauart) kippen einfach um.
           entry.figure.object.rotation.x = -(Math.PI / 2) * ease(entry.state.t / TIMING.rise);
         }
         if (phase === 'dazed' && fight) fight.setPose(null);
-        // Drehsteuerung: im Kampf zum Spieler, beim Fallen und Taumeln gehalten, sonst folgt die Figur der Straße.
-        const facePlayer =
-          phase === 'guard' ||
-          phase === 'close' ||
-          phase === 'windup' ||
-          phase === 'swing' ||
-          phase === 'recover' ||
-          phase === 'dazed';
-        const hold = phase === 'stagger' || frame.ragdoll;
-        const nextMode = facePlayer ? 'face' : hold ? 'hold' : 'free';
+        // Drehsteuerung: im Kampf zum Spieler (begrenzte Drehgeschwindigkeit), beim Fallen und Taumeln gehalten, sonst
+        // folgt die Figur der Straße.
+        const hold = phase === 'stagger' || frame.ragdoll || phase === 'dazed';
+        const nextMode = ff ? 'face' : hold ? 'hold' : 'free';
         if (nextMode === 'free' && entry.mode !== 'free') entry.free = 0;
         entry.mode = nextMode;
         if (nextMode === 'free') entry.free = Math.min(1, entry.free + dt * 2.2);
-        if (nextMode === 'face') {
+        if (nextMode === 'face' && ff) {
           const target = figureYaw(playerAt.x - center.x, playerAt.y - center.y);
-          entry.yaw += angleDelta(entry.yaw, target) * (1 - Math.exp(-dt * (phase === 'close' ? 9 : 7)));
+          const delta = angleDelta(entry.yaw, target);
+          const limit = ff.turnRate * dt;
+          entry.yaw += Math.max(-limit, Math.min(limit, delta));
         }
+        if (phase !== 'down' && phase !== 'ko' && phase !== 'dead') entry.rooted = false;
       }
     },
     apply(camera) {

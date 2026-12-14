@@ -39,7 +39,7 @@ export function createFightControl(
     points: (): Points => fk(readPose(), dims),
     readPose,
     dims: () => dims,
-    setPose: (pose, weight) => motion.setOverride(pose, weight),
+    setPose: (pose, weight, upper) => motion.setOverride(pose, weight, upper),
     setImpact: (impact) => motion.setImpact(impact),
     setCrouch: (amount) => motion.setCrouch(amount),
     setCondition: onCondition,

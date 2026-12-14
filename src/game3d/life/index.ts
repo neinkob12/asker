@@ -14,6 +14,7 @@ import { type CrowdMix, createCrowd, startFlee } from './crowd';
 import {
   BODY_RADIUS,
   createFights,
+  type FightProbe,
   type PlayerHit,
   type PlayerRef,
   type PunchOptions,
@@ -145,6 +146,8 @@ export interface Life {
   setBlocking(on: boolean): void;
   /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
   takePlayerHits(): PlayerHit[];
+  /** Messpunkte der Figuren im Kampf (Proben und Tests). */
+  inspectFights(): FightProbe[];
   /** Wie viele Figuren gerade in einer Schlägerei-Reaktion sind, wie viele reglos liegen, wie viele den Spieler angreifen. */
   readonly reacting: number;
   readonly lying: number;
@@ -587,6 +590,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     },
     takePlayerHits() {
       return fights.takePlayerHits();
+    },
+    inspectFights() {
+      return fights.inspect();
     },
     get lying() {
       return fights.lying;
