@@ -165,6 +165,9 @@ const smooth = (t: number): number => {
   return k * k * (3 - 2 * k);
 };
 
+/** Innenlicht der Bahn bei Nacht (Auto und Bus: 1,5): gedämpft, weil man drin steht und Wände und Decke mitleuchten. */
+const TRAM_CABIN_LIGHT = 0.3;
+
 export function createTramView(
   group: Group,
   data: KiezData,
@@ -181,7 +184,7 @@ export function createTramView(
   const rails = data.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line));
   const lines = rails.filter((poly) => poly.length > 200).slice(0, 2);
   const disposables: { dispose(): void }[] = [];
-  const material = createVehicleMaterial({ lights: true });
+  const material = createVehicleMaterial({ lights: true, cabin: TRAM_CABIN_LIGHT });
   disposables.push(material);
   const board = options.board;
 

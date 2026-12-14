@@ -418,7 +418,10 @@ export interface VehicleMaterial extends MeshPhysicalMaterial {
 }
 
 /** Ein Material für alle Fahrzeuge: liest `aSurf`, `aPaint` und `aState` und setzt je Art Rauheit, Metall, Klarlack, Glühen. */
-export function createVehicleMaterial(options: { lights?: boolean } = {}): VehicleMaterial {
+export function createVehicleMaterial(options: { lights?: boolean; cabin?: number } = {}): VehicleMaterial {
+  // Stärke des Innenlichts bei Nacht. Die Bahn mit begehbarem Innenraum nimmt weniger: Dort leuchten ganze Wände und
+  // Decken, und mit dem vollen Wert brannte das Bild von innen weiß aus (Rückmeldung des Spielers).
+  const cabin = options.cabin ?? 1.5;
   const material = new MeshPhysicalMaterial({
     vertexColors: true,
     roughness: 0.4,
@@ -438,7 +441,7 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
     const on = lightsOn ? 1 : 0;
     uniforms.uHead.value = on * (0.25 + night * 2.4);
     uniforms.uTail.value = on * (0.3 + night * 2.0);
-    uniforms.uCabin.value = night * 1.5;
+    uniforms.uCabin.value = night * cabin;
     uniforms.uSign.value = 0.5 + night * 1.2;
   };
   material.setNight = (value: number) => {
