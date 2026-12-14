@@ -115,3 +115,29 @@ export function updateTilt(c: Chassis, dt: number, speed: number, accel: number,
   c.roll += (rollGoal - c.roll) * blend(dt, 0.18);
   c.pitch += (pitchGoal - c.pitch) * blend(dt, 0.2);
 }
+
+/** Achsabstand als Anteil der Fahrzeuglänge. */
+export const AXLE_SHARE = 0.6;
+
+/**
+ * Führt das Fahrgestell eines Fahrzeugs aus der Simulation nach (Mitte `x, y` und Richtung auf dem Weg mit Krümmung
+ * `kappa`): Die Vorderachse liegt einen halben Achsabstand voraus, zur Kurveninnenseite versetzt, die Hinterachse folgt.
+ * Gibt die Mitte der Karosserie zurück (zwischen den Achsen). Das Bild (trafficView.ts) und die strenge Probe
+ * (strictProbe.ts) rechnen damit gleich.
+ */
+export function followVehicle(
+  c: Chassis,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  kappa: number,
+  length: number,
+  out: { x: number; y: number },
+): void {
+  const wb = length * AXLE_SHARE;
+  const bend = (kappa * wb * wb) / 8;
+  followRear(c, x + dx * wb * 0.5 - dy * bend, y + dy * wb * 0.5 + dx * bend, wb, dx, dy);
+  out.x = (c.fx + c.rx) / 2;
+  out.y = (c.fy + c.ry) / 2;
+}

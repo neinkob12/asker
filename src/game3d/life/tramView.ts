@@ -48,16 +48,9 @@ import { Polyline } from './geom';
 import type { GlowPoints } from './glow';
 import { merge, part, profile, tube } from './models';
 import type { SignBoard } from './signs';
-import {
-  createTimetable,
-  type Departure,
-  minutesLabel,
-  sectionSpans,
-  type TramState,
-  tramAt,
-  tramProfile,
-} from './tramPlan';
-import { type Footprint, TRAIN_LENGTH, TRAM_LINES, TRAM_TYPES, TRAM_WIDTH, type TramKind } from './transit';
+import { minutesLabel } from './tramPlan';
+import { createTramSim, type TrainInfo, type TrainRun, type TramSim } from './tramSim';
+import { type Footprint, TRAIN_LENGTH, TRAM_LINES, TRAM_TYPES, TRAM_WIDTH } from './transit';
 
 export interface TramStopSpot {
   x: number;
@@ -93,31 +86,7 @@ export interface TramView {
   dispose(): void;
 }
 
-/** Lage eines Wagenteils in der Welt (Mitte, Fahrtrichtung des Zuges, Höhe der Schienenoberkante). */
-export interface SectionPose {
-  cx: number;
-  cy: number;
-  /** Einheitsvektor in Fahrtrichtung. */
-  tx: number;
-  ty: number;
-  g: number;
-  visible: boolean;
-}
-
-export interface TrainInfo {
-  id: number;
-  kind: TramKind;
-  track: number;
-  line: number;
-  /** Tür offen (0 zu bis 1 ganz auf), Tempo, steht am Halt, Weg der Spitze auf dem Gleis. */
-  doors: number;
-  speed: number;
-  dwelling: boolean;
-  s: number;
-  /** Am Ende der Strecke angehalten. */
-  terminal: boolean;
-  sections: SectionPose[];
-}
+export type { SectionPose, TrainInfo } from './tramSim';
 
 const UP = new Vector3(0, 1, 0);
 const UNIT = new Vector3(1, 1, 1);
@@ -141,30 +110,12 @@ const DOOR_WALL = 1.3;
 const RAIL_TOP = 0.014;
 const LEAVES_PER_TRAIN = 32;
 
-interface TrackInfo {
-  line: Polyline;
-  west: boolean;
-  profile: ReturnType<typeof tramProfile>;
-}
-
+/** Was die Darstellung je Zug zusätzlich hält: Anzeigetafeln vorn und hinten. */
 interface Running {
-  dep: Departure;
-  /** Verzögerung (Sekunden): Spieler im Gleis oder Zug davor. */
-  delay: number;
-  dwelling: boolean;
   quads: [number, number];
   cells: [number, number];
-  /** Fährt mit dem Spieler am Ende der Strecke aus: eigene Rechnung statt Fahrplan. */
-  terminal: { s: number; v: number; a: number; still: number } | null;
-  info: TrainInfo;
 }
 
-/** Bremsen und Anfahren am Ende der Strecke (m/s²) und Abstand der Zugspitze zum Streckenende (Meter). */
-const TERMINAL_ACCEL = 1.1;
-const TERMINAL_BRAKE = 1.2;
-const TERMINAL_GAP = 4;
-/** So lange steht der Zug am Ende, bevor er wendet (Sekunden). */
-const TERMINAL_STAND = 3.5;
 const DOOR_LAMP = 0xffa530;
 
 const smooth = (t: number): number => {
@@ -188,32 +139,18 @@ export function createTramView(
     colliders?: DynamicColliders;
     board: SignBoard;
     key?: string;
+    /** Die Bewegung der Züge (life/tramSim.ts); ohne Angabe rechnet die Darstellung sie selbst mit. */
+    sim?: TramSim;
   },
 ): TramView {
   const rails = data.roads.filter((road) => road.class === 'rail').map((road) => new Polyline(road.line));
-  const lines = rails.filter((poly) => poly.length > 200).slice(0, 2);
+  const sim = options.sim ?? createTramSim({ rails, stop: options.stop, key: options.key ?? data.id });
+  const ownsSim = !options.sim;
+  const { tracks, timetable } = sim;
   const disposables: { dispose(): void }[] = [];
   const material = createVehicleMaterial({ lights: true, cabin: TRAM_CABIN_LIGHT });
   disposables.push(material);
   const board = options.board;
-
-  // ------------------------------------------------------------------------------------------ Gleise und Fahrplan
-  const at0 = { x: 0, y: 0, dx: 1, dy: 0 };
-  const tracks: TrackInfo[] = lines.map((line) => {
-    const stopAt = Math.min(line.length - 5, line.project(options.stop.x, options.stop.y).s + TRAIN_LENGTH / 2);
-    const start = line.at(0, at0);
-    const end = line.at(line.length, { x: 0, y: 0, dx: 1, dy: 0 });
-    return { line, west: end.x < start.x, profile: tramProfile(line.length, stopAt) };
-  });
-  const timetable = createTimetable({
-    lines: TRAM_LINES.length,
-    key: options.key ?? data.id,
-    tracks: tracks.map((track) => ({
-      runTime: track.profile.runTime,
-      arrive: track.profile.dwellFrom,
-      leave: track.profile.dwellTo,
-    })),
-  });
 
   // Je Wagenteil zwei Stufen; die ferne wird ab NEAR_DISTANCE gezeigt. Instanzen für alle Züge in einem Mesh.
   const trains = tracks.length * PER_TRACK;
@@ -498,15 +435,10 @@ export function createTramView(
   disposables.push(staticMaterial, glassMaterial);
 
   // ------------------------------------------------------------------------------------------------------- Ablauf
-  const running = new Map<number, Running>();
+  const running = new Map<TrainRun, Running>();
   const freeQuads: number[] = [];
   const takeQuad = (): number => freeQuads.pop() ?? board.quad();
-  const since = tracks.map(() => 1e3);
-  const standing = tracks.map(() => false);
   const feet: Footprint[] = [];
-  const infos: TrainInfo[] = [];
-  const p0 = { x: 0, y: 0, dx: 1, dy: 0 };
-  const p1 = { x: 0, y: 0, dx: 1, dy: 0 };
   const matrix = new Matrix4();
   const leafMatrix = new Matrix4();
   const rotation = new Quaternion();
@@ -514,7 +446,6 @@ export function createTramView(
   const offset = new Vector3();
   const corners = [new Vector3(), new Vector3(), new Vector3(), new Vector3()] as [Vector3, Vector3, Vector3, Vector3];
   let activeCount = 0;
-  let lastTime = 0;
   const shift = new Matrix4();
 
   /** Setzt eine Zielanzeige des Modells (Ort `sign` im Modell) mit der Matrix des Wagenteils in die Welt. */
@@ -545,11 +476,6 @@ export function createTramView(
     }
   };
 
-  let rideId: number | null = null;
-  let rideHold = false;
-  let turnHandler: ((from: number, to: number) => void) | null = null;
-  let terminalStill = 0;
-  const turnPending: { from: number; track: number }[] = [];
   const lampPos = new Vector3();
 
   return {
@@ -558,271 +484,140 @@ export function createTramView(
       return activeCount;
     },
     get onTurn() {
-      return turnHandler;
+      return sim.onTurn;
     },
     set onTurn(fn) {
-      turnHandler = fn;
+      sim.onTurn = fn;
     },
     dwelling(track) {
-      return standing[track] ?? false;
+      return sim.dwelling(track);
     },
     sinceDeparture(track) {
-      return since[track] ?? 1e3;
+      return sim.sinceDeparture(track);
     },
     footprints() {
       return feet;
     },
     trains() {
-      return infos;
+      return sim.runs.filter((run) => run.state.active).map((run) => run.info);
     },
     setRide(id, hold) {
-      rideId = id;
-      rideHold = hold;
+      sim.setRide(id, hold);
     },
     terminalWait() {
-      return terminalStill;
+      return sim.terminalWait();
     },
     setNight(value) {
       material.setNight(value);
-      timetable.setNight(value, lastTime);
+      sim.setNight(value);
     },
     update(dt, time, player, camera, glows) {
-      lastTime = time;
-      timetable.extend(time + 420);
+      if (ownsSim) sim.update(dt, time, { player });
       activeCount = 0;
       feet.length = 0;
-      infos.length = 0;
-      terminalStill = 0;
       const used = new Map<string, number>();
       const take = (key: string) => {
         const n = used.get(key) ?? 0;
         used.set(key, n + 1);
         return n;
       };
-      const live = new Set<number>();
-      tracks.forEach((track, ti) => {
-        since[ti] += dt;
-        let anyStanding = false;
-        const deps = timetable.trainsOn(ti, time).slice(-PER_TRACK);
-        // Der Zug des Spielers bleibt auch nach der Laufzeit des Fahrplans, solange er am Ende steht.
-        const ridden = rideId === null ? undefined : running.get(rideId);
-        if (ridden && ridden.dep.track === ti && !deps.some((d) => d.id === ridden.dep.id)) deps.push(ridden.dep);
-        let leaderTail = Number.POSITIVE_INFINITY;
-        deps.forEach((dep) => {
-          live.add(dep.id);
-          let run = running.get(dep.id);
-          if (!run) {
-            const info: TrainInfo = {
-              id: dep.id,
-              kind: TRAM_LINES[dep.line].kind,
-              track: ti,
-              line: dep.line,
-              doors: 0,
-              speed: 0,
-              dwelling: false,
-              s: 0,
-              terminal: false,
-              sections: [],
-            };
-            run = {
-              dep,
-              delay: 0,
-              dwelling: false,
-              quads: [takeQuad(), takeQuad()],
-              cells: [-1, -1],
-              terminal: null,
-              info,
-            };
-            running.set(dep.id, run);
-            const line = TRAM_LINES[dep.line];
-            const dest = track.west ? line.west : line.east;
-            run.cells = [board.ledCell(line.id, dest), board.ledCell(line.id, '')];
-            board.setCell(run.quads[0], run.cells[0]);
-            board.setCell(run.quads[1], run.cells[1]);
-          }
-          const mine = rideId === dep.id;
-          const type = TRAM_TYPES[TRAM_LINES[dep.line].kind];
-          const profile = track.profile;
-          let state: TramState;
-          if (run.terminal) {
-            // Am Ende der Strecke: bremsen auf die Endstelle, kurz stehen, dann wenden.
-            const term = run.terminal;
-            const target = track.line.length - TERMINAL_GAP;
-            const dist = target - term.s;
-            const want = Math.min(profile.vmax, Math.sqrt(2 * TERMINAL_BRAKE * Math.max(0, dist)));
-            const aWant = Math.max(-TERMINAL_BRAKE * 1.3, Math.min(TERMINAL_ACCEL, (want - term.v) / 0.7));
-            term.a += (aWant - term.a) * Math.min(1, dt * 2.5);
-            term.v = Math.max(0, term.v + term.a * dt);
-            term.s += term.v * dt;
-            if (dist < 0.08 || term.s > target) {
-              term.s = Math.min(term.s, target);
-              term.v = 0;
-              term.a = 0;
-            }
-            term.still = term.v < 0.02 ? term.still + dt : 0;
-            if (mine) terminalStill = term.still;
-            state = { active: true, s: term.s, speed: term.v, dwelling: false, doors: 0, local: 0 };
-            if (term.still >= TERMINAL_STAND && !turnPending.some((p) => p.from === dep.id))
-              turnPending.push({ from: dep.id, track: ti });
-          } else {
-            state = tramAt(profile, time - dep.spawn - run.delay);
-            const local = time - dep.spawn - run.delay;
-            // Der Spieler steht in einer Tür: Der Zug wartet, bis er die Tür frei gemacht hat.
-            if (mine && rideHold && state.dwelling && local > profile.doorsCloseFrom - 0.6) {
-              run.delay += dt;
-              state = tramAt(profile, time - dep.spawn - run.delay);
-            }
-            // Der Zug davor ist noch nicht weg, oder der Spieler steht im Gleis: Zug hält an.
-            if (!mine && state.active && state.speed > 0) {
-              const head = track.line.at(state.s, p0);
-              const rx = player.x - head.x;
-              const ry = player.y - head.y;
-              const ahead = rx * head.dx + ry * head.dy;
-              const lateral = Math.abs(rx * head.dy - ry * head.dx);
-              const brake = (state.speed * state.speed) / 2.4;
-              const blocked = ahead > 0 && ahead < 22 && lateral < 1.9;
-              const tooClose = state.s > leaderTail - 8 - brake;
-              if (blocked || tooClose) {
-                run.delay += dt;
-                state = tramAt(profile, time - dep.spawn - run.delay);
-              }
-            } else if (
-              mine &&
-              state.active &&
-              state.speed > 0 &&
-              state.s > leaderTail - 8 - (state.speed * state.speed) / 2.4
-            ) {
-              run.delay += dt;
-              state = tramAt(profile, time - dep.spawn - run.delay);
-            }
-            // Mit dem Spieler an Bord: nach der Abfahrt nicht aus dem Ausschnitt fahren, sondern am Ende anhalten.
-            if (mine && local >= profile.dwellTo && state.active) {
-              run.terminal = { s: state.s, v: state.speed, a: 0, still: 0 };
-            }
-          }
-          if (state.active) leaderTail = state.s - TRAIN_LENGTH;
-          if (run.dwelling && !state.dwelling) since[ti] = 0;
-          run.dwelling = state.dwelling;
-          if (state.dwelling) anyStanding = true;
-          if (!state.active) {
-            board.hide(run.quads[0]);
-            board.hide(run.quads[1]);
-            return;
-          }
-          activeCount++;
-          const kind = type.kind;
-          const frontSign = frontSigns[kind];
-          const info = run.info;
-          info.doors = state.doors;
-          info.speed = state.speed;
-          info.dwelling = state.dwelling;
-          info.s = state.s;
-          info.terminal = run.terminal !== null;
-          infos.push(info);
-          const spans = sectionSpans(state.s, kind);
-          let frontSection: Matrix4 | null = null;
-          let rearSection: Matrix4 | null = null;
-          const lampDoors: { matrix: Matrix4; model: (typeof partModels)[number]; rotated: boolean }[] = [];
-          spans.forEach((span, k) => {
-            const part = type.parts[k];
-            const a = track.line.at(span.front, p0);
-            const b = track.line.at(span.back, p1);
-            const cx = (a.x + b.x) / 2;
-            const cy = (a.y + b.y) / 2;
-            let yaw = Math.atan2(a.y - b.y, a.x - b.x);
-            const rotated = part.rotated;
-            if (rotated) yaw += Math.PI;
-            const g = options.groundAt(cx, cy) + RAIL_TOP;
-            // Nur Teile ganz auf der Strecke (am Ende gestaucht sähe man sie sonst als Stummel).
-            const visible = span.back >= 0 && span.front <= track.line.length;
-            const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-            const dxs = (a.x - b.x) / dist;
-            const dys = (a.y - b.y) / dist;
-            if (!info.sections[k]) info.sections[k] = { cx: 0, cy: 0, tx: 1, ty: 0, g: 0, visible: false };
-            const pose = info.sections[k];
-            pose.cx = cx;
-            pose.cy = cy;
-            pose.tx = dxs;
-            pose.ty = dys;
-            pose.g = g;
-            pose.visible = visible;
-            if (visible && options.colliders)
-              options.colliders.addBox(cx, cy, yaw, part.length / 2, TRAM_WIDTH / 2, {
-                id: -1000 - dep.id * 8 - k,
-                vx: a.dx * state.speed,
-                vy: a.dy * state.speed,
-              });
-            if (visible)
-              feet.push({
-                x: cx,
-                y: cy,
-                dx: dxs,
-                dy: dys,
-                halfLength: part.length / 2,
-                halfWidth: TRAM_WIDTH / 2,
-                kind: 'tram',
-              });
-            rotation.setFromAxisAngle(UP, yaw);
-            matrix.compose(position.set(cx, g, -cy), rotation, UNIT);
-            if (k === 0) frontSection = matrix.clone();
-            if (k === type.parts.length - 1) rearSection = matrix.clone();
-            if (!visible) return;
-            const close = Math.hypot(cx - camera.position.x, -cy - camera.position.z) < NEAR_DISTANCE + part.length / 2;
-            const mesh = parts[part.model][close ? 'near' : 'far'];
-            const slot = take(`${part.model}:${close ? 'near' : 'far'}`);
-            mesh.setMatrixAt(slot, matrix);
-            // Scheinwerfer vorn, Rücklichter hinten, in der Mitte des Zuges aus.
-            setVehicleLamps(mesh, slot, k === 0 ? 1 : k === type.parts.length - 1 ? 2 : 3);
-            if (state.doors > 0.01 && state.doors < 0.99)
-              lampDoors.push({ matrix: matrix.clone(), model: part.model, rotated });
-            if (close) {
-              // Türflügel: je Tür zwei Flügel auf jeder Seite; geöffnet nur auf der Bahnsteigseite (rechts).
-              const open = rotated ? -1 : 1;
-              for (const side of [1, -1]) {
-                const opened = side === open ? state.doors : 0;
-                const plug = smooth(opened / 0.35) * DOOR_PLUG;
-                const slide = smooth((opened - 0.3) / 0.7) * DOOR_SLIDE;
-                for (const dx of doorXs[part.model]) {
-                  for (const leaf of [-1, 1]) {
-                    offset.set(dx + leaf * (DOOR_HALF + slide), 0, side * (DOOR_WALL + plug));
-                    leafMatrix.copy(matrix).multiply(shift.makeTranslation(offset.x, offset.y, offset.z));
-                    leafMeshes[kind].setMatrixAt(take(`leaf:${kind}`), leafMatrix);
-                  }
+      for (const run of sim.dropped) {
+        const view = running.get(run);
+        if (view) release(view);
+        running.delete(run);
+      }
+      for (const run of sim.runs) {
+        const dep = run.dep;
+        const track = tracks[run.track];
+        let view = running.get(run);
+        if (!view) {
+          const line = TRAM_LINES[dep.line];
+          const dest = track.west ? line.west : line.east;
+          view = { quads: [takeQuad(), takeQuad()], cells: [board.ledCell(line.id, dest), board.ledCell(line.id, '')] };
+          board.setCell(view.quads[0], view.cells[0]);
+          board.setCell(view.quads[1], view.cells[1]);
+          running.set(run, view);
+        }
+        const state = run.state;
+        if (!state.active) {
+          board.hide(view.quads[0]);
+          board.hide(view.quads[1]);
+          continue;
+        }
+        const type = TRAM_TYPES[TRAM_LINES[dep.line].kind];
+        activeCount++;
+        const kind = type.kind;
+        const frontSign = frontSigns[kind];
+        let frontSection: Matrix4 | null = null;
+        let rearSection: Matrix4 | null = null;
+        const lampDoors: { matrix: Matrix4; model: (typeof partModels)[number]; rotated: boolean }[] = [];
+        type.parts.forEach((part, k) => {
+          const pose = run.info.sections[k];
+          const rotated = part.rotated;
+          let yaw = Math.atan2(pose.ty, pose.tx);
+          if (rotated) yaw += Math.PI;
+          const g = options.groundAt(pose.cx, pose.cy) + RAIL_TOP;
+          pose.g = g;
+          const visible = pose.visible;
+          if (visible && options.colliders)
+            options.colliders.addBox(pose.cx, pose.cy, yaw, part.length / 2, TRAM_WIDTH / 2, {
+              id: -1000 - dep.id * 8 - k,
+              vx: pose.tx * state.speed,
+              vy: pose.ty * state.speed,
+            });
+          if (visible)
+            feet.push({
+              x: pose.cx,
+              y: pose.cy,
+              dx: pose.tx,
+              dy: pose.ty,
+              halfLength: part.length / 2,
+              halfWidth: TRAM_WIDTH / 2,
+              kind: 'tram',
+            });
+          rotation.setFromAxisAngle(UP, yaw);
+          matrix.compose(position.set(pose.cx, g, -pose.cy), rotation, UNIT);
+          if (k === 0) frontSection = matrix.clone();
+          if (k === type.parts.length - 1) rearSection = matrix.clone();
+          if (!visible) return;
+          const close =
+            Math.hypot(pose.cx - camera.position.x, -pose.cy - camera.position.z) < NEAR_DISTANCE + part.length / 2;
+          const mesh = parts[part.model][close ? 'near' : 'far'];
+          const slot = take(`${part.model}:${close ? 'near' : 'far'}`);
+          mesh.setMatrixAt(slot, matrix);
+          // Scheinwerfer vorn, Rücklichter hinten, in der Mitte des Zuges aus.
+          setVehicleLamps(mesh, slot, k === 0 ? 1 : k === type.parts.length - 1 ? 2 : 3);
+          if (state.doors > 0.01 && state.doors < 0.99)
+            lampDoors.push({ matrix: matrix.clone(), model: part.model, rotated });
+          if (close) {
+            // Türflügel: je Tür zwei Flügel auf jeder Seite; geöffnet nur auf der Bahnsteigseite (rechts).
+            const open = rotated ? -1 : 1;
+            for (const side of [1, -1]) {
+              const opened = side === open ? state.doors : 0;
+              const plug = smooth(opened / 0.35) * DOOR_PLUG;
+              const slide = smooth((opened - 0.3) / 0.7) * DOOR_SLIDE;
+              for (const dx of doorXs[part.model]) {
+                for (const leaf of [-1, 1]) {
+                  offset.set(dx + leaf * (DOOR_HALF + slide), 0, side * (DOOR_WALL + plug));
+                  leafMatrix.copy(matrix).multiply(shift.makeTranslation(offset.x, offset.y, offset.z));
+                  leafMeshes[kind].setMatrixAt(take(`leaf:${kind}`), leafMatrix);
                 }
-              }
-            }
-          });
-          if (frontSection && frontSign) placeSign(run.quads[0], frontSign, frontSection);
-          if (rearSection && frontSign) placeSign(run.quads[1], frontSign, rearSection);
-          // Warn-Blinklicht über jeder Tür der Bahnsteigseite, solange die Türen sich bewegen.
-          if (glows && lampDoors.length > 0 && Math.floor(time * 3.2) % 2 === 0) {
-            for (const door of lampDoors) {
-              const open = door.rotated ? -1 : 1;
-              for (const dx of doorXs[door.model]) {
-                lampPos.set(dx, type.floor + 2.35 + (kind === 'hf' ? 0.35 : 0), open * 1.36).applyMatrix4(door.matrix);
-                glows.add(lampPos.x, lampPos.y, lampPos.z, DOOR_LAMP, 1.4);
               }
             }
           }
         });
-        standing[ti] = anyStanding;
-      });
-      for (const [id, run] of running) {
-        if (live.has(id)) continue;
-        release(run);
-        running.delete(id);
-      }
-      // Wenden: Der Zug des Spielers steht am Ende, er kommt auf dem anderen Gleis wieder herein.
-      for (const pending of turnPending.splice(0)) {
-        const run = running.get(pending.from);
-        if (!run) continue;
-        const other = (pending.track + 1) % tracks.length;
-        const entry = tracks[other].profile;
-        const spawn = time - (TRAIN_LENGTH + TERMINAL_GAP - entry.start) / entry.vmax;
-        const departure = timetable.insert(other, spawn, run.dep.line);
-        timetable.remove(run.dep.id);
-        if (rideId === run.dep.id) rideId = departure.id;
-        turnHandler?.(run.dep.id, departure.id);
+        if (frontSection && frontSign) placeSign(view.quads[0], frontSign, frontSection);
+        if (rearSection && frontSign) placeSign(view.quads[1], frontSign, rearSection);
+        // Warn-Blinklicht über jeder Tür der Bahnsteigseite, solange die Türen sich bewegen.
+        if (glows && lampDoors.length > 0 && Math.floor(time * 3.2) % 2 === 0) {
+          for (const door of lampDoors) {
+            const open = door.rotated ? -1 : 1;
+            for (const dx of doorXs[door.model]) {
+              lampPos.set(dx, type.floor + 2.35 + (kind === 'hf' ? 0.35 : 0), open * 1.36).applyMatrix4(door.matrix);
+              glows.add(lampPos.x, lampPos.y, lampPos.z, DOOR_LAMP, 1.4);
+            }
+          }
+        }
       }
       for (const key of ['tram_nf_cab', 'tram_nf_mid', 'tram_hf_cab', 'tram_hf_cabb'] as const) {
         for (const lod of ['near', 'far'] as const) {
@@ -860,7 +655,7 @@ export function createTramView(
       }
     },
     dispose() {
-      for (const run of running.values()) release(run);
+      for (const view of running.values()) release(view);
       running.clear();
       for (const mesh of allMeshes) group.remove(mesh);
       for (const d of disposables) d.dispose();

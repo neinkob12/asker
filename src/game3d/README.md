@@ -255,6 +255,26 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   (`lab/laneDebug.ts`) zeichnet die freie Fahrbahn grün, den Parkstreifen rot, die Umrisse der Parker orange, die Spurmitte weiß
   (dunkel am Anfang, hell am Ende), die Bögen cyan und die Gleise blau auf den Boden. Der Fluss am Kreisel hängt an kurzen
   Ringspuren: `LEAVE_CLEAR` 2 m, siehe `life/flow.test.ts`.
+- **Verkehr und Bahn (Runde 11)**: Verkehr, Busse und Bahn sind eine Simulation (`life/trafficWorld.ts`, `createTrafficWorld`; das Leben
+  und die Probe benutzen genau sie). Die Bahnbewegung steht ohne Bild in `life/tramSim.ts` (`tramView.ts` zeichnet nur noch,
+  `options.sim`). **Vorfahrt der Bahn:** `life/railZones.ts` rechnet je Spur die Stellen, an denen sie in den Lichtraum der
+  Gleise ragt (`ZONE_REACH` 2,55 m; Zonen, die ineinander übergehen, sind eine). `traffic.ts` (Schritt 4b "Gleise") hält davor,
+  wenn ein Zug die Zone innerhalb der Zeit erreicht, die das Fahrzeug zum Räumen braucht (`railClosed`, Zug aus dem Stand
+  `TRAIN_ACCEL`, sonst mindestens `TRAIN_ETA_SPEED`); wer schon drin ist, fährt hinaus. Umgekehrt bremst der Zug für alles im
+  Gleis (`TramSim.update`: Autos, Busse in Stücken, Spielerauto, abgestellte Dinge, Menschen; `BODY_SWING` Luft wegen der Karosserie
+  in Kurven, Notbremsung `PACE_EMERGENCY`). **Feste Körper** (`solids`: Spielerauto, Räder und Roller, die in der Welt oder vom
+  Spieler stehen, Quelle `life/index.ts` `trafficSolids`): davor halten, nach einer Weile vorbei, wenn die Gegenspur frei ist
+  (`Look.pass`, Seitenabstand 0,6 m); von der Welt aufgestellte Räder (Tag `parked`) halten die Bahn nicht auf. **Strenge Probe**
+  (`flowHarness.ts`, `strict.test.ts`): alle Körper in der Lage, die das Bild zeichnet (`followVehicle` aus `chassis.ts`), jeder
+  Schritt, ab 5 cm, nach Paar-Art, nur 130 m um den Spieler (am Rand wendet der Verkehr auf engstem Raum). Die alte Probe sah nur
+  Autos, Räder und Busse in der Lage der Simulation, alle 0,5 s, ab 20 cm, ohne Bahn, Geparktes und Spieler; deshalb meldete sie 0,
+  während der Spieler Autos ineinander und die Bahn durch ein Auto sah. **Offen:** (1) Der Kreisel staut sich mit der Vorfahrt der
+  Bahn stärker (Stillstand 50 bis 75 % statt 25 %, Bahn zeitweise gehalten); die alten Ziele stehen im Kopf von `flow.test.ts`.
+  (2) Mit Spielerauto-Attrappe und Rollern auf der Fahrbahn bleiben Berührungen von Autos, Rädern und Bussen mit ihnen, der
+  Ausweichabstand reicht nicht immer. (3) Zwei Gelenkbusse, die aus verschiedenen Bögen in dieselbe Spur einbiegen, berühren sich
+  höchstens einmal je zehn Minuten (`bus/bus`). (4) Von der Welt in die Gleise gestellte Räder (`parkedbike/tram`) sind
+  Sache der Welt. Die Karosserie der Autos folgt dem Boden nicht (Räder auf `ch.lift` plus Ruhehöhe; Nicken und Rollen sind auf
+  0,045 bis 0,06 rad begrenzt): das schräge Auto auf dem Bild des Spielers war die Überlappung in der Kurve, kein Kippen.
 - **Stadtbahn und Bus**: siehe Abschnitt "Bahn und Bus".
 - **Tauben** (`flock.ts`): Schwärme picken auf dem Platz, fliegen vor dem Spieler, Hunden und Radfahrern auf und landen
   an einem anderen Platz.
