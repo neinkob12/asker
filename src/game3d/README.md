@@ -203,6 +203,26 @@ getestet; gezeichnet wird in den `*View.ts`. Zufall nur fest aus Schlüsseln (`k
   Nachts weniger und andere Leute, bei Regen ein Teil mit Schirm. Runde Hindernisse (der Brunnen) stehen in
   `LifePlaces.obstacles`: Dort steht niemand, und kein Weg führt hindurch (`SegmentGrid.nearest` überspringt Strecken mit
   `ref` −1, darum zählte der Brunnenring für die Passanten nicht).
+  **Verhalten der Passanten (14.12.2026, Neubau der Steuerung):** Der Körper ist die Wahrheit. Jeder Passant hat einen
+  `heading`, dreht ihn mit begrenzter Rate (5,2 rad/s auf der Stelle, im Gehen weniger: Bogenradius ab einem halben Meter) auf
+  einen Punkt mit Vorausblick (0,7 bis 2,4 m) zu und geht immer dorthin, wohin der Körper zeigt; das Tempo fällt mit dem
+  Winkel zum Ziel (bei einer Kehrtwende steht er, dreht sich, geht los). **Ursache des Rückwärtsgehens:** Die Blickrichtung
+  wurde als Vektor weichgezogen und wieder normiert; bei genau entgegengesetzter neuer Richtung (neuer Weg beginnt gegen die
+  Gehrichtung) ist das ein fester Punkt, der Körper blieb bis zu 25 s verkehrt herum, während die Position schon dem neuen
+  Weg folgte. Die Wegsuche nimmt jetzt von zwei Wegen den mit der kleineren Kehrtwende. Weitere Regeln: Ausweichen mit
+  Gedächtnis (Seite bleibt 1,4 s, früher bei schneller Begegnung), Abstand 0,5 m (nur wer geht, macht Platz), Stau ist ein
+  Zustand (`Walker.wait`: `light`, `traffic`, `queue`, `jam`), festgefahrene gehen kurz durch andere hindurch;
+  gegen Festes (`WalkEnv.solid`) schleift er vorbei und hält sich danach eng am Weg (`hug`). Übergänge: `buildWalkGraph`
+  nimmt die echten Übergänge der Welt (`crossings`, nur 8 im Kiez) und die Überwege an den Straßenenden; auf die Fahrbahn
+  geht er nur dort (`Span`, nach und nach gesucht). An Ampeln wartet er bis zum Rot der Autos (`signals.ts`, parallele Gruppe
+  der Spuren), ohne Ampel schaut er auf den Verkehr (`CrowdInput.vehicles`); nach 26 s geht er trotzdem. Türen
+  (`CrowdOptions.doors`): Manche erscheinen vor einer Tür, manche gehen hinein und sind weg; nichts erscheint oder verschwindet
+  im Blickfeld des Spielers (`CrowdInput.yaw`, Wand dazwischen zählt als unsichtbar). Beim Stehen schaut er ins Schaufenster
+  (`fronts`) oder um sich. Tempo als Daten (`WALKER_SPECS`, persönlicher Faktor 0,93 bis 1,07, Eilige 1,15 bis 1,27, Regen +10 %).
+  Wegsuche höchstens eine je Schritt. Die Umgebung (`walkEnv.ts`) ist aus `createLife` herausgezogen, damit die Probe dieselbe
+  Welt benutzt. **Probe:** `walkHarness.ts` (`runWalkProbe`, Welt ohne Browser, Verkehr mit Ampeln, ein Spieler geht durch die
+  Menge) zählt Rückwärts-Gehen, Zappeln, Stehen ohne Grund, Fahrbahn abseits der Übergänge, Wände und Möbel, Abstand, Ampeln,
+  Auftauchen im Blick und das Gehtempo; `walkers.test.ts` prüft Grenzwerte.
 - **Szenen** (`scenes.ts`): Schlange am Büdchen, Raucher vor der Kneipe (Glut, nachts mit Licht), Grüppchen, die reden
   (`talk`, Blick zueinander), ein Streit (`angry`/`scared`), ein Straßenmusiker mit Gitarre und Zuhörern, jemand, der beim
   Telefonieren auf und ab geht, ein Pärchen vor dem Schaufenster, Wartende an der Haltestelle, die einsteigen.

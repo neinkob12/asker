@@ -57,6 +57,9 @@ interface Dressed {
   rng: () => number;
   nextGesture: number;
   glance: boolean;
+  /** Sieht gerade zum Spieler (Sekunden übrig) und Wartezeit bis zum nächsten Blick. */
+  glanceLeft: number;
+  glanceCool: number;
 }
 
 export interface WalkersView {
@@ -181,6 +184,8 @@ export function createWalkersView(
       rng,
       nextGesture: 1 + rng() * 4,
       glance: rng() < 0.45,
+      glanceLeft: 0,
+      glanceCool: 0,
     };
   };
 
@@ -215,6 +220,13 @@ export function createWalkersView(
         const ry = -w.dx;
         const moving = w.speed;
         d.nextGesture -= dt;
+        // Blick zum Spieler: nur kurz, wenn er nah vorbeigeht, danach eine Weile nicht mehr.
+        d.glanceLeft -= dt;
+        d.glanceCool -= dt;
+        if (d.glance && distance < 3.8 && d.glanceCool <= 0 && d.glanceLeft <= 0) {
+          d.glanceLeft = 1 + d.rng() * 1.2;
+          d.glanceCool = 10 + d.rng() * 10;
+        }
         d.figures.forEach((figure, i) => {
           const lateral = d.figures.length === 2 ? (i === 0 ? -0.34 : 0.34) : 0;
           const fx = w.x + rx * lateral;
@@ -225,7 +237,7 @@ export function createWalkersView(
           figure.object.visible = shown;
           if (!shown) return;
           // Blick: Wer nah am Spieler vorbeigeht, sieht manchmal kurz hin; Pärchen sehen sich beim Reden an.
-          if (d.glance && distance < 6) figure.lookAt(camera.position);
+          if (d.glanceLeft > 0) figure.lookAt(camera.position);
           else if (d.figures.length === 2) {
             const other = d.figures[1 - i].object.position;
             look.set(other.x, other.y + 1.55, other.z);
