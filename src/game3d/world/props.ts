@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { keyedRandom } from '../../core';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import { makeCanvas } from '../textures/canvas';
 import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
@@ -468,9 +469,13 @@ export function buildProps(
       uniform vec3 tint;
       varying vec2 vCorner;
       varying float vFade;
+      const float HALO_SOFT = ${LIGHT_STYLE.halo.soft.toFixed(2)};
+      const float HALO_BROAD = ${LIGHT_STYLE.halo.broad.toFixed(2)};
+      const float HALO_TIGHT = ${LIGHT_STYLE.halo.tight.toFixed(2)};
+      const float HALO_CORE = ${LIGHT_STYLE.halo.core.toFixed(2)};
       void main() {
         float r = length(vCorner);
-        float glow = exp(-r * r * 4.0) * 0.8 + exp(-r * r * 22.0) * 0.6;
+        float glow = exp(-r * r * HALO_SOFT) * HALO_BROAD + exp(-r * r * HALO_TIGHT) * HALO_CORE;
         glow *= 1.0 - smoothstep(0.85, 1.0, r);
         gl_FragColor = vec4(tint * glow * strength * vFade, 1.0);
       }
@@ -502,9 +507,13 @@ export function buildProps(
       decals: decals.count,
     },
     setNight(strength, fogDensity, wetness) {
-      poolMaterial.uniforms.strength.value = strength * 0.42;
+      poolMaterial.uniforms.strength.value = strength * LIGHT_STYLE.pool.strength;
       poolMaterial.uniforms.fogDensity.value = fogDensity;
-      haloMaterial.uniforms.strength.value = strength * (0.22 + Math.min(0.5, fogDensity * 18) + wetness * 0.18);
+      haloMaterial.uniforms.strength.value =
+        strength *
+        (LIGHT_STYLE.halo.base +
+          Math.min(LIGHT_STYLE.halo.maxFog, fogDensity * LIGHT_STYLE.halo.fog) +
+          wetness * LIGHT_STYLE.halo.wet);
       materials.glowProps.color.setScalar(0.35 + strength * 0.65);
       printMaterial.emissiveIntensity = strength * 0.9;
       gallery?.vehicles?.material.setNight(strength);
