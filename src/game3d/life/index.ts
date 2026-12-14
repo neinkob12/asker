@@ -46,7 +46,7 @@ export interface LifeOptions {
 /** Kennung des Spielerautos unter den beweglichen Hindernissen (das eigene Auto überspringt sie bei der Kollision). */
 export const PLAYER_CAR_ID = -9000;
 /** Ab diesem Tempo (m/s) wirft das Spielerauto Passanten um, statt an ihnen anzuhalten. */
-export const RUN_OVER_SPEED = 2;
+export const RUN_OVER_SPEED = 1.1;
 
 /** Das Auto, das der Spieler fährt: Das Leben bremst davor, weicht ihm aus und merkt sich seine Körper. */
 export interface PlayerCar {
@@ -59,6 +59,8 @@ export interface PlayerCar {
   /** Tempo in Weltkoordinaten (m/s). */
   vx: number;
   vy: number;
+  /** Wie viele Passanten das Fahrzeug seit dem letzten Lesen getroffen hat; wer es liest, setzt es auf 0 zurück. */
+  struck?: number;
 }
 
 /** Ein Auto im Verkehr, das der Spieler nehmen könnte. */
@@ -110,7 +112,7 @@ export interface Life {
   advance(seconds: number, camera: Object3D): void;
   /** Aktuelle Rechtecke von Bahn und Bus (für Stöße mit dem Spieler). */
   footprints(): Footprint[];
-  /** Autos im Verkehr, die stehen oder fahren (ohne Räder und Roller), im Umkreis um einen Punkt. */
+  /** Fahrzeuge im Verkehr (Autos, Räder und Roller), die stehen oder fahren, im Umkreis um einen Punkt. */
   trafficCars(x: number, y: number, radius: number): TrafficCar[];
   /**
    * Nimmt ein Auto aus dem Verkehr (der Spieler steigt ein): Der Fahrer steigt links aus und rennt auf dem Wegnetz davon.
@@ -373,13 +375,15 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     publishColliders();
   };
 
-  /** Passanten vor dem Spielerauto springen weg; wen es trotzdem erwischt, fällt hin und steht wieder auf. */
+  /**
+   * Passanten vor dem Fahrzeug des Spielers weichen aus (zu Fuß bei Schritttempo, rennend bei Tempo). Wen es ab
+   * Schritttempo trotzdem berührt, fällt hin und steht wieder auf (kein Blut, keine Toten). Nie bleibt ein Fahrzeug an
+   * einer Person hängen: Leute sind für das Fahrzeug keine festen Hindernisse. Der einzige Aufruf der Trefferreaktion
+   * (`fights.runOver`) steht hier.
+   */
   const carAmongPeople = (car: PlayerCar) => {
     const speed = Math.hypot(car.vx, car.vy);
-    if (speed < 3) {
-      if (speed >= RUN_OVER_SPEED) fights.runOver(car, car.vx, car.vy);
-      return;
-    }
+    if (speed < 0.3) return;
     const fx = Math.cos(car.heading);
     const fy = Math.sin(car.heading);
     for (const w of crowd.walkers) {
@@ -388,10 +392,10 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       const ry = w.y - car.y;
       const along = rx * fx + ry * fy;
       const side = Math.abs(rx * fy - ry * fx);
-      if (along < 0 || along > car.hx + speed * 0.9 + 1.5 || side > car.hz + 1.7) continue;
-      startFlee(w, car.x, car.y, 2.4);
+      if (along < 0 || along > car.hx + speed * 0.9 + 1.5 || side > car.hz + 1.2) continue;
+      startFlee(w, car.x, car.y, speed < 3 ? 1.8 : 2.4);
     }
-    if (speed >= RUN_OVER_SPEED) fights.runOver(car, car.vx, car.vy);
+    if (speed >= RUN_OVER_SPEED) car.struck = (car.struck ?? 0) + fights.runOver(car, car.vx, car.vy);
   };
 
   /** Trägt alles Bewegliche, durch das der Spieler nicht laufen darf, in die Kollision ein (neu in jedem Schritt). */
@@ -523,7 +527,7 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
       const out: TrafficCar[] = [];
       for (const v of traffic.vehicles) {
         const spec = VEHICLE_SPECS[v.kind];
-        if (spec.edge || Math.hypot(v.x - x, v.y - y) > radius) continue;
+        if (Math.hypot(v.x - x, v.y - y) > radius) continue;
         out.push({
           id: v.id,
           kind: v.kind,

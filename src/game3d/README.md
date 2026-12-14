@@ -44,7 +44,7 @@ src/game3d/
                        und `tools/trees.blend` (zum Nachbearbeiten); fest gewürfelt, neu erzeugen ergibt dieselben Bäume
   tools/build-kiez.py  holt Grundrisse, Straßen, Grün und Bäume aus Overture Maps (Anleitung im Kopf der Datei)
   life/                Leben auf der Straße: Passanten, Szenen, Verkehr, Stadtbahn, Tauben (Logik ohne three.js plus *View.ts)
-  drive/               Autos klauen und fahren: Fahrphysik, Stöße, Kamera, Zielsuche (Logik ohne three.js) und `index.ts` als Verbindung
+  drive/               Autos, Räder und Roller klauen und fahren: Fahrphysik, Federung, Stöße, Verfolgerkamera, Zielsuche (Logik ohne three.js) und `index.ts` als Verbindung
   lab/                 Seite des Labors: Bedienfeld, Blickpunkte, Figurenreihe, Vielfalt (`gallery.ts`: 20 erfundene Figuren)
 public/game3d/models/  freie Modelle mit Herkunft und Lizenz (LIZENZ.md)
 ```
@@ -263,54 +263,72 @@ in der Anzeige steigt. Kein Blut, keine Waffen, keine Wunden. Kein Schaden am Sp
 
 ## Fahren
 
-Wunsch des Spielers: „Autos klauen: einsteigen und wegfahren.“ Wer neben einem Auto steht (Abstand zur Karosserie unter
-2,2 m, Blick bevorzugt), sieht „E Einsteigen“. Ein geparktes Auto steht (`ParkedCars` in `world/cars.ts`), eines im Verkehr
-nur, wenn es steht oder langsamer als 3 m/s fährt. Mit E sitzt der Spieler drin; E noch einmal steigt aus (nur unter
-2,5 m/s), das Auto bleibt als geparktes Auto mit Kollision dort stehen. Läden haben Vorrang: Zeigt der Laden einen Hinweis
-(„Hallo sagen“), gilt E dort.
+Wunsch des Spielers: „Autos klauen: einsteigen und wegfahren“, in **dritter Person**, mit gutem Fahrgefühl, dazu Fahrräder
+und E-Roller. Wer neben einem Fahrzeug steht (Abstand unter 2,2 m, Blick bevorzugt), sieht „E Einsteigen“ bzw. „E Aufsteigen“
+(Rad, Roller). Ein geparktes steht (`ParkedCars` in `world/cars.ts`), eines im Verkehr nur, wenn es steht oder langsamer als
+3 m/s fährt. E noch einmal steigt aus bzw. ab (Auto unter 2,5 m/s, Zweirad unter 4 m/s), das Fahrzeug bleibt dort stehen.
+Läden haben Vorrang: Zeigt der Laden einen Hinweis („Hallo sagen“), gilt E dort. Das Cockpit (flaches Bild mit Lenkrad) ist
+ganz weg; die Haubenkamera (V) sitzt ohne Innenraum vorn am Wagen.
 
 **Dateien (`src/game3d/drive/`)**
 
 | Datei | Inhalt |
 | --- | --- |
-| `model.ts` | Fahrphysik (reine Mathematik, getestet): Fahrradmodell mit Quertempo und Griff, Gas, Bremse und Rückwärts, Handbremse (Heck rutscht), weiches Einlenken und Rückstellen, Lenkwinkel nach Tempo und Reifengriff begrenzt, fester Schritt `DRIVE_STEP` (1/60 s) mit `carPose` fürs Bild |
-| `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken (Wände, Laternen, Bäume, Möbel, geparkte Autos), gegen Rechtecke (Verkehr, Bus, Bahn) und Kreise (Leute); Antwort mit Federn, Schrammen und Anecken |
-| `target.ts` | Zielsuche beim Einsteigen (`pickCar`) |
-| `rig.ts` | Fahrersitz, Mausblick mit weicher Rückkehr zur Fahrtrichtung, Abstand der Verfolgerkamera vor Wänden |
-| `carView.ts` | das gefahrene Auto im Bild (ein Draw Call, Modell und Lack wie vorher, Bremslicht, bei Nacht Scheinwerferkegel) |
-| `index.ts` | `createDriving`: Ein- und Aussteigen, Eingabe, Kamera, Lenkrad und Armaturenbrett als eigene Ebene |
+| `model.ts` | Fahrphysik (reine Mathematik, getestet): Fahrradmodell mit Längs-, Quertempo und Gierrate, Gas und Bremse mit Pedalglättung, Rückwärts erst nach Stillstand (`REVERSE_DELAY`), Untersteuern, Tempo-abhängiger Lenkeinschlag, Handbremse (Heck verliert weich Griff und gewinnt ihn zurück), Ausrollen; alle Werte je Modell als Daten in `MODELS`; fester Schritt `DRIVE_STEP` (1/60 s), `carPose`/`bodyPose` fürs Bild |
+| `suspension.ts` | gefederter Aufbau (Heben, Rollen, Nicken) aus vier Radhöhen plus Beschleunigung und Querkraft; Zweiräder lehnen sich in die Kurve |
+| `collide.ts` | Stöße: gedrehtes Rechteck gegen Strecken, Rechtecke und (optional) Kreise; Antwort mit Federn, Schrammen, Anecken |
+| `rig.ts` | Verfolgerkamera als reine Mathematik: gefedert hinter und über dem Wagen, schaut in die Kurve, zieht bei Tempo zurück (Sichtfeld wächst), freie Maus mit Rückkehr nach `LOOK_HOLD` (1,5 s), Wandabstand per Strahl mit weichem Verkürzen, Blick nach hinten erst nach `REVERSE_VIEW_AFTER` Rückwärtsfahrt; Modi `chase`, `far`, `hood` |
+| `wheels.ts` | Rechnung für Raddrehen und Lenken (Ackermann) für eine Liste von Radobjekten (`applyWheels`); `CarView.setWheels` ist vorbereitet, aber **noch nicht angeschlossen**, weil die Modelle ihre Räder noch eingebacken haben |
+| `riderView.ts` | Fahrerfigur auf Rad und Roller (Figur aus `createFigure`, lehnt mit dem Zweirad) |
+| `carView.ts` | das gefahrene Fahrzeug im Bild (ein Draw Call, Modell und Lack, Bremslicht, Scheinwerferkegel bei Nacht, nicht bei Zweirädern) |
+| `probe.ts`, `probe.test.ts` | Fahr-Bot (Pure Pursuit) und Messungen: 0 auf 50 km/h, Bremsweg, Wendekreis, Slalom, Kurve mit Vollgas, Handbremsrutsch; die Tests prüfen die Kennzahlen je Modell |
+| `target.ts` | Zielsuche beim Einsteigen (`pickCar`), Namen, `isRideModel` |
+| `index.ts` | `createDriving`: Ein- und Aussteigen mit weichem Kameraübergang (`TRANSITION_SECONDS` 0,5 s), Eingabe, Kamera, Fahrerfigur, Aufmerksamkeit |
 
-**Tasten:** W Gas, S Bremse und Rückwärts, A D Lenken, Leertaste Handbremse, V Kamera (Fahrersitz oder Verfolger), E ein-
-und aussteigen, Maus: umsehen (der Blick kehrt nach 0,9 s Ruhe weich zur Fahrtrichtung zurück). Tempo in km/h unten.
+Dazu `world/twoWheelers.ts` (Maße und Hilfen für Rad `bike` und E-Roller `escooter`). Geparkte Räder und aufrechte Roller aus
+den Straßenmöbeln werden über `FurnitureLayer.intercept` zu Instanzen in `ParkedCars` (Kapazität 260 bzw. 120), damit man
+sie nehmen und wieder abstellen kann; Möbelkacheln, die schon zusammengefasst sind, lassen sich nicht einzeln leeren.
+
+**Tasten:** W Gas, S Bremse und Rückwärts, A D Lenken, Leertaste Handbremse, V Kamera (Verfolger, weit, Haube), E ein- und
+aussteigen bzw. auf- und absteigen, Maus: umsehen (der Blick kehrt nach 1,5 s Ruhe weich zurück). Tempo in km/h unten.
+
+**Fahrgefühl (Messwerte der Tests):** 0 auf 50 km/h in 3,3 bis 4,4 s (Van etwa 6 s), Bremsen aus 50 km/h auf 10 bis 12,5 m,
+Wendekreis Kleinwagen 9,3 m bis SUV 12,3 m (Van 15,6 m), Ausrollen von 50 auf 36 km/h in etwa 3,3 s. Rad bis 25 km/h
+(W = treten, weiches Anfahren), Roller bis 20 km/h, beide wendig (Wendekreis um 3 m), fallen nie um und stehen bei hartem
+Aufprall (über 3 m/s).
 
 **Wie es zusammenhängt**
 
 - Der Fahrer eines Autos aus dem Verkehr steigt links aus und rennt auf dem Wegnetz davon (`life.takeTrafficCar`,
   `crowd.spawnRunner`); das Auto ist aus dem Verkehr genommen. Die Aufmerksamkeit steigt beim Klauen (30 % geparkt, 50 %
   Verkehr) und bei harten Stößen (+5 % ab 6 m/s).
-- Das Spielerauto steht jedes Bild als Rechteck in den beweglichen Hindernissen (`PLAYER_CAR_ID`) und als drei Punkte
+- Das Spielerfahrzeug steht jedes Bild als Rechteck in den beweglichen Hindernissen (`PLAYER_CAR_ID`) und als drei Punkte
   unter den Fußgängern der Verkehrssimulation: Der Verkehr bremst davor und wartet.
-- Passanten: Wer in der Fahrlinie steht (Tempo über 3 m/s), rennt weg. Wen das Auto ab 2 m/s trotzdem erwischt (`RUN_OVER_SPEED`),
-  fällt hin, liegt und steht wieder auf (`knockDown` in `people/reactions.ts`, `fights.runOver`). Unter 2 m/s sind Leute fest wie
-  Wände. Kein Blut, keine Toten.
-- Beim Klauen nimmt `ParkedCars.take` das Auto aus den Instanzen und die vier Strecken aus dem `SegmentGrid`; `put` stellt es
-  mit gleichem Modell und Lack wieder hin. Im Auto zeigt `Player` nichts mehr an (`setDriving`), die Maus gibt dem Fahren
-  einen Blickversatz.
-- Fester Schritt: Die Physik rechnet in 1/60-s-Schritten, Kollision nach jedem Schritt, das Bild interpoliert Lage und
-  Kurs (`carPose`); Neigung und Nicken des Aufbaus folgen weich (wie beim Verkehr). Die Kamera weitet den Blick bis +7° bei
-  Höchsttempo, Neigung und Nicken zählen nur zu einem Drittel.
-- Fahrersitz: Die Karosserie ist dort aus, ein Lenkrad (dreht mit dem Lenkwinkel), Armaturenbrett, Dachkante und Säulen
-  stehen als eigene Ebene (`stage.addOverlay`) davor. Verfolger (V): Kamera hinter dem Wagen, folgt dem Kurs mit 0,35 s Verzug
-  und rückt vor Wänden heran.
+- **Leute sind nie fest** (`solidCircles: false`). `carAmongPeople` in `life/index.ts` lässt Fußgänger in der Fahrlinie
+  ausweichen; ab `RUN_OVER_SPEED` (1,1 m/s) trifft das Fahrzeug, `fights.runOver` wird nur an dieser einen Stelle gerufen,
+  `PlayerCar.struck` bremst das Fahrzeug leicht (`PERSON_DRAG`). Kein Blut, keine Toten.
+- **Ursache des Schirm-Fehlers:** Leute waren unter 2 m/s feste Kreise, das Auto blieb an ihnen hängen (auch an liegenden),
+  und der Schirm war eine Instanz, die vor `fights.apply` gesetzt wurde und beim Hinfallen oder Wegschieben schwebend am
+  alten Ort blieb. Beides behoben (nie fest; kein Schirm bei `rooted`). Der Fehler ließ sich im Labor nicht Bild für Bild
+  genau nachstellen, die Ursachen stammen aus dem Lesen des Codes.
+- Beim Klauen nimmt `ParkedCars.take` das Fahrzeug aus den Instanzen und die Strecken aus dem `SegmentGrid` (Zweiräder haben
+  keine); `put` stellt es mit gleichem Modell und Lack wieder hin. Im Fahrzeug zeigt `Player` nichts mehr an
+  (`setDriving`), Ego-Hände sind aus.
+- Fester Schritt: Physik in 1/60-s-Schritten, Kollision nach jedem Schritt, das Bild interpoliert Lage und Kurs, die Kamera
+  rechnet aus dem interpolierten Stand, daher kein Zittern auch bei schwankendem `dt` (Test in `rig.test.ts`).
+- Zweiräder: Neigung mit umgekehrtem Vorzeichen wie bei `life/trafficView.ts`, Fahrer sitzt drauf, Kamera näher und tiefer,
+  Gehsteige sind befahrbar.
 
-**Stellschrauben:** `TOP_SPEED_FACTOR` (Höchsttempo = Verkehrstempo × 1,9, `model.ts`), `HANDLING` je Art (Beschleunigung,
-Bremse, Anschlag, Griff, Radstand), `GRIP_HANDBRAKE`, `STEER_IN`/`STEER_OUT`; `BOUNCE`, `SCRAPE`, `SPIN` in `collide.ts`;
-`EXIT_MAX_SPEED`, `HEAT_*`, `FOV_BOOST` in `index.ts`; `ENTER_REACH` und `ENTER_MAX_SPEED` in `target.ts`; `LOOK_HOLD` und
-`LOOK_RETURN` in `rig.ts`.
+**Stellschrauben:** `MODELS` in `model.ts` (Höchsttempo, Beschleunigung, Bremse, Lenkanschlag, Griff, Federung je Modell),
+`DRAG`, `HANDBRAKE_YAW`, `HANDBRAKE_YAW_LIMIT`, `REVERSE_DELAY`; `BOUNCE`, `SCRAPE`, `SPIN` in `collide.ts`;
+`EXIT_MAX_SPEED`, `EXIT_MAX_SPEED_RIDE`, `TRANSITION_SECONDS`, `HEAT_*` in `index.ts`; `ENTER_REACH` und `ENTER_MAX_SPEED`
+in `target.ts`; `LOOK_HOLD`, `LOOK_RETURN`, `REVERSE_VIEW_AFTER` und `chaseTuning` in `rig.ts`; `RUN_OVER_SPEED` in
+`life/index.ts`.
 
-**Labor:** `&auto=1` setzt den Spieler in das nächste geparkte Auto. Haken: `kiezLab.drive.enter()` (Auto in Reichweite, sonst
-das nächste im Umkreis von 60 m), `.exit()`, `.state` (Tempo, Lage, Kamera, stärkster Stoß), `.hold({ throttle, brake, steer,
-handbrake })` (Eingabe von Hand, `null` gibt die Tasten frei), `.place(x, y, heading, speed)`, `.setCamera('cockpit' | 'chase')`;
+**Labor:** `&auto=1` setzt den Spieler in das nächste geparkte Auto, `&auto=rad` aufs Rad, `&auto=roller` auf den Roller.
+Haken: `kiezLab.drive.enter()` (Auto in Reichweite, sonst das nächste im Umkreis von 60 m), `.enterModel(modell, radius)`,
+`.exit()`, `.state` (Tempo, Gang, Lage, Kamera, stärkster Stoß), `.hold({ throttle, brake, steer, handbrake })` (Eingabe von
+Hand, `null` gibt die Tasten frei), `.place(x, y, heading, speed)`, `.setCamera('chase' | 'far' | 'hood')`;
 `kiezLab.simulate(dt)` rechnet das Fahren mit.
 
 **Gemessen** (Chlodwigplatz, Chromium ohne Grafikkarte, Auflösung 1280 × 800): im Auto 320–350 Draw Calls und 1,4–1,8 Mio.
@@ -320,7 +338,7 @@ Dreiecke (gleich wie zu Fuß).
 
 - Die Vorderräder sind im Blender-Modell nicht getrennt: Sie schlagen nicht ein und drehen sich nicht (nur das Lenkrad dreht).
   Dafür müsste `tools/build-vehicles.py` die Räder als eigene Teile ausgeben.
-- Die Karosserie wirft im Fahrersitz keinen Schatten (sie ist dort aus); Spiegel, Tür und Motorhaube fehlen im Vordergrund.
+- Das gefahrene Fahrzeug ist in der Verfolgerkamera voll sichtbar; kein Innenraum (Haubenkamera ohne Cockpit).
 - Bus und Bahn sind Hindernisse, schieben aber nichts; der Verkehr weicht dem Spielerauto nur durch Bremsen aus (kein
   Hupen, kein Ausscheren, keine Unfälle zwischen Verkehrsfahrzeugen).
 - Kein Ton (Motor, Reifen, Aufprall), keine Folgen im Spiel (Polizei, Schaden am Auto, Tankfüllung).

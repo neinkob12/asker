@@ -8,6 +8,7 @@ import { Matrix4, Object3D, type PerspectiveCamera, Quaternion, Vector3 } from '
 import { keyedRandom } from '../../core';
 import { lineLength, pointAlong, type Segment, type SegmentGrid } from './geo';
 import { boxCollider, type PropContext } from './placement';
+import { isTwoWheelerModel, TWO_WHEELER_SIZE } from './twoWheelers';
 import type { KiezRoad } from './types';
 import {
   createVehicleMaterial,
@@ -39,9 +40,12 @@ const MODELS = [
 ] as const;
 
 /** Weitere Modelle, die nur durch den Spieler dazukommen (ein Taxi, das er aus dem Verkehr geklaut und abgestellt hat). */
-const EXTRA_MODELS = ['taxi'] as const;
+const EXTRA_MODELS = ['taxi', 'bike', 'escooter'] as const;
 /** Platz für abgestellte Autos des Spielers je Modell (zusätzlich zu den geparkten). */
 const SPARE = 8;
+/** Fahrräder und Roller stehen überall an den Straßen (`twoWheelers.ts`): Platz für alle und die, die der Spieler abstellt. */
+const TWO_WHEELER_CAPACITY: Readonly<Record<string, number>> = { bike: 260, escooter: 120 };
+const sizeOf = (id: string) => TWO_WHEELER_SIZE[id] ?? vehicleSize(id);
 
 const REFRESH_SECONDS = 0.5;
 const REFRESH_METERS = 3;
@@ -185,7 +189,7 @@ class ParkedField extends Object3D {
 export function buildCars(ctx: PropContext): CarsResult {
   const { data } = ctx;
   const ids: string[] = [...MODELS.map((m) => m.id), ...EXTRA_MODELS];
-  const sizes = ids.map((id) => vehicleSize(id));
+  const sizes = ids.map((id) => sizeOf(id));
   const total = MODELS.reduce((sum, m) => sum + m.weight, 0);
   const cars: Parked[] = [];
   const spots: { x: number; y: number }[] = [];
@@ -243,7 +247,7 @@ export function buildCars(ctx: PropContext): CarsResult {
   const material = createVehicleMaterial({ lights: false });
   const perModel = ids.map((_, i) => cars.filter((car) => car.model === i).length);
   ids.forEach((id, i) => {
-    const capacity = Math.max(1, perModel[i]) + SPARE;
+    const capacity = TWO_WHEELER_CAPACITY[id] ?? Math.max(1, perModel[i]) + SPARE;
     for (const [lod, list] of [
       ['near', field.near],
       ['far', field.far],
@@ -307,7 +311,10 @@ export function buildCars(ctx: PropContext): CarsResult {
         paint: input.paint,
         alive: true,
         collider: -1,
-        segments: boxSegments(input.x, input.y, input.heading, sizes[model].length / 2, sizes[model].width / 2),
+        // Räder und Roller stehen ohne Kollision (man läuft und fährt daran vorbei, sie sind keine Wand).
+        segments: isTwoWheelerModel(input.model)
+          ? []
+          : boxSegments(input.x, input.y, input.heading, sizes[model].length / 2, sizes[model].width / 2),
       };
       cars.push(car);
       for (const segment of car.segments) grid?.add(segment);

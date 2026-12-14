@@ -10,8 +10,9 @@
 //   &anzeige=0 (ohne Anzeige: Uhr, Geld, Ort, Fadenkreuz)  &hinweis=1 (Anzeige mit Hinweis auf die Taste E)
 //   &gruppe=1..5 (Ansicht Vielfalt: welche fünf Figuren)  &rueck=1 (von hinten)
 //   &stimmung=neutral|froh|wuetend|aengstlich|traurig (Gesichtsausdruck aller Figuren; ohne Angabe zeigt jede ihren eigenen)
-//   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; im Spiel: E steigt ein und aus, W Gas, S Bremse und
-//   Rückwärts, A D lenken, Leertaste Handbremse, V Kamera Fahrersitz oder Verfolger)
+//   &auto=1 (der Spieler sitzt am Start im nächsten geparkten Auto; &auto=rad oder &auto=roller: auf dem nächsten Fahrrad bzw.
+//   E-Roller; im Spiel: E steigt ein, auf oder ab, W Gas (Rad: treten), S Bremse und Rückwärts, A D lenken, Leertaste
+//   Handbremse, V Kamera Verfolger, weit oder Motorhaube, Maus dreht die Kamera um das Fahrzeug)
 //   &fps=1 (Anzeige: Bilder pro Sekunde und längstes Bild)  &leben=0 (ohne Leben auf der Straße)  &zeitpunkt=<Sekunden> (das Leben so weit vorspulen und anhalten, für Bilder)
 
 import './lab.css';
@@ -547,7 +548,10 @@ function start(): void {
     }
   });
   // &auto=1: gleich im nächsten geparkten Auto sitzen (Bilder und Tests).
-  if (params.get('auto') === '1') driving.enterNearest(80);
+  const autoStart = params.get('auto');
+  if (autoStart === '1') driving.enterNearest(80);
+  else if (autoStart === 'rad') driving.enterNearest(80, 'bike');
+  else if (autoStart === 'roller') driving.enterNearest(80, 'escooter');
   stage.start();
 
   // Für Bildschirmfotos und zum Ausprobieren in der Konsole.
@@ -565,6 +569,8 @@ function start(): void {
       drive: {
         /** Steigt ein: in das Auto in Reichweite, sonst in das nächste geparkte im Umkreis von 60 m. */
         enter: () => driving.enter() || driving.enterNearest(60),
+        /** Steigt in das nächste geparkte Fahrzeug eines Modells (`'bike'`, `'escooter'`, `'klein'` …) im Umkreis. */
+        enterModel: (model: string, radius = 60) => driving.enterNearest(radius, model),
         exit: () => driving.exit(),
         hold: driving.hold,
         place: driving.place,
