@@ -144,6 +144,8 @@ export interface Life {
   people(): { x: number; y: number; phase: string; key: string; heading: number }[];
   /** Der Spieler deckt sich (Block): Gegenschläge werden abgefangen. */
   setBlocking(on: boolean): void;
+  /** Der Spieler liegt am Boden: Angreifer lassen ab. */
+  setPlayerDown(on: boolean): void;
   /** Schläge der Gegner auf den Spieler seit dem letzten Aufruf (leert die Liste). */
   takePlayerHits(): PlayerHit[];
   /** Messpunkte der Figuren im Kampf (Proben und Tests). */
@@ -588,6 +590,9 @@ export function createLife(scene: Scene, kiez: Kiez, options: LifeOptions = {}):
     },
     setBlocking(on) {
       fights.setBlocking(on);
+    },
+    setPlayerDown(on) {
+      fights.setPlayerDown(on);
     },
     takePlayerHits() {
       return fights.takePlayerHits();

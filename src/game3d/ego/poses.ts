@@ -1,14 +1,15 @@
 // Haltungen der Hände in Ego-Sicht. Alles in Metern im Raum der Kamera: x nach rechts, y nach oben, −z nach vorn.
 // Hände zeigen sich nur, wenn man etwas tut (Handy, Tütchen und Geld, Fäuste); sonst ist das Bild frei.
 
-export type HandState = 'none' | 'phone' | 'give' | 'fists' | 'guard';
-export const HAND_STATES: readonly HandState[] = ['none', 'phone', 'give', 'fists', 'guard'];
+export type HandState = 'none' | 'phone' | 'give' | 'fists' | 'guard' | 'joint';
+export const HAND_STATES: readonly HandState[] = ['none', 'phone', 'give', 'fists', 'guard', 'joint'];
 export const HAND_STATE_LABELS: Record<HandState, string> = {
   none: 'Keine',
   phone: 'Handy',
   give: 'Übergabe',
   fists: 'Fäuste',
   guard: 'Deckung',
+  joint: 'Joint',
 };
 
 type Vec = readonly [number, number, number];
@@ -121,6 +122,18 @@ export const POSES: Record<HandState, StatePose> = {
       curl: 0.95,
       thumb: 1,
       pole: [0.5, -1, 0.15],
+    },
+  },
+  // Joint: nur die Ruhehaltung (Zug am Mund); der Ablauf des Rauchens kommt aus ego/joint.ts (`jointFrame`).
+  joint: {
+    left: null,
+    right: {
+      wrist: [0.04, -0.15, -0.23],
+      aim: [-0.2, 0.9, -0.4],
+      palm: [-0.3, 0.05, 0.95],
+      curl: 0.55,
+      thumb: 0.75,
+      pole: [0.5, -1, 0.2],
     },
   },
   // Block (rechte Maustaste): beide Fäuste hoch vor das Gesicht, die Unterarme stehen fast senkrecht, die Ellbogen eng.
