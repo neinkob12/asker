@@ -10,6 +10,8 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var vehicles: Node3D
 var current_vehicle: Node = null
+var peds: PedManager
+const PED_COUNT := 36
 
 
 func _ready() -> void:
@@ -41,6 +43,11 @@ func _ready() -> void:
 	vehicles.name = "Vehicles"
 	add_child(vehicles)
 	player.request_enter.connect(_on_request_enter)
+	player.punch_hit.connect(func(target: Node3D, dir: Vector3) -> void: (target as Pedestrian).hit(dir))
+	peds = PedManager.new()
+	peds.name = "Passanten"
+	add_child(peds)
+	peds.setup(PED_COUNT)
 	day_night.night_changed.connect(_on_night)
 	set_process(true)
 	_dev_args()
@@ -124,6 +131,19 @@ func _dev_args() -> void:
 	if args.has("pitch"):
 		player.pitch = deg_to_rad(float(args["pitch"]))
 		player.head.rotation.x = player.pitch
+	if args.has("ped"):
+		# Ein Passant direkt vor dem Spieler (für Bilder); mit --punch wird er geschlagen
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var ped: Pedestrian = peds.peds[0]
+		ped.global_position = player.global_position + player.global_transform.basis * Vector3(0, 0, -float(args["ped"]))
+		ped.state = Pedestrian.State.PAUSE
+		ped.pause_time = 999.0
+		ped.model.rotation.y = player.rotation.y
+		ped.look_yaw = player.rotation.y
+		if args.has("punch"):
+			await get_tree().create_timer(float(args["punch"])).timeout
+			ped.hit(-player.global_transform.basis.z)
 	if args.has("car"):
 		var pp := player.global_position + player.global_transform.basis * Vector3(0, 0, -7.0)
 		var v := spawn_vehicle(String(args["car"]), Color(0.55, 0.06, 0.07), Transform3D(Basis(Vector3.UP, player.rotation.y + float(args.get("carturn", "0.4"))), pp))
