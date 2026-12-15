@@ -386,7 +386,7 @@ func _add_parked_cars() -> void:
 			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
 			mm.set_instance_transform(k, t)
 			var pc: Array = c["paint"]
-			mm.set_instance_custom_data(k, Color(pc[0], pc[1], pc[2], 1.0))
+			mm.set_instance_custom_data(k, Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear())   # placement: sRGB, Shader: linear
 			parked_transforms[model].append(t)
 			var body := StaticBody3D.new()
 			body.transform = t

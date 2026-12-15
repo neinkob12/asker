@@ -34,7 +34,7 @@ OUT = ROOT / "godot/assets"
 
 KIND_MATERIAL = {
     "paint": dict(metallic=0.35, roughness=0.32),
-    "glass": dict(metallic=0.0, roughness=0.05, blend=True),
+    "glass": dict(metallic=0.0, roughness=0.06),     # Autoglas: dunkel und undurchsichtig (Stufe 1: vorher durchsichtig)
     "rubber": dict(metallic=0.0, roughness=0.92),
     "chrome": dict(metallic=1.0, roughness=0.18),
     "plastic": dict(metallic=0.0, roughness=0.55),
@@ -77,12 +77,12 @@ def part_primitive(part, kinds, model_name, offset=(0, 0, 0)):
         material = Material("paint", (*base, 1.0), **spec)
         color = np.repeat(((0.55 + 0.45 * ao)[:, None]), 3, axis=1)
     else:
-        a = 0.35 if kind == "glass" else 1.0
-        material = Material(kind, (1, 1, 1, a), **spec)
+        material = Material(kind, (1, 1, 1, 1.0), **spec)
         color = (rgb[None, :] * (0.55 + 0.45 * ao)[:, None]).astype(np.float32)
         if kind == "glass":
-            material = Material(kind, (*rgb, 0.35) if rgb.sum() > 0 else (0.05, 0.07, 0.09, 0.35), **spec)
-            color = np.repeat(((0.7 + 0.3 * ao)[:, None]), 3, axis=1)
+            # Scheiben: dunkles Blaugrau, voll deckend (nichts schaut durch die Karosserie), die Spiegelung macht der Himmel.
+            material = Material(kind, (0.045, 0.06, 0.075, 1.0), **spec)
+            color = np.repeat(((0.8 + 0.2 * ao)[:, None]), 3, axis=1)
     return Primitive(material, to_godot(pos), idx, to_godot(nrm), color)
 
 

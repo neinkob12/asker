@@ -566,12 +566,16 @@ def build_walkable(walk, buildings_union):
 
 PARK_CURB_GAP = 0.22
 CAR_MODELS = [("klein", 0.28), ("kombi", 0.24), ("limousine", 0.12), ("suv", 0.16), ("van", 0.1), ("taxi", 0.03)]
-CAR_PAINTS = [(0.62, 0.64, 0.66), (0.05, 0.05, 0.06), (0.9, 0.9, 0.88), (0.08, 0.14, 0.3), (0.55, 0.06, 0.07),
-              (0.3, 0.32, 0.35), (0.12, 0.28, 0.18), (0.75, 0.7, 0.55), (0.4, 0.17, 0.08)]
+# Lacke wie im Browser-Spiel (cars.ts PAINTS): viel Grau, Schwarz, Weiß und Silber, dazu ein paar Farben (sRGB).
+CAR_PAINT_HEX = [0xb9bcc0, 0x1d1f23, 0xe6e6e2, 0x24344e, 0x7a1f1f, 0x565a60, 0x2f4a3a, 0x8a8f96, 0xc7b68a, 0x3a3f46,
+                 0x15171a, 0xd8d8d4, 0x5a2430, 0x2a5a8a]
+CAR_PAINTS = [(round(((h >> 16) & 255) / 255, 3), round(((h >> 8) & 255) / 255, 3), round((h & 255) / 255, 3))
+              for h in CAR_PAINT_HEX]
 
 
 def build_placement(data, plaza, walk, walkable, building_polys, tree_rng):
     rng = random.Random(7)
+    paint_rng = random.Random(4711)   # eigener Strom: neue Farben verschieben die Lage der Autos nicht
     roads = [(r, LineString(list(zip(r["line"][0::2], r["line"][1::2])))) for r in data["roads"]]
     all_lines = STRtree([l for _, l in roads])
     bounds = box(-HALF + 2, -HALF + 2, HALF - 2, HALF - 2)
@@ -631,7 +635,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng):
                     heading = math.atan2(uy, ux) if side > 0 else math.atan2(-uy, -ux)
                     heading += rng.uniform(-0.02, 0.02)
                     placement["cars"].append({"model": name, "x": round(x, 2), "y": round(y, 2),
-                                              "yaw": round(heading, 3), "paint": list(rng.choice(CAR_PAINTS))})
+                                              "yaw": round(heading, 3), "paint": list(paint_rng.choice(CAR_PAINTS))})
                 d += length + rng.uniform(0.7, 1.6)
 
     # Laternen entlang der Straßen auf dem Gehweg.
