@@ -1,0 +1,86 @@
+class_name Mats
+extends RefCounted
+## Gemeinsame Materialien. Alles, was nachts anders aussieht (Fenster, Lichter), hängt an `set_night`.
+
+static var _shaders: Dictionary = {}
+static var _facade: ShaderMaterial
+static var _roof: ShaderMaterial
+static var _ground: Dictionary = {}
+static var _emissive: Array = []   # [material, tagesenergie, nachtenergie]
+
+const GROUND_KINDS := {
+	"asphalt": 0, "sidewalk": 1, "curb": 2, "lawn": 3, "trackbed": 4, "rail": 5, "marking": 6, "plaza": 7,
+}
+
+
+static func shader(name: String) -> Shader:
+	if not _shaders.has(name):
+		_shaders[name] = load("res://shaders/%s.gdshader" % name)
+	return _shaders[name]
+
+
+static func facade() -> ShaderMaterial:
+	if _facade == null:
+		_facade = ShaderMaterial.new()
+		_facade.shader = shader("facade")
+	return _facade
+
+
+static func roof() -> ShaderMaterial:
+	if _roof == null:
+		_roof = ShaderMaterial.new()
+		_roof.shader = shader("roof")
+	return _roof
+
+
+static func ground(kind_name: String) -> ShaderMaterial:
+	if not _ground.has(kind_name):
+		var m := ShaderMaterial.new()
+		m.shader = shader("ground")
+		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
+		if kind_name == "marking":
+			m.render_priority = 1
+		_ground[kind_name] = m
+	return _ground[kind_name]
+
+
+## Material für einen Teil eines Welt-Meshes anhand seines Namens aus der GLB-Datei.
+static func world_material(material_name: String) -> Material:
+	match material_name:
+		"facade":
+			return facade()
+		"roof":
+			return roof()
+		_:
+			if GROUND_KINDS.has(material_name):
+				return ground(material_name)
+	return null
+
+
+## Lack eines Autos als eigenes ShaderMaterial (für fahrbare Autos); im MultiMesh kommt die Farbe aus INSTANCE_CUSTOM.
+static func paint(color: Color = Color(0.5, 0.5, 0.5)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader("paint")
+	m.set_shader_parameter("tint", color)
+	return m
+
+
+## Merkt ein leuchtendes Material: Energie bei Tag und bei Nacht.
+static func register_emissive(m: StandardMaterial3D, day: float, night: float) -> void:
+	m.emission_enabled = true
+	if m.emission.get_luminance() < 0.01:
+		m.emission = Color(1, 0.85, 0.6)
+	_emissive.append([m, day, night])
+
+
+static func set_night(amount: float) -> void:
+	if _facade:
+		_facade.set_shader_parameter("night", amount)
+	for e in _emissive:
+		var m: StandardMaterial3D = e[0]
+		m.emission_energy_multiplier = lerpf(e[1], e[2], amount)
+
+
+static func set_wetness(amount: float) -> void:
+	for k in _ground:
+		_ground[k].set_shader_parameter("wetness", amount)

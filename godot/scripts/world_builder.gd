@@ -1,0 +1,407 @@
+class_name WorldBuilder
+extends Node3D
+## Baut die Welt aus den GLB-Dateien (assets/world, assets/props, assets/vehicles) und data/placement.json.
+
+const CURB := 0.14
+
+var placement: Dictionary
+var props_scene: Node3D
+var lights: Array = []          # Laternenlichter (OmniLight3D)
+var parked: Array = []          # {body: StaticBody3D, model, paint, index}
+var parked_multimeshes: Dictionary = {}   # model -> MultiMeshInstance3D
+var parked_transforms: Dictionary = {}    # model -> Array[Transform3D]
+var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
+
+const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
+		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
+const NO_COLLIDER := ["manhole", "drain", "bikewreck"]
+
+
+static func at(x: float, y: float, h: float = 0.0) -> Vector3:
+	return Vector3(x, h, -y)
+
+
+func build() -> void:
+	var f := FileAccess.open("res://data/placement.json", FileAccess.READ)
+	placement = JSON.parse_string(f.get_as_text())
+	_add_ground()
+	_add_buildings()
+	_add_outskirts()
+	_add_gate_and_plaza()
+	_add_props()
+	_add_trees()
+	_add_parked_cars()
+	_add_transit()
+	_add_bounds()
+
+
+func _tiles(path: String, shadows: bool) -> Node3D:
+	var root := (load(path) as PackedScene).instantiate() as Node3D
+	for tile in root.get_children():
+		var mi := tile as MeshInstance3D
+		if mi == null:
+			continue
+		var mesh := mi.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s)
+			var repl := Mats.world_material(mat.resource_name if mat else "")
+			if repl:
+				mesh.surface_set_material(s, repl)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.create_trimesh_collision()
+		stats["tiles"] += 1
+	add_child(root)
+	return root
+
+
+func _add_ground() -> void:
+	var g := _tiles("res://assets/world/ground.glb", false)
+	g.name = "Ground"
+
+
+func _add_buildings() -> void:
+	var b := _tiles("res://assets/world/buildings.glb", true)
+	b.name = "Buildings"
+
+
+func _add_outskirts() -> void:
+	# Dunkle Fläche weit außen, damit hinter dem Rand kein Nichts liegt.
+	var plane := MeshInstance3D.new()
+	var m := PlaneMesh.new()
+	m.size = Vector2(6000, 6000)
+	plane.mesh = m
+	plane.position = Vector3(0, -0.05, 0)
+	plane.material_override = Mats.ground("asphalt")
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plane)
+
+
+func _add_bounds() -> void:
+	var h: float = placement["bounds"] + 1.0
+	var body := StaticBody3D.new()
+	body.name = "Bounds"
+	for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(2, 60, 2.0 * h) if dir.x != 0 else Vector3(2.0 * h, 60, 2)
+		cs.shape = box
+		cs.position = dir * (h + 1.0) + Vector3(0, 25, 0)
+		body.add_child(cs)
+	add_child(body)
+
+
+func _add_gate_and_plaza() -> void:
+	var gp: Dictionary = placement["gate"]
+	var gate := Severinstor.new()
+	gate.name = "Severinstorburg"
+	add_child(gate)
+	gate.build(gp["width"], gp["depth"], gp["wing"])
+	gate.position = at(gp["x"], gp["y"], CURB)
+	gate.rotation.y = deg_to_rad(gp["angle_deg"])
+	# Brunnen
+	var fw: Array = placement["plaza"]["fountain_world"]
+	var r: float = placement["plaza"]["fountain"]["radius"]
+	var fountain := Node3D.new()
+	fountain.name = "Brunnen"
+	fountain.position = at(fw[0], fw[1], CURB + 0.012)
+	add_child(fountain)
+	var stone := ShaderMaterial.new()
+	stone.shader = Mats.shader("stone")
+	stone.set_shader_parameter("course", 0.25)
+	var rim := CSGCombiner3D.new()
+	rim.use_collision = true
+	fountain.add_child(rim)
+	var outer := CSGCylinder3D.new()
+	outer.radius = r + 0.35
+	outer.height = 0.55
+	outer.sides = 40
+	outer.position.y = 0.275
+	outer.material = stone
+	rim.add_child(outer)
+	var inner := CSGCylinder3D.new()
+	inner.radius = r
+	inner.height = 0.5
+	inner.sides = 40
+	inner.position.y = 0.36
+	inner.operation = CSGShape3D.OPERATION_SUBTRACTION
+	rim.add_child(inner)
+	var pillar := CSGCylinder3D.new()
+	pillar.radius = 0.35
+	pillar.height = 1.9
+	pillar.position.y = 0.95
+	pillar.material = stone
+	rim.add_child(pillar)
+	var bowl := CSGCylinder3D.new()
+	bowl.radius = 0.9
+	bowl.height = 0.25
+	bowl.position.y = 1.55
+	bowl.material = stone
+	rim.add_child(bowl)
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = r - 0.02
+	wm.bottom_radius = r - 0.02
+	wm.height = 0.02
+	wm.radial_segments = 40
+	var wmat := ShaderMaterial.new()
+	wmat.shader = Mats.shader("water")
+	wm.material = wmat
+	water.mesh = wm
+	water.position.y = 0.42
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fountain.add_child(water)
+	var spray := CPUParticles3D.new()
+	spray.position.y = 1.7
+	spray.amount = 120
+	spray.lifetime = 1.4
+	spray.direction = Vector3.UP
+	spray.spread = 28.0
+	spray.initial_velocity_min = 2.6
+	spray.initial_velocity_max = 4.2
+	spray.gravity = Vector3(0, -9.8, 0)
+	var dm := SphereMesh.new()
+	dm.radius = 0.025
+	dm.height = 0.05
+	dm.radial_segments = 6
+	dm.rings = 3
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.8, 0.9, 1.0, 0.6)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.material = dmat
+	spray.mesh = dm
+	fountain.add_child(spray)
+
+
+func _furniture_nodes() -> Node3D:
+	if props_scene == null:
+		props_scene = (load("res://assets/props/furniture.glb") as PackedScene).instantiate() as Node3D
+	return props_scene
+
+
+func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null:
+			continue
+		if m.resource_name == "light":
+			Mats.register_emissive(m, 0.05, 3.0)
+		elif m.resource_name == "glass":
+			m.metallic_specular = 0.9
+	return mesh
+
+
+func _add_props() -> void:
+	var root := Node3D.new()
+	root.name = "Props"
+	add_child(root)
+	var groups := {}
+	for p in placement["props"]:
+		var model: String = p["model"]
+		if not groups.has(model):
+			groups[model] = []
+		groups[model].append(p)
+	var furn := _furniture_nodes()
+	var colliders := StaticBody3D.new()
+	colliders.name = "PropColliders"
+	root.add_child(colliders)
+	for model in groups:
+		var node := furn.get_node_or_null(model) as MeshInstance3D
+		if node == null:
+			push_warning("Möbel fehlt: %s" % model)
+			continue
+		var mesh := _fix_prop_materials(node.mesh as ArrayMesh)
+		var list: Array = groups[model]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		var aabb := mesh.get_aabb()
+		for i in list.size():
+			var p: Dictionary = list[i]
+			var phi: float = p["yaw"] + PI * 0.5
+			var pos := at(p["x"], p["y"], CURB + (0.012 if model != "lantern" else 0.0))
+			var t := Transform3D(Basis(Vector3.UP, phi), pos)
+			mm.set_instance_transform(i, t)
+			if model == "lantern":
+				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
+			if not NO_COLLIDER.has(model):
+				_add_prop_collider(colliders, model, t, aabb)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = model
+		root.add_child(mmi)
+		stats["props"] += list.size()
+
+
+func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:
+	var cs := CollisionShape3D.new()
+	if POLES.has(model):
+		var cyl := CylinderShape3D.new()
+		cyl.radius = clampf(minf(aabb.size.x, aabb.size.z) * 0.5, 0.09, 0.25)
+		cyl.height = aabb.size.y
+		cs.shape = cyl
+		cs.transform = Transform3D(Basis.IDENTITY, t.origin + Vector3(0, aabb.size.y * 0.5, 0))
+	else:
+		var box := BoxShape3D.new()
+		box.size = aabb.size
+		cs.shape = box
+		cs.transform = Transform3D(t.basis, t * (aabb.position + aabb.size * 0.5))
+	body.add_child(cs)
+
+
+func _add_lamp_light(parent: Node3D, pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.omni_range = 15.0
+	l.light_color = Color(1.0, 0.78, 0.5)
+	l.light_energy = 0.0
+	l.omni_attenuation = 1.6
+	l.shadow_enabled = false
+	parent.add_child(l)
+	lights.append(l)
+
+
+func _add_trees() -> void:
+	var scene := (load("res://assets/props/trees.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Trees"
+	add_child(root)
+	var by_variant := {}
+	for t in placement["trees"]:
+		var v: int = t["variant"]
+		if not by_variant.has(v):
+			by_variant[v] = []
+		by_variant[v].append(t)
+	var trunks := StaticBody3D.new()
+	root.add_child(trunks)
+	for v in by_variant:
+		var variant := scene.get_child(v) as Node3D
+		var list: Array = by_variant[v]
+		for part in variant.get_children():
+			var mi := part as MeshInstance3D
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mi.mesh
+			mm.instance_count = list.size()
+			for i in list.size():
+				var t: Dictionary = list[i]
+				var s: float = t["scale"]
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(s, s, s)), at(t["x"], t["y"], CURB)))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			root.add_child(mmi)
+		for t in list:
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.3
+			cyl.height = 4.0
+			cs.shape = cyl
+			cs.position = at(t["x"], t["y"], CURB + 2.0)
+			trunks.add_child(cs)
+		stats["trees"] += list.size()
+	scene.free()
+
+
+func _add_parked_cars() -> void:
+	var root := Node3D.new()
+	root.name = "ParkedCars"
+	add_child(root)
+	var groups := {}
+	for i in placement["cars"].size():
+		var c: Dictionary = placement["cars"][i]
+		if not groups.has(c["model"]):
+			groups[c["model"]] = []
+		groups[c["model"]].append(i)
+	for model in groups:
+		var idxs: Array = groups[model]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = CarModels.merged(model)
+		mm.instance_count = idxs.size()
+		var aabb := mm.mesh.get_aabb()
+		parked_transforms[model] = []
+		for k in idxs.size():
+			var c: Dictionary = placement["cars"][idxs[k]]
+			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
+			mm.set_instance_transform(k, t)
+			var pc: Array = c["paint"]
+			mm.set_instance_custom_data(k, Color(pc[0], pc[1], pc[2], 1.0))
+			parked_transforms[model].append(t)
+			var body := StaticBody3D.new()
+			body.transform = t
+			body.collision_layer = 1
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(aabb.size.x * 0.98, aabb.size.y * 0.9, aabb.size.z)
+			cs.shape = box
+			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
+			body.add_child(cs)
+			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k})
+			root.add_child(body)
+			parked.append(body)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = model
+		root.add_child(mmi)
+		parked_multimeshes[model] = mmi
+		stats["cars"] += idxs.size()
+
+
+## Nimmt ein geparktes Auto aus der Kulisse (wird zum fahrbaren Auto).
+func take_parked(body: StaticBody3D) -> Dictionary:
+	var info: Dictionary = body.get_meta("parked_car")
+	var mmi: MultiMeshInstance3D = parked_multimeshes[info["model"]]
+	mmi.multimesh.set_instance_transform(info["mm_index"], Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -50, 0)))
+	var result := {"model": info["model"], "paint": info["paint"], "transform": body.global_transform}
+	parked.erase(body)
+	body.queue_free()
+	return result
+
+
+func _add_transit() -> void:
+	var tram: Dictionary = placement["tram"]
+	var root := Node3D.new()
+	root.name = "Stadtbahn"
+	add_child(root)
+	var cab := CarModels.merged("tram_nf_cab")
+	var mid := CarModels.merged("tram_nf_mid")
+	var base := Transform3D(Basis(Vector3.UP, tram["yaw"] - PI * 0.5), at(tram["x"], tram["y"], 0.02))
+	# Wagenfolge: Führerstand, Mittelteil, Führerstand (hinten umgedreht), je Teil entlang -Z
+	var cab_len := cab.get_aabb().size.z
+	var mid_len := mid.get_aabb().size.z
+	var offsets := [0.0, cab_len * 0.5 + mid_len * 0.5, cab_len * 0.5 + mid_len + cab_len * 0.5]
+	var meshes := [cab, mid, cab]
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[i]
+		var local := Transform3D(Basis.IDENTITY, Vector3(0, 0, offsets[i]))
+		if i == 2:
+			local = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, offsets[i]))
+		mi.transform = base * local
+		root.add_child(mi)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var a: AABB = (meshes[i] as Mesh).get_aabb()
+		box.size = a.size
+		cs.shape = box
+		cs.position = a.position + a.size * 0.5
+		body.add_child(cs)
+		mi.add_child(body)
+	if placement.has("bus"):
+		var bus: Dictionary = placement["bus"]
+		var bm := CarModels.merged("bus_solo")
+		var bmi := MeshInstance3D.new()
+		bmi.mesh = bm
+		bmi.transform = Transform3D(Basis(Vector3.UP, bus["yaw"] - PI * 0.5), at(bus["x"], bus["y"], 0.0))
+		root.add_child(bmi)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var a: AABB = bm.get_aabb()
+		box.size = a.size
+		cs.shape = box
+		cs.position = a.position + a.size * 0.5
+		body.add_child(cs)
+		bmi.add_child(body)

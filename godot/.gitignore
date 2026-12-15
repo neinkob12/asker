@@ -1,0 +1,9 @@
+# Import-Cache von Godot (entsteht beim ersten Öffnen)
+.godot/
+# Exporte
+export/
+*.exe
+*.pck
+*.apk
+# Zwischenstände
+*.tmp

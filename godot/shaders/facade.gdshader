@@ -1,0 +1,143 @@
+// Hausfassade aus Metern: Die Fenster sind kein Mesh, sondern ein Raster im Shader.
+// Eingaben je Ecke: COLOR.rgb = Wandfarbe, COLOR.a = Traufhöhe / 32, UV = (Meter entlang der Wand, Meter über dem Boden),
+// UV2 = (Zufallszahl des Hauses, Länge dieses Wandstücks).
+shader_type spatial;
+render_mode cull_back;
+
+#include "common.gdshaderinc"
+
+uniform float night : hint_range(0.0, 1.0) = 0.0;
+
+varying vec3 v_nrm;
+
+void vertex() {
+	v_nrm = NORMAL;
+}
+
+void fragment() {
+	vec3 wall = COLOR.rgb;
+	float eave = COLOR.a * 32.0;
+	float seed = UV2.x;
+	float wlen = UV2.y;
+	float u = UV.x;
+	float v = UV.y;
+	vec2 aa = vec2(fwidth(u), fwidth(v)) * 0.8 + 0.003;
+
+	// Putz: leichtes Rauschen und Schmutz unten
+	float n = vnoise(vec2(u, v) * 2.3) * 0.5 + vnoise(vec2(u, v) * 9.0) * 0.3 + vnoise(vec2(u, v) * 31.0) * 0.2;
+	vec3 albedo = wall * (0.86 + 0.28 * n);
+	albedo *= 1.0 - 0.28 * exp(-v * 0.9);
+	float rough = 0.92;
+	vec3 emit = vec3(0.0);
+	float spec = 0.25;
+
+	float wallish = step(abs(v_nrm.y), 0.55);
+	if (wallish > 0.5) {
+		float gh = 3.9;
+		float fh = 3.1;
+		float bay = 2.05 + floor(seed * 3.0) * 0.4;
+		float usable = max(wlen - 1.5, 0.0);
+		float nb = floor(usable / bay);
+		float off = (wlen - nb * bay) * 0.5;
+		float lu = u - off;
+		float bi = floor(lu / bay);
+		float bx = lu - bi * bay - bay * 0.5;
+		bool in_bay = lu > 0.0 && bi < nb;
+		bool shop = fract(seed * 13.7) > 0.5 && wlen > 6.5;
+
+		// Sockel, Gurtgesims und Traufgesims
+		if (v < 0.75) {
+			albedo = mix(albedo, vec3(0.16, 0.15, 0.15) * (0.8 + 0.4 * n), (1.0 - smoothstep(0.6, 0.75, v)));
+		}
+		float belt = rect(vec2(0.0, v), vec2(-1.0, gh - 0.12), vec2(1.0, gh + 0.1), vec2(0.0, aa.y));
+		albedo = mix(albedo, wall * 1.12, belt * 0.9);
+		float cornice = rect(vec2(0.0, v), vec2(-1.0, eave - 0.55), vec2(1.0, eave + 0.05), vec2(0.0, aa.y));
+		albedo = mix(albedo, wall * 1.1, cornice);
+		albedo *= 1.0 - 0.35 * rect(vec2(0.0, v), vec2(-1.0, eave - 0.62), vec2(1.0, eave - 0.55), vec2(0.0, aa.y));
+
+		if (in_bay) {
+			float row;
+			float fy;
+			if (v < gh) {
+				row = -1.0;
+				fy = v;
+			} else {
+				float fv = v - gh;
+				row = floor(fv / fh);
+				fy = fv - row * fh;
+			}
+			bool row_ok = (row < 0.0) || (gh + row * fh + 2.5 < eave);
+			if (row_ok) {
+				vec2 p = vec2(bx, fy);
+				float cellh = hash21(vec2(bi, row) + seed * 91.0);
+				vec2 lo;
+				vec2 hi;
+				if (row < 0.0) {
+					if (shop) {
+						lo = vec2(-bay * 0.5 + 0.22, 0.35);
+						hi = vec2(bay * 0.5 - 0.22, 2.75);
+					} else {
+						lo = vec2(-0.55, 1.1);
+						hi = vec2(0.55, 2.55);
+					}
+				} else {
+					float half_w = 0.52 + 0.14 * hash11(seed * 5.0);
+					lo = vec2(-half_w, 0.85);
+					hi = vec2(half_w, 2.4);
+				}
+				float frame_w = 0.075;
+				float outer = rect(p, lo, hi, aa);
+				float inner = rect(p, lo + frame_w, hi - frame_w, aa);
+				float frame = outer - inner;
+				// Fensterkreuz bei hohen Fenstern
+				float mull = 0.0;
+				if (!(row < 0.0 && shop)) {
+					mull = rect(p, vec2(-0.025, lo.y), vec2(0.025, hi.y), aa) * inner;
+					mull += rect(p, vec2(lo.x, (lo.y + hi.y) * 0.62 - 0.02), vec2(hi.x, (lo.y + hi.y) * 0.62 + 0.02), aa) * inner;
+					mull = clamp(mull, 0.0, 1.0);
+				}
+				// Laibung: oben und links liegt das Glas im Schatten
+				float depth_shade = 1.0 - 0.5 * rect(p, vec2(lo.x, hi.y - 0.22), vec2(hi.x, hi.y), aa)
+						- 0.3 * rect(p, vec2(lo.x, lo.y), vec2(lo.x + 0.12, hi.y), aa);
+				// Sims unter dem Fenster
+				float sill = rect(p, vec2(lo.x - 0.1, lo.y - 0.1), vec2(hi.x + 0.1, lo.y - 0.02), aa);
+				// Laden: Schild darüber
+				if (row < 0.0 && shop) {
+					float fascia = rect(p, vec2(-bay * 0.5 - 1.0, 2.9), vec2(bay * 0.5 + 1.0, 3.55), aa);
+					vec3 sign_col = mix(vec3(0.03, 0.05, 0.04), vec3(0.2, 0.03, 0.03), step(0.5, fract(seed * 37.0)));
+					sign_col = mix(sign_col, vec3(0.04, 0.05, 0.12), step(0.8, fract(seed * 23.0)));
+					albedo = mix(albedo, sign_col, fascia);
+					emit += sign_col * 0.8 * fascia * night;
+				}
+				albedo = mix(albedo, wall * 1.15, sill);
+
+				vec3 glass = mix(vec3(0.015, 0.02, 0.03), vec3(0.04, 0.05, 0.07), cellh) * depth_shade;
+				// Vorhänge bei manchen Fenstern
+				float curtain = step(0.7, hash21(vec2(bi, row) * 3.1 + seed * 17.0)) * rect(p, lo + frame_w, hi - frame_w, aa)
+						* smoothstep(hi.y - 0.8, hi.y - 0.2, p.y);
+				glass = mix(glass, vec3(0.5, 0.42, 0.32) * 0.5 * depth_shade, curtain * 0.7);
+				vec3 frame_col = vec3(0.62, 0.6, 0.56);
+				vec3 win = mix(glass, frame_col, clamp(frame + mull, 0.0, 1.0));
+				albedo = mix(albedo, win, outer);
+				rough = mix(rough, mix(0.08, 0.5, clamp(frame + mull, 0.0, 1.0)), outer);
+				spec = mix(spec, 0.8, outer * (1.0 - clamp(frame + mull, 0.0, 1.0)));
+
+				// Nachts leuchten einige Fenster warm.
+				float lit_h = hash21(vec2(bi, row) + seed * 57.0);
+				float lit = step(lit_h, 0.55) * smoothstep(lit_h * 0.5, lit_h * 0.5 + 0.2, night);
+				if (row < 0.0 && shop) {
+					lit = step(0.25, fract(seed * 7.0 + bi * 0.37)) * smoothstep(0.1, 0.5, night);
+				}
+				vec3 warm = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.9, 0.75), hash21(vec2(bi + 5.0, row) + seed * 3.0));
+				float inner_glow = inner * (1.0 - clamp(mull, 0.0, 1.0));
+				float brighter = 0.75 + 0.25 * smoothstep(lo.y, hi.y, p.y);
+				emit += warm * lit * inner_glow * brighter * (1.0 - curtain * 0.5) * 1.6;
+			}
+		}
+	}
+
+	ALBEDO = albedo;
+	ROUGHNESS = rough;
+	SPECULAR = spec;
+	EMISSION = emit;
+}
