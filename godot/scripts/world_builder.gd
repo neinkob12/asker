@@ -279,6 +279,10 @@ func _add_trees() -> void:
 	for v in by_variant:
 		var variant := scene.get_child(v) as Node3D
 		var list: Array = by_variant[v]
+		# Modell-Höhe dieser Art (Oberkante Laub) in Modelleinheiten; daraus der Maßstab je Baum.
+		var model_top := 0.0
+		for part in variant.get_children():
+			model_top = maxf(model_top, (part as MeshInstance3D).mesh.get_aabb().end.y)
 		for part in variant.get_children():
 			var mi := part as MeshInstance3D
 			var mm := MultiMesh.new()
@@ -291,18 +295,21 @@ func _add_trees() -> void:
 			mm.instance_count = list.size()
 			for i in list.size():
 				var t: Dictionary = list[i]
-				var s: float = t["scale"]
-				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(s, s, s)), at(t["x"], t["y"], CURB)))
+				# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
+				var sv: float = t["height"] / model_top
+				var basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
+				mm.set_instance_transform(i, Transform3D(basis, at(t["x"], t["y"], CURB)))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			root.add_child(mmi)
 		for t in list:
 			var cs := CollisionShape3D.new()
+			# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
 			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.3
-			cyl.height = 4.0
+			cyl.radius = 0.4
+			cyl.height = 2.6
 			cs.shape = cyl
-			cs.position = at(t["x"], t["y"], CURB + 2.0)
+			cs.position = at(t["x"], t["y"], CURB + 1.3)
 			trunks.add_child(cs)
 		stats["trees"] += list.size()
 	scene.free()

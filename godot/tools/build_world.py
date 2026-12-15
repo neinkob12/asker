@@ -698,8 +698,9 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng):
             continue
         if any(math.hypot(x - lx, y - ly) < 2.2 for lx, ly in lamp_points):
             continue
+        # Höhe in Metern (8 bis 14 m, Stadtbäume); world_builder rechnet daraus den Maßstab je Art.
         placement["trees"].append({"x": x, "y": y, "variant": tree_rng.randrange(5),
-                                   "scale": round(tree_rng.uniform(0.85, 1.25), 2),
+                                   "height": round(tree_rng.uniform(8.0, 14.0), 2),
                                    "yaw": round(tree_rng.uniform(0, 6.283), 2)})
 
     # Tram und Bus als Kulisse: eine Bahn auf dem Gleis nahe dem Platz.
