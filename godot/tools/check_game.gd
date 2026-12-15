@@ -305,7 +305,7 @@ func _run() -> void:
 	for i in 3:
 		main._on_punch_hit(victim, Vector3(0, 0.2, -1))
 	await wait(0.5)
-	ok(victim.state == Ped.State.RAGDOLL or victim.state == Ped.State.KO, "Mehrere Schläge werfen um")
+	ok(victim.state == Ped.State.RAGDOLL or victim.state == Ped.State.KO or victim.state == Ped.State.STAGGER, "Mehrere Schläge werfen um")
 	GS.health = 100.0
 	GS.down = false
 	GS.since_hit = 0.0

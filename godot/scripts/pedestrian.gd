@@ -7,9 +7,14 @@ signal arrived                      # ORDER-Ziel erreicht
 signal provoked(attacker_pos: Vector3)   # geschlagen worden (für Polizisten)
 signal retired                      # K.O. und weg (Kunden, Polizisten)
 
-enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT }
+enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT, STAGGER }
 
 const WALK_SPEED := 1.3
+const BLOWN_SPEED := 14.0               # darüber ist die Physik außer Kontrolle
+const RAGDOLL_MAX_TIME := 3.0           # spätestens dann ist Ruhe (Pose wird festgehalten)
+const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie fällt
+const GETUP_BLEND_IN := 0.3
+const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
 const ANIM_WALK_SPEED := 0.85
@@ -78,6 +83,14 @@ var player_ref: Node3D
 var gawk_left := 0.0
 var flee_left := 0.0
 var can_get_up_always := false
+var hit_dir := Vector3.BACK
+var stagger_vel := Vector3.ZERO
+var prev_pose := {}
+var prev_dt := 0.016
+var pose_keys := {}
+var settling := false
+var settle_time := 0.0
+var getup_face_up := true
 
 
 func setup(seed_value: int, outfit: Dictionary = {}, new_role := "civil") -> void:
@@ -250,11 +263,20 @@ func _physics_process(delta: float) -> void:
 			_do_move(delta, WALK_SPEED)
 		State.FLEE:
 			_do_move(delta, FLEE_SPEED)
+		State.STAGGER:
+			_do_stagger(delta)
 		State.RAGDOLL:
 			_do_ragdoll(delta)
 		State.GETUP:
 			_do_getup(delta)
 		State.KO:
+			if settling:
+				settle_time += delta
+				blend.amount = 1.0 - PoseLib.smooth01(settle_time / 0.5)
+				if settle_time >= 0.5:
+					blend.amount = 0.0
+					blend.snapshot.clear()
+					settling = false
 			if state_time > (6.0 if role != "civil" else 14.0):
 				_fade_and_respawn()
 		State.STAND:
@@ -349,13 +371,13 @@ func hit(direction: Vector3) -> void:
 ## Schlag vom Spieler: Schaden, kurzes Zucken, dann je nach Charakter zurückschlagen, fliehen oder gaffen.
 ## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
 func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
-	if state == State.RAGDOLL or state == State.KO:
+	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP:
 		return
 	health -= damage
 	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -3.0)
 	provoked.emit(attacker_pos)
 	if health <= 0.0:
-		start_ragdoll(direction * 3.2 + Vector3(0, 1.0, 0))
+		_begin_stagger(direction)
 		return
 	play_action(&"Hit_Chest")
 	flee_from = attacker_pos
@@ -538,7 +560,7 @@ func _do_fight(delta: float) -> void:
 func _update_look(delta: float) -> void:
 	if look_pose == null:
 		return
-	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO]
+	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER]
 	var want_w := 0.0
 	var want_yaw := 0.0
 	var want_pitch := 0.0
@@ -607,80 +629,176 @@ func _update_lod(delta: float) -> void:
 		anim_acc = 0.0
 
 
-func start_ragdoll(impulse_velocity: Vector3) -> void:
+## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
+## mit den Geschwindigkeiten aus der Animation weiter.
+func _begin_stagger(direction: Vector3) -> void:
+	phone_mode = false
+	phone.amount = 0.0
+	state = State.STAGGER
+	state_time = 0.0
+	hit_dir = Vector3(direction.x, 0.0, direction.z).normalized()
+	if hit_dir.length() < 0.1:
+		hit_dir = Vector3.BACK.rotated(Vector3.UP, look_yaw)
+	lod_every = 1
+	var anim := &"Hit_Head" if rng.randf() < 0.3 else &"Hit_Chest"
+	play_action(anim)
+	prev_pose = Ragdoll.pose_of(ragdoll, skeleton)
+	prev_dt = 0.016
+	stagger_vel = hit_dir * 2.4
+	# Gesicht zum Schläger drehen lassen wäre falsch: der Körper kippt in Schlagrichtung
+	velocity = stagger_vel
+
+
+func _do_stagger(delta: float) -> void:
+	_apply_gravity(delta)
+	stagger_vel = stagger_vel.move_toward(Vector3.ZERO, delta * 5.0)
+	velocity.x = stagger_vel.x
+	velocity.z = stagger_vel.z
+	move_and_slide()
+	lod_tick = lod_every
+	if state_time > STAGGER_TIME:
+		start_ragdoll(hit_dir * 1.6 + Vector3(0, 0.3, 0), true)
+		return
+	prev_pose = Ragdoll.pose_of(ragdoll, skeleton)
+	prev_dt = delta
+
+
+func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
 	phone_mode = false
 	phone.amount = 0.0
 	state = State.RAGDOLL
 	state_time = 0.0
 	ragdoll_rest_time = 0.0
-	anim_tree.active = false
 	collision_layer = 0
 	set_physics_process(true)
-	# Das Modell so lassen, wie es steht, Körper starten
-	ragdoll.physical_bones_start_simulation()
-	for c in ragdoll.get_children():
-		var pb := c as PhysicalBone3D
-		if pb:
-			pb.linear_velocity = impulse_velocity
-			pb.angular_velocity = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+	var dt := prev_dt if from_stagger else 0.0
+	var prev: Dictionary = prev_pose if from_stagger else {}
+	var base := Vector3(stagger_vel.x, 0.0, stagger_vel.z) if from_stagger else Vector3.ZERO
+	anim_tree.active = false
+	if not from_stagger:
+		base = impulse_velocity
+	Ragdoll.start(ragdoll, skeleton, prev, dt, base)
+	if from_stagger:
+		Ragdoll.push(ragdoll, impulse_velocity, 1.0)
 
 
 func _pb(bone: String) -> PhysicalBone3D:
-	return ragdoll.get_node_or_null("Physical Bone " + bone) as PhysicalBone3D
+	return Ragdoll.body(ragdoll, bone)
 
 
 ## Hüfte in Weltkoordinaten; während der Simulation zählt der Physik-Körper.
 func _hips_world() -> Vector3:
-	var pb := _pb("DEF-hips")
-	if pb and state == State.RAGDOLL:
-		return pb.global_position
+	if state == State.RAGDOLL:
+		return Ragdoll.bone_world(ragdoll, skeleton, "DEF-hips").origin
 	return skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin
 
 
 func _do_ragdoll(delta: float) -> void:
-	# Ruhe erkennen: Hüfte bewegt sich kaum
-	var pb := ragdoll.get_node_or_null("Physical Bone DEF-hips") as PhysicalBone3D
-	var speed := pb.linear_velocity.length() if pb else 0.0
-	if state_time > 1.2 and speed < 0.25:
+	Ragdoll.update(ragdoll, delta)
+	var blown := Ragdoll.max_speed(ragdoll) > BLOWN_SPEED     # Physik ist ausgerastet: sofort sauber hinlegen
+	if state_time > 0.6 and Ragdoll.at_rest(ragdoll):
 		ragdoll_rest_time += delta
 	else:
 		ragdoll_rest_time = 0.0
-	if (ragdoll_rest_time > 2.5 and state_time > 3.0) or state_time > 9.0:
-		# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
-		if can_get_up_always or rng.randf() < 0.65:
-			_begin_getup()
+	if not blown and ragdoll_rest_time < 0.25 and state_time < RAGDOLL_MAX_TIME:
+		return
+	var clean := not blown and LyingCheck.is_clean(ragdoll, skeleton, global_position.y)
+	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
+	if can_get_up_always or rng.randf() < 0.65:
+		_begin_getup()       # blendet aus jeder Lage (auch aus einem Knoten) in die saubere Liegepose und steht auf
+	else:
+		if clean:
+			_freeze_pose()    # Pose halten, Physik aus (kein Zittern mehr)
 		else:
-			state = State.KO
-			state_time = 0.0
-			knocked_out = true
+			_settle_clean()   # Knoten: weich in eine saubere Liegepose übergehen
+		state = State.KO
+		state_time = 0.0
+		knocked_out = true
 
 
-func _begin_getup() -> void:
-	# Pose im Weltraum festhalten, Körper stoppen, Wurzel unter die Hüfte setzen
+## Liegende Pose einfrieren: Körper aus, Knochenposen bleiben.
+func _freeze_pose() -> void:
 	var world_pose: Array[Transform3D] = []
 	for i in skeleton.get_bone_count():
-		world_pose.append(skeleton.global_transform * skeleton.get_bone_global_pose(i))
-	var hips := _hips_world()
-	var head_idx := skeleton.find_bone("DEF-head")
-	var head_w: Vector3 = world_pose[head_idx].origin
-	var head_pb := _pb("DEF-head")
-	if head_pb:
-		head_w = head_pb.global_position
-	ragdoll.physical_bones_stop_simulation()
-	var dir := head_w - hips
-	dir.y = 0
-	var yaw := look_yaw
-	if dir.length() > 0.1:
-		yaw = atan2(-dir.x, -dir.z) + PI
-	global_position = Vector3(hips.x, _ground_y(hips), hips.z)
-	rotation.y = 0
-	look_yaw = yaw
-	model.rotation.y = yaw
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	Ragdoll.stop(ragdoll)
 	var inv := skeleton.global_transform.affine_inverse()
 	blend.snapshot.clear()
 	for i in world_pose.size():
 		blend.snapshot.append(inv * world_pose[i])
+	blend.seq = []
+	blend.seq_time = -1.0
 	blend.amount = 1.0
+	settling = false
+
+
+func _ensure_keys() -> void:
+	if pose_keys.is_empty():
+		pose_keys = PoseLib.key_poses(skeleton, anim_player)
+
+
+## Ausrichtung am Boden: Figur so setzen, dass die gelegte Pose (Hüfte bei x=z=0) unter der liegenden Hüfte liegt,
+## Kopfrichtung wie die liegende Figur. Gibt true zurück, wenn die Figur auf dem Rücken liegt.
+func _align_to_lying() -> bool:
+	var hips := _hips_world()
+	var head_w: Vector3 = Ragdoll.bone_world(ragdoll, skeleton, "DEF-head").origin
+	var chest := _pb("DEF-spine.002")
+	var face_up := true
+	if chest:
+		var idx := skeleton.find_bone("DEF-spine.002")
+		var delta_basis: Basis = Ragdoll.bone_world(ragdoll, skeleton, "DEF-spine.002").basis * skeleton.get_bone_global_rest(idx).basis.inverse()
+		face_up = (delta_basis * Vector3.BACK).y >= 0.0   # Vorderseite zeigt nach oben
+	# Kopfrichtung waagerecht: Rücken = Kopf nach -Z des Modells, Bauch = Kopf nach +Z
+	var dir := head_w - hips
+	dir.y = 0.0
+	var yaw := look_yaw
+	if dir.length() > 0.05:
+		dir = dir.normalized()
+		var head_model_z := -1.0 if face_up else 1.0
+		# Modell-Yaw so, dass Rotation(yaw) * (0,0,head_model_z) == dir
+		yaw = atan2(dir.x, dir.z) - (0.0 if head_model_z > 0.0 else PI)
+	global_position = Vector3(hips.x, _ground_y(hips), hips.z)
+	rotation.y = 0.0
+	look_yaw = yaw
+	model.rotation.y = yaw
+	return face_up
+
+
+## Weiches Überblenden von der Ragdoll-Lage in die saubere Pose (gleiche Stelle, gleiche Richtung).
+func _settle_clean() -> void:
+	_ensure_keys()
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	var face_up := _align_to_lying()
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	blend.seq = [[0.0, pose_keys["back" if face_up else "belly"]]]
+	blend.seq_time = 0.0
+	blend.amount = 1.0
+	settle_time = 0.0
+	settling = true
+
+
+func _begin_getup() -> void:
+	_ensure_keys()
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	var face_up := _align_to_lying()
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	getup_face_up = face_up
+	blend.amount = 1.0
+	settling = false
+	blend.seq = PoseLib.get_up_sequence(pose_keys, getup_face_up)
+	blend.seq_time = 0.0
 	collision_layer = 8
 	anim_tree.active = true
 	_set_move_anim(0.0)
@@ -700,10 +818,19 @@ func _do_getup(delta: float) -> void:
 	velocity.x = 0
 	velocity.z = 0
 	move_and_slide()
-	blend.amount = clampf(1.0 - state_time / 1.1, 0.0, 1.0)
-	blend.amount = blend.amount * blend.amount * (3.0 - 2.0 * blend.amount)
-	if state_time >= 1.1:
+	var seq_len: float = blend.seq[blend.seq.size() - 1][0]
+	# erst weich aus der Ragdoll-Lage in die Abfolge, am Ende weich in die Animation
+	blend.seq_time = minf(state_time, seq_len)
+	if state_time < GETUP_BLEND_IN:
+		blend.amount = 1.0 - PoseLib.smooth01(state_time / GETUP_BLEND_IN)
+	elif state_time > seq_len:
 		blend.amount = 0.0
+	else:
+		blend.amount = 0.0
+	if state_time >= seq_len + GETUP_BLEND_OUT:
+		blend.amount = 0.0
+		blend.seq_time = -1.0
+		blend.seq = []
 		blend.snapshot.clear()
 		# Verärgert weglaufen
 		health = Balance.PED_HEALTH * 0.6
@@ -722,9 +849,11 @@ func _fade_and_respawn() -> void:
 		return
 	health = Balance.PED_HEALTH
 	# Wer liegen bleibt, ist nach einer Weile weg: an anderer Stelle steht eine neue Person
-	ragdoll.physical_bones_stop_simulation()
+	Ragdoll.stop(ragdoll)
 	blend.snapshot.clear()
 	blend.amount = 0.0
+	blend.seq_time = -1.0
+	blend.seq = []
 	var map := get_world_3d().navigation_map
 	var p := NavigationServer3D.map_get_random_point(map, 1, true)
 	global_position = p

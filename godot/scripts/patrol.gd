@@ -82,7 +82,7 @@ func _facing(o: Pedestrian) -> Vector3:
 
 
 func _active(o: Pedestrian) -> bool:
-	return is_instance_valid(o) and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP]
+	return is_instance_valid(o) and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.STAGGER]
 
 
 ## Sieht dieser Polizist den Punkt? Abstand, Blickrichtung (Kegel) und freie Sichtlinie.

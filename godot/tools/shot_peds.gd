@@ -17,6 +17,8 @@ func _initialize() -> void:
 	var evening := false
 	var multi := 1
 	var step := 12
+	var hit_deg := 0.0
+	var keys: Array = ["back", "belly", "sit", "crouch", "lean"]
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--mode="):
@@ -41,6 +43,10 @@ func _initialize() -> void:
 			turn = float(s.substr(7))
 		elif s.begins_with("--multi="):
 			multi = int(s.substr(8))
+		elif s.begins_with("--keys="):
+			keys = Array(s.substr(7).split(","))
+		elif s.begins_with("--hit="):
+			hit_deg = float(s.substr(6))
 		elif s.begins_with("--step="):
 			step = int(s.substr(7))
 		elif s.begins_with("--frames="):
@@ -105,7 +111,7 @@ func _initialize() -> void:
 		var p = PedC.new()
 		root.add_child(p)
 		p.setup(seeds[i], {}, role)
-		p.global_position = Vector3((i - (n - 1) * 0.5) * 1.3, 0.05, 0)
+		p.global_position = Vector3((i - (n - 1) * 0.5) * 2.0, 0.05, 0)
 		peds.append(p)
 	if side:
 		player.global_position = Vector3(dist, cy, 0)
@@ -133,6 +139,28 @@ func _initialize() -> void:
 		"walk":
 			for p in peds:
 				p.go_to(p.global_position + Vector3(0, 0, -30), PedC.WALK_SPEED)
+		"fall", "getup":
+			for p in peds:
+				p.stand_still(false)
+				p.stand_timer = 999.0
+				p.can_get_up_always = true
+				p.temper = "gawk"
+			for i in 20:
+				await physics_frame
+			var hd := deg_to_rad(hit_deg)
+			for p in peds:
+				var dir := Vector3(sin(hd), 0.0, cos(hd))
+				p.take_hit(dir, 999.0, p.global_position - dir)
+		"keys":
+			for i in peds.size():
+				var p = peds[i]
+				p.stand_still(false)
+				p.stand_timer = 999.0
+				p._ensure_keys()
+				p.anim_tree.active = false
+				p.blend.seq = [[0.0, p.pose_keys[keys[i % keys.size()]]]]
+				p.blend.seq_time = 0.0
+				p.global_position.x = (i - (peds.size() - 1) * 0.5) * 2.0
 		"handover":
 			for p in peds:
 				p.stand_still(false)
@@ -144,8 +172,11 @@ func _initialize() -> void:
 		await physics_frame
 	for k in multi:
 		for i in 3:
-			if mode == "walk" and side:
+			if (mode == "walk" or mode == "fall" or mode == "getup") and side:
 				var tp: Vector3 = peds[0].global_position
+				if mode != "walk":
+					tp = peds[0]._hips_world()
+					tp.y = 0.0
 				cam.look_at_from_position(tp + Vector3(dist, cy - tp.y, 0.0), tp + Vector3(0, cy - 0.1, 0))
 			await process_frame
 		var img := root.get_viewport().get_texture().get_image()
