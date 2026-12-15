@@ -37,6 +37,11 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	vehicles = Node3D.new()
+	vehicles.name = "Vehicles"
+	add_child(vehicles)
+	player.request_enter.connect(_on_request_enter)
+	day_night.night_changed.connect(_on_night)
 	set_process(true)
 	_dev_args()
 
@@ -85,10 +90,16 @@ func _process(_delta: float) -> void:
 		return
 	hud.clock_label.text = day_night.clock_text() + ("   (läuft)" if day_night.running else "")
 	hud.hint_label.text = player.focus if player.active else ""
-	hud.speed_label.text = ""
+	if current_vehicle != null:
+		hud.speed_label.text = "%d km/h" % int(absf((current_vehicle as Vehicle).forward_speed()) * 3.6)
+		hud.hint_label.text = "E  Aussteigen"
+	else:
+		hud.speed_label.text = ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact") and current_vehicle != null:
+		exit_vehicle()
 	if event.is_action_pressed("cycle_time"):
 		day_night.cycle()
 	if event.is_action_pressed("toggle_clock"):
@@ -113,6 +124,11 @@ func _dev_args() -> void:
 	if args.has("pitch"):
 		player.pitch = deg_to_rad(float(args["pitch"]))
 		player.head.rotation.x = player.pitch
+	if args.has("car"):
+		var pp := player.global_position + player.global_transform.basis * Vector3(0, 0, -7.0)
+		var v := spawn_vehicle(String(args["car"]), Color(0.55, 0.06, 0.07), Transform3D(Basis(Vector3.UP, player.rotation.y + float(args.get("carturn", "0.4"))), pp))
+		if args.has("drive"):
+			enter_vehicle(v)
 	if args.has("nohud"):
 		hud.visible = false
 	if args.has("shot"):
@@ -123,3 +139,52 @@ func _dev_args() -> void:
 		img.save_png(String(args["shot"]))
 		print("Bild gespeichert: ", args["shot"])
 		get_tree().quit()
+
+
+func _on_night(amount: float) -> void:
+	for v in vehicles.get_children():
+		(v as Vehicle).set_night(amount)
+
+
+## Auto nehmen: ein geparktes Auto aus der Kulisse wird zum fahrbaren Auto, ein schon fahrbares wird einfach bestiegen.
+func _on_request_enter(collider: Node) -> void:
+	var v: Vehicle
+	if collider.has_meta("parked_car"):
+		var info := world.take_parked(collider as StaticBody3D)
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
+	else:
+		v = collider as Vehicle
+	enter_vehicle(v)
+
+
+func spawn_vehicle(model: String, paint: Color, xf: Transform3D) -> Vehicle:
+	var v := Vehicle.new()
+	vehicles.add_child(v)
+	v.setup(model, paint)
+	v.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.25, 0))
+	v.set_night(day_night.night)
+	return v
+
+
+func enter_vehicle(v: Vehicle) -> void:
+	current_vehicle = v
+	player.set_active(false)
+	player.global_position = v.global_position
+	v.set_driver(true)
+	v.set_night(day_night.night)
+
+
+func exit_vehicle() -> void:
+	var v := current_vehicle as Vehicle
+	current_vehicle = null
+	v.set_driver(false)
+	var left := Vector3(-(v.size.x * 0.5 + 0.8), 0.25, 0)
+	var right := Vector3(v.size.x * 0.5 + 0.8, 0.25, 0)
+	var pos := v.global_transform * left
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0, 1, 0), pos + Vector3(0, 1, 0), 1)
+	if not space.intersect_ray(q).is_empty():
+		pos = v.global_transform * right
+	player.global_position = pos + Vector3(0, 0.3, 0)
+	player.rotation.y = v.rotation.y
+	player.set_active(true)

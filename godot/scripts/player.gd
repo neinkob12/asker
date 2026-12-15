@@ -26,7 +26,7 @@ var fist: MeshInstance3D
 var punch_anim := 0.0
 var ray: RayCast3D
 var focus: String = ""        # Hinweistext für die Anzeige
-var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var gravity := 22.0                # Spieler fällt etwas schneller als in echt (knackigerer Sprung)
 
 
 func _ready() -> void:
@@ -196,5 +196,6 @@ func _input(event: InputEvent) -> void:
 		var c := ray.get_collider()
 		if c is Node and ((c as Node).has_meta("parked_car") or (c as Node).is_in_group("vehicles")):
 			request_enter.emit(c)
+			get_viewport().set_input_as_handled()
 	if event.is_action_pressed("reset_player"):
 		velocity = Vector3.ZERO

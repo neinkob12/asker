@@ -87,13 +87,13 @@ static func parts(name: String) -> Dictionary:
 	var root := scene(name)
 	var info := {"body": null, "wheels": [], "size": Vector3.ONE}
 	var dummy: Array = []
-	var body := root.get_node("Body") as MeshInstance3D
+	var body := root.find_child("Body", true, false) as MeshInstance3D
 	var body_mesh := (body.mesh as ArrayMesh)
 	_replace_materials(body_mesh, dummy)
 	info["body"] = body_mesh
 	info["size"] = body_mesh.get_aabb().size
 	info["aabb"] = body_mesh.get_aabb()
-	for child in root.get_children():
+	for child in body.get_parent().get_children():
 		if child.name.begins_with("Wheel_"):
 			var wm := (child as MeshInstance3D).mesh as ArrayMesh
 			_replace_materials(wm, dummy)

@@ -21,7 +21,7 @@ window/vsync/vsync_mode=1
 
 [physics]
 
-3d/default_gravity=19.6
+3d/default_gravity=9.8
 common/physics_ticks_per_second=60
 
 [rendering]
