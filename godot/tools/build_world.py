@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from glb import Material, Node, Primitive, Writer  # noqa: E402
 from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
+from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -797,6 +798,12 @@ def main():
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11))
     placement["footprints"] = footprints
+    # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
+    rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
+    facade, fcounts = place_facade(data["buildings"], {"Severinstorburg"}, to_poly, polygons, walkable, data["roads"],
+                                   rail_lines, building_polys, GROUND_FLOOR, FLOOR)
+    placement["facade"] = facade
+    print("  Fassaden: " + ", ".join(f"{k} {v}" for k, v in sorted(fcounts.items())))
     with open(OUT_DATA / "placement.json", "w") as f:
         json.dump(placement, f, separators=(",", ":"))
     print(f"  placement.json: {len(placement['cars'])} Autos, {len(placement['props'])} Dinge, "

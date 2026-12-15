@@ -24,9 +24,10 @@ void fragment() {
 	vec2 aa = vec2(fwidth(u), fwidth(v)) * 0.8 + 0.003;
 
 	// Putz: leichtes Rauschen und Schmutz unten
-	float n = vnoise(vec2(u, v) * 2.3) * 0.5 + vnoise(vec2(u, v) * 9.0) * 0.3 + vnoise(vec2(u, v) * 31.0) * 0.2;
-	vec3 albedo = wall * (0.86 + 0.28 * n);
-	albedo *= 1.0 - 0.28 * exp(-v * 0.9);
+	// Putz: nur großflächige Töne, kein feines Korn (stilisiert, flächig)
+	float n = vnoise(vec2(u, v) * 0.6) * 0.7 + vnoise(vec2(u, v) * 2.2) * 0.3;
+	vec3 albedo = wall * (0.93 + 0.14 * n);
+	albedo *= 1.0 - 0.22 * exp(-v * 0.9);
 	float rough = 0.92;
 	vec3 emit = vec3(0.0);
 	float spec = 0.25;
@@ -75,7 +76,7 @@ void fragment() {
 				if (row < 0.0) {
 					if (shop) {
 						lo = vec2(-bay * 0.5 + 0.22, 0.35);
-						hi = vec2(bay * 0.5 - 0.22, 2.75);
+						hi = vec2(bay * 0.5 - 0.22, 2.62);
 					} else {
 						lo = vec2(-0.55, 1.1);
 						hi = vec2(0.55, 2.55);
@@ -85,7 +86,7 @@ void fragment() {
 					lo = vec2(-half_w, 0.85);
 					hi = vec2(half_w, 2.4);
 				}
-				float frame_w = 0.075;
+				float frame_w = 0.11;
 				float outer = rect(p, lo, hi, aa);
 				float inner = rect(p, lo + frame_w, hi - frame_w, aa);
 				float frame = outer - inner;
@@ -103,7 +104,12 @@ void fragment() {
 				float sill = rect(p, vec2(lo.x - 0.1, lo.y - 0.1), vec2(hi.x + 0.1, lo.y - 0.02), aa);
 				// Laden: Schild darüber
 				if (row < 0.0 && shop) {
-					float fascia = rect(p, vec2(-bay * 0.5 - 1.0, 2.9), vec2(bay * 0.5 + 1.0, 3.55), aa);
+					float fascia = rect(p, vec2(-bay * 0.5 - 1.0, 3.12), vec2(bay * 0.5 + 1.0, 3.62), aa);
+					// Markise: gestreift, zwischen Schaufenster und Schild
+					float awning = rect(p, vec2(-bay * 0.5 + 0.1, 2.68), vec2(bay * 0.5 - 0.1, 3.06), aa);
+					float stripe = step(0.5, fract((p.x + bay * 0.5) * 2.4));
+					vec3 awn = mix(vec3(0.42, 0.16, 0.13), vec3(0.78, 0.74, 0.64), stripe);
+					albedo = mix(albedo, awn, awning);
 					vec3 sign_col = mix(vec3(0.03, 0.05, 0.04), vec3(0.2, 0.03, 0.03), step(0.5, fract(seed * 37.0)));
 					sign_col = mix(sign_col, vec3(0.04, 0.05, 0.12), step(0.8, fract(seed * 23.0)));
 					albedo = mix(albedo, sign_col, fascia);

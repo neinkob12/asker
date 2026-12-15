@@ -29,6 +29,7 @@ func build() -> void:
 	_add_outskirts()
 	_add_gate_and_plaza()
 	_add_props()
+	_add_facade_parts()
 	_add_trees()
 	Greenery.build(self, placement)
 	_add_parked_cars()
@@ -236,6 +237,49 @@ func _add_props() -> void:
 		mmi.name = model
 		root.add_child(mmi)
 		stats["props"] += list.size()
+
+
+## Bauteile der Fassaden (Balkone, Schornsteine, Fallrohre): je Teil ein MultiMesh, Lage aus placement["facade"].
+## Eintrag: [Name, x, y, z, tx, tz, nx, nz], Basis = (Wandrichtung, hoch, heraus).
+func _add_facade_parts() -> void:
+	var items: Array = placement.get("facade", [])
+	if items.is_empty():
+		return
+	var scene := (load("res://assets/props/facade_parts.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Fassadenteile"
+	add_child(root)
+	var by_part := {}
+	for item in items:
+		var name: String = item[0]
+		if not by_part.has(name):
+			by_part[name] = []
+		by_part[name].append(item)
+	for part_name in by_part:
+		var node := scene.get_node_or_null(part_name) as MeshInstance3D
+		if node == null:
+			push_warning("Bauteil fehlt: %s" % part_name)
+			continue
+		var mesh := node.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		var list: Array = by_part[part_name]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			var it: Array = list[i]
+			var xf := Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])),
+					Vector3(it[1], it[2], it[3]))
+			mm.set_instance_transform(i, xf)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = part_name
+		mmi.multimesh = mm
+		root.add_child(mmi)
+	scene.free()
 
 
 func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:

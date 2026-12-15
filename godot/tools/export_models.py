@@ -238,6 +238,43 @@ def export_trees():
     print(f"  trees.glb: {size / 1024:.0f} KB, {len(roots)} Arten")
 
 
+# --- Bauteile der Fassaden -----------------------------------------------------------------------------------------
+
+# Balkone, Schornsteine, Fallrohr und Blumenkasten aus der Bauteil-Bibliothek des Browser-Spiels (facadeParts.ts).
+# Lokal: x entlang der Wand, y nach oben, z aus der Wand (wie im Browser-Spiel); die Platzierung dreht sie in place_facade.
+FACADE_PARTS = ["balcony_iron_26", "balcony_slab_26", "chimney_a", "chimney_b", "pipe_1m", "flowerbox"]
+PART_MATERIAL = {
+    "stone": dict(metallic=0.0, roughness=0.9),
+    "wood": dict(metallic=0.0, roughness=0.8),
+    "accent": dict(metallic=0.0, roughness=0.7),
+    "metal": dict(metallic=0.6, roughness=0.5),
+    "glass": dict(metallic=0.0, roughness=0.2),
+    "tile": dict(metallic=0.0, roughness=0.8),
+    "roofing": dict(metallic=0.0, roughness=0.85),
+    "plant": dict(metallic=0.0, roughness=0.9),
+}
+
+
+def facade_part_node(name, raw, colors, normals):
+    prims = []
+    for kind, m in raw["mats"].items():
+        pos = np.asarray(m["v"], np.float32).reshape(-1, 3) / 1000.0
+        nrm = np.array([normals[i] for i in m["n"]], np.float32)
+        nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
+        col = srgb_to_linear(np.array([[(colors[i] >> 16) & 255, (colors[i] >> 8) & 255, colors[i] & 255]
+                                       for i in m["c"]], np.float32))
+        material = Material(kind, (1, 1, 1, 1), **PART_MATERIAL[kind])
+        prims.append(Primitive(material, pos, np.asarray(m["i"], np.uint32), nrm, col))
+    return Node(name, merge(prims))
+
+
+def export_facade_parts():
+    data = json.load(open(DATA / "facade-parts.json"))
+    roots = [facade_part_node(n, data["parts"][n], data["colors"], data["normals"]) for n in FACADE_PARTS]
+    size = Writer().write(OUT / "props" / "facade_parts.glb", roots)
+    print(f"  facade_parts.glb: {size / 1024:.0f} KB, {len(roots)} Bauteile")
+
+
 if __name__ == "__main__":
     print("Fahrzeuge")
     export_vehicles()
@@ -245,3 +282,5 @@ if __name__ == "__main__":
     export_furniture()
     print("Baeume")
     export_trees()
+    print("Fassadenteile")
+    export_facade_parts()
