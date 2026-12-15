@@ -8,8 +8,6 @@ var placement: Dictionary
 var props_scene: Node3D
 var lights: Array = []          # Laternenlichter (OmniLight3D)
 var parked: Array = []          # {body: StaticBody3D, model, paint, index}
-var parked_multimeshes: Dictionary = {}   # model -> MultiMeshInstance3D
-var parked_transforms: Dictionary = {}    # model -> Array[Transform3D]
 var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
@@ -363,6 +361,13 @@ func _add_trees() -> void:
 	scene.free()
 
 
+## Geparkte Autos: je Modell und 64-m-Zelle zwei MultiMeshes, nah (8 000 Dreiecke, Schatten, bis 38 m) und fern (700 Dreiecke,
+## ohne Schatten, bis 220 m). Ein MultiMesh zeichnet immer alle Instanzen; mit Zellen und Sichtweite bleibt die Zahl klein.
+const CAR_NEAR_RANGE := 38.0
+const CAR_FAR_RANGE := 220.0
+const CAR_CELL := 64.0
+
+
 func _add_parked_cars() -> void:
 	var root := Node3D.new()
 	root.name = "ParkedCars"
@@ -370,25 +375,24 @@ func _add_parked_cars() -> void:
 	var groups := {}
 	for i in placement["cars"].size():
 		var c: Dictionary = placement["cars"][i]
-		if not groups.has(c["model"]):
-			groups[c["model"]] = []
-		groups[c["model"]].append(i)
-	for model in groups:
-		var idxs: Array = groups[model]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = CarModels.merged(model)
-		mm.instance_count = idxs.size()
-		var aabb := mm.mesh.get_aabb()
-		parked_transforms[model] = []
+		var key := "%s|%d|%d" % [c["model"], floori(c["x"] / CAR_CELL), floori(c["y"] / CAR_CELL)]
+		if not groups.has(key):
+			groups[key] = {"model": c["model"], "idx": []}
+		groups[key]["idx"].append(i)
+	for key in groups:
+		var model: String = groups[key]["model"]
+		var idxs: Array = groups[key]["idx"]
+		var near := _car_multimesh(CarModels.merged(model), idxs.size(), true)
+		var far := _car_multimesh(CarModels.far(model), idxs.size(), false)
+		var aabb := (near.multimesh as MultiMesh).mesh.get_aabb()
 		for k in idxs.size():
 			var c: Dictionary = placement["cars"][idxs[k]]
 			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
-			mm.set_instance_transform(k, t)
 			var pc: Array = c["paint"]
-			mm.set_instance_custom_data(k, Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear())   # placement: sRGB, Shader: linear
-			parked_transforms[model].append(t)
+			var lin := Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear()   # placement: sRGB, Shader: linear
+			for mmi in [near, far]:
+				mmi.multimesh.set_instance_transform(k, t)
+				mmi.multimesh.set_instance_custom_data(k, lin)
 			var body := StaticBody3D.new()
 			body.transform = t
 			body.collision_layer = 1
@@ -398,22 +402,38 @@ func _add_parked_cars() -> void:
 			cs.shape = box
 			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
 			body.add_child(cs)
-			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k})
+			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far]})
 			root.add_child(body)
 			parked.append(body)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.name = model
-		root.add_child(mmi)
-		parked_multimeshes[model] = mmi
+		near.name = "%s_nah" % key
+		far.name = "%s_fern" % key
+		root.add_child(near)
+		root.add_child(far)
 		stats["cars"] += idxs.size()
+
+
+func _car_multimesh(mesh: Mesh, count: int, is_near: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	if is_near:
+		mmi.visibility_range_end = CAR_NEAR_RANGE
+	else:
+		mmi.visibility_range_begin = CAR_NEAR_RANGE
+		mmi.visibility_range_end = CAR_FAR_RANGE
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
 
 
 ## Nimmt ein geparktes Auto aus der Kulisse (wird zum fahrbaren Auto).
 func take_parked(body: StaticBody3D) -> Dictionary:
 	var info: Dictionary = body.get_meta("parked_car")
-	var mmi: MultiMeshInstance3D = parked_multimeshes[info["model"]]
-	mmi.multimesh.set_instance_transform(info["mm_index"], Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -50, 0)))
+	for mmi in info["mmis"]:
+		(mmi as MultiMeshInstance3D).multimesh.set_instance_transform(info["mm_index"], Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -50, 0)))
 	var result := {"model": info["model"], "paint": info["paint"], "transform": body.global_transform}
 	parked.erase(body)
 	body.queue_free()

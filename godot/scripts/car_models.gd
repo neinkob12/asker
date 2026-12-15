@@ -16,6 +16,7 @@ const SPECS := {
 }
 
 static var _merged: Dictionary = {}
+static var _far: Dictionary = {}
 static var _parts: Dictionary = {}
 static var _scenes: Dictionary = {}
 
@@ -44,14 +45,22 @@ static func _fix_material(m: Material, lights_on_list: Array) -> Material:
 	return m
 
 
-## Karosserie + Räder zu einem Mesh vereinen, nach Material gruppiert.
-static func merged(name: String) -> ArrayMesh:
-	if _merged.has(name):
-		return _merged[name]
+## Grobe Stufe (Knoten "Far" der GLB, Räder eingebacken); für geparkte Autos jenseits von rund 35 m.
+static func far(name: String) -> ArrayMesh:
+	return merged(name, "Far")
+
+
+## Karosserie + Räder zu einem Mesh vereinen, nach Material gruppiert (`lod`: "" = nahe Stufe, "Far" = grobe).
+static func merged(name: String, lod := "") -> ArrayMesh:
+	var cache: Dictionary = _far if lod == "Far" else _merged
+	if cache.has(name):
+		return cache[name]
 	var root := scene(name)
 	var groups := {}
 	var order: Array = []
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if (String(mi.name) == "Far") != (lod == "Far"):
+			continue
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
 		var xf: Transform3D = (mi as MeshInstance3D).transform
 		var parent := (mi as MeshInstance3D).get_parent()
@@ -76,7 +85,7 @@ static func merged(name: String) -> ArrayMesh:
 		out.surface_set_material(out.get_surface_count() - 1, _fix_material(groups[key]["mat"], dummy))
 		out.surface_set_name(out.get_surface_count() - 1, key)
 	root.free()
-	_merged[name] = out
+	cache[name] = out
 	return out
 
 

@@ -110,6 +110,9 @@ def export_vehicle(name, raw, kinds, writer_path):
     body = merge([part_primitive(p, kinds, name) for p in raw["lods"]["near"]])
     root = Node(name)
     root.add(Node("Body", body))
+    if raw["lods"].get("far"):
+        # Grobe Stufe (rund 700 Dreiecke, Räder eingebacken) für Autos in der Ferne
+        root.add(Node("Far", merge([part_primitive(p, kinds, name) for p in raw["lods"]["far"]])))
     for wheel in raw.get("wheels", []):
         parts = raw.get("wheelParts", {}).get("near", {}).get(wheel["id"], [])
         prims = merge([part_primitive(p, kinds, name) for p in parts])

@@ -30,6 +30,10 @@ func _initialize() -> void:
 		var col := p[2].split(",") if p.size() > 2 else PackedStringArray(["0.55", "0.06", "0.07"])
 		main.spawn_vehicle(p[0], Color(float(col[0]), float(col[1]), float(col[2])),
 				Transform3D(Basis(Vector3.UP, deg_to_rad(float(xz[2]))), Vector3(float(xz[0]), 0.0, float(xz[1]))))
+	for h in String(opts.get("hide", "")).split(",", false):
+		var hn: Node = main.world.find_child(h, true, false)
+		if hn:
+			(hn as Node3D).visible = false
 	main.player.set_physics_process(false)
 	main.player.visible = false
 	var cam := Camera3D.new()

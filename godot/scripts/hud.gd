@@ -72,8 +72,8 @@ func _ready() -> void:
 	add_child(help_label)
 	fps_label = Glass.label("", 14, Glass.DIM)
 	fps_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	fps_label.position = Vector2(-120, 14)
-	fps_label.custom_minimum_size = Vector2(100, 20)
+	fps_label.position = Vector2(-340, 14)
+	fps_label.custom_minimum_size = Vector2(320, 60)
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.visible = false
 	add_child(fps_label)
@@ -366,7 +366,7 @@ func show_down(on: bool, can_joint: bool, joints: int, left: float) -> void:
 
 func _process(delta: float) -> void:
 	if fps_label.visible:
-		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+		fps_label.text = PerfMonitor.text()   # F3: FPS, Draw Calls, Dreiecke (scripts/perf_monitor.gd)
 	if GameState.attention >= Balance.ATTENTION_ALERT:
 		_pulse += delta * 6.0
 		attention_label.modulate = Color(1, 0.55 + 0.4 * sin(_pulse), 0.5 + 0.4 * sin(_pulse))
