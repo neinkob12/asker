@@ -56,6 +56,8 @@ var state_time := 0.0
 var wander_time := 0.0
 var rng := RandomNumberGenerator.new()
 var speed_now := 0.0
+var _step_last_pos := Vector3.ZERO
+var _step_dist := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var hips_bone := -1
 var ragdoll_rest_time := 0.0
@@ -246,6 +248,20 @@ func _set_move_anim(speed: float) -> void:
 	anim_tree.set("parameters/Speed/scale", clampf(scale, 0.4, 1.9))
 
 
+## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
+func _footsteps() -> void:
+	var moved := global_position - _step_last_pos
+	_step_last_pos = global_position
+	moved.y = 0.0
+	var on_foot := state != State.RAGDOLL and state != State.KO and state != State.STAGGER
+	if not on_foot or moved.length() > 1.0 or speed_now < 0.3:
+		return
+	_step_dist += moved.length()
+	if _step_dist >= lerpf(0.6, 1.3, smoothstep(0.8, 3.5, speed_now)):
+		_step_dist = 0.0
+		Sfx.npc_step(global_position, speed_now)
+
+
 ## Weich drehen, höchstens `rate` rad/s.
 func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 	var diff := wrapf(yaw - look_yaw, -PI, PI)
@@ -256,6 +272,7 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
+	_footsteps()
 	match state:
 		State.PAUSE:
 			_do_pause(delta)
