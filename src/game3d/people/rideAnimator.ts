@@ -38,6 +38,8 @@ export interface RideFrame {
   brake?: number;
   /** Höhe des Fahrzeugs über dem Boden (für die Federung des Fahrers). */
   lift?: number;
+  /** Höhe des Bodens unter dem Standfuß über der Fläche unter den Rädern (Meter, weich nachgeführt). */
+  footGround?: number;
 }
 
 export interface RideAnimator {
@@ -90,6 +92,7 @@ export function createRideAnimator(
   let bobV = 0;
   let lastLift = Number.NaN;
   let liftV = 0;
+  let footSmooth = 0;
   const offset = { x: 0, y: 0, z: 0 };
   const input: RideInput = { ...NEUTRAL_RIDE };
 
@@ -196,6 +199,8 @@ export function createRideAnimator(
       input.lean = -frame.roll * 0.35;
       input.accel = accel;
       input.stand = stand;
+      footSmooth += ((frame.footGround ?? 0) - footSmooth) * follow(dt, 12);
+      input.footGround = footSmooth;
       input.kick = kick;
       input.kickAmount = kickAmount;
       input.look = look;

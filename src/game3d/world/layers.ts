@@ -4,6 +4,7 @@
 // Versatz von dort, nie eine eigene Zahl.
 //
 //   Fahrbahn (Asphalt) 0
+//   Pflaster im Gleiskörper    +0,002   Versatz -1
 //   Rinne                      +0,006   Versatz -1
 //   Rillen der Schienen        +0,009   Versatz -2
 //   Markierungen (Zebra, Linien) +0,012 Versatz -3
@@ -28,6 +29,7 @@ export interface Layer {
 
 export const LAYERS = {
   asphalt: { h: 0, offset: 0 },
+  trackFloor: { h: 0.002, offset: -1 },
   gutter: { h: 0.006, offset: -1 },
   groove: { h: 0.009, offset: -2 },
   marking: { h: 0.012, offset: -3 },

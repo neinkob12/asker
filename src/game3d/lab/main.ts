@@ -23,7 +23,22 @@ import { createHud } from '../ego/hud';
 import { MELEE } from '../ego/melee';
 import { LAB_TIMES } from '../ego/phoneScreen';
 import { HAND_STATE_LABELS, HAND_STATES, type HandState } from '../ego/poses';
-import { downness, hurt, newVitals, stepVitals } from '../ego/vitals';
+import {
+  choiceVisible,
+  clockPlus,
+  dazedness,
+  downness,
+  giveUp,
+  hurt,
+  isAlive,
+  newVitals,
+  reviveWithJoint,
+  smokeProgress,
+  speedFactor,
+  stepVitals,
+  VITALS,
+} from '../ego/vitals';
+import { fallDamage } from '../engine/body';
 import { DynamicColliders } from '../engine/colliders';
 import { createPlayer } from '../engine/player';
 import { createStage } from '../engine/stage';
@@ -61,9 +76,17 @@ const GESTURE_PARAM: Partial<Record<string, GestureKind>> = {
   uebergabe: 'give',
   reden: 'talk',
 };
-const HANDS_PARAM: Partial<Record<string, HandState>> = { handy: 'phone', uebergabe: 'give', faeuste: 'fists' };
+const HANDS_PARAM: Partial<Record<string, HandState>> = {
+  handy: 'phone',
+  uebergabe: 'give',
+  faeuste: 'fists',
+  joint: 'joint',
+};
 /** Tasten für die Ego-Hände: noch einmal drücken legt sie wieder weg. */
 const HAND_KEYS: Partial<Record<string, HandState>> = { Tab: 'phone', KeyG: 'give', KeyF: 'fists' };
+
+/** Wo der Spieler nach dem Aufgeben aufwacht: die Ansicht des Labors (später: Krankenhaus). */
+const RESPAWN_VIEW = 'buedchen';
 
 /** Grundwert der Aufmerksamkeit in der Anzeige (erfunden im Labor). */
 const HEAT_BASE = 0.35;
@@ -92,6 +115,11 @@ function start(): void {
   };
 
   const stage = createStage(container);
+  /** Der Spieler: Gesundheit, Joints, Geld und der Ablauf beim Hinfallen (ego/vitals.ts). */
+  const vitals = newVitals();
+  const startJoints = Number(params.get('joints'));
+  if (params.get('joints') !== null && Number.isFinite(startJoints))
+    vitals.joints = Math.max(0, Math.round(startJoints));
   // Die Anzeige: im Labor mit erfundenen Werten (Uhrzeit nach Tageszeit, siehe applyMood).
   const hud = createHud(container, {
     time: LAB_TIMES.night.time,
@@ -99,8 +127,9 @@ function start(): void {
     weather: 'Regen',
     place: 'Chlodwigplatz',
     district: 'Südstadt',
-    clean: 320,
-    dirty: 1250,
+    clean: vitals.clean,
+    dirty: vitals.dirty,
+    joints: vitals.joints,
     heat: HEAT_BASE,
     appointment: { who: 'Hein', where: 'Büdchen am Tor', at: LAB_TIMES.night.next, meters: 40 },
     prompt: params.get('hinweis') === '1' ? { key: 'E', text: 'Ansprechen', target: 'Murat' } : null,
@@ -149,7 +178,7 @@ function start(): void {
     hands.setNightLift(NIGHT_LIFT[state.mood]);
     const clock = LAB_TIMES[state.mood];
     hud.set({
-      time: clock.time,
+      time: clockPlus(clock.time, vitals.awayMinutes),
       day: clock.day,
       weather: state.rain ? 'Regen' : state.mood === 'day' ? 'Bedeckt' : 'Klar',
       appointment: { who: 'Hein', where: 'Büdchen am Tor', at: clock.next, meters: 40 },
@@ -446,11 +475,10 @@ function start(): void {
   /** Seit wann die linke Taste gehalten wird (Sekunden, −1 = nicht gedrückt): Halten holt aus, Loslassen schlägt hart zu. */
   let held = -1;
   const CHARGE_SECONDS = 0.45;
-  const vitals = newVitals();
   const fightUi = createFightUi(container);
   /** Kurzes Einfrieren beim Treffer (Hit-Stop): Welt und Leben stehen, Spieler und Hände laufen weiter. */
   let hitStop = 0;
-  const fists = () => state.hands === 'fists' && vitals.down <= 0 && !driving.active && !tramRide.active;
+  const fists = () => state.hands === 'fists' && isAlive(vitals) && !driving.active && !tramRide.active;
   const canvas = stage.renderer.domElement;
   const inGame = () => document.pointerLockElement === canvas;
   canvas.addEventListener('pointerdown', (event) => {
@@ -514,6 +542,8 @@ function start(): void {
   };
   /** Kippen der Kamera nach einem Treffer (Bogenmaß), klingt ab. */
   let hitRoll = 0;
+  /** Laufzeit für das Schwanken nach dem Joint (Sekunden). */
+  let clock2 = 0;
   /** Gegenschläge auf den Spieler: Ruck in Schlagrichtung, Kippen, roter Rand, Abzug von der Gesundheit; bei 0 geht er zu Boden. */
   const takeHits = () => {
     for (const hit of life?.takePlayerHits() ?? []) {
@@ -528,13 +558,69 @@ function start(): void {
       player.kick(0.03 + 0.07 * hard, hit.side * (0.035 + 0.075 * hard));
       hitRoll += -hit.side * (0.03 + 0.05 * hard);
       hitStop = Math.max(hitStop, 0.05 + 0.04 * hard);
-      if (hurt(vitals, hit.damage)) {
-        held = -1;
-        hands.charge(0);
-        hands.block(false);
-        life?.setBlocking(false);
-      }
+      if (hurt(vitals, hit.damage)) goDown();
     }
+  };
+  /** Hände, die der Spieler vor dem Hinfallen hatte (kommen beim Aufstehen zurück). */
+  let handsBeforeDown: HandState = 'none';
+  /** Der Spieler geht zu Boden: Fäuste runter, nichts mehr gehalten; im Auto zuerst aussteigen. Angreifer lassen ab. */
+  const goDown = () => {
+    held = -1;
+    hands.charge(0);
+    hands.block(false);
+    life?.setBlocking(false);
+    if (driving.active) driving.exit();
+    handsBeforeDown = state.hands;
+    setHands('none');
+    player.setDown(true);
+    life?.setPlayerDown(true);
+  };
+  /** Nach Joint oder Aufwachen steht er wieder: Bewegung, Hände und Angreifer wie vorher. */
+  const getUp = () => {
+    player.setDown(false);
+    life?.setPlayerDown(false);
+    if (state.hands === 'none') setHands(handsBeforeDown);
+  };
+  /** Der Spieler wacht am festen Ort auf (Büdchen am Tor): Ort, Uhr, Geld und Joints der Anzeige. */
+  const respawnAt = () => {
+    const view = VIEWS.find((entry) => entry.id === RESPAWN_VIEW) ?? VIEWS[0];
+    player.lookFrom(view.eye, view.target);
+    const clock = LAB_TIMES[state.mood];
+    hud.set({
+      clean: vitals.clean,
+      dirty: vitals.dirty,
+      joints: vitals.joints,
+      time: clockPlus(clock.time, vitals.awayMinutes),
+    });
+    hud.showLoss(vitals.lost);
+  };
+  /** Joint rauchen (J oder 1) oder aufgeben (Enter oder 2), solange das Auswahlfeld da ist. */
+  window.addEventListener('keydown', (event) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || !choiceVisible(vitals)) return;
+    if (event.code === 'KeyJ' || event.code === 'Digit1' || event.code === 'Numpad1') {
+      if (reviveWithJoint(vitals)) {
+        setHands('joint', true);
+        hands.setJointProgress(0);
+        hud.set({ joints: vitals.joints });
+      }
+    } else if (
+      event.code === 'Enter' ||
+      event.code === 'NumpadEnter' ||
+      event.code === 'Digit2' ||
+      event.code === 'Numpad2'
+    ) {
+      giveUp(vitals);
+    }
+  });
+  /** Aufprall nach einem hohen Fall (über 2,5 m): Schaden, harter Stoß; normale Sprünge kosten nichts. */
+  const takeFall = () => {
+    const impact = player.takeLanding();
+    const damage = fallDamage(impact);
+    if (damage <= 0) return;
+    player.kick(0.07, 0);
+    hands.impact(0.6);
+    hitStop = Math.max(hitStop, 0.06);
+    if (hurt(vitals, damage)) goDown();
   };
 
   // Wetter: Im Modus „Mal so, mal so“ regnet es nur manchmal, nach einem festen Plan (world/weather.ts).
@@ -583,14 +669,29 @@ function start(): void {
   /** Ein Schritt von Spieler, Händen, Kiez und Leben (ohne Zeichnen); auch von Hand aufrufbar, für Proben. */
   const simulate = (dt: number) => {
     player.update(dt);
+    takeFall();
     driving.update(dt, stage.camera);
     resolveSwing(dt);
     takeHits();
-    stepVitals(vitals, dt);
+    for (const event of stepVitals(vitals, dt)) {
+      if (event === 'revived') {
+        // Der Zug ist vorbei: Hände weg, er rappelt sich auf (die Gesundheit ist zum Teil zurück).
+        setHands('none');
+        player.kick(0.02, 0);
+      } else if (event === 'stood') getUp();
+      else if (event === 'respawn') respawnAt();
+      else if (event === 'awake') getUp();
+    }
+    if (vitals.phase === 'smoking') hands.setJointProgress(smokeProgress(vitals));
     const lying = downness(vitals);
+    const daze = dazedness(vitals);
+    player.setSpeedScale(speedFactor(vitals));
     hitRoll *= Math.exp(-dt * 7);
-    stage.camera.rotation.z = lying * 0.9 + hitRoll;
-    stage.camera.position.y -= lying * 1.1;
+    // Am Boden: Kamera sackt nach unten und kippt zur Seite; benommen schwankt das Bild leicht.
+    clock2 += dt;
+    stage.camera.rotation.z = lying * 1.15 + hitRoll + Math.sin(clock2 * 1.7) * 0.035 * daze;
+    stage.camera.rotation.x += lying * -0.12 + Math.sin(clock2 * 1.1 + 1) * 0.022 * daze;
+    stage.camera.position.y -= lying * 1.28;
     fightUi.update(vitals);
     // Hit-Stop: die Welt steht einen Augenblick, Spieler und Hände laufen weiter.
     const worldDt = hitStop > 0 ? 0 : dt;
@@ -601,6 +702,8 @@ function start(): void {
       vertical: player.verticalSpeed,
       yawRate: (player.yaw - lastYaw) / Math.max(dt, 1e-3),
       pitchRate: (player.pitch - lastPitch) / Math.max(dt, 1e-3),
+      dip: player.eye.dip,
+      nod: player.eye.nod,
     });
     lastYaw = player.yaw;
     lastPitch = player.pitch;
@@ -673,6 +776,31 @@ function start(): void {
   else if (autoStart === 'rad') driving.enterNearest(80, 'bike');
   else if (autoStart === 'roller') driving.enterNearest(80, 'escooter');
   stage.start();
+  /** Spieler-Haken zum Prüfen: `kill()` schickt ihn zu Boden, `state` ist der ganze Zustand (ego/vitals.ts). */
+  const vitalsHook = {
+    state: vitals,
+    kill() {
+      if (hurt(vitals, 1)) goDown();
+      return vitals.phase;
+    },
+    /** Wie die Taste J bzw. Enter, ohne Warten auf das Auswahlfeld (für Proben). */
+    joint() {
+      vitals.time = Math.max(vitals.time, VITALS.choiceDelay);
+      const ok = reviveWithJoint(vitals);
+      if (ok) {
+        setHands('joint', true);
+        hands.setJointProgress(0);
+        hud.set({ joints: vitals.joints });
+      }
+      return ok;
+    },
+    giveUp() {
+      vitals.time = Math.max(vitals.time, VITALS.choiceDelay);
+      return giveUp(vitals);
+    },
+  };
+  // &tot=1: gleich am Boden liegen (Bilder und Proben des Auswahlfelds).
+  if (params.get('tot') === '1') vitalsHook.kill();
 
   // Für Bildschirmfotos und zum Ausprobieren in der Konsole.
   Object.assign(window, {
@@ -682,10 +810,12 @@ function start(): void {
       kiez,
       player,
       hands,
+      handsLayer,
       life,
       colliders,
       punch: throwPunch,
       simulate,
+      vitals: vitalsHook,
       /** Kampf ausprobieren: Leute in der Nähe und den Spieler vor eine von ihnen stellen. */
       fight: {
         people: () => life?.people() ?? [],

@@ -16,6 +16,7 @@ import {
   MeshStandardMaterial,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import { type Atlas, buildAtlas, QUALITY_DENSITY, type TextureQuality } from '../textures/atlas';
 import { repeatSurface, type SurfacePainter, type SurfaceTextures } from '../textures/canvas';
 import {
@@ -39,6 +40,8 @@ export interface KiezMaterials {
   asphalt: MeshStandardMaterial;
   pavement: MeshStandardMaterial;
   cobble: MeshStandardMaterial;
+  /** Pflaster im Gleiskörper (liegt knapp über der Fahrbahn, unter den Rillen der Schienen). */
+  trackFloor: MeshStandardMaterial;
   grass: MeshStandardMaterial;
   roof: MeshStandardMaterial;
   tuff: MeshStandardMaterial;
@@ -89,6 +92,16 @@ const SURFACES = {
     wet: 0.7,
   },
   cobble: { painter: paintCobble, size: 4, density: 192, normal: 3.6, rough: 1, puddles: 0.8, macro: 0.5, wet: 0.65 },
+  trackFloor: {
+    painter: paintCobble,
+    size: 4,
+    density: 192,
+    normal: 3.2,
+    rough: 1,
+    puddles: 0.8,
+    macro: 0.5,
+    wet: 0.65,
+  },
   grass: { painter: paintGrass, size: 8, density: 96, normal: 2.2, rough: 1, puddles: 0, macro: 0.55, wet: 0.85 },
   roof: { painter: paintRoof, size: 4, density: 96, normal: 2, rough: 1, puddles: 0, macro: 0.5, wet: 0.8 },
   tuff: { painter: paintTuff, size: 4, density: 128, normal: 5, rough: 1, puddles: 0, macro: 0.4, wet: 0.85 },
@@ -113,6 +126,7 @@ type SurfaceId = keyof typeof SURFACES;
 /** Schicht (Polygon-Versatz) der Bodenmaterialien, siehe layers.ts. */
 const SURFACE_LAYER: Partial<Record<SurfaceId, (typeof LAYERS)[keyof typeof LAYERS]>> = {
   cobble: LAYERS.inlay,
+  trackFloor: LAYERS.trackFloor,
   grass: LAYERS.green,
   curb: LAYERS.curbTop,
   stone: LAYERS.inlayLine,
@@ -237,15 +251,31 @@ function facadeShader(material: MeshStandardMaterial, time: { value: number }): 
       .replace('#include <common>', '#include <common>\nattribute vec4 glowTint;\nvarying vec4 vGlowTint;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlowTint = glowTint;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec4 vGlowTint;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        varying vec4 vGlowTint;
+        const float TV_BASE = ${LIGHT_STYLE.tv.base.toFixed(3)};
+        const float TV_SWING = ${LIGHT_STYLE.tv.swing.toFixed(3)};
+        const float TV_RATE = ${LIGHT_STYLE.tv.rate.toFixed(3)};
+        const float TV_SCENE_SWING = ${LIGHT_STYLE.tv.sceneSwing.toFixed(3)};
+        const float TV_SCENE_SECONDS = ${LIGHT_STYLE.tv.sceneSeconds.toFixed(3)};`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         float flickG = 1.0;
         if (vGlowTint.a > 0.0) {
+          // Fernseher: langsames Wabern und alle paar Sekunden eine neue Szene, weich überblendet (kein harter Sprung).
           float s = vGlowTint.a * 97.0;
-          float cut = step(0.62, fract(sin(floor(uTime * 2.3 + s) * 12.9898) * 43758.5453));
-          flickG = 0.62 + 0.18 * sin(uTime * 6.1 + s) + 0.12 * sin(uTime * 15.7 + s * 2.1) + 0.3 * cut;
+          float phase = uTime / TV_SCENE_SECONDS + s;
+          float k = floor(phase);
+          float f = smoothstep(0.7, 1.0, fract(phase));
+          float h0 = fract(sin(k * 12.9898) * 43758.5453);
+          float h1 = fract(sin((k + 1.0) * 12.9898) * 43758.5453);
+          float scene = (mix(h0, h1, f) - 0.5) * 2.0;
+          flickG = TV_BASE + TV_SWING * sin(uTime * TV_RATE + s) + TV_SCENE_SWING * scene;
         }
         totalEmissiveRadiance *= vGlowTint.rgb * flickG;`,
       );
@@ -309,7 +339,16 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
 
   const props = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02 });
   const metal = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.65 });
-  const glass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.1 });
+  const glass = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: LIGHT_STYLE.smooth.glass,
+    metalness: 0.1,
+    // Glas liegt in den Möbelmodellen bündig an Rahmen und Streifen (Wartehäuschen: Sichtstreifen auf der Scheibe). Ein
+    // kleiner Versatz nach hinten gibt dem Aufgesetzten Vorrang, sonst flimmert es als Z-Fighting.
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+  });
   const glowProps = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: true });
   const marking = new MeshStandardMaterial({
     color: 0xd8d6cc,
@@ -331,6 +370,7 @@ export function createMaterials(quality: TextureQuality): KiezMaterials {
     asphalt: surfaces.asphalt.material,
     pavement: surfaces.pavement.material,
     cobble: surfaces.cobble.material,
+    trackFloor: surfaces.trackFloor.material,
     grass: surfaces.grass.material,
     roof: surfaces.roof.material,
     tuff: surfaces.tuff.material,

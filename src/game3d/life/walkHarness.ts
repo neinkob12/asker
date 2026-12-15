@@ -7,8 +7,6 @@
 import { keyedRandom } from '../../core';
 import { LAB_SHOPS } from '../lab/views';
 import { KIEZ_CHLODWIGPLATZ } from '../world/data/chlodwigplatz';
-import { AreaIndex } from '../world/geo';
-import { buildGround } from '../world/ground';
 import { buildHeadlessWorld, type HeadlessWorld } from '../world/testing/headless';
 import { type CrowdMix, createCrowd, type Walker } from './crowd';
 import { angleDelta, segmentDistance } from './geom';
@@ -28,7 +26,7 @@ export const DAY_MIX: CrowdMix = {
 export interface WalkWorld3 {
   world: HeadlessWorld;
   setup: WalkSetup;
-  crossings: ReturnType<typeof buildGround>['crossings'];
+  crossings: HeadlessWorld['groundPlan']['crossings'];
 }
 
 let cached: WalkWorld3 | null = null;
@@ -37,8 +35,7 @@ let cached: WalkWorld3 | null = null;
 export function walkWorld(): WalkWorld3 {
   if (cached) return cached;
   const world = buildHeadlessWorld(KIEZ_CHLODWIGPLATZ, LAB_SHOPS);
-  const blocks = new AreaIndex(world.data.blocks, 24);
-  const ground = buildGround(world.data, world.materials, blocks);
+  const ground = world.groundPlan;
   const setup = createWalkSetup({ ...world, crossings: ground.crossings }, CHLODWIGPLATZ_LIFE);
   cached = { world, setup, crossings: ground.crossings };
   return cached;

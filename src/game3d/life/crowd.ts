@@ -667,6 +667,11 @@ export function createCrowd(graph: WalkGraph, env: WalkEnv, key: string, options
           for (const o of input.obstacles) consider(o.x, o.y, o.r * 2, false, 'fixed');
           consider(px, py, 0.6, false, 'player');
         }
+        // Wer um sein Leben rennt, bremst nicht hinter anderen und wartet nicht im Stau: Er weicht aus und drängt durch.
+        if (w.fleeing) {
+          slow = 1;
+          blockedBy = null;
+        }
         if (!hit) {
           w.dodgeLeft -= dt;
           if (w.dodgeLeft <= 0) w.dodge = 0;

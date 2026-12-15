@@ -21,6 +21,8 @@ import { AreaIndex, lineLength, pointAlong, SegmentGrid, segmentDistance } from 
 import { CURB, EDGING, LAYERS } from './layers';
 import type { KiezMaterials } from './materials';
 import { ChunkedBuilder, MeshBuilder } from './mesh';
+import type { Raised } from './raised';
+import { RAIL_GAUGE } from './trackbed';
 import type { KiezArea, KiezData, KiezRoad } from './types';
 
 export type { Crossing, Drop, Mark };
@@ -28,7 +30,10 @@ export { CURB };
 
 const MARKED: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary']);
 const DRIVABLE: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street']);
-const RAIL_GAUGE = 1.435;
+
+/** Schienenkopf (Rillenschiene) und der dunkle Schlitz darum, Meter: ein schmales Stahlband mit je drei Zentimetern Rille. */
+const RAIL_HEAD_WIDTH = 0.065;
+const RAIL_GROOVE_WIDTH = 0.125;
 
 /** Breite der Bordsteine (oben sichtbar) und der Rinne davor. */
 const CURB_WIDTH = 0.24;
@@ -275,6 +280,8 @@ export interface GroundResult {
   drops: Drop[];
   /** Alle Markierungen der Übergänge. */
   marks: Mark[];
+  /** Erhöhungen, die der Boden baut (Rampen der Absenkungen, Einfassung der Rasenflächen), für das Höhenfeld (raised.ts). */
+  raised: Raised[];
 }
 
 /** Ein Streifen eines Rings (Bordsteinoberseite, Rinne, Einfassung) auf einem Stück [s0, s1] der Kante i, mit Gehrung. */
@@ -351,6 +358,7 @@ function pavedBand(item: KiezRoad, id: number): PavedBand {
 export function buildGround(data: KiezData, materials: KiezMaterials, blocks: AreaIndex<KiezArea>): GroundResult {
   const group = new Group();
   group.name = 'ground';
+  const raised: Raised[] = [];
 
   // Asphalt: eine große Fläche, etwas über den Ausschnitt hinaus (der Rand verschwindet im Dunst).
   const reach = data.half + 80;
@@ -518,6 +526,13 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     const nl = Math.hypot(slope, 1);
     const ramp = ramps.at(drop.x0, drop.y0);
     quadUp(ramp, [p0, p1, q1, q0], [(ox * slope) / nl, (oy * slope) / nl, 1 / nl]);
+    raised.push({
+      shape: 'poly',
+      kind: 'ramp',
+      pts: [p0[0], p0[1], p1[0], p1[1], q1[0], q1[1], q0[0], q0[1]],
+      top: CURB,
+      heights: [p0[2], p1[2], q1[2], q0[2]],
+    });
     // Seitlich nach außen: quer zur Rampe, auf der Seite von p1 in Richtung der Kante.
     let lx = -drop.fy;
     let ly = drop.fx;
@@ -561,6 +576,14 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       const base = blocks.find(mx, my) >= 0 ? CURB : 0;
       wallPiece(edge, ax, ay, bx, by, base, CURB + EDGING, run);
       ringStrip(edge, ring, inner, i, 0, len, SEAM_WIDTH, CURB + EDGING, run);
+      // Die Einfassung ist ein Streifen auf Höhe `CURB + EDGING`; wo sie an die Fahrbahn grenzt, ist sie eine Stufe.
+      raised.push({
+        shape: 'poly',
+        kind: 'edging',
+        pts: [ax, ay, bx, by, inner[j][0], inner[j][1], inner[i][0], inner[i][1]],
+        top: CURB + EDGING,
+        walls: [0],
+      });
       run += len;
     }
   }
@@ -662,6 +685,17 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       emitConvex(markings, mark.poly, LAYERS.marking.h);
     }
   }
+  // Belag im Gleiskörper: Pflaster, wo der Streifen vorher durch Gehweg oder Rasen lief (trackbed.ts); in der Fahrbahn
+  // bleibt es Asphalt. Das Pflaster liegt knapp über der Fahrbahn und lässt die Rinne am Bordstein frei.
+  const bedFloor = new ChunkedBuilder(140);
+  for (const bed of data.trackBeds ?? []) {
+    for (const piece of bed.floor) {
+      const poly: P2[] = [];
+      for (let i = 0; i < piece.length; i += 2) poly.push([piece[i], piece[i + 1]]);
+      emitConvex(bedFloor.at(poly[0][0], poly[0][1]), poly, LAYERS.trackFloor.h);
+    }
+  }
+  addMeshes(group, bedFloor, materials.trackFloor);
   const nearCrossing = found.map((c) => ({
     x: (c.a.x + c.b.x) / 2,
     y: (c.a.y + c.b.y) / 2,
@@ -685,8 +719,8 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
       for (const piece of splitByLevel(line, levelEdges, levelAt)) {
         const base = piece.level === 'green' ? LAYERS.green.h : piece.level === 'block' ? CURB : 0;
         for (const side of [-1, 1]) {
-          grooves.ribbon(piece.points, 0.19, base + LAYERS.groove.h, (side * RAIL_GAUGE) / 2);
-          rails.ribbon(piece.points, 0.07, base + LAYERS.rail.h, (side * RAIL_GAUGE) / 2);
+          grooves.ribbon(piece.points, RAIL_GROOVE_WIDTH, base + LAYERS.groove.h, (side * RAIL_GAUGE) / 2);
+          rails.ribbon(piece.points, RAIL_HEAD_WIDTH, base + LAYERS.rail.h, (side * RAIL_GAUGE) / 2);
         }
       }
       return;
@@ -789,5 +823,5 @@ export function buildGround(data: KiezData, materials: KiezMaterials, blocks: Ar
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }
-  return { group, crossings: found, drops: allDrops, marks };
+  return { group, crossings: found, drops: allDrops, marks, raised };
 }

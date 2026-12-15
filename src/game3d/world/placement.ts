@@ -19,6 +19,7 @@ import type { FurnitureLayer } from './furniture';
 import type { AreaIndex, SegmentGrid } from './geo';
 import type { KiezMaterials } from './materials';
 import type { PartBin } from './parts';
+import type { Raised } from './raised';
 import type { KiezArea, KiezBuilding, KiezData } from './types';
 
 /** Merkt sich belegte Stellen (Punkt mit Radius) und sagt, ob ein neuer Gegenstand noch Platz hat. */
@@ -94,6 +95,8 @@ export interface PropContext {
   colliderKinds: string[];
   /** Standflächen niedriger Hindernisse (Bänke, Kübel, Tische): Auf ihnen kann der Spieler landen. */
   solids: SolidSpec[];
+  /** Bodenflächen mit eigener Höhe (Beete mit Randsteinen, Baumscheiben): gehen ins Höhenfeld (raised.ts). */
+  raised: Raised[];
   /** Material der bedruckten Teile (Druck-Atlas). */
   print: Material;
   /** Material des Autolacks. */

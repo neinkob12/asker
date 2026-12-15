@@ -20,6 +20,7 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import transitData from './data/transit.json';
 import vehicleData from './data/vehicles.json';
 
@@ -396,9 +397,9 @@ export function restOffset(model: string): number {
  */
 const SURFACES: readonly [number, number, number, number][] = [
   [0.3, 0.45, 1, 0], // paint
-  [0.05, 0.3, 0.6, 0], // glass
+  [LIGHT_STYLE.smooth.vehicleGlass, 0.3, 0.6, 0], // glass
   [0.92, 0, 0, 0], // rubber
-  [0.14, 1, 0, 0], // chrome
+  [LIGHT_STYLE.smooth.chrome, 1, 0, 0], // chrome
   [0.55, 0, 0, 0], // plastic
   [0.95, 0, 0, 0], // interior
   [0.1, 0.1, 0.5, 1], // light_front
@@ -406,7 +407,7 @@ const SURFACES: readonly [number, number, number, number][] = [
   [0.42, 0.85, 0, 0], // metal
   [0.45, 0, 0, 0], // plate
   [0.33, 0.25, 1, 0], // body
-  [0.05, 0.3, 0.6, 3], // window_lit
+  [LIGHT_STYLE.smooth.vehicleGlass, 0.3, 0.6, 3], // window_lit
   [0.4, 0, 0, 4], // sign
 ];
 
@@ -418,13 +419,16 @@ export interface VehicleMaterial extends MeshPhysicalMaterial {
 }
 
 /** Ein Material für alle Fahrzeuge: liest `aSurf`, `aPaint` und `aState` und setzt je Art Rauheit, Metall, Klarlack, Glühen. */
-export function createVehicleMaterial(options: { lights?: boolean } = {}): VehicleMaterial {
+export function createVehicleMaterial(options: { lights?: boolean; cabin?: number } = {}): VehicleMaterial {
+  // Stärke des Innenlichts bei Nacht. Die Bahn mit begehbarem Innenraum nimmt weniger: Dort leuchten ganze Wände und
+  // Decken, und mit dem vollen Wert brannte das Bild von innen weiß aus (Rückmeldung des Spielers).
+  const cabin = options.cabin ?? 1.5;
   const material = new MeshPhysicalMaterial({
     vertexColors: true,
     roughness: 0.4,
     metalness: 0.2,
     clearcoat: 1,
-    clearcoatRoughness: 0.1,
+    clearcoatRoughness: LIGHT_STYLE.vehicle.clearcoatRoughness,
   }) as VehicleMaterial;
   const uniforms = {
     uHead: { value: 0 },
@@ -436,9 +440,9 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
   let lightsOn = options.lights ?? true;
   const apply = () => {
     const on = lightsOn ? 1 : 0;
-    uniforms.uHead.value = on * (0.25 + night * 2.4);
-    uniforms.uTail.value = on * (0.3 + night * 2.0);
-    uniforms.uCabin.value = night * 1.5;
+    uniforms.uHead.value = on * (LIGHT_STYLE.vehicle.headBase + night * LIGHT_STYLE.vehicle.headNight);
+    uniforms.uTail.value = on * (LIGHT_STYLE.vehicle.tailBase + night * LIGHT_STYLE.vehicle.tailNight);
+    uniforms.uCabin.value = night * cabin;
     uniforms.uSign.value = 0.5 + night * 1.2;
   };
   material.setNight = (value: number) => {
@@ -479,6 +483,7 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
         uniform float uTail;
         uniform float uCabin;
         uniform float uSign;
+        const float BRAKE_GLOW = ${LIGHT_STYLE.vehicle.brake.toFixed(2)};
         varying vec2 vSurf;
         varying vec3 vPaint;
         varying vec2 vState;
@@ -522,13 +527,13 @@ export function createVehicleMaterial(options: { lights?: boolean } = {}): Vehic
         float headOn = (lampMode < 0.5 || (lampMode > 0.5 && lampMode < 1.5)) ? 1.0 : 0.0;
         float tailOn = (lampMode < 0.5 || (lampMode > 1.5 && lampMode < 2.5)) ? 1.0 : 0.0;
         if (glowKind > 0.5 && glowKind < 1.5) glow = uHead * headOn;
-        else if (glowKind > 1.5 && glowKind < 2.5) glow = uTail * tailOn + vState.x * 2.2 * tailOn;
+        else if (glowKind > 1.5 && glowKind < 2.5) glow = uTail * tailOn + vState.x * BRAKE_GLOW * tailOn;
         else if (glowKind > 2.5 && glowKind < 3.5) glow = uCabin;
         else if (glowKind > 3.5) glow = uSign;
         totalEmissiveRadiance += diffuseColor.rgb * glow / mix(0.22, 1.0, vSurf.y);`,
       );
   };
-  material.customProgramCacheKey = () => 'vehicle-material-2';
+  material.customProgramCacheKey = () => 'vehicle-material-4';
   return material;
 }
 

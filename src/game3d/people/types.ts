@@ -45,6 +45,8 @@ export interface FightControl {
   setImpact(impact: Impact | null): void;
   setCrouch(amount: number): void;
   setCondition(condition: Partial<Condition>): void;
+  /** Hände zur Faust ballen (0 locker bis 1 geballt, beide Hände; wird weich erreicht). */
+  setFist(amount: number): void;
   /** Tempo der Beine (m/s, negativ = rückwärts), unabhängig vom Passanten; null = wie das Passanten-Tempo. */
   setDrive(speed: number | null): void;
 }

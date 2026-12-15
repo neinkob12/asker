@@ -1,15 +1,17 @@
 // Welt ohne Browser (nur für Tests und Proben): ersetzt die 2D-Leinwand durch eine Attrappe, die nichts zeichnet, und
-// baut Häuser, Straßenmöbel und Läden so wie `buildKiez`, aber ohne Renderer, Himmel und Boden. Damit lässt sich die
+// baut Häuser, Straßenmöbel und Läden so wie `buildKiez`, aber ohne Renderer und Himmel; der Boden wird nur als Plan gebaut (`buildGround`) und füllt das Höhenfeld (`GroundField`). Damit lässt sich die
 // Kollision der echten Welt (Zugang zu den Ladentüren) prüfen, ohne Chromium zu starten.
 
 import type { DynamicColliders } from '../../engine/colliders';
 import { type BuildingsResult, buildBuildings } from '../buildings';
 import { AreaIndex, ringArea, type Segment, type SegmentGrid } from '../geo';
-import { CURB } from '../ground';
+import { buildGround, type GroundResult } from '../ground';
 import { createInteriors, type Interiors } from '../interiors/layer';
 import { solidsOf } from '../kiez';
 import { createMaterials, type KiezMaterials } from '../materials';
 import { buildProps, type PropsResult } from '../props';
+import { GroundField } from '../raised';
+import { applyTrackBeds } from '../trackbed';
 import type { KiezArea, KiezBuilding, KiezData } from '../types';
 
 /** Eine Leinwand, die alles annimmt und nichts malt (Bilddaten sind leer). */
@@ -81,6 +83,10 @@ export interface HeadlessWorld {
   collision: SegmentGrid;
   solids: DynamicColliders;
   groundAt(x: number, y: number): number;
+  /** Das Höhenfeld hinter `groundAt` (wie im echten Kiez: Grundhöhe, Rampen, Rasen, Beete, Baumscheiben). */
+  ground: GroundField;
+  /** Was der Boden an Plänen liefert (Übergänge, Absenkungen, Erhöhungen); die Netze selbst sind nicht für den Browser. */
+  groundPlan: GroundResult;
 }
 
 /**
@@ -94,13 +100,13 @@ export function buildHeadlessWorld(
   options: { doorZones?: boolean } = {},
 ): HeadlessWorld {
   installCanvasStub();
-  const data: KiezData = {
+  const data: KiezData = applyTrackBeds({
     ...source,
     buildings: source.buildings.map(normalize),
     blocks: source.blocks.map(normalize),
     green: source.green.map(normalize),
     water: source.water.map(normalize),
-  };
+  });
   const materials = createMaterials('medium');
   const blocks = new AreaIndex(data.blocks, 24);
   const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');
@@ -129,6 +135,12 @@ export function buildHeadlessWorld(
     collision.add(segment);
   });
   const interiors = createInteriors(buildings.interiors, collision, materials);
+  // Das Höhenfeld wie in `buildKiez` (der Boden wird gebaut, um seine Pläne zu bekommen, und nicht gezeigt).
+  const groundPlan = buildGround(data, materials, blocks);
+  const ground = new GroundField(blocks, data.green);
+  for (const raised of groundPlan.raised) ground.add(raised);
+  for (const raised of props.raised) ground.add(raised);
+  ground.attachCollision(collision);
   return {
     data,
     materials,
@@ -137,6 +149,8 @@ export function buildHeadlessWorld(
     interiors,
     collision,
     solids: solidsOf(props.solids),
-    groundAt: (x, y) => (blocks.find(x, y) >= 0 ? CURB : 0),
+    groundAt: (x, y) => ground.heightAt(x, y),
+    ground,
+    groundPlan,
   };
 }

@@ -14,7 +14,9 @@ import { buildSeverinstor } from './landmark';
 import { createMaterials, type KiezMaterials } from './materials';
 import type { SolidSpec } from './placement';
 import { buildProps, type PropsResult } from './props';
+import { GroundField } from './raised';
 import { buildSubstation, isSubstation } from './substation';
+import { applyTrackBeds } from './trackbed';
 import type { KiezArea, KiezBuilding, KiezData } from './types';
 
 export interface KiezOptions {
@@ -39,8 +41,13 @@ export interface Kiez {
   solids: DynamicColliders;
   /** Die Übergänge für Fußgänger (Bordstein zu Bordstein, quer zur Fahrbahn), für die Wegsuche der Passanten. */
   crossings: readonly Crossing[];
-  /** Höhe des Bodens an einem Punkt (Daten-Koordinaten): Gehweg oder Fahrbahn. */
+  /**
+   * Höhe des Bodens an einem Punkt (Daten-Koordinaten): die sichtbare Oberkante von Fahrbahn, Gehweg, Rasen, Rampen,
+   * Bahnsteigen, Beeten und Baumscheiben. Eine Funktion für alles, was den Boden berührt (raised.ts).
+   */
   groundAt(x: number, y: number): number;
+  /** Das Höhenfeld hinter `groundAt`: Neues mit eigener Höhe (Bahnsteige) meldet sich hier an. */
+  ground: GroundField;
   setMood(mood: MoodId, rain: boolean): void;
   setQuality(quality: TextureQuality): void;
   update(dt: number, camera: PerspectiveCamera): void;
@@ -75,13 +82,14 @@ const GATE = { x: -17.5, y: 6.5, angle: (12.4 * Math.PI) / 180, width: 15, depth
 const GATE_WING = { x: -17.4, z: -3.9, length: 18.5, depth: 3.4, height: 6.4, rotY: (-21.7 * Math.PI) / 180 };
 
 export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezData, options: KiezOptions): Kiez {
-  const data: KiezData = {
+  // Gleiskörper: Gehweg und Rasen weichen den Gleisen (trackbed.ts), danach lesen alle dieselben Flächen.
+  const data: KiezData = applyTrackBeds({
     ...source,
     buildings: source.buildings.map(normalize),
     blocks: source.blocks.map(normalize),
     green: source.green.map(normalize),
     water: source.water.map(normalize),
-  };
+  });
   const materials = createMaterials(options.quality);
   const group = new Group();
   group.name = `kiez:${data.id}`;
@@ -90,6 +98,9 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
   const blocks = new AreaIndex(data.blocks, 24);
   const ground = buildGround(data, materials, blocks);
   group.add(ground.group);
+  // Das Höhenfeld: Grundhöhe plus alles, was der Boden und die Plätze mit eigener Höhe bauen.
+  const field = new GroundField(blocks, data.green);
+  for (const raised of ground.raised) field.add(raised);
 
   // Das Tor steht an der Stelle seines Grundrisses; dort wird kein gewöhnliches Haus gebaut.
   const gateIndex = data.buildings.findIndex((building) => building.name === 'Severinstorburg');
@@ -177,6 +188,8 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     buildings.interiors,
   );
   group.add(props.group);
+  for (const raised of props.raised) field.add(raised);
+  field.attachCollision(collision);
   const colliderSegments = props.colliders.map(([ax, ay, bx, by, top], i) => {
     const segment: Segment = { ax, ay, bx, by, ref: -1, kind: props.colliderKinds[i] || undefined };
     if (top !== undefined) segment.top = top;
@@ -187,6 +200,8 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
   const solids = solidsOf(props.solids);
   // Geparkte Autos müssen ihre Strecken wiederfinden, wenn der Spieler eines nimmt.
   props.parked.bind(collision, colliderSegments);
+  // Abgestellte Räder, Roller und Autos des Spielers stehen auf dem Höhenfeld (Gehweg, Bahnsteig), nicht auf der Fahrbahn.
+  props.parked.setGround((x, y) => field.heightAt(x, y));
 
   // Begehbare Läden: lösen die Fassadenkante der Häuser mit Innenraum in Wandstücke und eine Tür auf.
   const interiors = createInteriors(buildings.interiors, collision, materials);
@@ -213,7 +228,8 @@ export function buildKiez(scene: Scene, renderer: WebGLRenderer, source: KiezDat
     collision,
     solids,
     crossings: ground.crossings,
-    groundAt: (x, y) => (blocks.find(x, y) >= 0 ? CURB : 0),
+    groundAt: (x, y) => field.heightAt(x, y),
+    ground: field,
     setMood(mood, rain) {
       atmosphere.set(mood, rain);
       interiors.setMood(mood);

@@ -172,7 +172,7 @@ export const BUS_LINES: readonly BusLine[] = [
   {
     id: '132',
     dest: 'Meschenich',
-    model: 'artic',
+    model: 'solo',
     route: [w(-206.4, 8.4, 0.89, -0.45), w(-32.6, -100.6, 1, 0), w(19.6, -209, 0.19, -0.98)],
     stops: [BUS_STOPS.ring],
     headway: { day: 150, night: 420 },
@@ -181,7 +181,7 @@ export const BUS_LINES: readonly BusLine[] = [
   {
     id: '133',
     dest: 'Neumarkt',
-    model: 'artic',
+    model: 'solo',
     route: [w(25.7, -211.6, -0.19, 0.98), w(-183.8, 17.9, -0.72, 0.7)],
     stops: [BUS_STOPS.bonner],
     headway: { day: 170, night: 450 },

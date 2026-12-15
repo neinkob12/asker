@@ -9,6 +9,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
+  ShaderChunk,
   SRGBColorSpace,
   Vector2,
   WebGLRenderer,
@@ -19,6 +20,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { LIGHT_STYLE } from './lightStyle';
 
 export interface StageStats {
   fps: number;
@@ -38,6 +40,8 @@ export interface Stage {
   scene: Scene;
   camera: PerspectiveCamera;
   stats: StageStats;
+  /** Nachbearbeitung (für Messskripte, die Durchgänge einzeln ausschalten). */
+  composer: EffectComposer;
   setBloom(strength: number, radius: number, threshold: number): void;
   /**
    * Legt eine Szene über das Bild der Welt: Die Tiefe wird vorher gelöscht (Hände stecken nie in einer Wand), die
@@ -102,7 +106,62 @@ const GRADE_SHADER = {
   `,
 };
 
+/**
+ * Vorfilter des Bloom: Statt einer harten Schwelle auf einem einzigen Pixel mittelt er vier Abtastungen (je schon ein
+ * 2x2-Mittel), begrenzt jede auf `uClamp` (Karis-Gewicht 1/(1+Helligkeit): ein heller Ausreißer zählt weniger) und setzt
+ * über ein weiches Knie ein. So blitzen kleine helle Flächen (Fenster, Glanzlichter auf Lack und nassem Pflaster) nicht
+ * von Bild zu Bild, und das Glühen hat eine Mindestgröße.
+ */
+const BLOOM_PREFILTER = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform float luminosityThreshold;
+  uniform float uKnee;
+  uniform float uClamp;
+  uniform vec2 uTexel;
+  uniform float uTap;
+  varying vec2 vUv;
+  vec3 tap(vec2 offset) {
+    vec3 c = texture2D(tDiffuse, vUv + offset * uTexel * uTap).rgb;
+    float l = max(max(c.r, c.g), c.b);
+    // Begrenzen, ohne die Farbe zu verändern.
+    return c * min(1.0, uClamp / max(l, 1e-4));
+  }
+  void main() {
+    vec3 a = tap(vec2(-1.0, -1.0));
+    vec3 b = tap(vec2(1.0, -1.0));
+    vec3 c = tap(vec2(-1.0, 1.0));
+    vec3 d = tap(vec2(1.0, 1.0));
+    float wa = 1.0 / (1.0 + dot(a, vec3(0.2126, 0.7152, 0.0722)));
+    float wb = 1.0 / (1.0 + dot(b, vec3(0.2126, 0.7152, 0.0722)));
+    float wc = 1.0 / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722)));
+    float wd = 1.0 / (1.0 + dot(d, vec3(0.2126, 0.7152, 0.0722)));
+    vec3 color = (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd);
+    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    // Weiches Knie: ab (Schwelle - Knie) kommt etwas durch, über der Schwelle der Rest.
+    float soft = clamp(luma - luminosityThreshold + uKnee, 0.0, 2.0 * uKnee);
+    soft = soft * soft / (4.0 * uKnee + 1e-4);
+    float contribution = max(soft, luma - luminosityThreshold) / max(luma, 1e-4);
+    gl_FragColor = vec4(color * contribution, 1.0);
+  }
+`;
+
+let shaderPatched = false;
+/**
+ * Eingriff in die Standard-Shader von Three.js, einmal beim Start: Begrenzt die Helligkeit jedes gezeichneten Pixels (siehe `LIGHT_STYLE.hdrMax`): Ein Glanzlicht von einem Pixel mit
+ * Wert 40 ergäbe nach dem Mehrfachabtasten und dem Bloom einen Blitzer, der von Bild zu Bild wandert. Gilt für alle
+ * Standardmaterialien; eigene Shader (Himmel, Höfe) bleiben unberührt.
+ */
+function installShaderPatches(): void {
+  if (shaderPatched) return;
+  shaderPatched = true;
+  ShaderChunk.opaque_fragment = ShaderChunk.opaque_fragment.replace(
+    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+    `gl_FragColor = vec4( min( outgoingLight, vec3( ${LIGHT_STYLE.hdrMax.toFixed(2)} ) ), diffuseColor.a );`,
+  );
+}
+
 export function createStage(container: HTMLElement, options: StageOptions = {}): Stage {
+  installShaderPatches();
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -123,6 +182,21 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.5, 0.8);
+  // Eigener Vorfilter (siehe BLOOM_PREFILTER): gemittelt, begrenzt, weiches Knie.
+  const texel = new Vector2(1, 1);
+  Object.assign(bloom.highPassUniforms, {
+    uKnee: { value: LIGHT_STYLE.bloom.knee },
+    uClamp: { value: LIGHT_STYLE.bloom.clamp },
+    uTap: { value: LIGHT_STYLE.bloom.tapOffset },
+    uTexel: { value: texel },
+  });
+  bloom.materialHighPassFilter.fragmentShader = BLOOM_PREFILTER;
+  bloom.materialHighPassFilter.needsUpdate = true;
+  const bloomSetSize = bloom.setSize.bind(bloom);
+  bloom.setSize = (width: number, height: number) => {
+    bloomSetSize(width, height);
+    texel.set(1 / Math.max(1, width), 1 / Math.max(1, height));
+  };
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GRADE_SHADER);
@@ -183,6 +257,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
     scene,
     camera,
     stats,
+    composer,
     setBloom(strength, radius, threshold) {
       bloom.strength = strength;
       bloom.radius = radius;

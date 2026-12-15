@@ -62,6 +62,8 @@ export interface Ring {
   power?: number;
   /** Verschiebt einzelne Punkte nach außen (Pixel) je nach Winkel, z.B. für Falten oder eine Brust. */
   bulge?: (a: number) => number;
+  /** Lage dieses Rings in der Faust (Morph-Ziel „Faust“): Mitte und Halbmesser; die Punkte folgen mit dem Unterschied. */
+  fist?: { c: Vec3; ru?: number; rv?: number };
 }
 
 export interface LoftOptions {
@@ -96,6 +98,8 @@ export class SoftMesh {
   readonly skinIndex: number[] = [];
   readonly skinWeight: number[] = [];
   readonly normal: number[] = [];
+  /** Morph-Ziel „Faust“ je Punkt (relative Verschiebung in Pixeln); nur die Finger bewegen sich. */
+  readonly fist: number[] = [];
   readonly index: number[] = [];
   /** Wo jeder Punkt im Gesicht liegt (für Morph-Ziele); nur im Kopf-Netz benutzt. */
   readonly tags: Array<{ theta: number; phi: number; skin: number } | null> = [];
@@ -146,6 +150,7 @@ export class SoftMesh {
     this.skinIndex.push(...ids);
     this.skinWeight.push(...ws);
     this.normal.push(0, 0, 0);
+    this.fist.push(0, 0, 0);
     this.tags.push(tag);
     return this.count - 1;
   }
@@ -224,7 +229,21 @@ export class SoftMesh {
         ];
         const color = typeof ring.color === 'function' ? ring.color(a) : ring.color;
         const surface = typeof ring.surface === 'function' ? ring.surface(a) : ring.surface;
-        row.push(this.vertex(p, color, ring.weights, surface));
+        const id = this.vertex(p, color, ring.weights, surface);
+        if (ring.fist) {
+          const f = ring.fist;
+          const fu = f.ru ?? ring.ru;
+          const fv = f.rv ?? ring.rv;
+          const fp: Vec3 = [
+            f.c[0] + ring.u[0] * fu * ca + ring.v[0] * fv * sa,
+            f.c[1] + ring.u[1] * fu * ca + ring.v[1] * fv * sa,
+            f.c[2] + ring.u[2] * fu * ca + ring.v[2] * fv * sa,
+          ];
+          this.fist[id * 3] = fp[0] - p[0];
+          this.fist[id * 3 + 1] = fp[1] - p[1];
+          this.fist[id * 3 + 2] = fp[2] - p[2];
+        }
+        row.push(id);
       }
       ids.push(row);
     }
@@ -239,6 +258,11 @@ export class SoftMesh {
       const color = typeof ring.color === 'function' ? ring.color(0) : ring.color;
       const surface = typeof ring.surface === 'function' ? ring.surface(0) : ring.surface;
       const center = this.vertex(ring.c, color, ring.weights, surface);
+      if (ring.fist) {
+        this.fist[center * 3] = ring.fist.c[0] - ring.c[0];
+        this.fist[center * 3 + 1] = ring.fist.c[1] - ring.c[1];
+        this.fist[center * 3 + 2] = ring.fist.c[2] - ring.c[2];
+      }
       for (let s = 0; s < segments; s++) {
         const s1 = closed ? (s + 1) % segments : s + 1;
         if (flip) this.tri(center, row[s1], row[s]);

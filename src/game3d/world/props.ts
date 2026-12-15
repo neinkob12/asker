@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { keyedRandom } from '../../core';
+import { LIGHT_STYLE } from '../engine/lightStyle';
 import { makeCanvas } from '../textures/canvas';
 import { buildDecals as buildDecalAtlas, buildPrints } from '../textures/props';
 import type { DoorSpot, ShopFront } from './buildings';
@@ -34,6 +35,7 @@ import { MeshBuilder } from './mesh';
 import { PartBin } from './parts';
 import { materialOf, Occupancy, type PropContext, postCollider, type SolidSpec, treeSpots } from './placement';
 import { buildPlaza } from './plaza';
+import type { Raised } from './raised';
 import { buildStreet, type SignalSpot } from './street';
 import { buildTrees } from './trees';
 import { twoWheelerFor } from './twoWheelers';
@@ -58,6 +60,8 @@ export interface PropsResult {
   colliderKinds: string[];
   /** Standflächen niedriger Hindernisse zum Daraufspringen. */
   solids: SolidSpec[];
+  /** Bodenflächen mit eigener Höhe (Beete, Baumscheiben) fürs Höhenfeld (raised.ts). */
+  raised: Raised[];
   /** Stellen der Laternen in Daten-Koordinaten [x, y, …] (für Figuren und Kamera). */
   lamps: number[];
   /** Ampelmasten mit der Höhe ihrer Lichter (die Lichter schaltet das Spiel, hier sind sie dunkel). */
@@ -196,6 +200,7 @@ export function buildProps(
     colliders: [],
     colliderKinds: [],
     solids: [],
+    raised: [],
     print: printMaterial,
     paint: paintMaterial,
     groundAt,
@@ -468,9 +473,13 @@ export function buildProps(
       uniform vec3 tint;
       varying vec2 vCorner;
       varying float vFade;
+      const float HALO_SOFT = ${LIGHT_STYLE.halo.soft.toFixed(2)};
+      const float HALO_BROAD = ${LIGHT_STYLE.halo.broad.toFixed(2)};
+      const float HALO_TIGHT = ${LIGHT_STYLE.halo.tight.toFixed(2)};
+      const float HALO_CORE = ${LIGHT_STYLE.halo.core.toFixed(2)};
       void main() {
         float r = length(vCorner);
-        float glow = exp(-r * r * 4.0) * 0.8 + exp(-r * r * 22.0) * 0.6;
+        float glow = exp(-r * r * HALO_SOFT) * HALO_BROAD + exp(-r * r * HALO_TIGHT) * HALO_CORE;
         glow *= 1.0 - smoothstep(0.85, 1.0, r);
         gl_FragColor = vec4(tint * glow * strength * vFade, 1.0);
       }
@@ -491,6 +500,7 @@ export function buildProps(
     colliders: ctx.colliders,
     colliderKinds: ctx.colliderKinds,
     solids: ctx.solids,
+    raised: ctx.raised,
     parked: cars.parked,
     lamps,
     signals: street.signals,
@@ -502,9 +512,13 @@ export function buildProps(
       decals: decals.count,
     },
     setNight(strength, fogDensity, wetness) {
-      poolMaterial.uniforms.strength.value = strength * 0.42;
+      poolMaterial.uniforms.strength.value = strength * LIGHT_STYLE.pool.strength;
       poolMaterial.uniforms.fogDensity.value = fogDensity;
-      haloMaterial.uniforms.strength.value = strength * (0.22 + Math.min(0.5, fogDensity * 18) + wetness * 0.18);
+      haloMaterial.uniforms.strength.value =
+        strength *
+        (LIGHT_STYLE.halo.base +
+          Math.min(LIGHT_STYLE.halo.maxFog, fogDensity * LIGHT_STYLE.halo.fog) +
+          wetness * LIGHT_STYLE.halo.wet);
       materials.glowProps.color.setScalar(0.35 + strength * 0.65);
       printMaterial.emissiveIntensity = strength * 0.9;
       gallery?.vehicles?.material.setNight(strength);
