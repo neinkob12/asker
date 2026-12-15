@@ -25,7 +25,7 @@ BIKE_SHARE = 0.5        # Fahrrad vor einem Laden
 PLANTER_SHARE = 0.5     # Pflanzkübel vor einem Laden
 LITTER_NEAR_LAMP = 0.4  # Mülleimer neben einer Laterne
 SHELTER_SPACING = 150.0 # Abstand der möglichen Wartehäuschen entlang der Gleise (Meter)
-SHELTER_MAX = 4
+SHELTER_MAX = 0         # Wartehäuschen stehen nur an den Bahnsteigen (stops.py), nie frei im Gleisbereich
 PLAZA = (-16.2, 0.6)    # Mitte des Platzes (Daten-Koordinaten)
 PLAZA_GASTRO_RADIUS = 120.0  # Außenbestuhlung nur am Platz und in seiner Nähe
 

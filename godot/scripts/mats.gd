@@ -10,6 +10,7 @@ static var _emissive: Array = []   # [material, tagesenergie, nachtenergie]
 
 const GROUND_KINDS := {
 	"asphalt": 0, "sidewalk": 1, "curb": 2, "lawn": 3, "trackbed": 4, "rail": 5, "marking": 6, "plaza": 7,
+	"gutter": 8, "groove": 9,
 }
 
 

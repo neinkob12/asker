@@ -34,6 +34,7 @@ func build() -> void:
 	Greenery.build(self, placement)
 	_add_parked_cars()
 	_add_transit()
+	_add_stops()
 	_add_bounds()
 
 
@@ -465,3 +466,54 @@ func _add_transit() -> void:
 		cs.position = a.position + a.size * 0.5
 		body.add_child(cs)
 		bmi.add_child(body)
+
+
+## Haltestelle (Bahnsteige, Wartehäuschen, Schild, Tafel, Masten) aus assets/world/stops.glb und der Fahrdraht aus
+## placement["stops"]["wires"]. Alles Feste bekommt Kollision, das Glas nicht.
+func _add_stops() -> void:
+	var scene := (load("res://assets/world/stops.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Haltestelle"
+	add_child(root)
+	for node in scene.get_children():
+		var mi := node as MeshInstance3D
+		if mi == null:
+			continue
+		var mesh := mi.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m == null:
+				continue
+			if m.emission_enabled:
+				Mats.register_emissive(m, 0.2, 2.2)
+			elif m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		var copy := MeshInstance3D.new()
+		copy.name = node.name
+		copy.mesh = mesh
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name == "StopGlass" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(copy)
+		if node.name != "StopGlass":
+			copy.create_trimesh_collision()
+	scene.free()
+	# Fahrdraht: dünne Linien in 5,5 m Höhe, ein Mesh für beide Gleise
+	var verts := PackedVector3Array()
+	for wire in placement["stops"]["wires"]:
+		var n: int = wire.size() / 3
+		for k in range(n - 1):
+			verts.append(Vector3(wire[k * 3], wire[k * 3 + 1], wire[k * 3 + 2]))
+			verts.append(Vector3(wire[k * 3 + 3], wire[k * 3 + 4], wire[k * 3 + 5]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var wm := ArrayMesh.new()
+	wm.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	var wmat := StandardMaterial3D.new()
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.albedo_color = Color(0.06, 0.06, 0.07)
+	wm.surface_set_material(0, wmat)
+	var wi := MeshInstance3D.new()
+	wi.name = "Fahrdraht"
+	wi.mesh = wm
+	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(wi)

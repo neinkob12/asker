@@ -4,7 +4,7 @@ render_mode cull_back;
 
 #include "common.gdshaderinc"
 
-// 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz
+// 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz, 8 Rinne, 9 Schienenrille
 uniform int kind = 0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
@@ -25,12 +25,15 @@ void fragment() {
 	float n3 = vnoise(p * 27.0);
 
 	if (kind == 0) {
-		float g = 0.055 + 0.03 * n1 + 0.02 * n2 + 0.018 * n3;
-		// ausgebesserte Flecken
+		// Asphalt: mittleres Grau mit Körnung, Flicken und Spurrillen-Tönung (heller als vorher, damit er sich vom Gleiskörper abhebt)
+		float grain = vnoise(p * 70.0) * 0.5 + vnoise(p * 23.0) * 0.5;
+		float g = 0.082 + 0.03 * n1 + 0.018 * n2 + 0.03 * (grain - 0.5);
 		float patch_n = smoothstep(0.62, 0.64, vnoise(p * 0.11 + 7.0));
-		g = mix(g, g * 0.7, patch_n);
-		albedo = vec3(g, g * 0.99, g * 0.97);
-		rough = mix(0.88, 0.22, wetness * (0.55 + 0.45 * n1));
+		g = mix(g, g * 0.72, patch_n);
+		// helle Steinchen
+		g += 0.045 * step(0.93, hash21(floor(p * 55.0)));
+		albedo = vec3(g * 1.02, g * 1.0, g * 0.97);
+		rough = mix(0.9, 0.22, wetness * (0.55 + 0.45 * n1));
 	} else if (kind == 1) {
 		// Gehweg: Platten in Reihen, jede Reihe versetzt und leicht verdreht, Töne je Platte, weiche Fugen.
 		float row = floor(p.y / 0.4);
@@ -53,23 +56,33 @@ void fragment() {
 		albedo *= 0.8 + 0.4 * n2;
 		rough = 1.0;
 	} else if (kind == 4) {
-		float row = floor(p.y / 0.13);
-		vec2 q = vec2(p.x / 0.13 + mod(row, 2.0) * 0.5, p.y / 0.13);
+		// Gleiskörper: Kleinpflaster (Granit, gelblich-grau), deutlich heller als der Asphalt, dunkle Fugen
+		float row = floor(p.y / 0.12);
+		vec2 q = vec2(p.x / 0.12 + mod(row, 2.0) * 0.5 + hash11(row) * 4.0, p.y / 0.12);
 		vec2 f = fract(q);
 		float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 		float tone = hash21(floor(q));
-		vec3 base = mix(vec3(0.08, 0.075, 0.07), vec3(0.2, 0.185, 0.17), tone);
-		albedo = mix(vec3(0.025), base, smoothstep(0.04, 0.2 + fwidth(d) * 1.6, d));
+		vec3 base = mix(vec3(0.17, 0.155, 0.14), vec3(0.34, 0.31, 0.27), tone) * (0.9 + 0.2 * n2);
+		albedo = mix(vec3(0.035), base, smoothstep(0.05, 0.22 + fwidth(d) * 1.8, d));
 		rough = mix(0.8, 0.4, wetness * 0.8);
 	} else if (kind == 5) {
 		// Schiene: Stahl, im Abendlicht heller als der Asphalt
-		albedo = vec3(0.42, 0.41, 0.39);
-		metal = 0.85;
-		rough = 0.35;
+		albedo = vec3(0.6, 0.58, 0.55);
+		metal = 0.8;
+		rough = 0.3;
 	} else if (kind == 6) {
 		albedo = vec3(0.65);
 		rough = 0.6;
 		alpha = step(0.3, n2 + 0.35 * n3);
+	} else if (kind == 8) {
+		// Rinne am Bordstein: dunkler, mit Schmutz und Laub-Resten
+		float g = 0.05 + 0.025 * n2 + 0.02 * n3;
+		g *= 0.8 + 0.4 * step(0.8, vnoise(p * 4.0));
+		albedo = vec3(g * 1.05, g, g * 0.92);
+		rough = 0.95;
+	} else if (kind == 9) {
+		albedo = vec3(0.012);
+		rough = 0.9;
 	} else {
 		float row = floor(p.y / 0.45);
 		vec2 q = vec2(p.x / 0.9 + mod(row, 2.0) * 0.5, p.y / 0.45);
