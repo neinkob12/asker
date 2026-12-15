@@ -16,6 +16,7 @@ var customers: CustomerManager
 var patrol: Patrol
 var kiosk: Kiosk
 var safety: SafetyNet
+var riding: Riding
 var hein: Pedestrian
 var respawn_point := Vector3.ZERO
 var respawn_yaw := 0.0
@@ -34,7 +35,7 @@ const TIPS := [
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
 	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
 ]
-const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
 func _ready() -> void:
@@ -105,6 +106,10 @@ func _ready() -> void:
 
 ## Alles, was die Navigationsfläche braucht: Büdchen, Hein, Kunden, Streife. Dann Spielstand laden.
 func _setup_game() -> void:
+	riding = Riding.new()
+	riding.name = "Zweiraeder"
+	add_child(riding)
+	riding.setup(self, player, world, hud)        # fahrbare Fahrräder und E-Roller nahe dem Start
 	var map := peds.region.get_world_3d().navigation_map
 	var kd: Dictionary = SpotsData.KIOSK
 	var kpos := _snap(map, Vector3(kd["x"], 0.0, kd["z"]))
@@ -241,8 +246,13 @@ func _process(delta: float) -> void:
 	if current_vehicle != null:
 		hud.set_speed("%d km/h" % int(absf((current_vehicle as Vehicle).forward_speed()) * 3.6))
 		hint = "E  Aussteigen"
+	elif riding != null and riding.mounted != null:
+		hud.set_speed(riding.speed_text())
+		hint = "E  Absteigen"
 	else:
 		hud.set_speed("")
+		if hint == "" and riding != null:
+			hint = riding.hint
 	hud.set_hint(hint if not menus.is_open() else "")
 	# Position für den Spielstand
 	_pos_timer -= delta
@@ -312,6 +322,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_clock"):
 		day_night.running = not day_night.running
 	if event.is_action_pressed("reset_player") and current_vehicle == null:
+		if riding != null:
+			riding.force_dismount()
 		player.global_position = respawn_point
 		player.rotation.y = respawn_yaw
 
@@ -348,6 +360,8 @@ func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 func _on_died() -> void:
 	if current_vehicle != null:
 		exit_vehicle()
+	if riding != null:
+		riding.force_dismount()
 	player.blocking = false
 
 
@@ -394,6 +408,8 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 	player.input_enabled = false
 	if current_vehicle != null:
 		exit_vehicle()
+	if riding != null:
+		riding.force_dismount()
 	Sfx.play("alert", -4.0)
 	var text := "Festgenommen.\nWare beschlagnahmt: %d g\nSchwarzgeld eingezogen: %s" % [lost_grams, Glass.euro(lost_money)]
 	await hud.fade_to(1.0, 0.7, text).finished

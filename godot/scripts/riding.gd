@@ -1,0 +1,405 @@
+class_name Riding
+extends Node
+## Fahrrad und E-Roller im Spiel: stellt fahrbare Zweiräder in die Welt (ersetzt die festen Fahrräder an Ständern und Wänden, dazu Roller
+## daneben), steuert Auf- und Absteigen (E), Eingabe, Verfolgerkamera, Ton und Stürze. Das Fahrzeug selbst steht in `TwoWheeler`,
+## die Haltung des Fahrers in `RidePose`.
+##
+## Steuerung: W treten bzw. Gas, Umschalt kräftiger treten, S bremsen, A und D lenken, Maus dreht die Kamera um das Fahrzeug,
+## E steigt auf und ab. Bei hartem Aufprall (gegen Wand, Auto oder Passant ab `TwoWheeler.CRASH_SPEED`) stürzt der Fahrer:
+## kurzes Absteigen ohne Schaden, das Fahrzeug liegt auf der Seite.
+
+signal mounted_changed(wheeler: TwoWheeler)
+
+const BIKES_NEAR_SPAWN := 6          # so viele feste Fahrräder nahe dem Start werden fahrbar
+const SCOOTERS := 4                  # Roller daneben
+const MOUNT_RANGE := 2.3
+const MOUNT_CONE := 0.3              # cos des halben Winkels, in dem man hinsehen muss (nah dran geht es immer)
+const CAM_DIST := 3.4
+const CAM_HEIGHT := 1.35
+const STAND_UP_TIME := 1.4           # nach einem Sturz so lange keine Eingabe
+
+var main: Node
+var player: Node3D
+var world: Node
+var hud: Node
+var wheelers: Array[TwoWheeler] = []
+var mounted: TwoWheeler = null
+var hint := ""
+var rider_look: Dictionary = {}
+var cam: Camera3D
+var _rig: Node3D
+var _cam_yaw := 0.0
+var _cam_orbit := Vector2.ZERO
+var _orbit_idle := 0.0
+var _cam_blend := 1.0
+var _blend_from := Vector3.ZERO
+var _hum: AudioStreamPlayer
+var _hum_kind := ""
+var _wheeler_root: Node3D
+
+
+func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Node) -> void:
+	main = main_node
+	player = player_node
+	world = world_node
+	hud = hud_node
+	rider_look = PersonLook.roll(4711, "civil")
+	_wheeler_root = Node3D.new()
+	_wheeler_root.name = "Zweiraeder"
+	add_child(_wheeler_root)
+	_rig = Node3D.new()
+	_rig.top_level = true
+	add_child(_rig)
+	cam = Camera3D.new()
+	cam.fov = 74.0
+	cam.near = 0.08
+	cam.far = 900.0
+	_rig.add_child(cam)
+	_spawn_from_world()
+
+
+# --- Aufstellen ---
+
+## Die nächsten Fahrräder am Start (aus placement.json, Modell veh_bike) werden fahrbar: das feste Bild und sein Kollisionskasten
+## verschwinden, an derselben Stelle steht ein `TwoWheeler`. Neben einige stellt sich ein Roller.
+func _spawn_from_world() -> void:
+	var placement: Dictionary = world.placement
+	var sp: Dictionary = placement["spawn"]
+	var spawn_pos: Vector3 = WorldBuilder.at(sp["x"], sp["y"], 0.0)
+	var list: Array = []
+	var index := 0
+	for p in placement["props"]:
+		if p["model"] == "veh_bike":
+			list.append({"index": index, "p": p, "d": spawn_pos.distance_to(WorldBuilder.at(p["x"], p["y"], 0.0))})
+			index += 1
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
+	var props_root := world.get_node_or_null("Props")
+	var mmi := props_root.get_node_or_null("veh_bike") as MultiMeshInstance3D if props_root != null else null
+	var colliders := props_root.get_node_or_null("PropColliders") if props_root != null else null
+	var count := 0
+	for item in list:
+		if count >= BIKES_NEAR_SPAWN:
+			break
+		var p: Dictionary = item["p"]
+		var base_h: float = p.get("h", WorldBuilder.CURB)
+		var pos := WorldBuilder.at(p["x"], p["y"], base_h + (0.012 if base_h > 0.0 else 0.0))
+		var t := Transform3D(Basis(Vector3.UP, float(p["yaw"]) + PI * 0.5), pos)
+		if mmi != null:
+			mmi.multimesh.set_instance_transform(item["index"], Transform3D(Basis.from_scale(Vector3.ZERO), pos))
+			_disable_collider(colliders, t, mmi.multimesh.mesh.get_aabb())
+		var bike := _make_wheeler("bike", t)
+		count += 1
+		if count <= SCOOTERS:
+			_place_scooter_next_to(bike)
+
+
+func _disable_collider(colliders: Node, t: Transform3D, aabb: AABB) -> void:
+	if colliders == null:
+		return
+	var want := t * (aabb.position + aabb.size * 0.5)
+	for ch in colliders.get_children():
+		var cs := ch as CollisionShape3D
+		if cs != null and cs.position.distance_to(want) < 0.03:
+			cs.disabled = true
+			return
+
+
+func _make_wheeler(kind: String, t: Transform3D) -> TwoWheeler:
+	var w := TwoWheeler.new()
+	_wheeler_root.add_child(w)
+	w.setup(kind)
+	w.global_transform = t
+	w.crashed.connect(_on_crashed.bind(w))
+	wheelers.append(w)
+	return w
+
+
+## Roller neben dem Fahrrad auf der freien Seite (Prüfung mit einer Form; sonst keiner).
+func _place_scooter_next_to(bike: TwoWheeler) -> void:
+	for side in [1.0, -1.0]:
+		var t := bike.global_transform
+		t.origin += t.basis.x * 0.95 * side
+		if _free_for_scooter(t):
+			_make_wheeler("scooter", t)
+			return
+
+
+func _free_for_scooter(t: Transform3D) -> bool:
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.7, 0.9, 1.5)
+	q.shape = box
+	q.transform = Transform3D(t.basis, t.origin + Vector3(0, 0.6, 0.1))
+	q.collision_mask = 1 | 4 | 8
+	if not space.intersect_shape(q, 1).is_empty():
+		return false
+	# fester Boden darunter (Bordstein, Gehweg), kein Loch und keine Gleise
+	var ray := PhysicsRayQueryParameters3D.create(t.origin + Vector3(0, 0.5, 0), t.origin + Vector3(0, -0.5, 0), 1)
+	return not space.intersect_ray(ray).is_empty()
+
+
+# --- Eingabe ---
+
+func _unhandled_input(event: InputEvent) -> void:
+	if main == null or not main.game_ready or main.menus.is_open() or main.busy_scene:
+		return
+	if mounted != null:
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_cam_orbit.x -= event.relative.x * 0.004
+			_cam_orbit.y = clampf(_cam_orbit.y + event.relative.y * 0.003, -0.4, 0.7)
+			_orbit_idle = 0.0
+		if event.is_action_pressed("interact"):
+			dismount()
+		return
+	if event.is_action_pressed("interact") and hint != "" and player.active and player.can_act():
+		var w := nearest_mountable()
+		if w != null:
+			mount(w)
+
+
+func nearest_mountable() -> TwoWheeler:
+	if player == null or not player.active:
+		return null
+	var best: TwoWheeler = null
+	var best_d := MOUNT_RANGE
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	for w in wheelers:
+		var to := w.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > best_d:
+			continue
+		if d > 1.1 and fwd.dot(to / d) < MOUNT_CONE:
+			continue
+		best = w
+		best_d = d
+	return best
+
+
+func mount(w: TwoWheeler) -> void:
+	if mounted != null:
+		return
+	if w.rider == null:
+		w.set_rider(rider_look)
+	if w.fallen > 0.0:
+		w.stand_up()
+	mounted = w
+	w.set_mounted(true)
+	player.set_active(false)
+	player.global_position = w.global_position
+	_blend_from = player.camera.global_position
+	_cam_blend = 0.0
+	_cam_yaw = w.rotation.y
+	_cam_orbit = Vector2.ZERO
+	_place_camera(1.0)
+	cam.make_current()
+	Sfx.play("cloth", -4.0)
+	_start_hum(w)
+	hint = ""
+	mounted_changed.emit(w)
+
+
+## Absteigen auf freiem Boden neben dem Fahrzeug. Gibt zurück, wo der Spieler steht.
+func dismount(stand_up_time := 0.0) -> Vector3:
+	if mounted == null:
+		return Vector3.INF
+	var w := mounted
+	mounted = null
+	w.input_throttle = 0.0
+	w.input_steer = 0.0
+	w.set_mounted(false)
+	w.settle()
+	var spot := find_free_spot(w)
+	player.global_position = spot + Vector3(0, 0.1, 0)
+	player.rotation.y = w.rotation.y
+	player.pitch = 0.15
+	player.head.rotation.x = player.pitch
+	player.set_active(true)
+	if stand_up_time > 0.0:
+		player.begin_stand_up(stand_up_time)
+	_stop_hum()
+	Sfx.play("cloth", -6.0)
+	mounted_changed.emit(null)
+	return spot
+
+
+## Ein Platz neben dem Fahrzeug, an dem die Spielerkapsel frei steht und Boden darunter ist.
+func find_free_spot(w: TwoWheeler) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.34
+	cap.height = 1.76
+	var candidates: Array[Vector3] = []
+	for r in [0.95, 1.5, 2.2]:
+		for off in [Vector3(-1, 0, 0.2), Vector3(1, 0, 0.2), Vector3(0, 0, 1.3), Vector3(-1, 0, -0.8), Vector3(1, 0, -0.8), Vector3(0, 0, -1.4)]:
+			candidates.append(w.global_transform * (off * r))
+	for pos in candidates:
+		var ray := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 1.0, 0), pos + Vector3(0, -1.0, 0), 1)
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			continue
+		var ground: Vector3 = hit["position"]
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = cap
+		q.transform = Transform3D(Basis.IDENTITY, ground + Vector3(0, 0.95, 0))
+		q.collision_mask = 1 | 4 | 8
+		q.exclude = [w.get_rid(), player.get_rid()]
+		if space.intersect_shape(q, 1).is_empty():
+			return ground
+	return w.global_position + Vector3(0, 0.3, 0)
+
+
+## Ohne Sturz absteigen (Tod, Festnahme, Menüs).
+func force_dismount() -> void:
+	if mounted != null:
+		dismount()
+
+
+func _on_crashed(impact: float, collider: Object, w: TwoWheeler) -> void:
+	if mounted != w:
+		return
+	if collider is Node and (collider as Node).is_in_group("pedestrians") and collider.has_method("take_hit"):
+		var dir := -w.global_transform.basis.z
+		dir.y = 0.2
+		collider.take_hit(dir.normalized(), 6.0, w.global_position)
+	var side := 1.0 if w.lean >= 0.0 else -1.0
+	dismount(STAND_UP_TIME)
+	w.tip_over(side)
+	player.damage_shake = 1.0
+	Sfx.play("hit", -4.0)
+	Sfx.play("land", -2.0)
+	if hud != null:
+		hud.toast("Gestürzt.", "warn")
+
+
+# --- Takt ---
+
+func _physics_process(delta: float) -> void:
+	if main == null:
+		return
+	if mounted != null:
+		var blocked: bool = main.menus.is_open() or main.busy_scene or GameState.down
+		var w := mounted
+		w.input_throttle = 0.0 if blocked else Input.get_axis("move_back", "move_forward")
+		w.input_steer = 0.0 if blocked else Input.get_axis("move_right", "move_left")
+		w.input_boost = (not blocked) and Input.is_action_pressed("sprint")
+		w.step(delta)
+		if mounted == w:
+			player.global_position = w.global_position        # Spielstand, Streife und Kunden sehen den Spieler am Fahrzeug
+			player.rotation.y = w.rotation.y
+			_place_camera(delta)
+			_update_hum(w)
+		hint = ""
+		return
+	# zu Fuß: in der Nähe eines Zweirads den Hinweis zeigen (nur, wenn nichts anderes anvisiert ist)
+	hint = ""
+	if player != null and player.active and player.can_act() and player.focus_target == null and not main.menus.is_open():
+		var w := nearest_mountable()
+		if w != null:
+			hint = "E  Aufsteigen"
+
+
+func speed_text() -> String:
+	if mounted == null:
+		return ""
+	return "%d km/h" % int(round(mounted.speed * 3.6))
+
+
+func _place_camera(delta: float) -> void:
+	var w := mounted
+	if w == null:
+		return
+	_orbit_idle += delta
+	if _orbit_idle > 1.5:
+		_cam_orbit = _cam_orbit.lerp(Vector2.ZERO, clampf(delta * 2.5, 0.0, 1.0))
+	_cam_yaw = lerp_angle(_cam_yaw, w.rotation.y, clampf(delta * (4.0 if w.speed > 0.5 else 1.2), 0.0, 1.0))
+	var yaw := _cam_yaw + _cam_orbit.x
+	var pitch := 0.2 + _cam_orbit.y
+	var target := w.global_position + Vector3(0, CAM_HEIGHT, 0)
+	var dir := Vector3(sin(yaw), 0, cos(yaw))
+	var want := target + dir * CAM_DIST * cos(pitch) + Vector3(0, CAM_DIST * sin(pitch) + 0.3, 0)
+	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(target, want, 1)
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		want = (hit["position"] as Vector3).lerp(target, 0.08)
+	if _cam_blend < 1.0:
+		_cam_blend = minf(_cam_blend + delta / 0.45, 1.0)
+		var k := smoothstep(0.0, 1.0, _cam_blend)
+		want = _blend_from.lerp(want, k)
+	_rig.global_position = want
+	_rig.look_at(target + Vector3(0, 0.15, 0), Vector3.UP)
+	cam.fov = lerpf(cam.fov, 74.0 + clampf(w.speed * 0.9, 0.0, 8.0), clampf(delta * 3.0, 0.0, 1.0))
+
+
+# --- Ton: leises Surren (Roller) und Reifenrauschen, gerechnet als kurze Schleife ---
+
+func _start_hum(w: TwoWheeler) -> void:
+	_stop_hum()
+	_hum = AudioStreamPlayer.new()
+	_hum.stream = _make_loop(w.kind)
+	_hum.volume_db = -60.0
+	_hum.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	add_child(_hum)
+	_hum.play()
+	_hum_kind = w.kind
+
+
+func _stop_hum() -> void:
+	if _hum != null:
+		_hum.queue_free()
+		_hum = null
+
+
+func _update_hum(w: TwoWheeler) -> void:
+	if _hum == null:
+		return
+	var k := clampf(w.speed / float(w.spec["max_speed"]), 0.0, 1.0)
+	if not Sfx.enabled:
+		_hum.volume_db = -80.0
+		return
+	if w.kind == "scooter":
+		_hum.volume_db = lerpf(-46.0, -24.0, k) if w.speed > 0.05 else -60.0
+		_hum.pitch_scale = 0.7 + k * 1.1
+	else:
+		_hum.volume_db = lerpf(-52.0, -30.0, k) if w.speed > 0.2 else -60.0
+		_hum.pitch_scale = 0.9 + k * 0.4
+
+
+static var _loops: Dictionary = {}
+
+## Eine Sekunde, ganze Schwingungen: Roller = tiefer Ton mit Obertönen, Rad = gefiltertes Rauschen.
+static func _make_loop(kind: String) -> AudioStreamWAV:
+	if _loops.has(kind):
+		return _loops[kind]
+	var rate := 22050
+	var n := rate
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var low := 0.0
+	for i in n:
+		var t := float(i) / float(rate)
+		var v := 0.0
+		if kind == "scooter":
+			v = 0.6 * sin(TAU * 96.0 * t) + 0.25 * sin(TAU * 192.0 * t) + 0.12 * sin(TAU * 288.0 * t) + 0.06 * sin(TAU * 480.0 * t)
+		else:
+			low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.12)
+			v = low * 1.8
+		var s := int(clampf(v, -1.0, 1.0) * 9000.0)
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	_loops[kind] = wav
+	return wav

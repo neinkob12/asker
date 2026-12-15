@@ -26,6 +26,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | J | Am Boden: Joint rauchen (35 % Gesundheit) |
 | Enter | Am Boden: aufgeben (nach 20 s von selbst) |
 | W / S, A / D im Auto | Gas / Bremse und Rückwärts, Lenken |
+| E an Rad oder E-Roller | Auf- und Absteigen (W treten, S bremsen, A D lenken) |
 | N | Tageszeit weiter: Abend, Nacht, Tag |
 | T | Uhr laufen lassen |
 | H | Tastenhilfe ein/aus, F3 Bilder pro Sekunde, R zurück zum Start |
@@ -139,6 +140,18 @@ im Bild liegt, auch nicht bei Blick nach oben oder unten, Sprint, Block, 16:9 un
 Hände und Ärmel am Abend auf (Eigenleuchten plus Randlicht), sodass sie nicht schwarz sind. `Hands.visible_cuts()` prüft rechnerisch,
 ob ein Endstück oder der Nahbereich im Bild liegt (in `check_game.gd`, 54 Haltungen und Schlagphasen in zwei Seitenverhältnissen).
 Bilder: `tools/shot_arms.gd` (`--states=rest,punchr,punchl,block,sprint`; je Zustand Blick geradeaus, 45° unten, 45° oben).
+
+## Fahrrad und E-Roller
+
+Mit E aufsteigen (Hinweis „E  Aufsteigen“, erneut E zum Absteigen), Verfolgerkamera hinter dem Fahrer (Maus kreist um ihn).
+Das Rad tritt man mit W (bis etwa 25 km/h, rollt aus, lehnt sich in Kurven, S bremst), der Roller hat einen Motor (bis etwa
+20 km/h, leises Summen). Eigenes Fahrmodell in `scripts/two_wheeler.gd` (Fahrradmodell mit Radstand und Lenkeinschlag), Bordsteine bis
+20 cm werden überfahren. Wände, Autos und Leute sind Hindernisse; ein harter Aufprall wirft den Fahrer kurz ab, ohne Schaden. Der Fahrer
+sitzt in einer festen Haltung (`scripts/ride_pose.gd`, IK: Hände am Lenker, Füße auf Pedalen oder Trittbrett); Räder, Lenker und Pedale
+bewegen sich. Abgestellte Fahrzeuge bleiben stehen (`scripts/riding.gd`: ersetzt die sechs Rad-Kulissen am nächsten zum Start und
+stellt bis zu vier Roller daneben). Modelle: `tools/export_two_wheelers.py` schreibt `assets/vehicles/two_wheelers.glb`.
+Bilder: `tools/shot_ride.gd` (`--kind=bike|scooter`). Prüfungen in `tools/check_extra.gd` (von `check_game.gd` geladen): Aufsteigen,
+Haltung, Strecke und Tempo, Ausrollen, Neigung, Wandfahrt, Absteigen.
 
 ## Aktualisieren unter Windows
 
