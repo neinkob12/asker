@@ -33,6 +33,8 @@ from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
+from zones import DoorZones, enforce  # noqa: E402
+from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
@@ -471,7 +473,7 @@ def insert_crossings(ring_pts, tfun):
     return out
 
 
-BUILD_EXTRAS = {}
+BUILD_EXTRAS = {"doors": []}
 
 
 def build_buildings(data, skip_names):
@@ -625,6 +627,15 @@ def build_buildings(data, skip_names):
                         out_g = (nx, -ny)
                         found, is_shop = fg.wall_instances(p, q, round(ln, 3), out_g, seed, eave, house_variant, kiosk)
                         instances.extend(found)
+                        # Türen für die Türzonen (zones.py): echte Türen, bei Läden die mittlere Achse als Eingang.
+                        door_kinds = (fg.KIND["door_a"], fg.KIND["door_b"])
+                        shop_kinds = (fg.KIND["shop_a"], fg.KIND["shop_b"], fg.KIND["shop_c"])
+                        ground = [f for f in found if f[2] == 0.0]
+                        entrances = [f for f in ground if f[0] in door_kinds]
+                        if is_shop and ground:
+                            entrances = [f for f in ground if f[0] in shop_kinds][len([f for f in ground if f[0] in shop_kinds]) // 2:][:1]
+                        for f in entrances:
+                            BUILD_EXTRAS["doors"].append([round(f[1], 2), round(-f[3], 2), round(nx, 3), round(ny, 3)])
                         if is_shop and ln > 6.5 and len(shops) < 4000:
                             nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
                             mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
@@ -857,7 +868,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         lamp_points.append((x, y))
 
     # Verteilte Kleinigkeiten auf dem Gehweg nahe Straßen: Mülleimer, Poller, Hydranten, Briefkästen, Bänke.
-    extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4), ("bench", 8, 1.0),
+    extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4),
               ("glasscont", 2, 1.5), ("bikestand", 10, 0.6)]
     placed = []
     for model, count, wall_gap in extras:
@@ -949,12 +960,20 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                         (cx - ux * 7.2 + uy * 1.9, cy - uy * 7.2 - ux * 1.9), (cx - ux * 7.2 - uy * 1.9, cy - uy * 7.2 + ux * 1.9)])
         placement["cars"] = [c for c in placement["cars"] if not zone.intersects(Point(c["x"], c["y"]).buffer(2.4))]
     # Kleinkram: Fahrräder, Kübel, Außenbestuhlung, Stromkästen, Mülleimer, Wartehäuschen (eigene Regeln in clutter.py).
-    counts = place_clutter(placement, data["roads"], rails, walkable, building_polys)
+    zones = DoorZones(BUILD_EXTRAS["doors"])
+    counts = place_clutter(placement, data["roads"], rails, walkable, building_polys, zones)
     print("  Kleinkram: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     # Grün: Grasbüschel, Büsche, Hecken, Efeu, dazu Gullydeckel auf der Fahrbahn (greenery.py).
     gcounts = place_greenery(placement, data["roads"], walkable, box(-HALF, -HALF, HALF, HALF),
                              [to_poly(g) for g in data["green"]], building_polys)
     print("  Grün: " + ", ".join(f"{k} {v}" for k, v in sorted(gcounts.items())))
+    # Regeln: nichts in Türzonen, der Gehweg bleibt neben jedem Ding mindestens 1,5 m frei (zones.py).
+    carriage_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads
+                              if r["class"] in ("primary", "secondary", "tertiary", "residential", "living_street", "service")])
+    roadside = carriage_u.union(unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]))
+    dropped = enforce(placement, zones, roadside, buildings_u, lambda m: POLES.get(m, FURN_RADIUS.get(m, 0.4)), CAR_SIZE)
+    print("  Regeln (Türzone, Gehweg 1,5 m): entfernt " + ", ".join(f"{k} {v}" for k, v in dropped.items()))
+    placement["doors"] = BUILD_EXTRAS["doors"]
     placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),

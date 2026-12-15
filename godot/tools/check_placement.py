@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from zones import DoorZones, WALK_MIN, free_width, EXEMPT  # noqa: E402
 from stops import GAP, PLATFORM_FROM, TRAM_FRONT, TRAM_HALF, TRAM_REAR  # noqa: E402
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -158,6 +159,37 @@ def check(placement, data, walk, track, building_polys, to_poly):
             gap = math.hypot(x - x2, y - y2) - (r + r2)
             if gap < 0.0:
                 bad("Ding auf Ding", f"{m} und {m2} ({x:.1f},{y:.1f})")
+    # Türzonen und freie Gehwegbreite (zones.py)
+    zones = DoorZones(placement.get("doors", []))
+    roadside = carriage_u.union(track)
+    walls = unary_union(building_polys)
+    for p in placement["props"]:
+        m = p["model"]
+        if m in EXEMPT:
+            continue
+        r = POLES.get(m, RADIUS.get(m, 0.4))
+        tag = f"{m} ({p['x']:.1f},{p['y']:.1f})"
+        if zones.blocked(p["x"], p["y"], r):
+            bad("Ding in der Türzone", tag)
+        if m not in ("chair", "parasol") and free_width(p["x"], p["y"], r, roadside, walls) < WALK_MIN - 1e-6:
+            bad("Gehweg schmaler als 1,5 m", tag)
+        if m == "bench":
+            # Bank an der Wand: schaut von der Wand weg, parallel zu ihr; sonst auf dem Platz (weit von jeder Wand)
+            pt = Point(p["x"], p["y"])
+            near = walls.distance(pt)
+            if near < 1.2:
+                from shapely.ops import nearest_points
+                q = nearest_points(walls, pt)[0]
+                nx, ny = pt.x - q.x, pt.y - q.y
+                nl = math.hypot(nx, ny) or 1.0
+                if (nx * math.cos(p["yaw"]) + ny * math.sin(p["yaw"])) / nl < 0.97:
+                    bad("Bank schaut nicht von der Wand weg", tag)
+    for t in placement["trees"]:
+        if zones.blocked(t["x"], t["y"], 0.5):
+            bad("Baum in der Türzone", f"({t['x']:.1f},{t['y']:.1f})")
+    for i, poly in enumerate(boxes):
+        if zones.hits(poly):
+            bad("Auto in der Türzone", f"Auto {i}")
     # Laternenköpfe und Masten nicht im Baumkopf (Krone ab 2,6 m Höhe, Radius je nach Baumhöhe)
     for t in placement["trees"]:
         crown = crown_radius(t)
