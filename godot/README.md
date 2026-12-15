@@ -98,3 +98,16 @@ Die Welt entsteht aus `tools/build_world.py` (deterministisch, gleicher Lauf = g
 - **Fahrzeuge** (`tools/export_models.py` → `assets/props/furniture.glb`): Fahrrad (`veh_bike`) und E-Roller (`veh_escooter`) als feste Requisiten. Die Räder der Autos (`scripts/vehicle.gd`) sitzen im Ruhezustand 2,3 cm tief; das Bild ist um diesen Betrag angehoben, die Physik bleibt unverändert.
 
 Neu erzeugen: `python3 tools/export_models.py`, dann `python3 tools/build_world.py`, dann `godot --headless --import`.
+
+## Welt, zweite Runde (Fahrzeuge, Haltestelle, Häuser, Licht, Leistung)
+
+- **Fahrzeuge** (`tools/export_models.py`): Glas ist dunkel und undurchsichtig (vorher halb durchsichtig, die Autos wirkten hohl); Lackpalette wie im Browser (`CAR_PAINTS` in `build_world.py`); jedes Modell hat einen Knoten `Far` (grobe Stufe). Geparkte Autos: je Modell und 64-m-Zelle ein MultiMesh nah (bis 38 m) und ein MultiMesh fern.
+- **Haltestelle und Gleise** (`tools/stops.py` → `assets/world/stops.glb`): Bahnsteige als erhöhte Flächen mit Rampen, Wartehäuschen nur auf dem Bahnsteig mit der Rückwand vom Gleis weg, Masten und Fahrdraht, Gleiskörper wie `trackbed.ts`. Straße: Rinne am Bordstein, Parkstreifenkanten, Bordsteinabsenkungen an Zebrastreifen, Rasen mit Einfassung.
+- **Prüfung der Aufstellung** (`tools/check_placement.py`, läuft am Ende von `build_world.py`): meldet Autos und Dinge im Gleis, auf Bahnsteigen, in Häusern, übereinander, Laternen in Baumkronen usw. Sollwert: 0 Verstöße. Der „hellbraune Kasten“ war ein 9,9 m² großes Gebäude aus den Kartendaten (im Browser ein grüner Kiosk); es hat jetzt Kioskfarbe und Tür.
+- **Häuser** (`tools/facade_geo.py`): echte Geometrie an freien Außenwänden: Fensterrahmen mit Kreuz, Sims und Sturz, Schaufenster mit Schild, Markise und Ladennamen (`Label3D`, erfundene Namen), Türen mit Stufe, Gauben, Sockel, Gesims, Traufrinne, Attika. Die Teile sind kleine Modelle (`assets/world/facade_kit.glb`), ihre Lage steht in `data/facade_instances.bin` (je Teil 6 float32) und wird als MultiMesh je Zelle mit Sichtweite 70 m (Gauben 140 m) aufgebaut. Das Raster der Fenster rechnet wie `shaders/facade.gdshader`. Ein Export in eine Spiel-Datei muss `*.bin` einschließen.
+- **Licht** (`scripts/day_night.gd`): Start in der Dämmerung (orange Rest am Horizont, kühles Blau oben), Nacht dunkel aber lesbar, Tag unverändert; `N` wechselt Tag, Abend, Nacht. Laternen: Lichtkegel auf dem Boden und Heiligenschein (`shaders/lampglow.gdshader`) ohne Lichtquelle, echte Omni-Lichter nur bis 32 m.
+- **Leistung:** `F3` zeigt FPS, Draw Calls, Dreiecke (Ziel unter 2000 und 3 Mio.); `godot --path godot --script tools/measure.gd` misst vier Standpunkte; Bilder mit `tools/shoot.gd` (`--shots="name:x,y,z,gierGrad,neigung"`).
+
+## Aktualisieren unter Windows
+
+Godot schreibt `project.godot` und `*.import` beim Öffnen um, danach bricht `git pull` ab. Godot schließen, dann `aktualisieren.bat` (bzw. `aktualisieren.sh`) im Ordner `godot/` ausführen; sie setzen die Änderungen in `godot/` zurück und holen den neuen Stand. `.gitattributes` erzwingt LF, damit Windows die Zeilenenden nicht verändert.
