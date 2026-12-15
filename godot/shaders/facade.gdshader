@@ -137,7 +137,7 @@ void fragment() {
 				vec3 warm = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.9, 0.75), hash21(vec2(bi + 5.0, row) + seed * 3.0));
 				float inner_glow = inner * (1.0 - clamp(mull, 0.0, 1.0));
 				float brighter = 0.75 + 0.25 * smoothstep(lo.y, hi.y, p.y);
-				emit += warm * lit * inner_glow * brighter * (1.0 - curtain * 0.5) * 1.6;
+				emit += warm * lit * inner_glow * brighter * (1.0 - curtain * 0.5) * 0.7;
 			}
 		}
 	}

@@ -208,6 +208,7 @@ func _add_props() -> void:
 	var colliders := StaticBody3D.new()
 	colliders.name = "PropColliders"
 	root.add_child(colliders)
+	var lamp_heads: Array = []
 	for model in groups:
 		var node := furn.get_node_or_null(model) as MeshInstance3D
 		if node == null:
@@ -230,6 +231,7 @@ func _add_props() -> void:
 			mm.set_instance_transform(i, t)
 			if model == "lantern":
 				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
+				lamp_heads.append(pos + Vector3(0, 4.9, 0))
 			if not NO_COLLIDER.has(model):
 				_add_prop_collider(colliders, model, t, aabb)
 		var mmi := MultiMeshInstance3D.new()
@@ -237,6 +239,7 @@ func _add_props() -> void:
 		mmi.name = model
 		root.add_child(mmi)
 		stats["props"] += list.size()
+	_add_lamp_glows(root, lamp_heads)
 
 
 ## Bauteile der Fassaden (Balkone, Schornsteine, Fallrohre): je Teil ein MultiMesh, Lage aus placement["facade"].
@@ -386,8 +389,50 @@ func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb:
 	body.add_child(cs)
 
 
+const GLOW_CELL := 64.0
+const LAMP_LIGHT_FADE := 32.0       # echte Lichter nur in der Nähe (Rest: Lichtschein ohne Lichtquelle)
+
+## Lichtschein der Laternen: ein Fleck auf dem Boden (Lichtkegel) und ein Heiligenschein am Kopf, je Zelle ein MultiMesh.
+func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
+	var pool_mesh := QuadMesh.new()
+	pool_mesh.size = Vector2(11.0, 11.0)
+	pool_mesh.orientation = PlaneMesh.FACE_Y
+	pool_mesh.material = Mats.lamp_glow(false)
+	var halo_mesh := QuadMesh.new()
+	halo_mesh.size = Vector2(2.6, 2.6)
+	halo_mesh.material = Mats.lamp_glow(true)
+	var pools := {}
+	for h in heads:
+		var v: Vector3 = h
+		var key := Vector2i(floori(v.x / GLOW_CELL), floori(v.z / GLOW_CELL))
+		if not pools.has(key):
+			pools[key] = []
+		(pools[key] as Array).append(v)
+	for key in pools:
+		var list: Array = pools[key]
+		for pass_i in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = pool_mesh if pass_i == 0 else halo_mesh
+			mm.instance_count = list.size()
+			for i in list.size():
+				var head: Vector3 = list[i]
+				var pos := Vector3(head.x, CURB + 0.05, head.z) if pass_i == 0 else head
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "LampGlow%d" % pass_i
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = 110.0 if pass_i == 0 else 200.0
+			mmi.custom_aabb = AABB(Vector3(key.x * GLOW_CELL - 6, -1, key.y * GLOW_CELL - 6), Vector3(GLOW_CELL + 12, 8, GLOW_CELL + 12))
+			parent.add_child(mmi)
+
+
 func _add_lamp_light(parent: Node3D, pos: Vector3) -> void:
 	var l := OmniLight3D.new()
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = LAMP_LIGHT_FADE
+	l.distance_fade_length = 12.0
 	l.position = pos
 	l.omni_range = 15.0
 	l.light_color = Color(1.0, 0.78, 0.5)

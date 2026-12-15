@@ -103,7 +103,29 @@ static func register_emissive(m: StandardMaterial3D, day: float, night: float) -
 	_emissive.append([m, day, night])
 
 
+## Lichtschein der Laternen (Material mit dem Shader lampglow): leuchtet ab der Dämmerung.
+static var _glows: Array = []
+static func lamp_glow(billboard: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader("lampglow")
+	m.set_shader_parameter("billboard", 1.0 if billboard else 0.0)
+	if billboard:
+		m.set_shader_parameter("strength", 0.9)
+		m.set_shader_parameter("power", 3.0)
+	else:
+		m.set_shader_parameter("strength", 0.5)
+	_glows.append(m)
+	return m
+
+
+## Wie stark die Laternen brennen (0 Tag .. 1 Nacht): schon in der Dämmerung gut sichtbar.
+static func lamp_level(amount: float) -> float:
+	return clampf(amount * 1.8, 0.0, 1.0)
+
+
 static func set_night(amount: float) -> void:
+	for g in _glows:
+		g.set_shader_parameter("night", lamp_level(amount))
 	if _facade:
 		_facade.set_shader_parameter("night", amount)
 	for e in _emissive:
