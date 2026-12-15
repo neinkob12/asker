@@ -12,7 +12,8 @@ var moon: DirectionalLight3D
 var sky_mat: ProceduralSkyMaterial
 var hour := 18.7
 var target_hour := 18.7
-var running := false
+var hold := false               # Zustand gerade von außen geändert (Aufgeben): Uhr nicht überschreiben, bis load_from_state kommt
+var running := true             # Die Uhr läuft im Spiel (Balance.HOURS_PER_SECOND); T hält sie an
 var preset_index := 1
 var night := 0.0
 var lamp_lights: Array = []
@@ -26,19 +27,54 @@ func setup(world_env: WorldEnvironment, sun_light: DirectionalLight3D, moon_ligh
 	apply()
 
 
+## Uhr um Stunden vorstellen (Aufgeben: 6 Stunden später); zählt Tage und Wochentag mit.
+func advance_hours(hours: float) -> void:
+	var h := hour + hours
+	while h >= 24.0:
+		h -= 24.0
+		_next_day()
+	hour = h
+	target_hour = h
+	apply()
+	_sync_state()
+
+
+func _next_day() -> void:
+	GameState.day += 1
+	GameState.weekday = posmod(GameState.weekday + 1, 7)
+
+
+func _sync_state() -> void:
+	if hold:
+		return
+	GameState.hour = hour
+
+
+## Uhrzeit und Tag aus dem Spielzustand übernehmen (nach dem Laden).
+func load_from_state() -> void:
+	hold = false
+	hour = GameState.hour
+	target_hour = hour
+	apply()
+
+
 func cycle() -> void:
 	preset_index = (preset_index + 1) % PRESETS.size()
-	target_hour = PRESETS[preset_index][1]
+	advance_hours(fposmod(float(PRESETS[preset_index][1]) - hour, 24.0))
 
 
 func _process(delta: float) -> void:
-	if running:
-		hour = fposmod(hour + delta * 0.25, 24.0)   # 15 Spielminuten je Sekunde
+	if running and not hold:
+		var nh := hour + delta * Balance.HOURS_PER_SECOND
+		if nh >= 24.0:
+			_next_day()
+		hour = fposmod(nh, 24.0)
 		target_hour = hour
 	elif absf(target_hour - hour) > 0.001:
 		var diff := fposmod(target_hour - hour + 12.0, 24.0) - 12.0
 		hour = fposmod(hour + signf(diff) * minf(absf(diff), delta * 3.2 + absf(diff) * delta * 1.5), 24.0)
 	apply()
+	_sync_state()
 
 
 func clock_text() -> String:

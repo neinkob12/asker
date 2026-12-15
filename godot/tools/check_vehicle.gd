@@ -4,7 +4,7 @@ extends SceneTree
 
 const MODEL := "van"
 
-func _init() -> void:
+func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await process_frame
