@@ -1,0 +1,31 @@
+# Zeilenenden: im Repo und im Arbeitsordner immer LF, egal was core.autocrlf unter Windows macht.
+# Godot schreibt project.godot, *.import und *.uid immer mit LF; mit CRLF im Arbeitsordner sähe jede Datei nach dem Öffnen
+# des Editors "geändert" aus, und ein `git pull` bricht ab ("Your local changes ... would be overwritten").
+* text=auto eol=lf
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.cfg text eol=lf
+*.py text eol=lf
+project.godot text eol=lf
+*.bat text eol=crlf
+*.sh text eol=lf
+
+# Binärdateien: nie umwandeln, nie als Text vergleichen.
+*.glb binary
+*.gltf text eol=lf
+*.res binary
+*.scn binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.exe binary
