@@ -11,6 +11,9 @@ wenn es welche gibt. Regeln (Daten-Koordinaten, Meter):
               Fahrbahn, 0,3 m von Hauswänden, nicht in Baumstamm (1,0 m) oder Sonnenschirm
   Möbel       Kreis je Art: nicht auf der Fahrbahn, nicht im Gleis, nicht im Haus, Abstand zu anderen Dingen
   Baum        Stamm: nicht im Gleiskörper, nicht auf der Fahrbahn, 1,2 m von Hauswänden
+  Bahn        Umriss der Bahn (3,07 m breit) entlang beider Gleise: schneidet keinen Bahnsteig, kein Wartehäuschen, keinen
+              Mast, kein Haus, kein Ding; die stehende Bahn hat 5 bis 10 cm Spalt zur Bahnsteigkante; Kante und Gleis
+              weichen höchstens 1 Grad voneinander ab (am Halt, wo das Gleis gerade gezogen ist)
 """
 from __future__ import annotations
 
@@ -18,6 +21,9 @@ import math
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from zones import DoorZones, WALK_MIN, free_width, EXEMPT  # noqa: E402
+from stops import GAP, PLATFORM_FROM, TRAM_FRONT, TRAM_HALF, TRAM_REAR  # noqa: E402
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
@@ -101,6 +107,8 @@ def check(placement, data, walk, track, building_polys, to_poly):
                 if boxes[k].intersects(bus):
                     bad("Bus auf Auto", f"Bus ({item['x']:.1f},{item['y']:.1f}) und Auto {k}")
 
+    check_tram(placement, data, roads, platforms, building_polys, btree, bad)
+
     # --- Dinge (Pfosten und Möbel) und Bäume
     items = []   # (art, x, y, r)
     for p in placement["props"]:
@@ -151,6 +159,57 @@ def check(placement, data, walk, track, building_polys, to_poly):
             gap = math.hypot(x - x2, y - y2) - (r + r2)
             if gap < 0.0:
                 bad("Ding auf Ding", f"{m} und {m2} ({x:.1f},{y:.1f})")
+    # Türzonen und freie Gehwegbreite (zones.py)
+    zones = DoorZones(placement.get("doors", []))
+    roadside = carriage_u.union(track)
+    walls = unary_union(building_polys)
+    for p in placement["props"]:
+        m = p["model"]
+        if m in EXEMPT:
+            continue
+        r = POLES.get(m, RADIUS.get(m, 0.4))
+        tag = f"{m} ({p['x']:.1f},{p['y']:.1f})"
+        if zones.blocked(p["x"], p["y"], r):
+            bad("Ding in der Türzone", tag)
+        if m not in ("chair", "parasol") and free_width(p["x"], p["y"], r, roadside, walls) < WALK_MIN - 1e-6:
+            bad("Gehweg schmaler als 1,5 m", tag)
+        if m == "bench":
+            # Bank an der Wand: schaut von der Wand weg, parallel zu ihr; sonst auf dem Platz (weit von jeder Wand)
+            pt = Point(p["x"], p["y"])
+            near = walls.distance(pt)
+            if near < 1.2:
+                from shapely.ops import nearest_points
+                q = nearest_points(walls, pt)[0]
+                nx, ny = pt.x - q.x, pt.y - q.y
+                nl = math.hypot(nx, ny) or 1.0
+                if (nx * math.cos(p["yaw"]) + ny * math.sin(p["yaw"])) / nl < 0.97:
+                    bad("Bank schaut nicht von der Wand weg", tag)
+    # Ladenfronten (shopfront.py): Dinge auf dem Boden gelten wie Möbel, Wandteile nur gegen die Türzone
+    sf = placement.get("shopfront", {})
+    for kind_i, x, y, h, yaw in sf.get("items", []):
+        kind = sf["kinds"][kind_i]
+        tag = f"{kind} ({x:.1f},{y:.1f})"
+        ground = sf["ground"].get(kind)
+        if ground is None:
+            if kind not in ("mat",) and zones.blocked(x, y, 0.05):
+                bad("Wandteil in der Türzone", tag)
+            continue
+        r, off = ground
+        pt = Point(x, y)
+        if zones.blocked(x, y, r):
+            bad("Ladendetail in der Türzone", tag)
+        if free_width(x, y, r, roadside, walls) < WALK_MIN - 1e-6:
+            bad("Gehweg schmaler als 1,5 m (Ladendetail)", tag)
+        if carriage_u.intersects(pt.buffer(r)) or track.intersects(pt.buffer(r)):
+            bad("Ladendetail auf Fahrbahn/Gleis", tag)
+        if walls.distance(pt) < off - 0.06:
+            bad("Ladendetail in der Wand", tag)
+    for t in placement["trees"]:
+        if zones.blocked(t["x"], t["y"], 0.5):
+            bad("Baum in der Türzone", f"({t['x']:.1f},{t['y']:.1f})")
+    for i, poly in enumerate(boxes):
+        if zones.hits(poly):
+            bad("Auto in der Türzone", f"Auto {i}")
     # Laternenköpfe und Masten nicht im Baumkopf (Krone ab 2,6 m Höhe, Radius je nach Baumhöhe)
     for t in placement["trees"]:
         crown = crown_radius(t)
@@ -165,6 +224,86 @@ def check(placement, data, walk, track, building_polys, to_poly):
             if m2 in ("lantern", "baum", "hydrant", "bollard", "mailbox", "signal") and math.hypot(x - x2, y - y2) < 1.25 + r2:
                 bad("Schirm über Mast/Baum", f"Schirm ({x:.1f},{y:.1f}) und {m2} ({x2:.1f},{y2:.1f})")
     return problems
+
+
+def tram_rails(roads):
+    """Die zwei langen Gleise (wie stops.long_rails), als Linien."""
+    out = []
+    for r, line in roads:
+        if r["class"] == "rail" and line.length > 200:
+            out.append(line)
+    return out[:2]
+
+
+def check_tram(placement, data, roads, platforms, building_polys, btree, bad):
+    """Umriss der Bahn gegen Bahnsteig, Häuschen, Masten, Häuser; Spalt und Winkel am Halt."""
+    stops = placement.get("stops", {})
+    rails = tram_rails(roads)
+    solids = [Polygon(list(zip(p[0::2], p[1::2]))) for p in stops.get("solids", [])]
+    masts = [Point(x, y).buffer(0.09) for x, y in stops.get("masts", [])]
+    for li, line in enumerate(rails):
+        sweep = line.buffer(TRAM_HALF, cap_style="flat")      # Umriss der Bahn über die ganze Strecke
+        for k, plat in enumerate(platforms):
+            # Der Bahnsteig des anderen Gleises liegt auf der anderen Seite; zum eigenen Gleis gilt der Spalt unten.
+            d = sweep.distance(plat)
+            if d < 0.049:
+                bad("Bahn im Bahnsteig", f"Gleis {li} und Bahnsteig {k}: Abstand {d * 100:.1f} cm")
+        for what, objs in (("Wartehäuschen/Tafel/Automat", solids), ("Mast", masts)):
+            for o in objs:
+                if sweep.intersects(o):
+                    bad(f"Bahn im {what}", f"Gleis {li} bei ({o.centroid.x:.1f},{o.centroid.y:.1f})")
+        for k in btree.query(sweep):
+            if building_polys[k].intersects(sweep):
+                bad("Bahn im Haus", f"Gleis {li}, Haus {k}")
+        for p in placement["props"]:
+            m = p["model"]
+            if m in ON_ROAD_OK:
+                continue
+            pt = Point(p["x"], p["y"])
+            if sweep.distance(pt) < POLES.get(m, RADIUS.get(m, 0.3)) - 0.02 and sweep.distance(pt) < 0.3:
+                bad("Ding im Bahnumriss", f"{m} ({p['x']:.1f},{p['y']:.1f}) am Gleis {li}")
+    # Die stehende Bahn und ihr Bahnsteig: Spalt 5 bis 10 cm, Kante parallel zum Gleis.
+    tram = placement.get("tram")
+    if tram and platforms:
+        ux, uy = math.cos(tram["yaw"]), math.sin(tram["yaw"])
+        vx, vy = -uy, ux
+        a, b = TRAM_FRONT, -TRAM_REAR
+        body = Polygon([(tram["x"] + ux * a + vx * TRAM_HALF, tram["y"] + uy * a + vy * TRAM_HALF),
+                        (tram["x"] + ux * a - vx * TRAM_HALF, tram["y"] + uy * a - vy * TRAM_HALF),
+                        (tram["x"] + ux * b - vx * TRAM_HALF, tram["y"] + uy * b - vy * TRAM_HALF),
+                        (tram["x"] + ux * b + vx * TRAM_HALF, tram["y"] + uy * b + vy * TRAM_HALF)])
+        near = min(platforms, key=lambda p: body.distance(p))
+        gap = body.distance(near)
+        if not 0.05 <= gap <= 0.10:
+            bad("Bahnsteig-Spalt", f"Spalt zwischen Bahn und Bahnsteig {gap * 100:.1f} cm (Soll 5 bis 10 cm)")
+        # Die Bahn steht ganz am Bahnsteig: sein Stück längs der Bahn ist länger als sie
+        along = lambda pt: (pt[0] - tram["x"]) * ux + (pt[1] - tram["y"]) * uy
+        cs = list(near.exterior.coords)
+        lo, hi = min(along(c) for c in cs), max(along(c) for c in cs)
+        if not (lo <= -TRAM_REAR and hi >= TRAM_FRONT):
+            bad("Bahn ragt über den Bahnsteig", f"Bahnsteig von {lo:.1f} bis {hi:.1f} m, Bahn von {-TRAM_REAR:.1f} bis {TRAM_FRONT:.1f} m")
+    # Winkel: innere Kante jedes Bahnsteigs gegen das Gleis, an dem er liegt
+    import numpy as np
+    for k, plat in enumerate(platforms):
+        pts = np.array(plat.exterior.coords)[:-1]
+        line = min(rails, key=lambda l: l.distance(plat))
+        # innere Kante = die Punkte, die dem Gleis am nächsten liegen (erste Hälfte des Rings)
+        inner = pts[: len(pts) // 2]
+        ds = np.array([line.distance(Point(p)) for p in inner])
+        inner = inner[np.abs(ds - PLATFORM_FROM) < 0.02]
+        if len(inner) < 3:
+            bad("Bahnsteig ohne Kante", f"Bahnsteig {k}")
+            continue
+        centred = inner - inner.mean(axis=0)
+        _, _, vt = np.linalg.svd(centred)
+        edge = math.atan2(vt[0][1], vt[0][0])
+        s_mid = line.project(Point(inner.mean(axis=0)))
+        a_, b_ = line.interpolate(max(s_mid - 1, 0)), line.interpolate(min(s_mid + 1, line.length))
+        rail = math.atan2(b_.y - a_.y, b_.x - a_.x)
+        diff = abs(math.degrees(math.atan2(math.sin(edge - rail), math.cos(edge - rail))))
+        diff = min(diff, 180 - diff)
+        if diff > 1.0:
+            bad("Bahnsteig schief", f"Bahnsteig {k}: Kante weicht {diff:.2f} Grad vom Gleis ab")
 
 
 def report(problems, limit=4):

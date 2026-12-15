@@ -24,11 +24,13 @@ func build() -> void:
 	placement = JSON.parse_string(f.get_as_text())
 	_add_ground()
 	_add_buildings()
+	_add_building_solids()
 	_add_outskirts()
 	_add_gate_and_plaza()
 	_add_props()
 	_add_facade_parts()
 	_add_facade_kit()
+	stats["shopfront"] = Shopfront.build(self, placement)
 	_add_trees()
 	Greenery.build(self, placement)
 	_add_parked_cars()
@@ -66,6 +68,11 @@ func _add_buildings() -> void:
 	b.name = "Buildings"
 
 
+## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht.
+func _add_building_solids() -> void:
+	add_child(Solids.prisms(placement["footprints"], 0.0, 9.0, "BuildingSolids"))
+
+
 func _add_outskirts() -> void:
 	# Dunkle Fläche weit außen, damit hinter dem Rand kein Nichts liegt.
 	var plane := MeshInstance3D.new()
@@ -100,6 +107,9 @@ func _add_gate_and_plaza() -> void:
 	gate.build(gp["width"], gp["depth"], gp["wing"])
 	gate.position = at(gp["x"], gp["y"], CURB)
 	gate.rotation.y = deg_to_rad(gp["angle_deg"])
+	# Rest des Burg-Grundrisses als massiver Mauerblock (tools/burg.py), sonst liefe man in die Burg hinein.
+	add_child(Severinstor.build_fill(gp.get("fill", []), CURB, gp.get("fill_height", 7.0)))
+	add_child(Solids.prisms(gp.get("fill", []), CURB, gp.get("fill_height", 7.0), "BurgSolids"))
 	# Brunnen
 	var fw: Array = placement["plaza"]["fountain_world"]
 	var r: float = placement["plaza"]["fountain"]["radius"]
@@ -341,8 +351,9 @@ func _add_facade_kit() -> void:
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
-		mmi.visibility_range_end_margin = 6.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		# Überblenden statt Aufpoppen: am Rand der Sichtweite löst sich das Teil in einem Streifen von 10 m auf (Dither).
+		mmi.visibility_range_end_margin = 10.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mmi)
 		stats["kit"] = int(stats.get("kit", 0)) + list.size()
 	scene.free()
@@ -554,11 +565,16 @@ func _car_multimesh(mesh: Mesh, count: int, is_near: bool) -> MultiMeshInstance3
 	mm.instance_count = count
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
+	# Die nahe und die ferne Stufe blenden ineinander über (kein Umspringen bei 38 m).
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if is_near:
 		mmi.visibility_range_end = CAR_NEAR_RANGE
+		mmi.visibility_range_end_margin = 8.0
 	else:
 		mmi.visibility_range_begin = CAR_NEAR_RANGE
+		mmi.visibility_range_begin_margin = 8.0
 		mmi.visibility_range_end = CAR_FAR_RANGE
+		mmi.visibility_range_end_margin = 20.0
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mmi
 

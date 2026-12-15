@@ -131,6 +131,32 @@ class Writer:
         self.meshes.append({"name": name, "primitives": out})
         return len(self.meshes) - 1
 
+    def _separate(self, nodes):
+        """Schiebt koplanare, sich überdeckende Dreiecke auseinander (coplanar.py), gegen Z-Fighting. Alle Knoten einer
+        Datei zusammen (`separate="all"`: Welt, deren Kacheln aneinanderstoßen) oder je Knoten (Modelle, die alle am Ursprung stehen)."""
+        from coplanar import separate
+        flat = []
+
+        def collect(ns):
+            for n in ns:
+                if n.mesh:
+                    flat.append(n)
+                collect(n.children)
+
+        collect(nodes)
+        groups = [flat] if self.pool else [[n] for n in flat]
+        for group in groups:
+            prims, owner = [], []
+            for n in group:
+                prims += list(n.mesh)
+                owner += [n] * len(n.mesh)
+            new, moved = separate(prims)
+            self.moved += moved
+            for n in group:
+                n.mesh = []
+            for p, n in zip(new, owner):
+                n.mesh.append(p)
+
     def _node(self, node: Node):
         entry = {"name": node.name}
         if node.mesh:
@@ -148,7 +174,11 @@ class Writer:
             entry["children"] = kids
         return index
 
-    def write(self, path, roots: list[Node]):
+    def write(self, path, roots: list[Node], separate=False):
+        if separate:
+            self.moved = 0
+            self.pool = separate == "all"      # "all": Knoten einer Welt-Datei zusammen; True: jeder Knoten für sich (Modelle)
+            self._separate(roots)
         scene_nodes = [self._node(r) for r in roots]
         doc = {
             "asset": {"version": "2.0", "generator": "koeln-tycoon godot/tools/glb.py"},

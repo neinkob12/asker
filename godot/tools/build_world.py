@@ -33,7 +33,11 @@ from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
-from stops import build_stops, long_rails  # noqa: E402
+from burg import FILL_HEIGHT, burg_geometry  # noqa: E402
+from shopfront import GROUND as SHOP_GROUND, KINDS as SHOP_KINDS, MOVABLE as SHOP_MOVABLE, build_models as shop_models, place as shop_place  # noqa: E402
+from zones import DoorZones, enforce  # noqa: E402
+from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
+from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
 
@@ -49,6 +53,14 @@ FLOOR = 3.1          # Höhe jedes weiteren Geschosses
 BED_HALF = 1.45      # halbe Breite des Gleiskörpers (Lichtraum der Bahn, wie trackbed.ts)
 EDGING = 0.07        # Einfassung von Rasen: Stein steht so viel über dem Gehweg
 GUTTER = 0.42        # Breite der Rinne an jedem Bordstein
+# Höhen der Bodenauflagen über der Fahrbahn: jede Lage mindestens 1,5 cm über der darunter, sonst flimmert es (Z-Fighting,
+# tools/check_flicker.py). Auch die Fahrzeuge sehen davon nichts: Die Kollision bleibt die der Fahrbahn.
+GUTTER_H = 0.015     # Rinne
+TRACK_H = 0.015      # Gleiskörper
+MARK_H = 0.03        # Markierungen und Zebrastreifen
+GROOVE_H = 0.03      # Rille der Schiene
+RAIL_H = 0.045       # Schienenkopf
+INLAY_H = 0.025      # Granit-Einlage über dem Gehweg
 
 
 def world(x, y, h):
@@ -198,7 +210,7 @@ def build_ground(data, plaza, bounds):
             flat_top(bucket(i, j, asphalt), Polygon(corners), 0.0, 1.0)
             flat_top(bucket(i, j, sidewalk), paving.intersection(cell), CURB)
             flat_top(bucket(i, j, lawn), lawn_area.intersection(cell), CURB + 0.02)
-            flat_top(bucket(i, j, trackbed), track.intersection(cell), 0.012)
+            flat_top(bucket(i, j, trackbed), track.intersection(cell), TRACK_H)
 
     # Bordsteine: senkrechte Wände entlang der Ränder von Gehweg + Wiese.
     def wall_ring(area, h0, h1, inward=False):
@@ -252,7 +264,7 @@ def build_ground(data, plaza, bounds):
     for i in range(4):
         for j in range(4):
             x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, gutter_m), gutter_zone.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), 0.006)
+            flat_top(bucket(i, j, gutter_m), gutter_zone.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), GUTTER_H)
 
     # Gleise: zwei Rillenschienen je Linie (Normalspur 1,435 m), bündig im Pflaster: dunkle Rille, schmaler Stahlkopf.
     for line in rails:
@@ -267,8 +279,8 @@ def build_ground(data, plaza, bounds):
                     (ax, ay), (bx, by) = pts[k], pts[k + 1]
                     if max(abs(ax), abs(ay), abs(bx), abs(by)) > HALF + 0.5:
                         continue
-                    add_rail_strip(bucket, tile_of, groove_m, ax, ay, bx, by, 0.065, 0.016)
-                    add_rail_strip(bucket, tile_of, rail, ax, ay, bx, by, 0.034, 0.02)
+                    add_rail_strip(bucket, tile_of, groove_m, ax, ay, bx, by, 0.065, GROOVE_H)
+                    add_rail_strip(bucket, tile_of, rail, ax, ay, bx, by, 0.034, RAIL_H)
 
     # Mittellinien: gestrichelt auf Straßen mit zwei Richtungen.
     road_lines = [(r, LineString(list(zip(r["line"][0::2], r["line"][1::2])))) for r in data["roads"]]
@@ -292,8 +304,8 @@ def build_ground(data, plaza, bounds):
                 continue
             ux, uy, w = dx / ln, dy / ln, 0.06
             nx, ny = -uy * w, ux * w
-            quad = [world(a.x + nx, a.y + ny, 0.012), world(b.x + nx, b.y + ny, 0.012),
-                    world(b.x - nx, b.y - ny, 0.012), world(a.x - nx, a.y - ny, 0.012)]
+            quad = [world(a.x + nx, a.y + ny, MARK_H), world(b.x + nx, b.y + ny, MARK_H),
+                    world(b.x - nx, b.y - ny, MARK_H), world(a.x - nx, a.y - ny, MARK_H)]
             i, j = tile_of(mid.x, mid.y)
             bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
@@ -321,7 +333,7 @@ def build_ground(data, plaza, bounds):
                 for i in range(4):
                     for j in range(4):
                         x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-                        flat_top(bucket(i, j, marking), strip.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), 0.012)
+                        flat_top(bucket(i, j, marking), strip.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), MARK_H)
 
     # Zebrastreifen: wo ein Fußweg eine Nebenstraße quert (ohne Ampel), vier Balken quer über die Fahrbahn.
     # Die Furt an Hauptstraßen mit Ampel bleibt weg. Der Fußweg sagt, wo; die Richtung ergibt sich aus der Fahrbahn.
@@ -351,7 +363,7 @@ def build_ground(data, plaza, bounds):
                            (cx + ux * 0.25 - vx * half, cy + uy * 0.25 - vy * half),
                            (cx + ux * 0.25 + vx * half, cy + uy * 0.25 + vy * half),
                            (cx - ux * 0.25 + vx * half, cy - uy * 0.25 + vy * half)]
-                quad = [world(x, y, 0.013) for x, y in corners]
+                quad = [world(x, y, MARK_H) for x, y in corners]
                 i, j = tile_of(cx, cy)
                 bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
             zebra_count += 1
@@ -378,7 +390,7 @@ def build_ground(data, plaza, bounds):
             w = 1.2
             top_l, top_r = (bx_ + tx * w, by_ + ty * w), (bx_ - tx * w, by_ - ty * w)
             bot_l, bot_r = (top_l[0] + ox * 0.8, top_l[1] + oy * 0.8), (top_r[0] + ox * 0.8, top_r[1] + oy * 0.8)
-            pts = [world(*top_l, CURB), world(*top_r, CURB), world(*bot_r, 0.004), world(*bot_l, 0.004)]
+            pts = [world(*top_l, CURB), world(*top_r, CURB), world(*bot_r, GUTTER_H), world(*bot_l, GUTTER_H)]
             n3 = np.cross(np.array(pts[1]) - np.array(pts[0]), np.array(pts[3]) - np.array(pts[0]))
             if n3[1] < 0:
                 n3 = -n3
@@ -410,13 +422,13 @@ def build_ground(data, plaza, bounds):
     for i in range(4):
         for j in range(4):
             x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, plaza_mat), inlay.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), CURB + 0.012)
+            flat_top(bucket(i, j, plaza_mat), inlay.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), CURB + INLAY_H)
 
     nodes = []
     for (i, j), mats in sorted(tiles.items()):
         prims = [b.primitive() for b in mats.values()]
         nodes.append(Node(f"t_{i}_{j}", [p for p in prims if p]))
-    size = Writer().write(OUT_ASSETS / "ground.glb", nodes)
+    size = Writer().write(OUT_ASSETS / "ground.glb", nodes, separate="all")
     print(f"  ground.glb {size / 1024:.0f} KB")
     return walk, track
 
@@ -440,7 +452,8 @@ WALL_COLORS = [  # sRGB: gebrochenes Weiß, Ocker, Sand, helles Rosa, Ziegelrot,
     (232, 222, 200), (222, 196, 140), (214, 200, 168), (222, 188, 170), (176, 104, 82), (176, 186, 168),
     (200, 198, 192), (236, 214, 176), (160, 120, 96), (210, 170, 120),
 ]
-ROOF_COLORS = [(74, 66, 66), (108, 70, 56), (88, 90, 96), (120, 82, 64), (64, 68, 74)]
+# Gedeckte Ziegel und Schiefer: dunkel genug, dass die tiefe Abendsonne sie nicht orange aufleuchten lässt.
+ROOF_COLORS = [(70, 62, 62), (84, 52, 44), (66, 68, 74), (92, 60, 50), (54, 58, 64), (76, 56, 52)]
 
 
 def srgb(c):
@@ -462,7 +475,9 @@ def insert_crossings(ring_pts, tfun):
     return out
 
 
-BUILD_EXTRAS = {}
+BUILD_EXTRAS = {"doors": [], "walls": []}
+GATE = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
+        "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4, "rot_deg": -21.7}}
 
 
 def build_buildings(data, skip_names):
@@ -525,7 +540,7 @@ def build_buildings(data, skip_names):
 
             wall_rgb = srgb(WALL_COLORS[rng.randrange(len(WALL_COLORS))]) * rng.uniform(0.9, 1.05)
             roof_rgb = srgb(ROOF_COLORS[rng.randrange(len(ROOF_COLORS))])
-            seed = rng.random()
+            seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0   # Mitte eines Stücks von 1/1024: stabil gegen Rundung im Shader
             kiosk = area < 30 and not item.get("floors") and not item.get("height")
             if kiosk:
                 wall_rgb = srgb((92, 112, 98))
@@ -610,12 +625,28 @@ def build_buildings(data, skip_names):
                     col = np.array([*wall_rgb, min(eave / 32.0, 1.0)], np.float32)
                     wall_b.add(verts, tri, n3, col=col,
                                uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                               uv2=[(seed, ln)] * 4)
+                               uv2=[(seed, round(ln, 3))] * 4)
                     # Echte Geometrie nur an freien Außenwänden
                     if ri == 0 and ln >= 1.8 and exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny):
                         out_g = (nx, -ny)
-                        found, is_shop = fg.wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk)
+                        found, is_shop = fg.wall_instances(p, q, round(ln, 3), out_g, seed, eave, house_variant, kiosk)
                         instances.extend(found)
+                        # Türen für die Türzonen (zones.py): echte Türen, bei Läden die mittlere Achse als Eingang.
+                        door_kinds = (fg.KIND["door_a"], fg.KIND["door_b"])
+                        shop_kinds = (fg.KIND["shop_a"], fg.KIND["shop_b"], fg.KIND["shop_c"])
+                        ground = [f for f in found if f[2] == 0.0]
+                        entrances = [f for f in ground if f[0] in door_kinds]
+                        if is_shop and ground:
+                            entrances = [f for f in ground if f[0] in shop_kinds][len([f for f in ground if f[0] in shop_kinds]) // 2:][:1]
+                        for f in entrances:
+                            BUILD_EXTRAS["doors"].append([round(f[1], 2), round(-f[3], 2), round(nx, 3), round(ny, 3)])
+                        # Erdgeschoss-Wände für die Ladenfronten (shopfront.py): Lage der Tür und der Fenster längs der Wand.
+                        ux_, uy_ = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
+                        along = lambda f: (f[1] - p[0]) * ux_ + (-f[3] - p[1]) * uy_
+                        BUILD_EXTRAS["walls"].append({
+                            "p": (round(p[0], 2), round(p[1], 2)), "q": (round(q[0], 2), round(q[1], 2)), "n": (nx, ny),
+                            "shop": bool(is_shop), "kiosk": bool(kiosk), "door": [round(along(f), 2) for f in entrances],
+                            "windows": [round(along(f), 2) for f in ground if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
                         if is_shop and ln > 6.5 and len(shops) < 4000:
                             nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
                             mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
@@ -693,7 +724,7 @@ def build_buildings(data, skip_names):
     fg.write_kit(Writer, OUT_ASSETS / "facade_kit.glb")
     BUILD_EXTRAS["shops"] = shops
     print(f"  Fassadenteile: {len(arr)} Instanzen, {len(shops)} Schilder")
-    size = Writer().write(OUT_ASSETS / "buildings.glb", nodes)
+    size = Writer().write(OUT_ASSETS / "buildings.glb", nodes, separate="all")
     print(f"  buildings.glb {size / 1024:.0f} KB, {len(footprints)} Häuser, {stats}")
     return footprints
 
@@ -848,7 +879,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         lamp_points.append((x, y))
 
     # Verteilte Kleinigkeiten auf dem Gehweg nahe Straßen: Mülleimer, Poller, Hydranten, Briefkästen, Bänke.
-    extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4), ("bench", 8, 1.0),
+    extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4),
               ("glasscont", 2, 1.5), ("bikestand", 10, 0.6)]
     placed = []
     for model, count, wall_gap in extras:
@@ -910,9 +941,14 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         p["model"] == "bench" and (any(math.hypot(p["x"] - lx, p["y"] - ly) < 1.1 for lx, ly in lamp_points)
                                    or any(math.hypot(p["x"] - t["x"], p["y"] - t["y"]) < 1.3 for t in placement["trees"])))]
 
+    # Nichts im Umriss der Bahn (1,535 m von der Achse) und nicht näher als 0,35 m daneben.
+    placement["props"] = [p for p in placement["props"] if all(r.distance(Point(p["x"], p["y"])) > 1.535 + 0.35
+                                                              for r in rails)]
+
     # Tram als Kulisse: am Halt auf dem ersten langen Gleis, die Mitte des Zugs am Haltepunkt (Spitze vorn, Zug dahinter).
+    # Die Bahn steht in der Mitte des Bahnsteigs auf dem Gleis (Ursprung des vorderen Wagens vor der Mitte des Zugs).
     stop_line = long_rails(data["roads"])[0]
-    head_s = min(stop_line.length - 5, stop_line.project(Point(62.0, -73.0)) + 14.25)
+    head_s = stop_span(stop_line)[2] + (TRAM_REAR - TRAM_FRONT) / 2
     a = stop_line.interpolate(head_s)
     b = stop_line.interpolate(head_s + 1.0)
     placement["tram"] = {"x": round(a.x, 2), "y": round(a.y, 2), "yaw": round(math.atan2(b.y - a.y, b.x - a.x), 3)}
@@ -935,22 +971,39 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                         (cx - ux * 7.2 + uy * 1.9, cy - uy * 7.2 - ux * 1.9), (cx - ux * 7.2 - uy * 1.9, cy - uy * 7.2 + ux * 1.9)])
         placement["cars"] = [c for c in placement["cars"] if not zone.intersects(Point(c["x"], c["y"]).buffer(2.4))]
     # Kleinkram: Fahrräder, Kübel, Außenbestuhlung, Stromkästen, Mülleimer, Wartehäuschen (eigene Regeln in clutter.py).
-    counts = place_clutter(placement, data["roads"], rails, walkable, building_polys)
+    zones = DoorZones(BUILD_EXTRAS["doors"])
+    counts = place_clutter(placement, data["roads"], rails, walkable, building_polys, zones)
     print("  Kleinkram: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     # Grün: Grasbüschel, Büsche, Hecken, Efeu, dazu Gullydeckel auf der Fahrbahn (greenery.py).
     gcounts = place_greenery(placement, data["roads"], walkable, box(-HALF, -HALF, HALF, HALF),
                              [to_poly(g) for g in data["green"]], building_polys)
     print("  Grün: " + ", ".join(f"{k} {v}" for k, v in sorted(gcounts.items())))
+    # Regeln: nichts in Türzonen, der Gehweg bleibt neben jedem Ding mindestens 1,5 m frei (zones.py).
+    carriage_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads
+                              if r["class"] in ("primary", "secondary", "tertiary", "residential", "living_street", "service")])
+    roadside = carriage_u.union(unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]))
+    dropped = enforce(placement, zones, roadside, buildings_u, lambda m: POLES.get(m, FURN_RADIUS.get(m, 0.4)), CAR_SIZE)
+    print("  Regeln (Türzone, Gehweg 1,5 m): entfernt " + ", ".join(f"{k} {v}" for k, v in dropped.items()))
+    placement["doors"] = BUILD_EXTRAS["doors"]
+    # Ladenfronten und Feinheiten an den Erdgeschossen (shopfront.py), nach den Regeln oben.
+    shop_items, shop_counts = shop_place(BUILD_EXTRAS["walls"], zones, roadside, buildings_u, walk, placement["props"], placement["trees"])
+    placement["shopfront"] = {"kinds": SHOP_KINDS, "movable": SHOP_MOVABLE,
+                              "ground": {k: [v[1], v[2]] for k, v in SHOP_GROUND.items()},
+                              "items": [[SHOP_KINDS.index(k), x, y, h, yaw] for k, x, y, h, yaw in shop_items]}
+    print("  Ladenfronten: " + ", ".join(f"{k} {v}" for k, v in sorted(shop_counts.items())))
     placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),
                           "yaw_look_at": [round(at(0, 0)[0], 2), round(at(0, 0)[1], 2)]}
-    placement["gate"] = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
-                         "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4,
-                                  "rot_deg": -21.7}}
+    placement["gate"] = dict(GATE)
+    placement["gate"]["fill"] = [[round(v, 2) for xy in list(g.exterior.coords)[:-1] for v in xy] for g in BUILD_EXTRAS["burg"]["fill"]]
+    placement["gate"]["fill_height"] = FILL_HEIGHT
+    placement["gate"]["arch"] = [round(v, 2) for xy in list(BUILD_EXTRAS["burg"]["arch"].exterior.coords)[:-1] for v in xy]
+    placement["gate"]["block"] = [[round(v, 2) for xy in list(g.exterior.coords)[:-1] for v in xy]
+                                  for g in (BUILD_EXTRAS["burg"]["block"].geoms if hasattr(BUILD_EXTRAS["burg"]["block"], "geoms") else [BUILD_EXTRAS["burg"]["block"]])]
     placement["bounds"] = HALF
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
-                          "taken": stops["taken"]}
+                          "taken": stops["taken"], "solids": stops["solids"]}
     return placement
 
 
@@ -960,11 +1013,13 @@ def main():
     data = load_kiez()
     plaza = load_plaza()
     bounds = box(-HALF, -HALF, HALF, HALF)
+    axes = straighten_stop(data["roads"])
+    print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
     stop_nodes, stops = build_stops(data["roads"], walk, bounds)
-    size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes)
+    size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes, separate="all")
     print(f"  stops.glb {size / 1024:.0f} KB, Bahnsteige {len(stops['platforms'])}, Masten {len(stops['masts'])}")
     print("Haeuser")
     footprints = build_buildings(data, {"Severinstorburg"})
@@ -973,10 +1028,17 @@ def main():
     print("Begehbare Flaeche")
     blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"]]
                           + [Point(x, y).buffer(r + 0.1) for x, y, r in stops["taken"]])
-    walkable = build_walkable(walk, unary_union(building_polys), blocked)
+    # Severinstorburg: Grundriss der Daten plus Torbau sind nicht begehbar, nur die Durchfahrt (burg.py).
+    burg_poly = [to_poly(b) for b in data["buildings"] if b.get("name") == "Severinstorburg"][0]
+    burg = burg_geometry(GATE, burg_poly)
+    BUILD_EXTRAS["burg"] = burg
+    solid_burg = burg["block"].difference(burg["arch"])
+    walkable = build_walkable(walk, unary_union(building_polys + [solid_burg]), blocked)
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11), stops)
     placement["footprints"] = footprints
+    size = Writer().write(OUT_ASSETS.parent / "props" / "shopfront.glb", shop_models(), separate=True)
+    print(f"  shopfront.glb {size / 1024:.0f} KB")
     placement["shops"] = BUILD_EXTRAS["shops"]
     # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
     rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]

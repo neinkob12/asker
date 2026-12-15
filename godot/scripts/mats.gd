@@ -118,6 +118,16 @@ static func lamp_glow(billboard: bool) -> ShaderMaterial:
 	return m
 
 
+## Ladenfronten (shaders/shopfront.gdshader): Farbe je Ecke, abends warmer Schein vom Schaufenster; folgt der Tageszeit wie die Lichtscheine.
+static var _shopfront: ShaderMaterial
+static func shopfront() -> ShaderMaterial:
+	if _shopfront == null:
+		_shopfront = ShaderMaterial.new()
+		_shopfront.shader = shader("shopfront")
+		_glows.append(_shopfront)
+	return _shopfront
+
+
 ## Wie stark die Laternen brennen (0 Tag .. 1 Nacht): schon in der Dämmerung gut sichtbar.
 static func lamp_level(amount: float) -> float:
 	return clampf(amount * 1.8, 0.0, 1.0)

@@ -153,6 +153,44 @@ stellt bis zu vier Roller daneben). Modelle: `tools/export_two_wheelers.py` schr
 Bilder: `tools/shot_ride.gd` (`--kind=bike|scooter`). Prüfungen in `tools/check_extra.gd` (von `check_game.gd` geladen): Aufsteigen,
 Haltung, Strecke und Tempo, Ausrollen, Neigung, Wandfahrt, Absteigen.
 
+## Welt, dritte Runde (Flimmern, Fenster, Haltestelle, Bänke, feste Häuser, Ladenfronten)
+
+Rückmeldung nach dem Probespielen: Fußmatten flimmern, Fenster zeigen Punkte, ein knallorangenes Dach, schiefe Haltestellen mit
+der Bahn mitten im Bahnsteig, Bänke im Weg, man läuft in die Severinstorburg, wenig Kleinkram an den Läden. Ursachen und Lösungen:
+
+- **Flimmern** (Z-Fighting): Die Fußmatte (Stufe) lag mit ihrer Oberkante genau auf der Gehweghöhe (0,14 m), die Bodenschichten
+  (Rinne, Spur, Markierung, Gleiskörper, Rillen) nur 4 bis 13 mm übereinander, bei Tiefe 0,06 bis 900 m (umgekehrtes Z) löst das
+  das Bild nicht auf. Jetzt: Schichten mit Abstand von mindestens 1,5 cm (`GUTTER_H`, `TRACK_H`, `MARK_H`, `GROOVE_H`, `RAIL_H`,
+  `INLAY_H` in `build_world.py`), Stufe 5 cm über dem Gehweg, Bodenmuster blenden mit der Pixelgröße zu ihrem Mittel aus
+  (`ground.gdshader`), Kit und Autos blenden an der Sichtgrenze über. **Prüfung:** `tools/check_flicker.py` liest die fertigen GLB
+  und sucht Flächen, die in einer Ebene (Winkel unter 1°, Abstand unter 1 cm) überlappen, auch Teile am Boden und in der Wand;
+  `Writer.write(..., separate=…)` hebt in den Daten selbst nach (`tools/coplanar.py`). Vorher 14 843 Funde, jetzt 0.
+- **Fenster-Punkte:** Die Würfelung „Fenster an oder aus“ (`hash21` im Shader) kippt schon bei 1e-6 Unterschied der interpolierten
+  Zufallszahl; jedes Pixel würfelte selbst. Der Wert wird jetzt in Raster von 1/1024 gerundet (in Python und im Shader).
+  Dächer (`roof.gdshader`) und Giebel sind gedämpft und bleiben abends dunkel (sechs Ziegelfarben, kein ungeschattetes Orange).
+  Die orange Fläche auf dem Bild war ein Giebeldreieck über der Traufe in der tiefen Sonne.
+- **Haltestelle:** Die Gleise der Daten knicken alle 17 m um 1 bis 2°, die Bahn ist starr. `stops.straighten_stop` zieht die
+  Gleise im Umkreis von 46 m gerade; der Bahnsteig liegt 1,62 m von der Gleismitte (Bahn 3,07 m breit, 8,5 cm Spalt), Lage und
+  Richtung kommen aus dem Gleis. **Prüfung** (`check_placement.check_tram`): Umriss der Bahn entlang beider Gleise schneidet
+  keinen Bahnsteig, kein Häuschen, keinen Mast, kein Haus; Spalt der stehenden Bahn 5 bis 10 cm; Kante gegen Gleis unter 1°.
+- **Möbel** (`tools/zones.py`, `clutter.py`): Bänke stehen an der Wand und schauen zur Straße (statt 8 zufälliger am Bordstein).
+  Türzonen (1,2 × 2,6 m vor jeder Tür und jedem Ladeneingang, Regel wie `doorZones.ts`) bleiben frei von Möbeln, Bäumen, Büschen
+  und geparkten Autos; neben jedem Ding bleiben 1,5 m Gehweg frei. Beides steht als Regel in `check_placement.py`.
+- **Feste Häuser** (`scripts/solids.gd`, `tools/burg.py`, `scripts/gate.gd`): Der Grundriss der Burg war nur zum Teil gebaut (62 m²
+  begehbar), und die Kapsel rutschte an Ecken durch das Dreiecksnetz der Wände. Jetzt konvexe Prismen unter allen Häusern, ein
+  Mauerblock für den Rest der Burg, Kollision des Tors aus Quadern mit offener Durchfahrt (innen Stein mit Gewölbe).
+  **Prüfung:** `godot --headless --path godot --script tools/check_collision.gd` läuft an jedem Grundrissrand alle 2 m Strahlen und
+  alle 4 m eine Kapsel in kleinen Schritten hinein (`GAPS=1` listet die Stellen). Vorher 114 und 18 Lücken, jetzt 0 und 0.
+- **Ladenfronten** (`tools/shopfront.py`, `scripts/shopfront.gd`, `assets/props/shopfront.glb`): Aufsteller, Obst- und
+  Getränkekisten, Zeitungsständer, Müllsäcke, Kartons, Stehtische mit Stühlen, Fußmatten, Klingelschilder, Hausnummern,
+  Kellerfenster, Lüftungsgitter, Stromkästen, Plakate, Ausleger-Schilder (alles erfunden). Fest ausgewürfelt je Wand; MultiMesh
+  je Art und 48-m-Zelle, sichtbar bis 55 m; abends scheint warmes Licht vom Schaufenster darauf. Bewegliche Dinge (Aufsteller,
+  Kisten, Säcke, Kartons) sind je ein `StaticBody3D` in der Gruppe `movable` mit `mass`, `kind` und `instance`; die Physik kann
+  sie später zu `RigidBody3D` machen. Neues Teil: Modell in `build_models`, Eintrag in `GROUND` oder `WALL`, Regel in `place`.
+
+Prüfungen auf einen Blick: `python3 tools/build_world.py` (Aufstellung, 0 Verstöße), `python3 tools/check_flicker.py` (0 Funde),
+`godot --headless --script tools/check_game.gd`, `godot --headless --path godot --script tools/check_collision.gd`.
+
 ## Aktualisieren unter Windows
 
 Godot schreibt `project.godot` und `*.import` beim Öffnen um, danach bricht `git pull` ab. Godot schließen, dann `aktualisieren.bat` (bzw. `aktualisieren.sh`) im Ordner `godot/` ausführen; sie setzen die Änderungen in `godot/` zurück und holen den neuen Stand. `.gitattributes` erzwingt LF, damit Windows die Zeilenenden nicht verändert.

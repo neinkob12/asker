@@ -105,7 +105,7 @@ def _kit_nodes() -> list:
         lc = np.array([*leaf, 1.0], np.float32)
         s.box(VCOL, (0, 1.1, 0.03), (1.0, 2.2, 0.06), color=lc, skip=("-z",))
         s.box(GLASS, (0, 1.8, 0.07), (0.5, 0.7, 0.02), skip=("-z",))
-        s.box(STONE, (0, 0.07, 0.35), (1.5, 0.14, 0.6), skip=("-z",))
+        s.box(STONE, (0, 0.095, 0.35), (1.5, 0.19, 0.6), skip=("-z",))     # Stufe: Oberkante 5 cm über dem Gehweg (0,14 m)
         s.box(FRAME_DARK, (0.38, 1.0, 0.1), (0.04, 0.14, 0.04), skip=("-z",))           # Klinke
         add(f"door_{v}", s)
 
@@ -136,7 +136,7 @@ def _kit_nodes() -> list:
 
 
 def write_kit(writer_cls, path) -> None:
-    writer_cls().write(path, _kit_nodes())
+    writer_cls().write(path, _kit_nodes(), separate=True)
 
 
 def layout(seed: float, wlen: float, eave: float):
