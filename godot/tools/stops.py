@@ -18,14 +18,19 @@ from shapely.ops import unary_union
 from glb import Material, Node
 from meshkit import Soup, quad_facing
 
-PLATFORM_FROM = 1.45
-PLATFORM_TO = 3.25
+TRAM_HALF = 1.535            # halbe Breite der breitesten Stelle der Bahn (Führerstand, assets/vehicles/tram_nf_cab.glb)
+GAP = 0.085                  # Spalt zwischen Bahn und Bahnsteigkante (Soll 5 bis 10 cm)
+PLATFORM_FROM = round(TRAM_HALF + GAP, 3)   # Kante des Bahnsteigs von der Gleisachse: 1,62 m
+PLATFORM_TO = PLATFORM_FROM + 1.8           # Breite 1,8 m
+STRAIGHT_HALF = 46.0         # das Gleis wird 46 m vor und hinter dem Haltepunkt gerade gezogen (Zug 29 m, Bahnsteig 60 m)
 PLATFORM_TOP = 0.28          # Oberkante des Bahnsteigs über der Fahrbahn (Gehweg liegt bei 0,14)
 RAMP = 1.9
 WIRE_H = 5.5
 MAST_STEP = 34.0
 TRAIN_LENGTH = 9.4 + 0.55 + 8.6 + 0.55 + 9.4 + 0.5 + 9.4 + 0.55 + 8.6 + 0.55 + 9.4   # zwei gekuppelte Wagen, transit.ts
 STOP = (62.0, -73.0)
+TRAM_FRONT = 4.905           # Spitze der Bahn vor dem Ursprung des vorderen Wagens (Modell tram_nf_cab, vorn bei -Z)
+TRAM_REAR = 24.1             # Heck der Bahn hinter dem Ursprung (Führerstand, Mittelteil, Führerstand; 29 m lang)
 CURB = 0.14
 
 M = {
@@ -65,18 +70,60 @@ def long_rails(roads):
     return lines[:2]
 
 
+def stop_span(line):
+    """Bahnsteig am Gleis: (Anfang, Ende, Mitte) als Strecke s längs der Linie. Der Zug (zwei gekuppelte Wagen) passt hinein."""
+    stop_s = min(line.length - 5, line.project(Point(*STOP)) + TRAIN_LENGTH / 2)
+    frm = max(0.0, stop_s - TRAIN_LENGTH - 1.5)
+    to = min(line.length, stop_s + 1.0)
+    return frm, to, (frm + to) / 2
+
+
+def straighten_stop(roads):
+    """Zieht die Gleise am Haltepunkt gerade (beide Gleise parallel mit gleichem Richtungswinkel), damit Bahnsteig, Bahn und
+    Gleisbett auf einer Geraden liegen. In den Kartendaten sind die Gleise Linienzüge mit Knicken von 1 bis 2 Grad alle
+    17 m; ein 60 m langer Bahnsteig daneben wäre sichtbar schief, und die starre Bahn käme in die Kante.
+    Ersetzt im Bereich +-STRAIGHT_HALF um den Haltepunkt die Stützpunkte durch eine Gerade. Gibt je Gleis (Mitte, Winkel in
+    Grad) zurück."""
+    rails = [r for r in roads if r["class"] == "rail"
+             and LineString(list(zip(r["line"][0::2], r["line"][1::2]))).length > 200][:2]
+    chords = []
+    for r in rails:
+        line = LineString(list(zip(r["line"][0::2], r["line"][1::2])))
+        sc = line.project(Point(*STOP))
+        a, b = line.interpolate(max(sc - STRAIGHT_HALF, 0.0)), line.interpolate(min(sc + STRAIGHT_HALF, line.length))
+        chords.append((r, line, sc, a, b))
+    # gemeinsame Richtung: Mittel der Sehnen (das zweite Gleis läuft gegenläufig, also gedreht um 180 Grad)
+    angles = []
+    for k, (r, line, sc, a, b) in enumerate(chords):
+        ang = math.atan2(b.y - a.y, b.x - a.x)
+        angles.append(ang if k == 0 else ang + math.pi)
+    ref = angles[0]
+    mean = ref + sum(math.atan2(math.sin(x - ref), math.cos(x - ref)) for x in angles) / len(angles)
+    out = []
+    for k, (r, line, sc, a, b) in enumerate(chords):
+        theta = mean if k == 0 else mean + math.pi
+        ux, uy = math.cos(theta), math.sin(theta)
+        mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
+        s0, s1 = max(sc - STRAIGHT_HALF, 0.0), min(sc + STRAIGHT_HALF, line.length)
+        half = (s1 - s0) / 2
+        coords = list(line.coords)
+        before = [c for c in coords if line.project(Point(c)) < s0 - 0.5]
+        after = [c for c in coords if line.project(Point(c)) > s1 + 0.5]
+        new = before + [(mx - ux * half, my - uy * half), (mx + ux * half, my + uy * half)] + after
+        r["line"] = [round(v, 3) for c in new for v in c]
+        out.append((round(mx, 2), round(my, 2), round(math.degrees(theta), 3)))
+    return out
+
+
 def build_stops(roads, walk, bounds):
     """Gibt (Knoten, Info) zurück. Info: Bahnsteig-Flächen, belegte Punkte, Fahrdraht, Masten (alles Daten-Koordinaten)."""
     plat = Soup()
     furn = Soup()
     glass = Soup()
-    info = {"platforms": [], "taken": [], "wires": [], "masts": []}
+    info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": []}
     lines = long_rails(roads)
     for li, line in enumerate(lines):
-        stop_s = min(line.length - 5, line.project(Point(*STOP)) + TRAIN_LENGTH / 2)
-        frm = max(0.0, stop_s - TRAIN_LENGTH - 1.5)
-        to = min(line.length, stop_s + 1.0)
-        mid_s = (frm + to) / 2
+        frm, to, mid_s = stop_span(line)
 
         def side(s, off):
             x, y, dx, dy = at(line, s)
@@ -153,6 +200,15 @@ def build_stops(roads, walk, bounds):
         cy = my - dx * centre_off
         info["taken"].append((round(cx, 2), round(-0 + cy, 2), 3.0))
 
+        def rect(x, y, ddx, ddy, along, across):
+            """Rechteck um (x, y), `along` längs (ddx, ddy), `across` quer, als flache Liste in Daten-Koordinaten."""
+            pts = []
+            for a_, c_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                pts += [round(x + ddx * a_ * along / 2 + ddy * c_ * across / 2, 3),
+                        round(y + ddy * a_ * along / 2 - ddx * c_ * across / 2, 3)]
+            return pts
+        info["solids"].append(rect(cx, cy, dx, dy, 4.2, 1.9))      # Dach des Wartehäuschens (Glasrückwand und Pfosten darunter)
+
         # --- Haltestellenschild am Ende (gelbe Scheibe mit grünem H)
         sx, sy, sdx, sdy = at(line, min(line.length, to - 1.5))
         px, py = sx + sdy * (PLATFORM_TO - 0.4), sy - sdx * (PLATFORM_TO - 0.4)
@@ -170,12 +226,14 @@ def build_stops(roads, walk, bounds):
         furn.tube(M["steel"], g(qx, qy, top), g(qx, qy, top + 2.55), 0.045, 6)
         furn.box(M["steel"], g(qx, qy, top + 2.3), (0.92, 0.42, 0.12), byaw)
         furn.box(M["screen"], g(qx, qy, top + 2.3), (0.84, 0.31, 0.135), byaw)
+        info["solids"].append(rect(qx, qy, bdx, bdy, 0.92, 0.42))
         info["taken"].append((round(qx, 2), round(qy, 2), 0.5))
 
         # --- Fahrkartenautomat
         tx_, ty_, tdx, tdy = at(line, mid_s - 3.6)
         ux, uy = tx_ + tdy * (PLATFORM_TO - 0.55), ty_ - tdx * (PLATFORM_TO - 0.55)
         furn.box(M["ticket"], g(ux, uy, top + 0.8), (0.5, 1.6, 0.4), math.atan2(-tdy, tdx))
+        info["solids"].append(rect(ux, uy, tdx, tdy, 0.5, 0.4))
         info["taken"].append((round(ux, 2), round(uy, 2), 0.6))
 
         # --- Fahrdraht und Masten

@@ -33,7 +33,7 @@ from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
-from stops import build_stops, long_rails  # noqa: E402
+from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
 
@@ -919,9 +919,14 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         p["model"] == "bench" and (any(math.hypot(p["x"] - lx, p["y"] - ly) < 1.1 for lx, ly in lamp_points)
                                    or any(math.hypot(p["x"] - t["x"], p["y"] - t["y"]) < 1.3 for t in placement["trees"])))]
 
+    # Nichts im Umriss der Bahn (1,535 m von der Achse) und nicht näher als 0,35 m daneben.
+    placement["props"] = [p for p in placement["props"] if all(r.distance(Point(p["x"], p["y"])) > 1.535 + 0.35
+                                                              for r in rails)]
+
     # Tram als Kulisse: am Halt auf dem ersten langen Gleis, die Mitte des Zugs am Haltepunkt (Spitze vorn, Zug dahinter).
+    # Die Bahn steht in der Mitte des Bahnsteigs auf dem Gleis (Ursprung des vorderen Wagens vor der Mitte des Zugs).
     stop_line = long_rails(data["roads"])[0]
-    head_s = min(stop_line.length - 5, stop_line.project(Point(62.0, -73.0)) + 14.25)
+    head_s = stop_span(stop_line)[2] + (TRAM_REAR - TRAM_FRONT) / 2
     a = stop_line.interpolate(head_s)
     b = stop_line.interpolate(head_s + 1.0)
     placement["tram"] = {"x": round(a.x, 2), "y": round(a.y, 2), "yaw": round(math.atan2(b.y - a.y, b.x - a.x), 3)}
@@ -959,7 +964,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                   "rot_deg": -21.7}}
     placement["bounds"] = HALF
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
-                          "taken": stops["taken"]}
+                          "taken": stops["taken"], "solids": stops["solids"]}
     return placement
 
 
@@ -969,6 +974,8 @@ def main():
     data = load_kiez()
     plaza = load_plaza()
     bounds = box(-HALF, -HALF, HALF, HALF)
+    axes = straighten_stop(data["roads"])
+    print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
