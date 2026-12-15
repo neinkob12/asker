@@ -11,6 +11,8 @@ func run(test) -> void:
 	main = test.main
 	print("Rand und Festhängen")
 	await _check_safety_net()
+	print("Arme")
+	_check_hands()
 
 
 # --- Sicherheitsnetz ---
@@ -72,3 +74,60 @@ func _check_safety_net() -> void:
 	await t.wait(1.2)
 	t.ok(net.rescues == r2 + 1 and pl.global_position.y > -1.0, "Unter den Boden gefallen: das Netz setzt zurück")
 	pl.velocity = Vector3.ZERO
+
+
+
+# --- Arme: kein offenes Ende im Bild ---
+
+func _check_hands() -> void:
+	var h: Hands = main.player.hands
+	var worst := 0
+	var checked := 0
+	var states: Array = []
+	for aspect in [16.0 / 9.0, 21.0 / 9.0]:
+		states.append(["rest", aspect])
+		states.append(["guard", aspect])
+		states.append(["block", aspect])
+		states.append(["handover", aspect])
+		states.append(["joint", aspect])
+		for side in 2:
+			for i in 11:
+				states.append(["punch%d:%d" % [side, i], aspect])
+	for st in states:
+		var name := String(st[0])
+		h.mode = Hands.Mode.REST
+		h.guard_time = 0.0
+		h.blocking = false
+		h.punch_t = -1.0
+		h.punch_len = 0.3
+		h.handover_left = 0.0
+		h.joint_left = 0.0
+		h.prop_goods.visible = false
+		h.prop_cash.visible = false
+		h.prop_joint.visible = false
+		match name.split(":")[0]:
+			"guard":
+				h.guard_time = 9999.0
+			"block":
+				h.blocking = true
+			"handover":
+				h.start_handover(9999.0, true)
+			"joint":
+				h.start_joint(9999.0)
+			"punch0", "punch1":
+				h.punch_len = 1e6
+				h.punch_t = float(name.split(":")[1]) / 10.0 * 0.999
+				h.punch_side = int(name.substr(5, 1))
+		for k in 70:
+			h.update_motion(0.016, 0.0, 0.0, h.blocking)
+		var cuts := h.visible_cuts(78.0, st[1], 0.06)
+		checked += 1
+		worst = maxi(worst, cuts)
+		if cuts > 0:
+			print("    offenes Ende sichtbar: ", name, " Seitenverhältnis ", snappedf(st[1], 0.01))
+	t.ok(worst == 0, "Arme: kein offenes Ende im Bild (%d Haltungen und Schlagphasen, 16:9 und 21:9)" % checked)
+	h.mode = Hands.Mode.REST
+	h.punch_t = -1.0
+	h.punch_len = 0.3
+	h.guard_time = 0.0
+	h.blocking = false

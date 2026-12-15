@@ -7,9 +7,13 @@ extends Node3D
 enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT }
 
 const SKIN := Color(0.82, 0.64, 0.52)
-const SLEEVE := Color(0.38, 0.42, 0.3)
-const CUFF := Color(0.5, 0.54, 0.4)
+const SLEEVE := Color(0.4, 0.46, 0.33)
+const CUFF := Color(0.58, 0.63, 0.47)
 const ARM_SCALE := 1.32          # Hände wirken in Ego-Sicht größer als in echt, das liest sich besser
+const HAND_LIFT := 0.22         # Eigenhelligkeit der Hände: abends bleiben Haut und Ärmel lesbar (Shader `hand`)
+const UPPER_END_R := 0.088
+const UPPER_LEN := 0.95          # Oberarm hinter dem Unterarm (Länge vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
+const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)    # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen
 const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag oben
 
 # Haltung je Hand: Handgelenk-Ort (rechte Hand, linke wird gespiegelt), Winkel in Grad (Nicken, Gieren, Rollen), Krümmung 0..1
@@ -22,6 +26,7 @@ const POSE_JOINT := {"p": Vector3(0.03, -0.1, -0.32), "r": Vector3(66, 14, -58),
 
 var mode := Mode.REST
 var arms: Array[Node3D] = []           # 0 links, 1 rechts
+var uppers: Array[Node3D] = []         # Oberarm je Hand (hinter dem Ellbogen, zeigt aus dem Bild heraus)
 var fingers: Array = [[], []]          # je Hand: Liste von [Gelenk1, Gelenk2]
 var thumbs: Array[Node3D] = []
 var thumb_tips: Array[Node3D] = []
@@ -70,10 +75,9 @@ func _ready() -> void:
 
 func _mat(color: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = Mats.shader("flat")
+	m.shader = Mats.shader("hand")
 	m.set_shader_parameter("albedo", color)
-	m.set_shader_parameter("use_vertex_color", 0.0)
-	m.set_shader_parameter("roughness", 0.85)
+	m.set_shader_parameter("lift", HAND_LIFT)
 	return m
 
 
@@ -108,6 +112,22 @@ func _cyl(parent: Node3D, top: float, bottom: float, length: float, pos: Vector3
 	return mi
 
 
+func _sphere(parent: Node3D, radius: float, pos: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	mi.material_override = _mat(color)
+	mi.position = pos
+	mi.layers = 2
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
 ## Eine Hand: Ursprung am Handgelenk, Finger zeigen nach −Z, der Unterarm liegt nach +Z (zur Kamera hin).
 func _build_arm(side: int) -> Node3D:
 	var sx := -1.0 if side == 0 else 1.0
@@ -116,6 +136,15 @@ func _build_arm(side: int) -> Node3D:
 	# Ärmel (nach hinten dicker) und Manschette
 	_cyl(arm, 0.05, 0.064, 0.3, Vector3(0, 0, 0.21), SLEEVE)
 	_cyl(arm, 0.056, 0.056, 0.05, Vector3(0, 0, 0.055), CUFF)
+	# Ellbogen und Oberarm: geschlossene Körper, die nach unten aus dem Bild laufen (Richtung wird in `_apply` gesetzt)
+	var elbow := _sphere(arm, 0.066, Vector3(0, 0, 0.36), SLEEVE)
+	elbow.name = "Elbow"
+	var upper := Node3D.new()
+	upper.name = "Upper"
+	upper.position = Vector3(0, 0, 0.36)
+	arm.add_child(upper)
+	_cyl(upper, 0.064, UPPER_END_R, UPPER_LEN, Vector3(0, 0, UPPER_LEN * 0.5), SLEEVE)
+	uppers.append(upper)
 	# Handgelenk bis Handfläche
 	_cyl(arm, 0.033, 0.035, 0.05, Vector3(0, 0, 0.0), SKIN)
 	_box(arm, Vector3(0.094, 0.042, 0.09), Vector3(0, 0.002, -0.066), SKIN)
@@ -289,6 +318,10 @@ func _apply() -> void:
 		arm.scale = Vector3.ONE * ARM_SCALE
 		arm.position = cur_p[i]
 		arm.basis = Basis.from_euler(Vector3(deg_to_rad(cur_r[i].x), deg_to_rad(cur_r[i].y), deg_to_rad(cur_r[i].z)), EULER_ORDER_YXZ)
+		# Oberarm im Kamerabild nach unten richten, egal wie der Unterarm gedreht ist (Deckung rollt ihn um 70 Grad)
+		var want := Vector3(ELBOW_DIR.x * (-1.0 if i == 0 else 1.0), ELBOW_DIR.y, ELBOW_DIR.z).normalized()
+		var local_dir := arm.basis.orthonormalized().inverse() * want
+		uppers[i].basis = Basis(Quaternion(Vector3(0, 0, 1), local_dir))
 		var c := cur_c[i]
 		var list: Array = fingers[i]
 		for fi in list.size():
@@ -307,3 +340,39 @@ func _apply() -> void:
 			_glow_mat.emission = Color(1.0, 0.4, 0.1)
 			joint_glow.material_override = _glow_mat
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
+
+
+## Prüfung für Skripte: Wie viele offene Stellen des Oberarms liegen im Bild (Endkappe oder Schnitt an der nahen Ebene der Kamera)?
+## Soll in jeder Haltung 0 sein. `fov` senkrecht in Grad, `aspect` Breite zu Höhe, `near` wie die Kamera.
+func visible_cuts(fov := 78.0, aspect := 21.0 / 9.0, near := 0.06) -> int:
+	var cuts := 0
+	var half_h := tan(deg_to_rad(fov) * 0.5)
+	var inv := global_transform.affine_inverse()
+	for i in 2:
+		var xf: Transform3D = inv * uppers[i].global_transform
+		var dir := xf.basis.z.normalized()
+		var sc := xf.basis.z.length()
+		var length := UPPER_LEN * sc
+		var origin := xf.origin
+		# Endkappe: Mittelpunkt und Rand
+		var end := origin + dir * length
+		var side := dir.cross(Vector3.UP).normalized()
+		var up_v := dir.cross(side).normalized()
+		var r_end := UPPER_END_R * sc
+		var pts: Array[Vector3] = [end]
+		for k in 8:
+			var a := TAU * float(k) / 8.0
+			pts.append(end + (side * cos(a) + up_v * sin(a)) * r_end)
+		for pt in pts:
+			if pt.z < -near and absf(pt.y) < -pt.z * half_h and absf(pt.x) < -pt.z * half_h * aspect:
+				cuts += 1
+				break
+		# Schnitt an der nahen Ebene
+		if absf(dir.z) > 0.001:
+			var t := (-near - origin.z) / dir.z
+			if t >= 0.0 and t <= length:
+				var c := origin + dir * t
+				var r := lerpf(0.064, UPPER_END_R, t / length) * sc * 1.4
+				if absf(c.y) - r < near * half_h and absf(c.x) - r < near * half_h * aspect:
+					cuts += 1
+	return cuts

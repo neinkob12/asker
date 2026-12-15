@@ -131,6 +131,15 @@ Zwei Ursachen, beide behoben:
   (`--raw` ohne Bereinigung, `--noedge`, `--verbose`, `--at=x,z,Grad` für einen einzelnen Lauf mit Kontakten). Ergebnis Seed 7,
   2000 Läufe: roh 45 Fallen, nur bereinigt 20 (alle am Rand), mit Zaun **0**.
 
+## Arme beim Schlagen
+
+Ursache: Der Ärmel war ein offener Zylinder, der beim Schlag nach vorn mitten im Bild endete. Jetzt hat jeder Arm eine Ellenbogenkugel
+und einen langen Oberarm (0,95 m, in Kamerarichtung nach unten, zur Kamera hin und leicht nach außen ausgerichtet), dessen Wurzel nie
+im Bild liegt, auch nicht bei Blick nach oben oder unten, Sprint, Block, 16:9 und 21:9. Der Shader `shaders/hand.gdshader` hellt
+Hände und Ärmel am Abend auf (Eigenleuchten plus Randlicht), sodass sie nicht schwarz sind. `Hands.visible_cuts()` prüft rechnerisch,
+ob ein Endstück oder der Nahbereich im Bild liegt (in `check_game.gd`, 54 Haltungen und Schlagphasen in zwei Seitenverhältnissen).
+Bilder: `tools/shot_arms.gd` (`--states=rest,punchr,punchl,block,sprint`; je Zustand Blick geradeaus, 45° unten, 45° oben).
+
 ## Aktualisieren unter Windows
 
 Godot schreibt `project.godot` und `*.import` beim Öffnen um, danach bricht `git pull` ab. Godot schließen, dann `aktualisieren.bat` (bzw. `aktualisieren.sh`) im Ordner `godot/` ausführen; sie setzen die Änderungen in `godot/` zurück und holen den neuen Stand. `.gitattributes` erzwingt LF, damit Windows die Zeilenenden nicht verändert.
