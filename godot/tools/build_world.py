@@ -30,6 +30,7 @@ from shapely.strtree import STRtree
 sys.path.insert(0, str(Path(__file__).parent))
 from glb import Material, Node, Primitive, Writer  # noqa: E402
 from clutter import place_clutter  # noqa: E402
+from greenery import place_greenery  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -260,6 +261,39 @@ def build_ground(data, plaza, bounds):
                     world(b.x - nx, b.y - ny, 0.012), world(a.x - nx, a.y - ny, 0.012)]
             i, j = tile_of(mid.x, mid.y)
             bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+
+    # Zebrastreifen: wo ein Fußweg eine Nebenstraße quert (ohne Ampel), vier Balken quer über die Fahrbahn.
+    # Die Furt an Hauptstraßen mit Ampel bleibt weg. Der Fußweg sagt, wo; die Richtung ergibt sich aus der Fahrbahn.
+    zebra_count = 0
+    for fw_r in data["roads"]:
+        if fw_r["class"] != "footway":
+            continue
+        fw = LineString(list(zip(fw_r["line"][0::2], fw_r["line"][1::2])))
+        for r, line in road_lines:
+            if r["class"] not in ("residential", "service", "living_street", "tertiary") or r["width"] < 5.5:
+                continue
+            hit = fw.intersection(line)
+            if hit.is_empty or hit.geom_type != "Point" or abs(hit.x) > HALF - 3 or abs(hit.y) > HALF - 3:
+                continue
+            s_ = line.project(hit)
+            a_, b_ = line.interpolate(max(s_ - 0.5, 0)), line.interpolate(min(s_ + 0.5, line.length))
+            ul = math.hypot(b_.x - a_.x, b_.y - a_.y)
+            if ul < 0.2:
+                continue
+            ux, uy = (b_.x - a_.x) / ul, (b_.y - a_.y) / ul          # Richtung der Fahrbahn
+            vx, vy = -uy, ux                                          # quer über die Fahrbahn
+            half = r["width"] / 2 - 0.35
+            for k in (-1.5, -0.5, 0.5, 1.5):
+                cx, cy = hit.x + ux * k, hit.y + uy * k
+                corners = [(cx - ux * 0.25 - vx * half, cy - uy * 0.25 - vy * half),
+                           (cx + ux * 0.25 - vx * half, cy + uy * 0.25 - vy * half),
+                           (cx + ux * 0.25 + vx * half, cy + uy * 0.25 + vy * half),
+                           (cx - ux * 0.25 + vx * half, cy - uy * 0.25 + vy * half)]
+                quad = [world(x, y, 0.013) for x, y in corners]
+                i, j = tile_of(cx, cy)
+                bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+            zebra_count += 1
+    print(f"  Zebrastreifen: {zebra_count}")
 
     # Platz vor dem Tor: helles Granitpflaster als Einlage.
     ax_, ay_, ang = plaza["axis"]["x"], plaza["axis"]["y"], math.radians(plaza["axis"]["angle_deg"])
@@ -731,6 +765,10 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng):
     # Kleinkram: Fahrräder, Kübel, Außenbestuhlung, Stromkästen, Mülleimer, Wartehäuschen (eigene Regeln in clutter.py).
     counts = place_clutter(placement, data["roads"], rails, walkable, building_polys)
     print("  Kleinkram: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    # Grün: Grasbüschel, Büsche, Hecken, Efeu, dazu Gullydeckel auf der Fahrbahn (greenery.py).
+    gcounts = place_greenery(placement, data["roads"], walkable, box(-HALF, -HALF, HALF, HALF),
+                             [to_poly(g) for g in data["green"]], building_polys)
+    print("  Grün: " + ", ".join(f"{k} {v}" for k, v in sorted(gcounts.items())))
     placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),

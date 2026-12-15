@@ -30,6 +30,7 @@ func build() -> void:
 	_add_gate_and_plaza()
 	_add_props()
 	_add_trees()
+	Greenery.build(self, placement)
 	_add_parked_cars()
 	_add_transit()
 	_add_bounds()
@@ -221,7 +222,9 @@ func _add_props() -> void:
 		for i in list.size():
 			var p: Dictionary = list[i]
 			var phi: float = p["yaw"] + PI * 0.5
-			var pos := at(p["x"], p["y"], CURB + (0.012 if model != "lantern" else 0.0))
+			# "h" ist die Höhe des Standorts (Gullydeckel liegen auf der Fahrbahn, sonst Bordsteinhöhe).
+			var base_h: float = p.get("h", CURB)
+			var pos := at(p["x"], p["y"], base_h + (0.012 if model != "lantern" and base_h > 0.0 else 0.0))
 			var t := Transform3D(Basis(Vector3.UP, phi), pos)
 			mm.set_instance_transform(i, t)
 			if model == "lantern":

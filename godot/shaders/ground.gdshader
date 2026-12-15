@@ -32,14 +32,17 @@ void fragment() {
 		albedo = vec3(g, g * 0.99, g * 0.97);
 		rough = mix(0.88, 0.22, wetness * (0.55 + 0.45 * n1));
 	} else if (kind == 1) {
-		vec2 cell = floor(p / 0.5);
-		vec2 f = fract(p / 0.5);
-		float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 0.5;
+		// Gehweg: Platten in Reihen, jede Reihe versetzt und leicht verdreht, Töne je Platte, weiche Fugen.
+		float row = floor(p.y / 0.4);
+		vec2 q = vec2(p.x / 0.4 + mod(row, 2.0) * 0.5 + (hash11(row) - 0.5) * 0.4, p.y / 0.4);
+		vec2 cell = floor(q);
+		vec2 f = fract(q);
+		float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 		float tone = hash21(cell);
-		vec3 base = mix(vec3(0.2, 0.19, 0.185), vec3(0.28, 0.26, 0.24), tone);
-		base *= 0.85 + 0.3 * n2;
-		albedo = mix(vec3(0.04), base, smoothstep(0.004, 0.014 + fwidth(d) * 1.6, d));
-		rough = mix(0.88, 0.45, wetness * 0.7);
+		vec3 stone = vec3(0.25, 0.235, 0.22) * (0.8 + 0.3 * tone) * (0.94 + 0.12 * n2);
+		vec3 seam = vec3(0.16, 0.15, 0.14);
+		albedo = mix(seam, stone, smoothstep(0.03, 0.06 + fwidth(d) * 2.0, d));
+		rough = mix(0.88, 0.4, wetness * 0.7);
 	} else if (kind == 2) {
 		float g = 0.32 + 0.08 * n2 + 0.05 * n3;
 		albedo = vec3(g, g * 0.98, g * 0.95);
@@ -59,8 +62,9 @@ void fragment() {
 		albedo = mix(vec3(0.025), base, smoothstep(0.04, 0.2 + fwidth(d) * 1.6, d));
 		rough = mix(0.8, 0.4, wetness * 0.8);
 	} else if (kind == 5) {
-		albedo = vec3(0.12, 0.115, 0.11);
-		metal = 0.8;
+		// Schiene: Stahl, im Abendlicht heller als der Asphalt
+		albedo = vec3(0.42, 0.41, 0.39);
+		metal = 0.85;
 		rough = 0.35;
 	} else if (kind == 6) {
 		albedo = vec3(0.65);
