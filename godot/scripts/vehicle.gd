@@ -9,6 +9,8 @@ const MAX_SPEED := 40.0            # m/s, Gas wird darüber abgeregelt
 const ACCEL := 3.2               # Motorkraft je kg (Godot-Einheit, abgestimmt mit tools/check_vehicle.gd)
 const REST_LENGTH := 0.16
 const ATTACH_EXTRA := 0.04        # Feinabstimmung der Radhöhe (siehe tools/check_vehicle.gd)
+## Im Ruhezustand drückt das Gewicht die Federn 2,3 cm zusammen: die Räder (nur das Bild) werden so weit angehoben.
+const WHEEL_SAG_VISUAL := 0.023
 
 var model_name := "klein"
 var driven := false
@@ -77,6 +79,7 @@ func setup(model: String, paint: Color) -> void:
 		wheel.position = Vector3(w["pos"].x, w["radius"] + REST_LENGTH * 0.6 + ATTACH_EXTRA, w["pos"].z)
 		var wm := MeshInstance3D.new()
 		wm.mesh = w["mesh"]
+		wm.position = Vector3(0, WHEEL_SAG_VISUAL, 0)
 		wheel.add_child(wm)
 		add_child(wheel)
 		wheels.append(wheel)
