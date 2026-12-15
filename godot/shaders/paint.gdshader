@@ -13,10 +13,12 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = FRONT_FACING ? flat_n : -flat_n;
 	ALBEDO = v_tint * COLOR.rgb;
-	METALLIC = 0.45;
+	METALLIC = 0.25;
 	ROUGHNESS = 0.3;
 	SPECULAR = 0.6;
-	CLEARCOAT = 0.8;
+	CLEARCOAT = 0.4;
 	CLEARCOAT_ROUGHNESS = 0.08;
 }

@@ -7,3 +7,4 @@ export/
 *.apk
 # Zwischenstände
 *.tmp
+__pycache__/

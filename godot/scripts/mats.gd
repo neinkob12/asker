@@ -57,6 +57,21 @@ static func world_material(material_name: String) -> Material:
 	return null
 
 
+## Flächig geschattete Variante eines importierten Materials (Auftrag: kräftige Facetten, matte Farben).
+static var _flat_cache := {}
+static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
+	var key := "%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness]
+	if _flat_cache.has(key):
+		return _flat_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader("flat")
+	m.set_shader_parameter("albedo", src.albedo_color)
+	m.set_shader_parameter("use_vertex_color", 1.0 if src.vertex_color_use_as_albedo else 0.0)
+	m.set_shader_parameter("roughness", clampf(maxf(src.roughness, 0.8), 0.0, 1.0))
+	_flat_cache[key] = m
+	return m
+
+
 ## Lack eines Autos als eigenes ShaderMaterial (für fahrbare Autos); im MultiMesh kommt die Farbe aus INSTANCE_CUSTOM.
 static func paint(color: Color = Color(0.5, 0.5, 0.5)) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

@@ -187,6 +187,8 @@ func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
 			Mats.register_emissive(m, 0.05, 3.0)
 		elif m.resource_name == "glass":
 			m.metallic_specular = 0.9
+		elif m.emission_enabled == false and m.metallic < 0.3:
+			mesh.surface_set_material(s, Mats.flat_from(m))
 	return mesh
 
 
@@ -282,6 +284,10 @@ func _add_trees() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = mi.mesh
+			for si in mi.mesh.get_surface_count():
+				var tm := mi.mesh.surface_get_material(si) as StandardMaterial3D
+				if tm:
+					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
 			mm.instance_count = list.size()
 			for i in list.size():
 				var t: Dictionary = list[i]

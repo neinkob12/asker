@@ -67,6 +67,7 @@ func _make_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.6
+	env.fog_aerial_perspective = 0.35   # Dunst in der Tiefe
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.05

@@ -78,11 +78,12 @@ func apply() -> void:
 	sky_mat.ground_horizon_color = hor.darkened(0.25)
 	sky_mat.ground_bottom_color = hor.darkened(0.6)
 	sky_mat.sun_angle_max = 25.0
-	env.ambient_light_energy = lerpf(0.5, 0.85, day_t)
+	env.ambient_light_energy = lerpf(0.17, 0.85, smoothstep(0.0, 1.0, day_t * 1.3 + glow_t * 0.25))
+	env.ambient_light_color = Color(0.3, 0.38, 0.62).lerp(Color(0.62, 0.6, 0.58), day_t)   # nachts kühles Blau
 	env.background_energy_multiplier = lerpf(0.9, 1.0, day_t)
 	env.fog_light_color = Color(0.05, 0.06, 0.1).lerp(Color(0.64, 0.7, 0.78), day_t).lerp(Color(0.85, 0.5, 0.35), glow_t * 0.7)
 	env.fog_density = lerpf(0.0055, 0.0022, day_t)
-	env.tonemap_exposure = lerpf(1.25, 1.0, day_t)
+	env.tonemap_exposure = lerpf(1.1, 1.0, day_t)
 	var n := new_night
 	if absf(n - night) > 0.002:
 		night = n
