@@ -94,14 +94,14 @@ func _initialize() -> void:
 				var start := p + nrm * 1.0
 				var t := Transform3D(Basis.IDENTITY, Vector3(start.x, GROUND + 0.9, -start.y))
 				var motion := Vector3(-nrm.x, 0, nrm.y) * 2.0
-				# Steht die Kapsel am Start schon in einer Wand (enge Gasse zwischen zwei Häusern), sagt die Probe nichts.
+				# Steht die Kapsel am Start schon in Wand oder Ding (enge Gasse zwischen zwei Häusern), sagt die Probe nichts.
 				var sq := PhysicsShapeQueryParameters3D.new()
 				sq.shape = shape
 				sq.transform = t
 				sq.collision_mask = 1
 				var inside_wall := false
 				for r in space.intersect_shape(sq, 64):
-					if _is_wall(r["collider"]):
+					if _is_wall(r["collider"]) or _is_prop(r["collider"]):
 						inside_wall = true
 						if OS.get_environment("DBG") != "" and covered < 6:
 							print("DBG bedeckt von ", (r["collider"] as Node).get_path(), " bei ", p, " Start ", start)
@@ -117,14 +117,20 @@ func _initialize() -> void:
 					if col != null:
 						break
 					walked += 0.12
-				# Die Wand steht 1,0 m vom Start; die Kapsel (r 0,34) muss davor stehen bleiben.
-				var free := walked > 1.0
+				# Die Kapsel (r 0,34) muss vor der Wand stehen bleiben; ein Ding davor (Kiste) bremst sie schon früher. Als
+				# Lücke zählt, wenn ihre Mitte danach im Grundriss steht (mehr als 15 cm hinter der Wandfläche).
+				var centre := Vector2(body.global_position.x, -body.global_position.z)
+				var free := Geometry2D.is_point_in_polygon(centre, pts) and Geometry2D.is_point_in_polygon(centre - nrm * 0.15, pts)
 				if free:
 					capsule_gaps += 1
 					if examples.size() < 8:
 						examples.append("Kapsel frei durch %s bei (%.1f, %.1f)" % [ring["name"], p.x, p.y])
 					if OS.get_environment("GAPS") != "":
 						print("  KAPSEL %.1f %.1f" % [p.x, p.y])
+						var names := []
+						for r3 in space.intersect_shape(sq, 16):
+							names.append(str((r3["collider"] as Node).get_path()).trim_prefix("/root/Main/World/"))
+						print("    Start überlappt: ", names, " Start ", t.origin, " Weg ", motion, " gelaufen ", walked)
 	# Die Durchfahrt muss offen sein: Kapsel von einem Ende zum anderen.
 	var ends := [(arch[0] + arch[1]) * 0.5, (arch[2] + arch[3]) * 0.5]
 	var from_e: Vector2 = ends[0]
@@ -143,7 +149,7 @@ func _initialize() -> void:
 			break
 		pw += 0.12
 	print("Durchfahrt der Burg: %s (Kapsel einmal hindurch)" % ("offen" if pass_ok else "ZU"))
-	print("Kollision: %d Strahlproben, %d Lücken, %d Kapselproben (%d übersprungen: Start schon in einer Wand), Kapsel %d Lücken, Durchfahrt offen an %d Strahlen (erlaubt)" % [samples, gaps, cap_samples, covered, capsule_gaps, arch_open])
+	print("Kollision: %d Strahlproben, %d Lücken, %d Kapselproben (%d übersprungen: Start schon in Wand oder Ding), Kapsel %d Lücken, Durchfahrt offen an %d Strahlen (erlaubt)" % [samples, gaps, cap_samples, covered, capsule_gaps, arch_open])
 	if OS.get_environment("GAPS") != "":
 		for k in gap_by_ring:
 			print("  Ring %d (%s): %d Lücken, erster Punkt %s" % [k, rings[k]["name"], gap_by_ring[k], rings[k]["pts"].slice(0, 2)])
@@ -181,7 +187,7 @@ func _offsets(length: float, step: float) -> Array:
 func _is_prop(collider: Object) -> bool:
 	var n := collider as Node
 	while n != null:
-		if n.name in ["PropColliders", "Trees"]:
+		if n.name in ["PropColliders", "Trees", "Ladenfronten"]:
 			return true
 		n = n.get_parent()
 	return false

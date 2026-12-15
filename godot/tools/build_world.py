@@ -34,6 +34,7 @@ from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
 from burg import FILL_HEIGHT, burg_geometry  # noqa: E402
+from shopfront import GROUND as SHOP_GROUND, KINDS as SHOP_KINDS, MOVABLE as SHOP_MOVABLE, build_models as shop_models, place as shop_place  # noqa: E402
 from zones import DoorZones, enforce  # noqa: E402
 from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
@@ -474,7 +475,7 @@ def insert_crossings(ring_pts, tfun):
     return out
 
 
-BUILD_EXTRAS = {"doors": []}
+BUILD_EXTRAS = {"doors": [], "walls": []}
 GATE = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
         "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4, "rot_deg": -21.7}}
 
@@ -639,6 +640,13 @@ def build_buildings(data, skip_names):
                             entrances = [f for f in ground if f[0] in shop_kinds][len([f for f in ground if f[0] in shop_kinds]) // 2:][:1]
                         for f in entrances:
                             BUILD_EXTRAS["doors"].append([round(f[1], 2), round(-f[3], 2), round(nx, 3), round(ny, 3)])
+                        # Erdgeschoss-Wände für die Ladenfronten (shopfront.py): Lage der Tür und der Fenster längs der Wand.
+                        ux_, uy_ = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
+                        along = lambda f: (f[1] - p[0]) * ux_ + (-f[3] - p[1]) * uy_
+                        BUILD_EXTRAS["walls"].append({
+                            "p": (round(p[0], 2), round(p[1], 2)), "q": (round(q[0], 2), round(q[1], 2)), "n": (nx, ny),
+                            "shop": bool(is_shop), "kiosk": bool(kiosk), "door": [round(along(f), 2) for f in entrances],
+                            "windows": [round(along(f), 2) for f in ground if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
                         if is_shop and ln > 6.5 and len(shops) < 4000:
                             nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
                             mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
@@ -977,6 +985,12 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     dropped = enforce(placement, zones, roadside, buildings_u, lambda m: POLES.get(m, FURN_RADIUS.get(m, 0.4)), CAR_SIZE)
     print("  Regeln (Türzone, Gehweg 1,5 m): entfernt " + ", ".join(f"{k} {v}" for k, v in dropped.items()))
     placement["doors"] = BUILD_EXTRAS["doors"]
+    # Ladenfronten und Feinheiten an den Erdgeschossen (shopfront.py), nach den Regeln oben.
+    shop_items, shop_counts = shop_place(BUILD_EXTRAS["walls"], zones, roadside, buildings_u, walk, placement["props"], placement["trees"])
+    placement["shopfront"] = {"kinds": SHOP_KINDS, "movable": SHOP_MOVABLE,
+                              "ground": {k: [v[1], v[2]] for k, v in SHOP_GROUND.items()},
+                              "items": [[SHOP_KINDS.index(k), x, y, h, yaw] for k, x, y, h, yaw in shop_items]}
+    print("  Ladenfronten: " + ", ".join(f"{k} {v}" for k, v in sorted(shop_counts.items())))
     placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),
@@ -1023,6 +1037,8 @@ def main():
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11), stops)
     placement["footprints"] = footprints
+    size = Writer().write(OUT_ASSETS.parent / "props" / "shopfront.glb", shop_models(), separate=True)
+    print(f"  shopfront.glb {size / 1024:.0f} KB")
     placement["shops"] = BUILD_EXTRAS["shops"]
     # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
     rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]

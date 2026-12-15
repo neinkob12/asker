@@ -107,7 +107,7 @@ def check_world():
 def check_models():
     total = 0
     pairs = [("world/facade_kit.glb", "Fassadenteile"), ("props/facade_parts.glb", "Bauteile"),
-             ("props/furniture.glb", "Möbel")]
+             ("props/furniture.glb", "Möbel"), ("props/shopfront.glb", "Ladenfronten")]
     for path, title in pairs:
         parts = read_glb(ASSETS / path)
         count = 0

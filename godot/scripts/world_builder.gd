@@ -30,6 +30,7 @@ func build() -> void:
 	_add_props()
 	_add_facade_parts()
 	_add_facade_kit()
+	stats["shopfront"] = Shopfront.build(self, placement)
 	_add_trees()
 	Greenery.build(self, placement)
 	_add_parked_cars()

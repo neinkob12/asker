@@ -184,6 +184,26 @@ def check(placement, data, walk, track, building_polys, to_poly):
                 nl = math.hypot(nx, ny) or 1.0
                 if (nx * math.cos(p["yaw"]) + ny * math.sin(p["yaw"])) / nl < 0.97:
                     bad("Bank schaut nicht von der Wand weg", tag)
+    # Ladenfronten (shopfront.py): Dinge auf dem Boden gelten wie Möbel, Wandteile nur gegen die Türzone
+    sf = placement.get("shopfront", {})
+    for kind_i, x, y, h, yaw in sf.get("items", []):
+        kind = sf["kinds"][kind_i]
+        tag = f"{kind} ({x:.1f},{y:.1f})"
+        ground = sf["ground"].get(kind)
+        if ground is None:
+            if kind not in ("mat",) and zones.blocked(x, y, 0.05):
+                bad("Wandteil in der Türzone", tag)
+            continue
+        r, off = ground
+        pt = Point(x, y)
+        if zones.blocked(x, y, r):
+            bad("Ladendetail in der Türzone", tag)
+        if free_width(x, y, r, roadside, walls) < WALK_MIN - 1e-6:
+            bad("Gehweg schmaler als 1,5 m (Ladendetail)", tag)
+        if carriage_u.intersects(pt.buffer(r)) or track.intersects(pt.buffer(r)):
+            bad("Ladendetail auf Fahrbahn/Gleis", tag)
+        if walls.distance(pt) < off - 0.06:
+            bad("Ladendetail in der Wand", tag)
     for t in placement["trees"]:
         if zones.blocked(t["x"], t["y"], 0.5):
             bad("Baum in der Türzone", f"({t['x']:.1f},{t['y']:.1f})")
