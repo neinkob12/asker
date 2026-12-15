@@ -1,7 +1,7 @@
 class_name Pedestrian
 extends CharacterBody3D
 ## Passant: läuft über die Wegfindung (NavigationAgent3D) auf den Gehwegen, bleibt stehen, wird geschlagen und fällt als Ragdoll.
-## Skelett und Animationen: Mannequin der Universal Animation Library. Zustände: WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE.
+## Skelett und Animationen: Universal Animation Library (Quaternius), der Körper darüber kommt aus PersonModel. Zustände: WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE.
 
 signal arrived                      # ORDER-Ziel erreicht
 signal provoked(attacker_pos: Vector3)   # geschlagen worden (für Polizisten)
@@ -9,11 +9,37 @@ signal retired                      # K.O. und weg (Kunden, Polizisten)
 
 enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT }
 
-const WALK_SPEED := 1.45
-const FLEE_SPEED := 4.2
+const WALK_SPEED := 1.3
+const FLEE_SPEED := 4.6
+## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
+const ANIM_WALK_SPEED := 0.85
+const ANIM_JOG_SPEED := 5.0
+const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
+const LOOK_RANGE := 9.0                 # so nah muss der Spieler sein, damit jemand ihn ansieht
+const LOOK_MAX_YAW := deg_to_rad(75.0)
+const LOOK_MAX_PITCH := deg_to_rad(28.0)
 
 var state := State.PAUSE
 var model: Node3D
+var look: Dictionary
+var look_pose: LookPose
+var curious := true                     # schaut den Spieler an, wenn er nah ist
+var walk_factor := 1.0                  # persönliches Gehtempo
+var idle_var := 0.0                     # Mischung Idle / Idle_Talking
+var idle_var_target := 0.0
+var idle_var_timer := 3.0
+var glance_timer := 2.0
+var glance_yaw := 0.0
+var glance_pitch := 0.0
+var look_w := 0.0
+var look_yaw_cur := 0.0
+var look_pitch_cur := 0.0
+var safe_velocity := Vector3.ZERO
+var has_safe := false
+var anim_acc := 0.0
+var lod_tick := 0
+var lod_every := 1
+var lod_timer := 0.0
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var anim_tree: AnimationTree
@@ -70,15 +96,13 @@ func setup(seed_value: int, outfit: Dictionary = {}, new_role := "civil") -> voi
 	cs.shape = cap
 	cs.position.y = 0.86
 	add_child(cs)
-	model = PersonModel.instance(seed_value)
-	var s := rng.randf_range(0.93, 1.07)
+	look = PersonLook.roll(seed_value, role)
+	model = PersonModel.instance(look)
+	var s: float = look["scale"]
 	model.scale = Vector3(s, s, s)
+	walk_factor = rng.randf_range(0.82, 1.08) * (0.85 if look["old"] else 1.0)
+	curious = rng.randf() < 0.7 or role != "civil"
 	add_child(model)
-	if not outfit.is_empty():
-		var mi := model.find_child("Mannequin", true, false) as MeshInstance3D
-		var mat := mi.get_surface_override_material(0) as ShaderMaterial
-		for k in outfit:
-			mat.set_shader_parameter(k, outfit[k])
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	hips_bone = skeleton.find_bone("DEF-hips")
@@ -90,12 +114,25 @@ func setup(seed_value: int, outfit: Dictionary = {}, new_role := "civil") -> voi
 	phone = PhonePose.new()
 	phone.name = "PhonePose"
 	skeleton.add_child(phone)
+	look_pose = LookPose.new()
+	look_pose.name = "LookPose"
+	skeleton.add_child(look_pose)
 	agent = NavigationAgent3D.new()
 	agent.radius = 0.4
 	agent.path_desired_distance = 0.5
 	agent.target_desired_distance = 0.8
 	agent.path_max_distance = 3.0
-	agent.avoidance_enabled = false
+	agent.avoidance_enabled = true
+	agent.radius = 0.38
+	agent.neighbor_distance = 5.0
+	agent.max_neighbors = 6
+	agent.time_horizon_agents = 1.4
+	agent.time_horizon_obstacles = 0.8
+	agent.avoidance_priority = rng.randf_range(0.2, 1.0)
+	agent.max_speed = FLEE_SPEED * 1.5
+	agent.velocity_computed.connect(func(v: Vector3) -> void:
+		safe_velocity = v
+		has_safe = true)
 	add_child(agent)
 	look_yaw = rng.randf() * TAU
 	rotation.y = look_yaw
@@ -117,8 +154,12 @@ func setup(seed_value: int, outfit: Dictionary = {}, new_role := "civil") -> voi
 	pm.position = Vector3(0, 0.05, 0.06)
 	phone_prop.add_child(pm)
 	phone_prop.visible = false
-	# Animationen zeitversetzt starten
+	# Animationen zeitversetzt starten; Rechnen von Hand (je nach Abstand seltener, siehe _update_lod)
 	anim_tree.set("parameters/Speed/scale", 1.0)
+	anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	anim_tree.advance(rng.randf() * 2.0)
+	idle_var_timer = rng.randf_range(2.0, 7.0)
+	glance_timer = rng.randf_range(0.5, 3.0)
 
 
 func _build_tree() -> void:
@@ -128,6 +169,11 @@ func _build_tree() -> void:
 	var bt := AnimationNodeBlendTree.new()
 	var n_idle := AnimationNodeAnimation.new()
 	n_idle.animation = &"Idle"
+	var n_talk := AnimationNodeAnimation.new()
+	n_talk.animation = &"Idle_Talking"
+	bt.add_node(&"Talk", n_talk)
+	var iv := AnimationNodeBlend2.new()
+	bt.add_node(&"IdleVar", iv)
 	var n_walk := AnimationNodeAnimation.new()
 	n_walk.animation = &"Walk"
 	var n_jog := AnimationNodeAnimation.new()
@@ -141,7 +187,9 @@ func _build_tree() -> void:
 	bt.add_node(&"JogBlend", b2)
 	var sp := AnimationNodeTimeScale.new()
 	bt.add_node(&"Speed", sp)
-	bt.connect_node(&"WalkBlend", 0, &"Idle")
+	bt.connect_node(&"IdleVar", 0, &"Idle")
+	bt.connect_node(&"IdleVar", 1, &"Talk")
+	bt.connect_node(&"WalkBlend", 0, &"IdleVar")
 	bt.connect_node(&"WalkBlend", 1, &"Walk")
 	bt.connect_node(&"JogBlend", 0, &"WalkBlend")
 	bt.connect_node(&"JogBlend", 1, &"Jog")
@@ -171,15 +219,26 @@ func play_action(anim: StringName) -> float:
 
 
 func _set_move_anim(speed: float) -> void:
-	# 0 = steht, 1 = Gehen bei WALK_SPEED, darüber Joggen
-	var walk_amt := clampf(speed / WALK_SPEED, 0.0, 1.0)
-	var jog_amt := clampf((speed - WALK_SPEED) / (FLEE_SPEED - WALK_SPEED), 0.0, 1.0)
+	# Mischung Stehen -> Gehen -> Joggen; die Abspielgeschwindigkeit folgt dem echten Tempo, damit die Füße nicht rutschen
+	var walk_amt := smoothstep(0.05, 0.5, speed)
+	var jog_amt := smoothstep(1.7, 3.4, speed)
 	anim_tree.set("parameters/WalkBlend/blend_amount", walk_amt)
 	anim_tree.set("parameters/JogBlend/blend_amount", jog_amt)
 	var scale := 1.0
-	if speed > 0.1:
-		scale = clampf(speed / (lerpf(WALK_SPEED, 3.6, jog_amt)), 0.6, 1.4)
-	anim_tree.set("parameters/Speed/scale", scale)
+	if speed > 0.05:
+		var walk_scale := minf(speed / ANIM_WALK_SPEED, 1.75)
+		var jog_scale := speed / ANIM_JOG_SPEED
+		scale = lerpf(walk_scale, jog_scale, jog_amt)
+		scale = lerpf(1.0, scale, walk_amt)
+	anim_tree.set("parameters/Speed/scale", clampf(scale, 0.4, 1.9))
+
+
+## Weich drehen, höchstens `rate` rad/s.
+func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
+	var diff := wrapf(yaw - look_yaw, -PI, PI)
+	var step := clampf(diff * clampf(delta * 9.0, 0.0, 1.0), -rate * delta, rate * delta)
+	look_yaw += step
+	model.rotation.y = look_yaw - rotation.y
 
 
 func _physics_process(delta: float) -> void:
@@ -204,11 +263,22 @@ func _physics_process(delta: float) -> void:
 			_do_order(delta)
 		State.FIGHT:
 			_do_fight(delta)
+	_update_look(delta)
+	_update_lod(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
 		if phone_prop != null:
 			phone_prop.visible = phone.amount > 0.2
+
+
+## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
+func _avoid(desired: Vector3) -> Vector3:
+	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
+	agent.velocity = desired
+	if not has_safe:
+		return desired
+	return Vector3(safe_velocity.x, 0.0, safe_velocity.z)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -219,8 +289,8 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _do_pause(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0, 8 * delta)
-	velocity.z = move_toward(velocity.z, 0, 8 * delta)
+	velocity.x = move_toward(velocity.x, 0, 5 * delta)
+	velocity.z = move_toward(velocity.z, 0, 5 * delta)
 	_apply_gravity(delta)
 	move_and_slide()
 	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
@@ -257,18 +327,17 @@ func _do_move(delta: float, speed: float) -> void:
 	var to := next - global_position
 	to.y = 0
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
-	var target_vel := dir * speed
-	velocity.x = move_toward(velocity.x, target_vel.x, 6.0 * delta)
-	velocity.z = move_toward(velocity.z, target_vel.z, 6.0 * delta)
+	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
+	var target_vel := _avoid(dir * sp)
+	velocity.x = move_toward(velocity.x, target_vel.x, 5.0 * delta)
+	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
 	_apply_gravity(delta)
 	move_and_slide()
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
-		var want := atan2(-flat.x, -flat.y)
 		# Die Modelle schauen nach +Z (glTF), daher wird um 180° gedreht
-		look_yaw = lerp_angle(look_yaw, want + PI, clampf(delta * 8.0, 0, 1))
-		model.rotation.y = look_yaw - rotation.y
+		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
 
 
@@ -332,8 +401,7 @@ func _player() -> Node3D:
 
 
 func _face(yaw: float, delta: float, rate := 8.0) -> void:
-	look_yaw = lerp_angle(look_yaw, yaw, clampf(delta * rate, 0, 1))
-	model.rotation.y = look_yaw - rotation.y
+	_turn_to(yaw, delta, rate * 0.8)
 
 
 ## Yaw (Modell zeigt nach +Z) zu einem Weltpunkt hin.
@@ -410,15 +478,15 @@ func _do_order(delta: float) -> void:
 		arrived.emit()
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
-	var tv := dir * order_speed
-	velocity.x = move_toward(velocity.x, tv.x, 9.0 * delta)
-	velocity.z = move_toward(velocity.z, tv.z, 9.0 * delta)
+	var tv := _avoid(dir * order_speed)
+	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
+	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)
 	move_and_slide()
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
-		_face(atan2(-flat.x, -flat.y) + PI, delta, 8.0)
+		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
 
 
@@ -442,9 +510,9 @@ func _do_fight(delta: float) -> void:
 		var next := agent.get_next_path_position()
 		var d2 := next - global_position
 		d2.y = 0
-		var tv := d2.normalized() * 3.4 if d2.length() > 0.05 else Vector3.ZERO
-		velocity.x = move_toward(velocity.x, tv.x, 10.0 * delta)
-		velocity.z = move_toward(velocity.z, tv.z, 10.0 * delta)
+		var tv := d2.normalized() * 3.9 if d2.length() > 0.05 else Vector3.ZERO
+		velocity.x = move_toward(velocity.x, tv.x, 8.0 * delta)
+		velocity.z = move_toward(velocity.z, tv.z, 8.0 * delta)
 	else:
 		velocity.x = move_toward(velocity.x, 0, 12 * delta)
 		velocity.z = move_toward(velocity.z, 0, 12 * delta)
@@ -464,6 +532,79 @@ func _do_fight(delta: float) -> void:
 		play_action(&"Punch_Jab")
 		Sfx.play_at("punch", global_position + Vector3(0, 1.3, 0), -6.0)
 		fight_hit_pending = 0.32
+
+
+## Blick: der Spieler, wenn er nah ist und vorn; sonst gelegentlich ein Blick umher. Dazu die Idle-Variante.
+func _update_look(delta: float) -> void:
+	if look_pose == null:
+		return
+	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO]
+	var want_w := 0.0
+	var want_yaw := 0.0
+	var want_pitch := 0.0
+	if active_anim:
+		var pl := _player()
+		var target_known := false
+		if pl != null and (curious or watch_player):
+			var eye := global_position + Vector3(0, 1.62, 0)
+			var pe := pl.global_position + Vector3(0, 1.6, 0)
+			var d := pe - eye
+			var flat := Vector2(d.x, d.z)
+			var dist := flat.length()
+			var rng_ok := dist < LOOK_RANGE or (watch_player and dist < 25.0)
+			if rng_ok and dist > 0.4:
+				# Winkel zur Blickrichtung des Körpers (nach +Z des Modells)
+				var to_yaw := atan2(d.x, d.z)    # Modell-Yaw, bei dem die Figur zum Ziel schaut
+				var rel := wrapf(to_yaw - look_yaw, -PI, PI)
+				if absf(rel) < deg_to_rad(110.0) or watch_player:
+					want_yaw = clampf(rel, -LOOK_MAX_YAW, LOOK_MAX_YAW)
+					want_pitch = clampf(atan2(d.y, dist), -LOOK_MAX_PITCH, LOOK_MAX_PITCH)
+					want_w = 1.0
+					target_known = true
+		if not target_known and state in [State.STAND, State.PAUSE, State.WANDER]:
+			# ab und zu umsehen
+			glance_timer -= delta
+			if glance_timer <= 0.0:
+				glance_timer = rng.randf_range(1.5, 5.0)
+				glance_yaw = rng.randf_range(-0.9, 0.9) if rng.randf() < 0.7 else 0.0
+				glance_pitch = rng.randf_range(-0.15, 0.2)
+			want_yaw = glance_yaw if state != State.WANDER else glance_yaw * 0.3
+			want_pitch = glance_pitch
+			want_w = 0.85
+		if phone_mode and state == State.STAND:
+			want_w = 0.0
+	look_w = move_toward(look_w, want_w, delta * 2.5)
+	look_yaw_cur = lerp_angle(look_yaw_cur, want_yaw, clampf(delta * 5.0, 0.0, 1.0))
+	look_pitch_cur = lerpf(look_pitch_cur, want_pitch, clampf(delta * 5.0, 0.0, 1.0))
+	look_pose.weight = look_w
+	look_pose.yaw = look_yaw_cur
+	look_pose.pitch = look_pitch_cur
+	# Idle-Variante (Gesten) wechselt ab und zu weich
+	idle_var_timer -= delta
+	if idle_var_timer <= 0.0:
+		idle_var_timer = rng.randf_range(4.0, 10.0)
+		idle_var_target = 1.0 if rng.randf() < 0.3 else 0.0
+	idle_var = move_toward(idle_var, idle_var_target, delta * 0.8)
+	anim_tree.set("parameters/IdleVar/blend_amount", idle_var)
+
+
+## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
+func _update_lod(delta: float) -> void:
+	if anim_tree == null or not anim_tree.active:
+		return
+	lod_timer -= delta
+	if lod_timer <= 0.0:
+		lod_timer = 0.5
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			var d := cam.global_position.distance_to(global_position)
+			lod_every = 1 if d < 20.0 else (2 if d < 38.0 else (4 if d < 65.0 else 8))
+	anim_acc += delta
+	lod_tick += 1
+	if lod_tick >= lod_every:
+		lod_tick = 0
+		anim_tree.advance(anim_acc)
+		anim_acc = 0.0
 
 
 func start_ragdoll(impulse_velocity: Vector3) -> void:

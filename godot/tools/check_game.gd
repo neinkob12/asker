@@ -33,7 +33,9 @@ func press(action: String) -> void:
 	ev.action = action
 	ev.pressed = true
 	Input.parse_input_event(ev)
-	await physics_frame
+	# Eingaben werden erst im nächsten Hauptschleifen-Durchlauf zugestellt (bei vielen Figuren dauert der länger als ein Physikbild)
+	await process_frame
+	await process_frame
 	await physics_frame
 	var up = InputEventAction.new()
 	up.action = action
