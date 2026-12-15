@@ -1,7 +1,7 @@
 extends SceneTree
 ## Prüfskript Passanten: godot --headless --path godot --script tools/check_peds.gd
 
-func _init() -> void:
+func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i in 4:

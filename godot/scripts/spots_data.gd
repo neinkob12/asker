@@ -1,0 +1,26 @@
+class_name SpotsData
+extends RefCounted
+## Feste Orte als Daten (Weltkoordinaten x, z in Metern; werden beim Start auf die Navigationsfläche gesetzt).
+## Spots: dort warten Kunden. Büdchen: Hein und der Wiedereinstieg nach Festnahme oder Aufgeben (Tresen zeigt nach −Z,
+## `yaw_deg` dreht es; 180 = Tresen zeigt nach Süden zum Platz). Route: Weg der Streife (Schleife).
+## Die Karte dazu: der Platz liegt zwischen x −35 und 25, z −10 und 65; Spieler startet bei (−4, 31,5).
+
+const KIOSK := {"name": "Büdchen", "x": -16.0, "z": 4.0, "yaw_deg": 180.0}
+
+const SPOTS := [
+	{"id": "brunnen", "name": "Am Brunnen", "x": -5.5, "z": 24.5},
+	{"id": "tor", "name": "Beim Tor", "x": -8.0, "z": -4.0},
+	{"id": "ecke", "name": "Nordostecke", "x": 21.0, "z": 8.0},
+	{"id": "haltestelle", "name": "Haltestelle", "x": 40.0, "z": 60.0},
+	{"id": "west", "name": "Seitenstraße West", "x": -27.0, "z": 52.0},
+	{"id": "sued", "name": "Südplatz", "x": 8.0, "z": 58.0},
+]
+
+const ROUTE := [
+	{"x": -18.0, "z": 42.0},
+	{"x": -8.0, "z": 16.0},
+	{"x": -16.0, "z": -2.0},
+	{"x": 16.0, "z": 6.0},
+	{"x": 18.0, "z": 38.0},
+	{"x": 2.0, "z": 52.0},
+]

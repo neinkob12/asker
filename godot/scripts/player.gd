@@ -1,19 +1,25 @@
 class_name Player
 extends CharacterBody3D
-## Spieler in Ego-Sicht: Laufen, Rennen, Springen mit weicher Landung, Treppenstufen (Bordsteine), Schlag.
+## Spieler in Ego-Sicht: Laufen, Rennen, Springen mit weicher Landung, Bordsteine, Fäuste (links schlagen, rechts decken),
+## Ansprechen (E), Hinfallen und Aufstehen. Die Hände zeichnet `Hands`, Zahlen stehen in `GameState` und `Balance`.
 
 signal punch_hit(target: Node3D, direction: Vector3)
 signal request_enter(body: Node)
+signal interact(target: Node)
+signal punched
 
 const WALK_SPEED := 4.2
 const SPRINT_SPEED := 7.4
 const JUMP_VELOCITY := 6.4
 const EYE_HEIGHT := 1.68
+const DOWN_EYE_HEIGHT := 0.32
 const STEP_HEIGHT := 0.38
 const MOUSE_SENS := 0.0022
+const STEP_LENGTH := 2.0         # Meter je Schritt (Ton)
 
 var head: Node3D
 var camera: Camera3D
+var hands: Hands
 var pitch := 0.0
 var landing_dip := 0.0        # Federung der Kamera nach der Landung
 var landing_vel := 0.0
@@ -21,12 +27,18 @@ var was_on_floor := true
 var last_fall_speed := 0.0
 var bob_t := 0.0
 var active := true
+var input_enabled := true     # aus, solange ein Menü offen ist oder die Blende läuft
 var punch_cooldown := 0.0
-var fist: MeshInstance3D
-var punch_anim := 0.0
+var punch_side := 1
+var blocking := false
 var ray: RayCast3D
 var focus: String = ""        # Hinweistext für die Anzeige
-var gravity := 22.0                # Spieler fällt etwas schneller als in echt (knackigerer Sprung)
+var focus_target: Node = null
+var gravity := 22.0           # Spieler fällt etwas schneller als in echt (knackigerer Sprung)
+var down_t := 0.0             # 0 steht, 1 liegt
+var standing_up := 0.0        # Restzeit des Aufstehens
+var step_dist := 0.0
+var damage_shake := 0.0
 
 
 func _ready() -> void:
@@ -56,20 +68,9 @@ func _ready() -> void:
 	ray.collide_with_areas = false
 	ray.add_exception(self)
 	camera.add_child(ray)
-	# Faust als einfache Ansicht vor der Kamera
-	fist = MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.06
-	cm.height = 0.3
-	fist.mesh = cm
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.75, 0.58, 0.47)
-	fm.roughness = 0.7
-	cm.material = fm
-	fist.rotation = Vector3(deg_to_rad(90), 0, 0)
-	fist.position = Vector3(0.24, -0.26, -0.45)
-	fist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	camera.add_child(fist)
+	hands = Hands.new()
+	hands.name = "Hands"
+	camera.add_child(hands)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -85,22 +86,28 @@ func set_active(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not active:
+	if not active or not input_enabled or GameState.down:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENS)
 		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, deg_to_rad(-88), deg_to_rad(88))
 		head.rotation.x = pitch
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+
+
+func can_act() -> bool:
+	return active and input_enabled and not GameState.down and standing_up <= 0.0
 
 
 func _physics_process(delta: float) -> void:
-	var dir_in := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var acting := can_act()
+	var dir_in := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if acting else Vector2.ZERO
 	var wish := (transform.basis * Vector3(dir_in.x, 0, dir_in.y)).normalized()
-	var speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
+	var sprint := Input.is_action_pressed("sprint") and acting and not blocking
+	var speed := SPRINT_SPEED if sprint else WALK_SPEED
+	if blocking:
+		speed *= 0.6
+	if GameState.dizzy_left > 0.0:
+		speed *= Balance.DIZZY_SPEED
 	var accel := 38.0 if is_on_floor() else 8.0
 	var target := wish * speed
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
@@ -108,28 +115,46 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 		last_fall_speed = velocity.y
-	elif Input.is_action_just_pressed("jump"):
+	elif acting and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
 	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
 	move_and_slide()
 	if is_on_floor() and not was_on_floor:
-		# weiche Landung: Kamera sackt je nach Fallgeschwindigkeit ein und federt zurück
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
 	was_on_floor = is_on_floor()
-	# gedämpfte Feder für die Kamerahöhe
 	landing_vel += (-90.0 * landing_dip - 13.0 * landing_vel) * delta
 	landing_dip += landing_vel * delta
 	var moving := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and moving > 0.5:
 		bob_t += delta * (moving * 1.55)
-	var bob := sin(bob_t) * 0.028 * clampf(moving / SPRINT_SPEED, 0, 1)
-	head.position.y = EYE_HEIGHT + landing_dip + bob
+		step_dist += moving * delta
+		if step_dist >= STEP_LENGTH:
+			step_dist = 0.0
+			Sfx.play("step", -10.0 if not sprint else -6.0)
+	# Hinfallen und Aufstehen
+	var want_down := 1.0 if GameState.down else 0.0
+	down_t = move_toward(down_t, want_down, delta / (0.9 if want_down > 0.5 else 1.8))
+	if standing_up > 0.0:
+		standing_up = maxf(standing_up - delta, 0.0)
+	var eye := lerpf(EYE_HEIGHT, DOWN_EYE_HEIGHT, smoothstep(0.0, 1.0, down_t))
+	var sway := 0.0
+	if GameState.dizzy_left > 0.0:
+		sway = sin(Time.get_ticks_msec() * 0.003) * 0.03 * clampf(GameState.dizzy_left / 2.0, 0.0, 1.0)
+	var bobv := sin(bob_t) * 0.028 * clampf(moving / SPRINT_SPEED, 0, 1)
+	head.position.y = eye + landing_dip + (bobv if down_t < 0.1 else 0.0)
+	camera.rotation.z = lerpf(0.0, deg_to_rad(68.0), smoothstep(0.0, 1.0, down_t)) + sway
+	if damage_shake > 0.0:
+		damage_shake = maxf(damage_shake - delta * 3.0, 0.0)
+		camera.rotation.x = sin(Time.get_ticks_msec() * 0.05) * 0.03 * damage_shake
+	else:
+		camera.rotation.x = 0.0
+	# Fäuste
 	punch_cooldown -= delta
-	if Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	blocking = acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if acting and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
-	punch_anim = maxf(punch_anim - delta * 3.2, 0.0)
-	var k := sin(punch_anim * PI)
-	fist.position = Vector3(0.24 - 0.12 * k, -0.26 + 0.08 * k, -0.45 - 0.5 * k)
+	hands.update_motion(delta, moving, bob_t, blocking)
 	_update_focus()
 	if global_position.y < -15.0:
 		global_position = Vector3(0, 2, 0)
@@ -151,22 +176,32 @@ func _try_step(motion: Vector3) -> void:
 
 
 func _punch() -> void:
-	punch_cooldown = 0.5
-	punch_anim = 1.0
-	# Treffer: Strahl von der Kamera, 1,7 m weit
+	punch_cooldown = Balance.PUNCH_COOLDOWN
+	punch_side = 1 - punch_side
+	hands.punch(punch_side)
+	punched.emit()
+	Sfx.play("punch", -4.0)
+	# Der Schlag trifft in der Mitte der Bewegung
+	await get_tree().create_timer(0.12).timeout
+	if not is_inside_tree() or not active:
+		return
+	_resolve_punch()
+
+
+func _resolve_punch() -> void:
 	var space := get_world_3d().direct_space_state
 	var from := camera.global_position
-	var to := from + (-camera.global_transform.basis.z) * 1.9
+	var fwd := -camera.global_transform.basis.z
+	var to := from + fwd * Balance.PUNCH_REACH
 	var q := PhysicsRayQueryParameters3D.create(from, to, 8 | 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
-		# etwas Nachsicht: Kugel um den Treffpunkt
 		var sq := PhysicsShapeQueryParameters3D.new()
 		var sph := SphereShape3D.new()
 		sph.radius = 0.5
 		sq.shape = sph
-		sq.transform = Transform3D(Basis.IDENTITY, from + (-camera.global_transform.basis.z) * 1.2)
+		sq.transform = Transform3D(Basis.IDENTITY, from + fwd * 1.2)
 		sq.collision_mask = 8
 		var res := space.intersect_shape(sq, 4)
 		if res.is_empty():
@@ -174,28 +209,64 @@ func _punch() -> void:
 		hit = {"collider": res[0]["collider"]}
 	var c: Object = hit["collider"]
 	if c is Node3D and (c as Node).is_in_group("pedestrians"):
-		var d := (-camera.global_transform.basis.z)
+		var d := fwd
 		d.y = 0.2
 		punch_hit.emit(c, d.normalized())
 
 
+## Schaden vom Gegner. Deckung (rechte Maustaste, Blick zum Angreifer) fängt den Großteil ab.
+func take_damage(amount: float, from_pos: Vector3) -> void:
+	if GameState.down:
+		return
+	var a := amount
+	if blocking:
+		var to_att := from_pos - global_position
+		to_att.y = 0.0
+		var fwd := -global_transform.basis.z
+		fwd.y = 0.0
+		if to_att.length() > 0.01 and fwd.normalized().dot(to_att.normalized()) > 0.35:
+			a *= 1.0 - Balance.BLOCK_REDUCTION
+			Sfx.play("thud", -8.0)
+	GameState.hurt(a)
+	damage_shake = 1.0
+	Sfx.play("hit", -2.0)
+
+
+func begin_stand_up(time: float) -> void:
+	standing_up = time
+	down_t = 1.0 if down_t > 0.5 else down_t
+
+
 func _update_focus() -> void:
 	focus = ""
+	focus_target = null
+	if not can_act():
+		return
 	if ray.is_colliding():
 		var c := ray.get_collider()
 		if c is StaticBody3D and (c as Node).has_meta("parked_car"):
 			focus = "E  Auto nehmen"
+			focus_target = c
 		elif c is Node and (c as Node).is_in_group("vehicles"):
 			focus = "E  Einsteigen"
+			focus_target = c
+		elif c is Node and (c as Node).is_in_group("customers") and c.has_method("can_talk") and c.can_talk():
+			focus = "E  Ansprechen"
+			focus_target = c
+		elif c is Node and (c as Node).is_in_group("dealer"):
+			focus = "E  Mit Hein reden"
+			focus_target = c
 
 
 func _input(event: InputEvent) -> void:
-	if not active:
+	if not active or not input_enabled:
 		return
-	if event.is_action_pressed("interact") and ray.is_colliding():
-		var c := ray.get_collider()
-		if c is Node and ((c as Node).has_meta("parked_car") or (c as Node).is_in_group("vehicles")):
+	if event.is_action_pressed("interact") and focus_target != null and can_act():
+		var c := focus_target
+		if c.has_meta("parked_car") or c.is_in_group("vehicles"):
 			request_enter.emit(c)
-			get_viewport().set_input_as_handled()
+		else:
+			interact.emit(c)
+		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("reset_player"):
 		velocity = Vector3.ZERO

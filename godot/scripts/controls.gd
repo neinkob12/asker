@@ -1,5 +1,6 @@
 extends Node
 ## Autoload "Controls": legt die Tastenbelegung an (ohne Eintrag in project.godot, damit sie hier lesbar bleibt).
+## Esc öffnet das Pausenmenü (nicht mehr nur die Maus freigeben).
 
 const KEYS := {
 	"move_forward": KEY_W,
@@ -14,6 +15,10 @@ const KEYS := {
 	"toggle_help": KEY_H,
 	"reset_player": KEY_R,
 	"toggle_fps": KEY_F3,
+	"pause": KEY_ESCAPE,
+	"revive_joint": KEY_J,
+	"give_up": KEY_ENTER,
+	"new_game": KEY_F9,
 }
 
 
@@ -24,8 +29,16 @@ func _init() -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = KEYS[action]
 		InputMap.action_add_event(action, ev)
-	if not InputMap.has_action("attack"):
-		InputMap.add_action("attack")
+	var kp := InputEventKey.new()
+	kp.physical_keycode = KEY_KP_ENTER
+	InputMap.action_add_event("give_up", kp)
+	_mouse("attack", MOUSE_BUTTON_LEFT)
+	_mouse("block", MOUSE_BUTTON_RIGHT)
+
+
+func _mouse(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	var mb := InputEventMouseButton.new()
-	mb.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("attack", mb)
+	mb.button_index = button
+	InputMap.action_add_event(action, mb)

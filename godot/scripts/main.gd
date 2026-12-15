@@ -1,5 +1,5 @@
 extends Node3D
-## Hauptszene: baut Welt, Licht, Spieler, Autos und Passanten zusammen.
+## Hauptszene: baut Welt, Licht, Spieler, Autos, Passanten und das Spiel (Kunden, Hein, Streife, Menüs) zusammen.
 
 var world: WorldBuilder
 var player: Player
@@ -11,10 +11,33 @@ var moon: DirectionalLight3D
 var vehicles: Node3D
 var current_vehicle: Node = null
 var peds: PedManager
-const PED_COUNT := 36
+var menus: Menus
+var customers: CustomerManager
+var patrol: Patrol
+var kiosk: Kiosk
+var hein: Pedestrian
+var respawn_point := Vector3.ZERO
+var respawn_yaw := 0.0
+var spawn_point := Vector3.ZERO
+var busy_scene := false              # Blende läuft (Festnahme, Aufgeben)
+var game_ready := false
+var tip_step := -1
+var tip_time := 0.0
+var shop_visited := false
+var traded := false
+var args := {}
+var _pos_timer := 0.0
+const PED_COUNT := 30
+const TIPS := [
+	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
+	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
+	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
+]
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
 func _ready() -> void:
+	_parse_args()
 	_make_environment()
 	world = WorldBuilder.new()
 	world.name = "World"
@@ -31,26 +54,137 @@ func _ready() -> void:
 	var sp: Dictionary = world.placement["spawn"]
 	player = Player.new()
 	player.name = "Player"
+	player.add_to_group("player")
 	add_child(player)
-	player.position = WorldBuilder.at(sp["x"], sp["y"], 0.3)
+	spawn_point = WorldBuilder.at(sp["x"], sp["y"], 0.3)
+	player.position = spawn_point
 	var look: Array = sp["yaw_look_at"]
 	var target := WorldBuilder.at(look[0], look[1], 0.0)
 	player.rotation.y = atan2(-(target.x - player.position.x), -(target.z - player.position.z))
+	respawn_yaw = player.rotation.y
 
 	hud = Hud.new()
+	hud.name = "Hud"
 	add_child(hud)
+	hud.set_help_text(HELP_TEXT)
+	menus = Menus.new()
+	menus.name = "Menus"
+	menus.player = player
+	add_child(menus)
+	menus.trade_finished.connect(_on_trade_finished)
+	menus.new_game_requested.connect(_on_new_game)
+	menus.quit_requested.connect(_on_quit)
 	vehicles = Node3D.new()
 	vehicles.name = "Vehicles"
 	add_child(vehicles)
 	player.request_enter.connect(_on_request_enter)
-	player.punch_hit.connect(func(target: Node3D, dir: Vector3) -> void: (target as Pedestrian).hit(dir))
+	player.interact.connect(_on_interact)
+	player.punch_hit.connect(_on_punch_hit)
 	peds = PedManager.new()
 	peds.name = "Passanten"
 	add_child(peds)
-	peds.setup(PED_COUNT)
 	day_night.night_changed.connect(_on_night)
+	GameState.died.connect(_on_died)
+	GameState.gave_up.connect(_on_gave_up)
+	GameState.arrested.connect(_on_arrested)
+	GameState.new_game_started.connect(_on_new_game_state)
 	set_process(true)
+	await peds.setup(PED_COUNT)
+	_setup_game()
 	_dev_args()
+
+
+## Alles, was die Navigationsfläche braucht: Büdchen, Hein, Kunden, Streife. Dann Spielstand laden.
+func _setup_game() -> void:
+	var map := peds.region.get_world_3d().navigation_map
+	var kd: Dictionary = SpotsData.KIOSK
+	var kpos := _snap(map, Vector3(kd["x"], 0.0, kd["z"]))
+	kpos.y = _ground_y(kpos)
+	kiosk = Kiosk.new()
+	kiosk.name = "Buedchen"
+	add_child(kiosk)
+	kiosk.build()
+	kiosk.global_position = kpos
+	kiosk.rotation.y = deg_to_rad(float(kd["yaw_deg"]))
+	kiosk.set_night(day_night.night)
+	# Davor stehen Hein und beim Wiedereinstieg der Spieler
+	var front := kiosk.global_transform * Vector3(0, 0, -2.6)
+	respawn_point = _snap(map, front) + Vector3(0, 0.3, 0)
+	respawn_yaw = kiosk.rotation.y + PI
+	hein = Pedestrian.new()
+	hein.name = "Hein"
+	add_child(hein)
+	hein.setup(31337, {
+		"shirt": Color(0.86, 0.42, 0.1), "pants": Color(0.07, 0.07, 0.09), "hair": Color(0.55, 0.55, 0.55),
+		"skin": Color(0.74, 0.54, 0.4), "shoes": Color(0.06, 0.05, 0.05),
+	}, "dealer")
+	hein.remove_from_group("pedestrians")
+	hein.add_to_group("dealer")
+	hein.global_position = _snap(map, kiosk.global_transform * Vector3(-0.2, 0, -1.9))
+	hein.stand_still(false)
+	hein.look_yaw = kiosk.rotation.y + PI
+	hein.model.rotation.y = hein.look_yaw
+	# Kunden
+	var spot_list := []
+	for s in SpotsData.SPOTS:
+		spot_list.append({"name": s["name"], "pos": _snap(map, Vector3(s["x"], 0.0, s["z"]))})
+	customers = CustomerManager.new()
+	customers.name = "Kunden"
+	customers.player = player
+	add_child(customers)
+	customers.setup(map, spot_list)
+	if not args.has("nocustomers"):
+		customers.spawn_customer(true)
+		customers.spawn_customer(true)
+	# Streife
+	var route := []
+	for w in SpotsData.ROUTE:
+		route.append(_snap(map, Vector3(w["x"], 0.0, w["z"])))
+	patrol = Patrol.new()
+	patrol.name = "Streife"
+	add_child(patrol)
+	patrol.setup(map, route, func() -> Vector3: return _player_world())
+	if args.has("nopatrol"):
+		patrol.enabled = false
+	GameState.sale_made.connect(func(_t: float, _g: int, _p: Vector3) -> void: patrol.on_sale(_player_world()))
+	# Spielstand
+	if not args.has("new") and GameState.has_save() and not args.has("shot"):
+		GameState.load_game()
+	if GameState.has_position:
+		player.global_position = GameState.position
+		player.rotation.y = GameState.yaw
+	else:
+		player.global_position = spawn_point        # erster Start: auf dem Platz, das Büdchen liegt voraus
+	day_night.load_from_state()
+	hud.refresh()
+	hud.set_clock(day_night.clock_text())
+	game_ready = true
+	tip_step = 0 if (GameState.tips_enabled and not GameState.tips_seen.has("tip_patrol")) else -1
+	tip_time = 0.0
+	if GameState.tips_seen.has("tip_hein") and tip_step == 0:
+		tip_step = 1 if not GameState.tips_seen.has("tip_customer") else 2
+
+
+func _ground_y(p: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 3, 0), p + Vector3(0, -3, 0), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else p.y
+
+
+func _snap(map: RID, p: Vector3) -> Vector3:
+	return NavigationServer3D.map_get_closest_point(map, p)
+
+
+func _player_world() -> Vector3:
+	if current_vehicle != null:
+		return (current_vehicle as Node3D).global_position
+	return player.global_position
+
+
+func _parse_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := String(a).trim_prefix("--").split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 
 
 func _make_environment() -> void:
@@ -93,33 +227,218 @@ func _make_environment() -> void:
 	add_child(moon)
 
 
-func _process(_delta: float) -> void:
-	if hud == null:
+func _process(delta: float) -> void:
+	if hud == null or not game_ready:
 		return
-	hud.clock_label.text = day_night.clock_text() + ("   (läuft)" if day_night.running else "")
-	hud.hint_label.text = player.focus if player.active else ""
+	hud.set_clock(day_night.clock_text())
+	var hint := player.focus if player.active else ""
 	if current_vehicle != null:
-		hud.speed_label.text = "%d km/h" % int(absf((current_vehicle as Vehicle).forward_speed()) * 3.6)
-		hud.hint_label.text = "E  Aussteigen"
+		hud.set_speed("%d km/h" % int(absf((current_vehicle as Vehicle).forward_speed()) * 3.6))
+		hint = "E  Aussteigen"
 	else:
-		hud.speed_label.text = ""
+		hud.set_speed("")
+	hud.set_hint(hint if not menus.is_open() else "")
+	# Position für den Spielstand
+	_pos_timer -= delta
+	if _pos_timer <= 0.0:
+		_pos_timer = 0.5
+		if current_vehicle == null and not GameState.down:
+			GameState.position = player.global_position
+			GameState.yaw = player.rotation.y
+			GameState.has_position = true
+	# Am Boden: Bild grau, Wahl anzeigen, Frist
+	if GameState.down:
+		hud.set_gray(minf(player.down_t * 1.2, 1.0))
+		var left := Balance.DOWN_TIMEOUT - GameState.down_time
+		hud.show_down(player.down_t > 0.9 and not busy_scene, GameState.can_use_joint(), GameState.joints, left)
+		if left <= 0.0 and not busy_scene:
+			GameState.give_up()
+	else:
+		var g := hud.gray_amount
+		if g > 0.0:
+			hud.set_gray(maxf(g - delta * 0.55, 0.0))
+		hud.show_down(false, false, 0, 0.0)
+	_update_tips(delta)
+
+
+func _update_tips(delta: float) -> void:
+	if tip_step < 0 or tip_step >= TIPS.size() or menus.is_open() or busy_scene:
+		return
+	if not GameState.tips_enabled:
+		hud.hide_tip()
+		return
+	tip_time += delta
+	if tip_time < 3.0:
+		return
+	hud.show_tip(TIPS[tip_step][1], tip_step + 1, TIPS.size())
+	var done := false
+	match tip_step:
+		0:
+			done = shop_visited or tip_time > 28.0
+		1:
+			done = traded or tip_time > 32.0
+		2:
+			done = tip_time > 14.0
+	if done:
+		GameState.tip_seen(TIPS[tip_step][0])
+		tip_step += 1
+		tip_time = 0.0
+		hud.hide_tip()
+		if tip_step >= TIPS.size():
+			tip_step = -1
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interact") and current_vehicle != null:
+	if not game_ready:
+		return
+	if event.is_action_pressed("interact") and current_vehicle != null and not menus.is_open():
 		exit_vehicle()
+	if menus.is_open():
+		return
+	if GameState.down and not busy_scene:
+		if event.is_action_pressed("revive_joint"):
+			_do_joint()
+		elif event.is_action_pressed("give_up"):
+			GameState.give_up()
+		return
 	if event.is_action_pressed("cycle_time"):
 		day_night.cycle()
 	if event.is_action_pressed("toggle_clock"):
 		day_night.running = not day_night.running
+	if event.is_action_pressed("reset_player") and current_vehicle == null:
+		player.global_position = respawn_point
+		player.rotation.y = respawn_yaw
+
+
+# --- Kunden, Hein ---
+
+func _on_interact(target: Node) -> void:
+	if menus.is_open() or busy_scene:
+		return
+	if target.is_in_group("customers"):
+		var ped := target as Pedestrian
+		var session := customers.start_trade(ped)
+		session.world_pos = player.global_position
+		traded = true
+		menus.open_trade(session, ped)
+	elif target.is_in_group("dealer"):
+		shop_visited = true
+		menus.open_shop(target as Node3D)
+
+
+func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
+	customers.finish_trade(session, ped as Pedestrian, player.hands)
+
+
+func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
+	var ped := target as Pedestrian
+	ped.take_hit(dir, Balance.PUNCH_DAMAGE, player.global_position)
+	if patrol != null:
+		patrol.on_fight(player.global_position)
+
+
+# --- Sterben, Festnahme ---
+
+func _on_died() -> void:
+	if current_vehicle != null:
+		exit_vehicle()
+	player.blocking = false
+
+
+func _do_joint() -> void:
+	if not GameState.can_use_joint():
+		Sfx.play("deny")
+		hud.toast("Kein Joint mehr.", "warn")
+		return
+	GameState.revive_with_joint()
+	player.begin_stand_up(2.2)
+	player.hands.start_joint(1.9)
+	hud.show_down(false, false, 0, 0.0)
+
+
+func _on_gave_up(loss: float, _hours: float) -> void:
+	if busy_scene:
+		return
+	busy_scene = true
+	day_night.hold = true             # die neue Uhrzeit steht schon im Zustand, sie gilt erst unter der Schwarzblende
+	player.input_enabled = false
+	hud.show_down(false, false, 0, 0.0)
+	await hud.fade_to(1.0, 1.2, "Du wachst am Büdchen auf.\n6 Stunden später").finished
+	day_night.load_from_state()
+	player.global_position = respawn_point
+	player.rotation.y = respawn_yaw
+	player.velocity = Vector3.ZERO
+	player.down_t = 0.0
+	player.begin_stand_up(0.0)
+	hud.set_gray(0.0)
+	GameState.position = respawn_point
+	patrol.reset()
+	await get_tree().create_timer(3.2).timeout
+	hud.fade_to(0.0, 1.0, "")
+	player.input_enabled = true
+	busy_scene = false
+	if loss > 0.0:
+		hud.toast("−%s" % Glass.euro(loss).replace("−", ""), "loss")
+
+
+func _on_arrested(lost_grams: int, lost_money: float) -> void:
+	if busy_scene:
+		return
+	busy_scene = true
+	player.input_enabled = false
+	if current_vehicle != null:
+		exit_vehicle()
+	Sfx.play("alert", -4.0)
+	var text := "Festgenommen.\nWare beschlagnahmt: %d g\nSchwarzgeld eingezogen: %s" % [lost_grams, Glass.euro(lost_money)]
+	await hud.fade_to(1.0, 0.7, text).finished
+	player.global_position = respawn_point
+	player.rotation.y = respawn_yaw
+	player.velocity = Vector3.ZERO
+	GameState.position = respawn_point
+	patrol.reset()
+	await get_tree().create_timer(Balance.ARREST_FADE).timeout
+	hud.fade_to(0.0, 1.0, "")
+	player.input_enabled = true
+	busy_scene = false
+
+
+# --- Neues Spiel, Beenden ---
+
+func _on_new_game() -> void:
+	GameState.new_game()
+
+
+func _on_new_game_state() -> void:
+	if not game_ready:
+		return
+	day_night.load_from_state()
+	player.global_position = spawn_point
+	player.velocity = Vector3.ZERO
+	player.down_t = 0.0
+	hud.set_gray(0.0)
+	customers.reset()
+	customers.spawn_customer(true)
+	customers.spawn_customer(true)
+	patrol.reset()
+	shop_visited = false
+	traded = false
+	tip_step = -1
+	GameState.has_position = false
+	GameState.save()
+	hud.refresh()
+
+
+func _on_quit() -> void:
+	if current_vehicle == null:
+		GameState.position = player.global_position
+		GameState.yaw = player.rotation.y
+		GameState.has_position = true
+	GameState.save()
+	get_tree().quit()
 
 
 ## Entwicklungshilfe: `godot --path godot -- --shot=bild.png --pos=x,y,z --yaw=Grad --pitch=Grad --hour=19` macht ein Bild und beendet.
 func _dev_args() -> void:
-	var args := {}
-	for a in OS.get_cmdline_user_args():
-		var kv := String(a).trim_prefix("--").split("=", true, 1)
-		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("hour"):
 		day_night.hour = float(args["hour"])
 		day_night.target_hour = day_night.hour
@@ -150,6 +469,7 @@ func _dev_args() -> void:
 		var v := spawn_vehicle(String(args["car"]), Color(0.55, 0.06, 0.07), Transform3D(Basis(Vector3.UP, player.rotation.y + float(args.get("carturn", "0.4"))), pp))
 		if args.has("drive"):
 			enter_vehicle(v)
+	_dev_game_args()
 	if args.has("nohud"):
 		hud.visible = false
 	if args.has("shot"):
@@ -162,12 +482,88 @@ func _dev_args() -> void:
 		get_tree().quit()
 
 
+
+
+## Entwicklungshilfe für Bilder des Spiels (`--teleport=kiosk|customer|cop|spot<n>`, `--hands=...`, `--trade`, `--shop`, `--pause`, `--down`).
+func _dev_game_args() -> void:
+	if not game_ready:
+		return
+	match String(args.get("teleport", "")):
+		"kiosk":
+			player.global_position = respawn_point + Vector3(0, 0, 1.0)
+			player.rotation.y = respawn_yaw
+		"customer":
+			var c := customers.active[0]
+			var back := Vector3(sin(c.look_yaw), 0, cos(c.look_yaw))
+			player.global_position = c.global_position + Vector3(0, 0.1, 2.2)
+			player.rotation.y = 0.0
+			c.look_yaw = PI
+			c.model.rotation.y = PI
+			c.stand_yaw = PI
+		"cop":
+			var o := patrol.officers[0]
+			player.global_position = o.global_position + Vector3(0, 0.2, 5.0)
+			player.rotation.y = 0.0
+			o.look_yaw = PI
+			o.model.rotation.y = PI
+	if args.has("spot"):
+		var sp: Dictionary = customers.spots[int(args["spot"])]
+		player.global_position = (sp["pos"] as Vector3) + Vector3(0, 0.3, 2.4)
+		player.rotation.y = 0.0
+	if args.has("hands"):
+		var h := player.hands
+		match String(args["hands"]):
+			"guard":
+				h.guard_time = 9999.0
+			"block":
+				h.blocking = true
+				h.mode = Hands.Mode.BLOCK
+				player.blocking = true
+			"punch":
+				h.punch_len = 1e6
+				h.punch_t = 0.45
+				h.punch_side = 1
+			"punchl":
+				h.punch_len = 1e6
+				h.punch_t = 0.45
+				h.punch_side = 0
+			"handover":
+				h.start_handover(9999.0, true)
+			"joint":
+				h.start_joint(9999.0)
+	if args.has("down"):
+		GameState.hurt(999.0)
+	if args.has("hurt"):
+		GameState.hurt(float(args["hurt"]))
+		GameState.since_hit = 0.0
+	if args.has("attention"):
+		GameState.set_attention(float(args["attention"]))
+	if args.has("pause"):
+		menus.open_pause()
+	if args.has("shop"):
+		await get_tree().create_timer(0.3).timeout
+		menus.open_shop(hein)
+	if args.has("trade"):
+		await get_tree().create_timer(0.3).timeout
+		var c: Pedestrian = customers.active[0]
+		var session := customers.start_trade(c)
+		menus.open_trade(session, c)
+		if args.has("offer"):
+			menus._price_slider.value = float(args["offer"])
+			menus._on_offer()
+	if args.has("tip"):
+		hud.show_tip(TIPS[int(args["tip"])][1], int(args["tip"]) + 1, TIPS.size())
+	if args.has("toast"):
+		GameState.toast.emit("+45 €", "gain")
+
+
 func _on_night(amount: float) -> void:
+	if kiosk != null:
+		kiosk.set_night(amount)
 	for v in vehicles.get_children():
 		(v as Vehicle).set_night(amount)
 
 
-## Auto nehmen: ein geparktes Auto aus der Kulisse wird zum fahrbaren Auto, ein schon fahrbares wird einfach bestiegen.
 func _on_request_enter(collider: Node) -> void:
 	var v: Vehicle
 	if collider.has_meta("parked_car"):
@@ -209,3 +605,4 @@ func exit_vehicle() -> void:
 	player.global_position = pos + Vector3(0, 0.3, 0)
 	player.rotation.y = v.rotation.y
 	player.set_active(true)
+

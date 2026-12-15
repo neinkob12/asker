@@ -13,6 +13,15 @@ func setup(count: int, avoid: Vector3 = Vector3.ZERO) -> void:
 	add_child(region)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# Warten, bis das Navmesh wirklich in der Karte steht (die erste Synchronisierung kommt erst nach ein paar Bildern)
+	var waited := 0
+	var probe := Vector3(-4.0, 0.0, 31.5)
+	while waited < 300:
+		var nm := region.get_world_3d().navigation_map
+		if NavigationServer3D.map_get_iteration_id(nm) > 0 and NavigationServer3D.map_get_closest_point(nm, probe).distance_to(probe) < 6.0:
+			break
+		await get_tree().physics_frame
+		waited += 1
 	var map := region.get_world_3d().navigation_map
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4711

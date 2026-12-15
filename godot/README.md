@@ -18,13 +18,17 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | W A S D, Maus | Gehen, Umsehen (die Maus wird eingefangen) |
 | Shift | Rennen |
 | Leertaste | Springen (im Auto: Handbremse) |
-| Linke Maustaste | Schlagen; getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen |
-| E | Neben einem geparkten Auto: einsteigen. Im Auto: aussteigen |
+| Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen |
+| Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist) |
+| E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, geparktes Auto nehmen, einsteigen/aussteigen (nur das Nächste im Blick) |
+| Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
+| F9 | Neues Spiel (mit Nachfrage) |
+| J | Am Boden: Joint rauchen (35 % Gesundheit) |
+| Enter | Am Boden: aufgeben (nach 20 s von selbst) |
 | W / S, A / D im Auto | Gas / Bremse und Rückwärts, Lenken |
 | N | Tageszeit weiter: Abend, Nacht, Tag |
 | T | Uhr laufen lassen |
 | H | Tastenhilfe ein/aus, F3 Bilder pro Sekunde, R zurück zum Start |
-| Esc | Maus freigeben |
 
 ## Was der Prototyp zeigt
 
@@ -35,7 +39,31 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 - Ragdoll mit `PhysicalBoneSimulator3D`, ohne Blut und ohne Waffen.
 - Stimmung: Abenddämmerung zum Start, Sonne mit Schatten, Dunst, leichtes SSAO und Glow; nachts leuchten Laternen (echte Lichter) und Fenster. Formen flächig und kantig (Low Poly), Farben gedämpft.
 
-Nicht dabei: Verkehr mit Regeln, fahrende Bahn, Läden zum Betreten, Handy, Geld, Sterben, Ton.
+Nicht dabei: Verkehr mit Regeln, fahrende Bahn, Läden zum Betreten, Handy.
+
+## Das Spiel (spielbarer Kern)
+
+Start am Chlodwigplatz am Abend mit 1.250 € Schwarzgeld, 320 € sauber, 20 g Gras und 2 Joints.
+
+- **Einkaufen:** Hein am Büdchen (E) verkauft Gras in Packs zu 28 g für Schwarzgeld, unter dem Straßenpreis.
+- **Verkaufen:** 3 bis 6 Kunden warten an festen Orten (`scripts/spots_data.gd`), mit Handy oder Umsehen. E öffnet das Handelsfenster: Kunde nennt Menge und Preis, du wählst Preis (Regler oder Billig/Fair/Teuer). Zu teuer: Ablehnung oder Gegenangebot, je nach Geduld des Kunden. Abends und nachts kommen mehr Kunden. Stammkunden merken sich Fairness (kommen öfter, zahlen mehr). Ohne Ware heißt es „Hast du nichts?“.
+- **Polizei:** Zwei Streifen (dunkelblau, ohne Waffen) laufen eine Runde. Ein Verkauf oder Kampf in ihrem Sichtkegel hebt die Aufmerksamkeit (Balken unten rechts); ab 70 rufen sie und jagen dich. Gefasst: Ware am Körper weg, 25 % vom Schwarzgeld weg, Aufwachen am Büdchen. Abseits der Sicht sinkt die Aufmerksamkeit.
+- **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Kein Blut, keine Waffen.
+- **Speichern:** `user://savegame.json` (Autosave alle paar Minuten und beim Beenden). Der Zufall läuft mit gespeichertem Seed.
+- **Tipps:** Drei kurze Hinweise in der ersten Minute, im Pausemenü abschaltbar.
+- **Töne:** Schritte, Schlag, Kasse usw. werden im Code erzeugt (`scripts/sfx.gd`), nichts wird geladen.
+
+Alle Stellschrauben stehen in `scripts/balance.gd` (Preise, Kundenzahl, Polizei, Kampf, Sterben, Spielzeit: eine Spielstunde = 80 s).
+
+### Prüfen
+
+```
+godot --headless --path godot --script tools/check_game.gd     # Ablauf: Kauf, Verkauf, Polizei, Kampf, Sterben, Speichern, Menüs
+xvfb-run godot --path godot --script tools/shot_hands.gd -- <ordner>   # Bilder der Hände
+```
+
+Skripte mit `--script` nutzen `_initialize()` statt `_init()` (die Autoloads `GameState`, `Sfx`, `Controls` existieren erst dann). Neue `class_name`-Skripte brauchen einmal `godot --headless --path godot --import`.
+Entwickler-Optionen für Bilder: `--teleport=kiosk|customer|cop`, `--hands=guard|punch|…`, `--down`, `--pause`, `--shop`, `--trade`, `--nocustomers`, `--nopatrol`, `--new`.
 
 ## Modelle neu erzeugen
 
