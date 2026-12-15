@@ -49,6 +49,14 @@ FLOOR = 3.1          # Höhe jedes weiteren Geschosses
 BED_HALF = 1.45      # halbe Breite des Gleiskörpers (Lichtraum der Bahn, wie trackbed.ts)
 EDGING = 0.07        # Einfassung von Rasen: Stein steht so viel über dem Gehweg
 GUTTER = 0.42        # Breite der Rinne an jedem Bordstein
+# Höhen der Bodenauflagen über der Fahrbahn: jede Lage mindestens 1,5 cm über der darunter, sonst flimmert es (Z-Fighting,
+# tools/check_flicker.py). Auch die Fahrzeuge sehen davon nichts: Die Kollision bleibt die der Fahrbahn.
+GUTTER_H = 0.015     # Rinne
+TRACK_H = 0.015      # Gleiskörper
+MARK_H = 0.03        # Markierungen und Zebrastreifen
+GROOVE_H = 0.03      # Rille der Schiene
+RAIL_H = 0.045       # Schienenkopf
+INLAY_H = 0.025      # Granit-Einlage über dem Gehweg
 
 
 def world(x, y, h):
@@ -198,7 +206,7 @@ def build_ground(data, plaza, bounds):
             flat_top(bucket(i, j, asphalt), Polygon(corners), 0.0, 1.0)
             flat_top(bucket(i, j, sidewalk), paving.intersection(cell), CURB)
             flat_top(bucket(i, j, lawn), lawn_area.intersection(cell), CURB + 0.02)
-            flat_top(bucket(i, j, trackbed), track.intersection(cell), 0.012)
+            flat_top(bucket(i, j, trackbed), track.intersection(cell), TRACK_H)
 
     # Bordsteine: senkrechte Wände entlang der Ränder von Gehweg + Wiese.
     def wall_ring(area, h0, h1, inward=False):
@@ -252,7 +260,7 @@ def build_ground(data, plaza, bounds):
     for i in range(4):
         for j in range(4):
             x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, gutter_m), gutter_zone.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), 0.006)
+            flat_top(bucket(i, j, gutter_m), gutter_zone.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), GUTTER_H)
 
     # Gleise: zwei Rillenschienen je Linie (Normalspur 1,435 m), bündig im Pflaster: dunkle Rille, schmaler Stahlkopf.
     for line in rails:
@@ -267,8 +275,8 @@ def build_ground(data, plaza, bounds):
                     (ax, ay), (bx, by) = pts[k], pts[k + 1]
                     if max(abs(ax), abs(ay), abs(bx), abs(by)) > HALF + 0.5:
                         continue
-                    add_rail_strip(bucket, tile_of, groove_m, ax, ay, bx, by, 0.065, 0.016)
-                    add_rail_strip(bucket, tile_of, rail, ax, ay, bx, by, 0.034, 0.02)
+                    add_rail_strip(bucket, tile_of, groove_m, ax, ay, bx, by, 0.065, GROOVE_H)
+                    add_rail_strip(bucket, tile_of, rail, ax, ay, bx, by, 0.034, RAIL_H)
 
     # Mittellinien: gestrichelt auf Straßen mit zwei Richtungen.
     road_lines = [(r, LineString(list(zip(r["line"][0::2], r["line"][1::2])))) for r in data["roads"]]
@@ -292,8 +300,8 @@ def build_ground(data, plaza, bounds):
                 continue
             ux, uy, w = dx / ln, dy / ln, 0.06
             nx, ny = -uy * w, ux * w
-            quad = [world(a.x + nx, a.y + ny, 0.012), world(b.x + nx, b.y + ny, 0.012),
-                    world(b.x - nx, b.y - ny, 0.012), world(a.x - nx, a.y - ny, 0.012)]
+            quad = [world(a.x + nx, a.y + ny, MARK_H), world(b.x + nx, b.y + ny, MARK_H),
+                    world(b.x - nx, b.y - ny, MARK_H), world(a.x - nx, a.y - ny, MARK_H)]
             i, j = tile_of(mid.x, mid.y)
             bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
@@ -321,7 +329,7 @@ def build_ground(data, plaza, bounds):
                 for i in range(4):
                     for j in range(4):
                         x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-                        flat_top(bucket(i, j, marking), strip.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), 0.012)
+                        flat_top(bucket(i, j, marking), strip.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), MARK_H)
 
     # Zebrastreifen: wo ein Fußweg eine Nebenstraße quert (ohne Ampel), vier Balken quer über die Fahrbahn.
     # Die Furt an Hauptstraßen mit Ampel bleibt weg. Der Fußweg sagt, wo; die Richtung ergibt sich aus der Fahrbahn.
@@ -351,7 +359,7 @@ def build_ground(data, plaza, bounds):
                            (cx + ux * 0.25 - vx * half, cy + uy * 0.25 - vy * half),
                            (cx + ux * 0.25 + vx * half, cy + uy * 0.25 + vy * half),
                            (cx - ux * 0.25 + vx * half, cy - uy * 0.25 + vy * half)]
-                quad = [world(x, y, 0.013) for x, y in corners]
+                quad = [world(x, y, MARK_H) for x, y in corners]
                 i, j = tile_of(cx, cy)
                 bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
             zebra_count += 1
@@ -378,7 +386,7 @@ def build_ground(data, plaza, bounds):
             w = 1.2
             top_l, top_r = (bx_ + tx * w, by_ + ty * w), (bx_ - tx * w, by_ - ty * w)
             bot_l, bot_r = (top_l[0] + ox * 0.8, top_l[1] + oy * 0.8), (top_r[0] + ox * 0.8, top_r[1] + oy * 0.8)
-            pts = [world(*top_l, CURB), world(*top_r, CURB), world(*bot_r, 0.004), world(*bot_l, 0.004)]
+            pts = [world(*top_l, CURB), world(*top_r, CURB), world(*bot_r, GUTTER_H), world(*bot_l, GUTTER_H)]
             n3 = np.cross(np.array(pts[1]) - np.array(pts[0]), np.array(pts[3]) - np.array(pts[0]))
             if n3[1] < 0:
                 n3 = -n3
@@ -410,13 +418,13 @@ def build_ground(data, plaza, bounds):
     for i in range(4):
         for j in range(4):
             x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, plaza_mat), inlay.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), CURB + 0.012)
+            flat_top(bucket(i, j, plaza_mat), inlay.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), CURB + INLAY_H)
 
     nodes = []
     for (i, j), mats in sorted(tiles.items()):
         prims = [b.primitive() for b in mats.values()]
         nodes.append(Node(f"t_{i}_{j}", [p for p in prims if p]))
-    size = Writer().write(OUT_ASSETS / "ground.glb", nodes)
+    size = Writer().write(OUT_ASSETS / "ground.glb", nodes, separate="all")
     print(f"  ground.glb {size / 1024:.0f} KB")
     return walk, track
 
@@ -693,7 +701,7 @@ def build_buildings(data, skip_names):
     fg.write_kit(Writer, OUT_ASSETS / "facade_kit.glb")
     BUILD_EXTRAS["shops"] = shops
     print(f"  Fassadenteile: {len(arr)} Instanzen, {len(shops)} Schilder")
-    size = Writer().write(OUT_ASSETS / "buildings.glb", nodes)
+    size = Writer().write(OUT_ASSETS / "buildings.glb", nodes, separate="all")
     print(f"  buildings.glb {size / 1024:.0f} KB, {len(footprints)} Häuser, {stats}")
     return footprints
 
@@ -964,7 +972,7 @@ def main():
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
     stop_nodes, stops = build_stops(data["roads"], walk, bounds)
-    size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes)
+    size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes, separate="all")
     print(f"  stops.glb {size / 1024:.0f} KB, Bahnsteige {len(stops['platforms'])}, Masten {len(stops['masts'])}")
     print("Haeuser")
     footprints = build_buildings(data, {"Severinstorburg"})

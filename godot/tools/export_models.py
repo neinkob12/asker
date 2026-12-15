@@ -211,7 +211,7 @@ def export_furniture():
     vehicles = json.load(open(DATA / "vehicles.json"))
     for name in ("bike", "escooter"):
         roots.append(vehicle_prop_node("veh_" + name, vehicles["models"][name], vehicles["kinds"]))
-    size = Writer().write(OUT / "props" / "furniture.glb", roots)
+    size = Writer().write(OUT / "props" / "furniture.glb", roots, separate=True)
     print(f"  furniture.glb: {size / 1024:.0f} KB, {len(roots)} Modelle")
 
 
@@ -274,7 +274,7 @@ def facade_part_node(name, raw, colors, normals):
 def export_facade_parts():
     data = json.load(open(DATA / "facade-parts.json"))
     roots = [facade_part_node(n, data["parts"][n], data["colors"], data["normals"]) for n in FACADE_PARTS]
-    size = Writer().write(OUT / "props" / "facade_parts.glb", roots)
+    size = Writer().write(OUT / "props" / "facade_parts.glb", roots, separate=True)
     print(f"  facade_parts.glb: {size / 1024:.0f} KB, {len(roots)} Bauteile")
 
 
