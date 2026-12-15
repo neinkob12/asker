@@ -15,6 +15,7 @@ var menus: Menus
 var customers: CustomerManager
 var patrol: Patrol
 var kiosk: Kiosk
+var safety: SafetyNet
 var hein: Pedestrian
 var respawn_point := Vector3.ZERO
 var respawn_yaw := 0.0
@@ -44,6 +45,8 @@ func _ready() -> void:
 	add_child(world)
 	world.build()
 	print("Welt gebaut: ", world.stats)
+	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
+	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
@@ -71,6 +74,12 @@ func _ready() -> void:
 	menus.name = "Menus"
 	menus.player = player
 	add_child(menus)
+	safety = SafetyNet.new()
+	safety.name = "Sicherheitsnetz"
+	safety.player = player
+	safety.hud = hud
+	safety.fallback = spawn_point
+	add_child(safety)
 	menus.trade_finished.connect(_on_trade_finished)
 	menus.new_game_requested.connect(_on_new_game)
 	menus.quit_requested.connect(_on_quit)

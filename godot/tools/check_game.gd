@@ -455,3 +455,9 @@ func _run() -> void:
 	await wait(0.5)
 	ok(is_equal_approx(GS.dirty, 1250.0) and GS.grams_of("Gras") == 20 and GS.joints == 2, "Neues Spiel setzt alles zurück")
 	ok(main.customers.active.size() >= 1, "Neues Spiel: Kunden stehen wieder bereit")
+
+	# 10. Rand und Festhängen, Arme, Fahrrad und E-Roller (tools/check_extra.gd)
+	var extra = load("res://tools/check_extra.gd")
+	ok(extra != null and extra.can_instantiate(), "Zusatzprüfungen lassen sich laden")
+	if extra != null and extra.can_instantiate():
+		await extra.new().run(self)

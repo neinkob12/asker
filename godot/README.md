@@ -111,6 +111,26 @@ Neu erzeugen: `python3 tools/export_models.py`, dann `python3 tools/build_world.
 - **Licht** (`scripts/day_night.gd`): Start in der Dämmerung (orange Rest am Horizont, kühles Blau oben), Nacht dunkel aber lesbar, Tag unverändert; `N` wechselt Tag, Abend, Nacht. Laternen: Lichtkegel auf dem Boden und Heiligenschein (`shaders/lampglow.gdshader`) ohne Lichtquelle, echte Omni-Lichter nur bis 32 m.
 - **Leistung:** `F3` zeigt FPS, Draw Calls, Dreiecke (Ziel unter 2000 und 3 Mio.); `godot --path godot --script tools/measure.gd` misst vier Standpunkte; Bilder mit `tools/shoot.gd` (`--shots="name:x,y,z,gierGrad,neigung"`).
 
+## Weltrand und Festhängen
+
+Zwei Ursachen, beide behoben:
+
+- **Mitten in der Welt:** Farbstriche der Straße (Markierungen, Rinnstein, Schienen, 6 bis 22 mm über dem Asphalt) und haarfeine
+  Splitter-Dreiecke lagen in der Bodenkollision. Ihre Kanten blockieren `move_and_slide` ganz: Der Spieler steht still, die
+  Kontakte zeigen nur den Boden, ein Anheben um 5 cm löst es. `WorldBounds.clean_ground` (`scripts/world_bounds.gd`) ersetzt die
+  Kollision jeder Bodenkachel durch eine ohne diese Dreiecke (10235 entfernt); sichtbar ändert sich nichts.
+- **Am Rand:** Der Boden endet bei ±220 m, die alten unsichtbaren Wände begannen erst bei 221 m. Durch den Meter dazwischen fiel man
+  bis zum Absturz bei y < -15. `WorldBounds.build_edge` setzt vier sich überlappende Wände bei ±217 m (12 m hoch) mit einem
+  sichtbaren Bauzaun (`shaders/fence.gdshader`: Pfosten, Gitter, Betonfuß, rot-weißer Balken).
+- **Sicherheitsnetz** (`scripts/safety_net.gd`): merkt sich sichere Punkte (auf dem Boden, in mindestens 6 von 8 Richtungen frei).
+  Hängt der Spieler trotz Eingabe länger als 1,5 s fest (nicht beim bloßen Laufen gegen eine Wand) oder fällt unter den Boden,
+  blendet es kurz ab und setzt ihn zum letzten sicheren Punkt (mindestens 3 m entfernt). R bleibt.
+- **Prüfung** `tools/check_bounds.gd` (headless): echter Weltbau und echter Spieler, Startpunkte per Flutfüllung auf dem
+  1-m-Raster ab dem Start (nur zu Fuß erreichbare Stellen), 7 s Sprinten in 8 Richtungen (jede zweite springend), danach muss er
+  sich in mindestens einer Richtung 2 m bewegen können. Aufruf: `godot --headless --path . --script tools/check_bounds.gd -- --n=250 --seed=7`
+  (`--raw` ohne Bereinigung, `--noedge`, `--verbose`, `--at=x,z,Grad` für einen einzelnen Lauf mit Kontakten). Ergebnis Seed 7,
+  2000 Läufe: roh 45 Fallen, nur bereinigt 20 (alle am Rand), mit Zaun **0**.
+
 ## Aktualisieren unter Windows
 
 Godot schreibt `project.godot` und `*.import` beim Öffnen um, danach bricht `git pull` ab. Godot schließen, dann `aktualisieren.bat` (bzw. `aktualisieren.sh`) im Ordner `godot/` ausführen; sie setzen die Änderungen in `godot/` zurück und holen den neuen Stand. `.gitattributes` erzwingt LF, damit Windows die Zeilenenden nicht verändert.
