@@ -33,6 +33,7 @@ from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
+from burg import FILL_HEIGHT, burg_geometry  # noqa: E402
 from zones import DoorZones, enforce  # noqa: E402
 from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
@@ -474,6 +475,8 @@ def insert_crossings(ring_pts, tfun):
 
 
 BUILD_EXTRAS = {"doors": []}
+GATE = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
+        "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4, "rot_deg": -21.7}}
 
 
 def build_buildings(data, skip_names):
@@ -978,9 +981,12 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),
                           "yaw_look_at": [round(at(0, 0)[0], 2), round(at(0, 0)[1], 2)]}
-    placement["gate"] = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
-                         "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4,
-                                  "rot_deg": -21.7}}
+    placement["gate"] = dict(GATE)
+    placement["gate"]["fill"] = [[round(v, 2) for xy in list(g.exterior.coords)[:-1] for v in xy] for g in BUILD_EXTRAS["burg"]["fill"]]
+    placement["gate"]["fill_height"] = FILL_HEIGHT
+    placement["gate"]["arch"] = [round(v, 2) for xy in list(BUILD_EXTRAS["burg"]["arch"].exterior.coords)[:-1] for v in xy]
+    placement["gate"]["block"] = [[round(v, 2) for xy in list(g.exterior.coords)[:-1] for v in xy]
+                                  for g in (BUILD_EXTRAS["burg"]["block"].geoms if hasattr(BUILD_EXTRAS["burg"]["block"], "geoms") else [BUILD_EXTRAS["burg"]["block"]])]
     placement["bounds"] = HALF
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
                           "taken": stops["taken"], "solids": stops["solids"]}
@@ -1008,7 +1014,12 @@ def main():
     print("Begehbare Flaeche")
     blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"]]
                           + [Point(x, y).buffer(r + 0.1) for x, y, r in stops["taken"]])
-    walkable = build_walkable(walk, unary_union(building_polys), blocked)
+    # Severinstorburg: Grundriss der Daten plus Torbau sind nicht begehbar, nur die Durchfahrt (burg.py).
+    burg_poly = [to_poly(b) for b in data["buildings"] if b.get("name") == "Severinstorburg"][0]
+    burg = burg_geometry(GATE, burg_poly)
+    BUILD_EXTRAS["burg"] = burg
+    solid_burg = burg["block"].difference(burg["arch"])
+    walkable = build_walkable(walk, unary_union(building_polys + [solid_burg]), blocked)
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11), stops)
     placement["footprints"] = footprints

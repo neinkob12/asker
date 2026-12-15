@@ -9,7 +9,7 @@ const KIOSK := {"name": "Büdchen", "x": -16.0, "z": 4.0, "yaw_deg": 180.0}
 
 const SPOTS := [
 	{"id": "brunnen", "name": "Am Brunnen", "x": -5.5, "z": 24.5},
-	{"id": "tor", "name": "Beim Tor", "x": -8.0, "z": -4.0},
+	{"id": "tor", "name": "Beim Tor", "x": -3.5, "z": -3.0},
 	{"id": "ecke", "name": "Nordostecke", "x": 21.0, "z": 8.0},
 	{"id": "haltestelle", "name": "Haltestelle", "x": 40.0, "z": 60.0},
 	{"id": "west", "name": "Seitenstraße West", "x": -27.0, "z": 52.0},

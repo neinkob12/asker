@@ -24,6 +24,7 @@ func build() -> void:
 	placement = JSON.parse_string(f.get_as_text())
 	_add_ground()
 	_add_buildings()
+	_add_building_solids()
 	_add_outskirts()
 	_add_gate_and_plaza()
 	_add_props()
@@ -66,6 +67,11 @@ func _add_buildings() -> void:
 	b.name = "Buildings"
 
 
+## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht.
+func _add_building_solids() -> void:
+	add_child(Solids.prisms(placement["footprints"], 0.0, 9.0, "BuildingSolids"))
+
+
 func _add_outskirts() -> void:
 	# Dunkle Fläche weit außen, damit hinter dem Rand kein Nichts liegt.
 	var plane := MeshInstance3D.new()
@@ -100,6 +106,9 @@ func _add_gate_and_plaza() -> void:
 	gate.build(gp["width"], gp["depth"], gp["wing"])
 	gate.position = at(gp["x"], gp["y"], CURB)
 	gate.rotation.y = deg_to_rad(gp["angle_deg"])
+	# Rest des Burg-Grundrisses als massiver Mauerblock (tools/burg.py), sonst liefe man in die Burg hinein.
+	add_child(Severinstor.build_fill(gp.get("fill", []), CURB, gp.get("fill_height", 7.0)))
+	add_child(Solids.prisms(gp.get("fill", []), CURB, gp.get("fill_height", 7.0), "BurgSolids"))
 	# Brunnen
 	var fw: Array = placement["plaza"]["fountain_world"]
 	var r: float = placement["plaza"]["fountain"]["radius"]
