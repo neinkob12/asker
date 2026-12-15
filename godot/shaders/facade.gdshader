@@ -17,8 +17,11 @@ void vertex() {
 void fragment() {
 	vec3 wall = COLOR.rgb;
 	float eave = COLOR.a * 32.0;
-	float seed = UV2.x;
-	float wlen = UV2.y;
+	// Zufallszahl und Wandlänge sind je Wand konstant, kommen aber durch die Interpolation mit Rundungsfehlern an (1e-6).
+	// hash21 ist darauf empfindlich (ein Fenster würfelt dann je Pixel neu: Punktmuster in der Scheibe). Darum auf das
+	// Raster runden, mit dem tools/build_world.py sie schreibt (Seed: Mitte von 1/1024, Länge: ganze Millimeter).
+	float seed = (floor(UV2.x * 1024.0) + 0.5) / 1024.0;
+	float wlen = floor(UV2.y * 1000.0 + 0.5) / 1000.0;
 	float u = UV.x;
 	float v = UV.y;
 	vec2 aa = vec2(fwidth(u), fwidth(v)) * 0.8 + 0.003;
@@ -32,6 +35,11 @@ void fragment() {
 	vec3 emit = vec3(0.0);
 	float spec = 0.25;
 
+	// Giebeldreieck über der Traufe (Spitzgiebel an Schrägdächern): dunkler Verschlag mit Brettern statt Putz in der Wandfarbe,
+	// sonst leuchtet die tiefe Abendsonne die glatte Fläche orange an.
+	float above = smoothstep(eave + 0.05, eave + 0.4, v);
+	float boards = 0.82 + 0.18 * smoothstep(0.2, 0.5, abs(fract(v / 0.22) - 0.5) * 2.0 + fwidth(v) * 4.0);
+	albedo = mix(albedo, albedo * vec3(0.5, 0.46, 0.44) * boards * (0.9 + 0.2 * vnoise(vec2(u * 0.8, v * 3.0))), above);
 	float wallish = step(abs(v_nrm.y), 0.55);
 	if (wallish > 0.5) {
 		float gh = 3.9;
@@ -125,8 +133,8 @@ void fragment() {
 				vec3 frame_col = vec3(0.62, 0.6, 0.56);
 				vec3 win = mix(glass, frame_col, clamp(frame + mull, 0.0, 1.0));
 				albedo = mix(albedo, win, outer);
-				rough = mix(rough, mix(0.08, 0.5, clamp(frame + mull, 0.0, 1.0)), outer);
-				spec = mix(spec, 0.8, outer * (1.0 - clamp(frame + mull, 0.0, 1.0)));
+				rough = mix(rough, mix(0.3, 0.6, clamp(frame + mull, 0.0, 1.0)), outer);
+				spec = mix(spec, 0.45, outer * (1.0 - clamp(frame + mull, 0.0, 1.0)));
 
 				// Nachts leuchten einige Fenster warm.
 				float lit_h = hash21(vec2(bi, row) + seed * 57.0);

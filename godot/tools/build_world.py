@@ -448,7 +448,8 @@ WALL_COLORS = [  # sRGB: gebrochenes Weiß, Ocker, Sand, helles Rosa, Ziegelrot,
     (232, 222, 200), (222, 196, 140), (214, 200, 168), (222, 188, 170), (176, 104, 82), (176, 186, 168),
     (200, 198, 192), (236, 214, 176), (160, 120, 96), (210, 170, 120),
 ]
-ROOF_COLORS = [(74, 66, 66), (108, 70, 56), (88, 90, 96), (120, 82, 64), (64, 68, 74)]
+# Gedeckte Ziegel und Schiefer: dunkel genug, dass die tiefe Abendsonne sie nicht orange aufleuchten lässt.
+ROOF_COLORS = [(70, 62, 62), (84, 52, 44), (66, 68, 74), (92, 60, 50), (54, 58, 64), (76, 56, 52)]
 
 
 def srgb(c):
@@ -533,7 +534,7 @@ def build_buildings(data, skip_names):
 
             wall_rgb = srgb(WALL_COLORS[rng.randrange(len(WALL_COLORS))]) * rng.uniform(0.9, 1.05)
             roof_rgb = srgb(ROOF_COLORS[rng.randrange(len(ROOF_COLORS))])
-            seed = rng.random()
+            seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0   # Mitte eines Stücks von 1/1024: stabil gegen Rundung im Shader
             kiosk = area < 30 and not item.get("floors") and not item.get("height")
             if kiosk:
                 wall_rgb = srgb((92, 112, 98))
@@ -618,11 +619,11 @@ def build_buildings(data, skip_names):
                     col = np.array([*wall_rgb, min(eave / 32.0, 1.0)], np.float32)
                     wall_b.add(verts, tri, n3, col=col,
                                uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                               uv2=[(seed, ln)] * 4)
+                               uv2=[(seed, round(ln, 3))] * 4)
                     # Echte Geometrie nur an freien Außenwänden
                     if ri == 0 and ln >= 1.8 and exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny):
                         out_g = (nx, -ny)
-                        found, is_shop = fg.wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk)
+                        found, is_shop = fg.wall_instances(p, q, round(ln, 3), out_g, seed, eave, house_variant, kiosk)
                         instances.extend(found)
                         if is_shop and ln > 6.5 and len(shops) < 4000:
                             nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
