@@ -79,6 +79,7 @@ func set_active(on: bool) -> void:
 	visible = on
 	camera.current = on
 	collision_layer = 2 if on else 0
+	collision_mask = (1 | 4 | 8 | PhysProps.LAYER) if on else 0      # im Auto darf der unsichtbare Spieler nichts anstoßen
 	velocity = Vector3.ZERO
 	set_physics_process(on)
 	if on:

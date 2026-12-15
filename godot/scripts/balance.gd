@@ -124,5 +124,25 @@ const PUNCH_PROP_SPEED := 5.5        # Geschwindigkeit, die ein Schlag einem lei
 const PROP_SOUND_MIN_IMPACT := 1.6   # Geschwindigkeitsänderung (m/s), ab der ein Gegenstand klingt
 const PROP_SOUND_RADIUS := 25.0
 
+# --- Physik: Auto-Schaden ---
+const CAR_DAMAGE_MIN_SPEED := 2.5     # m/s Aufprallgeschwindigkeit, darunter passiert nichts
+const CAR_DAMAGE_PER_MS := 4.2        # Schaden (0 bis 100) je m/s über der Schwelle: 50 km/h gegen die Wand ≈ 50, 100 km/h ≈ 100
+const CAR_DAMAGE_COOLDOWN := 0.3      # Sekunden zwischen zwei Schadensfällen
+const CAR_PROP_MASS_RATIO := 0.2      # ein Körper zählt voll als Hindernis, wenn er mindestens so viel vom Autogewicht hat
+const CAR_POWER_MIN := 0.45           # Motorleistung bei 100 Schaden (Anteil)
+const CAR_PULL_STEER := 0.06          # Lenkeinschlag (rad), mit dem das Auto bei Schaden und vollem Tempo zur Seite zieht
+const CAR_HOOD_FROM := 25.0           # Schaden vorn ab dem sich die Haube aufbiegt (voll bei 100)
+const CAR_LIGHT_FLICKER_FROM := 40.0  # Schaden vorn: ein Scheinwerfer flackert
+const CAR_LIGHT_LEFT_OUT := 70.0      # linker Scheinwerfer fällt aus
+const CAR_LIGHT_RIGHT_OUT := 90.0     # rechter Scheinwerfer fällt aus
+const CAR_SMOKE_FROM := 60.0          # ab diesem Gesamtschaden qualmt die Haube
+const CAR_SMOKE_HEAVY := 85.0         # dichter, dunkler Rauch
+const CAR_DENT_MAX := 0.5             # größte Verschiebung eines Karosseriepunktes durch Beulen (m)
+const CAR_BODY_PITCH := 0.004         # Nicken des Aufbaus je m/s² Längsbeschleunigung (rad): 1 g Bremsen ≈ 2 Grad, zusätzlich zur Federung
+const CAR_BODY_ROLL := 0.0035         # Wanken je m/s² Querbeschleunigung (rad)
+const CAR_BODY_HEAVE := 0.004         # Einfedern (m) je m/s² senkrechter Beschleunigung (Bordstein, Landung)
+const CAR_BODY_MAX_TILT := 0.06       # größter Neigungswinkel des Aufbaus (rad)
+const CAR_SHAKE_PER_DAMAGE := 0.012   # Kamerawackeln je Schadenspunkt
+
 # --- Ton ---
 const MASTER_VOLUME_DB := -6.0

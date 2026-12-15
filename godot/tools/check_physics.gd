@@ -49,7 +49,7 @@ func _make_floor() -> void:
 	fb.collision_layer = 1
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(400, 2, 400)
+	b.size = Vector3(700, 2, 700)
 	cs.shape = b
 	fb.add_child(cs)
 	fb.position = Vector3(0, -1, FLOOR_Z)
@@ -62,7 +62,7 @@ func _make_floor() -> void:
 	wb.size = Vector3(40, 6, 2)
 	wcs.shape = wb
 	wall.add_child(wcs)
-	wall.position = Vector3(100, 3, FLOOR_Z - 120)
+	wall.position = Vector3(100, 3, FLOOR_Z - 250)
 	root.add_child(wall)
 
 
@@ -239,6 +239,82 @@ func _run() -> void:
 	await _check_damage(v)
 
 
-## Schaden beim Aufprall (siehe Vehicle): gegen die Wand fahren.
-func _check_damage(_v) -> void:
-	pass
+## Fährt ein neues Auto mit `speed` m/s gegen die Wand (bei x = 100) und lässt es rollen. `x_off` verschiebt es zur Seite.
+func drive_at_wall(model: String, x_off: float, speed: float, z_start := 22.0):
+	var v = main.spawn_vehicle(model, Color(0.1, 0.25, 0.5), Transform3D(Basis.IDENTITY, Vector3(100.0 + x_off, 0.0, FLOOR_Z - z_start)))
+	main.enter_vehicle(v)
+	v.test_input = Vector2(0, 0)
+	await wait(1.5)
+	# Tempo halten (Gas an oder aus), bis es kracht
+	for i in 60 * 40:
+		v.test_input = Vector2(1.0 if v.forward_speed() < speed else 0.0, 0)
+		await physics_frame
+		if v.last_impact > 0.0 and (v.damage > 0.0 or v.forward_speed() < 0.5):
+			break
+	v.test_input = Vector2(0, 0)
+	await wait(0.5)
+	return v
+
+
+func pitch_of(v) -> float:
+	return rad_to_deg(asin(clampf(-v.global_transform.basis.z.y, -1.0, 1.0)))
+
+
+## Schaden beim Aufprall (siehe Vehicle): gegen die Wand fahren, Federung beim Bremsen.
+func _check_damage(prop_car) -> void:
+	print("Auto: Schaden")
+	ok(prop_car.damage < 1.0, "Tonnen und Kisten beschädigen das Auto nicht (Schaden %.1f)" % prop_car.damage)
+	prop_car.queue_free()
+	# Federung: Nicken beim harten Bremsen aus 16 m/s auf freier Fläche
+	var sv = main.spawn_vehicle("kombi", Color(0.4, 0.4, 0.4), Transform3D(Basis.IDENTITY, Vector3(-120, 0.0, FLOOR_Z + 150)))
+	main.enter_vehicle(sv)
+	sv.test_input = Vector2(0, 0)
+	await wait(1.5)
+	var rest_pitch = pitch_of(sv)
+	sv.test_input = Vector2(1, 0)
+	while sv.forward_speed() < 16.0:
+		await physics_frame
+	sv.test_input = Vector2(-1, 0)
+	var max_dive = 0.0
+	var max_vis = 0.0
+	for i in 90:
+		await physics_frame
+		max_dive = maxf(max_dive, absf(pitch_of(sv) - rest_pitch))
+		max_vis = maxf(max_vis, absf(sv.body_pitch_deg()))
+	print("    Nicken beim Bremsen: Physik %.2f Grad (Ruhelage %.2f), Aufbau im Bild %.2f Grad" % [max_dive, rest_pitch, max_vis])
+	ok(max_dive > 0.3, "Federung: Die Räder federn beim Bremsen echt ein (Chassis nickt %.2f Grad)" % max_dive)
+	ok(max_vis > 1.2 and max_vis + max_dive < 5.0, "Federung: Der Aufbau taucht beim Bremsen sichtbar ein, ohne zu übertreiben (%.2f Grad im Bild)" % max_vis)
+	# Bordstein: nach dem Anfahren ruht der Aufbau wieder
+	sv.test_input = Vector2(0, 0)
+	await wait(3.0)
+	ok(absf(sv.body_pitch_deg()) < 0.3, "Nach dem Halt schwingt der Aufbau aus (%.2f Grad)" % sv.body_pitch_deg())
+	main.exit_vehicle()
+	sv.queue_free()
+	# langsamer Stoß: kein Schaden
+	var slow = await drive_at_wall("kombi", 0.0, 2.0, 12.0)
+	ok(slow.damage == 0.0, "Langsam (2 m/s) gegen die Wand: kein Schaden (Aufprall %.1f m/s)" % slow.last_impact)
+	main.exit_vehicle()
+	slow.queue_free()
+	# 50 km/h
+	var car = await drive_at_wall("kombi", 0.0, 13.9)
+	var d1 = car.damage
+	print("    Aufprall %.1f m/s, Schaden %.1f, Leistung %.2f" % [car.last_impact, d1, car.power_factor()])
+	ok(d1 > 0.0, "Auto gegen Wand ergibt Schaden > 0 (%.1f)" % d1)
+	ok(d1 > 20.0 and d1 < 90.0, "50 km/h ergeben einen mittleren Schaden (%.1f)" % d1)
+	ok(car.power_factor() < 0.95, "Weniger Motorleistung (Faktor %.2f)" % car.power_factor())
+	ok(car.damage_front > car.damage_rear, "Der Schaden sitzt vorn (vorn %.1f, hinten %.1f)" % [car.damage_front, car.damage_rear])
+	var shown = car.car_damage.max_shown_displacement()
+	ok(shown > 0.1 and car.car_damage.max_displacement() > 0.05, "Die Karosserie ist sichtbar verformt (größte Verschiebung %.2f m, davon Beulen %.2f m)" % [shown, car.car_damage.max_displacement()])
+	# Auto fährt weiter, schneller als vorher geht es aber nicht: Beschleunigung gegen heil
+	main.exit_vehicle()
+	# schwerer Aufprall von der Seite: zieht zur Seite, Rauch, Scheinwerfer
+	var hard = await drive_at_wall("kombi", 0.9, 24.0)
+	await wait(0.5)
+	print("    Aufprall %.1f m/s, Schaden %.1f (vorn %.1f), Zug %.2f, Rauch %s" % [hard.last_impact, hard.damage, hard.damage_front, hard.pull, hard.smoke != null and hard.smoke.emitting])
+	ok(hard.damage >= Balance.CAR_SMOKE_FROM, "Harter Aufprall: hoher Schaden (%.1f)" % hard.damage)
+	ok(hard.smoke != null and hard.smoke.emitting, "Ab hohem Schaden qualmt die Haube")
+	ok(hard.damage_front < Balance.CAR_LIGHT_LEFT_OUT or hard._lf == 0.0, "Ab %d Schaden vorn fällt der linke Scheinwerfer aus" % int(Balance.CAR_LIGHT_LEFT_OUT))
+	ok(absf(hard.pull) > 0.05, "Das Auto zieht zu einer Seite (Zug %.2f)" % hard.pull)
+	hard.repair()
+	ok(hard.damage == 0.0 and hard.power_factor() == 1.0, "Repariertes Auto ist wieder heil")
+	main.exit_vehicle()
