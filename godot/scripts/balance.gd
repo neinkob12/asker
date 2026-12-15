@@ -99,5 +99,30 @@ const GIVE_UP_HOURS := 6.0
 const GIVE_UP_MONEY_SHARE := 0.30
 const GIVE_UP_MONEY_MIN := 100.0
 
+# --- Physik: Gegenstände (RigidBody3D, schlafen bis zur Berührung) ---
+const PROP_ACTIVATE_RADIUS := 45.0   # nur so nah am Spieler gibt es Körper; weiter weg bleibt es ein MultiMesh
+const PROP_DEACTIVATE_RADIUS := 62.0
+const PROP_MAX_ACTIVE := 90          # Obergrenze gleichzeitiger Körper (Draw Calls: je einer)
+const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
+	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
+	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
+	"chair": {"mass": 4.5, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.9, 0.98, 0.9)},
+	"table": {"mass": 9.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"veh_bike": {"mass": 14.0, "friction": 0.5, "bounce": 0.08, "shrink": Vector3(0.7, 0.98, 0.95)},
+	"planter": {"mass": 55.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"planter2": {"mass": 45.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"cone": {"mass": 3.0, "friction": 0.6, "bounce": 0.2, "shrink": Vector3(0.85, 0.98, 0.85)},
+	"aframe": {"mass": 7.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"crate": {"mass": 14.0, "friction": 0.6, "bounce": 0.08, "shrink": Vector3(1.0, 1.0, 1.0)},
+	"bottle": {"mass": 0.4, "friction": 0.35, "bounce": 0.25, "shrink": Vector3(1.0, 1.0, 1.0)},
+}
+const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spielers übernimmt ein angerempelter Körper je Schritt
+const PUSH_HEAVY_MASS := 60.0        # ab dieser Masse wird das Schieben deutlich zäher
+const PUSH_MAX_DV := 0.9             # größter Geschwindigkeitszuwachs eines Körpers durch einen Schritt des Spielers (m/s)
+const PUSH_TORQUE := 0.5            # Hebelarm des Anrempelns (1 = am Berührpunkt, 0 = im Schwerpunkt): Gehen schiebt, Rennen kippt
+const PUNCH_PROP_SPEED := 5.5        # Geschwindigkeit, die ein Schlag einem leichten Gegenstand gibt
+const PROP_SOUND_MIN_IMPACT := 1.6   # Geschwindigkeitsänderung (m/s), ab der ein Gegenstand klingt
+const PROP_SOUND_RADIUS := 25.0
+
 # --- Ton ---
 const MASTER_VOLUME_DB := -6.0
