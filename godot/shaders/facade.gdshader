@@ -44,7 +44,7 @@ void fragment() {
 		float bi = floor(lu / bay);
 		float bx = lu - bi * bay - bay * 0.5;
 		bool in_bay = lu > 0.0 && bi < nb;
-		bool shop = fract(seed * 13.7) > 0.5 && wlen > 6.5;
+		bool shop = fract(seed * 13.7) > 0.5 && wlen > 6.5 && eave > 3.95;
 
 		// Sockel, Gurtgesims und Traufgesims
 		if (v < 0.75) {

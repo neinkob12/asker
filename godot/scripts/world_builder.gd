@@ -28,6 +28,7 @@ func build() -> void:
 	_add_gate_and_plaza()
 	_add_props()
 	_add_facade_parts()
+	_add_facade_kit()
 	_add_trees()
 	Greenery.build(self, placement)
 	_add_parked_cars()
@@ -279,6 +280,94 @@ func _add_facade_parts() -> void:
 		mmi.multimesh = mm
 		root.add_child(mmi)
 	scene.free()
+
+
+const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
+const KIT_CELL := 48.0          # Zellen der Fassadenteile (MultiMesh je Art und Zelle)
+const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
+const KIT_RANGE_DORMER := 140.0
+const SHOP_LABEL_RANGE := 40.0
+## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
+## float32: Art, x, y, z, Drehung um Y, Breitenfaktor), Modelle aus assets/world/facade_kit.glb.
+func _add_facade_kit() -> void:
+	var f := FileAccess.open("res://data/facade_instances.bin", FileAccess.READ)
+	if f == null:
+		return
+	var data := f.get_buffer(f.get_length()).to_float32_array()
+	f.close()
+	var scene := (load("res://assets/world/facade_kit.glb") as PackedScene).instantiate() as Node3D
+	var meshes := {}
+	for kind in KIT_KINDS:
+		var node := scene.get_node_or_null(kind) as MeshInstance3D
+		if node == null:
+			push_warning("Fassadenteil fehlt: %s" % kind)
+			continue
+		var mesh := node.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		meshes[kind] = mesh
+	var cells := {}   # "kind|i|j" -> Array of Transform3D
+	var count := data.size() / 6
+	for n in count:
+		var k := int(data[n * 6])
+		var x := data[n * 6 + 1]
+		var z := data[n * 6 + 3]
+		var key := "%d|%d|%d" % [k, floori(x / KIT_CELL), floori(z / KIT_CELL)]
+		if not cells.has(key):
+			cells[key] = []
+		var basis := Basis(Vector3.UP, data[n * 6 + 4]).scaled_local(Vector3(data[n * 6 + 5], 1.0, 1.0))
+		(cells[key] as Array).append(Transform3D(basis, Vector3(x, data[n * 6 + 2], z)))
+	var root := Node3D.new()
+	root.name = "Fassadenkit"
+	add_child(root)
+	for key in cells:
+		var kind: String = KIT_KINDS[int(key.split("|")[0])]
+		if not meshes.has(kind):
+			continue
+		var list: Array = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[kind]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = kind
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
+		mmi.visibility_range_end_margin = 6.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		root.add_child(mmi)
+		stats["kit"] = int(stats.get("kit", 0)) + list.size()
+	scene.free()
+	_add_shop_labels(root)
+
+
+## Namen auf den Ladenschildern: [Name, x, y, z, nx, nz, Breite]; nur in der Nähe sichtbar.
+func _add_shop_labels(root: Node3D) -> void:
+	var shops: Array = placement.get("shops", [])
+	var labels := Node3D.new()
+	labels.name = "Ladenschilder"
+	root.add_child(labels)
+	for sh in shops:
+		var l := Label3D.new()
+		l.text = sh[0]
+		l.pixel_size = 0.006
+		l.font_size = 40
+		l.modulate = Color(0.92, 0.88, 0.78)
+		l.outline_size = 0
+		l.shaded = false
+		l.no_depth_test = false
+		l.double_sided = false
+		l.visibility_range_end = SHOP_LABEL_RANGE
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.position = Vector3(sh[1], sh[2], sh[3])
+		# Label3D schaut mit +Z nach vorn (zum Betrachter): Drehung so, dass +Z = Wand heraus
+		l.rotation.y = atan2(sh[4], sh[5])
+		labels.add_child(l)
 
 
 func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:

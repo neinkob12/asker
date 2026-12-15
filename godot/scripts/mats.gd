@@ -52,10 +52,24 @@ static func world_material(material_name: String) -> Material:
 			return facade()
 		"roof":
 			return roof()
+		"trim":
+			return trim()
 		_:
 			if GROUND_KINDS.has(material_name):
 				return ground(material_name)
 	return null
+
+
+## Leisten an den Häusern (Sockel, Gesims, Rinne, Attika): flächig, Farbe je Ecke.
+static var _trim: ShaderMaterial
+static func trim() -> ShaderMaterial:
+	if _trim == null:
+		_trim = ShaderMaterial.new()
+		_trim.shader = shader("flat")
+		_trim.set_shader_parameter("albedo", Color(1, 1, 1))
+		_trim.set_shader_parameter("use_vertex_color", 1.0)
+		_trim.set_shader_parameter("roughness", 0.9)
+	return _trim
 
 
 ## Flächig geschattete Variante eines importierten Materials (Auftrag: kräftige Facetten, matte Farben).

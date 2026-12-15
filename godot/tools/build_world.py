@@ -35,6 +35,7 @@ from facade_extras import place_facade  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
 from stops import build_stops, long_rails  # noqa: E402
 from meshkit import Soup  # noqa: E402
+import facade_geo as fg  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_ASSETS = ROOT / "godot/assets/world"
@@ -461,11 +462,34 @@ def insert_crossings(ring_pts, tfun):
     return out
 
 
+BUILD_EXTRAS = {}
+
+
 def build_buildings(data, skip_names):
     facade = Material("facade", (1, 1, 1, 1), roughness=0.9)
     roof_m = Material("roof", (1, 1, 1, 1), roughness=0.85)
+    trim_m = Material("trim", (1, 1, 1, 1), roughness=0.9)
     tiles = {}
     footprints = []
+    instances = []      # Fenster, Türen, Gauben: (Art, x, y, z, Drehung, Breitenfaktor)
+    shops = []          # Schilder: [Name, x, y, z, nx, nz, Breite]
+    all_parts = []
+    for it in data["buildings"]:
+        if it.get("name") in skip_names:
+            continue
+        pl = to_poly(it)
+        if not pl.is_empty and pl.area >= 4:
+            all_parts.extend(polygons(pl))
+    part_tree = STRtree(all_parts)
+    shop_rng = random.Random(77)
+
+    def exposed(part, mx, my, nx, ny):
+        """Wand mit freiem Blick nach außen (nicht an ein Nachbarhaus gebaut)."""
+        probe = Point(mx + nx * 1.6, my + ny * 1.6)
+        for k in part_tree.query(probe):
+            if all_parts[k].contains(probe) and not all_parts[k].equals_exact(part, 1e-6):
+                return False
+        return True
 
     def bucket(i, j, mat):
         return tiles.setdefault((i, j), {}).setdefault(mat.name, Bucket(mat))
@@ -502,6 +526,11 @@ def build_buildings(data, skip_names):
             wall_rgb = srgb(WALL_COLORS[rng.randrange(len(WALL_COLORS))]) * rng.uniform(0.9, 1.05)
             roof_rgb = srgb(ROOF_COLORS[rng.randrange(len(ROOF_COLORS))])
             seed = rng.random()
+            kiosk = area < 30 and not item.get("floors") and not item.get("height")
+            if kiosk:
+                wall_rgb = srgb((92, 112, 98))
+                roof_rgb = srgb((58, 62, 60))
+            house_variant = int(seed * 1000) % 6
             roof_type = item.get("roof") or rng.choice(["gabled", "flat", "gabled", "mansard", "flat"])
             if roof_type in ("hipped", "mansard", "gabled"):
                 roof_type = "gabled"
@@ -582,6 +611,27 @@ def build_buildings(data, skip_names):
                     wall_b.add(verts, tri, n3, col=col,
                                uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
                                uv2=[(seed, ln)] * 4)
+                    # Echte Geometrie nur an freien Außenwänden
+                    if ri == 0 and ln >= 1.8 and exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny):
+                        out_g = (nx, -ny)
+                        found, is_shop = fg.wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk)
+                        instances.extend(found)
+                        if is_shop and ln > 6.5 and len(shops) < 4000:
+                            nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
+                            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+                            shops.append([nm, round(mx + nx * 0.24, 2), 3.37, round(-(my + ny * 0.24), 2),
+                                          round(nx, 3), round(-ny, 3), round(ln - 1.0, 1)])
+                        par = False
+                        if use_gable:
+                            par = abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) / ln > 0.9
+                        if ln >= 3.0 and (par or not use_gable):
+                            for c_, sz_, yaw_, col_ in fg.trim_boxes(None, p, q, ln, out_g, eave, wall_rgb, par,
+                                                                     not use_gable):
+                                tb = Soup()
+                                tb.box(trim_m, c_, sz_, yaw=yaw_, color=col_, skip=("-y",))
+                                for pr in tb.primitives():
+                                    trim_b = bucket(i, j, trim_m)
+                                    trim_b.add(pr.position, pr.index, pr.normal, col=pr.color)
 
             # Dach
             if use_gable:
@@ -610,6 +660,18 @@ def build_buildings(data, skip_names):
                             uvs.append((along_d, abs(tval((x, y))) / cos_s))
                         roof_b.add(pos, tri, slope_n, col=np.array([*roof_rgb, 1.0], np.float32), uv=uvs)
                 stats["gable"] += 1
+                long_len = float(np.linalg.norm(long_e))
+                if floors >= 3 and long_len >= 7.0 and half_w >= 3.0 and not kiosk:
+                    cnt = min(int((long_len - 3.0) // 3.4), 5)
+                    sign = 1 if rng.random() < 0.5 else -1
+                    tf = half_w * 0.5
+                    for n_ in range(cnt):
+                        sdist = -long_len / 2 + (long_len / (cnt + 1)) * (n_ + 1)
+                        pxy = centre + d * sdist + nrm * sign * tf
+                        if part.contains(Point(float(pxy[0]), float(pxy[1]))) and rng.random() < 0.85:
+                            out_x, out_z = float(nrm[0] * sign), float(-nrm[1] * sign)
+                            instances.append((fg.KIND["dormer"], float(pxy[0]), eave + rise * 0.5, float(-pxy[1]),
+                                              math.atan2(out_x, out_z), 1.0))
             else:
                 for piece in polygons(part):
                     verts, idx = triangulate(piece)
@@ -626,6 +688,11 @@ def build_buildings(data, skip_names):
     for (i, j), mats in sorted(tiles.items()):
         prims = [b.primitive() for b in mats.values()]
         nodes.append(Node(f"b_{i}_{j}", [p for p in prims if p]))
+    arr = np.asarray(instances, np.float32).reshape(-1, 6)
+    (OUT_DATA / "facade_instances.bin").write_bytes(arr.tobytes())
+    fg.write_kit(Writer, OUT_ASSETS / "facade_kit.glb")
+    BUILD_EXTRAS["shops"] = shops
+    print(f"  Fassadenteile: {len(arr)} Instanzen, {len(shops)} Schilder")
     size = Writer().write(OUT_ASSETS / "buildings.glb", nodes)
     print(f"  buildings.glb {size / 1024:.0f} KB, {len(footprints)} Häuser, {stats}")
     return footprints
@@ -910,6 +977,7 @@ def main():
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11), stops)
     placement["footprints"] = footprints
+    placement["shops"] = BUILD_EXTRAS["shops"]
     # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
     rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
     facade, fcounts = place_facade(data["buildings"], {"Severinstorburg"}, to_poly, polygons, walkable, data["roads"],

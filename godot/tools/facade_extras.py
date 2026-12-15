@@ -19,7 +19,7 @@ from clutter import Clutter
 
 BALCONY_SHARE = 0.35     # Anteil der Straßenfronten (ab drei Geschossen) mit einem Balkon
 CHIMNEY_SHARE = 0.5      # Anteil der großen Häuser mit einem Schornstein
-PIPE_SHARE = 0.4         # Anteil der Straßenfronten mit einem Fallrohr an einer Ecke
+PIPE_SHARE = 0.12        # Anteil der Straßenfronten mit einem Fallrohr an einer Ecke
 BALCONY_WIDTH = 2.6      # balcony_iron_26 ist 2,6 m breit
 
 
