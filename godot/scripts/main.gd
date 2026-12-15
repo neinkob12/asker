@@ -115,10 +115,7 @@ func _setup_game() -> void:
 	hein = Pedestrian.new()
 	hein.name = "Hein"
 	add_child(hein)
-	hein.setup(31337, {
-		"shirt": Color(0.86, 0.42, 0.1), "pants": Color(0.07, 0.07, 0.09), "hair": Color(0.55, 0.55, 0.55),
-		"skin": Color(0.74, 0.54, 0.4), "shoes": Color(0.06, 0.05, 0.05),
-	}, "dealer")
+	hein.setup(31337, {}, "dealer")
 	hein.remove_from_group("pedestrians")
 	hein.add_to_group("dealer")
 	hein.global_position = _snap(map, kiosk.global_transform * Vector3(-0.2, 0, -1.9))

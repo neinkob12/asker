@@ -137,6 +137,11 @@ func open_pause() -> void:
 		Sfx.enabled = not Sfx.enabled
 		snd.text = "Ton: %s" % ("an" if Sfx.enabled else "aus"))
 	v.add_child(snd)
+	var amb := _btn("Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"), func() -> void: pass)
+	amb.pressed.connect(func() -> void:
+		Sfx.ambience_enabled = not Sfx.ambience_enabled
+		amb.text = "Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"))
+	v.add_child(amb)
 	v.add_child(_btn("Neues Spiel", open_confirm_new))
 	v.add_child(_btn("Beenden", func() -> void: quit_requested.emit()))
 	_centered(v, 320)
