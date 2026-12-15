@@ -6,7 +6,8 @@ Braucht nur Python 3 und numpy (pip install numpy), kein Blender.
 
 Ausgabe:
   assets/vehicles/<modell>.glb   Autos, Transporter, Bus, Stadtbahn-Wagen (Karosserie + Räder als eigene Knoten)
-  assets/props/furniture.glb     Straßenmöbel: ein Knoten je Modell (Laterne, Bank, Mülltonne ...)
+  assets/props/furniture.glb     Straßenmöbel: ein Knoten je Modell (Laterne, Bank, Mülltonne ...), dazu die Zweiräder
+                                 veh_bike und veh_escooter aus vehicles.json
   assets/props/trees.glb         die fünf Baumarten (Knoten linde, pappel, platane, ahorn, birke)
 
 Koordinaten: Die Modelle im Browser-Spiel haben x nach vorn, y nach oben, z nach rechts. Fahrzeuge werden hier so
@@ -180,10 +181,33 @@ def furniture_node(name, model):
     return Node(name, merge(prims))
 
 
+def vehicle_prop_node(name, raw, kinds):
+    """Fahrzeug als ein festes Möbel (kein Rad dreht sich): Karosserie, Gabel, Kurbel und Räder in einem Knoten.
+
+    Für Zweiräder am Straßenrand (Modelle aus vehicles.json). Teile der Räder liegen relativ zur Radmitte und
+    werden hier an ihre Stelle geschoben.
+    """
+    prims = [part_primitive(p, kinds, name) for p in raw["lods"]["near"]]
+    for key in ("forkParts", "crankParts"):
+        for p in raw.get(key, {}).get("near", []):
+            prims.append(part_primitive(p, kinds, name))
+    for wheel in raw.get("wheels", []):
+        shift = to_godot([[wheel["x"], wheel["y"], wheel["z"]]])[0]
+        for p in raw.get("wheelParts", {}).get("near", {}).get(wheel["id"], []):
+            prim = part_primitive(p, kinds, name)
+            prim.position = prim.position + shift
+            prims.append(prim)
+    return Node(name, merge(prims))
+
+
 def export_furniture():
     OUT.joinpath("props").mkdir(parents=True, exist_ok=True)
     data = json.load(open(DATA / "furniture.json"))["models"]
     roots = [furniture_node(n, data[n]) for n in FURNITURE]
+    # Zweiräder aus den Fahrzeugdaten, als Möbel (Namen mit Präfix, damit sie nicht mit den Möbeln "bike" kollidieren).
+    vehicles = json.load(open(DATA / "vehicles.json"))
+    for name in ("bike", "escooter"):
+        roots.append(vehicle_prop_node("veh_" + name, vehicles["models"][name], vehicles["kinds"]))
     size = Writer().write(OUT / "props" / "furniture.glb", roots)
     print(f"  furniture.glb: {size / 1024:.0f} KB, {len(roots)} Modelle")
 

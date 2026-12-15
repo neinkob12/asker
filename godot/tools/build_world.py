@@ -29,6 +29,7 @@ from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).parent))
 from glb import Material, Node, Primitive, Writer  # noqa: E402
+from clutter import place_clutter  # noqa: E402
 from kiez_data import load_kiez, load_plaza  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -727,6 +728,9 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng):
                                 "y": round(p.y - (q.x - p.x) * (road["width"] / 2 - 1.7), 2),
                                 "yaw": round(yaw, 3)}
             break
+    # Kleinkram: Fahrräder, Kübel, Außenbestuhlung, Stromkästen, Mülleimer, Wartehäuschen (eigene Regeln in clutter.py).
+    counts = place_clutter(placement, data["roads"], rails, walkable, building_polys)
+    print("  Kleinkram: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
                           "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),
