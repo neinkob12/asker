@@ -33,10 +33,7 @@ func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
 		var o := Pedestrian.new()
 		o.name = "Streife%d" % (i + 1)
 		add_child(o)
-		o.setup(9100 + i, {
-			"shirt": Color(0.07, 0.11, 0.27), "pants": Color(0.05, 0.07, 0.16),
-			"hair": Color(0.1, 0.08, 0.06), "shoes": Color(0.03, 0.03, 0.04),
-		}, "officer")
+		o.setup(9100 + i, {}, "officer")
 		o.can_get_up_always = true
 		o.add_to_group("officers")
 		o.global_position = route[(i * 2) % route.size()] if not route.is_empty() else Vector3.ZERO
@@ -47,39 +44,17 @@ func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
 	wait_left = 1.0
 
 
-## Dienstmütze und Schrift „POLIZEI“ (vorn und hinten), keine Waffen.
+## Schrift „POLIZEI“ vorn und hinten auf dem Oberteil (Uniform und Mütze stecken im Modell), keine Waffen.
 func _dress(o: Pedestrian) -> void:
-	var att := BoneAttachment3D.new()
-	att.bone_name = "DEF-head"
-	o.skeleton.add_child(att)
-	var cap := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.125
-	cm.bottom_radius = 0.135
-	cm.height = 0.07
-	cm.radial_segments = 8
-	cap.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.05, 0.08, 0.2)
-	cap.material_override = m
-	cap.position = Vector3(0, 0.15, 0.0)
-	att.add_child(cap)
-	var visor := MeshInstance3D.new()
-	var vb := BoxMesh.new()
-	vb.size = Vector3(0.16, 0.012, 0.07)
-	visor.mesh = vb
-	visor.material_override = m
-	visor.position = Vector3(0, 0.12, 0.13)
-	att.add_child(visor)
 	for side in [1.0, -1.0]:
 		var l := Label3D.new()
 		l.text = "POLIZEI"
 		l.font_size = 40
-		l.pixel_size = 0.0035
-		l.modulate = Color(0.9, 0.93, 1.0)
+		l.pixel_size = 0.0028
+		l.modulate = Color(0.88, 0.92, 1.0)
 		l.shaded = false
 		l.double_sided = false
-		l.position = Vector3(0, 1.3, 0.16 * side)
+		l.position = Vector3(0, 1.30, 0.158 * side)
 		l.rotation.y = 0.0 if side > 0 else PI
 		o.model.add_child(l)
 
@@ -107,7 +82,7 @@ func _facing(o: Pedestrian) -> Vector3:
 
 
 func _active(o: Pedestrian) -> bool:
-	return is_instance_valid(o) and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP]
+	return is_instance_valid(o) and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.STAGGER]
 
 
 ## Sieht dieser Polizist den Punkt? Abstand, Blickrichtung (Kegel) und freie Sichtlinie.

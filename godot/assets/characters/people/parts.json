@@ -1,0 +1,603 @@
+{
+"bones": [
+"DEF-f_index.01.L",
+"DEF-f_index.01.R",
+"DEF-f_index.02.L",
+"DEF-f_index.02.R",
+"DEF-f_index.03.L",
+"DEF-f_index.03.R",
+"DEF-f_middle.01.L",
+"DEF-f_middle.01.R",
+"DEF-f_middle.02.L",
+"DEF-f_middle.02.R",
+"DEF-f_middle.03.L",
+"DEF-f_middle.03.R",
+"DEF-f_pinky.01.L",
+"DEF-f_pinky.01.R",
+"DEF-f_pinky.02.L",
+"DEF-f_pinky.02.R",
+"DEF-f_pinky.03.L",
+"DEF-f_pinky.03.R",
+"DEF-f_ring.01.L",
+"DEF-f_ring.01.R",
+"DEF-f_ring.02.L",
+"DEF-f_ring.02.R",
+"DEF-f_ring.03.L",
+"DEF-f_ring.03.R",
+"DEF-foot.L",
+"DEF-foot.R",
+"DEF-forearm.L",
+"DEF-forearm.R",
+"DEF-hand.L",
+"DEF-hand.R",
+"DEF-head",
+"DEF-hips",
+"DEF-neck",
+"DEF-shin.L",
+"DEF-shin.R",
+"DEF-shoulder.L",
+"DEF-shoulder.R",
+"DEF-spine.001",
+"DEF-spine.002",
+"DEF-spine.003",
+"DEF-thigh.L",
+"DEF-thigh.R",
+"DEF-thumb.01.L",
+"DEF-thumb.01.R",
+"DEF-thumb.02.L",
+"DEF-thumb.02.R",
+"DEF-thumb.03.L",
+"DEF-thumb.03.R",
+"DEF-toe.L",
+"DEF-toe.R",
+"DEF-upper_arm.L",
+"DEF-upper_arm.R"
+],
+"slots": [
+"skin",
+"hair",
+"top",
+"top2",
+"bottom",
+"shoes",
+"sole",
+"eyewhite",
+"iris",
+"lip",
+"frame",
+"hat",
+"hat2",
+"brow",
+"stubble",
+"bottom2",
+"lens",
+"badge"
+],
+"parts": {
+"body_m_slim": {
+"off": 0,
+"v": 604,
+"t": 1130
+},
+"top_tee_m_slim": {
+"off": 49800,
+"v": 202,
+"t": 344
+},
+"top_sweater_m_slim": {
+"off": 66048,
+"v": 334,
+"t": 556
+},
+"top_hoodie_m_slim": {
+"off": 92760,
+"v": 385,
+"t": 644
+},
+"top_bomber_m_slim": {
+"off": 123588,
+"v": 342,
+"t": 568
+},
+"top_coat_m_slim": {
+"off": 150924,
+"v": 354,
+"t": 596
+},
+"top_vest_m_slim": {
+"off": 179316,
+"v": 394,
+"t": 676
+},
+"top_police_m_slim": {
+"off": 211068,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_m_slim": {
+"off": 241524,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_m_slim": {
+"off": 266496,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_m_slim": {
+"off": 287820,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_m_slim": {
+"off": 311448,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_m_slim": {
+"off": 324708,
+"v": 90,
+"t": 120
+},
+"body_m_norm": {
+"off": 331548,
+"v": 604,
+"t": 1130
+},
+"top_tee_m_norm": {
+"off": 381348,
+"v": 202,
+"t": 344
+},
+"top_sweater_m_norm": {
+"off": 397596,
+"v": 334,
+"t": 556
+},
+"top_hoodie_m_norm": {
+"off": 424308,
+"v": 385,
+"t": 644
+},
+"top_bomber_m_norm": {
+"off": 455136,
+"v": 342,
+"t": 568
+},
+"top_coat_m_norm": {
+"off": 482472,
+"v": 354,
+"t": 596
+},
+"top_vest_m_norm": {
+"off": 510864,
+"v": 394,
+"t": 676
+},
+"top_police_m_norm": {
+"off": 542616,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_m_norm": {
+"off": 573072,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_m_norm": {
+"off": 598044,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_m_norm": {
+"off": 619368,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_m_norm": {
+"off": 642996,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_m_norm": {
+"off": 656256,
+"v": 90,
+"t": 120
+},
+"body_m_heavy": {
+"off": 663096,
+"v": 604,
+"t": 1130
+},
+"top_tee_m_heavy": {
+"off": 712896,
+"v": 202,
+"t": 344
+},
+"top_sweater_m_heavy": {
+"off": 729144,
+"v": 334,
+"t": 556
+},
+"top_hoodie_m_heavy": {
+"off": 755856,
+"v": 385,
+"t": 644
+},
+"top_bomber_m_heavy": {
+"off": 786684,
+"v": 342,
+"t": 568
+},
+"top_coat_m_heavy": {
+"off": 814020,
+"v": 354,
+"t": 596
+},
+"top_vest_m_heavy": {
+"off": 842412,
+"v": 394,
+"t": 676
+},
+"top_police_m_heavy": {
+"off": 874164,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_m_heavy": {
+"off": 904620,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_m_heavy": {
+"off": 929592,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_m_heavy": {
+"off": 950916,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_m_heavy": {
+"off": 974544,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_m_heavy": {
+"off": 987804,
+"v": 90,
+"t": 120
+},
+"body_f_slim": {
+"off": 994644,
+"v": 604,
+"t": 1130
+},
+"top_tee_f_slim": {
+"off": 1044444,
+"v": 202,
+"t": 344
+},
+"top_sweater_f_slim": {
+"off": 1060692,
+"v": 334,
+"t": 556
+},
+"top_hoodie_f_slim": {
+"off": 1087404,
+"v": 385,
+"t": 644
+},
+"top_bomber_f_slim": {
+"off": 1118232,
+"v": 342,
+"t": 568
+},
+"top_coat_f_slim": {
+"off": 1145568,
+"v": 354,
+"t": 596
+},
+"top_vest_f_slim": {
+"off": 1173960,
+"v": 394,
+"t": 676
+},
+"top_police_f_slim": {
+"off": 1205712,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_f_slim": {
+"off": 1236168,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_f_slim": {
+"off": 1261140,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_f_slim": {
+"off": 1282464,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_f_slim": {
+"off": 1306092,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_f_slim": {
+"off": 1319352,
+"v": 90,
+"t": 120
+},
+"body_f_norm": {
+"off": 1326192,
+"v": 604,
+"t": 1130
+},
+"top_tee_f_norm": {
+"off": 1375992,
+"v": 202,
+"t": 344
+},
+"top_sweater_f_norm": {
+"off": 1392240,
+"v": 334,
+"t": 556
+},
+"top_hoodie_f_norm": {
+"off": 1418952,
+"v": 385,
+"t": 644
+},
+"top_bomber_f_norm": {
+"off": 1449780,
+"v": 342,
+"t": 568
+},
+"top_coat_f_norm": {
+"off": 1477116,
+"v": 354,
+"t": 596
+},
+"top_vest_f_norm": {
+"off": 1505508,
+"v": 394,
+"t": 676
+},
+"top_police_f_norm": {
+"off": 1537260,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_f_norm": {
+"off": 1567716,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_f_norm": {
+"off": 1592688,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_f_norm": {
+"off": 1614012,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_f_norm": {
+"off": 1637640,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_f_norm": {
+"off": 1650900,
+"v": 90,
+"t": 120
+},
+"body_f_heavy": {
+"off": 1657740,
+"v": 604,
+"t": 1130
+},
+"top_tee_f_heavy": {
+"off": 1707540,
+"v": 202,
+"t": 344
+},
+"top_sweater_f_heavy": {
+"off": 1723788,
+"v": 334,
+"t": 556
+},
+"top_hoodie_f_heavy": {
+"off": 1750500,
+"v": 385,
+"t": 644
+},
+"top_bomber_f_heavy": {
+"off": 1781328,
+"v": 342,
+"t": 568
+},
+"top_coat_f_heavy": {
+"off": 1808664,
+"v": 354,
+"t": 596
+},
+"top_vest_f_heavy": {
+"off": 1837056,
+"v": 394,
+"t": 676
+},
+"top_police_f_heavy": {
+"off": 1868808,
+"v": 382,
+"t": 628
+},
+"bottom_jeans_f_heavy": {
+"off": 1899264,
+"v": 311,
+"t": 526
+},
+"bottom_trousers_f_heavy": {
+"off": 1924236,
+"v": 263,
+"t": 462
+},
+"bottom_joggers_f_heavy": {
+"off": 1945560,
+"v": 295,
+"t": 494
+},
+"bottom_shorts_f_heavy": {
+"off": 1969188,
+"v": 167,
+"t": 270
+},
+"bottom_skirt_f_heavy": {
+"off": 1982448,
+"v": 90,
+"t": 120
+},
+"shoes_sneakers": {
+"off": 1989288,
+"v": 176,
+"t": 336
+},
+"shoes_boots": {
+"off": 2003880,
+"v": 242,
+"t": 448
+},
+"head_m": {
+"off": 2023776,
+"v": 167,
+"t": 288
+},
+"head_f": {
+"off": 2037252,
+"v": 183,
+"t": 312
+},
+"hair_crop": {
+"off": 2051976,
+"v": 57,
+"t": 98
+},
+"hair_short": {
+"off": 2056572,
+"v": 71,
+"t": 126
+},
+"hair_quiff": {
+"off": 2062344,
+"v": 79,
+"t": 138
+},
+"hair_curly": {
+"off": 2068740,
+"v": 71,
+"t": 126
+},
+"hair_medium": {
+"off": 2074512,
+"v": 91,
+"t": 146
+},
+"hair_bob": {
+"off": 2081724,
+"v": 99,
+"t": 154
+},
+"hair_long": {
+"off": 2089512,
+"v": 142,
+"t": 242
+},
+"hair_ponytail": {
+"off": 2100936,
+"v": 96,
+"t": 168
+},
+"hair_bun": {
+"off": 2108712,
+"v": 97,
+"t": 174
+},
+"hair_afro": {
+"off": 2116620,
+"v": 97,
+"t": 176
+},
+"hat_cap": {
+"off": 2124552,
+"v": 89,
+"t": 154
+},
+"hat_capback": {
+"off": 2131740,
+"v": 81,
+"t": 142
+},
+"hat_beanie": {
+"off": 2138304,
+"v": 99,
+"t": 154
+},
+"hat_flatcap": {
+"off": 2146092,
+"v": 81,
+"t": 142
+},
+"hat_scarf": {
+"off": 2152656,
+"v": 119,
+"t": 190
+},
+"hat_police_cap": {
+"off": 2162076,
+"v": 89,
+"t": 126
+},
+"beard_stubble": {
+"off": 2168928,
+"v": 55,
+"t": 80
+},
+"beard_beard": {
+"off": 2173188,
+"v": 63,
+"t": 92
+},
+"beard_mustache": {
+"off": 2178072,
+"v": 24,
+"t": 36
+},
+"beard_goatee": {
+"off": 2179944,
+"v": 16,
+"t": 24
+},
+"glasses_round": {
+"off": 2181192,
+"v": 88,
+"t": 132
+},
+"glasses_square": {
+"off": 2188056,
+"v": 88,
+"t": 132
+},
+"glasses_shades": {
+"off": 2194920,
+"v": 40,
+"t": 60
+}
+}
+}

@@ -51,13 +51,16 @@ Start am Chlodwigplatz am Abend mit 1.250 € Schwarzgeld, 320 € sauber, 20 g 
 - **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Kein Blut, keine Waffen.
 - **Speichern:** `user://savegame.json` (Autosave alle paar Minuten und beim Beenden). Der Zufall läuft mit gespeichertem Seed.
 - **Tipps:** Drei kurze Hinweise in der ersten Minute, im Pausemenü abschaltbar.
-- **Töne:** Schritte, Schlag, Kasse usw. werden im Code erzeugt (`scripts/sfx.gd`), nichts wird geladen.
+- **Töne:** Dateien in `assets/audio/` (Herkunft je Datei: `assets/LIZENZ.md`). Schritte je Untergrund (Pflaster, Asphalt, Gras; gelesen aus den Bodenkacheln), sechs Varianten mit kleiner Zufallsabweichung, Sprint schneller; weiche Schläge, Luftzug beim Verfehlen, Block, Landung, Stoffrascheln. Passanten haben leise, räumliche Schritte (nur nahe an der Kamera). Busse `Effects` und `Ambience`, Begrenzer auf Master. Leise Straßenkulisse (abends ruhiger), im Pausemenü abschaltbar (Ton und Straßenkulisse). Erzeugen: `python3 godot/tools/build_audio.py`; messen: `python3 godot/tools/analyze_audio.py` (Spitze, Gleichanteil, Spektralschwerpunkt, Abklingzeit, Klingeln). **Nichts davon ist gehört worden**, nur gemessen.
+- **Passanten:** Baukasten mit Kleidung, Frisuren und Gesichtern (`tools/build_people.py` → `assets/characters/people/`, `scripts/person_look.gd`, `person_model.gd`), je Passant ein fester Look aus dem Seed. Fallen und Liegen: Ragdoll mit Gelenkgrenzen (`scripts/ragdoll.gd`), Stolpern vor dem Fall, Aufstehen aus Schlüsselhaltungen (`pose_lib.gd`, `pose_blend.gd`), Prüfung der Liegehaltung (`lying_check.gd`).
 
 Alle Stellschrauben stehen in `scripts/balance.gd` (Preise, Kundenzahl, Polizei, Kampf, Sterben, Spielzeit: eine Spielstunde = 80 s).
 
 ### Prüfen
 
 ```
+godot --headless --path godot --script tools/check_falls.gd -- --n=40   # 40 Stürze: Ruhe, Tempo, Gelenke, Aufstehen
+xvfb-run godot --path godot --script tools/shot_peds.gd -- --mode=fall      # Bilder der Passanten (Modi: look, fall, getup, keys …), tools/shot_people.gd zeigt die Vielfalt
 godot --headless --path godot --script tools/check_game.gd     # Ablauf: Kauf, Verkauf, Polizei, Kampf, Sterben, Speichern, Menüs
 xvfb-run godot --path godot --script tools/shot_hands.gd -- <ordner>   # Bilder der Hände
 ```

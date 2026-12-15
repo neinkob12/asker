@@ -7,6 +7,7 @@ var main: Node
 var Ped
 var TS
 var ShopC
+var Sfx: Node           # Autoload Sfx
 var GS: Node            # Autoload GameState (im Skript-Modus nicht als Name sichtbar)
 var failures = 0
 var checks = 0
@@ -33,7 +34,9 @@ func press(action: String) -> void:
 	ev.action = action
 	ev.pressed = true
 	Input.parse_input_event(ev)
-	await physics_frame
+	# Eingaben werden erst im nächsten Hauptschleifen-Durchlauf zugestellt (bei vielen Figuren dauert der länger als ein Physikbild)
+	await process_frame
+	await process_frame
 	await physics_frame
 	var up = InputEventAction.new()
 	up.action = action
@@ -54,6 +57,7 @@ func face(target: Vector3, dist: float, from_dir := Vector3(0, 0, 1)) -> void:
 
 func _initialize() -> void:
 	GS = root.get_node("GameState")
+	Sfx = root.get_node("Sfx")
 	Ped = load("res://scripts/pedestrian.gd")
 	TS = load("res://scripts/trade_session.gd")
 	ShopC = load("res://scripts/shop.gd")
@@ -87,6 +91,26 @@ func _run() -> void:
 	ok(int(Balance.CUSTOMER_MAX_BY_PHASE["night"]) > int(Balance.CUSTOMER_MAX_BY_PHASE["day"]), "Nachts mehr Kunden als tagsüber")
 	ok(float(Balance.CUSTOMER_SPAWN_BY_PHASE["night"]) < float(Balance.CUSTOMER_SPAWN_BY_PHASE["day"]), "Nachts kommen Kunden schneller")
 	main.patrol.wait_left = 99999.0
+
+	# Klang (nur Struktur, hören kann das Skript nichts)
+	print("Klang")
+	var missing: Array = []
+	for key in ["punch", "hit", "whoosh", "block", "land", "cloth", "cash", "buy", "alert", "click", "deny", "step_pavement", "step_asphalt", "step_grass"]:
+		if Sfx._streams.get(key, []).size() < 1:
+			missing.append(key)
+	ok(missing.is_empty(), "Alle Klänge geladen (fehlt: %s)" % str(missing))
+	ok(Sfx._streams["punch"].size() >= 4 and Sfx._streams["step_pavement"].size() >= 4, "Mindestens vier Varianten für Schlag und Schritt")
+	ok(AudioServer.get_bus_index("Effects") >= 0 and AudioServer.get_bus_index("Ambience") >= 0, "Busse Effects und Ambience")
+	var surfaces := {}
+	for ix in range(-12, 13):
+		for iz in range(-12, 13):
+			var sname: String = Sfx.surface_at(pl.global_position + Vector3(ix * 6, 0, iz * 6))
+			surfaces[sname] = int(surfaces.get(sname, 0)) + 1
+	ok(surfaces.size() >= 3 and Sfx._ground_ready, "Untergrund wird aus den Bodenkacheln gelesen (%s)" % str(surfaces.keys()))
+	Sfx.step(pl.global_position, false)
+	Sfx.npc_step(pl.global_position + Vector3(2, 0, 0), 1.3)
+	Sfx.play("whoosh")
+	await wait(0.1)
 
 	# 2. Hein
 	print("Hein und Nachkaufen")
@@ -303,7 +327,7 @@ func _run() -> void:
 	for i in 3:
 		main._on_punch_hit(victim, Vector3(0, 0.2, -1))
 	await wait(0.5)
-	ok(victim.state == Ped.State.RAGDOLL or victim.state == Ped.State.KO, "Mehrere Schläge werfen um")
+	ok(victim.state == Ped.State.RAGDOLL or victim.state == Ped.State.KO or victim.state == Ped.State.STAGGER, "Mehrere Schläge werfen um")
 	GS.health = 100.0
 	GS.down = false
 	GS.since_hit = 0.0

@@ -15,7 +15,8 @@ const EYE_HEIGHT := 1.68
 const DOWN_EYE_HEIGHT := 0.32
 const STEP_HEIGHT := 0.38
 const MOUSE_SENS := 0.0022
-const STEP_LENGTH := 2.0         # Meter je Schritt (Ton)
+const STEP_LENGTH := 0.85        # Meter je Schritt (Ton), beim Sprinten länger (STEP_LENGTH_SPRINT)
+const STEP_LENGTH_SPRINT := 1.35
 
 var head: Node3D
 var camera: Camera3D
@@ -121,6 +122,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if is_on_floor() and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
+		if last_fall_speed < -3.0:
+			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
+		elif last_fall_speed < -1.2:
+			Sfx.step(global_position, false)
 	was_on_floor = is_on_floor()
 	landing_vel += (-90.0 * landing_dip - 13.0 * landing_vel) * delta
 	landing_dip += landing_vel * delta
@@ -128,9 +133,9 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and moving > 0.5:
 		bob_t += delta * (moving * 1.55)
 		step_dist += moving * delta
-		if step_dist >= STEP_LENGTH:
+		if step_dist >= (STEP_LENGTH_SPRINT if sprint else STEP_LENGTH):
 			step_dist = 0.0
-			Sfx.play("step", -10.0 if not sprint else -6.0)
+			Sfx.step(global_position, sprint)
 	# Hinfallen und Aufstehen
 	var want_down := 1.0 if GameState.down else 0.0
 	down_t = move_toward(down_t, want_down, delta / (0.9 if want_down > 0.5 else 1.8))
@@ -180,7 +185,7 @@ func _punch() -> void:
 	punch_side = 1 - punch_side
 	hands.punch(punch_side)
 	punched.emit()
-	Sfx.play("punch", -4.0)
+	Sfx.play("whoosh", -2.0)
 	# Der Schlag trifft in der Mitte der Bewegung
 	await get_tree().create_timer(0.12).timeout
 	if not is_inside_tree() or not active:
@@ -207,6 +212,7 @@ func _resolve_punch() -> void:
 		if res.is_empty():
 			return
 		hit = {"collider": res[0]["collider"]}
+	Sfx.play("punch", -4.0)
 	var c: Object = hit["collider"]
 	if c is Node3D and (c as Node).is_in_group("pedestrians"):
 		var d := fwd
@@ -226,7 +232,7 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 		fwd.y = 0.0
 		if to_att.length() > 0.01 and fwd.normalized().dot(to_att.normalized()) > 0.35:
 			a *= 1.0 - Balance.BLOCK_REDUCTION
-			Sfx.play("thud", -8.0)
+			Sfx.play("block", -4.0)
 	GameState.hurt(a)
 	damage_shake = 1.0
 	Sfx.play("hit", -2.0)

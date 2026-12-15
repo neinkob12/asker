@@ -54,7 +54,7 @@ const TALK_DISTANCE := 3.0
 
 # --- Polizei ---
 const COP_COUNT := 2
-const COP_PATROL_SPEED := 1.6
+const COP_PATROL_SPEED := 1.4
 const COP_CHASE_SPEED := 6.6         # knapp unter dem Rennen des Spielers (7,4)
 const COP_VIEW_DISTANCE := 24.0
 const COP_VIEW_ANGLE := 58.0         # Grad nach links und rechts
