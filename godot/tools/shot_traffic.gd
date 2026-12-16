@@ -81,16 +81,23 @@ func _run() -> void:
 		var c := Vector3(mid.x, 0.0, mid.y)
 		await _take(c + Vector3(0.0, 30.0, 26.0), c, out + "_kreisel.png")
 
-	# Eine Einfahrt am Kartenrand: von innen (25 m vor dem Rand) nach außen gesehen
-	if not net.sources.is_empty() and _wanted("rand"):
-		var lane: int = net.sources[0]
-		var s_in := 0.0
-		while s_in < net.length[lane] - 1.0 and maxf(absf(net.pos_at(lane, s_in).x), absf(net.pos_at(lane, s_in).y)) > net.half - 25.0:
-			s_in += 1.0
-		var p := net.pos_at(lane, s_in)
-		var q := net.pos_at(lane, maxf(s_in - 25.0, 0.0))
-		var right := TrafficNet.right_of(net.dir_at(lane, s_in))
-		await _take(Vector3(p.x + right.x * 3.0, 2.2, p.y + right.y * 3.0), Vector3(q.x, 0.8, q.y), out + "_rand.png")
+	# Kartenrand: von einer Fahrspur 25 bis 35 m vor dem Rand nach außen gesehen (Zaun, Lücke, Leitkegel)
+	if _wanted("rand"):
+		var found := false
+		for lane in net.count:
+			if net.is_arc[lane] or found:
+				continue
+			var s := 0.0
+			while s < net.length[lane]:
+				var p := net.pos_at(lane, s)
+				var m := maxf(absf(p.x), absf(p.y))
+				if m > net.half - 35.0 and m < net.half - 25.0:
+					var outward := Vector2(signf(p.x), 0.0) if absf(p.x) > absf(p.y) else Vector2(0.0, signf(p.y))
+					var q := p + outward * 30.0
+					await _take(Vector3(p.x, 2.2, p.y), Vector3(q.x, 0.8, q.y), out + "_rand.png")
+					found = true
+					break
+				s += 2.0
 	quit(0)
 
 
