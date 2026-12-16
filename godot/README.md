@@ -62,10 +62,15 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
   Laden, Marker der Läden, Anzeige ohne Überlappung, Verkehr neben der Bahn). `tools/load_all.gd -d` lädt jedes Skript und zeigt Warnungen.
+- **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
+  passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
+  das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
 - **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
-  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle).
+  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle); `--traffic=0`, `--traffic_seed=7` (Verkehr).
 - **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
   (`-- --raum=kneipe --bild=/pfad.png`, dazu `--tag=1`, `--blick=tuer|theke|oben`).
+- **Bilder vom Verkehr:** `tools/shot_traffic.gd` stellt eine Kamera vor fahrende Fahrzeuge (Auto, Rad, Roller, Bus), über den
+  Kreisel und an den Kartenrand (`-- --bild=/pfad/verkehr`, dazu `--stunde=22`, `--nur=auto,bus`).
 - **Licht:** Die flach geschatteten Shader (`flat`, `paint`, `shopfront`, `hand`) richten die Normale am Blickvektor aus. Vorher
   zeigte sie unter Vulkan von der Kamera weg, Sonne und Lampen kamen auf diesen Flächen nicht an.
 
