@@ -31,6 +31,7 @@ var _shop_info: Label
 var _open_frames := 0
 ## Zusätzliche Schalter im Pausenmenü, von Systemen angemeldet (`add_pause_toggle`): {label, get, set}
 var pause_toggles: Array = []
+var pause_pages: Array = []            # eigene Seiten im Pausenmenü (add_pause_page)
 
 
 func _ready() -> void:
@@ -166,6 +167,26 @@ func add_pause_toggle(label: String, getter: Callable, setter: Callable) -> void
 	pause_toggles.append({"label": label, "get": getter, "set": setter})
 
 
+## Eine eigene Seite im Pausenmenü, etwa "Klangprobe": ein Knopf mit `label`; ein Klick zeigt die Überschrift, den Inhalt
+## aus `builder` (liefert ein Control) und darunter "Zurück". Das Spiel bleibt angehalten: Was dort etwas abspielen oder
+## bewegen soll, braucht `process_mode = Node.PROCESS_MODE_ALWAYS`.
+func add_pause_page(label: String, builder: Callable, width := 560.0) -> void:
+	pause_pages.append({"label": label, "build": builder, "width": width})
+
+
+func _open_pause_page(entry: Dictionary) -> void:
+	_clear()
+	kind = "page"
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.add_child(Glass.label(String(entry["label"]), 28))
+	var content: Variant = (entry["build"] as Callable).call()
+	if content is Control:
+		v.add_child(content as Control)
+	v.add_child(_btn("Zurück", open_pause_again))
+	_centered(v, float(entry["width"]))
+
+
 # --- Pausenmenü ---
 
 func open_pause() -> void:
@@ -205,6 +226,9 @@ func open_pause() -> void:
 			(entry["set"] as Callable).call(not (entry["get"] as Callable).call())
 			tb.text = "%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"])
 		v.add_child(tb)
+	for pg in pause_pages:
+		var page: Dictionary = pg
+		v.add_child(_btn(String(page["label"]), func() -> void: _open_pause_page(page)))
 	v.add_child(_btn("Neues Spiel", open_confirm_new))
 	v.add_child(_btn("Beenden", func() -> void: quit_requested.emit()))
 	_centered(v, 320)
@@ -452,7 +476,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kind == "":
 			if not GameState.down or true:
 				open_pause()
-		elif kind == "keys":
+		elif kind == "keys" or kind == "page":
 			open_pause_again()
 		elif kind == "trade":
 			_finish_trade()

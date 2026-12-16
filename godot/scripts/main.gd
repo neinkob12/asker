@@ -41,6 +41,7 @@ const SYSTEMS := [
 	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
+	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],

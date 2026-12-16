@@ -120,6 +120,8 @@ Abschnitts-Kennungen: `game`, `traffic`, `tram`, `shops`, `crime`.
   **Q** Waffe ziehen/wegstecken, **R** nachladen (Überfälle). `project.godot` fasst niemand an.
 - Fenster: `game.menus.open_custom(kind, content, width, anchor)` (hält das Spiel an, Esc schließt), `game.menus.button(text, cb)`,
   `game.menus.add_pause_toggle("Blut", getter, setter)`.
+  Eine eigene Seite im Pausenmenü (Knopf, Überschrift, Inhalt, „Zurück“): `game.menus.add_pause_page("Klangprobe", builder)`;
+  `builder` liefert ein `Control`. Das Spiel ist dort angehalten: Was abspielen soll, braucht `PROCESS_MODE_ALWAYS`.
 - Anzeige: `game.hud.toast(text, kind)` (`"gain"`, `"loss"`, `"info"`, `"warn"`), `game.hud.fade_to(alpha, sekunden, text)`.
   Eigene Anzeigen sind eigene `CanvasLayer`-Knoten im Glas-Look (`Glass.panel`, `Glass.label`, `Glass.bar`). Feste Plätze:
   oben links Missions-Ziele (Gerüst), oben rechts Minikarte (Gerüst), oben Mitte Uhr und Tipp (Bestand), unten links Geld, Ware,
