@@ -51,7 +51,7 @@ func _ready() -> void:
 	cs.position.y = 0.88
 	add_child(cs)
 	collision_layer = 2
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | PhysProps.LAYER
 	floor_snap_length = 0.45
 	floor_max_angle = deg_to_rad(50.0)
 	head = Node3D.new()
@@ -80,6 +80,7 @@ func set_active(on: bool) -> void:
 	visible = on
 	camera.current = on
 	collision_layer = 2 if on else 0
+	collision_mask = (1 | 4 | 8 | PhysProps.LAYER) if on else 0      # im Auto darf der unsichtbare Spieler nichts anstoßen
 	velocity = Vector3.ZERO
 	set_physics_process(on)
 	if on:
@@ -119,7 +120,9 @@ func _physics_process(delta: float) -> void:
 	elif acting and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
 	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
+	var pre_velocity := velocity
 	move_and_slide()
+	_push_props(pre_velocity)
 	if is_on_floor() and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
 		if last_fall_speed < -3.0:
@@ -165,13 +168,25 @@ func _physics_process(delta: float) -> void:
 		global_position = Vector3(0, 2, 0)
 
 
+## Gegenstände, gegen die man gelaufen ist, bekommen einen Stoß (CharacterBody3D schiebt von sich aus nichts).
+func _push_props(pre_velocity: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var rb := c.get_collider() as RigidBody3D
+		if rb != null and rb.is_in_group("physprops"):
+			PhysProps.push(rb, c.get_position(), c.get_normal(), pre_velocity)
+
+
 ## Kleine Stufen (Bordstein) nehmen: wenn vorn etwas Niedriges im Weg ist, ein Stück hochsetzen.
 func _try_step(motion: Vector3) -> void:
 	if not is_on_floor() or motion.length() < 0.0005:
 		return
 	var t := global_transform
-	if not test_move(t, motion):
+	var blocker := KinematicCollision3D.new()
+	if not test_move(t, motion, blocker):
 		return
+	if blocker.get_collider() is RigidBody3D:
+		return            # Gegenstände werden geschoben, nicht bestiegen
 	if test_move(t, Vector3(0, STEP_HEIGHT, 0)):
 		return
 	var up := t.translated(Vector3(0, STEP_HEIGHT, 0))
@@ -198,6 +213,13 @@ func _resolve_punch() -> void:
 	var from := camera.global_position
 	var fwd := -camera.global_transform.basis.z
 	var to := from + fwd * Balance.PUNCH_REACH
+	# Gegenstände vor den Fäusten bekommen einen Stoß; Passanten dahinter werden trotzdem getroffen
+	var pq := PhysicsRayQueryParameters3D.create(from, to, 1 | PhysProps.LAYER)
+	pq.exclude = [get_rid()]
+	var phit := space.intersect_ray(pq)
+	if not phit.is_empty() and (phit["collider"] as Node).is_in_group("physprops"):
+		PhysProps.kick(phit["collider"] as RigidBody3D, phit["position"], fwd)
+		Sfx.play("thud", -10.0)
 	var q := PhysicsRayQueryParameters3D.create(from, to, 8 | 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)

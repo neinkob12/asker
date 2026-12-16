@@ -14,6 +14,7 @@ var peds: PedManager
 var menus: Menus
 var customers: CustomerManager
 var patrol: Patrol
+var physprops: PhysProps
 var kiosk: Kiosk
 var safety: SafetyNet
 var riding: Riding
@@ -48,6 +49,7 @@ func _ready() -> void:
 	print("Welt gebaut: ", world.stats)
 	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
 	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
+	Seats.build(world.placement, WorldBuilder.CURB)      # Sitzplätze auf den Bänken (für Passanten)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
@@ -158,6 +160,11 @@ func _setup_game() -> void:
 	if args.has("nopatrol"):
 		patrol.enabled = false
 	GameState.sale_made.connect(func(_t: float, _g: int, _p: Vector3) -> void: patrol.on_sale(_player_world()))
+	# Bewegliche Gegenstände (Tonnen, Kisten, Flaschen ...), nur nahe am Spieler als Körper
+	physprops = PhysProps.new()
+	physprops.name = "Gegenstaende"
+	add_child(physprops)
+	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
 	# Spielstand
 	if not args.has("new") and GameState.has_save() and not args.has("shot"):
 		GameState.load_game()

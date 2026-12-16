@@ -9,6 +9,8 @@ var props_scene: Node3D
 var lights: Array = []          # Laternenlichter (OmniLight3D)
 var parked: Array = []          # {body: StaticBody3D, model, paint, index}
 var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
+## Möbel, die bewegliche Körper werden (`PhysProps`): {model, mm, mesh, aabb, xfs}. Sie bleiben als MultiMesh stehen, bis jemand nahe kommt.
+var phys_sources: Array = []
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
 		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
@@ -231,6 +233,8 @@ func _add_props() -> void:
 		mm.mesh = mesh
 		mm.instance_count = list.size()
 		var aabb := mesh.get_aabb()
+		var is_phys := PhysProps.is_physical(model)
+		var phys_xfs: Array = []
 		for i in list.size():
 			var p: Dictionary = list[i]
 			var phi: float = p["yaw"] + PI * 0.5
@@ -242,13 +246,17 @@ func _add_props() -> void:
 			if model == "lantern":
 				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
 				lamp_heads.append(pos + Vector3(0, 4.9, 0))
-			if not NO_COLLIDER.has(model):
+			if is_phys:
+				phys_xfs.append(t)
+			elif not NO_COLLIDER.has(model):
 				_add_prop_collider(colliders, model, t, aabb)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.name = model
 		root.add_child(mmi)
 		stats["props"] += list.size()
+		if is_phys:
+			phys_sources.append({"model": model, "mm": mm, "mesh": mesh, "aabb": aabb, "xfs": phys_xfs})
 	_add_lamp_glows(root, lamp_heads)
 
 
