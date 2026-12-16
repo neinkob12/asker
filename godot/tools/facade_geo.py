@@ -22,15 +22,7 @@ FH = 3.1     # Höhe jedes weiteren Geschosses
 KINDS = ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
 KIND = {name: i for i, name in enumerate(KINDS)}
 
-SHOP_NAMES = [
-    "Bäckerei Hellwig", "Kiosk am Eck", "Apotheke Südstadt", "Weinhaus Rheinblick", "Café Lichtblick",
-    "Blumen Rosengarten", "Schuhe Kranz", "Friseur Haarscharf", "Buchhandlung Seitenweise", "Metzgerei Brandt",
-    "Tabak & Zeitung", "Gemüse Fleißig", "Eiscafé Dolomiti", "Fahrräder Speiche", "Optik Klarsicht",
-    "Schreibwaren Tintenfass", "Reinigung Frisch", "Uhren & Schmuck Ziffer", "Brauhaus Zum Dom", "Getränke Kaiser",
-    "Teestube Jasmin", "Änderungsschneiderei Nadel", "Spielwaren Knopf", "Lotto & Post",
-]
-
-
+# Die Namen der Läden stehen nicht mehr hier: Art, Lage und erfundener Name kommen aus data/shops.json (build_shops.py).
 def _srgb(c):
     c = np.asarray(c, np.float32) / 255.0
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype(np.float32)
