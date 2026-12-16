@@ -30,12 +30,12 @@ var _cam_pos := Vector3.ZERO
 var _tf: Array = []                         # aktuelle Lage je Teil (physikalischer Stand)
 
 
-## Baut Teile und Körper. `tr` ist der Zug aus der Simulation, `tk` sein Gleis.
-func build(tr, tk, ry: float) -> void:
-	train = tr
+## Baut Teile und Körper. `trn` ist der Zug aus der Simulation, `tk` sein Gleis.
+func build(trn, tk, ry: float) -> void:
+	train = trn
 	track = tk
 	rail_y = ry
-	name = "Zug%d" % tr.id
+	name = "Zug%d" % trn.id
 	add_to_group("trams")
 	var off := 0.0
 	for w in B.WAGONS:
@@ -73,7 +73,7 @@ func build(tr, tk, ry: float) -> void:
 	_tf.resize(parts.size())
 	_build_lights()
 	_build_audio()
-	place(tr.s, tr.s, 1.0, true)
+	place(trn.s, trn.s, 1.0, true)
 
 
 func _build_lights() -> void:
@@ -169,12 +169,12 @@ func part_transform(i: int, s: float) -> Transform3D:
 	if dir.length() < 0.0001:
 		dir = track.dir_at(c)
 	dir = dir.normalized()
-	var basis := Basis.looking_at(dir, Vector3.UP)
+	var bas := Basis.looking_at(dir, Vector3.UP)
 	if p["flip"]:
-		basis = basis * Basis(Vector3.UP, PI)
+		bas = bas * Basis(Vector3.UP, PI)
 	var pos := (p0 + p1) * 0.5
 	pos.y = rail_y - B.RIDE_DROP
-	return Transform3D(basis, pos)
+	return Transform3D(bas, pos)
 
 
 ## Setzt die Körper auf den Stand `s` (je Physikschritt). Die Bilder folgen in `place`.
@@ -187,7 +187,7 @@ func sync_bodies() -> void:
 
 
 ## Bilder zwischen zwei Simulationsschritten: Spitze bei s_prev + (s_cur - s_prev) * frac.
-func place(s_prev: float, s_cur: float, frac: float, force := false) -> void:
+func place(s_prev: float, s_cur: float, frac: float, _force := false) -> void:
 	var s := lerpf(s_prev, s_cur, frac)
 	for i in parts.size():
 		var p: Dictionary = parts[i]
@@ -213,7 +213,7 @@ func _update_door_lights() -> void:
 
 
 ## Jedes Bild: Licht, Klänge, grobes Modell weit weg.
-func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
+func update_life(cam_pos: Vector3, night: float, _delta: float) -> void:
 	_cam_pos = cam_pos
 	var nose_pos: Vector3 = track.pos_at(train.s)
 	var nose_dir: Vector3 = track.dir_at(train.s)
