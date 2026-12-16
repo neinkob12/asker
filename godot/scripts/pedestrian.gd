@@ -138,6 +138,8 @@ var threat_left := 0.0
 var threat_from := Vector3.ZERO
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
+var path_i := 0
 var gun_prop: BoneAttachment3D
 var gun_flash: Node3D
 var _flash_left := 0.0
@@ -493,6 +495,7 @@ func can_talk() -> bool:
 
 ## Gehe zu `p` mit `speed`; beim Ziel kommt `arrived` und die Figur steht.
 func go_to(p: Vector3, speed := WALK_SPEED) -> void:
+	path_points = PackedVector3Array()
 	_clear_act()
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
@@ -500,6 +503,24 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	order_target = p
 	order_speed = speed
 	agent.target_position = p
+	state = State.ORDER
+	state_time = 0.0
+	wander_time = 0.0
+
+
+## Auf einem vorgegebenen Weg gehen (Punkt für Punkt, ohne Navigationsnetz; für Flächen, die nicht im Netz liegen, etwa Bahnsteige).
+## Wie `go_to`: am Ende bleibt die Figur stehen und meldet `arrived`; `go_to`, Flucht und Treffer brechen den Weg ab.
+func walk_path(points: PackedVector3Array, speed := WALK_SPEED) -> void:
+	if points.is_empty():
+		return
+	_clear_act()
+	if state == State.AIM or state == State.THREAT:
+		state = State.PAUSE
+	_leave_seat_now()
+	path_points = points
+	path_i = 0
+	order_target = points[points.size() - 1]
+	order_speed = speed
 	state = State.ORDER
 	state_time = 0.0
 	wander_time = 0.0
@@ -581,10 +602,20 @@ func _do_stand(delta: float) -> void:
 
 func _do_order(delta: float) -> void:
 	path_timer -= delta
+	var own := not path_points.is_empty()
 	var next := agent.get_next_path_position()
+	var path_done := false
+	if own:
+		while path_i < path_points.size() and Vector2(global_position.x - path_points[path_i].x, global_position.z - path_points[path_i].z).length() < 0.4:
+			path_i += 1
+		path_done = path_i >= path_points.size()
+		if not path_done:
+			next = path_points[path_i]
 	var to := next - global_position
 	to.y = 0
-	var done := agent.is_navigation_finished() or Vector2(global_position.x - order_target.x, global_position.z - order_target.z).length() < 0.8 or state_time > 30.0
+	var done := path_done or (not own and (agent.is_navigation_finished() or Vector2(global_position.x - order_target.x, global_position.z - order_target.z).length() < 0.8)) or state_time > 30.0
+	if done:
+		path_points = PackedVector3Array()
 	if done:
 		state = State.STAND
 		stand_timer = rng.randf_range(1.0, 3.0)
@@ -592,7 +623,7 @@ func _do_order(delta: float) -> void:
 		arrived.emit()
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
-	var tv := _avoid(dir * order_speed)
+	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
 	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
 	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)
@@ -1630,22 +1661,40 @@ func build_gun() -> void:
 	gun_prop.name = "Pistole"
 	gun_prop.bone_name = "DEF-hand.R"
 	skeleton.add_child(gun_prop)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.07, 0.075, 0.09)
-	mat.metallic = 0.5
-	mat.roughness = 0.45
-	var parts := [[Vector3(0.034, 0.17, 0.036), Vector3(0, 0.1, 0.028)], [Vector3(0.03, 0.045, 0.085), Vector3(0, 0.02, -0.02)]]
+	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
+	var slide_mat := StandardMaterial3D.new()
+	slide_mat.albedo_color = Color(0.1, 0.105, 0.12)
+	slide_mat.metallic = 0.5
+	slide_mat.roughness = 0.45
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color(0.3, 0.31, 0.34)
+	frame_mat.roughness = 0.6
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.02, 0.02, 0.025)
+	dark_mat.roughness = 0.9
+	var parts := [
+		[Vector3(0.034, 0.2, 0.038), Vector3(0, 0.1, 0.03), slide_mat],        # Schlitten
+		[Vector3(0.028, 0.16, 0.026), Vector3(0, 0.09, 0.0), frame_mat],       # Griffstück unter dem Schlitten
+		[Vector3(0.03, 0.044, 0.1), Vector3(0, 0.0, -0.05), frame_mat],        # Griff
+		[Vector3(0.034, 0.05, 0.012), Vector3(0, 0.0, -0.105), dark_mat],      # Magazinboden
+		[Vector3(0.01, 0.012, 0.045), Vector3(0, 0.095, -0.02), frame_mat],    # Abzugsbügel vorn
+		[Vector3(0.01, 0.07, 0.01), Vector3(0, 0.065, -0.036), frame_mat],     # Abzugsbügel unten
+		[Vector3(0.008, 0.01, 0.026), Vector3(0, 0.055, -0.012), dark_mat],    # Abzug
+		[Vector3(0.012, 0.012, 0.012), Vector3(0, 0.2, 0.026), dark_mat],      # Mündung
+		[Vector3(0.008, 0.012, 0.014), Vector3(0, 0.185, 0.054), frame_mat],   # Korn
+		[Vector3(0.022, 0.014, 0.01), Vector3(0, 0.0, 0.054), frame_mat],      # Kimme
+	]
 	for part in parts:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = part[0]
 		mi.mesh = bm
-		mi.material_override = mat
+		mi.material_override = part[2]
 		mi.position = part[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gun_prop.add_child(mi)
 	gun_flash = Node3D.new()
-	gun_flash.position = Vector3(0, 0.2, 0.028)
+	gun_flash.position = Vector3(0, 0.22, 0.03)
 	var fm := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.05

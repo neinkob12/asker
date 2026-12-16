@@ -7,13 +7,14 @@ extends Node3D
 ## mit dem Spiel: Hindernis-Abfragen in der Physik, Tafel, Ereignisse, Dienste für andere Systeme.
 ##
 ## Dienste: `blocked_in(point, radius, horizon)` und `tracks()` (siehe unten). Ereignisse: `tram_arrived`, `tram_departed`
-## (`track`, `pos`). Gruppe `trams` (jeder Zug, `speed`). Startargumente: `--tram=0` (aus), `--tram_now=1` (ein Zug steht sofort
-## am Bahnsteig von Gleis 0), `--tram_at=gleis,s[,tempo]` (nur ein Zug an dieser Stelle, für Bilder).
+## (`track`, `pos`). `passengers_count()`: Fahrgäste am Bahnsteig. Gruppe `trams` (jeder Zug, `speed`). Startargumente: `--tram=0` (aus), `--tram_now=1` (ein Zug steht sofort
+## am Bahnsteig von Gleis 0), `--tram_at=gleis,s[,tempo]` (nur ein Zug an dieser Stelle, für Bilder), `--passengers=0` (keine Fahrgäste).
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 const Sim = preload("res://scripts/life/tram/tram_sim.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
 const View = preload("res://scripts/life/tram/tram_view.gd")
+const Passengers = preload("res://scripts/life/tram/tram_passengers.gd")
 
 var game: Node
 var enabled := false
@@ -37,6 +38,7 @@ var _refine_boxes: Array = []           # Kästen halber, viertel, achtel … L�
 var _push_cd := 0.0
 var _rail_y := 0.045
 var _half_w := 1.535
+var passengers: Node                    # Fahrgäste am Bahnsteig (tram_passengers.gd), null bei --passengers=0
 var last_board_rows: Array = [[], []]   # je Gleis: [[Linie, Ziel, Sekunden], ...] (für Prüfskripte)
 
 
@@ -96,6 +98,11 @@ func setup(g: Node) -> void:
 	_find_boards()
 	_update_boards()
 	enabled = true
+	if String(args.get("passengers", "1")) != "0":
+		passengers = Passengers.new()
+		passengers.name = "Fahrgaeste"
+		add_child(passengers)
+		passengers.setup(self)
 
 
 # ------------------------------------------------------------------------------------------------ Welt
@@ -181,6 +188,11 @@ func _reach(trn, horizon: float) -> float:
 	var i := int(x)
 	# Der Zug kann sich seit der Voraussage verzögert haben (Hindernis): nie hinter den heutigen Stand zurückrechnen
 	return maxf(trn.s, lerpf(arr[i], arr[i + 1], x - i))
+
+
+## Wie viele Fahrgäste (Wartende, Aus- und Einsteigende, Abgehende) gerade am Bahnsteig unterwegs sind.
+func passengers_count() -> int:
+	return passengers.count() if passengers != null else 0
 
 
 # ------------------------------------------------------------------------------------------------ Zeitschritt

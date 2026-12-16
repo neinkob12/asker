@@ -2,6 +2,8 @@ extends SceneTree
 ## Prüft die fahrende Stadtbahn (Auftrag 54, Teil Bahn), ohne Bild:  godot --headless --path godot --script tools/check_tram.gd
 ## 1. Gleisdaten und Welt  2. 15 Minuten Betrieb im Zeitraffer (Halt, Abstand, Korridor, Ruck, Tafel)  3. Hindernisse im Gleis
 ## (Auto, Spieler, Passant, Sprung vor den Zug)  4. Dienste `blocked_in` und `tracks`  5. `--tram=0`.
+## 6. Fahrgäste am Bahnsteig: Wartende tagsüber, Aus- und Einsteigen, Abstand zum Gleis, Obergrenze, zu spät, Flucht nach Schüssen,
+## Gefallene, freigegebene Figuren, `--passengers=0`.
 ## Jede Prüfung druckt OK oder FEHLER; am Ende steht die Zahl der Fehler (Exit-Code 1, wenn welche). Endet immer mit quit().
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
@@ -66,6 +68,13 @@ func _initialize() -> void:
 		await part_density()
 		await part_obstacles()
 		await part_services()
+	main.queue_free()
+	await frames(3)
+	await new_main({"systems": "tram", "nocustomers": "1", "nopatrol": "1"})
+	sys = main.systems.get("tram")
+	if sys != null and sys.enabled:
+		park_peds()
+		await part_passengers()
 	main.queue_free()
 	await frames(3)
 	await part_off()
@@ -503,7 +512,173 @@ func part_off() -> void:
 	await new_main({"systems": "tram", "tram": "0", "nocustomers": "1", "nopatrol": "1"})
 	var s = main.systems.get("tram")
 	ok(s != null and not s.enabled, "System meldet sich ab")
+	ok(s != null and s.passengers == null and s.passengers_count() == 0, "ohne Bahn gibt es keine Fahrgäste")
 	ok(main.world.get_node_or_null("Stadtbahn") != null, "der stehende Zug der Welt bleibt")
 	ok(get_nodes_in_group("trams").is_empty(), "keine fahrenden Züge")
 	main.queue_free()
 	await frames(2)
+	await new_main({"systems": "tram", "passengers": "0", "nocustomers": "1", "nopatrol": "1"})
+	var s0 = main.systems.get("tram")
+	await frames(120)
+	ok(s0 != null and s0.enabled and s0.passengers == null and s0.passengers_count() == 0, "--passengers=0 schaltet die Fahrgäste ab, die Bahn fährt")
+	main.queue_free()
+	await frames(2)
+
+
+# ------------------------------------------------------------------------------------------------ 6. Fahrgäste
+
+func _pax_axis_min(pax) -> float:
+	var worst := INF
+	for rec in pax.recs:
+		if String(rec["mode"]) in ["wait", "back", "evade", "board", "walk_in", "alight"]:
+			var ped = rec["ped"]
+			if is_instance_valid(ped):
+				var pr: Vector3 = sys.rails[int(rec["track"])].project((ped as Node3D).global_position, 30.0)
+				worst = minf(worst, absf(pr.y))
+	return worst
+
+
+func part_passengers() -> void:
+	print("Fahrgäste am Bahnsteig")
+	var pax = sys.passengers
+	ok(pax != null, "das System hat Fahrgäste (passengers)")
+	if pax == null:
+		return
+	var n := 0
+	while not pax.enabled and n < 900:
+		await physics_frame
+		n += 1
+	ok(pax.enabled, "Fahrgäste sind bereit (nach %d Schritten)" % n)
+	if not pax.enabled:
+		return
+	var plat_ok := true
+	for i in 2:
+		plat_ok = plat_ok and int(pax.sides[i]) != 0 and (pax.spots[i] as Array).size() >= 8 and (pax.exits[i] as Array).size() == 2
+	ok(plat_ok, "beide Bahnsteige haben eine Seite, Warteplätze (%d und %d) und zwei Ausgänge" % [(pax.spots[0] as Array).size(), (pax.spots[1] as Array).size()])
+	sys.clear_trains()
+	sys.sim.spawn_enabled = false
+	# Nachts wenige, tagsüber mehr
+	GS.hour = 2.0
+	pax._roll_targets()
+	ok(int(pax._target[0]) <= 2 and int(pax._target[1]) <= 2, "nachts höchstens 2 Wartende je Bahnsteig (Soll %d und %d)" % [pax._target[0], pax._target[1]])
+	GS.hour = 12.0
+	pax._roll_targets()
+	ok(int(pax._target[0]) >= 2 and int(pax._target[1]) >= 2, "tagsüber mindestens 2 je Bahnsteig (Soll %d und %d)" % [pax._target[0], pax._target[1]])
+	var max_count := 0
+	var min_axis := INF
+	for i in 2200:
+		await physics_frame
+		max_count = maxi(max_count, pax.count())
+		if i % 10 == 0:
+			min_axis = minf(min_axis, _pax_axis_min(pax))
+	ok(pax.waiting_count(0) >= 1 and pax.waiting_count(1) >= 1, "tagsüber warten Leute auf beiden Bahnsteigen (%d und %d)" % [pax.waiting_count(0), pax.waiting_count(1)])
+	ok(pax.waiting_count() >= 4, "es warten mehrere (%d)" % pax.waiting_count())
+	ok(min_axis >= B.PAX_AXIS_MIN, "niemand näher als %.1f m an der Gleisachse (kleinster Wert %.2f m)" % [B.PAX_AXIS_MIN, min_axis])
+	var on_ground := true
+	for rec in pax.recs:
+		var pd = rec["ped"]
+		if is_instance_valid(pd) and absf((pd as Node3D).global_position.y) > 3.0:
+			on_ground = false
+	ok(on_ground, "alle stehen auf dem Boden (keine Figur unter oder über der Welt)")
+	# Zug hält (ganz normal bis zur Abfahrt): Aussteigen und Einsteigen
+	var before: Dictionary = pax.stats.duplicate()
+	var track_with := 0 if pax.waiting_count(0) >= pax.waiting_count(1) else 1
+	sys.clear_trains()
+	var trn = sys.sim.spawn_at_stop(track_with, 0.5)
+	sys._add_view(trn)
+	var door_n: int = 0
+	while trn.doors < 0.5 and door_n < 600:
+		await physics_frame
+		door_n += 1
+	ok(trn.doors >= 0.5, "Türen offen nach %.1f s" % (door_n / 60.0))
+	var start_pos := {}
+	var board_seen := false
+	var spawn_axis := INF
+	for i in 130:
+		await physics_frame
+		for rec in pax.recs:
+			if String(rec["mode"]) == "alight":
+				var pd = rec["ped"]
+				if is_instance_valid(pd) and not start_pos.has(pd):
+					start_pos[pd] = (pd as Node3D).global_position
+					spawn_axis = minf(spawn_axis, absf((sys.rails[track_with].project((pd as Node3D).global_position, 30.0) as Vector3).y))
+		if pax.count_mode("board") > 0:
+			board_seen = true
+	ok(int(pax.stats["alighted"]) - int(before["alighted"]) >= 1, "es steigen Leute aus (%d)" % (int(pax.stats["alighted"]) - int(before["alighted"])))
+	ok(start_pos.size() >= 1 and spawn_axis >= B.PAX_AXIS_MIN and pax.count() <= B.PAX_MAX, "Aussteigende erscheinen an den Türen (%.2f m von der Gleisachse), Obergrenze %d gehalten (jetzt %d)" % [spawn_axis, B.PAX_MAX, pax.count()])
+	ok(board_seen, "Wartende gehen zur Tür")
+	var n_left := 0
+	while trn.state == "dwell" and n_left < 2400:
+		await physics_frame
+		n_left += 1
+	ok(int(pax.stats["boarded"]) > int(before["boarded"]), "Wartende steigen ein und sind weg (eingestiegen %d, zu spät %d)" % [int(pax.stats["boarded"]) - int(before["boarded"]), int(pax.stats["late"]) - int(before["late"])])
+	await frames(600)
+	var moved := 0
+	var gone := 0
+	for pd in start_pos:
+		if not is_instance_valid(pd):
+			gone += 1
+		elif (pd as Node3D).global_position.distance_to(start_pos[pd]) > 8.0:
+			moved += 1
+	ok(moved + gone >= maxi(1, start_pos.size() - 1), "Aussteigende gehen weg (%d weit gegangen, %d schon verschwunden, von %d)" % [moved, gone, start_pos.size()])
+	# Zu spät: gerade am Gehen, schließen die Türen
+	sys.clear_trains()
+	await frames(400)
+	var late_before := int(pax.stats["late"])
+	var trn2 = sys.sim.spawn_at_stop(track_with, 0.5)
+	sys._add_view(trn2)
+	var wait_n := 0
+	while pax.count_mode("board") == 0 and wait_n < 600:
+		await physics_frame
+		wait_n += 1
+	if pax.count_mode("board") > 0:
+		trn2.dwell_t = trn2.dwell - 2.0
+		await frames(10)
+		ok(int(pax.stats["late"]) > late_before and pax.count_mode("board") == 0, "wer zu spät kommt, steigt nicht mehr ein und wartet weiter")
+	else:
+		ok(false, "niemand ging zur Tür (kein Einstieg zum Prüfen des Zuspätkommens)")
+	await frames(600)
+	sys.clear_trains()
+	# Gefallene und freigegebene Figuren
+	var victim = null
+	for rec in pax.recs:
+		if String(rec["mode"]) == "wait":
+			victim = rec["ped"]
+			break
+	if victim != null:
+		victim.hit(Vector3(1, 0, 0))
+		await frames(20)
+		ok(pax.count_mode("down") >= 1, "ein umgeworfener Wartender verlässt den Ablauf (down)")
+	else:
+		ok(false, "es gab niemanden zum Umwerfen")
+	var gone_ped = null
+	for rec in pax.recs:
+		if String(rec["mode"]) in ["wait", "stray", "back"] and rec["ped"] != victim:
+			gone_ped = rec["ped"]
+			break
+	if gone_ped != null:
+		var c0: int = pax.count()
+		(gone_ped as Node).free()
+		await frames(5)
+		ok(pax.count() == c0 - 1, "eine freigegebene Figur wird ohne Fehler aus der Liste genommen")
+	else:
+		ok(false, "es gab keine Figur zum Freigeben")
+	# Nach Schüssen: wer wartet, rennt
+	await frames(60)
+	var fled_before := int(pax.stats["fled"])
+	var wp: Vector3 = Vector3.ZERO
+	for rec in pax.recs:
+		if String(rec["mode"]) == "wait":
+			wp = ((rec["ped"] as Node3D).global_position)
+			break
+	EV.send("weapon_fired", {"pos": wp + Vector3(4, 1.2, 0), "dir": Vector3(-1, 0, 0), "weapon": "pistol", "by": "player"})
+	await frames(30)
+	ok(int(pax.stats["fled"]) > fled_before, "nach einem Schuss laufen die Wartenden weg (%d)" % (int(pax.stats["fled"]) - fled_before))
+	ok(pax.count_mode("flee") >= 1, "Fliehende stehen im Ablauf als flee")
+	await frames(2400)
+	var live := true
+	for rec in pax.recs:
+		live = live and is_instance_valid(rec["ped"])
+	ok(live and pax.count() <= B.PAX_MAX, "nach Flucht und Freigeben bleibt die Liste sauber (%d Figuren, Obergrenze %d, höchstens %d)" % [pax.count(), B.PAX_MAX, max_count])
+	ok(max_count <= B.PAX_MAX, "die Obergrenze wurde nie überschritten (höchstens %d)" % max_count)
+	print("  Zahlen: ", pax.stats)

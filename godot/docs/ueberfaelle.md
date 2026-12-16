@@ -61,6 +61,30 @@ stehen, rufen, zielen 1,3 s, schießen alle 1,15 s auf höchstens 30 m. Schaden 
 **Autodiebstahl:** beim ersten Nehmen eines geparkten oder fahrenden Autos `crime`/`car_theft`; mit 50 % rennt ein Passant im
 Umkreis von 45 m als Besitzer auf den Spieler zu (`confront`).
 
+## Die Pistole in der Hand (`hands.gd`)
+
+Teile (Maße in m, Waffe selbst: Lauf nach −Z, oben +Y): Schlitten als eigener Knoten (`gun_slide`, dunkel, mit Rillen hinten,
+Auswurffenster, Kimme mit zwei Pfosten, heller Korn, Laufspitze mit dunklem Loch), Griffstück heller (`GUN_COLORS.frame`) mit
+Abzugsbügel und Abzug, Griff 15 Grad nach hinten (`GUN_GRIP_TILT`) mit Rillen, Magazin als eigener Knoten (`gun_mag`) mit
+Magazinboden. Die Waffe ist 1,3-fach vergrößert (`GUN_SCALE`) und hat ein eigenes Eigenleuchten (`GUN_LIFT`), damit sie
+nachts lesbar bleibt.
+
+* **Hüfte:** rechte untere Bildhälfte, Lauf zur Mitte gedreht (`GUN_YAW_HIP`), von oben und links zu sehen (Seite, Oberkante).
+* **Zielen** (`set_aim(1)`): die Hände wandern zur Bildmitte (`GUN_AIM_SHIFT`), Gieren auf 0, Kimme und Korn liegen in einer
+  Linie im Fadenkreuz; die Stützhand folgt (`GUN_SUPPORT_FOLLOW`).
+* **Ziehen und Wegstecken:** `set_gun(true)` hebt die Waffe in `GUN_DRAW_TIME` von unten ins Bild, `set_gun(false)` senkt sie
+  erst aus dem Bild, dann geht es zurück in die Ruhe (Zustand `_holstering`).
+* **Schuss** (`fire_kick`): Hand kippt (`GUN_RECOIL_DEG`) und wandert zurück, der Schlitten läuft `GUN_SLIDE_BACK` nach hinten,
+  Mündungsfeuer sitzt an der Laufspitze.
+* **Nachladen** (`set_reload(0..1)`): Waffe kippt, die Stützhand greift zum Griff, das alte Magazin fällt (0,2 bis 0,4), das
+  neue kommt von unten (0,55 bis 0,8), zuletzt wird repetiert (0,82 bis 0,96).
+* Die Schnittstelle blieb gleich (`set_gun`, `set_aim`, `fire_kick`, `set_reload`).
+
+Bilder: `tools/shot_hands.gd` kennt die Haltungen `gun`, `gun_aim`, `gun_fire`, `gun_draw`, `gun_reload`, `gun_reload2`
+(`--only=<name>`), dazu `--grund=hell|dunkel`, `--kreuz` (Fadenkreuz-Markierung in der Bildmitte) und `--dreh=<grad>`.
+**Beamte** (`Pedestrian.build_gun`): Dienstpistole mit hellerem Griffstück, Abzugsbügel, Kimme, Korn und dunkler Mündung; sie
+ist nur im Zustand `AIM` zu sehen.
+
 ## Ereignisse (`Events.send`)
 
 | Ereignis | Daten | von |
