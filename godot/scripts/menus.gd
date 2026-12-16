@@ -113,7 +113,25 @@ func _centered(content: Control, width: float, anchor := "center") -> PanelConta
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 			p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 			p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_refit(p, anchor)
 	return p
+
+
+## Texte mit Zeilenumbruch kennen ihre Höhe erst, wenn ihre Breite feststeht: Beim ersten Layout melden sie eine viel zu große
+## Höhe, das Fenster ragt dann oben und unten aus dem Bild. Nach zwei Bildern steht die Breite, dann wird das Fenster auf
+## seine wahre Größe gesetzt und neu ausgerichtet.
+func _refit(p: PanelContainer, anchor: String) -> void:
+	for i in 2:
+		await get_tree().process_frame
+		if not is_instance_valid(p) or not p.is_inside_tree():
+			return
+		p.reset_size()
+		if anchor == "right":
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+			p.offset_left -= 60
+			p.offset_right -= 60
+		else:
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 
 
 func _btn(text: String, cb: Callable, size := 18) -> Button:

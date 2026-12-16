@@ -69,7 +69,7 @@ static func _ceiling_lights(root: Node3D, w: float, d: float, h: float, color: C
 			K.lamp(root, p - Vector3(0, 0.3, 0), color, energy, 6.5)
 
 
-static func room_imbiss(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
+static func room_imbiss(root: Node3D, title: String, _rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := 6.0
 	var d := 7.0
 	var h := ShopBalance.ROOM_HEIGHT
@@ -91,7 +91,7 @@ static func room_imbiss(root: Node3D, title: String, rng: RandomNumberGenerator,
 	return _result(w, d, reg, Vector3(-0.4, 0.0, cz - 0.95))
 
 
-static func room_nudel(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
+static func room_nudel(root: Node3D, title: String, _rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := 6.5
 	var d := 7.5
 	var h := ShopBalance.ROOM_HEIGHT
@@ -214,7 +214,7 @@ static func room_supermarkt(root: Node3D, title: String, rng: RandomNumberGenera
 	return _result(w, d, reg, Vector3(-2.6, 0.0, 3.85))
 
 
-static func room_waschsalon(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
+static func room_waschsalon(root: Node3D, title: String, _rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := 6.0
 	var d := 8.0
 	var h := ShopBalance.ROOM_HEIGHT
@@ -237,7 +237,7 @@ static func room_waschsalon(root: Node3D, title: String, rng: RandomNumberGenera
 	return _result(w, d, reg, Vector3(1.2, 0.0, 0.9))
 
 
-static func room_cafe(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
+static func room_cafe(root: Node3D, title: String, _rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := 5.6
 	var d := 6.6
 	var h := ShopBalance.ROOM_HEIGHT
