@@ -27,12 +27,11 @@ func _initialize() -> void:
 		minmax[1] = maxf(minmax[1], p.global_position.y)
 	print("Hoehen der Passanten y von %.2f bis %.2f" % [minmax[0], minmax[1]])
 	# Schlag
-	var victim: Pedestrian = peds[0]
-	var before := victim.global_position
+	var victim = peds[0]
+	var before: Vector3 = victim.global_position
 	victim.hit(Vector3(1, 0.2, 0).normalized())
 	await physics_frame
-	print("nach Schlag: Zustand RAGDOLL=%s" % (victim.state == Pedestrian.State.RAGDOLL))
-	var hips := victim.get_node("Mannequin") if false else null
+	print("nach Schlag: Zustand RAGDOLL=%s" % (victim.state == 2))
 	var track := []
 	for i in 60 * 7:
 		await physics_frame
