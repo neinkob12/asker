@@ -125,12 +125,14 @@ func _check_safety_net() -> void:
 		Input.action_press("move_forward")
 		await t.wait(3.0)
 		Input.action_release("move_forward")
-		t.ok(net.rescues == before, "Gegen eine Wand laufen löst das Netz nicht aus")
+		t.ok(net.rescues == before, "Gegen eine Wand laufen löst das Netz nicht aus (Wand: %s bei %s, Spieler %s)" % [
+			(wall["collider"] as Node).get_path(), wall["position"], pl.global_position])
 	# Unter den Boden gefallen
 	var r2 := net.rescues
 	pl.global_position = Vector3(pl.global_position.x, -6.0, pl.global_position.z)
 	await t.wait(1.2)
-	t.ok(net.rescues == r2 + 1 and pl.global_position.y > -1.0, "Unter den Boden gefallen: das Netz setzt zurück")
+	t.ok(net.rescues == r2 + 1 and pl.global_position.y > -1.0, "Unter den Boden gefallen: das Netz setzt zurück (%d Rettungen, Höhe %.2f)" % [
+		net.rescues - r2, pl.global_position.y])
 	pl.velocity = Vector3.ZERO
 
 
