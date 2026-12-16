@@ -1173,7 +1173,7 @@
    "max_count": 0,
    "templates": [
     "Markt {ort}",
-    "Nahkauf {sym}",
+    "Veedelsmarkt {sym}",
     "Lebensmittel {sym}",
     "Supermarkt {ort}",
     "Frischemarkt {sym}",
@@ -1184,7 +1184,7 @@
     "supermarkt",
     "lebensmittel",
     "frischemarkt",
-    "nahkauf",
+    "veedelsmarkt",
     "tante-emma",
     "eck",
     "haus"
@@ -1225,13 +1225,13 @@
     "Getränke {ort}",
     "Durstlöscher {sym}",
     "Getränkemarkt {sym}",
-    "Flaschenpost {ort}"
+    "Flaschenkeller {ort}"
    ],
    "generic": [
     "getränke",
     "getränkemarkt",
     "durstlöscher",
-    "flaschenpost",
+    "flaschenkeller",
     "eck",
     "haus"
    ]

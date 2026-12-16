@@ -479,9 +479,9 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Tamers frische Kiste (grocery_store) | 0 m | Supermarkt | Lebensmittel Wächter | ja | mittel |
 | ALDI SÜD (grocery_store) | 5 m | Supermarkt | Markt am Tor |  | gut |
 | Netto (discount_store) | 6 m | Supermarkt | Markt an der Bahn |  | mittel |
-| Ökomarkt Südstadt (grocery_store) | 2 m | Supermarkt | Nahkauf Klüngel | ja | gut |
-| REWE (grocery_store) | 3 m | Supermarkt | Nahkauf Kranich |  | gut |
-| PENNY (discount_store) | 3 m | Supermarkt | Nahkauf Stern |  | gut |
 | Lena Breuer (convenience_store) | 4 m | Supermarkt | Tante-Emma an der Ecke |  | mittel |
+| Ökomarkt Südstadt (grocery_store) | 2 m | Supermarkt | Veedelsmarkt Klüngel | ja | gut |
+| REWE (grocery_store) | 3 m | Supermarkt | Veedelsmarkt Kranich |  | gut |
+| PENNY (discount_store) | 3 m | Supermarkt | Veedelsmarkt Stern |  | gut |
 | Eco Express Waschsalon (laundromat) | 4 m | Waschsalon | Wäscherei Treff | ja | mittel |
 <!-- /TABELLE -->

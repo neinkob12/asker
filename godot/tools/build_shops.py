@@ -59,6 +59,7 @@ früh gaffel päffgen sion reissdorf kölsch-brauerei dom-brauerei sünner peter
 coca cola coke pepsi fanta sprite red bull monster bionade club-mate ritter sport haribo milka kinder nutella
 ben jerry's häagen dazs langnese schöller eisdiele-kette ditsch ditsch's
 shell aral esso total jet
+nahkauf flaschenpost
 """.replace("\n", " ").split()
 BLOCK_PHRASES = ["burger king", "pizza hut", "hans im glück", "mister spex", "jack wolfskin", "tom tailor", "red bull",
                  "block house", "coca cola", "coca-cola", "ben & jerry", "c&a", "h&m", "s.oliver"]

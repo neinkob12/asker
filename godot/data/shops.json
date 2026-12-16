@@ -71,7 +71,7 @@
   "ev",
   "fahrraeder",
   "feinkost",
-  "flaschenpost",
+  "flaschenkeller",
   "fleischerei",
   "frischemarkt",
   "friseur",
@@ -126,7 +126,6 @@
   "mbh",
   "metzgerei",
   "mode",
-  "nahkauf",
   "nord",
   "nudel",
   "nudelhaus",
@@ -183,6 +182,7 @@
   "und",
   "unter",
   "veedel",
+  "veedelsmarkt",
   "vom",
   "von",
   "vor",
@@ -251,6 +251,7 @@
   "facebook",
   "fanta",
   "fielmann",
+  "flaschenpost",
   "frueh",
   "gaffel",
   "globus",
@@ -302,6 +303,7 @@
   "mister spex",
   "monster",
   "mueller",
+  "nahkauf",
   "netto",
   "nike",
   "nordsee",
@@ -1411,7 +1413,7 @@
   {
    "id": "supermarkt-30db0",
    "kind": "supermarkt",
-   "name": "Nahkauf Stern",
+   "name": "Veedelsmarkt Stern",
    "door": [
     -156.15,
     -149.0
@@ -4561,7 +4563,7 @@
   {
    "id": "supermarkt-d49a5",
    "kind": "supermarkt",
-   "name": "Nahkauf Klüngel",
+   "name": "Veedelsmarkt Klüngel",
    "door": [
     -22.92,
     138.5
@@ -5653,7 +5655,7 @@
   {
    "id": "supermarkt-b6e1b",
    "kind": "supermarkt",
-   "name": "Nahkauf Kranich",
+   "name": "Veedelsmarkt Kranich",
    "door": [
     22.0,
     -147.47
