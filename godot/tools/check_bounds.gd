@@ -123,7 +123,9 @@ func _initialize() -> void:
 			if not _can_leave(end):
 				traps += 1
 				worst.append([start, yaw, end])
-				print("  FALLE  Start ", _fmt(start), " Richtung ", int(rad_to_deg(yaw)), "° Ende ", _fmt(end))
+				if verbose:
+					_report(end)
+				print("  FALLE  Start ", _fmt(start), " Richtung ", int(rad_to_deg(yaw)), "° Ende ", _fmt(end), "  --at=%.3f,%.3f,%.3f,%d" % [start.x, start.z, rad_to_deg(yaw), 1 if jumpy else 0])
 	if verbose:
 		print("Welt ±", half, " m")
 	print("%d Startpunkte, %d Läufe, %d Fallen" % [tried, tried * 8, traps])
@@ -232,8 +234,8 @@ func _debug() -> void:
 	var a := _debug_at.split(",")
 	var start := Vector3(float(a[0]), 0.0, float(a[1]))
 	start.y = _ground(start.x, start.z) + 0.05
-	var end := _walk_into(start, deg_to_rad(float(a[2])), false)
-	print("Ende ", _fmt(end))
+	var end := _walk_into(start, deg_to_rad(float(a[2])), a.size() > 3 and a[3] == "1")   # vierter Wert 1 = springend
+	print("Ende ", _fmt(end), " kann weg: ", _can_leave(end))
 	for d in 8:
 		_place(end)
 		_drive(0.0, 0.1, false, false)
@@ -307,3 +309,20 @@ func _debug() -> void:
 	for sidx in mesh.get_surface_count():
 		var m := mesh.surface_get_material(sidx)
 		print("  Oberfläche %d Material %s, Dreiecke %d" % [sidx, m.resource_name if m else "-", mesh.surface_get_array_len(sidx)])
+
+
+## Zeigt bei einer Falle, wie weit jede Probe kam (nur mit --verbose).
+func _report(p: Vector3) -> void:
+	_place(p)
+	_drive(0.0, 0.3, false, false)
+	print("    Zustand: can_act=%s active=%s down=%s standing_up=%.2f vel=%s pos=%s floor=%s kollisionen=%d" % [player.can_act(), player.active, player.get_node("/root/GameState").down, player.standing_up, player.velocity, _fmt(player.global_position), player.is_on_floor(), player.get_slide_collision_count()])
+	for i in player.get_slide_collision_count():
+		var c: KinematicCollision3D = player.get_slide_collision(i)
+		print("      Kontakt ", (c.get_collider() as Node).get_path(), " n=", c.get_normal(), " tiefe=", c.get_depth())
+	for jumps in [false, true]:
+		for d in 8:
+			_place(p)
+			_drive(0.0, 0.1, false, false)
+			var from: Vector3 = player.global_position
+			_drive(TAU * float(d) / 8.0, PROBE_SEC, true, jumps)
+			print("    Probe sprung=%s Richtung %d: %s  (Start %s, Boden %s)" % [jumps, d * 45, _fmt(player.global_position - from), _fmt(from), player.is_on_floor()])

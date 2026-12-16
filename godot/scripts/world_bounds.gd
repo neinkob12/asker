@@ -6,8 +6,9 @@ extends RefCounted
 ##    Hier werden sie aus der Kollision genommen, der Boden darunter trägt weiter.
 ##  - `build_edge(world)`: sichtbarer, glatter Rand (Bauzaun) etwas vor dem Ende des Bodens statt unsichtbarer Kästen an der Kante.
 
-const DECAL_MIN_Y := 0.004
-const DECAL_MAX_Y := 0.022
+## Rein optische Auflagen: Rinne, Gleiskörper, Markierungen, Rillen und Schienenköpfe (1,5 bis 4,5 cm) über dem Asphalt, die
+## Granit-Einlage (2,5 cm) über dem Gehweg. Sie tragen nichts; ihre Kanten sind Stolperkanten für `move_and_slide`.
+const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.144, 0.175)]   # (von, bis) Höhe in Metern
 const SLIVER_WIDTH := 0.02          # schmaler als 2 cm gilt als Splitter
 const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens (Meter)
 
@@ -56,7 +57,10 @@ static func clean_ground(world: Node) -> int:
 static func _is_decal(a: Vector3, b: Vector3, c: Vector3) -> bool:
 	var hi := maxf(a.y, maxf(b.y, c.y))
 	var lo := minf(a.y, minf(b.y, c.y))
-	return lo >= DECAL_MIN_Y and hi <= DECAL_MAX_Y
+	for band: Vector2 in DECAL_BANDS:
+		if lo >= band.x and hi <= band.y:
+			return true
+	return false
 
 
 ## Dreieck, dessen kürzeste Höhe unter SLIVER_WIDTH liegt (zwei Ecken fast auf einer Linie).

@@ -168,7 +168,7 @@ func _poly(flat: Array) -> PackedVector2Array:
 func _is_wall(collider: Object) -> bool:
 	var n := collider as Node
 	while n != null:
-		if n.name in ["Bounds", "Buildings", "BuildingSolids", "Severinstorburg", "Burgmauer", "BurgSolids"]:
+		if n.name in ["Bounds", "Buildings", "BuildingSolids", "Severinstorburg", "Burgmauer", "BurgSolids", "RandWand"]:
 			return true
 		n = n.get_parent()
 	return false
