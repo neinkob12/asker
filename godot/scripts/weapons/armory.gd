@@ -50,12 +50,12 @@ func has_weapon(id: String) -> bool:
 	return bool(owned.get(id, false))
 
 
-## Gibt eine Waffe samt Munition: `mag_rounds` im Magazin (−1 = voll) und `reserve` in Reserve.
-func give(id: String, mag_rounds := -1, reserve := CrimeBalance.AMMO_RESERVE_START) -> void:
+## Gibt eine Waffe samt Munition: `mag_rounds` im Magazin (−1 = voll) und `reserve_rounds` in Reserve.
+func give(id: String, mag_rounds := -1, reserve_rounds := CrimeBalance.AMMO_RESERVE_START) -> void:
 	var def := WeaponDefs.get_def(id)
 	owned[id] = true
 	var mag_size := int(def.get("mag", 0))
-	ammo[id] = {"mag": mag_size if mag_rounds < 0 else mini(mag_rounds, mag_size), "reserve": mini(reserve, int(def.get("reserve_max", 0)))}
+	ammo[id] = {"mag": mag_size if mag_rounds < 0 else mini(mag_rounds, mag_size), "reserve": mini(reserve_rounds, int(def.get("reserve_max", 0)))}
 
 
 ## Munition dazukaufen oder finden; gibt zurück, wie viel wirklich dazukam (die Reserve hat eine Obergrenze).

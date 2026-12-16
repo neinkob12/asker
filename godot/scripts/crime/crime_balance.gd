@@ -51,6 +51,9 @@ const LOOT := {
 	"baeckerei": [90.0, 180.0], "apotheke": [260.0, 460.0], "tabak": [200.0, 340.0], "kneipe": [160.0, 300.0],
 	"imbiss": [100.0, 210.0], "cafe": [90.0, 190.0], "friseur": [80.0, 160.0], "kleidung": [150.0, 300.0],
 	"elektro": [300.0, 520.0], "default": [150.0, 300.0],
+	# Arten aus godot/data/shop_kinds.json, die man betreten kann
+	"doener": [100.0, 210.0], "pizzeria": [110.0, 220.0], "nudel": [120.0, 240.0], "bar": [180.0, 340.0],
+	"waschsalon": [60.0, 140.0],
 }
 const NOT_ROBBABLE := ["bank", "sparkasse", "post"]
 const NOT_ROBBABLE_IDS := ["buedchen", "hein"]   # Heins Büdchen wird nicht überfallen (Hein ist der Lieferant des Spielers)

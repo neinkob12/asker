@@ -91,16 +91,16 @@ func _build_reticle() -> void:
 
 func _layout_reticle() -> void:
 	var g := _gap
-	var len := 9.0
+	var tick_len := 9.0
 	var th := 2.0
-	_ticks[0].position = Vector2(-th * 0.5, -g - len)
-	_ticks[0].size = Vector2(th, len)
+	_ticks[0].position = Vector2(-th * 0.5, -g - tick_len)
+	_ticks[0].size = Vector2(th, tick_len)
 	_ticks[1].position = Vector2(-th * 0.5, g)
-	_ticks[1].size = Vector2(th, len)
-	_ticks[2].position = Vector2(-g - len, -th * 0.5)
-	_ticks[2].size = Vector2(len, th)
+	_ticks[1].size = Vector2(th, tick_len)
+	_ticks[2].position = Vector2(-g - tick_len, -th * 0.5)
+	_ticks[2].size = Vector2(tick_len, th)
 	_ticks[3].position = Vector2(g, -th * 0.5)
-	_ticks[3].size = Vector2(len, th)
+	_ticks[3].size = Vector2(tick_len, th)
 
 
 func _build_ammo() -> void:
