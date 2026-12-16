@@ -155,8 +155,8 @@ func part_run() -> void:
 	var first_view_checked := false
 	for step in total:
 		sys._physics_process(dt)
-		for tr in sim.trains:
-			seen[tr.id] = tr
+		for trn in sim.trains:
+			seen[trn.id] = trn
 		if step % 6 == 0:
 			max_trains = maxi(max_trains, sim.trains.size())
 			for k in 2:
@@ -167,12 +167,12 @@ func part_run() -> void:
 					if gap < 0.0:
 						overlaps += 1
 		if step % 60 == 30:
-			for tr in sim.trains:
-				var v = sys.views.get(tr.id)
+			for trn in sim.trains:
+				var v = sys.views.get(trn.id)
 				if v == null:
 					continue
 				corridor_checks += 1
-				worst_lateral = maxf(worst_lateral, _corridor_worst(v, tr))
+				worst_lateral = maxf(worst_lateral, _corridor_worst(v, trn))
 			if not first_view_checked and sim.trains.size() > 0:
 				first_view_checked = true
 		if step % 1200 == 500:
@@ -182,9 +182,9 @@ func part_run() -> void:
 				var txt: String = (bd["label"] as Label3D).text
 				rows.append([int(bd["track"]), txt.split("\n")[0]])
 			var dwelling := [false, false]
-			for tr in sim.trains:
-				if tr.state == "dwell":
-					dwelling[tr.track] = true
+			for trn in sim.trains:
+				if trn.state == "dwell":
+					dwelling[trn.track] = true
 			samples.append({"t": sim.time, "rows": rows, "dwelling": dwelling, "departed": last_depart.duplicate()})
 		if step % 7000 == 6999:
 			await process_frame            # dem Motor Luft lassen
@@ -214,11 +214,11 @@ func part_run() -> void:
 	var max_jerk := 0.0
 	var emerg := 0.0
 	for id in seen:
-		var tr = seen[id]
-		max_acc = maxf(max_acc, tr.max_accel)
-		max_brk = maxf(max_brk, tr.max_decel_normal)
-		max_jerk = maxf(max_jerk, tr.max_jerk_normal)
-		emerg += tr.emergency_time
+		var trn = seen[id]
+		max_acc = maxf(max_acc, trn.max_accel)
+		max_brk = maxf(max_brk, trn.max_decel_normal)
+		max_jerk = maxf(max_jerk, trn.max_jerk_normal)
+		emerg += trn.emergency_time
 	ok(max_acc <= B.ACCEL + 0.01, "Beschleunigung höchstens %.2f m/s² (Grenze %.1f)" % [max_acc, B.ACCEL])
 	ok(max_brk <= B.BRAKE + 0.01, "Bremsung höchstens %.2f m/s² (Grenze %.1f)" % [max_brk, B.BRAKE])
 	ok(max_jerk <= B.JERK + 0.02, "Ruck höchstens %.2f m/s³ (Grenze %.1f)" % [max_jerk, B.JERK])
@@ -281,12 +281,12 @@ func part_run() -> void:
 
 
 ## Größter Abstand einer Ecke (Grundfläche) eines Wagenteils zur Gleislinie.
-func _corridor_worst(v, tr) -> float:
+func _corridor_worst(v, trn) -> float:
 	var worst := 0.0
-	var track = sys.rails[tr.track]
+	var track = sys.rails[trn.track]
 	for i in v.parts.size():
 		var p: Dictionary = v.parts[i]
-		var xf: Transform3D = v.part_transform(i, tr.s)
+		var xf: Transform3D = v.part_transform(i, trn.s)
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
 				var w: Vector3 = xf * Vector3(sx * float(p["half_w"]), 0.0, sz * float(p["len"]) * 0.5)
@@ -320,11 +320,11 @@ func part_density() -> void:
 				spawned += 1
 				if leader_id < 0:
 					leader_id = sim.trains[sim.trains.size() - 1].id
-		for tr in sim.trains:
-			if tr.id == leader_id and sim.time < hold_until:
-				tr.obs_s = 150.0
-			elif tr.id == leader_id:
-				tr.obs_s = INF
+		for trn in sim.trains:
+			if trn.id == leader_id and sim.time < hold_until:
+				trn.obs_s = 150.0
+			elif trn.id == leader_id:
+				trn.obs_s = INF
 		sim.step(dt)
 		sim.take_events()
 		var list: Array = sim.trains_on(0)
@@ -334,13 +334,13 @@ func part_density() -> void:
 			min_gap = minf(min_gap, gap)
 			if gap < 0.0:
 				overlaps += 1
-	for tr in sim.trains:
-		emerg += tr.emergency_time
+	for trn in sim.trains:
+		emerg += trn.emergency_time
 	ok(max_on_track >= 3, "bis zu %d Züge gleichzeitig auf einem Gleis" % max_on_track)
 	ok(overlaps == 0 and min_gap >= B.FOLLOW_GAP - 1.0, "kein Überlappen, kleinster Abstand %.1f m (Soll mindestens %.0f m)" % [min_gap, B.FOLLOW_GAP])
 	var moving := 0
-	for tr in sim.trains:
-		if tr.v > 1.0 or tr.s > sys.rails[0].stop_s + 5.0:
+	for trn in sim.trains:
+		if trn.v > 1.0 or trn.s > sys.rails[0].stop_s + 5.0:
 			moving += 1
 	ok(moving >= sim.trains.size() - 1 or sim.trains.size() <= 1, "nach dem Freigeben fahren die Züge wieder (%d von %d)" % [moving, sim.trains.size()])
 	ok(emerg == 0.0, "Auflaufen ohne Notbremsung (%.1f s)" % emerg)
@@ -366,22 +366,22 @@ func _place_on_track(node: Node3D, track, s: float) -> void:
 	node.global_transform = Transform3D(Basis.looking_at(track.dir_at(s), Vector3.UP), Vector3(p.x, 0.0, p.z))
 
 
-func _wait_for_stop(tr, max_frames: int) -> bool:
+func _wait_for_stop(trn, max_frames: int) -> bool:
 	var n := 0
 	while n < max_frames:
 		await physics_frame
 		n += 1
-		if tr.v < 0.01 and tr.state == "run" and n > 30:
+		if trn.v < 0.01 and trn.state == "run" and n > 30:
 			return true
 	return false
 
 
-func _wait_for_move(tr, max_frames: int) -> bool:
+func _wait_for_move(trn, max_frames: int) -> bool:
 	var n := 0
 	while n < max_frames:
 		await physics_frame
 		n += 1
-		if tr.v > 1.0:
+		if trn.v > 1.0:
 			return true
 	return false
 
@@ -401,17 +401,17 @@ func part_obstacles() -> void:
 	var car := Thing.new(Vector3(1.8, 1.4, 4.2), 4)
 	main.add_child(car)
 	_place_on_track(car, track, s_obs)
-	var tr = sys.spawn_test_train(0, 100.0, 12.0)
-	var stopped: bool = await _wait_for_stop(tr, 60 * 70)
-	var gap: float = (s_obs - 2.1) - tr.s
-	ok(stopped, "Zug bleibt vor dem Auto im Gleis stehen (s=%.1f, Tempo %.2f)" % [tr.s, tr.v])
+	var trn = sys.spawn_test_train(0, 100.0, 12.0)
+	var stopped: bool = await _wait_for_stop(trn, 60 * 70)
+	var gap: float = (s_obs - 2.1) - trn.s
+	ok(stopped, "Zug bleibt vor dem Auto im Gleis stehen (s=%.1f, Tempo %.2f)" % [trn.s, trn.v])
 	ok(gap >= 1.0, "Abstand zum Hindernis %.1f m (mindestens 1 m)" % gap)
-	ok(tr.emergency_time == 0.0, "rechtzeitig, ohne Notbremsung (%.1f s)" % tr.emergency_time)
-	ok(tr.max_decel <= B.BRAKE + 0.01 and tr.max_jerk <= B.JERK + 0.02, "sanft: Bremsung höchstens %.2f m/s², Ruck %.2f m/s³" % [tr.max_decel, tr.max_jerk])
+	ok(trn.emergency_time == 0.0, "rechtzeitig, ohne Notbremsung (%.1f s)" % trn.emergency_time)
+	ok(trn.max_decel <= B.BRAKE + 0.01 and trn.max_jerk <= B.JERK + 0.02, "sanft: Bremsung höchstens %.2f m/s², Ruck %.2f m/s³" % [trn.max_decel, trn.max_jerk])
 	ok(int(sys.stats["bells"]) >= 1, "Klingel ertönt (%d)" % sys.stats["bells"])
 	car.queue_free()
-	var moved: bool = await _wait_for_move(tr, 60 * 20)
-	ok(moved, "nach dem Wegräumen fährt der Zug weiter (Tempo %.1f)" % tr.v)
+	var moved: bool = await _wait_for_move(trn, 60 * 20)
+	ok(moved, "nach dem Wegräumen fährt der Zug weiter (Tempo %.1f)" % trn.v)
 	# --- der Spieler zu Fuß im Gleis
 	sys.clear_trains()
 	var sp: Vector3 = track.pos_at(s_obs)
@@ -481,7 +481,7 @@ func part_services() -> void:
 			"tracks() liefert je Gleis eine Mittellinie (%d Gleise, %d Punkte)" % [t_lines.size(), (t_lines[0] as PackedVector3Array).size() if t_lines.size() > 0 else 0])
 	sys.clear_trains()
 	ok(not sys.blocked_in(track.pos_at(130.0), 3.0, 10.0), "ohne Zug ist blocked_in falsch")
-	var tr = sys.spawn_test_train(0, 100.0, 12.0)
+	var trn = sys.spawn_test_train(0, 100.0, 12.0)
 	ok(sys.blocked_in(track.pos_at(130.0), 3.0, 5.0), "blocked_in wahr: Zug erreicht den Punkt 30 m voraus in 2,5 s")
 	ok(not sys.blocked_in(track.pos_at(130.0), 3.0, 1.0), "blocked_in falsch: in 1 s ist er noch nicht da")
 	ok(sys.blocked_in(track.pos_at(70.0), 1.0, 0.1), "blocked_in wahr: Punkt liegt unter dem Zug")

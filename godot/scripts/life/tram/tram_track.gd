@@ -30,9 +30,9 @@ static func load_all(path: String, plan_brake := 0.8) -> Array:
 		return []
 	var out := []
 	for t in data.get("tracks", []):
-		var tr := new()
-		tr._init_from(t, float(data.get("rail_y", 0.045)), plan_brake)
-		out.append(tr)
+		var trn := new()
+		trn._init_from(t, float(data.get("rail_y", 0.045)), plan_brake)
+		out.append(trn)
 	return out
 
 
@@ -139,8 +139,8 @@ func project(p: Vector3, max_dist := 60.0) -> Vector3:
 				if not _grid.has(key):
 					continue
 				for idx in _grid[key]:
-					var q: Vector3 = _samples[idx]
-					var d := (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z)
+					var sp: Vector3 = _samples[idx]
+					var d := (sp.x - p.x) * (sp.x - p.x) + (sp.z - p.z) * (sp.z - p.z)
 					if d < best:
 						best = d
 						best_i = idx

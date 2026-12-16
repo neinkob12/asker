@@ -66,21 +66,21 @@ func setup(g: Node) -> void:
 		sim.next_spawn[i] = i * sim.headway() * 0.5
 	sim.pre_roll(130.0)
 	if String(args.get("tram_now", "0")) == "1":
-		for tr in sim.trains.duplicate():
-			sim.trains.erase(tr)
+		for trn in sim.trains.duplicate():
+			sim.trains.erase(trn)
 		sim.spawn_at_stop(0, 2.0)
 		sim.events.clear()
 	if args.has("tram_at"):
 		# für Bilder: `--tram_at=gleis,s[,tempo]` setzt einen Zug dorthin (nur diesen)
 		var parts := String(args["tram_at"]).split(",")
 		if parts.size() >= 2:
-			for tr in sim.trains.duplicate():
-				sim.trains.erase(tr)
+			for trn in sim.trains.duplicate():
+				sim.trains.erase(trn)
 			var tr_at = sim._spawn(int(parts[0]), float(parts[1]), float(parts[2]) if parts.size() > 2 else 4.0)
 			tr_at.prev_s = tr_at.s
 			sim.events.clear()
-	for tr in sim.trains:
-		_add_view(tr)
+	for trn in sim.trains:
+		_add_view(trn)
 	_query = PhysicsShapeQueryParameters3D.new()
 	_box = BoxShape3D.new()
 	_box.size = B.SCAN_BOX
@@ -156,31 +156,31 @@ func blocked_in(point: Vector3, radius: float, horizon: float) -> bool:
 		if absf(pr.y) - _half_w > radius:
 			continue
 		var s_p: float = pr.x
-		for tr in sim.trains:
-			if tr.track != i:
+		for trn in sim.trains:
+			if trn.track != i:
 				continue
-			var tail: float = tr.s - sim.length
-			var reach := _reach(tr, horizon)
+			var tail: float = trn.s - sim.length
+			var reach := _reach(trn, horizon)
 			if s_p >= tail - radius and s_p <= reach + radius:
 				return true
 	return false
 
 
 ## Strecke der Zugspitze in `horizon` Sekunden (nach der Voraussage, sonst grob aus dem Tempo).
-func _reach(tr, horizon: float) -> float:
-	var p = _pred.get(tr.id)
+func _reach(trn, horizon: float) -> float:
+	var p = _pred.get(trn.id)
 	if p == null:
-		return tr.s + tr.v * horizon + 0.5 * B.ACCEL * horizon * horizon
+		return trn.s + trn.v * horizon + 0.5 * B.ACCEL * horizon * horizon
 	var arr: PackedFloat32Array = p["s"]
 	var dt: float = B.PREDICT_DT
 	var elapsed: float = sim.time - float(p["t"])
 	var x: float = (horizon + elapsed) / dt
 	var n := arr.size() - 1
 	if x >= n:
-		return maxf(tr.s, arr[n])
+		return maxf(trn.s, arr[n])
 	var i := int(x)
 	# Der Zug kann sich seit der Voraussage verzögert haben (Hindernis): nie hinter den heutigen Stand zurückrechnen
-	return maxf(tr.s, lerpf(arr[i], arr[i + 1], x - i))
+	return maxf(trn.s, lerpf(arr[i], arr[i + 1], x - i))
 
 
 # ------------------------------------------------------------------------------------------------ Zeitschritt
@@ -196,8 +196,8 @@ func _physics_process(delta: float) -> void:
 	_scan_all(delta)
 	sim.step(delta)
 	_handle_events()
-	for tr in sim.trains:
-		var v = views.get(tr.id)
+	for trn in sim.trains:
+		var v = views.get(trn.id)
 		if v != null:
 			v.sync_bodies()
 	_push_player(delta)
@@ -224,19 +224,19 @@ func _process(delta: float) -> void:
 	if cam != null:
 		cam_pos = cam.global_position
 	var night := _night_amount()
-	for tr in sim.trains:
-		var v = views.get(tr.id)
+	for trn in sim.trains:
+		var v = views.get(trn.id)
 		if v != null:
-			v.place(tr.prev_s, tr.s, frac)
+			v.place(trn.prev_s, trn.s, frac)
 			v.update_life(cam_pos, night, delta)
 
 
-func _add_view(tr) -> void:
+func _add_view(trn) -> void:
 	var v: Node3D = View.new()
 	add_child(v)
-	v.build(tr, rails[tr.track], _rail_y)
-	views[tr.id] = v
-	tr.node = v
+	v.build(trn, rails[trn.track], _rail_y)
+	views[trn.id] = v
+	trn.node = v
 	_rebuild_exclude()
 
 
@@ -250,26 +250,26 @@ func _rebuild_exclude() -> void:
 func _handle_events() -> void:
 	for e in sim.take_events():
 		var name_: String = e[0]
-		var tr = e[1]
+		var trn = e[1]
 		match name_:
 			"spawned":
-				_add_view(tr)
-				_predict(tr)
+				_add_view(trn)
+				_predict(trn)
 			"removed":
-				var v = views.get(tr.id)
+				var v = views.get(trn.id)
 				if v != null:
-					views.erase(tr.id)
+					views.erase(trn.id)
 					v.release()
 					_rebuild_exclude()
-				_pred.erase(tr.id)
-				_obs.erase(tr.id)
-				_scan_t.erase(tr.id)
-				_bell_t.erase(tr.id)
+				_pred.erase(trn.id)
+				_obs.erase(trn.id)
+				_scan_t.erase(trn.id)
+				_bell_t.erase(trn.id)
 			"arrived":
-				Events.send("tram_arrived", {"track": tr.track, "pos": rails[tr.track].pos_at(tr.s)})
+				Events.send("tram_arrived", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
 			"departed":
-				Events.send("tram_departed", {"track": tr.track, "pos": rails[tr.track].pos_at(tr.s)})
-				var v2 = views.get(tr.id)
+				Events.send("tram_departed", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
+				var v2 = views.get(trn.id)
 				if v2 != null:
 					v2.ring()
 
@@ -280,22 +280,22 @@ func _scan_all(delta: float) -> void:
 	if not scan_enabled:
 		return
 	var space := get_world_3d().direct_space_state
-	for tr in sim.trains:
-		var id: int = tr.id
+	for trn in sim.trains:
+		var id: int = trn.id
 		_scan_t[id] = float(_scan_t.get(id, 99.0)) + delta
 		if float(_scan_t[id]) < B.SCAN_EVERY:
 			continue
 		_scan_t[id] = 0.0
 		var c0 := Time.get_ticks_usec()
-		_scan(tr, space)
+		_scan(trn, space)
 		stats["scans"] += 1
 		stats["scan_cost_us"] += Time.get_ticks_usec() - c0
 
 
 ## Sucht im Gleis vor dem Zug: Körper auf den Ebenen 2, 4 und 8 und den Spieler (auch auf Rad oder im Auto, siehe `player_pos`).
-func _scan(tr, space: PhysicsDirectSpaceState3D) -> void:
-	var track = rails[tr.track]
-	var horizon: float = clampf(tr.v * tr.v / (2.0 * B.BRAKE * 0.85) + tr.v * 1.4 + B.SCAN_RESERVE, 24.0, 160.0)
+func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
+	var track = rails[trn.track]
+	var horizon: float = clampf(trn.v * trn.v / (2.0 * B.BRAKE * 0.85) + trn.v * 1.4 + B.SCAN_RESERVE, 24.0, 160.0)
 	var len_box: float = B.SCAN_BOX.z
 	var limit: float = track.length - track.ext + 8.0           # hinter dem Kartenrand gibt es nichts mehr
 	var best := INF
@@ -303,7 +303,7 @@ func _scan(tr, space: PhysicsDirectSpaceState3D) -> void:
 	_query.shape = _box
 	var k := 0
 	while k * len_box < horizon:
-		var s0: float = tr.s + 0.3 + k * len_box
+		var s0: float = trn.s + 0.3 + k * len_box
 		k += 1
 		if s0 > limit:
 			break
@@ -314,24 +314,24 @@ func _scan(tr, space: PhysicsDirectSpaceState3D) -> void:
 	if game != null and game.player_mode() == "":
 		var pp: Vector3 = game.player_pos()
 		var pr: Vector3 = track.project(pp, 8.0)
-		if absf(pr.y) < B.PLAYER_CORRIDOR and pr.x > tr.s - 1.0 and pr.x < tr.s + horizon and pr.x < best:
-			best = maxf(pr.x - 0.5, tr.s + 0.3)
-	var id: int = tr.id
+		if absf(pr.y) < B.PLAYER_CORRIDOR and pr.x > trn.s - 1.0 and pr.x < trn.s + horizon and pr.x < best:
+			best = maxf(pr.x - 0.5, trn.s + 0.3)
+	var id: int = trn.id
 	if best < INF:
 		_obs[id] = {"s": best, "until": sim.time + B.OBSTACLE_HOLD}
 	elif _obs.has(id) and float((_obs[id] as Dictionary)["until"]) < sim.time:
 		_obs.erase(id)
 	if _obs.has(id):
-		tr.obs_s = float((_obs[id] as Dictionary)["s"])
-		var gap: float = tr.obs_s - tr.s
-		if gap < 70.0 and (tr.v > 0.5 or tr.blocked) and sim.time - float(_bell_t.get(id, -99.0)) > B.BELL_EVERY:
+		trn.obs_s = float((_obs[id] as Dictionary)["s"])
+		var gap: float = trn.obs_s - trn.s
+		if gap < 70.0 and (trn.v > 0.5 or trn.blocked) and sim.time - float(_bell_t.get(id, -99.0)) > B.BELL_EVERY:
 			_bell_t[id] = sim.time
 			var v = views.get(id)
 			if v != null:
 				v.ring()
 				stats["bells"] += 1
 	else:
-		tr.obs_s = INF
+		trn.obs_s = INF
 
 
 ## Eine Abfrage etwas (Kasten der Breite SCAN_BOX.x, Höhe SCAN_BOX.y)?
@@ -366,15 +366,15 @@ func _push_player(delta: float) -> void:
 	if GameState.down:
 		return
 	var pp: Vector3 = pl.global_position
-	for tr in sim.trains:
-		if tr.v < B.PUSH_SPEED_MIN:
+	for trn in sim.trains:
+		if trn.v < B.PUSH_SPEED_MIN:
 			continue
-		var track = rails[tr.track]
+		var track = rails[trn.track]
 		var pr: Vector3 = track.project(pp, 6.0)
 		if absf(pr.y) > _half_w + 0.35:
 			continue
 		# im Bereich der vordersten Meter des Zuges (Spitze bis 2,5 m dahinter)
-		if pr.x > tr.s + 0.6 or pr.x < tr.s - 2.5:
+		if pr.x > trn.s + 0.6 or pr.x < trn.s - 2.5:
 			continue
 		var side: float = signf(pr.z) if absf(pr.z) > 0.05 else 1.0
 		var dir: Vector3 = track.dir_at(pr.x)
@@ -382,52 +382,52 @@ func _push_player(delta: float) -> void:
 		var lateral: Vector3 = right * side
 		pl.global_position = pp + lateral * (_half_w + 0.5 - absf(pr.y)) + Vector3(0, 0.05, 0)
 		if "velocity" in pl:
-			pl.velocity = lateral * 6.0 + Vector3(0, 3.0, 0) + dir * tr.v * 0.4
+			pl.velocity = lateral * 6.0 + Vector3(0, 3.0, 0) + dir * trn.v * 0.4
 		if pl.has_method("take_damage"):
-			pl.take_damage(B.PUSH_DAMAGE + B.PUSH_DAMAGE_PER_MS * tr.v, track.pos_at(tr.s))
+			pl.take_damage(B.PUSH_DAMAGE + B.PUSH_DAMAGE_PER_MS * trn.v, track.pos_at(trn.s))
 		_push_cd = B.PUSH_COOLDOWN
 		stats["pushes"] += 1
-		Events.send("tram_hit", {"target": pl, "speed": tr.v})
+		Events.send("tram_hit", {"target": pl, "speed": trn.v})
 		break
 
 
 # ------------------------------------------------------------------------------------------------ Voraussage und Tafel
 
-func _predict(tr) -> void:
-	var entry: Dictionary = _pred.get(tr.id, {"eta": -2.0, "eta_t": -99.0})
-	entry["s"] = sim.predict_path(tr, int(B.PREDICT_SECONDS / B.PREDICT_DT), B.PREDICT_DT)
+func _predict(trn) -> void:
+	var entry: Dictionary = _pred.get(trn.id, {"eta": -2.0, "eta_t": -99.0})
+	entry["s"] = sim.predict_path(trn, int(B.PREDICT_SECONDS / B.PREDICT_DT), B.PREDICT_DT)
 	entry["t"] = sim.time
-	_pred[tr.id] = entry
+	_pred[trn.id] = entry
 
 
 func _predict_all() -> void:
-	for tr in sim.trains:
-		_predict(tr)
+	for trn in sim.trains:
+		_predict(trn)
 
 
 ## Kommende Halte eines Gleises: [{eta, line, here}] nach Zeit geordnet (eta in Sekunden ab jetzt).
 func upcoming(track: int, count: int) -> Array:
 	var out := []
-	for tr in sim.trains:
-		if tr.track != track:
+	for trn in sim.trains:
+		if trn.track != track:
 			continue
-		if tr.state == "dwell":
-			out.append({"eta": 0.0, "line": tr.line, "here": true})
-		elif not tr.served:
-			var p = _pred.get(tr.id)
+		if trn.state == "dwell":
+			out.append({"eta": 0.0, "line": trn.line, "here": true})
+		elif not trn.served:
+			var p = _pred.get(trn.id)
 			var eta := -1.0
 			if p != null and sim.time - float(p["eta_t"]) < 0.9:
 				eta = maxf(0.0, float(p["eta"]) - (sim.time - float(p["eta_t"]))) if float(p["eta"]) >= 0.0 else -1.0
 			else:
-				eta = sim.predict_eta(tr, 0.2)
+				eta = sim.predict_eta(trn, 0.2)
 				if p != null:
 					p["eta"] = eta
 					p["eta_t"] = sim.time
 			if eta >= 0.0:
 				# steht ein Zug wegen eines Hindernisses, kommt er später als gerechnet
-				if tr.blocked:
+				if trn.blocked:
 					eta += 8.0
-				out.append({"eta": eta, "line": tr.line, "here": false})
+				out.append({"eta": eta, "line": trn.line, "here": false})
 	# Züge, die noch nicht eingefahren sind
 	var ns: float = sim.next_spawn[track]
 	var counter: int = sim._counter[track]
@@ -467,8 +467,8 @@ func _update_boards() -> void:
 
 ## Nimmt alle Züge weg (Prüfung, Bild). Der Fahrplan fährt weiter, wenn `sim.spawn_enabled` an bleibt.
 func clear_trains() -> void:
-	for tr in sim.trains.duplicate():
-		var v = views.get(tr.id)
+	for trn in sim.trains.duplicate():
+		var v = views.get(trn.id)
 		if v != null:
 			v.release()
 	views.clear()
@@ -483,9 +483,9 @@ func clear_trains() -> void:
 
 ## Setzt einen Zug auf Gleis `track` an Strecke `s` (Spitze) mit Tempo `v`; sofort mit Körpern und Bild.
 func spawn_test_train(track: int, s: float, v: float):
-	var tr = sim._spawn(track, s, v)
+	var trn = sim._spawn(track, s, v)
 	sim.events.erase(sim.events.back())
-	_add_view(tr)
-	_predict(tr)
-	views[tr.id].sync_bodies()
-	return tr
+	_add_view(trn)
+	_predict(trn)
+	views[trn.id].sync_bodies()
+	return trn
