@@ -75,11 +75,23 @@ func close() -> void:
 	kind = ""
 	_clear()
 	root.visible = false
-	get_tree().paused = false
+	_unpause_soon()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if player:
 		player.input_enabled = true
 	closed.emit(old)
+
+
+## Hebt die Pause erst im nächsten Bildschritt auf, nie mitten im Physikschritt: Wird der Baum dort fortgesetzt (etwa aus einem
+## `await physics_frame`), meldet die Engine bei jedem wachen Starrkörper `Condition "p_elem->_root" is true` (self_list.h),
+## weil er beim Wiedereintritt in den Raum doppelt in die Liste der aktiven Körper käme.
+func _unpause_soon() -> void:
+	if not get_tree().process_frame.is_connected(_apply_unpause):
+		get_tree().process_frame.connect(_apply_unpause, CONNECT_ONE_SHOT)
+
+
+func _apply_unpause() -> void:
+	get_tree().paused = kind != ""
 
 
 func _centered(content: Control, width: float, anchor := "center") -> PanelContainer:
