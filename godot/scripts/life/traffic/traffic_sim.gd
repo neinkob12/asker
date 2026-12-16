@@ -1,0 +1,1059 @@
+class_name TrafficSim
+extends RefCounted
+## Die Verkehrssimulation: reine Daten, feste Schritte (`TrafficBalance.STEP`), ohne Szenenbaum (so prüft sie `tools/check_traffic.gd`
+## im Zeitraffer). Drei Schichten gegen Überlappung, wie im Browserspiel:
+##   1. Abstand in der Spur (Krauss-Modell über Spuren und Bögen hinweg, auch auf Geschwister-Bögen),
+##   2. Reservierung der Kreuzungsbögen (nur hinein, wenn kein kreuzender Bogen benutzt wird, Vorrang beachtet, hinter der
+##      Kreuzung Platz für das ganze Fahrzeug ist; Kreisel mit Fassungsgrenze),
+##   3. „nur fahren, wenn die neue Standfläche frei ist“ (Rechteck gegen Rechteck, nie umgangen).
+## Dazu: Gleiszonen (vor jeder Zone fragt `tram_probe`, nie in der Zone anhalten), Hindernisse (Spieler, Passanten, Spielerauto,
+## Rad), Busse mit Haltestellen, Unfallautos, Zufallsverkehr nach Uhrzeit. Alle Würfe aus einem eigenen Generator mit Samen.
+
+const B := preload("res://scripts/life/traffic/traffic_balance.gd")
+
+var net: TrafficNet
+var rng := RandomNumberGenerator.new()
+var time := 0.0
+var hour := 12.0
+var vehicles: Array[TrafficVeh] = []
+var lane_veh: Array = []                  # je Spur Array[TrafficVeh]
+var users: Dictionary = {}                # Bogen -> Array[TrafficVeh], die ihn reserviert haben
+var waiting: Dictionary = {}              # Bogen -> Array[TrafficVeh], die ihn als Nächstes brauchen
+var ring_load: Array[float] = []
+var obstacles: Array = []                 # {pos: Vector2, dir: Vector2, hl, hw, kind: String}
+var viewer := Vector2(1.0e6, 1.0e6)       # wo der Spieler ist (nichts Sichtbares entfernen, nichts vor der Nase einsetzen)
+var tram_probe := Callable()              # (point: Vector3, radius: float, horizon: float) -> bool
+var enabled_density := 1.0
+var stats := {
+	"spawned": 0, "crossed": 0, "removed_stuck": 0, "removed_wreck": 0, "blocked_by_check": 0, "stops_served": {},
+	"max_stuck": 0.0, "max_rail_still": 0.0, "grants": 0, "refused": 0, "spawn_failed": 0, "left": 0,
+}
+var events: Array = []                    # {type: "honk"|"removed", veh}; das System leert die Liste jedes Bild
+
+var _next_id := 1
+var _spawn_timer := 0.0
+var _bus_next: Array[float] = []
+var _rail_cache := {}
+var _last_check := 0.0
+
+
+func setup(traffic_net: TrafficNet, seed_value := 7) -> void:
+	net = traffic_net
+	rng.seed = seed_value
+	lane_veh.clear()
+	for i in net.count:
+		lane_veh.append([])
+	ring_load.clear()
+	for r in net.ring_length.size():
+		ring_load.append(0.0)
+	_bus_next.clear()
+	for b in net.buses:
+		_bus_next.append(float(b["offset"]))
+
+
+# ====================================================================================================== Aufbau, Dichte
+
+## Wunschzahl an Autos und Rädern zur Stunde `h` (aus `TrafficBalance.DENSITY`, gerade verbunden).
+func density(h: float) -> Vector2:
+	var tab: Array = B.DENSITY
+	for i in range(1, tab.size()):
+		if h <= float(tab[i][0]):
+			var a: Array = tab[i - 1]
+			var b: Array = tab[i]
+			var f := (h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001)
+			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f)) * enabled_density
+	return Vector2(tab[tab.size() - 1][1], tab[tab.size() - 1][2]) * enabled_density
+
+
+func count_kind(kinds: Array) -> int:
+	var n := 0
+	for v in vehicles:
+		if kinds.has(v.kind) and v.state != "wreck":
+			n += 1
+	return n
+
+
+## Anfangsbild: so viele Fahrzeuge, wie zur Uhrzeit gehören, verteilt über das Netz (nur auf freien Stellen).
+func fill_initial() -> void:
+	var want := density(hour)
+	var roads := net.road_lanes()
+	var tries := 0
+	while count_kind(["car"]) < int(want.x) and tries < 400:
+		tries += 1
+		var lane: int = roads[rng.randi() % roads.size()]
+		_try_place(lane, rng.randf_range(2.0, maxf(2.5, net.length[lane] - 2.0)), "car")
+	tries = 0
+	while count_kind(["bike", "scooter"]) < int(want.y) and tries < 400:
+		tries += 1
+		var lane: int = roads[rng.randi() % roads.size()]
+		_try_place(lane, rng.randf_range(2.0, maxf(2.5, net.length[lane] - 2.0)), "bike")
+	# ein Bus je Linie, wenn die Uhrzeit nach Busfahren aussieht
+	if hour > 5.5:
+		for bi in net.buses.size():
+			if rng.randf() < 0.7:
+				var b: Dictionary = net.buses[bi]
+				var total := float(b["length"])
+				for k in 6:
+					if _spawn_bus(bi, rng.randf_range(10.0, total * 0.45)):
+						break
+
+
+func _try_place(lane: int, s: float, kind_name: String) -> TrafficVeh:
+	if net.is_arc[lane]:
+		return null
+	var v := _make_vehicle(kind_name)
+	# die Front muss vor der Haltelinie des Spurendes bleiben (sonst stünde sie schon ungefragt in der Kreuzung)
+	if s + v.hl > net.length[lane] - _hold_of(v, lane) - 0.6 and not net.next[lane].is_empty():
+		return null
+	var r := _plan_route(lane)
+	if r.is_empty():
+		return null
+	v.route = r
+	_compute_rstart(v)
+	v.ri = 0
+	v.rs = s
+	v.speed = 0.0
+	_locate(v)
+	_pose(v)
+	v.prev_pos = v.pos
+	v.prev_dir = v.dir
+	if not _is_free(v):
+		return null
+	v.speed = minf(net.speed[lane] * 0.6, 8.0) if kind_name == "car" else 3.0
+	if not _add(v):
+		return null
+	return v
+
+
+func _make_vehicle(kind_name: String) -> TrafficVeh:
+	var v := TrafficVeh.new()
+	v.id = _next_id
+	_next_id += 1
+	v.seed_value = rng.randi()
+	v.kind = kind_name
+	v.pace = rng.randf_range(B.PACE_MIN, B.PACE_MAX)
+	match kind_name:
+		"bus":
+			v.model = "bus_solo"
+			v.paint = B.BUS_PAINT
+			v.accel = B.ACCEL_BUS
+			v.comfort = B.BUS_COMFORT
+			v.pace = 0.92
+		"bike", "scooter":
+			if kind_name == "bike" and rng.randf() < 0.35:
+				v.kind = "scooter"
+			v.model = v.kind
+			v.paint = B.PAINTS[rng.randi() % B.PAINTS.size()]
+			v.accel = B.ACCEL_BIKE
+			v.comfort = 2.4
+			v.pace = rng.randf_range(0.9, 1.1)
+		_:
+			v.model = _pick_model()
+			v.paint = B.TAXI_PAINT if v.model == "taxi" else B.PAINTS[rng.randi() % B.PAINTS.size()]
+			v.accel = B.ACCEL
+			v.comfort = B.COMFORT
+	var dims: Array = B.DIMS[v.model]
+	v.hl = float(dims[0])
+	v.hw = float(dims[1])
+	return v
+
+
+func _pick_model() -> String:
+	var total := 0.0
+	for e in B.CAR_WEIGHTS:
+		total += float(e[1])
+	var r := rng.randf() * total
+	for e in B.CAR_WEIGHTS:
+		r -= float(e[1])
+		if r <= 0.0:
+			return String(e[0])
+	return "klein"
+
+
+## Weg von `lane` zu einem Ausgang, mit Zwischenstation in einem Teil der Fälle (damit nicht alle geradeaus durchfahren).
+func _plan_route(lane: int) -> Array[int]:
+	var res := net._paths_from(lane)
+	var dist: PackedFloat32Array = res["dist"]
+	var sinks: Array[int] = []
+	for k in net.sinks:
+		if dist[k] < INF and k != lane:
+			sinks.append(k)
+	var out: Array[int] = []
+	if sinks.is_empty():
+		out.append(lane)
+		return out
+	var sink: int = sinks[rng.randi() % sinks.size()]
+	if rng.randf() < B.DETOUR_CHANCE:
+		var wps: Array[int] = []
+		for k in net.count:
+			if not net.is_arc[k] and dist[k] < INF and k != lane and k != sink and not net.is_exit[k]:
+				var back := net._paths_from(k)
+				if back["dist"][sink] < INF:
+					wps.append(k)
+		if not wps.is_empty():
+			var wp: int = wps[rng.randi() % wps.size()]
+			var a := net.route(lane, wp)
+			var b := net.route(wp, sink)
+			if not a.is_empty() and not b.is_empty():
+				out.append_array(a)
+				b.remove_at(0)
+				out.append_array(b)
+				return _dedupe_loop(out)
+	out = net.route(lane, sink)
+	return out
+
+
+## Ein Weg darf dieselbe Spur nicht zweimal enthalten (das Wegmaß wäre sonst mehrdeutig): bei einer Schleife kürzen.
+func _dedupe_loop(r: Array[int]) -> Array[int]:
+	var seen := {}
+	var out: Array[int] = []
+	for k in r:
+		if seen.has(k):
+			var cut: int = seen[k]
+			out.resize(cut + 1)
+			seen.clear()
+			for i in out.size():
+				seen[out[i]] = i
+			continue
+		seen[k] = out.size()
+		out.append(k)
+	return out
+
+
+func _compute_rstart(v: TrafficVeh) -> void:
+	v.rstart.clear()
+	var acc := 0.0
+	for k in v.route:
+		v.rstart.append(acc)
+		acc += net.length[k]
+
+
+func route_end(v: TrafficVeh) -> float:
+	var last := v.route.size() - 1
+	return v.rstart[last] + net.length[v.route[last]]
+
+
+## Setzt ein Fahrzeug in den Verkehr. Ragt seine Front schon über Haltelinien (kurze Spuren am Rand, lange Wagen), müssen
+## diese Bögen jetzt regulär frei gegeben werden, sonst wird es nicht eingesetzt (false).
+func _add(v: TrafficVeh) -> bool:
+	vehicles.append(v)
+	lane_veh[v.lane].append(v)
+	var fr := v.front()
+	var j := v.ri
+	while j < v.route.size() and v.rstart[j] < fr + 14.0:
+		var lane: int = v.route[j]
+		if net.is_arc[lane]:
+			var prev_lane: int = v.route[j - 1] if j > 0 else lane
+			var line_pos: float = v.rstart[j] - (_hold_of(v, prev_lane) if j > 0 else 0.0)
+			var dfa := line_pos - B.STOP_BEHIND_LINE - fr
+			if dfa < v.speed * v.speed / (2.0 * B.REQUEST_BRAKE) + 1.0 and not _try_grant(v, j):
+				vehicles.erase(v)
+				lane_veh[v.lane].erase(v)
+				for g in v.granted:
+					users[v.route[g]].erase(v)
+				v.granted.clear()
+				return false
+		j += 1
+	stats["spawned"] += 1
+	return true
+
+
+func _grant_direct(v: TrafficVeh, j: int) -> void:
+	if v.granted.has(j):
+		return
+	v.granted.append(j)
+	var arc: int = v.route[j]
+	if not users.has(arc):
+		users[arc] = []
+	users[arc].append(v)
+
+
+func remove_vehicle(v: TrafficVeh, reason := "") -> void:
+	var idx := vehicles.find(v)
+	if idx < 0:
+		return
+	vehicles.remove_at(idx)
+	lane_veh[v.lane].erase(v)
+	for j in v.granted:
+		var arc: int = v.route[j]
+		if users.has(arc):
+			users[arc].erase(v)
+	v.granted.clear()
+	events.append({"type": "removed", "veh": v, "reason": reason})
+
+
+# ====================================================================================================== Lage und Pose
+
+## Spur und Bogenlänge aus dem Wegmaß (ohne die Listen der Spuren anzufassen; für Fahrzeuge, die noch nicht im Verkehr sind).
+func _locate(v: TrafficVeh) -> void:
+	var last := v.route.size() - 1
+	while v.ri < last and v.rs >= v.rstart[v.ri + 1]:
+		v.ri += 1
+	while v.ri > 0 and v.rs < v.rstart[v.ri]:
+		v.ri -= 1
+	v.lane = v.route[v.ri]
+	v.s = v.rs - v.rstart[v.ri]
+
+
+func _pose(v: TrafficVeh) -> void:
+	v.pos = net.pos_at(v.lane, v.s)
+	v.dir = net.dir_at(v.lane, v.s)
+	if absf(v.lat) > 0.001:
+		v.pos += TrafficNet.right_of(v.dir) * v.lat
+
+
+static func obb_gap(ap: Vector2, ad: Vector2, ahl: float, ahw: float, bp: Vector2, bd: Vector2, bhl: float, bhw: float) -> float:
+	var d := bp - ap
+	var an := Vector2(-ad.y, ad.x)
+	var bn := Vector2(-bd.y, bd.x)
+	var best := absf(d.dot(ad)) - (ahl + bhl * absf(bd.dot(ad)) + bhw * absf(bn.dot(ad)))
+	var t := absf(d.dot(an)) - (ahw + bhl * absf(bd.dot(an)) + bhw * absf(bn.dot(an)))
+	best = maxf(best, t)
+	t = absf(d.dot(bd)) - (bhl + ahl * absf(ad.dot(bd)) + ahw * absf(an.dot(bd)))
+	best = maxf(best, t)
+	t = absf(d.dot(bn)) - (bhw + ahl * absf(ad.dot(bn)) + ahw * absf(an.dot(bn)))
+	return maxf(best, t)
+
+
+func _is_free(v: TrafficVeh, margin := 0.4) -> bool:
+	for o in vehicles:
+		if o == v:
+			continue
+		if o.pos.distance_squared_to(v.pos) > 400.0:
+			continue
+		if obb_gap(v.pos, v.dir, v.hl + margin, v.hw + margin * 0.5, o.pos, o.dir, o.hl, o.hw) < 0.0:
+			return false
+	return true
+
+
+# ====================================================================================================== Schritt
+
+func step(dt: float = B.STEP) -> void:
+	time += dt
+	_spawn_tick(dt)
+	_prepass()
+	var list := vehicles.duplicate()
+	for v: TrafficVeh in list:
+		if vehicles.has(v):
+			_drive(v, dt)
+	_update_ring_load()
+	_cleanup()
+
+
+func _spawn_tick(dt: float) -> void:
+	_spawn_timer -= dt
+	if _spawn_timer > 0.0:
+		return
+	_spawn_timer = B.SPAWN_EVERY * rng.randf_range(0.6, 1.4)
+	var want := density(hour)
+	# Busse nach Fahrplan
+	for bi in net.buses.size():
+		if time >= _bus_next[bi]:
+			var b: Dictionary = net.buses[bi]
+			var hw: Array = b["headway"]
+			var night := hour < 5.0 or hour > 23.0
+			var gap: float = float(hw[1]) if night else float(hw[0])
+			if _spawn_bus(bi, 0.0):
+				_bus_next[bi] = time + gap * rng.randf_range(0.9, 1.1)
+			else:
+				_bus_next[bi] = time + 5.0
+	var cars := count_kind(["car"])
+	var bikes := count_kind(["bike", "scooter"])
+	var need_car := cars < int(want.x)
+	var need_bike := bikes < int(want.y)
+	if not need_car and not need_bike:
+		return
+	var kind_name := "car"
+	if need_bike and (not need_car or rng.randf() < 0.3):
+		kind_name = "bike"
+	var lane: int = net.sources[rng.randi() % net.sources.size()]
+	var p0 := net.pos_at(lane, 0.0)
+	if p0.distance_to(viewer) < B.SPAWN_AWAY:
+		stats["spawn_failed"] += 1
+		return
+	var v := _make_vehicle(kind_name)
+	v.route = _plan_route(lane)
+	if v.route.is_empty():
+		return
+	_compute_rstart(v)
+	v.ri = 0
+	v.rs = 0.5
+	_locate(v)
+	_pose(v)
+	v.prev_pos = v.pos
+	v.prev_dir = v.dir
+	# Platz: nichts in den ersten SPAWN_CLEAR Metern der Spur
+	for o in lane_veh[lane]:
+		if o.s - o.hl < B.SPAWN_CLEAR + v.hl * 2.0:
+			stats["spawn_failed"] += 1
+			return
+	if not _is_free(v):
+		stats["spawn_failed"] += 1
+		return
+	v.speed = minf(net.speed[lane] * 0.8, 9.0) if kind_name == "car" else 4.0
+	v.from_edge = true
+	if not _add(v):
+		stats["spawn_failed"] += 1
+
+
+func _spawn_bus(bi: int, start_rs: float) -> bool:
+	var b: Dictionary = net.buses[bi]
+	var v := _make_vehicle("bus")
+	v.line_id = String(b["id"])
+	for k in b["lanes"]:
+		v.route.append(int(k))
+	_compute_rstart(v)
+	for st in b["stops"]:
+		v.stops.append(float(st))
+	v.rs = maxf(start_rs, 0.5)
+	v.ri = 0
+	_locate(v)
+	_pose(v)
+	v.prev_pos = v.pos
+	v.prev_dir = v.dir
+	if net.is_arc[v.lane]:
+		return false
+	if start_rs < 1.0:
+		if net.pos_at(v.lane, 0.0).distance_to(viewer) < B.SPAWN_AWAY:
+			return false
+		v.from_edge = true
+	for o in lane_veh[v.lane]:
+		if absf(o.s - v.s) < o.hl + v.hl + 6.0:
+			return false
+	if not _is_free(v, 0.8):
+		return false
+	# Haltestellen, die hinter dem Start liegen
+	while v.next_stop < v.stops.size() and v.stops[v.next_stop] < v.front() + 1.0:
+		v.next_stop += 1
+	v.speed = 3.0
+	return _add(v)
+
+
+## Vor jedem Schritt: Wer braucht als Nächstes welchen Bogen (für den Vorrang), und die Reservierungen der Fahrzeuge, die
+## ihren Bogen schon hinter sich haben, freigeben.
+func _prepass() -> void:
+	waiting.clear()
+	for v in vehicles:
+		# Reservierungen freigeben, wenn das Heck den Bogen verlassen hat
+		var i := 0
+		while i < v.granted.size():
+			var j: int = v.granted[i]
+			var arc: int = v.route[j]
+			var end_pos: float = v.rstart[j] + net.length[arc]
+			if v.rear() > end_pos + 0.3 or v.ri > j + 1:
+				v.granted.remove_at(i)
+				if users.has(arc):
+					users[arc].erase(v)
+			else:
+				i += 1
+		v.next_j = -1
+		v.next_df = INF
+		var j2 := v.ri
+		var fr := v.front()
+		while j2 < v.route.size():
+			var lane: int = v.route[j2]
+			if net.is_arc[lane] and not v.granted.has(j2):
+				var prev_lane: int = v.route[j2 - 1] if j2 > 0 else lane
+				var line_pos: float = v.rstart[j2] - (_hold_of(v, prev_lane) if j2 > 0 else 0.0)
+				v.next_j = j2
+				v.next_df = line_pos - B.STOP_BEHIND_LINE - fr
+				var arc: int = lane
+				if not waiting.has(arc):
+					waiting[arc] = []
+				waiting[arc].append(v)
+				break
+			if v.rstart[j2] > fr + B.LOOK_AHEAD:
+				break
+			j2 += 1
+
+
+func _cruise(v: TrafficVeh) -> float:
+	match v.kind:
+		"bike":
+			return B.BIKE_SPEED * v.pace
+		"scooter":
+			return B.SCOOTER_SPEED * v.pace
+		_:
+			return minf(net.speed[v.lane] * v.pace, 13.0)
+
+
+static func _krauss(gap: float, lead_v: float, comfort: float) -> float:
+	var g := maxf(0.0, gap - B.MIN_GAP)
+	var bt := comfort * B.REACTION
+	return -bt + sqrt(bt * bt + lead_v * lead_v + 2.0 * comfort * g)
+
+
+static func _stop_speed(dist: float, comfort: float) -> float:
+	if dist < 0.12:
+		return 0.0
+	return sqrt(2.0 * comfort * dist)
+
+
+func _drive(v: TrafficVeh, dt: float) -> void:
+	v.prev_pos = v.pos
+	v.prev_dir = v.dir
+	v.age += dt
+	v.honk_cd = maxf(0.0, v.honk_cd - dt)
+	if v.state == "wreck":
+		v.speed = 0.0
+		v.wreck_age += dt
+		return
+	if v.state == "dwell":
+		v.speed = 0.0
+		v.dwell -= dt
+		if v.dwell <= 0.0:
+			v.state = "drive"
+			v.next_stop += 1
+		return
+	var vt := _cruise(v)
+	var limit_kind := ""
+	# --- Kurventempo
+	vt = minf(vt, _curve_limit(v))
+	# --- Vordermann, Reservierung, Gleise: ein Lauf über den Weg
+	var lead_gap := INF
+	var lead_speed := 0.0
+	var stop_dist := INF
+	var stop_kind := ""
+	var fr := v.front()
+	var j := v.ri
+	var arc_blocked := false
+	while j < v.route.size():
+		var lane: int = v.route[j]
+		var base: float = v.rstart[j]
+		for o: TrafficVeh in lane_veh[lane]:
+			if o == v:
+				continue
+			var po: float = base + o.s
+			if po <= v.rs:
+				continue
+			var gap := po - v.rs - v.hl - o.hl
+			if gap < lead_gap:
+				lead_gap = gap
+				lead_speed = o.speed
+		if net.is_arc[lane]:
+			if j > v.ri:
+				var src := net.source[lane]
+				for a2 in net.next[src]:
+					if a2 == lane:
+						continue
+					for o: TrafficVeh in lane_veh[a2]:
+						if o.s - o.hl < 4.0:
+							var gap2 := base + o.s - v.rs - v.hl - o.hl
+							if gap2 < lead_gap:
+								lead_gap = gap2
+								lead_speed = o.speed
+			if not v.granted.has(j):
+				var prev_lane: int = v.route[j - 1] if j > 0 else lane
+				var line_pos: float = base - (_hold_of(v, prev_lane) if j > 0 else 0.0)
+				var df := line_pos - B.STOP_BEHIND_LINE - fr
+				var req := v.speed * v.speed / (2.0 * B.REQUEST_BRAKE) + B.REQUEST_MIN
+				if df < -0.5:
+					_grant_direct(v, j)       # schon über der Haltelinie (Notfall): raus aus der Kreuzung
+					stats["forced"] = int(stats.get("forced", 0)) + 1
+					if OS.get_environment("TRAFFIC_DEBUG") != "":
+						print("forced t=%.1f veh %d %s lane %d s=%.1f j=%d ri=%d df=%.2f arc %d speed %.1f age %.1f" % [time, v.id, v.kind, v.lane, v.s, j, v.ri, df, lane, v.speed, v.age])
+				elif df < req and _try_grant(v, j):
+					pass
+				else:
+					if df < stop_dist:
+						stop_dist = maxf(df, 0.0)
+						stop_kind = "line"
+					arc_blocked = true
+					# weiter hinten ist erst wichtig, wenn dieser Bogen frei ist
+		if not arc_blocked:
+			var zs: Array = net.zones[lane]
+			for zi in zs.size():
+				var z: Dictionary = zs[zi]
+				var zs0: float = base + float(z["s0"])
+				var zs1: float = base + float(z["s1"])
+				if v.rear() > zs1 + 0.2:
+					continue
+				var dz := zs0 - B.RAIL_MARGIN - fr
+				if fr > zs0 - 0.05:
+					continue   # steckt schon drin oder hat die Zone erreicht: raus damit
+				if v.in_zone and zs0 - fr < 5.0:
+					continue   # steht schon im Gleis und die nächste Zone schließt sich gleich an: durch, nicht dazwischen halten
+				var brake_dist := v.speed * v.speed / (2.0 * B.BRAKE)
+				var look := v.speed * v.speed / (2.0 * v.comfort) + 8.0
+				if dz > look:
+					continue
+				if dz < brake_dist - 0.2 and v.speed > 1.0:
+					continue   # kann nicht mehr halten: durch
+				if _zone_closed(v, lane, zi, z, base, zs1):
+					if dz < stop_dist:
+						stop_dist = maxf(dz, 0.0)
+						stop_kind = "rail"
+					arc_blocked = true
+					break
+		if arc_blocked:
+			break
+		if base + net.length[lane] > fr + B.LOOK_AHEAD:
+			break
+		j += 1
+	v.lead_gap = lead_gap
+	if lead_gap < INF:
+		var vk := _krauss(lead_gap, lead_speed, v.comfort)
+		if vk < vt:
+			vt = vk
+			limit_kind = "vehicle"
+	if stop_dist < INF:
+		var vs := _stop_speed(stop_dist, v.comfort)
+		if vs < vt:
+			vt = vs
+			limit_kind = stop_kind
+	# --- Haltestelle des Busses
+	if v.kind == "bus" and v.next_stop < v.stops.size():
+		var sd: float = float(v.stops[v.next_stop]) - fr
+		if sd > -1.5:
+			var vs2 := _stop_speed(maxf(sd, 0.0), v.comfort)
+			if vs2 < vt:
+				vt = vs2
+				limit_kind = "stop"
+			if sd < 0.5 and v.speed < 0.4:
+				v.state = "dwell"
+				v.dwell = rng.randf_range(B.BUS_DWELL_MIN, B.BUS_DWELL_MAX)
+				v.speed = 0.0
+				var line := v.line_id
+				var served: Dictionary = stats["stops_served"]
+				var key := "%s:%d" % [line, v.next_stop]
+				served[key] = int(served.get(key, 0)) + 1
+				return
+		else:
+			v.next_stop += 1
+	# --- Hindernisse
+	if not obstacles.is_empty():
+		var ob := _obstacle_speed(v)
+		if ob.x < vt:
+			vt = ob.x
+			limit_kind = "player" if ob.y > 0.5 else "ped"
+	v.block_kind = limit_kind
+	# --- Tempo
+	if vt >= v.speed:
+		v.speed = minf(vt, v.speed + v.accel * dt)
+	else:
+		v.speed = maxf(vt, v.speed - B.BRAKE * dt)
+	v.braking = vt < v.speed - 0.2
+	# --- Bewegen, wenn die neue Standfläche frei ist
+	var moved := _move(v, dt)
+	# --- Buchführung: stehen, festgefahren, Hupen
+	var standing := v.speed < B.STUCK_SPEED
+	if standing:
+		v.still += dt
+		if limit_kind == "" or limit_kind == "vehicle" or limit_kind == "line":
+			v.stuck += dt
+		else:
+			v.stuck += dt * 0.5
+		if limit_kind == "player" or limit_kind == "ped":
+			v.block_time += dt
+		else:
+			v.block_time = 0.0
+	else:
+		v.still = 0.0
+		v.stuck = 0.0
+		v.block_time = 0.0
+	if v.stuck > v.max_stuck:
+		v.max_stuck = v.stuck
+		if v.max_stuck > float(stats["max_stuck"]):
+			stats["max_stuck"] = v.max_stuck
+	if v.block_time > B.HORN_AFTER and v.honk_cd <= 0.0 and v.kind != "bike" and v.kind != "scooter":
+		v.honk_cd = B.HORN_EVERY
+		events.append({"type": "honk", "veh": v})
+	if v.in_zone and standing:
+		v.rail_still += dt
+		if v.rail_still > v.max_rail_still:
+			v.max_rail_still = v.rail_still
+			if v.max_rail_still > float(stats["max_rail_still"]):
+				stats["max_rail_still"] = v.max_rail_still
+	elif not v.in_zone:
+		v.rail_still = 0.0
+	if v.next_df < 1.2 and v.next_j >= 0 and v.speed < 0.5:
+		v.wait += dt
+	elif v.next_j < 0 or v.speed >= 1.0:
+		v.wait = 0.0
+	if not moved:
+		stats["blocked_by_check"] += 1
+
+
+func _move(v: TrafficVeh, dt: float) -> bool:
+	var end := route_end(v)
+	var new_rs := v.rs + v.speed * dt
+	if new_rs >= end:
+		# am Ende des Weges angekommen
+		if v.from_edge:
+			stats["crossed"] += 1
+		stats["left"] += 1
+		remove_vehicle(v, "end")
+		return true
+	var old := {"rs": v.rs, "ri": v.ri, "s": v.s, "lane": v.lane, "pos": v.pos, "dir": v.dir, "lat": v.lat}
+	v.rs = new_rs
+	var last_lane := v.lane
+	_locate_light(v)
+	# Räder halten sich rechts (nur auf Straßenspuren)
+	var lat_goal := 0.0
+	if v.kind == "bike" or v.kind == "scooter":
+		lat_goal = net.bike_side[v.lane] if not net.is_arc[v.lane] else 0.0
+	v.lat = move_toward(v.lat, lat_goal, 0.7 * dt)
+	_pose(v)
+	# Gleiszone?
+	v.in_zone = false
+	for z in net.zones[v.lane]:
+		if v.s + v.hl > float(z["s0"]) and v.s - v.hl < float(z["s1"]):
+			v.in_zone = true
+	# Prüfung: frei?
+	var blocked := false
+	for o in vehicles:
+		if o == v:
+			continue
+		var dsq := o.pos.distance_squared_to(v.pos)
+		if dsq > 400.0:
+			continue
+		var gn := obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
+		if gn < 0.02:
+			var go := obb_gap(old["pos"], old["dir"], v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
+			if gn < go - 0.0005:
+				blocked = true
+				v.blocked_by = o.id
+				break
+	if not blocked:
+		v.blocked_by = 0
+	if blocked:
+		v.rs = old["rs"]
+		v.ri = old["ri"]
+		v.lat = old["lat"]
+		_locate_light(v)
+		v.pos = old["pos"]
+		v.dir = old["dir"]
+		v.speed = 0.0
+		return false
+	v.distance += v.speed * dt
+	if last_lane != v.lane and net.is_arc[last_lane] == false:
+		pass
+	return true
+
+
+## Wie `_locate`, aber mit weniger Listenarbeit im Normalfall.
+func _locate_light(v: TrafficVeh) -> void:
+	var last := v.route.size() - 1
+	var old_lane := v.lane
+	while v.ri < last and v.rs >= v.rstart[v.ri + 1]:
+		v.ri += 1
+	while v.ri > 0 and v.rs < v.rstart[v.ri]:
+		v.ri -= 1
+	var lane: int = v.route[v.ri]
+	v.s = v.rs - v.rstart[v.ri]
+	if lane != old_lane:
+		lane_veh[old_lane].erase(v)
+		lane_veh[lane].append(v)
+		v.lane = lane
+
+
+func _curve_limit(v: TrafficVeh) -> float:
+	var best := 99.0
+	var d := 0.0
+	for step_d in [0.0, 4.0, 9.0, 15.0, 23.0]:
+		d = step_d
+		var p: float = v.rs + d
+		var j := v.ri
+		var last := v.route.size() - 1
+		while j < last and p >= v.rstart[j + 1]:
+			j += 1
+		var lim := net.limit_at(v.route[j], p - v.rstart[j])
+		if lim < 90.0:
+			best = minf(best, sqrt(lim * lim + 2.0 * v.comfort * d))
+	return best
+
+
+# ====================================================================================================== Kreuzungen
+
+## Abstand der Front zur Haltelinie: Busse halten weiter zurück, damit ihr langer Körper nicht in die Kreuzung ragt.
+func _hold_of(v: TrafficVeh, lane: int) -> float:
+	return net.hold[lane] + (net.bus_hold[lane] if v.kind == "bus" else 0.0)
+
+
+func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
+	var arc: int = v.route[j]
+	# Kreisel: Einfahrt nur, wenn der Ring nicht zu voll ist
+	var ring_id := net.arc_ring[arc]
+	if ring_id >= 0 and net.prio[arc] == 1:
+		if ring_load[ring_id] + 2.0 * v.hl + 1.0 > B.RING_FILL * float(net.ring_length[ring_id]):
+			stats["refused"] += 1
+			v.refuse = "ring"
+			return false
+	# kreuzende Bögen belegt? (mit einem Bus beteiligt zählt die lange Standfläche)
+	for c in net.conflicts[arc]:
+		if users.has(c) and not users[c].is_empty():
+			stats["refused"] += 1
+			v.refuse = "conflict %d" % c
+			return false
+	for c in net.conflicts_big[arc]:
+		if users.has(c):
+			for u: TrafficVeh in users[c]:
+				if u != v and (u.kind == "bus" or v.kind == "bus"):
+					# Wer auf einem Schwesterbogen (gleicher Anfang) hinter mir fährt, folgt mir und steht nicht im Weg
+					if net.is_arc[v.lane]:
+						var src_lane: int = net.source[v.lane]
+						if u.lane == src_lane or (net.is_arc[u.lane] and net.source[u.lane] == src_lane and u.s < v.s):
+							continue
+					stats["refused"] += 1
+					v.refuse = "conflict_bus %d" % c
+					return false
+	# Steht jemand mit seinem Körper im Weg (wartend an einer anderen Haltelinie), fährt man nicht hinein
+	if _body_in_way(v, j):
+		stats["refused"] += 1
+		v.refuse = "body"
+		return false
+	# Vorrang: Wer vorfahrtberechtigt kommt, geht vor (solange man nicht schon lange wartet)
+	if v.wait < B.YIELD_PATIENCE:
+		for y in net.yield_to[arc]:
+			if not waiting.has(y):
+				continue
+			for u: TrafficVeh in waiting[y]:
+				if u == v or u.next_df > 40.0 or u.refuse == "body":
+					continue
+				var eta := maxf(u.next_df, 0.0) / maxf(u.speed, 2.0)
+				if eta < B.YIELD_HORIZON:
+					stats["refused"] += 1
+					v.refuse = "yield %d" % u.id
+					return false
+	# hinter der Kreuzung muss das ganze Fahrzeug Platz haben
+	var room := _room_after(v, j)
+	# im Kreisel genügt die halbe Wagenlänge (der Ring fließt weiter), sonst müsste jeder Wagen eine ganze Lücke finden
+	var need := (v.hl + B.STORAGE_EXTRA + 0.6) if net.prio[arc] == 10 else (2.0 * v.hl + B.STORAGE_EXTRA)
+	if v.wait > B.ROOM_PATIENCE:
+		need = v.hl * 0.5     # wer lange wartet, darf in eine knappere Lücke (die Standfläche bleibt durch die Prüfung beim Fahren sicher)
+	if room < need:
+		stats["refused"] += 1
+		v.refuse = "room %.1f" % room
+		return false
+	# Liegt hinter dem Bogen ein kurzes Stück Gleis bis zur nächsten Haltelinie, muss auch der folgende Bogen frei sein
+	if not chained and j + 2 < v.route.size() and net.is_arc[v.route[j + 2]] and not net.is_arc[v.route[j + 1]] and not v.granted.has(j + 2):
+		var mid_lane: int = v.route[j + 1]
+		for z: Dictionary in net.zones[mid_lane]:
+			if float(z["s1"]) > net.length[mid_lane] - _hold_of(v, mid_lane) - 1.0 and not _try_grant(v, j + 2, true):
+				return false
+	_grant_direct(v, j)
+	v.wait = 0.0
+	stats["grants"] += 1
+	return true
+
+
+## Steht ein anderes Fahrzeug (wartend) dort, wo der Körper von `v` auf dem Bogen `j` entlangfährt?
+func _body_in_way(v: TrafficVeh, j: int) -> bool:
+	var arc: int = v.route[j]
+	var mid := net.pos_at(arc, net.length[arc] * 0.5)
+	var route_lanes := {}
+	for k in range(maxi(v.ri, 0), mini(j + 2, v.route.size())):
+		route_lanes[v.route[k]] = true
+	for u in vehicles:
+		if u == v or u.speed > 0.5 or route_lanes.has(u.lane):
+			continue
+		if u.pos.distance_squared_to(mid) > 900.0:
+			continue
+		var d := 0.0
+		while d <= net.length[arc]:
+			var pp := net.pos_at(arc, d)
+			if obb_gap(pp, net.dir_at(arc, d), v.hl, v.hw + 0.1, u.pos, u.dir, u.hl, u.hw) < 0.0:
+				return true
+			d += 2.0
+	return false
+
+
+## Freie Länge hinter dem Ende des Bogens `j` bis zum ersten Hindernis (Fahrzeug, Haltelinie eines belegten Bogens).
+func _room_after(v: TrafficVeh, j: int) -> float:
+	var arc: int = v.route[j]
+	var pe: float = v.rstart[j] + net.length[arc]
+	var room := 40.0
+	# Wer den Bogen schon hat und noch nicht dahinter ist, beansprucht Platz
+	if users.has(arc):
+		for u: TrafficVeh in users[arc]:
+			if u != v and u.lane != net.next[arc][0]:
+				room -= 2.0 * u.hl + 1.0
+	var k := j + 1
+	while k < v.route.size() and v.rstart[k] < pe + 40.0:
+		var lane: int = v.route[k]
+		var base: float = v.rstart[k]
+		for o: TrafficVeh in lane_veh[lane]:
+			if o == v:
+				continue
+			room = minf(room, base + o.s - o.hl - pe + o.speed * B.STORAGE_LOOKAHEAD)
+		if net.is_arc[lane]:
+			var users_here: Array = users.get(lane, [])
+			var mine := false
+			for u in users_here:
+				if u == v:
+					mine = true
+			if not mine and not users_here.is_empty():
+				var prev_hold: float = _hold_of(v, v.route[k - 1])
+				room = minf(room, base - prev_hold - pe)
+		k += 1
+	return room
+
+
+func _update_ring_load() -> void:
+	for i in ring_load.size():
+		ring_load[i] = 0.0
+	for v in vehicles:
+		var r := net.ring[v.lane]
+		if r >= 0 and r < ring_load.size():
+			ring_load[r] += 2.0 * v.hl
+
+
+# ====================================================================================================== Gleise
+
+func _zone_closed(v: TrafficVeh, lane: int, zi: int, z: Dictionary, base: float, zs1: float) -> bool:
+	# 1. Kommt oder steht ein Zug? Auch an Zonen, die sich unmittelbar anschließen (sonst bliebe man dazwischen im Gleis stehen)
+	if _tram_blocks(v, lane, zi, z):
+		return true
+	var pos := zs1
+	var moved_on := true
+	while moved_on:
+		moved_on = false
+		for k in range(v.ri, v.route.size()):
+			var base2: float = v.rstart[k]
+			if base2 > pos + 4.0:
+				break
+			var zs: Array = net.zones[v.route[k]]
+			for zi2 in zs.size():
+				var z2: Dictionary = zs[zi2]
+				if base2 + float(z2["s0"]) <= pos + 4.0 and base2 + float(z2["s1"]) > pos + 0.01:
+					if _tram_blocks(v, v.route[k], zi2, z2):
+						return true
+					pos = base2 + float(z2["s1"])
+					moved_on = true
+	# 2. Hinter der Zone muss das ganze Fahrzeug Platz haben (nie im Gleis stehen)
+	var need := 2.0 * v.hl + B.STORAGE_EXTRA
+	var room := _room_from(v, zs1)
+	return room < need
+
+
+func _tram_blocks(v: TrafficVeh, lane: int, zi: int, z: Dictionary) -> bool:
+	if not tram_probe.is_valid():
+		return false
+	var key := lane * 16 + zi
+	var horizon := 9.5 if v.kind == "bus" else 6.5
+	var ck := key * 2 + (1 if v.kind == "bus" else 0)
+	var entry: Array = _rail_cache.get(ck, [-99.0, false])
+	if time - float(entry[0]) >= B.RAIL_ASK_EVERY:
+		var mid := net.pos_at(lane, (float(z["s0"]) + float(z["s1"])) * 0.5)
+		var blocked: bool = tram_probe.call(Vector3(mid.x, 0.0, mid.y), B.RAIL_RADIUS, horizon + B.RAIL_EXTRA_HORIZON)
+		entry = [time, blocked]
+		_rail_cache[ck] = entry
+	return bool(entry[1])
+
+
+## Freie Länge ab Wegmaß `pos` bis zum ersten Fahrzeug oder zu einer Haltelinie vor einem belegten Bogen.
+func _room_from(v: TrafficVeh, pos: float) -> float:
+	var room := 40.0
+	# Schließt sich gleich die nächste Gleiszone an, zählt der Platz erst dahinter
+	var moved_on := true
+	while moved_on:
+		moved_on = false
+		for k2 in range(v.ri, v.route.size()):
+			var base2: float = v.rstart[k2]
+			if base2 > pos + 4.0:
+				break
+			for z: Dictionary in net.zones[v.route[k2]]:
+				if base2 + float(z["s0"]) <= pos + 4.0 and base2 + float(z["s1"]) > pos + 0.01:
+					pos = base2 + float(z["s1"])
+					moved_on = true
+	var k := v.ri
+	while k < v.route.size():
+		var lane: int = v.route[k]
+		var base: float = v.rstart[k]
+		if base > pos + 40.0:
+			break
+		for o: TrafficVeh in lane_veh[lane]:
+			if o == v:
+				continue
+			var rear_o: float = base + o.s - o.hl
+			if rear_o >= pos - 0.5:
+				room = minf(room, rear_o - pos)
+		if net.is_arc[lane] and k > 0 and not v.granted.has(k):
+			var line_pos: float = base - _hold_of(v, v.route[k - 1])
+			if line_pos >= pos - 0.5:
+				for c in net.conflicts[lane]:
+					if users.has(c) and not users[c].is_empty():
+						room = minf(room, line_pos - pos)
+						break
+		k += 1
+	return room
+
+
+# ====================================================================================================== Hindernisse
+
+## (Tempo, ob ein Spieler der Grund ist) für das nächste Hindernis im Korridor vor dem Fahrzeug.
+func _obstacle_speed(v: TrafficVeh) -> Vector2:
+	var near: Array = []
+	var reach := B.OBSTACLE_REACH + v.hl
+	var reach_sq := reach * reach
+	for o in obstacles:
+		if (o["pos"] as Vector2).distance_squared_to(v.pos) < reach_sq:
+			near.append(o)
+	if near.is_empty():
+		return Vector2(99.0, 0.0)
+	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
+	var best_d := INF
+	var best_player := 0.0
+	var d := B.OBSTACLE_SAMPLE
+	while d <= B.OBSTACLE_REACH:
+		var p := v.rs + d
+		var j := v.ri
+		var last := v.route.size() - 1
+		while j < last and p >= v.rstart[j + 1]:
+			j += 1
+		var lane: int = v.route[j]
+		var s: float = clampf(p - v.rstart[j], 0.0, net.length[lane])
+		var pp := net.pos_at(lane, s)
+		var dd := net.dir_at(lane, s)
+		if absf(v.lat) > 0.01:
+			pp += TrafficNet.right_of(dd) * v.lat
+		for o in near:
+			var gap := obb_gap(pp, dd, v.hl, v.hw + margin, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
+			if gap < 0.0 and d < best_d:
+				best_d = d
+				best_player = 1.0 if String(o["kind"]) != "ped" else 0.0
+		if best_d < INF:
+			break
+		d += B.OBSTACLE_SAMPLE
+	if best_d == INF:
+		return Vector2(99.0, 0.0)
+	return Vector2(_stop_speed(maxf(0.0, best_d - 1.3), v.comfort), best_player)
+
+
+# ====================================================================================================== Aufräumen
+
+func _cleanup() -> void:
+	var list := vehicles.duplicate()
+	for v: TrafficVeh in list:
+		var far := v.pos.distance_to(viewer) > B.VISIBLE_RADIUS
+		if v.state == "wreck":
+			if v.wreck_age > B.WRECK_REMOVE and far:
+				stats["removed_wreck"] += 1
+				remove_vehicle(v, "wreck")
+			continue
+		var limit := B.STUCK_REMOVE if far else B.STUCK_REMOVE_NEAR
+		if v.stuck > limit:
+			stats["removed_stuck"] += 1
+			remove_vehicle(v, "stuck")
+
+
+## Das Fahrzeug bleibt liegen (Unfall): Warnblinker, steht und blockiert.
+func wreck(v: TrafficVeh) -> void:
+	v.state = "wreck"
+	v.hazard = true
+	v.speed = 0.0
+	v.wreck_age = 0.0
+
+
+## Prüfung: Zahl der überlappenden Paare mit mehr als `tolerance` Meter Eindringtiefe (für die Prüfskripte).
+func overlaps(tolerance := 0.05) -> int:
+	var n := 0
+	for i in vehicles.size():
+		for k in range(i + 1, vehicles.size()):
+			var a: TrafficVeh = vehicles[i]
+			var b: TrafficVeh = vehicles[k]
+			if a.pos.distance_squared_to(b.pos) > 400.0:
+				continue
+			if obb_gap(a.pos, a.dir, a.hl, a.hw, b.pos, b.dir, b.hl, b.hw) < -tolerance:
+				n += 1
+	return n

@@ -1,0 +1,465 @@
+class_name TrafficSystem
+extends Node3D
+## Straßenverkehr (Auftrag 54): Autos, Busse, Räder und Roller fahren von allein. Dieses System verbindet die Rechnung
+## (`TrafficSim`, reine Daten, feste Schritte) mit der Welt: Fahrzeug-Körper (`TrafficBody`), Hindernisse (Spieler, Passanten,
+## Spielerauto), Bahn-Abfrage, Hupe und Motorbrummen, Autodiebstahl (`take_over`) und Zusammenstöße.
+## Eingehängt von `main.gd` über `SYSTEMS`; Start-Argumente: `--traffic=0` (aus), `--traffic_seed=7`.
+## Aufbau, Stellwerte und Grenzen: docs/verkehr.md.
+
+const B := preload("res://scripts/life/traffic/traffic_balance.gd")
+const ENGINE_VOICES := 4                  # so viele Motoren brummen gleichzeitig (die nächsten)
+const ENGINE_RANGE := 28.0
+const PED_SCAN := 0.2                     # Passanten als Hindernisse alle so viele Sekunden einlesen
+const PED_RANGE := 45.0
+const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
+const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
+const HIT_COOLDOWN := 1.2
+const RAM_SPEED := 4.5                    # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
+const DRIVER_ATTACK_SHARE := 0.62         # so viele Fahrer gehen auf den Dieb los, der Rest flucht und rennt
+const REFRESH_TRAM := 1.0
+const SAVE_ID := "traffic"
+
+var game: Node
+var net: TrafficNet
+var sim: TrafficSim
+var enabled := false
+var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
+var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
+
+var _root: Node3D
+var _acc := 0.0
+var _ped_timer := 0.0
+var _lod_timer := 0.0
+var _tram_timer := 0.0
+var _blink := 0.0
+var _hit_cd: Dictionary = {}
+var _ped_obstacles: Array = []
+var _engines: Array = []
+var _horns: Array = []
+var _engine_stream: AudioStream
+var _horn_streams: Array = []
+var _step_cost_us := 0.0
+var _step_count := 0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(g: Node) -> void:
+	game = g
+	var args: Dictionary = g.get("args") if g.get("args") != null else {}
+	if String(args.get("traffic", "1")) == "0":
+		print("Verkehr: aus (--traffic=0)")
+		set_process(false)
+		set_physics_process(false)
+		return
+	net = TrafficNet.new()
+	if not net.load_net():
+		push_warning("Verkehr: data/lanes.json fehlt (tools/build_lanes.py ausführen)")
+		set_process(false)
+		set_physics_process(false)
+		return
+	var seed_value := int(String(args.get("traffic_seed", "7")))
+	sim = TrafficSim.new()
+	sim.setup(net, seed_value)
+	_rng.seed = seed_value + 99
+	_root = Node3D.new()
+	_root.name = "Fahrzeuge"
+	add_child(_root)
+	_remove_parked_bus()
+	_make_audio()
+	if g.get("day_night") != null:
+		sim.hour = float(g.day_night.hour)
+	sim.viewer = _viewer()
+	sim.fill_initial()
+	_sync_bodies()
+	_register_save()
+	enabled = true
+	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
+
+
+# ====================================================================================================== Takt
+
+func _physics_process(delta: float) -> void:
+	if not enabled:
+		return
+	var t0 := Time.get_ticks_usec()
+	if game.get("day_night") != null:
+		sim.hour = float(game.day_night.hour)
+	sim.viewer = _viewer()
+	_refresh_tram(delta)
+	_refresh_obstacles(delta)
+	_acc += delta
+	var n := 0
+	while _acc >= B.STEP and n < B.MAX_FRAME_STEPS:
+		sim.step(B.STEP)
+		_acc -= B.STEP
+		n += 1
+		_step_count += 1
+	if n == B.MAX_FRAME_STEPS:
+		_acc = fmod(_acc, B.STEP)
+	_handle_events()
+	_sync_bodies()
+	var alpha := clampf(_acc / B.STEP, 0.0, 1.0)
+	for id in bodies:
+		(bodies[id] as TrafficBody).apply_pose(alpha)
+	_check_contacts()
+	_step_cost_us += float(Time.get_ticks_usec() - t0)
+
+
+func _process(delta: float) -> void:
+	if not enabled:
+		return
+	_blink += delta
+	var blink_on := fmod(_blink, 0.8) < 0.4
+	_lod_timer -= delta
+	var relod := _lod_timer <= 0.0
+	if relod:
+		_lod_timer = 0.4
+	for id in bodies:
+		var b: TrafficBody = bodies[id]
+		if relod:
+			b.set_lod(b._wanted_lod())
+		b.update_visual(delta, blink_on)
+	if relod:
+		_update_engines()
+
+
+## Mittlere Rechenzeit (Mikrosekunden) je Physikbild seit dem Start, nur zum Messen.
+func frame_cost_us() -> float:
+	return _step_cost_us / maxf(float(Engine.get_physics_frames()), 1.0)
+
+
+func _viewer() -> Vector2:
+	var p: Vector3 = game.call("player_pos") if game.has_method("player_pos") else Vector3.ZERO
+	return Vector2(p.x, p.z)
+
+
+# ====================================================================================================== Bahn und Hindernisse
+
+func _refresh_tram(delta: float) -> void:
+	_tram_timer -= delta
+	if _tram_timer > 0.0:
+		return
+	_tram_timer = REFRESH_TRAM
+	var systems: Dictionary = game.get("systems") if game.get("systems") != null else {}
+	var tram: Node = systems.get("tram")
+	if tram != null and tram.has_method("blocked_in"):
+		if not sim.tram_probe.is_valid() or sim.tram_probe.get_object() != tram:
+			sim.tram_probe = Callable(tram, "blocked_in")
+	else:
+		sim.tram_probe = Callable()
+
+
+func _refresh_obstacles(delta: float) -> void:
+	_ped_timer -= delta
+	if _ped_timer <= 0.0:
+		_ped_timer = PED_SCAN
+		_ped_obstacles.clear()
+		var me := _viewer()
+		for n in get_tree().get_nodes_in_group("pedestrians"):
+			var ped := n as Node3D
+			if ped == null or not ped.visible:
+				continue
+			var p := Vector2(ped.global_position.x, ped.global_position.z)
+			if p.distance_squared_to(me) > PED_RANGE * PED_RANGE:
+				continue
+			_ped_obstacles.append({"pos": p, "dir": Vector2.RIGHT, "hl": 0.35, "hw": 0.35, "kind": "ped"})
+	sim.obstacles.clear()
+	sim.obstacles.append_array(_ped_obstacles)
+	var cv: Node3D = game.get("current_vehicle") as Node3D
+	var riding: Object = game.get("riding")
+	if cv != null:
+		sim.obstacles.append(_obstacle_of(cv, float(cv.get("size").z) * 0.5 if cv.get("size") != null else 2.2,
+				float(cv.get("size").x) * 0.5 if cv.get("size") != null else 1.0))
+	elif riding != null and riding.get("mounted") != null:
+		sim.obstacles.append(_obstacle_of(riding.mounted as Node3D, 0.9, 0.3))
+	else:
+		var pl: Node3D = game.get("player") as Node3D
+		if pl != null:
+			sim.obstacles.append({"pos": Vector2(pl.global_position.x, pl.global_position.z), "dir": Vector2.RIGHT,
+					"hl": 0.4, "hw": 0.4, "kind": "player"})
+
+
+func _obstacle_of(node: Node3D, hl: float, hw: float) -> Dictionary:
+	var fwd := -node.global_transform.basis.z
+	var d := Vector2(fwd.x, fwd.z)
+	if d.length() < 0.01:
+		d = Vector2.RIGHT
+	return {"pos": Vector2(node.global_position.x, node.global_position.z), "dir": d.normalized(), "hl": hl, "hw": hw, "kind": "player"}
+
+
+# ====================================================================================================== Körper
+
+func _sync_bodies() -> void:
+	for v: TrafficVeh in sim.vehicles:
+		if v.node == null or not is_instance_valid(v.node):
+			var body: TrafficBody
+			if v.kind == "car":
+				body = TrafficCarBody.new()
+			else:
+				body = TrafficBody.new()
+			_root.add_child(body)
+			body.build(v, self)
+			v.node = body
+			bodies[v.id] = body
+
+
+func _handle_events() -> void:
+	for e in sim.events:
+		var v: TrafficVeh = e["veh"]
+		match String(e["type"]):
+			"removed":
+				if bodies.has(v.id):
+					var b: TrafficBody = bodies[v.id]
+					bodies.erase(v.id)
+					if is_instance_valid(b):
+						b.queue_free()
+				v.node = null
+			"honk":
+				_honk(v)
+	sim.events.clear()
+
+
+func _remove_parked_bus() -> void:
+	var world: Node = game.get("world")
+	if world == null:
+		return
+	var bus := world.get_node_or_null("Bus")
+	if bus != null:
+		bus.queue_free()
+
+
+## Anzahl lebender Fahrzeuge einer Art (für Prüfungen).
+func count_of(kinds: Array) -> int:
+	return sim.count_kind(kinds)
+
+
+# ====================================================================================================== Zusammenstöße
+
+func _check_contacts() -> void:
+	var cv: Node3D = game.get("current_vehicle") as Node3D
+	var now := Time.get_ticks_msec() * 0.001
+	if cv != null:
+		_check_rams(cv)
+		return
+	var riding: Object = game.get("riding")
+	var pl_pos: Vector3
+	var pl_hl := 0.35
+	var pl_dir := Vector2.RIGHT
+	if riding != null and riding.get("mounted") != null:
+		var m := riding.mounted as Node3D
+		pl_pos = m.global_position
+		pl_hl = 0.8
+		var f := -m.global_transform.basis.z
+		pl_dir = Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2.RIGHT
+	else:
+		var pl: Node3D = game.get("player") as Node3D
+		if pl == null:
+			return
+		pl_pos = pl.global_position
+	var me := Vector2(pl_pos.x, pl_pos.z)
+	for v: TrafficVeh in sim.vehicles:
+		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > 100.0:
+			continue
+		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, me, pl_dir, pl_hl, 0.35) > 0.05:
+			continue
+		if now < float(_hit_cd.get(v.id, 0.0)):
+			continue
+		_hit_cd[v.id] = now + HIT_COOLDOWN
+		var amount := clampf(v.speed * HIT_DAMAGE_PER_MS, 8.0, 80.0)
+		var pl_node: Node = game.get("player")
+		if pl_node != null and pl_node.has_method("take_damage"):
+			pl_node.call("take_damage", amount, Vector3(v.pos.x, 0.0, v.pos.y))
+		v.speed = 0.0
+		stats["run_over"] += 1
+		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": v.speed, "damage": amount})
+
+
+## Das Spielerauto rammt Verkehr: wer hart getroffen wird, bleibt mit Warnblinker stehen, der Fahrer steigt aus.
+func _check_rams(cv: Node3D) -> void:
+	var vel: Vector3 = cv.get("linear_velocity") if cv.get("linear_velocity") != null else Vector3.ZERO
+	if vel.length() < RAM_SPEED:
+		return
+	var size: Vector3 = cv.get("size") if cv.get("size") != null else Vector3(1.9, 1.4, 4.4)
+	var pd := Vector2((-cv.global_transform.basis.z).x, (-cv.global_transform.basis.z).z)
+	if pd.length() < 0.01:
+		return
+	pd = pd.normalized()
+	var pp := Vector2(cv.global_position.x, cv.global_position.z)
+	for v: TrafficVeh in sim.vehicles:
+		if v.state == "wreck" or v.pos.distance_squared_to(pp) > 100.0:
+			continue
+		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, pp, pd, size.z * 0.5, size.x * 0.5) > 0.15:
+			continue
+		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
+		if rel.length() < RAM_SPEED:
+			continue
+		sim.wreck(v)
+		stats["rammed"] += 1
+		Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
+		if v.kind == "car" or v.kind == "bus":
+			_driver_out(v, true)
+
+
+# ====================================================================================================== Fahrer und Diebstahl
+
+## Der Spieler nimmt ein Auto (`TrafficCarBody.hijack`): Wagen aus dem Verkehr, Fahrer steigt aus.
+func take_over(body: TrafficBody) -> Dictionary:
+	var v := body.veh
+	if v == null or not sim.vehicles.has(v):
+		return {}
+	var xf := body.global_transform
+	var info := {
+		"model": v.model, "paint": v.paint, "transform": xf,
+		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
+	}
+	_driver_out(v, false, xf)
+	bodies.erase(v.id)
+	v.node = null
+	sim.remove_vehicle(v, "hijack")
+	body.queue_free()
+	return info
+
+
+## Der Fahrer steigt an der Fahrertür aus. `angry_at_player`: nach einem Rammen; sonst nach einem Diebstahl.
+func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> void:
+	if xf == Transform3D.IDENTITY:
+		var yaw := atan2(-v.dir.x, -v.dir.y)
+		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
+	var door := xf * Vector3(-(v.hw + 0.7), 0.1, -v.hl * 0.12)
+	var peds_node: Node = game.get("peds")
+	if peds_node == null:
+		return
+	var driver := Pedestrian.new()
+	driver.name = "Fahrer%d" % v.id
+	peds_node.add_child(driver)
+	driver.setup(v.seed_value ^ 0x5bd1e995)
+	driver.global_position = door
+	stats["driver_out"] += 1
+	var pl_pos: Vector3 = game.call("player_pos") if game.has_method("player_pos") else door
+	var fights := _rng.randf() < DRIVER_ATTACK_SHARE
+	if driver.has_method("confront"):
+		driver.call("confront", pl_pos, fights)
+	elif fights:
+		driver.temper = "fight"
+		driver.state = Pedestrian.State.FIGHT
+		driver.state_time = 0.0
+		driver.fight_time = 0.0
+		driver.fight_cd = 0.8
+	else:
+		driver.temper = "flee"
+		driver.flee_from = pl_pos
+		driver.call("_begin_flee")
+	Events.send("traffic_driver_out", {"driver": driver, "pos": door, "model": v.model})
+
+
+# ====================================================================================================== Klang
+
+func _make_audio() -> void:
+	var dir := "res://assets/audio/traffic/"
+	if ResourceLoader.exists(dir + "engine.wav"):
+		var s := (load(dir + "engine.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = s.data.size() / 2
+		_engine_stream = s
+	for n in ["horn_0", "horn_1", "horn_bus"]:
+		if ResourceLoader.exists(dir + n + ".wav"):
+			_horn_streams.append(load(dir + n + ".wav"))
+	if _engine_stream != null:
+		for i in ENGINE_VOICES:
+			var p := AudioStreamPlayer3D.new()
+			p.stream = _engine_stream
+			p.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+			p.unit_size = 6.0
+			p.max_distance = ENGINE_RANGE + 6.0
+			p.volume_db = -14.0
+			p.autoplay = false
+			add_child(p)
+			_engines.append({"player": p, "veh": null})
+	for i in 2:
+		var h := AudioStreamPlayer3D.new()
+		h.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+		h.unit_size = 10.0
+		h.max_distance = 90.0
+		h.volume_db = -4.0
+		add_child(h)
+		_horns.append(h)
+
+
+func _update_engines() -> void:
+	if _engines.is_empty():
+		return
+	var me := _viewer()
+	var cand: Array = []
+	for v: TrafficVeh in sim.vehicles:
+		if v.kind == "bike" or v.kind == "scooter":
+			continue
+		var d := v.pos.distance_to(me)
+		if d < ENGINE_RANGE:
+			cand.append([d, v])
+	cand.sort_custom(func(a, b): return a[0] < b[0])
+	for i in _engines.size():
+		var e: Dictionary = _engines[i]
+		var p: AudioStreamPlayer3D = e["player"]
+		if i < cand.size():
+			var v: TrafficVeh = cand[i][1]
+			e["veh"] = v
+			if not p.playing:
+				p.play(_rng.randf() * 0.9)
+		else:
+			e["veh"] = null
+			if p.playing:
+				p.stop()
+	_follow_engines()
+
+
+func _follow_engines() -> void:
+	for e in _engines:
+		var v: TrafficVeh = e["veh"]
+		var p: AudioStreamPlayer3D = e["player"]
+		if v == null or v.node == null or not is_instance_valid(v.node):
+			if p.playing:
+				p.stop()
+			continue
+		p.global_position = (v.node as Node3D).global_position + Vector3(0, 0.6, 0)
+		var base := 0.7 if v.kind == "bus" else 0.9
+		p.pitch_scale = base + clampf(v.speed / 13.0, 0.0, 1.0) * 0.9
+		p.volume_db = -16.0 + clampf(v.speed / 13.0, 0.0, 1.0) * 5.0 + (3.0 if v.kind == "bus" else 0.0)
+
+
+func _honk(v: TrafficVeh) -> void:
+	if _horns.is_empty() or _horn_streams.is_empty() or v.node == null or not is_instance_valid(v.node):
+		return
+	stats["honks"] += 1
+	var h: AudioStreamPlayer3D = _horns[0]
+	if h.playing:
+		h = _horns[1]
+		if h.playing:
+			return
+	h.stream = _horn_streams[2] if (v.kind == "bus" and _horn_streams.size() > 2) else _horn_streams[_rng.randi() % mini(2, _horn_streams.size())]
+	h.global_position = (v.node as Node3D).global_position + Vector3(0, 1.0, 0)
+	h.play()
+	Events.send("traffic_honk", {"vehicle_kind": v.kind})
+
+
+# ====================================================================================================== Speichern
+
+## Der Verkehr selbst wird nicht gespeichert (er ergibt sich neu); nur die Zähler, damit Missionen sie lesen können.
+func _register_save() -> void:
+	if not GameState.has_method("register_section"):
+		return
+	GameState.call("register_section", SAVE_ID, Callable(self, "_save_section"), Callable(self, "_load_section"), Callable(self, "_reset_section"))
+
+
+func _save_section() -> Dictionary:
+	return stats.duplicate()
+
+
+func _reset_section() -> void:
+	for k in stats:
+		stats[k] = 0
+
+
+func _load_section(data: Dictionary) -> void:
+	for k in stats:
+		stats[k] = int(data.get(k, stats[k]))
