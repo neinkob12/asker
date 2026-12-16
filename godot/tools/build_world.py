@@ -63,6 +63,28 @@ RAIL_H = 0.045       # Schienenkopf
 INLAY_H = 0.025      # Granit-Einlage über dem Gehweg
 
 
+VEHICLE_CLASSES = ("primary", "secondary", "tertiary", "residential", "living_street", "service")
+CLOSE_GAP = 0.6      # Schlitze im Gehweg, die schmaler als das Doppelte sind, werden geschlossen
+DEBUG_GEOM: dict = {}   # Zwischenstände des Bodens für tools/plot_ground.py
+
+
+BUS_SIZE = (12.08, 3.12)   # Länge und Breite des Busnetzes (assets/vehicles/bus_solo.glb, Ursprung in der Mitte)
+
+
+def oriented_rect(cx, cy, ux, uy, length, width):
+    """Rechteck um (cx, cy), `length` längs (ux, uy), `width` quer."""
+    vx, vy = -uy, ux
+    return Polygon([(cx + ux * length / 2 + vx * width / 2, cy + uy * length / 2 + vy * width / 2),
+                    (cx + ux * length / 2 - vx * width / 2, cy + uy * length / 2 - vy * width / 2),
+                    (cx - ux * length / 2 - vx * width / 2, cy - uy * length / 2 - vy * width / 2),
+                    (cx - ux * length / 2 + vx * width / 2, cy - uy * length / 2 + vy * width / 2)])
+
+
+def car_rect(c):
+    ln, wd = CAR_SIZE[c["model"]]
+    return oriented_rect(c["x"], c["y"], math.cos(c["yaw"]), math.sin(c["yaw"]), ln, wd)
+
+
 def world(x, y, h):
     return (x, h, -y)
 
@@ -183,10 +205,16 @@ def build_ground(data, plaza, bounds):
         return (ax0 + math.sin(ang0) * s_ + math.cos(ang0) * t_, ay0 - math.cos(ang0) * s_ + math.sin(ang0) * t_)
 
     plaza_floor = Polygon([at0(1.0, -16.0), at0(1.0, 16.0), at0(66.0, 16.0), at0(66.0, -16.0)])
-    ped = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 0.3)
-           for r in data["roads"] if r["class"] == "pedestrian"]
+    # Fußgängerzonen: flache Enden und nie auf einer befahrenen Straße. Mit runden Enden ragte der Fußweg als „Zunge“ in die
+    # Fahrbahn (Rückmeldung 16.12.2026: Asphalt-Tropfen mit Bögen im Platzpflaster, Bordsteine ohne Sinn).
+    vehicle_ways = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2, cap_style="flat")
+                                for r in data["roads"] if r["class"] in VEHICLE_CLASSES])
+    ped = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 0.3, cap_style="flat")
+           .difference(vehicle_ways) for r in data["roads"] if r["class"] == "pedestrian"]
     building_union = unary_union([to_poly(b) for b in data["buildings"]])
     blocks = unary_union([to_poly(b) for b in data["blocks"]] + [plaza_floor.difference(building_union)] + ped)
+    # Platzrand glätten: schmale Schlitze (unter 1,2 m) und Spitzen schließen, Kanten vereinfachen.
+    blocks = blocks.buffer(CLOSE_GAP).buffer(-CLOSE_GAP).buffer(-0.2).buffer(0.2).simplify(0.05)
     blocks = blocks.intersection(bounds)
     green = unary_union([to_poly(g) for g in data["green"]]).intersection(bounds)
 
@@ -200,6 +228,7 @@ def build_ground(data, plaza, bounds):
     paving = walk.difference(green)
 
     print(f"  Gehweg {paving.area:.0f} m2, Wiese {lawn_area.area:.0f} m2, Gleise {track.area:.0f} m2")
+    DEBUG_GEOM.update(paving=paving, lawn=lawn_area, track=track, blocks=blocks, plaza_floor=plaza_floor)
 
     for i in range(4):
         for j in range(4):
@@ -643,12 +672,14 @@ def build_buildings(data, skip_names):
                         # Erdgeschoss-Wände für die Ladenfronten (shopfront.py): Lage der Tür und der Fenster längs der Wand.
                         ux_, uy_ = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
                         along = lambda f: (f[1] - p[0]) * ux_ + (-f[3] - p[1]) * uy_
+                        shop_name = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)] if is_shop else None
                         BUILD_EXTRAS["walls"].append({
                             "p": (round(p[0], 2), round(p[1], 2)), "q": (round(q[0], 2), round(q[1], 2)), "n": (nx, ny),
-                            "shop": bool(is_shop), "kiosk": bool(kiosk), "door": [round(along(f), 2) for f in entrances],
+                            "shop": bool(is_shop), "name": shop_name, "kiosk": bool(kiosk),
+                            "door": [round(along(f), 2) for f in entrances],
                             "windows": [round(along(f), 2) for f in ground if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
                         if is_shop and ln > 6.5 and len(shops) < 4000:
-                            nm = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)]
+                            nm = shop_name
                             mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
                             shops.append([nm, round(mx + nx * 0.24, 2), 3.37, round(-(my + ny * 0.24), 2),
                                           round(nx, 3), round(-ny, 3), round(ln - 1.0, 1)])
@@ -952,24 +983,36 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     a = stop_line.interpolate(head_s)
     b = stop_line.interpolate(head_s + 1.0)
     placement["tram"] = {"x": round(a.x, 2), "y": round(a.y, 2), "yaw": round(math.atan2(b.y - a.y, b.x - a.x), 3)}
+    # Bus als Kulisse: steht an der Bonner Straße auf der Fahrbahn. Sein Netz liegt mit dem Ursprung in der Mitte (12,08 x 3,12 m
+    # mit Spiegeln); die Lage wird so gesucht, dass das Rechteck samt Rinne (0,5 m) nicht auf dem Gehweg liegt, nicht im Gleis
+    # und von keiner Laterne, keinem Baum und keinem Ding berührt wird. Autos darunter fallen weg.
+    placement.pop("bus", None)
+    bus_len, bus_wid = BUS_SIZE
+    bus_blockers = [Point(p["x"], p["y"]).buffer(POLES.get(p["model"], FURN_RADIUS.get(p["model"], 0.4)) + 0.3)
+                    for p in placement["props"] if p["model"] not in ("manhole", "drain")]
+    bus_blockers += [Point(t["x"], t["y"]).buffer(0.8) for t in placement["trees"]]
+    bus_avoid = unary_union([walk.buffer(0.5), unary_union([r.buffer(BED_HALF + 0.4, cap_style="flat") for r in rails])]
+                            + bus_blockers)
     for road, line in roads:
-        if road.get("name") == "Bonner Straße":
-            p = line.interpolate(line.length * 0.55)
-            q = line.interpolate(line.length * 0.55 + 1)
-            side = 1
+        if road.get("name") != "Bonner Straße" or placement.get("bus"):
+            continue
+        for frac in (0.55, 0.45, 0.65, 0.35, 0.75, 0.25):
+            p = line.interpolate(line.length * frac)
+            q = line.interpolate(line.length * frac + 1)
             yaw = math.atan2(q.y - p.y, q.x - p.x)
-            placement["bus"] = {"x": round(p.x + (q.y - p.y) * (road["width"] / 2 - 1.7), 2),
-                                "y": round(p.y - (q.x - p.x) * (road["width"] / 2 - 1.7), 2),
-                                "yaw": round(yaw, 3)}
-            break
-    # Der abgestellte Bus (12 m) steht auf seiner Spur: Autos, die in seinem Rechteck parken, fallen weg.
+            ux, uy = math.cos(yaw), math.sin(yaw)
+            for lat in (road["width"] / 2 - 1.7, road["width"] / 2 - 2.1, road["width"] / 2 - 2.5, 0.8, 0.0):
+                cx, cy = p.x + uy * lat, p.y - ux * lat
+                rect = oriented_rect(cx, cy, ux, uy, bus_len + 0.4, bus_wid + 0.4)
+                if not rect.intersects(bus_avoid):
+                    placement["bus"] = {"x": round(cx, 2), "y": round(cy, 2), "yaw": round(yaw, 3)}
+                    break
+            if "bus" in placement:
+                break
     if "bus" in placement:
         bus = placement["bus"]
-        ux, uy = math.cos(bus["yaw"]), math.sin(bus["yaw"])
-        cx, cy = bus["x"] + ux * 6.0, bus["y"] + uy * 6.0
-        zone = Polygon([(cx + ux * 7.2 - uy * 1.9, cy + uy * 7.2 + ux * 1.9), (cx + ux * 7.2 + uy * 1.9, cy + uy * 7.2 - ux * 1.9),
-                        (cx - ux * 7.2 + uy * 1.9, cy - uy * 7.2 - ux * 1.9), (cx - ux * 7.2 - uy * 1.9, cy - uy * 7.2 + ux * 1.9)])
-        placement["cars"] = [c for c in placement["cars"] if not zone.intersects(Point(c["x"], c["y"]).buffer(2.4))]
+        zone = oriented_rect(bus["x"], bus["y"], math.cos(bus["yaw"]), math.sin(bus["yaw"]), bus_len + 1.0, bus_wid + 1.0)
+        placement["cars"] = [c for c in placement["cars"] if not zone.intersects(car_rect(c))]
     # Kleinkram: Fahrräder, Kübel, Außenbestuhlung, Stromkästen, Mülleimer, Wartehäuschen (eigene Regeln in clutter.py).
     zones = DoorZones(BUILD_EXTRAS["doors"])
     counts = place_clutter(placement, data["roads"], rails, walkable, building_polys, zones)
@@ -1003,7 +1046,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                   for g in (BUILD_EXTRAS["burg"]["block"].geoms if hasattr(BUILD_EXTRAS["burg"]["block"], "geoms") else [BUILD_EXTRAS["burg"]["block"]])]
     placement["bounds"] = HALF
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
-                          "taken": stops["taken"], "solids": stops["solids"]}
+                          "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"]}
     return placement
 
 

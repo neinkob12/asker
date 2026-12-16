@@ -7,6 +7,7 @@ const CURB := 0.14
 var placement: Dictionary
 var props_scene: Node3D
 var lights: Array = []          # Laternenlichter (OmniLight3D)
+var claimed := {}               # "<Modell>:<Nr>" von Dingen, die ein anderes Modul übernommen hat (Zweiräder die Fahrräder)
 var parked: Array = []          # {body: StaticBody3D, model, paint, index}
 var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 ## Möbel, die bewegliche Körper werden (`PhysProps`): {model, mm, mesh, aabb, xfs}. Sie bleiben als MultiMesh stehen, bis jemand nahe kommt.
@@ -14,7 +15,8 @@ var phys_sources: Array = []
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
 		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
-const NO_COLLIDER := ["manhole", "drain", "bikewreck"]
+# Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
+const NO_COLLIDER := ["manhole", "drain", "bikewreck", "parasol"]
 
 
 static func at(x: float, y: float, h: float = 0.0) -> Vector3:
@@ -646,6 +648,37 @@ func _add_transit() -> void:
 		bmi.add_child(body)
 
 
+## Beschriftung der Tafeln an der Haltestelle (Daten placement["stops"]["boards"], erfundene Namen, ohne Logo): Plakat im
+## Wartehäuschen, Haltestellenname unter dem Schild, Abfahrtstafel mit zwei Zeilen. Je Tafel zwei Seiten.
+const STOP_NAME := "Südtor"
+const BOARD_TEXT := {
+	"ad": {"text": "KAISER\nKühl & frisch\nseit 1893", "size": 44, "color": Color(0.42, 0.08, 0.06), "w": 0.95, "emit": 0.0},
+	"stopname": {"text": STOP_NAME, "size": 30, "color": Color(0.06, 0.32, 0.16), "w": 0.5, "emit": 0.0},
+	"screen": {"text": "5  Südtor      2 min\n11 Markt      6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
+}
+
+
+func _add_stop_boards(root: Node3D) -> void:
+	for b in placement["stops"].get("boards", []):
+		var spec: Dictionary = BOARD_TEXT.get(String(b[0]), {})
+		if spec.is_empty():
+			continue
+		var lbl := Label3D.new()
+		lbl.text = String(spec["text"])
+		lbl.font_size = int(spec["size"])
+		lbl.pixel_size = 0.0016 if b[0] == "screen" else 0.0032 if b[0] == "ad" else 0.0022
+		lbl.modulate = spec["color"]
+		lbl.outline_size = 0
+		lbl.double_sided = false
+		lbl.shaded = true if float(spec["emit"]) == 0.0 else false
+		lbl.width = float(spec["w"]) / lbl.pixel_size
+		lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lbl.position = Vector3(b[1], b[2], b[3])
+		lbl.rotation.y = atan2(float(b[4]), float(b[5]))          # Text schaut nach +Z, die Normale zeigt aus der Tafel
+		root.add_child(lbl)
+
+
 ## Haltestelle (Bahnsteige, Wartehäuschen, Schild, Tafel, Masten) aus assets/world/stops.glb und der Fahrdraht aus
 ## placement["stops"]["wires"]. Alles Feste bekommt Kollision, das Glas nicht.
 func _add_stops() -> void:
@@ -663,7 +696,11 @@ func _add_stops() -> void:
 			if m == null:
 				continue
 			if m.emission_enabled:
-				Mats.register_emissive(m, 0.2, 2.2)
+				# Abends gedämpft (Tafel und Anzeige blendeten mit Energie 2,2 weiß über, mit Glow noch stärker)
+				match m.resource_name:
+					"ad": Mats.register_emissive(m, 0.0, 0.7)
+					"screen": Mats.register_emissive(m, 0.05, 1.0)
+					_: Mats.register_emissive(m, 0.1, 0.8)
 			elif m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				mesh.surface_set_material(s, Mats.flat_from(m))
 		var copy := MeshInstance3D.new()
@@ -690,6 +727,7 @@ func _add_stops() -> void:
 	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	wmat.albedo_color = Color(0.06, 0.06, 0.07)
 	wm.surface_set_material(0, wmat)
+	_add_stop_boards(root)
 	var wi := MeshInstance3D.new()
 	wi.name = "Fahrdraht"
 	wi.mesh = wm

@@ -41,14 +41,23 @@ M = {
     "wood": Material("wood", (0.34, 0.24, 0.15, 1), roughness=0.8),
     "yellow": Material("yellow", (0.95, 0.74, 0.14, 1), roughness=0.5),
     "green": Material("green", (0.06, 0.4, 0.2, 1), roughness=0.6),
-    "ad": Material("ad", (0.9, 0.9, 0.85, 1), roughness=0.5, emissive=(0.55, 0.55, 0.5)),
-    "screen": Material("screen", (0.05, 0.05, 0.05, 1), roughness=0.4, emissive=(1.0, 0.62, 0.12)),
+    "ad": Material("ad", (0.80, 0.72, 0.58, 1), roughness=0.5, emissive=(0.5, 0.45, 0.36)),
+    "screen": Material("screen", (0.03, 0.03, 0.03, 1), roughness=0.4, emissive=(0.22, 0.14, 0.03)),
     "ticket": Material("ticket", (0.14, 0.32, 0.55, 1), roughness=0.5),
 }
 
 
 def g(x, y, h):
     return (x, h, -y)
+
+
+def board(info, kind, x, y, h, dx, dy, half_thick):
+    """Tafel mit Beschriftung: je eine Seite nach beiden Richtungen quer zu (dx, dy) (längs des Gleises). Godot baut daraus
+    Label3D (scripts/world_builder.gd, _add_stops); Eintrag: [Art, x, Höhe, z, Normale x, Normale z] in Godot-Koordinaten."""
+    nx, nz = dy, dx                       # quer zum Gleis nach rechts (Daten (dy, −dx)) in Godot-Koordinaten (x, −y)
+    for sign in (1, -1):
+        info["boards"].append([kind, round(x + nx * sign * (half_thick + 0.003), 3), round(h, 3),
+                               round(-y + nz * sign * (half_thick + 0.003), 3), round(nx * sign, 4), round(nz * sign, 4)])
 
 
 def at(line: LineString, s: float):
@@ -120,7 +129,7 @@ def build_stops(roads, walk, bounds):
     plat = Soup()
     furn = Soup()
     glass = Soup()
-    info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": []}
+    info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": [], "boards": []}
     lines = long_rails(roads)
     for li, line in enumerate(lines):
         frm, to, mid_s = stop_span(line)
@@ -178,7 +187,7 @@ def build_stops(roads, walk, bounds):
 
         # --- Wartehäuschen in der Mitte, Rücken vom Gleis weg
         mx, my, dx, dy = at(line, mid_s)
-        yaw = math.atan2(-dy, dx)                   # Drehung um Godot-Y: x-Achse des Quaders längs zum Gleis
+        yaw = math.atan2(dy, dx)                    # Drehung um Godot-Y: x-Achse des Quaders längs zum Gleis (Godot-z = -y, also Drehsinn wie atan2(dy, dx))
         # lokale Achsen: längs (dx, dy) -> Godot (dx, 0, -dy); quer nach rechts (dy, -dx) -> Godot (dy, 0, dx)
         def put(off_along, off_across, h):
             x = mx + dx * off_along + dy * off_across
@@ -196,6 +205,7 @@ def build_stops(roads, walk, bounds):
         furn.box(M["steel"], put(0, wall_off - 0.3, top + 0.3), (2.2, 0.3, 0.06), yaw)             # Stütze unter dem Sitz
         glass.box(M["glass"], put(0, wall_off, top + 1.2), (3.9, 2.1, 0.04), yaw)                  # Rückwand
         furn.box(M["ad"], put(2.5, wall_off + 0.05, top + 1.25), (1.05, 1.7, 0.1), yaw)           # Werbetafel (leuchtet)
+        board(info, "ad", mx + dx * 2.5 + dy * (wall_off + 0.05), my + dy * 2.5 - dx * (wall_off + 0.05), top + 1.25, dx, dy, 0.056)
         cx = mx + dy * centre_off
         cy = my - dx * centre_off
         info["taken"].append((round(cx, 2), round(-0 + cy, 2), 3.0))
@@ -213,26 +223,28 @@ def build_stops(roads, walk, bounds):
         sx, sy, sdx, sdy = at(line, min(line.length, to - 1.5))
         px, py = sx + sdy * (PLATFORM_TO - 0.4), sy - sdx * (PLATFORM_TO - 0.4)
         furn.tube(M["steel"], g(px, py, top), g(px, py, top + 3.1), 0.04, 6)
-        syaw = math.atan2(-sdy, sdx)
+        syaw = math.atan2(sdy, sdx)
         furn.box(M["yellow"], g(px, py, top + 2.85), (0.03, 0.56, 0.56), syaw)
         furn.box(M["green"], g(px, py, top + 2.85), (0.035, 0.3, 0.07), syaw)
         furn.box(M["green"], g(px, py, top + 2.85), (0.035, 0.07, 0.16), syaw)
+        board(info, "stopname", px, py, top + 2.64, -sdy, sdx, 0.02)        # Schild zeigt längs zum Gleis: Normale (−dy, dx)
         info["taken"].append((round(px, 2), round(py, 2), 0.5))
 
         # --- Abfahrtstafel: Mast mit Gehäuse und leuchtender Anzeige
         bx, by, bdx, bdy = at(line, mid_s + 3.9)
         qx, qy = bx + bdy * (PLATFORM_FROM + 1.35), by - bdx * (PLATFORM_FROM + 1.35)
-        byaw = math.atan2(-bdy, bdx)
+        byaw = math.atan2(bdy, bdx)
         furn.tube(M["steel"], g(qx, qy, top), g(qx, qy, top + 2.55), 0.045, 6)
         furn.box(M["steel"], g(qx, qy, top + 2.3), (0.92, 0.42, 0.12), byaw)
         furn.box(M["screen"], g(qx, qy, top + 2.3), (0.84, 0.31, 0.135), byaw)
+        board(info, "screen", qx, qy, top + 2.3, bdx, bdy, 0.0685)
         info["solids"].append(rect(qx, qy, bdx, bdy, 0.92, 0.42))
         info["taken"].append((round(qx, 2), round(qy, 2), 0.5))
 
         # --- Fahrkartenautomat
         tx_, ty_, tdx, tdy = at(line, mid_s - 3.6)
         ux, uy = tx_ + tdy * (PLATFORM_TO - 0.55), ty_ - tdx * (PLATFORM_TO - 0.55)
-        furn.box(M["ticket"], g(ux, uy, top + 0.8), (0.5, 1.6, 0.4), math.atan2(-tdy, tdx))
+        furn.box(M["ticket"], g(ux, uy, top + 0.8), (0.5, 1.6, 0.4), math.atan2(tdy, tdx))
         info["solids"].append(rect(ux, uy, tdx, tdy, 0.5, 0.4))
         info["taken"].append((round(ux, 2), round(uy, 2), 0.6))
 

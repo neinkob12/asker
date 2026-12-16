@@ -95,10 +95,10 @@ def check(placement, data, walk, track, building_polys, to_poly):
     for key in ("tram", "bus"):
         item = placement.get(key)
         if item and key == "bus":
-            ln, wd = 12.0, 2.55
+            ln, wd = 12.08, 3.12                    # Netz mit Ursprung in der Mitte (assets/vehicles/bus_solo.glb)
             ux, uy = math.cos(item["yaw"]), math.sin(item["yaw"])
             vx, vy = -uy, ux
-            cx, cy = item["x"] + ux * ln / 2, item["y"] + uy * ln / 2
+            cx, cy = item["x"], item["y"]
             bus = Polygon([(cx + ux * ln / 2 + vx * wd / 2, cy + uy * ln / 2 + vy * wd / 2),
                            (cx + ux * ln / 2 - vx * wd / 2, cy + uy * ln / 2 - vy * wd / 2),
                            (cx - ux * ln / 2 - vx * wd / 2, cy - uy * ln / 2 - vy * wd / 2),
@@ -106,6 +106,17 @@ def check(placement, data, walk, track, building_polys, to_poly):
             for k in tree.query(bus):
                 if boxes[k].intersects(bus):
                     bad("Bus auf Auto", f"Bus ({item['x']:.1f},{item['y']:.1f}) und Auto {k}")
+            if bus.intersection(walk_u).area > 0.02:
+                bad("Bus auf Gehweg", f"Bus ({item['x']:.1f},{item['y']:.1f}) {bus.intersection(walk_u).area:.2f} m2")
+            if track.intersects(bus):
+                bad("Bus im Gleiskörper", f"Bus ({item['x']:.1f},{item['y']:.1f})")
+            if plat_u.intersects(bus):
+                bad("Bus auf Bahnsteig", f"Bus ({item['x']:.1f},{item['y']:.1f})")
+            if any(building_polys[k].intersects(bus) for k in btree.query(bus)):
+                bad("Bus im Haus", f"Bus ({item['x']:.1f},{item['y']:.1f})")
+            for p in placement["props"]:
+                if p["model"] not in ON_ROAD_OK and bus.distance(Point(p["x"], p["y"])) < POLES.get(p["model"], RADIUS.get(p["model"], 0.4)):
+                    bad("Bus im Ding", f"Bus und {p['model']} ({p['x']:.1f},{p['y']:.1f})")
 
     check_tram(placement, data, roads, platforms, building_polys, btree, bad)
 
