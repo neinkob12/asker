@@ -40,7 +40,7 @@ Portiert aus dem Browser-Ableger (`src/game3d/life/lanes.ts`, `curves.ts`, `road
   **Ampeln gibt es in der Godot-Welt nicht** (keine „signal“-Props), also baut das Netz auch keine.
 * Je Spur ein Tempolimit entlang der Strecke (`limit`, aus der Krümmung), Haltelinie (`hold`), `bus_hold` (Busse halten
   weiter hinten, wo ihr langer Körper sonst fremde Bögen streifen würde), Gleiszonen (`zones`).
-* Einfahrten (`sources`) und Ausfahrten (`sinks`) liegen am Kartenrand; vier Buslinien (132, 133, 106, 142) mit je einer
+* Einfahrten (`sources`) und Ausfahrten (`sinks`) liegen am Kartenrand; vier Buslinien (31, 33, 36, 42; die Nummern sind erfunden) mit je einer
   Haltestelle (Ring, Bonner Straße, Ubierring) als Wege über Spuren.
 
 Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen aus). Danach `check_traffic.gd` laufen lassen.
