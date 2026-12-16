@@ -1421,6 +1421,12 @@ func zone_of(hit_pos: Vector3) -> String:
 	return "torso"
 
 
+## Figuren, die das Spiel braucht, nehmen keinen Schaden und lassen sich nicht bedrohen: Hein (Gruppe `dealer`), der
+## Waffenhändler (`arms_dealer`) und alle in der Gruppe `protected` (Kontakte der Missionen).
+func is_protected() -> bool:
+	return is_in_group("dealer") or is_in_group("arms_dealer") or is_in_group("protected")
+
+
 ## Schuss aus einer Schusswaffe. `damage` ist der Grundschaden der Waffe, die Zone (aus der Trefferhöhe `hit_pos`) gibt den
 ## Faktor (`zone_mults` der Waffe, sonst `CrimeBalance.ZONE_MULT`). Gibt {zone, damage, killed, ped} zurück.
 ## Wer genug abbekommt, stirbt (`dead`, bleibt liegen); Beintreffer und schwere Verletzungen werfen um, sonst flieht der
@@ -1432,7 +1438,7 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 		if state == State.RAGDOLL:
 			Ragdoll.push(ragdoll, direction, 0.3)
 		return result
-	if is_in_group("dealer") or is_in_group("arms_dealer"):
+	if is_protected():
 		return result
 	var mult: float = float(zone_mults.get(zone, CrimeBalance.ZONE_MULT[zone]))
 	var dealt := damage * mult
@@ -1500,7 +1506,7 @@ func die(direction: Vector3) -> void:
 ## Bedroht (jemand zielt auf ihn): Hände hoch oder ducken; Verkäufer (Gruppe `clerks`) bleiben so stehen, bis `release_threat`
 ## kommt. Alle anderen laufen nach ein paar Sekunden weg. Polizisten, Hein und der Waffenhändler lassen sich nicht bedrohen.
 func threaten(from_pos: Vector3) -> void:
-	if dead or role == "officer" or is_in_group("dealer") or is_in_group("arms_dealer"):
+	if dead or role == "officer" or is_protected():
 		return
 	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FIGHT]:
 		return
@@ -1546,7 +1552,7 @@ func _do_threat(delta: float) -> void:
 ## Auf jemanden zugehen (wütend, `fight` = schlagen) oder schimpfend davonlaufen. Der Verkehr ruft das für Fahrer, deren Auto
 ## geklaut wurde; ein Besitzer, dessen Auto der Spieler genommen hat, auch.
 func confront(target_pos: Vector3, fight: bool) -> void:
-	if dead or role == "officer" or is_in_group("clerks") or is_in_group("dealer") or is_in_group("arms_dealer"):
+	if dead or role == "officer" or is_in_group("clerks") or is_protected():
 		return
 	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD]:
 		return
@@ -1565,7 +1571,7 @@ func confront(target_pos: Vector3, fight: bool) -> void:
 
 ## Ein Schuss ist gefallen: weglaufen (nur, wer sich frei bewegen kann).
 func panic(from_pos: Vector3) -> void:
-	if dead or role == "officer" or is_in_group("clerks") or is_in_group("dealer") or is_in_group("arms_dealer"):
+	if dead or role == "officer" or is_in_group("clerks") or is_protected():
 		return
 	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FLEE, State.THREAT, State.FIGHT, State.AIM]:
 		return

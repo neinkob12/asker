@@ -118,6 +118,7 @@ func spawn(id: String) -> void:
 	sys.game.add_child(ped)
 	ped.setup(int(d.get("seed", 1)), {}, "dealer")
 	ped.remove_from_group("pedestrians")             # wandert nicht, gehört nicht dem Passanten-Manager
+	ped.add_to_group("protected")                    # Auftraggeber sterben nicht (Schüsse und Drohungen prallen ab)
 	ped.global_position = pos
 	ped.stand_still(false)
 	ped.look_yaw = deg_to_rad(float(d.get("yaw", 0.0)))
