@@ -17,6 +17,7 @@ var _room: Node3D = null
 var _busy := false
 var _saved_inside := ""
 var _fallback_before := Vector3.ZERO
+var _light_masks := {}                 # Sonne und Mond: Lichtmaske von draußen, solange der Spieler drinnen ist
 var _room_info: Dictionary = {}
 var _money_label: Label
 
@@ -213,14 +214,20 @@ func _process(_delta: float) -> void:
 
 
 func _set_outdoor_light(on: bool) -> void:
+	# Drinnen sind Sonne und Mond ganz aus (Maske 0): Der Raum hat keine Wände, die Schatten werfen, sonst stünden
+	# Verkäufer und Hände im Sonnenlicht. Das Umgebungslicht bleibt, die Lampen des Raums leuchten dazu.
 	for l in [game.sun, game.moon]:
 		var light := l as Light3D
 		if light == null:
 			continue
+		var key := light.get_instance_id()
 		if on:
-			light.light_cull_mask |= RoomKit.LAYER
-		else:
-			light.light_cull_mask &= ~RoomKit.LAYER
+			if _light_masks.has(key):
+				light.light_cull_mask = int(_light_masks[key])
+				_light_masks.erase(key)
+		elif not _light_masks.has(key):
+			_light_masks[key] = light.light_cull_mask
+			light.light_cull_mask = 0
 
 
 # --- Innenraum ---

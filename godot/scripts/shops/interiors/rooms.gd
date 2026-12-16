@@ -203,7 +203,7 @@ static func room_supermarkt(root: Node3D, title: String, rng: RandomNumberGenera
 	var pal := [Color(0.85, 0.25, 0.2), Color(0.95, 0.8, 0.25), Color(0.25, 0.55, 0.85), Color(0.3, 0.7, 0.4), Color(0.9, 0.55, 0.2), Color(0.8, 0.8, 0.82)]
 	# Regalgänge (Länge in z), Kühlwand hinten, Kasse links vorn
 	for i in 3:
-		K.shelf(root, Vector3(-2.4 + i * 2.2, 0.0, -0.4), Vector3(0.5, 1.7, 5.0), 4, rng, pal, PI / 2.0 * (1 if i % 2 == 0 else -1))
+		K.shelf(root, Vector3(-1.4 + i * 2.2, 0.0, -0.9), Vector3(4.6, 1.7, 0.5), 4, rng, pal, PI / 2.0 * (1 if i % 2 == 0 else -1))
 	K.box(root, Vector3(w - 0.4, 2.0, 0.6), Vector3(0, 1.0, -d / 2.0 + 0.4), K.mat(Color(0.8, 0.84, 0.88)), true)
 	K.box(root, Vector3(w - 1.0, 1.6, 0.04), Vector3(0, 1.0, -d / 2.0 + 0.72), K.glow(Color(0.75, 0.92, 1.0), 0.5))
 	var reg := K.counter(root, Vector3(-2.6, 0.0, 2.9), 2.0, Color(0.25, 0.3, 0.35), Color(0.85, 0.85, 0.85))
