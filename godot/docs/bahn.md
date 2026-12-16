@@ -15,7 +15,8 @@ steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tr
 | `scripts/life/tram/tram_sim.gd` | Simulation: Fahrplan, Regler, Halt, Abstand der Züge, Voraussage. **Ohne Szenenbaum**, feste Schritte |
 | `scripts/life/tram/tram_view.gd` | Darstellung eines Zuges: 6 Wagenteile mit Körper, Scheinwerfer, Türlicht, Klänge |
 | `scripts/life/tram/tram_system.gd` | verbindet alles mit dem Spiel: Hindernis-Abfragen, Tafel, Ereignisse, Dienste |
-| `tools/check_tram.gd` | Prüfung ohne Bild (75 Prüfungen) |
+| `scripts/life/tram/tram_passengers.gd` | Fahrgäste am Bahnsteig: Wartende, Aussteigen, Einsteigen, Flucht (Abschnitt „Fahrgäste“) |
+| `tools/check_tram.gd` | Prüfung ohne Bild (99 Prüfungen) |
 
 Die Simulation läuft in den festen Physikschritten (1/60 s). Die Körper der Wagenteile folgen dem Stand je Schritt, die Bilder
 werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_fraction()`).
@@ -80,6 +81,37 @@ Ereignis `tram_hit`.
 - Hilfen für Prüfskripte und Bilder: `clear_trains()`, `spawn_test_train(gleis, s, v)`, `upcoming(gleis, n)`, `stats`.
 - Startargumente: `--tram=0` (aus, der stehende Zug der Welt bleibt), `--tram_now=1` (ein Zug steht sofort am Bahnsteig von Gleis 0).
 
+## Fahrgäste (`tram_passengers.gd`)
+
+Auf jedem Bahnsteig stehen Wartende, bei offenen Türen steigen Leute aus, und Wartende gehen zur Tür und steigen ein. Die
+Figuren sind gewöhnliche `Pedestrian` (Navigation, Ausweichen, Treffer, Panik); das System liest nur die Bahn (`sim.trains`,
+`rails`) und das Navigationsnetz. Es ist ein Unterknoten des Bahn-Systems (`system.passengers`), ohne Bahn (`--tram=0`) gibt es
+keine Fahrgäste, `--passengers=0` schaltet nur sie ab; `system.passengers_count()` nennt die Zahl der Figuren am Bahnsteig.
+
+- **Bahnsteig und Plätze:** Die Flächen kommen aus `placement["stops"]["platforms"]` (Kartenkoordinaten, z = −y). Je Gleis wird die
+  Seite bestimmt, auf der der Bahnsteig liegt; Warteplätze alle `PAX_SPOT_STEP` (1,8 m) mit 2,7 oder 3,5 m Abstand zur Gleisachse
+  (die Kante liegt bei 1,62 m), mindestens 0,35 m vom Rand der Fläche und ohne Bank, Mast oder Wand im Weg (Kugelabfrage). Die
+  Wartenden schauen zum Gleis (Handy bei `PAX_PHONE_SHARE`, sonst Umsehen) und kehren an ihren Platz zurück, wenn ihr Zeitvertreib
+  sie losgeschickt hat.
+- **Wie viele:** je Bahnsteig nach Stunde (`PAX_WAIT_BY_HOUR`: morgens 3 bis 5, tags 2 bis 6, abends 1 bis 3, nachts 0 bis 2),
+  alle `PAX_REROLL` Sekunden neu gewürfelt. Nachschub kommt alle `PAX_REFILL_EVERY` Sekunden über die Rampe (zwei Punkte hinter den
+  Bahnsteigenden) und nie im Blickfeld des Spielers näher als `PAX_NO_POP_DIST`. **Höchstens `PAX_MAX` (12) Figuren** gleichzeitig;
+  Wartende füllen nur bis `PAX_MAX − PAX_ALIGHT_RESERVE`, damit immer jemand aussteigen kann.
+- **Halt:** Sobald die Türen eines Zuges mehr als halb offen sind, erscheinen 2 bis 5 Aussteigende an den Türen
+  (`PAX_DOOR_S`, 2,1 m von der Gleisachse) und gehen zum näheren Ende des Bahnsteigs (`alight`); dort laufen sie als Passanten weiter
+  (`stray`) und verschwinden, sobald sie außer Sicht oder weiter als `PAX_FREE_DIST` (45 m) weg sind. 2 bis 4 Wartende gehen zur
+  nächsten Tür (`board`) und sind weg, sobald sie dort sind (wer näher als `PAX_BOARD_REACH` an der Tür ist, steigt ein; endet der Weg früher, gilt auch `PAX_BOARD_NAV`).
+  Beginnen die Türen zu schließen (`DOOR_CLOSE_LEAD` plus `PAX_LATE`), bevor jemand da ist, bleibt er draußen und geht zurück an
+  seinen Platz (`back`, Zähler `stats.late`).
+- **Spieler:** Wer näher als `PAX_PLAYER_GAP` steht, tritt einen Schritt zur Seite (nie näher ans Gleis, `evade`); der neue Platz ist
+  sein Platz.
+- **Schüsse und Treffer:** `weapon_fired` in `PAX_PANIC_RADIUS` lässt Wartende weglaufen (`Pedestrian.panic`; das System der Überfälle
+  erfasst sie auch selbst). Wer flieht, bedroht wird, fällt, bewusstlos oder tot ist, verlässt den Ablauf (`flee`, `down`); ein
+  Gefallener, der an anderer Stelle neu erscheint, wird entfernt. Freigegebene Figuren fallen ohne Fehler aus der Liste.
+- `Pedestrian.walk_path(points, speed)` (neu in `pedestrian.gd`): Gehen auf einem vorgegebenen Weg ohne Navigationsnetz; `go_to`, Flucht und Treffer brechen ihn ab.
+- Prüfungen und Zahlen: `tools/check_tram.gd`, Teil 6 (`system.passengers.stats`: spawned, alighted, boarded, late, fled, freed).
+- Bild: `--tram_now=1 --hour=14 --systems=tram --pos=82.83,0.9,61.15 --yaw=133.7` (auf dem Bahnsteig von Gleis 0, Blick zur Zugmitte).
+
 ## Welt
 
 Beim Start nimmt das System den Knoten `Stadtbahn` der Welt (nur die drei Wagenteile) heraus; Haltestelle, Bahnsteige, Fahrdraht und
@@ -113,7 +145,9 @@ Hindernisse (Auto, Spieler, Passant, Sprung vor den Zug), `blocked_in`, `tracks`
 - Zwei Wagen sind immer gekuppelt; kein Einzelwagen, kein Wenden am Kartenrand (Züge verschwinden im Auslauf).
 - Der Zug ist auf jedem Gleis ein Zug einer Richtung; die Zielanzeige am Zug selbst (Rollband) gibt es nicht.
 - Die Heckleuchten des hinteren Führerstands sind die Frontlichter des Modells (leuchten nachts weiß, nicht rot).
-- Passagiere auf dem Bahnsteig, die ein- und aussteigen (Zugabe), gibt es nicht; Mitfahren ebenso nicht (nicht in dieser Runde).
+- Fahrgäste steigen nur am Bahnsteig ein und aus; im Zug sitzt oder steht niemand, Mitfahren gibt es nicht. Es gibt keine Gespräche, Gruppen oder Gepäck, und Aussteigende erscheinen an der Tür (kein Öffnen des Türflügels, das Modell hat keinen).
+- Die Bahnsteige liegen **nicht im Navigationsnetz** (Gehende dort wären zur Straße abgebogen). Die Fahrgäste gehen deshalb eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Die Rampen selbst und was hinter den zwei Ausgängen je Bahnsteig liegt, sind nicht nachgemessen.
+- Aussteigende, die am Ausgang noch im Bild sind, bleiben als Passanten, bis sie außer Sicht oder weit weg sind; wer den Bahnsteig nie verlässt, weil der Spieler zusieht, bleibt also stehen oder spaziert.
 - Hindernisse unter 1,45 m Abstand zur Gleisachse zählen; wer genau an der Bahnsteigkante steht (ab 1,62 m), wird nicht erkannt.
 - Der Spielstand speichert keine Züge: nach dem Laden läuft der Fahrplan neu an.
 - `blocked_in` sagt nur, was die Voraussage ohne Hindernisse erwartet; ein Zug, der gerade vor einem Hindernis steht, gilt als

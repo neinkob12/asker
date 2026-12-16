@@ -138,6 +138,8 @@ var threat_left := 0.0
 var threat_from := Vector3.ZERO
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
+var path_i := 0
 var gun_prop: BoneAttachment3D
 var gun_flash: Node3D
 var _flash_left := 0.0
@@ -493,6 +495,7 @@ func can_talk() -> bool:
 
 ## Gehe zu `p` mit `speed`; beim Ziel kommt `arrived` und die Figur steht.
 func go_to(p: Vector3, speed := WALK_SPEED) -> void:
+	path_points = PackedVector3Array()
 	_clear_act()
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
@@ -500,6 +503,24 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	order_target = p
 	order_speed = speed
 	agent.target_position = p
+	state = State.ORDER
+	state_time = 0.0
+	wander_time = 0.0
+
+
+## Auf einem vorgegebenen Weg gehen (Punkt für Punkt, ohne Navigationsnetz; für Flächen, die nicht im Netz liegen, etwa Bahnsteige).
+## Wie `go_to`: am Ende bleibt die Figur stehen und meldet `arrived`; `go_to`, Flucht und Treffer brechen den Weg ab.
+func walk_path(points: PackedVector3Array, speed := WALK_SPEED) -> void:
+	if points.is_empty():
+		return
+	_clear_act()
+	if state == State.AIM or state == State.THREAT:
+		state = State.PAUSE
+	_leave_seat_now()
+	path_points = points
+	path_i = 0
+	order_target = points[points.size() - 1]
+	order_speed = speed
 	state = State.ORDER
 	state_time = 0.0
 	wander_time = 0.0
@@ -581,10 +602,20 @@ func _do_stand(delta: float) -> void:
 
 func _do_order(delta: float) -> void:
 	path_timer -= delta
+	var own := not path_points.is_empty()
 	var next := agent.get_next_path_position()
+	var path_done := false
+	if own:
+		while path_i < path_points.size() and Vector2(global_position.x - path_points[path_i].x, global_position.z - path_points[path_i].z).length() < 0.4:
+			path_i += 1
+		path_done = path_i >= path_points.size()
+		if not path_done:
+			next = path_points[path_i]
 	var to := next - global_position
 	to.y = 0
-	var done := agent.is_navigation_finished() or Vector2(global_position.x - order_target.x, global_position.z - order_target.z).length() < 0.8 or state_time > 30.0
+	var done := path_done or (not own and (agent.is_navigation_finished() or Vector2(global_position.x - order_target.x, global_position.z - order_target.z).length() < 0.8)) or state_time > 30.0
+	if done:
+		path_points = PackedVector3Array()
 	if done:
 		state = State.STAND
 		stand_timer = rng.randf_range(1.0, 3.0)
@@ -592,7 +623,7 @@ func _do_order(delta: float) -> void:
 		arrived.emit()
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
-	var tv := _avoid(dir * order_speed)
+	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
 	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
 	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)

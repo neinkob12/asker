@@ -76,3 +76,29 @@ const BOARD_ROWS := 2
 const AUDIO_DIR := "res://assets/audio/tram/"
 const ROLL_DB := -8.0
 const FX_DB := -2.0
+
+# --- Fahrgäste am Bahnsteig (tram_passengers.gd)
+const PAX_MAX := 12                   # so viele Figuren höchstens gleichzeitig (Wartende, Aussteigende, Einsteigende, Abgehende)
+# Wartende je Bahnsteig nach Stunde: [von, bis, wenigstens, höchstens]; die Zahl wird alle PAX_REROLL Sekunden neu gewürfelt
+const PAX_WAIT_BY_HOUR := [[6.0, 9.0, 3, 5], [9.0, 17.0, 2, 6], [17.0, 20.0, 2, 5], [20.0, 23.0, 1, 3], [23.0, 24.0, 0, 2], [0.0, 6.0, 0, 2]]
+const PAX_ALIGHT_RESERVE := 3         # so viele Plätze der Obergrenze bleiben für Aussteigende frei (Wartende füllen nur bis PAX_MAX minus das)
+const PAX_REROLL := 90.0
+const PAX_REFILL_EVERY := 6.0         # so oft kommt höchstens eine neue Person über die Rampe
+const PAX_AXIS_MIN := 1.7             # niemand ist näher als das an der Gleisachse (Prüfung)
+const PAX_WAIT_LAT := [2.7, 3.5]      # Querabstand der Warteplätze von der Gleisachse (Kante liegt bei 1,62 m, also mind. 1 m davon weg)
+const PAX_SPOT_STEP := 1.8            # Abstand der Warteplätze entlang des Bahnsteigs
+const PAX_SPOT_GAP := 1.5             # zwei Wartende stehen mindestens so weit auseinander
+const PAX_DOOR_LAT := 2.1             # Aussteigende erscheinen so weit von der Gleisachse an der Tür
+const PAX_DOOR_S := [5.0, 11.0, 18.0, 25.0, 33.0, 40.0, 47.0, 53.0]   # Türen: Abstand hinter der Zugspitze
+const PAX_ALIGHT := [2, 5]            # so viele steigen je Halt aus (und noch Platz da ist)
+const PAX_BOARD := [2, 4]             # so viele Wartende gehen je Halt zur Tür
+const PAX_WALK_SPEED := 1.7           # Tempo zur Tür und zum Ausgang
+const PAX_BOARD_REACH := 1.1          # so nah an der Tür steigt jemand ein
+const PAX_BOARD_NAV := 3.5            # endet die Navigation so nah an der Tür, gilt die Person als angekommen
+const PAX_LATE := 0.3                 # nach DOOR_CLOSE_LEAD + das steigt niemand mehr ein
+const PAX_FREE_DIST := 45.0           # weiter weg vom Spieler (oder außer Sicht) verschwinden Abgegangene
+const PAX_STRAY_MIN := 8.0            # so lange laufen Abgegangene mindestens als Passanten herum
+const PAX_PANIC_RADIUS := 45.0        # Schüsse in dieser Nähe lassen Wartende weglaufen
+const PAX_PLAYER_GAP := 1.1           # näher steht ein Wartender nicht am Spieler (weicht zur Seite)
+const PAX_NO_POP_DIST := 30.0         # Nachschub erscheint nicht im Blickfeld des Spielers näher als das
+const PAX_PHONE_SHARE := 0.45         # so viele Wartende schauen aufs Handy
