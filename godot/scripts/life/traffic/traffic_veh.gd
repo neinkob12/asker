@@ -1,0 +1,69 @@
+class_name TrafficVeh
+extends RefCounted
+## Ein Fahrzeug der Verkehrssimulation (nur Daten). Es fährt auf einem Weg aus Spuren und Bögen (`route`); `rs` ist die Lage
+## seiner Mitte auf diesem Weg in Metern ab Wegbeginn, `lane`/`s` dieselbe Stelle als Spur und Bogenlänge.
+
+var id := 0
+var kind := "car"                  # "car", "bus", "bike", "scooter"
+var model := "klein"
+var paint := Color.GRAY
+var seed_value := 0
+var hl := 2.0                      # halbe Länge, halbe Breite der Standfläche
+var hw := 0.95
+var accel := 2.2
+var comfort := 3.2
+var pace := 1.0                    # persönliches Tempo als Anteil des Spurtempos
+
+var route: Array[int] = []
+var rstart: Array[float] = []      # Beginn jedes Wegstücks im Wegmaß
+var ri := 0
+var rs := 0.0
+var lane := 0
+var s := 0.0
+var speed := 0.0
+var lat := 0.0                     # seitlich in der Spur, rechts positiv (Räder fahren rechts)
+var pos := Vector2.ZERO            # Godot-Koordinaten (x, z) der Mitte und Fahrtrichtung
+var dir := Vector2.RIGHT
+var prev_pos := Vector2.ZERO
+var prev_dir := Vector2.RIGHT
+
+var state := "drive"               # "drive", "dwell" (Bus an der Haltestelle), "wreck" (liegengeblieben nach einem Stoß)
+var hazard := false                # Warnblinker
+var braking := false
+var granted: Array[int] = []       # Wegstücke (Bögen), die dieses Fahrzeug reserviert hat
+var next_j := -1                   # erster noch nicht reservierter Bogen auf dem Weg und der Abstand der Front zur Haltelinie
+var next_df := INF
+var wait := 0.0                    # so lange steht es an der Haltelinie
+var still := 0.0                   # so lange fast ohne Tempo
+var stuck := 0.0                   # so lange fast ohne Tempo, obwohl es fahren dürfte
+var max_stuck := 0.0
+var rail_still := 0.0              # so lange steht es in einer Gleiszone
+var max_rail_still := 0.0
+var in_zone := false
+var age := 0.0
+var wreck_age := 0.0
+var from_edge := false             # kam am Kartenrand herein (zählt beim Verlassen als „durchquert“)
+var dwell := 0.0
+var stops: Array[float] = []       # Bus: Haltepunkte im Wegmaß (Front)
+var next_stop := 0
+var line_id := ""
+var block_kind := ""               # was es gerade bremst: "vehicle", "line", "rail", "player", "ped", "stop"
+var block_time := 0.0              # so lange hält ein Spieler es auf
+var honk_cd := 0.0
+var distance := 0.0
+var lead_gap := INF
+var refuse := ""                   # warum die Kreuzung zuletzt nicht frei gegeben wurde (zum Prüfen)
+var blocked_by := 0               # Kennung des Fahrzeugs, dessen Standfläche den Schritt verhindert hat
+var node: Node3D = null            # Darstellung (gehört dem System, nicht der Simulation)
+
+
+func front() -> float:
+	return rs + hl
+
+
+func rear() -> float:
+	return rs - hl
+
+
+func lane_at_route_end() -> bool:
+	return ri >= route.size() - 1
