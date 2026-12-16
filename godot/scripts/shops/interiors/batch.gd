@@ -39,7 +39,7 @@ func pop() -> void:
 
 
 func triangles() -> int:
-	return _idx.size() / 3
+	return int(_idx.size() / 3.0)
 
 
 ## Quader um die Mitte `pos`. `glow` 0 = matt. `bottom` = false lässt die Unterseite weg (steht auf dem Boden).

@@ -151,7 +151,7 @@ static func price_rail(b: RoomBatch, pos: Vector3, width: float, rng: RandomNumb
 static func shelf_unit(b: RoomBatch, pos: Vector3, yaw: float, size: Vector3, rows: int, rng: RandomNumberGenerator, palette: Array, kind := "mixed", rails := false, collide := true, frame := Color(0.28, 0.28, 0.3)) -> void:
 	b.push(pos, yaw)
 	var side := frame
-	var board := frame.lightened(0.15)
+	var panel := frame.lightened(0.15)
 	b.box(Vector3(0.04, size.y, size.z), Vector3(-size.x / 2.0 + 0.02, size.y / 2.0, 0), side, 0.0, false)
 	b.box(Vector3(0.04, size.y, size.z), Vector3(size.x / 2.0 - 0.02, size.y / 2.0, 0), side, 0.0, false)
 	b.box(Vector3(size.x, size.y, 0.02), Vector3(0, size.y / 2.0, -size.z / 2.0 + 0.01), frame.darkened(0.45), 0.0, false)
@@ -160,7 +160,7 @@ static func shelf_unit(b: RoomBatch, pos: Vector3, yaw: float, size: Vector3, ro
 	var gap := (size.y - 0.15) / float(rows)
 	for r in rows:
 		var y := 0.12 + gap * float(r)
-		b.box(Vector3(size.x - 0.08, 0.025, size.z), Vector3(0, y, 0), board)
+		b.box(Vector3(size.x - 0.08, 0.025, size.z), Vector3(0, y, 0), panel)
 		if rails:
 			price_rail(b, Vector3(0, y + 0.0, size.z / 2.0 + 0.004), size.x - 0.1, rng)
 		var x := -size.x / 2.0 + 0.1
@@ -194,7 +194,7 @@ static func shelf_unit(b: RoomBatch, pos: Vector3, yaw: float, size: Vector3, ro
 						x += 0.13
 			x += 0.04
 	# Oberkante
-	b.box(Vector3(size.x, 0.03, size.z), Vector3(0, size.y - 0.015, 0), board)
+	b.box(Vector3(size.x, 0.03, size.z), Vector3(0, size.y - 0.015, 0), panel)
 	b.pop()
 
 

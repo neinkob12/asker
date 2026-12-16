@@ -1630,22 +1630,40 @@ func build_gun() -> void:
 	gun_prop.name = "Pistole"
 	gun_prop.bone_name = "DEF-hand.R"
 	skeleton.add_child(gun_prop)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.07, 0.075, 0.09)
-	mat.metallic = 0.5
-	mat.roughness = 0.45
-	var parts := [[Vector3(0.034, 0.17, 0.036), Vector3(0, 0.1, 0.028)], [Vector3(0.03, 0.045, 0.085), Vector3(0, 0.02, -0.02)]]
+	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
+	var slide_mat := StandardMaterial3D.new()
+	slide_mat.albedo_color = Color(0.1, 0.105, 0.12)
+	slide_mat.metallic = 0.5
+	slide_mat.roughness = 0.45
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color(0.3, 0.31, 0.34)
+	frame_mat.roughness = 0.6
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.02, 0.02, 0.025)
+	dark_mat.roughness = 0.9
+	var parts := [
+		[Vector3(0.034, 0.2, 0.038), Vector3(0, 0.1, 0.03), slide_mat],        # Schlitten
+		[Vector3(0.028, 0.16, 0.026), Vector3(0, 0.09, 0.0), frame_mat],       # Griffstück unter dem Schlitten
+		[Vector3(0.03, 0.044, 0.1), Vector3(0, 0.0, -0.05), frame_mat],        # Griff
+		[Vector3(0.034, 0.05, 0.012), Vector3(0, 0.0, -0.105), dark_mat],      # Magazinboden
+		[Vector3(0.01, 0.012, 0.045), Vector3(0, 0.095, -0.02), frame_mat],    # Abzugsbügel vorn
+		[Vector3(0.01, 0.07, 0.01), Vector3(0, 0.065, -0.036), frame_mat],     # Abzugsbügel unten
+		[Vector3(0.008, 0.01, 0.026), Vector3(0, 0.055, -0.012), dark_mat],    # Abzug
+		[Vector3(0.012, 0.012, 0.012), Vector3(0, 0.2, 0.026), dark_mat],      # Mündung
+		[Vector3(0.008, 0.012, 0.014), Vector3(0, 0.185, 0.054), frame_mat],   # Korn
+		[Vector3(0.022, 0.014, 0.01), Vector3(0, 0.0, 0.054), frame_mat],      # Kimme
+	]
 	for part in parts:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = part[0]
 		mi.mesh = bm
-		mi.material_override = mat
+		mi.material_override = part[2]
 		mi.position = part[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gun_prop.add_child(mi)
 	gun_flash = Node3D.new()
-	gun_flash.position = Vector3(0, 0.2, 0.028)
+	gun_flash.position = Vector3(0, 0.22, 0.03)
 	var fm := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.05

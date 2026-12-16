@@ -70,7 +70,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 2:
 		b.cyl(0.2, 0.17, 0.13, Vector3(0.45 + i * 0.5, 1.07, cz + 0.05), Color(0.72, 0.52, 0.28), 0.0, 9)
 		for k in 4:
-			_bread(b, Vector3(0.45 + i * 0.5 + (k % 2) * 0.12 - 0.06, 1.2, cz + 0.05 + (k / 2) * 0.1 - 0.05), 2, rng)
+			_bread(b, Vector3(0.45 + i * 0.5 + (k % 2) * 0.12 - 0.06, 1.2, cz + 0.05 + (k >> 1) * 0.1 - 0.05), 2, rng)
 	b.cyl(0.14, 0.14, 0.015, Vector3(1.55, 1.07, cz + 0.05), Color(0.9, 0.9, 0.92), 0.0, 8)
 	b.cyl(0.012, 0.012, 0.12, Vector3(1.55, 1.085, cz + 0.05), Color(0.8, 0.8, 0.82), 0.0, 5)
 	for k in 3:

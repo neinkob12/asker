@@ -89,8 +89,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	if rng.randf() < 0.5:
 		fruits.reverse()
 	for i in 4:
-		RoomProps.produce(b, Vector3(2.0 + (i % 2) * 0.65, 0.0, 1.8 + (i / 2) * 0.5), 0.0, fruits[i], rng, Vector3(0.6, 0.45, 0.42), i == 2)
-		b.solid(Vector3(0.6, 0.45, 0.42), Vector3(2.0 + (i % 2) * 0.65, 0.225, 1.8 + (i / 2) * 0.5))
+		RoomProps.produce(b, Vector3(2.0 + (i % 2) * 0.65, 0.0, 1.8 + (i >> 1) * 0.5), 0.0, fruits[i], rng, Vector3(0.6, 0.45, 0.42), i == 2)
+		b.solid(Vector3(0.6, 0.45, 0.42), Vector3(2.0 + (i % 2) * 0.65, 0.225, 1.8 + (i >> 1) * 0.5))
 	for lv in 3:
 		for i in 3:
 			var c: Color = [Color(0.3, 0.55, 0.8), Color(0.35, 0.7, 0.4), Color(0.85, 0.75, 0.3)][(i + lv) % 3]
