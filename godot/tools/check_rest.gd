@@ -21,7 +21,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"nocustomers": "1", "nopatrol": "1"}
+	main.args = {"systems": "none", "nocustomers": "1", "nopatrol": "1"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 600:

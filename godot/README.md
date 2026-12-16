@@ -29,7 +29,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | E an Rad oder E-Roller | Auf- und Absteigen (W treten, S bremsen, A D lenken) |
 | N | Tageszeit weiter: Abend, Nacht, Tag |
 | T | Uhr laufen lassen |
-| H | Tastenhilfe ein/aus, F3 Bilder pro Sekunde, R zurück zum Start |
+| H | Tastenhilfe ein/aus, F3 Bilder pro Sekunde, F5 zurück zum Start |
 
 ## Was der Prototyp zeigt
 

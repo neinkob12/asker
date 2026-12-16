@@ -10,6 +10,7 @@ var failures := 0
 
 func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"systems": "none"}          # ruhige Welt: Bahn und Bus stehen als Kulisse
 	root.add_child(main)
 	var guard := 0
 	while not main.game_ready and guard < 600:
@@ -19,9 +20,13 @@ func _initialize() -> void:
 		await physics_frame
 	var space := root.world_3d.direct_space_state
 	var parts: Array = []
-	for mi in main.world.get_node("Stadtbahn").get_children():
-		if mi is MeshInstance3D:
-			parts.append(mi)
+	for group_name in ["Stadtbahn", "Bus"]:
+		var group := main.world.get_node_or_null(group_name) as Node
+		if group == null:
+			continue
+		for mi in group.get_children():
+			if mi is MeshInstance3D:
+				parts.append(mi)
 	var tram_n := parts.size()
 	print("Teile in der Gruppe Stadtbahn: ", tram_n)
 	for k in parts.size():

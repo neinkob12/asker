@@ -46,6 +46,10 @@ var since_hit := 99.0
 var world_seed := Balance.WORLD_SEED
 var rng := RandomNumberGenerator.new()
 var _autosave_timer := 0.0
+## Eigene Abschnitte der Systeme im Spielstand (Auftrag 54): Kennung -> {save, load, reset}. Ein System meldet sich mit
+## `register_section` an und muss diese Datei nicht ändern.
+var _sections := {}
+var _section_data := {}            # geladene Abschnitte (auch von Systemen, die gerade nicht laufen: sie gehen nicht verloren)
 
 const WEEKDAYS := ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
@@ -76,6 +80,7 @@ func reset() -> void:
 	since_hit = 99.0
 	world_seed = Balance.WORLD_SEED
 	rng.seed = world_seed
+	_sections_reset()
 	changed.emit()
 
 
@@ -87,6 +92,34 @@ func new_game() -> void:
 	tips_seen = keep_tips
 	tips_enabled = keep_enabled
 	new_game_started.emit()
+
+
+# --- Abschnitte der Systeme ---
+
+## Meldet einen eigenen Abschnitt im Spielstand an. `save_cb() -> Dictionary` liefert reine JSON-Daten (Zahlen, Texte, Listen,
+## Dictionaries; Vector3 als [x, y, z]), `load_cb(d: Dictionary)` liest sie wieder (fehlende Felder mit Standardwert!),
+## `reset_cb()` setzt bei "Neues Spiel" zurück. Liegt schon ein geladener Stand vor, wird `load_cb` sofort gerufen.
+func register_section(id: String, save_cb: Callable, load_cb: Callable, reset_cb := Callable()) -> void:
+	_sections[id] = {"save": save_cb, "load": load_cb, "reset": reset_cb}
+	if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
+		load_cb.call(_section_data[id])
+
+
+func _sections_to_dict() -> Dictionary:
+	var out := _section_data.duplicate(true)
+	for id in _sections:
+		var cb: Callable = _sections[id]["save"]
+		if cb.is_valid():
+			out[id] = cb.call()
+	return out
+
+
+func _sections_reset() -> void:
+	_section_data = {}
+	for id in _sections:
+		var cb: Callable = _sections[id]["reset"]
+		if cb.is_valid():
+			cb.call()
 
 
 # --- Geld und Ware ---
@@ -307,6 +340,7 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "tips_enabled": tips_enabled, "tips_seen": tips_seen,
 		"sales_count": sales_count, "sales_total": sales_total,
 		"down": down, "world_seed": world_seed, "rng_state": str(rng.state),
+		"sections": _sections_to_dict(),
 	}
 
 
@@ -341,6 +375,13 @@ func from_dict(d: Dictionary) -> void:
 	world_seed = int(d.get("world_seed", Balance.WORLD_SEED))
 	rng.seed = world_seed
 	rng.state = int(String(d.get("rng_state", "0")))
+	var sec: Variant = d.get("sections", {})
+	_section_data = (sec as Dictionary).duplicate(true) if typeof(sec) == TYPE_DICTIONARY else {}
+	for id in _sections:
+		if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
+			var cb: Callable = _sections[id]["load"]
+			if cb.is_valid():
+				cb.call(_section_data[id])
 	changed.emit()
 
 

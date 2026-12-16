@@ -9,7 +9,7 @@ signal trade_finished(session: TradeSession, ped: Node3D)
 signal new_game_requested
 signal quit_requested
 
-const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W treten, S bremsen, A D lenken)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        R   Notfall-Reset"
+const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W treten, S bremsen, A D lenken)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        F5   Notfall-Reset"
 
 var player: Player
 var kind := ""                  # "", pause, trade, shop, confirm, keys
@@ -29,6 +29,8 @@ var _packs_label: Label
 var _shop_msg: Label
 var _shop_info: Label
 var _open_frames := 0
+## Zusätzliche Schalter im Pausenmenü, von Systemen angemeldet (`add_pause_toggle`): {label, get, set}
+var pause_toggles: Array = []
 
 
 func _ready() -> void:
@@ -122,6 +124,30 @@ func _btn(text: String, cb: Callable, size := 18) -> Button:
 	return b
 
 
+# --- Für Systeme (Auftrag 54) ---
+
+## Ein eigenes Fenster eines Systems: hält das Spiel an und gibt die Maus frei wie die eingebauten Fenster, Esc schließt es
+## (Signal `closed(kind)`). `content` kommt in eine Glasfläche; Bausteine: `Glass.label`, `Glass.button`, `button()`.
+## Gibt false zurück, wenn schon ein Fenster offen ist.
+func open_custom(new_kind: String, content: Control, width := 430.0, anchor := "center") -> bool:
+	if kind != "" or new_kind == "":
+		return false
+	_clear()
+	_show(new_kind)
+	_centered(content, width, anchor)
+	return true
+
+
+## Knopf im Stil der Menüs (mit Klick-Ton).
+func button(text: String, cb: Callable, size := 18) -> Button:
+	return _btn(text, cb, size)
+
+
+## Ein Schalter an/aus im Pausenmenü, etwa "Blut". `getter` liefert bool, `setter` bekommt den neuen Wert.
+func add_pause_toggle(label: String, getter: Callable, setter: Callable) -> void:
+	pause_toggles.append({"label": label, "get": getter, "set": setter})
+
+
 # --- Pausenmenü ---
 
 func open_pause() -> void:
@@ -154,6 +180,13 @@ func open_pause() -> void:
 		Sfx.ambience_enabled = not Sfx.ambience_enabled
 		amb.text = "Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"))
 	v.add_child(amb)
+	for tg in pause_toggles:
+		var entry: Dictionary = tg
+		var tb := _btn("%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"], func() -> void: pass)
+		tb.pressed.connect(func() -> void:
+			(entry["set"] as Callable).call(not (entry["get"] as Callable).call())
+			tb.text = "%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"])
+		v.add_child(tb)
 	v.add_child(_btn("Neues Spiel", open_confirm_new))
 	v.add_child(_btn("Beenden", func() -> void: quit_requested.emit()))
 	_centered(v, 320)
@@ -167,7 +200,10 @@ func open_keys() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	v.add_child(Glass.label("Tasten", 28))
-	v.add_child(Glass.label(KEYS_TEXT, 17))
+	var keys_text := KEYS_TEXT
+	for line in Controls.help_lines:
+		keys_text += "\n" + line
+	v.add_child(Glass.label(keys_text, 17))
 	v.add_child(_btn("Zurück", open_pause_again))
 	_centered(v, 560)
 

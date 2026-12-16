@@ -636,7 +636,11 @@ func _add_transit() -> void:
 		var bmi := MeshInstance3D.new()
 		bmi.mesh = bm
 		bmi.transform = Transform3D(Basis(Vector3.UP, bus["yaw"] - PI * 0.5), at(bus["x"], bus["y"], 0.0))
-		root.add_child(bmi)
+		# Eigener Knoten "Bus" (Auftrag 54): Das Verkehrssystem nimmt den abgestellten Bus heraus, das Bahnsystem die "Stadtbahn".
+		var bus_root := Node3D.new()
+		bus_root.name = "Bus"
+		add_child(bus_root)
+		bus_root.add_child(bmi)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()

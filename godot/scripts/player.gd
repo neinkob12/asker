@@ -285,6 +285,36 @@ func _update_focus() -> void:
 		elif c is Node and (c as Node).is_in_group("dealer"):
 			focus = "E  Mit Hein reden"
 			focus_target = c
+		elif c is Node and (c as Node).has_method("hijack"):
+			# Fahrendes oder wartendes Fahrzeug des Verkehrs: `hijack()` gibt es an den Spieler ab (Auftrag 54)
+			focus = "E  Auto nehmen"
+			focus_target = c
+		elif c is Node:
+			var it := Player.find_interactable(c as Node)
+			if it != null:
+				var text := String(it.call("interact_hint", self))
+				if text != "":
+					focus = text
+					focus_target = c
+
+
+## Sucht am getroffenen Körper und bis zu vier Eltern darüber etwas Ansprechbares (Auftrag 54): ein Knoten mit den Methoden
+## `interact_hint(player) -> String` (leer = gerade nicht ansprechbar) und `interact(player)`, oder ein Knoten mit dem Meta
+## `interactable`, das auf ein Objekt mit diesen beiden Methoden zeigt (so wird auch ein fremder Knoten ansprechbar).
+static func find_interactable(node: Node) -> Object:
+	var n := node
+	for i in 5:
+		if n == null:
+			return null
+		if n.has_method("interact_hint") and n.has_method("interact"):
+			return n
+		if n.has_meta("interactable"):
+			var o: Variant = n.get_meta("interactable")
+			if typeof(o) == TYPE_OBJECT and is_instance_valid(o) and (o as Object).has_method("interact_hint") \
+					and (o as Object).has_method("interact"):
+				return o
+		n = n.get_parent()
+	return null
 
 
 func _input(event: InputEvent) -> void:
@@ -292,7 +322,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") and focus_target != null and can_act():
 		var c := focus_target
-		if c.has_meta("parked_car") or c.is_in_group("vehicles"):
+		if c.has_meta("parked_car") or c.is_in_group("vehicles") or c.has_method("hijack"):
 			request_enter.emit(c)
 		else:
 			interact.emit(c)
