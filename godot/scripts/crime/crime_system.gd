@@ -1,0 +1,297 @@
+extends Node
+## System „Überfälle“ (Auftrag 54): Schusswaffen, Blut, Ladenüberfälle, Autodiebstahl, Waffenhändler und die Verdrahtung der
+## zurückschießenden Streife. `main.gd` lädt es über `SYSTEMS` und ruft `setup(game)`. Alles Weitere steht in docs/ueberfaelle.md.
+##
+## Bestandteile (alle als Kinder): `audio` (CrimeAudio), `gore` (Gore: Blut, Einschüsse, Funken), `armory` (Waffen des Spielers),
+## `hud_ui` (CrimeHud), `robbery` (Robbery), `panic` (Panic), `dealer` (ArmsDealer).
+## Hört auf `crime` (→ Streife), `alarm` (→ Streife), `vehicle_entered` (Autodiebstahl) und die Spielstand-Signale.
+
+var game: Node
+var audio: CrimeAudio
+var gore: Gore
+var armory: Armory
+var hud_ui: CrimeHud
+var robbery: Robbery
+var panic: Panic
+var dealer: ArmsDealer
+var blood_on := true
+var aimed: Pedestrian = null              # auf wen der Spieler gerade zielt
+var thefts := 0                           # gemeldete Autodiebstähle (Prüfskripte)
+var _owner_rng := RandomNumberGenerator.new()
+var _watch_t := 0.0
+var _threatened: Dictionary = {}          # Instanz-ID -> Pedestrian, die gerade bedroht werden
+var _no_threat_for := {}                  # Instanz-ID -> Sekunden seit dem letzten Zielen
+
+
+func setup(g: Node) -> void:
+	game = g
+	_owner_rng.seed = CrimeBalance.OWNER_SEED
+	audio = CrimeAudio.new()
+	audio.name = "Klang"
+	add_child(audio)
+	gore = Gore.new()
+	gore.name = "Blut"
+	add_child(gore)
+	armory = Armory.new()
+	armory.name = "Waffen"
+	add_child(armory)
+	armory.setup(game, game.player, game.player.hands)
+	armory.gore = gore
+	armory.audio = audio
+	hud_ui = CrimeHud.new()
+	hud_ui.name = "Anzeige"
+	add_child(hud_ui)
+	hud_ui.setup(game.hud)
+	robbery = Robbery.new()
+	robbery.name = "Ueberfall"
+	add_child(robbery)
+	robbery.setup(game, armory, hud_ui, audio)
+	panic = Panic.new()
+	panic.name = "Panik"
+	add_child(panic)
+	dealer = ArmsDealer.new()
+	dealer.name = "Waffenhaendler"
+	add_child(dealer)
+	dealer.setup(game, armory)
+	_apply_blood()
+	_wire_patrol()
+	_wire_input()
+	_wire_events()
+	GameState.register_section("crime", _save, _load, _reset)
+	if game.args.has("pistol"):
+		armory.give(WeaponDefs.PISTOL)
+		if String(game.args["pistol"]) == "draw":
+			Events.on("game_ready", func(_d: Dictionary) -> void: armory.draw())
+	if game.args.has("crimeshot"):
+		Events.on("game_ready", func(_d: Dictionary) -> void: _dev_scene(String(game.args["crimeshot"])))
+
+
+## Entwicklungshilfe für Bilder (`--pistol=draw` zieht die Pistole, `--crimeshot=ped|cop` stellt eine Szene): `ped` erschießt einen
+## Passanten fünf Meter vor dem Spieler, `cop` lässt einen Beamten auf den bewaffneten Spieler zielen.
+func _dev_scene(kind: String) -> void:
+	for i in 6:
+		await get_tree().physics_frame
+	var pl: Player = game.player
+	armory.give(WeaponDefs.PISTOL)
+	armory.spread_override = 0.0
+	armory.draw()
+	armory.cooldown = 0.0
+	var fwd := -pl.global_transform.basis.z
+	if kind == "ped":
+		var ped: Pedestrian = game.peds.peds[1]
+		ped.global_position = pl.global_position + fwd * 5.0
+		ped.stand_still(false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		for k in 2:
+			armory.cooldown = 0.0
+			armory.try_fire((ped.global_position + Vector3(0, 1.0, 0) - pl.camera.global_position).normalized())
+			await get_tree().create_timer(0.35).timeout
+	elif kind == "cop":
+		var cop: Pedestrian = game.patrol.officers[0]
+		cop.global_position = pl.global_position + fwd * 7.0
+		cop.look_yaw = atan2(pl.global_position.x - cop.global_position.x, pl.global_position.z - cop.global_position.z)
+		game.patrol.wait_left = 99.0
+		GameState.set_attention(90.0)
+		game.patrol.hostile_left = CrimeBalance.HOSTILE_HOLD
+		game.patrol.start_chase()
+
+
+func _wire_input() -> void:
+	Controls.add_key("weapon_toggle", KEY_Q, "Q  Waffe ziehen / wegstecken")
+	Controls.add_key("reload", KEY_R, "R  Nachladen")
+	Controls.add_help("Pistole: Linke Maustaste schießen · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
+	game.menus.add_pause_toggle("Blut", func() -> bool: return blood_on, func(v: bool) -> void: set_blood(v))
+
+
+func _wire_patrol() -> void:
+	var p: Patrol = game.patrol
+	if p == null:
+		return
+	p.player_armed_fn = func() -> bool: return armory.drawn()
+	p.shoot_allowed_fn = func() -> bool: return not game.busy_scene and not GameState.down
+	p.audio = audio
+	p.shot_at_player.connect(_on_cop_shot)
+
+
+func _wire_events() -> void:
+	Events.on("crime", _on_crime)
+	Events.on("alarm", _on_alarm)
+	Events.on("vehicle_entered", _on_vehicle_entered)
+	GameState.died.connect(_on_player_down)
+	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
+	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit())
+
+
+func _exit_tree() -> void:
+	Events.off("crime", _on_crime)
+	Events.off("alarm", _on_alarm)
+	Events.off("vehicle_entered", _on_vehicle_entered)
+
+
+# --- Blut ---
+
+func set_blood(on: bool) -> void:
+	blood_on = on
+	_apply_blood()
+
+
+func _apply_blood() -> void:
+	gore.blood_on = blood_on
+	hud_ui.blood_on = blood_on
+
+
+# --- Polizei und Verbrechen ---
+
+func _on_crime(d: Dictionary) -> void:
+	if game.patrol != null:
+		game.patrol.on_crime(String(d.get("kind", "")), d.get("pos", Vector3.ZERO), float(d.get("severity", 0.0)))
+
+
+func _on_alarm(d: Dictionary) -> void:
+	if game.patrol != null:
+		game.patrol.on_alarm(d.get("pos", Vector3.ZERO))
+
+
+## Der Schaden selbst kommt schon aus `Patrol._cop_fire` (über `Player.take_damage`); hier nur der rote Bildrand.
+func _on_cop_shot(damage: float, hit: bool, _from: Vector3) -> void:
+	if not hit or damage <= 0.0:
+		return
+	hud_ui.hurt_edge(clampf(damage / 20.0, 0.3, 1.0))
+
+
+func _on_player_down() -> void:
+	armory.holster()
+	if robbery.active:
+		robbery.abort()
+
+
+func _clear_pursuit() -> void:
+	armory.holster()
+	if robbery.active:
+		robbery.abort()
+	if game.patrol != null:
+		game.patrol.reset()
+
+
+# --- Autodiebstahl ---
+
+func _on_vehicle_entered(d: Dictionary) -> void:
+	var source := String(d.get("source", ""))
+	if not bool(d.get("first_time", false)) or (source != "parked" and source != "traffic"):
+		return
+	var v: Node3D = d.get("vehicle") as Node3D
+	var pos: Vector3 = v.global_position if v != null else game.player_pos()
+	thefts += 1
+	Events.send("crime", {"kind": "car_theft", "pos": pos, "severity": 45})
+	if _owner_rng.randf() < CrimeBalance.OWNER_CHANCE:
+		_send_owner(pos)
+
+
+## Ein wütender Besitzer: der nächste Passant im Umkreis rennt auf den Spieler zu.
+func _send_owner(pos: Vector3) -> void:
+	var best: Pedestrian = null
+	var best_d := CrimeBalance.OWNER_RADIUS
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var ped := n as Pedestrian
+		if ped == null or ped.dead or ped.role != "civil":
+			continue
+		var dist := ped.global_position.distance_to(pos)
+		if dist < best_d:
+			best_d = dist
+			best = ped
+	if best != null:
+		best.confront(game.player_pos(), true)
+
+
+# --- Bedrohung und Überfall (jeder Physik-Schritt, Wächter mit ~6 Hz) ---
+
+func _physics_process(delta: float) -> void:
+	if armory == null:
+		return
+	_update_hud()
+	_watch_t -= delta
+	if _watch_t <= 0.0:
+		_watch_t = 0.16
+		_watch_aim(0.16)
+	robbery.tick(delta, aimed)
+
+
+func _update_hud() -> void:
+	var drawn := armory.drawn()
+	var text := ""
+	if armory.reload_left > 0.0:
+		text = "Nachladen …"
+	elif drawn and armory.mag() == 0:
+		text = "Leer – R"
+	var def := armory.current_def()
+	hud_ui.set_ammo(drawn, String(def.get("name", "")), armory.mag(), armory.reserve(), text)
+	hud_ui.set_reticle(drawn, clampf(armory.current_spread() / 4.0, 0.0, 1.0))
+
+
+## Wer wird gerade bedroht? Strahl aus der Kamera auf Passanten und Wände; wer bedroht wurde und nicht mehr anvisiert wird,
+## beruhigt sich nach `THREAT_RELEASE` Sekunden (Verkäufer sofort nach dem Wegstecken).
+func _watch_aim(step: float) -> void:
+	aimed = null
+	var cam: Camera3D = game.player.camera
+	if armory.drawn() and game.player_mode() == "" and not GameState.down:
+		var from := cam.global_position
+		var dir := -cam.global_transform.basis.z
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * CrimeBalance.THREAT_RANGE_CLERK, 1 | 8)
+		q.exclude = [game.player.get_rid()]
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var ped := Shot.ped_of(hit["collider"] as Node)
+			if ped != null and not ped.dead and ped.role != "officer":
+				var reach := CrimeBalance.THREAT_RANGE_CLERK if ped.is_in_group("clerks") else CrimeBalance.THREAT_RANGE
+				if from.distance_to(ped.global_position) <= reach:
+					aimed = ped
+	if aimed != null:
+		aimed.threaten(game.player_pos())
+		_threatened[aimed.get_instance_id()] = aimed
+		_no_threat_for[aimed.get_instance_id()] = 0.0
+	for id in _threatened.keys():
+		var p: Pedestrian = _threatened[id]
+		if not is_instance_valid(p) or p.dead:
+			_threatened.erase(id)
+			_no_threat_for.erase(id)
+			continue
+		if p == aimed:
+			continue
+		_no_threat_for[id] = float(_no_threat_for.get(id, 0.0)) + step
+		var wait := 0.0 if not armory.drawn() else CrimeBalance.THREAT_RELEASE
+		if float(_no_threat_for[id]) >= wait and p.is_in_group("clerks") and not (robbery.active and robbery.clerk == p):
+			p.release_threat()
+			_threatened.erase(id)
+			_no_threat_for.erase(id)
+
+
+# --- Spielstand ---
+
+func _save() -> Dictionary:
+	var d := armory.save()
+	d["blood"] = blood_on
+	d["locks"] = robbery.save()["locks"]
+	return d
+
+
+func _load(d: Dictionary) -> void:
+	armory.load_data(d)
+	blood_on = bool(d.get("blood", true))
+	_apply_blood()
+	robbery.load_data(d)
+
+
+func _reset() -> void:
+	armory.reset()
+	gore.clear_all()
+	robbery.reset()
+	hud_ui.set_ammo(false, "", 0, 0, "")
+	hud_ui.set_reticle(false)
+	_threatened.clear()
+	_no_threat_for.clear()
+	aimed = null
+	blood_on = true
+	_apply_blood()
+	if game.patrol != null:
+		game.patrol.reset()

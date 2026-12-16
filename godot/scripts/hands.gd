@@ -4,7 +4,7 @@ extends Node3D
 ## Haltungen: Ruhe, Deckung, Schlag (abwechselnd links und rechts), Übergabe (offene Hand mit Ware oder Geld), Joint.
 ## Alles wird aus Zahlen gerechnet (kein Modell, keine Animationsdatei). Sitzt als Kind der Kamera.
 
-enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT }
+enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN }
 
 const SKIN := Color(0.7, 0.52, 0.41)
 const SLEEVE := Color(0.24, 0.29, 0.2)
@@ -14,6 +14,10 @@ const HAND_LIFT := 0.06         # Eigenhelligkeit der Hände: abends bleiben Hau
 const UPPER_END_R := 0.088
 const UPPER_LEN := 0.95          # Oberarm hinter dem Unterarm (Länge vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
 const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)    # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen
+const GUN_AIM_SHIFT := Vector3(-0.1, 0.07, 0.04)   # beim Zielen wandert die Waffe zur Bildmitte (rechte Hand, Versatz zur Hüfthaltung)
+const GUN_RECOIL_DEG := 9.0       # so weit kippt die Hand beim Rückstoß nach oben
+const GUN_FLASH_TIME := 0.06
+const GUN_COLORS := {"slide": Color(0.2, 0.21, 0.24), "frame": Color(0.12, 0.125, 0.14), "grip": Color(0.09, 0.09, 0.1), "sight": Color(0.55, 0.55, 0.5)}
 const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag oben
 
 # Haltung je Hand: Handgelenk-Ort (rechte Hand, linke wird gespiegelt), Winkel in Grad (Nicken, Gieren, Rollen), Krümmung 0..1
@@ -22,6 +26,8 @@ const POSE_GUARD := {"p": Vector3(0.17, -0.22, -0.48), "r": Vector3(46, 14, -70)
 const POSE_PUNCH := {"p": Vector3(0.05, -0.13, -0.66), "r": Vector3(8, 3, -60), "c": 1.0}
 const POSE_BLOCK := {"p": Vector3(0.09, -0.04, -0.42), "r": Vector3(64, 26, -76), "c": 1.0}
 const POSE_HAND := {"p": Vector3(0.13, -0.2, -0.5), "r": Vector3(14, 8, 172), "c": 0.1}
+const POSE_GUN := {"p": Vector3(0.16, -0.19, -0.44), "r": Vector3(3, 3, -88), "c": 0.95}
+const POSE_GUN_SUPPORT := {"p": Vector3(-0.065, -0.235, -0.4), "r": Vector3(40, 10, -78), "c": 0.9}   # linke Hand umfasst die rechte von unten
 const POSE_JOINT := {"p": Vector3(0.03, -0.1, -0.32), "r": Vector3(66, 14, -58), "c": 0.62}
 
 var mode := Mode.REST
@@ -46,6 +52,15 @@ var bob := 0.0
 var prop_cash: Node3D
 var prop_goods: Node3D
 var prop_joint: Node3D
+var prop_gun: Node3D
+var gun_flash: Node3D
+var gun_drawn := false              # Waffe in der Hand (der Spieler setzt es über `set_gun`)
+var aim_amount := 0.0               # 0 Hüfte, 1 Visier (Zielen)
+var recoil := 0.0                   # 1 direkt nach dem Schuss, fällt schnell auf 0
+var recoil_dist := 0.05             # Weg der Hand nach hinten bei vollem Rückstoß
+var reload_progress := -1.0         # 0..1 beim Nachladen, sonst −1
+var _flash_t := 0.0
+var _aim_cur := 0.0
 var joint_glow: MeshInstance3D
 var punched_at := 0.0        # Zeit des Treffers im Schlag (0..1), für den Spieler
 var _light: OmniLight3D
@@ -196,7 +211,48 @@ func _build_arm(side: int) -> Node3D:
 		joint_glow = _cyl(prop_joint, 0.0075, 0.0075, 0.012, Vector3(0, 0, -0.05), Color(1.0, 0.5, 0.15), 6)
 		prop_joint.visible = false
 		arm.add_child(prop_joint)
+		_build_gun(arm)
 	return arm
+
+
+## Pistole aus einfachen Formen in der rechten Hand: Griff in der Faust, Schlitten nach vorn (−Z), Visier, Mündungsfeuer.
+## `gun` ist um 90° gerollt, damit „oben“ der Waffe bei vertikal gehaltener Hand nach oben zeigt.
+func _build_gun(arm: Node3D) -> void:
+	prop_gun = Node3D.new()
+	prop_gun.name = "Pistole"
+	prop_gun.position = Vector3(-0.04, -0.04, -0.075)
+	prop_gun.rotation = Vector3(0, 0, deg_to_rad(90))
+	arm.add_child(prop_gun)
+	_box(prop_gun, Vector3(0.03, 0.095, 0.042), Vector3(0, -0.04, 0.012), GUN_COLORS["grip"])          # Griff
+	_box(prop_gun, Vector3(0.03, 0.026, 0.1), Vector3(0, 0.003, -0.035), GUN_COLORS["frame"])           # Rahmen mit Abzugsbügel
+	_box(prop_gun, Vector3(0.032, 0.034, 0.2), Vector3(0, 0.028, -0.06), GUN_COLORS["slide"])           # Schlitten
+	_box(prop_gun, Vector3(0.012, 0.012, 0.01), Vector3(0, 0.049, -0.152), GUN_COLORS["sight"])         # Korn
+	_box(prop_gun, Vector3(0.016, 0.01, 0.012), Vector3(0, 0.049, 0.032), GUN_COLORS["sight"])          # Kimme
+	gun_flash = Node3D.new()
+	gun_flash.position = Vector3(0, 0.028, -0.175)
+	var fm := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.045
+	sm.height = 0.09
+	sm.radial_segments = 6
+	sm.rings = 3
+	fm.mesh = sm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(1.0, 0.86, 0.5)
+	fm.material_override = fmat
+	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fm.scale = Vector3(1, 1, 1.8)
+	gun_flash.add_child(fm)
+	var li := OmniLight3D.new()
+	li.light_color = Color(1.0, 0.82, 0.55)
+	li.light_energy = 5.0
+	li.omni_range = 9.0
+	li.shadow_enabled = false
+	gun_flash.add_child(li)
+	gun_flash.visible = false
+	prop_gun.add_child(gun_flash)
+	prop_gun.visible = false
 
 
 func _pose_for(i: int) -> Dictionary:
@@ -211,6 +267,8 @@ func _pose_for(i: int) -> Dictionary:
 			base = POSE_HAND if right else POSE_REST
 		Mode.JOINT:
 			base = POSE_JOINT if right else POSE_GUARD
+		Mode.GUN:
+			base = POSE_GUN if right else POSE_GUN_SUPPORT
 	var p: Vector3 = base["p"]
 	var r: Vector3 = base["r"]
 	var c: float = base["c"]
@@ -226,6 +284,33 @@ func punch(side: int) -> float:
 	punch_side = side
 	guard_time = GUARD_HOLD
 	return punch_len
+
+
+## Waffe ziehen oder wegstecken (die Hände wandern weich dorthin).
+func set_gun(on: bool) -> void:
+	gun_drawn = on
+	if on:
+		mode = Mode.GUN
+		punch_t = -1.0
+
+
+## Zielen (1) oder aus der Hüfte (0).
+func set_aim(amount: float) -> void:
+	aim_amount = clampf(amount, 0.0, 1.0)
+
+
+## Rückstoß und Mündungsfeuer eines Schusses. `distance` ist der Weg der Hand nach hinten in m.
+func fire_kick(distance := 0.05) -> void:
+	recoil = 1.0
+	recoil_dist = distance
+	_flash_t = GUN_FLASH_TIME
+	if gun_flash != null:
+		gun_flash.visible = true
+
+
+## Fortschritt des Nachladens 0..1 (Waffe kippt, Hand wandert nach unten); −1 = nicht am Nachladen.
+func set_reload(progress: float) -> void:
+	reload_progress = progress
 
 
 func start_handover(duration: float, goods := true) -> void:
@@ -261,6 +346,8 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		if joint_left <= 0.0:
 			mode = Mode.REST
 			prop_joint.visible = false
+	elif gun_drawn:
+		mode = Mode.GUN
 	else:
 		if blocking:
 			mode = Mode.BLOCK
@@ -274,6 +361,16 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		punch_t += delta / punch_len
 		if punch_t >= 1.0:
 			punch_t = -1.0
+	if mode != Mode.GUN and gun_drawn and not is_busy():
+		mode = Mode.GUN
+	recoil = move_toward(recoil, 0.0, delta * 9.0)
+	_aim_cur = move_toward(_aim_cur, aim_amount if mode == Mode.GUN else 0.0, delta * 7.0)
+	if _flash_t > 0.0:
+		_flash_t -= delta
+		if _flash_t <= 0.0 and gun_flash != null:
+			gun_flash.visible = false
+	if prop_gun != null:
+		prop_gun.visible = mode == Mode.GUN
 	_blend(delta)
 	_apply()
 
@@ -302,6 +399,17 @@ func _blend(delta: float) -> void:
 			cur_r[i] = r
 			cur_c[i] = c
 			continue
+		if mode == Mode.GUN:
+			# Waffe: beim Zielen zur Mitte, Rückstoß nach hinten und oben, beim Nachladen kippt sie nach unten
+			p += GUN_AIM_SHIFT * _aim_cur * (1.0 if i == 1 else 0.7)
+			p.z += recoil_dist * recoil
+			r.x += GUN_RECOIL_DEG * recoil
+			if reload_progress >= 0.0:
+				var w := sin(clampf(reload_progress, 0.0, 1.0) * PI)
+				p.y -= 0.1 * w
+				p.x += (0.05 * w) if i == 1 else (-0.03 * w)
+				r.x += 22.0 * w
+				r.z += (-10.0 * w) if i == 1 else 0.0
 		# Gehen: Hände schwingen leicht, Atmen im Stand
 		var breathe := sin(sway_t * 1.7 + i * 1.3) * 0.004
 		p.y += breathe + sin(bob * 2.0 + i * PI) * 0.012 * walk_amount

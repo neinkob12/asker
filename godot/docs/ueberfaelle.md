@@ -1,0 +1,122 @@
+# Überfälle: Waffen, Blut, Läden, Polizei (Auftrag 54)
+
+Fiktives Erwachsenen-Spiel, keine echten Waffenmarken, Personen, Gruppen oder Wappen. Keine Kinderfiguren, keine abgetrennten
+Körperteile, kein Nachtreten als Spielziel. Der Waffenhändler („Zapp“) ist erfunden.
+
+## Aufbau
+
+`scripts/crime/crime_system.gd` ist das System (Eintrag `crime` in `SYSTEMS` von `main.gd`) und hängt alles zusammen:
+
+| Teil | Datei | Aufgabe |
+| --- | --- | --- |
+| Waffendaten | `scripts/weapons/weapon_defs.gd` (`WeaponDefs`) | Waffen als Daten (`fists`, `pistol`) |
+| Waffen des Spielers | `scripts/weapons/armory.gd` (`Armory`) | Besitz, Munition, Ziehen (Q), Schießen, Zielen, Nachladen (R), Spielstand |
+| Treffer | `scripts/weapons/shot.gd` (`Shot`) | Strahl, Wirkung auf Passanten, Autos, Gegenstände, Wände |
+| Stellwerte | `scripts/crime/crime_balance.gd` (`CrimeBalance`) | alle Zahlen für Blut, Panik, Überfall, Polizei, Händler |
+| Blut, Einschüsse | `scripts/crime/gore.gd` (`Gore`) | Flecken (Pool 40, verblassen), Einschusslöcher (Pool 60), Spritzer, Staub, Funken |
+| Anzeige | `scripts/crime/crime_hud.gd` (`CrimeHud`) | Munition unten rechts, Fadenkreuz, Raub-Balken, roter Bildrand |
+| Klang | `scripts/crime/crime_audio.gd` (`CrimeAudio`) | Schuss, Einschlag, Nachladen, leer, Alarm (WAV aus `tools/build_crime_audio.py`) |
+| Überfall | `scripts/crime/robbery.gd` (`Robbery`) | Ablauf, Beute, Alarm, Sperrzeit |
+| Panik | `scripts/crime/panic.gd` (`Panic`) | Passanten rennen bei `weapon_fired` weg |
+| Waffenhändler | `scripts/crime/arms_dealer.gd` (`ArmsDealer`) | Figur und Kauf-Fenster |
+| Hände hoch | `scripts/crime/hands_up.gd` (`HandsUp`) | Skelett-Modifier: Hände hoch, ducken, zielen |
+| Hände des Spielers | `scripts/hands.gd` | `Mode.GUN`: Pistole aus Quadern, Rückstoß, Zielen, Nachladen |
+| Polizei | `scripts/patrol.gd` | feindlich, zielen, schießen, Verstärkung |
+
+Prüfung: `godot --headless --path godot --script tools/check_crime.gd` (69 Prüfungen, läuft nur mit dem System `crime`, Läden
+sind Attrappen). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
+
+## Bedienung
+
+* **Q** Pistole ziehen oder wegstecken, **linke Maustaste** ein Schuss je Klick, **rechte** zielen (Zoom, kleinere Streuung), **R** nachladen.
+  Ohne gezogene Waffe bleibt alles wie vorher (Fäuste, rechte Maustaste = Deckung). Im Auto, auf dem Rad, am Boden und in der Blende
+  steckt die Waffe weg.
+* Pause-Menü: Schalter **Blut** (an/aus, im Spielstand gemerkt). Aus: keine Spritzer, Flecken, kein roter Bildrand.
+* **E** beim Waffenhändler öffnet das Fenster: Pistole (650 €) und Munition (45 € je 12 Schuss), nur Schwarzgeld.
+* Startargument `--pistol`: Pistole mit vollem Magazin und 48 Schuss Reserve sofort.
+* Auf einen Verkäufer zielen (Gruppe `clerks`): Hände hoch, nach `ROBBERY_AIM_HOLD` beginnt der Überfall.
+
+## Stellwerte (alle in `crime_balance.gd` bzw. `weapon_defs.gd`)
+
+**Pistole:** Schaden 28, Zonen Kopf ×2,6 / Körper ×1 / Beine ×0,6 (Gegner haben `Balance.PED_HEALTH` = 55: Kopf ist ein Schuss,
+Körper zwei), Magazin 12, Reserve bis 96, Schussabstand 0,28 s, Streuung 1,2° (Zielen ×0,35, Rennen bis +180 %), Rückstoß 1,7°,
+Reichweite 80 m, Lautstärke 70 m, Nachladen 1,6 s, Schaden am Auto 9.
+
+**Passanten:** Panik bis 0,5 s verzögert nach Abstand; Bedrohung ab 11 m (Verkäufer 14 m), Hände oben oder geduckt (40 %), 3–6 s,
+dann Flucht; Verletzte fliehen mit 55 % Tempo, Beintreffer unter 50 % Gesundheit werfen um; Tote bleiben 90 s.
+
+**Blut:** höchstens 40 Flecken (bleiben 70 s, verblassen in 35 s), 60 Einschüsse; roter Bildrand 0,55.
+
+**Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 s, Alarm nach 2,5 s, 0,7 s Wegsehen erlaubt. Abbruch: Fortschritt × 50 % der
+Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute (€, Schwarzgeld): Kiosk 180–320,
+Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, Tabak 200–340, Kneipe 160–300, Imbiss 100–210,
+Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
+
+**Polizei:** Verbrechen (`CRIMES`): Schuss 60 gesehen / 45 gehört (≤ 45 m), Mord 100/70 (≤ 60 m), Überfall 100, Autodiebstahl 45,
+Schlägerei 35 Aufmerksamkeit. Gezogene Waffe in Sicht: +25 je Sekunde. Danach 14 s feindlich, Alarm 90 s. Beamte bleiben ≤ 12 m
+stehen, rufen, zielen 1,3 s, schießen alle 1,15 s auf höchstens 30 m. Schaden 11. Trefferchance 62 % bis 5 m, fällt linear auf
+7 % bei 30 m; Rennen ×0,55, Gehen ×0,8, Deckung ×0,5, Fahrzeug ×0,5. Gefallene Beamte rufen Verstärkung (6 s Verzug, je 2, höchstens
+6 Beamte, Pause 18 s, kommen vom Kartenrand 190 m, gehen 14 s nach Ende zurück); gefallene Streife wird nach 25 s ersetzt.
+
+**Autodiebstahl:** beim ersten Nehmen eines geparkten oder fahrenden Autos `crime`/`car_theft`; mit 50 % rennt ein Passant im
+Umkreis von 45 m als Besitzer auf den Spieler zu (`confront`).
+
+## Ereignisse (`Events.send`)
+
+| Ereignis | Daten | von |
+| --- | --- | --- |
+| `crime` | `kind` (`shot`, `kill`, `robbery`, `car_theft`, `assault`), `pos`, `severity` | Armory, Robbery, System; hört `patrol.on_crime` |
+| `weapon_fired` | `pos`, `dir`, `weapon`, `by` (`player`, `police`), `loudness` | Armory, Patrol; hört Panic |
+| `robbery_started` | `shop` | Robbery |
+| `robbery_finished` | `shop`, `loot`, `success` | Robbery |
+| `alarm` | `pos` (Ladentür), `shop` | Robbery; hört `patrol.on_alarm` |
+
+Gruppen: `arms_dealer` (der Händler, nicht in `pedestrians`), `clerks` (Verkäufer, vom Läden-System), `shops` (Läden).
+
+## Neue Methoden an `Pedestrian` (`pedestrian.gd`)
+
+`take_shot(direction, damage, shooter_pos, hit_pos, zone_mults)` → `{zone, damage, killed, ped}`; `die(direction)`;
+`threaten(from_pos)` / `release_threat()` (Zustand `THREAT`); `confront(target_pos, fight)`; `panic(from_pos)`; `aim_at(point)` /
+`is_aiming()` (Zustand `AIM`, Polizei); `build_gun()`, `flash_gun()`. Neue Zustände `THREAT`, `DEAD`, `AIM`; Variablen `dead`,
+`stay_down`, `wounded`, `shot_down`. Signal `shot_taken(from_pos)`. Hein und der Händler nehmen keinen Schaden.
+
+## Neue Methoden an `Patrol` (`patrol.gd`)
+
+`on_crime(kind, pos, severity)`, `on_alarm(door_pos)`, `is_hostile()`, `player_armed()`, `hit_chance(dist, player)`,
+`request_reinforcements(immediate)`, `spawn_reinforcements()`, `dismiss_reinforcements()`, `all_cops()`, `active_count()`; Haken
+`player_armed_fn`, `shoot_allowed_fn`, Feld `audio`; Signale `shot_at_player(damage, hit, from_pos)`, `reinforced(count)`.
+Ohne das System `crime` (Haken nicht gesetzt) bleibt alles beim Alten: verfolgen und verhaften.
+
+## Eine Waffe ergänzen
+
+1. Eintrag in `WeaponDefs.DEFS` (Felder im Kopf der Datei erklärt: `damage`, `zones`, `mag`, `reserve_max`, `fire_interval`,
+   Streuung, Rückstoß, `range`, `loudness`, `reload_time`, `price`, `ammo_price`, `ammo_pack`, `sound`).
+2. Modell in `Hands` (`_build_gun`, Farben `GUN_COLORS`) und, wenn sie anders klingen soll, ein Klang in
+   `tools/build_crime_audio.py` (dann `sound` setzen).
+3. Ein Zug im Fenster von `ArmsDealer.open_window` (Knopf mit `buy_weapon(id)`); `Armory.toggle()` zieht noch fest die Pistole,
+   eine Auswahl müsste dort ergänzt werden.
+
+## Andocken an die Läden (Absprache `shops`)
+
+`Robbery` braucht nur die vereinbarten Felder: ein Knoten in Gruppe `shops` mit `shop_id`, `kind`, `title`, `door_pos`, `counter_pos`,
+`clerk`, `is_open()`; der Verkäufer ist ein `Pedestrian` in der Gruppe `clerks` (nicht `pedestrians`) mit Meta `shop` (Knoten oder
+`shop_id`), alternativ liefert `systems["shops"].current_shop()` den Laden. `kind` bestimmt die Beute (`CrimeBalance.LOOT`) und
+ob er sich ausrauben lässt (`NOT_ROBBABLE`, `NOT_ROBBABLE_IDS`). `tools/check_crime.gd` baut so eine Attrappe (`FakeShop`).
+Ein Laden, der mehr will (etwa Kameras), hört auf `robbery_started` / `robbery_finished`.
+
+## Spielstand
+
+Abschnitt `crime`: Waffen im Besitz, Munition (Magazin/Reserve), Blut-Schalter, Sperrzeiten je `shop_id` (absolute Spielstunde).
+„Neues Spiel“ setzt alles zurück (auch Blut auf an), die Streife ersetzt Gefallene, Verstärkung verschwindet. Nach Festnahme und
+Aufgeben steckt die Waffe weg, ein laufender Überfall bricht ab und die Streife wird zurückgesetzt.
+
+## Bekannte Grenzen
+
+* Nur eine Waffe (Pistole), kein Deckungssystem, kein Schießen aus dem Auto, keine Zeugen und Fahndungsstufen, kein Banküberfall.
+* Verkäufer rennen nie weg, auch nicht, wenn die Polizei schießt; Umstehende reagieren nur auf Schüsse, nicht aufs bloße Ziehen
+  aus der Ferne (Zielen aus ≤ 11 m schon).
+* Die Beamten-Pistole (`build_gun`, Knochen `DEF-hand.R`) und die Handhaltung beim Zielen sind nach Bildern ausgerichtet, nicht
+  für jede Figurengröße gemessen.
+* Das Mündungsfeuer sieht man bei Tag schwach (nur ein kurzer Lichtblitz).
+* Zufall der Streuung und der Polizei kommt aus festen Samen (`WEAPON_SEED`, `COP_SEED`, `OWNER_SEED`), die Zeit zwischen den
+  Schüssen hängt aber von echter Zeit ab.

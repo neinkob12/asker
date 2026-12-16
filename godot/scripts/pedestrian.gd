@@ -6,8 +6,9 @@ extends CharacterBody3D
 signal arrived                      # ORDER-Ziel erreicht
 signal provoked(attacker_pos: Vector3)   # geschlagen worden (für Polizisten)
 signal retired                      # K.O. und weg (Kunden, Polizisten)
+signal shot_taken(from_pos: Vector3)   # von einer Schusswaffe getroffen (Auftrag 54)
 
-enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT, STAGGER, SIT }
+enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT, STAGGER, SIT, THREAT, DEAD, AIM }
 
 const WALK_SPEED := 1.3
 const BLOWN_SPEED := 14.0               # darüber ist die Physik außer Kontrolle
@@ -126,6 +127,20 @@ var sit_out := Vector3.ZERO
 var sit_talk := 0.0
 var sit_talk_target := 0.0
 var sit_talk_timer := 4.0
+# Schusswaffen, Bedrohung, Tod (Auftrag 54, Teil „Überfälle“; Zahlen in CrimeBalance, Beschreibung in docs/ueberfaelle.md)
+var dead := false                       # erschossen: bleibt liegen, bis er nach CrimeBalance.DEAD_LINGER ersetzt wird
+var stay_down := false                  # schwer verletzt: fällt und steht nicht wieder auf
+var wounded := false                    # angeschossen: flieht humpelnd
+var shot_down := false                  # wurde von einer Schusswaffe gefällt (Polizei: löst Verstärkung aus)
+var last_zone := ""                     # Zone des letzten Schusstreffers: "head", "torso", "legs"
+var threat_mode := "up"                 # "up" Hände hoch, "duck" ducken (solange State.THREAT)
+var threat_left := 0.0
+var threat_from := Vector3.ZERO
+var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
+var hands_layer: HandsUp
+var gun_prop: BoneAttachment3D
+var gun_flash: Node3D
+var _flash_left := 0.0
 
 
 func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> void:
@@ -168,6 +183,10 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	look_pose = LookPose.new()
 	look_pose.name = "LookPose"
 	skeleton.add_child(look_pose)
+	hands_layer = HandsUp.new()
+	hands_layer.name = "HandsUp"
+	hands_layer.active = false
+	skeleton.add_child(hands_layer)
 	agent = NavigationAgent3D.new()
 	agent.radius = 0.4
 	agent.path_desired_distance = 0.5
@@ -214,6 +233,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	# Eigenschaften der Haltungen, fest aus dem Seed (stehen am Ende, damit sich die älteren Würfe nicht verschieben)
 	main_right = rng.randf() < 0.88
 	layers.main_right = main_right
+	hands_layer.main_right = main_right
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
 
@@ -258,7 +278,7 @@ func _footsteps() -> void:
 	var moved := global_position - _step_last_pos
 	_step_last_pos = global_position
 	moved.y = 0.0
-	var on_foot := state != State.RAGDOLL and state != State.KO and state != State.STAGGER
+	var on_foot := state != State.RAGDOLL and state != State.KO and state != State.STAGGER and state != State.DEAD
 	if not on_foot or moved.length() > 1.0 or speed_now < 0.3:
 		return
 	_step_dist += moved.length()
@@ -284,7 +304,7 @@ func _physics_process(delta: float) -> void:
 		State.WANDER:
 			_do_move(delta, WALK_SPEED)
 		State.FLEE:
-			_do_move(delta, FLEE_SPEED)
+			_do_move(delta, FLEE_SPEED * (CrimeBalance.WOUNDED_SPEED if wounded else 1.0))
 		State.STAGGER:
 			_do_stagger(delta)
 		State.RAGDOLL:
@@ -292,15 +312,17 @@ func _physics_process(delta: float) -> void:
 		State.GETUP:
 			_do_getup(delta)
 		State.KO:
-			if settling:
-				settle_time += delta
-				blend.amount = 1.0 - PoseLib.smooth01(settle_time / 0.5)
-				if settle_time >= 0.5:
-					blend.amount = 0.0
-					blend.snapshot.clear()
-					settling = false
+			_tick_settle(delta)
 			if state_time > (6.0 if role != "civil" else 14.0):
 				_fade_and_respawn()
+		State.DEAD:
+			_tick_settle(delta)
+			if state_time > CrimeBalance.DEAD_LINGER:
+				_fade_and_respawn()
+		State.THREAT:
+			_do_threat(delta)
+		State.AIM:
+			_do_aim(delta)
 		State.STAND:
 			_do_stand(delta)
 		State.ORDER:
@@ -312,6 +334,7 @@ func _physics_process(delta: float) -> void:
 	_update_look(delta)
 	_update_layers(delta)
 	_update_lod(delta)
+	_update_gun(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
@@ -400,7 +423,7 @@ func hit(direction: Vector3) -> void:
 ## Schlag vom Spieler: Schaden, kurzes Zucken, dann je nach Charakter zurückschlagen, fliehen oder gaffen.
 ## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
 func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
-	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP:
+	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP or state == State.DEAD:
 		return
 	_stop_all()
 	health -= damage
@@ -471,6 +494,8 @@ func can_talk() -> bool:
 ## Gehe zu `p` mit `speed`; beim Ziel kommt `arrived` und die Figur steht.
 func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	_clear_act()
+	if state == State.AIM or state == State.THREAT:
+		state = State.PAUSE
 	_leave_seat_now()
 	order_target = p
 	order_speed = speed
@@ -484,6 +509,8 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 ## (nach Rolle aus `IdleActs`). `with_phone` = aufs Handy schauen.
 func stand_still(with_phone := false) -> void:
 	_clear_act()
+	if state == State.AIM or state == State.THREAT:
+		state = State.PAUSE
 	state = State.STAND
 	state_time = 0.0
 	watch_player = false
@@ -625,7 +652,7 @@ func _do_fight(delta: float) -> void:
 func _update_look(delta: float) -> void:
 	if look_pose == null:
 		return
-	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER]
+	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER, State.DEAD]
 	var want_w := 0.0
 	var want_yaw := 0.0
 	var want_pitch := 0.0
@@ -779,6 +806,16 @@ func _do_ragdoll(delta: float) -> void:
 	if not blown and ragdoll_rest_time < 0.25 and state_time < RAGDOLL_MAX_TIME:
 		return
 	var clean := not blown and LyingCheck.is_clean(ragdoll, skeleton, global_position.y)
+	if dead or stay_down:
+		# Erschossen oder schwer verletzt: bleibt liegen (die Würfel unten werden dafür nicht gebraucht)
+		if clean:
+			_freeze_pose()
+		else:
+			_settle_clean()
+		state = State.DEAD if dead else State.KO
+		state_time = 0.0
+		knocked_out = true
+		return
 	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
 	if can_get_up_always or rng.randf() < 0.65:
 		_begin_getup()       # blendet aus jeder Lage (auch aus einem Knoten) in die saubere Liegepose und steht auf
@@ -920,6 +957,11 @@ func _do_getup(delta: float) -> void:
 
 
 func _fade_and_respawn() -> void:
+	dead = false
+	stay_down = false
+	wounded = false
+	shot_down = false
+	threat_left = 0.0
 	if role != "civil":
 		retired.emit()
 		queue_free()
@@ -1076,8 +1118,9 @@ func _set_walk_call(on: bool) -> void:
 func _update_layers(delta: float) -> void:
 	if layers == null:
 		return
-	var live := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER]
+	var live := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER, State.DEAD]
 	layers.enabled = live and cam_dist < Balance.ANIM_FAR_DISTANCE
+	_update_hands_layer(delta, live)
 	if not live:
 		return
 	layers.want_twist = twist_want if state == State.STAND else 0.0
@@ -1351,3 +1394,288 @@ func _find_wall() -> Dictionary:
 
 func _ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+
+
+# --- Schusswaffen, Bedrohung, Tod (Auftrag 54, Teil „Überfälle“) ---
+# Alles hier greift nur, wenn jemand schießt oder zielt. Fäuste (`take_hit`) bleiben, wie sie waren.
+
+## Liegende Pose weich in die saubere Lage überblenden (K.O. und Tote).
+func _tick_settle(delta: float) -> void:
+	if settling:
+		settle_time += delta
+		blend.amount = 1.0 - PoseLib.smooth01(settle_time / 0.5)
+		if settle_time >= 0.5:
+			blend.amount = 0.0
+			blend.snapshot.clear()
+			settling = false
+
+
+## Trefferzone aus der Höhe: "head", "torso" oder "legs" (auf Körpergröße 1 umgerechnet).
+func zone_of(hit_pos: Vector3) -> String:
+	var s: float = model.scale.y if model != null else 1.0
+	var rel := (hit_pos.y - global_position.y) / maxf(s, 0.5)
+	if rel >= CrimeBalance.ZONE_HEAD_FROM:
+		return "head"
+	if rel < CrimeBalance.ZONE_LEGS_BELOW:
+		return "legs"
+	return "torso"
+
+
+## Schuss aus einer Schusswaffe. `damage` ist der Grundschaden der Waffe, die Zone (aus der Trefferhöhe `hit_pos`) gibt den
+## Faktor (`zone_mults` der Waffe, sonst `CrimeBalance.ZONE_MULT`). Gibt {zone, damage, killed, ped} zurück.
+## Wer genug abbekommt, stirbt (`dead`, bleibt liegen); Beintreffer und schwere Verletzungen werfen um, sonst flieht der
+## Getroffene humpelnd (Verkäufer heben die Hände, Polizisten bleiben stehen). Hein und der Waffenhändler nehmen keinen Schaden.
+func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos: Vector3, zone_mults := {}) -> Dictionary:
+	var zone := zone_of(hit_pos)
+	var result := {"zone": zone, "damage": 0.0, "killed": false, "ped": self}
+	if dead or state == State.DEAD:
+		if state == State.RAGDOLL:
+			Ragdoll.push(ragdoll, direction, 0.3)
+		return result
+	if is_in_group("dealer") or is_in_group("arms_dealer"):
+		return result
+	var mult: float = float(zone_mults.get(zone, CrimeBalance.ZONE_MULT[zone]))
+	var dealt := damage * mult
+	result["damage"] = dealt
+	last_zone = zone
+	health -= dealt
+	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -2.0)
+	shot_taken.emit(shooter_pos)
+	provoked.emit(shooter_pos)
+	phone_mode = false
+	if health <= 0.0:
+		die(direction)
+		result["killed"] = true
+		return result
+	flee_from = shooter_pos
+	var down_now := state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP]
+	if down_now:
+		wounded = true
+		return result
+	_stop_all()
+	wounded = true
+	var collapse := (zone == "legs" and health < Balance.PED_HEALTH * CrimeBalance.LEG_COLLAPSE_HEALTH) \
+			or health < Balance.PED_HEALTH * 0.15
+	if collapse:
+		stay_down = true
+		_begin_stagger(direction)
+		return result
+	play_action(&"Hit_Chest")
+	match role:
+		"officer":
+			pass
+		"dealer":
+			threaten(shooter_pos)
+		_:
+			_begin_flee()
+	return result
+
+
+## Stirbt: fällt als Ragdoll und bleibt liegen (`State.DEAD`), nach `CrimeBalance.DEAD_LINGER` ersetzt `_fade_and_respawn` ihn.
+func die(direction: Vector3) -> void:
+	if dead:
+		return
+	dead = true
+	shot_down = true
+	wounded = false
+	health = 0.0
+	match state:
+		State.RAGDOLL:
+			Ragdoll.push(ragdoll, direction, 0.6)
+		State.STAGGER:
+			pass                        # fällt gleich als Ragdoll, `_do_ragdoll` lässt ihn dann liegen
+		State.KO:
+			state = State.DEAD
+			state_time = 0.0
+		State.GETUP:
+			blend.amount = 0.0
+			blend.seq_time = -1.0
+			blend.seq = []
+			blend.snapshot.clear()
+			start_ragdoll(Vector3(direction.x, 0.2, direction.z).normalized() * 1.6)
+		_:
+			_begin_stagger(direction)
+
+
+## Bedroht (jemand zielt auf ihn): Hände hoch oder ducken; Verkäufer (Gruppe `clerks`) bleiben so stehen, bis `release_threat`
+## kommt. Alle anderen laufen nach ein paar Sekunden weg. Polizisten, Hein und der Waffenhändler lassen sich nicht bedrohen.
+func threaten(from_pos: Vector3) -> void:
+	if dead or role == "officer" or is_in_group("dealer") or is_in_group("arms_dealer"):
+		return
+	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FIGHT]:
+		return
+	var clerk := is_in_group("clerks")
+	threat_from = from_pos
+	if state == State.THREAT:
+		return
+	_stop_all()
+	phone_mode = false
+	threat_mode = "up" if (clerk or rng.randf() >= CrimeBalance.THREAT_DUCK_SHARE) else "duck"
+	threat_left = INF if clerk else rng.randf_range(CrimeBalance.THREAT_TIME_MIN, CrimeBalance.THREAT_TIME_MAX)
+	state = State.THREAT
+	state_time = 0.0
+
+
+## Die Bedrohung ist vorbei (Waffe weg): wieder normal weitermachen.
+func release_threat() -> void:
+	if state != State.THREAT:
+		return
+	threat_left = 0.0
+	if is_in_group("clerks"):
+		stand_still(false)
+	else:
+		state = State.PAUSE
+		state_time = 0.0
+		pause_time = 1.5
+
+
+func _do_threat(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0, 12 * delta)
+	velocity.z = move_toward(velocity.z, 0, 12 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
+	_set_move_anim(speed_now)
+	_face(yaw_to(threat_from), delta, 5.0)
+	threat_left -= delta
+	if threat_left <= 0.0 and not is_in_group("clerks"):
+		flee_from = threat_from
+		_begin_flee()
+
+
+## Auf jemanden zugehen (wütend, `fight` = schlagen) oder schimpfend davonlaufen. Der Verkehr ruft das für Fahrer, deren Auto
+## geklaut wurde; ein Besitzer, dessen Auto der Spieler genommen hat, auch.
+func confront(target_pos: Vector3, fight: bool) -> void:
+	if dead or role == "officer" or is_in_group("clerks") or is_in_group("dealer") or is_in_group("arms_dealer"):
+		return
+	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD]:
+		return
+	_stop_all()
+	phone_mode = false
+	flee_from = target_pos
+	if fight:
+		state = State.FIGHT
+		state_time = 0.0
+		fight_time = 0.0
+		fight_cd = 0.6
+		fight_hit_pending = -1.0
+	else:
+		_begin_flee()
+
+
+## Ein Schuss ist gefallen: weglaufen (nur, wer sich frei bewegen kann).
+func panic(from_pos: Vector3) -> void:
+	if dead or role == "officer" or is_in_group("clerks") or is_in_group("dealer") or is_in_group("arms_dealer"):
+		return
+	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FLEE, State.THREAT, State.FIGHT, State.AIM]:
+		return
+	_stop_all()
+	phone_mode = false
+	flee_from = from_pos
+	_begin_flee()
+
+
+## Polizei: zielt mit gestreckten Armen auf einen Punkt (bleibt stehen, dreht sich dorthin). Aufgehoben durch `go_to`/`stand_still`.
+func aim_at(point: Vector3) -> void:
+	if dead or state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD]:
+		return
+	aim_target = point
+	if state != State.AIM:
+		_clear_act()
+		_leave_seat_now()
+		phone_mode = false
+		state = State.AIM
+		state_time = 0.0
+
+
+func is_aiming() -> bool:
+	return state == State.AIM and hands_layer != null and hands_layer.weight > 0.6
+
+
+func _do_aim(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0, 12 * delta)
+	velocity.z = move_toward(velocity.z, 0, 12 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
+	_set_move_anim(speed_now)
+	_face(yaw_to(aim_target), delta, 9.0)
+
+
+func _update_hands_layer(delta: float, live: bool) -> void:
+	if hands_layer == null:
+		return
+	var want := ""
+	if live:
+		if state == State.THREAT:
+			want = threat_mode
+		elif state == State.AIM:
+			want = "aim"
+	hands_layer.set_want(want)
+	hands_layer.step(delta)
+	hands_layer.active = live and hands_layer.weight > 0.002
+
+
+## Pistole in der rechten Hand (nur sichtbar beim Zielen) samt Mündungsfeuer. Für Polizisten.
+func build_gun() -> void:
+	if gun_prop != null or skeleton == null:
+		return
+	gun_prop = BoneAttachment3D.new()
+	gun_prop.name = "Pistole"
+	gun_prop.bone_name = "DEF-hand.R"
+	skeleton.add_child(gun_prop)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.07, 0.075, 0.09)
+	mat.metallic = 0.5
+	mat.roughness = 0.45
+	var parts := [[Vector3(0.034, 0.17, 0.036), Vector3(0, 0.1, 0.028)], [Vector3(0.03, 0.045, 0.085), Vector3(0, 0.02, -0.02)]]
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[0]
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = part[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gun_prop.add_child(mi)
+	gun_flash = Node3D.new()
+	gun_flash.position = Vector3(0, 0.2, 0.028)
+	var fm := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.05
+	sm.height = 0.1
+	sm.radial_segments = 6
+	sm.rings = 3
+	fm.mesh = sm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(1.0, 0.85, 0.45)
+	fm.material_override = fmat
+	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gun_flash.add_child(fm)
+	var li := OmniLight3D.new()
+	li.light_color = Color(1.0, 0.8, 0.5)
+	li.light_energy = 3.0
+	li.omni_range = 7.0
+	li.shadow_enabled = false
+	gun_flash.add_child(li)
+	gun_flash.visible = false
+	gun_prop.add_child(gun_flash)
+	gun_prop.visible = false
+
+
+## Mündungsfeuer der Pistole für einen Augenblick.
+func flash_gun() -> void:
+	_flash_left = 0.07
+	if gun_flash != null:
+		gun_flash.visible = true
+
+
+func _update_gun(delta: float) -> void:
+	if gun_prop == null:
+		return
+	gun_prop.visible = state == State.AIM and hands_layer != null and hands_layer.weight > 0.35
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0 and gun_flash != null:
+			gun_flash.visible = false

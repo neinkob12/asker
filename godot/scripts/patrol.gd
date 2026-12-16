@@ -1,12 +1,20 @@
 class_name Patrol
 extends Node3D
-## Streife zu Fuß: zwei Polizisten (dunkelblau, ohne Waffen) laufen eine Runde. Sehen sie einen Verkauf oder eine Schlägerei
+## Streife zu Fuß: zwei Polizisten (dunkelblau, mit Pistolen) laufen eine Runde. Sehen sie einen Verkauf oder eine Schlägerei
 ## (Abstand, Blickrichtung, Sichtlinie), steigt die Aufmerksamkeit. Ab der Schwelle rufen sie und laufen dem Spieler nach;
 ## holen sie ihn ein, gibt es die Festnahme (`GameState.arrest`). Außer Sicht sinkt die Aufmerksamkeit.
+##
+## Auftrag 54 (Teil „Überfälle“): Hat der Spieler geschossen, eine Waffe gezogen, während sie ihn verfolgen, oder läuft ein
+## Alarm, sind sie „feindlich“ (`is_hostile`): Sie bleiben in Sichtweite stehen, zielen (rufen zuerst `COP_WARN_TIME` lang) und
+## schießen auf den Spieler, mit Trefferchance nach Abstand und Bewegung (`hit_chance`). Fällt ein Beamter oder läuft ein Alarm,
+## kommt nach `REINFORCE_DELAY` Verstärkung vom Kartenrand (insgesamt höchstens `REINFORCE_MAX`). Verbrechen meldet `on_crime`
+## (Tabelle `CrimeBalance.CRIMES`). Sind sie alle weg oder der Spieler weg, kehrt alles zur Streife zurück (`reset`).
 
 signal chase_started
 signal chase_ended
 signal spotted(reason: String)
+signal shot_at_player(damage: float, hit: bool, from_pos: Vector3)   # ein Beamter hat geschossen (Treffer: damage > 0)
+signal reinforced(count: int)
 
 var officers: Array[Pedestrian] = []
 var route: Array[Vector3] = []
@@ -21,6 +29,25 @@ var chase_timer := 0.0
 var enabled := true
 var last_seen := false
 var arrest_pending := false
+var reinforcements: Array[Pedestrian] = []
+var player_armed_fn := Callable()         # liefert true, wenn der Spieler eine Waffe gezogen hat (setzt das System `crime`)
+var shoot_allowed_fn := Callable()        # liefert false, wenn gerade nicht geschossen werden soll (Blende, Szene)
+var audio: CrimeAudio                      # Schussklang (setzt das System `crime`); ohne ihn schießen sie lautlos
+var hostile_left := 0.0
+var alarm_left := 0.0
+var alarm_pos := Vector3.ZERO
+var cop_rng := RandomNumberGenerator.new()
+var shots_fired := 0
+var _clock := 0.0
+var _fire_cd := {}                         # Beamter (Instanz-ID) -> Sekunden bis zum nächsten Schuss
+var _aim_time := {}                        # Beamter -> Sekunden, die er schon zielt
+var _reinforce_at := -1.0
+var _reinforce_cool := 0.0
+var _reinforce_serial := 0
+var _quiet_since := -1.0                   # seit wann die Verfolgung vorbei ist (Verstärkung geht dann)
+var _shouted := false
+var _last_toast := -99.0
+var _replace: Array = []                   # [{slot, at}] gefallene Beamte, die später ersetzt werden
 
 
 func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
@@ -29,22 +56,32 @@ func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
 	route.clear()
 	for w in waypoints:
 		route.append(w)
+	cop_rng.seed = CrimeBalance.COP_SEED
 	for i in Balance.COP_COUNT:
-		var o := Pedestrian.new()
-		o.name = "Streife%d" % (i + 1)
-		add_child(o)
-		o.setup(9100 + i, {}, "officer")
-		o.can_get_up_always = true
-		o.add_to_group("officers")
-		o.global_position = route[(i * 2) % route.size()] if not route.is_empty() else Vector3.ZERO
-		_dress(o)
-		o.provoked.connect(func(_p: Vector3) -> void: _on_provoked())
+		var o := _spawn_officer(9100 + i, route[(i * 2) % route.size()] if not route.is_empty() else Vector3.ZERO, "Streife%d" % (i + 1))
+		var slot := i
+		o.retired.connect(func() -> void: _replace.append({"slot": slot, "at": _clock + 25.0}))
 		officers.append(o)
-		o.stand_still(false)
 	wait_left = 1.0
 
 
-## Schrift „POLIZEI“ vorn und hinten auf dem Oberteil (Uniform und Mütze stecken im Modell), keine Waffen.
+## Ein Beamter an einem Ort: Schrift, Pistole, Anschluss an `provoked`.
+func _spawn_officer(seed_value: int, pos: Vector3, node_name: String) -> Pedestrian:
+	var o := Pedestrian.new()
+	o.name = node_name
+	add_child(o)
+	o.setup(seed_value, {}, "officer")
+	o.can_get_up_always = true
+	o.add_to_group("officers")
+	o.global_position = pos
+	_dress(o)
+	o.build_gun()
+	o.provoked.connect(func(_p: Vector3) -> void: _on_provoked())
+	o.stand_still(false)
+	return o
+
+
+## Schrift „POLIZEI“ vorn und hinten auf dem Oberteil (Uniform und Mütze stecken im Modell). Die Pistole baut `build_gun`.
 func _dress(o: Pedestrian) -> void:
 	for side in [1.0, -1.0]:
 		var l := Label3D.new()
@@ -62,12 +99,36 @@ func _dress(o: Pedestrian) -> void:
 func reset() -> void:
 	chasing = false
 	arrest_pending = false
+	hostile_left = 0.0
+	alarm_left = 0.0
+	_reinforce_at = -1.0
+	_reinforce_cool = 0.0
+	_quiet_since = -1.0
+	_shouted = false
+	_fire_cd.clear()
+	_aim_time.clear()
+	_replace.clear()
+	for r in reinforcements:
+		if is_instance_valid(r):
+			r.queue_free()
+	reinforcements.clear()
 	for i in officers.size():
 		var o := officers[i]
-		if not is_instance_valid(o):
+		var home := route[(i * 2) % route.size()]
+		if not is_instance_valid(o) or o.dead or o.stay_down or o.state == Pedestrian.State.DEAD:
+			# gefallen oder weg: ein neuer Beamter an derselben Stelle
+			if is_instance_valid(o):
+				o.queue_free()
+			var n := _spawn_officer(9100 + i, home, "Streife%d" % (i + 1))
+			var slot := i
+			n.retired.connect(func() -> void: _replace.append({"slot": slot, "at": _clock + 25.0}))
+			officers[i] = n
 			continue
-		o.global_position = route[(i * 2) % route.size()]
+		o.global_position = home
 		o.state = Pedestrian.State.STAND
+		o.health = Balance.PED_HEALTH
+		o.shot_down = false
+		o.wounded = false
 		o.stand_still(false)
 	wp_index = 0
 	wait_left = 2.0
@@ -82,7 +143,28 @@ func _facing(o: Pedestrian) -> Vector3:
 
 
 func _active(o: Pedestrian) -> bool:
-	return is_instance_valid(o) and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.STAGGER]
+	return is_instance_valid(o) and not o.dead and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.STAGGER, Pedestrian.State.DEAD]
+
+
+## Alle Beamten (Streife und Verstärkung), die es noch gibt.
+func all_cops() -> Array[Pedestrian]:
+	var out: Array[Pedestrian] = []
+	for o in officers:
+		if is_instance_valid(o):
+			out.append(o)
+	for o in reinforcements:
+		if is_instance_valid(o):
+			out.append(o)
+	return out
+
+
+## Beamte, die noch auf den Beinen sind (Verstärkung zählt dazu).
+func active_count() -> int:
+	var n := 0
+	for o in all_cops():
+		if _active(o):
+			n += 1
+	return n
 
 
 ## Sieht dieser Polizist den Punkt? Abstand, Blickrichtung (Kegel) und freie Sichtlinie.
@@ -105,7 +187,7 @@ func sees(o: Pedestrian, point: Vector3) -> bool:
 
 
 func seen_by_any(point: Vector3) -> Pedestrian:
-	for o in officers:
+	for o in all_cops():
 		if sees(o, point + Vector3(0, 1.4, 0)):
 			return o
 	return null
@@ -113,7 +195,7 @@ func seen_by_any(point: Vector3) -> Pedestrian:
 
 func nearest_distance(point: Vector3) -> float:
 	var best := 9999.0
-	for o in officers:
+	for o in all_cops():
 		if is_instance_valid(o):
 			best = minf(best, Vector2(o.global_position.x - point.x, o.global_position.z - point.z).length())
 	return best
@@ -168,22 +250,127 @@ func end_chase() -> void:
 	chasing = false
 	wait_left = 3.0
 	chase_ended.emit()
-	for o in officers:
-		if is_instance_valid(o) and _active(o):
+	_quiet_since = _clock
+	for o in all_cops():
+		if _active(o):
 			o.stand_still(false)
 
 
-func _chase_orders() -> void:
+## Wohin die Verfolgung läuft: zum Spieler; ist er nicht auf der Karte (im Laden, weit außerhalb der Navigationsfläche) und
+## läuft ein Alarm, zur Ladentür.
+func _chase_point() -> Vector3:
 	var p := _player_pos()
-	for o in officers:
-		if is_instance_valid(o) and _active(o):
-			var tp := NavigationServer3D.map_get_closest_point(nav_map, p)
-			o.go_to(tp, Balance.COP_CHASE_SPEED)
+	if alarm_left > 0.0:
+		var near := NavigationServer3D.map_get_closest_point(nav_map, p)
+		if near.distance_to(p) > 25.0:
+			return alarm_pos
+	return p
+
+
+func _chase_orders() -> void:
+	var p := _chase_point()
+	var hostile := is_hostile()
+	for o in all_cops():
+		if not _active(o):
+			continue
+		if hostile and _can_shoot(o, p):
+			o.aim_at(p)
+			continue
+		var tp := NavigationServer3D.map_get_closest_point(nav_map, p)
+		o.go_to(tp, Balance.COP_CHASE_SPEED)
+
+
+## Bewaffnet in Alarmbereitschaft: hat geschossen, Alarm läuft, oder verfolgt einen Spieler mit gezogener Waffe.
+func is_hostile() -> bool:
+	return hostile_left > 0.0 or alarm_left > 0.0
+
+
+func player_armed() -> bool:
+	return player_armed_fn.is_valid() and bool(player_armed_fn.call())
+
+
+## Kann dieser Beamte von hier auf den Punkt schießen (Reichweite und freie Sicht)?
+func _can_shoot(o: Pedestrian, p: Vector3) -> bool:
+	var flat := Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length()
+	if flat > CrimeBalance.COP_FIRE_RANGE or absf(o.global_position.y - p.y) > 6.0:
+		return false
+	return sees(o, p + Vector3(0, 1.4, 0))
+
+
+## Trefferchance eines Beamten auf den Spieler in `dist` Metern (flach). Nah ist es oft ein Treffer, in der Ferne selten;
+## Rennen, Gehen, Deckung (rechte Maustaste) und Fahrzeuge drücken sie.
+func hit_chance(dist: float, pl: Node3D) -> float:
+	var t := clampf((dist - CrimeBalance.COP_HIT_NEAR_DIST) / maxf(CrimeBalance.COP_FIRE_RANGE - CrimeBalance.COP_HIT_NEAR_DIST, 1.0), 0.0, 1.0)
+	var chance := lerpf(CrimeBalance.COP_HIT_NEAR, CrimeBalance.COP_HIT_FAR, t)
+	var speed := 0.0
+	if pl is CharacterBody3D:
+		speed = Vector2((pl as CharacterBody3D).velocity.x, (pl as CharacterBody3D).velocity.z).length()
+	var in_vehicle := false
+	var tree := get_tree()
+	if tree != null and pl is Player and not (pl as Player).active:
+		in_vehicle = true                     # im Auto oder auf dem Rad ist der Spieler selbst abgeschaltet
+	if in_vehicle:
+		chance *= CrimeBalance.COP_HIT_VEHICLE
+	elif speed > 5.5:
+		chance *= CrimeBalance.COP_HIT_SPRINT
+	elif speed > 0.6:
+		chance *= CrimeBalance.COP_HIT_MOVE
+	if pl is Player and (pl as Player).blocking:
+		chance *= CrimeBalance.COP_HIT_COVER
+	return clampf(chance, 0.0, 0.95)
+
+
+## Ein Schuss eines Beamten auf den Spieler. Gibt true zurück, wenn er trifft.
+func _cop_fire(o: Pedestrian, p: Vector3) -> bool:
+	_fire_cd[o.get_instance_id()] = CrimeBalance.COP_FIRE_INTERVAL * cop_rng.randf_range(0.85, 1.2)
+	shots_fired += 1
+	o.flash_gun()
+	var from := o.global_position + Vector3(0, 1.45, 0)
+	if audio != null:
+		audio.shot("pistol", from)
+	Events.send("weapon_fired", {"pos": from, "dir": (p + Vector3(0, 1.2, 0) - from).normalized(), "weapon": "pistol", "by": "police"})
+	var pl := get_tree().get_first_node_in_group("player") as Player
+	var flat := Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length()
+	var hit := pl != null and cop_rng.randf() < hit_chance(flat, pl)
+	if hit:
+		pl.take_damage(CrimeBalance.COP_DAMAGE, o.global_position)
+		shot_at_player.emit(CrimeBalance.COP_DAMAGE, true, from)
+	else:
+		shot_at_player.emit(0.0, false, from)
+		if audio != null:
+			audio.impact("world", p + Vector3(cop_rng.randf_range(-1.5, 1.5), 0.2, cop_rng.randf_range(-1.5, 1.5)))
+	return hit
+
+
+## Zielende Beamte schießen, wenn die Warnzeit um ist.
+func _tick_fire(delta: float, p: Vector3) -> void:
+	var allowed := not GameState.down and (not shoot_allowed_fn.is_valid() or bool(shoot_allowed_fn.call()))
+	for o in all_cops():
+		var id := o.get_instance_id()
+		if _fire_cd.has(id):
+			_fire_cd[id] = float(_fire_cd[id]) - delta
+		if not _active(o) or not o.is_aiming():
+			_aim_time[id] = 0.0
+			continue
+		_aim_time[id] = float(_aim_time.get(id, 0.0)) + delta
+		if not _shouted:
+			_shouted = true
+			GameState.toast.emit("Waffe runter! Stehen bleiben!", "warn")
+			Sfx.play("alert", -3.0)
+		if allowed and float(_aim_time[id]) >= CrimeBalance.COP_WARN_TIME and float(_fire_cd.get(id, 0.0)) <= 0.0 \
+				and _can_shoot(o, p):
+			_cop_fire(o, p)
 
 
 func _physics_process(delta: float) -> void:
 	if not enabled or officers.is_empty() or route.is_empty():
 		return
+	_clock += delta
+	hostile_left = maxf(hostile_left - delta, 0.0)
+	alarm_left = maxf(alarm_left - delta, 0.0)
+	if is_hostile() == false:
+		_shouted = false
+	_tick_reinforcements()
 	if chasing:
 		_tick_chase(delta)
 	else:
@@ -226,16 +413,17 @@ func _tick_chase(delta: float) -> void:
 		_chase_orders()
 	# Festnahme: nah genug, flach gemessen
 	var p := _player_pos()
-	for o in officers:
-		if not is_instance_valid(o) or not _active(o):
+	if is_hostile():
+		_tick_fire(delta, p)
+	for o in all_cops():
+		if not _active(o):
 			continue
 		var flat := Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length()
 		if flat < Balance.ARREST_DISTANCE and absf(o.global_position.y - p.y) < 2.0 and not arrest_pending:
 			arrest_pending = true
 			chasing = false
-			for oo in officers:
-				if is_instance_valid(oo):
-					oo.stand_still(false)
+			for oo in all_cops():
+				oo.stand_still(false)
 			GameState.arrest()
 			return
 
@@ -244,6 +432,14 @@ func _evaluate(dt: float) -> void:
 	var p := _player_pos()
 	var seen := seen_by_any(p) != null
 	last_seen = seen
+	var armed := player_armed()
+	if chasing and armed:
+		hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
+	_check_fallen()
+	if not chasing and seen and armed and enabled:
+		# Eine gezogene Waffe vor den Augen der Streife: die Aufmerksamkeit steigt schnell
+		GameState.add_attention(CrimeBalance.DRAWN_SEEN_PER_SECOND * dt)
+		_toast_once("Eine Streife hat deine Waffe gesehen.")
 	if chasing:
 		if seen:
 			if GameState.attention < Balance.ATTENTION_SEEN_CHASE:
@@ -257,3 +453,146 @@ func _evaluate(dt: float) -> void:
 			start_chase()
 		elif GameState.attention > 0.0 and not seen:
 			GameState.add_attention(-Balance.ATTENTION_DECAY * dt)
+
+
+# --- Verbrechen, Alarm, Verstärkung (Auftrag 54) ---
+
+func _toast_once(text: String) -> void:
+	if _clock - _last_toast < 3.0:
+		return
+	_last_toast = _clock
+	GameState.toast.emit(text, "warn")
+
+
+## Ein Verbrechen an `pos` (Art aus `CrimeBalance.CRIMES`): sieht oder hört es eine Streife, steigt die Aufmerksamkeit
+## (Schuss in Hörweite: sofort Verfolgung). Gibt true zurück, wenn es jemand mitbekommen hat.
+func on_crime(kind: String, pos: Vector3, _severity := 0.0) -> bool:
+	if not enabled:
+		return false
+	var rule: Dictionary = CrimeBalance.CRIMES.get(kind, {})
+	if rule.is_empty():
+		return false
+	var add := 0.0
+	if seen_by_any(pos) != null:
+		add = float(rule["seen"])
+	elif float(rule["heard"]) > 0.0 and nearest_distance(pos) <= float(rule["radius"]):
+		add = float(rule["heard"])
+	if add <= 0.0:
+		return false
+	GameState.add_attention(add)
+	if bool(rule["hostile"]):
+		hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
+	_toast_once(String(rule["text"]))
+	spotted.emit(String(rule["text"]))
+	if GameState.attention >= Balance.ATTENTION_ALERT:
+		start_chase()
+	return true
+
+
+## Alarm an einer Ladentür: die Streife kommt (auch wenn der Spieler im Laden steht), bewaffnet.
+func on_alarm(door_pos: Vector3) -> void:
+	if not enabled:
+		return
+	alarm_pos = NavigationServer3D.map_get_closest_point(nav_map, door_pos)
+	alarm_left = CrimeBalance.ALARM_HOLD
+	hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
+	GameState.set_attention(100.0)
+	_toast_once("Alarm! Die Polizei kommt.")
+	if chasing:
+		_chase_orders()
+	else:
+		start_chase()
+	request_reinforcements()
+
+
+## Beamte, die durch einen Schuss gefallen sind, rufen Verstärkung (einmal je Beamtem).
+func _check_fallen() -> void:
+	for o in all_cops():
+		if o.shot_down and not o.has_meta("reported"):
+			o.set_meta("reported", true)
+			GameState.set_attention(100.0)
+			hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
+			request_reinforcements()
+			if not chasing:
+				start_chase()
+
+
+## Verstärkung anfordern: nach `REINFORCE_DELAY` kommen bis zu `REINFORCE_BATCH` Beamte vom Kartenrand, insgesamt aber nie
+## mehr als `REINFORCE_MAX` auf den Beinen. Gibt false zurück, wenn gerade schon welche unterwegs sind oder Pause ist.
+func request_reinforcements(immediate := false) -> bool:
+	if _reinforce_at >= 0.0 or (_clock < _reinforce_cool and not immediate):
+		return false
+	_reinforce_at = _clock if immediate else _clock + CrimeBalance.REINFORCE_DELAY
+	return true
+
+
+func _tick_reinforcements() -> void:
+	# Gefallene Streife wird nach einer Weile ersetzt
+	for r in _replace.duplicate():
+		if _clock >= float(r["at"]):
+			_replace.erase(r)
+			var i: int = r["slot"]
+			if i < officers.size() and not is_instance_valid(officers[i]) and not route.is_empty():
+				var n := _spawn_officer(9100 + i, route[(i * 2) % route.size()], "Streife%d" % (i + 1))
+				var slot := i
+				n.retired.connect(func() -> void: _replace.append({"slot": slot, "at": _clock + 25.0}))
+				officers[i] = n
+	if _reinforce_at >= 0.0 and _clock >= _reinforce_at:
+		_reinforce_at = -1.0
+		_reinforce_cool = _clock + CrimeBalance.REINFORCE_COOLDOWN
+		spawn_reinforcements()
+	# Ist es vorbei, gehen sie zurück an den Rand und verschwinden
+	if not reinforcements.is_empty() and not chasing and not is_hostile():
+		if _quiet_since >= 0.0 and _clock - _quiet_since >= CrimeBalance.REINFORCE_RETURN:
+			dismiss_reinforcements()
+
+
+## Setzt jetzt Verstärkung an den Kartenrand und schickt sie los. Gibt zurück, wie viele gekommen sind.
+func spawn_reinforcements() -> int:
+	var room := CrimeBalance.REINFORCE_MAX - active_count()
+	var count := mini(CrimeBalance.REINFORCE_BATCH, room)
+	var made := 0
+	for k in count:
+		var pos := _edge_point()
+		_reinforce_serial += 1
+		var o := _spawn_officer(9200 + _reinforce_serial, pos, "Verstaerkung%d" % _reinforce_serial)
+		reinforcements.append(o)
+		o.go_to(NavigationServer3D.map_get_closest_point(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
+		made += 1
+	if made > 0:
+		reinforced.emit(made)
+		GameState.toast.emit("Verstärkung ist unterwegs.", "warn")
+	return made
+
+
+## Ein Einstiegspunkt am Kartenrand, möglichst weit weg vom Spieler.
+func _edge_point() -> Vector3:
+	var p := _player_pos()
+	var best := Vector3.ZERO
+	var best_d := -1.0
+	var start := cop_rng.randf() * TAU
+	for k in 8:
+		var a := start + TAU * float(k) / 8.0
+		var q := NavigationServer3D.map_get_closest_point(nav_map, Vector3(cos(a), 0.0, sin(a)) * CrimeBalance.REINFORCE_EDGE)
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d > best_d and d > 30.0:
+			best_d = d
+			best = q
+	if best_d < 0.0:
+		best = NavigationServer3D.map_get_closest_point(nav_map, Vector3(CrimeBalance.REINFORCE_EDGE, 0.0, 0.0))
+	return best
+
+
+## Verstärkung geht zurück an den Rand und ist weg.
+func dismiss_reinforcements() -> void:
+	var list := reinforcements.duplicate()
+	reinforcements.clear()
+	for o in list:
+		if not is_instance_valid(o):
+			continue
+		if _active(o):
+			o.go_to(_edge_point(), Balance.COP_PATROL_SPEED * 3.0)
+		var cop: Pedestrian = o
+		get_tree().create_timer(16.0).timeout.connect(func() -> void:
+			if is_instance_valid(cop):
+				cop.queue_free())
