@@ -272,10 +272,10 @@ func _add_facade_parts() -> void:
 	add_child(root)
 	var by_part := {}
 	for item in items:
-		var name: String = item[0]
-		if not by_part.has(name):
-			by_part[name] = []
-		by_part[name].append(item)
+		var part_key: String = item[0]
+		if not by_part.has(part_key):
+			by_part[part_key] = []
+		by_part[part_key].append(item)
 	for part_name in by_part:
 		var node := scene.get_node_or_null(part_name) as MeshInstance3D
 		if node == null:
@@ -330,7 +330,7 @@ func _add_facade_kit() -> void:
 				mesh.surface_set_material(s, Mats.flat_from(m))
 		meshes[kind] = mesh
 	var cells := {}   # "kind|i|j" -> Array of Transform3D
-	var count := data.size() / 6
+	var count := floori(data.size() / 6.0)
 	for n in count:
 		var k := int(data[n * 6])
 		var x := data[n * 6 + 1]
@@ -338,8 +338,8 @@ func _add_facade_kit() -> void:
 		var key := "%d|%d|%d" % [k, floori(x / KIT_CELL), floori(z / KIT_CELL)]
 		if not cells.has(key):
 			cells[key] = []
-		var basis := Basis(Vector3.UP, data[n * 6 + 4]).scaled_local(Vector3(data[n * 6 + 5], 1.0, 1.0))
-		(cells[key] as Array).append(Transform3D(basis, Vector3(x, data[n * 6 + 2], z)))
+		var xf_basis := Basis(Vector3.UP, data[n * 6 + 4]).scaled_local(Vector3(data[n * 6 + 5], 1.0, 1.0))
+		(cells[key] as Array).append(Transform3D(xf_basis, Vector3(x, data[n * 6 + 2], z)))
 	var root := Node3D.new()
 	root.name = "Fassadenkit"
 	add_child(root)
@@ -496,8 +496,8 @@ func _add_trees() -> void:
 				var t: Dictionary = list[i]
 				# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
 				var sv: float = t["height"] / model_top
-				var basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
-				mm.set_instance_transform(i, Transform3D(basis, at(t["x"], t["y"], CURB)))
+				var xf_basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
+				mm.set_instance_transform(i, Transform3D(xf_basis, at(t["x"], t["y"], CURB)))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			root.add_child(mmi)

@@ -19,10 +19,10 @@ const ANKLE_HEIGHT := 0.104     # Knöchel über der Sohle
 const WRIST_BACK := 0.06        # Handgelenk hinter der Griffmitte
 
 
-func _bone(sk: Skeleton3D, name: String) -> int:
-	if not _idx.has(name):
-		_idx[name] = sk.find_bone(name)
-	return _idx[name]
+func _bone(sk: Skeleton3D, bone_name: String) -> int:
+	if not _idx.has(bone_name):
+		_idx[bone_name] = sk.find_bone(bone_name)
+	return _idx[bone_name]
 
 
 func _process_modification() -> void:

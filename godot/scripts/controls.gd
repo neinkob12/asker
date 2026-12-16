@@ -36,9 +36,9 @@ func _init() -> void:
 	_mouse("block", MOUSE_BUTTON_RIGHT)
 
 
-func _mouse(action: String, button: int) -> void:
+func _mouse(action: String, button: MouseButton) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
 	var mb := InputEventMouseButton.new()
-	mb.button_index = button
+	mb.button_index = button as MouseButton
 	InputMap.action_add_event(action, mb)

@@ -13,6 +13,11 @@ signal new_game_started
 
 const SAVE_VERSION := 1
 
+
+## Meldet einen Verkauf (der Streifen reagiert darauf). Das Signal selbst löst nur diese Funktion aus.
+func announce_sale(price_total: float, grams: int, world_pos: Vector3) -> void:
+	sale_made.emit(price_total, grams, world_pos)
+
 var save_path := "user://savegame.json"
 var autosave_enabled := true
 

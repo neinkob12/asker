@@ -22,10 +22,10 @@ func _process_modification() -> void:
 	if sk == null:
 		return
 	for s in STEPS:
-		var name: String = s[0]
-		if not _idx.has(name):
-			_idx[name] = sk.find_bone(name)
-		var i: int = _idx[name]
+		var bone_name: String = s[0]
+		if not _idx.has(bone_name):
+			_idx[bone_name] = sk.find_bone(bone_name)
+		var i: int = _idx[bone_name]
 		if i < 0:
 			continue
 		var g := sk.get_bone_global_pose(i)

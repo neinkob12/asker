@@ -3,7 +3,6 @@ extends VehicleBody3D
 ## Fahrbares Auto: VehicleBody3D mit vier Rädern an echter Federung (VehicleWheel3D), Lenkung, Bremse, Handbremse.
 ## Verfolgerkamera als eigener Rig.
 
-signal exited
 
 const MAX_SPEED := 40.0            # m/s, Gas wird darüber abgeregelt
 const ACCEL := 3.2               # Motorkraft je kg (Godot-Einheit, abgestimmt mit tools/check_vehicle.gd)

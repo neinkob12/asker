@@ -3,7 +3,6 @@ extends Node3D
 ## Kunden: warten an festen Spots (Daten in `SpotsData`), schauen sich um oder aufs Handy; je nach Tageszeit kommen mehr.
 ## Feste Kundenfiguren (Kennung 0…N) mit Vertrauen im Spielzustand: Stammkunden kommen öfter und zahlen mehr.
 
-signal trade_started(session: TradeSession, ped: Pedestrian)
 
 var spots: Array = []                 # {name, pos: Vector3, ped: Pedestrian|null}
 var active: Array[Pedestrian] = []

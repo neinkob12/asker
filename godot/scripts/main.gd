@@ -523,7 +523,6 @@ func _dev_game_args() -> void:
 			player.rotation.y = respawn_yaw
 		"customer":
 			var c := customers.active[0]
-			var back := Vector3(sin(c.look_yaw), 0, cos(c.look_yaw))
 			player.global_position = c.global_position + Vector3(0, 0.1, 2.2)
 			player.rotation.y = 0.0
 			c.look_yaw = PI

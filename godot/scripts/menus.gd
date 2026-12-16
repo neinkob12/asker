@@ -207,7 +207,7 @@ func open_trade(new_session: TradeSession, who: Node3D) -> void:
 	head.add_child(spacer)
 	var trust: int = int(session.customer["trust"])
 	if trust >= 2:
-		head.add_child(Glass.label("Stammkunde " + "★".repeat(mini(trust / 2, 5)), 15, Glass.MONEY_DIRTY))
+		head.add_child(Glass.label("Stammkunde " + "★".repeat(mini(floori(trust / 2.0), 5)), 15, Glass.MONEY_DIRTY))
 	v.add_child(head)
 	_line_label = Glass.label(session.line, 18)
 	_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

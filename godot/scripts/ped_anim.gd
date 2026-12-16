@@ -105,7 +105,7 @@ static func _anim(name: StringName) -> AnimationNodeAnimation:
 	return n
 
 
-static func _tr(xfade: float, mode: int, advance: int) -> AnimationNodeStateMachineTransition:
+static func _tr(xfade: float, mode: AnimationNodeStateMachineTransition.SwitchMode, advance: AnimationNodeStateMachineTransition.AdvanceMode) -> AnimationNodeStateMachineTransition:
 	var t := AnimationNodeStateMachineTransition.new()
 	t.xfade_time = xfade
 	t.switch_mode = mode

@@ -251,11 +251,11 @@ func _run() -> void:
 	GS.set_attention(0.0)
 	o1.look_yaw = PI
 	o1.stand_yaw = PI
-	GS.sale_made.emit(10.0, 1, spot)
+	GS.announce_sale(10.0, 1, spot)
 	ok(is_equal_approx(GS.attention, 0.0), "Verkauf außer Sicht: Aufmerksamkeit bleibt")
 	o1.look_yaw = 0.0
 	o1.stand_yaw = 0.0
-	GS.sale_made.emit(10.0, 1, spot)
+	GS.announce_sale(10.0, 1, spot)
 	ok(GS.attention >= Balance.SALE_SEEN_ATTENTION, "Verkauf im Sichtkegel: Aufmerksamkeit steigt (%d)" % int(GS.attention))
 	ok(main.patrol.chasing, "Über der Schwelle: Streife nimmt die Verfolgung auf")
 	var hud_att: float = main.hud.attention_bar.value

@@ -115,7 +115,6 @@ func _scatter_generated(kiosk: Node3D) -> void:
 			var a := rng.randf() * TAU
 			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Vector3(cos(a), 0, sin(a)) * 0.7), 0.0, rng.randi() % 3)
 	var shops: Array = world.placement.get("shops", [])
-	var n := 0
 	for i in range(0, shops.size(), 6):
 		var sh: Array = shops[i]
 		# [Name, x, Höhe, z, nx, nz, Breite]: ein Aufsteller 1,1 m vor der Wand, seitlich versetzt
@@ -123,7 +122,6 @@ func _scatter_generated(kiosk: Node3D) -> void:
 		var tangent := Vector3(-normal.z, 0, normal.x)
 		var pos := Vector3(sh[1], 0, sh[3]) + normal * 1.1 + tangent * rng.randf_range(-1.2, 1.2)
 		_add_generated("aframe", Transform3D(Basis(Vector3.UP, atan2(normal.x, normal.z)), pos), 0.0)
-		n += 1
 
 
 func _add_generated(kind: String, xf: Transform3D, lift: float, variant := 0) -> void:
@@ -239,7 +237,7 @@ func _shape_info(kind: String) -> Dictionary:
 	return info
 
 
-func _mesh_for(kind: String, variant: int) -> Mesh:
+func _mesh_for(kind: String, _variant: int) -> Mesh:
 	match kind:
 		"bottle":
 			return bottle_mesh()
@@ -334,7 +332,7 @@ static func play_impact(body: PropBody, dv: float) -> void:
 	var now := Time.get_ticks_msec()
 	if now - body.last_sound_ms < 250:
 		return
-	var second := now / 1000
+	var second := floori(now / 1000.0)
 	if second != _sound_second:
 		_sound_second = second
 		_sound_budget = 0

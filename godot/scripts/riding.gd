@@ -258,7 +258,7 @@ func force_dismount() -> void:
 		dismount()
 
 
-func _on_crashed(impact: float, collider: Object, w: TwoWheeler) -> void:
+func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 	if mounted != w:
 		return
 	if collider is Node and (collider as Node).is_in_group("pedestrians") and collider.has_method("take_hit"):

@@ -37,7 +37,7 @@ static func clean_ground(world: Node) -> int:
 			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 			var count := ix.size() if ix.size() > 0 else vs.size()
-			for t in count / 3:
+			for t in floori(count / 3.0):
 				var a: Vector3 = vs[ix[t * 3]] if ix.size() > 0 else vs[t * 3]
 				var b: Vector3 = vs[ix[t * 3 + 1]] if ix.size() > 0 else vs[t * 3 + 1]
 				var c: Vector3 = vs[ix[t * 3 + 2]] if ix.size() > 0 else vs[t * 3 + 2]

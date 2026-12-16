@@ -133,5 +133,5 @@ func _deal(price: float) -> Dictionary:
 	sold_total = total
 	sold_grams = grams
 	line = "Passt. Danke dir." if accepted_price else "Na gut. Ist teuer, aber okay."
-	GameState.sale_made.emit(total, grams, world_pos)
+	GameState.announce_sale(total, grams, world_pos)
 	return {"kind": "deal", "price": price, "line": line, "total": total, "grams": grams}

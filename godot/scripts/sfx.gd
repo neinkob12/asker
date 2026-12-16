@@ -146,7 +146,7 @@ func _make_loop(base: String) -> AudioStreamPlayer:
 		var w := s as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = w.data.size() / (2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if w.stereo else 1)
+		w.loop_end = floori(w.data.size() / float((2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if w.stereo else 1)))
 	p.stream = s
 	add_child(p)
 	return p

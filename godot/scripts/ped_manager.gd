@@ -6,7 +6,7 @@ var region: NavigationRegion3D
 var peds: Array[Pedestrian] = []
 
 
-func setup(count: int, avoid: Vector3 = Vector3.ZERO) -> void:
+func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 	region = NavigationRegion3D.new()
 	region.name = "Gehwege"
 	region.navigation_mesh = load("res://data/navmesh.res") as NavigationMesh

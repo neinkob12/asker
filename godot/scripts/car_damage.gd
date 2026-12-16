@@ -44,7 +44,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			for side in [-1.0, 1.0]:
 				var part := PackedInt32Array()
-				for t in idx.size() / 3:
+				for t in floori(idx.size() / 3.0):
 					var cx := (verts[idx[t * 3]].x + verts[idx[t * 3 + 1]].x + verts[idx[t * 3 + 2]].x) / 3.0
 					if (cx < 0.0) == (side < 0.0):
 						part.append(idx[t * 3])

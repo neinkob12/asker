@@ -136,10 +136,10 @@ func _legs(sk: Skeleton3D) -> void:
 
 
 func _arm(sk: Skeleton3D, which: String) -> void:
-	var name: String = arm_pose[which]
-	if name == "" or not IdleActs.ARM_POSES.has(name):
+	var arm_name: String = arm_pose[which]
+	if arm_name == "" or not IdleActs.ARM_POSES.has(arm_name):
 		return
-	var spec: Dictionary = IdleActs.ARM_POSES[name]
+	var spec: Dictionary = IdleActs.ARM_POSES[arm_name]
 	var right := (which == "main") == main_right
 	var side := "R" if right else "L"
 	var sgn := -1.0 if right else 1.0               # die Figur schaut nach +Z, ihre rechte Seite liegt bei −X

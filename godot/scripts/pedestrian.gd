@@ -128,11 +128,11 @@ var sit_talk_target := 0.0
 var sit_talk_timer := 4.0
 
 
-func setup(seed_value: int, outfit: Dictionary = {}, new_role := "civil") -> void:
+func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> void:
 	rng.seed = seed_value
 	role = new_role
-	var tr := rng.randf()
-	temper = "fight" if tr < Balance.TEMPER_FIGHT else ("flee" if tr < Balance.TEMPER_FIGHT + Balance.TEMPER_FLEE else "gawk")
+	var roll := rng.randf()
+	temper = "fight" if roll < Balance.TEMPER_FIGHT else ("flee" if roll < Balance.TEMPER_FIGHT + Balance.TEMPER_FLEE else "gawk")
 	add_to_group("pedestrians")
 	collision_layer = 8
 	collision_mask = 1
@@ -244,13 +244,13 @@ func _set_move_anim(speed: float) -> void:
 	# Mischraum: 0 steht, 1 geht, 2 joggt; läuft dem Tempo weich nach (nie schneller als ANIM_GAIT_RATE je Sekunde)
 	gait_cur = move_toward(gait_cur, walk_amt + jog_amt, ANIM_GAIT_RATE * get_physics_process_delta_time())
 	anim_tree.set(PedAnim.P_GAIT, gait_cur)
-	var scale := 1.0
+	var anim_scale := 1.0
 	if speed > 0.05:
 		var walk_scale := minf(speed / ANIM_WALK_SPEED, 1.75)
 		var jog_scale := speed / ANIM_JOG_SPEED
-		scale = lerpf(walk_scale, jog_scale, jog_amt)
-		scale = lerpf(1.0, scale, walk_amt)
-	anim_tree.set(PedAnim.P_SPEED, clampf(scale, 0.4, 1.9))
+		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
+		anim_scale = lerpf(1.0, anim_scale, walk_amt)
+	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale, 0.4, 1.9))
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -886,8 +886,8 @@ func _begin_getup() -> void:
 
 func _ground_y(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p + Vector3(0, -3, 0), 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return (hit["position"] as Vector3).y if not hit.is_empty() else p.y
+	var ground_hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (ground_hit["position"] as Vector3).y if not ground_hit.is_empty() else p.y
 
 
 func _do_getup(delta: float) -> void:
@@ -971,8 +971,8 @@ func _next_act() -> void:
 	_start_act(IdleActs.pick(role, rng, _caps(), act))
 
 
-func _start_act(name: String) -> void:
-	match name:
+func _start_act(act_name: String) -> void:
+	match act_name:
 		"lean":
 			var feet: Vector3 = lean_wall["feet"]
 			var far := Vector2(global_position.x - feet.x, global_position.z - feet.z).length() > 0.5
@@ -992,34 +992,34 @@ func _start_act(name: String) -> void:
 			seat = s
 			act_pending = "sit"
 			return
-	begin_act(name)
+	begin_act(act_name)
 
 
 ## Ein Passant, dessen Pause endet, tut manchmal etwas, statt weiterzugehen. Gibt true zurück, wenn ja.
 func _try_civil_act() -> bool:
 	if role != "civil" or state != State.PAUSE or rng.randf() >= Balance.ACT_CIVIL_CHANCE:
 		return false
-	var name := IdleActs.pick(role, rng, _caps(), "")
-	if name == "idle" or name == "look":
+	var act_name := IdleActs.pick(role, rng, _caps(), "")
+	if act_name == "idle" or act_name == "look":
 		return false
-	_start_act(name)
+	_start_act(act_name)
 	return state != State.PAUSE or act != ""
 
 
-func begin_act(name: String) -> void:
+func begin_act(act_name: String) -> void:
 	_clear_act()
-	if not IdleActs.ACTS.has(name):
-		name = "idle"
+	if not IdleActs.ACTS.has(act_name):
+		act_name = "idle"
 	if state != State.STAND:
 		state = State.STAND
 		state_time = 0.0
-	act = name
+	act = act_name
 	act_t = 0.0
-	act_time = IdleActs.duration(name, rng)
-	var spec: Dictionary = IdleActs.ACTS[name]
+	act_time = IdleActs.duration(act_name, rng)
+	var spec: Dictionary = IdleActs.ACTS[act_name]
 	phone_mode = bool(spec.get("phone_mode", false))
 	var arms: Dictionary = spec.get("arms", {})
-	if name == "lean":
+	if act_name == "lean":
 		# Je Figur fest: Arme verschränkt oder eine Hand in der Tasche
 		arms = {"main": "cross_main", "off": "cross_off"} if int(layers.phase * 10.0) % 2 == 0 else {"off": "pocket"}
 		_begin_lean()
@@ -1027,7 +1027,7 @@ func begin_act(name: String) -> void:
 	layers.set_arm("off", String(arms.get("off", "")))
 	layers.want_sway = float(spec.get("sway", 0.0))
 	layers.want_tap = float(spec.get("tap", 0.0))
-	layers.nervous_rate = 1.0 if name == "nervous" else 0.0
+	layers.nervous_rate = 1.0 if act_name == "nervous" else 0.0
 	var props: Array = spec.get("props", [])
 	if "cig" in props:
 		_ensure_cig()
@@ -1325,13 +1325,13 @@ func _find_wall() -> Dictionary:
 	for i in 8:
 		var a := float(i) * PI / 4.0
 		var dir := Vector3(sin(a), 0, cos(a))
-		var hit := _ray(space, o, o + dir * best_d)
-		if hit.is_empty():
+		var ray_hit := _ray(space, o, o + dir * best_d)
+		if ray_hit.is_empty():
 			continue
-		var n: Vector3 = hit["normal"]
+		var n: Vector3 = ray_hit["normal"]
 		if absf(n.y) > 0.2 or n.dot(dir) > -0.7:
 			continue
-		var hp: Vector3 = hit["position"]
+		var hp: Vector3 = ray_hit["position"]
 		var d := o.distance_to(hp)
 		var side := Vector3(-n.z, 0, n.x)
 		var ok := true

@@ -160,7 +160,7 @@ func _cut_box(size: Vector3, pos: Vector3) -> void:
 
 
 ## Zinnenkranz: abwechselnd Zinne und Lücke auf dem Umriss eines Rechtecks (nur Optik, ohne eigene Kollision).
-func _battlements(w: float, d: float, y: float, ox: float, oz: float, tower: bool = false) -> void:
+func _battlements(w: float, d: float, y: float, ox: float, oz: float, _tower: bool = false) -> void:
 	var step := 1.8
 	var count_x := int(w / step)
 	var count_z := int(d / step)
@@ -231,10 +231,6 @@ static func build_fill(rings: Array, base_y: float, height: float) -> Node3D:
 				st.set_uv(Vector2(v.x, v.z))
 				st.add_vertex(v)
 		# Wände: Normale nach außen (vom Inneren des Umrisses weg).
-		var inside := Vector2.ZERO
-		for p in pts:
-			inside += p
-		inside /= pts.size()
 		for i in pts.size():
 			var p0 := pts[i]
 			var p1 := pts[(i + 1) % pts.size()]

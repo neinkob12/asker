@@ -100,6 +100,7 @@ func setup(kind_name: String) -> void:
 		if n == null:
 			continue
 		src.remove_child(n)
+		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
 		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
 		model.add_child(n)
 		match part:
