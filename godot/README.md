@@ -18,9 +18,11 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | W A S D, Maus | Gehen, Umsehen (die Maus wird eingefangen) |
 | Shift | Rennen |
 | Leertaste | Springen (im Auto: Handbremse) |
-| Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen |
-| Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist) |
-| E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, geparktes Auto nehmen, einsteigen/aussteigen (nur das Nächste im Blick) |
+| Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
+| Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
+| Q, R | Pistole ziehen und wegstecken, nachladen (die Pistole gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
+| M, Tab | Große Karte, Missionen und Kontakte |
+| E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, Laden betreten und verlassen, Verkäufer und Auftraggeber ansprechen, Auto nehmen (geparkt oder aus dem Verkehr), einsteigen/aussteigen (nur das Nächste im Blick) |
 | Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
 | F9 | Neues Spiel (mit Nachfrage) |
 | J | Am Boden: Joint rauchen (35 % Gesundheit) |
@@ -37,10 +39,35 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 - Geparkte Autos, Laternen, Bänke, Bäume (Modelle aus Blender als GLB), eine abgestellte Stadtbahn und ein Bus als Kulisse.
 - Fahren mit `VehicleBody3D` (echte Federung), Verfolgerkamera, Räder drehen und lenken.
 - Rund 36 Passanten mit Skelett und `AnimationTree`, die über ein `NavigationRegion3D` auf den Gehwegen laufen.
-- Ragdoll mit `PhysicalBoneSimulator3D`, ohne Blut und ohne Waffen.
+- Ragdoll mit `PhysicalBoneSimulator3D`.
 - Stimmung: Abenddämmerung zum Start, Sonne mit Schatten, Dunst, leichtes SSAO und Glow; nachts leuchten Laternen (echte Lichter) und Fenster. Formen flächig und kantig (Low Poly), Farben gedämpft.
 
-Nicht dabei: Verkehr mit Regeln, fahrende Bahn, Läden zum Betreten, Handy.
+Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missionen mit Karte, Pistole und Überfälle (Abschnitt „Systeme“ unten). Nicht dabei: Handy, Zeugen und Fahndungsstufen, Läden kaufen.
+
+## Systeme (Auftrag 54)
+
+Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und fünf Systemen, die sich andocken. Jedes liegt in
+einem eigenen Ordner, hat eine Beschreibung und eine eigene Prüfung. `main.gd` lädt sie aus der Liste `SYSTEMS`; fehlt eines,
+läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielstand, Tasten, Anzeige), steht in
+`docs/auftraege/54-godot-leben-und-spiel.md`.
+
+| System | Ordner | Was es tut | Beschreibung | Prüfung |
+|---|---|---|---|---|
+| `game` | `scripts/game/` | Missionen aus Daten, Kontakte mit Beziehung, Marker, Minikarte, große Karte | `docs/missionen.md` | `check_missions` |
+| `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen | `docs/verkehr.md` | `check_traffic` |
+| `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram` |
+| `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
+| `crime` | `scripts/crime/`, `scripts/weapons/` | Pistole, Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md` | `check_crime` |
+
+- **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
+- **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
+  Laden, Marker der Läden, Anzeige ohne Überlappung, Verkehr neben der Bahn). `tools/load_all.gd -d` lädt jedes Skript und zeigt Warnungen.
+- **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
+  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle).
+- **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
+  (`-- --raum=kneipe --bild=/pfad.png`, dazu `--tag=1`, `--blick=tuer|theke|oben`).
+- **Licht:** Die flach geschatteten Shader (`flat`, `paint`, `shopfront`, `hand`) richten die Normale am Blickvektor aus. Vorher
+  zeigte sie unter Vulkan von der Kamera weg, Sonne und Lampen kamen auf diesen Flächen nicht an.
 
 ## Das Spiel (spielbarer Kern)
 
@@ -48,8 +75,8 @@ Start am Chlodwigplatz am Abend mit 1.250 € Schwarzgeld, 320 € sauber, 20 g 
 
 - **Einkaufen:** Hein am Büdchen (E) verkauft Gras in Packs zu 28 g für Schwarzgeld, unter dem Straßenpreis.
 - **Verkaufen:** 3 bis 6 Kunden warten an festen Orten (`scripts/spots_data.gd`), mit Handy oder Umsehen. E öffnet das Handelsfenster: Kunde nennt Menge und Preis, du wählst Preis (Regler oder Billig/Fair/Teuer). Zu teuer: Ablehnung oder Gegenangebot, je nach Geduld des Kunden. Abends und nachts kommen mehr Kunden. Stammkunden merken sich Fairness (kommen öfter, zahlen mehr). Ohne Ware heißt es „Hast du nichts?“.
-- **Polizei:** Zwei Streifen (dunkelblau, ohne Waffen) laufen eine Runde. Ein Verkauf oder Kampf in ihrem Sichtkegel hebt die Aufmerksamkeit (Balken unten rechts); ab 70 rufen sie und jagen dich. Gefasst: Ware am Körper weg, 25 % vom Schwarzgeld weg, Aufwachen am Büdchen. Abseits der Sicht sinkt die Aufmerksamkeit.
-- **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Kein Blut, keine Waffen.
+- **Polizei:** Zwei Streifen (dunkelblau) laufen eine Runde; sie schießen nur, wenn du geschossen hast, die Waffe in ihrer Sicht ziehst oder ein Alarm läuft (`docs/ueberfaelle.md`). Ein Verkauf oder Kampf in ihrem Sichtkegel hebt die Aufmerksamkeit (Balken unten rechts); ab 70 rufen sie und jagen dich. Gefasst: Ware am Körper weg, 25 % vom Schwarzgeld weg, Aufwachen am Büdchen. Abseits der Sicht sinkt die Aufmerksamkeit.
+- **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Blut gibt es nur bei Schüssen und lässt sich im Pausemenü abschalten.
 - **Speichern:** `user://savegame.json` (Autosave alle paar Minuten und beim Beenden). Der Zufall läuft mit gespeichertem Seed.
 - **Tipps:** Drei kurze Hinweise in der ersten Minute, im Pausemenü abschaltbar.
 - **Töne:** Dateien in `assets/audio/` (Herkunft je Datei: `assets/LIZENZ.md`). Schritte je Untergrund (Pflaster, Asphalt, Gras; gelesen aus den Bodenkacheln), sechs Varianten mit kleiner Zufallsabweichung, Sprint schneller; weiche Schläge, Luftzug beim Verfehlen, Block, Landung, Stoffrascheln. Passanten haben leise, räumliche Schritte (nur nahe an der Kamera). Busse `Effects` und `Ambience`, Begrenzer auf Master. Leise Straßenkulisse (abends ruhiger), im Pausemenü abschaltbar (Ton und Straßenkulisse). Erzeugen: `python3 godot/tools/build_audio.py`; messen: `python3 godot/tools/analyze_audio.py` (Spitze, Gleichanteil, Spektralschwerpunkt, Abklingzeit, Klingeln). **Nichts davon ist gehört worden**, nur gemessen.

@@ -214,6 +214,9 @@ func _physics_process(delta: float) -> void:
 	if _watch_t <= 0.0:
 		_watch_t = 0.16
 		_watch_aim(0.16)
+	# Der Verkäufer verschwindet mit dem Innenraum, sobald der Spieler den Laden verlässt
+	if not is_instance_valid(aimed):
+		aimed = null
 	robbery.tick(delta, aimed)
 
 
@@ -251,11 +254,12 @@ func _watch_aim(step: float) -> void:
 		_threatened[aimed.get_instance_id()] = aimed
 		_no_threat_for[aimed.get_instance_id()] = 0.0
 	for id in _threatened.keys():
-		var p: Pedestrian = _threatened[id]
-		if not is_instance_valid(p) or p.dead:
+		var entry: Variant = _threatened[id]
+		if not is_instance_valid(entry) or (entry as Pedestrian).dead:
 			_threatened.erase(id)
 			_no_threat_for.erase(id)
 			continue
+		var p: Pedestrian = entry
 		if p == aimed:
 			continue
 		_no_threat_for[id] = float(_no_threat_for.get(id, 0.0)) + step

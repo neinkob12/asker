@@ -113,6 +113,7 @@ func _initialize() -> void:
 		var clerk: Node3D = shop.clerk
 		ok(clerk != null and clerk.is_in_group("clerks"), "der Verkäufer steht da (Gruppe clerks)")
 		ok(game_sys.stat("shops_entered") >= 1, "das Gerüst zählt den Besuch")
+		ok(game_sys.player_pos().distance_to(shop.door_pos) < 0.1, "auf der Karte steht der Spieler an der Ladentür")
 		if clerk != null:
 			var pl: Node3D = main.player
 			pl.global_position = clerk.global_position + Vector3(0.0, 0.1, 3.2)
@@ -143,8 +144,12 @@ func _initialize() -> void:
 			ok(crime.robbery.is_locked(String(shop.shop_id)), "der Laden ist danach gesperrt")
 			crime.armory.holster()
 			await frames(10)
+		crime.armory.draw()
+		await frames(4)
 		await shops.leave(false)
 		await frames(10)
+		ok(crime.armory.drawn(), "durch die Ladentür bleibt die Waffe in der Hand")
+		crime.armory.holster()
 		ok(shops.current_shop() == null, "wieder draußen")
 		ok(main.player.global_position.distance_to(shop.door_pos) < 6.0, "der Spieler steht vor der Ladentür")
 

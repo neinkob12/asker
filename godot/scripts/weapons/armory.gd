@@ -248,9 +248,13 @@ func _physics_process(delta: float) -> void:
 			_finish_reload()
 	if player == null or not is_instance_valid(player):
 		return
-	# Im Auto, auf dem Rad, am Boden oder in der Blende steckt die Waffe weg
-	if drawn() and (game.player_mode() != "" or GameState.down or game.busy_scene):
+	# Im Auto, auf dem Rad oder am Boden steckt die Waffe weg
+	if drawn() and (game.player_mode() != "" or GameState.down):
 		holster()
+		return
+	# In einer Blende (Ladentür) bleibt die Waffe in der Hand, geschossen wird solange nicht. Festnahme und Aufgeben
+	# stecken sie über das CrimeSystem weg.
+	if game.busy_scene:
 		return
 	if not player.can_act() or game.menus.is_open():
 		return

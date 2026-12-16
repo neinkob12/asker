@@ -115,7 +115,16 @@ func _build_ui() -> void:
 
 # --- Lesen für Schritte und andere Teile ---
 
+## Wo der Spieler auf der Karte steht. In einem Laden ist das die Ladentür draußen: Der Innenraum liegt weit abseits der
+## Karte, Minikarte, Marker und Schritte der Missionen rechnen sonst mit Kilometern.
 func player_pos() -> Vector3:
+	var shops: Variant = game.systems.get("shops")
+	if shops != null and shops.has_method("current_shop"):
+		var cur: Variant = shops.call("current_shop")
+		if cur != null and is_instance_valid(cur):
+			var door: Variant = cur.get("door_pos")
+			if door is Vector3:
+				return door
 	return game.player_pos()
 
 

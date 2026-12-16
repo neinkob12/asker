@@ -103,6 +103,9 @@ Ohne das System `crime` (Haken nicht gesetzt) bleibt alles beim Alten: verfolgen
 `shop_id`), alternativ liefert `systems["shops"].current_shop()` den Laden. `kind` bestimmt die Beute (`CrimeBalance.LOOT`) und
 ob er sich ausrauben lässt (`NOT_ROBBABLE`, `NOT_ROBBABLE_IDS`). `tools/check_crime.gd` baut so eine Attrappe (`FakeShop`).
 Ein Laden, der mehr will (etwa Kameras), hört auf `robbery_started` / `robbery_finished`.
+Mit den echten Läden zusammen prüft `tools/check_together.gd` (Überfall in einer Kneipe: Beute, Alarm an der Ladentür draußen,
+Sperre, Zähler im Gerüst). Die Beute für die Arten aus `data/shop_kinds.json` steht in `CrimeBalance.LOOT`; fehlt eine Art,
+gilt `default`. Figuren in der Gruppe `protected` (Kontakte der Missionen) nehmen wie Hein keinen Schaden (`Pedestrian.is_protected`).
 
 ## Spielstand
 
