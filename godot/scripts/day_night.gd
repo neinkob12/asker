@@ -128,7 +128,7 @@ func apply() -> void:
 	env.fog_density = lerpf(0.0042, 0.0022, day_t)         # leichter Dunst
 	env.tonemap_exposure = lerpf(1.15, 1.0, day_t)
 	env.glow_intensity = lerpf(0.85, 0.55, day_t)           # Lichter strahlen nachts etwas aus
-	env.glow_hdr_threshold = lerpf(0.85, 1.1, day_t)
+	env.glow_hdr_threshold = lerpf(1.0, 1.1, day_t)
 	var n := new_night
 	if absf(n - night) > 0.002:
 		night = n

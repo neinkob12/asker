@@ -84,6 +84,7 @@ func _spawn_from_world() -> void:
 		var base_h: float = p.get("h", WorldBuilder.CURB)
 		var pos := WorldBuilder.at(p["x"], p["y"], base_h + (0.012 if base_h > 0.0 else 0.0))
 		var t := Transform3D(Basis(Vector3.UP, float(p["yaw"]) + PI * 0.5), pos)
+		world.claimed["veh_bike:%d" % item["index"]] = true
 		if mmi != null:
 			mmi.multimesh.set_instance_transform(item["index"], Transform3D(Basis.from_scale(Vector3.ZERO), pos))
 			_disable_collider(colliders, t, mmi.multimesh.mesh.get_aabb())

@@ -84,4 +84,4 @@ func build() -> void:
 func set_night(amount: float) -> void:
 	if light:
 		light.light_energy = amount * 3.0
-		win_mat.emission_energy_multiplier = lerpf(0.6, 2.4, amount)
+		win_mat.emission_energy_multiplier = lerpf(0.4, 1.2, amount)

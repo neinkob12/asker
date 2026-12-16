@@ -39,6 +39,14 @@ static func _fix_material(m: Material, lights_on_list: Array) -> Material:
 			lights_on_list.append(sm)
 		elif m.resource_name == "light_rear":
 			Mats.register_emissive(sm, 0.2, 0.9)
+		elif m.resource_name == "window_lit":
+			# Innenlicht der Bahn und des Busses: gedämpft, sonst blendet es weiß (Fehlerrunde)
+			sm.albedo_color = Color(0.35, 0.33, 0.28)
+			sm.emission = Color(1.0, 0.82, 0.55)
+			Mats.register_emissive(sm, 0.0, 0.28)
+		elif m.resource_name == "sign":
+			sm.emission = Color(1.0, 0.62, 0.15)
+			Mats.register_emissive(sm, 0.0, 0.5)
 		elif m.resource_name == "glass":
 			sm.metallic = 0.2
 			sm.metallic_specular = 0.9

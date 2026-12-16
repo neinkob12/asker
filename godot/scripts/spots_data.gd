@@ -5,7 +5,8 @@ extends RefCounted
 ## `yaw_deg` dreht es; 180 = Tresen zeigt nach Süden zum Platz). Route: Weg der Streife (Schleife).
 ## Die Karte dazu: der Platz liegt zwischen x −35 und 25, z −10 und 65; Spieler startet bei (−4, 31,5).
 
-const KIOSK := {"name": "Büdchen", "x": -16.0, "z": 4.0, "yaw_deg": 180.0}
+## Das Büdchen steht neben dem Tor, nicht davor: Bei x = -16 versperrte es den Ausgang der Durchfahrt (Rückmeldung 16.12.2026).
+const KIOSK := {"name": "Büdchen", "x": -6.5, "z": 2.2, "yaw_deg": 180.0}
 
 const SPOTS := [
 	{"id": "brunnen", "name": "Am Brunnen", "x": -5.5, "z": 24.5},

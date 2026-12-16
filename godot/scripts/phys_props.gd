@@ -13,8 +13,11 @@ extends Node3D
 
 const LAYER := 32
 const MASK := 1 | 4 | 16 | 32
-const FROM_WORLD := ["bin240", "litter", "chair", "table", "veh_bike", "planter", "planter2"]
-const BOTTLE_COLORS := [Color(0.24, 0.13, 0.05), Color(0.1, 0.27, 0.12), Color(0.55, 0.62, 0.6)]
+## Frei stehende Dinge. Der Abfalleimer („litter“) sitzt auf einem Pfosten im Boden und ist deshalb fest (kippte sonst als Ganzes um).
+const FROM_WORLD := ["bin240", "chair", "table", "veh_bike", "planter", "planter2"]
+## Glasfarben (hell genug, dass Flaschen abends keine schwarze Silhouette werden) und Etikett
+const BOTTLE_COLORS := [Color(0.62, 0.36, 0.1), Color(0.2, 0.52, 0.26), Color(0.74, 0.84, 0.82)]
+const BOTTLE_LABEL := Color(0.86, 0.8, 0.62)
 const MAX_ACTIVATIONS_PER_TICK := 10
 const TICK := 0.25
 
@@ -66,7 +69,10 @@ func setup(w: WorldBuilder, kiosk: Node3D, focus: Callable) -> void:
 		_meshes[src["model"]] = {"mesh": mesh, "aabb": aabb}
 		var xfs: Array = src["xfs"]
 		for i in xfs.size():
-			entries.append({"kind": src["model"], "xf": xfs[i], "mm": src["mm"], "idx": i, "body": null, "gen": false, "dead": false})
+			# Fahrräder am Start gehören den Zweirädern (`Riding`): ein Körper am selben Ort würde im Kollisionskasten des Fahrrads
+			# entstehen und hochgeschleudert (Fehlerrunde)
+			var claimed: bool = w.claimed.has("%s:%d" % [src["model"], i])
+			entries.append({"kind": src["model"], "xf": xfs[i], "mm": src["mm"], "idx": i, "body": null, "gen": false, "dead": claimed})
 	_register_furniture("cone")
 	_register_furniture("aframe")
 	_scatter_generated(kiosk)
@@ -137,6 +143,7 @@ func _physics_process(delta: float) -> void:
 	var act2 := Balance.PROP_ACTIVATE_RADIUS * Balance.PROP_ACTIVATE_RADIUS
 	var deact2 := Balance.PROP_DEACTIVATE_RADIUS * Balance.PROP_DEACTIVATE_RADIUS
 	var started := 0
+	var fresh: Array = []   # Orte der Aufsteller, die in diesem Takt neu entstehen (der Physikserver sieht sie erst im nächsten Schritt)
 	for e in entries:
 		if e["dead"]:
 			continue
@@ -144,8 +151,17 @@ func _physics_process(delta: float) -> void:
 		if body == null:
 			var d2 := _flat_d2(f, (e["xf"] as Transform3D).origin)
 			if d2 < act2 and started < MAX_ACTIVATIONS_PER_TICK and active_count < Balance.PROP_MAX_ACTIVE:
+				var o: Vector3 = (e["xf"] as Transform3D).origin
+				var near_fresh := false
+				for fp in fresh:
+					if _flat_d2(fp, o) < 1.5 * 1.5:
+						near_fresh = true
+						break
+				if near_fresh:
+					continue
 				_activate(e)
 				started += 1
+				fresh.append(o)
 		else:
 			var d2 := _flat_d2(f, body.global_position)
 			if d2 > deact2 and (body.sleeping or d2 > deact2 * 2.0):
@@ -237,10 +253,10 @@ func _shape_info(kind: String) -> Dictionary:
 	return info
 
 
-func _mesh_for(kind: String, _variant: int) -> Mesh:
+func _mesh_for(kind: String, variant: int) -> Mesh:
 	match kind:
 		"bottle":
-			return bottle_mesh()
+			return bottle_mesh(variant)
 		"crate":
 			return crate_mesh()
 	return _meshes[kind]["mesh"]
@@ -278,8 +294,6 @@ func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
 	b.add_child(cs)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh_for(kind, variant)
-	if kind == "bottle":
-		mi.material_override = bottle_material(variant)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "bottle" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(mi)
 	b.add_to_group("physprops")
@@ -349,42 +363,66 @@ static func play_impact(body: PropBody, dv: float) -> void:
 
 # --- Modelle aus dem Code ---
 
-static func bottle_material(variant: int) -> ShaderMaterial:
+static func bottle_material(variant: int) -> StandardMaterial3D:
 	if _bottle_mats.is_empty():
 		for c in BOTTLE_COLORS:
-			var m := ShaderMaterial.new()
-			m.shader = Mats.shader("flat")
-			m.set_shader_parameter("albedo", c)
-			m.set_shader_parameter("use_vertex_color", 0.0)
-			m.set_shader_parameter("roughness", 0.35)
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c
+			m.roughness = 0.3
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = 0.22       # schwacher Eigenschein: nie schwarz, auch im Schatten
 			_bottle_mats.append(m)
 	return _bottle_mats[variant % _bottle_mats.size()]
 
 
+static var _bottle_label: StandardMaterial3D
+static func bottle_label_material() -> StandardMaterial3D:
+	if _bottle_label == null:
+		_bottle_label = StandardMaterial3D.new()
+		_bottle_label.albedo_color = BOTTLE_LABEL
+		_bottle_label.roughness = 0.8
+		_bottle_label.emission_enabled = true
+		_bottle_label.emission = BOTTLE_LABEL
+		_bottle_label.emission_energy_multiplier = 0.2
+	return _bottle_label
+
+
+
 ## Flasche: gedrehter Körper aus acht Seiten (Boden, Bauch, Schulter, Hals).
-static func bottle_mesh() -> ArrayMesh:
-	if _meshes.has("_bottle"):
-		return _meshes["_bottle"]
+static func bottle_mesh(variant := 0) -> ArrayMesh:
+	var key := "_bottle%d" % (variant % BOTTLE_COLORS.size())
+	if _meshes.has(key):
+		return _meshes[key]
 	var prof := [[0.0, 0.0], [0.032, 0.0], [0.036, 0.012], [0.036, 0.15], [0.028, 0.185], [0.013, 0.21], [0.013, 0.255], [0.0, 0.26]]
 	var seg := 8
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in prof.size() - 1:
-		for k in seg:
-			var a0 := TAU * k / seg
-			var a1 := TAU * (k + 1) / seg
-			var p00 := Vector3(cos(a0) * prof[i][0], prof[i][1], sin(a0) * prof[i][0])
-			var p01 := Vector3(cos(a1) * prof[i][0], prof[i][1], sin(a1) * prof[i][0])
-			var p10 := Vector3(cos(a0) * prof[i + 1][0], prof[i + 1][1], sin(a0) * prof[i + 1][0])
-			var p11 := Vector3(cos(a1) * prof[i + 1][0], prof[i + 1][1], sin(a1) * prof[i + 1][0])
-			for tri in [[p00, p10, p11], [p00, p11, p01]]:
-				if (tri[0] as Vector3).is_equal_approx(tri[1]) or (tri[1] as Vector3).is_equal_approx(tri[2]) or (tri[0] as Vector3).is_equal_approx(tri[2]):
-					continue
-				for v in tri:
-					st.add_vertex(v)
-	st.generate_normals()
-	var mesh := st.commit()
-	_meshes["_bottle"] = mesh
+	var mesh := ArrayMesh.new()
+	# Fläche 0: Glas, Fläche 1: Etikett (Band um den Bauch)
+	for part in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in prof.size() - 1:
+			var is_label := i == 2
+			if is_label != (part == 1):
+				continue
+			var grow := 1.06 if is_label else 1.0
+			for k in seg:
+				var a0 := TAU * k / seg
+				var a1 := TAU * (k + 1) / seg
+				var p00 := Vector3(cos(a0) * prof[i][0] * grow, prof[i][1], sin(a0) * prof[i][0] * grow)
+				var p01 := Vector3(cos(a1) * prof[i][0] * grow, prof[i][1], sin(a1) * prof[i][0] * grow)
+				var p10 := Vector3(cos(a0) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a0) * prof[i + 1][0] * grow)
+				var p11 := Vector3(cos(a1) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a1) * prof[i + 1][0] * grow)
+				for tri in [[p00, p10, p11], [p00, p11, p01]]:
+					if (tri[0] as Vector3).is_equal_approx(tri[1]) or (tri[1] as Vector3).is_equal_approx(tri[2]) or (tri[0] as Vector3).is_equal_approx(tri[2]):
+						continue
+					for v in tri:
+						st.add_vertex(v)
+		st.generate_normals()
+		st.commit(mesh)
+	mesh.surface_set_material(0, bottle_material(variant))
+	mesh.surface_set_material(1, bottle_label_material())
+	_meshes[key] = mesh
 	return mesh
 
 
@@ -413,11 +451,11 @@ static func crate_mesh() -> ArrayMesh:
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st2.commit_to_arrays())
 	var crate_mat := ShaderMaterial.new()
 	crate_mat.shader = Mats.shader("flat")
-	crate_mat.set_shader_parameter("albedo", Color(0.12, 0.34, 0.22))
+	crate_mat.set_shader_parameter("albedo", Color(0.5, 0.1, 0.09))
 	crate_mat.set_shader_parameter("use_vertex_color", 0.0)
 	var neck_mat := ShaderMaterial.new()
 	neck_mat.shader = Mats.shader("flat")
-	neck_mat.set_shader_parameter("albedo", Color(0.22, 0.12, 0.05))
+	neck_mat.set_shader_parameter("albedo", Color(0.5, 0.3, 0.1))
 	neck_mat.set_shader_parameter("use_vertex_color", 0.0)
 	out.surface_set_material(0, crate_mat)
 	out.surface_set_material(1, neck_mat)
