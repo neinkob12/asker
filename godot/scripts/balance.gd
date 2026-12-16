@@ -99,5 +99,70 @@ const GIVE_UP_HOURS := 6.0
 const GIVE_UP_MONEY_SHARE := 0.30
 const GIVE_UP_MONEY_MIN := 100.0
 
+# --- Physik: Gegenstände (RigidBody3D, schlafen bis zur Berührung) ---
+const PROP_ACTIVATE_RADIUS := 45.0   # nur so nah am Spieler gibt es Körper; weiter weg bleibt es ein MultiMesh
+const PROP_DEACTIVATE_RADIUS := 62.0
+const PROP_MAX_ACTIVE := 90          # Obergrenze gleichzeitiger Körper (Draw Calls: je einer)
+const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
+	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
+	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
+	"chair": {"mass": 4.5, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.9, 0.98, 0.9)},
+	"table": {"mass": 9.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"veh_bike": {"mass": 14.0, "friction": 0.5, "bounce": 0.08, "shrink": Vector3(0.7, 0.98, 0.95)},
+	"planter": {"mass": 55.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"planter2": {"mass": 45.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"cone": {"mass": 3.0, "friction": 0.6, "bounce": 0.2, "shrink": Vector3(0.85, 0.98, 0.85)},
+	"aframe": {"mass": 7.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"crate": {"mass": 14.0, "friction": 0.6, "bounce": 0.08, "shrink": Vector3(1.0, 1.0, 1.0)},
+	"bottle": {"mass": 0.4, "friction": 0.35, "bounce": 0.25, "shrink": Vector3(1.0, 1.0, 1.0)},
+}
+const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spielers übernimmt ein angerempelter Körper je Schritt
+const PUSH_HEAVY_MASS := 60.0        # ab dieser Masse wird das Schieben deutlich zäher
+const PUSH_MAX_DV := 0.9             # größter Geschwindigkeitszuwachs eines Körpers durch einen Schritt des Spielers (m/s)
+const PUSH_TORQUE := 0.5            # Hebelarm des Anrempelns (1 = am Berührpunkt, 0 = im Schwerpunkt): Gehen schiebt, Rennen kippt
+const PUNCH_PROP_SPEED := 5.5        # Geschwindigkeit, die ein Schlag einem leichten Gegenstand gibt
+const PROP_SOUND_MIN_IMPACT := 1.6   # Geschwindigkeitsänderung (m/s), ab der ein Gegenstand klingt
+const PROP_SOUND_RADIUS := 25.0
+
+# --- Physik: Auto-Schaden ---
+const CAR_DAMAGE_MIN_SPEED := 2.5     # m/s Aufprallgeschwindigkeit, darunter passiert nichts
+const CAR_DAMAGE_PER_MS := 4.2        # Schaden (0 bis 100) je m/s über der Schwelle: 50 km/h gegen die Wand ≈ 50, 100 km/h ≈ 100
+const CAR_DAMAGE_COOLDOWN := 0.3      # Sekunden zwischen zwei Schadensfällen
+const CAR_PROP_MASS_RATIO := 0.2      # ein Körper zählt voll als Hindernis, wenn er mindestens so viel vom Autogewicht hat
+const CAR_POWER_MIN := 0.45           # Motorleistung bei 100 Schaden (Anteil)
+const CAR_PULL_STEER := 0.06          # Lenkeinschlag (rad), mit dem das Auto bei Schaden und vollem Tempo zur Seite zieht
+const CAR_HOOD_FROM := 25.0           # Schaden vorn ab dem sich die Haube aufbiegt (voll bei 100)
+const CAR_LIGHT_FLICKER_FROM := 40.0  # Schaden vorn: ein Scheinwerfer flackert
+const CAR_LIGHT_LEFT_OUT := 70.0      # linker Scheinwerfer fällt aus
+const CAR_LIGHT_RIGHT_OUT := 90.0     # rechter Scheinwerfer fällt aus
+const CAR_SMOKE_FROM := 60.0          # ab diesem Gesamtschaden qualmt die Haube
+const CAR_SMOKE_HEAVY := 85.0         # dichter, dunkler Rauch
+const CAR_DENT_MAX := 0.5             # größte Verschiebung eines Karosseriepunktes durch Beulen (m)
+const CAR_BODY_PITCH := 0.004         # Nicken des Aufbaus je m/s² Längsbeschleunigung (rad): 1 g Bremsen ≈ 2 Grad, zusätzlich zur Federung
+const CAR_BODY_ROLL := 0.0035         # Wanken je m/s² Querbeschleunigung (rad)
+const CAR_BODY_HEAVE := 0.004         # Einfedern (m) je m/s² senkrechter Beschleunigung (Bordstein, Landung)
+const CAR_BODY_MAX_TILT := 0.06       # größter Neigungswinkel des Aufbaus (rad)
+const CAR_SHAKE_PER_DAMAGE := 0.012   # Kamerawackeln je Schadenspunkt
+
+# --- Animationen: was Leute im Stehen tun (Verhalten selbst in idle_acts.gd) ---
+const ACT_CIVIL_CHANCE := 0.30        # Chance, dass ein Passant nach einer Pause etwas tut (Bank, Wand, Zigarette, Telefon), statt weiterzugehen
+const ACT_SIT_RADIUS := 24.0          # so weit läuft jemand zu einer freien Bank
+const ACT_SEAT_APPROACH := 0.64       # Abstand der Standfläche vor der Sitzmitte (m); Beine der Bank liegen bis 0,27 m davor
+const ACT_SIT_SLIDE := 0.9            # Sekunden, in denen die Figur an den Sitzplatz rückt (läuft mit Sitting_Enter)
+const ACT_SIT_ENTER_WAIT := 1.5       # bis die Sitz-Animation ganz greift (Sitting_Enter 1,29 s plus Überblendung)
+const ACT_SIT_EXIT_TIME := 1.25       # Sitting_Exit (1,0 s) plus Überblendung, danach darf die Figur wieder gehen
+const SIT_HIPS_BACK := 0.33           # Sitting_Idle: Hüfte liegt so weit hinter dem Ursprung der Figur (gemessen)
+const SIT_HIPS_UP := 0.54             # und so hoch über dem Boden
+const SIT_JOINT_ABOVE_SEAT := 0.09    # Hüftgelenk über der Sitzfläche
+const LEAN_WALL_RANGE := 3.2          # so nah muss eine durchgehende Wand sein
+const LEAN_FEET_GAP := 0.32           # Abstand der Füße zur Wand (Kapsel 0,28 plus Luft)
+const LEAN_BACK_DEPTH := 0.12         # Tiefe des Rückens hinter der Körperachse
+const LEAN_SHOULDER_HEIGHT := 1.4     # Kippen um die Füße, bis der Rücken an der Wand liegt
+const LEAN_TIME := 1.0                # Sekunden bis zum Anlehnen
+const SMOKE_DRAG_TIME := 1.7          # Hand am Mund
+const SMOKE_HOLD_MIN := 3.0           # Pause dazwischen
+const SMOKE_HOLD_MAX := 6.5
+const ANIM_FAR_DISTANCE := 65.0       # weiter weg lassen Figuren die Zusatzhaltungen (Hände, Unruhe) aus
+
 # --- Ton ---
 const MASTER_VOLUME_DB := -6.0
