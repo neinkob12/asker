@@ -34,7 +34,6 @@ var _next_id := 1
 var _spawn_timer := 0.0
 var _bus_next: Array[float] = []
 var _rail_cache := {}
-var _last_check := 0.0
 
 
 func setup(traffic_net: TrafficNet, seed_value := 7) -> void:
@@ -900,7 +899,7 @@ func _update_ring_load() -> void:
 
 # ====================================================================================================== Gleise
 
-func _zone_closed(v: TrafficVeh, lane: int, zi: int, z: Dictionary, base: float, zs1: float) -> bool:
+func _zone_closed(v: TrafficVeh, lane: int, zi: int, z: Dictionary, _base: float, zs1: float) -> bool:
 	# 1. Kommt oder steht ein Zug? Auch an Zonen, die sich unmittelbar anschließen (sonst bliebe man dazwischen im Gleis stehen)
 	if _tram_blocks(v, lane, zi, z):
 		return true

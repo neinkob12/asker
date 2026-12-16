@@ -321,7 +321,7 @@ func take_over(body: TrafficBody) -> Dictionary:
 
 
 ## Der Fahrer steigt an der Fahrertür aus. `angry_at_player`: nach einem Rammen; sonst nach einem Diebstahl.
-func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> void:
+func _driver_out(v: TrafficVeh, _rammed: bool, xf := Transform3D.IDENTITY) -> void:
 	if xf == Transform3D.IDENTITY:
 		var yaw := atan2(-v.dir.x, -v.dir.y)
 		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
@@ -360,7 +360,7 @@ func _make_audio() -> void:
 		var s := (load(dir + "engine.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
-		s.loop_end = s.data.size() / 2
+		s.loop_end = int(s.data.size() / 2.0)
 		_engine_stream = s
 	for n in ["horn_0", "horn_1", "horn_bus"]:
 		if ResourceLoader.exists(dir + n + ".wav"):
