@@ -145,7 +145,19 @@ void fragment() {
 				vec3 warm = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.9, 0.75), hash21(vec2(bi + 5.0, row) + seed * 3.0));
 				float inner_glow = inner * (1.0 - clamp(mull, 0.0, 1.0));
 				float brighter = 0.75 + 0.25 * smoothstep(lo.y, hi.y, p.y);
-				emit += warm * lit * inner_glow * brighter * (1.0 - curtain * 0.5) * 0.7;
+				vec3 shown = warm;
+				float level = 0.38;       // Leuchtstärke abends (vorher 0,7: weiß überstrahlt, mit Glow noch mehr)
+				if (row < 0.0 && shop) {
+					// Schaufenster mit Auslage statt einer leeren hellen Fläche: Regalböden, bunte Waren, heller oben (Deckenlampe)
+					vec2 wq = clamp((p - lo) / max(hi - lo, vec2(0.01)), 0.0, 1.0);
+					float cell = hash21(floor(vec2(p.x * 4.0, wq.y * 3.0)) + vec2(bi, seed * 13.0));
+					vec3 goods = mix(vec3(0.85, 0.5, 0.28), vec3(0.38, 0.5, 0.72), step(0.5, hash21(vec2(bi, seed * 5.0))));
+					float shelf = 1.0 - step(0.07, fract(wq.y * 3.0));
+					shown = mix(warm * 0.7, goods * (0.3 + 0.7 * cell), 0.6) * (1.0 - shelf * 0.75);
+					brighter = mix(0.45, 1.0, wq.y);
+					level = 0.34;
+				}
+				emit += shown * lit * inner_glow * brighter * (1.0 - curtain * 0.5) * level;
 			}
 		}
 	}

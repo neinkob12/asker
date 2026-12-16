@@ -38,12 +38,37 @@ GROUND = {
     "trashbags": (8.0, 0.32, 0.30),
     "cartons": (5.0, 0.35, 0.30),
     "bistro": (0.0, 0.75, 0.45),
+    "flowers": (4.0, 0.42, 0.30),
     "wallbox": (0.0, 0.30, PLINTH + 0.004),
 }
 WALL = ["mat", "bell", "number_a", "number_b", "number_c", "cellar", "vent", "poster_a", "poster_b", "poster_c",
         "sign_a", "sign_b", "sign_c"]
 KINDS = list(GROUND) + [k for k in WALL if k not in GROUND]
 MOVABLE = {k: v[0] for k, v in GROUND.items() if v[0] > 0}
+
+
+# Ladenart je Name (facade_geo.SHOP_NAMES); unbekannte Namen zählen als „fein“ (höchstens ein Aufsteller).
+SHOP_TYPE = {
+    "Gemüse Fleißig": "gemuese", "Blumen Rosengarten": "blumen",
+    "Getränke Kaiser": "getraenke", "Weinhaus Rheinblick": "getraenke",
+    "Kiosk am Eck": "kiosk", "Tabak & Zeitung": "kiosk", "Lotto & Post": "kiosk",
+    "Café Lichtblick": "cafe", "Eiscafé Dolomiti": "cafe", "Brauhaus Zum Dom": "cafe", "Teestube Jasmin": "cafe",
+    "Bäckerei Hellwig": "baeckerei", "Metzgerei Brandt": "metzger",
+}
+FRONT_RULES = {
+    "gemuese": [("crates_fruit", 1.0, 6), ("crates_fruit", 0.5, 4), ("board", 0.5, 4)],
+    "blumen": [("flowers", 1.0, 6), ("flowers", 0.7, 6)],
+    "getraenke": [("crates_drinks", 1.0, 6), ("crates_drinks", 0.4, 4), ("board", 0.3, 4)],
+    "kiosk": [("newspaper", 1.0, 5), ("crates_drinks", 0.4, 4), ("board", 0.4, 4)],
+    "cafe": [("bistro", 1.0, 6), ("bistro", 0.5, 6), ("board", 0.5, 4)],
+    "baeckerei": [("board", 0.8, 4), ("bistro", 0.3, 5)],
+    "metzger": [("board", 0.6, 4)],
+    "fein": [("board", 0.4, 4)],           # Apotheke, Optik, Juwelier, Schuhe, Bücher, Friseur ...: höchstens ein Aufsteller
+}
+
+
+def shop_type(name):
+    return SHOP_TYPE.get(name, "fein")
 
 
 def C(r, g, b, a=0.0):
@@ -212,6 +237,28 @@ def _bistro(rng):
     return s
 
 
+def _flowers(rng):
+    """Drei Zinkeimer mit Schnittblumen (Blumenladen)."""
+    s = Soup()
+    zinc = C(122, 128, 134, 1.0)
+    water = C(60, 86, 92, 1.0)
+    stem = C(60, 120, 52, 1.0)
+    blooms = [C(200, 40, 56, 1.0), C(236, 150, 170, 1.0), C(240, 210, 60, 1.0), C(236, 232, 226, 1.0), C(130, 70, 160, 1.0)]
+    for x in (-0.3, 0.02, 0.32):
+        z = rng.uniform(-0.04, 0.04)
+        ring = [(x + 0.12 * math.cos(a * math.pi / 4), z + 0.12 * math.sin(a * math.pi / 4)) for a in range(8)]
+        s.prism(MAT, ring, 0.0, 0.3, color=zinc)
+        s.prism(MAT, [(x + 0.1 * math.cos(a * math.pi / 4), z + 0.1 * math.sin(a * math.pi / 4)) for a in range(8)], 0.29, 0.31, color=water)
+        col = blooms[rng.randrange(len(blooms))]
+        for _ in range(7):
+            fx = x + rng.uniform(-0.08, 0.08)
+            fz = z + rng.uniform(-0.08, 0.08)
+            top = rng.uniform(0.55, 0.78)
+            s.tube(MAT, (fx, 0.3, fz), (fx + rng.uniform(-0.04, 0.04), top, fz), 0.01, sides=4, color=stem)
+            s.box(MAT, (fx, top + 0.03, fz), (0.09, 0.07, 0.09), color=col, yaw=rng.uniform(0, 3))
+    return s
+
+
 def _mat(rng):
     s = Soup()
     s.box(MAT, (0, 0.015, 0.34), (0.86, 0.03, 0.56), color=C(54, 44, 36, 0.3), skip=("-y",))
@@ -320,7 +367,7 @@ def build_models() -> list[Node]:
     rng = random.Random(5150)
     builders = {
         "board": _board, "crates_fruit": _crates_fruit, "crates_drinks": _crates_drinks, "newspaper": _newspaper,
-        "trashbags": _trashbags, "cartons": _cartons, "bistro": _bistro, "wallbox": _wallbox, "mat": _mat,
+        "trashbags": _trashbags, "cartons": _cartons, "bistro": _bistro, "flowers": _flowers, "wallbox": _wallbox, "mat": _mat,
         "bell": _bell, "number_a": _number("12", C(30, 60, 130)), "number_b": _number("7", C(30, 60, 130)),
         "number_c": _number("34", C(30, 60, 130)), "cellar": _cellar, "vent": _vent,
         "poster_a": _poster(0), "poster_b": _poster(1), "poster_c": _poster(2),
@@ -403,29 +450,11 @@ def place(walls: list, zones, roadside, building_walls, walk, props: list, trees
             return False
 
         if w["shop"]:
-            roll = rng.random()
-            # Art des Ladens: Gemüse, Kneipe/Café, Kiosk, sonst allgemein (Kartons, Müll)
-            if roll < 0.25:
-                ground_item("crates_fruit")
-                if rng.random() < 0.6:
-                    ground_item("board")
-            elif roll < 0.55:
-                ground_item("crates_drinks")
-                if rng.random() < 0.5:
-                    ground_item("bistro", tries=6)
-                if rng.random() < 0.5:
-                    ground_item("trashbags")
-            elif roll < 0.70:
-                ground_item("newspaper")
-                if rng.random() < 0.5:
-                    ground_item("board")
-            else:
-                if rng.random() < 0.6:
-                    ground_item("board")
-                if rng.random() < 0.4:
-                    ground_item("cartons")
-                if rng.random() < 0.3:
-                    ground_item("trashbags")
+            # Die Ladenart bestimmt die Auslage (Rückmeldung 16.12.2026: Blumenladen mit zwei Aufstellern, Juwelier mit
+            # Getränkekästen). Regeln in FRONT_RULES: (Art, Wahrscheinlichkeit, Versuche).
+            for item, prob, tries in FRONT_RULES[shop_type(w.get("name"))]:
+                if rng.random() < prob:
+                    ground_item(item, tries=tries)
             # Ausleger-Schild an der Ecke der Front
             if rng.random() < 0.55:
                 t = 0.45 if rng.random() < 0.5 else ln - 0.45
