@@ -1,0 +1,735 @@
+class_name WorldBuilder
+extends Node3D
+## Baut die Welt aus den GLB-Dateien (assets/world, assets/props, assets/vehicles) und data/placement.json.
+
+const CURB := 0.14
+
+var placement: Dictionary
+var props_scene: Node3D
+var lights: Array = []          # Laternenlichter (OmniLight3D)
+var claimed := {}               # "<Modell>:<Nr>" von Dingen, die ein anderes Modul übernommen hat (Zweiräder die Fahrräder)
+var parked: Array = []          # {body: StaticBody3D, model, paint, index}
+var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
+## Möbel, die bewegliche Körper werden (`PhysProps`): {model, mm, mesh, aabb, xfs}. Sie bleiben als MultiMesh stehen, bis jemand nahe kommt.
+var phys_sources: Array = []
+
+const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
+		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
+# Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
+const NO_COLLIDER := ["manhole", "drain", "bikewreck", "parasol"]
+
+
+static func at(x: float, y: float, h: float = 0.0) -> Vector3:
+	return Vector3(x, h, -y)
+
+
+func build() -> void:
+	var f := FileAccess.open("res://data/placement.json", FileAccess.READ)
+	placement = JSON.parse_string(f.get_as_text())
+	_add_ground()
+	_add_buildings()
+	_add_building_solids()
+	_add_outskirts()
+	_add_gate_and_plaza()
+	_add_props()
+	_add_facade_parts()
+	_add_facade_kit()
+	stats["shopfront"] = Shopfront.build(self, placement)
+	_add_trees()
+	Greenery.build(self, placement)
+	_add_parked_cars()
+	_add_transit()
+	_add_stops()
+	_add_bounds()
+
+
+func _tiles(path: String, shadows: bool) -> Node3D:
+	var root := (load(path) as PackedScene).instantiate() as Node3D
+	for tile in root.get_children():
+		var mi := tile as MeshInstance3D
+		if mi == null:
+			continue
+		var mesh := mi.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s)
+			var repl := Mats.world_material(mat.resource_name if mat else "")
+			if repl:
+				mesh.surface_set_material(s, repl)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.create_trimesh_collision()
+		stats["tiles"] += 1
+	add_child(root)
+	return root
+
+
+func _add_ground() -> void:
+	var g := _tiles("res://assets/world/ground.glb", false)
+	g.name = "Ground"
+
+
+func _add_buildings() -> void:
+	var b := _tiles("res://assets/world/buildings.glb", true)
+	b.name = "Buildings"
+
+
+## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht.
+func _add_building_solids() -> void:
+	add_child(Solids.prisms(placement["footprints"], 0.0, 9.0, "BuildingSolids"))
+
+
+func _add_outskirts() -> void:
+	# Dunkle Fläche weit außen, damit hinter dem Rand kein Nichts liegt.
+	var plane := MeshInstance3D.new()
+	var m := PlaneMesh.new()
+	m.size = Vector2(6000, 6000)
+	plane.mesh = m
+	plane.position = Vector3(0, -0.05, 0)
+	plane.material_override = Mats.ground("asphalt")
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plane)
+
+
+func _add_bounds() -> void:
+	var h: float = placement["bounds"] + 1.0
+	var body := StaticBody3D.new()
+	body.name = "Bounds"
+	for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(2, 60, 2.0 * h) if dir.x != 0 else Vector3(2.0 * h, 60, 2)
+		cs.shape = box
+		cs.position = dir * (h + 1.0) + Vector3(0, 25, 0)
+		body.add_child(cs)
+	add_child(body)
+
+
+func _add_gate_and_plaza() -> void:
+	var gp: Dictionary = placement["gate"]
+	var gate := Severinstor.new()
+	gate.name = "Severinstorburg"
+	add_child(gate)
+	gate.build(gp["width"], gp["depth"], gp["wing"])
+	gate.position = at(gp["x"], gp["y"], CURB)
+	gate.rotation.y = deg_to_rad(gp["angle_deg"])
+	# Rest des Burg-Grundrisses als massiver Mauerblock (tools/burg.py), sonst liefe man in die Burg hinein.
+	add_child(Severinstor.build_fill(gp.get("fill", []), CURB, gp.get("fill_height", 7.0)))
+	add_child(Solids.prisms(gp.get("fill", []), CURB, gp.get("fill_height", 7.0), "BurgSolids"))
+	# Brunnen
+	var fw: Array = placement["plaza"]["fountain_world"]
+	var r: float = placement["plaza"]["fountain"]["radius"]
+	var fountain := Node3D.new()
+	fountain.name = "Brunnen"
+	fountain.position = at(fw[0], fw[1], CURB + 0.012)
+	add_child(fountain)
+	var stone := ShaderMaterial.new()
+	stone.shader = Mats.shader("stone")
+	stone.set_shader_parameter("course", 0.25)
+	var rim := CSGCombiner3D.new()
+	rim.use_collision = true
+	fountain.add_child(rim)
+	var outer := CSGCylinder3D.new()
+	outer.radius = r + 0.35
+	outer.height = 0.55
+	outer.sides = 40
+	outer.position.y = 0.275
+	outer.material = stone
+	rim.add_child(outer)
+	var inner := CSGCylinder3D.new()
+	inner.radius = r
+	inner.height = 0.5
+	inner.sides = 40
+	inner.position.y = 0.36
+	inner.operation = CSGShape3D.OPERATION_SUBTRACTION
+	rim.add_child(inner)
+	var pillar := CSGCylinder3D.new()
+	pillar.radius = 0.35
+	pillar.height = 1.9
+	pillar.position.y = 0.95
+	pillar.material = stone
+	rim.add_child(pillar)
+	var bowl := CSGCylinder3D.new()
+	bowl.radius = 0.9
+	bowl.height = 0.25
+	bowl.position.y = 1.55
+	bowl.material = stone
+	rim.add_child(bowl)
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = r - 0.02
+	wm.bottom_radius = r - 0.02
+	wm.height = 0.02
+	wm.radial_segments = 40
+	var wmat := ShaderMaterial.new()
+	wmat.shader = Mats.shader("water")
+	wm.material = wmat
+	water.mesh = wm
+	water.position.y = 0.42
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fountain.add_child(water)
+	var spray := CPUParticles3D.new()
+	spray.position.y = 1.7
+	spray.amount = 120
+	spray.lifetime = 1.4
+	spray.direction = Vector3.UP
+	spray.spread = 28.0
+	spray.initial_velocity_min = 2.6
+	spray.initial_velocity_max = 4.2
+	spray.gravity = Vector3(0, -9.8, 0)
+	var dm := SphereMesh.new()
+	dm.radius = 0.025
+	dm.height = 0.05
+	dm.radial_segments = 6
+	dm.rings = 3
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.8, 0.9, 1.0, 0.6)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.material = dmat
+	spray.mesh = dm
+	fountain.add_child(spray)
+
+
+func _furniture_nodes() -> Node3D:
+	if props_scene == null:
+		props_scene = (load("res://assets/props/furniture.glb") as PackedScene).instantiate() as Node3D
+	return props_scene
+
+
+func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null:
+			continue
+		if m.resource_name == "light":
+			Mats.register_emissive(m, 0.05, 3.0)
+		elif m.resource_name == "glass":
+			m.metallic_specular = 0.9
+		elif m.emission_enabled == false and m.metallic < 0.3:
+			mesh.surface_set_material(s, Mats.flat_from(m))
+	return mesh
+
+
+func _add_props() -> void:
+	var root := Node3D.new()
+	root.name = "Props"
+	add_child(root)
+	var groups := {}
+	for p in placement["props"]:
+		var model: String = p["model"]
+		if not groups.has(model):
+			groups[model] = []
+		groups[model].append(p)
+	var furn := _furniture_nodes()
+	var colliders := StaticBody3D.new()
+	colliders.name = "PropColliders"
+	root.add_child(colliders)
+	var lamp_heads: Array = []
+	for model in groups:
+		var node := furn.get_node_or_null(model) as MeshInstance3D
+		if node == null:
+			push_warning("Möbel fehlt: %s" % model)
+			continue
+		var mesh := _fix_prop_materials(node.mesh as ArrayMesh)
+		var list: Array = groups[model]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		var aabb := mesh.get_aabb()
+		var is_phys := PhysProps.is_physical(model)
+		var phys_xfs: Array = []
+		for i in list.size():
+			var p: Dictionary = list[i]
+			var phi: float = p["yaw"] + PI * 0.5
+			# "h" ist die Höhe des Standorts (Gullydeckel liegen auf der Fahrbahn, sonst Bordsteinhöhe).
+			var base_h: float = p.get("h", CURB)
+			var pos := at(p["x"], p["y"], base_h + (0.012 if model != "lantern" and base_h > 0.0 else 0.0))
+			var t := Transform3D(Basis(Vector3.UP, phi), pos)
+			mm.set_instance_transform(i, t)
+			if model == "lantern":
+				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
+				lamp_heads.append(pos + Vector3(0, 4.9, 0))
+			if is_phys:
+				phys_xfs.append(t)
+			elif not NO_COLLIDER.has(model):
+				_add_prop_collider(colliders, model, t, aabb)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = model
+		root.add_child(mmi)
+		stats["props"] += list.size()
+		if is_phys:
+			phys_sources.append({"model": model, "mm": mm, "mesh": mesh, "aabb": aabb, "xfs": phys_xfs})
+	_add_lamp_glows(root, lamp_heads)
+
+
+## Bauteile der Fassaden (Balkone, Schornsteine, Fallrohre): je Teil ein MultiMesh, Lage aus placement["facade"].
+## Eintrag: [Name, x, y, z, tx, tz, nx, nz], Basis = (Wandrichtung, hoch, heraus).
+func _add_facade_parts() -> void:
+	var items: Array = placement.get("facade", [])
+	if items.is_empty():
+		return
+	var scene := (load("res://assets/props/facade_parts.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Fassadenteile"
+	add_child(root)
+	var by_part := {}
+	for item in items:
+		var part_key: String = item[0]
+		if not by_part.has(part_key):
+			by_part[part_key] = []
+		by_part[part_key].append(item)
+	for part_name in by_part:
+		var node := scene.get_node_or_null(part_name) as MeshInstance3D
+		if node == null:
+			push_warning("Bauteil fehlt: %s" % part_name)
+			continue
+		var mesh := node.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		var list: Array = by_part[part_name]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			var it: Array = list[i]
+			var xf := Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])),
+					Vector3(it[1], it[2], it[3]))
+			mm.set_instance_transform(i, xf)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = part_name
+		mmi.multimesh = mm
+		root.add_child(mmi)
+	scene.free()
+
+
+const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
+const KIT_CELL := 48.0          # Zellen der Fassadenteile (MultiMesh je Art und Zelle)
+const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
+const KIT_RANGE_DORMER := 140.0
+const SHOP_LABEL_RANGE := 40.0
+## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
+## float32: Art, x, y, z, Drehung um Y, Breitenfaktor), Modelle aus assets/world/facade_kit.glb.
+func _add_facade_kit() -> void:
+	var f := FileAccess.open("res://data/facade_instances.bin", FileAccess.READ)
+	if f == null:
+		return
+	var data := f.get_buffer(f.get_length()).to_float32_array()
+	f.close()
+	var scene := (load("res://assets/world/facade_kit.glb") as PackedScene).instantiate() as Node3D
+	var meshes := {}
+	for kind in KIT_KINDS:
+		var node := scene.get_node_or_null(kind) as MeshInstance3D
+		if node == null:
+			push_warning("Fassadenteil fehlt: %s" % kind)
+			continue
+		var mesh := node.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		meshes[kind] = mesh
+	var cells := {}   # "kind|i|j" -> Array of Transform3D
+	var count := floori(data.size() / 6.0)
+	for n in count:
+		var k := int(data[n * 6])
+		var x := data[n * 6 + 1]
+		var z := data[n * 6 + 3]
+		var key := "%d|%d|%d" % [k, floori(x / KIT_CELL), floori(z / KIT_CELL)]
+		if not cells.has(key):
+			cells[key] = []
+		var xf_basis := Basis(Vector3.UP, data[n * 6 + 4]).scaled_local(Vector3(data[n * 6 + 5], 1.0, 1.0))
+		(cells[key] as Array).append(Transform3D(xf_basis, Vector3(x, data[n * 6 + 2], z)))
+	var root := Node3D.new()
+	root.name = "Fassadenkit"
+	add_child(root)
+	for key in cells:
+		var kind: String = KIT_KINDS[int(key.split("|")[0])]
+		if not meshes.has(kind):
+			continue
+		var list: Array = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[kind]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = kind
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
+		# Überblenden statt Aufpoppen: am Rand der Sichtweite löst sich das Teil in einem Streifen von 10 m auf (Dither).
+		mmi.visibility_range_end_margin = 10.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		root.add_child(mmi)
+		stats["kit"] = int(stats.get("kit", 0)) + list.size()
+	scene.free()
+	_add_shop_labels(root)
+
+
+## Namen auf den Ladenschildern: [Name, x, y, z, nx, nz, Breite]; nur in der Nähe sichtbar.
+func _add_shop_labels(root: Node3D) -> void:
+	var shops: Array = placement.get("shops", [])
+	var labels := Node3D.new()
+	labels.name = "Ladenschilder"
+	root.add_child(labels)
+	for sh in shops:
+		var l := Label3D.new()
+		l.text = sh[0]
+		l.pixel_size = 0.006
+		l.font_size = 40
+		l.modulate = Color(0.92, 0.88, 0.78)
+		l.outline_size = 0
+		l.shaded = false
+		l.no_depth_test = false
+		l.double_sided = false
+		l.visibility_range_end = SHOP_LABEL_RANGE
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.position = Vector3(sh[1], sh[2], sh[3])
+		# Label3D schaut mit +Z nach vorn (zum Betrachter): Drehung so, dass +Z = Wand heraus
+		l.rotation.y = atan2(sh[4], sh[5])
+		labels.add_child(l)
+
+
+func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:
+	var cs := CollisionShape3D.new()
+	if POLES.has(model):
+		var cyl := CylinderShape3D.new()
+		cyl.radius = clampf(minf(aabb.size.x, aabb.size.z) * 0.5, 0.09, 0.25)
+		cyl.height = aabb.size.y
+		cs.shape = cyl
+		cs.transform = Transform3D(Basis.IDENTITY, t.origin + Vector3(0, aabb.size.y * 0.5, 0))
+	else:
+		var box := BoxShape3D.new()
+		box.size = aabb.size
+		cs.shape = box
+		cs.transform = Transform3D(t.basis, t * (aabb.position + aabb.size * 0.5))
+	body.add_child(cs)
+
+
+const GLOW_CELL := 64.0
+const LAMP_LIGHT_FADE := 32.0       # echte Lichter nur in der Nähe (Rest: Lichtschein ohne Lichtquelle)
+
+## Lichtschein der Laternen: ein Fleck auf dem Boden (Lichtkegel) und ein Heiligenschein am Kopf, je Zelle ein MultiMesh.
+func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
+	var pool_mesh := QuadMesh.new()
+	pool_mesh.size = Vector2(11.0, 11.0)
+	pool_mesh.orientation = PlaneMesh.FACE_Y
+	pool_mesh.material = Mats.lamp_glow(false)
+	var halo_mesh := QuadMesh.new()
+	halo_mesh.size = Vector2(2.6, 2.6)
+	halo_mesh.material = Mats.lamp_glow(true)
+	var pools := {}
+	for h in heads:
+		var v: Vector3 = h
+		var key := Vector2i(floori(v.x / GLOW_CELL), floori(v.z / GLOW_CELL))
+		if not pools.has(key):
+			pools[key] = []
+		(pools[key] as Array).append(v)
+	for key in pools:
+		var list: Array = pools[key]
+		for pass_i in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = pool_mesh if pass_i == 0 else halo_mesh
+			mm.instance_count = list.size()
+			for i in list.size():
+				var head: Vector3 = list[i]
+				var pos := Vector3(head.x, CURB + 0.05, head.z) if pass_i == 0 else head
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "LampGlow%d" % pass_i
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = 110.0 if pass_i == 0 else 200.0
+			mmi.custom_aabb = AABB(Vector3(key.x * GLOW_CELL - 6, -1, key.y * GLOW_CELL - 6), Vector3(GLOW_CELL + 12, 8, GLOW_CELL + 12))
+			parent.add_child(mmi)
+
+
+func _add_lamp_light(parent: Node3D, pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = LAMP_LIGHT_FADE
+	l.distance_fade_length = 12.0
+	l.position = pos
+	l.omni_range = 15.0
+	l.light_color = Color(1.0, 0.78, 0.5)
+	l.light_energy = 0.0
+	l.omni_attenuation = 1.6
+	l.shadow_enabled = false
+	parent.add_child(l)
+	lights.append(l)
+
+
+func _add_trees() -> void:
+	var scene := (load("res://assets/props/trees.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Trees"
+	add_child(root)
+	var by_variant := {}
+	for t in placement["trees"]:
+		var v: int = t["variant"]
+		if not by_variant.has(v):
+			by_variant[v] = []
+		by_variant[v].append(t)
+	var trunks := StaticBody3D.new()
+	root.add_child(trunks)
+	for v in by_variant:
+		var variant := scene.get_child(v) as Node3D
+		var list: Array = by_variant[v]
+		# Modell-Höhe dieser Art (Oberkante Laub) in Modelleinheiten; daraus der Maßstab je Baum.
+		var model_top := 0.0
+		for part in variant.get_children():
+			model_top = maxf(model_top, (part as MeshInstance3D).mesh.get_aabb().end.y)
+		for part in variant.get_children():
+			var mi := part as MeshInstance3D
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mi.mesh
+			for si in mi.mesh.get_surface_count():
+				var tm := mi.mesh.surface_get_material(si) as StandardMaterial3D
+				if tm:
+					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
+			mm.instance_count = list.size()
+			for i in list.size():
+				var t: Dictionary = list[i]
+				# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
+				var sv: float = t["height"] / model_top
+				var xf_basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
+				mm.set_instance_transform(i, Transform3D(xf_basis, at(t["x"], t["y"], CURB)))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			root.add_child(mmi)
+		for t in list:
+			var cs := CollisionShape3D.new()
+			# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.4
+			cyl.height = 2.6
+			cs.shape = cyl
+			cs.position = at(t["x"], t["y"], CURB + 1.3)
+			trunks.add_child(cs)
+		stats["trees"] += list.size()
+	scene.free()
+
+
+## Geparkte Autos: je Modell und 64-m-Zelle zwei MultiMeshes, nah (8 000 Dreiecke, Schatten, bis 38 m) und fern (700 Dreiecke,
+## ohne Schatten, bis 220 m). Ein MultiMesh zeichnet immer alle Instanzen; mit Zellen und Sichtweite bleibt die Zahl klein.
+const CAR_NEAR_RANGE := 38.0
+const CAR_FAR_RANGE := 220.0
+const CAR_CELL := 64.0
+
+
+func _add_parked_cars() -> void:
+	var root := Node3D.new()
+	root.name = "ParkedCars"
+	add_child(root)
+	var groups := {}
+	for i in placement["cars"].size():
+		var c: Dictionary = placement["cars"][i]
+		var key := "%s|%d|%d" % [c["model"], floori(c["x"] / CAR_CELL), floori(c["y"] / CAR_CELL)]
+		if not groups.has(key):
+			groups[key] = {"model": c["model"], "idx": []}
+		groups[key]["idx"].append(i)
+	for key in groups:
+		var model: String = groups[key]["model"]
+		var idxs: Array = groups[key]["idx"]
+		var near := _car_multimesh(CarModels.merged(model), idxs.size(), true)
+		var far := _car_multimesh(CarModels.far(model), idxs.size(), false)
+		var aabb := (near.multimesh as MultiMesh).mesh.get_aabb()
+		for k in idxs.size():
+			var c: Dictionary = placement["cars"][idxs[k]]
+			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
+			var pc: Array = c["paint"]
+			var lin := Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear()   # placement: sRGB, Shader: linear
+			for mmi in [near, far]:
+				mmi.multimesh.set_instance_transform(k, t)
+				mmi.multimesh.set_instance_custom_data(k, lin)
+			var body := StaticBody3D.new()
+			body.transform = t
+			body.collision_layer = 1
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(aabb.size.x * 0.98, aabb.size.y * 0.9, aabb.size.z)
+			cs.shape = box
+			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
+			body.add_child(cs)
+			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far]})
+			root.add_child(body)
+			parked.append(body)
+		near.name = "%s_nah" % key
+		far.name = "%s_fern" % key
+		root.add_child(near)
+		root.add_child(far)
+		stats["cars"] += idxs.size()
+
+
+func _car_multimesh(mesh: Mesh, count: int, is_near: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	# Die nahe und die ferne Stufe blenden ineinander über (kein Umspringen bei 38 m).
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if is_near:
+		mmi.visibility_range_end = CAR_NEAR_RANGE
+		mmi.visibility_range_end_margin = 8.0
+	else:
+		mmi.visibility_range_begin = CAR_NEAR_RANGE
+		mmi.visibility_range_begin_margin = 8.0
+		mmi.visibility_range_end = CAR_FAR_RANGE
+		mmi.visibility_range_end_margin = 20.0
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
+
+
+## Nimmt ein geparktes Auto aus der Kulisse (wird zum fahrbaren Auto).
+func take_parked(body: StaticBody3D) -> Dictionary:
+	var info: Dictionary = body.get_meta("parked_car")
+	for mmi in info["mmis"]:
+		(mmi as MultiMeshInstance3D).multimesh.set_instance_transform(info["mm_index"], Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -50, 0)))
+	var result := {"model": info["model"], "paint": info["paint"], "transform": body.global_transform}
+	parked.erase(body)
+	body.queue_free()
+	return result
+
+
+func _add_transit() -> void:
+	var tram: Dictionary = placement["tram"]
+	var root := Node3D.new()
+	root.name = "Stadtbahn"
+	add_child(root)
+	var cab := CarModels.merged("tram_nf_cab")
+	var mid := CarModels.merged("tram_nf_mid")
+	var base := Transform3D(Basis(Vector3.UP, tram["yaw"] - PI * 0.5), at(tram["x"], tram["y"], 0.02))
+	# Wagenfolge: Führerstand, Mittelteil, Führerstand (hinten umgedreht), je Teil entlang -Z
+	var cab_len := cab.get_aabb().size.z
+	var mid_len := mid.get_aabb().size.z
+	var offsets := [0.0, cab_len * 0.5 + mid_len * 0.5, cab_len * 0.5 + mid_len + cab_len * 0.5]
+	var meshes := [cab, mid, cab]
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[i]
+		var local := Transform3D(Basis.IDENTITY, Vector3(0, 0, offsets[i]))
+		if i == 2:
+			local = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, offsets[i]))
+		mi.transform = base * local
+		root.add_child(mi)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var a: AABB = (meshes[i] as Mesh).get_aabb()
+		box.size = a.size
+		cs.shape = box
+		cs.position = a.position + a.size * 0.5
+		body.add_child(cs)
+		mi.add_child(body)
+	if placement.has("bus"):
+		var bus: Dictionary = placement["bus"]
+		var bm := CarModels.merged("bus_solo")
+		var bmi := MeshInstance3D.new()
+		bmi.mesh = bm
+		bmi.transform = Transform3D(Basis(Vector3.UP, bus["yaw"] - PI * 0.5), at(bus["x"], bus["y"], 0.0))
+		root.add_child(bmi)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var a: AABB = bm.get_aabb()
+		box.size = a.size
+		cs.shape = box
+		cs.position = a.position + a.size * 0.5
+		body.add_child(cs)
+		bmi.add_child(body)
+
+
+## Beschriftung der Tafeln an der Haltestelle (Daten placement["stops"]["boards"], erfundene Namen, ohne Logo): Plakat im
+## Wartehäuschen, Haltestellenname unter dem Schild, Abfahrtstafel mit zwei Zeilen. Je Tafel zwei Seiten.
+const STOP_NAME := "Südtor"
+const BOARD_TEXT := {
+	"ad": {"text": "KAISER\nKühl & frisch\nseit 1893", "size": 44, "color": Color(0.42, 0.08, 0.06), "w": 0.95, "emit": 0.0},
+	"stopname": {"text": STOP_NAME, "size": 30, "color": Color(0.06, 0.32, 0.16), "w": 0.5, "emit": 0.0},
+	"screen": {"text": "5  Südtor      2 min\n11 Markt      6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
+}
+
+
+func _add_stop_boards(root: Node3D) -> void:
+	for b in placement["stops"].get("boards", []):
+		var spec: Dictionary = BOARD_TEXT.get(String(b[0]), {})
+		if spec.is_empty():
+			continue
+		var lbl := Label3D.new()
+		lbl.text = String(spec["text"])
+		lbl.font_size = int(spec["size"])
+		lbl.pixel_size = 0.0016 if b[0] == "screen" else 0.0032 if b[0] == "ad" else 0.0022
+		lbl.modulate = spec["color"]
+		lbl.outline_size = 0
+		lbl.double_sided = false
+		lbl.shaded = true if float(spec["emit"]) == 0.0 else false
+		lbl.width = float(spec["w"]) / lbl.pixel_size
+		lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lbl.position = Vector3(b[1], b[2], b[3])
+		lbl.rotation.y = atan2(float(b[4]), float(b[5]))          # Text schaut nach +Z, die Normale zeigt aus der Tafel
+		root.add_child(lbl)
+
+
+## Haltestelle (Bahnsteige, Wartehäuschen, Schild, Tafel, Masten) aus assets/world/stops.glb und der Fahrdraht aus
+## placement["stops"]["wires"]. Alles Feste bekommt Kollision, das Glas nicht.
+func _add_stops() -> void:
+	var scene := (load("res://assets/world/stops.glb") as PackedScene).instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Haltestelle"
+	add_child(root)
+	for node in scene.get_children():
+		var mi := node as MeshInstance3D
+		if mi == null:
+			continue
+		var mesh := mi.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s) as StandardMaterial3D
+			if m == null:
+				continue
+			if m.emission_enabled:
+				# Abends gedämpft (Tafel und Anzeige blendeten mit Energie 2,2 weiß über, mit Glow noch stärker)
+				match m.resource_name:
+					"ad": Mats.register_emissive(m, 0.0, 0.7)
+					"screen": Mats.register_emissive(m, 0.05, 1.0)
+					_: Mats.register_emissive(m, 0.1, 0.8)
+			elif m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				mesh.surface_set_material(s, Mats.flat_from(m))
+		var copy := MeshInstance3D.new()
+		copy.name = node.name
+		copy.mesh = mesh
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name == "StopGlass" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(copy)
+		if node.name != "StopGlass":
+			copy.create_trimesh_collision()
+	scene.free()
+	# Fahrdraht: dünne Linien in 5,5 m Höhe, ein Mesh für beide Gleise
+	var verts := PackedVector3Array()
+	for wire in placement["stops"]["wires"]:
+		var n: int = wire.size() / 3
+		for k in range(n - 1):
+			verts.append(Vector3(wire[k * 3], wire[k * 3 + 1], wire[k * 3 + 2]))
+			verts.append(Vector3(wire[k * 3 + 3], wire[k * 3 + 4], wire[k * 3 + 5]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var wm := ArrayMesh.new()
+	wm.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	var wmat := StandardMaterial3D.new()
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.albedo_color = Color(0.06, 0.06, 0.07)
+	wm.surface_set_material(0, wmat)
+	_add_stop_boards(root)
+	var wi := MeshInstance3D.new()
+	wi.name = "Fahrdraht"
+	wi.mesh = wm
+	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(wi)

@@ -1,0 +1,417 @@
+class_name Ragdoll
+extends RefCounted
+## Ragdoll aus PhysicalBone3D auf dem UAL-Skelett.
+## Gelenke wie beim Menschen: Knie und Ellbogen sind Scharniere (nur eine Richtung), Hüfte und Schulter Kegel mit
+## begrenztem Schwenken und Drehen, Wirbelsäule und Hals eng. Körper sind Kapseln, Kugeln und Quader in Körpergröße,
+## Massen nach Körperanteilen. Nicht benachbarte Teile stoßen sich ab (kein Knoten), Benachbarte nicht.
+## "Muskelspannung" kommt aus hoher Drehdämpfung, die in `relax()` über etwa eine halbe Sekunde nachlässt.
+
+const LAYER_BODY := 16
+const MASK_BODY := 1 | 16
+const MAX_LIN := 7.0
+const MAX_ANG := 14.0
+const TENSION_TIME := 0.8
+const START_OVERLAP_TIME := 0.5     # so lange stoßen sich Teile nicht ab, die beim Start schon ineinander stecken
+
+## bone: Knochen des Körpers · child: Knochen, zu dem der Körper reicht (Länge) · shape: capsule|box|sphere
+## r: Radius, size: Quader in Skelettachsen · mass: kg · joint: cone|hinge · swing/twist: Grad (Kegel)
+## flex: Richtung, in die sich das Scharnier beugt (Knie nach hinten, Ellbogen nach vorn) · lo/hi: Beugung in Grad
+const DEFS := [
+	{"bone": "DEF-hips", "child": "DEF-spine.001", "shape": "box", "size": Vector3(0.34, 0.22, 0.22), "mid": Vector3(0, 0.03, 0.0), "mass": 12.0},
+	{"bone": "DEF-spine.002", "child": "DEF-neck", "shape": "box", "size": Vector3(0.34, 0.40, 0.22), "mid": Vector3(0, 0.0, 0.0), "mass": 24.0,
+		"parent": "DEF-hips", "joint": "cone", "swing": 28.0, "twist": 18.0},
+	{"bone": "DEF-head", "child": "", "shape": "sphere", "r": 0.115, "mid": Vector3(0, 0.09, 0.02), "mass": 5.0,
+		"parent": "DEF-spine.002", "joint": "cone", "swing": 42.0, "twist": 35.0},
+	{"bone": "DEF-upper_arm.L", "child": "DEF-forearm.L", "shape": "capsule", "r": 0.05, "mass": 2.4,
+		"parent": "DEF-spine.002", "joint": "cone", "swing": 150.0, "twist": 60.0},
+	{"bone": "DEF-forearm.L", "child": "DEF-hand.L", "shape": "capsule", "r": 0.045, "ext": 0.08, "mass": 1.8,
+		"parent": "DEF-upper_arm.L", "joint": "hinge", "flex": Vector3(0, 0, 1), "lo": -3.0, "hi": 145.0},
+	{"bone": "DEF-upper_arm.R", "child": "DEF-forearm.R", "shape": "capsule", "r": 0.05, "mass": 2.4,
+		"parent": "DEF-spine.002", "joint": "cone", "swing": 150.0, "twist": 60.0},
+	{"bone": "DEF-forearm.R", "child": "DEF-hand.R", "shape": "capsule", "r": 0.045, "ext": 0.08, "mass": 1.8,
+		"parent": "DEF-upper_arm.R", "joint": "hinge", "flex": Vector3(0, 0, 1), "lo": -3.0, "hi": 145.0},
+	{"bone": "DEF-thigh.L", "child": "DEF-shin.L", "shape": "capsule", "r": 0.08, "mass": 8.0,
+		"parent": "DEF-hips", "joint": "cone", "swing": 75.0, "twist": 22.0},
+	{"bone": "DEF-shin.L", "child": "DEF-foot.L", "shape": "capsule", "r": 0.06, "ext": 0.07, "mass": 4.5,
+		"parent": "DEF-thigh.L", "joint": "hinge", "flex": Vector3(0, 0, -1), "lo": -3.0, "hi": 140.0},
+	{"bone": "DEF-thigh.R", "child": "DEF-shin.R", "shape": "capsule", "r": 0.08, "mass": 8.0,
+		"parent": "DEF-hips", "joint": "cone", "swing": 75.0, "twist": 22.0},
+	{"bone": "DEF-shin.R", "child": "DEF-foot.R", "shape": "capsule", "r": 0.06, "ext": 0.07, "mass": 4.5,
+		"parent": "DEF-thigh.R", "joint": "hinge", "flex": Vector3(0, 0, -1), "lo": -3.0, "hi": 140.0},
+]
+
+## Vorzeichen des Scharnierwinkels in Godot (Probe: tools/check_falls.gd prüft, dass Knie und Ellbogen nie überstrecken)
+const HINGE_SIGN := -1.0
+
+static var swing_scale := 1.0
+static var twist_scale := 1.0
+static var hinge_limits := true
+static var self_collide := true
+static var ang_start := 6.0
+static var ang_end := 1.2
+
+
+static func build(skeleton: Skeleton3D) -> PhysicalBoneSimulator3D:
+	var sim := PhysicalBoneSimulator3D.new()
+	sim.name = "Ragdoll"
+	skeleton.add_child(sim)
+	for def in DEFS:
+		var bone_idx := skeleton.find_bone(def["bone"])
+		if bone_idx < 0:
+			continue
+		var rest := skeleton.get_bone_global_rest(bone_idx)
+		var origin: Vector3 = rest.origin
+		var length := 0.2
+		var dir_global := Vector3.UP
+		if def["child"] != "":
+			var target: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(def["child"])).origin
+			length = origin.distance_to(target)
+			dir_global = (target - origin).normalized()
+		var inv := rest.basis.inverse()
+		var pb := PhysicalBone3D.new()
+		pb.name = "Physical Bone " + String(def["bone"])
+		pb.bone_name = def["bone"]
+		pb.mass = def["mass"]
+		pb.friction = 0.9
+		pb.bounce = 0.0
+		pb.linear_damp = 0.15
+		pb.angular_damp = 3.0
+		pb.collision_layer = LAYER_BODY
+		pb.collision_mask = MASK_BODY if self_collide else 1
+		pb.set_meta("def", def)
+		pb.set_meta("length", length)
+		pb.set_meta("axis", dir_global)
+		var joint: String = def.get("joint", "")
+		if joint == "cone":
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+			pb.set("joint_constraints/swing_span", minf(float(def["swing"]) * swing_scale, 175.0))
+			pb.set("joint_constraints/twist_span", minf(float(def["twist"]) * twist_scale, 175.0))
+			pb.set("joint_constraints/softness", 0.8)
+			pb.set("joint_constraints/relaxation", 1.0)
+			# Kegelachse (X des Gelenks) entlang des Knochens
+			var up_l := inv * dir_global
+			var side := up_l.cross(Vector3.RIGHT if absf(up_l.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
+			pb.joint_offset = Transform3D(Basis(up_l, side, up_l.cross(side).normalized()), Vector3.ZERO)
+		elif joint == "hinge":
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
+			var axis_g: Vector3 = dir_global.cross(def["flex"]).normalized()
+			pb.set_meta("flex_axis", axis_g)
+			var z_l: Vector3 = inv * axis_g
+			var x_l := z_l.cross(Vector3.UP if absf(z_l.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).normalized()
+			pb.joint_offset = Transform3D(Basis(x_l, z_l.cross(x_l).normalized(), z_l), Vector3.ZERO)
+			pb.set("joint_constraints/angular_limit_enabled", hinge_limits)
+		else:
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
+		sim.add_child(pb)
+		# Körper: Mittelpunkt des Stücks, Form in Skelettachsen (über die Umkehr der Ruhedrehung in den Knochenraum)
+		var mid_g := dir_global * length * 0.5
+		var shape: Shape3D
+		var shape_basis := Basis.IDENTITY
+		match def["shape"]:
+			"box":
+				var bs := BoxShape3D.new()
+				bs.size = def["size"]
+				shape = bs
+				mid_g += def.get("mid", Vector3.ZERO)
+				shape_basis = inv
+			"sphere":
+				var sp := SphereShape3D.new()
+				sp.radius = def["r"]
+				shape = sp
+				mid_g = def.get("mid", Vector3.ZERO)
+			_:
+				var cap := CapsuleShape3D.new()
+				cap.radius = def["r"]
+				cap.height = length + float(def.get("ext", 0.0)) + 2.0 * float(def["r"]) * 0.35
+				shape = cap
+				# Y der Kapsel entlang des Knochens
+				var y := inv * dir_global
+				var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+				shape_basis = Basis(x, y, x.cross(y).normalized())
+				mid_g += dir_global * float(def.get("ext", 0.0)) * 0.3
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		pb.add_child(cs)
+		# Körper und Gelenk sitzen am Knochenanfang, die Form ist zur Mitte des Stücks verschoben
+		cs.transform = Transform3D(shape_basis, inv * mid_g)
+	return sim
+
+
+static func body(sim: PhysicalBoneSimulator3D, bone: String) -> PhysicalBone3D:
+	for c in sim.get_children():
+		if c is PhysicalBone3D and c.bone_name == bone:
+			return c
+	return null
+
+
+static func bodies(sim: PhysicalBoneSimulator3D) -> Array[PhysicalBone3D]:
+	var out: Array[PhysicalBone3D] = []
+	for c in sim.get_children():
+		if c is PhysicalBone3D:
+			out.append(c)
+	return out
+
+
+## Weltlage der Knochen, die einen Körper haben (für die Startgeschwindigkeit aus der Animation).
+static func pose_of(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> Dictionary:
+	var out := {}
+	for pb in bodies(sim):
+		out[pb.bone_name] = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(pb.bone_name))
+	return out
+
+
+## Weltlage eines Knochens aus den Physik-Körpern (der nächste Körper darüber, mit der Ruhe-Verschiebung).
+## Das Skelett selbst zieht erst im Bild nach, deshalb zählt bei laufender Simulation dieser Weg.
+static func bone_world(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone: String) -> Transform3D:
+	var idx := skeleton.find_bone(bone)
+	var j := idx
+	while j >= 0:
+		var pb := body(sim, skeleton.get_bone_name(j))
+		if pb:
+			var base := pb.global_transform * pb.body_offset.affine_inverse()
+			base.basis = base.basis.orthonormalized()
+			# Der Körper sitzt in der Lage des Knochens (Skelettraum gedreht um die Ruhelage): Pose = Körper * Ruhe-Abstand
+			return base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(idx))
+		j = skeleton.get_bone_parent(j)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(idx)
+
+
+## Beugung des Scharniers `pb_bone` in Grad (gestreckt = 0, Beugung positiv): Winkel zwischen der Längsrichtung des
+## Oberteils (z. B. Oberschenkel) und der des Unterteils (Schienbein) um die Scharnierachse. Unabhängig von Verdrehungen.
+static func flexion(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, pb_bone: String, from_skeleton := false) -> float:
+	for def in DEFS:
+		if def["bone"] != pb_bone or def.get("joint", "") != "hinge":
+			continue
+		var idx := skeleton.find_bone(pb_bone)
+		var parent := skeleton.get_bone_parent(idx)
+		var child := skeleton.find_bone(def["child"])
+		var xf_p: Transform3D
+		var xf_c: Transform3D
+		var xf_cc: Transform3D
+		if from_skeleton:
+			var g := skeleton.global_transform
+			xf_p = g * skeleton.get_bone_global_pose(parent)
+			xf_c = g * skeleton.get_bone_global_pose(idx)
+			xf_cc = g * skeleton.get_bone_global_pose(child)
+		else:
+			xf_p = bone_world(sim, skeleton, skeleton.get_bone_name(parent))
+			xf_c = bone_world(sim, skeleton, pb_bone)
+			xf_cc = bone_world(sim, skeleton, def["child"])
+		var d_p := (xf_c.origin - xf_p.origin).normalized()
+		var d_c := (xf_cc.origin - xf_c.origin).normalized()
+		var rest_c := skeleton.get_bone_global_rest(idx)
+		var dir_rest := (skeleton.get_bone_global_rest(child).origin - rest_c.origin).normalized()
+		var axis_rest: Vector3 = dir_rest.cross(def["flex"]).normalized()
+		var axis_w: Vector3 = (xf_c.basis.orthonormalized() * rest_c.basis.inverse() * axis_rest).normalized()
+		# Das Gelenk darf nicht in sich selbst gekippt sein: Achse aus der Kind-Lage
+		return rad_to_deg(atan2(d_p.cross(d_c).dot(axis_w), d_p.dot(d_c)))
+	return 0.0
+
+
+## Startet die Simulation. `prev` sind die Weltlagen der Knochen vor `dt` Sekunden (aus `pose_of`), daraus kommen
+## die Geschwindigkeiten der Körper. `base` kommt auf alle dazu.
+static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dictionary, dt: float, base: Vector3) -> void:
+	var now := pose_of(sim, skeleton)
+	# Scharnier: Grenzen um die Beugung der Startpose verschieben (Winkel zählen ab Start)
+	for pb in bodies(sim):
+		var def: Dictionary = pb.get_meta("def")
+		if def.get("joint", "") == "hinge":
+			# Die Winkel des Scharniers zählen ab der Ruhelage (gestreckt), nicht ab der Startpose
+			var lower := deg_to_rad(float(def["lo"]))
+			var upper := deg_to_rad(float(def["hi"]))
+			if HINGE_SIGN < 0.0:
+				var t := lower
+				lower = -upper
+				upper = -t
+			pb.set("joint_constraints/angular_limit_lower", rad_to_deg(lower))
+			pb.set("joint_constraints/angular_limit_upper", rad_to_deg(upper))
+	sim.physical_bones_start_simulation()
+	var hips_v := Vector3.ZERO
+	if prev.has("DEF-hips") and dt > 0.0001:
+		hips_v = (now["DEF-hips"].origin - prev["DEF-hips"].origin) / dt
+		hips_v.y = clampf(hips_v.y, -1.0, 0.4)
+	for pb in bodies(sim):
+		var lin := base + hips_v * 0.6
+		var ang := Vector3.ZERO
+		if prev.has(pb.bone_name) and dt > 0.0001:
+			var a: Transform3D = prev[pb.bone_name]
+			var b: Transform3D = now[pb.bone_name]
+			var rel := ((b.origin - a.origin) / dt - hips_v) * 0.4     # Eigenbewegung der Glieder (abgeschwächt)
+			rel = rel.limit_length(1.2)
+			rel.y = clampf(rel.y, -0.5, 0.3)
+			lin += rel
+			var dq := (b.basis * a.basis.inverse()).orthonormalized().get_rotation_quaternion()
+			if dq.w < 0.0:
+				dq = -dq
+			var angle := 2.0 * acos(clampf(dq.w, -1.0, 1.0))
+			var axis := Vector3(dq.x, dq.y, dq.z)
+			if axis.length() > 0.0001 and angle > 0.0001:
+				ang = (axis.normalized() * angle / dt * 0.4).limit_length(4.0)
+		pb.linear_velocity = lin.limit_length(MAX_LIN)
+		pb.angular_velocity = ang.limit_length(MAX_ANG)
+		pb.angular_damp = 14.0
+		pb.linear_damp = 0.15
+	_start_exceptions(sim, now)
+
+
+## Ein Treffer an einer Stelle: bewegt vor allem den Oberkörper, Kopf und Hüfte folgen etwas.
+static func push(sim: PhysicalBoneSimulator3D, direction: Vector3, strength: float) -> void:
+	var d := direction.normalized()
+	for pair in [["DEF-spine.002", 1.0], ["DEF-head", 0.8], ["DEF-hips", 0.45], ["DEF-upper_arm.L", 0.6], ["DEF-upper_arm.R", 0.6]]:
+		var pb := body(sim, pair[0])
+		if pb:
+			pb.linear_velocity = (pb.linear_velocity + d * strength * float(pair[1])).limit_length(MAX_LIN)
+
+
+## Wer stößt wen ab? Nur, was einen Knoten machen würde: Beine untereinander, Arme an Rumpf, Beinen und Armen,
+## Kopf an Armen. Alles andere (und alle Nachbarn) bekommt eine feste Ausnahme, das hält die Simulation ruhig.
+static func _kind(pb: PhysicalBone3D) -> String:
+	var n: String = pb.bone_name
+	if n.begins_with("DEF-thigh") or n.begins_with("DEF-shin"):
+		return "leg"
+	if n.begins_with("DEF-forearm"):
+		return "arm"
+	if n.begins_with("DEF-upper_arm"):
+		return "uarm"
+	if n == "DEF-head":
+		return "head"
+	return "torso"
+
+
+static func _wants_collision(a: PhysicalBone3D, b: PhysicalBone3D) -> bool:
+	var ka := _kind(a)
+	var kb := _kind(b)
+	var pair := [ka, kb]
+	pair.sort()
+	match pair:
+		["leg", "leg"], ["arm", "torso"], ["arm", "leg"], ["arm", "arm"], ["arm", "head"], ["head", "uarm"]:
+			return true
+		["leg", "torso"]:
+			return a.bone_name == "DEF-spine.002" or b.bone_name == "DEF-spine.002"
+	return false
+
+
+## Teile, die schon beim Start ineinander stecken, stoßen sich erst nach START_OVERLAP_TIME ab.
+static func _start_exceptions(sim: PhysicalBoneSimulator3D, _now: Dictionary) -> void:
+	var list := bodies(sim)
+	var temp: Array = []
+	for i in list.size():
+		var a := list[i]
+		var ra := _radius(a)
+		var sa := _segment(a)
+		for j in range(i + 1, list.size()):
+			var b := list[j]
+			var da: Dictionary = a.get_meta("def")
+			var db: Dictionary = b.get_meta("def")
+			var adjacent: bool = String(da.get("parent", "")) == b.bone_name or String(db.get("parent", "")) == a.bone_name
+			if adjacent or not _wants_collision(a, b):
+				a.add_collision_exception_with(b)
+				b.add_collision_exception_with(a)
+				continue
+			var sb := _segment(b)
+			if _segment_distance(sa[0], sa[1], sb[0], sb[1]) < ra + _radius(b) + 0.03:
+				a.add_collision_exception_with(b)
+				b.add_collision_exception_with(a)
+				temp.append([a, b])
+	sim.set_meta("temp_exceptions", temp)
+	sim.set_meta("age", 0.0)
+
+
+static func _radius(pb: PhysicalBone3D) -> float:
+	var def: Dictionary = pb.get_meta("def")
+	if def["shape"] == "box":
+		return 0.11
+	return float(def.get("r", 0.1))
+
+
+static func _segment(pb: PhysicalBone3D) -> Array:
+	var def: Dictionary = pb.get_meta("def")
+	var length: float = pb.get_meta("length")
+	var axis: Vector3 = pb.get_meta("axis")
+	var sk := pb.get_parent().get_parent() as Skeleton3D
+	var idx := sk.find_bone(pb.bone_name)
+	var xf := sk.global_transform * sk.get_bone_global_pose(idx)
+	var delta := xf.basis * sk.get_bone_global_rest(idx).basis.inverse() * axis
+	if def["shape"] == "sphere":
+		return [xf.origin, xf.origin + delta * 0.15]
+	return [xf.origin, xf.origin + delta * length]
+
+
+static func _segment_distance(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> float:
+	var d1 := q1 - p1
+	var d2 := q2 - p2
+	var r := p1 - p2
+	var a := d1.dot(d1)
+	var e := d2.dot(d2)
+	var f := d2.dot(r)
+	var s := 0.0
+	var t := 0.0
+	if a <= 1e-8 and e <= 1e-8:
+		return r.length()
+	if a <= 1e-8:
+		t = clampf(f / e, 0.0, 1.0)
+	else:
+		var c := d1.dot(r)
+		if e <= 1e-8:
+			s = clampf(-c / a, 0.0, 1.0)
+		else:
+			var b := d1.dot(d2)
+			var denom := a * e - b * b
+			if denom > 1e-8:
+				s = clampf((b * f - c * e) / denom, 0.0, 1.0)
+			t = (b * s + f) / e
+			if t < 0.0:
+				t = 0.0
+				s = clampf(-c / a, 0.0, 1.0)
+			elif t > 1.0:
+				t = 1.0
+				s = clampf((b - c) / a, 0.0, 1.0)
+	return (p1 + d1 * s).distance_to(p2 + d2 * t)
+
+
+## Jede Physik-Runde aufrufen: Spannung lässt nach, Geschwindigkeiten werden begrenzt, Überlappungs-Ausnahmen fallen weg.
+static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
+	var age: float = float(sim.get_meta("age", 0.0)) + delta
+	sim.set_meta("age", age)
+	var k := clampf(age / TENSION_TIME, 0.0, 1.0)
+	for pb in bodies(sim):
+		var kind := _kind(pb)
+		var strong := kind == "leg" or kind == "torso"     # Beine und Rumpf halten länger gegen
+		var ang_damp := lerpf(14.0 if strong else ang_start, ang_end, k * k)
+		if age > 1.0:
+			ang_damp = lerpf(2.0, 16.0, clampf((age - 1.0) / 0.8, 0.0, 1.0))      # zur Ruhe kommen
+		pb.angular_damp = ang_damp
+		pb.linear_damp = 0.15 if age < 1.0 else lerpf(0.5, 4.0, clampf((age - 1.0) / 0.8, 0.0, 1.0))
+		if pb.linear_velocity.length() > MAX_LIN:
+			pb.linear_velocity = pb.linear_velocity.limit_length(MAX_LIN)
+		if pb.angular_velocity.length() > MAX_ANG:
+			pb.angular_velocity = pb.angular_velocity.limit_length(MAX_ANG)
+	if age > START_OVERLAP_TIME and sim.has_meta("temp_exceptions"):
+		for pair in sim.get_meta("temp_exceptions"):
+			var a: PhysicalBone3D = pair[0]
+			var b: PhysicalBone3D = pair[1]
+			a.remove_collision_exception_with(b)
+			b.remove_collision_exception_with(a)
+		sim.remove_meta("temp_exceptions")
+
+
+## Ruhe: alle Körper langsam.
+static func at_rest(sim: PhysicalBoneSimulator3D) -> bool:
+	for pb in bodies(sim):
+		if pb.linear_velocity.length() > 0.25 or pb.angular_velocity.length() > 1.2:
+			return false
+	return true
+
+
+static func max_speed(sim: PhysicalBoneSimulator3D) -> float:
+	var m := 0.0
+	for pb in bodies(sim):
+		m = maxf(m, pb.linear_velocity.length())
+	return m
+
+
+static func stop(sim: PhysicalBoneSimulator3D) -> void:
+	sim.physical_bones_stop_simulation()
+	for pb in bodies(sim):
+		for other in pb.get_collision_exceptions():
+			pb.remove_collision_exception_with(other)

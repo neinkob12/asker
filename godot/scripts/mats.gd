@@ -1,0 +1,148 @@
+class_name Mats
+extends RefCounted
+## Gemeinsame Materialien. Alles, was nachts anders aussieht (Fenster, Lichter), hängt an `set_night`.
+
+static var _shaders: Dictionary = {}
+static var _facade: ShaderMaterial
+static var _roof: ShaderMaterial
+static var _ground: Dictionary = {}
+static var _emissive: Array = []   # [material, tagesenergie, nachtenergie]
+
+const GROUND_KINDS := {
+	"asphalt": 0, "sidewalk": 1, "curb": 2, "lawn": 3, "trackbed": 4, "rail": 5, "marking": 6, "plaza": 7,
+	"gutter": 8, "groove": 9,
+}
+
+
+static func shader(name: String) -> Shader:
+	if not _shaders.has(name):
+		_shaders[name] = load("res://shaders/%s.gdshader" % name)
+	return _shaders[name]
+
+
+static func facade() -> ShaderMaterial:
+	if _facade == null:
+		_facade = ShaderMaterial.new()
+		_facade.shader = shader("facade")
+	return _facade
+
+
+static func roof() -> ShaderMaterial:
+	if _roof == null:
+		_roof = ShaderMaterial.new()
+		_roof.shader = shader("roof")
+	return _roof
+
+
+static func ground(kind_name: String) -> ShaderMaterial:
+	if not _ground.has(kind_name):
+		var m := ShaderMaterial.new()
+		m.shader = shader("ground")
+		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
+		if kind_name == "marking":
+			m.render_priority = 1
+		_ground[kind_name] = m
+	return _ground[kind_name]
+
+
+## Material für einen Teil eines Welt-Meshes anhand seines Namens aus der GLB-Datei.
+static func world_material(material_name: String) -> Material:
+	match material_name:
+		"facade":
+			return facade()
+		"roof":
+			return roof()
+		"trim":
+			return trim()
+		_:
+			if GROUND_KINDS.has(material_name):
+				return ground(material_name)
+	return null
+
+
+## Leisten an den Häusern (Sockel, Gesims, Rinne, Attika): flächig, Farbe je Ecke.
+static var _trim: ShaderMaterial
+static func trim() -> ShaderMaterial:
+	if _trim == null:
+		_trim = ShaderMaterial.new()
+		_trim.shader = shader("flat")
+		_trim.set_shader_parameter("albedo", Color(1, 1, 1))
+		_trim.set_shader_parameter("use_vertex_color", 1.0)
+		_trim.set_shader_parameter("roughness", 0.9)
+	return _trim
+
+
+## Flächig geschattete Variante eines importierten Materials (Auftrag: kräftige Facetten, matte Farben).
+static var _flat_cache := {}
+static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
+	var key := "%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness]
+	if _flat_cache.has(key):
+		return _flat_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader("flat")
+	m.set_shader_parameter("albedo", src.albedo_color)
+	m.set_shader_parameter("use_vertex_color", 1.0 if src.vertex_color_use_as_albedo else 0.0)
+	m.set_shader_parameter("roughness", clampf(maxf(src.roughness, 0.8), 0.0, 1.0))
+	_flat_cache[key] = m
+	return m
+
+
+## Lack eines Autos als eigenes ShaderMaterial (für fahrbare Autos); im MultiMesh kommt die Farbe aus INSTANCE_CUSTOM.
+static func paint(color: Color = Color(0.5, 0.5, 0.5)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader("paint")
+	m.set_shader_parameter("tint", color)
+	return m
+
+
+## Merkt ein leuchtendes Material: Energie bei Tag und bei Nacht.
+static func register_emissive(m: StandardMaterial3D, day: float, night: float) -> void:
+	m.emission_enabled = true
+	if m.emission.get_luminance() < 0.01:
+		m.emission = Color(1, 0.85, 0.6)
+	_emissive.append([m, day, night])
+
+
+## Lichtschein der Laternen (Material mit dem Shader lampglow): leuchtet ab der Dämmerung.
+static var _glows: Array = []
+static func lamp_glow(billboard: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader("lampglow")
+	m.set_shader_parameter("billboard", 1.0 if billboard else 0.0)
+	if billboard:
+		m.set_shader_parameter("strength", 0.9)
+		m.set_shader_parameter("power", 3.0)
+	else:
+		m.set_shader_parameter("strength", 0.5)
+	_glows.append(m)
+	return m
+
+
+## Ladenfronten (shaders/shopfront.gdshader): Farbe je Ecke, abends warmer Schein vom Schaufenster; folgt der Tageszeit wie die Lichtscheine.
+static var _shopfront: ShaderMaterial
+static func shopfront() -> ShaderMaterial:
+	if _shopfront == null:
+		_shopfront = ShaderMaterial.new()
+		_shopfront.shader = shader("shopfront")
+		_glows.append(_shopfront)
+	return _shopfront
+
+
+## Wie stark die Laternen brennen (0 Tag .. 1 Nacht): schon in der Dämmerung gut sichtbar.
+static func lamp_level(amount: float) -> float:
+	return clampf(amount * 1.8, 0.0, 1.0)
+
+
+static func set_night(amount: float) -> void:
+	for g in _glows:
+		g.set_shader_parameter("night", lamp_level(amount))
+	if _facade:
+		_facade.set_shader_parameter("night", amount)
+	for e in _emissive:
+		var m: StandardMaterial3D = e[0]
+		m.emission_energy_multiplier = lerpf(e[1], e[2], amount)
+
+
+static func set_wetness(amount: float) -> void:
+	for k in _ground:
+		_ground[k].set_shader_parameter("wetness", amount)

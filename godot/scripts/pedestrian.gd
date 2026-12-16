@@ -1,0 +1,1353 @@
+class_name Pedestrian
+extends CharacterBody3D
+## Passant: läuft über die Wegfindung (NavigationAgent3D) auf den Gehwegen, bleibt stehen, wird geschlagen und fällt als Ragdoll.
+## Skelett und Animationen: Universal Animation Library (Quaternius), der Körper darüber kommt aus PersonModel. Zustände: WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE.
+
+signal arrived                      # ORDER-Ziel erreicht
+signal provoked(attacker_pos: Vector3)   # geschlagen worden (für Polizisten)
+signal retired                      # K.O. und weg (Kunden, Polizisten)
+
+enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT, STAGGER, SIT }
+
+const WALK_SPEED := 1.3
+const BLOWN_SPEED := 14.0               # darüber ist die Physik außer Kontrolle
+const RAGDOLL_MAX_TIME := 3.0           # spätestens dann ist Ruhe (Pose wird festgehalten)
+const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie fällt
+const GETUP_BLEND_IN := 0.3
+const GETUP_BLEND_OUT := 0.3
+const FLEE_SPEED := 4.6
+## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
+const ANIM_WALK_SPEED := 0.85
+const ANIM_JOG_SPEED := 5.0
+const ANIM_GAIT_RATE := 4.0              # Mischraum Stehen/Gehen/Joggen: höchstens so viel je Sekunde (0,25 s von Stehen bis Gehen)
+const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
+const LOOK_RANGE := 9.0                 # so nah muss der Spieler sein, damit jemand ihn ansieht
+const LOOK_MAX_YAW := deg_to_rad(75.0)
+const LOOK_MAX_PITCH := deg_to_rad(28.0)
+
+var state := State.PAUSE
+var model: Node3D
+var look: Dictionary
+var look_pose: LookPose
+var curious := true                     # schaut den Spieler an, wenn er nah ist
+var walk_factor := 1.0                  # persönliches Gehtempo
+var idle_var := 0.0                     # Mischung Idle / Idle_Talking
+var idle_var_target := 0.0
+var idle_var_timer := 3.0
+var glance_timer := 2.0
+var glance_yaw := 0.0
+var glance_pitch := 0.0
+var look_w := 0.0
+var look_yaw_cur := 0.0
+var look_pitch_cur := 0.0
+var twist_want := 0.0
+var gait_cur := 0.0
+var cam_dist := 0.0
+var safe_velocity := Vector3.ZERO
+var has_safe := false
+var anim_acc := 0.0
+var lod_tick := 0
+var lod_every := 1
+var lod_timer := 0.0
+var skeleton: Skeleton3D
+var anim_player: AnimationPlayer
+var anim_tree: AnimationTree
+var agent: NavigationAgent3D
+var ragdoll: PhysicalBoneSimulator3D
+var blend: PoseBlend
+var pause_time := 1.0
+var state_time := 0.0
+var wander_time := 0.0
+var rng := RandomNumberGenerator.new()
+var speed_now := 0.0
+var _step_last_pos := Vector3.ZERO
+var _step_dist := 0.0
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var hips_bone := -1
+var ragdoll_rest_time := 0.0
+var look_yaw := 0.0
+var home_map: RID
+var flee_from := Vector3.ZERO
+var knocked_out := false
+var role := "civil"                 # civil, customer, officer, dealer
+var health := Balance.PED_HEALTH
+var temper := "flee"                # fight, flee, gawk (fest aus dem Seed)
+var act_node: AnimationNodeAnimation
+var phone: PhonePose
+var phone_prop: BoneAttachment3D
+var phone_mode := false             # steht mit Handy in der Hand
+var stand_yaw := 0.0
+var stand_timer := 0.0
+var watch_player := false           # schaut dem Spieler nach
+var order_target := Vector3.ZERO
+var order_speed := WALK_SPEED
+var fight_cd := 0.0
+var fight_time := 0.0
+var fight_hit_pending := -1.0
+var path_timer := 0.0
+var player_ref: Node3D
+var gawk_left := 0.0
+var flee_left := 0.0
+var can_get_up_always := false
+var hit_dir := Vector3.BACK
+var stagger_vel := Vector3.ZERO
+var prev_pose := {}
+var prev_dt := 0.016
+var pose_keys := {}
+var settling := false
+var settle_time := 0.0
+var getup_face_up := true
+# Zeitvertreib im Stehen (siehe idle_acts.gd) und Zusatzhaltungen (act_layers.gd)
+var act := ""                           # läuft gerade: "", "nervous", "lean", "smoke", "call", "phone", "look", "idle", "sit"
+var act_time := 0.0
+var act_t := 0.0
+var act_pending := ""                   # beginnt, sobald die Figur am Ziel steht (Wand, Bank)
+var main_right := true                  # Haupthand
+var walk_call := false                  # gehört zu denen, die beim Gehen telefonieren (fest je Figur)
+var layers: ActLayers
+var anim_nodes := {}
+var cig_prop: BoneAttachment3D
+var cig_ember: StandardMaterial3D
+var call_prop: BoneAttachment3D
+var puff: CPUParticles3D
+var smoke_t := 0.0
+var smoke_dragging := false
+var smoke_hold := 3.0
+var lean_wall := {}                     # {point, normal, feet}: Wand, an der die Figur lehnt
+var lean_amt := 0.0
+var lean_angle := 0.0
+var lean_from := Vector3.ZERO
+var seat := {}                          # belegter Sitzplatz (Seats)
+var sit_stage := 0                      # 0 setzt sich, 1 sitzt, 2 steht auf
+var sit_t := 0.0
+var sit_from := Vector3.ZERO
+var sit_to := Vector3.ZERO
+var sit_out := Vector3.ZERO
+var sit_talk := 0.0
+var sit_talk_target := 0.0
+var sit_talk_timer := 4.0
+
+
+func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> void:
+	rng.seed = seed_value
+	role = new_role
+	var roll := rng.randf()
+	temper = "fight" if roll < Balance.TEMPER_FIGHT else ("flee" if roll < Balance.TEMPER_FIGHT + Balance.TEMPER_FLEE else "gawk")
+	add_to_group("pedestrians")
+	collision_layer = 8
+	collision_mask = 1
+	floor_snap_length = 0.4
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.72
+	cs.shape = cap
+	cs.position.y = 0.86
+	add_child(cs)
+	look = PersonLook.roll(seed_value, role)
+	model = PersonModel.instance(look)
+	var s: float = look["scale"]
+	model.scale = Vector3(s, s, s)
+	walk_factor = rng.randf_range(0.82, 1.08) * (0.85 if look["old"] else 1.0)
+	curious = rng.randf() < 0.7 or role != "civil"
+	add_child(model)
+	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	anim_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	hips_bone = skeleton.find_bone("DEF-hips")
+	_build_tree()
+	ragdoll = Ragdoll.build(skeleton)
+	blend = PoseBlend.new()
+	blend.name = "PoseBlend"
+	skeleton.add_child(blend)
+	phone = PhonePose.new()
+	phone.name = "PhonePose"
+	skeleton.add_child(phone)
+	layers = ActLayers.new()
+	layers.name = "ActLayers"
+	skeleton.add_child(layers)
+	look_pose = LookPose.new()
+	look_pose.name = "LookPose"
+	skeleton.add_child(look_pose)
+	agent = NavigationAgent3D.new()
+	agent.radius = 0.4
+	agent.path_desired_distance = 0.5
+	agent.target_desired_distance = 0.8
+	agent.path_max_distance = 3.0
+	agent.avoidance_enabled = true
+	agent.radius = 0.38
+	agent.neighbor_distance = 5.0
+	agent.max_neighbors = 6
+	agent.time_horizon_agents = 1.4
+	agent.time_horizon_obstacles = 0.8
+	agent.avoidance_priority = rng.randf_range(0.2, 1.0)
+	agent.max_speed = FLEE_SPEED * 1.5
+	agent.velocity_computed.connect(func(v: Vector3) -> void:
+		safe_velocity = v
+		has_safe = true)
+	add_child(agent)
+	look_yaw = rng.randf() * TAU
+	rotation.y = look_yaw
+	pause_time = rng.randf_range(0.1, 3.0)
+	# Handy in der rechten Hand (nur sichtbar, wenn die Figur darauf schaut)
+	phone_prop = BoneAttachment3D.new()
+	phone_prop.bone_name = "DEF-hand.R"
+	skeleton.add_child(phone_prop)
+	var pm := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.07, 0.014, 0.14)
+	pm.mesh = bm
+	var phm := StandardMaterial3D.new()
+	phm.albedo_color = Color(0.05, 0.06, 0.08)
+	phm.emission_enabled = true
+	phm.emission = Color(0.4, 0.62, 1.0)
+	phm.emission_energy_multiplier = 0.9
+	pm.material_override = phm
+	pm.position = Vector3(0, 0.05, 0.06)
+	phone_prop.add_child(pm)
+	phone_prop.visible = false
+	# Animationen zeitversetzt starten; Rechnen von Hand (je nach Abstand seltener, siehe _update_lod)
+	anim_tree.set(PedAnim.P_SPEED, 1.0)
+	anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	anim_tree.advance(rng.randf() * 2.0)
+	idle_var_timer = rng.randf_range(2.0, 7.0)
+	glance_timer = rng.randf_range(0.5, 3.0)
+	# Eigenschaften der Haltungen, fest aus dem Seed (stehen am Ende, damit sich die älteren Würfe nicht verschieben)
+	main_right = rng.randf() < 0.88
+	layers.main_right = main_right
+	layers.phase = rng.randf() * TAU
+	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
+
+
+func _build_tree() -> void:
+	anim_tree = PedAnim.build(self, anim_player, anim_nodes)
+	act_node = anim_nodes["act"]
+
+
+## Einmal-Animation über die Gehbewegung legen (Schlag, Treffer, Übergabe). Gibt die Länge zurück.
+func play_action(anim: StringName) -> float:
+	if anim_tree == null or not anim_tree.active or not anim_player.has_animation(anim):
+		return 0.0
+	if anim in PedAnim.UPPER_ANIMS and state != State.SIT:
+		# Schlag und Übergabe nur mit dem Oberkörper: die Beine laufen oder stehen weiter
+		(anim_nodes["upper"] as AnimationNodeAnimation).animation = anim
+		anim_tree.set(PedAnim.P_UPPER, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	else:
+		act_node.animation = anim
+		anim_tree.set(PedAnim.P_ACT, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	return anim_player.get_animation(anim).length
+
+
+func _set_move_anim(speed: float) -> void:
+	# Mischung Stehen -> Gehen -> Joggen; die Abspielgeschwindigkeit folgt dem echten Tempo, damit die Füße nicht rutschen
+	var walk_amt := smoothstep(0.05, 0.5, speed)
+	var jog_amt := smoothstep(1.7, 3.4, speed)
+	# Mischraum: 0 steht, 1 geht, 2 joggt; läuft dem Tempo weich nach (nie schneller als ANIM_GAIT_RATE je Sekunde)
+	gait_cur = move_toward(gait_cur, walk_amt + jog_amt, ANIM_GAIT_RATE * get_physics_process_delta_time())
+	anim_tree.set(PedAnim.P_GAIT, gait_cur)
+	var anim_scale := 1.0
+	if speed > 0.05:
+		var walk_scale := minf(speed / ANIM_WALK_SPEED, 1.75)
+		var jog_scale := speed / ANIM_JOG_SPEED
+		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
+		anim_scale = lerpf(1.0, anim_scale, walk_amt)
+	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale, 0.4, 1.9))
+
+
+## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
+func _footsteps() -> void:
+	var moved := global_position - _step_last_pos
+	_step_last_pos = global_position
+	moved.y = 0.0
+	var on_foot := state != State.RAGDOLL and state != State.KO and state != State.STAGGER
+	if not on_foot or moved.length() > 1.0 or speed_now < 0.3:
+		return
+	_step_dist += moved.length()
+	if _step_dist >= lerpf(0.6, 1.3, smoothstep(0.8, 3.5, speed_now)):
+		_step_dist = 0.0
+		Sfx.npc_step(global_position, speed_now)
+
+
+## Weich drehen, höchstens `rate` rad/s.
+func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
+	var diff := wrapf(yaw - look_yaw, -PI, PI)
+	var step := clampf(diff * clampf(delta * 9.0, 0.0, 1.0), -rate * delta, rate * delta)
+	look_yaw += step
+	model.rotation.y = look_yaw - rotation.y
+
+
+func _physics_process(delta: float) -> void:
+	state_time += delta
+	_footsteps()
+	match state:
+		State.PAUSE:
+			_do_pause(delta)
+		State.WANDER:
+			_do_move(delta, WALK_SPEED)
+		State.FLEE:
+			_do_move(delta, FLEE_SPEED)
+		State.STAGGER:
+			_do_stagger(delta)
+		State.RAGDOLL:
+			_do_ragdoll(delta)
+		State.GETUP:
+			_do_getup(delta)
+		State.KO:
+			if settling:
+				settle_time += delta
+				blend.amount = 1.0 - PoseLib.smooth01(settle_time / 0.5)
+				if settle_time >= 0.5:
+					blend.amount = 0.0
+					blend.snapshot.clear()
+					settling = false
+			if state_time > (6.0 if role != "civil" else 14.0):
+				_fade_and_respawn()
+		State.STAND:
+			_do_stand(delta)
+		State.ORDER:
+			_do_order(delta)
+		State.FIGHT:
+			_do_fight(delta)
+		State.SIT:
+			_do_sit(delta)
+	_update_look(delta)
+	_update_layers(delta)
+	_update_lod(delta)
+	if phone != null:
+		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
+		phone.amount = move_toward(phone.amount, want, delta * 3.0)
+		if phone_prop != null:
+			phone_prop.visible = phone.amount > 0.2
+
+
+## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
+func _avoid(desired: Vector3) -> Vector3:
+	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
+	agent.velocity = desired
+	if not has_safe:
+		return desired
+	return Vector3(safe_velocity.x, 0.0, safe_velocity.z)
+
+
+func _apply_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = -0.5
+
+
+func _do_pause(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0, 5 * delta)
+	velocity.z = move_toward(velocity.z, 0, 5 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
+	_set_move_anim(speed_now)
+	pause_time -= delta
+	if pause_time <= 0.0:
+		if _try_civil_act():
+			return
+		_pick_target(rng.randf_range(15.0, 45.0))
+		state = State.WANDER
+		state_time = 0.0
+		wander_time = 0.0
+		_set_walk_call(walk_call and rng.randf() < 0.7)
+
+
+func _pick_target(dist: float) -> void:
+	var map := get_world_3d().navigation_map
+	var angle := rng.randf() * TAU
+	var wanted := global_position + Vector3(cos(angle), 0, sin(angle)) * dist
+	if state == State.FLEE and flee_from != Vector3.ZERO:
+		var away := (global_position - flee_from)
+		away.y = 0
+		wanted = global_position + away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * dist
+	var p := NavigationServer3D.map_get_closest_point(map, wanted)
+	agent.target_position = p
+
+
+func _do_move(delta: float, speed: float) -> void:
+	wander_time += delta
+	if state == State.FLEE:
+		flee_left -= delta
+	if agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+		state = State.PAUSE
+		pause_time = rng.randf_range(1.5, 6.0)
+		_set_walk_call(false)
+		return
+	var next := agent.get_next_path_position()
+	var to := next - global_position
+	to.y = 0
+	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
+	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
+	var target_vel := _avoid(dir * sp)
+	velocity.x = move_toward(velocity.x, target_vel.x, 5.0 * delta)
+	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	var flat := Vector2(velocity.x, velocity.z)
+	speed_now = flat.length()
+	if flat.length() > 0.2:
+		# Die Modelle schauen nach +Z (glTF), daher wird um 180° gedreht
+		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
+	_set_move_anim(speed_now)
+
+
+## Schlag, der immer umwirft (Prüfskripte, harte Treffer).
+func hit(direction: Vector3) -> void:
+	take_hit(direction, 999.0, global_position - direction)
+
+
+## Schlag vom Spieler: Schaden, kurzes Zucken, dann je nach Charakter zurückschlagen, fliehen oder gaffen.
+## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
+func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
+	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP:
+		return
+	_stop_all()
+	health -= damage
+	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -3.0)
+	provoked.emit(attacker_pos)
+	if health <= 0.0:
+		_begin_stagger(direction)
+		return
+	play_action(&"Hit_Chest")
+	flee_from = attacker_pos
+	phone_mode = false
+	match role:
+		"officer", "dealer":
+			return
+		"customer":
+			_begin_flee()
+		_:
+			match temper:
+				"fight":
+					state = State.FIGHT
+					state_time = 0.0
+					fight_time = 0.0
+					fight_cd = 0.6
+				"flee":
+					_begin_flee()
+				_:
+					_begin_gawk()
+
+
+func _begin_flee() -> void:
+	_stop_all()
+	state = State.FLEE
+	state_time = 0.0
+	wander_time = 0.0
+	flee_left = Balance.FLEE_TIME
+	_pick_target(rng.randf_range(25.0, 45.0))
+
+
+func _begin_gawk() -> void:
+	_clear_act()
+	state = State.STAND
+	state_time = 0.0
+	gawk_left = Balance.GAWK_TIME
+	watch_player = true
+	phone_mode = false
+
+
+func _player() -> Node3D:
+	if player_ref == null or not is_instance_valid(player_ref):
+		player_ref = get_tree().get_first_node_in_group("player") as Node3D
+	return player_ref
+
+
+func _face(yaw: float, delta: float, rate := 8.0) -> void:
+	_turn_to(yaw, delta, rate * 0.8)
+
+
+## Yaw (Modell zeigt nach +Z) zu einem Weltpunkt hin.
+func yaw_to(p: Vector3) -> float:
+	var d := p - global_position
+	return atan2(-d.x, -d.z) + PI
+
+
+func can_talk() -> bool:
+	return role == "customer" and state == State.STAND and not watch_player
+
+
+## Gehe zu `p` mit `speed`; beim Ziel kommt `arrived` und die Figur steht.
+func go_to(p: Vector3, speed := WALK_SPEED) -> void:
+	_clear_act()
+	_leave_seat_now()
+	order_target = p
+	order_speed = speed
+	agent.target_position = p
+	state = State.ORDER
+	state_time = 0.0
+	wander_time = 0.0
+
+
+## Stehen bleiben und sich beschäftigen: Handy, Umsehen, nervös warten, an der Wand lehnen, rauchen, telefonieren
+## (nach Rolle aus `IdleActs`). `with_phone` = aufs Handy schauen.
+func stand_still(with_phone := false) -> void:
+	_clear_act()
+	state = State.STAND
+	state_time = 0.0
+	watch_player = false
+	stand_timer = rng.randf_range(2.0, 4.0)
+	stand_yaw = look_yaw
+	if with_phone:
+		begin_act("phone")
+	else:
+		_next_act()
+
+
+func _do_stand(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0, 10 * delta)
+	velocity.z = move_toward(velocity.z, 0, 10 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
+	_set_move_anim(speed_now)
+	var pl := _player()
+	if watch_player and pl != null:
+		if act != "":
+			_clear_act()
+		_face(yaw_to(pl.global_position), delta, 6.0)
+		if role == "civil" or role == "customer":
+			gawk_left -= delta
+			if gawk_left <= 0.0:
+				watch_player = false
+				if role == "civil":
+					state = State.PAUSE
+					pause_time = rng.randf_range(0.5, 2.0)
+		return
+	if act_pending != "":
+		var pending := act_pending
+		act_pending = ""
+		if pending == "sit" and not seat.is_empty():
+			_begin_sit()
+			return
+		begin_act(pending)
+	elif act == "":
+		_next_act()
+	act_t += delta
+	act_time -= delta
+	if act_time <= 0.0:
+		if role == "civil":
+			_clear_act()
+			state = State.PAUSE
+			pause_time = rng.randf_range(0.5, 2.5)
+			return
+		_next_act()
+	match act:
+		"lean":
+			_tick_lean(delta)
+		"smoke":
+			_tick_smoke(delta)
+	if act == "lean" and not lean_wall.is_empty():
+		_face(atan2((lean_wall["normal"] as Vector3).x, (lean_wall["normal"] as Vector3).z), delta, 3.0)
+	else:
+		# gelegentlich dreht sich die Figur neu: zum Spieler, wenn er nah ist, sonst irgendwohin
+		stand_timer -= delta
+		if stand_timer <= 0.0:
+			stand_timer = rng.randf_range(3.0, 6.5)
+			if pl != null and global_position.distance_to(pl.global_position) < 14.0 and rng.randf() < 0.45:
+				stand_yaw = yaw_to(pl.global_position) + rng.randf_range(-0.25, 0.25)
+			elif act in ["look", "idle", "nervous", "phone"]:
+				stand_yaw = look_yaw + rng.randf_range(-1.6, 1.6)
+		_face(stand_yaw, delta, 2.2)
+
+
+func _do_order(delta: float) -> void:
+	path_timer -= delta
+	var next := agent.get_next_path_position()
+	var to := next - global_position
+	to.y = 0
+	var done := agent.is_navigation_finished() or Vector2(global_position.x - order_target.x, global_position.z - order_target.z).length() < 0.8 or state_time > 30.0
+	if done:
+		state = State.STAND
+		stand_timer = rng.randf_range(1.0, 3.0)
+		stand_yaw = look_yaw
+		arrived.emit()
+		return
+	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
+	var tv := _avoid(dir * order_speed)
+	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
+	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	var flat := Vector2(velocity.x, velocity.z)
+	speed_now = flat.length()
+	if flat.length() > 0.2:
+		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
+	_set_move_anim(speed_now)
+
+
+func _do_fight(delta: float) -> void:
+	var pl := _player()
+	fight_time += delta
+	fight_cd -= delta
+	if pl == null or fight_time > 22.0 or GameState.down:
+		state = State.PAUSE
+		pause_time = 2.0
+		return
+	var to := pl.global_position - global_position
+	to.y = 0.0
+	var dist := to.length()
+	path_timer -= delta
+	var moving := dist > Balance.PED_PUNCH_REACH * 0.8
+	if moving:
+		if path_timer <= 0.0:
+			path_timer = 0.3
+			agent.target_position = pl.global_position
+		var next := agent.get_next_path_position()
+		var d2 := next - global_position
+		d2.y = 0
+		var tv := d2.normalized() * 3.9 if d2.length() > 0.05 else Vector3.ZERO
+		velocity.x = move_toward(velocity.x, tv.x, 8.0 * delta)
+		velocity.z = move_toward(velocity.z, tv.z, 8.0 * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0, 12 * delta)
+		velocity.z = move_toward(velocity.z, 0, 12 * delta)
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = Vector2(velocity.x, velocity.z).length()
+	_face(yaw_to(pl.global_position), delta, 10.0)
+	_set_move_anim(speed_now)
+	if fight_hit_pending >= 0.0:
+		fight_hit_pending -= delta
+		if fight_hit_pending < 0.0:
+			if dist < Balance.PED_PUNCH_REACH + 0.4 and pl.has_method("take_damage"):
+				pl.take_damage(Balance.PED_PUNCH_DAMAGE, global_position)
+			fight_hit_pending = -1.0
+	elif not moving and fight_cd <= 0.0:
+		fight_cd = Balance.PED_PUNCH_COOLDOWN
+		play_action(&"Punch_Jab")
+		Sfx.play_at("punch", global_position + Vector3(0, 1.3, 0), -6.0)
+		fight_hit_pending = 0.32
+
+
+## Blick: der Spieler, wenn er nah ist und vorn; sonst gelegentlich ein Blick umher. Dazu die Idle-Variante.
+func _update_look(delta: float) -> void:
+	if look_pose == null:
+		return
+	var active_anim := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER]
+	var want_w := 0.0
+	var want_yaw := 0.0
+	var want_pitch := 0.0
+	if active_anim:
+		var pl := _player()
+		var target_known := false
+		if pl != null and (curious or watch_player):
+			var eye := global_position + Vector3(0, 1.62, 0)
+			var pe := pl.global_position + Vector3(0, 1.6, 0)
+			var d := pe - eye
+			var flat := Vector2(d.x, d.z)
+			var dist := flat.length()
+			var rng_ok := dist < LOOK_RANGE or (watch_player and dist < 25.0)
+			if rng_ok and dist > 0.4:
+				# Winkel zur Blickrichtung des Körpers (nach +Z des Modells)
+				var to_yaw := atan2(d.x, d.z)    # Modell-Yaw, bei dem die Figur zum Ziel schaut
+				var rel := wrapf(to_yaw - look_yaw, -PI, PI)
+				if absf(rel) < deg_to_rad(110.0) or watch_player:
+					want_yaw = clampf(rel, -LOOK_MAX_YAW, LOOK_MAX_YAW)
+					want_pitch = clampf(atan2(d.y, dist), -LOOK_MAX_PITCH, LOOK_MAX_PITCH)
+					want_w = 1.0
+					target_known = true
+		twist_want = 0.0
+		if not target_known and state in [State.STAND, State.PAUSE, State.WANDER, State.SIT]:
+			# ab und zu umsehen
+			var gp: Array = IdleActs.glance(act) if state == State.STAND else [1.5, 5.0, 0.9]
+			glance_timer -= delta
+			if glance_timer <= 0.0:
+				glance_timer = rng.randf_range(float(gp[0]), float(gp[1]))
+				var width: float = gp[2]
+				glance_yaw = rng.randf_range(-width, width) if rng.randf() < 0.7 else 0.0
+				glance_pitch = rng.randf_range(-0.15, 0.2)
+			want_yaw = glance_yaw if state != State.WANDER else glance_yaw * 0.3
+			want_pitch = glance_pitch
+			want_w = 0.85
+			# Wer sich umsieht, dreht den Oberkörper ein Stück mit (Teil des Blicks)
+			var share: float = float(IdleActs.ACTS[act].get("twist", 0.0)) if (state == State.STAND and IdleActs.ACTS.has(act)) else 0.0
+			twist_want = want_yaw * share
+			want_yaw -= twist_want
+		if phone_mode and state == State.STAND:
+			want_w = 0.0
+	look_w = move_toward(look_w, want_w, delta * 2.5)
+	look_yaw_cur = lerp_angle(look_yaw_cur, want_yaw, clampf(delta * 5.0, 0.0, 1.0))
+	look_pitch_cur = lerpf(look_pitch_cur, want_pitch, clampf(delta * 5.0, 0.0, 1.0))
+	look_pose.weight = look_w
+	look_pose.yaw = look_yaw_cur
+	look_pose.pitch = look_pitch_cur
+	# Idle-Variante (Gesten) wechselt ab und zu weich
+	idle_var_timer -= delta
+	if idle_var_timer <= 0.0:
+		idle_var_timer = rng.randf_range(4.0, 10.0)
+		idle_var_target = 1.0 if rng.randf() < 0.3 else 0.0
+	idle_var = move_toward(idle_var, idle_var_target, delta * 0.8)
+	anim_tree.set(PedAnim.P_IDLE_VAR, idle_var)
+	anim_tree.set(PedAnim.P_SIT_VAR, sit_talk)
+
+
+## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
+func _update_lod(delta: float) -> void:
+	if anim_tree == null or not anim_tree.active:
+		return
+	lod_timer -= delta
+	if lod_timer <= 0.0:
+		lod_timer = 0.5
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			var d := cam.global_position.distance_to(global_position)
+			cam_dist = d
+			lod_every = 1 if d < 20.0 else (2 if d < 38.0 else (4 if d < 65.0 else 8))
+	anim_acc += delta
+	lod_tick += 1
+	if lod_tick >= lod_every:
+		lod_tick = 0
+		anim_tree.advance(anim_acc)
+		anim_acc = 0.0
+
+
+## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
+## mit den Geschwindigkeiten aus der Animation weiter.
+func _begin_stagger(direction: Vector3) -> void:
+	_stop_all()
+	phone_mode = false
+	phone.amount = 0.0
+	state = State.STAGGER
+	state_time = 0.0
+	hit_dir = Vector3(direction.x, 0.0, direction.z).normalized()
+	if hit_dir.length() < 0.1:
+		hit_dir = Vector3.BACK.rotated(Vector3.UP, look_yaw)
+	lod_every = 1
+	var anim := &"Hit_Head" if rng.randf() < 0.3 else &"Hit_Chest"
+	play_action(anim)
+	prev_pose = Ragdoll.pose_of(ragdoll, skeleton)
+	prev_dt = 0.016
+	stagger_vel = hit_dir * 2.4
+	# Gesicht zum Schläger drehen lassen wäre falsch: der Körper kippt in Schlagrichtung
+	velocity = stagger_vel
+
+
+func _do_stagger(delta: float) -> void:
+	_apply_gravity(delta)
+	stagger_vel = stagger_vel.move_toward(Vector3.ZERO, delta * 5.0)
+	velocity.x = stagger_vel.x
+	velocity.z = stagger_vel.z
+	move_and_slide()
+	lod_tick = lod_every
+	if state_time > STAGGER_TIME:
+		start_ragdoll(hit_dir * 1.6 + Vector3(0, 0.3, 0), true)
+		return
+	prev_pose = Ragdoll.pose_of(ragdoll, skeleton)
+	prev_dt = delta
+
+
+func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
+	_stop_all()
+	phone_mode = false
+	phone.amount = 0.0
+	state = State.RAGDOLL
+	state_time = 0.0
+	ragdoll_rest_time = 0.0
+	collision_layer = 0
+	set_physics_process(true)
+	var dt := prev_dt if from_stagger else 0.0
+	var prev: Dictionary = prev_pose if from_stagger else {}
+	var base := Vector3(stagger_vel.x, 0.0, stagger_vel.z) if from_stagger else Vector3.ZERO
+	anim_tree.active = false
+	if not from_stagger:
+		base = impulse_velocity
+	Ragdoll.start(ragdoll, skeleton, prev, dt, base)
+	if from_stagger:
+		Ragdoll.push(ragdoll, impulse_velocity, 1.0)
+
+
+func _pb(bone: String) -> PhysicalBone3D:
+	return Ragdoll.body(ragdoll, bone)
+
+
+## Hüfte in Weltkoordinaten; während der Simulation zählt der Physik-Körper.
+func _hips_world() -> Vector3:
+	if state == State.RAGDOLL:
+		return Ragdoll.bone_world(ragdoll, skeleton, "DEF-hips").origin
+	return skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin
+
+
+func _do_ragdoll(delta: float) -> void:
+	Ragdoll.update(ragdoll, delta)
+	var blown := Ragdoll.max_speed(ragdoll) > BLOWN_SPEED     # Physik ist ausgerastet: sofort sauber hinlegen
+	if state_time > 0.6 and Ragdoll.at_rest(ragdoll):
+		ragdoll_rest_time += delta
+	else:
+		ragdoll_rest_time = 0.0
+	if not blown and ragdoll_rest_time < 0.25 and state_time < RAGDOLL_MAX_TIME:
+		return
+	var clean := not blown and LyingCheck.is_clean(ragdoll, skeleton, global_position.y)
+	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
+	if can_get_up_always or rng.randf() < 0.65:
+		_begin_getup()       # blendet aus jeder Lage (auch aus einem Knoten) in die saubere Liegepose und steht auf
+	else:
+		if clean:
+			_freeze_pose()    # Pose halten, Physik aus (kein Zittern mehr)
+		else:
+			_settle_clean()   # Knoten: weich in eine saubere Liegepose übergehen
+		state = State.KO
+		state_time = 0.0
+		knocked_out = true
+
+
+## Liegende Pose einfrieren: Körper aus, Knochenposen bleiben.
+func _freeze_pose() -> void:
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	blend.seq = []
+	blend.seq_time = -1.0
+	blend.amount = 1.0
+	settling = false
+
+
+func _ensure_keys() -> void:
+	if pose_keys.is_empty():
+		pose_keys = PoseLib.key_poses(skeleton, anim_player)
+
+
+## Ausrichtung am Boden: Figur so setzen, dass die gelegte Pose (Hüfte bei x=z=0) unter der liegenden Hüfte liegt,
+## Kopfrichtung wie die liegende Figur. Gibt true zurück, wenn die Figur auf dem Rücken liegt.
+func _align_to_lying() -> bool:
+	var hips := _hips_world()
+	var head_w: Vector3 = Ragdoll.bone_world(ragdoll, skeleton, "DEF-head").origin
+	var chest := _pb("DEF-spine.002")
+	var face_up := true
+	if chest:
+		var idx := skeleton.find_bone("DEF-spine.002")
+		var delta_basis: Basis = Ragdoll.bone_world(ragdoll, skeleton, "DEF-spine.002").basis * skeleton.get_bone_global_rest(idx).basis.inverse()
+		face_up = (delta_basis * Vector3.BACK).y >= 0.0   # Vorderseite zeigt nach oben
+	# Kopfrichtung waagerecht: Rücken = Kopf nach -Z des Modells, Bauch = Kopf nach +Z
+	var dir := head_w - hips
+	dir.y = 0.0
+	var yaw := look_yaw
+	if dir.length() > 0.05:
+		dir = dir.normalized()
+		var head_model_z := -1.0 if face_up else 1.0
+		# Modell-Yaw so, dass Rotation(yaw) * (0,0,head_model_z) == dir
+		yaw = atan2(dir.x, dir.z) - (0.0 if head_model_z > 0.0 else PI)
+	global_position = Vector3(hips.x, _ground_y(hips), hips.z)
+	rotation.y = 0.0
+	look_yaw = yaw
+	model.rotation.y = yaw
+	return face_up
+
+
+## Weiches Überblenden von der Ragdoll-Lage in die saubere Pose (gleiche Stelle, gleiche Richtung).
+func _settle_clean() -> void:
+	_ensure_keys()
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	var face_up := _align_to_lying()
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	blend.seq = [[0.0, pose_keys["back" if face_up else "belly"]]]
+	blend.seq_time = 0.0
+	blend.amount = 1.0
+	settle_time = 0.0
+	settling = true
+
+
+func _begin_getup() -> void:
+	_ensure_keys()
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	var face_up := _align_to_lying()
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	getup_face_up = face_up
+	blend.amount = 1.0
+	settling = false
+	blend.seq = PoseLib.get_up_sequence(pose_keys, getup_face_up)
+	blend.seq_time = 0.0
+	collision_layer = 8
+	anim_tree.active = true
+	PedAnim.playback(anim_tree).start(&"Stand")
+	_set_move_anim(0.0)
+	state = State.GETUP
+	state_time = 0.0
+	speed_now = 0.0
+
+
+func _ground_y(p: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p + Vector3(0, -3, 0), 1)
+	var ground_hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (ground_hit["position"] as Vector3).y if not ground_hit.is_empty() else p.y
+
+
+func _do_getup(delta: float) -> void:
+	_apply_gravity(delta)
+	velocity.x = 0
+	velocity.z = 0
+	move_and_slide()
+	var seq_len: float = blend.seq[blend.seq.size() - 1][0]
+	# erst weich aus der Ragdoll-Lage in die Abfolge, am Ende weich in die Animation
+	blend.seq_time = minf(state_time, seq_len)
+	if state_time < GETUP_BLEND_IN:
+		blend.amount = 1.0 - PoseLib.smooth01(state_time / GETUP_BLEND_IN)
+	elif state_time > seq_len:
+		blend.amount = 0.0
+	else:
+		blend.amount = 0.0
+	if state_time >= seq_len + GETUP_BLEND_OUT:
+		blend.amount = 0.0
+		blend.seq_time = -1.0
+		blend.seq = []
+		blend.snapshot.clear()
+		# Verärgert weglaufen
+		health = Balance.PED_HEALTH * 0.6
+		state = State.PAUSE
+		pause_time = rng.randf_range(0.5, 1.5)
+		if role == "customer" or temper == "flee":
+			_begin_flee()
+		elif role == "officer":
+			stand_still()
+
+
+func _fade_and_respawn() -> void:
+	if role != "civil":
+		retired.emit()
+		queue_free()
+		return
+	health = Balance.PED_HEALTH
+	# Wer liegen bleibt, ist nach einer Weile weg: an anderer Stelle steht eine neue Person
+	Ragdoll.stop(ragdoll)
+	blend.snapshot.clear()
+	blend.amount = 0.0
+	blend.seq_time = -1.0
+	blend.seq = []
+	var map := get_world_3d().navigation_map
+	var p := NavigationServer3D.map_get_random_point(map, 1, true)
+	global_position = p
+	collision_layer = 8
+	anim_tree.active = true
+	PedAnim.playback(anim_tree).start(&"Stand")
+	state = State.PAUSE
+	pause_time = 1.0
+	knocked_out = false
+
+
+# --- Zeitvertreib im Stehen, Sitzen, Lehnen, Rauchen, Telefonieren (Daten in idle_acts.gd) ---
+
+func _exit_tree() -> void:
+	_free_seat()
+
+
+## Alles beenden, was die Figur gerade „macht“ (Treffer, Flucht, Ragdoll): Haltung, Bank, Wand, Hand mit Handy.
+func _stop_all() -> void:
+	_clear_act()
+	_set_walk_call(false)
+	_leave_seat_now()
+
+
+## Die Möglichkeiten dieser Figur jetzt: eine passende Wand in der Nähe, eine freie Bank.
+func _caps() -> Dictionary:
+	var c := {"wall": false, "seat": false}
+	if float((IdleActs.ACTS["lean"]["w"] as Dictionary).get(role, 0.0)) > 0.0:
+		lean_wall = _find_wall()
+		c["wall"] = not lean_wall.is_empty()
+	if role == "civil" and not Seats.list.is_empty():
+		c["seat"] = not Seats.nearest_free(global_position, Balance.ACT_SIT_RADIUS).is_empty()
+	return c
+
+
+## Nächsten Zeitvertreib wählen (Kunden, Dealer, Polizisten im Stehen).
+func _next_act() -> void:
+	_start_act(IdleActs.pick(role, rng, _caps(), act))
+
+
+func _start_act(act_name: String) -> void:
+	match act_name:
+		"lean":
+			var feet: Vector3 = lean_wall["feet"]
+			var far := Vector2(global_position.x - feet.x, global_position.z - feet.z).length() > 0.5
+			if far:
+				go_to(feet, WALK_SPEED * 0.85)
+				act_pending = "lean"
+				return
+		"sit":
+			var s := Seats.nearest_free(global_position, Balance.ACT_SIT_RADIUS)
+			if s.is_empty():
+				begin_act("idle")
+				return
+			s["taken"] = true
+			var front: Vector3 = s["front"]
+			var stand_at: Vector3 = (s["pos"] as Vector3) + front * Balance.ACT_SEAT_APPROACH
+			go_to(stand_at, WALK_SPEED)
+			seat = s
+			act_pending = "sit"
+			return
+	begin_act(act_name)
+
+
+## Ein Passant, dessen Pause endet, tut manchmal etwas, statt weiterzugehen. Gibt true zurück, wenn ja.
+func _try_civil_act() -> bool:
+	if role != "civil" or state != State.PAUSE or rng.randf() >= Balance.ACT_CIVIL_CHANCE:
+		return false
+	var act_name := IdleActs.pick(role, rng, _caps(), "")
+	if act_name == "idle" or act_name == "look":
+		return false
+	_start_act(act_name)
+	return state != State.PAUSE or act != ""
+
+
+func begin_act(act_name: String) -> void:
+	_clear_act()
+	if not IdleActs.ACTS.has(act_name):
+		act_name = "idle"
+	if state != State.STAND:
+		state = State.STAND
+		state_time = 0.0
+	act = act_name
+	act_t = 0.0
+	act_time = IdleActs.duration(act_name, rng)
+	var spec: Dictionary = IdleActs.ACTS[act_name]
+	phone_mode = bool(spec.get("phone_mode", false))
+	var arms: Dictionary = spec.get("arms", {})
+	if act_name == "lean":
+		# Je Figur fest: Arme verschränkt oder eine Hand in der Tasche
+		arms = {"main": "cross_main", "off": "cross_off"} if int(layers.phase * 10.0) % 2 == 0 else {"off": "pocket"}
+		_begin_lean()
+	layers.set_arm("main", String(arms.get("main", "")))
+	layers.set_arm("off", String(arms.get("off", "")))
+	layers.want_sway = float(spec.get("sway", 0.0))
+	layers.want_tap = float(spec.get("tap", 0.0))
+	layers.nervous_rate = 1.0 if act_name == "nervous" else 0.0
+	var props: Array = spec.get("props", [])
+	if "cig" in props:
+		_ensure_cig()
+		smoke_t = 0.0
+		smoke_dragging = false
+		smoke_hold = rng.randf_range(Balance.SMOKE_HOLD_MIN, Balance.SMOKE_HOLD_MAX)
+	if "phone_call" in props:
+		_ensure_call()
+		layers.want_head_roll = ActLayers.HEAD_ROLL_MAX * 0.4 * (1.0 if main_right else -1.0)
+	glance_timer = minf(glance_timer, 0.4)
+
+
+## Zeitvertreib beenden: Hände frei, Haltung zurück. Die Wand wird in `_update_layers` weich verlassen.
+func _clear_act() -> void:
+	act = ""
+	act_pending = ""
+	phone_mode = false
+	smoke_dragging = false
+	if layers != null:
+		layers.set_arm("main", "")
+		layers.set_arm("off", "")
+		layers.want_sway = 0.0
+		layers.want_tap = 0.0
+		layers.want_lean_leg = 0.0
+		layers.want_twist = 0.0
+		layers.want_head_roll = 0.0
+		layers.nervous_rate = 0.0
+	twist_want = 0.0
+	if state == State.ORDER or state == State.STAND:
+		pass
+
+
+## Beim Gehen telefonieren: Hand am Ohr, der Kopf neigt sich dazu.
+func _set_walk_call(on: bool) -> void:
+	if layers == null:
+		return
+	if on:
+		_ensure_call()
+		layers.set_arm("main", "call")
+		layers.want_head_roll = ActLayers.HEAD_ROLL_MAX * 0.4 * (1.0 if main_right else -1.0)
+	elif act != "call":
+		layers.set_arm("main", "")
+		layers.want_head_roll = 0.0
+
+
+func _update_layers(delta: float) -> void:
+	if layers == null:
+		return
+	var live := state not in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER]
+	layers.enabled = live and cam_dist < Balance.ANIM_FAR_DISTANCE
+	if not live:
+		return
+	layers.want_twist = twist_want if state == State.STAND else 0.0
+	layers.step(delta)
+	# Anlehnen: weich hinein und wieder heraus
+	if act != "lean":
+		lean_amt = move_toward(lean_amt, 0.0, delta / Balance.LEAN_TIME)
+	model.rotation.x = -lean_angle * PoseLib.smooth01(lean_amt)
+	layers.want_lean_leg = 1.0 if (act == "lean" and lean_amt > 0.8) else 0.0
+	# Zigarette und Telefon nur in der Hand, solange die Hand oben ist
+	var main_w: float = layers.arm_w["main"]
+	var pose: String = layers.arm_pose["main"]
+	if cig_prop != null:
+		cig_prop.visible = pose.begins_with("smoke") and main_w > 0.15
+		if cig_ember != null:
+			var drag := 1.0 if smoke_dragging else 0.0
+			cig_ember.emission_energy_multiplier = lerpf(cig_ember.emission_energy_multiplier, 1.2 + drag * 3.5, clampf(delta * 4.0, 0.0, 1.0))
+	if call_prop != null:
+		call_prop.visible = pose == "call" and main_w > 0.15
+
+
+func _begin_lean() -> void:
+	if lean_wall.is_empty():
+		lean_wall = _find_wall()
+	if lean_wall.is_empty():
+		return
+	lean_from = global_position
+	lean_angle = asin(clampf((Balance.LEAN_FEET_GAP - Balance.LEAN_BACK_DEPTH) / (Balance.LEAN_SHOULDER_HEIGHT * model.scale.x), 0.0, 0.3))
+
+
+func _tick_lean(delta: float) -> void:
+	if lean_wall.is_empty():
+		return
+	lean_amt = move_toward(lean_amt, 1.0, delta / Balance.LEAN_TIME)
+	var feet: Vector3 = lean_wall["feet"]
+	var k := PoseLib.smooth01(lean_amt)
+	global_position = Vector3(lerpf(lean_from.x, feet.x, k), global_position.y, lerpf(lean_from.z, feet.z, k))
+
+
+func _tick_smoke(delta: float) -> void:
+	smoke_t += delta
+	if smoke_dragging:
+		if smoke_t >= Balance.SMOKE_DRAG_TIME:
+			smoke_dragging = false
+			smoke_t = 0.0
+			smoke_hold = rng.randf_range(Balance.SMOKE_HOLD_MIN, Balance.SMOKE_HOLD_MAX)
+			layers.set_arm("main", "smoke_hold")
+			_puff()
+	elif smoke_t >= smoke_hold:
+		smoke_dragging = true
+		smoke_t = 0.0
+		layers.set_arm("main", "smoke_drag")
+
+
+## Rauchwölkchen vor dem Gesicht, nur für Figuren in der Nähe der Kamera.
+func _puff() -> void:
+	if cam_dist > 30.0:
+		return
+	if puff == null:
+		puff = CPUParticles3D.new()
+		puff.emitting = false
+		puff.one_shot = true
+		puff.amount = 7
+		puff.lifetime = 1.9
+		puff.explosiveness = 0.85
+		puff.direction = Vector3(0, 0.6, 1)
+		puff.spread = 28.0
+		puff.initial_velocity_min = 0.12
+		puff.initial_velocity_max = 0.3
+		puff.gravity = Vector3(0, 0.05, 0)
+		puff.scale_amount_min = 0.6
+		puff.scale_amount_max = 1.1
+		puff.local_coords = false
+		var q := QuadMesh.new()
+		q.size = Vector2(0.1, 0.1)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.78, 0.8, 0.84, 0.5)
+		var soft := GradientTexture2D.new()
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(0.5, 0.5)
+		soft.fill_to = Vector2(0.5, 0.0)
+		var sg := Gradient.new()
+		sg.set_color(0, Color(1, 1, 1, 1))
+		sg.set_color(1, Color(1, 1, 1, 0))
+		soft.gradient = sg
+		m.albedo_texture = soft
+		q.material = m
+		puff.mesh = q
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0.55))
+		g.set_color(1, Color(1, 1, 1, 0.0))
+		puff.color_ramp = g
+		puff.position = Vector3(0, 1.58, 0.16)
+		model.add_child(puff)
+	puff.restart()
+	puff.emitting = true
+
+
+func _ensure_cig() -> void:
+	if cig_prop != null:
+		return
+	cig_prop = BoneAttachment3D.new()
+	cig_prop.bone_name = "DEF-hand.R" if main_right else "DEF-hand.L"
+	skeleton.add_child(cig_prop)
+	var body := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0062
+	cm.bottom_radius = 0.0062
+	cm.height = 0.11
+	cm.radial_segments = 6
+	body.mesh = cm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.9, 0.88, 0.82)
+	body.material_override = mat
+	# Handknochen: Y zu den Fingern, Z zum Daumen, die Handfläche liegt bei −X (rechts) bzw. +X (links)
+	var palm_x := -1.0 if main_right else 1.0
+	body.position = Vector3(palm_x * 0.032, 0.15, 0.0)
+	body.rotation = Vector3(PI * 0.5, 0, 0)
+	cig_prop.add_child(body)
+	var tip := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.0075
+	sm.height = 0.015
+	sm.radial_segments = 6
+	sm.rings = 3
+	tip.mesh = sm
+	cig_ember = StandardMaterial3D.new()
+	cig_ember.albedo_color = Color(0.5, 0.12, 0.04)
+	cig_ember.emission_enabled = true
+	cig_ember.emission = Color(1.0, 0.42, 0.1)
+	cig_ember.emission_energy_multiplier = 1.2
+	tip.material_override = cig_ember
+	tip.position = Vector3(palm_x * 0.032, 0.15, -0.055)
+	cig_prop.add_child(tip)
+	cig_prop.visible = false
+
+
+func _ensure_call() -> void:
+	if call_prop != null:
+		return
+	call_prop = BoneAttachment3D.new()
+	call_prop.bone_name = "DEF-hand.R" if main_right else "DEF-hand.L"
+	skeleton.add_child(call_prop)
+	var pm := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.012, 0.13, 0.065)
+	pm.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.06, 0.08)
+	pm.material_override = mat
+	pm.position = Vector3((-1.0 if main_right else 1.0) * 0.03, 0.07, 0.0)
+	call_prop.add_child(pm)
+	call_prop.visible = false
+
+
+# --- Sitzen ---
+
+func _begin_sit() -> void:
+	var sc := model.scale.x
+	var front: Vector3 = seat["front"]
+	var spos: Vector3 = seat["pos"]
+	state = State.SIT
+	state_time = 0.0
+	sit_stage = 0
+	sit_t = 0.0
+	sit_from = global_position
+	sit_out = spos + front * Balance.ACT_SEAT_APPROACH
+	sit_out.y = global_position.y
+	sit_to = spos + front * Balance.SIT_HIPS_BACK * sc
+	sit_to.y = spos.y - (Balance.SIT_HIPS_UP - Balance.SIT_JOINT_ABOVE_SEAT) * sc
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	act = "sit"
+	act_time = IdleActs.duration("sit", rng)
+	sit_talk = 0.0
+	sit_talk_target = 0.0
+	sit_talk_timer = rng.randf_range(3.0, 8.0)
+	phone_mode = false
+	PedAnim.playback(anim_tree).travel(&"Sit")
+
+
+func _do_sit(delta: float) -> void:
+	velocity = Vector3.ZERO
+	speed_now = 0.0
+	sit_t += delta
+	var face: float = seat["face"] if not seat.is_empty() else look_yaw
+	match sit_stage:
+		0:
+			global_position = sit_from.lerp(sit_to, PoseLib.smooth01(sit_t / Balance.ACT_SIT_SLIDE))
+			_turn_to(face, delta, 5.0)
+			if sit_t >= Balance.ACT_SIT_ENTER_WAIT:
+				sit_stage = 1
+				sit_t = 0.0
+		1:
+			global_position = sit_to
+			_turn_to(face, delta, 5.0)
+			act_time -= delta
+			sit_talk_timer -= delta
+			if sit_talk_timer <= 0.0:
+				sit_talk_timer = rng.randf_range(3.0, 8.0)
+				sit_talk_target = 1.0 if (sit_talk_target < 0.5 and rng.randf() < 0.4) else 0.0
+			sit_talk = move_toward(sit_talk, sit_talk_target, delta * 0.8)
+			if act_time <= 0.0:
+				sit_stage = 2
+				sit_t = 0.0
+				PedAnim.playback(anim_tree).travel(&"Stand")
+		2:
+			global_position = sit_to.lerp(sit_out, PoseLib.smooth01(sit_t / Balance.ACT_SIT_EXIT_TIME))
+			if sit_t >= Balance.ACT_SIT_EXIT_TIME:
+				_leave_seat_now()
+				state = State.PAUSE
+				pause_time = rng.randf_range(0.4, 1.5)
+				state_time = 0.0
+
+
+## Bank sofort verlassen (Treffer, Befehl): Kollision wieder an, Platz frei.
+func _leave_seat_now() -> void:
+	if state == State.SIT:
+		collision_mask = 1
+		state = State.PAUSE
+		if anim_tree != null and anim_tree.active:
+			PedAnim.playback(anim_tree).start(&"Stand")
+		sit_talk = 0.0
+		act = ""
+	_free_seat()
+
+
+func _free_seat() -> void:
+	if not seat.is_empty():
+		seat["taken"] = false
+		seat = {}
+
+
+## Wand in der Nähe: eine ebene, durchgehende Fläche (Strahlen auf mehreren Höhen und seitlich treffen dieselbe Ebene).
+## Gibt {point, normal, feet} zurück, `feet` = Standort der Füße vor der Wand, oder ein leeres Dictionary.
+func _find_wall() -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var o := global_position + Vector3(0, 1.2, 0)
+	var best := {}
+	var best_d := Balance.LEAN_WALL_RANGE
+	for i in 8:
+		var a := float(i) * PI / 4.0
+		var dir := Vector3(sin(a), 0, cos(a))
+		var ray_hit := _ray(space, o, o + dir * best_d)
+		if ray_hit.is_empty():
+			continue
+		var n: Vector3 = ray_hit["normal"]
+		if absf(n.y) > 0.2 or n.dot(dir) > -0.7:
+			continue
+		var hp: Vector3 = ray_hit["position"]
+		var d := o.distance_to(hp)
+		var side := Vector3(-n.z, 0, n.x)
+		var ok := true
+		for off in [Vector3(0, -0.5, 0), Vector3(0, 0.4, 0), side * 0.4, side * -0.4]:
+			var h2 := _ray(space, o + off, o + off - n * (d + 0.5))
+			if h2.is_empty() or absf(n.dot((h2["position"] as Vector3) - hp)) > 0.1:
+				ok = false
+				break
+		if not ok:
+			continue
+		best_d = d
+		var feet := hp + n * Balance.LEAN_FEET_GAP
+		feet.y = global_position.y
+		best = {"point": hp, "normal": n, "feet": feet}
+	return best
+
+
+func _ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))

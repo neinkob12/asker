@@ -1,0 +1,68 @@
+class_name LyingCheck
+extends RefCounted
+## Misst, wie eine liegende Figur aussieht (Prüfskript und Laufzeit): flach, gestreckt, nichts im Boden, nichts vertauscht.
+
+const MAX_HEIGHT := 0.35        # Hüfte und Kopf liegen höchstens so hoch über dem Boden
+const MIN_STRETCH := 1.2        # Kopf bis Füße mindestens so weit auseinander
+const MIN_BELOW := -0.04        # tiefer als das im Boden gilt als versunken
+const CROSS := 0.30             # so weit dürfen sich Füße / Hände über die Mitte hinaus kreuzen
+
+
+static var _sim: PhysicalBoneSimulator3D
+
+
+static func _w(skeleton: Skeleton3D, bone: String) -> Vector3:
+	return Ragdoll.bone_world(_sim, skeleton, bone).origin
+
+
+## Werte der aktuellen Lage; `ground` ist die Bodenhöhe.
+static func measure(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, ground: float) -> Dictionary:
+	_sim = sim
+	var hips := _w(skeleton, "DEF-hips")
+	var head := _w(skeleton, "DEF-head")
+	var fl := _w(skeleton, "DEF-foot.L")
+	var fr := _w(skeleton, "DEF-foot.R")
+	var hl := _w(skeleton, "DEF-hand.L")
+	var hr := _w(skeleton, "DEF-hand.R")
+	var al := _w(skeleton, "DEF-upper_arm.L")
+	var ar := _w(skeleton, "DEF-upper_arm.R")
+	var lat := (al - ar)
+	lat.y = 0.0
+	var side := lat.normalized() if lat.length() > 0.05 else Vector3.RIGHT
+	var lowest := 9.0
+	var highest_limb := -9.0
+	for b in ["DEF-hips", "DEF-head", "DEF-foot.L", "DEF-foot.R", "DEF-hand.L", "DEF-hand.R", "DEF-shin.L", "DEF-shin.R", "DEF-forearm.L", "DEF-forearm.R", "DEF-spine.002"]:
+		lowest = minf(lowest, _w(skeleton, b).y - ground)
+	for b in ["DEF-hips", "DEF-head"]:
+		highest_limb = maxf(highest_limb, _w(skeleton, b).y - ground)
+	var feet_mid := (fl + fr) * 0.5
+	return {
+		"hips_h": hips.y - ground,
+		"head_h": head.y - ground,
+		"stretch": head.distance_to(feet_mid),
+		"hand_foot": minf(hl.distance_to(fl), minf(hl.distance_to(fr), minf(hr.distance_to(fl), hr.distance_to(fr)))),
+		"lowest": lowest,
+		"cross_feet": (fr - fl).dot(side),      # Standard: links bei +side, also fr-fl negativ ... positiv = gekreuzt
+		"cross_hands": (hr - hl).dot(side),
+	}
+
+
+static func problems(m: Dictionary) -> Array:
+	var out: Array = []
+	if m["hips_h"] > MAX_HEIGHT:
+		out.append("Hüfte zu hoch %.2f" % m["hips_h"])
+	if m["head_h"] > MAX_HEIGHT:
+		out.append("Kopf zu hoch %.2f" % m["head_h"])
+	if m["stretch"] < MIN_STRETCH:
+		out.append("nicht gestreckt %.2f" % m["stretch"])
+	if m["lowest"] < MIN_BELOW:
+		out.append("im Boden %.2f" % m["lowest"])
+	if m["cross_feet"] > CROSS:
+		out.append("Füße gekreuzt %.2f" % m["cross_feet"])
+	if m["cross_hands"] > CROSS:
+		out.append("Hände gekreuzt %.2f" % m["cross_hands"])
+	return out
+
+
+static func is_clean(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, ground: float) -> bool:
+	return problems(measure(sim, skeleton, ground)).is_empty()

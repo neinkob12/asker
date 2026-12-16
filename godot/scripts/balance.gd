@@ -1,0 +1,168 @@
+class_name Balance
+extends RefCounted
+## Alle Stellschrauben des Spiels an einer Stelle. Preise in Euro, Mengen in Gramm, Zeiten in Sekunden (echte Zeit),
+## Spielzeit in Stunden. Wer am Gefühl drehen will, ändert nur diese Datei.
+
+# --- Start ---
+const START_DIRTY := 1250.0
+const START_CLEAN := 320.0
+const START_GRAMS := 20
+const START_JOINTS := 2
+const START_HOUR := 18.7
+const START_WEEKDAY := 4            # 0 Montag .. 6 Sonntag; 4 = Freitag
+const WORLD_SEED := 20261215
+const PRODUCT := "Gras"
+
+# --- Zeit ---
+const HOURS_PER_SECOND := 0.0125     # 1 Spielstunde = 80 s; ein Tag = 32 Minuten
+const AUTOSAVE_SECONDS := 150.0
+
+# --- Preise ---
+const STREET_PRICE := 11.0           # fairer Preis je Gramm am Abend
+const PRICE_BY_HOUR := [             # Faktor auf den Straßenpreis: [von Stunde, Faktor]
+	[0.0, 1.25], [5.0, 1.1], [9.0, 0.95], [17.0, 1.0], [22.0, 1.2],
+]
+const PRICE_MIN := 5.0
+const PRICE_MAX := 24.0
+const PRICE_CHEAP := 0.8             # Knopf „billig“
+const PRICE_EXPENSIVE := 1.35        # Knopf „teuer“
+const DEALER_PRICE := 7.0            # Hein verlangt je Gramm
+const DEALER_PACK := 28              # Paketgröße in Gramm
+const DEALER_PACK_MAX := 4           # so viele Pakete auf einmal
+
+# --- Kunden ---
+const CUSTOMER_IDENTITIES := 16      # so viele feste Kundenfiguren gibt es
+const CUSTOMER_MAX_BY_PHASE := {"day": 2, "evening": 3, "night": 4}
+const CUSTOMER_SPAWN_BY_PHASE := {"day": 55.0, "evening": 28.0, "night": 18.0}   # Sekunden bis zum nächsten Kunden
+const CUSTOMER_WAIT_MIN := 110.0     # so lange wartet einer am Spot
+const CUSTOMER_WAIT_MAX := 190.0
+const CUSTOMER_AMOUNT_MIN := 1
+const CUSTOMER_AMOUNT_MAX := 5
+const WANT_FACTOR_MIN := 0.9         # Preisvorstellung relativ zum fairen Preis
+const WANT_FACTOR_MAX := 1.25
+const HAGGLE_TOLERANCE := 0.16       # bis so viel über der Vorstellung wird gehandelt
+const HAGGLE_COUNTER := 1.06         # Gegenangebot relativ zur Vorstellung
+const PATIENCE_MIN := 1
+const PATIENCE_MAX := 3
+const TRUST_MAX := 10
+const TRUST_PRICE_BONUS := 0.025     # je Vertrauenspunkt zahlt ein Stammkunde so viel mehr
+const TRUST_SPAWN_WEIGHT := 0.5      # je Vertrauenspunkt so viel mehr Gewicht bei der Auswahl
+const TRUST_FAIR_RATIO := 1.05       # bis zu diesem Verhältnis zum fairen Preis gilt es als fair
+const TRUST_GREEDY_RATIO := 1.2      # darüber zählt es als gierig
+const SPOT_RADIUS := 3.2             # so nah muss man am Kunden sein, um ihn anzusprechen
+const TALK_DISTANCE := 3.0
+
+# --- Polizei ---
+const COP_COUNT := 2
+const COP_PATROL_SPEED := 1.4
+const COP_CHASE_SPEED := 6.6         # knapp unter dem Rennen des Spielers (7,4)
+const COP_VIEW_DISTANCE := 24.0
+const COP_VIEW_ANGLE := 58.0         # Grad nach links und rechts
+const COP_EYE_HEIGHT := 1.6
+const SALE_SEEN_ATTENTION := 45.0
+const SALE_SEEN_CLOSE_BONUS := 30.0  # Aufschlag, wenn der Verkauf näher als CLOSE_DISTANCE passiert
+const CLOSE_DISTANCE := 9.0
+const FIGHT_SEEN_ATTENTION := 35.0
+const ATTENTION_ALERT := 70.0        # ab hier rufen sie und laufen dir nach
+const ATTENTION_CHASE_END := 30.0    # darunter geben sie auf
+const ATTENTION_DECAY := 1.5         # je Sekunde, wenn niemand schaut
+const ATTENTION_DECAY_CHASE := 6.0   # je Sekunde auf der Flucht, solange sie dich nicht sehen
+const ATTENTION_SEEN_CHASE := 85.0   # sehen sie dich auf der Flucht, fällt der Wert nie unter diesen
+const ARREST_DISTANCE := 1.25
+const ARREST_MONEY_SHARE := 0.25     # so viel Schwarzgeld wird eingezogen
+const ARREST_MONEY_MIN := 100.0
+const ARREST_FADE := 2.4
+
+# --- Kampf ---
+const HEALTH_MAX := 100.0
+const HEALTH_REGEN_DELAY := 8.0      # Sekunden ohne Treffer, dann Erholung
+const HEALTH_REGEN_PER_SECOND := 2.0
+const PUNCH_DAMAGE := 22.0
+const PUNCH_COOLDOWN := 0.5
+const PUNCH_REACH := 1.9
+const PED_HEALTH := 55.0
+const PED_PUNCH_DAMAGE := 9.0
+const PED_PUNCH_REACH := 1.5
+const PED_PUNCH_COOLDOWN := 1.5
+const BLOCK_REDUCTION := 0.75        # Deckung fängt so viel Schaden ab (Blick auf den Angreifer)
+const TEMPER_FIGHT := 0.25           # Anteil der Passanten, die zurückschlagen
+const TEMPER_FLEE := 0.40            # Anteil, der flieht; der Rest gafft
+const FLEE_TIME := 10.0
+const GAWK_TIME := 9.0
+
+# --- Sterben ---
+const JOINT_HEALTH := 0.35
+const DIZZY_TIME := 6.0
+const DIZZY_SPEED := 0.72
+const DOWN_TIMEOUT := 20.0
+const GIVE_UP_HOURS := 6.0
+const GIVE_UP_MONEY_SHARE := 0.30
+const GIVE_UP_MONEY_MIN := 100.0
+
+# --- Physik: Gegenstände (RigidBody3D, schlafen bis zur Berührung) ---
+const PROP_ACTIVATE_RADIUS := 45.0   # nur so nah am Spieler gibt es Körper; weiter weg bleibt es ein MultiMesh
+const PROP_DEACTIVATE_RADIUS := 62.0
+const PROP_MAX_ACTIVE := 90          # Obergrenze gleichzeitiger Körper (Draw Calls: je einer)
+const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
+	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
+	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
+	"chair": {"mass": 4.5, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.9, 0.98, 0.9)},
+	"table": {"mass": 9.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"veh_bike": {"mass": 14.0, "friction": 0.5, "bounce": 0.08, "shrink": Vector3(0.7, 0.98, 0.95)},
+	"planter": {"mass": 55.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"planter2": {"mass": 45.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"cone": {"mass": 3.0, "friction": 0.6, "bounce": 0.2, "shrink": Vector3(0.85, 0.98, 0.85)},
+	"aframe": {"mass": 7.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
+	"crate": {"mass": 14.0, "friction": 0.6, "bounce": 0.08, "shrink": Vector3(1.0, 1.0, 1.0)},
+	"bottle": {"mass": 0.4, "friction": 0.35, "bounce": 0.25, "shrink": Vector3(1.0, 1.0, 1.0)},
+}
+const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spielers übernimmt ein angerempelter Körper je Schritt
+const PUSH_HEAVY_MASS := 60.0        # ab dieser Masse wird das Schieben deutlich zäher
+const PUSH_MAX_DV := 0.9             # größter Geschwindigkeitszuwachs eines Körpers durch einen Schritt des Spielers (m/s)
+const PUSH_TORQUE := 0.35            # Hebelarm des Anrempelns (1 = am Berührpunkt, 0 = im Schwerpunkt): Gehen schiebt, Rennen kippt
+const PUNCH_PROP_SPEED := 5.5        # Geschwindigkeit, die ein Schlag einem leichten Gegenstand gibt
+const PROP_SOUND_MIN_IMPACT := 1.6   # Geschwindigkeitsänderung (m/s), ab der ein Gegenstand klingt
+const PROP_SOUND_RADIUS := 25.0
+
+# --- Physik: Auto-Schaden ---
+const CAR_DAMAGE_MIN_SPEED := 2.5     # m/s Aufprallgeschwindigkeit, darunter passiert nichts
+const CAR_DAMAGE_PER_MS := 4.2        # Schaden (0 bis 100) je m/s über der Schwelle: 50 km/h gegen die Wand ≈ 50, 100 km/h ≈ 100
+const CAR_DAMAGE_COOLDOWN := 0.3      # Sekunden zwischen zwei Schadensfällen
+const CAR_PROP_MASS_RATIO := 0.2      # ein Körper zählt voll als Hindernis, wenn er mindestens so viel vom Autogewicht hat
+const CAR_POWER_MIN := 0.45           # Motorleistung bei 100 Schaden (Anteil)
+const CAR_PULL_STEER := 0.06          # Lenkeinschlag (rad), mit dem das Auto bei Schaden und vollem Tempo zur Seite zieht
+const CAR_HOOD_FROM := 25.0           # Schaden vorn ab dem sich die Haube aufbiegt (voll bei 100)
+const CAR_LIGHT_FLICKER_FROM := 40.0  # Schaden vorn: ein Scheinwerfer flackert
+const CAR_LIGHT_LEFT_OUT := 70.0      # linker Scheinwerfer fällt aus
+const CAR_LIGHT_RIGHT_OUT := 90.0     # rechter Scheinwerfer fällt aus
+const CAR_SMOKE_FROM := 60.0          # ab diesem Gesamtschaden qualmt die Haube
+const CAR_SMOKE_HEAVY := 85.0         # dichter, dunkler Rauch
+const CAR_DENT_MAX := 0.5             # größte Verschiebung eines Karosseriepunktes durch Beulen (m)
+const CAR_BODY_PITCH := 0.004         # Nicken des Aufbaus je m/s² Längsbeschleunigung (rad): 1 g Bremsen ≈ 2 Grad, zusätzlich zur Federung
+const CAR_BODY_ROLL := 0.0035         # Wanken je m/s² Querbeschleunigung (rad)
+const CAR_BODY_HEAVE := 0.004         # Einfedern (m) je m/s² senkrechter Beschleunigung (Bordstein, Landung)
+const CAR_BODY_MAX_TILT := 0.06       # größter Neigungswinkel des Aufbaus (rad)
+const CAR_SHAKE_PER_DAMAGE := 0.012   # Kamerawackeln je Schadenspunkt
+
+# --- Animationen: was Leute im Stehen tun (Verhalten selbst in idle_acts.gd) ---
+const ACT_CIVIL_CHANCE := 0.30        # Chance, dass ein Passant nach einer Pause etwas tut (Bank, Wand, Zigarette, Telefon), statt weiterzugehen
+const ACT_SIT_RADIUS := 24.0          # so weit läuft jemand zu einer freien Bank
+const ACT_SEAT_APPROACH := 0.64       # Abstand der Standfläche vor der Sitzmitte (m); Beine der Bank liegen bis 0,27 m davor
+const ACT_SIT_SLIDE := 0.9            # Sekunden, in denen die Figur an den Sitzplatz rückt (läuft mit Sitting_Enter)
+const ACT_SIT_ENTER_WAIT := 1.5       # bis die Sitz-Animation ganz greift (Sitting_Enter 1,29 s plus Überblendung)
+const ACT_SIT_EXIT_TIME := 1.25       # Sitting_Exit (1,0 s) plus Überblendung, danach darf die Figur wieder gehen
+const SIT_HIPS_BACK := 0.33           # Sitting_Idle: Hüfte liegt so weit hinter dem Ursprung der Figur (gemessen)
+const SIT_HIPS_UP := 0.54             # und so hoch über dem Boden
+const SIT_JOINT_ABOVE_SEAT := 0.09    # Hüftgelenk über der Sitzfläche
+const LEAN_WALL_RANGE := 3.2          # so nah muss eine durchgehende Wand sein
+const LEAN_FEET_GAP := 0.32           # Abstand der Füße zur Wand (Kapsel 0,28 plus Luft)
+const LEAN_BACK_DEPTH := 0.12         # Tiefe des Rückens hinter der Körperachse
+const LEAN_SHOULDER_HEIGHT := 1.4     # Kippen um die Füße, bis der Rücken an der Wand liegt
+const LEAN_TIME := 1.0                # Sekunden bis zum Anlehnen
+const SMOKE_DRAG_TIME := 1.7          # Hand am Mund
+const SMOKE_HOLD_MIN := 3.0           # Pause dazwischen
+const SMOKE_HOLD_MAX := 6.5
+const ANIM_FAR_DISTANCE := 65.0       # weiter weg lassen Figuren die Zusatzhaltungen (Hände, Unruhe) aus
+
+# --- Ton ---
+const MASTER_VOLUME_DB := -6.0

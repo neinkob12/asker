@@ -1,0 +1,307 @@
+class_name TwoWheeler
+extends CharacterBody3D
+## Fahrrad und E-Roller: eigenes Fahrmodell ohne VehicleBody3D (Fahrradmodell: Lenkwinkel, Gierrate aus Tempo und Radstand, Neigung in
+## Kurven). Das Rad beschleunigt durch Treten (W), rollt aus und bremst mit S; der Roller hat einen Motor und rollt weniger aus.
+## Das Modell (assets/vehicles/two_wheelers.glb, gebaut von tools/export_two_wheelers.py) hat Rahmen, Räder, Gabel (lenkt) und Kurbel;
+## die Teile drehen und lenken sichtbar. Der Fahrer ist eine Person aus PersonModel mit der Haltung aus `RidePose`.
+## Gefahren wird über `Riding` (Eingabe, Kamera, Auf- und Absteigen); hier steht nur das Fahrzeug.
+
+signal crashed(impact: float, collider: Object)
+
+const SPECS := {
+	"bike": {
+		"title": "Fahrrad", "node": "", "max_speed": 25.0 / 3.6, "accel": 2.3, "boost_accel": 3.4, "coast": 0.55, "drag": 0.04,
+		"brake": 6.0, "wheelbase": 1.06, "wheel_r": 0.34, "max_steer": 0.5, "cadence": 2.2,
+		"seat": Vector3(0, 0.99, 0.2), "lean_deg": 20.0, "hip_lift": 0.0,
+		"grip": Vector3(0.26, 0.98, -0.5), "pedal": 0.17, "pedal_y": 0.011, "axis": Vector3(0, 0.22, 0.05),
+	},
+	"scooter": {
+		"title": "E-Roller", "node": "2", "max_speed": 20.0 / 3.6, "accel": 3.0, "boost_accel": 3.0, "coast": 1.1, "drag": 0.06,
+		"brake": 6.5, "wheelbase": 0.91, "wheel_r": 0.11, "max_steer": 0.45, "cadence": 0.0,
+		"seat": Vector3(0, 1.0, 0.2), "lean_deg": 6.0, "hip_lift": 0.0,
+		"grip": Vector3(0.24, 1.05, -0.4), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.9, 0.04),
+	},
+}
+const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Passant stürzt der Fahrer
+const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
+const GRAVITY := 22.0
+const SCENE_PATH := "res://assets/vehicles/two_wheelers.glb"
+
+static var _scene: PackedScene
+
+var kind := "bike"
+var spec: Dictionary
+var model: Node3D                       # alles Sichtbare; neigt sich in Kurven
+var wheel_f: Node3D
+var wheel_r: Node3D
+var fork: Node3D
+var crank: Node3D
+var seat: Marker3D
+var grip_l: Marker3D
+var grip_r: Marker3D
+var foot_l: Marker3D
+var foot_r: Marker3D
+var rider: Node3D                       # Person (nur sichtbar, solange jemand fährt)
+var ride_pose: RidePose
+var mounted := false
+var speed := 0.0
+var steer := 0.0
+var lean := 0.0
+var fallen := 0.0                       # 0 steht, 1 liegt auf der Seite (nach einem Sturz)
+var input_throttle := 0.0
+var input_steer := 0.0                  # positiv = links
+var input_boost := false
+var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
+var yaw_rate := 0.0
+var _crank_angle := 0.0
+var _axis := Vector3(0, 1, 0.1).normalized()
+
+
+static func _load_scene() -> PackedScene:
+	if _scene == null:
+		_scene = load(SCENE_PATH) as PackedScene
+	return _scene
+
+
+func setup(kind_name: String) -> void:
+	kind = kind_name
+	spec = SPECS[kind_name]
+	name = "%s" % spec["title"]
+	add_to_group("twowheelers")
+	collision_layer = 4
+	collision_mask = 1 | 4 | 8
+	floor_snap_length = 0.3
+	floor_max_angle = deg_to_rad(50.0)
+	# Kollision: liegende Kapsel (rundet Bordsteine ab) und der Fahrer als stehende Kapsel darüber
+	var low := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.6
+	low.shape = cap
+	low.rotation = Vector3(deg_to_rad(90), 0, 0)
+	low.position = Vector3(0, 0.3, 0.05)
+	add_child(low)
+	var upper := CollisionShape3D.new()
+	var uc := CapsuleShape3D.new()
+	uc.radius = 0.26
+	uc.height = 0.9
+	upper.shape = uc
+	upper.position = Vector3(0, 1.25, 0.12)
+	add_child(upper)
+	# Modell
+	model = Node3D.new()
+	model.name = "Modell"
+	add_child(model)
+	var scene := _load_scene().instantiate() as Node3D
+	var src := scene.get_node(("bike" if kind == "bike" else "escooter")) as Node3D
+	var suffix: String = spec["node"]
+	for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank"]:
+		var n := src.get_node_or_null(part + suffix) as MeshInstance3D
+		if n == null:
+			continue
+		src.remove_child(n)
+		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
+		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
+		model.add_child(n)
+		match part:
+			"WheelF": wheel_f = n
+			"WheelR": wheel_r = n
+			"Fork": fork = n
+			"Crank": crank = n
+	scene.free()
+	# Das Vorderrad hängt an der Gabel (lenkt mit), seine Lage bleibt dieselbe
+	if fork != null and wheel_f != null:
+		var wf_xf := wheel_f.transform
+		model.remove_child(wheel_f)
+		fork.add_child(wheel_f)
+		wheel_f.transform = fork.transform.affine_inverse() * wf_xf
+	_axis = (spec["axis"] as Vector3).normalized()
+	_make_markers()
+
+
+func _fix_mesh(mesh: ArrayMesh) -> ArrayMesh:
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null:
+			continue
+		if m.resource_name == "light_front" or m.resource_name == "light_rear" or m.resource_name == "light":
+			continue
+		if m.resource_name == "glass":
+			m.metallic_specular = 0.9
+		elif not m.emission_enabled and m.metallic < 0.5:
+			mesh.surface_set_material(s, Mats.flat_from(m))
+	return mesh
+
+
+func _make_markers() -> void:
+	seat = _marker("Sitz", spec["seat"], model)
+	var g: Vector3 = spec["grip"]
+	var host: Node3D = fork if fork != null else model
+	# Griffe in Fahrzeugkoordinaten angeben und in den Raum der Gabel umrechnen (die Gabel steht bei der Anlage noch gerade)
+	var fork_xf := fork.transform if fork != null else Transform3D.IDENTITY
+	grip_l = _marker("GriffL", fork_xf.affine_inverse() * Vector3(-g.x, g.y, g.z), host)
+	grip_r = _marker("GriffR", fork_xf.affine_inverse() * Vector3(g.x, g.y, g.z), host)
+	if kind == "bike" and crank != null:
+		var p: float = spec["pedal"]
+		var y: float = spec["pedal_y"]
+		# Das Pedal des linken Fußes (Fahrer-Links = Fahrzeug-Links = −X) liegt an einem Ende der Kurbel, das andere gegenüber
+		foot_l = _marker("FussL", Vector3(-0.14, y, p), crank)
+		foot_r = _marker("FussR", Vector3(0.14, y, -p), crank)
+	else:
+		foot_l = _marker("FussL", Vector3(-0.045, 0.125, 0.06), model)
+		foot_r = _marker("FussR", Vector3(0.045, 0.125, 0.38), model)
+
+
+func _marker(marker_name: String, pos: Vector3, parent: Node3D) -> Marker3D:
+	var m := Marker3D.new()
+	m.name = marker_name
+	m.position = pos
+	parent.add_child(m)
+	return m
+
+
+## Fahrer sichtbar machen oder entfernen. `look` aus PersonLook.roll.
+func set_rider(look: Dictionary) -> void:
+	if rider != null:
+		return
+	rider = PersonModel.instance(look)
+	rider.rotation.y = PI                       # die Figur schaut nach +Z, das Fahrzeug nach −Z
+	rider.visible = false
+	model.add_child(rider)
+	var sk := rider.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := rider.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap != null and ap.has_animation("Idle"):
+		ap.play("Idle")
+	ride_pose = RidePose.new()
+	ride_pose.name = "RidePose"
+	ride_pose.seat = seat
+	ride_pose.grip_l = grip_l
+	ride_pose.grip_r = grip_r
+	ride_pose.foot_l = foot_l
+	ride_pose.foot_r = foot_r
+	ride_pose.lean_deg = spec["lean_deg"]
+	ride_pose.hip_lift = spec["hip_lift"]
+	sk.add_child(ride_pose)
+
+
+func set_mounted(on: bool) -> void:
+	mounted = on
+	if rider != null:
+		rider.visible = on
+	if on:
+		fallen = 0.0
+		model.rotation.z = 0.0
+		model.position.y = 0.0
+
+
+## Ein Schritt Fahren (aufgerufen von `Riding` in jedem Physikbild, solange jemand fährt).
+func step(delta: float) -> void:
+	var max_v: float = spec["max_speed"]
+	var thr := input_throttle
+	if thr > 0.0:
+		var a: float = spec["boost_accel"] if input_boost else spec["accel"]
+		var cap_v := max_v * (1.12 if input_boost and kind == "bike" else 1.0)
+		speed += a * thr * maxf(1.0 - pow(speed / cap_v, 3.0), 0.0) * delta
+		if speed > cap_v:
+			speed = move_toward(speed, cap_v, 4.0 * delta)
+	if thr <= 0.0 or speed > max_v * 1.12:
+		speed = move_toward(speed, 0.0, (float(spec["coast"]) + float(spec["drag"]) * speed * speed) * delta)
+	if thr < 0.0:
+		speed = move_toward(speed, 0.0, float(spec["brake"]) * -thr * delta)
+	speed = maxf(speed, 0.0)
+	# Lenken: bei Tempo schlägt der Lenker weniger ein
+	var target := input_steer * float(spec["max_steer"]) / (1.0 + speed * speed * 0.035)
+	steer = move_toward(steer, target, delta * (3.2 if absf(target) > absf(steer) else 4.5))
+	yaw_rate = speed * tan(steer) / float(spec["wheelbase"])
+	rotate_y(yaw_rate * delta)
+	# Neigung: Fliehkraft gegen Schwerkraft
+	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * 0.6, -0.4, 0.4)
+	lean = lerpf(lean, lean_target, clampf(delta * 6.0, 0.0, 1.0))
+	model.rotation.z = lean
+	# Bewegung
+	var fwd := -global_transform.basis.z
+	velocity.x = fwd.x * speed
+	velocity.z = fwd.z * speed
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	else:
+		velocity.y = maxf(velocity.y, -1.0)
+	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
+	var before := Vector3(velocity.x, 0, velocity.z)
+	var from := global_position
+	move_and_slide()
+	distance += Vector2(global_position.x - from.x, global_position.z - from.z).length()
+	# Hindernisse bremsen: das echte Tempo nach vorn begrenzt das Fahrtempo
+	var real_fwd := (-global_transform.basis.z).dot(Vector3(get_real_velocity().x, 0, get_real_velocity().z))
+	if real_fwd < speed:
+		speed = maxf(real_fwd, 0.0)
+	# Aufprall?
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var n := c.get_normal()
+		if n.y > 0.6:
+			continue
+		var impact := -before.dot(Vector3(n.x, 0, n.z).normalized())
+		if impact > CRASH_SPEED:
+			crashed.emit(impact, c.get_collider())
+			return
+	_animate(delta)
+
+
+func _try_step(motion: Vector3) -> void:
+	if not is_on_floor() or motion.length() < 0.0005:
+		return
+	var t := global_transform
+	if not test_move(t, motion):
+		return
+	if test_move(t, Vector3(0, STEP_HEIGHT, 0)):
+		return
+	var up := t.translated(Vector3(0, STEP_HEIGHT, 0))
+	if test_move(up, motion.normalized() * maxf(motion.length(), 0.06)):
+		return
+	global_position.y += STEP_HEIGHT
+
+
+## Räder, Pedale und Lenker (nur Bild).
+func _animate(delta: float) -> void:
+	var r: float = spec["wheel_r"]
+	if wheel_r != null:
+		wheel_r.rotation.x -= speed / r * delta
+	if wheel_f != null:
+		wheel_f.rotation.x -= speed / r * delta
+	if fork != null:
+		fork.basis = Basis(_axis, steer * 0.9)
+	if crank != null and float(spec["cadence"]) > 0.0:
+		var cadence := TAU * speed / float(spec["cadence"])
+		_crank_angle -= cadence * delta
+		crank.rotation.x = _crank_angle
+
+
+## Nach einem Sturz: das Fahrzeug liegt kurz auf der Seite (nur Bild).
+func tip_over(side: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(model, "rotation:z", side * 1.35, 0.25)
+	tw.parallel().tween_property(model, "position:y", 0.12, 0.25)
+	fallen = 1.0
+
+
+func stand_up() -> void:
+	var tw := create_tween()
+	tw.tween_property(model, "rotation:z", 0.0, 0.3)
+	tw.parallel().tween_property(model, "position:y", 0.0, 0.3)
+	fallen = 0.0
+
+
+func speed_kmh() -> float:
+	return speed * 3.6
+
+
+## Abgestellt: auf den Boden setzen und aufrichten (nach dem Absteigen).
+func settle() -> void:
+	speed = 0.0
+	steer = 0.0
+	lean = 0.0
+	velocity = Vector3.ZERO
+	move_and_collide(Vector3(0, -0.6, 0))
+	if fork != null:
+		fork.basis = Basis(_axis, 0.0)

@@ -1,0 +1,137 @@
+class_name PedAnim
+extends RefCounted
+## Der AnimationTree einer Figur: eine Zustandsmaschine „Haltung“ (Stehen/Gehen/Joggen als Mischraum nach Tempo, Hinsetzen,
+## Sitzen, Aufstehen) mit weichen Übergängen, darüber die Abspielgeschwindigkeit nach dem echten Tempo und zwei Einmal-Ebenen:
+## „Upper“ nur für den Oberkörper (Schlag, Übergabe, während die Beine weiterlaufen) und „Act“ für den ganzen Körper (Treffer).
+## Alles kommt aus den Clips der Quaternius-Bibliothek (CC0); gemischt wird hier.
+
+## Überblendzeiten der Zustandsmaschine in Sekunden (check_anim.gd prüft, dass keine fehlt und keine außerhalb 0,15 bis 0,3 liegt)
+const XFADE_SIT_ENTER := 0.25
+const XFADE_SIT := 0.15
+const XFADE_SIT_EXIT := 0.2
+const XFADE_STAND := 0.3
+const UPPER_ANIMS := [&"Punch_Jab", &"Punch_Cross", &"Interact"]
+const UPPER_BONES := ["DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"]
+const LOOPS := ["Idle", "Idle_Talking", "Walk", "Jog_Fwd", "Sitting_Idle", "Sitting_Talking"]
+
+## Parameterpfade (einmal hier, damit niemand sie rät)
+const P_GAIT := "parameters/Posture/Stand/blend_position"
+const P_IDLE_VAR := "parameters/Posture/Stand/Idle/IdleVar/blend_amount"
+const P_SIT_VAR := "parameters/Posture/Sit/SitVar/blend_amount"
+const P_PLAYBACK := "parameters/Posture/playback"
+const P_SPEED := "parameters/Speed/scale"
+const P_UPPER := "parameters/Upper/request"
+const P_ACT := "parameters/Act/request"
+
+
+## Baut den Baum, hängt ihn an `parent` und gibt ihn zurück. In `nodes` kommen "act" und "upper" (AnimationNodeAnimation).
+static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary) -> AnimationTree:
+	for a in LOOPS:
+		if anim_player.has_animation(a):
+			anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	var tree := AnimationTree.new()
+	tree.name = "AnimationTree"
+	parent.add_child(tree)
+	var bt := AnimationNodeBlendTree.new()
+	# Stehen: Idle und Idle_Talking gemischt, dazu Gehen und Joggen im Mischraum (0 = steht, 1 = geht, 2 = joggt)
+	var idle_tree := AnimationNodeBlendTree.new()
+	idle_tree.add_node(&"Idle", _anim(&"Idle"))
+	idle_tree.add_node(&"Talk", _anim(&"Idle_Talking"))
+	idle_tree.add_node(&"IdleVar", AnimationNodeBlend2.new())
+	idle_tree.connect_node(&"IdleVar", 0, &"Idle")
+	idle_tree.connect_node(&"IdleVar", 1, &"Talk")
+	idle_tree.connect_node(&"output", 0, &"IdleVar")
+	var stand := AnimationNodeBlendSpace1D.new()
+	stand.min_space = 0.0
+	stand.max_space = 2.0
+	stand.sync = true
+	stand.add_blend_point(idle_tree, 0.0, -1, &"Idle")
+	stand.add_blend_point(_anim(&"Walk"), 1.0, -1, &"Walk")
+	stand.add_blend_point(_anim(&"Jog_Fwd"), 2.0, -1, &"Jog")
+	# Sitzen: Sitting_Idle und Sitting_Talking
+	var sit_tree := AnimationNodeBlendTree.new()
+	sit_tree.add_node(&"SitIdle", _anim(&"Sitting_Idle"))
+	sit_tree.add_node(&"SitTalk", _anim(&"Sitting_Talking"))
+	sit_tree.add_node(&"SitVar", AnimationNodeBlend2.new())
+	sit_tree.connect_node(&"SitVar", 0, &"SitIdle")
+	sit_tree.connect_node(&"SitVar", 1, &"SitTalk")
+	sit_tree.connect_node(&"output", 0, &"SitVar")
+	var sm := AnimationNodeStateMachine.new()
+	sm.add_node(&"Stand", stand)
+	sm.add_node(&"SitEnter", _anim(&"Sitting_Enter"))
+	sm.add_node(&"Sit", sit_tree)
+	sm.add_node(&"SitExit", _anim(&"Sitting_Exit"))
+	sm.add_transition(&"Start", &"Stand", _tr(0.0, AnimationNodeStateMachineTransition.SWITCH_MODE_IMMEDIATE, AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO))
+	sm.add_transition(&"Stand", &"SitEnter", _tr(XFADE_SIT_ENTER, AnimationNodeStateMachineTransition.SWITCH_MODE_IMMEDIATE, AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED))
+	sm.add_transition(&"SitEnter", &"Sit", _tr(XFADE_SIT, AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END, AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO))
+	sm.add_transition(&"Sit", &"SitExit", _tr(XFADE_SIT_EXIT, AnimationNodeStateMachineTransition.SWITCH_MODE_IMMEDIATE, AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED))
+	sm.add_transition(&"SitExit", &"Stand", _tr(XFADE_STAND, AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END, AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO))
+	bt.add_node(&"Posture", sm)
+	bt.add_node(&"Speed", AnimationNodeTimeScale.new())
+	bt.connect_node(&"Speed", 0, &"Posture")
+	# Oberkörper allein (Schlag, Übergabe): nur die Knochen der Wirbelsäule aufwärts und die Arme
+	var up_anim := _anim(&"Punch_Jab")
+	nodes["upper"] = up_anim
+	bt.add_node(&"UpperAnim", up_anim)
+	var upper := AnimationNodeOneShot.new()
+	upper.fadein_time = 0.12
+	upper.fadeout_time = 0.25
+	upper.filter_enabled = true
+	for path in upper_paths(anim_player):
+		upper.set_filter_path(path, true)
+	bt.add_node(&"Upper", upper)
+	bt.connect_node(&"Upper", 0, &"Speed")
+	bt.connect_node(&"Upper", 1, &"UpperAnim")
+	# Ganzer Körper (Treffer)
+	var act_anim := _anim(&"Hit_Chest")
+	nodes["act"] = act_anim
+	bt.add_node(&"ActAnim", act_anim)
+	var act := AnimationNodeOneShot.new()
+	act.fadein_time = 0.08
+	act.fadeout_time = 0.2
+	bt.add_node(&"Act", act)
+	bt.connect_node(&"Act", 0, &"Upper")
+	bt.connect_node(&"Act", 1, &"ActAnim")
+	bt.connect_node(&"output", 0, &"Act")
+	tree.tree_root = bt
+	tree.anim_player = tree.get_path_to(anim_player)
+	tree.active = true
+	return tree
+
+
+static func _anim(name: StringName) -> AnimationNodeAnimation:
+	var n := AnimationNodeAnimation.new()
+	n.animation = name
+	return n
+
+
+static func _tr(xfade: float, mode: AnimationNodeStateMachineTransition.SwitchMode, advance: AnimationNodeStateMachineTransition.AdvanceMode) -> AnimationNodeStateMachineTransition:
+	var t := AnimationNodeStateMachineTransition.new()
+	t.xfade_time = xfade
+	t.switch_mode = mode
+	t.advance_mode = advance
+	return t
+
+
+## Spurpfade der Knochen, die der Oberkörper-Ebene gehören (aus den Spuren von „Idle“).
+static func upper_paths(anim_player: AnimationPlayer) -> Array[NodePath]:
+	var out: Array[NodePath] = []
+	var seen := {}
+	var idle := anim_player.get_animation("Idle")
+	for k in idle.get_track_count():
+		var path := idle.track_get_path(k)
+		var bone := String(path).get_slice(":", 1)
+		if seen.has(path):
+			continue
+		var upper := bone in UPPER_BONES
+		for pre in ["DEF-shoulder.", "DEF-upper_arm.", "DEF-forearm.", "DEF-hand.", "DEF-f_", "DEF-thumb."]:
+			if bone.begins_with(pre):
+				upper = true
+		if upper:
+			seen[path] = true
+			out.append(path)
+	return out
+
+
+static func playback(tree: AnimationTree) -> AnimationNodeStateMachinePlayback:
+	return tree.get(P_PLAYBACK) as AnimationNodeStateMachinePlayback

@@ -1,0 +1,200 @@
+class_name CarDamage
+extends RefCounted
+## Sichtbarer Schaden an der Karosserie eines fahrbaren Autos. Das Mesh des Autos wird je Fahrzeug kopiert; Beulen verschieben
+## die Eckpunkte aller Teile gemeinsam (Lack, Glas, Kunststoff, Lichter), damit nichts auseinanderfällt. Dazu kommen
+## eine aufgebogene Haube (vorn) bzw. Heckklappe (hinten) und eine hängende Stoßstange. Die Scheinwerfer bekommen je Seite ein
+## eigenes Material, damit sie einzeln flackern oder ausfallen können. Alles ist reine Geometrie und läuft ohne Shader-Tricks.
+##
+## Koordinaten sind die des Autos: vorn ist −Z, rechts +X.
+
+var mesh: ArrayMesh
+var light_materials: Array = [null, null]       # [links, rechts]; StandardMaterial3D mit Leuchten
+var size := Vector3.ONE
+var base_y := 0.0
+var hood_back_z := 0.0       # hinter dieser Linie (nach vorn) liegt die Haube
+var hood_y := 0.0            # Höhe, ab der Karosserie zur Haube zählt
+var trunk_front_z := 0.0
+var trunk_y := 0.0
+
+var _surfaces: Array = []    # {arrays, orig, cur, mat, name, indices}
+var _bend_front := 0.0       # 0..1 aufgebogene Haube und hängende Stoßstange
+var _bend_rear := 0.0
+var _bend_side := 1.0        # welche Seite der Stoßstange hängt (−1 links, 1 rechts)
+var _rear_side := 1.0
+var _max_dent := 0.5
+
+
+func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
+	size = aabb.size
+	base_y = aabb.position.y
+	_max_dent = Balance.CAR_DENT_MAX
+	var glass_min_z := 1e9
+	var glass_max_z := -1e9
+	for s in src.get_surface_count():
+		var arrays := src.surface_get_arrays(s)
+		var name := src.surface_get_name(s)
+		var mat := src.surface_get_material(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if name == "glass":
+			for v in verts:
+				glass_min_z = minf(glass_min_z, v.z)
+				glass_max_z = maxf(glass_max_z, v.z)
+		if name == "light_front":
+			# links und rechts trennen: Dreiecke nach der Seite ihres Schwerpunkts
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for side in [-1.0, 1.0]:
+				var part := PackedInt32Array()
+				for t in floori(idx.size() / 3.0):
+					var cx := (verts[idx[t * 3]].x + verts[idx[t * 3 + 1]].x + verts[idx[t * 3 + 2]].x) / 3.0
+					if (cx < 0.0) == (side < 0.0):
+						part.append(idx[t * 3])
+						part.append(idx[t * 3 + 1])
+						part.append(idx[t * 3 + 2])
+				var a2 := arrays.duplicate()
+				a2[Mesh.ARRAY_INDEX] = part
+				var m2: Material = mat.duplicate() if mat != null else null
+				light_materials[0 if side < 0.0 else 1] = m2
+				_surfaces.append({"arrays": a2, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m2, "name": name})
+			continue
+		var m: Material = mat
+		if m is ShaderMaterial:
+			m = (m as ShaderMaterial).duplicate()
+			(m as ShaderMaterial).set_shader_parameter("tint", paint)
+		_surfaces.append({"arrays": arrays, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m, "name": name})
+	if glass_min_z > 1e8:
+		glass_min_z = -size.z * 0.15
+		glass_max_z = size.z * 0.3
+	hood_back_z = glass_min_z - 0.03
+	trunk_front_z = glass_max_z + 0.03
+	hood_y = base_y + size.y * 0.42
+	trunk_y = hood_y
+	rebuild()
+
+
+func rebuild() -> void:
+	var out := ArrayMesh.new()
+	for sf in _surfaces:
+		var arrays: Array = sf["arrays"]
+		var cur: PackedVector3Array = sf["cur"]
+		var shaped := PackedVector3Array()
+		shaped.resize(cur.size())
+		for i in cur.size():
+			shaped[i] = _bent(cur[i])
+		arrays[Mesh.ARRAY_VERTEX] = shaped
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var s := out.get_surface_count() - 1
+		out.surface_set_name(s, sf["name"])
+		if sf["mat"] != null:
+			out.surface_set_material(s, sf["mat"])
+	mesh = out
+
+
+## Beule: Punkte im Umkreis von `local_point` rutschen in Stoßrichtung (`local_dir`) und knittern leicht.
+func dent(local_point: Vector3, local_dir: Vector3, amount: float) -> void:
+	var radius := 0.55 + amount * 0.016
+	var depth := minf(amount * 0.0065, _max_dent)
+	var dir := local_dir.normalized()
+	for sf in _surfaces:
+		var cur: PackedVector3Array = sf["cur"]
+		var orig: PackedVector3Array = sf["orig"]
+		for i in cur.size():
+			var v := cur[i]
+			var d := v.distance_to(local_point)
+			if d >= radius:
+				continue
+			var f := 1.0 - d / radius
+			f = f * f * (3.0 - 2.0 * f)
+			var h := _hash(orig[i])
+			var move := dir * depth * f + Vector3(h.x, h.y * 0.5, h.z) * depth * 0.28 * f
+			var nv := v + move
+			# nie weiter als _max_dent vom Original entfernt
+			var off := nv - orig[i]
+			if off.length() > _max_dent:
+				nv = orig[i] + off.normalized() * _max_dent
+			cur[i] = nv
+		sf["cur"] = cur
+	rebuild()
+
+
+## Größte Verschiebung eines Punktes gegenüber dem heilen Auto (m), ohne Biegen von Haube und Stoßstange.
+func max_displacement() -> float:
+	var m := 0.0
+	for sf in _surfaces:
+		var cur: PackedVector3Array = sf["cur"]
+		var orig: PackedVector3Array = sf["orig"]
+		for i in cur.size():
+			m = maxf(m, cur[i].distance_to(orig[i]))
+	return m
+
+
+## Größte Verschiebung inklusive Biegen (so, wie es gezeichnet wird).
+func max_shown_displacement() -> float:
+	var m := 0.0
+	for sf in _surfaces:
+		var cur: PackedVector3Array = sf["cur"]
+		var orig: PackedVector3Array = sf["orig"]
+		for i in cur.size():
+			m = maxf(m, _bent(cur[i]).distance_to(orig[i]))
+	return m
+
+
+## Alles wieder heil.
+func reset() -> void:
+	for sf in _surfaces:
+		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
+	_bend_front = 0.0
+	_bend_rear = 0.0
+	rebuild()
+
+
+## Aufgebogene Haube und Stoßstange: `front`/`rear` von 0 (heil) bis 1 (hängt); `side` bestimmt, welches Ende der Stoßstange sinkt.
+func set_bend(front: float, rear: float, side: float) -> void:
+	_bend_front = clampf(front, 0.0, 1.0)
+	_bend_rear = clampf(rear, 0.0, 1.0)
+	if absf(side) > 0.05:
+		_bend_side = signf(side)
+		_rear_side = -signf(side)
+	rebuild()
+
+
+func _bent(v: Vector3) -> Vector3:
+	var p := v
+	if _bend_front > 0.001:
+		# Haube: biegt sich ab der Windschutzscheibe nach oben, je weiter vorn, desto stärker
+		if p.z < hood_back_z and p.y > hood_y:
+			var w := clampf((hood_back_z - p.z) / 0.9, 0.0, 1.0)
+			var ang := _bend_front * 0.5 * w
+			var rz := p.z - hood_back_z
+			var ry := p.y - hood_y
+			p.y = hood_y + ry * cos(ang) - rz * sin(ang)
+			p.z = hood_back_z + ry * sin(ang) + rz * cos(ang)
+		# Stoßstange: tief unten und ganz vorn, ein Ende sinkt, das Ganze rückt etwas zur Seite
+		var front_z := -size.z * 0.5
+		if p.z < front_z + 0.42 and p.y < base_y + size.y * 0.42:
+			var along := clampf(p.x * _bend_side / (size.x * 0.4) * 0.5 + 0.5, 0.0, 1.0)
+			var ends := clampf((front_z + 0.42 - p.z) / 0.42, 0.0, 1.0)
+			p.y -= 0.17 * _bend_front * along * along * ends
+			p.x += 0.05 * _bend_front * _bend_side * ends
+			p.z += 0.06 * _bend_front * along * ends
+	if _bend_rear > 0.001:
+		if p.z > trunk_front_z and p.y > trunk_y:
+			var w2 := clampf((p.z - trunk_front_z) / 0.7, 0.0, 1.0)
+			var ang2 := _bend_rear * 0.45 * w2
+			var rz2 := p.z - trunk_front_z
+			var ry2 := p.y - trunk_y
+			p.y = trunk_y + ry2 * cos(ang2) + rz2 * sin(ang2)
+			p.z = trunk_front_z - ry2 * sin(ang2) + rz2 * cos(ang2)
+		var rear_z := size.z * 0.5
+		if p.z > rear_z - 0.42 and p.y < base_y + size.y * 0.42:
+			var along2 := clampf(p.x * _rear_side / (size.x * 0.4) * 0.5 + 0.5, 0.0, 1.0)
+			var ends2 := clampf((p.z - (rear_z - 0.42)) / 0.42, 0.0, 1.0)
+			p.y -= 0.17 * _bend_rear * along2 * along2 * ends2
+			p.x += 0.05 * _bend_rear * _rear_side * ends2
+	return p
+
+
+static func _hash(v: Vector3) -> Vector3:
+	var a := sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453
+	var b := sin(v.x * 39.346 + v.y * 11.135 + v.z * 83.155) * 24634.6345
+	var c := sin(v.x * 73.156 + v.y * 52.235 + v.z * 9.151) * 12345.6789
+	return Vector3(a - floorf(a), b - floorf(b), c - floorf(c)) * 2.0 - Vector3.ONE

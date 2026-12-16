@@ -1,0 +1,463 @@
+class_name PhysProps
+extends Node3D
+## Bewegliche Gegenstände auf der Straße: Mülltonnen, Abfalleimer, Stühle, Tische, Fahrräder, Pflanzkübel (aus den Möbeln
+## der Welt) und dazu Getränkekästen, Flaschen, Pylonen und Aufsteller (im Code erzeugt).
+##
+## Jeder Gegenstand ist ein `RigidBody3D` mit Masse, Reibung und eigener Form, der schläft, bis ihn etwas berührt. Damit die Zahl
+## der Körper (und der Draw Calls) klein bleibt, gibt es sie nur im Umkreis des Spielers (`Balance.PROP_ACTIVATE_RADIUS`):
+## weiter weg steht das Möbel als Instanz im MultiMesh der Welt (Möbel) oder als Datensatz (erzeugte Dinge). Wer weit weg
+## liegt und schläft, wird wieder zur Instanz an seiner neuen Stelle, so bleibt Umgeworfenes liegen.
+##
+## Ebenen: Gegenstände liegen auf 32, sehen Welt (1), Fahrzeuge (4), Ragdoll-Knochen (16) und einander (32).
+## Der Spieler (Ebene 2) schiebt sie über `push`, die Fäuste über `kick`; Fahrzeuge schieben sie von selbst.
+
+const LAYER := 32
+const MASK := 1 | 4 | 16 | 32
+## Frei stehende Dinge. Der Abfalleimer („litter“) sitzt auf einem Pfosten im Boden und ist deshalb fest (kippte sonst als Ganzes um).
+const FROM_WORLD := ["bin240", "chair", "table", "veh_bike", "planter", "planter2"]
+## Glasfarben (hell genug, dass Flaschen abends keine schwarze Silhouette werden) und Etikett
+const BOTTLE_COLORS := [Color(0.62, 0.36, 0.1), Color(0.2, 0.52, 0.26), Color(0.74, 0.84, 0.82)]
+const BOTTLE_LABEL := Color(0.86, 0.8, 0.62)
+const MAX_ACTIVATIONS_PER_TICK := 10
+const TICK := 0.25
+
+static var _meshes: Dictionary = {}
+static var _bottle_mats: Array = []
+static var _sound_budget := 0
+static var _sound_second := 0
+
+var world: WorldBuilder
+var focus_fn: Callable
+var entries: Array = []
+var active_count := 0
+var _clock := 0.0
+var _shape_cache: Dictionary = {}
+var _phys_mats: Dictionary = {}
+
+
+## Ein Körper mit Aufprall-Messung (für Ton und Prüfskripte).
+class PropBody:
+	extends RigidBody3D
+	var kind := ""
+	var com := Vector3.ZERO           # Schwerpunkt im Körperraum
+	var height := 0.5                 # Höhe der Form (niedrige Dinge kippen beim Anrempeln nicht)
+	var last_impact := 0.0            # größte Geschwindigkeitsänderung durch einen Stoß seit dem letzten Zurücksetzen
+	var last_sound_ms := 0
+	var _prev_v := Vector3.ZERO
+
+	func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+		var v := state.linear_velocity
+		if state.get_contact_count() > 0:
+			var dv := (v - _prev_v).length()
+			if dv > last_impact:
+				last_impact = dv
+			if dv > Balance.PROP_SOUND_MIN_IMPACT:
+				PhysProps.play_impact(self, dv)
+		_prev_v = v
+
+
+static func is_physical(model: String) -> bool:
+	return FROM_WORLD.has(model)
+
+
+func setup(w: WorldBuilder, kiosk: Node3D, focus: Callable) -> void:
+	world = w
+	focus_fn = focus
+	for src in w.phys_sources:
+		var mesh: Mesh = src["mesh"]
+		var aabb: AABB = src["aabb"]
+		_meshes[src["model"]] = {"mesh": mesh, "aabb": aabb}
+		var xfs: Array = src["xfs"]
+		for i in xfs.size():
+			# Fahrräder am Start gehören den Zweirädern (`Riding`): ein Körper am selben Ort würde im Kollisionskasten des Fahrrads
+			# entstehen und hochgeschleudert (Fehlerrunde)
+			var claimed: bool = w.claimed.has("%s:%d" % [src["model"], i])
+			entries.append({"kind": src["model"], "xf": xfs[i], "mm": src["mm"], "idx": i, "body": null, "gen": false, "dead": claimed})
+	_register_furniture("cone")
+	_register_furniture("aframe")
+	_scatter_generated(kiosk)
+	set_physics_process(true)
+
+
+func _register_furniture(model: String) -> void:
+	if _meshes.has(model):
+		return
+	var node := world._furniture_nodes().get_node_or_null(model) as MeshInstance3D
+	if node == null:
+		return
+	var mesh := world._fix_prop_materials(node.mesh as ArrayMesh)
+	_meshes[model] = {"mesh": mesh, "aabb": mesh.get_aabb()}
+
+
+## Dinge, die nicht in der Welt-Datei stehen: Kästen und Flaschen am Büdchen, Flaschen an Bänken und Abfalleimern,
+## Pylonen am Startplatz, Aufsteller vor Läden. Alles fest aus dem Welt-Seed gewürfelt.
+func _scatter_generated(kiosk: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Balance.WORLD_SEED + 71
+	if kiosk != null:
+		var kx := kiosk.global_transform
+		var yaw := kiosk.rotation.y
+		_add_generated("crate", Transform3D(Basis(Vector3.UP, yaw + 0.05), kx * Vector3(1.95, 0, -0.35)), 0.0)
+		_add_generated("crate", Transform3D(Basis(Vector3.UP, yaw - 0.12), kx * Vector3(1.95, 0, -0.35)), 0.3)
+		_add_generated("crate", Transform3D(Basis(Vector3.UP, yaw + 0.5), kx * Vector3(1.95, 0, 0.45)), 0.0)
+		for i in 7:
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(1.9, 3.2)
+			var p := kx * Vector3(cos(a) * r, 0, sin(a) * r)
+			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p), 0.0, rng.randi() % 3)
+	var spawn: Dictionary = world.placement["spawn"]
+	var sp := WorldBuilder.at(spawn["x"], spawn["y"], 0.0)
+	for i in 5:
+		var a := -0.5 + i * 0.3
+		_add_generated("cone", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), sp + Vector3(sin(a) * 4.0 + 1.5, 0, cos(a) * 4.0 - 6.0)), 0.0)
+	for p in world.placement["props"]:
+		var model: String = p["model"]
+		var base := WorldBuilder.at(p["x"], p["y"], 0.0)
+		var phi: float = p["yaw"] + PI * 0.5
+		if model == "bench" and rng.randf() < 0.5:
+			var off := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.55, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0))
+			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Basis(Vector3.UP, phi) * off), 0.0, rng.randi() % 3)
+		elif model == "litter" and rng.randf() < 0.3:
+			var a := rng.randf() * TAU
+			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Vector3(cos(a), 0, sin(a)) * 0.7), 0.0, rng.randi() % 3)
+	var shops: Array = world.placement.get("shops", [])
+	for i in range(0, shops.size(), 6):
+		var sh: Array = shops[i]
+		# [Name, x, Höhe, z, nx, nz, Breite]: ein Aufsteller 1,1 m vor der Wand, seitlich versetzt
+		var normal := Vector3(sh[4], 0, sh[5])
+		var tangent := Vector3(-normal.z, 0, normal.x)
+		var pos := Vector3(sh[1], 0, sh[3]) + normal * 1.1 + tangent * rng.randf_range(-1.2, 1.2)
+		_add_generated("aframe", Transform3D(Basis(Vector3.UP, atan2(normal.x, normal.z)), pos), 0.0)
+
+
+func _add_generated(kind: String, xf: Transform3D, lift: float, variant := 0) -> void:
+	entries.append({"kind": kind, "xf": xf, "mm": null, "idx": -1, "body": null, "gen": true, "dead": false, "lift": lift, "variant": variant})
+
+
+func _physics_process(delta: float) -> void:
+	_clock -= delta
+	if _clock > 0.0 or not focus_fn.is_valid():
+		return
+	_clock = TICK
+	var f: Vector3 = focus_fn.call()
+	var act2 := Balance.PROP_ACTIVATE_RADIUS * Balance.PROP_ACTIVATE_RADIUS
+	var deact2 := Balance.PROP_DEACTIVATE_RADIUS * Balance.PROP_DEACTIVATE_RADIUS
+	var started := 0
+	var fresh: Array = []   # Orte der Aufsteller, die in diesem Takt neu entstehen (der Physikserver sieht sie erst im nächsten Schritt)
+	for e in entries:
+		if e["dead"]:
+			continue
+		var body: PropBody = e["body"]
+		if body == null:
+			var d2 := _flat_d2(f, (e["xf"] as Transform3D).origin)
+			if d2 < act2 and started < MAX_ACTIVATIONS_PER_TICK and active_count < Balance.PROP_MAX_ACTIVE:
+				var o: Vector3 = (e["xf"] as Transform3D).origin
+				var near_fresh := false
+				for fp in fresh:
+					if _flat_d2(fp, o) < 1.5 * 1.5:
+						near_fresh = true
+						break
+				if near_fresh:
+					continue
+				_activate(e)
+				started += 1
+				fresh.append(o)
+		else:
+			var d2 := _flat_d2(f, body.global_position)
+			if d2 > deact2 and (body.sleeping or d2 > deact2 * 2.0):
+				_deactivate(e)
+
+
+static func _flat_d2(a: Vector3, b: Vector3) -> float:
+	var dx := a.x - b.x
+	var dz := a.z - b.z
+	return dx * dx + dz * dz
+
+
+func _activate(e: Dictionary) -> void:
+	var xf: Transform3D = e["xf"]
+	if e["gen"]:
+		var space := get_world_3d().direct_space_state
+		var q := PhysicsRayQueryParameters3D.create(xf.origin + Vector3(0, 3.0, 0), xf.origin + Vector3(0, -3.0, 0), 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or (hit["position"] as Vector3).y > 0.8:
+			e["dead"] = true
+			return
+		xf.origin.y = (hit["position"] as Vector3).y + 0.012 + float(e.get("lift", 0.0))
+		if not _is_free(e["kind"], xf):
+			var found := false
+			for off in [Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)]:
+				var t2 := xf
+				t2.origin += off
+				if _is_free(e["kind"], t2):
+					xf = t2
+					found = true
+					break
+			if not found:
+				e["dead"] = true
+				return
+	var body := make_body(e["kind"], xf, int(e.get("variant", 0)))
+	e["body"] = body
+	active_count += 1
+	if e["mm"] != null:
+		(e["mm"] as MultiMesh).set_instance_transform(e["idx"], Transform3D(Basis.from_scale(Vector3.ZERO), xf.origin))
+		e["hidden"] = true
+	body.sleeping = true
+
+
+func _deactivate(e: Dictionary) -> void:
+	var body: PropBody = e["body"]
+	var xf := body.global_transform
+	e["xf"] = xf
+	if e["mm"] != null:
+		(e["mm"] as MultiMesh).set_instance_transform(e["idx"], xf)
+		e["hidden"] = false
+	body.queue_free()
+	e["body"] = null
+	active_count -= 1
+
+
+func _is_free(kind: String, xf: Transform3D) -> bool:
+	var info := _shape_info(kind)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = info["shape"]
+	q.transform = xf * Transform3D(Basis.IDENTITY, info["center"])
+	q.collision_mask = 1 | LAYER
+	q.margin = 0.0
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Form und Schwerpunkt-Versatz eines Gegenstands (aus dem Modell, bzw. fest für Kästen und Flaschen).
+func _shape_info(kind: String) -> Dictionary:
+	if _shape_cache.has(kind):
+		return _shape_cache[kind]
+	var spec: Dictionary = Balance.PROP_SPECS[kind]
+	var shrink: Vector3 = spec["shrink"]
+	var info := {}
+	match kind:
+		"bottle":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.036
+			cyl.height = 0.26
+			info = {"shape": cyl, "center": Vector3(0, 0.13, 0), "height": 0.26}
+		"crate":
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.4, 0.3, 0.3)
+			info = {"shape": box, "center": Vector3(0, 0.15, 0), "height": 0.3}
+		_:
+			var aabb: AABB = _meshes[kind]["aabb"]
+			var box := BoxShape3D.new()
+			box.size = aabb.size * shrink
+			info = {"shape": box, "center": aabb.position + aabb.size * 0.5, "height": aabb.size.y}
+	_shape_cache[kind] = info
+	return info
+
+
+func _mesh_for(kind: String, variant: int) -> Mesh:
+	match kind:
+		"bottle":
+			return bottle_mesh(variant)
+		"crate":
+			return crate_mesh()
+	return _meshes[kind]["mesh"]
+
+
+## Legt einen Körper an (aktiv, nicht schlafend). Für Streaming und Prüfskripte.
+func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
+	var spec: Dictionary = Balance.PROP_SPECS[kind]
+	var info := _shape_info(kind)
+	var b := PropBody.new()
+	b.kind = kind
+	b.name = kind
+	b.mass = spec["mass"]
+	b.collision_layer = LAYER
+	b.collision_mask = MASK
+	b.can_sleep = true
+	b.contact_monitor = true
+	b.max_contacts_reported = 4
+	b.linear_damp = 0.4 if kind == "bottle" else 0.12
+	b.angular_damp = 0.3 if kind == "bottle" else 0.5
+	b.continuous_cd = kind == "bottle" or kind == "cone"
+	b.com = info["center"]
+	b.height = float(info.get("height", 0.5))
+	b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	b.center_of_mass = info["center"]
+	if not _phys_mats.has(kind):
+		var pm := PhysicsMaterial.new()
+		pm.friction = spec["friction"]
+		pm.bounce = spec["bounce"]
+		_phys_mats[kind] = pm
+	b.physics_material_override = _phys_mats[kind]
+	var cs := CollisionShape3D.new()
+	cs.shape = info["shape"]
+	cs.position = info["center"]
+	b.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mesh_for(kind, variant)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "bottle" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(mi)
+	b.add_to_group("physprops")
+	add_child(b)
+	b.global_transform = xf
+	return b
+
+
+# --- Schieben und Schlagen ---
+
+## Der Spieler (oder wer sonst zu Fuß geht) rempelt `rb` am Punkt `point` an; `normal` zeigt vom Gegenstand zum Spieler.
+static func push(rb: RigidBody3D, point: Vector3, normal: Vector3, mover_velocity: Vector3) -> void:
+	var n := Vector3(-normal.x, 0.0, -normal.z)
+	if n.length() < 0.05:
+		return
+	n = n.normalized()
+	var rel := (mover_velocity - rb.linear_velocity).dot(n)
+	if rel <= 0.05:
+		return
+	var heavy := 1.0 / (1.0 + rb.mass / Balance.PUSH_HEAVY_MASS)
+	var dv := minf(rel * Balance.PUSH_SHARE * heavy, Balance.PUSH_MAX_DV * clampf(rel / 4.2, 1.0, 2.0))
+	_apply_at(rb, n * dv * rb.mass, point, Balance.PUSH_TORQUE * clampf(rel / 4.2, 0.4, 2.2))
+
+
+## Schlag: gibt dem Gegenstand einen Stoß in `direction` (und einen kleinen Hub), kippt Hohes um.
+static func kick(rb: RigidBody3D, point: Vector3, direction: Vector3) -> void:
+	var d := Vector3(direction.x, 0.0, direction.z)
+	if d.length() < 0.01:
+		return
+	d = (d.normalized() + Vector3(0, 0.18, 0)).normalized()
+	var heavy := 1.0 / (1.0 + rb.mass / (Balance.PUSH_HEAVY_MASS * 1.5))
+	_apply_at(rb, d * Balance.PUNCH_PROP_SPEED * heavy * rb.mass, point, 1.0)
+
+
+static func _apply_at(rb: RigidBody3D, impulse: Vector3, point: Vector3, torque_share: float) -> void:
+	rb.sleeping = false
+	var com_local := Vector3.ZERO
+	if rb is PropBody:
+		com_local = (rb as PropBody).com
+	var com_world := rb.global_transform * com_local
+	# apply_impulse erwartet den Versatz zum Ursprung des Körpers; der Hebel läuft vom Schwerpunkt zum Berührpunkt
+	var tall := 1.0
+	if rb is PropBody:
+		tall = smoothstep(0.35, 0.8, (rb as PropBody).height)
+	var lever := (point - com_world) * torque_share * tall
+	rb.apply_impulse(impulse, (com_world - rb.global_position) + lever)
+
+
+static func play_impact(body: PropBody, dv: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now - body.last_sound_ms < 250:
+		return
+	var second := floori(now / 1000.0)
+	if second != _sound_second:
+		_sound_second = second
+		_sound_budget = 0
+	if _sound_budget >= 6:
+		return
+	_sound_budget += 1
+	body.last_sound_ms = now
+	var vol := clampf(-14.0 + dv * 1.4, -14.0, -2.0)
+	if body.kind == "bottle":
+		Sfx.play_at("click", body.global_position, vol + 4.0)
+	else:
+		Sfx.play_at("thud", body.global_position, vol - 3.0)
+
+
+# --- Modelle aus dem Code ---
+
+static func bottle_material(variant: int) -> StandardMaterial3D:
+	if _bottle_mats.is_empty():
+		for c in BOTTLE_COLORS:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c
+			m.roughness = 0.3
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = 0.22       # schwacher Eigenschein: nie schwarz, auch im Schatten
+			_bottle_mats.append(m)
+	return _bottle_mats[variant % _bottle_mats.size()]
+
+
+static var _bottle_label: StandardMaterial3D
+static func bottle_label_material() -> StandardMaterial3D:
+	if _bottle_label == null:
+		_bottle_label = StandardMaterial3D.new()
+		_bottle_label.albedo_color = BOTTLE_LABEL
+		_bottle_label.roughness = 0.8
+		_bottle_label.emission_enabled = true
+		_bottle_label.emission = BOTTLE_LABEL
+		_bottle_label.emission_energy_multiplier = 0.2
+	return _bottle_label
+
+
+
+## Flasche: gedrehter Körper aus acht Seiten (Boden, Bauch, Schulter, Hals).
+static func bottle_mesh(variant := 0) -> ArrayMesh:
+	var key := "_bottle%d" % (variant % BOTTLE_COLORS.size())
+	if _meshes.has(key):
+		return _meshes[key]
+	var prof := [[0.0, 0.0], [0.032, 0.0], [0.036, 0.012], [0.036, 0.15], [0.028, 0.185], [0.013, 0.21], [0.013, 0.255], [0.0, 0.26]]
+	var seg := 8
+	var mesh := ArrayMesh.new()
+	# Fläche 0: Glas, Fläche 1: Etikett (Band um den Bauch)
+	for part in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in prof.size() - 1:
+			var is_label := i == 2
+			if is_label != (part == 1):
+				continue
+			var grow := 1.06 if is_label else 1.0
+			for k in seg:
+				var a0 := TAU * k / seg
+				var a1 := TAU * (k + 1) / seg
+				var p00 := Vector3(cos(a0) * prof[i][0] * grow, prof[i][1], sin(a0) * prof[i][0] * grow)
+				var p01 := Vector3(cos(a1) * prof[i][0] * grow, prof[i][1], sin(a1) * prof[i][0] * grow)
+				var p10 := Vector3(cos(a0) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a0) * prof[i + 1][0] * grow)
+				var p11 := Vector3(cos(a1) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a1) * prof[i + 1][0] * grow)
+				for tri in [[p00, p10, p11], [p00, p11, p01]]:
+					if (tri[0] as Vector3).is_equal_approx(tri[1]) or (tri[1] as Vector3).is_equal_approx(tri[2]) or (tri[0] as Vector3).is_equal_approx(tri[2]):
+						continue
+					for v in tri:
+						st.add_vertex(v)
+		st.generate_normals()
+		st.commit(mesh)
+	mesh.surface_set_material(0, bottle_material(variant))
+	mesh.surface_set_material(1, bottle_label_material())
+	_meshes[key] = mesh
+	return mesh
+
+
+## Getränkekasten: Wanne und darin zwanzig Flaschenhälse.
+static func crate_mesh() -> ArrayMesh:
+	if _meshes.has("_crate"):
+		return _meshes["_crate"]
+	var out := ArrayMesh.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.4, 0.3, 0.3)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)))
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.014
+	cyl.bottom_radius = 0.016
+	cyl.height = 0.08
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ix in 5:
+		for iz in 4:
+			st2.append_from(cyl, 0, Transform3D(Basis.IDENTITY, Vector3(-0.152 + ix * 0.076, 0.30, -0.105 + iz * 0.07)))
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st2.commit_to_arrays())
+	var crate_mat := ShaderMaterial.new()
+	crate_mat.shader = Mats.shader("flat")
+	crate_mat.set_shader_parameter("albedo", Color(0.5, 0.1, 0.09))
+	crate_mat.set_shader_parameter("use_vertex_color", 0.0)
+	var neck_mat := ShaderMaterial.new()
+	neck_mat.shader = Mats.shader("flat")
+	neck_mat.set_shader_parameter("albedo", Color(0.5, 0.3, 0.1))
+	neck_mat.set_shader_parameter("use_vertex_color", 0.0)
+	out.surface_set_material(0, crate_mat)
+	out.surface_set_material(1, neck_mat)
+	_meshes["_crate"] = out
+	return out
