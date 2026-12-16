@@ -111,6 +111,20 @@ Neu erzeugen: `python3 tools/export_models.py`, dann `python3 tools/build_world.
 - **Licht** (`scripts/day_night.gd`): Start in der Dämmerung (orange Rest am Horizont, kühles Blau oben), Nacht dunkel aber lesbar, Tag unverändert; `N` wechselt Tag, Abend, Nacht. Laternen: Lichtkegel auf dem Boden und Heiligenschein (`shaders/lampglow.gdshader`) ohne Lichtquelle, echte Omni-Lichter nur bis 32 m.
 - **Leistung:** `F3` zeigt FPS, Draw Calls, Dreiecke (Ziel unter 2000 und 3 Mio.); `godot --path godot --script tools/measure.gd` misst vier Standpunkte; Bilder mit `tools/shoot.gd` (`--shots="name:x,y,z,gierGrad,neigung"`).
 
+## Physik
+
+Bewegliche Dinge sind echte Starrkörper (`scripts/phys_props.gd`): Mülltonnen, Kisten, Flaschen, Hütchen, Stühle, Aufsteller. Sie liegen schlafend und werden nur im Umkreis von 45 m um den Spieler lebendig. Autos haben Schaden (`scripts/car_damage.gd`: Beulen, Scheinwerfer, Lack). Ebenen: 1 Welt, 2 Spieler, 4 Fahrzeuge, 8 Passanten, 16 Ragdoll-Knochen, 32 Dinge. Fahrzeuge stoßen mit 1, 4, 8 und 16 zusammen, also auch mit liegenden Ragdolls. Prüfung: `tools/check_physics.gd` (41 Prüfungen), Bild `tools/shot_damage.gd`. Bekannt: In `check_game.gd` meldet die Engine rund 46-mal `p_elem->_root` (self_list.h) direkt nach dem Beenden des Handels, nur mit aktiven Dingen; harmlos, die Prüfung bleibt grün.
+
+## Animationen
+
+Das Paket (Quaternius, 46 Clips) liefert Idle, Idle_Talking, Walk, Jog_Fwd, Sitting_Enter/Idle/Talking/Exit, Hit_Chest/Head, Punch_Jab/Cross, Interact. Telefonieren, Rauchen, Anlehnen, Nervosität und Umsehen gibt es im Paket nicht; sie sind eigene Arbeit als Knochen-Ebene über Idle (`scripts/act_layers.gd`, Zwei-Knochen-IK in `scripts/limb_ik.gd`).
+
+- `scripts/ped_anim.gd` baut den einen AnimationTree: Haltung als Zustandsmaschine (Stehen = Blendspace Idle/Walk/Jog, SitEnter, Sit, SitExit, Überblendung 0,15 bis 0,3 s), dann Tempo, Oberkörper-Einmalschuss mit Maske (Schlag, Interact) und Ganzkörper-Einmalschuss (Treffer).
+- Verhalten als Daten: `scripts/idle_acts.gd` (`ACTS` mit Gewichten je Rolle, Dauern, Blick, Armhaltungen `ARM_POSES`). Neue Handlung: Eintrag in `ACTS`, bei Bedarf Armhaltung in `ARM_POSES`. Zufall fest aus dem Schlüssel der Figur.
+- Sitzplätze aus den Bänken (`scripts/seats.gd`, zwei je Bank), Anlehnen über Strahlen zur nächsten Wand (`_find_wall`), Werte in `scripts/balance.gd`, Abschnitt "Animationen".
+- Treffer, Flucht, Taumeln und Ragdoll räumen Handlungen ab (`_stop_all`); weiter als `ANIM_FAR_DISTANCE` (65 m) laufen keine Ebenen.
+- Prüfung `tools/check_anim.gd` (38 Prüfungen, rund 100 s), Nahaufnahmen `tools/shot_anim.gd -- --out=<Ordner> --shots=sit=sit@35,...`.
+
 ## Aktualisieren unter Windows
 
 Godot schreibt `project.godot` und `*.import` beim Öffnen um, danach bricht `git pull` ab. Godot schließen, dann `aktualisieren.bat` (bzw. `aktualisieren.sh`) im Ordner `godot/` ausführen; sie setzen die Änderungen in `godot/` zurück und holen den neuen Stand. `.gitattributes` erzwingt LF, damit Windows die Zeilenenden nicht verändert.
