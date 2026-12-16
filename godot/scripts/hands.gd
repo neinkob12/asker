@@ -6,11 +6,11 @@ extends Node3D
 
 enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT }
 
-const SKIN := Color(0.82, 0.64, 0.52)
-const SLEEVE := Color(0.4, 0.46, 0.33)
-const CUFF := Color(0.58, 0.63, 0.47)
+const SKIN := Color(0.7, 0.52, 0.41)
+const SLEEVE := Color(0.24, 0.29, 0.2)
+const CUFF := Color(0.36, 0.4, 0.3)
 const ARM_SCALE := 1.32          # Hände wirken in Ego-Sicht größer als in echt, das liest sich besser
-const HAND_LIFT := 0.22         # Eigenhelligkeit der Hände: abends bleiben Haut und Ärmel lesbar (Shader `hand`)
+const HAND_LIFT := 0.06         # Eigenhelligkeit der Hände: abends bleiben Haut und Ärmel lesbar (Shader `hand`)
 const UPPER_END_R := 0.088
 const UPPER_LEN := 0.95          # Oberarm hinter dem Unterarm (Länge vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
 const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)    # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen

@@ -132,12 +132,36 @@ Zwei Ursachen, beide behoben:
   (`--raw` ohne Bereinigung, `--noedge`, `--verbose`, `--at=x,z,Grad` für einen einzelnen Lauf mit Kontakten). Ergebnis Seed 7,
   2000 Läufe: roh 45 Fallen, nur bereinigt 20 (alle am Rand), mit Zaun **0**.
 
+### Festhängen, zweite Runde (nach der Welt-Runde 3)
+
+Nach dem Zusammenführen mit den höheren Bodenschichten und den Ladenteilen meldete `check_bounds.gd` wieder Fallen (64 von 2400 Läufen).
+Ursachen und Lösung:
+
+- **Optische Auflagen in der Kollision.** Die Schichten liegen jetzt 1,5 bis 4,5 cm hoch (Rinne, Gleiskörper, Markierung, Rille,
+  Schienenkopf, Granit-Einlage); die Schwelle 6 bis 22 mm aus der ersten Runde erfasste sie nicht mehr. `WorldBounds.clean_ground`
+  nimmt jetzt alle Dreiecke heraus, die ganz in den Höhenbändern `DECAL_BANDS` liegen (über dem Asphalt 4 bis 60 mm, über dem Gehweg
+  144 bis 175 mm). Sichtbar bleibt alles, nur die Kollision verliert die Auflagen (10406 Dreiecke).
+- **Lange Dreiecke.** Der Boden besteht aus Fächern bis 100 m langer, schmaler Dreiecke; an ihren Kanten blieb der Körper stehen,
+  obwohl der Weg frei war (`move_and_collide` frei, `move_and_slide` bewegt 0 m, sechs Gleitkontakte mit Tiefe 0,5 mm). Die Kollision teilt
+  jetzt jedes Dreieck an der längsten Kante, bis keine Kante länger als `MAX_EDGE` (4 m) ist.
+- **Keil zwischen zwei Wänden** (Bank und Stadtbahn an der Haltestelle (62, 68,5), Spalt unter 0,7 m): Der Körper klemmt, auch wenn
+  der Weg zurück frei ist. Hier sowie bei den restlichen Geisterkontakten hilft das Sicherheitsnetz in zwei Stufen:
+  `unghost` (nach 0,2 s Stillstand bei freiem Weg ein Schritt von 12 cm mit 3 cm Hub) und `nudge` (nach 0,25 s in einem Keil mit höchstens
+  zwei freien Richtungen 5 cm hoch und bis zu 25 cm in die freieste Richtung); erst nach 1,5 s folgt das Zurücksetzen.
+- `Player.safe_margin` ist 0,01 (vorher 0,001).
+- `check_bounds.gd` nutzt jetzt das Sicherheitsnetz ohne Zurücksetzen (`allow_rescue = false`), zählt also nur, was auch Hub und Schritt
+  nicht lösen. `--props` lässt die beweglichen Gegenstände (`PhysProps`) wach laufen (Zeitraffer 16, der Spieler schiebt sie weg).
+  `--verbose` zeigt zu jeder Falle Kontakte, Dreiecke und Proben. `--at=x,z,Grad,1` wiederholt einen einzelnen Lauf (letzter Wert 1 =
+  springend).
+- Gegenstände (`phys_props.gd`): `PUSH_TORQUE` 0,5 auf 0,35; Gehen schiebt die Tonne (1,1 m) ohne Kippen, Rennen wirft sie um. Der
+  neue Mülltonnen-Körper der Welt-Runde 3 war 2 % höher und kippte beim Gehen auf 0,69.
+
 ## Arme beim Schlagen
 
 Ursache: Der Ärmel war ein offener Zylinder, der beim Schlag nach vorn mitten im Bild endete. Jetzt hat jeder Arm eine Ellenbogenkugel
 und einen langen Oberarm (0,95 m, in Kamerarichtung nach unten, zur Kamera hin und leicht nach außen ausgerichtet), dessen Wurzel nie
 im Bild liegt, auch nicht bei Blick nach oben oder unten, Sprint, Block, 16:9 und 21:9. Der Shader `shaders/hand.gdshader` hellt
-Hände und Ärmel am Abend auf (Eigenleuchten plus Randlicht), sodass sie nicht schwarz sind. `Hands.visible_cuts()` prüft rechnerisch,
+Hände und Ärmel am Abend leicht auf (Eigenleuchten 0,06 plus Randlicht, gedämpfte Farben), sodass sie erkennbar, aber nicht heller als die Szene sind. `Hands.visible_cuts()` prüft rechnerisch,
 ob ein Endstück oder der Nahbereich im Bild liegt (in `check_game.gd`, 54 Haltungen und Schlagphasen in zwei Seitenverhältnissen).
 Bilder: `tools/shot_arms.gd` (`--states=rest,punchr,punchl,block,sprint`; je Zustand Blick geradeaus, 45° unten, 45° oben).
 

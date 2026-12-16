@@ -9,6 +9,7 @@ extends RefCounted
 ## Rein optische Auflagen: Rinne, Gleiskörper, Markierungen, Rillen und Schienenköpfe (1,5 bis 4,5 cm) über dem Asphalt, die
 ## Granit-Einlage (2,5 cm) über dem Gehweg. Sie tragen nichts; ihre Kanten sind Stolperkanten für `move_and_slide`.
 const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.144, 0.175)]   # (von, bis) Höhe in Metern
+const MAX_EDGE := 4.0              # längste Kante eines Boden-Dreiecks in der Kollision (Meter)
 const SLIVER_WIDTH := 0.02          # schmaler als 2 cm gilt als Splitter
 const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens (Meter)
 
@@ -43,15 +44,39 @@ static func clean_ground(world: Node) -> int:
 				if _is_decal(a, b, c) or _is_sliver(a, b, c):
 					removed += 1
 					continue
-				faces.append(a)
-				faces.append(b)
-				faces.append(c)
+				_split(faces, a, b, c, 0)
 		for ch in body.get_children():
 			if ch is CollisionShape3D:
 				var shape := ConcavePolygonShape3D.new()
 				shape.set_faces(faces)
 				(ch as CollisionShape3D).shape = shape
 	return removed
+
+
+## Teilt lange Dreiecke an der Mitte der längsten Kante, bis keine Kante länger als MAX_EDGE ist. Die Bodenflächen waren Fächer aus
+## bis zu 100 m langen, schmalen Dreiecken; der Körper blieb an ihren Kanten stehen (Rechengenauigkeit der Kollision).
+static func _split(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth: int) -> void:
+	var ab := a.distance_to(b)
+	var bc := b.distance_to(c)
+	var ca := c.distance_to(a)
+	var longest := maxf(ab, maxf(bc, ca))
+	if longest <= MAX_EDGE or depth >= 14:
+		faces.append(a)
+		faces.append(b)
+		faces.append(c)
+		return
+	if ab >= bc and ab >= ca:
+		var m := (a + b) * 0.5
+		_split(faces, a, m, c, depth + 1)
+		_split(faces, m, b, c, depth + 1)
+	elif bc >= ca:
+		var m2 := (b + c) * 0.5
+		_split(faces, a, b, m2, depth + 1)
+		_split(faces, a, m2, c, depth + 1)
+	else:
+		var m3 := (c + a) * 0.5
+		_split(faces, a, b, m3, depth + 1)
+		_split(faces, m3, b, c, depth + 1)
 
 
 static func _is_decal(a: Vector3, b: Vector3, c: Vector3) -> bool:

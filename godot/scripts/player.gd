@@ -54,6 +54,7 @@ func _ready() -> void:
 	collision_mask = 1 | 4 | 8 | PhysProps.LAYER
 	floor_snap_length = 0.45
 	floor_max_angle = deg_to_rad(50.0)
+	safe_margin = 0.01            # größerer Abstand: hängt nicht an Nähten und Kanten der Dreiecksnetze fest
 	head = Node3D.new()
 	head.position.y = EYE_HEIGHT
 	add_child(head)

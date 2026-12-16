@@ -12,6 +12,10 @@ const FALL_Y := -3.0
 const SAFE_EVERY := 0.5            # alle 0,5 s prüfen, ob der Platz rundum frei ist
 const SAFE_KEEP := 40              # so viele sichere Punkte merken (20 s)
 const SAFE_MIN_DIST := 3.0         # beim Zurücksetzen mindestens so weit weg vom Festhängeort
+const GHOST_TIME := 0.2             # so lange stehen trotz freiem Weg, dann Schritt
+const MAX_FREE := 2                # höchstens so viele freie Richtungen gelten als eingeklemmt (Keil zwischen zwei Wänden)
+const NUDGE_TIME := 0.25           # nach so langem Festhängen erst ein kleiner Hub (5 cm), dann erst das Zurücksetzen
+const NUDGE_LIFT := 0.05
 const PROBE := 0.3                 # so weit muss ein Schritt frei sein, damit die Richtung zählt
 const MOVE_EPS := 0.4              # unter dieser Geschwindigkeit (m/s) zählt es als „bewegt sich nicht“
 
@@ -20,6 +24,11 @@ var hud: Node
 var fallback := Vector3.ZERO       # Platz, wenn noch kein sicherer Punkt gemerkt ist (Startpunkt)
 var fallback_yaw := 0.0
 var enabled := true
+var allow_rescue := true           # Prüfskripte schalten das Zurücksetzen ab, um echte Fallen zu zählen
+var nudges := 0
+var unghosts := 0
+var ghost_time := 0.0
+var _nudged := false
 var safe_points: Array[Vector3] = []
 var stuck_time := 0.0
 var rescues := 0
@@ -50,12 +59,82 @@ func _physics_process(delta: float) -> void:
 	var wish := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var speed := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length() / maxf(delta, 0.0001)
 	_last_pos = pos
-	if wish.length() > 0.5 and speed < MOVE_EPS and player.is_on_floor() and free_directions() == 0:
+	if wish.length() > 0.5 and speed < MOVE_EPS and free_directions() <= MAX_FREE:
 		stuck_time += delta
 	else:
 		stuck_time = maxf(stuck_time - delta * 2.0, 0.0)
-	if stuck_time >= STUCK_TIME:
+		if stuck_time <= 0.0:
+			_nudged = false
+	# Geisterkontakt: Der Körper steht trotz Eingabe, obwohl der Weg frei ist (er hängt an einer Dreieckskante oder einer Berührung
+	# von 0,5 mm im Boden). Ein Schritt in Wunschrichtung mit 3 cm Hub löst es.
+	if wish.length() > 0.5 and speed < MOVE_EPS and not (player as CharacterBody3D).is_on_wall() and _path_free(wish):
+		ghost_time += delta
+		if ghost_time >= GHOST_TIME:
+			ghost_time = 0.0
+			unghost(wish)
+	else:
+		ghost_time = 0.0
+	if stuck_time >= NUDGE_TIME and not _nudged:
+		_nudged = true
+		nudge()
+	if stuck_time >= STUCK_TIME and allow_rescue:
 		rescue("stuck")
+
+
+## Ist der Weg in Wunschrichtung (relativ zum Blick) 15 cm weit frei?
+func _path_free(wish: Vector2) -> bool:
+	var body := player as CharacterBody3D
+	var dir: Vector3 = body.global_transform.basis * Vector3(wish.x, 0.0, wish.y)
+	dir.y = 0.0
+	if dir.length() < 0.1:
+		return false
+	return not body.test_move(body.global_transform, dir.normalized() * 0.15)
+
+
+## Setzt den Körper 12 cm in Wunschrichtung und 3 cm hoch (Geisterkontakt).
+func unghost(wish: Vector2) -> void:
+	var body := player as CharacterBody3D
+	var dir: Vector3 = (body.global_transform.basis * Vector3(wish.x, 0.0, wish.y)).normalized()
+	var t := body.global_transform.translated(Vector3(0, 0.03, 0))
+	if body.test_move(body.global_transform, Vector3(0, 0.03, 0)):
+		t = body.global_transform
+	if body.test_move(t, dir * 0.12):
+		return
+	unghosts += 1
+	player.global_transform = t.translated(dir * 0.12)
+
+
+## Kleiner Schubs aus dem Keil: Zwischen zwei schrägen Wänden (Bank und Bahn) bleibt der Körper sonst an den Kanten hängen. Der Körper
+## wird 5 cm angehoben und 25 cm in die freieste Richtung gesetzt (die Richtung, in die ein Schritt am weitesten ohne Wand geht).
+func nudge() -> void:
+	var body := player as CharacterBody3D
+	var up := body.global_transform.translated(Vector3(0, NUDGE_LIFT, 0))
+	if body.test_move(body.global_transform, Vector3(0, NUDGE_LIFT, 0)):
+		up = body.global_transform
+	var best := Vector3.ZERO
+	var best_dist := 0.0
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var lo := 0.0
+		var hi := 1.0
+		if not body.test_move(up, dir * hi):
+			lo = hi
+		else:
+			for k in 5:
+				var mid := (lo + hi) * 0.5
+				if body.test_move(up, dir * mid):
+					hi = mid
+				else:
+					lo = mid
+		if lo > best_dist:
+			best_dist = lo
+			best = dir
+	if best_dist < 0.3:
+		return
+	nudges += 1
+	player.global_transform = up.translated(best * minf(best_dist * 0.5, 0.25))
+	player.velocity = Vector3.ZERO
 
 
 ## Wie viele der acht Richtungen sind einen Schritt weit frei (ohne Sprung, ohne Stufe)?

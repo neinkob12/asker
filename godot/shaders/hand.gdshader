@@ -13,5 +13,5 @@ void fragment() {
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
-	EMISSION = albedo.rgb * (lift + rim * 0.35);
+	EMISSION = albedo.rgb * (lift + rim * 0.2);
 }
