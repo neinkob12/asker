@@ -45,6 +45,7 @@ func _ready() -> void:
 	add_child(world)
 	world.build()
 	print("Welt gebaut: ", world.stats)
+	Seats.build(world.placement, WorldBuilder.CURB)      # Sitzplätze auf den Bänken (für Passanten)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"

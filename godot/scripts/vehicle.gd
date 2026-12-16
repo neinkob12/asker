@@ -61,7 +61,7 @@ func setup(model: String, paint: Color) -> void:
 	add_to_group("vehicles")
 	can_sleep = false
 	collision_layer = 4
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | 16
 	contact_monitor = true
 	max_contacts_reported = 6
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM

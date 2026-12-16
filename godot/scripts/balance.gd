@@ -144,5 +144,25 @@ const CAR_BODY_HEAVE := 0.004         # Einfedern (m) je m/s² senkrechter Besch
 const CAR_BODY_MAX_TILT := 0.06       # größter Neigungswinkel des Aufbaus (rad)
 const CAR_SHAKE_PER_DAMAGE := 0.012   # Kamerawackeln je Schadenspunkt
 
+# --- Animationen: was Leute im Stehen tun (Verhalten selbst in idle_acts.gd) ---
+const ACT_CIVIL_CHANCE := 0.30        # Chance, dass ein Passant nach einer Pause etwas tut (Bank, Wand, Zigarette, Telefon), statt weiterzugehen
+const ACT_SIT_RADIUS := 24.0          # so weit läuft jemand zu einer freien Bank
+const ACT_SEAT_APPROACH := 0.64       # Abstand der Standfläche vor der Sitzmitte (m); Beine der Bank liegen bis 0,27 m davor
+const ACT_SIT_SLIDE := 0.9            # Sekunden, in denen die Figur an den Sitzplatz rückt (läuft mit Sitting_Enter)
+const ACT_SIT_ENTER_WAIT := 1.5       # bis die Sitz-Animation ganz greift (Sitting_Enter 1,29 s plus Überblendung)
+const ACT_SIT_EXIT_TIME := 1.25       # Sitting_Exit (1,0 s) plus Überblendung, danach darf die Figur wieder gehen
+const SIT_HIPS_BACK := 0.33           # Sitting_Idle: Hüfte liegt so weit hinter dem Ursprung der Figur (gemessen)
+const SIT_HIPS_UP := 0.54             # und so hoch über dem Boden
+const SIT_JOINT_ABOVE_SEAT := 0.09    # Hüftgelenk über der Sitzfläche
+const LEAN_WALL_RANGE := 3.2          # so nah muss eine durchgehende Wand sein
+const LEAN_FEET_GAP := 0.32           # Abstand der Füße zur Wand (Kapsel 0,28 plus Luft)
+const LEAN_BACK_DEPTH := 0.12         # Tiefe des Rückens hinter der Körperachse
+const LEAN_SHOULDER_HEIGHT := 1.4     # Kippen um die Füße, bis der Rücken an der Wand liegt
+const LEAN_TIME := 1.0                # Sekunden bis zum Anlehnen
+const SMOKE_DRAG_TIME := 1.7          # Hand am Mund
+const SMOKE_HOLD_MIN := 3.0           # Pause dazwischen
+const SMOKE_HOLD_MAX := 6.5
+const ANIM_FAR_DISTANCE := 65.0       # weiter weg lassen Figuren die Zusatzhaltungen (Hände, Unruhe) aus
+
 # --- Ton ---
 const MASTER_VOLUME_DB := -6.0
