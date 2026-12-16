@@ -13,3 +13,9 @@ const INTERACT_ROOM_DOOR := Vector3(1.0, 2.2, 0.1)
 const MARKER_KIND := "shop"
 const ROOM_HEIGHT := 3.1
 const LOW_LIGHT_RANGE := 8.0
+
+## Helligkeit aller Lampen in den Innenräumen (ein Faktor auf jede Lampe aus RoomKit.lamp). Kleiner = gemütlicher,
+## größer = greller. Ansehen ohne die Stadt: tools/shot_room.gd.
+const LIGHT_SCALE := 0.42
+## Anteil der Lampen am hellen Tag (1 = wie nachts). Dazwischen blendet das ShopSystem nach dem Umgebungslicht über.
+const LIGHT_DAY := 0.45

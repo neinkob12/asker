@@ -199,7 +199,7 @@ static func room_supermarkt(root: Node3D, title: String, rng: RandomNumberGenera
 	var w := 8.0
 	var d := 9.0
 	var h := ShopBalance.ROOM_HEIGHT
-	K.shell(root, w, d, h, Color(0.9, 0.9, 0.86), Color(0.7, 0.7, 0.68), Color(0.95, 0.95, 0.95))
+	K.shell(root, w, d, h, Color(0.78, 0.78, 0.74), Color(0.5, 0.5, 0.48), Color(0.84, 0.84, 0.84))
 	var pal := [Color(0.85, 0.25, 0.2), Color(0.95, 0.8, 0.25), Color(0.25, 0.55, 0.85), Color(0.3, 0.7, 0.4), Color(0.9, 0.55, 0.2), Color(0.8, 0.8, 0.82)]
 	# Regalgänge (Länge in z), Kühlwand hinten, Kasse links vorn
 	for i in 3:
@@ -218,7 +218,7 @@ static func room_waschsalon(root: Node3D, title: String, _rng: RandomNumberGener
 	var w := 6.0
 	var d := 8.0
 	var h := ShopBalance.ROOM_HEIGHT
-	K.shell(root, w, d, h, Color(0.82, 0.9, 0.95), Color(0.75, 0.78, 0.8), Color(0.95, 0.97, 1.0))
+	K.shell(root, w, d, h, Color(0.68, 0.77, 0.83), Color(0.5, 0.53, 0.56), Color(0.82, 0.85, 0.88))
 	# Reihen weißer Maschinen an den Seitenwänden, Trockner übereinander an der Rückwand
 	for side in [-1, 1]:
 		for i in 5:

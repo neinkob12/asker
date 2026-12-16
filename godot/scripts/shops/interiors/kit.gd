@@ -8,6 +8,9 @@ const LAYER := 1 << 19            # Sichtebene 20
 const WORLD_LAYER := 1            # Kollisionsebene der Welt
 
 static var _mats := {}
+## Zusätzlicher Faktor auf alle Lampen des nächsten Raums. Das ShopSystem setzt ihn vor dem Bauen: Am Tag kommt viel
+## Umgebungslicht dazu, dann leuchten die Lampen schwächer (sonst wird ein heller Raum weiß).
+static var light_factor := 1.0
 
 
 static func mat(c: Color, rough := 0.9) -> ShaderMaterial:
@@ -116,7 +119,7 @@ static func lamp(parent: Node3D, pos: Vector3, color: Color, energy := 1.4, rang
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = color
-	l.light_energy = energy
+	l.light_energy = energy * ShopBalance.LIGHT_SCALE * light_factor
 	l.omni_range = range_m
 	l.shadow_enabled = false
 	parent.add_child(l)

@@ -234,6 +234,7 @@ func _build_room(p: ShopPlace) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(p.shop_id)
 	var accent := Color(String(p.kind_def["sign"]["bg"]))
+	RoomKit.light_factor = _lamp_factor()
 	_room_info = Rooms.build(String(p.kind_def["interior"]), _room, p.title, rng, accent)
 	p.counter_pos = ShopBalance.ROOM_ORIGIN + (_room_info["counter"] as Vector3)
 	# Tür nach draußen
@@ -266,6 +267,14 @@ func _build_room(p: ShopPlace) -> void:
 	clerk.stand_still(false)
 	clerk.model.rotation.y = clerk.look_yaw
 	p.clerk = clerk
+
+
+## Wie stark die Lampen im Raum leuchten: nachts voll, am Tag weniger (das Umgebungslicht von draußen wirkt auch drinnen).
+func _lamp_factor() -> float:
+	if game == null or game.day_night == null or game.day_night.env == null:
+		return 1.0
+	var day := clampf(inverse_lerp(0.34, 0.85, game.day_night.env.ambient_light_energy), 0.0, 1.0)
+	return lerpf(1.0, ShopBalance.LIGHT_DAY, day)
 
 
 func _free_room(p: ShopPlace) -> void:
