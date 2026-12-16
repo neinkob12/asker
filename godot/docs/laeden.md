@@ -41,10 +41,29 @@ Platz, Startpunkt, Tor, Grundrisse, Türen, Grasbüschel und Büsche gleich blie
 
 ## Einen Innenraum ergänzen
 
-In `scripts/shops/interiors/rooms.gd`: Funktion `room_<name>(root, title, rng, accent)` schreiben (Bausteine in `kit.gd`:
-`box`, `cyl`, `counter`, `shelf`, `table`, `chair`, `stool`, `lamp`, `text`, `shell`), ein Dictionary mit `w`, `d`, `counter`, `clerk`
-zurückgeben, den Namen in `ROOMS` und in `build` eintragen und `"interior": "<name>"` an die Art schreiben. Die Tür liegt immer
-bei z = +Tiefe/2, der Verkäufer steht hinter der Theke (kleineres z) und schaut mit `clerk_yaw = PI` zur Tür.
+Jeder Raum ist eine Datei in `scripts/shops/interiors/kinds/<art>.gd` (Klasse `Room<Art>`, Funktion `build(root, title, rng, accent)`),
+eingetragen in `ROOMS` und `_build` in `rooms.gd`; `"interior": "<art>"` steht an der Art. Die Funktion gibt ein Dictionary mit
+`w`, `d`, `counter`, `clerk`, `clerk_yaw` zurück. Die Tür liegt bei z = +Tiefe/2, der Verkäufer steht hinter der Theke (kleineres z)
+und schaut mit `clerk_yaw = PI` zur Tür.
+
+**Baukasten**
+- `RoomKit` (`kit.gd`): `shell` baut Boden, Decke, Wände, Leisten, Tür und Fenster; Flächen mit Muster über `surface` und den
+  Shader `shaders/room_surface.gdshader` (Fliesen, Dielen, Linoleum, Deckenplatten, Tapete, Vertäfelung). `lamp` ist die einzige
+  Lichtquelle (rechnet `LIGHT_SCALE` und die Tageszeit ein). `RoomKit.daylight` (0 Nacht, 1 Tag) setzt `ShopSystem._build_room`
+  vor dem Bauen; die Schaufensterscheibe (`room_window.gdshader`) zeigt dann Himmel, Häuser und Straße, nachts mit Laternenschimmer.
+- `RoomBatch` (`batch.gd`): Kleinteile (Boxen, Zylinder, Kugeln, Keile) mit Farbe je Ecke werden zu **einem** Netz gebündelt
+  (`commit`), samt Kollision (`solid`, `solid_cyl`). So bleibt ein Raum bei etwa 10 Netzen.
+- `RoomProps` (`props.gd`): fertige Dinge (Stühle, Tische, Theke mit Kasse, Regale mit Waren, Kühlschrank, Truhe, Flaschen, Dosen,
+  Pflanze, Bild, Uhr, Preisschienen, Spielautomat, Tafeln …).
+
+**Abwechslung** je Laden: Der Würfel `rng` stammt aus der Kennung des Ladens. Er wählt eine von zwei bis drei Farbwelten und lässt
+zwei bis drei Dinge den Platz oder die Sorte wechseln. Ansehen mit `tools/shot_room.gd -- --art=<art> --samen=<n>`
+(`--blick=tuer|theke|oben|fenster|links|rechts`, `--tag=1` für Tag).
+
+**Freihalten (wird von `check_shops.gd` geprüft)**: Am Erscheinungspunkt (0, 0,12, d/2 − 1,4) und auf dem L-Weg bis vor die
+Theke (1,2 m breit) steht nichts Festes. Von Augenhöhe und von 3 m vor dem Verkäufer geht eine Sichtlinie zur Brust des
+Verkäufers ohne Körper der Kollisionsebene 1. Höchstens 450 Netze je Raum, Bauzeit unter 80 ms, alle Teile auf `RoomKit.LAYER`
+ohne Schatten.
 
 ## Eine Ware ergänzen
 
