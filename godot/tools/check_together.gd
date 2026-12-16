@@ -94,6 +94,7 @@ func _initialize() -> void:
 				with_marker += 1
 	ok(enterable >= 20, "mindestens 20 Läden zum Betreten (%d)" % enterable)
 	ok(with_marker == enterable, "jeder davon hat einen Marker (%d von %d)" % [with_marker, enterable])
+	ok(game_sys.markers.has_marker("crime:dealer"), "der Waffenhändler steht auf der Karte")
 
 	print("Überfall in einem echten Laden")
 	var shop: Node = null

@@ -229,8 +229,10 @@ func _initialize() -> void:
 	armory.try_fire(aim_dir(t4.global_position + Vector3(0, 1.0, 0)))
 	await frames(3)
 	ok(g.stain_count() == 0, "Blut aus: kein neuer Fleck")
+	# Ein Rest vom Treffer eines Streifenbeamten kurz vorher darf noch abklingen; mit „Blut aus“ darf nur nichts dazukommen.
+	var edge_before: float = sys.hud_ui.edge_amount()
 	sys.hud_ui.hurt_edge(1.0)
-	ok(sys.hud_ui.edge_amount() == 0.0, "Blut aus: kein roter Bildrand")
+	ok(sys.hud_ui.edge_amount() <= edge_before and not sys.hud_ui.edge_rect.visible, "Blut aus: kein roter Bildrand")
 	sys.set_blood(true)
 	for i in CrimeBalance.BLOOD_STAINS_MAX + 20:
 		g.stain_at(pl.global_position + Vector3(float(i % 9) * 0.5, 0, -3.0 - float(i / 9) * 0.5), 0.5)
