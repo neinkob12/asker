@@ -217,7 +217,7 @@ Prüfungen auf einen Blick: `python3 tools/build_world.py` (Aufstellung, 0 Verst
 
 ## Physik
 
-Bewegliche Dinge sind echte Starrkörper (`scripts/phys_props.gd`): Mülltonnen, Kisten, Flaschen, Hütchen, Stühle, Aufsteller. Sie liegen schlafend und werden nur im Umkreis von 45 m um den Spieler lebendig. Autos haben Schaden (`scripts/car_damage.gd`: Beulen, Scheinwerfer, Lack). Ebenen: 1 Welt, 2 Spieler, 4 Fahrzeuge, 8 Passanten, 16 Ragdoll-Knochen, 32 Dinge. Fahrzeuge stoßen mit 1, 4, 8 und 16 zusammen, also auch mit liegenden Ragdolls. Prüfung: `tools/check_physics.gd` (41 Prüfungen), Bild `tools/shot_damage.gd`. Bekannt: In `check_game.gd` meldet die Engine rund 46-mal `p_elem->_root` (self_list.h) direkt nach dem Beenden des Handels, nur mit aktiven Dingen; harmlos, die Prüfung bleibt grün.
+Bewegliche Dinge sind echte Starrkörper (`scripts/phys_props.gd`): Mülltonnen, Kisten, Flaschen, Hütchen, Stühle, Aufsteller. Sie liegen schlafend und werden nur im Umkreis von 45 m um den Spieler lebendig. Autos haben Schaden (`scripts/car_damage.gd`: Beulen, Scheinwerfer, Lack). Ebenen: 1 Welt, 2 Spieler, 4 Fahrzeuge, 8 Passanten, 16 Ragdoll-Knochen, 32 Dinge. Fahrzeuge stoßen mit 1, 4, 8 und 16 zusammen, also auch mit liegenden Ragdolls. Prüfung: `tools/check_physics.gd` (41 Prüfungen), Bild `tools/shot_damage.gd`. Die frühere Engine-Meldung `p_elem->_root` (self_list.h) ist behoben: Das Pausenmenü hob die Pause mitten im Physikschritt auf (aus dem Signal `physics_frame`); `menus.close()` wartet jetzt bis zum nächsten Prozessbild.
 
 ## Animationen
 
@@ -228,6 +228,35 @@ Das Paket (Quaternius, 46 Clips) liefert Idle, Idle_Talking, Walk, Jog_Fwd, Sitt
 - Sitzplätze aus den Bänken (`scripts/seats.gd`, zwei je Bank), Anlehnen über Strahlen zur nächsten Wand (`_find_wall`), Werte in `scripts/balance.gd`, Abschnitt "Animationen".
 - Treffer, Flucht, Taumeln und Ragdoll räumen Handlungen ab (`_stop_all`); weiter als `ANIM_FAR_DISTANCE` (65 m) laufen keine Ebenen.
 - Prüfung `tools/check_anim.gd` (38 Prüfungen, rund 100 s), Nahaufnahmen `tools/shot_anim.gd -- --out=<Ordner> --shots=sit=sit@35,...`.
+
+## Fehlerrunde (Dezember 2026)
+
+Auftrag: einmal alles bereinigen, nichts Neues. In diesem Zweig gibt es **keine fahrende Stadtbahn und keinen Verkehr**; Bahn (drei Meshes) und Bus
+sind feste Kulisse (`world_builder._add_transit`). Geprüft wurde deshalb, ob sie in der Welt stecken (`check_transit.gd`), nicht, ob sie fahren.
+
+| Fehler | Ursache | Behebung |
+|---|---|---|
+| 27 Warnungen `owner 'two_wheelers'`, `p_elem->_root`, alle GDScript-Warnungen | Knoten ohne Besitzer nach `remove_child`; Pause im Physikschritt aufgehoben; unbenutzte Parameter, überdeckte Namen, Ganzzahldivision | `owner = null`; `menus.close()` über `process_frame`; sauber behoben (nichts abgeschaltet), `tools/load_all.gd -d` zeigt 0 |
+| Mülleimer an der Säule lag umgekippt, zwei hingen schief an der Laterne | Modell `litter` stand in `PhysProps.FROM_WORLD`, die Säule war ein freier Starrkörper | fest wie die Laterne |
+| Flaschen schwarz, halb im Boden | dunkle Farben ohne Licht, Zweiflächen-Netz fehlte | helle Farben mit Etikett und leichtem Eigenleuchten |
+| Asphalt-Zungen im Platzpflaster, sinnlose Bordsteinbögen | Puffer der Fußgängerstraßen mit runden Enden ragten in die Fahrbahnen | flache Enden, Fahrbahnen abgezogen, Flächen geschlossen und geglättet (`build_ground`) |
+| Auto im Tor, Büdchen versperrt den Ausgang | Büdchen stand bei (-16, 4) vor der südlichen Mündung | nach (-6,5; 2,2) versetzt |
+| Ladenfronten passten nicht zur Art, Schaufenster flache Flächen | Zufallswahl ohne Ladenart | `FRONT_RULES` je Ladenart, Blumeneimer; Fassadenshader zeigt Regale und Ware |
+| Bahn im Wartehäuschen | `stops.py` drehte Boxen um das falsche Vorzeichen (`atan2(-dy, dx)`), Dach ragte bis 4,8 m seitlich | `atan2(dy, dx)` an vier Stellen |
+| Bus auf Auto und Gehweg | Ursprung des Busses ist die Mitte, Platz und Prüfung nahmen das Heck an | Platzsuche an der Bonner Straße, Prüfregeln in `check_placement.py` |
+| Fenster, Anzeigen, Haltestellenschild, Werbetafel weiß | Material `window_lit` und `sign` mit Leuchtstärke 1 aus der GLB, Bloom ab 0,85 | gedämpfte Leuchtwerte, Tafeln mit Text (`Label3D`), Bloom-Schwelle 1,0 |
+| Tisch und Stühle fielen aus der Welt | Sonnenschirm hatte einen Kollisionskasten über die ganze Höhe, Tisch und Stühle entstanden darin | Schirm ohne Kollision (steht im Tisch) |
+| Fahrräder am Start flogen 40 m hoch | `Riding` macht sie fahrbar, `PhysProps` setzte am selben Ort einen zweiten Körper in deren Kollisionskasten | `WorldBuilder.claimed`; `PhysProps` lässt sie aus |
+
+Neue Prüfungen (alle `godot --headless --path godot --script tools/<name>.gd`):
+- `check_rest.gd`: je Zelle 10 s Physik; kein Ding bewegt sich mehr als 5 cm, dreht sich mehr als 5 Grad oder steckt am Start in fester Kollision (Passanten und Kunden sind dabei ausgeschaltet).
+- `check_drive.gd` (Strecken aus `drive_routes.json`, neu mit `python3 tools/export_routes.py`): Testauto fährt alle Straßen und das Tor; Fehler nur, wenn es an Boden oder Bordstein hängen bleibt; Poller vor dem Tor müssen sperren. Hinweise sind Hindernisse (Streife, Weltrand).
+- `check_transit.gd`: Bahn und Bus gegen die feste Welt.
+- `check_log.sh`: zählt WARNING/ERROR/SCRIPT ERROR bei `load_all -d`, fünf Minuten `session_run.gd` und `check_game.gd`. Ausgenommen (nur kopflos beim Beenden): `RID allocations ... leaked at exit`, `Leaked instance dependency`, `ObjectDB instances were leaked`, `resources still in use at exit`, `Pages in use exist at exit`.
+- `tools/plot_ground.py out.png x0 y0 x1 y1` zeichnet Boden, Häuser, Autos und Dinge von oben (Datenkoordinaten).
+- Hinweis zu Skripten mit `extends SceneTree`: Typen wie `Vehicle` oder `Pedestrian` nicht annotieren, sie ziehen Skripte vor dem Laden der Autoloads (`Sfx`) und scheitern; so war `check_peds.gd` kaputt.
+
+Offen: Der Straßenrand des Platzes hat noch kleine Knicke (Bild `bugs/blob`); Straßenstücke am Weltrand enden an der Randwand.
 
 ## Aktualisieren unter Windows
 

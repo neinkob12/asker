@@ -4,9 +4,15 @@ extends SceneTree
 func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
-	for i in 4:
+	var guard := 0
+	while not main.game_ready and guard < 600:
 		await physics_frame
+		guard += 1
 	var peds: Array = main.peds.peds
+	if peds.is_empty():
+		print("FEHLER keine Passanten")
+		quit(1)
+		return
 	print("Passanten: ", peds.size())
 	var start := []
 	for p in peds:
@@ -31,7 +37,7 @@ func _initialize() -> void:
 	var before: Vector3 = victim.global_position
 	victim.hit(Vector3(1, 0.2, 0).normalized())
 	await physics_frame
-	print("nach Schlag: Zustand RAGDOLL=%s" % (victim.state == 2))
+	print("nach Schlag: Zustand RAGDOLL=%s" % (victim.state == victim.State.RAGDOLL))
 	var track := []
 	for i in 60 * 7:
 		await physics_frame

@@ -91,7 +91,8 @@ func _run() -> void:
 	var pp = main.physprops
 	var pl = main.player
 	print("Streaming")
-	ok(pp.entries.size() > 150, "Gegenstände vorhanden (%d Einträge)" % pp.entries.size())
+	# Mülleimer an der Säule (52) sind seit der Fehlerrunde fest und keine Einträge mehr; rund 140 bleiben
+	ok(pp.entries.size() > 100, "Gegenstände vorhanden (%d Einträge)" % pp.entries.size())
 	await wait(1.0)
 	ok(pp.active_count <= Balance.PROP_MAX_ACTIVE, "Aktive Körper am Start: %d (Grenze %d)" % [pp.active_count, Balance.PROP_MAX_ACTIVE])
 	var far := 0
