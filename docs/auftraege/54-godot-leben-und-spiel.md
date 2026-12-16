@@ -22,7 +22,10 @@ Fünf Teile laufen gleichzeitig, je einer pro Sitzung. Damit sie sich nicht in d
 ## Arbeiten im Projekt
 
 - Godot 4.8: `godot` liegt im Pfad (`/usr/local/bin/godot`). Nach dem Auschecken einmal `godot --headless --path godot --import`.
-- Python-Werkzeuge in `godot/tools/` brauchen `numpy`, `shapely`, `mapbox-earcut` (installiert).
+- **Eigener Speicherort je Teil**, sonst überschreiben sich gleichzeitig laufende Prüfungen den Spielstand (`user://`):
+  vor jedem Godot-Aufruf `export XDG_DATA_HOME=/tmp/godot-xdg-<bereich>` (z. B. `/tmp/godot-xdg-traffic`).
+- Neue Skripte bekommen beim Import eine `.gd.uid`-Datei: mit committen. Den Ordner `godot/.godot/` nie committen.
+- Python-Werkzeuge in `godot/tools/` brauchen `numpy`, `shapely`, `mapbox-earcut` (installiert); weitere Pakete mit `pip install`.
 - Koordinaten: Daten haben x nach Osten, y nach Norden. Godot: x gleich, **z = −y**, y ist die Höhe. `WorldBuilder.at(x, y, h)`
   rechnet um. Die Karte reicht von −220 bis +220 m; Gehwege liegen `WorldBuilder.CURB` über der Fahrbahn.
 - Physik-Ebenen: 1 Welt, 2 Spieler, 4 Fahrzeuge, 8 Passanten, 16 Ragdoll-Knochen, 32 Gegenstände.
@@ -136,8 +139,10 @@ Jeder Teil ändert nur seine Dateien. Alles andere wird gelesen, nicht geändert
 | Läden | `scripts/shops/**`, `scripts/shopfront.gd`, `scripts/world_builder.gd`, `tools/build_world.py`, `tools/shopfront.py`, `tools/facade_geo.py`, `tools/fetch_places.py`, `tools/build_shops.py`, `data/shops.json`, `data/placement.json` und alles, was `build_world.py` schreibt, `tools/check_shops.gd`, `docs/laeden.md`, `docs/recherche/laeden-chlodwigplatz.md` (im Hauptordner `docs/`) |
 | Überfälle | `scripts/crime/**`, `scripts/weapons/**`, `scripts/player.gd`, `scripts/hands.gd`, `scripts/patrol.gd`, `scripts/pedestrian.gd`, `scripts/ragdoll.gd`, `tools/check_crime.gd`, `docs/ueberfaelle.md` |
 
-(Pfade ohne Angabe liegen unter `godot/`.) `scripts/sfx.gd` und `tools/build_audio.py` darf jeder **nur ergänzen** (neue Klänge
-in eigener Zeile); neue Klänge besser als eigene Datei im eigenen Ordner abspielen.
+(Pfade ohne Angabe liegen unter `godot/`.) `scripts/sfx.gd` und `tools/build_audio.py` ändert niemand: Vorhandene Klänge
+spielt man mit `Sfx.play(name)` bzw. `Sfx.play_at(name, ort)`. Neue Klänge erzeugt jeder Teil mit einem eigenen kleinen Skript
+(`tools/build_<bereich>_audio.py`, Vorbild `tools/build_audio.py`) nach `assets/audio/<bereich>/` und spielt sie über eigene
+`AudioStreamPlayer3D`-Knoten auf den Tonkanälen, die `sfx.gd` anlegt (Namen dort in `_setup_buses`).
 
 ## Regeln für alle
 
