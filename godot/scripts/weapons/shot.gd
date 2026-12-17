@@ -55,10 +55,7 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 			gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
 			gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(r["damage"]) / 90.0, 0.4))
 			if out["killed"]:
-				var body := ped
-				ped.get_tree().create_timer(1.3).timeout.connect(func() -> void:
-					if is_instance_valid(body) and gore.is_inside_tree():
-						gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+				gore.get_tree().create_timer(1.3).timeout.connect(gore.stain_under.bind(ped, CrimeBalance.BODY_BLOOD_SIZE))
 		return out
 	if col is Vehicle:
 		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)), (col as Vehicle).to_local(pos))

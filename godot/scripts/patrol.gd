@@ -593,6 +593,4 @@ func dismiss_reinforcements() -> void:
 		if _active(o):
 			o.go_to(_edge_point(), Balance.COP_PATROL_SPEED * 3.0)
 		var cop: Pedestrian = o
-		get_tree().create_timer(16.0).timeout.connect(func() -> void:
-			if is_instance_valid(cop):
-				cop.queue_free())
+		get_tree().create_timer(16.0).timeout.connect(cop.queue_free)
