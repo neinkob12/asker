@@ -9,9 +9,11 @@ extends Node
 ##       d["place"].call("Zum Waffenhändler", dealer_node))
 ## `add(gruppe, text, aktion, bei_alles := false)`: ein Knopf; die Aktion darf einen Satz zurückgeben, der dann oben steht.
 ## `bei_alles` nimmt den Knopf in „Alles holen“ auf. `place(text, Vector3 oder Node3D)`: ein Ort zum Hinversetzen.
+## Die Taste F2 öffnet die Seite direkt aus dem Spiel (und schließt sie wieder).
 ## Startangabe `--cheats` öffnet das Pausenmenü gleich mit dieser Seite; `--systems=…` ohne `cheats` lässt das Menü weg.
 
 const PAGE := "Testmenü"
+const ACTION := "cheats_menu"       # Taste F2
 const MONEY_STEP := 1000.0          # Euro je Klick
 const GRAMS_STEP := 50              # Gramm je Klick
 const JOINTS_STEP := 5
@@ -34,6 +36,7 @@ func setup(g: Node) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS          # das Pausenmenü hält den Baum an
 	if game.menus != null:
 		game.menus.add_pause_page(PAGE, _build_page, 640)
+	Controls.add_key(ACTION, KEY_F2, "F2   Testmenü")
 	if game.args.has("cheats"):
 		Events.on("game_ready", _open_at_start)
 
@@ -43,11 +46,37 @@ func _exit_tree() -> void:
 
 
 func _open_at_start(_d: Dictionary) -> void:
-	game.menus.open_pause()
-	for pg in game.menus.pause_pages:
+	open_page()
+
+
+## Öffnet das Pausenmenü gleich mit der Seite „Testmenü“. Gibt false zurück, wenn gerade ein anderes Fenster offen ist.
+func open_page() -> bool:
+	var m: Node = game.menus
+	if m == null or (m.kind != "" and m.kind != "pause" and m.kind != "page"):
+		return false
+	if m.kind == "":
+		m.open_pause()
+	for pg in m.pause_pages:
 		if String(pg["label"]) == PAGE:
-			game.menus._open_pause_page(pg)
-			return
+			m._open_pause_page(pg)
+			return true
+	return false
+
+
+## F2: Seite auf, und ist sie schon offen, wieder zu.
+func _input(event: InputEvent) -> void:
+	if game == null or not game.game_ready or not event.is_action_pressed(ACTION):
+		return
+	if page_open():
+		game.menus.close()
+	else:
+		open_page()
+	get_viewport().set_input_as_handled()
+
+
+## Ist die Seite gerade zu sehen?
+func page_open() -> bool:
+	return is_instance_valid(status_label) and status_label.is_inside_tree() and not status_label.is_queued_for_deletion()
 
 
 # ------------------------------------------------------------------------------------------------ Einträge

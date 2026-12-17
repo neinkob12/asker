@@ -1,7 +1,7 @@
 extends SceneTree
 ## Prüft das Testmenü (scripts/cheats):  godot --headless --path godot --script tools/check_cheats.gd
 ## Seite im Pausenmenü, Geld, Ware, Joints, Heilen, Unverwundbar, Waffen (hängt das Überfall-System ein), Polizei beruhigen,
-## Uhrzeit, Versetzen, „Alles holen“, Lauf ohne die anderen Systeme, Startangabe `--cheats`.
+## Uhrzeit, Versetzen, „Alles holen“, Taste F2, Lauf ohne die anderen Systeme, Startangabe `--cheats`.
 ## Jede Prüfung druckt OK oder FEHLER; Exit-Code 1 bei Fehlern.
 
 var main: Node
@@ -66,6 +66,7 @@ func _initialize() -> void:
 		part_hour(sys)
 		await part_places(sys)
 		part_all(sys)
+		await part_key(sys)
 	await free_main()
 	await part_alone()
 	await part_start_arg()
@@ -204,6 +205,42 @@ func part_all(sys) -> void:
 
 
 ## Ohne die anderen Systeme: Die Seite baut sich, nur ohne Waffen.
+func press(action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await process_frame
+	await process_frame
+	await physics_frame
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
+
+func part_key(sys) -> void:
+	print("Taste F2")
+	var controls: Node = root.get_node("Controls")
+	ok(InputMap.has_action("cheats_menu") and (controls.help_lines as Array).has("F2   Testmenü"), "F2 ist angemeldet und steht in der Tastenhilfe")
+	if String(main.menus.kind) != "":
+		main.menus.close()
+		await frames(3)
+	await press("cheats_menu")
+	ok(String(main.menus.kind) == "page" and sys.page_open() and paused, "F2 öffnet das Testmenü und hält an (Fenster: %s)" % main.menus.kind)
+	await press("cheats_menu")
+	await frames(3)
+	ok(String(main.menus.kind) == "" and not sys.page_open() and not paused, "F2 schließt es wieder")
+	main.menus.open_pause()
+	await process_frame
+	await press("cheats_menu")
+	ok(String(main.menus.kind) == "page" and sys.page_open(), "F2 im Pausenmenü springt auf die Seite")
+	main.menus.close()
+	await frames(3)
+	ok(String(main.menus.build_stamp).length() in [0, 7], "der Stand im Pausenmenü ist leer oder sieben Zeichen lang (%s)" % main.menus.build_stamp)
+
+
 func part_alone() -> void:
 	print("Allein")
 	await new_main({"systems": "cheats", "new": "1", "nocustomers": "1", "nopatrol": "1"})

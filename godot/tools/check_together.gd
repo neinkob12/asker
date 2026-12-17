@@ -191,6 +191,27 @@ func _initialize() -> void:
 			print("         ", key, ": ", rects[key])
 	crime.armory.holster()
 
+	print("Pausenmenü")
+	root.size = Vector2i(960, 540)         # kleines Fenster, etwa der Spiel-Reiter des Editors
+	await frames(3)
+	main.menus.open_pause()
+	for i in 4:
+		await process_frame
+	var view: Vector2 = main.menus.root.get_viewport_rect().size
+	var texts: Array = []
+	var outside := ""
+	for b in main.menus.root.find_children("*", "Button", true, false):
+		var r: Rect2 = (b as Control).get_global_rect()
+		texts.append((b as Button).text)
+		if r.position.y < 0.0 or r.end.y > view.y or r.position.x < 0.0 or r.end.x > view.x:
+			outside += "%s; " % (b as Button).text
+	ok(texts.size() >= 8 and outside == "", "alle %d Knöpfe des Pausenmenüs liegen im Fenster %d × %d (%s)" % [texts.size(), int(view.x), int(view.y), outside])
+	for button_text in ["Weiter", "Testmenü", "Klangprobe", "Beenden"]:
+		ok(texts.has(button_text), "das Pausenmenü hat den Knopf „%s“" % button_text)
+	main.menus.close()
+	root.size = Vector2i(1280, 720)
+	await frames(4)
+
 	if traffic != null and tram != null:
 		print("Verkehr und Bahn")
 		await frames(600)

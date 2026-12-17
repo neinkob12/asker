@@ -11,6 +11,8 @@ signal quit_requested
 
 const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W treten, S bremsen, A D lenken)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        F5   Notfall-Reset"
 
+const PAUSE_WIDTH := 480.0       # Breite des Pausenmenüs: zwei Knöpfe nebeneinander
+
 var player: Player
 var kind := ""                  # "", pause, trade, shop, confirm, keys
 var root: Control
@@ -32,11 +34,13 @@ var _open_frames := 0
 ## Zusätzliche Schalter im Pausenmenü, von Systemen angemeldet (`add_pause_toggle`): {label, get, set}
 var pause_toggles: Array = []
 var pause_pages: Array = []            # eigene Seiten im Pausenmenü (add_pause_page)
+var build_stamp := ""                  # Stand des Spiels (Kurzname des Commits), unten im Pausenmenü
 
 
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	build_stamp = read_build_stamp()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,35 +207,81 @@ func open_pause() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	v.add_child(_btn("Weiter", close))
-	v.add_child(_btn("Tasten", open_keys))
+	# Schalter und Seiten stehen zu zweit nebeneinander: Mit jedem System kam ein Knopf dazu, untereinander ragte das Menü in
+	# kleinen Fenstern (etwa im Spiel-Reiter des Editors) oben und unten aus dem Bild.
+	var switches: Array = [_btn("Tasten", open_keys)]
 	var tips := _btn("Hinweise: %s" % ("an" if GameState.tips_enabled else "aus"), func() -> void: pass)
 	tips.pressed.connect(func() -> void:
 		GameState.tips_enabled = not GameState.tips_enabled
 		tips.text = "Hinweise: %s" % ("an" if GameState.tips_enabled else "aus"))
-	v.add_child(tips)
+	switches.append(tips)
 	var snd := _btn("Ton: %s" % ("an" if Sfx.enabled else "aus"), func() -> void: pass)
 	snd.pressed.connect(func() -> void:
 		Sfx.enabled = not Sfx.enabled
 		snd.text = "Ton: %s" % ("an" if Sfx.enabled else "aus"))
-	v.add_child(snd)
+	switches.append(snd)
 	var amb := _btn("Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"), func() -> void: pass)
 	amb.pressed.connect(func() -> void:
 		Sfx.ambience_enabled = not Sfx.ambience_enabled
 		amb.text = "Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"))
-	v.add_child(amb)
+	switches.append(amb)
 	for tg in pause_toggles:
 		var entry: Dictionary = tg
 		var tb := _btn("%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"], func() -> void: pass)
 		tb.pressed.connect(func() -> void:
 			(entry["set"] as Callable).call(not (entry["get"] as Callable).call())
 			tb.text = "%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"])
-		v.add_child(tb)
+		switches.append(tb)
+	_pause_rows(v, switches)
+	var pages: Array = []
 	for pg in pause_pages:
 		var page: Dictionary = pg
-		v.add_child(_btn(String(page["label"]), func() -> void: _open_pause_page(page)))
-	v.add_child(_btn("Neues Spiel", open_confirm_new))
-	v.add_child(_btn("Beenden", func() -> void: quit_requested.emit()))
-	_centered(v, 320)
+		pages.append(_btn(String(page["label"]), func() -> void: _open_pause_page(page)))
+	_pause_rows(v, pages)
+	_pause_rows(v, [_btn("Neues Spiel", open_confirm_new), _btn("Beenden", func() -> void: quit_requested.emit())])
+	if build_stamp != "":
+		var stamp := Glass.label("Stand %s" % build_stamp, 12, Glass.DIM)
+		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(stamp)
+	_centered(v, PAUSE_WIDTH)
+
+
+## Legt Knöpfe zu zweit nebeneinander in `box`, beide gleich breit; bleibt einer übrig, bekommt er die ganze Zeile.
+func _pause_rows(box: VBoxContainer, buttons: Array) -> void:
+	var row: HBoxContainer = null
+	for b in buttons:
+		if row == null or row.get_child_count() >= 2:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			box.add_child(row)
+		var c := b as Control
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(c)
+
+
+## Kurzname des Standes, mit dem das Spiel gestartet wurde (die ersten sieben Zeichen des Git-Commits). So sieht man im
+## Pausenmenü, ob wirklich die neueste Fassung läuft. Gelesen aus dem Git-Ordner neben dem Projekt; fehlt der (fertiger
+## Export, anderer Aufbau), bleibt der Text leer.
+static func read_build_stamp() -> String:
+	var git := ProjectSettings.globalize_path("res://").path_join("../.git").simplify_path()
+	var head := _read_text(git.path_join("HEAD"))
+	if head == "":
+		return ""
+	if not head.begins_with("ref: "):
+		return head.substr(0, 7)
+	var ref := head.substr(5).strip_edges()
+	var commit := _read_text(git.path_join(ref))
+	if commit == "":
+		for line in _read_text(git.path_join("packed-refs")).split("\n"):
+			if line.strip_edges().ends_with(" " + ref):
+				commit = line.strip_edges().split(" ")[0]
+	return commit.substr(0, 7)
+
+
+static func _read_text(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	return FileAccess.get_file_as_string(path).strip_edges()
 
 
 func open_keys() -> void:

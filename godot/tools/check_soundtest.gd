@@ -114,8 +114,10 @@ func part_play(sys) -> void:
 	ok(btn.text == "Abspielen", "der Knopf heißt „Abspielen“")
 	sys.player.stop()
 	btn.pressed.emit()
+	# gleich nachsehen: Der Schlag-Ton ist kurz, unter Last wäre er nach ein paar Bildern schon zu Ende
+	var started: bool = sys.player.playing and sys.player.stream != null
 	await frames(4)
-	ok(sys.player.playing and sys.player.stream != null, "ein Klick setzt den Player in Gang")
+	ok(started, "ein Klick setzt den Player in Gang")
 	ok(String(sys.status_label.text).contains("punch"), "die Anzeige nennt den Ton (%s)" % sys.status_label.text)
 	var first_stream = sys.player.stream
 	btn.pressed.emit()

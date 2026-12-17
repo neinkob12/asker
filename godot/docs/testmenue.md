@@ -1,6 +1,7 @@
 # Testmenü
 
 Eine Seite im Pausenmenü (Esc, dann „Testmenü“), auf der man sich zum Ausprobieren alles holt, ohne es sich zu verdienen.
+Die Taste **F2** öffnet die Seite direkt aus dem Spiel und schließt sie wieder.
 Es ist ein eigenes System (`godot/scripts/cheats/cheat_system.gd`) und kennt nur den Kern. Direkt dorthin: `-- --cheats`.
 Ohne das Menü spielen: `-- --systems=game,traffic,tram,shops,crime`.
 
@@ -43,5 +44,12 @@ Stellwerte (Beträge je Klick, Uhrzeiten) stehen oben in `cheat_system.gd`.
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_cheats.gd` (44 Prüfungen: Seite, jeder Knopf, Versetzen, „Alles holen“, Lauf ohne
+`godot --headless --path godot --script tools/check_cheats.gd` (49 Prüfungen: Seite, jeder Knopf, Versetzen, „Alles holen“, Taste F2, Lauf ohne
 die anderen Systeme, Startangabe).
+
+## Der Knopf fehlt?
+
+Unten im Pausenmenü steht der Stand, mit dem das Spiel läuft („Stand“ und sieben Zeichen, der Kurzname des Commits;
+`Menus.read_build_stamp`). Steht dort nichts oder ein älterer Kurzname, läuft noch eine alte Fassung: Dann fehlen auch das
+Testmenü und F2. Das Pausenmenü legt seine Knöpfe in Zweierreihen (`Menus._pause_rows`), damit es auch in ein kleines
+Fenster passt; `check_together` prüft das bei 960 × 540.

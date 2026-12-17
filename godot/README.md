@@ -25,6 +25,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, Laden betreten und verlassen, Verkäufer und Auftraggeber ansprechen, Auto nehmen (geparkt oder aus dem Verkehr), einsteigen/aussteigen (nur das Nächste im Blick) |
 | Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
 | F9 | Neues Spiel (mit Nachfrage) |
+| F2 | Testmenü: Geld, Ware, Waffen, Orte per Klick (auch über Esc › Testmenü) |
 | J | Am Boden: Joint rauchen (35 % Gesundheit) |
 | Enter | Am Boden: aufgeben (nach 20 s von selbst) |
 | W / S, A / D im Auto | Gas / Bremse und Rückwärts, Lenken |
