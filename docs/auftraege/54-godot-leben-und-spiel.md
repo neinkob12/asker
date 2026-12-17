@@ -51,6 +51,8 @@ die Skripte aus `SYSTEMS`, wenn die Datei existiert, hängt sie als Kind `System
 | `tram` | `res://scripts/life/tram/tram_system.gd` | Stadtbahn |
 | `shops` | `res://scripts/shops/shop_system.gd` | Läden: Lage, Türen, Innenräume |
 | `crime` | `res://scripts/crime/crime_system.gd` | Waffen, Überfälle, Polizei |
+| `soundtest` | `res://scripts/soundtest/sound_test_system.gd` | Klangprobe im Pausenmenü |
+| `cheats` | `res://scripts/cheats/cheat_system.gd` | Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick |
 
 Ein System ist ein `extends Node` (oder `Node3D`) mit `func setup(game: Node) -> void`. Es bekommt `game` (die Hauptszene) und
 liest daraus: `game.world` (`WorldBuilder`, `world.placement` = `data/placement.json`), `game.player`, `game.hud`, `game.menus`,
@@ -81,6 +83,8 @@ Andere Systeme nie mit `load`/`preload`/Klassennamen ansprechen, nur über Ereig
 | `crime` | `kind` (`"shot"`, `"robbery"`, `"car_theft"`, `"assault"`, `"kill"`), `pos`, `severity` (0–100) | Überfälle |
 | `robbery_started`, `robbery_finished` | `shop`, dazu `loot`, `success` | Überfälle |
 | `alarm` | `pos`, `shop` | Überfälle |
+| `cheats_collect` | `add` (Callable: Gruppe, Text, Aktion, bei „Alles holen“ dabei), `place` (Callable: Text, Vector3 oder Node3D) | Testmenü, beim Öffnen der Seite: Jedes System hängt dort seine Dinge ein (`godot/docs/testmenue.md`) |
+| `cheat_teleported` | `label`, `pos` | Testmenü, nach dem Versetzen des Spielers |
 
 Dazu die Signale von `GameState` (`died`, `revived`, `gave_up`, `arrested`, `new_game_started`, `changed`, `toast`).
 Neue Ereignisse darf jeder Teil senden; sie stehen dann in seinem Bericht.

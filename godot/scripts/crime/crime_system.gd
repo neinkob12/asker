@@ -118,6 +118,7 @@ func _wire_events() -> void:
 	Events.on("crime", _on_crime)
 	Events.on("alarm", _on_alarm)
 	Events.on("vehicle_entered", _on_vehicle_entered)
+	Events.on("cheats_collect", _on_cheats_collect)
 	GameState.died.connect(_on_player_down)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
 	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit())
@@ -127,6 +128,31 @@ func _exit_tree() -> void:
 	Events.off("crime", _on_crime)
 	Events.off("alarm", _on_alarm)
 	Events.off("vehicle_entered", _on_vehicle_entered)
+	Events.off("cheats_collect", _on_cheats_collect)
+
+
+## Testmenü (scripts/cheats): jede Waffe des Händlers samt Munition als Knopf, dazu der Weg zum Händler.
+## Eine neue Waffe in `WeaponDefs.DEFS` steht damit von selbst im Testmenü.
+func _on_cheats_collect(d: Dictionary) -> void:
+	var add: Callable = d.get("add", Callable())
+	if add.is_valid():
+		for id in WeaponDefs.for_sale():
+			var weapon: String = id
+			var def := WeaponDefs.get_def(weapon)
+			add.call("Waffen", String(def["name"]), func() -> String:
+				if not armory.has_weapon(weapon):
+					armory.give(weapon, -1, int(def["reserve_max"]))
+					return "%s geholt. Q zieht sie, R lädt nach." % String(def["name"])
+				armory.give(weapon, -1, int(def["reserve_max"]))
+				return "%s: Magazin und Reserve voll" % String(def["name"]), true)
+			add.call("Waffen", "Munition %s" % String(def["name"]), func() -> String:
+				if not armory.has_weapon(weapon):
+					return "Erst die Waffe holen"
+				var added := armory.add_ammo(weapon, int(def["ammo_pack"]) * 4)
+				return "+%d Schuss" % added if added > 0 else "Mehr kannst du nicht tragen")
+	var place: Callable = d.get("place", Callable())
+	if place.is_valid() and dealer != null and is_instance_valid(dealer.ped):
+		place.call("Zum Waffenhändler", dealer.ped)
 
 
 # --- Blut ---

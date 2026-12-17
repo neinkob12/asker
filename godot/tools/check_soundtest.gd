@@ -84,7 +84,12 @@ func part_page(sys) -> void:
 	ok(float(st["peak_db"]) < -2.0 and float(st["peak_db"]) > -4.0, "Spitze des Pistolenschusses etwa -3 dBFS (%.1f)" % float(st["peak_db"]))
 	var ogg: Dictionary = sys.measure("res://assets/audio/handleCoins.ogg")
 	ok(bool(ogg["ok"]) and not bool(ogg["has_data"]) and float(ogg["len"]) > 0.0, "OGG hat nur die Länge (%.2f s)" % float(ogg["len"]))
-	await frames(sys._pending.size() + 5)
+	# Die Rechnung läuft je gezeichnetem Bild, nicht je Physikschritt: Unter Last kommen mehrere Physikschritte auf ein Bild,
+	# deshalb hier auf gezeichnete Bilder warten.
+	var budget: int = sys._pending.size() + 20
+	while not sys._pending.is_empty() and budget > 0:
+		await process_frame
+		budget -= 1
 	ok(sys._pending.is_empty(), "die Zahlen aller Töne sind nachgerechnet")
 	var all_ok := true
 	for p in sys._stats:

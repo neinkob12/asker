@@ -22,6 +22,7 @@ var save_path := "user://savegame.json"
 var autosave_enabled := true
 
 var health := Balance.HEALTH_MAX
+var invulnerable := false          # Testmenü: kein Schaden (steht nicht im Spielstand)
 var dirty := Balance.START_DIRTY
 var clean := Balance.START_CLEAN
 var stock: Dictionary = {}          # Sorte -> Gramm
@@ -177,7 +178,7 @@ func set_attention(value: float) -> void:
 # --- Gesundheit, Sterben ---
 
 func hurt(amount: float) -> void:
-	if down or amount <= 0.0:
+	if down or amount <= 0.0 or invulnerable:
 		return
 	health = maxf(health - amount, 0.0)
 	since_hit = 0.0

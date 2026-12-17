@@ -30,7 +30,7 @@ var shop_visited := false
 var traded := false
 var args := {}
 var _pos_timer := 0.0
-var systems := {}                    # geladene Systeme: Kurzname ("traffic", "tram", "shops", "game", "crime") -> Node
+var systems := {}                    # geladene Systeme: Kurzname ("traffic", "tram", "shops", "game", "crime", …) -> Node
 const PED_COUNT := 30
 ## Systeme, die sich selbst einhängen (Auftrag 54, docs/auftraege/54-godot-leben-und-spiel.md): je ein Node-Skript mit
 ## `func setup(game: Node) -> void`. Fehlt die Datei, läuft das Spiel ohne dieses System. Reihenfolge = Ladereihenfolge.
@@ -42,6 +42,7 @@ const SYSTEMS := [
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
 	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
+	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],

@@ -1,0 +1,47 @@
+# Testmenü
+
+Eine Seite im Pausenmenü (Esc, dann „Testmenü“), auf der man sich zum Ausprobieren alles holt, ohne es sich zu verdienen.
+Es ist ein eigenes System (`godot/scripts/cheats/cheat_system.gd`) und kennt nur den Kern. Direkt dorthin: `-- --cheats`.
+Ohne das Menü spielen: `-- --systems=game,traffic,tram,shops,crime`.
+
+## Was drin ist
+
+| Gruppe | Knöpfe | Woher |
+| --- | --- | --- |
+| oben | „Alles holen“: Geld, Ware, Joints, volle Gesundheit, jede Waffe mit voller Munition | Testmenü |
+| Geld | +1.000 € Schwarzgeld, +1.000 € sauber | Testmenü |
+| Ware | +50 g, +5 Joints | Testmenü |
+| Waffen | je Waffe des Händlers ein Knopf (voll geladen) und „Munition“ (+48 Schuss bis zur Obergrenze) | Überfälle |
+| Körper | Voll heilen, Unverwundbar an/aus | Testmenü |
+| Polizei | Polizei beruhigen (Aufmerksamkeit 0, Verfolgung und Alarm zu Ende) | Testmenü |
+| Uhrzeit | Morgen 8, Mittag 13, Abend 20, Nacht 1 Uhr | Testmenü |
+| Orte | Zum Büdchen, die Treffpunkte der Kunden, Zum Waffenhändler | Testmenü, Überfälle |
+
+Über den Knöpfen steht der Stand (Schwarzgeld, sauberes Geld, Ware, Joints, Gesundheit) und der letzte Satz, was passiert ist.
+Versetzen geht nur zu Fuß und draußen: Im Laden (der Innenraum liegt weit abseits der Karte) und im Fahrzeug würde der Zustand
+der anderen Systeme reißen. Danach schließt sich das Menü. „Unverwundbar“ (`GameState.invulnerable`) steht nicht im Spielstand;
+festgenommen werden kann man trotzdem.
+
+## Etwas Neues einhängen
+
+Wer ein neues Ding zum Einsammeln baut (Waffe, Fahrzeug, Schlüssel, Gegenstand einer Mission), hängt es **im eigenen System** ein.
+Das Testmenü fragt beim Öffnen der Seite mit dem Ereignis `cheats_collect`:
+
+```gdscript
+Events.on("cheats_collect", func(d: Dictionary) -> void:
+    # add(gruppe, text, aktion, bei_alles := false): Die Aktion darf einen Satz zurückgeben, er steht dann oben.
+    d["add"].call("Waffen", "Schrotflinte", func() -> String:
+        armory.give("shotgun")
+        return "Schrotflinte geholt", true)
+    # place(text, Vector3 oder Node3D): ein Ort zum Hinversetzen
+    d["place"].call("Zum Hehler", fence_node))
+```
+
+Neue Gruppen erscheinen von selbst hinter den festen (`GROUP_ORDER`). Läuft das Testmenü nicht, hört niemand zu und nichts bricht.
+Waffen brauchen keinen eigenen Eintrag: Das Überfall-System hängt alles ein, was in `WeaponDefs.DEFS` einen Preis hat.
+Stellwerte (Beträge je Klick, Uhrzeiten) stehen oben in `cheat_system.gd`.
+
+## Prüfen
+
+`godot --headless --path godot --script tools/check_cheats.gd` (44 Prüfungen: Seite, jeder Knopf, Versetzen, „Alles holen“, Lauf ohne
+die anderen Systeme, Startangabe).
