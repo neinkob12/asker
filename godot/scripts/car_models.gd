@@ -16,8 +16,8 @@ const SPECS := {
 }
 
 ## Unterordner von assets/vehicles/ mit den Autos aus dem Kenney Car Kit (CC0, umgewandelt mit tools/build_kenney_cars.py).
-## Leer = die alten eigenen Modelle (zurzeit an: die Kenney-Autos sehen kantiger aus, siehe Vergleich in tools/shot_cars.gd). "kenney" schaltet sie ein. Gilt nur für Namen, zu denen es dort eine Datei gibt (Bus und Bahn bleiben).
-static var folder := ""
+## "kenney" = Autos aus dem Kenney Car Kit (zum Ausprobieren an, sie sehen kantiger aus; Vergleich in tools/shot_cars.gd). Leer = die alten eigenen Modelle. Gilt nur für Namen, zu denen es dort eine Datei gibt (Bus und Bahn bleiben).
+static var folder := "kenney"
 
 static var _merged: Dictionary = {}
 static var _far: Dictionary = {}
