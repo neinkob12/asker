@@ -17,6 +17,9 @@ const STEP_HEIGHT := 0.38
 const MOUSE_SENS := 0.0022
 const STEP_LENGTH := 0.85        # Meter je Schritt (Ton), beim Sprinten länger (STEP_LENGTH_SPRINT)
 const STEP_LENGTH_SPRINT := 1.35
+const BASE_FOV := 78.0
+const AIM_FOV_RATE := 11.0          # wie schnell der Blickwinkel beim Zielen nachläuft
+const RECOIL_RETURN := 7.0          # Kamerasprung des Schusses klingt mit dieser Rate ab (1/s)
 
 var head: Node3D
 var camera: Camera3D
@@ -40,6 +43,11 @@ var down_t := 0.0             # 0 steht, 1 liegt
 var standing_up := 0.0        # Restzeit des Aufstehens
 var step_dist := 0.0
 var damage_shake := 0.0
+# Schusswaffen (Auftrag 54): `weapon_drawn` setzt `Armory`; mit gezogener Waffe heißen die Maustasten Schießen und Zielen
+var weapon_drawn := false
+var aiming := false           # rechte Maustaste mit gezogener Waffe
+var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
+var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
 
 
 func _ready() -> void:
@@ -59,7 +67,7 @@ func _ready() -> void:
 	head.position.y = EYE_HEIGHT
 	add_child(head)
 	camera = Camera3D.new()
-	camera.fov = 78.0
+	camera.fov = BASE_FOV
 	camera.near = 0.06
 	camera.far = 900.0
 	head.add_child(camera)
@@ -157,12 +165,18 @@ func _physics_process(delta: float) -> void:
 		camera.rotation.x = sin(Time.get_ticks_msec() * 0.05) * 0.03 * damage_shake
 	else:
 		camera.rotation.x = 0.0
-	# Fäuste
+	# Fäuste (mit gezogener Waffe: rechte Maustaste zielt, linke schießt `Armory`)
 	punch_cooldown -= delta
-	blocking = acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if acting and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
+	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	blocking = block_held and not weapon_drawn
+	aiming = block_held and weapon_drawn
+	if acting and not weapon_drawn and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
+	recoil_off = move_toward(recoil_off, 0.0, absf(recoil_off) * RECOIL_RETURN * delta + 0.0004)
+	head.rotation.x = pitch + recoil_off
+	camera.fov = lerpf(camera.fov, aim_fov if aiming else BASE_FOV, clampf(delta * AIM_FOV_RATE, 0.0, 1.0))
+	hands.set_aim(1.0 if aiming else 0.0)
 	hands.update_motion(delta, moving, bob_t, blocking)
 	_update_focus()
 	if global_position.y < -15.0:
@@ -237,7 +251,7 @@ func _resolve_punch() -> void:
 		hit = {"collider": res[0]["collider"]}
 	Sfx.play("punch", -4.0)
 	var c: Object = hit["collider"]
-	if c is Node3D and (c as Node).is_in_group("pedestrians"):
+	if c is Node3D and ((c as Node).is_in_group("pedestrians") or (c as Node).is_in_group("clerks")):
 		var d := fwd
 		d.y = 0.2
 		punch_hit.emit(c, d.normalized())
@@ -259,6 +273,11 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 	GameState.hurt(a)
 	damage_shake = 1.0
 	Sfx.play("hit", -2.0)
+
+
+## Kamerasprung eines Schusses (Grad nach oben); die Mausrichtung bleibt, der Sprung klingt wieder ab.
+func kick_recoil(degrees: float) -> void:
+	recoil_off += deg_to_rad(degrees)
 
 
 func begin_stand_up(time: float) -> void:
@@ -285,6 +304,36 @@ func _update_focus() -> void:
 		elif c is Node and (c as Node).is_in_group("dealer"):
 			focus = "E  Mit Hein reden"
 			focus_target = c
+		elif c is Node and (c as Node).has_method("hijack"):
+			# Fahrendes oder wartendes Fahrzeug des Verkehrs: `hijack()` gibt es an den Spieler ab (Auftrag 54)
+			focus = "E  Auto nehmen"
+			focus_target = c
+		elif c is Node:
+			var it := Player.find_interactable(c as Node)
+			if it != null:
+				var text := String(it.call("interact_hint", self))
+				if text != "":
+					focus = text
+					focus_target = c
+
+
+## Sucht am getroffenen Körper und bis zu vier Eltern darüber etwas Ansprechbares (Auftrag 54): ein Knoten mit den Methoden
+## `interact_hint(player) -> String` (leer = gerade nicht ansprechbar) und `interact(player)`, oder ein Knoten mit dem Meta
+## `interactable`, das auf ein Objekt mit diesen beiden Methoden zeigt (so wird auch ein fremder Knoten ansprechbar).
+static func find_interactable(node: Node) -> Object:
+	var n := node
+	for i in 5:
+		if n == null:
+			return null
+		if n.has_method("interact_hint") and n.has_method("interact"):
+			return n
+		if n.has_meta("interactable"):
+			var o: Variant = n.get_meta("interactable")
+			if typeof(o) == TYPE_OBJECT and is_instance_valid(o) and (o as Object).has_method("interact_hint") \
+					and (o as Object).has_method("interact"):
+				return o
+		n = n.get_parent()
+	return null
 
 
 func _input(event: InputEvent) -> void:
@@ -292,7 +341,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") and focus_target != null and can_act():
 		var c := focus_target
-		if c.has_meta("parked_car") or c.is_in_group("vehicles"):
+		if c.has_meta("parked_car") or c.is_in_group("vehicles") or c.has_method("hijack"):
 			request_enter.emit(c)
 		else:
 			interact.emit(c)

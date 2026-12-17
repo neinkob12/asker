@@ -1,0 +1,206 @@
+class_name RoomKit
+extends RefCounted
+## Bausteine für die Innenräume der Läden: Hülle mit Flächenmustern (Shader room_surface), Fenster zur Straße, Tür, Licht, Schrift.
+## Die vielen Kleinteile sammelt RoomBatch (ein Netz je Raum), die Möbel stehen in RoomProps.
+## Alles liegt auf der Sichtebene LAYER; Sonne und Mond sind drinnen davon ausgenommen (ShopSystem), damit nur das eigene Licht
+## und das Umgebungslicht wirken. Koordinaten sind lokal zur Mitte des Raums: x quer, z in die Tiefe, die Tür liegt bei z = +Tiefe/2.
+
+const LAYER := 1 << 19            # Sichtebene 20
+const WORLD_LAYER := 1            # Kollisionsebene der Welt
+const DOOR_HALF := 0.65           # halbe Breite von Tür samt Rahmen
+
+static var _mats := {}
+## Zusätzlicher Faktor auf alle Lampen des nächsten Raums. Das ShopSystem setzt ihn vor dem Bauen: Am Tag kommt viel
+## Umgebungslicht dazu, dann leuchten die Lampen schwächer (sonst wird ein heller Raum weiß).
+static var light_factor := 1.0
+## Tageslicht draußen, 0 Nacht bis 1 Tag. Das ShopSystem setzt es vor dem Bauen (wie light_factor): Es bestimmt, wie das
+## Schaufenster aussieht (heller Himmel oder dunkelblau mit Laternenschimmer) und wie viel Licht hereinfällt.
+static var daylight := 0.0
+
+
+static func mat(c: Color, rough := 0.9) -> ShaderMaterial:
+	var key := "%s|%s" % [c.to_html(), rough]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = Mats.shader("flat")
+		m.set_shader_parameter("albedo", c)
+		m.set_shader_parameter("use_vertex_color", 0.0)
+		m.set_shader_parameter("roughness", rough)
+		_mats[key] = m
+	return _mats[key]
+
+
+static func glow(c: Color, energy := 1.2) -> StandardMaterial3D:
+	var key := "g|%s|%s" % [c.to_html(), energy]
+	if not _mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = energy
+		_mats[key] = m
+	return _mats[key]
+
+
+## Fläche mit Muster aus Weltkoordinaten. pattern siehe shaders/room_surface.gdshader.
+static func surface(pattern: int, c1: Color, c2 := Color(0.5, 0.5, 0.5), c3 := Color(0.2, 0.2, 0.2), size := 0.3, trim_h := 1.2, rough := 0.8) -> ShaderMaterial:
+	var key := "s|%d|%s|%s|%s|%s|%s|%s" % [pattern, c1.to_html(), c2.to_html(), c3.to_html(), size, trim_h, rough]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/room_surface.gdshader")
+		m.set_shader_parameter("pattern", pattern)
+		m.set_shader_parameter("c1", c1)
+		m.set_shader_parameter("c2", c2)
+		m.set_shader_parameter("c3", c3)
+		m.set_shader_parameter("scale", size)
+		m.set_shader_parameter("trim_h", trim_h)
+		m.set_shader_parameter("roughness", rough)
+		_mats[key] = m
+	return _mats[key]
+
+
+static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, collide := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = pos
+	mi.layers = LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	if collide:
+		var sh := BoxShape3D.new()
+		sh.size = size
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		cs.position = pos
+		_body(parent).add_child(cs)
+	return mi
+
+
+## Ein gemeinsamer fester Körper je Raum für alle Kollisionsformen (spart Knoten).
+static func _body(parent: Node3D) -> StaticBody3D:
+	var b := parent.get_node_or_null("Fest") as StaticBody3D
+	if b == null:
+		b = StaticBody3D.new()
+		b.name = "Fest"
+		b.collision_layer = WORLD_LAYER
+		b.collision_mask = 0
+		parent.add_child(b)
+	return b
+
+
+static func lamp(parent: Node3D, pos: Vector3, color: Color, energy := 1.4, range_m := 8.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = color
+	l.light_energy = energy * ShopBalance.LIGHT_SCALE * light_factor
+	l.omni_range = range_m
+	l.shadow_enabled = false
+	parent.add_child(l)
+	return l
+
+
+static func text(parent: Node3D, txt: String, pos: Vector3, yaw: float, pixel := 0.006, color := Color(0.95, 0.9, 0.8), size := 48) -> Label3D:
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = size
+	l.pixel_size = pixel
+	l.modulate = color
+	l.shaded = false
+	l.double_sided = false
+	l.position = pos
+	l.rotation.y = yaw
+	l.layers = LAYER
+	parent.add_child(l)
+	return l
+
+
+## Hülle: Boden, Wände, Decke (alles schließt und kollidiert) mit Flächenmustern, Fußleiste, Tür in der +Z-Wand und Fenster
+## zur Straße. `style`: "floor" und "wall" je als [pattern, c1, c2, c3, size, trim_h] (nach room_surface), "ceil" als Farbe
+## oder gleiches Feld. Die Kleinteile (Leisten, Rahmen) kommen in `b`.
+static func shell(parent: Node3D, b: RoomBatch, w: float, d: float, h: float, style: Dictionary, rng: RandomNumberGenerator) -> void:
+	var t := 0.2
+	var f := _surf(style["floor"])
+	var wl := _surf(style["wall"])
+	var cl: ShaderMaterial = _surf(style["ceil"]) if style["ceil"] is Array else mat(style["ceil"] as Color)
+	box(parent, Vector3(w + 2 * t, t, d + 2 * t), Vector3(0, -t / 2.0, 0), f, true)
+	box(parent, Vector3(w + 2 * t, t, d + 2 * t), Vector3(0, h + t / 2.0, 0), cl, true)
+	box(parent, Vector3(w + 2 * t, h, t), Vector3(0, h / 2.0, -d / 2.0 - t / 2.0), wl, true)
+	box(parent, Vector3(w + 2 * t, h, t), Vector3(0, h / 2.0, d / 2.0 + t / 2.0), wl, true)
+	box(parent, Vector3(t, h, d), Vector3(-w / 2.0 - t / 2.0, h / 2.0, 0), wl, true)
+	box(parent, Vector3(t, h, d), Vector3(w / 2.0 + t / 2.0, h / 2.0, 0), wl, true)
+	var wall_c: Color = (style["wall"] as Array)[1]
+	var sk := (style["trim"] as Color) if style.has("trim") else wall_c.darkened(0.45)
+	# Fußleisten und Deckenleiste
+	b.box(Vector3(w, 0.1, 0.03), Vector3(0, 0.05, -d / 2.0 + 0.015), sk)
+	b.box(Vector3(0.03, 0.1, d), Vector3(-w / 2.0 + 0.015, 0.05, 0), sk)
+	b.box(Vector3(0.03, 0.1, d), Vector3(w / 2.0 - 0.015, 0.05, 0), sk)
+	b.box(Vector3(w, 0.07, 0.05), Vector3(0, h - 0.035, -d / 2.0 + 0.025), sk.lightened(0.1))
+	b.box(Vector3(0.05, 0.07, d), Vector3(-w / 2.0 + 0.025, h - 0.035, 0), sk.lightened(0.1))
+	b.box(Vector3(0.05, 0.07, d), Vector3(w / 2.0 - 0.025, h - 0.035, 0), sk.lightened(0.1))
+	door(b, parent, d)
+	windows(parent, b, w, d, h, rng)
+
+
+static func _surf(a: Array) -> ShaderMaterial:
+	var c2: Color = a[2] if a.size() > 2 else Color(0.5, 0.5, 0.5)
+	var c3: Color = a[3] if a.size() > 3 else Color(0.2, 0.2, 0.2)
+	var size: float = a[4] if a.size() > 4 else 0.3
+	var trim_h: float = a[5] if a.size() > 5 else 1.2
+	return surface(int(a[0]), a[1], c2, c3, size, trim_h)
+
+
+## Tür (nur Optik; der ansprechbare Körper kommt vom ShopSystem): dunkles Blatt mit Rahmen, Glas, Griff, Fußmatte.
+static func door(b: RoomBatch, parent: Node3D, d: float) -> void:
+	var z := d / 2.0 - 0.03
+	var glass := Color(0.62, 0.78, 0.9)
+	b.box(Vector3(1.1, 2.2, 0.04), Vector3(0, 1.1, z), Color(0.19, 0.13, 0.1))
+	b.box(Vector3(0.6, 0.9, 0.05), Vector3(0, 1.55, z - 0.01), glass.lerp(Color(0.8, 0.88, 0.95), daylight), 0.25 + 0.5 * daylight)
+	b.box(Vector3(1.3, 0.1, 0.06), Vector3(0, 2.25, z), Color(0.3, 0.25, 0.2))
+	b.box(Vector3(0.09, 2.3, 0.06), Vector3(-DOOR_HALF + 0.02, 1.15, z), Color(0.3, 0.25, 0.2))
+	b.box(Vector3(0.09, 2.3, 0.06), Vector3(DOOR_HALF - 0.02, 1.15, z), Color(0.3, 0.25, 0.2))
+	b.box(Vector3(0.04, 0.3, 0.06), Vector3(0.42, 1.0, z - 0.04), Color(0.75, 0.75, 0.78))     # Griff
+	b.box(Vector3(1.0, 0.02, 0.7), Vector3(0, 0.01, d / 2.0 - 0.4), Color(0.2, 0.2, 0.22), 0.0, false)   # Fußmatte
+	text(parent, "Ausgang", Vector3(0, 2.5, z - 0.03), PI, 0.004, Color(0.6, 0.95, 0.65), 40)
+
+
+## Schaufenster links und rechts der Tür: Scheibe (Shader room_window), Rahmen, Sims, dazu Licht. Der Tag fällt hell herein,
+## nachts bleibt ein Schimmer Laternenlicht.
+static func windows(parent: Node3D, b: RoomBatch, w: float, d: float, h: float, rng: RandomNumberGenerator) -> void:
+	var x0 := 0.85
+	var x1 := w / 2.0 - 0.2
+	var ww := x1 - x0
+	if ww < 0.6:
+		return
+	var y0 := 0.9
+	var hh := minf(1.5, h - y0 - 0.4)
+	var z := d / 2.0 - 0.04
+	var frame := Color(0.2, 0.17, 0.15)
+	var seed_base := float(rng.randi() % 100)
+	for side in [-1.0, 1.0]:
+		var cx: float = side * (x0 + x1) / 2.0
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/room_window.gdshader")
+		m.set_shader_parameter("daylight", daylight)
+		m.set_shader_parameter("seed", seed_base + (3.0 if side > 0.0 else 0.0))
+		var pane := MeshInstance3D.new()
+		var qm := BoxMesh.new()
+		qm.size = Vector3(ww, hh, 0.03)
+		pane.mesh = qm
+		pane.material_override = m
+		pane.position = Vector3(cx, y0 + hh / 2.0, z)
+		pane.layers = LAYER
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(pane)
+		b.box(Vector3(ww + 0.12, 0.06, 0.09), Vector3(cx, y0 + hh + 0.03, z - 0.03), frame)
+		b.box(Vector3(ww + 0.12, 0.06, 0.09), Vector3(cx, y0 - 0.03, z - 0.03), frame)
+		b.box(Vector3(0.06, hh, 0.09), Vector3(cx - ww / 2.0 - 0.03, y0 + hh / 2.0, z - 0.03), frame)
+		b.box(Vector3(0.06, hh, 0.09), Vector3(cx + ww / 2.0 + 0.03, y0 + hh / 2.0, z - 0.03), frame)
+		b.box(Vector3(0.04, hh, 0.07), Vector3(cx, y0 + hh / 2.0, z - 0.03), frame)                 # Sprosse
+		b.box(Vector3(ww + 0.2, 0.04, 0.2), Vector3(cx, y0 - 0.08, z - 0.12), frame.lightened(0.15))   # Fensterbank
+		if daylight > 0.05:
+			lamp(parent, Vector3(cx, 1.9, d / 2.0 - 0.9), Color(0.85, 0.92, 1.0), 1.1 * daylight, 5.5)
+		else:
+			lamp(parent, Vector3(cx, 1.7, d / 2.0 - 0.7), Color(1.0, 0.72, 0.42), 0.35, 3.5)

@@ -47,28 +47,42 @@ KINDS = list(GROUND) + [k for k in WALL if k not in GROUND]
 MOVABLE = {k: v[0] for k, v in GROUND.items() if v[0] > 0}
 
 
-# Ladenart je Name (facade_geo.SHOP_NAMES); unbekannte Namen zählen als „fein“ (höchstens ein Aufsteller).
-SHOP_TYPE = {
-    "Gemüse Fleißig": "gemuese", "Blumen Rosengarten": "blumen",
-    "Getränke Kaiser": "getraenke", "Weinhaus Rheinblick": "getraenke",
-    "Kiosk am Eck": "kiosk", "Tabak & Zeitung": "kiosk", "Lotto & Post": "kiosk",
-    "Café Lichtblick": "cafe", "Eiscafé Dolomiti": "cafe", "Brauhaus Zum Dom": "cafe", "Teestube Jasmin": "cafe",
-    "Bäckerei Hellwig": "baeckerei", "Metzgerei Brandt": "metzger",
-}
+# Ladenart je Wand: Die Art kommt aus data/shops.json (build_shops.py) und die Auslage dazu aus data/shop_kinds.json ("front").
+# Eine Schaufenster-Wand ohne echten Laden (kind None) steht leer: keine Auslage, kein Ausleger.
 FRONT_RULES = {
     "gemuese": [("crates_fruit", 1.0, 6), ("crates_fruit", 0.5, 4), ("board", 0.5, 4)],
     "blumen": [("flowers", 1.0, 6), ("flowers", 0.7, 6)],
     "getraenke": [("crates_drinks", 1.0, 6), ("crates_drinks", 0.4, 4), ("board", 0.3, 4)],
     "kiosk": [("newspaper", 1.0, 5), ("crates_drinks", 0.4, 4), ("board", 0.4, 4)],
     "cafe": [("bistro", 1.0, 6), ("bistro", 0.5, 6), ("board", 0.5, 4)],
+    "gastro": [("bistro", 0.7, 6), ("board", 0.6, 4)],
+    "imbiss": [("board", 0.9, 4), ("bistro", 0.4, 5), ("trashbags", 0.15, 3)],
+    "bistro": [("bistro", 0.9, 6), ("bistro", 0.4, 6), ("board", 0.4, 4)],
+    "bar": [("board", 0.5, 4)],
     "baeckerei": [("board", 0.8, 4), ("bistro", 0.3, 5)],
     "metzger": [("board", 0.6, 4)],
     "fein": [("board", 0.4, 4)],           # Apotheke, Optik, Juwelier, Schuhe, Bücher, Friseur ...: höchstens ein Aufsteller
+    "leer": [],
 }
+_FRONT_OF_KIND: dict | None = None
 
 
-def shop_type(name):
-    return SHOP_TYPE.get(name, "fein")
+def _front_of_kind() -> dict:
+    global _FRONT_OF_KIND
+    if _FRONT_OF_KIND is None:
+        import json
+        from pathlib import Path
+        data = json.loads((Path(__file__).resolve().parents[1] / "data" / "shop_kinds.json").read_text(encoding="utf-8"))
+        _FRONT_OF_KIND = {k["id"]: k["front"] for k in data["kinds"]}
+        unknown = {v for v in _FRONT_OF_KIND.values() if v not in FRONT_RULES}
+        if unknown:
+            raise SystemExit(f"shop_kinds.json: unbekannte Auslage {sorted(unknown)} (FRONT_RULES in shopfront.py)")
+    return _FRONT_OF_KIND
+
+
+def shop_type(kind):
+    """Auslage-Art (Schlüssel in FRONT_RULES) für die Ladenart; None = kein Laden an der Wand."""
+    return "leer" if kind is None else _front_of_kind()[kind]
 
 
 def C(r, g, b, a=0.0):
@@ -452,11 +466,11 @@ def place(walls: list, zones, roadside, building_walls, walk, props: list, trees
         if w["shop"]:
             # Die Ladenart bestimmt die Auslage (Rückmeldung 16.12.2026: Blumenladen mit zwei Aufstellern, Juwelier mit
             # Getränkekästen). Regeln in FRONT_RULES: (Art, Wahrscheinlichkeit, Versuche).
-            for item, prob, tries in FRONT_RULES[shop_type(w.get("name"))]:
+            for item, prob, tries in FRONT_RULES[shop_type(w.get("kind"))]:
                 if rng.random() < prob:
                     ground_item(item, tries=tries)
-            # Ausleger-Schild an der Ecke der Front
-            if rng.random() < 0.55:
+            # Ausleger-Schild an der Ecke der Front (nur an Läden: leere Schaufenster haben keins)
+            if w.get("kind") is not None and rng.random() < 0.55:
                 t = 0.45 if rng.random() < 0.5 else ln - 0.45
                 x, y = pos(t, 0.0)
                 put(rng.choice(["sign_a", "sign_b", "sign_c"]), x, y, nx, ny, h=3.0, ground=False)

@@ -1,0 +1,503 @@
+extends Node3D
+## Stadtbahn (Auftrag 54, Teil Bahn): Züge fahren nach Takt auf beiden Gleisen der Haltestelle, halten am Bahnsteig, bremsen vor
+## allem, was im Gleis steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Beschreibung: docs/bahn.md.
+##
+## Aufbau: `tram_sim.gd` rechnet (feste Schritte, ohne Szenenbaum), `tram_view.gd` zeichnet einen Zug, `tram_track.gd` kennt die
+## Gleislinie (Daten aus data/tram.json, tools/build_tram.py), `tram_balance.gd` hat alle Stellwerte. Dieses System verbindet sie
+## mit dem Spiel: Hindernis-Abfragen in der Physik, Tafel, Ereignisse, Dienste für andere Systeme.
+##
+## Dienste: `blocked_in(point, radius, horizon)` und `tracks()` (siehe unten). Ereignisse: `tram_arrived`, `tram_departed`
+## (`track`, `pos`). `passengers_count()`: Fahrgäste am Bahnsteig. Gruppe `trams` (jeder Zug, `speed`). Startargumente: `--tram=0` (aus), `--tram_now=1` (ein Zug steht sofort
+## am Bahnsteig von Gleis 0), `--tram_at=gleis,s[,tempo]` (nur ein Zug an dieser Stelle, für Bilder), `--passengers=0` (keine Fahrgäste).
+
+const B = preload("res://scripts/life/tram/tram_balance.gd")
+const Sim = preload("res://scripts/life/tram/tram_sim.gd")
+const Track = preload("res://scripts/life/tram/tram_track.gd")
+const View = preload("res://scripts/life/tram/tram_view.gd")
+const Passengers = preload("res://scripts/life/tram/tram_passengers.gd")
+
+var game: Node
+var enabled := false
+var scan_enabled := true                # Hindernis-Abfragen (Prüfskripte schalten sie für Zeitraffer aus)
+var sim
+var rails: Array = []                   # Gleise (tram_track.gd)
+var views := {}                         # Zug-Kennung -> View
+var boards: Array = []                  # {label: Label3D, track: int}
+var stats := {"steps": 0, "cost_us": 0, "cost_max_us": 0, "scans": 0, "scan_cost_us": 0, "pushes": 0, "bells": 0}
+var _scan_t := {}                       # Zug-Kennung -> Sekunden seit der letzten Abfrage
+var _obs := {}                          # Zug-Kennung -> {"s": Strecke, "until": Zeit}
+var _bell_t := {}                       # Zug-Kennung -> Zeit der letzten Klingel
+var _pred := {}                         # Zug-Kennung -> {"t": Zeit, "s": PackedFloat32Array, "eta": float, "leave": float}
+var _pred_t := 0.0
+var _board_t := 0.0
+var _night_t := 99.0
+var _exclude: Array[RID] = []
+var _query: PhysicsShapeQueryParameters3D
+var _box: BoxShape3D
+var _refine_boxes: Array = []           # Kästen halber, viertel, achtel … Länge für das Einkreisen
+var _push_cd := 0.0
+var _rail_y := 0.045
+var _half_w := 1.535
+var passengers: Node                    # Fahrgäste am Bahnsteig (tram_passengers.gd), null bei --passengers=0
+var last_board_rows: Array = [[], []]   # je Gleis: [[Linie, Ziel, Sekunden], ...] (für Prüfskripte)
+
+
+func setup(g: Node) -> void:
+	game = g
+	name = "System_tram"
+	var args: Dictionary = game.args
+	if String(args.get("tram", "1")) == "0":
+		set_physics_process(false)
+		set_process(false)
+		return
+	rails = Track.load_all("res://data/tram.json", B.BRAKE * 0.8)
+	if rails.is_empty():
+		push_warning("Stadtbahn: data/tram.json fehlt oder ist leer, die Bahn fährt nicht (tools/build_tram.py)")
+		set_physics_process(false)
+		set_process(false)
+		return
+	var f := FileAccess.open("res://data/tram.json", FileAccess.READ)
+	var meta: Dictionary = JSON.parse_string(f.get_as_text())
+	_rail_y = float(meta.get("rail_y", 0.045))
+	_half_w = float(meta.get("half_width", 1.535))
+	sim = Sim.new()
+	sim.setup(rails, float(meta.get("train_length", 58.5)))
+	sim.night = _is_night_hour()
+	# Fahrplan: das zweite Gleis versetzt um den halben Takt, beide Gleise fahren ab Beginn
+	for i in rails.size():
+		sim.next_spawn[i] = i * sim.headway() * 0.5
+	sim.pre_roll(130.0)
+	if String(args.get("tram_now", "0")) == "1":
+		for trn in sim.trains.duplicate():
+			sim.trains.erase(trn)
+		sim.spawn_at_stop(0, 2.0)
+		sim.events.clear()
+	if args.has("tram_at"):
+		# für Bilder: `--tram_at=gleis,s[,tempo]` setzt einen Zug dorthin (nur diesen)
+		var parts := String(args["tram_at"]).split(",")
+		if parts.size() >= 2:
+			for trn in sim.trains.duplicate():
+				sim.trains.erase(trn)
+			var tr_at = sim._spawn(int(parts[0]), float(parts[1]), float(parts[2]) if parts.size() > 2 else 4.0)
+			tr_at.prev_s = tr_at.s
+			sim.events.clear()
+	for trn in sim.trains:
+		_add_view(trn)
+	_query = PhysicsShapeQueryParameters3D.new()
+	_box = BoxShape3D.new()
+	_box.size = B.SCAN_BOX
+	_query.shape = _box
+	for i in 4:
+		var rb := BoxShape3D.new()
+		rb.size = Vector3(B.SCAN_BOX.x, B.SCAN_BOX.y, B.SCAN_BOX.z / pow(2.0, i + 1))
+		_refine_boxes.append(rb)
+	_query.collision_mask = B.SCAN_MASK
+	_query.collide_with_areas = false
+	_remove_standing_tram()
+	_predict_all()
+	_find_boards()
+	_update_boards()
+	enabled = true
+	if String(args.get("passengers", "1")) != "0":
+		passengers = Passengers.new()
+		passengers.name = "Fahrgaeste"
+		add_child(passengers)
+		passengers.setup(self)
+
+
+# ------------------------------------------------------------------------------------------------ Welt
+
+## Die abgestellte Kulisse-Bahn der Welt: nur der Knoten "Stadtbahn" (die drei Wagenteile), nicht die Haltestelle.
+func _remove_standing_tram() -> void:
+	var node: Node = game.world.get_node_or_null("Stadtbahn")
+	if node != null:
+		node.get_parent().remove_child(node)
+		node.queue_free()
+
+
+func _find_boards() -> void:
+	boards.clear()
+	for n in game.world.find_children("*", "Label3D", true, false):
+		var lbl := n as Label3D
+		if lbl.text.begins_with(B.BOARD_PREFIX):
+			var best := 0
+			var best_d := INF
+			for i in rails.size():
+				var pr: Vector3 = rails[i].project(lbl.global_position, 40.0)
+				if absf(pr.y) < best_d:
+					best_d = absf(pr.y)
+					best = i
+			boards.append({"label": lbl, "track": best})
+
+
+func _is_night_hour() -> bool:
+	var h: float = GameState.hour
+	return h >= B.NIGHT_FROM_HOUR or h < B.NIGHT_TO_HOUR
+
+
+func _night_amount() -> float:
+	if game != null and game.day_night != null:
+		return float(game.day_night.night)
+	return 0.0
+
+
+# ------------------------------------------------------------------------------------------------ Dienste für andere Systeme
+
+## Die Gleise: je Gleis ein PackedVector3Array der Mittellinie in Godot-Koordinaten (Schienenkopf-Höhe, vom Anfang des Auslaufs
+## hinter dem Kartenrand bis zum Ende; Fahrtrichtung = Reihenfolge der Punkte).
+func tracks() -> Array:
+	var out := []
+	for t in rails:
+		out.append((t.points as PackedVector3Array).duplicate())
+	return out
+
+
+## Steht oder kommt innerhalb von `horizon` Sekunden ein Zug näher als `radius` Meter (vom Zugkörper aus gerechnet) an `point`?
+## Aus der Voraussage der Simulation (ohne Hindernisse, billig). Gemessen wird von der Seite des Zuges (halbe Breite 1,55 m) und
+## in Fahrtrichtung vor der Spitze bzw. hinter dem Ende.
+func blocked_in(point: Vector3, radius: float, horizon: float) -> bool:
+	if not enabled or sim == null:
+		return false
+	for i in rails.size():
+		var pr: Vector3 = rails[i].project(point, radius + _half_w + 6.0)
+		if absf(pr.y) - _half_w > radius:
+			continue
+		var s_p: float = pr.x
+		for trn in sim.trains:
+			if trn.track != i:
+				continue
+			var tail: float = trn.s - sim.length
+			var reach := _reach(trn, horizon)
+			if s_p >= tail - radius and s_p <= reach + radius:
+				return true
+	return false
+
+
+## Strecke der Zugspitze in `horizon` Sekunden (nach der Voraussage, sonst grob aus dem Tempo).
+func _reach(trn, horizon: float) -> float:
+	var p = _pred.get(trn.id)
+	if p == null:
+		return trn.s + trn.v * horizon + 0.5 * B.ACCEL * horizon * horizon
+	var arr: PackedFloat32Array = p["s"]
+	var dt: float = B.PREDICT_DT
+	var elapsed: float = sim.time - float(p["t"])
+	var x: float = (horizon + elapsed) / dt
+	var n := arr.size() - 1
+	if x >= n:
+		return maxf(trn.s, arr[n])
+	var i := int(x)
+	# Der Zug kann sich seit der Voraussage verzögert haben (Hindernis): nie hinter den heutigen Stand zurückrechnen
+	return maxf(trn.s, lerpf(arr[i], arr[i + 1], x - i))
+
+
+## Wie viele Fahrgäste (Wartende, Aus- und Einsteigende, Abgehende) gerade am Bahnsteig unterwegs sind.
+func passengers_count() -> int:
+	return passengers.count() if passengers != null else 0
+
+
+# ------------------------------------------------------------------------------------------------ Zeitschritt
+
+func _physics_process(delta: float) -> void:
+	if not enabled:
+		return
+	var t0 := Time.get_ticks_usec()
+	_night_t += delta
+	if _night_t > 5.0:
+		_night_t = 0.0
+		sim.night = _is_night_hour()
+	_scan_all(delta)
+	sim.step(delta)
+	_handle_events()
+	for trn in sim.trains:
+		var v = views.get(trn.id)
+		if v != null:
+			v.sync_bodies()
+	_push_player(delta)
+	_pred_t += delta
+	if _pred_t >= B.PREDICT_EVERY:
+		_pred_t = 0.0
+		_predict_all()
+	_board_t += delta
+	if _board_t >= B.BOARD_EVERY:
+		_board_t = 0.0
+		_update_boards()
+	var dt_us := Time.get_ticks_usec() - t0
+	stats["steps"] += 1
+	stats["cost_us"] += dt_us
+	stats["cost_max_us"] = maxi(int(stats["cost_max_us"]), dt_us)
+
+
+func _process(delta: float) -> void:
+	if not enabled:
+		return
+	var frac := Engine.get_physics_interpolation_fraction()
+	var cam_pos := Vector3.ZERO
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		cam_pos = cam.global_position
+	var night := _night_amount()
+	for trn in sim.trains:
+		var v = views.get(trn.id)
+		if v != null:
+			v.place(trn.prev_s, trn.s, frac)
+			v.update_life(cam_pos, night, delta)
+
+
+func _add_view(trn) -> void:
+	var v: Node3D = View.new()
+	add_child(v)
+	v.build(trn, rails[trn.track], _rail_y)
+	views[trn.id] = v
+	trn.node = v
+	_rebuild_exclude()
+
+
+func _rebuild_exclude() -> void:
+	_exclude.clear()
+	for k in views:
+		for p in (views[k] as Node).parts:
+			_exclude.append(((p as Dictionary)["body"] as CollisionObject3D).get_rid())
+
+
+func _handle_events() -> void:
+	for e in sim.take_events():
+		var name_: String = e[0]
+		var trn = e[1]
+		match name_:
+			"spawned":
+				_add_view(trn)
+				_predict(trn)
+			"removed":
+				var v = views.get(trn.id)
+				if v != null:
+					views.erase(trn.id)
+					v.release()
+					_rebuild_exclude()
+				_pred.erase(trn.id)
+				_obs.erase(trn.id)
+				_scan_t.erase(trn.id)
+				_bell_t.erase(trn.id)
+			"arrived":
+				Events.send("tram_arrived", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
+			"departed":
+				Events.send("tram_departed", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
+				var v2 = views.get(trn.id)
+				if v2 != null:
+					v2.ring()
+
+
+# ------------------------------------------------------------------------------------------------ Hindernisse
+
+func _scan_all(delta: float) -> void:
+	if not scan_enabled:
+		return
+	var space := get_world_3d().direct_space_state
+	for trn in sim.trains:
+		var id: int = trn.id
+		_scan_t[id] = float(_scan_t.get(id, 99.0)) + delta
+		if float(_scan_t[id]) < B.SCAN_EVERY:
+			continue
+		_scan_t[id] = 0.0
+		var c0 := Time.get_ticks_usec()
+		_scan(trn, space)
+		stats["scans"] += 1
+		stats["scan_cost_us"] += Time.get_ticks_usec() - c0
+
+
+## Sucht im Gleis vor dem Zug: Körper auf den Ebenen 2, 4 und 8 und den Spieler (auch auf Rad oder im Auto, siehe `player_pos`).
+func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
+	var track = rails[trn.track]
+	var horizon: float = clampf(trn.v * trn.v / (2.0 * B.BRAKE * 0.85) + trn.v * 1.4 + B.SCAN_RESERVE, 24.0, 160.0)
+	var len_box: float = B.SCAN_BOX.z
+	var limit: float = track.length - track.ext + 8.0           # hinter dem Kartenrand gibt es nichts mehr
+	var best := INF
+	_query.exclude = _exclude
+	_query.shape = _box
+	var k := 0
+	while k * len_box < horizon:
+		var s0: float = trn.s + 0.3 + k * len_box
+		k += 1
+		if s0 > limit:
+			break
+		if _box_hit(track, s0, len_box, space, _box):
+			best = _refine(track, s0, len_box, space)
+			break
+	# Spieler zu Fuß: auch dort, wo die Körperabfrage ihn nicht trifft (liegt, springt)
+	if game != null and game.player_mode() == "":
+		var pp: Vector3 = game.player_pos()
+		var pr: Vector3 = track.project(pp, 8.0)
+		if absf(pr.y) < B.PLAYER_CORRIDOR and pr.x > trn.s - 1.0 and pr.x < trn.s + horizon and pr.x < best:
+			best = maxf(pr.x - 0.5, trn.s + 0.3)
+	var id: int = trn.id
+	if best < INF:
+		_obs[id] = {"s": best, "until": sim.time + B.OBSTACLE_HOLD}
+	elif _obs.has(id) and float((_obs[id] as Dictionary)["until"]) < sim.time:
+		_obs.erase(id)
+	if _obs.has(id):
+		trn.obs_s = float((_obs[id] as Dictionary)["s"])
+		var gap: float = trn.obs_s - trn.s
+		if gap < 70.0 and (trn.v > 0.5 or trn.blocked) and sim.time - float(_bell_t.get(id, -99.0)) > B.BELL_EVERY:
+			_bell_t[id] = sim.time
+			var v = views.get(id)
+			if v != null:
+				v.ring()
+				stats["bells"] += 1
+	else:
+		trn.obs_s = INF
+
+
+## Eine Abfrage etwas (Kasten der Breite SCAN_BOX.x, Höhe SCAN_BOX.y)?
+func _box_hit(track, s0: float, span: float, space: PhysicsDirectSpaceState3D, shape: BoxShape3D) -> bool:
+	var c: float = s0 + span * 0.5
+	var p: Vector3 = track.pos_at(c)
+	var d: Vector3 = track.dir_at(c)
+	_query.shape = shape
+	_query.transform = Transform3D(Basis.looking_at(d, Vector3.UP), Vector3(p.x, _rail_y + 0.3 + B.SCAN_BOX.y * 0.5, p.z))
+	return not space.intersect_shape(_query, 1).is_empty()
+
+
+## Im belegten Abschnitt [s0, s0 + span] den Anfang des Hindernisses auf eine Viertelmeter genau einkreisen (Halbieren).
+func _refine(track, s0: float, span: float, space: PhysicsDirectSpaceState3D) -> float:
+	var lo := s0
+	var hi := s0 + span
+	for i in _refine_boxes.size():
+		var half: float = (hi - lo) * 0.5
+		if _box_hit(track, lo, half, space, _refine_boxes[i]):
+			hi = lo + half
+		else:
+			lo = lo + half
+	return lo
+
+
+## Der Zug trifft den Spieler zu Fuß: weggestoßen und Schaden. (Springt jemand so knapp davor, dass es nicht mehr reicht.)
+func _push_player(delta: float) -> void:
+	_push_cd = maxf(0.0, _push_cd - delta)
+	if _push_cd > 0.0 or game == null or game.player_mode() != "" or game.player == null:
+		return
+	var pl: Node3D = game.player
+	if GameState.down:
+		return
+	var pp: Vector3 = pl.global_position
+	for trn in sim.trains:
+		if trn.v < B.PUSH_SPEED_MIN:
+			continue
+		var track = rails[trn.track]
+		var pr: Vector3 = track.project(pp, 6.0)
+		if absf(pr.y) > _half_w + 0.35:
+			continue
+		# im Bereich der vordersten Meter des Zuges (Spitze bis 2,5 m dahinter)
+		if pr.x > trn.s + 0.6 or pr.x < trn.s - 2.5:
+			continue
+		var side: float = signf(pr.z) if absf(pr.z) > 0.05 else 1.0
+		var dir: Vector3 = track.dir_at(pr.x)
+		var right := Vector3(-dir.z, 0.0, dir.x)               # rechts der Fahrtrichtung (Godot: -z vorn, +x rechts)
+		var lateral: Vector3 = right * side
+		pl.global_position = pp + lateral * (_half_w + 0.5 - absf(pr.y)) + Vector3(0, 0.05, 0)
+		if "velocity" in pl:
+			pl.velocity = lateral * 6.0 + Vector3(0, 3.0, 0) + dir * trn.v * 0.4
+		if pl.has_method("take_damage"):
+			pl.take_damage(B.PUSH_DAMAGE + B.PUSH_DAMAGE_PER_MS * trn.v, track.pos_at(trn.s))
+		_push_cd = B.PUSH_COOLDOWN
+		stats["pushes"] += 1
+		Events.send("tram_hit", {"target": pl, "speed": trn.v})
+		break
+
+
+# ------------------------------------------------------------------------------------------------ Voraussage und Tafel
+
+func _predict(trn) -> void:
+	var entry: Dictionary = _pred.get(trn.id, {"eta": -2.0, "eta_t": -99.0})
+	entry["s"] = sim.predict_path(trn, int(B.PREDICT_SECONDS / B.PREDICT_DT), B.PREDICT_DT)
+	entry["t"] = sim.time
+	_pred[trn.id] = entry
+
+
+func _predict_all() -> void:
+	for trn in sim.trains:
+		_predict(trn)
+
+
+## Kommende Halte eines Gleises: [{eta, line, here}] nach Zeit geordnet (eta in Sekunden ab jetzt).
+func upcoming(track: int, count: int) -> Array:
+	var out := []
+	for trn in sim.trains:
+		if trn.track != track:
+			continue
+		if trn.state == "dwell":
+			out.append({"eta": 0.0, "line": trn.line, "here": true})
+		elif not trn.served:
+			var p = _pred.get(trn.id)
+			var eta := -1.0
+			if p != null and sim.time - float(p["eta_t"]) < 0.9:
+				eta = maxf(0.0, float(p["eta"]) - (sim.time - float(p["eta_t"]))) if float(p["eta"]) >= 0.0 else -1.0
+			else:
+				eta = sim.predict_eta(trn, 0.2)
+				if p != null:
+					p["eta"] = eta
+					p["eta_t"] = sim.time
+			if eta >= 0.0:
+				# steht ein Zug wegen eines Hindernisses, kommt er später als gerechnet
+				if trn.blocked:
+					eta += 8.0
+				out.append({"eta": eta, "line": trn.line, "here": false})
+	# Züge, die noch nicht eingefahren sind
+	var ns: float = sim.next_spawn[track]
+	var counter: int = sim._counter[track]
+	for k in count:
+		var spawn_in: float = maxf(0.0, ns - sim.time) + k * sim.headway()
+		out.append({"eta": spawn_in + float(sim.nominal_arrive[track]), "line": (counter + k + track) % B.LINES.size(), "here": false})
+	out.sort_custom(func(a, b): return float(a["eta"]) < float(b["eta"]))
+	return out.slice(0, count)
+
+
+static func minutes_label(seconds: float) -> String:
+	if seconds < 30.0:
+		return "sofort"
+	return "%d min" % int(ceil(seconds / 60.0))
+
+
+func _update_boards() -> void:
+	for i in rails.size():
+		var rows := []
+		for e in upcoming(i, B.BOARD_ROWS):
+			var line_def: Array = B.LINES[int(e["line"])]
+			rows.append([line_def[0], line_def[1 + (i % 2)], float(e["eta"])])
+		last_board_rows[i] = rows
+	for b in boards:
+		var lbl: Label3D = b["label"]
+		if not is_instance_valid(lbl):
+			continue
+		var lines := PackedStringArray()
+		for r in last_board_rows[int(b["track"])]:
+			lines.append("%s %s %s" % [(r[0] as String).rpad(2), (r[1] as String).rpad(11), minutes_label(float(r[2]))])
+		if lines.is_empty():
+			lines.append("kein Betrieb")
+		lbl.text = "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------------------------ Hilfen für Prüfskripte und Bilder
+
+## Nimmt alle Züge weg (Prüfung, Bild). Der Fahrplan fährt weiter, wenn `sim.spawn_enabled` an bleibt.
+func clear_trains() -> void:
+	for trn in sim.trains.duplicate():
+		var v = views.get(trn.id)
+		if v != null:
+			v.release()
+	views.clear()
+	sim.trains.clear()
+	sim.events.clear()
+	_pred.clear()
+	_obs.clear()
+	_scan_t.clear()
+	_bell_t.clear()
+	_rebuild_exclude()
+
+
+## Setzt einen Zug auf Gleis `track` an Strecke `s` (Spitze) mit Tempo `v`; sofort mit Körpern und Bild.
+func spawn_test_train(track: int, s: float, v: float):
+	var trn = sim._spawn(track, s, v)
+	sim.events.erase(sim.events.back())
+	_add_view(trn)
+	_predict(trn)
+	views[trn.id].sync_bodies()
+	return trn

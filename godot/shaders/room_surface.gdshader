@@ -1,0 +1,138 @@
+// Flächen der Innenräume aus Weltkoordinaten: Fliesen, Dielen, Linoleum, halbhohe Wandverkleidung, Tapetenstreifen, Deckenplatten.
+// Normal beleuchtet, flach geschattet; feine Muster blenden in der Ferne zum Mittelwert aus (kein Flimmern).
+shader_type spatial;
+render_mode cull_back;
+
+#include "common.gdshaderinc"
+
+// 0 glatt, 1 Bodenfliesen (c2 als zweite Farbe im Schachbrett), 2 Dielen, 6 Linoleum mit Sprenkeln, 7 Deckenplatten,
+// 10 Wand: unten Fliesen (c2), oben glatt (c1), 11 Wand: unten Holzvertäfelung (c2), oben glatt, 12 Wand: Streifen c1/c2,
+// 13 Wand: unten glatt (c2), oben glatt (c1) mit Zierleiste in c3
+uniform int pattern = 0;
+uniform vec4 c1 : source_color = vec4(0.8, 0.8, 0.78, 1.0);
+uniform vec4 c2 : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+uniform vec4 c3 : source_color = vec4(0.2, 0.2, 0.2, 1.0);   // Fugen, Leisten
+uniform float scale = 0.3;      // Kachelbreite, Brettbreite, Streifenbreite in Metern
+uniform float trim_h = 1.2;     // Höhe der Wandverkleidung
+uniform float roughness = 0.8;
+
+varying vec3 v_world;
+
+void vertex() {
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
+	vec3 wn = normalize(cross(dFdx(v_world), dFdy(v_world)));
+	bool horizontal = abs(wn.y) > 0.7;
+	vec2 uv = horizontal ? v_world.xz : vec2(abs(wn.x) > abs(wn.z) ? v_world.z : v_world.x, v_world.y);
+	float px = max(length(dFdx(uv)), length(dFdy(uv)));
+	float f_line = 1.0 - smoothstep(0.006, 0.03, px);       // Fugen (1 bis 2 cm breit)
+	float f_grain = 1.0 - smoothstep(0.01, 0.05, px);
+	vec3 col = c1.rgb;
+	float rough = roughness;
+	float n1 = vnoise(uv * 2.3 + 11.0);
+	float shade = 0.97 + 0.05 * n1;
+
+	if (pattern == 1 && horizontal) {
+		vec2 g = uv / scale;
+		vec2 cell = floor(g);
+		vec2 f = fract(g);
+		vec2 e = min(f, 1.0 - f) * scale;
+		float edge = min(e.x, e.y);
+		float checker = mod(cell.x + cell.y, 2.0);
+		col = mix(c1.rgb, c2.rgb, checker);
+		float tone = hash21(cell + 3.0);
+		col *= 0.94 + 0.1 * tone;
+		float gm = (1.0 - smoothstep(0.004, 0.004 + max(px, 0.004), edge)) * f_line;
+		col = mix(col, c3.rgb, gm);
+		rough = mix(0.45, 0.8, gm);
+	} else if (pattern == 2 && horizontal) {
+		float row = floor(uv.y / scale);
+		float len = 1.3;
+		float off = hash11(row * 1.7) * len;
+		float ax = uv.x + off;
+		float cx = floor(ax / len);
+		float plank = hash21(vec2(cx, row));
+		col = mix(c1.rgb, c2.rgb, plank);
+		float fy = fract(uv.y / scale) * scale;
+		float fx = fract(ax / len) * len;
+		float gap = min(min(fy, scale - fy), min(fx, len - fx));
+		float grain = mix(0.5, vnoise(vec2(ax * 2.2, uv.y * 38.0 + plank * 9.0)), f_grain);
+		col *= 0.9 + 0.2 * grain;
+		float gm = (1.0 - smoothstep(0.003, 0.003 + max(px, 0.003), gap)) * f_line;
+		col = mix(col, c3.rgb, gm * 0.8);
+		rough = 0.55;
+	} else if (pattern == 6 && horizontal) {
+		float sp = hash21(floor(uv * 45.0));
+		float dots = step(0.9, sp) * f_grain;
+		col = mix(c1.rgb, c2.rgb, dots * 0.8);
+		vec2 g = uv / (scale * 4.0);
+		vec2 e = min(fract(g), 1.0 - fract(g)) * scale * 4.0;
+		float gm = (1.0 - smoothstep(0.004, 0.004 + max(px, 0.004), min(e.x, e.y))) * f_line;
+		col = mix(col, c3.rgb, gm * 0.5);
+		rough = 0.35;
+	} else if (pattern == 7 && horizontal) {
+		vec2 g = uv / scale;
+		vec2 e = min(fract(g), 1.0 - fract(g)) * scale;
+		float gm = (1.0 - smoothstep(0.006, 0.006 + max(px, 0.006), min(e.x, e.y))) * f_line;
+		col = mix(c1.rgb, c3.rgb, gm * 0.7);
+	} else if (!horizontal && pattern >= 10) {
+		float h = v_world.y;
+		bool low = h < trim_h;
+		float edge_h = abs(h - trim_h);
+		if (pattern == 10) {
+			if (low) {
+				vec2 g = vec2(uv.x, h) / scale;
+				vec2 cell = floor(g);
+				vec2 f = fract(g);
+				vec2 e = min(f, 1.0 - f) * scale;
+				col = c2.rgb * (0.95 + 0.08 * hash21(cell + 5.0));
+				float gm = (1.0 - smoothstep(0.004, 0.004 + max(px, 0.004), min(e.x, e.y))) * f_line;
+				col = mix(col, c3.rgb, gm);
+				rough = mix(0.3, 0.7, gm);
+			}
+			float band = 1.0 - smoothstep(0.02, 0.03 + px, edge_h);
+			col = mix(col, c3.rgb, band);
+		} else if (pattern == 11) {
+			if (low) {
+				float bx = uv.x / scale;
+				float fx = fract(bx) * scale;
+				float groove = min(fx, scale - fx);
+				float tone = hash11(floor(bx) * 3.1);
+				col = c2.rgb * (0.88 + 0.2 * tone);
+				float grain = mix(0.5, vnoise(vec2(uv.x * 40.0, h * 3.0 + tone * 20.0)), f_grain);
+				col *= 0.92 + 0.14 * grain;
+				float gm = (1.0 - smoothstep(0.004, 0.004 + max(px, 0.004), groove)) * f_line;
+				col = mix(col, c3.rgb, gm * 0.8);
+				rough = 0.5;
+			}
+			float band = 1.0 - smoothstep(0.035, 0.045 + px, edge_h);
+			col = mix(col, c3.rgb, band);
+		} else if (pattern == 12) {
+			float s = floor(uv.x / scale);
+			float st = mod(s, 2.0);
+			col = mix(c1.rgb, c2.rgb, mix(0.5, st, f_line));
+			float rail = 1.0 - smoothstep(0.025, 0.035 + px, abs(h - trim_h));
+			if (h < trim_h) {
+				col = c3.rgb * (0.9 + 0.15 * n1);
+			}
+			col = mix(col, c3.rgb * 1.3, rail);
+		} else if (pattern == 13) {
+			if (low) {
+				col = c2.rgb;
+			}
+			float band = 1.0 - smoothstep(0.02, 0.03 + px, edge_h);
+			col = mix(col, c3.rgb, band);
+		}
+	}
+	// Schmutz am Boden der Wand und leichtes Rauschen
+	if (!horizontal) {
+		shade *= 0.88 + 0.12 * smoothstep(0.0, 0.5, v_world.y);
+	}
+	ALBEDO = col * shade;
+	ROUGHNESS = rough;
+	SPECULAR = 0.25;
+}

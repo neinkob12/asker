@@ -9,8 +9,9 @@ uniform float spill_strength = 0.9;
 uniform float roughness = 0.85;
 
 void fragment() {
+	// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = FRONT_FACING ? flat_n : -flat_n;
+	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.2;

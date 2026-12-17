@@ -6,19 +6,39 @@ extends SceneTree
 func _initialize() -> void:
 	var out := "/tmp"
 	for a in OS.get_cmdline_user_args():
-		out = String(a)
+		if not String(a).begins_with("--"):
+			out = String(a)
+	var ground := ""
+	var cross := false
+	var turn := 0.0
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--grund="):
+			ground = String(a).substr(8)      # hell oder dunkel (Waffe bei Tag und nachts)
+		if String(a).begins_with("--dreh="):
+			turn = float(String(a).substr(7))   # Hände um die Hochachse drehen: Waffe von der Seite ansehen
+		if String(a) == "--kreuz":
+			cross = true                      # Fadenkreuz-Markierung in der Bildmitte (Zielen prüfen)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.16, 0.2, 0.26)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.5, 0.52, 0.58)
 	env.ambient_light_energy = 1.1
+	var sun_energy := 0.8
+	if ground == "hell":
+		env.background_color = Color(0.66, 0.7, 0.74)
+		env.ambient_light_energy = 1.3
+	elif ground == "dunkel":
+		env.background_color = Color(0.03, 0.035, 0.05)
+		env.ambient_light_color = Color(0.25, 0.3, 0.45)
+		env.ambient_light_energy = 0.18
+		sun_energy = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-50), deg_to_rad(30), 0)
-	sun.light_energy = 0.8
+	sun.light_energy = sun_energy
 	root.add_child(sun)
 	var cam := Camera3D.new()
 	cam.fov = 78.0
@@ -27,6 +47,9 @@ func _initialize() -> void:
 	cam.make_current()
 	var hands := Hands.new()
 	cam.add_child(hands)
+	hands.rotation_degrees.y = turn
+	if turn != 0.0:
+		hands.position = Vector3(-0.13, 0.15, -0.1)
 	await process_frame
 	await process_frame
 	var poses := {
@@ -44,6 +67,20 @@ func _initialize() -> void:
 		"handover": func() -> void: hands.start_handover(9999.0, true),
 		"cash": func() -> void: hands.start_handover(9999.0, false),
 		"joint": func() -> void: hands.start_joint(9999.0),
+		"gun": func() -> void: hands.set_gun(true),
+		"gun_aim": func() -> void:
+			hands.set_gun(true)
+			hands.set_aim(1.0),
+		"gun_fire": func() -> void:
+			hands.set_gun(true)
+			hands.set_aim(1.0),
+		"gun_draw": func() -> void: hands.set_gun(true),
+		"gun_reload": func() -> void:
+			hands.set_gun(true)
+			hands.set_aim(0.0),
+		"gun_reload2": func() -> void:
+			hands.set_gun(true)
+			hands.set_aim(0.0),
 	}
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -62,12 +99,30 @@ func _initialize() -> void:
 		hands.prop_joint.visible = false
 		hands.handover_left = 0.0
 		hands.joint_left = 0.0
+		hands.gun_drawn = false
+		hands._holstering = false
+		hands._draw_cur = 0.0
+		hands._aim_cur = 0.0
+		hands.aim_amount = 0.0
+		hands.recoil = 0.0
+		hands.reload_progress = -1.0
 		poses[name].call()
-		for i in 70:
+		for i in (9 if name == "gun_draw" else 70):      # Ziehen: nur ein Drittel der Zeit, mitten in der Bewegung
 			hands.update_motion(0.016, 0.0, 0.0, hands.blocking)
+		if name == "gun_fire":
+			hands.fire_kick(0.06)
+			hands.update_motion(0.016, 0.0, 0.0, false)
+		elif name == "gun_reload" or name == "gun_reload2":
+			hands.set_reload(0.32 if name == "gun_reload" else 0.68)
+			for i in 40:
+				hands.update_motion(0.016, 0.0, 0.0, false)
 		for i in 3:
 			await process_frame
 		var img := root.get_viewport().get_texture().get_image()
-		img.save_png("%s/hands_%s.png" % [out, name])
+		if cross:
+			for d in range(-6, 7):
+				img.set_pixel(img.get_width() / 2 + d, img.get_height() / 2, Color(1, 0.1, 0.1))
+				img.set_pixel(img.get_width() / 2, img.get_height() / 2 + d, Color(1, 0.1, 0.1))
+		img.save_png("%s/hands_%s%s.png" % [out, name, ("_" + ground) if ground != "" else ""])
 		print("Bild ", name)
 	quit()

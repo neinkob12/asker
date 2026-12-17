@@ -1,0 +1,9163 @@
+{
+ "hinweis": "Von tools/build_shops.py erzeugt. Alle Namen sind erfunden; die echten stehen nur in docs/recherche/.",
+ "quelle": "Overture Places, Release 2026-12-16.0",
+ "release": "2026-12-16.0",
+ "tueren": "Daten-Koordinaten (x Ost, y Nord, Meter um den Mittelpunkt); Godot: x, z = -y",
+ "generic": [
+  "&",
+  "allerlei",
+  "am",
+  "an",
+  "apotheke",
+  "atelier",
+  "auf",
+  "backhaus",
+  "backstube",
+  "baeckerei",
+  "bank",
+  "bar",
+  "bei",
+  "beim",
+  "bistro",
+  "bluete",
+  "blumen",
+  "blumenstube",
+  "bohne",
+  "boutique",
+  "bratwurst",
+  "brillenwerkstatt",
+  "brot",
+  "brotladen",
+  "buchhandlung",
+  "buchladen",
+  "buecherstube",
+  "buedche",
+  "buedchen",
+  "buehne",
+  "buero",
+  "burgerbude",
+  "bäckerei",
+  "büdchen",
+  "cafe",
+  "café",
+  "club",
+  "co",
+  "cocktailstube",
+  "cologne",
+  "das",
+  "delikatessen",
+  "dem",
+  "den",
+  "der",
+  "des",
+  "die",
+  "doener",
+  "doenerhaus",
+  "dueruem",
+  "durchblick",
+  "durstloescher",
+  "e.v.",
+  "eck",
+  "ein",
+  "eine",
+  "einer",
+  "eines",
+  "eis",
+  "eiscafé",
+  "eisdiele",
+  "eismanufaktur",
+  "em",
+  "essen",
+  "ev",
+  "fahrraeder",
+  "feinkost",
+  "flaschenkeller",
+  "fleischerei",
+  "frischemarkt",
+  "friseur",
+  "frittenbude",
+  "funkhaus",
+  "gasthaus",
+  "gemeinschaftspraxis",
+  "gemuese",
+  "geschenke",
+  "getraenke",
+  "getraenkemarkt",
+  "getränke",
+  "gmbh",
+  "goldschmiede",
+  "grill",
+  "grillhaus",
+  "haarwerk",
+  "hair",
+  "handy",
+  "handyfix",
+  "haus",
+  "herberge",
+  "hinter",
+  "hotel",
+  "im",
+  "imbiss",
+  "in",
+  "juwelier",
+  "kaesekeller",
+  "kaffee",
+  "kaffeeklatsch",
+  "kamm",
+  "kebab",
+  "kebap",
+  "kg",
+  "kiosk",
+  "kleiderschrank",
+  "kneipe",
+  "koebes",
+  "koeln",
+  "kreditinstitut",
+  "krimskrams",
+  "kueche",
+  "kugel",
+  "köln",
+  "kölner",
+  "laden",
+  "lebensmittel",
+  "lesestoff",
+  "markt",
+  "marktstand",
+  "mbh",
+  "metzgerei",
+  "mode",
+  "nord",
+  "nudel",
+  "nudelhaus",
+  "nudelkueche",
+  "nudeln",
+  "nudelstube",
+  "obst",
+  "ofen",
+  "ohg",
+  "optik",
+  "optiker",
+  "ost",
+  "pension",
+  "pizza",
+  "pizzeria",
+  "praxis",
+  "praxisgemeinschaft",
+  "pub",
+  "rad",
+  "radwerkstatt",
+  "reparatur",
+  "restaurant",
+  "salon",
+  "sauber",
+  "schere",
+  "schleudergang",
+  "schluerf",
+  "schmuck",
+  "schnellimbiss",
+  "schnittstelle",
+  "schuhhaus",
+  "shop",
+  "spaeti",
+  "speiche",
+  "stadt",
+  "stadtbank",
+  "steinofen",
+  "store",
+  "stube",
+  "studio",
+  "stuebchen",
+  "stueffje",
+  "supermarkt",
+  "süd",
+  "südstadt",
+  "tafelrunde",
+  "tante-emma",
+  "tanzhaus",
+  "tapas",
+  "tasse",
+  "telefon",
+  "trinkhalle",
+  "ug",
+  "und",
+  "unter",
+  "veedel",
+  "veedelsmarkt",
+  "vom",
+  "von",
+  "vor",
+  "waescherei",
+  "waschsalon",
+  "waschtag",
+  "weinstube",
+  "west",
+  "wok",
+  "wunderkiste",
+  "wurst",
+  "wurstladen",
+  "zapfhahn",
+  "zu",
+  "zum",
+  "zur"
+ ],
+ "blocklist": [
+  "action",
+  "adidas",
+  "aldi",
+  "alnatura",
+  "amazon",
+  "apollo",
+  "apple",
+  "aral",
+  "backwerk",
+  "baeckerei",
+  "bank",
+  "bauhaus",
+  "ben",
+  "ben & jerry",
+  "bionade",
+  "block",
+  "block house",
+  "braeu",
+  "budni",
+  "bull",
+  "burger",
+  "burger king",
+  "c&a",
+  "club-mate",
+  "coca",
+  "coca cola",
+  "coca-cola",
+  "coke",
+  "cola",
+  "commerzbank",
+  "dazs",
+  "deichmann",
+  "denn's",
+  "deutsche",
+  "dhl",
+  "ditsch",
+  "ditsch's",
+  "dm",
+  "dom-brauerei",
+  "domino",
+  "douglas",
+  "dpd",
+  "dunkin",
+  "edeka",
+  "eisdiele-kette",
+  "esprit",
+  "esso",
+  "facebook",
+  "fanta",
+  "fielmann",
+  "flaschenpost",
+  "frueh",
+  "gaffel",
+  "globus",
+  "glueck",
+  "google",
+  "h&m",
+  "haeagen",
+  "hans",
+  "hans im glueck",
+  "haribo",
+  "heller",
+  "hermes",
+  "hornbach",
+  "house",
+  "hubertus",
+  "hugendubel",
+  "hut",
+  "hypovereinsbank",
+  "ihle",
+  "ikea",
+  "im",
+  "ing",
+  "jack",
+  "jack wolfskin",
+  "jerry's",
+  "jet",
+  "kamps",
+  "kaufland",
+  "kfc",
+  "kik",
+  "kinder",
+  "king",
+  "koelsch-brauerei",
+  "kueppers",
+  "l'osteria",
+  "lacoste",
+  "langnese",
+  "levi's",
+  "lidl",
+  "malzmuehle",
+  "marc",
+  "mcdonald",
+  "mediamarkt",
+  "merzenich",
+  "meta",
+  "microsoft",
+  "milka",
+  "mister",
+  "mister spex",
+  "monster",
+  "mueller",
+  "nahkauf",
+  "netto",
+  "nike",
+  "nordsee",
+  "nutella",
+  "o'polo",
+  "o2",
+  "obi",
+  "paeffgen",
+  "penny",
+  "pepsi",
+  "peters",
+  "pizza",
+  "pizza hut",
+  "postbank",
+  "primark",
+  "puma",
+  "real",
+  "red",
+  "red bull",
+  "reissdorf",
+  "rewe",
+  "ritter",
+  "rossmann",
+  "s.oliver",
+  "samsung",
+  "santander",
+  "saturn",
+  "schoeller",
+  "shell",
+  "sion",
+  "sparkasse",
+  "spex",
+  "sport",
+  "sprite",
+  "starbucks",
+  "subway",
+  "suenner",
+  "tailor",
+  "targobank",
+  "tchibo",
+  "tedi",
+  "tegut",
+  "telefónica",
+  "telekom",
+  "thalia",
+  "tom",
+  "tom tailor",
+  "total",
+  "ups",
+  "vapiano",
+  "vodafone",
+  "volksbank",
+  "wolfskin",
+  "zara"
+ ],
+ "shops": [
+  {
+   "id": "mode-18da3",
+   "kind": "mode",
+   "name": "Mode Treue",
+   "door": [
+    -217.16,
+    -175.68
+   ],
+   "facing": [
+    -0.962,
+    -0.275
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "17827a1e",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-a7d58",
+   "kind": "studio",
+   "name": "Atelier Stern",
+   "door": [
+    -216.25,
+    -151.15
+   ],
+   "facing": [
+    0.316,
+    -0.949
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "592df309",
+   "sure": "gut"
+  },
+  {
+   "id": "club-37453",
+   "kind": "club",
+   "name": "Club Treue",
+   "door": [
+    -216.0,
+    63.3
+   ],
+   "facing": [
+    -0.582,
+    -0.813
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "fc06e4f2",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-3be5e",
+   "kind": "buch",
+   "name": "Lesestoff Südwind",
+   "door": [
+    -212.6,
+    -182.3
+   ],
+   "facing": [
+    -0.958,
+    -0.287
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "7ea2dbe2",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-8fefa",
+   "kind": "handy",
+   "name": "Handyfix unterm Torbogen",
+   "door": [
+    -210.2,
+    -149.17
+   ],
+   "facing": [
+    0.304,
+    -0.953
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "1b41b0b2",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-da3df",
+   "kind": "friseur",
+   "name": "Salon Hahn",
+   "door": [
+    -210.2,
+    0.48
+   ],
+   "facing": [
+    -0.781,
+    0.625
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "f201b86a",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-f02e0",
+   "kind": "friseur",
+   "name": "Haarwerk am Tor",
+   "door": [
+    -209.53,
+    -9.78
+   ],
+   "facing": [
+    -0.559,
+    -0.829
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "cd257648",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-b75ba",
+   "kind": "cafe",
+   "name": "Bohne am Hafen",
+   "door": [
+    -208.85,
+    -136.45
+   ],
+   "facing": [
+    -0.278,
+    0.961
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "2654386d",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-4dba5",
+   "kind": "bar",
+   "name": "Heiße Bar",
+   "door": [
+    -208.74,
+    -76.66
+   ],
+   "facing": [
+    -0.541,
+    -0.841
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "193d40a2",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-39333",
+   "kind": "friseur",
+   "name": "Haarwerk am Bayenturm",
+   "door": [
+    -206.98,
+    152.54
+   ],
+   "facing": [
+    0.965,
+    -0.263
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "40cc7716",
+   "sure": "gut"
+  },
+  {
+   "id": "club-11f1d",
+   "kind": "club",
+   "name": "Tanzhaus Kranich",
+   "door": [
+    -205.8,
+    156.7
+   ],
+   "facing": [
+    0.96,
+    -0.28
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "729ced52",
+   "sure": "mittel"
+  },
+  {
+   "id": "buch-cce0a",
+   "kind": "buch",
+   "name": "Lesestoff Fähre",
+   "door": [
+    -205.65,
+    -147.72
+   ],
+   "facing": [
+    0.304,
+    -0.953
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "4edf65ee",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-8a331",
+   "kind": "friseur",
+   "name": "Schnittstelle am Zoll",
+   "door": [
+    -204.1,
+    -0.35
+   ],
+   "facing": [
+    0.557,
+    0.831
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "0a7587fd",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-1bd67",
+   "kind": "schmuck",
+   "name": "Schmuck Lindenhof",
+   "door": [
+    -203.7,
+    -132.55
+   ],
+   "facing": [
+    -0.96,
+    -0.279
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "96814bf2",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-e41df",
+   "kind": "laden",
+   "name": "Wunderkiste am Platz",
+   "door": [
+    -203.56,
+    -163.98
+   ],
+   "facing": [
+    -0.299,
+    0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "e571d76e",
+   "sure": "gut"
+  },
+  {
+   "id": "baeckerei-74ba8",
+   "kind": "baeckerei",
+   "name": "Backhaus am Turm",
+   "door": [
+    -200.85,
+    -130.4
+   ],
+   "facing": [
+    0.958,
+    0.287
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f6e3b5",
+    "bg": "#7a4b1e"
+   },
+   "enterable": false,
+   "ref": "ce0704d8",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-28aa8",
+   "kind": "laden",
+   "name": "Geschenke Bär",
+   "door": [
+    -199.62,
+    144.36
+   ],
+   "facing": [
+    -0.965,
+    0.262
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "09329a21",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-0768b",
+   "kind": "friseur",
+   "name": "Friseur Feine",
+   "door": [
+    -199.25,
+    -26.0
+   ],
+   "facing": [
+    -0.837,
+    0.547
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "036f5156",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-08ced",
+   "kind": "bar",
+   "name": "Tapas an der Brücke",
+   "door": [
+    -197.86,
+    -4.48
+   ],
+   "facing": [
+    0.539,
+    0.842
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "497ca27c",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-9f9ea",
+   "kind": "laden",
+   "name": "Krimskrams unterm Torbogen",
+   "door": [
+    -195.69,
+    -179.27
+   ],
+   "facing": [
+    0.3,
+    -0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a84ce908",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-9cabf",
+   "kind": "laden",
+   "name": "Allerlei Rheinblick",
+   "door": [
+    -194.9,
+    44.05
+   ],
+   "facing": [
+    -0.924,
+    -0.381
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "5a5d2939",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-719b4",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Südwind",
+   "door": [
+    -194.27,
+    119.17
+   ],
+   "facing": [
+    -0.966,
+    0.259
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "f1d695c8",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-dae75",
+   "kind": "restaurant",
+   "name": "Restaurant Fischer",
+   "door": [
+    -193.4,
+    54.05
+   ],
+   "facing": [
+    -0.827,
+    0.562
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "a07dd3d1",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-8b5b6",
+   "kind": "friseur",
+   "name": "Schnittstelle an der Rampe",
+   "door": [
+    -191.79,
+    -30.94
+   ],
+   "facing": [
+    0.836,
+    -0.549
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "8c5e3985",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-f5c9e",
+   "kind": "studio",
+   "name": "Studio Heiße",
+   "door": [
+    -190.45,
+    -9.25
+   ],
+   "facing": [
+    0.549,
+    0.836
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "c84f1ec8",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-30be8",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Pooz",
+   "door": [
+    -188.42,
+    185.26
+   ],
+   "facing": [
+    -0.965,
+    0.263
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "b75722b1",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-0f189",
+   "kind": "laden",
+   "name": "Allerlei Wächter",
+   "door": [
+    -186.25,
+    -129.05
+   ],
+   "facing": [
+    0.539,
+    0.842
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "c80b2d8b",
+   "sure": "gut"
+  },
+  {
+   "id": "studio-85816",
+   "kind": "studio",
+   "name": "Studio Lustige",
+   "door": [
+    -185.6,
+    -10.2
+   ],
+   "facing": [
+    0.573,
+    0.819
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "9eab6bae",
+   "sure": "gut"
+  },
+  {
+   "id": "optiker-1ee49",
+   "kind": "optiker",
+   "name": "Optik Fröhliche",
+   "door": [
+    -184.85,
+    -141.0
+   ],
+   "facing": [
+    0.308,
+    -0.952
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e3ecf2",
+    "bg": "#2c4a5c"
+   },
+   "enterable": false,
+   "ref": "0af8555f",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-ed7f5",
+   "kind": "friseur",
+   "name": "Salon Schlüssel",
+   "door": [
+    -184.55,
+    -158.0
+   ],
+   "facing": [
+    -0.301,
+    0.954
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "4837941d",
+   "sure": "gut"
+  },
+  {
+   "id": "supermarkt-80912",
+   "kind": "supermarkt",
+   "name": "Tante-Emma an der Ecke",
+   "door": [
+    -184.35,
+    27.25
+   ],
+   "facing": [
+    -0.553,
+    -0.833
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": false,
+   "ref": "26758c5c",
+   "sure": "mittel"
+  },
+  {
+   "id": "nudel-0839f",
+   "kind": "nudel",
+   "name": "Heiße Nudel",
+   "door": [
+    -182.6,
+    49.7
+   ],
+   "facing": [
+    0.543,
+    0.84
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "b1b7afb4",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-5a148",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Veedel",
+   "door": [
+    -181.95,
+    209.15
+   ],
+   "facing": [
+    -0.965,
+    0.263
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "69db8ad5",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-d1bd3",
+   "kind": "laden",
+   "name": "Allerlei Jeckeneck",
+   "door": [
+    -180.7,
+    -170.65
+   ],
+   "facing": [
+    0.298,
+    -0.955
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a98ab67d",
+   "sure": "mittel"
+  },
+  {
+   "id": "schmuck-88208",
+   "kind": "schmuck",
+   "name": "Schmuck Krone",
+   "door": [
+    -179.6,
+    -136.45
+   ],
+   "facing": [
+    0.995,
+    -0.101
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "e2c22aca",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "arzt-b4dff",
+   "kind": "arzt",
+   "name": "Praxis Fuhrmann",
+   "door": [
+    -178.25,
+    72.99
+   ],
+   "facing": [
+    0.537,
+    0.844
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "f2cc6f75",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "feinkost-1a75b",
+   "kind": "feinkost",
+   "name": "Käsekeller Klüngel",
+   "door": [
+    -176.81,
+    -185.48
+   ],
+   "facing": [
+    -0.311,
+    0.95
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "807e531a",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-30bbf",
+   "kind": "studio",
+   "name": "Atelier Turmblick",
+   "door": [
+    -176.4,
+    203.8
+   ],
+   "facing": [
+    0.96,
+    -0.28
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "93d7dd2a",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "arzt-a3bbd",
+   "kind": "arzt",
+   "name": "Praxis an der Ecke",
+   "door": [
+    -173.35,
+    211.95
+   ],
+   "facing": [
+    0.673,
+    0.74
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "a162150f",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-1625c",
+   "kind": "laden",
+   "name": "Wunderkiste am Turm",
+   "door": [
+    -172.8,
+    184.5
+   ],
+   "facing": [
+    -0.965,
+    0.263
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a1af2ade",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "feinkost-c2267",
+   "kind": "feinkost",
+   "name": "Marktstand am Kranen",
+   "door": [
+    -171.11,
+    -92.8
+   ],
+   "facing": [
+    0.854,
+    -0.521
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "e4e7c402",
+   "sure": "mittel"
+  },
+  {
+   "id": "feinkost-5f0c2",
+   "kind": "feinkost",
+   "name": "Obst & Gemüse Pooz",
+   "door": [
+    -170.93,
+    -122.25
+   ],
+   "facing": [
+    -0.535,
+    -0.845
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "8f23b56d",
+   "sure": "mittel"
+  },
+  {
+   "id": "hotel-dde2f",
+   "kind": "hotel",
+   "name": "Pension Pooz",
+   "door": [
+    -167.5,
+    -152.6
+   ],
+   "facing": [
+    -0.303,
+    0.953
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe6d4",
+    "bg": "#3d3029"
+   },
+   "enterable": false,
+   "ref": "a5b69fad",
+   "sure": "gut"
+  },
+  {
+   "id": "supermarkt-83ecc",
+   "kind": "supermarkt",
+   "name": "Markt an der Bahn",
+   "door": [
+    -166.98,
+    -124.75
+   ],
+   "facing": [
+    -0.535,
+    -0.845
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": false,
+   "ref": "259ebfca",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-9e25d",
+   "kind": "friseur",
+   "name": "Friseur Große",
+   "door": [
+    -164.62,
+    -182.21
+   ],
+   "facing": [
+    -0.291,
+    0.957
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "5a5b32d3",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "nudel-51772",
+   "kind": "nudel",
+   "name": "Schlürf-Stube Pooz",
+   "door": [
+    -163.17,
+    -27.72
+   ],
+   "facing": [
+    0.558,
+    0.83
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "d7ace889",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-07a1b",
+   "kind": "cafe",
+   "name": "Bohne hinterm Dom",
+   "door": [
+    -162.45,
+    -50.17
+   ],
+   "facing": [
+    0.829,
+    -0.559
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "98a1df42",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-99275",
+   "kind": "kiosk",
+   "name": "Kiosk Kastanienhof",
+   "door": [
+    -161.15,
+    11.75
+   ],
+   "facing": [
+    -0.557,
+    -0.83
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "a7538953",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "doener-0a794",
+   "kind": "doener",
+   "name": "Döner an der Bahn",
+   "door": [
+    -160.35,
+    -128.95
+   ],
+   "facing": [
+    -0.536,
+    -0.844
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "449d473b",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-55276",
+   "kind": "cafe",
+   "name": "Tasse am Kreisel",
+   "door": [
+    -157.11,
+    -117.9
+   ],
+   "facing": [
+    0.568,
+    0.823
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "47cae5b1",
+   "sure": "mittel"
+  },
+  {
+   "id": "supermarkt-30db0",
+   "kind": "supermarkt",
+   "name": "Veedelsmarkt Stern",
+   "door": [
+    -156.15,
+    -149.0
+   ],
+   "facing": [
+    -0.301,
+    0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": false,
+   "ref": "0d470d4b",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-0d7c5",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Spatz",
+   "door": [
+    -153.66,
+    -33.99
+   ],
+   "facing": [
+    0.533,
+    0.846
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "1ba3c4ce",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-a11b9",
+   "kind": "mode",
+   "name": "Mode Spatz",
+   "door": [
+    -150.8,
+    -119.85
+   ],
+   "facing": [
+    -0.298,
+    0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "2f30707c",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-95a6c",
+   "kind": "kiosk",
+   "name": "Büdche Laterne",
+   "door": [
+    -150.45,
+    -130.2
+   ],
+   "facing": [
+    0.308,
+    -0.951
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "ba3ee917",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-c15b0",
+   "kind": "cafe",
+   "name": "Tasse an der Ecke",
+   "door": [
+    -148.8,
+    -151.05
+   ],
+   "facing": [
+    0.548,
+    0.836
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "518ef243",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-f91a1",
+   "kind": "handy",
+   "name": "Handyfix am Tor",
+   "door": [
+    -147.21,
+    -56.26
+   ],
+   "facing": [
+    0.832,
+    -0.555
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "c4a241d2",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-481a5",
+   "kind": "friseur",
+   "name": "Kamm & Schere Höttche",
+   "door": [
+    -146.25,
+    -118.39
+   ],
+   "facing": [
+    -0.312,
+    0.95
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "3b0cfb5b",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "studio-01119",
+   "kind": "studio",
+   "name": "Studio am Turm",
+   "door": [
+    -146.0,
+    -39.01
+   ],
+   "facing": [
+    0.58,
+    0.814
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "1578ed67",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-9e607",
+   "kind": "restaurant",
+   "name": "Stube Veedel",
+   "door": [
+    -142.39,
+    -155.26
+   ],
+   "facing": [
+    0.549,
+    0.836
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "ba4e0cea",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-9b02e",
+   "kind": "friseur",
+   "name": "Schnittstelle am Tor",
+   "door": [
+    -141.3,
+    -42.36
+   ],
+   "facing": [
+    0.58,
+    0.814
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "83b81db9",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-f3584",
+   "kind": "friseur",
+   "name": "Salon Schwaadlappe",
+   "door": [
+    -140.34,
+    -126.97
+   ],
+   "facing": [
+    0.3,
+    -0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "7c32703d",
+   "sure": "gut"
+  },
+  {
+   "id": "studio-64c22",
+   "kind": "studio",
+   "name": "Studio Schwaadlappe",
+   "door": [
+    -138.88,
+    -3.17
+   ],
+   "facing": [
+    -0.552,
+    -0.834
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "3647adc9",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-d0207",
+   "kind": "restaurant",
+   "name": "Tafelrunde Hirsch",
+   "door": [
+    -138.74,
+    -157.66
+   ],
+   "facing": [
+    0.549,
+    0.836
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "4cb89861",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "cafe-de44d",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Abendrot",
+   "door": [
+    -135.85,
+    -173.21
+   ],
+   "facing": [
+    -0.536,
+    -0.844
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "bf5da74b",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-e6681",
+   "kind": "mode",
+   "name": "Schuhhaus an der Mauer",
+   "door": [
+    -133.65,
+    -124.85
+   ],
+   "facing": [
+    0.304,
+    -0.953
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "2db18023",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-f031c",
+   "kind": "nudel",
+   "name": "Nudelküche Lotse",
+   "door": [
+    -132.44,
+    -161.81
+   ],
+   "facing": [
+    0.551,
+    0.834
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "cd060615",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-5b0bc",
+   "kind": "friseur",
+   "name": "Haarwerk am Eck",
+   "door": [
+    -131.25,
+    -145.15
+   ],
+   "facing": [
+    -1.0,
+    -0.023
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "4250649b",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-b1a60",
+   "kind": "mode",
+   "name": "Mode Alte",
+   "door": [
+    -129.4,
+    -106.65
+   ],
+   "facing": [
+    0.301,
+    -0.954
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "9a68d5f6",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-56c5a",
+   "kind": "studio",
+   "name": "Studio an der Brücke",
+   "door": [
+    -129.17,
+    42.4
+   ],
+   "facing": [
+    0.531,
+    0.847
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "48f03a62",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-25eb5",
+   "kind": "restaurant",
+   "name": "Essen am Wall",
+   "door": [
+    -129.04,
+    -185.12
+   ],
+   "facing": [
+    -0.848,
+    0.531
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "35f3cb36",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-6c4fc",
+   "kind": "restaurant",
+   "name": "Tafelrunde Veedel",
+   "door": [
+    -128.4,
+    -211.05
+   ],
+   "facing": [
+    0.533,
+    0.846
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "1204ceab",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "club-b3db2",
+   "kind": "club",
+   "name": "Bühne am Stadtgarten",
+   "door": [
+    -127.95,
+    89.2
+   ],
+   "facing": [
+    0.063,
+    0.998
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "e14d9062",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-07303",
+   "kind": "laden",
+   "name": "Krimskrams an der Mauer",
+   "door": [
+    -126.8,
+    -122.65
+   ],
+   "facing": [
+    0.31,
+    -0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "fd4fff4f",
+   "sure": "gut"
+  },
+  {
+   "id": "club-4111e",
+   "kind": "club",
+   "name": "Bühne an der Linde",
+   "door": [
+    -124.83,
+    72.44
+   ],
+   "facing": [
+    -0.058,
+    -0.998
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "e1d0f825",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-91e17",
+   "kind": "arzt",
+   "name": "Praxis an der Brücke",
+   "door": [
+    -124.62,
+    39.55
+   ],
+   "facing": [
+    0.531,
+    0.847
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "1d0642d8",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-54e87",
+   "kind": "nudel",
+   "name": "Nudelküche Schlüssel",
+   "door": [
+    -123.83,
+    -151.95
+   ],
+   "facing": [
+    -0.534,
+    -0.846
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "62bf5219",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-fb03d",
+   "kind": "laden",
+   "name": "Allerlei Brücke",
+   "door": [
+    -123.45,
+    -140.45
+   ],
+   "facing": [
+    -0.309,
+    0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "0197cf41",
+   "sure": "gut"
+  },
+  {
+   "id": "bank-066ca",
+   "kind": "bank",
+   "name": "Kreditinstitut Fischer",
+   "door": [
+    -123.3,
+    -71.3
+   ],
+   "facing": [
+    -0.568,
+    -0.823
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "af7326a1",
+   "sure": "gut"
+  },
+  {
+   "id": "club-9bb72",
+   "kind": "club",
+   "name": "Bühne unterm Torbogen",
+   "door": [
+    -119.95,
+    -15.85
+   ],
+   "facing": [
+    -0.552,
+    -0.834
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "01b9d21e",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "club-53d15",
+   "kind": "club",
+   "name": "Bühne am Wall",
+   "door": [
+    -119.25,
+    57.95
+   ],
+   "facing": [
+    -0.908,
+    0.419
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "ffa573ba",
+   "sure": "mittel"
+  },
+  {
+   "id": "fahrrad-59ad9",
+   "kind": "fahrrad",
+   "name": "Fahrräder Gemütliche",
+   "door": [
+    -118.5,
+    48.45
+   ],
+   "facing": [
+    -0.522,
+    -0.853
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "db110ade",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-0d415",
+   "kind": "laden",
+   "name": "Geschenke Klüngel",
+   "door": [
+    -116.65,
+    -58.9
+   ],
+   "facing": [
+    0.555,
+    0.832
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "e2cd8da3",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "mode-e342b",
+   "kind": "mode",
+   "name": "Schuhhaus am Eck",
+   "door": [
+    -114.13,
+    -118.6
+   ],
+   "facing": [
+    0.298,
+    -0.955
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "cebaa554",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-32584",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Höttche",
+   "door": [
+    -113.96,
+    -19.83
+   ],
+   "facing": [
+    -0.557,
+    -0.831
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "e72ce28f",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "nudel-bd6a2",
+   "kind": "nudel",
+   "name": "Wok am Platz",
+   "door": [
+    -113.7,
+    -106.55
+   ],
+   "facing": [
+    -0.309,
+    0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "d9ba78da",
+   "sure": "mittel"
+  },
+  {
+   "id": "pizzeria-2f06a",
+   "kind": "pizzeria",
+   "name": "Steinofen am Kranen",
+   "door": [
+    -113.63,
+    -158.23
+   ],
+   "facing": [
+    -0.513,
+    -0.859
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "0823bc70",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "feinkost-b64e8",
+   "kind": "feinkost",
+   "name": "Obst & Gemüse Dachs",
+   "door": [
+    -110.03,
+    -84.67
+   ],
+   "facing": [
+    0.84,
+    -0.543
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "bc2c5363",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-72815",
+   "kind": "arzt",
+   "name": "Praxis an der Bahn",
+   "door": [
+    -109.71,
+    -22.68
+   ],
+   "facing": [
+    -0.557,
+    -0.831
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "224286bc",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-77c8b",
+   "kind": "restaurant",
+   "name": "Tafelrunde Spatz",
+   "door": [
+    -109.42,
+    -160.8
+   ],
+   "facing": [
+    -0.531,
+    -0.847
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "98b70270",
+   "sure": "gut"
+  },
+  {
+   "id": "doener-6c72f",
+   "kind": "doener",
+   "name": "Imbiss Pooz",
+   "door": [
+    -106.25,
+    -134.83
+   ],
+   "facing": [
+    -0.313,
+    0.95
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "f3447b12",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-8bfe8",
+   "kind": "friseur",
+   "name": "Kamm & Schere Kastanie",
+   "door": [
+    -104.83,
+    -1.07
+   ],
+   "facing": [
+    0.837,
+    -0.547
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "b95553bb",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-edd91",
+   "kind": "cafe",
+   "name": "Tasse an der Fähre",
+   "door": [
+    -104.5,
+    -115.55
+   ],
+   "facing": [
+    0.309,
+    -0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "64bd4293",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-57a11",
+   "kind": "laden",
+   "name": "Laden Fischer",
+   "door": [
+    -103.72,
+    65.3
+   ],
+   "facing": [
+    -0.032,
+    0.999
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "4f18382c",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-f7765",
+   "kind": "laden",
+   "name": "Krimskrams an der Bahn",
+   "door": [
+    -102.57,
+    -149.64
+   ],
+   "facing": [
+    0.088,
+    0.996
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "b357280b",
+   "sure": "mittel"
+  },
+  {
+   "id": "bank-226ae",
+   "kind": "bank",
+   "name": "Kreditinstitut Südwind",
+   "door": [
+    -101.9,
+    -68.75
+   ],
+   "facing": [
+    0.559,
+    0.829
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "1039ac17",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-63e91",
+   "kind": "mode",
+   "name": "Mode Schwaadlappe",
+   "door": [
+    -101.55,
+    -133.28
+   ],
+   "facing": [
+    -0.313,
+    0.95
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "6f3663f6",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-f7e8e",
+   "kind": "restaurant",
+   "name": "Tafelrunde Fähre",
+   "door": [
+    -100.57,
+    37.53
+   ],
+   "facing": [
+    -0.506,
+    -0.863
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "0b529621",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-c122d",
+   "kind": "schmuck",
+   "name": "Schmuck Treff",
+   "door": [
+    -99.02,
+    -29.85
+   ],
+   "facing": [
+    -0.557,
+    -0.831
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "aa983ca5",
+   "sure": "gut"
+  },
+  {
+   "id": "blumen-efdd9",
+   "kind": "blumen",
+   "name": "Blumenstube am Kranen",
+   "door": [
+    -98.35,
+    -143.88
+   ],
+   "facing": [
+    0.316,
+    -0.949
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2ee",
+    "bg": "#3a6b3f"
+   },
+   "enterable": false,
+   "ref": "5fe13933",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-104dc",
+   "kind": "bar",
+   "name": "Bar am Wall",
+   "door": [
+    -97.55,
+    47.2
+   ],
+   "facing": [
+    0.519,
+    0.855
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "1191178e",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-7ae90",
+   "kind": "friseur",
+   "name": "Haarwerk am Kreisel",
+   "door": [
+    -97.3,
+    -113.25
+   ],
+   "facing": [
+    0.309,
+    -0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "f893e894",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-66d43",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Kranich",
+   "door": [
+    -97.3,
+    -71.85
+   ],
+   "facing": [
+    0.559,
+    0.829
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "d41a7112",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-606f0",
+   "kind": "friseur",
+   "name": "Salon Löwe",
+   "door": [
+    -97.2,
+    -131.86
+   ],
+   "facing": [
+    -0.306,
+    0.952
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "c38fe43a",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-dc641",
+   "kind": "friseur",
+   "name": "Salon Mauerblümchen",
+   "door": [
+    -95.38,
+    -9.25
+   ],
+   "facing": [
+    -0.534,
+    -0.845
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "7a549829",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-95e7d",
+   "kind": "handy",
+   "name": "Telefon Abendrot",
+   "door": [
+    -94.9,
+    -87.88
+   ],
+   "facing": [
+    -0.524,
+    -0.852
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "7e4aabf3",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-56984",
+   "kind": "restaurant",
+   "name": "Küche am Stadtgarten",
+   "door": [
+    -94.6,
+    -147.82
+   ],
+   "facing": [
+    -0.959,
+    -0.284
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "3d61c650",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-50bb3",
+   "kind": "mode",
+   "name": "Mode Ulme",
+   "door": [
+    -93.91,
+    -3.1
+   ],
+   "facing": [
+    0.54,
+    0.841
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "89fcb2cc",
+   "sure": "mittel"
+  },
+  {
+   "id": "imbiss-0a4f6",
+   "kind": "imbiss",
+   "name": "Imbiss Heiße",
+   "door": [
+    -93.15,
+    -130.56
+   ],
+   "facing": [
+    -0.306,
+    0.952
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "97c1ba17",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-a9cfb",
+   "kind": "kiosk",
+   "name": "Kiosk Eule",
+   "door": [
+    -92.75,
+    -74.9
+   ],
+   "facing": [
+    0.555,
+    0.832
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "4796c88b",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-830a7",
+   "kind": "friseur",
+   "name": "Schnittstelle am Bayenturm",
+   "door": [
+    -90.65,
+    -35.47
+   ],
+   "facing": [
+    -0.558,
+    -0.83
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "305ad61d",
+   "sure": "gut"
+  },
+  {
+   "id": "getraenke-d094f",
+   "kind": "getraenke",
+   "name": "Getränke an der Brücke",
+   "door": [
+    -88.97,
+    -129.22
+   ],
+   "facing": [
+    -0.303,
+    0.953
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#dfe8f2",
+    "bg": "#2b4766"
+   },
+   "enterable": false,
+   "ref": "7b4d4b70",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-3ed0c",
+   "kind": "friseur",
+   "name": "Schnittstelle an der Ecke",
+   "door": [
+    -88.55,
+    -146.7
+   ],
+   "facing": [
+    -0.31,
+    0.951
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "c0ec8cae",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-3c53d",
+   "kind": "laden",
+   "name": "Laden Mauerblümchen",
+   "door": [
+    -88.25,
+    -77.9
+   ],
+   "facing": [
+    0.555,
+    0.832
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "105dba48",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-4ad8a",
+   "kind": "friseur",
+   "name": "Friseur Stern",
+   "door": [
+    -86.43,
+    -99.14
+   ],
+   "facing": [
+    -0.281,
+    0.96
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "4bb0dad4",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "mode-a5fec",
+   "kind": "mode",
+   "name": "Schuhhaus am Platz",
+   "door": [
+    -84.53,
+    -80.4
+   ],
+   "facing": [
+    0.565,
+    0.825
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "e18c7383",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-7cfc6",
+   "kind": "friseur",
+   "name": "Friseur Gemütliche",
+   "door": [
+    -84.09,
+    -93.53
+   ],
+   "facing": [
+    -0.548,
+    -0.836
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "2e568edf",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "pizzeria-99ae7",
+   "kind": "pizzeria",
+   "name": "Steinofen an der Ecke",
+   "door": [
+    -83.85,
+    207.25
+   ],
+   "facing": [
+    -0.999,
+    0.051
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "db3b314f",
+   "sure": "mittel"
+  },
+  {
+   "id": "kneipe-e4fe6",
+   "kind": "kneipe",
+   "name": "Em Eck",
+   "door": [
+    -83.47,
+    -108.78
+   ],
+   "facing": [
+    0.308,
+    -0.952
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": true,
+   "ref": "d8eb532e",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-dc929",
+   "kind": "cafe",
+   "name": "Tasse am Eck",
+   "door": [
+    -82.09,
+    158.61
+   ],
+   "facing": [
+    -0.156,
+    -0.988
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "a78a2be8",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-6fc7b",
+   "kind": "mode",
+   "name": "Schuhhaus an der Brücke",
+   "door": [
+    -81.97,
+    171.4
+   ],
+   "facing": [
+    0.122,
+    0.992
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "5bb2a922",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "studio-95227",
+   "kind": "studio",
+   "name": "Atelier Kanne",
+   "door": [
+    -81.68,
+    -5.35
+   ],
+   "facing": [
+    -0.534,
+    -0.846
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "17da4b97",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-d0452",
+   "kind": "laden",
+   "name": "Laden Wächter",
+   "door": [
+    -80.69,
+    27.84
+   ],
+   "facing": [
+    -0.392,
+    -0.92
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "114f5283",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-c00fe",
+   "kind": "friseur",
+   "name": "Salon Abendrot",
+   "door": [
+    -79.33,
+    202.53
+   ],
+   "facing": [
+    0.028,
+    -1.0
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "ebe6884f",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-0c254",
+   "kind": "restaurant",
+   "name": "Küche an der Linde",
+   "door": [
+    -79.31,
+    10.36
+   ],
+   "facing": [
+    0.541,
+    0.841
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "1970f3ac",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-fb954",
+   "kind": "friseur",
+   "name": "Friseur Fröhliche",
+   "door": [
+    -79.2,
+    -144.6
+   ],
+   "facing": [
+    0.95,
+    0.312
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "2ab8b702",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-93540",
+   "kind": "laden",
+   "name": "Krimskrams hinterm Dom",
+   "door": [
+    -79.09,
+    -84.13
+   ],
+   "facing": [
+    0.565,
+    0.825
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "224c3dd6",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-bc706",
+   "kind": "mode",
+   "name": "Kleiderschrank Schwaadlappe",
+   "door": [
+    -77.84,
+    210.02
+   ],
+   "facing": [
+    0.997,
+    0.071
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "e949ae1b",
+   "sure": "mittel"
+  },
+  {
+   "id": "imbiss-03e14",
+   "kind": "imbiss",
+   "name": "Bratwurst an der Brücke",
+   "door": [
+    -76.8,
+    197.5
+   ],
+   "facing": [
+    -0.997,
+    0.083
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "802590ca",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-584f5",
+   "kind": "kiosk",
+   "name": "Büdchen am Markt",
+   "door": [
+    -76.22,
+    -145.21
+   ],
+   "facing": [
+    -0.953,
+    -0.303
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "46c14fe3",
+   "sure": "mittel"
+  },
+  {
+   "id": "handy-a26c3",
+   "kind": "handy",
+   "name": "Funkhaus am Platz",
+   "door": [
+    -74.27,
+    -87.37
+   ],
+   "facing": [
+    0.552,
+    0.834
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "4f9aa7f5",
+   "sure": "gut"
+  },
+  {
+   "id": "eis-b39ed",
+   "kind": "eis",
+   "name": "Eismanufaktur Hahn",
+   "door": [
+    -72.11,
+    -123.88
+   ],
+   "facing": [
+    -0.299,
+    0.954
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "fe39199f",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-3b5c7",
+   "kind": "mode",
+   "name": "Mode Wächter",
+   "door": [
+    -71.28,
+    111.95
+   ],
+   "facing": [
+    0.281,
+    -0.96
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "ca674a9b",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "eis-9adce",
+   "kind": "eis",
+   "name": "Kugel am Markt",
+   "door": [
+    -70.05,
+    65.9
+   ],
+   "facing": [
+    -0.174,
+    0.985
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "f47d9ed7",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-2353e",
+   "kind": "restaurant",
+   "name": "Essen an der Fähre",
+   "door": [
+    -69.75,
+    4.35
+   ],
+   "facing": [
+    0.535,
+    0.845
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "e9e0a383",
+   "sure": "mittel"
+  },
+  {
+   "id": "fahrrad-4a96b",
+   "kind": "fahrrad",
+   "name": "Rad an der Rampe",
+   "door": [
+    -69.57,
+    213.72
+   ],
+   "facing": [
+    -0.076,
+    0.997
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "f7c08be0",
+   "sure": "gut"
+  },
+  {
+   "id": "baeckerei-bbc22",
+   "kind": "baeckerei",
+   "name": "Backstube an der Brücke",
+   "door": [
+    -68.25,
+    -103.9
+   ],
+   "facing": [
+    0.301,
+    -0.954
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f6e3b5",
+    "bg": "#7a4b1e"
+   },
+   "enterable": true,
+   "ref": "8acae085",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-ad1ec",
+   "kind": "laden",
+   "name": "Wunderkiste am Zoll",
+   "door": [
+    -68.24,
+    -50.58
+   ],
+   "facing": [
+    -0.562,
+    -0.827
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a4a3d625",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-299a1",
+   "kind": "bar",
+   "name": "Bar Pfeife",
+   "door": [
+    -67.33,
+    178.56
+   ],
+   "facing": [
+    -0.038,
+    -0.999
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "4158675b",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-48fc2",
+   "kind": "friseur",
+   "name": "Haarwerk am Hafen",
+   "door": [
+    -66.98,
+    -92.25
+   ],
+   "facing": [
+    0.562,
+    0.827
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "cd6dc2b5",
+   "sure": "gut"
+  },
+  {
+   "id": "club-7eb9c",
+   "kind": "club",
+   "name": "Club Stille",
+   "door": [
+    -66.18,
+    -133.64
+   ],
+   "facing": [
+    0.287,
+    -0.958
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "d601abda",
+   "sure": "gut"
+  },
+  {
+   "id": "metzger-9daba",
+   "kind": "metzger",
+   "name": "Wurstladen Kranich",
+   "door": [
+    -65.8,
+    43.7
+   ],
+   "facing": [
+    0.071,
+    -0.997
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3dede",
+    "bg": "#6a1f1f"
+   },
+   "enterable": false,
+   "ref": "fd50c8f5",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-33874",
+   "kind": "restaurant",
+   "name": "Küche am Markt",
+   "door": [
+    -63.8,
+    115.03
+   ],
+   "facing": [
+    -0.215,
+    0.977
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "dfadbe8d",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "pizzeria-f8f90",
+   "kind": "pizzeria",
+   "name": "Pizzeria Flotte",
+   "door": [
+    -61.35,
+    196.8
+   ],
+   "facing": [
+    0.994,
+    0.109
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "33da32c4",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-dba39",
+   "kind": "schmuck",
+   "name": "Juwelier an der Brücke",
+   "door": [
+    -61.23,
+    183.97
+   ],
+   "facing": [
+    1.0,
+    -0.018
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "bf7d47fd",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-2a830",
+   "kind": "schmuck",
+   "name": "Schmuck Veedel",
+   "door": [
+    -61.1,
+    189.7
+   ],
+   "facing": [
+    1.0,
+    -0.026
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "b6172def",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-35e20",
+   "kind": "friseur",
+   "name": "Friseur Goldene",
+   "door": [
+    -61.03,
+    -32.96
+   ],
+   "facing": [
+    0.557,
+    0.83
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "c075f055",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-ed277",
+   "kind": "laden",
+   "name": "Krimskrams an der Brücke",
+   "door": [
+    -60.91,
+    -176.45
+   ],
+   "facing": [
+    0.525,
+    0.851
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "88e0788b",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-9e64d",
+   "kind": "friseur",
+   "name": "Friseur Glocke",
+   "door": [
+    -60.02,
+    -1.71
+   ],
+   "facing": [
+    0.542,
+    0.84
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "e5325944",
+   "sure": "mittel"
+  },
+  {
+   "id": "bank-1be16",
+   "kind": "bank",
+   "name": "Kreditinstitut Krone",
+   "door": [
+    -59.6,
+    89.82
+   ],
+   "facing": [
+    -0.226,
+    0.974
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "90606675",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-8a194",
+   "kind": "friseur",
+   "name": "Kamm & Schere Wippe",
+   "door": [
+    -57.92,
+    -140.76
+   ],
+   "facing": [
+    -0.953,
+    -0.301
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "9d304004",
+   "sure": "mittel"
+  },
+  {
+   "id": "feinkost-c228f",
+   "kind": "feinkost",
+   "name": "Obst & Gemüse Treff",
+   "door": [
+    -57.28,
+    146.7
+   ],
+   "facing": [
+    0.965,
+    0.262
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "6b869cb8",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-1c24e",
+   "kind": "buch",
+   "name": "Buchladen Fischer",
+   "door": [
+    -56.95,
+    87.3
+   ],
+   "facing": [
+    0.199,
+    -0.98
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "70d9aafc",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-8403d",
+   "kind": "friseur",
+   "name": "Haarwerk an der Brücke",
+   "door": [
+    -56.9,
+    115.75
+   ],
+   "facing": [
+    -0.113,
+    0.994
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "e7270c85",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-c30bd",
+   "kind": "mode",
+   "name": "Kleiderschrank Schaukel",
+   "door": [
+    -56.64,
+    94.26
+   ],
+   "facing": [
+    0.156,
+    -0.988
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "ef47f299",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-18c32",
+   "kind": "nudel",
+   "name": "Nudelküche Kranich",
+   "door": [
+    -54.94,
+    118.07
+   ],
+   "facing": [
+    0.136,
+    -0.991
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "cc0962dc",
+   "sure": "mittel"
+  },
+  {
+   "id": "feinkost-74ed9",
+   "kind": "feinkost",
+   "name": "Käsekeller Pfeife",
+   "door": [
+    -54.67,
+    -118.38
+   ],
+   "facing": [
+    -0.308,
+    0.951
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "47d7d7f8",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-6cd50",
+   "kind": "mode",
+   "name": "Schuhhaus unterm Torbogen",
+   "door": [
+    -54.35,
+    -59.97
+   ],
+   "facing": [
+    -0.56,
+    -0.829
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "439aa5f4",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-76667",
+   "kind": "restaurant",
+   "name": "Gasthaus an der Brücke",
+   "door": [
+    -54.05,
+    -33.65
+   ],
+   "facing": [
+    -0.83,
+    0.558
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "d4e4d5a6",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-2e679",
+   "kind": "bar",
+   "name": "Stille Bar",
+   "door": [
+    -53.45,
+    -22.85
+   ],
+   "facing": [
+    -0.829,
+    0.56
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "03f1f434",
+   "sure": "gut"
+  },
+  {
+   "id": "eis-e1d85",
+   "kind": "eis",
+   "name": "Eisdiele Kappes",
+   "door": [
+    -53.16,
+    76.51
+   ],
+   "facing": [
+    -0.996,
+    -0.087
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "5b65644f",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-f052a",
+   "kind": "handy",
+   "name": "Handyfix an der Brücke",
+   "door": [
+    -53.1,
+    -139.35
+   ],
+   "facing": [
+    0.953,
+    0.303
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "065d9ce3",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "cafe-54c08",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Dachs",
+   "door": [
+    -53.07,
+    201.28
+   ],
+   "facing": [
+    -0.992,
+    -0.129
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "c3acfe39",
+   "sure": "mittel"
+  },
+  {
+   "id": "supermarkt-753a3",
+   "kind": "supermarkt",
+   "name": "Markt am Tor",
+   "door": [
+    -52.8,
+    140.15
+   ],
+   "facing": [
+    -0.252,
+    0.968
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": false,
+   "ref": "612d027c",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-09a40",
+   "kind": "handy",
+   "name": "Handyfix am Wall",
+   "door": [
+    -49.7,
+    215.7
+   ],
+   "facing": [
+    -0.115,
+    0.993
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "58531436",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-b421f",
+   "kind": "friseur",
+   "name": "Friseur Ulme",
+   "door": [
+    -48.38,
+    -137.22
+   ],
+   "facing": [
+    -0.951,
+    -0.31
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "0d795af6",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-ac646",
+   "kind": "mode",
+   "name": "Mode Rievkooche",
+   "door": [
+    -46.9,
+    134.31
+   ],
+   "facing": [
+    0.968,
+    0.25
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "d8bc1d5a",
+   "sure": "gut"
+  },
+  {
+   "id": "doener-59114",
+   "kind": "doener",
+   "name": "Döner-Eck Lotse",
+   "door": [
+    -46.8,
+    -115.85
+   ],
+   "facing": [
+    -0.303,
+    0.953
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": true,
+   "ref": "bb872c3a",
+   "sure": "gut"
+  },
+  {
+   "id": "optiker-2d54d",
+   "kind": "optiker",
+   "name": "Durchblick an der Fähre",
+   "door": [
+    -45.38,
+    179.09
+   ],
+   "facing": [
+    0.135,
+    -0.991
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e3ecf2",
+    "bg": "#2c4a5c"
+   },
+   "enterable": false,
+   "ref": "fb97fa11",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-c3f48",
+   "kind": "restaurant",
+   "name": "Stube Löwe",
+   "door": [
+    -44.54,
+    -202.05
+   ],
+   "facing": [
+    -0.527,
+    -0.85
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "6ae1fb03",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-d168e",
+   "kind": "restaurant",
+   "name": "Gasthaus an der Bahn",
+   "door": [
+    -41.69,
+    -51.69
+   ],
+   "facing": [
+    0.827,
+    0.563
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "8aa7bfdd",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-811f8",
+   "kind": "laden",
+   "name": "Allerlei Lotse",
+   "door": [
+    -41.18,
+    20.36
+   ],
+   "facing": [
+    0.01,
+    -1.0
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "7f9a684e",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "cafe-a8d65",
+   "kind": "cafe",
+   "name": "Bohne am Bayenturm",
+   "door": [
+    -40.97,
+    209.85
+   ],
+   "facing": [
+    -0.093,
+    0.996
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "3174bf58",
+   "sure": "mittel"
+  },
+  {
+   "id": "fahrrad-9e27e",
+   "kind": "fahrrad",
+   "name": "Speiche Linde",
+   "door": [
+    -40.9,
+    182.15
+   ],
+   "facing": [
+    0.139,
+    -0.99
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "4c2f93fd",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-917cf",
+   "kind": "studio",
+   "name": "Atelier Fründe",
+   "door": [
+    -40.37,
+    -204.68
+   ],
+   "facing": [
+    -0.541,
+    -0.841
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "9d63b5c0",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-549e1",
+   "kind": "nudel",
+   "name": "Nudelhaus Sternanis",
+   "door": [
+    -37.7,
+    -64.23
+   ],
+   "facing": [
+    0.555,
+    0.832
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": true,
+   "ref": "49da8b44",
+   "sure": "mittel"
+  },
+  {
+   "id": "studio-85596",
+   "kind": "studio",
+   "name": "Atelier Klüngel",
+   "door": [
+    -37.45,
+    -71.3
+   ],
+   "facing": [
+    -0.552,
+    -0.834
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "98b6bdab",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "bar-ff96e",
+   "kind": "bar",
+   "name": "Cocktailstube Spatz",
+   "door": [
+    -37.1,
+    -16.35
+   ],
+   "facing": [
+    0.536,
+    0.844
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": true,
+   "ref": "c127d593",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-9f354",
+   "kind": "arzt",
+   "name": "Praxisgemeinschaft an der Rampe",
+   "door": [
+    -36.72,
+    -207.03
+   ],
+   "facing": [
+    -0.541,
+    -0.841
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "8da89a26",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-55dd8",
+   "kind": "cafe",
+   "name": "Tasse am Turm",
+   "door": [
+    -36.55,
+    78.75
+   ],
+   "facing": [
+    0.994,
+    0.108
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "299a9ab8",
+   "sure": "gut"
+  },
+  {
+   "id": "supermarkt-23b02",
+   "kind": "supermarkt",
+   "name": "Lebensmittel Wächter",
+   "door": [
+    -36.35,
+    -112.6
+   ],
+   "facing": [
+    -0.294,
+    0.956
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": true,
+   "ref": "86ceddf4",
+   "sure": "mittel"
+  },
+  {
+   "id": "apotheke-8e464",
+   "kind": "apotheke",
+   "name": "Apotheke Laterne",
+   "door": [
+    -36.11,
+    -148.01
+   ],
+   "facing": [
+    -0.144,
+    0.99
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e6f2e6",
+    "bg": "#2f6b49"
+   },
+   "enterable": false,
+   "ref": "2ffe8192",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kiosk-56945",
+   "kind": "kiosk",
+   "name": "Büdche Kappes",
+   "door": [
+    -35.65,
+    70.45
+   ],
+   "facing": [
+    0.994,
+    0.108
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "330d7623",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "doener-c1e22",
+   "kind": "doener",
+   "name": "Imbiss Hahn",
+   "door": [
+    -34.46,
+    126.8
+   ],
+   "facing": [
+    -0.986,
+    -0.168
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": true,
+   "ref": "9ef44d44",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-c85c7",
+   "kind": "bar",
+   "name": "Bar Ulme",
+   "door": [
+    -33.45,
+    21.5
+   ],
+   "facing": [
+    0.275,
+    -0.962
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": true,
+   "ref": "b635f2d0",
+   "sure": "gut"
+  },
+  {
+   "id": "blumen-8ad32",
+   "kind": "blumen",
+   "name": "Blumen Mauerblümchen",
+   "door": [
+    -33.23,
+    47.97
+   ],
+   "facing": [
+    0.986,
+    0.164
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2ee",
+    "bg": "#3a6b3f"
+   },
+   "enterable": false,
+   "ref": "097e1a5a",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-13b1f",
+   "kind": "handy",
+   "name": "Telefon Krone",
+   "door": [
+    -33.03,
+    -20.69
+   ],
+   "facing": [
+    0.984,
+    0.18
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "d1fe81fc",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-c2e3e",
+   "kind": "feinkost",
+   "name": "Delikatessen an der Linde",
+   "door": [
+    -32.86,
+    117.17
+   ],
+   "facing": [
+    -0.987,
+    -0.163
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "f9a23c0a",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-d35f6",
+   "kind": "laden",
+   "name": "Krimskrams am Hafen",
+   "door": [
+    -32.33,
+    42.57
+   ],
+   "facing": [
+    0.986,
+    0.164
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "d206924f",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-a06a4",
+   "kind": "bar",
+   "name": "Tapas an der Fähre",
+   "door": [
+    -30.73,
+    -33.3
+   ],
+   "facing": [
+    0.983,
+    0.184
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": true,
+   "ref": "1023d56a",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-c642c",
+   "kind": "arzt",
+   "name": "Praxis am Turm",
+   "door": [
+    -30.0,
+    -211.32
+   ],
+   "facing": [
+    -0.537,
+    -0.844
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "871f0937",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "cafe-f3f43",
+   "kind": "cafe",
+   "name": "Bohne an der Ecke",
+   "door": [
+    -29.53,
+    -149.39
+   ],
+   "facing": [
+    0.987,
+    0.16
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "0c1f18a7",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-fe6b5",
+   "kind": "mode",
+   "name": "Boutique an der Linde",
+   "door": [
+    -28.23,
+    207.32
+   ],
+   "facing": [
+    1.0,
+    0.021
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "b5a0f88f",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-beba6",
+   "kind": "restaurant",
+   "name": "Stube Turmblick",
+   "door": [
+    -28.2,
+    136.84
+   ],
+   "facing": [
+    -0.313,
+    0.95
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "7405e1b5",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-95c29",
+   "kind": "cafe",
+   "name": "Tasse an der Linde",
+   "door": [
+    -27.75,
+    -158.7
+   ],
+   "facing": [
+    0.975,
+    0.221
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "069d99b5",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-da546",
+   "kind": "kiosk",
+   "name": "Büdchen an der Brücke",
+   "door": [
+    -27.65,
+    -50.2
+   ],
+   "facing": [
+    0.984,
+    0.18
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": true,
+   "ref": "6e27f7d8",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-596e9",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Laterne",
+   "door": [
+    -27.13,
+    -70.25
+   ],
+   "facing": [
+    0.829,
+    -0.559
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": true,
+   "ref": "a5b12576",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-fcf8f",
+   "kind": "restaurant",
+   "name": "Gasthaus Zur Roten Wippe",
+   "door": [
+    -26.6,
+    -112.1
+   ],
+   "facing": [
+    0.547,
+    0.837
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "297a4454",
+   "sure": "gut"
+  },
+  {
+   "id": "doener-2cc13",
+   "kind": "doener",
+   "name": "Kebap-Stübchen Morgenrot",
+   "door": [
+    -26.33,
+    -57.37
+   ],
+   "facing": [
+    0.982,
+    0.187
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": true,
+   "ref": "e36c7a58",
+   "sure": "gut"
+  },
+  {
+   "id": "imbiss-16466",
+   "kind": "imbiss",
+   "name": "Bratwurst am Kranen",
+   "door": [
+    -25.58,
+    -61.32
+   ],
+   "facing": [
+    0.982,
+    0.187
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "5b1b4690",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-3a298",
+   "kind": "friseur",
+   "name": "Kamm & Schere Schwaadlappe",
+   "door": [
+    -24.4,
+    -182.95
+   ],
+   "facing": [
+    0.879,
+    0.476
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "f3663dd9",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "supermarkt-d49a5",
+   "kind": "supermarkt",
+   "name": "Veedelsmarkt Klüngel",
+   "door": [
+    -22.92,
+    138.5
+   ],
+   "facing": [
+    -0.284,
+    0.959
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": true,
+   "ref": "22742668",
+   "sure": "gut"
+  },
+  {
+   "id": "metzger-140f0",
+   "kind": "metzger",
+   "name": "Fleischerei am Tor",
+   "door": [
+    -22.65,
+    54.23
+   ],
+   "facing": [
+    -0.989,
+    -0.15
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3dede",
+    "bg": "#6a1f1f"
+   },
+   "enterable": false,
+   "ref": "98e828d6",
+   "sure": "gut"
+  },
+  {
+   "id": "baeckerei-36eb7",
+   "kind": "baeckerei",
+   "name": "Backstube Wächter",
+   "door": [
+    -21.75,
+    48.27
+   ],
+   "facing": [
+    -0.989,
+    -0.15
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f6e3b5",
+    "bg": "#7a4b1e"
+   },
+   "enterable": true,
+   "ref": "f7ccf5dc",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-efe63",
+   "kind": "restaurant",
+   "name": "Tafelrunde Krone",
+   "door": [
+    -21.2,
+    129.56
+   ],
+   "facing": [
+    0.989,
+    0.146
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "67f64042",
+   "sure": "mittel"
+  },
+  {
+   "id": "fahrrad-70a6c",
+   "kind": "fahrrad",
+   "name": "Speiche Klüngel",
+   "door": [
+    -20.95,
+    205.34
+   ],
+   "facing": [
+    -0.989,
+    -0.145
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "925d9013",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-233df",
+   "kind": "laden",
+   "name": "Laden Pooz",
+   "door": [
+    -19.78,
+    -116.65
+   ],
+   "facing": [
+    0.56,
+    0.828
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "138d2184",
+   "sure": "gut"
+  },
+  {
+   "id": "eis-b3d68",
+   "kind": "eis",
+   "name": "Eismanufaktur Nordlicht",
+   "door": [
+    -18.4,
+    -169.63
+   ],
+   "facing": [
+    -0.199,
+    0.98
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "bf0b9cb6",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-80e08",
+   "kind": "mode",
+   "name": "Schuhhaus an der Ecke",
+   "door": [
+    -17.65,
+    110.85
+   ],
+   "facing": [
+    -0.161,
+    0.987
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "711d17a1",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-98994",
+   "kind": "feinkost",
+   "name": "Feinkost Rote",
+   "door": [
+    -16.35,
+    46.1
+   ],
+   "facing": [
+    0.16,
+    -0.987
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "323c05d3",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-dfe22",
+   "kind": "cafe",
+   "name": "Tasse an der Rampe",
+   "door": [
+    -15.8,
+    -143.8
+   ],
+   "facing": [
+    0.164,
+    -0.986
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "2f349135",
+   "sure": "mittel"
+  },
+  {
+   "id": "metzger-e6686",
+   "kind": "metzger",
+   "name": "Fleischerei an der Ecke",
+   "door": [
+    -15.15,
+    109.15
+   ],
+   "facing": [
+    0.986,
+    0.168
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3dede",
+    "bg": "#6a1f1f"
+   },
+   "enterable": false,
+   "ref": "79aa5d83",
+   "sure": "mittel"
+  },
+  {
+   "id": "supermarkt-c34f8",
+   "kind": "supermarkt",
+   "name": "Lebensmittel Brücke",
+   "door": [
+    -12.9,
+    100.57
+   ],
+   "facing": [
+    0.188,
+    -0.982
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": true,
+   "ref": "dc61456c",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-fa556",
+   "kind": "mode",
+   "name": "Mode Neue",
+   "door": [
+    -12.65,
+    86.9
+   ],
+   "facing": [
+    -0.168,
+    0.986
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "450c99a7",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-8b7f7",
+   "kind": "feinkost",
+   "name": "Obst & Gemüse Schaukel",
+   "door": [
+    -11.55,
+    97.45
+   ],
+   "facing": [
+    -0.986,
+    -0.167
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "842a1936",
+   "sure": "mittel"
+  },
+  {
+   "id": "hotel-13f75",
+   "kind": "hotel",
+   "name": "Hotel Eule",
+   "door": [
+    -9.05,
+    104.2
+   ],
+   "facing": [
+    0.984,
+    -0.18
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe6d4",
+    "bg": "#3d3029"
+   },
+   "enterable": false,
+   "ref": "0b91e9de",
+   "sure": "mittel"
+  },
+  {
+   "id": "schmuck-0d66e",
+   "kind": "schmuck",
+   "name": "Schmuck Schlüssel",
+   "door": [
+    -8.67,
+    -124.08
+   ],
+   "facing": [
+    0.549,
+    0.836
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "2f84cb8f",
+   "sure": "mittel"
+  },
+  {
+   "id": "club-015ea",
+   "kind": "club",
+   "name": "Club Fischer",
+   "door": [
+    -8.0,
+    86.1
+   ],
+   "facing": [
+    0.463,
+    0.887
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "eff4be24",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-f87e5",
+   "kind": "restaurant",
+   "name": "Stube Kanne",
+   "door": [
+    -7.51,
+    -217.26
+   ],
+   "facing": [
+    0.851,
+    -0.525
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "dc9bbd9e",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-edbb1",
+   "kind": "laden",
+   "name": "Geschenke Höttche",
+   "door": [
+    -5.2,
+    -177.35
+   ],
+   "facing": [
+    -0.983,
+    -0.183
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "6673917e",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-60004",
+   "kind": "friseur",
+   "name": "Friseur Klüngel",
+   "door": [
+    -4.75,
+    128.4
+   ],
+   "facing": [
+    -0.289,
+    0.957
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "e0877d6f",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-3c748",
+   "kind": "kiosk",
+   "name": "Büdche Ulme",
+   "door": [
+    -3.34,
+    65.49
+   ],
+   "facing": [
+    0.914,
+    -0.405
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": true,
+   "ref": "7bce8cc8",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "fahrrad-c40fc",
+   "kind": "fahrrad",
+   "name": "Rad an der Brücke",
+   "door": [
+    -3.1,
+    102.15
+   ],
+   "facing": [
+    0.396,
+    0.918
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "9a05f030",
+   "sure": "mittel"
+  },
+  {
+   "id": "bank-100bc",
+   "kind": "bank",
+   "name": "Stadtbank an der Bahn",
+   "door": [
+    -2.78,
+    43.38
+   ],
+   "facing": [
+    -0.915,
+    0.404
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "22b260f9",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-6ed91",
+   "kind": "friseur",
+   "name": "Kamm & Schere Kanne",
+   "door": [
+    -1.65,
+    -130.85
+   ],
+   "facing": [
+    0.984,
+    0.181
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "42b9f34e",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-8d039",
+   "kind": "feinkost",
+   "name": "Feinkost Neue",
+   "door": [
+    -1.45,
+    127.13
+   ],
+   "facing": [
+    0.955,
+    0.297
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "dc296368",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-1b1e6",
+   "kind": "schmuck",
+   "name": "Schmuck Rievkooche",
+   "door": [
+    0.68,
+    -143.65
+   ],
+   "facing": [
+    0.983,
+    0.183
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "0c54999f",
+   "sure": "gut"
+  },
+  {
+   "id": "fahrrad-c0140",
+   "kind": "fahrrad",
+   "name": "Rad am Bayenturm",
+   "door": [
+    1.45,
+    165.45
+   ],
+   "facing": [
+    -0.967,
+    -0.256
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "d34c786a",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-3e99b",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Jeckeneck",
+   "door": [
+    2.11,
+    -151.24
+   ],
+   "facing": [
+    0.982,
+    0.188
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "06d36137",
+   "sure": "mittel"
+  },
+  {
+   "id": "friseur-cdc47",
+   "kind": "friseur",
+   "name": "Friseur Fründe",
+   "door": [
+    2.25,
+    54.75
+   ],
+   "facing": [
+    -0.919,
+    0.394
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "3de9dc46",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-8f86d",
+   "kind": "nudel",
+   "name": "Nudelhaus an der Mauer",
+   "door": [
+    3.85,
+    -160.4
+   ],
+   "facing": [
+    0.983,
+    0.186
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "09ab2754",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-5c820",
+   "kind": "cafe",
+   "name": "Tasse am Markt",
+   "door": [
+    4.47,
+    6.63
+   ],
+   "facing": [
+    -0.982,
+    -0.187
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": true,
+   "ref": "09a199ad",
+   "sure": "gut"
+  },
+  {
+   "id": "optiker-4fad4",
+   "kind": "optiker",
+   "name": "Optik Treue",
+   "door": [
+    6.74,
+    -175.85
+   ],
+   "facing": [
+    0.984,
+    0.181
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e3ecf2",
+    "bg": "#2c4a5c"
+   },
+   "enterable": false,
+   "ref": "ff2b5895",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-16e0a",
+   "kind": "bar",
+   "name": "Weinstube Klüngel",
+   "door": [
+    7.76,
+    67.28
+   ],
+   "facing": [
+    -0.917,
+    0.399
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "3c88f897",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-ff5f1",
+   "kind": "schmuck",
+   "name": "Schmuck Turmblick",
+   "door": [
+    8.79,
+    132.75
+   ],
+   "facing": [
+    -0.95,
+    -0.312
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "de2b0031",
+   "sure": "gut"
+  },
+  {
+   "id": "hotel-59b26",
+   "kind": "hotel",
+   "name": "Hotel Wächter",
+   "door": [
+    9.32,
+    31.99
+   ],
+   "facing": [
+    0.226,
+    -0.974
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe6d4",
+    "bg": "#3d3029"
+   },
+   "enterable": false,
+   "ref": "84d6fbcf",
+   "sure": "mittel"
+  },
+  {
+   "id": "doener-2fffb",
+   "kind": "doener",
+   "name": "Dönerhaus Anker",
+   "door": [
+    9.78,
+    -192.3
+   ],
+   "facing": [
+    0.982,
+    0.188
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "eabe5f45",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-ebbb0",
+   "kind": "arzt",
+   "name": "Praxisgemeinschaft am Eck",
+   "door": [
+    10.35,
+    -25.0
+   ],
+   "facing": [
+    -0.985,
+    -0.172
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "048ac582",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-b19f4",
+   "kind": "restaurant",
+   "name": "Gasthaus am Brunnen",
+   "door": [
+    10.91,
+    19.82
+   ],
+   "facing": [
+    -0.269,
+    0.963
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "68007924",
+   "sure": "gut"
+  },
+  {
+   "id": "optiker-5efa9",
+   "kind": "optiker",
+   "name": "Brillenwerkstatt an der Bahn",
+   "door": [
+    10.93,
+    -198.3
+   ],
+   "facing": [
+    0.982,
+    0.188
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e3ecf2",
+    "bg": "#2c4a5c"
+   },
+   "enterable": false,
+   "ref": "27aee576",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-eb39b",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Pfeife",
+   "door": [
+    11.05,
+    -29.0
+   ],
+   "facing": [
+    -0.985,
+    -0.172
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "af35dc95",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kneipe-856a4",
+   "kind": "kneipe",
+   "name": "Zapfhahn am Zoll",
+   "door": [
+    11.95,
+    126.85
+   ],
+   "facing": [
+    0.418,
+    0.909
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": true,
+   "ref": "8ffc45e0",
+   "sure": "mittel"
+  },
+  {
+   "id": "bank-2789f",
+   "kind": "bank",
+   "name": "Stadtbank am Kranen",
+   "door": [
+    13.45,
+    49.65
+   ],
+   "facing": [
+    0.919,
+    -0.394
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "daec8aed",
+   "sure": "mittel"
+  },
+  {
+   "id": "schmuck-0a3b9",
+   "kind": "schmuck",
+   "name": "Juwelier am Wall",
+   "door": [
+    14.1,
+    -215.3
+   ],
+   "facing": [
+    0.982,
+    0.187
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "c1123eb2",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "blumen-ce744",
+   "kind": "blumen",
+   "name": "Blumen Spatz",
+   "door": [
+    14.25,
+    150.5
+   ],
+   "facing": [
+    -0.313,
+    0.95
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2e2ee",
+    "bg": "#3a6b3f"
+   },
+   "enterable": false,
+   "ref": "fc476400",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-48268",
+   "kind": "restaurant",
+   "name": "Gasthaus an der Fähre",
+   "door": [
+    15.63,
+    -53.81
+   ],
+   "facing": [
+    -0.984,
+    -0.18
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "00dabafa",
+   "sure": "mittel"
+  },
+  {
+   "id": "fahrrad-bd5eb",
+   "kind": "fahrrad",
+   "name": "Speiche Kranich",
+   "door": [
+    16.09,
+    88.09
+   ],
+   "facing": [
+    -0.919,
+    0.395
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "enterable": false,
+   "ref": "0ce60197",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-e3a09",
+   "kind": "friseur",
+   "name": "Haarwerk am Wall",
+   "door": [
+    19.43,
+    15.85
+   ],
+   "facing": [
+    0.289,
+    -0.957
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "aac9e76f",
+   "sure": "gut"
+  },
+  {
+   "id": "baeckerei-47452",
+   "kind": "baeckerei",
+   "name": "Backstube am Hafen",
+   "door": [
+    20.11,
+    -60.41
+   ],
+   "facing": [
+    -0.544,
+    -0.839
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f6e3b5",
+    "bg": "#7a4b1e"
+   },
+   "enterable": true,
+   "ref": "898a2014",
+   "sure": "gut"
+  },
+  {
+   "id": "kiosk-0c094",
+   "kind": "kiosk",
+   "name": "Kiosk Gemütliche",
+   "door": [
+    20.55,
+    -120.25
+   ],
+   "facing": [
+    -0.851,
+    0.526
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "f47d7a7b",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-e3c95",
+   "kind": "restaurant",
+   "name": "Gasthaus Zur Sonnigen Kanne",
+   "door": [
+    20.65,
+    -140.3
+   ],
+   "facing": [
+    -0.983,
+    -0.186
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "bf5aecde",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-9ae57",
+   "kind": "friseur",
+   "name": "Kamm & Schere Nordlicht",
+   "door": [
+    21.1,
+    45.3
+   ],
+   "facing": [
+    -0.243,
+    0.97
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "2f88e331",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-2b977",
+   "kind": "mode",
+   "name": "Mode Südwind",
+   "door": [
+    21.85,
+    153.0
+   ],
+   "facing": [
+    -0.313,
+    0.95
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "9fe600a5",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "supermarkt-b6e1b",
+   "kind": "supermarkt",
+   "name": "Veedelsmarkt Kranich",
+   "door": [
+    22.0,
+    -147.47
+   ],
+   "facing": [
+    -0.983,
+    -0.184
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "enterable": false,
+   "ref": "6213b634",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-20cf6",
+   "kind": "arzt",
+   "name": "Praxis Schlüssel",
+   "door": [
+    23.0,
+    -152.82
+   ],
+   "facing": [
+    -0.983,
+    -0.184
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "0d8e50be",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-5e42f",
+   "kind": "mode",
+   "name": "Kleiderschrank Abendrot",
+   "door": [
+    23.05,
+    23.2
+   ],
+   "facing": [
+    -0.266,
+    0.964
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "9b587c9c",
+   "sure": "mittel"
+  },
+  {
+   "id": "nudel-91114",
+   "kind": "nudel",
+   "name": "Nudelküche Kastanienhof",
+   "door": [
+    24.44,
+    -113.99
+   ],
+   "facing": [
+    -0.846,
+    0.533
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": true,
+   "ref": "22b492b9",
+   "sure": "mittel"
+  },
+  {
+   "id": "handy-19e5c",
+   "kind": "handy",
+   "name": "Telefon Pooz",
+   "door": [
+    24.77,
+    -162.92
+   ],
+   "facing": [
+    -0.986,
+    -0.169
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "473a3032",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "buch-1d4c1",
+   "kind": "buch",
+   "name": "Lesestoff Kastanienhof",
+   "door": [
+    25.7,
+    -168.08
+   ],
+   "facing": [
+    -0.983,
+    -0.184
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "7ed1ad1b",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-e1a45",
+   "kind": "kiosk",
+   "name": "Kiosk Stille",
+   "door": [
+    25.76,
+    -64.05
+   ],
+   "facing": [
+    -0.541,
+    -0.841
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": true,
+   "ref": "c1a01271",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-1f293",
+   "kind": "bar",
+   "name": "Tapas an der Mauer",
+   "door": [
+    25.85,
+    108.6
+   ],
+   "facing": [
+    -0.916,
+    0.401
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "c3558863",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-85de9",
+   "kind": "buch",
+   "name": "Bücherstube am Markt",
+   "door": [
+    26.7,
+    -173.43
+   ],
+   "facing": [
+    -0.983,
+    -0.184
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "f5263f55",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-09595",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Schlüssel",
+   "door": [
+    26.74,
+    -110.34
+   ],
+   "facing": [
+    -0.846,
+    0.533
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "b32018e2",
+   "sure": "gut"
+  },
+  {
+   "id": "blumen-aeb46",
+   "kind": "blumen",
+   "name": "Blumen Fründe",
+   "door": [
+    27.37,
+    135.66
+   ],
+   "facing": [
+    0.917,
+    -0.398
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2e2ee",
+    "bg": "#3a6b3f"
+   },
+   "enterable": false,
+   "ref": "d054a61b",
+   "sure": "gut"
+  },
+  {
+   "id": "apotheke-095a0",
+   "kind": "apotheke",
+   "name": "Apotheke hinterm Dom",
+   "door": [
+    28.65,
+    -3.18
+   ],
+   "facing": [
+    -0.184,
+    0.983
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e6f2e6",
+    "bg": "#2f6b49"
+   },
+   "enterable": false,
+   "ref": "c9bda4a2",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-c2d36",
+   "kind": "restaurant",
+   "name": "Stube Mauerblümchen",
+   "door": [
+    29.03,
+    -106.57
+   ],
+   "facing": [
+    -0.863,
+    0.505
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "5aacf0aa",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-07d35",
+   "kind": "cafe",
+   "name": "Bohne am Platz",
+   "door": [
+    30.7,
+    -194.71
+   ],
+   "facing": [
+    -0.981,
+    -0.196
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "8c6ceb61",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-9d945",
+   "kind": "cafe",
+   "name": "Bohne am Markt",
+   "door": [
+    31.15,
+    -123.75
+   ],
+   "facing": [
+    0.842,
+    -0.54
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "e75d1def",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-b795a",
+   "kind": "pizzeria",
+   "name": "Pizzeria Alte",
+   "door": [
+    31.28,
+    -102.72
+   ],
+   "facing": [
+    -0.863,
+    0.505
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "1679079c",
+   "sure": "mittel"
+  },
+  {
+   "id": "club-07bfe",
+   "kind": "club",
+   "name": "Bühne hinterm Dom",
+   "door": [
+    31.55,
+    143.21
+   ],
+   "facing": [
+    0.922,
+    -0.388
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "f72d550c",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-2708e",
+   "kind": "cafe",
+   "name": "Tasse am Stadtgarten",
+   "door": [
+    31.56,
+    -199.27
+   ],
+   "facing": [
+    -0.985,
+    -0.174
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "d21f756f",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-064a1",
+   "kind": "restaurant",
+   "name": "Tafelrunde Lotse",
+   "door": [
+    32.9,
+    -126.18
+   ],
+   "facing": [
+    -0.184,
+    0.983
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "def6ca65",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-ad667",
+   "kind": "restaurant",
+   "name": "Stube Morgenrot",
+   "door": [
+    33.0,
+    73.15
+   ],
+   "facing": [
+    -0.408,
+    -0.913
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "981b0dad",
+   "sure": "mittel"
+  },
+  {
+   "id": "doener-d09b6",
+   "kind": "doener",
+   "name": "Dürüm am Platz",
+   "door": [
+    33.65,
+    -137.85
+   ],
+   "facing": [
+    0.982,
+    0.188
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "a1ed6ebf",
+   "sure": "mittel"
+  },
+  {
+   "id": "nudel-f6f05",
+   "kind": "nudel",
+   "name": "Schlürf-Stube Morgenrot",
+   "door": [
+    33.75,
+    -211.55
+   ],
+   "facing": [
+    -0.984,
+    -0.177
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "1bea3f97",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-362e8",
+   "kind": "mode",
+   "name": "Boutique an der Mauer",
+   "door": [
+    34.55,
+    -98.0
+   ],
+   "facing": [
+    -0.793,
+    0.609
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "3caff9de",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-12a34",
+   "kind": "restaurant",
+   "name": "Gasthaus Zum Stillen Kranich",
+   "door": [
+    35.98,
+    131.84
+   ],
+   "facing": [
+    -0.916,
+    0.4
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "13d320ac",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-75946",
+   "kind": "laden",
+   "name": "Wunderkiste an der Ecke",
+   "door": [
+    36.14,
+    -62.92
+   ],
+   "facing": [
+    0.271,
+    -0.962
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "367d5d43",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-3e2a1",
+   "kind": "nudel",
+   "name": "Nudelhaus Drachenbart",
+   "door": [
+    36.68,
+    -141.9
+   ],
+   "facing": [
+    -0.181,
+    0.984
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "07887e34",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-40486",
+   "kind": "restaurant",
+   "name": "Tafelrunde Kranich",
+   "door": [
+    37.92,
+    88.63
+   ],
+   "facing": [
+    0.418,
+    0.908
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "4b162461",
+   "sure": "mittel"
+  },
+  {
+   "id": "apotheke-b02a4",
+   "kind": "apotheke",
+   "name": "Apotheke Gemütliche",
+   "door": [
+    39.32,
+    -94.51
+   ],
+   "facing": [
+    -0.254,
+    0.967
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e6f2e6",
+    "bg": "#2f6b49"
+   },
+   "enterable": false,
+   "ref": "2d365e34",
+   "sure": "gut"
+  },
+  {
+   "id": "doener-b680e",
+   "kind": "doener",
+   "name": "Grill am Stadtgarten",
+   "door": [
+    39.45,
+    -216.6
+   ],
+   "facing": [
+    0.17,
+    -0.986
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "9965b030",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-22ac0",
+   "kind": "mode",
+   "name": "Kleiderschrank Rievkooche",
+   "door": [
+    40.0,
+    -157.01
+   ],
+   "facing": [
+    -0.182,
+    0.983
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "9240855c",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-cdc9a",
+   "kind": "bar",
+   "name": "Cocktailstube Schwaadlappe",
+   "door": [
+    40.65,
+    110.85
+   ],
+   "facing": [
+    0.405,
+    0.914
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "51dc765c",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-80beb",
+   "kind": "bar",
+   "name": "Cocktailstube Kappes",
+   "door": [
+    43.15,
+    -209.95
+   ],
+   "facing": [
+    0.987,
+    0.16
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "2f67a509",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-ccdae",
+   "kind": "kiosk",
+   "name": "Späti an der Brücke",
+   "door": [
+    46.8,
+    -189.3
+   ],
+   "facing": [
+    -0.982,
+    -0.187
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "4f13110d",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-3be98",
+   "kind": "mode",
+   "name": "Kleiderschrank Kastanienhof",
+   "door": [
+    49.15,
+    -91.95
+   ],
+   "facing": [
+    -0.25,
+    0.968
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "d8a37c68",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "friseur-bfe07",
+   "kind": "friseur",
+   "name": "Haarwerk am Stadtgarten",
+   "door": [
+    49.15,
+    110.7
+   ],
+   "facing": [
+    -0.768,
+    -0.64
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "ff5d2a95",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-0e8f7",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Abendrot",
+   "door": [
+    49.55,
+    30.85
+   ],
+   "facing": [
+    -0.28,
+    0.96
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "8d023f4e",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "buch-d3b28",
+   "kind": "buch",
+   "name": "Bücherstube am Eck",
+   "door": [
+    50.2,
+    -176.61
+   ],
+   "facing": [
+    0.193,
+    -0.981
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "f2ec9775",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-c2d82",
+   "kind": "laden",
+   "name": "Laden Bär",
+   "door": [
+    50.24,
+    -58.92
+   ],
+   "facing": [
+    0.275,
+    -0.962
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "0c8b6deb",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-ed558",
+   "kind": "handy",
+   "name": "Telefon Fischer",
+   "door": [
+    54.75,
+    -113.05
+   ],
+   "facing": [
+    -0.964,
+    -0.265
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "aa1ed9b5",
+   "sure": "mittel"
+  },
+  {
+   "id": "buch-b1786",
+   "kind": "buch",
+   "name": "Bücherstube an der Fähre",
+   "door": [
+    55.55,
+    -90.3
+   ],
+   "facing": [
+    -0.248,
+    0.969
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "0f025754",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-ca987",
+   "kind": "restaurant",
+   "name": "Küche am Bayenturm",
+   "door": [
+    56.15,
+    -217.7
+   ],
+   "facing": [
+    0.767,
+    -0.642
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "c6104d41",
+   "sure": "gut"
+  },
+  {
+   "id": "bank-46b6a",
+   "kind": "bank",
+   "name": "Stadtbank am Kreisel",
+   "door": [
+    58.8,
+    -56.5
+   ],
+   "facing": [
+    0.266,
+    -0.964
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "e5f748fd",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-96bf1",
+   "kind": "cafe",
+   "name": "Tasse am Bayenturm",
+   "door": [
+    59.45,
+    -89.3
+   ],
+   "facing": [
+    -0.248,
+    0.969
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "a577b187",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-3db24",
+   "kind": "laden",
+   "name": "Laden Anker",
+   "door": [
+    60.85,
+    54.8
+   ],
+   "facing": [
+    -0.955,
+    -0.296
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a12be702",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-44893",
+   "kind": "handy",
+   "name": "Handyfix am Kranen",
+   "door": [
+    61.3,
+    -105.75
+   ],
+   "facing": [
+    0.976,
+    0.217
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "ebe10139",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-94766",
+   "kind": "laden",
+   "name": "Geschenke Dachs",
+   "door": [
+    61.52,
+    -211.4
+   ],
+   "facing": [
+    0.744,
+    -0.668
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "4eb0a0a5",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "arzt-b4423",
+   "kind": "arzt",
+   "name": "Praxisgemeinschaft am Kranen",
+   "door": [
+    62.4,
+    -193.7
+   ],
+   "facing": [
+    -0.754,
+    0.657
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "66738d7e",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-900d3",
+   "kind": "schmuck",
+   "name": "Juwelier an der Linde",
+   "door": [
+    64.57,
+    -208.0
+   ],
+   "facing": [
+    0.744,
+    -0.668
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "c41a0508",
+   "sure": "gut"
+  },
+  {
+   "id": "studio-9aa0a",
+   "kind": "studio",
+   "name": "Studio Krone",
+   "door": [
+    64.6,
+    -54.9
+   ],
+   "facing": [
+    0.266,
+    -0.964
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "30306c07",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-e6d36",
+   "kind": "laden",
+   "name": "Geschenke Kappes",
+   "door": [
+    65.8,
+    -36.75
+   ],
+   "facing": [
+    -0.966,
+    -0.258
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "5a69d405",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-a9238",
+   "kind": "laden",
+   "name": "Laden Krone",
+   "door": [
+    67.0,
+    16.9
+   ],
+   "facing": [
+    -0.958,
+    -0.286
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a5c5a63f",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-de8b4",
+   "kind": "mode",
+   "name": "Kleiderschrank Kappes",
+   "door": [
+    69.19,
+    48.52
+   ],
+   "facing": [
+    0.266,
+    -0.964
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "c29c2f1f",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-5102e",
+   "kind": "buch",
+   "name": "Bücherstube am Zoll",
+   "door": [
+    75.26,
+    -85.08
+   ],
+   "facing": [
+    -0.275,
+    0.962
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "dc58466d",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-684ff",
+   "kind": "mode",
+   "name": "Schuhhaus an der Linde",
+   "door": [
+    77.45,
+    -214.8
+   ],
+   "facing": [
+    -0.76,
+    0.65
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "53182541",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-7a108",
+   "kind": "schmuck",
+   "name": "Juwelier an der Fähre",
+   "door": [
+    83.03,
+    -30.58
+   ],
+   "facing": [
+    -0.963,
+    -0.268
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "805cc37c",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-89e47",
+   "kind": "laden",
+   "name": "Geschenke Fischer",
+   "door": [
+    83.2,
+    -208.1
+   ],
+   "facing": [
+    -0.757,
+    0.654
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "1c319496",
+   "sure": "mittel"
+  },
+  {
+   "id": "eis-0ca0d",
+   "kind": "eis",
+   "name": "Kugel am Kranen",
+   "door": [
+    84.52,
+    -107.48
+   ],
+   "facing": [
+    -0.965,
+    -0.261
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "fcc9444a",
+   "sure": "mittel"
+  },
+  {
+   "id": "club-07e51",
+   "kind": "club",
+   "name": "Tanzhaus Anker",
+   "door": [
+    86.4,
+    167.95
+   ],
+   "facing": [
+    0.285,
+    0.958
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "519fd285",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-8fdc6",
+   "kind": "handy",
+   "name": "Reparatur Hahn",
+   "door": [
+    87.0,
+    -203.7
+   ],
+   "facing": [
+    -0.757,
+    0.654
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "14ca5f28",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-20fa3",
+   "kind": "laden",
+   "name": "Allerlei Kappes",
+   "door": [
+    87.56,
+    -81.62
+   ],
+   "facing": [
+    -0.263,
+    0.965
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "f9068e76",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-44f61",
+   "kind": "arzt",
+   "name": "Praxis Spatz",
+   "door": [
+    88.53,
+    -48.43
+   ],
+   "facing": [
+    0.259,
+    -0.966
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "599697e1",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-6fdba",
+   "kind": "bar",
+   "name": "Sonnige Bar",
+   "door": [
+    93.15,
+    -217.16
+   ],
+   "facing": [
+    0.771,
+    -0.637
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "63110a40",
+   "sure": "mittel"
+  },
+  {
+   "id": "bank-07d19",
+   "kind": "bank",
+   "name": "Stadtbank am Hafen",
+   "door": [
+    93.92,
+    -195.69
+   ],
+   "facing": [
+    -0.756,
+    0.654
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "enterable": false,
+   "ref": "5049e1b4",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-9d848",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Hahn",
+   "door": [
+    94.34,
+    -92.07
+   ],
+   "facing": [
+    0.273,
+    -0.962
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "352e52d0",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-aaa44",
+   "kind": "arzt",
+   "name": "Praxis Bär",
+   "door": [
+    96.64,
+    -46.25
+   ],
+   "facing": [
+    0.261,
+    -0.965
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "8de0067c",
+   "sure": "gut"
+  },
+  {
+   "id": "studio-2d6b5",
+   "kind": "studio",
+   "name": "Studio Schaukel",
+   "door": [
+    99.35,
+    -31.35
+   ],
+   "facing": [
+    -0.261,
+    0.965
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "b974b7e3",
+   "sure": "mittel"
+  },
+  {
+   "id": "schmuck-d2191",
+   "kind": "schmuck",
+   "name": "Juwelier am Eck",
+   "door": [
+    100.17,
+    -21.98
+   ],
+   "facing": [
+    -0.965,
+    -0.262
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "bbdc4f39",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "laden-6bc9b",
+   "kind": "laden",
+   "name": "Geschenke Abendrot",
+   "door": [
+    100.3,
+    -10.79
+   ],
+   "facing": [
+    -0.2,
+    0.98
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "a16ca5b7",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-7e6a3",
+   "kind": "handy",
+   "name": "Handyfix am Platz",
+   "door": [
+    102.94,
+    -44.55
+   ],
+   "facing": [
+    0.261,
+    -0.965
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "ab4bddda",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-72d1c",
+   "kind": "laden",
+   "name": "Laden Treff",
+   "door": [
+    105.9,
+    162.05
+   ],
+   "facing": [
+    0.293,
+    0.956
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "5bb480cb",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-63d01",
+   "kind": "restaurant",
+   "name": "Tafelrunde Löwe",
+   "door": [
+    106.85,
+    48.45
+   ],
+   "facing": [
+    -0.336,
+    0.942
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "fae2aa1b",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-5b0d6",
+   "kind": "friseur",
+   "name": "Friseur Dachs",
+   "door": [
+    109.87,
+    -120.56
+   ],
+   "facing": [
+    -0.66,
+    -0.751
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "8c6598a7",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-5d9e1",
+   "kind": "laden",
+   "name": "Krimskrams am Wall",
+   "door": [
+    109.93,
+    146.2
+   ],
+   "facing": [
+    -0.288,
+    -0.958
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "75b46f2f",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "handy-7ad3e",
+   "kind": "handy",
+   "name": "Reparatur Schwaadlappe",
+   "door": [
+    110.0,
+    68.1
+   ],
+   "facing": [
+    -0.775,
+    -0.632
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "2b03ebc9",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "bar-d32ee",
+   "kind": "bar",
+   "name": "Cocktailstube Turmblick",
+   "door": [
+    110.35,
+    -192.85
+   ],
+   "facing": [
+    0.765,
+    -0.644
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "a87264b8",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-9a666",
+   "kind": "arzt",
+   "name": "Praxis am Markt",
+   "door": [
+    114.33,
+    -149.93
+   ],
+   "facing": [
+    0.745,
+    -0.668
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "484f0a63",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "club-6f46e",
+   "kind": "club",
+   "name": "Club Sonnenseite",
+   "door": [
+    114.71,
+    -21.91
+   ],
+   "facing": [
+    0.934,
+    0.357
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "eefd8175",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-72e54",
+   "kind": "restaurant",
+   "name": "Essen am Stadtgarten",
+   "door": [
+    115.05,
+    -74.1
+   ],
+   "facing": [
+    -0.266,
+    0.964
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "605cd059",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-426db",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Schwaadlappe",
+   "door": [
+    116.6,
+    45.45
+   ],
+   "facing": [
+    0.784,
+    0.621
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "86b56b64",
+   "sure": "mittel"
+  },
+  {
+   "id": "nudel-2dcea",
+   "kind": "nudel",
+   "name": "Nudelküche Pooz",
+   "door": [
+    116.95,
+    -40.8
+   ],
+   "facing": [
+    0.269,
+    -0.963
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": true,
+   "ref": "5811eb94",
+   "sure": "gut"
+  },
+  {
+   "id": "hotel-2c3d4",
+   "kind": "hotel",
+   "name": "Hotel Höttche",
+   "door": [
+    118.3,
+    182.08
+   ],
+   "facing": [
+    -0.999,
+    -0.052
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe6d4",
+    "bg": "#3d3029"
+   },
+   "enterable": false,
+   "ref": "3057066d",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-b25b6",
+   "kind": "buch",
+   "name": "Lesestoff Kanne",
+   "door": [
+    118.83,
+    167.95
+   ],
+   "facing": [
+    -0.289,
+    -0.957
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "9fa99ded",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-d6795",
+   "kind": "restaurant",
+   "name": "Essen unterm Torbogen",
+   "door": [
+    119.41,
+    -96.19
+   ],
+   "facing": [
+    -0.967,
+    -0.256
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "93a481dc",
+   "sure": "mittel"
+  },
+  {
+   "id": "kneipe-22b80",
+   "kind": "kneipe",
+   "name": "Zum Dunkelen Bär",
+   "door": [
+    120.41,
+    67.25
+   ],
+   "facing": [
+    0.386,
+    -0.922
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": true,
+   "ref": "81971703",
+   "sure": "mittel"
+  },
+  {
+   "id": "nudel-14075",
+   "kind": "nudel",
+   "name": "Schlürf-Stube Spatz",
+   "door": [
+    121.25,
+    -39.6
+   ],
+   "facing": [
+    0.269,
+    -0.963
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "10a36a26",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "club-99dbc",
+   "kind": "club",
+   "name": "Bühne an der Brücke",
+   "door": [
+    122.25,
+    -140.6
+   ],
+   "facing": [
+    0.779,
+    -0.627
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "d9c81395",
+   "sure": "mittel"
+  },
+  {
+   "id": "arzt-7632b",
+   "kind": "arzt",
+   "name": "Praxisgemeinschaft am Turm",
+   "door": [
+    123.05,
+    29.0
+   ],
+   "facing": [
+    0.979,
+    0.205
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "7b3edf68",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-3f8ba",
+   "kind": "laden",
+   "name": "Krimskrams am Stadtgarten",
+   "door": [
+    123.5,
+    101.1
+   ],
+   "facing": [
+    -0.046,
+    0.999
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "369f35e8",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kiosk-a928b",
+   "kind": "kiosk",
+   "name": "Späti am Bayenturm",
+   "door": [
+    124.0,
+    -71.7
+   ],
+   "facing": [
+    -0.252,
+    0.968
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "f13e9c5e",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-783a8",
+   "kind": "mode",
+   "name": "Mode Hahn",
+   "door": [
+    124.82,
+    -92.56
+   ],
+   "facing": [
+    0.962,
+    0.273
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "5330fb24",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-bdd91",
+   "kind": "bar",
+   "name": "Bar am Markt",
+   "door": [
+    127.8,
+    -85.2
+   ],
+   "facing": [
+    0.267,
+    -0.964
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "9677a561",
+   "sure": "mittel"
+  },
+  {
+   "id": "apotheke-2460e",
+   "kind": "apotheke",
+   "name": "Apotheke Flotte",
+   "door": [
+    130.28,
+    -37.13
+   ],
+   "facing": [
+    0.262,
+    -0.965
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e6f2e6",
+    "bg": "#2f6b49"
+   },
+   "enterable": false,
+   "ref": "64fc9a18",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-5cc01",
+   "kind": "friseur",
+   "name": "Friseur Treue",
+   "door": [
+    130.64,
+    -7.18
+   ],
+   "facing": [
+    0.978,
+    0.211
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "44a6b2c4",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-e0d03",
+   "kind": "laden",
+   "name": "Laden Morgenrot",
+   "door": [
+    130.8,
+    -130.35
+   ],
+   "facing": [
+    0.756,
+    -0.655
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "8b3f11b5",
+   "sure": "mittel"
+  },
+  {
+   "id": "feinkost-1cfff",
+   "kind": "feinkost",
+   "name": "Käsekeller Mauerblümchen",
+   "door": [
+    130.9,
+    -114.3
+   ],
+   "facing": [
+    -0.765,
+    0.644
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "b95c000f",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-4eafc",
+   "kind": "mode",
+   "name": "Mode Flotte",
+   "door": [
+    131.89,
+    -12.98
+   ],
+   "facing": [
+    0.978,
+    0.211
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "5c82c392",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-a405b",
+   "kind": "laden",
+   "name": "Krimskrams am Turm",
+   "door": [
+    133.23,
+    149.17
+   ],
+   "facing": [
+    0.998,
+    0.071
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "c95da065",
+   "sure": "mittel"
+  },
+  {
+   "id": "club-df06a",
+   "kind": "club",
+   "name": "Tanzhaus Brücke",
+   "door": [
+    133.92,
+    -69.07
+   ],
+   "facing": [
+    -0.259,
+    0.966
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "65adcb6f",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "mode-0f7dc",
+   "kind": "mode",
+   "name": "Mode Sonnenseite",
+   "door": [
+    134.28,
+    -23.51
+   ],
+   "facing": [
+    0.974,
+    0.224
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "b5f369fb",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-cbec0",
+   "kind": "bar",
+   "name": "Weinstube Spatz",
+   "door": [
+    134.35,
+    -149.2
+   ],
+   "facing": [
+    -0.767,
+    0.642
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "8ec901ba",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-74312",
+   "kind": "feinkost",
+   "name": "Obst & Gemüse Ulme",
+   "door": [
+    134.58,
+    132.27
+   ],
+   "facing": [
+    0.998,
+    0.064
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "f7767e9f",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-30e05",
+   "kind": "restaurant",
+   "name": "Gasthaus Zum Bunten Lotse",
+   "door": [
+    136.04,
+    -107.28
+   ],
+   "facing": [
+    -0.763,
+    0.646
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "5d3fd55b",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "club-54a92",
+   "kind": "club",
+   "name": "Club Kranich",
+   "door": [
+    136.55,
+    96.75
+   ],
+   "facing": [
+    1.0,
+    0.03
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "enterable": false,
+   "ref": "3a61529c",
+   "sure": "gut"
+  },
+  {
+   "id": "kneipe-2f828",
+   "kind": "kneipe",
+   "name": "Stüffje an der Mauer",
+   "door": [
+    139.69,
+    -119.97
+   ],
+   "facing": [
+    0.763,
+    -0.647
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": false,
+   "ref": "074ccb3c",
+   "sure": "gut"
+  },
+  {
+   "id": "imbiss-05d8a",
+   "kind": "imbiss",
+   "name": "Schnellimbiss an der Brücke",
+   "door": [
+    140.15,
+    -98.5
+   ],
+   "facing": [
+    -0.98,
+    -0.2
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "9abdee35",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-06548",
+   "kind": "bar",
+   "name": "Bar Lotse",
+   "door": [
+    145.5,
+    -74.1
+   ],
+   "facing": [
+    0.977,
+    0.215
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "51cd0b0c",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-74a14",
+   "kind": "restaurant",
+   "name": "Restaurant Stern",
+   "door": [
+    147.37,
+    -82.43
+   ],
+   "facing": [
+    0.974,
+    0.228
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "6b06a0b6",
+   "sure": "gut"
+  },
+  {
+   "id": "buch-71a0f",
+   "kind": "buch",
+   "name": "Buchladen Schwaadlappe",
+   "door": [
+    147.7,
+    -110.0
+   ],
+   "facing": [
+    0.789,
+    -0.614
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "enterable": false,
+   "ref": "56c692e0",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-26d7a",
+   "kind": "restaurant",
+   "name": "Restaurant Veedel",
+   "door": [
+    148.52,
+    -87.33
+   ],
+   "facing": [
+    0.974,
+    0.228
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "ebc056a8",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-37c78",
+   "kind": "restaurant",
+   "name": "Stube Kranich",
+   "door": [
+    149.4,
+    54.8
+   ],
+   "facing": [
+    -0.999,
+    -0.045
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "08370662",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-ef53f",
+   "kind": "restaurant",
+   "name": "Küche an der Fähre",
+   "door": [
+    150.25,
+    -94.2
+   ],
+   "facing": [
+    0.968,
+    0.253
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "a8cf7d80",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-bafe2",
+   "kind": "pizzeria",
+   "name": "Steinofen an der Rampe",
+   "door": [
+    151.2,
+    41.4
+   ],
+   "facing": [
+    -0.976,
+    -0.218
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "a58c4477",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-bb1fb",
+   "kind": "pizzeria",
+   "name": "Pizzeria Alaaf Klüngel",
+   "door": [
+    152.0,
+    -101.15
+   ],
+   "facing": [
+    0.973,
+    0.229
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "2f54b56a",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-bdfff",
+   "kind": "laden",
+   "name": "Geschenke Hahn",
+   "door": [
+    152.35,
+    -158.95
+   ],
+   "facing": [
+    -0.235,
+    0.972
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "3f0ee430",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-d060e",
+   "kind": "restaurant",
+   "name": "Küche am Hafen",
+   "door": [
+    154.98,
+    65.51
+   ],
+   "facing": [
+    -0.332,
+    0.943
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "33362090",
+   "sure": "mittel"
+  },
+  {
+   "id": "eis-5c241",
+   "kind": "eis",
+   "name": "Eismanufaktur Spatz",
+   "door": [
+    156.05,
+    18.85
+   ],
+   "facing": [
+    -0.978,
+    -0.21
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "f6e59185",
+   "sure": "gut"
+  },
+  {
+   "id": "mode-69fa9",
+   "kind": "mode",
+   "name": "Kleiderschrank Hirsch",
+   "door": [
+    156.35,
+    -188.25
+   ],
+   "facing": [
+    0.23,
+    -0.973
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "814b04d8",
+   "sure": "mittel"
+  },
+  {
+   "id": "kiosk-cf810",
+   "kind": "kiosk",
+   "name": "Büdche Jeckeneck",
+   "door": [
+    158.91,
+    5.52
+   ],
+   "facing": [
+    -0.978,
+    -0.21
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "4154c3e6",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kneipe-c0963",
+   "kind": "kneipe",
+   "name": "Kneipe Turmblick",
+   "door": [
+    159.18,
+    55.02
+   ],
+   "facing": [
+    0.998,
+    0.067
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": false,
+   "ref": "d51ff0fe",
+   "sure": "gut"
+  },
+  {
+   "id": "bar-cda42",
+   "kind": "bar",
+   "name": "Weinstube Jeckeneck",
+   "door": [
+    160.69,
+    -136.31
+   ],
+   "facing": [
+    0.976,
+    0.217
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "89c18e18",
+   "sure": "gut"
+  },
+  {
+   "id": "getraenke-f8ace",
+   "kind": "getraenke",
+   "name": "Getränkemarkt Wippe",
+   "door": [
+    160.7,
+    -2.7
+   ],
+   "facing": [
+    -0.977,
+    -0.213
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#dfe8f2",
+    "bg": "#2b4766"
+   },
+   "enterable": false,
+   "ref": "7b934347",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-958a8",
+   "kind": "friseur",
+   "name": "Salon Glocke",
+   "door": [
+    160.88,
+    48.2
+   ],
+   "facing": [
+    0.977,
+    0.214
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "bfddf8b4",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kiosk-666ba",
+   "kind": "kiosk",
+   "name": "Trinkhalle am Zoll",
+   "door": [
+    162.9,
+    -146.35
+   ],
+   "facing": [
+    0.977,
+    0.213
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "enterable": false,
+   "ref": "c7893a4a",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-f959f",
+   "kind": "pizzeria",
+   "name": "Pizzeria Alaaf Spatz",
+   "door": [
+    164.15,
+    68.78
+   ],
+   "facing": [
+    -0.344,
+    0.939
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "f4c2ada5",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-bc289",
+   "kind": "laden",
+   "name": "Laden Kastanienhof",
+   "door": [
+    164.64,
+    -154.4
+   ],
+   "facing": [
+    0.978,
+    0.21
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "421dace2",
+   "sure": "gut"
+  },
+  {
+   "id": "cafe-df68e",
+   "kind": "cafe",
+   "name": "Tasse am Hafen",
+   "door": [
+    168.6,
+    -174.01
+   ],
+   "facing": [
+    0.978,
+    0.21
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "9a2db465",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-91ae0",
+   "kind": "schmuck",
+   "name": "Juwelier an der Rampe",
+   "door": [
+    170.8,
+    -183.95
+   ],
+   "facing": [
+    0.975,
+    0.224
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "9158ecfc",
+   "sure": "gut"
+  },
+  {
+   "id": "doener-81a53",
+   "kind": "doener",
+   "name": "Kebap-Stübchen Tonne",
+   "door": [
+    170.85,
+    50.7
+   ],
+   "facing": [
+    -0.948,
+    -0.32
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "enterable": false,
+   "ref": "077ce79d",
+   "sure": "mittel"
+  },
+  {
+   "id": "laden-b0295",
+   "kind": "laden",
+   "name": "Wunderkiste am Markt",
+   "door": [
+    175.82,
+    -208.12
+   ],
+   "facing": [
+    0.971,
+    0.24
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "47a9713b",
+   "sure": "mittel"
+  },
+  {
+   "id": "pizzeria-09399",
+   "kind": "pizzeria",
+   "name": "Pizzeria Große",
+   "door": [
+    175.87,
+    -73.49
+   ],
+   "facing": [
+    -0.974,
+    -0.225
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "1bbc759b",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-d6729",
+   "kind": "arzt",
+   "name": "Praxis Pooz",
+   "door": [
+    178.75,
+    -93.9
+   ],
+   "facing": [
+    -0.982,
+    -0.19
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "b092f779",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-8fadc",
+   "kind": "nudel",
+   "name": "Nudelstube Wächter",
+   "door": [
+    178.95,
+    -133.6
+   ],
+   "facing": [
+    -0.976,
+    -0.218
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "740b078b",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-f5f05",
+   "kind": "restaurant",
+   "name": "Restaurant Wippe",
+   "door": [
+    178.95,
+    0.21
+   ],
+   "facing": [
+    0.212,
+    -0.977
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "9f3b4159",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-a23f6",
+   "kind": "bar",
+   "name": "Tapas unterm Torbogen",
+   "door": [
+    179.25,
+    -125.16
+   ],
+   "facing": [
+    -0.743,
+    0.669
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "dcf6aef1",
+   "sure": "mittel"
+  },
+  {
+   "id": "eis-e42ae",
+   "kind": "eis",
+   "name": "Eismanufaktur Dachs",
+   "door": [
+    182.54,
+    -55.62
+   ],
+   "facing": [
+    -0.244,
+    0.97
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "enterable": false,
+   "ref": "304b292a",
+   "sure": "gut"
+  },
+  {
+   "id": "restaurant-48d71",
+   "kind": "restaurant",
+   "name": "Restaurant Lotse",
+   "door": [
+    183.8,
+    -155.85
+   ],
+   "facing": [
+    -0.976,
+    -0.217
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "407b67e5",
+   "sure": "gut"
+  },
+  {
+   "id": "laden-1d45b",
+   "kind": "laden",
+   "name": "Laden Lindenhof",
+   "door": [
+    184.5,
+    109.8
+   ],
+   "facing": [
+    -0.949,
+    0.316
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "enterable": false,
+   "ref": "260b37b7",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "kneipe-f9049",
+   "kind": "kneipe",
+   "name": "Zum Fidelen Bär",
+   "door": [
+    184.74,
+    -22.52
+   ],
+   "facing": [
+    0.253,
+    -0.967
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "enterable": false,
+   "ref": "a1d89bf2",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-e3bd6",
+   "kind": "friseur",
+   "name": "Friseur Rievkooche",
+   "door": [
+    185.85,
+    -67.55
+   ],
+   "facing": [
+    0.261,
+    -0.965
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "0d70fd66",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-caa77",
+   "kind": "restaurant",
+   "name": "Essen am Markt",
+   "door": [
+    186.12,
+    -77.06
+   ],
+   "facing": [
+    0.973,
+    0.23
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "a23dda3a",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-9bdba",
+   "kind": "restaurant",
+   "name": "Stube Fähre",
+   "door": [
+    188.08,
+    -121.41
+   ],
+   "facing": [
+    0.06,
+    0.998
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "81e99f7b",
+   "sure": "gut"
+  },
+  {
+   "id": "arzt-71421",
+   "kind": "arzt",
+   "name": "Gemeinschaftspraxis Lotse",
+   "door": [
+    189.11,
+    77.72
+   ],
+   "facing": [
+    -0.334,
+    0.943
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "enterable": false,
+   "ref": "16b9fb31",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-a4675",
+   "kind": "restaurant",
+   "name": "Stube Brücke",
+   "door": [
+    189.56,
+    121.3
+   ],
+   "facing": [
+    -0.854,
+    0.52
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "aa9c9862",
+   "sure": "mittel"
+  },
+  {
+   "id": "schmuck-77cad",
+   "kind": "schmuck",
+   "name": "Juwelier am Zoll",
+   "door": [
+    189.8,
+    -184.05
+   ],
+   "facing": [
+    -0.98,
+    -0.199
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "0f757578",
+   "sure": "gut"
+  },
+  {
+   "id": "waschsalon-49dac",
+   "kind": "waschsalon",
+   "name": "Wäscherei Treff",
+   "door": [
+    191.04,
+    -20.87
+   ],
+   "facing": [
+    0.253,
+    -0.967
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e3eef5",
+    "bg": "#2a5a7a"
+   },
+   "enterable": true,
+   "ref": "ad18c305",
+   "sure": "mittel"
+  },
+  {
+   "id": "pizzeria-af1e5",
+   "kind": "pizzeria",
+   "name": "Steinofen am Turm",
+   "door": [
+    192.62,
+    -196.8
+   ],
+   "facing": [
+    -0.977,
+    -0.214
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "26f0579b",
+   "sure": "gut"
+  },
+  {
+   "id": "studio-405c8",
+   "kind": "studio",
+   "name": "Studio Glocke",
+   "door": [
+    195.31,
+    -209.04
+   ],
+   "facing": [
+    -0.977,
+    -0.214
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "24d4143d",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-faa6a",
+   "kind": "restaurant",
+   "name": "Essen am Kranen",
+   "door": [
+    195.55,
+    -95.55
+   ],
+   "facing": [
+    0.07,
+    0.998
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "6be0bc26",
+   "sure": "mittel"
+  },
+  {
+   "id": "cafe-9dbd1",
+   "kind": "cafe",
+   "name": "Kaffeeklatsch Hirsch",
+   "door": [
+    196.77,
+    80.43
+   ],
+   "facing": [
+    -0.331,
+    0.943
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "d147c785",
+   "sure": "gut"
+  },
+  {
+   "id": "handy-b39e6",
+   "kind": "handy",
+   "name": "Reparatur Sonnenseite",
+   "door": [
+    197.2,
+    -143.0
+   ],
+   "facing": [
+    -0.196,
+    0.981
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "enterable": false,
+   "ref": "95c2ebb6",
+   "sure": "mittel"
+  },
+  {
+   "id": "bar-55497",
+   "kind": "bar",
+   "name": "Lustige Bar",
+   "door": [
+    198.22,
+    106.5
+   ],
+   "facing": [
+    0.939,
+    -0.344
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "enterable": false,
+   "ref": "8f8e13bf",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-7872d",
+   "kind": "mode",
+   "name": "Boutique am Bayenturm",
+   "door": [
+    198.94,
+    -18.73
+   ],
+   "facing": [
+    0.264,
+    -0.965
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "6ab5d0a5",
+   "sure": "gut"
+  },
+  {
+   "id": "imbiss-7d01c",
+   "kind": "imbiss",
+   "name": "Imbiss Lotse",
+   "door": [
+    200.5,
+    -179.56
+   ],
+   "facing": [
+    0.969,
+    0.246
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "08cd3d87",
+   "sure": "gut"
+  },
+  {
+   "id": "feinkost-8390a",
+   "kind": "feinkost",
+   "name": "Feinkost Laterne",
+   "door": [
+    202.7,
+    -216.85
+   ],
+   "facing": [
+    0.345,
+    -0.938
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "enterable": false,
+   "ref": "c01cf007",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "studio-d36f0",
+   "kind": "studio",
+   "name": "Studio am Platz",
+   "door": [
+    203.05,
+    -187.35
+   ],
+   "facing": [
+    -0.328,
+    0.945
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "enterable": false,
+   "ref": "eb9ad442",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "restaurant-3596f",
+   "kind": "restaurant",
+   "name": "Essen am Bayenturm",
+   "door": [
+    203.55,
+    -50.15
+   ],
+   "facing": [
+    -0.26,
+    0.966
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "b70cc3c1",
+   "sure": "mittel"
+  },
+  {
+   "id": "pizzeria-19c19",
+   "kind": "pizzeria",
+   "name": "Pizzeria Alaaf Kastanienhof",
+   "door": [
+    204.45,
+    139.55
+   ],
+   "facing": [
+    -0.656,
+    0.755
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "9c5ac56f",
+   "sure": "gut"
+  },
+  {
+   "id": "friseur-114d6",
+   "kind": "friseur",
+   "name": "Friseur Südwind",
+   "door": [
+    205.35,
+    119.85
+   ],
+   "facing": [
+    0.822,
+    -0.569
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "enterable": false,
+   "ref": "dcacb92b",
+   "sure": "gut"
+  },
+  {
+   "id": "schmuck-e8967",
+   "kind": "schmuck",
+   "name": "Goldschmiede Wächter",
+   "door": [
+    207.05,
+    -4.68
+   ],
+   "facing": [
+    -0.268,
+    0.963
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "enterable": false,
+   "ref": "23ad1efd",
+   "sure": "mittel"
+  },
+  {
+   "id": "restaurant-0133d",
+   "kind": "restaurant",
+   "name": "Stube Höttche",
+   "door": [
+    208.67,
+    140.68
+   ],
+   "facing": [
+    0.793,
+    0.609
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "enterable": false,
+   "ref": "abac043c",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-c2f04",
+   "kind": "pizzeria",
+   "name": "Pizzeria Alaaf Bär",
+   "door": [
+    209.85,
+    -193.05
+   ],
+   "facing": [
+    -0.94,
+    -0.341
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "3692bf93",
+   "sure": "mittel"
+  },
+  {
+   "id": "mode-b5f08",
+   "kind": "mode",
+   "name": "Schuhhaus an der Bahn",
+   "door": [
+    210.05,
+    -15.67
+   ],
+   "facing": [
+    0.266,
+    -0.964
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "enterable": false,
+   "ref": "0c6ab765",
+   "sure": "ungeprüft"
+  },
+  {
+   "id": "cafe-eb7c3",
+   "kind": "cafe",
+   "name": "Tasse an der Brücke",
+   "door": [
+    210.75,
+    126.25
+   ],
+   "facing": [
+    0.707,
+    -0.707
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "enterable": false,
+   "ref": "b3fa2dc6",
+   "sure": "gut"
+  },
+  {
+   "id": "imbiss-a480a",
+   "kind": "imbiss",
+   "name": "Frittenbude am Turm",
+   "door": [
+    212.86,
+    -202.68
+   ],
+   "facing": [
+    -0.935,
+    -0.355
+   ],
+   "wall_shop": true,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "3c864915",
+   "sure": "mittel"
+  },
+  {
+   "id": "imbiss-03f24",
+   "kind": "imbiss",
+   "name": "Burgerbude Fischer",
+   "door": [
+    213.59,
+    134.27
+   ],
+   "facing": [
+    0.793,
+    0.609
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "enterable": false,
+   "ref": "fdca387b",
+   "sure": "gut"
+  },
+  {
+   "id": "pizzeria-984aa",
+   "kind": "pizzeria",
+   "name": "Pizzeria Stille",
+   "door": [
+    214.2,
+    129.4
+   ],
+   "facing": [
+    0.644,
+    -0.765
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "enterable": false,
+   "ref": "117802d3",
+   "sure": "gut"
+  },
+  {
+   "id": "nudel-b5083",
+   "kind": "nudel",
+   "name": "Wok am Markt",
+   "door": [
+    214.92,
+    -14.35
+   ],
+   "facing": [
+    0.259,
+    -0.966
+   ],
+   "wall_shop": false,
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "enterable": false,
+   "ref": "8db5616f",
+   "sure": "gut"
+  }
+ ]
+}

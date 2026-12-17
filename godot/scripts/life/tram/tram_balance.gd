@@ -1,0 +1,104 @@
+extends RefCounted
+## Stellwerte der Stadtbahn (Auftrag 54, Teil Bahn). Alles, was man zum Einstellen von Takt, Fahrverhalten und Anzeige braucht,
+## steht hier und nirgends sonst. Einheiten: Meter, Sekunden, m/s, m/s². Beschrieben in docs/bahn.md.
+
+# --- Takt (Sekunden zwischen zwei Zügen je Richtung; gerafft wie im Browser-Spiel, life/transit.ts)
+const HEADWAY_DAY := 105.0
+const HEADWAY_NIGHT := 270.0
+const HEADWAY_JITTER := 0.12          # +- Anteil der Zufallsabweichung
+const HEADWAY_MIN := 80.0
+const NIGHT_FROM_HOUR := 22.5         # ab dann und bis NIGHT_TO_HOUR fährt der Nachttakt
+const NIGHT_TO_HOUR := 5.5
+const LIGHTS_ON_NIGHT := 0.3          # Scheinwerfer an, sobald DayNight.night darüber liegt
+const SEED := 54054
+
+# --- Halt
+const DWELL_MIN := 21.0               # Haltezeit zwischen DWELL_MIN und DWELL_MAX (gewürfelt aus dem Samen des Zuges)
+const DWELL_MAX := 26.0
+const DOOR_OPEN_DELAY := 1.4          # Türen gehen so lange nach dem Stehen auf
+const DOOR_TIME := 2.0                # Dauer des Öffnens und Schließens
+const DOOR_CLOSE_LEAD := 4.6          # Türen beginnen so lange vor der Abfahrt zu schließen (dazu Piepton)
+const STOP_TOLERANCE := 0.5           # Soll: Zugspitze höchstens so weit vom Haltepunkt (Prüfung)
+
+# --- Fahrverhalten
+const VMAX := 12.0                    # Höchsttempo (m/s); Kurven begrenzt die Gleisdatei (tram.json: vlim)
+const ACCEL := 1.0                    # größte Beschleunigung im Fahrgastbetrieb
+const BRAKE := 1.0                    # größte Bremsung im Fahrgastbetrieb (auch der Planwert für Halt und Hindernis)
+const JERK := 0.8                     # größter Ruck im Fahrgastbetrieb
+const BRAKE_EMERGENCY := 2.8          # Notbremsung (nur, wenn es mit BRAKE nicht mehr reicht)
+const JERK_EMERGENCY := 5.0
+const SPEED_GAIN := 1.4               # Regler: Soll-Beschleunigung = Gain * (Soll-Tempo - Tempo)
+const LOOKAHEAD := 110.0              # so weit voraus werden Tempo-Grenzen (Kurven) beachtet
+const LOOKAHEAD_STEP := 6.0
+const ENTRY_GAP := 14.0               # Abstand der Zugschwänze, bei dem ein neuer Zug einfahren darf
+const FOLLOW_GAP := 12.0              # Mindestabstand zum Zug davor (Schwanz bis Spitze), danach bremst der Zug dahinter
+const SPAWN_BEHIND := 20.0            # Zugspitze erscheint so weit hinter dem Kartenrand (Auslauf der Gleisdatei)
+
+# --- Hindernisse im Gleis
+const SCAN_EVERY := 0.1               # Sekunden zwischen zwei Abfragen je Zug
+const SCAN_BOX := Vector3(2.9, 2.2, 4.0)   # Breite (halbe 1,45 m: schmaler als der Zug, Bahnsteigkante liegt bei 1,62), Höhe, Länge je Abfrage
+const SCAN_MASK := 2 | 4 | 8          # Spieler, Fahrzeuge, Passanten
+const SCAN_RESERVE := 14.0            # Weg über den Bremsweg hinaus
+const OBSTACLE_GAP := 4.0             # so weit vor dem Hindernis bleibt der Zug stehen (Anfang der ersten belegten Abfrage minus das)
+const OBSTACLE_HOLD := 0.6            # nach dem Wegräumen so lange Sekunden noch stehen bleiben (kein Flackern)
+const PLAYER_CORRIDOR := 1.3          # Spieler zu Fuß: näher als das an der Gleisachse zählt als im Gleis
+const BELL_EVERY := 3.0               # Klingel alle so viele Sekunden, solange ein Hindernis im Weg steht
+const PUSH_SPEED_MIN := 0.8           # ab diesem Tempo stößt der Zug den Spieler weg
+const PUSH_DAMAGE := 14.0             # Grundschaden plus PUSH_DAMAGE_PER_MS je m/s
+const PUSH_DAMAGE_PER_MS := 3.0
+const PUSH_COOLDOWN := 1.5
+
+# --- Voraussage (für `blocked_in` und die Tafel)
+const PREDICT_DT := 0.2
+const PREDICT_SECONDS := 14.0
+const PREDICT_EVERY := 0.5
+
+# --- Zug
+const COUPLER_GAP := 0.5              # Lücke zwischen den beiden gekuppelten Wagen
+const WAGONS := 2                     # Wagen je Zug (Führerstand, Mittelteil, Führerstand)
+const BOGIE_FRAC := 0.30              # Drehgestell-Abstand von der Mitte eines Teils, Anteil seiner Länge
+const BODY_HEIGHT := 3.4              # Höhe des Kollisionskastens
+const RIDE_DROP := 0.025              # Modell-Unterkante liegt so viel unter dem Schienenkopf (Spurkranz, wie die stehende Bahn)
+const NEAR_LOD := 45.0                # weiter weg vom Spieler: grobes Modell
+const LIGHT_RANGE := 160.0            # Scheinwerfer nur so nah am Spieler
+
+# --- Linien und Ziele (erfunden, kein Logo): [Nummer, Ziel Richtung Gleis 0, Ziel Richtung Gleis 1]
+const LINES := [
+	["5", "Rheinufer", "Südtor-Ring"],
+	["11", "Markt", "Dom-Allee"],
+]
+const STOP_NAME := "Südtor"
+const BOARD_PREFIX := "5  Südtor"     # so beginnt der Text der Abfahrtstafel der Welt (world_builder.gd, BOARD_TEXT["screen"])
+const BOARD_EVERY := 1.0
+const BOARD_ROWS := 2
+
+# --- Klänge (tools/build_tram_audio.py → assets/audio/tram/)
+const AUDIO_DIR := "res://assets/audio/tram/"
+const ROLL_DB := -8.0
+const FX_DB := -2.0
+
+# --- Fahrgäste am Bahnsteig (tram_passengers.gd)
+const PAX_MAX := 12                   # so viele Figuren höchstens gleichzeitig (Wartende, Aussteigende, Einsteigende, Abgehende)
+# Wartende je Bahnsteig nach Stunde: [von, bis, wenigstens, höchstens]; die Zahl wird alle PAX_REROLL Sekunden neu gewürfelt
+const PAX_WAIT_BY_HOUR := [[6.0, 9.0, 3, 5], [9.0, 17.0, 2, 6], [17.0, 20.0, 2, 5], [20.0, 23.0, 1, 3], [23.0, 24.0, 0, 2], [0.0, 6.0, 0, 2]]
+const PAX_ALIGHT_RESERVE := 3         # so viele Plätze der Obergrenze bleiben für Aussteigende frei (Wartende füllen nur bis PAX_MAX minus das)
+const PAX_REROLL := 90.0
+const PAX_REFILL_EVERY := 6.0         # so oft kommt höchstens eine neue Person über die Rampe
+const PAX_AXIS_MIN := 1.7             # niemand ist näher als das an der Gleisachse (Prüfung)
+const PAX_WAIT_LAT := [2.7, 3.5]      # Querabstand der Warteplätze von der Gleisachse (Kante liegt bei 1,62 m, also mind. 1 m davon weg)
+const PAX_SPOT_STEP := 1.8            # Abstand der Warteplätze entlang des Bahnsteigs
+const PAX_SPOT_GAP := 1.5             # zwei Wartende stehen mindestens so weit auseinander
+const PAX_DOOR_LAT := 2.1             # Aussteigende erscheinen so weit von der Gleisachse an der Tür
+const PAX_DOOR_S := [5.0, 11.0, 18.0, 25.0, 33.0, 40.0, 47.0, 53.0]   # Türen: Abstand hinter der Zugspitze
+const PAX_ALIGHT := [2, 5]            # so viele steigen je Halt aus (und noch Platz da ist)
+const PAX_BOARD := [2, 4]             # so viele Wartende gehen je Halt zur Tür
+const PAX_WALK_SPEED := 1.7           # Tempo zur Tür und zum Ausgang
+const PAX_BOARD_REACH := 1.1          # so nah an der Tür steigt jemand ein
+const PAX_BOARD_NAV := 3.5            # endet die Navigation so nah an der Tür, gilt die Person als angekommen
+const PAX_LATE := 0.3                 # nach DOOR_CLOSE_LEAD + das steigt niemand mehr ein
+const PAX_FREE_DIST := 45.0           # weiter weg vom Spieler (oder außer Sicht) verschwinden Abgegangene
+const PAX_STRAY_MIN := 8.0            # so lange laufen Abgegangene mindestens als Passanten herum
+const PAX_PANIC_RADIUS := 45.0        # Schüsse in dieser Nähe lassen Wartende weglaufen
+const PAX_PLAYER_GAP := 1.1           # näher steht ein Wartender nicht am Spieler (weicht zur Seite)
+const PAX_NO_POP_DIST := 30.0         # Nachschub erscheint nicht im Blickfeld des Spielers näher als das
+const PAX_PHONE_SHARE := 0.45         # so viele Wartende schauen aufs Handy

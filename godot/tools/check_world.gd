@@ -3,10 +3,11 @@ extends SceneTree
 
 func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"systems": "none"}          # ruhige Welt ohne Verkehr, Bahn und die übrigen Systeme
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	var w: WorldBuilder = main.world
+	var w: Node3D = main.world          # ohne Klassenname: der zöge beim Einlesen Skripte nach, die Autoloads brauchen
 	for tile in w.get_node("Ground").get_children():
 		var mi := tile as MeshInstance3D
 		var s := ""

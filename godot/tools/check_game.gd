@@ -65,6 +65,9 @@ func _initialize() -> void:
 	GS.autosave_enabled = false
 	GS.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	# Ohne fahrenden Verkehr: Die Fahrproben (Rad, E-Roller, Auto) suchen sich eine freie Strecke und brauchen sie die ganze
+	# Zeit für sich. Den Verkehr selbst prüfen check_traffic und check_together.
+	main.args["traffic"] = "0"
 	root.add_child(main)
 	var n = 0
 	while not main.game_ready and n < 600:

@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Controls="*res://scripts/controls.gd"
+Events="*res://scripts/events.gd"
 GameState="*res://scripts/game_state.gd"
 Sfx="*res://scripts/sfx.gd"
 

@@ -30,7 +30,20 @@ var shop_visited := false
 var traded := false
 var args := {}
 var _pos_timer := 0.0
+var systems := {}                    # geladene Systeme: Kurzname ("traffic", "tram", "shops", "game", "crime", …) -> Node
 const PED_COUNT := 30
+## Systeme, die sich selbst einhängen (Auftrag 54, docs/auftraege/54-godot-leben-und-spiel.md): je ein Node-Skript mit
+## `func setup(game: Node) -> void`. Fehlt die Datei, läuft das Spiel ohne dieses System. Reihenfolge = Ladereihenfolge.
+## Auswahl über das Argument `systems` (`all`, `none` oder Kurznamen mit Komma), z. B. `-- --systems=traffic,tram`.
+const SYSTEMS := [
+	["game", "res://scripts/game/game_system.gd"],                 # Gerüst: Missionen, Marker, Karte
+	["traffic", "res://scripts/life/traffic/traffic_system.gd"],   # Straßenverkehr mit Bussen, Rädern, Rollern
+	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
+	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
+	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
+	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
+	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
+]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
@@ -102,7 +115,7 @@ func _ready() -> void:
 	GameState.new_game_started.connect(_on_new_game_state)
 	set_process(true)
 	await peds.setup(PED_COUNT)
-	_setup_game()
+	await _setup_game()
 	_dev_args()
 
 
@@ -165,6 +178,10 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	GameState.sale_made.connect(func(total: float, grams: int, pos: Vector3) -> void:
+		Events.send("sale_made", {"total": total, "grams": grams, "pos": pos}))
+	# Systeme (Verkehr, Bahn, Läden, Gerüst, Überfälle): vor dem Laden, damit ihre Abschnitte im Spielstand ankommen
+	await _load_systems()
 	# Spielstand
 	if not args.has("new") and GameState.has_save() and not args.has("shot"):
 		GameState.load_game()
@@ -181,6 +198,50 @@ func _setup_game() -> void:
 	tip_time = 0.0
 	if GameState.tips_seen.has("tip_hein") and tip_step == 0:
 		tip_step = 1 if not GameState.tips_seen.has("tip_customer") else 2
+	Events.send("game_ready", {})
+
+
+## Lädt die Systeme aus `SYSTEMS`, die es gibt und die gewählt sind, hängt sie als Kinder ein und ruft `setup(self)`.
+func _load_systems() -> void:
+	var wanted := String(args.get("systems", "all"))
+	if wanted == "none":
+		return
+	var names := wanted.split(",")
+	for entry in SYSTEMS:
+		var key: String = entry[0]
+		var path: String = entry[1]
+		if wanted != "all" and not names.has(key):
+			continue
+		if not ResourceLoader.exists(path):
+			continue
+		var script := load(path) as GDScript
+		if script == null:
+			push_warning("System lässt sich nicht laden: %s" % path)
+			continue
+		var node: Node = script.new()
+		node.name = "System_%s" % key
+		add_child(node)
+		systems[key] = node
+		if node.has_method("setup"):
+			await node.call("setup", self)
+
+
+## Wo der Spieler gerade ist: zu Fuß, im Auto oder auf Rad und Roller.
+func player_pos() -> Vector3:
+	if current_vehicle != null:
+		return (current_vehicle as Node3D).global_position
+	if riding != null and riding.mounted != null:
+		return riding.mounted.global_position
+	return player.global_position
+
+
+## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller.
+func player_mode() -> String:
+	if current_vehicle != null:
+		return "car"
+	if riding != null and riding.mounted != null:
+		return "bike"
+	return ""
 
 
 func _ground_y(p: Vector3) -> float:
@@ -349,6 +410,10 @@ func _on_interact(target: Node) -> void:
 	elif target.is_in_group("dealer"):
 		shop_visited = true
 		menus.open_shop(target as Node3D)
+	else:
+		var it := Player.find_interactable(target)
+		if it != null:
+			it.call("interact", player)
 
 
 func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
@@ -360,6 +425,7 @@ func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	ped.take_hit(dir, Balance.PUNCH_DAMAGE, player.global_position)
 	if patrol != null:
 		patrol.on_fight(player.global_position)
+	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})
 
 
 # --- Sterben, Festnahme ---
@@ -594,12 +660,31 @@ func _on_night(amount: float) -> void:
 
 func _on_request_enter(collider: Node) -> void:
 	var v: Vehicle
+	var source := "own"
+	var info := {}
 	if collider.has_meta("parked_car"):
-		var info := world.take_parked(collider as StaticBody3D)
+		info = world.take_parked(collider as StaticBody3D)
 		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
+		source = "parked"
+	elif collider.has_method("hijack"):
+		# Fahrzeug des Verkehrs: gibt {model, paint, transform, velocity?, driver?} zurück und nimmt sich selbst heraus
+		info = collider.call("hijack")
+		if info.is_empty():
+			return
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
+		if info.has("velocity"):
+			v.linear_velocity = info["velocity"]
+		source = "traffic"
 	else:
 		v = collider as Vehicle
+		if v != null and v.has_meta("stolen_from"):
+			source = String(v.get_meta("stolen_from"))
+	if v == null:
+		return
+	if source != "own":
+		v.set_meta("stolen_from", source)
 	enter_vehicle(v)
+	Events.send("vehicle_entered", {"vehicle": v, "source": source, "first_time": not info.is_empty(), "info": info})
 
 
 func spawn_vehicle(model: String, paint: Color, xf: Transform3D) -> Vehicle:
@@ -633,4 +718,5 @@ func exit_vehicle() -> void:
 	player.global_position = pos + Vector3(0, 0.3, 0)
 	player.rotation.y = v.rotation.y
 	player.set_active(true)
+	Events.send("vehicle_exited", {"vehicle": v, "pos": player.global_position})
 

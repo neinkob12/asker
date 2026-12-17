@@ -10,6 +10,8 @@ var hint_label: Label
 var speed_label: Label
 var help_label: Label
 var fps_label: Label
+var slot_top_left: VBoxContainer      # oben links: Ziel-Anzeige der Missionen (Gerüst, Auftrag 54)
+var slot_top_right: VBoxContainer     # oben rechts: Minikarte, darunter die FPS-Anzeige (F3)
 var clean_label: Label
 var dirty_label: Label
 var goods_label: Label
@@ -57,6 +59,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_gray()
+	_build_slots()
 	_build_clock()
 	_build_status()
 	_build_place()
@@ -65,18 +68,18 @@ func _ready() -> void:
 	_build_tip()
 	_build_down()
 	_build_fade()
+	# Die Hilfe sitzt links in der Mitte, unterhalb der Ziel-Anzeige (oben links)
 	help_label = Glass.label("", 15)
 	help_label.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	help_label.position = Vector2(24, 200)
+	help_label.position = Vector2(24, 250)
 	help_label.visible = false
 	add_child(help_label)
+	# Die FPS-Anzeige hängt unter der Minikarte (oben rechts)
 	fps_label = Glass.label("", 14, Glass.DIM)
-	fps_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	fps_label.position = Vector2(-340, 14)
 	fps_label.custom_minimum_size = Vector2(320, 60)
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.visible = false
-	add_child(fps_label)
+	slot_top_right.add_child(fps_label)
 	GameState.changed.connect(refresh)
 	GameState.toast.connect(toast)
 	refresh()
@@ -115,6 +118,19 @@ func _build_gray() -> void:
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_rect.color = Color(0.8, 0.05, 0.03, 0.0)
 	add_child(flash_rect)
+
+
+## Plätze für das Gerüst (Auftrag 54): oben links die Ziel-Anzeige, oben rechts die Minikarte. Die Spalten wachsen nach unten.
+func _build_slots() -> void:
+	slot_top_left = VBoxContainer.new()
+	slot_top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_top_left.add_theme_constant_override("separation", 8)
+	_pin(slot_top_left, Control.PRESET_TOP_LEFT, 20, 20)
+	slot_top_right = VBoxContainer.new()
+	slot_top_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_top_right.add_theme_constant_override("separation", 6)
+	slot_top_right.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_pin(slot_top_right, Control.PRESET_TOP_RIGHT, 20, 20)
 
 
 func _build_clock() -> void:
@@ -188,7 +204,7 @@ func _build_health() -> void:
 	health_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(health_bar)
 	health_panel.add_child(h)
-	_pin(health_panel, Control.PRESET_TOP_LEFT, 20, 20)
+	_pin(health_panel, Control.PRESET_BOTTOM_LEFT, 20, 92)      # über den Werten unten links (oben links gehört den Missionen)
 	health_panel.visible = false
 
 

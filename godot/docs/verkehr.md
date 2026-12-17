@@ -1,0 +1,178 @@
+# Straßenverkehr (Auftrag 54, Teil „traffic“)
+
+Autos, Busse, Fahrräder und E-Roller fahren von allein durch den Kiez (440 × 440 m um den Chlodwigplatz). Sie bleiben in
+ihrer Spur, kommen am Kartenrand herein und gehen am Kartenrand hinaus, halten Vorfahrt, bleiben nie im Gleis oder mitten
+in der Kreuzung stehen und bremsen für den Spieler, Passanten und die Stadtbahn. Der Spieler kann ein fahrendes Auto
+nehmen („E  Auto nehmen“), der Fahrer steigt aus und ist sauer.
+
+## Aufbau
+
+```
+tools/build_lanes.py        Python, einmal laufen lassen → data/lanes.json (Spuren, Bögen, Vorrang, Buslinien, Gleiszonen)
+data/lanes.json             das Spurnetz (Godot-Koordinaten, x und z = −y der Daten), erzeugt, nicht von Hand ändern
+scripts/life/traffic/
+  traffic_balance.gd        alle Stellwerte (Dichte, Abstände, Zeiten, Maße, Lackfarben)
+  traffic_net.gd            lädt das Netz in flache Felder; Wegsuche (route), Lage und Richtung auf einer Spur
+  traffic_veh.gd            ein Fahrzeug der Rechnung (nur Daten)
+  traffic_sim.gd            die Simulation: feste Schritte, reine Daten, kein Szenenbaum (auch ohne Spiel prüfbar)
+  traffic_body.gd           Darstellung: AnimatableBody3D (Ebene 4) mit Detailstufen, Rädern, Lichtern, Fahrer auf dem Rad
+  traffic_car_body.gd       dasselbe für Autos, dazu hijack()
+  traffic_system.gd         das System: Takt, Körper verwalten, Hindernisse, Bahn, Zusammenstöße, Diebstahl, Klang
+scripts/world_bounds.gd     sichtbarer Zaun mit Lücken an den Straßen und Gleisen (Kollisionswand bleibt dicht)
+tools/build_traffic_audio.py  erzeugt assets/audio/traffic/ (Motorbrummen als Schleife, drei Hupen)
+tools/check_traffic.gd      Prüfung ohne Bild (siehe unten)
+```
+
+`main.gd` hängt das System über `SYSTEMS` ein (`System_traffic`, `game.systems["traffic"]`). Start-Argumente:
+`--traffic=0` schaltet den Verkehr aus, `--traffic_seed=7` ändert den Zufall (gleicher Seed = gleicher Verkehr, solange
+der Spieler nicht eingreift). `--systems=traffic,tram` lädt nur einzelne Systeme.
+
+### Spurnetz (`tools/build_lanes.py`)
+
+Portiert aus dem Browser-Ableger (`src/game3d/life/lanes.ts`, `curves.ts`, `roadSpace.ts`, `clearance.ts`, `railZones.ts`):
+
+* Jede Straße wird in Fahrspuren zerlegt, die mittig in der **freien** Fahrbahn liegen (Breite minus Parkstreifen). Geprüft
+  wird gegen die echten parkenden Autos (`placement["cars"]`); die Ausgabe nennt die Zahl der Verstöße (soll 0 sein).
+* Kreuzungen sind **Bögen** (`kind: "junction"`) mit stetiger Krümmung. Jeder Bogen kennt `conflicts` (Bögen, die sich
+  kreuzen, im Maß eines Pkw), `conflicts_big` (dasselbe mit der Standfläche eines Busses, 12 m × 2,9 m), `yield_to`
+  (wer Vorfahrt hat) und `prio` (Kreisel 10, Einfahrt in den Kreisel 1, sonst nach Straßenklasse).
+* Vorrang: Kreisel vor Einfahrt, Hauptstraße vor Nebenstraße, sonst rechts vor links; Linksabbieger weicht dem Gegenverkehr.
+  **Ampeln gibt es in der Godot-Welt nicht** (keine „signal“-Props), also baut das Netz auch keine.
+* Je Spur ein Tempolimit entlang der Strecke (`limit`, aus der Krümmung), Haltelinie (`hold`), `bus_hold` (Busse halten
+  weiter hinten, wo ihr langer Körper sonst fremde Bögen streifen würde), Gleiszonen (`zones`).
+* Einfahrten (`sources`) und Ausfahrten (`sinks`) liegen am Kartenrand; vier Buslinien (31, 33, 36, 42; die Nummern sind erfunden) mit je einer
+  Haltestelle (Ring, Bonner Straße, Ubierring) als Wege über Spuren.
+
+Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen aus). Danach `check_traffic.gd` laufen lassen.
+
+### Simulation (`traffic_sim.gd`)
+
+* Fester Schritt `STEP` = 1/25 s. Das System holt je Bild höchstens `MAX_FRAME_STEPS` Schritte nach und blendet zwischen dem
+  vorigen und dem jetzigen Schritt über (`prev_pos`/`pos`), die Körper bewegen sich mit der Physik (60 Hz).
+* Fahren: Abstandsmodell (Krauss) zum Vordermann, Kurventempo aus `limit`, Tempo nach Vorschrift der Spur, persönliches Tempo
+  (`pace`).
+* **Kreuzungen sind reservierte Bögen.** Wer an die Haltelinie kommt, fragt den Bogen an (`_try_grant`): er wird verweigert,
+  wenn ein kreuzender Bogen belegt ist (mit Bus: die lange Standfläche), jemand Vorfahrt hat, hinter dem Bogen nicht das ganze
+  Fahrzeug Platz hat (nie mitten in der Kreuzung stehen) oder ein wartendes Fahrzeug mit seinem Körper im Weg steht. Wer lange
+  wartet, darf in eine knappere Lücke (`ROOM_PATIENCE`), damit sich kein Ring festfährt. Im Kreisel ist die Einfahrt begrenzt
+  (`RING_FILL`).
+* Letzte Sicherung: Vor jedem Schritt wird die neue Standfläche gegen alle anderen geprüft (`_move`); wer sich dabei einem
+  anderen nähern würde, bleibt stehen. Daher entstehen keine Überlappungen, nur im schlimmsten Fall ein Stillstand, der nach
+  `STUCK_REMOVE` Sekunden außer Sicht aufgelöst wird (das Fahrzeug verschwindet, wo es keiner sieht).
+* **Gleise:** Vor jeder Gleiszone fragt das System `game.systems["tram"].blocked_in(point, radius, horizon)`; ist die Bahn
+  da oder kommt sie, bleibt man davor stehen, auch zwischen zwei sich anschließenden Zonen. Ohne Bahn-System sind Zonen nur
+  „nicht darauf stehen bleiben“ (hinter der Zone muss Platz für das ganze Fahrzeug sein).
+* **Hindernisse:** `sim.obstacles` (Spieler zu Fuß, Spielerauto, Spieler auf Rad oder Roller, Passanten) bilden einen
+  Korridor vor dem Fahrzeug; es bremst weich und hält mit Abstand. Blockiert der Spieler länger als `HORN_AFTER`, hupt es.
+* Dichte nach Uhrzeit aus `TrafficBalance.DENSITY` (tags 18 bis 28 Autos, nachts 6 bis 10, 6 bis 10 Räder und Roller),
+  Spawn am Rand (nie näher als `SPAWN_AWAY` am Spieler), Busse nach Fahrplan (`BUS_LINES` in `build_lanes.py`: Takt tags und nachts).
+
+### Darstellung (`traffic_body.gd`)
+
+* Ein `AnimatableBody3D` je Fahrzeug, Ebene 4, Maske 0, Gruppe `traffic_vehicles`, Eigenschaft `speed`, Box als Form.
+* Autos: bis 30 m Karosserie mit einzelnen, drehenden Rädern (`CarModels.parts`), bis 75 m das zusammengebackene Modell,
+  dahinter die grobe Stufe (`CarModels.far`). Lack je Fahrzeug über ein geteiltes Material je Farbe.
+* Bus: `CarModels.merged("bus_solo")` mit grober Stufe. Rad und Roller: das `TwoWheeler`-Modell nur als Darstellung
+  (ohne Kollision, nicht aufsteigbar), Fahrer aus `PersonLook.roll(seed)`; Fahrer und Lack stehen fest im Seed des Fahrzeugs.
+* Bremslichter (rote Kästchen hinten) und Warnblinker (orange, blinkend) je Fahrzeug; Scheinwerfer und Rücklichter leuchten
+  über die gemeinsamen Nachtmaterialien (`Mats.set_night`). **Keine** echten Lichter je Wagen (zu teuer).
+* Motorbrummen: vier Spieler (`AudioStreamPlayer3D`, Bus „Effects“) folgen den nächsten Autos, Tonhöhe nach Tempo. Hupe:
+  zwei Spieler, Pkw- und Bus-Hupe.
+
+### Zusammenstöße und Diebstahl (`traffic_system.gd`)
+
+* `TrafficCarBody.hijack() -> {model, paint, transform, velocity}`: nimmt das Auto aus dem Verkehr, der Fahrer steigt an der
+  Fahrertür aus (neuer `Pedestrian` in `game.peds`). Ereignis `traffic_driver_out {driver, pos, model}`. Der Fahrer geht auf den Dieb los
+  (`DRIVER_ATTACK_SHARE`, über `driver.confront(player_pos, fights)`, wenn es die Methode gibt, sonst `temper`/`State.FIGHT`)
+  oder flucht und rennt weg. Busse, Räder und Roller haben kein `hijack`.
+* Rammt das Spielerauto ein Fahrzeug hart (`RAM_SPEED`), bleibt es mit Warnblinker stehen (`sim.wreck`) und der Fahrer steigt
+  aus (`traffic_rammed`). Nach `WRECK_REMOVE` Sekunden außer Sicht verschwindet es.
+* Wird der Spieler zu Fuß oder auf dem Rad von einem Fahrzeug über `HIT_SPEED` getroffen: `player.take_damage(amount, from_pos)`,
+  das Fahrzeug steht (`traffic_hit_player`).
+
+### Ereignisse, Gruppen, Abschnitt im Spielstand
+
+| Name | Bedeutung |
+|---|---|
+| `traffic_driver_out` | Fahrer ist ausgestiegen: `{driver, pos, model}` |
+| `traffic_rammed` | Spielerauto hat Verkehr gerammt: `{vehicle_kind, speed}` |
+| `traffic_hit_player` | Fahrzeug hat den Spieler getroffen: `{vehicle_kind, speed, damage}` |
+| `traffic_honk` | ein Fahrzeug hupt: `{vehicle_kind}` |
+| Gruppe `traffic_vehicles` | alle Körper (Ebene 4), Eigenschaft `speed` |
+| Abschnitt `traffic` | nur Zähler (`driver_out`, `rammed`, `run_over`, `honks`); der Verkehr selbst ergibt sich neu |
+
+### Weltrand
+
+`WorldBounds.build_edge` lässt im **sichtbaren** Zaun Lücken (11 m für Straßen, 6,5 m für Gleise) an allen Stellen, an denen
+Einfahrten, Ausfahrten und Gleisenden aus `data/lanes.json` den Rand erreichen, und stellt Leitkegel daneben
+(`edge_gaps`, `GAP_ROAD`, `GAP_TRACK`). Die Kollisionswand (`RandWand`) bleibt lückenlos: Der Spieler läuft nicht hinaus.
+
+## Stellwerte (alle in `traffic_balance.gd`)
+
+| Wert | Standard | Wirkung |
+|---|---|---|
+| `STEP` | 1/25 s | Schritt der Rechnung |
+| `DENSITY` | Tabelle | Stunde → Autos, Räder und Roller (tags 18–28, nachts 6–10) |
+| `SPAWN_EVERY`, `SPAWN_CLEAR`, `SPAWN_AWAY` | 1,4 s, 14 m, 32 m | Neue Fahrzeuge am Rand |
+| `ACCEL`, `BRAKE`, `COMFORT`, `MIN_GAP` | 2,2; 6; 3,2; 1,6 | Fahrverhalten |
+| `YIELD_HORIZON`, `YIELD_PATIENCE` | 3,2 s; 5 s | Vorfahrt |
+| `ROOM_PATIENCE` | 6 s | wer so lange wartet, darf in eine knappere Lücke |
+| `RING_FILL` | 0,34 | Kreisel: Einfahrt nur bis zu diesem Füllgrad |
+| `RAIL_RADIUS`, `RAIL_EXTRA_HORIZON` | 7 m, 1,5 s | Frage an das Bahn-System |
+| `HORN_AFTER`, `HORN_EVERY` | 3 s, 4 s | Hupen, wenn der Spieler blockiert |
+| `STUCK_REMOVE`, `STUCK_REMOVE_NEAR` | 40 s, 120 s | Festgefahrene herausnehmen (außer Sicht / in Sicht) |
+| `WRECK_REMOVE` | 75 s | Unfallauto verschwindet (außer Sicht) |
+| `DIMS`, `CAR_WEIGHTS`, `PAINTS` | Tabellen | Maße, Häufigkeit der Modelle, Lackfarben |
+
+Im System (`traffic_system.gd`): `HIT_SPEED`, `HIT_DAMAGE_PER_MS`, `RAM_SPEED`, `DRIVER_ATTACK_SHARE`, `ENGINE_VOICES`.
+
+## So geht es weiter
+
+**Neue Buslinie:** In `tools/build_lanes.py` unter `BUS_LINES` einen Eintrag mit Nummer, Ziel, Halt (`BUS_STOPS`),
+Takt `[tags, nachts]` und Versatz ergänzen, Skript laufen lassen. `check_traffic.gd` verlangt, dass jede Linie ihre
+Haltestelle bedient.
+
+**Neue Haltestelle:** `BUS_STOPS` (Lage und Richtung) ergänzen und einer Linie zuordnen. Die Haltestelle muss an einer Straße
+liegen, die die Linie befährt.
+
+**Neues Fahrzeugmodell (Auto):** Name in `CarModels.NAMES` (die GLB im Auftrag „Fahrzeuge“), Maße in `TrafficBalance.DIMS`
+(halbe Länge, halbe Breite), Häufigkeit in `CAR_WEIGHTS`, Höhe in `TrafficBody.HEIGHTS`. Sonst nichts.
+
+**Neue Fahrzeugart (z. B. Lieferwagen mit eigenem Verhalten):** Art in `TrafficSim._make_vehicle` anlegen (Maße, Beschleunigung,
+Komfortbremsung), Körper in `TrafficSystem._sync_bodies` wählen, Darstellung in `TrafficBody.build`.
+
+**Anderer Takt, mehr Verkehr:** `DENSITY` anheben; die Rechenzeit wächst etwa linear mit der Zahl der Fahrzeuge
+(jetzt rund 0,5 ms je Bild im Mittel bei etwa 35 Fahrzeugen).
+
+## Prüfung
+
+```bash
+export XDG_DATA_HOME=/tmp/godot-xdg-traffic
+timeout 500 godot --headless --path godot --script tools/check_traffic.gd
+```
+
+Sie prüft: Netz geladen und verbunden (jede Einfahrt erreicht eine Ausfahrt, Buslinien hängen aneinander); zehn Minuten Verkehr
+im Zeitraffer mit einer Bahn, die alle 45 s durchfährt (keine Überlappung, niemand länger als 60 s festgefahren, niemand länger
+als 3 s im Gleis, mindestens 40 Fahrzeuge quer über die Karte, kein Kontakt mit parkenden Autos, jede Buslinie bedient ihren
+Halt); Dichte tags und nachts; Bremsen vor einem Hindernis auf der Spur mit Abstand und Wiederanfahren; im Spiel (`--systems=traffic`):
+Bus weg, Körper auf Ebene 4 in der Gruppe, `hijack()` mit vier Feldern, Auto danach weg, Ereignis, Fahrer in der Welt;
+Rechenzeit je Simulationsschritt und je Bild.
+
+Zum Fehlersuchen in der Simulation: ein kleines Skript, das `TrafficSim` direkt treibt (siehe `_run_day` in `check_traffic.gd`),
+und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, `forced`, `max_stuck`, `max_rail_still`).
+
+## Bekannte Grenzen
+
+* **Gelegentlich verklemmt sich der Kreisel** (vor allem tagsüber mit vielen Bussen): Die Fahrzeuge warten, bis die
+  Sicherung sie nach `STUCK_REMOVE` Sekunden außer Sicht herausnimmt. In den Prüfläufen kam das in einzelnen Seeds ein bis
+  neun Mal in zehn Minuten vor, nie länger als 40 s sichtbar.
+* Die Simulation ist eine Ebene: Fahrzeuge fahren nur auf dem Straßenboden (y = 0); Brücken, Rampen und Hänge gibt es nicht.
+* Überholen, Spurwechsel, Parken und Ausparken, Einsatzfahrzeuge fehlen. Räder halten sich rechts in der Spur, überholen
+  nicht und werden auch nicht überholt.
+* Busse halten an einer Haltestelle je Linie; die Haltebucht ist keine eigene Spur.
+* Scheinwerfer sind nur Leuchtflächen, keine Lichtkegel auf der Straße.
+* Passanten bremsen den Verkehr nur, wenn sie in der Fahrspur stehen; Verkehr überfährt Passanten nicht, verletzt sie aber auch
+  nicht (nur den Spieler).
+* Die Rammprüfung benutzt die Standfläche des Spielerautos (`size`); an Ecken kann sie großzügig oder knapp ausfallen.
+* Hupe und Motor sind synthetisiert (siehe `build_traffic_audio.py`); sie klingen einfach.
+* Ungeprüft im Bild: Aussehen der Leitkegel an den Randlücken und der Fahrer auf dem Rad aus der Nähe.

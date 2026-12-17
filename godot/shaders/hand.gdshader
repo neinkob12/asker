@@ -7,8 +7,9 @@ uniform vec4 albedo : source_color = vec4(1.0);
 uniform float lift = 0.3;
 
 void fragment() {
+	// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = FRONT_FACING ? flat_n : -flat_n;
+	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	ALBEDO = albedo.rgb;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;

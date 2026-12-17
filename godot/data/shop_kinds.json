@@ -1,0 +1,2041 @@
+{
+ "hinweis": "Arten der Läden: eine Quelle für Python (tools/build_shops.py, shopfront.py) und GDScript (scripts/shops/shop_kinds.gd). Alles hier ist erfunden; echte Namen stehen nie in dieser Datei.",
+ "name_words": {
+  "ort": [
+   "am Tor",
+   "am Eck",
+   "am Ring",
+   "am Platz",
+   "am Rhein",
+   "im Veedel",
+   "am Kreisel",
+   "an der Mauer",
+   "am Brunnen",
+   "an der Bahn",
+   "am Turm",
+   "an der Linde",
+   "am Zoll",
+   "am Markt",
+   "am Wall",
+   "an der Ecke",
+   "unterm Torbogen",
+   "am Hafen",
+   "an der Fähre",
+   "am Bayenturm",
+   "hinterm Dom",
+   "an der Brücke",
+   "am Kranen",
+   "an der Rampe",
+   "am Stadtgarten"
+  ],
+  "adj": [
+   "Goldene",
+   "Blaue",
+   "Grüne",
+   "Rote",
+   "Kleine",
+   "Große",
+   "Alte",
+   "Neue",
+   "Frische",
+   "Fröhliche",
+   "Bunte",
+   "Stille",
+   "Heiße",
+   "Sonnige",
+   "Schnelle",
+   "Gemütliche",
+   "Treue",
+   "Flotte",
+   "Feine",
+   "Lustige"
+  ],
+  "adj_stems": [
+   "Golden",
+   "Blau",
+   "Grün",
+   "Rot",
+   "Alt",
+   "Klein",
+   "Fröhlich",
+   "Bunt",
+   "Still",
+   "Sonnig",
+   "Gemütlich",
+   "Treu",
+   "Lustig",
+   "Schief",
+   "Dick",
+   "Wild",
+   "Fidel",
+   "Heiter",
+   "Flink",
+   "Dunkel"
+  ],
+  "sym_f": [
+   "Laterne",
+   "Ulme",
+   "Krone",
+   "Linde",
+   "Eule",
+   "Glocke",
+   "Brücke",
+   "Kastanie",
+   "Kanne",
+   "Tonne",
+   "Fähre",
+   "Wippe",
+   "Schaukel",
+   "Pfeife"
+  ],
+  "sym_m": [
+   "Stern",
+   "Bär",
+   "Anker",
+   "Hahn",
+   "Fuhrmann",
+   "Schlüssel",
+   "Löwe",
+   "Spatz",
+   "Kranich",
+   "Hirsch",
+   "Lotse",
+   "Wächter",
+   "Dachs",
+   "Fischer"
+  ],
+  "sym": [
+   "Veedel",
+   "Fründe",
+   "Klüngel",
+   "Kappes",
+   "Höttche",
+   "Schwaadlappe",
+   "Rievkooche",
+   "Jeckeneck",
+   "Pittermännche",
+   "Pooz",
+   "Treff",
+   "Sonnenseite",
+   "Nordlicht",
+   "Morgenrot",
+   "Abendrot",
+   "Südwind",
+   "Rheinblick",
+   "Lindenhof",
+   "Kastanienhof",
+   "Turmblick",
+   "Mauerblümchen"
+  ],
+  "x": [
+   "Veedel",
+   "Höttche",
+   "Stüffje",
+   "Eck",
+   "Jewölb",
+   "Keller",
+   "Pättche"
+  ],
+  "gewuerz": [
+   "Fünf Gewürze",
+   "Sternanis",
+   "Chili & Ingwer",
+   "Zitronengras",
+   "Sesam",
+   "Koriander",
+   "Jade",
+   "Drachenbart",
+   "Lotus"
+  ]
+ },
+ "kinds": [
+  {
+   "id": "doener",
+   "label": "Döner-Imbiss",
+   "front": "imbiss",
+   "sign": {
+    "text": "#f4e3c1",
+    "bg": "#6e2a1c"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     26
+    ],
+    "sat": [
+     10,
+     26
+    ],
+    "sun": null
+   },
+   "overture": [
+    "doner_kebab_restaurant",
+    "falafel_restaurant"
+   ],
+   "hints": [
+    "döner",
+    "doner",
+    "kebab",
+    "kebap",
+    "gyros",
+    "shawarma",
+    "dürüm",
+    "tantuni",
+    "falafel",
+    "grill",
+    "imbiss"
+   ],
+   "hint_categories": [
+    "turkish_restaurant",
+    "middle_eastern_restaurant",
+    "lebanese_restaurant",
+    "greek_restaurant",
+    "mediterranean_restaurant",
+    "restaurant",
+    "afghani_restaurant",
+    "fast_food_restaurant",
+    "food_and_drink"
+   ],
+   "interior": "imbiss",
+   "wares": [
+    {
+     "name": "Döner",
+     "price": 6.0,
+     "heal": 30
+    },
+    {
+     "name": "Dürüm",
+     "price": 7.0,
+     "heal": 34
+    },
+    {
+     "name": "Pommes",
+     "price": 3.5,
+     "heal": 12
+    },
+    {
+     "name": "Ayran",
+     "price": 2.0,
+     "heal": 5
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Döner {ort}",
+    "Grill {ort}",
+    "{adj} Döner",
+    "Dönerhaus {sym}",
+    "Kebap-Stübchen {sym}",
+    "Grillhaus {sym}",
+    "Imbiss {sym}",
+    "Döner-Eck {sym}",
+    "Dürüm {ort}"
+   ],
+   "generic": [
+    "döner",
+    "dönerhaus",
+    "grill",
+    "grillhaus",
+    "imbiss",
+    "kebap",
+    "kebab",
+    "dürüm",
+    "stübchen",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "imbiss",
+   "label": "Imbiss",
+   "front": "imbiss",
+   "sign": {
+    "text": "#f2e2c4",
+    "bg": "#34523a"
+   },
+   "hours": {
+    "mon_fri": [
+     11,
+     23
+    ],
+    "sat": [
+     11,
+     23
+    ],
+    "sun": null
+   },
+   "overture": [
+    "fast_food_restaurant",
+    "burger_restaurant",
+    "chicken_restaurant",
+    "sandwich_shop",
+    "diner",
+    "comfort_food_restaurant"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Imbiss {sym}",
+    "Frittenbude {ort}",
+    "Burgerbude {sym}",
+    "Schnellimbiss {ort}",
+    "Bratwurst {ort}",
+    "Imbiss {adj}"
+   ],
+   "generic": [
+    "imbiss",
+    "frittenbude",
+    "burgerbude",
+    "schnellimbiss",
+    "bratwurst",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "pizzeria",
+   "label": "Pizzeria",
+   "front": "gastro",
+   "sign": {
+    "text": "#f1e6cf",
+    "bg": "#27472f"
+   },
+   "hours": {
+    "mon_fri": [
+     11,
+     23
+    ],
+    "sat": [
+     11,
+     23
+    ],
+    "sun": null
+   },
+   "overture": [
+    "pizza_restaurant",
+    "italian_restaurant"
+   ],
+   "hints": [
+    "pizza",
+    "pizzeria"
+   ],
+   "hint_categories": [
+    "restaurant",
+    "italian_restaurant",
+    "fast_food_restaurant"
+   ],
+   "interior": "imbiss",
+   "wares": [
+    {
+     "name": "Pizza Margherita",
+     "price": 8.0,
+     "heal": 32
+    },
+    {
+     "name": "Pizzabrötchen",
+     "price": 4.0,
+     "heal": 14
+    },
+    {
+     "name": "Limo",
+     "price": 2.5,
+     "heal": 4
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Pizzeria {sym}",
+    "Pizza {ort}",
+    "Pizzeria {adj}",
+    "Steinofen {ort}",
+    "Pizzeria Alaaf {sym}"
+   ],
+   "generic": [
+    "pizza",
+    "pizzeria",
+    "steinofen",
+    "ofen",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "nudel",
+   "label": "Nudelrestaurant",
+   "front": "gastro",
+   "sign": {
+    "text": "#f7e9c9",
+    "bg": "#7b1f2b"
+   },
+   "hours": {
+    "mon_fri": [
+     11.5,
+     22.5
+    ],
+    "sat": [
+     11.5,
+     22.5
+    ],
+    "sun": null
+   },
+   "overture": [
+    "asian_restaurant",
+    "japanese_restaurant",
+    "sushi_restaurant",
+    "thai_restaurant",
+    "vietnamese_restaurant",
+    "korean_restaurant",
+    "chinese_restaurant",
+    "ramen_restaurant",
+    "indian_restaurant"
+   ],
+   "hints": [
+    "nudel",
+    "noodle",
+    "ramen",
+    "pho",
+    "wok"
+   ],
+   "hint_categories": [
+    "restaurant",
+    "asian_restaurant"
+   ],
+   "interior": "nudel",
+   "wares": [
+    {
+     "name": "Nudelsuppe",
+     "price": 9.0,
+     "heal": 28
+    },
+    {
+     "name": "Gebratene Nudeln",
+     "price": 10.0,
+     "heal": 32
+    },
+    {
+     "name": "Frühlingsrollen",
+     "price": 4.5,
+     "heal": 14
+    },
+    {
+     "name": "Grüner Tee",
+     "price": 3.0,
+     "heal": 6
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Nudelhaus {gewuerz}",
+    "Nudelstube {sym}",
+    "Wok {ort}",
+    "{adj} Nudel",
+    "Nudelküche {sym}",
+    "Nudelhaus {ort}",
+    "Schlürf-Stube {sym}"
+   ],
+   "generic": [
+    "nudelhaus",
+    "nudelstube",
+    "nudel",
+    "nudeln",
+    "wok",
+    "nudelküche",
+    "stube",
+    "haus",
+    "küche",
+    "schlürf"
+   ]
+  },
+  {
+   "id": "restaurant",
+   "label": "Restaurant",
+   "front": "gastro",
+   "sign": {
+    "text": "#efe4cc",
+    "bg": "#34312c"
+   },
+   "hours": {
+    "mon_fri": [
+     11.5,
+     23
+    ],
+    "sat": [
+     11.5,
+     23
+    ],
+    "sun": null
+   },
+   "overture": [
+    "restaurant",
+    "german_restaurant",
+    "french_restaurant",
+    "spanish_restaurant",
+    "mexican_restaurant",
+    "portuguese_restaurant",
+    "peruvian_restaurant",
+    "ukrainian_restaurant",
+    "european_restaurant",
+    "brasserie",
+    "bistro",
+    "soup_restaurant",
+    "afghani_restaurant",
+    "lebanese_restaurant",
+    "middle_eastern_restaurant",
+    "greek_restaurant",
+    "turkish_restaurant",
+    "mediterranean_restaurant",
+    "pancake_house",
+    "salad_bar",
+    "caterer",
+    "bar_and_grill_restaurant",
+    "food_and_drink",
+    "steakhouse"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Restaurant {sym}",
+    "Gasthaus {zum}",
+    "Küche {ort}",
+    "Tafelrunde {sym}",
+    "Stube {sym}",
+    "Gasthaus {ort}",
+    "Essen {ort}"
+   ],
+   "generic": [
+    "restaurant",
+    "gasthaus",
+    "küche",
+    "stube",
+    "tafelrunde",
+    "essen",
+    "haus"
+   ]
+  },
+  {
+   "id": "cafe",
+   "label": "Café",
+   "front": "cafe",
+   "sign": {
+    "text": "#f0e6d2",
+    "bg": "#4b3426"
+   },
+   "hours": {
+    "mon_fri": [
+     8,
+     19
+    ],
+    "sat": [
+     8.5,
+     19
+    ],
+    "sun": [
+     9,
+     18
+    ]
+   },
+   "overture": [
+    "cafe",
+    "coffee_shop",
+    "coffee_and_tea_supplies",
+    "smoothie_juice_bar",
+    "frozen_yogurt_shop",
+    "tea_room"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "cafe",
+   "wares": [
+    {
+     "name": "Kaffee",
+     "price": 3.2,
+     "heal": 8
+    },
+    {
+     "name": "Milchkaffee",
+     "price": 3.8,
+     "heal": 9
+    },
+    {
+     "name": "Kuchenstück",
+     "price": 4.2,
+     "heal": 16
+    },
+    {
+     "name": "Belegtes Brötchen",
+     "price": 4.5,
+     "heal": 20
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Café {sym}",
+    "Café {ort}",
+    "Kaffeeklatsch {sym}",
+    "Café {adj}",
+    "Bohne {ort}",
+    "Tasse {ort}"
+   ],
+   "generic": [
+    "café",
+    "cafe",
+    "kaffee",
+    "kaffeeklatsch",
+    "bohne",
+    "tasse",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "eis",
+   "label": "Eisdiele",
+   "front": "cafe",
+   "sign": {
+    "text": "#fbe4ea",
+    "bg": "#2f6f7a"
+   },
+   "hours": {
+    "mon_fri": [
+     11,
+     22
+    ],
+    "sat": [
+     11,
+     22
+    ],
+    "sun": [
+     11,
+     22
+    ]
+   },
+   "overture": [
+    "ice_cream_shop"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Eisdiele {sym}",
+    "Eis {ort}",
+    "Eiscafé {sym}",
+    "Kugel {ort}",
+    "Eismanufaktur {sym}"
+   ],
+   "generic": [
+    "eisdiele",
+    "eis",
+    "eiscafé",
+    "kugel",
+    "eismanufaktur",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "baeckerei",
+   "label": "Bäckerei",
+   "front": "baeckerei",
+   "sign": {
+    "text": "#f6e3b5",
+    "bg": "#7a4b1e"
+   },
+   "hours": {
+    "mon_fri": [
+     6,
+     18
+    ],
+    "sat": [
+     6,
+     17
+    ],
+    "sun": [
+     7,
+     12
+    ]
+   },
+   "overture": [
+    "bakery",
+    "patisserie"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "baeckerei",
+   "wares": [
+    {
+     "name": "Käsebrötchen",
+     "price": 2.8,
+     "heal": 14
+    },
+    {
+     "name": "Laugenbrezel",
+     "price": 1.8,
+     "heal": 10
+    },
+    {
+     "name": "Butterkuchen",
+     "price": 3.0,
+     "heal": 16
+    },
+    {
+     "name": "Kaffee",
+     "price": 2.8,
+     "heal": 8
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Bäckerei {sym}",
+    "Backstube {ort}",
+    "Bäckerei {adj}",
+    "Brotladen {sym}",
+    "Backhaus {ort}",
+    "Backstube {sym}"
+   ],
+   "generic": [
+    "bäckerei",
+    "backstube",
+    "backhaus",
+    "brotladen",
+    "brot",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "metzger",
+   "label": "Metzgerei",
+   "front": "metzger",
+   "sign": {
+    "text": "#f3dede",
+    "bg": "#6a1f1f"
+   },
+   "hours": {
+    "mon_fri": [
+     7,
+     18
+    ],
+    "sat": [
+     7,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "butcher_shop"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Metzgerei {sym}",
+    "Fleischerei {ort}",
+    "Wurstladen {sym}",
+    "Metzgerei {adj}"
+   ],
+   "generic": [
+    "metzgerei",
+    "fleischerei",
+    "wurstladen",
+    "wurst",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "feinkost",
+   "label": "Feinkost",
+   "front": "gemuese",
+   "sign": {
+    "text": "#f4ecd2",
+    "bg": "#4b5f2f"
+   },
+   "hours": {
+    "mon_fri": [
+     8,
+     19
+    ],
+    "sat": [
+     8,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "delicatessen",
+    "cheese_shop",
+    "specialty_foods_store",
+    "food_and_beverage_store",
+    "health_food_store",
+    "organic_grocery_store",
+    "produce_store",
+    "farmers_market",
+    "b2b_food_products"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Feinkost {sym}",
+    "Delikatessen {ort}",
+    "Käsekeller {sym}",
+    "Marktstand {ort}",
+    "Feinkost {adj}",
+    "Obst & Gemüse {sym}"
+   ],
+   "generic": [
+    "feinkost",
+    "delikatessen",
+    "käsekeller",
+    "marktstand",
+    "obst",
+    "gemüse",
+    "eck",
+    "haus",
+    "&"
+   ]
+  },
+  {
+   "id": "kneipe",
+   "label": "Kneipe",
+   "front": "bistro",
+   "sign": {
+    "text": "#f0d9a6",
+    "bg": "#3b2a1c"
+   },
+   "hours": {
+    "mon_fri": [
+     16,
+     26
+    ],
+    "sat": [
+     14,
+     27
+    ],
+    "sun": [
+     14,
+     25
+    ]
+   },
+   "overture": [
+    "pub",
+    "gastropub",
+    "dive_bar",
+    "brewery",
+    "sports_bar",
+    "irish_pub",
+    "beer_garden"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "kneipe",
+   "wares": [
+    {
+     "name": "Kölsch",
+     "price": 2.4,
+     "heal": 5
+    },
+    {
+     "name": "Halve Hahn",
+     "price": 4.5,
+     "heal": 22
+    },
+    {
+     "name": "Bockwurst",
+     "price": 3.5,
+     "heal": 16
+    },
+    {
+     "name": "Wasser",
+     "price": 2.0,
+     "heal": 3
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "{zum}",
+    "Em {x}",
+    "Kneipe {sym}",
+    "Stüffje {ort}",
+    "{zum}",
+    "Köbes-Stube {sym}",
+    "Zapfhahn {ort}"
+   ],
+   "generic": [
+    "kneipe",
+    "stüffje",
+    "köbes",
+    "stube",
+    "zapfhahn",
+    "em",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "bar",
+   "label": "Bar",
+   "front": "bistro",
+   "sign": {
+    "text": "#e8d7ee",
+    "bg": "#2a1f3a"
+   },
+   "hours": {
+    "mon_fri": [
+     18,
+     27
+    ],
+    "sat": [
+     18,
+     28
+    ],
+    "sun": [
+     18,
+     26
+    ]
+   },
+   "overture": [
+    "bar",
+    "cocktail_bar",
+    "wine_bar",
+    "tapas_bar",
+    "hookah_bar",
+    "gay_bar",
+    "lounge",
+    "whiskey_bar",
+    "karaoke"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "kneipe",
+   "wares": [
+    {
+     "name": "Kölsch",
+     "price": 3.2,
+     "heal": 5
+    },
+    {
+     "name": "Nüsschen",
+     "price": 3.0,
+     "heal": 6
+    },
+    {
+     "name": "Mineralwasser",
+     "price": 2.5,
+     "heal": 3
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Bar {sym}",
+    "{adj} Bar",
+    "Weinstube {sym}",
+    "Bar {ort}",
+    "Tapas {ort}",
+    "Cocktailstube {sym}"
+   ],
+   "generic": [
+    "bar",
+    "weinstube",
+    "tapas",
+    "cocktailstube",
+    "stube",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "club",
+   "label": "Club",
+   "front": "bar",
+   "sign": {
+    "text": "#f2d7ea",
+    "bg": "#1d1b32"
+   },
+   "hours": {
+    "mon_fri": [
+     22,
+     30
+    ],
+    "sat": [
+     22,
+     30
+    ],
+    "sun": [
+     22,
+     28
+    ]
+   },
+   "overture": [
+    "dance_club",
+    "nightlife_venue",
+    "music_venue",
+    "jazz_and_blues_venue",
+    "comedy_club",
+    "event_venue",
+    "theatre_venue",
+    "performing_arts_venue",
+    "casino",
+    "cultural_center"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Club {sym}",
+    "Bühne {ort}",
+    "Tanzhaus {sym}",
+    "Club {adj}"
+   ],
+   "generic": [
+    "club",
+    "bühne",
+    "tanzhaus",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "kiosk",
+   "label": "Kiosk",
+   "front": "kiosk",
+   "sign": {
+    "text": "#fbe9a8",
+    "bg": "#25423b"
+   },
+   "hours": {
+    "mon_fri": [
+     7,
+     23
+    ],
+    "sat": [
+     7,
+     23
+    ],
+    "sun": [
+     8,
+     22
+    ]
+   },
+   "overture": [
+    "kiosk",
+    "newspaper_and_magazines_store",
+    "tobacco_shop",
+    "smoke_and_vape_store",
+    "candy_store"
+   ],
+   "hints": [
+    "kiosk",
+    "büdchen",
+    "späti",
+    "trinkhalle",
+    "tabak"
+   ],
+   "hint_categories": [
+    "convenience_store",
+    "grocery_store",
+    "food_and_beverage_store"
+   ],
+   "interior": "kiosk",
+   "wares": [
+    {
+     "name": "Kölsch (Flasche)",
+     "price": 2.2,
+     "heal": 5
+    },
+    {
+     "name": "Mate",
+     "price": 2.0,
+     "heal": 6
+    },
+    {
+     "name": "Schokoriegel",
+     "price": 1.5,
+     "heal": 9
+    },
+    {
+     "name": "Wasser",
+     "price": 1.2,
+     "heal": 3
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Büdchen {ort}",
+    "Kiosk {sym}",
+    "Büdche {sym}",
+    "Trinkhalle {ort}",
+    "Kiosk {adj}",
+    "Späti {ort}"
+   ],
+   "generic": [
+    "büdchen",
+    "büdche",
+    "kiosk",
+    "trinkhalle",
+    "späti",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "supermarkt",
+   "label": "Supermarkt",
+   "front": "gemuese",
+   "sign": {
+    "text": "#e4efe0",
+    "bg": "#365a3a"
+   },
+   "hours": {
+    "mon_fri": [
+     7,
+     22
+    ],
+    "sat": [
+     7,
+     22
+    ],
+    "sun": null
+   },
+   "overture": [
+    "grocery_store",
+    "supermarket",
+    "convenience_store"
+   ],
+   "hints": [
+    "netto",
+    "penny",
+    "aldi",
+    "lidl",
+    "rewe",
+    "edeka",
+    "kaufland",
+    "markt",
+    "lebensmittel",
+    "frische"
+   ],
+   "hint_categories": [
+    "discount_store",
+    "department_store"
+   ],
+   "interior": "supermarkt",
+   "wares": [
+    {
+     "name": "Brot",
+     "price": 2.2,
+     "heal": 12
+    },
+    {
+     "name": "Äpfel (Tüte)",
+     "price": 2.5,
+     "heal": 10
+    },
+    {
+     "name": "Milch",
+     "price": 1.3,
+     "heal": 6
+    },
+    {
+     "name": "Fertigsuppe",
+     "price": 3.0,
+     "heal": 18
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Markt {ort}",
+    "Veedelsmarkt {sym}",
+    "Lebensmittel {sym}",
+    "Supermarkt {ort}",
+    "Frischemarkt {sym}",
+    "Tante-Emma {ort}"
+   ],
+   "generic": [
+    "markt",
+    "supermarkt",
+    "lebensmittel",
+    "frischemarkt",
+    "veedelsmarkt",
+    "tante-emma",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "getraenke",
+   "label": "Getränkemarkt",
+   "front": "getraenke",
+   "sign": {
+    "text": "#dfe8f2",
+    "bg": "#2b4766"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     20
+    ],
+    "sat": [
+     9,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "liquor_store",
+    "beer_wine_and_spirits",
+    "beverage_store",
+    "wine_and_spirits"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Getränke {ort}",
+    "Durstlöscher {sym}",
+    "Getränkemarkt {sym}",
+    "Flaschenkeller {ort}"
+   ],
+   "generic": [
+    "getränke",
+    "getränkemarkt",
+    "durstlöscher",
+    "flaschenkeller",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "apotheke",
+   "label": "Apotheke",
+   "front": "fein",
+   "sign": {
+    "text": "#e6f2e6",
+    "bg": "#2f6b49"
+   },
+   "hours": {
+    "mon_fri": [
+     8.5,
+     19
+    ],
+    "sat": [
+     9,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "pharmacy",
+    "medical_supply_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Apotheke {ort}",
+    "Apotheke {sym}",
+    "Apotheke {adj}"
+   ],
+   "generic": [
+    "apotheke",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "friseur",
+   "label": "Friseur",
+   "front": "fein",
+   "sign": {
+    "text": "#eee7f4",
+    "bg": "#4a3a5e"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18.5
+    ],
+    "sat": [
+     9,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "hair_salon",
+    "barber",
+    "beauty_salon",
+    "nail_salon",
+    "esthetician",
+    "skin_care_and_makeup",
+    "spa",
+    "laser_hair_removal",
+    "cosmetics_and_fragrance_store",
+    "beauty_supply_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Friseur {sym}",
+    "Haarwerk {ort}",
+    "Salon {sym}",
+    "Schnittstelle {ort}",
+    "Friseur {adj}",
+    "Kamm & Schere {sym}"
+   ],
+   "generic": [
+    "friseur",
+    "haarwerk",
+    "salon",
+    "schnittstelle",
+    "kamm",
+    "schere",
+    "&",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "bank",
+   "label": "Bank",
+   "front": "fein",
+   "sign": {
+    "text": "#e1e8ef",
+    "bg": "#364a5e"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     16
+    ],
+    "sat": null,
+    "sun": null
+   },
+   "overture": [
+    "bank",
+    "bank_or_credit_union",
+    "credit_union",
+    "financial_service"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Stadtbank {ort}",
+    "Kreditinstitut {sym}",
+    "Bank {sym}"
+   ],
+   "generic": [
+    "stadtbank",
+    "kreditinstitut",
+    "bank",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "mode",
+   "label": "Modegeschäft",
+   "front": "fein",
+   "sign": {
+    "text": "#f2eadf",
+    "bg": "#3f3a35"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "clothing_store",
+    "fashion_boutique",
+    "childrens_clothing_store",
+    "womens_clothing_store",
+    "mens_clothing_store",
+    "designer_clothing",
+    "shoe_store",
+    "fashion_accessories_store",
+    "hat_store",
+    "bridal_shop",
+    "second_hand_clothing_store",
+    "costume_store",
+    "tailor",
+    "sewing_and_alterations",
+    "fashion"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Mode {sym}",
+    "Boutique {ort}",
+    "Kleiderschrank {sym}",
+    "Schuhhaus {ort}",
+    "Mode {adj}"
+   ],
+   "generic": [
+    "mode",
+    "boutique",
+    "kleiderschrank",
+    "schuhhaus",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "schmuck",
+   "label": "Juwelier",
+   "front": "fein",
+   "sign": {
+    "text": "#f3ebd0",
+    "bg": "#4a3b1c"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18.5
+    ],
+    "sat": [
+     10,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "jewelry_store",
+    "goldsmith",
+    "watch_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Juwelier {ort}",
+    "Goldschmiede {sym}",
+    "Schmuck {sym}"
+   ],
+   "generic": [
+    "juwelier",
+    "goldschmiede",
+    "schmuck",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "buch",
+   "label": "Buchladen",
+   "front": "fein",
+   "sign": {
+    "text": "#efe4d3",
+    "bg": "#4e3b2c"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "bookstore",
+    "comic_books_store",
+    "music_and_dvd_store",
+    "vinyl_record_store",
+    "art_supply_store",
+    "office_supply_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Buchladen {sym}",
+    "Bücherstube {ort}",
+    "Lesestoff {sym}",
+    "Buchhandlung {adj}"
+   ],
+   "generic": [
+    "buchladen",
+    "bücherstube",
+    "buchhandlung",
+    "lesestoff",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "blumen",
+   "label": "Blumenladen",
+   "front": "blumen",
+   "sign": {
+    "text": "#f2e2ee",
+    "bg": "#3a6b3f"
+   },
+   "hours": {
+    "mon_fri": [
+     8.5,
+     18.5
+    ],
+    "sat": [
+     8.5,
+     15
+    ],
+    "sun": null
+   },
+   "overture": [
+    "florist",
+    "flowers_and_gifts_store",
+    "nursery_and_gardening_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Blumen {sym}",
+    "Blumenstube {ort}",
+    "Blüte {ort}",
+    "Blumen {adj}"
+   ],
+   "generic": [
+    "blumen",
+    "blumenstube",
+    "blüte",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "laden",
+   "label": "Gemischtwaren",
+   "front": "fein",
+   "sign": {
+    "text": "#eee8dc",
+    "bg": "#45403a"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18.5
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "gift_shop",
+    "toy_store",
+    "home_goods_store",
+    "furniture_store",
+    "shopping",
+    "discount_store",
+    "department_store",
+    "hardware_home_and_garden_store",
+    "home_improvement_store",
+    "building_supply_store",
+    "musical_instrument_store",
+    "art_gallery",
+    "sporting_goods_store",
+    "pawn_shop",
+    "antique_store",
+    "key_and_locksmith",
+    "pet_groomer"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Allerlei {sym}",
+    "Krimskrams {ort}",
+    "Geschenke {sym}",
+    "Laden {sym}",
+    "Wunderkiste {ort}"
+   ],
+   "generic": [
+    "allerlei",
+    "krimskrams",
+    "geschenke",
+    "laden",
+    "wunderkiste",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "optiker",
+   "label": "Optiker",
+   "front": "fein",
+   "sign": {
+    "text": "#e3ecf2",
+    "bg": "#2c4a5c"
+   },
+   "hours": {
+    "mon_fri": [
+     9.5,
+     18.5
+    ],
+    "sat": [
+     9.5,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "eyewear_store",
+    "hearing_aid_store",
+    "optometrist"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Optik {sym}",
+    "Brillenwerkstatt {ort}",
+    "Durchblick {ort}",
+    "Optik {adj}"
+   ],
+   "generic": [
+    "optik",
+    "optiker",
+    "brillenwerkstatt",
+    "durchblick",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "handy",
+   "label": "Handyladen",
+   "front": "fein",
+   "sign": {
+    "text": "#e4f0f1",
+    "bg": "#244b52"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "mobile_phone_store",
+    "electronics_store",
+    "it_service_and_computer_repair",
+    "telecommunications_service",
+    "camera_and_photography_store",
+    "electronic_parts_supplier"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Handyfix {ort}",
+    "Telefon {sym}",
+    "Reparatur {sym}",
+    "Funkhaus {ort}"
+   ],
+   "generic": [
+    "handyfix",
+    "telefon",
+    "reparatur",
+    "funkhaus",
+    "handy",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "fahrrad",
+   "label": "Fahrradladen",
+   "front": "fein",
+   "sign": {
+    "text": "#e9efd9",
+    "bg": "#3a5226"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18.5
+    ],
+    "sat": [
+     10,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "bike_store",
+    "bike_repair_maintenance"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Rad {ort}",
+    "Speiche {sym}",
+    "Radwerkstatt {sym}",
+    "Fahrräder {adj}"
+   ],
+   "generic": [
+    "rad",
+    "radwerkstatt",
+    "fahrräder",
+    "speiche",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "waschsalon",
+   "label": "Waschsalon",
+   "front": "fein",
+   "sign": {
+    "text": "#e3eef5",
+    "bg": "#2a5a7a"
+   },
+   "hours": {
+    "mon_fri": [
+     6,
+     23
+    ],
+    "sat": [
+     6,
+     23
+    ],
+    "sun": [
+     6,
+     23
+    ]
+   },
+   "overture": [
+    "laundromat",
+    "dry_cleaning",
+    "laundry_service"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "waschsalon",
+   "wares": [
+    {
+     "name": "Kaffee (Automat)",
+     "price": 1.5,
+     "heal": 8
+    },
+    {
+     "name": "Schokoriegel",
+     "price": 1.5,
+     "heal": 9
+    },
+    {
+     "name": "Wasser",
+     "price": 1.2,
+     "heal": 3
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Waschsalon {ort}",
+    "Waschtag {sym}",
+    "Wäscherei {sym}",
+    "Sauber {ort}",
+    "Schleudergang {ort}"
+   ],
+   "generic": [
+    "waschsalon",
+    "waschtag",
+    "wäscherei",
+    "sauber",
+    "schleudergang",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "arzt",
+   "label": "Arztpraxis",
+   "front": "fein",
+   "sign": {
+    "text": "#e8f0f0",
+    "bg": "#38666b"
+   },
+   "hours": {
+    "mon_fri": [
+     8,
+     17
+    ],
+    "sat": [
+     8,
+     12
+    ],
+    "sun": null
+   },
+   "overture": [
+    "doctors_office",
+    "family_practice",
+    "dental_clinic",
+    "orthodontics",
+    "physical_therapy",
+    "ear_nose_and_throat",
+    "dermatology",
+    "obstetrics_and_gynecology",
+    "radiology",
+    "ophthalmology",
+    "orthopedics",
+    "surgery",
+    "surgery_center",
+    "outpatient_care_facility",
+    "allergy_and_immunology",
+    "osteopathic_medicine",
+    "naturopathic_medicine",
+    "occupational_therapy",
+    "speech_therapy",
+    "midwifery",
+    "homeopathy",
+    "complementary_and_alternative_medicine",
+    "foot_care",
+    "psychiatry",
+    "psychology",
+    "psychotherapy",
+    "counseling",
+    "behavioral_or_mental_health_clinic",
+    "pediatrics",
+    "urologist"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 20,
+   "templates": [
+    "Praxis {ort}",
+    "Gemeinschaftspraxis {sym}",
+    "Praxis {sym}",
+    "Praxisgemeinschaft {ort}"
+   ],
+   "generic": [
+    "praxis",
+    "gemeinschaftspraxis",
+    "praxisgemeinschaft",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "studio",
+   "label": "Studio",
+   "front": "fein",
+   "sign": {
+    "text": "#eae6f2",
+    "bg": "#403a5a"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     21
+    ],
+    "sat": [
+     9,
+     18
+    ],
+    "sun": [
+     10,
+     16
+    ]
+   },
+   "overture": [
+    "gym",
+    "yoga_studio",
+    "pilates_studio",
+    "tai_chi_studio",
+    "dance_studio",
+    "boxing_gym",
+    "fitness_trainer",
+    "massage_therapy",
+    "tattoo_and_piercing",
+    "music_school",
+    "driving_school",
+    "meditation_center",
+    "reiki",
+    "wellness_service",
+    "sport_or_fitness_facility"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 14,
+   "templates": [
+    "Studio {sym}",
+    "Studio {ort}",
+    "Atelier {sym}",
+    "Studio {adj}"
+   ],
+   "generic": [
+    "studio",
+    "atelier",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "hotel",
+   "label": "Hotel",
+   "front": "fein",
+   "sign": {
+    "text": "#efe6d4",
+    "bg": "#3d3029"
+   },
+   "hours": {
+    "mon_fri": [
+     0,
+     24
+    ],
+    "sat": [
+     0,
+     24
+    ],
+    "sun": null
+   },
+   "overture": [
+    "hotel",
+    "hostel",
+    "bed_and_breakfast",
+    "inn"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Hotel {sym}",
+    "Herberge {ort}",
+    "Pension {sym}"
+   ],
+   "generic": [
+    "hotel",
+    "herberge",
+    "pension",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "buero",
+   "label": "Büro",
+   "front": "fein",
+   "sign": {
+    "text": "#e4e4e4",
+    "bg": "#444444"
+   },
+   "hours": {
+    "mon_fri": [
+     8,
+     17
+    ],
+    "sat": null,
+    "sun": null
+   },
+   "overture": [],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": false,
+   "max_count": 0,
+   "templates": [
+    "Büro {sym}"
+   ],
+   "generic": [
+    "büro",
+    "eck",
+    "haus"
+   ]
+  }
+ ]
+}

@@ -6,6 +6,7 @@ const MODEL := "van"
 
 func _initialize() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"systems": "none"}          # ruhige Welt ohne Verkehr, Bahn und die übrigen Systeme
 	root.add_child(main)
 	await process_frame
 	# freie Testfläche weit draußen (Oberkante y=0)

@@ -1,0 +1,402 @@
+extends RefCounted
+## Simulation der Stadtbahn (Auftrag 54, Teil Bahn): Fahrplan, Fahrprofil, Halt, Abstand der Züge. Reine Daten in festen Schritten,
+## ohne Szenenbaum, deshalb ohne Spiel prüfbar. Hindernisse im Gleis meldet das System von außen (`Train.obs_s`).
+##
+## Jeder Zug hat Strecke `s` (Zugspitze, Meter auf dem Gleis), Tempo `v` und Beschleunigung `a`. Der Regler folgt dem Soll-Tempo, das
+## kleinste aus: Höchsttempo der Strecke (Kurven), Bremskurve zum nächsten Halt (Bahnsteig, Hindernis, Zug davor). Die Bremskurve
+## ist die Geschwindigkeit, aus der eine Bremsung mit begrenztem Ruck gerade noch am Ziel endet; die Beschleunigung ändert sich
+## nur um JERK je Sekunde. Nur wenn es damit nicht mehr reicht, gilt die Notbremsung (größere Grenzen, `Train.emergency`).
+
+const B = preload("res://scripts/life/tram/tram_balance.gd")
+const Track = preload("res://scripts/life/tram/tram_track.gd")
+
+
+class Train extends RefCounted:
+	var id := 0
+	var track := 0
+	var line := 0
+	var s := 0.0                  # Zugspitze
+	var prev_s := 0.0             # Stand vor dem letzten Schritt (die Darstellung blendet dazwischen über)
+	var v := 0.0
+	var a := 0.0
+	var prev_v := 0.0
+	var state := "run"            # "run" oder "dwell"
+	var served := false           # Halt schon gehabt
+	var dwell := 24.0             # Haltezeit dieses Zuges
+	var dwell_t := 0.0
+	var doors := 0.0              # 0 zu .. 1 offen
+	var obs_s := INF              # Strecke, ab der etwas im Gleis steht (vom System gemeldet)
+	var emergency := false
+	var blocked := false          # steht oder bremst wegen Hindernis oder Zug davor
+	var blocked_by := ""          # "obstacle", "train" oder ""
+	var spawned_at := 0.0
+	var arrived_at := -1.0
+	var stop_error := 0.0         # bei der Ankunft: Zugspitze minus Haltepunkt
+	var max_accel := 0.0          # größte Werte seit dem Start (Prüfung)
+	var max_decel := 0.0
+	var max_jerk := 0.0
+	var max_decel_normal := 0.0   # nur ohne Notbremsung
+	var max_jerk_normal := 0.0
+	var emergency_time := 0.0
+	var bell := false             # wird gesetzt, wenn die Klingel läuten soll (das System löscht es)
+	var node: Node = null         # Darstellung (vom System gesetzt)
+
+	func copy_state() -> Train:
+		var t := Train.new()
+		t.id = id
+		t.track = track
+		t.line = line
+		t.s = s
+		t.prev_s = prev_s
+		t.v = v
+		t.a = a
+		t.state = state
+		t.served = served
+		t.dwell = dwell
+		t.dwell_t = dwell_t
+		t.emergency = emergency
+		return t
+
+
+var tracks: Array = []
+var trains: Array = []
+var time := 0.0
+var length := 58.5                    # Länge des Zuges
+var night := false
+var events: Array = []                # [Name, Zug] seit dem letzten `take_events()`
+var next_spawn: Array = []            # je Gleis
+var nominal_arrive: Array = []        # je Gleis: Sekunden von der Einfahrt bis zum Stehen am Halt (Fahrt ohne Hindernis)
+var nominal_leave: Array = []
+var nominal_run: Array = []
+var spawn_enabled := true
+var _rng: Array = []
+var _next_id := 1
+var _counter: Array = []
+
+
+func setup(track_list: Array, train_length: float) -> void:
+	tracks = track_list
+	length = train_length
+	for i in tracks.size():
+		var r := RandomNumberGenerator.new()
+		r.seed = B.SEED + i * 7919
+		_rng.append(r)
+		_counter.append(0)
+		next_spawn.append(0.0)
+		nominal_arrive.append(0.0)
+		nominal_leave.append(0.0)
+		nominal_run.append(0.0)
+	_calibrate()
+
+
+func headway() -> float:
+	return B.HEADWAY_NIGHT if night else B.HEADWAY_DAY
+
+
+func take_events() -> Array:
+	var e := events
+	events = []
+	return e
+
+
+## Züge eines Gleises, vorderster zuerst.
+func trains_on(track: int) -> Array:
+	var out := []
+	for t in trains:
+		if t.track == track:
+			out.append(t)
+	out.sort_custom(func(x, y): return x.s > y.s)
+	return out
+
+
+func _leader(trn: Train) -> Train:
+	var best: Train = null
+	for t in trains:
+		if t != trn and t.track == trn.track and t.s > trn.s and (best == null or t.s < best.s):
+			best = t
+	return best
+
+
+# ------------------------------------------------------------------------------------------------ Schritt
+
+func step(dt: float) -> void:
+	time += dt
+	if spawn_enabled:
+		for i in tracks.size():
+			if time >= next_spawn[i]:
+				_try_spawn(i)
+	var gone := []
+	for trn in trains:
+		_update(trn, dt, _leader(trn), true)
+		var track = tracks[trn.track]
+		if trn.s - length > track.length - track.ext + 6.0:
+			gone.append(trn)
+	for trn in gone:
+		trains.erase(trn)
+		events.append(["removed", trn])
+
+
+func _try_spawn(i: int) -> bool:
+	var track = tracks[i]
+	var s0: float = track.ext - B.SPAWN_BEHIND
+	var v0: float = minf(B.VMAX, track.cap_at(s0))
+	# Platz am Einlauf: der letzte Zug muss weit genug weg sein
+	var last: Train = null
+	for t in trains:
+		if t.track == i and (last == null or t.s < last.s):
+			last = t
+	if last != null:
+		# Der Neue muss notfalls hinter dem Zug davor zum Stehen kommen können (Bremsweg mit Ruck, Planwert der Regelung)
+		var b := B.BRAKE * 0.85
+		var brake_dist := v0 * v0 / (2.0 * b) + v0 * b / (2.0 * B.JERK)
+		var need := B.FOLLOW_GAP + B.ENTRY_GAP + maxf(0.0, brake_dist - 0.6 * last.v * last.v / (2.0 * B.BRAKE))
+		if last.s - length - s0 < need:
+			return false
+	_spawn(i, s0, v0)
+	var roll: float = _rng[i].randf()
+	var gap: float = headway() * (1.0 + B.HEADWAY_JITTER * (roll * 2.0 - 1.0))
+	next_spawn[i] = maxf(next_spawn[i], time) + maxf(B.HEADWAY_MIN, gap)
+	return true
+
+
+func _spawn(i: int, s0: float, v0: float) -> Train:
+	var trn := Train.new()
+	trn.id = _next_id
+	_next_id += 1
+	trn.track = i
+	trn.line = (_counter[i] + i) % B.LINES.size()
+	_counter[i] += 1
+	trn.s = s0
+	trn.prev_s = s0
+	trn.v = v0
+	trn.prev_v = v0
+	trn.spawned_at = time
+	var dr := RandomNumberGenerator.new()
+	dr.seed = B.SEED * 31 + trn.id
+	trn.dwell = lerpf(B.DWELL_MIN, B.DWELL_MAX, dr.randf())
+	trains.append(trn)
+	events.append(["spawned", trn])
+	return trn
+
+
+## Setzt einen Zug sofort an den Halt (Bild, Prüfung): steht am Bahnsteig, Haltezeit läuft.
+func spawn_at_stop(i: int, dwell_elapsed := 3.0) -> Train:
+	var track = tracks[i]
+	var trn := _spawn(i, track.stop_s, 0.0)
+	trn.state = "dwell"
+	trn.served = false
+	trn.arrived_at = time
+	trn.dwell_t = dwell_elapsed
+	trn.doors = _doors(trn)
+	events.append(["arrived", trn])
+	return trn
+
+
+## Läuft vor dem Start eine Weile trocken, damit gleich Züge unterwegs sind (Fahrplan wie im Betrieb, ohne Hindernisse).
+func pre_roll(seconds: float, dt := 0.05) -> void:
+	var t := 0.0
+	while t < seconds:
+		step(dt)
+		t += dt
+	events.clear()
+	for trn in trains:
+		trn.prev_s = trn.s
+
+
+# ------------------------------------------------------------------------------------------------ Regler
+
+## Bremskurve: Geschwindigkeit, die der Zug `d` Meter vor dem Halt höchstens haben darf. Es ist das Anfahren aus dem Stand
+## rückwärts: der Ruck baut die Verzögerung bis `b` auf (v = J/2 * t²), dann gleichmäßig. So endet jede Bremsung weich (Ruck
+## begrenzt, am Ziel Verzögerung 0).
+static func v_stop(d: float, b: float, j: float) -> float:
+	if d <= 0.0:
+		return 0.0
+	var d1 := b * b * b / (6.0 * j * j)           # Weg, auf dem die Verzögerung von 0 auf b wächst
+	if d <= d1:
+		return 0.5 * j * pow(6.0 * d / j, 2.0 / 3.0)
+	var v1 := b * b / (2.0 * j)
+	return sqrt(v1 * v1 + 2.0 * b * (d - d1))
+
+
+## Weg, den der Zug verliert, weil die Verzögerung nur mit begrenztem Ruck von ihrem jetzigen Wert auf `-b` wächst
+## (aus dem Stand der Beschleunigung `a`): die Bremskurve gilt, als wäre sie schon da.
+static func _ramp_cost_static(v: float, a: float, b: float, j: float) -> float:
+	var k := maxf(0.0, b + a)
+	return k * k * v / (2.0 * j * b)
+
+
+func _ramp_cost(trn: Train, b: float, j: float) -> float:
+	return _ramp_cost_static(trn.v, trn.a, b, j)
+
+
+## Verzögerung, die zur Bremskurve bei Geschwindigkeit v gehört (Vorsteuerung).
+static func a_stop(v: float, b: float, j: float) -> float:
+	return minf(b, sqrt(2.0 * j * maxf(v, 0.0)))
+
+
+func _doors(trn: Train) -> float:
+	var open := smoothstep(0.0, 1.0, (trn.dwell_t - B.DOOR_OPEN_DELAY) / B.DOOR_TIME)
+	var close := smoothstep(0.0, 1.0, (trn.dwell_t - (trn.dwell - B.DOOR_CLOSE_LEAD)) / B.DOOR_TIME)
+	return maxf(0.0, open - close)
+
+
+func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
+	var track = tracks[trn.track]
+	trn.prev_s = trn.s
+	trn.prev_v = trn.v
+	if trn.state == "dwell":
+		trn.v = 0.0
+		trn.a = 0.0
+		trn.dwell_t += dt
+		trn.doors = _doors(trn)
+		if trn.dwell_t >= trn.dwell:
+			trn.state = "run"
+			trn.served = true
+			trn.doors = 0.0
+			if emit:
+				events.append(["departed", trn])
+		return
+	# --- Ziele, an denen der Zug stehen muss: kleinste Reststrecke
+	var d := INF
+	var by := ""
+	if not trn.served:
+		var d_station: float = track.stop_s - trn.s
+		if d_station < -0.8:
+			trn.served = true                  # Haltepunkt verpasst (Notbremsung davor): kein Halt mehr
+		else:
+			d = d_station
+			by = "station"
+	if trn.obs_s < INF:
+		var d_obs: float = trn.obs_s - B.OBSTACLE_GAP - trn.s
+		if d_obs < d:
+			d = d_obs
+			by = "obstacle"
+	if leader != null:
+		var tail: float = leader.s - length
+		var d_lead: float = tail + 0.6 * leader.v * leader.v / (2.0 * B.BRAKE) - B.FOLLOW_GAP - trn.s
+		if d_lead < d:
+			d = d_lead
+			by = "train"
+	# --- Soll-Tempo und Beschleunigung: Bremskurve zum nächsten Halt, sonst Höchsttempo der Strecke
+	var v_cap: float = minf(B.VMAX, track.cap_at(trn.s))
+	var b_plan := B.BRAKE * 0.85              # Planwert, 15 % Reserve für den Regler
+	var b_lim := B.BRAKE
+	var j_lim := B.JERK
+	var j_plan := B.JERK
+	if d < INF:
+		var v_plan := v_stop(d - _ramp_cost(trn, b_plan, B.JERK), b_plan, B.JERK)
+		if trn.emergency:
+			if trn.v <= v_plan + 0.3:
+				trn.emergency = false
+		elif trn.v > v_plan + 1.0 and d < 80.0:
+			trn.emergency = true
+	else:
+		trn.emergency = false
+	if trn.emergency:
+		b_plan = B.BRAKE_EMERGENCY * 0.85
+		b_lim = B.BRAKE_EMERGENCY
+		j_lim = B.JERK_EMERGENCY
+		j_plan = B.JERK_EMERGENCY
+	var v_des := v_cap
+	var a_ff := 0.0
+	if d < INF:
+		var v_ref := v_stop(d - _ramp_cost(trn, b_plan, j_plan), b_plan, j_plan)
+		if v_ref < v_cap:
+			v_des = v_ref
+			a_ff = -a_stop(v_ref, b_plan, j_plan)
+	var a_des := clampf(a_ff + B.SPEED_GAIN * (v_des - trn.v), -b_lim, B.ACCEL)
+	var da := clampf(a_des - trn.a, -j_lim * dt, j_lim * dt)
+	var a_new := trn.a + da
+	var v_new := trn.v + a_new * dt
+	if v_new <= 0.0:
+		v_new = 0.0
+		a_new = 0.0 if trn.a <= 0.0 else a_new
+	trn.s += 0.5 * (trn.v + v_new) * dt
+	trn.v = v_new
+	trn.max_accel = maxf(trn.max_accel, a_new)
+	trn.max_decel = maxf(trn.max_decel, -a_new)
+	trn.max_jerk = maxf(trn.max_jerk, absf(da) / dt)
+	if trn.emergency:
+		trn.emergency_time += dt
+	else:
+		trn.max_decel_normal = maxf(trn.max_decel_normal, -a_new)
+		trn.max_jerk_normal = maxf(trn.max_jerk_normal, absf(da) / dt)
+	trn.a = a_new
+	trn.blocked = trn.v < 0.5 and (by == "obstacle" or by == "train") and d < 3.0
+	trn.blocked_by = by if (trn.blocked or (d < 40.0 and (by == "obstacle"))) else ""
+	# --- Ankunft am Bahnsteig
+	if not trn.served and by == "station" and trn.v < 0.06 and (track.stop_s - trn.s) < 0.4:
+		trn.v = 0.0
+		trn.a = 0.0
+		trn.state = "dwell"
+		trn.dwell_t = 0.0
+		trn.doors = 0.0
+		trn.arrived_at = time
+		trn.stop_error = trn.s - track.stop_s
+		if emit:
+			events.append(["arrived", trn])
+
+
+# ------------------------------------------------------------------------------------------------ Voraussage
+
+## Rechnet einen Zug ohne Hindernisse und ohne Zug davor voraus: Strecke der Spitze alle `dt` Sekunden (`count + 1` Werte).
+func predict_path(trn: Train, count: int, dt: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.append(trn.s)
+	if trn.state == "dwell" and trn.dwell - trn.dwell_t > count * dt:
+		out.resize(count + 1)
+		out.fill(trn.s)
+		return out
+	var c := trn.copy_state()
+	for i in count:
+		_update(c, dt, null, false)
+		out.append(c.s)
+	return out
+
+
+## Sekunden, bis der Zug am Bahnsteig steht (ohne Hindernisse): 0, wenn er dort steht, -1, wenn er nicht mehr dorthin kommt.
+func predict_eta(trn: Train, dt: float, max_eta := 150.0) -> float:
+	if trn.state == "dwell":
+		return 0.0
+	if trn.served:
+		return -1.0
+	var c := trn.copy_state()
+	var t := 0.0
+	while t < max_eta:
+		_update(c, dt, null, false)
+		t += dt
+		if c.state == "dwell":
+			return t
+		if c.served:
+			return -1.0
+	return -1.0
+
+
+## Einsame Fahrt eines Zuges über das Gleis: Zeiten von der Einfahrt bis zum Halt und zur Abfahrt (für die Tafel).
+func _calibrate() -> void:
+	for i in tracks.size():
+		var track = tracks[i]
+		var trn := Train.new()
+		trn.track = i
+		trn.s = track.ext - B.SPAWN_BEHIND
+		trn.v = minf(B.VMAX, track.cap_at(trn.s))
+		trn.dwell = (B.DWELL_MIN + B.DWELL_MAX) * 0.5
+		var t := 0.0
+		var dt := 0.05
+		var arrive := -1.0
+		var leave := -1.0
+		var run := -1.0
+		while t < 400.0:
+			var was := trn.state
+			_update(trn, dt, null, false)
+			t += dt
+			if arrive < 0.0 and trn.state == "dwell":
+				arrive = t
+			if leave < 0.0 and was == "dwell" and trn.state == "run":
+				leave = t
+			if trn.s - length > track.length - track.ext + 6.0:
+				run = t
+				break
+		nominal_arrive[i] = arrive
+		nominal_leave[i] = leave
+		nominal_run[i] = run

@@ -11,7 +11,7 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"nocustomers": "1", "nopatrol": "1"}
+	main.args = {"systems": "none", "nocustomers": "1", "nopatrol": "1"}
 	root.add_child(main)
 	var guard := 0
 	while not main.game_ready and guard < 3000:

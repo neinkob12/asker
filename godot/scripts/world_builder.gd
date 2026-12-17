@@ -370,28 +370,53 @@ func _add_facade_kit() -> void:
 	_add_shop_labels(root)
 
 
-## Namen auf den Ladenschildern: [Name, x, y, z, nx, nz, Breite]; nur in der Nähe sichtbar.
+## Namen auf den Ladenschildern (Auftrag 54, Teil Läden): [Name, x, y, z, nx, nz, Breite, Schriftfarbe, Schildfarbe]. Die Namen
+## sind erfunden (data/shops.json, tools/build_shops.py). Hinter der Schrift sitzt eine flache Tafel in der Farbe der Ladenart,
+## damit der Name auf jeder Hausfarbe lesbar ist. Nur in der Nähe sichtbar; Tafeln mit gleicher Farbe teilen ein Material.
 func _add_shop_labels(root: Node3D) -> void:
 	var shops: Array = placement.get("shops", [])
 	var labels := Node3D.new()
 	labels.name = "Ladenschilder"
 	root.add_child(labels)
+	var plate_mats := {}
+	var plate_mesh := QuadMesh.new()
+	plate_mesh.size = Vector2(1.0, 1.0)
 	for sh in shops:
+		var text_col := Color(sh[7]) if sh.size() > 7 else Color(0.92, 0.88, 0.78)
+		var plate_col := Color(sh[8]) if sh.size() > 8 else Color(0.1, 0.1, 0.1)
+		var yaw := atan2(sh[4], sh[5])
 		var l := Label3D.new()
 		l.text = sh[0]
 		l.pixel_size = 0.006
 		l.font_size = 40
-		l.modulate = Color(0.92, 0.88, 0.78)
+		l.modulate = text_col
 		l.outline_size = 0
 		l.shaded = false
 		l.no_depth_test = false
 		l.double_sided = false
 		l.visibility_range_end = SHOP_LABEL_RANGE
 		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		l.position = Vector3(sh[1], sh[2], sh[3])
 		# Label3D schaut mit +Z nach vorn (zum Betrachter): Drehung so, dass +Z = Wand heraus
-		l.rotation.y = atan2(sh[4], sh[5])
+		l.rotation.y = yaw
+		l.position = Vector3(sh[1], sh[2], sh[3])
 		labels.add_child(l)
+		# Tafel: so breit wie die Schrift (etwas Rand), 4 cm hinter dem Text
+		var box := l.get_aabb().size
+		var plate := MeshInstance3D.new()
+		plate.mesh = plate_mesh
+		var key := plate_col.to_html(false)
+		if not plate_mats.has(key):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = plate_col
+			m.roughness = 0.9
+			plate_mats[key] = m
+		plate.material_override = plate_mats[key]
+		plate.scale = Vector3(box.x + 0.4, box.y + 0.22, 1.0)
+		plate.rotation.y = yaw
+		plate.position = Vector3(sh[1], sh[2], sh[3]) + Vector3(sh[4], 0.0, sh[5]) * -0.02
+		plate.visibility_range_end = SHOP_LABEL_RANGE
+		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		labels.add_child(plate)
 
 
 func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:
@@ -636,7 +661,11 @@ func _add_transit() -> void:
 		var bmi := MeshInstance3D.new()
 		bmi.mesh = bm
 		bmi.transform = Transform3D(Basis(Vector3.UP, bus["yaw"] - PI * 0.5), at(bus["x"], bus["y"], 0.0))
-		root.add_child(bmi)
+		# Eigener Knoten "Bus" (Auftrag 54): Das Verkehrssystem nimmt den abgestellten Bus heraus, das Bahnsystem die "Stadtbahn".
+		var bus_root := Node3D.new()
+		bus_root.name = "Bus"
+		add_child(bus_root)
+		bus_root.add_child(bmi)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()

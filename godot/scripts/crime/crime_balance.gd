@@ -1,0 +1,104 @@
+class_name CrimeBalance
+extends RefCounted
+## Stellwerte für Waffen, Überfälle, Blut und die bewaffnete Polizei (Auftrag 54, Teil „Überfälle“). Die Werte einer Waffe
+## selbst stehen in `WeaponDefs`. Zeiten in Sekunden (echte Zeit), Spielzeit in Stunden.
+
+# --- Waffen und Munition ---
+const AMMO_RESERVE_START := 48           # Schuss in Reserve, wenn `--pistol` oder der Händler die Waffe gibt
+const WEAPON_SEED := 8815                # fester Samen für die Streuung (Prüfskripte stellen Schüsse nach)
+
+# --- Trefferzonen ---
+const ZONE_MULT := {"head": 2.6, "torso": 1.0, "legs": 0.6}
+const ZONE_HEAD_FROM := 1.46             # Trefferhöhe (m, auf Körpergröße 1 umgerechnet) ab der es der Kopf ist
+const ZONE_LEGS_BELOW := 0.86
+
+# --- Blut und Einschüsse ---
+const BLOOD_STAINS_MAX := 40
+const BULLET_HOLES_MAX := 60
+const STAIN_LIFETIME := 70.0             # so lange bleibt ein Fleck stehen, dann verblasst er
+const STAIN_FADE := 35.0                 # Dauer des Verblassens
+const SPURT_PARTICLES := 14
+const EFFECT_POOL := 6                   # Teilchenquellen je Art, die der Reihe nach benutzt werden
+const BLOOD_VIGNETTE := 0.55             # Stärke des roten Bildrands bei einem Treffer auf den Spieler
+
+# --- Passanten ---
+const THREAT_RANGE := 11.0               # so nah muss man zielen, damit jemand die Hände hebt
+const THREAT_RANGE_CLERK := 14.0
+const THREAT_TIME_MIN := 3.0             # so lange hält ein Passant die Hände hoch (oder duckt sich), dann rennt er
+const THREAT_TIME_MAX := 6.0
+const THREAT_DUCK_SHARE := 0.4           # Anteil, der sich duckt statt die Hände zu heben
+const THREAT_RELEASE := 1.6              # so lange nicht mehr gezielt, dann beruhigt sich der Bedrohte
+const PANIC_DELAY_MAX := 0.5             # Reaktionszeit der Umstehenden nach einem Schuss (je nach Abstand)
+const WOUNDED_SPEED := 0.55              # Tempo Verletzter auf der Flucht (Anteil)
+const LEG_COLLAPSE_HEALTH := 0.5         # Beintreffer unter so viel Gesundheit (Anteil) werfen um
+const DEAD_LINGER := 90.0                # so lange liegt ein Toter, dann steht an anderer Stelle ein neuer Passant
+const BODY_BLOOD_SIZE := 1.1             # Fleck unter einem Toten (m)
+
+# --- Überfall ---
+const ROBBERY_RANGE := 9.0               # so nah am Verkäufer
+const ROBBERY_TIME := 7.0                # so lange dauert das Leeren der Kasse
+const ROBBERY_ALARM_DELAY := 2.5         # nach so vielen Sekunden löst der Verkäufer den Alarm aus
+const ROBBERY_AIM_ANGLE := 28.0          # Grad: so weit darf der Blick vom Verkäufer abweichen
+const ROBBERY_GRACE := 0.7               # so lange darf man wegsehen, ehe es abbricht
+const ROBBERY_PARTIAL := 0.5             # Abbruch: Anteil der Beute, die schon im Beutel ist (mal Fortschritt)
+const ROBBERY_PARTIAL_MIN := 0.25        # unter diesem Fortschritt gibt es gar nichts
+const LOCKOUT_HOURS := 6.0               # Spielstunden, bis derselbe Laden wieder ausgeraubt werden kann
+const LOCKOUT_ABORT_HOURS := 2.0
+const CLERK_RELEASE := 3.5               # so lange nach dem Überfall bleiben die Hände oben
+## Beute je Art [von, bis] in €; unbekannte Arten nehmen "default"; Arten in `NOT_ROBBABLE` nie.
+const LOOT := {
+	"kiosk": [180.0, 320.0], "buedchen": [180.0, 320.0], "spaeti": [220.0, 380.0], "supermarkt": [380.0, 650.0],
+	"baeckerei": [90.0, 180.0], "apotheke": [260.0, 460.0], "tabak": [200.0, 340.0], "kneipe": [160.0, 300.0],
+	"imbiss": [100.0, 210.0], "cafe": [90.0, 190.0], "friseur": [80.0, 160.0], "kleidung": [150.0, 300.0],
+	"elektro": [300.0, 520.0], "default": [150.0, 300.0],
+	# Arten aus godot/data/shop_kinds.json, die man betreten kann
+	"doener": [100.0, 210.0], "pizzeria": [110.0, 220.0], "nudel": [120.0, 240.0], "bar": [180.0, 340.0],
+	"waschsalon": [60.0, 140.0],
+}
+const NOT_ROBBABLE := ["bank", "sparkasse", "post"]
+const NOT_ROBBABLE_IDS := ["buedchen", "hein"]   # Heins Büdchen wird nicht überfallen (Hein ist der Lieferant des Spielers)
+const ROBBERY_AIM_HOLD := 0.35           # so lange muss die Waffe auf den Verkäufer zeigen, bis es losgeht
+
+# --- Verbrechen und Polizei ---
+## Verbrechen: wie viel Aufmerksamkeit ein von der Polizei gesehenes (`seen`) oder gehörtes (`heard`, im Abstand `radius`)
+## Verbrechen bringt. `hostile`: die Streife greift zur Waffe, wenn sie es mitbekommt.
+const CRIMES := {
+	"shot": {"seen": 60.0, "heard": 45.0, "radius": 45.0, "hostile": true, "text": "Schüsse!"},
+	"kill": {"seen": 100.0, "heard": 70.0, "radius": 60.0, "hostile": true, "text": "Jemand wurde erschossen!"},
+	"robbery": {"seen": 100.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Überfall!"},
+	"car_theft": {"seen": 45.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat den Autodiebstahl gesehen."},
+	"assault": {"seen": 35.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat die Schlägerei gesehen."},
+}
+const DRAWN_SEEN_PER_SECOND := 25.0      # Aufmerksamkeit je Sekunde, wenn eine Streife die gezogene Waffe sieht
+const HOSTILE_HOLD := 14.0               # so lange bleibt die Streife bewaffnet in Alarmbereitschaft, nachdem der Anlass vorbei ist
+const ALARM_HOLD := 90.0                 # so lange läuft ein Alarm (Streife kommt zur Tür)
+const COP_FIRE_RANGE := 30.0
+const COP_STANDOFF := 12.0               # näher als das kommen sie nur, um festzunehmen; sie bleiben stehen und zielen
+const COP_WARN_TIME := 1.3               # rufen und zielen, ehe der erste Schuss fällt
+const COP_FIRE_INTERVAL := 1.15
+const COP_DAMAGE := 11.0
+const COP_HIT_NEAR := 0.62               # Trefferchance auf kurze Distanz (≤ HIT_NEAR_DIST)
+const COP_HIT_FAR := 0.07                # Trefferchance in COP_FIRE_RANGE
+const COP_HIT_NEAR_DIST := 5.0
+const COP_HIT_SPRINT := 0.55             # Faktor, wenn der Spieler rennt
+const COP_HIT_MOVE := 0.8                # Faktor, wenn er geht
+const COP_HIT_COVER := 0.5               # Faktor, wenn er in Deckung ist (rechte Maustaste, ohne Waffe)
+const COP_HIT_VEHICLE := 0.5             # Faktor im Auto oder auf dem Rad
+const COP_SEED := 4093
+const REINFORCE_MAX := 6                 # Beamte insgesamt (Streife und Verstärkung zusammen)
+const REINFORCE_BATCH := 2
+const REINFORCE_DELAY := 6.0             # so lange nach dem Anlass kommt die Verstärkung an den Kartenrand
+const REINFORCE_COOLDOWN := 18.0
+const REINFORCE_RETURN := 14.0           # nach Ende der Verfolgung gehen sie so lange später zurück zum Rand und sind weg
+const REINFORCE_EDGE := 190.0            # Abstand der Einstiegspunkte von der Kartenmitte
+
+# --- Autodiebstahl ---
+const OWNER_CHANCE := 0.5                # so oft kommt ein Besitzer wütend angerannt
+const OWNER_RADIUS := 45.0
+const OWNER_SEED := 6151
+
+# --- Waffenhändler ---
+const DEALER_POS := Vector3(-88.7, 0.0, 8.9)    # ruhige Seitenstraße im Westen (wird auf die Navigationsfläche gesetzt)
+const DEALER_NAME := "Zapp"                     # erfundener Name
+const DEALER_SEED := 77013
+const DEALER_STARTER_RESERVE := 12              # Schuss in Reserve beim Kauf der Pistole (das Magazin ist voll)

@@ -504,7 +504,17 @@ def insert_crossings(ring_pts, tfun):
     return out
 
 
-BUILD_EXTRAS = {"doors": [], "walls": []}
+BUILD_EXTRAS = {"doors": [], "walls": [], "slots": []}
+SHOPS_JSON = OUT_DATA / "shops.json"
+
+
+def load_shops_by_door() -> dict:
+    """Die Läden aus data/shops.json (macht tools/build_shops.py), je Tür: {(x, y): Laden}. Fehlt die Datei, gibt es
+    keine Schilder (und keine Auslage vor den Läden). Türen sind in Daten-Koordinaten (x Ost, y Nord), auf 2 Stellen gerundet."""
+    if not SHOPS_JSON.exists():
+        return {}
+    return {(round(s["door"][0], 2), round(s["door"][1], 2)): s for s in json.loads(SHOPS_JSON.read_text())["shops"]}
+
 GATE = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
         "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4, "rot_deg": -21.7}}
 
@@ -516,7 +526,8 @@ def build_buildings(data, skip_names):
     tiles = {}
     footprints = []
     instances = []      # Fenster, Türen, Gauben: (Art, x, y, z, Drehung, Breitenfaktor)
-    shops = []          # Schilder: [Name, x, y, z, nx, nz, Breite]
+    shops = []          # Schilder: [Name, x, y, z, nx, nz, Breite, Schriftfarbe, Schildfarbe]
+    shop_by_door = load_shops_by_door()
     all_parts = []
     for it in data["buildings"]:
         if it.get("name") in skip_names:
@@ -672,17 +683,25 @@ def build_buildings(data, skip_names):
                         # Erdgeschoss-Wände für die Ladenfronten (shopfront.py): Lage der Tür und der Fenster längs der Wand.
                         ux_, uy_ = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
                         along = lambda f: (f[1] - p[0]) * ux_ + (-f[3] - p[1]) * uy_
-                        shop_name = fg.SHOP_NAMES[(index * 7 + k) % len(fg.SHOP_NAMES)] if is_shop else None
+                        # Der Laden an dieser Tür (shops.json: echte Lage, erfundener Name). Ohne Eintrag: kein Schild, keine Auslage.
+                        door_xy = (round(entrances[0][1], 2), round(-entrances[0][3], 2)) if entrances else None
+                        found_shop = shop_by_door.get(door_xy)
+                        if door_xy is not None:
+                            # Jede Wand mit Tür ist ein möglicher Platz für einen Laden (build_shops.py liest das aus placement.json).
+                            BUILD_EXTRAS["slots"].append({"x": door_xy[0], "y": door_xy[1], "n": [round(nx, 3), round(ny, 3)],
+                                                          "ln": round(ln, 2), "shop": bool(is_shop), "kiosk": bool(kiosk)})
                         BUILD_EXTRAS["walls"].append({
                             "p": (round(p[0], 2), round(p[1], 2)), "q": (round(q[0], 2), round(q[1], 2)), "n": (nx, ny),
-                            "shop": bool(is_shop), "name": shop_name, "kiosk": bool(kiosk),
+                            "shop": bool(is_shop), "name": found_shop["name"] if found_shop else None,
+                            "kind": found_shop["kind"] if found_shop else None, "kiosk": bool(kiosk),
                             "door": [round(along(f), 2) for f in entrances],
                             "windows": [round(along(f), 2) for f in ground if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
-                        if is_shop and ln > 6.5 and len(shops) < 4000:
-                            nm = shop_name
-                            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
-                            shops.append([nm, round(mx + nx * 0.24, 2), 3.37, round(-(my + ny * 0.24), 2),
-                                          round(nx, 3), round(-ny, 3), round(ln - 1.0, 1)])
+                        if found_shop:
+                            # Schild: über der Tür; an Schaufenster-Wänden im Schildband (3,37 m), sonst zwischen Erdgeschoss
+                            # und erstem Stock (3,0 m).
+                            shops.append([found_shop["name"], round(door_xy[0] + nx * 0.24, 2), 3.37 if is_shop else 3.0,
+                                          round(-(door_xy[1] + ny * 0.24), 2), round(nx, 3), round(-ny, 3), round(ln - 1.0, 1),
+                                          found_shop["sign"]["text"], found_shop["sign"]["bg"]])
                         par = False
                         if use_gable:
                             par = abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) / ln > 0.9
@@ -1083,6 +1102,7 @@ def main():
     size = Writer().write(OUT_ASSETS.parent / "props" / "shopfront.glb", shop_models(), separate=True)
     print(f"  shopfront.glb {size / 1024:.0f} KB")
     placement["shops"] = BUILD_EXTRAS["shops"]
+    placement["shop_slots"] = BUILD_EXTRAS["slots"]
     # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
     rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
     facade, fcounts = place_facade(data["buildings"], {"Severinstorburg"}, to_poly, polygons, walkable, data["roads"],

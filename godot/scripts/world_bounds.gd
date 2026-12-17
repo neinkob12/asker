@@ -95,9 +95,60 @@ static func _is_sliver(a: Vector3, b: Vector3, c: Vector3) -> bool:
 	return longest > 0.0 and area2 / longest < SLIVER_WIDTH
 
 
+## Breite der Lücke im sichtbaren Zaun für eine Straße bzw. ein Gleis (Meter). Die Wand für den Spieler bleibt trotzdem lückenlos.
+const GAP_ROAD := 11.0
+const GAP_TRACK := 6.5
+const LANES_PATH := "res://data/lanes.json"
+
+
+## Stellen am Rand, an denen Straßen (Verkehr) und Gleise die Karte verlassen: [{side, at, width}]. `side` 0 = +X, 1 = −X, 2 = +Z, 3 = −Z,
+## `at` die Lage entlang des Randes. Aus data/lanes.json (tools/build_lanes.py); fehlt die Datei, bleibt der Zaun zu.
+static func edge_gaps(half: float) -> Array:
+	var out: Array = []
+	var f := FileAccess.open(LANES_PATH, FileAccess.READ)
+	if f == null:
+		return out
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return out
+	var lanes := {}
+	for l in d.get("lanes", []):
+		lanes[int(l["id"])] = l
+	var spots: Array = []
+	for id in d.get("sources", []):
+		var pts: Array = lanes[int(id)]["pts"]
+		spots.append([Vector2(float(pts[0]), float(pts[1])), GAP_ROAD])
+	for id in d.get("sinks", []):
+		var pts2: Array = lanes[int(id)]["pts"]
+		spots.append([Vector2(float(pts2[pts2.size() - 2]), float(pts2[pts2.size() - 1])), GAP_ROAD])
+	for t in d.get("tracks", []):
+		var tp: Array = t
+		if tp.size() >= 4:
+			spots.append([Vector2(float(tp[0]), float(tp[1])), GAP_TRACK])
+			spots.append([Vector2(float(tp[tp.size() - 2]), float(tp[tp.size() - 1])), GAP_TRACK])
+	for sp in spots:
+		var p: Vector2 = sp[0]
+		if maxf(absf(p.x), absf(p.y)) < half - 8.0:
+			continue
+		var gap := {}
+		if absf(p.x) >= absf(p.y):
+			gap = {"side": 0 if p.x > 0.0 else 1, "at": p.y, "width": float(sp[1])}
+		else:
+			gap = {"side": 2 if p.y > 0.0 else 3, "at": p.x, "width": float(sp[1])}
+		var dup := false
+		for g in out:
+			if int(g["side"]) == int(gap["side"]) and absf(float(g["at"]) - float(gap["at"])) < 4.0:
+				g["width"] = maxf(float(g["width"]), float(gap["width"]))
+				dup = true
+		if not dup:
+			out.append(gap)
+	return out
+
+
 ## Glatter, durchgehender Rand: vier Wände ohne Nischen, `EDGE_INSET` Meter vor dem Ende des Bodens, dazu ein sichtbarer Bauzaun.
 ## Die alten unsichtbaren Kästen (`Bounds`) liegen dahinter; der Boden endet bei `bounds`, zwischen Boden und Kästen klaffte eine Lücke,
-## in die der Spieler fiel.
+## in die der Spieler fiel. Der **sichtbare** Zaun hat Lücken dort, wo Straßen und Gleise die Karte verlassen (`edge_gaps`), mit
+## Leitkegeln und Leitpfosten daneben; die Wand für den Spieler (Kollision) bleibt ohne Lücke.
 static func build_edge(world: Node, half: float) -> Node3D:
 	var line := half - EDGE_INSET
 	var root := Node3D.new()
@@ -109,6 +160,8 @@ static func build_edge(world: Node, half: float) -> Node3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/fence.gdshader")
 	var reach := line + 0.6                      # die Wände überlappen an den Ecken: keine Spalte, keine Nische
+	var gaps := edge_gaps(half)
+	var cone_spots: Array = []
 	for side in 4:
 		var dir := Vector3.ZERO
 		match side:
@@ -124,13 +177,67 @@ static func build_edge(world: Node, half: float) -> Node3D:
 		cs.shape = box
 		cs.position = dir * (line + 0.3) + Vector3(0, 5.0, 0)
 		body.add_child(cs)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(2.0 * line + 0.6, 2.6, 0.06) if along_x else Vector3(0.06, 2.6, 2.0 * line + 0.6)
-		mi.mesh = bm
-		mi.material_override = mat
-		mi.position = dir * (line - 0.03) + Vector3(0, 1.3, 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
+		# Sichtbarer Zaun: Abschnitte zwischen den Lücken
+		var cuts: Array = []
+		for g in gaps:
+			if int(g["side"]) == side:
+				cuts.append(Vector2(float(g["at"]) - float(g["width"]) * 0.5, float(g["at"]) + float(g["width"]) * 0.5))
+				var tangent := Vector3(0, 0, 1) if not along_x else Vector3(1, 0, 0)
+				var base := dir * (line - 0.1) + tangent * float(g["at"])
+				for k in [-1.0, 1.0]:
+					for o in [0.0, 1.3, 2.6]:
+						cone_spots.append(base + tangent * (k * (float(g["width"]) * 0.5 + 0.4 + o)) - dir * 0.6)
+		cuts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var from_a := -line - 0.3
+		var to_b := line + 0.3
+		var pieces: Array = []
+		var cursor := from_a
+		for c: Vector2 in cuts:
+			if c.x > cursor:
+				pieces.append(Vector2(cursor, c.x))
+			cursor = maxf(cursor, c.y)
+		if cursor < to_b:
+			pieces.append(Vector2(cursor, to_b))
+		for pc: Vector2 in pieces:
+			var seg := pc.y - pc.x
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(seg, 2.6, 0.06) if along_x else Vector3(0.06, 2.6, seg)
+			mi.mesh = bm
+			mi.material_override = mat
+			var mid := (pc.x + pc.y) * 0.5
+			var at := dir * (line - 0.03) + (Vector3(mid, 0, 0) if along_x else Vector3(0, 0, mid))
+			mi.position = at + Vector3(0, 1.3, 0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+	_add_cones(root, cone_spots)
 	world.add_child(root)
 	return root
+
+
+## Leitkegel (orange mit weißem Streifen aus Vertexfarbe) an den Lücken, ein MultiMesh.
+static func _add_cones(root: Node3D, spots: Array) -> void:
+	if spots.is_empty():
+		return
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.03
+	cone.bottom_radius = 0.17
+	cone.height = 0.6
+	cone.radial_segments = 8
+	cone.rings = 1
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.42, 0.08)
+	m.roughness = 0.7
+	cone.material = m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = cone
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		var p: Vector3 = spots[i]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, 0.3, p.z)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Leitkegel"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mmi)
