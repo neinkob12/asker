@@ -17,15 +17,15 @@ Sie ist ein eigenes System (`godot/scripts/soundtest/`) und braucht keinen ander
 Gleichanteil, erstes und letztes Sample. Mängel: übersteuert, fast stumm, Gleichanteil, Knack am Anfang oder Ende,
 bei Schleifen eine Naht, die lauter springt als der übrige Ton.
 
-Stand: 64 Dateien, ein Mangel. `alert.wav` endet bei −36,8 dBFS statt leise null (Knackgefahr). Das ist ein Grundton, der nicht zu diesen
-Paketen gehört, er wird nur gemeldet. Bahn und Überfälle haben keine Mängel, es musste nichts neu erzeugt werden. Gehört hat die Töne
-bei der Entstehung niemand, die Zahlen sagen nur, dass nichts kaputt ist, nicht, dass es gut klingt.
+Stand: 64 Dateien, kein Mangel. Die erste Messung fand einen: `alert.wav` endete bei −36,8 dBFS statt leise null (Knackgefahr); der
+Ton blendet jetzt in den letzten 12 ms aus (`alert()` in `build_audio.py`). Gehört hat die Töne bei der Entstehung niemand, die Zahlen
+sagen nur, dass nichts kaputt ist, nicht, dass es gut klingt.
 
 ## Alle Werte
 
 | Datei | Länge s | Spitze dBFS | Mittel dBFS | Gleichanteil % | Anfang dBFS | Ende dBFS | Mängel |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| alert.wav | 0.68 | -9.0 | -18.7 | 0.00 | -180.0 | -36.8 | letztes Sample -36.8 dBFS (Knackgefahr am Ende) |
+| alert.wav | 0.68 | -9.0 | -18.7 | 0.00 | -180.0 | -180.0 | – |
 | ambience_day.wav (Schleife) | 24.00 | -16.0 | -30.8 | -0.00 | -53.9 | -48.7 | – |
 | ambience_night.wav (Schleife) | 24.00 | -19.0 | -32.2 | -0.00 | -29.0 | -29.1 | – |
 | block_0.wav | 0.20 | -6.0 | -17.8 | 0.00 | -65.2 | -65.2 | – |
@@ -90,5 +90,4 @@ bei der Entstehung niemand, die Zahlen sagen nur, dass nichts kaputt ist, nicht,
 | tram/door.wav | 1.10 | -7.0 | -22.5 | -0.00 | -180.0 | -180.0 | – |
 | tram/roll.wav (Schleife) | 3.00 | -9.0 | -24.2 | 0.00 | -24.0 | -29.0 | – |
 
-64 Dateien gemessen, 1 mit Mängeln
-  MANGEL alert.wav: letztes Sample -36.8 dBFS (Knackgefahr am Ende)
+64 Dateien gemessen, 0 mit Mängeln

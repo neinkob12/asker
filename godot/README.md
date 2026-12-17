@@ -46,7 +46,7 @@ Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missione
 
 ## Systeme (Auftrag 54)
 
-Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und fünf Systemen, die sich andocken. Jedes liegt in
+Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und sechs Systemen, die sich andocken. Jedes liegt in
 einem eigenen Ordner, hat eine Beschreibung und eine eigene Prüfung. `main.gd` lädt sie aus der Liste `SYSTEMS`; fehlt eines,
 läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielstand, Tasten, Anzeige), steht in
 `docs/auftraege/54-godot-leben-und-spiel.md`.
@@ -58,6 +58,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram` |
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
 | `crime` | `scripts/crime/`, `scripts/weapons/` | Pistole, Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md` | `check_crime` |
+| `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
@@ -66,11 +67,15 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
   das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
 - **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
-  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle); `--traffic=0`, `--traffic_seed=7` (Verkehr).
+  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe).
 - **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
   (`-- --raum=kneipe --bild=/pfad.png`, dazu `--tag=1`, `--blick=tuer|theke|oben`).
 - **Bilder vom Verkehr:** `tools/shot_traffic.gd` stellt eine Kamera vor fahrende Fahrzeuge (Auto, Rad, Roller, Bus), über den
   Kreisel und an den Kartenrand (`-- --bild=/pfad/verkehr`, dazu `--stunde=22`, `--nur=auto,bus`).
+- **Bilder von Figuren im Spiel:** `tools/shot_scene.gd` zeigt einen Streifenbeamten, der mit der Dienstpistole zielt, die Waffe ganz
+  nah und die Fahrgäste am Bahnsteig (`-- --bild=/pfad/szene`, dazu `--stunde=22`, `--nur=beamter,bahnsteig`).
+- **Töne messen:** `python3 godot/tools/audit_audio.py` misst jede WAV-Datei (Spitze, Mittel, Knackgefahr, Naht bei Schleifen). Anhören
+  geht nur im Spiel: Esc › Klangprobe (`docs/klangprobe.md`).
 - **Licht:** Die flach geschatteten Shader (`flat`, `paint`, `shopfront`, `hand`) richten die Normale am Blickvektor aus. Vorher
   zeigte sie unter Vulkan von der Kamera weg, Sonne und Lampen kamen auf diesen Flächen nicht an.
 

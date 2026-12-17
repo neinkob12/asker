@@ -199,7 +199,11 @@ def alert():
     seq = []
     for f in (640, 860, 640, 860):
         seq.append(soft_tone(f, 0.17))
-    return normalize(lp(np.concatenate(seq), 2600, order=2), -9.0)
+    x = lp(np.concatenate(seq), 2600, order=2)
+    # Die letzten 12 ms bis auf null ausblenden: Der Ton hörte sonst mitten in der Schwingung auf (Knacken am Ende).
+    n = int(0.012 * SR)
+    x[-n:] *= np.linspace(1.0, 0.0, n)
+    return normalize(x, -9.0)
 
 
 def click():

@@ -17,6 +17,7 @@ const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie 
 const GETUP_BLEND_IN := 0.3
 const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
+const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
 const ANIM_WALK_SPEED := 0.85
 const ANIM_JOG_SPEED := 5.0
@@ -1661,6 +1662,11 @@ func build_gun() -> void:
 	gun_prop.name = "Pistole"
 	gun_prop.bone_name = "DEF-hand.R"
 	skeleton.add_child(gun_prop)
+	# Etwas größer als echt (wie die Pistole in der Hand des Spielers): Aus ein paar Metern war sie zwischen den Händen kaum zu sehen.
+	var holder := Node3D.new()
+	holder.name = "Halter"
+	holder.scale = Vector3.ONE * GUN_PROP_SCALE
+	gun_prop.add_child(holder)
 	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
 	var slide_mat := StandardMaterial3D.new()
 	slide_mat.albedo_color = Color(0.1, 0.105, 0.12)
@@ -1692,7 +1698,7 @@ func build_gun() -> void:
 		mi.material_override = part[2]
 		mi.position = part[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gun_prop.add_child(mi)
+		holder.add_child(mi)
 	gun_flash = Node3D.new()
 	gun_flash.position = Vector3(0, 0.22, 0.03)
 	var fm := MeshInstance3D.new()
@@ -1715,7 +1721,7 @@ func build_gun() -> void:
 	li.shadow_enabled = false
 	gun_flash.add_child(li)
 	gun_flash.visible = false
-	gun_prop.add_child(gun_flash)
+	holder.add_child(gun_flash)
 	gun_prop.visible = false
 
 
