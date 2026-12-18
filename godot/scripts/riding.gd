@@ -319,7 +319,10 @@ func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 ## Ein Fahrzeug hat den Spieler auf dem Rad getroffen (Auftrag 55, vom Verkehr gerufen): Er fliegt vom Rad, das Rad rutscht in
 ## Stoßrichtung weiter und bleibt liegen, der Spieler braucht einen Moment zum Aufstehen. `vel`: Tempo des Fahrzeugs (m/s).
 func throw_rider(vel: Vector3, _damage := 0.0) -> void:
-	if mounted == null or not RidersBalance.PLAYER_THROWN_ON:
+	if mounted == null or not RidersBalance.ENABLED or not RidersBalance.PLAYER_THROWN_ON:
+		return
+	# Ohne das System `riders` (Schalter `--systems=`, `riders=0`) bleibt der Verkehr, wie er war: kein Abwurf
+	if not is_inside_tree() or get_tree().get_first_node_in_group("riders_handler") == null:
 		return
 	var dir := Vector3(vel.x, 0.0, vel.z)
 	if dir.length() < RidersBalance.THROWN_MIN_SPEED:

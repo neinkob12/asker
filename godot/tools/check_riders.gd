@@ -40,7 +40,14 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,crime,riders,cheats", "nocustomers": "1", "nopatrol": "1", "hour": "8.5"}
+	var sys_list := "traffic,crime,riders,cheats"
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--only="):
+			only = String(a).substr(7)
+		if String(a).begins_with("--systems="):
+			sys_list = String(a).substr(10)
+	main.args = {"systems": sys_list, "nocustomers": "1", "nopatrol": "1", "hour": "8.5"}
 	root.add_child(main)
 	var n = 0
 	while not main.game_ready and n < 900:
@@ -49,6 +56,11 @@ func _initialize() -> void:
 	ok(main.game_ready, "Spiel ist bereit")
 	tr = main.systems.get("traffic")
 	rs = main.systems.get("riders")
+	if only == "lonely":
+		# Mit fehlenden Systemen (`--systems=riders`, `--systems=traffic`, `--systems=none` ...): nichts bricht
+		await _check_lonely()
+		_finish()
+		return
 	ok(tr != null and tr.enabled, "Verkehr läuft")
 	ok(rs != null and rs.enabled, "System riders ist geladen")
 	ok(rs != null and rs.is_in_group("riders_handler"), "Gruppe riders_handler")
@@ -56,10 +68,6 @@ func _initialize() -> void:
 		_finish()
 		return
 	await frames(60)
-	var only := ""
-	for a in OS.get_cmdline_user_args():
-		if String(a).begins_with("--only="):
-			only = String(a).substr(7)
 	if only == "physics":
 		await _check_physics()
 		_finish()
@@ -78,7 +86,9 @@ func _initialize() -> void:
 	await _check_physics()
 	await _check_cheats()
 	await _check_switches()
+	await _check_edges()
 	await _check_hygiene()
+	await _check_new_game()
 	_finish()
 
 
@@ -460,6 +470,16 @@ func _check_contact_path() -> void:
 	await frames(3)
 
 
+## Misst Höhe, Tempo und Weg der Räder im Fall (jedes Bild).
+func _sample(records: Array, bikes: Array) -> void:
+	for j in bikes.size():
+		var b = bikes[j]
+		if is_instance_valid(b) and not b.is_settled:
+			records[j]["max_y"] = maxf(records[j]["max_y"], b.global_position.y)
+			records[j]["max_v"] = maxf(records[j]["max_v"], b.linear_velocity.length())
+			records[j]["slid"] = maxf(records[j]["slid"], b.global_position.distance_to(records[j]["start"]))
+
+
 ## Zehn Abwürfe mit verschiedenem Tempo: jedes Rad bleibt liegen, fliegt nicht davon, liegt auf der Seite.
 func _check_physics() -> void:
 	print("Physik der Räder")
@@ -467,7 +487,10 @@ func _check_physics() -> void:
 	var bikes: Array = []
 	for k in 10:
 		if k == 5:
-			await frames(240)          # zweite Welle: die ersten Räder liegen schon (die Obergrenze für Räder im Fall gilt)
+			# zweite Welle: die ersten Räder liegen schon (die Obergrenze für Räder im Fall gilt); bis dahin wird mitgemessen
+			for i in 240:
+				await physics_frame
+				_sample(records, bikes)
 		var kind = "bike" if k % 2 == 0 else "scooter"
 		var body = spawn(kind, false)
 		if body == null:
@@ -489,12 +512,7 @@ func _check_physics() -> void:
 		bikes.append(bike)
 	for i in 600:
 		await physics_frame
-		for j in bikes.size():
-			var b = bikes[j]
-			if is_instance_valid(b) and not b.is_settled:
-				records[j]["max_y"] = maxf(records[j]["max_y"], b.global_position.y)
-				records[j]["max_v"] = maxf(records[j]["max_v"], b.linear_velocity.length())
-				records[j]["slid"] = maxf(records[j]["slid"], b.global_position.distance_to(records[j]["start"]))
+		_sample(records, bikes)
 		var all_done = true
 		for r in records:
 			if r["age"] < 0.0:
@@ -598,6 +616,184 @@ func _check_switches() -> void:
 	rs.enabled = true
 	ok(rs.hint_for(body, main.player) != "", "System an: der Hinweis ist wieder da")
 	await frames(10)
+
+
+## Randfälle: doppelter Abwurf, Treffer mitten im Abwurf, Spieler weit weg, Neues Spiel, Spielstand, Abwurf des Spielers ohne System.
+func _check_edges() -> void:
+	print("Randfälle")
+	var pl = main.player
+	# 1. Dasselbe Rad zweimal: der zweite Aufruf tut nichts, der leere Körper nimmt nichts mehr an
+	var b1 = spawn("bike")
+	await frames(2)
+	ok(b1 != null, "Radfahrer für den Doppelabwurf")
+	if b1 != null:
+		var r1: Dictionary = rs.knock_off(b1, {"cause": "test"})
+		ok(bool(r1["ok"]), "erster Abwurf gelingt")
+		var n_bikes = get_nodes_in_group("fallen_bikes").size()
+		var n_riders: int = rs.riders.size()
+		var r2: Dictionary = rs.knock_off(b1, {"cause": "test"})
+		ok(not bool(r2["ok"]), "zweiter Abwurf desselben Körpers tut nichts")
+		ok(get_nodes_in_group("fallen_bikes").size() == n_bikes and rs.riders.size() == n_riders, "kein zweites Rad, kein zweiter Fahrer")
+		ok(not b1.has_rider() and b1.interact_hint(pl) == "", "der leere Körper bietet nichts an")
+		b1.take_punch(Vector3(0, 0.2, -1), 20.0, pl.global_position)
+		ok(b1.take_shot(Vector3(0, 0, -1), 50.0, pl.global_position, b1.global_position + Vector3(0, 1.4, 0), {}).is_empty(), "der leere Körper nimmt keinen Schuss an")
+		ok(rs.riders.size() == n_riders, "Schlag und Schuss auf den leeren Körper ändern nichts")
+	ok(not bool(rs.knock_off(null, {})["ok"]), "knock_off(null) tut nichts")
+	rs.punch_rider(null, Vector3.FORWARD, 10.0, Vector3.ZERO)
+	ok(rs.shoot_rider(null, Vector3.FORWARD, 10.0, Vector3.ZERO, Vector3.ZERO).is_empty(), "shoot_rider(null) tut nichts")
+	await frames(30)
+	# 2. Ein zweiter Treffer gleich nach dem Abwurf (in den zwei Bildern vor der Ragdoll): kein Doppelstart, kein Fehler
+	var b2 = spawn("scooter", false)
+	await frames(2)
+	if b2 != null:
+		var r: Dictionary = rs.knock_off(b2, {"cause": "test", "impulse": Vector3(2, 0, 0)})
+		var ped = r["ped"]
+		ped.take_hit(Vector3(1, 0.2, 0), 80.0, pl.global_position)
+		await frames(10)
+		ok(is_instance_valid(ped), "Fahrer lebt als Knoten nach dem Doppeltreffer")
+		await frames(200)
+		var st: int = ped.state if is_instance_valid(ped) else -1
+		ok(st == PedC.State.KO or st == PedC.State.DEAD or st == PedC.State.GETUP or st == PedC.State.RAGDOLL or st == -1 or ped.health > 0.0,
+				"Fahrer nach dem Doppeltreffer in gültigem Zustand (%d)" % st)
+	else:
+		ok(false, "Roller-Fahrer für den Doppeltreffer")
+	# 3. Spieler weit weg: Fahrer und Räder werden aufgeräumt, nichts hängt
+	for k in 3:
+		var bx = spawn("bike" if k % 2 == 0 else "scooter", false)
+		await frames(2)
+		if bx != null:
+			rs.knock_off(bx, {"cause": "test", "impulse": Vector3(3, 0, 1)})
+	await frames(40)
+	var home: Vector3 = pl.global_position
+	var away := Vector3(130.0 if home.x < 0.0 else -130.0, 0.0, 0.0)
+	pl.global_position = home + away
+	pl.velocity = Vector3.ZERO
+	await frames(60 * 14)
+	ok(rs.riders.is_empty(), "weit weg: keine Fahrer mehr in der Liste (%d)" % rs.riders.size())
+	ok(rs.landed.is_empty() and rs.bikes.is_empty(), "weit weg: keine liegenden Räder in den Listen (%d, %d)" % [rs.landed.size(), rs.bikes.size()])
+	var left = 0
+	for n in get_nodes_in_group("fallen_bikes"):
+		if not (n as Node).is_queued_for_deletion():
+			left += 1
+	ok(left == 0, "weit weg: keine Starrkörper-Räder mehr in der Welt (%d)" % left)
+	pl.global_position = home
+	pl.velocity = Vector3.ZERO
+	await frames(5)
+	# 4. Spielstand: Zähler hin und zurück (auch als JSON), kaputte Daten stören nicht
+	rs.stats["pulled"] = 7
+	rs.stats["killed"] = 3
+	var saved: Dictionary = rs._save_section()
+	var back = JSON.parse_string(JSON.stringify(saved))
+	rs._reset_section()
+	ok(int(rs.stats["pulled"]) == 0, "Abschnitt zurückgesetzt")
+	rs._load_section(back)
+	ok(int(rs.stats["pulled"]) == 7 and int(rs.stats["killed"]) == 3, "Zähler kommen aus dem Spielstand zurück")
+	rs._load_section({})
+	ok(int(rs.stats["pulled"]) == 7, "leerer Abschnitt ändert nichts")
+	rs._load_section({"pulled": "kaputt", "killed": 2.0})
+	ok(int(rs.stats["pulled"]) == 0 and int(rs.stats["killed"]) == 2, "Text und Kommazahl im Spielstand werden zu Ganzzahlen")
+	# 6. Ohne das System bleibt der Abwurf des Spielers aus (keine Änderung am alten Verkehr)
+	var riding = main.riding
+	var w = null
+	for cand in riding.wheelers:
+		if is_instance_valid(cand) and cand.fallen == 0.0:
+			w = cand
+			break
+	if w != null:
+		pl.global_position = w.global_position + Vector3(0.9, 0.05, 0.2)
+		await frames(2)
+		riding.mount(w)
+		rs.remove_from_group("riders_handler")
+		riding.throw_rider(Vector3(8, 0, 0), 20.0)
+		ok(riding.mounted == w, "ohne Gruppe riders_handler wirft der Verkehr den Spieler nicht ab")
+		rs.add_to_group("riders_handler")
+		riding.throw_rider(Vector3(8, 0, 0), 20.0)
+		ok(riding.mounted == null, "mit dem System wirft er ihn ab")
+		await frames(200)
+	else:
+		ok(false, "ein Rad für die Abwurfprobe ohne System")
+
+
+## Neues Spiel (F9) mitten im Abwurf: Zähler weg, nichts bricht, später wird aufgeräumt. Läuft nach der Sauberkeitsprobe (die Zähler braucht).
+func _check_new_game() -> void:
+	print("Neues Spiel")
+	var pl = main.player
+	var b3 = spawn("bike", false)
+	await frames(2)
+	if b3 != null:
+		rs.knock_off(b3, {"cause": "test", "impulse": Vector3(2, 0, 0)})
+	await frames(5)
+	ev.clear_history()
+	main.get_node("/root/GameState").new_game()
+	await frames(5)
+	ok(int(rs.stats["bikes_down"]) == 0, "Neues Spiel: Zähler auf null")
+	await frames(60 * 12)
+	ok(is_instance_valid(pl) and rs.is_inside_tree(), "Neues Spiel: Spieler und System leben")
+
+
+## Mit fehlenden Systemen (`-- --systems=riders|traffic|none|traffic,riders ...` mit `--only=lonely`): nichts bricht, der Verkehr bleibt wie er war.
+func _check_lonely() -> void:
+	print("Einsam: Systeme traffic=%s riders=%s" % [str(tr != null), str(rs != null)])
+	await frames(90)
+	var pl = main.player
+	ok(pl != null, "Spieler da")
+	ev.clear_history()
+	# Ereignisse, die andere Systeme senden, dürfen nichts brechen
+	ev.send("rider_rammed", {})
+	ev.send("rider_rammed", {"body": null, "velocity": Vector3.ZERO})
+	var items: Array = []
+	ev.send("cheats_collect", {"add": func(_g: String, _l: String, _f: Callable) -> void: items.append(_l), "place": func(_l: String, _t: Node) -> void: items.append(_l)})
+	if rs != null and rs.enabled:
+		ok(items.size() >= 3, "Testmenü-Einträge kommen auch ohne Verkehr (%d)" % items.size())
+		ok(rs.spawn_rider("bike", pl.global_position + Vector3(0, 0, -8)) == null or tr != null, "ohne Verkehr gibt spawn_rider nichts zurück")
+		ok(rs.nearest_rider(pl.global_position) == null or tr != null, "ohne Verkehr gibt es keinen nächsten Fahrer")
+		ok(rs.hint_for(null, pl) == "", "hint_for(null) ist leer")
+		ok(not bool(rs.knock_off(null, {})["ok"]), "knock_off(null) tut nichts")
+		var msg: String = rs._cheat_spawn("bike")
+		ok(msg != "", "Knopf Radfahrer erzeugen antwortet auch ohne Verkehr: '%s'" % msg)
+	else:
+		ok(items.is_empty(), "ohne riders keine Einträge im Testmenü")
+	if tr != null and tr.enabled:
+		var body = null
+		for n in get_nodes_in_group("traffic_vehicles"):
+			if n.has_method("has_rider") and n.has_rider():
+				body = n
+				break
+		ok(body != null, "ein Zweirad mit Fahrer im Verkehr")
+		if body != null:
+			face(body)
+			await frames(3)
+			var h: String = body.interact_hint(pl)
+			if rs != null and rs.enabled:
+				ok(h == "E  Runterziehen", "mit riders: Hinweis '%s'" % h)
+				var res: Dictionary = rs.pull_rider(body, pl)
+				ok(bool(res.get("ok", false)), "mit riders: Ziehen gelingt auch ohne crime und cheats")
+			else:
+				ok(h == "", "ohne riders: kein Hinweis")
+				body.interact(pl)
+				body.take_punch(Vector3(0, 0.2, -1), 20.0, pl.global_position)
+				ok(body.take_shot(Vector3(0, 0, -1), 50.0, pl.global_position, body.global_position + Vector3(0, 1.4, 0), {}).is_empty(), "ohne riders: Schuss wird nicht übernommen")
+				ok(tr.sim.vehicles.has(body.veh), "ohne riders: der Fahrer bleibt im Verkehr")
+		# Verkehr trifft den Spieler auf dem Rad
+		var riding = main.riding
+		var w = null
+		for cand in riding.wheelers:
+			if is_instance_valid(cand) and cand.fallen == 0.0:
+				w = cand
+				break
+		if w != null:
+			pl.global_position = w.global_position + Vector3(0.9, 0.05, 0.2)
+			await frames(2)
+			riding.mount(w)
+			await frames(2)
+			riding.throw_rider(Vector3(8, 0, 0), 20.0)
+			if rs != null and rs.enabled:
+				ok(riding.mounted == null, "mit riders: Spieler wird abgeworfen")
+			else:
+				ok(riding.mounted == w, "ohne riders: kein Abwurf des Spielers")
+				riding.dismount()
+			await frames(30)
+	await frames(120)
 
 
 ## Dauerprobe (nur mit `--only=soak`): zwei Minuten lang jede Sekunde ein Fahrer im Verkehr, der gleich abgeworfen wird; zählt

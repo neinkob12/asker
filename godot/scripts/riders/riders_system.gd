@@ -262,7 +262,9 @@ func _tick_riders(delta: float) -> void:
 			"delay":
 				e["delay"] = int(e["delay"]) - 1
 				if int(e["delay"]) <= 0:
-					ped.start_ragdoll(e["launch"])
+					# Hat ihn ein zweiter Treffer in den zwei Bildern schon zu Boden gebracht, fällt er nicht noch einmal an
+					if not ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.DEAD, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP]:
+						ped.start_ragdoll(e["launch"])
 					e["phase"] = "down"
 					e["t"] = 0.0
 			"down":
