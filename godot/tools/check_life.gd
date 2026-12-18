@@ -596,10 +596,12 @@ func part_radio() -> void:
 	radio._process(0.1)
 	ok(not radio.in_car and not radio.playing, "ausgestiegen: Radio aus")
 	fake.queue_free()
+	ok(AudioServer.get_bus_index("Radio") != -1, "Bus „Radio“ ist angelegt")
 	main.remove_child(sys)
 	sys.free()
 	main.systems.erase("life")
 	await frames(2)
+	ok(AudioServer.get_bus_index("Radio") == -1, "nach dem Abschalten ist der Bus „Radio“ weg")
 	await free_main()
 
 

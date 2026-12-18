@@ -18,6 +18,7 @@ var in_car := false
 var broken := false
 var stats := {"switches": 0, "starts": 0}
 var _streams: Array = []
+var _made_bus := false
 
 
 func setup(sys: Node) -> void:
@@ -37,9 +38,19 @@ func setup(sys: Node) -> void:
 		station = B.RADIO_START_STATION
 
 
+func _exit_tree() -> void:
+	if player != null and player.playing:
+		player.stop()
+	# der Bus „Radio“ gehört diesem Teil: ohne das System ist er weg (der Spielstand der Busse bleibt wie vorher)
+	var idx := AudioServer.get_bus_index(BUS)
+	if idx != -1 and _made_bus:
+		AudioServer.remove_bus(idx)
+
+
 func _make_bus() -> void:
 	var idx := AudioServer.get_bus_index(BUS)
 	if idx == -1:
+		_made_bus = true
 		AudioServer.add_bus()
 		idx = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, BUS)

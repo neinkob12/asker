@@ -202,7 +202,7 @@ func _process(delta: float) -> void:
 		if rain_fx != null:
 			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor)
 		if sound != null:
-			var muffle := -9.0 if indoor else (-5.0 if game.call("player_mode") == "car" else 0.0)
+			var muffle := B.MUFFLE_INDOOR_DB if indoor else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)
 			sound.set_rain(rain, muffle)
 			sound.set_wind(model.wind_gust if B.WIND_ENABLED else 0.0, muffle)
 		if umbrellas != null:

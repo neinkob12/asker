@@ -47,7 +47,7 @@ Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missione
 
 ## Systeme (Auftrag 54)
 
-Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und sieben Systemen, die sich andocken. Jedes liegt in
+Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und acht Systemen, die sich andocken. Jedes liegt in
 einem eigenen Ordner, hat eine Beschreibung und eine eigene Prüfung. `main.gd` lädt sie aus der Liste `SYSTEMS`; fehlt eines,
 läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielstand, Tasten, Anzeige), steht in
 `docs/auftraege/54-godot-leben-und-spiel.md`.
@@ -61,6 +61,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `crime` | `scripts/crime/`, `scripts/weapons/` | Pistole, Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md` | `check_crime` |
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
+| `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten

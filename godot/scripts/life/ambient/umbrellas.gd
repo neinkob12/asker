@@ -176,7 +176,7 @@ func _calm(ped: Node) -> void:
 func _shelter_pass(origin: Vector3, rain: float) -> void:
 	# Wer sich untergestellt hat, aber wieder geht oder abgelenkt wurde, zählt nicht mehr mit
 	for ped in sheltering.keys():
-		if not is_instance_valid(ped) or not _fit(ped) or float(sheltering[ped]) > 90.0:
+		if not is_instance_valid(ped) or not _fit(ped) or float(sheltering[ped]) > B.SHELTER_TRACK_SECONDS:
 			sheltering.erase(ped)
 		else:
 			sheltering[ped] = float(sheltering[ped]) + B.WEATHER_CHECK_EVERY

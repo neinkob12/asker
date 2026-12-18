@@ -79,10 +79,9 @@ const RAIN_HEIGHT := 11.0                # so hoch über der Kamera fallen die T
 const RAIN_SPEED := 17.0                 # Fallgeschwindigkeit (m/s)
 const RAIN_LIFETIME := 0.95              # Lebensdauer; RAIN_SPEED × LIFETIME muss die Höhe über Kamera + Augenhöhe schaffen
 const RAIN_DROP_LENGTH := 0.55           # Länge eines Tropfens (Strich, m)
-const RAIN_DROP_WIDTH := 0.012
-const RAIN_ALPHA := 0.32
+const RAIN_DROP_WIDTH := 0.014
+const RAIN_ALPHA := 0.38
 const RAIN_MIN_SHOWN := 0.06             # unter dieser Stärke gibt es noch keinen sichtbaren Regen
-const RAIN_SPLASH_MAX := 120             # Spritzer am Boden (kleine Teilchen); 0 = aus
 
 # --- Wetter: Gewitter ---
 const LIGHTNING_MIN_GAP := 7.0           # Sekunden zwischen zwei Blitzen
@@ -96,8 +95,8 @@ const DOUBLE_FLASH_CHANCE := 0.4         # so oft flackert ein Blitz ein zweites
 # --- Wetter: Töne ---
 const RAIN_LIGHT_DB := -17.0             # Lautstärke bei voller Stärke der jeweiligen Schleife
 const RAIN_HEAVY_DB := -11.0
-const RAIN_INDOOR_DB := -20.0            # im Laden ist der Regen dumpf und leiser
-const RAIN_CAR_DB := -6.0                # im Auto etwas gedämpft
+const MUFFLE_INDOOR_DB := -9.0           # im Laden sind Regen und Wind dumpf und leiser (dB, abgezogen)
+const MUFFLE_CAR_DB := -5.0              # im Auto etwas gedämpft (dB, abgezogen)
 const WIND_SOUND_DB := -14.0             # Windschleife bei voller Stärke (Gewitter)
 const WIND_SOUND_MIN := 0.12             # darunter ist es still
 
@@ -115,7 +114,7 @@ const SHELTER_MAX := 6                   # so viele Passanten gleichzeitig unter
 const SHELTER_SHARE := 0.35              # Anteil der Passanten in Reichweite, die sich unterstellen
 const SHELTER_RANGE := 60.0              # Passanten, die weiter weg sind, bleiben im Regen
 const SHELTER_SPOT_RANGE := 45.0         # Unterstellplätze nur bis hierher vom Spieler
-const SHELTER_STAY := [25.0, 70.0]       # so lange bleibt jemand stehen (echte Sekunden), wenn es weiterregnet
+const SHELTER_TRACK_SECONDS := 90.0     # so lange zählt jemand als „untergestellt“ (danach geht er wieder seiner Wege)
 const WEATHER_CHECK_EVERY := 1.5         # Sekunden zwischen zwei Durchgängen über die Passanten
 
 # --- Verkehr bei Regen ---
@@ -151,7 +150,6 @@ const DRUNK_MAX := 2
 const DRUNK_SPEED := 0.85                # m/s (langsam, schwankend)
 const DRUNK_SWAY := 0.55                 # seitliches Torkeln (m), Periode DRUNK_SWAY_PERIOD
 const DRUNK_SWAY_PERIOD := 2.4
-const DRUNK_SHOUT_EVERY := [10.0, 30.0]  # Sekunden, dann ruft er etwas (Ton: Murmeln, ohne Text)
 const DELIVERY_MAX := 2
 const DELIVERY_HOURS := [6.0, 11.0]      # Lieferanten morgens
 const DELIVERY_STAY := [20.0, 45.0]      # so lange sind sie mit Kisten beschäftigt
@@ -175,7 +173,6 @@ const PIGEON_NIGHT := [22.0, 5.0]        # nachts schlafen Tauben (keine am Bode
 const PIGEON_COO_EVERY := [6.0, 20.0]
 const CROW_COUNT := 2
 const CROW_HOURS := [21.0, 28.0]
-const CROW_CAW_EVERY := [18.0, 55.0]
 
 # --- Fenster, Wind, Papier ---
 const WINDOW_LIT_BY_HOUR := [            # (Stunde, Anteil beleuchteter Fenster); dazwischen verbunden, 24 = 0
@@ -205,6 +202,5 @@ const RADIO_STATIONS := [
 const RADIO_VOLUME_DB := -13.0
 const RADIO_DAMAGE_OFF := 70.0           # ab diesem Gesamtschaden am Auto fällt das Radio aus
 const RADIO_DAMAGE_MUFFLED := 35.0       # ab hier knistert und dumpft es
-const RADIO_TOAST_SECONDS := 3.0
 const RADIO_KEY := KEY_Y                 # Sender wechseln (R ist Nachladen)
 const RADIO_START_STATION := -1          # −1 = zuletzt gehörter Sender, sonst Nummer; der erste Einstieg beginnt mit Sender 0
