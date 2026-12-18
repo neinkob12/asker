@@ -825,6 +825,7 @@ func _edge_cases(world: Node3D) -> void:
 	ok(n_b == n_a, "20 Aussehenswechsel mit Waffe in der Hand: Knotenzahl bleibt gleich (%d → %d)" % [n_a, n_b])
 	ok(o_b <= o_a + 8, "20 Aussehenswechsel: keine Objekt-Lecks (%d → %d)" % [o_a, o_b])
 	ok(hands.weapon_id == "revolver" and hands.weapon_node != null and _hand_state_ok(), "Waffe nach den Wechseln noch in der Hand")
+	ok(hands._draw_cur > 0.99, "Aussehenswechsel zieht die Waffe nicht noch einmal (gezogen %.2f)" % hands._draw_cur)
 	hands.start_joint(2.0)
 	hands.set_look({"sleeve_kind": "jacket"})
 	_step(3)

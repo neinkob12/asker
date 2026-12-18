@@ -13,7 +13,7 @@ geladen). Kein Blut an den Händen (Blut kommt nur über `Gore.blood_on`), keine
 | Baukasten | `scripts/weapons/model_kit.gd` (`ModelKit`) | Quader mit Fase, Zylinder, Drehkörper, Rohr mit Querschnitten, Klinge; ein `ArrayMesh` je Teil |
 | Waffenmodelle | `scripts/weapons/weapon_models.gd` (`WeaponModels`) | `build(id)` für `pistol`, `revolver`, `shotgun`, `smg`, `bat`, `knife` |
 | Shader | `shaders/hand_skin.gdshader`, `hand.gdshader`, `hand_gun.gdshader` | Haut (weiches Licht, warmer Rand, Nägel), Stoff, Waffe (Material je Scheitelfarbe) |
-| Prüfung | `tools/check_hands.gd` | 154 Prüfungen ohne Bild |
+| Prüfung | `tools/check_hands.gd` | 211 Prüfungen ohne Bild (mit Randfällen und einer Zufallsfolge) |
 | Bilder | `tools/shot_hands.gd` | Haltungen als PNG (Lavapipe, siehe unten) |
 
 Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnittstelle unten auf. `weapon_defs.gd`, `armory.gd` und
@@ -31,13 +31,32 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
 | `swing(kind := "")` | Hieb mit Schläger oder Messer, gibt die Dauer zurück; Signal `swing_hit(kind)` genau einmal mitten im Hieb, `swing_finished(kind)` am Ende |
 | `start_handover(dauer, ware)`, `start_joint(dauer)` | offene Hand mit Ware oder Geld, Joint mit Glut |
 | `start_phone(dauer := 0.0)` / `stop_phone()` | Handy auf der offenen Hand (Bildschirm leuchtet); Dauer 0 = bis `stop_phone`; nur ohne Waffe, Waffe ziehen steckt es weg; gibt `true`, wenn es klappt |
-| `set_look(d)` | Aussehen: Haut, Ärmel (`jacket`, `hoodie`, `tee`), Uhr, Ring, Armband, Tattoo (Daten, Standard `HandsBalance.LOOK`) |
+| `set_look(d)` | Aussehen: Haut, Ärmel (`jacket`, `hoodie`, `tee`), Uhr, Ring, Armband, Tattoo (Daten, Standard `HandsBalance.LOOK`); darf auch vor dem Einhängen kommen, baut die Arme neu und lässt Waffe, Handy, Joint und Ware in der Hand |
 | `set_strain(a)` | Anstrengung oder Angst 0..1 zusätzlich zur Gesundheit (Zittern) |
 | `land_kick(a)` | Landestoß (wird auch von selbst erkannt: Elternkörper `is_on_floor`/`velocity`) |
 | `update_motion(delta, tempo, bob_phase, block)` | wie vorher; Haltung, Mischung, Anwenden auf die Knoten |
 | `visible_cuts(fov, aspect, near)` | Prüfhilfe: offene Armenden im Bild (soll 0 sein) |
 
 `Mode`: `REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE`. `is_busy()` ist wahr bei Übergabe, Joint und Handy.
+
+## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)
+
+* **Requisiten bleiben nie liegen:** Handy, Joint, Ware und Geld wechseln einander ab (`_clear_props`): Joint nehmen legt das Handy
+  weg, Waffe ziehen räumt Joint, Übergabe und Handy ab, ein Schlag steckt das Handy weg. Früher blieb der Joint nach dem Ziehen einer
+  Waffe für immer im Bild.
+* **Ungültige Zahlen heilen:** `set_aim`, `fire_kick`, `set_reload`, `set_strain`, `land_kick` und `update_motion` prüfen ihre Eingaben auf
+  `is_finite`, ein einzelner Schritt ist auf 0,25 s begrenzt, und `_heal` setzt einen vergifteten Zustand (NaN, unendlich) auf die
+  Ruhehaltung zurück. Aus einem NaN rechnet jede Glättung wieder ein NaN, die Hände wären nie zurückgekommen.
+* **Hiebe hängen nie:** Wird die Waffe mitten im Hieb gewechselt, weggesteckt oder durch `set_look` neu gebaut, meldet `swing_finished`
+  das Ende genau einmal (ohne Treffer); `swing(...)` gehört immer zur Waffe in der Hand, das Signal nennt ihre wirkliche Art.
+* **Vor dem Einhängen:** `set_weapon` (etwa beim Laden eines Spielstands) merkt sich die Waffe, `_ready` zieht sie; `set_look` vor dem
+  Einhängen geht nicht verloren; Aufrufe von Joint, Übergabe, Schuss, Hülse und Schritt vor dem Bauen oder nach dem Aushängen sind
+  ohne Fehler. Dieselbe Waffe, die gerade nach unten wandert, wird einfach wieder hochgeholt (nichts wird neu gebaut).
+* **Haltung aus den Daten:** Eine unbekannte `hold` wird durch die Standardhaltung der Waffe ersetzt (`HandsBalance.HOLDS`).
+* **Waffe nie in der Wand:** Der Strahl reicht so weit wie die Waffe (`reach` in `WEAPONS`, Abstand der Spitze von der Kamera in der
+  Hüfthaltung). Näher kommende Wände gelten sofort (`wall_dist`), Weggehen mit Verzögerung (`WALL_OPEN_SPEED`); die Waffe rückt
+  so weit zurück, dass ihre Spitze `WALL_MARGIN` vor der Wand bleibt (`_wall_retreat`). Gemessen: Die Schrotflinte ragte bei
+  0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand.
 
 ## Waffenmodelle (`WeaponModels`)
 
@@ -78,7 +97,7 @@ Alle Waffen zusammen unter 5 000 Dreiecke, je Modell ein Aufruf mit Material `ha
 * Stützhand der Langwaffen: Faustmitte am Marker `Support` (`SUPPORT_RIG`: `rod` Vorderschaft von unten links, `vertical` senkrechter
   Griff, `handle` Schläger), sie folgt der Pumpe und dem Magazin. Pistolen und Revolver nutzen die feste Haltung `SUPPORT_LEGACY`.
 * Kleine Bewegungen: Atmen (`BREATHE_*`), Schwanken beim Gehen (`bob`), Zittern bei niedriger Gesundheit (liest `GameState.health`
-  über `/root/GameState`, fehlt es, ist es 0) oder `set_strain`, Landestoß, Zurückweichen vor Wänden (ein Strahl, `WALL_MASK`),
+  über `/root/GameState`, fehlt es, ist es 0) oder `set_strain`, Landestoß, Zurückweichen vor Wänden (ein Strahl, `WALL_MASK`, Länge nach der Waffe),
   Finger bewegen sich leise von selbst.
 
 ## Schalter und Stellwerte (`hands_balance.gd`)
@@ -101,7 +120,7 @@ zusammen etwa 8 400 Dreiecke und 46 Knoten, die Waffe ein Mesh je Teil. Hülsen 
 
 ```bash
 export XDG_DATA_HOME=/tmp/godot-xdg-hands
-godot --headless --path godot --script tools/check_hands.gd          # 154 Prüfungen, 0 Fehler, ohne Bild
+godot --headless --path godot --script tools/check_hands.gd          # 211 Prüfungen, 0 Fehler, ohne Bild
 godot --headless --path godot --script tools/load_all.gd -d           # keine Warnungen
 # Bilder (Software-Vulkan): eine Haltung oder mehrere mit Komma
 export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json

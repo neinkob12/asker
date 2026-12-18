@@ -161,8 +161,10 @@ func _build_all() -> void:
 		prop_cash.visible = mode == Mode.HANDOVER and not _handover_goods
 	if keep != "":
 		var h := weapon_hold
+		var drawn := _draw_cur
 		weapon_id = ""
-		_install_weapon(keep, h)
+		if _install_weapon(keep, h):
+			_draw_cur = drawn          # die Waffe wird beim Umbau nicht noch einmal gezogen
 
 
 ## Aussehen setzen (alle Schlüssel aus `HandsBalance.LOOK` sind erlaubt, fehlende bleiben); baut die Arme neu.
