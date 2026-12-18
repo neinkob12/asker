@@ -71,9 +71,11 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 				gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
 				gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(rr["damage"]) / 90.0, 0.4))
 				if out["killed"]:
+					var rid := rider.get_instance_id()
 					rider.get_tree().create_timer(1.3).timeout.connect(func() -> void:
-						if is_instance_valid(rider) and gore.is_inside_tree():
-							gore.stain_at(rider.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+						var body := instance_from_id(rid) as Node3D            # über die Kennung: freigegeben = null, kein Fehler
+						if body != null and is_instance_valid(gore) and gore.is_inside_tree():
+							gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
 			return out
 	var w := apply_world(hit, dir, def, gore, scale, true)
 	out["kind"] = w["kind"]
@@ -85,9 +87,10 @@ static func bleed_on_hit(gore: Gore, ped: Pedestrian, pos: Vector3, dir: Vector3
 	gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
 	gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(damage / 90.0, 0.4))
 	if killed:
-		var body := ped
+		var pid := ped.get_instance_id()
 		ped.get_tree().create_timer(1.3).timeout.connect(func() -> void:
-			if is_instance_valid(body) and gore.is_inside_tree():
+			var body := instance_from_id(pid) as Node3D                      # über die Kennung: freigegeben = null, kein Fehler
+			if body != null and is_instance_valid(gore) and gore.is_inside_tree():
 				gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
 
 

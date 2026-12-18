@@ -83,6 +83,8 @@ func in_stock(id: String, day := -1) -> bool:
 # --- Fenster ---
 
 func open_window() -> void:
+	if game.menus.is_open():
+		return                                    # ein Fenster ist schon offen (sonst blieben die neuen Knoten ohne Eltern liegen)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.add_child(Glass.label(CrimeBalance.DEALER_NAME, 28))

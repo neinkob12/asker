@@ -190,6 +190,8 @@ func draw(id := "") -> bool:
 		return true
 	var was_ranged := drawn()
 	_cancel_actions()
+	if WeaponDefs.is_ranged(id) and not ammo.has(id):
+		ammo[id] = {"mag": 0}                     # eine Fernwaffe in der Hand hat immer einen Magazin-Eintrag (nie ein Fehlzugriff)
 	current = id
 	last_used = id
 	cooldown = ArmsBalance.SWITCH_COOLDOWN
@@ -273,10 +275,20 @@ func _show_in_hands(id: String) -> void:
 func _cancel_actions() -> void:
 	reload_left = 0.0
 	bloom = 0.0
+	_abort_charge()
 	_melee_state = ""
-	_charge = 0.0
 	if hands != null:
 		hands.set_reload(-1.0)
+
+
+## Das Ausholen bricht ab (Menü, Blende, Maus nicht erfasst, Waffenwechsel): kein Schlag, die Hand fällt zurück.
+func _abort_charge() -> void:
+	var was := _melee_state == "charge" or _charge > 0.0
+	if _melee_state == "charge":
+		_melee_state = ""
+	_charge = 0.0
+	if was and hands != null and hands.has_method("set_windup"):
+		hands.call("set_windup", 0.0)
 
 
 # --- Schießen ---
@@ -365,9 +377,10 @@ func _merge_hit(out: Dictionary, r: Dictionary, killed_peds: Array) -> void:
 			out["zone"] = r["zone"]
 		if not (out["peds"] as Array).has(r["ped"]):
 			(out["peds"] as Array).append(r["ped"])
-		if bool(r["killed"]) and not killed_peds.has(r["ped"]):
+		if bool(r["killed"]):
 			out["killed"] = true
-			killed_peds.append(r["ped"])
+			if r["ped"] != null and not killed_peds.has(r["ped"]):
+				killed_peds.append(r["ped"])
 
 
 ## Meldungen eines Schusses: Knall (Panik, Hörweite) und Verbrechen (Polizei). Dauerfeuer meldet nur alle `AUTO_EVENT_INTERVAL`
@@ -380,6 +393,8 @@ func _report_shot(def: Dictionary, from: Vector3, dir: Vector3, shooter: Vector3
 		Events.send("weapon_fired", {"pos": from, "dir": dir, "weapon": current, "by": "player", "loudness": loud, "silent": WeaponDefs.is_silent(current)})
 		Events.send("crime", {"kind": String(def.get("crime", "shot")), "pos": shooter, "severity": 40})
 	for ped in killed_peds:
+		if ped == null or not is_instance_valid(ped):
+			continue
 		Events.send("crime", {"kind": "kill", "pos": (ped as Node3D).global_position, "severity": 100})
 
 
@@ -635,9 +650,11 @@ func _scare_witnesses(victim: Pedestrian, from: Vector3, radius: float) -> void:
 		if delay < 0.05:
 			p.panic(from)
 		else:
+			var pid := p.get_instance_id()
 			get_tree().create_timer(delay).timeout.connect(func() -> void:
-				if is_instance_valid(p):
-					p.panic(from))
+				var q := instance_from_id(pid) as Pedestrian         # über die Kennung, ein freigegebener Passant ist dann null
+				if q != null:
+					q.panic(from))
 
 
 # --- Blutung (Messerstich) ---
@@ -656,8 +673,12 @@ func _tick_bleeding(delta: float) -> void:
 	var i := _bleeders.size() - 1
 	while i >= 0:
 		var b: Dictionary = _bleeders[i]
+		if not is_instance_valid(b["ped"]):              # schon freigegeben: nicht einmal casten (sonst Fehler in jedem Bild)
+			_bleeders.remove_at(i)
+			i -= 1
+			continue
 		var ped := b["ped"] as Pedestrian
-		if not is_instance_valid(ped) or ped.dead or float(b["left"]) <= 0.0:
+		if ped == null or ped.dead or not ped.is_inside_tree() or float(b["left"]) <= 0.0:
 			_bleeders.remove_at(i)
 			i -= 1
 			continue
@@ -681,6 +702,13 @@ func bleeding_count() -> int:
 
 
 # --- Takt ---
+
+## Ein Menü hält das Spiel an (der Baum pausiert, `_physics_process` läuft nicht): Wer gerade ausholt, holt danach nicht weiter aus
+## und schlägt auch nicht auf einen Schlag los (die Maustaste wurde im Menü losgelassen).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_abort_charge()
+
 
 func _play_later(seconds: float, key: String, pos: Vector3) -> void:
 	_later.append({"t": _clock + seconds, "key": key, "pos": pos})
@@ -721,9 +749,8 @@ func _physics_process(delta: float) -> void:
 		return
 	# In einer Blende (Ladentür) bleibt die Waffe in der Hand, geschossen wird solange nicht. Festnahme und Aufgeben
 	# stecken sie über das CrimeSystem weg.
-	if game.busy_scene:
-		return
-	if not player.can_act() or game.menus.is_open():
+	if game.busy_scene or not player.can_act() or game.menus.is_open():
+		_abort_charge()
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if game.player_mode() == "" and not hands.is_busy():
@@ -748,6 +775,7 @@ func _physics_process(delta: float) -> void:
 
 func _melee_input(delta: float, captured: bool) -> void:
 	if not captured:
+		_abort_charge()
 		return
 	if _melee_state == "":
 		if Input.is_action_just_pressed("attack"):
@@ -796,25 +824,39 @@ func load_data(d: Dictionary) -> void:
 	owned.clear()
 	ammo.clear()
 	reserves.clear()
-	for id in d.get("owned", []):
-		if WeaponDefs.exists(String(id)):
-			owned[String(id)] = true
-	var a: Dictionary = d.get("ammo", {})
-	for id in a:
-		if not owned.has(String(id)) or not WeaponDefs.is_ranged(String(id)):
-			continue
-		var e: Dictionary = a[id]
-		ammo[String(id)] = {"mag": int(e.get("mag", 0))}
-		if e.has("reserve"):                          # alter Spielstand: Reserve je Waffe
-			var kind := WeaponDefs.ammo_kind_of(String(id))
-			reserves[kind] = maxi(int(reserves.get(kind, 0)), int(e["reserve"]))
-	var r: Dictionary = d.get("reserves", {})
-	for kind in r:
-		if WeaponDefs.AMMO_KINDS.has(String(kind)):
-			reserves[String(kind)] = clampi(int(r[kind]), 0, int(WeaponDefs.kind_info(String(kind)).get("reserve_max", 0)))
+	var ids: Variant = d.get("owned", [])
+	if ids is Array:
+		for id in ids:
+			if WeaponDefs.exists(str(id)):
+				owned[str(id)] = true
+	var a: Variant = d.get("ammo", {})
+	if a is Dictionary:
+		for id in a:
+			if not owned.has(String(id)) or not WeaponDefs.is_ranged(String(id)) or not (a[id] is Dictionary):
+				continue
+			var e: Dictionary = a[id]
+			var mag_size := int(WeaponDefs.get_def(String(id)).get("mag", 0))
+			ammo[String(id)] = {"mag": clampi(int(e.get("mag", 0)), 0, mag_size)}
+			if e.has("reserve"):                          # alter Spielstand: Reserve je Waffe
+				var kind := WeaponDefs.ammo_kind_of(String(id))
+				reserves[kind] = maxi(int(reserves.get(kind, 0)), int(e["reserve"]))
+	var r: Variant = d.get("reserves", {})
+	if r is Dictionary:
+		for kind in r:
+			if WeaponDefs.AMMO_KINDS.has(String(kind)):
+				reserves[String(kind)] = clampi(int(r[kind]), 0, int(WeaponDefs.kind_info(String(kind)).get("reserve_max", 0)))
+	for kind in reserves.keys():                       # alte Reserve je Waffe: auf die Obergrenze der Art kürzen
+		reserves[kind] = clampi(int(reserves[kind]), 0, int(WeaponDefs.kind_info(String(kind)).get("reserve_max", 0)))
 	for id in owned.keys():
 		if WeaponDefs.is_ranged(String(id)) and not ammo.has(id):
 			give(String(id))
-	last_used = String(d.get("last", WeaponDefs.PISTOL))
+	last_used = str(d.get("last", WeaponDefs.PISTOL))
 	if not owned.has(last_used):
 		last_used = _first_owned() if _first_owned() != "" else WeaponDefs.PISTOL
+	# Wer beim Laden eine Waffe in der Hand hat, die der geladene Stand nicht kennt (oder nicht mehr erlaubt), steckt sie weg;
+	# sonst bleibt sie gezogen, aber ohne halbes Nachladen oder Ausholen.
+	if armed():
+		if not has_weapon(current) or not WeaponDefs.allowed(current):
+			holster()
+		else:
+			_cancel_actions()
