@@ -1,0 +1,1053 @@
+extends Node
+## System „Fahndung“ (Auftrag 55, Strang `wanted`): Zeugen, Fahndungsstufen 0 bis 5, Streifenwagen mit Sonderrecht,
+## Straßensperren, Rettungsdienst und Feuerwehr. `main.gd` lädt es über `SYSTEMS` und ruft `setup(game)`. Alles Weitere
+## (Aufbau, Stellwerte, Ereignisse) steht in docs/fahndung.md, alle Zahlen in `wanted_balance.gd`.
+##
+## Hört auf `crime` (Zeugen suchen, Wert steigt), `carjack_police_called`, `vehicle_burning` (Feuerwehr), `cheats_collect`,
+## `shop_entered`/`shop_left` (Verstecken) und die Spielstand-Signale. Kennt andere Systeme nur über `game.systems.get(...)`
+## mit Null-Prüfung (`traffic`) und `has_method`/`call`; die Streife (`game.patrol`) gehört zum Kern.
+## Sendet `wanted_level {level, old}`, `wanted_reported {pos, kind, ped}`, `wanted_description {...}`, `witness_calling`,
+## `emergency_dispatched {kind, pos}`, `emergency_arrived {kind, pos}`, `ped_revived {ped}`.
+
+const B := preload("res://scripts/wanted/wanted_balance.gd")
+const SAVE_ID := "wanted"
+const DOWNED := [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
+
+var game: Node
+var enabled := false
+var hud: WantedHud
+var heat := 0.0                           # Fahndungswert (0 bis HEAT_MAX); die Stufe ergibt sich aus `STAR_AT`
+var level := 0
+var last_known := Vector3.ZERO            # wo der Täter zuletzt gesehen oder gemeldet wurde
+var description := {}                     # Täterbeschreibung: {key, on_foot, model, color_name, text}
+var witnesses: Array = []                 # laufende Anrufe: {ped, kind, pos, left, desc}
+var units: Array = []                     # Einsatzfahrzeuge: {role, veh, state, ...}
+var incidents: Array = []                 # Verletzte und Brände, die auf Hilfe warten
+var recognized := false                   # eine Streife erkennt den Täter gerade
+var seen_override := -1                   # Prüfungen: -1 echt, 0 nie gesehen, 1 immer gesehen
+var stats := {
+	"calls": 0, "calls_aborted": 0, "reports": 0, "cars_sent": 0, "cars_arrived": 0, "blocks": 0, "officers_out": 0,
+	"ems_sent": 0, "revived": 0, "covered": 0, "removed": 0, "fires_out": 0, "level_max": 0, "arrests": 0,
+}
+
+var _rng := RandomNumberGenerator.new()
+var _ems_rng := RandomNumberGenerator.new()
+var _clock := 0.0
+var _cooldown: Dictionary = {}            # Instanz-ID -> Zeit, bis zu der dieser Passant nicht noch einmal anruft
+var _report_times: Array[float] = []
+var _in_shop := false
+var _next_car_at := 0.0
+var _next_block_at := 0.0
+var _resp_t := 0.0
+var _ems_t := 0.0
+var _unknown_seen := 0.0
+var _serial := 0
+var _search_pos_last := Vector3(1.0e6, 0.0, 1.0e6)
+
+
+func setup(g: Node) -> void:
+	game = g
+	if not B.ENABLED:
+		print("Fahndung: aus (WantedBalance.ENABLED)")
+		return
+	_rng.seed = B.WITNESS_SEED
+	_ems_rng.seed = B.EMS_SEED
+	if B.HUD_ENABLED and game.get("player") != null and game.player.get("camera") != null:
+		hud = WantedHud.new()
+		hud.name = "Anzeige"
+		add_child(hud)
+		hud.setup(game.player.camera)
+	if game.get("patrol") != null:
+		game.patrol.keep_fn = func() -> bool: return level > 0
+	Events.on("crime", _on_crime)
+	Events.on("carjack_police_called", _on_carjack_call)
+	Events.on("vehicle_burning", _on_burning)
+	Events.on("cheats_collect", _on_cheats_collect)
+	Events.on("shop_entered", _on_shop_entered)
+	Events.on("shop_left", _on_shop_left)
+	GameState.arrested.connect(_on_arrested)
+	GameState.gave_up.connect(func(_l: float, _h: float) -> void: clear("gave_up"))
+	GameState.register_section(SAVE_ID, _save, _load, _reset)
+	enabled = true
+	print("Fahndung: bereit (Zeugen %s, Wagen %s, Rettung %s, Feuerwehr %s)" % [B.WITNESSES_ENABLED, B.CARS_ENABLED, B.EMS_ENABLED, B.FIRE_ENABLED])
+
+
+func _exit_tree() -> void:
+	Events.off("crime", _on_crime)
+	Events.off("carjack_police_called", _on_carjack_call)
+	Events.off("vehicle_burning", _on_burning)
+	Events.off("cheats_collect", _on_cheats_collect)
+	Events.off("shop_entered", _on_shop_entered)
+	Events.off("shop_left", _on_shop_left)
+
+
+# ====================================================================================================== Hilfen
+
+func _traffic() -> Node:
+	var systems: Dictionary = game.get("systems") if game.get("systems") != null else {}
+	var t: Node = systems.get("traffic")
+	if t == null or not bool(t.get("enabled")):
+		return null
+	return t
+
+
+func _patrol() -> Patrol:
+	return game.get("patrol") as Patrol
+
+
+func _player_pos() -> Vector3:
+	return game.call("player_pos") if game.has_method("player_pos") else Vector3.ZERO
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _nav_point(p: Vector3) -> Vector3:
+	var map := _nav_map()
+	if map == RID():
+		return p
+	return NavigationServer3D.map_get_closest_point(map, p)
+
+
+func _nav_map() -> RID:
+	var peds_mgr: Node = game.get("peds")
+	if peds_mgr != null and peds_mgr.get("region") != null:
+		return (peds_mgr.region as NavigationRegion3D).get_world_3d().navigation_map
+	return RID()
+
+
+func _toast(text: String, kind := "warn") -> void:
+	GameState.toast.emit(text, kind)
+
+
+## Wie sieht der Täter gerade aus? Zu Fuß oder im Fahrzeug (Modell, Farbe). `key` unterscheidet jedes Fahrzeug einzeln.
+func signature() -> Dictionary:
+	var mode: String = game.call("player_mode") if game.has_method("player_mode") else ""
+	if mode == "car":
+		var cv: Node = game.get("current_vehicle")
+		var model := String(cv.get("model_name")) if cv != null and cv.get("model_name") != null else "Auto"
+		var col: Color = cv.get("paint_color") if cv != null and cv.get("paint_color") != null else Color.GRAY
+		var cname := color_name(col)
+		return {"key": "veh:%d" % cv.get_instance_id(), "on_foot": false, "model": model, "color_name": cname, "text": "%s, %s" % [model, cname]}
+	if mode == "bike":
+		var m: Node = game.get("riding").mounted if game.get("riding") != null else null
+		var id := m.get_instance_id() if m != null else 0
+		return {"key": "veh:%d" % id, "on_foot": false, "model": "Rad", "color_name": "", "text": "auf einem Rad"}
+	return {"key": "foot", "on_foot": true, "model": "", "color_name": "", "text": "zu Fuß"}
+
+
+static func color_name(c: Color) -> String:
+	if c.v < 0.22:
+		return "schwarz"
+	if c.s < 0.14:
+		return "weiß" if c.v > 0.82 else ("silbern" if c.v > 0.5 else "grau")
+	var h := c.h * 360.0
+	if h < 18.0 or h >= 335.0:
+		return "rot"
+	if h < 45.0:
+		return "orange" if c.v > 0.5 else "braun"
+	if h < 70.0:
+		return "gelb"
+	if h < 165.0:
+		return "grün"
+	if h < 255.0:
+		return "blau"
+	return "violett"
+
+
+func matches_description() -> bool:
+	return description.is_empty() or String(description["key"]) == String(signature()["key"])
+
+
+## Fahndungsstufe zu einem Wert.
+static func level_for(h: float) -> int:
+	var n := 0
+	for t in B.STAR_AT:
+		if h >= float(t):
+			n += 1
+	return n
+
+
+# ====================================================================================================== Zeugen
+
+## Wer könnte dieses Verbrechen an `pos` sehen? Abstand, Blickrichtung (Kegel), freie Sichtlinie; nächste zuerst.
+func find_witnesses(pos: Vector3) -> Array:
+	var out: Array = []
+	var seen := {}
+	for group in ["pedestrians", "clerks"]:
+		for n in get_tree().get_nodes_in_group(group):
+			var ped := n as Pedestrian
+			if ped == null or seen.has(ped) or not can_witness(ped, pos):
+				continue
+			seen[ped] = true
+			out.append(ped)
+	out.sort_custom(func(a: Pedestrian, b: Pedestrian) -> bool: return _flat(a.global_position, pos) < _flat(b.global_position, pos))
+	return out
+
+
+func can_witness(ped: Pedestrian, pos: Vector3) -> bool:
+	if not is_instance_valid(ped) or not ped.is_inside_tree() or ped.dead or ped.role == "officer" or ped.role == "dealer":
+		return false
+	if ped.has_meta("crew") or ped.state in DOWNED or ped.is_protected():
+		return false
+	var d := _flat(ped.global_position, pos)
+	if d > B.WITNESS_RANGE or absf(ped.global_position.y - pos.y) > 6.0:
+		return false
+	if d > B.WITNESS_NEAR:
+		var face := Vector3(sin(ped.look_yaw), 0.0, cos(ped.look_yaw))
+		var to := Vector3(pos.x - ped.global_position.x, 0.0, pos.z - ped.global_position.z).normalized()
+		if rad_to_deg(acos(clampf(face.dot(to), -1.0, 1.0))) > B.WITNESS_FOV_DEG * 0.5:
+			return false
+	var eye := ped.global_position + Vector3(0.0, B.WITNESS_EYE, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(eye, pos + Vector3(0.0, 1.2, 0.0), 1)
+	return ped.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _is_witness(ped: Pedestrian) -> bool:
+	for w in witnesses:
+		if w["ped"] == ped:
+			return true
+	return false
+
+
+func _on_crime(d: Dictionary) -> void:
+	if not enabled:
+		return
+	var kind := String(d.get("kind", ""))
+	var pos: Vector3 = d.get("pos", Vector3.ZERO)
+	var rule: Dictionary = B.CRIMES.get(kind, {})
+	var points := float(rule.get("points", B.DEFAULT_POINTS))
+	# Sieht eine Streife es selbst, zählt es sofort
+	var patrol := _patrol()
+	if patrol != null and patrol.enabled and patrol.seen_by_any(pos) != null:
+		_note_crime_place(pos)
+		_remember_player()
+		_add_heat(points * B.SEEN_BY_COP_FACTOR)
+	if not B.WITNESSES_ENABLED or rule.is_empty():
+		return
+	var n := 0
+	for ped in find_witnesses(pos):
+		if witnesses.size() >= B.WITNESS_MAX or n >= B.WITNESS_PER_CRIME:
+			break
+		if _is_witness(ped) or _clock < float(_cooldown.get(ped.get_instance_id(), -99.0)):
+			continue
+		_begin_call(ped, kind, pos)
+		n += 1
+
+
+func _begin_call(ped: Pedestrian, kind: String, pos: Vector3) -> void:
+	var total := _rng.randf_range(B.WITNESS_CALL_MIN, B.WITNESS_CALL_MAX)
+	witnesses.append({"ped": ped, "kind": kind, "pos": pos, "left": total, "total": total, "desc": signature()})
+	_cooldown[ped.get_instance_id()] = _clock + B.WITNESS_COOLDOWN + total
+	stats["calls"] += 1
+	if ped.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND]:
+		ped.stand_still(true)             # telefoniert mit dem Handy in der Hand
+	Events.send("witness_calling", {"ped": ped, "kind": kind, "pos": pos, "seconds": total})
+
+
+func _tick_witnesses(delta: float) -> void:
+	for w in witnesses.duplicate():
+		var ped: Pedestrian = w["ped"]
+		var why := ""
+		if not is_instance_valid(ped):
+			why = "gone"
+		elif ped.dead or ped.state in DOWNED:
+			why = "hit"                           # getroffen: kein Anruf
+		elif ped.state == Pedestrian.State.THREAT:
+			why = "threatened"                    # bedroht (Hände hoch): kann nicht telefonieren
+		elif _flat(ped.global_position, w["pos"]) > B.WITNESS_FLEE_ABORT:
+			why = "fled"                          # rennt weit weg: kein Anruf mehr
+		if why != "":
+			witnesses.erase(w)
+			stats["calls_aborted"] += 1
+			Events.send("witness_aborted", {"ped": ped, "why": why})
+			continue
+		w["left"] = float(w["left"]) - delta
+		if float(w["left"]) <= 0.0:
+			witnesses.erase(w)
+			_report(w)
+
+
+## Der Anruf ist durch: Wert und Aufmerksamkeit steigen, die Streife sucht am Ort, die Täterbeschreibung steht.
+func _report(w: Dictionary) -> void:
+	var kind := String(w["kind"])
+	var pos: Vector3 = w["pos"]
+	var rule: Dictionary = B.CRIMES.get(kind, {})
+	_report_times.append(_clock)
+	var recent := 0
+	for t in _report_times:
+		if _clock - t <= 20.0:
+			recent += 1
+	_report_times = _report_times.filter(func(t: float) -> bool: return _clock - t <= 20.0)
+	var points := float(rule.get("points", B.DEFAULT_POINTS)) * (1.0 + B.REPORT_BONUS * float(maxi(recent - 1, 0)))
+	_note_crime_place(pos)
+	_add_heat(points)
+	GameState.set_attention(maxf(GameState.attention, minf(float(rule.get("attention", 30.0)), B.REPORT_ATTENTION_MAX)))
+	_set_description(w["desc"])
+	stats["reports"] += 1
+	_toast("Jemand hat die Polizei gerufen: %s." % String(rule.get("text", "Verbrechen")))
+	Events.send("wanted_reported", {"pos": pos, "kind": kind, "ped": w["ped"]})
+	if level > 0:
+		_search_here()
+
+
+func _on_carjack_call(d: Dictionary) -> void:
+	if not enabled:
+		return
+	_note_crime_place(d.get("pos", _player_pos()))
+	_add_heat(B.CARJACK_CALL_POINTS)
+	_set_description(signature())
+
+
+## Wo der Täter vermutlich ist: war er beim Verbrechen in der Nähe, steht er dort noch, sonst der Tatort.
+func _note_crime_place(pos: Vector3) -> void:
+	var pl := _player_pos()
+	last_known = pl if _flat(pl, pos) < 40.0 else pos
+
+
+func _remember_player() -> void:
+	last_known = _player_pos()
+	if description.is_empty():
+		_set_description(signature())
+
+
+func _set_description(desc: Dictionary) -> void:
+	var changed := description.is_empty() or String(description.get("key", "")) != String(desc.get("key", ""))
+	description = desc.duplicate()
+	if changed:
+		Events.send("wanted_description", {"model": desc.get("model", ""), "color_name": desc.get("color_name", ""),
+				"on_foot": desc.get("on_foot", true), "text": desc.get("text", ""), "pos": last_known})
+
+
+# ====================================================================================================== Stufe
+
+func _add_heat(points: float) -> void:
+	set_heat(heat + points)
+
+
+func set_heat(h: float) -> void:
+	heat = clampf(h, 0.0, B.HEAT_MAX)
+	_update_level()
+
+
+## Setzt die Stufe auf genau `n` (Testmenü, Prüfungen): der Wert liegt knapp über der Schwelle, der Täter steht hier.
+func set_level(n: int) -> void:
+	if n <= 0:
+		clear("set")
+		return
+	last_known = _player_pos()
+	if description.is_empty():
+		_set_description(signature())
+	set_heat(float(B.STAR_AT[clampi(n, 1, 5) - 1]) + 2.0)
+
+
+func _update_level() -> void:
+	var old := level
+	level = level_for(heat)
+	if level == old:
+		return
+	stats["level_max"] = maxi(int(stats["level_max"]), level)
+	Events.send("wanted_level", {"level": level, "old": old})
+	if level > old:
+		_toast("Fahndungsstufe %d" % level)
+		_next_car_at = _clock + B.FIRST_CAR_DELAY
+		if old == 0:
+			_search_here()
+	elif level == 0:
+		_toast("Die Fahndung ist vorbei.", "info")
+		_stand_down()
+
+
+## Alles auf Anfang: Wert 0, Wagen fahren ab, Verstärkung geht (Festnahme, Aufgeben, Spielstart, Testmenü).
+func clear(_why := "") -> void:
+	heat = 0.0
+	description = {}
+	var old := level
+	level = 0
+	witnesses.clear()
+	if old > 0:
+		Events.send("wanted_level", {"level": 0, "old": old})
+	_stand_down()
+
+
+func _stand_down() -> void:
+	var patrol := _patrol()
+	if GameState.attention > 0.0 and heat <= 0.0:
+		GameState.set_attention(0.0)
+	if patrol != null:
+		patrol.search_left = 0.0
+		if patrol.chasing:
+			patrol.end_chase()
+		patrol.dismiss_reinforcements()
+	for u in units.duplicate():
+		if String(u["role"]) in ["patrol", "block"]:
+			_release_unit(u)
+
+
+func _on_arrested(_grams: int, _money: float) -> void:
+	stats["arrests"] += 1
+	var lv := level
+	clear("arrest")
+	if lv > 0:
+		_toast("Festnahme bei Fahndungsstufe %d: Ware und ein Teil des Geldes sind weg." % lv, "loss")
+
+
+func _on_shop_entered(_d: Dictionary) -> void:
+	_in_shop = true
+
+
+func _on_shop_left(_d: Dictionary) -> void:
+	_in_shop = false
+
+
+## Erkennt eine Streife den Täter? Mit passendem Fahrzeug oder zu Fuß sofort; in einem anderen Fahrzeug erst nach
+## `RECOGNIZE_TIME` Sekunden Sicht (dann gilt das neue Bild).
+func _cops_see() -> bool:
+	if seen_override >= 0:
+		return seen_override == 1
+	var patrol := _patrol()
+	return patrol != null and patrol.enabled and patrol.last_seen
+
+
+func _tick_level(delta: float) -> void:
+	var attn_heat := GameState.attention * B.ATTENTION_TO_HEAT
+	if attn_heat > heat:
+		heat = minf(attn_heat, B.HEAT_MAX)
+	var saw := _cops_see()
+	recognized = false
+	if saw:
+		if matches_description() or level == 0:
+			recognized = true
+			_unknown_seen = 0.0
+		else:
+			_unknown_seen += delta
+			if _unknown_seen >= B.RECOGNIZE_TIME:
+				_set_description(signature())
+				_unknown_seen = 0.0
+				recognized = true
+	else:
+		_unknown_seen = maxf(_unknown_seen - delta, 0.0)
+	if recognized and heat > 0.0:
+		if description.is_empty():
+			_set_description(signature())
+		last_known = _player_pos()
+		_last_seen_t = _clock
+		if level >= B.SEEN_RAISE_LEVEL and GameState.attention < B.ATTENTION_ON_SIGHT:
+			GameState.set_attention(B.ATTENTION_ON_SIGHT)
+	elif heat > 0.0 and _clock - _last_seen_t > B.LOST_SIGHT_GRACE:
+		var rate: float = float(B.DECAY[maxi(level, 1)])
+		if _in_shop:
+			rate *= B.SHOP_DECAY
+		if not matches_description():
+			rate *= B.SWAP_DECAY
+		if _flat(_player_pos(), last_known) > B.HIDDEN_DISTANCE:
+			rate *= B.HIDDEN_DECAY
+		heat = maxf(heat - rate * delta, 0.0)
+	_update_level()
+
+
+var _last_seen_t := -99.0
+
+
+# ====================================================================================================== Reaktion der Polizei
+
+func _search_here() -> void:
+	var patrol := _patrol()
+	if patrol == null or not patrol.enabled or level < B.SEARCH_FROM_LEVEL:
+		return
+	_search_pos_last = last_known
+	patrol.begin_search(_nav_point(last_known), B.SEARCH_SECONDS)
+
+
+func _tick_response(delta: float) -> void:
+	_resp_t -= delta
+	if _resp_t > 0.0:
+		return
+	_resp_t = 0.5
+	var patrol := _patrol()
+	if level <= 0:
+		return
+	if patrol != null and patrol.enabled:
+		if not patrol.chasing and (patrol.search_left < 6.0 or _flat(_search_pos_last, last_known) > 8.0):
+			_search_here()
+		if level >= B.HOSTILE_AT_LEVEL and (patrol.chasing or patrol.search_left > 0.0):
+			patrol.hostile_left = maxf(patrol.hostile_left, B.HOSTILE_REFRESH)
+	if not B.CARS_ENABLED or _traffic() == null:
+		return
+	var want_cars := int(B.CARS_BY_LEVEL[clampi(level, 0, 5)])
+	if _count_units("patrol") < mini(want_cars, B.CARS_MAX) and _clock >= _next_car_at:
+		_next_car_at = _clock + B.CAR_INTERVAL
+		if dispatch_patrol_car(last_known).is_empty():
+			_next_car_at = _clock + 1.5     # Einfahrt gerade zugestellt: bald noch einmal versuchen
+	var want_blocks := int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)])
+	if _count_units("block") < want_blocks and _clock >= _next_block_at:
+		_next_block_at = _clock + B.CAR_INTERVAL
+		if dispatch_block().is_empty():
+			_next_block_at = _clock + 1.5
+	# Sinkt die Stufe, fahren Wagen und Sperren nach einer Weile ab
+	for u in units:
+		var role := String(u["role"])
+		if (role == "patrol" and level < 3) or (role == "block" and level < 4):
+			if float(u.get("low_since", -1.0)) < 0.0:
+				u["low_since"] = _clock
+			elif _clock - float(u["low_since"]) > B.CAR_LEAVE_AFTER and String(u["state"]) != "leaving":
+				_release_unit(u)
+		else:
+			u["low_since"] = -1.0
+
+
+func _count_units(role: String) -> int:
+	var n := 0
+	for u in units:
+		if String(u["role"]) == role and String(u["state"]) != "leaving":
+			n += 1
+	return n
+
+
+## Ein Streifenwagen fährt von einer Einfahrt am Rand zu `target`. Gibt die Einheit zurück oder null.
+func dispatch_patrol_car(target: Vector3) -> Dictionary:
+	var traffic := _traffic()
+	if traffic == null or not B.CARS_ENABLED:
+		return {}
+	_serial += 1
+	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial})
+	if v == null:
+		return {}
+	var u := {"role": "patrol", "veh": v, "state": "going", "t0": _clock, "target": target, "officers": [], "low_since": -1.0}
+	units.append(u)
+	stats["cars_sent"] += 1
+	Events.send("emergency_dispatched", {"kind": "police", "pos": target})
+	if v.node != null:
+		Events.send("marker_add", {"id": "wanted:car:%d" % _serial, "node": v.node, "label": "Streife", "kind": "police"})
+		u["marker"] = "wanted:car:%d" % _serial
+	return u
+
+
+## Eine Straßensperre: ein Streifenwagen fährt zu einer Ausfahrt am Kartenrand, bleibt quer stehen, Beamte bleiben dabei.
+func dispatch_block() -> Dictionary:
+	var traffic := _traffic()
+	if traffic == null or not B.CARS_ENABLED:
+		return {}
+	var net: TrafficNet = traffic.get("net")
+	if net == null or net.sinks.is_empty():
+		return {}
+	var pl := _player_pos()
+	var cands: Array = []
+	for lane in net.sinks:
+		var p2: Vector2 = net.pos_at(lane, maxf(2.0, net.length[lane] - B.BLOCK_BACK))
+		var p3 := Vector3(p2.x, 0.0, p2.y)
+		if _flat(p3, pl) < B.BLOCK_MIN_PLAYER:
+			continue
+		var taken := false
+		for u in units:
+			if String(u["role"]) == "block" and _flat(u["target"], p3) < 14.0:
+				taken = true
+		if not taken:
+			cands.append([_flat(p3, pl), p3])
+	if cands.is_empty():
+		return {}
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var target: Vector3 = cands[0][1]
+	_serial += 1
+	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial})
+	if v == null:
+		return {}
+	var u := {"role": "block", "veh": v, "state": "going", "t0": _clock, "target": target, "officers": [], "low_since": -1.0}
+	units.append(u)
+	stats["blocks"] += 1
+	Events.send("emergency_dispatched", {"kind": "police_block", "pos": target})
+	return u
+
+
+func _release_unit(u: Dictionary) -> void:
+	var traffic := _traffic()
+	if traffic != null and u["veh"] != null:
+		traffic.emergency_release(u["veh"])
+	u["state"] = "leaving"
+	if String(u["role"]) == "block":
+		for o in u["officers"]:
+			if is_instance_valid(o):
+				(o as Node).set_meta("block", false)
+				(o as Pedestrian).stand_still(false)
+
+
+func _unit_gone(u: Dictionary) -> void:
+	units.erase(u)
+	var inc: Variant = u.get("incident")
+	if inc != null and incidents.has(inc) and String((inc as Dictionary)["state"]) == "sent":
+		(inc as Dictionary)["state"] = "wait"            # der Wagen kam nicht an: später noch einmal
+		(inc as Dictionary)["since"] = _clock
+	if u.has("marker"):
+		Events.send("marker_remove", {"id": u["marker"]})
+	for c in u.get("crew", []):
+		if is_instance_valid(c):
+			(c as Node).queue_free()
+	var blanket: Variant = u.get("blanket")
+	if blanket != null and is_instance_valid(blanket):
+		(blanket as Node).queue_free()
+
+
+func _tick_units(delta: float) -> void:
+	var traffic := _traffic()
+	for u in units.duplicate():
+		var v: TrafficVeh = u["veh"]
+		if traffic == null or v == null or not traffic.sim.vehicles.has(v):
+			_unit_gone(u)
+			continue
+		var role := String(u["role"])
+		if role == "patrol" or role == "block":
+			_tick_police_unit(u, v, traffic)
+		else:
+			_tick_crew_unit(u, v, traffic, delta)
+
+
+func _door_pos(v: TrafficVeh, k := 0) -> Vector3:
+	var side := Vector2(-v.dir.y, v.dir.x)
+	var p := v.pos + side * (v.hw + B.CAR_RELEASE_DISTANCE * 0.4) - v.dir * (0.6 + float(k) * 1.2)
+	return Vector3(p.x, 0.0, p.y)
+
+
+func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
+	var st := String(u["state"])
+	var role := String(u["role"])
+	if st == "going":
+		if v.arrived or v.state == "wreck":
+			u["state"] = "arrived"
+			u["arr_t"] = _clock
+			stats["cars_arrived"] += 1
+			Events.send("emergency_arrived", {"kind": "police", "pos": Vector3(v.pos.x, 0.0, v.pos.y)})
+			if role == "block":
+				traffic.emergency_block(v)
+			_unload_officers(u, v)
+	elif st == "arrived":
+		if role == "block":
+			traffic.keep_block(v)
+			if _clock - float(u["arr_t"]) > B.BLOCK_STAY:
+				_release_unit(u)
+		elif _clock - float(u["arr_t"]) > B.CAR_STAY:
+			_release_unit(u)
+
+
+func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
+	var patrol := _patrol()
+	if patrol == null or not patrol.enabled:
+		return
+	for k in B.OFFICERS_PER_CAR:
+		var o := patrol.add_officer_at(_door_pos(v, k), String(u["role"]) == "block", B.OFFICERS_MAX)
+		if o == null:
+			break
+		u["officers"].append(o)
+		stats["officers_out"] += 1
+		if String(u["role"]) == "patrol" and not patrol.chasing:
+			o.go_to(_nav_point(last_known), Balance.COP_PATROL_SPEED * 2.2)
+
+
+# ====================================================================================================== Rettungsdienst und Feuerwehr
+
+func _on_burning(d: Dictionary) -> void:
+	if not enabled or not B.FIRE_ENABLED:
+		return
+	var veh: Node = d.get("vehicle")
+	if veh == null:
+		return
+	for inc in incidents:
+		if inc["target"] == veh:
+			return
+	incidents.append({"kind": "fire", "target": veh, "since": _clock, "delay": B.FIRE_DELAY, "state": "wait"})
+
+
+func _incident_of(node: Node) -> Dictionary:
+	for inc in incidents:
+		if inc["target"] == node:
+			return inc
+	return {}
+
+
+## Verletzte (am Boden und schwer verletzt oder tot) für den Rettungsdienst vormerken.
+func _scan_downed() -> void:
+	if not B.EMS_ENABLED:
+		return
+	for group in ["pedestrians", "clerks"]:
+		for n in get_tree().get_nodes_in_group(group):
+			var ped := n as Pedestrian
+			if ped == null or ped.has_meta("ems_done") or ped.has_meta("crew"):
+				continue
+			if not (ped.dead or ped.stay_down):
+				continue
+			if ped.role == "dealer" or not _incident_of(ped).is_empty():
+				continue
+			incidents.append({"kind": "ems", "target": ped, "since": _clock, "delay": _ems_rng.randf_range(B.EMS_DELAY_MIN, B.EMS_DELAY_MAX), "state": "wait"})
+
+
+## Einen Verletzten sofort melden (Testmenü, Prüfungen): der Wagen fährt nach `delay` Sekunden los.
+func report_injured(ped: Pedestrian, delay := 0.0) -> Dictionary:
+	var inc := _incident_of(ped)
+	if inc.is_empty():
+		inc = {"kind": "ems", "target": ped, "since": _clock, "delay": delay, "state": "wait"}
+		incidents.append(inc)
+	else:
+		inc["delay"] = delay
+	return inc
+
+
+func _tick_incidents() -> void:
+	var traffic := _traffic()
+	for inc in incidents.duplicate():
+		var target: Variant = inc["target"]
+		if not is_instance_valid(target):
+			incidents.erase(inc)
+			continue
+		var st := String(inc["state"])
+		if st == "wait":
+			if _clock - float(inc["since"]) > B.EMS_FORGET + float(inc["delay"]):
+				incidents.erase(inc)
+				continue
+			if _clock - float(inc["since"]) < float(inc["delay"]) or traffic == null:
+				continue
+			var kind := String(inc["kind"])
+			if kind == "ems" and (target as Pedestrian).get_meta("ems_done", false):
+				incidents.erase(inc)
+				continue
+			if _count_crew_units(kind) >= (B.EMS_MAX if kind == "ems" else B.FIRE_TRUCKS_MAX):
+				continue
+			_send_crew_unit(inc, kind, traffic)
+		elif st == "covered":
+			_tick_covered(inc)
+
+
+func _count_crew_units(kind: String) -> int:
+	var n := 0
+	for u in units:
+		if String(u["role"]) == kind and String(u["state"]) != "leaving":
+			n += 1
+	return n
+
+
+func _send_crew_unit(inc: Dictionary, kind: String, traffic: Node) -> void:
+	var node: Node3D = inc["target"]
+	var veh_kind := "ambulance" if kind == "ems" else "fire"
+	_serial += 1
+	var v: TrafficVeh = traffic.emergency_dispatch(veh_kind, node.global_position, {"job": _serial})
+	if v == null:
+		inc["since"] = float(inc["since"]) + 4.0           # später noch einmal
+		return
+	inc["state"] = "sent"
+	var u := {"role": kind, "veh": v, "state": "going", "t0": _clock, "target": node.global_position, "incident": inc, "crew": [], "treat": 0.0}
+	units.append(u)
+	if kind == "ems":
+		stats["ems_sent"] += 1
+	Events.send("emergency_dispatched", {"kind": veh_kind, "pos": node.global_position})
+
+
+func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) -> void:
+	var st := String(u["state"])
+	var inc: Dictionary = u["incident"]
+	var target: Variant = inc["target"]
+	var tvalid := is_instance_valid(target)
+	match st:
+		"going":
+			if v.arrived or v.state == "wreck" or _clock - float(u["t0"]) > 150.0:
+				Events.send("emergency_arrived", {"kind": "ambulance" if String(u["role"]) == "ems" else "fire", "pos": Vector3(v.pos.x, 0.0, v.pos.y)})
+				_unload_crew(u, v)
+				u["state"] = "walk"
+				u["t_state"] = _clock
+		"walk":
+			if not tvalid:
+				_crew_return(u)
+				return
+			var reach := B.EMS_REACH if String(u["role"]) == "ems" else B.FIRE_REACH
+			var all_near := true
+			for c in u["crew"]:
+				if is_instance_valid(c) and _flat((c as Node3D).global_position, (target as Node3D).global_position) > reach:
+					all_near = false
+			if all_near or _clock - float(u["t_state"]) > B.EMS_WALK_TIMEOUT:
+				u["state"] = "treat"
+				u["treat"] = 0.0
+				for c in u["crew"]:
+					if is_instance_valid(c):
+						var cp := c as Pedestrian
+						cp.stand_still(false)
+						cp.look_yaw = cp.yaw_to((target as Node3D).global_position)
+		"treat":
+			if not tvalid:
+				_crew_return(u)
+				return
+			u["treat"] = float(u["treat"]) + delta
+			var need := B.EMS_TREAT_TIME if String(u["role"]) == "ems" else B.FIRE_TREAT_TIME
+			if float(u["treat"]) >= need:
+				_finish_treatment(u, inc, target)
+				_crew_return(u)
+		"return":
+			var near := true
+			for c in u["crew"]:
+				if is_instance_valid(c) and _flat((c as Node3D).global_position, Vector3(v.pos.x, 0.0, v.pos.y)) > 3.2:
+					near = false
+			if near or _clock - float(u["t_state"]) > B.EMS_RETURN_TIMEOUT:
+				for c in u["crew"]:
+					if is_instance_valid(c):
+						(c as Node).queue_free()
+				u["crew"] = []
+				traffic.emergency_release(v)
+				u["state"] = "leaving"
+
+
+func _crew_return(u: Dictionary) -> void:
+	var v: TrafficVeh = u["veh"]
+	u["state"] = "return"
+	u["t_state"] = _clock
+	for c in u["crew"]:
+		if is_instance_valid(c):
+			(c as Pedestrian).go_to(_nav_point(Vector3(v.pos.x, 0.0, v.pos.y)), 2.4)
+
+
+func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
+	var ems := String(u["role"]) == "ems"
+	var count := B.EMS_CREW if ems else B.FIRE_CREW
+	var inc: Dictionary = u["incident"]
+	var target: Variant = inc["target"]
+	var goal := (target as Node3D).global_position if is_instance_valid(target) else Vector3(v.pos.x, 0.0, v.pos.y)
+	var peds_node: Node = game.get("peds")
+	if peds_node == null:
+		return
+	for k in count:
+		var c := Pedestrian.new()
+		c.name = "%s%d" % ["Sanitaeter" if ems else "Feuerwehr", _serial * 10 + k]
+		peds_node.add_child(c)
+		c.setup(70000 + _serial * 7 + k)
+		c.global_position = _nav_point(_door_pos(v, k))
+		c.set_meta("crew", true)
+		c.curious = false
+		_dress_crew(c, ems)
+		var off := Vector3(0.7 * (1.0 if k == 0 else -1.0), 0.0, 0.5)
+		var spot := goal + off if ems else goal + Vector3(3.2 * (1.0 if k == 0 else -1.0), 0.0, 1.5)
+		c.go_to(_nav_point(spot), 2.8)
+		u["crew"].append(c)
+
+
+## Warnweste (orange, Feuerwehr rot) und Schrift vorn und hinten.
+func _dress_crew(c: Pedestrian, ems: bool) -> void:
+	var vest := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.4, 0.46, 0.25)
+	vest.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.4, 0.05) if ems else Color(0.75, 0.1, 0.08)
+	mat.roughness = 0.7
+	vest.material_override = mat
+	vest.position = Vector3(0.0, 1.2, 0.0)
+	vest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.model.add_child(vest)
+	for side in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = "RETTUNG" if ems else "FEUERWEHR"
+		l.font_size = 36
+		l.pixel_size = 0.0026
+		l.modulate = Color(1, 1, 1)
+		l.shaded = false
+		l.double_sided = false
+		l.position = Vector3(0, 1.22, 0.128 * side)
+		l.rotation.y = 0.0 if side > 0 else PI
+		c.model.add_child(l)
+
+
+func _finish_treatment(u: Dictionary, inc: Dictionary, target: Variant) -> void:
+	if String(u["role"]) == "fire":
+		var veh: Node = target as Node
+		if veh != null and veh.has_method("_extinguish"):
+			veh.call("_extinguish")
+			veh.set("_fire_t", 1.0e9)            # sonst zündet das Wrack gleich wieder
+			stats["fires_out"] += 1
+		incidents.erase(inc)
+		return
+	var ped := target as Pedestrian
+	if ped == null:
+		return
+	ped.set_meta("ems_done", true)
+	if ped.dead or ped.state == Pedestrian.State.DEAD:
+		_cover(inc, ped)
+	else:
+		revive(ped)
+		incidents.erase(inc)
+
+
+## Belebt einen Verletzten (nicht Tote): er steht auf und ist wieder ein Passant.
+func revive(ped: Pedestrian) -> void:
+	if not is_instance_valid(ped) or ped.dead:
+		return
+	ped.stay_down = false
+	ped.wounded = false
+	ped.knocked_out = false
+	ped.shot_down = false
+	ped.health = Balance.PED_HEALTH * B.EMS_REVIVE_HEALTH
+	ped.can_get_up_always = true
+	if ped.state == Pedestrian.State.KO:
+		ped.call("_begin_getup")
+	stats["revived"] += 1
+	Events.send("ped_revived", {"ped": ped})
+
+
+func _cover(inc: Dictionary, ped: Pedestrian) -> void:
+	var blanket := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = B.BLANKET_SIZE
+	blanket.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = B.BLANKET_COLOR
+	mat.metallic = 0.35
+	mat.roughness = 0.45
+	blanket.material_override = mat
+	game.add_child(blanket)
+	blanket.global_position = ped.global_position + Vector3(0.0, B.BLANKET_SIZE.y * 0.5 + 0.12, 0.0)
+	blanket.rotation.y = ped.look_yaw
+	inc["state"] = "covered"
+	inc["blanket"] = blanket
+	inc["remove_at"] = _clock + B.EMS_REMOVE_AFTER
+	stats["covered"] += 1
+
+
+func _tick_covered(inc: Dictionary) -> void:
+	var ped: Pedestrian = inc["target"]
+	var blanket: Variant = inc.get("blanket")
+	if not is_instance_valid(ped) or not (ped.dead or ped.state == Pedestrian.State.DEAD):
+		if blanket != null and is_instance_valid(blanket):
+			(blanket as Node).queue_free()
+		incidents.erase(inc)
+		return
+	if _clock >= float(inc["remove_at"]):
+		if blanket != null and is_instance_valid(blanket):
+			(blanket as Node).queue_free()
+		ped.call("_fade_and_respawn")             # weggeräumt: an anderer Stelle steht eine neue Person
+		stats["removed"] += 1
+		incidents.erase(inc)
+
+
+# ====================================================================================================== Takt
+
+func _physics_process(delta: float) -> void:
+	if not enabled:
+		return
+	_clock += delta
+	_tick_witnesses(delta)
+	_tick_level(delta)
+	_tick_response(delta)
+	_tick_units(delta)
+	_ems_t -= delta
+	if _ems_t <= 0.0:
+		_ems_t = B.EMS_SCAN
+		_scan_downed()
+	_tick_incidents()
+
+
+func _process(_delta: float) -> void:
+	if not enabled or hud == null:
+		return
+	var searching := level > 0 and not recognized
+	hud.set_state(level, recognized, searching)
+	hud.show_arrow = false
+	if level >= B.ARROW_FROM_LEVEL:
+		var pl := _player_pos()
+		var best := INF
+		for p in _police_points():
+			var d := _flat(p, pl)
+			if d < best and d > B.ARROW_NEAR:
+				best = d
+				hud.target = p + Vector3(0.0, 1.0, 0.0)
+				hud.show_arrow = true
+
+
+## Orte aller Beamten und Streifenwagen (für den Pfeil).
+func _police_points() -> Array:
+	var out: Array = []
+	var patrol := _patrol()
+	if patrol != null:
+		for o in patrol.all_cops():
+			out.append(o.global_position)
+	for u in units:
+		var v: TrafficVeh = u["veh"]
+		if v != null and String(u["role"]) in ["patrol", "block"]:
+			out.append(Vector3(v.pos.x, 0.0, v.pos.y))
+	return out
+
+
+# ====================================================================================================== Testmenü
+
+func _on_cheats_collect(d: Dictionary) -> void:
+	var add: Callable = d.get("add", Callable())
+	if not add.is_valid() or not enabled:
+		return
+	for n in [0, 1, 3, 5]:
+		var lv: int = n
+		add.call("Fahndung", "Fahndung %d" % lv, func() -> String:
+			set_level(lv)
+			return "Fahndung aus" if lv == 0 else "Fahndungsstufe %d" % lv)
+	add.call("Fahndung", "Streifenwagen rufen", func() -> String:
+		var u := dispatch_patrol_car(_player_pos())
+		return "Streifenwagen unterwegs" if not u.is_empty() else "Kein Platz für einen Wagen")
+	add.call("Fahndung", "Rettungswagen rufen", func() -> String:
+		var ped := spawn_injured_near(_player_pos())
+		if ped == null:
+			return "Niemand in der Nähe"
+		report_injured(ped, 0.0)
+		return "Ein Passant liegt verletzt, der Rettungswagen kommt")
+
+
+## Legt den nächsten Passanten im Umkreis von 50 m schwer verletzt hin (Testmenü, Prüfungen). Gibt ihn zurück oder null.
+func spawn_injured_near(pos: Vector3) -> Pedestrian:
+	var best: Pedestrian = null
+	var best_d := 50.0
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var ped := n as Pedestrian
+		if ped == null or ped.dead or ped.role != "civil" or ped.has_meta("crew") or ped.state in DOWNED or ped.is_protected():
+			continue
+		var d := _flat(ped.global_position, pos)
+		if d < best_d:
+			best_d = d
+			best = ped
+	if best == null:
+		return null
+	best.stay_down = true
+	best.wounded = true
+	best.health = Balance.PED_HEALTH * 0.2
+	best.start_ragdoll(Vector3(0.0, 0.5, 0.0))
+	return best
+
+
+# ====================================================================================================== Spielstand
+
+func _save() -> Dictionary:
+	return {"heat": heat, "last_known": [last_known.x, last_known.y, last_known.z], "description": description.duplicate(),
+		"stats": stats.duplicate()}
+
+
+func _load(d: Dictionary) -> void:
+	var lk: Array = d.get("last_known", [0.0, 0.0, 0.0])
+	last_known = Vector3(float(lk[0]), float(lk[1]), float(lk[2])) if lk.size() >= 3 else Vector3.ZERO
+	description = (d.get("description", {}) as Dictionary).duplicate()
+	var st: Dictionary = d.get("stats", {})
+	for k in stats:
+		stats[k] = int(st.get(k, stats[k]))
+	heat = clampf(float(d.get("heat", 0.0)), 0.0, B.HEAT_MAX)
+	level = level_for(heat)
+	_last_seen_t = _clock
+
+
+func _reset() -> void:
+	heat = 0.0
+	level = 0
+	description = {}
+	witnesses.clear()
+	for u in units.duplicate():
+		if u["veh"] != null and _traffic() != null:
+			_traffic().emergency_release(u["veh"])
+		_unit_gone(u)
+	units.clear()
+	for inc in incidents:
+		var b: Variant = inc.get("blanket")
+		if b != null and is_instance_valid(b):
+			(b as Node).queue_free()
+	incidents.clear()
+	_cooldown.clear()
+	_in_shop = false
+	for k in stats:
+		stats[k] = 0

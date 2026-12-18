@@ -17,6 +17,9 @@ Ohne das Menü spielen: `-- --systems=game,traffic,tram,shops,crime`.
 | Polizei | Polizei beruhigen (Aufmerksamkeit 0, Verfolgung und Alarm zu Ende) | Testmenü |
 | Uhrzeit | Morgen 8, Mittag 13, Abend 20, Nacht 1 Uhr | Testmenü |
 | Orte | Zum Büdchen, die Treffpunkte der Kunden, Zum Waffenhändler | Testmenü, Überfälle |
+| Wetter | je ein Knopf für klar, bewölkt, leichter Regen, Schauer, Gewitter, Nebel, „automatisch“, „Blitz und Donner“ | Straßenleben |
+| Leben | Gesprächsgruppe, Raucher, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste (je „vor dir“), Leute wegschicken, Tauben auffliegen lassen, Radiosender wechseln, Ort „Zu den Tauben“ | Straßenleben |
+| Blut | Blut: aus / wenig / viel, Passant anschießen (Bein / Arm / Rumpf), Verletzte versorgen | Überfälle (Blut) |
 
 Über den Knöpfen steht der Stand (Schwarzgeld, sauberes Geld, Ware, Joints, Gesundheit) und der letzte Satz, was passiert ist.
 Versetzen geht nur zu Fuß und draußen: Im Laden (der Innenraum liegt weit abseits der Karte) und im Fahrzeug würde der Zustand

@@ -1,0 +1,326 @@
+class_name StreamCells
+extends Node
+## Laden nach Bedarf für die feste Welt (Auftrag 55, Strang `stream`): Die Karte ist in Zellen (`StreamBalance.CELL`, 64 m)
+## geteilt. Jede Zelle kennt ihre Anzeigeteile (MultiMeshes, Schilder, Lichtscheine) und ihre statischen Kollisionsformen
+## (Häuser, Möbel, Baumstämme, geparkte Autos). Weit vom Betrachter (Kamera, also auch im Auto oder auf dem Rad) wird eine Zelle
+## unsichtbar (`visible = false`) bzw. ihre Formen werden abgeschaltet; nahe Zellen gehen wieder an. Dazwischen liegt eine Hysterese,
+## und es schalten je Bild nur wenige Zellen um (`VIS_PER_FRAME`, `COL_PER_FRAME`). Die Zelle des Betrachters und ihre Nachbarn
+## sind immer an. Springt der Betrachter weit (Testmenü, Tod, Festnahme, Ladentür, Laden eines Spielstands), gilt der neue Stand
+## sofort (`flush`), damit nie ein Spieler vor einer ungeladenen Zelle steht.
+## Boden, Fahrbahn, Rand und alles, worauf Verkehr und Passanten überall auf der Karte laufen, ist nie Teil davon.
+## Sichtweiten je Weltteil (`visibility_range_end` mit Überblenden) stehen in `StreamBalance` und werden beim Bauen gesetzt.
+
+## Zählwerte für F3 (PerfMonitor) und die Prüfungen.
+static var stats := {"cells": 0, "vis_on": 0, "col_on": 0, "shapes": 0, "shapes_on": 0, "lamps": 0, "lamps_on": 0,
+		"toggles": 0, "queue": 0, "flushes": 0, "enabled": false}
+
+var enabled := true:
+	set(v):
+		enabled = v
+		if not v:
+			_plan_all_on()
+			flush()
+var lights: StreamLights                 # liefert die Nacht (kürzere Sicht) und die Zahl brennender Lichter
+var cells := {}                          # Vector2i -> {"vis": Array, "shapes": Array, "muted": Array, "vis_muted": Array, "vis_on": bool, "col_on": bool, "want_vis": bool, "want_col": bool, "x0", "z0", "x1", "z1"}
+var viewpoint := Vector3.ZERO
+var focus_key := Vector2i(1 << 20, 1 << 20)
+var toggles := 0                         # Umschaltungen seit dem Start (Anzeige und Kollision)
+var flushes := 0
+var _dirty_vis: Array = []
+var _dirty_col: Array = []
+var _tick := 0.0
+var _have_view := false
+var _prev_frame_view := Vector3.ZERO     # Betrachter im Bild davor (Sprungerkennung)
+
+
+func _init() -> void:
+	name = "Streaming"
+	process_priority = -100              # vor allem anderen: ein Sprung (Versetzen) wird im selben Bild bedient
+
+
+func _ready() -> void:
+	# Testmenü (godot/docs/testmenue.md): Streaming schalten und weit weg versetzen. Der Autoload wird erst zur Laufzeit gesucht,
+	# damit die Prüfskripte, die nur die Welt bauen, dieses Skript auch ohne Autoloads übersetzen können.
+	var ev := get_node_or_null("/root/Events")
+	if ev != null and ev.has_method("on"):
+		ev.call("on", "cheats_collect", _on_cheats_collect)
+
+
+func _on_cheats_collect(d: Dictionary) -> void:
+	d["add"].call("Leistung", "Streaming an/aus (jetzt %s)" % ("an" if enabled else "aus"), func() -> String:
+		set_streaming(not enabled)
+		return "Streaming %s: Zellen, Lichter, Knochenformen" % ("an" if enabled else "aus"))
+	d["place"].call("Weit weg: Ecke Nordost", Vector3(200.0, 0.6, -200.0))
+	d["place"].call("Weit weg: Ecke Südwest", Vector3(-200.0, 0.6, 200.0))
+
+
+## Streaming für Welt, Lichter und Passanten zusammen schalten (Testmenü, Prüfungen).
+func set_streaming(on: bool) -> void:
+	enabled = on
+	if lights != null:
+		lights.enabled = on
+	get_tree().call_group("stream_actors", "set_enabled", on)
+
+
+static func key_of(p: Vector3, size: float = StreamBalance.CELL) -> Vector2i:
+	return Vector2i(floori(p.x / size), floori(p.z / size))
+
+
+func _cell(key: Vector2i) -> Dictionary:
+	if not cells.has(key):
+		var s := StreamBalance.CELL
+		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
+				"x0": key.x * s, "z0": key.y * s, "x1": (key.x + 1) * s, "z1": (key.y + 1) * s}
+	return cells[key]
+
+
+## Ein Anzeigeteil gehört zur Zelle, in der `pos` liegt.
+## `half`: halbe Kantenlänge des Gebiets, das die Instanzen des Teils ungefähr abdecken (nur für die Schätzung in `tools/census.gd`:
+## Ohne Bildschirm kennt die Engine die Box eines MultiMesh nicht).
+func add_visual(node: Node3D, pos: Vector3, half: float = -1.0) -> void:
+	var h := half if half > 0.0 else StreamBalance.CELL * 0.5
+	var mid := pos if half > 0.0 else Vector3((floorf(pos.x / StreamBalance.CELL) + 0.5) * StreamBalance.CELL, pos.y, (floorf(pos.z / StreamBalance.CELL) + 0.5) * StreamBalance.CELL)
+	node.set_meta("stream_box", AABB(mid - Vector3(h, 12.0, h), Vector3(2.0 * h, 24.0, 2.0 * h)))
+	(_cell(key_of(pos))["vis"] as Array).append(node)
+
+
+## Ein Anzeigeteil gehört zur Zelle der Mitte seiner Box (Weltkoordinaten).
+func add_visual_aabb(node: Node3D, box: AABB) -> void:
+	add_visual(node, box.get_center())
+	node.set_meta("stream_box", box)
+
+
+## Eine statische Kollisionsform gehört zur Zelle, in der `pos` liegt.
+func add_shape(cs: CollisionShape3D, pos: Vector3) -> void:
+	(_cell(key_of(pos))["shapes"] as Array).append(cs)
+
+
+## Alle Formen eines festen Körpers (Kinder `CollisionShape3D`); die Lage ist der Mittelpunkt der Form (konvexe Stücke: Mittel der Punkte).
+func add_shapes_of(body: Node3D) -> int:
+	var n := 0
+	for c in body.get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var local := cs.position
+		var cv := cs.shape as ConvexPolygonShape3D
+		if cv != null and cv.points.size() > 0:
+			var sum := Vector3.ZERO
+			for pt in cv.points:
+				sum += pt
+			local += sum / float(cv.points.size())
+		add_shape(cs, world_xform(body) * local)
+		n += 1
+	return n
+
+
+## Lage in der Welt, auch wenn die Welt noch nicht im Baum hängt (Prüfskripte bauen sie allein, `global_transform` meldet dort Fehler).
+static func world_xform(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p is Node3D and not (p as Node3D).top_level:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+
+func cell_count() -> int:
+	return cells.size()
+
+
+func _process(delta: float) -> void:
+	if not enabled:
+		_update_stats()               # F3 soll "Streaming aus" und alle Zellen als an zeigen, nicht den letzten Stand
+		return
+	var p := _view()
+	var jumped := _have_view and p.distance_to(_prev_frame_view) > StreamBalance.TELEPORT_DIST
+	_prev_frame_view = p
+	_tick -= delta
+	if _tick <= 0.0 or jumped or not _have_view:
+		_tick = StreamBalance.TICK
+		viewpoint = p
+		_plan(p)
+		if jumped or not _have_view:
+			flush()
+		_have_view = true
+	_apply(StreamBalance.VIS_PER_FRAME, StreamBalance.COL_PER_FRAME)
+	_update_stats()
+
+
+func _view() -> Vector3:
+	return find_view(self, viewpoint)
+
+
+## Wo der Betrachter ist: die aktive Kamera (auch im Auto, auf dem Rad), sonst der Spieler, sonst der letzte bekannte Punkt.
+static func find_view(n: Node, fallback: Vector3) -> Vector3:
+	if not n.is_inside_tree():
+		return fallback
+	var cam := n.get_viewport().get_camera_3d()
+	if cam != null:
+		return cam.global_position
+	var pl := n.get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		return pl.global_position
+	return fallback
+
+
+func _night() -> float:
+	return lights.night if lights != null else 0.0
+
+
+## Setzt `want_vis`/`want_col` aller Zellen nach Abstand und Hysterese und füllt die Warteschlangen (nahe zuerst).
+func _plan(p: Vector3) -> void:
+	focus_key = key_of(p)
+	var vis_r := StreamBalance.VIS_RADIUS * lerpf(1.0, StreamBalance.VIS_RADIUS_NIGHT, _night())
+	var col_r := StreamBalance.COL_RADIUS + StreamBalance.COL_MARGIN
+	_dirty_vis.clear()
+	_dirty_col.clear()
+	for key in cells:
+		var c: Dictionary = cells[key]
+		var d := _dist(c, p)
+		var forced := absi(key.x - focus_key.x) <= StreamBalance.FORCE_RING and absi(key.y - focus_key.y) <= StreamBalance.FORCE_RING
+		var vr := vis_r + (StreamBalance.VIS_HYSTERESIS if c["vis_on"] else 0.0)
+		c["want_vis"] = forced or d <= vr
+		if c["want_vis"] != c["vis_on"]:
+			_dirty_vis.append([d, key])
+		var cr := col_r + (StreamBalance.COL_HYSTERESIS if c["col_on"] else 0.0)
+		c["want_col"] = forced or d <= cr or not StreamBalance.COLLISION_STREAMING
+		if c["want_col"] != c["col_on"]:
+			_dirty_col.append([d, key])
+	_dirty_vis.sort_custom(func(a, b): return a[0] < b[0])
+	_dirty_col.sort_custom(func(a, b): return a[0] < b[0])
+
+
+func _plan_all_on() -> void:
+	_dirty_vis.clear()
+	_dirty_col.clear()
+	for key in cells:
+		var c: Dictionary = cells[key]
+		c["want_vis"] = true
+		c["want_col"] = true
+		if not c["vis_on"]:
+			_dirty_vis.append([0.0, key])
+		if not c["col_on"]:
+			_dirty_col.append([0.0, key])
+
+
+func _dist(c: Dictionary, p: Vector3) -> float:
+	var dx := maxf(maxf(float(c["x0"]) - p.x, 0.0), p.x - float(c["x1"]))
+	var dz := maxf(maxf(float(c["z0"]) - p.z, 0.0), p.z - float(c["z1"]))
+	return sqrt(dx * dx + dz * dz)
+
+
+## Setzt die Warteschlangen sofort um (Sprung des Betrachters, Prüfskripte).
+func flush() -> void:
+	flushes += 1
+	_apply(1 << 20, 1 << 20)
+
+
+func _apply(vis_budget: int, col_budget: int) -> void:
+	# Nahe zuerst einschalten, ferne ausschalten: die Reihenfolge der Warteschlange (nach Abstand) gilt für beides
+	var i := 0
+	while i < _dirty_vis.size() and vis_budget > 0:
+		var key: Vector2i = _dirty_vis[i][1]
+		var c: Dictionary = cells[key]
+		if c["vis_on"] != c["want_vis"]:
+			_set_vis(c, c["want_vis"])
+			vis_budget -= 1
+		i += 1
+	if i > 0:
+		_dirty_vis = _dirty_vis.slice(i)
+	i = 0
+	while i < _dirty_col.size() and col_budget > 0:
+		var key: Vector2i = _dirty_col[i][1]
+		var c: Dictionary = cells[key]
+		if c["col_on"] != c["want_col"]:
+			_set_col(c, c["want_col"])
+			col_budget -= 1
+		i += 1
+	if i > 0:
+		_dirty_col = _dirty_col.slice(i)
+
+
+func _set_vis(c: Dictionary, on: bool) -> void:
+	c["vis_on"] = on
+	toggles += 1
+	var muted: Array = c["vis_muted"]
+	if on:
+		# Nur was der Streamer selbst versteckt hat, wird wieder gezeigt (ein Teil, das ein anderes System versteckt hat, bleibt weg).
+		for n in muted:
+			if is_instance_valid(n):
+				(n as Node3D).visible = true
+		muted.clear()
+		return
+	var live: Array = []
+	for n in c["vis"]:
+		if is_instance_valid(n):
+			var nd := n as Node3D
+			if nd.visible:
+				nd.visible = false
+				muted.append(nd)
+			live.append(n)
+	c["vis"] = live
+
+
+func _set_col(c: Dictionary, on: bool) -> void:
+	c["col_on"] = on
+	toggles += 1
+	var muted: Array = c["muted"]
+	if on:
+		# Nur was der Streamer selbst abgeschaltet hat, geht wieder an: eine Form, die ein anderes System bewusst abgeschaltet hat
+		# (genommenes Fahrrad, entferntes Möbel), kommt nicht als unsichtbare Wand zurück.
+		for s in muted:
+			if is_instance_valid(s):
+				(s as CollisionShape3D).disabled = false
+		muted.clear()
+		return
+	var live: Array = []
+	for s in c["shapes"]:
+		if is_instance_valid(s):
+			var cs := s as CollisionShape3D
+			if not cs.disabled:
+				cs.disabled = true
+				muted.append(cs)
+			live.append(s)
+	c["shapes"] = live
+
+
+func _update_stats() -> void:
+	var v := 0
+	var k := 0
+	var sh := 0
+	var sh_on := 0
+	for key in cells:
+		var c: Dictionary = cells[key]
+		if c["vis_on"]:
+			v += 1
+		if c["col_on"]:
+			k += 1
+			sh_on += (c["shapes"] as Array).size()
+		sh += (c["shapes"] as Array).size()
+	stats["cells"] = cells.size()
+	stats["vis_on"] = v
+	stats["col_on"] = k
+	stats["shapes"] = sh
+	stats["shapes_on"] = sh_on
+	stats["toggles"] = toggles
+	stats["queue"] = _dirty_vis.size() + _dirty_col.size()
+	stats["flushes"] = flushes
+	stats["enabled"] = enabled
+	if lights != null:
+		stats["lamps"] = lights.lamps.size()
+		stats["lamps_on"] = lights.active_count()
+
+
+## Prüfhilfe: eine Zählung ohne auf `_process` zu warten (Anzahl Anzeigeteile an/aus, Formen an/aus).
+func census() -> Dictionary:
+	var r := {"vis_nodes_on": 0, "vis_nodes_off": 0, "shapes_on": 0, "shapes_off": 0}
+	for key in cells:
+		var c: Dictionary = cells[key]
+		for n in c["vis"]:
+			if is_instance_valid(n):
+				r["vis_nodes_on" if (n as Node3D).visible else "vis_nodes_off"] += 1
+		for s in c["shapes"]:
+			if is_instance_valid(s):
+				r["shapes_off" if (s as CollisionShape3D).disabled else "shapes_on"] += 1
+	return r

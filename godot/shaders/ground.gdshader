@@ -7,6 +7,9 @@ render_mode cull_back;
 // 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz, 8 Rinne, 9 Schienenrille
 uniform int kind = 0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+// Auftrag 55 (Strang life): Pfützen und Regenringe, nur bei Regenwetter (nicht bei nassem Boden von der Nacht allein)
+uniform float puddle : hint_range(0.0, 1.0) = 0.0;
+uniform float ripples : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world;
 
@@ -99,6 +102,24 @@ void fragment() {
 		vec3 base = mix(vec3(0.3, 0.27, 0.24), vec3(0.4, 0.37, 0.33), tone) * (0.9 + 0.2 * n2);
 		albedo = mix(mix(vec3(0.07), base, 0.88), mix(vec3(0.07), base, smoothstep(0.006, 0.018 + fwidth(d) * 1.6, d)), f_mid);
 		rough = mix(0.8, 0.4, wetness * 0.8);
+	}
+	// Pfützen: Rauschen über dem Boden, wo es über der Schwelle liegt, glatt und dunkel (spiegelt den Himmel); Regenringe darin
+	if (puddle > 0.001 && (kind == 0 || kind == 1 || kind == 4 || kind == 7)) {
+		float pn = vnoise(p * 0.42 + 3.0) * 0.62 + vnoise(p * 1.7 + 9.0) * 0.38;
+		float edge = 1.0 - puddle * 0.44;
+		float pm = smoothstep(edge, edge + 0.07, pn);
+		albedo *= mix(1.0, 0.5, pm);
+		rough = mix(rough, 0.035, pm);
+		if (ripples > 0.001 && pm > 0.2) {
+			vec2 q2 = p * 3.0;
+			vec2 cell = floor(q2);
+			float h = hash21(cell);
+			vec2 c = cell + vec2(hash21(cell + 1.7), hash21(cell + 4.2));
+			float tt = fract(TIME * (0.7 + 0.5 * h) + h * 7.0);
+			float d = length(q2 - c);
+			float ring = (1.0 - smoothstep(0.0, 0.07, abs(d - tt * 0.9))) * (1.0 - tt) * step(h, 0.35 + 0.6 * ripples);
+			albedo += vec3(0.16) * ring * pm * ripples;
+		}
 	}
 	ALBEDO = albedo;
 	ROUGHNESS = rough;

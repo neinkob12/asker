@@ -47,6 +47,8 @@ const SYSTEMS := [
 	["riders", "res://scripts/riders/riders_system.gd"],           # Rad- und Rollerfahrer abwerfen und abschießen (Auftrag 55)
 	["impact", "res://scripts/impact/impact_system.gd"],           # Wucht: Autos und Bahn fahren Passanten um und über sie
 	["figures", "res://scripts/figures/figure_system.gd"],         # Figuren: Nacht und Nässe im Shader, Zusammenzucken, Galerie im Testmenü
+	["life", "res://scripts/life/ambient/life_system.gd"],         # Straßenleben: Wetter, Menschen am Platz, Tauben, Radio
+	["wanted", "res://scripts/wanted/wanted_system.gd"],           # Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55)
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
@@ -61,6 +63,7 @@ func _ready() -> void:
 	_make_environment()
 	world = WorldBuilder.new()
 	world.name = "World"
+	world.stream_on = String(args.get("stream", "1")) != "0"      # Laden nach Bedarf (Auftrag 55); `-- --stream=0` schaltet es ab
 	add_child(world)
 	world.build()
 	print("Welt gebaut: ", world.stats)
@@ -72,6 +75,7 @@ func _ready() -> void:
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.lamp_lights = world.lights
+	day_night.lamp_budget = world.lamp_budget
 	day_night.setup(env_node, sun, moon)
 
 	var sp: Dictionary = world.placement["spawn"]
@@ -199,6 +203,7 @@ func _setup_game() -> void:
 	day_night.load_from_state()
 	hud.refresh()
 	hud.set_clock(day_night.clock_text())
+	await StreamWarmup.run(get_tree(), self)       # Auftrag 55: versteckte Dinge einmal zeichnen, kein Ruckeln beim ersten Schuss
 	game_ready = true
 	tip_step = 0 if (GameState.tips_enabled and not GameState.tips_seen.has("tip_patrol")) else -1
 	tip_time = 0.0
