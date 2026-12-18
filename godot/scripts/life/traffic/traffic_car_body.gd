@@ -47,11 +47,12 @@ func release() -> void:
 	held = false
 
 
-## Der Fahrer steigt aus (ohne Diebstahl); gibt den Passanten zurück oder null.
-func exit_driver() -> Pedestrian:
+## Der Fahrer steigt aus (ohne Diebstahl); gibt den Passanten zurück oder null. Bewusst ohne Typ `Pedestrian`: Die Klasse zieht
+## Autoloads nach sich, und Prüfskripte, die `TrafficCarBody` nennen, würden sonst nicht mehr kompilieren.
+func exit_driver() -> Node:
 	if system == null or veh == null:
 		return null
-	return system.call("exit_driver", self) as Pedestrian
+	return system.call("exit_driver", self) as Node
 
 
 ## Der Fahrer ist wieder eingestiegen: sein Passant gehört nicht mehr zu diesem Auto.
