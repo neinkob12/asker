@@ -91,7 +91,8 @@ func setup(model: String, paint: Color) -> void:
 	# Räder
 	for w in info["wheels"]:
 		var wheel := VehicleWheel3D.new()
-		wheel.wheel_radius = w["radius"]
+		var phys_r: float = w.get("phys_radius", w["radius"])      # Physik-Radius kann größer sein als das sichtbare Rad (CarModels.physics_wheel_radius)
+		wheel.wheel_radius = phys_r
 		wheel.wheel_rest_length = REST_LENGTH
 		wheel.suspension_travel = 0.22
 		wheel.suspension_stiffness = 70.0
@@ -102,10 +103,10 @@ func setup(model: String, paint: Color) -> void:
 		wheel.wheel_roll_influence = 0.12
 		wheel.use_as_steering = w["steer"]
 		wheel.use_as_traction = not w["steer"]
-		wheel.position = Vector3(w["pos"].x, w["radius"] + REST_LENGTH * 0.6 + ATTACH_EXTRA, w["pos"].z)
+		wheel.position = Vector3(w["pos"].x, phys_r + REST_LENGTH * 0.6 + ATTACH_EXTRA, w["pos"].z)
 		var wm := MeshInstance3D.new()
 		wm.mesh = w["mesh"]
-		wm.position = Vector3(0, WHEEL_SAG_VISUAL, 0)
+		wm.position = Vector3(0, WHEEL_SAG_VISUAL - (phys_r - float(w["radius"])), 0)   # sichtbares Rad bleibt auf dem Boden
 		wheel.add_child(wm)
 		add_child(wheel)
 		wheels.append(wheel)

@@ -15,15 +15,40 @@ const SPECS := {
 	"taxi": {"mass": 1450.0, "power": 7500.0, "radius": 0.32},
 }
 
+## Unterordner von assets/vehicles/ mit den Autos aus dem Kenney Car Kit (CC0, umgewandelt mit tools/build_kenney_cars.py).
+## "kenney" = Autos aus dem Kenney Car Kit (zum Ausprobieren an, sie sehen kantiger aus; Vergleich in tools/shot_cars.gd). Leer = die alten eigenen Modelle. Gilt nur für Namen, zu denen es dort eine Datei gibt (Bus und Bahn bleiben).
+static var folder := ""
+
+## Fahrgefühl der Kenney-Autos auf den alten Modellen: Die Physik rechnet mit diesem Radradius (m), das sichtbare Rad bleibt, wie es ist
+## (Auto steht und fährt etwas höher, größere Räder rollen ruhiger über Bordstein und Gleise). 0 = jedes Auto rechnet mit seinem eigenen Rad.
+static var physics_wheel_radius := 0.405
+
 static var _merged: Dictionary = {}
 static var _far: Dictionary = {}
 static var _parts: Dictionary = {}
 static var _scenes: Dictionary = {}
 
 
+## Wählt den Ordner um (nur für Vorschau und Vergleich) und leert die Zwischenspeicher.
+static func use_folder(f: String) -> void:
+	folder = f
+	_merged.clear()
+	_far.clear()
+	_parts.clear()
+	_scenes.clear()
+
+
+static func _path(name: String) -> String:
+	if folder != "":
+		var p := "res://assets/vehicles/%s/%s.glb" % [folder, name]
+		if ResourceLoader.exists(p):
+			return p
+	return "res://assets/vehicles/%s.glb" % name
+
+
 static func scene(name: String) -> Node3D:
 	if not _scenes.has(name):
-		_scenes[name] = (load("res://assets/vehicles/%s.glb" % name) as PackedScene)
+		_scenes[name] = (load(_path(name)) as PackedScene)
 	return (_scenes[name] as PackedScene).instantiate()
 
 
@@ -115,9 +140,10 @@ static func parts(name: String) -> Dictionary:
 			var wm := (child as MeshInstance3D).mesh as ArrayMesh
 			_replace_materials(wm, dummy)
 			var id := String(child.name).substr(6)
+			var mesh_r := wm.get_aabb().size.y * 0.5
 			info["wheels"].append({
 				"id": id, "pos": (child as Node3D).position, "mesh": wm,
-				"radius": wm.get_aabb().size.y * 0.5, "steer": id.begins_with("f"),
+				"radius": mesh_r, "phys_radius": maxf(mesh_r, physics_wheel_radius), "steer": id.begins_with("f"),
 				"left": (child as Node3D).position.x < 0.0,
 			})
 	root.free()

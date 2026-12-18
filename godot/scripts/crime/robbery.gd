@@ -244,9 +244,7 @@ func _end() -> void:
 	clerk = null
 	shop = null
 	if is_instance_valid(c):
-		get_tree().create_timer(CrimeBalance.CLERK_RELEASE).timeout.connect(func() -> void:
-			if is_instance_valid(c) and not c.dead:
-				c.release_threat())
+		get_tree().create_timer(CrimeBalance.CLERK_RELEASE).timeout.connect(c.release_threat)
 
 
 func save() -> Dictionary:

@@ -110,6 +110,12 @@ func hole_count() -> int:
 	return n
 
 
+## Blutfleck unter einer Figur (für Zeitgeber: die Figur kann inzwischen gelöscht sein, dann passiert nichts).
+func stain_under(body: Object, size := 0.7) -> void:
+	if is_instance_valid(body) and is_inside_tree():
+		stain_at((body as Node3D).global_position, size)
+
+
 ## Blutfleck auf dem Boden unter `pos` (ein Strahl nach unten sucht den Boden). `size` in m (Durchmesser). Gibt false zurück,
 ## wenn kein Blut gezeigt wird oder kein Boden da ist.
 func stain_at(pos: Vector3, size := 0.7) -> bool:

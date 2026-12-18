@@ -264,6 +264,9 @@ func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	# Auto-Modelle wählen, bevor die Welt gebaut wird: --autos=kenney (Kenney Car Kit) oder --autos=alt (eigene, Standard)
+	if args.has("autos"):
+		CarModels.use_folder("kenney" if String(args["autos"]) == "kenney" else "")
 
 
 func _make_environment() -> void:

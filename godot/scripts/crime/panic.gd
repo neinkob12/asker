@@ -30,6 +30,5 @@ func _on_fired(d: Dictionary) -> void:
 		if delay < 0.05:
 			ped.panic(pos)
 		else:
-			get_tree().create_timer(delay).timeout.connect(func() -> void:
-				if is_instance_valid(ped):
-					ped.panic(pos))
+			# Methode statt Lambda: Wird die Figur vorher gelöscht, trennt Godot die Verbindung still (ein Lambda meldete „capture was freed“).
+			get_tree().create_timer(delay).timeout.connect(ped.panic.bind(pos))
