@@ -56,7 +56,8 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
 * **Waffe nie in der Wand:** Der Strahl reicht so weit wie die Waffe (`reach` in `WEAPONS`, Abstand der Spitze von der Kamera in der
   Hüfthaltung). Näher kommende Wände gelten sofort (`wall_dist`), Weggehen mit Verzögerung (`WALL_OPEN_SPEED`); die Waffe rückt
   so weit zurück, dass ihre Spitze `WALL_MARGIN` vor der Wand bleibt (`_wall_retreat`). Gemessen: Die Schrotflinte ragte bei
-  0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand.
+  0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand. `WALL_GUARD = false` schaltet
+  auch dieses längenabhängige Zurückrücken ab.
 
 ## Waffenmodelle (`WeaponModels`)
 
