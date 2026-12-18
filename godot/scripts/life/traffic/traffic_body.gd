@@ -27,6 +27,7 @@ var _wheels: Array = []                   # {node, radius}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
+var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
 var _spin := 0.0
 var _last_hazard := false
@@ -96,6 +97,10 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 	_signal_materials()
 	if v.kind != "bike" and v.kind != "scooter":
 		_build_signals()
+	if v.is_emergency():
+		_emergency = TrafficEmergency.new()
+		add_child(_emergency)
+		_emergency.setup(v)
 	set_lod(_wanted_lod())
 	apply_pose(1.0)
 
@@ -276,6 +281,8 @@ func apply_pose(alpha: float) -> void:
 
 ## Räder drehen, Lichter schalten (nur Bild; vom System jedes Bild gerufen).
 func update_visual(delta: float, blink_on: bool) -> void:
+	if _emergency != null:
+		_emergency.tick(delta)
 	if _near != null and lod == 0:
 		_spin += veh.speed * delta
 		for w in _wheels:
