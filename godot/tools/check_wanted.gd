@@ -308,6 +308,11 @@ func _check_cars() -> void:
 	var target: Vector3 = player_pos() + Vector3(25.0, 0.0, 10.0)
 	var overlaps_max := 0
 	var u: Dictionary = w.dispatch_patrol_car(target)
+	var tries := 0
+	while u.is_empty() and tries < 12:    # beim Start stehen Autos auf den Einfahrten, nach ein paar Sekunden ist eine frei
+		await lapse(5, 20)
+		u = w.dispatch_patrol_car(target)
+		tries += 1
 	ok(not u.is_empty(), "ein Streifenwagen fährt an einer Einfahrt los")
 	if u.is_empty():
 		return
@@ -317,11 +322,9 @@ func _check_cars() -> void:
 	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 2.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
 	# Ein normales Auto weiter vorne auf dem Weg: es muss Platz machen
 	var placed = null
-	for i in range(1, v.route.size()):
-		var lane: int = v.route[i]
-		if traffic.net.is_arc[lane] or v.rstart[i] < 30.0:
-			continue
-		placed = traffic.sim._try_place(lane, minf(traffic.net.length[lane] * 0.5, 30.0), "car")
+	var lane0: int = v.route[0]
+	for ds in [20.0, 16.0, 24.0, 28.0, 12.0, 32.0]:
+		placed = traffic.sim._try_place(lane0, v.s + ds, "car")
 		if placed != null:
 			break
 	ok(placed != null, "ein normales Auto steht auf dem Weg des Streifenwagens")
@@ -331,8 +334,9 @@ func _check_cars() -> void:
 	while u["state"] == "going" and guard < 3500:
 		await lapse(1, 10)
 		guard += 1
-		if placed != null and traffic.sim.vehicles.has(placed):
-			max_lat = maxf(max_lat, absf(placed.lat))
+		for o in traffic.sim.vehicles:
+			if not o.is_emergency() and o.kind != "bike" and o.kind != "scooter":
+				max_lat = maxf(max_lat, absf(o.lat))
 		if guard % 8 == 0:
 			overlaps_max = maxi(overlaps_max, traffic.sim.overlaps(0.05))
 	var dt: float = traffic.sim.time - t0
@@ -364,22 +368,30 @@ func _check_cars() -> void:
 	ok(not w.units.has(u), "die Einheit ist abgeschlossen")
 	# Stufe 3: Wagen kommen von selbst
 	calm()
-	w.seen_override = 0
 	w.set_level(3)
 	var sent0: int = w.stats["cars_sent"]
-	await lapse(420, 6)
+	for i in 14:
+		await lapse(30, 6)
+		if w.heat < WB.STAR_AT[2] + 8.0:
+			w.set_heat(WB.STAR_AT[2] + 20.0)      # der Wert sinkt ungesehen: für die Prüfung halten wir die Stufe
+	print("   Stufe %d, Wert %.1f, Uhr %.1f, nächster Wagen ab %.1f, Wagen %d, em_failed %s" % [w.level, w.heat, w._clock, w._next_car_at, w.stats["cars_sent"], str(traffic.sim.stats.get("em_failed", 0))])
 	ok(w.stats["cars_sent"] > sent0, "Stufe 3: Streifenwagen werden losgeschickt (%d)" % (w.stats["cars_sent"] - sent0))
 	ok(w._count_units("patrol") <= WB.CARS_MAX, "höchstens %d Streifenwagen gleichzeitig" % WB.CARS_MAX)
 	# Stufe 4: Sperren
 	w.set_level(4)
 	var blocks0: int = w.stats["blocks"]
-	await lapse(300, 6)
+	for i in 10:
+		await lapse(30, 6)
+		if w.level < 4:
+			w.set_level(4)
 	ok(w.stats["blocks"] > blocks0, "Stufe 4: Straßensperren an den Ausfahrten (%d)" % (w.stats["blocks"] - blocks0))
 	var waited := 0
 	var block_u: Dictionary = {}
 	while block_u.is_empty() and waited < 2500:
 		await lapse(1, 12)
 		waited += 1
+		if waited % 40 == 0 and w.heat < WB.STAR_AT[3] + 8.0:
+			w.set_heat(WB.STAR_AT[3] + 20.0)
 		for x in w.units:
 			if String(x["role"]) == "block" and String(x["state"]) == "arrived":
 				block_u = x

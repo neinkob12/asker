@@ -478,11 +478,13 @@ func _tick_response(delta: float) -> void:
 	var want_cars := int(B.CARS_BY_LEVEL[clampi(level, 0, 5)])
 	if _count_units("patrol") < mini(want_cars, B.CARS_MAX) and _clock >= _next_car_at:
 		_next_car_at = _clock + B.CAR_INTERVAL
-		dispatch_patrol_car(last_known)
+		if dispatch_patrol_car(last_known).is_empty():
+			_next_car_at = _clock + 1.5     # Einfahrt gerade zugestellt: bald noch einmal versuchen
 	var want_blocks := int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)])
 	if _count_units("block") < want_blocks and _clock >= _next_block_at:
 		_next_block_at = _clock + B.CAR_INTERVAL
-		dispatch_block()
+		if dispatch_block().is_empty():
+			_next_block_at = _clock + 1.5
 	# Sinkt die Stufe, fahren Wagen und Sperren nach einer Weile ab
 	for u in units:
 		var role := String(u["role"])

@@ -37,8 +37,6 @@ const CRIMES := {
 }
 const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
 const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert
-const OFFICER_DOWN_HEAT := 95.0          # ein Beamter wurde niedergeschossen: mindestens Stufe 4
-const OFFICER_DOWN2_HEAT := 122.0        # der zweite: Stufe 5
 const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Autoraub (`carjack_police_called`)
 
 # --- Fahndungsstufen ---

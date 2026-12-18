@@ -328,6 +328,7 @@ func _em_prepass() -> void:
 	var any := false
 	for v in vehicles:
 		v.em_yield = false
+		v.em_pass = false
 		v.em_gap = INF
 		if v.siren and v.state != "wreck":
 			any = true
@@ -346,10 +347,14 @@ func _em_prepass() -> void:
 			for o: TrafficVeh in lane_veh[lane]:
 				if o == e or o.siren:
 					continue
-				var d: float = base + o.s - o.hl - e.rs - e.hl
-				if d > -1.0 and d < B.EM_YIELD_AHEAD:
+				var dc: float = base + o.s - e.rs                  # Mitte zu Mitte, positiv: der andere liegt vorn
+				var d: float = dc - o.hl - e.hl                    # Lücke zwischen den Stoßfängern
+				# wer Platz macht, bleibt rechts, bis das Einsatzfahrzeug ganz vorbei ist (sonst ruckelt es zurück in dessen Spur)
+				if dc > -(o.hl + e.hl + 1.0) and d < B.EM_YIELD_AHEAD:
 					o.em_yield = true
 					o.em_gap = minf(o.em_gap, d)
+					if o.lat > B.EM_PULL_LAT - 0.4 and dc < o.hl + e.hl + 4.0:
+						e.em_pass = true                           # neben dem Ausweichenden: weiter links halten
 					if not _yield_ids.has(o.id):
 						_yield_ids[o.id] = true
 						stats["yielded_cars"] = int(stats.get("yielded_cars", 0)) + 1
@@ -399,7 +404,7 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 	for k in net.sinks:
 		if sink_dist[k] < INF and k != tl:
 			sinks.append(k)
-	for ci in mini(cands.size(), 4):
+	for ci in cands.size():
 		var src: int = cands[ci][1]
 		var route_in: Array[int] = []
 		route_in.assign(cands[ci][2])
@@ -678,7 +683,6 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	v.prev_pos = v.pos
 	v.prev_dir = v.dir
 	v.age += dt
-	v.em_pass = false
 	v.honk_cd = maxf(0.0, v.honk_cd - dt)
 	if v.state == "wreck":
 		v.speed = 0.0
