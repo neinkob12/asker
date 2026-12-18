@@ -215,6 +215,11 @@ func take_two() -> TwoWheeler:
 	_two = null
 	rider_gone = true
 	remove_child(t)
+	# Der leere Körper wird erst am Ende des Bildes freigegeben; bis dahin darf er nichts mehr berühren (das neue Rad entsteht an
+	# derselben Stelle und würde sonst von seiner Kollisionsbox weggeschleudert) und von keinem Strahl mehr getroffen werden
+	collision_layer = 0
+	visible = false
+	remove_from_group("traffic_vehicles")
 	return t
 
 

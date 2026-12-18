@@ -56,12 +56,22 @@ func _initialize() -> void:
 		_finish()
 		return
 	await frames(60)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--only="):
+			only = String(a).substr(7)
+	if only == "physics":
+		await _check_physics()
+		_finish()
+		return
 	await _check_pull()
 	await _check_hint_range()
 	await _check_punch()
 	await _check_shot()
 	await _check_ram()
 	await _check_player_thrown()
+	await _check_contact_path()
+	await _check_physics()
 	await _check_cheats()
 	await _check_hygiene()
 	_finish()
@@ -404,6 +414,119 @@ func _check_player_thrown() -> void:
 	await frames(5)
 
 
+## Der Weg über den Verkehr: ein Auto, das den Spieler auf dem Rad trifft, ruft `throw_rider` (`TrafficSystem._check_contacts`).
+func _check_contact_path() -> void:
+	print("Auto trifft den Spieler auf dem Rad (über den Verkehr)")
+	var riding = main.riding
+	var w = null
+	for cand in riding.wheelers:
+		if is_instance_valid(cand) and cand.fallen == 0.0:
+			w = cand
+			break
+	ok(w != null, "ein Rad zum Fahren")
+	if w == null:
+		return
+	main.player.global_position = w.global_position + Vector3(0.9, 0.05, 0.2)
+	await frames(2)
+	riding.mount(w)
+	await frames(3)
+	var fake = TrafficVeh.new()
+	fake.id = 987654
+	fake.kind = "car"
+	fake.model = "klein"
+	fake.hl = 1.965
+	fake.hw = 0.95
+	var f = -w.global_transform.basis.z
+	fake.pos = Vector2(w.global_position.x, w.global_position.z) - Vector2(f.x, f.z) * 1.4
+	fake.dir = Vector2(f.x, f.z).normalized()
+	fake.speed = 9.0
+	tr.sim.vehicles.append(fake)
+	var stats_before: int = tr.stats["run_over"]
+	tr._check_contacts()
+	tr.sim.vehicles.erase(fake)
+	ok(tr.stats["run_over"] == stats_before + 1, "der Verkehr meldet den Treffer")
+	ok(riding.mounted == null, "der Spieler liegt nicht mehr auf dem Rad (wurde über den Verkehr abgeworfen)")
+	await frames(250)
+	main.player.global_position = w.global_position + Vector3(0.9, 0.05, 0.2)
+	await frames(2)
+	riding.mount(w)
+	ok(riding.mounted == w, "danach wieder aufsteigen")
+	riding.dismount()
+	await frames(3)
+
+
+## Zehn Abwürfe mit verschiedenem Tempo: jedes Rad bleibt liegen, fliegt nicht davon, liegt auf der Seite.
+func _check_physics() -> void:
+	print("Physik der Räder")
+	var records: Array = []
+	var bikes: Array = []
+	for k in 10:
+		if k == 5:
+			await frames(240)          # zweite Welle: die ersten Räder liegen schon (die Obergrenze für Räder im Fall gilt)
+		var kind = "bike" if k % 2 == 0 else "scooter"
+		var body = spawn(kind, false)
+		if body == null:
+			continue
+		await frames(1)
+		body.veh.speed = 2.0 + float(k) * 0.9
+		var d = Vector3(body.veh.dir.x, 0, body.veh.dir.y)
+		var res = rs.knock_off(body, {"impulse": d.rotated(Vector3.UP, (float(k) - 5.0) * 0.4) * 2.0, "cause": "test"})
+		if not bool(res["ok"]):
+			continue
+		var bike = res["bike"]
+		var rec = {"speed": body.veh.speed if false else 2.0 + float(k) * 0.9, "age": -1.0, "rest": 0.0, "side": 9.0, "y": 0.0, "max_y": 0.0, "max_v": 0.0, "slid": 0.0, "start": bike.global_position}
+		records.append(rec)
+		bike.settled.connect(func(b) -> void:
+			rec["age"] = b.age
+			rec["rest"] = b.rest_time
+			rec["side"] = b.lying_side()
+			rec["y"] = b.global_position.y)
+		bikes.append(bike)
+	for i in 600:
+		await physics_frame
+		for j in bikes.size():
+			var b = bikes[j]
+			if is_instance_valid(b) and not b.is_settled:
+				records[j]["max_y"] = maxf(records[j]["max_y"], b.global_position.y)
+				records[j]["max_v"] = maxf(records[j]["max_v"], b.linear_velocity.length())
+				records[j]["slid"] = maxf(records[j]["slid"], b.global_position.distance_to(records[j]["start"]))
+		var all_done = true
+		for r in records:
+			if r["age"] < 0.0:
+				all_done = false
+		if all_done:
+			break
+	var n_settled = 0
+	var n_rest = 0
+	var n_lying = 0
+	var worst_age = 0.0
+	var worst_h = 0.0
+	var worst_v = 0.0
+	var worst_y = 0.0
+	for r in records:
+		if r["age"] >= 0.0:
+			n_settled += 1
+			worst_age = maxf(worst_age, r["age"])
+			if r["rest"] >= RidersBalance.BIKE_SETTLE_TIME:
+				n_rest += 1
+			if r["side"] != 0.0:
+				n_lying += 1
+			worst_y = maxf(worst_y, absf(r["y"]))
+		worst_h = maxf(worst_h, r["max_y"])
+		worst_v = maxf(worst_v, r["max_v"])
+	for r in records:
+		print("    v0 %.1f  max_v %.1f  max_y %.2f  slid %.1f  age %.1f  rest %.1f  side %.0f" % [r["speed"], r["max_v"], r["max_y"], r["slid"], r["age"], r["rest"], r["side"]])
+	print("  %d Abwürfe: liegen nach höchstens %.1f s, höchstes Tempo %.1f m/s, höchster Punkt %.2f m" % [records.size(), worst_age, worst_v, worst_h])
+	ok(records.size() >= 8, "mindestens acht Abwürfe möglich (%d)" % records.size())
+	ok(n_settled == records.size(), "alle Räder bleiben liegen (%d von %d)" % [n_settled, records.size()])
+	ok(n_rest >= records.size() - 1, "fast alle liegen ruhig, nicht durch die Zeitgrenze (%d von %d)" % [n_rest, records.size()])
+	ok(n_lying >= records.size() - 1, "fast alle liegen auf der Seite (%d von %d)" % [n_lying, records.size()])
+	ok(worst_h < 2.5, "kein Rad fliegt davon (höchster Punkt %.2f m)" % worst_h)
+	ok(worst_v < 14.0, "kein Rad wird zum Geschoss (höchstes Tempo %.1f m/s)" % worst_v)
+	ok(worst_age < RidersBalance.BIKE_MAX_AGE, "alle liegen vor der Zeitgrenze von %.0f s (%.1f s)" % [RidersBalance.BIKE_MAX_AGE, worst_age])
+	await frames(30)
+
+
 ## Die Richtung (waagerecht), in der vom Punkt aus am meisten Platz ist.
 func free_dir(p: Vector3) -> Vector3:
 	var best = Vector3.RIGHT
@@ -474,7 +597,18 @@ func _check_hygiene() -> void:
 			live_riders += 1
 	ok(live_riders == 0, "keine hängenden Verweise bei den abgeworfenen Fahrern")
 	ok(tr.sim.overlaps(0.05) == 0, "keine Überlappung im Verkehr")
-	ok(rs.riders.size() <= RidersBalance.MAX_RIDER_PEDS + 1, "abgeworfene Fahrer bleiben unter der Obergrenze (%d)" % rs.riders.size())
+	# Aufräumen: weit weg vom Spieler verschwinden Fahrer und liegende Räder
+	var riders_before: int = rs.riders.size()
+	var landed_before: int = rs.landed.size()
+	main.player.global_position = Vector3(190.0, 1.0, 190.0)
+	main.player.velocity = Vector3.ZERO
+	await frames(180)
+	ok(rs.riders.size() == 0 and rs.landed.size() == 0, "weit vom Spieler weg wird aufgeräumt: Fahrer %d → %d, Räder %d → %d" % [riders_before, rs.riders.size(), landed_before, rs.landed.size()])
+	var stale := 0
+	for w in main.riding.wheelers:
+		if not is_instance_valid(w):
+			stale += 1
+	ok(stale == 0, "Riding.wheelers enthält keine freigegebenen Räder")
 	# Spielstand
 	var d: Dictionary = rs._save_section()
 	ok(int(d["pulled"]) >= 1 and int(d["bikes_down"]) >= 3, "Zähler im Spielstand: gezogen %d, Räder gestürzt %d" % [int(d["pulled"]), int(d["bikes_down"])])

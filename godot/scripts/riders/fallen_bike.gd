@@ -13,7 +13,12 @@ extends RigidBody3D
 signal settled(bike: FallenBike)
 
 const LAYER := 32                       # Ebene der Gegenstände (wie `PhysProps.LAYER`; hier als eigene Zahl, ohne das andere zu kennen)
-const MASK := 1 | 4 | 16 | 32           # Welt, Fahrzeuge, Ragdoll-Knochen, Gegenstände
+## Nur die Welt (1). Nicht der Fahrer (Ragdoll-Knochen, 16): Er sitzt beim Abwurf noch auf dem Rad, die Formen überlappen, und die
+## Physik würde beide wegschleudern. Auch keine Fahrzeuge (4): Autos des Verkehrs sind bewegte Körper ohne Masse, ein Wagen hinter
+## dem Rad würde es wie ein Schneepflug vor sich herschieben. Sie halten vor liegenden Rädern an (Hindernisliste) oder fahren darüber.
+const MASK := 1
+const MAX_SPEED := 14.0                 # m/s: alles darüber ist ein Physikfehler (Überlappung) und wird gekappt
+const MAX_SPIN := 16.0                  # rad/s
 
 var kind := "bike"
 var two: TwoWheeler                     # das Modell (Darstellung)
@@ -72,7 +77,7 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	# Darstellung: das Modell sitzt im Ursprung des Körpers
 	model.transform = Transform3D.IDENTITY
 	add_child(model)
-	global_transform = xf
+	global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.04, 0))       # etwas über dem Boden, nie darin
 	var fwd := -xf.basis.z
 	var keep := RidersBalance.BIKE_KEEP_SPEED
 	linear_velocity = Vector3(vel.x, 0.0, vel.z) * keep
@@ -80,6 +85,13 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	angular_velocity = fwd * (-tumble_side * RidersBalance.BIKE_TUMBLE)
 	spin = absf(vel.dot(Vector3(fwd.x, 0.0, fwd.z))) / _wheel_r
 	_prev_v = linear_velocity
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if state.linear_velocity.length() > MAX_SPEED:
+		state.linear_velocity = state.linear_velocity.normalized() * MAX_SPEED
+	if state.angular_velocity.length() > MAX_SPIN:
+		state.angular_velocity = state.angular_velocity.normalized() * MAX_SPIN
 
 
 func _physics_process(delta: float) -> void:

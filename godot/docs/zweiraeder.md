@@ -1,0 +1,91 @@
+# Zweiradfahrer (Auftrag 55, Strang „riders“)
+
+Rad- und Rollerfahrer im Verkehr sind keine Kulisse mehr: Man kann sie vom Rad holen, schlagen und erschießen, das Auto des
+Spielers wirft sie ab. Das Rad bleibt danach als echtes Physikobjekt liegen und lässt sich wieder aufheben; der Fahrer fällt
+als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad trifft, wirft ihn ab.
+
+## Bedienung
+
+| Was | Wie | Folge |
+| --- | --- | --- |
+| Vom Rad holen | Fahrer ansehen (bis 3,4 m), **E** („E  Runterziehen“) | Fahrer fällt, Rad rutscht und kippt; Verbrechen `assault` |
+| Schlagen | linke Maustaste auf den Fahrer | 70 % werfen ihn ab (`PUNCH_KNOCKDOWN_CHANCE`), sonst wackelt er und wird langsamer |
+| Erschießen | Pistole auf den Fahrer | Kopf ×2,6, Rumpf ×1, Rad unten: fällt zu 80 %, kaum Schaden; Blut wie bei Passanten; Tod = Verbrechen `kill` |
+| Rammen | Spielerauto trifft ein Zweirad (ab `RAM_SPEED` des Verkehrs) | Fahrer fliegt mit dem Schwung des Autos; ab 16 m/s Annäherung tot |
+| Rad aufheben | zum liegenden Rad gehen, **E** („E  Aufsteigen“) | wie bei jedem Rad: es richtet sich auf, der Spieler sitzt darauf |
+| Selbst vom Auto getroffen | auf dem Rad, ein Auto rammt (ab 3 m/s) | Spieler fliegt vom Rad, 2,6 s ohne Handlung, Rad rutscht weiter |
+
+Testmenü (F2), Gruppe „Zweiräder“: „Radfahrer vor dir erzeugen“, „Roller-Fahrer vor dir erzeugen“, „Nächsten Fahrer vom Rad werfen“
+und der Ort „Zum nächsten Radfahrer“. Start ohne das System: `-- --riders=0` oder `-- --systems=…` ohne `riders`.
+
+## Aufbau
+
+```
+scripts/riders/riders_balance.gd   alle Stellwerte (Schalter ENABLED, PUNCH_ON, SHOT_ON, RAM_ON, PLAYER_THROWN_ON)
+scripts/riders/riders_system.gd    das System: Fragen des Verkehrs (hint_for, pull_rider, punch_rider, shoot_rider), knock_off, Takt, Aufräumen
+scripts/riders/fallen_bike.gd      das Rad ohne Fahrer als RigidBody3D
+tools/check_riders.gd              Prüfung mit Zahlen (ohne Bild)
+```
+
+Eingriffe in andere Dateien (klein, örtlich, alle mit „Auftrag 55“ kommentiert):
+
+* `traffic_body.gd`: `has_rider`, `take_two`, `interact_hint`/`interact` (E), `take_punch`, `take_shot`; fragen die Gruppe `riders_handler`.
+  Fehlt das System, sind sie leer: kein Hinweis, Schläge und Schüsse gehen wie vorher an das Fahrzeug.
+* `traffic_system.gd`: `detach_two_wheeler(body, reason)` nimmt das Fahrzeug sauber aus der Rechnung (Reservierungen, Körper, Zuordnung);
+  Gruppe `road_obstacles` (Dinge mit `obstacle_info()`) wird in `_refresh_obstacles` zu Hindernissen für Autos; `_check_rams` fragt bei
+  Zweirädern das Ereignis `rider_rammed`; `_check_contacts` ruft `riding.throw_rider`, wenn der Spieler auf dem Rad getroffen wird.
+* `traffic_sim.gd`: `spawn_at(kind, pos, dir, speed)` setzt ein Fahrzeug auf die nächste Spur (Prüfskripte, Testmenü).
+* `two_wheeler.gd`: `skid` (rutscht ohne Fahrer aus, Räder drehen), `lay_down`, `clear_rider`, `obstacle_info`, Gruppe `road_obstacles`, solange es liegt.
+* `riding.gd`: `adopt` (nimmt ein Rad aus dem Verkehr auf), `release`, `throw_rider`; `_on_crashed` lässt das Rad weiterrutschen.
+* `player.gd` (`_resolve_punch`) und `weapons/shot.gd` (`apply`): ein Körper mit `take_punch` bzw. `take_shot` bekommt Schlag und Schuss.
+* `main.gd`: eine Zeile in `SYSTEMS`.
+
+## Ablauf eines Abwurfs (`RidersSystem.knock_off`)
+
+1. Lage, Tempo und Seed des Fahrzeugs merken; das Modell (`TwoWheeler`) mit `TrafficBody.take_two()` herausnehmen.
+2. `TrafficSystem.detach_two_wheeler`: Fahrzeug aus `TrafficSim` (`remove_vehicle`, Reservierungen weg), Eintrag aus `bodies`, leerer Körper wird freigegeben.
+3. `FallenBike` (RigidBody3D, Ebene 32, Gruppen `physprops`, `road_obstacles`) übernimmt das Modell: Form = dünne hohe Platte (Rahmen und Räder)
+   plus Lenker und Sattel oben, Reibung 0,85, Dämpfung `BIKE_*`. Es startet mit 80 % des Tempos, einer Drehung zur Seite und dem Stoß.
+   Die Räder drehen noch kurz (`WHEEL_SPIN_DECAY`). Autos halten vor ihm (Hindernis).
+4. Der Fahrer wird ein `Pedestrian` mit dem Aussehen des Fahrers (gleicher Seed), `health` = 55 minus Schaden und Sturz; zwei Physikbilder
+   später beginnt die Ragdoll mit dem Schwung des Rades (`LAUNCH_KEEP_SPEED`) und dem Stoß. Tot (`kill`): bleibt liegen. Schwer verletzt
+   (`stay_down`): bleibt liegen. Sonst steht er auf (`can_get_up_always`).
+5. Liegt das Rad ruhig (0,7 s unter 0,12 m/s) oder ist es 9 s unterwegs, wird es ein ganz normales `TwoWheeler` auf der Seite
+   (`Riding.adopt`, `lay_down`): aufsteigbar, ohne Fahrer. Der Starrkörper verschwindet; der Wechsel springt nicht (gleiche Neigung 1,35 rad).
+6. Nach dem Aufstehen würfelt der Fahrer (fester Samen `SEED`): flieht 50 %, pöbelt 25 % (4,5 s, dann flieht er), ruft die Polizei 13 %
+   (5 s am Telefon, dann `crime` `assault` mit `witness`), geht auf den Spieler los 12 % (geschlagene 32 %).
+7. Aufräumen: Räder nach 50 s, wenn der Spieler weiter als 14 m weg ist (oder weiter als 80 m); Fahrer nach der Flucht; Tote nach 40 s
+   außer Sicht. Höchstens 8 Fahrer und 8 Räder zugleich.
+
+## Ereignisse
+
+| Ereignis | Daten | Sender |
+| --- | --- | --- |
+| `rider_rammed` | `body`, `velocity`, `speed`, `handled` (Antwort) | Verkehr, wenn das Spielerauto ein Zweirad rammt |
+| `rider_knocked_off` | `rider` (Pedestrian), `bike` (FallenBike), `cause` (`pull`, `punch`, `shot`, `ram`, `test`), `dead`, `pos` | riders |
+| `rider_bike_landed` | `bike` (TwoWheeler), `pos` | riders, wenn das Rad liegt und aufsteigbar ist |
+| `player_thrown_from_bike` | `pos`, `speed` | Riding, wenn ein Auto den Spieler abwirft |
+| `crime` | `assault` beim Ziehen und Schlagen und beim Anruf des Fahrers; `kill` durch die Waffe | riders, Waffe |
+
+Spielstand: Abschnitt `riders` mit den Zählern (`pulled`, `punched`, `shot`, `killed`, `rammed`, `stood_up`, `bikes_down`, `bikes_landed`).
+
+## Stellwerte (`riders_balance.gd`)
+
+Alle Zahlen stehen dort mit Kommentar: Reichweite zum Ziehen (3,4 m), Schlagwirkung, Trefferzonen (Kopf ab 1,38 m, Rad unter 0,85 m),
+Sturzschaden (1,6 je m/s, höchstens 22), Masse und Dämpfung des Rades, Wartezeit bis „liegt“, Reaktionsanteile, Aufräumzeiten,
+Wurf des Spielers (ab 3 m/s, 2,6 s Aufstehzeit). Jede Neuerung hat einen Schalter; `ENABLED := false` schaltet das ganze System ab.
+
+## Prüfen
+
+`godot --headless --path godot --script tools/check_riders.gd` (Spiel mit `--systems=traffic,crime,riders,cheats`): Hinweis und Fokus, Ziehen
+(Verkehrsrechnung ohne Fahrzeug, Körper, Starrkörper, Ragdoll), Rutschen und Liegenbleiben, Rad aufsteigbar, Fahrer steht auf und reagiert,
+Reichweite, Schläge, Kopf-, Rumpf- und Radtreffer, zwei Tote mit `kill`, Rammen, Spieler vom Auto abgeworfen (Rutschweg), Testmenü,
+Physik von zehn Abwürfen (Liegezeit, Höhe, Lage), Aufräumen ohne hängende Verweise. Endet mit `N Prüfungen, M Fehler`.
+
+## Grenzen
+
+* Fahrer und Rad unter ein Auto geraten lassen: nicht gebaut (das Überfahren von Passanten ist Sache des Strangs `impact`; die
+  Fahrer sind danach normale Passanten und im Verkehr als Hindernis (`road_obstacles`) sichtbar).
+* Die Stadtbahn und Busse behandeln liegende Räder nur über die Hindernisliste der Autos.
+* Bild: Wie das Rad fällt und wie der Fahrer fliegt, ist headless nur in Zahlen geprüft; „fühlt sich gut an“ muss der Spieler ansehen
+  (Stellwerte `BIKE_TUMBLE`, `BIKE_KEEP_SPEED`, `LAUNCH_UP`).
