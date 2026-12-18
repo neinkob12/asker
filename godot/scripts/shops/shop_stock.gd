@@ -53,6 +53,14 @@ static func refresh(state: Dictionary, shop_id: String, wares: Array, now_hours:
 		st["stamp"] = now_hours          # Uhr zurückgestellt (Testmenü)
 
 
+## Alle Fächer eines Ladens voll (Testmenü).
+static func fill(state: Dictionary, shop_id: String, wares: Array, now_hours: float, day: int) -> void:
+	var n := {}
+	for w in wares:
+		n[String(w["id"])] = max_of(w)
+	state[shop_id] = {"stamp": now_hours, "day": day, "n": n}
+
+
 static func count(state: Dictionary, shop_id: String, ware: Dictionary) -> int:
 	if unlimited(ware):
 		return max_of(ware)

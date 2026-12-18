@@ -689,6 +689,9 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	add.call("Läden", "Ladenzeit: Mittag", func() -> String: return _set_hour_cheat(12.0))
 	add.call("Läden", "Läden auffüllen", func() -> String:
 		_stock.clear()
+		if _current != null:
+			# Wer gerade im Laden steht: das Regal hier sofort neu anlegen (sonst zählt `change` ins Leere).
+			ShopStock.fill(_stock, _current.shop_id, _current.kind_def.get("wares", []), _now_hours(), GameState.day)
 		return "Alle Regale sind wieder voll.")
 
 

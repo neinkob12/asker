@@ -244,6 +244,25 @@ func _initialize() -> void:
 		ok(out, "…und ist hinaus")
 		await leave_now()
 
+	# --- E7c: Testmenü „Läden auffüllen“ im Laden: das Regal hier ist voll und zählt danach wieder ---
+	var holder := {}
+	EV.send("cheats_collect", {
+		"add": func(_group: String, label: String, fn: Callable) -> void: holder[label] = fn,
+		"place": func(_label: String, _pos: Vector3) -> void: pass,
+	})
+	ok(holder.has("Läden auffüllen") and holder.has("Ladenzeit: Mitternacht") and holder.has("Ladenzeit: Mittag"), "Testmenü: Einträge der Läden da")
+	if holder.has("Läden auffüllen") and not ShopStock.unlimited(ware):
+		set_time(12.0, 2, 3)
+		await enter(sm)
+		sys.take_ware(sm, ware)
+		sys.take_ware(sm, ware)
+		(holder["Läden auffüllen"] as Callable).call()
+		ok(sys.stock_of(sm, ware) == ShopStock.max_of(ware), "Auffüllen im Laden: Regal voll (%d)" % sys.stock_of(sm, ware))
+		sys.take_ware(sm, ware)
+		ok(sys.stock_of(sm, ware) == ShopStock.max_of(ware) - 1, "danach zählt das Nehmen wieder")
+		sys.put_back_basket(true)
+		await leave_now()
+
 	# --- E8: Überfall-Variante bleibt nicht hängen; Neues Spiel verwirft sie ---
 	var ext: Node = sys.robbery_ext
 	ext.variant = {"safe": true, "gun": true, "silent": false, "camera": true}
