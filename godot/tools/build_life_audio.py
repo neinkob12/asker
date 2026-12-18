@@ -11,7 +11,9 @@ damit die .import-Dateien entstehen (die gehören mit ins Repository).
   thunder_0..2.wav                 Donner: Knall, Grollen mit Nachhall (4 bis 7 s), tief gefiltert
   coo_0/1.wav, wings.wav           Taube: Gurren (drei Silben), Flügelschlag beim Auffliegen
   caw_0/1.wav                      Krähe
-  busker.wav                       Straßenmusiker: gezupfte Gitarre (Karplus-Strong), Akkordfolge als Schleife (16 s)
+  busker.wav                       Straßenmusiker: gezupfte Gitarre (Karplus-Strong), Akkordfolge als Schleife (gut 10 s)
+  wind.wav                         Wind: breitbandiges Rauschen mit langsamem Auf- und Abschwellen (10 s, periodisch)
+  lantern_hum.wav                  Laternenbrummen: 100 Hz mit Obertönen und feinem Knistern (2 s, periodisch)
   radio_beat.wav, radio_talk.wav, radio_classic.wav
                                    Autoradio: ruhiger Beat, Nachrichten-Gemurmel (Formantrauschen, keine Wörter), Klassik-ähnlich;
                                    je 48 s als Schleife, 22,05 kHz mono
@@ -73,6 +75,33 @@ def rain(name, density, bright, peak_db):
     wob = 1.0 + 0.12 * np.sin(2 * np.pi * np.arange(n) / SR * 0.25 + r.uniform(0, 6.28))
     x = (base / np.std(base) * 0.55 + hush / np.std(hush) * 0.25 + drops / (np.std(drops) + 1e-9) * 0.22) * wob
     write_wav(name, normalize(x, peak_db))
+
+
+# ------------------------------------------------------------------------------------------------ Wind und Laterne
+
+def wind():
+    n = SR * 10
+    r = rng_for("wind")
+    base = fft_filter(r.standard_normal(n), lo=90.0, hi=900.0, order=3)
+    whistle = fft_filter(r.standard_normal(n), lo=1100.0, hi=2400.0, order=4)
+    t = np.arange(n) / SR
+    swell = 0.55 + 0.30 * np.sin(2 * np.pi * t / 10.0 * 1.0 + 0.7) + 0.15 * np.sin(2 * np.pi * t / 10.0 * 3.0 + 2.1)
+    x = (base / np.std(base) * 0.8 + whistle / np.std(whistle) * 0.12 * (0.5 + 0.5 * np.sin(2 * np.pi * t / 10.0 * 2.0))) * swell
+    write_wav("wind", normalize(x, -8.0))
+
+
+def lantern_hum():
+    n = SR * 2
+    r = rng_for("lantern_hum")
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * 100.0 * t) * 0.6 + np.sin(2 * np.pi * 200.0 * t + 0.4) * 0.25 + np.sin(2 * np.pi * 300.0 * t + 1.1) * 0.12
+    x += np.sin(2 * np.pi * 50.0 * t) * 0.08
+    crackle = np.zeros(n)
+    idx = r.integers(0, n, 14)
+    crackle[idx] = r.uniform(0.2, 1.0, len(idx))
+    crackle = fft_filter(crackle, lo=2500.0, hi=6000.0, order=2)
+    x = x / np.std(x) * 0.7 + crackle / (np.std(crackle) + 1e-9) * 0.05
+    write_wav("lantern_hum", normalize(x, -12.0))
 
 
 # ------------------------------------------------------------------------------------------------ Donner
@@ -365,6 +394,7 @@ JOBS = {
     "thunder": lambda: (thunder("thunder_0", 6.0, 220.0, 1), thunder("thunder_1", 4.6, 300.0, 2), thunder("thunder_2", 7.0, 170.0, 3)),
     "birds": lambda: (coo("coo_0", 360.0, 1), coo("coo_1", 330.0, 2), wings(), caw("caw_0", 520.0), caw("caw_1", 460.0)),
     "busker": busker,
+    "wind": lambda: (wind(), lantern_hum()),
     "radio": lambda: (radio_beat(), radio_talk(), radio_classic()),
 }
 

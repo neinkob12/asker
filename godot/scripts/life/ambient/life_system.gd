@@ -56,7 +56,8 @@ func setup(g: Node) -> void:
 	_add_part("pigeons", "res://scripts/life/ambient/pigeons.gd", B.PIGEONS_ENABLED and String(args.get("tauben", "1")) != "0")
 	_add_part("people", "res://scripts/life/ambient/street_people.gd", B.STREET_PEOPLE_ENABLED and String(args.get("leute", "1")) != "0")
 	_add_part("radio", "res://scripts/life/ambient/car_radio.gd", B.RADIO_ENABLED)
-	_add_part("litter", "res://scripts/life/ambient/litter.gd", B.WIND_ENABLED)
+	_add_part("litter", "res://scripts/life/ambient/litter.gd", B.WIND_ENABLED and model != null)
+	_add_part("lanterns", "res://scripts/life/ambient/lanterns.gd", B.LANTERN_HUM_ENABLED)
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_changed)
 	Events.on("shop_left", _on_shop_changed)
@@ -203,6 +204,7 @@ func _process(delta: float) -> void:
 		if sound != null:
 			var muffle := -9.0 if indoor else (-5.0 if game.call("player_mode") == "car" else 0.0)
 			sound.set_rain(rain, muffle)
+			sound.set_wind(model.wind_gust if B.WIND_ENABLED else 0.0, muffle)
 		if umbrellas != null:
 			umbrellas.tick(rain, delta)
 		_send_event(false)

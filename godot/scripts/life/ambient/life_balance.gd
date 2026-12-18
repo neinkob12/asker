@@ -15,7 +15,8 @@ const STREET_PEOPLE_ENABLED := true      # Gäste im Café, Gruppen, Raucher, St
 const PIGEONS_ENABLED := true            # Taubenschwarm am Platz
 const CROWS_ENABLED := true              # Krähen nachts (selten)
 const WINDOWS_ENABLED := true            # Fensterlichter nach Uhrzeit, Fernseher-Flackern
-const WIND_ENABLED := true               # Wind, Papier weht
+const WIND_ENABLED := true               # Wind (Geräusch) und Papier, das weht
+const LANTERN_HUM_ENABLED := true        # Laternen brummen leise (nachts, nur die nächsten)
 const RADIO_ENABLED := true              # Autoradio
 
 # --- Wetter: Zustände ---
@@ -97,7 +98,8 @@ const RAIN_LIGHT_DB := -17.0             # Lautstärke bei voller Stärke der je
 const RAIN_HEAVY_DB := -11.0
 const RAIN_INDOOR_DB := -20.0            # im Laden ist der Regen dumpf und leiser
 const RAIN_CAR_DB := -6.0                # im Auto etwas gedämpft
-const WIND_SOUND_DB := -22.0
+const WIND_SOUND_DB := -14.0             # Windschleife bei voller Stärke (Gewitter)
+const WIND_SOUND_MIN := 0.12             # darunter ist es still
 
 # --- Passanten bei Regen ---
 const UMBRELLA_SHARE := 0.6              # so viele der Passanten in Reichweite tragen bei kräftigem Regen einen Schirm
@@ -183,8 +185,16 @@ const WINDOW_LIT_BY_HOUR := [            # (Stunde, Anteil beleuchteter Fenster)
 const TV_FLICKER_BY_HOUR := [[0.0, 0.5], [2.0, 0.2], [6.0, 0.0], [17.0, 0.0], [19.0, 0.5], [22.0, 0.9], [24.0, 0.5]]
 const WIND_GUST_PERIOD := 17.0           # Sekunden, in denen der Wind auf- und abschwillt
 const LITTER_MAX := 24                   # Papierstücke (Teilchen), die bei Wind wehen
-const LITTER_WIND_MIN := 0.3
-const LITTER_RANGE := 14.0
+const LITTER_WIND_MIN := 0.2             # erst ab dieser Böenstärke weht Papier
+const LITTER_RAIN_MAX := 0.4             # bei stärkerem Regen weht nichts (nasses Papier fliegt nicht)
+const LITTER_RANGE := 14.0               # um den Spieler herum (Meter)
+const LITTER_SPEED := 3.5                # Windgeschwindigkeit bei voller Stärke (m/s)
+const LITTER_LIFETIME := 4.0
+const LANTERN_HUM_RANGE := 16.0          # so nah an einer Laterne hört man sie
+const LANTERN_HUM_SLOTS := 3             # höchstens so viele brummen gleichzeitig
+const LANTERN_HUM_DB := -26.0
+const LANTERN_HEIGHT := 4.4              # Lampenkopf über dem Boden (Meter)
+const LANTERN_HOURS := [18.5, 30.5]      # brennen von abends bis in den Morgen (30,5 = 6:30 am nächsten Tag)
 
 # --- Autoradio ---
 const RADIO_STATIONS := [

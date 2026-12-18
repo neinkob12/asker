@@ -228,7 +228,13 @@ func part_scene() -> void:
 	ok(sys.rain_fx.visible_particles() == 0, "bei klarem Wetter keine Regenteilchen")
 	var sky_clear: Color = dn.sky_mat.sky_top_color
 	ok(traffic != null and absf(float(traffic.sim.speed_scale) - 1.0) < 0.001, "Verkehr fährt voll Tempo")
+	# Ein Passant, der einen Schirm tragen darf, und der Spieler daneben (die Passanten sind über die ganze Welt verteilt)
 	var ped0 = main.peds.peds[0]
+	for cand in get_nodes_in_group("pedestrians"):
+		if sys.umbrellas._fit(cand) and sys.umbrellas._share_of(cand):
+			ped0 = cand
+			break
+	main.player.global_position = ped0.global_position + Vector3(2.0, 0.5, 0.0)
 	var walk0: float = ped0.walk_factor
 
 	sys.set_weather("shower")
@@ -622,6 +628,50 @@ func part_windows() -> void:
 		GS.hour = 11.0
 		sys._slow_update()
 		ok(float(fac.get_shader_parameter("tv_flicker")) < 0.05, "vormittags kein Fernsehflackern")
+	# Wind: Papier weht nur bei Böen, der Wind ist zu hören; Laternen brummen nur nachts
+	var litter = sys.parts.get("litter")
+	ok(litter != null, "Teil Papier ist geladen")
+	if litter != null:
+		sys.set_weather("clear")
+		await run_node(litter, 1.0, 0.1, sys)
+		ok(not litter.active and not litter.particles.emitting, "bei Windstille weht kein Papier")
+		ok(sys.sound.last_volume["wind"] < -60.0, "bei Windstille kein Windgeräusch")
+		sys.set_weather("cloudy")
+		var seen_litter := false
+		var loudest := -80.0
+		for i in 120:
+			sys._process(0.25)
+			litter._process(0.25)
+			loudest = maxf(loudest, float(sys.sound.last_volume["wind"]))
+			if litter.active:
+				seen_litter = true
+			if i % 8 == 0:
+				await physics_frame
+		ok(seen_litter and litter.visible_pieces() <= B.LITTER_MAX, "bei Böen weht Papier (höchstens %d Stück)" % B.LITTER_MAX)
+		ok(loudest > -60.0 or sys.sound.load_stream("wind") == null, "bei Wind hört man ihn (lauteste Stelle %.0f dB)" % loudest)
+		sys.set_weather("storm")
+		sys._process(0.25)
+		litter._process(0.25)
+		ok(not litter.active, "bei Starkregen weht kein Papier (nasses Papier fliegt nicht)")
+		sys.set_weather("cloudy")
+		sys.indoor = true
+		litter._process(0.1)
+		ok(not litter.active, "im Laden weht kein Papier")
+		sys.indoor = false
+		sys.set_weather("clear")
+	var lan = sys.parts.get("lanterns")
+	ok(lan != null and lan.lanterns.size() >= 50, "Laternen gefunden (%d)" % (lan.lanterns.size() if lan != null else 0))
+	if lan != null:
+		var p0: Vector3 = lan.lanterns[0]
+		main.player.global_position = Vector3(p0.x + 2.0, 0.5, p0.z)
+		GS.hour = 23.0
+		lan._timer = 0.0
+		lan._process(0.1)
+		ok(lan.playing_count() >= 1 and lan.playing_count() <= B.LANTERN_HUM_SLOTS, "nachts brummen Laternen (%d, höchstens %d)" % [lan.playing_count(), B.LANTERN_HUM_SLOTS])
+		GS.hour = 12.0
+		lan._timer = 0.0
+		lan._process(0.1)
+		ok(lan.playing_count() == 0, "tagsüber brummt keine Laterne")
 	await free_main()
 	await new_main({"systems": "none", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13"})
 	var fac2: ShaderMaterial = Mats.facade()

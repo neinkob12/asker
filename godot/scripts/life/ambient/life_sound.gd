@@ -13,12 +13,13 @@ var enabled := true:
 			_silence()
 var rain_light: AudioStreamPlayer
 var rain_heavy: AudioStreamPlayer
+var wind_loop: AudioStreamPlayer
 var _streams := {}
 var _thunder_player: AudioStreamPlayer
 var _last_thunder := -1
 var _rng := RandomNumberGenerator.new()
 var thunders_played := 0
-var last_volume := {"light": -80.0, "heavy": -80.0}
+var last_volume := {"light": -80.0, "heavy": -80.0, "wind": -80.0}
 
 
 func setup() -> void:
@@ -27,6 +28,7 @@ func setup() -> void:
 	_rng.seed = 5515
 	rain_light = _loop("rain_light")
 	rain_heavy = _loop("rain_heavy")
+	wind_loop = _loop("wind")
 	_thunder_player = AudioStreamPlayer.new()
 	_thunder_player.bus = _bus("Effects")
 	add_child(_thunder_player)
@@ -80,6 +82,13 @@ func set_rain(rain: float, muffle_db := 0.0) -> void:
 	var w_heavy := smoothstep(0.42, 0.95, rain)
 	_set_player(rain_light, w_light, B.RAIN_LIGHT_DB + muffle_db, "light")
 	_set_player(rain_heavy, w_heavy, B.RAIN_HEAVY_DB + muffle_db, "heavy")
+
+
+## Wind (0 bis 1): leise Schleife, ab `WIND_SOUND_MIN`; drinnen und im Auto gedämpft.
+func set_wind(wind: float, muffle_db := 0.0) -> void:
+	if wind_loop == null:
+		return
+	_set_player(wind_loop, smoothstep(B.WIND_SOUND_MIN, 0.8, wind), B.WIND_SOUND_DB + muffle_db, "wind")
 
 
 func _set_player(p: AudioStreamPlayer, weight: float, base_db: float, key: String) -> void:
@@ -138,6 +147,6 @@ func play_at(base: String, where: Vector3, volume_db := 0.0, pitch := 1.0, max_d
 
 
 func _silence() -> void:
-	for p in [rain_light, rain_heavy, _thunder_player]:
+	for p in [rain_light, rain_heavy, wind_loop, _thunder_player]:
 		if p != null and p.playing:
 			p.stop()
