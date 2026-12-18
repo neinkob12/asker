@@ -359,12 +359,15 @@ func _build_room(p: ShopPlace) -> void:
 	var wares: Array = p.kind_def.get("wares", [])
 	ShopStock.refresh(_stock, p.shop_id, wares, _now_hours(), GameState.day)
 	_build_shelves(p, wares)
+	var grid := ShopGrid.new(float(_room_info["w"]), float(_room_info["d"]))
 	customers = ShopCustomers.new()
 	customers.name = "Kunden"
+	customers.grid = grid
 	_room.add_child(customers)
 	customers.setup(self, game, p, _room, _room_info, clerk)
 	theft = ShopTheft.new()
 	theft.name = "Diebstahl"
+	theft.grid = grid
 	_room.add_child(theft)
 	theft.setup(self, game, p, customers)
 	_refresh_basket_hud()

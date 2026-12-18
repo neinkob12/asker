@@ -67,7 +67,61 @@ ohne Schatten.
 
 ## Eine Ware ergänzen
 
-`wares` der Art in `shop_kinds.json`: `{ "name", "price" (Euro, Bargeld), "heal" (Gesundheit) }`; zwei bis vier je Art.
+`wares` der Art in `shop_kinds.json`: `{ "id", "name", "price" (Euro), "heal" (Gesundheit), "kind", "stock" }` (zwei bis fünf je Art).
+`kind` ist eine von essen, trinken, medizin, pflaster, zubehoer, kleidung, tasche, blumen, buch, dienst (Text in
+`ShopWare.KIND_TEXT`); `stock` ist die Höchstzahl im Regal (ab 50 unbegrenzt, etwa Haarschnitt). Dazu optional `joints` (Joints dazu),
+`attention` (Polizei-Aufmerksamkeit, negativ = unauffälliger, etwa Kapuzenpulli, Mütze, Sonnenbrille, Haarschnitt) und `bag`
+(Tasche: mehr Platz im Korb). Pflaster senden zusätzlich das Ereignis `bandage_used {shop, ware}` (Wunden versorgt).
+
+## Auftrag 55: mehr Läden, Leben, Einkaufen, Klauen, Überfall-Varianten, Ladenschluss
+
+Alles hat einen Schalter in `ShopBalance` (`SHELVES_ENABLED`, `CUSTOMERS_ENABLED`, `THEFT_ENABLED`, `ROBBERY_VARIANTS_ENABLED`,
+`CLOSING_ENABLED`, `FRONT_LIGHTS_ENABLED`); auf `false` läuft der Laden wie vorher. Alle Zahlen stehen kommentiert in
+`shop_balance.gd`.
+
+**Mehr Läden und Arten.** 67 betretbare Läden in 21 Arten (vorher 24 in 7). Neue Räume (eine Datei je Art in
+`interiors/kinds/`): Apotheke, Friseur, Späti, Elektro/Handy, Kleidung/Mode, Blumen, Bücher, Fahrrad, Optiker, Bank, Döner (neu
+gebaut). Sie bauen mit `RoomProps2` (Regale mit Warenfach, Kleiderstange, Friseurstuhl, Spiegel, Fahrrad, Blumeneimer, Geldautomat …)
+und melden ihre **Warenfächer** (`stations`) und **Standplätze für Kunden** (`spots`) im Ergebnis des Raums. Neue Läden entstehen
+über `tools/build_shops.py` (`ENTER_TOTAL`, `ENTER_RADIUS_FAR`), `placement.json` bleibt gleich (`compare_placement.py`).
+
+**Einkaufen am Regal.** Ein Fach (`ShelfSpot`, Ebene 1, 2 cm vor dem Möbel) zeigt „E  <Ware> nehmen (<Preis>)“ oder „ausverkauft“;
+E legt die Ware in den **Korb** (`BASKET_MAX`, jede Tasche gibt `BASKET_BAG_BONUS` dazu; Anzeige oben links). Am Tresen sagt der
+Verkäufer „E  Bezahlen (<Summe>)“: das Fenster zeigt den Korb mit „Bezahlen“ und „Alles zurücklegen“, darunter weiter die
+Schnellkauf-Waren. Bezahlt wird **erst mit Schwarzgeld, dann mit sauberem Geld** (`ShopWare.pay`), jede Ware wirkt
+(`ShopWare.apply`). Die Läden der alten Räume (Kiosk, Supermarkt …) haben noch keine Regalfächer; dort gilt nur der Schnellkauf.
+
+**Bestand.** Jede Ware hat `stock` (siehe oben). Genommen heißt Bestand minus eins, zurückgelegt plus eins. Über Spielstunden füllt
+es sich nach (`STOCK_RESTOCK_HOURS`), über Nacht ist je Ware fest gewürfelt (`STOCK_DAILY_SOLD_MAX`) etwas „verkauft“ (Tagesgeschäft).
+Der Bestand steht im Spielstand (Abschnitt `shops`: `stock`, `bag`).
+
+**Kunden im Laden** (`ShopCustomers`). 0 bis 3 je Laden, fest gewürfelt aus Laden, Tag und Stunde (Mittag und früher Abend voll,
+nachts leer, Kneipen und Späti abends) mit der Obergrenze je Art (`CUSTOMER_DENSITY`). `Pedestrian`-Figuren mit festem Aussehen aus der
+Ladenkennung, Gruppe `shoppers` (nicht `pedestrians`, darum keine Weltpanik von `crime/panic.gd`), Kinder des Raums. Sie schlendern
+zwischen Standplätzen der Art oder stehen in der Schlange an der Kasse (`QUEUE_KINDS`). Zieht der Spieler die Waffe (liest die
+Eigenschaft `armory` des Systems `crime`, falls es läuft) oder fällt ein Schuss (`weapon_fired`), heben sie die Hände, rennen dann
+auf eigenem Weg zur Tür und sind weg (Ereignis `shop_panic {shop, ped}`).
+
+**Ladendiebstahl** (`ShopTheft`). Ware im Korb und hinaus ohne Bezahlen = geklaut. Der Verkäufer dreht sich ab und zu weg
+(Regal einräumen, `CLERK_TURN_*`); sein Sichtkegel ist 100° mit freier Sichtlinie (`ShopCustomers.clerk_sees`). Siehst du ihn nahe
+der Tür mit Ware, ruft er, läuft hinter dir her und packt zu (Ware zurück ins Regal, Schubser, selten der Schläger), die Tür ist
+dann kurz zu. Wer draußen ist: kleiner Alarmton am Ausgang, Ereignis `crime {kind: "theft", severity}` (unbemerkt klein, bemerkt
+größer), bei bemerktem Diebstahl mit Warenwert ab `THEFT_ALARM_VALUE` auch `alarm`. Ereignis `shop_theft {shop, value, seen}`.
+
+**Überfall-Varianten** (`ShopRobberyExt`, ohne `crime/robbery.gd` zu ändern). Je Überfall fest gewürfelt: Tresor mit Zeitschloss
+(dauert länger, am Ende mehr Beute), Verkäufer mit Waffe unterm Tresen (schießt, wenn du wegschaust), stiller Alarm (früher
+`alarm`), Kamera (nach `CAMERA_DELAY` ein `crime {kind: "camera"}`). Gelesen und gesetzt werden nur `robbery.active`, `t`, `clerk`,
+`shop` über `game.systems.get("crime")`. Banken sind nicht überfallbar (`CrimeBalance.NOT_ROBBABLE`).
+
+**Ladenschluss, Feiertage, Außenansicht.** Jeder `HOLIDAY_PERIOD`-te Tag ab `HOLIDAY_OFFSET` ist Feiertag: nur Läden mit
+`open_on_holiday` haben auf (Hinweis „Geschlossen, Feiertag“). Zu hat ein Laden von außen mit **Rollgitter** und Schild (`ShopFront`,
+nur in `SHUTTER_RANGE` gebaut), am Abend leuchtet bei offenen Läden ein **Eingangslicht** (höchstens `FRONT_LIGHT_MAX` gleichzeitig).
+Schließt der Laden, während du drin bist, mahnt der Verkäufer und schickt dich nach `CLOSING_GRACE` Sekunden hinaus (die Ware im
+Korb kommt zurück, kein Diebstahl); bei Überfall oder Verfolgung wartet er.
+
+**Testmenü** (Ereignis `cheats_collect`): „Zu <Laden>“-Orte für jede Art, „Ladenzeit: Mitternacht/Mittag“, „Läden auffüllen“.
+**Prüfung:** `tools/check_shops.gd` (Räume, Daten, Ablauf) und `tools/check_shops2.gd` (Kunden, Regal, Korb, Bestand, Klauen, Schüsse,
+Feiertag, Ladenschluss, Bank).
 
 ## Wie es zur Laufzeit läuft
 
@@ -104,6 +158,11 @@ Bilder im Innenraum: `… -- --new --laden=<kennung> --shot=/pfad.png --frames=3
 - Jedes zweite Haus hat Schaufenster (Zufall aus dem Weltbau): Läden an Häusern ohne Schaufenster haben nur Schild über der Tür.
 - Die Räume sind aus Quadern gebaut und einfach; die Verkäufer sind „dealer“-Figuren (sehen aus wie Hein-Verwandte, rauchen
   oder lehnen sich gelegentlich), das Aussehen kommt aus `person_look.gd`.
-- Ein Laden lässt sich nur zu Fuß betreten; Kunden und Streife gehen nicht hinein. Drinnen laufen Passanten und Streife der Straße
-  weiter (an der Kartenkante); Sonne und Mond sind drinnen ausgeblendet, das Umgebungslicht bleibt (nachts dunkel).
-- Öffnungszeiten stehen je Art, nicht je Laden.
+- Ein Laden lässt sich nur zu Fuß betreten; Passanten der Straße und die Streife gehen nicht hinein (die Kunden drinnen gehören dem
+  Laden). Drinnen laufen Passanten und Streife der Straße weiter (an der Kartenkante); Sonne und Mond sind drinnen ausgeblendet, das
+  Umgebungslicht bleibt (nachts dunkel).
+- Öffnungszeiten stehen je Art, nicht je Laden. Die alten Räume (Kiosk, Supermarkt, Imbiss, Café, Kneipe, Waschsalon, Bäckerei,
+  Nudelhaus) haben noch keine Warenfächer am Regal, nur den Schnellkauf; die Schilder leuchten nachts nicht von selbst (nur das
+  Eingangslicht davor).
+- Kunden und Verkäufer reagieren auf die gezogene Waffe über die Eigenschaft `armory` des Systems `crime` (kein fester Import); läuft
+  `crime` nicht, reagieren sie nur auf Schüsse.

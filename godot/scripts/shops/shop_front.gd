@@ -51,6 +51,7 @@ func update_all() -> void:
 		if want_light:
 			lights += 1
 		_light(pl, want_light)
+		_sign(pl, open and ShopBalance.FRONT_LIGHTS_ENABLED and _evening(hour))
 	lights_on = lights
 
 
@@ -59,6 +60,8 @@ static func _evening(hour: float) -> bool:
 
 
 func _hide(pl: ShopPlace) -> void:
+	if pl.sign_plate != null:
+		pl.sign_plate.visible = false
 	if pl.shutter != null:
 		pl.shutter.visible = false
 	if pl.front_light != null:
@@ -104,6 +107,42 @@ func _shutter(pl: ShopPlace, closed: bool) -> void:
 	var txt: String = system.call("closed_text_of", pl)
 	if pl.closed_label != null and pl.closed_label.text != txt:
 		pl.closed_label.text = txt.replace(", ", "\n")
+
+
+## Leuchtschild über der Tür: abends und nachts leuchtet der Name des Ladens in der Farbe seiner Art.
+func _sign(pl: ShopPlace, on: bool) -> void:
+	if not on:
+		if pl.sign_plate != null:
+			pl.sign_plate.visible = false
+		return
+	if pl.sign_plate == null:
+		var m := MeshInstance3D.new()
+		m.name = "Leuchtschild"
+		var b := BoxMesh.new()
+		b.size = Vector3(ShopBalance.SIGN_SIZE.x, ShopBalance.SIGN_SIZE.y, 0.05)
+		m.mesh = b
+		var bg := Color(String(pl.kind_def["sign"]["bg"]))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = bg.darkened(0.25)
+		mat.emission_enabled = true
+		mat.emission = bg
+		mat.emission_energy_multiplier = ShopBalance.SIGN_GLOW
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pl.add_child(m)
+		m.position = Vector3(0.0, ShopBalance.DOOR_BODY_SIZE.y / 2.0 + ShopBalance.SIGN_SIZE.y / 2.0 + 0.12, 0.12)
+		var lab := Label3D.new()
+		lab.text = pl.title
+		lab.font_size = 48
+		lab.pixel_size = 0.0028
+		lab.modulate = Color(String(pl.kind_def["sign"].get("text", "#ffffff")))
+		lab.shaded = false
+		lab.outline_size = 6
+		lab.outline_modulate = Color(0.0, 0.0, 0.0, 0.7)
+		lab.position = Vector3(0.0, 0.0, 0.032)
+		m.add_child(lab)
+		pl.sign_plate = m
+	pl.sign_plate.visible = true
 
 
 func _ground_y(pl: ShopPlace) -> float:

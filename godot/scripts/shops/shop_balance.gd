@@ -56,7 +56,7 @@ const CUSTOMER_DENSITY := {              # größte Zahl Kunden zur Stoßzeit je
 }
 const CUSTOMER_DENSITY_DEFAULT := 2
 const QUEUE_KINDS := ["supermarkt", "spaeti", "getraenke", "kiosk", "baeckerei", "bank", "apotheke", "doener", "imbiss", "pizzeria"]
-const QUEUE_X := -0.75                  # Schlange vor der Theke: so weit links von der Kasse
+const QUEUE_X := 1.05                   # Schlange vor der Theke: so weit seitlich der Kasse (außerhalb des freien Wegs, links oder rechts)
 const QUEUE_Z := 0.95                   # erster Platz: so weit vor der Kasse
 const QUEUE_STEP := 0.8                 # Abstand der Plätze in der Schlange
 const SPOT_MIN_DIST_SPAWN := 1.7        # Kunden stehen nie näher als so viel am Erscheinungspunkt des Spielers
@@ -73,7 +73,8 @@ const CLERK_VIEW_ANGLE := 50.0          # Grad zu jeder Seite (zusammen 100°)
 const CLERK_VIEW_RANGE := 14.0          # m
 const CLERK_TURN_EVERY := Vector2(14.0, 28.0)   # alle so viele Sekunden dreht sich der Verkäufer weg (Regal einräumen)
 const CLERK_TURN_TIME := Vector2(3.5, 7.0)      # so lange schaut er weg
-const THEFT_WATCH_DOOR := 3.2           # innerhalb dieser Strecke zur Tür prüft der Verkäufer, ob er dich sieht
+const THEFT_WATCH_DOOR := 3.2           # läufst du mit Ware auf die Tür zu, prüft der Verkäufer innerhalb dieser Strecke, ob er dich sieht
+const THEFT_WATCH_NEAR := 1.1           # unmittelbar vor der Tür prüft er immer
 const THEFT_ALARM_VOLUME := -14.0       # dB, kleiner Ton am Ausgang
 const THEFT_SEVERITY_QUIET := 8.0       # Polizei-Aufmerksamkeit (Ereignis `crime`), wenn der Verkäufer nichts merkte (Kamera)
 const THEFT_SEVERITY_SEEN := 24.0       # wenn er es sah
@@ -104,3 +105,10 @@ const CAMERA_SEVERITY := 35.0
 const SHUTTER_SIZE := Vector2(2.2, 2.6)     # Breite, Höhe des Rollgitters vor der Tür
 const SHUTTER_FRONT := 0.09                 # so weit vor dem Türkörper (m)
 const FRONT_LIGHT_MAX := 6                  # höchstens so viele Eingangslichter gleichzeitig (die nächsten)
+
+# Wege im Raum (kein Navigationsnetz): Raster für den Verkäufer und die Kunden
+const GRID_CELL := 0.3                      # Zellgröße (m)
+const GRID_BODY := 0.5                      # so breit ist ein Körper beim Test auf Möbel (m)
+const SPOT_PATH_CLEAR := 0.95                 # Kunden stehen nie näher als so viel am freien Weg zur Kasse (m)
+const SIGN_SIZE := Vector2(1.4, 0.3)            # Leuchtschild über der Tür (m)
+const SIGN_GLOW := 1.6                       # Leuchtkraft des Schilds nachts

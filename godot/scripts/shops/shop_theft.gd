@@ -16,7 +16,10 @@ var holding := 0.0                      # Sekunden, in denen er dich festhält (
 var grabs := 0                          # wie oft er zugepackt hat (Prüfskript)
 var _repath := 0.0
 var _poll := 0.0
+var _stuck_t := 0.0
+var _last_pos := Vector3.ZERO
 var _bat_t := -1.0
+var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -54,18 +57,48 @@ func _physics_process(delta: float) -> void:
 		if _poll > 0.0:
 			return
 		_poll = 0.12
-		var to_door := Vector2(ppos.x - _door_pos().x, ppos.z - _door_pos().z).length()
-		if to_door <= ShopBalance.THEFT_WATCH_DOOR and customers.clerk_sees(ppos):
+		var to_door := absf(_door_pos().z - ppos.z)
+		var v: Vector3 = game.player.velocity
+		var heading := v.z > 0.5                     # läuft zur Tür (der Raum öffnet nach +z)
+		if (to_door <= ShopBalance.THEFT_WATCH_NEAR or (heading and to_door <= ShopBalance.THEFT_WATCH_DOOR)) and customers.clerk_sees(ppos):
 			_alert()
 		return
 	# verfolgt
 	_repath -= delta
 	var d := clerk.global_position.distance_to(ppos)
+	_track_stuck(delta, ppos)
 	if d <= ShopBalance.THEFT_GRAB_DISTANCE and holding <= 0.0:
 		_grab()
 	elif _repath <= 0.0 and holding <= 0.0:
 		_repath = 0.3
-		clerk.walk_path(PackedVector3Array([Vector3(ppos.x, clerk.global_position.y, ppos.z)]), ShopBalance.THEFT_CHASE_SPEED)
+		_go(ppos, ShopBalance.THEFT_CHASE_SPEED)
+
+
+## Geht auf eigenem Weg um die Möbel herum zu einem Weltpunkt.
+func _go(world: Vector3, speed: float) -> void:
+	var y := clerk.global_position.y
+	var pts := PackedVector3Array()
+	if grid != null:
+		pts = grid.path(clerk.get_world_3d().direct_space_state, clerk.global_position - ShopBalance.ROOM_ORIGIN, world - ShopBalance.ROOM_ORIGIN, y)
+	if pts.is_empty():
+		pts = PackedVector3Array([Vector3(world.x, y, world.z)])
+	clerk.walk_path(pts, speed)
+
+
+## Kommt der Verkäufer trotz Wegsuche nicht voran (zugestellter Raum), steht er nach kurzer Zeit neben dir: „über die Theke gelangt“.
+func _track_stuck(delta: float, ppos: Vector3) -> void:
+	if clerk.global_position.distance_to(_last_pos) < 0.12 * delta * 10.0:
+		_stuck_t += delta
+	else:
+		_stuck_t = 0.0
+		_last_pos = clerk.global_position
+	if _stuck_t > 1.2 and clerk.global_position.distance_to(ppos) > ShopBalance.THEFT_GRAB_DISTANCE:
+		_stuck_t = 0.0
+		var dir := (clerk.global_position - ppos)
+		dir.y = 0.0
+		var step := dir.normalized() * (ShopBalance.THEFT_GRAB_DISTANCE - 0.2)
+		clerk.global_position = Vector3(ppos.x + step.x, clerk.global_position.y, ppos.z + step.z)
+		_last_pos = clerk.global_position
 
 
 func _alert() -> void:
@@ -79,8 +112,7 @@ func _alert() -> void:
 func _calm() -> void:
 	alerted = false
 	if is_instance_valid(clerk) and not clerk.dead:
-		var back := ShopBalance.ROOM_ORIGIN + (system.get("_room_info")["clerk"] as Vector3) + Vector3(0, 0.08, 0)
-		clerk.walk_path(PackedVector3Array([back]), 2.0)
+		_go(ShopBalance.ROOM_ORIGIN + (system.get("_room_info")["clerk"] as Vector3), 2.0)
 
 
 func _hit(dmg: float, text: String) -> void:

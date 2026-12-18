@@ -25,6 +25,7 @@ var _clerk_turned_for := 0.0
 var _clerk_face_yaw := 0.0
 var _weapon_seen := 0.0
 var _poll := 0.0
+var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
 var fled_total := 0                   # wie viele Kunden seit dem Aufbau geflohen sind (Prüfskripte)
 
 
@@ -40,6 +41,14 @@ func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk:
 	_face_clerk_to_door()
 	Events.on("weapon_fired", _on_weapon_fired)
 	if ShopBalance.CUSTOMERS_ENABLED:
+		_populate_later()
+
+
+## Erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie).
+func _populate_later() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(room) and is_inside_tree():
 		_populate()
 
 
@@ -85,9 +94,18 @@ func _spots(want: int) -> Array:
 	var reg: Vector3 = info["counter"]
 	var queue_on := kind in ShopBalance.QUEUE_KINDS and want >= 1
 	if queue_on:
-		for i in mini(want, 2):
-			out.append({"pos": Vector3(reg.x + ShopBalance.QUEUE_X, 0.0, reg.z + ShopBalance.QUEUE_Z + float(i) * ShopBalance.QUEUE_STEP),
-					"yaw": 0.0, "act": "queue"})
+		# Schlange seitlich vor der Kasse, auf der Seite, die vom Erscheinungspunkt weiter weg und frei ist
+		var sides := [ShopBalance.QUEUE_X, -ShopBalance.QUEUE_X]
+		sides.sort_custom(func(a: float, b: float) -> bool: return absf(reg.x + a) > absf(reg.x + b))
+		for sx in sides:
+			var slots: Array = []
+			for i in 2:
+				var qp := Vector3(reg.x + float(sx), 0.0, reg.z + ShopBalance.QUEUE_Z + float(i) * ShopBalance.QUEUE_STEP)
+				if _spot_ok(qp, w, d):
+					slots.append({"pos": qp, "yaw": 0.0, "act": "queue"})
+			if slots.size() >= 1:
+				out.append_array(slots.slice(0, mini(want, 2)))
+				break
 	var pool: Array = (info.get("spots", []) as Array).duplicate()
 	if pool.is_empty():
 		pool = _free_spots(w, d)
@@ -101,7 +119,7 @@ func _spots(want: int) -> Array:
 		if out.size() >= want:
 			break
 		var sp := s["pos"] as Vector3
-		if Vector2(sp.x, sp.z).distance_to(Vector2(0.0, d / 2.0 - 1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
+		if not _spot_ok(sp, w, d) and String(s.get("act", "browse")) != "chair":
 			continue
 		var clash := false
 		for o in out:
@@ -110,6 +128,25 @@ func _spots(want: int) -> Array:
 		if not clash:
 			out.append(s)
 	return out
+
+
+## Darf hier ein Kunde stehen? Nicht am Erscheinungspunkt, nicht auf dem freien Weg vom Erscheinungspunkt zur Kasse, im Raum.
+func _spot_ok(p: Vector3, w: float, d: float) -> bool:
+	if absf(p.x) > w / 2.0 - 0.45 or p.z > d / 2.0 - 0.8 or p.z < -d / 2.0 + 0.45:
+		return false
+	var spawn := Vector2(0.0, d / 2.0 - 1.4)
+	var reg: Vector3 = info["counter"]
+	var goal := Vector2(reg.x, reg.z + 1.05)
+	var pt := Vector2(p.x, p.z)
+	if pt.distance_to(spawn) < ShopBalance.SPOT_MIN_DIST_SPAWN:
+		return false
+	var corner_a := Vector2(goal.x, spawn.y)
+	var corner_b := Vector2(spawn.x, goal.y)
+	for seg in [[spawn, corner_a], [corner_a, goal], [spawn, corner_b], [corner_b, goal]]:
+		var cp := Geometry2D.get_closest_point_to_segment(pt, seg[0], seg[1])
+		if pt.distance_to(cp) < ShopBalance.SPOT_PATH_CLEAR:
+			return false
+	return true
 
 
 ## Freie Stellen im Raum, wenn eine Art keine Standplätze mitgibt: Raster, nichts Festes im Weg (Kapsel-Probe).
@@ -254,7 +291,7 @@ func force_clerk_watch() -> void:
 
 
 func _tick_customer(rec: Dictionary, delta: float) -> void:
-	var ped: Pedestrian = rec["ped"]
+	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped):
 		return
 	match String(rec["state"]):
@@ -277,7 +314,7 @@ func _wander(rec: Dictionary) -> void:
 	var pool: Array = info.get("spots", [])
 	if pool.size() < 2:
 		return
-	var ped: Pedestrian = rec["ped"]
+	var ped: Variant = rec["ped"]
 	var pick: Dictionary = pool[_rng.randi() % pool.size()]
 	var target := ShopBalance.ROOM_ORIGIN + (pick["pos"] as Vector3)
 	for o in customers:
@@ -286,13 +323,23 @@ func _wander(rec: Dictionary) -> void:
 	if Vector2(target.x - ShopBalance.ROOM_ORIGIN.x, target.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
 		return
 	rec["spot"] = pick
-	ped.walk_path(PackedVector3Array([target + Vector3(0, 0.08, 0)]), 1.1)
+	ped.walk_path(_route(ped, target), 1.1)
 	if not ped.arrived.is_connected(_on_arrived.bind(rec)):
 		ped.arrived.connect(_on_arrived.bind(rec), CONNECT_ONE_SHOT)
 
 
+## Weg um die Möbel herum (Raster), sonst gerade.
+func _route(ped: Node3D, world: Vector3) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	if grid != null:
+		pts = grid.path(ped.get_world_3d().direct_space_state, ped.global_position - ShopBalance.ROOM_ORIGIN, world - ShopBalance.ROOM_ORIGIN, world.y)
+	if pts.is_empty():
+		pts = PackedVector3Array([world])
+	return pts
+
+
 func _on_arrived(rec: Dictionary) -> void:
-	var ped: Pedestrian = rec["ped"]
+	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped) or String(rec["state"]) != "browse":
 		return
 	var s: Dictionary = rec["spot"]
@@ -342,18 +389,18 @@ func _check_weapon(step: float) -> void:
 	for rec in customers:
 		if String(rec["state"]) not in ["browse", "seated"]:
 			continue
-		var ped: Pedestrian = rec["ped"]
+		var ped: Variant = rec["ped"]
 		if not is_instance_valid(ped):
 			continue
-		var to := ped.global_position + Vector3(0, 1.4, 0) - cam.global_position
-		var in_view := to.length() < ShopBalance.WEAPON_VIEW_RANGE and rad_to_deg(fwd.angle_to(to)) < ShopBalance.WEAPON_VIEW_ANGLE
+		var to: Vector3 = (ped as Node3D).global_position + Vector3(0, 1.4, 0) - cam.global_position
+		var in_view: bool = to.length() < ShopBalance.WEAPON_VIEW_RANGE and rad_to_deg(fwd.angle_to(to)) < ShopBalance.WEAPON_VIEW_ANGLE
 		if in_view or _weapon_seen >= ShopBalance.WEAPON_ALL_AFTER:
 			_scare(rec, _player_pos(), ShopBalance.THREAT_DELAY if not in_view else 0.4)
 
 
 ## Hände hoch (oder ducken), dann zur Tür. `delay` bis zur Reaktion.
 func _scare(rec: Dictionary, from: Vector3, delay: float) -> void:
-	var ped: Pedestrian = rec["ped"]
+	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped) or ped.dead:
 		return
 	rec["state"] = "threat"
@@ -367,7 +414,7 @@ func _scare(rec: Dictionary, from: Vector3, delay: float) -> void:
 
 
 func _flee(rec: Dictionary) -> void:
-	var ped: Pedestrian = rec["ped"]
+	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped) or ped.dead:
 		rec["state"] = "fled"
 		return
@@ -377,7 +424,9 @@ func _flee(rec: Dictionary) -> void:
 	var door_in := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 - 0.6)
 	var door_out := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 + 1.2)
 	ped.release_threat()
-	ped.walk_path(PackedVector3Array([door_in, door_out]), ShopBalance.FLEE_SPEED)
+	var route := _route(ped, door_in)
+	route.append(door_out)
+	ped.walk_path(route, ShopBalance.FLEE_SPEED)
 	ped.arrived.connect(func() -> void:
 		if is_instance_valid(ped):
 			ped.visible = false

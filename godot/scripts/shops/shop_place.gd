@@ -16,6 +16,7 @@ var kind_def: Dictionary = {}           # Art aus shop_kinds.json
 var system: Node = null
 var shutter: MeshInstance3D = null         # Rollgitter (nur in der Nähe gebaut, ShopFront)
 var closed_label: Label3D = null
+var sign_plate: MeshInstance3D = null       # Leuchtschild über der Tür (nachts, ShopFront)
 var front_light: OmniLight3D = null
 
 
