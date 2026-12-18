@@ -30,6 +30,8 @@ func _on_fired(d: Dictionary) -> void:
 		if delay < 0.05:
 			ped.panic(pos)
 		else:
+			var pid := ped.get_instance_id()
 			get_tree().create_timer(delay).timeout.connect(func() -> void:
-				if is_instance_valid(ped):
-					ped.panic(pos))
+				var q := instance_from_id(pid) as Pedestrian             # über die Kennung: ein inzwischen freigegebener Passant ist null (kein Engine-Fehler)
+				if q != null:
+					q.panic(pos))

@@ -12,7 +12,7 @@ Ohne das Menü spielen: `-- --systems=game,traffic,tram,shops,crime`.
 | oben | „Alles holen“: Geld, Ware, Joints, volle Gesundheit, jede Waffe mit voller Munition | Testmenü |
 | Geld | +1.000 € Schwarzgeld, +1.000 € sauber | Testmenü |
 | Ware | +50 g, +5 Joints | Testmenü |
-| Waffen | je Waffe des Händlers ein Knopf (voll geladen) und „Munition“ (+48 Schuss bis zur Obergrenze) | Überfälle |
+| Waffen | je Waffe des Händlers ein Knopf (Pistole, Revolver, Schrotflinte, Maschinenpistole, Schläger, Messer; voll geladen) und „Munition 9 mm / Revolver / Schrot“ (eine Packung bis zur Obergrenze) | Überfälle |
 | Körper | Voll heilen, Unverwundbar an/aus | Testmenü |
 | Polizei | Polizei beruhigen (Aufmerksamkeit 0, Verfolgung und Alarm zu Ende) | Testmenü |
 | Uhrzeit | Morgen 8, Mittag 13, Abend 20, Nacht 1 Uhr | Testmenü |
