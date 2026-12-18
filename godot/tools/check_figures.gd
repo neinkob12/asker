@@ -298,6 +298,22 @@ func _peds() -> void:
 		umb_ped.queue_free()
 	a.queue_free()
 	b.queue_free()
+	# Kosten: vierzig Figuren in Sichtweite, ein Schritt von PersonLife kostet wenig
+	var crowd := []
+	for i in 40:
+		var cp = _ped(30000 + i * 5, "civil", base + Vector3(-12.0 + float(i % 10) * 2.4, 0, 6.0 + float(i / 10) * 2.0))
+		crowd.append(cp)
+	await _frames(30)
+	var t0 := Time.get_ticks_usec()
+	var steps := 0
+	for rep in 20:
+		for cp in crowd:
+			cp.figure_life.step(1.0 / 60.0)
+			steps += 1
+	var per := float(Time.get_ticks_usec() - t0) / float(steps)
+	ok(per < 1500.0, "ein Schritt Figuren-Leben kostet wenig", "(%.0f µs je Figur und Schritt, %d Figuren)" % [per, crowd.size()])
+	for cp in crowd:
+		cp.queue_free()
 	# Deckel
 	ok(PersonModel.live_count >= 0, "Zähler lebender Figuren plausibel", "(%d)" % PersonModel.live_count)
 	(scene["player"] as Node).queue_free()
