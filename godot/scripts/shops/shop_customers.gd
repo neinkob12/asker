@@ -1,0 +1,395 @@
+class_name ShopCustomers
+extends Node
+## Leben im Laden (Auftrag 55): Kunden im Raum und der Blick des Verkäufers. Wie viele (0 bis `CUSTOMERS_MAX`), steht fest aus
+## Laden, Tag und Stunde fest (eigener Zufall, nie das globale `randf()`); sie sehen aus wie ihr Samen aus der Ladenkennung.
+## Sie gehören dem Laden: Gruppe `shoppers`, nicht `pedestrians` (kein Weltpassant, keine Panik von `crime/panic.gd`), und stehen
+## nur, solange der Spieler drin ist. Sie reagieren auf Schüsse im Raum und auf die gezogene Waffe: erst Hände hoch (ducken), dann
+## rennen sie zur Tür und sind weg. Keine Kenntnis fremder Systeme: gezogene Waffe lesen wir über die Eigenschaft `armory` des
+## Systems `crime` (falls es läuft), Schüsse über das Ereignis `weapon_fired`.
+##
+## Der Verkäufer dreht sich ab und zu weg (Regal einräumen): `clerk_sees(player)` sagt, ob er den Spieler gerade sieht
+## (Sichtkegel 100°, Sichtlinie frei) – gebraucht der Ladendiebstahl.
+
+signal customer_left(ped: Node)
+
+var system: Node
+var game: Node
+var shop: Node
+var room: Node3D
+var info: Dictionary = {}
+var customers: Array = []             # [{ped, state, t, spot}]
+var _rng := RandomNumberGenerator.new()
+var _clerk: Pedestrian = null
+var _clerk_turn_in := 10.0
+var _clerk_turned_for := 0.0
+var _clerk_face_yaw := 0.0
+var _weapon_seen := 0.0
+var _poll := 0.0
+var fled_total := 0                   # wie viele Kunden seit dem Aufbau geflohen sind (Prüfskripte)
+
+
+func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk: Pedestrian) -> void:
+	system = sys
+	game = g
+	shop = p
+	room = r
+	info = room_info
+	_clerk = clerk
+	_rng.seed = hash(String(p.get("shop_id")) + "|schau")
+	_clerk_turn_in = _rng.randf_range(ShopBalance.CLERK_TURN_EVERY.x, ShopBalance.CLERK_TURN_EVERY.y)
+	_face_clerk_to_door()
+	Events.on("weapon_fired", _on_weapon_fired)
+	if ShopBalance.CUSTOMERS_ENABLED:
+		_populate()
+
+
+func _exit_tree() -> void:
+	Events.off("weapon_fired", _on_weapon_fired)
+
+
+# --- Wie viele und wo ---
+
+## Stoßzeit-Faktor 0..1 je Stunde: Mittag und früher Abend voll, nachts leer (Kneipen und Bars abends).
+static func hour_factor(kind: String, hour: float) -> float:
+	var nightlife := kind in ["kneipe", "bar", "doener", "imbiss", "pizzeria", "spaeti", "getraenke"]
+	var f := 0.35
+	if hour >= 11.0 and hour < 14.5:
+		f = 1.0
+	elif hour >= 16.0 and hour < 20.0:
+		f = 0.9
+	elif hour >= 8.0 and hour < 11.0:
+		f = 0.55
+	elif hour >= 20.0 or hour < 2.0:
+		f = 0.9 if nightlife else 0.25
+	return f
+
+
+static func customer_count(shop_id: String, kind: String, day: int, hour: float) -> int:
+	var max_n := mini(int(ShopBalance.CUSTOMER_DENSITY.get(kind, ShopBalance.CUSTOMER_DENSITY_DEFAULT)), ShopBalance.CUSTOMERS_MAX)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s|%d|%d" % [shop_id, day, int(floor(hour))])
+	var n := int(round(float(max_n) * hour_factor(kind, hour) * r.randf_range(0.65, 1.25)))
+	return clampi(n, 0, max_n)
+
+
+func _hour() -> float:
+	return float(game.day_night.hour) if game != null and game.day_night != null else 12.0
+
+
+## Standplätze: erst die der Art (`spots`), dann die Schlange an der Kasse, sonst freie Stellen im Raum (gerastert).
+func _spots(want: int) -> Array:
+	var out: Array = []
+	var kind := String(shop.get("kind"))
+	var w := float(info["w"])
+	var d := float(info["d"])
+	var reg: Vector3 = info["counter"]
+	var queue_on := kind in ShopBalance.QUEUE_KINDS and want >= 1
+	if queue_on:
+		for i in mini(want, 2):
+			out.append({"pos": Vector3(reg.x + ShopBalance.QUEUE_X, 0.0, reg.z + ShopBalance.QUEUE_Z + float(i) * ShopBalance.QUEUE_STEP),
+					"yaw": 0.0, "act": "queue"})
+	var pool: Array = (info.get("spots", []) as Array).duplicate()
+	if pool.is_empty():
+		pool = _free_spots(w, d)
+	# mischen (fest)
+	for i in range(pool.size() - 1, 0, -1):
+		var j := _rng.randi() % (i + 1)
+		var t = pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
+	for s in pool:
+		if out.size() >= want:
+			break
+		var sp := s["pos"] as Vector3
+		if Vector2(sp.x, sp.z).distance_to(Vector2(0.0, d / 2.0 - 1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
+			continue
+		var clash := false
+		for o in out:
+			if (o["pos"] as Vector3).distance_to(sp) < 0.9:
+				clash = true
+		if not clash:
+			out.append(s)
+	return out
+
+
+## Freie Stellen im Raum, wenn eine Art keine Standplätze mitgibt: Raster, nichts Festes im Weg (Kapsel-Probe).
+func _free_spots(w: float, d: float) -> Array:
+	var list: Array = []
+	var space: PhysicsDirectSpaceState3D = room.get_world_3d().direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.4
+	cap.height = 1.7
+	var reg: Vector3 = info["counter"]
+	var x := -w / 2.0 + 0.7
+	while x <= w / 2.0 - 0.7:
+		var z := -d / 2.0 + 0.9
+		while z <= d / 2.0 - 1.8:
+			var p := Vector3(x, 0.0, z)
+			# nicht hinter oder auf der Theke, nicht auf dem Weg zur Kasse
+			if absf(z - reg.z) > 0.9 and z > reg.z - 0.2 or z > reg.z + 0.2:
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = cap
+				q.transform = Transform3D(Basis(), ShopBalance.ROOM_ORIGIN + p + Vector3(0, 0.1 + 0.85, 0))
+				q.collision_mask = 1
+				if space.intersect_shape(q, 1).is_empty() and absf(x - reg.x) > 0.8:
+					list.append({"pos": p, "yaw": 0.0, "act": "browse"})
+			z += 0.9
+		x += 0.9
+	return list
+
+
+func _populate() -> void:
+	var id := String(shop.get("shop_id"))
+	var kind := String(shop.get("kind"))
+	var n := customer_count(id, kind, GameState.day, _hour())
+	if n <= 0:
+		return
+	var spots := _spots(n)
+	for i in mini(n, spots.size()):
+		var s: Dictionary = spots[i]
+		var ped := Pedestrian.new()
+		ped.name = "Kunde_%d" % i
+		room.add_child(ped)
+		ped.setup(8000 + ((hash(id) + i * 977) & 0xFFFF), {}, "customer")
+		ped.remove_from_group("pedestrians")
+		ped.add_to_group("shoppers")
+		ped.set_meta("shop", shop)
+		ped.player_ref = game.player
+		var p := s["pos"] as Vector3
+		ped.global_position = ShopBalance.ROOM_ORIGIN + p + Vector3(0, 0.08, 0)
+		var act := String(s.get("act", "browse"))
+		var rec := {"ped": ped, "state": "browse", "t": _rng.randf_range(ShopBalance.BROWSE_MOVE_EVERY.x, ShopBalance.BROWSE_MOVE_EVERY.y), "spot": s, "act": act}
+		match act:
+			"queue":
+				# schaut zur Kasse: Blick zur Theke
+				ped.look_yaw = ped.yaw_to(ShopBalance.ROOM_ORIGIN + (info["counter"] as Vector3))
+				ped.stand_still(false)
+				ped.begin_act("nervous" if i % 2 == 0 else "phone")
+			"chair":
+				ped.look_yaw = float(s.get("yaw", 0.0))
+				ped.stand_still(false)
+				ped.begin_act("idle")
+				rec["state"] = "seated"
+			_:
+				ped.look_yaw = float(s.get("yaw", 0.0))
+				ped.stand_still(false)
+				ped.begin_act(["look", "idle", "phone"][i % 3])
+		ped.act_time = 1.0e9                 # bleibt bei seiner Beschäftigung (kein Rauchen und Lehnen im Laden)
+		ped.stand_yaw = ped.look_yaw
+		ped.model.rotation.y = ped.look_yaw - ped.rotation.y
+		ped.curious = true
+		customers.append(rec)
+
+
+# --- Verkäufer: Blick ---
+
+func _face_clerk_to_door() -> void:
+	if _clerk == null or not is_instance_valid(_clerk):
+		return
+	var door := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.0, float(info["d"]) / 2.0)
+	_clerk_face_yaw = _clerk.yaw_to(door)
+	_clerk.look_yaw = _clerk_face_yaw
+	_clerk.stand_yaw = _clerk_face_yaw
+	_clerk.stand_timer = 99999.0
+	_clerk.model.rotation.y = _clerk.look_yaw - _clerk.rotation.y
+
+
+## Schaut der Verkäufer gerade (Kegel 100°, Reichweite, freie Sichtlinie) auf `pos`?
+func clerk_sees(pos: Vector3) -> bool:
+	if _clerk == null or not is_instance_valid(_clerk) or _clerk.dead or _clerk_turned_for > 0.0:
+		return false
+	if _clerk.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.DEAD, Pedestrian.State.THREAT]:
+		return false
+	var d := pos - _clerk.global_position
+	d.y = 0.0
+	if d.length() > ShopBalance.CLERK_VIEW_RANGE:
+		return false
+	var rel := absf(wrapf(atan2(d.x, d.z) - _clerk.look_yaw, -PI, PI))
+	if rel > deg_to_rad(ShopBalance.CLERK_VIEW_ANGLE):
+		return false
+	var space := _clerk.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(_clerk.global_position + Vector3(0, 1.55, 0), pos + Vector3(0, 1.4, 0), 1)
+	return space.intersect_ray(q).is_empty()
+
+
+func clerk_turned() -> bool:
+	return _clerk_turned_for > 0.0
+
+
+# --- Takt ---
+
+func _physics_process(delta: float) -> void:
+	if _clerk != null and is_instance_valid(_clerk) and not _clerk.dead and _clerk.state == Pedestrian.State.STAND and not system.call("clerk_busy"):
+		_tick_clerk_turn(delta)
+	_poll -= delta
+	for rec in customers:
+		_tick_customer(rec, delta)
+	if _poll <= 0.0:
+		_poll = 0.25
+		_check_weapon(0.25)
+
+
+func _tick_clerk_turn(delta: float) -> void:
+	if _clerk_turned_for > 0.0:
+		_clerk_turned_for -= delta
+		_clerk.stand_timer = 99999.0
+		_clerk.stand_yaw = _clerk_face_yaw + PI
+		if _clerk_turned_for <= 0.0:
+			_clerk_turned_for = 0.0
+			_clerk.stand_yaw = _clerk_face_yaw
+			_clerk_turn_in = _rng.randf_range(ShopBalance.CLERK_TURN_EVERY.x, ShopBalance.CLERK_TURN_EVERY.y)
+	else:
+		_clerk.stand_timer = 99999.0
+		_clerk.stand_yaw = _clerk_face_yaw
+		_clerk.watch_player = false
+		_clerk_turn_in -= delta
+		if _clerk_turn_in <= 0.0:
+			_clerk_turned_for = _rng.randf_range(ShopBalance.CLERK_TURN_TIME.x, ShopBalance.CLERK_TURN_TIME.y)
+
+
+## Der Verkäufer ist gerade mit etwas anderem beschäftigt (Überfall, Verfolgung): dann dreht er sich nicht weg.
+func force_clerk_watch() -> void:
+	_clerk_turned_for = 0.0
+	_clerk_turn_in = 99.0
+
+
+func _tick_customer(rec: Dictionary, delta: float) -> void:
+	var ped: Pedestrian = rec["ped"]
+	if not is_instance_valid(ped):
+		return
+	match String(rec["state"]):
+		"threat":
+			rec["t"] = float(rec["t"]) - delta
+			if float(rec["t"]) <= 0.0:
+				_flee(rec)
+		"fled":
+			pass
+		"browse":
+			if String(rec["act"]) == "browse" and not ped.dead and ped.state == Pedestrian.State.STAND:
+				rec["t"] = float(rec["t"]) - delta
+				if float(rec["t"]) <= 0.0:
+					rec["t"] = _rng.randf_range(ShopBalance.BROWSE_MOVE_EVERY.x, ShopBalance.BROWSE_MOVE_EVERY.y)
+					_wander(rec)
+
+
+## Geht zu einem anderen Standplatz der Art (ohne Navigationsnetz, auf eigenem Weg).
+func _wander(rec: Dictionary) -> void:
+	var pool: Array = info.get("spots", [])
+	if pool.size() < 2:
+		return
+	var ped: Pedestrian = rec["ped"]
+	var pick: Dictionary = pool[_rng.randi() % pool.size()]
+	var target := ShopBalance.ROOM_ORIGIN + (pick["pos"] as Vector3)
+	for o in customers:
+		if o != rec and is_instance_valid(o["ped"]) and (o["ped"] as Node3D).global_position.distance_to(target) < 0.9:
+			return
+	if Vector2(target.x - ShopBalance.ROOM_ORIGIN.x, target.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
+		return
+	rec["spot"] = pick
+	ped.walk_path(PackedVector3Array([target + Vector3(0, 0.08, 0)]), 1.1)
+	if not ped.arrived.is_connected(_on_arrived.bind(rec)):
+		ped.arrived.connect(_on_arrived.bind(rec), CONNECT_ONE_SHOT)
+
+
+func _on_arrived(rec: Dictionary) -> void:
+	var ped: Pedestrian = rec["ped"]
+	if not is_instance_valid(ped) or String(rec["state"]) != "browse":
+		return
+	var s: Dictionary = rec["spot"]
+	ped.look_yaw = float(s.get("yaw", ped.look_yaw))
+	ped.stand_yaw = ped.look_yaw
+	ped.begin_act("look")
+	ped.act_time = 1.0e9
+
+
+# --- Reaktion auf Gewalt ---
+
+func _on_weapon_fired(d: Dictionary) -> void:
+	if room == null or not is_instance_valid(room):
+		return
+	var pos: Vector3 = d.get("pos", Vector3.ZERO)
+	if pos.distance_to(ShopBalance.ROOM_ORIGIN) > 30.0:
+		return
+	for rec in customers:
+		if String(rec["state"]) in ["browse", "seated"]:
+			_scare(rec, pos, 0.15)
+
+
+func _player_pos() -> Vector3:
+	return game.player.global_position
+
+
+func _armory() -> Object:
+	var crime: Variant = game.systems.get("crime")
+	if crime == null:
+		return null
+	var a: Variant = crime.get("armory")
+	return a as Object if a is Object else null
+
+
+func _weapon_drawn() -> bool:
+	var a := _armory()
+	return a != null and a.has_method("drawn") and bool(a.call("drawn"))
+
+
+func _check_weapon(step: float) -> void:
+	if not _weapon_drawn() or system.call("current_shop") != shop:
+		_weapon_seen = 0.0
+		return
+	_weapon_seen += step
+	var cam: Camera3D = game.player.camera
+	var fwd := -cam.global_transform.basis.z
+	for rec in customers:
+		if String(rec["state"]) not in ["browse", "seated"]:
+			continue
+		var ped: Pedestrian = rec["ped"]
+		if not is_instance_valid(ped):
+			continue
+		var to := ped.global_position + Vector3(0, 1.4, 0) - cam.global_position
+		var in_view := to.length() < ShopBalance.WEAPON_VIEW_RANGE and rad_to_deg(fwd.angle_to(to)) < ShopBalance.WEAPON_VIEW_ANGLE
+		if in_view or _weapon_seen >= ShopBalance.WEAPON_ALL_AFTER:
+			_scare(rec, _player_pos(), ShopBalance.THREAT_DELAY if not in_view else 0.4)
+
+
+## Hände hoch (oder ducken), dann zur Tür. `delay` bis zur Reaktion.
+func _scare(rec: Dictionary, from: Vector3, delay: float) -> void:
+	var ped: Pedestrian = rec["ped"]
+	if not is_instance_valid(ped) or ped.dead:
+		return
+	rec["state"] = "threat"
+	rec["t"] = delay + _rng.randf_range(ShopBalance.THREAT_TIME.x, ShopBalance.THREAT_TIME.y)
+	var snd := delay
+	get_tree().create_timer(maxf(snd, 0.01)).timeout.connect(func() -> void:
+		if is_instance_valid(ped) and not ped.dead and String(rec["state"]) == "threat":
+			ped.threaten(from)
+			ped.threat_left = INF)           # Weglaufen macht `_flee` selbst (im Raum gibt es kein Navigationsnetz)
+	Events.send("shop_panic", {"shop": shop, "ped": ped})
+
+
+func _flee(rec: Dictionary) -> void:
+	var ped: Pedestrian = rec["ped"]
+	if not is_instance_valid(ped) or ped.dead:
+		rec["state"] = "fled"
+		return
+	rec["state"] = "fled"
+	fled_total += 1
+	var d := float(info["d"])
+	var door_in := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 - 0.6)
+	var door_out := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 + 1.2)
+	ped.release_threat()
+	ped.walk_path(PackedVector3Array([door_in, door_out]), ShopBalance.FLEE_SPEED)
+	ped.arrived.connect(func() -> void:
+		if is_instance_valid(ped):
+			ped.visible = false
+			ped.collision_layer = 0
+			ped.collision_mask = 0
+			ped.set_physics_process(false)
+		customer_left.emit(ped), CONNECT_ONE_SHOT)
+
+
+func active_count() -> int:
+	var n := 0
+	for rec in customers:
+		if is_instance_valid(rec["ped"]) and String(rec["state"]) != "fled":
+			n += 1
+	return n

@@ -36,10 +36,10 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps.menu_board(root, b, Vector3(0.2, 2.2, -d / 2.0 + 0.05), ["Döner  6,00", "Dürüm  7,00", "Pommes  3,50", "Ayran  2,00"], 0.0, Vector2(2.2, 0.9), Color(0.14, 0.1, 0.08), Color(0.8, 0.6, 0.2), Color(1.0, 0.9, 0.6))
 	# Stehtische mit Hockern
 	for i in 2:
-		var p := Vector3(-1.0, 0.0, 0.6 + i * 1.4)
-		RoomProps.table(b, p, Vector2(0.6, 0.6), Color(0.65, 0.55, 0.4), true, true)
-		RoomProps.stool(b, p + Vector3(0.0, 0, 0.5), Color(0.7, 0.2, 0.15))
-		sp.append({"pos": p + Vector3(0.5, 0, 0), "yaw": -PI / 2.0, "act": "browse"})
+		var tp := Vector3(-1.0, 0.0, 0.6 + i * 1.4)
+		RoomProps.table(b, tp, Vector2(0.6, 0.6), Color(0.65, 0.55, 0.4), true, true)
+		RoomProps.stool(b, tp + Vector3(0.0, 0, 0.5), Color(0.7, 0.2, 0.15))
+		sp.append({"pos": tp + Vector3(0.5, 0, 0), "yaw": -PI / 2.0, "act": "browse"})
 	RoomProps.title_sign(root, b, title, Vector3(0.2, 2.7, -d / 2.0 + 0.05), accent, 2.4)
 	RoomProps.clock(b, Vector3(w / 2.0 - 0.03, 2.4, 2.2), -PI / 2.0, 0.17)
 	var p := Vector3(0.0, h - 0.04, 0.3)

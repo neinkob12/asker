@@ -239,9 +239,10 @@ func _initialize() -> void:
 
 	# Verkäufer ansprechen, kaufen
 	var cl = shop.clerk
-	pl.global_position = cl.global_position + Vector3(0.0, 0.1, 2.3)
+	pl.global_position = Vector3(shop.counter_pos.x, 0.1, shop.counter_pos.z + 1.05)     # frei laut Wegprobe der Räume
 	pl.velocity = Vector3.ZERO
-	pl.rotation.y = 0.0
+	var to_clerk: Vector3 = cl.global_position - pl.global_position
+	pl.rotation.y = atan2(-to_clerk.x, -to_clerk.z)
 	pl.pitch = 0.0
 	pl.head.rotation.x = -0.02
 	await frames(12)
@@ -257,6 +258,7 @@ func _initialize() -> void:
 	ok(absf(GS.dirty - (100.0 - float(ware["price"]))) < 0.01, "Kaufen zieht Geld ab (%.2f)" % GS.dirty)
 	ok(GS.health > before_h and absf(GS.health - (before_h + float(ware["heal"]))) < 0.01, "Kaufen heilt (+%d)" % int(ware["heal"]))
 	GS.dirty = 0.5
+	GS.clean = 0.0                      # bezahlt wird erst mit Schwarzgeld, dann mit sauberem Geld
 	ok(not sys.buy(shop, ware) and absf(GS.dirty - 0.5) < 0.001, "ohne Geld kein Kauf")
 	main.menus.close()
 	await frames(4)

@@ -169,9 +169,9 @@ static func rope(b: RoomBatch, a: Vector3, c: Vector3, col := Color(0.7, 0.15, 0
 		b.cyl(0.03, 0.03, 0.95, p, STEEL, 0.0, 6)
 		b.cyl(0.14, 0.14, 0.02, p, DARK, 0.0, 8)
 	var m := (a + c) * 0.5
-	var len := a.distance_to(c)
+	var length := a.distance_to(c)
 	b.push(Vector3(m.x, 0.88, m.z), atan2(c.x - a.x, c.z - a.z))
-	b.box(Vector3(0.04, 0.05, len), Vector3.ZERO, col, 0.0, false)
+	b.box(Vector3(0.04, 0.05, length), Vector3.ZERO, col, 0.0, false)
 	b.pop()
 
 
