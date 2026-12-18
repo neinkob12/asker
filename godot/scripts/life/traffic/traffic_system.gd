@@ -209,6 +209,7 @@ func _handle_events() -> void:
 		var v: TrafficVeh = e["veh"]
 		match String(e["type"]):
 			"removed":
+				held_drivers.erase(v.id)
 				if bodies.has(v.id):
 					var b: TrafficBody = bodies[v.id]
 					bodies.erase(v.id)

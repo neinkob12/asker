@@ -34,6 +34,8 @@ var _watch_t := 0.0
 var _punch_cd := 0.0
 var _last_call := -100.0
 var _clock := 0.0
+var _retired: Array = []                  # Fahrer, deren Fall zu Ende ist und die der Verkehr neu erzeugt hat (werden später entfernt)
+var _cull_t := 0.0
 
 
 func setup(g: Node) -> void:
@@ -76,8 +78,9 @@ static func _hdist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-func _alive(p: Pedestrian) -> bool:
-	return p != null and is_instance_valid(p) and p.is_inside_tree()
+## Lebt der Passant noch in der Welt? Untypisiert, damit auch ein schon freigegebener Knoten keinen Fehler wirft.
+func _alive(p: Variant) -> bool:
+	return p != null and is_instance_valid(p) and (p as Node).is_inside_tree() and not (p as Node).is_queued_for_deletion()
 
 
 ## Tür des Fahrers an einem fahrbaren Auto (Weltpunkt, links vorn, knapp neben dem Wagen).
@@ -235,7 +238,7 @@ func _parked_theft(v: Node3D) -> void:
 	var found: Array = []
 	for n in get_tree().get_nodes_in_group("pedestrians"):
 		var ped := n as Pedestrian
-		if ped == null or ped.dead or ped.role != "civil" or is_instance_valid(ped) == false:
+		if ped == null or not is_instance_valid(ped) or ped.dead or ped.role != "civil" or case_of(ped) != null:
 			continue
 		if ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP,
 				Pedestrian.State.DEAD, Pedestrian.State.FIGHT, Pedestrian.State.SIT]:
@@ -280,6 +283,10 @@ func _physics_process(delta: float) -> void:
 	for i in range(cases.size() - 1, -1, -1):
 		if (cases[i] as CarjackCase).phase == "done":
 			cases.remove_at(i)
+	_cull_t -= delta
+	if _cull_t <= 0.0:
+		_cull_t = CarjackBalance.CULL_EVERY
+		_cull_retired()
 	_update_hud()
 
 
@@ -337,8 +344,53 @@ func _finish(c: CarjackCase, result: String) -> void:
 		return
 	if c.phase == "grab":
 		last_grab = c.grab
+	if c.phase != "leaving" and c.phase != "reclaim":
+		_calm(c.driver)
+		_retire(c)
 	c.phase = "done"
 	_report(c, result)
+
+
+## Wer mitten im Zielen, Bedrohtsein, Laufen oder Kämpfen stehen bleibt, wird wieder ein normaler Passant (sonst bliebe er in
+## diesem Zustand hängen, etwa mit erhobenen Händen ohne Ende).
+func _calm(drv: Variant) -> void:
+	if _alive(drv) and not (drv as Pedestrian).dead and (drv as Pedestrian).state in [Pedestrian.State.AIM, Pedestrian.State.THREAT, Pedestrian.State.ORDER, Pedestrian.State.FIGHT]:
+		(drv as Pedestrian).stand_still(false)
+
+
+## Hat der Verkehr diesen Passanten neu erzeugt (Fahrer), und nicht der Passanten-Verwalter? Nur die dürfen wir später entfernen.
+func _is_extra(drv: Node) -> bool:
+	var pm: Variant = game.get("peds")
+	if pm == null or drv == null or not is_instance_valid(drv):
+		return false
+	var list: Variant = (pm as Object).get("peds")
+	return typeof(list) == TYPE_ARRAY and not (list as Array).has(drv)
+
+
+func _retire(c: CarjackCase) -> void:
+	if c.parked or not _alive(c.driver) or _retired.has(c.driver) or not _is_extra(c.driver):
+		return
+	_retired.append(c.driver)
+
+
+## Fahrer, die längst entkommen und weit weg sind, räumen wir weg (jeder Diebstahl erzeugt einen Passanten, das darf nicht ewig wachsen).
+func _cull_retired() -> void:
+	var pl := _pl_pos()
+	for i in range(_retired.size() - 1, -1, -1):
+		var drv: Variant = _retired[i]
+		if drv == null or not is_instance_valid(drv):
+			_retired.remove_at(i)
+			continue
+		var ped := drv as Pedestrian
+		if ped.is_queued_for_deletion() or case_of(ped) != null:
+			continue
+		var far := _hdist(ped.global_position, pl) > CarjackBalance.CULL_DISTANCE
+		var over := _retired.size() > CarjackBalance.RETIRED_MAX and i < _retired.size() - CarjackBalance.RETIRED_MAX \
+				and _hdist(ped.global_position, pl) > CarjackBalance.CULL_NEAR
+		if far or over:
+			_retired.remove_at(i)
+			ped.remove_from_group("pedestrians")
+			ped.queue_free()
 
 
 func _report(c: CarjackCase, result: String) -> void:
@@ -403,7 +455,7 @@ func _tick_approach(c: CarjackCase, delta: float) -> void:
 					drv.go_to(door, CarjackBalance.RUN_SPEED)
 			var speed := Vector2(float(car.get("linear_velocity").x), float(car.get("linear_velocity").z)).length()
 			if _hdist(drv.global_position, door) <= CarjackBalance.GRAB_REACH and speed <= CarjackBalance.GRAB_MAX_SPEED \
-					and (c.vehicle == null or c.vehicle == car or c.rammed):
+					and (c.vehicle == null or c.vehicle == car or c.rammed) and active_grab() == null:
 				_start_grab(c, car)
 		"":
 			if c.retarget <= 0.0:
@@ -611,6 +663,7 @@ func _tick_leaving(c: CarjackCase, delta: float) -> void:
 		c.phase = "done"
 		return
 	if car == game.get("current_vehicle"):
+		_free_control(car)
 		c.phase = "done"
 		return
 	if c.leave_t <= 0.0:
@@ -770,7 +823,7 @@ func hold_up(body: Node) -> CarjackCase:
 func _tick_held(c: CarjackCase, delta: float) -> void:
 	var body := c.body
 	if body == null or not is_instance_valid(body):
-		_finish(c, "escaped")
+		_flee(c)                          # das Auto ist weg (aus der Welt genommen): der Fahrer läuft weg statt ewig die Hände hochzuhalten
 		return
 	body.call("keep_held")
 	c.lost += delta                       # `_refresh_held` setzt es zurück, solange die Waffe auf ihn zeigt
@@ -813,7 +866,7 @@ func _tick_reenter(c: CarjackCase, delta: float) -> void:
 	var body := c.body
 	var drv := c.driver
 	if body == null or not is_instance_valid(body):
-		_finish(c, "escaped")
+		_flee(c)
 		return
 	c.reclaim_t += delta
 	c.retarget -= delta
@@ -869,14 +922,43 @@ func _input(event: InputEvent) -> void:
 
 func _abort_all() -> void:
 	for c in cases:
-		var cc := c as CarjackCase
-		if cc.phase == "held" and is_instance_valid(cc.body):
-			cc.body.call("release")
+		_restore(c as CarjackCase)
 	cases.clear()
 	_aim_body = null
 	_aim_t = 0.0
 	hud_ui.set_bar(false)
 	hud_ui.set_hint("")
+
+
+## Ein Fall wird abgebrochen (Tod, Aufgeben, Festnahme, neues Spiel): Fahrer und Auto kehren in einen normalen Zustand zurück.
+func _restore(c: CarjackCase) -> void:
+	var drv := c.driver
+	match c.phase:
+		"held", "reenter":
+			# unter Waffengewalt ausgestiegen: der Fahrer sitzt wieder im Auto, es fährt weiter
+			var body := c.body
+			if body != null and is_instance_valid(body):
+				if _alive(drv):
+					drv.remove_from_group("pedestrians")
+					drv.queue_free()
+					body.call("driver_back")
+				body.call("release")
+			else:
+				_calm(drv)
+		"leaving":
+			var car := c.vehicle
+			if car != null and is_instance_valid(car) and car != game.get("current_vehicle"):
+				car.queue_free()
+		_:
+			_calm(drv)
+	if c.phase != "done":
+		_retire(c)
+
+
+## Ein Auto, das jemand ohne Fahrer „von Hand“ gesteuert hat (`test_input`), gehört wieder der Tastatur.
+func _free_control(car: Node) -> void:
+	if car != null and is_instance_valid(car) and car.get("test_input") != null:
+		car.set("test_input", Vector2(INF, 0))
 
 
 # ====================================================================================================== Testmenü
@@ -906,5 +988,7 @@ func spawn_test_car(type: String) -> Node3D:
 	var fwd := -pl.global_transform.basis.z if pl != null else Vector3.FORWARD
 	var body := traffic.call("spawn_standing_car", origin + fwd * 8.0) as Node3D
 	if body != null and body.has_method("vehicle_id"):
+		if forced_types.size() > 32:
+			forced_types.clear()          # nur Testautos; die Liste wächst sonst mit jedem Klick im Testmenü
 		forced_types[int(body.call("vehicle_id"))] = type
 	return body

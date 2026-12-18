@@ -212,7 +212,9 @@ func _on_vehicle_entered(d: Dictionary) -> void:
 	Events.send("crime", {"kind": "car_theft", "pos": pos, "severity": 45})
 	# Mit dem System „Autoraub“ regeln Fahrer und Zeugen das selbst (Auftrag 55); sonst der Besitzer von früher
 	var systems: Dictionary = game.get("systems") if game.get("systems") != null else {}
-	if not systems.has("carjack") and _owner_rng.randf() < CrimeBalance.OWNER_CHANCE:
+	var carjack: Node = systems.get("carjack")
+	var carjack_on := carjack != null and bool(carjack.get("enabled"))
+	if not carjack_on and _owner_rng.randf() < CrimeBalance.OWNER_CHANCE:
 		_send_owner(pos)
 
 

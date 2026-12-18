@@ -83,3 +83,9 @@ const CALL_DELAY := 3.0                  # so lange nach dem Klau ruft jemand di
 const CALL_ATTENTION := 18.0             # Aufmerksamkeit, die ein Anruf bringt
 const CALL_CHANCE := {"scared": 1.0, "angry": 0.5, "fighter": 0.3, "frozen": 0.7, "armed": 0.0}   # Anteil, der anruft
 const FROZEN_HOLD := 6.0                 # so lange stehen Erstarrte mit erhobenen Händen
+
+# --- Aufräumen ---
+const CULL_EVERY := 2.0                  # so oft (Sekunden) prüft das System, ob entkommene Fahrer weg können
+const CULL_DISTANCE := 60.0              # ein entkommener Fahrer, der so weit weg ist, wird aus der Welt genommen (m)
+const RETIRED_MAX := 6                   # mehr entkommene Fahrer als das bleiben nie stehen (die ältesten gehen zuerst) ...
+const CULL_NEAR := 25.0                  # ... aber nie näher als so viele Meter am Spieler (er soll sie nicht verschwinden sehen)
