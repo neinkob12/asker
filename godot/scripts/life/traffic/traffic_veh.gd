@@ -4,7 +4,7 @@ extends RefCounted
 ## seiner Mitte auf diesem Weg in Metern ab Wegbeginn, `lane`/`s` dieselbe Stelle als Spur und Bogenlänge.
 
 var id := 0
-var kind := "car"                  # "car", "bus", "bike", "scooter"
+var kind := "car"                  # "car", "bus", "bike", "scooter", "police", "ambulance", "fire" (Einsatzfahrzeuge, Auftrag 55)
 var model := "klein"
 var paint := Color.GRAY
 var seed_value := 0
@@ -55,6 +55,19 @@ var lead_gap := INF
 var refuse := ""                   # warum die Kreuzung zuletzt nicht frei gegeben wurde (zum Prüfen)
 var blocked_by := 0               # Kennung des Fahrzeugs, dessen Standfläche den Schritt verhindert hat
 var node: Node3D = null            # Darstellung (gehört dem System, nicht der Simulation)
+# --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Sonderrecht, Ziel, Warten am Einsatzort
+var siren := false                 # Blaulicht und Sirene an: andere weichen aus, Vorfahrt wird genommen
+var target_rs := -1.0              # Wegmaß der Fahrzeugmitte, bei dem es hält (-1 = fährt nur durch)
+var arrived := false               # steht am Ziel (wartet auf `TrafficSim.release_emergency`)
+var job := 0                       # Kennung des Einsatzes beim Besteller (nur durchgereicht)
+var em_yield := false              # weicht gerade einem Einsatzfahrzeug hinter sich aus
+var em_pass := false               # ein Einsatzfahrzeug fährt gerade an einem Ausweichenden vorbei (versetzt nach links)
+var em_gap := INF                  # Abstand des Einsatzfahrzeugs hinter mir, solange ich ausweiche
+
+
+## Ein Einsatzfahrzeug (Streifenwagen, Rettungswagen, Feuerwehr).
+func is_emergency() -> bool:
+	return kind == "police" or kind == "ambulance" or kind == "fire"
 
 
 func front() -> float:

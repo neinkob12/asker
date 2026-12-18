@@ -15,6 +15,8 @@ static func register(game: Node) -> void:
 
 
 static func _collect(game: Node, d: Dictionary) -> void:
+	if not is_instance_valid(game):
+		return   # ein früheres Spiel (Prüfläufe starten mehrere nacheinander): sein Eintrag hängt noch am Ereignis
 	var add: Callable = d["add"]
 	add.call("Physik", "Auto vor dir erzeugen", func() -> String: return spawn_car(game))
 	add.call("Physik", "Auto: schwer beschädigen (55)", func() -> String: return hurt_car(game, 55.0))

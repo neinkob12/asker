@@ -48,6 +48,11 @@ var _quiet_since := -1.0                   # seit wann die Verfolgung vorbei ist
 var _shouted := false
 var _last_toast := -99.0
 var _replace: Array = []                   # [{slot, at}] gefallene Beamte, die später ersetzt werden
+var search_pos := Vector3.ZERO             # Auftrag 55 (System `wanted`): letzter bekannter Ort des Täters, dort sucht die Streife
+var search_left := 0.0
+var _searching := false
+var keep_fn := Callable()                  # Auftrag 55: liefert true, solange die Fahndung läuft (Verstärkung bleibt dann)
+var _wanted_serial := 0
 
 
 func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
@@ -101,6 +106,8 @@ func reset() -> void:
 	arrest_pending = false
 	hostile_left = 0.0
 	alarm_left = 0.0
+	search_left = 0.0
+	_searching = false
 	_reinforce_at = -1.0
 	_reinforce_cool = 0.0
 	_quiet_since = -1.0
@@ -276,6 +283,8 @@ func _chase_orders() -> void:
 		if hostile and _can_shoot(o, p):
 			o.aim_at(p)
 			continue
+		if o.has_meta("block"):
+			continue                              # Beamte an einer Straßensperre bleiben bei ihrem Wagen
 		var tp := NavigationServer3D.map_get_closest_point(nav_map, p)
 		o.go_to(tp, Balance.COP_CHASE_SPEED)
 
@@ -368,6 +377,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	hostile_left = maxf(hostile_left - delta, 0.0)
 	alarm_left = maxf(alarm_left - delta, 0.0)
+	search_left = maxf(search_left - delta, 0.0)
 	if is_hostile() == false:
 		_shouted = false
 	_tick_reinforcements()
@@ -383,7 +393,16 @@ func _physics_process(delta: float) -> void:
 
 func _tick_patrol(delta: float) -> void:
 	var leader := officers[0]
-	if is_instance_valid(leader) and _active(leader) and leader.state != Pedestrian.State.ORDER:
+	if search_left > 0.0:
+		# Fahndung (Auftrag 55): die Streife geht zum letzten bekannten Ort und bleibt dort eine Weile
+		if not _searching and is_instance_valid(leader) and _active(leader):
+			_searching = true
+			leader.go_to(NavigationServer3D.map_get_closest_point(nav_map, search_pos), Balance.COP_PATROL_SPEED * 2.4)
+		wait_left = 1.0
+	elif _searching:
+		_searching = false
+		wait_left = 2.0
+	if search_left <= 0.0 and is_instance_valid(leader) and _active(leader) and leader.state != Pedestrian.State.ORDER:
 		wait_left -= delta
 		if wait_left <= 0.0:
 			wp_index = (wp_index + 1) % route.size()
@@ -542,7 +561,7 @@ func _tick_reinforcements() -> void:
 		_reinforce_cool = _clock + CrimeBalance.REINFORCE_COOLDOWN
 		spawn_reinforcements()
 	# Ist es vorbei, gehen sie zurück an den Rand und verschwinden
-	if not reinforcements.is_empty() and not chasing and not is_hostile():
+	if not reinforcements.is_empty() and not chasing and not is_hostile() and not (keep_fn.is_valid() and bool(keep_fn.call())):
 		if _quiet_since >= 0.0 and _clock - _quiet_since >= CrimeBalance.REINFORCE_RETURN:
 			dismiss_reinforcements()
 
@@ -581,6 +600,30 @@ func _edge_point() -> Vector3:
 	if best_d < 0.0:
 		best = NavigationServer3D.map_get_closest_point(nav_map, Vector3(CrimeBalance.REINFORCE_EDGE, 0.0, 0.0))
 	return best
+
+
+## Fahndung (Auftrag 55, System `wanted`): Die Streife geht zu `pos` und sucht dort `seconds` Sekunden lang.
+func begin_search(pos: Vector3, seconds: float) -> void:
+	search_pos = pos
+	search_left = maxf(search_left, seconds)
+	_searching = false
+
+
+## Fahndung: ein Beamter steigt an `pos` aus einem Streifenwagen. Er gehört zur Verstärkung (geht nach dem Einsatz zurück und
+## verschwindet), zählt für `all_cops` und die Verfolgung; mit `hold` bleibt er bei seinem Wagen (Straßensperre). Gibt null
+## zurück, wenn ohne Navigationsnetz oder ohne Platz (`limit` Beamte insgesamt).
+func add_officer_at(pos: Vector3, hold := false, limit := 99) -> Pedestrian:
+	if nav_map == RID() or all_cops().size() >= limit:
+		return null
+	_wanted_serial += 1
+	var p := NavigationServer3D.map_get_closest_point(nav_map, pos)
+	var o := _spawn_officer(9300 + _wanted_serial, p, "Wache%d" % _wanted_serial)
+	reinforcements.append(o)
+	if hold:
+		o.set_meta("block", true)
+	elif chasing:
+		o.go_to(NavigationServer3D.map_get_closest_point(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
+	return o
 
 
 ## Verstärkung geht zurück an den Rand und ist weg.
