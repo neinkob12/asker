@@ -56,6 +56,7 @@ var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
 var yaw_rate := 0.0
 var skid_velocity := Vector3.ZERO       # rutscht ohne Fahrer weiter (nach einem Sturz, `skid`), klingt von selbst ab
 var skid_spin := 0.0                    # Raddrehung beim Rutschen (rad/s), klingt ab
+var _shape_upper: CollisionShape3D      # stehende Kapsel (der Fahrer darüber)
 var _crank_angle := 0.0
 var _axis := Vector3(0, 1, 0.1).normalized()
 
@@ -91,6 +92,7 @@ func setup(kind_name: String) -> void:
 	upper.shape = uc
 	upper.position = Vector3(0, 1.25, 0.12)
 	add_child(upper)
+	_shape_upper = upper
 	# Modell
 	model = Node3D.new()
 	model.name = "Modell"
@@ -198,6 +200,7 @@ func set_mounted(on: bool) -> void:
 		remove_from_group("road_obstacles")
 		model.rotation.z = 0.0
 		model.position.y = 0.0
+		_lying_shape(false)
 
 
 ## Ein Schritt Fahren (aufgerufen von `Riding` in jedem Physikbild, solange jemand fährt).
@@ -291,6 +294,7 @@ func tip_over(side: float) -> void:
 	tw.parallel().tween_property(model, "position:y", 0.12, 0.25)
 	fallen = 1.0
 	add_to_group("road_obstacles")
+	_lying_shape(true)
 
 
 func stand_up() -> void:
@@ -300,6 +304,7 @@ func stand_up() -> void:
 	fallen = 0.0
 	skid_velocity = Vector3.ZERO
 	remove_from_group("road_obstacles")
+	_lying_shape(false)
 
 
 ## Sofort in der Lage eines gestürzten Rades (ohne Tween): für ein Rad, das als Starrkörper liegengeblieben ist.
@@ -308,6 +313,15 @@ func lay_down(side: float) -> void:
 	model.position.y = 0.12
 	fallen = 1.0
 	add_to_group("road_obstacles")
+	_lying_shape(true)
+
+
+## Liegt das Rad, bleibt von der Kollision nur die flache Kapsel am Boden: Die stehende Kapsel des Fahrers darüber würde
+## sonst Schüsse, Fäuste und Schritte abfangen, obwohl dort nur ein Rad liegt. Verzögert, weil das auch mitten in einer
+## Physikabfrage geschehen kann.
+func _lying_shape(lying: bool) -> void:
+	if _shape_upper != null:
+		_shape_upper.set_deferred("disabled", lying)
 
 
 ## Rutscht ohne Fahrer mit `vel` (m/s, waagerecht) weiter und bremst von selbst (Rad des Spielers nach einem Sturz).

@@ -401,9 +401,11 @@ func _cleanup() -> void:
 			continue
 		var d := ped.global_position.distance_to(me)
 		var phase := String(e["phase"])
-		var done := phase == "react" and (d > B.FAR_REMOVE or (float(e["react_t"]) > 25.0 and d > B.LINGER_NEAR * 2.0))
+		var done := d > B.FAR_REMOVE        # gleich in welcher Phase: wer weit weg liegt oder steht, wird nicht mehr gebraucht
+		if phase == "react" and float(e["react_t"]) > 25.0 and d > B.LINGER_NEAR * 2.0:
+			done = true
 		if phase == "dead" or phase == "ko":
-			done = (float(e["dead_t"]) > B.DEAD_LINGER and d > B.LINGER_NEAR) or d > B.FAR_REMOVE
+			done = done or (float(e["dead_t"]) > B.DEAD_LINGER and d > B.LINGER_NEAR)
 		if done:
 			riders.erase(e)
 			ped.queue_free()

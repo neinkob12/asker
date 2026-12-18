@@ -564,6 +564,7 @@ func _check_cheats() -> void:
 			var msg2: String = r[2].call()
 			ok(msg2.begins_with("Roller-Fahrer auf der Straße"), "Knopf „Roller-Fahrer vor dir erzeugen“: %s" % msg2.substr(0, 40))
 	ok(tr.sim.count_kind(["bike", "scooter"]) >= before + 2, "beide Fahrer stehen im Verkehr")
+	await frames(3)          # die neuen Körper stehen erst nach dem ersten Physikbild an ihrem Platz
 	for r in rows:
 		if String(r[1]).begins_with("Nächsten"):
 			var msg3: String = r[2].call()
