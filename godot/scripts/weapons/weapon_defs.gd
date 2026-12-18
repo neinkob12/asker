@@ -25,7 +25,7 @@ extends RefCounted
 ##   vehicle_damage  Schaden an einem fahrbaren Auto; `prop_impulse` Wucht auf leichte Gegenstände
 ##   pump_time       Pumpen nach dem Schuss (Klang `pump`), `cock_time` Hahn spannen (Klang `hammer`): Zeit nach dem Schuss
 ##   price           Preis beim Waffenhändler (Schwarzgeld)
-##   sound           Name der Klangfamilie in `CrimeAudio`; `hold` Name der Haltung für `hands.set_weapon`
+##   sound           Name der Klangfamilie in `CrimeAudio`; `hold` Haltung für `hands.set_weapon` ("pistol", "two_hand", "melee_swing", "knife")
 ## Felder einer Nahkampfwaffe: `melee` mit
 ##   reach           Reichweite in m; `arc_deg` Kegel vor der Kamera, in dem ein Ziel getroffen wird
 ##   windup          Sekunden vom Ausholen bis zum Treffer; `cooldown` bis zum nächsten Schlag
@@ -72,7 +72,7 @@ const DEFS := {
 		"sound": "pistol",
 	},
 	"revolver": {
-		"short": "Revolver", "name": "Revolver", "ranged": true, "hold": "revolver", "ammo_kind": "revolver",
+		"short": "Revolver", "name": "Revolver", "ranged": true, "hold": "pistol", "ammo_kind": "revolver",
 		"blurb": "Sechs Schuss, jeder ein Wort. Langsam, laut, schwer zu überhören.",
 		"damage": 62.0, "zones": {"head": 2.4, "torso": 1.0, "legs": 0.65},
 		"mag": 6,
@@ -86,7 +86,7 @@ const DEFS := {
 		"sound": "revolver",
 	},
 	"shotgun": {
-		"short": "Schrot", "name": "Schrotflinte", "ranged": true, "hold": "shotgun", "ammo_kind": "shot",
+		"short": "Schrot", "name": "Schrotflinte", "ranged": true, "hold": "two_hand", "ammo_kind": "shot",
 		"blurb": "Pumpe, sechs Patronen. Vorn eine Wand aus Blei, auf Entfernung nur Lärm.",
 		"damage": 12.0, "zones": {"head": 2.0, "torso": 1.0, "legs": 0.7},
 		"mag": 6,
@@ -102,7 +102,7 @@ const DEFS := {
 		"sound": "shotgun",
 	},
 	"smg": {
-		"short": "MP", "name": "Maschinenpistole", "ranged": true, "hold": "smg", "ammo_kind": "9mm", "auto": true,
+		"short": "MP", "name": "Maschinenpistole", "ranged": true, "hold": "two_hand", "ammo_kind": "9mm", "auto": true,
 		"blurb": "Dauerfeuer. Wer draufhält, trifft irgendwann; wer den Finger lässt, trifft öfter.",
 		"damage": 16.0, "zones": {"head": 2.2, "torso": 1.0, "legs": 0.6},
 		"mag": 30,
@@ -118,7 +118,7 @@ const DEFS := {
 		"sound": "smg",
 	},
 	"bat": {
-		"short": "Schläger", "name": "Schläger", "ranged": false, "hold": "bat", "silent": true,
+		"short": "Schläger", "name": "Schläger", "ranged": false, "hold": "melee_swing", "silent": true,
 		"blurb": "Holz. Je weiter ausgeholt und je schneller gerannt, desto tiefer der Schlaf.",
 		"damage": 46.0, "zones": {"head": 1.6, "torso": 1.0, "legs": 0.7},
 		"melee": {
@@ -140,7 +140,7 @@ const DEFS := {
 			"reach": 1.6, "arc_deg": 30.0, "windup": 0.1, "cooldown": 0.38,
 			"charge_max": 0.0, "charge_mult": 1.0, "speed_mult": 0.25,
 			"impulse": 1.2, "stun": false, "bleed_dps": 3.6, "bleed_time": 7.0, "bleed_kills": true,
-			"swing_kind": "stab", "camera_kick": 0.5,
+			"swing_kind": "knife", "camera_kick": 0.5,
 		},
 		"loudness": 5.0, "crime": "assault",
 		"vehicle_damage": 1.5, "prop_impulse": 1.0,
