@@ -13,7 +13,8 @@ Körperteile, kein Nachtreten als Spielziel. Der Waffenhändler („Zapp“) ist
 | Waffen des Spielers | `scripts/weapons/armory.gd` (`Armory`) | Besitz, Munition, Ziehen (Q), Schießen, Zielen, Nachladen (R), Spielstand |
 | Treffer | `scripts/weapons/shot.gd` (`Shot`) | Strahl, Wirkung auf Passanten, Autos, Gegenstände, Wände |
 | Stellwerte | `scripts/crime/crime_balance.gd` (`CrimeBalance`) | alle Zahlen für Blut, Panik, Überfall, Polizei, Händler |
-| Blut, Einschüsse | `scripts/crime/gore.gd` (`Gore`) | Flecken (Pool 40, verblassen), Einschusslöcher (Pool 60), Spritzer, Staub, Funken |
+| Blut, Wunden | `scripts/crime/gore.gd` (`Gore`), `gore_balance.gd`, `wound_site.gd`, `crawl_pose.gd`, `cry_voice.gd` | Stufen aus/wenig/viel, Spritzer, Lachen, Tropfspur, Wand- und Fahrzeugblut, Fußabdrücke, Wundmasken, Verbluten, Humpeln, Kriechen, Hilferuf (alles in `docs/blut.md`) |
+| Einschüsse | `gore.gd` | Einschusslöcher (Pool 60), Staub, Funken |
 | Anzeige | `scripts/crime/crime_hud.gd` (`CrimeHud`) | Munition unten rechts, Fadenkreuz, Raub-Balken, roter Bildrand |
 | Klang | `scripts/crime/crime_audio.gd` (`CrimeAudio`) | Schuss, Einschlag, Nachladen, leer, Alarm (WAV aus `tools/build_crime_audio.py`) |
 | Überfall | `scripts/crime/robbery.gd` (`Robbery`) | Ablauf, Beute, Alarm, Sperrzeit |
@@ -24,14 +25,14 @@ Körperteile, kein Nachtreten als Spielziel. Der Waffenhändler („Zapp“) ist
 | Polizei | `scripts/patrol.gd` | feindlich, zielen, schießen, Verstärkung |
 
 Prüfung: `godot --headless --path godot --script tools/check_crime.gd` (69 Prüfungen, läuft nur mit dem System `crime`, Läden
-sind Attrappen). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
+sind Attrappen); Blut und Wunden prüft `tools/check_gore.gd` (101 Prüfungen, ohne Bild). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
 
 ## Bedienung
 
 * **Q** Pistole ziehen oder wegstecken, **linke Maustaste** ein Schuss je Klick, **rechte** zielen (Zoom, kleinere Streuung), **R** nachladen.
   Ohne gezogene Waffe bleibt alles wie vorher (Fäuste, rechte Maustaste = Deckung). Im Auto, auf dem Rad, am Boden und in der Blende
   steckt die Waffe weg.
-* Pause-Menü: Schalter **Blut** (an/aus, im Spielstand gemerkt). Aus: keine Spritzer, Flecken, kein roter Bildrand.
+* Pause-Menü: Schalter **Blut** in drei Stufen (aus / wenig / viel, Standard viel, im Spielstand gemerkt). Aus: nichts Rotes, keine Wundmasken, kein roter Bildrand. Alles dazu: `docs/blut.md`.
 * **E** beim Waffenhändler öffnet das Fenster: Pistole (650 €) und Munition (45 € je 12 Schuss), nur Schwarzgeld.
 * Startargument `--pistol`: Pistole mit vollem Magazin und 48 Schuss Reserve sofort.
 * Auf einen Verkäufer zielen (Gruppe `clerks`): Hände hoch, nach `ROBBERY_AIM_HOLD` beginnt der Überfall.
@@ -45,7 +46,10 @@ Reichweite 80 m, Lautstärke 70 m, Nachladen 1,6 s, Schaden am Auto 9.
 **Passanten:** Panik bis 0,5 s verzögert nach Abstand; Bedrohung ab 11 m (Verkäufer 14 m), Hände oben oder geduckt (40 %), 3–6 s,
 dann Flucht; Verletzte fliehen mit 55 % Tempo, Beintreffer unter 50 % Gesundheit werfen um; Tote bleiben 90 s.
 
-**Blut:** höchstens 40 Flecken (bleiben 70 s, verblassen in 35 s), 60 Einschüsse; roter Bildrand 0,55.
+**Blut:** höchstens 40 Flecken (bleiben 70 s, verblassen in 35 s), 60 Einschüsse; roter Bildrand 0,55. Seit Auftrag 55 dazu Tropfen
+(110), Lachen (14, wachsen unter Verletzten und Toten, trocknen dunkel), Wandspritzer (28), Blut auf Fahrzeugen (24, je Auto 6),
+Fußabdrücke (56), Wundmasken (64); alle Zahlen in `gore_balance.gd`. Wer nach einem Treffer unter 80 % Gesundheit liegt, blutet
+(0,45 Gesundheit je Sekunde), Beintreffer humpeln oder kriechen, Armtreffer lassen das Handy fallen (siehe `docs/blut.md`).
 
 **Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 s, Alarm nach 2,5 s, 0,7 s Wegsehen erlaubt. Abbruch: Fortschritt × 50 % der
 Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute (€, Schwarzgeld): Kiosk 180–320,
@@ -133,8 +137,8 @@ gilt `default`. Figuren in der Gruppe `protected` (Kontakte der Missionen) nehme
 
 ## Spielstand
 
-Abschnitt `crime`: Waffen im Besitz, Munition (Magazin/Reserve), Blut-Schalter, Sperrzeiten je `shop_id` (absolute Spielstunde).
-„Neues Spiel“ setzt alles zurück (auch Blut auf an), die Streife ersetzt Gefallene, Verstärkung verschwindet. Nach Festnahme und
+Abschnitt `crime`: Waffen im Besitz, Munition (Magazin/Reserve), Blut-Stufe (`blood_level`, ältere Stände: `blood`), Sperrzeiten je `shop_id` (absolute Spielstunde).
+„Neues Spiel“ setzt alles zurück (auch Blut auf „viel“), die Streife ersetzt Gefallene, Verstärkung verschwindet. Nach Festnahme und
 Aufgeben steckt die Waffe weg, ein laufender Überfall bricht ab und die Streife wird zurückgesetzt.
 
 ## Bekannte Grenzen

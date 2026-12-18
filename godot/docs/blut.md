@@ -1,0 +1,132 @@
+# Blut und Wunden (Auftrag 55, Strang „gore“)
+
+Fiktives Erwachsenen-Spiel. Blut ist **Flüssigkeit und Flecken, nie Fleisch**: keine Kinderfiguren, keine abgetrennten Körperteile,
+kein Zerplatzen, kein Nachtreten als Spielziel, der Hilferuf ist kurz. Alles hängt am Schalter `Gore.blood_on`. Aus bedeutet: nichts
+Rotes, keine Wundmasken, kein roter Bildrand.
+
+## Stufen
+
+Pausenmenü, Zeile **Blut**: `aus` → `wenig` → `viel` (Standard `viel`), im Spielstand gemerkt (Abschnitt `crime`, Schlüssel
+`blood_level`; ältere Stände mit dem Wahrheitswert `blood` laden als `viel`/`aus`). Das Testmenü hat dieselben Stufen als drei Knöpfe.
+Wer die Stufe senkt, löscht sofort alles Rote (`Gore.clear_blood()`).
+
+| Stufe | Menge (`LEVEL_SCALE`) | Größe (`SPLASH_SIZE_SCALE`) | was es gibt |
+| --- | --- | --- | --- |
+| aus | 0 | 0 | nichts: keine Flecken, Tropfen, Lachen, Spuren, Wundmasken, kein Bildrand |
+| wenig | 0,45 | 0,7 | Flecken, Tropfen, Lachen, Tropfspur, Wunden, Blut auf Fahrzeugen |
+| viel | 1 | 1 | zusätzlich Wandspritzer, Fußabdrücke in Blut, durchnässte Kleidung |
+
+Welche Sorte ab welcher Stufe: `GoreBalance.MIN_LEVEL`.
+
+## Was es gibt (alles in `scripts/crime/gore.gd`, `Gore`)
+
+Jede Sorte hat einen **Ring fester Größe** (`POOL_MAX`, der älteste weicht, nichts wird neu angelegt, die Knoten werden
+wiederverwendet), alle Flächen einer Sorte teilen sich ein Material, die Farbe (nass → trocken) und der Glanz kommen über
+Instanz-Parameter. **Ein einziger Takt** (`GoreBalance.TICK` = 0,1 s, in `_process`) rechnet Wachsen, Trocknen, Verblassen,
+Tropfen im Flug, Spuren und Abdrücke; es gibt keine Tweens je Fleck. Weit entfernte Flächen sind aus (`VIS_RANGE`, Godot blendet
+sie weich aus).
+
+| Sorte | Pool (viel) | Wann | Verhalten |
+| --- | --- | --- | --- |
+| Spritzer (`spurt`) | Teilchen + Tropfen | jeder Treffer (`blood_burst`, `ped_wounded`) | Richtung folgt dem Schuss, 6 Tropfen fliegen ballistisch (höchstens 90 in der Luft, 12 landen je Takt) und landen als kleine Flecken |
+| Fleck (`stain`) | 40 | Treffer, Überfahren | wie früher, verblasst nach 70 s in 35 s |
+| Tropfen (`drop`) | 110 | gelandete Spritzer, Tropfspur | 0,05 bis 0,14 m |
+| Lache (`puddle`) | 14 | unter Verletzten und Toten am Boden | wächst in 40 s (Verletzter 0,42 m, Toter 0,85 m Radius), trocknet in 45 s dunkel und matt, verblasst am Ende; **eine Lache je Opfer** |
+| Wand (`wall`) | 28 | Treffer mit Fläche bis 2,4 m dahinter (Wand, Auto, Scheibe) | Spritzer mit Strahlen und Tropfspur nach unten, nur bei „viel“ |
+| Fahrzeug (`vehicle`) | 24 | Treffer an Autos, `vehicle_hit_ped` (Überfahren) | Kind-Flächen am Fahrzeug (Stoßstange, Haube, Scheibe aus dem Umriss), je Fahrzeug höchstens 6, kein Eingriff in fremde Dateien |
+| Abdruck (`print`) | 56 | Tritt in eine frische Lache, Reifen nach dem Überfahren | Sohlen (Spieler und Passanten), nach etwa acht Schritten ist das Blut von den Sohlen; Reifenspur ein paar Meter |
+| Wunde (`wound`) | 64 (je Figur 6) | Treffer an der Figur | dunkle Wundmaske als Kind des getroffenen Knochens, größer mit der Schwere, dazu bei „viel“ ein durchnässter Fleck in der Kleidung (wächst in 25 s) |
+| Tropfspur | über `drop` | Blutende laufen | alle 0,9 m ein Tropfen, kriechend alle 0,35 m (Schmierspur) |
+
+**Blut am Spieler:** `Events.send("player_bloody", {amount})` bei Schüssen aus höchstens 5 m, Faustschlägen und Tritt in eine
+frische Lache. Den Hörer baut `hands`; ohne ihn passiert nichts.
+
+**Wundort:** `WoundSite.find(ped, trefferpunkt, richtung, zone)` (`wound_site.gd`) sucht das nächste Körperstück (Kopf, Brust, Bauch,
+Arm L/R, Bein L/R) im Knochenraum und zieht den Treffer auf den Körper zurück. Die Zone des Schusses (Kopf, Rumpf, Beine) schränkt
+die Auswahl ein.
+
+## Trefferreaktionen (`scripts/pedestrian.gd`, kleine Eingriffe)
+
+| Treffer | Folge |
+| --- | --- |
+| Kopf | Wirft immer um (Ohnmacht, bleibt liegen), tot bei 0 Gesundheit; ein Kopftreffer ohne Tod blutet nur, wenn die Gesundheit unter 80 % fällt |
+| Rumpf | Hand auf die Wunde (`hold_chest`, `hold_belly`), unter 30 % Gesundheit Sturz |
+| Arm | Hand auf die Wunde (`hold_arm`), die Figur lässt ihr Handy fallen (`ped_dropped`, liegt 40 s, höchstens 8); Polizisten können 2,4 s nicht zielen |
+| Bein | **Humpeln** (42 % Fluchttempo, Schaukeln, Absinken auf der kranken Seite); unter der Schwelle (`LEG_COLLAPSE_HEALTH`) oder beim zweiten Treffer Sturz und danach **Kriechen** (Kopf voran, weg vom Schützen, 0,42 m/s, 28 s, Schmierspur) |
+| Nahkampf | wer unter 50 % Gesundheit fällt, meldet `ped_wounded` mit `melee: true` (Blut am Boden, keine Wundmaske) |
+
+**Verbluten:** Wer nach einem Treffer unter 80 % Gesundheit liegt, blutet: 0,45 Gesundheit je Sekunde, jede weitere Wunde +40 %, auf
+der Flucht 40 % langsamer. Leichte Wunden gerinnen nach 12 s, wenn der Verletzte bis dahin über 55 % bleibt (Vorhersage in
+`_start_bleeding`). Wer blutet, steht aus dem K.o. nicht von selbst auf; er überlebt nur mit Hilfe: `Pedestrian.treat()` (Ereignis
+`ped_helped`). Sonst stirbt er (`ped_bled_out`, danach das übliche `die()`). `bleed_time_left()` sagt, wie lange noch.
+
+Kriechen ist **`State.KO` mit `crawling = true`**: Alle anderen Systeme (Aufprall, Autoraub, Rad, Bahn) behandeln den Kriechenden
+wie einen Liegenden und müssen nichts über das Kriechen wissen. Die Pose kommt aus `crawl_pose.gd` (`CrawlPose.build`: zwei
+Haltungen mit wechselndem Arm und Knie, Wirbelsäule gedreht), die Hände-Haltungen (`hold_*`) aus `hands_up.gd`.
+
+**Hilferuf und Nachbarn:** `Pedestrian._cry(kind)` sendet `ped_cry` (höchstens alle 4 s je Figur, nur bei Schüssen). `Panic`
+(`panic.gd`) hört darauf: Passanten im Umkreis von 16 m rennen mit 70 % Chance weg (kleine Verzögerung nach Abstand, feste
+Würfel), die Polizei und Verkäufer nicht (das regelt `Pedestrian.panic`); der Zähler `Panic.neighbours` zählt sie, `Panic.scared`
+bleibt für Schüsse. Dazu spielt `CryVoice` (`cry_voice.gd`) einen **kurzen Laut ohne Wort** (rund 0,46 s, im Code gerechnet:
+Sägezahn durch zwei Formanten, fallende Tonhöhe, drei Stimmen tief/mittel/hoch, reihum; keine Datei). Abschaltbar mit
+`GoreBalance.CRY_SOUND = false`, Lautstärke `CRY_VOLUME_DB`.
+
+## Ereignisse (Hänge für andere Systeme)
+
+| Ereignis | Daten | von | Wozu |
+| --- | --- | --- | --- |
+| `ped_wounded` | `ped, part, side, site, pos, dir, severity, killed, melee?` | `Pedestrian` | Gore: Wundmaske, Lache, Spur |
+| `ped_bleeding` | `ped, pos, time_left, rate` | `Pedestrian` | beim Beginn und alle 5 s: **Haken für Fahndung oder Sanitäter** („jemand liegt und verblutet“) |
+| `ped_bled_out` | `ped, pos` | `Pedestrian` | verblutet |
+| `ped_helped` | `ped, pos` | `Pedestrian.treat()` | Blutung gestillt |
+| `ped_dropped` | `ped, kind, pos` | `Pedestrian` | Handy fallen gelassen (`kind` = `phone`) |
+| `ped_cry` | `ped, pos, kind, range` | `Pedestrian` | Hilferuf; hört `Panic` und der Ton |
+| `ped_wounds_cleared` | `ped` | `Pedestrian` | Figur verschwindet oder kommt neu: Wundmasken weg |
+| `player_bloody` | `amount` | `Gore` | Blut an den Händen des Spielers (`hands`) |
+| `blood_burst` | `pos, dir, amount` | `impact`, `Shot` | Spritzer (kommt von anderen Strängen, `crime_system` reicht ihn an `Gore.spurt`) |
+| `vehicle_hit_ped` | `ped, by, speed, damage, killed, pos, overrun?` | `impact` | Blut vorn am Fahrzeug, Lache, Reifenspur |
+
+## Zahlen
+
+Alles in `scripts/crime/gore_balance.gd` (`GoreBalance`): Stufen, Pools, Lebensdauer, Tropfen, Lachen, Spuren, Wunden, Verbluten,
+Humpeln, Kriechen. `ENABLED = false` schaltet alle Neuerungen ab (dann bleibt das Verhalten aus Auftrag 54). Zufall nur über
+eigene Würfel mit festem Samen (`SEED`), nie das globale `randf()`.
+
+## Bedienung und Testmenü
+
+* Pausenmenü: **Blut** wechselt aus → wenig → viel (der Text zeigt die Stufe).
+* Testmenü (F2), Gruppe **Blut**: „Blut: aus“, „Blut: wenig“, „Blut: viel“, „Passant anschießen (Bein)“, „(Arm)“, „(Rumpf)“ (ein
+  Passant steht 6 m vor dir und bekommt einen Treffer, `CrimeSystem.shoot_test_ped`) und „Verletzte versorgen“.
+* Ausprobieren: Pistole ziehen (Q), einen Passanten ins Bein schießen: er humpelt weg, hinterlässt Tropfen und eine Lache, beim
+  zweiten Treffer kriecht er. Danach „Verletzte versorgen“.
+
+## Leistung
+
+Feste Obergrenzen (siehe Tabelle), keine Knoten je Fleck im Takt, kein Anlegen im Bild: Messung in `tools/check_gore.gd` (Median des
+Takts um 0,5 ms mit 240 Flächen und 12 Opfern, die Zahl der Knoten bleibt nach 500 Treffern gleich; einzelne Ausreißer von mehreren
+ms stammen von anderen Prozessen auf dem Rechner, deshalb prüft das Skript Median und bestes Drittel). Teure Dinge (Landen von Tropfen,
+Abdrücke) sind je Takt gedeckelt (`LAND_PER_TICK`, `PRINTS_PER_TICK`).
+
+## Prüfen
+
+`godot --headless --path godot --script tools/check_gore.gd` (101 Prüfungen, kein Bild): Stufen und Pausenmenü, aus = 0 Flächen und
+0 Wunden, Lache wächst, trocknet und verblasst, Pools gedeckelt, „wenig“ hat weniger als „viel“, Wand- und Fahrzeugspritzer,
+Fußabdrücke und Tropfspur, Zonen und Reaktionen (Humpeln, Hand auf die Wunde, Gerinnen, zweiter Beintreffer → Kriechen,
+Verbluten, Versorgen, Handy, Polizist mit Armtreffer, Kopftreffer), Hilferuf und Nachbarn (Schrei erzeugt, ein Ruf je Treffer, Umstehende rennen), Kriechpose, Spielstand (`blood_level`, alter Schlüssel
+`blood`), Einträge im Testmenü, Knotenzahl, Kosten des Takts. `check_crime.gd` (69 Prüfungen) bleibt grün.
+
+## Ein Bild
+
+`tools/shot_gore.gd` macht genau ein Bild (links Verletzter in der Lache vor einer Wand mit Spritzer, rechts nah an Wunde, Lache und
+Fußabdrücken), Aufruf im Kopf der Datei (xvfb und lavapipe, rund zwei Minuten). Der einzige Lauf zeigte Lache (Form, Glanz, dunkle
+Ränder), Wundmaske auf der Jacke, Tropfen und Abdrücke; der Wandspritzer fehlte, weil die Wand im Skript 0,25 m außerhalb der Reichweite
+stand (im Skript behoben, nicht noch einmal gerendert; die Zahlen prüft `check_gore`).
+
+## Bekannte Grenzen
+
+* Wundmasken, Humpeln, Kriechen und Handhaltung sind **nur über Zahlen und Haltungen geprüft, nicht mit dem Auge** (die Sandbox hat
+  keine Grafik, höchstens ein Bild am Ende); Größe und Lage der Masken kann Feinarbeit brauchen.
+* Das Verbluten gilt für Passanten und Kunden (`BLEED_ROLES`), nicht für Verkäufer, Beamte und geschützte Figuren.
+* Die Figuren-Strang (`figures`) ändert vielleicht die Knochen: Die Wundmasken hängen an Namen (`DEF-spine.003` usw.) und
+  fallen weich aus, wenn ein Knochen fehlt.
+* Ein Sanitäter oder eine Fahndung auf `ped_bleeding` ist nicht gebaut, nur der Haken.
