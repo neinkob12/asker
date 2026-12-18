@@ -570,10 +570,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if hit_contact and not _had_hit_contact and best > 0.0:
 		last_impact = best
 		if best_other is Node and (best_other as Node).has_meta("parked_car") and best > PhysicsBalance.PARKED_JOLT_MIN:
-			Events.send("parked_car_hit", {"body": best_other, "impact": best, "dir": -best_n, "pos": best_pt})
+			# verzögert melden: Wir stehen mitten in der Physik-Abfrage, die Zuhörer dürfen dort nichts an Körpern ändern
+			Events.call_deferred("send", "parked_car_hit", {"body": best_other, "impact": best, "dir": -best_n, "pos": best_pt})
 		if best > Balance.CAR_DAMAGE_MIN_SPEED and _hit_cooldown <= 0.0:
 			_hit_cooldown = Balance.CAR_DAMAGE_COOLDOWN
-			call_deferred("take_hit", best, best_pt, best_other)
+			call_deferred("_deferred_hit", best, best_pt, best_other.get_instance_id() if best_other != null else 0)
 	_had_hit_contact = hit_contact
 	_vhist.pop_back()
 	_vhist.push_front(v)
@@ -594,9 +595,18 @@ static func severity_of(impact: float) -> int:
 	return Severity.NONE
 
 
+## Verzögerter Aufruf aus `_integrate_forces`: Das Gegenüber kommt als Instanz-ID, denn bis zum Ende des Bildes kann es schon
+## freigegeben sein (ein freigegebenes Objekt als Argument ließe `call_deferred` mit einem Fehler scheitern und der Schaden ginge verloren).
+func _deferred_hit(impact: float, world_point: Vector3, collider_id: int) -> void:
+	var other: Object = instance_from_id(collider_id) if collider_id != 0 else null
+	take_hit(impact, world_point, other)
+
+
 ## Schaden aus einer Aufprallgeschwindigkeit (m/s) an einem Punkt (Weltkoordinaten, bei Prüfskripten auch relativ zum Auto).
 ## `collider` ist das getroffene Ding (optional, für Folgen und das Signal `crashed`).
 func take_hit(impact: float, world_point: Vector3, collider: Object = null) -> void:
+	if not is_finite(impact) or not world_point.is_finite():
+		return              # NaN/INF aus der Physik darf den Zustand des Autos (und den Spieler) nie vergiften
 	var amount := minf((impact - Balance.CAR_DAMAGE_MIN_SPEED) * Balance.CAR_DAMAGE_PER_MS, 100.0)
 	if amount <= 0.0:
 		return
@@ -613,6 +623,8 @@ func take_hit(impact: float, world_point: Vector3, collider: Object = null) -> v
 
 
 func apply_damage(amount: float, local_point: Vector3) -> void:
+	if not is_finite(amount) or not local_point.is_finite():
+		return
 	damage = minf(damage + amount, 100.0)
 	var half := size.z * 0.5
 	var front_w := smoothstep(0.0, 0.7, -local_point.z / half)

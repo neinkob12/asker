@@ -226,7 +226,7 @@ static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dict
 			pb.set("joint_constraints/angular_limit_lower", rad_to_deg(lower))
 			pb.set("joint_constraints/angular_limit_upper", rad_to_deg(upper))
 	sim.physical_bones_start_simulation()
-	PhysBudget.ragdolls += 1
+	_count(sim)
 	var hips_v := Vector3.ZERO
 	if prev.has("DEF-hips") and dt > 0.0001:
 		hips_v = (now["DEF-hips"].origin - prev["DEF-hips"].origin) / dt
@@ -421,10 +421,27 @@ static func max_speed(sim: PhysicalBoneSimulator3D) -> float:
 
 static func stop(sim: PhysicalBoneSimulator3D) -> void:
 	sim.physical_bones_stop_simulation()
-	PhysBudget.ragdolls = maxi(PhysBudget.ragdolls - 1, 0)
+	_uncount(sim)
 	for pb in bodies(sim):
 		for other in pb.get_collision_exceptions():
 			pb.remove_collision_exception_with(other)
+
+
+## Zählt die Simulation genau einmal ins Budget (`PhysBudget.ragdolls`): doppeltes Starten zählt nicht doppelt, ein Stopp ohne Start nicht
+## abwärts, und wird die Figur mitten in der Simulation aus dem Baum genommen (freigegeben), zählt sie nicht für immer weiter.
+static func _count(sim: PhysicalBoneSimulator3D) -> void:
+	if sim.has_meta("phys_counted"):
+		return
+	sim.set_meta("phys_counted", true)
+	PhysBudget.ragdolls += 1
+	sim.tree_exiting.connect(_uncount.bind(sim), CONNECT_ONE_SHOT)
+
+
+static func _uncount(sim: PhysicalBoneSimulator3D) -> void:
+	if sim == null or not is_instance_valid(sim) or not sim.has_meta("phys_counted"):
+		return
+	sim.remove_meta("phys_counted")
+	PhysBudget.ragdolls = maxi(PhysBudget.ragdolls - 1, 0)
 
 
 ## Ein Aufprall von außen (Auto, Bahn, Explosion): `impulse` ist die **Geschwindigkeitsänderung in m/s** (Richtung = Stoßrichtung,
@@ -432,8 +449,8 @@ static func stop(sim: PhysicalBoneSimulator3D) -> void:
 ## dazu gemacht (`start_ragdoll`). Körperteile nahe am Treffpunkt bekommen den vollen Stoß, entferntere weniger plus ein Drehstoß um
 ## den Hebel; das Ganze ist auf `PhysicsBalance.RAGDOLL_IMPACT_MAX` begrenzt (darüber legt `Pedestrian` die Figur sofort glatt hin).
 ## Gibt true zurück, wenn der Stoß angekommen ist.
-static func apply_impact(ped: Node, impulse: Vector3, point: Vector3) -> bool:
-	if ped == null or not is_instance_valid(ped):
+static func apply_impact(ped: Variant, impulse: Vector3, point: Vector3) -> bool:       # `ped` ohne Typ: eine freigegebene Figur lehnen wir ab statt zu scheitern
+	if ped == null or not is_instance_valid(ped) or not impulse.is_finite() or not point.is_finite():
 		return false
 	var sim = ped.get("ragdoll")
 	if sim == null or not ped.has_method("start_ragdoll"):
@@ -469,7 +486,8 @@ static func _keep_above_ground(sim: PhysicalBoneSimulator3D, delta: float) -> vo
 	var space := sim.get_world_3d().direct_space_state
 	for pb in bodies(sim):
 		var p := pb.global_position
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p + Vector3(0, -0.8, 0), 1)
+		# Strahl nur 0,5 m über dem Körperteil beginnen: Ein Dach, ein Vordach oder eine Treppenunterseite darüber zählt nicht als Boden
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, -0.8, 0), 1)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			continue

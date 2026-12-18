@@ -336,8 +336,11 @@ func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
 func _on_parked_hit(d: Dictionary) -> void:
 	if not PhysicsBalance.PARKED_JOLT_ENABLED:
 		return
-	var body := d.get("body") as Node
-	if body == null or not is_instance_valid(body) or not body.has_meta("parked_car"):
+	var raw: Variant = d.get("body")
+	if raw == null or not is_instance_valid(raw):
+		return                   # freigegebene Körper nie mit `as` umwandeln (das ist ein Skriptfehler)
+	var body := raw as Node
+	if body == null or not body.has_meta("parked_car"):
 		return
 	var amp := minf(float(d.get("impact", 0.0)) * PhysicsBalance.PARKED_JOLT_SHIFT, PhysicsBalance.PARKED_JOLT_MAX)
 	for j in _jolts:
@@ -363,8 +366,8 @@ func _tick_jolts(delta: float) -> void:
 	var i := _jolts.size() - 1
 	while i >= 0:
 		var j: Dictionary = _jolts[i]
-		var body := j["body"] as Node
-		var gone: bool = body == null or not is_instance_valid(body) or body.is_queued_for_deletion()
+		var raw: Variant = j["body"]
+		var gone: bool = raw == null or not is_instance_valid(raw) or (raw as Node).is_queued_for_deletion()
 		j["t"] = float(j["t"]) + delta
 		var k := float(j["t"]) / PhysicsBalance.PARKED_JOLT_TIME
 		var xf: Transform3D = j["base"]

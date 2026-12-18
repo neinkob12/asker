@@ -19,6 +19,8 @@ static func damage_for_height(height: float) -> float:
 
 ## Beim Aufsetzen: `fall_speed` ist die (negative) senkrechte Geschwindigkeit. Gibt den Schaden zurück.
 static func landed(player: Node, fall_speed: float) -> float:
+	if player == null or not is_instance_valid(player) or not is_finite(fall_speed):
+		return 0.0
 	var g := float(player.get("gravity")) if player.get("gravity") != null else 22.0
 	var h := height_of(absf(fall_speed), g)
 	var dmg := damage_for_height(h)

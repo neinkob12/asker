@@ -58,6 +58,12 @@ func _initialize() -> void:
 		gs.delete_save()
 		quit(1 if failures > 0 else 0)
 		return
+	if only == "edges":
+		await _test_edges()
+		print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+		gs.delete_save()
+		quit(1 if failures > 0 else 0)
+		return
 	await _test_driving()
 	await _test_curb()
 	await _test_lock()
@@ -68,6 +74,7 @@ func _initialize() -> void:
 	await _test_props()
 	await _test_ragdoll()
 	_test_fall()
+	await _test_edges()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	gs.delete_save()
 	quit(1 if failures > 0 else 0)
@@ -555,3 +562,120 @@ func _test_fall() -> void:
 	ok(d2 == 0.0, "Aus 2 m (Treppe, Sprung) passiert nichts (%.1f)" % d2)
 	ok(d6 > 20.0 and d6 < 60.0, "Aus 6 m (Dach) tut es weh (%.1f)" % d6)
 	ok(d20 >= 100.0, "Aus 20 m ist es tödlich (%.1f)" % d20)
+
+
+# --- Randfälle (Prüfung des Strangs): freigegebene Gegenüber, NaN, Zähler, Aufräumen ---
+
+func _test_edges() -> void:
+	print("Randfälle: freigegebenes Gegenüber, NaN, Budget-Zähler, Wrack und Aufräumen")
+	var gs: Node = root.get_node("GameState")
+	gs.health = 100.0
+	gs.down = false
+	var v = _car("kombi", Vector3(0, 0, 0), 0.0, false)
+	await wait(0.6)
+	# 1. Das Gegenüber ist beim verzögerten Aufruf schon freigegeben: der Schaden darf nicht verloren gehen
+	var other := Node3D.new()
+	root.add_child(other)
+	var oid := other.get_instance_id()
+	v.call_deferred("_deferred_hit", 14.0, v.global_position + Vector3(0, 0.5, -2.0), oid)
+	other.free()
+	await physics_frame
+	await physics_frame
+	ok(v.damage > 0.0, "Ein freigegebenes Gegenüber lässt den verzögerten Schaden nicht verfallen (Schaden %.1f)" % v.damage)
+	# 2. NaN und INF vergiften weder Auto noch Spieler
+	var dmg0: float = v.damage
+	v.take_hit(NAN, v.global_position)
+	v.take_hit(INF, v.global_position)
+	v.take_hit(12.0, Vector3(NAN, 0, 0))
+	v.apply_damage(NAN, Vector3.ZERO)
+	ok(is_finite(v.damage) and v.damage == dmg0, "NaN/INF als Aufprall oder Schaden werden ignoriert (Schaden %.1f)" % v.damage)
+	gs.health = 100.0
+	var player := Node3D.new()
+	player.set_meta("x", 1)
+	var fd0: float = FallC.landed(player, NAN)
+	var fd1: float = FallC.landed(player, -INF)
+	ok(fd0 == 0.0 and gs.health == 100.0, "Sturzschaden mit NaN tut nichts (Gesundheit %.1f)" % gs.health)
+	ok(fd1 == 0.0 or fd1 <= 100.0, "Sturzschaden mit unendlicher Geschwindigkeit bleibt höchstens 100 (%.1f)" % fd1)
+	gs.health = 100.0
+	gs.down = false
+	player.free()
+	# 3. Wrack, Brand, Reparatur: alles wieder normal (kein hängender Zustand)
+	v.apply_damage(100.0, Vector3(0, 0.6, -2.0))
+	await wait(PhysicsBalance.FIRE_DELAY + 0.5)
+	ok(v.wrecked and v.burning, "Totalschaden brennt")
+	v.repair()
+	ok(not v.wrecked and not v.burning and not v.has_exploded and v.glass_level == 0, "Reparieren nimmt Wrack, Brand und Explosion zurück")
+	ok(v._flames == null and v._fire_light == null, "Die Flammen sind aufgeräumt")
+	await wait(0.3)
+	ok(v.power_factor() > 0.99, "Das reparierte Auto hat wieder volle Leistung (%.2f)" % v.power_factor())
+	# 4. Tunnelblick: gehört das Bild dem freigegebenen Auto, legt das nächste es neu an
+	var v2 = _car("klein", Vector3(10, 0, 0), 0.0, false)
+	CarFxC.tunnel_vision(v2, 0.4)
+	var layer1: Node = CarFxC._tunnel_layer
+	ok(layer1 != null and is_instance_valid(layer1), "Tunnelblick wird angelegt")
+	v2.free()
+	await physics_frame
+	ok(not is_instance_valid(layer1), "Mit dem Auto ist auch der Tunnelblick weg")
+	CarFxC.tunnel_vision(v, 0.3)
+	ok(CarFxC._tunnel_layer != null and is_instance_valid(CarFxC._tunnel_layer) and CarFxC._tunnel_layer != layer1, "Ein neuer Tunnelblick entsteht am nächsten Auto")
+	# 5. Teile: Verfall eines schon freigegebenen Teils und eines ohne Baum
+	var part: RigidBody3D = CarFxC.drop_part(v, "door_l", 14.0)
+	part.free()
+	CarFxC.expire_part(part)
+	CarFxC.expire_part(null)
+	ok(CarFxC.part_count() == 0 or CarFxC.part_count() <= PhysicsBalance.PARTS_MAX, "expire_part mit freigegebenem Teil bricht nicht ab (%d)" % CarFxC.part_count())
+	v.repair()
+	# 6. parked_car_hit: freigegebener oder fremder Körper
+	var props = PropsC.new()
+	root.add_child(props)
+	var junk := Node3D.new()
+	root.add_child(junk)
+	props._on_parked_hit({"body": junk, "impact": 8.0, "dir": Vector3(0, 0, -1), "pos": Vector3.ZERO})
+	var gone := Node3D.new()
+	root.add_child(gone)
+	gone.free()
+	props._on_parked_hit({"body": gone, "impact": 8.0})
+	props._on_parked_hit({})
+	ok(props._jolts.is_empty(), "Ruckeln ignoriert Körper ohne Parkauto-Angabe, freigegebene und leere Meldungen")
+	junk.queue_free()
+	props.queue_free()
+	# 7. Budget-Zähler der Ragdolls: doppelt starten zählt einmal, Freigeben mitten in der Simulation zählt ab
+	var nav := NavigationRegion3D.new()
+	var nm := NavigationMesh.new()
+	nm.vertices = PackedVector3Array([Vector3(-200, 0, -200), Vector3(200, 0, -200), Vector3(200, 0, 200), Vector3(-200, 0, 200)])
+	nm.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	nav.navigation_mesh = nm
+	root.add_child(nav)
+	var pl := Node3D.new()
+	pl.add_to_group("player")
+	pl.position = Vector3(0, 0, 400)
+	root.add_child(pl)
+	await wait(0.2)
+	var r0: int = BudgetC.ragdolls
+	var p = PedC.new()
+	root.add_child(p)
+	p.setup(711, {}, "civil")
+	p.global_position = Vector3(300, 0.02, 300)
+	await wait(0.4)
+	ok(not RagdollC.apply_impact(p, Vector3(NAN, 0, 0), p.global_position), "apply_impact lehnt NaN ab")
+	ok(not RagdollC.apply_impact(null, Vector3(1, 0, 0), Vector3.ZERO), "apply_impact lehnt null ab")
+	var dead_node := Node3D.new()
+	dead_node.free()
+	ok(not RagdollC.apply_impact(dead_node, Vector3(1, 0, 0), Vector3.ZERO), "apply_impact lehnt eine freigegebene Figur ab")
+	ok(RagdollC.apply_impact(p, Vector3(6, 1, 0), p.global_position + Vector3(0, 0.9, 0)), "apply_impact startet die Ragdoll")
+	ok(BudgetC.ragdolls == r0 + 1, "Eine laufende Ragdoll zählt einmal im Budget (%d statt %d)" % [BudgetC.ragdolls, r0 + 1])
+	RagdollC._count(p.ragdoll)
+	RagdollC._count(p.ragdoll)
+	ok(BudgetC.ragdolls == r0 + 1, "Mehrfaches Zählen derselben Ragdoll ändert nichts (%d)" % BudgetC.ragdolls)
+	p.free()
+	await physics_frame
+	ok(BudgetC.ragdolls == r0, "Wird die Figur mitten in der Simulation freigegeben, zählt sie nicht weiter (%d, vorher %d)" % [BudgetC.ragdolls, r0])
+	ok(BudgetC.total() >= 0, "Budget bleibt nicht negativ (%d)" % BudgetC.total())
+	# 8. Über dem Budget aktiviert PhysProps nichts mehr
+	BudgetC.props = PhysicsBalance.PHYS_BUDGET + 5
+	ok(BudgetC.over_budget(), "Über dem Budget meldet over_budget() wahr")
+	BudgetC.props = 0
+	ok(not BudgetC.over_budget(), "Und danach wieder falsch")
+	nav.queue_free()
+	pl.queue_free()
+	await _remove(v)
