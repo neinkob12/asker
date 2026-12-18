@@ -61,14 +61,14 @@ Der Waschsalon ist der einzige echte seiner Art im Ausschnitt; er liegt am Rand 
 <!-- TABELLE -->
 Stand der Zuordnung (von `build_shops.py` geschrieben): 1135 Orte in den Rohdaten (±260 m), 529 davon als Laden mit Schild geeignet (dauerhaft geschlossen: 32, Büro oder Dienstleister (kein Schild): 341, Vertrauen zu klein: 9), 1501 Türen im Weltbau, 419 Läden im Spiel, 110 Orte ohne passende Tür. Sicherheit: gut 190, mittel 153, ungeprüft 76.
 
-Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, Café 29, Bar 20, Arztpraxis 20, Juwelier 15, Nudelrestaurant 15, Studio 14, Club 14, Handyladen 14, Feinkost 13, Kiosk 13, Pizzeria 12, Buchladen 10, Döner-Imbiss 9, Supermarkt 8, Bank 7, Fahrradladen 7, Imbiss 7, Eisdiele 7, Kneipe 6, Bäckerei 4, Optiker 4, Hotel 4, Blumenladen 4, Apotheke 4, Metzgerei 3, Getränkemarkt 2, Waschsalon 1.
+Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, Café 29, Bar 20, Arztpraxis 20, Juwelier 15, Nudelrestaurant 15, Studio 14, Club 14, Handyladen 14, Feinkost 13, Kiosk 13, Pizzeria 12, Buchladen 10, Döner-Imbiss 9, Supermarkt 8, Bank 7, Fahrradladen 7, Imbiss 7, Eisdiele 7, Kneipe 6, Bäckerei 4, Optiker 4, Hotel 4, Blumenladen 4, Apotheke 4, Metzgerei 3, Späti 2, Waschsalon 1.
 
 | echter Ort (Kategorie) | Abstand | Art im Spiel | erfundener Name | betretbar | Sicherheit |
 | --- | --- | --- | --- | --- | --- |
-| Colonia Apotheke (pharmacy) | 1 m | Apotheke | Apotheke Flotte |  | gut |
-| Ubier Apotheke (pharmacy) | 2 m | Apotheke | Apotheke Gemütliche |  | gut |
-| Köttgen Hörakustik (medical_supply_store) | 28 m | Apotheke | Apotheke Laterne |  | ungeprüft |
-| dm-drogerie markt (pharmacy) | 21 m | Apotheke | Apotheke hinterm Dom |  | mittel |
+| Colonia Apotheke (pharmacy) | 1 m | Apotheke | Apotheke Flotte | ja | gut |
+| Ubier Apotheke (pharmacy) | 2 m | Apotheke | Apotheke Gemütliche | ja | gut |
+| Köttgen Hörakustik (medical_supply_store) | 28 m | Apotheke | Apotheke Laterne | ja | ungeprüft |
+| dm-drogerie markt (pharmacy) | 21 m | Apotheke | Apotheke hinterm Dom | ja | mittel |
 | Frau Maria Knist (doctors_office) | 2 m | Arztpraxis | Gemeinschaftspraxis Abendrot |  | ungeprüft |
 | Sabine Toelke (homeopathy) | 3 m | Arztpraxis | Gemeinschaftspraxis Höttche |  | ungeprüft |
 | Wellbeing-physiotherapie (physical_therapy) | 4 m | Arztpraxis | Gemeinschaftspraxis Lotse |  | ungeprüft |
@@ -94,12 +94,12 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Bakery Merzenich (bakery) | 4 m | Bäckerei | Backstube am Hafen | ja | gut |
 | BackWerk (bakery) | 9 m | Bäckerei | Backstube an der Brücke | ja | gut |
 | Commerzbank (bank_or_credit_union) | 11 m | Bank | Kreditinstitut Fischer |  | gut |
-| Greshake-klöppel Klaus-martin (financial_service) | 19 m | Bank | Kreditinstitut Krone |  | mittel |
+| Greshake-klöppel Klaus-martin (financial_service) | 19 m | Bank | Kreditinstitut Krone | ja | mittel |
 | Filiale Köln-Chlodwigplatz (bank_or_credit_union) | 20 m | Bank | Kreditinstitut Südwind |  | mittel |
 | P-finance (financial_service) | 2 m | Bank | Stadtbank am Hafen |  | gut |
-| Kölner Bank (bank) | 15 m | Bank | Stadtbank am Kranen |  | mittel |
-| Sparkasse KölnBonn - Filiale (credit_union) | 14 m | Bank | Stadtbank am Kreisel |  | gut |
-| Volksbank Köln Bonn eG - SB-Standort Chlodwigplatz (bank) | 6 m | Bank | Stadtbank an der Bahn |  | gut |
+| Kölner Bank (bank) | 15 m | Bank | Stadtbank am Kranen | ja | mittel |
+| Sparkasse KölnBonn - Filiale (credit_union) | 14 m | Bank | Stadtbank am Kreisel | ja | gut |
+| Volksbank Köln Bonn eG - SB-Standort Chlodwigplatz (bank) | 6 m | Bank | Stadtbank an der Bahn | ja | gut |
 | Coellner Bar (bar) | 4 m | Bar | Bar Lotse |  | gut |
 | La Esquina (tapas_bar) | 7 m | Bar | Bar Pfeife |  | gut |
 | Turista Süd (tapas_bar) | 9 m | Bar | Bar Ulme | ja | gut |
@@ -112,7 +112,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | unsicht-Bar (bar) | 2 m | Bar | Heiße Bar |  | gut |
 | Fiffi Bar (cocktail_bar) | 16 m | Bar | Lustige Bar |  | mittel |
 | Pablos Tapas Bar (tapas_bar) | 4 m | Bar | Sonnige Bar |  | mittel |
-| Torburg (bar) | 13 m | Bar | Stille Bar |  | gut |
+| Torburg (bar) | 13 m | Bar | Stille Bar | ja | gut |
 | Peppe - Cucina Italiana (bar) | 12 m | Bar | Tapas an der Brücke |  | gut |
 | The Legend (hookah_bar) | 2 m | Bar | Tapas an der Fähre | ja | gut |
 | Maulvoll Weinbar (wine_bar) | 2 m | Bar | Tapas an der Mauer |  | gut |
@@ -120,16 +120,16 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Punky Panda / Cocktailbar & Ramen - Izakaya Style (cocktail_bar) | 3 m | Bar | Weinstube Jeckeneck |  | gut |
 | Kajtek Cologne (bar) | 5 m | Bar | Weinstube Klüngel |  | gut |
 | Gaststätte La Patata (tapas_bar) | 2 m | Bar | Weinstube Spatz |  | gut |
-| Der Kerzenladen (flowers_and_gifts_store) | 7 m | Blumenladen | Blumen Fründe |  | gut |
-| Flora Fantastisch (florist) | 6 m | Blumenladen | Blumen Mauerblümchen |  | ungeprüft |
-| Der Kerzenladen (flowers_and_gifts_store) | 2 m | Blumenladen | Blumen Spatz |  | gut |
+| Der Kerzenladen (flowers_and_gifts_store) | 7 m | Blumenladen | Blumen Fründe | ja | gut |
+| Flora Fantastisch (florist) | 6 m | Blumenladen | Blumen Mauerblümchen | ja | ungeprüft |
+| Der Kerzenladen (flowers_and_gifts_store) | 2 m | Blumenladen | Blumen Spatz | ja | gut |
 | Helga Heider (nursery_and_gardening_store) | 8 m | Blumenladen | Blumenstube am Kranen |  | mittel |
-| Der Büchermann (bookstore) | 14 m | Buchladen | Buchladen Fischer |  | mittel |
+| Der Büchermann (bookstore) | 14 m | Buchladen | Buchladen Fischer | ja | mittel |
 | Litty Buchhandlung (bookstore) | 1 m | Buchladen | Buchladen Schwaadlappe |  | ungeprüft |
 | Bürobedarf, Jörg Zimmermann (office_supply_store) | 11 m | Buchladen | Bücherstube am Eck |  | mittel |
 | Cologne Comic House (comic_books_store) | 2 m | Buchladen | Bücherstube am Markt |  | gut |
-| Mayersche (bookstore) | 11 m | Buchladen | Bücherstube am Zoll |  | gut |
-| Buchhandlung am Chlodwigplatz Johann Schumandl GmbH (bookstore) | 2 m | Buchladen | Bücherstube an der Fähre |  | gut |
+| Mayersche (bookstore) | 11 m | Buchladen | Bücherstube am Zoll | ja | gut |
+| Buchhandlung am Chlodwigplatz Johann Schumandl GmbH (bookstore) | 2 m | Buchladen | Bücherstube an der Fähre | ja | gut |
 | Pl678 Café Und Plattenladen (vinyl_record_store) | 4 m | Buchladen | Lesestoff Fähre |  | ungeprüft |
 | Hoppmann Holzblasinstrumentenmacher (music_and_dvd_store) | 1 m | Buchladen | Lesestoff Kanne |  | gut |
 | Fantastic Store GmbH Comic Haus (bookstore) | 7 m | Buchladen | Lesestoff Kastanienhof |  | mittel |
@@ -151,13 +151,13 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Alentejo - Cantina Do Bairro Sul (cafe) | 15 m | Café | Kaffeeklatsch Schwaadlappe |  | mittel |
 | Leuchte - Köln (cafe) | 4 m | Café | Kaffeeklatsch Spatz |  | gut |
 | Haptilu (cafe) | 20 m | Café | Kaffeeklatsch Südwind |  | mittel |
-| Teeladen Am Chlodwigplatz (coffee_and_tea_supplies) | 3 m | Café | Tasse am Bayenturm |  | gut |
+| Teeladen Am Chlodwigplatz (coffee_and_tea_supplies) | 3 m | Café | Tasse am Bayenturm | ja | gut |
 | Hey! Coffee (cafe) | 18 m | Café | Tasse am Eck |  | mittel |
 | Geschnitten Brot (cafe) | 5 m | Café | Tasse am Hafen |  | gut |
 | Cafe Kneipe Physalis (cafe) | 7 m | Café | Tasse am Kreisel |  | mittel |
 | Tchibo Filiale (coffee_shop) | 7 m | Café | Tasse am Markt | ja | gut |
 | Café Einspänner (cafe) | 1 m | Café | Tasse am Stadtgarten |  | gut |
-| MoccaGino (cafe) | 10 m | Café | Tasse am Turm |  | gut |
+| MoccaGino (cafe) | 10 m | Café | Tasse am Turm | ja | gut |
 | Croogys (cafe) | 1 m | Café | Tasse an der Brücke |  | gut |
 | Cafe Bar Armer Ritter (cafe) | 1 m | Café | Tasse an der Ecke |  | gut |
 | Kaltpresse (smoothie_juice_bar) | 17 m | Café | Tasse an der Fähre |  | mittel |
@@ -180,7 +180,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Calypso Grillbar (greek_restaurant) | 1 m | Döner-Imbiss | Döner an der Bahn |  | gut |
 | Mersin Tantuni (fast_food_restaurant) | 2 m | Döner-Imbiss | Döner-Eck Lotse | ja | gut |
 | Nimet Grill (turkish_restaurant) | 12 m | Döner-Imbiss | Dönerhaus Anker |  | gut |
-| Mangal Döner (doner_kebab_restaurant) | 19 m | Döner-Imbiss | Dürüm am Platz |  | mittel |
+| Mangal Döner (doner_kebab_restaurant) | 19 m | Döner-Imbiss | Dürüm am Platz | ja | mittel |
 | Aladdin Imbiss Köln (lebanese_restaurant) | 7 m | Döner-Imbiss | Grill am Stadtgarten |  | gut |
 | LIM Falafel (middle_eastern_restaurant) | 3 m | Döner-Imbiss | Imbiss Hahn | ja | gut |
 | Süd-stadt-grill (fast_food_restaurant) | 6 m | Döner-Imbiss | Imbiss Pooz |  | gut |
@@ -193,12 +193,12 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Eiscafé Settebello GmbH (ice_cream_shop) | 9 m | Eisdiele | Eismanufaktur Spatz |  | gut |
 | EIZ n the hood (ice_cream_shop) | 8 m | Eisdiele | Kugel am Kranen |  | mittel |
 | Eismanufaktur Marano (ice_cream_shop) | 38 m | Eisdiele | Kugel am Markt |  | ungeprüft |
-| Slope Road Cycling (bike_store) | 1 m | Fahrradladen | Fahrräder Gemütliche |  | ungeprüft |
+| Slope Road Cycling (bike_store) | 1 m | Fahrradladen | Fahrräder Gemütliche | ja | ungeprüft |
 | Weiss Rad & Service (bike_repair_maintenance) | 14 m | Fahrradladen | Rad am Bayenturm |  | gut |
-| Fahrradambulanz (bike_store) | 3 m | Fahrradladen | Rad an der Brücke |  | mittel |
+| Fahrradambulanz (bike_store) | 3 m | Fahrradladen | Rad an der Brücke | ja | mittel |
 | Staub & Teer (bike_store) | 6 m | Fahrradladen | Rad an der Rampe |  | gut |
 | Radfieber Fahrradladen Werkstatt Südstadt (bike_store) | 32 m | Fahrradladen | Speiche Klüngel |  | ungeprüft |
-| Zweiradkollektiv (bike_repair_maintenance) | 14 m | Fahrradladen | Speiche Kranich |  | ungeprüft |
+| Zweiradkollektiv (bike_repair_maintenance) | 14 m | Fahrradladen | Speiche Kranich | ja | ungeprüft |
 | Kölner Gebraucht-Fahrradmarkt (bike_store) | 7 m | Fahrradladen | Speiche Linde |  | mittel |
 | Richrath J. (produce_store) | 1 m | Feinkost | Delikatessen an der Linde |  | mittel |
 | Fuiyoh (b2b_food_products) | 6 m | Feinkost | Feinkost Laterne |  | ungeprüft |
@@ -216,9 +216,9 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Penny Lane (hair_salon) | 21 m | Friseur | Friseur Dachs |  | mittel |
 | Cut Professional (beauty_salon) | 25 m | Friseur | Friseur Feine |  | mittel |
 | Hair & Nails Friseur & Nagelstudio (hair_salon) | 13 m | Friseur | Friseur Fröhliche |  | mittel |
-| Fußpflege Erika Eck (spa) | 5 m | Friseur | Friseur Fründe |  | gut |
+| Fußpflege Erika Eck (spa) | 5 m | Friseur | Friseur Fründe | ja | gut |
 | Numidia Health & Beauty (beauty_salon) | 9 m | Friseur | Friseur Gemütliche |  | ungeprüft |
-| Simple Life (hair_salon) | 3 m | Friseur | Friseur Glocke |  | mittel |
+| Simple Life (hair_salon) | 3 m | Friseur | Friseur Glocke | ja | mittel |
 | Headlounge (hair_salon) | 13 m | Friseur | Friseur Goldene |  | mittel |
 | Beauty And Laser Bar (laser_hair_removal) | 28 m | Friseur | Friseur Große |  | ungeprüft |
 | hair Box Inh. Chris Stinner Friseur (hair_salon) | 11 m | Friseur | Friseur Klüngel |  | mittel |
@@ -233,12 +233,12 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Coiffeur Nora (beauty_salon) | 4 m | Friseur | Haarwerk am Kreisel |  | gut |
 | Maskenraum (beauty_salon) | 24 m | Friseur | Haarwerk am Stadtgarten |  | mittel |
 | Kwartier 31 (hair_salon) | 9 m | Friseur | Haarwerk am Tor |  | gut |
-| Frank Simon Personalmanagement Gmbh (spa) | 7 m | Friseur | Haarwerk am Wall |  | gut |
+| Frank Simon Personalmanagement Gmbh (spa) | 7 m | Friseur | Haarwerk am Wall | ja | gut |
 | Parfümerie Mallach (beauty_supply_store) | 18 m | Friseur | Haarwerk an der Brücke |  | mittel |
 | Elenza Cosmetics (esthetician) | 9 m | Friseur | Kamm & Schere Höttche |  | ungeprüft |
 | Cali Dream Nails (nail_salon) | 7 m | Friseur | Kamm & Schere Kanne |  | gut |
 | Hair Room (hair_salon) | 22 m | Friseur | Kamm & Schere Kastanie |  | mittel |
-| Jozef John Hairdesign (hair_salon) | 10 m | Friseur | Kamm & Schere Nordlicht |  | mittel |
+| Jozef John Hairdesign (hair_salon) | 10 m | Friseur | Kamm & Schere Nordlicht | ja | mittel |
 | Elegant Beauty Nails (nail_salon) | 24 m | Friseur | Kamm & Schere Schwaadlappe |  | ungeprüft |
 | Marina Reinhardt (nail_salon) | 13 m | Friseur | Kamm & Schere Wippe |  | mittel |
 | Nipken Inh. Heinz Rudolph (cosmetics_and_fragrance_store) | 16 m | Friseur | Salon Abendrot |  | mittel |
@@ -253,11 +253,11 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Elem (beauty_salon) | 2 m | Friseur | Schnittstelle am Zoll |  | gut |
 | UNISEX Deutschland GmbH (hair_salon) | 16 m | Friseur | Schnittstelle an der Ecke |  | mittel |
 | Medizinische Fußpflege & Nagelstudio Köln Dagmar Vollberg (hair_salon) | 17 m | Friseur | Schnittstelle an der Rampe |  | mittel |
-| S.O.L. Kontor (liquor_store) | 4 m | Getränkemarkt | Getränke an der Brücke |  | gut |
-| Der Weinladen (liquor_store) | 5 m | Getränkemarkt | Getränkemarkt Wippe |  | gut |
-| Reparatur.land (mobile_phone_store) | 2 m | Handyladen | Funkhaus am Platz |  | gut |
-| LAPLAND Laptops (electronics_store) | 14 m | Handyladen | Handyfix am Kranen |  | mittel |
-| Collogia Unternehmensberatung Ag (it_service_and_computer_repair) | 3 m | Handyladen | Handyfix am Platz |  | gut |
+| S.O.L. Kontor (liquor_store) | 4 m | Späti | Getränke an der Brücke | ja | gut |
+| Der Weinladen (liquor_store) | 5 m | Späti | Getränkemarkt Wippe |  | gut |
+| Reparatur.land (mobile_phone_store) | 2 m | Handyladen | Funkhaus am Platz | ja | gut |
+| LAPLAND Laptops (electronics_store) | 14 m | Handyladen | Handyfix am Kranen | ja | mittel |
+| Collogia Unternehmensberatung Ag (it_service_and_computer_repair) | 3 m | Handyladen | Handyfix am Platz | ja | gut |
 | Internetcafe Chlodwig (telecommunications_service) | 9 m | Handyladen | Handyfix am Tor |  | mittel |
 | Onlinefotobestellung Köln (camera_and_photography_store) | 17 m | Handyladen | Handyfix am Wall |  | mittel |
 | Cavitec Gmbh (electronic_parts_supplier) | 19 m | Handyladen | Handyfix an der Brücke |  | ungeprüft |
@@ -267,21 +267,21 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | E U C Online Service GmbH (telecommunications_service) | 12 m | Handyladen | Reparatur Sonnenseite |  | mittel |
 | Reparatur.Land (it_service_and_computer_repair) | 9 m | Handyladen | Telefon Abendrot |  | gut |
 | Photobox Digitaldruck (camera_and_photography_store) | 20 m | Handyladen | Telefon Fischer |  | mittel |
-| Telekom Partner Shop Chlodwigplatz (mobile_phone_store) | 2 m | Handyladen | Telefon Krone |  | gut |
+| Telekom Partner Shop Chlodwigplatz (mobile_phone_store) | 2 m | Handyladen | Telefon Krone | ja | gut |
 | Phone Heaven (mobile_phone_store) | 2 m | Handyladen | Telefon Pooz |  | ungeprüft |
 | Severinsviertel Köln (hotel) | 19 m | Hotel | Hotel Eule |  | mittel |
 | Alanya Long Beach Resort Hotel (hotel) | 9 m | Hotel | Hotel Höttche |  | gut |
 | Finca Mallorca GmbH (hostel) | 2 m | Hotel | Hotel Wächter |  | mittel |
 | Hotel Am Chlodwigplatz (hotel) | 12 m | Hotel | Pension Pooz |  | gut |
-| Subway (sandwich_shop) | 3 m | Imbiss | Bratwurst am Kranen |  | gut |
+| Subway (sandwich_shop) | 3 m | Imbiss | Bratwurst am Kranen | ja | gut |
 | Italian Street Kitchen (diner) | 19 m | Imbiss | Bratwurst an der Brücke |  | mittel |
 | Beng's Burger (burger_restaurant) | 10 m | Imbiss | Burgerbude Fischer |  | gut |
 | Alteburger Straße (burger_restaurant) | 2 m | Imbiss | Frittenbude am Turm |  | mittel |
-| Veedelgulasch (comfort_food_restaurant) | 10 m | Imbiss | Imbiss Heiße |  | mittel |
+| Veedelgulasch (comfort_food_restaurant) | 10 m | Imbiss | Imbiss Heiße | ja | mittel |
 | Baguettina (fast_food_restaurant) | 10 m | Imbiss | Imbiss Lotse |  | gut |
 | Die Suppenbar (fast_food_restaurant) | 10 m | Imbiss | Schnellimbiss an der Brücke |  | mittel |
 | 1st Cologne Candy Factory Kamellebudchen (candy_store) | 3 m | Kiosk | Büdche Jeckeneck |  | ungeprüft |
-| Kiosk 46 (kiosk) | 14 m | Kiosk | Büdche Kappes |  | ungeprüft |
+| Kiosk 46 (kiosk) | 14 m | Kiosk | Büdche Kappes | ja | ungeprüft |
 | AN Zentrum Köln GmbH (tobacco_shop) | 4 m | Kiosk | Büdche Laterne |  | gut |
 | Havana Kiosk (kiosk) | 14 m | Kiosk | Büdche Ulme | ja | ungeprüft |
 | Zigarren Günther (smoke_and_vape_store) | 15 m | Kiosk | Büdchen am Markt |  | mittel |
@@ -294,7 +294,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Kiosk Chlodwigplatz (newspaper_and_magazines_store) | 18 m | Kiosk | Späti an der Brücke |  | mittel |
 | Kiosk 24 (convenience_store) | 3 m | Kiosk | Trinkhalle am Zoll |  | gut |
 | Pitter (pub) | 0 m | Kneipe | Em Eck | ja | gut |
-| Elsa (gastropub) | 8 m | Kneipe | Kneipe Turmblick |  | gut |
+| Elsa (gastropub) | 8 m | Kneipe | Kneipe Turmblick | ja | gut |
 | Keimaks (gastropub) | 4 m | Kneipe | Stüffje an der Mauer |  | gut |
 | Der Bootsmann (dive_bar) | 3 m | Kneipe | Zapfhahn am Zoll | ja | mittel |
 | Chlodwigeck (gastropub) | 22 m | Kneipe | Zum Dunkelen Bär | ja | mittel |
@@ -344,9 +344,9 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Onkel Schick (mens_clothing_store) | 2 m | Modegeschäft | Boutique am Bayenturm |  | gut |
 | Keep Loving (clothing_store) | 26 m | Modegeschäft | Boutique an der Linde |  | ungeprüft |
 | Strumpfhaus D. Schmuckat (clothing_store) | 6 m | Modegeschäft | Boutique an der Mauer |  | gut |
-| Rieker-Store Chlodwigplatz (shoe_store) | 22 m | Modegeschäft | Kleiderschrank Abendrot |  | mittel |
+| Rieker-Store Chlodwigplatz (shoe_store) | 22 m | Modegeschäft | Kleiderschrank Abendrot | ja | mittel |
 | Das Produkt (fashion_boutique) | 22 m | Modegeschäft | Kleiderschrank Hirsch |  | mittel |
-| Mimapi (second_hand_clothing_store) | 1 m | Modegeschäft | Kleiderschrank Kappes |  | gut |
+| Mimapi (second_hand_clothing_store) | 1 m | Modegeschäft | Kleiderschrank Kappes | ja | gut |
 | Feluci (designer_clothing) | 2 m | Modegeschäft | Kleiderschrank Kastanienhof |  | ungeprüft |
 | S.A.L.E. Marc Hinterkausen (childrens_clothing_store) | 7 m | Modegeschäft | Kleiderschrank Rievkooche |  | mittel |
 | Diefenthal1905 Severinstrasse (hat_store) | 8 m | Modegeschäft | Kleiderschrank Schaukel |  | gut |
@@ -354,7 +354,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | GEA (shoe_store) | 14 m | Modegeschäft | Mode Alte |  | mittel |
 | Kenavo Kindermoden (childrens_clothing_store) | 4 m | Modegeschäft | Mode Flotte |  | gut |
 | Rica Caiser (fashion_boutique) | 20 m | Modegeschäft | Mode Hahn |  | mittel |
-| Sanitätshaus Willecke (clothing_store) | 13 m | Modegeschäft | Mode Neue |  | gut |
+| Sanitätshaus Willecke (clothing_store) | 13 m | Modegeschäft | Mode Neue | ja | gut |
 | Hochzeitsprofis-akademie (bridal_shop) | 4 m | Modegeschäft | Mode Rievkooche |  | gut |
 | Änderungsschneiderei Jahedi (sewing_and_alterations) | 11 m | Modegeschäft | Mode Schwaadlappe |  | gut |
 | E. Viehweger (clothing_store) | 5 m | Modegeschäft | Mode Sonnenseite |  | gut |
@@ -370,7 +370,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Helenmode (clothing_store) | 12 m | Modegeschäft | Schuhhaus an der Ecke |  | gut |
 | Plan B Modedesign (fashion_boutique) | 6 m | Modegeschäft | Schuhhaus an der Linde |  | gut |
 | Alpakawelt (fashion_accessories_store) | 1 m | Modegeschäft | Schuhhaus an der Mauer |  | gut |
-| Kik Köln (clothing_store) | 9 m | Modegeschäft | Schuhhaus unterm Torbogen |  | gut |
+| Kik Köln (clothing_store) | 9 m | Modegeschäft | Schuhhaus unterm Torbogen | ja | gut |
 | Tabioka (japanese_restaurant) | 6 m | Nudelrestaurant | Heiße Nudel |  | mittel |
 | EAT HAPPY (sushi_restaurant) | 7 m | Nudelrestaurant | Nudelhaus Drachenbart |  | gut |
 | CHi.NOO's (korean_restaurant) | 7 m | Nudelrestaurant | Nudelhaus Sternanis | ja | mittel |
@@ -383,25 +383,25 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Limes (indian_restaurant) | 20 m | Nudelrestaurant | Nudelstube Wächter |  | mittel |
 | Akémi (sushi_restaurant) | 1 m | Nudelrestaurant | Schlürf-Stube Morgenrot |  | gut |
 | Sweet Sushi Köln Südstadt (sushi_restaurant) | 6 m | Nudelrestaurant | Schlürf-Stube Pooz |  | gut |
-| Thai Gourmet Ubierring (thai_restaurant) | 3 m | Nudelrestaurant | Schlürf-Stube Spatz |  | ungeprüft |
+| Thai Gourmet Ubierring (thai_restaurant) | 3 m | Nudelrestaurant | Schlürf-Stube Spatz | ja | ungeprüft |
 | Mj Kitchen (sushi_restaurant) | 3 m | Nudelrestaurant | Wok am Markt |  | gut |
 | Xốp (vietnamese_restaurant) | 1 m | Nudelrestaurant | Wok am Platz |  | mittel |
 | alfuß optik (eyewear_store) | 5 m | Optiker | Brillenwerkstatt an der Bahn |  | gut |
 | Apollo-Optik (eyewear_store) | 5 m | Optiker | Durchblick an der Fähre |  | gut |
 | Tobias Brandhofer Augenoptik (eyewear_store) | 2 m | Optiker | Optik Fröhliche |  | gut |
-| Smile Optic (eyewear_store) | 2 m | Optiker | Optik Treue |  | gut |
+| Smile Optic (eyewear_store) | 2 m | Optiker | Optik Treue | ja | gut |
 | Rosticceria Massimo (italian_restaurant) | 18 m | Pizzeria | Pizzeria Alaaf Bär |  | mittel |
 | Pizzeria Romantica (pizza_restaurant) | 2 m | Pizzeria | Pizzeria Alaaf Kastanienhof |  | gut |
 | Blickwinkel Südstadt (italian_restaurant) | 3 m | Pizzeria | Pizzeria Alaaf Klüngel |  | gut |
 | Antica Pizzeria Nennillo (italian_restaurant) | 4 m | Pizzeria | Pizzeria Alaaf Spatz |  | gut |
-| Piccola (italian_restaurant) | 8 m | Pizzeria | Pizzeria Alte |  | mittel |
+| Piccola (italian_restaurant) | 8 m | Pizzeria | Pizzeria Alte | ja | mittel |
 | Peperoni Pizza (pizza_restaurant) | 2 m | Pizzeria | Pizzeria Flotte |  | gut |
 | Da's Lupo (italian_restaurant) | 5 m | Pizzeria | Pizzeria Große |  | gut |
 | Pizzeria Totò e Peppino 2.0 (italian_restaurant) | 2 m | Pizzeria | Pizzeria Stille |  | gut |
 | Pizzeria Napoli (pizza_restaurant) | 2 m | Pizzeria | Steinofen am Kranen |  | ungeprüft |
 | Rosticceria Massimo (italian_restaurant) | 2 m | Pizzeria | Steinofen am Turm |  | gut |
 | Peperoni Pizza (italian_restaurant) | 25 m | Pizzeria | Steinofen an der Ecke |  | mittel |
-| Pizza Grande Fratello (pizza_restaurant) | 1 m | Pizzeria | Steinofen an der Rampe |  | gut |
+| Pizza Grande Fratello (pizza_restaurant) | 1 m | Pizzeria | Steinofen an der Rampe | ja | gut |
 | Höhn's (german_restaurant) | 12 m | Restaurant | Essen am Bayenturm |  | mittel |
 | Bar Bagatelle (brasserie) | 2 m | Restaurant | Essen am Kranen |  | mittel |
 | Alteburger Hof (french_restaurant) | 21 m | Restaurant | Essen am Markt |  | mittel |
@@ -481,7 +481,7 @@ Je Art im Spiel: Restaurant 44, Friseur 40, Gemischtwaren 39, Modegeschäft 30, 
 | Netto (discount_store) | 6 m | Supermarkt | Markt an der Bahn |  | mittel |
 | Lena Breuer (convenience_store) | 4 m | Supermarkt | Tante-Emma an der Ecke |  | mittel |
 | Ökomarkt Südstadt (grocery_store) | 2 m | Supermarkt | Veedelsmarkt Klüngel | ja | gut |
-| REWE (grocery_store) | 3 m | Supermarkt | Veedelsmarkt Kranich |  | gut |
+| REWE (grocery_store) | 3 m | Supermarkt | Veedelsmarkt Kranich | ja | gut |
 | PENNY (discount_store) | 3 m | Supermarkt | Veedelsmarkt Stern |  | gut |
 | Eco Express Waschsalon (laundromat) | 4 m | Waschsalon | Wäscherei Treff | ja | mittel |
 <!-- /TABELLE -->

@@ -43,7 +43,8 @@ MIN_CONFIDENCE = 0.2
 ENTER_RADIUS = 175.0        # betretbar nur nahe am Platz (Mittelpunkt 0, 0)
 ENTER_RADIUS_FAR = 215.0    # Pflicht-Arten, die es im inneren Ring nicht gibt (Waschsalon)
 ENTER_KINDS_PRIORITY = ["doener", "kiosk", "baeckerei", "kneipe", "nudel", "supermarkt", "waschsalon"]  # Pflicht
-ENTER_MAX_PER_KIND = 3
+ENTER_MAX_PER_KIND = 4      # je Art höchstens so viele betretbare Läden (Auftrag 55: mehr Arten, mehr Läden)
+ENTER_TOTAL = 66            # insgesamt höchstens so viele (vorher 24)
 # Hier steht, wer eine Tür vor die andere bekommt: Läden und Essen vor Praxen und Studios (Reihenfolge der Zuordnung).
 OFFICE_LIKE = {"arzt", "studio", "hotel", "bank", "buero"}
 
@@ -308,7 +309,12 @@ def main() -> None:
             if taken[kid]:
                 break
     for s in with_interior:
-        if not s["enterable"] and near(s) <= ENTER_RADIUS and taken[s["kind"]] < ENTER_MAX_PER_KIND and sum(taken.values()) < 24:
+        if not s["enterable"] and near(s) <= ENTER_RADIUS and taken[s["kind"]] < ENTER_MAX_PER_KIND and sum(taken.values()) < ENTER_TOTAL:
+            s["enterable"] = True
+            taken[s["kind"]] += 1
+    # Arten, die im inneren Ring gar nicht vorkommen (Optiker), nehmen die nächsten im weiteren Ring (Auftrag 55).
+    for s in with_interior:
+        if not s["enterable"] and taken[s["kind"]] == 0 and near(s) <= ENTER_RADIUS_FAR and sum(taken.values()) < ENTER_TOTAL + 4:
             s["enterable"] = True
             taken[s["kind"]] += 1
 
