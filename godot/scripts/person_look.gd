@@ -1,12 +1,15 @@
 class_name PersonLook
 extends RefCounted
 ## Aussehen einer Person, fest aus einem Seed gewürfelt (gleicher Seed = gleiche Person).
-## `roll(seed, role)` liefert ein Dictionary für PersonModel: Körperbau, Teile (Frisur, Hut, Bart, Brille, Oberteil, Hose,
-## Schuhe) und die Farben je Platz. Rollen: "civil", "customer", "officer" (Polizei), "dealer" (Hein).
-## Teile und Platz-Namen stammen aus tools/build_people.py.
+## `roll(seed, role)` liefert ein Dictionary für PersonModel: Körperbau, Gesicht, Alter, Teile (Frisur, Kopfbedeckung, Bart,
+## Brille, Oberteil, Ebene darüber, Hose, Schuhe, Schal, Tasche) und die Farben je Platz.
+## Rollen: "civil", "customer", "officer" (Polizei), "dealer" (Hein), dazu "clerk" (Verkäufer mit Schürze), "driver"
+## (Bahnfahrer), "worker" (Müllwerker, Warnweste). Teile und Platz-Namen stammen aus tools/build_people.py.
+## Auftrag 55 (figures): vier Körperbauten je Geschlecht, drei Gesichter je Geschlecht, drei Altersstufen, mehr Frisuren,
+## Bärte, Brillen, Kopfbedeckungen, Jacken, Schals, Taschen und Schuhe. Alles gewürfelt wie bisher mit eigenem Zufallsgenerator.
 
 const SLOTS := ["skin", "hair", "top", "top2", "bottom", "shoes", "sole", "eyewhite", "iris", "lip", "frame", "hat", "hat2",
-		"brow", "stubble", "bottom2", "lens", "badge"]
+		"brow", "stubble", "bottom2", "lens", "badge", "layer", "layer2", "acc", "acc2", "metal"]
 
 const SKINS := [Color(0.95, 0.79, 0.67), Color(0.90, 0.72, 0.58), Color(0.82, 0.62, 0.47), Color(0.68, 0.48, 0.34),
 		Color(0.53, 0.37, 0.26), Color(0.40, 0.28, 0.20), Color(0.97, 0.84, 0.74)]
@@ -14,24 +17,38 @@ const SKIN_WEIGHTS := [0.22, 0.26, 0.2, 0.12, 0.09, 0.05, 0.06]
 const HAIRS := [Color(0.07, 0.06, 0.06), Color(0.20, 0.12, 0.08), Color(0.36, 0.23, 0.13), Color(0.72, 0.58, 0.34),
 		Color(0.55, 0.26, 0.13), Color(0.62, 0.62, 0.62), Color(0.86, 0.85, 0.82), Color(0.12, 0.10, 0.12)]
 const HAIR_WEIGHTS := [0.26, 0.28, 0.2, 0.1, 0.05, 0.05, 0.02, 0.04]
+## Gefärbtes Haar (selten, nur die Jungen)
+const HAIR_DYED := [Color(0.18, 0.32, 0.72), Color(0.82, 0.30, 0.52), Color(0.20, 0.55, 0.42), Color(0.78, 0.18, 0.16), Color(0.85, 0.80, 0.55)]
 const TOPS := [Color(0.20, 0.21, 0.23), Color(0.14, 0.20, 0.32), Color(0.30, 0.35, 0.20), Color(0.50, 0.16, 0.16),
 		Color(0.78, 0.60, 0.20), Color(0.52, 0.53, 0.55), Color(0.88, 0.87, 0.84), Color(0.16, 0.38, 0.42),
 		Color(0.45, 0.30, 0.20), Color(0.68, 0.34, 0.18), Color(0.60, 0.72, 0.80), Color(0.08, 0.08, 0.09),
-		Color(0.14, 0.30, 0.22), Color(0.40, 0.22, 0.38), Color(0.82, 0.54, 0.56)]
+		Color(0.14, 0.30, 0.22), Color(0.40, 0.22, 0.38), Color(0.82, 0.54, 0.56), Color(0.36, 0.42, 0.58),
+		Color(0.70, 0.66, 0.50), Color(0.26, 0.26, 0.34), Color(0.55, 0.62, 0.42), Color(0.74, 0.40, 0.34)]
 const BOTTOMS := [Color(0.13, 0.17, 0.28), Color(0.24, 0.32, 0.47), Color(0.07, 0.07, 0.08), Color(0.30, 0.30, 0.32),
-		Color(0.55, 0.48, 0.36), Color(0.78, 0.72, 0.60), Color(0.22, 0.26, 0.16), Color(0.36, 0.24, 0.20), Color(0.15, 0.15, 0.2)]
+		Color(0.55, 0.48, 0.36), Color(0.78, 0.72, 0.60), Color(0.22, 0.26, 0.16), Color(0.36, 0.24, 0.20), Color(0.15, 0.15, 0.2),
+		Color(0.40, 0.46, 0.55), Color(0.46, 0.40, 0.28)]
 const SHOES := [Color(0.88, 0.88, 0.86), Color(0.08, 0.08, 0.09), Color(0.45, 0.45, 0.47), Color(0.34, 0.22, 0.14),
-		Color(0.72, 0.18, 0.16), Color(0.16, 0.22, 0.38)]
+		Color(0.72, 0.18, 0.16), Color(0.16, 0.22, 0.38), Color(0.62, 0.55, 0.40)]
 const IRISES := [Color(0.25, 0.16, 0.09), Color(0.10, 0.08, 0.07), Color(0.28, 0.42, 0.58), Color(0.30, 0.44, 0.28), Color(0.45, 0.46, 0.48)]
+## Jacken und Schals (Plätze `layer` und `acc`)
+const OUTER := [Color(0.16, 0.18, 0.22), Color(0.30, 0.22, 0.14), Color(0.22, 0.32, 0.25), Color(0.42, 0.14, 0.14),
+		Color(0.20, 0.26, 0.40), Color(0.52, 0.50, 0.44), Color(0.08, 0.08, 0.09), Color(0.62, 0.40, 0.18), Color(0.74, 0.74, 0.76)]
+const SCARVES := [Color(0.60, 0.14, 0.14), Color(0.18, 0.22, 0.46), Color(0.82, 0.74, 0.50), Color(0.14, 0.14, 0.15),
+		Color(0.28, 0.45, 0.30), Color(0.78, 0.40, 0.18)]
 
-const TOP_KINDS_M := ["tee", "hoodie", "bomber", "sweater", "coat"]
-const TOP_WEIGHTS_M := [0.28, 0.30, 0.18, 0.14, 0.10]
-const BUILDS_M := ["m_slim", "m_norm", "m_heavy"]
-const BUILDS_F := ["f_slim", "f_norm", "f_heavy"]
-const HAIR_M := ["crop", "short", "quiff", "curly", "medium", "afro", ""]
-const HAIR_F := ["medium", "bob", "long", "ponytail", "bun", "short", "afro", "long"]
+const BUILDS_M := ["m_slim", "m_norm", "m_heavy", "m_broad"]
+const BUILDS_F := ["f_slim", "f_norm", "f_heavy", "f_pear"]
+const FACES_M := ["m", "m2", "m3"]
+const FACES_F := ["f", "f2", "f3"]
+const HAIR_M := ["crop", "short", "quiff", "curly", "medium", "afro", "buzz", "slick", "sidepart", "undercut", "manbun", "wavy", ""]
+const HAIR_F := ["medium", "bob", "long", "ponytail", "bun", "short", "afro", "long", "braids", "wavy", "pigtails", "curly_long", "undercut"]
 ## Frisuren, die unter einer Kopfbedeckung Platz haben (kleinere Aufmaße als der Hut)
-const HAIR_UNDER_HAT := ["crop", "short", "medium", "bob", "long", "ponytail", ""]
+const HAIR_UNDER_HAT := ["crop", "short", "medium", "bob", "long", "ponytail", "buzz", "sidepart", ""]
+## Wer dieses Aussehen mit der Rolle "dealer" bekommt, aber nicht Hein ist, sieht aus wie ein Verkäufer (der Laden ruft mit "dealer").
+const HEIN_SEED := 31337
+const CLERK_SEED_MIN := 7000
+const CLERK_SEED_MAX := 7000 + 65535
+const NOT_CLERK_SEEDS := [31337, 7741, 5532]
 
 
 static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:
@@ -50,106 +67,196 @@ static func _tone(c: Color, f: float) -> Color:
 	return Color(clampf(c.r * f, 0, 1), clampf(c.g * f, 0, 1), clampf(c.b * f, 0, 1))
 
 
-## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein).
+static func _pick(rng: RandomNumberGenerator, list: Array):
+	return list[rng.randi() % list.size()]
+
+
+## Welche Rolle bestimmt das Aussehen? Der Laden ruft Verkäufer mit "dealer" (Hein hat den Seed 31337).
+static func outfit_role(seed_value: int, role: String) -> String:
+	if role == "dealer" and seed_value >= CLERK_SEED_MIN and seed_value <= CLERK_SEED_MAX and not (seed_value in NOT_CLERK_SEEDS):
+		return "clerk"
+	return role
+
+
+## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein, Verkäufer, Fahrer, Arbeiter).
 static func roll(seed_value: int, role := "civil") -> Dictionary:
+	var out_role := outfit_role(seed_value, role)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var look := {}
+	look["seed"] = seed_value
+	look["outfit"] = out_role
 	var female := rng.randf() < 0.48
-	var old := rng.randf() < 0.14
-	if role == "officer":
-		old = false
-	if role == "dealer":
+	# Alter: 0 jung, 1 mittel, 2 alt
+	var age := _weighted(rng, [0.32, 0.5, 0.18])
+	if out_role == "officer" or out_role == "worker":
+		age = 1 if age == 2 else age
+	if out_role == "dealer":
 		female = false
-		old = true
+		age = 2
+	if out_role == "driver":
+		age = 1 if age == 0 else age
+	if out_role == "clerk":
+		age = 0 if age == 2 else age
+	var old := age == 2
 	look["sex"] = "f" if female else "m"
 	look["old"] = old
+	look["age"] = age
 	var builds: Array = BUILDS_F if female else BUILDS_M
-	var bw := [0.3, 0.45, 0.25] if not old else [0.2, 0.45, 0.35]
+	var bw: Array = [[0.30, 0.38, 0.10, 0.22], [0.2, 0.4, 0.22, 0.18], [0.14, 0.38, 0.38, 0.10]][age]
 	look["build"] = builds[_weighted(rng, bw)]
-	if role == "dealer":
+	if out_role == "dealer":
 		look["build"] = "m_heavy"
-	look["scale"] = rng.randf_range(0.89, 0.97) if female else rng.randf_range(0.95, 1.03)
-	if old:
-		look["scale"] = float(look["scale"]) - 0.03
-	var skin: Color = SKINS[_weighted(rng, SKIN_WEIGHTS)]
+	look["face"] = _pick(rng, FACES_F if female else FACES_M)
+	var sc := rng.randf_range(0.88, 0.99) if female else rng.randf_range(0.94, 1.06)
+	if rng.randf() < 0.08:
+		sc += 0.04                      # hoch aufgeschossen
+	if age == 2:
+		sc -= 0.03
+	look["scale"] = clampf(sc, 0.86, 1.09)
+	# Haut: zwischen zwei Nachbarn gemischt, so gibt es mehr als sieben Töne
+	var si := _weighted(rng, SKIN_WEIGHTS)
+	var sj := clampi(si + (1 if rng.randf() < 0.5 else -1), 0, SKINS.size() - 1)
+	var skin: Color = _tone(SKINS[si].lerp(SKINS[sj], rng.randf() * 0.5), rng.randf_range(0.96, 1.04))
+	# Haar: je nach Alter ergraut
 	var hair_c: Color = HAIRS[_weighted(rng, HAIR_WEIGHTS)]
-	if old:
+	if age == 2:
 		hair_c = HAIRS[5] if rng.randf() < 0.7 else HAIRS[6]
+	elif age == 1 and rng.randf() < 0.35:
+		hair_c = hair_c.lerp(HAIRS[5], rng.randf_range(0.25, 0.6))
+	elif age == 0 and rng.randf() < 0.05:
+		hair_c = _pick(rng, HAIR_DYED)
 	# Frisur
 	var hair_list: Array = HAIR_F if female else HAIR_M
 	var hair: String = hair_list[rng.randi() % hair_list.size()]
-	if old and not female and rng.randf() < 0.35:
-		hair = ""
+	if age == 2 and not female and rng.randf() < 0.55:
+		hair = "balding" if rng.randf() < 0.55 else ""
 	# Kopfbedeckung
 	var hat := ""
 	var hr := rng.randf()
-	if hr < 0.16:
-		hat = ["cap", "capback", "beanie", "cap", "beanie"][rng.randi() % 5]
-	elif hr < 0.20 and old and not female:
+	if hr < 0.15:
+		hat = ["cap", "capback", "beanie", "cap", "beanie", "bucket", "bucket"][rng.randi() % 7]
+	elif hr < 0.19 and age == 2 and not female:
 		hat = "flatcap"
 	elif hr < 0.25 and female:
-		hat = "scarf"
-	if hat != "" and not (hair in HAIR_UNDER_HAT):
+		hat = ["scarf", "beret", "scarf"][rng.randi() % 3]
+	elif hr < 0.30 and age == 0:
+		hat = "headphones"
+	if hat != "" and hat != "headphones" and not (hair in HAIR_UNDER_HAT):
 		hair = HAIR_UNDER_HAT[rng.randi() % (HAIR_UNDER_HAT.size() - 1)]
 	var beard := ""
 	if not female:
 		var br := rng.randf()
-		beard = "stubble" if br < 0.18 else ("beard" if br < 0.30 else ("mustache" if br < 0.36 else ("goatee" if br < 0.42 else "")))
-		if old and rng.randf() < 0.4 and beard == "":
-			beard = "mustache"
+		beard = "stubble" if br < 0.16 else ("beard" if br < 0.26 else ("mustache" if br < 0.31 else ("goatee" if br < 0.36 else (
+				"sideburns" if br < 0.41 else ("vandyke" if br < 0.45 else ("chinstrap" if br < 0.50 else ""))))))
+		if age == 2 and rng.randf() < 0.4 and beard == "":
+			beard = ["mustache", "long", "beard"][rng.randi() % 3]
+		if age == 0 and beard == "long":
+			beard = "beard"
 	var glasses := ""
 	var gr := rng.randf()
-	if gr < 0.07:
+	if gr < 0.06:
 		glasses = "round"
-	elif gr < 0.14:
+	elif gr < 0.11:
 		glasses = "square"
-	elif gr < 0.17:
+	elif gr < 0.14:
 		glasses = "shades"
+	elif gr < 0.17:
+		glasses = "aviator"
+	elif gr < 0.21:
+		glasses = "thick"
+	elif gr < 0.24 and female:
+		glasses = "cateye"
+	if age == 2 and glasses == "" and rng.randf() < 0.22:
+		glasses = ["round", "thick"][rng.randi() % 2]
 	# Kleidung
 	var top := ""
 	if female:
-		top = ["tee", "hoodie", "sweater", "bomber", "coat"][_weighted(rng, [0.26, 0.24, 0.24, 0.12, 0.14])]
+		top = ["tee", "hoodie", "sweater", "bomber", "coat", "shirt", "tank"][_weighted(rng, [0.2, 0.18, 0.2, 0.08, 0.1, 0.12, 0.12])]
 	else:
-		top = TOP_KINDS_M[_weighted(rng, TOP_WEIGHTS_M)]
+		top = ["tee", "hoodie", "bomber", "sweater", "coat", "shirt", "tank"][_weighted(rng, [0.26, 0.26, 0.14, 0.12, 0.08, 0.1, 0.04])]
 	var bottom := ""
 	if female:
-		bottom = ["jeans", "jeans", "joggers", "skirt", "skirt"][rng.randi() % 5]
+		bottom = ["jeans", "jeans", "joggers", "skirt", "skirt", "leggings", "leggings", "trousers"][rng.randi() % 8]
 		if top == "coat":
 			bottom = "jeans" if rng.randf() < 0.5 else "skirt"
 	else:
-		bottom = ["jeans", "jeans", "jeans", "joggers", "trousers"][rng.randi() % 5]
-		if rng.randf() < 0.08 and top == "tee":
+		bottom = ["jeans", "jeans", "jeans", "joggers", "trousers", "cargo", "cargo"][rng.randi() % 7]
+		if rng.randf() < 0.08 and (top == "tee" or top == "tank"):
 			bottom = "shorts"
-	var shoes := "boots" if rng.randf() < 0.28 else "sneakers"
+	var shoes := "boots" if rng.randf() < 0.24 else ("hightop" if (age == 0 and rng.randf() < 0.25) else "sneakers")
 	if bottom == "skirt" and rng.randf() < 0.5:
 		shoes = "boots"
+	if (top == "shirt" or bottom == "trousers") and rng.randf() < 0.45:
+		shoes = "dress"
+	# Ebene darüber (Jacke, Daunenjacke), Schal, Tasche
+	var layer := ""
+	var lr := rng.randf()
+	if top in ["tee", "sweater", "shirt", "hoodie", "tank"]:
+		if lr < 0.17:
+			layer = "jacket"
+		elif lr < 0.27:
+			layer = "puffer"
+	if top == "hoodie" and hat == "" and rng.randf() < 0.18:
+		hat = "hood_up"
+		hair = "short"
+	var scarf := false
+	if (layer == "puffer" or top == "coat") and rng.randf() < 0.35:
+		scarf = true
+	elif rng.randf() < 0.04:
+		scarf = true
+	var bag := ""
+	var bgr := rng.randf()
+	if bgr < (0.14 if age == 0 else 0.07):
+		bag = "backpack"
+	elif bgr < (0.22 if age == 0 else 0.15):
+		bag = "satchel"
+	var carry := ""
+	var cr := rng.randf()
+	if cr < 0.09:
+		carry = "coffee"
+	elif cr < 0.19 and bag == "":
+		carry = "shopping"
 	var top_c: Color = TOPS[rng.randi() % TOPS.size()]
 	var top2_c: Color = _tone(top_c, 0.62) if rng.randf() < 0.65 else TOPS[rng.randi() % TOPS.size()]
 	var bot_c: Color = BOTTOMS[rng.randi() % BOTTOMS.size()]
 	var shoe_c: Color = SHOES[rng.randi() % SHOES.size()]
 	var hat_c: Color = TOPS[rng.randi() % TOPS.size()]
 	var iris_c: Color = IRISES[rng.randi() % IRISES.size()]
-	var frame_c: Color = [Color(0.08, 0.08, 0.09), Color(0.35, 0.22, 0.12), Color(0.75, 0.62, 0.3), Color(0.5, 0.5, 0.55)][rng.randi() % 4]
+	var frame_c: Color = [Color(0.08, 0.08, 0.09), Color(0.35, 0.22, 0.12), Color(0.75, 0.62, 0.3), Color(0.5, 0.5, 0.55), Color(0.62, 0.16, 0.2)][rng.randi() % 5]
+	var layer_c: Color = OUTER[rng.randi() % OUTER.size()]
+	var acc_c: Color = SCARVES[rng.randi() % SCARVES.size()] if (scarf or bag == "") else [Color(0.18, 0.2, 0.26), Color(0.30, 0.34, 0.22), Color(0.45, 0.2, 0.15), Color(0.12, 0.12, 0.13)][rng.randi() % 4]
+	if bag != "" and not scarf:
+		acc_c = [Color(0.18, 0.2, 0.26), Color(0.30, 0.34, 0.22), Color(0.45, 0.2, 0.15), Color(0.12, 0.12, 0.13), Color(0.62, 0.5, 0.3)][rng.randi() % 5]
+	var umbrella_c: Color = [Color(0.12, 0.12, 0.14), Color(0.16, 0.22, 0.4), Color(0.5, 0.12, 0.14), Color(0.2, 0.36, 0.26)][rng.randi() % 4]
 	look["phone"] = role == "customer"
+	var grime := rng.randf_range(0.0, 0.3)
 	# feste Rollen
-	if role == "officer":
+	var layer2_c := _tone(layer_c, 0.65)
+	var acc2_c := _tone(acc_c, 0.7)
+	if out_role == "officer":
 		female = false
 		hat = "police_cap"
-		hair = ["crop", "short"][rng.randi() % 2]
+		hair = ["crop", "short", "buzz"][rng.randi() % 3]
 		beard = ""
 		top = "police"
 		bottom = "trousers"
 		shoes = "boots"
 		glasses = ""
+		layer = ""
+		scarf = false
+		bag = ""
+		carry = ""
 		top_c = Color(0.08, 0.12, 0.27)
 		top2_c = Color(0.05, 0.07, 0.17)
 		bot_c = Color(0.06, 0.08, 0.18)
 		shoe_c = Color(0.04, 0.04, 0.05)
 		hat_c = Color(0.07, 0.10, 0.24)
-		look["build"] = ["m_norm", "m_heavy", "m_norm"][rng.randi() % 3]
+		look["build"] = ["m_norm", "m_heavy", "m_norm", "m_broad"][rng.randi() % 4]
 		look["sex"] = "m"
-	elif role == "dealer":
+		look["face"] = _pick(rng, FACES_M)
+		grime = 0.05
+	elif out_role == "dealer":
 		hair = "short"
 		beard = "mustache"
 		hat = ""
@@ -157,6 +264,10 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 		top = "vest"
 		bottom = "trousers"
 		shoes = "boots"
+		layer = ""
+		scarf = false
+		bag = ""
+		carry = ""
 		top_c = Color(0.86, 0.46, 0.14)
 		top2_c = Color(0.16, 0.17, 0.20)
 		bot_c = Color(0.07, 0.07, 0.09)
@@ -165,6 +276,55 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 		skin = SKINS[2]
 		look["scale"] = 0.98
 		frame_c = Color(0.3, 0.2, 0.1)
+		grime = 0.35
+	elif out_role == "clerk":
+		hat = ""
+		layer = "apron"
+		scarf = false
+		bag = ""
+		carry = ""
+		top = ["shirt", "tee", "sweater", "shirt"][rng.randi() % 4]
+		bottom = ["jeans", "trousers", "jeans"][rng.randi() % 3] if not female else ["jeans", "trousers", "skirt"][rng.randi() % 3]
+		shoes = ["sneakers", "dress", "sneakers"][rng.randi() % 3]
+		var ap: Array = [Color(0.18, 0.34, 0.26), Color(0.52, 0.18, 0.18), Color(0.20, 0.26, 0.42), Color(0.22, 0.20, 0.20), Color(0.62, 0.52, 0.30)]
+		layer_c = ap[rng.randi() % ap.size()]
+		layer2_c = _tone(layer_c, 1.3)
+		if not (hair in HAIR_UNDER_HAT):
+			hair = "short" if not female else "ponytail"
+		grime = 0.04
+	elif out_role == "driver":
+		hat = "driver_cap"
+		layer = ""
+		scarf = false
+		bag = ""
+		carry = ""
+		top = "shirt"
+		bottom = "trousers"
+		shoes = "dress"
+		top_c = [Color(0.86, 0.88, 0.92), Color(0.62, 0.72, 0.84), Color(0.84, 0.84, 0.80)][rng.randi() % 3]
+		top2_c = _tone(top_c, 0.7)
+		bot_c = [Color(0.10, 0.11, 0.15), Color(0.16, 0.17, 0.2)][rng.randi() % 2]
+		shoe_c = Color(0.06, 0.06, 0.07)
+		hat_c = Color(0.12, 0.14, 0.20)
+		if not (hair in HAIR_UNDER_HAT):
+			hair = "short" if not female else "ponytail"
+		grime = 0.06
+	elif out_role == "worker":
+		hat = "hardhat" if rng.randf() < 0.7 else "cap"
+		layer = "hivis"
+		scarf = false
+		bag = ""
+		carry = ""
+		top = ["tee", "hoodie", "sweater", "tee"][rng.randi() % 4]
+		bottom = ["cargo", "trousers", "cargo", "jeans"][rng.randi() % 4]
+		shoes = "boots"
+		var hv: Array = [Color(0.96, 0.46, 0.06), Color(0.86, 0.90, 0.12), Color(0.96, 0.50, 0.10)]
+		layer_c = hv[rng.randi() % hv.size()]
+		layer2_c = Color(0.82, 0.83, 0.85)
+		hat_c = [Color(0.95, 0.80, 0.10), Color(0.92, 0.92, 0.9), Color(0.96, 0.46, 0.06)][rng.randi() % 3]
+		if not (hair in HAIR_UNDER_HAT):
+			hair = "short" if not female else "ponytail"
+		grime = rng.randf_range(0.55, 0.9)
 	look["hair"] = hair
 	look["hat"] = hat
 	look["beard"] = beard
@@ -172,28 +332,68 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	look["top"] = top
 	look["bottom"] = bottom
 	look["shoes"] = shoes
+	look["layer"] = layer
+	look["scarf"] = scarf
+	look["bag"] = bag
+	look["carry"] = carry
+	look["grime"] = grime
+	look["wrinkle"] = [rng.randf_range(0.0, 0.12), rng.randf_range(0.2, 0.5), rng.randf_range(0.65, 1.0)][age]
+	look["umbrella"] = rng.randf() < 0.85
 	var lip := skin.lerp(Color(0.62, 0.22, 0.24), 0.45 if not female else 0.6) * 0.95
 	if female and rng.randf() < 0.3:
 		lip = Color(0.62, 0.16, 0.2)
 	var cols := {
 		"skin": skin, "hair": hair_c, "top": top_c, "top2": top2_c, "bottom": bot_c, "shoes": shoe_c,
-		"sole": Color(0.80, 0.79, 0.76) if shoes == "sneakers" else Color(0.07, 0.07, 0.07),
+		"sole": Color(0.80, 0.79, 0.76) if shoes in ["sneakers", "hightop"] else Color(0.07, 0.07, 0.07),
 		"eyewhite": Color(0.93, 0.92, 0.90), "iris": iris_c, "lip": lip, "frame": frame_c,
 		"hat": hat_c, "hat2": _tone(hat_c, 0.6), "brow": _tone(hair_c, 0.8), "stubble": skin.lerp(hair_c, 0.4),
 		"bottom2": _tone(bot_c, 1.35) if bot_c.get_luminance() < 0.3 else _tone(bot_c, 0.7), "lens": Color(0.04, 0.04, 0.06),
 		"badge": Color(0.72, 0.72, 0.74),
+		"layer": layer_c, "layer2": layer2_c, "acc": acc_c, "acc2": acc2_c, "metal": Color(0.66, 0.67, 0.70),
 	}
-	if role == "officer":
+	if out_role == "officer":
 		cols["hat2"] = Color(0.03, 0.04, 0.09)
 		cols["top2"] = Color(0.03, 0.04, 0.1)
+	if out_role == "driver":
+		cols["hat2"] = Color(0.55, 0.10, 0.12)
+	if hat == "headphones":
+		cols["hat"] = _pick(rng, [Color(0.08, 0.08, 0.09), Color(0.70, 0.70, 0.72), Color(0.6, 0.12, 0.14), Color(0.14, 0.2, 0.4)])
+		cols["hat2"] = _tone(cols["hat"], 0.7)
+	look["umbrella_color"] = umbrella_c
 	look["colors"] = cols
 	return look
 
 
+## Namen der Teile (ohne Detailstufe). Die Reihenfolge ist fest, damit der Schlüssel gleich bleibt.
+static func part_list(look: Dictionary) -> Array:
+	var b: String = look["build"]
+	var names := ["body_" + b, "head_" + String(look["face"]), "top_%s_%s" % [look["top"], b], "bottom_%s_%s" % [look["bottom"], b],
+			"shoes_" + String(look["shoes"])]
+	if look["layer"] != "":
+		names.append("layer_%s_%s" % [look["layer"], b])
+	if look["hair"] != "":
+		names.append("hair_" + String(look["hair"]))
+	if look["hat"] != "":
+		names.append("hat_" + String(look["hat"]))
+	if look["beard"] != "":
+		names.append("beard_" + String(look["beard"]))
+	if look["glasses"] != "":
+		names.append("glasses_" + String(look["glasses"]))
+	if look["scarf"]:
+		names.append("acc_scarf")
+	if look["bag"] != "":
+		names.append("acc_" + String(look["bag"]))
+	return names
+
+
 ## Eindeutiger Schlüssel (Teile + Farben): zwei gleiche Aussehen teilen sich das Mesh.
 static func key(look: Dictionary) -> String:
-	var s := "%s|%s|%s|%s|%s|%s|%s|%s" % [look["build"], look["sex"], look["hair"], look["hat"], look["beard"], look["glasses"], look["top"], look["bottom"]]
-	s += "|" + look["shoes"]
+	var s := "|".join(PackedStringArray(part_list(look)))
 	for k in SLOTS:
 		s += "|" + (look["colors"][k] as Color).to_html(false)
 	return s
+
+
+## Kennzahl für Vielfalt: Teile ohne Farben (Körperbau, Gesicht, Frisur, Hut, Bart, Brille, Oberteil, Ebene, Hose, Schuhe, Schal, Tasche).
+static func shape_key(look: Dictionary) -> String:
+	return "|".join(PackedStringArray(part_list(look)))
