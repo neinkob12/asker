@@ -548,6 +548,37 @@ func _scene() -> void:
 	ok(driver_event, "traffic_driver_out kommt unbeansprucht an")
 	cj.enabled = true
 
+	print("Dauerlauf: zwölf Autodiebstähle nacheinander, in jeder Lage abgebrochen")
+	var kinds_run := ["angry", "scared", "fighter", "frozen", "armed", "angry"]
+	var broke := false
+	var done_n := 0
+	for i in 12:
+		_reset_state()
+		var tb := await _car(String(kinds_run[i % kinds_run.size()]))
+		if tb == null:
+			broke = true
+			break
+		var cc = await _steal(tb)
+		if cc == null:
+			broke = true
+			break
+		for k in 20:
+			if k % 2 == 0:
+				cj.press()
+			await frames(6)
+		if i % 3 == 0:
+			cj._abort_all()
+		else:
+			if main.current_vehicle != null:
+				main.exit_vehicle()
+		done_n += 1
+	ok(not broke and done_n == 12, "zwölf Durchläufe ohne Abbruch (%d)" % done_n)
+	cj._abort_all()
+	await frames(5)
+	ok(cj.cases.is_empty(), "nach dem Abbrechen ist keine Spur im System")
+	var pend := get_nodes_in_group("pedestrians").size()
+	ok(pend < 150, "die Zahl der Passanten wächst nicht ins Unermessliche (%d)" % pend)
+
 	print("Leistung")
 	_reset_state()
 	var t0 := Time.get_ticks_usec()
