@@ -21,6 +21,8 @@ extends RefCounted
 ##   loudness        so weit rennen Passanten weg (Panik); `crime` ist die Art des Verbrechens (`CrimeBalance.CRIMES`),
 ##                   `silent` = kein Schussalarm bei der Polizei und keine Panik in der Ferne
 ##   reload_time     Sekunden für das Nachladen (`reload_sound`: Klang); mit `reload_mode: "single"` je Patrone (Schrot lädt einzeln, Schießen bricht ab)
+##   knockback       Stoß in m/s auf einen Getroffenen, der taumelt oder stirbt (ohne Angabe bleibt es beim Standard von 2,4);
+##                   weit weg schwächer (`falloff`); nur Revolver und Schrot werfen Leute sichtbar zurück
 ##   aim_fov         Blickwinkel beim Zielen
 ##   vehicle_damage  Schaden an einem fahrbaren Auto; `prop_impulse` Wucht auf leichte Gegenstände
 ##   pump_time       Pumpen nach dem Schuss (Klang `pump`), `cock_time` Hahn spannen (Klang `hammer`): Zeit nach dem Schuss
@@ -83,7 +85,7 @@ const DEFS := {
 		"range": 100.0, "loudness": 95.0, "crime": "shot_loud",
 		"reload_time": 3.1, "reload_sound": "reload_revolver", "aim_fov": 56.0,
 		"vehicle_damage": 16.0, "prop_impulse": 6.0,
-		"price": 1450.0,
+		"price": 1450.0, "knockback": 4.4,
 		"sound": "revolver",
 	},
 	"shotgun": {
@@ -99,7 +101,7 @@ const DEFS := {
 		"range": 60.0, "loudness": 115.0, "crime": "shot_loud",
 		"reload_time": 0.55, "reload_mode": "single", "reload_sound": "shell", "aim_fov": 64.0,
 		"vehicle_damage": 14.0, "prop_impulse": 7.0,
-		"price": 1900.0,
+		"price": 1900.0, "knockback": 6.8,
 		"sound": "shotgun",
 	},
 	"smg": {

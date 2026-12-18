@@ -52,6 +52,8 @@ hat eigene Patronen (bis 48, Packung 6 für 60 €), Schrot (bis 40, Packung 8 f
 * **Schrot** schießt `pellets` Strahlen in einem Kegel (`pellet_spread_deg`); der Schaden fällt mit der Entfernung
   (`falloff`: bis `near` Meter voll, bei `far` nur noch `min`). Ein Knall meldet ein Ereignis, nicht eins je Kugel; ein Passant,
   den mehrere Kugeln treffen, stirbt einmal.
+* **Stoß:** Revolver (4,4 m/s) und Schrot (6,8 m/s, einmal je Getroffenem, nicht je Kugel) werfen einen Getroffenen, der taumelt oder stirbt,
+  zurück (`knockback`, weit weg schwächer; Standard des Taumelns sind 2,4 m/s). Schalter `KNOCKBACK_ENABLED`.
 * **Dauerfeuer** meldet `weapon_fired` und `crime` nur alle 0,3 s (`AUTO_EVENT_INTERVAL`), der erste Schuss nach einem Waffenwechsel
   sofort; Tote melden sich immer.
 * Pause zwischen Schüssen trägt den Überhang des Bildschritts mit (`cooldown`), damit die MP echte 13 Schuss je Sekunde schafft.
@@ -128,7 +130,7 @@ Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tab
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_arms.gd` (181 Prüfungen, etwa 50 s): Daten, Auswahl, Munition je Art, jede Fernwaffe
+`godot --headless --path godot --script tools/check_arms.gd` (186 Prüfungen, etwa 50 s): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
 Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Dazu weiter `check_crime.gd`

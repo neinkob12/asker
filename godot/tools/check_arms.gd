@@ -116,6 +116,7 @@ func _initialize() -> void:
 	part_select()
 	part_ammo()
 	await part_ranged()
+	await part_knock()
 	await part_auto()
 	await part_reload()
 	await part_melee()
@@ -308,6 +309,28 @@ func part_ranged() -> void:
 	ok(near_dmg > far_dmg * 3.0, "Schrot: nah (%.0f) richtet mehr als dreimal so viel an wie auf 24 m (%.0f)" % [near_dmg, far_dmg])
 	ok(far_hits < 6 * 9, "Schrot auf 24 m: der Kegel streut (%d von %d Kugeln treffen)" % [far_hits, 6 * 9])
 	armory.holster()
+
+
+# --- Stoß kräftiger Schüsse ---
+
+func part_knock() -> void:
+	print("Stoß der Schüsse")
+	clear_area()
+	var speeds := {}
+	for id in ["pistol", "revolver", "shotgun"]:
+		fresh_armory()
+		armory.give(String(id))
+		armory.draw(String(id))
+		armory.cooldown = 0.0
+		var p = await put_ped(3.0, 9700 + speeds.size())
+		p.health = 20.0                              # ein Treffer reicht bei jeder Waffe
+		var r: Dictionary = armory.try_fire(aim_dir(chest(p)))
+		speeds[id] = p.stagger_vel.length()
+		ok(bool(r["killed"]) and p.state == PedClass.State.STAGGER, "%s: Treffer aus 3 m tötet und lässt taumeln (Zustand %d)" % [String(id), int(p.state)])
+		p.global_position = ahead(120.0, 120.0)
+		armory.holster()
+	ok(is_equal_approx(float(speeds["pistol"]), 2.4), "Pistole: der Standard-Stoß bleibt (%.1f m/s)" % float(speeds["pistol"]))
+	ok(float(speeds["revolver"]) > 4.0 and float(speeds["shotgun"]) > float(speeds["revolver"]), "Revolver wirft zurück (%.1f m/s), Schrot noch mehr (%.1f)" % [float(speeds["revolver"]), float(speeds["shotgun"])])
 
 
 func part_auto() -> void:

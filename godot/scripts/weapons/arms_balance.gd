@@ -8,6 +8,7 @@ const ENABLED := true                    # alles aus: nur noch die Pistole, wie 
 const MELEE_ENABLED := true              # Schläger und Messer (Nahkampfwaffen)
 const MELEE_PANIC_ENABLED := true        # Passanten in der Nähe eines Treffers rennen weg (sonst bleibt es bei der Schlägerei allein)
 const AUTO_FIRE_ENABLED := true          # Dauerfeuer der Maschinenpistole
+const KNOCKBACK_ENABLED := true          # Revolver und Schrot stoßen Getroffene zurück (`knockback` der Waffe)
 const PELLETS_ENABLED := true            # Streukegel der Schrotflinte (aus: ein Strahl)
 const BLEED_ENABLED := true              # Blutung nach einem Messerstich
 const WHEEL_ENABLED := true              # Mausrad wechselt die Waffe

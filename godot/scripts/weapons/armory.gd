@@ -323,6 +323,9 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 		var fx: Gore = gore if (pellets == 1 or i % 3 == 0) else null          # Blut und Löcher: nicht für jede Kugel
 		var r := Shot.apply(hit, dir, def, shooter, fx, WeaponDefs.falloff_scale(def, dist))
 		_merge_hit(out, r, killed_peds)
+	if ArmsBalance.KNOCKBACK_ENABLED and float(def.get("knockback", 0.0)) > 0.0:
+		for hit_ped in out["peds"]:
+			_knock_back(hit_ped as Pedestrian, base_dir, from, def)
 	# Wirkung am Spieler: Rückstoß, Mündungsfeuer, Knall
 	hands.fire_kick(float(def.get("recoil_kick", 0.05)))
 	player.kick_recoil(float(def.get("recoil_pitch_deg", 1.5)) * (0.7 if player.aiming else 1.0))
@@ -378,6 +381,20 @@ func _report_shot(def: Dictionary, from: Vector3, dir: Vector3, shooter: Vector3
 		Events.send("crime", {"kind": String(def.get("crime", "shot")), "pos": shooter, "severity": 40})
 	for ped in killed_peds:
 		Events.send("crime", {"kind": "kill", "pos": (ped as Node3D).global_position, "severity": 100})
+
+
+## Stoß eines kräftigen Schusses: Wer taumelt (getroffen und gefallen oder tot), wird mit `knockback` m/s zurückgeworfen,
+## weit weg schwächer. Liegende und Fliehende bleiben unberührt (das Taumeln gibt der Pedestrian vor).
+func _knock_back(ped: Pedestrian, dir: Vector3, from: Vector3, def: Dictionary) -> void:
+	if ped == null or not is_instance_valid(ped) or ped.state != Pedestrian.State.STAGGER:
+		return
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.1:
+		return
+	var v := flat.normalized() * float(def.get("knockback", 0.0)) * WeaponDefs.falloff_scale(def, from.distance_to(ped.global_position))
+	if v.length() > ped.stagger_vel.length():
+		ped.stagger_vel = v
+		ped.velocity = v
 
 
 func _pellet_dir(center: Vector3, def: Dictionary) -> Vector3:
