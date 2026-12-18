@@ -31,5 +31,6 @@ var leave_t := 0.0
 var call_t := -1.0                  # Sekunden bis zum Polizeianruf (−1: keiner)
 var calls := false
 var grab: CarjackGrab = null
+var react := 0.0                   # Sekunden, bis der Angreifer losrennt
 var regrab := CarjackBalance.GRAB_START
 var door := Vector3.ZERO            # Tür des Fahrers (Weltpunkt) zu Beginn

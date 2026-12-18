@@ -23,6 +23,7 @@ var counts := {"escaped": 0, "pulled_out": 0, "driver_down": 0, "held_up": 0, "w
 var forced_type := ""                     # Prüfskripte und Testmenü: der nächste Fahrer hat diesen Typ
 var forced_types: Dictionary = {}         # Fahrzeug-Kennung -> Typ
 var last_grab: CarjackGrab = null         # der letzte Ringkampf (Prüfskripte)
+var test_aim := false                     # Prüfhaken: gilt als „zielt mit gezogener Waffe“ (ohne Maus und Tastatur)
 
 var _wit_rng := RandomNumberGenerator.new()
 var _armed_rng := RandomNumberGenerator.new()
@@ -180,6 +181,7 @@ func _begin(c: CarjackCase) -> void:
 		"angry", "fighter":
 			c.phase = "approach"
 			c.retarget = 0.0
+			c.react = CarjackBalance.REACT_TIME if c.stolen and not c.parked else 0.0
 		"armed":
 			c.phase = "armed"
 			drv.build_gun()
@@ -381,6 +383,11 @@ func _tick_approach(c: CarjackCase, delta: float) -> void:
 	if c.lost >= CarjackBalance.GIVE_UP_TIME:
 		_give_up(c)
 		return
+	if c.react > 0.0:
+		c.react -= delta
+		if _alive(drv) and _mode() == "car" and game.get("current_vehicle") != null:
+			drv.aim_at((game.get("current_vehicle") as Node3D).global_position + Vector3(0, 1.0, 0))
+		return
 	c.retarget -= delta
 	match _mode():
 		"car":
@@ -575,7 +582,7 @@ func _tick_reclaim(c: CarjackCase, delta: float) -> void:
 	if c.retarget <= 0.0:
 		c.retarget = CarjackBalance.RETARGET_EVERY
 		drv.walk_path(PackedVector3Array([Vector3(door.x, drv.global_position.y, door.z)]), 2.4)
-	if _hdist(drv.global_position, door) <= 1.0 or c.reclaim_t >= CarjackBalance.OWNER_AFTER_PULL:
+	if (_hdist(drv.global_position, door) <= 1.0 and c.reclaim_t >= CarjackBalance.OWNER_MIN) or c.reclaim_t >= CarjackBalance.OWNER_AFTER_PULL:
 		_owner_drives_off(c, car)
 
 
@@ -691,7 +698,7 @@ func _tick_flee(c: CarjackCase, delta: float) -> void:
 func _watch_aim(step: float) -> void:
 	var pl := game.get("player") as Player
 	_refresh_held(pl)
-	var aiming := pl != null and pl.weapon_drawn and pl.aiming and _mode() == "" and not GameState.down and pl.active
+	var aiming := pl != null and ((pl.weapon_drawn and pl.aiming) or test_aim) and _mode() == "" and not GameState.down and pl.active
 	var body: Node = null
 	if aiming:
 		var cam := pl.camera
@@ -773,7 +780,7 @@ func _tick_held(c: CarjackCase, delta: float) -> void:
 
 ## Solange der Spieler mit gezogener Waffe in Richtung eines bedrohten Fahrers schaut (grob, ohne Strahl), bleibt dieser still.
 func _refresh_held(pl: Player) -> void:
-	if pl == null or not pl.weapon_drawn or _mode() != "" or GameState.down:
+	if pl == null or not (pl.weapon_drawn or test_aim) or _mode() != "" or GameState.down:
 		return
 	var cam := pl.camera
 	var fwd := -cam.global_transform.basis.z
