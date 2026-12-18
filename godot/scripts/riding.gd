@@ -105,6 +105,42 @@ func _disable_collider(colliders: Node, t: Transform3D, aabb: AABB) -> void:
 			return
 
 
+## Nimmt ein Rad auf, das aus dem Verkehr kam und nach einem Abwurf liegengeblieben ist (Auftrag 55, `riders`): ab jetzt kann man
+## es aufsteigen wie jedes andere. `side` ≠ 0: es liegt auf dieser Seite (wie `TwoWheeler.lay_down`), 0: es steht.
+func adopt(w: TwoWheeler, t: Transform3D, side: float) -> void:
+	if w.get_parent() != null:
+		w.get_parent().remove_child(w)
+	_wheeler_root.add_child(w)
+	w.global_transform = t
+	w.clear_rider()
+	w.collision_layer = 4
+	w.collision_mask = 1 | 4 | 8
+	w.add_to_group("twowheelers")
+	w.process_mode = Node.PROCESS_MODE_INHERIT
+	w.set_physics_process(true)
+	w.set_process(true)
+	w.mounted = false
+	w.speed = 0.0
+	w.velocity = Vector3.ZERO
+	w.model.rotation = Vector3.ZERO
+	w.model.position = Vector3.ZERO
+	w.fallen = 0.0
+	if side != 0.0:
+		w.lay_down(side)
+	if not w.crashed.is_connected(_on_crashed):
+		w.crashed.connect(_on_crashed.bind(w))
+	wheelers.append(w)
+
+
+## Nimmt ein Rad wieder weg (aufgeräumt, weit weg): nie das, auf dem der Spieler gerade sitzt.
+func release(w: TwoWheeler) -> void:
+	if w == mounted:
+		return
+	wheelers.erase(w)
+	if is_instance_valid(w):
+		w.queue_free()
+
+
 func _make_wheeler(kind: String, t: Transform3D) -> TwoWheeler:
 	var w := TwoWheeler.new()
 	_wheeler_root.add_child(w)
@@ -168,6 +204,8 @@ func nearest_mountable() -> TwoWheeler:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	for w in wheelers:
+		if not is_instance_valid(w):
+			continue
 		var to := w.global_position - player.global_position
 		to.y = 0.0
 		var d := to.length()
@@ -267,13 +305,37 @@ func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 		dir.y = 0.2
 		collider.take_hit(dir.normalized(), 6.0, w.global_position)
 	var side := 1.0 if w.lean >= 0.0 else -1.0
+	var run := -w.global_transform.basis.z * w.speed * 0.6          # das Rad rutscht noch ein Stück (Auftrag 55)
 	dismount(STAND_UP_TIME)
 	w.tip_over(side)
+	w.skid(run)
 	player.damage_shake = 1.0
 	Sfx.play("hit", -4.0)
 	Sfx.play("land", -2.0)
 	if hud != null:
 		hud.toast("Gestürzt.", "warn")
+
+
+## Ein Fahrzeug hat den Spieler auf dem Rad getroffen (Auftrag 55, vom Verkehr gerufen): Er fliegt vom Rad, das Rad rutscht in
+## Stoßrichtung weiter und bleibt liegen, der Spieler braucht einen Moment zum Aufstehen. `vel`: Tempo des Fahrzeugs (m/s).
+func throw_rider(vel: Vector3, _damage := 0.0) -> void:
+	if mounted == null or not RidersBalance.PLAYER_THROWN_ON:
+		return
+	var dir := Vector3(vel.x, 0.0, vel.z)
+	if dir.length() < RidersBalance.THROWN_MIN_SPEED:
+		return
+	var w := mounted
+	var side := 1.0 if dir.dot(w.global_transform.basis.x) < 0.0 else -1.0
+	dismount(RidersBalance.THROWN_STAND_UP)
+	w.tip_over(side)
+	w.skid(dir * 0.8)
+	player.velocity = dir * RidersBalance.THROWN_PUSH + Vector3(0, RidersBalance.THROWN_UP, 0)
+	player.damage_shake = 1.0
+	Sfx.play("hit", -2.0)
+	Sfx.play("land", -2.0)
+	if hud != null:
+		hud.toast("Vom Rad gerissen.", "warn")
+	Events.send("player_thrown_from_bike", {"pos": w.global_position, "speed": dir.length()})
 
 
 # --- Takt ---

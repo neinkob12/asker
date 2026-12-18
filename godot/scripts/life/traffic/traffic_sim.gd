@@ -97,10 +97,10 @@ func fill_initial() -> void:
 						break
 
 
-func _try_place(lane: int, s: float, kind_name: String) -> TrafficVeh:
+func _try_place(lane: int, s: float, kind_name: String, exact := false) -> TrafficVeh:
 	if net.is_arc[lane]:
 		return null
-	var v := _make_vehicle(kind_name)
+	var v := _make_vehicle(kind_name, exact)
 	# die Front muss vor der Haltelinie des Spurendes bleiben (sonst stünde sie schon ungefragt in der Kreuzung)
 	if s + v.hl > net.length[lane] - _hold_of(v, lane) - 0.6 and not net.next[lane].is_empty():
 		return null
@@ -124,7 +124,7 @@ func _try_place(lane: int, s: float, kind_name: String) -> TrafficVeh:
 	return v
 
 
-func _make_vehicle(kind_name: String) -> TrafficVeh:
+func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 	var v := TrafficVeh.new()
 	v.id = _next_id
 	_next_id += 1
@@ -139,7 +139,7 @@ func _make_vehicle(kind_name: String) -> TrafficVeh:
 			v.comfort = B.BUS_COMFORT
 			v.pace = 0.92
 		"bike", "scooter":
-			if kind_name == "bike" and rng.randf() < 0.35:
+			if kind_name == "bike" and not exact and rng.randf() < 0.35:
 				v.kind = "scooter"
 			v.model = v.kind
 			v.paint = B.PAINTS[rng.randi() % B.PAINTS.size()]
@@ -155,6 +155,35 @@ func _make_vehicle(kind_name: String) -> TrafficVeh:
 	v.hl = float(dims[0])
 	v.hw = float(dims[1])
 	return v
+
+
+## Setzt ein Fahrzeug der Art `kind_name` auf die Straßenspur, die `at` (x, z) am nächsten liegt und zur Richtung `dir` passt
+## (Vector2.ZERO = egal). Für Prüfskripte und das Testmenü (Auftrag 55). Gibt null zurück, wenn dort kein Platz ist.
+func spawn_at(kind_name: String, at: Vector2, dir := Vector2.ZERO, speed_now := -1.0) -> TrafficVeh:
+	var cands: Array = []
+	for lane in net.road_lanes():
+		var s := 3.0
+		var best_s := -1.0
+		var best_d := INF
+		while s < net.length[lane] - 3.0:
+			var d := net.pos_at(lane, s).distance_to(at)
+			if d < best_d and (dir.length() < 0.1 or net.dir_at(lane, s).dot(dir.normalized()) > 0.5):
+				best_d = d
+				best_s = s
+			s += 2.0
+		if best_s >= 0.0:
+			cands.append([best_d, lane, best_s])
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in mini(cands.size(), 6):
+		var c: Array = cands[i]
+		for off in [0.0, 2.5, -2.5, 5.0, -5.0, 8.0, -8.0]:
+			var s2 := clampf(float(c[2]) + off, 2.0, maxf(2.5, net.length[int(c[1])] - 2.0))
+			var v := _try_place(int(c[1]), s2, kind_name, true)
+			if v != null:
+				if speed_now >= 0.0:
+					v.speed = speed_now
+				return v
+	return null
 
 
 func _pick_model() -> String:

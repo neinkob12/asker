@@ -163,6 +163,15 @@ func _refresh_obstacles(delta: float) -> void:
 			if p.distance_squared_to(me) > PED_RANGE * PED_RANGE:
 				continue
 			_ped_obstacles.append({"pos": p, "dir": Vector2.RIGHT, "hl": 0.35, "hw": 0.35, "kind": "ped"})
+		# Liegende Räder und Dinge auf der Fahrbahn (Gruppe `road_obstacles`, Auftrag 55): wer `obstacle_info()` hat, liefert
+		# {pos, dir, hl, hw, kind}; leer = gerade kein Hindernis
+		for n in get_tree().get_nodes_in_group("road_obstacles"):
+			if not is_instance_valid(n) or not n.has_method("obstacle_info"):
+				continue
+			var info: Dictionary = n.call("obstacle_info")
+			if info.is_empty() or (info["pos"] as Vector2).distance_squared_to(me) > PED_RANGE * PED_RANGE:
+				continue
+			_ped_obstacles.append(info)
 	sim.obstacles.clear()
 	sim.obstacles.append_array(_ped_obstacles)
 	var cv: Node3D = game.get("current_vehicle") as Node3D
@@ -269,6 +278,9 @@ func _check_contacts() -> void:
 		var pl_node: Node = game.get("player")
 		if pl_node != null and pl_node.has_method("take_damage"):
 			pl_node.call("take_damage", amount, Vector3(v.pos.x, 0.0, v.pos.y))
+		# Auf dem Rad: der Stoß wirft den Spieler ab (Auftrag 55, `Riding.throw_rider`)
+		if riding != null and riding.get("mounted") != null and riding.has_method("throw_rider"):
+			riding.call("throw_rider", Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, amount)
 		v.speed = 0.0
 		stats["run_over"] += 1
 		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": v.speed, "damage": amount})
@@ -293,6 +305,14 @@ func _check_rams(cv: Node3D) -> void:
 		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
 		if rel.length() < RAM_SPEED:
 			continue
+		# Rad und Roller: `riders` wirft den Fahrer ab und nimmt das Rad aus dem Verkehr (Auftrag 55)
+		if (v.kind == "bike" or v.kind == "scooter") and bodies.has(v.id):
+			var ram := {"body": bodies[v.id], "velocity": vel, "speed": rel.length(), "handled": false}
+			Events.send("rider_rammed", ram)
+			if bool(ram["handled"]):
+				stats["rammed"] += 1
+				Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
+				continue
 		sim.wreck(v)
 		stats["rammed"] += 1
 		Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
@@ -318,6 +338,21 @@ func take_over(body: TrafficBody) -> Dictionary:
 	sim.remove_vehicle(v, "hijack")
 	body.queue_free()
 	return info
+
+
+## Ein Rad oder Roller verlässt den Verkehr, weil sein Fahrer abgeworfen wurde (Auftrag 55, `riders`): raus aus der Rechnung
+## (Fahrzeug, Reservierungen und Hindernisse sind weg, nichts fährt als Geist weiter) und der leere Körper wird entfernt. Das
+## Modell hat `riders` vorher mit `TrafficBody.take_two()` herausgenommen.
+func detach_two_wheeler(body: TrafficBody, reason := "rider_off") -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	var v := body.veh
+	if v != null:
+		bodies.erase(v.id)
+		v.node = null
+		if sim.vehicles.has(v):
+			sim.remove_vehicle(v, reason)
+	body.queue_free()
 
 
 ## Der Fahrer steigt an der Fahrertür aus. `angry_at_player`: nach einem Rammen; sonst nach einem Diebstahl.

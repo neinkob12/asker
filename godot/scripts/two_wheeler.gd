@@ -26,6 +26,7 @@ const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Pas
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
 const SCENE_PATH := "res://assets/vehicles/two_wheelers.glb"
+const LAY_ANGLE := 1.35              # Neigung des liegenden Fahrzeugs (rad)
 
 static var _scene: PackedScene
 
@@ -53,6 +54,8 @@ var input_steer := 0.0                  # positiv = links
 var input_boost := false
 var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
 var yaw_rate := 0.0
+var skid_velocity := Vector3.ZERO       # rutscht ohne Fahrer weiter (nach einem Sturz, `skid`), klingt von selbst ab
+var skid_spin := 0.0                    # Raddrehung beim Rutschen (rad/s), klingt ab
 var _crank_angle := 0.0
 var _axis := Vector3(0, 1, 0.1).normalized()
 
@@ -190,6 +193,9 @@ func set_mounted(on: bool) -> void:
 		rider.visible = on
 	if on:
 		fallen = 0.0
+		skid_velocity = Vector3.ZERO
+		skid_spin = 0.0
+		remove_from_group("road_obstacles")
 		model.rotation.z = 0.0
 		model.position.y = 0.0
 
@@ -277,12 +283,14 @@ func _animate(delta: float) -> void:
 		crank.rotation.x = _crank_angle
 
 
-## Nach einem Sturz: das Fahrzeug liegt kurz auf der Seite (nur Bild).
+## Nach einem Sturz: das Fahrzeug liegt kurz auf der Seite (nur Bild). Liegt es, ist es für den Verkehr ein Hindernis
+## (Gruppe `road_obstacles`, siehe `obstacle_info`).
 func tip_over(side: float) -> void:
 	var tw := create_tween()
-	tw.tween_property(model, "rotation:z", side * 1.35, 0.25)
+	tw.tween_property(model, "rotation:z", side * LAY_ANGLE, 0.25)
 	tw.parallel().tween_property(model, "position:y", 0.12, 0.25)
 	fallen = 1.0
+	add_to_group("road_obstacles")
 
 
 func stand_up() -> void:
@@ -290,6 +298,73 @@ func stand_up() -> void:
 	tw.tween_property(model, "rotation:z", 0.0, 0.3)
 	tw.parallel().tween_property(model, "position:y", 0.0, 0.3)
 	fallen = 0.0
+	skid_velocity = Vector3.ZERO
+	remove_from_group("road_obstacles")
+
+
+## Sofort in der Lage eines gestürzten Rades (ohne Tween): für ein Rad, das als Starrkörper liegengeblieben ist.
+func lay_down(side: float) -> void:
+	model.rotation.z = side * LAY_ANGLE
+	model.position.y = 0.12
+	fallen = 1.0
+	add_to_group("road_obstacles")
+
+
+## Rutscht ohne Fahrer mit `vel` (m/s, waagerecht) weiter und bremst von selbst (Rad des Spielers nach einem Sturz).
+func skid(vel: Vector3) -> void:
+	skid_velocity = Vector3(vel.x, 0.0, vel.z)
+	skid_spin = absf(speed) / float(spec["wheel_r"])
+	if skid_spin < 0.5:
+		skid_spin = vel.length() / float(spec["wheel_r"])
+
+
+## Der Fahrer verschwindet samt Haltung (das Rad wird danach vom Spieler gefahren, `Riding.mount` setzt dessen Figur ein).
+func clear_rider() -> void:
+	if rider != null and is_instance_valid(rider):
+		rider.queue_free()
+	rider = null
+	ride_pose = null
+
+
+## Für die Verkehrsrechnung: Ein liegendes Rad auf der Fahrbahn ist ein Hindernis (leer, wenn es steht oder gefahren wird).
+func obstacle_info() -> Dictionary:
+	if fallen <= 0.0 or mounted:
+		return {}
+	var f := -global_transform.basis.z
+	var d := Vector2(f.x, f.z)
+	if d.length() < 0.01:
+		d = Vector2.RIGHT
+	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized(), "hl": 0.9, "hw": 0.45, "kind": "ped"}
+
+
+func _physics_process(delta: float) -> void:
+	if mounted:
+		return
+	var slide := Vector3(skid_velocity.x, 0.0, skid_velocity.z)
+	if slide.length_squared() < 0.0009 and skid_spin < 0.05:
+		return
+	if slide.length_squared() >= 0.0009:
+		velocity.x = slide.x
+		velocity.z = slide.z
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		else:
+			velocity.y = maxf(velocity.y, -1.0)
+		_try_step(slide * delta)               # Bordsteine nimmt auch das rutschende Rad
+		move_and_slide()
+		var hit_wall := false
+		for i in get_slide_collision_count():
+			if get_slide_collision(i).get_normal().y < 0.3:
+				hit_wall = true
+		slide = slide.move_toward(Vector3.ZERO, RidersBalance.SKID_FRICTION * delta)
+		if hit_wall:
+			slide *= 0.5
+		skid_velocity = slide
+	skid_spin *= exp(-RidersBalance.WHEEL_SPIN_DECAY * delta)
+	if wheel_r != null:
+		wheel_r.rotation.x -= skid_spin * delta
+	if wheel_f != null:
+		wheel_f.rotation.x -= skid_spin * delta
 
 
 func speed_kmh() -> float:
