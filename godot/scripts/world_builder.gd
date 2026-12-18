@@ -7,6 +7,10 @@ const CURB := 0.14
 var placement: Dictionary
 var props_scene: Node3D
 var lights: Array = []          # Laternenlichter (OmniLight3D)
+## Laden nach Bedarf (Auftrag 55, scripts/stream/): Zellen der Welt, Lichtbudget der Laternen. `stream_on` setzt main.gd vor `build()`.
+var stream: StreamCells
+var lamp_budget: StreamLights
+var stream_on := true
 var claimed := {}               # "<Modell>:<Nr>" von Dingen, die ein anderes Modul übernommen hat (Zweiräder die Fahrräder)
 var parked: Array = []          # {body: StaticBody3D, model, paint, index}
 var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
@@ -26,6 +30,7 @@ static func at(x: float, y: float, h: float = 0.0) -> Vector3:
 func build() -> void:
 	var f := FileAccess.open("res://data/placement.json", FileAccess.READ)
 	placement = JSON.parse_string(f.get_as_text())
+	_make_stream()
 	_add_ground()
 	_add_buildings()
 	_add_building_solids()
@@ -36,11 +41,39 @@ func build() -> void:
 	_add_facade_kit()
 	stats["shopfront"] = Shopfront.build(self, placement)
 	_add_trees()
-	Greenery.build(self, placement)
+	Greenery.build(self, placement, stream)
 	_add_parked_cars()
 	_add_transit()
 	_add_stops()
 	_add_bounds()
+	_stream_register_statics()
+	stream.enabled = stream_on and StreamBalance.ENABLED
+	lamp_budget.enabled = stream.enabled
+
+
+## Streamer und Lichtbudget anlegen (vor allen Bauteilen, sie melden sich dort an).
+func _make_stream() -> void:
+	stream = StreamCells.new()
+	add_child(stream)
+	lamp_budget = StreamLights.new()
+	add_child(lamp_budget)
+	stream.lights = lamp_budget
+
+
+## Feste Körper, die nur in der Nähe Kollision brauchen (Häuser, Mauerwerk, Ladenfronten); die Möbel, Baumstämme und geparkten Autos
+## melden sich beim Bauen selbst an. Boden, Fahrbahn, Gleise und Rand sind nie dabei.
+func _stream_register_statics() -> void:
+	for path in ["BuildingSolids", "BurgSolids", "Ladenfronten/ShopfrontSolid"]:
+		var body := get_node_or_null(path) as Node3D
+		if body != null:
+			stream.add_shapes_of(body)
+	# Schilder und Ladenfront-Teile: Anzeige nach Zelle
+	var fronts := get_node_or_null("Ladenfronten")
+	if fronts != null:
+		for c in fronts.get_children():
+			var mmi := c as MultiMeshInstance3D
+			if mmi != null and mmi.multimesh != null:
+				stream.add_visual_aabb(mmi, mmi.global_transform * mmi.multimesh.get_aabb())
 
 
 func _tiles(path: String, shadows: bool) -> Node3D:
@@ -230,13 +263,11 @@ func _add_props() -> void:
 			continue
 		var mesh := _fix_prop_materials(node.mesh as ArrayMesh)
 		var list: Array = groups[model]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = list.size()
 		var aabb := mesh.get_aabb()
 		var is_phys := PhysProps.is_physical(model)
 		var phys_xfs: Array = []
+		var by_cell := {}                      # Vector2i -> Array[Transform3D] (nur Dinge, die fest bleiben)
+		var all_xfs: Array = []
 		for i in list.size():
 			var p: Dictionary = list[i]
 			var phi: float = p["yaw"] + PI * 0.5
@@ -244,21 +275,50 @@ func _add_props() -> void:
 			var base_h: float = p.get("h", CURB)
 			var pos := at(p["x"], p["y"], base_h + (0.012 if model != "lantern" and base_h > 0.0 else 0.0))
 			var t := Transform3D(Basis(Vector3.UP, phi), pos)
-			mm.set_instance_transform(i, t)
+			all_xfs.append(t)
+			var ck := StreamCells.key_of(pos, StreamBalance.CELL)
+			if not by_cell.has(ck):
+				by_cell[ck] = []
+			(by_cell[ck] as Array).append(t)
 			if model == "lantern":
 				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
 				lamp_heads.append(pos + Vector3(0, 4.9, 0))
 			if is_phys:
 				phys_xfs.append(t)
 			elif not NO_COLLIDER.has(model):
-				_add_prop_collider(colliders, model, t, aabb)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.name = model
-		root.add_child(mmi)
-		stats["props"] += list.size()
+				var cs := _add_prop_collider(colliders, model, t, aabb)
+				stream.add_shape(cs, pos)
 		if is_phys:
+			# Bewegliche Möbel (PhysProps) bleiben ein MultiMesh für die ganze Karte: der Körper-Tausch arbeitet mit dem Index darin.
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = all_xfs.size()
+			for i in all_xfs.size():
+				mm.set_instance_transform(i, all_xfs[i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.name = model
+			root.add_child(mmi)
 			phys_sources.append({"model": model, "mm": mm, "mesh": mesh, "aabb": aabb, "xfs": phys_xfs})
+		else:
+			# Je Zelle ein MultiMesh mit Sichtweite: wird als Ganzes vom Blickkegel und von der Reichweite abgeschnitten.
+			var range_end := _prop_range(model)
+			for ck in by_cell:
+				var xfs: Array = by_cell[ck]
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = mesh
+				mm.instance_count = xfs.size()
+				for i in xfs.size():
+					mm.set_instance_transform(i, xfs[i])
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.name = "%s_%d_%d" % [model, ck.x, ck.y]
+				_set_range(mmi, range_end)
+				root.add_child(mmi)
+				stream.add_visual(mmi, (xfs[0] as Transform3D).origin)
+		stats["props"] += list.size()
 	_add_lamp_glows(root, lamp_heads)
 
 
@@ -289,19 +349,31 @@ func _add_facade_parts() -> void:
 			if m:
 				mesh.surface_set_material(s, Mats.flat_from(m))
 		var list: Array = by_part[part_name]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			var it: Array = list[i]
-			var xf := Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])),
-					Vector3(it[1], it[2], it[3]))
-			mm.set_instance_transform(i, xf)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = part_name
-		mmi.multimesh = mm
-		root.add_child(mmi)
+		var by_cell := {}
+		for it in list:
+			var ck := StreamCells.key_of(Vector3(it[1], 0.0, it[3]), StreamBalance.CELL)
+			if not by_cell.has(ck):
+				by_cell[ck] = []
+			(by_cell[ck] as Array).append(it)
+		var range_end := StreamBalance.FACADE_PIPE_RANGE if part_name.begins_with("pipe") else StreamBalance.FACADE_PART_RANGE
+		for ck in by_cell:
+			var cell_items: Array = by_cell[ck]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = cell_items.size()
+			for i in cell_items.size():
+				var it: Array = cell_items[i]
+				var xf := Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])),
+						Vector3(it[1], it[2], it[3]))
+				mm.set_instance_transform(i, xf)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "%s_%d_%d" % [part_name, ck.x, ck.y]
+			mmi.multimesh = mm
+			_set_range(mmi, range_end)
+			root.add_child(mmi)
+			var first: Array = cell_items[0]
+			stream.add_visual(mmi, Vector3(first[1], first[2], first[3]))
 	scene.free()
 
 
@@ -365,6 +437,7 @@ func _add_facade_kit() -> void:
 		mmi.visibility_range_end_margin = 10.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mmi)
+		stream.add_visual(mmi, (list[0] as Transform3D).origin)
 		stats["kit"] = int(stats.get("kit", 0)) + list.size()
 	scene.free()
 	_add_shop_labels(root)
@@ -400,6 +473,7 @@ func _add_shop_labels(root: Node3D) -> void:
 		l.rotation.y = yaw
 		l.position = Vector3(sh[1], sh[2], sh[3])
 		labels.add_child(l)
+		stream.add_visual(l, l.position)
 		# Tafel: so breit wie die Schrift (etwas Rand), 4 cm hinter dem Text
 		var box := l.get_aabb().size
 		var plate := MeshInstance3D.new()
@@ -417,9 +491,26 @@ func _add_shop_labels(root: Node3D) -> void:
 		plate.visibility_range_end = SHOP_LABEL_RANGE
 		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		labels.add_child(plate)
+		stream.add_visual(plate, plate.position)
 
 
-func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> void:
+## Sichtweite je Möbelart (Meter), aus den Stellwerten in `StreamBalance`.
+func _prop_range(model: String) -> float:
+	if model == "lantern" or model == "mast" or model == "signal":
+		return StreamBalance.PROP_RANGE_LANTERN
+	if ["hydrant", "bollard", "mailbox", "litter", "manhole", "drain", "bikestand", "glasscont"].has(model):
+		return StreamBalance.PROP_RANGE_SMALL
+	return StreamBalance.PROP_RANGE
+
+
+## Sichtweite mit Überblenden am Rand (Dither). Weit genug unter dem Zellenradius, damit der Rand nie sichtbar abgeschnitten wird.
+func _set_range(g: GeometryInstance3D, range_end: float) -> void:
+	g.visibility_range_end = range_end
+	g.visibility_range_end_margin = StreamBalance.FADE_MARGIN
+	g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb: AABB) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	if POLES.has(model):
 		var cyl := CylinderShape3D.new()
@@ -433,6 +524,7 @@ func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb:
 		cs.shape = box
 		cs.transform = Transform3D(t.basis, t * (aabb.position + aabb.size * 0.5))
 	body.add_child(cs)
+	return cs
 
 
 const GLOW_CELL := 64.0
@@ -487,6 +579,7 @@ func _add_lamp_light(parent: Node3D, pos: Vector3) -> void:
 	l.shadow_enabled = false
 	parent.add_child(l)
 	lights.append(l)
+	lamp_budget.add_lamp(l)           # Budget: nur die nächsten brennen (scripts/stream/stream_lights.gd)
 
 
 func _add_trees() -> void:
@@ -509,25 +602,38 @@ func _add_trees() -> void:
 		var model_top := 0.0
 		for part in variant.get_children():
 			model_top = maxf(model_top, (part as MeshInstance3D).mesh.get_aabb().end.y)
+		# Bäume je Zelle gruppieren: ein MultiMesh je Teil (Stamm, Krone) und Zelle mit Sichtweite
+		var by_cell := {}
+		for t in list:
+			var ck := StreamCells.key_of(at(t["x"], t["y"], 0.0), StreamBalance.CELL)
+			if not by_cell.has(ck):
+				by_cell[ck] = []
+			(by_cell[ck] as Array).append(t)
 		for part in variant.get_children():
 			var mi := part as MeshInstance3D
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mi.mesh
 			for si in mi.mesh.get_surface_count():
 				var tm := mi.mesh.surface_get_material(si) as StandardMaterial3D
 				if tm:
 					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
-			mm.instance_count = list.size()
-			for i in list.size():
-				var t: Dictionary = list[i]
-				# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
-				var sv: float = t["height"] / model_top
-				var xf_basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
-				mm.set_instance_transform(i, Transform3D(xf_basis, at(t["x"], t["y"], CURB)))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			root.add_child(mmi)
+			for ck in by_cell:
+				var cell_trees: Array = by_cell[ck]
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = mi.mesh
+				mm.instance_count = cell_trees.size()
+				for i in cell_trees.size():
+					var t: Dictionary = cell_trees[i]
+					# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
+					var sv: float = t["height"] / model_top
+					var xf_basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
+					mm.set_instance_transform(i, Transform3D(xf_basis, at(t["x"], t["y"], CURB)))
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.name = "Baum%d_%s_%d_%d" % [v, mi.name, ck.x, ck.y]
+				_set_range(mmi, StreamBalance.TREE_RANGE)
+				root.add_child(mmi)
+				var t0: Dictionary = cell_trees[0]
+				stream.add_visual(mmi, at(t0["x"], t0["y"], 0.0))
 		for t in list:
 			var cs := CollisionShape3D.new()
 			# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
@@ -537,15 +643,16 @@ func _add_trees() -> void:
 			cs.shape = cyl
 			cs.position = at(t["x"], t["y"], CURB + 1.3)
 			trunks.add_child(cs)
+			stream.add_shape(cs, cs.position)
 		stats["trees"] += list.size()
 	scene.free()
 
 
 ## Geparkte Autos: je Modell und 64-m-Zelle zwei MultiMeshes, nah (8 000 Dreiecke, Schatten, bis 38 m) und fern (700 Dreiecke,
 ## ohne Schatten, bis 220 m). Ein MultiMesh zeichnet immer alle Instanzen; mit Zellen und Sichtweite bleibt die Zahl klein.
-const CAR_NEAR_RANGE := 38.0
-const CAR_FAR_RANGE := 220.0
-const CAR_CELL := 64.0
+const CAR_NEAR_RANGE := StreamBalance.CAR_NEAR_RANGE
+const CAR_FAR_RANGE := StreamBalance.CAR_FAR_RANGE
+const CAR_CELL := StreamBalance.CAR_CELL         # klein (Auftrag 55): die feine Stufe zeichnet nur Autos, die selbst nahe sind
 
 
 func _add_parked_cars() -> void:
@@ -582,6 +689,7 @@ func _add_parked_cars() -> void:
 			cs.shape = box
 			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
 			body.add_child(cs)
+			stream.add_shape(cs, t.origin)
 			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far]})
 			root.add_child(body)
 			parked.append(body)
@@ -589,6 +697,9 @@ func _add_parked_cars() -> void:
 		far.name = "%s_fern" % key
 		root.add_child(near)
 		root.add_child(far)
+		var c0: Dictionary = placement["cars"][idxs[0]]
+		stream.add_visual(near, at(c0["x"], c0["y"], 0.0))
+		stream.add_visual(far, at(c0["x"], c0["y"], 0.0))
 		stats["cars"] += idxs.size()
 
 

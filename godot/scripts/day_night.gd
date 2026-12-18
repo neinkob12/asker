@@ -17,6 +17,7 @@ var running := true             # Die Uhr läuft im Spiel (Balance.HOURS_PER_SEC
 var preset_index := 1
 var night := 0.0
 var lamp_lights: Array = []
+var lamp_budget: StreamLights          # Laternen mit Lichtbudget (Auftrag 55); fehlt es, setzt `apply` alle Lichter selbst
 
 
 func setup(world_env: WorldEnvironment, sun_light: DirectionalLight3D, moon_light: DirectionalLight3D) -> void:
@@ -134,8 +135,11 @@ func apply() -> void:
 		night = n
 		Mats.set_night(night)
 		Mats.set_wetness(night * 0.7)
-		for l in lamp_lights:
-			l.light_energy = Mats.lamp_level(night) * 3.0
+		if lamp_budget != null:
+			lamp_budget.set_night(night, Mats.lamp_level(night))
+		else:
+			for l in lamp_lights:
+				l.light_energy = Mats.lamp_level(night) * 3.0
 		night_changed.emit(night)
 	elif not running and absf(target_hour - hour) < 0.001:
 		pass

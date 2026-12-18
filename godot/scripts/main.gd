@@ -57,6 +57,7 @@ func _ready() -> void:
 	_make_environment()
 	world = WorldBuilder.new()
 	world.name = "World"
+	world.stream_on = String(args.get("stream", "1")) != "0"      # Laden nach Bedarf (Auftrag 55); `-- --stream=0` schaltet es ab
 	add_child(world)
 	world.build()
 	print("Welt gebaut: ", world.stats)
@@ -68,6 +69,7 @@ func _ready() -> void:
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.lamp_lights = world.lights
+	day_night.lamp_budget = world.lamp_budget
 	day_night.setup(env_node, sun, moon)
 
 	var sp: Dictionary = world.placement["spawn"]

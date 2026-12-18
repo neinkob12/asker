@@ -16,6 +16,9 @@ static func snapshot() -> Dictionary:
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"phys_active": int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)),
+		"phys_pairs": int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)),
 	}
 
 
@@ -24,5 +27,18 @@ static func text() -> String:
 	var warn := ""
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
-	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"]]
+	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s" % [
+		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], stream_text(m)]
+
+
+## Zeile für das Laden nach Bedarf (Auftrag 55): Zellen, Kollisionsformen, Lichter, Physik. Ohne Streamer nur die Physik.
+static func stream_text(m: Dictionary = {}) -> String:
+	if m.is_empty():
+		m = snapshot()
+	var st: Dictionary = StreamCells.stats
+	var phys := "Physik %.1f ms  ·  %d aktiv  ·  %d Paare" % [m["physics_ms"], m["phys_active"], m["phys_pairs"]]
+	if int(st.get("cells", 0)) == 0:
+		return phys
+	var mode := "" if bool(st.get("enabled", false)) else "  (Streaming aus)"
+	return "Zellen %d/%d  ·  Formen %d/%d  ·  Lichter %d/%d%s\n%s" % [st["vis_on"], st["cells"], st["shapes_on"], st["shapes"],
+			st["lamps_on"], st["lamps"], mode, phys]
