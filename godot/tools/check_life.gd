@@ -573,6 +573,11 @@ func part_radio() -> void:
 			ok_silent((st as AudioStreamWAV).get_length() <= 90.0, "Sender länger als 90 s")
 	radio._process(0.1)
 	ok(not radio.playing, "zu Fuß läuft kein Radio")
+	var key_ok := false
+	for ev in InputMap.action_get_events("radio_next"):
+		if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_Y:
+			key_ok = true
+	ok(key_ok, "Taste Y (der Buchstabe, auf jedem Layout) wechselt den Sender")
 	# ein Auto aufstellen: kleiner Ersatz mit `damage`
 	var fake := Node3D.new()
 	var scr := GDScript.new()
@@ -599,6 +604,11 @@ func part_radio() -> void:
 	radio.station = 2
 	radio.load_state(saved)
 	ok(radio.station == 0, "Sender wird gespeichert und geladen")
+	radio.station = 2
+	ok(GS.save(), "Spielstand speichern klappt")
+	radio.station = 0
+	ok(GS.load_game() and radio.station == 2, "der Sender kommt aus dem Spielstand zurück (%d)" % radio.station)
+	radio.station = 0
 	# kaputtes Auto: dumpf, dann aus
 	fake.set("damage", 0.0)
 	main.current_vehicle = fake

@@ -53,6 +53,7 @@ var _hour := 12.0
 var _rain := 0.0
 var _busker_spot := Vector3.ZERO
 var _sway_t := 0.0
+var _show_pending := false
 
 
 func setup(sys: Node) -> void:
@@ -66,6 +67,8 @@ func setup(sys: Node) -> void:
 	_load_cafes()
 	var origin: Vector3 = game.spawn_point if game.get("spawn_point") != null else Vector3.ZERO
 	_busker_spot = _snap(origin + Vector3(-9.0, 0.0, 9.0))
+	var args: Dictionary = game.get("args") if game.get("args") != null else {}
+	_show_pending = String(args.get("leute", "1")) == "zeigen"       # Bilder: Musiker und Gruppe gleich am Start
 
 
 func _exit_tree() -> void:
@@ -151,6 +154,10 @@ func _process(delta: float) -> void:
 	if game == null or not game.game_ready or not _map.is_valid():
 		return
 	delta = minf(delta, 0.2)
+	if _show_pending:
+		_show_pending = false
+		spawn_now("busker", _busker_spot)
+		spawn_now("group", _busker_spot + Vector3(4.5, 0.0, -3.0))
 	_time += delta
 	_sway_t += delta
 	_timer -= delta
@@ -500,7 +507,7 @@ class TipBox extends RefCounted:
 	var owner_part: Node
 
 	func interact_hint(_player: Node) -> String:
-		return "E  Dem Musiker etwas geben (1 Euro)"
+		return "E  Dem Musiker etwas in den Hut werfen"
 
 	func interact(_player: Node) -> void:
 		if owner_part != null and is_instance_valid(owner_part):

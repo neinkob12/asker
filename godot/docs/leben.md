@@ -34,7 +34,7 @@ Start-Angaben (hinter `--`):
 |---|---|
 | `--life=0` | ganzes System aus (Kern läuft wie vorher) |
 | `--weather=klar\|bewoelkt\|nieselregen\|schauer\|gewitter\|nebel\|auto` | Wetter festhalten (`auto` = Tagesplan, Standard) |
-| `--leute=0` | keine Menschen am Platz |
+| `--leute=0` | keine Menschen am Platz (`--leute=zeigen`: für Bilder, Musiker und Gruppe stehen gleich am Start) |
 | `--tauben=0` | keine Tauben und Krähen |
 | `--systems=life`, `none`, `all` | wie bei den anderen Systemen; `life` läuft auch allein (ohne Verkehr, ohne Spiel) |
 

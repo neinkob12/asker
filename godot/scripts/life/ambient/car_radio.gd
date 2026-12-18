@@ -33,7 +33,12 @@ func setup(sys: Node) -> void:
 	player.bus = BUS if AudioServer.get_bus_index(BUS) != -1 else "Master"
 	player.volume_db = B.RADIO_VOLUME_DB
 	add_child(player)
-	Controls.add_key(ACTION, B.RADIO_KEY, "Y   Radiosender wechseln (im Auto)")
+	if Controls.add_key(ACTION, B.RADIO_KEY, "Y   Radiosender wechseln (im Auto)"):
+		# Die Taste mit dem Buchstaben Y, egal auf welchem Tastaturlayout (QWERTZ: dort sitzt sie woanders als bei QWERTY)
+		InputMap.action_erase_events(ACTION)
+		var ev := InputEventKey.new()
+		ev.keycode = B.RADIO_KEY
+		InputMap.action_add_event(ACTION, ev)
 	if B.RADIO_START_STATION >= 0:
 		station = B.RADIO_START_STATION
 

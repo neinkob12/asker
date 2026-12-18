@@ -7,7 +7,7 @@ extends Node
 ## `vehicle_entered`/`vehicle_exited` (Radio), `cheats_collect` (Testmenü), `shop_entered`/`shop_left` (drinnen kein Regen).
 ## Jeder Teil hat einen Schalter in `life_balance.gd` und lässt sich mit Startangaben abschalten:
 ##   --life=0           ganzes System aus          --weather=klar|bewoelkt|nieselregen|schauer|gewitter|nebel|auto
-##   --leute=0          keine Menschen am Platz    --tauben=0 keine Tauben
+##   --leute=0          keine Menschen am Platz    --tauben=0 keine Tauben    --leute=zeigen  (Bilder) Musiker und Gruppe sofort
 ## Läuft das System nicht, bleibt der Kern unverändert (DayNight ohne `weather`, Verkehr ohne `speed_scale`).
 
 const B := preload("res://scripts/life/ambient/life_balance.gd")
