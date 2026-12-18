@@ -6,7 +6,8 @@ extends Node
 ## Der Pedestrian ruft nur `PersonLife.attach(self)` einmal und `figure_life.step(delta)` jeden Physikschritt.
 ## Zufall: nur der eigene Generator aus dem Seed der Figur (`rng`), nie `randf()`, nie der Generator des Pedestrian.
 
-var ped: Pedestrian
+var ped                                  # der Pedestrian (ohne Typ, damit sich die Skripte nicht gegenseitig einschließen)
+var S: Dictionary                        # Zustände des Pedestrian (State)
 var look: Dictionary
 var style: Dictionary
 var pose: PersonPose
@@ -44,7 +45,7 @@ static var rain_now := false
 
 
 ## Hängt das Leben an einen Pedestrian. Gibt null zurück, wenn der Strang abgeschaltet ist.
-static func attach(ped_node: Pedestrian) -> Node:
+static func attach(ped_node: Node) -> Node:
 	if not FiguresBalance.ENABLED:
 		return null
 	var pl := PersonLife.new()
@@ -54,8 +55,9 @@ static func attach(ped_node: Pedestrian) -> Node:
 	return pl
 
 
-func setup(ped_node: Pedestrian) -> void:
+func setup(ped_node: Node) -> void:
 	ped = ped_node
+	S = (ped.get_script() as GDScript).get_script_constant_map().get("State", {})
 	look = ped.look
 	style = PersonStyle.of(look)
 	rng.seed = int(look.get("seed", 1)) * 15485863 + 3
@@ -89,7 +91,7 @@ func step(delta: float) -> void:
 		return
 	t += delta
 	var st: int = ped.state
-	var alive := st != ped.State.RAGDOLL and st != ped.State.GETUP and st != ped.State.KO and st != ped.State.STAGGER and st != ped.State.DEAD
+	var alive: bool = st != S.RAGDOLL and st != S.GETUP and st != S.KO and st != S.STAGGER and st != S.DEAD
 	var near: bool = ped.cam_dist < Balance.ANIM_FAR_DISTANCE
 	var want_w := 1.0 if (alive and near and FiguresBalance.STYLE_ENABLED) else 0.0
 	pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
@@ -98,12 +100,12 @@ func step(delta: float) -> void:
 		return
 	walk_amt = clampf(ped.gait_cur, 0.0, 1.0)
 	pose.walk_amount = walk_amt
-	pose.stand_amount = 0.5 if st == ped.State.SIT else 1.0
+	pose.stand_amount = 0.5 if st == S.SIT else 1.0
 	phase = _walk_phase(delta)
 	pose.phase = phase
 	var rate: float = float(style["breath_rate"]) * lerpf(1.0, FiguresBalance.BREATH_WALK_FACTOR, walk_amt)
 	pose.breath = sin(t * TAU * rate + float(style["phase"]))
-	pose.weight_shift = float(style["lean_side"]) * sin(t * 0.35 + float(style["phase"])) * (1.0 - walk_amt) if st == ped.State.STAND or st == ped.State.PAUSE else 0.0
+	pose.weight_shift = float(style["lean_side"]) * sin(t * 0.35 + float(style["phase"])) * (1.0 - walk_amt) if st == S.STAND or st == S.PAUSE else 0.0
 	startle = move_toward(startle, 0.0, delta / FiguresBalance.STARTLE_TIME)
 	pose.startle = startle
 	if nod_t >= 0.0:
@@ -208,7 +210,7 @@ func _encounter() -> void:
 	if greet_cd > 0.0 or greet_left > 0.0:
 		return
 	var st: int = ped.state
-	if st != ped.State.WANDER and st != ped.State.PAUSE and st != ped.State.STAND:
+	if st != S.WANDER and st != S.PAUSE and st != S.STAND:
 		return
 	var me: Vector3 = ped.global_position
 	var fwd := Vector3(sin(ped.look_yaw), 0.0, cos(ped.look_yaw))
@@ -405,7 +407,7 @@ func _tick_props(delta: float, alive: bool) -> void:
 		sipping = false
 	# Schirm: bei Regen aufgespannt, solange man geht und die Hand frei ist
 	if umbrella_prop != null:
-		var up := rain_now and alive and (ped.state == ped.State.WANDER or ped.state == ped.State.PAUSE) and ped.act == ""
+		var up: bool = rain_now and alive and (ped.state == S.WANDER or ped.state == S.PAUSE) and ped.act == ""
 		umbrella_prop.visible = up
 		if up and String(ped.layers.arm_want["main"]) == "" and not ped.walk_call:
 			ped.layers.set_arm("main", "umbrella")
@@ -414,7 +416,7 @@ func _tick_props(delta: float, alive: bool) -> void:
 
 
 func _carry_visibility(alive: bool) -> void:
-	var calm: bool = alive and (ped.state == ped.State.WANDER or ped.state == ped.State.PAUSE or ped.state == ped.State.STAND or ped.state == ped.State.SIT)
+	var calm: bool = alive and (ped.state == S.WANDER or ped.state == S.PAUSE or ped.state == S.STAND or ped.state == S.SIT)
 	if bag_prop != null:
 		# Die Tüte hängt an der freien Hand; wird die für etwas gebraucht, steckt sie weg
 		var busy: bool = ped.layers != null and float(ped.layers.arm_w["off"]) > 0.3

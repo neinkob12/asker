@@ -136,8 +136,9 @@ func spawn_gallery(count: int, outfits: Array) -> int:
 		return 0
 	var from: Vector3 = game.player_pos()
 	var fwd := Vector3.FORWARD
-	if game.player.camera != null:
-		fwd = -game.player.camera.global_transform.basis.z
+	var cam = game.player.get("camera")
+	if cam != null:
+		fwd = -(cam as Node3D).global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var side := fwd.cross(Vector3.UP)
