@@ -113,7 +113,8 @@ Figur fällt, k.o. ist, stirbt oder weit weg ist (`Balance.ANIM_FAR_DISTANCE`). 
   Andere nickt zurück. Die Hand geht nach `GREET_TIME` wieder runter.
 - **Schreck:** `startle_now()` (aus dem System bei `weapon_fired` in `STARTLE_RANGE`): Schultern hoch, Kopf zurück, Lidschlag.
 - **Gegenstände:** Einkaufstüte an der freien Hand, Kaffeebecher in der Haupthand (Handlung `coffee` mit Schluck-Pose), Schirm
-  an der Hand bei Regen (nur Figuren mit `look["umbrella"]`).
+  an der Hand bei Regen (nur Figuren mit `look["umbrella"]`, `UMBRELLA_RAIN_SHARE`); gebaut wird er erst beim ersten Regen,
+  vorher hat die Figur dafür keine Knoten.
 - **Neue Ruhehaltungen** in `idle_acts.gd`: `hips`, `scratch`, `watch`, `coffee`, `talk` (mit zwei Gesten) und Armhaltungen
   `wave, hips_main, hips_off, scratch, watch, coffee_hold, coffee_sip, umbrella, gesture_a, gesture_b`. Polizisten haben für die
   neuen Handlungen das Gewicht 0 (sie stehen nur und schauen).
@@ -164,6 +165,8 @@ Schreck, Gegenstände und die Galerie stehen mit Erklärung in der Datei.
 export XDG_DATA_HOME=/tmp/godot-xdg-figures
 godot --headless --path godot --script tools/check_figures.gd      # 74 Prüfungen
 godot --headless --path godot --script tools/check_anim.gd         # Haltungen, jede Rolle erreicht alle ihre Handlungen
+godot --headless --path godot --script tools/check_figures_edge.gd # Randfälle: alle Rollen und viele Seeds, Fall und Tod, leise Waffen, Neues Spiel
+FIG_SYSTEMS=none godot --headless --path godot --script tools/check_figures_solo.gd   # ohne andere Systeme (auch figures | crime,figures | cheats,figures)
 ```
 
 `check_figures` prüft: Teile für 200 Aussehen und alle Rollen vorhanden, Dreiecksgrenzen je Stufe, Vielfalt, feste Würfel,

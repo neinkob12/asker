@@ -23,6 +23,7 @@ func ok(cond: bool, what: String, detail := "") -> void:
 func _initialize() -> void:
 	await process_frame
 	_looks_wide()
+	_all_parts()
 	_triangles_by_role()
 	_style_wide()
 	_roles_and_outfit()
@@ -77,6 +78,54 @@ func _looks_wide() -> void:
 	var a := PersonLook.roll(4242, "civil")
 	var b := PersonLook.roll(4242, "civil")
 	ok(PersonLook.key(a) == PersonLook.key(b), "gleicher Seed, gleiches Aussehen")
+
+
+func _all_parts() -> void:
+	print("== Alle Teile der Teile-Datei heil (Eckpunkte, Indizes, Gewichte, Knochen)")
+	PersonModel.triangles_of(PersonLook.roll(1, "civil"), 0)      # lädt Bibliothek und Teile-Datei
+	var j := JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/people/parts.json")) as Dictionary
+	var parts: Dictionary = j["parts"]
+	var bone_count: int = (j["bones"] as Array).size()
+	var bad := 0
+	var worst_name := ""
+	for name in parts:
+		var m := PersonModel._part(String(name))
+		var why := ""
+		if m == null or m.get_surface_count() != 1:
+			why = "keine Fläche"
+		else:
+			var arr := m.surface_get_arrays(0)
+			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var jts: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var d: Dictionary = parts[name]
+			if pos.size() != int(d["v"]) or idx.size() != int(d["t"]) * 3:
+				why = "Zahl der Eckpunkte oder Dreiecke stimmt nicht"
+			for p in pos:
+				if not (is_finite(p.x) and is_finite(p.y) and is_finite(p.z)) or absf(p.x) > 1.5 or absf(p.z) > 1.5 or p.y < -0.2 or p.y > 2.6:
+					why = "Eckpunkt außerhalb des Körpers %s" % [p]
+					break
+			for ix in idx:
+				if ix < 0 or ix >= pos.size():
+					why = "Index außerhalb"
+					break
+			for k in jts.size():
+				if jts[k] < 0 or jts[k] >= bone_count:
+					why = "Knochen außerhalb"
+					break
+			for v in pos.size():
+				var sum := 0.0
+				for k in 4:
+					sum += wts[v * 4 + k]
+				if absf(sum - 1.0) > 0.02:
+					why = "Gewichte ergeben %.2f" % sum
+					break
+		if why != "":
+			bad += 1
+			if worst_name == "":
+				worst_name = "%s: %s" % [name, why]
+	ok(bad == 0, "alle %d Teile heil" % parts.size(), "(%d kaputt %s)" % [bad, worst_name])
 
 
 func _triangles_by_role() -> void:
@@ -195,6 +244,16 @@ func _peds_edge() -> void:
 	await _frames(int(ceil((FiguresBalance.GREET_TIME + 0.6) * 60.0)))
 	ok(a.figure_life.greet_left <= 0.0 and not a.figure_life.greet_has_target, "Gruß endet, auch wenn das Gegenüber verschwunden ist")
 	ok(String(a.layers.arm_want["main"]) != "wave", "Hand geht runter")
+	# Wer mitten im Gruß stirbt, behält die Hand nicht oben
+	var c = _ped(2403, "customer", base + Vector3(-1.5, 0, 3.0))
+	await _frames(20)
+	c.stand_still(false)
+	c.figure_life._greet(a, true)
+	ok(String(c.layers.arm_want["main"]) == "wave" or c.act != "", "Gruß mit erhobener Hand beginnt (oder die Hand ist schon belegt)")
+	c.die(Vector3(0, 0, 1))
+	await _frames(20)
+	ok(c.figure_life.greet_left <= 0.0 and String(c.layers.arm_want["main"]) != "wave", "Gruß endet, wenn die Figur fällt", "(greet_left %.2f)" % c.figure_life.greet_left)
+	c.queue_free()
 	# Doppelter Schreck und Tod: Haltungs-Schicht geht sofort aus, nichts wird unendlich
 	a.figure_life.startle_now()
 	a.figure_life.startle_now()

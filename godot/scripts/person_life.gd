@@ -102,6 +102,11 @@ func step(delta: float) -> void:
 	else:
 		pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
 	if pose.weight <= 0.001 and want_w == 0.0:
+		# Fern, gefallen oder tot: ein offener Gruß darf nicht mit erhobener Hand stehen bleiben, bis die Figur wieder nah ist
+		if greet_left > 0.0 or nod_t >= 0.0:
+			greet_left = 0.0
+			nod_t = -1.0
+			_end_greet()
 		_carry_visibility(alive)
 		return
 	walk_amt = clampf(ped.gait_cur, 0.0, 1.0)
@@ -357,8 +362,8 @@ func _build_carry() -> void:
 		lid.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 		cup_prop.add_child(lid)
 		cup_prop.visible = false
-	if bool(look.get("umbrella", false)):
-		_build_umbrella()
+	# Der Schirm wird erst gebaut, wenn es zum ersten Mal regnet (`_tick_props`): vier von fünf Figuren haben einen,
+	# und jeder Knoten am Skelett kostet in jedem Bild Arbeit, auch wenn er unsichtbar ist.
 
 
 func _build_umbrella() -> void:
@@ -412,6 +417,8 @@ func _tick_props(delta: float, alive: bool) -> void:
 	elif sipping:
 		sipping = false
 	# Schirm: bei Regen aufgespannt, solange man geht und die Hand frei ist
+	if umbrella_prop == null and rain_now and alive and bool(look.get("umbrella", false)):
+		_build_umbrella()
 	if umbrella_prop != null:
 		var up: bool = rain_now and alive and (ped.state == S.WANDER or ped.state == S.PAUSE) and ped.act == ""
 		umbrella_prop.visible = up
