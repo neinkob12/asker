@@ -90,7 +90,7 @@ Das `glass.gd` aus der Aufgabe ist die Glas-**Oberfläche** (Look „Glas“ der
 ```gdscript
 # Aufprall von außen (Auto, Bahn, Explosion). `impulse` ist die GESCHWINDIGKEITSÄNDERUNG in m/s (nicht N·s),
 # etwa 0,8 × das Tempo des Autos; `point` der Treffpunkt in Weltkoordinaten. Gibt true zurück, wenn der Stoß angekommen ist.
-Ragdoll.apply_impact(ped: Node, impulse: Vector3, point: Vector3) -> bool
+Ragdoll.apply_impact(ped: Variant, impulse: Vector3, point: Vector3) -> bool     # ped ohne Typ: null, freigegeben oder NaN-Stoß ergibt false
 ```
 
 Läuft die Figur nicht als Ragdoll, wird sie dazu gemacht (`start_ragdoll`). Teile nahe am Treffpunkt bekommen den vollen Stoß, entferntere weniger
@@ -100,6 +100,19 @@ beim Liegen), Körperteile im Boden bekommen Auftrieb (`RAGDOLL_GROUND_PUSH`, al
 
 **Sturzschaden** (`FallDamage`): aus der Aufprallgeschwindigkeit wird die Fallhöhe; bis `FALL_SAFE_HEIGHT` (3 m) passiert nichts, jeder Meter darüber
 kostet `FALL_DAMAGE_PER_M` Gesundheit (6 m ≈ 33, 12 m tödlich), ab `FALL_DIZZY_FROM` danach benommen. Ereignis `player_fell`.
+
+## Absicherung (Prüfer-Durchgang)
+
+* **Freigegebene Gegenüber:** `Vehicle` ruft den verzögerten Schaden mit der Instanz-ID des getroffenen Dings auf (`_deferred_hit`), nicht mit dem Objekt;
+  ein bis zum Ende des Bildes freigegebenes Gegenüber ließ sonst `call_deferred` scheitern und der Schaden ging verloren. Freigegebene Objekte nie mit `as` umwandeln.
+* **NaN und unendlich:** `take_hit`, `apply_damage`, `Ragdoll.apply_impact` und `FallDamage.landed` ignorieren sie (sonst stirbt der Spieler durch `GameState.hurt(NaN)`).
+* **`parked_car_hit`** kommt verzögert (`call_deferred`), nicht mitten in der Physik-Abfrage des Autos: Zuhörer dürfen dort Körper ändern.
+* **Zähler der Ragdolls** im Budget (`PhysBudget.ragdolls`): jede Simulation zählt genau einmal (Meta `phys_counted` an der Simulation), auch das Freigeben der Figur
+  mitten in der Simulation zählt ab (`tree_exiting`). Vorher wäre der Zähler bei jedem verlorenen Passanten gewachsen, bis `over_budget()` dauerhaft wahr gewesen wäre.
+* **Sturzschaden und Versetzen:** Springt die Spielerposition in einem Bild um mehr als 4 m (Cheat, Neues Spiel, Zurücksetzen, Laden, Aussteigen), setzt `Player` den Fallwert zurück.
+* **Neues Spiel im Wrack:** `main` steigt vor dem Neustart aus dem Auto aus (sonst brannte das alte Wrack im neuen Spiel weiter am Spieler).
+* **Boden-Probe der Ragdoll:** Der Strahl beginnt nur 0,5 m über dem Körperteil, ein Vordach darüber gilt nicht als Boden.
+* **Testmenü-Gruppe „Physik“:** erzeugt nichts im Ladeninnenraum (jenseits ±225 m) und nicht während einer Blende.
 
 ## Ereignisse (für andere Systeme)
 
@@ -120,7 +133,7 @@ kostet `FALL_DAMAGE_PER_M` Gesundheit (6 m ≈ 33, 12 m tödlich), ab `FALL_DIZZ
 (mit und ohne ABS), Kreisfahrt (kein Umkippen), Handbremse-Drift (Schwimmwinkel), Wandstoß (Aufprall, Stufe, Schaden, Glas, Teil), platter Reifen
 (Seitenabweichung), Teile-Pool, Totalschaden bis Explosion (Druckwelle auf Kiste und Passanten), Schlaf der Gegenstände, schweres Auto schiebt,
 Ragdoll-Aufprall, Sturzschaden, Fahrer nimmt Schaden und Tunnelblick, 15-cm-Bordstein (aus dem Stand und mit Anlauf), Anfahren mit vollem
-Lenkeinschlag. Mit `-- --nur=curb` laufen nur die letzten beiden (etwa 40 s). Dazu bleiben `check_vehicle`, `check_physics`, `check_collision`, `check_falls`, `check_drive` grün.
+Lenkeinschlag. Mit `-- --nur=curb` laufen nur die letzten beiden (etwa 40 s), mit `-- --nur=edges` nur die Randfälle (freigegebenes Gegenüber, NaN, Zähler, Wrack und Reparatur, Tunnelblick, Versetzen im Fall, etwa 30 s). Dazu bleiben `check_vehicle`, `check_physics`, `check_collision`, `check_falls`, `check_drive` grün.
 `check_drive` (Fahrprobe über alle Straßen): Strecken, die außerhalb der Randwand (±217 m) beginnen, zählen am Start nur als Hinweis, nicht als
 Bodenfehler (dort liegt kein Spielboden, wo das Auto stehen bleibt, hängt vom Fahrverhalten ab; im Ausgangsstand war es dieselbe Strecke, nur an
 anderer Stelle).

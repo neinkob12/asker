@@ -765,6 +765,7 @@ func _extinguish() -> void:
 		_flames.emitting = false
 	if _fire_light != null:
 		_fire_light.light_energy = 0.0
+		_fire_light.visible = false        # ein Licht mit Energie 0 zählt in manchen Renderern trotzdem zur Grenze je Objekt
 
 
 func _explode() -> void:

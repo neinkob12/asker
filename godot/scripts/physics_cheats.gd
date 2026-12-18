@@ -4,6 +4,8 @@ extends RefCounted
 ## `main.gd` ruft `register(game)` einmal auf; die Einträge hängen sich über das Ereignis `cheats_collect` ein (docs/testmenue.md).
 ## Nichts davon gehört ins fertige Spiel, es ist nur zum Ausprobieren.
 
+const MAP_LIMIT := 225.0         # jenseits davon liegt ein Ladeninnenraum (weit abseits der Karte): dort nichts erzeugen
+
 static var _model_index := 0
 static var _last_car: Node = null
 
@@ -23,6 +25,16 @@ static func _collect(game: Node, d: Dictionary) -> void:
 	add.call("Physik", "Sturz-Test (aus 6 m fallen)", func() -> String: return drop_player(game, 6.0))
 
 
+## Leer, wenn der Test jetzt geht; sonst der Grund (im Laden, in einer Blende).
+static func _blocked(game: Node) -> String:
+	var p: Vector3 = game.player_pos()
+	if maxf(absf(p.x), absf(p.z)) > MAP_LIMIT:
+		return "Geh erst aus dem Laden"
+	if game.busy_scene:
+		return "Gerade nicht möglich"
+	return ""
+
+
 static func _ahead(game: Node, dist: float) -> Vector3:
 	var p: Vector3 = game.player_pos()
 	var fwd: Vector3 = -(game.player as Node3D).global_transform.basis.z
@@ -37,6 +49,10 @@ static func _ahead(game: Node, dist: float) -> Vector3:
 
 
 static func spawn_car(game: Node) -> String:
+	var why := _blocked(game)
+	if why != "":
+		_last_car = null
+		return why
 	var model: String = CarModels.NAMES[_model_index % CarModels.NAMES.size()]
 	_model_index += 1
 	var pos := _ahead(game, 8.0)
@@ -65,6 +81,8 @@ static func total_wreck(game: Node) -> String:
 	var v := _target_car(game)
 	if v == null:
 		v = spawn_car_node(game)
+	if v == null:
+		return "Kein Auto da (%s)" % _blocked(game)
 	v.apply_damage(100.0, Vector3(0, 0.6, -v.size.z * 0.4))
 	return "Totalschaden: in %.0f s brennt es, nach %.0f s knallt es vielleicht" % [PhysicsBalance.FIRE_DELAY, PhysicsBalance.FIRE_DELAY + PhysicsBalance.EXPLODE_DELAY]
 
@@ -86,6 +104,9 @@ static func crate_stack(game: Node) -> String:
 	var props: Node = game.physprops
 	if props == null:
 		return "Keine Gegenstände in dieser Welt"
+	var why := _blocked(game)
+	if why != "":
+		return why
 	var pos := _ahead(game, 5.0)
 	for k in 4:
 		var xf := Transform3D(Basis(Vector3.UP, 0.13 * float(k)), pos + Vector3(0, 0.31 * k + 0.02, 0))
@@ -117,5 +138,8 @@ static func fling_ped(game: Node) -> String:
 static func drop_player(game: Node, height: float) -> String:
 	if game.current_vehicle != null:
 		return "Erst aussteigen"
+	var why := _blocked(game)
+	if why != "":
+		return why
 	(game.player as Node3D).global_position += Vector3(0, height, 0)
 	return "Du fällst aus %.0f m" % height
