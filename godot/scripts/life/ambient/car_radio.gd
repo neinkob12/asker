@@ -39,6 +39,8 @@ func setup(sys: Node) -> void:
 		var ev := InputEventKey.new()
 		ev.keycode = B.RADIO_KEY
 		InputMap.action_add_event(ACTION, ev)
+	elif not InputMap.has_action(ACTION):
+		InputMap.add_action(ACTION)               # Taste schon an anderes vergeben: das Radio bleibt ohne Taste (Testmenü geht), `_input` fragt aber keine fehlende Aktion ab
 	if B.RADIO_START_STATION >= 0:
 		station = B.RADIO_START_STATION
 

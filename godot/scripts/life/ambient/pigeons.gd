@@ -302,12 +302,13 @@ func _wing_sound(at: Vector3) -> void:
 
 
 func _on_shot(d: Dictionary) -> void:
-	if d.has("pos"):
+	if typeof(d.get("pos")) == TYPE_VECTOR3:               # andere Teile des Spiels senden die Ereignisse; was keine Stelle hat, zählt nicht
 		scatter_all(d["pos"], 45.0)
 
 
 func _on_crime(d: Dictionary) -> void:
-	if d.has("pos") and int(d.get("severity", 0)) >= 20:
+	var sev: Variant = d.get("severity", 0)
+	if typeof(d.get("pos")) == TYPE_VECTOR3 and (typeof(sev) == TYPE_INT or typeof(sev) == TYPE_FLOAT) and float(sev) >= 20.0:
 		scatter_all(d["pos"], 30.0)
 
 

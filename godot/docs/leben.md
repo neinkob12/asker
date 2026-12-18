@@ -42,7 +42,9 @@ Start-Angaben (hinter `--`):
 
 * **Tagesplan:** Aus Welt-Seed und Tag würfelt `weather_model.gd` eine Folge von Abschnitten (2 bis 7 Spielstunden, `NEXT_WEIGHTS`).
   Gleicher Tag = gleiches Wetter, auch nach dem Laden (nichts davon steht im Spielstand). Nebel gibt es nur am Morgen
-  (`FOG_HOURS`, `FOG_CHANCE_DAY`).
+  (`FOG_HOURS`, `FOG_CHANCE_DAY`). Das Wetter hält sich über die Mitternacht: In 60 % der Fälle beginnt ein Tag mit dem Zustand,
+  mit dem der Vortag (sein wirklicher Plan) aufgehört hat. **Neues Spiel (F9)** nimmt ein erzwungenes Wetter (Testmenü, `--weather=`)
+  zurück, danach gilt wieder der Plan.
 * **Übergänge:** Alle Werte (`cloud`, `rain`, `fog`, `wind`, `dark`, `storm`) laufen weich auf den Zielwert des Zustands
   (`TRANSITION_SECONDS` 55 s echte Zeit; der Regen setzt in `RAIN_RISE_SECONDS` ein). Böen schwanken um den Wind (`WIND_GUST_PERIOD`).
 * **Nässe:** `wet` steigt im Regen in `WET_UP_SECONDS` (45 s) und trocknet in `WET_DOWN_SECONDS` (260 s); Pfützen (`puddle`) folgen verzögert.
@@ -148,7 +150,9 @@ Blitz und Donner); Wetter im Spiel (Regenteilchen unter der Obergrenze, Himmel, 
 `UMBRELLA_MAX`, schneller gehen und danach wieder normal, Verkehr, Ereignis, Abschalten ohne Reste, **Speicher stabil nach zehn
 Wetterwechseln**); Tauben (Zahl, Aufscheuchen, Landen, Schuss, Nachtschlaf, Krähen nicht jede Nacht, Abschalten); Menschen (jede
 Szene, Sitzen, Gruppe, Musiker mit Trinkgeld, Obergrenze, nichts bei Regen, Abschalten); Radio; Fenster, Papier, Wind, Laternen;
-Testmenü; Lauf allein, mit `--systems=none`, mit `--life=0`. Außerdem `check_game`, `check_systems`, `check_together`, `load_all.gd -d`.
+Testmenü; Lauf allein, mit `--systems=none`, mit `--life=0`; Randfälle (freigegebene Figuren in Listen, Fahrzeug ohne `speed`,
+kaputte Radio-Werte im Spielstand, unbekannte Wetternamen, Neues Spiel mitten im Gewitter) und ein Dauerlauf mit allen Systemen
+(Wetter springt durch alle Zustände, Leute entstehen und werden entfernt, der Spieler springt über die Karte). Außerdem `check_game`, `check_systems`, `check_together`, `load_all.gd -d`.
 
 ## Was nicht gebaut ist (Grenzen)
 
