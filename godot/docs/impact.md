@@ -27,6 +27,13 @@ Rutschen); es gibt keine abgetrennten Teile. Damit das Auto nicht an den (stehen
 System beim ersten Gebrauch die Ebene 16 aus der Kollisionsmaske des Spielerautos (`_let_car_pass_bodies`); die Wirkung rechnet es
 selbst.
 
+**Aufstehende unter dem Auto:** Wer nach dem Überrollen (oder einem Wurf) vor oder unter dem Auto aufsteht, bekommt seine Kapsel
+(Ebene 8) von `Pedestrian` sofort zurück; die Physik warf das Auto dabei in der Prüfung 1,3 m hoch. Darum nimmt `impact` jedem
+Taumelnden oder Aufstehenden im Fußabdruck des Autos (plus `GHOST_MARGIN` und ein Stück nach vorn, je nach Tempo) die Kapsel
+(`_ghost_rising`), bis das Auto weg ist (`GHOST_RELEASE_EXTRA` gegen Flackern); steigt der Spieler aus, kommen alle Kapseln zurück
+(`_release_ghosts`). Damit das vor dem Schritt der Physik geschieht, läuft das System mit `process_physics_priority = 100` nach den
+Passanten. Schalter: `GHOST_ENABLED`.
+
 **Verkehr:** Verkehrsautos (`car`, `bus`) bremsen normalerweise vor Passanten (Hindernis-Abfrage der Rechnung). Springt jemand in
 den Bremsweg, prüft `impact` alle 0,05 s jedes fahrende Fahrzeug (`traffic.sim.vehicles`, Kasten in Fahrtrichtung plus Vorausschau)
 gegen die Passanten, wendet dieselbe Wirkung mit dem Tempo des Fahrzeugs an und ruft `traffic.hit_stop(fahrzeug, 6, true)`: Tempo 0,
@@ -54,7 +61,7 @@ zu Fuß im Gleis:** Schaden 10 + 9 je m/s (bei 2 m/s etwa 30, bei 8 m/s etwa 80,
 ## Bedienung und Testmenü
 
 Taste F2 (Testmenü), Gruppe **Wucht**: „Passant vor dir erzeugen“, „Fünf Passanten in einer Reihe“ (zum Durchfahren), „Bahn losschicken
-(8 m/s)“ (nur wenn `tram` da ist). Nur dann fährt man mit dem Auto (E am Auto) in die Passanten. Mit `ImpactBalance.ENABLED = false`
+(8 m/s)“ (nur wenn `tram` da ist). Es bleiben höchstens `TEST_PEDS_MAX` (20) so erzeugte Passanten, der älteste verschwindet. Nur dann fährt man mit dem Auto (E am Auto) in die Passanten. Mit `ImpactBalance.ENABLED = false`
 (oder einem der Schalter `PLAYER_CAR_ENABLED`, `OVERRUN_ENABLED`, `TRAFFIC_ENABLED`, `TRAM_ENABLED`, `TRAM_PLAYER_ENABLED`) ist die
 jeweilige Neuerung aus.
 
@@ -79,8 +86,17 @@ bremst) · `AXLE_FRAC`, `OVERRUN_*` (Überrollen) · `TRAFFIC_HOLD`, `TRAM_HOLD`
 - Liegende Körper liegen beim Überrollen unter dem Auto, ohne sich zu verformen (keine Scheibenrisse, kein Einknicken).
 - Verkehrsautos überrollen niemanden; nach dem Treffer stehen sie. Zweiradfahrer: Strang `riders`.
 - Gefühl (Stärke des Wurfs, Dauer des Haltens) ist nur durch Zahlen geprüft, nicht gesehen.
+- Wer gerade taumelt oder aufsteht (`STAGGER`, `GETUP`), wird von Bahn und Verkehr nicht noch einmal getroffen (er ist für die Rechnung
+  „beschäftigt“); die Bahn fährt dann ohne Wirkung durch ihn. Das Spielerauto schiebt ihn nicht an, er ist durchlässig (siehe oben).
+- Eine Wand zwischen Auto und Passant wird nicht geprüft (nur der Kasten in der Draufsicht): wer unmittelbar hinter einer dünnen
+  Wand an der Flanke des Autos steht, könnte getroffen werden. In der Stadt sind die Wände dafür zu weit von der Fahrbahn.
 
 ## Prüfen
+
+`godot --headless --path godot --script tools/check_impact_edge.gd` (Randfälle, 32 Prüfungen, gut drei Minuten): Wurf über die
+Haube zählt nicht als Überrollen, das Auto springt nicht hoch, wenn jemand darunter aufsteht, Passanten, die mitten im Mitnehmen
+verschwinden, Neues Spiel (F9) und Aussteigen mitten im Treffer, Lauf mit nur `impact`, Schutzfiguren, Deckel der Testmenü-Passanten,
+ein echtes Verkehrsauto trifft einen Passanten dicht vor sich (`hit_stop`, keine Überlappung), Dauerlauf mit allen Systemen.
 
 `godot --headless --path godot --script tools/check_impact.gd` (Spielerauto bei 3 / 7 / 12 m/s, Überrollen eines K.O.-Liegenden und
 eines Toten, Verkehrsauto und Bus an einer Attrappe der Verkehrsrechnung, `hit_stop` im echten Verkehr, Bahn gegen Passant
