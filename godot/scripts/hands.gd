@@ -1180,9 +1180,10 @@ func _apply() -> void:
 		# Daumen: im offenen Zustand nach außen, beim Greifen quer über die Finger
 		var tc := cf[4]
 		var th: Array = thumbs[i]
-		(th[0] as Node3D).rotation = Vector3(deg_to_rad(-tc * 38.0), sx * deg_to_rad(lerpf(34.0, -40.0, tc)), 0.0)
-		(th[1] as Node3D).rotation.x = deg_to_rad(-tc * 50.0)
-		(th[2] as Node3D).rotation.x = deg_to_rad(-tc * 46.0)
+		var tf: Array = HandsBalance.THUMB_FIST
+		(th[0] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[0])), sx * deg_to_rad(lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)), 0.0)
+		(th[1] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[1])), sx * deg_to_rad(tc * float(tf[4])), 0.0)
+		(th[2] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[2])), sx * deg_to_rad(tc * float(tf[5])), 0.0)
 	_apply_weapon_pose()
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:

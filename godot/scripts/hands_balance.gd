@@ -48,6 +48,9 @@ const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)   # Richtung des Oberarms im Kamera
 const PROX_MAX := 82.0
 const MID_MAX := 98.0
 const DIST_MAX := 66.0
+# Daumen: bei Krümmung 1 (Faust) Beugung des Grundgelenks, Mittel- und Endgliedes und Gieren zur Handmitte (Grad); offen: Gieren nach außen
+const THUMB_OPEN_YAW := 34.0
+const THUMB_FIST := [30.5, 7.3, -15.0, -24.0, -22.0, -20.0]   # Beugung Grund, Mittel, Ende, dann Gieren Grund, Mittel, Ende (Grad): legt sich quer über die gekrümmten Finger
 const FINGER_BASE_YAW := [-3.0, -1.0, 1.5, 4.5]   # Ruhe-Spreizung je Finger (Zeigefinger zuerst), Grad
 const FINGER_SPREAD_MAX := 11.0                  # Spreizung bei `spread` 1
 const IDLE_FINGER_MOTION := 2.2                  # Grad: die Finger sind nie ganz still
