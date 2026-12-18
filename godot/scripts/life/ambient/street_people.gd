@@ -262,7 +262,13 @@ func _return_to(e: Extra, pos: Vector3, speed := 1.2) -> void:
 ## Mindestabstand zum Spieler beim Erscheinen: nicht vor der Nase, aber noch in Hörweite und nahe genug, damit man es sieht.
 func _spawn_ok(p: Vector3, pp: Vector3) -> bool:
 	var d := _dist(p, pp)
-	return d > 16.0 and d < B.PEOPLE_RANGE
+	if d <= 16.0 or d >= B.PEOPLE_RANGE:
+		return false
+	# nicht vor den Augen des Spielers auftauchen: in der Nähe nur außerhalb des Bildes
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and d < B.PEOPLE_POP_SAFE and cam.is_position_in_frustum(p + Vector3(0, 1, 0)):
+		return false
+	return true
 
 
 func _try_cafe(pp: Vector3) -> bool:
