@@ -420,6 +420,7 @@ func _check_ems() -> void:
 	print("-- Rettungsdienst und Feuerwehr")
 	calm()
 	var pl: Vector3 = player_pos()
+	_make_ped(920001, pl + Vector3(7.0, 0.0, 3.0), 0.0)
 	var ped = w.spawn_injured_near(pl)
 	ok(ped != null, "ein Verletzter liegt in der Nähe")
 	if ped == null:
@@ -463,6 +464,7 @@ func _check_ems() -> void:
 			crew_left += 1
 	ok(crew_left == 0, "keine Sanitäter bleiben im Bild")
 	# Tote werden zugedeckt und abgeräumt
+	_make_ped(920002, player_pos() + Vector3(-6.0, 0.0, 4.0), 0.0)
 	var dead_ped = w.spawn_injured_near(player_pos())
 	ok(dead_ped != null, "noch ein Passant für den Toten")
 	if dead_ped != null:
