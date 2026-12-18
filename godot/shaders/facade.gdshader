@@ -7,6 +7,10 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
+// Auftrag 55 (Strang life): Fenster nach Uhrzeit (Anteil beleuchteter Fenster), Fernseher-Flackern, nasse Wände bei Regen
+uniform float lit_share : hint_range(0.0, 1.0) = 0.55;
+uniform float tv_flicker : hint_range(0.0, 1.0) = 0.0;
+uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_nrm;
 
@@ -138,7 +142,10 @@ void fragment() {
 
 				// Nachts leuchten einige Fenster warm.
 				float lit_h = hash21(vec2(bi, row) + seed * 57.0);
-				float lit = step(lit_h, 0.55) * smoothstep(lit_h * 0.5, lit_h * 0.5 + 0.2, night);
+				float lit = step(lit_h, lit_share) * smoothstep(lit_h * 0.5, lit_h * 0.5 + 0.2, night);
+				float tv_h = hash21(vec2(bi * 3.1 + 11.0, row * 1.7 + 5.0) + seed * 91.0);
+				float tv = step(0.9, tv_h) * tv_flicker * step(0.0, row);
+				lit = max(lit, tv * smoothstep(0.3, 0.7, night));
 				if (row < 0.0 && shop) {
 					lit = step(0.25, fract(seed * 7.0 + bi * 0.37)) * smoothstep(0.1, 0.5, night);
 				}
@@ -146,6 +153,11 @@ void fragment() {
 				float inner_glow = inner * (1.0 - clamp(mull, 0.0, 1.0));
 				float brighter = 0.75 + 0.25 * smoothstep(lo.y, hi.y, p.y);
 				vec3 shown = warm;
+				if (tv > 0.0) {
+					// Fernseher: blaues, unruhiges Licht
+					float fl = 0.45 + 0.55 * vnoise(vec2(TIME * 6.0 + tv_h * 40.0, bi + row * 3.0));
+					shown = vec3(0.42, 0.58, 1.0) * fl;
+				}
 				float level = 0.38;       // Leuchtstärke abends (vorher 0,7: weiß überstrahlt, mit Glow noch mehr)
 				if (row < 0.0 && shop) {
 					// Schaufenster mit Auslage statt einer leeren hellen Fläche: Regalböden, bunte Waren, heller oben (Deckenlampe)
@@ -162,6 +174,8 @@ void fragment() {
 		}
 	}
 
+	albedo *= 1.0 - wet * 0.22 * (1.0 - smoothstep(0.0, 4.0, v) * 0.6);
+	rough = mix(rough, 0.5, wet * 0.5);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
