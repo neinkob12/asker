@@ -90,3 +90,11 @@ Daten x nach Osten, y nach Norden; Godot x gleich, **z = −y**, y = Höhe. Kart
   Drive-by, Werfen). Zweige liegen nur lokal.
 * Nur Zahlen, kein Gefühl: Die Spielgefühl-Werte (Wucht, Fahrphysik, Waffen) sind nur durch Prüfskripte belegt, nicht gespielt; echte Bildrate
   nicht gemessen (nur Software-Renderer).
+
+### Letzter Prüflauf (23:45 UTC, nach den Zusammenführungen von gore und wanted)
+
+Grün: check_arms 190/0, check_carjack 100/0, check_figures 76/0, check_hands 211/0, check_impact 81/0, check_missions 168/0, check_physics 41/0,
+check_shops 219/0. **Je ein Fehler, nicht mehr untersucht:** `check_life` („Knoten nach zehn Wechseln unverändert“, Unterschied 29),
+`check_riders` („Rad ist ein Stück weiter gerutscht“, 0,7 m), `check_stream` („am Tag brennt keine Laterne“, 18). `check_wanted` 3 Fehler (HUD).
+`check_tram` lieferte im parallelen Lauf keine Zusammenfassung (Zeitgrenze unter Last), vorher 99/0.
+Behoben in letzter Minute: veralteter Testmenü-Eintrag der Physik in `physics_cheats.gd` (Skriptfehler, wenn mehrere Spiele nacheinander starten).
