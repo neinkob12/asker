@@ -18,6 +18,17 @@ const ARM_POSES := {
 	"cross_main": {"anchor": "DEF-spine.002", "at": Vector3(-0.15, -0.08, 0.15), "pole": Vector3(0.1, -1.0, 0.1)},
 	"cross_off": {"anchor": "DEF-spine.002", "at": Vector3(-0.17, -0.17, 0.17), "pole": Vector3(0.1, -1.0, 0.1)},
 	"pocket": {"anchor": "DEF-hips", "at": Vector3(0.19, -0.02, 0.02), "pole": Vector3(1.0, -0.2, -1.0)},
+	# Auftrag 55 (figures): Gruß, Hände in die Hüften, Kopf kratzen, Uhr, Becher, Schirm, Gesten beim Reden
+	"wave": {"anchor": "DEF-head", "at": Vector3(0.27, 0.12, 0.13), "pole": Vector3(0.9, -0.2, -0.3), "wobble": Vector3(0.05, 0.012, 0.0), "freq": 3.2},
+	"hips_main": {"anchor": "DEF-hips", "at": Vector3(0.20, 0.13, 0.04), "pole": Vector3(1.0, 0.1, -0.5)},
+	"hips_off": {"anchor": "DEF-hips", "at": Vector3(0.20, 0.13, 0.04), "pole": Vector3(1.0, 0.1, -0.5)},
+	"scratch": {"anchor": "DEF-head", "at": Vector3(0.10, 0.07, -0.05), "pole": Vector3(0.6, -0.5, -0.7), "wobble": Vector3(0.0, 0.012, 0.012), "freq": 4.0},
+	"watch": {"anchor": "DEF-spine.003", "at": Vector3(0.0, -0.10, 0.27), "pole": Vector3(0.3, -1.0, 0.2)},
+	"coffee_hold": {"anchor": "DEF-spine.002", "at": Vector3(-0.06, -0.04, 0.22), "pole": Vector3(0.5, -1.0, 0.0)},
+	"coffee_sip": {"anchor": "DEF-head", "at": Vector3(0.0, -0.09, 0.15), "pole": Vector3(0.45, -1.0, -0.2)},
+	"umbrella": {"anchor": "DEF-head", "at": Vector3(0.22, -0.16, 0.14), "pole": Vector3(0.9, -0.6, -0.3)},
+	"gesture_a": {"anchor": "DEF-spine.003", "at": Vector3(0.14, -0.10, 0.28), "pole": Vector3(0.6, -1.0, 0.1), "wobble": Vector3(0.05, 0.04, 0.05), "freq": 1.6},
+	"gesture_b": {"anchor": "DEF-spine.003", "at": Vector3(0.10, -0.15, 0.26), "pole": Vector3(0.6, -1.0, 0.1), "wobble": Vector3(0.04, 0.05, 0.03), "freq": 1.2},
 }
 
 ## Zeitvertreibe im Stehen.
@@ -39,6 +50,15 @@ const ACTS := {
 			"arms": {"main": "call", "off": "pocket"}},
 	"phone": {"w": {"civil": 1.5, "customer": 3.0, "dealer": 1.0, "officer": 0.0}, "t": [4.0, 8.0], "phone_mode": true},
 	"sit": {"w": {"civil": 4.0, "customer": 0.0, "dealer": 0.0, "officer": 0.0}, "t": [18.0, 60.0], "needs": "seat"},
+	# Auftrag 55 (figures): mehr Zeitvertreib, alles Haltungen aus Daten. Polizisten bleiben bei "idle" und "look".
+	"hips": {"w": {"civil": 1.0, "customer": 1.5, "dealer": 1.0, "officer": 0.0}, "t": [6.0, 14.0], "sway": 0.3, "glance": [1.2, 3.5, 1.1],
+			"arms": {"main": "hips_main", "off": "hips_off"}},
+	"scratch": {"w": {"civil": 0.6, "customer": 1.0, "dealer": 0.5, "officer": 0.0}, "t": [3.0, 5.0], "glance": [1.0, 2.5, 0.8], "arms": {"main": "scratch"}},
+	"watch": {"w": {"civil": 1.0, "customer": 1.6, "dealer": 0.6, "officer": 0.0}, "t": [3.0, 6.0], "glance": [3.0, 5.0, 0.4], "arms": {"off": "watch"}},
+	"coffee": {"w": {"civil": 3.0, "customer": 2.0, "dealer": 0.0, "officer": 0.0}, "t": [14.0, 30.0], "needs": "coffee", "props": ["coffee"], "sway": 0.15,
+			"glance": [2.0, 5.0, 0.8], "arms": {"main": "coffee_hold", "off": "pocket"}},
+	"talk": {"w": {"civil": 0.4, "customer": 1.5, "dealer": 1.2, "officer": 0.0}, "t": [6.0, 12.0], "glance": [1.5, 3.5, 0.9], "sway": 0.2, "twist": 0.2,
+			"arms": {"main": "gesture_a", "off": "gesture_b"}},
 }
 
 ## Beim Gehen: Anteil der Passanten, die dabei telefonieren (fest je Figur).

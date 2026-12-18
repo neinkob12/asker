@@ -153,8 +153,8 @@ static func triangles(mesh: ArrayMesh) -> int:
 	var arrays := mesh.surface_get_arrays(0)
 	var idx = arrays[Mesh.ARRAY_INDEX]
 	if idx != null and (idx as PackedInt32Array).size() > 0:
-		return (idx as PackedInt32Array).size() / 3
-	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		return int((idx as PackedInt32Array).size() / 3.0)
+	return int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3.0)
 
 
 ## Dreiecke einer Person in einer Detailstufe (ohne eine Figur zu bauen).
@@ -285,7 +285,9 @@ static func set_environment(new_night: float, new_wet: float) -> void:
 ## Blick und Lidschlag einer Figur setzen (Instanz-Werte des Shaders, nur an der nahen Stufe).
 ## gaze: -1..1 in der Ebene des Kopfes; head_right/head_up: Achsen des Kopfes im Skelettraum.
 static func set_eyes(model: Node, gaze: Vector2, blink: float, head_right: Vector3, head_up: Vector3) -> void:
-	var mi := model.find_child("Body", true, false) as GeometryInstance3D
+	var mi := model as GeometryInstance3D
+	if mi == null:
+		mi = model.find_child("Body", true, false) as GeometryInstance3D
 	if mi == null:
 		return
 	mi.set_instance_shader_parameter("gaze", gaze)

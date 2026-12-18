@@ -68,3 +68,12 @@ const COUGH_CHANCE := 0.0              # reserviert
 # --- Gegenstände
 const UMBRELLA_RAIN_SHARE := 0.85      # bei Regen: so viele der Figuren mit Schirm spannen ihn auf (nur wenn sie einen haben)
 const CARRY_SWING := 0.4               # Einkaufstüte schwingt mit dem Arm
+
+# --- System und Testmenü
+const WET_NIGHT_ENABLED := true        # Nacht macht die Figuren leicht feucht (wie die Straße); aus: nur Regen und Wetter machen nass
+const GALLERY_COUNT := 20              # Testmenü: so viele Leute auf einmal
+const GALLERY_MAX := 40                # so viele Galerie-Figuren höchstens zugleich
+const GALLERY_ROW := 10                # Leute je Reihe
+const GALLERY_SPACING := 0.95          # Abstand in der Reihe in Metern
+const GALLERY_DIST := 3.4              # erste Reihe, Meter vor dem Spieler
+const GALLERY_SEED := 880000           # Seeds der Galerie (jede neue Figur zählt weiter)
