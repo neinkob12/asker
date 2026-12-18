@@ -386,7 +386,7 @@ func _merge_hit(out: Dictionary, r: Dictionary, killed_peds: Array) -> void:
 ## Meldungen eines Schusses: Knall (Panik, Hörweite) und Verbrechen (Polizei). Dauerfeuer meldet nur alle `AUTO_EVENT_INTERVAL`
 ## Sekunden, damit nicht hundert Ereignisse je Sekunde laufen; Tote melden sich immer.
 func _report_shot(def: Dictionary, from: Vector3, dir: Vector3, shooter: Vector3, killed_peds: Array) -> void:
-	if not (WeaponDefs.is_auto(current) and _gate_weapon == current and _clock - _event_gate < AUTO_EVENT_INTERVAL):
+	if not (WeaponDefs.is_auto(current) and ArmsBalance.AUTO_FIRE_ENABLED and _gate_weapon == current and _clock - _event_gate < AUTO_EVENT_INTERVAL):
 		_event_gate = _clock
 		_gate_weapon = current
 		var loud := float(def.get("loudness", 60.0))

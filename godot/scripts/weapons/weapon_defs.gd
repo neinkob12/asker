@@ -3,7 +3,7 @@ extends RefCounted
 ## Waffen als Daten (Auftrag 54 „Überfälle“, Auftrag 55 Strang „arms“). Eine weitere Waffe ist ein Eintrag in `DEFS` plus ein
 ## Platz in `ORDER` (Taste und Mausrad), ein Modell in `scripts/weapons/weapon_models.gd` (Strang „hands“, über `hands.set_weapon(id)`
 ## mit dem Feld `hold`) und, wenn sie anders klingen soll, ein Klang in `tools/build_crime_audio.py`. Alle Namen sind erfunden.
-## Zahlen mit Erklärung stehen in `weapons_balance.gd` (nur Schalter und Querwerte); die Werte je Waffe stehen hier.
+## Zahlen mit Erklärung stehen in `arms_balance.gd` (nur Schalter und Querwerte); die Werte je Waffe stehen hier.
 ##
 ## Felder einer Fernwaffe (`ranged`):
 ##   short           kurzer Name für die Auswahlleiste

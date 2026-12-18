@@ -32,7 +32,7 @@ Schrot aus 3 m tötet sicher. Ein Beintreffer des Revolvers tötet nicht gleich 
   der Faustschlag ist gesperrt (`player.melee_drawn`).
 * **R** lädt nach. Pistole, Revolver und MP laden das Magazin auf einmal (Rest aus der Reserve), die Schrotflinte **einzeln**: ein
   Schuss bricht das Nachladen ab, die bisher geladenen Patronen bleiben.
-* Unten in der Mitte zeigt die **Auswahlleiste** die Waffen im Besitz mit Tastennummer; sie bleibt nach einem Wechsel 2,6 s sichtbar,
+* Unten rechts, über der Munition, zeigt die **Auswahlleiste** die Waffen im Besitz mit Tastennummer; sie bleibt nach einem Wechsel 2,6 s sichtbar,
   wenn die Waffe weggesteckt ist. Die Munitionsanzeige unten rechts nennt die Art (9 mm, Revolver-Patronen, Schrot), bei Nahkampf
   nur den Namen. Fadenkreuz je Art: Striche (Pistole, Revolver, MP), weiter Ring (Schrot), Punkt (Nahkampf).
 * Startargument `--pistol` (wie vorher): Pistole mit vollem Magazin und Reserve. Neu (Entwicklungshilfe): `--waffe=revolver,bat` oder `--waffe=all` gibt die
@@ -74,6 +74,8 @@ hat eigene Patronen (bis 48, Packung 6 für 60 €), Schrot (bis 40, Packung 8 f
 * **Fahrer auf Rad und Roller** (Strang `riders`): Ein Hieb auf einen Körper mit `take_punch` ruft es mit einem Teil des Schadens
   (`MELEE_RIDER_DAMAGE_SCALE`), Schüsse gehen über `take_shot` (`Shot.apply`, Treffer wie bei einem Passanten). Ohne das System geht beides an die Welt.
 * Beamte werden nicht bewusstlos geschlagen (`role == "officer"`: normaler Treffer).
+* **Pause und Menü:** Ein Menü hält das Spiel an; wer gerade ausholt, holt danach nicht weiter aus (kein verspäteter Schlag, `NOTIFICATION_PAUSED`).
+  Dasselbe gilt für eine Blende (Ladentür) und eine freie Maus.
 * Treffer auf Auto, Gegenstand oder Wand: Schlaggeräusch, kleiner Stoß auf Gegenstände (`MELEE_PROP_SPEED`), nie ein Einschussloch.
 
 ## Verbrechen und Panik
@@ -112,7 +114,10 @@ je Art steht immer in der Liste. Die Liste scrollt, wenn das Fenster klein ist (
 
 Abschnitt `crime` → `armory`: `{owned, ammo: {id: {mag}}, reserves: {kind: n}, last}`. **Alte Stände** (Pistole mit `reserve`
 je Waffe) laden: die Reserve wandert auf `9mm`, das Magazin bleibt, `last` wird die Pistole. Unbekannte Waffen im Stand werden ignoriert;
-fehlt der Abschnitt, ist nichts im Besitz. „Neues Spiel“ setzt alles zurück. Die Blutenden werden nicht gespeichert (eine Blutung
+fehlt der Abschnitt, ist nichts im Besitz. Kaputte Typen (`owned` keine Liste, `ammo`-Eintrag keine Zahl …) und Werte außerhalb der Grenzen
+(Magazin über der Größe, Reserve über der Obergrenze der Art, negative Zahlen) werden abgefangen. Hat der Spieler beim Laden eine Waffe in der
+Hand, die der geladene Stand nicht kennt, steckt er sie weg; kennt er sie, bleibt sie gezogen (ohne halbes Nachladen oder Ausholen).
+„Neues Spiel“ setzt alles zurück. Die Blutenden werden nicht gespeichert (eine Blutung
 dauert höchstens 7 s).
 
 ## Klänge
@@ -134,7 +139,8 @@ Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tab
 `godot --headless --path godot --script tools/check_arms.gd` (190 Prüfungen, 45 bis 110 s je nach Last): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
-Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Dazu weiter `check_crime.gd`
+Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Randfälle (Gegenprüfung, 66 Prüfungen) in `tools/check_arms_edge.gd`: Laden mit gezogener Waffe, kaputte Spielstände, Waffe ohne Magazin-Eintrag, Ausholen bei Menü
+und Blende, Wegstecken im Schlag, Durchschalten, freigegebene Blutende, Neues Spiel (F9) mitten im Schlag, Händler an den Rändern. Dazu weiter `check_crime.gd`
 (69, an das Munitionsmodell angepasst) und `check_cheats.gd` (49).
 
 Bild der Anzeige (Leiste, Munition, Fadenkreuz; ohne die Stadt, Sekunden): `xvfb-run -a godot --path godot --rendering-driver vulkan
