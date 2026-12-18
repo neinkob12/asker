@@ -82,7 +82,7 @@ func tick(rain: float, dt: float) -> void:
 		return
 	var origin: Vector3 = game.call("player_pos") if game.has_method("player_pos") else Vector3.ZERO
 	var raining := rain >= B.UMBRELLA_MIN_RAIN
-	for ped in game.peds.peds:
+	for ped in _all_peds():
 		if not is_instance_valid(ped) or ped.model == null:
 			continue
 		var dist := Vector2(ped.global_position.x - origin.x, ped.global_position.z - origin.z).length()
@@ -93,6 +93,11 @@ func tick(rain: float, dt: float) -> void:
 
 
 ## Gehende, wartende, stehende Passanten dürfen einen Schirm tragen; wer liegt, kämpft, flieht oder sitzt, nicht.
+## Alle Passanten (die des Kerns und die anderen Figuren des Spiels in der Gruppe `pedestrians`).
+func _all_peds() -> Array:
+	return get_tree().get_nodes_in_group("pedestrians")
+
+
 func _fit(ped: Node) -> bool:
 	if ped.role != "civil" or ped.dead or ped.knocked_out:
 		return false
@@ -118,7 +123,7 @@ func _make_umbrella(ped: Node) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Regenschirm"
 	root.add_to_group("life_umbrellas")
-	var mat: StandardMaterial3D = _mats[absi(String(ped.name).hash() / 7) % _mats.size()]
+	var mat: StandardMaterial3D = _mats[int(absf(float(String(ped.name).hash())) / 7.0) % _mats.size()]
 	var side := 0.2 if ped.main_right else -0.2
 	var canopy := MeshInstance3D.new()
 	canopy.mesh = _canopy
@@ -183,7 +188,7 @@ func _shelter_pass(origin: Vector3, rain: float) -> void:
 			spots.append(s)
 	if spots.is_empty():
 		return
-	for ped in game.peds.peds:
+	for ped in _all_peds():
 		if sheltering.size() >= B.SHELTER_MAX:
 			break
 		if not is_instance_valid(ped) or sheltering.has(ped) or not _fit(ped):
@@ -193,7 +198,7 @@ func _shelter_pass(origin: Vector3, rain: float) -> void:
 			continue
 		if Vector2(ped.global_position.x - origin.x, ped.global_position.z - origin.z).length() > B.SHELTER_RANGE:
 			continue
-		if absi(String(ped.name).hash() / 3) % 100 >= int(B.SHELTER_SHARE * 100.0):
+		if int(absf(float(String(ped.name).hash())) / 3.0) % 100 >= int(B.SHELTER_SHARE * 100.0):
 			continue
 		var best: Vector3 = spots[0]
 		var best_d := 1.0e9

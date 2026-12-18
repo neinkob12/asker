@@ -168,6 +168,7 @@ const PIGEON_FLY_TIME := [3.0, 7.5]      # Sekunden in der Luft nach dem Aufflie
 const PIGEON_FLOCK_HEIGHT := [4.0, 9.0]  # Flughöhe
 const PIGEON_SIZE := 0.26                # Körperlänge (m)
 const PIGEON_ACTIVE_RANGE := 120.0       # weiter vom Spieler weg schläft der Schwarm
+const PIGEON_LEAVE_TIME := 5.0          # Sekunden, die ein Vogel zur Schlafenszeit noch fliegt, dann ist er weg
 const PIGEON_NIGHT := [22.0, 5.0]        # nachts schlafen Tauben (keine am Boden)
 const PIGEON_COO_EVERY := [6.0, 20.0]
 const CROW_COUNT := 2

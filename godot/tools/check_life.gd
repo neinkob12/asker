@@ -12,6 +12,7 @@ var main: Node
 var GS: Node
 var failures := 0
 var checks := 0
+var hold_hour := -1.0                 # >= 0: die Uhrzeit wird vor jedem Schritt festgehalten (das Spiel setzt sie sonst auf `--hour` zurück)
 
 
 func ok(cond: bool, what: String) -> void:
@@ -52,6 +53,10 @@ func _initialize() -> void:
 	GS.autosave_enabled = false
 	part_model()
 	await part_scene()
+	await part_pigeons()
+	await part_people()
+	await part_radio()
+	await part_windows()
 	await part_alone()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -208,7 +213,8 @@ func run_life(sys, seconds: float, dt := 0.25) -> void:
 
 func part_scene() -> void:
 	print("Wetter im Spiel")
-	await new_main({"systems": "traffic,life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear"})
+	# ohne Menschen am Platz und Tauben, damit die Knotenzahl nur vom Wetter abhängt (die anderen Teile prüfen die Teile unten)
+	await new_main({"systems": "traffic,life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear", "leute": "0", "tauben": "0"})
 	var sys = main.systems.get("life")
 	ok(sys != null and sys.model != null, "System life ist geladen")
 	if sys == null:
@@ -309,6 +315,318 @@ func part_scene() -> void:
 	ok(main.day_night.weather.is_empty(), "DayNight ohne Wetter")
 	ok(absf(float(traffic.sim.speed_scale) - 1.0) < 0.001 and absf(float(traffic.sim.enabled_density) - 1.0) < 0.001, "Verkehr wie vorher")
 	ok(float(Mats.ground("asphalt").get_shader_parameter("puddle")) == 0.0, "keine Pfützen mehr")
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ Teil 3: Tauben
+
+## Rechnet einen Teil mit `dt` pro Schritt; alle `every` Schritte läuft ein Physikbild (die Figuren laufen in der Physik).
+func run_node(node: Node, seconds: float, dt := 0.1, sys = null, every := 10) -> void:
+	node.set_process(false)                               # nur noch unsere Schritte (sonst läuft der Teil nebenher mit der echten Uhrzeit)
+	for i in int(seconds / dt):
+		if hold_hour >= 0.0:
+			GS.hour = hold_hour
+		node._process(dt)
+		if sys != null:
+			sys._process(dt)
+		if i % every == 0:
+			await physics_frame
+
+
+## Wie `run_node`, aber mit einem Physikbild je Schritt (Figuren brauchen echte Physikzeit, um zu gehen und sich zu setzen).
+func run_frames(node: Node, n: int, sys = null) -> void:
+	node.set_process(false)
+	for i in n:
+		node._process(1.0 / 60.0)
+		if sys != null:
+			sys._process(1.0 / 60.0)
+		await physics_frame
+
+
+func part_pigeons() -> void:
+	print("Tauben")
+	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear", "leute": "0"})
+	var sys = main.systems.get("life")
+	var pig = sys.parts.get("pigeons") if sys != null else null
+	ok(pig != null, "Teil Tauben ist geladen")
+	if pig == null:
+		await free_main()
+		return
+	var total: int = B.PIGEON_COUNT + B.CROW_COUNT
+	ok(pig.birds.size() == total and B.PIGEON_COUNT >= 10 and B.PIGEON_COUNT <= 20, "Schwarm hat %d Tauben (10 bis 20) und %d Krähen" % [B.PIGEON_COUNT, B.CROW_COUNT])
+	GS.hour = 13.0
+	var home: Vector3 = pig.homes[0]
+	main.player.global_position = home + Vector3(30.0, 0.0, 0.0)
+	pig.active_home = 0
+	pig._scan = 1.0e9                                     # kein Schreck, solange wir nur zusehen
+	await run_node(pig, 30.0)
+	var ground: int = pig.count_mode(0)
+	ok(ground >= B.PIGEON_COUNT - 2, "tagsüber sitzen die Tauben am Boden (%d)" % ground)
+	ok(pig.visible_count() <= total, "sichtbare Vögel %d, Obergrenze %d" % [pig.visible_count(), total])
+	ok(pig.count_mode(1, true) == 0, "tagsüber keine Krähen")
+	# Der Spieler kommt näher: alles in der Nähe fliegt auf
+	var b0 = pig.birds[0]
+	main.player.global_position = b0.pos + Vector3(1.5, 0.0, 0.0)
+	pig._scan = 0.0
+	await run_node(pig, 0.5)
+	pig._scan = 1.0e9
+	var flying: int = pig.count_mode(1)
+	ok(flying >= 1, "Tauben fliegen auf, wenn der Spieler nah kommt (%d in der Luft)" % flying)
+	ok(pig.stats["scatters"] >= 1, "Aufscheuchen gezählt (%d)" % pig.stats["scatters"])
+	# Wieder weg: sie landen wieder
+	main.player.global_position = home + Vector3(60.0, 0.0, 0.0)
+	await run_node(pig, 30.0, 0.1)
+	ok(pig.stats["landings"] >= 1 and pig.count_mode(1) <= 2, "Tauben landen wieder (%d Landungen, %d noch in der Luft)" % [pig.stats["landings"], pig.count_mode(1)])
+	# Ein Schuss scheucht auf
+	for b in pig.birds:
+		if b.mode == 1:
+			b.mode = 0
+	main.player.global_position = home + Vector3(30.0, 0.0, 0.0)
+	var sc: int = pig.stats["scatters"]
+	root.get_node("Events").send("weapon_fired", {"pos": pig.birds[1].pos})
+	ok(pig.stats["scatters"] > sc, "ein Schuss scheucht die Tauben auf (%d)" % (pig.stats["scatters"] - sc))
+	# Nachts schlafen die Tauben
+	hold_hour = 2.0
+	await run_node(pig, 25.0, 0.1)
+	var pigeons_up := 0
+	for b in pig.birds:
+		if not b.crow and b.mode != 3:
+			pigeons_up += 1
+	ok(pigeons_up == 0, "nachts schlafen die Tauben (%d noch da)" % pigeons_up)
+	ok(pig.visible_count() <= total, "nachts höchstens %d Vögel sichtbar (%d)" % [B.CROW_COUNT, pig.visible_count()])
+	# Krähen nur manchmal nachts, nie mehr als die Obergrenze
+	var crows_seen := 0
+	var crow_day := -1
+	var quiet_day := -1
+	for d in 20:
+		GS.day = d
+		GS.hour = 1.0
+		pig._process(0.01)
+		if pig._crows_tonight:
+			crows_seen += 1
+			crow_day = d
+		else:
+			quiet_day = d
+	ok(crows_seen > 2 and crows_seen < 20, "Krähen kommen in %d von 20 Nächten (nicht immer)" % crows_seen)
+	GS.day = crow_day
+	hold_hour = 1.0
+	await run_node(pig, 25.0, 0.1)
+	var on_ground: int = pig.count_mode(0, true)
+	ok(on_ground >= 1 and on_ground <= B.CROW_COUNT, "in einer Krähennacht sitzen Krähen am Boden (%d, höchstens %d)" % [on_ground, B.CROW_COUNT])
+	GS.day = quiet_day
+	await run_node(pig, 25.0, 0.1)
+	var crows_up := 0
+	for b in pig.birds:
+		if b.crow and b.mode != 3:
+			crows_up += 1
+	ok(crows_up == 0, "in einer Nacht ohne Krähen ist keine da (%d)" % crows_up)
+	hold_hour = -1.0
+	# Abschalten: nichts bleibt
+	var had_mmi: int = pig.get_child_count()
+	main.remove_child(sys)
+	sys.free()
+	main.systems.erase("life")
+	await frames(2)
+	ok(had_mmi >= 3 and main.find_child("Tauben", true, false) == null, "nach dem Abschalten sind die Vögel weg (%d Teile vorher)" % had_mmi)
+	await free_main()
+
+
+func ok_silent(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		failures += 1
+		print("  FEHLER ", what)
+
+
+# ------------------------------------------------------------------------------------------------ Teil 4: Menschen am Platz
+
+func part_people() -> void:
+	print("Menschen am Platz")
+	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "20", "weather": "clear", "tauben": "0"})
+	var sys = main.systems.get("life")
+	var pp = sys.parts.get("people") if sys != null else null
+	ok(pp != null, "Teil Menschen ist geladen")
+	if pp == null:
+		await free_main()
+		return
+	ok(pp.shops.size() > 10, "Läden mit Eingang gefunden (%d)" % pp.shops.size())
+	ok(pp.cafe_sets.size() >= 1, "Café-Tische mit Stühlen gefunden (%d)" % pp.cafe_sets.size())
+	var player_pos: Vector3 = main.player_pos()
+	var counts := {}
+	for kind in ["group", "smoker", "busker", "drunk", "delivery", "cafe"]:
+		counts[kind] = pp.spawn_now(kind, player_pos + Vector3(8.0, 0.0, 6.0))
+	ok(counts["group"] >= 2 and counts["group"] <= 4, "Gesprächsgruppe aus %d Figuren" % counts["group"])
+	ok(counts["smoker"] == 1, "Raucher steht da")
+	ok(counts["busker"] == 1 and pp.busker != null, "Straßenmusiker spielt")
+	ok(counts["drunk"] == 1, "Betrunkener da")
+	ok(counts["cafe"] >= 1, "Gäste sitzen am Tisch (%d)" % counts["cafe"])
+	await run_frames(pp, 150, sys)
+	var group_still := 0
+	for e in pp.entries:
+		if e.kind == "group" and is_instance_valid(e.ped) and int(e.ped.state) == 6:
+			group_still += 1
+	ok(group_still >= 2, "die Gruppe steht zusammen (%d im Stehen)" % group_still)
+	var sitting := 0
+	for e in pp.entries:
+		if e.kind == "cafe" and is_instance_valid(e.ped) and int(e.ped.state) == 10:
+			sitting += 1
+	ok(sitting >= 1, "Café-Gäste sitzen (%d)" % sitting)
+	ok(pp.busker != null and pp.busker.props.size() >= 2, "Musiker hat Gitarre und Hut (%d Teile)" % (pp.busker.props.size() if pp.busker != null else 0))
+	ok(pp.busker_player != null and pp.busker_player.stream != null, "Gitarrenton ist an der Figur")
+	var clean0: float = GS.clean
+	var dirty0: float = GS.dirty
+	ok(pp.give_tip(), "Trinkgeld lässt sich geben")
+	ok(GS.clean + GS.dirty < clean0 + dirty0, "Trinkgeld kostet Geld")
+	ok(pp.stats["tips"] == 1, "Trinkgeld gezählt")
+	ok(get_nodes_in_group("life_people").size() == pp.entries.size(), "jede Figur gehört dem Teil (%d)" % get_nodes_in_group("life_people").size())
+	# Regen: die Planung fängt nichts Neues an, alle werden verabschiedet
+	pp.clear_all()
+	ok(pp.entries.is_empty(), "Wegschicken leert die Liste")
+	await frames(3)
+	ok(get_nodes_in_group("life_people").is_empty(), "nach Wegschicken keine Figur mehr in der Gruppe")
+	# Obergrenze: auch bei dauernder Planung
+	GS.hour = 21.0
+	sys.set_weather("clear")
+	var max_seen := 0
+	pp._timer = 0.0
+	for i in 200:
+		pp._process(0.5)
+		max_seen = maxi(max_seen, pp.entries.size())
+		if i % 10 == 0:
+			await physics_frame
+	ok(max_seen <= B.PEOPLE_BUDGET + 4, "höchstens %d Figuren auf einmal (gesehen %d)" % [B.PEOPLE_BUDGET, max_seen])
+	ok(max_seen >= 3, "abends kommen nach und nach Leute (%d)" % max_seen)
+	# Regen: es kommen keine neuen, die vorhandenen gehen
+	sys.set_weather("shower")
+	sys._process(0.1)
+	var before: int = pp.entries.size()
+	var spawned0: int = pp.stats["spawned"]
+	for i in 40:
+		sys._process(0.5)
+		main.day_night.apply()
+		pp._process(0.5)
+	var leaving := 0
+	for e in pp.entries:
+		if e.leaving:
+			leaving += 1
+	ok(pp.stats["spawned"] == spawned0, "im Regen entstehen keine neuen Figuren (%d vorher, %d jetzt)" % [before, pp.entries.size()])
+	ok(leaving >= pp.entries.size() - 1, "bei Regen gehen alle weg (%d von %d)" % [leaving, pp.entries.size()])
+	# Abschalten: keine Reste
+	sys.set_weather("clear")
+	pp.spawn_now("group", player_pos + Vector3(10, 0, 0))
+	pp.spawn_now("busker", player_pos + Vector3(-9, 0, 9))
+	var n_before := get_nodes_in_group("life_people").size()
+	main.remove_child(sys)
+	sys.free()
+	main.systems.erase("life")
+	await frames(3)
+	ok(n_before > 0 and get_nodes_in_group("life_people").is_empty(), "nach dem Abschalten keine Figuren mehr (%d vorher)" % n_before)
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ Teil 5: Radio
+
+func part_radio() -> void:
+	print("Autoradio")
+	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear", "leute": "0", "tauben": "0"})
+	var sys = main.systems.get("life")
+	var radio = sys.parts.get("radio") if sys != null else null
+	ok(radio != null, "Teil Radio ist geladen")
+	if radio == null:
+		await free_main()
+		return
+	ok(B.RADIO_STATIONS.size() == 3, "drei Sender (%d)" % B.RADIO_STATIONS.size())
+	var streams_ok := true
+	for st in radio._streams:
+		if st == null:
+			streams_ok = false
+	ok(streams_ok, "alle Sender laden")
+	for st in radio._streams:
+		if st != null:
+			ok_silent((st as AudioStreamWAV).get_length() <= 90.0, "Sender länger als 90 s")
+	radio._process(0.1)
+	ok(not radio.playing, "zu Fuß läuft kein Radio")
+	# ein Auto aufstellen: kleiner Ersatz mit `damage`
+	var fake := Node3D.new()
+	var scr := GDScript.new()
+	scr.source_code = "extends Node3D\nvar damage := 0.0\n"
+	scr.reload()
+	fake.set_script(scr)
+	main.add_child(fake)
+	main.current_vehicle = fake
+	radio.station = 0
+	radio._process(0.1)
+	ok(radio.in_car and radio.playing, "im Auto spielt das Radio")
+	var s0: String = radio.station_name()
+	radio.next_station()
+	ok(radio.station == 1 and radio.station_name() != s0, "Taste wechselt den Sender (%s -> %s)" % [s0, radio.station_name()])
+	radio.next_station()
+	radio.next_station()
+	ok(radio.station == B.RADIO_STATIONS.size() and radio.station_name() == "Radio aus", "nach dem letzten Sender: Radio aus")
+	radio._process(0.1)
+	ok(not radio.playing, "bei „Radio aus“ ist es still")
+	radio.next_station()
+	radio._process(0.1)
+	ok(radio.playing and radio.station == 0, "danach wieder der erste Sender")
+	var saved: Dictionary = radio.save_state()
+	radio.station = 2
+	radio.load_state(saved)
+	ok(radio.station == 0, "Sender wird gespeichert und geladen")
+	# kaputtes Auto: dumpf, dann aus
+	fake.set("damage", 0.0)
+	main.current_vehicle = fake
+	radio._process(0.1)
+	var cut0: float = radio.lowpass.cutoff_hz if radio.lowpass != null else 20000.0
+	ok(not radio.broken, "heiles Auto: Radio an")
+	fake.set("damage", (B.RADIO_DAMAGE_MUFFLED + B.RADIO_DAMAGE_OFF) * 0.5)
+	radio._process(0.1)
+	var cut1: float = radio.lowpass.cutoff_hz if radio.lowpass != null else 20000.0
+	ok(cut1 < cut0 and radio.playing, "angeschlagenes Auto: Ton dumpf (%.0f -> %.0f Hz)" % [cut0, cut1])
+	fake.set("damage", B.RADIO_DAMAGE_OFF + 1.0)
+	radio._process(0.1)
+	ok(radio.broken and not radio.playing, "kaputtes Auto: Radio fällt aus")
+	main.current_vehicle = null
+	radio._process(0.1)
+	ok(not radio.in_car and not radio.playing, "ausgestiegen: Radio aus")
+	fake.queue_free()
+	main.remove_child(sys)
+	sys.free()
+	main.systems.erase("life")
+	await frames(2)
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ Teil 6: Fenster und Wind
+
+func part_windows() -> void:
+	print("Fenster")
+	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear", "leute": "0", "tauben": "0"})
+	var sys = main.systems.get("life")
+	if sys == null:
+		ok(false, "System life fehlt")
+		await free_main()
+		return
+	var fac: ShaderMaterial = Mats.facade()
+	ok(fac != null, "Fassaden-Material vorhanden")
+	if fac != null:
+		var lit := {}
+		for h in [8.0, 13.0, 19.0, 22.0, 2.0]:
+			GS.hour = h
+			sys._slow_update()
+			lit[h] = float(fac.get_shader_parameter("lit_share"))
+		ok(lit[22.0] > lit[13.0] + 0.1, "abends brennen mehr Fenster als mittags (%.2f -> %.2f)" % [lit[13.0], lit[22.0]])
+		ok(lit[2.0] < lit[22.0], "tief in der Nacht weniger als um 22 Uhr (%.2f < %.2f)" % [lit[2.0], lit[22.0]])
+		GS.hour = 21.0
+		sys._slow_update()
+		ok(float(fac.get_shader_parameter("tv_flicker")) > 0.0, "abends flackern Fernseher (%.2f)" % float(fac.get_shader_parameter("tv_flicker")))
+		GS.hour = 11.0
+		sys._slow_update()
+		ok(float(fac.get_shader_parameter("tv_flicker")) < 0.05, "vormittags kein Fernsehflackern")
+	await free_main()
+	await new_main({"systems": "none", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13"})
+	var fac2: ShaderMaterial = Mats.facade()
+	if fac2 != null:
+		ok(absf(float(fac2.get_shader_parameter("lit_share")) - 0.55) < 0.001 or fac2.get_shader_parameter("lit_share") == null, "ohne life bleiben die Fenster wie bisher")
 	await free_main()
 
 

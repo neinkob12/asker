@@ -89,10 +89,10 @@ func _exit_tree() -> void:
 		game.day_night.weather = {}
 		Mats.set_puddles(0.0, 0.0)
 		Mats.set_facade_life(0.55, 0.0, 0.0)
-		var tr: Node = game.systems.get("traffic") if game.get("systems") != null else null
-		if tr != null and tr.get("sim") != null:
-			tr.sim.set("speed_scale", 1.0)
-			tr.sim.set("enabled_density", 1.0)
+		var traffic_sys: Node = game.systems.get("traffic") if game.get("systems") != null else null
+		if traffic_sys != null and traffic_sys.get("sim") != null:
+			traffic_sys.sim.set("speed_scale", 1.0)
+			traffic_sys.sim.set("enabled_density", 1.0)
 
 
 # ------------------------------------------------------------------------------------------------ Wetter
@@ -243,13 +243,13 @@ func _table(tab: Array, h: float) -> float:
 func _update_traffic() -> void:
 	if not B.TRAFFIC_WEATHER_ENABLED or model == null or game.get("systems") == null:
 		return
-	var tr: Node = game.systems.get("traffic")
-	if tr == null or tr.get("sim") == null:
+	var traffic_sys: Node = game.systems.get("traffic")
+	if traffic_sys == null or traffic_sys.get("sim") == null:
 		return
 	var rain := float(model.values["rain"])
 	var fog := float(model.values["fog"])
-	tr.sim.set("speed_scale", (1.0 - (1.0 - B.TRAFFIC_SPEED_RAIN) * rain) * (1.0 - (1.0 - B.TRAFFIC_SPEED_FOG) * fog))
-	tr.sim.set("enabled_density", 1.0 - (1.0 - B.TRAFFIC_DENSITY_RAIN) * rain)
+	traffic_sys.sim.set("speed_scale", (1.0 - (1.0 - B.TRAFFIC_SPEED_RAIN) * rain) * (1.0 - (1.0 - B.TRAFFIC_SPEED_FOG) * fog))
+	traffic_sys.sim.set("enabled_density", 1.0 - (1.0 - B.TRAFFIC_DENSITY_RAIN) * rain)
 
 
 # ------------------------------------------------------------------------------------------------ Testmenü
