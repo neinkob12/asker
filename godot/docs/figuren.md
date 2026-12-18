@@ -49,10 +49,9 @@ Jedes Merkmal hängt von Alter, Geschlecht und Rolle ab.
   (`look["carry"]`), ein Schirm (`look["umbrella"]`, nur bei Regen sichtbar), Handy in der Hand, Kopfhörer.
 - **Rollen:** `civil`, `customer`, `officer` (Polizei in Uniform mit Mütze, keine Waffen), `dealer` (Hein), `clerk` (Verkäufer
   mit Schürze), `driver` (Bahnfahrer mit Dienstmütze), `worker` (Müllwerker mit Warnweste und Schmutz). Der Laden ruft Verkäufer
-  mit der Rolle `dealer` und einem Seed ab 7000 (`PersonLook.outfit_role` macht daraus `clerk`; Hein 31337, Kalle 7741 und
-  Tilda 5532 sind ausgenommen). Wer künftig eine Figur mit der Rolle `dealer` und einem Seed zwischen 7000 und 72535 anlegt,
-  bekommt eine Schürze; entweder einen anderen Seed wählen oder `NOT_CLERK_SEEDS` ergänzen. Für Tests und Galerien kann
-  `Pedestrian.setup(seed, {"outfit": "<rolle>"}, rolle)` das Aussehen unabhängig von der Rolle bestimmen.
+  mit der Rolle `dealer` und `{"outfit": "clerk"}` (`Pedestrian.setup(seed, {"outfit": "<rolle>"}, rolle)` bestimmt das Aussehen
+  unabhängig von der Rolle; so auch die Galerie im Testmenü). Es gibt keine Seed-Bereiche mehr: Eine Figur mit der Rolle `dealer`
+  ohne `outfit` sieht immer aus wie Hein.
 
 Gemessen an 200 gewürfelten Leuten: 200 verschiedene Teile-Kombinationen, 200 verschiedene Aussehen mit Farben, alle sechs Gesichter,
 alle acht Körperbauten, 21 von 20+ Frisuren, alle drei Alter, beide Geschlechter.

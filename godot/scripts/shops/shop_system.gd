@@ -261,7 +261,7 @@ func _build_room(p: ShopPlace) -> void:
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	_room.add_child(clerk)
-	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {}, "dealer")
+	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)

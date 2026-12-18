@@ -44,11 +44,6 @@ const HAIR_M := ["crop", "short", "quiff", "curly", "medium", "afro", "buzz", "s
 const HAIR_F := ["medium", "bob", "long", "ponytail", "bun", "short", "afro", "long", "braids", "wavy", "pigtails", "curly_long", "undercut"]
 ## Frisuren, die unter einer Kopfbedeckung Platz haben (kleinere Aufmaße als der Hut)
 const HAIR_UNDER_HAT := ["crop", "short", "medium", "bob", "long", "ponytail", "buzz", "sidepart", ""]
-## Wer dieses Aussehen mit der Rolle "dealer" bekommt, aber nicht Hein ist, sieht aus wie ein Verkäufer (der Laden ruft mit "dealer").
-const HEIN_SEED := 31337
-const CLERK_SEED_MIN := 7000
-const CLERK_SEED_MAX := 7000 + 65535
-const NOT_CLERK_SEEDS := [31337, 7741, 5532]
 
 
 static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:
@@ -71,16 +66,9 @@ static func _pick(rng: RandomNumberGenerator, list: Array):
 	return list[rng.randi() % list.size()]
 
 
-## Welche Rolle bestimmt das Aussehen? Der Laden ruft Verkäufer mit "dealer" (Hein hat den Seed 31337).
-static func outfit_role(seed_value: int, role: String) -> String:
-	if role == "dealer" and seed_value >= CLERK_SEED_MIN and seed_value <= CLERK_SEED_MAX and not (seed_value in NOT_CLERK_SEEDS):
-		return "clerk"
-	return role
-
-
 ## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein, Verkäufer, Fahrer, Arbeiter).
 static func roll(seed_value: int, role := "civil") -> Dictionary:
-	var out_role := outfit_role(seed_value, role)
+	var out_role := role
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var look := {}
@@ -338,7 +326,7 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	look["carry"] = carry
 	look["grime"] = grime
 	look["wrinkle"] = [rng.randf_range(0.0, 0.12), rng.randf_range(0.2, 0.5), rng.randf_range(0.65, 1.0)][age]
-	look["umbrella"] = rng.randf() < 0.85
+	look["umbrella"] = rng.randf() < FiguresBalance.UMBRELLA_RAIN_SHARE
 	var lip := skin.lerp(Color(0.62, 0.22, 0.24), 0.45 if not female else 0.6) * 0.95
 	if female and rng.randf() < 0.3:
 		lip = Color(0.62, 0.16, 0.2)
