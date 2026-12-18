@@ -308,7 +308,7 @@ func _check_traffic() -> void:
 				continue
 			var pp: Vector3 = _pos[i]
 			var d := Vector2(pp.x, pp.z) - vpos
-			if d.length_squared() > 130.0:
+			if d.length_squared() > B.TRAFFIC_PED_RANGE * B.TRAFFIC_PED_RANGE:
 				continue
 			var lon := d.dot(vdir)
 			if lon < 0.0 or lon > hl + look or absf(d.dot(perp)) > hw:
@@ -361,7 +361,7 @@ func _check_trams() -> void:
 				continue
 			var xf := body.global_transform
 			var hl := float(part["len"]) * 0.5
-			var hw := maxf(float(part.get("half_w", 1.3)), 1.3)
+			var hw := maxf(float(part.get("half_w", B.TRAM_MIN_HALF_WIDTH)), B.TRAM_MIN_HALF_WIDTH)
 			var right := xf.basis.x
 			right.y = 0.0
 			right = right.normalized()
@@ -415,7 +415,7 @@ func _hit_player_by_tram(player: Node3D, _node: Node, from_pos: Vector3, right: 
 	var side := right * (signf(lx) if absf(lx) > 0.05 else 1.0)
 	player.global_position += side * maxf(hw + 0.6 - absf(lx), 0.2) + Vector3(0.0, 0.05, 0.0)
 	if "velocity" in player:
-		player.set("velocity", side * B.TRAM_PLAYER_THROW + Vector3(0.0, B.TRAM_PLAYER_LIFT, 0.0) + tdir * speed * 0.4)
+		player.set("velocity", side * B.TRAM_PLAYER_THROW + Vector3(0.0, B.TRAM_PLAYER_LIFT, 0.0) + tdir * speed * B.TRAM_PLAYER_PUSH)
 	if player.has_method("take_damage"):
 		player.call("take_damage", dmg, from_pos)
 	stats["player_tram"] += 1
@@ -433,7 +433,7 @@ func _overrun_tram(ped: Pedestrian, p: Vector3, tdir: Vector3, speed: float, nod
 		return
 	var key := ped.get_instance_id()
 	var st: Dictionary = _over.get(key, {})
-	if not st.is_empty() and _clock - float(st.get("hit", -9.0)) < 0.8:
+	if not st.is_empty() and _clock - float(st.get("hit", -9.0)) < B.TRAM_OVERRUN_REPEAT:
 		st["t"] = _clock
 		return
 	_over[key] = {"lz": 0.0, "t": _clock, "f": true, "r": true, "hit": _clock}
@@ -590,7 +590,7 @@ func _track_overrun(ped: Pedestrian, p: Vector3, lz: float, lx: float, ax: float
 		var at: float = axle[1]
 		if not bool(st[flag]) and (prev - at) * (lz - at) <= 0.0 and absf(prev - lz) > 0.0001:
 			st[flag] = true
-			var local := Vector3(signf(lx) * 0.7, 0.0, -at)
+			var local := Vector3(signf(lx) * B.OVERRUN_WHEEL_OFFSET, 0.0, -at)
 			_overrun(ped, p, by, dir, speed, car as RigidBody3D, local)
 			if car.get("shake") != null:
 				car.set("shake", clampf(float(car.get("shake")) + B.OVERRUN_SHAKE, 0.0, 1.0))
@@ -651,7 +651,7 @@ func _step_carry() -> void:
 				continue
 			var v := pb.linear_velocity
 			var target: Vector3 = c["vel"]
-			pb.linear_velocity = Vector3(lerpf(v.x, target.x, 0.7), float(c["up"]) if first else v.y, lerpf(v.z, target.z, 0.7))
+			pb.linear_velocity = Vector3(lerpf(v.x, target.x, B.CARRY_GRIP), float(c["up"]) if first else v.y, lerpf(v.z, target.z, B.CARRY_GRIP))
 		keep.append(c)
 	_carry = keep
 

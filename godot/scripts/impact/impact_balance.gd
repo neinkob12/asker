@@ -38,6 +38,7 @@ const NEAR_RANGE := 8.0                  # nur Passanten so nah am Auto werden g
 const HEIGHT_RANGE := 1.6                # höchstens so weit über oder unter dem Auto
 const TRAFFIC_EVERY := 0.05              # Verkehr und Bahn prüfen in diesem Takt (Sekunden); das Auto des Spielers jedes Bild
 const TRAFFIC_RANGE := 90.0              # Fahrzeuge weiter als so weit vom Spieler werden nicht geprüft
+const TRAFFIC_PED_RANGE := 11.4          # Verkehr: nur Passanten so nah an der Fahrzeugmitte werden gegen den Kasten geprüft (Meter, Bus eingeschlossen)
 const TRAFFIC_MIN_SPEED := 1.5           # Verkehrsauto langsamer als das trifft niemanden
 
 # --- Aufstehende unter dem Auto (Auftrag 55, Prüfung): Wer unter oder vor dem Auto aufsteht, hat für diese Zeit keine Kapsel ---
@@ -54,8 +55,11 @@ const LAUNCH_UP_PER_MS := 0.28
 const LAUNCH_UP_MAX := 5.2
 const CARRY_TIME := 0.28                 # so lange rutscht der Körper auf der Haube mit (Sekunden)
 const CARRY_FOLLOW := 0.95               # Anteil des Autotempos, dem Hüfte, Brust und Kopf dabei folgen
+const CARRY_GRIP := 0.7                  # wie fest die Körper je Bild an das Tempo des Autos gezogen werden (0 nichts, 1 sofort)
 const CARRY_BONES := ["DEF-hips", "DEF-spine.002", "DEF-head"]
 const TRAM_LATERAL_MARGIN := 0.12        # Bahn: Passanten erst so weit neben dem Wagenkasten (Wartende stehen mind. 1,7 m von der Achse)
+const TRAM_MIN_HALF_WIDTH := 1.3         # Bahn: halbe Breite des Kastens mindestens so viel (Meter)
+const TRAM_OVERRUN_REPEAT := 0.8         # Bahn über einem Liegenden: höchstens alle so viele Sekunden Schaden, Blut und Ton
 const TRAM_SIDE_THROW := 0.8             # Bahn: Wurf zur Seite (Anteil), neben dem nach vorn
 
 # --- Rückwirkung auf das Fahrzeug ---
@@ -73,6 +77,7 @@ const OVERRUN_DAMAGE_PER_MS := 2.5
 const OVERRUN_BUMP := 0.45               # Stoß nach oben auf das Auto je Achse (m/s Geschwindigkeitsänderung)
 const OVERRUN_SHAKE := 0.2
 const OVERRUN_SLIDE := 0.35              # eine Leiche rutscht je Achse so viele Meter mit
+const OVERRUN_WHEEL_OFFSET := 0.7       # seitlicher Abstand der Räder von der Mitte, an dem der Stoß nach oben am Auto ansetzt (Meter)
 const OVERRUN_PUSH := 1.4                # Ragdoll: Stoß in Fahrtrichtung und nach unten (m/s)
 const OVERRUN_BLOOD := 0.55              # Blutmenge je Achse (1 = ein Treffer)
 
@@ -100,4 +105,5 @@ const TRAM_PLAYER_DAMAGE_PER_MS := 9.0
 const TRAM_PLAYER_MIN_SPEED := 1.0       # langsamer als das schiebt die Bahn den Spieler nur weg (altes Verhalten)
 const TRAM_PLAYER_THROW := 7.0           # Wurf des Spielers zur Seite (m/s), dazu TRAM_PLAYER_LIFT nach oben
 const TRAM_PLAYER_LIFT := 3.5
+const TRAM_PLAYER_PUSH := 0.4            # der Spieler fliegt zusätzlich mit so viel Anteil des Bahntempos in Fahrtrichtung
 const TRAM_PLAYER_COOLDOWN := 2.0
