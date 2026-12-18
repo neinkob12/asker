@@ -63,11 +63,11 @@ Umkreis von 45 m als Besitzer auf den Spieler zu (`confront`).
 
 ## Die Pistole in der Hand (`hands.gd`)
 
-Teile (Maße in m, Waffe selbst: Lauf nach −Z, oben +Y): Schlitten als eigener Knoten (`gun_slide`, dunkel, mit Rillen hinten,
-Auswurffenster, Kimme mit zwei Pfosten, heller Korn, Laufspitze mit dunklem Loch), Griffstück heller (`GUN_COLORS.frame`) mit
-Abzugsbügel und Abzug, Griff 15 Grad nach hinten (`GUN_GRIP_TILT`) mit Rillen, Magazin als eigener Knoten (`gun_mag`) mit
-Magazinboden. Die Waffe ist 1,3-fach vergrößert (`GUN_SCALE`) und hat ein eigenes Eigenleuchten (`GUN_LIFT`), damit sie
-nachts lesbar bleibt.
+**Seit Auftrag 55 (Strang hands) baut `WeaponModels` (`scripts/weapons/weapon_models.gd`) die Modelle** (Pistole, Revolver, Schrotflinte,
+MP, Schläger, Messer; Marker `Muzzle`, `Grip`, `Support`, `EjectPort`, bewegliche Teile `Slide`, `Mag`, `Hammer`, `Cylinder`, `Pump`, `Bolt`),
+`Hands` zeigt sie mit `set_weapon(id)`; Maße, Haltungen und Stellwerte stehen in `godot/docs/haende.md` und `scripts/hands_balance.gd`
+(Maßstab je Waffe in `WEAPONS`, Eigenleuchten `GUN_LIFT`). Die alten Namen `gun_slide`, `gun_mag`, `GUN_COLORS`, `GUN_SCALE`, `GUN_HOLD` gibt es
+nicht mehr. Die Beschreibung der Haltungen darunter gilt weiter sinngemäß (`GUN_AIM_SHIFT` heißt jetzt `HandsBalance.AIM_SHIFT_LEGACY`).
 
 * **Hüfte:** rechte untere Bildhälfte, Lauf zur Mitte gedreht (`GUN_YAW_HIP`), von oben und links zu sehen (Seite, Oberkante).
 * **Zielen** (`set_aim(1)`): die Hände wandern zur Bildmitte (`GUN_AIM_SHIFT`), Gieren auf 0, Kimme und Korn liegen in einer
@@ -115,7 +115,7 @@ Ohne das System `crime` (Haken nicht gesetzt) bleibt alles beim Alten: verfolgen
 
 1. Eintrag in `WeaponDefs.DEFS` (Felder im Kopf der Datei erklärt: `damage`, `zones`, `mag`, `reserve_max`, `fire_interval`,
    Streuung, Rückstoß, `range`, `loudness`, `reload_time`, `price`, `ammo_price`, `ammo_pack`, `sound`).
-2. Modell in `Hands` (`_build_gun`, Farben `GUN_COLORS`) und, wenn sie anders klingen soll, ein Klang in
+2. Modell in `WeaponModels` (eine `static func` mit Markern, Eintrag in `IDS`) samt Werten in `HandsBalance.WEAPONS` und, wenn sie anders klingen soll, ein Klang in
    `tools/build_crime_audio.py` (dann `sound` setzen).
 3. Ein Zug im Fenster von `ArmsDealer.open_window` (Knopf mit `buy_weapon(id)`); `Armory.toggle()` zieht noch fest die Pistole,
    eine Auswahl müsste dort ergänzt werden.
