@@ -95,6 +95,29 @@ func _initialize() -> void:
 		if p.get("figure_life") != null and is_finite(float(p.figure_life.t)):
 			alive_life += 1
 	ok(alive_life > 0, "Passanten leben nach Neuem Spiel weiter", "(%d)" % alive_life)
+	# Läden: der Verkäufer trägt die Schürze (der Laden bestellt das Aussehen ausdrücklich)
+	var shops: Node = main.systems.get("shops")
+	if shops != null:
+		var place = null
+		for p in shops.all_shops():
+			if p.is_open():
+				place = p
+				break
+		if place != null:
+			shops.enter(place, false)
+			var w := 0
+			while shops.current_shop() == null and w < 200:
+				await physics_frame
+				w += 1
+			await _frames(10)
+			var cl = place.clerk
+			ok(cl != null and cl.look["outfit"] == "clerk" and cl.look["layer"] == "apron" and cl.role == "dealer", "Verkäufer im Laden hat die Schürze und die Rolle dealer")
+			ok(cl != null and cl.figure_life != null, "Verkäufer trägt PersonLife")
+			shops.leave(false)
+			await _frames(60)
+			ok(shops.current_shop() == null, "Laden wieder verlassen")
+		else:
+			ok(true, "kein Laden offen (übersprungen)")
 	# Speichern und Laden
 	gs.save()
 	ok(true, "Speichern läuft durch")

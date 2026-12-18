@@ -85,8 +85,9 @@ func _looks() -> void:
 	ok(PersonLook.key(a) == PersonLook.key(b), "gleicher Seed gibt dieselbe Person")
 	ok(PersonLook.key(PersonLook.roll(4242, "civil")) != PersonLook.key(PersonLook.roll(4243, "civil")), "anderer Seed gibt eine andere Person")
 	# Rollen
-	var clerk := PersonLook.roll(7123, "dealer")
-	ok(clerk["outfit"] == "clerk" and clerk["layer"] == "apron", "Verkäufer (Rolle dealer mit Laden-Seed) trägt eine Schürze", "(%s)" % clerk["layer"])
+	var clerk := PersonLook.roll(7123, "clerk")
+	ok(clerk["outfit"] == "clerk" and clerk["layer"] == "apron", "Verkäufer (Aussehen clerk) trägt eine Schürze", "(%s)" % clerk["layer"])
+	ok(PersonLook.roll(7123, "dealer")["outfit"] == "dealer", "Rolle dealer ohne ausdrückliches Aussehen bleibt Händler, auch mit Laden-Seed")
 	var hein := PersonLook.roll(31337, "dealer")
 	ok(hein["outfit"] == "dealer" and hein["top"] == "vest" and hein["glasses"] == "round", "Hein bleibt Hein")
 	var cop := PersonLook.roll(77, "officer")
