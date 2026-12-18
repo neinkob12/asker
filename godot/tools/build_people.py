@@ -203,14 +203,18 @@ class Part:
         self.bm = bmesh.new()
         self.slot_l = self.bm.verts.layers.int.new("slot")
         self.shade_l = self.bm.verts.layers.float.new("shade")
+        self.au_l = self.bm.verts.layers.float.new("au")     # örtliche Koordinate (blau/alpha der Eckpunktfarbe), nur Augen
+        self.av_l = self.bm.verts.layers.float.new("av")
         self.wts = {}  # Vert-Index -> Liste (Knochen, Gewicht)
         self.verts = []  # (bmvert, weights)
         self.refs = {}   # Fläche -> Bezugspunkt (die Normale zeigt von ihm weg)
 
-    def vert(self, p, wf, slot, shade=1.0):
+    def vert(self, p, wf, slot, shade=1.0, aux=(0.0, 1.0)):
         v = self.bm.verts.new(Vector(p))
         v[self.slot_l] = SLOT[slot] if isinstance(slot, str) else slot
         v[self.shade_l] = shade
+        v[self.au_l] = aux[0]
+        v[self.av_l] = aux[1]
         v.index = len(self.verts)
         self.verts.append((v, normalize(wf(Vector(p)))))
         return v
@@ -262,7 +266,7 @@ class Part:
                 self.tri(row[k], row[(k + 1) % sides], cv, ref)
         return rv
 
-    def box(self, c, size, wf, slot, shade=1.0, rot=None):
+    def box(self, c, size, wf, slot, shade=1.0, rot=None, aux=False):
         if LOD[0] and max(size) < LOD_MIN_BOX:
             return []
         sx, sy, sz = size[0] / 2, size[1] / 2, size[2] / 2
@@ -274,7 +278,7 @@ class Part:
             p = Vector((x, y, z))
             if rot is not None:
                 p = rot @ p
-            pts.append(self.vert(Vector(c) + p, wf, slot, shade))
+            pts.append(self.vert(Vector(c) + p, wf, slot, shade, (1.0 if i & 1 else 0.0, 1.0 if i & 2 else 0.0) if aux else (0.0, 1.0)))
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
             self.quad(*[pts[i] for i in f], ref=Vector(c))
         return pts
@@ -301,12 +305,16 @@ class Part:
         pos = []
         shade = []
         slot = []
+        au = []
+        av = []
         joints = []
         weights = []
         for v in order:
             pos.append(tuple(v.co))
             shade.append(v[self.shade_l])
             slot.append(v[self.slot_l])
+            au.append(v[self.au_l])
+            av.append(v[self.av_l])
             ws = self.verts[v.index][1]
             js = [BONE_INDEX[b] for b, _ in ws] + [0] * (4 - len(ws))
             wv = [w for _, w in ws] + [0.0] * (4 - len(ws))
@@ -319,7 +327,7 @@ class Part:
                 idx.append(used[v.index])
         bm.free()
         return dict(pos=np.array(pos, dtype=np.float32), shade=np.array(shade, dtype=np.float32),
-                    slot=np.array(slot, dtype=np.int32), joints=np.array(joints, dtype=np.int32),
+                    slot=np.array(slot, dtype=np.int32), au=np.array(au, dtype=np.float32), av=np.array(av, dtype=np.float32), joints=np.array(joints, dtype=np.int32),
                     weights=np.array(weights, dtype=np.float32), idx=np.array(idx, dtype=np.int32))
 
 
@@ -722,8 +730,8 @@ def build_head(face):
     ex = F["eye_x"]
     es = F["eye_s"]
     for sg in (1, -1):
-        P.box((sg * ex, ye, ze - 0.001), (0.032 * es, (0.020 if not f else 0.022) * es, 0.006), w_head, "eyewhite", shade=1.0)
-        P.box((sg * ex + sg * 0.001, ye, ze + 0.002), (0.014 * es, 0.016 * es, 0.006), w_head, "iris", shade=1.0)
+        P.box((sg * ex, ye, ze - 0.001), (0.032 * es, (0.020 if not f else 0.022) * es, 0.006), w_head, "eyewhite", shade=1.0, aux=True)
+        P.box((sg * ex + sg * 0.001, ye, ze + 0.002), (0.014 * es, 0.016 * es, 0.006), w_head, "iris", shade=1.0, aux=True)
         # Brauen
         bh, bt = F["brow"]
         P.box((sg * ex, ye + bh, ze - 0.001), (0.042, bt, 0.008), w_head, "brow", shade=1.0)
@@ -1258,7 +1266,8 @@ def main():
         col = np.zeros((n, 4), dtype=np.float32)
         col[:, 0] = d["slot"] / 255.0
         col[:, 1] = np.clip(d["shade"], 0, 1)
-        col[:, 3] = 1.0
+        col[:, 2] = d["au"]      # blau und alpha: örtliche Koordinate der Augen (0..1), sonst 0 und 1
+        col[:, 3] = d["av"]
         blob += col.tobytes()
         blob += d["idx"].tobytes()
         index[P.name] = dict(off=off, v=n, t=t)

@@ -78,8 +78,9 @@ im Rot-Kanal der Scheitelpunktfarbe (`r = Platz/255`), die Schattierung im Grün
 liegt in UV und UV2, weil der Scheitelpunkt nach dem Skinning schon bewegt ist.
 
 - **Haut:** weiche Poren, Stirn-, Augen- und Mundfalten (nach `wrinkle` skaliert), Altersflecken, Streiflicht an den Rändern.
-- **Augen:** Glanz, Lidschlag (Mischung zur Hautfarbe), Iris verschiebt sich mit dem Blick (Instanz-Wert `gaze`), Linsen und
-  Metall bei Brillen.
+- **Augen:** Augapfel als Mandel mit Lidschatten, runde Iris mit Pupille und Lichtpunkt (aus einer örtlichen Koordinate in Blau
+  und Alpha der Eckpunktfarbe, die nur die Augen-Kästchen tragen; außerhalb der Form wird nichts gezeichnet), Glanz,
+  Lidschlag (Mischung zur Hautfarbe), Iris verschiebt sich mit dem Blick (Instanz-Wert `gaze`), Linsen und Metall bei Brillen.
 - **Stoff:** feines Gewebe (mit `fwidth` ausgeblendet, damit nichts flimmert), Falten-Rauschen, Schmutz an Knien, Ellbogen und
   Saum (`grime`), Nässe (`wet`: dunkler und glänzender), Nacht-Aufheller (`lift`).
 - **Normalen:** weich im GDScript berechnet (`PersonModel._smooth_normals`), je Farbplatz gemischt mit der flachen Normale

@@ -25,6 +25,7 @@ instance uniform vec3 head_u = vec3(0.0, 1.0, 0.0);
 varying float slot_f;
 varying float shade_f;
 varying vec3 rest;
+varying vec2 eye_uv;                // örtliche Koordinate auf Augapfel und Iris (0..1), aus Blau und Alpha der Eckpunktfarbe
 
 const float KNEE_Y = 0.53;
 const float ELBOW_X = 0.466;
@@ -48,6 +49,7 @@ void vertex() {
 	slot_f = COLOR.r * 255.0;
 	shade_f = COLOR.g;
 	rest = vec3(UV, UV2.x);
+	eye_uv = vec2(COLOR.b, COLOR.a);
 	if (int(slot_f + 0.5) == 8) {
 		// Die Iris folgt dem Blick: ein Stück in der Ebene des Kopfes verschieben
 		VERTEX += (head_r * gaze.x + head_u * gaze.y) * 0.0062;
@@ -107,9 +109,24 @@ void fragment() {
 		spec = 0.9;
 		// Lidschlag: Augen schließen sich zur Haut
 		c = mix(c, skin_c * 0.93, clamp(blink * 1.4, 0.0, 1.0));
+		vec2 q = (eye_uv - 0.5) * 2.0;
 		if (s == 8) {
-			// Pupille in der Mitte der Iris: dunkler Kern
-			c *= 0.75;
+			// Iris rund, Pupille in der Mitte, ein Lichtpunkt
+			float rr = length(q);
+			if (rr > 1.0) {
+				discard;
+			}
+			c *= mix(0.18, 1.0, smoothstep(0.30, 0.46, rr));
+			c = mix(c, vec3(1.0), 0.85 * smoothstep(0.30, 0.14, length(q - vec2(0.38, 0.42))));
+			c *= mix(1.0, 0.7, smoothstep(0.75, 1.0, rr));
+		} else {
+			// Augapfel als Mandel: oben flacher, unten runder; am Oberlid ein Schatten
+			float e = length(vec2(q.x, q.y * (q.y > 0.0 ? 1.25 : 1.05)));
+			if (e > 1.0) {
+				discard;
+			}
+			c = mix(c, skin_c * 0.7, 0.5 * smoothstep(0.35, 0.95, q.y));
+			c *= mix(1.0, 0.82, smoothstep(0.6, 1.0, abs(q.x)));
 		}
 	} else if (s == 16) {
 		rough = 0.06;
