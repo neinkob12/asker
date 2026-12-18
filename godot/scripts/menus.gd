@@ -167,8 +167,18 @@ func button(text: String, cb: Callable, size := 18) -> Button:
 
 
 ## Ein Schalter an/aus im Pausenmenü, etwa "Blut". `getter` liefert bool, `setter` bekommt den neuen Wert.
-func add_pause_toggle(label: String, getter: Callable, setter: Callable) -> void:
-	pause_toggles.append({"label": label, "get": getter, "set": setter})
+## Mit `stages` (Liste von Namen, etwa ["aus", "wenig", "viel"]) liefert `getter` die Nummer der Stufe, ein Klick schaltet zur
+## nächsten weiter und `setter` bekommt die neue Nummer (Auftrag 55: Blut).
+func add_pause_toggle(label: String, getter: Callable, setter: Callable, stages: Array = []) -> void:
+	pause_toggles.append({"label": label, "get": getter, "set": setter, "stages": stages})
+
+
+func _toggle_text(entry: Dictionary) -> String:
+	var cur: Variant = (entry["get"] as Callable).call()
+	var stages: Array = entry.get("stages", [])
+	if not stages.is_empty():
+		return "%s: %s" % [entry["label"], stages[clampi(int(cur), 0, stages.size() - 1)]]
+	return "%s: %s" % [entry["label"], "an" if cur else "aus"]
 
 
 ## Eine eigene Seite im Pausenmenü, etwa "Klangprobe": ein Knopf mit `label`; ein Klick zeigt die Überschrift, den Inhalt
@@ -227,10 +237,14 @@ func open_pause() -> void:
 	switches.append(amb)
 	for tg in pause_toggles:
 		var entry: Dictionary = tg
-		var tb := _btn("%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"], func() -> void: pass)
+		var tb := _btn(_toggle_text(entry), func() -> void: pass)
 		tb.pressed.connect(func() -> void:
-			(entry["set"] as Callable).call(not (entry["get"] as Callable).call())
-			tb.text = "%s: %s" % [entry["label"], "an" if (entry["get"] as Callable).call() else "aus"])
+			var stages: Array = entry.get("stages", [])
+			if stages.is_empty():
+				(entry["set"] as Callable).call(not (entry["get"] as Callable).call())
+			else:
+				(entry["set"] as Callable).call((int((entry["get"] as Callable).call()) + 1) % stages.size())
+			tb.text = _toggle_text(entry))
 		switches.append(tb)
 	_pause_rows(v, switches)
 	var pages: Array = []
