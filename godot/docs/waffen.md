@@ -139,8 +139,9 @@ Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tab
 `godot --headless --path godot --script tools/check_arms.gd` (190 Prüfungen, 45 bis 110 s je nach Last): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
-Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Randfälle (Gegenprüfung, 66 Prüfungen) in `tools/check_arms_edge.gd`: Laden mit gezogener Waffe, kaputte Spielstände, Waffe ohne Magazin-Eintrag, Ausholen bei Menü
-und Blende, Wegstecken im Schlag, Durchschalten, freigegebene Blutende, Neues Spiel (F9) mitten im Schlag, Händler an den Rändern. Dazu weiter `check_crime.gd`
+Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Randfälle (Gegenprüfung, 75 Prüfungen; mit erfasster Maus 84) in `tools/check_arms_edge.gd`: Laden mit gezogener Waffe, kaputte Spielstände, Waffe ohne Magazin-Eintrag, Ausholen bei Menü
+und Blende, Wegstecken im Schlag, Durchschalten, freigegebene Blutende, Neues Spiel (F9) mitten im Schlag, Händler an den Rändern, die Tasten 1 bis 6 und Q über echte Eingabe-Aktionen. Maustaste und Mausrad lassen sich kopflos nicht erfassen (`Input.mouse_mode` bleibt sichtbar):
+dieser Teil der Prüfung läuft dort nur mit erfasster Maus; er wurde einmal mit erzwungener Erfassung durchlaufen (Ausholen, Schlag, MP-Dauerfeuer 14 Schuss in einer Sekunde, Rad, Rad bei offenem Menü). Dazu weiter `check_crime.gd`
 (69, an das Munitionsmodell angepasst) und `check_cheats.gd` (49).
 
 Bild der Anzeige (Leiste, Munition, Fadenkreuz; ohne die Stadt, Sekunden): `xvfb-run -a godot --path godot --rendering-driver vulkan

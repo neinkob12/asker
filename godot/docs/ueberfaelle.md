@@ -29,7 +29,7 @@ sind Attrappen). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (nu
 ## Bedienung
 
 * **Mehrere Waffen (Auftrag 55, Einzelheiten in `waffen.md`):** **1–6** wählen (Pistole, Revolver, Schrot, MP, Schläger, Messer), **Mausrad**
-  wechselt, **Q** zieht die zuletzt benutzte Waffe oder steckt weg. Die Auswahlleiste unten in der Mitte zeigt kurz nach jedem Wechsel, was man hat.
+  wechselt, **Q** zieht die zuletzt benutzte Waffe oder steckt weg. Die Auswahlleiste unten rechts (über der Munition) zeigt kurz nach jedem Wechsel, was man hat.
 * **Q** Waffe ziehen oder wegstecken, **linke Maustaste** ein Schuss je Klick (MP: gedrückt halten), **rechte** zielen (Zoom, kleinere Streuung), **R** nachladen.
   Ohne gezogene Waffe bleibt alles wie vorher (Fäuste, rechte Maustaste = Deckung). Im Auto, auf dem Rad, am Boden und in der Blende
   steckt die Waffe weg.

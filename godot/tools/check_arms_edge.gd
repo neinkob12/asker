@@ -108,6 +108,7 @@ func _initialize() -> void:
 	await part_new_game_midway()
 	part_dealer_edges()
 	await part_dealer_window_twice()
+	await part_real_input()
 
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -415,3 +416,107 @@ func part_dealer_window_twice() -> void:
 	dealer.buy_weapon("pistol")
 	await frames(2)
 	ok(armory.has_weapon("pistol"), "Kauf ohne offenes Fenster geht (ohne Fehler)")
+
+
+# --- Der echte Eingabeweg (Aktionen statt Aufrufe) ---
+
+func tap(action: String) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
+	await physics_frame
+
+
+func part_real_input() -> void:
+	print("Eingabe über Aktionen")
+	var pl = main.player
+	clear_area()
+	fresh_armory()
+	armory.spread_override = 0.0
+	for id in WeaponDefs.ORDER:
+		armory.give(String(id))
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await frames(3)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if not captured:
+		print("  (Maus lässt sich kopflos nicht erfassen: Maustaste und Rad entfallen, die Tasten laufen)")
+	ok(pl.can_act() and not main.menus.is_open(), "Spieler kann handeln")
+	await tap("weapon_2")
+	ok(armory.current == "revolver", "Taste 2 zieht den Revolver (%s)" % armory.current)
+	await tap("weapon_2")
+	ok(armory.current == WeaponDefs.FISTS, "Taste 2 noch einmal steckt ihn weg")
+	await tap("weapon_5")
+	ok(armory.current == "bat" and pl.melee_drawn and not pl.weapon_drawn, "Taste 5 zieht den Schläger")
+	await tap("weapon_toggle")
+	ok(armory.current == WeaponDefs.FISTS, "Q steckt weg")
+	await tap("weapon_toggle")
+	ok(armory.current == "bat", "Q zieht die zuletzt benutzte Waffe (Schläger)")
+	await tap("weapon_1")
+	ok(armory.current == "pistol" and pl.weapon_drawn and not pl.melee_drawn, "Taste 1 wechselt vom Schläger zur Pistole")
+	await tap("weapon_3")
+	ok(armory.current == "shotgun" and armory.last_used == "shotgun", "Taste 3: Schrotflinte, Q merkt sie sich")
+	await tap("weapon_6")
+	ok(armory.current == "knife" and not pl.weapon_drawn and pl.melee_drawn, "Taste 6: Messer, Schusswaffe ist weg")
+	await tap("weapon_5")
+	if not captured:
+		armory.holster()
+		return
+	# Schlag mit Ausholen über die Maustaste: halten, loslassen, Treffer
+	await frames(20)
+	var p = await put_ped(1.5, 9800)
+	armory.cooldown = 0.0
+	var hp: float = p.health
+	Input.action_press("attack")
+	await frames(3)
+	ok(armory.melee_state() == "charge", "Maustaste gehalten: Ausholen")
+	await frames(20)
+	ok(armory.charge_fraction() > 0.4, "…und die Kraft wächst (%.2f)" % armory.charge_fraction())
+	pl.rotation.y = 0.0
+	Input.action_release("attack")
+	await frames(40)
+	ok(armory.swings_total == 1 and p.health < hp, "Loslassen schlägt zu: ein Schlag, Gesundheit %.0f → %.0f" % [hp, p.health])
+	p.global_position = ahead(120.0, 120.0)
+	# Dauerfeuer der Maschinenpistole über die gehaltene Maustaste
+	await tap("weapon_4")
+	ok(armory.current == "smg", "Taste 4 zieht die Maschinenpistole")
+	await frames(20)
+	armory.cooldown = 0.0
+	var before: int = armory.shots_total
+	Input.action_press("attack")
+	await frames(60)
+	Input.action_release("attack")
+	var burst: int = armory.shots_total - before
+	ok(burst >= 8 and burst <= 16, "eine Sekunde gehalten: %d Schuss (Dauerfeuer)" % burst)
+	await frames(10)
+	var after_release: int = armory.shots_total
+	await frames(20)
+	ok(armory.shots_total == after_release, "Maustaste los: es hört auf zu schießen")
+	# Mausrad
+	armory.holster()
+	await frames(20)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	root.push_input(wheel)
+	await frames(3)
+	ok(armory.current == "pistol", "Mausrad hoch zieht die erste Waffe (%s)" % armory.current)
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	root.push_input(wheel)
+	await frames(30)
+	ok(armory.current == "revolver", "noch einmal: die nächste (%s)" % armory.current)
+	# Mit offenem Menü tut das Rad nichts
+	main.menus.open_custom("edge_test2", Label.new(), 300.0, "right")
+	await frames(3)
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	root.push_input(wheel)
+	await frames(3)
+	ok(armory.current == "revolver", "Menü offen: das Rad schaltet nicht")
+	main.menus.close()
+	await frames(3)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	armory.holster()
