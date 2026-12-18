@@ -107,6 +107,7 @@ solange der Spieler weit weg ist (`PIGEON_ACTIVE_RANGE`).
 * Scheuchen: Spieler näher als 4,2 m (läuft er, 7 m), Fahrzeug unter 12 m und schneller als 3,5 m/s (Gruppe `traffic_vehicles`),
   Schuss (`weapon_fired`) und Verbrechen (`crime`, Stärke ab 20). Aufgescheuchte scheuchen Nachbarn mit.
 * Flug: Boids light (Zusammenhalt, Abstand, Rückkehr zur Futterstelle), 3 bis 7,5 s, dann Landeanflug, oft an anderer Stelle.
+* Bei kräftigem Regen (ab `PIGEON_RAIN_LEAVE` 0,6) suchen alle Schutz (sie fliegen ab und sind weg), unter 0,35 kommen sie wieder.
 * Nachts (22 bis 5 Uhr) schlafen die Tauben (sie fliegen noch 5 s, dann unsichtbar); Krähen sind nur in manchen Nächten da
   (55 % der Tage, aus dem Tag gewürfelt) und krächzen selten. Alle Würfe aus einem eigenen Generator mit festem Samen.
 
@@ -131,7 +132,7 @@ still. Der gewählte Sender liegt im Spielstand (Abschnitt `life`, Schlüssel `r
 
 Gruppe **Wetter**: ein Knopf je Zustand (klar, bewölkt, leichter Regen, Schauer, Gewitter, Nebel), „automatisch“ (zurück zum
 Tagesplan), „Blitz und Donner“. Gruppe **Leben**: Gesprächsgruppe, Raucher, Wartender, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste
-(je „vor dir“), „Leute wegschicken“, „Tauben auffliegen lassen“, „Radiosender wechseln“; Ort „Zu den Tauben“.
+(je „vor dir“), „Leute wegschicken“, „Tauben auffliegen lassen“, „Radiosender wechseln“; Orte „Zu den Tauben“ und „Zum Straßenmusiker“.
 
 ## Prüfen
 

@@ -48,6 +48,7 @@ var _crow_day := -1
 var _crows_tonight := false
 var _hour_cache := 12.0
 var _scatter_wait := 0.0
+var _rain_gone := false                # bei kräftigem Regen suchen sie Schutz (unsichtbar), mit Hysterese
 
 
 func setup(sys: Node) -> void:
@@ -214,7 +215,7 @@ func _update_presence(hour: float) -> void:
 		_crows_tonight = (absi(day * 7919 + 13) % 100) < 55
 	for b: Bird in birds:
 		if b.crow:
-			var want := B.CROWS_ENABLED and _crows_tonight and _crow_hour(hour)
+			var want := B.CROWS_ENABLED and _crows_tonight and _crow_hour(hour) and not _rain_gone
 			if want and b.mode == Mode.GONE:
 				b.mode = Mode.GROUND
 				b.home = clampi(1 + (birds.find(b) % 2), 0, homes.size() - 1)
@@ -222,7 +223,7 @@ func _update_presence(hour: float) -> void:
 			elif not want and (b.mode == Mode.GROUND or b.mode == Mode.LAND):
 				_fly_away(b)
 		else:
-			var want_p := not _sleeping_hour(hour)
+			var want_p := not _sleeping_hour(hour) and not _rain_gone
 			if want_p and b.mode == Mode.GONE:
 				b.mode = Mode.GROUND
 				b.home = active_home
@@ -233,6 +234,8 @@ func _update_presence(hour: float) -> void:
 
 ## Tauben schlafen nachts, Krähen sind nur in manchen Nächten da: wer jetzt nicht da sein soll, landet nicht mehr und verschwindet.
 func _must_leave(b: Bird) -> bool:
+	if _rain_gone:
+		return true
 	if b.crow:
 		return not (B.CROWS_ENABLED and _crows_tonight and _crow_hour(_hour_cache))
 	return _sleeping_hour(_hour_cache)
@@ -359,6 +362,11 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	_scatter_wait = maxf(0.0, _scatter_wait - delta)
 	_hour_cache = GameState.hour
+	var rain: float = float(system.rain_amount()) if system != null and system.has_method("rain_amount") else 0.0
+	if rain >= B.PIGEON_RAIN_LEAVE:
+		_rain_gone = true
+	elif rain < B.PIGEON_RAIN_RETURN:
+		_rain_gone = false
 	_update_presence(_hour_cache)
 	var pp := _player_pos()
 	# Der Schwarm bleibt am nächsten Ort zum Spieler, wechselt aber ab und zu die Futterstelle

@@ -428,6 +428,23 @@ func part_pigeons() -> void:
 			crows_up += 1
 	ok(crows_up == 0, "in einer Nacht ohne Krähen ist keine da (%d)" % crows_up)
 	hold_hour = -1.0
+	# Regen: bei kräftigem Regen sind die Tauben weg, danach kommen sie wieder
+	hold_hour = 13.0
+	sys.set_weather("shower")
+	for i in 40:
+		sys._process(0.5)
+	await run_node(pig, 20.0, 0.1)
+	var in_rain := 0
+	for b in pig.birds:
+		if b.mode != 3:
+			in_rain += 1
+	ok(in_rain == 0, "bei Schauer suchen die Tauben Schutz (%d noch da)" % in_rain)
+	sys.set_weather("clear")
+	for i in 80:
+		sys._process(0.5)
+	await run_node(pig, 20.0, 0.1)
+	ok(pig.count_mode(0) >= B.PIGEON_COUNT - 2, "nach dem Regen sind sie wieder da (%d am Boden)" % pig.count_mode(0))
+	hold_hour = -1.0
 	# Abschalten: nichts bleibt
 	var had_mmi: int = pig.get_child_count()
 	main.remove_child(sys)
@@ -736,7 +753,7 @@ func part_menu() -> void:
 		groups[e[0]] = groups.get(e[0], 0) + 1
 	ok(groups.get("Wetter", 0) >= 8, "Gruppe Wetter hat %d Knöpfe (sechs Zustände, automatisch, Blitz)" % groups.get("Wetter", 0))
 	ok(groups.get("Leben", 0) >= 10, "Gruppe Leben hat %d Knöpfe (Leute, Tauben, Radio …)" % groups.get("Leben", 0))
-	ok(places.has("Zu den Tauben"), "Ort „Zu den Tauben“ vorhanden")
+	ok(places.has("Zu den Tauben") and places.has("Zum Straßenmusiker"), "Orte „Zu den Tauben“ und „Zum Straßenmusiker“ vorhanden")
 	var all_text := true
 	var errors_before := 0
 	for e in entries:

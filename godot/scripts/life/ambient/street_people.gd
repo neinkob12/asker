@@ -973,6 +973,7 @@ func collect(d: Dictionary) -> void:
 			var fwd: Vector3 = -game.player.global_transform.basis.z
 			var n := spawn_now(kind, p + Vector3(fwd.x, 0.0, fwd.z) * 6.0)
 			return "%s: %d Figuren" % [label, n])
+	d["place"].call("Zum Straßenmusiker", _busker_spot + Vector3(2.5, 0.3, 2.5))
 	d["add"].call("Leben", "Leute wegschicken", func() -> String:
 		var n := entries.size()
 		clear_all()
