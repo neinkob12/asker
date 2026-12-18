@@ -124,7 +124,7 @@ func _initialize() -> void:
 	part_loud()
 	part_save()
 	part_dealer()
-	part_hud()
+	await part_hud()
 	part_audio()
 	part_cheats()
 
@@ -671,6 +671,14 @@ func part_hud() -> void:
 	ok(hud.ammo_label.text == "%d / %d" % [armory.mag(), armory.reserve()], "Anzeige zeigt Magazin / Reserve (%s)" % hud.ammo_label.text)
 	ok(hud.ammo_state.text == "Schrot", "unter der Zahl steht die Munitionsart (%s)" % hud.ammo_state.text)
 	ok(hud.bar_panel.visible, "Auswahlleiste sichtbar")
+	root.size = Vector2i(1600, 900)               # ohne Fenster ist die Fläche winzig: wie im Spiel rechnen
+	await frames(4)
+	var vp := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size)
+	var bar_r: Rect2 = hud.bar_panel.get_global_rect()
+	var am_r: Rect2 = hud.ammo_panel.get_global_rect()
+	ok(vp.encloses(bar_r) and vp.encloses(am_r), "Leiste (%.0f×%.0f) und Munitionsanzeige liegen im Bild (%.0f×%.0f)" % [bar_r.size.x, bar_r.size.y, vp.size.x, vp.size.y])
+	ok(not bar_r.intersects(am_r) and bar_r.end.y <= am_r.position.y + 0.5, "Leiste steht über der Munitionsanzeige, nichts überdeckt sich")
+	ok(bar_r.size.x < vp.size.x * 0.45, "Leiste bleibt schmal (%.0f px von %.0f)" % [bar_r.size.x, vp.size.x])
 	var visible_slots := 0
 	for id in hud.bar_slots:
 		if (hud.bar_slots[id]["panel"] as Control).visible:
