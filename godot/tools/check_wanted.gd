@@ -5,7 +5,8 @@ extends SceneTree
 ## (belebt Verletzte, deckt Tote zu und räumt ab), Feuerwehr, Sterne und Pfeil im HUD, Spielstand, Lauf allein.
 ## Alles mit Zahlen, ohne Bild, endet immer mit quit().
 ##   godot --headless --path godot --script tools/check_wanted.gd
-## Teile: `-- --only=lonely|witness|level|cars|ems`. Läuft mit `--systems=traffic,crime,wanted,cheats`.
+## Teile: `-- --only=lonely|witness|level|cars|ems|ems2`; ohne Angabe laufen level, witness, cars und die Anzeige (ems und ems2
+## brauchen je etwa zwei Minuten und laufen einzeln). Läuft mit `--systems=traffic,crime,wanted,cheats`.
 
 var failures = 0
 var checks = 0
@@ -89,14 +90,17 @@ func _initialize() -> void:
 	ok(tr != null and tr.enabled, "Verkehr läuft")
 	await frames(30)
 	var all := only == ""
-	if all or only == "level":
+	var parts := only.split(",")
+	if all or parts.has("level"):
 		await _check_levels()
-	if all or only == "witness":
+	if all or parts.has("witness"):
 		await _check_witnesses()
-	if all or only == "cars":
+	if all or parts.has("cars"):
 		await _check_cars()
-	if all or only == "ems":
+	if parts.has("ems"):
 		await _check_ems()
+	if parts.has("ems2"):
+		await _check_ems_more()
 	if all:
 		await _check_hud_save()
 	_finish()
@@ -120,6 +124,26 @@ func calm() -> void:
 
 # ====================================================================================================== Stufen
 
+## Ein Ort, an dem im Umkreis von 50 m weder Passanten noch Beamte stehen (für „niemand sieht es“).
+func _empty_spot() -> Vector3:
+	var best := Vector3(-215.0, 0.0, -215.0)
+	var best_d := -1.0
+	var x := -220.0
+	while x <= 220.0:
+		var z := -220.0
+		while z <= 220.0:
+			var p := Vector3(x, 0.0, z)
+			var nearest := 1.0e9
+			for n in get_nodes_in_group("pedestrians"):
+				nearest = minf(nearest, Vector2(n.global_position.x - p.x, n.global_position.z - p.z).length())
+			if nearest > best_d:
+				best_d = nearest
+				best = p
+			z += 55.0
+		x += 55.0
+	return best
+
+
 func _check_levels() -> void:
 	print("-- Fahndungsstufen")
 	calm()
@@ -131,7 +155,7 @@ func _check_levels() -> void:
 			mono = false
 	ok(mono and WS.level_for(0.0) == 0 and WS.level_for(500.0) == 5, "Schwellen: Stufe 1 bis 5 ab den Werten in der Balance-Datei")
 	# Verbrechen, das niemand sieht, ändert nichts (Gasse, Nacht)
-	var far := Vector3(-215.0, 0.0, -215.0)
+	var far := _empty_spot()
 	ok(w.find_witnesses(far).is_empty(), "am entlegenen Ort gibt es keine Zeugen")
 	var h0: float = w.heat
 	ev.send("crime", {"kind": "kill", "pos": far, "severity": 100})
@@ -300,6 +324,18 @@ func _check_witnesses() -> void:
 
 # ====================================================================================================== Streifenwagen
 
+## Hilfe für die Fehlersuche: warum steht ein Einsatzfahrzeug seit langem?
+func _print_stall(v) -> void:
+	var sim = tr.sim
+	print("   STAND: lane %d ri %d/%d s %.1f rs %.1f speed %.2f state %s blocked_by %d next_df %.1f wait %.1f lat %.2f yield %s pass %s" % [v.lane, v.ri, v.route.size(), v.s, v.rs, v.speed, v.state, v.blocked_by, v.next_df, v.wait, v.lat, str(v.em_yield), str(v.em_pass)])
+	for o in sim.vehicles:
+		if o.id == v.blocked_by or (o != v and o.pos.distance_to(v.pos) < 14.0):
+			print("      nahe: id %d %s state %s lane %d s %.1f lat %.2f speed %.2f yield %s hl %.1f hw %.1f dwell %.1f dist %.1f" % [o.id, o.kind, o.state, o.lane, o.s, o.lat, o.speed, str(o.em_yield), o.hl, o.hw, o.dwell, o.pos.distance_to(v.pos)])
+	for j in range(v.ri, mini(v.route.size(), v.ri + 3)):
+		var l: int = v.route[j]
+		print("      Weg %d: Spur %d Bogen %s Nutzer %d" % [j, l, str(sim.net.is_arc[l]), sim.users.get(l, []).size()])
+
+
 func _check_cars() -> void:
 	print("-- Streifenwagen, Sperren, Sonderrecht")
 	calm()
@@ -331,9 +367,14 @@ func _check_cars() -> void:
 	var t0: float = traffic.sim.time
 	var guard := 0
 	var max_lat := 0.0
+	var still := 0
 	while u["state"] == "going" and guard < 3500:
 		await lapse(1, 10)
 		guard += 1
+		still = still + 1 if v.speed < 0.05 else 0
+		if still == 100:
+			_print_stall(v)
+			break
 		for o in traffic.sim.vehicles:
 			if not o.is_emergency() and o.kind != "bike" and o.kind != "scooter":
 				max_lat = maxf(max_lat, absf(o.lat))
@@ -463,6 +504,13 @@ func _check_ems() -> void:
 		if n.has_meta("crew"):
 			crew_left += 1
 	ok(crew_left == 0, "keine Sanitäter bleiben im Bild")
+
+
+## Zweiter Teil des Rettungsdienstes (eigener Aufruf `--only=ems2`, damit jeder Lauf unter 250 s bleibt).
+func _check_ems_more() -> void:
+	print("-- Rettungsdienst: Tote, Feuerwehr")
+	calm()
+	var guard := 0
 	# Tote werden zugedeckt und abgeräumt
 	_make_ped(920002, player_pos() + Vector3(-6.0, 0.0, 4.0), 0.0)
 	var dead_ped = w.spawn_injured_near(player_pos())
