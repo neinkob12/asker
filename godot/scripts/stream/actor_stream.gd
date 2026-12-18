@@ -56,7 +56,6 @@ func _physics_process(_delta: float) -> void:
 				continue
 			if _needs.has(int(ped.get("state"))):
 				_set_bones(e, true)
-				stats["reenabled"] += 1
 
 
 func _process(delta: float) -> void:
@@ -126,6 +125,8 @@ func _range_meshes(n: Node) -> void:
 
 
 func _set_bones(e: Dictionary, on: bool) -> void:
+	if on and bool(e["off"]):
+		stats["reenabled"] += 1       # egal, ob der Physikschritt oder der Takt sie zuerst zurückholt
 	e["off"] = not on
 	for s in e["shapes"]:
 		if is_instance_valid(s):

@@ -75,7 +75,10 @@ func _stream_register_statics() -> void:
 		for c in fronts.get_children():
 			var mmi := c as MultiMeshInstance3D
 			if mmi != null and mmi.multimesh != null:
-				stream.add_visual_aabb(mmi, StreamCells.world_xform(mmi) * mmi.multimesh.get_aabb())
+				var box := StreamCells.world_xform(mmi) * mmi.multimesh.get_aabb()
+				if box.size == Vector3.ZERO:
+					continue        # Box unbekannt (ohne Bildschirm): bleibt immer sichtbar, statt in der Zelle am Ursprung zu landen
+				stream.add_visual_aabb(mmi, box)
 
 
 func _tiles(path: String, shadows: bool) -> Node3D:
