@@ -60,7 +60,8 @@ static func run(tree: SceneTree, root: Node) -> int:
 	last_count = holder.get_child_count()
 	for i in StreamBalance.WARMUP_FRAMES:
 		await tree.process_frame
-	holder.queue_free()
+	if is_instance_valid(holder):            # die Kamera kann in der Zwischenzeit gewechselt haben (Szene gewechselt, Spielende)
+		holder.queue_free()
 	return last_count
 
 

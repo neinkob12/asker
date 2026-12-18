@@ -55,6 +55,7 @@ func _process(delta: float) -> void:
 		_tick = StreamBalance.LAMP_TICK
 		_view = StreamCells.find_view(self, _view)
 		_retarget(_view)
+		_prune_spots()
 	if not _moving.is_empty():
 		_advance(delta)
 	if _energy_dirty:
@@ -160,6 +161,13 @@ func _fade_spot(s: SpotLight3D) -> void:
 	s.distance_fade_begin = StreamBalance.HEADLIGHT_FADE_BEGIN
 	s.distance_fade_length = StreamBalance.HEADLIGHT_FADE_LENGTH
 	_spots.append(s)
+
+
+## Scheinwerfer, die es nicht mehr gibt (Fahrzeuge kommen und gehen), aus der Liste nehmen: sie wächst sonst ohne Grenze.
+func _prune_spots() -> void:
+	if _spots.is_empty():
+		return
+	_spots = _spots.filter(func(s) -> bool: return is_instance_valid(s))
 
 
 func _set_spot_fade(on: bool) -> void:

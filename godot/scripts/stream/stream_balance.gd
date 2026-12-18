@@ -19,6 +19,11 @@ const VIS_RADIUS := 175.0                # Abstand zum Zellenrand, bis zu dem ei
 const VIS_RADIUS_NIGHT := 0.85           # nachts kürzer (Faktor, Dunst und Dunkelheit verschlucken die Ferne)
 const VIS_HYSTERESIS := 18.0             # eine angeschaltete Zelle bleibt so viel länger an (kein Flackern an der Grenze)
 
+
+## Die kürzeste Sicht der Zellen (nachts): bis hierhin müssen alle Teile ihre Sichtweite samt Überblenden schon hinter sich haben.
+static func night_radius() -> float:
+	return VIS_RADIUS * VIS_RADIUS_NIGHT
+
 # --- Kollision: statische Körper (Häuser, Möbel, Baumstämme, geparkte Autos) nur in der Nähe ---
 ## Boden, Fahrbahn und Rand bleiben immer an: Verkehr, Passanten und Ragdolls laufen überall auf der Karte darauf.
 const COLLISION_STREAMING := true
@@ -27,19 +32,21 @@ const COL_HYSTERESIS := 20.0
 const COL_MARGIN := 24.0                 # Zuschlag für breite Formen: die Zelle zählt nach ihrem Mittelpunkt, die Form reicht darüber hinaus
 
 # --- Sichtweiten der Weltteile (visibility_range_end, mit Überblenden) ---
+## Regel (geprüft von tools/check_stream.gd): Sichtweite + Überblendstreifen jedes Teils liegt unter `night_radius()`. Dann sind Teile
+## längst ausgeblendet, wenn ihre Zelle ausgeht: Es poppt nie eine Zelle im Blickfeld, die Sichtweite macht den sichtbaren Schnitt.
 const FADE_MARGIN := 10.0                # am Ende der Sichtweite löst sich das Teil in so einem Streifen auf (Dither)
 const PROP_RANGE := 120.0                # Straßenmöbel allgemein
 const PROP_RANGE_SMALL := 70.0           # Kleinteile (Hydrant, Poller, Briefkasten, Gully, Abfalleimer)
-const PROP_RANGE_LANTERN := 170.0        # Laternen sieht man weit
+const PROP_RANGE_LANTERN := 135.0        # Laternen sieht man weit
 const FACADE_PART_RANGE := 130.0         # Balkone, Schornsteine, Fallrohre
 const FACADE_PIPE_RANGE := 70.0          # Fallrohre sind dünn: früher aus
-const TREE_RANGE := 190.0
+const TREE_RANGE := 135.0
 const TUFT_RANGE := 55.0                 # Grasbüschel
 const BUSH_RANGE := 95.0
 const PIT_RANGE := 85.0                  # Baumscheiben
 const CAR_NEAR_RANGE := 38.0             # geparkte Autos: grobe und feine Stufe (wie vorher)
-const CAR_FAR_RANGE := 200.0
-const CAR_CELL := 24.0                   # kleine Zellen: in einer Zelle stehen ein bis drei Autos, nicht die halbe Straße in feiner Stufe
+const CAR_FAR_RANGE := 125.0             # plus 20 m Überblenden (in `world_builder.gd`)
+const CAR_CELL := 32.0                   # kleine Zellen (teilt CELL ohne Rest: ein Auto-MultiMesh liegt nie in zwei Zellen): ein bis drei Autos in feiner Stufe
 
 # --- Lichter ---
 const LAMP_BUDGET := 12                  # so viele Laternenlichter brennen echt, der Rest nur als Lichtschein (Sprite)

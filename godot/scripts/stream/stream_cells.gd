@@ -21,7 +21,7 @@ var enabled := true:
 			_plan_all_on()
 			flush()
 var lights: StreamLights                 # liefert die Nacht (kürzere Sicht) und die Zahl brennender Lichter
-var cells := {}                          # Vector2i -> {"vis": Array, "shapes": Array, "vis_on": bool, "col_on": bool, "want_vis": bool, "want_col": bool, "x0", "z0", "x1", "z1"}
+var cells := {}                          # Vector2i -> {"vis": Array, "shapes": Array, "muted": Array, "vis_muted": Array, "vis_on": bool, "col_on": bool, "want_vis": bool, "want_col": bool, "x0", "z0", "x1", "z1"}
 var viewpoint := Vector3.ZERO
 var focus_key := Vector2i(1 << 20, 1 << 20)
 var toggles := 0                         # Umschaltungen seit dem Start (Anzeige und Kollision)
@@ -69,7 +69,7 @@ static func key_of(p: Vector3, size: float = StreamBalance.CELL) -> Vector2i:
 func _cell(key: Vector2i) -> Dictionary:
 	if not cells.has(key):
 		var s := StreamBalance.CELL
-		cells[key] = {"vis": [], "shapes": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
+		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
 				"x0": key.x * s, "z0": key.y * s, "x1": (key.x + 1) * s, "z1": (key.y + 1) * s}
 	return cells[key]
 
@@ -242,10 +242,21 @@ func _apply(vis_budget: int, col_budget: int) -> void:
 func _set_vis(c: Dictionary, on: bool) -> void:
 	c["vis_on"] = on
 	toggles += 1
+	var muted: Array = c["vis_muted"]
+	if on:
+		# Nur was der Streamer selbst versteckt hat, wird wieder gezeigt (ein Teil, das ein anderes System versteckt hat, bleibt weg).
+		for n in muted:
+			if is_instance_valid(n):
+				(n as Node3D).visible = true
+		muted.clear()
+		return
 	var live: Array = []
 	for n in c["vis"]:
 		if is_instance_valid(n):
-			(n as Node3D).visible = on
+			var nd := n as Node3D
+			if nd.visible:
+				nd.visible = false
+				muted.append(nd)
 			live.append(n)
 	c["vis"] = live
 
@@ -253,10 +264,22 @@ func _set_vis(c: Dictionary, on: bool) -> void:
 func _set_col(c: Dictionary, on: bool) -> void:
 	c["col_on"] = on
 	toggles += 1
+	var muted: Array = c["muted"]
+	if on:
+		# Nur was der Streamer selbst abgeschaltet hat, geht wieder an: eine Form, die ein anderes System bewusst abgeschaltet hat
+		# (genommenes Fahrrad, entferntes Möbel), kommt nicht als unsichtbare Wand zurück.
+		for s in muted:
+			if is_instance_valid(s):
+				(s as CollisionShape3D).disabled = false
+		muted.clear()
+		return
 	var live: Array = []
 	for s in c["shapes"]:
 		if is_instance_valid(s):
-			(s as CollisionShape3D).disabled = not on
+			var cs := s as CollisionShape3D
+			if not cs.disabled:
+				cs.disabled = true
+				muted.append(cs)
 			live.append(s)
 	c["shapes"] = live
 

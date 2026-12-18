@@ -383,9 +383,9 @@ func _add_facade_parts() -> void:
 
 
 const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
-const KIT_CELL := 48.0          # Zellen der Fassadenteile (MultiMesh je Art und Zelle)
+const KIT_CELL := StreamBalance.CELL   # Zellen der Fassadenteile (MultiMesh je Art und Zelle): gleich den Zellen des Streamers, damit kein Teil über zwei Zellen reicht
 const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
-const KIT_RANGE_DORMER := 140.0
+const KIT_RANGE_DORMER := 130.0
 const SHOP_LABEL_RANGE := 40.0
 ## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
 ## float32: Art, x, y, z, Drehung um Y, Breitenfaktor), Modelle aus assets/world/facade_kit.glb.
