@@ -109,7 +109,7 @@ Abdrücke) sind je Takt gedeckelt (`LAND_PER_TICK`, `PRINTS_PER_TICK`).
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_gore.gd` (101 Prüfungen, kein Bild): Stufen und Pausenmenü, aus = 0 Flächen und
+`godot --headless --path godot --script tools/check_gore.gd` (103 Prüfungen, kein Bild): Stufen und Pausenmenü, aus = 0 Flächen und
 0 Wunden, Lache wächst, trocknet und verblasst, Pools gedeckelt, „wenig“ hat weniger als „viel“, Wand- und Fahrzeugspritzer,
 Fußabdrücke und Tropfspur, Zonen und Reaktionen (Humpeln, Hand auf die Wunde, Gerinnen, zweiter Beintreffer → Kriechen,
 Verbluten, Versorgen, Handy, Polizist mit Armtreffer, Kopftreffer), Hilferuf und Nachbarn (Schrei erzeugt, ein Ruf je Treffer, Umstehende rennen), Kriechpose, Spielstand (`blood_level`, alter Schlüssel

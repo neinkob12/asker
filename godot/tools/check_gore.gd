@@ -488,6 +488,16 @@ func _initialize() -> void:
 	victim.global_position = ahead(95.0, 95.0)
 	far_one.global_position = ahead(95.0, 95.0)
 
+	print("Freigegebene Figur im Opferverzeichnis")
+	var gone = spawn_ped(6.0, 7160)
+	await frames(4)
+	shoot(gone, 1.2)
+	var gone_id: int = gone.get_instance_id()
+	ok(gore._victims.has(gone_id), "(frei) das Opfer steht im Verzeichnis")
+	gone.free()
+	gore.advance(0.5)
+	ok(not gore._victims.has(gone_id), "(frei) nach dem Freigeben fliegt es ohne Fehler aus dem Verzeichnis")
+
 	print("Kriechhaltung")
 	var probe = spawn_ped(8.0, 7112, 3.0)
 	await frames(3)

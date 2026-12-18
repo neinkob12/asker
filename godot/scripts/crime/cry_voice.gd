@@ -34,6 +34,15 @@ func _ready() -> void:
 		p.volume_db = GoreBalance.CRY_VOLUME_DB
 		add_child(p)
 		_players.append(p)
+	set_process(true)
+
+
+## Die Stimmen werden nach dem Start nacheinander gerechnet (je Bild eine, etwa 6 ms), damit der erste Schrei nicht ruckelt.
+func _process(_delta: float) -> void:
+	if _streams.size() < VOICES.size():
+		_streams.append(make_stream(VOICES[_streams.size()]))
+	else:
+		set_process(false)
 
 
 ## Spielt einen Schrei an `pos`. `kind` ist die Art ("help"); `voice` wählt die Stimme (−1 = reihum).
@@ -44,8 +53,7 @@ func play(pos: Vector3, kind := "help", voice := -1) -> void:
 	if not Sfx.enabled or _players.is_empty():
 		return
 	if _streams.is_empty():
-		for v in VOICES:
-			_streams.append(make_stream(v))
+		_streams.append(make_stream(VOICES[0]))
 	var i := voice if voice >= 0 else _rng.randi() % _streams.size()
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()

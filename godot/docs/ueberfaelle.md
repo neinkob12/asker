@@ -25,7 +25,7 @@ Körperteile, kein Nachtreten als Spielziel. Der Waffenhändler („Zapp“) ist
 | Polizei | `scripts/patrol.gd` | feindlich, zielen, schießen, Verstärkung |
 
 Prüfung: `godot --headless --path godot --script tools/check_crime.gd` (69 Prüfungen, läuft nur mit dem System `crime`, Läden
-sind Attrappen); Blut und Wunden prüft `tools/check_gore.gd` (101 Prüfungen, ohne Bild). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
+sind Attrappen); Blut und Wunden prüft `tools/check_gore.gd` (103 Prüfungen, ohne Bild). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
 
 ## Bedienung
 

@@ -1003,8 +1003,12 @@ func _tick_victims(dt: float) -> void:
 		return
 	for id in _victims.keys():
 		var v: Dictionary = _victims[id]
-		var ped := v["ped"] as Pedestrian
-		if ped == null or not is_instance_valid(ped) or ped.wound_parts.is_empty():
+		var ped_ref: Variant = v["ped"]
+		if ped_ref == null or not is_instance_valid(ped_ref):
+			_victims.erase(id)          # die Figur ist schon freigegeben (nie ein freigegebenes Objekt umwandeln)
+			continue
+		var ped := ped_ref as Pedestrian
+		if ped == null or ped.wound_parts.is_empty():
 			_victims.erase(id)
 			continue
 		var pos := ped.global_position
@@ -1076,10 +1080,11 @@ func _tick_tracks(_dt: float) -> void:
 		return
 	for id in _tracks.keys():
 		var track: Dictionary = _tracks[id]
-		var v := track["node"] as Node3D
-		if v == null or not is_instance_valid(v):
+		var v_ref: Variant = track["node"]
+		if v_ref == null or not is_instance_valid(v_ref):
 			_tracks.erase(id)
 			continue
+		var v := v_ref as Node3D
 		var p := v.global_position
 		var last: Vector3 = track["last"]
 		var d := Vector2(p.x - last.x, p.z - last.z).length()
