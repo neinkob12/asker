@@ -580,6 +580,47 @@ func take_back_driver(body: TrafficBody) -> void:
 	held_drivers.erase(body.veh.id)
 
 
+# ------------------------------------------------------------------------------------------------ Auftrag 55: Einsatzfahrzeuge
+
+## Ein Einsatzfahrzeug (`police`, `ambulance`, `fire`) fährt von einer Einfahrt am Rand zu `target` (Weltpunkt), hält dort und
+## wartet (`veh.arrived`), bis `emergency_release` es wegschickt. Gibt die Fahrzeugdaten zurück (der Körper steht in `veh.node`)
+## oder null, wenn es keinen Weg oder Platz gibt. `opts`: `job`, `stop`, `away` (siehe `TrafficSim.spawn_emergency`).
+func emergency_dispatch(kind_name: String, target: Vector3, opts := {}) -> TrafficVeh:
+	if not enabled or sim == null:
+		return null
+	var v := sim.spawn_emergency(kind_name, Vector2(target.x, target.z), opts)
+	if v != null:
+		_sync_bodies()
+	return v
+
+
+## Das Einsatzfahrzeug fährt zur Ausfahrt; `siren_off`: Sirene und Blaulicht gehen aus.
+func emergency_release(v: TrafficVeh, siren_off := true) -> void:
+	if enabled and v != null:
+		sim.release_emergency(v, siren_off)
+
+
+## Das Einsatzfahrzeug bleibt als Sperre stehen. `keep_block` frischt es auf, solange die Sperre gelten soll.
+func emergency_block(v: TrafficVeh) -> void:
+	if enabled and v != null:
+		sim.block_here(v)
+
+
+func keep_block(v: TrafficVeh) -> void:
+	if v != null:
+		v.wreck_age = 0.0
+
+
+## Alle Einsatzfahrzeuge im Verkehr.
+func emergency_vehicles() -> Array:
+	var out: Array = []
+	if sim != null:
+		for v: TrafficVeh in sim.vehicles:
+			if v.is_emergency():
+				out.append(v)
+	return out
+
+
 # ====================================================================================================== Klang
 
 func _make_audio() -> void:

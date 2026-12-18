@@ -1,0 +1,99 @@
+# Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55, Strang „wanted“)
+
+Fiktives Erwachsenen-Spiel, keine echten Marken, Behörden-Wappen oder Personen. Kein Nachtreten als Ziel, keine Kinderfiguren,
+keine abgetrennten Körperteile. Blut kommt nur über `Gore.blood_on` aus dem System `crime`, dieses System fügt keines hinzu.
+
+## Was das System macht
+
+Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spieler etwas anstellte. Jetzt gilt:
+
+1. **Zeugen.** Ein Verbrechen (Ereignis `crime`) zählt erst, wenn jemand es sieht: eine Streife oder ein Passant im Blickkegel
+   (Reichweite 30 m, Kegel 110 Grad, in 3,5 m merkt es jeder). Der Zeuge zückt das Handy (`stand_still(true)`), ruft nach 3 bis 8
+   Sekunden an und die Meldung kommt an. Wird der Zeuge vorher getroffen, flieht er weit weg oder stirbt, bricht der Anruf ab
+   (Ereignis `witness_aborted`). Ohne Zeugen und ohne Streife bleibt eine Tat folgenlos (Gasse, Nacht).
+2. **Fahndungsstufe 0 bis 5** (Sterne). Ein Wert (`heat`) steigt mit jedem Verbrechen (Punkte je Art in `WantedBalance.CRIMES`) und
+   hebt bei hoher Aufmerksamkeit der Streife mindestens auf `Aufmerksamkeit * 0,9`. Er fällt, wenn dich niemand sieht
+   (`DECAY` je Stufe, erst nach 4 s ohne Sicht). **Verstecken hilft**: im Laden fällt er 4-mal so schnell, weit vom letzten bekannten
+   Ort 1,4-mal, nach einem Fahrzeugwechsel 2,5-mal (die Täterbeschreibung passt nicht mehr). Im neuen Fahrzeug erkennt dich die Streife erst
+   nach 3 s Sicht wieder.
+3. **Täterbeschreibung.** Eine Meldung nennt, ob du zu Fuß, im Auto oder auf dem Rad bist, und die Farbe (`signature()`,
+   `color_name`). Sie ändert sich mit dem Fahrzeug.
+4. **Reaktion.** Ab Stufe 1 geht die Streife zum letzten bekannten Ort und sucht 40 s (`Patrol.begin_search`). Ab Stufe 3 fahren
+   **Streifenwagen** als echte Fahrzeuge im Verkehr (`kind police`) mit Blaulicht und Sirene von einer Einfahrt am Kartenrand zum
+   Ort, die Beamten steigen aus und gehören zur Streife (Gruppe `officers`). Ab Stufe 4 gibt es **Straßensperren** an den Ausfahrten
+   (Wagen steht quer, Beamte bleiben dabei). Stufe 5: die Beamten schießen sofort (`hostile_left`).
+5. **Sonderrecht im Verkehr.** Einsatzfahrzeuge (`police`, `ambulance`, `fire`) fahren schneller (Faktor 1,3), nehmen Kreuzungen
+   mit Vorrang (andere warten, `yielded_to_emergency`), und der Verkehr davor **weicht aus**: Autos rücken nach rechts, kriechen oder
+   halten, das Einsatzfahrzeug fährt links vorbei (`em_yield`, `em_pass` in `traffic_sim.gd`, `_em_prepass`). Wer ausweicht, bleibt
+   rechts, bis das Einsatzfahrzeug ganz vorbei ist.
+6. **Rettungsdienst.** Wer schwer verletzt am Boden liegt (`stay_down`, nicht tot), wird nach 6 bis 11 s von einem
+   **Rettungswagen** versorgt: zwei Sanitäter steigen aus, laufen hin, behandeln 4,5 s, der Verletzte kommt mit halber Gesundheit
+   wieder hoch (Ereignis `ped_revived`). **Tote werden zugedeckt** (Rettungsdecke) und nach 22 s abgeräumt (nichts Grausames im Bild).
+7. **Feuerwehr.** Ein brennendes Auto (Ereignis `vehicle_burning`) bekommt nach 9 s ein Löschfahrzeug, die Mannschaft löscht in 6 s
+   (`Vehicle._extinguish`, das Feuer geht nicht wieder an).
+8. **Anzeige.** Fünf Sterne und „GESUCHT“ oben (`wanted_hud.gd`, Glas-Look); ab Stufe 3 ein Pfeil am Rand zur nächsten Streife
+   (reine Funktion `arrow_for` und getestet). Bei Festnahme steht „Festnahme“.
+9. **Spielstand.** Abschnitt `wanted` (Wert, letzter bekannter Ort, Beschreibung, Zähler). Stufe und Wert bleiben beim Laden.
+
+## Dateien
+
+| Datei | Aufgabe |
+| --- | --- |
+| `scripts/wanted/wanted_balance.gd` (`WantedBalance`) | alle Zahlen, Schalter `ENABLED`, `WITNESSES_ENABLED`, `CARS_ENABLED`, `EMS_ENABLED`, `FIRE_ENABLED`, `HUD_ENABLED` |
+| `scripts/wanted/wanted_system.gd` | das System (Eintrag `wanted` in `SYSTEMS` von `main.gd`): Zeugen, Stufen, Einheiten, Rettung, Feuerwehr, Spielstand, Testmenü |
+| `scripts/wanted/wanted_hud.gd` (`WantedHud`) | Sterne, Schild „GESUCHT“, Richtungspfeil |
+| `scripts/life/traffic/traffic_emergency.gd` (`TrafficEmergency`) | Dachbalken, Streifen und Schriftzug, ein Licht, Sirene (erzeugter Klang) am Karosseriekörper |
+| `scripts/life/traffic/traffic_sim.gd` | `spawn_emergency`, `release_emergency`, `block_here`, `_em_prepass`, Sonderrecht in `_drive`, `_move`, `_try_grant` |
+| `scripts/life/traffic/traffic_system.gd` | Schnittstelle: `emergency_dispatch(kind, ziel, opts)`, `emergency_release`, `emergency_block`, `emergency_vehicles` |
+| `scripts/patrol.gd` | `begin_search`, `add_officer_at`, Beamte an Sperren (Meta `block`), `keep_fn` |
+| `tools/check_wanted.gd` | die Prüfung |
+
+Das System kennt andere Systeme nur über `Events`, Gruppen und `game.systems.get("traffic")` (mit Null-Prüfung). Fehlt der Verkehr, laufen
+Zeugen, Stufen und Beamte zu Fuß trotzdem (Teil `lonely`); fehlt `crime`, gibt es keine Verbrechen, das System bleibt ruhig.
+
+## Ereignisse
+
+Gesendet: `wanted_level` {level, old}, `wanted_reported` {pos, points}, `wanted_description` {description}, `witness_calling`
+{ped}, `witness_aborted` {ped}, `emergency_dispatched` {kind, pos}, `emergency_arrived` {kind, pos}, `ped_revived` {ped}.
+Gehört: `crime` {kind: shot/kill/run_over/robbery/car_theft/assault, pos}, `carjack_police_called`, `vehicle_burning`,
+`shop_entered`, `shop_left`, `cheats_collect`, Signale `arrested`, `gave_up` von `GameState`.
+Marker: der Streifenwagen meldet sich mit `marker_add` (kind `police`) an, die Karte zeigt ihn.
+
+## Stellwerte (alle in `wanted_balance.gd`, mit Kommentar)
+
+| Wert | Standard | Wirkung |
+| --- | --- | --- |
+| `WITNESS_RANGE`, `WITNESS_FOV_DEG`, `WITNESS_NEAR` | 30 m, 110 Grad, 3,5 m | wer etwas sieht |
+| `WITNESS_CALL_MIN/MAX` | 3 bis 8 s | Dauer bis zur Meldung |
+| `WITNESS_MAX`, `WITNESS_PER_CRIME` | 4, 2 | wie viele rufen an |
+| `STAR_AT` | 24, 46, 68, 92, 118 | ab diesem Wert gilt Stufe 1 bis 5 |
+| `DECAY` | 1,1 / 0,9 / 0,75 / 0,6 / 0,45 je s | wie schnell der Wert ungesehen fällt (Stufe 1 bis 5) |
+| `SHOP_DECAY`, `SWAP_DECAY`, `HIDDEN_DECAY` | 4, 2,5, 1,4 | Verstecken (Laden, Fahrzeugwechsel, weit weg) |
+| `RECOGNIZE_TIME` | 3 s | Wiedererkennen im neuen Fahrzeug |
+| `CARS_BY_LEVEL`, `CARS_MAX` | 0,0,0,2,3,4 | Streifenwagen gleichzeitig je Stufe |
+| `BLOCKS_BY_LEVEL` | 0,0,0,0,2,4 | Straßensperren je Stufe |
+| `FIRST_CAR_DELAY`, `CAR_INTERVAL` | 3,5 s, 6 s | Takt der Wagen |
+| `OFFICERS_PER_CAR`, `OFFICERS_MAX` | 2, 8 | Beamte (nie mehr als 8 auf der Karte) |
+| `CAR_STAY`, `BLOCK_STAY` | 70 s, 180 s | wie lange Wagen und Sperren bleiben |
+| `EMS_DELAY_MIN/MAX`, `EMS_MAX`, `EMS_TREAT_TIME` | 6 bis 11 s, 2, 4,5 s | Rettungsdienst |
+| `EMS_REMOVE_AFTER` | 22 s | zugedeckte Tote verschwinden |
+| `FIRE_DELAY`, `FIRE_TREAT_TIME` | 9 s, 6 s | Feuerwehr |
+| `TrafficBalance.EM_SPEED_FACTOR`, `EM_YIELD_AHEAD`, `EM_PULL_LAT` | 1,3, 38 m, 1,25 m | Tempo und Ausweichen im Verkehr |
+
+Ausschalten: `WantedBalance.ENABLED := false` (nichts läuft, die Streife bleibt wie in Auftrag 54), oder einzeln `CARS_ENABLED`,
+`EMS_ENABLED`, `FIRE_ENABLED`, `WITNESSES_ENABLED`, `HUD_ENABLED`; auch per `-- --systems=…` ohne `wanted`.
+
+## Bedienen und Testen
+
+Testmenü (Pausenmenü, Gruppe „Fahndung“): Fahndung 0, 1, 3, 5, Streifenwagen rufen, Rettungswagen rufen (macht einen Passanten in der
+Nähe schwer verletzt und schickt den Wagen). Prüfung: `godot --headless --path godot --script tools/check_wanted.gd` (Zahlen, kein Bild);
+Teile mit `-- --only=lonely|witness|level|cars|ems`. Zusammen mit den anderen: `check_game`, `check_systems`, `check_together`,
+`tools/load_all.gd -d`.
+
+## Bekannte Grenzen
+
+- Der Rettungsdienst belebt nur „stay_down“-Passanten, Tote kommen nicht zurück, nur Decke und Abräumen.
+- Ein Beamter, der niedergeschossen wird, hebt die Stufe noch nicht eigens (es gibt kein Ereignis dafür); die Aufmerksamkeit der Streife
+  und das Verbrechen selbst (`kill`) tun das.
+- Sperren stehen nur an Ausfahrten des Spurnetzes (am Kartenrand), nicht mitten in der Stadt.
+- Hubschrauber, Verhör und Gefängnis gibt es hier nicht (Festnahme bleibt im Kern, `GameState.arrest`).

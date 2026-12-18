@@ -74,6 +74,19 @@ const DIMS := {
 	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38],
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
 }
+# --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
+const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "van"}   # Karosserie je Art (Maße aus DIMS)
+const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
+const EM_SPEED_FACTOR := 1.3              # Reisetempo gegenüber dem Spurtempo (Sonderrecht)
+const EM_SPEED_MAX := 17.0                # m/s, höchstens (rund 60 km/h)
+const EM_ACCEL := 3.4                     # Beschleunigung (m/s²)
+const EM_COMFORT := 4.5                   # bequemes Bremsen: er bremst später als ein Pkw
+const EM_YIELD_AHEAD := 38.0              # so weit voraus weichen Fahrzeuge der Fahrspur aus (Meter vor dem Einsatzfahrzeug)
+const EM_PULL_LAT := 1.25                 # so weit rücken Ausweichende nach rechts (m aus der Spurmitte)
+const EM_PASS_LAT := 1.15                 # so weit versetzt sich das Einsatzfahrzeug nach links, wenn es vorbeifährt
+const EM_YIELD_SPEED := 1.4               # Ausweichende kriechen mit diesem Tempo (m/s), bis das Einsatzfahrzeug vorbei ist
+const EM_JUNCTION_HORIZON := 34.0         # an Kreuzungen halten Fremde zurück, wenn ein Einsatzfahrzeug so nah an der Haltelinie ist (m)
+const EM_ARRIVE_DIST := 0.8               # so nah an der Zielmarke gilt es als angekommen (m)
 const CAR_WEIGHTS := [["klein", 3.0], ["kombi", 2.4], ["limousine", 2.2], ["suv", 1.6], ["van", 1.0], ["taxi", 0.7]]
 const PAINTS := [
 	Color(0.725, 0.737, 0.753), Color(0.114, 0.122, 0.137), Color(0.902, 0.902, 0.886), Color(0.141, 0.204, 0.306),
