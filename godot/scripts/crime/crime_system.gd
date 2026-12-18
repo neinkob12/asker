@@ -210,7 +210,9 @@ func _on_vehicle_entered(d: Dictionary) -> void:
 	var pos: Vector3 = v.global_position if v != null else game.player_pos()
 	thefts += 1
 	Events.send("crime", {"kind": "car_theft", "pos": pos, "severity": 45})
-	if _owner_rng.randf() < CrimeBalance.OWNER_CHANCE:
+	# Mit dem System „Autoraub“ regeln Fahrer und Zeugen das selbst (Auftrag 55); sonst der Besitzer von früher
+	var systems: Dictionary = game.get("systems") if game.get("systems") != null else {}
+	if not systems.has("carjack") and _owner_rng.randf() < CrimeBalance.OWNER_CHANCE:
 		_send_owner(pos)
 
 

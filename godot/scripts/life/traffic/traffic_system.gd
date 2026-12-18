@@ -25,6 +25,7 @@ var sim: TrafficSim
 var enabled := false
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
+var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
 var _acc := 0.0
@@ -320,22 +321,56 @@ func take_over(body: TrafficBody) -> Dictionary:
 	return info
 
 
-## Der Fahrer steigt an der Fahrertür aus. `angry_at_player`: nach einem Rammen; sonst nach einem Diebstahl.
-func _driver_out(v: TrafficVeh, _rammed: bool, xf := Transform3D.IDENTITY) -> void:
-	if xf == Transform3D.IDENTITY:
-		var yaw := atan2(-v.dir.x, -v.dir.y)
-		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
-	var door := xf * Vector3(-(v.hw + 0.7), 0.1, -v.hl * 0.12)
+## Tür des Fahrers (Weltpunkt, 0,7 m neben dem Wagen).
+func _door_of(v: TrafficVeh, xf: Transform3D) -> Vector3:
+	return xf * Vector3(-(v.hw + 0.7), 0.1, -v.hl * 0.12)
+
+
+func _xf_of(v: TrafficVeh) -> Transform3D:
+	var yaw := atan2(-v.dir.x, -v.dir.y)
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
+
+
+## Ein neuer Passant als Fahrer an der Tür (ohne Verhalten; das entscheidet der Aufrufer).
+func _spawn_driver(v: TrafficVeh, door: Vector3) -> Pedestrian:
 	var peds_node: Node = game.get("peds")
 	if peds_node == null:
-		return
+		return null
 	var driver := Pedestrian.new()
 	driver.name = "Fahrer%d" % v.id
 	peds_node.add_child(driver)
 	driver.setup(v.seed_value ^ 0x5bd1e995)
 	driver.global_position = door
-	stats["driver_out"] += 1
+	return driver
+
+
+## Der Fahrer steigt an der Fahrertür aus. `rammed`: nach einem Rammen; sonst nach einem Diebstahl. Mit dem System `carjack`
+## (Auftrag 55) entscheidet dieses über sein Verhalten: Das Ereignis `traffic_driver_out` trägt `claimed`, und setzt der Zuhörer
+## es auf true, tut der Verkehr nichts weiter. Ohne `carjack` gilt das alte Verhalten (sauer, wehrt sich oder rennt weg).
+func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> void:
+	if xf == Transform3D.IDENTITY:
+		xf = _xf_of(v)
+	var door := _door_of(v, xf)
+	if game.get("peds") == null:
+		return
+	var driver: Pedestrian = null
+	var was_held := false
+	var kept: Variant = held_drivers.get(v.id)
+	if kept != null and is_instance_valid(kept):
+		driver = kept as Pedestrian
+		was_held = true
+	else:
+		driver = _spawn_driver(v, door)
+		stats["driver_out"] += 1
+	held_drivers.erase(v.id)
+	if driver == null:
+		return
 	var pl_pos: Vector3 = game.call("player_pos") if game.has_method("player_pos") else door
+	var claim := {"driver": driver, "pos": door, "model": v.model, "vehicle_id": v.id, "seed": v.seed_value,
+			"rammed": rammed, "held": was_held, "claimed": false, "xf": xf}
+	Events.send("traffic_driver_out", claim)
+	if bool(claim["claimed"]):
+		return
 	var fights := _rng.randf() < DRIVER_ATTACK_SHARE
 	if driver.has_method("confront"):
 		driver.call("confront", pl_pos, fights)
@@ -349,7 +384,86 @@ func _driver_out(v: TrafficVeh, _rammed: bool, xf := Transform3D.IDENTITY) -> vo
 		driver.temper = "flee"
 		driver.flee_from = pl_pos
 		driver.call("_begin_flee")
-	Events.send("traffic_driver_out", {"driver": driver, "pos": door, "model": v.model})
+
+
+# ------------------------------------------------------------------------------------------------ Auftrag 55: Autoraub
+
+## Ein fahrendes Auto hält an (jemand zielt mit der Waffe auf den Fahrer): es steht ohne Warnblinker und wird nicht aufgeräumt,
+## solange `keep_held` es auffrischt. Gibt false zurück, wenn es das Fahrzeug nicht (mehr) gibt.
+func hold_vehicle(body: TrafficBody) -> bool:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v) or v.kind != "car":
+		return false
+	sim.wreck(v)
+	v.hazard = false
+	return true
+
+
+func keep_held(body: TrafficBody) -> void:
+	if body != null and body.veh != null:
+		body.veh.wreck_age = 0.0
+
+
+## Das Auto darf weiterfahren (der Fahrer ist wieder drin oder es ist herrenlos geworden und fährt aus der Welt).
+func release_vehicle(body: TrafficBody) -> void:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v):
+		return
+	v.state = "drive"
+	v.hazard = false
+	v.wreck_age = 0.0
+
+
+## Der Fahrer eines angehaltenen Autos steigt aus (ohne Diebstahl). Das Auto bleibt im Verkehr; nimmt der Spieler es später,
+## ist dieser Fahrer der, der aussteigt (`held_drivers`).
+func exit_driver(body: TrafficBody) -> Pedestrian:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v):
+		return null
+	var kept: Variant = held_drivers.get(v.id)
+	if kept != null and is_instance_valid(kept):
+		return kept as Pedestrian
+	var driver := _spawn_driver(v, _door_of(v, body.global_transform))
+	if driver != null:
+		held_drivers[v.id] = driver
+		stats["driver_out"] += 1
+	return driver
+
+
+## Testmenü und Prüfungen (Auftrag 55): ein stehendes Auto (Panne mit Warnblinker) auf der freien Spur, die `near` am nächsten
+## liegt, mindestens 5 m davon entfernt. Gibt den Körper zurück oder null, wenn nirgends Platz ist.
+func spawn_standing_car(near: Vector3) -> TrafficBody:
+	if sim == null or net == null:
+		return null
+	var me := Vector2(near.x, near.z)
+	var cand: Array = []
+	for lane in net.road_lanes():
+		var length: float = net.length[lane]
+		var s := 5.0
+		while s < length - 5.0:
+			var p: Vector2 = net.pos_at(lane, s)
+			cand.append([p.distance_to(me), lane, s])
+			s += 4.0
+	cand.sort_custom(func(a, b): return a[0] < b[0])
+	var tried := 0
+	for c in cand:
+		if tried >= 40:
+			break
+		tried += 1
+		var v := sim._try_place(int(c[1]), float(c[2]), "car")
+		if v == null:
+			continue
+		sim.wreck(v)
+		_sync_bodies()
+		return v.node as TrafficBody
+	return null
+
+
+## Das Auto fährt wieder: der Fahrer ist eingestiegen (sein Passant verschwindet).
+func take_back_driver(body: TrafficBody) -> void:
+	if body == null or body.veh == null:
+		return
+	held_drivers.erase(body.veh.id)
 
 
 # ====================================================================================================== Klang

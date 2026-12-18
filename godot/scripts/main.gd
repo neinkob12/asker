@@ -41,6 +41,7 @@ const SYSTEMS := [
 	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
+	["carjack", "res://scripts/carjack/carjack_system.gd"],        # Autoraub: Fahrer wehren sich, Zeugen, Bedrohen
 	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
 	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
 ]
