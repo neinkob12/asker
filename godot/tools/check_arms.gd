@@ -121,6 +121,7 @@ func _initialize() -> void:
 	await part_melee()
 	await part_bleed()
 	await part_riders()
+	await part_witness()
 	part_loud()
 	part_save()
 	part_dealer()
@@ -527,6 +528,37 @@ func part_riders() -> void:
 	armory.holster()
 	body.queue_free()
 	dummy.global_position = ahead(120.0, 120.0)
+
+
+# --- Zeugen eines Nahkampftreffers ---
+
+func part_witness() -> void:
+	print("Zeugen von Schlägen")
+	clear_area()
+	fresh_armory()
+	armory.give("bat")
+	armory.draw("bat")
+	armory.cooldown = 0.0
+	var victim = await put_ped(1.6, 9600)
+	var near = spawn_ped(ahead(1.8, 6.0), 9601)
+	var far = spawn_ped(ahead(1.8, 30.0), 9602)
+	var downed = spawn_ped(ahead(1.8, -5.0), 9603)
+	await frames(6)
+	near.global_position.y = main.player.global_position.y
+	far.global_position.y = main.player.global_position.y
+	downed.global_position.y = main.player.global_position.y
+	downed.stay_down = true
+	downed.take_hit(Vector3.FORWARD, 500.0, main.player.global_position)
+	var r: Dictionary = armory.try_melee(0.0, true, aim_dir(chest(victim)))
+	ok(String(r["kind"]) == "ped", "Schlag trifft den Passanten")
+	var radius := float(WeaponDefs.get_def("bat")["melee"]["witness_radius"])
+	await frames(75)
+	ok(near.state == PedClass.State.FLEE, "Zeuge in %.0f m (Radius %.0f m) rennt weg" % [near.global_position.distance_to(main.player.global_position), radius])
+	ok(far.state != PedClass.State.FLEE, "Zeuge in 30 m sieht nichts")
+	ok(downed.state != PedClass.State.FLEE, "ein Bewusstloser rennt nicht")
+	armory.holster()
+	for pp in [victim, near, far, downed]:
+		pp.global_position = ahead(120.0, 120.0)
 
 
 func part_loud() -> void:

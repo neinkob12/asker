@@ -598,6 +598,29 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 	if bool(out["killed"]):
 		Events.send("crime", {"kind": "kill", "pos": ped.global_position, "severity": 100})
 	Events.send("melee_hit", {"target": ped, "weapon": current, "pos": pos, "damage": out["damage"], "zone": zone, "killed": out["killed"], "stunned": out["stunned"]})
+	if ArmsBalance.MELEE_PANIC_ENABLED:
+		_scare_witnesses(ped, shooter, float(m.get("witness_radius", 0.0)))
+
+
+## Zeugen eines Nahkampftreffers (kein Knall, aber man sieht es): Passanten im Umkreis rennen weg, je weiter, desto später.
+## Die Regeln, wer überhaupt flieht (Beamte, Verkäufer, Liegende), stehen in `Pedestrian.panic`.
+func _scare_witnesses(victim: Pedestrian, from: Vector3, radius: float) -> void:
+	if radius <= 0.0:
+		return
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var p := n as Pedestrian
+		if p == null or p == victim or p.dead:
+			continue
+		var dist := p.global_position.distance_to(from)
+		if dist > radius:
+			continue
+		var delay := clampf(dist / radius, 0.0, 1.0) * ArmsBalance.MELEE_PANIC_DELAY_MAX
+		if delay < 0.05:
+			p.panic(from)
+		else:
+			get_tree().create_timer(delay).timeout.connect(func() -> void:
+				if is_instance_valid(p):
+					p.panic(from))
 
 
 # --- Blutung (Messerstich) ---

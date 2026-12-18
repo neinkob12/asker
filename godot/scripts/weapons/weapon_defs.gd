@@ -34,6 +34,7 @@ extends RefCounted
 ##   impulse         Stoß in m/s auf den Getroffenen (Schwung des Schlags, Ragdoll)
 ##   stun            true = ein Treffer, der die Gesundheit auf 0 bringt, macht bewusstlos (K.O., nicht tot)
 ##   bleed_dps / bleed_time   Blutung nach einem Treffer (Schaden je Sekunde, Dauer), `bleed_kills` = darf töten
+##   witness_radius  so weit sehen Passanten einen Treffer und rennen weg (Meter, 0 = niemand)
 ##   swing_kind      Name für `hands.swing(kind)`; `camera_kick` Kamerasprung nach dem Schlag (Grad, negativ = nach unten)
 const FISTS := "fists"
 const PISTOL := "pistol"
@@ -125,7 +126,7 @@ const DEFS := {
 			"reach": 2.2, "arc_deg": 36.0, "windup": 0.24, "cooldown": 0.7,
 			"charge_max": 0.55, "charge_mult": 1.55, "speed_mult": 0.4,
 			"impulse": 5.5, "stun": true, "bleed_dps": 0.0, "bleed_time": 0.0, "bleed_kills": false,
-			"swing_kind": "bat", "camera_kick": -1.1,
+			"swing_kind": "bat", "camera_kick": -1.1, "witness_radius": 14.0,
 		},
 		"loudness": 9.0, "crime": "assault",
 		"vehicle_damage": 4.0, "prop_impulse": 6.5,
@@ -140,7 +141,7 @@ const DEFS := {
 			"reach": 1.6, "arc_deg": 30.0, "windup": 0.1, "cooldown": 0.38,
 			"charge_max": 0.0, "charge_mult": 1.0, "speed_mult": 0.25,
 			"impulse": 1.2, "stun": false, "bleed_dps": 3.6, "bleed_time": 7.0, "bleed_kills": true,
-			"swing_kind": "knife", "camera_kick": 0.5,
+			"swing_kind": "knife", "camera_kick": 0.5, "witness_radius": 9.0,
 		},
 		"loudness": 5.0, "crime": "assault",
 		"vehicle_damage": 1.5, "prop_impulse": 1.0,

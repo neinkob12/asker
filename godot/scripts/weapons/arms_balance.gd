@@ -6,6 +6,7 @@ extends RefCounted
 # --- Schalter (false = die Neuerung ist aus, das Spiel verhält sich wie vor Auftrag 55) ---
 const ENABLED := true                    # alles aus: nur noch die Pistole, wie vorher
 const MELEE_ENABLED := true              # Schläger und Messer (Nahkampfwaffen)
+const MELEE_PANIC_ENABLED := true        # Passanten in der Nähe eines Treffers rennen weg (sonst bleibt es bei der Schlägerei allein)
 const AUTO_FIRE_ENABLED := true          # Dauerfeuer der Maschinenpistole
 const PELLETS_ENABLED := true            # Streukegel der Schrotflinte (aus: ein Strahl)
 const BLEED_ENABLED := true              # Blutung nach einem Messerstich
@@ -25,6 +26,7 @@ const MELEE_LOS_HEIGHT := 1.2            # Höhe, auf der die Sicht zum Ziel gep
 const MELEE_SEVERITY := 40.0             # Schwere des Verbrechens `assault` (Schlag)
 const MELEE_SEVERITY_STAB := 55.0        # ... bei einem Stich
 const MELEE_PROP_SPEED := 6.0            # Stoß auf leichte Gegenstände (m/s), mal Kraft
+const MELEE_PANIC_DELAY_MAX := 0.7       # Reaktionszeit der Zeugen: bis so viele Sekunden, je nach Abstand
 const MELEE_RIDER_DAMAGE_SCALE := 0.35   # Hieb auf einen Fahrer im Verkehr: Anteil des Waffenschadens, den `take_punch` bekommt
 const MELEE_HIT_MARK_TIME := 0.18        # Trefferanzeige in der Bildmitte
 
