@@ -39,7 +39,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps2.clothes_rack(b, st, sp, Vector3(w / 2.0 - 0.5, 0.0, 0.2), -PI / 2.0, 1.4, rng, pal, 0)
 	RoomProps2.clothes_rack(b, st, sp, Vector3(w / 2.0 - 0.5, 0.0, 1.9), -PI / 2.0, 1.2, rng, pal, 3)
 	RoomProps2.display_table(b, st, sp, Vector3(-1.4, 0.0, 0.2), 0.0, Vector2(1.1, 0.8), Color(0.6, 0.45, 0.3), pal, 1, rng, 0.09)
-	RoomProps2.spinner(b, st, sp, Vector3(1.3, 0.0, 2.5), rng, pal, 1)
+	RoomProps2.spinner(b, st, sp, Vector3(1.4, 0.0, 1.9), rng, pal, 1)
 	# Taschenregal an der Rückwand links (Fach Tasche)
 	RoomProps2.shelf(b, st, sp, Vector3(1.0, 0.0, -d / 2.0 + 0.25), 0.0, Vector3(1.8, 1.9, 0.4), 4, rng, pal, "packs", 2, false, Color(0.4, 0.3, 0.22))
 	# Umkleide mit Vorhang rechts hinten, Spiegel

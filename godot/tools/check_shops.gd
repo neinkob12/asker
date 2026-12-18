@@ -464,5 +464,18 @@ func check_rooms() -> void:
 			sigs[sig] = true
 			n2.queue_free()
 		ok(sigs.size() >= 3, "%s: verschiedene Läden sehen verschieden aus (%d von 6 Abwandlungen)" % [kind, sigs.size()])
+		# Warenfächer und Standplätze (Auftrag 55): liegen im Raum, Fächer außerhalb der Theke-Zone nicht hinter der Rückwand
+		var bad_st := 0
+		for st in info.get("stations", []):
+			var sp3: Vector3 = st["pos"]
+			if absf(sp3.x) > w / 2.0 + 0.05 or absf(sp3.z) > d / 2.0 + 0.05 or sp3.y < 0.0 or sp3.y > 3.0 or not (st["size"] is Vector2):
+				bad_st += 1
+				print("    Fach außerhalb: ", kind, " ", sp3, " Raum ", w, "x", d)
+		for spt in info.get("spots", []):
+			var p3: Vector3 = spt["pos"]
+			if absf(p3.x) > w / 2.0 or absf(p3.z) > d / 2.0 or not String(spt.get("act", "")) in ["browse", "sit", "chair", "queue"]:
+				bad_st += 1
+				print("    Platz außerhalb: ", kind, " ", p3, " Raum ", w, "x", d)
+		ok(bad_st == 0, "%s: Warenfächer und Standplätze liegen im Raum (%d Fächer, %d Plätze)" % [kind, (info.get("stations", []) as Array).size(), (info.get("spots", []) as Array).size()])
 		node.queue_free()
 	print("  Bauzeit am längsten: %.1f ms" % worst_ms)
