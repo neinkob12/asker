@@ -122,6 +122,18 @@ func _models() -> void:
 	var mat := PersonModel.material_of(m)
 	ok(mat != null and mat.shader != null, "Material mit Shader")
 	m.queue_free()
+	# Kosten: neue Figuren aus dem Zwischenspeicher der Teile (erste Figur lädt die Datei, die nächsten setzen nur zusammen)
+	var t0 := Time.get_ticks_usec()
+	var made := []
+	for i in 40:
+		var lk := PersonLook.roll(20000 + i * 13, "civil")
+		var mm := PersonModel.instance(lk)
+		root.add_child(mm)
+		made.append(mm)
+	var per_ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 40.0
+	ok(per_ms < 40.0, "eine neue Figur zusammensetzen kostet wenig", "(%.1f ms je Figur)" % per_ms)
+	for mm in made:
+		mm.queue_free()
 
 
 # --- Haltung und Gangart (reine Daten) ---------------------------------------------------------------------------------------

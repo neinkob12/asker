@@ -19,7 +19,7 @@ hängt allein an `Gore.blood_on` und kommt nicht aus diesem Strang.
 | Ruhehaltungen | `scripts/idle_acts.gd` | Neue Handlungen im Stehen (Hände in die Hüften, Kratzen, Uhr, Kaffee, Reden) |
 | System | `scripts/figures/figure_system.gd` | Nacht und Nässe, Schüsse, Regen, Testmenü |
 | Stellwerte | `scripts/figures/figures_balance.gd` (`FiguresBalance`) | Alle Zahlen und ein Schalter je Neuheit |
-| Prüfung | `tools/check_figures.gd` | 73 Prüfungen ohne Bild |
+| Prüfung | `tools/check_figures.gd` | 74 Prüfungen ohne Bild |
 | Bild | `tools/shot_people.gd` | `--gallery` zeigt zwanzig Leute und die Berufe |
 
 Der Pedestrian (`scripts/pedestrian.gd`) ruft nur zwei Dinge: `PersonLife.attach(self)` am Ende von `setup` und
@@ -132,7 +132,12 @@ Schal; die mittlere Stufe nimmt die vollen Teile mit einfacheren Körperteilen.
 | mittel | 4 000 | 2 297 | 3 236 |
 | fern | 1 200 | 769 | 1 033 |
 
-Weitere Hebel: `MAX_FIGURES` (90 Figuren zugleich, `PersonModel.at_cap()`), `MESH_CACHE_MAX` (180 fertige Meshes, älteste
+Kosten (gemessen im Prüfskript, ohne Grafikkarte): eine neue Figur zusammensetzen etwa 7 ms (aus dem Zwischenspeicher der
+Teile), ein Schritt von `PersonLife` etwa 13 µs je Figur (40 Figuren im Nahbereich), die Haltungs-Schicht rechnet nur nah und
+bei lebenden Figuren. Wer zielt, droht, befiehlt oder kämpft, hat die Schicht nur schwach (`POSE_WEIGHT_ARMED`), damit Hände und
+Waffe nicht wandern.
+
+Weitere Hebel: `MAX_FIGURES` (90 Figuren zugleich; `PersonModel.at_cap()` zeigt es an, erzwungen wird es nur von der Galerie im Testmenü, die Zähler stehen in `PersonModel.live_count`), `MESH_CACHE_MAX` (180 fertige Meshes, älteste
 fliegen raus, gleiche Aussehen teilen ein Mesh). Ferne Figuren rechnen ihre Animation seltener (`Pedestrian._update_lod`, schon
 vorher) und `PersonLife` rechnet nur im Nahbereich (`ped.cam_dist`).
 
@@ -158,7 +163,7 @@ Schreck, Gegenstände und die Galerie stehen mit Erklärung in der Datei.
 
 ```
 export XDG_DATA_HOME=/tmp/godot-xdg-figures
-godot --headless --path godot --script tools/check_figures.gd      # 73 Prüfungen
+godot --headless --path godot --script tools/check_figures.gd      # 74 Prüfungen
 godot --headless --path godot --script tools/check_anim.gd         # Haltungen, jede Rolle erreicht alle ihre Handlungen
 ```
 

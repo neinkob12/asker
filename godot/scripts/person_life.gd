@@ -94,6 +94,9 @@ func step(delta: float) -> void:
 	var alive: bool = st != S.RAGDOLL and st != S.GETUP and st != S.KO and st != S.STAGGER and st != S.DEAD
 	var near: bool = ped.cam_dist < Balance.ANIM_FAR_DISTANCE
 	var want_w := 1.0 if (alive and near and FiguresBalance.STYLE_ENABLED) else 0.0
+	# Wer zielt, droht, befiehlt oder kämpft, behält seine Arme: die Schicht wirkt dann nur schwach (sonst wandern Hände und Waffe)
+	if st == S.AIM or st == S.THREAT or st == S.ORDER or st == S.FIGHT:
+		want_w *= FiguresBalance.POSE_WEIGHT_ARMED
 	pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
 	if pose.weight <= 0.001 and want_w == 0.0:
 		_carry_visibility(alive)

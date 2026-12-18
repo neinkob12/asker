@@ -40,6 +40,7 @@ const SLOUCH_MAX := 0.14               # rad: Rücken rund
 const SHOULDER_HUNCH_MAX := 0.10       # rad: Schultern hochgezogen (nervös, kalt)
 const BREATH_RATE := 0.26              # Hz, Atemzüge pro Sekunde in Ruhe
 const BREATH_AMOUNT := 0.014           # rad: Brustkorb hebt und senkt sich
+const POSE_WEIGHT_ARMED := 0.3          # Stärke der Haltungs-Schicht bei Zielen, Drohen, Befehlen und Kämpfen (0 = aus)
 const BREATH_WALK_FACTOR := 1.6        # beim Gehen atmet man schneller
 
 # --- Blick
