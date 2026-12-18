@@ -45,6 +45,8 @@ var _later: Array = []             # verzögerte Klänge {t, key, pos}
 var _clock := 0.0
 var trigger_override := false      # Prüfskripte: der Abzug bleibt gedrückt (Dauerfeuer, ohne erfasste Maus)
 var _event_gate := -10.0           # Dauerfeuer meldet Schüsse nur alle `AUTO_EVENT_INTERVAL` Sekunden
+var _shot_clock := -10.0           # Zeitpunkt des letzten Schusses (die Streuung klingt erst danach ab)
+var _gate_weapon := ""             # …und nur für dieselbe Waffe (ein Wechsel meldet den ersten Schuss sofort)
 
 
 const AUTO_EVENT_INTERVAL := 0.3
@@ -75,6 +77,7 @@ func reset() -> void:
 	_charge = 0.0
 	_bleeders.clear()
 	_later.clear()
+	_gate_weapon = ""
 	rng.seed = CrimeBalance.WEAPON_SEED
 
 
@@ -325,6 +328,7 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 	player.kick_recoil(float(def.get("recoil_pitch_deg", 1.5)) * (0.7 if player.aiming else 1.0))
 	if WeaponDefs.is_auto(current) and ArmsBalance.AUTO_FIRE_ENABLED:
 		bloom = minf(bloom + float(def.get("spread_gain", 0.0)), float(def.get("spread_gain_max", 0.0)))
+		_shot_clock = _clock
 	if audio != null:
 		audio.shot(String(def.get("sound", "pistol")), from)
 		match String(out["kind"]):
@@ -366,8 +370,9 @@ func _merge_hit(out: Dictionary, r: Dictionary, killed_peds: Array) -> void:
 ## Meldungen eines Schusses: Knall (Panik, Hörweite) und Verbrechen (Polizei). Dauerfeuer meldet nur alle `AUTO_EVENT_INTERVAL`
 ## Sekunden, damit nicht hundert Ereignisse je Sekunde laufen; Tote melden sich immer.
 func _report_shot(def: Dictionary, from: Vector3, dir: Vector3, shooter: Vector3, killed_peds: Array) -> void:
-	if not (WeaponDefs.is_auto(current) and _clock - _event_gate < AUTO_EVENT_INTERVAL):
+	if not (WeaponDefs.is_auto(current) and _gate_weapon == current and _clock - _event_gate < AUTO_EVENT_INTERVAL):
 		_event_gate = _clock
+		_gate_weapon = current
 		var loud := float(def.get("loudness", 60.0))
 		Events.send("weapon_fired", {"pos": from, "dir": dir, "weapon": current, "by": "player", "loudness": loud, "silent": WeaponDefs.is_silent(current)})
 		Events.send("crime", {"kind": String(def.get("crime", "shot")), "pos": shooter, "severity": 40})
@@ -636,7 +641,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	cooldown = maxf(cooldown - delta, -delta)
 	bar_t = maxf(bar_t - delta, 0.0)
-	if bloom > 0.0:
+	if bloom > 0.0 and _clock - _shot_clock > float(current_def().get("fire_interval", 0.1)) * ArmsBalance.BLOOM_HOLD_FACTOR:
 		bloom = maxf(bloom - float(current_def().get("spread_recover", 6.0)) * delta, 0.0)
 	var i := 0
 	while i < _later.size():

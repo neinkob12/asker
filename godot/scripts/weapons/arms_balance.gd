@@ -16,6 +16,8 @@ const DEALER_ROTATION_ENABLED := true    # nicht jeden Tag steht alles beim Hän
 const SWITCH_COOLDOWN := 0.25            # Sekunden Pause nach dem Wechsel, ehe geschossen oder geschlagen wird
 const BAR_SHOW_TIME := 2.6               # so lange bleibt die Auswahlleiste nach einem Wechsel sichtbar (weggesteckt)
 
+const BLOOM_HOLD_FACTOR := 1.6           # Streuung des Dauerfeuers klingt erst ab, wenn so viele Schussabstände nichts fiel
+
 # --- Nahkampf ---
 const MELEE_TARGET_HEIGHT := 1.05        # Höhe über dem Boden, auf die ein Ziel im Kegel gezählt wird (Brust)
 const MELEE_BODY_RADIUS := 0.32          # Körperbreite eines Passanten (Abstand wird um diesen Wert verkürzt)
