@@ -186,6 +186,37 @@ func _run() -> void:
 	var id := far_ped.get_instance_id()
 	var was_off := bool(actors.entries[id]["off"])
 	ok(was_off, "ferner Passant: Knochenformen aus")
+	# Ein Schuss auf einen fernen Passanten: Knochenformen sind aus, der Körper stirbt, die Knochen bleiben heil (endlich, nicht unter dem Boden)
+	var victim: Node3D = null
+	var victim_d := 0.0
+	for p in main.peds.peds:
+		if not is_instance_valid(p) or p == far_ped:
+			continue
+		var dd := Vector2(p.global_position.x - main.player.global_position.x, p.global_position.z - main.player.global_position.z).length()
+		if dd > victim_d and dd > StreamBalance.BONE_RADIUS + StreamBalance.BONE_HYSTERESIS + 5.0:
+			victim_d = dd
+			victim = p
+	ok(victim != null, "zweiter ferner Passant gefunden (%d m)" % int(victim_d))
+	if victim != null:
+		var ve: Dictionary = actors.entries.get(victim.get_instance_id(), {})
+		ok(not ve.is_empty() and bool(ve["off"]), "zweiter Passant: Knochenformen aus")
+		victim.take_shot(Vector3(1, 0, 0), 5000.0, victim.global_position + Vector3(-30.0, 1.5, 0.0), victim.global_position + Vector3(0.0, 1.4, 0.0), {})
+		for i in 100:
+			await physics_frame
+		ok(bool(victim.get("dead")), "ferner Passant ist nach dem Schuss tot")
+		var sane := true
+		var bones := 0
+		var sim = victim.get("ragdoll")
+		if sim != null:
+			for b in (sim as Node).get_children():
+				if b is PhysicalBone3D:
+					bones += 1
+					var gp: Vector3 = (b as PhysicalBone3D).global_position
+					if not gp.is_finite() or gp.y < -1.5 or gp.y > 6.0:
+						sane = false
+						print("         Knochen %s liegt bei %s" % [b.name, gp])
+		ok(bones >= 8 and sane, "Knochen des getöteten fernen Passanten heil (%d Knochen, alle endlich, über dem Boden)" % bones)
+		ok(not bool(actors.entries[victim.get_instance_id()]["off"]), "getöteter Passant behält seine Knochenformen (Toter liegt)")
 	far_ped.queue_free()
 	await _frames(24)
 	ok(not actors.entries.has(id), "freigegebener Passant verlässt die Liste")

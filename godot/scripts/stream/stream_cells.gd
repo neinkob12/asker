@@ -130,6 +130,7 @@ func cell_count() -> int:
 
 func _process(delta: float) -> void:
 	if not enabled:
+		_update_stats()               # F3 soll "Streaming aus" und alle Zellen als an zeigen, nicht den letzten Stand
 		return
 	var p := _view()
 	var jumped := _have_view and p.distance_to(_prev_frame_view) > StreamBalance.TELEPORT_DIST

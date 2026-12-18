@@ -29,7 +29,9 @@ func _init() -> void:
 
 
 func add_lamp(light: OmniLight3D) -> void:
-	lamps.append({"light": light, "pos": light.position, "w": 1.0, "on": true})
+	# Anfang: aus. Die erste Auswahl schaltet die nächsten ein (blendet über `LAMP_FADE_TIME`); sonst brennen beim Start einer Nacht für
+	# einen Moment alle 120 Lichter, bevor das Budget greift.
+	lamps.append({"light": light, "pos": light.position, "w": 0.0, "on": false})
 	light.light_energy = 0.0
 	light.visible = false
 

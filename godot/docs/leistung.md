@@ -19,6 +19,7 @@ scripts/stream/
   actor_stream.gd     ActorStream: Passanten: Knochenformen weit weg aus, Figuren ab PED_RANGE ausgeblendet
 tools/census.gd       Zählwerk (Knoten, Formen, Lichter, geschätzte Dreiecke und Zeichenaufrufe, Physik, Ladezeit)
 tools/check_stream.gd Prüfung (nur Zahlen)
+tools/check_stream_edge.gd Randfälle der Härtung (Fremdes bleibt aus, Sichtweiten unter dem Zellradius, Listen, ferne Schüsse; auch `-- --systems=none` und `-- --stream=0`)
 scripts/perf_monitor.gd  F3: vierte Zeile „Zellen · Formen · Lichter“ und Physik
 ```
 
@@ -37,7 +38,7 @@ Andere Systeme wissen nichts davon; der Streamer liest nur die Kamera (oder die 
 | Scheinwerfer der Fahrzeuge | Engine-Abstandsfaden ab 38 m, aus bei 52 m (`HEADLIGHT_FADE_*`) |
 | Knochenformen der Passanten | an näher als `BONE_RADIUS` 55 m und bei jedem Sturz, Treffer und K. o. sofort; weit weg bleibt der Körper (Kapsel) für Schüsse |
 | Figuren der Passanten | ab `PED_RANGE` 150 m ausgeblendet (Überblenden am Rand), das spart Skinning |
-| Sichtweiten (`visibility_range_end` mit Dither-Überblenden) | Straßenmöbel 120 m, Kleinteile 70 m, Laternen 170 m, Balkone und Schornsteine 130 m, Fallrohre 70 m, Bäume 190 m, Gras 55 m, Büsche 95 m, Baumscheiben 85 m, geparkte Autos nah bis 38 m und fern bis 200 m |
+| Sichtweiten (`visibility_range_end` mit Dither-Überblenden) | Straßenmöbel 120 m, Kleinteile 70 m, Laternen 135 m, Balkone und Schornsteine 130 m, Fallrohre 70 m, Bäume 135 m, Gras 55 m, Büsche 95 m, Baumscheiben 85 m, geparkte Autos nah bis 38 m und fern bis 125 m (Überblenden 10 bis 20 m dazu; Gauben 130 m) |
 
 Teile mit Zellen: Fassadenkit, Ladenfronten (Schilder, Bauteile), Straßenmöbel (je Modell und Zelle ein MultiMesh, bewegliche Modelle
 aus `PhysProps` bleiben ein MultiMesh), Fassadenteile, Bäume (je Variante und Zelle), Gras, Büsche, Baumscheiben, geparkte Autos
@@ -142,3 +143,19 @@ Ecke Südwest“ (Versetzen an die Karten-Ecken, um die Zellen zu sehen).
 * Mesh-LOD der Fahrzeuge und Passanten (Godot erzeugt LOD beim Import, `lod_bias` ist Standard) lohnt einen Bildvergleich.
 * Wer `cityId`-ähnlich Nodes mit `visibility_range_*` setzt: die Engine misst vom Mittelpunkt der Box; ein Teil, das über die
   ganze Karte reicht, wird nie ausgeblendet.
+
+
+## Härtung (unabhängige Prüfung, Auftrag 55)
+
+* **Fremdes bleibt abgeschaltet:** Der Streamer schaltet nur zurück, was er selbst abgeschaltet hat (`muted`, `vis_muted` je Zelle). Eine
+  Form, die ein anderes System bewusst abschaltet (genommenes Rad, entferntes Möbel), kam sonst nach dem ersten Wechsel der Zelle als
+  unsichtbare Wand zurück; ein von einem anderen System verstecktes Teil tauchte wieder auf.
+* **Nichts poppt:** Regel `Sichtweite + Überblenden + Überstand < StreamBalance.night_radius()` (149 m). Die Sichtweite macht den sichtbaren
+  Schnitt (mit Dither), die Zelle geht erst aus, wenn alle ihre Teile schon weg sind. Dafür sind Bäume, Laternen und ferne Autos kürzer
+  (135, 135, 125 m statt 190, 170, 200 m) und die Autozellen (`CAR_CELL` 32 m) wie die Zellen der Fassadenteile (`KIT_CELL` = `CELL`) teilen
+  die Zellen des Streamers ohne Rest, damit kein MultiMesh in zwei Zellen reicht. `check_stream_edge` prüft das für jedes Teil.
+* Scheinwerfer-Liste (`_spots`) wird alle 0,25 s bereinigt (Fahrzeuge kommen und gehen); das Aufwärmen übersteht eine freigegebene Kamera;
+  F3 zeigt bei ausgeschaltetem Streaming „Streaming aus“ und alle Zellen an.
+* **Zu beachten beim Zusammenführen:** Knochenformen der Passanten sind jenseits von 67 m vom Betrachter aus (außer Sturz, K. o., Tod).
+  Wer Passanten über `PhysicalBone3D` trifft (Überfahren, Fahrer-Treffer), muss auch die Kapsel (Ebene 8) als Treffer gelten lassen
+  oder `ActorStream` nutzen; der Schuss selbst trifft die Kapsel (Trefferzone aus der Höhe, `zone_of`).
