@@ -161,6 +161,17 @@ static func exists(id: String) -> bool:
 	return DEFS.has(id) and id != FISTS
 
 
+## Waffen aus dem Startargument `--waffe=revolver,bat` oder `--waffe=all` (Entwicklungshilfe): nur bekannte, erlaubte, in der Reihenfolge der Angabe.
+static func parse_arg(want: String) -> Array:
+	var out: Array = []
+	var ids: Array = Array(ORDER) if want == "all" else Array(want.split(",", false))
+	for id in ids:
+		var w := String(id).strip_edges()
+		if exists(w) and allowed(w) and w != FISTS and not out.has(w):
+			out.append(w)
+	return out
+
+
 ## Darf die Waffe im Spiel vorkommen? Mit `ArmsBalance.ENABLED = false` gibt es nur die Pistole, mit `MELEE_ENABLED = false`
 ## keine Nahkampfwaffen.
 static func allowed(id: String) -> bool:

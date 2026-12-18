@@ -130,9 +130,20 @@ func _initialize() -> void:
 	await part_hud()
 	part_audio()
 	part_cheats()
+	part_startarg()
 
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+# --- Startargument --waffe ---
+
+func part_startarg() -> void:
+	print("Startargument --waffe")
+	ok(WeaponDefs.parse_arg("revolver,bat") == ["revolver", "bat"], "revolver,bat → genau diese zwei, in der Reihenfolge")
+	ok(WeaponDefs.parse_arg("all") == Array(WeaponDefs.ORDER), "all → alle sechs")
+	ok(WeaponDefs.parse_arg("gewehr,fists,smg,smg, knife") == ["smg", "knife"], "Unbekanntes, Fäuste und Doppeltes fallen weg")
+	ok(WeaponDefs.parse_arg("").is_empty(), "leer → nichts")
 
 
 # --- Daten ---

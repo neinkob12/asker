@@ -70,7 +70,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
   das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
 - **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
-  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle; Waffen wählen mit 1–6 oder Mausrad); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe); `--cheats` (gleich ins Testmenü).
+  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--waffe=revolver,bat|all`, `--crimeshot=ped|cop` (Überfälle; Waffen wählen mit 1–6 oder Mausrad); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe); `--cheats` (gleich ins Testmenü).
 - **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
   (`-- --raum=kneipe --bild=/pfad.png`, dazu `--tag=1`, `--blick=tuer|theke|oben`).
 - **Bilder vom Verkehr:** `tools/shot_traffic.gd` stellt eine Kamera vor fahrende Fahrzeuge (Auto, Rad, Roller, Bus), über den

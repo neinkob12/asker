@@ -64,6 +64,13 @@ func setup(g: Node) -> void:
 		armory.give(WeaponDefs.PISTOL)
 		if String(game.args["pistol"]) == "draw":
 			Events.on("game_ready", func(_d: Dictionary) -> void: armory.draw())
+	if game.args.has("waffe"):
+		# Entwicklungshilfe: `--waffe=revolver,bat` oder `--waffe=all` gibt die Waffen voll geladen und zieht die erste
+		var ids := WeaponDefs.parse_arg(String(game.args["waffe"]))
+		for id in ids:
+			armory.give(String(id))
+		if not ids.is_empty():
+			Events.on("game_ready", func(_d: Dictionary) -> void: armory.draw(String(ids[0])))
 	if game.args.has("crimeshot"):
 		Events.on("game_ready", func(_d: Dictionary) -> void: _dev_scene(String(game.args["crimeshot"])))
 

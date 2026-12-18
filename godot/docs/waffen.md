@@ -35,7 +35,8 @@ Schrot aus 3 m tötet sicher. Ein Beintreffer des Revolvers tötet nicht gleich 
 * Unten in der Mitte zeigt die **Auswahlleiste** die Waffen im Besitz mit Tastennummer; sie bleibt nach einem Wechsel 2,6 s sichtbar,
   wenn die Waffe weggesteckt ist. Die Munitionsanzeige unten rechts nennt die Art (9 mm, Revolver-Patronen, Schrot), bei Nahkampf
   nur den Namen. Fadenkreuz je Art: Striche (Pistole, Revolver, MP), weiter Ring (Schrot), Punkt (Nahkampf).
-* Startargument `--pistol` (wie vorher): Pistole mit vollem Magazin und Reserve.
+* Startargument `--pistol` (wie vorher): Pistole mit vollem Magazin und Reserve. Neu (Entwicklungshilfe): `--waffe=revolver,bat` oder `--waffe=all` gibt die
+  genannten Waffen voll geladen und zieht die erste (`WeaponDefs.parse_arg`).
 
 ## Munition je Art
 
@@ -130,7 +131,7 @@ Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tab
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_arms.gd` (186 Prüfungen, etwa 50 s): Daten, Auswahl, Munition je Art, jede Fernwaffe
+`godot --headless --path godot --script tools/check_arms.gd` (190 Prüfungen, 45 bis 110 s je nach Last): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
 Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Dazu weiter `check_crime.gd`
