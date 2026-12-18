@@ -139,6 +139,8 @@ var threat_left := 0.0
 var threat_from := Vector3.ZERO
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
+var gait_stride := 1.0                  # Schrittlänge dieser Figur (PersonStyle); kleiner = längere Schritte
 var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
 var path_i := 0
 var gun_prop: BoneAttachment3D
@@ -162,7 +164,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	cs.shape = cap
 	cs.position.y = 0.86
 	add_child(cs)
-	look = PersonLook.roll(seed_value, role)
+	look = PersonLook.roll(seed_value, String(_outfit.get("outfit", role)))     # Auftrag 55: Aussehen darf von der Rolle abweichen (Galerie)
 	model = PersonModel.instance(look)
 	var s: float = look["scale"]
 	model.scale = Vector3(s, s, s)
@@ -239,6 +241,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	hands_layer.main_right = main_right
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
+	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)
 
 
 func _build_tree() -> void:
@@ -273,7 +276,7 @@ func _set_move_anim(speed: float) -> void:
 		var jog_scale := speed / ANIM_JOG_SPEED
 		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
 		anim_scale = lerpf(1.0, anim_scale, walk_amt)
-	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale, 0.4, 1.9))
+	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale / gait_stride, 0.4, 1.9))
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -337,6 +340,8 @@ func _physics_process(delta: float) -> void:
 	_update_look(delta)
 	_update_layers(delta)
 	_update_lod(delta)
+	if figure_life != null:
+		figure_life.step(delta)
 	_update_gun(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
@@ -1037,6 +1042,7 @@ func _caps() -> Dictionary:
 		c["wall"] = not lean_wall.is_empty()
 	if role == "civil" and not Seats.list.is_empty():
 		c["seat"] = not Seats.nearest_free(global_position, Balance.ACT_SIT_RADIUS).is_empty()
+	c["coffee"] = String(look.get("carry", "")) == "coffee"     # Auftrag 55: nur wer einen Becher hat
 	return c
 
 

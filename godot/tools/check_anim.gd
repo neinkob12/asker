@@ -172,7 +172,7 @@ func _run() -> void:
 		rolled[role] = reached
 		ok(reached.size() == wanted.size(), "Rolle %s erreicht alle ihre Haltungen: %s" % [role, reached])
 	# --- 5. weiche Gewichte, kein Sprung ---
-	var p1 = _ped(PedC, 700, "customer", base + Vector3(0, 0, 10))
+	var p1 = _ped(PedC, 700, "officer", base + Vector3(0, 0, 10))
 	await physics_frame
 	p1.begin_act("call")
 	var prev := 0.0

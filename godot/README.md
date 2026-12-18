@@ -63,6 +63,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
 | `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
+| `figures` | `scripts/figures/` | Figuren: Nacht und Nässe im Shader aller Leute, Schreck bei Schüssen, Regen für die Schirme, Galerie der Vielfalt im Testmenü (Körper, Gesichter, Kleidung, Gangart, Augen, Detailstufen liegen in `scripts/person_*.gd`) | `docs/figuren.md` | `check_figures` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten

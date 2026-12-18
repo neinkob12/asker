@@ -3,6 +3,8 @@ extends SceneTree
 ## xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 1280x720 --script tools/shot_people.gd -- out.png [Optionen]
 ## Optionen: --seeds=1,2,3  --role=civil|customer|officer|dealer  --back  --evening  --anim=Idle|Walk|...  --close  --dist=6.5
 ## --t=<Sekunden in der Animation>  --fov=40  --turn=<Grad>
+## --gallery  Galerie der Vielfalt (Auftrag 55): 24 Figuren in zwei Reihen, darunter Verkäufer, Fahrer, Arbeiter, Polizist;
+##            --gallery=<Anfang>  wählt andere Seeds.  --faces  näher heran (Gesichter)
 
 func _initialize() -> void:
 	var out := "/tmp/people.png"
@@ -17,6 +19,8 @@ func _initialize() -> void:
 	var turn := 0.0
 	var close := false
 	var cy := -1.0
+	var gallery := -1
+	var faces := false
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--seeds="):
@@ -24,6 +28,12 @@ func _initialize() -> void:
 				seeds.append(int(x))
 		elif s.begins_with("--role="):
 			role = s.substr(7)
+		elif s == "--gallery":
+			gallery = 3000
+		elif s.begins_with("--gallery="):
+			gallery = int(s.substr(10))
+		elif s == "--faces":
+			faces = true
 		elif s == "--back":
 			back = true
 		elif s == "--evening":
@@ -44,6 +54,14 @@ func _initialize() -> void:
 			turn = float(s.substr(7))
 		elif not s.begins_with("--"):
 			out = s
+	var roles: Array = []
+	if gallery >= 0:
+		for i in 20:
+			seeds.append(gallery + i * 11)
+			roles.append("civil")
+		for r in ["clerk", "driver", "worker", "officer"]:
+			seeds.append(gallery + 500 + seeds.size())
+			roles.append(r)
 	if seeds.is_empty():
 		for i in 12:
 			seeds.append(100 + i)
@@ -80,12 +98,16 @@ func _initialize() -> void:
 	var n := seeds.size()
 	var spacing := 0.85 if not close else 1.2
 	var persons: Array = []
+	var per_row := n if gallery < 0 else 12
 	for i in n:
-		var look := PersonLook.roll(seeds[i], role)
+		var look := PersonLook.roll(seeds[i], role if gallery < 0 else roles[i])
 		var p := PersonModel.instance(look)
 		var sc: float = look["scale"]
 		p.scale = Vector3(sc, sc, sc)
-		p.position = Vector3((i - (n - 1) * 0.5) * spacing, 0, 0)
+		if gallery >= 0:
+			p.position = Vector3(((i % per_row) - (per_row - 1) * 0.5) * 1.05, 0, -float(i / per_row) * 1.6)
+		else:
+			p.position = Vector3((i - (n - 1) * 0.5) * spacing, 0, 0)
 		p.rotation.y = deg_to_rad((0.0 if not back else 180.0) + turn)   # Figuren schauen nach +Z; Modell ist per glTF gedreht
 		root.add_child(p)
 		persons.append(p)
@@ -96,7 +118,14 @@ func _initialize() -> void:
 	var h := 1.0 if not close else 1.5
 	if cy > 0.0:
 		h = cy
-	cam.look_at_from_position(Vector3(0, h, dist), Vector3(0, h - 0.05, 0))
+	if gallery >= 0:
+		var rows := (n + per_row - 1) / per_row
+		if faces:
+			cam.look_at_from_position(Vector3(0, 1.45, dist * 0.55), Vector3(0, 1.45, 0))
+		else:
+			cam.look_at_from_position(Vector3(0, 1.45 + 0.4 * (rows - 1), dist), Vector3(0, 0.95 - 0.2 * (rows - 1), -0.8 * (rows - 1)))
+	else:
+		cam.look_at_from_position(Vector3(0, h, dist), Vector3(0, h - 0.05, 0))
 	await process_frame
 	for i in n:
 		var p: Node3D = persons[i]
