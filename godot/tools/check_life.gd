@@ -57,6 +57,7 @@ func _initialize() -> void:
 	await part_people()
 	await part_radio()
 	await part_windows()
+	await part_menu()
 	await part_alone()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -677,6 +678,45 @@ func part_windows() -> void:
 	var fac2: ShaderMaterial = Mats.facade()
 	if fac2 != null:
 		ok(absf(float(fac2.get_shader_parameter("lit_share")) - 0.55) < 0.001 or fac2.get_shader_parameter("lit_share") == null, "ohne life bleiben die Fenster wie bisher")
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ Teil 7: Testmenü
+
+func part_menu() -> void:
+	print("Testmenü")
+	await new_main({"systems": "life,cheats", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "20", "weather": "clear"})
+	var sys = main.systems.get("life")
+	ok(sys != null, "System life ist geladen (zusammen mit dem Testmenü)")
+	if sys == null:
+		await free_main()
+		return
+	var entries := []
+	var places := []
+	var d := {
+		"add": func(group: String, label: String, action: Callable, _in_all := false) -> void: entries.append([group, label, action]),
+		"place": func(label: String, _target: Variant) -> void: places.append(label),
+	}
+	root.get_node("Events").send("cheats_collect", d)
+	var groups := {}
+	for e in entries:
+		groups[e[0]] = groups.get(e[0], 0) + 1
+	ok(groups.get("Wetter", 0) >= 8, "Gruppe Wetter hat %d Knöpfe (sechs Zustände, automatisch, Blitz)" % groups.get("Wetter", 0))
+	ok(groups.get("Leben", 0) >= 9, "Gruppe Leben hat %d Knöpfe (Leute, Tauben, Radio …)" % groups.get("Leben", 0))
+	ok(places.has("Zu den Tauben"), "Ort „Zu den Tauben“ vorhanden")
+	var all_text := true
+	var errors_before := 0
+	for e in entries:
+		var res = (e[2] as Callable).call()
+		if res == null or String(res) == "":
+			all_text = false
+	ok(all_text, "jeder Knopf läuft und meldet einen Satz zurück (%d Knöpfe)" % entries.size())
+	await frames(5)
+	main.remove_child(sys)
+	sys.free()
+	main.systems.erase("life")
+	await frames(3)
+	ok(get_nodes_in_group("life_people").is_empty() and get_nodes_in_group("life_umbrellas").is_empty(), "nach den Knöpfen und dem Abschalten bleibt nichts zurück")
 	await free_main()
 
 
