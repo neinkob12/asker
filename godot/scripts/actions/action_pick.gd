@@ -44,7 +44,7 @@ func is_locked(p: Pedestrian) -> bool:
 func can_pick(p: Pedestrian) -> bool:
 	if p == null or not is_instance_valid(p) or p.dead or p.role != "civil" or p.is_in_group("clerks") or p.is_protected():
 		return false
-	if not (p.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND]):
+	if not (p.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND, Pedestrian.State.ORDER]):
 		return false
 	if is_locked(p):
 		return false

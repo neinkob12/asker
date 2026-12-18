@@ -22,6 +22,7 @@ const ROB_RESIST_FIGHT_BONUS := 0.38     # zusätzlich für Figuren mit Charakte
 const ROB_LOCK_HOURS := 3.0              # Spielstunden Sperre je Figur (nicht noch einmal ausrauben)
 const ROB_WITNESS_RADIUS := 22.0         # Passanten in dieser Nähe mit Sichtlinie sehen es und rennen weg
 const ROB_SEVERITY := 55.0               # Schwere des Verbrechens `robbery_ped` (die Polizei liest `CRIMES`)
+const ROB_FREE_SECONDS := 8.0            # so lange bedroht das Zielen die ausgeraubte Figur nicht noch einmal (sie rennt, statt die Hände zu heben)
 const ROB_CRY := true                    # die Figur ruft beim Weglaufen um Hilfe (Ton, Warnruf an Umstehende)
 const ROB_AIM_HOLD := 0.0                # (reserviert) so lange muss gezielt werden, bis E gilt
 
@@ -55,7 +56,7 @@ const THROW_PICK_RANGE := 2.2            # so nah muss ein Ding sein, um E zu be
 const THROW_SPEED_MIN := 7.0             # m/s bei sofortigem Loslassen
 const THROW_SPEED_MAX := 17.0            # m/s bei vollem Ausholen
 const THROW_CHARGE := 0.7                # so lange Halten für vollen Wurf (s)
-const THROW_ARC := 0.16                  # Wurfwinkel nach oben (Anteil, 0 = flach)
+const THROW_ARC := 0.10                  # Wurfwinkel nach oben (Anteil der Geschwindigkeit, 0 = flach; trifft auf etwa 6 m genau das Fadenkreuz)
 const THROW_COOLDOWN := 0.45
 const THROW_DAMAGE := 9.0                # Schaden an Passanten (bei vollem Wurf; Betäubung kommt dazu)
 const THROW_STUN := 0.5                  # so lange taumelt ein Getroffener (s), ab dieser Stärke

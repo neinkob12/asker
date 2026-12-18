@@ -52,10 +52,10 @@ func why_not(p: Pedestrian) -> String:
 		return "dead"
 	if p.role != "civil" or p.is_in_group("clerks") or p.is_protected():
 		return "role"
-	if p.state != Pedestrian.State.THREAT:
-		return "not_threatened"
 	if is_locked(p):
 		return "locked"
+	if p.state != Pedestrian.State.THREAT:
+		return "not_threatened"
 	return ""
 
 
@@ -142,6 +142,7 @@ func finish() -> void:
 	attempts[s] = n + 1
 	locks[s] = now_hours() + ActionsBalance.ROB_LOCK_HOURS
 	var pl: Vector3 = sys.player.global_position
+	p.set_meta("rob_free_until", Time.get_ticks_msec() * 0.001 + ActionsBalance.ROB_FREE_SECONDS)     # `crime` bedroht die Figur nicht gleich wieder
 	var resists := ActionRules.rob_resists(s, p.temper == "fight", n)
 	Events.send("crime", {"kind": "robbery_ped", "pos": p.global_position, "severity": ActionsBalance.ROB_SEVERITY})
 	p.release_threat()

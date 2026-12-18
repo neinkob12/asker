@@ -263,7 +263,9 @@ func place_victim() -> String:
 	var pos := player.global_position + fwd * 3.0
 	best.global_position = Vector3(pos.x, player.global_position.y, pos.z)
 	best.stand_still(false)
+	best.stand_timer = 30.0                              # bleibt eine Weile stehen (sonst geht er nach ein paar Sekunden weiter)
 	best.look_yaw = atan2(fwd.x, fwd.z)                  # blickt vom Spieler weg
+	best.stand_yaw = best.look_yaw
 	best.look_yaw_cur = best.look_yaw
 	best.rotation.y = best.look_yaw
 	return "Figur vor dir (Rücken zu dir): E halten = Taschen durchsuchen, mit gezogener Waffe zielen = Hände hoch, dann E"

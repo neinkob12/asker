@@ -378,7 +378,7 @@ func _watch_aim(step: float) -> void:
 		var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			var ped := Shot.ped_of(hit["collider"] as Node)
-			if ped != null and not ped.dead and ped.role != "officer":
+			if ped != null and not ped.dead and ped.role != "officer" and float(ped.get_meta("rob_free_until", 0.0)) < Time.get_ticks_msec() * 0.001:
 				var reach := CrimeBalance.THREAT_RANGE_CLERK if ped.is_in_group("clerks") else CrimeBalance.THREAT_RANGE
 				if from.distance_to(ped.global_position) <= reach:
 					aimed = ped
