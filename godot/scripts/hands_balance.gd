@@ -13,8 +13,12 @@ const MUZZLE_LIGHT := true          # Mündungsfeuer beleuchtet kurz die Umgebun
 const WALL_GUARD := true            # Hände weichen zurück, wenn vor der Kamera eine Wand ist
 const TREMOR := true                # Zittern bei niedriger Gesundheit oder Anstrengung
 const SUPPORT_TRACKING := true      # Stützhand folgt dem Vorderschaft bzw. Griff der Waffe (Repetieren, Schwung)
+const NEAR_FADE := true             # Teile von Arm und Ärmel dicht vor der Kamera blenden aus (Ellbogen füllt nie das Bild)
 const LANDING := true               # Landestoß der Hände (auch ohne Zutun des Spielers erkannt)
 const SHOW_PHONE := true            # Handy in der offenen Hand (`Hands.start_phone`)
+
+const FADE_NEAR := 0.08              # m vor der Kamera: näher als das ist unsichtbar
+const FADE_FAR := 0.18              # m vor der Kamera: weiter als das ist ganz da, dazwischen Raster
 
 # --- Handy in der Hand (Maße im Raum der Hand: X quer, Y dick, Z lang) ---
 const PHONE_SIZE := Vector3(0.072, 0.0088, 0.15)
@@ -136,8 +140,9 @@ const BAT_KEYS := [
 	{"t": 0.0, "p": Vector3(0.24, -0.2, -0.43), "d": Vector3(0.28, 0.92, -0.18), "f": Vector3(-0.12, 0.08, -1.0)},
 	{"t": 0.28, "p": Vector3(0.34, -0.06, -0.3), "d": Vector3(0.55, 0.62, 0.56), "f": Vector3(-0.3, 0.1, -1.0)},      # ausholen, Kopf hinter die Schulter
 	{"t": 0.46, "p": Vector3(0.16, -0.12, -0.5), "d": Vector3(0.06, 0.16, -1.0), "f": Vector3(-0.6, 0.0, -1.0)},      # Mitte des Hiebs: Kopf zeigt nach vorn
-	{"t": 0.62, "p": Vector3(-0.1, -0.1, -0.56), "d": Vector3(-0.92, 0.2, -0.45), "f": Vector3(-1.0, 0.0, -0.6)},     # Schlagende links
-	{"t": 0.8, "p": Vector3(-0.2, -0.04, -0.42), "d": Vector3(-0.9, 0.42, 0.1), "f": Vector3(-1.0, 0.0, -0.3)},        # Nachschwung
+	{"t": 0.62, "p": Vector3(-0.1, -0.1, -0.56), "d": Vector3(-0.92, 0.2, -0.45), "f": Vector3(-0.4, 0.6, -0.6)},     # Schlagende links
+	{"t": 0.8, "p": Vector3(-0.2, -0.04, -0.42), "d": Vector3(-0.9, 0.42, 0.1), "f": Vector3(0.1, 0.42, -0.9)},        # Nachschwung
+	{"t": 0.9, "p": Vector3(0.02, -0.12, -0.43), "d": Vector3(-0.3, 0.85, -0.2), "f": Vector3(-0.3, 0.6, -0.7)},
 	{"t": 1.0, "p": Vector3(0.24, -0.2, -0.43), "d": Vector3(0.28, 0.92, -0.18), "f": Vector3(-0.12, 0.08, -1.0)},
 ]
 const KNIFE_READY := {"p": Vector3(0.22, -0.2, -0.4), "d": Vector3(-0.05, 0.62, -0.78), "f": Vector3(-0.62, 0.66, -0.1)}

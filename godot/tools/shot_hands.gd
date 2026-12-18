@@ -97,6 +97,7 @@ func _initialize() -> void:
 		"bat": func() -> void: hands.set_weapon("bat"),
 		"bat_wind": func() -> void: hands.set_weapon("bat"),
 		"bat_hit": func() -> void: hands.set_weapon("bat"),
+		"bat_swing": func() -> void: hands.set_weapon("bat"),
 		"bat_follow": func() -> void: hands.set_weapon("bat"),
 		"knife": func() -> void: hands.set_weapon("knife"),
 		"knife_stab": func() -> void: hands.set_weapon("knife"),
@@ -132,7 +133,7 @@ func _initialize() -> void:
 		hands.recoil = 0.0
 		hands.reload_progress = -1.0
 		poses[name].call()
-		var hold := {"bat_wind": 0.28, "bat_hit": 0.46, "bat_follow": 0.72, "knife_stab": 0.42}
+		var hold := {"bat_wind": 0.28, "bat_hit": 0.46, "bat_swing": 0.62, "bat_follow": 0.84, "knife_stab": 0.42}
 		for i in (9 if name == "gun_draw" else 70):      # Ziehen: nur ein Drittel der Zeit, mitten in der Bewegung
 			if hold.has(name):
 				hands.swing_t = float(hold[name])      # Hieb auf einer Stelle festhalten

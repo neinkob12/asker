@@ -161,6 +161,12 @@ func set_look(d: Dictionary) -> void:
 
 # --- Material und Bausteine ---
 
+func _fade(m: ShaderMaterial) -> void:
+	if HandsBalance.NEAR_FADE:
+		m.set_shader_parameter("fade_near", HandsBalance.FADE_NEAR)
+		m.set_shader_parameter("fade_far", HandsBalance.FADE_FAR)
+
+
 func _skin_mat() -> ShaderMaterial:
 	if _skin_material == null:
 		var m := ShaderMaterial.new()
@@ -169,6 +175,7 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("albedo", skin)
 		m.set_shader_parameter("nail", skin.lerp(Color(0.97, 0.76, 0.74), 0.55))
 		m.set_shader_parameter("lift", HandsBalance.HAND_LIFT)
+		_fade(m)
 		_skin_material = m
 	return _skin_material
 
@@ -179,6 +186,7 @@ func _cloth_mat(col := Color.WHITE) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("lift", HandsBalance.CLOTH_LIFT)
 	m.set_shader_parameter("smooth_normals", 1.0)
+	_fade(m)
 	return m
 
 
@@ -1249,6 +1257,9 @@ func _apply_weapon_pose() -> void:
 func visible_cuts(fov := 78.0, aspect := 21.0 / 9.0, near := 0.06) -> int:
 	var cuts := 0
 	var half_h := tan(deg_to_rad(fov) * 0.5)
+	var fading: bool = HandsBalance.NEAR_FADE
+	if fading:
+		near = maxf(near, HandsBalance.FADE_NEAR)       # was näher liegt, ist ausgeblendet: dort bleibt nichts offen
 	var inv := global_transform.affine_inverse()
 	for i in 2:
 		var xf: Transform3D = inv * uppers[i].global_transform
@@ -1270,7 +1281,7 @@ func visible_cuts(fov := 78.0, aspect := 21.0 / 9.0, near := 0.06) -> int:
 				cuts += 1
 				break
 		# Schnitt an der nahen Ebene
-		if absf(dir.z) > 0.001:
+		if not fading and absf(dir.z) > 0.001:
 			var t := (-near - origin.z) / dir.z
 			if t >= 0.0 and t <= length:
 				var c := origin + dir * t

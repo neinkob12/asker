@@ -2,7 +2,7 @@
 // und rötlich wie bei Streulicht unter der Haut), Nägel mit Glanz. Vertex-Farbe: rgb = Abdunklung (Falten, Knöchel, Tattoo),
 // a = Nagelmaske. Der Hautton kommt aus `albedo`, `nail` ist die Nagelfarbe.
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_disabled;      // beide Seiten: wo der Arm an der nahen Ebene der Kamera angeschnitten wird, bleibt er geschlossen (innen sichtbar)
 
 uniform vec4 albedo : source_color = vec4(0.7, 0.52, 0.41, 1.0);
 uniform vec4 nail : source_color = vec4(0.86, 0.66, 0.62, 1.0);
@@ -10,7 +10,25 @@ uniform float lift = 0.06;
 uniform float warmth = 0.3;
 uniform float wrap = 0.38;
 
+// Nahes Ausblenden: was weniger als `fade_near` vor der Kamera liegt, verschwindet ganz, bis `fade_far` dünnt es per Raster aus.
+// So füllen Ellbogen und Ärmel, die dicht vor der Kamera vorbeigehen, nie das Bild (und die nahe Ebene schneidet nichts auf).
+uniform float fade_near = 0.0;
+uniform float fade_far = 0.0;
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+
+void near_fade(vec2 frag, float view_z) {
+	if (fade_far <= 0.0) {
+		return;
+	}
+	float k = clamp((-view_z - fade_near) / max(fade_far - fade_near, 0.001), 0.0, 1.0);
+	int idx = int(mod(frag.x, 4.0)) + 4 * int(mod(frag.y, 4.0));
+	if (k < (BAYER[idx] + 0.5) / 16.0) {
+		discard;
+	}
+}
+
 void fragment() {
+	near_fade(FRAGCOORD.xy, VERTEX.z);
 	vec3 shade = pow(COLOR.rgb, vec3(2.2));
 	vec3 base = mix(albedo.rgb * shade, nail.rgb * (0.7 + 0.3 * shade), COLOR.a);
 	ALBEDO = base;
