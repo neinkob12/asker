@@ -4,7 +4,8 @@ extends Node
 ##
 ## Das System kennt nur den Kern (`game.day_night`, `game.peds`, `game.hud`) und redet mit den anderen über Ereignisse und
 ## öffentliche Felder: `weather_changed` {state, name, rain, cloud, fog, wind, storm, wet, puddle} geht hinaus; zugehört wird
-## `vehicle_entered`/`vehicle_exited` (Radio), `cheats_collect` (Testmenü), `shop_entered`/`shop_left` (drinnen kein Regen).
+## `cheats_collect` (Testmenü), `shop_entered`/`shop_left` (drinnen kein Regen), `weapon_fired`/`crime` (Tauben); gelesen werden
+## `game.current_vehicle` (Radio, Feld `damage`), die Gruppen `traffic_vehicles` und `pedestrians` und `traffic.sim` (Tempo und Dichte).
 ## Jeder Teil hat einen Schalter in `life_balance.gd` und lässt sich mit Startangaben abschalten:
 ##   --life=0           ganzes System aus          --weather=klar|bewoelkt|nieselregen|schauer|gewitter|nebel|auto
 ##   --leute=0          keine Menschen am Platz    --tauben=0 keine Tauben    --leute=zeigen  (Bilder) Musiker und Gruppe sofort
