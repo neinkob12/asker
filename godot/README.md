@@ -60,6 +60,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
 | `crime` | `scripts/crime/`, `scripts/weapons/` | Pistole, Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md` | `check_crime` |
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
+| `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.

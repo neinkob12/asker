@@ -45,6 +45,7 @@ const SYSTEMS := [
 	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
 	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
 	["riders", "res://scripts/riders/riders_system.gd"],           # Rad- und Rollerfahrer abwerfen und abschießen (Auftrag 55)
+	["impact", "res://scripts/impact/impact_system.gd"],           # Wucht: Autos und Bahn fahren Passanten um und über sie
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
