@@ -93,7 +93,9 @@ fliehen trotzdem (eigener Ruf). Ein Blut-System kann `carjack_shot` abonnieren.
   (Testmenü). Das Auto-Objekt hat dazu `hold()`, `keep_held()`, `release()`, `exit_driver()`, `driver_back()`, `driver_seed()`,
   `vehicle_id()` und die Eigenschaft `held`.
 * Im Überfall-System (`crime_system.gd`) schickt `_on_vehicle_entered` den Besitzer nur noch los, wenn `carjack` nicht geladen
-  ist (sonst gäbe es zwei Angreifer).
+  oder abgeschaltet ist (`enabled`; sonst gäbe es zwei Angreifer, und mit `--carjack=0` fehlte der alte Besitzer).
+* Verschwindet das Auto eines bedrohten Fahrers aus dem Verkehr (Ereignis `removed`), streicht der Verkehr den Eintrag in
+  `held_drivers`.
 
 ## Stellwerte
 
@@ -113,6 +115,7 @@ Alle in `scripts/carjack/carjack_balance.gd`, mit Einheit im Kommentar. Die wich
 | `THREAT_RANGE`, `THREAT_HOLD`, `THREAT_LOST` | 16 m, 0,5 s, 2,5 s | Bedrohen |
 | `WITNESS_RADIUS`, `WITNESS_MAX` | 25 m, 3 | Zeugen am geparkten Auto |
 | `CALL_DELAY`, `CALL_ATTENTION`, `CALL_CHANCE` | 3 s, 18, je Typ | Anruf bei der Polizei |
+| `CULL_DISTANCE`, `CULL_NEAR`, `RETIRED_MAX` | 60 m, 25 m, 6 | entkommene Fahrer (vom Verkehr erzeugt) werden weit weg entfernt |
 
 ## Testmenü (Pause › Testmenü, Gruppe „Autoraub“)
 
@@ -126,6 +129,21 @@ Auto mit dem gewählten Typ vor dem Spieler. Dann E zum Klauen, oder Waffe ziehe
 ein Tastendruck im Ringkampf, `cj.strike()` ein Schlag oder Schuss, `cj.hold_up(body)` bedroht ein Auto, `cj.case_of(driver)`,
 `cj.cases_in(phase)`, `cj.active_grab()` und `cj.counts` (`escaped`, `pulled_out`, `driver_down`, `held_up`, `witnesses`,
 `police_calls`, `shots`) zeigen den Stand.
+
+## Abbruch und Aufräumen
+
+* Tod, Aufgeben, Festnahme und neues Spiel (F9) brechen jeden Fall ab (`_abort_all` → `_restore`): Wer bedroht, zielend oder
+  laufend stehen bleibt, wird ein normaler Passant (`_calm`); ein unter Waffengewalt ausgestiegener Fahrer sitzt wieder im
+  Auto, das weiterfährt; ein Besitzer-Auto, das gerade davonfährt, wird aus der Welt genommen.
+* Abgebrochene Fälle melden kein `carjack_resolved` (nach einem neuen Spiel soll nichts mehr ankommen, was zum alten gehörte).
+* Verschwindet das Auto eines bedrohten Fahrers, rennt dieser weg (keine Hände hoch ohne Ende).
+* Es läuft immer nur ein Ringkampf (der Balken im HUD gehört ihm); weitere Fahrer warten an der Tür.
+* Ein Zeuge hat nie zwei Fälle zugleich. Entkommene Fahrer, die der Verkehr neu erzeugt hat, werden entfernt, sobald sie
+  `CULL_DISTANCE` vom Spieler weg sind (oder bei mehr als `RETIRED_MAX` die ältesten, nie näher als `CULL_NEAR`); Passanten des
+  Passanten-Verwalters (Zeugen) bleiben immer.
+
+Prüfung der Randfälle: `check_carjack_edge.gd` (Verkehr, Überfälle und Autoraub), mit `-- --nur=autoraub` (System allein),
+`-- --nur=ohnecrime` (ohne Überfälle) und `-- --nur=keins` (ohne Systeme).
 
 ## Grenzen
 
