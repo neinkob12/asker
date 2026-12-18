@@ -247,7 +247,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	arm.add_child(upper)
 	var up_col: Color = look["skin"] if String(look.get("sleeve_kind", "jacket")) == "tee" else look["sleeve"]
 	var um := CylinderMesh.new()
-	um.top_radius = 0.064
+	um.top_radius = HandsBalance.UPPER_START_R
 	um.bottom_radius = HandsBalance.UPPER_END_R
 	um.height = HandsBalance.UPPER_LEN
 	um.radial_segments = 14
@@ -257,8 +257,8 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	upper_mi.rotation = Vector3(deg_to_rad(90), 0, 0)    # Länge entlang Z
 	# Ellbogen: eine Kugel verdeckt den Übergang vom Unterarm zum dickeren Oberarm
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.066
-	sphere.height = 0.132
+	sphere.radius = HandsBalance.UPPER_START_R + 0.003
+	sphere.height = (HandsBalance.UPPER_START_R + 0.003) * 2.0
 	sphere.radial_segments = 14
 	sphere.rings = 8
 	_mi(upper, sphere, _cloth_mat(up_col), "Elbow")
@@ -1274,7 +1274,7 @@ func visible_cuts(fov := 78.0, aspect := 21.0 / 9.0, near := 0.06) -> int:
 			var t := (-near - origin.z) / dir.z
 			if t >= 0.0 and t <= length:
 				var c := origin + dir * t
-				var r := lerpf(0.064, HandsBalance.UPPER_END_R, t / length) * sc * 1.4
+				var r := lerpf(HandsBalance.UPPER_START_R, HandsBalance.UPPER_END_R, t / length) * sc * 1.4
 				if absf(c.y) - r < near * half_h and absf(c.x) - r < near * half_h * aspect:
 					cuts += 1
 	return cuts

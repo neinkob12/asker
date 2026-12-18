@@ -35,7 +35,8 @@ const LOOK := {
 const HAND_LIFT := 0.06             # Eigenhelligkeit der Haut: abends bleiben Hände lesbar
 const CLOTH_LIFT := 0.12            # Eigenhelligkeit der Ärmel
 const GUN_LIFT := 0.3               # Eigenhelligkeit der Waffe: nachts bleibt sie lesbar
-const UPPER_END_R := 0.088
+const UPPER_START_R := 0.058        # Radius des Oberarms am Ellbogen
+const UPPER_END_R := 0.072
 const UPPER_LEN := 0.95             # Oberarm hinter dem Unterarm (vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
 const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)   # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen
 
