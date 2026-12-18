@@ -181,6 +181,8 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	Events.on("vehicle_exit_request", _on_vehicle_exit_request)       # Auftrag 55: Explosion wirft den Fahrer aus dem Wagen
+	PhysicsCheats.register(self)                                       # Auftrag 55: Testmenü-Gruppe „Physik“
 	GameState.sale_made.connect(func(total: float, grams: int, pos: Vector3) -> void:
 		Events.send("sale_made", {"total": total, "grams": grams, "pos": pos}))
 	# Systeme (Verkehr, Bahn, Läden, Gerüst, Überfälle): vor dem Laden, damit ihre Abschnitte im Spielstand ankommen
@@ -510,6 +512,8 @@ func _on_new_game_state() -> void:
 	if not game_ready:
 		return
 	day_night.load_from_state()
+	if current_vehicle != null:
+		exit_vehicle()          # Auftrag 55: sonst säße der Spieler im neuen Spiel noch im brennenden Wrack und bekäme dessen Schaden
 	player.global_position = spawn_point
 	player.velocity = Vector3.ZERO
 	player.down_t = 0.0
@@ -705,6 +709,11 @@ func enter_vehicle(v: Vehicle) -> void:
 	player.global_position = v.global_position
 	v.set_driver(true)
 	v.set_night(day_night.night)
+
+
+func _on_vehicle_exit_request(d: Dictionary) -> void:
+	if current_vehicle != null and current_vehicle == d.get("vehicle"):
+		exit_vehicle()
 
 
 func exit_vehicle() -> void:

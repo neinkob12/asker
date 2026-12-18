@@ -29,6 +29,7 @@ var landing_dip := 0.0        # Federung der Kamera nach der Landung
 var landing_vel := 0.0
 var was_on_floor := true
 var last_fall_speed := 0.0
+var _fall_check_pos := Vector3.ZERO     # Auftrag 55: Lage im letzten Bild, um Versetzen (Cheat, Neues Spiel, Laden, Aussteigen) von einem Sturz zu unterscheiden
 var bob_t := 0.0
 var active := true
 var input_enabled := true     # aus, solange ein Menü offen ist oder die Blende läuft
@@ -110,6 +111,11 @@ func can_act() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	# Ein Sprung der Position um mehr als 4 m in einem Bild ist ein Versetzen, kein Sturz: der alte Fallwert darf keinen Schaden machen
+	if global_position.distance_to(_fall_check_pos) > 4.0:
+		last_fall_speed = 0.0
+		was_on_floor = true
+	_fall_check_pos = global_position
 	var acting := can_act()
 	var dir_in := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if acting else Vector2.ZERO
 	var wish := (transform.basis * Vector3(dir_in.x, 0, dir_in.y)).normalized()
@@ -134,6 +140,7 @@ func _physics_process(delta: float) -> void:
 	_push_props(pre_velocity)
 	if is_on_floor() and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
+		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
 		if last_fall_speed < -3.0:
 			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
 		elif last_fall_speed < -1.2:

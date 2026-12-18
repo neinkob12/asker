@@ -33,6 +33,7 @@ var active_count := 0
 var _clock := 0.0
 var _shape_cache: Dictionary = {}
 var _phys_mats: Dictionary = {}
+var _jolts: Array = []                # parkende Autos, die gerade ruckeln (Auftrag 55)
 
 
 ## Ein Körper mit Aufprall-Messung (für Ton und Prüfskripte).
@@ -43,10 +44,24 @@ class PropBody:
 	var height := 0.5                 # Höhe der Form (niedrige Dinge kippen beim Anrempeln nicht)
 	var last_impact := 0.0            # größte Geschwindigkeitsänderung durch einen Stoß seit dem letzten Zurücksetzen
 	var last_sound_ms := 0
+	var rest_time := 0.0              # Sekunden, die der Körper schon (fast) still liegt
 	var _prev_v := Vector3.ZERO
 
 	func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var v := state.linear_velocity
+		# Auftrag 55: nie ins Unendliche (Geschwindigkeitsgrenze) und Schlaf nach kurzer Ruhe (spart Leistung)
+		if v.length() > PhysicsBalance.PROP_MAX_SPEED:
+			v = v.limit_length(PhysicsBalance.PROP_MAX_SPEED)
+			state.linear_velocity = v
+		if PhysicsBalance.PROP_SLEEP_ENABLED:
+			if v.length() < PhysicsBalance.PROP_REST_SPEED and state.angular_velocity.length() < PhysicsBalance.PROP_REST_SPIN and state.get_contact_count() > 0:
+				rest_time += state.step
+				if rest_time >= PhysicsBalance.PROP_REST_TIME:
+					state.linear_velocity = Vector3.ZERO
+					state.angular_velocity = Vector3.ZERO
+					state.sleeping = true
+			else:
+				rest_time = 0.0
 		if state.get_contact_count() > 0:
 			var dv := (v - _prev_v).length()
 			if dv > last_impact:
@@ -77,6 +92,7 @@ func setup(w: WorldBuilder, kiosk: Node3D, focus: Callable) -> void:
 	_register_furniture("aframe")
 	_scatter_generated(kiosk)
 	set_physics_process(true)
+	Events.on("parked_car_hit", _on_parked_hit)
 
 
 func _register_furniture(model: String) -> void:
@@ -135,6 +151,8 @@ func _add_generated(kind: String, xf: Transform3D, lift: float, variant := 0) ->
 
 
 func _physics_process(delta: float) -> void:
+	if not _jolts.is_empty():
+		_tick_jolts(delta)
 	_clock -= delta
 	if _clock > 0.0 or not focus_fn.is_valid():
 		return
@@ -150,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		var body: PropBody = e["body"]
 		if body == null:
 			var d2 := _flat_d2(f, (e["xf"] as Transform3D).origin)
-			if d2 < act2 and started < MAX_ACTIVATIONS_PER_TICK and active_count < Balance.PROP_MAX_ACTIVE:
+			if d2 < act2 and started < MAX_ACTIVATIONS_PER_TICK and active_count < Balance.PROP_MAX_ACTIVE and not PhysBudget.over_budget():
 				var o: Vector3 = (e["xf"] as Transform3D).origin
 				var near_fresh := false
 				for fp in fresh:
@@ -163,6 +181,13 @@ func _physics_process(delta: float) -> void:
 				started += 1
 				fresh.append(o)
 		else:
+			if body.global_position.y < PhysicsBalance.PROP_KILL_Y:
+				# durch den Boden gefallen: zurück an den Platz, an dem es zuletzt ruhte
+				body.linear_velocity = Vector3.ZERO
+				body.angular_velocity = Vector3.ZERO
+				body.global_transform = e["xf"]
+				body.sleeping = true
+				continue
 			var d2 := _flat_d2(f, body.global_position)
 			if d2 > deact2 and (body.sleeping or d2 > deact2 * 2.0):
 				_deactivate(e)
@@ -199,6 +224,7 @@ func _activate(e: Dictionary) -> void:
 	var body := make_body(e["kind"], xf, int(e.get("variant", 0)))
 	e["body"] = body
 	active_count += 1
+	PhysBudget.props = active_count
 	if e["mm"] != null:
 		(e["mm"] as MultiMesh).set_instance_transform(e["idx"], Transform3D(Basis.from_scale(Vector3.ZERO), xf.origin))
 		e["hidden"] = true
@@ -215,6 +241,7 @@ func _deactivate(e: Dictionary) -> void:
 	body.queue_free()
 	e["body"] = null
 	active_count -= 1
+	PhysBudget.props = active_count
 
 
 func _is_free(kind: String, xf: Transform3D) -> bool:
@@ -300,6 +327,63 @@ func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
 	add_child(b)
 	b.global_transform = xf
 	return b
+
+
+# --- Parkende Autos ruckeln (Auftrag 55) ---
+
+## Ein Fahrzeug hat ein parkendes Auto gerammt (Ereignis `parked_car_hit`): Das Bild des geparkten Autos (Instanz im MultiMesh)
+## schwingt kurz in Stoßrichtung und dreht sich ein wenig, dann steht es wieder genau da. Die Kollisionsform bleibt fest.
+func _on_parked_hit(d: Dictionary) -> void:
+	if not PhysicsBalance.PARKED_JOLT_ENABLED:
+		return
+	var raw: Variant = d.get("body")
+	if raw == null or not is_instance_valid(raw):
+		return                   # freigegebene Körper nie mit `as` umwandeln (das ist ein Skriptfehler)
+	var body := raw as Node
+	if body == null or not body.has_meta("parked_car"):
+		return
+	var amp := minf(float(d.get("impact", 0.0)) * PhysicsBalance.PARKED_JOLT_SHIFT, PhysicsBalance.PARKED_JOLT_MAX)
+	for j in _jolts:
+		if j["body"] == body:
+			j["amp"] = maxf(float(j["amp"]), amp)
+			j["t"] = 0.0
+			return
+	if _jolts.size() >= 8:
+		return
+	var info: Dictionary = body.get_meta("parked_car")
+	var mmis: Array = info.get("mmis", [])
+	if mmis.is_empty():
+		return
+	var idx := int(info["mm_index"])
+	var mm := (mmis[0] as MultiMeshInstance3D).multimesh
+	var dir: Vector3 = d.get("dir", Vector3.FORWARD)
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	_jolts.append({"body": body, "mmis": mmis, "idx": idx, "base": mm.get_instance_transform(idx), "t": 0.0, "amp": amp, "dir": dir})
+
+
+func _tick_jolts(delta: float) -> void:
+	var i := _jolts.size() - 1
+	while i >= 0:
+		var j: Dictionary = _jolts[i]
+		var raw: Variant = j["body"]
+		var gone: bool = raw == null or not is_instance_valid(raw) or (raw as Node).is_queued_for_deletion()
+		j["t"] = float(j["t"]) + delta
+		var k := float(j["t"]) / PhysicsBalance.PARKED_JOLT_TIME
+		var xf: Transform3D = j["base"]
+		var done := gone or k >= 1.0
+		if not done:
+			var swing := exp(-4.0 * k) * sin(k * 3.0 * TAU)
+			var dir: Vector3 = j["dir"]
+			xf.origin += dir * float(j["amp"]) * swing
+			xf.basis = Basis(Vector3.UP, float(j["amp"]) * 0.35 * swing) * xf.basis
+		if not gone:
+			for m in j["mmis"]:
+				if is_instance_valid(m):
+					(m as MultiMeshInstance3D).multimesh.set_instance_transform(int(j["idx"]), xf)
+		if done:
+			_jolts.remove_at(i)
+		i -= 1
 
 
 # --- Schieben und Schlagen ---

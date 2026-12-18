@@ -1,0 +1,145 @@
+class_name PhysicsBalance
+extends RefCounted
+## Stellschrauben der Fahrzeug- und Körperphysik (Auftrag 55, Strang `physics`). Einheiten: Meter, Sekunden, m/s, Kilogramm, Grad nur
+## dort, wo es dabeisteht. Jede Neuerung hat einen Schalter `*_ENABLED`; steht er auf false, gilt das Verhalten von vor Auftrag 55.
+## Die alten Auto-Werte (Schaden, Rauch, Beulen) bleiben in `Balance.CAR_*`, hier stehen nur die neuen.
+
+# --- Fahrverhalten ---
+const GRIP_ENABLED := true
+const GRIP_BASE := 3.2                 # Reibbeiwert der Reifen bei Haftung (Godot `wheel_friction_slip`)
+const SLIP_PEAK := 0.12                # Schräglaufwinkel (rad, ≈ 7°), bis dahin volle Haftung
+const SLIP_FULL := 0.46                # ab diesem Winkel (≈ 26°) rutscht der Reifen ganz: nur noch GRIP_SLIDING
+const GRIP_SLIDING := 0.58             # Anteil der Haftung bei vollem Rutschen (kleiner = schneller Kontrollverlust)
+const SLIP_MIN_SPEED := 2.5            # unter diesem Tempo (m/s) zählt der Schräglauf nicht (Rangieren)
+
+const TRANSFER_ENABLED := true         # Gewichtsverlagerung: beim Bremsen mehr Haftung vorn, beim Gasgeben hinten
+const TRANSFER_LONG := 0.22            # Änderung der Haftung je g Längsbeschleunigung (0,22 = 22 % bei 1 g)
+const TRANSFER_MIN := 0.78
+const TRANSFER_MAX := 1.25
+
+const ANTI_ROLL_ENABLED := true        # Stabilisator: dreht das Auto zurück, solange es nicht ganz kippt
+const ANTI_ROLL_K := 5.5               # Rückstellmoment je kg und rad Wankwinkel
+const ANTI_ROLL_DAMP := 1.3            # Dämpfung je kg und rad/s
+const ANTI_ROLL_MAX := 650.0           # größtes Moment je kg·(1/s²) (N·m je kg)
+const ANTI_ROLL_FADE_FROM := 0.35      # ab diesem Wankwinkel (rad ≈ 20°) lässt die Hilfe nach ...
+const ANTI_ROLL_FADE_TO := 0.80        # ... und ist ab hier (≈ 46°) ganz weg: dann kippt es durch
+const ROLLOVER_FREE_TIME := 2.5        # Sekunden ohne Stabilisator nach einem Gewaltstoß (damit ein Überschlag gelingen kann)
+const ROLLOVER_IMPACT := 13.0          # seitlicher Aufprall (m/s), ab dem das Auto zum Überschlag angestoßen wird
+const ROLLOVER_SPIN := 2.4             # Dreh-Stoß dabei (rad/s je 10 m/s Aufprall)
+
+const STEER_ENABLED := true            # Lenkwinkel nach Tempo (Querbeschleunigung begrenzt)
+const STEER_MAX := 0.55                # größter Radeinschlag (rad ≈ 31°)
+const STEER_MIN := 0.045               # kleinster Einschlag bei Höchsttempo
+const STEER_LAT_G := 0.85              # angenommene Querbeschleunigung (g), nach der der Einschlag bemessen wird
+const STEER_RATE_LOW := 3.2            # rad/s, wie schnell der Einschlag nachläuft, im Stand
+const STEER_RATE_HIGH := 1.5           # ... bei 25 m/s
+const STEER_RETURN := 1.7              # Faktor beim Zurückdrehen zur Mitte
+
+const DRIFT_ENABLED := true            # Handbremse: Heck bricht aus
+const HAND_REAR_GRIP := 0.45           # Haftung der Hinterachse bei gezogener Handbremse (Anteil)
+const HAND_STEER := 0.2               # Radeinschlag (rad), der mit gezogener Handbremse auch bei Tempo erlaubt ist (Gegenlenken im Drift)
+const HAND_RECOVER := 0.7              # Sekunden, bis die Haftung nach dem Lösen zurück ist
+const HAND_BRAKE_K := 0.04             # Bremskraft der Handbremse je kg (nur hinten)
+
+const GEARBOX_ENABLED := true          # Getriebe mit Stufen: Drehzahl, Schaltpausen
+const GEAR_COUNT := 5
+const GEAR_TOP := [0.2, 0.37, 0.56, 0.77, 1.0]    # Anteil von MAX_SPEED, den jeder Gang bei Höchstdrehzahl erreicht
+const SHIFT_UP_RPM := 0.93             # normierte Drehzahl (0 Leerlauf .. 1 Rotlicht), ab der hochgeschaltet wird
+const SHIFT_DOWN_RPM := 0.40
+const SHIFT_TIME := 0.16               # Sekunden ohne Antrieb beim Schalten
+const IDLE_RPM := 0.18
+const TORQUE_CURVE := [[0.0, 0.62], [0.35, 0.9], [0.62, 1.0], [0.85, 0.94], [1.0, 0.78]]   # [Drehzahl, Drehmoment]
+const REVERSE_MAX_SPEED := 9.0         # m/s, schneller geht es rückwärts nicht
+const REVERSE_POWER := 0.55
+
+const BRAKE_K := 0.028                 # Bremskraft je kg bei voller Bremse (alter Wert, ≈ 1 g)
+const ABS_ENABLED := true
+const ABS_MODELS := ["kombi", "limousine", "suv", "van", "taxi"]   # Modelle mit ABS; „klein“ blockiert die Räder
+const LOCK_SLIP := 0.28                # Schlupf (1 − Radtempo/Fahrtempo), ab dem ein Rad blockiert
+const ABS_RELEASE := 0.55              # so viel Bremskraft bleibt bei ABS-Eingriff
+const NOABS_BRAKE_GAIN := 1.5          # Fahrer ohne ABS treten fester: ohne Eingriff blockieren die Räder eher
+const LOCKED_GRIP := 0.55              # Haftung eines blockierenden Rades (Anteil)
+const ABS_MIN_SPEED := 3.0             # darunter wird nicht moduliert
+
+const RESIST_ENABLED := true           # Rollwiderstand, Luftwiderstand
+const ROLL_RESIST := 0.012             # Rollwiderstandszahl
+const AIR_DRAG_CD := 0.33
+const AIR_DENSITY := 1.2
+const ENGINE_GAIN := 0.58              # Ausgleich dafür, dass Drehmomentkurve und Schaltpausen den Mittelwert senken (Beschleunigung wie vor Auftrag 55)
+const ENGINE_BRAKE := 0.35             # m/s² Schubbremse beim Gaswegnehmen (nur gefahren)
+const COM_HEIGHT := 0.25               # Schwerpunkt-Höhe über der Wagenunterkante (tief = kippt nicht von selbst)
+
+# --- Kollisionsfolgen ---
+const CRASH_ENABLED := true            # Schwere aus dem Geschwindigkeitssprung, Teile, Glas, Reifen, Brand
+const SEVERITY_DENT := 5.0             # Aufprall (m/s): ab hier Beulen und Kratzer
+const SEVERITY_HEAVY := 10.0           # schwerer Unfall: Glas bricht, Teile lösen sich
+const SEVERITY_SEVERE := 16.0          # sehr schwer: Reifen platzen, Fahrer verletzt
+const SEVERITY_TOTAL := 24.0           # Totalschaden (Aufprall)
+const WRECK_DAMAGE := 100.0            # Schaden, ab dem das Auto Wrack ist
+
+const PARTS_ENABLED := true
+const PARTS_MAX := 14                  # so viele abgefallene Teile gleichzeitig in der ganzen Welt (ältestes verschwindet zuerst)
+const PART_LIFE := 22.0                # Sekunden bis ein Teil verschwindet
+const PART_BUMPER_IMPACT := 7.5        # Aufprall (m/s), ab dem die Stoßstange abfällt
+const PART_DOOR_IMPACT := 12.0         # Tür (Seitenaufprall)
+const PART_KICK := 4.0                 # Geschwindigkeit (m/s), mit der ein Teil wegfliegt, dazu die Wagengeschwindigkeit
+
+const GLASS_ENABLED := true
+const GLASS_CRACK_IMPACT := 7.0        # Scheiben bekommen Sprünge (milchig)
+const GLASS_BREAK_IMPACT := 12.0       # Scheiben fallen heraus, Splitter fliegen
+const GLASS_SHARDS := 22               # Splitter je Bruch
+
+const TIRE_BURST_ENABLED := true
+const TIRE_BURST_IMPACT := 14.0        # ab hier kann ein Reifen platzen (Seite des Aufpralls)
+const TIRE_BURST_CHANCE := 0.55        # Wahrscheinlichkeit (fest gewürfelt aus Auto und Wurf)
+const TIRE_FLAT_GRIP := 0.42           # Haftung eines platten Rades
+const TIRE_FLAT_DRAG := 0.012          # zusätzliche Bremskraft je kg
+const TIRE_FLAT_PULL := 0.05           # Lenkversatz (rad), mit dem ein platter Vorderreifen das Auto zur Seite zieht
+const TIRE_FLAT_SQUASH := 0.78         # Höhe des platten Rades (Anteil, nur Bild)
+
+const FIRE_ENABLED := true
+const FIRE_DELAY := 3.5                # Sekunden vom Totalschaden bis es brennt
+const EXPLODE_DELAY := 7.0             # Sekunden Brand bis zur Explosion
+const EXPLODE_CHANCE := 0.7            # wie viele Wracks wirklich explodieren (fest gewürfelt)
+const EXPLODE_RADIUS := 7.0            # m, Druckwelle
+const EXPLODE_IMPULSE := 9.0           # m/s, Geschwindigkeitsänderung für leichte Körper am Rand der Nähe
+const EXPLODE_PED_DAMAGE := 60.0       # Schaden für Passanten in der Nähe (fällt nach außen ab)
+const EXPLODE_DRIVER_DAMAGE := 55.0    # Schaden für den Fahrer, wenn er noch drinsitzt
+const EXPLODE_PLAYER_DAMAGE := 45.0    # Schaden für den Spieler zu Fuß in der Nähe (fällt ab)
+const FIRE_BURN_TIME := 40.0           # Sekunden, die das Wrack nach der Explosion weiter brennt
+const FIRE_DRIVER_DAMAGE_PER_S := 6.0  # Schaden je Sekunde, solange der Spieler im brennenden Wrack sitzt
+
+const DRIVER_HURT_ENABLED := true
+const DRIVER_HURT_MIN := 8.0           # Aufprall (m/s), ab dem der Fahrer etwas abbekommt
+const DRIVER_HURT_PER_MS := 2.2        # Gesundheit je m/s darüber
+const DRIVER_HURT_MAX := 70.0
+const CAM_KICK := 0.07                 # Kameraruck (rad) je 10 m/s Aufprall, kehrt zurück
+const TUNNEL_TIME := 1.3               # Sekunden Tunnelblick
+const TUNNEL_MIN_IMPACT := 7.0
+
+# --- Gegenstände, Körper, Budget ---
+const PROP_SLEEP_ENABLED := true
+const PROP_REST_SPEED := 0.06          # darunter (m/s) und ...
+const PROP_REST_SPIN := 0.25           # ... (rad/s) zählt ein Körper als ruhend
+const PROP_REST_TIME := 1.2            # Sekunden Ruhe, dann schläft er ein
+const PROP_MAX_SPEED := 32.0           # Geschwindigkeitsgrenze der Gegenstände (m/s), nie ins Unendliche
+const PROP_KILL_Y := -30.0             # darunter ist ein Gegenstand durch den Boden gefallen und kehrt an den Start zurück
+const PARKED_JOLT_ENABLED := true      # parkende Autos ruckeln bei Anstoß
+const PARKED_JOLT_MIN := 2.0           # Aufprall (m/s), ab dem ein parkendes Auto reagiert
+const PARKED_JOLT_SHIFT := 0.06        # Ausschlag (m) je m/s Aufprall
+const PARKED_JOLT_MAX := 0.22          # größter Ausschlag (m)
+const PARKED_JOLT_TIME := 0.9          # Sekunden Nachschwingen
+const PHYS_BUDGET := 150               # Obergrenze aller aktiven Zusatzkörper (Gegenstände, Teile, Trümmer); darüber werden Teile gestrichen
+
+const RAGDOLL_IMPACT_MAX := 12.5       # größte Geschwindigkeit (m/s), die ein Aufprall einem Körperteil gibt (unter Pedestrian.BLOWN_SPEED 14, sonst legt sich die Figur sofort glatt hin)
+const RAGDOLL_IMPACT_CAP_TIME := 0.7   # so lange gilt die erhöhte Geschwindigkeitsgrenze nach einem Aufprall (s)
+const RAGDOLL_IMPACT_SPREAD := 0.9     # Radius (m), in dem Körperteile den vollen Stoß bekommen
+const RAGDOLL_REST_LIN := 0.06         # unter dieser Geschwindigkeit (m/s) wird ein Körperteil ganz still gestellt
+const RAGDOLL_GROUND_PUSH := 1.8       # Auftrieb (m/s), wenn ein Körperteil im Boden steckt
+const RAGDOLL_GROUND_CHECK := 0.12     # Sekunden zwischen den Boden-Proben
+
+const FALL_ENABLED := true             # Sturzschaden des Spielers
+const FALL_SAFE_HEIGHT := 3.0          # bis zu dieser Fallhöhe (m) passiert nichts
+const FALL_DAMAGE_PER_M := 11.0        # Gesundheit je Meter darüber
+const FALL_DIZZY_FROM := 5.0           # ab dieser Höhe (m) ist man danach benommen
+const FALL_DIZZY_TIME := 2.5

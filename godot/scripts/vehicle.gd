@@ -2,6 +2,11 @@ class_name Vehicle
 extends VehicleBody3D
 ## Fahrbares Auto: VehicleBody3D mit vier Rädern an echter Federung (VehicleWheel3D), Lenkung, Bremse, Handbremse.
 ## Verfolgerkamera als eigener Rig.
+##
+## Auftrag 55 (Strang `physics`): Reifenhaftung mit Schräglauf und Gewichtsverlagerung, Stabilisator, tempoabhängige Lenkung,
+## Handbremse mit ausbrechendem Heck, Getriebe mit Drehzahl, ABS, Roll- und Luftwiderstand; Kollisionsfolgen (Schwere aus dem
+## Aufprall, Teile, Glas, platte Reifen, Brand und Explosion, Fahrer verletzt). Alle Zahlen in `physics_balance.gd`
+## (Schalter `*_ENABLED`), Beschreibung `godot/docs/fahrphysik.md`.
 
 
 const MAX_SPEED := 40.0            # m/s, Gas wird darüber abgeregelt
@@ -10,6 +15,9 @@ const REST_LENGTH := 0.16
 const ATTACH_EXTRA := 0.04        # Feinabstimmung der Radhöhe (siehe tools/check_vehicle.gd)
 ## Im Ruhezustand drückt das Gewicht die Federn 2,3 cm zusammen: die Räder (nur das Bild) werden so weit angehoben.
 const WHEEL_SAG_VISUAL := 0.023
+
+## Schadensstufen aus dem Aufprall (m/s, siehe `PhysicsBalance.SEVERITY_*`)
+enum Severity { NONE, SCRATCH, DENT, HEAVY, SEVERE, TOTAL }
 
 var model_name := "klein"
 var driven := false
@@ -25,9 +33,15 @@ var orbit_idle := 0.0
 var headlights: Array[SpotLight3D] = []
 var size := Vector3.ONE
 var test_input := Vector2(INF, 0)   # nur für Prüfskripte: (Gas, Lenkung) statt Tastatur
+var test_hand := false              # nur für Prüfskripte: Handbremse (wirkt nur mit `test_input`)
+var test_brake := 0.0               # nur für Prüfskripte: Fußbremse 0..1 zusätzlich zum Gas (bremst, ohne rückwärts zu fahren)
 
 # --- Schaden (Balance.CAR_*) ---
 signal damaged(amount: float, total: float)
+## Harter Aufprall (Auftrag 55): `impact` in m/s (Geschwindigkeitssprung am Auto), `collider` das getroffene Ding (kann null sein).
+signal crashed(impact: float, collider: Object)
+signal exploded(vehicle: Vehicle)
+signal burning_started(vehicle: Vehicle)
 var damage := 0.0                   # 0 heil .. 100 Schrott
 var damage_front := 0.0
 var damage_rear := 0.0
@@ -38,6 +52,7 @@ var smoke: CPUParticles3D
 var night_amount := 0.0
 var shake := 0.0
 var last_impact := 0.0              # letzte Aufprallgeschwindigkeit (m/s), für Prüfskripte
+var last_severity := 0              # `Severity` des letzten Unfalls
 var _vhist: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # Geschwindigkeiten der letzten Bilder
 var _had_hit_contact := false
 var _hit_cooldown := 0.0
@@ -49,14 +64,63 @@ var _smoke_heavy := false
 var _lf := 1.0                      # Helligkeitsfaktor der Scheinwerfer (links, rechts)
 var _rf := 1.0
 
+# --- Fahrmodell (Auftrag 55) ---
+var gear := 1                       # −1 rückwärts, 1..GEAR_COUNT vorwärts
+var engine_rpm := 0.0               # 0 Leerlauf .. 1 Höchstdrehzahl (für den Motorton)
+var slip_angle := 0.0               # rad, Winkel zwischen Fahrtrichtung und Wagenlängsachse (Drift), mit Vorzeichen
+var v_long := 0.0                   # m/s vorwärts (negativ rückwärts)
+var v_lat := 0.0                    # m/s seitwärts (positiv nach rechts)
+var yaw_rate := 0.0                 # rad/s um die Hochachse (positiv: Linkskurve)
+var a_long := 0.0                   # m/s², positiv beim Beschleunigen
+var a_lat := 0.0                    # m/s², positiv nach rechts
+var grip_front := 1.0               # Haftung der Vorder- und Hinterachse (Anteil, 1 = volle Haftung)
+var grip_rear := 1.0
+var max_slip_ratio := 0.0           # größter gemessener Radschlupf beim Bremsen (Prüfzahl)
+var abs_active := false             # ABS greift gerade ein
+var has_abs := true
+var skidding := false               # mindestens ein Rad blockiert (ohne ABS) oder die Achse rutscht ganz
+var handbrake_on := false
+var front_z := -1.5
+var rear_z := 1.5
+var roll_angle := 0.0               # rad, Wanken des Chassis (positiv: rechte Seite oben)
+var contacts := 4                   # Räder mit Bodenkontakt
+var _shift_t := 0.0
+var _torque_now := 0.7
+var _hand_amt := 0.0
+var _roll_free := 0.0               # Sekunden ohne Stabilisator nach einem Gewaltstoß
+var _brake_in := 0.0
+var _wheel_mi: Array = []
+var _wheel_ground: Array[float] = [1.0, 1.0, 1.0, 1.0]   # geglättete Haftung je Rad (Prüfzahlen)
+
+# --- Unfallfolgen (Auftrag 55) ---
+var wheel_flat: Array[bool] = [false, false, false, false]
+var wrecked := false                # Totalschaden: Motor tot
+var burning := false
+var has_exploded := false
+var lost_parts: Dictionary = {}     # abgefallene Teile ("bumper_f", "bumper_r", "door_l", "door_r")
+var glass_level := 0                # 0 heil, 1 gesprungen, 2 heraus
+var paint_color := Color.WHITE
+var _fire_t := 0.0
+var _burn_t := 0.0
+var _flames: CPUParticles3D
+var _fire_light: OmniLight3D
+var _rng := RandomNumberGenerator.new()
+var _cam_kick := 0.0
+var _tunnel_t := 0.0
+static var _serial := 0
+
 
 func setup(model: String, paint: Color) -> void:
 	model_name = model
+	paint_color = paint
 	spec = CarModels.SPECS[model]
 	var info := CarModels.parts(model)
 	var aabb: AABB = info["aabb"]
 	size = aabb.size
 	mass = spec["mass"]
+	_serial += 1
+	_rng.seed = Balance.WORLD_SEED + _serial * 7919
+	has_abs = PhysicsBalance.ABS_ENABLED and PhysicsBalance.ABS_MODELS.has(model)
 	add_to_group("vehicles")
 	can_sleep = false
 	collision_layer = 4
@@ -64,8 +128,12 @@ func setup(model: String, paint: Color) -> void:
 	contact_monitor = true
 	max_contacts_reported = 6
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.25, 0.0)
-	linear_damp = 0.05
+	center_of_mass = Vector3(0, PhysicsBalance.COM_HEIGHT, 0.0)
+	if PhysicsBalance.RESIST_ENABLED:
+		linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE      # kein Dämpfen aus den Projekteinstellungen (0,1 je s): Rollwiderstand und Luftwiderstand rechnen wir selbst
+		linear_damp = 0.0
+	else:
+		linear_damp = 0.05
 	angular_damp = 0.6
 	# Karosserie
 	var mi := MeshInstance3D.new()
@@ -89,6 +157,10 @@ func setup(model: String, paint: Color) -> void:
 	cabin.position = Vector3(0, 0.95 + (size.y - 0.95) * 0.5, size.z * 0.04)
 	add_child(cabin)
 	# Räder
+	var fz := 0.0
+	var fn := 0
+	var rz := 0.0
+	var rn := 0
 	for w in info["wheels"]:
 		var wheel := VehicleWheel3D.new()
 		wheel.wheel_radius = w["radius"]
@@ -98,7 +170,7 @@ func setup(model: String, paint: Color) -> void:
 		wheel.suspension_max_force = mass * 14.0
 		wheel.damping_compression = 0.6
 		wheel.damping_relaxation = 0.85
-		wheel.wheel_friction_slip = 3.2
+		wheel.wheel_friction_slip = PhysicsBalance.GRIP_BASE
 		wheel.wheel_roll_influence = 0.12
 		wheel.use_as_steering = w["steer"]
 		wheel.use_as_traction = not w["steer"]
@@ -110,6 +182,17 @@ func setup(model: String, paint: Color) -> void:
 		add_child(wheel)
 		wheels.append(wheel)
 		wheel_specs.append(w)
+		_wheel_mi.append(wm)
+		if w["steer"]:
+			fz += float(w["pos"].z)
+			fn += 1
+		else:
+			rz += float(w["pos"].z)
+			rn += 1
+	if fn > 0:
+		front_z = fz / fn
+	if rn > 0:
+		rear_z = rz / rn
 	# Scheinwerfer
 	for sx in [-0.62, 0.62]:
 		var l := SpotLight3D.new()
@@ -143,7 +226,8 @@ func set_driver(on: bool) -> void:
 	else:
 		engine_force = 0.0
 		steering = 0.0
-		brake = mass * 0.03
+		_brake_in = 0.0
+		handbrake_on = true
 
 
 func set_night(amount: float) -> void:
@@ -171,47 +255,241 @@ func forward_speed() -> float:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
+	_roll_free = maxf(_roll_free - delta, 0.0)
 	_update_damage_effects(delta)
 	_update_body_motion(delta)
+	_measure_motion()
+	_update_fire(delta)
+	_tick_driver_effects(delta)
 	if not driven:
 		engine_force = 0.0
-		brake = mass * 0.03
+		_brake_in = 0.0
+		_update_wheels(delta, false)
+		_apply_forces(delta, 0.0)
 		return
 	var throttle := test_input.x if test_input.x != INF else Input.get_axis("move_back", "move_forward")
+	if wrecked:
+		throttle = 0.0
 	var v := forward_speed()
+	_update_gear(v, delta)
 	var f := 0.0
 	var br := 0.0
 	if throttle > 0.0:
 		if v < -0.8:
-			br = mass * 0.028
+			br = 1.0
 		else:
 			f = _engine(v) * throttle
 	elif throttle < 0.0:
 		if v > 0.8:
-			br = mass * 0.028
+			br = 1.0
 		else:
-			f = -_engine(-v) * 0.55
+			f = -_engine(-v, true) * PhysicsBalance.REVERSE_POWER * clampf(1.0 - pow(absf(v) / PhysicsBalance.REVERSE_MAX_SPEED, 2.0), 0.0, 1.0)
+	if test_input.x != INF:
+		br = maxf(br, test_brake)
+	elif throttle <= 0.0 and Input.is_action_pressed("move_back") and v > 0.8:
+		br = 1.0
 	engine_force = -f   # Godot schiebt bei positiver Kraft nach +Z; vorn ist hier -Z
-	brake = br
-	var hand := Input.is_action_pressed("jump") if test_input.x == INF else false
-	for i in wheels.size():
-		var rear: bool = not wheel_specs[i]["steer"]
-		wheels[i].wheel_friction_slip = (1.1 if hand else 3.2) if rear else 3.2
-	if hand:
-		brake = mass * 0.04
+	_brake_in = br
+	var hand := Input.is_action_pressed("jump") if test_input.x == INF else test_hand
+	handbrake_on = hand
 	var s_in := test_input.y if test_input.x != INF else Input.get_axis("move_right", "move_left")
 	var speed := absf(v)
-	var max_steer := minf(0.55, 11.0 * size.z * 0.6 / (speed * speed + 1.0))   # Querbeschleunigung begrenzt den Einschlag
-	steer_value = move_toward(steer_value, s_in * max_steer, delta * (2.2 + 1.2 * (1.0 - speed / 30.0)))
+	var max_steer := _steer_limit(speed)
+	var rate := lerpf(PhysicsBalance.STEER_RATE_LOW, PhysicsBalance.STEER_RATE_HIGH, clampf(speed / 25.0, 0.0, 1.0))
+	if absf(s_in) < 0.05:
+		rate *= PhysicsBalance.STEER_RETURN
+	steer_value = move_toward(steer_value, s_in * max_steer, delta * rate)
 	# Schaden vorn: das Auto zieht zu einer Seite, je schneller, desto stärker
 	var drag := pull * damage_front / 100.0 * Balance.CAR_PULL_STEER * clampf(speed / 12.0, 0.0, 1.0)
+	drag += _flat_pull() * clampf(speed / 8.0, 0.0, 1.0)
 	steering = steer_value + drag
+	_update_wheels(delta, true)
+	_apply_forces(delta, throttle)
 	_place_camera(delta)
 
 
-func _engine(v: float) -> float:
-	# Kraft fällt mit dem Tempo ab; über MAX_SPEED kein Gas mehr
-	return mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / MAX_SPEED, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
+## Größter sinnvoller Radeinschlag bei diesem Tempo: so, dass die Querbeschleunigung die Haftung (STEER_LAT_G) nicht übersteigt.
+func _steer_limit(speed: float) -> float:
+	if not PhysicsBalance.STEER_ENABLED:
+		return minf(0.55, 11.0 * size.z * 0.6 / (speed * speed + 1.0))
+	var wheelbase := maxf(rear_z - front_z, 1.5)
+	var a_max := PhysicsBalance.STEER_LAT_G * 9.81 * clampf(grip_front, 0.5, 1.0)
+	var lim := atan(wheelbase * a_max / (speed * speed + 1.0))
+	lim = clampf(lim, PhysicsBalance.STEER_MIN, PhysicsBalance.STEER_MAX)
+	if PhysicsBalance.DRIFT_ENABLED and _hand_amt > 0.05:
+		lim = maxf(lim, lerpf(lim, PhysicsBalance.HAND_STEER, clampf(_hand_amt, 0.0, 1.0)))     # Handbremse: Gegenlenken im Drift
+	return lim
+
+
+## Motorkraft (N, positiv vorwärts) bei Tempo `v`: Grundkraft nach Tempo und Leistung, mal Drehmoment der aktuellen Drehzahl im
+## aktuellen Gang; beim Schalten kurz keine Kraft. Ohne Getriebe (Schalter) gilt die alte Kennlinie.
+func _engine(v: float, reverse := false) -> float:
+	if wrecked:
+		return 0.0
+	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / MAX_SPEED, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
+	if not PhysicsBalance.GEARBOX_ENABLED:
+		return base
+	if reverse:
+		return base * 0.85 * PhysicsBalance.ENGINE_GAIN
+	return base * _torque_now * PhysicsBalance.ENGINE_GAIN
+
+
+## Getriebe: Gang nach Tempo wählen, Drehzahl berechnen, Drehmoment aus der Kennlinie (0 während der Schaltpause).
+func _update_gear(v: float, delta: float) -> void:
+	if not PhysicsBalance.GEARBOX_ENABLED:
+		engine_rpm = clampf(absf(v) / MAX_SPEED, 0.0, 1.0)
+		_torque_now = 1.0
+		return
+	_shift_t = maxf(_shift_t - delta, 0.0)
+	if v < -0.5:
+		gear = -1
+		engine_rpm = lerpf(PhysicsBalance.IDLE_RPM, 0.7, clampf(-v / PhysicsBalance.REVERSE_MAX_SPEED, 0.0, 1.0))
+		_torque_now = 0.85
+		return
+	if gear < 1:
+		gear = 1
+	var a := maxf(v, 0.0)
+	var top := MAX_SPEED * float(PhysicsBalance.GEAR_TOP[gear - 1])
+	var rpm := PhysicsBalance.IDLE_RPM + (1.0 - PhysicsBalance.IDLE_RPM) * clampf(a / top, 0.0, 1.0)
+	if _shift_t <= 0.0:
+		if rpm > PhysicsBalance.SHIFT_UP_RPM and gear < PhysicsBalance.GEAR_COUNT:
+			gear += 1
+			_shift_t = PhysicsBalance.SHIFT_TIME
+		elif gear > 1 and rpm < PhysicsBalance.SHIFT_DOWN_RPM:
+			gear -= 1
+			_shift_t = PhysicsBalance.SHIFT_TIME * 0.6
+		top = MAX_SPEED * float(PhysicsBalance.GEAR_TOP[gear - 1])
+		rpm = PhysicsBalance.IDLE_RPM + (1.0 - PhysicsBalance.IDLE_RPM) * clampf(a / top, 0.0, 1.0)
+	engine_rpm = rpm
+	_torque_now = 0.0 if _shift_t > 0.0 else torque_at(rpm)
+
+
+static func torque_at(rpm: float) -> float:
+	var curve: Array = PhysicsBalance.TORQUE_CURVE
+	for i in range(1, curve.size()):
+		var a: Array = curve[i - 1]
+		var b: Array = curve[i]
+		if rpm <= float(b[0]):
+			var t := (rpm - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
+			return lerpf(float(a[1]), float(b[1]), clampf(t, 0.0, 1.0))
+	return float((curve[curve.size() - 1] as Array)[1])
+
+
+## Messwerte des Fahrzeugs im eigenen Koordinatensystem: Längs- und Quertempo, Gierrate, Schräglaufwinkel, Bodenkontakt.
+func _measure_motion() -> void:
+	var inv := global_transform.basis.inverse()
+	var lv := inv * linear_velocity
+	v_long = -lv.z
+	v_lat = lv.x
+	yaw_rate = (inv * angular_velocity).y
+	slip_angle = atan2(v_lat, maxf(absf(v_long), 0.5)) * (1.0 if v_long >= 0.0 else -1.0)
+	contacts = 0
+	for w in wheels:
+		if w.is_in_contact():
+			contacts += 1
+	roll_angle = asin(clampf(global_transform.basis.x.y, -1.0, 1.0))
+
+
+## Haftung, Bremsen und Handbremse je Rad. `live`: wird gefahren (sonst nur Parkbremse und volle Haftung).
+func _update_wheels(delta: float, live: bool) -> void:
+	var speed_u := absf(v_long)
+	var steer_now := steering
+	# Schräglaufwinkel der Achsen (rad)
+	var gain := smoothstep(PhysicsBalance.SLIP_MIN_SPEED * 0.5, PhysicsBalance.SLIP_MIN_SPEED * 1.5, speed_u)
+	var u := maxf(speed_u, 0.5)
+	var sgn := 1.0 if v_long >= 0.0 else -1.0
+	var vx_f := v_lat + yaw_rate * front_z * sgn
+	var vx_r := v_lat + yaw_rate * rear_z * sgn
+	var slip_f := absf(atan2(vx_f, u) + steer_now * sgn) * gain
+	var slip_r := absf(atan2(vx_r, u)) * gain
+	var want_f := lerpf(1.0, PhysicsBalance.GRIP_SLIDING, smoothstep(PhysicsBalance.SLIP_PEAK, PhysicsBalance.SLIP_FULL, slip_f))
+	var want_r := lerpf(1.0, PhysicsBalance.GRIP_SLIDING, smoothstep(PhysicsBalance.SLIP_PEAK, PhysicsBalance.SLIP_FULL, slip_r))
+	if not PhysicsBalance.GRIP_ENABLED:
+		want_f = 1.0
+		want_r = 1.0
+	grip_front = move_toward(grip_front, want_f, delta * (7.0 if want_f < grip_front else 2.6))
+	grip_rear = move_toward(grip_rear, want_r, delta * (7.0 if want_r < grip_rear else 2.6))
+	# Gewichtsverlagerung: Bremsen lädt die Vorderachse, Gasgeben die Hinterachse
+	var load_f := 1.0
+	var load_r := 1.0
+	if PhysicsBalance.TRANSFER_ENABLED:
+		var shift := clampf(a_long / 9.81, -1.2, 1.2) * PhysicsBalance.TRANSFER_LONG
+		load_f = clampf(1.0 - shift, PhysicsBalance.TRANSFER_MIN, PhysicsBalance.TRANSFER_MAX)
+		load_r = clampf(1.0 + shift, PhysicsBalance.TRANSFER_MIN, PhysicsBalance.TRANSFER_MAX)
+	# Handbremse: Hinterachse verliert Haftung, löst sich nach dem Loslassen langsam wieder
+	var hand_target := 1.0 if (handbrake_on and live and PhysicsBalance.DRIFT_ENABLED) else 0.0
+	_hand_amt = move_toward(_hand_amt, hand_target, delta / (0.12 if hand_target > 0.5 else PhysicsBalance.HAND_RECOVER))
+	var hand_grip := lerpf(1.0, PhysicsBalance.HAND_REAR_GRIP, _hand_amt)
+	# Rad für Rad
+	abs_active = false
+	skidding = false
+	var full_brake := mass * PhysicsBalance.BRAKE_K
+	for i in wheels.size():
+		var w := wheels[i]
+		var rear: bool = not wheel_specs[i]["steer"]
+		var g := (grip_rear if rear else grip_front) * (load_r if rear else load_f)
+		if rear:
+			g *= hand_grip
+		var br := 0.0
+		if not live:
+			br = mass * 0.03                       # Parkbremse: das Auto steht, lässt sich aber anstoßen
+		else:
+			br = _brake_in * full_brake * (0.78 if rear else 1.22) * (1.0 if has_abs else PhysicsBalance.NOABS_BRAKE_GAIN)
+			if handbrake_on and rear:
+				br = maxf(br, mass * PhysicsBalance.HAND_BRAKE_K)
+		# blockierendes Rad: Radtempo viel kleiner als Fahrtempo
+		var locked := false
+		if live and br > 0.0 and speed_u > PhysicsBalance.ABS_MIN_SPEED:
+			var wheel_speed := absf(w.get_rpm()) * TAU / 60.0 * w.wheel_radius
+			var slip_ratio := 1.0 - wheel_speed / speed_u
+			max_slip_ratio = maxf(max_slip_ratio, slip_ratio)
+			if slip_ratio > PhysicsBalance.LOCK_SLIP:
+				if has_abs and not (handbrake_on and rear):
+					br *= PhysicsBalance.ABS_RELEASE
+					abs_active = true
+				else:
+					locked = true
+					skidding = true
+		if locked:
+			g *= PhysicsBalance.LOCKED_GRIP
+		if wheel_flat[i]:
+			g *= PhysicsBalance.TIRE_FLAT_GRIP
+			br += mass * PhysicsBalance.TIRE_FLAT_DRAG
+		_wheel_ground[i] = g
+		w.wheel_friction_slip = clampf(PhysicsBalance.GRIP_BASE * g, 0.35, 4.6)
+		w.brake = br
+		if slip_f > PhysicsBalance.SLIP_FULL * 0.9 or slip_r > PhysicsBalance.SLIP_FULL * 0.9:
+			skidding = true
+
+
+## Rollwiderstand, Luftwiderstand, Schubbremse und Stabilisator.
+func _apply_forces(_delta: float, throttle: float) -> void:
+	if PhysicsBalance.RESIST_ENABLED and contacts >= 2:
+		var spd := linear_velocity.length()
+		if spd > 0.05:
+			var dirv := linear_velocity / spd
+			var f := PhysicsBalance.ROLL_RESIST * mass * 9.81 * smoothstep(0.05, 1.0, spd)
+			f += 0.5 * PhysicsBalance.AIR_DENSITY * PhysicsBalance.AIR_DRAG_CD * (size.x * size.y * 0.8) * spd * spd
+			if driven and absf(throttle) < 0.05 and not wrecked:
+				f += PhysicsBalance.ENGINE_BRAKE * mass * smoothstep(1.0, 4.0, spd)
+			apply_central_force(-dirv * f)
+	if PhysicsBalance.ANTI_ROLL_ENABLED and contacts >= 3 and _roll_free <= 0.0 and global_transform.basis.y.y > 0.3:
+		var fade := 1.0 - smoothstep(PhysicsBalance.ANTI_ROLL_FADE_FROM, PhysicsBalance.ANTI_ROLL_FADE_TO, absf(roll_angle))
+		if fade > 0.0:
+			var axis := global_transform.basis.z
+			var rate := angular_velocity.dot(axis)
+			var t := -(roll_angle * PhysicsBalance.ANTI_ROLL_K + rate * PhysicsBalance.ANTI_ROLL_DAMP)
+			t = clampf(t, -PhysicsBalance.ANTI_ROLL_MAX, PhysicsBalance.ANTI_ROLL_MAX) * mass * fade
+			apply_torque(axis * t)
+
+
+## Platter Vorderreifen zieht das Auto zur Seite (rad, Lenkversatz).
+func _flat_pull() -> float:
+	var p := 0.0
+	for i in wheels.size():
+		if wheel_flat[i] and wheel_specs[i]["steer"]:
+			p += PhysicsBalance.TIRE_FLAT_PULL * (-1.0 if wheel_specs[i]["left"] else 1.0)
+	return p
 
 
 ## Aufbau nickt beim Gasgeben und Bremsen, wankt in Kurven und federt bei Stößen ein: eine Feder (Eigenfrequenz ca. 2 Hz, leicht
@@ -222,6 +500,8 @@ func _update_body_motion(delta: float) -> void:
 	var acc := (linear_velocity - _last_vel) / delta
 	_last_vel = linear_velocity
 	var b := global_transform.basis
+	a_long = -b.z.dot(acc)
+	a_lat = b.x.dot(acc)
 	var mx := Balance.CAR_BODY_MAX_TILT
 	var target := Vector3(
 		clampf(-b.z.dot(acc) * Balance.CAR_BODY_PITCH, -mx, mx),
@@ -250,10 +530,14 @@ func power_factor() -> float:
 
 ## Erkennt neue Kontakte mit Hartem (Wände, geparkte Autos, schwere Körper) und rechnet die Aufprallgeschwindigkeit aus der
 ## Bewegung der letzten fünf Bilder (vor dem Stoß) und der Kontaktnormalen. Dauerkontakt (Schieben, Schleifen) zählt nicht neu.
+## Bewegte Gegenüber (andere Autos, schwere Körper) zählen mit dem Anteil ihrer Masse an der Gesamtmasse (Geschwindigkeitssprung
+## des eigenen Autos), bewegt sich das Gegenüber mit, zählt nur die Relativgeschwindigkeit.
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var v := state.linear_velocity
 	var best := 0.0
 	var best_pt := Vector3.ZERO
+	var best_other: Object = null
+	var best_n := Vector3.ZERO
 	var hit_contact := false
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i) as Node
@@ -263,29 +547,66 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if absf(n.y) > 0.75:
 			continue            # Boden oder Bordstein unter dem Chassis, kein Aufprall
 		var factor := 1.0
-		if other is RigidBody3D and not other is VehicleBody3D:
-			factor = clampf((other as RigidBody3D).mass / (mass * Balance.CAR_PROP_MASS_RATIO), 0.0, 1.0)
+		var rel_v := Vector3.ZERO
+		if other is RigidBody3D:
+			var om := (other as RigidBody3D).mass
+			if other is VehicleBody3D:
+				factor = om / (om + mass) * 2.0          # zwei Autos: der Anteil am Sprung hängt vom Massenverhältnis ab
+				factor = clampf(factor, 0.35, 1.3)
+			else:
+				factor = clampf(om / (mass * Balance.CAR_PROP_MASS_RATIO), 0.0, 1.0)
+			rel_v = state.get_contact_collider_velocity_at_position(i)
 		hit_contact = true
 		var nh := Vector3(n.x, 0.0, n.z).normalized()
 		var closing := 0.0
 		for hv in _vhist:
-			closing = maxf(closing, absf(hv.dot(nh)))
+			closing = maxf(closing, absf((hv - rel_v).dot(nh)))
 		closing *= factor
 		if closing > best:
 			best = closing
 			best_pt = state.get_contact_local_position(i)
+			best_other = other
+			best_n = n
 	if hit_contact and not _had_hit_contact and best > 0.0:
 		last_impact = best
+		if best_other is Node and (best_other as Node).has_meta("parked_car") and best > PhysicsBalance.PARKED_JOLT_MIN:
+			# verzögert melden: Wir stehen mitten in der Physik-Abfrage, die Zuhörer dürfen dort nichts an Körpern ändern
+			Events.call_deferred("send", "parked_car_hit", {"body": best_other, "impact": best, "dir": -best_n, "pos": best_pt})
 		if best > Balance.CAR_DAMAGE_MIN_SPEED and _hit_cooldown <= 0.0:
 			_hit_cooldown = Balance.CAR_DAMAGE_COOLDOWN
-			call_deferred("take_hit", best, best_pt)
+			call_deferred("_deferred_hit", best, best_pt, best_other.get_instance_id() if best_other != null else 0)
 	_had_hit_contact = hit_contact
 	_vhist.pop_back()
 	_vhist.push_front(v)
 
 
+## Schadensstufe (`Severity`) zu einer Aufprallgeschwindigkeit.
+static func severity_of(impact: float) -> int:
+	if impact >= PhysicsBalance.SEVERITY_TOTAL:
+		return Severity.TOTAL
+	if impact >= PhysicsBalance.SEVERITY_SEVERE:
+		return Severity.SEVERE
+	if impact >= PhysicsBalance.SEVERITY_HEAVY:
+		return Severity.HEAVY
+	if impact >= PhysicsBalance.SEVERITY_DENT:
+		return Severity.DENT
+	if impact > Balance.CAR_DAMAGE_MIN_SPEED:
+		return Severity.SCRATCH
+	return Severity.NONE
+
+
+## Verzögerter Aufruf aus `_integrate_forces`: Das Gegenüber kommt als Instanz-ID, denn bis zum Ende des Bildes kann es schon
+## freigegeben sein (ein freigegebenes Objekt als Argument ließe `call_deferred` mit einem Fehler scheitern und der Schaden ginge verloren).
+func _deferred_hit(impact: float, world_point: Vector3, collider_id: int) -> void:
+	var other: Object = instance_from_id(collider_id) if collider_id != 0 else null
+	take_hit(impact, world_point, other)
+
+
 ## Schaden aus einer Aufprallgeschwindigkeit (m/s) an einem Punkt (Weltkoordinaten, bei Prüfskripten auch relativ zum Auto).
-func take_hit(impact: float, world_point: Vector3) -> void:
+## `collider` ist das getroffene Ding (optional, für Folgen und das Signal `crashed`).
+func take_hit(impact: float, world_point: Vector3, collider: Object = null) -> void:
+	if not is_finite(impact) or not world_point.is_finite():
+		return              # NaN/INF aus der Physik darf den Zustand des Autos (und den Spieler) nie vergiften
 	var amount := minf((impact - Balance.CAR_DAMAGE_MIN_SPEED) * Balance.CAR_DAMAGE_PER_MS, 100.0)
 	if amount <= 0.0:
 		return
@@ -293,9 +614,17 @@ func take_hit(impact: float, world_point: Vector3) -> void:
 	local_pt.x = clampf(local_pt.x, -size.x * 0.5, size.x * 0.5)
 	local_pt.z = clampf(local_pt.z, -size.z * 0.5, size.z * 0.5)
 	apply_damage(amount, local_pt)
+	last_severity = severity_of(impact)
+	if collider != null and not is_instance_valid(collider):
+		collider = null
+	crashed.emit(impact, collider)
+	if PhysicsBalance.CRASH_ENABLED:
+		_crash_effects(impact, local_pt, collider)
 
 
 func apply_damage(amount: float, local_point: Vector3) -> void:
+	if not is_finite(amount) or not local_point.is_finite():
+		return
 	damage = minf(damage + amount, 100.0)
 	var half := size.z * 0.5
 	var front_w := smoothstep(0.0, 0.7, -local_point.z / half)
@@ -317,6 +646,45 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 	else:
 		Sfx.play_at("hit", global_position, vol)
 	damaged.emit(amount, damage)
+	if damage >= PhysicsBalance.WRECK_DAMAGE and not wrecked:
+		_become_wreck()
+
+
+## Folgen eines harten Aufpralls: Überschlag bei Seitenstoß, Scheiben, Teile, Reifen, Fahrer (alles mit Schalter).
+func _crash_effects(impact: float, local_pt: Vector3, _collider: Object) -> void:
+	var sev := last_severity
+	if sev >= Severity.DENT:
+		Events.send("vehicle_crashed", {"vehicle": self, "impact": impact, "severity": sev, "pos": to_global(local_pt)})
+	# Seitenstoß mit Wucht: Überschlag möglich (Stabilisator kurz aus, Drehstoß um die Längsachse)
+	if impact >= PhysicsBalance.ROLLOVER_IMPACT and absf(local_pt.x) > size.x * 0.3 and absf(local_pt.z) < size.z * 0.4:
+		_roll_free = PhysicsBalance.ROLLOVER_FREE_TIME
+		var side := signf(local_pt.x)
+		apply_torque_impulse(global_transform.basis.z * side * mass * PhysicsBalance.ROLLOVER_SPIN * impact * 0.1 * size.x)
+	if PhysicsBalance.GLASS_ENABLED:
+		CarFx.glass_crash(self, impact, local_pt)
+	if PhysicsBalance.PARTS_ENABLED:
+		CarFx.parts_crash(self, impact, local_pt)
+	if PhysicsBalance.TIRE_BURST_ENABLED:
+		CarFx.tire_crash(self, impact, local_pt)
+	if driven and PhysicsBalance.DRIVER_HURT_ENABLED:
+		_hurt_driver(impact)
+
+
+## Der Spieler am Steuer bekommt bei harten Unfällen Schaden, die Kamera ruckt, kurz Tunnelblick.
+func _hurt_driver(impact: float) -> void:
+	if impact >= PhysicsBalance.DRIVER_HURT_MIN:
+		var dmg := minf((impact - PhysicsBalance.DRIVER_HURT_MIN) * PhysicsBalance.DRIVER_HURT_PER_MS, PhysicsBalance.DRIVER_HURT_MAX)
+		GameState.hurt(dmg)
+	_cam_kick = clampf(impact * 0.1 * PhysicsBalance.CAM_KICK, 0.0, 0.25)
+	if impact >= PhysicsBalance.TUNNEL_MIN_IMPACT:
+		_tunnel_t = PhysicsBalance.TUNNEL_TIME
+		CarFx.tunnel_vision(self, PhysicsBalance.TUNNEL_TIME)
+
+
+func _tick_driver_effects(delta: float) -> void:
+	_tunnel_t = maxf(_tunnel_t - delta, 0.0)
+	if _cam_kick > 0.0:
+		_cam_kick = maxf(_cam_kick - delta * 0.35, 0.0)
 
 
 ## Auto wieder heil (Prüfskripte, später eine Werkstatt).
@@ -326,9 +694,88 @@ func repair() -> void:
 	damage_rear = 0.0
 	pull = 0.0
 	car_damage.reset()
+	car_damage.set_glass_state(0)
 	body_mi.mesh = car_damage.mesh
 	if smoke != null:
 		smoke.emitting = false
+	wrecked = false
+	burning = false
+	has_exploded = false
+	glass_level = 0
+	lost_parts.clear()
+	_fire_t = 0.0
+	_burn_t = 0.0
+	if _flames != null:
+		_flames.queue_free()
+		_flames = null
+	if _fire_light != null:
+		_fire_light.queue_free()
+		_fire_light = null
+	for i in wheels.size():
+		if wheel_flat[i]:
+			wheel_flat[i] = false
+			(_wheel_mi[i] as MeshInstance3D).scale = Vector3.ONE
+			wheels[i].suspension_stiffness = 70.0
+
+
+# --- Totalschaden, Brand, Explosion ---
+
+func _become_wreck() -> void:
+	wrecked = true
+	engine_force = 0.0
+	if PhysicsBalance.FIRE_ENABLED:
+		_fire_t = PhysicsBalance.FIRE_DELAY
+
+
+func _update_fire(delta: float) -> void:
+	if not PhysicsBalance.FIRE_ENABLED or not wrecked:
+		return
+	if not burning:
+		_fire_t -= delta
+		if _fire_t <= 0.0:
+			_ignite()
+		return
+	_burn_t += delta
+	if _fire_light != null:
+		_fire_light.light_energy = (2.2 + sin(_clock * 17.0) * 0.5 + sin(_clock * 9.3) * 0.4) * (0.55 if has_exploded else 1.0)
+	if driven:
+		GameState.hurt(PhysicsBalance.FIRE_DRIVER_DAMAGE_PER_S * delta)
+	if not has_exploded and _burn_t >= PhysicsBalance.EXPLODE_DELAY:
+		if _rng.randf() < PhysicsBalance.EXPLODE_CHANCE:
+			_explode()
+		else:
+			has_exploded = true      # kein Knall, das Wrack brennt nur
+	if has_exploded and _burn_t > PhysicsBalance.EXPLODE_DELAY + PhysicsBalance.FIRE_BURN_TIME:
+		_extinguish()
+
+
+func _ignite() -> void:
+	burning = true
+	_burn_t = 0.0
+	var fx := CarFx.make_fire(self)
+	_flames = fx["flames"]
+	_fire_light = fx["light"]
+	Events.send("vehicle_burning", {"vehicle": self, "pos": global_position})
+	burning_started.emit(self)
+
+
+func _extinguish() -> void:
+	burning = false
+	if _flames != null:
+		_flames.emitting = false
+	if _fire_light != null:
+		_fire_light.light_energy = 0.0
+		_fire_light.visible = false        # ein Licht mit Energie 0 zählt in manchen Renderern trotzdem zur Grenze je Objekt
+
+
+func _explode() -> void:
+	has_exploded = true
+	CarFx.explode(self)
+	exploded.emit(self)
+	Events.send("vehicle_exploded", {"vehicle": self, "pos": global_position})
+	if driven:
+		GameState.hurt(PhysicsBalance.EXPLODE_DRIVER_DAMAGE)
+		Events.send("vehicle_exit_request", {"vehicle": self})
 
 
 ## Flackernde und ausgefallene Scheinwerfer, Rauch aus der Haube.
@@ -423,7 +870,7 @@ func _place_camera(delta: float) -> void:
 	var dist := 5.6 + size.z * 0.12
 	var dir := Vector3(sin(yaw), 0, cos(yaw))        # zeigt nach hinten (+Z bei yaw 0)
 	var target := global_position + Vector3(0, 1.35, 0)
-	var pitch := 0.18 + cam_orbit.y
+	var pitch := 0.18 + cam_orbit.y + _cam_kick
 	var offset := dir * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + 0.6, 0)
 	var want := target + offset
 	# nicht durch Wände ziehen

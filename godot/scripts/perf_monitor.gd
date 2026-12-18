@@ -24,5 +24,5 @@ static func text() -> String:
 	var warn := ""
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
-	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"]]
+	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s" % [
+		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], PhysBudget.text()]
