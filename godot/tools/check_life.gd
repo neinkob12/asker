@@ -59,6 +59,9 @@ func _initialize() -> void:
 	await part_windows()
 	await part_menu()
 	await part_alone()
+	part_edges_model()
+	await part_edges_scene()
+	await part_soak()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -785,3 +788,213 @@ func part_alone() -> void:
 	await new_main({"systems": "all", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "life": "0"})
 	ok(main.systems.has("game") and main.systems.get("life") != null and main.systems["life"].enabled == false, "--life=0 schaltet es ab")
 	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ Teil 8: Randfälle (Prüfer-Härtung)
+
+## Das Wetter hält sich über die Mitternacht: meist beginnt ein Tag mit dem Zustand, mit dem der Vortag wirklich aufgehört hat.
+func part_edges_model() -> void:
+	print("Randfälle: Wetter über Mitternacht")
+	var m := WeatherModel.new()
+	m.setup(Balance.WORLD_SEED)
+	var same := 0
+	var fog_start := 0
+	var days := 300
+	for day in range(1, days + 1):
+		var prev: Array = m.plan_for_day(day - 1)
+		var last := String((prev[prev.size() - 1] as Array)[1])
+		var first := String((m.plan_for_day(day)[0] as Array)[1])
+		if first == last:
+			same += 1
+		if first == "fog":
+			fog_start += 1
+	ok(same >= int(days * 0.5), "der Tag beginnt meist mit dem Zustand vom Vortagsende (%d von %d)" % [same, days])
+	ok(fog_start == 0, "kein Tag beginnt mit Nebel (nur am Morgen mitten im Plan)")
+	# Reihenfolge der Abfrage ändert den Plan nicht (Zwischenspeicher)
+	var a := WeatherModel.new()
+	a.setup(Balance.WORLD_SEED)
+	var b := WeatherModel.new()
+	b.setup(Balance.WORLD_SEED)
+	var late := str(a.plan_for_day(120))
+	for d in range(0, 121):
+		b.plan_for_day(d)
+	ok(late == str(b.plan_for_day(120)), "Plan eines Tages hängt nicht von der Reihenfolge der Abfragen ab")
+	ok(str(a.plan_for_day(-3)) == str(b.plan_for_day(-3)) and (a.plan_for_day(-3) as Array).size() >= 1, "auch vor Tag 0 gibt es einen Plan")
+	# step mit großen und kleinen Zeitschritten und einem Sprung der Uhr bleibt endlich
+	var m2 := WeatherModel.new()
+	m2.setup(Balance.WORLD_SEED)
+	m2.force("storm")
+	m2.step(0, 12.0, 0.0)
+	for i in 400:
+		m2.step(i / 10, fmod(float(i) * 0.7, 24.0), 0.0 if i % 7 == 0 else (0.016 if i % 2 == 0 else 5.0))
+	var finite := true
+	for k in m2.values:
+		finite = finite and is_finite(float(m2.values[k]))
+	ok(finite and is_finite(m2.wet) and is_finite(m2.puddle) and is_finite(m2.wind_gust), "Werte bleiben endlich bei Zeitsprüngen und Zeitschritt 0")
+	ok(m2.wet >= 0.0 and m2.wet <= 1.0 and m2.puddle >= 0.0 and m2.puddle <= 1.0, "Nässe und Pfützen bleiben zwischen 0 und 1")
+
+
+class FakeVehicle extends Node3D:
+	var speed := 12.0
+
+
+func part_edges_scene() -> void:
+	print("Randfälle: Szene")
+	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear"})
+	var sys = main.systems.get("life")
+	var pp = sys.parts.get("people") if sys != null else null
+	var pig = sys.parts.get("pigeons") if sys != null else null
+	var radio = sys.parts.get("radio") if sys != null else null
+	ok(sys != null and pp != null and pig != null and radio != null, "alle Teile für die Randfälle sind da")
+	if sys == null or pp == null or pig == null or radio == null:
+		await free_main()
+		return
+	# 1. Unbekannte Wetternamen ändern nichts und werfen nichts
+	var before: String = sys.weather_state()
+	var forced_before: String = sys.model.forced
+	sys.set_weather("blödsinn")
+	sys.set_weather("Gewitter", false)
+	ok(sys.weather_state() == before and sys.model.forced == forced_before, "unbekannter Wetterkürzel lässt das Wetter, wie es ist")
+	# 2. Eine vom Spiel freigegebene Figur stört die Planung nicht
+	var player_pos: Vector3 = main.player_pos()
+	pp.spawn_now("group", player_pos + Vector3(10.0, 0.0, 6.0))
+	var n0: int = pp.entries.size()
+	ok(n0 >= 2, "Gruppe steht (%d Figuren)" % n0)
+	var victim = pp.entries[0].ped
+	var far_free: bool = pp._free_of_extras(Vector3(1.0e5, 0.0, 1.0e5), 6.0)
+	victim.free()
+	var still_free: bool = pp._free_of_extras(Vector3(1.0e5, 0.0, 1.0e5), 6.0)
+	var near_taken: bool = not pp._free_of_extras((pp.entries[1].ped as Node3D).global_position, 6.0)
+	ok(far_free and still_free and near_taken, "Platzprüfung kommt mit einer freigegebenen Figur klar")
+	pp._maintain()
+	ok(pp.entries.size() == n0 - 1, "der Eintrag der freigegebenen Figur ist abgeräumt (%d von %d)" % [pp.entries.size(), n0])
+	# 3. Eine übernommene Figur, die das Spiel entfernt, bleibt nicht in der Liste hängen
+	var e_rel = pp.entries[0]
+	var rel_ped = e_rel.ped
+	pp._drop(e_rel, true)
+	ok(pp.orphans.size() == 1 and is_instance_valid(rel_ped), "übernommene Figur geht an das Spiel (Waise)")
+	rel_ped.free()
+	pp._cull(player_pos)
+	ok(pp.orphans.is_empty(), "freigegebene Waise wird aus der Liste genommen")
+	# 4. Ein Stuhl bleibt belegt, bis der Gast wirklich weg ist
+	pp.spawn_now("cafe", player_pos + Vector3(6.0, 0.0, 6.0))
+	var cafe = null
+	for e in pp.entries:
+		if e.kind == "cafe":
+			cafe = e
+			break
+	ok(cafe != null and not cafe.seat.is_empty() and bool(cafe.seat["taken"]), "Café-Gast hat einen Stuhl belegt")
+	if cafe != null and not cafe.seat.is_empty():
+		var seat: Dictionary = cafe.seat
+		pp._send_away(cafe)
+		ok(not bool(seat["taken"]) and cafe.seat.is_empty(), "beim Verabschieden wird der Stuhl frei und gehört dem Gast nicht mehr")
+		seat["taken"] = true                  # der nächste Gast setzt sich auf denselben Stuhl
+		pp._drop(cafe, false)
+		ok(bool(seat["taken"]), "das Entfernen des alten Gastes gibt den Stuhl des neuen nicht noch einmal frei")
+		seat["taken"] = false
+	pp.clear_all()
+	# 5. Fahrzeuge ohne Feld `speed` stören den Taubenschreck nicht
+	var dummy := Node3D.new()
+	dummy.add_to_group("traffic_vehicles")
+	main.add_child(dummy)
+	var fast := FakeVehicle.new()
+	fast.add_to_group("traffic_vehicles")
+	main.add_child(fast)
+	var b0 = null
+	for b in pig.birds:
+		if not b.crow and b.mode == 0:
+			b0 = b
+			break
+	ok(b0 != null, "eine Taube sitzt am Boden")
+	if b0 != null:
+		main.player.global_position = b0.pos + Vector3(300.0, 0.0, 0.0)
+		dummy.global_position = b0.pos + Vector3(40.0, 0.0, 0.0)
+		fast.global_position = b0.pos + Vector3(3.0, 0.0, 0.0)
+		pig._scan = 0.0
+		pig._scare_scan(0.2)
+		ok(b0.mode == 1, "ein schnelles Fahrzeug scheucht die Taube auf, auch wenn davor eines ohne `speed` in der Gruppe stand")
+	dummy.queue_free()
+	fast.queue_free()
+	# 6. Radio: kaputte Spielstandwerte
+	radio.station = 1
+	radio.load_state({"station": null})
+	ok(radio.station == 1, "Radio: Wert null im Spielstand lässt den Sender stehen")
+	radio.load_state({"station": "x"})
+	ok(radio.station == 1, "Radio: Text im Spielstand lässt den Sender stehen")
+	radio.load_state({"station": 99})
+	ok(radio.station == B.RADIO_STATIONS.size(), "Radio: zu große Nummer wird begrenzt (%d)" % radio.station)
+	radio.load_state({"station": -4})
+	ok(radio.station == 0, "Radio: negative Nummer wird begrenzt")
+	radio.load_state({})
+	ok(radio.station == 0, "Radio: leerer Abschnitt ändert nichts")
+	# 7. Neues Spiel (F9) mitten im Regen mit Leuten und Schirmen
+	GS.hour = 20.0
+	sys.set_weather("storm")
+	pp.spawn_now("group", main.player_pos() + Vector3(8.0, 0.0, 5.0))
+	pp.spawn_now("busker", main.player_pos() + Vector3(-8.0, 0.0, 5.0))
+	await run_life(sys, 3.0)
+	ok(sys.rain_amount() > 0.7, "Gewitter läuft vor dem Neustart (Regen %.2f)" % sys.rain_amount())
+	GS.new_game()
+	await frames(5)
+	ok(sys.model.forced == "", "Neues Spiel nimmt das erzwungene Wetter zurück (zurück zum Tagesplan)")
+	await run_life(sys, 4.0)
+	ok(sys.model.state == sys.model.planned_state(GS.day, GS.hour), "nach dem Neustart gilt der Plan (%s)" % sys.model.state)
+	ok(is_finite(sys.rain_amount()) and sys.rain_amount() >= 0.0 and sys.rain_amount() <= 1.0, "Regen bleibt zwischen 0 und 1 (%.2f)" % sys.rain_amount())
+	await free_main()
+	ok(get_nodes_in_group("life_people").is_empty() and get_nodes_in_group("life_umbrellas").is_empty(), "nach dem Entladen bleibt weder Figur noch Schirm")
+	GS.delete_save()
+
+
+## Dauerlauf mit allen Systemen: Wetter springt durch alle Zustände, Leute entstehen, werden vom Spiel entfernt oder umgehauen,
+## der Spieler springt über die Karte, ein Neustart mittendrin. Zählt die Obergrenzen; Skriptfehler stehen im Protokoll.
+func part_soak() -> void:
+	print("Randfälle: Dauerlauf mit allen Systemen")
+	await new_main({"systems": "all", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "21", "weather": "storm"})
+	var sys = main.systems.get("life")
+	var pp = sys.parts.get("people") if sys != null else null
+	var pig = sys.parts.get("pigeons") if sys != null else null
+	ok(sys != null and pp != null and pig != null, "life läuft zusammen mit den anderen Systemen")
+	if sys == null or pp == null or pig == null:
+		await free_main()
+		return
+	var map: RID = main.peds.region.get_world_3d().navigation_map
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var kinds := ["group", "smoker", "waiter", "busker", "drunk", "delivery", "cafe"]
+	var states: Array = B.STATES
+	var max_people := 0
+	var max_umbrellas := 0
+	var max_orphans := 0
+	var rain_peak := 0.0
+	for i in 1500:
+		if i % 100 == 20:
+			sys.set_weather(states[(i / 100) % states.size()], i % 200 == 20)
+		if i % 90 == 10:
+			pp.spawn_now(kinds[(i / 90) % kinds.size()], NavigationServer3D.map_get_random_point(map, 1, true))
+		if i % 130 == 30:
+			var p := NavigationServer3D.map_get_random_point(map, 1, true)
+			main.player.global_position = p + Vector3(0.0, 0.3, 0.0)
+			main.player.velocity = Vector3.ZERO
+		if i % 170 == 50:
+			var list := get_nodes_in_group("life_people")
+			if not list.is_empty():
+				var victim: Node = list[rng.randi() % list.size()]
+				if i % 340 == 50:
+					victim.free()                          # das Spiel entfernt die Figur ohne Vorwarnung
+				else:
+					victim.set("knocked_out", true)          # umgehauen: gehört danach dem Spiel
+		if i == 900:
+			GS.new_game()
+		await physics_frame
+		max_people = maxi(max_people, pp.entries.size())
+		max_orphans = maxi(max_orphans, pp.orphans.size())
+		if sys.umbrellas != null:
+			max_umbrellas = maxi(max_umbrellas, sys.umbrellas.carrying.size())
+		rain_peak = maxf(rain_peak, sys.rain_amount())
+	ok(max_people <= B.PEOPLE_BUDGET + 4, "Figuren des Systems bleiben unter der Grenze (höchstens %d, Grenze %d)" % [max_people, B.PEOPLE_BUDGET])
+	ok(max_umbrellas <= B.UMBRELLA_MAX, "Schirme bleiben unter der Grenze (höchstens %d)" % max_umbrellas)
+	ok(max_orphans <= 24, "übernommene Figuren häufen sich nicht an (höchstens %d)" % max_orphans)
+	ok(rain_peak > 0.5, "es hat im Dauerlauf geregnet (Spitze %.2f)" % rain_peak)
+	ok(pig.visible_count() <= B.PIGEON_COUNT + B.CROW_COUNT, "sichtbare Vögel unter der Grenze")
+	await free_main()
+	GS.delete_save()

@@ -340,8 +340,11 @@ func _scare_scan(delta: float) -> void:
 			var vn := v as Node3D
 			if vn == null:
 				continue
+			var vspeed: Variant = vn.get("speed")       # ein Fahrzeug ohne Feld `speed` zählt als stehend (float(null) wäre ein Fehler)
+			if typeof(vspeed) != TYPE_FLOAT and typeof(vspeed) != TYPE_INT:
+				continue
 			var vd := Vector2(b.pos.x - vn.global_position.x, b.pos.z - vn.global_position.z).length()
-			if vd < B.PIGEON_SCATTER_VEHICLE and float(vn.get("speed")) > B.PIGEON_SCATTER_SPEED:
+			if vd < B.PIGEON_SCATTER_VEHICLE and float(vspeed) > B.PIGEON_SCATTER_SPEED:
 				scatter(b, vn.global_position)
 				_wing_sound(b.pos)
 				break

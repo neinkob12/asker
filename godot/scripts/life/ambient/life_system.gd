@@ -130,8 +130,8 @@ func _setup_weather(args: Dictionary) -> void:
 
 ## Zustand von außen setzen (Testmenü, Prüfungen). `immediately`: ohne Übergang.
 func set_weather(state_name: String, immediately := true) -> void:
-	if model == null:
-		return
+	if model == null or (state_name != "" and not B.STATES.has(state_name)):
+		return                                                # unbekannter Name: nichts ändern
 	model.force(state_name)
 	if immediately and state_name != "":
 		model.state = state_name
@@ -297,6 +297,8 @@ func _load(data: Dictionary) -> void:
 
 func _reset() -> void:
 	_saved = {}
+	if model != null:
+		model.force("")                                       # Neues Spiel: das Wetter folgt wieder dem Tagesplan
 	for k in parts:
 		var node: Node = parts[k]
 		if node.has_method("reset_state"):

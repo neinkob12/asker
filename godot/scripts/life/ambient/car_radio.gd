@@ -72,9 +72,13 @@ func _make_bus() -> void:
 func _process(_delta: float) -> void:
 	if game == null:
 		return
-	var v: Node = game.get("current_vehicle")
+	var v: Variant = game.get("current_vehicle")
 	var now_in := v != null and is_instance_valid(v)
-	var damage := float(v.get("damage")) if now_in and v.get("damage") != null else 0.0
+	var damage := 0.0
+	if now_in:
+		var dv: Variant = (v as Object).get("damage")
+		if typeof(dv) == TYPE_FLOAT or typeof(dv) == TYPE_INT:
+			damage = float(dv)
 	broken = damage >= B.RADIO_DAMAGE_OFF
 	if now_in != in_car:
 		in_car = now_in
@@ -129,7 +133,9 @@ func save_state() -> Dictionary:
 
 
 func load_state(data: Dictionary) -> void:
-	station = clampi(int(data.get("station", station)), 0, B.RADIO_STATIONS.size())
+	var v: Variant = data.get("station", station)
+	if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:      # kaputter Spielstand (null, Text): beim alten Wert bleiben
+		station = clampi(int(v), 0, B.RADIO_STATIONS.size())
 
 
 func reset_state() -> void:

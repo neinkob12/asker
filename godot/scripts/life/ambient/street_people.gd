@@ -344,6 +344,8 @@ func _try_group(pp: Vector3) -> bool:
 
 func _free_of_extras(p: Vector3, radius: float) -> bool:
 	for e: Extra in entries:
+		if not is_instance_valid(e.ped):
+			continue                          # das Spiel hat die Figur schon entfernt (`_maintain` räumt den Eintrag gleich ab)
 		if _dist(e.ped.global_position, p) < radius:
 			return false
 	return true
@@ -784,6 +786,7 @@ func _send_away(e: Extra) -> void:
 		return
 	if not e.seat.is_empty():
 		e.seat["taken"] = false
+		e.seat = {}                            # der Stuhl gehört ab jetzt dem Nächsten: `_drop` darf ihn nicht noch einmal freigeben
 	for p in e.props:
 		if is_instance_valid(p) and e.kind != "busker":
 			(p as Node).queue_free()
@@ -825,10 +828,11 @@ func _leave_check(pp: Vector3) -> void:
 func _cull(pp: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	for o in orphans.duplicate():
-		var ped: Pedestrian = o["ped"]
-		if not is_instance_valid(ped) or ped.is_queued_for_deletion():
+		var raw: Variant = o["ped"]                # erst prüfen, dann in eine getypte Variable: eine freigegebene Figur wirft sonst einen Fehler
+		if not is_instance_valid(raw) or (raw as Node).is_queued_for_deletion():
 			orphans.erase(o)
 			continue
+		var ped: Pedestrian = raw
 		var age: float = _time - float(o["born"])
 		if age < B.ORPHAN_MIN_SECONDS:
 			continue
@@ -852,6 +856,7 @@ func _drop(e: Extra, release: bool) -> void:
 		busker_tip = null
 	if not e.seat.is_empty():
 		e.seat["taken"] = false
+		e.seat = {}
 	for p in e.props:
 		if is_instance_valid(p) and (not release or not (p as Node).get_parent() == e.ped.model):
 			(p as Node).queue_free()

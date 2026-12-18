@@ -43,7 +43,7 @@ func setup(seed_value: int) -> void:
 func plan_for_day(day: int) -> Array:
 	if _plan_cache.has(day):
 		return _plan_cache[day]
-	var plan := _make_plan(day, true)
+	var plan := _make_plan(day)
 	_plan_cache[day] = plan
 	return plan
 
@@ -68,12 +68,13 @@ func _pick_weighted(r: RandomNumberGenerator, weights: Dictionary) -> String:
 	return String(weights.keys()[0])
 
 
-func _make_plan(day: int, link_previous: bool) -> Array:
+func _make_plan(day: int) -> Array:
 	var r := _day_rng(day, 1)
 	var start := _pick_weighted(r, {"clear": B.START_WEIGHTS["clear"], "cloudy": B.START_WEIGHTS["cloudy"], "drizzle": B.START_WEIGHTS["drizzle"]})
-	# Das Wetter hält sich über die Mitternacht: meist geht der Tag mit dem Zustand des Vortags los (der Vortag ohne Verkettung)
-	if link_previous and r.randf() < 0.6:
-		var prev := _make_plan(day - 1, false)
+	# Das Wetter hält sich über die Mitternacht: meist geht der Tag mit dem Zustand los, mit dem der Vortag (sein wirklicher Plan)
+	# aufgehört hat. Die Kette bricht von selbst ab (nur in 60 % der Fälle schaut ein Tag auf den Vortag zurück).
+	if r.randf() < 0.6:
+		var prev := plan_for_day(day - 1)
 		var last := String((prev[prev.size() - 1] as Array)[1])
 		if last != "fog":
 			start = last
