@@ -94,6 +94,7 @@ const SWING_HIT_AT := {"bat": 0.5, "knife": 0.42}          # Anteil der Dauer, a
 
 # --- Haltung je Waffenart `hold` (Daten) ---
 ## `hold` kommt aus `WeaponDefs` (Feld `hold`), fehlt es, gilt diese Zuordnung.
+const HOLDS := ["pistol", "two_hand", "melee_swing", "knife"]     # alle Haltungen, die `Hands` kennt (anderes aus den Daten wird ersetzt)
 const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_hand", "shotgun": "two_hand", "bat": "melee_swing", "knife": "knife"}
 
 ## Je Waffe: `scale` (Maßstab im Arm), `pos` (Faust um den Griff, im Maßstab des Arms), `yaw_hip` (Drehung zur Bildmitte aus der Hüfte),

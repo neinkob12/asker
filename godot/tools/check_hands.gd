@@ -513,6 +513,7 @@ func _run() -> void:
 	hands.set_weapon("")
 	_step(60)
 	ok(HandsBalance.WALL_GUARD and HandsBalance.SHELLS, "Schalter in HandsBalance vorhanden")
+	await _edge_cases(world)
 
 
 ## Abstand zwischen der Mitte der linken Faust und dem Marker `Support` der Waffe (m).
@@ -524,3 +525,215 @@ func _support_error() -> float:
 	var arm := hands.arms[0]
 	var palm_center := arm.global_transform * Vector3(0, -0.03, -0.075)
 	return palm_center.distance_to(sup.global_position)
+
+
+# --- Randfälle (Härtung): Dinge, die ein Aufrufer falsch oder zur falschen Zeit tun kann ---
+
+func _edge_cases(world: Node3D) -> void:
+	print("== Randfälle: nicht eingehängt, Aussehen vor dem Einhängen")
+	var lone := Hands.new()
+	lone.set_look({"sleeve_kind": "hoodie", "skin": Color(0.3, 0.2, 0.15)})
+	lone.set_weapon("pistol")
+	ok(lone.weapon_id == "" and not lone.gun_drawn and lone.weapon_node == null, "ohne gebaute Hände zieht set_weapon nichts halb (kein Zustand, kein Knoten)")
+	lone.fire_kick(0.05)
+	lone.eject_shell()
+	lone.set_reload(0.5)
+	lone.swing("bat")
+	lone.update_motion(0.016, 0.0, 0.0, false)
+	ok(true, "Aufrufe vor dem Einhängen (fire_kick, eject_shell, set_reload, swing, update_motion) werfen keinen Fehler")
+	cam.add_child(lone)
+	await frames(2)
+	ok(String(lone.look.get("sleeve_kind", "")) == "hoodie" and (lone.look["skin"] as Color).is_equal_approx(Color(0.3, 0.2, 0.15)), "Aussehen vor dem Einhängen bleibt erhalten")
+	ok(lone.arms.size() == 2 and not lone.weapon_mount.get_parent() == null, "nach dem Einhängen sind beide Arme da")
+	lone.set_weapon("shotgun")
+	lone.update_motion(0.016, 0.0, 0.0, false)
+	ok(lone.weapon_id == "shotgun", "nach dem Einhängen funktioniert set_weapon")
+	cam.remove_child(lone)
+	lone.fire_kick(0.05)
+	lone.update_motion(0.016, 0.0, 0.0, false)
+	ok(true, "ausgehängte Hände: Schuss und Schritt werfen keinen Fehler")
+	lone.free()
+
+	print("== Randfälle: Requisiten bleiben nie liegen")
+	hands.set_weapon("")
+	_step(80)
+	hands.mode = Hands.Mode.REST
+	ok(hands.start_phone(0.0), "Handy nehmen")
+	hands.start_joint(0.3)
+	ok(hands.mode == Hands.Mode.JOINT and not hands.prop_phone.visible and hands.prop_joint.visible, "Joint nehmen legt das Handy weg")
+	_step(40)
+	ok(hands.mode == Hands.Mode.REST and not hands.prop_joint.visible and not hands.prop_phone.visible, "nach dem Joint: Ruhe, nichts liegt herum")
+	ok(hands.start_phone(0.0), "Handy nehmen (2)")
+	hands.start_handover(0.3, false)
+	ok(not hands.prop_phone.visible and hands.prop_cash.visible and hands.mode == Hands.Mode.HANDOVER, "Übergabe mit Geld legt das Handy weg")
+	_step(40)
+	ok(hands.mode == Hands.Mode.REST and not hands.prop_cash.visible and not hands.prop_phone.visible, "nach der Übergabe: Ruhe, Handy bleibt weg")
+	hands.start_joint(99.0)
+	hands.set_weapon("pistol")
+	_step(5)
+	ok(not hands.prop_joint.visible and hands.mode == Hands.Mode.GUN and hands.joint_left == 0.0, "Waffe ziehen mitten im Joint: Joint verschwindet, Waffe in der Hand")
+	hands.set_weapon("")
+	_step(60)
+	ok(not hands.prop_joint.visible and hands.mode == Hands.Mode.REST, "danach Ruhe ohne Joint")
+	hands.start_handover(99.0, true)
+	hands.set_weapon("revolver")
+	_step(5)
+	ok(not hands.prop_goods.visible and not hands.prop_cash.visible and hands.mode == Hands.Mode.GUN, "Waffe ziehen mitten in der Übergabe: Ware weg")
+	hands.set_weapon("")
+	_step(60)
+	hands.start_phone(0.0)
+	hands.punch(1)
+	ok(not hands.prop_phone.visible and hands.mode != Hands.Mode.PHONE, "Schlag mit dem Handy in der Hand steckt es weg")
+	_step(200)
+
+	print("== Randfälle: ungültige Zahlen heilen")
+	hands.set_weapon("shotgun")
+	_step(40)
+	hands.set_aim(NAN)
+	hands.fire_kick(NAN)
+	hands.set_strain(NAN)
+	hands.land_kick(NAN)
+	hands.set_reload(NAN)
+	hands.update_motion(NAN, NAN, NAN, false)
+	hands.update_motion(0.016, INF, NAN, false)
+	hands.update_motion(-1.0, 0.0, 0.0, false)
+	_step(20)
+	ok(_hand_state_ok() and is_finite(hands.aim_amount) and is_finite(hands.recoil_dist) and is_finite(hands.strain) and hands.reload_progress == -1.0, "NaN und Unendlich als Eingabe lassen die Hände gültig")
+	hands.cur_p[0] = Vector3(NAN, 0, 0)
+	hands.cur_r[1] = Vector3(0, INF, 0)
+	hands.recoil = NAN
+	hands.wall_amount = NAN
+	_step(5)
+	ok(_hand_state_ok() and is_finite(hands.recoil) and is_finite(hands.wall_amount), "vergifteter Zustand (NaN in Ort, Drehung, Rückstoß) heilt sich selbst")
+	var good_after := true
+	for k in 100:
+		hands.update_motion(0.016, 0.0, 0.0, false)
+		good_after = good_after and _finite(hands.arms[0].position) and _finite(hands.arms[1].position) and _finite(hands.arms[1].basis.x) and _finite(hands.arms[1].basis.z)
+	ok(good_after, "Arme im Bild haben endliche Orte und Drehungen")
+	hands.update_motion(5.0, 0.0, 0.0, false)
+	ok(_hand_state_ok(), "ein Schritt von 5 s (Ruckler) wird begrenzt und bleibt gültig")
+	hands.set_weapon("")
+	_step(80)
+
+	print("== Randfälle: Hieb abbrechen, Art, Haltung")
+	hands.set_weapon("bat")
+	_step(40)
+	var fin := [0, ""]
+	var cb := func(k: String) -> void:
+		fin[0] += 1
+		fin[1] = k
+	hands.swing_finished.connect(cb)
+	hands.swing("bat")
+	_step(5)
+	hands.set_weapon("")           # steckt weg: die Waffe wandert nach unten, der Hieb läuft noch
+	_step(80)
+	ok(fin[0] == 1 and fin[1] == "bat" and hands.swing_t < 0.0, "Hieb abgebrochen (weggesteckt): das Ende wird genau einmal gemeldet (%d)" % fin[0])
+	hands.set_weapon("bat")
+	_step(40)
+	fin[0] = 0
+	hands.swing("bat")
+	_step(5)
+	hands.set_weapon("knife")      # Waffe wechseln mitten im Hieb
+	_step(2)
+	ok(fin[0] == 1 and hands.swing_t < 0.0, "Waffe gewechselt mitten im Hieb: Ende gemeldet, kein hängender Hieb (%d)" % fin[0])
+	_step(40)
+	var kinds := []
+	var cb2 := func(k: String) -> void: kinds.append(k)
+	hands.swing_hit.connect(cb2)
+	hands.swing("bat")             # in der Hand ist das Messer
+	_step(60)
+	ok(kinds.size() == 1 and kinds[0] == "knife", "swing(\"bat\") mit dem Messer in der Hand meldet die wirkliche Art (%s)" % str(kinds))
+	hands.swing_hit.disconnect(cb2)
+	hands.swing_finished.disconnect(cb)
+	hands.set_weapon("pistol", "quatsch")
+	_step(20)
+	ok(hands.weapon_hold == "pistol", "unbekannte Haltung aus den Daten wird durch die Standardhaltung ersetzt (%s)" % hands.weapon_hold)
+	hands.set_weapon("shotgun", "melee_swing")
+	var rough := true
+	for k in 50:
+		hands.update_motion(0.016, 0.0, 0.0, false)
+		rough = rough and _hand_state_ok()
+	ok(rough and hands.swing("shotgun") == 0.0, "Schrotflinte mit erzwungener Schlag-Haltung: gültige Zahlen, kein Hieb ohne Hiebdaten")
+	hands.set_weapon("pistol")
+	_step(20)
+	var node_a := hands.weapon_node
+	hands.set_weapon("")
+	_step(4)                       # wandert nach unten
+	hands.set_weapon("pistol")     # gleich wieder hoch: nichts neu bauen
+	_step(40)
+	ok(hands.weapon_node == node_a and hands.gun_drawn and hands.mode == Hands.Mode.GUN, "Waffe beim Wegstecken wieder ziehen: dasselbe Modell, wieder in der Hand")
+	hands.set_weapon("")
+	_step(80)
+
+	print("== Randfälle: Schlüsselbilder der Hiebe")
+	for name in ["BAT_KEYS", "KNIFE_KEYS"]:
+		var keys: Array = HandsBalance.BAT_KEYS if name == "BAT_KEYS" else HandsBalance.KNIFE_KEYS
+		var min_perp := 9.0
+		var finite_all := true
+		var ortho := true
+		for k in 1001:
+			var kp := Hands._key_pose(keys, float(k) / 1000.0)
+			var d: Vector3 = (kp["d"] as Vector3).normalized()
+			var f: Vector3 = (kp["f"] as Vector3).normalized()
+			min_perp = minf(min_perp, (f - d * f.dot(d)).length())
+			var rot := Hands._melee_rot(kp["d"], kp["f"])
+			finite_all = finite_all and _finite(rot) and _finite(kp["p"])
+			var b := Hands._arm_basis(rot)
+			ortho = ortho and absf(b.determinant() - 1.0) < 0.001
+		ok(finite_all and ortho, "%s: alle 1001 Zwischenbilder endlich und eine echte Drehung" % name)
+		ok(min_perp > 0.1, "%s: Kopfrichtung und Unterarm nie fast parallel (kleinster Abstand %.2f)" % [name, min_perp])
+
+	print("== Randfälle: Dauerfeuer, Nachladen und Wechsel, Aussehen, Zittern")
+	hands.set_weapon("smg")
+	_step(40)
+	var nodes0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var peak := 0
+	for k in 600:
+		hands.fire_kick(0.04)
+		hands.update_motion(0.016, 0.0, 0.0, false)
+		peak = maxi(peak, hands.shells_live)
+	ok(peak <= HandsBalance.SHELL_POOL and hands.shells_live <= HandsBalance.SHELL_POOL, "Dauerfeuer über 600 Schritte: höchstens %d Hülsen (%d)" % [HandsBalance.SHELL_POOL, peak])
+	var nodes1 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	ok(nodes1 == nodes0, "Dauerfeuer legt keine neuen Knoten an (%d → %d)" % [nodes0, nodes1])
+	hands.set_reload(0.5)
+	hands.set_weapon("bat")
+	_step(3)
+	ok(hands.reload_progress == -1.0, "Waffenwechsel mitten im Nachladen bricht es ab")
+	hands.set_weapon("")
+	_step(80)
+	hands.set_weapon("revolver")
+	_step(20)
+	await process_frame
+	await process_frame
+	var n_a := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var o_a := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	for k in 20:
+		hands.set_look({"sleeve_kind": ["jacket", "hoodie", "tee"][k % 3], "sleeve_roll": float(k % 4) * 0.3})
+		_step(2)
+	await process_frame
+	await process_frame
+	var n_b := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var o_b := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	ok(n_b == n_a, "20 Aussehenswechsel mit Waffe in der Hand: Knotenzahl bleibt gleich (%d → %d)" % [n_a, n_b])
+	ok(o_b <= o_a + 8, "20 Aussehenswechsel: keine Objekt-Lecks (%d → %d)" % [o_a, o_b])
+	ok(hands.weapon_id == "revolver" and hands.weapon_node != null and _hand_state_ok(), "Waffe nach den Wechseln noch in der Hand")
+	hands.start_joint(2.0)
+	hands.set_look({"sleeve_kind": "jacket"})
+	_step(3)
+	var glow := hands.joint_glow
+	ok(glow != null and glow.material_override is StandardMaterial3D, "Joint glimmt auch nach einem Aussehenswechsel")
+	hands.joint_left = 0.0
+	_step(5)
+	hands.set_weapon("")
+	_step(80)
+	var gs := root.get_node_or_null("GameState")
+	if gs != null:
+		var hp_before: float = float(gs.get("health"))
+		gs.set("health", 8.0)
+		ok(hands.tremor_amount() > 0.5, "niedrige Gesundheit: Zittern (%.2f)" % hands.tremor_amount())
+		gs.set("health", 0.0)
+		_step(10)
+		ok(_hand_state_ok() and is_finite(hands.tremor_amount()), "Gesundheit 0: Hände gültig")
+		gs.set("health", hp_before)
+		ok(hands.tremor_amount() == 0.0, "volle Gesundheit: kein Zittern")
+	hands.set_weapon("")

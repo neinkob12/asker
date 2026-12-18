@@ -34,7 +34,7 @@ var cur_p: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var cur_r: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var cur_f: Array = [PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5]), PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5])]   # Krümmung: 4 Finger, Daumen
 var cur_spread: Array[float] = [0.0, 0.0]
-var look: Dictionary = {}
+var look: Dictionary = HandsBalance.LOOK.duplicate()     # auch vor `_ready` gültig: `set_look` darf vor dem Einhängen kommen
 var punch_t := -1.0
 var punch_side := 1
 var punch_len := 0.3
@@ -43,6 +43,7 @@ var handover_left := 0.0
 var joint_left := 0.0
 var phone_left := 0.0
 var phone_hold := false              # Handy bleibt oben, bis `stop_phone` kommt
+var _handover_goods := true          # Übergabe mit Ware (true) oder Geld (false), für den Umbau der Arme
 var blocking := false
 var sway_t := 0.0
 var walk_amount := 0.0
@@ -101,7 +102,6 @@ static var _flash_tex: ImageTexture
 
 func _ready() -> void:
 	_rng.seed = HandsBalance.SHELL_SEED
-	look = HandsBalance.LOOK.duplicate()
 	_build_all()
 	_light = OmniLight3D.new()
 	_light.light_cull_mask = 2
@@ -144,6 +144,15 @@ func _build_all() -> void:
 		var arm := _build_arm(side, sleeve_mesh)
 		add_child(arm)
 		arms.append(arm)
+	# was die Hand gerade hielt (Handy, Joint, Ware, Geld), bleibt auch nach dem Umbau da
+	if prop_phone != null:
+		prop_phone.visible = mode == Mode.PHONE
+	if prop_joint != null:
+		prop_joint.visible = mode == Mode.JOINT
+	if prop_goods != null:
+		prop_goods.visible = mode == Mode.HANDOVER and _handover_goods
+	if prop_cash != null:
+		prop_cash.visible = mode == Mode.HANDOVER and not _handover_goods
 	if keep != "":
 		var h := weapon_hold
 		weapon_id = ""
@@ -412,8 +421,24 @@ func _pose_for(i: int) -> Dictionary:
 	return {"p": p, "r": r, "f": _fingers_of(base), "s": float(base.get("s", 0.0))}
 
 
+## Alles, was die rechte Hand sonst noch hält, weglegen (Handy, Joint, Ware, Geld): Wer etwas Neues in die Hand nimmt, lässt das
+## Alte nicht sichtbar zurück (sonst blieb z. B. der Joint nach dem Ziehen einer Waffe für immer im Bild).
+func _clear_props() -> void:
+	phone_hold = false
+	phone_left = 0.0
+	handover_left = 0.0
+	joint_left = 0.0
+	for p in [prop_phone, prop_cash, prop_goods, prop_joint]:
+		if p != null:
+			(p as Node3D).visible = false
+	if mode == Mode.PHONE or mode == Mode.HANDOVER or mode == Mode.JOINT:
+		mode = Mode.REST
+
+
 ## Schlag mit der angegebenen Hand (0 links, 1 rechts). Gibt die Dauer zurück.
 func punch(side: int) -> float:
+	if mode == Mode.PHONE:
+		stop_phone()                      # wer zuschlägt, steckt das Handy weg
 	punch_t = 0.0
 	punch_side = side
 	guard_time = GUARD_HOLD
@@ -440,8 +465,17 @@ func set_weapon(id: String, hold := "") -> void:
 		return
 	if id == weapon_id and gun_drawn and not _holstering:
 		return
-	stop_phone()                      # wer eine Waffe zieht, steckt das Handy weg
-	_install_weapon(id, hold)
+	_clear_props()                    # wer eine Waffe zieht, steckt Handy, Joint und Ware weg
+	if id == weapon_id and weapon_node != null and _holstering:
+		# dieselbe Waffe wandert gerade nach unten: zurückholen, nichts neu bauen
+		_holstering = false
+		gun_drawn = true
+		mode = Mode.GUN
+		punch_t = -1.0
+		return
+	if not _install_weapon(id, hold):
+		gun_drawn = false                 # ohne Modell (Hände noch nicht gebaut): nichts halb gezogen lassen
+		return
 	gun_drawn = true
 	mode = Mode.GUN
 	punch_t = -1.0
@@ -449,11 +483,11 @@ func set_weapon(id: String, hold := "") -> void:
 
 
 func _hold_of(id: String, hold: String) -> String:
-	if hold != "":
+	var known: Array = HandsBalance.HOLDS
+	if hold != "" and known.has(hold):
 		return hold
-	var def: Dictionary = WeaponDefs.get_def(id)
-	var h := String(def.get("hold", ""))
-	if h != "":
+	var h := String(WeaponDefs.get_def(id).get("hold", ""))
+	if h != "" and known.has(h):
 		return h
 	return String((HandsBalance.DEFAULT_HOLD as Dictionary).get(id, "pistol"))
 
@@ -469,6 +503,8 @@ func _remove_weapon() -> void:
 	_parts.clear()
 	_marks.clear()
 	_wp = {}
+	var cut_swing := swing_t >= 0.0
+	var cut_kind := swing_kind
 	weapon_id = ""
 	weapon_hold = ""
 	reload_progress = -1.0
@@ -479,15 +515,21 @@ func _remove_weapon() -> void:
 	_holstering = false
 	if mode == Mode.GUN:
 		mode = Mode.REST
+	if cut_swing:
+		swing_finished.emit(cut_kind)        # wer auf das Ende des Hiebs wartet, hängt sonst für immer
 
 
-func _install_weapon(id: String, hold: String) -> void:
+## Baut das Modell in die Hand. Gibt `false` zurück, wenn es nichts zu bauen gab (unbekannte Kennung, Hände noch nicht gebaut).
+func _install_weapon(id: String, hold: String) -> bool:
 	var was := weapon_id
 	if weapon_node != null:
 		_remove_weapon()
 	var node := WeaponModels.build(id)
-	if node == null or weapon_mount == null:
-		return
+	if node == null:
+		return false
+	if weapon_mount == null:
+		node.free()                          # nirgends eingehängt: gleich freigeben statt liegen lassen
+		return false
 	weapon_id = id
 	weapon_hold = _hold_of(id, hold)
 	_wp = (HandsBalance.WEAPONS as Dictionary).get(id, {})
@@ -518,6 +560,7 @@ func _install_weapon(id: String, hold: String) -> void:
 	if was != id:
 		_draw_cur = 0.0          # eine andere Waffe wird neu gezogen
 	_apply_weapon_pose()
+	return true
 
 
 func _make_flash() -> void:
@@ -599,7 +642,7 @@ func _build_shell_pool() -> void:
 
 ## Lässt eine Hülse aus dem Auswurf springen (rechts, hoch und etwas nach hinten, wie ein Teilchen, gedeckelt durch den Pool).
 func eject_shell() -> void:
-	if not HandsBalance.SHELLS or weapon_node == null or _shell_nodes.is_empty():
+	if not HandsBalance.SHELLS or weapon_node == null or _shell_nodes.is_empty() or not is_inside_tree() or not weapon_node.is_inside_tree():
 		return
 	var port := weapon_node.find_child("EjectPort", true, false) as Node3D
 	if port == null:
@@ -638,7 +681,7 @@ func _step_shells(delta: float) -> void:
 
 ## Zielen (1) oder aus der Hüfte (0).
 func set_aim(amount: float) -> void:
-	aim_amount = clampf(amount, 0.0, 1.0)
+	aim_amount = clampf(amount, 0.0, 1.0) if is_finite(amount) else 0.0
 
 
 ## Gleiche Funktion unter dem Namen „Visier“ (ADS): 0 Hüfte, 1 Zielfernrohr-/Kimme-Korn-Haltung.
@@ -649,7 +692,7 @@ func set_ads(amount: float) -> void:
 ## Rückstoß und Mündungsfeuer eines Schusses. `distance` ist der Weg der Hand nach hinten in m.
 func fire_kick(distance := 0.05) -> void:
 	recoil = 1.0
-	recoil_dist = distance
+	recoil_dist = clampf(distance, 0.0, 0.3) if is_finite(distance) else 0.05      # NaN würde die Hände für immer verschwinden lassen
 	_flash_t = HandsBalance.FLASH_TIME
 	if muzzle_flash != null:
 		muzzle_flash.visible = true
@@ -668,20 +711,21 @@ func fire_kick(distance := 0.05) -> void:
 ## Fortschritt des Nachladens 0..1 (Waffe kippt, Hand wandert nach unten); −1 = nicht am Nachladen.
 func set_reload(progress: float) -> void:
 	var was := reload_progress
-	reload_progress = progress
+	reload_progress = progress if is_finite(progress) else -1.0
+	progress = reload_progress
 	if progress >= 0.0 and was < 0.0 and String(_wp.get("reload", "")) == "cylinder" and HandsBalance.SHELLS:
 		# beim Öffnen der Trommel fallen die Hülsen heraus
 		for k in 3:
 			eject_shell()
 
 
-## Hieb mit Schläger oder Messer (`kind` leer = die Waffe in der Hand). Gibt die Dauer zurück, 0 wenn es nichts zu schwingen gibt.
-func swing(kind := "") -> float:
-	var k := kind if kind != "" else weapon_id
+## Hieb mit Schläger oder Messer (gehört immer zur Waffe in der Hand, `_kind` ist nur zur Lesbarkeit beim Aufrufer). Gibt die
+## Dauer zurück, 0 wenn es nichts zu schwingen gibt.
+func swing(_kind := "") -> float:
 	if weapon_id == "" or weapon_hold == "pistol" or weapon_hold == "two_hand" or swing_t >= 0.0:
 		return 0.0
-	if k == "" or not (HandsBalance.SWING_TIMES as Dictionary).has(k):
-		k = weapon_id if (HandsBalance.SWING_TIMES as Dictionary).has(weapon_id) else ""
+	# die Bewegung gehört zur Waffe in der Hand: eine andere `kind` ändert daran nichts, das Signal meldet die wirkliche Art
+	var k := weapon_id if (HandsBalance.SWING_TIMES as Dictionary).has(weapon_id) else ""
 	if k == "":
 		return 0.0
 	swing_kind = k
@@ -692,16 +736,18 @@ func swing(kind := "") -> float:
 
 ## Von außen: Anstrengung oder Angst (0..1), lässt die Hände zittern (zusätzlich zur niedrigen Gesundheit).
 func set_strain(amount: float) -> void:
-	strain = clampf(amount, 0.0, 1.0)
+	strain = clampf(amount, 0.0, 1.0) if is_finite(amount) else 0.0
 
 
 ## Landestoß: die Hände sinken kurz und kippen (`amount` 0..1). Wird auch von selbst erkannt, wenn der Spieler landet.
 func land_kick(amount := 1.0) -> void:
-	if HandsBalance.LANDING:
+	if HandsBalance.LANDING and is_finite(amount):
 		land_amount = maxf(land_amount, clampf(amount, 0.0, 1.0))
 
 
 func start_handover(duration: float, goods := true) -> void:
+	_clear_props()
+	_handover_goods = goods
 	mode = Mode.HANDOVER
 	handover_left = duration
 	prop_goods.visible = goods
@@ -709,6 +755,7 @@ func start_handover(duration: float, goods := true) -> void:
 
 
 func start_joint(duration: float) -> void:
+	_clear_props()
 	mode = Mode.JOINT
 	joint_left = duration
 	prop_joint.visible = true
@@ -740,6 +787,13 @@ func is_busy() -> bool:
 
 
 func update_motion(delta: float, move_speed: float, bob_phase: float, block_held: bool) -> void:
+	if arms.size() < 2 or not is_finite(delta) or delta < 0.0:
+		return                        # Hände noch nicht gebaut oder unsinniger Schritt: nichts rechnen (und nichts vergiften)
+	delta = minf(delta, 0.25)         # nach einem langen Ruckler nicht in einem Sprung durch Hiebe und Nachladen
+	if not is_finite(move_speed):
+		move_speed = 0.0
+	if not is_finite(bob_phase):
+		bob_phase = 0.0
 	sway_t += delta
 	walk_amount = lerpf(walk_amount, clampf(move_speed / 7.0, 0.0, 1.0), clampf(delta * 6.0, 0.0, 1.0))
 	bob = bob_phase
@@ -798,6 +852,7 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 	_watch_wall(delta)
 	_step_shells(delta)
 	_blend(delta)
+	_heal()
 	_apply()
 
 
@@ -1148,6 +1203,34 @@ func _blend(delta: float) -> void:
 		cur_spread[i] = lerpf(cur_spread[i], spread, k)
 
 
+## Sicherung: Ist irgendein Zustand ungültig (NaN, unendlich), geht es mit der Ruhehaltung weiter statt mit unsichtbaren Händen
+## (aus einem NaN rechnet jede Glättung wieder ein NaN, es käme nie zurück).
+func _heal() -> void:
+	var sane := is_finite(walk_amount) and is_finite(wall_amount) and is_finite(land_amount) and is_finite(_aim_cur) \
+		and is_finite(recoil) and is_finite(recoil_dist) and is_finite(sway_t) and is_finite(bob)
+	if not sane:
+		walk_amount = 0.0
+		wall_amount = 0.0
+		land_amount = 0.0
+		_aim_cur = 0.0
+		recoil = 0.0
+		recoil_dist = 0.05
+		bob = 0.0
+		if not is_finite(sway_t):
+			sway_t = 0.0
+	for i in 2:
+		var cf: PackedFloat32Array = cur_f[i]
+		var good: bool = (cur_p[i] as Vector3).is_finite() and (cur_r[i] as Vector3).is_finite() and is_finite(cur_spread[i])
+		for fi in 5:
+			good = good and is_finite(cf[fi])
+		if not good:
+			var pose := _pose_for(i)
+			cur_p[i] = pose["p"]
+			cur_r[i] = pose["r"]
+			cur_f[i] = _fingers_of(pose)
+			cur_spread[i] = 0.0
+
+
 # --- Anwenden auf die Knoten ---
 
 func _apply() -> void:
@@ -1191,7 +1274,8 @@ func _apply() -> void:
 			_glow_mat.albedo_color = Color(1.0, 0.45, 0.12)
 			_glow_mat.emission_enabled = true
 			_glow_mat.emission = Color(1.0, 0.4, 0.1)
-			joint_glow.material_override = _glow_mat
+		if joint_glow.material_override != _glow_mat:
+			joint_glow.material_override = _glow_mat       # auch nach `set_look` (die Arme wurden neu gebaut)
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
 
 
