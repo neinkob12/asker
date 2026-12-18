@@ -77,6 +77,7 @@ func _initialize() -> void:
 	await _check_contact_path()
 	await _check_physics()
 	await _check_cheats()
+	await _check_switches()
 	await _check_hygiene()
 	_finish()
 
@@ -574,6 +575,29 @@ func _check_cheats() -> void:
 			var msg3: String = r[2].call()
 			ok(msg3 == "Fahrer abgeworfen", "Knopf „Nächsten Fahrer vom Rad werfen“: %s" % msg3)
 	await frames(30)
+
+
+## Ist das System aus (Schalter `ENABLED` bzw. einzelne Teile), fährt der Fahrer im Verkehr wie vorher: kein Hinweis, kein Abwurf.
+func _check_switches() -> void:
+	print("Schalter")
+	var body: Node = spawn("bike")
+	if body == null:
+		ok(false, "Radfahrer für die Schalterprobe gesetzt")
+		return
+	await frames(3)
+	face(body)
+	await frames(2)
+	var veh: TrafficVeh = body.veh
+	rs.enabled = false
+	ok(rs.hint_for(body, main.player) == "", "System aus: kein Hinweis")
+	ok(rs.pull_rider(body, main.player).is_empty(), "System aus: Ziehen tut nichts")
+	body.take_punch(Vector3(0, 0.2, -1).normalized(), 22.0, main.player.global_position)
+	var o: Dictionary = body.take_shot(Vector3(0, 0, -1), 40.0, main.player.global_position, body.global_position + Vector3(0, 1.5, 0), {})
+	ok(o.is_empty(), "System aus: Schuss wird nicht übernommen")
+	ok(tr.sim.vehicles.has(veh), "System aus: der Fahrer bleibt im Verkehr")
+	rs.enabled = true
+	ok(rs.hint_for(body, main.player) != "", "System an: der Hinweis ist wieder da")
+	await frames(10)
 
 
 ## Dauerprobe (nur mit `--only=soak`): zwei Minuten lang jede Sekunde ein Fahrer im Verkehr, der gleich abgeworfen wird; zählt
