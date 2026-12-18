@@ -16,6 +16,7 @@ var shots := 0                          # wie oft der Verkäufer geschossen hat 
 var bonus_paid := 0.0
 var _away := 0.0
 var _silent_sent := false
+var _epoch := 0                         # zählt Neues Spiel hoch: eine späte Kamera-Meldung aus dem alten Spiel verfällt
 
 
 func setup(sys: Node, g: Node) -> void:
@@ -52,7 +53,17 @@ func _robbery() -> Object:
 	return r as Object if r is Object else null
 
 
+## Neues Spiel: laufende Varianten und noch ausstehende Kamera-Meldungen verfallen.
+func reset() -> void:
+	variant = {}
+	_epoch += 1
+	_away = 0.0
+	_silent_sent = false
+	bonus_paid = 0.0
+
+
 func _on_started(d: Dictionary) -> void:
+	variant = {}                            # eine liegengebliebene Variante gehört nie zum nächsten Überfall
 	if not ShopBalance.ROBBERY_VARIANTS_ENABLED:
 		return
 	var s: Variant = d.get("shop")
@@ -82,8 +93,10 @@ func _on_finished(d: Dictionary) -> void:
 		GameState.toast.emit("Tresor offen: +%s" % ShopWare.euro(bonus_paid), "gain")
 	if bool(variant["camera"]) and s != null and is_instance_valid(s):
 		var pos: Vector3 = s.get("door_pos")
+		var epoch := _epoch
 		get_tree().create_timer(ShopBalance.CAMERA_DELAY).timeout.connect(func() -> void:
-			Events.send("crime", {"kind": "camera", "pos": pos, "severity": ShopBalance.CAMERA_SEVERITY}))
+			if epoch == _epoch:
+				Events.send("crime", {"kind": "camera", "pos": pos, "severity": ShopBalance.CAMERA_SEVERITY}))
 	variant = {}
 
 

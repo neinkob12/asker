@@ -37,10 +37,14 @@ func _door_pos() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	if not ShopBalance.THEFT_ENABLED or clerk == null or not is_instance_valid(clerk) or clerk.dead:
-		return
 	if holding > 0.0:
 		holding -= delta
+	if not ShopBalance.THEFT_ENABLED or clerk == null or not is_instance_valid(clerk) or clerk.dead:
+		# Ohne Verkäufer (tot, ausgeschaltet oder weg) hält niemand die Tür zu und niemand verfolgt dich.
+		holding = 0.0
+		alerted = false
+		_bat_t = -1.0
+		return
 	if _bat_t >= 0.0:
 		_bat_t -= delta
 		if _bat_t < 0.0:
@@ -63,7 +67,9 @@ func _physics_process(delta: float) -> void:
 		if (to_door <= ShopBalance.THEFT_WATCH_NEAR or (heading and to_door <= ShopBalance.THEFT_WATCH_DOOR)) and customers.clerk_sees(ppos):
 			_alert()
 		return
-	# verfolgt
+	# verfolgt (ist er niedergeschlagen oder am Boden, rührt er sich nicht: sonst bräche `walk_path` seine Ragdoll ab)
+	if _clerk_down():
+		return
 	_repath -= delta
 	var d := clerk.global_position.distance_to(ppos)
 	_track_stuck(delta, ppos)
@@ -74,8 +80,15 @@ func _physics_process(delta: float) -> void:
 		_go(ppos, ShopBalance.THEFT_CHASE_SPEED)
 
 
+## Liegt der Verkäufer am Boden oder wird gerade getroffen (Schlag, Ragdoll, Betäubung)?
+func _clerk_down() -> bool:
+	return clerk.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD, Pedestrian.State.FIGHT]
+
+
 ## Geht auf eigenem Weg um die Möbel herum zu einem Weltpunkt.
 func _go(world: Vector3, speed: float) -> void:
+	if _clerk_down():
+		return
 	var y := clerk.global_position.y
 	var pts := PackedVector3Array()
 	if grid != null:

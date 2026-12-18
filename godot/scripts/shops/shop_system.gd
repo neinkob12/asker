@@ -226,6 +226,13 @@ func leave(fade := true) -> void:
 		game.hud.fade_to(1.0, ShopBalance.FADE_OUT)
 		await get_tree().create_timer(ShopBalance.FADE_OUT + 0.05).timeout
 	var p := _current
+	if p == null:
+		# Während der Blende wurde alles zurückgesetzt (Neues Spiel, Spielstand geladen): der Raum ist schon weg.
+		if fade:
+			game.hud.fade_to(0.0, ShopBalance.FADE_IN)
+		game.busy_scene = false
+		_busy = false
+		return
 	_settle_basket_on_leave(p)
 	_place_outside(p)
 	_finish_leaving(p)
@@ -511,7 +518,7 @@ func put_back_basket(quiet := false) -> void:
 
 
 func _bag_add(n: int) -> void:
-	_bag += n
+	_bag = mini(_bag + n, ShopBalance.BAG_MAX)
 
 
 ## Bezahlt den Korb: erst Schwarzgeld, dann sauberes Geld; jede Ware wirkt (Heilung, Pflaster, Joints, Taschen …).
@@ -709,8 +716,8 @@ func _save() -> Dictionary:
 
 func _load(d: Dictionary) -> void:
 	_saved_inside = String(d.get("inside", ""))
-	_stock = (d.get("stock", {}) as Dictionary).duplicate(true) if typeof(d.get("stock", {})) == TYPE_DICTIONARY else {}
-	_bag = int(d.get("bag", 0))
+	_stock = ShopStock.sanitize(d.get("stock", {}))
+	_bag = clampi(int(d.get("bag", 0)), 0, ShopBalance.BAG_MAX)
 
 
 func _reset() -> void:
@@ -718,5 +725,9 @@ func _reset() -> void:
 	_stock.clear()
 	_bag = 0
 	_basket.clear()
+	_closing_t = -1.0
+	if robbery_ext != null:
+		robbery_ext.reset()
 	if _current != null:
 		_finish_leaving(_current)
+	_refresh_basket_hud()                       # sonst bliebe die Korb-Anzeige des alten Spiels stehen

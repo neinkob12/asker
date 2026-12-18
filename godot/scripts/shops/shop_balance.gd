@@ -32,6 +32,7 @@ const FRONT_LIGHTS_ENABLED := true      # Eingangslicht abends
 # Korb und Bestand
 const BASKET_MAX := 6                   # so viele Waren passen in den Korb; jede Tasche (`bag`) gibt BASKET_BAG_BONUS dazu
 const BASKET_BAG_BONUS := 3
+const BAG_MAX := 6                      # so viele Taschen zählt der Spielstand höchstens (schützt vor kaputten Ständen)
 const STOCK_RESTOCK_HOURS := 3.0        # alle so viele Spielstunden kommt eine Einheit je Ware nach (kleiner = schneller)
 const STOCK_DAILY_SOLD_MAX := 3         # höchstens so viele Einheiten je Ware sind über Nacht „verkauft“ (Tagesgeschäft; fest gewürfelt)
 const STOCK_UNLIMITED := 50             # Waren mit `stock` ab hier (Dienste wie Haarschnitt) werden nie knapp
@@ -64,6 +65,7 @@ const BROWSE_MOVE_EVERY := Vector2(9.0, 22.0)   # alle so viele Sekunden geht ei
 const THREAT_DELAY := 1.6               # Kunde sieht dich mit gezogener Waffe: so lange, bis er die Hände hebt
 const THREAT_TIME := Vector2(2.5, 4.5)  # so lange Hände hoch/ducken, dann rennt er zur Tür
 const FLEE_SPEED := 4.6                 # m/s
+const FLEE_EXIT_DIST := 0.7             # so nah an der Tür gilt ein fliehender Kunde als hinaus (m); größer = verschwindet früher
 const WEAPON_VIEW_RANGE := 12.0         # Kunden im Blickfeld dieser Weite reagieren auf die gezogene Waffe
 const WEAPON_VIEW_ANGLE := 55.0         # Grad
 const WEAPON_ALL_AFTER := 3.0           # gezogene Waffe so lange: alle im Raum reagieren

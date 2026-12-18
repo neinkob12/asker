@@ -25,6 +25,7 @@ var _clerk_turned_for := 0.0
 var _clerk_face_yaw := 0.0
 var _weapon_seen := 0.0
 var _poll := 0.0
+var _populate_in := -1                    # Physik-Schritte bis zum Aufstellen der Kunden (-1: nichts offen)
 var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
 var fled_total := 0                   # wie viele Kunden seit dem Aufbau geflohen sind (Prüfskripte)
 
@@ -41,15 +42,7 @@ func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk:
 	_face_clerk_to_door()
 	Events.on("weapon_fired", _on_weapon_fired)
 	if ShopBalance.CUSTOMERS_ENABLED:
-		_populate_later()
-
-
-## Erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie).
-func _populate_later() -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	if is_instance_valid(room) and is_inside_tree():
-		_populate()
+		_populate_in = 2                    # erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie)
 
 
 func _exit_tree() -> void:
@@ -261,6 +254,11 @@ func clerk_turned() -> bool:
 # --- Takt ---
 
 func _physics_process(delta: float) -> void:
+	if _populate_in >= 0:
+		# Kein `await` hier: wird der Raum vorher weggeräumt (Aufgeben, Neues Spiel), bliebe sonst eine Fortsetzung ohne Knoten übrig.
+		_populate_in -= 1
+		if _populate_in < 0 and is_instance_valid(room) and room.is_inside_tree():
+			_populate()
 	if _clerk != null and is_instance_valid(_clerk) and not _clerk.dead and _clerk.state == Pedestrian.State.STAND and not system.call("clerk_busy"):
 		_tick_clerk_turn(delta)
 	_poll -= delta
@@ -299,14 +297,25 @@ func _tick_customer(rec: Dictionary, delta: float) -> void:
 	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped):
 		return
+	if ped.dead:
+		return
 	match String(rec["state"]):
 		"threat":
 			rec["t"] = float(rec["t"]) - delta
 			if float(rec["t"]) <= 0.0:
 				_flee(rec)
 		"fled":
-			pass
-		"browse":
+			# Die Tür hat einen Körper (Ausgang): wer nahe genug heran ist, gilt als hinaus, statt bis zum Ablauf des Weges davorzustehen.
+			if ped.visible and Vector2(ped.global_position.x - ShopBalance.ROOM_ORIGIN.x, ped.global_position.z - ShopBalance.ROOM_ORIGIN.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 0.6)) < ShopBalance.FLEE_EXIT_DIST:
+				_leave_room(ped)
+		"browse", "seated":
+			# Wer getroffen wurde (Schlag, Stoß), bekommt von der Figur selbst eine Flucht über das Navigationsnetz der Stadt; das gibt es im Raum
+			# nicht, er liefe gegen die Wand. Stattdessen rennt er auf unserem Raster zur Tür.
+			if ped.state in [Pedestrian.State.FLEE, Pedestrian.State.PAUSE, Pedestrian.State.WANDER]:
+				_flee(rec)
+				return
+			if String(rec["state"]) == "seated":
+				return
 			if String(rec["act"]) == "browse" and not ped.dead and ped.state == Pedestrian.State.STAND:
 				rec["t"] = float(rec["t"]) - delta
 				if float(rec["t"]) <= 0.0:
@@ -434,11 +443,18 @@ func _flee(rec: Dictionary) -> void:
 	ped.walk_path(route, ShopBalance.FLEE_SPEED)
 	ped.arrived.connect(func() -> void:
 		if is_instance_valid(ped):
-			ped.visible = false
-			ped.collision_layer = 0
-			ped.collision_mask = 0
-			ped.set_physics_process(false)
-		customer_left.emit(ped), CONNECT_ONE_SHOT)
+			_leave_room(ped), CONNECT_ONE_SHOT)
+
+
+## Der Kunde ist zur Tür hinaus: unsichtbar, ohne Körper, kein Takt mehr (einmal melden).
+func _leave_room(ped: Node) -> void:
+	if not is_instance_valid(ped) or not (ped as Node3D).visible:
+		return
+	(ped as Node3D).visible = false
+	ped.set("collision_layer", 0)
+	ped.set("collision_mask", 0)
+	ped.set_physics_process(false)
+	customer_left.emit(ped)
 
 
 func active_count() -> int:

@@ -66,3 +66,22 @@ static func change(state: Dictionary, shop_id: String, ware: Dictionary, delta: 
 	var n: Dictionary = (state[shop_id] as Dictionary)["n"]
 	var id := String(ware["id"])
 	n[id] = clampi(int(n.get(id, max_of(ware))) + delta, 0, max_of(ware))
+
+
+## Macht aus gelesenen Spielstand-Daten einen brauchbaren Bestand: Läden ohne Zahlenfeld, fremde Typen und negative Zahlen fallen weg
+## (ein alter oder von Hand geänderter Stand darf das Einkaufen nicht brechen).
+static func sanitize(raw: Variant) -> Dictionary:
+	var out := {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for id in (raw as Dictionary):
+		var st: Variant = (raw as Dictionary)[id]
+		if typeof(st) != TYPE_DICTIONARY or typeof((st as Dictionary).get("n", null)) != TYPE_DICTIONARY:
+			continue
+		var n := {}
+		for ware_id in ((st as Dictionary)["n"] as Dictionary):
+			var v: Variant = ((st as Dictionary)["n"] as Dictionary)[ware_id]
+			if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
+				n[String(ware_id)] = maxi(int(v), 0)
+		out[String(id)] = {"stamp": float((st as Dictionary).get("stamp", 0.0)), "day": int((st as Dictionary).get("day", 0)), "n": n}
+	return out
