@@ -25,6 +25,8 @@ var sim: TrafficSim
 var enabled := false
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
+var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
+var body_streaming := true             # Körper nur nahe am Betrachter (Auftrag 55, Teil B; Prüfungen können es abschalten)
 var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
@@ -202,17 +204,67 @@ func _obstacle_of(node: Node3D, hl: float, hw: float) -> Dictionary:
 # ====================================================================================================== Körper
 
 func _sync_bodies() -> void:
+	# Auftrag 55 (Teil B): Körper nur für Fahrzeuge nahe am Betrachter; die Rechnung läuft für alle weiter (`ActorBalance`)
+	var streaming := body_streaming and ActorBalance.ENABLED and ActorBalance.TRAFFIC_ENABLED
+	var me := _viewer()
+	if absf(me.x) > ActorBalance.VIEW_LIMIT or absf(me.y) > ActorBalance.VIEW_LIMIT:
+		streaming = false      # Betrachter im Innenraum eines Ladens: nichts umschalten
+	var allowed := {}
+	if streaming:
+		allowed = _bodies_allowed(me)
+	var built := 0
 	for v: TrafficVeh in sim.vehicles:
-		if v.node == null or not is_instance_valid(v.node):
-			var body: TrafficBody
-			if v.kind == "car":
-				body = TrafficCarBody.new()
-			else:
-				body = TrafficBody.new()
-			_root.add_child(body)
-			body.build(v, self)
-			v.node = body
-			bodies[v.id] = body
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		if has_body:
+			if streaming and not allowed.has(v):
+				_drop_body(v)
+			continue
+		if streaming:
+			if not allowed.has(v) or built >= ActorBalance.TRAFFIC_BUILD_PER_FRAME:
+				continue
+		var body: TrafficBody
+		if v.kind == "car":
+			body = TrafficCarBody.new()
+		else:
+			body = TrafficBody.new()
+		_root.add_child(body)
+		body.build(v, self)
+		v.node = body
+		bodies[v.id] = body
+		built += 1
+
+
+## Welche Fahrzeuge einen Körper haben dürfen: alle im Radius (mit Hysterese für die, die schon einen haben) und mindestens die
+## nächsten `TRAFFIC_MIN_BODIES`. Wer gerade Teil von etwas ist (festgehalten, Wrack, Warnblinker nach einem Treffer), behält ihn.
+func _bodies_allowed(me: Vector2) -> Dictionary:
+	var out := {}
+	var order: Array = []
+	for v: TrafficVeh in sim.vehicles:
+		var d := v.pos.distance_to(me)
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v):
+			out[v] = true
+		else:
+			order.append([d, v])
+	if out.size() < ActorBalance.TRAFFIC_MIN_BODIES:
+		order.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for e in order:
+			if out.size() >= ActorBalance.TRAFFIC_MIN_BODIES:
+				break
+			out[e[1]] = true
+	return out
+
+
+## Der Körper eines fernen Fahrzeugs wird freigegeben; die Rechnung (`TrafficVeh`) bleibt.
+func _drop_body(v: TrafficVeh) -> void:
+	var b := v.node as TrafficBody
+	bodies.erase(v.id)
+	v.node = null
+	bodies_dropped += 1
+	if b != null and is_instance_valid(b):
+		b.remove_from_group("traffic_vehicles")
+		b.queue_free()
 
 
 func _handle_events() -> void:
