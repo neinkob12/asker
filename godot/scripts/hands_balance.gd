@@ -74,6 +74,7 @@ const DRAW_TIME := 0.3
 const AIM_RATE := 7.0
 const RECOIL_DECAY := 9.0
 const FLASH_TIME := 0.06
+const FLASH_SCALE := 2.1             # Größe des Mündungsfeuers = Wert der Waffe (`flash`) mal dieser Faktor (in m)
 const SUPPORT_FOLLOW := 0.9
 const SHELL_POOL := 8
 const SHELL_LIFE := 0.9

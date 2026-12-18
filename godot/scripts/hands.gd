@@ -536,7 +536,7 @@ func _make_flash() -> void:
 	fmat.no_depth_test = false
 	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var fm := _mi(f, qm, fmat, "Star")
-	fm.scale = Vector3.ONE * size * 2.6
+	fm.scale = Vector3.ONE * size * HandsBalance.FLASH_SCALE
 	fm.position = Vector3(0, 0, -size * 0.6)
 	if HandsBalance.MUZZLE_LIGHT:
 		var li := OmniLight3D.new()
