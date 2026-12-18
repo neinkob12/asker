@@ -93,7 +93,7 @@ bremst) · `AXLE_FRAC`, `OVERRUN_*` (Überrollen) · `TRAFFIC_HOLD`, `TRAM_HOLD`
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_impact_edge.gd` (Randfälle, 32 Prüfungen, gut drei Minuten): Wurf über die
+`godot --headless --path godot --script tools/check_impact_edge.gd` (Randfälle, 29 Prüfungen, gut drei Minuten): Wurf über die
 Haube zählt nicht als Überrollen, das Auto springt nicht hoch, wenn jemand darunter aufsteht, Passanten, die mitten im Mitnehmen
 verschwinden, Neues Spiel (F9) und Aussteigen mitten im Treffer, Lauf mit nur `impact`, Schutzfiguren, Deckel der Testmenü-Passanten,
 ein echtes Verkehrsauto trifft einen Passanten dicht vor sich (`hit_stop`, keine Überlappung), Dauerlauf mit allen Systemen.
