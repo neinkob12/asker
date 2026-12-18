@@ -44,6 +44,7 @@ var joint_left := 0.0
 var phone_left := 0.0
 var phone_hold := false              # Handy bleibt oben, bis `stop_phone` kommt
 var _handover_goods := true          # Übergabe mit Ware (true) oder Geld (false), für den Umbau der Arme
+var _pending: Array = []             # Waffe, die vor dem Einhängen verlangt wurde: [Kennung, Haltung], kommt in `_ready` in die Hand
 var blocking := false
 var sway_t := 0.0
 var walk_amount := 0.0
@@ -119,6 +120,10 @@ func _ready() -> void:
 		cur_r[i] = pose["r"]
 		cur_f[i] = _fingers_of(pose)
 	_apply()
+	if not _pending.is_empty():
+		var want: Array = _pending
+		_pending = []
+		set_weapon(String(want[0]), String(want[1]))       # z. B. beim Laden eines Spielstands, bevor der Spieler im Baum steht
 
 
 ## Baut beide Arme neu (beim Start und wenn sich der Look ändert); eine gezogene Waffe bleibt in der Hand.
@@ -457,6 +462,10 @@ func set_gun(on: bool) -> void:
 ## Waffe in die Hand nehmen (`id` aus `WeaponModels.IDS`) oder wegstecken (`""`, `"fists"` oder unbekannt).
 ## `hold` ("pistol", "two_hand", "melee_swing", "knife") überschreibt die Haltung aus `WeaponDefs` (Feld `hold`).
 func set_weapon(id: String, hold := "") -> void:
+	if weapon_mount == null:
+		# die Hände sind noch nicht gebaut: merken, was verlangt wurde, `_ready` zieht die Waffe dann
+		_pending = [id, hold] if (id != "" and WeaponModels.has(id)) else []
+		return
 	if id == "" or not WeaponModels.has(id):
 		gun_drawn = false
 		if weapon_id != "" and _draw_cur > 0.0:
@@ -747,6 +756,8 @@ func land_kick(amount := 1.0) -> void:
 
 
 func start_handover(duration: float, goods := true) -> void:
+	if arms.size() < 2:
+		return
 	_clear_props()
 	_handover_goods = goods
 	mode = Mode.HANDOVER
@@ -756,6 +767,8 @@ func start_handover(duration: float, goods := true) -> void:
 
 
 func start_joint(duration: float) -> void:
+	if arms.size() < 2:
+		return
 	_clear_props()
 	mode = Mode.JOINT
 	joint_left = duration
