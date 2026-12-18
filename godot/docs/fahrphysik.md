@@ -112,6 +112,9 @@ kostet `FALL_DAMAGE_PER_M` Gesundheit (6 m ≈ 33, 12 m tödlich), ab `FALL_DIZZ
 * **Sturzschaden und Versetzen:** Springt die Spielerposition in einem Bild um mehr als 4 m (Cheat, Neues Spiel, Zurücksetzen, Laden, Aussteigen), setzt `Player` den Fallwert zurück.
 * **Neues Spiel im Wrack:** `main` steigt vor dem Neustart aus dem Auto aus (sonst brannte das alte Wrack im neuen Spiel weiter am Spieler).
 * **Boden-Probe der Ragdoll:** Der Strahl beginnt nur 0,5 m über dem Körperteil, ein Vordach darüber gilt nicht als Boden.
+* **Abhängigkeiten in Prüfskripten:** `Ragdoll` hängt an `PhysBudget`; das zählt die Autoteile über die Gruppe `car_parts` und kennt `CarFx` nicht. Hinge es an `CarFx`
+  (das `Sfx` braucht, einen Autoload), ließe sich `Ragdoll` in einem `--script`-Prüfskript nicht mehr übersetzen (`check_falls` meldete SCRIPT ERROR). Neue Helfer, die
+  `Ragdoll`, `PhysProps` oder `PhysBudget` brauchen, bleiben frei von Autoload-Namen im Kopf der Datei.
 * **Testmenü-Gruppe „Physik“:** erzeugt nichts im Ladeninnenraum (jenseits ±225 m) und nicht während einer Blende.
 
 ## Ereignisse (für andere Systeme)
