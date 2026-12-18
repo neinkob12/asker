@@ -59,12 +59,15 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen | `docs/verkehr.md` | `check_traffic` |
 | `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram` |
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
-| `crime` | `scripts/crime/`, `scripts/weapons/` | sechs Waffen (Pistole, Revolver, Schrot, MP, Schläger, Messer), Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md`, `docs/waffen.md` | `check_crime`, `check_arms` |
+| `crime` | `scripts/crime/`, `scripts/weapons/` | sechs Waffen (Pistole, Revolver, Schrot, MP, Schläger, Messer), Treffer, Blut in drei Stufen (aus/wenig/viel, `docs/blut.md`), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md`, `docs/waffen.md` | `check_crime`, `check_arms` |
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
 | `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
 | `figures` | `scripts/figures/` | Figuren: Nacht und Nässe im Shader aller Leute, Schreck bei Schüssen, Regen für die Schirme, Galerie der Vielfalt im Testmenü (Körper, Gesichter, Kleidung, Gangart, Augen, Detailstufen liegen in `scripts/person_*.gd`) | `docs/figuren.md` | `check_figures` |
 | `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
+| `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
+| `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
+| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten

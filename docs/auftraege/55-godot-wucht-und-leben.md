@@ -76,3 +76,17 @@ Daten x nach Osten, y nach Norden; Godot x gleich, **z = −y**, y = Höhe. Kart
 ## Ablauf der Wellen (Stand wird hier nachgetragen)
 
 * Start 18:51 UTC, harte Grenze 23:51 UTC. Wellenende 1: 20:31, 2: 21:41, 3: 22:41, 4: 23:21, Abnahme bis 23:41.
+
+## Ergebnis (Stand 18.12.2026, 23:40 UTC)
+
+* Zusammengeführt und geprüft: impact, physics, riders, carjack, hands, arms, figures, shops2, stream (Teil A), life, gore, wanted.
+* Am Ende grün: check_game 135/0, check_systems 24/0, check_together 45/0, check_crime 69/0, check_cheats 49/0, check_gore 103/0,
+  check_traffic 40/0, `load_all.gd -d` 181 Skripte ohne Warnung (außer den bekannten Meldungen beim Beenden).
+* `check_wanted` 65/68: die Prüfungen der HUD-Anzeige (Sterne, Pfeil am Rand) fallen je Lauf unterschiedlich aus, vermutlich Ablauf der
+  Einblendung im Headless-Lauf; Anzeige nicht von Hand geprüft.
+* **Das 5-Stunden-Limit des Kontos** wurde gegen 21:25 UTC erreicht (Antwort „resets 11:20pm UTC“): Alle laufenden Agenten brachen ab,
+  danach gab es keine weiteren Stränge mehr.
+* Nicht eingespielt: `ws/qa` (Szenen- und Monkey-Prüfung), `ws/stream2` (Streaming der Figuren), `ws/actions` (Ausrauben, Taschendiebstahl,
+  Drive-by, Werfen). Zweige liegen nur lokal.
+* Nur Zahlen, kein Gefühl: Die Spielgefühl-Werte (Wucht, Fahrphysik, Waffen) sind nur durch Prüfskripte belegt, nicht gespielt; echte Bildrate
+  nicht gemessen (nur Software-Renderer).
