@@ -741,7 +741,7 @@ def build_head(face):
     ym = head_y(-0.52)
     zm = face_z(-0.52)
     lw, lh = F["lip"]
-    P.box((0, ym, zm - 0.001), (lw, lh, 0.008), w_head, "lip", shade=1.0)
+    P.box((0, ym, zm - 0.001), (lw, lh, 0.008), w_head, "lip", shade=1.0, aux=True)
     if F["chin"] > 0.0:
         P.box((0, head_y(-0.86), face_z(-0.86) + F["chin"] * 0.4), (0.06, 0.034, F["chin"]), w_head, "skin", shade=0.95)
     return P

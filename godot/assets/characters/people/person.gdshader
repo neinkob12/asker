@@ -97,6 +97,13 @@ void fragment() {
 		if (s == 9) {
 			rough = 0.42;
 			spec = 0.55;
+			// Lippen als weiche Linse mit dunkler Mundlinie (örtliche Koordinate wie bei den Augen)
+			vec2 ql = (eye_uv - 0.5) * 2.0;
+			float lens = 1.0 - pow(abs(ql.x), 1.7);
+			if (abs(ql.y) > lens * (ql.y > 0.0 ? 0.85 : 1.0)) {
+				discard;
+			}
+			c = mix(c, c * 0.5, smoothstep(0.30, 0.0, abs(ql.y - 0.06)));
 		}
 	} else if (is_hair) {
 		rough = 0.52;
