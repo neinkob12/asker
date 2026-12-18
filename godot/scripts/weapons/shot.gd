@@ -60,6 +60,24 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 					if is_instance_valid(body) and gore.is_inside_tree():
 						gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
 		return out
+	# Fahrer auf Rad oder Roller im Verkehr (Auftrag 55, `riders`): der Körper meldet Zone, Schaden und Tod selbst
+	if col.has_method("take_shot"):
+		var rr: Dictionary = col.call("take_shot", dir, float(def.get("damage", 10.0)), shooter_pos, pos, def.get("zones", {}))
+		if bool(rr.get("rider_hit", false)):
+			var rider := rr.get("ped") as Node3D
+			out["kind"] = "ped"
+			out["ped"] = rider
+			out["zone"] = rr["zone"]
+			out["damage"] = rr["damage"]
+			out["killed"] = bool(rr["killed"])
+			if gore != null and float(rr["damage"]) > 0.0 and rider != null:
+				gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
+				gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(rr["damage"]) / 90.0, 0.4))
+				if out["killed"]:
+					rider.get_tree().create_timer(1.3).timeout.connect(func() -> void:
+						if is_instance_valid(rider) and gore.is_inside_tree():
+							gore.stain_at(rider.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+			return out
 	if col is Vehicle:
 		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)), (col as Vehicle).to_local(pos))
 		out["kind"] = "vehicle"

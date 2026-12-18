@@ -43,6 +43,7 @@ const SYSTEMS := [
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
 	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
 	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
+	["riders", "res://scripts/riders/riders_system.gd"],           # Rad- und Rollerfahrer abwerfen und abschießen (Auftrag 55)
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],

@@ -255,6 +255,11 @@ func _resolve_punch() -> void:
 		var d := fwd
 		d.y = 0.2
 		punch_hit.emit(c, d.normalized())
+	elif c is Node and (c as Node).has_method("take_punch"):
+		# Rad- und Rollerfahrer im Verkehr (Auftrag 55, `riders`): der Körper entscheidet, was der Schlag bewirkt
+		var pd := fwd
+		pd.y = 0.2
+		(c as Node).call("take_punch", pd.normalized(), Balance.PUNCH_DAMAGE, global_position)
 
 
 ## Schaden vom Gegner. Deckung (rechte Maustaste, Blick zum Angreifer) fängt den Großteil ab.
