@@ -33,6 +33,7 @@ var _lod_timer := 0.0
 var _tram_timer := 0.0
 var _blink := 0.0
 var _hit_cd: Dictionary = {}
+var _hazard_until: Dictionary = {}        # TrafficVeh -> Simulationszeit, bis der Warnblinker nach einem Treffer ausgeht (Auftrag 55)
 var _ped_obstacles: Array = []
 var _engines: Array = []
 var _horns: Array = []
@@ -97,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	if n == B.MAX_FRAME_STEPS:
 		_acc = fmod(_acc, B.STEP)
 	_handle_events()
+	_release_hazards()
 	_sync_bodies()
 	var alpha := clampf(_acc / B.STEP, 0.0, 1.0)
 	for id in bodies:
@@ -217,6 +219,30 @@ func _handle_events() -> void:
 			"honk":
 				_honk(v)
 	sim.events.clear()
+
+
+## Ein Fahrzeug hat jemanden getroffen (Auftrag 55, System `impact`): Es steht sofort, Warnblinker, hupt, der Fahrer bleibt
+## sitzen, nach `hold` Sekunden fährt es weiter. Aufruf nur von außen; die Rechnung selbst kennt keinen Treffer.
+func hit_stop(v: TrafficVeh, hold := 6.0, horn := true) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	v.speed = 0.0
+	if v.state == "drive":
+		v.state = "dwell"                  # Wartezustand der Rechnung (Bus an der Haltestelle): steht `dwell` Sekunden
+		v.dwell = hold
+		v.next_stop -= 1                   # das Ende des Wartens zählt eine Haltestelle weiter, hier war keine
+	v.hazard = true
+	_hazard_until[v] = sim.time + hold
+	if horn:
+		_honk(v)
+
+
+func _release_hazards() -> void:
+	for v in _hazard_until.keys():
+		if sim.time >= float(_hazard_until[v]):
+			_hazard_until.erase(v)
+			if v != null and v.state != "wreck":
+				v.hazard = false
 
 
 func _remove_parked_bus() -> void:

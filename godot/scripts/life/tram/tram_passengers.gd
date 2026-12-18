@@ -39,10 +39,12 @@ func setup(t: Node) -> void:
 	game = t.game
 	_rng.seed = B.SEED + 77
 	Events.on("weapon_fired", _on_shot)
+	Events.on("tram_hit", _on_tram_hit)
 
 
 func _exit_tree() -> void:
 	Events.off("weapon_fired", _on_shot)
+	Events.off("tram_hit", _on_tram_hit)
 
 
 # ------------------------------------------------------------------------------------------------ Dienste
@@ -551,3 +553,17 @@ func _on_shot(d: Dictionary) -> void:
 		var ped = rec["ped"]
 		if is_instance_valid(ped) and (ped as Node3D).global_position.distance_to(from) < B.PAX_PANIC_RADIUS:
 			(ped as Pedestrian).panic(from)
+
+
+## Die Bahn hat jemanden erfasst (Auftrag 55): Wartende am Bahnsteig erschrecken und laufen weg (wie nach einem Schuss).
+func _on_tram_hit(d: Dictionary) -> void:
+	if not enabled:
+		return
+	var from: Vector3 = d.get("pos", Vector3.ZERO)
+	if not d.has("pos") and d.get("target") is Node3D:
+		from = (d["target"] as Node3D).global_position
+	for rec in recs.duplicate():
+		var ped = rec["ped"]
+		if is_instance_valid(ped) and ped != d.get("target") and (ped as Node3D).global_position.distance_to(from) < B.PAX_PANIC_RADIUS:
+			(ped as Pedestrian).panic(from)
+	stats["scared_by_hit"] = int(stats.get("scared_by_hit", 0)) + 1

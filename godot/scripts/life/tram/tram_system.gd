@@ -98,6 +98,7 @@ func setup(g: Node) -> void:
 	_find_boards()
 	_update_boards()
 	enabled = true
+	Events.on("tram_crash", _on_crash)
 	if String(args.get("passengers", "1")) != "0":
 		passengers = Passengers.new()
 		passengers.name = "Fahrgaeste"
@@ -225,6 +226,25 @@ func _physics_process(delta: float) -> void:
 	stats["steps"] += 1
 	stats["cost_us"] += dt_us
 	stats["cost_max_us"] = maxi(int(stats["cost_max_us"]), dt_us)
+
+
+func _exit_tree() -> void:
+	Events.off("tram_crash", _on_crash)
+
+
+## Treffer (Auftrag 55, System `impact` meldet `tram_crash`): Zug `train` bremst voll und steht `hold` Sekunden.
+func _on_crash(d: Dictionary) -> void:
+	if not enabled or sim == null:
+		return
+	var id := int(d.get("train", -1))
+	for trn in sim.trains:
+		if trn.id == id:
+			trn.crash_until = maxf(trn.crash_until, sim.time + float(d.get("hold", 10.0)))
+			trn.crash_brake = float(d.get("brake", 4.0))
+			var v = views.get(trn.id)
+			if v != null:
+				v.ring()
+			stats["crashes"] = int(stats.get("crashes", 0)) + 1
 
 
 func _process(delta: float) -> void:
@@ -372,6 +392,8 @@ func _refine(track, s0: float, span: float, space: PhysicsDirectSpaceState3D) ->
 ## Der Zug trifft den Spieler zu Fuß: weggestoßen und Schaden. (Springt jemand so knapp davor, dass es nicht mehr reicht.)
 func _push_player(delta: float) -> void:
 	_push_cd = maxf(0.0, _push_cd - delta)
+	if not get_tree().get_nodes_in_group("impact_tram_player").is_empty():
+		return                                  # das System `impact` behandelt den Spieler im Gleis (Wurf, Schaden nach Tempo)
 	if _push_cd > 0.0 or game == null or game.player_mode() != "" or game.player == null:
 		return
 	var pl: Node3D = game.player

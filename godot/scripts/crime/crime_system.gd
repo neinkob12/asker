@@ -119,6 +119,7 @@ func _wire_events() -> void:
 	Events.on("alarm", _on_alarm)
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("cheats_collect", _on_cheats_collect)
+	Events.on("blood_burst", _on_blood_burst)
 	GameState.died.connect(_on_player_down)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
 	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit())
@@ -129,6 +130,19 @@ func _exit_tree() -> void:
 	Events.off("alarm", _on_alarm)
 	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("cheats_collect", _on_cheats_collect)
+	Events.off("blood_burst", _on_blood_burst)
+
+
+## Blut von anderen Systemen (Auftrag 55, `impact`): `pos`, `dir` (Spritzrichtung), `amount` (0 bis 1,5; 1 = ein Treffer),
+## `stain` (Standard true: auch ein Fleck am Boden). Aus (`blood_on = false`) bleibt alles ohne Rot, Gore prüft das selbst.
+func _on_blood_burst(d: Dictionary) -> void:
+	if gore == null:
+		return
+	var pos: Vector3 = d.get("pos", Vector3.ZERO)
+	var amount := float(d.get("amount", 1.0))
+	gore.spurt(pos, d.get("dir", Vector3.UP))
+	if bool(d.get("stain", true)):
+		gore.stain_at(Vector3(pos.x, pos.y, pos.z), 0.45 + amount * 0.6)
 
 
 ## Testmenü (scripts/cheats): jede Waffe des Händlers samt Munition als Knopf, dazu der Weg zum Händler.
