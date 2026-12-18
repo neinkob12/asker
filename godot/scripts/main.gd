@@ -195,6 +195,7 @@ func _setup_game() -> void:
 	day_night.load_from_state()
 	hud.refresh()
 	hud.set_clock(day_night.clock_text())
+	await StreamWarmup.run(get_tree(), self)       # Auftrag 55: versteckte Dinge einmal zeichnen, kein Ruckeln beim ersten Schuss
 	game_ready = true
 	tip_step = 0 if (GameState.tips_enabled and not GameState.tips_seen.has("tip_patrol")) else -1
 	tip_time = 0.0

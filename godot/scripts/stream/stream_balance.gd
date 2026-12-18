@@ -54,3 +54,13 @@ const HEADLIGHT_FADE_LENGTH := 14.0
 # --- Aufwärmen ---
 const WARMUP_ENABLED := true             # Materialien versteckter Dinge beim Start einmal zeichnen (kein Ruckeln beim ersten Schuss)
 const WARMUP_FRAMES := 3
+
+# --- Akteure (Passanten): Knochenkörper und Sichtweite ---
+## Jeder Passant trägt ein Ragdoll aus PhysicalBone3D (ruhend: Körper folgen der Animation). Ihre Formen kosten Paare und Zeit im
+## Physikschritt, auch wenn niemand hinsieht. Weit vom Betrachter und ohne Sturz sind sie aus; Treffer und Stürze schalten sie
+## im nächsten Physikschritt wieder an (`ActorStream`).
+const ACTORS_ENABLED := true
+const BONE_RADIUS := 55.0                # Knochenformen von Passanten nur näher als so viel (Schusszonen brauchen sie, ferne Schüsse treffen den Körper)
+const BONE_HYSTERESIS := 12.0
+const ACTOR_TICK := 0.25
+const PED_RANGE := 150.0                 # Passantenfiguren sind ab so weit nicht mehr gezeichnet (Überblenden am Rand, Skinning entfällt)

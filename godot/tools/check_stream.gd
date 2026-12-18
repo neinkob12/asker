@@ -227,6 +227,62 @@ func _run() -> void:
 	var c3 := stream.census()
 	ok(c3["shapes_off"] > 0 and _lit_count(lamps) == StreamBalance.LAMP_BUDGET, "wieder an: Formen aus %d, Laternen %d" % [c3["shapes_off"], _lit_count(lamps)])
 
+	# --- Passanten: Knochenformen nach Abstand, Sturz schaltet sie an ---
+	print("-- Passanten")
+	var actors: ActorStream = main.peds.actors
+	ok(actors != null and actors.enabled, "Akteure-Streamer läuft")
+	stream.enabled = true
+	_put(Vector3(-205.0, 0.4, 205.0))
+	await _frames(60)
+	var far_ped: Node3D = null
+	var far_d := 0.0
+	var near_ped: Node3D = null
+	var near_d := 1.0e9
+	for p in main.peds.peds:
+		var d := Vector2(p.global_position.x - main.player.global_position.x, p.global_position.z - main.player.global_position.z).length()
+		if d > far_d:
+			far_d = d
+			far_ped = p
+		if d < near_d:
+			near_d = d
+			near_ped = p
+	var e: Variant = actors.entries.get(far_ped.get_instance_id())
+	ok(e != null and (e["shapes"] as Array).size() >= 8, "ferner Passant ist erfasst (%d Knochenformen, %d m entfernt)" % [(e["shapes"] as Array).size() if e != null else 0, int(far_d)])
+	ok(far_d > StreamBalance.BONE_RADIUS + StreamBalance.BONE_HYSTERESIS + 5.0, "der fernste Passant steht jenseits des Radius (%d m)" % int(far_d))
+	var all_off := true
+	for cs in e["shapes"]:
+		if not (cs as CollisionShape3D).disabled:
+			all_off = false
+	ok(all_off and bool(e["off"]), "weit entfernt: alle Knochenformen aus")
+	ok(int(ActorStream.stats["bones_off"]) > 0 and int(ActorStream.stats["bones_off"]) <= int(ActorStream.stats["bones_total"]), "Zählwerte: %d von %d Knochenformen aus" % [ActorStream.stats["bones_off"], ActorStream.stats["bones_total"]])
+	ok(int(ActorStream.stats["ranged"]) > 0, "Meshes der Figuren mit Sichtweite: %d" % ActorStream.stats["ranged"])
+	# Sturz: die Formen sind im nächsten Physikschritt wieder an
+	far_ped.hit(Vector3(1, 0, 0))
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	var all_on := true
+	for cs in e["shapes"]:
+		if (cs as CollisionShape3D).disabled:
+			all_on = false
+	ok(all_on and not bool(e["off"]), "nach einem Treffer sind die Knochenformen sofort an (Zustand %d)" % int(far_ped.get("state")))
+	ok(int(ActorStream.stats["reenabled"]) >= 1, "Wiedereinschalten gezählt: %d" % ActorStream.stats["reenabled"])
+	# nahe: an
+	_put(near_ped.global_position + Vector3(3.0, 0.3, 0.0))
+	await _frames(40)
+	var e2: Variant = actors.entries.get(near_ped.get_instance_id())
+	ok(e2 != null and not bool(e2["off"]), "ein Passant in der Nähe behält seine Knochenformen")
+	# Aus: alles an
+	actors.set_enabled(false)
+	await _frames(10)
+	var off_left := 0
+	for id in actors.entries:
+		if bool(actors.entries[id]["off"]):
+			off_left += 1
+	ok(off_left == 0, "Akteure-Streamer aus: keine Figur ohne Knochenformen (%d)" % off_left)
+	actors.set_enabled(true)
+	await _frames(40)
+
 	# --- Geparktes Auto nehmen geht auch mit Streaming ---
 	print("-- Geparkte Autos")
 	_put(Vector3(-4.0, 0.4, 31.5))

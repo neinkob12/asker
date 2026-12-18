@@ -16,6 +16,7 @@ var enabled := true:
 		_retarget(Vector3.ZERO)
 var budget := StreamBalance.LAMP_BUDGET
 var last_delta := 0.0                    # Bildzeit des letzten `_process` (Prüfungen rechnen den erlaubten Blendschritt damit)
+var _view := Vector3.ZERO
 var _tick := 0.0
 var _moving: Array = []                  # Indizes, deren Anteil noch auf dem Weg zum Ziel ist
 var _energy_dirty := true
@@ -50,8 +51,8 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = StreamBalance.LAMP_TICK
-		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-		_retarget(cam.global_position if cam != null else Vector3.ZERO, cam == null)
+		_view = StreamCells.find_view(self, _view)
+		_retarget(_view)
 	if not _moving.is_empty():
 		_advance(delta)
 	if _energy_dirty:

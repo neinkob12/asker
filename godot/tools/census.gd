@@ -114,8 +114,8 @@ func _report_point(label: String, cam: Camera3D) -> void:
 		keys.sort_custom(func(a, b): return by_owner[a]["nodes"] > by_owner[b]["nodes"])
 		for k in keys:
 			var r: Dictionary = by_owner[k]
-			print("     %-26s Knoten %6d  Mesh %5d  MM %4d (Inst %6d)  Lichter %3d  Formen %6d  Körper %5d  Dreiecke(Bild) %8.0f" % [
-				k, r["nodes"], r["mesh"], r["mmi"], r["mm_inst"], r["lights"], r["shapes"], r["bodies"], r["tris_vis"]])
+			print("     %-26s Knoten %6d  Mesh %5d  MM %4d (Inst %6d)  Lichter %3d  Formen %6d (aus %5d)  Körper %5d  Dreiecke(Bild) %8.0f  Aufrufe %5d" % [
+				k, r["nodes"], r["mesh"], r["mmi"], r["mm_inst"], r["lights"], r["shapes"], r["shapes_off"], r["bodies"], r["tris_vis"], r["calls_vis"]])
 		print("   Typen (Top 14):")
 		var tk := by_type.keys()
 		tk.sort_custom(func(a, b): return by_type[a] > by_type[b])

@@ -38,6 +38,30 @@ func _init() -> void:
 	process_priority = -100              # vor allem anderen: ein Sprung (Versetzen) wird im selben Bild bedient
 
 
+func _ready() -> void:
+	# Testmenü (godot/docs/testmenue.md): Streaming schalten und weit weg versetzen. Der Autoload wird erst zur Laufzeit gesucht,
+	# damit die Prüfskripte, die nur die Welt bauen, dieses Skript auch ohne Autoloads übersetzen können.
+	var ev := get_node_or_null("/root/Events")
+	if ev != null and ev.has_method("on"):
+		ev.call("on", "cheats_collect", _on_cheats_collect)
+
+
+func _on_cheats_collect(d: Dictionary) -> void:
+	d["add"].call("Leistung", "Streaming an/aus (jetzt %s)" % ("an" if enabled else "aus"), func() -> String:
+		set_streaming(not enabled)
+		return "Streaming %s: Zellen, Lichter, Knochenformen" % ("an" if enabled else "aus"))
+	d["place"].call("Weit weg: Ecke Nordost", Vector3(200.0, 0.6, -200.0))
+	d["place"].call("Weit weg: Ecke Südwest", Vector3(-200.0, 0.6, 200.0))
+
+
+## Streaming für Welt, Lichter und Passanten zusammen schalten (Testmenü, Prüfungen).
+func set_streaming(on: bool) -> void:
+	enabled = on
+	if lights != null:
+		lights.enabled = on
+	get_tree().call_group("stream_actors", "set_enabled", on)
+
+
 static func key_of(p: Vector3, size: float = StreamBalance.CELL) -> Vector2i:
 	return Vector2i(floori(p.x / size), floori(p.z / size))
 
@@ -107,8 +131,20 @@ func _process(delta: float) -> void:
 
 
 func _view() -> Vector3:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return cam.global_position if cam != null else viewpoint
+	return find_view(self, viewpoint)
+
+
+## Wo der Betrachter ist: die aktive Kamera (auch im Auto, auf dem Rad), sonst der Spieler, sonst der letzte bekannte Punkt.
+static func find_view(n: Node, fallback: Vector3) -> Vector3:
+	if not n.is_inside_tree():
+		return fallback
+	var cam := n.get_viewport().get_camera_3d()
+	if cam != null:
+		return cam.global_position
+	var pl := n.get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		return pl.global_position
+	return fallback
 
 
 func _night() -> float:

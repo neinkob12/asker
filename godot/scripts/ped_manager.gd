@@ -4,9 +4,14 @@ extends Node3D
 
 var region: NavigationRegion3D
 var peds: Array[Pedestrian] = []
+var actors: ActorStream                 # Laden nach Bedarf für Passanten (Auftrag 55, scripts/stream/actor_stream.gd)
 
 
 func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
+	actors = ActorStream.new()
+	add_child(actors)
+	var main_args = get_parent().get("args") if get_parent() != null else null
+	actors.enabled = StreamBalance.ACTORS_ENABLED and (main_args == null or String((main_args as Dictionary).get("stream", "1")) != "0")
 	region = NavigationRegion3D.new()
 	region.name = "Gehwege"
 	region.navigation_mesh = load("res://data/navmesh.res") as NavigationMesh
