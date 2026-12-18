@@ -211,9 +211,37 @@ func _initialize() -> void:
 		var ran: bool = await wait_for(func() -> bool: return String(rec["state"]) == "fled", 240)
 		ok(ran and sys.customers.fled_total == fled0 + 1, "getroffener Kunde flieht über das Raster zur Tür")
 		var gone: bool = await wait_for(func() -> bool: return not is_instance_valid(target) or not target.visible or target.state == Ped.State.DEAD or target.state == Ped.State.RAGDOLL or target.state == Ped.State.KO, 900)
-		if not gone and is_instance_valid(target):
-			print("    Kunde: Zustand ", target.state, " Ort ", target.global_position - Vector3(3000, 0, 0), " sichtbar ", target.visible, " Weg ", target.path_points.size(), "/", target.path_i)
 		ok(gone, "…und ist bald weg oder liegt am Boden")
+		await leave_now()
+
+	# --- E7b: wer im Friseurstuhl fertig ist, geht ruhig hinaus (ohne Flucht, ohne an der Wand zu kleben) ---
+	var barber: Node = null
+	var sitter: Dictionary = {}
+	for p in sys.all_shops():
+		if p.kind != "friseur":
+			continue
+		await enter(p)
+		await frames(150)
+		for rec in sys.customers.customers:
+			if is_instance_valid(rec["ped"]) and int(rec["ped"].state) == Ped.State.SIT:
+				sitter = rec
+				break
+		if not sitter.is_empty():
+			barber = p
+			break
+		await leave_now()
+	ok(barber != null, "im Friseur sitzt ein Kunde")
+	if barber != null:
+		var sp: Node = sitter["ped"]
+		var fled1: int = sys.customers.fled_total
+		sp.act_time = 0.1                                  # der Haarschnitt ist gleich fertig
+		var up: bool = await wait_for(func() -> bool: return String(sitter["state"]) == "fled", 900)
+		ok(up and sys.customers.fled_total == fled1, "Kunde steht auf und geht ruhig zur Tür (keine Flucht)")
+		var out: bool = await wait_for(func() -> bool: return not is_instance_valid(sp) or not sp.visible, 1500)
+		if not out and is_instance_valid(sp):
+			var lp: Vector3 = sp.global_position - Vector3(3000, 0, 0)
+			print("    Sitzer: Zustand ", sp.state, " Ort ", lp, " Raum d=", sys._room_info["d"], " w=", sys._room_info["w"], " Weg ", sp.path_points.size(), "/", sp.path_i, " Laden ", barber.title)
+		ok(out, "…und ist hinaus")
 		await leave_now()
 
 	# --- E8: Überfall-Variante bleibt nicht hängen; Neues Spiel verwirft sie ---

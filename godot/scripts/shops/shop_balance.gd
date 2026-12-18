@@ -65,6 +65,9 @@ const BROWSE_MOVE_EVERY := Vector2(9.0, 22.0)   # alle so viele Sekunden geht ei
 const THREAT_DELAY := 1.6               # Kunde sieht dich mit gezogener Waffe: so lange, bis er die Hände hebt
 const THREAT_TIME := Vector2(2.5, 4.5)  # so lange Hände hoch/ducken, dann rennt er zur Tür
 const FLEE_SPEED := 4.6                 # m/s
+const LEAVE_SPEED := 1.3               # m/s, ein Kunde geht ruhig hinaus (Haarschnitt fertig, wieder auf den Beinen)
+const FLEE_STUCK_TIME := 2.5           # s ohne Fortschritt (weniger als FLEE_STUCK_MOVE): der Kunde gilt als hinaus, statt festzustehen
+const FLEE_STUCK_MOVE := 0.15           # m
 const FLEE_EXIT_DIST := 0.7             # so nah an der Tür gilt ein fliehender Kunde als hinaus (m); größer = verschwindet früher
 const WEAPON_VIEW_RANGE := 12.0         # Kunden im Blickfeld dieser Weite reagieren auf die gezogene Waffe
 const WEAPON_VIEW_ANGLE := 55.0         # Grad

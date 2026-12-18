@@ -80,9 +80,10 @@ func _physics_process(delta: float) -> void:
 		_go(ppos, ShopBalance.THEFT_CHASE_SPEED)
 
 
-## Liegt der Verkäufer am Boden oder wird gerade getroffen (Schlag, Ragdoll, Betäubung)?
+## Liegt der Verkäufer am Boden, wird er gerade getroffen (Schlag, Ragdoll, Betäubung) oder hat er die Hände oben (Überfall)?
 func _clerk_down() -> bool:
-	return clerk.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD, Pedestrian.State.FIGHT]
+	return clerk.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD,
+			Pedestrian.State.FIGHT, Pedestrian.State.THREAT]
 
 
 ## Geht auf eigenem Weg um die Möbel herum zu einem Weltpunkt.

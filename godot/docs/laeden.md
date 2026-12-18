@@ -122,7 +122,13 @@ Korb kommt zurück, kein Diebstahl); bei Überfall oder Verfolgung wartet er.
 
 **Testmenü** (Ereignis `cheats_collect`): „Zu <Laden>“-Orte für jede Art, „Ladenzeit: Mitternacht/Mittag“, „Läden auffüllen“.
 **Prüfung:** `tools/check_shops.gd` (Räume, Daten, Ablauf) und `tools/check_shops2.gd` (Kunden, Regal, Korb, Bestand, Klauen, Schüsse,
-Feiertag, Ladenschluss, Bank).
+Feiertag, Ladenschluss, Bank). `tools/check_shops_edge.gd` prüft Randfälle: Verkäufer fällt aus, während er dich festhält (die Tür
+bleibt nicht zu), niedergeschlagener Verkäufer, Neues Spiel im Laden (auch in der Blende), kaputter Bestand im Spielstand,
+getroffene Kunden und fertige Kunden im Friseurstuhl gehen zur Tür, liegengebliebene Überfall-Varianten.
+
+**Kunden gehen hinaus** (`ShopCustomers`): Wer getroffen wird (Zustand FLEE der Figur, die dafür das Navigationsnetz der Stadt nähme),
+rennt auf dem Raster des Raums zur Tür; wer vom Friseurstuhl aufsteht oder sonst wieder auf den Beinen ist, geht ruhig (`LEAVE_SPEED`).
+Nahe der Tür (`FLEE_EXIT_DIST`) gilt er als hinaus; hängt er an einer Möbelkante fest (`FLEE_STUCK_TIME`), verschwindet er nach kurzer Zeit.
 
 ## Wie es zur Laufzeit läuft
 
@@ -154,7 +160,8 @@ Bilder im Innenraum: `… -- --new --laden=<kennung> --shot=/pfad.png --frames=3
 
 ## Stellwerte
 
-`scripts/shops/shop_balance.gd` (Lage des Raums, Blenden, Abstand vor der Tür); `tools/build_shops.py` (`MAX_COST`,
+`scripts/shops/shop_balance.gd` (Lage des Raums, Blenden, Abstand vor der Tür, Korb, Bestand, Kunden, Klauen, Überfall-Varianten, Ladenschluss,
+`BAG_MAX` für Taschen, `LEAVE_SPEED`/`FLEE_*` für gehende Kunden); `tools/build_shops.py` (`MAX_COST`,
 `WRONG_WALL_PENALTY`, `ENTER_RADIUS`, `ENTER_MAX_PER_KIND`, Obergrenzen für Praxen und Studios über `max_count` in der Art).
 
 ## Bekannte Grenzen

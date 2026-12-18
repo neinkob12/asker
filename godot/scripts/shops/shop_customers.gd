@@ -308,11 +308,26 @@ func _tick_customer(rec: Dictionary, delta: float) -> void:
 			# Die Tür hat einen Körper (Ausgang): wer nahe genug heran ist, gilt als hinaus, statt bis zum Ablauf des Weges davorzustehen.
 			if ped.visible and Vector2(ped.global_position.x - ShopBalance.ROOM_ORIGIN.x, ped.global_position.z - ShopBalance.ROOM_ORIGIN.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 0.6)) < ShopBalance.FLEE_EXIT_DIST:
 				_leave_room(ped)
+			elif ped.visible:
+				# Bleibt er an einer Möbelkante hängen, ist er nach kurzer Zeit weg (statt bis zum Ablauf des Weges dort zu stehen).
+				var here: Vector3 = ped.global_position
+				var anchor: Vector3 = rec.get("last", here)
+				if here.distance_to(anchor) >= ShopBalance.FLEE_STUCK_MOVE:
+					rec["last"] = here
+					rec["stuck"] = 0.0
+				else:
+					rec["stuck"] = float(rec.get("stuck", 0.0)) + delta
+					if float(rec["stuck"]) > ShopBalance.FLEE_STUCK_TIME:
+						_leave_room(ped)
 		"browse", "seated":
 			# Wer getroffen wurde (Schlag, Stoß), bekommt von der Figur selbst eine Flucht über das Navigationsnetz der Stadt; das gibt es im Raum
 			# nicht, er liefe gegen die Wand. Stattdessen rennt er auf unserem Raster zur Tür.
-			if ped.state in [Pedestrian.State.FLEE, Pedestrian.State.PAUSE, Pedestrian.State.WANDER]:
+			if ped.state == Pedestrian.State.FLEE:
 				_flee(rec)
+				return
+			if ped.state in [Pedestrian.State.PAUSE, Pedestrian.State.WANDER]:
+				# Ist fertig (der Friseurstuhl ist abgesessen) oder wieder auf den Beinen: geht in Ruhe hinaus, ohne Panik.
+				_flee(rec, ShopBalance.LEAVE_SPEED)
 				return
 			if String(rec["state"]) == "seated":
 				return
@@ -427,20 +442,29 @@ func _scare(rec: Dictionary, from: Vector3, delay: float) -> void:
 	Events.send("shop_panic", {"shop": shop, "ped": ped})
 
 
-func _flee(rec: Dictionary) -> void:
+## Der Kunde geht zur Tür und ist weg. `speed` = Tempo (Standard Flucht; `LEAVE_SPEED` = ruhig hinausgehen, zählt nicht als Flucht).
+func _flee(rec: Dictionary, speed := ShopBalance.FLEE_SPEED) -> void:
 	var ped: Variant = rec["ped"]
 	if not is_instance_valid(ped) or ped.dead:
 		rec["state"] = "fled"
 		return
+	var from_chair := String(rec["state"]) == "seated"
 	rec["state"] = "fled"
-	fled_total += 1
+	rec["last"] = ped.global_position
+	rec["stuck"] = 0.0
+	if speed >= ShopBalance.FLEE_SPEED:
+		fled_total += 1
+	if from_chair and grid != null:
+		# Der Stuhl steht oft dicht an Wand und Spiegel: wer aufsteht, würde dort feststecken. Er geht von der nächsten freien Stelle los.
+		var free := grid.free_near(ped.get_world_3d().direct_space_state, ped.global_position - ShopBalance.ROOM_ORIGIN)
+		ped.global_position = ShopBalance.ROOM_ORIGIN + Vector3(free.x, 0.08, free.z)
 	var d := float(info["d"])
 	var door_in := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 - 0.6)
 	var door_out := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 + 1.2)
 	ped.release_threat()
 	var route := _route(ped, door_in)
 	route.append(door_out)
-	ped.walk_path(route, ShopBalance.FLEE_SPEED)
+	ped.walk_path(route, speed)
 	ped.arrived.connect(func() -> void:
 		if is_instance_valid(ped):
 			_leave_room(ped), CONNECT_ONE_SHOT)

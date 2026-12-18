@@ -66,6 +66,17 @@ func _nearest_free(c: Vector2i) -> Vector2i:
 	return c
 
 
+## Nächste freie Stelle zu `p` (Raumkoordinaten, y bleibt); `p` selbst, wenn rundum nichts frei ist. Für Figuren, die aus einem Stuhl
+## aufstehen und sonst in der Wand oder im Möbel stünden.
+func free_near(space: PhysicsDirectSpaceState3D, p: Vector3) -> Vector3:
+	build(space)
+	var c := _nearest_free(_cell(p))
+	if _astar.is_point_solid(c):
+		return p
+	var q := _center(c)
+	return Vector3(q.x, p.y, q.z)
+
+
 ## Weg von `a` nach `b` (Raumkoordinaten, y egal) als Weltpunkte; leer, wenn keiner da ist. Das Ende ist `b` selbst.
 func path(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, y: float) -> PackedVector3Array:
 	build(space)
