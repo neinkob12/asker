@@ -19,7 +19,6 @@ var count_aborted := 0
 var last_loot := 0
 var last_chance := 0.0
 var _grace := 0.0
-var _hold_started := false
 
 
 func setup(owner_sys: ActionsSystem) -> void:

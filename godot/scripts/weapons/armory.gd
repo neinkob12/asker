@@ -43,6 +43,7 @@ var _strike_charge := 0.0
 var _bleeders: Array = []          # {ped, left, dps, drip, dir}
 var _later: Array = []             # verzögerte Klänge {t, key, pos}
 var _clock := 0.0
+var car_ok_fn := Callable()        # Auftrag 55 (`actions`): `() -> bool`, die Fernwaffe darf im Auto in der Hand bleiben (Schießen aus dem Fenster)
 var trigger_override := false      # Prüfskripte: der Abzug bleibt gedrückt (Dauerfeuer, ohne erfasste Maus)
 var _event_gate := -10.0           # Dauerfeuer meldet Schüsse nur alle `AUTO_EVENT_INTERVAL` Sekunden
 var _shot_clock := -10.0           # Zeitpunkt des letzten Schusses (die Streuung klingt erst danach ab)
@@ -745,8 +746,9 @@ func _physics_process(delta: float) -> void:
 				resolve_melee(_strike_charge)
 	# Im Auto, auf dem Rad oder am Boden steckt die Waffe weg
 	if armed() and (game.player_mode() != "" or GameState.down):
-		holster()
-		return
+		if GameState.down or game.player_mode() != "car" or not car_ok_fn.is_valid() or not bool(car_ok_fn.call()):
+			holster()
+		return                # im Auto schießt und lädt `ActionDriveBy` (System `actions`), hier nichts doppelt
 	# In einer Blende (Ladentür) bleibt die Waffe in der Hand, geschossen wird solange nicht. Festnahme und Aufgeben
 	# stecken sie über das CrimeSystem weg.
 	if game.busy_scene or not player.can_act() or game.menus.is_open():

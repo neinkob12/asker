@@ -34,6 +34,8 @@ const CRIMES := {
 	"robbery": {"points": 40.0, "attention": 85.0, "text": "Überfall"},
 	"car_theft": {"points": 12.0, "attention": 35.0, "text": "Autodiebstahl"},
 	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
+	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
+	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},
 }
 const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
 const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert

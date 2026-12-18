@@ -12,6 +12,7 @@ var keys: Label
 var stamina_panel: PanelContainer
 var stamina_bar: ProgressBar
 var held_label: Label
+var hint: Label
 var _bar_color := Color(0, 0, 0, 0)
 var _stamina_idle := 99.0
 
@@ -62,6 +63,14 @@ func setup() -> void:
 	held_label.offset_bottom -= 96.0
 	held_label.visible = false
 	add_child(held_label)
+	hint = Glass.label("", 16)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.offset_top += 46.0
+	hint.offset_bottom += 46.0
+	hint.visible = false
+	add_child(hint)
 
 
 ## Balken in der Bildmitte; `value` 0..1.
@@ -89,3 +98,9 @@ func set_stamina(frac: float, used: bool, delta: float) -> void:
 func set_held(text: String) -> void:
 	held_label.visible = text != ""
 	held_label.text = text
+
+
+## Hinweiszeile unter dem Fadenkreuz („E  Ausrauben“).
+func set_hint(text: String) -> void:
+	hint.visible = text != ""
+	hint.text = text
