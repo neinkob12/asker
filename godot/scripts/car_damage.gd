@@ -22,10 +22,16 @@ var _bend_rear := 0.0
 var _bend_side := 1.0        # welche Seite der Stoßstange hängt (−1 links, 1 rechts)
 var _rear_side := 1.0
 var _max_dent := 0.5
+var glass_material: StandardMaterial3D        # eigene Kopie je Auto, damit Sprünge nur dieses Auto betreffen
+var _glass_base := Color(1, 1, 1, 1)
+var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
+var _paint_color := Color.WHITE
+var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
 
 func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	size = aabb.size
+	_paint_color = paint
 	base_y = aabb.position.y
 	_max_dent = Balance.CAR_DENT_MAX
 	var glass_min_z := 1e9
@@ -60,6 +66,11 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 		if m is ShaderMaterial:
 			m = (m as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
+			_paints.append(m)
+		elif name == "glass" and m is StandardMaterial3D:
+			m = (m as StandardMaterial3D).duplicate()
+			glass_material = m as StandardMaterial3D
+			_glass_base = glass_material.albedo_color
 		_surfaces.append({"arrays": arrays, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m, "name": name})
 	if glass_min_z > 1e8:
 		glass_min_z = -size.z * 0.15
@@ -144,6 +155,9 @@ func reset() -> void:
 		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
 	_bend_front = 0.0
 	_bend_rear = 0.0
+	_lost.clear()
+	for m in _paints:
+		(m as ShaderMaterial).set_shader_parameter("tint", _paint_color)
 	rebuild()
 
 
@@ -157,7 +171,67 @@ func set_bend(front: float, rear: float, side: float) -> void:
 	rebuild()
 
 
+## Glas: 0 heil, 1 gesprungen (milchig, fast undurchsichtig), 2 heraus (durchsichtig, keine Scheibe mehr).
+func set_glass_state(level: int) -> void:
+	if glass_material == null:
+		return
+	match level:
+		0:
+			glass_material.albedo_color = _glass_base
+			glass_material.roughness = 0.1
+		1:
+			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass_material.albedo_color = Color(0.82, 0.88, 0.9, 0.78)
+			glass_material.roughness = 0.85
+		_:
+			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass_material.albedo_color = Color(0.5, 0.55, 0.6, 0.0)
+
+
+## Ein Teil ist abgefallen: Die Karosserie bekommt dort eine glatte Lücke (Stoßstange flach abgeschnitten, Tür eingedrückt).
+func lose_part(kind: String) -> void:
+	_lost[kind] = true
+	rebuild()
+
+
+func has_lost(kind: String) -> bool:
+	return _lost.has(kind)
+
+
+## Verbrannt: Lack wird fast schwarz.
+func scorch() -> void:
+	for m in _paints:
+		(m as ShaderMaterial).set_shader_parameter("tint", Color(0.05, 0.045, 0.04))
+
+
 func _bent(v: Vector3) -> Vector3:
+	var p := _bent_core(v)
+	if not _lost.is_empty():
+		p = _gaps(p)
+	return p
+
+
+func _gaps(v: Vector3) -> Vector3:
+	var p := v
+	var fz := -size.z * 0.5
+	var rz := size.z * 0.5
+	var low := base_y + size.y * 0.4
+	if _lost.has("bumper_f") and p.z < fz + 0.34 and p.y < low:
+		p.z = fz + 0.34
+	if _lost.has("bumper_r") and p.z > rz - 0.34 and p.y < low:
+		p.z = rz - 0.34
+	var door_lo := hood_back_z + 0.35
+	var door_hi := trunk_front_z - 0.35
+	if p.z > door_lo and p.z < door_hi and p.y > base_y + 0.3 and p.y < base_y + size.y * 0.62:
+		var lim := size.x * 0.5 - 0.15
+		if _lost.has("door_l") and p.x < -lim:
+			p.x = -lim
+		if _lost.has("door_r") and p.x > lim:
+			p.x = lim
+	return p
+
+
+func _bent_core(v: Vector3) -> Vector3:
 	var p := v
 	if _bend_front > 0.001:
 		# Haube: biegt sich ab der Windschutzscheibe nach oben, je weiter vorn, desto stärker

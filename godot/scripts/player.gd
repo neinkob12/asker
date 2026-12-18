@@ -134,6 +134,7 @@ func _physics_process(delta: float) -> void:
 	_push_props(pre_velocity)
 	if is_on_floor() and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
+		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
 		if last_fall_speed < -3.0:
 			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
 		elif last_fall_speed < -1.2:
