@@ -253,10 +253,12 @@ func _physics_process(delta: float) -> void:
 
 func _tick_riders(delta: float) -> void:
 	for e in riders.duplicate():
-		var ped: Pedestrian = e["ped"]
-		if not is_instance_valid(ped):
+		# erst ungetypt lesen: einen freigegebenen Knoten einer getypten Variable zuzuweisen ist ein Skriptfehler
+		var ped_v = e["ped"]
+		if not is_instance_valid(ped_v):
 			riders.erase(e)
 			continue
+		var ped: Pedestrian = ped_v
 		e["t"] = float(e["t"]) + delta
 		match String(e["phase"]):
 			"delay":
@@ -375,10 +377,11 @@ func _cleanup() -> void:
 	var riding: Node = game.get("riding")
 	# liegende Räder: nach `BIKE_LINGER` weg, wenn niemand nah ist; zu viele: das älteste weit weg zuerst
 	for l in landed.duplicate():
-		var two: TwoWheeler = l["two"]
-		if not is_instance_valid(two):
+		var two_v = l["two"]
+		if not is_instance_valid(two_v):
 			landed.erase(l)
 			continue
+		var two: TwoWheeler = two_v
 		if riding != null and riding.get("mounted") == two:
 			l["t"] = 0.0
 			continue
@@ -388,8 +391,8 @@ func _cleanup() -> void:
 	while landed.size() > B.MAX_BIKES:
 		var removed := false
 		for l in landed:
-			var two2: TwoWheeler = l["two"]
-			if is_instance_valid(two2) and two2.global_position.distance_to(me) > B.LINGER_NEAR and (riding == null or riding.get("mounted") != two2):
+			var two2 = l["two"]
+			if is_instance_valid(two2) and (two2 as Node3D).global_position.distance_to(me) > B.LINGER_NEAR and (riding == null or riding.get("mounted") != two2):
 				_free_landed(l)
 				removed = true
 				break
@@ -397,10 +400,11 @@ func _cleanup() -> void:
 			break
 	# Fahrer
 	for e in riders.duplicate():
-		var ped: Pedestrian = e["ped"]
-		if not is_instance_valid(ped):
+		var ped_v = e["ped"]
+		if not is_instance_valid(ped_v):
 			riders.erase(e)
 			continue
+		var ped: Pedestrian = ped_v
 		var d := ped.global_position.distance_to(me)
 		var phase := String(e["phase"])
 		var done := d > B.FAR_REMOVE        # gleich in welcher Phase: wer weit weg liegt oder steht, wird nicht mehr gebraucht
@@ -413,31 +417,33 @@ func _cleanup() -> void:
 			ped.queue_free()
 	while riders.size() > B.MAX_RIDER_PEDS:
 		var oldest: Dictionary = riders[0]
-		var op: Pedestrian = oldest["ped"]
-		if is_instance_valid(op) and op.global_position.distance_to(me) < B.LINGER_NEAR:
+		var op = oldest["ped"]
+		if is_instance_valid(op) and (op as Node3D).global_position.distance_to(me) < B.LINGER_NEAR:
 			break
 		riders.erase(oldest)
 		if is_instance_valid(op):
-			op.queue_free()
+			(op as Node).queue_free()
 
 
 func _free_landed(l: Dictionary) -> void:
-	var two: TwoWheeler = l["two"]
+	var two = l["two"]
 	landed.erase(l)
+	if not is_instance_valid(two):
+		return
 	var riding: Node = game.get("riding")
 	if riding != null and riding.has_method("release"):
 		riding.call("release", two)
-	elif is_instance_valid(two):
-		two.queue_free()
+	else:
+		(two as Node).queue_free()
 
 
 ## Zu viele Räder im Fall (Prüfungen, Testmenü): die ältesten Starrkörper werden zu Rädern am Boden.
 func _trim() -> void:
 	while bikes.size() > B.MAX_BIKES:
-		var old: FallenBike = bikes[0]
-		if is_instance_valid(old) and not old.is_settled:
-			old.is_settled = true
-			old.settled.emit(old)
+		var old = bikes[0]
+		if is_instance_valid(old) and not (old as FallenBike).is_settled:
+			(old as FallenBike).is_settled = true
+			(old as FallenBike).settled.emit(old)
 		else:
 			bikes.pop_front()
 

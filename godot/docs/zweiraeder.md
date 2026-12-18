@@ -85,6 +85,11 @@ Wurf des Spielers (ab 3 m/s, 2,6 s Aufstehzeit). Jede Neuerung hat einen Schalte
 (Verkehrsrechnung ohne Fahrzeug, Körper, Starrkörper, Ragdoll), Rutschen und Liegenbleiben, Rad aufsteigbar, Fahrer steht auf und reagiert,
 Reichweite, Schläge, Kopf-, Rumpf- und Radtreffer, zwei Tote mit `kill`, Rammen, Spieler vom Auto abgeworfen (Rutschweg), Testmenü,
 Physik von zehn Abwürfen (Liegezeit, Höhe, Lage), Aufräumen ohne hängende Verweise. Endet mit `N Prüfungen, M Fehler`.
+Randfälle (Prüfer-Runde): derselbe Fahrer zweimal abgeworfen, Schlag und Schuss auf den leeren Körper, Treffer mitten im Abwurf, Spieler
+weit weg (alles wird aufgeräumt), Spielstand hin und zurück (auch kaputte Werte), Neues Spiel (F9) mitten im Abwurf, kein Abwurf des
+Spielers ohne das System. Weitere Aufrufe: `-- --only=physics` (Räder), `-- --only=soak` (Dauerprobe, 120 Abwürfe) und
+`-- --only=lonely --systems=<Liste>` (mit fehlenden Systemen: `riders`, `traffic`, `none`, `traffic,riders` …; nichts bricht, ohne
+`riders` bleibt der Verkehr wie vorher, auch der Spieler auf dem Rad wird dann nicht abgeworfen).
 
 ## Grenzen
 

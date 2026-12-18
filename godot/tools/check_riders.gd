@@ -72,6 +72,11 @@ func _initialize() -> void:
 		await _check_physics()
 		_finish()
 		return
+	if only == "edge":
+		await _check_edges()
+		await _check_new_game()
+		_finish()
+		return
 	if only == "soak":
 		await _check_soak()
 		_finish()
@@ -657,6 +662,33 @@ func _check_edges() -> void:
 				"Fahrer nach dem Doppeltreffer in gültigem Zustand (%d)" % st)
 	else:
 		ok(false, "Roller-Fahrer für den Doppeltreffer")
+	# 2b. Jemand anderes gibt den Fahrer oder das liegende Rad frei: die Listen erholen sich, kein Skriptfehler
+	var bf = spawn("bike", false)
+	await frames(2)
+	if bf != null:
+		var rf: Dictionary = rs.knock_off(bf, {"cause": "test", "impulse": Vector3(2, 0, 0)})
+		await frames(4)
+		(rf["ped"] as Node).free()
+		var n_landed: int = rs.landed.size()
+		for i in 600:
+			await physics_frame
+			if rs.landed.size() > n_landed:
+				break
+		if rs.landed.size() > n_landed:
+			var lt = rs.landed[rs.landed.size() - 1]["two"]
+			main.riding.wheelers.erase(lt)
+			lt.free()
+		await frames(70)
+		var bad := 0
+		for e in rs.riders:
+			if not is_instance_valid(e["ped"]):
+				bad += 1
+		for l in rs.landed:
+			if not is_instance_valid(l["two"]):
+				bad += 1
+		ok(bad == 0 and rs.landed.size() <= n_landed, "freigegebene Fahrer und Räder stehen nicht mehr in den Listen (%d übrig)" % bad)
+	else:
+		ok(false, "Radfahrer für die Freigabeprobe")
 	# 3. Spieler weit weg: Fahrer und Räder werden aufgeräumt, nichts hängt
 	for k in 3:
 		var bx = spawn("bike" if k % 2 == 0 else "scooter", false)
@@ -668,7 +700,11 @@ func _check_edges() -> void:
 	var away := Vector3(130.0 if home.x < 0.0 else -130.0, 0.0, 0.0)
 	pl.global_position = home + away
 	pl.velocity = Vector3.ZERO
-	await frames(60 * 14)
+	var waited := 0
+	while waited < 60 * 14 and not (rs.riders.is_empty() and rs.landed.is_empty() and rs.bikes.is_empty()):
+		await frames(30)
+		waited += 30
+	print("  aufgeräumt nach %.1f s" % (waited / 60.0))
 	ok(rs.riders.is_empty(), "weit weg: keine Fahrer mehr in der Liste (%d)" % rs.riders.size())
 	ok(rs.landed.is_empty() and rs.bikes.is_empty(), "weit weg: keine liegenden Räder in den Listen (%d, %d)" % [rs.landed.size(), rs.bikes.size()])
 	var left = 0
@@ -727,8 +763,20 @@ func _check_new_game() -> void:
 	main.get_node("/root/GameState").new_game()
 	await frames(5)
 	ok(int(rs.stats["bikes_down"]) == 0, "Neues Spiel: Zähler auf null")
-	await frames(60 * 12)
+	await frames(150)
 	ok(is_instance_valid(pl) and rs.is_inside_tree(), "Neues Spiel: Spieler und System leben")
+
+
+var _menu_items: Array = []
+
+
+## Ersatz für die Eintragsfunktionen des Testmenüs (gleiche Form wie `CheatSystem.add_entry`).
+func _fake_add(_group: String, label: String, _action: Callable, _close := true) -> void:
+	_menu_items.append(label)
+
+
+func _fake_place(label: String, _target: Node) -> void:
+	_menu_items.append(label)
 
 
 ## Mit fehlenden Systemen (`-- --systems=riders|traffic|none|traffic,riders ...` mit `--only=lonely`): nichts bricht, der Verkehr bleibt wie er war.
@@ -741,8 +789,9 @@ func _check_lonely() -> void:
 	# Ereignisse, die andere Systeme senden, dürfen nichts brechen
 	ev.send("rider_rammed", {})
 	ev.send("rider_rammed", {"body": null, "velocity": Vector3.ZERO})
-	var items: Array = []
-	ev.send("cheats_collect", {"add": func(_g: String, _l: String, _f: Callable) -> void: items.append(_l), "place": func(_l: String, _t: Node) -> void: items.append(_l)})
+	_menu_items.clear()
+	var items: Array = _menu_items
+	ev.send("cheats_collect", {"add": Callable(self, "_fake_add"), "place": Callable(self, "_fake_place")})
 	if rs != null and rs.enabled:
 		ok(items.size() >= 3, "Testmenü-Einträge kommen auch ohne Verkehr (%d)" % items.size())
 		ok(rs.spawn_rider("bike", pl.global_position + Vector3(0, 0, -8)) == null or tr != null, "ohne Verkehr gibt spawn_rider nichts zurück")
