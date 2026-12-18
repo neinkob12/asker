@@ -67,27 +67,49 @@ func _initialize() -> void:
 		"handover": func() -> void: hands.start_handover(9999.0, true),
 		"cash": func() -> void: hands.start_handover(9999.0, false),
 		"joint": func() -> void: hands.start_joint(9999.0),
-		"gun": func() -> void: hands.set_gun(true),
+		"gun": func() -> void: hands.set_weapon("pistol"),
 		"gun_aim": func() -> void:
-			hands.set_gun(true)
+			hands.set_weapon("pistol")
 			hands.set_aim(1.0),
 		"gun_fire": func() -> void:
-			hands.set_gun(true)
+			hands.set_weapon("pistol")
 			hands.set_aim(1.0),
-		"gun_draw": func() -> void: hands.set_gun(true),
+		"gun_draw": func() -> void: hands.set_weapon("pistol"),
 		"gun_reload": func() -> void:
-			hands.set_gun(true)
+			hands.set_weapon("pistol")
 			hands.set_aim(0.0),
 		"gun_reload2": func() -> void:
-			hands.set_gun(true)
+			hands.set_weapon("pistol")
 			hands.set_aim(0.0),
+		"revolver": func() -> void: hands.set_weapon("revolver"),
+		"revolver_aim": func() -> void:
+			hands.set_weapon("revolver")
+			hands.set_aim(1.0),
+		"shotgun": func() -> void: hands.set_weapon("shotgun"),
+		"shotgun_aim": func() -> void:
+			hands.set_weapon("shotgun")
+			hands.set_aim(1.0),
+		"smg": func() -> void: hands.set_weapon("smg"),
+		"smg_aim": func() -> void:
+			hands.set_weapon("smg")
+			hands.set_aim(1.0),
+		"bat": func() -> void: hands.set_weapon("bat"),
+		"bat_wind": func() -> void: hands.set_weapon("bat"),
+		"bat_hit": func() -> void: hands.set_weapon("bat"),
+		"bat_follow": func() -> void: hands.set_weapon("bat"),
+		"knife": func() -> void: hands.set_weapon("knife"),
+		"knife_stab": func() -> void: hands.set_weapon("knife"),
+		"sleeves_up": func() -> void:
+			hands.set_look({"sleeve_roll": 0.8, "sleeve_kind": "hoodie"})
+			hands.guard_time = 9999.0,
 	}
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--only="):
 			only = String(a).substr(7)
+	var wanted := only.split(",")
 	for name in poses:
-		if only != "" and name != only:
+		if only != "" and not wanted.has(name):
 			continue
 		hands.mode = Hands.Mode.REST
 		hands.guard_time = 0.0
@@ -99,15 +121,20 @@ func _initialize() -> void:
 		hands.prop_joint.visible = false
 		hands.handover_left = 0.0
 		hands.joint_left = 0.0
+		hands._remove_weapon()
 		hands.gun_drawn = false
-		hands._holstering = false
+		hands.swing_t = -1.0
 		hands._draw_cur = 0.0
 		hands._aim_cur = 0.0
 		hands.aim_amount = 0.0
 		hands.recoil = 0.0
 		hands.reload_progress = -1.0
 		poses[name].call()
+		var hold := {"bat_wind": 0.28, "bat_hit": 0.46, "bat_follow": 0.72, "knife_stab": 0.42}
 		for i in (9 if name == "gun_draw" else 70):      # Ziehen: nur ein Drittel der Zeit, mitten in der Bewegung
+			if hold.has(name):
+				hands.swing_t = float(hold[name])      # Hieb auf einer Stelle festhalten
+				hands.swing_kind = "knife" if name.begins_with("knife") else "bat"
 			hands.update_motion(0.016, 0.0, 0.0, hands.blocking)
 		if name == "gun_fire":
 			hands.fire_kick(0.06)

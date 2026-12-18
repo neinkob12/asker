@@ -169,10 +169,10 @@ func _skin_mat() -> ShaderMaterial:
 	return _skin_material
 
 
-func _cloth_mat() -> ShaderMaterial:
+func _cloth_mat(col := Color.WHITE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = Mats.shader("hand")
-	m.set_shader_parameter("albedo", Color.WHITE)
+	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("lift", HandsBalance.CLOTH_LIFT)
 	m.set_shader_parameter("smooth_normals", 1.0)
 	return m
@@ -242,7 +242,22 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	upper.position = Vector3(0, 0, 0.36)
 	arm.add_child(upper)
 	var up_col: Color = look["skin"] if String(look.get("sleeve_kind", "jacket")) == "tee" else look["sleeve"]
-	_cyl(upper, 0.064, HandsBalance.UPPER_END_R, HandsBalance.UPPER_LEN, Vector3(0, 0, HandsBalance.UPPER_LEN * 0.5), up_col)
+	var um := CylinderMesh.new()
+	um.top_radius = 0.064
+	um.bottom_radius = HandsBalance.UPPER_END_R
+	um.height = HandsBalance.UPPER_LEN
+	um.radial_segments = 14
+	um.rings = 1
+	var upper_mi := _mi(upper, um, _cloth_mat(up_col), "UpperMesh")
+	upper_mi.position = Vector3(0, 0, HandsBalance.UPPER_LEN * 0.5)
+	upper_mi.rotation = Vector3(deg_to_rad(90), 0, 0)    # Länge entlang Z
+	# Ellbogen: eine Kugel verdeckt den Übergang vom Unterarm zum dickeren Oberarm
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.066
+	sphere.height = 0.132
+	sphere.radial_segments = 14
+	sphere.rings = 8
+	_mi(upper, sphere, _cloth_mat(up_col), "Elbow")
 	uppers.append(upper)
 	# Hand
 	_mi(arm, HandMesh.palm(tattoo and side == 0), skin, "Palm")
@@ -887,6 +902,8 @@ func _weapon_pose(i: int) -> Dictionary:
 				var sp: Dictionary = HandsBalance.SUPPORT_LEGACY
 				p = sp["p"]
 				r = sp["r"]
+				p = Vector3(-p.x, p.y, p.z)         # die Daten gelten für die rechte Hand, die linke wird gespiegelt
+				r = Vector3(r.x, -r.y, -r.z)
 				p += HandsBalance.AIM_SHIFT_LEGACY * _aim_cur * HandsBalance.SUPPORT_FOLLOW
 				p.z += recoil_dist * recoil
 				r.x += float(wp.get("kick_deg", 9.0)) * recoil
@@ -898,8 +915,6 @@ func _weapon_pose(i: int) -> Dictionary:
 					var m := smoothstep(0.1, 0.3, reload_progress) * (1.0 - smoothstep(0.7, 0.9, reload_progress))
 					p.x += 0.07 * m
 					p.y -= 0.05 * m
-				p = Vector3(-p.x, p.y, p.z)
-				r = Vector3(r.x, -r.y, -r.z)
 				p = Vector3(p.x, p.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, p.z + 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall)
 				r.x += 38.0 * eased + HandsBalance.WALL_TILT * wall
 				f = PackedFloat32Array(HandsBalance.FINGERS_PISTOL_L)
@@ -1073,9 +1088,9 @@ func _apply() -> void:
 		# Daumen: im offenen Zustand nach außen, beim Greifen quer über die Finger
 		var tc := cf[4]
 		var th: Array = thumbs[i]
-		(th[0] as Node3D).rotation = Vector3(deg_to_rad(-tc * 32.0), sx * deg_to_rad(lerpf(34.0, -16.0, tc)), 0.0)
-		(th[1] as Node3D).rotation.x = deg_to_rad(-tc * 44.0)
-		(th[2] as Node3D).rotation.x = deg_to_rad(-tc * 52.0)
+		(th[0] as Node3D).rotation = Vector3(deg_to_rad(-tc * 38.0), sx * deg_to_rad(lerpf(34.0, -40.0, tc)), 0.0)
+		(th[1] as Node3D).rotation.x = deg_to_rad(-tc * 50.0)
+		(th[2] as Node3D).rotation.x = deg_to_rad(-tc * 46.0)
 	_apply_weapon_pose()
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:

@@ -7,7 +7,7 @@ render_mode cull_back;
 uniform vec4 albedo : source_color = vec4(0.7, 0.52, 0.41, 1.0);
 uniform vec4 nail : source_color = vec4(0.86, 0.66, 0.62, 1.0);
 uniform float lift = 0.06;
-uniform float warmth = 0.5;
+uniform float warmth = 0.3;
 uniform float wrap = 0.38;
 
 void fragment() {

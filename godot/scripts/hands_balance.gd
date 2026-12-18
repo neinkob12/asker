@@ -98,7 +98,7 @@ const WEAPONS := {
 		"eject": "pump", "flash": 0.09, "ads_y": -0.026, "reload": "shells", "support": "rod", "pump_delay": 0.32,
 		"right_hip": Vector3(0.22, -0.26, -0.4), "right_rot": Vector3(3, 3, -88)},
 	"bat": {"scale": 1.0, "pos": Vector3(0.0, -0.025, -0.085), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
-		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": "vertical"},
+		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": "handle"},
 	"knife": {"scale": 1.25, "pos": Vector3(0.0, -0.022, -0.082), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
 		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": ""},
 }
@@ -113,10 +113,11 @@ const FINGERS_LONG_R := [0.3, 0.98, 1.0, 1.0, 0.3]
 const AIM_SHIFT_LEGACY := Vector3(-0.145, 0.075, 0.05)      # Pistole: beim Zielen wandert die Waffe zur Bildmitte (Versatz zur Hüfte)
 const SUPPORT_LEGACY := {"p": Vector3(-0.065, -0.235, -0.4), "r": Vector3(40, 10, -78), "c": 0.9}   # linke Hand umfasst die rechte von unten
 ## Stützhand relativ zum Marker `Support` (Waffen-Raum, X rechts, Y oben, −Z vorn): Mitte der Faust im Griff, Drehung in Grad
-## als Ausrichtung der Handachsen: "rod" (Vorderschaft, Unterarm kommt von links), "vertical" (senkrechter Griff).
+## als Ausrichtung der Handachsen: "rod" (Vorderschaft, Unterarm kommt von links), "vertical" (senkrechter Griff, Unterarm nach hinten links), "handle" (Schaft des Schlägers, Unterarm gerade nach hinten).
 const SUPPORT_RIG := {
-	"rod": {"x": Vector3(0, 0, -1), "z": Vector3(-1, 0.28, 0.2), "palm": Vector3(0, -0.032, -0.075)},
-	"vertical": {"x": Vector3(0, 1, 0), "z": Vector3(0.0, 0.0, 1.0), "palm": Vector3(0, -0.026, -0.08)},
+	"rod": {"x": Vector3(0, 0, -1), "z": Vector3(-0.9, -0.42, 0.0), "palm": Vector3(0, -0.032, -0.075)},
+	"vertical": {"x": Vector3(0, 1, 0), "z": Vector3(-0.6, 0.0, 0.8), "palm": Vector3(0, -0.026, -0.08)},
+	"handle": {"x": Vector3(0, 1, 0), "z": Vector3(0.0, 0.0, 1.0), "palm": Vector3(0, -0.026, -0.08)},
 }
 
 # --- Schläger (Pose in Kamerabildern: Ort der Hand, Richtung des Schlagkopfs, Richtung des Unterarms) ---
