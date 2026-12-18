@@ -70,6 +70,10 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 			if gore != null and float(rr["damage"]) > 0.0 and rider != null:
 				gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
 				gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(rr["damage"]) / 90.0, 0.4))
+				if out["killed"]:
+					rider.get_tree().create_timer(1.3).timeout.connect(func() -> void:
+						if is_instance_valid(rider) and gore.is_inside_tree():
+							gore.stain_at(rider.global_position, CrimeBalance.BODY_BLOOD_SIZE))
 			return out
 	var w := apply_world(hit, dir, def, gore, scale, true)
 	out["kind"] = w["kind"]
