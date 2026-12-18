@@ -134,6 +134,13 @@ Gruppe **Wetter**: ein Knopf je Zustand (klar, bewölkt, leichter Regen, Schauer
 Tagesplan), „Blitz und Donner“. Gruppe **Leben**: Gesprächsgruppe, Raucher, Wartender, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste
 (je „vor dir“), „Leute wegschicken“, „Tauben auffliegen lassen“, „Radiosender wechseln“; Orte „Zu den Tauben“ und „Zum Straßenmusiker“.
 
+## Kosten
+
+Gemessen ohne Bild (Dummy-Renderer, Gewitter am Platz, 8 Figuren des Teils): zusammen etwa 0,2 ms je Bild für alle Teile
+(Wetter und Himmel 0,06 ms, Tauben 0,12 ms, Menschen 0,003 ms; Schirme alle halbe Sekunde 0,3 ms, Planung alle 2 s unter 0,01 ms).
+Der Regen kostet auf der Grafikkarte: ein Teilchensystem, höchstens 2600 Tropfen, nur bei Regen und draußen. Tauben und Menschen
+rechnen nur in der Nähe des Spielers (`PIGEON_ACTIVE_RANGE`, `PEOPLE_RANGE`), nichts wird dauernd neu angelegt.
+
 ## Prüfen
 
 `godot --headless --path godot --script tools/check_life.gd` (Teile): Wetter als Rechnung (Tagesplan fest, Übergänge weich, Nässe,
