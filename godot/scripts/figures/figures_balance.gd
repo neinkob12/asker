@@ -64,11 +64,9 @@ const NOD_TIME := 0.7                  # Kopfnicken
 const STARTLE_TIME := 0.45             # Zusammenzucken bei einem lauten Schuss in der Nähe
 const STARTLE_RANGE := 14.0
 const STARTLE_AMOUNT := 0.5            # rad: Schultern hoch, Kopf zurück
-const COUGH_CHANCE := 0.0              # reserviert
 
 # --- Gegenstände
-const UMBRELLA_RAIN_SHARE := 0.85      # bei Regen: so viele der Figuren mit Schirm spannen ihn auf (nur wenn sie einen haben)
-const CARRY_SWING := 0.4               # Einkaufstüte schwingt mit dem Arm
+const UMBRELLA_RAIN_SHARE := 0.85      # so viele Figuren haben einen Schirm (bei Regen spannen sie ihn auf); 0 = niemand
 
 # --- System und Testmenü
 const WET_NIGHT_ENABLED := true        # Nacht macht die Figuren leicht feucht (wie die Straße); aus: nur Regen und Wetter machen nass

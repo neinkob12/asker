@@ -97,7 +97,10 @@ func step(delta: float) -> void:
 	# Wer zielt, droht, befiehlt oder kämpft, behält seine Arme: die Schicht wirkt dann nur schwach (sonst wandern Hände und Waffe)
 	if st == S.AIM or st == S.THREAT or st == S.ORDER or st == S.FIGHT:
 		want_w *= FiguresBalance.POSE_WEIGHT_ARMED
-	pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
+	if not alive:
+		pose.weight = 0.0              # Fall, Ragdoll, Tod: die Schicht sofort weg (sonst dreht sie noch Knochen der Ragdoll)
+	else:
+		pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
 	if pose.weight <= 0.001 and want_w == 0.0:
 		_carry_visibility(alive)
 		return

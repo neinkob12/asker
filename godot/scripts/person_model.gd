@@ -177,6 +177,8 @@ static func make_material(look: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("wet", wetness)
 	m.set_shader_parameter("smooth_amount", FiguresBalance.SMOOTH_AMOUNT)
 	_mats.append(weakref(m))
+	if _mats.size() > FiguresBalance.MAX_FIGURES * 4:
+		_prune_mats()          # ohne das System `figures` ruft niemand `set_environment`: die Liste würde mit jeder neuen Figur wachsen
 	return m
 
 
@@ -265,6 +267,15 @@ static func lod_nodes(model: Node) -> Array:
 		if mi != null:
 			out.append(mi)
 	return out
+
+
+## Wirft die Verweise auf schon freigegebene Materialien aus der Liste.
+static func _prune_mats() -> void:
+	var alive := []
+	for w in _mats:
+		if (w as WeakRef).get_ref() != null:
+			alive.append(w)
+	_mats = alive
 
 
 ## Nacht und Nässe für alle lebenden Figuren (vom System `figures` aufgerufen, wenn sich der Tag ändert).

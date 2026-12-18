@@ -34,6 +34,8 @@ func setup(g: Node) -> void:
 	Events.on("rain_changed", _on_rain)
 	Events.on("weather_changed", _on_weather)
 	Events.on("cheats_collect", _on_cheats)
+	if not GameState.new_game_started.is_connected(_on_new_game):
+		GameState.new_game_started.connect(_on_new_game)
 
 
 func _exit_tree() -> void:
@@ -41,9 +43,18 @@ func _exit_tree() -> void:
 	Events.off("rain_changed", _on_rain)
 	Events.off("weather_changed", _on_weather)
 	Events.off("cheats_collect", _on_cheats)
+	if GameState.new_game_started.is_connected(_on_new_game):
+		GameState.new_game_started.disconnect(_on_new_game)
 	clear_gallery()
 	PersonLife.set_rain(false)
 	PersonModel.set_environment(0.0, 0.0)
+
+
+## Neues Spiel (F9): Die Galerie aus dem Testmenü gehört nicht in den neuen Spielstand, der Regen für Figuren auch nicht.
+func _on_new_game() -> void:
+	clear_gallery()
+	if rain:
+		set_rain(false)
 
 
 # --- Nacht, Nässe, Regen ---------------------------------------------------------------------------------------------------
@@ -87,11 +98,13 @@ func _on_fired(d: Dictionary) -> void:
 	if not FiguresBalance.ENCOUNTERS_ENABLED:
 		return
 	var pos: Vector3 = d.get("pos", Vector3.ZERO)
+	# leise Waffen (kleine Hörweite) lassen nur die Nächsten zusammenzucken, laute höchstens bis STARTLE_RANGE
+	var reach := minf(float(d.get("loudness", FiguresBalance.STARTLE_RANGE)), FiguresBalance.STARTLE_RANGE)
 	for n in get_tree().get_nodes_in_group("pedestrians"):
 		var ped := n as Pedestrian
 		if ped == null or ped.dead or ped.figure_life == null:
 			continue
-		if ped.global_position.distance_to(pos) > FiguresBalance.STARTLE_RANGE:
+		if ped.global_position.distance_to(pos) > reach:
 			continue
 		ped.figure_life.startle_now()
 		startled_total += 1
@@ -130,6 +143,7 @@ func _on_cheats(d: Dictionary) -> void:
 func spawn_gallery(count: int, outfits: Array) -> int:
 	if game == null or game.player == null or game.peds == null:
 		return 0
+	spawned = spawned.filter(func(p) -> bool: return is_instance_valid(p))      # wer inzwischen weg ist (erschossen, ersetzt), zählt nicht mehr
 	var room := maxi(FiguresBalance.GALLERY_MAX - spawned.size(), 0)
 	var n := mini(count, room)
 	if n <= 0:
