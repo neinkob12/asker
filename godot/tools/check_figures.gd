@@ -394,7 +394,7 @@ func _system() -> void:
 	m.queue_free()
 	# Galerie aus dem Testmenü
 	var gal := mine.filter(func(e: Array) -> bool: return String(e[1]).begins_with("Zwanzig"))
-	ok(gal.size() == 1 and gal[0][3] == true, "Galerie-Knopf da")
+	ok(gal.size() == 1 and gal[0][3] == false, "Galerie-Knopf da (nicht in „Alles holen“)")
 	var msg: String = String((gal[0][2] as Callable).call())
 	await _frames(10)
 	ok(sys.spawned.size() == FiguresBalance.GALLERY_COUNT, "Galerie stellt zwanzig Leute hin", "(%d: %s)" % [sys.spawned.size(), msg])

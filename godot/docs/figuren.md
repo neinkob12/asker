@@ -150,7 +150,7 @@ vorher) und `PersonLife` rechnet nur im Nahbereich (`ped.cam_dist`).
 - hört auf `weapon_fired`: Figuren in `STARTLE_RANGE` zucken zusammen (`Panic` lässt sie danach rennen);
 - hört auf `rain_changed {on}`: Regen für die Schirme der Figuren (und volle Nässe). Das Wetter-System hat eigene Schirme;
   wer meine nutzen will (mit Farbe aus dem Aussehen), sendet `rain_changed`, sonst bleiben meine zu.
-- Testmenü (Gruppe **Figuren**, Ereignis `cheats_collect`): „Zwanzig Leute vor mir“ (auch in „Alles holen“), „Verkäufer, Fahrer,
+- Testmenü (Gruppe **Figuren**, Ereignis `cheats_collect`): „Zwanzig Leute vor mir“, „Verkäufer, Fahrer,
   Arbeiter, Polizist“, „Regen für die Figuren an/aus“, „Galerie wegräumen“, „Alle zusammenzucken lassen“.
 
 ## Stellschrauben (`figures_balance.gd`)

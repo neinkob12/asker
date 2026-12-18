@@ -105,7 +105,7 @@ func _on_cheats(d: Dictionary) -> void:
 		return
 	add.call("Figuren", "Zwanzig Leute vor mir", func() -> String:
 		var n := spawn_gallery(FiguresBalance.GALLERY_COUNT, ["civil", "customer"])
-		return "%d Leute stehen vor dir (Schau sie dir aus der Nähe an)" % n if n > 0 else "Hier ist kein Platz", true)
+		return "%d Leute stehen vor dir (Schau sie dir aus der Nähe an)" % n if n > 0 else "Hier ist kein Platz")
 	add.call("Figuren", "Verkäufer, Fahrer, Arbeiter, Polizist", func() -> String:
 		var n := spawn_gallery(4, ["clerk", "driver", "worker", "officer"])
 		return "%d Berufe stehen vor dir" % n if n > 0 else "Hier ist kein Platz")
