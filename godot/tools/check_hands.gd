@@ -807,6 +807,7 @@ func _edge_cases(world: Node3D) -> void:
 	hands.set_weapon("")
 	_step(80)
 	hands.set_weapon("revolver")
+	hands.set_look({"sleeve_kind": "jacket", "sleeve_roll": 0.0})       # gleicher Ausgangszustand (ohne Ärmel gibt es weniger Knoten)
 	_step(20)
 	await process_frame
 	await process_frame
@@ -815,6 +816,8 @@ func _edge_cases(world: Node3D) -> void:
 	for k in 20:
 		hands.set_look({"sleeve_kind": ["jacket", "hoodie", "tee"][k % 3], "sleeve_roll": float(k % 4) * 0.3})
 		_step(2)
+	hands.set_look({"sleeve_kind": "jacket", "sleeve_roll": 0.0})
+	_step(2)
 	await process_frame
 	await process_frame
 	var n_b := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
