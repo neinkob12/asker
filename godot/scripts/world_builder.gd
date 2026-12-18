@@ -49,6 +49,8 @@ func build() -> void:
 	_stream_register_statics()
 	stream.enabled = stream_on and StreamBalance.ENABLED
 	lamp_budget.enabled = stream.enabled
+	if lamp_budget.enabled and is_inside_tree():
+		lamp_budget.watch_headlights(self)     # Scheinwerfer der Fahrzeuge: Engine-Abstandsfaden
 
 
 ## Streamer und Lichtbudget anlegen (vor allen Bauteilen, sie melden sich dort an).
@@ -73,7 +75,7 @@ func _stream_register_statics() -> void:
 		for c in fronts.get_children():
 			var mmi := c as MultiMeshInstance3D
 			if mmi != null and mmi.multimesh != null:
-				stream.add_visual_aabb(mmi, mmi.global_transform * mmi.multimesh.get_aabb())
+				stream.add_visual_aabb(mmi, StreamCells.world_xform(mmi) * mmi.multimesh.get_aabb())
 
 
 func _tiles(path: String, shadows: bool) -> Node3D:
@@ -698,8 +700,8 @@ func _add_parked_cars() -> void:
 		root.add_child(near)
 		root.add_child(far)
 		var c0: Dictionary = placement["cars"][idxs[0]]
-		stream.add_visual(near, at(c0["x"], c0["y"], 0.0))
-		stream.add_visual(far, at(c0["x"], c0["y"], 0.0))
+		stream.add_visual(near, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
+		stream.add_visual(far, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
 		stats["cars"] += idxs.size()
 
 

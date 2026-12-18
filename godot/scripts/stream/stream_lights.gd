@@ -14,12 +14,14 @@ var enabled := true:
 	set(v):
 		enabled = v
 		_retarget(Vector3.ZERO)
+		_set_spot_fade(v)
 var budget := StreamBalance.LAMP_BUDGET
 var last_delta := 0.0                    # Bildzeit des letzten `_process` (Prüfungen rechnen den erlaubten Blendschritt damit)
 var _view := Vector3.ZERO
 var _tick := 0.0
 var _moving: Array = []                  # Indizes, deren Anteil noch auf dem Weg zum Ziel ist
 var _energy_dirty := true
+var _spots: Array = []                   # beobachtete Scheinwerfer (Abstandsfaden an/aus mit dem Schalter)
 
 
 func _init() -> void:
@@ -152,8 +154,20 @@ func _fade_spots(n: Node) -> void:
 
 
 func _fade_spot(s: SpotLight3D) -> void:
-	if s.distance_fade_enabled:
+	if s.distance_fade_enabled or not enabled:
 		return
 	s.distance_fade_enabled = true
 	s.distance_fade_begin = StreamBalance.HEADLIGHT_FADE_BEGIN
 	s.distance_fade_length = StreamBalance.HEADLIGHT_FADE_LENGTH
+	_spots.append(s)
+
+
+func _set_spot_fade(on: bool) -> void:
+	var keep: Array = []
+	for s in _spots:
+		if is_instance_valid(s):
+			(s as SpotLight3D).distance_fade_enabled = on
+			keep.append(s)
+	_spots = keep
+	if on and is_inside_tree():
+		_fade_spots(get_tree().root)

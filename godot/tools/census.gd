@@ -5,6 +5,7 @@ extends SceneTree
 ## Verdeckung. Der Bericht kommt als Tabelle auf die Ausgabe.
 ##   godot --headless --path godot --script tools/census.gd -- [--stream=0] [--frames=600] [--stunde=18.7] [--detail=1]
 ## `--stream=0` schaltet das Streaming ab (Vergleich „Vorher“), sonst läuft es mit den Stellwerten aus `stream_balance.gd`.
+## `--ohne_reichweite=1` rechnet die Schätzung, als gäbe es keine Sichtweiten der Teile (nur der Blickkegel zählt): die obere Grenze.
 ## Exit-Code immer 0; die Zahlen stehen auf der Ausgabe (und gehören in godot/docs/leistung.md).
 
 const POINTS := [
@@ -16,12 +17,14 @@ const POINTS := [
 var main: Node
 var opts := {}
 var _tri_cache := {}
+var _no_range := false
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_no_range = String(opts.get("ohne_reichweite", "0")) == "1"
 	var gs: Node = root.get_node("GameState")
 	gs.save_path = "user://census_save.json"
 	gs.autosave_enabled = false
@@ -199,7 +202,12 @@ func _count_node(n: Node, cpos: Vector3, planes: Array, row: Dictionary) -> void
 			row["mm_inst"] += cnt
 			var t := _mesh_tris(mm.mesh)
 			row["tris"] += t * cnt
-			if mmi.is_visible_in_tree() and _drawn(mmi, mm.get_aabb(), cpos, planes):
+			# Ohne Bildschirm (Dummy-Renderer) kennt ein MultiMesh seine Box nicht: Teile der Zellen tragen sie als Merkzettel
+			var box: AABB = mm.get_aabb()
+			var world_box := mmi.has_meta("stream_box")
+			if world_box:
+				box = mmi.get_meta("stream_box")
+			if mmi.is_visible_in_tree() and _drawn(mmi, box, cpos, planes, world_box):
 				row["mm_inst_vis"] += cnt
 				row["tris_vis"] += t * cnt
 				row["calls_vis"] += mm.mesh.get_surface_count()
@@ -215,14 +223,15 @@ func _count_node(n: Node, cpos: Vector3, planes: Array, row: Dictionary) -> void
 
 
 ## Wird das Objekt gezeichnet? Sichtweite (Abstand zum nächsten Punkt der Box) und Blickkegel.
-func _drawn(g: GeometryInstance3D, local_aabb: AABB, cpos: Vector3, planes: Array) -> bool:
-	var wb := g.global_transform * local_aabb
+func _drawn(g: GeometryInstance3D, local_aabb: AABB, cpos: Vector3, planes: Array, is_world := false) -> bool:
+	var wb := local_aabb if is_world else g.global_transform * local_aabb
 	var near_pt := Vector3(clampf(cpos.x, wb.position.x, wb.end.x), clampf(cpos.y, wb.position.y, wb.end.y), clampf(cpos.z, wb.position.z, wb.end.z))
 	var d := near_pt.distance_to(cpos)
-	if g.visibility_range_end > 0.0 and d > g.visibility_range_end:
-		return false
-	if g.visibility_range_begin > 0.0 and d < g.visibility_range_begin:
-		return false
+	if not _no_range:
+		if g.visibility_range_end > 0.0 and d > g.visibility_range_end:
+			return false
+		if g.visibility_range_begin > 0.0 and d < g.visibility_range_begin:
+			return false
 	for pl in planes:
 		var p: Plane = pl
 		# der Eckpunkt der Box, der am weitesten „innen“ liegt (kleinster Abstand zur nach außen zeigenden Ebene)

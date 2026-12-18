@@ -75,13 +75,19 @@ func _cell(key: Vector2i) -> Dictionary:
 
 
 ## Ein Anzeigeteil gehört zur Zelle, in der `pos` liegt.
-func add_visual(node: Node3D, pos: Vector3) -> void:
+## `half`: halbe Kantenlänge des Gebiets, das die Instanzen des Teils ungefähr abdecken (nur für die Schätzung in `tools/census.gd`:
+## Ohne Bildschirm kennt die Engine die Box eines MultiMesh nicht).
+func add_visual(node: Node3D, pos: Vector3, half: float = -1.0) -> void:
+	var h := half if half > 0.0 else StreamBalance.CELL * 0.5
+	var mid := pos if half > 0.0 else Vector3((floorf(pos.x / StreamBalance.CELL) + 0.5) * StreamBalance.CELL, pos.y, (floorf(pos.z / StreamBalance.CELL) + 0.5) * StreamBalance.CELL)
+	node.set_meta("stream_box", AABB(mid - Vector3(h, 12.0, h), Vector3(2.0 * h, 24.0, 2.0 * h)))
 	(_cell(key_of(pos))["vis"] as Array).append(node)
 
 
 ## Ein Anzeigeteil gehört zur Zelle der Mitte seiner Box (Weltkoordinaten).
 func add_visual_aabb(node: Node3D, box: AABB) -> void:
 	add_visual(node, box.get_center())
+	node.set_meta("stream_box", box)
 
 
 ## Eine statische Kollisionsform gehört zur Zelle, in der `pos` liegt.
@@ -103,9 +109,19 @@ func add_shapes_of(body: Node3D) -> int:
 			for pt in cv.points:
 				sum += pt
 			local += sum / float(cv.points.size())
-		add_shape(cs, body.global_transform * local)
+		add_shape(cs, world_xform(body) * local)
 		n += 1
 	return n
+
+
+## Lage in der Welt, auch wenn die Welt noch nicht im Baum hängt (Prüfskripte bauen sie allein, `global_transform` meldet dort Fehler).
+static func world_xform(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p is Node3D and not (p as Node3D).top_level:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
 
 
 func cell_count() -> int:
