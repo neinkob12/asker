@@ -57,7 +57,11 @@ static func attach(ped_node: Node) -> Node:
 
 func setup(ped_node: Node) -> void:
 	ped = ped_node
-	S = (ped.get_script() as GDScript).get_script_constant_map().get("State", {})
+	# Die Zustände stehen im Skript des Pedestrian; ein Unterklasse (andere Stränge) erbt sie, also die Basisskripte ablaufen
+	var sc := ped.get_script() as GDScript
+	while sc != null and S.is_empty():
+		S = sc.get_script_constant_map().get("State", {})
+		sc = sc.get_base_script()
 	look = ped.look
 	style = PersonStyle.of(look)
 	rng.seed = int(look.get("seed", 1)) * 15485863 + 3

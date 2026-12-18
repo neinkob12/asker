@@ -244,6 +244,18 @@ func _peds_edge() -> void:
 	await _frames(int(ceil((FiguresBalance.GREET_TIME + 0.6) * 60.0)))
 	ok(a.figure_life.greet_left <= 0.0 and not a.figure_life.greet_has_target, "Gruß endet, auch wenn das Gegenüber verschwunden ist")
 	ok(String(a.layers.arm_want["main"]) != "wave", "Hand geht runter")
+	# Unterklasse des Pedestrian
+	# (zur Laufzeit gebaut: als innere Klasse würde das Skript schon beim Laden übersetzt, bevor die Autoloads da sind)
+	var sub_script := GDScript.new()
+	sub_script.source_code = "extends \"res://scripts/pedestrian.gd\"\n"
+	sub_script.reload()
+	var sub = sub_script.new()
+	root.add_child(sub)
+	sub.setup(2410, {}, "civil")
+	sub.global_position = base + Vector3(3.0, 0, 3.0)
+	await _frames(20)
+	ok(sub.figure_life != null and not sub.figure_life.S.is_empty(), "Unterklasse des Pedestrian findet die Zustände", "(%d Zustände)" % sub.figure_life.S.size())
+	sub.queue_free()
 	# Wer mitten im Gruß stirbt, behält die Hand nicht oben
 	var c = _ped(2403, "customer", base + Vector3(-1.5, 0, 3.0))
 	await _frames(20)
