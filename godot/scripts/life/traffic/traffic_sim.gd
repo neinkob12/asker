@@ -24,6 +24,7 @@ var obstacles: Array = []                 # {pos: Vector2, dir: Vector2, hl, hw,
 var viewer := Vector2(1.0e6, 1.0e6)       # wo der Spieler ist (nichts Sichtbares entfernen, nichts vor der Nase einsetzen)
 var tram_probe := Callable()              # (point: Vector3, radius: float, horizon: float) -> bool
 var enabled_density := 1.0
+var speed_scale := 1.0                    # Tempo aller Fahrzeuge mal diesem Faktor (Wetter: Regen und Nebel bremsen; Strang life)
 var stats := {
 	"spawned": 0, "crossed": 0, "removed_stuck": 0, "removed_wreck": 0, "blocked_by_check": 0, "stops_served": {},
 	"max_stuck": 0.0, "max_rail_still": 0.0, "grants": 0, "refused": 0, "spawn_failed": 0, "left": 0,
@@ -469,11 +470,11 @@ func _prepass() -> void:
 func _cruise(v: TrafficVeh) -> float:
 	match v.kind:
 		"bike":
-			return B.BIKE_SPEED * v.pace
+			return B.BIKE_SPEED * v.pace * speed_scale
 		"scooter":
-			return B.SCOOTER_SPEED * v.pace
+			return B.SCOOTER_SPEED * v.pace * speed_scale
 		_:
-			return minf(net.speed[v.lane] * v.pace, 13.0)
+			return minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale
 
 
 static func _krauss(gap: float, lead_v: float, comfort: float) -> float:
