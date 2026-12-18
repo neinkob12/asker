@@ -64,6 +64,7 @@ const ROBBERY_AIM_HOLD := 0.35           # so lange muss die Waffe auf den Verk�
 ## Verbrechen bringt. `hostile`: die Streife greift zur Waffe, wenn sie es mitbekommt.
 const CRIMES := {
 	"shot": {"seen": 60.0, "heard": 45.0, "radius": 45.0, "hostile": true, "text": "Schüsse!"},
+	"shot_loud": {"seen": 60.0, "heard": 55.0, "radius": 65.0, "hostile": true, "text": "Schüsse!"},   # Revolver, Schrotflinte (Auftrag 55)
 	"kill": {"seen": 100.0, "heard": 70.0, "radius": 60.0, "hostile": true, "text": "Jemand wurde erschossen!"},
 	"robbery": {"seen": 100.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Überfall!"},
 	"car_theft": {"seen": 45.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat den Autodiebstahl gesehen."},

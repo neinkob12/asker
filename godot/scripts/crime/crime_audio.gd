@@ -1,6 +1,6 @@
 class_name CrimeAudio
 extends Node
-## Klänge für Schüsse, Nachladen, leeres Magazin, Einschläge und Alarm (Auftrag 54). Eigene Player (kein `Sfx`): ein Vorrat
+## Klänge für Schüsse, Nachladen, leeres Magazin, Einschläge, Nahkampf und Alarm (Auftrag 54, Auftrag 55). Eigene Player (kein `Sfx`): ein Vorrat
 ## räumlicher Player auf dem Kanal "Effects". Die Dateien erzeugt `tools/build_crime_audio.py` nach `assets/audio/crime/`.
 ## `played` merkt sich die letzten Klangnamen (für Prüfskripte); fehlt eine Datei, bleibt der Klang still, ohne Fehler.
 
@@ -8,7 +8,19 @@ const DIR := "res://assets/audio/crime/"
 const POOL := 10
 const FILES := {
 	"pistol": ["pistol_0", "pistol_1", "pistol_2"],
+	"revolver": ["revolver_0", "revolver_1", "revolver_2"],
+	"shotgun": ["shotgun_0", "shotgun_1", "shotgun_2"],
+	"smg": ["smg_0", "smg_1", "smg_2"],
+	"pump": ["pump"],
+	"hammer": ["hammer"],
+	"shell": ["shell"],
 	"reload": ["reload"],
+	"reload_revolver": ["reload_revolver"],
+	"reload_smg": ["reload_smg"],
+	"swing_bat": ["swing_bat_0", "swing_bat_1"],
+	"swing_knife": ["swing_knife_0", "swing_knife_1"],
+	"thud_body": ["thud_body_0", "thud_body_1", "thud_body_2"],
+	"stab": ["stab_0", "stab_1"],
 	"dry": ["dry"],
 	"impact_world": ["impact_world_0", "impact_world_1", "impact_world_2"],
 	"impact_metal": ["impact_metal_0", "impact_metal_1"],
@@ -66,13 +78,37 @@ func play(key: String, pos: Vector3, volume_db := 0.0, unit_size := 14.0) -> voi
 	p.play()
 
 
+## Lautstärke und Hörweite (unit_size) je Waffe: Schrot und Revolver tragen weiter als die Maschinenpistole.
+const SHOT_LOOK := {"pistol": [1.0, 22.0], "revolver": [2.0, 30.0], "shotgun": [3.0, 36.0], "smg": [0.0, 20.0]}
+
+
 ## Schuss einer Waffe (`sound` = Klangfamilie aus `WeaponDefs`).
 func shot(sound: String, pos: Vector3) -> void:
-	play(sound, pos, 1.0, 22.0)
+	var look: Array = SHOT_LOOK.get(sound, [1.0, 22.0])
+	play(sound, pos, float(look[0]), float(look[1]))
 
 
-func reload(pos: Vector3) -> void:
-	play("reload", pos, -3.0, 6.0)
+## Nachladen; `kind` ist der Klang aus `WeaponDefs` (`reload`, `reload_revolver`, `reload_smg`, `shell`).
+func reload(pos: Vector3, kind := "reload") -> void:
+	play(kind, pos, -3.0, 6.0)
+
+
+## Schwung einer Nahkampfwaffe (`sound` = `bat` oder `knife`).
+func swing(sound: String, pos: Vector3) -> void:
+	play("swing_knife" if sound == "knife" else "swing_bat", pos, -2.0, 5.0)
+
+
+## Nahkampftreffer: "body" (Schlag auf den Körper), "stab" (Messer), "world", "metal".
+func melee_hit(kind: String, pos: Vector3) -> void:
+	match kind:
+		"body":
+			play("thud_body", pos, 0.0, 8.0)
+		"stab":
+			play("stab", pos, -1.0, 6.0)
+		"metal":
+			impact("metal", pos)
+		_:
+			impact("world", pos)
 
 
 func dry(pos: Vector3) -> void:

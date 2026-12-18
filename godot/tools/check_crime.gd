@@ -154,14 +154,14 @@ func _initialize() -> void:
 	armory.cooldown = 0.0
 	var a: Dictionary = armory.ammo[WeaponDefs.PISTOL]
 	a["mag"] = 0
-	a["reserve"] = 0
+	armory.reserves["9mm"] = 0              # die Reserve gehört der Munitionsart (Auftrag 55)
 	EV.clear_history()
 	var empty = armory.try_fire(aim_dir(ahead(20.0)))
 	ok(empty.is_empty() and EV.count("weapon_fired") == 0, "leeres Magazin schießt nicht")
 	await frames(2)
 	armory.cooldown = 0.0
 	a["mag"] = 2
-	a["reserve"] = 30
+	armory.reserves["9mm"] = 30
 	armory.start_reload()
 	await frames(130)
 	ok(armory.mag() == 12 and armory.reserve() == 20, "Nachladen füllt aus der Reserve (%d/%d)" % [armory.mag(), armory.reserve()])
@@ -438,7 +438,7 @@ func _initialize() -> void:
 	armory.draw()
 	var aa: Dictionary = armory.ammo[WeaponDefs.PISTOL]
 	aa["mag"] = 7
-	aa["reserve"] = 33
+	armory.reserves["9mm"] = 33
 	sys.set_blood(false)
 	sys.robbery.locks["probe9"] = (float(GS.day) * 24.0 + GS.hour) + 5.0
 	ok(GS.save(), "Speichern gelingt")

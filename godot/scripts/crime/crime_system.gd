@@ -57,6 +57,8 @@ func setup(g: Node) -> void:
 	_wire_patrol()
 	_wire_input()
 	_wire_events()
+	armory.fired.connect(_on_armory_hit)
+	armory.swung.connect(_on_armory_hit)
 	GameState.register_section("crime", _save, _load, _reset)
 	if game.args.has("pistol"):
 		armory.give(WeaponDefs.PISTOL)
@@ -98,9 +100,14 @@ func _dev_scene(kind: String) -> void:
 
 
 func _wire_input() -> void:
-	Controls.add_key("weapon_toggle", KEY_Q, "Q  Waffe ziehen / wegstecken")
+	Controls.add_key("weapon_toggle", KEY_Q, "Q  Waffe ziehen / wegstecken (die zuletzt benutzte)")
 	Controls.add_key("reload", KEY_R, "R  Nachladen")
-	Controls.add_help("Pistole: Linke Maustaste schießen · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
+	var keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+	for i in keys.size():
+		Controls.add_key("weapon_%d" % (i + 1), keys[i])
+	Controls.add_help("1 bis 6  Waffe wählen (Pistole, Revolver, Schrot, MP, Schläger, Messer) · Mausrad schaltet durch")
+	Controls.add_help("Schusswaffe: Linke Maustaste schießen (MP: halten) · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
+	Controls.add_help("Schläger: Linke Maustaste halten holt aus, loslassen schlägt zu · Messer: Klick = Stich")
 	game.menus.add_pause_toggle("Blut", func() -> bool: return blood_on, func(v: bool) -> void: set_blood(v))
 
 
@@ -131,24 +138,35 @@ func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 
 
-## Testmenü (scripts/cheats): jede Waffe des Händlers samt Munition als Knopf, dazu der Weg zum Händler.
-## Eine neue Waffe in `WeaponDefs.DEFS` steht damit von selbst im Testmenü.
+## Treffermarke in der Bildmitte: weiß bei einem Treffer auf einen Passanten, rot bei einem Toten.
+func _on_armory_hit(result: Dictionary) -> void:
+	if String(result.get("kind", "")) == "ped":
+		hud_ui.hit_marker(bool(result.get("killed", false)))
+
+
+## Testmenü (scripts/cheats): jede Waffe des Händlers samt Munition als Knopf (eine Reihe je Munitionsart), dazu der Weg zum
+## Händler. Eine neue Waffe in `WeaponDefs.DEFS` steht damit von selbst im Testmenü.
 func _on_cheats_collect(d: Dictionary) -> void:
 	var add: Callable = d.get("add", Callable())
 	if add.is_valid():
 		for id in WeaponDefs.for_sale():
 			var weapon: String = id
 			var def := WeaponDefs.get_def(weapon)
+			var cap := int(WeaponDefs.kind_info(WeaponDefs.ammo_kind_of(weapon)).get("reserve_max", 0))
+			var how := "Q zieht sie, R lädt nach." if WeaponDefs.is_ranged(weapon) else "Q zieht sie, linke Maustaste schlägt."
 			add.call("Waffen", String(def["name"]), func() -> String:
 				if not armory.has_weapon(weapon):
-					armory.give(weapon, -1, int(def["reserve_max"]))
-					return "%s geholt. Q zieht sie, R lädt nach." % String(def["name"])
-				armory.give(weapon, -1, int(def["reserve_max"]))
+					armory.give(weapon, -1, cap)
+					return "%s geholt. %s" % [String(def["name"]), how]
+				armory.give(weapon, -1, cap)
 				return "%s: Magazin und Reserve voll" % String(def["name"]), true)
-			add.call("Waffen", "Munition %s" % String(def["name"]), func() -> String:
-				if not armory.has_weapon(weapon):
+		for kind in WeaponDefs.AMMO_ORDER:
+			var k: String = kind
+			var info := WeaponDefs.kind_info(k)
+			add.call("Waffen", "Munition %s" % String(info["name"]), func() -> String:
+				if not armory.uses_kind(k):
 					return "Erst die Waffe holen"
-				var added := armory.add_ammo(weapon, int(def["ammo_pack"]) * 4)
+				var added := armory.add_ammo(k, int(info["pack"]) * 4)
 				return "+%d Schuss" % added if added > 0 else "Mehr kannst du nicht tragen")
 	var place: Callable = d.get("place", Callable())
 	if place.is_valid() and dealer != null and is_instance_valid(dealer.ped):
@@ -247,15 +265,27 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_hud() -> void:
+	var held := armory.armed()
 	var drawn := armory.drawn()
+	var melee := armory.melee_drawn()
 	var text := ""
 	if armory.reload_left > 0.0:
 		text = "Nachladen …"
 	elif drawn and armory.mag() == 0:
 		text = "Leer – R"
+	elif melee and armory.melee_state() == "charge":
+		text = "Ausholen …"
 	var def := armory.current_def()
-	hud_ui.set_ammo(drawn, String(def.get("name", "")), armory.mag(), armory.reserve(), text)
-	hud_ui.set_reticle(drawn, clampf(armory.current_spread() / 4.0, 0.0, 1.0))
+	var kind := WeaponDefs.ammo_kind_of(armory.current)
+	hud_ui.set_ammo(held, String(def.get("name", "")), armory.mag(), armory.reserve(), text, WeaponDefs.kind_name(kind) if kind != "" else "", melee)
+	hud_ui.set_charge(armory.charge_fraction())
+	hud_ui.set_weapon_bar(armory.owned_list(), armory.current, held or armory.bar_t > 0.0)
+	if melee:
+		hud_ui.set_reticle(true, 0.0, "dot")
+	elif def.has("pellets") and ArmsBalance.PELLETS_ENABLED:
+		hud_ui.set_reticle(drawn, clampf(armory.current_spread() / 9.0, 0.0, 1.0), "ring")
+	else:
+		hud_ui.set_reticle(drawn, clampf(armory.current_spread() / 4.0, 0.0, 1.0))
 
 
 ## Wer wird gerade bedroht? Strahl aus der Kamera auf Passanten und Wände; wer bedroht wurde und nicht mehr anvisiert wird,
@@ -317,6 +347,8 @@ func _reset() -> void:
 	gore.clear_all()
 	robbery.reset()
 	hud_ui.set_ammo(false, "", 0, 0, "")
+	hud_ui.set_weapon_bar([], "", false)
+	hud_ui.set_charge(0.0)
 	hud_ui.set_reticle(false)
 	_threatened.clear()
 	_no_threat_for.clear()

@@ -45,6 +45,7 @@ var step_dist := 0.0
 var damage_shake := 0.0
 # Schusswaffen (Auftrag 54): `weapon_drawn` setzt `Armory`; mit gezogener Waffe heißen die Maustasten Schießen und Zielen
 var weapon_drawn := false
+var melee_drawn := false      # Schläger oder Messer in der Hand (Auftrag 55): die Maustaste schlägt dann die Waffe, nicht die Faust (`Armory`)
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
@@ -170,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	blocking = block_held and not weapon_drawn
 	aiming = block_held and weapon_drawn
-	if acting and not weapon_drawn and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
+	if acting and not weapon_drawn and not melee_drawn and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
 	recoil_off = move_toward(recoil_off, 0.0, absf(recoil_off) * RECOIL_RETURN * delta + 0.0004)
