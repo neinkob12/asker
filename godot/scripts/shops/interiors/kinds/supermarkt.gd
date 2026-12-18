@@ -52,17 +52,30 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		"wall": [13, wall_c, band, Color(0.9, 0.9, 0.88), 0.3, 1.0],
 		"ceil": [7, Color(0.86, 0.86, 0.86), Color.WHITE, Color(0.55, 0.55, 0.55), 0.6]}, rng)
 	var pal := RoomProps.PRODUCTS
+	var st: Array = []                       # Warenfächer (Auftrag 55): Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3
+	var sp: Array = []                       # Standplätze für Kunden
 	# Kühlwand an der Rückwand
 	for i in 6:
 		RoomProps.fridge(b, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 1.18, 2.1, rng, pal, Color(0.82, 0.85, 0.88), 4)
+	for i in [1, 3, 4]:
+		RoomProps2.station(st, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 0.32, 1.1, 1.6, 2, 1.0)
+		RoomProps2.spot(sp, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 0.32, 0.8)
 	# Gänge: zwei Doppelregale und zwei Wandregale (Länge in z)
 	var z0 := -2.1
 	for gx in [-2.3, 1.7]:
 		RoomProps.shelf_unit(b, Vector3(gx - 0.17, 0.0, z0), -PI / 2.0, Vector3(3.0, 1.75, 0.34), 5, rng, pal, "mixed", true, true, Color(0.66, 0.68, 0.7))
 		RoomProps.shelf_unit(b, Vector3(gx + 0.17, 0.0, z0), PI / 2.0, Vector3(3.0, 1.75, 0.34), 5, rng, pal, "mixed", true, true, Color(0.66, 0.68, 0.7))
 		b.box(Vector3(0.1, 0.1, 3.0), Vector3(gx, 1.8, z0), Color(0.9, 0.9, 0.88), 0.0, false)
+		var side_a := 3 if gx < 0.0 else 1
+		var side_b := 0 if gx < 0.0 else 3
+		RoomProps2.station(st, Vector3(gx - 0.17, 0.0, z0), -PI / 2.0, 0.17, 2.6, 1.4, side_a, 0.9)
+		RoomProps2.station(st, Vector3(gx + 0.17, 0.0, z0), PI / 2.0, 0.17, 2.6, 1.4, side_b, 0.9)
+		RoomProps2.spot(sp, Vector3(gx - 0.17, 0.0, z0 + 0.6), -PI / 2.0, 0.17, 0.7)
+		RoomProps2.spot(sp, Vector3(gx + 0.17, 0.0, z0 - 0.7), PI / 2.0, 0.17, 0.7)
 	RoomProps.shelf_unit(b, Vector3(-w / 2.0 + 0.25, 0.0, z0), PI / 2.0, Vector3(3.0, 1.9, 0.4), 5, rng, pal, "packs", true, true, Color(0.66, 0.68, 0.7))
 	RoomProps.shelf_unit(b, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, Vector3(1.6, 1.9, 0.4), 5, rng, [Color(0.62, 0.42, 0.2), Color(0.8, 0.6, 0.3)], "bread", true, true, Color(0.55, 0.4, 0.25))
+	RoomProps2.station(st, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, 0.2, 1.4, 1.5, 0, 0.9)
+	RoomProps2.spot(sp, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, 0.2, 0.7)
 	RoomProps.chest_freezer(b, Vector3(w / 2.0 - 0.6, 0.0, -1.0), -PI / 2.0, 1.4, rng, pal)
 	# Gangschilder und Angebot
 	for i in 3:
@@ -97,6 +110,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			b.box(Vector3(0.52, 0.3, 0.36), Vector3(3.2, 0.15 + lv * 0.3, 2.8 + i * 0.4), c, 0.0, false)
 			b.box(Vector3(0.54, 0.05, 0.38), Vector3(3.2, 0.3 + lv * 0.3, 2.8 + i * 0.4), c.lightened(0.5))
 	b.solid(Vector3(0.55, 0.9, 1.2), Vector3(3.2, 0.45, 3.2))
+	RoomProps2.station(st, Vector3(2.3, 0.0, 1.8), 0.0, 0.25, 1.2, 0.5, 1, 0.3)
+	RoomProps2.spot(sp, Vector3(2.3, 0.0, 1.8), 0.0, 0.25, 0.7)
 	b.box(Vector3(0.6, 1.6, 0.6), Vector3(w / 2.0 - 0.35, 0.8, 0.2), Color(0.3, 0.38, 0.35), 0.0, false)
 	b.solid(Vector3(0.6, 1.6, 0.6), Vector3(w / 2.0 - 0.35, 0.8, 0.2))
 	b.box(Vector3(0.02, 0.4, 0.4), Vector3(w / 2.0 - 0.67, 1.3, 0.2), Color(0.35, 0.9, 0.55), 1.4, false)
@@ -111,4 +126,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			RoomProps.ceiling_light(b, p, Color(0.95, 0.97, 1.0), 1.2)
 			RoomKit.lamp(root, p - Vector3(0, 0.3, 0), Rooms.COOL, 1.6, 7.0)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-2.4, 0.0, 0.75), "clerk_yaw": PI}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-2.4, 0.0, 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}

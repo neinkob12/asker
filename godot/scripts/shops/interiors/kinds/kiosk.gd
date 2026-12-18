@@ -46,6 +46,10 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	b.solid(Vector3(3.0, 2.2, 0.35), Vector3(-0.2, 1.1, -d / 2.0 + 0.2))
 	# Getränkekühlschrank rechts hinten, Eistruhe links vorn
 	RoomProps.fridge(b, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.8, 1.9, rng, pal, Color(0.85, 0.87, 0.9), 4)
+	var st: Array = []                       # Warenfach am Kühlschrank (Auftrag 55): Kölsch 0, Mate 1
+	var sp: Array = []
+	RoomProps2.station(st, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.8, 1.4, 1, 1.0)
+	RoomProps2.spot(sp, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.7)
 	RoomProps.chest_freezer(b, Vector3(-w / 2.0 + 0.5, 0.0, 0.75), PI / 2.0, 1.2, rng, [Color(0.9, 0.4, 0.5), Color(0.95, 0.85, 0.4), Color(0.45, 0.7, 0.9), Color(0.6, 0.4, 0.25)])
 	# Zeitschriftenwand links hinten
 	_magazines(b, Vector3(-w / 2.0 + 0.08, 0.0, -0.9), PI / 2.0, rng)
@@ -90,4 +94,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps.ceiling_light(b, p, Color(0.9, 0.95, 1.0))
 	RoomKit.lamp(root, p - Vector3(0, 0.3, 0), Rooms.COOL, 1.3, 6.5)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-0.4, 0.0, cz - 0.75), "clerk_yaw": PI}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-0.4, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
