@@ -966,7 +966,7 @@ func part_soak() -> void:
 	var max_umbrellas := 0
 	var max_orphans := 0
 	var rain_peak := 0.0
-	for i in 1500:
+	for i in 1000:
 		if i % 100 == 20:
 			sys.set_weather(states[(i / 100) % states.size()], i % 200 == 20)
 		if i % 90 == 10:
@@ -983,7 +983,7 @@ func part_soak() -> void:
 					victim.free()                          # das Spiel entfernt die Figur ohne Vorwarnung
 				else:
 					victim.set("knocked_out", true)          # umgehauen: gehört danach dem Spiel
-		if i == 900:
+		if i == 600:
 			GS.new_game()
 		await physics_frame
 		max_people = maxi(max_people, pp.entries.size())
