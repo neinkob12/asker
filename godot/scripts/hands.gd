@@ -529,6 +529,15 @@ func _remove_weapon() -> void:
 		swing_finished.emit(cut_kind)        # wer auf das Ende des Hiebs wartet, hängt sonst für immer
 
 
+## Ein laufender Hieb endet hier ohne Treffer, das Ende wird gemeldet (sonst wartet der Aufrufer für immer darauf).
+func _cancel_swing() -> void:
+	if swing_t < 0.0:
+		return
+	var k := swing_kind
+	swing_t = -1.0
+	swing_finished.emit(k)
+
+
 ## Baut das Modell in die Hand. Gibt `false` zurück, wenn es nichts zu bauen gab (unbekannte Kennung, Hände noch nicht gebaut).
 func _install_weapon(id: String, hold: String) -> bool:
 	var was := weapon_id
@@ -563,7 +572,7 @@ func _install_weapon(id: String, hold: String) -> bool:
 	_make_flash()
 	recoil = 0.0
 	reload_progress = -1.0
-	swing_t = -1.0
+	_cancel_swing()
 	_cyl_angle = 0.0
 	_rack_wait = -1.0
 	_rack_t = -1.0

@@ -718,6 +718,76 @@ func _edge_cases(world: Node3D) -> void:
 	_step(60)
 	ok(hands.wall_amount < 0.05, "nach den Wänden: Wandschutz wieder aus (%.2f)" % hands.wall_amount)
 
+	print("== Randfälle: Zufallsfolge aller Aufrufe (fester Samen), danach muss alles zur Ruhe kommen")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5509
+	hands.set_weapon("")
+	_step(80)
+	var fuzz_nodes0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var fuzz_good := true
+	var hit_count := [0]
+	var fin_count := [0]
+	var fcb := func(_k: String) -> void: hit_count[0] += 1
+	var fcf := func(_k: String) -> void: fin_count[0] += 1
+	hands.swing_hit.connect(fcb)
+	hands.swing_finished.connect(fcf)
+	var looks := ["jacket", "hoodie", "tee"]
+	var swings_started := 0
+	for n in 1500:
+		match rng.randi() % 16:
+			0, 1:
+				hands.set_weapon(["pistol", "revolver", "shotgun", "smg", "bat", "knife", "", "fists", "nix"][rng.randi() % 9])
+			2:
+				hands.set_aim(rng.randf())
+			3, 4:
+				hands.fire_kick(rng.randf_range(0.0, 0.1))
+			5:
+				hands.set_reload(rng.randf() if rng.randf() < 0.7 else -1.0)
+			6, 7:
+				if hands.swing() > 0.0:
+					swings_started += 1
+			8:
+				hands.start_phone(rng.randf_range(0.0, 1.0) if rng.randf() < 0.5 else 0.0)
+			9:
+				hands.stop_phone()
+			10:
+				hands.start_joint(rng.randf_range(0.1, 0.6))
+			11:
+				hands.start_handover(rng.randf_range(0.1, 0.6), rng.randf() < 0.5)
+			12:
+				hands.punch(rng.randi() % 2)
+			13:
+				hands.set_strain(rng.randf())
+				hands.land_kick(rng.randf())
+			14:
+				hands.set_look({"sleeve_kind": looks[rng.randi() % 3], "sleeve_roll": rng.randf()})
+			15:
+				hands.set_weapon("pistol", ["pistol", "two_hand", "melee_swing", "knife", "quatsch"][rng.randi() % 5])
+		for k in 1 + rng.randi() % 6:
+			hands.update_motion(rng.randf_range(0.0, 0.1), rng.randf_range(0.0, 8.0), rng.randf_range(0.0, 20.0), rng.randf() < 0.2)
+			fuzz_good = fuzz_good and _hand_state_ok() and _finite(hands.arms[0].position) and _finite(hands.arms[1].position)
+	ok(fuzz_good, "1500 zufällige Aufrufe: Hände zu jedem Schritt gültig")
+	ok(hands.shells_live <= HandsBalance.SHELL_POOL, "Zufallsfolge: Hülsen gedeckelt (%d)" % hands.shells_live)
+	hands.set_weapon("")
+	hands.stop_phone()
+	hands.set_aim(0.0)
+	hands.set_reload(-1.0)
+	hands.guard_time = 0.0
+	hands.joint_left = 0.0
+	hands.handover_left = 0.0
+	hands.set_strain(0.0)
+	_step(500)
+	ok(hands.mode == Hands.Mode.REST and hands.weapon_id == "" and not hands.gun_drawn and hands.swing_t < 0.0 and hands.punch_t < 0.0, "nach der Zufallsfolge kommt alles zur Ruhe (Haltung %d, Waffe '%s', Hieb %.2f)" % [hands.mode, hands.weapon_id, hands.swing_t])
+	ok(not hands.prop_phone.visible and not hands.prop_joint.visible and not hands.prop_cash.visible and not hands.prop_goods.visible, "nach der Zufallsfolge liegt kein Requisit mehr herum")
+	ok(hands.shells_live == 0 and hands.reload_progress == -1.0 and hands.weapon_node == null, "nach der Zufallsfolge: keine Hülsen, kein Nachladen, kein Waffenknoten")
+	ok(fin_count[0] == swings_started and hit_count[0] <= swings_started, "jeder begonnene Hieb meldet sein Ende genau einmal (%d begonnen, %d beendet, %d Treffer)" % [swings_started, fin_count[0], hit_count[0]])
+	await process_frame
+	await process_frame
+	var fuzz_nodes1 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	ok(fuzz_nodes1 <= fuzz_nodes0, "nach der Zufallsfolge nicht mehr Knoten als vorher (%d → %d)" % [fuzz_nodes0, fuzz_nodes1])
+	hands.swing_hit.disconnect(fcb)
+	hands.swing_finished.disconnect(fcf)
+
 	print("== Randfälle: Dauerfeuer, Nachladen und Wechsel, Aussehen, Zittern")
 	hands.set_weapon("smg")
 	_step(40)
