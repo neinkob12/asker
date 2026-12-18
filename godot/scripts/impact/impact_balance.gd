@@ -11,6 +11,7 @@ const TRAFFIC_ENABLED := true            # Verkehrsautos und Busse treffen Passa
 const TRAM_ENABLED := true               # die Bahn erfasst Passanten und den Spieler zu Fuß im Gleis
 const TRAM_PLAYER_ENABLED := true        # …auch den Spieler
 const SEED := 55001                      # fester Samen für die Streuung der Wirkung
+const TEST_PEDS_MAX := 20                # Testmenü: so viele erzeugte Passanten bleiben höchstens, der älteste verschwindet
 
 # --- Stufen nach Aufprallgeschwindigkeit (m/s, Annäherungstempo; bei Bus und Bahn mal KIND_FACTOR) ---
 const SHOVE_MAX := 1.5                   # darunter: schieben, der Passant weicht erschrocken aus, kein Schaden
@@ -38,6 +39,13 @@ const HEIGHT_RANGE := 1.6                # höchstens so weit über oder unter d
 const TRAFFIC_EVERY := 0.05              # Verkehr und Bahn prüfen in diesem Takt (Sekunden); das Auto des Spielers jedes Bild
 const TRAFFIC_RANGE := 90.0              # Fahrzeuge weiter als so weit vom Spieler werden nicht geprüft
 const TRAFFIC_MIN_SPEED := 1.5           # Verkehrsauto langsamer als das trifft niemanden
+
+# --- Aufstehende unter dem Auto (Auftrag 55, Prüfung): Wer unter oder vor dem Auto aufsteht, hat für diese Zeit keine Kapsel ---
+const GHOST_ENABLED := true              # false = alte Lage (die Kapsel erscheint sofort, das Auto springt dabei in die Höhe)
+const GHOST_MARGIN := 1.0                # Meter um den Fußabdruck des Autos, in denen Taumelnde und Aufstehende „durchlässig“ sind
+const GHOST_SPEED_REACH := 0.25          # …plus so viele Meter je m/s Tempo nach vorn (das Auto kommt gleich an), höchstens GHOST_REACH_MAX
+const GHOST_REACH_MAX := 2.5
+const GHOST_RELEASE_EXTRA := 0.4         # erst so viel weiter weg wird die Kapsel wieder eingeschaltet (verhindert Flackern)
 
 # --- Wurf und Mitnehmen ---
 const LAUNCH_FORWARD := 0.85             # Anteil des Autotempos, mit dem der Körper nach vorn fliegt (Ragdoll begrenzt auf 7 m/s)

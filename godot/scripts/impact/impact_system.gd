@@ -25,6 +25,8 @@ var _peds: Array = []                      # Passanten dieses Bildes
 var _pos: Array = []                       # ihre Lage (Hüfte bei Liegenden)
 var _down: Array = []                      # liegt (Ragdoll, K.O., tot)?
 var _ped_serial := 0
+var _ghosts: Dictionary = {}               # Instanz-ID -> {ped, layer}: Taumelnde/Aufstehende ohne Kapsel, solange das Auto bei ihnen ist
+var _test_peds: Array = []                 # Passanten aus dem Testmenü (älteste zuerst), damit sie sich nicht anhäufen
 var _audio: Node                           # Klänge (impact_audio.gd), `played` für Prüfungen
 
 
@@ -38,11 +40,13 @@ func setup(g: Node) -> void:
 	_audio.name = "Audio"
 	add_child(_audio)
 	Events.on("cheats_collect", _on_cheats_collect)
+	process_physics_priority = 100              # nach den Passanten und Fahrzeugen dieses Bildes, vor dem Schritt der Physik
 	set_physics_process(B.ENABLED)
 
 
 func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
+	_release_ghosts()
 
 
 # ====================================================================================================== Takt
@@ -53,6 +57,8 @@ func _physics_process(delta: float) -> void:
 	_step_carry()
 	var car := game.get("current_vehicle") as Node3D
 	var need_car := B.PLAYER_CAR_ENABLED and car != null
+	if car == null and not _ghosts.is_empty():
+		_release_ghosts()
 	if need_car and not car.has_meta("impact_free"):
 		_let_car_pass_bodies(car)
 	_slow_t += delta
@@ -63,6 +69,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_gather()
 	if need_car:
+		_ghost_rising(car)
 		_check_player_car(car)
 	if slow:
 		if B.TRAFFIC_ENABLED:
@@ -134,6 +141,70 @@ func _prune() -> void:
 	for id in _over.keys():
 		if _clock - float((_over[id] as Dictionary)["t"]) > 1.0:
 			_over.erase(id)
+
+
+# ====================================================================================================== Aufstehende unter dem Auto
+
+## Wer taumelt oder aufsteht, bekommt seine Kapsel (Ebene 8) von `Pedestrian` sofort zurück. Steht er dann unter oder dicht vor dem
+## Auto, wirft die Physik das Auto aus dem Weg (es sprang in der Prüfung 1,3 m hoch). Darum: Kapsel aus, solange das Auto bei ihm ist.
+func _ghost_rising(car: Node3D) -> void:
+	if not B.GHOST_ENABLED:
+		return
+	var size_v: Variant = car.get("size")
+	var vel_v: Variant = car.get("linear_velocity")
+	if size_v == null:
+		return
+	var size := size_v as Vector3
+	var speed := 0.0
+	if vel_v != null:
+		var vv := vel_v as Vector3
+		speed = Vector2(vv.x, vv.z).length()
+	var xf := car.global_transform
+	var reach := B.GHOST_MARGIN + minf(speed * B.GHOST_SPEED_REACH, B.GHOST_REACH_MAX)
+	for i in _peds.size():
+		var ped: Pedestrian = _peds[i]
+		var id := ped.get_instance_id()
+		if _ghosts.has(id) or ped.collision_layer == 0 or not _is_busy_falling(ped):
+			continue
+		if _in_footprint(xf, size, ped.global_position, reach):
+			_ghosts[id] = {"ped": ped, "layer": ped.collision_layer}
+			ped.collision_layer = 0
+	for id in _ghosts.keys():
+		var g: Dictionary = _ghosts[id]
+		var ped_v: Variant = g["ped"]
+		if not is_instance_valid(ped_v):
+			_ghosts.erase(id)
+			continue
+		var gp := ped_v as Pedestrian
+		if _is_down(gp):
+			_ghosts.erase(id)                      # wieder gefallen: Kapsel und Ebene regelt `Pedestrian` selbst
+		elif not _in_footprint(xf, size, gp.global_position, reach + B.GHOST_RELEASE_EXTRA):
+			gp.collision_layer = int(g["layer"])
+			_ghosts.erase(id)
+
+
+## Alle Kapseln zurückgeben (kein Auto mehr, System geht).
+func _release_ghosts() -> void:
+	for id in _ghosts.keys():
+		var g: Dictionary = _ghosts[id]
+		var ped_v: Variant = g["ped"]
+		if is_instance_valid(ped_v) and not _is_down(ped_v as Pedestrian):
+			(ped_v as Pedestrian).collision_layer = int(g["layer"])
+	_ghosts.clear()
+
+
+## Liegt der Punkt `p` im Fußabdruck des Autos (Draufsicht), aufgeweitet um `margin`?
+static func _in_footprint(xf: Transform3D, size: Vector3, p: Vector3, margin: float) -> bool:
+	var rel := p - xf.origin
+	if absf(rel.y) > B.HEIGHT_RANGE:
+		return false
+	var fwd := -xf.basis.z
+	fwd.y = 0.0
+	var right := xf.basis.x
+	right.y = 0.0
+	if fwd.length() < 0.01 or right.length() < 0.01:
+		return false
+	return absf(rel.dot(right.normalized())) < size.x * 0.5 + margin and absf(rel.dot(fwd.normalized())) < size.z * 0.5 + margin
 
 
 # ====================================================================================================== Spielerauto
@@ -621,4 +692,9 @@ func _spawn_ahead(dist: float, side: float) -> float:
 	var at := pl.global_position + fwd * dist + rightv * side
 	ped.global_position = at
 	ped.stand_still(false)
+	_test_peds.append(ped)
+	while _test_peds.size() > B.TEST_PEDS_MAX:
+		var old: Variant = _test_peds.pop_front()
+		if is_instance_valid(old):
+			(old as Node).queue_free()
 	return dist
