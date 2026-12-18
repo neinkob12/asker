@@ -191,6 +191,8 @@ func _plan() -> void:
 				wrong_time = not _in_hours(_hour, B.GROUP_HOURS)
 			"smoker":
 				wrong_time = not _in_hours(_hour, B.SMOKER_HOURS)
+			"waiter":
+				wrong_time = not _in_hours(_hour, B.WAITER_HOURS)
 			"busker":
 				wrong_time = not _in_hours(_hour, B.BUSKER_HOURS) or not _busker_tonight()
 			"drunk":
@@ -203,7 +205,7 @@ func _plan() -> void:
 	if entries.size() >= B.PEOPLE_BUDGET or rainy:
 		return
 	# Neues: höchstens eine Sache je Durchgang, damit nicht alles auf einmal erscheint
-	if _try_cafe(pp) or _try_group(pp) or _try_smoker(pp) or _try_busker(pp) or _try_drunk(pp) or _try_delivery(pp):
+	if _try_cafe(pp) or _try_group(pp) or _try_smoker(pp) or _try_waiter(pp) or _try_busker(pp) or _try_drunk(pp) or _try_delivery(pp):
 		return
 
 
@@ -358,6 +360,24 @@ func _try_smoker(pp: Vector3) -> bool:
 	return false
 
 
+## Wartende: stehen an einem Ladeneingang und sehen aufs Handy oder telefonieren (warten auf jemanden).
+func _try_waiter(pp: Vector3) -> bool:
+	if _count("waiter") >= B.WAITERS_MAX or not _in_hours(_hour, B.WAITER_HOURS):
+		return false
+	for s in shops:
+		if not _spawn_ok(s["door"], pp):
+			continue
+		if not _free_of_extras(s["spot"], 3.0) or _rng.randf() < 0.85:
+			continue
+		var ped := _make_ped(s["spot"])
+		var e := _register(ped, "waiter", s["spot"], _rng.randf_range(B.WAITER_STAY[0], B.WAITER_STAY[1]))
+		e.yaw = atan2(-(s["face"] as Vector3).x, -(s["face"] as Vector3).z) + PI + _rng.randf_range(-0.9, 0.9)
+		_fix_facing(ped, e.yaw)
+		_hold_act(e, B.WAITER_ACTS[_rng.randi() % B.WAITER_ACTS.size()])
+		return true
+	return false
+
+
 func _try_busker(pp: Vector3) -> bool:
 	if busker != null or not _in_hours(_hour, B.BUSKER_HOURS) or not _busker_tonight():
 		return false
@@ -444,7 +464,7 @@ func _attach_hat(e: Extra) -> void:
 	hat.add_child(coins_node)
 	for i in 3:
 		_add_coin(coins_node, coin_mat, i)
-	var forward := Vector3(-sin(e.yaw), 0.0, -cos(e.yaw))
+	var forward := Vector3(sin(e.yaw), 0.0, cos(e.yaw))           # Figuren schauen in Richtung (sin yaw, cos yaw), siehe Pedestrian.yaw_to
 	var spot := e.ped.global_position + forward * 1.1
 	hat.top_level = true
 	add_child(hat)
@@ -633,7 +653,7 @@ func _maintain() -> void:
 		match e.kind:
 			"group":
 				_hold_group(e)
-			"smoker":
+			"smoker", "waiter":
 				_hold_spot(e)
 			"cafe":
 				_hold_cafe(e)
@@ -889,6 +909,11 @@ func spawn_now(kind: String, near: Vector3) -> int:
 			var e := _register(ped, "smoker", ped.global_position, 90.0)
 			e.yaw = ped.look_yaw
 			_hold_act(e, "smoke")
+		"waiter":
+			var ped := _make_ped(_snap(near))
+			var e := _register(ped, "waiter", ped.global_position, 90.0)
+			e.yaw = ped.look_yaw
+			_hold_act(e, B.WAITER_ACTS[_rng.randi() % B.WAITER_ACTS.size()])
 		"drunk":
 			var ped := _make_ped(_snap(near))
 			var e := _register(ped, "drunk", ped.global_position, 200.0)
@@ -934,7 +959,7 @@ func spawn_now(kind: String, near: Vector3) -> int:
 
 
 func collect(d: Dictionary) -> void:
-	for pair in [["group", "Gesprächsgruppe"], ["smoker", "Raucher"], ["busker", "Straßenmusiker"], ["drunk", "Betrunkener"], ["delivery", "Lieferant"], ["cafe", "Café-Gäste"]]:
+	for pair in [["group", "Gesprächsgruppe"], ["smoker", "Raucher"], ["waiter", "Wartender"], ["busker", "Straßenmusiker"], ["drunk", "Betrunkener"], ["delivery", "Lieferant"], ["cafe", "Café-Gäste"]]:
 		var kind: String = pair[0]
 		var label: String = pair[1]
 		d["add"].call("Leben", "%s vor dir" % label, func() -> String:

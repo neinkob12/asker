@@ -460,10 +460,11 @@ func part_people() -> void:
 	ok(pp.cafe_sets.size() >= 1, "Café-Tische mit Stühlen gefunden (%d)" % pp.cafe_sets.size())
 	var player_pos: Vector3 = main.player_pos()
 	var counts := {}
-	for kind in ["group", "smoker", "busker", "drunk", "delivery", "cafe"]:
+	for kind in ["group", "smoker", "waiter", "busker", "drunk", "delivery", "cafe"]:
 		counts[kind] = pp.spawn_now(kind, player_pos + Vector3(8.0, 0.0, 6.0))
 	ok(counts["group"] >= 2 and counts["group"] <= 4, "Gesprächsgruppe aus %d Figuren" % counts["group"])
 	ok(counts["smoker"] == 1, "Raucher steht da")
+	ok(counts["waiter"] == 1, "Wartender steht da")
 	ok(counts["busker"] == 1 and pp.busker != null, "Straßenmusiker spielt")
 	ok(counts["drunk"] == 1, "Betrunkener da")
 	ok(counts["cafe"] >= 1, "Gäste sitzen am Tisch (%d)" % counts["cafe"])
@@ -734,7 +735,7 @@ func part_menu() -> void:
 	for e in entries:
 		groups[e[0]] = groups.get(e[0], 0) + 1
 	ok(groups.get("Wetter", 0) >= 8, "Gruppe Wetter hat %d Knöpfe (sechs Zustände, automatisch, Blitz)" % groups.get("Wetter", 0))
-	ok(groups.get("Leben", 0) >= 9, "Gruppe Leben hat %d Knöpfe (Leute, Tauben, Radio …)" % groups.get("Leben", 0))
+	ok(groups.get("Leben", 0) >= 10, "Gruppe Leben hat %d Knöpfe (Leute, Tauben, Radio …)" % groups.get("Leben", 0))
 	ok(places.has("Zu den Tauben"), "Ort „Zu den Tauben“ vorhanden")
 	var all_text := true
 	var errors_before := 0

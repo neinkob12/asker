@@ -88,6 +88,7 @@ wird verabschiedet. Wer geht, geht erst weit weg (45 m) und wird erst unsichtbar
 | Café-Gäste | 10 bis 22 Uhr | setzen sich an die Tische draußen (aus der Platzierung: `table` mit `chair` in 1,3 m), mit dem Sitzablauf der Figuren |
 | Gesprächsgruppen | 9 bis 1 Uhr | 2 bis 4 im Kreis, Blick zur Mitte, Gesten und Lachen im Takt (`GROUP_LAUGH_EVERY`) |
 | Raucher | 18 bis 3 Uhr | vor Kneipen, Bars, Clubs (Eingang aus `data/shops.json`), Rauchhaltung |
+| Wartende | 8 bis 23 Uhr | stehen am Ladeneingang und sehen aufs Handy oder telefonieren (höchstens 3 gleichzeitig, selten) |
 | Straßenmusiker | 17 bis 22:30 Uhr, in 75 % der Abende | Gitarre am Körper, Hut mit Münzen, Gitarrenschleife als 3D-Ton, **E am Hut** gibt 0,5 bis 2 € (sauber, sonst Schwarzgeld) |
 | Betrunkene | 23 bis 4 Uhr | langsam, schwankend (`DRUNK_SWAY`) |
 | Lieferanten | 6 bis 11 Uhr | Kisten in den Händen, bleiben kurz vor einem Laden |
@@ -129,7 +130,7 @@ still. Der gewählte Sender liegt im Spielstand (Abschnitt `life`, Schlüssel `r
 ## Testmenü (F2)
 
 Gruppe **Wetter**: ein Knopf je Zustand (klar, bewölkt, leichter Regen, Schauer, Gewitter, Nebel), „automatisch“ (zurück zum
-Tagesplan), „Blitz und Donner“. Gruppe **Leben**: Gesprächsgruppe, Raucher, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste
+Tagesplan), „Blitz und Donner“. Gruppe **Leben**: Gesprächsgruppe, Raucher, Wartender, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste
 (je „vor dir“), „Leute wegschicken“, „Tauben auffliegen lassen“, „Radiosender wechseln“; Ort „Zu den Tauben“.
 
 ## Prüfen
