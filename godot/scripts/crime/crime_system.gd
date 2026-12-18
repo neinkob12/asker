@@ -101,7 +101,7 @@ func _wire_input() -> void:
 	Controls.add_key("weapon_toggle", KEY_Q, "Q  Waffe ziehen / wegstecken")
 	Controls.add_key("reload", KEY_R, "R  Nachladen")
 	Controls.add_help("Pistole: Linke Maustaste schießen · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
-	game.menus.add_pause_toggle("Blut", func() -> bool: return blood_on, func(v: bool) -> void: set_blood(v))
+	game.menus.add_pause_toggle("Blut", func() -> int: return gore.level, func(v: int) -> void: set_blood_level(v), GoreBalance.LEVEL_NAMES)
 
 
 func _wire_patrol() -> void:
@@ -140,7 +140,7 @@ func _on_blood_burst(d: Dictionary) -> void:
 		return
 	var pos: Vector3 = d.get("pos", Vector3.ZERO)
 	var amount := float(d.get("amount", 1.0))
-	gore.spurt(pos, d.get("dir", Vector3.UP))
+	gore.spurt(pos, d.get("dir", Vector3.UP), amount)
 	if bool(d.get("stain", true)):
 		gore.stain_at(Vector3(pos.x, pos.y, pos.z), 0.45 + amount * 0.6)
 
@@ -167,17 +167,69 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	var place: Callable = d.get("place", Callable())
 	if place.is_valid() and dealer != null and is_instance_valid(dealer.ped):
 		place.call("Zum Waffenhändler", dealer.ped)
+	# Blut und Verletzungen (Auftrag 55, Strang „gore“)
+	if add.is_valid():
+		for lv in GoreBalance.LEVEL_NAMES.size():
+			var level: int = lv
+			add.call("Blut", "Blut: %s" % GoreBalance.LEVEL_NAMES[level], func() -> String:
+				set_blood_level(level)
+				return "Blut: %s" % GoreBalance.LEVEL_NAMES[level])
+		for part in ["leg", "arm", "chest"]:
+			var which: String = part
+			var label: String = {"leg": "Bein", "arm": "Arm", "chest": "Rumpf"}[which]
+			add.call("Blut", "Passant anschießen (%s)" % label, func() -> String:
+				var ped := shoot_test_ped(which)
+				return "Passant getroffen (%s), Gesundheit %d" % [label, int(ped.health)] if ped != null else "Kein Platz vor dir")
+		add.call("Blut", "Verletzte versorgen", func() -> String:
+			var n := 0
+			for node in get_tree().get_nodes_in_group("pedestrians"):
+				var ped := node as Pedestrian
+				if ped != null and ped.bleeding:
+					ped.treat()
+					n += 1
+			return "%d Verletzte versorgt" % n)
+
+
+## Ein Passant 6 m vor dem Spieler wird an `part` ("leg", "arm", "chest", "head") mit einem Pistolenschuss getroffen
+## (Testmenü und Prüfskripte). Gibt den Passanten zurück, null ohne Platz.
+func shoot_test_ped(part: String, dist := 6.0) -> Pedestrian:
+	var peds_node := game.get("peds") as Node
+	var pl := game.get("player") as Node3D
+	if peds_node == null or pl == null:
+		return null
+	var ped := Pedestrian.new()
+	peds_node.add_child(ped)
+	ped.setup(56000 + int(Time.get_ticks_msec() % 1000), {}, "civil")
+	var fwd := -pl.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	ped.global_position = pl.global_position + fwd * dist
+	ped.stand_still(false)
+	var dir := fwd
+	var height := {"leg": 0.5, "arm": 1.25, "chest": 1.2, "head": 1.65}[part] as float
+	var lateral := 0.22 if part == "arm" else 0.0
+	var side := pl.global_transform.basis.x
+	var hit_pos := ped.global_position + Vector3(0, height, 0) - dir * 0.2 + side * lateral
+	var hit := {"collider": ped, "position": hit_pos, "normal": -dir}
+	Shot.apply(hit, dir, WeaponDefs.get_def("pistol"), pl.global_position, gore)
+	return ped
 
 
 # --- Blut ---
 
 func set_blood(on: bool) -> void:
-	blood_on = on
+	set_blood_level(GoreBalance.LEVEL_DEFAULT if on else GoreBalance.LEVEL_OFF)
+
+
+## Stufe des Bluts: 0 aus, 1 wenig, 2 viel (`GoreBalance.LEVEL_NAMES`). Im Spielstand gemerkt.
+func set_blood_level(level: int) -> void:
+	gore.level = level
+	blood_on = gore.blood_on
 	_apply_blood()
 
 
 func _apply_blood() -> void:
-	gore.blood_on = blood_on
+	blood_on = gore.blood_on
 	hud_ui.blood_on = blood_on
 
 
@@ -319,13 +371,16 @@ func _watch_aim(step: float) -> void:
 func _save() -> Dictionary:
 	var d := armory.save()
 	d["blood"] = blood_on
+	d["blood_level"] = gore.level
 	d["locks"] = robbery.save()["locks"]
 	return d
 
 
 func _load(d: Dictionary) -> void:
 	armory.load_data(d)
-	blood_on = bool(d.get("blood", true))
+	# Alte Stände kennen nur an/aus (`blood`), neue die Stufe
+	var level := int(d["blood_level"]) if d.has("blood_level") else (GoreBalance.LEVEL_DEFAULT if bool(d.get("blood", true)) else GoreBalance.LEVEL_OFF)
+	gore.level = level
 	_apply_blood()
 	robbery.load_data(d)
 
@@ -339,7 +394,7 @@ func _reset() -> void:
 	_threatened.clear()
 	_no_threat_for.clear()
 	aimed = null
-	blood_on = true
+	gore.level = GoreBalance.LEVEL_DEFAULT
 	_apply_blood()
 	if game.patrol != null:
 		game.patrol.reset()
