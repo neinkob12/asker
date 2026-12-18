@@ -227,6 +227,8 @@ static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dict
 			pb.set("joint_constraints/angular_limit_upper", rad_to_deg(upper))
 	sim.physical_bones_start_simulation()
 	_count(sim)
+	if sim.has_meta("impact_cap_until"):
+		sim.remove_meta("impact_cap_until")       # Rest eines früheren Aufpralls (die Figur wird wiederverwendet) darf nicht mehr gelten
 	var hips_v := Vector3.ZERO
 	if prev.has("DEF-hips") and dt > 0.0001:
 		hips_v = (now["DEF-hips"].origin - prev["DEF-hips"].origin) / dt

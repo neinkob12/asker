@@ -671,6 +671,26 @@ func _test_edges() -> void:
 	await physics_frame
 	ok(BudgetC.ragdolls == r0, "Wird die Figur mitten in der Simulation freigegeben, zählt sie nicht weiter (%d, vorher %d)" % [BudgetC.ragdolls, r0])
 	ok(BudgetC.total() >= 0, "Budget bleibt nicht negativ (%d)" % BudgetC.total())
+	# 7b. Versetzen mitten im Fall (Neues Spiel, Cheat, Zurücksetzen) ist kein Sturz
+	var PlayerC = load("res://scripts/player.gd")
+	var pw = PlayerC.new()
+	root.add_child(pw)
+	pw.global_position = Vector3(0, 0.05, 0)
+	await wait(0.6)
+	gs.health = 100.0
+	gs.down = false
+	pw.global_position = Vector3(0, 40.0, 0)
+	await wait(0.8)
+	ok(pw.velocity.y < -8.0, "Der Spieler fällt (%.1f m/s)" % pw.velocity.y)
+	pw.global_position = Vector3(0, 0.05, 0)       # versetzt auf den Boden, mit noch laufendem Fallwert
+	pw.velocity = Vector3.ZERO
+	await wait(0.6)
+	ok(gs.health >= 99.9, "Versetzen aus dem Fall macht keinen Sturzschaden (Gesundheit %.1f)" % gs.health)
+	pw.global_position = Vector3(0, 7.0, 0)
+	await wait(1.0)
+	ok(gs.health < 99.0, "Ein echter Sturz aus 7 m tut weh (Gesundheit %.1f)" % gs.health)
+	gs.health = 100.0
+	pw.queue_free()
 	# 8. Über dem Budget aktiviert PhysProps nichts mehr
 	BudgetC.props = PhysicsBalance.PHYS_BUDGET + 5
 	ok(BudgetC.over_budget(), "Über dem Budget meldet over_budget() wahr")

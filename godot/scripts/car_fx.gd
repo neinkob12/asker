@@ -10,6 +10,7 @@ static var parts: Array = []
 static var _holder: Node3D
 static var _tunnel_layer: CanvasLayer
 static var _tunnel_rect: ColorRect
+static var _tunnel_tween: Tween
 
 const TUNNEL_SHADER := "shader_type canvas_item;\nuniform float intensity = 0.0;\nvoid fragment() {\n\tvec2 uv = UV - 0.5;\n\tfloat d = length(uv * vec2(1.0, 0.8));\n\tfloat v = smoothstep(0.16, 0.62, d) * intensity;\n\tCOLOR = vec4(0.03, 0.0, 0.0, clamp(v * 1.15, 0.0, 0.93));\n}\n"
 
@@ -389,5 +390,8 @@ static func tunnel_vision(v: Node, seconds: float) -> void:
 		v.add_child(_tunnel_layer)
 	var m := _tunnel_rect.material as ShaderMaterial
 	m.set_shader_parameter("intensity", 1.0)
+	if _tunnel_tween != null and _tunnel_tween.is_valid():
+		_tunnel_tween.kill()               # zwei Aufprälle kurz nacheinander: nicht zwei Tweens um die Helligkeit streiten lassen
 	var tw := _tunnel_rect.create_tween()
+	_tunnel_tween = tw
 	tw.tween_method(func(x: float) -> void: m.set_shader_parameter("intensity", x), 1.0, 0.0, seconds)
