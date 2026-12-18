@@ -95,7 +95,14 @@ func open_window() -> void:
 	v.add_child(_info)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
-	v.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Die Liste scrollt, wenn das Fenster klein ist: Überschrift und „Tschüss“ bleiben im Bild
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var view_h := float(game.get_viewport().get_visible_rect().size.y)
+	scroll.custom_minimum_size = Vector2(0, clampf(view_h - ArmsBalance.DEALER_CHROME, 140.0, ArmsBalance.DEALER_LIST_MAX))
+	scroll.add_child(_list)
+	v.add_child(scroll)
 	_msg = Glass.label("", 15, Glass.DANGER)
 	v.add_child(_msg)
 	var leave: Button = game.menus.button("Tschüss", func() -> void: game.menus.close())

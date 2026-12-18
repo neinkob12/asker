@@ -125,6 +125,7 @@ func _initialize() -> void:
 	part_loud()
 	part_save()
 	part_dealer()
+	await part_dealer_fit()
 	await part_hud()
 	part_audio()
 	part_cheats()
@@ -687,6 +688,36 @@ func part_dealer() -> void:
 	dl.open_window()
 	ok(dl._list != null and dl._list.get_child_count() >= WeaponDefs.for_sale().size() + WeaponDefs.AMMO_ORDER.size(), "Fenster mit Liste: %d Zeilen" % dl._list.get_child_count())
 	main.menus.close()
+
+
+# --- Händler-Fenster passt in kleine Fenster ---
+
+func get_process_frame_n(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func part_dealer_fit() -> void:
+	print("Waffenhändler: Fenster")
+	var dl = sys.dealer
+	for size in [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600)]:
+		root.size = size
+		await frames(3)
+		dl.open_window()
+		await frames(6)
+		await get_process_frame_n(3)
+		var panel: Control = dl._list
+		while panel != null and not (panel is PanelContainer):
+			panel = panel.get_parent() as Control
+		var vp := Rect2(Vector2.ZERO, Vector2(size))
+		var r: Rect2 = panel.get_global_rect() if panel != null else Rect2()
+		if panel != null and not vp.grow(1.0).encloses(r):
+			for c in panel.get_child(0).get_children():
+				print("    DEBUG ", c.get_class(), " ", c.size, " min ", c.get_combined_minimum_size())
+		ok(panel != null and vp.grow(1.0).encloses(r), "Fenster %d×%d: Händler-Fenster liegt im Bild (%.0f×%.0f bei y %.0f)" % [size.x, size.y, r.size.x, r.size.y, r.position.y])
+		main.menus.close()
+		await frames(3)
+	root.size = Vector2i(1600, 900)
 
 
 # --- Anzeige ---

@@ -66,6 +66,10 @@ hat eigene Patronen (bis 48, Packung 6 für 60 €), Schrot (bis 40, Packung 8 f
 * **Messer:** wie ein Schuss (`take_shot`, tötet, wirft Verwundete um), dazu eine **Blutung** (`bleed_dps`): bis zu 12 Blutende gleichzeitig
   (`BLEED_MAX_TRACKED`), sie ziehen Gesundheit ab, tropfen unterwegs Blut und verbluten (Ereignis `bled_out`, danach `crime`/`kill`).
   Ein gesunder Passant überlebt zwei Stiche samt Blutung.
+* **Zeugen:** Wer in `witness_radius` (Schläger 14 m, Messer 9 m) um einen Treffer steht, rennt weg (`Pedestrian.panic`, je weiter, desto später bis
+  `MELEE_PANIC_DELAY_MAX`); Beamte, Verkäufer, Bewusstlose und Geschützte bleiben (das regelt `panic`). Schalter `MELEE_PANIC_ENABLED`.
+* **Fahrer auf Rad und Roller** (Strang `riders`): Ein Hieb auf einen Körper mit `take_punch` ruft es mit einem Teil des Schadens
+  (`MELEE_RIDER_DAMAGE_SCALE`), Schüsse gehen über `take_shot` (`Shot.apply`, Treffer wie bei einem Passanten). Ohne das System geht beides an die Welt.
 * Beamte werden nicht bewusstlos geschlagen (`role == "officer"`: normaler Treffer).
 * Treffer auf Auto, Gegenstand oder Wand: Schlaggeräusch, kleiner Stoß auf Gegenstände (`MELEE_PROP_SPEED`), nie ein Einschussloch.
 
@@ -84,7 +88,8 @@ Polizei und Überfall reagieren auf **Schusswaffen** (`armory.drawn()`); `armory
 
 `ArmsDealer.stock_for(day)` würfelt das Angebot **je Spieltag fest** (Samen `DEALER_STOCK_SEED` + Tag): die Pistole steht immer
 da (`DEALER_PISTOL_ALWAYS`), jede weitere Waffe mit `DEALER_STOCK_CHANCE` 62 %, mindestens `DEALER_MIN_EXTRA` 2 weitere. Munition
-je Art steht immer in der Liste. Gründe einer Ablehnung (`buy_weapon`): `owned`, `stock`, `money`, `unknown`; bei `buy_ammo`:
+je Art steht immer in der Liste. Die Liste scrollt, wenn das Fenster klein ist (`DEALER_CHROME`, `DEALER_LIST_MAX`; geprüft bei 1600×900,
+1280×720 und 1024×600). Gründe einer Ablehnung (`buy_weapon`): `owned`, `stock`, `money`, `unknown`; bei `buy_ammo`:
 `noweapon`, `full`, `money`, `unknown`. Nur Schwarzgeld. Ist `DEALER_ROTATION_ENABLED` aus, steht immer alles da.
 
 ## Schnittstellen (für andere Systeme)
@@ -123,10 +128,10 @@ Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tab
 
 ## Prüfen
 
-`godot --headless --path godot --script tools/check_arms.gd` (167 Prüfungen, etwa 40 s): Daten, Auswahl, Munition je Art, jede Fernwaffe
+`godot --headless --path godot --script tools/check_arms.gd` (181 Prüfungen, etwa 50 s): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
-Lautstärke, Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe), Anzeige, Klänge, Testmenü. Dazu weiter `check_crime.gd`
+Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Dazu weiter `check_crime.gd`
 (69, an das Munitionsmodell angepasst) und `check_cheats.gd` (49).
 
 ## Bekannte Grenzen

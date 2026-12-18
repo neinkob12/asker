@@ -39,4 +39,6 @@ const BLEED_MAX_TRACKED := 12            # so viele Blutende werden gleichzeitig
 const DEALER_STOCK_CHANCE := 0.62        # Chance je Waffe (außer Pistole), heute im Angebot zu sein
 const DEALER_MIN_EXTRA := 2              # mindestens so viele Waffen außer der Pistole stehen im Angebot
 const DEALER_STOCK_SEED := 90417         # fester Samen (mit dem Spieltag gemischt)
+const DEALER_CHROME := 330.0             # Höhe von Überschrift, Text, Meldung und „Tschüss“ über und unter der Liste (Fensterhöhe minus das)
+const DEALER_LIST_MAX := 540.0           # so hoch wird die Liste höchstens, danach scrollt sie
 const DEALER_PISTOL_ALWAYS := true       # die Pistole gibt es immer (sonst steckt man ohne Waffe fest)
