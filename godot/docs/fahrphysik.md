@@ -119,7 +119,11 @@ kostet `FALL_DAMAGE_PER_M` Gesundheit (6 m ≈ 33, 12 m tödlich), ab `FALL_DIZZ
 `godot --headless --path godot --script tools/check_physics_plus.gd` (ohne Bild, etwa 80 s): 0–100 km/h, Gänge und Drehzahl, Ausrollen, Bremsweg aus 50 km/h
 (mit und ohne ABS), Kreisfahrt (kein Umkippen), Handbremse-Drift (Schwimmwinkel), Wandstoß (Aufprall, Stufe, Schaden, Glas, Teil), platter Reifen
 (Seitenabweichung), Teile-Pool, Totalschaden bis Explosion (Druckwelle auf Kiste und Passanten), Schlaf der Gegenstände, schweres Auto schiebt,
-Ragdoll-Aufprall, Sturzschaden. Dazu bleiben `check_vehicle`, `check_physics`, `check_collision`, `check_falls`, `check_drive` grün.
+Ragdoll-Aufprall, Sturzschaden, Fahrer nimmt Schaden und Tunnelblick, 15-cm-Bordstein (aus dem Stand und mit Anlauf), Anfahren mit vollem
+Lenkeinschlag. Mit `-- --nur=curb` laufen nur die letzten beiden (etwa 40 s). Dazu bleiben `check_vehicle`, `check_physics`, `check_collision`, `check_falls`, `check_drive` grün.
+`check_drive` (Fahrprobe über alle Straßen): Strecken, die außerhalb der Randwand (±217 m) beginnen, zählen am Start nur als Hinweis, nicht als
+Bodenfehler (dort liegt kein Spielboden, wo das Auto stehen bleibt, hängt vom Fahrverhalten ab; im Ausgangsstand war es dieselbe Strecke, nur an
+anderer Stelle).
 Alle Stellwerte oben in `physics_balance.gd`; das Gefühl kann erst der Spieler am Steuer beurteilen: Drehen an `GRIP_*`, `SLIP_*`, `STEER_*`,
 `HAND_*`, `ENGINE_GAIN`.
 

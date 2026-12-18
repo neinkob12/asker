@@ -47,7 +47,20 @@ func _initialize() -> void:
 	await process_frame
 	_make_floor()
 	await process_frame
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--nur="):
+			only = String(a).substr(6)
+	if only == "curb":
+		await _test_curb()
+		await _test_lock()
+		print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+		gs.delete_save()
+		quit(1 if failures > 0 else 0)
+		return
 	await _test_driving()
+	await _test_curb()
+	await _test_lock()
 	await _test_drift()
 	await _test_crash()
 	await _test_pool()
@@ -233,6 +246,54 @@ func _test_drift() -> void:
 	ok(res[true]["up"] > 0.8, "Der Drift wirft das Auto nicht um (up.y %.2f)" % res[true]["up"])
 
 
+## Voller Lenkeinschlag aus dem Stand: Das Auto muss anfahren und einen Kreis ziehen (kein Festkrallen der Vorderräder).
+func _test_lock() -> void:
+	print("Anfahren mit vollem Lenkeinschlag")
+	for model in ["van", "klein"]:
+		for side in [1.0, -1.0]:
+			var v = _car(model, Vector3(0, 0, 0))
+			await wait(1.0)
+			var p0: Vector3 = v.global_position
+			v.test_input = Vector2(1.0, side)
+			await wait(3.0)
+			var d: float = (v.global_position - p0).length()
+			var spd: float = v.linear_velocity.length()
+			print("    %s Lenkung %+.0f: nach 3 s %.1f m weit, %.1f m/s, Gang %d" % [model, side, d, spd, v.gear])
+			ok(d > 5.0 and spd > 3.0, "%s fährt mit vollem Einschlag an (%.1f m, %.1f m/s)" % [model, d, spd])
+			await _remove(v)
+
+
+## Bordstein: Ein Auto muss aus dem Stand vor einer 15-cm-Kante (Nase 30 cm davor) und mit Anlauf hinauffahren können
+## (die Stadt ist voll davon, und die Fahrprobe steht sonst an Bodenkanten fest).
+func _test_curb() -> void:
+	print("Bordstein (15 cm)")
+	for model in ["van", "limousine", "klein"]:
+		for run_up in [false, true]:
+			var v = _car(model, Vector3(0, 0, 0))
+			await wait(1.0)
+			var edge: float = -(v.size.z * 0.5 + (0.3 if not run_up else 12.0))
+			var step := StaticBody3D.new()
+			step.collision_layer = 1
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(30, 0.15, 40)
+			cs.shape = bs
+			step.add_child(cs)
+			step.position = Vector3(0, 0.075, edge - 20.0)
+			root.add_child(step)
+			var t := 0.0
+			while t < 10.0 and v.global_position.z > edge - 2.5:
+				v.test_input = Vector2(1.0 if v.forward_speed() < 5.0 else 0.0, 0.0)
+				await physics_frame
+				t += 1.0 / 60.0
+			var z: float = v.global_position.z
+			var y: float = v.global_position.y
+			print("    %s %s: nach %.1f s bei z=%.1f (Kante bei %.1f), y=%.2f" % [model, "mit Anlauf" if run_up else "aus dem Stand", t, z, edge, y])
+			ok(z < edge - 2.5 and y > 0.1, "%s fährt %s auf die 15-cm-Kante (nach %.1f s)" % [model, "mit Anlauf" if run_up else "aus dem Stand", t])
+			step.queue_free()
+			await _remove(v)
+
+
 # --- Unfall ---
 
 func _test_crash() -> void:
@@ -241,6 +302,8 @@ func _test_crash() -> void:
 	var v = _car("van", Vector3(0, 0, 0))
 	await wait(1.0)
 	var parts_before: int = CarFxC.part_count()
+	var gs: Node = root.get_node("GameState")
+	gs.health = 100.0
 	v.linear_velocity = -v.global_transform.basis.z * (50.0 / 3.6)
 	v.test_input = Vector2(0, 0)
 	var crashed := [0.0, 0]
@@ -256,6 +319,10 @@ func _test_crash() -> void:
 	ok(crashed[1] == 1, "Das Signal crashed kommt genau einmal (%d)" % crashed[1])
 	ok(v.last_impact > 9.0 and v.last_impact < 17.0, "Der Geschwindigkeitssprung passt zu 50 km/h (%.1f m/s)" % v.last_impact)
 	ok(sev >= 3, "Schadensstufe ab SCHWER (%d)" % sev)
+	ok(gs.health < 100.0 and gs.health > 0.0, "Der Fahrer nimmt Schaden, überlebt aber 50 km/h (Gesundheit %.1f)" % gs.health)
+	var tunnel: Node = CarFxC._tunnel_layer
+	ok(tunnel != null and is_instance_valid(tunnel), "Nach dem harten Aufprall gibt es den Tunnelblick")
+	ok(v._tunnel_t > 0.0, "Der Tunnelblick läuft nach 0,6 s noch (Rest %.2f s)" % v._tunnel_t)
 	ok(v.damage > 30.0 and v.damage < 80.0, "Schaden zwischen 30 und 80 (%.1f)" % v.damage)
 	ok(v.glass_level >= 1, "Scheiben sind gesprungen oder heraus (Stufe %d)" % v.glass_level)
 	ok(v.lost_parts.has("bumper_f"), "Die vordere Stoßstange ist abgefallen")

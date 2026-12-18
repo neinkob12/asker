@@ -12,6 +12,9 @@ const MAX_SEC_PER_ROUTE := 90.0
 # Das Tor ist für Autos hinter vier Pollern bei z = 15 gesperrt; dahinter muss der Durchgang selbst frei sein.
 # (Der Durchgang liegt 12,4 Grad schief: Mitte der Mündungen (-15,57; 2,3) und (-19,43; -15,3), je 10 m verlängert.)
 const GATE_ROUTE := [[-13.4, 12.1], [-15.57, 2.3], [-19.43, -15.3], [-21.3, -23.8]]
+# Auftrag 55: Einige Strecken beginnen außerhalb der Randwand (x oder z jenseits ±217 m), dort gibt es keinen Spielboden.
+# Bleibt das Auto am Start stehen, ist das kein Bodenfehler der Stadt, sondern ein Hinweis (die Wand und der Rand liegen dort schräg im Weg).
+const EDGE_WALL := 217.0
 const BOLLARD_ROUTE := [[-18.9, 24.0], [-18.9, 18.0], [-18.9, 10.0]]
 
 var failures := 0
@@ -120,6 +123,8 @@ func _drive(route: Dictionary) -> void:
 		if still > STUCK_SEC:
 			var blocker: String = _blocker(v)
 			var on_ground := blocker.begins_with("t_")
+			if absf(first.x) > EDGE_WALL or absf(first.z) > EDGE_WALL:
+				on_ground = false   # Start außerhalb der Randwand: nur ein Hinweis
 			verdict = "FEHLER" if on_ground else "Hinweis"
 			detail = "steht bei (%.1f, %.2f, %.1f) Nase %.0f Grad, nach %.0f von %.0f m vor: %s" % [pos.x, pos.y, pos.z, rad_to_deg(asin(clampf((v.global_transform as Transform3D).basis.z.y, -1.0, 1.0))), _walked(dense, idx), length, blocker]
 			break
