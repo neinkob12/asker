@@ -75,6 +75,8 @@ const WALL_DROP := 0.11             # und sinken (m)
 const WALL_TILT := 26.0             # Waffe kippt nach oben (Grad)
 const WALL_SPEED := 9.0
 const WALL_MASK := 1 | 4 | 8 | 32   # Welt, Fahrzeuge, Passanten, Gegenstände (der Spieler selbst ist Ebene 2)
+const WALL_MARGIN := 0.04           # so viel Luft (m) bleibt zwischen Waffenspitze und Wand: die Waffe rückt nach hinten, bis sie nicht mehr eindringt
+const WALL_OPEN_SPEED := 3.0        # so schnell (m/s) wird der gemerkte Wandabstand wieder größer, wenn die Wand weg ist (kleiner werden gilt sofort)
 
 # --- Waffe ziehen, zielen, Rückstoß ---
 const DRAW_TIME := 0.3
@@ -99,24 +101,24 @@ const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_han
 
 ## Je Waffe: `scale` (Maßstab im Arm), `pos` (Faust um den Griff, im Maßstab des Arms), `yaw_hip` (Drehung zur Bildmitte aus der Hüfte),
 ## `kick_deg` (Kippen der Hand beim Schuss), `slide_back` (beweglicher Teil beim Schuss, m), `eject` ("fire", "pump", "reload", ""),
-## `flash` (Größe des Mündungsfeuers), `ads_y` (Höhe der Mündung im Bild beim Zielen, m), `reload` ("mag", "cylinder", "shells", ""),
+## `flash` (Größe des Mündungsfeuers), `reach` (Abstand der Spitze von der Kamera in der Hüfthaltung, m: so weit rückt die Waffe vor einer Wand zurück), `ads_y` (Höhe der Mündung im Bild beim Zielen, m), `reload` ("mag", "cylinder", "shells", ""),
 ## `support` ("legacy" feste Stützhand, "rod" Vorderschaft von unten, "vertical" senkrechter Griff), `pump_delay` (nur Pumpe).
 const WEAPONS := {
-	"pistol": {"scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 9.0, "slide_back": 0.034,
+	"pistol": {"reach": 0.74, "scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 9.0, "slide_back": 0.034,
 		"eject": "fire", "flash": 0.05, "ads_y": -0.012, "reload": "mag", "support": "legacy",
 		"right_hip": Vector3(0.2, -0.22, -0.46), "right_rot": Vector3(3, 3, -88)},
-	"revolver": {"scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 13.0, "slide_back": 0.0,
+	"revolver": {"reach": 0.78, "scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 13.0, "slide_back": 0.0,
 		"eject": "reload", "flash": 0.07, "ads_y": -0.012, "reload": "cylinder", "support": "legacy",
 		"right_hip": Vector3(0.2, -0.22, -0.46), "right_rot": Vector3(3, 3, -88)},
-	"smg": {"scale": 1.05, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 24.0, "kick_deg": 5.0, "slide_back": 0.03,
+	"smg": {"reach": 0.82, "scale": 1.05, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 24.0, "kick_deg": 5.0, "slide_back": 0.03,
 		"eject": "fire", "flash": 0.055, "ads_y": -0.02, "reload": "mag", "support": "vertical",
 		"right_hip": Vector3(0.21, -0.24, -0.4), "right_rot": Vector3(3, 3, -88)},
-	"shotgun": {"scale": 0.82, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 22.0, "kick_deg": 12.0, "slide_back": 0.075,
+	"shotgun": {"reach": 1.0, "scale": 0.82, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 22.0, "kick_deg": 12.0, "slide_back": 0.075,
 		"eject": "pump", "flash": 0.09, "ads_y": -0.026, "reload": "shells", "support": "rod", "pump_delay": 0.32,
 		"right_hip": Vector3(0.22, -0.26, -0.4), "right_rot": Vector3(3, 3, -88)},
-	"bat": {"scale": 1.0, "pos": Vector3(0.0, -0.025, -0.085), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
+	"bat": {"reach": 0.66, "scale": 1.0, "pos": Vector3(0.0, -0.025, -0.085), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
 		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": "handle"},
-	"knife": {"scale": 1.25, "pos": Vector3(0.0, -0.022, -0.082), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
+	"knife": {"reach": 0.64, "scale": 1.25, "pos": Vector3(0.0, -0.022, -0.082), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
 		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": ""},
 }
 

@@ -683,6 +683,37 @@ func _edge_cases(world: Node3D) -> void:
 		ok(finite_all and ortho, "%s: alle 1001 Zwischenbilder endlich und eine echte Drehung" % name)
 		ok(min_perp > 0.1, "%s: Kopfrichtung und Unterarm nie fast parallel (kleinster Abstand %.2f)" % [name, min_perp])
 
+	print("== Randfälle: lange Waffen dicht vor einer Wand")
+	for id in WeaponModels.IDS:
+		var worst_pen := -9.0
+		var line := ""
+		for d in [0.7, 0.45, 0.25]:
+			var wall := StaticBody3D.new()
+			wall.collision_layer = 1
+			var ws := CollisionShape3D.new()
+			var wb := BoxShape3D.new()
+			wb.size = Vector3(6, 6, 0.2)
+			ws.shape = wb
+			wall.add_child(ws)
+			world.add_child(wall)
+			wall.position = Vector3(0, 0, -(float(d) + 0.1))       # vordere Fläche genau `d` vor der Kamera
+			await frames(2)
+			hands.set_weapon(id)
+			_step(100)
+			var tip := cam.to_local((hands.weapon_node.find_child("Muzzle", true, false) as Node3D).global_position)
+			var pen := -tip.z - float(d)                            # wie weit die Spitze in die Wand ragt (m)
+			worst_pen = maxf(worst_pen, pen)
+			line += " %.2f m: %+.2f" % [d, pen]
+			hands.set_weapon("")
+			_step(70)
+			wall.queue_free()
+			await frames(2)
+			_step(60)
+		ok(worst_pen < 0.04, "%s: Spitze ragt nicht in die Wand (Eindringen je Abstand:%s)" % [id, line])
+	hands.set_weapon("")
+	_step(60)
+	ok(hands.wall_amount < 0.05, "nach den Wänden: Wandschutz wieder aus (%.2f)" % hands.wall_amount)
+
 	print("== Randfälle: Dauerfeuer, Nachladen und Wechsel, Aussehen, Zittern")
 	hands.set_weapon("smg")
 	_step(40)

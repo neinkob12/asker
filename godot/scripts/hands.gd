@@ -68,6 +68,7 @@ var reload_progress := -1.0         # 0..1 beim Nachladen, sonst −1
 var swing_t := -1.0                 # 0..1 im Hieb, sonst −1
 var swing_kind := ""
 var wall_amount := 0.0              # 0..1: wie dicht vor einer Wand die Hände sind
+var wall_dist := 99.0               # gemerkter Abstand zur Wand vor der Kamera (m), 99 = keine in Reichweite
 var land_amount := 0.0              # Landestoß, fällt von selbst
 var strain := 0.0                   # von außen: Anstrengung/Angst 0..1 (zusätzlich zur Gesundheit)
 var muzzle_flash: Node3D            # Mündungsfeuer an der Mündung der Waffe
@@ -916,17 +917,36 @@ func _watch_wall(delta: float) -> void:
 	if not HandsBalance.WALL_GUARD or not is_inside_tree():
 		return
 	var target := 0.0
+	var seen := 99.0
 	var world := get_world_3d()
 	if world != null:
 		var from := global_position
-		var to := from + (-global_basis.z).normalized() * HandsBalance.WALL_REACH
+		# der Strahl reicht so weit wie die Waffe lang ist (die Schrotflinte ragt über einen Meter vor die Kamera)
+		var reach := maxf(HandsBalance.WALL_REACH, _weapon_reach() + HandsBalance.WALL_MARGIN + 0.1)
+		var to := from + (-global_basis.z).normalized() * reach
 		var q := PhysicsRayQueryParameters3D.create(from, to, HandsBalance.WALL_MASK)
 		q.collide_with_areas = false
 		var hit := world.direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			var d := from.distance_to(hit["position"] as Vector3)
+			seen = d
 			target = clampf(1.0 - d / HandsBalance.WALL_REACH, 0.0, 1.0)
 	wall_amount = move_toward(wall_amount, target, delta * HandsBalance.WALL_SPEED)
+	# näher kommen gilt sofort (die Spitze darf nie in die Wand ragen), Weggehen mit Verzögerung (kein Zucken an Kanten)
+	wall_dist = seen if seen < wall_dist else move_toward(wall_dist, seen, delta * HandsBalance.WALL_OPEN_SPEED)
+
+
+## Abstand der Waffenspitze von der Kamera in der Hüfthaltung (aus den Daten, 0 ohne Waffe).
+func _weapon_reach() -> float:
+	return float(_wp.get("reach", 0.0)) if weapon_id != "" else 0.0
+
+
+## So weit (m) muss die Waffe zurückrücken, damit ihre Spitze vor der Wand bleibt (0 ohne Wand oder ohne Waffe).
+func _wall_retreat() -> float:
+	var reach := _weapon_reach()
+	if reach <= 0.0:
+		return 0.0
+	return clampf(reach + HandsBalance.WALL_MARGIN - wall_dist, 0.0, reach + 0.3)
 
 
 ## Stärke des Zitterns 0..1 aus niedriger Gesundheit und `strain`.
@@ -1019,6 +1039,7 @@ func _weapon_pose(i: int) -> Dictionary:
 	var eased := dr * dr * (3.0 - 2.0 * dr)
 	var kind := weapon_hold
 	var wall := wall_amount
+	var back := maxf(HandsBalance.WALL_PULL_BACK * wall, _wall_retreat())       # Zurückrücken vor einer Wand: mindestens der feste Anteil, bei langen Waffen mehr
 	if kind == "pistol" or kind == "two_hand":
 		var hip: Vector3 = wp.get("right_hip", Vector3(0.2, -0.22, -0.46))
 		var rot: Vector3 = wp.get("right_rot", Vector3(3, 3, -88))
@@ -1037,7 +1058,7 @@ func _weapon_pose(i: int) -> Dictionary:
 			pr.x += 0.03 * w
 			rr.x += 20.0 * w
 			rr.z += -12.0 * w
-		pr = Vector3(pr.x, pr.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, pr.z + 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall)
+		pr = Vector3(pr.x, pr.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, pr.z + 0.12 * eased + back)
 		rr.x += 38.0 * eased + HandsBalance.WALL_TILT * wall
 		if right:
 			p = pr
@@ -1062,7 +1083,7 @@ func _weapon_pose(i: int) -> Dictionary:
 					var m := smoothstep(0.1, 0.3, reload_progress) * (1.0 - smoothstep(0.7, 0.9, reload_progress))
 					p.x += 0.07 * m
 					p.y -= 0.05 * m
-				p = Vector3(p.x, p.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, p.z + 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall)
+				p = Vector3(p.x, p.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, p.z + 0.12 * eased + back)
 				r.x += 38.0 * eased + HandsBalance.WALL_TILT * wall
 				f = PackedFloat32Array(HandsBalance.FINGERS_PISTOL_L)
 			else:
@@ -1083,7 +1104,7 @@ func _weapon_pose(i: int) -> Dictionary:
 			kp["p"] = (kp["p"] as Vector3) + Vector3(0, sway, 0)
 		var pr: Vector3 = kp["p"]
 		var rr := _melee_rot(kp["d"], kp["f"])
-		pr = Vector3(pr.x, pr.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, pr.z + 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall)
+		pr = Vector3(pr.x, pr.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, pr.z + 0.12 * eased + back)
 		rr.x += 38.0 * eased + HandsBalance.WALL_TILT * wall
 		if right:
 			p = pr
