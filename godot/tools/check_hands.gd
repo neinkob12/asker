@@ -214,6 +214,35 @@ func _run() -> void:
 		_step(5)
 	ok(all_poses, "Ruhe, Deckung, Übergabe, Joint: alle Zahlen gültig")
 	ok(cuts == 0, "kein offenes Armende im Bild (%d)" % cuts)
+	print("== Handy")
+	hands.mode = Hands.Mode.REST
+	_step(30)
+	ok(hands.start_phone(0.0), "Handy nehmen klappt mit freien Händen")
+	_step(60)
+	var pc := 0
+	for aspect in [16.0 / 9.0, 21.0 / 9.0]:
+		pc += hands.visible_cuts(78.0, aspect, 0.06)
+	ok(hands.mode == Hands.Mode.PHONE and hands.prop_phone.visible and hands.is_busy(), "Handy: Haltung Handy, Handy sichtbar, Hände beschäftigt")
+	ok(_hand_state_ok() and pc == 0, "Handy: alle Zahlen gültig, kein offenes Armende (%d)" % pc)
+	var phone_mp := cam.to_local(hands.prop_phone.global_position)
+	ok(phone_mp.z < -0.2 and phone_mp.z > -0.8 and absf(phone_mp.x) < 0.4 and phone_mp.y < 0.0 and phone_mp.y > -0.5, "Handy liegt im Blickfeld vor der Kamera (%.2f, %.2f, %.2f)" % [phone_mp.x, phone_mp.y, phone_mp.z])
+	hands.set_weapon("pistol")
+	_step(30)
+	ok(hands.weapon_id == "pistol" and hands.mode == Hands.Mode.GUN and not hands.prop_phone.visible, "Waffe ziehen steckt das Handy weg")
+	hands.set_weapon("")
+	_step(80)
+	hands.stop_phone()
+	ok(not hands.start_phone(0.0) or hands.mode == Hands.Mode.PHONE, "Handy: Aufruf nach dem Wegstecken bleibt gültig")
+	hands.stop_phone()
+	_step(20)
+	ok(hands.mode == Hands.Mode.REST and not hands.prop_phone.visible, "Handy weg: Ruhe, Handy unsichtbar")
+	hands.start_phone(0.5)
+	for k in 60:
+		hands.update_motion(0.016, 0.0, 0.0, false)
+	ok(hands.mode == Hands.Mode.REST and not hands.prop_phone.visible, "Handy mit Dauer verschwindet von selbst")
+	hands.mode = Hands.Mode.GUARD
+	hands.guard_time = 0.0
+	_step(5)
 	hands.mode = Hands.Mode.REST
 	for side in 2:
 		hands.punch(side)

@@ -14,6 +14,13 @@ const WALL_GUARD := true            # Hände weichen zurück, wenn vor der Kamer
 const TREMOR := true                # Zittern bei niedriger Gesundheit oder Anstrengung
 const SUPPORT_TRACKING := true      # Stützhand folgt dem Vorderschaft bzw. Griff der Waffe (Repetieren, Schwung)
 const LANDING := true               # Landestoß der Hände (auch ohne Zutun des Spielers erkannt)
+const SHOW_PHONE := true            # Handy in der offenen Hand (`Hands.start_phone`)
+
+# --- Handy in der Hand (Maße im Raum der Hand: X quer, Y dick, Z lang) ---
+const PHONE_SIZE := Vector3(0.072, 0.0088, 0.15)
+const PHONE_POS := Vector3(0.0, -0.037, -0.075)      # auf der Handfläche (die Fläche schaut nach −Y)
+const PHONE_TILT := 0.0                              # Grad um X: Neigung zusätzlich zur Handhaltung
+const PHONE_GLOW := 1.1                              # Helligkeit des Bildschirms
 
 # --- Körper, Aussehen (Standard; `Hands.set_look` überschreibt es, später wählbar) ---
 const ARM_SCALE := 1.0             # Maßstab der Arme (die frühere 1,32 wirkte nie: `basis` setzen überschreibt den Maßstab; alle Haltungen sind für 1,0 eingestellt)

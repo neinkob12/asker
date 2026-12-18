@@ -67,6 +67,7 @@ func _initialize() -> void:
 		"handover": func() -> void: hands.start_handover(9999.0, true),
 		"cash": func() -> void: hands.start_handover(9999.0, false),
 		"joint": func() -> void: hands.start_joint(9999.0),
+		"phone": func() -> void: hands.start_phone(0.0),
 		"gun": func() -> void: hands.set_weapon("pistol"),
 		"gun_aim": func() -> void:
 			hands.set_weapon("pistol")
@@ -121,6 +122,7 @@ func _initialize() -> void:
 		hands.prop_joint.visible = false
 		hands.handover_left = 0.0
 		hands.joint_left = 0.0
+		hands.stop_phone()
 		hands._remove_weapon()
 		hands.gun_drawn = false
 		hands.swing_t = -1.0

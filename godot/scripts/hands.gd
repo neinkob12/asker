@@ -11,7 +11,7 @@ extends Node3D
 signal swing_hit(kind: String)          # mitten im Hieb: hier zählt der Treffer
 signal swing_finished(kind: String)
 
-enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN }
+enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE }
 
 const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag oben
 
@@ -22,6 +22,7 @@ const POSE_PUNCH := {"p": Vector3(0.05, -0.13, -0.66), "r": Vector3(8, 3, -60), 
 const POSE_BLOCK := {"p": Vector3(0.09, -0.04, -0.42), "r": Vector3(64, 26, -76), "c": 1.0}
 const POSE_HAND := {"p": Vector3(0.13, -0.2, -0.5), "r": Vector3(14, 8, 172), "c": 0.1, "s": 0.8}
 const POSE_JOINT := {"p": Vector3(0.03, -0.1, -0.32), "r": Vector3(66, 14, -58), "f": [0.2, 0.75, 0.9, 0.9, 0.55]}
+const POSE_PHONE := {"p": Vector3(0.1, -0.2, -0.4), "r": Vector3(44, 6, 172), "f": [0.5, 0.55, 0.55, 0.5, 0.3]}
 const SPREAD_DIR := [1.0, 0.35, -0.35, -1.0]
 
 var mode := Mode.REST
@@ -40,6 +41,8 @@ var punch_len := 0.3
 var guard_time := 0.0
 var handover_left := 0.0
 var joint_left := 0.0
+var phone_left := 0.0
+var phone_hold := false              # Handy bleibt oben, bis `stop_phone` kommt
 var blocking := false
 var sway_t := 0.0
 var walk_amount := 0.0
@@ -47,6 +50,7 @@ var bob := 0.0
 var prop_cash: Node3D
 var prop_goods: Node3D
 var prop_joint: Node3D
+var prop_phone: Node3D
 var joint_glow: MeshInstance3D
 var punched_at := 0.0        # Zeit des Treffers im Schlag (0..1), für den Spieler
 
@@ -293,13 +297,13 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	if side == 1:
 		# Requisiten der rechten Hand: Geldbündel, Tütchen, Joint, dazu der Halter für die Waffe
 		prop_cash = Node3D.new()
-		prop_cash.position = Vector3(0, 0.03, -0.1)
+		prop_cash.position = Vector3(0, -0.034, -0.085)
 		_box(prop_cash, Vector3(0.07, 0.02, 0.11), Vector3(0, 0, 0), Color(0.42, 0.55, 0.38))
 		_box(prop_cash, Vector3(0.072, 0.008, 0.03), Vector3(0, 0.012, 0), Color(0.82, 0.78, 0.6))
 		prop_cash.visible = false
 		arm.add_child(prop_cash)
 		prop_goods = Node3D.new()
-		prop_goods.position = Vector3(0, 0.035, -0.09)
+		prop_goods.position = Vector3(0, -0.04, -0.085)
 		_box(prop_goods, Vector3(0.07, 0.028, 0.085), Vector3(0, 0, 0), Color(0.86, 0.88, 0.82))
 		_box(prop_goods, Vector3(0.05, 0.03, 0.05), Vector3(0, 0.004, 0), Color(0.42, 0.62, 0.28))
 		prop_goods.visible = false
@@ -311,10 +315,61 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		joint_glow = _cyl(prop_joint, 0.0075, 0.0075, 0.012, Vector3(0, 0, -0.05), Color(1.0, 0.5, 0.15), 6)
 		prop_joint.visible = false
 		arm.add_child(prop_joint)
+		if HandsBalance.SHOW_PHONE:
+			prop_phone = _build_phone()
+			arm.add_child(prop_phone)
 		weapon_mount = Node3D.new()
 		weapon_mount.name = "WeaponMount"
 		arm.add_child(weapon_mount)
 	return arm
+
+
+## Das Handy auf der offenen Hand: dunkler Körper mit abgerundeten Kanten, leuchtender Bildschirm (Verlauf mit ein paar Balken).
+func _build_phone() -> Node3D:
+	var size: Vector3 = HandsBalance.PHONE_SIZE
+	var root := Node3D.new()
+	root.name = "Phone"
+	root.position = HandsBalance.PHONE_POS
+	root.rotation_degrees = Vector3(HandsBalance.PHONE_TILT, 0, 0)
+	var kit := ModelKit.new()
+	kit.box(Vector3.ZERO, size, Color(0.07, 0.07, 0.085, ModelKit.POLY), 0.006)
+	_mi(root, kit.to_mesh(), _gun_mat(), "Body")
+	var screen := MeshInstance3D.new()
+	screen.name = "Screen"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size.x - 0.008, size.z - 0.012)
+	screen.mesh = quad
+	screen.layers = 2
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	screen.rotation = Vector3(deg_to_rad(90), 0, 0)               # die Fläche schaut nach −Y, zur Handfläche hin
+	screen.position = Vector3(0, -size.y * 0.5 - 0.0004, 0)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_texture = _screen_texture()
+	sm.albedo_color = Color(1, 1, 1)
+	sm.emission_enabled = true
+	sm.emission_texture = sm.albedo_texture
+	sm.emission_energy_multiplier = HandsBalance.PHONE_GLOW
+	screen.material_override = sm
+	root.add_child(screen)
+	root.visible = false
+	return root
+
+
+static func _screen_texture() -> ImageTexture:
+	var w := 24
+	var h := 48
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in h:
+		var t := float(y) / float(h - 1)
+		var base := Color(0.16, 0.3, 0.52).lerp(Color(0.05, 0.1, 0.22), t)
+		for x in w:
+			img.set_pixel(x, y, base)
+	for bar in [[6, 14, 0.9], [10, 20, 0.6], [14, 17, 0.6], [30, 20, 0.35], [34, 14, 0.35], [38, 20, 0.35]]:
+		for y in range(int(bar[0]), int(bar[0]) + 2):
+			for x in range(2, 2 + int(bar[1])):
+				img.set_pixel(x, y, Color(0.8, 0.88, 1.0) * float(bar[2]))
+	return ImageTexture.create_from_image(img)
 
 
 # --- Haltungen ---
@@ -339,6 +394,8 @@ func _pose_for(i: int) -> Dictionary:
 			base = POSE_HAND if right else POSE_REST
 		Mode.JOINT:
 			base = POSE_JOINT if right else POSE_GUARD
+		Mode.PHONE:
+			base = POSE_PHONE if right else POSE_REST
 	var p: Vector3 = base["p"]
 	var r: Vector3 = base["r"]
 	if not right:
@@ -375,6 +432,7 @@ func set_weapon(id: String, hold := "") -> void:
 		return
 	if id == weapon_id and gun_drawn and not _holstering:
 		return
+	stop_phone()                      # wer eine Waffe zieht, steckt das Handy weg
 	_install_weapon(id, hold)
 	gun_drawn = true
 	mode = Mode.GUN
@@ -648,8 +706,29 @@ func start_joint(duration: float) -> void:
 	prop_joint.visible = true
 
 
+## Handy in die offene Hand nehmen (nur ohne Waffe). `duration` 0 = bleibt, bis `stop_phone` kommt. Gibt zurück, ob es geklappt hat.
+func start_phone(duration := 0.0) -> bool:
+	if not HandsBalance.SHOW_PHONE or prop_phone == null or gun_drawn or _holstering or is_busy():
+		return false
+	mode = Mode.PHONE
+	phone_hold = duration <= 0.0
+	phone_left = duration
+	prop_phone.visible = true
+	punch_t = -1.0
+	return true
+
+
+func stop_phone() -> void:
+	phone_hold = false
+	phone_left = 0.0
+	if prop_phone != null:
+		prop_phone.visible = false
+	if mode == Mode.PHONE:
+		mode = Mode.REST
+
+
 func is_busy() -> bool:
-	return mode == Mode.HANDOVER or mode == Mode.JOINT
+	return mode == Mode.HANDOVER or mode == Mode.JOINT or mode == Mode.PHONE
 
 
 func update_motion(delta: float, move_speed: float, bob_phase: float, block_held: bool) -> void:
@@ -668,6 +747,11 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		if joint_left <= 0.0:
 			mode = Mode.REST
 			prop_joint.visible = false
+	elif mode == Mode.PHONE:
+		if not phone_hold:
+			phone_left -= delta
+			if phone_left <= 0.0:
+				stop_phone()
 	elif gun_drawn or _holstering:
 		mode = Mode.GUN
 	else:
