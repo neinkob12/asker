@@ -46,16 +46,20 @@ Eingriffe in andere Dateien (klein, örtlich, alle mit „Auftrag 55“ kommenti
 2. `TrafficSystem.detach_two_wheeler`: Fahrzeug aus `TrafficSim` (`remove_vehicle`, Reservierungen weg), Eintrag aus `bodies`, leerer Körper wird freigegeben.
 3. `FallenBike` (RigidBody3D, Ebene 32, Gruppen `physprops`, `road_obstacles`) übernimmt das Modell: Form = dünne hohe Platte (Rahmen und Räder)
    plus Lenker und Sattel oben, Reibung 0,85, Dämpfung `BIKE_*`. Es startet mit 80 % des Tempos, einer Drehung zur Seite und dem Stoß.
-   Die Räder drehen noch kurz (`WHEEL_SPIN_DECAY`). Autos halten vor ihm (Hindernis).
+   Die Räder drehen noch kurz (`WHEEL_SPIN_DECAY`). Autos halten vor ihm (Hindernis). Es stößt nur an die Welt (Maske 1): Der Fahrer
+   (Ragdoll-Knochen) sitzt beim Abwurf noch auf dem Rad, und Autos des Verkehrs sind bewegte Körper ohne Masse, die es sonst wie
+   ein Schneepflug vor sich herschieben würden; Geschwindigkeit und Drehung sind zusätzlich begrenzt (`MAX_SPEED`, `MAX_SPIN`).
 4. Der Fahrer wird ein `Pedestrian` mit dem Aussehen des Fahrers (gleicher Seed), `health` = 55 minus Schaden und Sturz; zwei Physikbilder
    später beginnt die Ragdoll mit dem Schwung des Rades (`LAUNCH_KEEP_SPEED`) und dem Stoß. Tot (`kill`): bleibt liegen. Schwer verletzt
    (`stay_down`): bleibt liegen. Sonst steht er auf (`can_get_up_always`).
 5. Liegt das Rad ruhig (0,7 s unter 0,12 m/s) oder ist es 9 s unterwegs, wird es ein ganz normales `TwoWheeler` auf der Seite
    (`Riding.adopt`, `lay_down`): aufsteigbar, ohne Fahrer. Der Starrkörper verschwindet; der Wechsel springt nicht (gleiche Neigung 1,35 rad).
+   Ein liegendes Rad hat nur noch die flache Kapsel am Boden (die stehende Kapsel des Fahrers ist aus), sonst finge sie Schüsse, Fäuste und
+   Schritte in 1,25 m Höhe ab.
 6. Nach dem Aufstehen würfelt der Fahrer (fester Samen `SEED`): flieht 50 %, pöbelt 25 % (4,5 s, dann flieht er), ruft die Polizei 13 %
    (5 s am Telefon, dann `crime` `assault` mit `witness`), geht auf den Spieler los 12 % (geschlagene 32 %).
 7. Aufräumen: Räder nach 50 s, wenn der Spieler weiter als 14 m weg ist (oder weiter als 80 m); Fahrer nach der Flucht; Tote nach 40 s
-   außer Sicht. Höchstens 8 Fahrer und 8 Räder zugleich.
+   außer Sicht; wer weiter als 80 m vom Spieler weg ist, geht in jeder Phase. Höchstens 8 Fahrer und 8 Räder zugleich.
 
 ## Ereignisse
 

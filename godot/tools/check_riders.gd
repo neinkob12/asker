@@ -64,6 +64,10 @@ func _initialize() -> void:
 		await _check_physics()
 		_finish()
 		return
+	if only == "soak":
+		await _check_soak()
+		_finish()
+		return
 	await _check_pull()
 	await _check_hint_range()
 	await _check_punch()
@@ -570,6 +574,39 @@ func _check_cheats() -> void:
 			var msg3: String = r[2].call()
 			ok(msg3 == "Fahrer abgeworfen", "Knopf „Nächsten Fahrer vom Rad werfen“: %s" % msg3)
 	await frames(30)
+
+
+## Dauerprobe (nur mit `--only=soak`): zwei Minuten lang jede Sekunde ein Fahrer im Verkehr, der gleich abgeworfen wird; zählt
+## hängende Verweise und die Obergrenzen. Skriptfehler stehen im Protokoll („SCRIPT ERROR“).
+func _check_soak() -> void:
+	print("Dauerprobe")
+	var max_riders := 0
+	var max_bikes := 0
+	var thrown := 0
+	for sec in 120:
+		var b = spawn("bike" if sec % 2 == 0 else "scooter", sec % 3 != 0)
+		if b != null:
+			await frames(2)
+			if is_instance_valid(b) and b.has_method("has_rider") and b.has_rider():
+				var r: Dictionary = rs.knock_off(b, {"impulse": Vector3(1, 0, 0) * (2.0 + sec % 5), "cause": "test"})
+				if bool(r["ok"]):
+					thrown += 1
+		await frames(58)
+		max_riders = maxi(max_riders, rs.riders.size())
+		max_bikes = maxi(max_bikes, rs.landed.size() + get_nodes_in_group("fallen_bikes").size())
+		if sec % 20 == 10:
+			# der Spieler geht ein Stück, damit Aufräumen und Nachladen des Verkehrs mitlaufen
+			main.player.global_position += Vector3(25, 0, 0)
+	print("  Abwürfe %d, höchstens %d Fahrer und %d Räder gleichzeitig" % [thrown, max_riders, max_bikes])
+	ok(thrown >= 60, "viele Abwürfe gelungen (%d)" % thrown)
+	ok(max_riders <= 12, "Fahrer bleiben unter der Grenze (%d)" % max_riders)
+	ok(max_bikes <= 14, "Räder bleiben unter der Grenze (%d)" % max_bikes)
+	var live := 0
+	for e in rs.riders:
+		if not is_instance_valid(e["ped"]):
+			live += 1
+	ok(live == 0, "keine hängenden Verweise")
+	ok(tr.sim.overlaps(0.05) == 0, "keine Überlappung im Verkehr")
 
 
 func _check_hygiene() -> void:
