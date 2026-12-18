@@ -17,7 +17,11 @@ const SPECS := {
 
 ## Unterordner von assets/vehicles/ mit den Autos aus dem Kenney Car Kit (CC0, umgewandelt mit tools/build_kenney_cars.py).
 ## "kenney" = Autos aus dem Kenney Car Kit (zum Ausprobieren an, sie sehen kantiger aus; Vergleich in tools/shot_cars.gd). Leer = die alten eigenen Modelle. Gilt nur für Namen, zu denen es dort eine Datei gibt (Bus und Bahn bleiben).
-static var folder := "kenney"
+static var folder := ""
+
+## Fahrgefühl der Kenney-Autos auf den alten Modellen: Die Physik rechnet mit diesem Radradius (m), das sichtbare Rad bleibt, wie es ist
+## (Auto steht und fährt etwas höher, größere Räder rollen ruhiger über Bordstein und Gleise). 0 = jedes Auto rechnet mit seinem eigenen Rad.
+static var physics_wheel_radius := 0.405
 
 static var _merged: Dictionary = {}
 static var _far: Dictionary = {}
@@ -136,9 +140,10 @@ static func parts(name: String) -> Dictionary:
 			var wm := (child as MeshInstance3D).mesh as ArrayMesh
 			_replace_materials(wm, dummy)
 			var id := String(child.name).substr(6)
+			var mesh_r := wm.get_aabb().size.y * 0.5
 			info["wheels"].append({
 				"id": id, "pos": (child as Node3D).position, "mesh": wm,
-				"radius": wm.get_aabb().size.y * 0.5, "steer": id.begins_with("f"),
+				"radius": mesh_r, "phys_radius": maxf(mesh_r, physics_wheel_radius), "steer": id.begins_with("f"),
 				"left": (child as Node3D).position.x < 0.0,
 			})
 	root.free()
