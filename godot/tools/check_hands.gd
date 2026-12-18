@@ -706,6 +706,10 @@ func _edge_cases(world: Node3D) -> void:
 			_step(100)
 			var tip := cam.to_local((hands.weapon_node.find_child("Muzzle", true, false) as Node3D).global_position)
 			var pen := -tip.z - float(d)                            # wie weit die Spitze in die Wand ragt (m)
+			# auch die Mitte beider Fäuste darf nicht in der Wand stecken
+			for side in 2:
+				var fist := cam.to_local(hands.arms[side].global_transform * Vector3(0, -0.03, -0.075))
+				pen = maxf(pen, -fist.z - float(d))
 			worst_pen = maxf(worst_pen, pen)
 			line += " %.2f m: %+.2f" % [d, pen]
 			hands.set_weapon("")
@@ -713,7 +717,7 @@ func _edge_cases(world: Node3D) -> void:
 			wall.queue_free()
 			await frames(2)
 			_step(60)
-		ok(worst_pen < 0.04, "%s: Spitze ragt nicht in die Wand (Eindringen je Abstand:%s)" % [id, line])
+		ok(worst_pen < 0.04, "%s: Spitze und Fäuste ragen nicht in die Wand (Eindringen je Abstand:%s)" % [id, line])
 	hands.set_weapon("")
 	_step(60)
 	ok(hands.wall_amount < 0.05, "nach den Wänden: Wandschutz wieder aus (%.2f)" % hands.wall_amount)

@@ -1143,8 +1143,8 @@ func _weapon_pose(i: int) -> Dictionary:
 			var g: Dictionary = POSE_GUARD
 			p = g["p"]
 			r = g["r"]
-			p = Vector3(-p.x - 0.02, p.y - 0.34 * eased, p.z + 0.12 * eased)
-			r = Vector3(r.x + 38.0 * eased, -r.y, -r.z)
+			p = Vector3(-p.x - 0.02, p.y - 0.34 * eased - HandsBalance.WALL_DROP * wall, p.z + 0.12 * eased + back)    # Deckungshand weicht vor der Wand mit
+			r = Vector3(r.x + 38.0 * eased + HandsBalance.WALL_TILT * wall, -r.y, -r.z)
 			f = PackedFloat32Array([0.8, 0.85, 0.9, 0.9, 0.7])
 	return {"p": p, "r": r, "f": f, "s": spread}
 
