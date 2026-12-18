@@ -25,6 +25,7 @@ var _peds: Array = []                      # Passanten dieses Bildes
 var _pos: Array = []                       # ihre Lage (Hüfte bei Liegenden)
 var _down: Array = []                      # liegt (Ragdoll, K.O., tot)?
 var _ped_serial := 0
+var _audio: Node                           # Klänge (impact_audio.gd), `played` für Prüfungen
 
 
 func setup(g: Node) -> void:
@@ -33,6 +34,9 @@ func setup(g: Node) -> void:
 	_rng.seed = B.SEED
 	if B.ENABLED and B.TRAM_ENABLED and B.TRAM_PLAYER_ENABLED:
 		add_to_group("impact_tram_player")        # sagt der Bahn: den Spieler im Gleis behandelt dieses System
+	_audio = preload("res://scripts/impact/impact_audio.gd").new()
+	_audio.name = "Audio"
+	add_child(_audio)
 	Events.on("cheats_collect", _on_cheats_collect)
 	set_physics_process(B.ENABLED)
 
@@ -349,8 +353,7 @@ func _hit_player_by_tram(player: Node3D, _node: Node, from_pos: Vector3, right: 
 	last_hit["stage"] = "player"
 	Events.send("tram_hit", info)
 	Events.send("blood_burst", {"pos": player.global_position + Vector3(0, 1.0, 0), "dir": side + Vector3(0, 0.3, 0), "amount": 0.5, "stain": false})
-	Sfx.play_at("hit", player.global_position, B.SOUND_HIT_DB)
-	Sfx.play_at("thud", player.global_position, B.SOUND_THUD_DB)
+	_sound("tram_hit", player.global_position + Vector3(0, 0.8, 0), B.SOUND_TRAM_DB)
 
 
 ## Die Bahn über Liegenden: alle `OVERRUN_REPEAT` Sekunden Blut und Schaden, Leichen rutschen mit.
@@ -454,6 +457,13 @@ func _mark_dead(ped: Pedestrian) -> void:
 	ped.stay_down = true
 
 
+## Eigener Klang (impact_audio.gd); fehlt die Datei, nimmt es die Klänge des Kerns als Ersatz.
+func _sound(key: String, pos: Vector3, db: float) -> void:
+	if _audio != null and _audio.call("play", key, pos, db, B.SOUND_UNIT):
+		return
+	Sfx.play_at("hit" if key != "overrun" else "thud", pos, B.SOUND_HIT_DB if key != "overrun" else B.SOUND_THUD_DB)
+
+
 ## Ereignisse, Blut, Ton, Panik, Polizei: alles, was nach einem Treffer folgt.
 func _after_hit(res: Dictionary, by: String) -> void:
 	var ped: Pedestrian = res["ped"]
@@ -466,8 +476,13 @@ func _after_hit(res: Dictionary, by: String) -> void:
 	if dmg > 0.0:
 		var amount := clampf(dmg / Balance.PED_HEALTH, 0.2, 1.6)
 		Events.send("blood_burst", {"pos": p + Vector3(0.0, 0.8, 0.0), "dir": Vector3(res["dir"]) + Vector3(0.0, 0.5, 0.0), "amount": amount})
-		Sfx.play_at("hit", p + Vector3(0, 1.0, 0), B.SOUND_HIT_DB)
-		Sfx.play_at("thud", p, B.SOUND_THUD_DB)
+		var heavy := str(res.get("stage", "")) in ["hard", "lethal"]
+		if by == "tram":
+			_sound("tram_hit", p + Vector3(0, 0.8, 0), B.SOUND_TRAM_DB)
+		elif heavy:
+			_sound("body_hit_hard", p + Vector3(0, 0.8, 0), B.SOUND_HARD_DB)
+		else:
+			_sound("body_hit", p + Vector3(0, 0.8, 0), B.SOUND_BODY_DB)
 	_scare(p, ped)
 	if by == "player":
 		var sev := B.KILL_SEVERITY if killed else B.CRIME_SEEN_SEVERITY
@@ -536,7 +551,7 @@ func _overrun(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, speed: floa
 	last_hit = res.duplicate()
 	Events.send("vehicle_hit_ped", {"ped": ped, "by": by, "speed": speed, "damage": res["damage"], "killed": died, "pos": p, "overrun": true})
 	Events.send("blood_burst", {"pos": p + Vector3(0.0, 0.1, 0.0), "dir": d3 * 0.5 + Vector3(0.0, 0.6, 0.0), "amount": B.OVERRUN_BLOOD})
-	Sfx.play_at("thud", p, B.SOUND_THUD_DB + 1.0)
+	_sound("overrun", p, B.SOUND_OVERRUN_DB)
 	if by == "player" and not was_dead:
 		Events.send("crime", {"kind": "kill" if died else "run_over", "pos": p, "severity": B.KILL_SEVERITY if died else B.CRIME_SEEN_SEVERITY})
 	if not was_dead:

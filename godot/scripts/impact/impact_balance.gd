@@ -72,8 +72,13 @@ const OVERRUN_BLOOD := 0.55              # Blutmenge je Achse (1 = ein Treffer)
 const PANIC_RADIUS := 16.0               # so nah erschrecken andere Passanten und laufen weg
 const CRIME_SEEN_SEVERITY := 55.0        # Schwere des Verbrechens `run_over`, getötet: `KILL_SEVERITY`
 const KILL_SEVERITY := 90.0
-const SOUND_HIT_DB := -1.0               # Lautstärke des Aufpralls (dB)
+const SOUND_HIT_DB := -1.0               # Ersatzklang (Sfx "hit"), falls die eigenen Dateien fehlen (dB)
 const SOUND_THUD_DB := -3.0
+const SOUND_BODY_DB := 0.0               # eigene Klänge `assets/audio/impact/`: leichter Aufprall
+const SOUND_HARD_DB := 2.0               # harter Aufprall
+const SOUND_OVERRUN_DB := 0.0            # Überrollen
+const SOUND_TRAM_DB := 5.0               # Bahn erfasst jemanden
+const SOUND_UNIT := 12.0                 # Reichweite (unit_size des räumlichen Players)
 
 # --- Verkehr ---
 const TRAFFIC_HOLD := 6.0                # so lange bleibt ein Verkehrsauto nach dem Treffer stehen (Warnblinker, Fahrer sitzt)

@@ -177,6 +177,10 @@ func part_car() -> void:
 		var gore = main.systems["crime"].gore if main.systems.has("crime") else null
 		if gore != null:
 			ok(gore.stain_count() >= 1, "12 m/s: ein Blutfleck liegt am Boden (%d)" % gore.stain_count())
+	var played: Array = sys._audio.played
+	ok("body_hit" in played, "Ton: leichter Aufprall (body_hit) gespielt")
+	ok("body_hit_hard" in played, "Ton: harter Aufprall (body_hit_hard) gespielt")
+	ok(ResourceLoader.exists("res://assets/audio/impact/body_hit_hard_0.wav"), "Ton: eigene Klangdatei liegt im Ordner assets/audio/impact")
 	(r12["ped"] as Node).queue_free()
 	(r12["car"] as Node).queue_free()
 	main.current_vehicle = null
@@ -242,6 +246,7 @@ func part_overrun() -> void:
 	ok(int(sys.stats["overruns"]) - o1 == 2, "auch ein Toter wird von beiden Achsen überrollt (%d)" % (int(sys.stats["overruns"]) - o1))
 	ok(ped.global_position.distance_to(p0) > 0.3, "die Leiche rutscht mit (%.2f m)" % ped.global_position.distance_to(p0))
 	ok(ped.state == PedClass.State.DEAD and ped.health <= 0.0, "er bleibt tot, nichts wird zerstückelt (Zustand %d)" % ped.state)
+	ok("overrun" in sys._audio.played, "Ton: Überrollen (overrun) gespielt")
 	ped.queue_free()
 	car.queue_free()
 	main.current_vehicle = null
@@ -404,6 +409,7 @@ func part_tram() -> void:
 		ok(trn.v > 0.3, "danach fährt sie wieder an (Takt holt sich, Tempo %.2f)" % trn.v)
 		if tram.passengers != null:
 			ok(int(tram.passengers.stats.get("scared_by_hit", 0)) > scared0, "die Fahrgäste am Bahnsteig reagieren auf `tram_hit`")
+	ok("tram_hit" in sys._audio.played, "Ton: Bahn erfasst jemanden (tram_hit) gespielt")
 	# Spieler zu Fuß im Gleis, langsame und schnelle Bahn
 	tram.clear_trains()
 	var results := []
@@ -456,6 +462,28 @@ func part_misc() -> void:
 	ok(sys.damage_of(9.2) > Balance.PED_HEALTH * 0.9, "ab etwa 9 m/s ist es meist tödlich (Schaden %.0f gegen %.0f Gesundheit)" % [sys.damage_of(9.2), Balance.PED_HEALTH])
 
 
+## Kosten: Im echten Stadtbild (Verkehr, Bahn, Passanten) mit dem Spieler im Auto die Rechnung des Systems zeitlich messen.
+func part_cost() -> void:
+	print("Kosten pro Bild")
+	var car = main.spawn_vehicle("klein", Color(0.3, 0.3, 0.3), Transform3D(Basis.IDENTITY, main.player_pos() + Vector3(0.0, 1.0, 6.0)))
+	main.enter_vehicle(car)
+	await frames(90)
+	var peds := get_nodes_in_group("pedestrians").size()
+	var n := 600
+	var total := 0
+	var worst := 0
+	for i in n:
+		var t0 := Time.get_ticks_usec()
+		sys._physics_process(1.0 / 60.0)
+		var dt := Time.get_ticks_usec() - t0
+		total += dt
+		worst = maxi(worst, dt)
+	var avg_ms := float(total) / float(n) / 1000.0
+	print("  %d Passanten in der Gruppe, Mittel %.3f ms, schlimmster Aufruf %.3f ms" % [peds, avg_ms, float(worst) / 1000.0])
+	ok(avg_ms < 1.5, "Rechnung im Mittel unter 1,5 ms pro Bild (%.3f ms)" % avg_ms)
+	ok(float(worst) / 1000.0 < 8.0, "kein Aufruf über 8 ms (%.3f ms)" % (float(worst) / 1000.0))
+
+
 func _initialize() -> void:
 	GS = root.get_node("GameState")
 	EV = root.get_node("Events")
@@ -484,6 +512,11 @@ func _initialize() -> void:
 	# Teil C: allein
 	await new_main({"systems": "impact", "nocustomers": "1", "nopatrol": "1"})
 	await part_misc()
+	main.queue_free()
+	await frames(3)
+	# Teil D: Kosten im Stadtbild
+	await new_main({"systems": "impact,traffic,tram,crime", "nopatrol": "1", "traffic_seed": "3"})
+	await part_cost()
 	main.queue_free()
 	await frames(3)
 	GS.delete_save()

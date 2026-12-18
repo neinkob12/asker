@@ -49,7 +49,7 @@ zu Fuß im Gleis:** Schaden 10 + 9 je m/s (bei 2 m/s etwa 30, bei 8 m/s etwa 80,
   neuer Eintrag in `CrimeBalance.CRIMES`), bei Tod `kill` (Text jetzt „Jemand wurde getötet!“).
 - `tram_hit` `{target, speed, …}` (Bahn trifft jemanden), `tram_crash` `{train, hold, brake}` (an die Bahn).
 - Umstehende im Umkreis von 16 m rennen weg (`Pedestrian.panic`), Polizisten, die getroffen werden, melden `provoked`.
-- Ton: vorhandene Klänge `hit` und `thud` an der Trefferstelle.
+- Ton: eigene Klänge aus `assets/audio/impact/` (siehe „Klänge“), fehlt eine Datei, nimmt das System `hit`/`thud` des Kerns als Ersatz.
 
 ## Bedienung und Testmenü
 
@@ -57,6 +57,14 @@ Taste F2 (Testmenü), Gruppe **Wucht**: „Passant vor dir erzeugen“, „Fünf
 (8 m/s)“ (nur wenn `tram` da ist). Nur dann fährt man mit dem Auto (E am Auto) in die Passanten. Mit `ImpactBalance.ENABLED = false`
 (oder einem der Schalter `PLAYER_CAR_ENABLED`, `OVERRUN_ENABLED`, `TRAFFIC_ENABLED`, `TRAM_ENABLED`, `TRAM_PLAYER_ENABLED`) ist die
 jeweilige Neuerung aus.
+
+## Klänge
+
+Selbst erzeugt mit `tools/build_impact_audio.py` (numpy, feste Zufallsfolge, keine Aufnahmen), danach einmal `godot --import`:
+`body_hit_0..3` (leichter Aufprall: dumpfer Schlag und kurzes Blechticken), `body_hit_hard_0..1` (Stufen hart und tödlich: tiefer
+Schlag, Knacken, Blech), `overrun_0..2` (zwei Stöße kurz hintereinander, Vorder- und Hinterachse), `tram_hit_0..1` (die Bahn erfasst
+jemanden: sehr tief, langer Nachhall). Abgespielt von `impact_audio.gd` (eigener Vorrat räumlicher Player auf dem Kanal „Effects“, so
+wie `CrimeAudio`); die Klangprobe im Pausenmenü findet den Ordner von selbst. Lautstärken: `SOUND_*_DB` in der Balance-Datei.
 
 ## Stellwerte (Auswahl, alle in `impact_balance.gd`)
 
@@ -76,4 +84,5 @@ bremst) · `AXLE_FRAC`, `OVERRUN_*` (Überrollen) · `TRAFFIC_HOLD`, `TRAM_HOLD`
 
 `godot --headless --path godot --script tools/check_impact.gd` (Spielerauto bei 3 / 7 / 12 m/s, Überrollen eines K.O.-Liegenden und
 eines Toten, Verkehrsauto und Bus an einer Attrappe der Verkehrsrechnung, `hit_stop` im echten Verkehr, Bahn gegen Passant
-(Haltezeit, Notbremse, Fahrgäste), Spieler im Gleis bei kleinem und großem Tempo, Lauf ohne andere Systeme, Testmenü, Stufen).
+(Haltezeit, Notbremse, Fahrgäste), Spieler im Gleis bei kleinem und großem Tempo, Lauf ohne andere Systeme, Testmenü, Stufen, die
+Klänge und die Kosten der Rechnung im Stadtbild: im Mittel unter 0,1 ms pro Bild, schlimmster Aufruf unter 1 ms, mit 43 Passanten).
