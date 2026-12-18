@@ -147,7 +147,9 @@ vorher) und `PersonLife` rechnet nur im Nahbereich (`ped.cam_dist`).
 
 - hört auf `day_night.night_changed` und gibt Nacht und Nässe an `PersonModel.set_environment`;
 - hört auf `weather_changed` (Feld `wet`, aus dem Strang `life`) und macht die Figuren nass;
-- hört auf `weapon_fired`: Figuren in `STARTLE_RANGE` zucken zusammen (`Panic` lässt sie danach rennen);
+- hört auf `weapon_fired`: Figuren in `STARTLE_RANGE` zucken zusammen, bei leisen Waffen nur bis zur Hörweite `loudness`
+  (`Panic` lässt sie danach rennen);
+- hört auf `GameState.new_game_started` (F9): Galerie weg, Regen der Figuren aus;
 - hört auf `rain_changed {on}`: Regen für die Schirme der Figuren (und volle Nässe). Das Wetter-System hat eigene Schirme;
   wer meine nutzen will (mit Farbe aus dem Aussehen), sendet `rain_changed`, sonst bleiben meine zu.
 - Testmenü (Gruppe **Figuren**, Ereignis `cheats_collect`): „Zwanzig Leute vor mir“, „Verkäufer, Fahrer,
@@ -163,7 +165,7 @@ Schreck, Gegenstände und die Galerie stehen mit Erklärung in der Datei.
 
 ```
 export XDG_DATA_HOME=/tmp/godot-xdg-figures
-godot --headless --path godot --script tools/check_figures.gd      # 74 Prüfungen
+godot --headless --path godot --script tools/check_figures.gd      # 76 Prüfungen
 godot --headless --path godot --script tools/check_anim.gd         # Haltungen, jede Rolle erreicht alle ihre Handlungen
 godot --headless --path godot --script tools/check_figures_edge.gd # Randfälle: alle Rollen und viele Seeds, Fall und Tod, leise Waffen, Neues Spiel
 FIG_SYSTEMS=none godot --headless --path godot --script tools/check_figures_solo.gd   # ohne andere Systeme (auch figures | crime,figures | cheats,figures)
@@ -179,6 +181,15 @@ export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path godot --rendering-driver vulkan --resolution 1600x900 \
   --script tools/shot_people.gd -- /pfad/zur/datei.png --gallery --dist=11 --fov=40
 ```
+
+## Härtung (Gegenprobe)
+
+Beim Gegenprüfen gefunden und behoben: eine Hand blieb nach einem Gruß oben, wenn die Figur dabei fiel oder starb (der Gruß lief
+nur im Nahbereich weiter); Verkäufer wurden an einem Seed-Bereich erkannt, jetzt sagt der Laden `{"outfit": "clerk"}`; die Liste
+der Materialien wuchs ohne das System `figures` mit jeder Figur; Schirme (vier von fünf Figuren) wurden immer gebaut und kosteten
+unsichtbar Knoten, jetzt erst beim ersten Regen; leise Waffen ließen trotzdem alle in 14 m zusammenzucken; Neues Spiel ließ die
+Galerie stehen; freigegebene Galerie-Figuren zählten gegen den Deckel; die Haltungs-Schicht drehte beim Sturz noch 0,3 s lang
+Knochen der Ragdoll.
 
 ## Bekannte Grenzen
 
