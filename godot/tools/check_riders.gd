@@ -716,6 +716,7 @@ func _check_edges() -> void:
 	pl.velocity = Vector3.ZERO
 	await frames(5)
 	# 4. Spielstand: Zähler hin und zurück (auch als JSON), kaputte Daten stören nicht
+	var keep_stats: Dictionary = rs.stats.duplicate()
 	rs.stats["pulled"] = 7
 	rs.stats["killed"] = 3
 	var saved: Dictionary = rs._save_section()
@@ -728,6 +729,7 @@ func _check_edges() -> void:
 	ok(int(rs.stats["pulled"]) == 7, "leerer Abschnitt ändert nichts")
 	rs._load_section({"pulled": "kaputt", "killed": 2.0})
 	ok(int(rs.stats["pulled"]) == 0 and int(rs.stats["killed"]) == 2, "Text und Kommazahl im Spielstand werden zu Ganzzahlen")
+	rs._load_section(keep_stats)          # die Zähler der Probe zurück (die Sauberkeitsprobe liest sie)
 	# 6. Ohne das System bleibt der Abwurf des Spielers aus (keine Änderung am alten Verkehr)
 	var riding = main.riding
 	var w = null
