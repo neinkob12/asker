@@ -125,6 +125,9 @@ const TRAFFIC_DENSITY_RAIN := 0.75       # Dichte-Faktor bei Regen 1
 # --- Menschen am Platz ---
 const PEOPLE_RANGE := 90.0               # nur Figuren innerhalb dieser Entfernung vom Spieler bleiben da; weiter weg werden sie abgebaut
 const PEOPLE_BUDGET := 14                # alle Figuren dieses Systems zusammen (zusätzlich zu den Passanten und Kunden)
+const ORPHAN_MIN_SECONDS := 20.0         # eine vom Spiel übernommene Figur (umgehauen, geflohen) bleibt mindestens so lange
+const ORPHAN_FAR := 60.0                 # dann wird sie entfernt, sobald sie weiter weg und nicht im Bild ist
+const ORPHAN_MAX_SECONDS := 300.0        # spätestens nach so langer Zeit (wenn gerade niemand hinsieht)
 const PEOPLE_TICK := 2.0                 # Sekunden zwischen zwei Planungsdurchgängen
 const CAFE_GUESTS_MAX := 4               # Gäste an den Tischen draußen (Stühle aus der Welt)
 const CAFE_HOURS := [10.0, 22.0]         # so lange sitzen Gäste draußen (nicht bei Regen)

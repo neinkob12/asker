@@ -38,6 +38,7 @@ var shops: Array = []                 # {kind, name, door: Vector3 (Welt), face:
 var cafe_sets: Array = []             # [{table: Vector3, seats: [{pos, front, face, taken}]}]
 var stats := {"spawned": 0, "released": 0, "removed": 0, "groups": 0, "tips": 0}
 var busker: Extra = null
+var orphans: Array = []               # [{ped, born}] ehemalige Figuren dieses Teils, die das Spiel übernommen hat (werden später entfernt)
 var busker_player: AudioStreamPlayer3D
 var busker_tip: Node3D
 var coins := 0
@@ -172,6 +173,8 @@ func _plan() -> void:
 	for e: Extra in entries:
 		if e.leaving:
 			continue
+		if not is_instance_valid(e.ped):
+			continue                       # `_maintain` räumt den Eintrag gleich ab
 		var over := _time - e.born > e.stay
 		var wrong_time := false
 		match e.kind:
@@ -189,7 +192,7 @@ func _plan() -> void:
 				wrong_time = not _in_hours(_hour, B.DELIVERY_HOURS)
 		if over or wrong_time or (rainy and e.kind != "delivery") or _dist(e.ped.global_position, pp) > B.PEOPLE_RANGE * 1.6:
 			_send_away(e)
-	_cull()
+	_cull(pp)
 	if entries.size() >= B.PEOPLE_BUDGET or rainy:
 		return
 	# Neues: höchstens eine Sache je Durchgang, damit nicht alles auf einmal erscheint
@@ -611,10 +614,10 @@ func _attach_crates(e: Extra) -> void:
 func _maintain() -> void:
 	var pp := _player_pos()
 	for e: Extra in entries.duplicate():
-		var ped := e.ped
-		if not is_instance_valid(ped) or ped.is_queued_for_deletion():
-			_drop(e, false)
+		if not is_instance_valid(e.ped) or e.ped.is_queued_for_deletion():
+			_drop(e, false)                # das Spiel hat die Figur entfernt (z. B. eine Leiche nach einer Weile)
 			continue
+		var ped := e.ped
 		if _taken_over(ped):
 			_drop(e, true)             # umgehauen, erschossen, auf der Flucht: gehört dem Spiel
 			continue
@@ -784,8 +787,24 @@ func _leave_check(pp: Vector3) -> void:
 			_drop(e, false)
 
 
-func _cull() -> void:
-	pass
+## Figuren, die das Spiel übernommen hat (umgehauen, geflohen), verwaltet niemand mehr: Sind sie aus dem Bild und weit weg,
+## oder liegen sie schon lange, werden sie entfernt, damit sich nichts ansammelt.
+func _cull(pp: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	for o in orphans.duplicate():
+		var ped: Pedestrian = o["ped"]
+		if not is_instance_valid(ped) or ped.is_queued_for_deletion():
+			orphans.erase(o)
+			continue
+		var age: float = _time - float(o["born"])
+		if age < B.ORPHAN_MIN_SECONDS:
+			continue
+		var d := _dist(ped.global_position, pp)
+		var seen := cam != null and not cam.is_position_behind(ped.global_position + Vector3(0, 1, 0)) and d < 60.0
+		if (d > B.ORPHAN_FAR and not seen) or (age > B.ORPHAN_MAX_SECONDS and not seen):
+			ped.queue_free()
+			orphans.erase(o)
+			stats["removed"] += 1
 
 
 ## Aus der Verwaltung nehmen. `release`: die Figur bleibt als gewöhnlicher Passant im Spiel (sie wurde übernommen); sonst wird sie entfernt.
@@ -812,6 +831,7 @@ func _drop(e: Extra, release: bool) -> void:
 			if int(e.ped.state) == Pedestrian.State.SIT:
 				e.ped._leave_seat_now()
 			stats["released"] += 1
+			orphans.append({"ped": e.ped, "born": _time})
 		else:
 			e.ped.queue_free()
 			stats["removed"] += 1

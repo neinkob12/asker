@@ -518,8 +518,28 @@ func part_people() -> void:
 			leaving += 1
 	ok(pp.stats["spawned"] == spawned0, "im Regen entstehen keine neuen Figuren (%d vorher, %d jetzt)" % [before, pp.entries.size()])
 	ok(leaving >= pp.entries.size() - 1, "bei Regen gehen alle weg (%d von %d)" % [leaving, pp.entries.size()])
-	# Abschalten: keine Reste
+	# Übernimmt das Spiel eine Figur (umgehauen, geflohen), gehört sie ihm; später räumt der Teil sie weg, wenn niemand hinsieht
 	sys.set_weather("clear")
+	pp.spawn_now("smoker", player_pos + Vector3(10, 0, 0))
+	var taken = pp.entries[pp.entries.size() - 1]
+	var taken_ped = taken.ped
+	pp._drop(taken, true)
+	ok(pp.orphans.size() == 1 and is_instance_valid(taken_ped) and not taken_ped.is_in_group("life_people"), "übernommene Figur wird freigegeben und gemerkt")
+	pp._time += B.ORPHAN_MAX_SECONDS + 5.0
+	main.player.global_position = taken_ped.global_position + Vector3(200.0, 0.0, 0.0)
+	pp._cull(main.player_pos())
+	await frames(2)
+	ok(pp.orphans.is_empty() and not is_instance_valid(taken_ped), "weit weg und lange her: die übernommene Figur wird entfernt")
+	main.player.global_position = player_pos
+	# Entfernt das Spiel eine Figur, räumt der Teil den Eintrag ab (keine Fehler, kein Rest)
+	pp.spawn_now("smoker", player_pos + Vector3(10, 0, 0))
+	var gone_entry = pp.entries[pp.entries.size() - 1]
+	var n_entries: int = pp.entries.size()
+	gone_entry.ped.free()
+	pp._plan()
+	pp._maintain()
+	ok(not pp.entries.has(gone_entry), "eine vom Spiel entfernte Figur wird abgeräumt (vorher %d Einträge)" % n_entries)
+	# Abschalten: keine Reste
 	pp.spawn_now("group", player_pos + Vector3(10, 0, 0))
 	pp.spawn_now("busker", player_pos + Vector3(-9, 0, 9))
 	var n_before := get_nodes_in_group("life_people").size()

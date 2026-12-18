@@ -146,11 +146,11 @@ func _make_umbrella(ped: Node) -> Node3D:
 	return root
 
 
-func _drop(ped: Node) -> void:
-	var u: Node3D = carrying.get(ped)
+func _drop(ped: Variant) -> void:             # `ped` kann schon freigegeben sein (dann zählt nur der Schirm)
+	var u: Variant = carrying.get(ped)
 	carrying.erase(ped)
 	if is_instance_valid(u):
-		u.queue_free()
+		(u as Node3D).queue_free()
 	stats["umbrellas_removed"] += 1
 
 
