@@ -59,6 +59,8 @@ func _on_started(d: Dictionary) -> void:
 	if s == null or not is_instance_valid(s):
 		return
 	shop_id = String(s.get("shop_id"))
+	if system.call("shop_by_id", shop_id) != s or GameState.day < ShopBalance.VARIANTS_FROM_DAY:
+		return                              # fremde Läden und die ersten Tage: ein einfacher Überfall
 	variant = roll(shop_id, String(s.get("kind")), GameState.day, GameState.hour)
 	_away = 0.0
 	_silent_sent = false
@@ -98,6 +100,7 @@ func _physics_process(delta: float) -> void:
 		var s: Variant = rob.get("shop")
 		if s != null and is_instance_valid(s):
 			Events.send("alarm", {"pos": s.get("door_pos"), "shop": s, "silent": true})
+			rob.set("alarm_sent", true)         # der Verkäufer löst nicht noch einmal laut aus
 	if bool(variant["gun"]):
 		var clerk: Variant = rob.get("clerk")
 		if clerk == null or not is_instance_valid(clerk):

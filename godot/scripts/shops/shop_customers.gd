@@ -203,9 +203,14 @@ func _populate() -> void:
 				ped.stand_still(false)
 				ped.begin_act("nervous" if i % 2 == 0 else "phone")
 			"chair":
-				ped.look_yaw = float(s.get("yaw", 0.0))
+				# setzt sich auf den Stuhl (eigener Sitzplatz im Raum, wie bei den Bänken der Welt)
+				var cy := float(s.get("yaw", 0.0))
+				var fw := Vector3(sin(cy), 0.0, cos(cy))
+				ped.look_yaw = cy
+				ped.global_position = ShopBalance.ROOM_ORIGIN + p + fw * 0.5 + Vector3(0, 0.08, 0)
 				ped.stand_still(false)
-				ped.begin_act("idle")
+				ped.seat = {"pos": ShopBalance.ROOM_ORIGIN + p + fw * 0.02 + Vector3(0.0, 0.5, 0.0), "front": fw, "face": cy, "taken": true}
+				ped.act_pending = "sit"
 				rec["state"] = "seated"
 			_:
 				ped.look_yaw = float(s.get("yaw", 0.0))

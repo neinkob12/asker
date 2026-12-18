@@ -87,6 +87,7 @@ const THEFT_BAT_DAMAGE := 14.0
 const THEFT_BAT_DELAY := 1.2            # Sekunden, bis er den Schläger geholt hat
 
 # Überfall-Varianten (je Überfall aus Laden und Nummer gewürfelt)
+const VARIANTS_FROM_DAY := 3            # vor diesem Spieltag laufen Überfälle ohne Varianten (Eingewöhnung)
 const VARIANT_SAFE_KINDS := ["supermarkt", "apotheke", "spaeti", "getraenke", "elektro", "handy", "kleidung", "mode", "kneipe", "bar"]
 const VARIANT_SAFE_CHANCE := 0.35
 const SAFE_SLOW := 0.4                  # Anteil, um den der Überfall langsamer läuft (0,4 = etwa 1,7-mal so lang)

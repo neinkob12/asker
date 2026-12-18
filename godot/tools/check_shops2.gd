@@ -413,7 +413,7 @@ func _initialize() -> void:
 	ok(crime != null and sys.robbery_ext != null, "crime und shops laufen zusammen")
 	if crime != null:
 		var ext = sys.robbery_ext
-		set_time(12.0, 2, 3)
+		set_time(12.0, 2, 10)
 		var armory = crime.armory
 		armory.give("pistol")
 		var gs: Node = first_shop("getraenke")

@@ -237,8 +237,8 @@ func leave(fade := true) -> void:
 
 ## Räumt den Innenraum weg und meldet shop_left (auch für den Fall, dass der Spieler anders hinausgekommen ist).
 func _finish_leaving(p: ShopPlace) -> void:
+	put_back_basket(true)                   # Ware im Korb kommt ins Regal zurück (nur wer über `leave` hinausgeht, hat sie geklaut)
 	_current = null
-	put_back_basket(true)
 	_closing_t = -1.0
 	_free_room(p)
 	game.safety.safe_points.clear()
