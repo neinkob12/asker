@@ -392,6 +392,10 @@ func _initialize() -> void:
 	await frames(2)
 	ok(sm.shutter != null and sm.shutter.visible, "Rollgitter vor dem geschlossenen Laden")
 	ok(sm.closed_label != null and sm.closed_label.text.begins_with("Geschlossen"), "Schild: %s" % (sm.closed_label.text.replace("\n", " ") if sm.closed_label != null else ""))
+	var out_dir: Vector3 = sm.global_transform.basis.z
+	var shut_off: Vector3 = sm.shutter.global_position - sm.global_position
+	ok(out_dir.dot(sm.shutter.global_transform.basis.z) > 0.99 and shut_off.dot(out_dir) > 0.05 and shut_off.dot(out_dir) < 0.2, "Rollgitter steht dicht vor der Tür und zeigt nach draußen")
+	ok(sm.shutter.global_position.y - ShopBalance.SHUTTER_SIZE.y / 2.0 >= sm.door_pos.y - 0.3 and sm.shutter.global_position.y - ShopBalance.SHUTTER_SIZE.y / 2.0 <= sm.door_pos.y, "Rollgitter beginnt am Boden")
 	set_time(12.0, 2, 3)
 	sys.front.update_all()
 	ok(sm.shutter != null and not sm.shutter.visible, "Rollgitter weg, sobald offen")

@@ -699,7 +699,12 @@ func _set_hour_cheat(h: float) -> String:
 # --- Spielstand ---
 
 func _save() -> Dictionary:
-	return {"inside": _current.shop_id if _current != null else "", "stock": _stock.duplicate(true), "bag": _bag}
+	# Was im Korb liegt, gehört beim Laden wieder ins Regal (der Korb selbst wird nicht gespeichert).
+	var st := _stock.duplicate(true)
+	if _current != null:
+		for w in _basket:
+			ShopStock.change(st, _current.shop_id, w, 1)
+	return {"inside": _current.shop_id if _current != null else "", "stock": st, "bag": _bag}
 
 
 func _load(d: Dictionary) -> void:
