@@ -120,6 +120,7 @@ func _initialize() -> void:
 	await part_reload()
 	await part_melee()
 	await part_bleed()
+	await part_riders()
 	part_loud()
 	part_save()
 	part_dealer()
@@ -482,6 +483,51 @@ func part_bleed() -> void:
 
 
 # --- Meldungen und Lautstärke ---
+
+# --- Fahrer im Verkehr (Strang riders): nur der Haken, mit einer Attrappe ---
+
+func part_riders() -> void:
+	print("Fahrer auf dem Rad (Haken)")
+	clear_area()
+	var gs := GDScript.new()
+	gs.source_code = "extends StaticBody3D\nvar punched := 0\nvar shots := 0\nvar reply := {}\nvar last_dmg := 0.0\nfunc take_punch(d, dmg, from) -> void:\n\tpunched += 1\n\tlast_dmg = dmg\nfunc take_shot(d, dmg, s, hp, z) -> Dictionary:\n\tshots += 1\n\treturn reply\n"
+	gs.reload()
+	var body := StaticBody3D.new()
+	body.set_script(gs)
+	body.collision_layer = 4
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 1.8, 1.8)
+	cs.shape = box
+	body.add_child(cs)
+	main.add_child(body)
+	body.global_position = ahead(1.7) + Vector3(0, 0.9, 0)
+	await frames(3)
+	fresh_armory()
+	armory.give("bat")
+	armory.draw("bat")
+	armory.cooldown = 0.0
+	var r: Dictionary = armory.try_melee(0.0, true, aim_dir(body.global_position))
+	ok(int(body.get("punched")) == 1 and String(r["kind"]) == "rider", "Schläger auf den Fahrer: take_punch (%s)" % String(r["kind"]))
+	ok(float(body.get("last_dmg")) > 5.0 and float(body.get("last_dmg")) < 30.0, "Fahrer bekommt nur einen Teil des Waffenschadens (%.1f)" % float(body.get("last_dmg")))
+	armory.holster()
+	fresh_armory()
+	armory.give("pistol")
+	armory.draw("pistol")
+	armory.cooldown = 0.0
+	body.global_position = ahead(6.0) + Vector3(0, 0.9, 0)
+	await frames(3)
+	var miss: Dictionary = armory.try_fire(aim_dir(body.global_position))
+	ok(int(body.get("shots")) >= 1 and String(miss["kind"]) != "ped", "Schuss ohne Fahrer auf dem Körper: geht an die Welt (%s)" % String(miss["kind"]))
+	var dummy = spawn_ped(ahead(120.0, 120.0), 9500)
+	body.set("reply", {"rider_hit": true, "ped": dummy, "zone": "torso", "damage": 28.0, "killed": false})
+	armory.cooldown = 0.0
+	var hit: Dictionary = armory.try_fire(aim_dir(body.global_position))
+	ok(String(hit["kind"]) == "ped" and float(hit["damage"]) == 28.0, "Schuss auf einen Fahrer: Treffer wie bei einem Passanten (%s, %.0f)" % [String(hit["kind"]), float(hit["damage"])])
+	armory.holster()
+	body.queue_free()
+	dummy.global_position = ahead(120.0, 120.0)
+
 
 func part_loud() -> void:
 	print("Lautstärke und Verbrechen")

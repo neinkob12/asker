@@ -56,6 +56,21 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 		if gore != null and float(r["damage"]) > 0.0:
 			bleed_on_hit(gore, ped, pos, dir, normal, float(r["damage"]), bool(out["killed"]))
 		return out
+	# Fahrer auf Rad oder Roller im Verkehr (Strang `riders`): der Körper meldet Zone, Schaden und Tod selbst (leer, wenn niemand
+	# darauf sitzt oder das System fehlt)
+	if col.has_method("take_shot"):
+		var rr: Dictionary = col.call("take_shot", dir, float(def.get("damage", 10.0)) * scale, shooter_pos, pos, def.get("zones", {}))
+		if bool(rr.get("rider_hit", false)):
+			var rider := rr.get("ped") as Node3D
+			out["kind"] = "ped"
+			out["ped"] = rider
+			out["zone"] = rr["zone"]
+			out["damage"] = rr["damage"]
+			out["killed"] = bool(rr["killed"])
+			if gore != null and float(rr["damage"]) > 0.0 and rider != null:
+				gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
+				gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(rr["damage"]) / 90.0, 0.4))
+			return out
 	var w := apply_world(hit, dir, def, gore, scale, true)
 	out["kind"] = w["kind"]
 	return out

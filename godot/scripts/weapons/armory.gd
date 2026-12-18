@@ -534,6 +534,15 @@ func resolve_melee(charge := 0.0, dir_override := Vector3.ZERO) -> Dictionary:
 			_melee_ped(out, tgt, def, m, power, fwd)
 		"env":
 			var hit: Dictionary = tgt["hit"]
+			var col := hit["collider"] as Node
+			if col != null and col.has_method("take_punch"):
+				# Fahrer auf Rad oder Roller (Strang `riders`): ein Hieb holt ihn mit etwas Glück vom Rad
+				col.call("take_punch", fwd, float(def.get("damage", 10.0)) * power * ArmsBalance.MELEE_RIDER_DAMAGE_SCALE, player.global_position)
+				out["kind"] = "rider"
+				if audio != null:
+					audio.melee_hit("body", hit["position"])
+				swung.emit(out)
+				return out
 			var w := Shot.apply_world(hit, fwd, def, gore, power, false)
 			out["kind"] = w["kind"]
 			if audio != null:

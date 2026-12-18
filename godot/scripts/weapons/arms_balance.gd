@@ -25,6 +25,7 @@ const MELEE_LOS_HEIGHT := 1.2            # Höhe, auf der die Sicht zum Ziel gep
 const MELEE_SEVERITY := 40.0             # Schwere des Verbrechens `assault` (Schlag)
 const MELEE_SEVERITY_STAB := 55.0        # ... bei einem Stich
 const MELEE_PROP_SPEED := 6.0            # Stoß auf leichte Gegenstände (m/s), mal Kraft
+const MELEE_RIDER_DAMAGE_SCALE := 0.35   # Hieb auf einen Fahrer im Verkehr: Anteil des Waffenschadens, den `take_punch` bekommt
 const MELEE_HIT_MARK_TIME := 0.18        # Trefferanzeige in der Bildmitte
 
 # --- Blutung (Messer) ---
