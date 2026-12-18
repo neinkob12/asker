@@ -13,7 +13,7 @@ geladen). Kein Blut an den Händen (Blut kommt nur über `Gore.blood_on`), keine
 | Baukasten | `scripts/weapons/model_kit.gd` (`ModelKit`) | Quader mit Fase, Zylinder, Drehkörper, Rohr mit Querschnitten, Klinge; ein `ArrayMesh` je Teil |
 | Waffenmodelle | `scripts/weapons/weapon_models.gd` (`WeaponModels`) | `build(id)` für `pistol`, `revolver`, `shotgun`, `smg`, `bat`, `knife` |
 | Shader | `shaders/hand_skin.gdshader`, `hand.gdshader`, `hand_gun.gdshader` | Haut (weiches Licht, warmer Rand, Nägel), Stoff, Waffe (Material je Scheitelfarbe) |
-| Prüfung | `tools/check_hands.gd` | 150 Prüfungen ohne Bild |
+| Prüfung | `tools/check_hands.gd` | 154 Prüfungen ohne Bild |
 | Bilder | `tools/shot_hands.gd` | Haltungen als PNG (Lavapipe, siehe unten) |
 
 Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnittstelle unten auf. `weapon_defs.gd`, `armory.gd` und
@@ -65,7 +65,14 @@ Alle Waffen zusammen unter 5 000 Dreiecke, je Modell ein Aufruf mit Material `ha
 * Haut: Shader `hand_skin` (Umhüllungslicht statt hartem Schatten, warmer Rand als Ersatz für Streulicht unter der Haut,
   Nagelmaske über die Scheitelfarbe), Selbstbeleuchtung nachts (`HAND_LIFT`, `CLOTH_LIFT`, `GUN_LIFT`), damit sie im Dunkeln nie
   schwarz sind.
-* Der Oberarm zeigt im Kamerabild immer nach unten aus dem Bild (`ELBOW_DIR`), egal wie der Unterarm gedreht ist.
+* Der Oberarm zeigt im Kamerabild immer nach unten aus dem Bild (`ELBOW_DIR`), egal wie der Unterarm gedreht ist (Radius am Ellbogen
+  `UPPER_START_R`, am Ende `UPPER_END_R`).
+* **Nahes Ausblenden** (`NEAR_FADE`, `FADE_NEAR` 0,08 m, `FADE_FAR` 0,18 m): Die Shader `hand` und `hand_skin` lassen alles, was
+  näher als `FADE_NEAR` vor der Kamera liegt, weg und dünnen bis `FADE_FAR` per Raster aus; sie zeichnen beide Seiten. So füllt ein
+  Ellbogen, der dicht an der Kamera vorbeigeht (Nachschwung des Schlägers), nie das Bild, und die nahe Ebene schneidet keinen Arm auf.
+  `visible_cuts` rechnet dann mit `FADE_NEAR` als nahe Ebene.
+* Schläger- und Messerhiebe: die Schlüssel `BAT_KEYS`/`KNIFE_KEYS` geben mit `f` an, wohin der Unterarm zeigt; der Ellbogen liegt im Arm
+  immer senkrecht zur Waffenachse, darum muss `f` nicht parallel zu `d` sein (sonst springt der Ellbogen nach oben ins Bild).
 * **Fund:** `Node3D.basis = …` überschreibt den Maßstab. Der frühere `ARM_SCALE` von 1,32 hat darum nie gewirkt; alle Haltungen sind
   für 1,0 abgestimmt, `ARM_SCALE` steht jetzt auf 1,0 und wird beim Setzen der Basis mit eingerechnet.
 * Stützhand der Langwaffen: Faustmitte am Marker `Support` (`SUPPORT_RIG`: `rod` Vorderschaft von unten links, `vertical` senkrechter
@@ -77,19 +84,24 @@ Alle Waffen zusammen unter 5 000 Dreiecke, je Modell ein Aufruf mit Material `ha
 ## Schalter und Stellwerte (`hands_balance.gd`)
 
 `SHOW_WATCH`, `SHOW_RING`, `SHOW_BRACELET`, `SHOW_TATTOO`, `SHOW_PHONE`, `SHELLS`, `MUZZLE_LIGHT`, `WALL_GUARD`, `TREMOR`,
-`SUPPORT_TRACKING`, `LANDING`: `false` schaltet die Neuerung ab, der Rest läuft weiter. Dazu `LOOK` (Aussehen), Fingerwinkel,
+`SUPPORT_TRACKING`, `NEAR_FADE`, `LANDING`: `false` schaltet die Neuerung ab, der Rest läuft weiter. Dazu `LOOK` (Aussehen), Fingerwinkel,
 Zittern (`TREMOR_AMP`, `TREMOR_ROT`, `TREMOR_RATE`, Schwelle der Gesundheit), Landestoß (`LAND_*`), Wandschutz (`WALL_*`), Handy
 (`PHONE_*`), die Tabelle `WEAPONS` (Maßstab, Lage in der Faust, Gierwinkel in der Hüfte, Rückstoß, Schlittenweg, Auswurf,
-Mündungsfeuer, Zielhöhe, Nachladeart, Stützhand) und die Hieb-Schlüssel `BAT_KEYS`, `KNIFE_KEYS` mit `SWING_TIMES` und
+Mündungsfeuer, Zielhöhe, Nachladeart, Stützhand), `FLASH_SCALE` (Größe des Feuers) und die Hieb-Schlüssel `BAT_KEYS`, `KNIFE_KEYS` mit `SWING_TIMES` und
 `SWING_HIT_AT`.
 
 Würfe (Hülsenflug) kommen aus einem eigenen `RandomNumberGenerator` mit festem Seed, nie aus dem Spielzufall.
+
+## Kosten
+
+`update_motion` braucht je Aufruf etwa 20 µs ohne Waffe und 55 bis 85 µs mit Waffe (Messung im Hintergrundlauf, 2000 Aufrufe), die Hände
+zusammen etwa 8 400 Dreiecke und 46 Knoten, die Waffe ein Mesh je Teil. Hülsen (8) und Mündungsfeuer sind gedeckelte Pools.
 
 ## Prüfen und Bilder
 
 ```bash
 export XDG_DATA_HOME=/tmp/godot-xdg-hands
-godot --headless --path godot --script tools/check_hands.gd          # 150 Prüfungen, 0 Fehler, ohne Bild
+godot --headless --path godot --script tools/check_hands.gd          # 154 Prüfungen, 0 Fehler, ohne Bild
 godot --headless --path godot --script tools/load_all.gd -d           # keine Warnungen
 # Bilder (Software-Vulkan): eine Haltung oder mehrere mit Komma
 export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json

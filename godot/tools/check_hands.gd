@@ -214,6 +214,24 @@ func _run() -> void:
 		_step(5)
 	ok(all_poses, "Ruhe, Deckung, Übergabe, Joint: alle Zahlen gültig")
 	ok(cuts == 0, "kein offenes Armende im Bild (%d)" % cuts)
+	print("== Nahes Ausblenden")
+	var skin_mat := (hands.arms[1].find_child("Forearm", true, false) as MeshInstance3D).material_override as ShaderMaterial
+	var sleeve_mat := (hands.arms[1].find_child("UpperMesh", true, false) as MeshInstance3D).material_override as ShaderMaterial
+	ok(skin_mat != null and sleeve_mat != null, "Haut und Ärmel haben Shader-Material")
+	if skin_mat != null and sleeve_mat != null:
+		var want := HandsBalance.NEAR_FADE
+		ok((float(skin_mat.get_shader_parameter("fade_far")) > 0.0) == want and (float(sleeve_mat.get_shader_parameter("fade_far")) > 0.0) == want, "Ausblenden der nahen Teile folgt dem Schalter NEAR_FADE (%s)" % str(want))
+		ok(HandsBalance.FADE_NEAR > 0.0 and HandsBalance.FADE_NEAR < HandsBalance.FADE_FAR and HandsBalance.FADE_FAR < 0.3, "Ausblendbereich liegt vor der Hand (%.2f bis %.2f m)" % [HandsBalance.FADE_NEAR, HandsBalance.FADE_FAR])
+	var swing_cuts := 0
+	hands.set_weapon("bat")
+	_step(60)
+	hands.swing("bat")
+	for k in 70:
+		hands.update_motion(0.016, 0.0, 0.0, false)
+		swing_cuts += hands.visible_cuts(78.0, 16.0 / 9.0, 0.06)
+	ok(swing_cuts == 0, "Schlägerhieb: nie ein offenes Armende im Bild (%d)" % swing_cuts)
+	hands.set_weapon("")
+	_step(60)
 	print("== Handy")
 	hands.mode = Hands.Mode.REST
 	_step(30)
