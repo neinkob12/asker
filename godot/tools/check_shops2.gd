@@ -196,6 +196,21 @@ func _initialize() -> void:
 	# Nachts im Späti und mit dem Laden aus der Gruppe nach dem Verlassen
 	ok(get_nodes_in_group("shoppers").size() == 0, "nach dem Verlassen sind alle Kunden weg")
 
+	# Friseur: Kunden sitzen auf den Stühlen (Zustand SIT = 10 in Pedestrian.State)
+	var seated := 0
+	var barbers := 0
+	for p in sys.all_shops():
+		if p.kind != "friseur":
+			continue
+		barbers += 1
+		await enter(p)
+		await frames(150)
+		for rec in sys.customers.customers:
+			if is_instance_valid(rec["ped"]) and int(rec["ped"].state) == 10:
+				seated += 1
+		await leave_now()
+	ok(barbers >= 2 and seated >= 1, "im Friseur sitzen Kunden auf den Stühlen (%d in %d Läden)" % [seated, barbers])
+
 	# --- Regale, Korb, Bestand ---
 	var ap := first_shop("apotheke")
 	ok(ap != null, "es gibt eine Apotheke")

@@ -108,9 +108,10 @@ der Tür mit Ware, ruft er, läuft hinter dir her und packt zu (Ware zurück ins
 dann kurz zu. Wer draußen ist: kleiner Alarmton am Ausgang, Ereignis `crime {kind: "theft", severity}` (unbemerkt klein, bemerkt
 größer), bei bemerktem Diebstahl mit Warenwert ab `THEFT_ALARM_VALUE` auch `alarm`. Ereignis `shop_theft {shop, value, seen}`.
 
-**Überfall-Varianten** (`ShopRobberyExt`, ohne `crime/robbery.gd` zu ändern). Je Überfall fest gewürfelt: Tresor mit Zeitschloss
+**Überfall-Varianten** (`ShopRobberyExt`, ohne `crime/robbery.gd` zu ändern; erst ab Spieltag `VARIANTS_FROM_DAY`, nur in Läden dieses
+Systems, die ersten Überfälle bleiben einfach). Je Überfall fest gewürfelt: Tresor mit Zeitschloss
 (dauert länger, am Ende mehr Beute), Verkäufer mit Waffe unterm Tresen (schießt, wenn du wegschaust), stiller Alarm (früher
-`alarm`), Kamera (nach `CAMERA_DELAY` ein `crime {kind: "camera"}`). Gelesen und gesetzt werden nur `robbery.active`, `t`, `clerk`,
+`alarm`, der laute des Verkäufers entfällt dann), Kamera (nach `CAMERA_DELAY` ein `crime {kind: "camera"}`). Gelesen und gesetzt werden nur `robbery.active`, `t`, `clerk`,
 `shop` über `game.systems.get("crime")`. Banken sind nicht überfallbar (`CrimeBalance.NOT_ROBBABLE`).
 
 **Ladenschluss, Feiertage, Außenansicht.** Jeder `HOLIDAY_PERIOD`-te Tag ab `HOLIDAY_OFFSET` ist Feiertag: nur Läden mit
@@ -132,8 +133,9 @@ Feiertag, Ladenschluss, Bank).
   Blende, Spieler 1,5 m vor die Tür mit Blick nach draußen, Raum freigeben. Nicht im Auto oder auf dem Rad und nicht in
   einer Blende (`busy_scene`) oder einem Fenster.
 - Verkäufer: `Pedestrian` mit Rolle `dealer`, Gruppe `clerks` (nicht `pedestrians`), Meta `shop`; ansprechbar über Meta
-  `interactable` (`ClerkTalk`). Das Kauf-Fenster ist `menus.open_custom("shop_buy", …)`; bezahlt wird mit `spend_dirty`, Wirkung
-  `GameState.heal`. Ereignis `shop_bought {shop, ware, price}`.
+  `interactable` (`ClerkTalk`). Das Kauf-Fenster ist `menus.open_custom("shop_buy", …)`; bezahlt wird mit `ShopWare.pay` (erst
+  Schwarzgeld, dann sauberes Geld), Wirkung `ShopWare.apply` (Heilung, Joints, Pflaster, Taschen …). Ereignis
+  `shop_bought {shop, ware, price}`.
 - Spielstand-Abschnitt `shops`: `{ "inside": "<kennung>" }`. Wurde drinnen gespeichert, steht der Spieler nach dem Laden vor
   der Tür des Ladens (erkennt `|x|` oder `|z|` > 230 m bei `game_ready`).
 - Wacht ein Raum nach Aufgeben oder Festnahme auf, obwohl der Spieler draußen ist (mehr als 80 m vom Raum), räumt `_process` auf
@@ -144,6 +146,10 @@ Feiertag, Ladenschluss, Bank).
 Gruppe `shops` (je Laden: `shop_id`, `kind`, `title`, `door_pos`, `counter_pos`, `clerk`, `is_open()`), Gruppe `clerks`,
 System `current_shop()`, `shop_by_id(id)`, `all_shops()`, Ereignisse `shop_entered`, `shop_left`, `shop_bought`, Marker
 `shop:<id>` (Art `shop`). Startargument `--laden=<kennung>` (z. B. `--laden=kiosk-ab12c`; Kennungen in `data/shops.json`).
+Auftrag 55, weitere Ereignisse: `shop_taken {shop, ware}` (Ware in den Korb), `shop_theft {shop, value, seen}` (draußen mit Ware),
+`shop_theft_noticed` und `shop_theft_stopped {shop, bat}` (Verkäufer bemerkt und packt zu), `shop_panic {shop, ped}` (Kunde erschrickt),
+`bandage_used {shop, ware}` (Pflaster bezahlt oder geklaut), dazu `crime {kind: "theft" | "camera"}` und `alarm` (mit `silent: true`
+beim stillen Alarm). Abfragen am System: `stock_of(laden, ware)`, `basket_count()`, `basket_total()`, `basket_max()`, `is_holiday(tag)`.
 Bilder im Innenraum: `… -- --new --laden=<kennung> --shot=/pfad.png --frames=30 --hour=14` (`--yaw`, `--pitch` drehen den Blick).
 
 ## Stellwerte
