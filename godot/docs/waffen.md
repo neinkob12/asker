@@ -136,6 +136,9 @@ Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraf
 Lautstärke, Zeugen, Haken für Fahrer im Verkehr (Attrappe), Spielstand neu und alt, Händler (Sortiment, Kauf, Gründe, Fenster in drei Größen), Anzeige samt Lage der Leiste, Klänge, Testmenü. Dazu weiter `check_crime.gd`
 (69, an das Munitionsmodell angepasst) und `check_cheats.gd` (49).
 
+Bild der Anzeige (Leiste, Munition, Fadenkreuz; ohne die Stadt, Sekunden): `xvfb-run -a godot --path godot --rendering-driver vulkan
+--resolution 1280x720 --script tools/shot_arms_hud.gd -- --bild=/abs/pfad.png --waffe=shotgun` (auch `pistol`, `revolver`, `smg`, `bat`, `knife`).
+
 ## Bekannte Grenzen
 
 * Waffenmodelle und Schwung kommen aus dem Strang `hands`; ohne ihn zeigt der Schläger die Fäuste (Fallback `punch`) und alle
