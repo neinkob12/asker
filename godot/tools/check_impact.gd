@@ -213,8 +213,6 @@ func part_overrun() -> void:
 		car.linear_velocity = Vector3(0, car.linear_velocity.y, -6.0)
 		await physics_frame
 		up_max = maxf(up_max, car.linear_velocity.y)
-		if i % 60 == 0 and OS.get_environment("IMPACT_DEBUG") != "":
-			print("   dbg car z=%.2f y=%.2f v=%s | ped node %s body %s state %d | peds=%d" % [car.global_position.z - FLAT.z, car.global_position.y, str(car.linear_velocity), str(ped.global_position - FLAT), str(sys._body_pos(ped) - FLAT), ped.state, sys._peds.size()])
 		if healths.is_empty() or float(healths[healths.size() - 1]) != ped.health:
 			healths.append(ped.health)
 		if car.global_position.z < FLAT.z - 18.0:
