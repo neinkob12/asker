@@ -94,8 +94,8 @@ Ereignisse werden sofort zugestellt (`Events.send`), innerhalb eines Bildes in d
 
 * **Fall durch den Boden nach Speichern und Laden?** `check_monkey --seed=5 --sekunden=60` (Schritt 32 Speichern und Laden, ab Schritt 37):
   Ein Auto, der Spieler im Auto und ein Passant liegen bei x 32, z 92 bis 99 auf y −4 bis −10. Am Spielstart gibt es dort Boden (Strahl
-  trifft y 0,0 bis 0,1, gemessen), die Ursache ist also nicht geklärt (Verdacht: etwas im Ablauf nach `GameState.load_game()` oder das
-  Versetzen mit „Orte“ kurz davor). Wiederholen: `SKRIPT=check_monkey tools/check_scenarios.sh -- --seed=5 --sekunden=60`; die Welt würfelt
+  trifft y 0,0 bis 0,1, gemessen), die Ursache ist also nicht geklärt. Gemessen: Speichern und Laden sowie Neues Spiel lassen kein Loch im Boden
+  (1681 Strahlen über die Karte, vor und nach dem Laden je 0 Löcher); Verdacht bleibt das Versetzen mit „Orte“ oder das Einsteigen kurz davor. Wiederholen: `SKRIPT=check_monkey tools/check_scenarios.sh -- --seed=5 --sekunden=60`; die Welt würfelt
   selbst, es kann ein Mal ausbleiben. Wer das Laden anfasst (`stream`, `GameState`), prüft damit.
 
 ## Bekannte Grenzen

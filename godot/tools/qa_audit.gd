@@ -27,8 +27,8 @@ var state_since := {}               # Instanz-ID -> [Zustand, Beginn in Spielsek
 var scans := 0
 ## Zustände, in denen niemand länger als STUCK_SECONDS bleiben soll (Liegen nach K.O. und Tod ist erlaubt).
 var transient_states: Array = []
-## Bewegungsbefehle: Systeme geben sie immer wieder neu (Wache, Fahrgast weicht aus), darum zählt hier nur, ob die Figur sich
-## dabei von der Stelle bewegt (mindestens MOVE_MIN Meter innerhalb des Fensters).
+## Bewegungsbefehle: Systeme geben sie immer wieder neu (Wache, Fahrgast weicht aus), darum zählt hier nur, ob die Figur dabei
+## Weg zurücklegt (mindestens 2 × MOVE_MIN Meter innerhalb des Fensters, auch hin und her).
 var moving_states: Array = []
 const MOVE_MIN := 2.0
 const NEAR_RANGE := 300.0          # weiter vom Spieler weg wird die Höhe nicht geprüft
@@ -141,13 +141,18 @@ func _watch_state(label: String, ped) -> void:
 	var id: int = ped.get_instance_id()
 	var st: int = int(ped.state)
 	var pos: Vector3 = ped.global_position
-	var rec: Array = state_since.get(id, [-1, clock, pos])
+	var rec: Array = state_since.get(id, [-1, clock, pos, 0.0])
 	if int(rec[0]) != st:
-		state_since[id] = [st, clock, pos]
+		state_since[id] = [st, clock, pos, 0.0]
 		return
-	if moving_states.has(st) and pos.distance_to(rec[2]) >= MOVE_MIN:
-		state_since[id] = [st, clock, pos]
+	# Bewegungsbefehle: zurückgelegter Weg zählt (wer hin und her weicht, bewegt sich; wer gegen eine Wand läuft, nicht)
+	var travelled: float = float(rec[3]) + Vector2(pos.x - rec[2].x, pos.z - rec[2].z).length()
+	rec[2] = pos
+	rec[3] = travelled
+	if moving_states.has(st) and travelled >= MOVE_MIN * 2.0:
+		state_since[id] = [st, clock, pos, 0.0]
 		return
+	state_since[id] = rec
 	if ped.dead or st == PedC.State.DEAD:
 		return
 	if transient_states.has(st) and clock - float(rec[1]) > STUCK_SECONDS:
