@@ -84,7 +84,7 @@ func _initialize() -> void:
 		only = only_arg.split(",")
 	var seconds := float(_arg("sekunden", "120"))
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "all", "new": "1", "hour": _arg("stunde", "12")}
+	main.args = {"systems": "all", "new": "1", "hour": _arg("stunde", "12"), "akteure": _arg("akteure", "1"), "stream": _arg("stream", "1")}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
