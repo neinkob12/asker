@@ -80,7 +80,7 @@ abgeschnittenen Gehweg-Insel, endete der Weg davor und die Figur blieb stehen), 
 * **Mindestabstand `flee_min`:** Wer ihn gesetzt hat, wählt ein neues Ziel, statt nach Ablauf der Zeit oder am Wegende stehen zu bleiben,
   bis er weit genug weg ist. Gesetzt wird er für Fahrer (`CarjackBalance.FLEE_KEEP_AWAY` 60 m, auch im alten Verkehrs-Verhalten ohne
   `carjack`) und für jeden, der auf der Fahrbahn (außerhalb des Gehweg-Netzes) erschrickt (30 m); am Ende der Flucht wird er zurückgesetzt.
-* **Fortschrittswache** (`_watch_flee`, `FLEE_PROGRESS_MIN` 0,6 m/s): 0,5 s ohne Fortschritt: neues Ziel und Ausweichen aus; 1,5 s: ein kurzer
+* **Fortschrittswache** (`_watch_flee`, `FLEE_PROGRESS_MIN` 1,2 m/s): 0,5 s ohne Fortschritt: neues Ziel und Ausweichen aus; 1,5 s: ein kurzer
   Satz (1,5 m) entlang des Wegs auf einen Punkt des Netzes. Das Ausweichen bremst einen Fliehenden mit `flee_min` nie auf null.
 * Das Streaming (`actor_lod.gd`) friert Figuren im Zustand FLEE nicht ein (stand schon in `ACTING`).
 

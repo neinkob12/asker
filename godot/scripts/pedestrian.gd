@@ -19,7 +19,7 @@ const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
 const CURB_STEP := 0.22          # höchste Kante (m), die ein Passant selbst hinaufsteigt (Bordstein)
 const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender mit `flee_min` für sein Ziel
-const FLEE_PROGRESS_MIN := 0.6   # m/s: weniger gilt auf der Flucht als stehen
+const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
 const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
 const ANIM_WALK_SPEED := 0.85
@@ -98,6 +98,7 @@ var flee_min := 0.0
 var _prog_pos := Vector3.ZERO
 var _prog_t := 0.0
 var _prog_stuck := 0.0
+var _hops := 0
 var no_avoid_left := 0.0          # solange > 0 ohne Ausweichen gehen (festgefahrene Flucht)
 var can_get_up_always := false
 var hit_dir := Vector3.BACK
@@ -476,6 +477,7 @@ func _watch_flee(delta: float) -> void:
 		_prog_stuck += dt
 	else:
 		_prog_stuck = 0.0
+		_hops = 0
 		return
 	if _prog_stuck >= 1.5:
 		# Immer noch fest: ein kurzer Satz entlang des Wegs auf einen Punkt des Netzes (kein Verschwinden)
@@ -484,7 +486,10 @@ func _watch_flee(delta: float) -> void:
 		var next := agent.get_next_path_position()
 		var dir := Vector3(next.x - global_position.x, 0.0, next.z - global_position.z)
 		dir = dir.normalized() if dir.length() > 0.1 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
-		global_position = NavigationServer3D.map_get_closest_point(map, global_position + dir * 1.5)
+		_hops += 1
+		if _hops >= 2 and flee_from != Vector3.ZERO:
+			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
+		global_position = NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
 		velocity = Vector3.ZERO
 		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 	elif _prog_stuck >= 0.5 and _prog_stuck - dt < 0.5:
