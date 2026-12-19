@@ -79,6 +79,26 @@ const HOSTILE_REFRESH := 12.0            # Dauer, die die Streife dann bewaffnet
 const SURROUND_FROM_LEVEL := 3            # ab dieser Stufe fahren die Wagen von verschiedenen Seiten an (umzingeln)
 const SURROUND_RADIUS := 28.0            # Abstand der Zielpunkte vom letzten bekannten Ort (Meter); 0 = alle zum selben Punkt
 
+# --- Strang police3: Rammen, Deckung, Funkruf (jeder Teil einzeln abschaltbar) ---
+const RAM_ENABLED := true                # Streifenwagen schubsen das Spielerauto seitlich am Heck an (false: wie vorher)
+const RAM_FROM_LEVEL := 3                # ab dieser Stufe
+const RAM_RANGE := 5.5                   # so nah (Meter, Mitte zu Mitte) muss der Streifenwagen am Spielerauto sein
+const RAM_COOLDOWN := 7.0                # Abklingzeit je Streifenwagen (Sekunden); größer = seltener
+const RAM_IMPULSE := 5.5                 # seitlicher Schubs in m/s Geschwindigkeitsänderung (klein: ein Schubs, kein Wegschleudern)
+const RAM_IMPACT := 9.0                  # Aufprallgeschwindigkeit für das Schadenssystem (m/s); Schaden ergibt sich aus `Balance`
+const RAM_MIN_SPEED := 3.0               # steht das Spielerauto, wird nicht gerammt
+const COVER_ENABLED := true              # Beamte gehen hinter ihren Streifenwagen in Deckung und zielen von dort (false: wie vorher)
+const COVER_FROM_LEVEL := 3
+const COVER_BEHIND := 1.6                # so weit hinter der Karosserie (von der Fahndungsstelle aus gesehen) steht der Beamte
+const COVER_HOLD := 14.0                 # so lange bleiben sie in Deckung, dann rücken sie vor (Sekunden)
+const COVER_SEARCH := 10.0               # so weit sucht ein Beamter nach einem anderen Wagen als Deckung (Meter)
+const COVER_RAIL_CLEAR := 3.5            # Deckung liegt mindestens so weit von Gleisen weg (Meter)
+const RADIO_ENABLED := true              # ein Schuss in Sichtweite einer Streife ruft Verstärkung früher (false: wie vorher)
+const RADIO_RANGE := 55.0                # so weit darf der Beamte vom Schuss weg sein
+const RADIO_DELAY := 0.5                 # der nächste Wagen fährt nach so langer Zeit los (statt nach dem normalen Abstand)
+const RADIO_EXTRA_CARS := 1              # so viele Wagen zusätzlich, solange der Funkruf gilt
+const RADIO_STAY := 45.0                 # so lange gilt der Funkruf (Sekunden)
+
 # --- Rettungsdienst ---
 const EMS_DELAY_MIN := 6.0               # so lange nach dem Unfall, bis ein Wagen losfährt (Sekunden, gewürfelt)
 const EMS_DELAY_MAX := 11.0

@@ -100,5 +100,21 @@ func _run() -> void:
 	# Die Weste steht im Code des Beamten (ein echter Beamter braucht die ganze Spielwelt, siehe check_wanted)
 	var src := FileAccess.get_file_as_string("res://scripts/patrol.gd")
 	ok(src.count("OFFICER_HEALTH_FACTOR") >= 2, "Beamte (neu und nach dem Zurücksetzen) bekommen die Weste")
+	print("== Strang police3: Rammen, Deckung, Funkruf")
+	ok(WB.RAM_ENABLED and int(WB.RAM_FROM_LEVEL) == 3 and float(WB.RAM_COOLDOWN) >= 4.0, "Rammen ab Stufe %d mit Abklingzeit %.1f s" % [WB.RAM_FROM_LEVEL, WB.RAM_COOLDOWN])
+	ok(float(WB.RAM_IMPULSE) > 0.0 and float(WB.RAM_IMPULSE) <= 8.0 and float(WB.RAM_IMPACT) > float(Balance.CAR_DAMAGE_MIN_SPEED), "Schubs klein (%.1f m/s), Aufprall %.1f m/s macht Schaden" % [WB.RAM_IMPULSE, WB.RAM_IMPACT])
+	ok(WB.COVER_ENABLED and float(WB.COVER_RAIL_CLEAR) >= 2.0 and float(WB.COVER_HOLD) > 0.0, "Deckung mit Abstand zu Gleisen (%.1f m)" % WB.COVER_RAIL_CLEAR)
+	ok(WB.RADIO_ENABLED and float(WB.RADIO_DELAY) < float(WB.CAR_INTERVAL) and int(WB.RADIO_EXTRA_CARS) >= 1, "Funkruf: Welle nach %.1f s statt %.1f s" % [WB.RADIO_DELAY, WB.CAR_INTERVAL])
+	var ws: Node = load("res://scripts/wanted/wanted_system.gd").new()
+	ws.last_known = Vector3(0, 0, 0)
+	var cv := TrafficVeh.new()
+	cv.kind = "police"
+	cv.pos = Vector2(20.0, 0.0)
+	cv.dir = Vector2.RIGHT
+	cv.hl = 2.4
+	cv.hw = 0.95
+	var cp: Vector3 = ws.cover_point(Vector3(20, 0, 0), cv)
+	ok(cp != Vector3.INF and cp.x > cv.pos.x + cv.hl, "Deckungspunkt liegt hinter dem Wagen, von der Fahndungsstelle aus gesehen (x=%.1f)" % cp.x)
+	ws.free()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
