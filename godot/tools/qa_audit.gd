@@ -27,6 +27,14 @@ var state_since := {}               # Instanz-ID -> [Zustand, Beginn in Spielsek
 var scans := 0
 ## Zustände, in denen niemand länger als STUCK_SECONDS bleiben soll (Liegen nach K.O. und Tod ist erlaubt).
 var transient_states: Array = []
+## Bewegungsbefehle: Systeme geben sie immer wieder neu (Wache, Fahrgast weicht aus), darum zählt hier nur, ob die Figur sich
+## dabei von der Stelle bewegt (mindestens MOVE_MIN Meter innerhalb des Fensters).
+var moving_states: Array = []
+const MOVE_MIN := 2.0
+const NEAR_RANGE := 300.0          # weiter vom Spieler weg wird die Höhe nicht geprüft
+## Felder von Systemen, die kein Fehler sind, wenn sie auf Freigegebenes zeigen: Beschriftungen des Testmenüs (die Seite ist zu) und
+## der Zwischenspeicher „Passanten dieses Bildes“ der Wirkung.
+const DEAD_OK := ["cheats.status_label", "cheats.state_label", "impact._peds", "impact.last_hit"]
 
 
 func _init(t: SceneTree, m: Node) -> void:
@@ -36,6 +44,7 @@ func _init(t: SceneTree, m: Node) -> void:
 	PedC = load("res://scripts/pedestrian.gd")
 	var S = PedC.State
 	transient_states = [S.RAGDOLL, S.GETUP, S.STAGGER, S.FIGHT, S.THREAT, S.AIM, S.FLEE, S.ORDER]
+	moving_states = [S.FLEE, S.ORDER]
 
 
 func tick(delta: float) -> void:
@@ -57,6 +66,13 @@ func finite3(v: Vector3) -> bool:
 func _check_pos(label: String, what: String, p: Vector3, key: String, ground := true) -> void:
 	if not finite3(p):
 		report("nan:%s:%s" % [what, key], "%s: %s hat keine gültige Lage (%s)" % [label, what, str(p)])
+		return
+	# Weit vom Spieler gibt es keinen Boden (Teststrecken, entladene Kacheln): dort zählt nur, dass die Zahl endlich ist
+	var near := true
+	if main.player != null:
+		var d: Vector3 = main.player_pos() - p
+		near = Vector2(d.x, d.z).length() < NEAR_RANGE
+	if not near:
 		return
 	if ground and p.y < Y_MIN:
 		report("under:%s:%s" % [what, key], "%s: %s liegt unter dem Boden (y %.1f)" % [label, what, p.y])
@@ -118,13 +134,18 @@ func scan(label: String) -> void:
 			report("player_inactive:%s" % label, "%s: Spieler ist ausgeschaltet, obwohl er weder im Auto noch auf dem Rad sitzt" % label)
 
 
-## Merkt sich, seit wann eine Figur im selben Zustand ist; meldet Zwischenzustände über STUCK_SECONDS.
+## Merkt sich, seit wann eine Figur im selben Zustand ist; meldet Zwischenzustände über STUCK_SECONDS. Bei Bewegungsbefehlen
+## (ORDER, FLEE) beginnt das Fenster neu, sobald die Figur sich um MOVE_MIN Meter bewegt hat.
 func _watch_state(label: String, ped) -> void:
 	var id: int = ped.get_instance_id()
 	var st: int = int(ped.state)
-	var rec: Array = state_since.get(id, [-1, clock])
+	var pos: Vector3 = ped.global_position
+	var rec: Array = state_since.get(id, [-1, clock, pos])
 	if int(rec[0]) != st:
-		state_since[id] = [st, clock]
+		state_since[id] = [st, clock, pos]
+		return
+	if moving_states.has(st) and pos.distance_to(rec[2]) >= MOVE_MIN:
+		state_since[id] = [st, clock, pos]
 		return
 	if ped.dead or st == PedC.State.DEAD:
 		return
@@ -169,6 +190,8 @@ func dead_references() -> Array:
 			if (int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
 				continue
 			var name := String(prop["name"])
+			if DEAD_OK.has("%s.%s" % [key, name]):
+				continue
 			var val: Variant = sys.get(name)
 			var n := _count_dead(val, 0)
 			if n > 0:

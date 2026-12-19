@@ -382,7 +382,7 @@ func s_carjack_threat() -> void:
 		for c in cj.cases:
 			if c.phase != "done":
 				return false
-		return true, 2400)
+		return true, 4800)           # `CASE_MAX_TIME` (60 s) zählt ab dem Senken der Waffe neu: 80 s Luft
 	ok(t2 >= 0, "alle Fälle enden von selbst (%d Bilder)" % t2)
 
 
@@ -454,6 +454,12 @@ func s_tram_ped() -> void:
 	var s0 := 100.0
 	var sp: Vector3 = track.pos_at(s0 + 22.0)
 	main.player.global_position = Vector3(0, 0.3, 0)
+	# Wartende Fahrgäste am Bahnsteig nehmen sonst der Bahn den Passanten weg (sie hält schon vor dem ersten): sie gehen für den Test
+	for other in get_nodes_in_group("pedestrians"):
+		var o3 := other as Node3D
+		if o3 != null and o3.global_position.distance_to(sp) < 45.0:
+			o3.queue_free()
+	await frames(3)
 	var ped = spawn_ped(Vector3(sp.x, sp.y + 0.1, sp.z))
 	var trn = tram.spawn_test_train(0, s0, 8.0)
 	trn.served = true
@@ -654,7 +660,7 @@ func s_weapons() -> void:
 		arm.give(id)
 		var drew: bool = arm.draw(id)
 		await frames(40)
-		ok(drew and arm.drawn(), "%s gezogen" % id)
+		ok(drew and arm.armed(), "%s gezogen" % id)
 		look_at_point(spawned.global_position + Vector3(0, 1.1, 0))
 		if WD.is_ranged(id):
 			var cap := int(arm.mag())
@@ -958,7 +964,7 @@ func s_save_roundtrip() -> void:
 	ok(GS.save(), "Speichern gelingt")
 	var keys: Array = d1.keys()
 	print("   Abschnitte: ", ", ".join(PackedStringArray(keys)))
-	for id in ["game", "traffic", "tram", "shops", "crime"]:
+	for id in ["game", "traffic", "shops", "crime", "riders", "wanted"]:       # die Bahn hat keinen Spielstand-Abschnitt (reine Fahrplanwelt)
 		ok(d1.has(id), "Abschnitt %s ist im Spielstand" % id)
 	ok(GS.load_game(), "Laden gelingt")
 	await frames(30)
@@ -1056,6 +1062,8 @@ func _leak_round(part: String) -> void:
 				await frames(1)
 			main.exit_vehicle()
 			await frames(10)
+			if is_instance_valid(ped):          # die Leiche gehört dem Prüfskript (kein Passanten-Verwalter räumt sie ab)
+				ped.queue_free()
 		"carjack":
 			var c = await steal_test_car("angry")
 			await frames(240)

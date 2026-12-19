@@ -519,6 +519,27 @@ func _save_section() -> Dictionary:
 func _reset_section() -> void:
 	for k in stats:
 		stats[k] = 0
+	_clear_all()
+
+
+## Neues Spiel (qa): gestürzte Räder, liegende Räder und ihre Fahrer bleiben nicht in der neuen Welt zurück
+## (vorher blieben `fallen_bikes` und die Fahrerliste nach F9 bestehen).
+func _clear_all() -> void:
+	for l in landed.duplicate():
+		_free_landed(l)
+	landed.clear()
+	for b in bikes:
+		if is_instance_valid(b):
+			(b as Node).queue_free()
+	bikes.clear()
+	for n in get_tree().get_nodes_in_group("fallen_bikes"):
+		if is_instance_valid(n) and not (n as Node).is_queued_for_deletion():
+			(n as Node).queue_free()
+	for e in riders:
+		var ped_v = e["ped"]
+		if is_instance_valid(ped_v):
+			(ped_v as Node).queue_free()
+	riders.clear()
 
 
 func _load_section(data: Dictionary) -> void:
