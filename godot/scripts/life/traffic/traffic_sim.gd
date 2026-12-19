@@ -161,6 +161,10 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 			v.comfort = 2.4
 			v.brake = B.BRAKE_BIKE
 			v.pace = rng.randf_range(0.9, 1.1)
+			if v.kind == "bike" and B.BIKE_GEARS_ON:
+				# Auftrag 55 (riders3): fester Gang aus dem Samen (kein Wurf aus dem Strom), Tempo passend zum Gang
+				v.gear = 2 + int((v.seed_value >> 10) % 3)
+				v.pace = 1.0 + (v.pace - 1.0) * B.BIKE_PACE_SPREAD
 		_:
 			v.model = _pick_model()
 			v.paint = B.TAXI_PAINT if v.model == "taxi" else B.PAINTS[rng.randi() % B.PAINTS.size()]
@@ -663,6 +667,8 @@ func _prepass() -> void:
 func _cruise(v: TrafficVeh) -> float:
 	match v.kind:
 		"bike":
+			if v.gear > 0:
+				return float(B.BIKE_AI_KMH[clampi(v.gear - 2, 0, B.BIKE_AI_KMH.size() - 1)]) / 3.6 * v.pace * speed_scale
 			return B.BIKE_SPEED * v.pace * speed_scale
 		"scooter":
 			return B.SCOOTER_SPEED * v.pace * speed_scale

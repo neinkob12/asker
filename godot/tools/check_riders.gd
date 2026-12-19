@@ -83,6 +83,7 @@ func _initialize() -> void:
 		return
 	if only == "mast":
 		await _check_masts()
+		await _check_riders3()
 		_finish()
 		return
 	if only == "soak":
@@ -104,6 +105,7 @@ func _initialize() -> void:
 	await _check_new_game()
 	await _check_riders2()
 	await _check_masts()
+	await _check_riders3()
 	_finish()
 
 
@@ -1140,3 +1142,82 @@ func _check_masts() -> void:
 			main.player.global_position = base.origin + Vector3(0, 0.1, 3.0)
 			tw.global_transform = base
 			await frames(2)
+
+
+## riders3: Testmenü-Einträge für Gänge, Gänge der Radfahrer im Verkehr, Bremsquietschen, Lenken bei Tempo.
+func _check_riders3() -> void:
+	print("riders3: Testmenü, KI-Radler, Gefühl")
+	var entries: Array = []
+	var add = func(group: String, text: String, action: Callable, _all := false) -> void:
+		entries.append([group, text, action])
+	ev.send("cheats_collect", {"add": add, "place": func(_t: String, _p) -> void: pass})
+	var up: Callable
+	var down: Callable
+	var test: Callable
+	for e in entries:
+		if e[0] == "Zweiräder":
+			if String(e[1]).begins_with("Gang höher"):
+				up = e[2]
+			elif String(e[1]).begins_with("Gang tiefer"):
+				down = e[2]
+			elif String(e[1]).begins_with("Rad mit Gängen"):
+				test = e[2]
+	ok(up.is_valid() and down.is_valid() and test.is_valid(), "drei Einträge für Gänge im Testmenü")
+	if not test.is_valid():
+		return
+	var riding = main.riding
+	if riding.mounted != null:
+		riding.dismount()
+	ok(String(up.call()).begins_with("Erst aufs"), "Gang höher ohne Rad sagt, was fehlt")
+	var msg: String = test.call()
+	ok(riding.mounted != null and msg.begins_with("Gang"), "„Rad mit Gängen testen“ setzt aufs Rad: %s" % msg)
+	var g0: int = riding.mounted.gear
+	up.call()
+	ok(riding.mounted.gear == mini(g0 + 1, 5), "Gang höher wirkt")
+	down.call()
+	down.call()
+	ok(riding.mounted.gear == maxi(g0 - 1, 1), "Gang tiefer wirkt")
+	# Lenken: bei Tempo schlägt der Lenker weniger ein, und kein Sturz ohne Zusammenstoß
+	var tw = riding.mounted
+	var crashes := [0]
+	var cb := func(_i: float, _c: Object) -> void: crashes[0] += 1
+	tw.crashed.connect(cb)
+	riding.set_physics_process(false)          # sonst überschreibt die Eingabe den Lenker
+	tw.speed = 0.0
+	tw.input_steer = 1.0
+	for i in 30:
+		tw.step(1.0 / 60.0)
+	var steer_slow: float = absf(tw.steer)
+	tw.speed = 8.0
+	tw.input_throttle = 1.0
+	for i in 20:
+		tw.speed = 8.0
+		tw.step(1.0 / 60.0)
+		await physics_frame
+	ok(absf(tw.steer) < steer_slow * 0.6 and absf(tw.steer) > 0.05, "bei 29 km/h schlägt der Lenker weniger ein (%.2f gegen %.2f)" % [absf(tw.steer), steer_slow])
+	ok(crashes[0] == 0 and tw.fallen == 0.0 and riding.mounted == tw, "hartes Lenken bei Tempo wirft nicht um")
+	tw.crashed.disconnect(cb)
+	riding.set_physics_process(true)
+	tw.input_steer = 0.0
+	tw.input_throttle = 0.0
+	riding.dismount()
+	# Radler im Verkehr: fester Gang, Tempo 20 bis 30 km/h, Kurbel steht im Stand
+	var b: Node = spawn("bike", false)
+	var tries := 0
+	while b != null and b.veh.kind != "bike" and tries < 8:
+		b = spawn("bike", false)
+		tries += 1
+	ok(b != null and b.veh.kind == "bike", "Fahrrad im Verkehr")
+	if b != null and b.veh.kind == "bike":
+		ok(b.veh.gear >= 2 and b.veh.gear <= 4, "fester Gang (%d)" % b.veh.gear)
+		var kmh: float = tr.sim._cruise(b.veh) * 3.6 / tr.sim.speed_scale
+		ok(kmh >= 18.5 and kmh <= 31.5, "Reisetempo %.1f km/h passt zum Gang" % kmh)
+		var two = b.two_wheeler()
+		ok(two != null and two.gear == b.veh.gear, "Modell fährt im selben Gang")
+		b.veh.speed = 0.0
+		b.veh.braking = false
+		await frames(3)
+		var a0: float = two._crank_angle
+		await frames(10)
+		ok(is_equal_approx(two._crank_angle, a0), "Kurbel steht im Stand")
+	ok(riding._squeal_stream().data.size() > 1000 and riding._squeal_stream().data.size() < 40000, "Quietschen ist eine kleine Datei (%d Byte)" % riding._squeal_stream().data.size())

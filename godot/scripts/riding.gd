@@ -384,6 +384,7 @@ func _physics_process(delta: float) -> void:
 			player.rotation.y = w.rotation.y
 			_place_camera(delta)
 			_update_hum(w)
+			_update_squeal(w, delta)
 		hint = ""
 		return
 	# zu Fuß: in der Nähe eines Zweirads den Hinweis zeigen (nur, wenn nichts anderes anvisiert ist)
@@ -440,6 +441,61 @@ func ring_bell() -> int:
 		heard += 1
 	Events.send("bike_bell", {"pos": mounted.global_position, "heard": heard})
 	return heard
+
+
+## Bremsquietschen (riders3): nur Fahrrad, nur beim Bremsen aus hohem Tempo, leise und mit Pause; Lautstärke wächst mit dem Tempo.
+var _squeal_cd := 0.0
+static var _squeal_wav: AudioStreamWAV
+
+
+func _update_squeal(w: TwoWheeler, delta: float) -> void:
+	_squeal_cd = maxf(_squeal_cd - delta, 0.0)
+	if not RidersBalance.SQUEAL_ON or w.kind != "bike" or _squeal_cd > 0.0:
+		return
+	if w.input_throttle >= -0.5 or w.speed < RidersBalance.SQUEAL_MIN_SPEED:
+		return
+	_squeal_cd = RidersBalance.SQUEAL_COOLDOWN
+	if not Sfx.enabled:
+		return
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = _squeal_stream()
+	pl.unit_size = 8.0
+	pl.max_distance = 40.0
+	pl.volume_db = -14.0 + clampf((w.speed - RidersBalance.SQUEAL_MIN_SPEED) * 1.2, 0.0, 6.0)
+	pl.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	w.add_child(pl)
+	pl.position = Vector3(0, 0.5, -0.4)
+	pl.finished.connect(pl.queue_free)
+	pl.play()
+
+
+static func _squeal_stream() -> AudioStreamWAV:
+	if _squeal_wav != null:
+		return _squeal_wav
+	var rate := 22050
+	var n := int(rate * 0.42)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5521
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / float(rate)
+		# Reifenpfeifen: ein hoher Ton mit leichtem Wackeln, dazu ein wenig Rauschen, sanft ein- und ausgeblendet
+		var f := 3100.0 + 260.0 * sin(TAU * 11.0 * t) - 380.0 * t
+		phase += TAU * f / float(rate)
+		var env := minf(t / 0.05, 1.0) * clampf((0.42 - t) / 0.16, 0.0, 1.0)
+		var v := (sin(phase) * 0.55 + sin(phase * 2.01) * 0.12 + rng.randf_range(-1.0, 1.0) * 0.18) * env
+		var sm := int(clampf(v * 0.5, -1.0, 1.0) * 12000.0)
+		data[i * 2] = sm & 0xFF
+		data[i * 2 + 1] = (sm >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	_squeal_wav = wav
+	return wav
 
 
 var _bell_ms := -100000

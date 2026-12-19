@@ -118,3 +118,36 @@ Nach dem Probespielen: drei Fehler behoben, zwei Dinge dazu. Alles mit Schalter 
   zusammen (`startle_now`), Ereignis `bike_bell { pos, heard }`.
 
 Offen: Bremslicht und Quietschen, weicheres Umkippen beim harten Lenken, KI-Radfahrer mit Gängen; das Gefühl der Gänge ist nur durch Zahlen belegt.
+
+## Dritte Runde (riders3)
+
+**Tastenbelegung geprüft** (alle `add_key`, `KEYS` in `controls.gd`, `KEY_*` in allen Skripten, `project.godot` ohne eigene Tasten): B, C und X
+sind in keinem anderen System belegt; `Controls.add_key` verweigert ohnehin jede doppelte Taste. Belegt sind: W A S D, Shift, Leertaste, E,
+N, T, H, J, Enter, Esc, M, Tab, Q, R, 1 bis 6, Y (Autoradio), F (Schubsen), G (ablegen), Alt (Ausweichen), F2 (Testmenü), F3, F5, F9. Die Tasten
+des Fahrrads (wirken nur, solange man darauf sitzt, `Riding._unhandled_input`):
+
+| Taste | Folge |
+| --- | --- |
+| W / S | Gas / Bremsen (im Stand zurückschieben) |
+| A / D | Lenken |
+| Shift | Turbo |
+| C, Bild hoch, Mausrad hoch | Gang höher (nur Fahrrad) |
+| X, Bild runter, Mausrad runter | Gang tiefer (nur Fahrrad) |
+| B | Klingeln (nur Fahrrad) |
+| E | Absteigen |
+
+Die Zeilen stehen in der Tastenhilfe im Pausenmenü (`Controls.add_help`).
+
+**Absteigen:** `Riding.find_free_spot` prüft zwölf Richtungen (Seiten zuerst) in fünf Abständen bis 3,8 m mit der Spielerkapsel (Mast,
+Pfosten, Baum, Auto); `check_riders` (`--only=mast`) stellt einen Mast links, rechts, vor, hinter und alle vier zugleich ans Rad und an den Roller.
+
+**Testmenü F2, Gruppe „Zweiräder“:** „Gang höher (Fahrrad)“, „Gang tiefer (Fahrrad)“ (Menü bleibt offen) und „Rad mit Gängen testen (Anzeige)“
+(steigt aufs nächste Fahrrad und zeigt „Gang n/5 …“).
+
+**Radler im Verkehr** (`TrafficBalance.BIKE_GEARS_ON`): fester Gang 2 bis 4 aus dem Samen des Fahrzeugs (`TrafficVeh.gear`, kein Wurf aus dem
+Strom), Reisetempo 20 / 25 / 30 km/h (`BIKE_AI_KMH`); die Kurbel dreht im Takt von Tempo und Gang, steht im Stand (unter `BIKE_PEDAL_MIN_SPEED`),
+beim Bremsen und beim Ausrollen (Freilauf).
+
+**Gefühl:** Bremsquietschen beim Fahrrad (`RidersBalance.SQUEAL_ON`, ab 25 km/h beim kräftigen Bremsen, 0,42 s, im Code erzeugt, leise); kein
+Bremslicht an Fahrrädern. Der Lenkeinschlag nimmt mit dem Tempo ab (1 + 0,035 v²); ein Sturz kommt nur bei Zusammenstoß (`CRASH_SPEED`), nie vom
+Lenken allein (geprüft).

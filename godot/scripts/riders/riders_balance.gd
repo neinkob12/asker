@@ -98,6 +98,11 @@ const BACK_SPEED := 1.6                 # m/s: Rückwärtsfahrt mit S aus dem St
 const STUCK_AFTER := 0.12              # s, die das Rad gegen ein Hindernis drückt, bevor es sich selbst wegdreht
 const PIVOT_RATE := 3.2                # rad/s: Drehung im Stand an einem Hindernis (Lenkeingabe), von selbst ebenso
 
+## Bremsquietschen des Fahrrads (riders3): leises Pfeifen beim kräftigen Bremsen ab hohem Tempo.
+const SQUEAL_ON := true
+const SQUEAL_MIN_SPEED := 6.9          # m/s (rund 25 km/h)
+const SQUEAL_COOLDOWN := 0.55          # s zwischen zwei Tönen
+
 ## Fahrradklingel (riders2): Taste B, Passanten vor dir im Kegel zucken zusammen.
 const BELL_ON := true
 const BELL_COOLDOWN := 0.5             # s zwischen zwei Tönen
