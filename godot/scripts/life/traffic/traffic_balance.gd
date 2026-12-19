@@ -38,6 +38,13 @@ const PACE_MIN := 0.82                    # persönliches Tempo als Anteil des S
 const PACE_MAX := 1.0
 const BIKE_SPEED := 5.2
 const SCOOTER_SPEED := 6.2
+## Gänge der Radfahrer im Verkehr (Auftrag 55, riders3): jeder Radler hat einen festen Gang (aus seinem Samen, Gang 2 bis 4) und fährt das
+## dazu passende Reisetempo (km/h); die Kurbel dreht im Takt von Tempo und Gang, im Stand und beim Ausrollen steht sie (Freilauf).
+## false = wie früher (alle um 18 km/h, Kurbel nach Tempo).
+const BIKE_GEARS_ON := true
+const BIKE_AI_KMH := [20.0, 25.0, 30.0]    # Reisetempo in Gang 2, 3, 4
+const BIKE_PACE_SPREAD := 0.3              # wie viel der zufälligen Tempo-Streuung (0,9 bis 1,1) übrig bleibt
+const BIKE_PEDAL_MIN_SPEED := 0.6          # m/s: darunter wird nicht getreten (kein Zittern der Kurbel im Stand)
 
 # --- Kreuzungen ---
 const REQUEST_BRAKE := 4.0                # Anfrage an die Kreuzung, wenn man mit dieser Verzögerung noch halten kann

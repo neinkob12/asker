@@ -81,6 +81,11 @@ func _initialize() -> void:
 		await _check_new_game()
 		_finish()
 		return
+	if only == "mast":
+		await _check_masts()
+		await _check_riders3()
+		_finish()
+		return
 	if only == "soak":
 		await _check_soak()
 		_finish()
@@ -99,6 +104,8 @@ func _initialize() -> void:
 	await _check_hygiene()
 	await _check_new_game()
 	await _check_riders2()
+	await _check_masts()
+	await _check_riders3()
 	_finish()
 
 
@@ -1076,3 +1083,141 @@ func _check_riders2() -> void:
 		tw.stuck_time = 0.0
 		tw.back = 0.0
 		await frames(2)
+
+
+## riders3: Absteigen nie in Mast, Pfosten oder Baum (Mast links, rechts, vor, hinter dem Rad und alle vier zugleich).
+func _check_masts() -> void:
+	print("riders3: Absteigen am Mast")
+	var riding = main.riding
+	for kind in ["bike", "scooter"]:
+		var tw = null
+		for cand in riding.wheelers:
+			if is_instance_valid(cand) and cand.kind == kind and cand.fallen == 0.0 and not cand.mounted:
+				tw = cand
+				break
+		if tw == null:
+			ok(false, "%s: Fahrzeug zum Absteigen gefunden" % kind)
+			continue
+		var base: Transform3D = tw.global_transform
+		for variant in ["links", "rechts", "vorn", "hinten", "alle"]:
+			var offs: Array[Vector3] = []
+			match variant:
+				"links":
+					offs = [Vector3(-0.9, 0, 0)]
+				"rechts":
+					offs = [Vector3(0.9, 0, 0)]
+				"vorn":
+					offs = [Vector3(0, 0, -1.0)]
+				"hinten":
+					offs = [Vector3(0, 0, 1.0)]
+				"alle":
+					offs = [Vector3(-0.9, 0, 0), Vector3(0.9, 0, 0), Vector3(0, 0, -1.0), Vector3(0, 0, 1.0)]
+			var masts: Array = []
+			var poles: Array[Vector3] = []
+			for o in offs:
+				var m := StaticBody3D.new()
+				m.collision_layer = 1
+				var cs := CollisionShape3D.new()
+				var cyl := CylinderShape3D.new()
+				cyl.radius = 0.2
+				cyl.height = 4.0
+				cs.shape = cyl
+				m.add_child(cs)
+				main.add_child(m)
+				m.global_position = base * o + Vector3(0, 2.0, 0)
+				masts.append(m)
+				poles.append(m.global_position)
+			await frames(3)
+			riding.mount(tw)
+			await frames(2)
+			var spot: Vector3 = riding.dismount()
+			await frames(3)
+			var min_d := 99.0
+			for pp in poles:
+				min_d = minf(min_d, Vector2(spot.x - pp.x, spot.z - pp.z).length())
+			ok(min_d >= 0.34 + 0.2 - 0.02, "%s, Mast %s: Spieler steht frei (%.2f m vom Mast)" % [kind, variant, min_d])
+			ok(main.player.active and spot.distance_to(tw.global_position) < 4.5, "%s, Mast %s: Spieler ist wieder aktiv und nah am Rad" % [kind, variant])
+			for m in masts:
+				m.queue_free()
+			main.player.global_position = base.origin + Vector3(0, 0.1, 3.0)
+			tw.global_transform = base
+			await frames(2)
+
+
+## riders3: Testmenü-Einträge für Gänge, Gänge der Radfahrer im Verkehr, Bremsquietschen, Lenken bei Tempo.
+func _check_riders3() -> void:
+	print("riders3: Testmenü, KI-Radler, Gefühl")
+	var entries: Array = []
+	var add = func(group: String, text: String, action: Callable, _all := false) -> void:
+		entries.append([group, text, action])
+	ev.send("cheats_collect", {"add": add, "place": func(_t: String, _p) -> void: pass})
+	var up: Callable
+	var down: Callable
+	var test: Callable
+	for e in entries:
+		if e[0] == "Zweiräder":
+			if String(e[1]).begins_with("Gang höher"):
+				up = e[2]
+			elif String(e[1]).begins_with("Gang tiefer"):
+				down = e[2]
+			elif String(e[1]).begins_with("Rad mit Gängen"):
+				test = e[2]
+	ok(up.is_valid() and down.is_valid() and test.is_valid(), "drei Einträge für Gänge im Testmenü")
+	if not test.is_valid():
+		return
+	var riding = main.riding
+	if riding.mounted != null:
+		riding.dismount()
+	ok(String(up.call()).begins_with("Erst aufs"), "Gang höher ohne Rad sagt, was fehlt")
+	var msg: String = test.call()
+	ok(riding.mounted != null and msg.begins_with("Gang"), "„Rad mit Gängen testen“ setzt aufs Rad: %s" % msg)
+	var g0: int = riding.mounted.gear
+	up.call()
+	ok(riding.mounted.gear == mini(g0 + 1, 5), "Gang höher wirkt")
+	down.call()
+	down.call()
+	ok(riding.mounted.gear == maxi(g0 - 1, 1), "Gang tiefer wirkt")
+	# Lenken: bei Tempo schlägt der Lenker weniger ein, und kein Sturz ohne Zusammenstoß
+	var tw = riding.mounted
+	var crashes := [0]
+	var cb := func(_i: float, _c: Object) -> void: crashes[0] += 1
+	tw.crashed.connect(cb)
+	riding.set_physics_process(false)          # sonst überschreibt die Eingabe den Lenker
+	tw.speed = 0.0
+	tw.input_steer = 1.0
+	for i in 30:
+		tw.step(1.0 / 60.0)
+	var steer_slow: float = absf(tw.steer)
+	tw.speed = 8.0
+	tw.input_throttle = 1.0
+	for i in 20:
+		tw.speed = 8.0
+		tw.step(1.0 / 60.0)
+		await physics_frame
+	ok(absf(tw.steer) < steer_slow * 0.6 and absf(tw.steer) > 0.05, "bei 29 km/h schlägt der Lenker weniger ein (%.2f gegen %.2f)" % [absf(tw.steer), steer_slow])
+	ok(crashes[0] == 0 and tw.fallen == 0.0 and riding.mounted == tw, "hartes Lenken bei Tempo wirft nicht um")
+	tw.crashed.disconnect(cb)
+	riding.set_physics_process(true)
+	tw.input_steer = 0.0
+	tw.input_throttle = 0.0
+	riding.dismount()
+	# Radler im Verkehr: fester Gang, Tempo 20 bis 30 km/h, Kurbel steht im Stand
+	var b: Node = spawn("bike", false)
+	var tries := 0
+	while b != null and b.veh.kind != "bike" and tries < 8:
+		b = spawn("bike", false)
+		tries += 1
+	ok(b != null and b.veh.kind == "bike", "Fahrrad im Verkehr")
+	if b != null and b.veh.kind == "bike":
+		ok(b.veh.gear >= 2 and b.veh.gear <= 4, "fester Gang (%d)" % b.veh.gear)
+		var kmh: float = tr.sim._cruise(b.veh) * 3.6 / tr.sim.speed_scale
+		ok(kmh >= 18.5 and kmh <= 31.5, "Reisetempo %.1f km/h passt zum Gang" % kmh)
+		var two = b.two_wheeler()
+		ok(two != null and two.gear == b.veh.gear, "Modell fährt im selben Gang")
+		b.veh.speed = 0.0
+		b.veh.braking = false
+		await frames(3)
+		var a0: float = two._crank_angle
+		await frames(10)
+		ok(is_equal_approx(two._crank_angle, a0), "Kurbel steht im Stand")
+	ok(riding._squeal_stream().data.size() > 1000 and riding._squeal_stream().data.size() < 40000, "Quietschen ist eine kleine Datei (%d Byte)" % riding._squeal_stream().data.size())

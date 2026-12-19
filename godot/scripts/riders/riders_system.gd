@@ -497,11 +497,52 @@ func _on_cheats_collect(d: Dictionary) -> void:
 				return "Kein Fahrer in der Nähe"
 			var res := knock_off(b, {"impulse": Vector3.FORWARD, "cause": "test"})
 			return "Fahrer abgeworfen" if bool(res["ok"]) else "Das ging nicht")
+	if add.is_valid():
+		# riders3: Gänge am Fahrrad ausprobieren
+		add.call("Zweiräder", "Gang höher (Fahrrad)", func() -> String: return _cheat_gear(1), false)
+		add.call("Zweiräder", "Gang tiefer (Fahrrad)", func() -> String: return _cheat_gear(-1), false)
+		add.call("Zweiräder", "Rad mit Gängen testen (Anzeige)", func() -> String: return _cheat_gear_test())
 	var place: Callable = d.get("place", Callable())
 	if place.is_valid():
 		var b2 := nearest_rider(_player_pos(), 200.0)
 		if b2 != null:
 			place.call("Zum nächsten Radfahrer", b2)
+
+
+func _riding() -> Node:
+	return game.get("riding") as Node
+
+
+func _cheat_gear(d: int) -> String:
+	var r := _riding()
+	if r == null or r.get("mounted") == null:
+		return "Erst aufs Fahrrad steigen (oder „Rad mit Gängen testen“)"
+	var g: int = int(r.call("shift_gear", d))
+	if g == 0:
+		return "Dieses Fahrzeug hat keine Gänge"
+	return String(r.call("speed_text"))
+
+
+## Steigt aufs nächste Fahrrad (oder holt eines vor den Spieler) und zeigt die Gangs-Anzeige.
+func _cheat_gear_test() -> String:
+	var r := _riding()
+	if r == null:
+		return "Kein Fahrsystem"
+	if r.get("mounted") == null:
+		var best: Node3D = null
+		var bd := 1e9
+		var me := _player_pos()
+		for w in r.get("wheelers"):
+			if is_instance_valid(w) and w.get("kind") == "bike" and not w.get("mounted"):
+				var dd := (w as Node3D).global_position.distance_to(me)
+				if dd < bd:
+					bd = dd
+					best = w
+		if best == null:
+			return "Kein Fahrrad in der Nähe"
+		(best as Node3D).global_position = me + Vector3(0, 0.1, 0)
+		r.call("mount", best)
+	return String(r.call("speed_text")) + "  (C/X, Bild hoch/runter, Mausrad)"
 
 
 func _cheat_spawn(kind: String) -> String:

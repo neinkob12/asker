@@ -8,6 +8,7 @@ var kind := "car"                  # "car", "bus", "bike", "scooter", "police", 
 var model := "klein"
 var paint := Color.GRAY
 var seed_value := 0
+var gear := 0                       # Gang des Radfahrers im Verkehr (2 bis 4), 0 = keiner (Auftrag 55, riders3)
 var hl := 2.0                      # halbe Länge, halbe Breite der Standfläche
 var hw := 0.95
 var accel := 2.2

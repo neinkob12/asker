@@ -38,6 +38,7 @@ var _wheels: Array = []                   # {node, radius}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
+var _last_two_speed := 0.0               # Tempo im vorigen Bild (Ausrollen erkennen)
 var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
 var _spin := 0.0
@@ -127,6 +128,8 @@ func _build_two_wheeler() -> void:
 	_two.set_physics_process(false)
 	_two.set_process(false)
 	_two.set_rider(PersonLook.roll(veh.seed_value, "civil"))
+	if veh.gear > 0:
+		_two.gear = veh.gear              # Auftrag 55 (riders3): fester Gang, die Kurbel dreht im Takt von Tempo und Gang
 	_two.set_mounted(true)
 	_two.process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -382,6 +385,10 @@ func update_visual(delta: float, blink_on: bool) -> void:
 		for w in _wheels:
 			(w["node"] as Node3D).rotation.x = -_spin / float(w["radius"])
 	if _two != null and lod <= 1:
+		# Auftrag 55 (riders3): getreten wird nur bei Fahrt ohne Bremsen und ohne Ausrollen; im Stand steht die Kurbel
+		var pedal: bool = veh.speed > B.BIKE_PEDAL_MIN_SPEED and not veh.braking and veh.speed >= _last_two_speed - 0.01
+		_last_two_speed = veh.speed
+		_two.input_throttle = 1.0 if pedal else 0.0
 		_two.speed = veh.speed
 		_two._animate(delta)
 	_update_doors(delta)
