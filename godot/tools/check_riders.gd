@@ -81,6 +81,10 @@ func _initialize() -> void:
 		await _check_new_game()
 		_finish()
 		return
+	if only == "mast":
+		await _check_masts()
+		_finish()
+		return
 	if only == "soak":
 		await _check_soak()
 		_finish()
@@ -99,6 +103,7 @@ func _initialize() -> void:
 	await _check_hygiene()
 	await _check_new_game()
 	await _check_riders2()
+	await _check_masts()
 	_finish()
 
 
@@ -1076,3 +1081,62 @@ func _check_riders2() -> void:
 		tw.stuck_time = 0.0
 		tw.back = 0.0
 		await frames(2)
+
+
+## riders3: Absteigen nie in Mast, Pfosten oder Baum (Mast links, rechts, vor, hinter dem Rad und alle vier zugleich).
+func _check_masts() -> void:
+	print("riders3: Absteigen am Mast")
+	var riding = main.riding
+	for kind in ["bike", "scooter"]:
+		var tw = null
+		for cand in riding.wheelers:
+			if is_instance_valid(cand) and cand.kind == kind and cand.fallen == 0.0 and not cand.mounted:
+				tw = cand
+				break
+		if tw == null:
+			ok(false, "%s: Fahrzeug zum Absteigen gefunden" % kind)
+			continue
+		var base: Transform3D = tw.global_transform
+		for variant in ["links", "rechts", "vorn", "hinten", "alle"]:
+			var offs: Array[Vector3] = []
+			match variant:
+				"links":
+					offs = [Vector3(-0.9, 0, 0)]
+				"rechts":
+					offs = [Vector3(0.9, 0, 0)]
+				"vorn":
+					offs = [Vector3(0, 0, -1.0)]
+				"hinten":
+					offs = [Vector3(0, 0, 1.0)]
+				"alle":
+					offs = [Vector3(-0.9, 0, 0), Vector3(0.9, 0, 0), Vector3(0, 0, -1.0), Vector3(0, 0, 1.0)]
+			var masts: Array = []
+			var poles: Array[Vector3] = []
+			for o in offs:
+				var m := StaticBody3D.new()
+				m.collision_layer = 1
+				var cs := CollisionShape3D.new()
+				var cyl := CylinderShape3D.new()
+				cyl.radius = 0.2
+				cyl.height = 4.0
+				cs.shape = cyl
+				m.add_child(cs)
+				main.add_child(m)
+				m.global_position = base * o + Vector3(0, 2.0, 0)
+				masts.append(m)
+				poles.append(m.global_position)
+			await frames(3)
+			riding.mount(tw)
+			await frames(2)
+			var spot: Vector3 = riding.dismount()
+			await frames(3)
+			var min_d := 99.0
+			for pp in poles:
+				min_d = minf(min_d, Vector2(spot.x - pp.x, spot.z - pp.z).length())
+			ok(min_d >= 0.34 + 0.2 - 0.02, "%s, Mast %s: Spieler steht frei (%.2f m vom Mast)" % [kind, variant, min_d])
+			ok(main.player.active and spot.distance_to(tw.global_position) < 4.5, "%s, Mast %s: Spieler ist wieder aktiv und nah am Rad" % [kind, variant])
+			for m in masts:
+				m.queue_free()
+			main.player.global_position = base.origin + Vector3(0, 0.1, 3.0)
+			tw.global_transform = base
+			await frames(2)

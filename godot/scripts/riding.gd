@@ -292,10 +292,15 @@ func find_free_spot(w: TwoWheeler) -> Vector3:
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.34
 	cap.height = 1.76
+	# Auftrag 55 (riders3): zwölf Richtungen (Seiten zuerst, dann vorn und hinten), fünf Abstände bis 3,8 m: Ein Mast, Pfosten,
+	# Baum oder Auto neben dem Rad nimmt nie alle Plätze weg.
 	var candidates: Array[Vector3] = []
-	for r in [0.95, 1.5, 2.2]:
-		for off in [Vector3(-1, 0, 0.2), Vector3(1, 0, 0.2), Vector3(0, 0, 1.3), Vector3(-1, 0, -0.8), Vector3(1, 0, -0.8), Vector3(0, 0, -1.4)]:
-			candidates.append(w.global_transform * (off * r))
+	var dirs: Array[Vector3] = []
+	for a in [90, 270, 60, 300, 120, 240, 0, 180, 30, 330, 150, 210]:
+		dirs.append(Vector3(sin(deg_to_rad(a)), 0.0, cos(deg_to_rad(a))))
+	for r in [0.95, 1.4, 2.0, 2.8, 3.8]:
+		for d in dirs:
+			candidates.append(w.global_transform * (d * r))
 	for pos in candidates:
 		var ray := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 1.0, 0), pos + Vector3(0, -1.0, 0), 1)
 		var hit := space.intersect_ray(ray)
