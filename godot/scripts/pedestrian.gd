@@ -17,6 +17,9 @@ const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie 
 const GETUP_BLEND_IN := 0.3
 const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
+const CURB_STEP := 0.22          # höchste Kante (m), die ein Passant selbst hinaufsteigt (Bordstein)
+const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender mit `flee_min` für sein Ziel
+const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
 const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
 const ANIM_WALK_SPEED := 0.85
@@ -90,6 +93,13 @@ var path_timer := 0.0
 var player_ref: Node3D
 var gawk_left := 0.0
 var flee_left := 0.0
+## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
+var flee_min := 0.0
+var _prog_pos := Vector3.ZERO
+var _prog_t := 0.0
+var _prog_stuck := 0.0
+var _hops := 0
+var no_avoid_left := 0.0          # solange > 0 ohne Ausweichen gehen (festgefahrene Flucht)
 var can_get_up_always := false
 var hit_dir := Vector3.BACK
 var stagger_vel := Vector3.ZERO
@@ -391,6 +401,9 @@ func _physics_process(delta: float) -> void:
 
 ## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
 func _avoid(desired: Vector3) -> Vector3:
+	if no_avoid_left > 0.0:
+		no_avoid_left -= get_physics_process_delta_time()
+		return desired
 	if detail >= 2:
 		return desired          # ferne Figuren rechnen kein Ausweichen (Auftrag 55, Teil B)
 	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
@@ -425,8 +438,100 @@ func _do_pause(delta: float) -> void:
 		_set_walk_call(walk_call and rng.randf() < 0.7)
 
 
+func _flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Bordsteinhilfe: Wer gehen will, aber an einer niedrigen Kante hängt (Fahrbahn zum Gehweg, bis `CURB_STEP` hoch), steigt hinauf.
+## Nur wenn er gegen eine Wand läuft und deutlich langsamer ist als gewollt; sonst kostet es nichts.
+func _curb_help(from_pos: Vector3, wanted: Vector3, delta: float) -> void:
+	var want := Vector2(wanted.x, wanted.z)
+	if want.length() < 0.5 or not is_on_wall():
+		return
+	var got := Vector2(global_position.x - from_pos.x, global_position.z - from_pos.z).length() / maxf(delta, 0.0001)
+	if got > want.length() * 0.5:
+		return
+	var step_dir := Vector3(want.x, 0.0, want.y).normalized()
+	var ahead := step_dir * 0.45
+	var up := Vector3.UP * CURB_STEP
+	var lifted := global_transform.translated(up)
+	if test_move(global_transform, up):
+		return                                   # darüber ist Decke
+	if test_move(lifted, ahead):
+		return                                   # auch angehoben im Weg: eine echte Wand
+	global_position += up + step_dir * 0.2
+	velocity.y = 0.0
+
+
+## Fortschrittswache der Flucht: Kommt ein Fliehender 0,5 s nicht voran, sucht er ein neues Ziel (ohne Ausweichen); nach 1,5 s macht er einen kurzen
+## Satz entlang des Wegs auf einen Punkt des Navigationsnetzes, statt stehen zu bleiben.
+func _watch_flee(delta: float) -> void:
+	_prog_t += delta
+	if _prog_t < 0.5:
+		return
+	var moved := _flat_dist(global_position, _prog_pos)
+	_prog_pos = global_position
+	var dt := _prog_t
+	_prog_t = 0.0
+	if moved < FLEE_PROGRESS_MIN * dt:
+		_prog_stuck += dt
+	else:
+		_prog_stuck = 0.0
+		_hops = 0
+		return
+	if _prog_stuck >= 1.5:
+		# Immer noch fest: ein kurzer Satz entlang des Wegs auf einen Punkt des Netzes (kein Verschwinden)
+		_prog_stuck = 0.5
+		var map := get_world_3d().navigation_map
+		var next := agent.get_next_path_position()
+		var dir := Vector3(next.x - global_position.x, 0.0, next.z - global_position.z)
+		dir = dir.normalized() if dir.length() > 0.1 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+		_hops += 1
+		if _hops >= 2 and flee_from != Vector3.ZERO:
+			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
+		global_position = NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		velocity = Vector3.ZERO
+		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+	elif _prog_stuck >= 0.5 and _prog_stuck - dt < 0.5:
+		no_avoid_left = 2.0
+		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+
+
+## Fluchtziel für Fahrer: mehrere Richtungen um „weg vom Auslöser“ probieren, auf das Netz legen und das Ziel nehmen, dessen Weg
+## am geradesten von `flee_from` wegführt (kein Umweg um den Block, keine Sackgasse).
+func _flee_goal(map: RID, dist: float) -> Vector3:
+	var away := global_position - flee_from
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+	var best := Vector3.ZERO
+	var best_score := -INF
+	var base_gap := _flat_dist(global_position, flee_from)
+	for i in FLEE_CANDIDATES:
+		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
+		var want := global_position + away.rotated(Vector3.UP, ang) * dist
+		var p := NavigationServer3D.map_get_closest_point(map, want)
+		var path := NavigationServer3D.map_get_path(map, global_position, p, true)
+		if path.size() < 2:
+			continue
+		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
+		var length := 0.0
+		for k in range(1, path.size()):
+			length += _flat_dist(path[k - 1], path[k])
+		var gain := _flat_dist(p, flee_from) - base_gap
+		var score := gain - 0.6 * maxf(length - gain, 0.0)
+		if score > best_score:
+			best_score = score
+			best = p
+	if best == Vector3.ZERO:
+		best = NavigationServer3D.map_get_closest_point(map, global_position + away * dist)
+	return best
+
+
 func _pick_target(dist: float) -> void:
 	var map := get_world_3d().navigation_map
+	if state == State.FLEE and flee_min > 0.0 and flee_from != Vector3.ZERO:
+		agent.target_position = _flee_goal(map, dist)
+		return
 	var angle := rng.randf() * TAU
 	var wanted := global_position + Vector3(cos(angle), 0, sin(angle)) * dist
 	if state == State.FLEE and flee_from != Vector3.ZERO:
@@ -441,7 +546,13 @@ func _do_move(delta: float, speed: float) -> void:
 	wander_time += delta
 	if state == State.FLEE:
 		flee_left -= delta
-	if agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+	if state == State.FLEE and flee_min > 0.0 and (agent.is_navigation_finished() or flee_left <= 0.0) and _flat_dist(global_position, flee_from) < flee_min:
+		# Noch zu nah am Auslöser: weiter weglaufen, nie am Bordstein oder nach Ablauf der Zeit stehen bleiben
+		flee_left = Balance.FLEE_TIME
+		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+		_prog_stuck = 0.0
+	elif agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+		flee_min = 0.0
 		state = State.PAUSE
 		pause_time = rng.randf_range(1.5, 6.0)
 		_set_walk_call(false)
@@ -452,10 +563,16 @@ func _do_move(delta: float, speed: float) -> void:
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
 	var target_vel := _avoid(dir * sp)
+	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
+		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
 	velocity.x = move_toward(velocity.x, target_vel.x, 5.0 * delta)
 	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
 	_apply_gravity(delta)
+	var from_pos := global_position
 	move_and_slide()
+	_curb_help(from_pos, target_vel, delta)
+	if state == State.FLEE and flee_min > 0.0:
+		_watch_flee(delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
@@ -511,6 +628,11 @@ func _begin_flee() -> void:
 	state_time = 0.0
 	wander_time = 0.0
 	flee_left = Balance.FLEE_TIME
+	if flee_min <= 0.0 and flee_from != Vector3.ZERO:
+		# Wer auf der Fahrbahn erschrickt (außerhalb des Gehweg-Netzes), flieht mit Zielwahl und Fortschrittswache bis auf den Gehweg und weiter
+		var np := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, global_position)
+		if _flat_dist(np, global_position) > 0.5:
+			flee_min = 30.0
 	_pick_target(rng.randf_range(25.0, 45.0))
 
 

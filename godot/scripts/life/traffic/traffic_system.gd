@@ -522,6 +522,7 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 	else:
 		driver.temper = "flee"
 		driver.flee_from = pl_pos
+		driver.flee_min = 60.0
 		driver.call("_begin_flee")
 
 

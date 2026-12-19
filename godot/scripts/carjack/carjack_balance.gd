@@ -26,6 +26,7 @@ const GIVE_UP_TIME := 3.5                # so lange darf der Dieb weiter weg sei
 const CASE_MAX_TIME := 60.0              # spätestens dann ist der Fall zu Ende
 const RETARGET_EVERY := 0.25             # so oft stellt der Verfolger sein Ziel neu ein
 const FLEE_FAR := 38.0                   # Fliehende gelten ab diesem Abstand als entkommen
+const FLEE_KEEP_AWAY := 60.0             # so weit läuft ein Fliehender mindestens weg (Pedestrian.flee_min), auch über Bordsteine und nach Ablauf der Fluchtzeit
 const FLEE_MAX := 14.0                   # oder nach so vielen Sekunden Flucht
 
 # --- Rauszerren (Ringkampf im Auto) ---
@@ -78,6 +79,10 @@ const AIM_MEMORY := 0.4                  # so lange zählt ein kurzer Blick dane
 # --- Zeugen am geparkten Auto ---
 const WITNESS_RADIUS := 25.0
 const WITNESS_EYE := 1.5                 # Augenhöhe des Zeugen für die Sichtlinie
+const GAWK_ENABLED := true               # Schalter: Passanten schauen dem Dieb am fahrenden Auto nach
+const GAWK_RADIUS := 15.0
+const GAWK_MAX := 3
+const GAWK_CHANCE := 0.6
 const WITNESS_MAX := 3                   # so viele Zeugen reagieren höchstens
 const CALL_DELAY := 3.0                  # so lange nach dem Klau ruft jemand die Polizei an
 const CALL_ATTENTION := 18.0             # Aufmerksamkeit, die ein Anruf bringt
