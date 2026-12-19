@@ -56,15 +56,16 @@ Fußabdrücke (56), Wundmasken (64); alle Zahlen in `gore_balance.gd`. Wer nach 
 (0,45 Gesundheit je Sekunde), Beintreffer humpeln oder kriechen, Armtreffer lassen das Handy fallen (siehe `docs/blut.md`).
 
 **Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 s, Alarm nach 2,5 s, 0,7 s Wegsehen erlaubt. Abbruch: Fortschritt × 50 % der
+Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute (€, Schwarzgeld): Kiosk 180–320,
+Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, Tabak 200–340, Kneipe 160–300, Imbiss 100–210,
+Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
+
 **Kasse (Strang rob2):** Nach dem Zielen geht der Verkäufer zu Fuß zur Kasse (`counter_pos`, Weg ohne Navigationsnetz), öffnet sie
 (`TILL_OPEN_TIME` 1,4 s) und legt die Beute auf den Tresen: 300 bis 1000 € je Laden und Tag (`Robbery.loot_for`, fest aus Laden
 und Tag, Spanne je Ladenart in `CrimeBalance.LOOT`). Das Geld liegt als grüner Quader auf dem Tresen (`pile`), der Spieler steckt es
 ein, sobald er höchstens `TILL_PICK_RANGE` 2,5 m davor steht; nach `TILL_PILE_LIFETIME` 60 s ist es weg. Kein Geld bei Abbruch vor
 dem Öffnen. Während die Kassenkraft geht und die Kasse öffnet, hat der Blick 16° mehr Spielraum (`ROBBERY_AIM_MOVING`). Prüfung:
 `tools/check_till.gd` (Spanne je Ladenart), `tools/check_shops2.gd` (Ablauf mit Tresor).
-Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute (€, Schwarzgeld): Kiosk 180–320,
-Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, Tabak 200–340, Kneipe 160–300, Imbiss 100–210,
-Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
 
 **Polizei:** Verbrechen (`CRIMES`): Schuss 60 gesehen / 45 gehört (≤ 45 m), Mord 100/70 (≤ 60 m), Überfall 100, Autodiebstahl 45,
 Schlägerei 35 Aufmerksamkeit. Gezogene Waffe in Sicht: +25 je Sekunde. Danach 14 s feindlich, Alarm 90 s. Beamte bleiben ≤ 12 m
