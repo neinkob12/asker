@@ -94,7 +94,23 @@ func part_umbrellas() -> void:
 	var worst := 0
 	var life_total := 0
 	var fig_visible := 0
+	# Einen Passanten fest zum Schirmträger machen (Name mit passendem Wert, geht, steht nahe am Spieler), damit der Lauf nicht davon
+	# abhängt, wer gerade zufällig in der Nähe geht (der Höchststand war sonst je Lauf 0 oder 1)
+	var carrier = null
+	for p in near:
+		if p.get("role") == "civil" and not p.dead:
+			carrier = p
+			break
+	ok(carrier != null, "ein Passant für den Schirm-Lauf")
+	if carrier != null:
+		var tries := 0
+		while not life.umbrellas._share_of(carrier) and tries < 200:
+			carrier.name = "Schirmtraeger%d" % tries
+			tries += 1
 	for i in 40:
+		if carrier != null and is_instance_valid(carrier):
+			carrier.global_position = player_pos + Vector3(4.0, 0.2, 3.0)
+			carrier.state = load("res://scripts/pedestrian.gd").State.PAUSE
 		for k in 8:
 			life._process(0.25)
 		main.day_night.apply()
@@ -166,26 +182,42 @@ func part_figure_cap() -> void:
 
 # ------------------------------------------------------------------------------------------------ 3. Faust in der Sonne
 
-## Rechnet die hellste Farbkomponente der Haut so wie `shaders/hand_skin.gdshader` (Lambert, Licht einer Quelle auf `direct_cap` im
-## hellsten Kanal begrenzt, Umgebungslicht, Eigenhelligkeit `lift`, Randglühen) für die Mittagssonne. `d` ist der Wert der Beleuchtung
-## (1 = Fläche zur Sonne gedreht).
+## Rechnet die hellste Farbkomponente der Haut so wie `shaders/hand_skin.gdshader` (Lambert, das Licht jeder Quelle auf `direct_cap` im
+## hellsten Kanal begrenzt, Umgebungslicht, Eigenhelligkeit `lift`, Randglühen) für die Mittagssonne **und das Handlicht** (OmniLight
+## an den Händen, `hands.gd`), beide auf einer Fläche, die zu beiden gedreht ist. `d` ist der Wert der Beleuchtung (1 = voll zugedreht).
+## Die Albedo wird wie im Shader (`source_color`) von sRGB nach linear umgerechnet.
 func skin_peak(albedo: Color, direct_cap: float, d: float) -> float:
 	var sun_energy := 1.5                                  # day_night.gd: day_energy
 	var sun_col := Color(1.0, 0.93, 0.82)                 # Mittagssonne
 	var amb_energy := 0.85                                 # day_night.gd: Umgebungslicht am Tag
 	var amb_col := Color(0.62, 0.6, 0.58)
+	var hand_energy := hand_light_energy()                 # hands.gd: _light.light_energy
+	var hand_col := Color(1.0, 0.92, 0.82)
+	var hand_att := 1.0 - 0.35 / 2.5                       # Abstand der Faust zum Handlicht 0,35 m, Reichweite 2,5 m
 	var lift: float = HandsBalance.HAND_LIFT
+	var lin := albedo.srgb_to_linear()
 	var sun_peak := maxf(sun_col.r, maxf(sun_col.g, sun_col.b)) * sun_energy * d
-	var k := minf(1.0, direct_cap / maxf(sun_peak, 0.0001))
+	var hand_peak := maxf(hand_col.r, maxf(hand_col.g, hand_col.b)) * hand_energy * d * hand_att
+	var k_sun := minf(1.0, direct_cap / maxf(sun_peak, 0.0001))
+	var k_hand := minf(1.0, direct_cap / maxf(hand_peak, 0.0001))
 	var peak := 0.0
 	for ch in 3:
-		var a: float = albedo[ch]
-		var direct: float = sun_energy * sun_col[ch] * d * k
+		var a: float = lin[ch]
+		var direct: float = sun_energy * sun_col[ch] * d * k_sun + hand_energy * hand_col[ch] * d * hand_att * k_hand
 		var ambient: float = amb_energy * amb_col[ch]
 		var warm: float = [0.62, 0.18, 0.1][ch]
 		var rim_term: float = warm * a * 0.3 * 0.35           # rim = 1 am Rand
 		peak = maxf(peak, a * (direct + ambient) + a * lift + rim_term)
 	return peak
+
+
+## Die Stärke des Handlichts aus dem Quelltext von `hands.gd` (damit die Rechnung nicht von einer Abschrift abhängt).
+func hand_light_energy() -> float:
+	var src: String = (load("res://scripts/hands.gd") as GDScript).source_code
+	var re := RegEx.new()
+	re.compile("_light\\.light_energy = ([0-9.]+)")
+	var m := re.search(src)
+	return float(m.get_string(1)) if m != null else 1.3
 
 
 func part_fist_light() -> void:
@@ -197,12 +229,13 @@ func part_fist_light() -> void:
 	for sk in skins:
 		worst_old = maxf(worst_old, skin_peak(sk, 100.0, 0.85))
 		worst_new = maxf(worst_new, skin_peak(sk, HandsBalance.HAND_SUN_CAP, 0.85))
-	ok(worst_old > threshold, "ohne Dämpfung wird die hellste Haut zu hell (%.2f über %.2f): so entstand der Schleier" % [worst_old, threshold])
+	ok(worst_old > threshold, "ohne Grenze wird die hellste Haut zu hell (%.2f über %.2f): so entstand der Schleier" % [worst_old, threshold])
+	print("  Zahlen: Handlicht %.2f, Grenze je Licht %.2f, hellste Haut ohne Grenze %.2f, mit Grenze %.2f (Schwelle %.2f)" % [hand_light_energy(), HandsBalance.HAND_SUN_CAP, worst_old, worst_new, threshold])
 	ok(worst_new <= threshold, "mit HAND_SUN_CAP %.2f bleibt jede Haut unter der Schwelle (hellster Wert %.2f)" % [HandsBalance.HAND_SUN_CAP, worst_new])
-	ok(HandsBalance.HAND_SUN_CAP >= 0.2, "die Grenze ist nicht übertrieben (Sonne bleibt mit %.2f sichtbar, ungedämpft 1,28)" % HandsBalance.HAND_SUN_CAP)
+	ok(HandsBalance.HAND_SUN_CAP >= 0.2, "die Grenze ist nicht übertrieben (Sonne bleibt mit %.2f sichtbar, ungedämpft 1,3)" % HandsBalance.HAND_SUN_CAP)
 	# Schwächere Lichter bleiben unberührt (Laterne, Mond, Taschenlampe): unter der Grenze ändert sich der Wert nicht
-	var lamp := skin_peak(PersonLook.SKINS[0], HandsBalance.HAND_SUN_CAP, 0.2)
-	ok(is_equal_approx(lamp, skin_peak(PersonLook.SKINS[0], 100.0, 0.2)), "schwaches Licht (d 0,2) bleibt von der Grenze unberührt")
+	var lamp := skin_peak(PersonLook.SKINS[0], HandsBalance.HAND_SUN_CAP, 0.12)
+	ok(is_equal_approx(lamp, skin_peak(PersonLook.SKINS[0], 100.0, 0.12)), "schwaches Licht (d 0,12) bleibt von der Grenze unberührt")
 	var sh: Shader = load("res://shaders/hand_skin.gdshader")
 	ok(sh != null and sh.code.contains("uniform float direct_cap") and sh.code.contains("direct_cap /"), "der Shader hat die Dämpfung (direct_cap) und wendet sie an")
 

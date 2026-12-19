@@ -36,7 +36,7 @@ const LOOK := {
 	"sleeve_roll": 0.0,                     # 0..1: Ärmel hochgekrempelt (zeigt Unterarm und Tattoo)
 	"watch": true, "ring": true, "bracelet": true, "tattoo": true,
 }
-const HAND_SUN_CAP := 0.45          # Obergrenze für das direkte Licht einer einzelnen Lichtquelle auf der Haut (hellster Farbkanal; kleiner = flacher, aber kein weißer Schleier um die Faust, siehe shaders/hand_skin.gdshader; große Werte = keine Grenze)
+const HAND_SUN_CAP := 0.25          # Obergrenze für das direkte Licht einer einzelnen Lichtquelle auf der Haut (hellster Farbkanal; kleiner = flacher, aber kein weißer Schleier um die Faust, siehe shaders/hand_skin.gdshader; große Werte = keine Grenze)
 const HAND_LIFT := 0.06             # Eigenhelligkeit der Haut: abends bleiben Hände lesbar
 const CLOTH_LIFT := 0.12            # Eigenhelligkeit der Ärmel
 const GUN_LIFT := 0.3               # Eigenhelligkeit der Waffe: nachts bleibt sie lesbar

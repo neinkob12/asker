@@ -28,8 +28,8 @@ Siehe `docs/haende.md`, Abschnitt „Weißer Schleier um die Faust“. Stellwert
 ## Nachprüfung (Prüfer, 19.12.2026)
 
 * **Faust:** `HAND_SUN_CAP` war ein Faktor auf jedes Licht der Haut (Laterne, Mond, Taschenlampe mit), nicht die Obergrenze, die Name
-  und Doku versprachen. Jetzt begrenzt `direct_cap` das Licht **einer** Lichtquelle im hellsten Farbkanal (0,45, Farbton bleibt);
-  schwächere Lichter bleiben wie zuvor, die Sonne wird auf denselben Wert wie vorher gedeckelt (hellste Haut 1,07 gegen Schwelle 1,1).
+  und Doku versprachen. Jetzt begrenzt `direct_cap` das Licht **einer** Lichtquelle im hellsten Farbkanal (0,25, Farbton bleibt);
+  schwächere Lichter bleiben wie zuvor, Sonne und das Handlicht (OmniLight an den Händen, 1,3) werden je auf 0,25 gedeckelt (hellste Haut 1,08 gegen Schwelle 1,1; der Implementierer hatte das Handlicht in der Rechnung vergessen, mit ihm lag der Wert bei 1,13 und ohne Grenze bei 2,68).
   Der Shader ist mit einem Bild unter Lavapipe gerade noch einmal übersetzt und gezeichnet worden (Haltung „gun“, kein Fehler); ob der
   Schleier bei Sonne im Spiel weg ist, bleibt ungesehen.
 * **Fahndungsanzeige:** `arrow_for` bleibt leer, wenn die Kamera nicht im Baum liegt, kein Viewport hat oder das Ziel keine Zahl ist

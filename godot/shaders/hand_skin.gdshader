@@ -11,7 +11,7 @@ uniform float warmth = 0.3;
 uniform float wrap = 0.38;
 // Obergrenze für das direkte Licht EINER Lichtquelle auf der Haut (hellster Farbkanal; Farbton bleibt). Eine Faust, die im Schlag nach
 // vorn und in die Sonne dreht, kam mit Sonne und Umgebungslicht auf rund 1,4 bis 1,9 und lag damit über der Glühschwelle
-// (`glow_hdr_threshold`, am Tag 1,1): ein weißer Schleier um die Faust. Mit 0,45 bleibt der hellste Hautton darunter (Rechnung in
+// (`glow_hdr_threshold`, am Tag 1,1): ein weißer Schleier um die Faust. Mit 0,25 bleibt der hellste Hautton darunter (Rechnung in
 // tools/check_fixes.gd). Schwächere Lichter (Laternen, Mond, Taschenlampe) bleiben unberührt. 100.0 = keine Grenze.
 uniform float direct_cap = 100.0;
 
