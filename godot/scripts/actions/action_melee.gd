@@ -126,7 +126,7 @@ func _on_punch_hit(d: Dictionary) -> void:
 	var dir: Vector3 = d.get("dir", Vector3.FORWARD)
 	var mult := ActionRules.punch_damage(1.0, pending_power, pending_third)
 	var extra := Balance.PUNCH_DAMAGE * (mult - 1.0)
-	if extra > 0.0:
+	if extra > 0.0 and not ped.is_protected():
 		counts["bonus_damage"] = float(counts["bonus_damage"]) + extra
 		ped.health -= extra
 		if ped.health <= 0.0 and ped.state != Pedestrian.State.RAGDOLL and ped.state != Pedestrian.State.STAGGER:
@@ -216,7 +216,7 @@ func shove(ped: Pedestrian) -> float:
 		ped.start_ragdoll(dir * force * 0.8 + Vector3(0, 1.5, 0))
 	else:
 		ped.take_hit(dir, 0.0, pl)                    # zuckt und reagiert nach Charakter, ohne Schaden
-		ped.global_position += dir * 0.3
+		ped.move_and_collide(dir * 0.3)               # nicht in eine Wand setzen
 	Events.send("shoved", {"ped": ped, "force": force})
 	Events.send("crime", {"kind": "assault", "pos": pl, "severity": 15})
 	return force

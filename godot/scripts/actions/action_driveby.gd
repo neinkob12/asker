@@ -39,7 +39,7 @@ func weapon_ok(id: String) -> bool:
 
 ## Bleibt die Fernwaffe im Auto in der Hand? (Der Aufrufer ist `Armory`.)
 func car_ok() -> bool:
-	return ActionsBalance.DRIVEBY_ENABLED and armory != null and in_car() and bool(armory.call("drawn")) and weapon_ok(String(armory.get("current")))
+	return sys.enabled and ActionsBalance.DRIVEBY_ENABLED and armory != null and in_car() and bool(armory.call("drawn")) and weapon_ok(String(armory.get("current")))
 
 
 ## Zeile unten in der Bildmitte im Auto: wie man aus dem Fenster schießt (leer, wenn es nicht passt).

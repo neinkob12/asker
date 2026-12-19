@@ -152,6 +152,15 @@ func _on_arrested(_grams: int, _money: float) -> void:
 	_cancel_all()
 
 
+## Ein Menü hält das Spiel an: Wer gerade ausholt (Schlag, Wurf), holt danach nicht weiter aus. Die Maustaste wurde im Menü losgelassen,
+## sonst schlüge oder würfe die Figur nach dem Schließen von selbst zu (wie bei `Armory`).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and melee != null and throwing != null and hud_ui != null:
+		melee.holding = false
+		throwing.charging = false
+		hud_ui.set_bar(false)
+
+
 func _cancel_all() -> void:
 	rob.abort()
 	pick.abort()
@@ -201,6 +210,8 @@ func _attack_input() -> void:
 			throwing.release()
 		return
 	if not ActionsBalance.MELEE_ENABLED:
+		if pressed:
+			player.punch_now()                     # Faust wie sonst: ohne Nahkampf-Feinschliff schlägt der Tipp sofort zu (der Haken sitzt wegen des Werfens)
 		return
 	if melee.holding or pressed:
 		if pressed:
