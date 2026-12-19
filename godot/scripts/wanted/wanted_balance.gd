@@ -104,6 +104,12 @@ const RADIO_DELAY := 0.5                 # der nächste Wagen fährt nach so lan
 const RADIO_EXTRA_CARS := 1              # so viele Wagen zusätzlich, solange der Funkruf gilt
 const RADIO_STAY := 45.0                 # so lange gilt der Funkruf (Sekunden)
 
+# --- Strang police5: Verhalten der Beamten zu Fuß (jeder Teil einzeln abschaltbar) ---
+const KEEP_DISTANCE_ENABLED := true      # feindliche Beamte halten Abstand statt auf die Füße des Spielers zu laufen (false: wie vorher)
+const KEEP_DISTANCE := 8.0               # so nah kommt ein feindlicher Beamte dem Spieler (Meter, flach); darin zielt er
+const SPREAD_ENABLED := true             # die Beamten eines Wagens bekommen je eigene Deckung und Vorrückpunkt (false: alle auf einen Punkt)
+const SPREAD_STEP := 2.2                 # Abstand zwischen zwei Beamten eines Wagens beim Vorrücken (Meter, seitlich)
+
 # --- Rettungsdienst ---
 const EMS_DELAY_MIN := 6.0               # so lange nach dem Unfall, bis ein Wagen losfährt (Sekunden, gewürfelt)
 const EMS_DELAY_MAX := 11.0

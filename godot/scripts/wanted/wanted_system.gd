@@ -668,10 +668,10 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 		_try_ram(u, v)
 	if st == "arrived" and role == "patrol" and u.has("cover_until") and _clock >= float(u["cover_until"]):
 		u.erase("cover_until")
-		for o in u["officers"]:
-			var cop: Pedestrian = o
+		for i in range(u["officers"].size()):
+			var cop: Pedestrian = u["officers"][i]
 			if is_instance_valid(cop) and not (_patrol() != null and _patrol().chasing):
-				cop.go_to(_nav_point(last_known), Balance.COP_PATROL_SPEED * 2.2)
+				cop.go_to(_nav_point(_advance_point(i)), Balance.COP_PATROL_SPEED * 2.2)
 	if st == "arrived":
 		if role == "block":
 			traffic.keep_block(v)
@@ -714,13 +714,24 @@ func _try_ram(u: Dictionary, v: TrafficVeh) -> void:
 
 ## Deckungspunkt für einen Beamten: hinter dem nächsten Fahrzeug der Einsatzfahrzeuge (eigener Wagen zuerst), von der
 ## Fahndungsstelle aus gesehen auf der abgewandten Seite, nicht an Gleisen. Gibt `Vector3.INF` zurück, wenn nichts passt.
-func cover_point(_from: Vector3, v: TrafficVeh) -> Vector3:
+
+## Vorrückpunkt für den Beamten Nummer `i` eines Wagens: am letzten bekannten Ort, seitlich versetzt (police5), damit sich
+## die Beamten nicht auf einem Punkt stapeln und hintereinander laufen.
+func _advance_point(i: int) -> Vector3:
+	if not B.SPREAD_ENABLED:
+		return last_known
+	var off := (float(i) - 1.0) * B.SPREAD_STEP
+	return last_known + Vector3(off, 0.0, 0.0)
+func cover_point(_from: Vector3, v: TrafficVeh, k := 0) -> Vector3:
 	var away := Vector2(v.pos.x - last_known.x, v.pos.y - last_known.z)
 	if away.length() < 0.5:
 		away = v.dir
 	away = away.normalized()
 	var side := Vector2(-away.y, away.x)
+	# police5: jeder Beamte eines Wagens (Index k) bekommt seinen eigenen Platz hinter der Karosserie, nicht alle denselben Punkt
 	var spread := (float(_serial % 3) - 1.0) * 1.3
+	if B.SPREAD_ENABLED:
+		spread = (float(k) - 1.0) * B.SPREAD_STEP + (float(_serial % 3) - 1.0) * 0.4
 	var p := v.pos + away * (v.hl + B.COVER_BEHIND) + side * spread
 	var w := Vector3(p.x, 0.0, p.y)
 	if _near_rail(w, B.COVER_RAIL_CLEAR):
@@ -779,7 +790,7 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
 		return                                   # die Jagd übernimmt (add_officer_at setzt den Weg)
 	var goal := _door_pos(v, k)
 	if String(u["role"]) == "patrol" and B.COVER_ENABLED and level >= B.COVER_FROM_LEVEL:
-		var cp := cover_point(seat, v)
+		var cp := cover_point(seat, v, k)
 		if cp != Vector3.INF:
 			goal = cp
 			u["cover_until"] = _clock + B.COVER_HOLD
@@ -803,7 +814,7 @@ func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
 		u["officers"].append(o)
 		stats["officers_out"] += 1
 		if String(u["role"]) == "patrol" and B.COVER_ENABLED and level >= B.COVER_FROM_LEVEL:
-			var cp := cover_point(Vector3(v.pos.x, 0.0, v.pos.y), v)
+			var cp := cover_point(Vector3(v.pos.x, 0.0, v.pos.y), v, k)
 			if cp != Vector3.INF:
 				o.go_to(_nav_point(cp), Balance.COP_PATROL_SPEED * 2.2)
 				u["cover_until"] = _clock + B.COVER_HOLD

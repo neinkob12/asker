@@ -159,3 +159,18 @@ Nicht belegt: Ob das Rammen im Spiel gut anfühlt (Zahlen sind geschätzt), ob B
   (alle sofort am Schlag). Das ist nur die Bewegung: eine Tür, die aufschwingt, gibt es noch nicht.
 - **Feuerwehr:** Dachleiter als Grundformen (`traffic_emergency.gd`, `_add_ladder`). Das Modell ist weiter der Kastenwagen.
 - Prüfung: `tools/check_wanted.gd` wartet, bis alle Beamten draußen sind (`exit_frames`).
+
+## Strang `police5` (19.12.2026): Beamte zu Fuß verhalten sich sinnvoller
+
+Messlauf (ein Durchlauf je Stufe 2 und 4, je 40 s, Abstand/Zustand/Tempo/Sicht/Zielen alle 2 s) und Lesen des Codes.
+Behoben, jeweils mit eigenem Schalter in `wanted_balance.gd`:
+
+- **Gleicher Punkt für alle drei Beamten eines Wagens:** `cover_point` nahm nur den globalen `_serial` für den seitlichen
+  Versatz, alle drei Beamten landeten auf demselben Deckungspunkt, und das Vorrücken nach der Deckung schickte alle auf
+  `last_known`. Jetzt bekommt jeder Beamte den Index `k` (`SPREAD_ENABLED`, `SPREAD_STEP` = 2,2 m, `_advance_point(i)`).
+- **Feindliche Beamte laufen auf die Füße des Spielers:** Ohne Sichtlinie gingen sie direkt zum Spieler. Jetzt halten sie
+  `KEEP_DISTANCE` (8 m) Abstand und zielen dort, wo sie Sicht haben (`KEEP_DISTANCE_ENABLED`, `patrol.gd` `_keep_point`).
+- Prüfpunkt: `tools/check_wanted.gd`, Teil `spread` (läuft bei allen Teilen mit).
+
+Offen (im Messlauf gesehen, nicht behoben): Verstärkung („Wache“) stand bei 212 m vom Ort, ohne sich zu bewegen,
+während die Stufe 4 lief; Ursache unklar (vermutlich Navigation am Kartenrand). Aussteigen mit Bild nicht geprüft.
