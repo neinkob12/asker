@@ -64,6 +64,9 @@ func setup(g: Node) -> void:
 		Controls.add_help("Linke Maustaste halten  schwerer Schlag · mit Flasche in der Hand: werfen")
 		Controls.add_help("E bei gezogener Waffe vor einer Figur mit erhobenen Händen  Ausrauben · E halten im Rücken einer Figur  Taschendiebstahl")
 		Controls.add_help("Q im Auto  Waffe ziehen, linke Maustaste schießt aus dem Fenster")
+		for a in ["dodge", "shove", "drop_item"]:
+			if not InputMap.has_action(a):
+				InputMap.add_action(a)              # Taste schon vergeben: die Aktion bleibt ohne Taste, das Abfragen wirft nichts
 	else:
 		player.attack_hooked = false
 	Events.on("cheats_collect", _on_cheats_collect)

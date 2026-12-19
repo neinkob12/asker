@@ -56,7 +56,7 @@ const TIPS := [
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
 	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
 ]
-const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
 func _ready() -> void:

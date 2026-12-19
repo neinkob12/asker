@@ -607,6 +607,7 @@ func _check_driveby() -> void:
 	var res: Dictionary = db.fire()
 	ok(armory.mag() == ammo0 - 1 and db.shots == 1, "Schuss zählt: Magazin %d → %d" % [ammo0, armory.mag()])
 	ok(EV.count("driveby_shot") == shots0 + 1 and EV.count("weapon_fired") == fired0 + 1, "Ereignisse driveby_shot und weapon_fired (Polizei und Zeugen hören es)")
+	ok(String(res.get("kind", "none")) != "vehicle" and armory.shot_exclude.is_empty(), "der Schuss trifft nicht das eigene Auto (Treffer: %s)" % String(res.get("kind", "none")))
 	var dir_fwd: Vector3 = db.last_dir
 	ok(dir_fwd.length() > 0.99 and absf(db.last_origin.distance_to(db.muzzle_world())) < 0.5, "Strahl geht von der Mündung am Fenster aus")
 	# Streuung wächst mit dem Tempo

@@ -80,7 +80,10 @@ func fire() -> Dictionary:
 	# Die Waffe schießt von der Kamera des unsichtbaren Spielers: dorthin setzen, wo die Mündung ist
 	sys.player.global_position = origin - Vector3(0, Player.EYE_HEIGHT, 0)
 	var ammo_before := int(armory.call("mag"))
+	var veh: Variant = sys.game.get("current_vehicle")
+	armory.set("shot_exclude", [(veh as CollisionObject3D).get_rid()] if veh is CollisionObject3D else [])     # der Strahl geht durch das eigene Auto
 	var res: Dictionary = armory.call("try_fire", dir)
+	armory.set("shot_exclude", [])
 	if int(armory.call("mag")) < ammo_before:
 		shots += 1
 		last_dir = dir
