@@ -221,6 +221,40 @@ func _run() -> void:
 				var e := sk2.get_bone_pose_rotation(b).get_euler()
 				joint_worst = maxf(joint_worst, rad_to_deg(absf(e.x)))
 	ok(joint_worst <= 125.0, "Fingergelenke: größter Beugewinkel %.0f Grad (Grenze 125)" % joint_worst)
+	# Hände 3: Fingerglieder dürfen sich nicht gegenseitig durchdringen (Kapseln je Glied, Nachbarfinger, jede Haltung)
+	var pen_worst := 99.0
+	var pen_where := ""
+	var finger_sets := {
+		"offen": [0.0, 0.0, 0.0, 0.0, 0.0], "ruhe": [0.5, 0.5, 0.5, 0.5, 0.5], "faust": [1.0, 1.0, 1.0, 1.0, 1.0],
+		"joint": [0.2, 0.75, 0.9, 0.9, 0.55], "handy": [0.5, 0.55, 0.55, 0.5, 0.3], "greifen": [0.7, 0.8, 0.8, 0.8, 0.6],
+	}
+	for key in finger_sets:
+		for side in 2:
+			hands.cur_f[side] = PackedFloat32Array(finger_sets[key])
+			hands.cur_spread[side] = 0.0
+		hands._apply()
+		var sk3 := hands.skeletons[0] as Skeleton3D
+		var segs: Array = []            # je Finger: Liste [von, nach, Radius]
+		for f in 4:
+			var lst: Array = []
+			for j in 3:
+				var bone := HandMesh.bone_of_finger(f, j)
+				var g := sk3.get_bone_global_pose(bone)
+				var a := g.origin
+				var b := g * Vector3(0, 0, -float(HandMesh.FINGER_LEN[f][j]))
+				lst.append([a, b, float(HandMesh.FINGER_R[f]) * (1.0 - 0.1 * j)])
+			segs.append(lst)
+		for f in 3:
+			for j in range(1, 3):                  # Wurzelglieder laufen am Handballen ineinander: erst ab Mittelglied
+				for k in range(1, 3):
+					var s1: Array = segs[f][j]
+					var s2: Array = segs[f + 1][k]
+					var cp := Geometry3D.get_closest_points_between_segments(s1[0], s1[1], s2[0], s2[1])
+					var gap := cp[0].distance_to(cp[1]) - (float(s1[2]) + float(s2[2])) * 0.62
+					if gap < pen_worst:
+						pen_worst = gap
+						pen_where = "%s Finger %d/%d Glied %d/%d" % [key, f, f + 1, j, k]
+	ok(pen_worst >= -0.0015, "Finger: keine Durchdringung der Nachbarfinger (schlechtester Abstand %.1f mm, %s)" % [pen_worst * 1000.0, pen_where])
 
 	print("== Haltungen ohne Waffe")
 	var all_poses := true
