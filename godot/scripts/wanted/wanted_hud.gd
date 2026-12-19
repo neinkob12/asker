@@ -102,6 +102,9 @@ func _process(delta: float) -> void:
 func arrow_for(world_pos: Vector3, view_size: Vector2) -> Dictionary:
 	if level < B.ARROW_FROM_LEVEL or camera == null or not is_instance_valid(camera) or view_size.x < 4.0 * B.ARROW_MARGIN or view_size.y < 4.0 * B.ARROW_MARGIN:
 		return {}
+	# Kamera nicht im Baum (Spielende, Neuanfang) oder ein Ziel ohne Zahl: kein Pfeil, statt auf einem Nichts zu rechnen
+	if not camera.is_inside_tree() or camera.get_viewport() == null or not world_pos.is_finite():
+		return {}
 	var center := view_size * 0.5
 	var dir := Vector2.ZERO
 	if camera.is_position_behind(world_pos):
