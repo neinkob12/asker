@@ -145,3 +145,17 @@ kein Dauerton. Nie gehört, Lautstärke nur nach den Zahlen (`SIREN_UNIT`, `SIRE
 - Funkruf: ein Schuss oder Tod, den ein Beamter innerhalb `RADIO_RANGE` mitbekommt, startet die nächste Welle nach `RADIO_DELAY` und
   schickt `RADIO_EXTRA_CARS` Wagen mehr, `RADIO_STAY` Sekunden lang.
 Nicht belegt: Ob das Rammen im Spiel gut anfühlt (Zahlen sind geschätzt), ob Beamte in Deckung auch zielen (das entscheidet `patrol.gd`).
+
+## Einsatzfahrzeuge (Strang police4, 19.12.2026)
+
+- **Klauen:** Streifenwagen, Rettungswagen und Feuerwehr im Verkehr haben jetzt wie Autos einen Körper zum Übernehmen
+  (`traffic_system.gd`, `_make_body` und `hold_vehicle` lassen Einsatzarten zu). Der Schalter `EMERGENCY_THEFT_ENABLED` in
+  `wanted_balance.gd` schaltet nur die Folge ab; ein geklauter Einsatzwagen bringt `EMERGENCY_THEFT_POINTS` Fahndungswert
+  und eine Meldung (Ereignis `vehicle_entered`, `info.kind`). Im geklauten Wagen gibt es kein Blaulicht (das Spielerauto
+  hat keinen Einsatz-Knoten); das ist gewollt, Sirene bleibt aus.
+- **Aussteigen:** Die Beamten sitzen beim Halten im Wagen (Mitte) und steigen nacheinander aus (`EXIT_FIRST`, `EXIT_STAGGER`,
+  `EXIT_WALK`, `_tick_exits` in `wanted_system.gd`). Der erste ist der Fahrer (Fahrerseite), die nächsten auf der
+  Beifahrerseite (`_door_pos`, gerade Nummer links, ungerade rechts). `EXIT_STAGGERED := false` setzt das alte Verhalten
+  (alle sofort am Schlag). Das ist nur die Bewegung: eine Tür, die aufschwingt, gibt es noch nicht.
+- **Feuerwehr:** Dachleiter als Grundformen (`traffic_emergency.gd`, `_add_ladder`). Das Modell ist weiter der Kastenwagen.
+- Prüfung: `tools/check_wanted.gd` wartet, bis alle Beamten draußen sind (`exit_frames`).
