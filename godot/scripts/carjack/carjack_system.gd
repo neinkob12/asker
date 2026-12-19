@@ -166,6 +166,8 @@ func _on_driver_out(d: Dictionary) -> void:
 	c.stolen = not c.rammed
 	c.door = d.get("pos", driver.global_position)
 	c.body = null
+	if c.stolen and not bool(d.get("held", false)):
+		_bystanders_look(c.door)
 	if c.phase == "held":
 		# Unter Waffengewalt genommen: Er wehrt sich nicht. Er rennt weg (und ruft vielleicht an).
 		_flee(c)
@@ -231,6 +233,24 @@ func _on_vehicle_entered(d: Dictionary) -> void:
 			cc.regrab = CarjackBalance.REGRAB_PROGRESS
 			cc.lost = 0.0
 			cc.reclaim_t = 0.0
+
+
+## Passanten in der Nähe schauen dem Dieb nach (stehen und sehen hin; Schalter `GAWK_ENABLED`). Würfel: der feste Zeugen-Strom.
+func _bystanders_look(pos: Vector3) -> void:
+	if not CarjackBalance.GAWK_ENABLED:
+		return
+	var used := 0
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var ped := n as Pedestrian
+		if ped == null or not is_instance_valid(ped) or ped.dead or ped.role != "civil" or case_of(ped) != null:
+			continue
+		if not (ped.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE]) or _hdist(ped.global_position, pos) > CarjackBalance.GAWK_RADIUS:
+			continue
+		if _wit_rng.randf() < CarjackBalance.GAWK_CHANCE:
+			ped.call("_begin_gawk")
+			used += 1
+			if used >= CarjackBalance.GAWK_MAX:
+				return
 
 
 ## Zeugen eines Klaus am geparkten Auto: Passanten in der Nähe mit Sichtlinie.

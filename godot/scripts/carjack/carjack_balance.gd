@@ -79,6 +79,10 @@ const AIM_MEMORY := 0.4                  # so lange zählt ein kurzer Blick dane
 # --- Zeugen am geparkten Auto ---
 const WITNESS_RADIUS := 25.0
 const WITNESS_EYE := 1.5                 # Augenhöhe des Zeugen für die Sichtlinie
+const GAWK_ENABLED := true               # Schalter: Passanten schauen dem Dieb am fahrenden Auto nach
+const GAWK_RADIUS := 15.0
+const GAWK_MAX := 3
+const GAWK_CHANCE := 0.6
 const WITNESS_MAX := 3                   # so viele Zeugen reagieren höchstens
 const CALL_DELAY := 3.0                  # so lange nach dem Klau ruft jemand die Polizei an
 const CALL_ATTENTION := 18.0             # Aufmerksamkeit, die ein Anruf bringt

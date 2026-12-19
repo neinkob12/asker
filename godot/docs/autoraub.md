@@ -65,6 +65,32 @@ die anderen rufen die Polizei oder rennen weg. Ohne Zeugen (nachts, leere Straß
 Aufmerksamkeit bei der Polizei (nicht öfter als alle 8 s). Gerammte Fahrer (Auto des Spielers rammt den Verkehr) führt das
 System ebenfalls, der Typ kommt aus dem Samen.
 
+## Flucht über den Bordstein (Strang carjack2)
+
+**Fehler vorher:** Ein Fahrer, der auf der Fahrbahn aussteigt und flieht, blieb am Bordstein hängen. Die Passanten-Kapsel kann keine
+Stufen steigen, die 14 cm hohe Kante war für sie eine Wand; dazu wählte die Flucht Ziele ohne Wegprüfung (liegt das Ziel auf einer
+abgeschnittenen Gehweg-Insel, endete der Weg davor und die Figur blieb stehen), und nach `FLEE_TIME` (10 s) wurde aus der Flucht eine Pause.
+
+**Jetzt (alles in `scripts/pedestrian.gd`, für jeden Passanten):**
+
+* **Bordsteinhilfe** (`_curb_help`, `CURB_STEP` 0,22 m): Läuft eine Figur gegen eine Wand und ist deutlich langsamer als gewollt, prüft sie,
+  ob sie `CURB_STEP` höher frei weitergehen kann, und steigt hinauf. Eine echte Wand bleibt eine Wand.
+* **Fluchtziel mit Wegprüfung** (`_flee_goal`, `FLEE_CANDIDATES` 7 Richtungen um „weg vom Auslöser“): Es zählt der wirklich erreichbare
+  Endpunkt des Wegs, gewertet wird der Gewinn an Abstand gegen den Umweg.
+* **Mindestabstand `flee_min`:** Wer ihn gesetzt hat, wählt ein neues Ziel, statt nach Ablauf der Zeit oder am Wegende stehen zu bleiben,
+  bis er weit genug weg ist. Gesetzt wird er für Fahrer (`CarjackBalance.FLEE_KEEP_AWAY` 60 m, auch im alten Verkehrs-Verhalten ohne
+  `carjack`) und für jeden, der auf der Fahrbahn (außerhalb des Gehweg-Netzes) erschrickt (30 m); am Ende der Flucht wird er zurückgesetzt.
+* **Fortschrittswache** (`_watch_flee`, `FLEE_PROGRESS_MIN` 0,6 m/s): 0,5 s ohne Fortschritt: neues Ziel und Ausweichen aus; 1,5 s: ein kurzer
+  Satz (1,5 m) entlang des Wegs auf einen Punkt des Netzes. Das Ausweichen bremst einen Fliehenden mit `flee_min` nie auf null.
+* Das Streaming (`actor_lod.gd`) friert Figuren im Zustand FLEE nicht ein (stand schon in `ACTING`).
+
+**Neu im Autoraub (Schalter `GAWK_ENABLED`):** Wer ein fahrendes Auto klaut, wird von bis zu `GAWK_MAX` (3) Passanten im Umkreis
+`GAWK_RADIUS` (15 m) angestarrt (`GAWK_CHANCE` 0,6, fester Würfelstrom der Zeugen); sie bleiben stehen und schauen dem Dieb nach.
+
+**Prüfung:** `tools/check_carjack_curb.gd` (echtes Spiel, echtes Navigationsnetz, acht Orte an der Straße): Jeder Fahrer ist binnen 8 s auf dem
+Gehweg, nach 12 s mindestens 30 m weg und steht nie länger als 3 s; dazu erschreckte Passanten auf der Fahrbahn.
+Nicht belegt: der Blick auf eine echte Szene (nur Zahlen); Fahrer, deren Fahrerseite an einer Wand steht, und Beifahrer gibt es im Spiel nicht.
+
 ## Ergebnis-Ereignis
 
 `carjack_resolved { result: "escaped" | "pulled_out" | "driver_down", driver, vehicle, type }`, genau einmal je Fall.
