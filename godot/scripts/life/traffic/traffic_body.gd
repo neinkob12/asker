@@ -8,8 +8,8 @@ extends AnimatableBody3D
 const B := preload("res://scripts/life/traffic/traffic_balance.gd")
 const LOD_NEAR := 30.0                    # bis hierher mit einzelnen Rädern
 const LOD_MID := 75.0                     # bis hierher die volle Karosserie, dahinter die grobe Stufe
-const DOOR_Z := [-3.3, 2.85]               # Mitte der Türen entlang der Wagenachse (vorn ist −z)
-const DOOR_W := 1.2
+const DOOR_Z := [-4.5, 0.0, 4.55]          # Mitte der drei Türen (vorn, Mitte, hinten) entlang der Wagenachse (vorn ist −z), vom Modell abgemessen
+const DOOR_W := 1.25
 const DOOR_H := 1.92
 const DOOR_Y := 1.34
 const DOOR_X := 1.298                      # Außenhaut des Busses liegt bei 1,275 m
@@ -31,9 +31,9 @@ var _near: Node3D                         # Karosserie ohne Räder + Räder einz
 var _mid: MeshInstance3D                  # volle Stufe, Räder eingebacken
 var _far: MeshInstance3D
 var _doors: Node3D                        # Türen des Busses (Auftrag 56)
-var _door_glow: Node3D
 var _door_leaves: Array = []
 var _door_t := 0.0
+var _door_target := 0.0
 var _wheels: Array = []                   # {node, radius}
 var _brake: Node3D
 var _hazard: Node3D
@@ -159,15 +159,12 @@ static func _door_mat(key: String) -> StandardMaterial3D:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.metallic = 0.2
 			m.roughness = 0.2
+		"band":
+			m.albedo_color = Color(0.62, 0.05, 0.07)
+			m.roughness = 0.45
 		"rubber":
 			m.albedo_color = Color(0.03, 0.03, 0.035)
 			m.roughness = 0.9
-		"glow":
-			m.albedo_color = Color(0.3, 0.26, 0.2)
-			m.emission_enabled = true
-			m.emission = Color(1.0, 0.82, 0.55)
-			m.emission_energy_multiplier = 0.35
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_door_mats[key] = m
 	return m
 
@@ -187,19 +184,16 @@ func _door_box(parent: Node3D, mat: Material, size: Vector3, pos: Vector3) -> vo
 func _build_doors() -> void:
 	_doors = Node3D.new()
 	add_child(_doors)
-	_door_glow = Node3D.new()
-	_door_glow.visible = false
-	_doors.add_child(_door_glow)
 	var paint := paint_material(veh.paint)
 	var leaf_w: float = DOOR_W * 0.5 - 0.015
 	for cz in DOOR_Z:
-		_door_box(_door_glow, _door_mat("glow"), Vector3(0.01, DOOR_H - 0.1, DOOR_W - 0.1), Vector3(1.282, DOOR_Y, cz))
 		for side in [-1.0, 1.0]:
 			var leaf := Node3D.new()
 			leaf.position = Vector3(DOOR_X, DOOR_Y, cz + side * (leaf_w * 0.5 + 0.008))
 			_doors.add_child(leaf)
 			_door_box(leaf, paint, Vector3(0.05, DOOR_H, leaf_w), Vector3.ZERO)
-			_door_box(leaf, _door_mat("glass"), Vector3(0.02, DOOR_H * 0.55, leaf_w - 0.14), Vector3(0.03, DOOR_H * 0.17, 0.0))
+			_door_box(leaf, _door_mat("glass"), Vector3(0.02, DOOR_H * 0.66, leaf_w - 0.1), Vector3(0.03, DOOR_H * 0.15, 0.0))
+			_door_box(leaf, _door_mat("band"), Vector3(0.056, DOOR_H * 0.26, leaf_w), Vector3(0.0, -DOOR_H * 0.37, 0.0))
 			_door_box(leaf, _door_mat("rubber"), Vector3(0.06, DOOR_H, 0.03), Vector3(0.0, 0.0, -side * (leaf_w * 0.5 - 0.015)))
 			_door_leaves.append({"node": leaf, "z": leaf.position.z, "side": side, "w": leaf_w})
 
@@ -209,6 +203,10 @@ func _update_doors(delta: float) -> void:
 	if _doors == null:
 		return
 	var target := veh.door_target()
+	if target != _door_target:
+		_door_target = target
+		if lod <= 1 and system != null and system.has_method("door_sound"):
+			system.door_sound(self, target > 0.5)
 	var vis := lod <= 1
 	if _doors.visible != vis:
 		_doors.visible = vis
@@ -216,7 +214,6 @@ func _update_doors(delta: float) -> void:
 		return
 	_door_t = move_toward(_door_t, target, delta / DOOR_TIME)
 	var e := smoothstep(0.0, 1.0, _door_t)
-	_door_glow.visible = _door_t > 0.02
 	for l in _door_leaves:
 		var n: Node3D = l["node"]
 		var side: float = l["side"]

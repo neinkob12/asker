@@ -176,3 +176,26 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
 * Die Rammprüfung benutzt die Standfläche des Spielerautos (`size`); an Ecken kann sie großzügig oder knapp ausfallen.
 * Hupe und Motor sind synthetisiert (siehe `build_traffic_audio.py`); sie klingen einfach.
 * Ungeprüft im Bild: Aussehen der Leitkegel an den Randlücken und der Fahrer auf dem Rad aus der Nähe.
+
+
+## Busse: Bremsweg, Türen, Fahrgäste (Auftrag 56)
+
+* **Bremsweg.** Jedes Fahrzeug hat eine größte Verzögerung (`TrafficVeh.brake`: Pkw `BRAKE` 7,5, Bus `BRAKE_BUS` 4,5 m/s²) und
+  eine bequeme (`comfort`: Pkw `COMFORT` 2,6, Bus `BUS_COMFORT` 1,6). Solange das Tempo nur knapp über dem Sollwert liegt,
+  bremst es höchstens mit `comfort × COMFORT_CAP` (Bus rund 2,2 m/s²); erst ein großer Rückstand (`URGENT_EXCESS`) ruft die volle
+  Bremse. Die Vorausschau wächst mit dem Bremsweg (`stopping_distance()` + `OBSTACLE_PLAN_EXTRA`, mindestens `LOOK_AHEAD` bzw.
+  `OBSTACLE_REACH`). Taucht ein Hindernis (Spieler, Passant) plötzlich im Korridor auf, vergeht die Reaktionszeit des Fahrers
+  (`react`, 0,3 bis 0,8 s, fest aus dem Seed), bevor er bremst; bei kurzer Distanz reicht der Weg dann nicht mehr, und der
+  Spieler wird getroffen (`impact`). Ein Bus bei 11 m/s braucht rund 50 m bis zum Stand. Die Bahn bremst mit 1 m/s² (`tram`).
+* **Türen.** `TrafficBody._build_doors()`: je Tür (vorn, Mitte und hinten, `DOOR_Z`, vom Modell abgemessen) zwei Flügel in Wagenfarbe mit Scheibe und
+  Gummikante vor der Öffnung an der rechten Seite. `TrafficVeh.door_target()` ist 1, solange der Bus an der Haltestelle steht
+  (`DOOR_OPEN_DELAY` nach dem Halt bis `DOOR_CLOSE_LEAD` vor der Abfahrt); die Flügel gleiten in `DOOR_TIME` nach außen
+  und zur Seite; dahinter sieht man den Innenraum. In der Ferne (`_far`) sind die Türen aus.
+* **Fahrgäste** (`traffic_bus_pax.gd`, `System_traffic.bus_pax`): Kommt ein Bus an eine Haltestelle (`APPROACH` Meter davor),
+  stellen sich 0 bis 3 Wartende an den Bordstein (nur nahe am Betrachter, `NEAR`). Bei offenen Türen steigen 0 bis 3
+  Fahrgäste aus (erscheinen an der Tür, gehen als Passanten weiter) und die Wartenden gehen zur vorderen Tür und steigen ein (Aussteigende nehmen die vordere und die mittlere Tür)
+  (die Figur verschwindet an der Tür). Der Bus zählt seine Fahrgäste (`pax_aboard`, höchstens `CAPACITY`). Jede Figur hat eine
+  Frist (`LIFE_MAX`); wer festhängt, verschwindet, nach Panik oder Treffer übernehmen die anderen Systeme. `--passengers=0`
+  schaltet es ab.
+* **Prüfung:** `tools/check_buses.gd` (Bremsweg Bus und Pkw, Türen, Ein- und Aussteigen, keine hängende Figur);
+  Bild: `tools/shot_bus.gd` (Türen zu, auf, Abfahrt; braucht xvfb und lavapipe).

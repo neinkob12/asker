@@ -13,7 +13,7 @@ const ALIGHT_MAX := 3
 const MAX_FIGURES := 10                   # insgesamt höchstens so viele Figuren (Wartende, Ein- und Aussteigende)
 const APPROACH := 16.0                    # so weit vor dem Halt (Meter) stellen sich Wartende hin
 const KERB := 2.3                         # Abstand der Wartenden von der Bus-Seitenwand (m)
-const DOOR_Z := 3.3                       # vordere Tür: so weit vor der Wagenmitte
+const DOORS := [4.5, 0.0, -4.55]          # Türen (vorn, Mitte, hinten): so weit vor der Wagenmitte (negativ = dahinter)
 const BOARD_REACH := 1.3                  # so nah an der Tür steigt jemand ein
 const WALK := 1.6
 const LIFE_MAX := 50.0                    # so lange darf eine Figur höchstens im Ablauf sein (s); danach weg
@@ -65,8 +65,8 @@ func _rng_for(v: TrafficVeh, salt: int) -> RandomNumberGenerator:
 	return r
 
 
-func _door_point(v: TrafficVeh, ahead := 0.0, lat := 0.0) -> Vector3:
-	var p := v.pos + v.dir * (DOOR_Z + ahead) + TrafficNet.right_of(v.dir) * (v.hw + lat)
+func _door_point(v: TrafficVeh, ahead := 0.0, lat := 0.0, door := 0) -> Vector3:
+	var p := v.pos + v.dir * (float(DOORS[door]) + ahead) + TrafficNet.right_of(v.dir) * (v.hw + lat)
 	return Vector3(p.x, _ground_y(p), p.y)
 
 
@@ -135,10 +135,11 @@ func _spawn_waiting(v: TrafficVeh, sd: float) -> void:
 func _spawn_alighting(v: TrafficVeh, r: RandomNumberGenerator, i: int) -> void:
 	if recs.size() >= MAX_FIGURES:
 		return
-	var pos := _door_point(v, 0.35 * float(i), 0.15)
+	var door := i % 2                         # aus der vorderen oder der mittleren Tür
+	var pos := _door_point(v, 0.35 * float(i >> 1), 0.15, door)
 	var ped := _make(pos, TrafficNet.right_of(v.dir))
 	var rec := _add(ped, v, "alight")
-	var away := v.pos + v.dir * (DOOR_Z + r.randf_range(-6.0, 8.0)) + TrafficNet.right_of(v.dir) * (v.hw + 4.0 + r.randf_range(0.0, 3.0))
+	var away := v.pos + v.dir * (float(DOORS[door]) + r.randf_range(-6.0, 8.0)) + TrafficNet.right_of(v.dir) * (v.hw + 4.0 + r.randf_range(0.0, 3.0))
 	rec["goal"] = Vector3(away.x, pos.y, away.y)
 	ped.walk_path(PackedVector3Array([rec["goal"]]), WALK)
 	stats["alighted"] += 1

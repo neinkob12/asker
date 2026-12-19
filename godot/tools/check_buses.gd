@@ -24,6 +24,8 @@ func _initialize() -> void:
 	print("Bremsweg")
 	_brake(net, "bus", B.BRAKE_BUS)
 	_brake(net, "car", B.BRAKE)
+	print("Plötzliches Hindernis (zu nah zum Halten)")
+	_sudden(net)
 	print("Türen und Fahrgäste")
 	await _scene()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
@@ -88,6 +90,44 @@ func _brake(net: TrafficNet, kind: String, hard: float) -> void:
 	if kind == "bus":
 		ok(travelled >= 12.0 and travelled <= 60.0 and first_dec >= 0.0, "Bus braucht 12 bis 60 m (%.1f m), nicht 4" % travelled)
 		ok(max_dec <= 2.3, "Bus bremst bequem (höchstens 2,3 m/s², gemessen %.2f)" % max_dec)
+
+
+## Ein Hindernis taucht nur 14 m vor einem fahrenden Bus auf: er kann nicht mehr halten (Bremsweg und Reaktionszeit), der
+## Zusammenstoß mit Tempo ist möglich; Rammen bleibt also wirksam (`impact` bekommt ein Tempo über null).
+func _sudden(net: TrafficNet) -> void:
+	var lane := -1
+	for i in net.road_lanes():
+		if net.length[i] > 150.0 and net.next[i].size() > 0 and net.speed[i] >= 10.0:
+			lane = i
+			break
+	var sim := TrafficSim.new()
+	sim.setup(net, 5)
+	sim.hour = 3.0
+	sim.enabled_density = 0.0
+	sim.viewer = Vector2(1.0e5, 1.0e5)
+	var v: TrafficVeh = null
+	for k in 20:
+		v = sim._try_place(lane, 8.0, "bus")
+		if v != null:
+			break
+	for i in int(30.0 / B.STEP):
+		sim.step(B.STEP)
+		sim.events.clear()
+		if v.speed >= 9.5 and v.s > 30.0 and v.s < 110.0 and sim._curve_limit(v) > 90.0:
+			break
+	var at := v.s + v.hl + 14.0
+	var op := net.pos_at(lane, at)
+	var od := net.dir_at(lane, at)
+	var dummy := {"pos": op, "dir": od, "hl": 0.4, "hw": 0.4, "kind": "player"}
+	var hit_speed := -1.0
+	for i in int(6.0 / B.STEP):
+		sim.obstacles = [dummy]
+		sim.step(B.STEP)
+		sim.events.clear()
+		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, op, od, 0.4, 0.4) < 0.0:
+			hit_speed = v.speed
+			break
+	ok(hit_speed > 3.0, "bei 14 m Abstand reicht der Bremsweg nicht: Aufprall mit %.1f m/s" % hit_speed)
 
 
 func _scene() -> void:
