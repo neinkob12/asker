@@ -81,6 +81,7 @@ const THROWN_MIN_SPEED := 3.0          # ab diesem Tempo des Autos fliegt der Sp
 const THROWN_PUSH := 0.7               # Anteil des Autotempos, den der Spieler als Stoß bekommt (m/s)
 const THROWN_UP := 3.0                 # m/s nach oben
 const THROWN_STAND_UP := 2.6           # so lange kann der Spieler danach nicht handeln (s)
+const SKID_WALL_LOSS := 2.5             # 1/s: so stark bremst das Schrammen an einer Wand zusätzlich (größer = steht schneller, 2,5 = halbes Tempo in 0,3 s)
 const SKID_FRICTION := 4.2             # m/s², mit denen das Rad ohne Fahrer ausrutscht (Rad des Spielers nach dem Sturz)
 
 # --- Tonfall und Rufe ---
