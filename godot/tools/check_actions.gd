@@ -223,6 +223,7 @@ func _scene() -> void:
 	await _check_throw()
 	await _check_melee()
 	await _check_driveby()
+	await _check_input_flow()
 	await _check_cheats_and_save()
 
 
@@ -666,3 +667,98 @@ func _check_cheats_and_save() -> void:
 	ok(act.rob.locks.is_empty() and act.melee.stamina == ActionsBalance.STAMINA_MAX, "Neues Spiel setzt zurück")
 	var st: Dictionary = act.stats()
 	ok(st.has("robbed") and st.has("thrown") and st.has("driveby_shots"), "Zähler für die Anzeige vorhanden")
+
+
+## Die linke Maustaste, wie sie im Spiel ankommt: Tipp schlägt beim Loslassen, Halten gibt den schweren Schlag, mit Ding in der Hand wirft sie.
+func _check_input_flow() -> void:
+	print("Eingabe (linke Maustaste)")
+	act.test_captured = true                       # ohne Fenster lässt sich die Maus nicht erfassen
+	var m = act.melee
+	var th = act.throwing
+	m.reset()
+	th.reset()
+	armory.holster()
+	pl.global_position = main.spawn_point + Vector3(0, 0.2, 0)
+	pl.rotation.y = 0.0
+	pl.pitch = 0.0
+	pl.head.rotation.x = 0.0
+	await frames(60)
+	pl.punch_cooldown = 0.0
+	# Tipp
+	var heavy0: int = int(m.counts["heavy"])
+	var cd0: float = pl.punch_cooldown
+	Input.action_press("attack")
+	await frames(3)
+	var held_during: bool = m.holding
+	ok(held_during, "Maustaste gedrückt: das System hält den Schlag zurück (kein Schlag beim Drücken)")
+	ok(pl.punch_cooldown <= 0.0, "…der Spieler schlägt noch nicht von selbst (Haken attack_hooked)")
+	Input.action_release("attack")
+	await frames(3)
+	ok(not m.holding and pl.punch_cooldown > 0.0, "losgelassen: ein normaler Schlag beginnt (Abklingzeit %.2f)" % pl.punch_cooldown)
+	ok(int(m.counts["heavy"]) == heavy0, "kurzer Tipp ist kein schwerer Schlag")
+	await frames(60)
+	# Halten
+	pl.punch_cooldown = 0.0
+	Input.action_press("attack")
+	await frames(int((ActionsBalance.HEAVY_MAX_HOLD + 0.1) * 60.0))
+	var bar_shown: bool = act.hud_ui.panel.visible
+	Input.action_release("attack")
+	await frames(3)
+	ok(int(m.counts["heavy"]) == heavy0 + 1, "gehalten und losgelassen: schwerer Schlag (%d)" % int(m.counts["heavy"]))
+	ok(bar_shown, "während des Haltens zeigt der Balken „Schwerer Schlag“")
+	await frames(90)
+	# Ding in der Hand: Maustaste wirft
+	th.carried.append("can")
+	th._refresh_held()
+	var thrown0: int = th.thrown_total
+	Input.action_press("attack")
+	await frames(20)
+	var charging: bool = th.charging
+	Input.action_release("attack")
+	await frames(3)
+	ok(charging, "mit Ding in der Hand holt die Maustaste aus (Balken Wurf)")
+	ok(th.thrown_total == thrown0 + 1 and not th.has_item(), "losgelassen: das Ding fliegt")
+	await frames(30)
+	th.reset()
+	Input.action_release("attack")
+	# Taste E (Ereignis wie vom Spiel: über `_unhandled_input` des Systems)
+	var ev := InputEventAction.new()
+	ev.action = "interact"
+	ev.pressed = true
+	act.pick.locks.clear()
+	act.rob.locks.clear()
+	var v = await _victim(0.9, true, true)
+	if v != null:
+		_look_at(v.global_position + Vector3(0, 1.0, 0))
+		await frames(3)
+		act._unhandled_input(ev)
+		ok(act.pick.active and act.pick.ped == v, "E im Rücken einer Figur beginnt den Taschendiebstahl")
+		act.pick.abort()
+		await frames(2)
+		armory.give("pistol")
+		armory.draw("pistol")
+		v.threaten(pl.global_position)
+		await frames(3)
+		_look_at(v.global_position + Vector3(0, 1.4, 0))
+		await frames(2)
+		act._unhandled_input(ev)
+		ok(act.rob.active and act.rob.ped == v, "E mit Waffe auf eine bedrohte Figur beginnt das Ausrauben")
+		act.rob.abort()
+		armory.holster()
+		v.release_threat()
+		v.set_physics_process(true)
+	if v != null:
+		v.global_position += Vector3(12.0, 0.0, 0.0)          # aus dem Weg
+	armory.holster()
+	pl.global_position = main.spawn_point + Vector3(0, 0.2, 0)
+	pl.rotation.y = 0.0
+	pl.pitch = 0.0
+	await frames(30)
+	var bottle = act.throwing.spawn("bottle", pl.global_position + (-pl.global_transform.basis.z) * 1.2 + Vector3(0, 0.1, 0), Vector3.ZERO, 0)
+	await frames(30)
+	_look_at(bottle.global_position)
+	await frames(2)
+	act._unhandled_input(ev)
+	ok(act.throwing.has_item(), "E vor einer Flasche hebt sie auf")
+	th.reset()
+	act.test_captured = false

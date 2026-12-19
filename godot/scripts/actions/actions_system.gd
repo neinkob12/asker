@@ -25,6 +25,7 @@ var melee: ActionMelee
 var enabled := true
 var test_hold := false                # Prüfhaken: gilt als „E gehalten“
 var test_attack := false              # Prüfhaken: gilt als „linke Maustaste gedrückt“
+var test_captured := false            # Prüfhaken: gilt als „Maus erfasst“ (ohne Fenster kann man sie nicht erfassen)
 var last_hint := ""
 var _lots_done := false
 var _hint_t := 0.0
@@ -179,7 +180,7 @@ func _physics_process(delta: float) -> void:
 
 ## Die linke Maustaste: mit Ding in der Hand ausholen und werfen, sonst Faust (Tippen oder Halten).
 func _attack_input() -> void:
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_captured
 	var down := Input.is_action_pressed("attack") or test_attack
 	var pressed := Input.is_action_just_pressed("attack") and captured
 	if throwing.charging or (pressed and ActionsBalance.THROW_ENABLED and throwing.has_item() and throwing.usable()):
