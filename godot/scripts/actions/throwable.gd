@@ -158,6 +158,9 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _hit_ped(ped: Pedestrian, speed: float) -> void:
+	if ped.is_protected():
+		Sfx.play_at("click", global_position, -8.0)         # Hein, der Waffenhändler und Missionsfiguren nehmen keinen Schaden
+		return
 	var dir := linear_velocity
 	if dir.length() < 0.5:
 		dir = global_position - thrower_pos

@@ -93,17 +93,16 @@ func punch_after(held: float) -> bool:
 	var power := ActionRules.heavy_power(held)
 	if power > 0.0 and not can_spend(ActionsBalance.STAMINA_HEAVY):
 		power = 0.0
-	var third := false
-	if power <= 0.0:
-		combo = combo + 1 if combo_t > 0.0 else 1
-		combo_t = ActionsBalance.COMBO_WINDOW
-		third = combo >= 3
-		if third:
-			combo = 0
-	else:
-		combo = 0
+	var count := combo + 1 if combo_t > 0.0 else 1               # zählt erst, wenn der Schlag auch ausgeführt wird (nicht im Cooldown)
+	var third := power <= 0.0 and count >= 3
 	if not sys.player.punch_now():
 		return false
+	if power > 0.0 or third:
+		combo = 0
+	else:
+		combo = count
+	if power <= 0.0:
+		combo_t = ActionsBalance.COMBO_WINDOW
 	pending_power = power
 	pending_third = third
 	pending_t = 0.6

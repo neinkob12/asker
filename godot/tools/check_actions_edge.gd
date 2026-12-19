@@ -204,6 +204,32 @@ func _with_actions() -> void:
 		act.throwing.spawn("bottle", pl.global_position + Vector3(0, 2.0, -3.0), Vector3.ZERO)
 	await frames(3)
 	ok(act.throwing.world_count() <= ActionsBalance.THROW_MAX_ITEMS + 2, "Deckel hält bei 40 Aufrufen (%d)" % act.throwing.world_count())
+	# Kombination zählt nur ausgeführte Schläge: Versuche im Cooldown verbrauchen den dritten Schlag nicht
+	act.melee.reset()
+	act.melee.counts["third"] = 0
+	pl.punch_cooldown = 0.0
+	ok(act.melee.punch_after(0.0) and act.melee.combo == 1, "erster Schlag der Kombination zählt (%d)" % act.melee.combo)
+	pl.punch_cooldown = 0.5
+	ok(not act.melee.punch_after(0.0) and not act.melee.punch_after(0.0) and act.melee.combo == 1, "Schläge im Cooldown zählen nicht mit (%d)" % act.melee.combo)
+	pl.punch_cooldown = 0.0
+	act.melee.punch_after(0.0)
+	pl.punch_cooldown = 0.0
+	act.melee.punch_after(0.0)
+	ok(int(act.melee.counts["third"]) == 1 and act.melee.combo == 0, "der dritte ausgeführte Schlag ist stärker, danach beginnt die Kombination neu")
+	# Wurf an Hein (geschützt): kein Schaden
+	var hein: Variant = null
+	for n in get_nodes_in_group("dealer"):
+		if n is CharacterBody3D and n.has_method("is_protected"):
+			hein = n
+			break
+	if hein != null:
+		var hp: float = hein.health
+		var tb = act.throwing.spawn("brick", hein.global_position + Vector3(0, 1.5, 0), Vector3.ZERO)
+		tb.thrown = true
+		tb._hit_ped(hein, 15.0)
+		ok(hein.health == hp, "Wurf an Hein macht keinen Schaden (%.1f)" % hein.health)
+	else:
+		print("    (Hein nicht als Figur gefunden: Prüfung übersprungen)")
 	# Schubsen von Nichts, von freigegebener Figur
 	ok(act.melee.shove(null) == 0.0, "Schubsen ohne Ziel tut nichts")
 	# Ausweichen ohne Richtung
