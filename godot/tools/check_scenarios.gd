@@ -897,9 +897,9 @@ func s_newgame_mid() -> void:
 		await frames(10)
 		GS.new_game()
 		await frames(10)
-		ok(main.riding.mounted == null or main.player_mode() == "bike", "b) auf dem Rad: Neues Spiel (Modus %s)" % main.player_mode())
-		if main.riding.mounted != null:
-			print("   Hinweis: Spieler sitzt nach Neuem Spiel noch auf dem Rad")
+		ok(main.riding.mounted == null and main.player_mode() == "", "b) auf dem Rad: Neues Spiel steigt ab (Modus %s)" % main.player_mode())
+		await frames(10)
+		ok(main.player.global_position.distance_to(main.spawn_point) < 3.0 and main.player.active, "b) und der Spieler steht am Startpunkt (%s)" % str(main.player.global_position.snapped(Vector3(1, 1, 1))))
 	await reset_world()
 	# c) gestürztes Rad und Fahrer
 	if rs != null and rs.enabled:

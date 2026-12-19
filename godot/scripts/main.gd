@@ -520,6 +520,8 @@ func _on_new_game_state() -> void:
 	day_night.load_from_state()
 	if current_vehicle != null:
 		exit_vehicle()          # Auftrag 55: sonst säße der Spieler im neuen Spiel noch im brennenden Wrack und bekäme dessen Schaden
+	if riding != null and riding.mounted != null:
+		riding.force_dismount()  # Auftrag 55 (qa): sonst holt das Rad den Spieler im nächsten Bild vom Startpunkt zurück
 	player.global_position = spawn_point
 	player.velocity = Vector3.ZERO
 	player.down_t = 0.0
