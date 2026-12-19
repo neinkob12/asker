@@ -152,19 +152,23 @@ func _view() -> Vector3:
 
 
 ## Wo der Betrachter ist: die aktive Kamera (auch im Auto, auf dem Rad), sonst der Spieler, sonst der letzte bekannte Punkt.
-## Steht er weit außerhalb der Karte (Innenraum eines Ladens bei x=3000), bleibt es beim letzten Punkt in der Welt: die Zellen,
-## Lichter und Passanten schalten dann nichts um (Auftrag 55, Teil B), und beim Hinaustreten ist die Welt schon richtig.
 static func find_view(n: Node, fallback: Vector3) -> Vector3:
 	if not n.is_inside_tree():
 		return fallback
-	var p := fallback
 	var cam := n.get_viewport().get_camera_3d()
 	if cam != null:
-		p = cam.global_position
-	else:
-		var pl := n.get_tree().get_first_node_in_group("player") as Node3D
-		if pl != null:
-			p = pl.global_position
+		return cam.global_position
+	var pl := n.get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		return pl.global_position
+	return fallback
+
+
+## Wie `find_view`, aber steht der Betrachter weit außerhalb der Karte (Innenraum eines Ladens bei x=3000), bleibt es beim letzten Punkt in
+## der Welt (Auftrag 55, Teil B): Passanten und Fahrzeuge schalten dann nichts um, und beim Hinaustreten ist alles schon richtig. Die Zellen der
+## Welt (`find_view`) schalten im Innenraum wie in Teil A alles ab.
+static func find_world_view(n: Node, fallback: Vector3) -> Vector3:
+	var p := find_view(n, fallback)
 	if absf(p.x) > ActorBalance.VIEW_LIMIT or absf(p.z) > ActorBalance.VIEW_LIMIT:
 		return fallback
 	return p

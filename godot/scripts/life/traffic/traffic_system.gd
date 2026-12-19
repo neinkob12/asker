@@ -233,6 +233,12 @@ func _sync_bodies() -> void:
 		built += 1
 
 
+## Wer ein Fahrzeug von außen bestellt (Testwagen, Einsatzfahrzeug), bekommt den Körper sofort, auch wenn die Warteschlange voll ist.
+func _ensure_body(v: TrafficVeh) -> void:
+	if v != null and (v.node == null or not is_instance_valid(v.node)):
+		_make_body(v)
+
+
 func _make_body(v: TrafficVeh) -> void:
 	var body: TrafficBody
 	if v.kind == "car":
@@ -580,6 +586,7 @@ func spawn_standing_car(near: Vector3) -> TrafficBody:
 			continue
 		sim.wreck(v)
 		_sync_bodies()
+		_ensure_body(v)          # der Aufrufer braucht den Körper sofort (Auftrag 55, Teil B: die Warteschlange der Körper darf ihn nicht aufhalten)
 		return v.node as TrafficBody
 	return null
 
@@ -602,6 +609,7 @@ func emergency_dispatch(kind_name: String, target: Vector3, opts := {}) -> Traff
 	var v := sim.spawn_emergency(kind_name, Vector2(target.x, target.z), opts)
 	if v != null:
 		_sync_bodies()
+		_ensure_body(v)
 	return v
 
 

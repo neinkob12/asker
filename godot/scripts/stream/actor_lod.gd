@@ -157,7 +157,7 @@ func _physics_process(_delta: float) -> void:
 # --- Stufen -------------------------------------------------------------------------------------------------------------------
 
 func _world_view() -> Vector3:
-	return StreamCells.find_view(self, viewpoint)
+	return StreamCells.find_world_view(self, viewpoint)
 
 
 func _outside(p: Vector3) -> bool:
@@ -170,9 +170,10 @@ func _update_tiers() -> void:
 	var fwd := -cam.global_transform.basis.z if cam != null else Vector3.ZERO
 	viewpoint = _world_view()
 	var jumped := _have_view and viewpoint.distance_to(_last_view) > StreamBalance.TELEPORT_DIST
+	var first := not _have_view                      # der erste Takt nach dem Start oder Laden: der Spieler steht oft nicht mehr, wo gebaut wurde
 	_last_view = viewpoint
 	_have_view = true
-	if jumped:
+	if jumped or first:
 		_burst = ActorBalance.WAKE_BURST
 	var counts := [0, 0, 0]
 	var frozen := 0

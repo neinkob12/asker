@@ -159,3 +159,130 @@ Ecke Südwest“ (Versetzen an die Karten-Ecken, um die Zellen zu sehen).
 * **Zu beachten beim Zusammenführen:** Knochenformen der Passanten sind jenseits von 67 m vom Betrachter aus (außer Sturz, K. o., Tod).
   Wer Passanten über `PhysicalBone3D` trifft (Überfahren, Fahrer-Treffer), muss auch die Kapsel (Ebene 8) als Treffer gelten lassen
   oder `ActorStream` nutzen; der Schuss selbst trifft die Kapsel (Trefferzone aus der Höhe, `zone_of`).
+
+
+# Teil B: Akteure nur laden und rechnen, wenn sie wichtig sind (Auftrag 55, Strang `stream2`)
+
+Teil A schaltet die Welt nach Abstand. Teil B macht dasselbe für das, was sich bewegt: Passanten und Fahrzeuge. Alle Stellwerte stehen mit
+Erklärung in `scripts/stream/actor_balance.gd` (`ActorBalance`). Hauptschalter `ActorBalance.ENABLED`; das Startargument `-- --stream=0`
+schaltet Teil A und B ab, `-- --akteure=0` nur Teil B (für den Vergleich in `tools/census.gd`).
+
+## Aufbau
+
+```
+scripts/stream/actor_balance.gd  Stellwerte (Stufen, Pool, Ragdoll-Deckel, Fahrzeugkörper)
+scripts/stream/actor_lod.gd      ActorLod: Stufen nach Abstand, Pool, Ragdoll-Budget, Liegende; hängt am Passanten-Verwalter (PedManager)
+scripts/ped_manager.gd           Pool der Passanten: pool_ped, wake_record, wake_all, Datensätze {i, seed, pos, yaw, name}
+scripts/pedestrian.gd            set_detail(0..2): Schatten, Blick, Einfrieren und Auftauen (kleine Hunks)
+scripts/life/traffic/traffic_system.gd  Körper nur nahe am Betrachter (_sync_bodies, _bodies_allowed, _drop_body)
+scripts/perf_monitor.gd          F3: Zeile „Figuren n gebaut · n Pool · Stufen a/b/c · Fahrzeugkörper n“
+tools/check_stream2.gd           Prüfung (93 Prüfungen), mit `-- --aus=1` die Prüfung des ausgeschalteten Zustands (10)
+tools/census.gd                  Zählwerk: Zeile „Akteure“, Ladespitzen, `--akteure=0`, `--ladezeit=1` (Zeit je Ladeabschnitt)
+```
+
+### Stufenleiter der Passanten
+
+Alle 0,25 s (`TICK`) bestimmt `ActorLod` für jede Figur der Gruppe `pedestrians` die Stufe nach dem Abstand in der Ebene zum Betrachter
+(Kamera, im Innenraum eines Ladens der letzte Punkt in der Welt, siehe unten). Hinter der Kamera zählt der Abstand 25 m größer.
+
+| Stufe | Abstand | Was läuft |
+| --- | --- | --- |
+| 0 nah | bis 40 m | alles wie vorher (Animation, Blick und Gesicht, Schatten, Ausweichen) |
+| 1 mittel | 40 bis 90 m | kein Blick, keine Gesichtsregung, kein Schatten; die Animation rechnet nach `Pedestrian._update_lod` nur jedes 2./4./8. Bild (je Abstand), das gab es schon |
+| 2 fern | 90 bis 140 m | `AnimationTree` aus, Skelett wird nicht aktualisiert (`MODIFIER_CALLBACK_MODE_PROCESS_MANUAL`), keine Ausweichrechnung (`_avoid` gibt den Wunsch zurück), keine Schrittgeräusche; die Figur gleitet in ihrer letzten Pose über den Weg |
+| Pool | über 160 m | Figur freigegeben, nur der Datensatz bleibt (Position, Blickrichtung, Aussehen-Samen, Name); unter 145 m wird sie neu gebaut |
+
+* **Hysterese:** die fernere Stufe gilt erst `HYSTERESIS` (12 m) jenseits der Grenze, die nähere erst wieder diesseits (`ActorLod.tier_for`, getestet an Zahlen).
+  Pool: raus bei 160 m, rein bei 145 m (15 m), gemessen am echten Abstand ohne Zuschlag; die Figuren blenden bei 150 m ohnehin aus (`PED_RANGE`).
+* **Wer handelt, bleibt mindestens mittel und kommt nie in den Pool:** Rolle nicht „civil“ (Dealer, Kunde, Beamter), Zustand Sturz, Aufstehen,
+  K. o., tot, Taumeln, Kampf, Flucht, Drohen, Zielen, Befehl, `watch_player` (schaut dem Spieler nach), verletzt. Eine eingefrorene Figur, die
+  plötzlich handelt (Treffer, Stoß), taut im Physikschritt davor auf; `start_ragdoll` und `_begin_stagger` tauen selbst auf.
+* **Aufbauen ohne Hänger:** höchstens eine Figur alle `WAKE_INTERVAL` (0,12 s), nach einem Sprung des Betrachters (Testmenü, Laden, Tod) bis
+  zu `WAKE_BURST` mehr je Takt, die nächsten zuerst. Ein Aufbau kostet gemessen 10 bis 11 ms. Mindestens `MIN_LIVE` (6) Figuren bleiben immer
+  gebaut (Spielcode und Prüfungen greifen auf `peds.peds[0..5]` zu).
+* **Start:** Der Verwalter würfelt alle 30 Orte in immer gleicher Reihenfolge, baut aber nur, was näher als `POOL_IN` am Spieler liegt (und
+  die ersten sechs), je drei Figuren pro Bild.
+* **Weit weg bei x=3000** (Innenraum eines Ladens): `StreamCells.find_world_view` liefert dann den letzten Punkt in der Welt. Stufen, Pool und
+  Fahrzeugkörper schalten beim Betreten nichts um (kein Aufbau-Stoß, nichts verschwindet), und beim Hinaustreten ist alles schon richtig. Die
+  Zellen der Welt (Teil A, `find_view`) schalten im Raum wie bisher ab. `TrafficSystem` baut im Raum Fahrzeugkörper weder auf noch ab (nur
+  Einsatzfahrzeuge bekommen ihren, die Fahndung hängt eine Markierung daran).
+
+### Ragdoll- und Physik-Budget
+
+* Höchstens `RAGDOLL_MAX` (6) Passanten simulieren zugleich ein Ragdoll; die ältesten gehen sofort in die Liegepose (derselbe Weg wie nach
+  `RAGDOLL_MAX_TIME`, also dieselbe saubere Lage oder Aufstehen). Fällt jemand weiter als `RAGDOLL_FAR_STOP` (90 m) vom Betrachter, legt er sich ohne
+  Simulation hin.
+* Liegende (K. o., tot) jenseits von 90 m werden nach `LIE_FAR_REMOVE` (4 s) weggeräumt (derselbe Weg wie nach 14 s bzw. `DEAD_LINGER`).
+* Bewegliche Gegenstände (`PhysProps`) waren schon nur nahe am Spieler echte Körper und schlafen in der Engine ein; Blutflecken (`Gore`) haben eine
+  Sichtweite je Art (`GoreBalance.VIS_RANGE`) und rechnen nichts. Beides blieb unverändert.
+
+### Fahrzeuge
+
+`TrafficSim` (reine Daten) rechnet alle Fahrzeuge weiter. Einen Körper mit Meshes bekommt nur, wer näher als `TRAFFIC_BODY_RADIUS` (160 m) fährt;
+wer weiter als 185 m (+ `TRAFFIC_BODY_HYST`) weg ist, verliert ihn. Immer mit Körper: Fahrzeuge in der Nähe des Fangs `TRAFFIC_MIN_BODIES` (die 16
+nächsten), Wracks, Fahrzeuge mit Warnblinker, Fahrzeuge mit festgehaltenem Fahrer, Einsatzfahrzeuge. Höchstens 2 neue Körper je Physikbild.
+
+### Treffer brauchen keine Knochenformen
+
+Teil A schaltet die Knochenformen der Passanten jenseits von 67 m ab. `impact`, `riders`, `carjack`, `crime`, `weapons`, `shops` und `wanted` lesen
+nirgends `PhysicalBone3D` (geprüft in `check_stream2.gd` durch Suche im Quelltext, ohne Kommentare); Treffer von Schüssen, Fahrzeugen, Rädern und
+Fäusten gehen über die Kapsel (Ebene 8) und `zone_of`.
+
+## Messwerte (Teil B)
+
+`tools/census.gd`, Abend 18:42 Uhr, alle Systeme, Teil A an. „Vorher“ ist `-- --akteure=0` (Teil B aus, sonst gleich), „Nachher“ Standard.
+Die Maschine hatte während der Messung Last (3 bis 6 bei vier Kernen, vier Agenten liefen), darum sind die Millisekunden unzuverlässig;
+Zahlen von Knoten, Skeletten, AnimationTrees, aktiven Körpern und Fahrzeugen sind davon unabhängig.
+
+| | Platz am Tor | | Strasse mit Laeden | |
+| --- | --- | --- | --- | --- |
+| | Vorher | Nachher | Vorher | Nachher |
+| Knoten gesamt | 11 288 | 9 838 | 11 536 | 10 152 |
+| Figuren in der Welt (Gruppe `pedestrians`) | 52 | 28 (23 im Pool) | 56 | 34 (23 im Pool) |
+| Skelette | 65 | 34 | 69 | 45 |
+| AnimationTree gesamt / aktiv | 56 / 56 | 32 / 26 | 60 / 60 | 38 / 27 |
+| Navigationsagenten | 56 | 32 | 60 | 38 |
+| Stufen nah / mittel / fern | – | 10 / 12 / 6 | – | 4 / 19 / 11 |
+| Fahrzeugkörper (von 34 bzw. 35) | 34 | 16 | 35 | 18 |
+| Physik: aktive Körper | 754 | 449 | 743 | 472 |
+| Physik: Paare | 2 089 | 1 808 | 1 362 | 1 200 |
+| Physikschritt Mittel (ms, unter Last) | 62 | 44 | 33 | 34 |
+| `_process` Mittel (ms, unter Last) | 10,0 | 12,6 | 8,4 | 9,7 |
+| Speicher (MB) | 291 | 266 | 293 | 268 |
+| Dreiecke im Bild (Schätzung, Mio) | 0,69 | 0,68 | 0,35 | 0,35 |
+
+* Die Haltestelle (dritter Ort) lief im Vorher-Lauf in die Zeitgrenze; Nachher: 43 Skelette, 37 AnimationTrees (26 aktiv), 21 von 35 Fahrzeugkörpern, 470 aktive Körper, 1 556 Paare.
+* Die Dreiecke im Bild ändern sich kaum: Figuren jenseits von 150 m waren schon unsichtbar (Teil A); gespart werden Knoten, Skinning-Daten,
+  Animation, Navigation und Physik, nicht Zeichenaufrufe.
+* **Ladespitzen** (Bilddauer beim Start, `check_stream2`/`census`): Die Spitzen kommen aus einzelnen großen Blöcken: Welt bauen (0,7 s), Spieler und Menüs
+  (1,0 s) und die Systeme (je 15 bis 365 ms, `game` 300, `traffic` 270, `tram` 220, `shops` 365, `crime` 260, `life` 345), die vorher alle in einem
+  Bild liefen (bis zu 2 s). Seit Teil B laden die Systeme je in einem eigenen Bild (`main._load_systems`); Passanten kommen drei je Bild. Das größte
+  Einzelbild liegt danach bei etwa 1,0 s (Welt und Menüs, nicht geteilt: sie gehören dem Weltbau und der Oberfläche, Teilen ist dort eine
+  Änderung im Aufbau, die ich ohne Bildvergleich nicht gewagt habe). Messen: `-- --ladezeit=1` druckt die Zeit je Abschnitt.
+
+## Innenräume
+
+Ein Laden-Innenraum wird erst beim Betreten gebaut (`ShopSystem._build_room`, bei x=3000, weit weg von der Welt) und beim Verlassen freigegeben
+(`_free_room`, `queue_free`). Einen Cache für den letzten Raum gibt es nicht: der Wiedereintritt kostet nur den Aufbau (Messung in `check_stream2`:
+Bauzeit samt zwei Physikschritten, Knoten und Speicher vor, in und nach dem Raum), und die Schwarzblende von 0,35 s deckt ihn zu.
+Gemessen (unter Last): erster Eintritt 93 ms, Wiedereintritt 36 ms, der Raum hat +108 Knoten (9 414 -> 9 522), nach dem Verlassen stehen 9 289 (der Raum ist
+weg, die Knotenzahl liegt wieder unter dem Stand davor). Der statische Speicher der Engine ändert sich kaum (263 -> 267 -> 266 MB), er gibt nicht sofort zurück.
+
+## Prüfung und Testmenü
+
+* `tools/check_stream2.gd` (Zahlen, kein Bild): Aufbau mit Pool, Stufen als reine Funktion mit Hysterese, Stufen an sieben Figuren in 20 bis 120 m (auch
+  hinter der Kamera, Dealer, schaut nach), eingefroren und aufgetaut, Schatten, Treffer an eingefrorener Figur, Ragdoll-Deckel (zehn Stürze, höchstens
+  sechs simulieren), ferner Sturz, Liegende weit weg, Pool-Rundlauf (gleicher Look-Seed, gleicher Ort, Gruppe), Handelnde nie im Pool, Fahrzeugkörper nach
+  Abstand, Innenraum (Betrachter bleibt in der Welt, nichts umgeschaltet, Knotenzahl sinkt), Speichern und Laden mit Pool, Teil B zur Laufzeit aus und
+  an, keine Abhängigkeit von Knochenformen. `-- --aus=1` prüft, dass mit `--stream=0` alles wie vorher ist.
+* Testmenü (Gruppe „Leistung“, `ActorLod`): „Akteurstufen und Pool an/aus“, „Akteure: Stand anzeigen“, „Akteure: alle Pool-Figuren aufwecken“; „Streaming
+  an/aus“ aus Teil A schaltet Teil B mit.
+* F3 zeigt die Zeile „Figuren n gebaut · n Pool · Stufen a/b/c · Fahrzeugkörper n“.
+
+## Bekannt und offen
+
+* Ferne Figuren folgen ihrem Weg in der Geschwindigkeit wie vorher; ein Datensatz im Pool steht still, bis er wieder gebaut wird (er liegt über 145 m weit
+  weg und ist unsichtbar). Ein Weiterlaufen der Datensätze auf dem Navigationsnetz („Zeitsprung“) fehlt.
+* Ein Haufen aus zehn gleichzeitigen Ragdolls lässt gelegentlich eine Figur durch den Boden fallen (tiefstes y bis −6 m). Das passiert in der Probe
+  mit Teil B an und aus gleich oft und liegt an der Ragdoll-Physik (`ragdoll.gd`), nicht an der Stufenleiter.
+* Welt bauen und Menüs beim Start sind je ein Bild (0,7 und 1,0 s); siehe Ladespitzen.
