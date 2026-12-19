@@ -33,8 +33,9 @@ var moving_states: Array = []
 const MOVE_MIN := 2.0
 const NEAR_RANGE := 300.0          # weiter vom Spieler weg wird die Höhe nicht geprüft
 ## Felder von Systemen, die kein Fehler sind, wenn sie auf Freigegebenes zeigen: Beschriftungen des Testmenüs (die Seite ist zu) und
-## der Zwischenspeicher „Passanten dieses Bildes“ der Wirkung.
-const DEAD_OK := ["cheats.status_label", "cheats.state_label", "impact._peds", "impact.last_hit"]
+## der Zwischenspeicher „Passanten dieses Bildes“ der Wirkung; Einsätze der Fahndung halten ein Ziel, das inzwischen weg sein darf
+## (die Einsatzlogik prüft es bei jedem Schritt).
+const DEAD_OK := ["cheats.status_label", "cheats.state_label", "impact._peds", "impact.last_hit", "wanted.units", "wanted.incidents"]
 
 
 func _init(t: SceneTree, m: Node) -> void:
@@ -75,7 +76,7 @@ func _check_pos(label: String, what: String, p: Vector3, key: String, ground := 
 	if not near:
 		return
 	if ground and p.y < Y_MIN:
-		report("under:%s:%s" % [what, key], "%s: %s liegt unter dem Boden (y %.1f)" % [label, what, p.y])
+		report("under:%s:%s" % [what, key], "%s: %s liegt unter dem Boden (y %.1f, x %.0f z %.0f)" % [label, what, p.y, p.x, p.z])
 	elif p.y > Y_MAX:
 		report("sky:%s:%s" % [what, key], "%s: %s ist im Himmel (y %.1f)" % [label, what, p.y])
 
@@ -159,7 +160,12 @@ func _watch_state(label: String, ped) -> void:
 func oldest_transient() -> float:
 	var worst := 0.0
 	for id in state_since.keys():
+		if not is_instance_id_valid(int(id)):
+			continue                              # die Figur gibt es nicht mehr
 		var rec: Array = state_since[id]
+		var ped = instance_from_id(int(id))
+		if ped == null or not ped.is_inside_tree() or bool(ped.get("dead")):
+			continue
 		if transient_states.has(int(rec[0])):
 			worst = maxf(worst, clock - float(rec[1]))
 	return worst

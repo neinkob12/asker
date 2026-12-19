@@ -549,7 +549,10 @@ func a_passant() -> void:
 		p.setup(9700 + serial, {}, ["civil", "civil", "dealer"][rng.randi() % 3])
 		var a := rng.randf_range(0.0, TAU)
 		var d := rng.randf_range(3.0, 12.0)
-		p.global_position = here + Vector3(cos(a) * d, 0.3, sin(a) * d)
+		# nur auf begehbarem Grund (Navigationsnetz): neben dem Netz liegt Wasser oder ein Haus, dort fällt jede Figur durch die Welt
+		var want := here + Vector3(cos(a) * d, 0.0, sin(a) * d)
+		var on_nav := NavigationServer3D.map_get_closest_point(main.get_world_3d().navigation_map, want)
+		p.global_position = on_nav + Vector3(0, 0.3, 0)
 		if rng.randf() < 0.5:
 			p.stand_still(false)
 	await frames(rng.randi_range(5, 40))
