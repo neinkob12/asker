@@ -173,6 +173,10 @@ func knock_off(body: Node, opt: Dictionary = {}) -> Dictionary:
 	var two: TwoWheeler = body.call("take_two")
 	if two == null:
 		return res
+	# Der sitzende Fahrer verschwindet sofort vom Rad: Es gibt nur eine Figur, die Ragdoll des Passanten (kein Doppel-Fahrer)
+	if two.rider != null:
+		two.rider.visible = false
+	two.clear_rider()
 	var traffic: Node = body.get("system")
 	if traffic != null and traffic.has_method("detach_two_wheeler"):
 		traffic.call("detach_two_wheeler", body, "rider_" + cause)
@@ -203,6 +207,7 @@ func knock_off(body: Node, opt: Dictionary = {}) -> Dictionary:
 	ped.pause_time = 6.0
 	ped.can_get_up_always = true
 	ped.set_meta("rider", true)
+	ped.visible = false                         # bis die Ragdoll startet (zwei Bilder), sonst stünde er kurz neben dem Rad
 	var dmg := float(opt.get("damage", 0.0)) + _fall_damage(float(veh.speed))
 	ped.health = maxf(Balance.PED_HEALTH - dmg, 1.0)
 	ped.flee_from = from_pos
@@ -267,6 +272,7 @@ func _tick_riders(delta: float) -> void:
 					# Hat ihn ein zweiter Treffer in den zwei Bildern schon zu Boden gebracht, fällt er nicht noch einmal an
 					if not ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.DEAD, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP]:
 						ped.start_ragdoll(e["launch"])
+					ped.visible = true
 					e["phase"] = "down"
 					e["t"] = 0.0
 			"down":

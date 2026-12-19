@@ -56,6 +56,12 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 	cam.far = 900.0
 	_rig.add_child(cam)
 	_spawn_from_world()
+	# Gänge des Fahrrads (riders2): Mausrad, Bild hoch/runter oder C/X
+	if RidersBalance.GEARS_ON:
+		Controls.add_key("gear_up", KEY_C, "C / Bild hoch / Mausrad  Gang höher (Fahrrad)")
+		Controls.add_key("gear_down", KEY_X, "X / Bild runter / Mausrad  Gang tiefer (Fahrrad)")
+	if RidersBalance.BELL_ON:
+		Controls.add_key("bike_bell", KEY_B, "B  Klingeln (Fahrrad)")
 
 
 # --- Aufstellen ---
@@ -188,6 +194,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_orbit_idle = 0.0
 		if event.is_action_pressed("interact"):
 			dismount()
+		elif RidersBalance.BELL_ON and event.is_action_pressed("bike_bell"):
+			ring_bell()
+		elif RidersBalance.GEARS_ON and mounted.has_gears():
+			var d := 0
+			if event.is_action_pressed("gear_up") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEUP):
+				d = 1
+			elif event.is_action_pressed("gear_down") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEDOWN):
+				d = -1
+			elif event is InputEventMouseButton and event.pressed:
+				if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+					d = 1
+				elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+					d = -1
+			if d != 0:
+				shift_gear(d)
 		return
 	if event.is_action_pressed("interact") and hint != "" and player.active and player.can_act():
 		var w := nearest_mountable()
@@ -368,10 +389,93 @@ func _physics_process(delta: float) -> void:
 			hint = "E  Aufsteigen"
 
 
+## Schaltet das Rad des Spielers um d Gänge (±1). Gibt den neuen Gang zurück, 0 ohne Fahrrad.
+func shift_gear(d: int) -> int:
+	if mounted == null or not mounted.has_gears():
+		return 0
+	var before := mounted.gear
+	var g := mounted.shift_gear(d)
+	if g != before:
+		Sfx.play("cloth", -14.0)
+	return g
+
+
+## Fahrradklingel (B): ein heller Doppelton; Passanten vor dir im Kegel zucken zusammen und sehen her. Gibt zurück, wie viele es gehört
+## haben. Der Roller hat keine Klingel.
+func ring_bell() -> int:
+	if mounted == null or mounted.kind != "bike" or not RidersBalance.BELL_ON:
+		return -1
+	var now := Time.get_ticks_msec()
+	if now - _bell_ms < int(RidersBalance.BELL_COOLDOWN * 1000.0):
+		return -1
+	_bell_ms = now
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = _bell_stream()
+	pl.unit_size = 14.0
+	pl.max_distance = 60.0
+	pl.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	mounted.add_child(pl)
+	pl.position = Vector3(0, 1.0, -0.5)
+	pl.finished.connect(pl.queue_free)
+	if Sfx.enabled:
+		pl.play()
+	var heard := 0
+	var fwd := -mounted.global_transform.basis.z
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var ped := n as Node3D
+		if ped == null or ped.global_position.distance_to(mounted.global_position) > RidersBalance.BELL_RANGE:
+			continue
+		var to := ped.global_position - mounted.global_position
+		to.y = 0.0
+		if to.length() > 1.0 and fwd.dot(to.normalized()) < RidersBalance.BELL_CONE:
+			continue
+		var fl: Object = ped.get("figure_life")
+		if fl != null and fl.has_method("startle_now"):
+			fl.call("startle_now")
+		heard += 1
+	Events.send("bike_bell", {"pos": mounted.global_position, "heard": heard})
+	return heard
+
+
+var _bell_ms := -100000
+static var _bell_wav: AudioStreamWAV
+
+
+static func _bell_stream() -> AudioStreamWAV:
+	if _bell_wav != null:
+		return _bell_wav
+	var rate := 22050
+	var n := int(rate * 0.55)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / float(rate)
+		# zwei Schläge der Glocke (0 und 0,17 s), je mit schnellem Abklingen und zwei Obertönen
+		var v := 0.0
+		for hit in [0.0, 0.17]:
+			if t >= hit:
+				var u: float = t - hit
+				var env := exp(-u * 9.0)
+				v += env * (sin(TAU * 2350.0 * u) * 0.6 + sin(TAU * 3900.0 * u) * 0.25 + sin(TAU * 5600.0 * u) * 0.1)
+		var sm := int(clampf(v * 0.5, -1.0, 1.0) * 14000.0)
+		data[i * 2] = sm & 0xFF
+		data[i * 2 + 1] = (sm >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	_bell_wav = wav
+	return wav
+
+
 func speed_text() -> String:
 	if mounted == null:
 		return ""
-	return "%d km/h" % int(round(mounted.speed * 3.6))
+	var kmh := int(round(mounted.speed * 3.6))
+	if mounted.has_gears():
+		return "Gang %d/%d   %d km/h" % [mounted.gear, TwoWheeler.GEARS.size(), kmh]
+	return "%d km/h" % kmh
 
 
 func _place_camera(delta: float) -> void:
