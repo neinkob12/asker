@@ -27,6 +27,10 @@ const STRIPE_LENGTH := 1.25              # Länge des Seitenstreifens als Vielfa
 const BAR_LENGTH := 0.3                  # Tiefe des Lichtbalkens (Meter)
 const BAR_SINK := 0.04                   # der Fuß sitzt so tief im Dach (das Dach ist leicht gewölbt)
 static var _roof_cache: Dictionary = {}
+## Modelle mit eigenem Streifen im Modell (kein aufgesetzter Seitenstreifen) und eigener Höhe der Aufschrift (Löschfahrzeug:
+## Streifen und Leiter gehören zum Modell `firetruck`, die Aufschrift sitzt über den Rollläden).
+const MODEL_HAS_STRIPE := ["firetruck"]
+const LABEL_HEIGHT := {"firetruck": 2.5}
 
 static var _siren_stream: AudioStreamWAV
 static var _mat_blue: StandardMaterial3D
@@ -224,15 +228,16 @@ func setup(v: TrafficVeh) -> void:
 		sm.roughness = 0.5
 		_stripe_cache[key] = sm
 	for side in [-1.0, 1.0]:
-		var st := MeshInstance3D.new()
-		var stm := BoxMesh.new()
-		stm.size = Vector3(0.03, 0.2, v.hl * STRIPE_LENGTH)
-		st.mesh = stm
-		st.material_override = _stripe_cache[key]
 		var flank: float = float(roof["side_x"]) if float(roof["side_x"]) > 0.3 else v.hw
-		st.position = Vector3(side * (flank + 0.005), 0.78, 0.0)
-		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(st)
+		if not MODEL_HAS_STRIPE.has(v.model):
+			var st := MeshInstance3D.new()
+			var stm := BoxMesh.new()
+			stm.size = Vector3(0.03, 0.2, v.hl * STRIPE_LENGTH)
+			st.mesh = stm
+			st.material_override = _stripe_cache[key]
+			st.position = Vector3(side * (flank + 0.005), 0.78, 0.0)
+			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(st)
 		var label := Label3D.new()
 		label.text = String(LABELS.get(v.kind, ""))
 		label.font_size = 36
@@ -241,11 +246,11 @@ func setup(v: TrafficVeh) -> void:
 		label.outline_size = 0
 		label.shaded = false
 		label.double_sided = false
-		label.position = Vector3(side * (flank + 0.03), 1.03, 0.0)
+		label.position = Vector3(side * (flank + 0.03), float(LABEL_HEIGHT.get(v.model, 1.03)), 0.0)
 		label.rotation.y = PI * 0.5 if side > 0.0 else -PI * 0.5
 		add_child(label)
 	# Feuerwehr: Leiter auf dem Dach, hinten (liest sich als Feuerwehrwagen, nicht als Kastenwagen)
-	if v.kind == "fire":
+	if v.kind == "fire" and v.model != "firetruck":      # das Löschfahrzeug hat seine Leiter im Modell
 		_add_ladder(roof)
 	_light = OmniLight3D.new()
 	_light.omni_range = LIGHT_RANGE

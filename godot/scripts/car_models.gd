@@ -4,7 +4,7 @@ extends RefCounted
 ##  - `merged(name)`: Karosserie und Räder in einem Mesh (für geparkte Autos als MultiMesh)
 ##  - `parts(name)`: Karosserie-Mesh, Räder (Mesh + Lage + Radius) und Maße (für fahrbare Autos)
 
-const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi"]
+const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck"]
 ## Radradius, Radstand etc. stehen im Modell; hier nur, was die Physik zusätzlich braucht.
 const SPECS := {
 	"klein": {"mass": 950.0, "power": 5200.0, "radius": 0.30},
@@ -13,6 +13,7 @@ const SPECS := {
 	"suv": {"mass": 1800.0, "power": 9000.0, "radius": 0.37},
 	"van": {"mass": 2200.0, "power": 8500.0, "radius": 0.34},
 	"taxi": {"mass": 1450.0, "power": 7500.0, "radius": 0.32},
+	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
 }
 
 static var _merged: Dictionary = {}

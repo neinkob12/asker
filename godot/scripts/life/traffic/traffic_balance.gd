@@ -87,11 +87,11 @@ const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so lang
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---
 const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
-	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38],
+	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38], "firetruck": [3.95, 1.26],
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
 }
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
-const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "van"}   # Karosserie je Art (Maße aus DIMS)
+const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
 const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
 const EM_SPEED_FACTOR := 1.3              # Reisetempo gegenüber dem Spurtempo (Sonderrecht)
 const EM_SPEED_MAX := 17.0                # m/s, höchstens (rund 60 km/h)

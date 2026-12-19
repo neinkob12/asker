@@ -15,7 +15,7 @@ const DOOR_Y := 1.34
 const DOOR_X := 1.298                      # Außenhaut des Busses liegt bei 1,275 m
 const DOOR_TIME := 0.9                     # so lange dauert Öffnen und Schließen (s)
 
-const HEIGHTS := {"klein": 1.5, "kombi": 1.52, "limousine": 1.46, "suv": 1.72, "van": 2.4, "taxi": 1.7, "bus_solo": 3.2,
+const HEIGHTS := {"klein": 1.5, "kombi": 1.52, "limousine": 1.46, "suv": 1.72, "van": 2.4, "taxi": 1.7, "bus_solo": 3.2, "firetruck": 3.0,
 	"bike": 1.75, "scooter": 1.75}
 
 static var _paint_cache: Dictionary = {}
