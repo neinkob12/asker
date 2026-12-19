@@ -39,6 +39,7 @@ const ROBBERY_RANGE := 9.0               # so nah am Verkäufer
 const ROBBERY_TIME := 7.0                # so lange dauert das Leeren der Kasse
 const ROBBERY_ALARM_DELAY := 2.5         # nach so vielen Sekunden löst der Verkäufer den Alarm aus
 const ROBBERY_AIM_ANGLE := 28.0          # Grad: so weit darf der Blick vom Verkäufer abweichen
+const ROBBERY_AIM_MOVING := 16.0         # Grad mehr Spielraum, solange die Kassenkraft zur Kasse geht oder sie öffnet
 const ROBBERY_GRACE := 0.7               # so lange darf man wegsehen, ehe es abbricht
 const ROBBERY_PARTIAL := 0.5             # Abbruch: Anteil der Beute, die schon im Beutel ist (mal Fortschritt)
 const ROBBERY_PARTIAL_MIN := 0.25        # unter diesem Fortschritt gibt es gar nichts

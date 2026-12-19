@@ -25,7 +25,8 @@ var last_reason := ""            # warum der letzte Versuch nicht zustande kam: 
 var _grace := 0.0
 var _aim_hold := 0.0
 var _aim_clerk: Pedestrian = null
-var _till := Vector3.ZERO        # Kasse (Tresen), an die die Kassenkraft geht
+var _till := Vector3.ZERO        # Stelle am Boden vor der Kasse, an die die Kassenkraft geht
+var _counter := Vector3.ZERO     # Kasse (Tresen) selbst, Höhe der Ablage
 var _walking := false            # die Kassenkraft geht gerade zur Kasse
 var _walk_t := 0.0
 var _open_t := -1.0              # > 0: die Kasse wird geöffnet (Sekunden übrig)
@@ -135,11 +136,13 @@ func begin(ped: Pedestrian) -> bool:
 	_till_open = false
 	_open_t = -1.0
 	_walk_t = 0.0
+	# Die Kasse liegt auf Tischhöhe; der Weg führt über den Boden (Höhe der Kassenkraft)
 	var cp: Variant = s.get("counter_pos")
-	_till = cp if cp is Vector3 else clerk.global_position
+	_counter = cp if cp is Vector3 else clerk.global_position
+	_till = Vector3(_counter.x, clerk.global_position.y, _counter.z)
 	clerk.threaten(_player_pos())
 	# Die Kassenkraft geht an die Kasse (zu Fuß, ohne Navigationsnetz: die Kasse liegt im Innenraum)
-	if clerk.global_position.distance_to(_till) > CrimeBalance.TILL_REACH:
+	if Vector2(clerk.global_position.x - _till.x, clerk.global_position.z - _till.z).length() > CrimeBalance.TILL_REACH:
 		clerk.walk_path(PackedVector3Array([_till]))
 		_walking = true
 	else:
@@ -175,7 +178,9 @@ func _still_aiming() -> bool:
 	if to.length() > CrimeBalance.ROBBERY_RANGE:
 		return false
 	var ang := rad_to_deg((-cam.global_transform.basis.z).angle_to(to))
-	return ang <= CrimeBalance.ROBBERY_AIM_ANGLE
+	# Seit die Kassenkraft zur Kasse geht, wandert ihr Kopf mit dem Blick: etwas mehr Spielraum
+	var angle_max := CrimeBalance.ROBBERY_AIM_ANGLE + (CrimeBalance.ROBBERY_AIM_MOVING if (_walking or _open_t > 0.0 or _till_open) else 0.0)
+	return ang <= angle_max
 
 
 func _left_shop() -> bool:
@@ -205,7 +210,7 @@ func tick(delta: float, aimed: Pedestrian) -> void:
 	if _walking:
 		# Unterwegs zur Kasse: am Ziel (oder nach zu langer Zeit direkt dort) öffnet sie die Kasse
 		_walk_t += delta
-		var reached := clerk.global_position.distance_to(_till) <= CrimeBalance.TILL_REACH
+		var reached := Vector2(clerk.global_position.x - _till.x, clerk.global_position.z - _till.z).length() <= CrimeBalance.TILL_REACH
 		if reached or _walk_t > CrimeBalance.TILL_WALK_MAX:
 			if not reached:
 				clerk.global_position = Vector3(_till.x, clerk.global_position.y, _till.z)
@@ -247,7 +252,7 @@ func _spawn_pile(amount: float) -> void:
 	if root == null:
 		return
 	root.add_child(m)
-	m.global_position = _till + Vector3(0, 1.0, 0)
+	m.global_position = _counter + Vector3(0, 0.03, 0)
 	pile = m
 	pile_amount = amount
 	_pile_t = 0.0
