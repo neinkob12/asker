@@ -113,7 +113,7 @@ Nach dem Probespielen: drei Fehler behoben, zwei Dinge dazu. Alles mit Schalter 
   („Gang 2/5   17 km/h“) kommt aus `Riding.speed_text`. Der E-Roller hat weiter keine Gänge. `GEARS_ON := false` = ein Gang wie früher.
 * **Festgefahren (Schalter `UNSTICK_ON`):** Früher stand das Rad an einer Laterne fest, weil Lenken ohne Tempo nichts dreht. Jetzt: **S** im Stand
   schiebt das Rad rückwärts (`BACK_SPEED`); drückt es mit Gas gegen ein Hindernis (`STUCK_AFTER`), dreht es sich im Stand weg (Lenkeingabe,
-  `PIVOT_RATE`) und ohne Lenkeingabe von selbst an der Wand entlang. Absteigen sucht schon vorher einen freien Platz (`find_free_spot`).
+  `PIVOT_RATE`) und ohne Lenkeingabe ebenso von selbst an der Wand entlang. Absteigen sucht schon vorher einen freien Platz (`find_free_spot`).
 * **Klingel (Schalter `BELL_ON`):** **B** auf dem Fahrrad, heller Doppelton aus dem Code, Passanten vor dir (`BELL_RANGE`, `BELL_CONE`) zucken
   zusammen (`startle_now`), Ereignis `bike_bell { pos, heard }`.
 

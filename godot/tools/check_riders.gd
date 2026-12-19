@@ -954,7 +954,7 @@ func _check_riders2() -> void:
 		# nach dem Liegenbleiben ist das Rad leer
 		var empty := true
 		for w in main.riding.wheelers:
-			if is_instance_valid(w) and w.rider != null and not w.mounted:
+			if is_instance_valid(w) and w.rider != null and w.rider.visible and not w.mounted:
 				empty = false
 		ok(empty, "kein liegendes Rad trägt einen Fahrer")
 	print("riders2: Gänge")

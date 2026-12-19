@@ -290,7 +290,7 @@ func step(delta: float) -> void:
 			if tang.dot(f) < 0.0:
 				tang = -tang
 			# Drehrichtung: Vorwärts f soll sich zu tang drehen (links = positiv um Y)
-			yaw_rate += pivot * 0.7 * signf(f.cross(tang).y)
+			yaw_rate += pivot * signf(f.cross(tang).y)
 	rotate_y(yaw_rate * delta)
 	# Neigung: Fliehkraft gegen Schwerkraft
 	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * 0.6, -0.4, 0.4)
