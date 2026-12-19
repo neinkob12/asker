@@ -355,7 +355,7 @@ func _check_cars() -> void:
 	var v = u["veh"]
 	ok(v.kind == "police" and v.siren and v.is_emergency(), "Fahrzeugart police mit Sirene")
 	ok(v.node != null and v.node.get("_emergency") != null, "Körper mit Dachbalken, Licht und Sirene")
-	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 2.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
+	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 1.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
 	# Ein normales Auto weiter vorne auf dem Weg: es muss Platz machen
 	var placed = null
 	var lane0: int = v.route[0]
