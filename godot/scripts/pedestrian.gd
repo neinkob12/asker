@@ -813,10 +813,11 @@ func set_detail(level: int) -> void:
 func _set_shadows(on: bool) -> void:
 	if _shadow_meshes.is_empty() and model != null:
 		for n in model.find_children("*", "MeshInstance3D", true, false):
-			_shadow_meshes.append(n)
-	for m in _shadow_meshes:
+			_shadow_meshes.append([n, (n as MeshInstance3D).cast_shadow])      # Netz und sein ursprünglicher Wert (manches wirft von Haus aus keinen Schatten)
+	for e in _shadow_meshes:
+		var m: MeshInstance3D = e[0]
 		if is_instance_valid(m):
-			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.cast_shadow = e[1] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _freeze_far() -> void:

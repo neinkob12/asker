@@ -55,6 +55,7 @@ func setup(g: Node) -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	body_streaming = String(args.get("stream", "1")) != "0" and String(args.get("akteure", "1")) != "0"   # `-- --stream=0` und `--akteure=0` schalten Teil B ab (Auftrag 55)
 	net = TrafficNet.new()
 	if not net.load_net():
 		push_warning("Verkehr: data/lanes.json fehlt (tools/build_lanes.py ausführen)")
@@ -207,8 +208,14 @@ func _sync_bodies() -> void:
 	# Auftrag 55 (Teil B): Körper nur für Fahrzeuge nahe am Betrachter; die Rechnung läuft für alle weiter (`ActorBalance`)
 	var streaming := body_streaming and ActorBalance.ENABLED and ActorBalance.TRAFFIC_ENABLED
 	var me := _viewer()
-	if absf(me.x) > ActorBalance.VIEW_LIMIT or absf(me.y) > ActorBalance.VIEW_LIMIT:
-		streaming = false      # Betrachter im Innenraum eines Ladens: nichts umschalten
+	var inside_room := absf(me.x) > ActorBalance.VIEW_LIMIT or absf(me.y) > ActorBalance.VIEW_LIMIT
+	if inside_room and streaming:
+		# Betrachter im Innenraum eines Ladens: weder abbauen noch bauen (kein Aufbau-Stoß beim Betreten); nur Einsatzfahrzeuge bekommen
+		# ihren Körper (die Fahndung hängt eine Markierung daran)
+		for v: TrafficVeh in sim.vehicles:
+			if v.is_emergency() and (v.node == null or not is_instance_valid(v.node)):
+				_make_body(v)
+		return
 	var allowed := {}
 	if streaming:
 		allowed = _bodies_allowed(me)
@@ -222,16 +229,20 @@ func _sync_bodies() -> void:
 		if streaming:
 			if not allowed.has(v) or built >= ActorBalance.TRAFFIC_BUILD_PER_FRAME:
 				continue
-		var body: TrafficBody
-		if v.kind == "car":
-			body = TrafficCarBody.new()
-		else:
-			body = TrafficBody.new()
-		_root.add_child(body)
-		body.build(v, self)
-		v.node = body
-		bodies[v.id] = body
+		_make_body(v)
 		built += 1
+
+
+func _make_body(v: TrafficVeh) -> void:
+	var body: TrafficBody
+	if v.kind == "car":
+		body = TrafficCarBody.new()
+	else:
+		body = TrafficBody.new()
+	_root.add_child(body)
+	body.build(v, self)
+	v.node = body
+	bodies[v.id] = body
 
 
 ## Welche Fahrzeuge einen Körper haben dürfen: alle im Radius (mit Hysterese für die, die schon einen haben) und mindestens die
@@ -243,7 +254,7 @@ func _bodies_allowed(me: Vector2) -> Dictionary:
 		var d := v.pos.distance_to(me)
 		var has_body: bool = v.node != null and is_instance_valid(v.node)
 		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
-		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v):
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency():
 			out[v] = true
 		else:
 			order.append([d, v])

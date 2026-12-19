@@ -22,10 +22,10 @@ const TICK := 0.25                       # so oft werden die Stufen neu bestimmt
 # --- Pool: ferne Passanten sind nur noch Datensätze ---
 ## Wer weiter als `POOL_OUT` entfernt ist und nichts tut, wird freigegeben (Position, Aussehen-Samen und Ziel bleiben im Datensatz);
 ## kommt der Betrachter näher als `POOL_IN`, wird die Figur neu gebaut (höchstens eine alle `WAKE_INTERVAL` Sekunden). Beide
-## liegen über `PedStream.PED_RANGE`-Sichtweite der Figuren (150 m) bzw. knapp darunter: ein Aufbauen fällt im Randbereich nicht auf.
+## liegen um die Sichtweite der Figuren (`StreamBalance.PED_RANGE`, 150 m, mit Überblenden): ein Aufbauen fällt im Randbereich kaum auf.
 const POOL_ENABLED := true
-const POOL_OUT := 155.0                  # weiter als das: ab in den Pool
-const POOL_IN := 135.0                   # näher als das: wieder aufbauen (Hysterese 20 m)
+const POOL_OUT := 160.0                  # weiter als das (echter Abstand, ohne Zuschlag für „hinter der Kamera“): ab in den Pool
+const POOL_IN := 145.0                   # näher als das: wieder aufbauen (Hysterese 15 m; die Figur blendet bei 150 m aus, der Aufbau fällt kaum auf)
 const POOL_PER_TICK := 2                 # so viele Figuren gehen je Takt höchstens in den Pool
 const MIN_LIVE := 6                      # mindestens so viele Figuren bleiben immer gebaut (Prüfungen und Spielcode greifen auf `peds.peds[0..5]` zu)
 const WAKE_INTERVAL := 0.12              # so viele Sekunden liegen zwischen zwei Aufbauten (jeder kostet einige Millisekunden)

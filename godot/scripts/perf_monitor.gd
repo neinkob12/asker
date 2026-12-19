@@ -28,7 +28,7 @@ static func text() -> String:
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
 	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], stream_text(m) + "\n" + PhysBudget.text()]
+		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], stream_text(m) + actors_text() + "\n" + PhysBudget.text()]
 
 
 ## Zeile für das Laden nach Bedarf (Auftrag 55): Zellen, Kollisionsformen, Lichter, Physik. Ohne Streamer nur die Physik.
@@ -42,3 +42,13 @@ static func stream_text(m: Dictionary = {}) -> String:
 	var mode := "" if bool(st.get("enabled", false)) else "  (Streaming aus)"
 	return "Zellen %d/%d  ·  Formen %d/%d  ·  Lichter %d/%d%s\n%s" % [st["vis_on"], st["cells"], st["shapes_on"], st["shapes"],
 			st["lamps_on"], st["lamps"], mode, phys]
+
+
+## Zeile für die Akteure (Auftrag 55, Teil B): gebaute Figuren und Pool, Stufen nah/mittel/fern, Fahrzeugkörper. Leer, wenn es keine gibt.
+static func actors_text() -> String:
+	var a: Dictionary = ActorLod.stats
+	if int(a.get("live", 0)) + int(a.get("pooled", 0)) == 0:
+		return ""
+	var tree := Engine.get_main_loop() as SceneTree
+	var bodies := tree.get_nodes_in_group("traffic_vehicles").size() if tree != null else 0
+	return "\nFiguren %d gebaut · %d Pool · Stufen %d/%d/%d · Fahrzeugkörper %d" % [a["live"], a["pooled"], a["tier0"], a["tier1"], a["tier2"], bodies]

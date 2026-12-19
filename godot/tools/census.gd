@@ -33,13 +33,26 @@ func _initialize() -> void:
 	main.args = {"systems": String(opts.get("systems", "all")), "new": "1", "hour": String(opts.get("stunde", "18.7"))}
 	if opts.has("stream"):
 		main.args["stream"] = String(opts["stream"])
+	if opts.has("akteure"):
+		main.args["akteure"] = String(opts["akteure"])
+	if opts.has("ladezeit"):
+		main.args["ladezeit"] = "1"          # main.gd druckt die Zeit je Ladeabschnitt
 	var t0 := Time.get_ticks_msec()
+	var tp := Time.get_ticks_usec()
+	var gaps: Array = []                       # Dauer jedes Bildes beim Laden in Millisekunden (Spitzen, Auftrag 55 Teil B)
 	root.add_child(main)
 	var guard := 0
 	while not main.game_ready and guard < 3000:
 		await process_frame
+		var tn := Time.get_ticks_usec()
+		gaps.append(float(tn - tp) / 1000.0)
+		tp = tn
 		guard += 1
 	var load_ms := Time.get_ticks_msec() - t0
+	gaps.sort()
+	print("Ladespitzen (Bilddauer in ms): größte %s  |  Bilder über 100 ms: %d  |  über 50 ms: %d  von %d" % [
+		str(gaps.slice(maxi(gaps.size() - 4, 0))), gaps.filter(func(g): return float(g) > 100.0).size(),
+		gaps.filter(func(g): return float(g) > 50.0).size(), gaps.size()])
 	print("== Census  (Streaming %s)" % ["an" if String(opts.get("stream", "1")) != "0" else "AUS"])
 	print("Ladezeit bis game_ready: %d ms (%d Bilder)" % [load_ms, guard])
 	main.hud.visible = false
@@ -111,6 +124,7 @@ func _report_point(label: String, cam: Camera3D) -> void:
 		tot["tris"] / 1.0e6, tot["tris_vis"] / 1.0e6, tot["calls_vis"]])
 	print("   Skelette %d  AnimationTree %d  AnimationPlayer %d  Partikel %d (emittieren %d)  Audio3D %d  Navigation-Agenten %d" % [
 		tot["skel"], tot["animtree"], tot["animplayer"], tot["particles"], tot["particles_on"], tot["audio3d"], tot["navagents"]])
+	_report_actors(tot)
 	if opts.has("detail"):
 		print("   Besitzer (oberste Ebene und Welt-Unterknoten):")
 		var keys := by_owner.keys()
@@ -126,10 +140,43 @@ func _report_point(label: String, cam: Camera3D) -> void:
 			print("     %-28s %d" % [tk[i], by_type[tk[i]]])
 
 
+## Akteure (Auftrag 55, Teil B): gebaute Figuren und Pool, Stufen, eingefrorene Animationen, Fahrzeugkörper, aktive Ragdoll-Knochen.
+func _report_actors(tot: Dictionary) -> void:
+	var a: Dictionary = ActorLod.stats
+	var peds := get_nodes_in_group("pedestrians")
+	var ragdolls := 0
+	var frozen := 0
+	var bones_on := 0
+	for p in peds:
+		if int(p.get("detail")) >= 2:
+			frozen += 1
+		if p.get("state") != null and str(p.get("state")) == str(_ragdoll_id(p)):
+			ragdolls += 1
+		for b in p.find_children("*", "PhysicalBone3D", true, false):
+			for c in b.get_children():
+				if c is CollisionShape3D and not (c as CollisionShape3D).disabled:
+					bones_on += 1
+					break
+	var veh_nodes := get_nodes_in_group("traffic_vehicles").size()
+	var veh_total := veh_nodes
+	var traffic = main.get("systems").get("traffic") if main.get("systems") != null else null
+	if traffic != null and traffic.get("sim") != null:
+		veh_total = traffic.sim.vehicles.size()
+	print("   Akteure: Figuren in der Welt %d (Pool %d, eingefroren %d, im Sturz %d)  |  Stufen nah/mittel/fern %d/%d/%d  |  Knochenkörper mit Form %d  |  Fahrzeugkörper %d von %d  |  AnimationTree aktiv %d von %d" % [
+		peds.size(), int(a.get("pooled", 0)), frozen, ragdolls, int(a.get("tier0", 0)), int(a.get("tier1", 0)), int(a.get("tier2", 0)),
+		bones_on, veh_nodes, veh_total, tot["animtree_on"], tot["animtree"]])
+
+
+func _ragdoll_id(p: Object) -> int:
+	var scr := p.get_script() as GDScript
+	var st = scr.get_script_constant_map().get("State") if scr != null else null
+	return int((st as Dictionary).get("RAGDOLL", -1)) if st is Dictionary else -1
+
+
 func _new_row() -> Dictionary:
 	return {"nodes": 0, "nodes_visible": 0, "nodes_disabled": 0, "mesh": 0, "mmi": 0, "mm_inst": 0, "mm_inst_vis": 0, "lights": 0, "lights_on": 0,
 		"shapes": 0, "shapes_off": 0, "bodies": 0, "rigid_active": 0, "tris": 0.0, "tris_vis": 0.0, "calls_vis": 0, "skel": 0,
-		"animtree": 0, "animplayer": 0, "particles": 0, "particles_on": 0, "audio3d": 0, "navagents": 0}
+		"animtree": 0, "animtree_on": 0, "animplayer": 0, "particles": 0, "particles_on": 0, "audio3d": 0, "navagents": 0}
 
 
 func _add_row(dst: Dictionary, src: Dictionary) -> void:
@@ -179,6 +226,8 @@ func _count_node(n: Node, cpos: Vector3, planes: Array, row: Dictionary) -> void
 		row["skel"] += 1
 	elif n is AnimationTree:
 		row["animtree"] += 1
+		if (n as AnimationTree).active:
+			row["animtree_on"] += 1
 	elif n is AnimationPlayer:
 		row["animplayer"] += 1
 	elif n is CPUParticles3D:

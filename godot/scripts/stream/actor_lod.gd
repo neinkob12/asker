@@ -38,9 +38,38 @@ var _burst := 0
 
 func _init() -> void:
 	add_to_group("stream_actor_lod")
+	add_to_group("stream_actors")             # das Streaming-Schalter-Ereignis (`set_streaming`) erreicht auch diesen Knoten
 	name = "Akteurstufen"
 	process_priority = -89
 	process_physics_priority = -91
+
+
+func _ready() -> void:
+	# Testmenü (godot/docs/testmenue.md); der Autoload wird erst zur Laufzeit gesucht (Prüfskripte ohne Autoloads)
+	var ev := get_node_or_null("/root/Events")
+	if ev != null and ev.has_method("on"):
+		ev.call("on", "cheats_collect", _on_cheats_collect)
+
+
+func _on_cheats_collect(d: Dictionary) -> void:
+	d["add"].call("Leistung", "Akteurstufen und Pool an/aus (jetzt %s)" % ("an" if enabled else "aus"), func() -> String:
+		set_enabled(not enabled)
+		return "Akteurstufen %s: nah, mittel, fern, Pool" % ("an" if enabled else "aus"))
+	d["add"].call("Leistung", "Akteure: Stand anzeigen", func() -> String:
+		return status_text())
+	d["add"].call("Leistung", "Akteure: alle Pool-Figuren aufwecken", func() -> String:
+		var mgr := _manager()
+		var n := int(mgr.call("pooled_count")) if mgr != null and mgr.has_method("pooled_count") else 0
+		if mgr != null and mgr.has_method("wake_all"):
+			mgr.call("wake_all")
+		return "%d Figuren aufgebaut" % n)
+
+
+## Ein Satz für F3 und das Testmenü.
+func status_text() -> String:
+	return "Figuren %d gebaut, %d im Pool · Stufen nah %d, mittel %d, fern %d · Pool-Läufe %d, Aufbauten %d (letzter %.1f ms)" % [
+			int(stats["live"]), int(stats["pooled"]), int(stats["tier0"]), int(stats["tier1"]), int(stats["tier2"]),
+			int(stats["pool_events"]), int(stats["wake_events"]), float(stats["last_wake_ms"])]
 
 
 func _manager() -> Node:
@@ -160,6 +189,7 @@ func _update_tiers() -> void:
 		var off := pos - ref
 		off.y = 0.0
 		var d := off.length()
+		var d_real := d                                  # ohne den Zuschlag für „hinter der Kamera“ (der Pool braucht einen festen Abstand)
 		if ActorBalance.BEHIND_BONUS > 0.0 and d > ActorBalance.BEHIND_MIN and fwd != Vector3.ZERO and off.dot(fwd) < 0.0:
 			d += ActorBalance.BEHIND_BONUS
 		var id := ped.get_instance_id()
@@ -177,15 +207,15 @@ func _update_tiers() -> void:
 		if want == 2:
 			frozen += 1
 			ped.set("cam_dist", d)
-		if pooling and ActorBalance.POOL_ENABLED and d > ActorBalance.POOL_OUT and not acting:
-			pool_candidates.append([d, ped])
+		if pooling and ActorBalance.POOL_ENABLED and d_real > ActorBalance.POOL_OUT and not acting:
+			pool_candidates.append([d_real, ped])
 	stats["tier0"] = counts[0]
 	stats["tier1"] = counts[1]
 	stats["tier2"] = counts[2]
 	stats["frozen"] = frozen
 	_lying_cleanup(peds, raw)
 	_pool_step(pool_candidates)
-	_plan_wakes(raw)
+	_plan_wakes()
 	# aufräumen: Figuren, die es nicht mehr gibt
 	for id in tiers.keys():
 		if not is_instance_id_valid(id):
@@ -263,7 +293,7 @@ func _pool_step(candidates: Array) -> void:
 	stats["live"] = int(mgr.call("live_count"))
 
 
-func _plan_wakes(raw: Vector3) -> void:
+func _plan_wakes() -> void:
 	var mgr := _manager()
 	_wake_queue.clear()
 	if mgr == null or not mgr.has_method("pooled_records"):

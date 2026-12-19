@@ -18,10 +18,12 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 	add_child(actors)
 	var main_args = get_parent().get("args") if get_parent() != null else null
 	var stream_on: bool = main_args == null or String((main_args as Dictionary).get("stream", "1")) != "0"
+	# `-- --akteure=0` schaltet nur Teil B ab (Stufen, Pool, Fahrzeugkörper nach Abstand): für den Vergleich in tools/census.gd
+	var lod_on: bool = stream_on and (main_args == null or String((main_args as Dictionary).get("akteure", "1")) != "0")
 	actors.enabled = StreamBalance.ACTORS_ENABLED and stream_on
 	lod = ActorLod.new()
 	add_child(lod)
-	lod.enabled = ActorBalance.ENABLED and stream_on
+	lod.enabled = ActorBalance.ENABLED and lod_on
 	lod.pooling = ActorBalance.POOL_ENABLED and lod.enabled
 	region = NavigationRegion3D.new()
 	region.name = "Gehwege"
