@@ -20,6 +20,13 @@ const LIFE_MAX := 50.0                    # so lange darf eine Figur höchstens 
 const STRAY_MIN := 6.0                    # Aussteigende laufen mindestens so lange herum, bevor sie verschwinden dürfen
 const FREE_DIST := 45.0
 const CAPACITY := 40
+const SITE_NEAR := 60.0                   # Dauerwartende stehen, solange der Betrachter näher ist (Streaming-Radius)
+const SITE_FAR := 90.0                    # weiter weg werden sie wieder entfernt (Haltestelle ruht)
+const SITE_GROUP_MAX := 3                 # Gruppengröße 1 bis 3, fest je Haltestelle
+const SITE_RESPAWN := 40.0                # so lange bleibt eine Haltestelle leer, nachdem alle eingestiegen oder gegangen sind (s)
+const SITE_MERGE := 4.0                   # Haltepunkte näher als so viel zählen als eine Haltestelle
+const BUS_HW := 1.38                      # halbe Busbreite für die Aufstellung am Bordstein
+const BUS_FRONT_DOOR := 1.5               # vordere Tür liegt so weit hinter dem Haltepunkt (Front des Busses)
 
 var system: Node
 var enabled := true
@@ -30,6 +37,10 @@ var force_wait := -1                      # Prüfungen: feste Zahl Wartender (-1
 var force_near := false                   # Prüfungen: Figuren auch weit vom Betrachter
 var force_out := -1                       # Prüfungen: feste Zahl Aussteigender
 
+var sites: Array = []                     # Haltestellen: {pos, dir, spawned, cooldown, cycle}
+var site_of: Dictionary = {}              # "linie:nummer" -> Index in `sites`
+var force_site_near := false              # Prüfungen: Dauerwartende unabhängig vom Betrachter
+
 var _next_seed := 0
 
 
@@ -37,6 +48,39 @@ func setup(sys: Node) -> void:
 	system = sys
 	var args: Dictionary = sys.game.get("args") if sys.game != null and sys.game.get("args") != null else {}
 	enabled = String(args.get("passengers", "1")) != "0"
+	_build_sites()
+
+
+## Haltestellen aus den Buslinien des Netzes: Haltepunkt (Front des Busses) als Ort und Fahrtrichtung.
+func _build_sites() -> void:
+	sites.clear()
+	site_of.clear()
+	var net: TrafficNet = system.sim.net if system != null and system.sim != null else null
+	if net == null:
+		return
+	for b in net.buses:
+		var stops: Array = b["stops"]
+		var lanes: Array = b["lanes"]
+		for si in stops.size():
+			var d := float(stops[si])
+			var acc := 0.0
+			for k in lanes:
+				var len := float(net.length[int(k)])
+				if d < acc + len:
+					var s := d - acc
+					var pos := net.pos_at(int(k), s)
+					var dir := net.dir_at(int(k), s)
+					var idx := -1
+					for i in sites.size():
+						if (sites[i]["pos"] as Vector2).distance_to(pos) < SITE_MERGE:
+							idx = i
+							break
+					if idx < 0:
+						sites.append({"pos": pos, "dir": dir, "spawned": false, "cooldown": 0.0, "cycle": 0})
+						idx = sites.size() - 1
+					site_of["%s:%d" % [String(b["id"]), si]] = idx
+					break
+				acc += len
 
 
 func count() -> int:
@@ -51,8 +95,75 @@ func _physics_process(delta: float) -> void:
 		if v.kind != "bus":
 			continue
 		_watch_bus(v, viewer)
+	_tick_sites(viewer, delta)
 	for rec in recs.duplicate():
 		_tick(rec, delta)
+	_update_holds()
+
+
+## Dauerwartende: Jede Haltestelle hat eine kleine Gruppe (1 bis 3, fest aus dem Haltestellen-Index), solange der Betrachter
+## im Streaming-Radius ist. Sie stehen am Bordstein, blicken zur Straße und setzen sich nie.
+func _tick_sites(viewer: Vector2, delta: float) -> void:
+	for i in sites.size():
+		var site: Dictionary = sites[i]
+		var d: float = (site["pos"] as Vector2).distance_to(viewer)
+		var alive := _site_recs(i)
+		if bool(site["spawned"]):
+			if alive.is_empty():
+				site["spawned"] = false              # alle eingestiegen oder gegangen
+				site["cooldown"] = SITE_RESPAWN
+			elif d > SITE_FAR and not force_site_near:
+				for rec in alive:
+					if rec["mode"] == "idle":
+						_remove(rec)
+				site["spawned"] = false
+				site["cooldown"] = 0.0
+			continue
+		site["cooldown"] = maxf(0.0, float(site["cooldown"]) - delta)
+		if (d < SITE_NEAR or force_site_near) and float(site["cooldown"]) <= 0.0:
+			_spawn_site_group(i)
+
+
+func _site_recs(idx: int) -> Array:
+	var out: Array = []
+	for rec in recs:
+		if int(rec.get("site", -1)) == idx:
+			out.append(rec)
+	return out
+
+
+func _spawn_site_group(idx: int) -> void:
+	var site: Dictionary = sites[idx]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["busstop", idx, int(site["cycle"])])
+	site["cycle"] = int(site["cycle"]) + 1
+	var n := r.randi_range(1, SITE_GROUP_MAX)
+	var dir: Vector2 = site["dir"]
+	var right := TrafficNet.right_of(dir)
+	for i in n:
+		if recs.size() >= MAX_FIGURES:
+			break
+		var jitter := (float(i) - 0.5 * float(n - 1)) * 1.2 + r.randf_range(-0.3, 0.3)
+		var p: Vector2 = (site["pos"] as Vector2) - dir * (BUS_FRONT_DOOR - jitter) + right * (BUS_HW + KERB + r.randf_range(0.0, 0.7))
+		var ped := _make(Vector3(p.x, _ground_y(p), p.y), dir)
+		ped.begin_act("phone" if r.randf() < 0.45 else "look")
+		var rec := _add(ped, null, "idle")
+		rec["site"] = idx
+		rec["spot"] = ped.global_position
+		stats["waited"] += 1
+	site["spawned"] = true
+
+
+## Der Bus wartet nicht ab, solange jemand zur Tür geht (Frist `BUS_HOLD_MAX` in der Simulation).
+func _update_holds() -> void:
+	for v: TrafficVeh in system.sim.vehicles:
+		if v.kind == "bus":
+			v.pax_hold = false
+	for rec in recs:
+		if rec["mode"] == "board":
+			var v := _bus_of(int(rec["bus"]))
+			if v != null:
+				v.pax_hold = true
 
 
 func _near(v: TrafficVeh, viewer: Vector2) -> bool:
@@ -88,7 +199,16 @@ func _watch_bus(v: TrafficVeh, viewer: Vector2) -> void:
 		var sd: float = float(v.stops[v.next_stop]) - v.front()
 		if sd > 0.0 and sd < APPROACH:
 			v.pax_wait = v.next_stop
-			if _near(v, viewer):
+			var si := int(site_of.get("%s:%d" % [v.line_id, v.next_stop], -1))
+			var had := 0
+			if si >= 0:
+				for rec in _site_recs(si):
+					if rec["mode"] == "idle":
+						rec["mode"] = "wait"
+						rec["bus"] = v.id
+						rec["life"] = 0.0
+						had += 1
+			if had == 0 and _near(v, viewer):
 				_spawn_waiting(v, sd)
 		return
 	if v.state != "dwell" or v.dwell_total <= 0.0:
@@ -160,7 +280,7 @@ func _make(pos: Vector3, look_dir: Vector2) -> Pedestrian:
 
 
 func _add(ped: Pedestrian, v: TrafficVeh, mode: String) -> Dictionary:
-	var rec := {"ped": ped, "bus": v.id, "mode": mode, "t": 0.0, "goal": ped.global_position, "spot": ped.global_position, "life": 0.0}
+	var rec := {"ped": ped, "bus": v.id if v != null else -1, "mode": mode, "t": 0.0, "goal": ped.global_position, "spot": ped.global_position, "life": 0.0}
 	recs.append(rec)
 	return rec
 
@@ -203,6 +323,18 @@ func _tick(rec: Dictionary, delta: float) -> void:
 	var mode := String(rec["mode"])
 	var bus := _bus_of(int(rec["bus"]))
 	match mode:
+		"idle":
+			# Bleibt am Bordstein: kein Weglaufen, kein Hinsetzen (nach einer Pause wieder stehen und zur Straße blicken)
+			rec["life"] = 0.0
+			if st == Pedestrian.State.PAUSE or st == Pedestrian.State.SIT:
+				var back := _xz(pos, rec["spot"])
+				if back > 0.8:
+					me.walk_path(PackedVector3Array([rec["spot"]]), WALK)
+				else:
+					me.begin_act("look" if int(rec["t"]) % 2 == 0 else "phone")
+					me.stand_yaw = me.look_yaw
+			elif st == Pedestrian.State.ORDER and _xz(pos, rec["spot"]) > 6.0:
+				me.walk_path(PackedVector3Array([rec["spot"]]), WALK)
 		"wait":
 			# Der Bus fährt ohne uns weiter (kam nicht zum Halt): nach einer Weile verschwinden
 			if bus == null or (bus.state == "drive" and bus.next_stop > int(bus.pax_wait)) or float(rec["life"]) > 45.0:

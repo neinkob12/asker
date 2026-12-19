@@ -67,6 +67,8 @@ const HORN_EVERY := 4.0
 # --- Bus ---
 const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
+const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
+const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)
 
 # --- Festgefahren ---
 const STUCK_SPEED := 0.3                  # langsamer gilt als stehend

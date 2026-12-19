@@ -153,6 +153,7 @@ func _scene() -> void:
 		if v.kind == "bus":
 			sim.remove_vehicle(v, "check")
 	tr.bus_pax.force_near = true
+	tr.bus_pax.force_site_near = true
 	tr.bus_pax.force_wait = 2
 	tr.bus_pax.force_out = 2
 	var bus: TrafficVeh = null
@@ -180,6 +181,8 @@ func _scene() -> void:
 	var left_dwell := false
 	var max_age := 0.0
 	var peak_figs := 0
+	var idle_seen := 0
+	ok(tr.bus_pax.sites.size() >= 3, "Haltestellen für Dauerwartende gefunden (%d)" % tr.bus_pax.sites.size())
 	while t < 60 * 50 and not left_dwell:
 		await physics_frame
 		t += 1
@@ -191,6 +194,8 @@ func _scene() -> void:
 			if o > 0.3 and bus.speed > 0.5:
 				opened_while_moving = true
 		saw_wait = maxi(saw_wait, tr.bus_pax.count())
+		if t <= 3:
+			idle_seen = maxi(idle_seen, tr.bus_pax.count())      # noch vor dem Bus (er ist 20 m weg)
 		for rec in tr.bus_pax.recs:
 			max_age = maxf(max_age, float(rec["life"]))
 		if bus.state == "dwell":
@@ -210,6 +215,7 @@ func _scene() -> void:
 	ok(int(st["boarded"]) >= 1, "Fahrgäste stiegen ein (%d)" % int(st["boarded"]))
 	ok(max_age < 60.0, "keine Figur hing länger als 60 s (%.1f s)" % max_age)
 	ok(left_dwell, "Bus fuhr weiter")
+	ok(idle_seen >= 1, "Wartende standen schon vor dem Bus da (%d)" % idle_seen)
 
 
 func create_timer_frames(n: int) -> void:
