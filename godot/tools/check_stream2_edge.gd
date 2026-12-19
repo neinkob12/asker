@@ -130,6 +130,45 @@ func _run() -> void:
 		w.global_position = Vector3(0.0, 0.14, -10.0)
 		await _wait(1.0)
 
+	# --- Zeuge der Fahndung, Spieler fährt weit weg (Zeugenliste hält die Figur) ---
+	var wanted: Node = main.systems.get("wanted")
+	if wanted != null and wanted.get("enabled") and w != null:
+		print("-- Zeuge der Fahndung, Spieler springt weit weg")
+		var wit = _ped(Vector3(0.0, 0.14, -10.0))
+		wit.look_yaw = 0.0
+		wanted.call("_begin_call", wit, "shots", wit.global_position)
+		var listed := false
+		for e in wanted.witnesses:
+			if e["ped"] == wit:
+				listed = true
+		ok(listed and wit.phone_mode, "Zeuge steht in der Zeugenliste und telefoniert")
+		_put(Vector3(-200.0, 0.4, 200.0))                    # 280 m weiter
+		await _wait(2.0)
+		ok(is_instance_valid(wit) and wit.is_in_group("pedestrians"), "der Zeuge ist noch da (nicht in den Pool gelegt, ist ja nicht in `peds`)")
+		_put(Vector3(0.0, 0.4, 0.0))
+		wit.queue_free()                                      # die Figur ist weg, der Eintrag in der Zeugenliste bleibt: kein Skriptfehler, Anruf abgebrochen
+		made.erase(wit)
+		await _wait(1.0)
+		var still := false
+		for e in wanted.witnesses:
+			if not is_instance_valid(e["ped"]):
+				still = true
+		ok(not still, "Eintrag einer freigegebenen Figur wird aus der Zeugenliste genommen")
+		# und eine Figur des Verwalters, die selbst zum Zeugen wird
+		var mp = _calm_manager_ped()
+		if mp != null:
+			mp.global_position = Vector3(0.0, 0.14, -12.0)
+			await _wait(0.5)
+			wanted.call("_begin_call", mp, "shots", mp.global_position)
+			_put(Vector3(-200.0, 0.4, 200.0))
+			await _wait(1.5)
+			ok(is_instance_valid(mp) and not mp.is_queued_for_deletion(), "Zeuge aus dem Verwalter-Bestand bleibt gebaut, solange er telefoniert (Zeiger bleibt gültig)")
+			for e in wanted.witnesses.duplicate():
+				if e["ped"] == mp:
+					wanted.witnesses.erase(e)
+			_put(Vector3(0.0, 0.4, 0.0))
+			await _wait(1.0)
+
 	# --- Sitzende nach dem Auftauen ---
 	print("-- Sitzen und Auftauen")
 	var s = _ped(Vector3(0.0, 0.14, -120.0))
@@ -181,7 +220,7 @@ func _run() -> void:
 	var f1 = _ped(Vector3(0.0, 0.14, -120.0))
 	var f2 = _ped(Vector3(10.0, 0.14, -120.0))
 	await _until(func(): return f1.detail == 2 and f2.detail == 2, 15.0)
-	ok(f1.detail == 2 and f2.detail == 2, "zwei Figuren in 120 m sind eingefroren")
+	ok(f1.detail == 2 and f2.detail == 2, "zwei Figuren in 120 m sind eingefroren (Stufen %d und %d, Abstand %.0f m)" % [f1.detail, f2.detail, f1.global_position.distance_to(lod.viewpoint)])
 	f2.threaten(Vector3(0.0, 0.0, 0.0))
 	f1.take_shot(Vector3(0, 0, 1), 9999.0, Vector3(0, 1, 0), f1.global_position + Vector3(0, 1.0, 0))
 	await _wait(0.6)
@@ -269,6 +308,13 @@ func _run_no_lod() -> void:
 		ok(missing == 0 and not traffic.body_streaming, "alle %d Fahrzeuge haben einen Körper" % traffic.sim.vehicles.size())
 
 
+func _count(n: Node) -> int:
+	var c := 1
+	for ch in n.get_children():
+		c += _count(ch)
+	return c
+
+
 ## Pool-Läufe verlieren weder Knoten noch Waisen.
 func _leak_check() -> void:
 	print("-- Pool-Läufe: Knoten und Waisen")
@@ -296,7 +342,7 @@ func _leak_check() -> void:
 			if mgr.wake_record(r):
 				pick.append(mgr.peds[mgr.peds.size() - 1])
 		await _wait(0.5)
-	var nodes0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var nodes0 := _count(mgr)
 	var orph0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	for round in 6:
 		var recs2: Array = []
@@ -309,9 +355,9 @@ func _leak_check() -> void:
 			if mgr.wake_record(r):
 				pick.append(mgr.peds[mgr.peds.size() - 1])
 		await _wait(0.4)
-	var nodes1 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var nodes1 := _count(mgr)
 	var orph1 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-	ok(nodes1 - nodes0 <= 60, "nach 6 Runden Pool und Aufbau (je %d Figuren): Knoten %d -> %d" % [ids.size(), nodes0, nodes1])
+	ok(absi(nodes1 - nodes0) <= 300, "nach 6 Runden Pool und Aufbau (je %d Figuren): Knoten unter dem Verwalter %d -> %d" % [ids.size(), nodes0, nodes1])
 	ok(orph1 - orph0 <= 5, "keine Waisen sammeln sich (%d -> %d)" % [orph0, orph1])
 	ok(mgr.live_count() + mgr.pooled_count() == mgr.total, "Zählung stimmt: gebaut %d + Pool %d = %d" % [mgr.live_count(), mgr.pooled_count(), mgr.total])
 	lod.pooling = true

@@ -248,7 +248,8 @@ func _begin_call(ped: Pedestrian, kind: String, pos: Vector3) -> void:
 
 func _tick_witnesses(delta: float) -> void:
 	for w in witnesses.duplicate():
-		var ped: Pedestrian = w["ped"]
+		var ped_ref: Variant = w["ped"]
+		var ped: Pedestrian = ped_ref as Pedestrian if is_instance_valid(ped_ref) else null     # eine freigegebene Figur (Auftrag 55, stream2) ist kein Skriptfehler
 		var why := ""
 		if not is_instance_valid(ped):
 			why = "gone"
