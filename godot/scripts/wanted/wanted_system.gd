@@ -345,6 +345,7 @@ func set_level(n: int) -> void:
 func _update_level() -> void:
 	var old := level
 	level = level_for(heat)
+	_sync_hud()
 	if level == old:
 		return
 	stats["level_max"] = maxi(int(stats["level_max"]), level)
@@ -366,6 +367,7 @@ func clear(_why := "") -> void:
 	var old := level
 	level = 0
 	witnesses.clear()
+	_sync_hud()
 	if old > 0:
 		Events.send("wanted_level", {"level": 0, "old": old})
 	_stand_down()
@@ -930,6 +932,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick_witnesses(delta)
 	_tick_level(delta)
+	_sync_hud()
 	_tick_response(delta)
 	_tick_units(delta)
 	_ems_t -= delta
@@ -939,11 +942,17 @@ func _physics_process(delta: float) -> void:
 	_tick_incidents()
 
 
+## Gibt die Lage (Stufe, erkannt, gesucht) an die Anzeige. Aufruf bei jedem Stufenwechsel und jedem Physik-Schritt, billig bei
+## Unverändertem (die Anzeige merkt sich die letzte Lage).
+func _sync_hud() -> void:
+	if hud != null:
+		hud.set_state(level, recognized, level > 0 and not recognized)
+
+
 func _process(_delta: float) -> void:
 	if not enabled or hud == null:
 		return
-	var searching := level > 0 and not recognized
-	hud.set_state(level, recognized, searching)
+	_sync_hud()
 	hud.show_arrow = false
 	if level >= B.ARROW_FROM_LEVEL:
 		var pl := _player_pos()

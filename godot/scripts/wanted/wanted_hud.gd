@@ -23,6 +23,7 @@ var _stars: Array[Label] = []
 var _text: Label
 var _arrow: Control
 var _t := 0.0
+var _applied := false                   # `set_state` lief mindestens einmal
 
 
 func setup(cam: Camera3D) -> void:
@@ -57,6 +58,12 @@ func setup(cam: Camera3D) -> void:
 
 
 func set_state(new_level: int, is_seen: bool, is_searching: bool) -> void:
+	# Unverändert: nichts neu setzen (das Blinken der Sterne läuft in `_process` weiter). Die Lage kommt vom System bei jedem
+	# Physik-Schritt und bei jedem Stufenwechsel, nicht erst im Zeichentakt, sonst hinkt die Anzeige (und jede Prüfung, die nur
+	# Physik-Schritte abwartet) um ein Bild hinterher.
+	if _applied and new_level == level and is_seen == seen and is_searching == searching:
+		return
+	_applied = true
 	level = new_level
 	seen = is_seen
 	searching = is_searching
@@ -104,7 +111,12 @@ func arrow_for(world_pos: Vector3, view_size: Vector2) -> Dictionary:
 		var sx := to.dot(right)
 		dir = Vector2(signf(sx) if absf(sx) > 0.5 else 1.0, 0.9)
 	else:
+		# `unproject_position` rechnet in Pixeln des Fensters der Kamera; `view_size` ist die Größe der Zeichenfläche. Beide sind im
+		# Spiel gleich, im Headless-Lauf nicht (dort 64 x 64): erst umrechnen, dann vergleichen.
 		var sp := camera.unproject_position(world_pos)
+		var vp_size := camera.get_viewport().get_visible_rect().size
+		if vp_size.x > 1.0 and vp_size.y > 1.0:
+			sp = sp * (view_size / vp_size)
 		if Rect2(Vector2(40, 40), view_size - Vector2(80, 80)).has_point(sp):
 			return {}                            # im Bild: kein Pfeil nötig
 		dir = sp - center
