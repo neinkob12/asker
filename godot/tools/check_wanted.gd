@@ -341,6 +341,10 @@ func _check_cars() -> void:
 	calm()
 	ok(WS.new().get_script() != null, "Skript lädt")
 	var traffic = tr
+	# Wagen aus den Stufen-Prüfungen (mit den schärferen Werten fahren mehr) stehen noch im Netz: erst wegräumen
+	for old in traffic.emergency_vehicles():
+		traffic.sim.remove_vehicle(old, "test")
+	await frames(5)
 	var target: Vector3 = player_pos() + Vector3(25.0, 0.0, 10.0)
 	var overlaps_max := 0
 	var u: Dictionary = w.dispatch_patrol_car(target)
