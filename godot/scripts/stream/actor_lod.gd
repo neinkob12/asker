@@ -112,10 +112,14 @@ func is_acting(ped: Object) -> bool:
 		return true
 	if bool(ped.get("watch_player")) or bool(ped.get("wounded")) or bool(ped.get("dead")):
 		return true
-	# Telefonierende Zeugen (die Fahndung hält ihre Figur in einer Liste) und alles, was ein anderes System ausdrücklich festhält
-	if bool(ped.get("phone_mode")) or ped.has_meta("keep_live"):
-		return true
 	return false
+
+
+## Darf die Figur nicht in den Pool? Telefonierende Zeugen (die Fahndung hält ihre Figur in einer Liste, eine freigegebene Instanz
+## wäre dort ein Fehler) und alles, was ein anderes System mit der Marke `keep_live` ausdrücklich festhält. Einfrieren dürfen sie
+## trotzdem (die Figur selbst bleibt ja).
+func is_pinned(ped: Object) -> bool:
+	return bool(ped.get("phone_mode")) or ped.has_meta("keep_live")
 
 
 ## Stufe zum Abstand `d`; `cur` ist die jetzige (Hysterese: die fernere Stufe gilt erst `HYSTERESIS` jenseits der Grenze, die nähere
@@ -211,7 +215,7 @@ func _update_tiers() -> void:
 		if want == 2:
 			frozen += 1
 			ped.set("cam_dist", d)
-		if pooling and ActorBalance.POOL_ENABLED and d_real > ActorBalance.POOL_OUT and not acting:
+		if pooling and ActorBalance.POOL_ENABLED and d_real > ActorBalance.POOL_OUT and not acting and not is_pinned(ped):
 			pool_candidates.append([d_real, ped])
 	stats["tier0"] = counts[0]
 	stats["tier1"] = counts[1]
@@ -319,6 +323,7 @@ func _plan_wakes() -> void:
 
 func _pump_wakes() -> void:
 	if _wake_queue.is_empty():
+		_burst = 0              # nichts zu holen: der Stoß nach einem Sprung verfällt (sonst käme er später auf einmal)
 		return
 	var n := 0
 	var limit := 1 + (_burst if _burst > 0 else 0)

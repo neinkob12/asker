@@ -15,6 +15,7 @@ var checks := 0
 var serial := 0
 var made: Array = []
 var no_systems := false
+var no_lod := false
 
 
 func ok(cond: bool, what: String) -> void:
@@ -31,12 +32,16 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if String(a) == "--ohne=1":
 			no_systems = true
+		if String(a) == "--akteure0=1":
+			no_lod = true
 	GS = root.get_node("GameState")
 	GS.save_path = "user://check_stream2_edge_save.json"
 	GS.autosave_enabled = false
 	GS.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": "none" if no_systems else "all", "new": "1", "hour": "13"}
+	if no_lod:
+		main.args["akteure"] = "0"                           # nur Teil B aus (Teil A bleibt)
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 1500:
@@ -101,6 +106,9 @@ func _calm_manager_ped():
 func _run() -> void:
 	_put(Vector3(0.0, 0.4, 0.0))
 	await _wait(1.5)
+	if no_lod:
+		await _run_no_lod()
+		return
 	ok(mgr.live_count() + mgr.pooled_count() == mgr.total, "Start: gebaut %d + Pool %d = %d" % [mgr.live_count(), mgr.pooled_count(), mgr.total])
 
 	# --- Zeuge am Telefon: bleibt gebaut, auch 400 m vom Betrachter entfernt ---
@@ -110,14 +118,14 @@ func _run() -> void:
 	if w != null:
 		w.stand_still(true)                                  # wie die Fahndung: telefoniert
 		w.global_position = Vector3(-200.0, 0.14, 200.0)
-		ok(lod.is_acting(w), "telefonierende Figur zählt als handelnd (phone_mode %s)" % str(w.phone_mode))
+		ok(lod.is_pinned(w), "telefonierende Figur wird festgehalten (phone_mode %s)" % str(w.phone_mode))
 		await _wait(2.5)
 		ok(is_instance_valid(w) and mgr.peds.has(w), "telefonierende Figur in 280 m bleibt gebaut (kein Zeiger auf Freigegebenes)")
 		w.set_meta("keep_live", true)
 		w.stand_still(false)                                 # kein Telefon mehr, aber ausdrücklich festgehalten
 		await _wait(2.5)
 		ok(is_instance_valid(w) and mgr.peds.has(w), "Figur mit Marke `keep_live` bleibt gebaut")
-		ok(w.detail <= 1, "und mindestens mittel (Stufe %d)" % w.detail)
+		ok(lod.is_pinned(w), "und gilt als festgehalten")
 		w.remove_meta("keep_live")
 		w.global_position = Vector3(0.0, 0.14, -10.0)
 		await _wait(1.0)
@@ -140,6 +148,33 @@ func _run() -> void:
 	_put(Vector3(0.0, 0.4, 0.0))
 	s.queue_free()
 	made.erase(s)
+
+	# --- Schatten: ein Netz fällt weg, die anderen werden trotzdem wieder angeschaltet ---
+	print("-- Schatten und freigegebene Netze")
+	var sh = _ped(Vector3(0.0, 0.14, -15.0))
+	var meshes: Array = sh.model.find_children("*", "MeshInstance3D", true, false)
+	var orig: Dictionary = {}
+	for m in meshes:
+		orig[m.get_instance_id()] = (m as MeshInstance3D).cast_shadow
+	sh.set_detail(1)
+	var all_off := true
+	for m in meshes:
+		if (m as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			all_off = false
+	ok(meshes.size() > 3 and all_off, "mittlere Stufe: %d Netze werfen keinen Schatten" % meshes.size())
+	(meshes[1] as Node).free()                            # wie ein Requisit, das später entfernt wird
+	sh.set_detail(0)
+	var restored := 0
+	var wrong := 0
+	for m in meshes:
+		if is_instance_valid(m):
+			if (m as MeshInstance3D).cast_shadow == int(orig[m.get_instance_id()]):
+				restored += 1
+			else:
+				wrong += 1
+	ok(wrong == 0 and restored == meshes.size() - 1, "nah: alle übrigen Netze haben ihre Schatten zurück (%d, falsch %d)" % [restored, wrong])
+	sh.queue_free()
+	made.erase(sh)
 
 	# --- ferne Figur: Schuss und Bedrohung tauen sofort auf ---
 	print("-- Schuss und Drohung an fernen Figuren")
@@ -183,6 +218,8 @@ func _run() -> void:
 			nan_bad += 1
 	ok(nan_bad == 0, "keine ungültigen Zahlen in den Datensätzen")
 
+	await _leak_check()
+
 	# --- Neues Spiel mitten im Pool ---
 	print("-- Neues Spiel (F9)")
 	_put(Vector3(-200.0, 0.4, 200.0))
@@ -208,3 +245,73 @@ func _run() -> void:
 		if is_instance_valid(p):
 			p.queue_free()
 	made.clear()
+
+
+## `-- --akteure0=1`: Teil B aus. Alle Figuren und Fahrzeuge sind voll da, nichts geht in den Pool, auch nicht nach einem Sprung.
+func _run_no_lod() -> void:
+	print("-- Teil B aus (--akteure=0)")
+	ok(not lod.enabled and not lod.pooling, "Stufenleiter ist aus")
+	ok(mgr.pooled_count() == 0 and mgr.live_count() == mgr.total, "alle %d Figuren gebaut, Pool leer" % mgr.total)
+	_put(Vector3(-200.0, 0.4, 200.0))
+	await _wait(3.0)
+	ok(mgr.pooled_count() == 0 and mgr.live_count() == mgr.total, "auch nach einem Sprung in die Ecke: Pool leer, alle gebaut")
+	var all_zero := true
+	for p in mgr.peds:
+		if p.detail != 0:
+			all_zero = false
+	ok(all_zero, "alle Figuren voll (Stufe 0)")
+	var traffic: Node = main.systems.get("traffic")
+	if traffic != null and traffic.get("enabled"):
+		var missing := 0
+		for v in traffic.sim.vehicles:
+			if v.node == null or not is_instance_valid(v.node):
+				missing += 1
+		ok(missing == 0 and not traffic.body_streaming, "alle %d Fahrzeuge haben einen Körper" % traffic.sim.vehicles.size())
+
+
+## Pool-Läufe verlieren weder Knoten noch Waisen.
+func _leak_check() -> void:
+	print("-- Pool-Läufe: Knoten und Waisen")
+	await _wait(1.0)
+	var pick: Array = []
+	for p in mgr.peds:
+		if p.role == "civil" and p.state in [PedClass.State.WANDER, PedClass.State.PAUSE, PedClass.State.STAND] and pick.size() < 5:
+			pick.append(p)
+	ok(pick.size() >= 3, "genug ruhige Figuren für den Lauf (%d)" % pick.size())
+	if pick.size() < 3:
+		return
+	lod.pooling = false                                      # der Takt soll nicht dazwischenfunken
+	var ids: Array = []
+	for p in pick:
+		ids.append((p.get_meta("pool_rec") as Dictionary)["i"])
+	# eine Runde zum Warmlaufen (Zwischenspeicher füllen), dann zählen
+	for k in 2:
+		var recs: Array = []
+		for p in pick:
+			if is_instance_valid(p) and mgr.pool_ped(p):
+				recs.append(p.get_meta("pool_rec"))
+		await _wait(0.5)
+		pick.clear()
+		for r in recs:
+			if mgr.wake_record(r):
+				pick.append(mgr.peds[mgr.peds.size() - 1])
+		await _wait(0.5)
+	var nodes0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var orph0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	for round in 6:
+		var recs2: Array = []
+		for p in pick:
+			if is_instance_valid(p) and mgr.pool_ped(p):
+				recs2.append(p.get_meta("pool_rec"))
+		await _wait(0.4)
+		pick.clear()
+		for r in recs2:
+			if mgr.wake_record(r):
+				pick.append(mgr.peds[mgr.peds.size() - 1])
+		await _wait(0.4)
+	var nodes1 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var orph1 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	ok(nodes1 - nodes0 <= 60, "nach 6 Runden Pool und Aufbau (je %d Figuren): Knoten %d -> %d" % [ids.size(), nodes0, nodes1])
+	ok(orph1 - orph0 <= 5, "keine Waisen sammeln sich (%d -> %d)" % [orph0, orph1])
+	ok(mgr.live_count() + mgr.pooled_count() == mgr.total, "Zählung stimmt: gebaut %d + Pool %d = %d" % [mgr.live_count(), mgr.pooled_count(), mgr.total])
+	lod.pooling = true

@@ -148,7 +148,7 @@ var gun_flash: Node3D
 var _flash_left := 0.0
 # Stufe nach Abstand (Auftrag 55, Teil B, `ActorLod`): 0 nah voll, 1 mittel (kein Blick, kein Schatten), 2 fern (eingefroren, ohne Ausweichen)
 var detail := 0
-var _shadow_meshes: Array = []
+var _shadow_orig := {}                 # Instanz-ID des Netzes -> ursprüngliche Schattenwahl
 var _frozen_anim := false
 var _frozen_mode := 1
 
@@ -811,13 +811,18 @@ func set_detail(level: int) -> void:
 
 
 func _set_shadows(on: bool) -> void:
-	if _shadow_meshes.is_empty() and model != null:
-		for n in model.find_children("*", "MeshInstance3D", true, false):
-			_shadow_meshes.append([n, (n as MeshInstance3D).cast_shadow])      # Netz und sein ursprünglicher Wert (manches wirft von Haus aus keinen Schatten)
-	for e in _shadow_meshes:
-		var m: MeshInstance3D = e[0]
-		if is_instance_valid(m):
-			m.cast_shadow = e[1] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if model == null or not is_instance_valid(model):
+		return
+	# Netze, die später dazukommen (Zigarette, Handy, Wunden) oder wegfallen, werden bei jedem Wechsel neu gelesen; gemerkt wird der
+	# ursprüngliche Wert (manches wirft von Haus aus keinen Schatten). Freigegebene Netze nie über eine getypte Variable anfassen.
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var id := n.get_instance_id()
+		if not _shadow_orig.has(id):
+			_shadow_orig[id] = (n as MeshInstance3D).cast_shadow
+		(n as MeshInstance3D).cast_shadow = _shadow_orig[id] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for id in _shadow_orig.keys():
+		if not is_instance_id_valid(id):
+			_shadow_orig.erase(id)
 
 
 func _freeze_far() -> void:
