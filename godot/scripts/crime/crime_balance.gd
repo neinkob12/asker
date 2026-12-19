@@ -39,6 +39,7 @@ const ROBBERY_RANGE := 9.0               # so nah am Verkäufer
 const ROBBERY_TIME := 7.0                # so lange dauert das Leeren der Kasse
 const ROBBERY_ALARM_DELAY := 2.5         # nach so vielen Sekunden löst der Verkäufer den Alarm aus
 const ROBBERY_AIM_ANGLE := 28.0          # Grad: so weit darf der Blick vom Verkäufer abweichen
+const ROBBERY_AIM_MOVING := 16.0         # Grad mehr Spielraum, solange die Kassenkraft zur Kasse geht oder sie öffnet
 const ROBBERY_GRACE := 0.7               # so lange darf man wegsehen, ehe es abbricht
 const ROBBERY_PARTIAL := 0.5             # Abbruch: Anteil der Beute, die schon im Beutel ist (mal Fortschritt)
 const ROBBERY_PARTIAL_MIN := 0.25        # unter diesem Fortschritt gibt es gar nichts
@@ -47,16 +48,24 @@ const LOCKOUT_ABORT_HOURS := 2.0
 const CLERK_RELEASE := 3.5               # so lange nach dem Überfall bleiben die Hände oben
 ## Beute je Art [von, bis] in €; unbekannte Arten nehmen "default"; Arten in `NOT_ROBBABLE` nie.
 const LOOT := {
-	"kiosk": [180.0, 320.0], "buedchen": [180.0, 320.0], "spaeti": [220.0, 380.0], "supermarkt": [380.0, 650.0],
-	"baeckerei": [90.0, 180.0], "apotheke": [260.0, 460.0], "tabak": [200.0, 340.0], "kneipe": [160.0, 300.0],
-	"imbiss": [100.0, 210.0], "cafe": [90.0, 190.0], "friseur": [80.0, 160.0], "kleidung": [150.0, 300.0],
-	"elektro": [300.0, 520.0], "default": [150.0, 300.0],
+	"kiosk": [300.0, 600.0], "buedchen": [300.0, 600.0], "spaeti": [300.0, 600.0], "supermarkt": [600.0, 1000.0],
+	"baeckerei": [300.0, 500.0], "apotheke": [600.0, 1000.0], "tabak": [300.0, 600.0], "kneipe": [300.0, 600.0],
+	"imbiss": [300.0, 500.0], "cafe": [300.0, 500.0], "friseur": [300.0, 450.0], "kleidung": [400.0, 800.0],
+	"elektro": [700.0, 1000.0], "default": [300.0, 700.0],
 	# Arten aus godot/data/shop_kinds.json, die man betreten kann
-	"doener": [100.0, 210.0], "pizzeria": [110.0, 220.0], "nudel": [120.0, 240.0], "bar": [180.0, 340.0],
-	"waschsalon": [60.0, 140.0],
+	"doener": [300.0, 500.0], "pizzeria": [300.0, 500.0], "nudel": [300.0, 500.0], "bar": [300.0, 600.0],
+	"waschsalon": [300.0, 400.0],
 }
+## Kasse (Auftrag rob2): die Kassenkraft geht an die Kasse, öffnet sie und legt die Beute auf den Tresen; der Spieler
+## sammelt sie ein, sobald er in `TILL_PICK_RANGE` steht (automatisch), liegt sie länger als `TILL_PILE_LIFETIME`, ist sie weg.
+const TILL_REACH := 0.9                  # so nah an der Kasse gilt der Verkäufer als angekommen (m)
+const TILL_WALK_MAX := 8.0               # länger als so viele Sekunden zu Fuß: die Kassenkraft steht direkt an der Kasse
+const TILL_OPEN_TIME := 1.4              # so lange dauert das Öffnen der Kasse (s), dann liegt das Geld auf dem Tresen
+const TILL_PICK_RANGE := 2.5             # so nah muss der Spieler am Geld stehen, um es einzustecken (m)
+const TILL_PILE_LIFETIME := 60.0         # so lange liegt das Geld auf dem Tresen, danach ist es weg (s)
 const NOT_ROBBABLE := ["bank", "sparkasse", "post"]
 const NOT_ROBBABLE_IDS := ["buedchen", "hein"]   # Heins Büdchen wird nicht überfallen (Hein ist der Lieferant des Spielers)
+const WALLET_REACH_TIME := 0.8           # Ausrauben: so lange greift die Figur in die Jacke, dann hält sie die Geldbörse hin (s)
 const ROBBERY_AIM_HOLD := 0.35           # so lange muss die Waffe auf den Verkäufer zeigen, bis es losgeht
 
 # --- Verbrechen und Polizei ---
