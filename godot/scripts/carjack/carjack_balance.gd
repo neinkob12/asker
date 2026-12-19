@@ -26,6 +26,7 @@ const GIVE_UP_TIME := 3.5                # so lange darf der Dieb weiter weg sei
 const CASE_MAX_TIME := 60.0              # spätestens dann ist der Fall zu Ende
 const RETARGET_EVERY := 0.25             # so oft stellt der Verfolger sein Ziel neu ein
 const FLEE_FAR := 38.0                   # Fliehende gelten ab diesem Abstand als entkommen
+const FLEE_KEEP_AWAY := 60.0             # so weit läuft ein Fliehender mindestens weg (Pedestrian.flee_min), auch über Bordsteine und nach Ablauf der Fluchtzeit
 const FLEE_MAX := 14.0                   # oder nach so vielen Sekunden Flucht
 
 # --- Rauszerren (Ringkampf im Auto) ---

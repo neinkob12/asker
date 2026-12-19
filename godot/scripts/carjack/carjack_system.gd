@@ -205,6 +205,7 @@ func _flee(c: CarjackCase) -> void:
 	c.flee_t = 0.0
 	var drv := c.driver
 	if _alive(drv):
+		drv.flee_min = CarjackBalance.FLEE_KEEP_AWAY
 		drv.confront(_pl_pos(), false)
 	if c.calls and c.call_t < 0.0:
 		c.call_t = CarjackBalance.CALL_DELAY
