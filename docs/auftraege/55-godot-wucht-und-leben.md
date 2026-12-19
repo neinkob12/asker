@@ -77,27 +77,25 @@ Daten x nach Osten, y nach Norden; Godot x gleich, **z = −y**, y = Höhe. Kart
 
 * Start 18:51 UTC, harte Grenze 23:51 UTC. Wellenende 1: 20:31, 2: 21:41, 3: 22:41, 4: 23:21, Abnahme bis 23:41.
 
-## Ergebnis (Stand 18.12.2026, 23:40 UTC)
+## Ergebnis (Stand 19.12.2026, 01:20 UTC)
 
-* Zusammengeführt und geprüft: impact, physics, riders, carjack, hands, arms, figures, shops2, stream (Teil A), life, gore, wanted.
-* Am Ende grün: check_game 135/0, check_systems 24/0, check_together 45/0, check_crime 69/0, check_cheats 49/0, check_gore 103/0,
-  check_traffic 40/0, `load_all.gd -d` 181 Skripte ohne Warnung (außer den bekannten Meldungen beim Beenden).
-* `check_wanted` 65/68: die Prüfungen der HUD-Anzeige (Sterne, Pfeil am Rand) fallen je Lauf unterschiedlich aus, vermutlich Ablauf der
-  Einblendung im Headless-Lauf; Anzeige nicht von Hand geprüft.
-* **Das 5-Stunden-Limit des Kontos** wurde gegen 21:25 UTC erreicht (Antwort „resets 11:20pm UTC“): Alle laufenden Agenten brachen ab,
-  danach gab es keine weiteren Stränge mehr.
-* Nicht eingespielt: `ws/qa` (Szenen- und Monkey-Prüfung), `ws/stream2` (Streaming der Figuren), `ws/actions` (Ausrauben, Taschendiebstahl,
-  Drive-by, Werfen). Zweige liegen nur lokal.
-* Nur Zahlen, kein Gefühl: Die Spielgefühl-Werte (Wucht, Fahrphysik, Waffen) sind nur durch Prüfskripte belegt, nicht gespielt; echte Bildrate
-  nicht gemessen (nur Software-Renderer).
-
-### Letzter Prüflauf (23:45 UTC, nach den Zusammenführungen von gore und wanted)
-
-Grün: check_arms 190/0, check_carjack 100/0, check_figures 76/0, check_hands 211/0, check_impact 81/0, check_missions 168/0, check_physics 41/0,
-check_shops 219/0. **Je ein Fehler, nicht mehr untersucht:** `check_life` („Knoten nach zehn Wechseln unverändert“, Unterschied 29),
-`check_riders` („Rad ist ein Stück weiter gerutscht“, 0,7 m), `check_stream` („am Tag brennt keine Laterne“, 18). `check_wanted` 3 Fehler (HUD).
-`check_tram` lieferte im parallelen Lauf keine Zusammenfassung (Zeitgrenze unter Last), vorher 99/0.
-Behoben in letzter Minute: veralteter Testmenü-Eintrag der Physik in `physics_cheats.gd` (Skriptfehler, wenn mehrere Spiele nacheinander starten).
+* **Zusammengeführt:** impact, physics, riders, carjack, hands, arms, figures, shops2, stream (Teil A und B), life, gore, wanted, actions, qa, fixes.
+* **Das 5-Stunden-Limit des Kontos** wurde am 18.12. gegen 21:25 UTC erreicht (Antwort „resets 11:20pm UTC“): Alle laufenden Agenten brachen ab.
+  Nach dem Zurücksetzen lief ein zweiter, kleinerer Anlauf (vier Stränge: fixes, qa, actions, stream2, je Bauer und Prüfer) bis 01:10 UTC.
+* **Prüflauf auf dem fertigen Stand (19.12., 01:10 bis 01:19 UTC, vier Gruppen parallel):** check_game 135/0, check_systems 24/0,
+  check_together 46/0, check_crime 69/0, check_gore 103/0, check_cheats 49/0, check_missions 168/0, check_traffic 40/0, check_wanted 73/0,
+  check_life 182/0, check_riders 123/0, check_carjack 100/0, check_impact 81/0, check_actions 133/0 (im parallelen Lauf 131/2: zwei E-Taste-Prüfungen
+  schlugen unter Last an, die Wiederholung war 133/0), check_actions_edge 44/0, check_fixes 58/0, check_hands 211/0, check_figures 76/0,
+  check_arms 190/0, check_physics 41/0, check_shops 219/0, check_stream 55/0, check_stream2 93/0, check_stream2_edge 34/0, check_tram 99/0 (129 s),
+  `load_all.gd -d` 193 Skripte ohne Warnung (außer den bekannten Meldungen beim Beenden).
+* **Nur Zahlen, kein Gefühl:** Die Stellwerte (Wucht, Fahrphysik, Waffen, Würfe, Schläge, Haut-Licht der Hände) sind nur durch Prüfskripte belegt,
+  nicht gespielt; echte Bildrate nicht gemessen (nur Software-Renderer). Der weiße Fleck an der Faust ist gerechnet behoben (`HAND_SUN_CAP`), nicht gesehen.
+* **Lastabhängig:** Zeitprüfungen (`check_traffic` unter 1,5 ms, `check_shops` Bauzeit) und die langen Läufe (`check_stream` etwa 6 Minuten allein,
+  `check_long`) fallen bei Rechnerlast über 10 aus; `check_impact` (Bahn erfasst Passanten im Gleis) und `check_actions` (E-Taste) waren je einmal
+  unter Last rot und in der Wiederholung grün.
+* **Offen laut Strängen:** keine eigenen Klänge für Splittern und Treffer, keine Übergabe-Animation beim Ausrauben, keine eigene Handpose für das
+  Ding in der Hand, Schießen aus dem Auto ohne Hand und offenes Fenster, Wurfdinge stoßen nicht an den Spieler; Fall durch den Boden im Zufallslauf
+  nicht reproduziert, aber nicht geklärt; Café-Gäste nach 22 Uhr im echten Spiel nicht angesehen.
 
 ### Nacharbeiten (Strang `fixes`, 19.12.2026, `godot/docs/fixes.md`)
 
