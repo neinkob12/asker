@@ -42,6 +42,9 @@ var _resp_t := 0.0
 var _ems_t := 0.0
 var _unknown_seen := 0.0
 var _serial := 0
+var _radio_until := -1.0                  # bis zu dieser Zeit gilt ein Funkruf (zusätzliche Wagen, Strang police3)
+var _rails: Array = []                    # Gleise der Stadtbahn (je ein PackedVector3Array), einmal gelesen
+var _rails_read := false
 var _search_pos_last := Vector3(1.0e6, 0.0, 1.0e6)
 
 
@@ -224,6 +227,13 @@ func _on_crime(d: Dictionary) -> void:
 		_note_crime_place(pos)
 		_remember_player()
 		_add_heat(points * B.SEEN_BY_COP_FACTOR)
+	if B.RADIO_ENABLED and (kind == "shot" or kind == "kill") and patrol != null and patrol.enabled:
+		for c in patrol.all_cops():
+			if _flat(c.global_position, pos) <= B.RADIO_RANGE:
+				_radio_until = _clock + B.RADIO_STAY
+				_next_car_at = minf(_next_car_at, _clock + B.RADIO_DELAY)
+				_resp_t = 0.0
+				break
 	if not B.WITNESSES_ENABLED or rule.is_empty():
 		return
 	var n := 0
@@ -480,6 +490,8 @@ func _tick_response(delta: float) -> void:
 	if not B.CARS_ENABLED or _traffic() == null:
 		return
 	var want_cars := int(B.CARS_BY_LEVEL[clampi(level, 0, 5)])
+	if want_cars > 0 and _clock < _radio_until:
+		want_cars += B.RADIO_EXTRA_CARS
 	if _count_units("patrol") < mini(want_cars, B.CARS_MAX) and _clock >= _next_car_at:
 		_next_car_at = _clock + B.CAR_INTERVAL
 		if dispatch_patrol_car(_surround_target()).is_empty():
@@ -633,13 +645,90 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 			if role == "block":
 				traffic.emergency_block(v)
 			_unload_officers(u, v)
-	elif st == "arrived":
+	if role == "patrol" and B.RAM_ENABLED and (st == "going" or st == "arrived"):
+		_try_ram(u, v)
+	if st == "arrived" and role == "patrol" and u.has("cover_until") and _clock >= float(u["cover_until"]):
+		u.erase("cover_until")
+		for o in u["officers"]:
+			var cop: Pedestrian = o
+			if is_instance_valid(cop) and not (_patrol() != null and _patrol().chasing):
+				cop.go_to(_nav_point(last_known), Balance.COP_PATROL_SPEED * 2.2)
+	if st == "arrived":
 		if role == "block":
 			traffic.keep_block(v)
 			if _clock - float(u["arr_t"]) > B.BLOCK_STAY:
 				_release_unit(u)
 		elif _clock - float(u["arr_t"]) > B.CAR_STAY:
 			_release_unit(u)
+
+
+## Rammen (ab `RAM_FROM_LEVEL`): Ein Streifenwagen nahe am fahrenden Spielerauto gibt ihm einen kurzen seitlichen Schubs am Heck
+## und einen Schaden über `Vehicle.take_hit`; danach klingt er `RAM_COOLDOWN` Sekunden ab. Kein Zufall.
+func _try_ram(u: Dictionary, v: TrafficVeh) -> void:
+	if level < B.RAM_FROM_LEVEL or _clock < float(u.get("ram_at", -99.0)) + B.RAM_COOLDOWN:
+		return
+	var mode: String = game.call("player_mode") if game.has_method("player_mode") else ""
+	if mode != "car":
+		return
+	var cv: Node = game.get("current_vehicle")
+	if cv == null or not (cv is RigidBody3D):
+		return
+	var car := cv as RigidBody3D
+	var cpos := car.global_position
+	var vpos := Vector3(v.pos.x, cpos.y, v.pos.y)
+	if _flat(cpos, vpos) > B.RAM_RANGE or car.linear_velocity.length() < B.RAM_MIN_SPEED:
+		return
+	u["ram_at"] = _clock
+	var side := (cpos - vpos)
+	side.y = 0.0
+	if side.length() < 0.1:
+		return
+	side = side.normalized()
+	var fwd := -car.global_transform.basis.z
+	var rear := cpos - fwd * 1.6 - side * 0.8           # Heck, auf der Seite des Streifenwagens
+	car.apply_impulse(side * B.RAM_IMPULSE * car.mass, rear - cpos)
+	if car.has_method("take_hit"):
+		car.call("take_hit", B.RAM_IMPACT, rear, null)
+	stats["rams"] = int(stats.get("rams", 0)) + 1
+	Events.send("police_ram", {"pos": rear})
+
+
+## Deckungspunkt für einen Beamten: hinter dem nächsten Fahrzeug der Einsatzfahrzeuge (eigener Wagen zuerst), von der
+## Fahndungsstelle aus gesehen auf der abgewandten Seite, nicht an Gleisen. Gibt `Vector3.INF` zurück, wenn nichts passt.
+func cover_point(_from: Vector3, v: TrafficVeh) -> Vector3:
+	var away := Vector2(v.pos.x - last_known.x, v.pos.y - last_known.z)
+	if away.length() < 0.5:
+		away = v.dir
+	away = away.normalized()
+	var side := Vector2(-away.y, away.x)
+	var spread := (float(_serial % 3) - 1.0) * 1.3
+	var p := v.pos + away * (v.hl + B.COVER_BEHIND) + side * spread
+	var w := Vector3(p.x, 0.0, p.y)
+	if _near_rail(w, B.COVER_RAIL_CLEAR):
+		w = Vector3(v.pos.x, 0.0, v.pos.y) + Vector3(away.x, 0.0, away.y) * (v.hw + 1.0) - Vector3(side.x, 0.0, side.y) * (v.hw + 1.0)
+		if _near_rail(w, B.COVER_RAIL_CLEAR):
+			return Vector3.INF
+	return w
+
+
+## Liegt `p` näher als `gap` Meter an einem Gleis der Stadtbahn?
+func _near_rail(p: Vector3, gap: float) -> bool:
+	if not _rails_read:
+		_rails_read = true
+		var systems: Dictionary = game.get("systems") if game != null and game.get("systems") != null else {}
+		var tram: Node = systems.get("tram")
+		if tram != null and tram.has_method("tracks"):
+			_rails = tram.call("tracks")
+	var q := Vector2(p.x, p.z)
+	for t in _rails:
+		var pts: PackedVector3Array = t
+		for i in range(pts.size() - 1):
+			var a := Vector2(pts[i].x, pts[i].z)
+			var b := Vector2(pts[i + 1].x, pts[i + 1].z)
+			var c := Geometry2D.get_closest_point_to_segment(q, a, b)
+			if c.distance_to(q) < gap:
+				return true
+	return false
 
 
 func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
@@ -652,6 +741,12 @@ func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
 			break
 		u["officers"].append(o)
 		stats["officers_out"] += 1
+		if String(u["role"]) == "patrol" and B.COVER_ENABLED and level >= B.COVER_FROM_LEVEL:
+			var cp := cover_point(Vector3(v.pos.x, 0.0, v.pos.y), v)
+			if cp != Vector3.INF:
+				o.go_to(_nav_point(cp), Balance.COP_PATROL_SPEED * 2.2)
+				u["cover_until"] = _clock + B.COVER_HOLD
+				continue
 		if String(u["role"]) == "patrol" and not patrol.chasing:
 			o.go_to(_nav_point(last_known), Balance.COP_PATROL_SPEED * 2.2)
 

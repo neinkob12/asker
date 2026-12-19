@@ -122,3 +122,26 @@ die alten Zahlen (Git-Verlauf dieser beiden Dateien); `OFFICER_HEALTH_FACTOR := 
 Prüfung: `tools/check_police2.gd` (41 Zahlen: Lampen und Frontblitzer je Modell über Dach bzw. Haubenkante, Blitzmuster, Sirene, Balance).
 Nicht gebaut: Rammen und PIT-Manöver, Deckung hinter Autos, Abstand zu Gleisen, Hubschrauber, zivile Verfolger, Sperren an Brücken, neue
 Zurufe (es gibt weiter „Waffe runter! Stehen bleiben!“ aus `patrol.gd`).
+
+## Strang `police3` (19.12.2026): Sichtprüfung, Rammen, Deckung, Funkruf
+
+**Sichtprüfung.** `tools/shot_police.gd` (ohne die Stadt, nur Karosserie, Balken und Frontblitzer auf dunklem Boden; `--seiten=vorn,hinten`,
+`--modell=`, `--art=`) hat gezeigt: Balken und Frontblitzer sitzen richtig, aber die Seitenstreifen waren mit `hl * 1,7` viel zu lang und
+standen an den verjüngten Enden frei in der Luft (Breite aus `DIMS`, nicht aus dem Modell). Jetzt misst `roof_of` die Flanke auf Türhöhe
+(`side_x`), der Streifen ist `STRIPE_LENGTH` (1,25) mal halbe Länge lang und sitzt an der Flanke; der Balken ist nicht breiter als der Wagen.
+Gesehen sind nur Limousine von vorn und hinten (vor der Korrektur) und von vorn (danach); Kombi und Kastenwagen nur über die Zahlen.
+
+**Sirene.** Im Code geprüft: ein `AudioStreamPlayer3D` je Einsatzwagen als Kind seines Körpers (er fährt mit und verschwindet mit ihm),
+Start nur bei Wechsel auf `veh.siren`, Stopp bei Wrack und bei Ende; der Klang ist schon ein Zweiklang (440/587 Hz im Sekundenwechsel),
+kein Dauerton. Nie gehört, Lautstärke nur nach den Zahlen (`SIREN_UNIT`, `SIREN_DB`).
+
+**Stärker** (Schalter in `wanted_balance.gd`, je Teil `…_ENABLED`):
+- Rammen: ab Stufe `RAM_FROM_LEVEL` (3) gibt ein Streifenwagen, der näher als `RAM_RANGE` am fahrenden Spielerauto ist, ihm einen
+  seitlichen Schubs am Heck (`RAM_IMPULSE`) und Schaden über `Vehicle.take_hit(RAM_IMPACT)`; Abklingzeit `RAM_COOLDOWN` je Wagen,
+  Ereignis `police_ram`. Kein Zufall.
+- Deckung: ab Stufe 3 gehen ausgestiegene Beamte hinter ihren Wagen (`cover_point`, von der Fahndungsstelle abgewandt, Abstand
+  `COVER_RAIL_CLEAR` zu den Gleisen der Bahn) und bleiben `COVER_HOLD` Sekunden, dann rücken sie vor. Nur der eigene Wagen dient als
+  Deckung.
+- Funkruf: ein Schuss oder Tod, den ein Beamter innerhalb `RADIO_RANGE` mitbekommt, startet die nächste Welle nach `RADIO_DELAY` und
+  schickt `RADIO_EXTRA_CARS` Wagen mehr, `RADIO_STAY` Sekunden lang.
+Nicht belegt: Ob das Rammen im Spiel gut anfühlt (Zahlen sind geschätzt), ob Beamte in Deckung auch zielen (das entscheidet `patrol.gd`).
