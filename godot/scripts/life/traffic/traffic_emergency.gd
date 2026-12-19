@@ -264,8 +264,8 @@ func tick(delta: float) -> void:
 func _update_cabin() -> void:
 	if not is_inside_tree():
 		return
-	var pl := get_tree().get_first_node_in_group("player") as Player
-	var cabin: bool = pl != null and not pl.active
+	var pl: Node = get_tree().get_first_node_in_group("player")   # ohne Typ Player: sonst hängt dieses Skript an player.gd (GameState)
+	var cabin: bool = pl != null and "active" in pl and not bool(pl.get("active"))
 	if cabin == _cabin or _siren == null:
 		return
 	_cabin = cabin
