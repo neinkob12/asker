@@ -82,6 +82,7 @@ func _spawn_officer(seed_value: int, pos: Vector3, node_name: String) -> Pedestr
 	add_child(o)
 	o.setup(seed_value, {}, "officer")
 	o.can_get_up_always = true
+	o.health = Balance.PED_HEALTH * CrimeBalance.OFFICER_HEALTH_FACTOR
 	o.add_to_group("officers")
 	o.global_position = pos
 	_dress(o)
@@ -138,7 +139,7 @@ func reset() -> void:
 			continue
 		o.global_position = home
 		o.state = Pedestrian.State.STAND
-		o.health = Balance.PED_HEALTH
+		o.health = Balance.PED_HEALTH * CrimeBalance.OFFICER_HEALTH_FACTOR
 		o.shot_down = false
 		o.wounded = false
 		o.stand_still(false)

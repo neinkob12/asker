@@ -45,7 +45,7 @@ const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Aut
 const HEAT_MAX := 160.0                  # der Fahndungswert hat eine Obergrenze
 const STAR_AT := [24.0, 46.0, 68.0, 92.0, 118.0]   # ab diesem Wert gilt Stufe 1 bis 5
 const ATTENTION_TO_HEAT := 0.9           # die Aufmerksamkeit der Streife (0 bis 100) hebt den Wert mindestens auf dieses Vielfache
-const DECAY := [0.0, 1.1, 0.9, 0.75, 0.6, 0.45]    # Wert je Sekunde, der außer Sicht abfällt, je Stufe (höher = schneller ruhig)
+const DECAY := [0.0, 0.95, 0.72, 0.55, 0.42, 0.32]    # Wert je Sekunde, der außer Sicht abfällt, je Stufe (höher = schneller ruhig)
 const LOST_SIGHT_GRACE := 4.0            # so lange nach der letzten Sichtung fällt der Wert noch nicht
 const SHOP_DECAY := 4.0                  # im Laden fällt er so viel schneller (Verstecken)
 const SWAP_DECAY := 2.5                  # nach einem Fahrzeugwechsel (Täterbeschreibung passt nicht mehr) so viel schneller
@@ -61,21 +61,23 @@ const SEARCH_SECONDS := 40.0             # so lange sucht die Streife am letzten
 const SEARCH_FROM_LEVEL := 1             # ab dieser Stufe geht die Streife zum letzten bekannten Ort
 
 # --- Streifenwagen und Sperren ---
-const CARS_BY_LEVEL := [0, 0, 0, 2, 3, 4]    # so viele Streifenwagen gleichzeitig im Einsatz je Stufe
-const CARS_MAX := 4                      # nie mehr als so viele Streifenwagen
-const BLOCKS_BY_LEVEL := [0, 0, 0, 0, 2, 4]  # so viele Straßensperren an Ausfahrten je Stufe
-const FIRST_CAR_DELAY := 3.5             # so lange nach Erreichen der Stufe fährt der erste Wagen los
-const CAR_INTERVAL := 6.0                # Abstand zwischen zwei Wagen
-const OFFICERS_PER_CAR := 2              # so viele Beamte steigen aus
-const OFFICERS_MAX := 8                  # nie mehr als so viele Beamte auf der Karte (Streife, Verstärkung, Wagen)
-const CAR_STAY := 70.0                   # so lange bleibt ein Wagen am Ort, dann fährt er weiter (Sekunden)
+const CARS_BY_LEVEL := [0, 0, 1, 3, 4, 6]    # so viele Streifenwagen gleichzeitig im Einsatz je Stufe
+const CARS_MAX := 6                      # nie mehr als so viele Streifenwagen
+const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 3, 5]  # so viele Straßensperren an Ausfahrten je Stufe
+const FIRST_CAR_DELAY := 2.0             # so lange nach Erreichen der Stufe fährt der erste Wagen los
+const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Wagen
+const OFFICERS_PER_CAR := 3              # so viele Beamte steigen aus
+const OFFICERS_MAX := 14                 # nie mehr als so viele Beamte auf der Karte (Streife, Verstärkung, Wagen)
+const CAR_STAY := 110.0                  # so lange bleibt ein Wagen am Ort, dann fährt er weiter (Sekunden)
 const CAR_LEAVE_AFTER := 10.0            # sinkt die Stufe unter 3, fährt er nach so langer Zeit ab
 const CAR_RELEASE_DISTANCE := 6.0        # Beamte steigen so weit neben dem Wagen aus
 const BLOCK_MIN_PLAYER := 38.0           # Sperren stehen nie näher als das am Spieler
 const BLOCK_BACK := 18.0                 # Abstand der Sperre vor dem Ende der Ausfahrtsspur (Meter)
 const BLOCK_STAY := 180.0                # so lange hält eine Sperre, wenn die Stufe nicht fällt
-const HOSTILE_AT_LEVEL := 5              # ab dieser Stufe schießen die Beamten sofort (feindlich ohne Warnung)
+const HOSTILE_AT_LEVEL := 4              # ab dieser Stufe schießen die Beamten sofort (feindlich ohne Warnung)
 const HOSTILE_REFRESH := 12.0            # Dauer, die die Streife dann bewaffnet bleibt (wird aufgefrischt)
+const SURROUND_FROM_LEVEL := 3            # ab dieser Stufe fahren die Wagen von verschiedenen Seiten an (umzingeln)
+const SURROUND_RADIUS := 28.0            # Abstand der Zielpunkte vom letzten bekannten Ort (Meter); 0 = alle zum selben Punkt
 
 # --- Rettungsdienst ---
 const EMS_DELAY_MIN := 6.0               # so lange nach dem Unfall, bis ein Wagen losfährt (Sekunden, gewürfelt)
