@@ -53,6 +53,7 @@ func _initialize() -> void:
 	await part_hud_edges()
 	await part_midgame()
 	await part_none()
+	await part_wheel_wall()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -311,4 +312,55 @@ func part_none() -> void:
 		if is_instance_valid(p) and p.get("figure_life") != null:
 			n += 1
 	ok(true, "Passanten ohne Figuren-System: %d mit Figuren-Leben" % n)
+	await free_main()
+
+
+## Ein liegendes Rad rutscht auf eine Wand zu: es steht danach, dringt nicht in die Wand ein, und kein Wert wird zur Unzahl.
+func part_wheel_wall() -> void:
+	print("-- Rad rutscht an die Wand")
+	await new_main({"systems": "riders", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "8.5"})
+	var riding = main.riding
+	var w = null
+	for c in riding.wheelers:
+		if is_instance_valid(c) and c.fallen == 0.0:
+			w = c
+			break
+	ok(w != null, "ein Rad zum Umwerfen")
+	if w == null:
+		await free_main()
+		return
+	await frames(5)
+	w.tip_over(1.0)
+	var pos0: Vector3 = w.global_position
+	var space = main.get_world_3d().direct_space_state
+	var best_dir := Vector3.RIGHT
+	var best_dist := INF
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var q := PhysicsRayQueryParameters3D.create(pos0 + Vector3(0, 0.3, 0), pos0 + Vector3(0, 0.3, 0) + d * 14.0, 1)
+		var h: Dictionary = space.intersect_ray(q)
+		if not h.is_empty() and pos0.distance_to(h["position"]) < best_dist:
+			best_dist = pos0.distance_to(h["position"])
+			best_dir = d
+	print("  Zahlen: nächste Wand %.1f m entfernt" % best_dist)
+	ok(best_dist < 14.0, "es gibt eine Wand in der Nähe (%.1f m)" % best_dist)
+	w.skid(best_dir * 8.0)
+	var finite := true
+	var deepest := -INF
+	for i in 300:
+		await physics_frame
+		finite = finite and w.global_position.is_finite() and w.skid_velocity.is_finite()
+		deepest = maxf(deepest, (w.global_position - pos0).dot(best_dir) - best_dist)
+	ok(finite, "Lage und Tempo bleiben endlich")
+	ok(w.skid_velocity.length() < 0.2, "das Rad steht nach dem Aufprall (%.2f m/s)" % w.skid_velocity.length())
+	ok(deepest < 0.5, "es dringt nicht in die Wand ein (tiefster Stand %.2f m hinter der Wand, Rad ist rund 1 m lang)" % deepest)
+	# Schräg an der Wand entlang: es kommt weiter als bei einem Frontalstoß, steht aber auch (kein Dauerrutschen)
+	var side := Vector3(-best_dir.z, 0.0, best_dir.x)
+	var p1: Vector3 = w.global_position
+	w.skid((best_dir * 3.0 + side * 6.0))
+	for i in 400:
+		await physics_frame
+	ok(w.skid_velocity.length() < 0.2, "auch schräg an der Wand entlang steht das Rad nach 400 Bildern (%.2f m/s)" % w.skid_velocity.length())
+	ok(w.global_position.is_finite(), "Lage nach dem Schrammen endlich (%.1f m weiter)" % w.global_position.distance_to(p1))
 	await free_main()
