@@ -64,6 +64,7 @@ func setup(g: Node) -> void:
 		game.patrol.keep_fn = func() -> bool: return level > 0
 	Events.on("crime", _on_crime)
 	Events.on("carjack_police_called", _on_carjack_call)
+	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("vehicle_burning", _on_burning)
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_entered)
@@ -78,6 +79,7 @@ func setup(g: Node) -> void:
 func _exit_tree() -> void:
 	Events.off("crime", _on_crime)
 	Events.off("carjack_police_called", _on_carjack_call)
+	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("vehicle_burning", _on_burning)
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("shop_entered", _on_shop_entered)
@@ -302,6 +304,20 @@ func _report(w: Dictionary) -> void:
 	Events.send("wanted_reported", {"pos": pos, "kind": kind, "ped": w["ped"]})
 	if level > 0:
 		_search_here()
+
+
+## Der Spieler steigt in ein Einsatzfahrzeug aus dem Verkehr (Streife, Rettung, Feuerwehr): sofort Fahndungswert und Meldung.
+func _on_vehicle_entered(d: Dictionary) -> void:
+	if not enabled or not B.EMERGENCY_THEFT_ENABLED:
+		return
+	var info: Dictionary = d.get("info", {})
+	var kind := String(info.get("kind", ""))
+	if kind != "police" and kind != "ambulance" and kind != "fire":
+		return
+	_note_crime_place(_player_pos())
+	_add_heat(B.EMERGENCY_THEFT_POINTS)
+	_toast("Einsatzwagen geklaut. Die Leitstelle hat den Wagen auf dem Schirm.", "bad")
+	_set_description(signature())
 
 
 func _on_carjack_call(d: Dictionary) -> void:
@@ -628,14 +644,17 @@ func _tick_units(delta: float) -> void:
 
 
 func _door_pos(v: TrafficVeh, k := 0) -> Vector3:
-	var side := Vector2(-v.dir.y, v.dir.x)
-	var p := v.pos + side * (v.hw + B.CAR_RELEASE_DISTANCE * 0.4) - v.dir * (0.6 + float(k) * 1.2)
+	# gerade Nummern an der Fahrerseite, ungerade an der Beifahrerseite (hinten versetzt, wenn mehr als zwei)
+	var sign_side := 1.0 if k % 2 == 0 else -1.0
+	var side := Vector2(-v.dir.y, v.dir.x) * sign_side
+	var p := v.pos + side * (v.hw + B.CAR_RELEASE_DISTANCE * 0.4) - v.dir * (0.6 + float(k / 2) * 1.2)
 	return Vector3(p.x, 0.0, p.y)
 
 
 func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 	var st := String(u["state"])
 	var role := String(u["role"])
+	_tick_exits(u, v)
 	if st == "going":
 		if v.arrived or v.state == "wreck":
 			u["state"] = "arrived"
@@ -731,9 +750,51 @@ func _near_rail(p: Vector3, gap: float) -> bool:
 	return false
 
 
+## Beamte steigen nacheinander aus (`EXIT_STAGGERED`): Der Fahrer zuerst, die übrigen je `EXIT_STAGGER` später, jeder an seiner
+## Tür. Sie sitzen anfangs im Wagen (Mitte) und gehen von dort zur Tür; erst dann beginnt der Dienst.
+func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
+	var pending: Array = u.get("exits", [])
+	if pending.is_empty():
+		return
+	var rest: Array = []
+	for e in pending:
+		if _clock < float(e["at"]):
+			rest.append(e)
+		else:
+			_step_out(u, v, int(e["k"]))
+	u["exits"] = rest
+
+
+func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
+	var patrol := _patrol()
+	if patrol == null or not patrol.enabled:
+		return
+	var seat := Vector3(v.pos.x, 0.0, v.pos.y)
+	var o := patrol.add_officer_at(seat, String(u["role"]) == "block", B.OFFICERS_MAX)
+	if o == null:
+		return
+	u["officers"].append(o)
+	stats["officers_out"] += 1
+	if patrol.chasing:
+		return                                   # die Jagd übernimmt (add_officer_at setzt den Weg)
+	var goal := _door_pos(v, k)
+	if String(u["role"]) == "patrol" and B.COVER_ENABLED and level >= B.COVER_FROM_LEVEL:
+		var cp := cover_point(seat, v)
+		if cp != Vector3.INF:
+			goal = cp
+			u["cover_until"] = _clock + B.COVER_HOLD
+	o.go_to(_nav_point(goal), B.EXIT_WALK)
+
+
 func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
 	var patrol := _patrol()
 	if patrol == null or not patrol.enabled:
+		return
+	if B.EXIT_STAGGERED:
+		var exits: Array = []
+		for k in B.OFFICERS_PER_CAR:
+			exits.append({"k": k, "at": _clock + B.EXIT_FIRST + float(k) * B.EXIT_STAGGER})
+		u["exits"] = exits
 		return
 	for k in B.OFFICERS_PER_CAR:
 		var o := patrol.add_officer_at(_door_pos(v, k), String(u["role"]) == "block", B.OFFICERS_MAX)

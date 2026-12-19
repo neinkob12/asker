@@ -249,7 +249,8 @@ func _ensure_body(v: TrafficVeh) -> void:
 
 func _make_body(v: TrafficVeh) -> void:
 	var body: TrafficBody
-	if v.kind == "car":
+	# Autos und Einsatzfahrzeuge (Streife, Rettung, Feuerwehr) sind Fahrzeuge zum Klauen (`hijack`), Busse und Zweiräder nicht
+	if v.kind == "car" or v.is_emergency():
 		body = TrafficCarBody.new()
 	else:
 		body = TrafficBody.new()
@@ -434,7 +435,7 @@ func take_over(body: TrafficBody) -> Dictionary:
 		return {}
 	var xf := body.global_transform
 	var info := {
-		"model": v.model, "paint": v.paint, "transform": xf,
+		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
 	_driver_out(v, false, xf)
@@ -532,7 +533,7 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 ## solange `keep_held` es auffrischt. Gibt false zurück, wenn es das Fahrzeug nicht (mehr) gibt.
 func hold_vehicle(body: TrafficBody) -> bool:
 	var v := body.veh if body != null else null
-	if v == null or not sim.vehicles.has(v) or v.kind != "car":
+	if v == null or not sim.vehicles.has(v) or not (v.kind == "car" or v.is_emergency()):
 		return false
 	sim.wreck(v)
 	v.hazard = false
