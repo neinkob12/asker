@@ -97,3 +97,28 @@ Teile mit `-- --only=lonely|witness|level|cars|ems`. Zusammen mit den anderen: `
   und das Verbrechen selbst (`kill`) tun das.
 - Sperren stehen nur an Ausfahrten des Spurnetzes (am Kartenrand), nicht mitten in der Stadt.
 - Hubschrauber, Verhör und Gefängnis gibt es hier nicht (Festnahme bleibt im Kern, `GameState.arrest`).
+
+## Strang `police2` (19.12.2026): Polizei stärker, Blaulicht und Sirene am Wagen
+
+**Blaulicht.** `TrafficEmergency.roof_of(model)` misst Dachhöhe, flache Dachfläche (z von vorn nach hinten, halbe Breite), Haubenkante
+und Front aus den Eckpunkten des Modells (je Modell einmal, kein geratenes Maß). Der Lichtbalken sitzt mittig auf der flachen Dachfläche
+(Kastenwagen im vorderen Drittel), sein Fuß steckt `BAR_SINK` im Dach, die Breite folgt der Dachfläche. Zwei Gehäuse (links blau, rechts
+rot bei Polizei, sonst blau), bei Polizei und Rettung zusätzlich zwei **Frontblitzer** im Grill (Höhe aus der Haubenkante). Muster
+`FLASH_PATTERN` in Schritten von `FLASH_STEP` (Doppelblitz links, Doppelblitz rechts); ein Licht je Wagen (OmniLight3D, Reichweite
+11 m, ohne Schatten) wechselt mit. Ein Wrack blinkt und heult nicht mehr.
+
+**Sirene.** Ein Ton pro Sekunde (440/587 Hz, härtere Oberwellen), als `AudioStreamPlayer3D` am Balken: `SIREN_UNIT` 30 m (bei 100 m rund
+-10 dB), `SIREN_RANGE` 170 m, Doppler (`DOPPLER_TRACKING_IDLE_STEP`). Sitzt der Spieler in einem Fahrzeug (`Player.active == false`), ist sie
+um `SIREN_DB_CABIN` leiser und auf `SIREN_CUTOFF_CABIN` Hz gedämpft. Sie läuft nur bei `veh.siren` (Einsatzfahrt), ein Start je Einsatz.
+
+**Polizei stärker** (alle Werte mit Kommentar in `wanted_balance.gd` und `crime_balance.gd`):
+Streifenwagen je Stufe `[0,0,1,3,4,6]`, Sperren `[0,0,0,1,3,5]`, erster Wagen nach 2 s, danach alle 3,5 s (Wellen), 3 Beamte je Wagen
+(höchstens 14), Wagen bleiben 110 s, die Fahndung klingt langsamer ab, ab Stufe 4 schießen sie ohne Warnung. **Umzingeln:** ab Stufe 3
+bekommt jeder Wagen reihum einen Zielpunkt im Kreis `SURROUND_RADIUS` um den letzten bekannten Ort (`_surround_target`, feste Reihenfolge,
+kein Zufall). **Schutzweste:** `CrimeBalance.OFFICER_HEALTH_FACTOR` 1,8. Treffer: `COP_HIT_NEAR` 0,74, `COP_HIT_FAR` 0,17, Feuerpause 0,85 s,
+Reichweite 38 m, Warnzeit 0,9 s, Schaden 13; Verstärkung bis 10 Beamte, 3 pro Welle, nach 3,5 s. Alles zurück auf „wie vorher“ geht über
+die alten Zahlen (Git-Verlauf dieser beiden Dateien); `OFFICER_HEALTH_FACTOR := 1.0` und `SURROUND_RADIUS := 0.0` schalten Weste und Umzingeln einzeln ab.
+
+Prüfung: `tools/check_police2.gd` (41 Zahlen: Lampen und Frontblitzer je Modell über Dach bzw. Haubenkante, Blitzmuster, Sirene, Balance).
+Nicht gebaut: Rammen und PIT-Manöver, Deckung hinter Autos, Abstand zu Gleisen, Hubschrauber, zivile Verfolger, Sperren an Brücken, neue
+Zurufe (es gibt weiter „Waffe runter! Stehen bleiben!“ aus `patrol.gd`).

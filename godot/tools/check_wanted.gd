@@ -341,6 +341,10 @@ func _check_cars() -> void:
 	calm()
 	ok(WS.new().get_script() != null, "Skript lädt")
 	var traffic = tr
+	# Wagen aus den Stufen-Prüfungen (mit den schärferen Werten fahren mehr) stehen noch im Netz: erst wegräumen
+	for old in traffic.emergency_vehicles():
+		traffic.sim.remove_vehicle(old, "test")
+	await frames(5)
 	var target: Vector3 = player_pos() + Vector3(25.0, 0.0, 10.0)
 	var overlaps_max := 0
 	var u: Dictionary = w.dispatch_patrol_car(target)
@@ -355,7 +359,7 @@ func _check_cars() -> void:
 	var v = u["veh"]
 	ok(v.kind == "police" and v.siren and v.is_emergency(), "Fahrzeugart police mit Sirene")
 	ok(v.node != null and v.node.get("_emergency") != null, "Körper mit Dachbalken, Licht und Sirene")
-	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 2.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
+	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 1.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
 	# Ein normales Auto weiter vorne auf dem Weg: es muss Platz machen
 	var placed = null
 	var lane0: int = v.route[0]

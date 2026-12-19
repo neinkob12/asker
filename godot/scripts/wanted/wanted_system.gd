@@ -482,7 +482,7 @@ func _tick_response(delta: float) -> void:
 	var want_cars := int(B.CARS_BY_LEVEL[clampi(level, 0, 5)])
 	if _count_units("patrol") < mini(want_cars, B.CARS_MAX) and _clock >= _next_car_at:
 		_next_car_at = _clock + B.CAR_INTERVAL
-		if dispatch_patrol_car(last_known).is_empty():
+		if dispatch_patrol_car(_surround_target()).is_empty():
 			_next_car_at = _clock + 1.5     # Einfahrt gerade zugestellt: bald noch einmal versuchen
 	var want_blocks := int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)])
 	if _count_units("block") < want_blocks and _clock >= _next_block_at:
@@ -492,7 +492,7 @@ func _tick_response(delta: float) -> void:
 	# Sinkt die Stufe, fahren Wagen und Sperren nach einer Weile ab
 	for u in units:
 		var role := String(u["role"])
-		if (role == "patrol" and level < 3) or (role == "block" and level < 4):
+		if (role == "patrol" and int(B.CARS_BY_LEVEL[clampi(level, 0, 5)]) == 0) or (role == "block" and int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)]) == 0):
 			if float(u.get("low_since", -1.0)) < 0.0:
 				u["low_since"] = _clock
 			elif _clock - float(u["low_since"]) > B.CAR_LEAVE_AFTER and String(u["state"]) != "leaving":
@@ -507,6 +507,15 @@ func _count_units(role: String) -> int:
 		if String(u["role"]) == role and String(u["state"]) != "leaving":
 			n += 1
 	return n
+
+
+## Zielpunkt für den nächsten Streifenwagen: ab `SURROUND_FROM_LEVEL` reihum rund um den letzten bekannten Ort, damit die Wagen
+## von verschiedenen Seiten kommen und den Spieler umzingeln (feste Reihenfolge nach Zähler, kein Zufall).
+func _surround_target() -> Vector3:
+	if level < B.SURROUND_FROM_LEVEL or B.SURROUND_RADIUS <= 0.0:
+		return last_known
+	var a := float(_serial) * 2.4
+	return last_known + Vector3(cos(a), 0.0, sin(a)) * B.SURROUND_RADIUS
 
 
 ## Ein Streifenwagen fährt von einer Einfahrt am Rand zu `target`. Gibt die Einheit zurück oder null.
