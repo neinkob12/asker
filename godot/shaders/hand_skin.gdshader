@@ -9,6 +9,11 @@ uniform vec4 nail : source_color = vec4(0.86, 0.66, 0.62, 1.0);
 uniform float lift = 0.06;
 uniform float warmth = 0.3;
 uniform float wrap = 0.38;
+// Obergrenze für das direkte Licht EINER Lichtquelle auf der Haut (hellster Farbkanal; Farbton bleibt). Eine Faust, die im Schlag nach
+// vorn und in die Sonne dreht, kam mit Sonne und Umgebungslicht auf rund 1,4 bis 1,9 und lag damit über der Glühschwelle
+// (`glow_hdr_threshold`, am Tag 1,1): ein weißer Schleier um die Faust. Mit 0,25 bleibt der hellste Hautton darunter (Rechnung in
+// tools/check_fixes.gd). Schwächere Lichter (Laternen, Mond, Taschenlampe) bleiben unberührt. 100.0 = keine Grenze.
+uniform float direct_cap = 100.0;
 
 // Nahes Ausblenden: was weniger als `fade_near` vor der Kamera liegt, verschwindet ganz, bis `fade_far` dünnt es per Raster aus.
 // So füllen Ellbogen und Ärmel, die dicht vor der Kamera vorbeigehen, nie das Bild (und die nahe Ebene schneidet nichts auf).
@@ -45,7 +50,9 @@ void light() {
 	float d = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
 	float zone = smoothstep(0.0, 0.3, d) * (1.0 - smoothstep(0.3, 0.75, d));
 	vec3 tint = mix(vec3(1.0), vec3(1.0, 0.6, 0.48), zone * 0.55);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * d * tint / 3.14159265;
+	vec3 direct = LIGHT_COLOR * ATTENUATION * d * tint / 3.14159265;
+	float peak = max(direct.r, max(direct.g, direct.b));
+	DIFFUSE_LIGHT += direct * min(1.0, direct_cap / max(peak, 0.0001));
 	vec3 h = normalize(LIGHT + VIEW);
 	float s = pow(clamp(dot(normalize(NORMAL), h), 0.0, 1.0), mix(18.0, 90.0, 1.0 - ROUGHNESS));
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * s * 0.05 * (1.0 - ROUGHNESS + 0.2);

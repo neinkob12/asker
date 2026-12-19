@@ -370,9 +370,13 @@ func _physics_process(delta: float) -> void:
 		for i in get_slide_collision_count():
 			if get_slide_collision(i).get_normal().y < 0.3:
 				hit_wall = true
-		slide = slide.move_toward(Vector3.ZERO, RidersBalance.SKID_FRICTION * delta)
+		# Nach dem Zusammenstoß gilt das Tempo, mit dem das Rad an der Wand entlang weiterkommt (`move_and_slide` rechnet es
+		# aus). Früher wurde bei jedem Bild an der Wand halbiert: ein Rad, das nur an einer Kante entlangschrammte, stand nach
+		# drei Bildern (Ursache des Prüffehlers „Rad ist ein Stück weiter gerutscht“, 0,7 statt über 2,5 m).
 		if hit_wall:
-			slide *= 0.5
+			slide = Vector3(velocity.x, 0.0, velocity.z)
+			slide *= exp(-RidersBalance.SKID_WALL_LOSS * delta)
+		slide = slide.move_toward(Vector3.ZERO, RidersBalance.SKID_FRICTION * delta)
 		skid_velocity = slide
 	skid_spin *= exp(-RidersBalance.WHEEL_SPIN_DECAY * delta)
 	if wheel_r != null:

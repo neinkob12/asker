@@ -43,6 +43,7 @@ func new_main(args: Dictionary) -> void:
 
 
 func free_main() -> void:
+	hold_hour = -1.0
 	main.queue_free()
 	await frames(3)
 
@@ -198,6 +199,20 @@ func part_model() -> void:
 
 # ------------------------------------------------------------------------------------------------ Teil 2: Spiel
 
+## Knoten der Welt ohne das Innere der Passanten und Verkehrsfahrzeuge (sie zählen selbst mit).
+func world_nodes() -> int:
+	var n := 0
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		n += 1
+		if node.is_in_group("pedestrians") or node.is_in_group("traffic_vehicles"):
+			continue
+		for c in node.get_children():
+			stack.append(c)
+	return n
+
+
 func ped_with_umbrellas(sys) -> int:
 	return sys.umbrellas.carrying.size() if sys.umbrellas != null else -1
 
@@ -295,7 +310,8 @@ func part_scene() -> void:
 
 	# Speicher stabil nach zehn Wetterwechseln
 	await frames(5)
-	var nodes_before := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	var nodes_before := world_nodes()
+	var umb_nodes_before := count_named(main, "Regenschirm")
 	var orph_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var res_before := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 	var order := ["shower", "storm", "fog", "drizzle", "clear", "shower", "cloudy", "storm", "drizzle", "clear"]
@@ -305,7 +321,12 @@ func part_scene() -> void:
 	sys.set_weather("clear")
 	await run_life(sys, 150.0, 0.5)
 	await frames(5)
-	var dn_nodes := Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes_before
+	# Gezählt wird die Welt ohne das Innere der Passanten und der Verkehrsfahrzeuge: Zusatzteile der Passanten (Zigarette, Telefon,
+	# Tüte, Becher) baut jeder einmalig, wenn er sie zum ersten Mal braucht, und der Verkehr setzt je nach Lage ein Fahrzeug mehr
+	# oder weniger auf die Straße (rund 29 Knoten je Wagen). Beides hängt an der Zeit im Spiel, nicht am Wetter (Ursache der
+	# schwankenden Zahl: 6 bis 29 Knoten je Lauf). Was das Wetter anlegt (Schirme), zählt eigens.
+	var dn_nodes := world_nodes() - nodes_before
+	ok(count_named(main, "Regenschirm") == umb_nodes_before and ped_with_umbrellas(sys) == 0, "nach den Wechseln hängt kein Schirm mehr an einer Figur")
 	var dn_orph := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - orph_before
 	var dn_res := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT) - res_before
 	ok(absf(dn_nodes) <= 12, "Knoten nach zehn Wechseln unverändert (Unterschied %d)" % int(dn_nodes))
@@ -347,6 +368,8 @@ func run_node(node: Node, seconds: float, dt := 0.1, sys = null, every := 10) ->
 func run_frames(node: Node, n: int, sys = null) -> void:
 	node.set_process(false)
 	for i in n:
+		if hold_hour >= 0.0:
+			GS.hour = hold_hour
 		node._process(1.0 / 60.0)
 		if sys != null:
 			sys._process(1.0 / 60.0)
@@ -470,6 +493,9 @@ func ok_silent(cond: bool, what: String) -> void:
 func part_people() -> void:
 	print("Menschen am Platz")
 	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "20", "weather": "clear", "tauben": "0"})
+	# Die Spieluhr läuft mit der echten Zeit der Bilder: unter Last wäre es bis zur Prüfung nach 22 Uhr, und die Café-Gäste (bis 22 Uhr
+	# draußen) stünden auf (Ursache des einmaligen Fehlers „Café-Gäste sitzen (0)“ im parallelen Lauf). Darum Uhr festhalten.
+	hold_hour = 20.0
 	var sys = main.systems.get("life")
 	var pp = sys.parts.get("people") if sys != null else null
 	ok(pp != null, "Teil Menschen ist geladen")

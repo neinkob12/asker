@@ -83,7 +83,7 @@ Alle Waffen zusammen unter 5 000 Dreiecke, je Modell ein Aufruf mit Material `ha
   drei Gliedern, Daumen mit drei Gliedern, Uhr oder Armband, Ring. Zusammen etwa 8 400 Dreiecke.
 * Finger krümmen je Glied (`PROX_MAX`, `MID_MAX`, `DIST_MAX`), der Daumen legt sich in der Faust quer über die Finger.
 * Haut: Shader `hand_skin` (Umhüllungslicht statt hartem Schatten, warmer Rand als Ersatz für Streulicht unter der Haut,
-  Nagelmaske über die Scheitelfarbe), Selbstbeleuchtung nachts (`HAND_LIFT`, `CLOTH_LIFT`, `GUN_LIFT`), damit sie im Dunkeln nie
+  Nagelmaske über die Scheitelfarbe), Selbstbeleuchtung nachts (`HAND_LIFT`, `CLOTH_LIFT`, `GUN_LIFT`; die Sonne auf der Haut ist auf `HAND_SUN_CAP` gedeckelt, siehe „Weißer Schleier um die Faust“ unten), damit sie im Dunkeln nie
   schwarz sind.
 * Der Oberarm zeigt im Kamerabild immer nach unten aus dem Bild (`ELBOW_DIR`), egal wie der Unterarm gedreht ist (Radius am Ellbogen
   `UPPER_START_R`, am Ende `UPPER_END_R`).
@@ -142,3 +142,15 @@ Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Kno
   rechts, Halter der Waffe rechts).
 * Die Stützhand der Pistole ist eine feste Haltung (`SUPPORT_LEGACY`), sie folgt dem Rückstoß, nicht der Hand des Magazins.
 * Die Hände zeigen keine Haltung für Auto, Rad oder Bahn; wer fährt, entscheidet selbst, ob die Hände sichtbar bleiben (`Hands` ist ein normaler `Node3D`).
+
+## Weißer Schleier um die Faust (Auftrag 55, fixes)
+
+Ursache (gerechnet, nicht gesehen): In der Mittagssonne (Sonne 1,5, Umgebungslicht 0,85) kam die hellste Haut mit Sonne, Umgebungslicht,
+`HAND_LIFT` und Randglühen auf 1,4 bis 1,9 (Farbwert je Kanal), die Glühschwelle der Umgebung (`glow_hdr_threshold`, am Tag 1,1) liegt
+darunter. Beim Schlag dreht die Faust nach vorn in die Sonne, die Haut überschreitet die Schwelle und das Glühen (Bloom) legt einen hellen
+Schleier um die Faust. Behoben mit `HAND_SUN_CAP` (0,25): Das direkte Licht **einer einzelnen Lichtquelle** auf der Haut wird auf diesen Wert im hellsten
+Farbkanal begrenzt (`direct_cap` in `shaders/hand_skin.gdshader`, der Farbton bleibt); schwächere Lichter (Laternen, Mond, Taschenlampe)
+bleiben unberührt, damit die Hände nachts nicht dunkler werden als zuvor. Die hellste Haut liegt danach bei 1,08 (Sonne und das Handlicht von `hands.gd` zusammen, Handlicht 1,3; ohne Grenze wären es 2,68)
+(`tools/check_fixes.gd`, Rechnung des Shaders für Mittagssonne und eine fast zur Sonne gedrehte Fläche). Kleiner = flacher in der Sonne,
+größer = näher am alten Zustand (ab 1,5 keine Wirkung mehr). Nicht
+gesehen: Der Software-Renderer zeigt kein Glühen, ob der Schleier verschwunden ist, prüft erst ein Blick im Spiel bei Sonne.

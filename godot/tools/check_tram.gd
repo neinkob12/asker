@@ -52,7 +52,25 @@ func park_peds() -> void:
 		(p as Node3D).global_position = Vector3(900, 0, 900)
 
 
+var _lap_ms := 0
+var _lap_frames := 0
+var total_ms := 0
+
+
+## Laufzeit je Teil (Auftrag 55, fixes): Der Lauf braucht rund 20 000 Physikbilder; unter Last (mehrere Spiele gleichzeitig) reichte die
+## Zeitgrenze von 200 s nicht, und es kam keine Zusammenfassung. Die Zahlen zeigen, welcher Teil wie viel kostet.
+func lap(part: String) -> void:
+	var ms := Time.get_ticks_msec() - _lap_ms
+	var fr := Engine.get_physics_frames() - _lap_frames
+	total_ms += ms
+	print("  (Zeit: %s, %d Bilder in %.1f s, %.0f Bilder/s)" % [part, fr, float(ms) / 1000.0, float(fr) / maxf(float(ms) / 1000.0, 0.001)])
+	_lap_ms = Time.get_ticks_msec()
+	_lap_frames = Engine.get_physics_frames()
+
+
 func _initialize() -> void:
+	_lap_ms = Time.get_ticks_msec()
+	_lap_frames = Engine.get_physics_frames()
 	GS = root.get_node("GameState")
 	EV = root.get_node("Events")
 	GS.save_path = "user://check_tram_save.json"
@@ -63,11 +81,16 @@ func _initialize() -> void:
 	await new_main({"systems": "tram", "nocustomers": "1", "nopatrol": "1"})
 	sys = main.systems.get("tram")
 	await part_data()
+	lap("Daten")
 	if sys != null and sys.enabled:
 		await part_run()
+		lap("Fahrt")
 		await part_density()
+		lap("Dichte")
 		await part_obstacles()
+		lap("Hindernisse")
 		await part_services()
+		lap("Halte")
 	main.queue_free()
 	await frames(3)
 	await new_main({"systems": "tram", "nocustomers": "1", "nopatrol": "1"})
@@ -75,10 +98,12 @@ func _initialize() -> void:
 	if sys != null and sys.enabled:
 		park_peds()
 		await part_passengers()
+		lap("Fahrgäste")
 	main.queue_free()
 	await frames(3)
 	await part_off()
-	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+	lap("Aus")
+	print("\n%d Prüfungen, %d Fehler (Gesamtzeit %.0f s)" % [checks, failures, float(total_ms) / 1000.0])
 	quit(1 if failures > 0 else 0)
 
 
@@ -453,7 +478,7 @@ func part_obstacles() -> void:
 	main.add_child(car2)
 	_place_on_track(car2, track1, 215.0)
 	var tr4 = sys.spawn_test_train(0, 100.0, 12.0)
-	await frames(60 * 6)
+	await frames(60 * 4)
 	ok(tr4.v > 8.0, "ein Auto auf dem anderen Gleis stört nicht (Tempo %.1f)" % tr4.v)
 	car2.queue_free()
 	# --- Sprung vor den Zug: zu knapp zum Bremsen, Spieler wird weggestoßen und nimmt Schaden
@@ -466,7 +491,11 @@ func part_obstacles() -> void:
 	pl.velocity = Vector3.ZERO
 	EV.clear_history()
 	var hits_before: int = sys.stats["pushes"]
-	await frames(60 * 4)
+	for push_i in 240:
+		await physics_frame
+		if push_i >= 90 and int(sys.stats["pushes"]) > hits_before:
+			break
+	await frames(30)
 	ok(int(sys.stats["pushes"]) > hits_before, "zu knapp zum Bremsen: der Zug stößt den Spieler weg")
 	ok(GS.health < Balance.HEALTH_MAX - 1.0, "und der Spieler nimmt Schaden (Gesundheit %.0f von %.0f)" % [GS.health, Balance.HEALTH_MAX])
 	var pr2: Vector3 = track.project(pl.global_position, 8.0)
@@ -566,11 +595,14 @@ func part_passengers() -> void:
 	ok(int(pax._target[0]) >= 2 and int(pax._target[1]) >= 2, "tagsüber mindestens 2 je Bahnsteig (Soll %d und %d)" % [pax._target[0], pax._target[1]])
 	var max_count := 0
 	var min_axis := INF
+	# Läuft, bis auf beiden Bahnsteigen jemand wartet (mindestens 900, höchstens 2200 Bilder): früher feste 2200 Bilder
 	for i in 2200:
 		await physics_frame
 		max_count = maxi(max_count, pax.count())
 		if i % 10 == 0:
 			min_axis = minf(min_axis, _pax_axis_min(pax))
+		if i >= 900 and pax.waiting_count(0) >= 1 and pax.waiting_count(1) >= 1 and pax.waiting_count() >= 4:
+			break
 	ok(pax.waiting_count(0) >= 1 and pax.waiting_count(1) >= 1, "tagsüber warten Leute auf beiden Bahnsteigen (%d und %d)" % [pax.waiting_count(0), pax.waiting_count(1)])
 	ok(pax.waiting_count() >= 4, "es warten mehrere (%d)" % pax.waiting_count())
 	ok(min_axis >= B.PAX_AXIS_MIN, "niemand näher als %.1f m an der Gleisachse (kleinster Wert %.2f m)" % [B.PAX_AXIS_MIN, min_axis])
@@ -612,18 +644,25 @@ func part_passengers() -> void:
 		await physics_frame
 		n_left += 1
 	ok(int(pax.stats["boarded"]) > int(before["boarded"]), "Wartende steigen ein und sind weg (eingestiegen %d, zu spät %d)" % [int(pax.stats["boarded"]) - int(before["boarded"]), int(pax.stats["late"]) - int(before["late"])])
-	await frames(600)
 	var moved := 0
 	var gone := 0
-	for pd in start_pos:
-		if not is_instance_valid(pd):
-			gone += 1
-		elif (pd as Node3D).global_position.distance_to(start_pos[pd]) > 8.0:
-			moved += 1
+	for wait_i in 600:
+		await physics_frame
+		if wait_i % 30 != 29:
+			continue
+		moved = 0
+		gone = 0
+		for pd in start_pos:
+			if not is_instance_valid(pd):
+				gone += 1
+			elif (pd as Node3D).global_position.distance_to(start_pos[pd]) > 8.0:
+				moved += 1
+		if moved + gone >= maxi(1, start_pos.size() - 1):
+			break
 	ok(moved + gone >= maxi(1, start_pos.size() - 1), "Aussteigende gehen weg (%d weit gegangen, %d schon verschwunden, von %d)" % [moved, gone, start_pos.size()])
 	# Zu spät: gerade am Gehen, schließen die Türen
 	sys.clear_trains()
-	await frames(400)
+	await frames(120)
 	var late_before := int(pax.stats["late"])
 	var trn2 = sys.sim.spawn_at_stop(track_with, 0.5)
 	sys._add_view(trn2)
@@ -637,7 +676,7 @@ func part_passengers() -> void:
 		ok(int(pax.stats["late"]) > late_before and pax.count_mode("board") == 0, "wer zu spät kommt, steigt nicht mehr ein und wartet weiter")
 	else:
 		ok(false, "niemand ging zur Tür (kein Einstieg zum Prüfen des Zuspätkommens)")
-	await frames(600)
+	await frames(60)
 	sys.clear_trains()
 	# Gefallene und freigegebene Figuren
 	var victim = null
@@ -675,7 +714,11 @@ func part_passengers() -> void:
 	await frames(30)
 	ok(int(pax.stats["fled"]) > fled_before, "nach einem Schuss laufen die Wartenden weg (%d)" % (int(pax.stats["fled"]) - fled_before))
 	ok(pax.count_mode("flee") >= 1, "Fliehende stehen im Ablauf als flee")
-	await frames(2400)
+	# bis die Fliehenden aus dem Ablauf sind (mindestens 300, höchstens 2400 Bilder)
+	for flee_i in 2400:
+		await physics_frame
+		if flee_i >= 300 and pax.count_mode("flee") == 0:
+			break
 	var live := true
 	for rec in pax.recs:
 		live = live and is_instance_valid(rec["ped"])

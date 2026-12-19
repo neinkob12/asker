@@ -27,8 +27,16 @@ static func text() -> String:
 	var warn := ""
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
-	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], stream_text(m) + "\n" + PhysBudget.text()]
+	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s\n%s" % [
+		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], figures_text(), stream_text(m) + "\n" + PhysBudget.text()]
+
+
+## Wie viele Figuren leben und wie weit das von der Obergrenze `MAX_FIGURES` entfernt ist (die Grenze erzwingt nur die Galerie im
+## Testmenü; im Spiel zeigt diese Zeile, ob der Wert je erreicht wird).
+static func figures_text() -> String:
+	var n: int = PersonModel.live_count
+	var cap: int = PersonModel.cap()
+	return "Figuren %d/%d%s" % [n, cap, "  (Grenze erreicht)" if n >= cap else ""]
 
 
 ## Zeile für das Laden nach Bedarf (Auftrag 55): Zellen, Kollisionsformen, Lichter, Physik. Ohne Streamer nur die Physik.

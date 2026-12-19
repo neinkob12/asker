@@ -23,6 +23,7 @@ var _stars: Array[Label] = []
 var _text: Label
 var _arrow: Control
 var _t := 0.0
+var _applied := false                   # `set_state` lief mindestens einmal
 
 
 func setup(cam: Camera3D) -> void:
@@ -57,6 +58,12 @@ func setup(cam: Camera3D) -> void:
 
 
 func set_state(new_level: int, is_seen: bool, is_searching: bool) -> void:
+	# Unverändert: nichts neu setzen (das Blinken der Sterne läuft in `_process` weiter). Die Lage kommt vom System bei jedem
+	# Physik-Schritt und bei jedem Stufenwechsel, nicht erst im Zeichentakt, sonst hinkt die Anzeige (und jede Prüfung, die nur
+	# Physik-Schritte abwartet) um ein Bild hinterher.
+	if _applied and new_level == level and is_seen == seen and is_searching == searching:
+		return
+	_applied = true
 	level = new_level
 	seen = is_seen
 	searching = is_searching
@@ -95,6 +102,9 @@ func _process(delta: float) -> void:
 func arrow_for(world_pos: Vector3, view_size: Vector2) -> Dictionary:
 	if level < B.ARROW_FROM_LEVEL or camera == null or not is_instance_valid(camera) or view_size.x < 4.0 * B.ARROW_MARGIN or view_size.y < 4.0 * B.ARROW_MARGIN:
 		return {}
+	# Kamera nicht im Baum (Spielende, Neuanfang) oder ein Ziel ohne Zahl: kein Pfeil, statt auf einem Nichts zu rechnen
+	if not camera.is_inside_tree() or camera.get_viewport() == null or not world_pos.is_finite():
+		return {}
 	var center := view_size * 0.5
 	var dir := Vector2.ZERO
 	if camera.is_position_behind(world_pos):
@@ -104,7 +114,12 @@ func arrow_for(world_pos: Vector3, view_size: Vector2) -> Dictionary:
 		var sx := to.dot(right)
 		dir = Vector2(signf(sx) if absf(sx) > 0.5 else 1.0, 0.9)
 	else:
+		# `unproject_position` rechnet in Pixeln des Fensters der Kamera; `view_size` ist die Größe der Zeichenfläche. Beide sind im
+		# Spiel gleich, im Headless-Lauf nicht (dort 64 x 64): erst umrechnen, dann vergleichen.
 		var sp := camera.unproject_position(world_pos)
+		var vp_size := camera.get_viewport().get_visible_rect().size
+		if vp_size.x > 1.0 and vp_size.y > 1.0:
+			sp = sp * (view_size / vp_size)
 		if Rect2(Vector2(40, 40), view_size - Vector2(80, 80)).has_point(sp):
 			return {}                            # im Bild: kein Pfeil nötig
 		dir = sp - center

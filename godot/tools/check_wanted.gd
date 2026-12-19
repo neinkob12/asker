@@ -567,13 +567,21 @@ func _check_ems_more() -> void:
 func _check_hud_save() -> void:
 	print("-- Anzeige, Spielstand, Festnahme")
 	calm()
+	# Die Anzeige folgt der Stufe sofort (nicht erst im nächsten Zeichenbild): Ursache der schwankenden Fehler war, dass sie nur in
+	# `_process` nachzog, die Prüfung aber nur Physik-Schritte abwartet (unter Last laufen mehrere davon je Bild).
 	w.set_level(3)
+	ok(w.hud.panel_visible() and w.hud.lit_stars() == 3, "HUD: Stufe 3 steht sofort in der Anzeige")
 	await frames(3)
 	ok(w.hud.panel_visible() and w.hud.lit_stars() == 3, "HUD: drei Sterne leuchten")
+	await process_frame
+	await process_frame
+	ok(w.hud.panel_visible() and w.hud.lit_stars() == 3, "HUD: bleibt nach Zeichenbildern an (kein Verschwinden)")
 	w.set_level(0)
+	ok(not w.hud.panel_visible(), "HUD: Stufe 0 schließt sofort")
 	await frames(3)
 	ok(not w.hud.panel_visible(), "HUD: bei Stufe 0 keine Anzeige")
 	w.set_level(4)
+	ok(w.hud.level == 4, "HUD kennt Stufe 4 ohne Wartezeit")
 	await frames(2)
 	var cam: Camera3D = main.player.camera
 	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 60.0
@@ -584,6 +592,8 @@ func _check_hud_save() -> void:
 	ok(arrow_front.is_empty(), "Streife im Bild: kein Pfeil")
 	w.set_level(2)
 	ok(w.hud.arrow_for(behind, Vector2(1152.0, 648.0)).is_empty(), "unter Stufe 3 gibt es keinen Pfeil")
+	w.set_level(3)
+	ok(not w.hud.arrow_for(behind, Vector2(1152.0, 648.0)).is_empty(), "ab Stufe 3 sofort ein Pfeil zur Streife hinter dir")
 	# Spielstand
 	w.set_level(4)
 	w.description = {"key": "veh:5", "on_foot": false, "model": "kombi", "color_name": "blau", "text": "kombi, blau"}
