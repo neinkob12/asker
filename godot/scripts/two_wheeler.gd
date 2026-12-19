@@ -22,6 +22,17 @@ const SPECS := {
 		"grip": Vector3(0.24, 1.05, -0.4), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.9, 0.04),
 	},
 }
+## Gänge des Fahrrads (Auftrag 55, riders2): `dev` = Weg je Kurbelumdrehung in m (Übersetzung), `kmh` = Höchsttempo, `accel` = Faktor auf die
+## Beschleunigung. Ein höherer Gang tritt sich langsamer (weniger Tritte je Meter), fährt schneller, zieht aber träge an.
+## Bei Höchsttempo sind es in jedem Gang etwa 1,2 Tritte pro Sekunde. Der Roller hat einen Motor und keine Gänge.
+const GEARS := [
+	{"dev": 2.8, "kmh": 11.0, "accel": 1.45},
+	{"dev": 4.4, "kmh": 19.0, "accel": 1.05},
+	{"dev": 5.8, "kmh": 25.0, "accel": 0.8},
+	{"dev": 7.2, "kmh": 31.0, "accel": 0.62},
+	{"dev": 8.6, "kmh": 37.0, "accel": 0.5},
+]
+const DEFAULT_GEAR := 2              # Zählung ab 1
 const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Passant stürzt der Fahrer
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
@@ -52,6 +63,10 @@ var fallen := 0.0                       # 0 steht, 1 liegt auf der Seite (nach e
 var input_throttle := 0.0
 var input_steer := 0.0                  # positiv = links
 var input_boost := false
+var gear := DEFAULT_GEAR                # 1 bis GEARS.size() (nur Fahrrad)
+var back := 0.0                         # Rückwärtstempo (m/s, ≥ 0): S im Stand schiebt das Rad rückwärts aus der Berührung
+var stuck_time := 0.0                   # so lange drückt das Rad schon gegen etwas, ohne voranzukommen (s)
+var _wall_normal := Vector3.ZERO        # waagerechte Normale der letzten Berührung
 var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
 var yaw_rate := 0.0
 var skid_velocity := Vector3.ZERO       # rutscht ohne Fahrer weiter (nach einem Sturz, `skid`), klingt von selbst ab
@@ -189,8 +204,41 @@ func set_rider(look: Dictionary) -> void:
 	sk.add_child(ride_pose)
 
 
+func has_gears() -> bool:
+	return kind == "bike" and RidersBalance.GEARS_ON
+
+
+## Schaltet um `d` Gänge (±1) und gibt den neuen Gang zurück (am Ende der Reihe bleibt er).
+func shift_gear(d: int) -> int:
+	if has_gears():
+		gear = clampi(gear + d, 1, GEARS.size())
+	return gear
+
+
+## Höchsttempo (m/s) im aktuellen Gang (ohne Umschalt-Kraft).
+func gear_max_speed() -> float:
+	if not has_gears():
+		return float(spec["max_speed"])
+	return float(GEARS[gear - 1]["kmh"]) / 3.6
+
+
+## Weg je Kurbelumdrehung (m); 0 = ohne Pedale.
+func gear_development() -> float:
+	if kind != "bike":
+		return 0.0
+	return float(GEARS[gear - 1]["dev"]) if has_gears() else float(spec["cadence"])
+
+
+## Tritte (Kurbelumdrehungen) pro Sekunde bei Tempo `v`.
+func cadence_at(v: float) -> float:
+	var dev := gear_development()
+	return v / dev if dev > 0.0 else 0.0
+
+
 func set_mounted(on: bool) -> void:
 	mounted = on
+	back = 0.0
+	stuck_time = 0.0
 	if rider != null:
 		rider.visible = on
 	if on:
@@ -205,10 +253,12 @@ func set_mounted(on: bool) -> void:
 
 ## Ein Schritt Fahren (aufgerufen von `Riding` in jedem Physikbild, solange jemand fährt).
 func step(delta: float) -> void:
-	var max_v: float = spec["max_speed"]
+	var max_v: float = gear_max_speed()
 	var thr := input_throttle
 	if thr > 0.0:
 		var a: float = spec["boost_accel"] if input_boost else spec["accel"]
+		if has_gears():
+			a *= float(GEARS[gear - 1]["accel"])
 		var cap_v := max_v * (1.12 if input_boost and kind == "bike" else 1.0)
 		speed += a * thr * maxf(1.0 - pow(speed / cap_v, 3.0), 0.0) * delta
 		if speed > cap_v:
@@ -218,10 +268,29 @@ func step(delta: float) -> void:
 	if thr < 0.0:
 		speed = move_toward(speed, 0.0, float(spec["brake"]) * -thr * delta)
 	speed = maxf(speed, 0.0)
+	# Rückwärts (riders2): S im Stand schiebt das Rad langsam zurück, so kommt man von Pfosten und Wänden los
+	if RidersBalance.UNSTICK_ON:
+		if thr < 0.0 and speed < 0.3:
+			back = move_toward(back, RidersBalance.BACK_SPEED, 5.0 * delta)
+		else:
+			back = move_toward(back, 0.0, 8.0 * delta)
 	# Lenken: bei Tempo schlägt der Lenker weniger ein
 	var target := input_steer * float(spec["max_steer"]) / (1.0 + speed * speed * 0.035)
 	steer = move_toward(steer, target, delta * (3.2 if absf(target) > absf(steer) else 4.5))
-	yaw_rate = speed * tan(steer) / float(spec["wheelbase"])
+	yaw_rate = (speed - back) * tan(steer) / float(spec["wheelbase"])
+	# Festgefahren (riders2): Das Rad dreht sich über das Vorderrad weg, auch ohne Tempo; ohne Lenkeingabe von selbst an der
+	# Wand entlang. Nie ohne Berührung, sonst hätte das Rad im Stand eine Drehung.
+	if RidersBalance.UNSTICK_ON and stuck_time > RidersBalance.STUCK_AFTER and back < 0.1:
+		var pivot := RidersBalance.PIVOT_RATE
+		if absf(input_steer) > 0.1:
+			yaw_rate += input_steer * pivot
+		elif _wall_normal != Vector3.ZERO:
+			var tang := Vector3(-_wall_normal.z, 0.0, _wall_normal.x)
+			var f := -global_transform.basis.z
+			if tang.dot(f) < 0.0:
+				tang = -tang
+			# Drehrichtung: Vorwärts f soll sich zu tang drehen (links = positiv um Y)
+			yaw_rate += pivot * 0.7 * signf(f.cross(tang).y)
 	rotate_y(yaw_rate * delta)
 	# Neigung: Fliehkraft gegen Schwerkraft
 	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * 0.6, -0.4, 0.4)
@@ -229,8 +298,8 @@ func step(delta: float) -> void:
 	model.rotation.z = lean
 	# Bewegung
 	var fwd := -global_transform.basis.z
-	velocity.x = fwd.x * speed
-	velocity.z = fwd.z * speed
+	velocity.x = fwd.x * (speed - back)
+	velocity.z = fwd.z * (speed - back)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -242,8 +311,20 @@ func step(delta: float) -> void:
 	distance += Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	# Hindernisse bremsen: das echte Tempo nach vorn begrenzt das Fahrtempo
 	var real_fwd := (-global_transform.basis.z).dot(Vector3(get_real_velocity().x, 0, get_real_velocity().z))
-	if real_fwd < speed:
+	if back > 0.0:
+		back = minf(back, maxf(-real_fwd, 0.0))
+	elif real_fwd < speed:
 		speed = maxf(real_fwd, 0.0)
+	# Festgefahren? Gas liegt an, das Rad kommt aber nicht voran.
+	_wall_normal = Vector3.ZERO
+	for i in get_slide_collision_count():
+		var cn := get_slide_collision(i).get_normal()
+		if cn.y <= 0.6:
+			_wall_normal = Vector3(cn.x, 0.0, cn.z).normalized()
+	if thr > 0.0 and speed < 0.5 and _wall_normal != Vector3.ZERO:
+		stuck_time += delta
+	else:
+		stuck_time = maxf(stuck_time - delta * 0.5, 0.0)
 	# Aufprall?
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
@@ -280,8 +361,10 @@ func _animate(delta: float) -> void:
 		wheel_f.rotation.x -= speed / r * delta
 	if fork != null:
 		fork.basis = Basis(_axis, steer * 0.9)
-	if crank != null and float(spec["cadence"]) > 0.0:
-		var cadence := TAU * speed / float(spec["cadence"])
+	if crank != null and gear_development() > 0.0:
+		# Freilauf: rollt das Rad aus (kein Treten), stehen die Pedale; sonst folgt die Kurbel dem Tempo und dem Gang
+		var pedalling := input_throttle > 0.0 or not has_gears()
+		var cadence := TAU * cadence_at(speed) if pedalling else 0.0
 		_crank_angle -= cadence * delta
 		crank.rotation.x = _crank_angle
 
@@ -335,6 +418,8 @@ func skid(vel: Vector3) -> void:
 ## Der Fahrer verschwindet samt Haltung (das Rad wird danach vom Spieler gefahren, `Riding.mount` setzt dessen Figur ein).
 func clear_rider() -> void:
 	if rider != null and is_instance_valid(rider):
+		if rider.get_parent() != null:
+			rider.get_parent().remove_child(rider)       # sofort aus dem Baum, nicht erst am Ende des Bildes
 		rider.queue_free()
 	rider = null
 	ride_pose = null

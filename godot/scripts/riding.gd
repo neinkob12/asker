@@ -56,6 +56,10 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 	cam.far = 900.0
 	_rig.add_child(cam)
 	_spawn_from_world()
+	# Gänge des Fahrrads (riders2): Mausrad, Bild hoch/runter oder C/X
+	if RidersBalance.GEARS_ON:
+		Controls.add_key("gear_up", KEY_C, "C / Bild hoch / Mausrad  Gang höher (Fahrrad)")
+		Controls.add_key("gear_down", KEY_X, "X / Bild runter / Mausrad  Gang tiefer (Fahrrad)")
 
 
 # --- Aufstellen ---
@@ -188,6 +192,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_orbit_idle = 0.0
 		if event.is_action_pressed("interact"):
 			dismount()
+		elif RidersBalance.GEARS_ON and mounted.has_gears():
+			var d := 0
+			if event.is_action_pressed("gear_up") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEUP):
+				d = 1
+			elif event.is_action_pressed("gear_down") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEDOWN):
+				d = -1
+			elif event is InputEventMouseButton and event.pressed:
+				if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+					d = 1
+				elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+					d = -1
+			if d != 0:
+				shift_gear(d)
 		return
 	if event.is_action_pressed("interact") and hint != "" and player.active and player.can_act():
 		var w := nearest_mountable()
@@ -368,10 +385,24 @@ func _physics_process(delta: float) -> void:
 			hint = "E  Aufsteigen"
 
 
+## Schaltet das Rad des Spielers um d Gänge (±1). Gibt den neuen Gang zurück, 0 ohne Fahrrad.
+func shift_gear(d: int) -> int:
+	if mounted == null or not mounted.has_gears():
+		return 0
+	var before := mounted.gear
+	var g := mounted.shift_gear(d)
+	if g != before:
+		Sfx.play("cloth", -14.0)
+	return g
+
+
 func speed_text() -> String:
 	if mounted == null:
 		return ""
-	return "%d km/h" % int(round(mounted.speed * 3.6))
+	var kmh := int(round(mounted.speed * 3.6))
+	if mounted.has_gears():
+		return "Gang %d/%d   %d km/h" % [mounted.gear, TwoWheeler.GEARS.size(), kmh]
+	return "%d km/h" % kmh
 
 
 func _place_camera(delta: float) -> void:

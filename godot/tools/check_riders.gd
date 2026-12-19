@@ -72,6 +72,10 @@ func _initialize() -> void:
 		await _check_physics()
 		_finish()
 		return
+	if only == "riders2":
+		await _check_riders2()
+		_finish()
+		return
 	if only == "edge":
 		await _check_edges()
 		await _check_new_game()
@@ -94,6 +98,7 @@ func _initialize() -> void:
 	await _check_edges()
 	await _check_hygiene()
 	await _check_new_game()
+	await _check_riders2()
 	_finish()
 
 
@@ -921,3 +926,149 @@ func _check_hygiene() -> void:
 	# Spielstand
 	var d: Dictionary = rs._save_section()
 	ok(int(d["pulled"]) >= 1 and int(d["bikes_down"]) >= 3, "Zähler im Spielstand: gezogen %d, Räder gestürzt %d" % [int(d["pulled"]), int(d["bikes_down"])])
+
+
+## Strang riders2: kein Doppel-Fahrer beim Abschuss, Gänge des Fahrrads, Loskommen an einer Laterne.
+func _check_riders2() -> void:
+	print("riders2: ein Fahrer, nicht zwei")
+	var body: Node = spawn("bike")
+	ok(body != null and body.has_rider(), "Radfahrer für den Abschuss")
+	if body != null:
+		var res: Dictionary = rs.knock_off(body, {"cause": "shot", "zone": "torso", "damage": 12.0, "impulse": Vector3(1, 0, 0)})
+		ok(bool(res["ok"]), "Fahrer abgeworfen")
+		var bike = res["bike"]
+		# sofort, im selben Bild: auf dem Rad sitzt niemand mehr
+		var sitting: Node = bike.two.find_child("Skeleton3D", true, false) if bike != null and bike.two != null else null
+		ok(bike != null and bike.two != null and bike.two.rider == null and sitting == null, "auf dem Rad sitzt sofort niemand mehr")
+		var ped = res["ped"]
+		await frames(1)
+		ok(not ped.visible, "der Passant erscheint erst mit der Ragdoll (kein Standbild neben dem Rad)")
+		await frames(4)
+		ok(ped.visible, "Passant ist sichtbar, sobald er fällt")
+		var figures := 0
+		for f in get_nodes_in_group("pedestrians"):
+			if f == ped:
+				figures += 1
+		ok(figures == 1, "genau eine Figur für den Fahrer (%d)" % figures)
+		await frames(240)
+		# nach dem Liegenbleiben ist das Rad leer
+		var empty := true
+		for w in main.riding.wheelers:
+			if is_instance_valid(w) and w.rider != null and not w.mounted:
+				empty = false
+		ok(empty, "kein liegendes Rad trägt einen Fahrer")
+	print("riders2: Gänge")
+	var tw = null
+	for cand in main.riding.wheelers:
+		if is_instance_valid(cand) and cand.kind == "bike" and cand.fallen == 0.0 and not cand.mounted:
+			tw = cand
+			break
+	ok(tw != null, "ein Fahrrad für die Gänge")
+	if tw == null:
+		return
+	ok(tw.gear == 2, "Standardgang ist 2")
+	var prev_dev := 0.0
+	var prev_max := 0.0
+	var mono := true
+	var cad_ok := true
+	for g in range(1, tw.GEARS.size() + 1):
+		tw.gear = g
+		var dev: float = tw.gear_development()
+		var mx: float = tw.gear_max_speed()
+		if dev <= prev_dev or mx <= prev_max:
+			mono = false
+		var cad: float = tw.cadence_at(mx)
+		if cad > 1.6 or cad < 0.8:
+			cad_ok = false
+		prev_dev = dev
+		prev_max = mx
+		print("    Gang %d: %.1f m je Tritt, Höchsttempo %.0f km/h, %.2f Tritte/s bei Höchsttempo" % [g, dev, mx * 3.6, cad])
+	ok(mono, "höherer Gang: längere Übersetzung und höheres Höchsttempo")
+	ok(cad_ok, "bei Höchsttempo 0,8 bis 1,6 Tritte pro Sekunde in jedem Gang")
+	ok(tw.cadence_at(5.0) > 0.0 and tw.cadence_at(5.0) < 1.6, "Gang 5 tritt bei 18 km/h entspannt (%.2f Tritte/s)" % tw.cadence_at(5.0))
+	tw.gear = 5
+	var slow_5: float = tw.cadence_at(5.0)
+	tw.gear = 2
+	ok(tw.cadence_at(5.0) > slow_5, "niedriger Gang tritt bei gleichem Tempo schneller")
+	# Anfahren: Gang 1 ist nach 2 s schneller als Gang 5, Gang 5 am Ende schneller
+	var res_speed := {}
+	var home: Transform3D = tw.global_transform
+	for g in [1, 5]:
+		tw.gear = g
+		tw.speed = 0.0
+		tw.input_throttle = 1.0
+		tw.input_steer = 0.0
+		for i in 1200:
+			tw.step(1.0 / 60.0)
+			if i % 20 == 0:
+				tw.global_transform = home          # frei im Raum: immer wieder an den Start, damit nichts im Weg steht
+				await physics_frame
+			if i == 119:
+				res_speed[str(g) + "a"] = tw.speed
+		res_speed[str(g) + "b"] = tw.speed
+		tw.input_throttle = 0.0
+		tw.speed = 0.0
+		tw.global_transform = home
+		await frames(2)
+	ok(res_speed["1a"] > res_speed["5a"], "Gang 1 zieht schneller an (%.1f gegen %.1f m/s nach 2 s)" % [res_speed["1a"], res_speed["5a"]])
+	ok(res_speed["5b"] > res_speed["1b"] + 3.0, "Gang 5 erreicht mehr Höchsttempo (%.1f gegen %.1f m/s)" % [res_speed["5b"], res_speed["1b"]])
+	tw.gear = 2
+	main.riding.mount(tw)
+	ok(main.riding.shift_gear(1) == 3 and main.riding.shift_gear(-1) == 2, "Umschalten hoch und runter")
+	tw.gear = 5
+	ok(main.riding.shift_gear(1) == 5, "über Gang 5 geht es nicht")
+	tw.gear = 1
+	ok(main.riding.shift_gear(-1) == 1, "unter Gang 1 geht es nicht")
+	ok(main.riding.speed_text().begins_with("Gang 1/5"), "Anzeige nennt den Gang: %s" % main.riding.speed_text())
+	main.riding.dismount()
+	tw.gear = 2
+	print("riders2: an der Laterne loskommen")
+	for variant in ["gas", "lenken", "zurueck"]:
+		var lamp := StaticBody3D.new()
+		lamp.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.14
+		cyl.height = 4.0
+		cs.shape = cyl
+		lamp.add_child(cs)
+		main.add_child(lamp)
+		var base: Transform3D = tw.global_transform
+		var fwd: Vector3 = -base.basis.z
+		lamp.global_position = base.origin + fwd * 1.05 + Vector3(0, 2.0, 0)
+		tw.velocity = Vector3.ZERO
+		tw.speed = 0.0
+		tw.input_steer = 0.0
+		tw.input_throttle = 0.0
+		await frames(3)
+		var start: Vector3 = tw.global_position
+		var lamp_pos: Vector3 = lamp.global_position
+		var t_free := -1.0
+		for i in 150:
+			match variant:
+				"gas":
+					tw.input_throttle = 1.0
+				"lenken":
+					tw.input_throttle = 1.0
+					tw.input_steer = 1.0
+				"zurueck":
+					tw.input_throttle = -1.0
+			tw.step(1.0 / 60.0)
+			await physics_frame
+			var away := Vector2(tw.global_position.x - lamp_pos.x, tw.global_position.z - lamp_pos.z).length()
+			var moved := Vector2(tw.global_position.x - start.x, tw.global_position.z - start.z).length()
+			if i % 15 == 0 and OS.get_environment("R2DBG") != "":
+				print("      ", variant, " t=", i, " moved=", snappedf(moved, 0.01), " away=", snappedf(away, 0.01), " v=", snappedf(tw.speed, 0.01), " stuck=", snappedf(tw.stuck_time, 0.01), " yaw=", snappedf(tw.rotation.y, 0.01), " n=", tw._wall_normal)
+			var done: bool = (moved > 0.5 and tw.speed > 1.0 and tw._wall_normal == Vector3.ZERO and tw.stuck_time < 0.05) if variant != "zurueck" else moved > 0.7
+			if done and t_free < 0.0:
+				t_free = float(i + 1) / 60.0
+				break
+		ok(t_free > 0.0 and t_free <= 2.0, "%s: an der Laterne in %.2f s losgekommen (höchstens 2 s)" % [variant, t_free])
+		tw.input_throttle = 0.0
+		tw.input_steer = 0.0
+		lamp.queue_free()
+		tw.global_position = start
+		tw.global_transform = base
+		tw.stuck_time = 0.0
+		tw.back = 0.0
+		await frames(2)
