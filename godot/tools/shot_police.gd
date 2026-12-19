@@ -20,48 +20,64 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Ohne die ganze Stadt: nur Karosserie, Lichtbalken und Frontblitzer auf einem dunklen Boden (schnell, auch unter Last)
 	var out := _arg("bild", "")
-	var gs: Node = root.get_node("GameState")
-	gs.save_path = "user://shot_police_save.json"
-	gs.autosave_enabled = false
-	gs.delete_save()
-	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic", "new": "1", "hour": "21", "nohud": "1", "nocustomers": "1"}
-	root.add_child(main)
-	var n := 0
-	while not main.game_ready and n < 1200:
-		await physics_frame
-		n += 1
-	var tr: Node = main.systems.get("traffic")
-	var v: TrafficVeh = tr.emergency_dispatch("police", main.player.global_position, {"away": 5.0})
-	if v == null:
-		print("kein Streifenwagen")
-		quit(1)
-		return
+	var model := _arg("modell", "limousine")
+	var TB = load("res://scripts/life/traffic/traffic_balance.gd")
+	var dims: Array = TB.DIMS[model]
+	var v := TrafficVeh.new()
+	v.kind = _arg("art", "police")
+	v.model = model
+	v.hl = float(dims[0])
+	v.hw = float(dims[1])
 	v.siren = true
+	var car := Node3D.new()
+	root.add_child(car)
+	var mi := MeshInstance3D.new()
+	mi.mesh = CarModels.merged(model)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = TB.EM_PAINT.get(v.kind, Color(0.8, 0.8, 0.85))
+	mat.roughness = 0.4
+	mi.material_override = mat
+	car.add_child(mi)
+	var em := TrafficEmergency.new()
+	car.add_child(em)
+	em.setup(v)
+	em.tick(0.2)
+	for k in 3:
+		em.tick(TrafficEmergency.FLASH_STEP + 0.01)    # beide Seiten haben geleuchtet; das Bild zeigt einen Schritt
+	var floor_mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(40, 40)
+	floor_mi.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.12, 0.12, 0.14)
+	floor_mi.material_override = fm
+	root.add_child(floor_mi)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 30, 0)
+	sun.light_energy = 0.9
+	root.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.05, 0.06, 0.1)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.55, 0.7)
+	env.environment.ambient_light_energy = 0.7
+	root.add_child(env)
 	cam = Camera3D.new()
-	cam.fov = 55.0
-	cam.far = 300.0
+	cam.fov = 50.0
 	root.add_child(cam)
 	cam.make_current()
-	for i in 20:
-		await physics_frame
-	# Wagen anhalten
-	v.speed = 0.0
-	for who in ["vorn", "hinten"]:
-		var sign := 1.0 if who == "vorn" else -1.0
-		var d := v.dir
-		var right := TrafficNet.right_of(d)
-		var at := Vector3(v.pos.x, 1.2, v.pos.y)
-		var eye := at + Vector3(d.x, 0.0, d.y) * 6.0 * sign + Vector3(right.x, 0.0, right.y) * 3.0 + Vector3.UP * 1.9
-		main.player.global_position = Vector3(eye.x, 0.3, eye.z)
-		for i in 6:
-			v.speed = 0.0
+	# Vorn ist -Z
+	for who in _arg("seiten", "vorn").split(","):
+		em._set_lamps(1 if who == "vorn" else 2)
+		var z := -1.0 if who == "vorn" else 1.0
+		cam.global_position = Vector3(3.2, 2.0, 5.5 * z)
+		cam.look_at(Vector3(0, 0.9, 0), Vector3.UP)
+		for i in 3:
 			await process_frame
-		at = Vector3(v.pos.x, 1.2, v.pos.y)
-		eye = at + Vector3(v.dir.x, 0.0, v.dir.y) * 6.0 * sign + Vector3(right.x, 0.0, right.y) * 3.0 + Vector3.UP * 1.9
-		cam.global_position = eye
-		cam.look_at(at, Vector3.UP)
 		await RenderingServer.frame_post_draw
 		var path := "%s_%s.png" % [out, who]
 		root.get_texture().get_image().save_png(path)

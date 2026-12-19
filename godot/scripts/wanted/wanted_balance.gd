@@ -91,7 +91,6 @@ const COVER_ENABLED := true              # Beamte gehen hinter ihren Streifenwag
 const COVER_FROM_LEVEL := 3
 const COVER_BEHIND := 1.6                # so weit hinter der Karosserie (von der Fahndungsstelle aus gesehen) steht der Beamte
 const COVER_HOLD := 14.0                 # so lange bleiben sie in Deckung, dann rücken sie vor (Sekunden)
-const COVER_SEARCH := 10.0               # so weit sucht ein Beamter nach einem anderen Wagen als Deckung (Meter)
 const COVER_RAIL_CLEAR := 3.5            # Deckung liegt mindestens so weit von Gleisen weg (Meter)
 const RADIO_ENABLED := true              # ein Schuss in Sichtweite einer Streife ruft Verstärkung früher (false: wie vorher)
 const RADIO_RANGE := 55.0                # so weit darf der Beamte vom Schuss weg sein

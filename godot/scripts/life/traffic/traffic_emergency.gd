@@ -23,6 +23,7 @@ const SIREN_LOW := 440.0                 # Hz
 const SIREN_HIGH := 587.0
 const STRIPE_COLORS := {"police": Color(0.1, 0.22, 0.62), "ambulance": Color(0.9, 0.35, 0.05), "fire": Color(0.95, 0.95, 0.9)}
 const LABELS := {"police": "POLIZEI", "ambulance": "RETTUNG", "fire": "FEUERWEHR"}
+const STRIPE_LENGTH := 1.25              # Länge des Seitenstreifens als Vielfaches der halben Wagenlänge (die Enden der Karosserie verjüngen sich)
 const BAR_LENGTH := 0.3                  # Tiefe des Lichtbalkens (Meter)
 const BAR_SINK := 0.04                   # der Fuß sitzt so tief im Dach (das Dach ist leicht gewölbt)
 static var _roof_cache: Dictionary = {}
@@ -95,15 +96,18 @@ static func roof_of(model: String) -> Dictionary:
 	var z1 := -99.0
 	var hw := 0.0
 	var front_h := 0.0
+	var side_x := 0.0
 	for si in mesh.get_surface_count():
 		for v in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			if v.y > 0.55 and v.y < 0.92 and absf(v.z) < 1.4:
+				side_x = maxf(side_x, absf(v.x))     # Flanke auf Türhöhe (ohne Spiegel und Radkästen darüber)
 			if v.y > top - 0.05:
 				z0 = minf(z0, v.z)
 				z1 = maxf(z1, v.z)
 				hw = maxf(hw, absf(v.x))
 			if v.z < front_z + 0.15:
 				front_h = maxf(front_h, v.y)
-	var info := {"top": top, "roof_z0": z0, "roof_z1": z1, "roof_half_w": hw, "front_z": front_z, "front_h": front_h}
+	var info := {"top": top, "roof_z0": z0, "roof_z1": z1, "roof_half_w": hw, "front_z": front_z, "front_h": front_h, "side_x": side_x}
 	_roof_cache[model] = info
 	return info
 
@@ -135,7 +139,7 @@ func setup(v: TrafficVeh) -> void:
 	var roof_len: float = float(roof["roof_z1"]) - float(roof["roof_z0"])
 	# Mitte der flachen Dachfläche; auf einem langen Dach (Kastenwagen) im vorderen Drittel
 	var bar_z: float = (float(roof["roof_z0"]) + float(roof["roof_z1"])) * 0.5 if roof_len < 2.0 else float(roof["roof_z0"]) + roof_len * 0.3
-	var bar_w := clampf(float(roof["roof_half_w"]) * 2.0 + 0.3, 0.7, v.hw * 1.25)
+	var bar_w := clampf(float(roof["roof_half_w"]) * 2.0 + 0.2, 0.7, v.hw * 1.0)
 	var h := top - BAR_SINK                  # Unterkante des Balkens
 	var bar_mat := StandardMaterial3D.new()
 	bar_mat.albedo_color = Color(0.1, 0.1, 0.12)
@@ -188,10 +192,11 @@ func setup(v: TrafficVeh) -> void:
 	for side in [-1.0, 1.0]:
 		var st := MeshInstance3D.new()
 		var stm := BoxMesh.new()
-		stm.size = Vector3(0.03, 0.2, v.hl * 1.7)
+		stm.size = Vector3(0.03, 0.2, v.hl * STRIPE_LENGTH)
 		st.mesh = stm
 		st.material_override = _stripe_cache[key]
-		st.position = Vector3(side * (v.hw + 0.005), 0.78, 0.0)
+		var flank: float = float(roof["side_x"]) if float(roof["side_x"]) > 0.3 else v.hw
+		st.position = Vector3(side * (flank + 0.005), 0.78, 0.0)
 		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(st)
 		var label := Label3D.new()
@@ -202,7 +207,7 @@ func setup(v: TrafficVeh) -> void:
 		label.outline_size = 0
 		label.shaded = false
 		label.double_sided = false
-		label.position = Vector3(side * (v.hw + 0.03), 1.03, 0.0)
+		label.position = Vector3(side * (flank + 0.03), 1.03, 0.0)
 		label.rotation.y = PI * 0.5 if side > 0.0 else -PI * 0.5
 		add_child(label)
 	_light = OmniLight3D.new()
