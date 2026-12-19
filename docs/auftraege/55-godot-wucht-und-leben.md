@@ -93,12 +93,17 @@ Daten x nach Osten, y nach Norden; Godot x gleich, **z = −y**, y = Höhe. Kart
 * **Lastabhängig:** Zeitprüfungen (`check_traffic` unter 1,5 ms, `check_shops` Bauzeit) und die langen Läufe (`check_stream` etwa 6 Minuten allein,
   `check_long`) fallen bei Rechnerlast über 10 aus; `check_impact` (Bahn erfasst Passanten im Gleis) und `check_actions` (E-Taste) waren je einmal
   unter Last rot und in der Wiederholung grün.
-* **Funde der Szenarien und Zufallsläufe auf dem fertigen Stand (19.12., 01:30 UTC):** `check_scenarios` 155/160 (Fehler: „die Bahn erfasst den
-  Passanten“ im Szenario Bahn; Fahrgäste und ein Streifenbeamter hängen über 60 s im Zustand ORDER an der Haltestelle), `check_monkey` Samen 2 und 7
-  je 2 Fehler (dieselben hängenden Fahrgäste; Samen 7 und `--akteure=0` zusätzlich Passanten unter dem Boden: y −16869 bei x 37, z −220 und y −799 bei
-  x 221, z −4). **Mit `-- --stream=0` ist Samen 2 sauber (8/0)**, mit `-- --akteure=0` nicht: Die Ursache liegt im Laden nach Bedarf (Teil A,
-  Kollisionsformen der Welt und der Knochen nach Abstand) oder in den ungeschalteten Stellen von Teil B. Ein Fehlersucher arbeitet im Zweig
-  `ws/streamfix`; steht das Ergebnis nicht unten, ist es offen. Wiederholen: `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=2 [--stream=0|--akteure=0]`.
+* **Szenarien und Zufallsläufe (19.12., 02:25 UTC, nach dem Zusammenführen von `streamfix`):** `check_scenarios` 158/160, `check_monkey` Samen 2
+  (8/0), 5 (8/0), 7 (9/0) sauber, Samen 11: 5/1. Gefunden und behoben: Stadtbahn-Fahrgäste liefen gegen Masten und die Wand des Wartehäuschens und
+  wurden vom Fahrgast-System endlos neu geschickt (hingen über 60 s im Zustand ORDER); sie erkennen jetzt, dass sie festsitzen, und werden umgesetzt
+  (`tram_passengers.gd`, `check_streamfix` 17/0, `docs/fixes.md`). Das Laden nach Bedarf war nicht die Ursache (das Blockieren trat mit `--stream=0`
+  ebenso auf, der Zufallslauf war dort nur zufällig sauber).
+  **Offen:** (1) Szenario „Bahn erfasst den Passanten“ schlägt nur im Gesamtlauf fehl (nach den früheren Szenarien; allein mit `--nur=bahn` 24/0, auch
+  mit `--stream=0` und `--akteure=0`): vermutlich Zustand, den ein früheres Szenario hinterlässt; nicht untersucht. (2) Zufallslauf Samen 11:
+  ein per Testmenü erzeugtes Auto liegt bei x −115, z −191 unter dem Boden (y −3,2). (3) Passanten unter dem Boden (y −16869 bei x 37, z −220; y −799
+  bei x 221, z −4) im Zufallslauf früherer Stände, nicht wieder aufgetreten und nicht erklärt (am Kartenrand, vermutlich außerhalb der Welt-Kollision).
+  (4) Die Streifen-Änderung in `patrol.gd` (Begleiter, der nicht zum Leiter kommt) ist durch keine eigene Prüfung belegt.
+  Wiederholen: `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=11`, Teile mit `tools/check_scenarios.sh -- --nur=bahn`.
 * **Offen laut Strängen:** keine eigenen Klänge für Splittern und Treffer, keine Übergabe-Animation beim Ausrauben, keine eigene Handpose für das
   Ding in der Hand, Schießen aus dem Auto ohne Hand und offenes Fenster, Wurfdinge stoßen nicht an den Spieler; Fall durch den Boden im Zufallslauf
   nicht reproduziert, aber nicht geklärt; Café-Gäste nach 22 Uhr im echten Spiel nicht angesehen.

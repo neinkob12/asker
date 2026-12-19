@@ -79,7 +79,7 @@ func _initialize() -> void:
 		only = only_arg.split(",")
 	repeats = int(_arg("wiederholungen", "10"))
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "all", "nocustomers": "1", "nopatrol": "1", "hour": "12", "new": "1"}
+	main.args = {"systems": "all", "nocustomers": "1", "nopatrol": "1", "hour": "12", "new": "1", "stream": _arg("stream", "1"), "akteure": _arg("akteure", "1")}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
