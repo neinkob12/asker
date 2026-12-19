@@ -172,6 +172,7 @@ func _physics_process(delta: float) -> void:
 			throwing.charging = false
 			hud_ui.set_bar(false)
 		melee.holding = false
+		hud_ui.set_held(driveby.hint())                 # im Auto: Hinweis zum Schießen aus dem Fenster
 	melee.tick(delta)
 	if foot and Input.is_action_just_pressed("drop_item"):
 		throwing.drop_held()

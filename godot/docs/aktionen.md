@@ -22,16 +22,19 @@ alles ab; jede Fähigkeit hat außerdem einen eigenen Schalter (`ROB_ENABLED`, `
 | Nahkampf | `action_melee.gd` (`ActionMelee`) | schwerer Schlag, Kombination, Ausweichen, Schubsen, Ausdauer |
 | Anzeige | `actions_hud.gd` (`ActionsHud`) | Balken, Hinweiszeile, Ausdauer, „in der Hand“; eigene Ebene im Glas-Look |
 
-Prüfung: `godot --headless --path godot --script tools/check_actions.gd` (Zahlen statt Bild: Verteilungen über viele Samen, dann das
-Spiel mit `--systems=crime,shops,cheats,actions`). Endet immer mit `quit()`.
+Prüfung: `godot --headless --path godot --script tools/check_actions.gd` (133 Prüfungen, Zahlen statt Bild: Verteilungen über viele Samen,
+dann das Spiel mit `--systems=crime,shops,cheats,actions`, auch die Eingabewege: linke Maustaste als Tipp, Halten und Wurf, E im Rücken,
+mit Waffe und vor der Flasche). Endet immer mit `quit()`. Haken für Prüfskripte: `test_hold` (E gehalten), `test_attack`,
+`test_captured` (Maus erfasst, ohne Fenster nicht möglich).
 
 ## Kleine Eingriffe außerhalb des Ordners
 
 * `player.gd`: `invuln_left` (Unverwundbarkeit, `take_damage` tut dann nichts), `attack_hooked` (das System übernimmt die linke Maustaste),
   `punch_now()` (ein Schlag von außen). Ohne das System bleibt alles wie vorher.
-* `weapons/armory.gd`: `car_ok_fn` (Callable): Im Auto steckt die Waffe nur weg, wenn es `false` meldet; sonst überlässt das Arsenal
+* `weapons/armory.gd`: `shot_exclude` (Körper, durch die ein Schuss geht) und `car_ok_fn` (Callable): Im Auto steckt die Waffe nur weg, wenn es `false` meldet; sonst überlässt das Arsenal
   Schießen und Nachladen im Auto dem System `actions`.
 * `crime/crime_balance.gd` und `wanted/wanted_balance.gd`: Verbrechen `robbery_ped` und `pickpocket`.
+* `main.gd`: eine Zeile in `SYSTEMS`, eine Zeile in `HELP_TEXT`.
 * `crime/crime_system.gd` (`_watch_aim`): Eine eben ausgeraubte Figur wird `ROB_FREE_SECONDS` lang nicht gleich wieder bedroht
   (Meta `rob_free_until` an der Figur), sonst risse das Zielen sie aus dem Weglaufen.
 
@@ -67,7 +70,7 @@ schlägt zu (`PICK_NOTICED_FIGHT` 40 %, sonst weg), und die Polizei kann es sehe
 
 **Schießen aus dem Auto.** Im Auto (nicht auf Rad und Roller) bleibt eine erlaubte Fernwaffe in der Hand. Der Schuss geht von der Mündung
 am linken Fenster (`DRIVEBY_ORIGIN`) zu dem Punkt, den die Kamera ansieht, mit mehr Streuung als zu Fuß (`DRIVEBY_SPREAD` 2,6° plus 0,12°
-je m/s Tempo, höchstens 9°). Zu sehen sind nur Mündungsfeuer und der Ton, keine Hand. Schrotflinte, Schläger und Messer stecken beim
+je m/s Tempo, höchstens 9°). Zu sehen sind nur Mündungsfeuer und der Ton, keine Hand; unten in der Bildmitte steht die Zeile „Fenster: Linke Maustaste schießt · R lädt nach · Q steckt weg“. Der Strahl geht durch das eigene Auto (`Armory.shot_exclude`). Schrotflinte, Schläger und Messer stecken beim
 Einsteigen weg. Das Arsenal meldet den Schuss wie jeden anderen (`weapon_fired`, `crime`): Zeugen, Panik und Polizei reagieren wie gewohnt.
 
 **Werfen.** Flaschen und Dosen liegen vereinzelt vor Kneipen, Kiosken und Spätis (fest aus `THROW_LOT_SEED`, höchstens `THROW_LOT_MAX`,
@@ -109,6 +112,8 @@ nicht von Hand gespielt: Wie es sich anfühlt, muss der Spieler später beurteil
 
 ## Bekannte Grenzen
 
+* Wurfdinge liegen in der Welt, der Spieler stößt aber nicht an sie (Ausnahme in der Kollision), weil er Körper sonst nicht besteigt.
+* Ausrauben hat keine Übergabe-Animation der Hände (nur Ton), der Taschendiebstahl lässt die Hand das Bargeld nehmen (`start_handover`).
 * Neue Klänge für Flaschensplittern fehlen (vorhandene Töne).
 * Das Ding in der Hand ist ein einfacher Körper an der rechten Hand (keine eigene Haltung in `hands.gd`).
 * Das Schießen aus dem Auto zeigt keine Hand und kein offenes Fenster, nur Feuer und Ton.

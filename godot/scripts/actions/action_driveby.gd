@@ -42,6 +42,19 @@ func car_ok() -> bool:
 	return ActionsBalance.DRIVEBY_ENABLED and armory != null and in_car() and bool(armory.call("drawn")) and weapon_ok(String(armory.get("current")))
 
 
+## Zeile unten in der Bildmitte im Auto: wie man aus dem Fenster schießt (leer, wenn es nicht passt).
+func hint() -> String:
+	if not ActionsBalance.DRIVEBY_ENABLED or armory == null or not in_car():
+		return ""
+	if car_ok():
+		return "Fenster: Linke Maustaste schießt · R lädt nach · Q steckt weg"
+	var owned: Dictionary = armory.get("owned")
+	for id in ActionsBalance.DRIVEBY_ALLOWED:
+		if owned.has(id):
+			return "Q  Waffe ziehen (aus dem Fenster schießen)"
+	return ""
+
+
 func muzzle_world() -> Vector3:
 	var v := sys.game.get("current_vehicle") as Node3D
 	return v.to_global(ActionsBalance.DRIVEBY_ORIGIN) if v != null else sys.player.global_position

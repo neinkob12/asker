@@ -588,6 +588,8 @@ func _check_driveby() -> void:
 	armory.draw("pistol")
 	await frames(3)
 	ok(armory.armed() and db.car_ok(), "Pistole bleibt im Auto in der Hand (nicht weggesteckt)")
+	await frames(3)
+	ok(db.hint().begins_with("Fenster") and act.hud_ui.held_label.visible, "im Auto steht die Zeile „%s“" % db.hint())
 	armory.holster()
 	armory.give("shotgun")
 	armory.draw("shotgun")
