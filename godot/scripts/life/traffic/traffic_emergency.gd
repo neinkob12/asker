@@ -39,7 +39,6 @@ var _lamps_b: Array[MeshInstance3D] = []   # rechte Seite (rot beziehungsweise b
 var _light: OmniLight3D
 var _siren: AudioStreamPlayer3D
 var _t := 0.0
-var _phase := false
 var _siren_on := false
 var _bar_pos := Vector3.ZERO
 var _step := 0
