@@ -695,7 +695,7 @@ func _try_ram(u: Dictionary, v: TrafficVeh) -> void:
 
 ## Deckungspunkt für einen Beamten: hinter dem nächsten Fahrzeug der Einsatzfahrzeuge (eigener Wagen zuerst), von der
 ## Fahndungsstelle aus gesehen auf der abgewandten Seite, nicht an Gleisen. Gibt `Vector3.INF` zurück, wenn nichts passt.
-func cover_point(from: Vector3, v: TrafficVeh) -> Vector3:
+func cover_point(_from: Vector3, v: TrafficVeh) -> Vector3:
 	var away := Vector2(v.pos.x - last_known.x, v.pos.y - last_known.z)
 	if away.length() < 0.5:
 		away = v.dir
@@ -711,8 +711,8 @@ func cover_point(from: Vector3, v: TrafficVeh) -> Vector3:
 	return w
 
 
-## Liegt `p` näher als `clear` Meter an einem Gleis der Stadtbahn?
-func _near_rail(p: Vector3, clear: float) -> bool:
+## Liegt `p` näher als `gap` Meter an einem Gleis der Stadtbahn?
+func _near_rail(p: Vector3, gap: float) -> bool:
 	if not _rails_read:
 		_rails_read = true
 		var systems: Dictionary = game.get("systems") if game != null and game.get("systems") != null else {}
@@ -726,7 +726,7 @@ func _near_rail(p: Vector3, clear: float) -> bool:
 			var a := Vector2(pts[i].x, pts[i].z)
 			var b := Vector2(pts[i + 1].x, pts[i + 1].z)
 			var c := Geometry2D.get_closest_point_to_segment(q, a, b)
-			if c.distance_to(q) < clear:
+			if c.distance_to(q) < gap:
 				return true
 	return false
 
