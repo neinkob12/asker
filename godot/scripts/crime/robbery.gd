@@ -249,9 +249,7 @@ func _spawn_pile(amount: float) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.36, 0.52, 0.34)      # Geldscheine, neutrales Grün
 	m.material_override = mat
-	var root: Node = get_tree().current_scene
-	if root == null:
-		return
+	var root: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	root.add_child(m)
 	m.global_position = _counter + Vector3(0, 0.03, 0)
 	pile = m

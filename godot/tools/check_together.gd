@@ -139,6 +139,11 @@ func _initialize() -> void:
 			var fin := events_named("robbery_finished")
 			ok(fin.size() == 1 and bool(fin[0].get("success", false)), "der Überfall gelingt")
 			var range_v: Array = CrimeBalance.LOOT.get("kneipe", CrimeBalance.LOOT["default"])
+			# Die Beute liegt auf dem Tresen (Auftrag rob2): erst hingehen, dann steckt der Spieler sie ein
+			ok(crime.robbery.pile != null, "die Kassenkraft hat die Beute auf den Tresen gelegt")
+			if crime.robbery.pile != null:
+				main.player.global_position = crime.robbery.pile.global_position + Vector3(0.0, 0.1, 1.2)
+				await frames(6)
 			var got: float = GS.dirty - dirty0
 			ok(got >= float(range_v[0]) and got <= float(range_v[1]), "Beute als Schwarzgeld (%.0f €)" % got)
 			ok(game_sys.stat("robberies") >= 1, "das Gerüst zählt den Überfall (%d)" % game_sys.stat("robberies"))
