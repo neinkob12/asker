@@ -190,7 +190,9 @@ func _physics_process(delta: float) -> void:
 		if throwing.charging:
 			throwing.charging = false
 			hud_ui.set_bar(false)
-		melee.holding = false
+		if melee.holding:
+			melee.holding = false
+			hud_ui.set_bar(false)                       # sonst bliebe der Balken „Schwerer Schlag“ nach dem Einsteigen stehen
 		hud_ui.set_held(driveby.hint())                 # im Auto: Hinweis zum Schießen aus dem Fenster
 	melee.tick(delta)
 	if foot and Input.is_action_just_pressed("drop_item"):

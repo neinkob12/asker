@@ -132,6 +132,21 @@ func _with_actions() -> void:
 		if crime != null:
 			crime.armory.holster()
 
+	# Blende (Ladentür) mitten im Ausholen: der Balken „Schwerer Schlag“ bleibt nicht stehen
+	await frames(60)
+	act.melee.stamina = ActionsBalance.STAMINA_MAX
+	act.test_attack = true
+	act.test_captured = true
+	act.melee.holding = true
+	act.melee.hold_t = 0.6
+	await frames(3)
+	ok(act.hud_ui.panel.visible, "Balken „Schwerer Schlag“ ist beim Halten zu sehen")
+	main.busy_scene = true
+	await frames(5)
+	main.busy_scene = false
+	act.test_attack = false
+	act.test_captured = false
+	ok(not act.melee.holding and not act.hud_ui.panel.visible, "Blende beendet das Ausholen und blendet den Balken aus")
 	# Pause beim Ausholen: danach schlägt und wirft niemand von selbst
 	await frames(5)
 	var punches0: int = int(act.melee.counts["heavy"])
