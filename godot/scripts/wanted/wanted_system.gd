@@ -248,9 +248,11 @@ func _begin_call(ped: Pedestrian, kind: String, pos: Vector3) -> void:
 
 func _tick_witnesses(delta: float) -> void:
 	for w in witnesses.duplicate():
-		var ped: Pedestrian = w["ped"]
+		# Ein freigegebener Passant lässt sich keiner getypten Variable zuweisen (14000 Skriptfehler im Prüflauf): erst prüfen (qa)
+		var ped_ref: Variant = w["ped"]
+		var ped: Pedestrian = ped_ref if is_instance_valid(ped_ref) else null
 		var why := ""
-		if not is_instance_valid(ped):
+		if ped == null:
 			why = "gone"
 		elif ped.dead or ped.state in DOWNED:
 			why = "hit"                           # getroffen: kein Anruf

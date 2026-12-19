@@ -159,7 +159,9 @@ func _in_platform(p: Vector3, margin: float) -> bool:
 
 
 func _ground_y(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 3.0, 0), p + Vector3(0, -2.0, 0), 1)
+	# Von 1,5 m über dem Bahnsteig, nicht von 3 m: Wartehäuschen haben ihr Dach auf 2,8 m, und ein Warteplatz auf dem Dach ist nicht
+	# zu erreichen (der Fahrgast lief ohne Ende dagegen an; Fund des Zufallslaufs, Auftrag 55 qa)
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p + Vector3(0, -2.0, 0), 1)
 	var hit := space.intersect_ray(q)
 	return float(hit["position"].y) if not hit.is_empty() else p.y
 

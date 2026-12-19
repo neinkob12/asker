@@ -75,6 +75,10 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 - **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
   das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
+- **Szenarien und Zufallslauf (Auftrag 55, qa):** `tools/check_scenarios.sh` fährt feste Abläufe über alle Systeme (Autoraub, Überfahren, Bahn,
+  Zweirad, Waffen, Läden, Tod, Neues Spiel, Speichern, Lecks) und zählt Skriptfehler im Protokoll; `SKRIPT=check_monkey tools/check_scenarios.sh
+  -- --sekunden=90 --seed=2` lässt einen Affen zufällig spielen (Samen und Schritt stehen im Bericht). Wer steuert wen, Ereignisketten,
+  gefundene Fehler: `docs/zusammenspiel.md`.
 - **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
   (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--waffe=revolver,bat|all`, `--crimeshot=ped|cop` (Überfälle; Waffen wählen mit 1–6 oder Mausrad); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe); `--cheats` (gleich ins Testmenü).
 - **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
