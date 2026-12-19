@@ -291,8 +291,27 @@ func _chase_orders() -> void:
 			continue
 		if o.has_meta("block"):
 			continue                              # Beamte an einer Straßensperre bleiben bei ihrem Wagen
+		if hostile and WantedBalance.KEEP_DISTANCE_ENABLED:
+			# police5: ein feindlicher Beamter läuft nicht auf die Füße des Spielers, sondern hält Abstand und zielt
+			var keep := _keep_point(o, p)
+			if keep == Vector3.INF:
+				o.aim_at(p)
+			else:
+				o.go_to(keep, Balance.COP_CHASE_SPEED)
+			continue
 		var tp := NavigationServer3D.map_get_closest_point(nav_map, p)
 		o.go_to(tp, Balance.COP_CHASE_SPEED)
+
+
+## Der nächste Punkt im Abstand `KEEP_DISTANCE` vom Spieler, auf der Seite, auf der der Beamte steht (flach gemessen). Gibt
+## `Vector3.INF` zurück, wenn er schon in diesem Abstand steht.
+func _keep_point(o: Pedestrian, p: Vector3) -> Vector3:
+	var from := Vector3(o.global_position.x - p.x, 0.0, o.global_position.z - p.z)
+	var keep := WantedBalance.KEEP_DISTANCE
+	if from.length() <= keep:
+		return Vector3.INF
+	var goal := p + from.normalized() * keep
+	return NavigationServer3D.map_get_closest_point(nav_map, goal)
 
 
 ## Bewaffnet in Alarmbereitschaft: hat geschossen, Alarm läuft, oder verfolgt einen Spieler mit gezogener Waffe.

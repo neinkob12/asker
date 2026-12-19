@@ -97,6 +97,8 @@ func _initialize() -> void:
 		await _check_witnesses()
 	if all or parts.has("cars"):
 		await _check_cars()
+	if all or parts.has("spread"):
+		_check_spread()
 	if parts.has("ems"):
 		await _check_ems()
 	if parts.has("ems2"):
@@ -645,6 +647,33 @@ func _check_hud_save() -> void:
 		if e[0] == "Fahndung":
 			names.append(e[1])
 	ok(names.has("Fahndung 0") and names.has("Fahndung 1") and names.has("Fahndung 3") and names.has("Fahndung 5") and names.has("Rettungswagen rufen"), "Testmenü: Fahndung 0/1/3/5 und Rettungswagen rufen (%s)" % str(names))
+
+
+# ====================================================================================================== Beamte eines Wagens (police5)
+
+## Die drei Beamten eines Wagens bekommen je eigene Deckung und einen eigenen Vorrückpunkt (kein Stapeln, kein Hintereinander),
+## und feindliche Beamte haben einen Abstand, auf den sie halten (`WantedBalance.KEEP_DISTANCE`).
+func _check_spread() -> void:
+	print("-- Beamte eines Wagens: je eigener Platz")
+	var v := TrafficVeh.new()
+	v.kind = "police"
+	v.pos = Vector2(20.0, 0.0)
+	v.dir = Vector2.RIGHT
+	v.hl = 2.4
+	v.hw = 0.95
+	var saved: Vector3 = w.last_known
+	w.last_known = Vector3(0, 0, 0)
+	var c0: Vector3 = w.cover_point(Vector3.ZERO, v, 0)
+	var c1: Vector3 = w.cover_point(Vector3.ZERO, v, 1)
+	var c2: Vector3 = w.cover_point(Vector3.ZERO, v, 2)
+	var a0: Vector3 = w._advance_point(0)
+	var a1: Vector3 = w._advance_point(1)
+	var a2: Vector3 = w._advance_point(2)
+	w.last_known = saved
+	ok(c0 != Vector3.INF and c1 != Vector3.INF and c2 != Vector3.INF, "Jeder Beamte eines Wagens findet eine Deckung")
+	ok(c0.distance_to(c1) > 1.5 and c1.distance_to(c2) > 1.5 and c0.distance_to(c2) > 1.5, "Die drei Deckungspunkte liegen auseinander (%.1f, %.1f m)" % [c0.distance_to(c1), c1.distance_to(c2)])
+	ok(a0.distance_to(a1) >= 2.0 and a1.distance_to(a2) >= 2.0 and a0.distance_to(a2) >= 4.0, "Vorrücken: je Beamter eigener Punkt, seitlich versetzt")
+	ok(WB.KEEP_DISTANCE_ENABLED and float(WB.KEEP_DISTANCE) >= 6.0 and float(WB.KEEP_DISTANCE) <= 12.0, "Feindliche Beamte halten 6 bis 12 m Abstand (%.1f m)" % WB.KEEP_DISTANCE)
 
 
 # ====================================================================================================== Lauf allein
