@@ -97,3 +97,9 @@ const UNSTICK_ON := true
 const BACK_SPEED := 1.6                 # m/s: Rückwärtsfahrt mit S aus dem Stand
 const STUCK_AFTER := 0.12              # s, die das Rad gegen ein Hindernis drückt, bevor es sich selbst wegdreht
 const PIVOT_RATE := 3.2                # rad/s: Drehung im Stand an einem Hindernis (Lenkeingabe), von selbst 70 %
+
+## Fahrradklingel (riders2): Taste B, Passanten vor dir im Kegel zucken zusammen.
+const BELL_ON := true
+const BELL_COOLDOWN := 0.5             # s zwischen zwei Tönen
+const BELL_RANGE := 14.0               # m, so weit hört man sie
+const BELL_CONE := 0.35                # cos des halben Winkels vor dem Rad

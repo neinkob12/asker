@@ -1020,7 +1020,11 @@ func _check_riders2() -> void:
 	tw.gear = 1
 	ok(main.riding.shift_gear(-1) == 1, "unter Gang 1 geht es nicht")
 	ok(main.riding.speed_text().begins_with("Gang 1/5"), "Anzeige nennt den Gang: %s" % main.riding.speed_text())
+	var heard: int = main.riding.ring_bell()
+	ok(heard >= 0, "Klingel auf dem Rad geht (%d Passanten gehört)" % heard)
+	ok(main.riding.ring_bell() == -1, "zweimal sofort klingeln: die Pause greift")
 	main.riding.dismount()
+	ok(main.riding.ring_bell() == -1, "ohne Rad klingelt nichts")
 	tw.gear = 2
 	print("riders2: an der Laterne loskommen")
 	for variant in ["gas", "lenken", "zurueck"]:

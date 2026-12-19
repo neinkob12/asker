@@ -98,3 +98,23 @@ Spielers ohne das System. Weitere Aufrufe: `-- --only=physics` (Räder), `-- --o
 * Die Stadtbahn und Busse behandeln liegende Räder nur über die Hindernisliste der Autos.
 * Bild: Wie das Rad fällt und wie der Fahrer fliegt, ist headless nur in Zahlen geprüft; „fühlt sich gut an“ muss der Spieler ansehen
   (Stellwerte `BIKE_TUMBLE`, `BIKE_KEEP_SPEED`, `LAUNCH_UP`).
+
+## Zweite Runde (riders2, 19.12.2026)
+
+Nach dem Probespielen: drei Fehler behoben, zwei Dinge dazu. Alles mit Schalter in `riders_balance.gd`; Prüfung `tools/check_riders.gd --only=riders2`
+(läuft auch im Gesamtlauf).
+
+* **Kein Doppel-Fahrer mehr:** `knock_off` nimmt den sitzenden Fahrer im selben Bild vom Rad (`TwoWheeler.clear_rider`, jetzt auch sofort aus dem
+  Baum). Der Passant ist für die zwei Bilder bis zum Start der Ragdoll unsichtbar. Es gibt immer genau eine Figur.
+* **Gänge (nur Fahrrad, Schalter `GEARS_ON`):** `TwoWheeler.GEARS`, fünf Gänge mit Weg je Kurbelumdrehung (`dev`), Höchsttempo (`kmh`) und
+  Anzugskraft (`accel`); Standard Gang 2 (19 km/h), Gang 3 25 km/h, Gang 5 37 km/h. Bei Höchsttempo sind es in jedem Gang etwa 1,2 Tritte
+  pro Sekunde, hoher Gang tritt bei gleichem Tempo viel langsamer, zieht aber träge an. Die Kurbel dreht nach Gang und Tempo, im Auslauf
+  (kein Gas) steht sie (Freilauf). Umschalten: **C** höher, **X** tiefer, Bild hoch/runter, Mausrad. Die Anzeige im HUD
+  („Gang 2/5   17 km/h“) kommt aus `Riding.speed_text`. Der E-Roller hat weiter keine Gänge. `GEARS_ON := false` = ein Gang wie früher.
+* **Festgefahren (Schalter `UNSTICK_ON`):** Früher stand das Rad an einer Laterne fest, weil Lenken ohne Tempo nichts dreht. Jetzt: **S** im Stand
+  schiebt das Rad rückwärts (`BACK_SPEED`); drückt es mit Gas gegen ein Hindernis (`STUCK_AFTER`), dreht es sich im Stand weg (Lenkeingabe,
+  `PIVOT_RATE`) und ohne Lenkeingabe von selbst an der Wand entlang. Absteigen sucht schon vorher einen freien Platz (`find_free_spot`).
+* **Klingel (Schalter `BELL_ON`):** **B** auf dem Fahrrad, heller Doppelton aus dem Code, Passanten vor dir (`BELL_RANGE`, `BELL_CONE`) zucken
+  zusammen (`startle_now`), Ereignis `bike_bell { pos, heard }`.
+
+Offen: Bremslicht und Quietschen, weicheres Umkippen beim harten Lenken, KI-Radfahrer mit Gängen; das Gefühl der Gänge ist nur durch Zahlen belegt.
