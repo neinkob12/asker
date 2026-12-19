@@ -84,8 +84,19 @@ Ereignisse werden sofort zugestellt (`Events.send`), innerhalb eines Bildes in d
 |---|---|---|
 | ~14 000 `SCRIPT ERROR: Trying to assign invalid previously freed instance` im Szenarienlauf | `wanted_system.gd` `_tick_witnesses`: ein freigegebener Zeuge wurde einer getypten Variable zugewiesen | geprüft, bevor getypt (kleiner Hunk, fremde Datei) |
 | Gestürztes Rad und Fahrer blieben nach Neuem Spiel (F9) in der Welt und in den Listen | `riders_system.gd` `_reset_section` setzte nur die Zähler zurück | `_clear_all` (kleiner Hunk, fremde Datei) |
-| Prüfer meldete Streife, Fahrgäste, Wachen als „hängend im Zustand ORDER“ | Systeme geben `go_to` ständig neu; der Zustand sieht dann nie wechseln | Bewegung zählt (`MOVE_MIN`), nicht nur die Zeit |
+| Fahrgast lief über 100 Spielsekunden gegen eine Wand und kam nie an (Zustand ORDER, vier Meter vor seinem Warteplatz; der Platz hatte y 2,8) | `life/tram/tram_passengers.gd` `_ground_y`: der Strahl begann 3 m über dem Bahnsteig und traf das **Dach des Wartehäuschens** | Strahl beginnt 1,5 m darüber (kleiner Hunk, fremde Datei); gefunden vom Zufallslauf, in jedem Szenarienlauf wieder aufgetaucht |
+| `ERROR: Signal 'tree_exiting' is already connected … _uncount` beim zweiten Ragdoll-Start einer Figur | `ragdoll.gd` `_count`: `stop` lässt die Verbindung stehen | nur verbinden, wenn noch nicht verbunden (kleiner Hunk, fremde Datei) |
+| Prüfer meldete Streife, Fahrgäste, Wachen als „hängend im Zustand ORDER“ (zum Teil zu Recht, siehe oben) | Systeme geben `go_to` ständig neu; der Zustand sieht dann nie wechseln | Bewegung zählt (`MOVE_MIN`), nicht nur die Zeit |
+| Passanten aus dem Prüfskript unter dem Boden (y −3 bis −6) | Prüfskript: Figuren neben dem Navigationsnetz (Wasser, Haus) und weit vom Spieler auf der Teststrecke | Figuren auf das Netz gestellt, Höhe nur nahe am Spieler geprüft |
 | Prüfskript: Nahkampfwaffen „nicht gezogen“, Bahn traf zuerst einen Fahrgast, Fall dauert bis 60 s | Fehler im Prüfskript, nicht im Spiel | Erwartungen angepasst |
+
+## Offene Funde (nicht behoben)
+
+* **Fall durch den Boden nach Speichern und Laden?** `check_monkey --seed=5 --sekunden=60` (Schritt 32 Speichern und Laden, ab Schritt 37):
+  Ein Auto, der Spieler im Auto und ein Passant liegen bei x 32, z 92 bis 99 auf y −4 bis −10. Am Spielstart gibt es dort Boden (Strahl
+  trifft y 0,0 bis 0,1, gemessen), die Ursache ist also nicht geklärt (Verdacht: etwas im Ablauf nach `GameState.load_game()` oder das
+  Versetzen mit „Orte“ kurz davor). Wiederholen: `SKRIPT=check_monkey tools/check_scenarios.sh -- --seed=5 --sekunden=60`; die Welt würfelt
+  selbst, es kann ein Mal ausbleiben. Wer das Laden anfasst (`stream`, `GameState`), prüft damit.
 
 ## Bekannte Grenzen
 
