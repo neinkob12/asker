@@ -25,7 +25,10 @@ func _initialize() -> void:
 	GS.autosave_enabled = false
 	GS.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "all", "new": "1", "hour": "13"}
+	# `weather: clear` legt das Wetter fest: Sonst bestimmt der Tagesplan des Straßenlebens, ob um 13 Uhr ein Gewitterhimmel steht, und
+	# der schaltet absichtlich Lampen an (`night_floor` in `day_night.gd`): Ursache des schwankenden Fehlers „am Tag brennt keine
+	# Laterne“ (12 bis 18 brannten bei dunklem Himmel).
+	main.args = {"systems": "all", "new": "1", "hour": "13", "weather": "clear"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
@@ -173,6 +176,16 @@ func _run() -> void:
 	await _frames(20)
 	var day_lit := _lit_count(lamps)
 	ok(day_lit == 0, "am Tag brennt keine Laterne (%d)" % day_lit)
+	# Gewitterhimmel am Tag: die Lampen dürfen angehen (gewollt), aber nie mehr als das Budget
+	var life = main.systems.get("life")
+	if life != null:
+		life.set_weather("storm")
+		await _frames(50)
+		var storm_lit := _lit_count(lamps)
+		ok(storm_lit <= lamps.budget, "Gewitter am Tag: höchstens %d Laternen brennen (%d, Nachtwert %.2f)" % [lamps.budget, storm_lit, lamps.night])
+		life.set_weather("clear")
+		await _frames(60)
+		ok(_lit_count(lamps) == 0, "Wetter wieder klar: die Laternen sind wieder aus (%d)" % _lit_count(lamps))
 	main.day_night.hour = 23.5
 	main.day_night.target_hour = 23.5
 	main.day_night.apply()
