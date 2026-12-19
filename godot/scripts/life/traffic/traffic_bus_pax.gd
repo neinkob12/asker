@@ -65,8 +65,8 @@ func _build_sites() -> void:
 			var d := float(stops[si])
 			var acc := 0.0
 			for k in lanes:
-				var len := float(net.length[int(k)])
-				if d < acc + len:
+				var lane_len := float(net.length[int(k)])
+				if d < acc + lane_len:
 					var s := d - acc
 					var pos := net.pos_at(int(k), s)
 					var dir := net.dir_at(int(k), s)
@@ -80,7 +80,7 @@ func _build_sites() -> void:
 						idx = sites.size() - 1
 					site_of["%s:%d" % [String(b["id"]), si]] = idx
 					break
-				acc += len
+				acc += lane_len
 
 
 func count() -> int:
