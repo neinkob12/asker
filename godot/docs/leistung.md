@@ -197,6 +197,9 @@ Alle 0,25 s (`TICK`) bestimmt `ActorLod` für jede Figur der Gruppe `pedestrians
 * **Wer handelt, bleibt mindestens mittel und kommt nie in den Pool:** Rolle nicht „civil“ (Dealer, Kunde, Beamter), Zustand Sturz, Aufstehen,
   K. o., tot, Taumeln, Kampf, Flucht, Drohen, Zielen, Befehl, `watch_player` (schaut dem Spieler nach), verletzt. Eine eingefrorene Figur, die
   plötzlich handelt (Treffer, Stoß), taut im Physikschritt davor auf; `start_ragdoll` und `_begin_stagger` tauen selbst auf.
+* **Festgehalten (nie im Pool, einfrieren erlaubt):** Wer telefoniert (`phone_mode`, so stehen Zeugen der Fahndung da: `wanted` hält ihre Figur in
+  einer Liste, eine freigegebene Instanz wäre dort ein Skriptfehler) und wer die Marke `keep_live` trägt (`set_meta("keep_live", true)`, für jedes
+  System, das eine Figur über Bilder hinweg festhält). `ActorLod.is_pinned`. Eine eingefrorene sitzende Figur taut als Sitzende auf (`Sit`, nicht `Stand`).
 * **Aufbauen ohne Hänger:** höchstens eine Figur alle `WAKE_INTERVAL` (0,12 s), nach einem Sprung des Betrachters (Testmenü, Laden, Tod) bis
   zu `WAKE_BURST` mehr je Takt, die nächsten zuerst. Ein Aufbau kostet gemessen 10 bis 11 ms. Mindestens `MIN_LIVE` (6) Figuren bleiben immer
   gebaut (Spielcode und Prüfungen greifen auf `peds.peds[0..5]` zu).
@@ -277,6 +280,10 @@ weg, die Knotenzahl liegt wieder unter dem Stand davor). Der statische Speicher 
   an, keine Abhängigkeit von Knochenformen. `-- --aus=1` prüft, dass mit `--stream=0` alles wie vorher ist.
 * Testmenü (Gruppe „Leistung“, `ActorLod`): „Akteurstufen und Pool an/aus“, „Akteure: Stand anzeigen“, „Akteure: alle Pool-Figuren aufwecken“; „Streaming
   an/aus“ aus Teil A schaltet Teil B mit.
+* `tools/check_stream2_edge.gd` (Randfälle, Prüfung der Prüfung): Zeuge am Telefon 280 m weg bleibt gebaut, Sitzende sitzen nach dem Auftauen weiter,
+  Schuss und Drohung an fernen Figuren tauen sofort auf, freigegebene Netze stören die Schatten nicht, Liste und Pool ohne Doppelte und ungültige
+  Zahlen, sechs Pool-Runden ohne Knoten- und Waisenzuwachs, Neues Spiel mitten im Pool, Teil B zur Laufzeit aus und an. `-- --ohne=1` läuft ohne
+  alle Systeme, `-- --akteure0=1` mit `--akteure=0` (alles gebaut, kein Pool, alle Fahrzeuge mit Körper).
 * F3 zeigt die Zeile „Figuren n gebaut · n Pool · Stufen a/b/c · Fahrzeugkörper n“.
 
 ## Bekannt und offen
