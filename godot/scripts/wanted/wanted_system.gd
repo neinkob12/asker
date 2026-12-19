@@ -250,7 +250,7 @@ func _tick_witnesses(delta: float) -> void:
 	for w in witnesses.duplicate():
 		# Ein freigegebener Passant lässt sich keiner getypten Variable zuweisen (14000 Skriptfehler im Prüflauf): erst prüfen (qa)
 		var ped_ref: Variant = w["ped"]
-		var ped: Pedestrian = ped_ref if is_instance_valid(ped_ref) else null
+		var ped: Pedestrian = ped_ref as Pedestrian if is_instance_valid(ped_ref) else null     # eine freigegebene Figur (Auftrag 55, stream2) ist kein Skriptfehler
 		var why := ""
 		if ped == null:
 			why = "gone"

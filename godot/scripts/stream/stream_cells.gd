@@ -164,6 +164,16 @@ static func find_view(n: Node, fallback: Vector3) -> Vector3:
 	return fallback
 
 
+## Wie `find_view`, aber steht der Betrachter weit außerhalb der Karte (Innenraum eines Ladens bei x=3000), bleibt es beim letzten Punkt in
+## der Welt (Auftrag 55, Teil B): Passanten und Fahrzeuge schalten dann nichts um, und beim Hinaustreten ist alles schon richtig. Die Zellen der
+## Welt (`find_view`) schalten im Innenraum wie in Teil A alles ab.
+static func find_world_view(n: Node, fallback: Vector3) -> Vector3:
+	var p := find_view(n, fallback)
+	if absf(p.x) > ActorBalance.VIEW_LIMIT or absf(p.z) > ActorBalance.VIEW_LIMIT:
+		return fallback
+	return p
+
+
 func _night() -> float:
 	return lights.night if lights != null else 0.0
 

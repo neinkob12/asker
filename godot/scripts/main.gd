@@ -59,14 +59,29 @@ const TIPS := [
 const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
+var _lap_t := 0
+
+
+## Messhilfe fürs Laden (Auftrag 55, Teil B; nur mit `-- --ladezeit=1`): Zeit seit dem letzten Aufruf, damit Spitzen beim Start sichtbar werden.
+func _lap(label: String) -> void:
+	if not args.has("ladezeit"):
+		return
+	var now := Time.get_ticks_usec()
+	if _lap_t != 0:
+		print("  Laden: bis %-26s %8.1f ms" % [label, float(now - _lap_t) / 1000.0])
+	_lap_t = now
+
+
 func _ready() -> void:
 	_parse_args()
+	_lap("Start")
 	_make_environment()
 	world = WorldBuilder.new()
 	world.name = "World"
 	world.stream_on = String(args.get("stream", "1")) != "0"      # Laden nach Bedarf (Auftrag 55); `-- --stream=0` schaltet es ab
 	add_child(world)
 	world.build()
+	_lap("Welt gebaut")
 	print("Welt gebaut: ", world.stats)
 	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
 	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
@@ -123,7 +138,9 @@ func _ready() -> void:
 	GameState.arrested.connect(_on_arrested)
 	GameState.new_game_started.connect(_on_new_game_state)
 	set_process(true)
+	_lap("Spieler, Menüs")
 	await peds.setup(PED_COUNT)
+	_lap("Passanten")
 	await _setup_game()
 	_dev_args()
 
@@ -134,6 +151,7 @@ func _setup_game() -> void:
 	riding.name = "Zweiraeder"
 	add_child(riding)
 	riding.setup(self, player, world, hud)        # fahrbare Fahrräder und E-Roller nahe dem Start
+	_lap("Zweiräder")
 	var map := peds.region.get_world_3d().navigation_map
 	var kd: Dictionary = SpotsData.KIOSK
 	var kpos := _snap(map, Vector3(kd["x"], 0.0, kd["z"]))
@@ -171,6 +189,7 @@ func _setup_game() -> void:
 	if not args.has("nocustomers"):
 		customers.spawn_customer(true)
 		customers.spawn_customer(true)
+	_lap("Büdchen, Hein, Kunden")
 	# Streife
 	var route := []
 	for w in SpotsData.ROUTE:
@@ -187,6 +206,7 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	_lap("Streife, Gegenstände")
 	Events.on("vehicle_exit_request", _on_vehicle_exit_request)       # Auftrag 55: Explosion wirft den Fahrer aus dem Wagen
 	PhysicsCheats.register(self)                                       # Auftrag 55: Testmenü-Gruppe „Physik“
 	GameState.sale_made.connect(func(total: float, grams: int, pos: Vector3) -> void:
@@ -204,7 +224,9 @@ func _setup_game() -> void:
 	day_night.load_from_state()
 	hud.refresh()
 	hud.set_clock(day_night.clock_text())
+	_lap("Spielstand")
 	await StreamWarmup.run(get_tree(), self)       # Auftrag 55: versteckte Dinge einmal zeichnen, kein Ruckeln beim ersten Schuss
+	_lap("Aufwärmen")
 	game_ready = true
 	tip_step = 0 if (GameState.tips_enabled and not GameState.tips_seen.has("tip_patrol")) else -1
 	tip_time = 0.0
@@ -236,6 +258,9 @@ func _load_systems() -> void:
 		systems[key] = node
 		if node.has_method("setup"):
 			await node.call("setup", self)
+		_lap("System " + key)
+		if ActorBalance.ENABLED and String(args.get("stream", "1")) != "0" and String(args.get("akteure", "1")) != "0":
+			await get_tree().process_frame        # Auftrag 55 (Teil B): jedes System in einem eigenen Bild laden statt alle in einem (Spitze von 2 s beim Start)
 
 
 ## Wo der Spieler gerade ist: zu Fuß, im Auto oder auf Rad und Roller.

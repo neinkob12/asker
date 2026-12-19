@@ -25,6 +25,8 @@ var sim: TrafficSim
 var enabled := false
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
+var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
+var body_streaming := true             # Körper nur nahe am Betrachter (Auftrag 55, Teil B; Prüfungen können es abschalten)
 var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
@@ -53,6 +55,7 @@ func setup(g: Node) -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	body_streaming = String(args.get("stream", "1")) != "0" and String(args.get("akteure", "1")) != "0"   # `-- --stream=0` und `--akteure=0` schalten Teil B ab (Auftrag 55)
 	net = TrafficNet.new()
 	if not net.load_net():
 		push_warning("Verkehr: data/lanes.json fehlt (tools/build_lanes.py ausführen)")
@@ -202,17 +205,83 @@ func _obstacle_of(node: Node3D, hl: float, hw: float) -> Dictionary:
 # ====================================================================================================== Körper
 
 func _sync_bodies() -> void:
+	# Auftrag 55 (Teil B): Körper nur für Fahrzeuge nahe am Betrachter; die Rechnung läuft für alle weiter (`ActorBalance`)
+	var streaming := body_streaming and ActorBalance.ENABLED and ActorBalance.TRAFFIC_ENABLED
+	var me := _viewer()
+	var inside_room := absf(me.x) > ActorBalance.VIEW_LIMIT or absf(me.y) > ActorBalance.VIEW_LIMIT
+	if inside_room and streaming:
+		# Betrachter im Innenraum eines Ladens: weder abbauen noch bauen (kein Aufbau-Stoß beim Betreten); nur Einsatzfahrzeuge bekommen
+		# ihren Körper (die Fahndung hängt eine Markierung daran)
+		for v: TrafficVeh in sim.vehicles:
+			if v.is_emergency() and (v.node == null or not is_instance_valid(v.node)):
+				_make_body(v)
+		return
+	var allowed := {}
+	if streaming:
+		allowed = _bodies_allowed(me)
+	var built := 0
 	for v: TrafficVeh in sim.vehicles:
-		if v.node == null or not is_instance_valid(v.node):
-			var body: TrafficBody
-			if v.kind == "car":
-				body = TrafficCarBody.new()
-			else:
-				body = TrafficBody.new()
-			_root.add_child(body)
-			body.build(v, self)
-			v.node = body
-			bodies[v.id] = body
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		if has_body:
+			if streaming and not allowed.has(v):
+				_drop_body(v)
+			continue
+		if streaming:
+			if not allowed.has(v) or built >= ActorBalance.TRAFFIC_BUILD_PER_FRAME:
+				continue
+		_make_body(v)
+		built += 1
+
+
+## Wer ein Fahrzeug von außen bestellt (Testwagen, Einsatzfahrzeug), bekommt den Körper sofort, auch wenn die Warteschlange voll ist.
+func _ensure_body(v: TrafficVeh) -> void:
+	if v != null and (v.node == null or not is_instance_valid(v.node)):
+		_make_body(v)
+
+
+func _make_body(v: TrafficVeh) -> void:
+	var body: TrafficBody
+	if v.kind == "car":
+		body = TrafficCarBody.new()
+	else:
+		body = TrafficBody.new()
+	_root.add_child(body)
+	body.build(v, self)
+	v.node = body
+	bodies[v.id] = body
+
+
+## Welche Fahrzeuge einen Körper haben dürfen: alle im Radius (mit Hysterese für die, die schon einen haben) und mindestens die
+## nächsten `TRAFFIC_MIN_BODIES`. Wer gerade Teil von etwas ist (festgehalten, Wrack, Warnblinker nach einem Treffer), behält ihn.
+func _bodies_allowed(me: Vector2) -> Dictionary:
+	var out := {}
+	var order: Array = []
+	for v: TrafficVeh in sim.vehicles:
+		var d := v.pos.distance_to(me)
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency():
+			out[v] = true
+		else:
+			order.append([d, v])
+	if out.size() < ActorBalance.TRAFFIC_MIN_BODIES:
+		order.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for e in order:
+			if out.size() >= ActorBalance.TRAFFIC_MIN_BODIES:
+				break
+			out[e[1]] = true
+	return out
+
+
+## Der Körper eines fernen Fahrzeugs wird freigegeben; die Rechnung (`TrafficVeh`) bleibt.
+func _drop_body(v: TrafficVeh) -> void:
+	var b := v.node as TrafficBody
+	bodies.erase(v.id)
+	v.node = null
+	bodies_dropped += 1
+	if b != null and is_instance_valid(b):
+		b.remove_from_group("traffic_vehicles")
+		b.queue_free()
 
 
 func _handle_events() -> void:
@@ -517,6 +586,7 @@ func spawn_standing_car(near: Vector3) -> TrafficBody:
 			continue
 		sim.wreck(v)
 		_sync_bodies()
+		_ensure_body(v)          # der Aufrufer braucht den Körper sofort (Auftrag 55, Teil B: die Warteschlange der Körper darf ihn nicht aufhalten)
 		return v.node as TrafficBody
 	return null
 
@@ -539,6 +609,7 @@ func emergency_dispatch(kind_name: String, target: Vector3, opts := {}) -> Traff
 	var v := sim.spawn_emergency(kind_name, Vector2(target.x, target.z), opts)
 	if v != null:
 		_sync_bodies()
+		_ensure_body(v)
 	return v
 
 

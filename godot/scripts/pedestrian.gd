@@ -146,6 +146,11 @@ var path_i := 0
 var gun_prop: BoneAttachment3D
 var gun_flash: Node3D
 var _flash_left := 0.0
+# Stufe nach Abstand (Auftrag 55, Teil B, `ActorLod`): 0 nah voll, 1 mittel (kein Blick, kein Schatten), 2 fern (eingefroren, ohne Ausweichen)
+var detail := 0
+var _shadow_orig := {}                 # Instanz-ID des Netzes -> ursprüngliche Schattenwahl
+var _frozen_anim := false
+var _frozen_mode := 1
 
 # --- Wunden und Verletzungen (Auftrag 55, Strang „gore“; alle Zahlen in `GoreBalance`) ---
 var wound_parts: Array[String] = []     # Körperteile mit Wunden ("chest", "arm" …); leer = unverletzt
@@ -326,7 +331,8 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
-	_footsteps()
+	if detail < 2:
+		_footsteps()
 	match state:
 		State.PAUSE:
 			_do_pause(delta)
@@ -367,12 +373,14 @@ func _physics_process(delta: float) -> void:
 			_do_fight(delta)
 		State.SIT:
 			_do_sit(delta)
-	_update_look(delta)
-	_update_layers(delta)
-	_tick_wounds(delta)
-	_update_lod(delta)
-	if figure_life != null:
-		figure_life.step(delta)
+	_tick_wounds(delta)   # Wunden (Blut, Verbluten) laufen auch bei weit entfernten Figuren weiter
+	if detail == 0:
+		_update_look(delta)
+	if detail < 2:
+		_update_layers(delta)
+		_update_lod(delta)
+		if figure_life != null:
+			figure_life.step(delta)
 	_update_gun(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
@@ -383,6 +391,8 @@ func _physics_process(delta: float) -> void:
 
 ## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
 func _avoid(desired: Vector3) -> Vector3:
+	if detail >= 2:
+		return desired          # ferne Figuren rechnen kein Ausweichen (Auftrag 55, Teil B)
 	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
 	agent.velocity = desired
 	if not has_safe:
@@ -781,6 +791,68 @@ func _update_look(delta: float) -> void:
 	anim_tree.set(PedAnim.P_SIT_VAR, sit_talk)
 
 
+## Stufe der Aktualisierung (Auftrag 55, Teil B; gesetzt von `ActorLod`): 0 nah (alles), 1 mittel (kein Blick, kein Schatten),
+## 2 fern (Animation und Skelett eingefroren, keine Ausweichrechnung). Ferne Figuren gleiten in ihrer letzten Pose über den Weg.
+func set_detail(level: int) -> void:
+	level = clampi(level, 0, 2)
+	if level == detail:
+		return
+	var was := detail
+	detail = level
+	if (was == 0) != (level == 0):
+		_set_shadows(level == 0)
+	if level >= 1 and look_pose != null:
+		look_w = 0.0
+		look_pose.weight = 0.0
+	if level == 2:
+		_freeze_far()
+	elif was == 2:
+		_thaw_far()
+
+
+func _set_shadows(on: bool) -> void:
+	if model == null or not is_instance_valid(model):
+		return
+	# Netze, die später dazukommen (Zigarette, Handy, Wunden) oder wegfallen, werden bei jedem Wechsel neu gelesen; gemerkt wird der
+	# ursprüngliche Wert (manches wirft von Haus aus keinen Schatten). Freigegebene Netze nie über eine getypte Variable anfassen.
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var id := n.get_instance_id()
+		if not _shadow_orig.has(id):
+			_shadow_orig[id] = (n as MeshInstance3D).cast_shadow
+		(n as MeshInstance3D).cast_shadow = _shadow_orig[id] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for id in _shadow_orig.keys():
+		if not is_instance_id_valid(id):
+			_shadow_orig.erase(id)
+
+
+func _freeze_far() -> void:
+	if state in [State.RAGDOLL, State.GETUP, State.KO, State.DEAD, State.STAGGER]:
+		detail = 1               # wer fällt oder liegt, wird nicht eingefroren
+		return
+	_frozen_anim = anim_tree != null and anim_tree.active
+	if _frozen_anim:
+		anim_tree.active = false
+	if skeleton != null:
+		_frozen_mode = skeleton.modifier_callback_mode_process
+		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if agent != null:
+		agent.avoidance_enabled = false
+	has_safe = false
+
+
+func _thaw_far() -> void:
+	if skeleton != null:
+		skeleton.modifier_callback_mode_process = _frozen_mode as Skeleton3D.ModifierCallbackModeProcess
+	if _frozen_anim and anim_tree != null and state not in [State.RAGDOLL, State.KO, State.DEAD]:
+		anim_tree.active = true
+		# Wer sitzt, setzt sich nicht plötzlich aufrecht in die Bank (der Zustand lief eingefroren weiter)
+		PedAnim.playback(anim_tree).start(&"Sit" if (state == State.SIT and sit_stage < 2) else &"Stand")
+	_frozen_anim = false
+	if agent != null:
+		agent.avoidance_enabled = true
+	has_safe = false
+
+
 ## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
 func _update_lod(delta: float) -> void:
 	if anim_tree == null or not anim_tree.active:
@@ -804,6 +876,8 @@ func _update_lod(delta: float) -> void:
 ## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
 ## mit den Geschwindigkeiten aus der Animation weiter.
 func _begin_stagger(direction: Vector3) -> void:
+	if detail >= 2:
+		set_detail(1)
 	_stop_all()
 	phone_mode = false
 	phone.amount = 0.0
@@ -837,6 +911,8 @@ func _do_stagger(delta: float) -> void:
 
 
 func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
+	if detail >= 2:
+		set_detail(1)           # eine ferne, eingefrorene Figur taut vor dem Sturz auf (Auftrag 55, Teil B)
 	_stop_all()
 	phone_mode = false
 	phone.amount = 0.0
