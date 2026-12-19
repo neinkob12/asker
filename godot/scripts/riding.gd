@@ -425,6 +425,8 @@ func ring_bell() -> int:
 	pl.finished.connect(pl.queue_free)
 	if Sfx.enabled:
 		pl.play()
+	else:
+		pl.queue_free()          # ohne Ton kommt nie `finished`: sonst bliebe der Player am Rad hängen
 	var heard := 0
 	var fwd := -mounted.global_transform.basis.z
 	for n in get_tree().get_nodes_in_group("pedestrians"):

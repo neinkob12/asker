@@ -99,6 +99,7 @@ var _prog_pos := Vector3.ZERO
 var _prog_t := 0.0
 var _prog_stuck := 0.0
 var _hops := 0
+var _repick_cd := 0.0
 var no_avoid_left := 0.0          # solange > 0 ohne Ausweichen gehen (festgefahrene Flucht)
 var can_get_up_always := false
 var hit_dir := Vector3.BACK
@@ -489,7 +490,18 @@ func _watch_flee(delta: float) -> void:
 		_hops += 1
 		if _hops >= 2 and flee_from != Vector3.ZERO:
 			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
-		global_position = NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		var hop_to := NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		# Leeres Netz liefert den Ursprung: nie dorthin springen, nur kurze Sätze erlauben
+		if _hops >= 3 and _flat_dist(hop_to, global_position) < 1.0:
+			# Der Satz brachte nichts (Kante des Netzes): reihum andere Richtungen probieren, bis ein Punkt wirklich woanders liegt
+			for k in 6:
+				var a := rng.randf() * TAU
+				var alt := NavigationServer3D.map_get_closest_point(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
+				if _flat_dist(alt, global_position) >= 1.5:
+					hop_to = alt
+					break
+		if is_finite(hop_to.x) and is_finite(hop_to.z) and _flat_dist(hop_to, global_position) < 9.0:
+			global_position = hop_to
 		velocity = Vector3.ZERO
 		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 	elif _prog_stuck >= 0.5 and _prog_stuck - dt < 0.5:
@@ -530,6 +542,8 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 func _pick_target(dist: float) -> void:
 	var map := get_world_3d().navigation_map
 	if state == State.FLEE and flee_min > 0.0 and flee_from != Vector3.ZERO:
+		if NavigationServer3D.map_get_iteration_id(map) == 0:
+			return                        # noch kein Netz: kein Ziel (sonst läuft die Figur zum Ursprung)
 		agent.target_position = _flee_goal(map, dist)
 		return
 	var angle := rng.randf() * TAU
@@ -544,13 +558,16 @@ func _pick_target(dist: float) -> void:
 
 func _do_move(delta: float, speed: float) -> void:
 	wander_time += delta
+	_repick_cd -= delta
 	if state == State.FLEE:
 		flee_left -= delta
 	if state == State.FLEE and flee_min > 0.0 and (agent.is_navigation_finished() or flee_left <= 0.0) and _flat_dist(global_position, flee_from) < flee_min:
 		# Noch zu nah am Auslöser: weiter weglaufen, nie am Bordstein oder nach Ablauf der Zeit stehen bleiben
 		flee_left = Balance.FLEE_TIME
-		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 		_prog_stuck = 0.0
+		if _repick_cd <= 0.0:
+			_repick_cd = 0.4        # höchstens alle 0,4 s neu wählen (leeres Netz, Insel: sonst jedes Bild sieben Wegsuchen)
+			_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 	elif agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
 		flee_min = 0.0
 		state = State.PAUSE

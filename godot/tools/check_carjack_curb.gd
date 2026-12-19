@@ -168,6 +168,7 @@ func _run() -> void:
 		var on_walk := Vector2(np.x - ped.global_position.x, np.z - ped.global_position.z).length() < 0.6
 		var moved := Vector2(ped.global_position.x - start_pos.x, ped.global_position.z - start_pos.z).length()
 		walkers += 1
+		print("    Passant %d: Gehweg %s, bewegt %.1f m, längste Standzeit %.1f s, Zustand %d" % [walkers, on_walk, moved, peak_idle, int(ped.state)])
 		if on_walk and moved >= 8.0 and peak_idle <= 3.0:
 			good += 1
 		ped.queue_free()
