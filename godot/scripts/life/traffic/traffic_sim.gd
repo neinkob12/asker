@@ -695,7 +695,10 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		return
 	if v.state == "dwell":
 		v.speed = 0.0
-		v.dwell -= dt
+		if v.pax_hold and v.dwell < B.BUS_HOLD_AT and v.pax_extra < B.BUS_HOLD_MAX:
+			v.pax_extra += dt                # jemand steht noch an der Tür (Auftrag 56)
+		else:
+			v.dwell -= dt
 		if v.dwell <= 0.0:
 			v.state = "drive"
 			v.next_stop += 1
@@ -833,6 +836,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				v.state = "dwell"
 				v.dwell = rng.randf_range(B.BUS_DWELL_MIN, B.BUS_DWELL_MAX)
 				v.dwell_total = v.dwell
+				v.pax_extra = 0.0
 				v.pax_done = false
 				v.speed = 0.0
 				var line := v.line_id

@@ -197,5 +197,14 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
   (die Figur verschwindet an der Tür). Der Bus zählt seine Fahrgäste (`pax_aboard`, höchstens `CAPACITY`). Jede Figur hat eine
   Frist (`LIFE_MAX`); wer festhängt, verschwindet, nach Panik oder Treffer übernehmen die anderen Systeme. `--passengers=0`
   schaltet es ab.
+* **Haltestelle lebt (zweite Welle).** Jede Haltestelle (aus den Haltepunkten der Buslinien, nahe Punkte zählen als eine, `SITE_MERGE`)
+  hat eine feste Gruppe von 1 bis 3 Dauerwartenden (`TrafficBusPax.sites`, Zufall aus Haltestellen-Index und Durchgang), solange
+  der Betrachter näher als `SITE_NEAR` (60 m) ist; ab `SITE_FAR` (90 m) werden sie entfernt, nach dem Einsteigen bleibt die
+  Haltestelle `SITE_RESPAWN` leer. Sie sind normale `Pedestrian` (Modus `idle`): stehen am Bordstein, blicken zur Straße, nach
+  einer Pause wieder Stehen/Telefon, nie Hinsetzen. Kommt der Bus, werden sie zu Einsteigenden (kein zusätzliches Würfeln, wenn
+  welche da sind). Solange jemand zur Tür geht, wartet der Bus ab `BUS_HOLD_AT` Restzeit bis zu `BUS_HOLD_MAX` zusätzlich
+  (`TrafficVeh.pax_hold`, zusammen rund 50 s). Schreck und Treffer übernehmen wie bei allen Passanten die anderen Systeme.
+  `--passengers=0` schaltet auch die Dauerwartenden ab. Fahrgäste als Silhouetten im Bus gibt es nicht (der Innenraum zeigt
+  schon Sitze, siehe Bild).
 * **Prüfung:** `tools/check_buses.gd` (Bremsweg Bus und Pkw, Türen, Ein- und Aussteigen, keine hängende Figur);
   Bild: `tools/shot_bus.gd` (Türen zu, auf, Abfahrt; braucht xvfb und lavapipe).
