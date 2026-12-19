@@ -68,10 +68,13 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
 | `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
 | `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted` |
+| `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
   Laden, Marker der Läden, Anzeige ohne Überlappung, Verkehr neben der Bahn). `tools/load_all.gd -d` lädt jedes Skript und zeigt Warnungen.
+- **Zusammenspiel der neuen Systeme:** `docs/zusammenspiel.md` (wer wen steuert, Reihenfolge der Ereignisse, Grenzen). Szenarien über alle Systeme: `tools/check_scenarios.sh` (10 bis 15 Minuten), Zufallslauf `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=2`.
+- **Leistung:** Läden, Lichter und Figuren laden nach Entfernung (`docs/leistung.md`; `-- --stream=0` schaltet alles ab, `-- --akteure=0` nur die Figuren-Stufen). F3 zeigt Zellen, Lichter, Figuren je Stufe.
 - **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
   das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
