@@ -137,3 +137,30 @@ und `riding.gd` behoben). Einzelheiten je Bereich in den Dokumenten `zweiraeder.
   und linke Hand der Hände in Nahaufnahme; Rammen und Deckung der Polizei im laufenden Spiel; Kombi und Kastenwagen als Streifenwagen. Dreiecke je Hand rund 2000 (Ziel war 400 bis 900).
 * **Nicht gebaut:** Fahrgäste als Silhouetten im Bus, Freilauf bergab, zivile Verfolger und Hubschrauber, Straßensperren an Brücken, Handschuhe und Tattoos an den Händen,
   Beifahrer beim Autoraub.
+
+### Vierter Anlauf (19.12.2026, 17:50 bis 19:00 UTC): Rückmeldung nach dem Probespielen
+
+Der Spieler hat den dritten Anlauf ausprobiert. Ich habe zwei Fehler selbst behoben, drei Haiku-5.5-Agents (`police4`, `rob2`, `police5`, je ein Zweig `ws/<name>`) und ich das Übrige.
+
+* **Fenster werden durchsichtig nach einem Unfall** (dritte Meldung des Spielers): `CarDamage.set_glass_state` setzte Stufe 1 auf milchig-weiß (Alpha 0,78) und Stufe 2 auf
+  Alpha 0. Jetzt bleibt das Glas immer deckend und dunkel; gesprungene und zerstörte Scheiben bekommen eine Rissstruktur (`_crack_texture`, ein Bild für beide Stufen, dichter
+  bei „zerstört“). Beide Stufen im Bild geprüft (`tools/shot_damage.gd --glass=1`).
+* **Passanten schieben stehende Autos weg:** Die Maske von `Vehicle` enthielt die Passanten-Ebene (8), eine Kapsel als `CharacterBody3D` schob das Auto wie einen unendlich
+  schweren Körper. Ebene 8 ist raus, Treffer, Schubsen und Überfahren rechnet weiter das System `impact` aus Tempo und Masse. Ohne `impact` fährt das Auto durch Passanten.
+* **Polizei und Einsatzfahrzeuge** (`police4`, `police5`): Streifenwagen, Rettungswagen und Löschfahrzeug lassen sich klauen (`TrafficCarBody` für Einsatzwagen,
+  `hold_vehicle`, `EMERGENCY_THEFT_*`), Fahndung danach; die Beamten steigen nacheinander aus (`EXIT_STAGGERED`, je `EXIT_STAGGER` 0,45 s), jeder bekommt seinen eigenen
+  Deckungs- und Vorrückpunkt (vorher alle denselben), feindliche Beamte ohne Sichtlinie halten 8 m Abstand und zielen (`KEEP_DISTANCE`, `SPREAD_*`). Unbelegt: Aussteigen
+  und Verhalten im Bild, die Tür schwingt nicht auf (die Beamten starten in der Wagenmitte), kein Blaulicht im geklauten Wagen.
+* **Löschfahrzeug neu** (`tools/build_firetruck.py` → `assets/vehicles/firetruck.glb`, Bild `tools/shot_firetruck.gd`): 7,5 m lang, hohes Fahrerhaus mit schräger Scheibe,
+  Rollläden in drei Fächern je Seite, Radkästen, Dachleiter und Dachkästen, weißer Streifen im Modell (`MODEL_HAS_STRIPE`), Aufschrift über den Rollläden (`LABEL_HEIGHT`).
+  Eingetragen in `CarModels` (7,5 t, träge), `DIMS`, `HEIGHTS`, `EM_MODEL`; Fahrversuch als Spielerauto: 100 km/h Endtempo, Bremsen in 2,9 s.
+* **Laden-Überfall** (`rob2`): Die Kassenkraft geht an die Kasse, öffnet sie (`TILL_OPEN_TIME` 1,4 s) und legt 300 bis 1000 € auf den Tresen (fest aus Laden und Tag, Spanne je
+  Art in `CrimeBalance.LOOT`); der Spieler steckt sie ein, wenn er höchstens 2,5 m davor steht (`TILL_PICK_RANGE`), nach 60 s ist sie weg. Bricht er vorher ab, gibt es nichts.
+  **Ausrauben auf der Straße:** Die Figur greift in die Jacke (Pose `pocket`) und hält eine Geldbörse hin (`begin_wallet`, nur ein Quader vor der Brust, nicht an der Hand).
+* **Wege der Personen** (nur geraten, keine genaue Meldung): Spaziergänger gehen jetzt ungefähr in ihrer bisherigen Richtung weiter und wählen unter fünf Richtungen
+  die mit dem weitesten Ziel auf dem Netz (`Pedestrian._wander_angle`, Schalter `Balance.WANDER_PURPOSE`), statt jedes Mal in einer völlig zufälligen Richtung zu starten.
+* **Prüfstand auf dem Endstand:** `load_all -d` 194 Skripte ohne Warnungen, `check_game` 135/0, `check_systems` 24/0, `check_together` 47/0, `check_police2` 46/0,
+  `check_wanted` 79/0, `check_actions` 134/0 (allein), `check_shops` 219/0, `check_till` 21/0, `check_physics` 41/0, `check_physics_plus` 91/0, `check_impact` 81/0 (allein;
+  unter Last fällt „die Bahn erfasst den Passanten im Gleis“ gelegentlich), `check_carjack` 100/0, `check_riders` 181/0.
+* **Nie gesehen oder gehört:** Aussteigen der Beamten und ihr Verhalten im Spiel, Kasse und Geldbörse im Bild, Wirkung der neuen Spaziergänge, Löschfahrzeug im Verkehr
+  (nur als Einzelbild und im Fahrversuch).

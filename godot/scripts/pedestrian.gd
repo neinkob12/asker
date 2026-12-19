@@ -63,6 +63,7 @@ var blend: PoseBlend
 var pause_time := 1.0
 var state_time := 0.0
 var wander_time := 0.0
+var _walk_heading := NAN                   # Richtung des letzten Spaziergangs (rad in der Bodenebene), siehe `_wander_angle`
 var rng := RandomNumberGenerator.new()
 var speed_now := 0.0
 var _step_last_pos := Vector3.ZERO
@@ -550,6 +551,8 @@ func _pick_target(dist: float) -> void:
 		agent.target_position = _flee_goal(map, dist)
 		return
 	var angle := rng.randf() * TAU
+	if Balance.WANDER_PURPOSE and state != State.FLEE:
+		angle = _wander_angle(map, dist)
 	var wanted := global_position + Vector3(cos(angle), 0, sin(angle)) * dist
 	if state == State.FLEE and flee_from != Vector3.ZERO:
 		var away := (global_position - flee_from)
@@ -557,6 +560,30 @@ func _pick_target(dist: float) -> void:
 		wanted = global_position + away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * dist
 	var p := NavigationServer3D.map_get_closest_point(map, wanted)
 	agent.target_position = p
+	if state != State.FLEE:
+		_walk_heading = atan2(p.z - global_position.z, p.x - global_position.x)
+
+
+## Spaziergang mit Richtung (19.12.2026, Rückmeldung „Wege der Personen“): Statt in einer ganz zufälligen Richtung zu gehen (und
+## oft an einer Wand oder Kante zu enden, dann kehrt die Figur um), geht ein Passant ungefähr weiter, wohin er schon ging. Von
+## `WANDER_CANDIDATES` Richtungen um seine bisherige Richtung wählt er die, bei der das Ziel auf dem Netz am weitesten weg liegt
+## (nicht in einer Sackgasse), mit kleinem Abzug fürs Abbiegen; selten dreht er um. Eigener Zufall der Figur.
+func _wander_angle(map: RID, dist: float) -> float:
+	var base := _walk_heading if not is_nan(_walk_heading) else rng.randf() * TAU
+	var best := base
+	var best_score := -1.0e9
+	for i in Balance.WANDER_CANDIDATES:
+		var a := base + rng.randf_range(-1.0, 1.0) * Balance.WANDER_TURN
+		if i == Balance.WANDER_CANDIDATES - 1 and rng.randf() < Balance.WANDER_UTURN_CHANCE:
+			a = base + PI + rng.randf_range(-0.4, 0.4)
+		var w := global_position + Vector3(cos(a), 0, sin(a)) * dist
+		var q := NavigationServer3D.map_get_closest_point(map, w)
+		var reach := _flat_dist(q, global_position)
+		var score := reach - absf(wrapf(a - base, -PI, PI)) * Balance.WANDER_TURN_COST
+		if score > best_score:
+			best_score = score
+			best = a
+	return best
 
 
 func _do_move(delta: float, speed: float) -> void:

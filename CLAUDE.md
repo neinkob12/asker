@@ -512,6 +512,11 @@ Dreiecke), Haltungen als Knochendrehungen. Autoraub (`autoraub.md`): Fahrer blie
 sonst kompiliert `check_riders` nicht mehr.** Offen und ehrlich: Spielgefühl, Klang (Sirene, Klingel, Quietschen, Ding-dong) und die meisten Handhaltungen sind nur durch Zahlen
 und wenige Bilder belegt; `check_carjack_curb` schwankt unter Last (ein Fahrer bleibt gelegentlich 3 bis 5 s stehen, nicht alle 30 m in 12 s); `check_actions` (E-Taste:
 Taschendiebstahl, Ausrauben) ist allein 133/0, bei drei bis sechs parallelen Prüfläufen 133/2, also lastabhängig.
+Vierter Anlauf (19.12.2026 abends, Rückmeldung des Spielers; Einzelheiten `docs/auftraege/55-godot-wucht-und-leben.md`): Scheiben bleiben nach einem Unfall dunkel und
+deckend (`CarDamage.set_glass_state`: Risse statt Alpha, nie durchsichtig), `Vehicle` kollidiert nicht mehr mit Passanten (Ebene 8 raus aus der Maske, Treffer rechnet `impact`),
+Einsatzwagen (Streife, Rettung, Löschfahrzeug) lassen sich klauen, Beamte steigen nacheinander aus und verteilen sich, neues Löschfahrzeug `firetruck`
+(`tools/build_firetruck.py`, `CarModels`), Laden-Überfall mit Kasse (300 bis 1000 € auf dem Tresen, `robbery.gd`), Geldbörse beim Ausrauben, Spaziergänger mit Richtung
+(`Pedestrian._wander_angle`). Offen: nichts davon im laufenden Spiel gesehen, die Tür des Streifenwagens schwingt nicht auf, die Wege der Personen sind nur geraten.
 
 ## Architektur in Kürze
 

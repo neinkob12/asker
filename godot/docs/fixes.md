@@ -40,3 +40,11 @@ Siehe `docs/haende.md`, Abschnitt „Weißer Schleier um die Faust“. Stellwert
   davon ab, wer gerade geht).
 * **Geschwindigkeit der Prüfläufe:** Godot hat `--fixed-fps <n>`, das die Echtzeit-Bindung aufhebt; nicht eingeführt, weil die
   Zeitprüfungen („unter 1,5 ms“) dann andere Werte messen würden.
+
+## Scheiben nach dem Unfall und Passanten gegen Autos (19.12.2026, vierter Anlauf)
+
+* **Scheiben:** `CarDamage.set_glass_state` machte Stufe 1 milchig-weiß (Alpha 0,78) und Stufe 2 durchsichtig (Alpha 0). Jetzt immer `TRANSPARENCY_DISABLED`; Stufe 1 und 2
+  legen eine Rissstruktur (`_crack_texture`) auf das dunkle Glas (Stufe 2 dichter und dunkler), Stufe 0 stellt das Ursprungsglas wieder her.
+* **Passanten schieben Autos:** `Vehicle.collision_mask` enthält nicht mehr die Passanten-Ebene 8 (`1 | 4 | 16`). `impact` rechnet Treffer, Schubsen und Überfahren aus Tempo und
+  Masse; es braucht dafür keinen Körperkontakt.
+

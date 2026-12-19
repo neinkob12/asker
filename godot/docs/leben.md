@@ -162,3 +162,11 @@ kaputte Radio-Werte im Spielstand, unbekannte Wetternamen, Neues Spiel mitten im
 * Der Verkehr wird bei Regen nur langsamer und dünner, nicht anders gesteuert (kein Aquaplaning, keine Scheibenwischer).
 * Gesprächsgruppen und Gäste reden nicht (kein Ton, nur Gesten); der Betrunkene ruft nichts.
 * Die Windschleife kennt keine Richtung (Mono, überall gleich laut).
+
+## Spaziergänger mit Richtung (19.12.2026)
+
+`Pedestrian._pick_target` wählt die Richtung eines Spaziergangs nicht mehr völlig zufällig: `_wander_angle` nimmt die bisherige Richtung (`_walk_heading`) und vergleicht
+`Balance.WANDER_CANDIDATES` Richtungen darum (± `WANDER_TURN`); gewinnt die, deren Ziel auf dem Netz am weitesten liegt, mit Abzug fürs Abbiegen (`WANDER_TURN_COST` m je rad),
+selten (`WANDER_UTURN_CHANCE`) mit Kehrtwende. So gehen Passanten Straßen entlang und enden nicht ständig an Wand oder Kante. Aus mit `Balance.WANDER_PURPOSE := false`.
+Gemessen nur grob (zehn Figuren, 120 s, nicht aussagekräftig); die Wirkung im Spiel ist ungesehen.
+

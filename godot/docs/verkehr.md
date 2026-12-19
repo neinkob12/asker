@@ -208,3 +208,12 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
   schon Sitze, siehe Bild).
 * **Prüfung:** `tools/check_buses.gd` (Bremsweg Bus und Pkw, Türen, Ein- und Aussteigen, keine hängende Figur);
   Bild: `tools/shot_bus.gd` (Türen zu, auf, Abfahrt; braucht xvfb und lavapipe).
+
+## Löschfahrzeug (19.12.2026)
+
+Das Löschfahrzeug (`TrafficBalance.EM_MODEL["fire"] = "firetruck"`) hat ein eigenes Modell statt des roten Kastenwagens: `tools/build_firetruck.py` baut es aus Grundformen
+(hohes Fahrerhaus mit schräger Scheibe, Rollläden, Radkästen, Dachleiter, Dachkästen) nach `assets/vehicles/firetruck.glb` (Knoten `Body`, `Far`, `Wheel_*` wie bei den
+anderen Fahrzeugen). `TrafficEmergency` setzt für dieses Modell keinen Seitenstreifen (`MODEL_HAS_STRIPE`) und hängt die Aufschrift höher (`LABEL_HEIGHT`); das Lichtbalken-Maß
+kommt wie sonst aus `roof_of` (das Fahrerhaus ist der höchste Punkt). Maße: 7,5 m lang, 2,5 m breit, Fahrerhaus 3,0 m hoch; `DIMS` 3,95 × 1,26. Als Spielerauto 7,5 t, `power` 5400.
+Bild: `tools/shot_firetruck.gd`.
+
