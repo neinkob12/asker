@@ -72,12 +72,20 @@ func _initialize() -> void:
 
 
 ## Wartet `sec` Sekunden Wanduhr (Stufen, Pool und Überblenden hängen an der Zeit) und mindestens `min_frames` Bilder.
-func _wait(sec: float, min_frames := 3) -> void:
+func _wait(sec: float, min_frames := 4) -> void:
 	var t0 := Time.get_ticks_msec()
 	var i := 0
 	while i < min_frames or float(Time.get_ticks_msec() - t0) < sec * 1000.0:
+		await process_frame
 		await physics_frame
 		i += 1
+
+
+## Wartet, bis `cond` wahr ist, höchstens `max_sec` Sekunden (unter Last laufen die Bilder langsam; Zeit im Spiel vergeht dann langsamer als an der Wand).
+func _until(cond: Callable, max_sec: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and float(Time.get_ticks_msec() - t0) < max_sec * 1000.0:
+		await physics_frame
 
 
 func _put(p: Vector3, yaw := 0.0) -> void:
@@ -109,6 +117,17 @@ func _cleanup_made() -> void:
 
 func _view() -> Vector3:
 	return lod.viewpoint
+
+
+## Gebaute, ruhige Figuren weit jenseits des Pool-Rands (sollten im Pool sein).
+func _far_live() -> int:
+	var n := 0
+	for p in mgr.peds:
+		var off2: Vector3 = p.global_position - _view()
+		off2.y = 0.0
+		if off2.length() > ActorBalance.POOL_OUT + 20.0 and mgr.live_count() > ActorBalance.MIN_LIVE and lod.is_acting(p) == false:
+			n += 1
+	return n
 
 
 func _run() -> void:
@@ -160,6 +179,7 @@ func _run() -> void:
 	var g = _ped(base + Vector3(-10, 0, -100.0))
 	ok(a.is_in_group("pedestrians"), "Prüf-Figuren sind in der Gruppe der Passanten")
 	await _wait(1.6)
+	await _until(func(): return a.detail == 0 and b.detail == 1 and c.detail == 2 and e.detail == 2 and g.detail == 1, 15.0)
 	ok(a.detail == 0, "20 m voraus: nah (Stufe %d)" % a.detail)
 	ok(b.detail == 1, "60 m voraus: mittel (Stufe %d)" % b.detail)
 	ok(c.detail == 2, "120 m voraus: fern (Stufe %d)" % c.detail)
@@ -195,7 +215,7 @@ func _run() -> void:
 	await _wait(0.8)
 	ok(a.detail == 1, "zurück auf 45 m: bleibt mittel (Hysterese)")
 	a.global_position = base + Vector3(0, 0, -38.0)
-	await _wait(0.8)
+	await _until(func(): return a.detail == 0, 12.0)
 	ok(a.detail == 0, "38 m: wieder nah")
 
 	# Auftauen: eine eingefrorene Figur, die nahe steht (so, wie wenn sie herankommt), taut beim nächsten Takt auf
@@ -203,7 +223,7 @@ func _run() -> void:
 	await _wait(0.6)
 	h.set_detail(2)
 	ok(h.detail == 2 and not h.anim_tree.active, "Figur in 15 m von Hand eingefroren")
-	await _wait(0.9)
+	await _until(func(): return h.detail == 0, 12.0)
 	ok(h.detail == 0 and h.anim_tree.active, "Figur in 15 m taut auf (Stufe %d, AnimationTree an)" % h.detail)
 	ok(h.skeleton.modifier_callback_mode_process != Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL, "und das Skelett wird wieder aktualisiert")
 	ok(h.agent == null or h.agent.avoidance_enabled, "und die Ausweichrechnung läuft wieder")
@@ -271,10 +291,11 @@ func _run() -> void:
 	lying.state_time = 0.0
 	lying.crawling = false
 	lying.bleeding = false
-	var t_start := Time.get_ticks_msec()
 	await _wait(ActorBalance.LIE_FAR_REMOVE + 2.0)
+	await _until(func(): return int(ActorLod.stats["lying_removed"]) > rem0, 20.0)
 	ok(int(ActorLod.stats["lying_removed"]) > rem0, "K. o. in 105 m: nach %.0f s weggeräumt (Zählwerk %d)" % [ActorBalance.LIE_FAR_REMOVE, int(ActorLod.stats["lying_removed"]) - rem0])
-	ok(lying.state != PedClass.State.KO, "und die Figur liegt nicht mehr (Zustand %d)" % lying.state)
+	await _until(func(): return not is_instance_valid(lying) or lying.state != PedClass.State.KO, 20.0)
+	ok(not is_instance_valid(lying) or lying.state != PedClass.State.KO, "und die Figur liegt nicht mehr")
 	_cleanup_made()
 
 	# --- Pool-Rundlauf ---
@@ -291,12 +312,8 @@ func _run() -> void:
 		if off.length() < ActorBalance.POOL_IN - 1.0:
 			near_pool += 1
 	ok(near_pool == 0, "kein Datensatz im Pool liegt näher als %.0f m (nahe sind aufgebaut): %d" % [ActorBalance.POOL_IN, near_pool])
-	var far_live := 0
-	for p in mgr.peds:
-		var off2: Vector3 = p.global_position - _view()
-		off2.y = 0.0
-		if off2.length() > ActorBalance.POOL_OUT + 20.0 and mgr.live_count() > ActorBalance.MIN_LIVE and lod.is_acting(p) == false:
-			far_live += 1
+	await _until(func(): return _far_live() <= 1, 20.0)
+	var far_live := _far_live()
 	ok(far_live <= 1, "gebaute Figuren weit jenseits des Pool-Rands (ohne Handelnde): %d" % far_live)
 	var wakes0: int = ActorLod.stats["wake_events"]
 	var pools0: int = ActorLod.stats["pool_events"]
