@@ -75,13 +75,19 @@ func setup(g: Node) -> void:
 	GameState.register_section(SAVE_ID, Callable(self, "_save_section"), Callable(self, "_load_section"), Callable(self, "_reset_section"))
 	GameState.new_game_started.connect(_reset_section)
 	GameState.died.connect(_cancel_all)
-	GameState.arrested.connect(func(_gr: int, _m: float) -> void: _cancel_all())
+	GameState.arrested.connect(_on_arrested)
 	print("Aktionen: %s" % ("an" if enabled else "aus"))
 
 
 func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("game_ready", _on_game_ready)
+	if GameState.new_game_started.is_connected(_reset_section):
+		GameState.new_game_started.disconnect(_reset_section)
+	if GameState.died.is_connected(_cancel_all):
+		GameState.died.disconnect(_cancel_all)
+	if GameState.arrested.is_connected(_on_arrested):
+		GameState.arrested.disconnect(_on_arrested)
 	if player != null and is_instance_valid(player):
 		player.attack_hooked = false
 		player.invuln_left = 0.0
@@ -140,6 +146,10 @@ func _spawn_lots_once() -> void:
 		return
 	_lots_done = true
 	throwing.spawn_lots()
+
+
+func _on_arrested(_grams: int, _money: float) -> void:
+	_cancel_all()
 
 
 func _cancel_all() -> void:
