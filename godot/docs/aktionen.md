@@ -27,6 +27,12 @@ dann das Spiel mit `--systems=crime,shops,cheats,actions`, auch die Eingabewege:
 mit Waffe und vor der Flasche). Endet immer mit `quit()`. Haken für Prüfskripte: `test_hold` (E gehalten), `test_attack`,
 `test_captured` (Maus erfasst, ohne Fenster nicht möglich).
 
+Randfälle (Prüfer): `godot --headless --path godot --script tools/check_actions_edge.gd` startet das Spiel vier Mal (mit allen Systemen,
+nur mit `actions`, mit `--systems=none`, mit `--actions=0`) und prüft: Figuren, die mitten im Ausrauben oder Taschendiebstahl freigegeben
+werden; Pause oder Blende beim Ausholen (nichts schlägt oder wirft danach von selbst, kein Balken bleibt stehen); Neues Spiel mit Ding in der
+Hand; Spielstand mit 64-Bit-Samen durch JSON und kaputte Abschnitte; Deckel der Wurfdinge; Kombination nur mit ausgeführten Schlägen; Würfe
+an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie vorher.
+
 ## Kleine Eingriffe außerhalb des Ordners
 
 * `player.gd`: `invuln_left` (Unverwundbarkeit, `take_damage` tut dann nichts), `attack_hooked` (das System übernimmt die linke Maustaste),
