@@ -436,7 +436,9 @@ static func _count(sim: PhysicalBoneSimulator3D) -> void:
 		return
 	sim.set_meta("phys_counted", true)
 	PhysBudget.ragdolls += 1
-	sim.tree_exiting.connect(_uncount.bind(sim), CONNECT_ONE_SHOT)
+	var on_exit := _uncount.bind(sim)
+	if not sim.tree_exiting.is_connected(on_exit):         # `stop` lässt die Verbindung stehen: zweiter Start würde einen Fehler melden (qa)
+		sim.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
 
 
 static func _uncount(sim: PhysicalBoneSimulator3D) -> void:
