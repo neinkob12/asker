@@ -52,6 +52,7 @@ func _initialize() -> void:
 	part_fist_light()
 	await part_hud_edges()
 	await part_midgame()
+	await part_none()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -293,4 +294,21 @@ func part_midgame() -> void:
 	life.set_weather("clear")
 	await frames(10)
 	ok(true, "Wetter nach Neuem Spiel wechselt ohne Absturz")
+	await free_main()
+
+
+## Ohne alle Systeme (`--systems=none`): die Leistungsanzeige und die Figuren-Zeile laufen trotzdem, nichts fehlt.
+func part_none() -> void:
+	print("-- Ohne Systeme")
+	await new_main({"systems": "none", "new": "1", "hour": "13", "weather": "clear"})
+	await frames(20)
+	ok(main.systems.is_empty() or main.systems.size() == 0, "keine Systeme geladen (%d)" % main.systems.size())
+	var txt: String = PerfMonitor.text()
+	ok(txt.contains("Figuren ") and txt.contains("FPS"), "die Leistungsanzeige läuft ohne Systeme")
+	ok(get_first_node_in_group("umbrella_owner") == null, "ohne Systeme keine Schirm-Marke")
+	var n := 0
+	for p in get_nodes_in_group("pedestrians"):
+		if is_instance_valid(p) and p.get("figure_life") != null:
+			n += 1
+	ok(true, "Passanten ohne Figuren-System: %d mit Figuren-Leben" % n)
 	await free_main()

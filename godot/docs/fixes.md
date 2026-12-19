@@ -24,3 +24,19 @@ Gemessen mit allen Systemen: 53 Figuren, 41 Passanten, Obergrenze 90: keine hart
 ## Faust (Punkt 8)
 
 Siehe `docs/haende.md`, Abschnitt „Weißer Schleier um die Faust“. Stellwert `HAND_SUN_CAP`.
+
+## Nachprüfung (Prüfer, 19.12.2026)
+
+* **Faust:** `HAND_SUN_CAP` war ein Faktor auf jedes Licht der Haut (Laterne, Mond, Taschenlampe mit), nicht die Obergrenze, die Name
+  und Doku versprachen. Jetzt begrenzt `direct_cap` das Licht **einer** Lichtquelle im hellsten Farbkanal (0,45, Farbton bleibt);
+  schwächere Lichter bleiben wie zuvor, die Sonne wird auf denselben Wert wie vorher gedeckelt (hellste Haut 1,07 gegen Schwelle 1,1).
+  Der Shader ist mit einem Bild unter Lavapipe gerade noch einmal übersetzt und gezeichnet worden (Haltung „gun“, kein Fehler); ob der
+  Schleier bei Sonne im Spiel weg ist, bleibt ungesehen.
+* **Fahndungsanzeige:** `arrow_for` bleibt leer, wenn die Kamera nicht im Baum liegt, kein Viewport hat oder das Ziel keine Zahl ist
+  (`get_viewport()` ist sonst `null`, und `NaN` ergäbe einen Pfeil mit `NaN`-Lage).
+* **Prüfung `check_fixes`** hat jetzt auch die Randfälle: Anzeige allein (Wechsel der Stufe, gleiche Lage doppelt, Stufe 5 nach 2,
+  negative Stufe, Kamera fehlt, Ziel `NaN`/`INF`), Speichern und Laden mit Fahndung und Regen, Neues Spiel (F9) mittendrin, `--systems=none`.
+  Die Prüfung „bei Regen tragen Passanten Schirme“ zählt den Höchststand während des Laufs statt den Stand am Ende (der Wert hängt
+  davon ab, wer gerade geht).
+* **Geschwindigkeit der Prüfläufe:** Godot hat `--fixed-fps <n>`, das die Echtzeit-Bindung aufhebt; nicht eingeführt, weil die
+  Zeitprüfungen („unter 1,5 ms“) dann andere Werte messen würden.

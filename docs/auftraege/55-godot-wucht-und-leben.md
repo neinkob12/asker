@@ -105,6 +105,6 @@ Die fünf Prüffehler (wanted, life, riders, stream, tram) sind an der Ursache b
 sofort und der Pfeil rechnet in der Größe der Zeichenfläche; die Knotenzählung des Straßenlebens zählt nur, was das Wetter anlegt;
 rutschende Räder verlieren an der Wand nicht mehr bei jedem Bild die Hälfte; die Laternenprüfung legt das Wetter fest (Gewitterhimmel schaltet
 Lampen absichtlich an); die Bahn-Prüfung wartet auf Ziele statt auf feste Bilderzahlen (headless 60 Bilder je Sekunde Echtzeit). Dazu: Schirme
-gehören dem Straßenleben, F3 zeigt „Figuren n/90“ (im Spiel 53), Sonnendeckel `HAND_SUN_CAP` für die Haut der Hände (gerechnet, nicht gesehen).
-Neue Prüfung `tools/check_fixes.gd` (19).
+gehören dem Straßenleben, F3 zeigt „Figuren n/90“ (im Spiel 53), Obergrenze `HAND_SUN_CAP` für das direkte Licht auf der Haut der Hände (gerechnet, nicht gesehen).
+Neue Prüfung `tools/check_fixes.gd` (50, mit Randfällen des Prüfers).
 
