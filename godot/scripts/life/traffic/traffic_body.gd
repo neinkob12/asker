@@ -8,6 +8,13 @@ extends AnimatableBody3D
 const B := preload("res://scripts/life/traffic/traffic_balance.gd")
 const LOD_NEAR := 30.0                    # bis hierher mit einzelnen Rädern
 const LOD_MID := 75.0                     # bis hierher die volle Karosserie, dahinter die grobe Stufe
+const DOOR_Z := [-4.5, 0.0, 4.55]          # Mitte der drei Türen (vorn, Mitte, hinten) entlang der Wagenachse (vorn ist −z), vom Modell abgemessen
+const DOOR_W := 1.25
+const DOOR_H := 1.92
+const DOOR_Y := 1.34
+const DOOR_X := 1.298                      # Außenhaut des Busses liegt bei 1,275 m
+const DOOR_TIME := 0.9                     # so lange dauert Öffnen und Schließen (s)
+
 const HEIGHTS := {"klein": 1.5, "kombi": 1.52, "limousine": 1.46, "suv": 1.72, "van": 2.4, "taxi": 1.7, "bus_solo": 3.2,
 	"bike": 1.75, "scooter": 1.75}
 
@@ -23,6 +30,10 @@ var lod := -1
 var _near: Node3D                         # Karosserie ohne Räder + Räder einzeln
 var _mid: MeshInstance3D                  # volle Stufe, Räder eingebacken
 var _far: MeshInstance3D
+var _doors: Node3D                        # Türen des Busses (Auftrag 56)
+var _door_leaves: Array = []
+var _door_t := 0.0
+var _door_target := 0.0
 var _wheels: Array = []                   # {node, radius}
 var _brake: Node3D
 var _hazard: Node3D
@@ -125,11 +136,94 @@ func _build_bus() -> void:
 	_mid.mesh = CarModels.merged("bus_solo")
 	_paint_surfaces(_mid, veh.paint)
 	add_child(_mid)
+	_build_doors()
 	_far = MeshInstance3D.new()
 	_far.mesh = CarModels.far("bus_solo")
 	_paint_surfaces(_far, veh.paint)
 	add_child(_far)
 	_far.visible = false
+
+
+## Echte Türen (Auftrag 56): je Tür zwei Flügel in Wagenfarbe mit Scheibe und Gummikante vor der Öffnung an der rechten Seite.
+## Bei offener Tür gleiten sie nach außen und zur Seite; dahinter bleibt der Einstieg mit warmem Innenlicht.
+static var _door_mats: Dictionary = {}
+
+
+static func _door_mat(key: String) -> StandardMaterial3D:
+	if _door_mats.has(key):
+		return _door_mats[key]
+	var m := StandardMaterial3D.new()
+	match key:
+		"glass":
+			m.albedo_color = Color(0.1, 0.14, 0.18, 0.78)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.metallic = 0.2
+			m.roughness = 0.2
+		"band":
+			m.albedo_color = Color(0.62, 0.05, 0.07)
+			m.roughness = 0.45
+		"rubber":
+			m.albedo_color = Color(0.03, 0.03, 0.035)
+			m.roughness = 0.9
+	_door_mats[key] = m
+	return m
+
+
+func _door_box(parent: Node3D, mat: Material, size: Vector3, pos: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+	mi.mesh = _box_mesh
+	mi.material_override = mat
+	mi.scale = size
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _build_doors() -> void:
+	_doors = Node3D.new()
+	add_child(_doors)
+	var paint := paint_material(veh.paint)
+	var leaf_w: float = DOOR_W * 0.5 - 0.015
+	for cz in DOOR_Z:
+		for side in [-1.0, 1.0]:
+			var leaf := Node3D.new()
+			leaf.position = Vector3(DOOR_X, DOOR_Y, cz + side * (leaf_w * 0.5 + 0.008))
+			_doors.add_child(leaf)
+			_door_box(leaf, paint, Vector3(0.05, DOOR_H, leaf_w), Vector3.ZERO)
+			_door_box(leaf, _door_mat("glass"), Vector3(0.02, DOOR_H * 0.66, leaf_w - 0.1), Vector3(0.03, DOOR_H * 0.15, 0.0))
+			_door_box(leaf, _door_mat("band"), Vector3(0.056, DOOR_H * 0.26, leaf_w), Vector3(0.0, -DOOR_H * 0.37, 0.0))
+			_door_box(leaf, _door_mat("rubber"), Vector3(0.06, DOOR_H, 0.03), Vector3(0.0, 0.0, -side * (leaf_w * 0.5 - 0.015)))
+			_door_leaves.append({"node": leaf, "z": leaf.position.z, "side": side, "w": leaf_w})
+
+
+## Offenheit der Türen 0..1 (nur Bild); bewegt sich weich auf den Sollwert der Rechnung zu.
+func _update_doors(delta: float) -> void:
+	if _doors == null:
+		return
+	var target := veh.door_target()
+	if target != _door_target:
+		_door_target = target
+		if lod <= 1 and system != null and system.has_method("door_sound"):
+			system.door_sound(self, target > 0.5)
+	var vis := lod <= 1
+	if _doors.visible != vis:
+		_doors.visible = vis
+	if absf(_door_t - target) < 0.001:
+		return
+	_door_t = move_toward(_door_t, target, delta / DOOR_TIME)
+	var e := smoothstep(0.0, 1.0, _door_t)
+	for l in _door_leaves:
+		var n: Node3D = l["node"]
+		var side: float = l["side"]
+		n.position.z = float(l["z"]) + side * float(l["w"]) * 0.92 * e
+		n.position.x = DOOR_X + 0.16 * minf(1.0, e * 2.0)
+
+
+## Wie weit die Türen gerade offen sind (0 zu, 1 ganz auf).
+func door_open() -> float:
+	return smoothstep(0.0, 1.0, _door_t)
 
 
 func _build_car() -> void:
@@ -290,6 +384,7 @@ func update_visual(delta: float, blink_on: bool) -> void:
 	if _two != null and lod <= 1:
 		_two.speed = veh.speed
 		_two._animate(delta)
+	_update_doors(delta)
 	if _brake != null:
 		var b := veh.braking or (veh.speed < 0.2 and veh.state != "drive")
 		if b != _last_brake:

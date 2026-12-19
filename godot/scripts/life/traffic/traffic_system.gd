@@ -23,6 +23,7 @@ var game: Node
 var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
+var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
 var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
@@ -40,6 +41,9 @@ var _hazard_until: Dictionary = {}        # TrafficVeh -> Simulationszeit, bis d
 var _ped_obstacles: Array = []
 var _engines: Array = []
 var _horns: Array = []
+var _door_player: AudioStreamPlayer3D     # Türklang der Busse (Auftrag 56)
+var _chime_stream: AudioStream
+var _beep_stream: AudioStream
 var _engine_stream: AudioStream
 var _horn_streams: Array = []
 var _step_cost_us := 0.0
@@ -77,6 +81,10 @@ func setup(g: Node) -> void:
 	sim.fill_initial()
 	_sync_bodies()
 	_register_save()
+	bus_pax = TrafficBusPax.new()
+	bus_pax.name = "Busgaeste"
+	add_child(bus_pax)
+	bus_pax.setup(self)
 	enabled = true
 	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
 
@@ -664,6 +672,15 @@ func _make_audio() -> void:
 			p.autoplay = false
 			add_child(p)
 			_engines.append({"player": p, "veh": null})
+	if ResourceLoader.exists(dir + "bus_chime.wav"):
+		_chime_stream = load(dir + "bus_chime.wav")
+		_beep_stream = load(dir + "bus_beep.wav") if ResourceLoader.exists(dir + "bus_beep.wav") else null
+		_door_player = AudioStreamPlayer3D.new()
+		_door_player.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+		_door_player.unit_size = 8.0
+		_door_player.max_distance = 45.0
+		_door_player.volume_db = -6.0
+		add_child(_door_player)
 	for i in 2:
 		var h := AudioStreamPlayer3D.new()
 		h.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
@@ -713,6 +730,21 @@ func _follow_engines() -> void:
 		var base := 0.7 if v.kind == "bus" else 0.9
 		p.pitch_scale = base + clampf(v.speed / 13.0, 0.0, 1.0) * 0.9
 		p.volume_db = -16.0 + clampf(v.speed / 13.0, 0.0, 1.0) * 5.0 + (3.0 if v.kind == "bus" else 0.0)
+
+
+## Türklang eines Busses (Auftrag 56): „Ding-dong“ beim Öffnen, Piepen beim Schließen; nur nahe am Betrachter.
+func door_sound(body: TrafficBody, opening: bool) -> void:
+	if _door_player == null:
+		return
+	var me := _viewer()
+	if body.global_position.distance_to(Vector3(me.x, 0.0, me.y)) > 40.0:
+		return
+	var st: AudioStream = _chime_stream if opening else _beep_stream
+	if st == null or _door_player.playing:
+		return
+	_door_player.stream = st
+	_door_player.global_position = body.global_position + Vector3(0, 1.8, 0)
+	_door_player.play()
 
 
 func _honk(v: TrafficVeh) -> void:
