@@ -167,3 +167,14 @@ bleiben unberührt, damit die Hände nachts nicht dunkler werden als zuvor. Die 
 (`tools/check_fixes.gd`, Rechnung des Shaders für Mittagssonne und eine fast zur Sonne gedrehte Fläche). Kleiner = flacher in der Sonne,
 größer = näher am alten Zustand (ab 1,5 keine Wirkung mehr). Nicht
 gesehen: Der Software-Renderer zeigt kein Glühen, ob der Schleier verschwunden ist, prüft erst ein Blick im Spiel bei Sonne.
+
+## Hände 3 (zweite Welle, Strang hands3)
+
+- Haltungen auf Bildern geprüft (Deckung/Faust, Joint, Schläger, Handy, Übergabe, Hieb): Faust mit quer liegendem Daumen, Daumen und Finger ohne
+  Abknicken, Handy und Schläger sitzen im Griff. Ruhehaltung liegt im Spielblickwinkel unten am Bildrand (nur die Knöchel sichtbar, so gewollt).
+  An den Werten (`hands_balance.gd`) war deshalb nichts zu ändern; `HAND_SUN_CAP` unverändert.
+- Neue Prüfung in `tools/check_hands.gd`: Fingerglieder (Mittel- und Endglied) benachbarter Finger als Kapseln, in sechs Handformen
+  (offen, Ruhe, Faust, Joint, Handy, Greifen); schlechtester Abstand muss ≥ −1,5 mm bleiben (aktuell +10,9 mm, Faust).
+- Offen: Dreiecke je Hand weiter ≈2000 (Ziel 1600 nicht erreicht, nicht auf Kosten der Form); Nahbilder von Lenkrad, Durchsuchen,
+  Schubsen/Werfen und der linken Hand nicht gesehen (`shot_hands.gd` kennt diese Haltungen nicht). Leerlauf-Zucken der Finger gibt es
+  schon (`IDLE_FINGER_MOTION`).
