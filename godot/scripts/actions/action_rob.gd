@@ -96,6 +96,7 @@ func begin(p: Pedestrian) -> bool:
 	t = 0.0
 	_grace = 0.0
 	active = true
+	p.begin_wallet()                 # Geldbörse: greifen, herausziehen, hinhalten (Requisit am Pedestrian)
 	Sfx.play("cloth", -4.0)
 	return true
 
@@ -123,6 +124,8 @@ func abort() -> void:
 	active = false
 	count_aborted += 1
 	sys.hud_ui.set_bar(false)
+	if is_instance_valid(ped):
+		ped.end_wallet()
 	ped = null
 	GameState.toast.emit("Ausrauben abgebrochen.", "warn")
 
@@ -142,6 +145,7 @@ func finish() -> void:
 	attempts[s] = n + 1
 	locks[s] = now_hours() + ActionsBalance.ROB_LOCK_HOURS
 	var pl: Vector3 = sys.player.global_position
+	p.end_wallet()
 	p.set_meta("rob_free_until", Time.get_ticks_msec() * 0.001 + ActionsBalance.ROB_FREE_SECONDS)     # `crime` bedroht die Figur nicht gleich wieder
 	var resists := ActionRules.rob_resists(s, p.temper == "fight", n)
 	Events.send("crime", {"kind": "robbery_ped", "pos": p.global_position, "severity": ActionsBalance.ROB_SEVERITY})
