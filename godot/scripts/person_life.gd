@@ -420,11 +420,13 @@ func _tick_props(delta: float, alive: bool) -> void:
 			ped.layers.set_arm("main", "coffee_sip")
 	elif sipping:
 		sipping = false
-	# Schirm: bei Regen aufgespannt, solange man geht und die Hand frei ist
-	if umbrella_prop == null and rain_now and alive and bool(look.get("umbrella", false)):
+	# Schirm: bei Regen aufgespannt, solange man geht und die Hand frei ist. Gibt es das Straßenleben (Gruppe `umbrella_owner`),
+	# gehören die Schirme ihm: Dann baut und zeigt diese Figur keinen eigenen (nie zwei Schirme an einer Figur, Auftrag 55, fixes).
+	var owned: bool = rain_now and ped.is_inside_tree() and ped.get_tree().get_first_node_in_group("umbrella_owner") != null
+	if umbrella_prop == null and rain_now and alive and not owned and bool(look.get("umbrella", false)):
 		_build_umbrella()
 	if umbrella_prop != null:
-		var up: bool = rain_now and alive and (ped.state == S.WANDER or ped.state == S.PAUSE) and ped.act == ""
+		var up: bool = rain_now and alive and not owned and (ped.state == S.WANDER or ped.state == S.PAUSE) and ped.act == ""
 		umbrella_prop.visible = up
 		if up and String(ped.layers.arm_want["main"]) == "" and not ped.walk_call:
 			ped.layers.set_arm("main", "umbrella")

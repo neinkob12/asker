@@ -27,6 +27,8 @@ var _rain := 0.0
 func setup(g: Node) -> void:
 	game = g
 	name = "Regenschirme"
+	# Marke: Das Straßenleben besitzt die Schirme der Passanten, die Figuren (`person_life.gd`) zeigen dann keine eigenen
+	add_to_group("umbrella_owner")
 	_build_meshes()
 	_find_shelters()
 

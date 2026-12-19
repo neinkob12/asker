@@ -253,6 +253,11 @@ static func at_cap() -> bool:
 	return live_count >= FiguresBalance.MAX_FIGURES
 
 
+## Die Obergrenze selbst (für Anzeigen).
+static func cap() -> int:
+	return FiguresBalance.MAX_FIGURES
+
+
 ## Das Material einer Figur (gemeinsam für alle drei Stufen), z. B. für Wunden.
 static func material_of(model: Node) -> ShaderMaterial:
 	var mi := model.find_child("Body", true, false) as MeshInstance3D

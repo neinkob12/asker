@@ -1,0 +1,198 @@
+extends SceneTree
+## Prüft die Nacharbeiten aus Auftrag 55 (Strang `fixes`):  godot --headless --path godot --script tools/check_fixes.gd
+## 1. Schirme: Das Straßenleben besitzt sie, die Figuren zeigen dann keine eigenen (nie zwei Schirme an einer Figur).
+## 2. Figuren im Spiel: wie viele leben gleichzeitig, bleibt das unter `MAX_FIGURES`, zeigt die Anzeige (F3) die Zahl.
+## 3. Faust in der Sonne: Rechnung der Hautfarbe aus den echten Werten des Shaders, bleibt unter der Glühschwelle.
+## Ohne Bild; jede Aussage ist eine Zahl. Exit-Code 1 bei Fehlern.
+
+var main: Node
+var GS: Node
+var failures := 0
+var checks := 0
+
+
+func ok(cond: bool, what: String) -> void:
+	checks += 1
+	if cond:
+		print("  OK     ", what)
+	else:
+		failures += 1
+		print("  FEHLER ", what)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func new_main(args: Dictionary) -> void:
+	GS.delete_save()
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = args
+	root.add_child(main)
+	var n := 0
+	while not main.game_ready and n < 1500:
+		await physics_frame
+		n += 1
+	for i in 3:
+		await physics_frame
+
+
+func free_main() -> void:
+	main.queue_free()
+	await frames(3)
+
+
+func _initialize() -> void:
+	GS = root.get_node("GameState")
+	GS.save_path = "user://check_fixes_save.json"
+	GS.autosave_enabled = false
+	await part_umbrellas()
+	await part_figure_cap()
+	part_fist_light()
+	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+	quit(1 if failures > 0 else 0)
+
+
+# ------------------------------------------------------------------------------------------------ 1. Schirme
+
+## Schirme an einer Figur: die des Straßenlebens (Kind „Regenschirm“ im Modell) und der Figuren (`figure_life.umbrella_prop`).
+func umbrellas_on(ped: Node) -> int:
+	var k := 0
+	for c in (ped.model as Node).get_children():
+		if (c as Node).is_in_group("life_umbrellas") and (c as Node3D).visible:
+			k += 1
+	var fl = ped.get("figure_life")
+	if fl != null and fl.umbrella_prop != null and fl.umbrella_prop.visible:
+		k += 1
+	return k
+
+
+func part_umbrellas() -> void:
+	print("-- Schirme: nur einer besitzt sie")
+	await new_main({"systems": "life,figures", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13", "weather": "clear", "tauben": "0"})
+	var life = main.systems.get("life")
+	var fig = main.systems.get("figures")
+	ok(life != null and fig != null, "life und figures sind beide geladen")
+	if life == null or fig == null:
+		await free_main()
+		return
+	ok(life.umbrellas != null and life.umbrellas.is_in_group("umbrella_owner"), "das Straßenleben trägt die Marke umbrella_owner")
+	# Beide Quellen gleichzeitig: Schauer (life) und Regen-Ereignis (figures)
+	var player_pos: Vector3 = main.call("player_pos")
+	var near: Array = []
+	for p in get_nodes_in_group("pedestrians"):
+		if (p as Node3D).global_position.distance_to(player_pos) < 60.0 and bool(p.look.get("umbrella", false)):
+			near.append(p)
+	ok(near.size() >= 3, "es gibt Passanten mit Schirmwunsch in der Nähe (%d)" % near.size())
+	life.set_weather("shower")
+	root.get_node("Events").send("rain_changed", {"on": true})
+	var worst := 0
+	var life_total := 0
+	var fig_visible := 0
+	for i in 40:
+		for k in 8:
+			life._process(0.25)
+		main.day_night.apply()
+		await physics_frame
+		await physics_frame
+		for p in get_nodes_in_group("pedestrians"):
+			if not is_instance_valid(p) or p.get("model") == null:
+				continue
+			worst = maxi(worst, umbrellas_on(p))
+	for p in get_nodes_in_group("pedestrians"):
+		if not is_instance_valid(p) or p.get("model") == null:
+			continue
+		for c in (p.model as Node).get_children():
+			if (c as Node).is_in_group("life_umbrellas"):
+				life_total += 1
+		var fl = p.get("figure_life")
+		if fl != null and fl.umbrella_prop != null and fl.umbrella_prop.visible:
+			fig_visible += 1
+	ok(life_total >= 1, "bei Regen tragen Passanten Schirme des Straßenlebens (%d)" % life_total)
+	ok(worst <= 1, "nie mehr als ein Schirm an einer Figur (höchstens %d)" % worst)
+	ok(fig_visible == 0, "die Figuren zeigen keine eigenen Schirme, solange das Straßenleben da ist (%d)" % fig_visible)
+	root.get_node("Events").send("rain_changed", {"on": false})
+	life.set_weather("clear")
+	await free_main()
+	# Ohne Straßenleben: die Schirme der Figuren sind der Ersatz und laufen
+	await new_main({"systems": "figures", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "13"})
+	fig = main.systems.get("figures")
+	ok(fig != null and main.systems.get("life") == null, "nur figures geladen")
+	ok(get_first_node_in_group("umbrella_owner") == null, "ohne Straßenleben gibt es keine Schirm-Marke")
+	var umb_ped = null
+	for p in get_nodes_in_group("pedestrians"):
+		if p.get("figure_life") != null and bool(p.look.get("umbrella", false)):
+			umb_ped = p
+			break
+	ok(umb_ped != null, "es gibt eine Figur mit Schirmwunsch")
+	var own := 0
+	if umb_ped != null:
+		main.player.global_position = umb_ped.global_position + Vector3(2.0, 0.5, 0.0)
+		await frames(10)
+		umb_ped.stand_still(false)
+		umb_ped._clear_act()
+		umb_ped.state = load("res://scripts/pedestrian.gd").State.PAUSE
+		root.get_node("Events").send("rain_changed", {"on": true})
+		await frames(40)
+		var fl = umb_ped.figure_life
+		own = 1 if (fl.umbrella_prop != null and fl.umbrella_prop.visible) else 0
+	ok(own == 1, "ohne Straßenleben spannt die Figur ihren eigenen Schirm auf (%d)" % own)
+	root.get_node("Events").send("rain_changed", {"on": false})
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ 2. Figuren im Spiel
+
+func part_figure_cap() -> void:
+	print("-- Figuren im Spiel")
+	await new_main({"systems": "all", "new": "1", "hour": "13", "weather": "clear"})
+	await frames(120)
+	var live: int = PersonModel.live_count
+	var cap: int = PersonModel.cap()
+	var peds := get_nodes_in_group("pedestrians").size()
+	print("  Zahlen: %d Figuren instanziiert, %d Passanten in der Gruppe, Obergrenze %d" % [live, peds, cap])
+	ok(live > 20, "im Spiel leben mehrere Figuren (%d)" % live)
+	ok(live <= cap, "die Zahl bleibt unter der Obergrenze MAX_FIGURES (%d von %d)" % [live, cap])
+	ok(peds <= cap, "auch alle Passanten zusammen bleiben darunter (%d von %d)" % [peds, cap])
+	var line: String = PerfMonitor.figures_text()
+	ok(line.contains("%d/%d" % [live, cap]), "die Anzeige (F3) nennt die Zahl: „%s“" % line)
+	ok(PerfMonitor.text().contains("Figuren "), "der Text der Leistungsanzeige enthält die Zeile")
+	await free_main()
+
+
+# ------------------------------------------------------------------------------------------------ 3. Faust in der Sonne
+
+## Rechnet die hellste Farbkomponente der Haut so wie `shaders/hand_skin.gdshader` (Lambert mit `direct_cap`, Umgebungslicht,
+## Eigenhelligkeit `lift`, Randglühen) für die Mittagssonne. `d` ist der Wert der Beleuchtung (1 = Fläche zur Sonne gedreht).
+func skin_peak(albedo: Color, direct_cap: float, d: float) -> float:
+	var sun_energy := 1.5                                  # day_night.gd: day_energy
+	var sun_col := Color(1.0, 0.93, 0.82)                 # Mittagssonne
+	var amb_energy := 0.85                                 # day_night.gd: Umgebungslicht am Tag
+	var amb_col := Color(0.62, 0.6, 0.58)
+	var lift: float = HandsBalance.HAND_LIFT
+	var peak := 0.0
+	for ch in 3:
+		var a: float = albedo[ch]
+		var direct: float = sun_energy * sun_col[ch] * d * direct_cap
+		var ambient: float = amb_energy * amb_col[ch]
+		var warm: float = [0.62, 0.18, 0.1][ch]
+		var rim_term: float = warm * a * 0.3 * 0.35           # rim = 1 am Rand
+		peak = maxf(peak, a * (direct + ambient) + a * lift + rim_term)
+	return peak
+
+
+func part_fist_light() -> void:
+	print("-- Faust in der Sonne: Glühschwelle")
+	var threshold := 1.1                                   # day_night.gd: glow_hdr_threshold am Tag
+	var skins: Array = PersonLook.SKINS
+	var worst_old := 0.0
+	var worst_new := 0.0
+	for sk in skins:
+		worst_old = maxf(worst_old, skin_peak(sk, 1.0, 0.85))
+		worst_new = maxf(worst_new, skin_peak(sk, HandsBalance.HAND_SUN_CAP, 0.85))
+	ok(worst_old > threshold, "ohne Dämpfung wird die hellste Haut zu hell (%.2f über %.2f): so entstand der Schleier" % [worst_old, threshold])
+	ok(worst_new <= threshold, "mit HAND_SUN_CAP %.2f bleibt jede Haut unter der Schwelle (hellster Wert %.2f)" % [HandsBalance.HAND_SUN_CAP, worst_new])
+	ok(HandsBalance.HAND_SUN_CAP >= 0.2, "die Dämpfung ist nicht übertrieben (Sonne bleibt zu %.0f %% sichtbar)" % (HandsBalance.HAND_SUN_CAP * 100.0))
+	var sh: Shader = load("res://shaders/hand_skin.gdshader")
+	ok(sh != null and sh.code.contains("uniform float direct_cap") and sh.code.contains("* direct_cap"), "der Shader hat die Dämpfung (direct_cap) und wendet sie an")

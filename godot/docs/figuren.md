@@ -137,7 +137,7 @@ Teile), ein Schritt von `PersonLife` etwa 13 µs je Figur (40 Figuren im Nahbere
 bei lebenden Figuren. Wer zielt, droht, befiehlt oder kämpft, hat die Schicht nur schwach (`POSE_WEIGHT_ARMED`), damit Hände und
 Waffe nicht wandern.
 
-Weitere Hebel: `MAX_FIGURES` (90 Figuren zugleich; `PersonModel.at_cap()` zeigt es an, erzwungen wird es nur von der Galerie im Testmenü, die Zähler stehen in `PersonModel.live_count`), `MESH_CACHE_MAX` (180 fertige Meshes, älteste
+Weitere Hebel: `MAX_FIGURES` (90 Figuren zugleich; `PersonModel.at_cap()` zeigt es an, erzwungen wird es nur von der Galerie im Testmenü, die Zähler stehen in `PersonModel.live_count`; **im Spiel ist keine harte Grenze nötig**: Gemessen mit `tools/check_fixes.gd` leben mit allen Systemen 53 Figuren (41 Passanten, dazu Kunden, Polizei, Verkäufer, Fahrer), also unter 90; die Leistungsanzeige F3 zeigt „Figuren n/90“, `PerfMonitor.figures_text()`, und meldet „Grenze erreicht“, falls es je so weit kommt), `MESH_CACHE_MAX` (180 fertige Meshes, älteste
 fliegen raus, gleiche Aussehen teilen ein Mesh). Ferne Figuren rechnen ihre Animation seltener (`Pedestrian._update_lod`, schon
 vorher) und `PersonLife` rechnet nur im Nahbereich (`ped.cam_dist`).
 
@@ -150,8 +150,9 @@ vorher) und `PersonLife` rechnet nur im Nahbereich (`ped.cam_dist`).
 - hört auf `weapon_fired`: Figuren in `STARTLE_RANGE` zucken zusammen, bei leisen Waffen nur bis zur Hörweite `loudness`
   (`Panic` lässt sie danach rennen);
 - hört auf `GameState.new_game_started` (F9): Galerie weg, Regen der Figuren aus;
-- hört auf `rain_changed {on}`: Regen für die Schirme der Figuren (und volle Nässe). Das Wetter-System hat eigene Schirme;
-  wer meine nutzen will (mit Farbe aus dem Aussehen), sendet `rain_changed`, sonst bleiben meine zu.
+- hört auf `rain_changed {on}`: Regen für die Schirme der Figuren (und volle Nässe). **Schirme besitzt das Straßenleben**
+  (`life`, Gruppe `umbrella_owner`): Solange es geladen ist, bauen und zeigen die Figuren keine eigenen (`PersonLife._tick_props`),
+  nie zwei Schirme an einer Figur; ohne das Straßenleben sind die Schirme der Figuren der Ersatz (Prüfung `tools/check_fixes.gd`).
 - Testmenü (Gruppe **Figuren**, Ereignis `cheats_collect`): „Zwanzig Leute vor mir“, „Verkäufer, Fahrer,
   Arbeiter, Polizist“, „Regen für die Figuren an/aus“, „Galerie wegräumen“, „Alle zusammenzucken lassen“.
 
@@ -193,7 +194,7 @@ Knochen der Ragdoll.
 
 ## Bekannte Grenzen
 
-- Die Schirme der Figuren und die des Wetter-Systems sind getrennt; beim Zusammenführen entscheiden, welche gelten.
+- Schirme: entschieden (Auftrag 55, fixes): `life` besitzt sie, die der Figuren sind nur Ersatz ohne `life` (siehe oben).
 - Einkaufstüte, Becher und Schirm sind einfache Formen an einem Handknochen, keine eigenen Modelle.
 - Augen folgen nur im Nahbereich (9 m); die ferne Stufe hat keine Augen im Shader.
 - Kinder, Tiere und Waffen an Figuren gibt es hier nicht (Waffen gehören zu `arms`).

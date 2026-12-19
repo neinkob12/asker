@@ -192,6 +192,7 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("albedo", skin)
 		m.set_shader_parameter("nail", skin.lerp(Color(0.97, 0.76, 0.74), 0.55))
 		m.set_shader_parameter("lift", HandsBalance.HAND_LIFT)
+		m.set_shader_parameter("direct_cap", HandsBalance.HAND_SUN_CAP)
 		_fade(m)
 		_skin_material = m
 	return _skin_material
