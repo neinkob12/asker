@@ -10,12 +10,15 @@ func _initialize() -> void:
 			out = String(a)
 	var ground := ""
 	var cross := false
+	var close := false
 	var turn := 0.0
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--grund="):
 			ground = String(a).substr(8)      # hell oder dunkel (Waffe bei Tag und nachts)
 		if String(a).begins_with("--dreh="):
 			turn = float(String(a).substr(7))   # Hände um die Hochachse drehen: Waffe von der Seite ansehen
+		if String(a) == "--nah":
+			close = true                      # Nahaufnahme der rechten Hand (enger Blickwinkel, Hand in die Mitte)
 		if String(a) == "--kreuz":
 			cross = true                      # Fadenkreuz-Markierung in der Bildmitte (Zielen prüfen)
 	var env := Environment.new()
@@ -48,6 +51,9 @@ func _initialize() -> void:
 	var hands := Hands.new()
 	cam.add_child(hands)
 	hands.rotation_degrees.y = turn
+	if close:
+		cam.fov = 26.0
+		hands.position = Vector3(-0.1, 0.19, 0.02)
 	if turn != 0.0:
 		hands.position = Vector3(-0.13, 0.15, -0.1)
 	await process_frame

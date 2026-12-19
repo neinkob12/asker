@@ -28,8 +28,7 @@ const SPREAD_DIR := [1.0, 0.35, -0.35, -1.0]
 var mode := Mode.REST
 var arms: Array[Node3D] = []           # 0 links, 1 rechts
 var uppers: Array[Node3D] = []         # Oberarm je Hand (hinter dem Ellbogen, zeigt aus dem Bild heraus)
-var fingers: Array = [[], []]          # je Hand: vier Finger, jeder [Grundglied, Mittelglied, Endglied]
-var thumbs: Array = [[], []]           # je Hand: [Mittelhand, Grundglied, Endglied]
+var skeletons: Array = [null, null]    # je Hand: Skelett mit 16 Knochen (Wurzel, 4 Finger zu 3 Gliedern, Daumen zu 3), Haut daran (`HandMesh.skinned`)
 var cur_p: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var cur_r: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var cur_f: Array = [PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5]), PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5])]   # Krümmung: 4 Finger, Daumen
@@ -134,8 +133,7 @@ func _build_all() -> void:
 		remove_child(a)
 	arms.clear()
 	uppers.clear()
-	fingers = [[], []]
-	thumbs = [[], []]
+	skeletons = [null, null]
 	weapon_node = null
 	weapon_mount = null
 	muzzle_flash = null
@@ -263,7 +261,6 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	arm.name = "ArmL" if side == 0 else "ArmR"
 	var tattoo := bool(look.get("tattoo", true)) and HandsBalance.SHOW_TATTOO
 	var skin := _skin_mat()
-	_mi(arm, HandMesh.forearm(tattoo and side == 0), skin, "Forearm")
 	if sleeve_mesh != null:
 		_mi(arm, sleeve_mesh, _cloth_mat(), "Sleeve")
 	# Oberarm hinter dem Ellbogen: läuft aus dem Bild (Richtung wird in `_apply` gesetzt)
@@ -289,33 +286,20 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	sphere.rings = 8
 	_mi(upper, sphere, _cloth_mat(up_col), "Elbow")
 	uppers.append(upper)
-	# Hand
-	_mi(arm, HandMesh.palm(tattoo and side == 0), skin, "Palm")
-	var thenar := _mi(arm, HandMesh.thenar(), skin, "Thenar")
-	thenar.position = Vector3(-sx * 0.027, -0.0105, -0.042)
-	thenar.rotation = Vector3(0, sx * deg_to_rad(14.0), 0)
-	var list: Array = []
-	for i in 4:
-		var lens: Array = HandMesh.FINGER_LEN[i]
-		var r0: float = HandMesh.FINGER_R[i]
-		var j1 := _mi(arm, HandMesh.phalanx(r0, r0 * 0.93, lens[0]), skin, "Finger%d" % i)
-		j1.position = Vector3(HandMesh.FINGER_X[i] * sx, 0.0, HandMesh.KNUCKLE_Z + [0.0, -0.003, 0.0, 0.007][i])
-		var j2 := _mi(j1, HandMesh.phalanx(r0 * 0.93, r0 * 0.88, lens[1]), skin, "Mid")
-		j2.position = Vector3(0, 0, -float(lens[0]))
-		var j3 := _mi(j2, HandMesh.phalanx(r0 * 0.88, r0 * 0.74, lens[2], true), skin, "Tip")
-		j3.position = Vector3(0, 0, -float(lens[1]))
-		list.append([j1, j2, j3])
-		if side == 1 and i == 2 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING:
-			var ring := _mi(j1, HandMesh.ring(r0 * 0.99, Color(0.78, 0.7, 0.45, ModelKit.METAL)), _gun_mat(), "Ring")
-			ring.position = Vector3(0, 0, -float(lens[0]) * 0.46)
-	fingers[side] = list
-	var t0 := _mi(arm, HandMesh.phalanx(HandMesh.THUMB_R[0], HandMesh.THUMB_R[1], HandMesh.THUMB_LEN[0]), skin, "Thumb")
-	t0.position = Vector3(-sx * HandMesh.THUMB_BASE.x, HandMesh.THUMB_BASE.y, HandMesh.THUMB_BASE.z)
-	var t1 := _mi(t0, HandMesh.phalanx(HandMesh.THUMB_R[1], HandMesh.THUMB_R[1] * 0.92, HandMesh.THUMB_LEN[1]), skin, "ThumbMid")
-	t1.position = Vector3(0, 0, -float(HandMesh.THUMB_LEN[0]))
-	var t2 := _mi(t1, HandMesh.phalanx(HandMesh.THUMB_R[1] * 0.92, HandMesh.THUMB_R[2] * 0.8, HandMesh.THUMB_LEN[2], true), skin, "ThumbTip")
-	t2.position = Vector3(0, 0, -float(HandMesh.THUMB_LEN[1]))
-	thumbs[side] = [t0, t1, t2]
+	# Hand: eine Haut (Unterarm, Handfläche, Daumenballen, Finger, Daumen) an einem Skelett mit Knochen je Glied
+	var skel := HandMesh.skeleton(side)
+	arm.add_child(skel)
+	var hand_mi := _mi(skel, HandMesh.skinned(side, tattoo and side == 0), skin, "Hand")
+	hand_mi.skeleton = NodePath("..")
+	hand_mi.skin = skel.create_skin_from_rest_transforms()
+	skeletons[side] = skel
+	if side == 1 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING:
+		var att := BoneAttachment3D.new()
+		att.name = "RingBone"
+		skel.add_child(att)
+		att.bone_idx = HandMesh.bone_of_finger(2, 0)
+		var ring := _mi(att, HandMesh.ring(float(HandMesh.FINGER_R[2]) * 0.99 * 1.04, Color(0.78, 0.7, 0.45, ModelKit.METAL)), _gun_mat(), "Ring")
+		ring.position = Vector3(0, 0, -float(HandMesh.FINGER_LEN[2][0]) * 0.46)
 	if side == 0 and bool(look.get("watch", true)) and HandsBalance.SHOW_WATCH:
 		_mi(arm, HandMesh.watch(Color(0.07, 0.07, 0.08, ModelKit.POLY), Color(0.55, 0.56, 0.58, ModelKit.METAL)), _gun_mat(), "Watch")
 	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET:
@@ -1297,22 +1281,22 @@ func _apply() -> void:
 		uppers[i].basis = Basis(Quaternion(Vector3(0, 0, 1), local_dir))
 		var sx := -1.0 if i == 0 else 1.0
 		var cf: PackedFloat32Array = cur_f[i]
-		var list: Array = fingers[i]
-		for fi in list.size():
-			var trio: Array = list[fi]
+		var sk: Skeleton3D = skeletons[i]
+		for fi in 4:
 			var c := cf[fi]
+			var jm: Array = HandsBalance.JOINT_SCALE[fi]
+			var cas := deg_to_rad(float(HandsBalance.REST_CASCADE[fi])) * (1.0 - c)        # offene Finger hängen leicht gekrümmt, der kleine am meisten
 			var idle := sin(sway_t * 0.9 + float(i) * 1.7 + float(fi) * 0.8) * deg_to_rad(HandsBalance.IDLE_FINGER_MOTION) * (1.0 - c)
-			(trio[0] as Node3D).rotation = Vector3(deg_to_rad(-c * HandsBalance.PROX_MAX) - idle, \
-				sx * (deg_to_rad(-float(HandsBalance.FINGER_BASE_YAW[fi])) + deg_to_rad(SPREAD_DIR[fi] * HandsBalance.FINGER_SPREAD_MAX * cur_spread[i])), 0.0)
-			(trio[1] as Node3D).rotation.x = deg_to_rad(-c * HandsBalance.MID_MAX) - idle * 0.6
-			(trio[2] as Node3D).rotation.x = deg_to_rad(-c * HandsBalance.DIST_MAX)
+			var yaw := sx * (deg_to_rad(-float(HandsBalance.FINGER_BASE_YAW[fi])) + deg_to_rad(SPREAD_DIR[fi] * HandsBalance.FINGER_SPREAD_MAX * cur_spread[i]))
+			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.PROX_MAX * float(jm[0])) - idle - cas, yaw, 0.0))))
+			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.MID_MAX * float(jm[1])) - idle * 0.6 - cas * 1.2, 0.0, 0.0))))
+			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.DIST_MAX * float(jm[2])) - cas * 0.6, 0.0, 0.0))))
 		# Daumen: im offenen Zustand nach außen, beim Greifen quer über die Finger
 		var tc := cf[4]
-		var th: Array = thumbs[i]
 		var tf: Array = HandsBalance.THUMB_FIST
-		(th[0] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[0])), sx * deg_to_rad(lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)), 0.0)
-		(th[1] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[1])), sx * deg_to_rad(tc * float(tf[4])), 0.0)
-		(th[2] as Node3D).rotation = Vector3(deg_to_rad(-tc * float(tf[2])), sx * deg_to_rad(tc * float(tf[5])), 0.0)
+		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[0])), sx * deg_to_rad(lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)), 0.0))))
+		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[1])), sx * deg_to_rad(tc * float(tf[4])), 0.0))))
+		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[2])), sx * deg_to_rad(tc * float(tf[5])), 0.0))))
 	_apply_weapon_pose()
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:
