@@ -392,6 +392,7 @@ func _check_throw() -> void:
 	var th = act.throwing
 	th.reset()
 	armory.holster()
+	await frames(45)                    # die Hand ist nach dem Taschendiebstahl wieder frei
 	var cap = ActionsBalance.THROW_MAX_ITEMS
 	for i in cap + 6:
 		th.spawn("bottle", main.spawn_point + Vector3(8.0 + i * 0.1, 0.5, 8.0), Vector3.ZERO, 0)

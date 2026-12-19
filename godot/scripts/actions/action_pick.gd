@@ -138,6 +138,8 @@ func finish() -> void:
 		count_ok += 1
 		GameState.add_dirty(float(loot))
 		Sfx.play("cloth", -6.0)
+		if sys.player.hands.has_method("start_handover"):
+			sys.player.hands.start_handover(0.5, false)            # die Hand nimmt das Bargeld
 		Events.send("pickpocket", {"ped": p, "loot": loot, "success": true})
 		return
 	count_fail += 1
