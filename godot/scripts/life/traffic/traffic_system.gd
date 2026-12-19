@@ -23,6 +23,7 @@ var game: Node
 var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
+var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
 var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
@@ -77,6 +78,10 @@ func setup(g: Node) -> void:
 	sim.fill_initial()
 	_sync_bodies()
 	_register_save()
+	bus_pax = TrafficBusPax.new()
+	bus_pax.name = "Busgaeste"
+	add_child(bus_pax)
+	bus_pax.setup(self)
 	enabled = true
 	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
 

@@ -135,6 +135,8 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 	v.seed_value = rng.randi()
 	v.kind = kind_name
 	v.pace = rng.randf_range(B.PACE_MIN, B.PACE_MAX)
+	v.react = B.DRIVER_REACTION_MIN + float(v.seed_value & 1023) / 1023.0 * (B.DRIVER_REACTION_MAX - B.DRIVER_REACTION_MIN)
+	v.brake = B.BRAKE
 	match kind_name:
 		"police", "ambulance", "fire":
 			v.model = String(B.EM_MODEL[kind_name])
@@ -148,6 +150,7 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 			v.paint = B.BUS_PAINT
 			v.accel = B.ACCEL_BUS
 			v.comfort = B.BUS_COMFORT
+			v.brake = B.BRAKE_BUS
 			v.pace = 0.92
 		"bike", "scooter":
 			if kind_name == "bike" and not exact and rng.randf() < 0.35:
@@ -156,6 +159,7 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 			v.paint = B.PAINTS[rng.randi() % B.PAINTS.size()]
 			v.accel = B.ACCEL_BIKE
 			v.comfort = 2.4
+			v.brake = B.BRAKE_BIKE
 			v.pace = rng.randf_range(0.9, 1.1)
 		_:
 			v.model = _pick_model()
@@ -285,7 +289,7 @@ func _add(v: TrafficVeh) -> bool:
 			var prev_lane: int = v.route[j - 1] if j > 0 else lane
 			var line_pos: float = v.rstart[j] - (_hold_of(v, prev_lane) if j > 0 else 0.0)
 			var dfa := line_pos - B.STOP_BEHIND_LINE - fr
-			if dfa < v.speed * v.speed / (2.0 * B.REQUEST_BRAKE) + 1.0 and not _try_grant(v, j):
+			if dfa < v.speed * v.speed / (2.0 * minf(B.REQUEST_BRAKE, v.comfort * 1.4)) + 1.0 and not _try_grant(v, j):
 				vehicles.erase(v)
 				lane_veh[v.lane].erase(v)
 				for g in v.granted:
@@ -651,7 +655,7 @@ func _prepass() -> void:
 					waiting[arc] = []
 				waiting[arc].append(v)
 				break
-			if v.rstart[j2] > fr + B.LOOK_AHEAD:
+			if v.rstart[j2] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
 				break
 			j2 += 1
 
@@ -742,7 +746,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				var prev_lane: int = v.route[j - 1] if j > 0 else lane
 				var line_pos: float = base - (_hold_of(v, prev_lane) if j > 0 else 0.0)
 				var df := line_pos - B.STOP_BEHIND_LINE - fr
-				var req := v.speed * v.speed / (2.0 * B.REQUEST_BRAKE) + B.REQUEST_MIN
+				var req := v.speed * v.speed / (2.0 * minf(B.REQUEST_BRAKE, v.comfort * 1.4)) + B.REQUEST_MIN
 				if df < -0.5:
 					_grant_direct(v, j)       # schon über der Haltelinie (Notfall): raus aus der Kreuzung
 					stats["forced"] = int(stats.get("forced", 0)) + 1
@@ -769,7 +773,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 					continue   # steckt schon drin oder hat die Zone erreicht: raus damit
 				if v.in_zone and zs0 - fr < 5.0:
 					continue   # steht schon im Gleis und die nächste Zone schließt sich gleich an: durch, nicht dazwischen halten
-				var brake_dist := v.speed * v.speed / (2.0 * B.BRAKE)
+				var brake_dist := v.speed * v.speed / (2.0 * v.brake)
 				var look := v.speed * v.speed / (2.0 * v.comfort) + 8.0
 				if dz > look:
 					continue
@@ -783,7 +787,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 					break
 		if arc_blocked:
 			break
-		if base + net.length[lane] > fr + B.LOOK_AHEAD:
+		if base + net.length[lane] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
 			break
 		j += 1
 	v.lead_gap = lead_gap
@@ -828,6 +832,8 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			if sd < 0.5 and v.speed < 0.4:
 				v.state = "dwell"
 				v.dwell = rng.randf_range(B.BUS_DWELL_MIN, B.BUS_DWELL_MAX)
+				v.dwell_total = v.dwell
+				v.pax_done = false
 				v.speed = 0.0
 				var line := v.line_id
 				var served: Dictionary = stats["stops_served"]
@@ -839,15 +845,27 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	# --- Hindernisse
 	if not obstacles.is_empty():
 		var ob := _obstacle_speed(v)
-		if ob.x < vt:
-			vt = ob.x
-			limit_kind = "player" if ob.y > 0.5 else "ped"
+		if ob.x < 98.0:
+			if not v.obs_seen:
+				v.obs_seen = true
+				v.react_left = v.react
+			if v.react_left > 0.0:
+				v.react_left -= dt         # der Fahrer hat es noch nicht bemerkt: er fährt weiter wie bisher
+			elif ob.x < vt:
+				vt = ob.x
+				limit_kind = "player" if ob.y > 0.5 else "ped"
+		else:
+			v.obs_seen = false
+	else:
+		v.obs_seen = false
 	v.block_kind = limit_kind
 	# --- Tempo
 	if vt >= v.speed:
 		v.speed = minf(vt, v.speed + v.accel * dt)
 	else:
-		v.speed = maxf(vt, v.speed - B.BRAKE * dt)
+		# Bequem bremsen, solange das Tempo nur knapp über dem Sollwert liegt; erst ein großer Rückstand ruft die volle Bremse
+		var cap := v.brake if (v.speed - vt > B.URGENT_EXCESS + 0.15 * v.speed and v.speed > 2.0) else minf(v.brake, v.comfort * B.COMFORT_CAP)
+		v.speed = maxf(vt, v.speed - cap * dt)
 	v.braking = vt < v.speed - 0.2
 	# --- Bewegen, wenn die neue Standfläche frei ist
 	var moved := _move(v, dt)
@@ -1215,7 +1233,8 @@ func _room_from(v: TrafficVeh, pos: float) -> float:
 ## (Tempo, ob ein Spieler der Grund ist) für das nächste Hindernis im Korridor vor dem Fahrzeug.
 func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var near: Array = []
-	var reach := B.OBSTACLE_REACH + v.hl
+	var look := maxf(B.OBSTACLE_REACH, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
+	var reach := look + v.hl
 	var reach_sq := reach * reach
 	for o in obstacles:
 		if (o["pos"] as Vector2).distance_squared_to(v.pos) < reach_sq:
@@ -1226,7 +1245,7 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var best_d := INF
 	var best_player := 0.0
 	var d := B.OBSTACLE_SAMPLE
-	while d <= B.OBSTACLE_REACH:
+	while d <= look:
 		var p := v.rs + d
 		var j := v.ri
 		var last := v.route.size() - 1
