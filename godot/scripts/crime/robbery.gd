@@ -235,6 +235,7 @@ func _open_till() -> void:
 	_till_open = true
 	_spawn_pile(loot)
 	Sfx.play("cash", -4.0)
+	GameState.toast.emit("Die Kasse ist offen: Hol dir das Geld vom Tresen.", "info")
 	if is_instance_valid(clerk):
 		clerk.threaten(_player_pos())
 
