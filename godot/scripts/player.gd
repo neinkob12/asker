@@ -34,6 +34,8 @@ var bob_t := 0.0
 var active := true
 var input_enabled := true     # aus, solange ein Menü offen ist oder die Blende läuft
 var punch_cooldown := 0.0
+var invuln_left := 0.0        # Auftrag 55 (`actions`): Unverwundbarkeit beim Ausweichen, Sekunden; `take_damage` tut dann nichts
+var attack_hooked := false    # Auftrag 55 (`actions`): das System übernimmt die linke Maustaste (Schlag beim Loslassen, Wurf), `_punch` kommt über `punch_now`
 var punch_side := 1
 var blocking := false
 var ray: RayCast3D
@@ -178,7 +180,7 @@ func _physics_process(delta: float) -> void:
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	blocking = block_held and not weapon_drawn
 	aiming = block_held and weapon_drawn
-	if acting and not weapon_drawn and not melee_drawn and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
+	if acting and not weapon_drawn and not melee_drawn and not attack_hooked and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
 	recoil_off = move_toward(recoil_off, 0.0, absf(recoil_off) * RECOIL_RETURN * delta + 0.0004)
@@ -216,6 +218,14 @@ func _try_step(motion: Vector3) -> void:
 	if test_move(up, motion.normalized() * maxf(motion.length(), 0.06)):
 		return
 	global_position.y += STEP_HEIGHT
+
+
+## Ein Schlag von außen ausgelöst (System `actions`: schwerer Schlag beim Loslassen). Gibt false zurück, wenn gerade keiner geht.
+func punch_now() -> bool:
+	if not can_act() or weapon_drawn or melee_drawn or blocking or punch_cooldown > 0.0 or hands.is_busy():
+		return false
+	_punch()
+	return true
 
 
 func _punch() -> void:
@@ -272,7 +282,7 @@ func _resolve_punch() -> void:
 
 ## Schaden vom Gegner. Deckung (rechte Maustaste, Blick zum Angreifer) fängt den Großteil ab.
 func take_damage(amount: float, from_pos: Vector3) -> void:
-	if GameState.down:
+	if GameState.down or invuln_left > 0.0:
 		return
 	var a := amount
 	if blocking:
