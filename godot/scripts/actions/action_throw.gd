@@ -193,6 +193,7 @@ func spawn(kind: String, pos: Vector3, vel: Vector3, variant := -1) -> Throwable
 			oldest.queue_free()
 	var t := Throwable.create(kind, variant)
 	container.add_child(t)
+	t.add_collision_exception_with(sys.player)       # der Spieler stolpert nicht über Flaschen (er schiebt nur `physprops` weg, Stufen nimmt er bei Körpern nicht)
 	t.global_position = pos
 	t.linear_velocity = vel
 	return t

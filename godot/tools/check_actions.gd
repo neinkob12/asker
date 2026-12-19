@@ -411,6 +411,7 @@ func _check_throw() -> void:
 	await frames(20)
 	_look_at(item.global_position)
 	await frames(2)
+	ok(item.get_collision_exceptions().has(pl), "der Spieler stößt nicht gegen liegende Dinge (Ausnahme in der Kollision)")
 	ok(th.nearest_pickup() == item, "Flasche vor dem Spieler wird gefunden")
 	ok(th.hint() == "E  Flasche aufheben", "Hinweis: „%s“" % th.hint())
 	ok(th.on_interact() and th.carried == ["bottle"], "E hebt sie auf")

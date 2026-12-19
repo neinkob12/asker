@@ -135,8 +135,8 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	_sound_cd = maxf(_sound_cd - delta, 0.0)
 	_prev_speed = linear_velocity.length()
-	if thrown and age > ActionsBalance.THROW_LIFETIME:
-		queue_free()
+	if (thrown and age > ActionsBalance.THROW_LIFETIME) or global_position.y < -25.0:
+		queue_free()                    # Wurf zu alt, oder durch den Boden gefallen (Kachel noch nicht geladen)
 
 
 func _on_body_entered(body: Node) -> void:
