@@ -20,7 +20,7 @@ var spots: Array = []                   # je Gleis: Array von {"pos": Vector3, "
 var sides: Array = []                   # je Gleis: Seite des Bahnsteigs (+1, −1; 0 = keiner)
 var exits: Array = []                   # je Gleis: zwei Punkte hinter den Bahnsteigenden (Rampen)
 var exit_s: Array = []                  # je Gleis: Strecke (s) dieser beiden Punkte
-var stats := {"spawned": 0, "alighted": 0, "boarded": 0, "late": 0, "fled": 0, "freed": 0}
+var stats := {"spawned": 0, "alighted": 0, "boarded": 0, "late": 0, "fled": 0, "freed": 0, "unblocked": 0, "teleported": 0}
 
 var _rng := RandomNumberGenerator.new()
 var _polys: Array = []                  # Bahnsteigflächen als PackedVector2Array (x, z)
@@ -166,13 +166,16 @@ func _ground_y(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
 	return float(hit["position"].y) if not hit.is_empty() else p.y
 
 
-## Steht etwas Festes (Bank, Wartehäuschen, Mast) auf dem Platz?
+## Steht etwas Festes (Bank, Wartehäuschen, Mast) auf dem Platz? Gemessen mit der Größe einer Person (Kapsel), nicht mit einer Kugel
+## in Brusthöhe: Plätze hart neben einem Mast oder einer Wand des Wartehäuschens gehen sonst durch und sind nicht zu erreichen
+## (die Person bleibt eine Handbreit davor stehen; Fund des Zufallslaufs, Auftrag 55).
 func _blocked(space: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
-	var sh := SphereShape3D.new()
-	sh.radius = 0.35
+	var sh := CapsuleShape3D.new()
+	sh.radius = B.PAX_SPOT_RADIUS
+	sh.height = B.PAX_SPOT_HEIGHT
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = sh
-	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 1.0, 0))
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, B.PAX_SPOT_HEIGHT * 0.5 + 0.1, 0))
 	q.collision_mask = 1
 	return not space.intersect_shape(q, 1).is_empty()
 
@@ -208,7 +211,8 @@ func _make(pos: Vector3, yaw: float) -> Pedestrian:
 
 func _add(ped: Pedestrian, track: int, mode: String) -> Dictionary:
 	var rec := {"ped": ped, "track": track, "mode": mode, "t": 0.0, "spot": ped.global_position, "goal": ped.global_position,
-		"train": -1, "phone": _rng.randf() < B.PAX_PHONE_SHARE, "fled": false}
+		"train": -1, "phone": _rng.randf() < B.PAX_PHONE_SHARE, "fled": false,
+		"win": 0.0, "last": ped.global_position, "stuck": 0.0, "tries": 0, "lost": 0.0}
 	recs.append(rec)
 	return rec
 
@@ -260,6 +264,9 @@ func _begin_wait(rec: Dictionary) -> void:
 	var ped: Pedestrian = rec["ped"]
 	rec["mode"] = "wait"
 	rec["t"] = 0.0
+	rec["stuck"] = 0.0
+	rec["tries"] = 0
+	rec["lost"] = 0.0
 	var rail = tram.rails[int(rec["track"])]
 	var pr: Vector3 = rail.project(ped.global_position, 30.0)
 	var axis_pt: Vector3 = rail.pos_at(pr.x)
@@ -460,6 +467,8 @@ func _tick(rec: Dictionary, delta: float) -> void:
 			rec["fled"] = true
 			stats["fled"] += 1
 		return
+	if _watch_progress(rec, me, pos, delta):
+		return
 	match mode:
 		"wait":
 			_tick_wait(rec, me, pos, player)
@@ -473,8 +482,7 @@ func _tick(rec: Dictionary, delta: float) -> void:
 				else:
 					_begin_wait(rec)
 			elif float(rec["t"]) > 60.0:
-				me.global_position = spot
-				_begin_wait(rec)
+				_teleport_to_spot(rec, me)
 		"evade":
 			if _xz(pos, rec["goal"]) < 0.5 or (float(rec["t"]) > 1.5 and st != Pedestrian.State.ORDER):
 				_begin_wait(rec)
@@ -490,6 +498,69 @@ func _tick(rec: Dictionary, delta: float) -> void:
 			var far := pos.distance_to(player) > B.PAX_FREE_DIST
 			if float(rec["t"]) > B.PAX_STRAY_MIN and (far or not _visible(pos)):
 				_remove(rec)
+
+
+## Kommt jemand auf dem Weg nicht voran (läuft gegen einen Mast oder die Wand des Wartehäuschens), endet sein Auftrag nach 30 s von
+## selbst und wurde bisher sofort neu gegeben: eine Schleife ohne Ende, die Person stand für immer im Zustand ORDER (Fund des
+## Zufallslaufs, Auftrag 55). Jetzt misst jede Person ihren Fortschritt: Sekundenfenster mit weniger als `PAX_STUCK_MOVE` Metern zählen,
+## nach `PAX_STUCK_TIME` Sekunden gilt sie als festgefahren (`_unblock`), und wer insgesamt länger als `PAX_LOST_MAX` auf dem Weg ist, wird
+## ebenso aufgelöst. Gibt true zurück, wenn die Person in diesem Takt umgesetzt wurde.
+func _watch_progress(rec: Dictionary, me: Pedestrian, pos: Vector3, delta: float) -> bool:
+	var mode := String(rec["mode"])
+	if not (mode in ["walk_in", "back", "evade", "alight", "board"]):
+		rec["win"] = 0.0
+		rec["stuck"] = 0.0
+		rec["last"] = pos
+		return false
+	rec["lost"] = float(rec["lost"]) + delta
+	rec["win"] = float(rec["win"]) + delta
+	if float(rec["win"]) >= 1.0:
+		var moved := _xz(pos, rec["last"])
+		rec["win"] = 0.0
+		rec["last"] = pos
+		if me.state == Pedestrian.State.ORDER and moved < B.PAX_STUCK_MOVE:
+			rec["stuck"] = float(rec["stuck"]) + 1.0
+		else:
+			rec["stuck"] = 0.0
+	if float(rec["stuck"]) >= B.PAX_STUCK_TIME or float(rec["lost"]) > B.PAX_LOST_MAX:
+		_unblock(rec, me, pos)
+		return true
+	return false
+
+
+## Festgefahren: erst einen geraden Weg zum Platz versuchen, dann (oder bei zu langer Irrfahrt) an den Platz setzen. Aussteigende
+## gehen einfach als Passanten weiter, Einsteigende geben auf und gehen zurück.
+func _unblock(rec: Dictionary, me: Pedestrian, pos: Vector3) -> void:
+	stats["unblocked"] += 1
+	rec["stuck"] = 0.0
+	rec["win"] = 0.0
+	rec["last"] = pos
+	rec["tries"] = int(rec["tries"]) + 1
+	var too_long: bool = float(rec["lost"]) > B.PAX_LOST_MAX
+	match String(rec["mode"]):
+		"alight":
+			rec["mode"] = "stray"
+			rec["t"] = 0.0
+			me.state = Pedestrian.State.PAUSE
+			me.pause_time = _rng.randf_range(1.0, 3.0)
+		"board":
+			rec["mode"] = "back"
+			rec["t"] = 0.0
+			_walk(me, PackedVector3Array([rec["spot"]]), 1.4)
+		_:
+			if int(rec["tries"]) <= 1 and not too_long:
+				rec["t"] = 0.0
+				_walk(me, PackedVector3Array([rec["spot"]]), 1.4)
+			else:
+				_teleport_to_spot(rec, me)
+
+
+## An den (freien) Warteplatz setzen und dort warten lassen.
+func _teleport_to_spot(rec: Dictionary, me: Pedestrian) -> void:
+	stats["teleported"] += 1
+	me.global_position = rec["spot"]
+	me.velocity = Vector3.ZERO
+	_begin_wait(rec)
 
 
 func _tick_wait(rec: Dictionary, me: Pedestrian, pos: Vector3, player: Vector3) -> void:
