@@ -7,6 +7,7 @@ extends RefCounted
 ##   Autos des Verkehrs, Bahn, parkende Autos        nur Funken
 ##   leichte Gegenstände (Gruppe physprops)          `PhysProps.kick` plus Stoß, Staub
 ##   Welt                                            Einschussloch und Staub
+## Dazu (Auftrag 55): Schrot (mehrere Strahlen, `scale` nach Entfernung) und Nahkampf (`melee_target`: Kegel vor der Kamera).
 
 const MASK := 1 | 4 | 8 | 16 | 32
 
@@ -32,8 +33,9 @@ static func ped_of(node: Node) -> Pedestrian:
 
 
 ## Verteilt einen Treffer. Gibt {kind, pos, normal, ped, zone, killed, damage} zurück; `kind` ist "none", "ped", "vehicle",
-## "prop" oder "world". `gore` darf null sein (dann ohne Blut, Löcher und Funken).
-static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: Vector3, gore: Gore) -> Dictionary:
+## "prop" oder "world". `gore` darf null sein (dann ohne Blut, Löcher und Funken). `scale` skaliert den Schaden (Schrot auf
+## Entfernung, Maschinenpistole in der Ferne).
+static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: Vector3, gore: Gore, scale := 1.0) -> Dictionary:
 	var out := {"kind": "none", "pos": Vector3.ZERO, "normal": Vector3.UP, "ped": null, "zone": "", "killed": false, "damage": 0.0}
 	if hit.is_empty():
 		return out
@@ -45,42 +47,140 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 	var ped := ped_of(col)
 	if ped != null:
 		var alive_before := not ped.dead
-		var r := ped.take_shot(dir, float(def.get("damage", 10.0)), shooter_pos, pos, def.get("zones", {}))
+		var r := ped.take_shot(dir, float(def.get("damage", 10.0)) * scale, shooter_pos, pos, def.get("zones", {}))
 		out["kind"] = "ped"
 		out["ped"] = ped
 		out["zone"] = r["zone"]
 		out["damage"] = r["damage"]
 		out["killed"] = bool(r["killed"]) and alive_before
 		if gore != null and float(r["damage"]) > 0.0:
-			gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
-			gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(r["damage"]) / 90.0, 0.4))
-			if out["killed"]:
-				var body := ped
-				ped.get_tree().create_timer(1.3).timeout.connect(func() -> void:
-					if is_instance_valid(body) and gore.is_inside_tree():
-						gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+			bleed_on_hit(gore, ped, pos, dir, normal, float(r["damage"]), bool(out["killed"]))
 		return out
+	# Fahrer auf Rad oder Roller im Verkehr (Strang `riders`): der Körper meldet Zone, Schaden und Tod selbst (leer, wenn niemand
+	# darauf sitzt oder das System fehlt)
+	if col.has_method("take_shot"):
+		var rr: Dictionary = col.call("take_shot", dir, float(def.get("damage", 10.0)) * scale, shooter_pos, pos, def.get("zones", {}))
+		if bool(rr.get("rider_hit", false)):
+			var rider := rr.get("ped") as Node3D
+			out["kind"] = "ped"
+			out["ped"] = rider
+			out["zone"] = rr["zone"]
+			out["damage"] = rr["damage"]
+			out["killed"] = bool(rr["killed"])
+			if gore != null and float(rr["damage"]) > 0.0 and rider != null:
+				gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
+				gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(float(rr["damage"]) / 90.0, 0.4))
+				if out["killed"]:
+					var rid := rider.get_instance_id()
+					rider.get_tree().create_timer(1.3).timeout.connect(func() -> void:
+						var body := instance_from_id(rid) as Node3D            # über die Kennung: freigegeben = null, kein Fehler
+						if body != null and is_instance_valid(gore) and gore.is_inside_tree():
+							gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+			return out
+	var w := apply_world(hit, dir, def, gore, scale, true)
+	out["kind"] = w["kind"]
+	return out
+
+
+## Blutspritzer und -fleck eines Treffers auf einen Passanten (bei einem Toten zusätzlich der Fleck unter dem Körper).
+static func bleed_on_hit(gore: Gore, ped: Pedestrian, pos: Vector3, dir: Vector3, normal: Vector3, damage: float, killed: bool) -> void:
+	gore.spurt(pos, dir * 0.6 + normal * 0.4 + Vector3(0, 0.25, 0))
+	gore.stain_at(pos + dir.normalized() * 0.7, 0.45 + minf(damage / 90.0, 0.4))
+	if killed:
+		var pid := ped.get_instance_id()
+		ped.get_tree().create_timer(1.3).timeout.connect(func() -> void:
+			var body := instance_from_id(pid) as Node3D                      # über die Kennung: freigegeben = null, kein Fehler
+			if body != null and is_instance_valid(gore) and gore.is_inside_tree():
+				gore.stain_at(body.global_position, CrimeBalance.BODY_BLOOD_SIZE))
+
+
+## Treffer auf alles außer Passanten: Autos, Gegenstände, Welt. `holes` = Einschussloch in der Welt (Schlag und Stich lassen
+## nur Staub). Gibt {kind: "vehicle"|"prop"|"world"} zurück.
+static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Gore, scale := 1.0, holes := true) -> Dictionary:
+	var col := hit["collider"] as Node
+	var pos: Vector3 = hit["position"]
+	var normal: Vector3 = hit["normal"]
 	if col is Vehicle:
-		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)), (col as Vehicle).to_local(pos))
-		out["kind"] = "vehicle"
+		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)) * scale, (col as Vehicle).to_local(pos))
 		if gore != null:
 			gore.sparks(pos, normal)
-		return out
+		return {"kind": "vehicle"}
 	if col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or col.has_meta("parked_car"):
-		out["kind"] = "vehicle"
 		if gore != null:
 			gore.sparks(pos, normal)
-		return out
+		return {"kind": "vehicle"}
 	if col is RigidBody3D and col.is_in_group("physprops"):
 		var rb := col as RigidBody3D
 		PhysProps.kick(rb, pos, dir)
-		rb.apply_impulse(dir.normalized() * float(def.get("prop_impulse", 3.0)), pos - rb.global_position)
-		out["kind"] = "prop"
+		rb.apply_impulse(dir.normalized() * float(def.get("prop_impulse", 3.0)) * scale, pos - rb.global_position)
 		if gore != null:
 			gore.dust(pos, normal)
-		return out
-	out["kind"] = "world"
+		return {"kind": "prop"}
 	if gore != null:
-		gore.hole(pos, normal)
+		if holes:
+			gore.hole(pos, normal)
 		gore.dust(pos, normal)
+	return {"kind": "world"}
+
+
+## Zustände, in denen ein Passant schon am Boden ist: ihn schlägt man nicht noch einmal (kein Nachtreten).
+static func is_downed(ped: Pedestrian) -> bool:
+	return ped.dead or ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
+
+
+## Ziel eines Nahkampfschlags: der Passant, der im Kegel `arc_deg` vor `dir` innerhalb von `reach` steht (der am besten
+## getroffene), sonst das, was der Strahl trifft (Auto, Gegenstand, Wand). Wände zwischen Kamera und Ziel zählen.
+## Gibt {kind: "ped"|"env"|"none", ped, pos (Trefferpunkt am Körper), dist, hit (Strahl-Ergebnis bei "env")} zurück.
+static func melee_target(tree: SceneTree, space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float, arc_deg: float, exclude: Array = []) -> Dictionary:
+	var out := {"kind": "none", "ped": null, "pos": from + dir * reach, "dist": reach, "hit": {}}
+	var ray := cast(space, from, dir, reach, exclude)
+	var env_dist := INF
+	if not ray.is_empty():
+		var rp := ped_of(ray["collider"] as Node)
+		if rp == null:
+			env_dist = from.distance_to(ray["position"])
+			out["kind"] = "env"
+			out["hit"] = ray
+			out["pos"] = ray["position"]
+			out["dist"] = env_dist
+	var best: Pedestrian = null
+	var best_score := INF
+	var best_pos := Vector3.ZERO
+	var seen := {}
+	for group in ["pedestrians", "clerks"]:
+		for n in tree.get_nodes_in_group(group):
+			var p := n as Pedestrian
+			if p == null or seen.has(p.get_instance_id()):
+				continue
+			seen[p.get_instance_id()] = true
+			if is_downed(p) or p.is_protected():
+				continue
+			var s: float = p.model.scale.y if p.model != null else 1.0
+			var chest := p.global_position + Vector3(0, ArmsBalance.MELEE_TARGET_HEIGHT * s, 0)
+			var v := chest - from
+			var d := v.length()
+			if d - ArmsBalance.MELEE_BODY_RADIUS > reach:
+				continue
+			var ang := rad_to_deg(dir.angle_to(v))
+			var arc := arc_deg + (1.0 - clampf(d / 1.1, 0.0, 1.0)) * 45.0       # ganz nah zählt auch seitlich
+			if ang > arc:
+				continue
+			if d > env_dist + 0.3:                                              # hinter einer Wand oder einem Auto
+				continue
+			var lq := PhysicsRayQueryParameters3D.create(from, p.global_position + Vector3(0, ArmsBalance.MELEE_LOS_HEIGHT * s, 0), 1 | 4)
+			lq.exclude = exclude
+			if not space.intersect_ray(lq).is_empty():
+				continue
+			var score := ang + d * 3.0
+			if score < best_score:
+				best_score = score
+				best = p
+				var flat := Vector2(v.x, v.z).length()
+				var y := clampf(from.y + dir.y * flat / maxf(Vector2(dir.x, dir.z).length(), 0.2), p.global_position.y + 0.12, p.global_position.y + 1.72 * s)
+				best_pos = Vector3(p.global_position.x, y, p.global_position.z)
+	if best != null:
+		out["kind"] = "ped"
+		out["ped"] = best
+		out["pos"] = best_pos
+		out["dist"] = from.distance_to(best_pos)
 	return out

@@ -196,27 +196,39 @@
     "fast_food_restaurant",
     "food_and_drink"
    ],
-   "interior": "imbiss",
+   "interior": "doener",
    "wares": [
     {
      "name": "Döner",
      "price": 6.0,
-     "heal": 30
+     "heal": 30,
+     "id": "doener",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Dürüm",
      "price": 7.0,
-     "heal": 34
+     "heal": 34,
+     "id": "dueruem",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Pommes",
      "price": 3.5,
-     "heal": 12
+     "heal": 12,
+     "id": "pommes",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Ayran",
      "price": 2.0,
-     "heal": 5
+     "heal": 5,
+     "id": "ayran",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -244,7 +256,8 @@
     "stübchen",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "imbiss",
@@ -275,7 +288,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "imbiss",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -295,7 +308,8 @@
     "bratwurst",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "pizzeria",
@@ -334,17 +348,26 @@
     {
      "name": "Pizza Margherita",
      "price": 8.0,
-     "heal": 32
+     "heal": 32,
+     "id": "pizza_margherita",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Pizzabrötchen",
      "price": 4.0,
-     "heal": 14
+     "heal": 14,
+     "id": "pizzabroetchen",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Limo",
      "price": 2.5,
-     "heal": 4
+     "heal": 4,
+     "id": "limo",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -363,7 +386,8 @@
     "ofen",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "nudel",
@@ -411,22 +435,34 @@
     {
      "name": "Nudelsuppe",
      "price": 9.0,
-     "heal": 28
+     "heal": 28,
+     "id": "nudelsuppe",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Gebratene Nudeln",
      "price": 10.0,
-     "heal": 32
+     "heal": 32,
+     "id": "gebratene_nudeln",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Frühlingsrollen",
      "price": 4.5,
-     "heal": 14
+     "heal": 14,
+     "id": "fruehlingsrollen",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Grüner Tee",
      "price": 3.0,
-     "heal": 6
+     "heal": 6,
+     "id": "gruener_tee",
+     "kind": "essen",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -451,7 +487,8 @@
     "haus",
     "küche",
     "schlürf"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "restaurant",
@@ -560,22 +597,34 @@
     {
      "name": "Kaffee",
      "price": 3.2,
-     "heal": 8
+     "heal": 8,
+     "id": "kaffee",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Milchkaffee",
      "price": 3.8,
-     "heal": 9
+     "heal": 9,
+     "id": "milchkaffee",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Kuchenstück",
      "price": 4.2,
-     "heal": 16
+     "heal": 16,
+     "id": "kuchenstueck",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Belegtes Brötchen",
      "price": 4.5,
-     "heal": 20
+     "heal": 20,
+     "id": "belegtes_broetchen",
+     "kind": "essen",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -597,7 +646,8 @@
     "tasse",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "eis",
@@ -680,22 +730,34 @@
     {
      "name": "Käsebrötchen",
      "price": 2.8,
-     "heal": 14
+     "heal": 14,
+     "id": "kaesebroetchen",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Laugenbrezel",
      "price": 1.8,
-     "heal": 10
+     "heal": 10,
+     "id": "laugenbrezel",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Butterkuchen",
      "price": 3.0,
-     "heal": 16
+     "heal": 16,
+     "id": "butterkuchen",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Kaffee",
      "price": 2.8,
-     "heal": 8
+     "heal": 8,
+     "id": "kaffee",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -855,22 +917,34 @@
     {
      "name": "Kölsch",
      "price": 2.4,
-     "heal": 5
+     "heal": 5,
+     "id": "koelsch",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Halve Hahn",
      "price": 4.5,
-     "heal": 22
+     "heal": 22,
+     "id": "halve_hahn",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Bockwurst",
      "price": 3.5,
-     "heal": 16
+     "heal": 16,
+     "id": "bockwurst",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Wasser",
      "price": 2.0,
-     "heal": 3
+     "heal": 3,
+     "id": "wasser",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -893,7 +967,8 @@
     "em",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "bar",
@@ -935,17 +1010,26 @@
     {
      "name": "Kölsch",
      "price": 3.2,
-     "heal": 5
+     "heal": 5,
+     "id": "koelsch",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Nüsschen",
      "price": 3.0,
-     "heal": 6
+     "heal": 6,
+     "id": "nuesschen",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Mineralwasser",
      "price": 2.5,
-     "heal": 3
+     "heal": 3,
+     "id": "mineralwasser",
+     "kind": "essen",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -966,7 +1050,8 @@
     "stube",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "club",
@@ -1020,7 +1105,8 @@
     "tanzhaus",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "kiosk",
@@ -1068,22 +1154,34 @@
     {
      "name": "Kölsch (Flasche)",
      "price": 2.2,
-     "heal": 5
+     "heal": 5,
+     "id": "koelsch_flasche",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Mate",
      "price": 2.0,
-     "heal": 6
+     "heal": 6,
+     "id": "mate",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Schokoriegel",
      "price": 1.5,
-     "heal": 9
+     "heal": 9,
+     "id": "schokoriegel",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Wasser",
      "price": 1.2,
-     "heal": 3
+     "heal": 3,
+     "id": "wasser",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -1104,7 +1202,8 @@
     "späti",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "supermarkt",
@@ -1151,22 +1250,34 @@
     {
      "name": "Brot",
      "price": 2.2,
-     "heal": 12
+     "heal": 12,
+     "id": "brot",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Äpfel (Tüte)",
      "price": 2.5,
-     "heal": 10
+     "heal": 10,
+     "id": "aepfel_tuete",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Milch",
      "price": 1.3,
-     "heal": 6
+     "heal": 6,
+     "id": "milch",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Fertigsuppe",
      "price": 3.0,
-     "heal": 18
+     "heal": 18,
+     "id": "fertigsuppe",
+     "kind": "essen",
+     "stock": 6
     }
    ],
    "has_sign": true,
@@ -1192,7 +1303,7 @@
   },
   {
    "id": "getraenke",
-   "label": "Getränkemarkt",
+   "label": "Späti",
    "front": "getraenke",
    "sign": {
     "text": "#dfe8f2",
@@ -1200,14 +1311,17 @@
    },
    "hours": {
     "mon_fri": [
-     9,
-     20
+     8,
+     26
     ],
     "sat": [
-     9,
-     18
+     8,
+     26
     ],
-    "sun": null
+    "sun": [
+     10,
+     24
+    ]
    },
    "overture": [
     "liquor_store",
@@ -1217,8 +1331,50 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "spaeti",
+   "wares": [
+    {
+     "id": "koelsch_flasche",
+     "name": "Kölsch (Flasche)",
+     "price": 1.6,
+     "heal": 4,
+     "kind": "trinken",
+     "stock": 12
+    },
+    {
+     "id": "mate",
+     "name": "Mate",
+     "price": 2.0,
+     "heal": 6,
+     "kind": "trinken",
+     "stock": 10
+    },
+    {
+     "id": "chips",
+     "name": "Chips",
+     "price": 2.2,
+     "heal": 8,
+     "kind": "essen",
+     "stock": 8
+    },
+    {
+     "id": "drehzeug",
+     "name": "Drehzeug",
+     "price": 4.5,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6,
+     "joints": 2
+    },
+    {
+     "id": "feuerzeug",
+     "name": "Feuerzeug",
+     "price": 1.5,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1234,7 +1390,8 @@
     "flaschenkeller",
     "eck",
     "haus"
-   ]
+   ],
+   "open_on_holiday": true
   },
   {
    "id": "apotheke",
@@ -1261,8 +1418,49 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "apotheke",
+   "wares": [
+    {
+     "id": "pflaster",
+     "name": "Pflaster",
+     "price": 3.5,
+     "heal": 4,
+     "kind": "pflaster",
+     "stock": 10
+    },
+    {
+     "id": "schmerztabletten",
+     "name": "Schmerztabletten",
+     "price": 6.0,
+     "heal": 25,
+     "kind": "medizin",
+     "stock": 6
+    },
+    {
+     "id": "verbandpaeckchen",
+     "name": "Verbandpäckchen",
+     "price": 8.0,
+     "heal": 40,
+     "kind": "medizin",
+     "stock": 4
+    },
+    {
+     "id": "hustensaft",
+     "name": "Hustensaft",
+     "price": 7.0,
+     "heal": 15,
+     "kind": "medizin",
+     "stock": 5
+    },
+    {
+     "id": "traubenzucker",
+     "name": "Traubenzucker",
+     "price": 2.0,
+     "heal": 10,
+     "kind": "essen",
+     "stock": 8
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1309,8 +1507,43 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "friseur",
+   "wares": [
+    {
+     "id": "haarschnitt",
+     "name": "Haarschnitt",
+     "price": 15.0,
+     "heal": 5,
+     "kind": "dienst",
+     "stock": 99,
+     "attention": -6
+    },
+    {
+     "id": "rasur",
+     "name": "Rasur",
+     "price": 9.0,
+     "heal": 3,
+     "kind": "dienst",
+     "stock": 99,
+     "attention": -3
+    },
+    {
+     "id": "haarwachs",
+     "name": "Haarwachs",
+     "price": 6.5,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    },
+    {
+     "id": "shampoo",
+     "name": "Shampoo",
+     "price": 5.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1357,7 +1590,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "bank",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -1412,8 +1645,44 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "kleidung",
+   "wares": [
+    {
+     "id": "kapuzenpulli",
+     "name": "Kapuzenpulli",
+     "price": 35.0,
+     "heal": 0,
+     "kind": "kleidung",
+     "stock": 4,
+     "attention": -5
+    },
+    {
+     "id": "muetze",
+     "name": "Mütze",
+     "price": 12.0,
+     "heal": 0,
+     "kind": "kleidung",
+     "stock": 5,
+     "attention": -3
+    },
+    {
+     "id": "umhaengetasche",
+     "name": "Umhängetasche",
+     "price": 28.0,
+     "heal": 0,
+     "kind": "tasche",
+     "stock": 3,
+     "bag": 1
+    },
+    {
+     "id": "socken",
+     "name": "Socken",
+     "price": 5.0,
+     "heal": 1,
+     "kind": "kleidung",
+     "stock": 8
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1504,8 +1773,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "buecher",
+   "wares": [
+    {
+     "id": "zeitung",
+     "name": "Zeitung",
+     "price": 2.2,
+     "heal": 1,
+     "kind": "buch",
+     "stock": 12
+    },
+    {
+     "id": "krimi",
+     "name": "Krimi",
+     "price": 9.9,
+     "heal": 2,
+     "kind": "buch",
+     "stock": 6
+    },
+    {
+     "id": "stadtplan",
+     "name": "Stadtplan",
+     "price": 4.0,
+     "heal": 0,
+     "kind": "buch",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1549,8 +1843,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "blumen",
+   "wares": [
+    {
+     "id": "rose",
+     "name": "Rose",
+     "price": 3.0,
+     "heal": 2,
+     "kind": "blumen",
+     "stock": 10
+    },
+    {
+     "id": "blumenstrauss",
+     "name": "Blumenstrauß",
+     "price": 12.0,
+     "heal": 5,
+     "kind": "blumen",
+     "stock": 5
+    },
+    {
+     "id": "topfpflanze",
+     "name": "Topfpflanze",
+     "price": 9.0,
+     "heal": 3,
+     "kind": "blumen",
+     "stock": 5
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1654,8 +1973,34 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "optiker",
+   "wares": [
+    {
+     "id": "sonnenbrille",
+     "name": "Sonnenbrille",
+     "price": 25.0,
+     "heal": 0,
+     "kind": "kleidung",
+     "stock": 5,
+     "attention": -4
+    },
+    {
+     "id": "putztuch",
+     "name": "Putztuch",
+     "price": 2.5,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    },
+    {
+     "id": "lesebrille",
+     "name": "Lesebrille",
+     "price": 12.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1702,8 +2047,41 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "elektro",
+   "wares": [
+    {
+     "id": "ladekabel",
+     "name": "Ladekabel",
+     "price": 8.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "kopfhoerer",
+     "name": "Kopfhörer",
+     "price": 15.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    },
+    {
+     "id": "powerbank",
+     "name": "Powerbank",
+     "price": 20.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 4
+    },
+    {
+     "id": "taschenlampe",
+     "name": "Taschenlampe",
+     "price": 9.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 4
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1747,8 +2125,41 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "fahrrad",
+   "wares": [
+    {
+     "id": "klingel",
+     "name": "Klingel",
+     "price": 5.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "fahrradlicht",
+     "name": "Fahrradlicht",
+     "price": 9.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    },
+    {
+     "id": "fahrradschloss",
+     "name": "Fahrradschloss",
+     "price": 18.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 4
+    },
+    {
+     "id": "flickzeug",
+     "name": "Flickzeug",
+     "price": 6.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1800,17 +2211,26 @@
     {
      "name": "Kaffee (Automat)",
      "price": 1.5,
-     "heal": 8
+     "heal": 8,
+     "id": "kaffee_automat",
+     "kind": "trinken",
+     "stock": 6
     },
     {
      "name": "Schokoriegel",
      "price": 1.5,
-     "heal": 9
+     "heal": 9,
+     "id": "schokoriegel",
+     "kind": "essen",
+     "stock": 6
     },
     {
      "name": "Wasser",
      "price": 1.2,
-     "heal": 3
+     "heal": 3,
+     "id": "wasser",
+     "kind": "trinken",
+     "stock": 6
     }
    ],
    "has_sign": true,

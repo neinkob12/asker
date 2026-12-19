@@ -146,3 +146,18 @@ static func set_night(amount: float) -> void:
 static func set_wetness(amount: float) -> void:
 	for k in _ground:
 		_ground[k].set_shader_parameter("wetness", amount)
+
+
+## Pfützen und Regenringe auf dem Boden (Wetter, Strang life). Unabhängig vom nassen Boden der Nacht.
+static func set_puddles(puddle: float, ripples: float) -> void:
+	for k in _ground:
+		_ground[k].set_shader_parameter("puddle", puddle)
+		_ground[k].set_shader_parameter("ripples", ripples)
+
+
+## Fenster nach Uhrzeit und nasse Wände (Wetter, Strang life): Anteil beleuchteter Fenster, Fernseher-Flackern, Nässe 0 bis 1.
+static func set_facade_life(lit_share: float, tv_flicker: float, wet: float) -> void:
+	if _facade:
+		_facade.set_shader_parameter("lit_share", lit_share)
+		_facade.set_shader_parameter("tv_flicker", tv_flicker)
+		_facade.set_shader_parameter("wet", wet)

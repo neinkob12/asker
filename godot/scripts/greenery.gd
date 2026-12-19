@@ -11,13 +11,32 @@ const PIT_SOIL := Color(0.09, 0.075, 0.06)
 const RING_STONE := Color(0.33, 0.31, 0.28)
 
 
-static func build(parent: Node3D, placement: Dictionary) -> void:
+## Je Zelle (`StreamBalance.CELL`) ein MultiMesh mit Sichtweite (Auftrag 55): Blickkegel und Reichweite schneiden ab, was fern ist,
+## und der Streamer (`stream`, darf fehlen) schaltet ganze Zellen unsichtbar.
+static var _stream: StreamCells
+
+
+static func build(parent: Node3D, placement: Dictionary, stream: StreamCells = null) -> void:
+	_stream = stream
 	var root := Node3D.new()
 	root.name = "Gruen"
 	parent.add_child(root)
 	_tufts(root, placement.get("tufts", []))
 	_bushes(root, placement.get("bushes", []))
 	_pits(root, placement.get("trees", []))
+	_stream = null
+
+
+## Teilt Einträge nach Zelle. `fx`/`fy` liefern Datenkoordinaten (x nach Osten, y nach Norden), die Zelle zählt in Godot-Lage (z = −y).
+static func _by_cell(items: Array, get_xy: Callable) -> Dictionary:
+	var out := {}
+	for it in items:
+		var xy: Vector2 = get_xy.call(it)
+		var key := StreamCells.key_of(Vector3(xy.x, 0.0, -xy.y))
+		if not out.has(key):
+			out[key] = []
+		(out[key] as Array).append(it)
+	return out
 
 
 static func _material(color_tint: float = 1.0) -> StandardMaterial3D:
@@ -29,64 +48,91 @@ static func _material(color_tint: float = 1.0) -> StandardMaterial3D:
 	return m
 
 
-static func _add(root: Node3D, node_name: String, mm: MultiMesh, mat: StandardMaterial3D, shadows: bool) -> void:
+static func _add(root: Node3D, node_name: String, mm: MultiMesh, mat: StandardMaterial3D, shadows: bool, range_end := 0.0, at_pos := Vector3.ZERO) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if range_end > 0.0:
+		mmi.visibility_range_end = range_end
+		mmi.visibility_range_end_margin = StreamBalance.FADE_MARGIN
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	root.add_child(mmi)
+	if _stream != null:
+		_stream.add_visual(mmi, at_pos)
 
 
 ## Grasbüschel: [x, y, Drehung, Größe, Ton]
 static func _tufts(root: Node3D, items: Array) -> void:
 	for tone in TONES.size():
 		var list: Array = items.filter(func(it): return int(it[4]) == tone)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _tuft_mesh(tone)
-		mm.instance_count = list.size()
-		for i in list.size():
-			var it: Array = list[i]
-			var s: float = it[3]
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, it[2]).scaled(Vector3(s, s, s)),
-					Vector3(it[0], CURB, -it[1])))
-		_add(root, "Grasbueschel%d" % tone, mm, _material(), false)
+		var mesh := _tuft_mesh(tone)
+		var mat := _material()
+		var cells := _by_cell(list, func(it): return Vector2(it[0], it[1]))
+		for ck in cells:
+			var cl: Array = cells[ck]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = cl.size()
+			for i in cl.size():
+				var it: Array = cl[i]
+				var s: float = it[3]
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, it[2]).scaled(Vector3(s, s, s)),
+						Vector3(it[0], CURB, -it[1])))
+			var f: Array = cl[0]
+			_add(root, "Grasbueschel%d_%d_%d" % [tone, ck.x, ck.y], mm, mat, false, StreamBalance.TUFT_RANGE, Vector3(f[0], CURB, -f[1]))
 
 
 ## Büsche und Hecken, Efeu: [x, y, Drehung, sx, sy, sz, Ton]. Die Form sitzt halb im Boden.
 static func _bushes(root: Node3D, items: Array) -> void:
 	for tone in TONES.size():
 		var list: Array = items.filter(func(it): return int(it[6]) == tone)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _bush_mesh(tone)
-		mm.instance_count = list.size()
-		for i in list.size():
-			var it: Array = list[i]
-			var size := Vector3(it[3], it[4], it[5])
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, it[2]).scaled(size),
-					Vector3(it[0], CURB + 0.42 * size.y, -it[1])))
-		_add(root, "Buesche%d" % tone, mm, _material(), true)
+		var mesh := _bush_mesh(tone)
+		var mat := _material()
+		var cells := _by_cell(list, func(it): return Vector2(it[0], it[1]))
+		for ck in cells:
+			var cl: Array = cells[ck]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = cl.size()
+			for i in cl.size():
+				var it: Array = cl[i]
+				var size := Vector3(it[3], it[4], it[5])
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, it[2]).scaled(size),
+						Vector3(it[0], CURB + 0.42 * size.y, -it[1])))
+			var f: Array = cl[0]
+			_add(root, "Buesche%d_%d_%d" % [tone, ck.x, ck.y], mm, mat, true, StreamBalance.BUSH_RANGE, Vector3(f[0], CURB, -f[1]))
 
 
 ## Baumscheibe: dunkle Erde und ein niedriger Einfassungsring aus Stein, je Straßenbaum.
 static func _pits(root: Node3D, trees: Array) -> void:
-	var soil := MultiMesh.new()
-	soil.transform_format = MultiMesh.TRANSFORM_3D
-	soil.mesh = _disc_mesh(0.9, 0.02)
-	soil.instance_count = trees.size()
-	var ring := MultiMesh.new()
-	ring.transform_format = MultiMesh.TRANSFORM_3D
-	ring.mesh = _ring_mesh(0.9, 1.22, 0.09)
-	ring.instance_count = trees.size()
-	for i in trees.size():
-		var t: Dictionary = trees[i]
-		var origin := Vector3(t["x"], CURB, -t["y"])
-		soil.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin + Vector3(0, 0.005, 0)))
-		ring.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin))
-	_add(root, "Baumerde", soil, _material_color(PIT_SOIL), false)
-	_add(root, "Baumeinfassung", ring, _material_color(RING_STONE), true)
+	var soil_mesh := _disc_mesh(0.9, 0.02)
+	var ring_mesh := _ring_mesh(0.9, 1.22, 0.09)
+	var soil_mat := _material_color(PIT_SOIL)
+	var ring_mat := _material_color(RING_STONE)
+	var cells := _by_cell(trees, func(t): return Vector2(t["x"], t["y"]))
+	for ck in cells:
+		var cl: Array = cells[ck]
+		var soil := MultiMesh.new()
+		soil.transform_format = MultiMesh.TRANSFORM_3D
+		soil.mesh = soil_mesh
+		soil.instance_count = cl.size()
+		var ring := MultiMesh.new()
+		ring.transform_format = MultiMesh.TRANSFORM_3D
+		ring.mesh = ring_mesh
+		ring.instance_count = cl.size()
+		for i in cl.size():
+			var t: Dictionary = cl[i]
+			var origin := Vector3(t["x"], CURB, -t["y"])
+			soil.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin + Vector3(0, 0.005, 0)))
+			ring.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin))
+		var f: Dictionary = cl[0]
+		var at_pos := Vector3(f["x"], CURB, -f["y"])
+		_add(root, "Baumerde_%d_%d" % [ck.x, ck.y], soil, soil_mat, false, StreamBalance.PIT_RANGE, at_pos)
+		_add(root, "Baumeinfassung_%d_%d" % [ck.x, ck.y], ring, ring_mat, true, StreamBalance.PIT_RANGE, at_pos)
 
 
 static func _material_color(c: Color) -> StandardMaterial3D:

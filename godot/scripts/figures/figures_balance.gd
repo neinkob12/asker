@@ -1,0 +1,78 @@
+class_name FiguresBalance
+extends RefCounted
+## Alle Stellschrauben des Strangs „Figuren“ (Auftrag 55): Aussehen, Detailstufen, Haltung, Blick, Begegnungen.
+## Meter, Sekunden, Grad bzw. Bogenmaß; wer am Gefühl drehen will, ändert nur diese Datei. Beschreibung: docs/figuren.md.
+
+## Hauptschalter je Neuerung (false = altes Verhalten bzw. aus)
+const ENABLED := true                  # das ganze System `figures` (Haltung, Blick, Begegnungen, Testmenü)
+const LOD_ENABLED := true              # drei Detailstufen der Figuren (sonst immer die volle)
+const STYLE_ENABLED := true            # persönliche Haltung und Atmung
+const EYES_ENABLED := true             # Augen folgen dem Spieler, Lidschlag
+const ENCOUNTERS_ENABLED := true       # Gruß, Ausweichen, Erschrecken zwischen Figuren
+const CARRY_ENABLED := true            # Gegenstände in der Hand (Kaffeebecher, Einkaufstüte, Schirm)
+
+# --- Detailstufen (Abstand zur Kamera in m)
+const LOD1_DIST := 18.0                # ab hier der einfachere Körper
+const LOD2_DIST := 36.0                # ab hier die ferne Stufe, ohne Schatten
+const LOD_MARGIN := 2.0                # Schaltschwelle mit Spielraum (kein Flackern an der Grenze)
+const FAR_NO_SHADOW := true            # ferne Figuren werfen keinen Schatten (spart den zweiten Durchgang)
+## Dreiecksgrenzen je Figur (die Prüfung `check_figures` misst sie an 200 gewürfelten Aussehen)
+const TRI_BUDGET_NEAR := 12000
+const TRI_BUDGET_MID := 4000
+const TRI_BUDGET_FAR := 1200
+const MAX_FIGURES := 90                # so viele Figuren auf einmal (Passanten, Kunden, Polizei, Verkäufer, Fahrer)
+const MESH_CACHE_MAX := 180            # so viele zusammengesetzte Meshes bleiben im Zwischenspeicher
+const SMOOTH_AMOUNT := 1.0             # 0 = ganz flach schattiert (alter Stil), 1 = weiche Normalen je Platz
+
+# --- Licht
+const NIGHT_LIFT := 0.07               # so stark leuchten Figuren nachts von selbst (Gesichter saufen nicht ab)
+const WET_AT_NIGHT := 0.35             # Nässe bei voller Nacht (wie die Straße, `Mats.set_wetness`); Regen setzt es höher
+
+# --- Haltung je Person (aus dem Seed, `PersonStyle`)
+const GAIT_SPEED_MIN := 0.82           # persönliches Gehtempo, Faktor auf WALK_SPEED
+const GAIT_SPEED_MAX := 1.12
+const GAIT_STRIDE_MIN := 0.88          # Schrittlänge: Faktor auf die Schritte je Sekunde (kleiner = längere Schritte)
+const GAIT_STRIDE_MAX := 1.14
+const SHOULDER_ROLL_MAX := 0.07        # rad: Schultern kippen im Takt des Gehens
+const HIP_SWAY_MAX := 0.05             # rad: Becken schaukelt
+const HEAD_PITCH_MAX := 0.16           # rad: Kopf vorgeschoben (Alter, Handy, schlechte Haltung)
+const SLOUCH_MAX := 0.14               # rad: Rücken rund
+const SHOULDER_HUNCH_MAX := 0.10       # rad: Schultern hochgezogen (nervös, kalt)
+const BREATH_RATE := 0.26              # Hz, Atemzüge pro Sekunde in Ruhe
+const BREATH_AMOUNT := 0.014           # rad: Brustkorb hebt und senkt sich
+const POSE_WEIGHT_ARMED := 0.3          # Stärke der Haltungs-Schicht bei Zielen, Drohen, Befehlen und Kämpfen (0 = aus)
+const BREATH_WALK_FACTOR := 1.6        # beim Gehen atmet man schneller
+
+# --- Blick
+const EYE_RANGE := 9.0                 # so nah muss die Kamera sein, damit die Augen gerechnet werden
+const EYE_SPEED := 14.0                # 1/s: so schnell springen die Augen zum Ziel (schneller als der Kopf)
+const EYE_MAX := 0.95                  # größter Ausschlag der Iris (1 = Rand des Augenweiß)
+const BLINK_MIN := 2.2                 # Sekunden zwischen zwei Lidschlägen
+const BLINK_MAX := 6.5
+const BLINK_TIME := 0.16               # so lange dauert ein Lidschlag
+const SACCADE_MIN := 0.6               # Sekunden zwischen kleinen Blicksprüngen, wenn niemand angesehen wird
+const SACCADE_MAX := 2.4
+const SACCADE_SIZE := 0.6
+
+# --- Begegnungen
+const ENCOUNTER_RANGE := 3.2           # Figuren so nah beieinander bemerken sich
+const ENCOUNTER_CHECK := 0.7           # Sekunden zwischen den Prüfungen je Figur
+const GREET_CHANCE := 0.16             # Wahrscheinlichkeit für einen Gruß bei einer Begegnung (Bekannte: Kunden, Verkäufer)
+const GREET_TIME := 1.6                # so lange hebt jemand die Hand zum Gruß
+const GREET_ROLE_BOOST := 2.2          # Kunden, Verkäufer und Hein grüßen so viel öfter
+const NOD_TIME := 0.7                  # Kopfnicken
+const STARTLE_TIME := 0.45             # Zusammenzucken bei einem lauten Schuss in der Nähe
+const STARTLE_RANGE := 14.0
+const STARTLE_AMOUNT := 0.5            # rad: Schultern hoch, Kopf zurück
+
+# --- Gegenstände
+const UMBRELLA_RAIN_SHARE := 0.85      # so viele Figuren haben einen Schirm (bei Regen spannen sie ihn auf); 0 = niemand
+
+# --- System und Testmenü
+const WET_NIGHT_ENABLED := true        # Nacht macht die Figuren leicht feucht (wie die Straße); aus: nur Regen und Wetter machen nass
+const GALLERY_COUNT := 20              # Testmenü: so viele Leute auf einmal
+const GALLERY_MAX := 40                # so viele Galerie-Figuren höchstens zugleich
+const GALLERY_ROW := 10                # Leute je Reihe
+const GALLERY_SPACING := 0.95          # Abstand in der Reihe in Metern
+const GALLERY_DIST := 3.4              # erste Reihe, Meter vor dem Spieler
+const GALLERY_SEED := 880000           # Seeds der Galerie (jede neue Figur zählt weiter)

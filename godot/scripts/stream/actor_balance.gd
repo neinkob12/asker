@@ -1,0 +1,50 @@
+class_name ActorBalance
+extends RefCounted
+## Stellwerte für das Laden nach Bedarf bei Akteuren (Auftrag 55, Strang `stream2`, „Teil B“): Passanten und Verkehr rechnen und
+## zeichnen nur so viel, wie ihr Abstand zum Betrachter verlangt. Einheiten: Meter, Sekunden. Beschreibung und Messwerte:
+## godot/docs/leistung.md, Abschnitt „Teil B“. Aus mit dem Startargument `-- --stream=0` (schaltet auch Teil A ab).
+
+## Hauptschalter für Teil B. Aus: alle Passanten und Fahrzeuge sind immer voll da (Stand vor Teil B).
+const ENABLED := true
+
+# --- Stufenleiter der Passanten (nach Abstand zum Betrachter, in der Ebene gemessen) ---
+## Stufe 0 nah: alles (Animation, Blick, Gesicht, Schatten). Stufe 1 mittel: kein Blick und keine Gesichtsregung, kein Schatten,
+## Animation seltener (der Abstand bestimmt 2/4/8 Bilder, siehe `Pedestrian._update_lod`). Stufe 2 fern: Animation und Skelett
+## eingefroren, keine Ausweichrechnung, keine Schrittgeräusche (die Figur gleitet in ihrer letzten Pose über den Weg).
+const TIER_NEAR := 40.0                  # bis hierher voll
+const TIER_MID := 90.0                   # bis hierher mittel
+const TIER_FAR := 140.0                  # bis hierher fern; weiter weg ist die Figur ein Datensatz (Pool)
+const HYSTERESIS := 12.0                 # eine Stufe bleibt so viel Meter länger, bevor eine fernere gilt (kein Flattern an der Grenze)
+const BEHIND_BONUS := 25.0               # hinter der Kamera zählt der Abstand so viel größer (dort sieht niemand hin); 0 = aus
+const BEHIND_MIN := 20.0                 # näher als das gilt „hinter der Kamera“ nicht (Schritte hinter dem Rücken)
+const TICK := 0.25                       # so oft werden die Stufen neu bestimmt (Sekunden)
+
+# --- Pool: ferne Passanten sind nur noch Datensätze ---
+## Wer weiter als `POOL_OUT` entfernt ist und nichts tut, wird freigegeben (Position, Aussehen-Samen und Ziel bleiben im Datensatz);
+## kommt der Betrachter näher als `POOL_IN`, wird die Figur neu gebaut (höchstens eine alle `WAKE_INTERVAL` Sekunden). Beide
+## liegen um die Sichtweite der Figuren (`StreamBalance.PED_RANGE`, 150 m, mit Überblenden): ein Aufbauen fällt im Randbereich kaum auf.
+const POOL_ENABLED := true
+const POOL_OUT := 160.0                  # weiter als das (echter Abstand, ohne Zuschlag für „hinter der Kamera“): ab in den Pool
+const POOL_IN := 145.0                   # näher als das: wieder aufbauen (Hysterese 15 m; die Figur blendet bei 150 m aus, der Aufbau fällt kaum auf)
+const POOL_PER_TICK := 2                 # so viele Figuren gehen je Takt höchstens in den Pool
+const MIN_LIVE := 6                      # mindestens so viele Figuren bleiben immer gebaut (Prüfungen und Spielcode greifen auf `peds.peds[0..5]` zu)
+const WAKE_INTERVAL := 0.12              # so viele Sekunden liegen zwischen zwei Aufbauten (jeder kostet einige Millisekunden)
+const WAKE_BURST := 3                    # nach einem Sprung des Betrachters (Testmenü, Laden, Tod): so viele Aufbauten je Takt zusätzlich
+const START_BUILD_PER_FRAME := 3         # beim Spielstart: so viele Figuren je Bild (statt alle im ersten Bild)
+
+# --- Ragdoll-Budget und Liegende ---
+const RAGDOLL_MAX := 6                   # so viele Passanten simulieren gleichzeitig ein Ragdoll; die ältesten legen sich sofort hin
+const RAGDOLL_FAR_STOP := 90.0           # weiter weg als das legt sich ein fallender Passant sofort hin (ohne Simulation)
+const LIE_FAR_REMOVE := 4.0              # Liegende (K. o., tot) jenseits von `TIER_MID` verschwinden nach so vielen Sekunden (sonst bis 90 s)
+
+# --- Verkehr: Körper nur in der Nähe ---
+## Die Rechnung (`TrafficSim`, reine Daten) läuft für alle Fahrzeuge weiter; einen Körper mit Meshes bekommt nur, wer näher als
+## `TRAFFIC_BODY_RADIUS` am Betrachter fährt. Wer weiter als Radius + Hysterese weg ist, verliert ihn wieder.
+const TRAFFIC_ENABLED := true
+const TRAFFIC_BODY_RADIUS := 160.0       # Fahrzeuge weiter weg sieht man kaum (Zellen zeigen bis 175 m, Autos blenden bei 125 m aus)
+const TRAFFIC_BODY_HYST := 25.0
+const TRAFFIC_BUILD_PER_FRAME := 2       # so viele Körper werden je Physikbild höchstens neu gebaut
+const TRAFFIC_MIN_BODIES := 16           # mindestens so viele Körper (die nächsten Fahrzeuge) bleiben immer: Prüfungen zählen Körper
+
+# --- Betrachter außerhalb der Karte (Laden-Innenraum bei x=3000) ---
+const VIEW_LIMIT := 300.0                # weiter als das vom Mittelpunkt: der Betrachter ist nicht in der Welt, nichts wird umgeschaltet

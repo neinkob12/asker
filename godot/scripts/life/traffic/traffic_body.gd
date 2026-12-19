@@ -27,6 +27,8 @@ var _wheels: Array = []                   # {node, radius}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
+var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
+var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
 var _spin := 0.0
 var _last_hazard := false
 var _last_brake := false
@@ -95,6 +97,10 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 	_signal_materials()
 	if v.kind != "bike" and v.kind != "scooter":
 		_build_signals()
+	if v.is_emergency():
+		_emergency = TrafficEmergency.new()
+		add_child(_emergency)
+		_emergency.setup(v)
 	set_lod(_wanted_lod())
 	apply_pose(1.0)
 
@@ -192,6 +198,77 @@ func set_lod(l: int) -> void:
 		_far.visible = l == 2
 
 
+# ====================================================================================================== Fahrer (Auftrag 55)
+# Rad und Roller mit Fahrer können vom Spieler vom Rad geholt, geschlagen und beschossen werden. Die Folgen rechnet das System
+# `riders` (es steht in der Gruppe `riders_handler`); ohne es bleibt alles beim Alten: kein Hinweis, die Schläge gehen durch.
+
+func has_rider() -> bool:
+	return _two != null and not rider_gone and veh != null and (veh.kind == "bike" or veh.kind == "scooter")
+
+
+## Das Zweirad als Modell samt Fahrer (für Prüfungen und für `riders`).
+func two_wheeler() -> TwoWheeler:
+	return _two
+
+
+## Nimmt das Zweirad mit seinem Fahrer aus dem Körper (für `riders`): danach ist dieser Körper leer. Die Lage vorher mit
+## `global_transform` merken.
+func take_two() -> TwoWheeler:
+	if _two == null:
+		return null
+	var t := _two
+	_two = null
+	rider_gone = true
+	remove_child(t)
+	# Der leere Körper wird erst am Ende des Bildes freigegeben; bis dahin darf er nichts mehr berühren (das neue Rad entsteht an
+	# derselben Stelle und würde sonst von seiner Kollisionsbox weggeschleudert) und von keinem Strahl mehr getroffen werden
+	collision_layer = 0
+	visible = false
+	remove_from_group("traffic_vehicles")
+	return t
+
+
+func _riders() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group("riders_handler")
+
+
+## Ansprechbar mit E (Absprache `Player.find_interactable`): „Runterziehen“, solange jemand auf dem Rad sitzt.
+func interact_hint(player: Node) -> String:
+	if not has_rider():
+		return ""
+	var h := _riders()
+	if h == null or not h.has_method("hint_for"):
+		return ""
+	return String(h.call("hint_for", self, player))
+
+
+func interact(player: Node) -> void:
+	var h := _riders()
+	if h != null and h.has_method("pull_rider"):
+		h.call("pull_rider", self, player)
+
+
+## Faustschlag des Spielers (`Player._resolve_punch` ruft das für jeden Körper, der es kann).
+func take_punch(direction: Vector3, damage: float, from_pos: Vector3) -> void:
+	if not has_rider():
+		return
+	var h := _riders()
+	if h != null and h.has_method("punch_rider"):
+		h.call("punch_rider", self, direction, damage, from_pos)
+
+
+## Schuss (`Shot.apply`): leeres Dictionary, wenn niemand darauf sitzt oder `riders` fehlt; sonst Zone, Schaden, Tod.
+func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos: Vector3, zones := {}) -> Dictionary:
+	if not has_rider():
+		return {}
+	var h := _riders()
+	if h == null or not h.has_method("shoot_rider"):
+		return {}
+	return h.call("shoot_rider", self, direction, damage, shooter_pos, hit_pos, zones)
+
+
 ## Lage aus der Simulation, zwischen dem vorigen und dem jetzigen Schritt überblendet.
 func apply_pose(alpha: float) -> void:
 	var p := veh.prev_pos.lerp(veh.pos, alpha)
@@ -204,6 +281,8 @@ func apply_pose(alpha: float) -> void:
 
 ## Räder drehen, Lichter schalten (nur Bild; vom System jedes Bild gerufen).
 func update_visual(delta: float, blink_on: bool) -> void:
+	if _emergency != null:
+		_emergency.tick(delta)
 	if _near != null and lod == 0:
 		_spin += veh.speed * delta
 		for w in _wheels:

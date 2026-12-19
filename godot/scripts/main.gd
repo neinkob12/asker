@@ -41,24 +41,47 @@ const SYSTEMS := [
 	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
+	["carjack", "res://scripts/carjack/carjack_system.gd"],        # Autoraub: Fahrer wehren sich, Zeugen, Bedrohen
 	["soundtest", "res://scripts/soundtest/sound_test_system.gd"], # Klangprobe im Pausenmenü: jeden Ton einzeln anhören
 	["cheats", "res://scripts/cheats/cheat_system.gd"],            # Testmenü im Pausenmenü: Geld, Ware, Waffen, Orte per Klick
+	["riders", "res://scripts/riders/riders_system.gd"],           # Rad- und Rollerfahrer abwerfen und abschießen (Auftrag 55)
+	["impact", "res://scripts/impact/impact_system.gd"],           # Wucht: Autos und Bahn fahren Passanten um und über sie
+	["figures", "res://scripts/figures/figure_system.gd"],         # Figuren: Nacht und Nässe im Shader, Zusammenzucken, Galerie im Testmenü
+	["life", "res://scripts/life/ambient/life_system.gd"],         # Straßenleben: Wetter, Menschen am Platz, Tauben, Radio
+	["wanted", "res://scripts/wanted/wanted_system.gd"],           # Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55)
+	["actions", "res://scripts/actions/actions_system.gd"],        # Aktionen: ausrauben, Taschendiebstahl, aus dem Auto schießen, werfen, Nahkampf (Auftrag 55)
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
 	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
 ]
-const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+
+
+var _lap_t := 0
+
+
+## Messhilfe fürs Laden (Auftrag 55, Teil B; nur mit `-- --ladezeit=1`): Zeit seit dem letzten Aufruf, damit Spitzen beim Start sichtbar werden.
+func _lap(label: String) -> void:
+	if not args.has("ladezeit"):
+		return
+	var now := Time.get_ticks_usec()
+	if _lap_t != 0:
+		print("  Laden: bis %-26s %8.1f ms" % [label, float(now - _lap_t) / 1000.0])
+	_lap_t = now
 
 
 func _ready() -> void:
 	_parse_args()
+	_lap("Start")
 	_make_environment()
 	world = WorldBuilder.new()
 	world.name = "World"
+	world.stream_on = String(args.get("stream", "1")) != "0"      # Laden nach Bedarf (Auftrag 55); `-- --stream=0` schaltet es ab
 	add_child(world)
 	world.build()
+	_lap("Welt gebaut")
 	print("Welt gebaut: ", world.stats)
 	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
 	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
@@ -68,6 +91,7 @@ func _ready() -> void:
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.lamp_lights = world.lights
+	day_night.lamp_budget = world.lamp_budget
 	day_night.setup(env_node, sun, moon)
 
 	var sp: Dictionary = world.placement["spawn"]
@@ -114,7 +138,9 @@ func _ready() -> void:
 	GameState.arrested.connect(_on_arrested)
 	GameState.new_game_started.connect(_on_new_game_state)
 	set_process(true)
+	_lap("Spieler, Menüs")
 	await peds.setup(PED_COUNT)
+	_lap("Passanten")
 	await _setup_game()
 	_dev_args()
 
@@ -125,6 +151,7 @@ func _setup_game() -> void:
 	riding.name = "Zweiraeder"
 	add_child(riding)
 	riding.setup(self, player, world, hud)        # fahrbare Fahrräder und E-Roller nahe dem Start
+	_lap("Zweiräder")
 	var map := peds.region.get_world_3d().navigation_map
 	var kd: Dictionary = SpotsData.KIOSK
 	var kpos := _snap(map, Vector3(kd["x"], 0.0, kd["z"]))
@@ -162,6 +189,7 @@ func _setup_game() -> void:
 	if not args.has("nocustomers"):
 		customers.spawn_customer(true)
 		customers.spawn_customer(true)
+	_lap("Büdchen, Hein, Kunden")
 	# Streife
 	var route := []
 	for w in SpotsData.ROUTE:
@@ -178,6 +206,9 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	_lap("Streife, Gegenstände")
+	Events.on("vehicle_exit_request", _on_vehicle_exit_request)       # Auftrag 55: Explosion wirft den Fahrer aus dem Wagen
+	PhysicsCheats.register(self)                                       # Auftrag 55: Testmenü-Gruppe „Physik“
 	GameState.sale_made.connect(func(total: float, grams: int, pos: Vector3) -> void:
 		Events.send("sale_made", {"total": total, "grams": grams, "pos": pos}))
 	# Systeme (Verkehr, Bahn, Läden, Gerüst, Überfälle): vor dem Laden, damit ihre Abschnitte im Spielstand ankommen
@@ -193,6 +224,9 @@ func _setup_game() -> void:
 	day_night.load_from_state()
 	hud.refresh()
 	hud.set_clock(day_night.clock_text())
+	_lap("Spielstand")
+	await StreamWarmup.run(get_tree(), self)       # Auftrag 55: versteckte Dinge einmal zeichnen, kein Ruckeln beim ersten Schuss
+	_lap("Aufwärmen")
 	game_ready = true
 	tip_step = 0 if (GameState.tips_enabled and not GameState.tips_seen.has("tip_patrol")) else -1
 	tip_time = 0.0
@@ -224,6 +258,9 @@ func _load_systems() -> void:
 		systems[key] = node
 		if node.has_method("setup"):
 			await node.call("setup", self)
+		_lap("System " + key)
+		if ActorBalance.ENABLED and String(args.get("stream", "1")) != "0" and String(args.get("akteure", "1")) != "0":
+			await get_tree().process_frame        # Auftrag 55 (Teil B): jedes System in einem eigenen Bild laden statt alle in einem (Spitze von 2 s beim Start)
 
 
 ## Wo der Spieler gerade ist: zu Fuß, im Auto oder auf Rad und Roller.
@@ -507,6 +544,10 @@ func _on_new_game_state() -> void:
 	if not game_ready:
 		return
 	day_night.load_from_state()
+	if current_vehicle != null:
+		exit_vehicle()          # Auftrag 55: sonst säße der Spieler im neuen Spiel noch im brennenden Wrack und bekäme dessen Schaden
+	if riding != null and riding.mounted != null:
+		riding.force_dismount()  # Auftrag 55 (qa): sonst holt das Rad den Spieler im nächsten Bild vom Startpunkt zurück
 	player.global_position = spawn_point
 	player.velocity = Vector3.ZERO
 	player.down_t = 0.0
@@ -702,6 +743,11 @@ func enter_vehicle(v: Vehicle) -> void:
 	player.global_position = v.global_position
 	v.set_driver(true)
 	v.set_night(day_night.night)
+
+
+func _on_vehicle_exit_request(d: Dictionary) -> void:
+	if current_vehicle != null and current_vehicle == d.get("vehicle"):
+		exit_vehicle()
 
 
 func exit_vehicle() -> void:

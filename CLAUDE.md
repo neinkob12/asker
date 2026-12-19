@@ -482,6 +482,20 @@ erfunden (HEIKEL gilt auch hier, `tools/build_shops.py` hat eine Sperrliste). Pr
 (`scripts/shops/interiors/`: `kit.gd`, `props.gd`, eine Datei je Art in `kinds/`), Fahrgäste am Bahnsteig laufen eigene Wege
 (`Pedestrian.walk_path`, die Bahnsteige liegen nicht im Navigationsnetz). Flach geschattete Shader richten die Normale am Blickvektor aus (nie über `FRONT_FACING`, sonst kommt
 unter Vulkan kein Licht an). Missionen entstehen gemeinsam mit dem Spieler: Im Code steht nur das System und eine Beispiel-Mission.
+Auftrag 55 (Godot: Wucht und Leben, 18.12.2026, `docs/auftraege/55-godot-wucht-und-leben.md`): Neue Systeme in `SYSTEMS`, jedes mit eigener
+Beschreibung unter `godot/docs/` und eigener Prüfung: `impact` (Autos, Verkehr und Bahn fahren Passanten um und über sie, `impact.md`),
+`riders` (Rad- und Rollerfahrer abwerfen und abschießen, `zweiraeder.md`), `carjack` (Fahrer wehren sich beim Autoraub, `autoraub.md`),
+`figures` (Figuren mit Nacht- und Nässe-Shader, Schreck, Galerie, `figuren.md`), `life` (Wetter, Schirme, Straßenmenschen, Tauben, Autoradio auf Y,
+`leben.md`), `wanted` (Fahndung mit Zeugen, Sternen, Streifenwagen und Rettungsdienst, `fahndung.md`). Dazu im Bestand: Fahrphysik und
+`PhysBudget` (`fahrphysik.md`), Hände und Waffenmodelle (`haende.md`, `weapons/weapon_models.gd`), sechs Waffen auf den Tasten 1 bis 6
+(`waffen.md`), Blut in drei Stufen mit Lachen, Spuren, Wundmasken und Verbluten (`crime/gore.gd`, `blut.md`), mehr Läden und Kunden
+(`laeden.md`), Streaming von Läden und Lichtern nach Entfernung (`scripts/stream/`, `leistung.md`, `--stream=0` schaltet es ab, `tools/census.gd`).
+Zweiter Anlauf (nach dem Konto-Limit): `actions` (Ausrauben, Taschendiebstahl, Schießen aus dem Auto, Werfen, schwerer Schlag, Schubsen, Ausweichen;
+`aktionen.md`), Streaming der Figuren in vier Stufen nach Abstand (`stream/actor_lod.gd`, `-- --akteure=0` schaltet es ab, `leistung.md`),
+Szenarien- und Zufallslauf über alle Systeme (`tools/check_scenarios.sh`, `check_monkey.gd`, `qa_audit.gd`, `zusammenspiel.md`) und Korrekturen
+(`check_fixes`, `fixes.md`: HUD der Fahndung, Knoten im Wetterwechsel, Schirme nur über `life`, Hand-Haut mit Lichtgrenze). Offen: Spielgefühl und
+Optik sind nur durch Zahlen belegt, keine echte Bildrate; Zeitprüfungen (`check_traffic` unter 1,5 ms, `check_stream`/`check_tram` mit über 150 s)
+hängen von der Rechnerlast ab.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
 
 ## Architektur in Kürze

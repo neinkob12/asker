@@ -82,7 +82,7 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
 ### Zusammenstöße und Diebstahl (`traffic_system.gd`)
 
 * `TrafficCarBody.hijack() -> {model, paint, transform, velocity}`: nimmt das Auto aus dem Verkehr, der Fahrer steigt an der
-  Fahrertür aus (neuer `Pedestrian` in `game.peds`). Ereignis `traffic_driver_out {driver, pos, model}`. Der Fahrer geht auf den Dieb los
+  Fahrertür aus (neuer `Pedestrian` in `game.peds`). Ereignis `traffic_driver_out {driver, pos, model, …}` (mit dem System `carjack` entscheidet dieses, siehe `autoraub.md`; die folgende Regel gilt ohne). Der Fahrer geht auf den Dieb los
   (`DRIVER_ATTACK_SHARE`, über `driver.confront(player_pos, fights)`, wenn es die Methode gibt, sonst `temper`/`State.FIGHT`)
   oder flucht und rennt weg. Busse, Räder und Roller haben kein `hijack`.
 * Rammt das Spielerauto ein Fahrzeug hart (`RAM_SPEED`), bleibt es mit Warnblinker stehen (`sim.wreck`) und der Fahrer steigt
@@ -94,7 +94,7 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
 
 | Name | Bedeutung |
 |---|---|
-| `traffic_driver_out` | Fahrer ist ausgestiegen: `{driver, pos, model}` |
+| `traffic_driver_out` | Fahrer ist ausgestiegen: `{driver, pos, model, vehicle_id, seed, rammed, held, claimed, xf}`; setzt ein Zuhörer `claimed`, entscheidet er über das Verhalten (System `carjack`, `autoraub.md`) |
 | `traffic_rammed` | Spielerauto hat Verkehr gerammt: `{vehicle_kind, speed}` |
 | `traffic_hit_player` | Fahrzeug hat den Spieler getroffen: `{vehicle_kind, speed, damage}` |
 | `traffic_honk` | ein Fahrzeug hupt: `{vehicle_kind}` |

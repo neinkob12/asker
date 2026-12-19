@@ -20,7 +20,8 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | Leertaste | Springen (im Auto: Handbremse) |
 | Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
 | Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
-| Q, R | Pistole ziehen und wegstecken, nachladen (die Pistole gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
+| Q, R | Waffe ziehen und wegstecken, nachladen (die Waffen gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
+| 1 bis 6, Mausrad | Waffe wählen: Pistole, Revolver, Schrotflinte, Maschinenpistole, Schläger, Messer (`docs/waffen.md`) |
 | M, Tab | Große Karte, Missionen und Kontakte |
 | E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, Laden betreten und verlassen, Verkäufer und Auftraggeber ansprechen, Auto nehmen (geparkt oder aus dem Verkehr), einsteigen/aussteigen (nur das Nächste im Blick) |
 | Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
@@ -47,7 +48,7 @@ Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missione
 
 ## Systeme (Auftrag 54)
 
-Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und sieben Systemen, die sich andocken. Jedes liegt in
+Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und acht Systemen, die sich andocken. Jedes liegt in
 einem eigenen Ordner, hat eine Beschreibung und eine eigene Prüfung. `main.gd` lädt sie aus der Liste `SYSTEMS`; fehlt eines,
 läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielstand, Tasten, Anzeige), steht in
 `docs/auftraege/54-godot-leben-und-spiel.md`.
@@ -58,18 +59,31 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen | `docs/verkehr.md` | `check_traffic` |
 | `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram` |
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
-| `crime` | `scripts/crime/`, `scripts/weapons/` | Pistole, Treffer, Blut (abschaltbar), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md` | `check_crime` |
+| `crime` | `scripts/crime/`, `scripts/weapons/` | sechs Waffen (Pistole, Revolver, Schrot, MP, Schläger, Messer), Treffer, Blut in drei Stufen (aus/wenig/viel, `docs/blut.md`), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md`, `docs/waffen.md` | `check_crime`, `check_arms` |
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
+| `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
+| `figures` | `scripts/figures/` | Figuren: Nacht und Nässe im Shader aller Leute, Schreck bei Schüssen, Regen für die Schirme, Galerie der Vielfalt im Testmenü (Körper, Gesichter, Kleidung, Gangart, Augen, Detailstufen liegen in `scripts/person_*.gd`) | `docs/figuren.md` | `check_figures` |
+| `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
+| `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
+| `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
+| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted` |
+| `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
   Laden, Marker der Läden, Anzeige ohne Überlappung, Verkehr neben der Bahn). `tools/load_all.gd -d` lädt jedes Skript und zeigt Warnungen.
+- **Zusammenspiel der neuen Systeme:** `docs/zusammenspiel.md` (wer wen steuert, Reihenfolge der Ereignisse, Grenzen). Szenarien über alle Systeme: `tools/check_scenarios.sh` (10 bis 15 Minuten), Zufallslauf `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=2`.
+- **Leistung:** Läden, Lichter und Figuren laden nach Entfernung (`docs/leistung.md`; `-- --stream=0` schaltet alles ab, `-- --akteure=0` nur die Figuren-Stufen). F3 zeigt Zellen, Lichter, Figuren je Stufe.
 - **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
   das Auto muss halten und hupen. `check_game` startet ohne fahrenden Verkehr, weil seine Fahrproben eine freie Strecke brauchen.
+- **Szenarien und Zufallslauf (Auftrag 55, qa):** `tools/check_scenarios.sh` fährt feste Abläufe über alle Systeme (Autoraub, Überfahren, Bahn,
+  Zweirad, Waffen, Läden, Tod, Neues Spiel, Speichern, Lecks) und zählt Skriptfehler im Protokoll; `SKRIPT=check_monkey tools/check_scenarios.sh
+  -- --sekunden=90 --seed=2` lässt einen Affen zufällig spielen (Samen und Schritt stehen im Bericht). Wer steuert wen, Ereignisketten,
+  gefundene Fehler: `docs/zusammenspiel.md`.
 - **Startangaben für Bilder:** `--mission=<id>`, `--offer=<id>`, `--bigmap`, `--missions` (Gerüst); `--tram_now=1`, `--tram_at=gleis,s`
-  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--crimeshot=ped|cop` (Überfälle); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe); `--cheats` (gleich ins Testmenü).
+  (Bahn); `--laden=<kennung>` (gleich im Laden stehen); `--pistol`, `--pistol=draw`, `--waffe=revolver,bat|all`, `--crimeshot=ped|cop` (Überfälle; Waffen wählen mit 1–6 oder Mausrad); `--traffic=0`, `--traffic_seed=7` (Verkehr); `--passengers=0` (keine Fahrgäste am Bahnsteig); `--soundtest` (gleich in die Klangprobe); `--cheats` (gleich ins Testmenü).
 - **Raum-Vorschau:** `tools/shot_room.gd` rendert einen Laden-Innenraum ohne die Stadt in Sekunden
   (`-- --raum=kneipe --bild=/pfad.png`, dazu `--tag=1`, `--blick=tuer|theke|oben`).
 - **Bilder vom Verkehr:** `tools/shot_traffic.gd` stellt eine Kamera vor fahrende Fahrzeuge (Auto, Rad, Roller, Bus), über den

@@ -9,7 +9,8 @@ extends RefCounted
 ## Freihalten (prüft tools/check_shops.gd): der Erscheinungspunkt (0, 0.12, d/2 − 1.4), ein L-Weg von 1,2 m Breite bis vor die
 ## Theke und die Sichtlinie Auge → Brust des Verkäufers (nichts mit Kollision dazwischen; Überfall).
 
-const ROOMS := ["imbiss", "nudel", "kiosk", "baeckerei", "kneipe", "supermarkt", "waschsalon", "cafe"]
+const ROOMS := ["imbiss", "nudel", "kiosk", "baeckerei", "kneipe", "supermarkt", "waschsalon", "cafe",
+		"doener", "apotheke", "friseur", "spaeti", "elektro", "kleidung", "blumen", "buecher", "fahrrad", "optiker", "bank"]
 const WARM := Color(1.0, 0.82, 0.58)
 const COOL := Color(0.86, 0.93, 1.0)
 
@@ -22,7 +23,7 @@ static func build(interior: String, root: Node3D, title: String, rng: RandomNumb
 	var info := _build(interior, root, title, rng, accent)
 	# Füllicht in der Raummitte (Sonne und Mond sind drinnen aus, das Umgebungslicht ist nachts dunkel)
 	if not info.is_empty():
-		var fill := WARM if interior in ["kneipe", "nudel", "baeckerei", "cafe", "imbiss"] else COOL
+		var fill := WARM if interior in ["kneipe", "nudel", "baeckerei", "cafe", "imbiss", "doener", "friseur", "buecher", "blumen"] else COOL
 		RoomKit.lamp(root, Vector3(0.0, ShopBalance.ROOM_HEIGHT - 0.5, 0.0), fill, 1.0, maxf(float(info["w"]), float(info["d"])) * 1.4)
 	return info
 
@@ -45,4 +46,26 @@ static func _build(interior: String, root: Node3D, title: String, rng: RandomNum
 			return RoomWaschsalon.build(root, title, rng, accent)
 		"cafe":
 			return RoomCafe.build(root, title, rng, accent)
+		"doener":
+			return RoomDoener.build(root, title, rng, accent)
+		"apotheke":
+			return RoomApotheke.build(root, title, rng, accent)
+		"friseur":
+			return RoomFriseur.build(root, title, rng, accent)
+		"spaeti":
+			return RoomSpaeti.build(root, title, rng, accent)
+		"elektro":
+			return RoomElektro.build(root, title, rng, accent)
+		"kleidung":
+			return RoomKleidung.build(root, title, rng, accent)
+		"blumen":
+			return RoomBlumen.build(root, title, rng, accent)
+		"buecher":
+			return RoomBuecher.build(root, title, rng, accent)
+		"fahrrad":
+			return RoomFahrrad.build(root, title, rng, accent)
+		"optiker":
+			return RoomOptiker.build(root, title, rng, accent)
+		"bank":
+			return RoomBank.build(root, title, rng, accent)
 	return {}
