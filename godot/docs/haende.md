@@ -148,7 +148,9 @@ Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Kno
 Ursache (gerechnet, nicht gesehen): In der Mittagssonne (Sonne 1,5, Umgebungslicht 0,85) kam die hellste Haut mit Sonne, Umgebungslicht,
 `HAND_LIFT` und Randglühen auf 1,4 bis 1,9 (Farbwert je Kanal), die Glühschwelle der Umgebung (`glow_hdr_threshold`, am Tag 1,1) liegt
 darunter. Beim Schlag dreht die Faust nach vorn in die Sonne, die Haut überschreitet die Schwelle und das Glühen (Bloom) legt einen hellen
-Schleier um die Faust. Behoben mit `HAND_SUN_CAP` (0,35): Das **direkte Sonnenlicht** auf der Haut zählt nur zu 35 %
-(`direct_cap` in `shaders/hand_skin.gdshader`); die hellste Haut liegt danach bei 1,07 (`tools/check_fixes.gd`, Rechnung des Shaders
-für Mittagssonne und eine fast zur Sonne gedrehte Fläche). Kleiner = flacher in der Sonne, größer = näher am alten Zustand. Nicht
+Schleier um die Faust. Behoben mit `HAND_SUN_CAP` (0,45): Das direkte Licht **einer einzelnen Lichtquelle** auf der Haut wird auf diesen Wert im hellsten
+Farbkanal begrenzt (`direct_cap` in `shaders/hand_skin.gdshader`, der Farbton bleibt); schwächere Lichter (Laternen, Mond, Taschenlampe)
+bleiben unberührt, damit die Hände nachts nicht dunkler werden als zuvor. Die hellste Haut liegt danach bei 1,07
+(`tools/check_fixes.gd`, Rechnung des Shaders für Mittagssonne und eine fast zur Sonne gedrehte Fläche). Kleiner = flacher in der Sonne,
+größer = näher am alten Zustand (ab 1,5 keine Wirkung mehr). Nicht
 gesehen: Der Software-Renderer zeigt kein Glühen, ob der Schleier verschwunden ist, prüft erst ein Blick im Spiel bei Sonne.

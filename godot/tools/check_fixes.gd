@@ -50,6 +50,8 @@ func _initialize() -> void:
 	await part_umbrellas()
 	await part_figure_cap()
 	part_fist_light()
+	await part_hud_edges()
+	await part_midgame()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -96,6 +98,8 @@ func part_umbrellas() -> void:
 		main.day_night.apply()
 		await physics_frame
 		await physics_frame
+		# der Höchststand zählt: wer wann einen Schirm trägt, hängt von Zustand und Weg der Passanten ab
+		life_total = maxi(life_total, life.umbrellas.carrying.size())
 		for p in get_nodes_in_group("pedestrians"):
 			if not is_instance_valid(p) or p.get("model") == null:
 				continue
@@ -103,13 +107,10 @@ func part_umbrellas() -> void:
 	for p in get_nodes_in_group("pedestrians"):
 		if not is_instance_valid(p) or p.get("model") == null:
 			continue
-		for c in (p.model as Node).get_children():
-			if (c as Node).is_in_group("life_umbrellas"):
-				life_total += 1
 		var fl = p.get("figure_life")
 		if fl != null and fl.umbrella_prop != null and fl.umbrella_prop.visible:
 			fig_visible += 1
-	ok(life_total >= 1, "bei Regen tragen Passanten Schirme des Straßenlebens (%d)" % life_total)
+	ok(life_total >= 1, "bei Regen tragen Passanten Schirme des Straßenlebens (Höchststand %d)" % life_total)
 	ok(worst <= 1, "nie mehr als ein Schirm an einer Figur (höchstens %d)" % worst)
 	ok(fig_visible == 0, "die Figuren zeigen keine eigenen Schirme, solange das Straßenleben da ist (%d)" % fig_visible)
 	root.get_node("Events").send("rain_changed", {"on": false})
@@ -163,18 +164,21 @@ func part_figure_cap() -> void:
 
 # ------------------------------------------------------------------------------------------------ 3. Faust in der Sonne
 
-## Rechnet die hellste Farbkomponente der Haut so wie `shaders/hand_skin.gdshader` (Lambert mit `direct_cap`, Umgebungslicht,
-## Eigenhelligkeit `lift`, Randglühen) für die Mittagssonne. `d` ist der Wert der Beleuchtung (1 = Fläche zur Sonne gedreht).
+## Rechnet die hellste Farbkomponente der Haut so wie `shaders/hand_skin.gdshader` (Lambert, Licht einer Quelle auf `direct_cap` im
+## hellsten Kanal begrenzt, Umgebungslicht, Eigenhelligkeit `lift`, Randglühen) für die Mittagssonne. `d` ist der Wert der Beleuchtung
+## (1 = Fläche zur Sonne gedreht).
 func skin_peak(albedo: Color, direct_cap: float, d: float) -> float:
 	var sun_energy := 1.5                                  # day_night.gd: day_energy
 	var sun_col := Color(1.0, 0.93, 0.82)                 # Mittagssonne
 	var amb_energy := 0.85                                 # day_night.gd: Umgebungslicht am Tag
 	var amb_col := Color(0.62, 0.6, 0.58)
 	var lift: float = HandsBalance.HAND_LIFT
+	var sun_peak := maxf(sun_col.r, maxf(sun_col.g, sun_col.b)) * sun_energy * d
+	var k := minf(1.0, direct_cap / maxf(sun_peak, 0.0001))
 	var peak := 0.0
 	for ch in 3:
 		var a: float = albedo[ch]
-		var direct: float = sun_energy * sun_col[ch] * d * direct_cap
+		var direct: float = sun_energy * sun_col[ch] * d * k
 		var ambient: float = amb_energy * amb_col[ch]
 		var warm: float = [0.62, 0.18, 0.1][ch]
 		var rim_term: float = warm * a * 0.3 * 0.35           # rim = 1 am Rand
@@ -189,10 +193,104 @@ func part_fist_light() -> void:
 	var worst_old := 0.0
 	var worst_new := 0.0
 	for sk in skins:
-		worst_old = maxf(worst_old, skin_peak(sk, 1.0, 0.85))
+		worst_old = maxf(worst_old, skin_peak(sk, 100.0, 0.85))
 		worst_new = maxf(worst_new, skin_peak(sk, HandsBalance.HAND_SUN_CAP, 0.85))
 	ok(worst_old > threshold, "ohne Dämpfung wird die hellste Haut zu hell (%.2f über %.2f): so entstand der Schleier" % [worst_old, threshold])
 	ok(worst_new <= threshold, "mit HAND_SUN_CAP %.2f bleibt jede Haut unter der Schwelle (hellster Wert %.2f)" % [HandsBalance.HAND_SUN_CAP, worst_new])
-	ok(HandsBalance.HAND_SUN_CAP >= 0.2, "die Dämpfung ist nicht übertrieben (Sonne bleibt zu %.0f %% sichtbar)" % (HandsBalance.HAND_SUN_CAP * 100.0))
+	ok(HandsBalance.HAND_SUN_CAP >= 0.2, "die Grenze ist nicht übertrieben (Sonne bleibt mit %.2f sichtbar, ungedämpft 1,28)" % HandsBalance.HAND_SUN_CAP)
+	# Schwächere Lichter bleiben unberührt (Laterne, Mond, Taschenlampe): unter der Grenze ändert sich der Wert nicht
+	var lamp := skin_peak(PersonLook.SKINS[0], HandsBalance.HAND_SUN_CAP, 0.2)
+	ok(is_equal_approx(lamp, skin_peak(PersonLook.SKINS[0], 100.0, 0.2)), "schwaches Licht (d 0,2) bleibt von der Grenze unberührt")
 	var sh: Shader = load("res://shaders/hand_skin.gdshader")
-	ok(sh != null and sh.code.contains("uniform float direct_cap") and sh.code.contains("* direct_cap"), "der Shader hat die Dämpfung (direct_cap) und wendet sie an")
+	ok(sh != null and sh.code.contains("uniform float direct_cap") and sh.code.contains("direct_cap /"), "der Shader hat die Dämpfung (direct_cap) und wendet sie an")
+
+
+# ------------------------------------------------------------------------------------------------ 4. Randfälle (Prüfer)
+
+## Fahndungsanzeige allein, ohne Spiel: Wechsel der Lage, gleiche Lage zweimal, Kamera fehlt oder liegt nicht im Baum, Ziel ohne Zahl.
+func part_hud_edges() -> void:
+	print("-- Fahndungsanzeige: Randfälle")
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var hud := WantedHud.new()
+	root.add_child(hud)
+	hud.setup(cam)
+	ok(not hud.panel_visible() and hud.lit_stars() == 0, "neue Anzeige ist zu")
+	hud.set_state(3, false, true)
+	ok(hud.lit_stars() == 3 and hud._text.text == "SIE SUCHEN DICH", "Stufe 3, gesucht: drei Sterne und der Text „Sie suchen dich“")
+	hud.set_state(3, true, false)
+	ok(hud._text.text == "GESUCHT", "erkannt: Text „Gesucht“")
+	hud._stars[0].modulate = Color(1, 0, 0)             # Blinken aus `_process` bleibt, wenn die gleiche Lage noch einmal ankommt
+	hud.set_state(3, true, false)
+	ok(hud._stars[0].modulate == Color(1, 0, 0), "gleiche Lage noch einmal: nichts wird zurückgesetzt (das Blinken läuft weiter)")
+	hud.set_state(5, true, false)
+	ok(hud.lit_stars() == 5 and hud._stars[4].modulate == WantedHud.GOLD, "Stufe 5: alle fünf Sterne gold")
+	hud.set_state(2, true, false)
+	ok(hud.lit_stars() == 2 and hud._stars[1].modulate == WantedHud.GOLD and hud._stars[2].modulate == WantedHud.DIM and hud._stars[4].modulate == WantedHud.DIM, "Stufe 2 nach 5: Sterne 3 bis 5 wieder gedimmt")
+	hud.set_state(-1, false, false)
+	ok(not hud.panel_visible() and hud.lit_stars() == 0, "negative Stufe schließt die Anzeige")
+	hud.set_state(0, false, false)
+	ok(not hud.panel_visible(), "Stufe 0 bleibt zu")
+	# Pfeil: Randfälle
+	hud.set_state(4, false, true)
+	var view := Vector2(1152.0, 648.0)
+	ok(hud.arrow_for(Vector3(NAN, 0.0, 0.0), view).is_empty(), "Ziel mit NaN: kein Pfeil")
+	ok(hud.arrow_for(Vector3(INF, 0.0, 1.0), view).is_empty(), "Ziel im Unendlichen: kein Pfeil")
+	ok(hud.arrow_for(Vector3(0.0, 0.0, -60.0), Vector2(10.0, 10.0)).is_empty(), "winzige Zeichenfläche: kein Pfeil")
+	var behind := cam.global_position + cam.global_transform.basis.z * 60.0
+	var a: Dictionary = hud.arrow_for(behind, view)
+	ok(not a.is_empty() and (a["pos"] as Vector2).is_finite() and (a["dir"] as Vector2).is_finite(), "Ziel hinter der Kamera: endlicher Pfeil")
+	var p: Vector2 = a["pos"]
+	ok(p.x >= 0.0 and p.x <= view.x and p.y >= 0.0 and p.y <= view.y, "der Pfeil sitzt innerhalb der Zeichenfläche (%.0f, %.0f)" % [p.x, p.y])
+	var loose := Camera3D.new()                          # nicht im Baum
+	var h2 := WantedHud.new()
+	root.add_child(h2)
+	h2.setup(loose)
+	h2.set_state(4, false, true)
+	ok(h2.arrow_for(behind, view).is_empty(), "Kamera nicht im Baum: kein Pfeil (und kein Fehler)")
+	loose.free()
+	ok(h2.arrow_for(behind, view).is_empty(), "Kamera freigegeben: kein Pfeil (und kein Fehler)")
+	cam.queue_free()
+	hud.queue_free()
+	h2.queue_free()
+	await frames(2)
+
+
+## Mittendrin: Neues Spiel (F9) und Speichern/Laden mit Fahndung, Straßenleben und Figuren zusammen.
+func part_midgame() -> void:
+	print("-- Mittendrin: Neues Spiel, Speichern, Laden")
+	await new_main({"systems": "wanted,life,figures", "new": "1", "nocustomers": "1", "hour": "13", "weather": "clear", "tauben": "0"})
+	var w = main.systems.get("wanted")
+	var life = main.systems.get("life")
+	ok(w != null and life != null and main.systems.get("figures") != null, "wanted, life und figures laufen zusammen")
+	if w == null or life == null:
+		await free_main()
+		return
+	w.set_level(4)
+	await frames(2)
+	ok(w.hud.panel_visible() and w.hud.lit_stars() == 4, "Stufe 4 steht in der Anzeige")
+	life.set_weather("shower")
+	await frames(10)
+	var live_before: int = PersonModel.live_count
+	ok(GS.save(), "Speichern mit Fahndung und Regen klappt")
+	# Laden: die Fahndung kommt zurück, die Anzeige zieht im nächsten Physik-Schritt nach
+	w.clear("check")
+	await frames(2)
+	ok(not w.hud.panel_visible(), "clear schließt die Anzeige sofort")
+	var loaded: bool = GS.load_game()
+	await frames(4)
+	ok(loaded, "Laden klappt")
+	ok(w.level == 4 and w.hud.panel_visible() and w.hud.lit_stars() == 4, "Laden: Stufe %d, Anzeige %d Sterne" % [w.level, w.hud.lit_stars()])
+	ok(PersonModel.live_count >= 0 and PersonModel.live_count <= PersonModel.cap(), "Laden: Zahl der Figuren plausibel (vorher %d, jetzt %d)" % [live_before, PersonModel.live_count])
+	# Neues Spiel mittendrin
+	main.call("_on_new_game")
+	await frames(6)
+	ok(w.level == 0 and w.heat == 0.0, "Neues Spiel: Fahndung ist null (Stufe %d)" % w.level)
+	ok(not w.hud.panel_visible() and w.hud.lit_stars() == 0, "Neues Spiel: die Anzeige ist zu")
+	ok(PersonModel.live_count >= 0 and PersonModel.live_count <= PersonModel.cap(), "Neues Spiel: Zahl der Figuren plausibel (%d)" % PersonModel.live_count)
+	life.set_weather("storm")
+	await frames(20)
+	life.set_weather("clear")
+	await frames(10)
+	ok(true, "Wetter nach Neuem Spiel wechselt ohne Absturz")
+	await free_main()
