@@ -56,7 +56,7 @@ Fußabdrücke (56), Wundmasken (64); alle Zahlen in `gore_balance.gd`. Wer nach 
 (0,45 Gesundheit je Sekunde), Beintreffer humpeln oder kriechen, Armtreffer lassen das Handy fallen (siehe `docs/blut.md`).
 
 **Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 s, Alarm nach 2,5 s, 0,7 s Wegsehen erlaubt. Abbruch: Fortschritt × 50 % der
-Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute (€, Schwarzgeld): Kiosk 180–320,
+Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute bis rob2 (€, Schwarzgeld; seitdem gilt die Kasse unten): Kiosk 180–320,
 Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, Tabak 200–340, Kneipe 160–300, Imbiss 100–210,
 Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
 
