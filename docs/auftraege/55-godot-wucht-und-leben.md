@@ -117,3 +117,23 @@ Lampen absichtlich an); die Bahn-Prüfung wartet auf Ziele statt auf feste Bilde
 gehören dem Straßenleben, F3 zeigt „Figuren n/90“ (im Spiel 53), Obergrenze `HAND_SUN_CAP` für das direkte Licht auf der Haut der Hände (gerechnet, nicht gesehen).
 Neue Prüfung `tools/check_fixes.gd` (50, mit Randfällen des Prüfers).
 
+
+### Dritter Anlauf (19.12.2026, 14:20 bis 16:15 UTC): Fehlerliste des Spielers und Ausbau
+
+Zwei Wellen mit je fünf Sonnet-5.5-Agents (Medium), wenige Prüfungen. **Welle 1:** `riders2` (Doppel-Fahrer, fünf Gänge, Entklemmen, Klingel), `buses`
+(Bremsmodell, echte Türen, Fahrgäste), `police2` (Lichtbalken, Sirene, stärkere Fahndung), `hands2` (Hände komplett neu), `carjack2` (Flucht über den Bordstein).
+**Welle 2:** `police3` (Sichtprüfung der Lichter, Rammen, Deckung, Funkruf), `hands3` (Bilder aller Haltungen, Durchdringungsprüfung), `buses2` (Dauerwartende,
+Haltezeit), `riders3` (Absteigen am Mast, Testmenü, KI-Radler, Quietschen, Tastenliste), `review3` (Review und Härtung: drei echte Fehler in `pedestrian.gd`
+und `riding.gd` behoben). Einzelheiten je Bereich in den Dokumenten `zweiraeder.md`, `verkehr.md`, `fahndung.md`, `haende.md`, `autoraub.md`.
+
+* **Prüfstand auf dem Endstand:** `load_all -d` 194 Skripte, `check_game` 135/0, `check_systems` 24/0, `check_together` 46/0, `check_cheats` 49/0, `check_riders` 181/0,
+  `check_buses` 27/0, `check_police2` 46/0, `check_wanted` 73/0, `check_hands` 221/0, `check_carjack` 100/0, `check_impact` 81/0, `check_life` 182/0, `check_traffic` 40/0,
+  `check_tram` 99/0, `check_stream` 55/0, `check_stream2` 93/0.
+* **Lastabhängig rot:** `check_actions` ist allein auf dem Endstand 133/0 (E-Taste: Taschendiebstahl und Ausrauben), bei drei bis sechs parallelen Prüfläufen 133/2
+  („E im Rücken einer Figur beginnt den Taschendiebstahl“, „E mit Waffe auf eine bedrohte Figur beginnt das Ausrauben“; in den Einzelzweigen `buses` und `police2` rot, `riders2`, `hands2`,
+  `carjack2` grün, alle gleichzeitig gelaufen). Die Ursache liegt vermutlich in der Zusammensetzung der Figuren um den Spieler (`_victim`), nicht an der Taste. `check_carjack_curb`
+  (neu, echtes Navmesh, acht Orte) schwankt: ein Fahrer bleibt gelegentlich 3 bis 5 s stehen, nicht immer alle 30 m in 12 s.
+* **Nie gesehen oder gehört:** Sirene, Klingel, Quietschen, Bus-Chime; das rote Band an den Bustüren (auf dem Bild nicht zu erkennen); Lenkrad, Durchsuchen, Schubsen
+  und linke Hand der Hände in Nahaufnahme; Rammen und Deckung der Polizei im laufenden Spiel; Kombi und Kastenwagen als Streifenwagen. Dreiecke je Hand rund 2000 (Ziel war 400 bis 900).
+* **Nicht gebaut:** Fahrgäste als Silhouetten im Bus, Freilauf bergab, zivile Verfolger und Hubschrauber, Straßensperren an Brücken, Handschuhe und Tattoos an den Händen,
+  Beifahrer beim Autoraub.

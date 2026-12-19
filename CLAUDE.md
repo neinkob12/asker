@@ -497,6 +497,21 @@ Szenarien- und Zufallslauf über alle Systeme (`tools/check_scenarios.sh`, `chec
 Optik sind nur durch Zahlen belegt, keine echte Bildrate; Zeitprüfungen (`check_traffic` unter 1,5 ms, `check_stream`/`check_tram` mit über 150 s)
 hängen von der Rechnerlast ab.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
+Dritter Anlauf (19.12.2026, nach dem Probespielen des Spielers; Fehlerliste und Ausbau, zwei Wellen mit Sonnet-Agents):
+Zweiräder (`godot/docs/zweiraeder.md`): Beim Abschuss verschwindet der sitzende Fahrer sofort (`clear_rider`, nur eine Figur), Fahrrad mit fünf Gängen
+(`TwoWheeler.GEARS`, C/X, Bild hoch/runter, Mausrad, HUD „Gang n/5“), Entklemmen an Masten (S im Stand rückwärts, Wegdrehen), Klingel auf B, Absteigen findet freien
+Platz in zwölf Richtungen, KI-Radler mit festem Gang (`TrafficBalance.BIKE_GEARS_ON`), Bremsquietschen. Busse (`verkehr.md`): Bremsmodell mit begrenzter Verzögerung
+(Bus komfortabel 1,6, Not 4,5 m/s²; Reaktionszeit), drei echte Doppeltüren mit Scheibe, die an Haltestellen aufgehen, Wartende und Fahrgäste
+(`traffic_bus_pax.gd`, `--passengers=0` schaltet ab), Dauerwartende an den Haltestellen, Ding-dong und Piepen. Polizei (`fahndung.md`): Lichtbalken und
+Frontblitzer messen das Dach aus dem Modell (`TrafficEmergency.roof_of`), Sirene mit Zweiklang, 3D, Doppler, in der Kabine dumpfer; mehr Streifen und Sperren,
+schnellere Verstärkung, Westen (`OFFICER_HEALTH_FACTOR`), Rammen ab Stern 3, Deckung hinter dem Wagen, Funkruf bei Schüssen (alles Schalter in
+`wanted_balance.gd`). Hände (`haende.md`): komplett neu, ein Mesh je Hand mit Skeleton3D (16 Knochen, Finger aus drei Gliedern, Daumenballen, rund 2000
+Dreiecke), Haltungen als Knochendrehungen. Autoraub (`autoraub.md`): Fahrer blieben am 14 cm hohen Bordstein hängen; `pedestrian.gd` hat Bordsteinhilfe
+(`_curb_help`), Fluchtziele mit Wegprüfung (`_flee_goal`), Mindestabstand `flee_min` und eine Fortschrittswache (`_watch_flee`). **Prüfskripte im
+`--script`-Modus kennen keine Autoloads: Skripte, die in Fahrzeugen oder Verkehr liegen, dürfen nie den Typ `Player` (player.gd, GameState) zitieren,
+sonst kompiliert `check_riders` nicht mehr.** Offen und ehrlich: Spielgefühl, Klang (Sirene, Klingel, Quietschen, Ding-dong) und die meisten Handhaltungen sind nur durch Zahlen
+und wenige Bilder belegt; `check_carjack_curb` schwankt unter Last (ein Fahrer bleibt gelegentlich 3 bis 5 s stehen, nicht alle 30 m in 12 s); `check_actions` (E-Taste:
+Taschendiebstahl, Ausrauben) ist allein 133/0, bei drei bis sechs parallelen Prüfläufen 133/2, also lastabhängig.
 
 ## Architektur in Kürze
 
