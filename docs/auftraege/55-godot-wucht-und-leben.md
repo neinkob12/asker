@@ -98,3 +98,13 @@ check_shops 219/0. **Je ein Fehler, nicht mehr untersucht:** `check_life` („Kn
 `check_riders` („Rad ist ein Stück weiter gerutscht“, 0,7 m), `check_stream` („am Tag brennt keine Laterne“, 18). `check_wanted` 3 Fehler (HUD).
 `check_tram` lieferte im parallelen Lauf keine Zusammenfassung (Zeitgrenze unter Last), vorher 99/0.
 Behoben in letzter Minute: veralteter Testmenü-Eintrag der Physik in `physics_cheats.gd` (Skriptfehler, wenn mehrere Spiele nacheinander starten).
+
+### Nacharbeiten (Strang `fixes`, 19.12.2026, `godot/docs/fixes.md`)
+
+Die fünf Prüffehler (wanted, life, riders, stream, tram) sind an der Ursache behoben, nicht durch Lockern: Anzeige der Fahndung folgt der Stufe
+sofort und der Pfeil rechnet in der Größe der Zeichenfläche; die Knotenzählung des Straßenlebens zählt nur, was das Wetter anlegt;
+rutschende Räder verlieren an der Wand nicht mehr bei jedem Bild die Hälfte; die Laternenprüfung legt das Wetter fest (Gewitterhimmel schaltet
+Lampen absichtlich an); die Bahn-Prüfung wartet auf Ziele statt auf feste Bilderzahlen (headless 60 Bilder je Sekunde Echtzeit). Dazu: Schirme
+gehören dem Straßenleben, F3 zeigt „Figuren n/90“ (im Spiel 53), Sonnendeckel `HAND_SUN_CAP` für die Haut der Hände (gerechnet, nicht gesehen).
+Neue Prüfung `tools/check_fixes.gd` (19).
+

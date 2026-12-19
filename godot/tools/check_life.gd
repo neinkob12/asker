@@ -43,6 +43,7 @@ func new_main(args: Dictionary) -> void:
 
 
 func free_main() -> void:
+	hold_hour = -1.0
 	main.queue_free()
 	await frames(3)
 
@@ -367,6 +368,8 @@ func run_node(node: Node, seconds: float, dt := 0.1, sys = null, every := 10) ->
 func run_frames(node: Node, n: int, sys = null) -> void:
 	node.set_process(false)
 	for i in n:
+		if hold_hour >= 0.0:
+			GS.hour = hold_hour
 		node._process(1.0 / 60.0)
 		if sys != null:
 			sys._process(1.0 / 60.0)
@@ -490,6 +493,9 @@ func ok_silent(cond: bool, what: String) -> void:
 func part_people() -> void:
 	print("Menschen am Platz")
 	await new_main({"systems": "life", "new": "1", "nocustomers": "1", "nopatrol": "1", "hour": "20", "weather": "clear", "tauben": "0"})
+	# Die Spieluhr läuft mit der echten Zeit der Bilder: unter Last wäre es bis zur Prüfung nach 22 Uhr, und die Café-Gäste (bis 22 Uhr
+	# draußen) stünden auf (Ursache des einmaligen Fehlers „Café-Gäste sitzen (0)“ im parallelen Lauf). Darum Uhr festhalten.
+	hold_hour = 20.0
 	var sys = main.systems.get("life")
 	var pp = sys.parts.get("people") if sys != null else null
 	ok(pp != null, "Teil Menschen ist geladen")
