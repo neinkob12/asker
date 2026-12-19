@@ -82,6 +82,40 @@ static func siren_stream() -> AudioStreamWAV:
 ## Dach, Front und Maße der Karosserie, gemessen an den Eckpunkten des Modells (nicht geraten): `top` (Dachhöhe), `roof_z0/z1`
 ## (flache Dachfläche von vorn nach hinten, vorn ist -Z), `roof_half_w` (halbe Breite der flachen Fläche), `front_z`, `front_h`
 ## (Höhe der Haubenkante vorn). Je Modell einmal.
+## Leiter auf dem Dach eines Feuerwehrwagens: zwei Holme und Sprossen, nach hinten versetzt, alles Grundformen.
+func _add_ladder(roof: Dictionary) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.78, 0.78, 0.76)
+	mat.metallic = 0.6
+	mat.roughness = 0.4
+	var top: float = float(roof["top"])
+	var roof_len: float = float(roof["roof_z1"]) - float(roof["roof_z0"])
+	var len_l := maxf(roof_len * 0.6, 1.4)
+	var z := float(roof["roof_z0"]) + roof_len * 0.68
+	var half := float(roof["roof_half_w"]) * 0.7
+	var base := top + 0.04
+	for sx in [-half, half]:
+		var rail := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 0.09, len_l)
+		rail.mesh = bm
+		rail.material_override = mat
+		rail.position = Vector3(sx, base + 0.045, z)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rail)
+	var rungs := maxi(int(len_l / 0.35), 2)
+	for i in rungs:
+		var rz := z - len_l * 0.5 + (float(i) + 0.5) * len_l / float(rungs)
+		var rung := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(half * 2.0, 0.05, 0.05)
+		rung.mesh = rm
+		rung.material_override = mat
+		rung.position = Vector3(0.0, base + 0.09, rz)
+		rung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rung)
+
+
 static func roof_of(model: String) -> Dictionary:
 	if _roof_cache.has(model):
 		return _roof_cache[model]
@@ -210,6 +244,9 @@ func setup(v: TrafficVeh) -> void:
 		label.position = Vector3(side * (flank + 0.03), 1.03, 0.0)
 		label.rotation.y = PI * 0.5 if side > 0.0 else -PI * 0.5
 		add_child(label)
+	# Feuerwehr: Leiter auf dem Dach, hinten (liest sich als Feuerwehrwagen, nicht als Kastenwagen)
+	if v.kind == "fire":
+		_add_ladder(roof)
 	_light = OmniLight3D.new()
 	_light.omni_range = LIGHT_RANGE
 	_light.light_energy = 0.0

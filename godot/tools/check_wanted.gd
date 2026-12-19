@@ -394,8 +394,16 @@ func _check_cars() -> void:
 	print("   weichendes Auto rückte bis %.2f m seitlich, Überlappungen höchstens %d" % [max_lat, overlaps_max])
 	ok(max_lat > 0.4, "das Auto vor dem Streifenwagen rückte nach rechts (%.2f m)" % max_lat)
 	ok(overlaps_max == 0, "keine Überlappung von Fahrzeugen während der Fahrt (%d)" % overlaps_max)
+	await frames(2)
+	# Beamte steigen nacheinander aus (Fahrer zuerst, dann je 0,45 s später): erst im Wagen, dann an der Tür
+	ok(u["officers"].size() < WB.OFFICERS_PER_CAR, "beim Halten steigt noch nicht alles aus (%d im Wagen/Ausstieg)" % u["officers"].size())
+	var exit_frames := 0
+	while not (u.get("exits", []) as Array).is_empty() and exit_frames < 600:
+		await frames(1)
+		exit_frames += 1
+	ok((u.get("exits", []) as Array).is_empty(), "alle Beamten sind ausgestiegen nach %d Bildern" % exit_frames)
 	await frames(10)
-	ok(u["officers"].size() == WB.OFFICERS_PER_CAR, "zwei Beamte steigen aus (%d)" % u["officers"].size())
+	ok(u["officers"].size() == WB.OFFICERS_PER_CAR, "drei Beamte steigen aus (%d)" % u["officers"].size())
 	var near := true
 	for o in u["officers"]:
 		if is_instance_valid(o) and Vector2(o.global_position.x - v.pos.x, o.global_position.z - v.pos.y).length() > 12.0:

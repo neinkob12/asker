@@ -40,6 +40,8 @@ const CRIMES := {
 const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
 const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert
 const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Autoraub (`carjack_police_called`)
+const EMERGENCY_THEFT_ENABLED := true     # Einsatzfahrzeuge (Streife, Rettung, Feuerwehr) lassen sich klauen (false: nur Autos)
+const EMERGENCY_THEFT_POINTS := 40.0      # wer einen Einsatzwagen nimmt, fällt sofort auf: so viel Fahndungswert
 
 # --- Fahndungsstufen ---
 const HEAT_MAX := 160.0                  # der Fahndungswert hat eine Obergrenze
@@ -67,6 +69,10 @@ const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 3, 5]  # so viele Straßensperren an Ausfa
 const FIRST_CAR_DELAY := 2.0             # so lange nach Erreichen der Stufe fährt der erste Wagen los
 const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Wagen
 const OFFICERS_PER_CAR := 3              # so viele Beamte steigen aus
+const EXIT_STAGGERED := true             # Beamte steigen nacheinander aus, an ihrer Tür (false: wie vorher, sofort am Schlag)
+const EXIT_FIRST := 0.4                  # so lange nach dem Halten steigt der erste Beamte aus (Sekunden)
+const EXIT_STAGGER := 0.45               # jeder weitere Beamte so viel später (Fahrer zuerst, dann die Beifahrerseite)
+const EXIT_WALK := 1.2                   # Gehtempo beim Aussteigen (Meter je Sekunde)
 const OFFICERS_MAX := 14                 # nie mehr als so viele Beamte auf der Karte (Streife, Verstärkung, Wagen)
 const CAR_STAY := 110.0                  # so lange bleibt ein Wagen am Ort, dann fährt er weiter (Sekunden)
 const CAR_LEAVE_AFTER := 10.0            # sinkt die Stufe unter 3, fährt er nach so langer Zeit ab
