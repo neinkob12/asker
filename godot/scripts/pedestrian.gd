@@ -840,7 +840,8 @@ func _thaw_far() -> void:
 		skeleton.modifier_callback_mode_process = _frozen_mode as Skeleton3D.ModifierCallbackModeProcess
 	if _frozen_anim and anim_tree != null and state not in [State.RAGDOLL, State.KO, State.DEAD]:
 		anim_tree.active = true
-		PedAnim.playback(anim_tree).start(&"Stand")
+		# Wer sitzt, setzt sich nicht plötzlich aufrecht in die Bank (der Zustand lief eingefroren weiter)
+		PedAnim.playback(anim_tree).start(&"Sit" if (state == State.SIT and sit_stage < 2) else &"Stand")
 	_frozen_anim = false
 	if agent != null:
 		agent.avoidance_enabled = true

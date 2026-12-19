@@ -112,6 +112,9 @@ func is_acting(ped: Object) -> bool:
 		return true
 	if bool(ped.get("watch_player")) or bool(ped.get("wounded")) or bool(ped.get("dead")):
 		return true
+	# Telefonierende Zeugen (die Fahndung hält ihre Figur in einer Liste) und alles, was ein anderes System ausdrücklich festhält
+	if bool(ped.get("phone_mode")) or ped.has_meta("keep_live"):
+		return true
 	return false
 
 
