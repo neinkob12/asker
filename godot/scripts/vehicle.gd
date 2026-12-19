@@ -124,7 +124,10 @@ func setup(model: String, paint: Color) -> void:
 	add_to_group("vehicles")
 	can_sleep = false
 	collision_layer = 4
-	collision_mask = 1 | 4 | 8 | 16
+	# Ebene 8 (Passanten, bewegte Kapseln) ist bewusst NICHT in der Maske: Eine Kapsel, die in das stehende Auto läuft, schob es sonst
+	# wie einen unendlich schweren Körper weg (Rückmeldung des Spielers). Treffer, Schieben und Überrollen rechnet das System `impact`
+	# aus dem Tempo (Massenverhältnis, Impuls aufs Auto); ohne `impact` fährt das Auto durch Passanten.
+	collision_mask = 1 | 4 | 16
 	contact_monitor = true
 	max_contacts_reported = 6
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM

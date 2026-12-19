@@ -63,6 +63,8 @@ func _initialize() -> void:
 			v.apply_damage(levels[i] * 0.55, Vector3(-0.6, 0.6, -v.size.z * 0.5))
 			v.apply_damage(levels[i] * 0.45, Vector3(0.3, 0.6, -v.size.z * 0.5))
 		v.set_night(main.day_night.night)
+		if opts.has("glass") and i > 0:
+			v.car_damage.set_glass_state(i)          # Mitte: gesprungen, rechts: zerstört (Scheiben bleiben dunkel und undurchsichtig)
 	print("schaden gesetzt")
 	for i in 20:
 		await physics_frame

@@ -171,21 +171,96 @@ func set_bend(front: float, rear: float, side: float) -> void:
 	rebuild()
 
 
-## Glas: 0 heil, 1 gesprungen (milchig, fast undurchsichtig), 2 heraus (durchsichtig, keine Scheibe mehr).
+## Glas: 0 heil, 1 gesprungen, 2 zerstört. **Die Scheiben bleiben undurchsichtig und dunkel** (Rückmeldung des Spielers, mehrfach):
+## Sprünge sind helle Risse auf dunklem Grund (Textur mit Dreifach-Projektion, braucht keine UV), nie durchsichtig, nie milchig weiß.
 func set_glass_state(level: int) -> void:
 	if glass_material == null:
 		return
+	var gm := glass_material
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	match level:
 		0:
-			glass_material.albedo_color = _glass_base
-			glass_material.roughness = 0.1
+			gm.albedo_color = _glass_base
+			gm.albedo_texture = null
+			gm.uv1_triplanar = false
+			gm.roughness = 0.1
 		1:
-			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glass_material.albedo_color = Color(0.82, 0.88, 0.9, 0.78)
-			glass_material.roughness = 0.85
+			_apply_cracks(gm, false)
+			gm.roughness = 0.45
 		_:
-			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glass_material.albedo_color = Color(0.5, 0.55, 0.6, 0.0)
+			_apply_cracks(gm, true)
+			gm.roughness = 0.8
+
+
+func _apply_cracks(gm: StandardMaterial3D, dense: bool) -> void:
+	gm.albedo_color = Color.WHITE
+	gm.albedo_texture = _crack_texture(dense)
+	gm.uv1_triplanar = true
+	gm.uv1_world_triplanar = false
+	gm.uv1_scale = Vector3(0.7, 0.7, 0.7)         # eine Wiederholung etwa alle 1,4 m (Wagenkoordinaten)
+
+
+static var _crack_cache: Dictionary = {}
+
+
+## Dunkle Scheibe mit hellen Rissen (Spinnennetz um zwei bis drei Einschlagpunkte); fest aus einem Schlüssel gewürfelt, nur einmal gebaut.
+static func _crack_texture(dense: bool) -> ImageTexture:
+	if _crack_cache.has(dense):
+		return _crack_cache[dense]
+	var size := 256
+	var base := Color(0.045, 0.05, 0.058) if dense else Color(0.13, 0.15, 0.17)
+	var line := Color(0.46, 0.5, 0.55) if dense else Color(0.68, 0.73, 0.78)
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(base)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90417 if dense else 51233
+	var centers := 3 if dense else 2
+	for _c in centers:
+		var cx := rng.randf_range(0.2, 0.8) * size
+		var cy := rng.randf_range(0.2, 0.8) * size
+		var rays := rng.randi_range(10, 14) if dense else rng.randi_range(6, 9)
+		for r in rays:
+			var ang := TAU * (float(r) + rng.randf_range(-0.3, 0.3)) / float(rays)
+			var length := rng.randf_range(0.22, 0.55) * size
+			var x := cx
+			var y := cy
+			var steps := 6
+			for st in steps:
+				var a := ang + rng.randf_range(-0.22, 0.22)
+				var nx := x + cos(a) * length / float(steps)
+				var ny := y + sin(a) * length / float(steps)
+				_crack_line(img, x, y, nx, ny, line)
+				x = nx
+				y = ny
+		# ein bis zwei Ringe um den Einschlag
+		for ring in (3 if dense else 2):
+			var rad := (0.07 + 0.07 * float(ring)) * size
+			var seg := 14
+			var px := cx + rad
+			var py := cy
+			for k in range(1, seg + 1):
+				var a2 := TAU * float(k) / float(seg)
+				var rr := rad * rng.randf_range(0.85, 1.12)
+				var qx := cx + cos(a2) * rr
+				var qy := cy + sin(a2) * rr
+				if rng.randf() < 0.8:
+					_crack_line(img, px, py, qx, qy, line)
+				px = qx
+				py = qy
+	var tex := ImageTexture.create_from_image(img)
+	_crack_cache[dense] = tex
+	return tex
+
+
+## Linie in das Bild (die Textur wiederholt sich: Koordinaten laufen um).
+static func _crack_line(img: Image, x0: float, y0: float, x1: float, y1: float, col: Color) -> void:
+	var w := img.get_width()
+	var n := maxi(1, int(maxf(absf(x1 - x0), absf(y1 - y0))))
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var px := posmod(int(round(lerpf(x0, x1, t))), w)
+		var py := posmod(int(round(lerpf(y0, y1, t))), w)
+		img.set_pixel(px, py, col)
 
 
 ## Ein Teil ist abgefallen: Die Karosserie bekommt dort eine glatte Lücke (Stoßstange flach abgeschnitten, Tür eingedrückt).
