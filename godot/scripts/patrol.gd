@@ -53,6 +53,11 @@ var search_left := 0.0
 var _searching := false
 var keep_fn := Callable()                  # Auftrag 55: liefert true, solange die Fahndung läuft (Verstärkung bleibt dann)
 var _wanted_serial := 0
+var _follow_last := {}                     # Begleiter (Instanz-ID) -> Lage beim letzten Takt (Fortschritt beim Folgen)
+var _follow_stuck := {}                    # Begleiter -> Sekunden ohne Fortschritt
+var _follow_hold := {}                     # Begleiter -> Sekunden, in denen er nicht neu geschickt wird (nach dem Aufgeben)
+const FOLLOW_STUCK_TIME := 8.0             # so lange darf ein Begleiter im Auftrag „zum Leiter“ auf der Stelle stehen
+const FOLLOW_STUCK_MOVE := 0.3             # weniger Weg als das je Takt (0,6 s) zählt als Stillstand
 
 
 func setup(map: RID, waypoints: Array, target_callable: Callable) -> void:
@@ -416,12 +421,48 @@ func _tick_patrol(delta: float) -> void:
 			if not is_instance_valid(f) or not _active(f) or not is_instance_valid(leader):
 				continue
 			var d := Vector2(f.global_position.x - leader.global_position.x, f.global_position.z - leader.global_position.z).length()
+			var fid := f.get_instance_id()
+			if _follow_hold.has(fid):
+				_follow_hold[fid] = float(_follow_hold[fid]) - 0.6
+				if float(_follow_hold[fid]) > 0.0:
+					continue
+				_follow_hold.erase(fid)
 			if d > 2.8:
 				var behind := leader.global_position - _facing(leader) * 1.7 + Vector3(1.1 * i, 0, 0).rotated(Vector3.UP, leader.look_yaw)
-				f.go_to(NavigationServer3D.map_get_closest_point(nav_map, behind), Balance.COP_PATROL_SPEED * (1.0 + minf(d / 8.0, 1.2)))
+				var snap := NavigationServer3D.map_get_closest_point(nav_map, behind)
+				if _follow_blocked(f, fid, snap):
+					continue
+				f.go_to(snap, Balance.COP_PATROL_SPEED * (1.0 + minf(d / 8.0, 1.2)))
 			elif f.state == Pedestrian.State.ORDER and d < 2.0:
 				f.stand_still(false)
 				f.look_yaw = leader.look_yaw
+
+
+## Ein Begleiter, der zum Leiter will und auf der Stelle steht (Mauer, Mast, Kante): sein Auftrag wurde alle 0,6 s neu gegeben, seine
+## 30 Sekunden liefen nie ab, er stand für immer im Zustand ORDER (Fund des Zufallslaufs, Auftrag 55). Nach `FOLLOW_STUCK_TIME` Sekunden
+## ohne Fortschritt wird er hinter den Leiter gesetzt (außer Sicht) oder gibt auf und bleibt einige Sekunden stehen. Gibt true zurück,
+## wenn er in diesem Takt nicht neu geschickt werden soll.
+func _follow_blocked(f: Pedestrian, fid: int, snap: Vector3) -> bool:
+	var pos := f.global_position
+	var moved := Vector2(pos.x - (_follow_last.get(fid, pos) as Vector3).x, pos.z - (_follow_last.get(fid, pos) as Vector3).z).length()
+	_follow_last[fid] = pos
+	if f.state == Pedestrian.State.ORDER and moved < FOLLOW_STUCK_MOVE:
+		_follow_stuck[fid] = float(_follow_stuck.get(fid, 0.0)) + 0.6
+	else:
+		_follow_stuck[fid] = 0.0
+	if float(_follow_stuck[fid]) < FOLLOW_STUCK_TIME:
+		return false
+	_follow_stuck[fid] = 0.0
+	var cam := get_viewport().get_camera_3d()
+	var seen := cam != null and cam.global_position.distance_to(pos) < 60.0 and cam.is_position_in_frustum(pos + Vector3(0, 1.0, 0))
+	if not seen:
+		f.global_position = snap
+		f.velocity = Vector3.ZERO
+		f.stand_still(false)
+	else:
+		f.stand_still(false)
+		_follow_hold[fid] = 6.0
+	return true
 
 
 func _tick_chase(delta: float) -> void:
