@@ -188,6 +188,39 @@ func _run() -> void:
 	print("    %d Materialien, %d Meshes an den Händen" % [mats.size(), hands.find_children("*", "MeshInstance3D", true, false).size()])
 	var hw := _winding_errors(hands)
 	ok(int(hw[0]) == 0, "Hände: Umlaufrichtung stimmt (%d von %d)" % [hw[0], hw[1]])
+	# Phase D (hands2): eine Haut je Hand mit Skelett, Glieder je Finger, Gelenkwinkel, Gewichte
+	for side in 2:
+		var sk := hands.skeletons[side] as Skeleton3D
+		ok(sk != null and sk.get_bone_count() == HandMesh.BONE_COUNT, "Hand %d: Skelett mit %d Knochen" % [side, HandMesh.BONE_COUNT])
+		var hand_mi := hands.arms[side].find_child("Hand", true, false) as MeshInstance3D
+		var skin_tris := floori(hand_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3.0)
+		ok(skin_tris >= 700 and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
+		var arr := hand_mi.mesh.surface_get_arrays(0)
+		var wb: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var bad_w := 0
+		for v in floori(wb.size() / 4.0):
+			var sum := wb[v * 4] + wb[v * 4 + 1] + wb[v * 4 + 2] + wb[v * 4 + 3]
+			if absf(sum - 1.0) > 0.001:
+				bad_w += 1
+		ok(bad_w == 0, "Hand %d: Gewichte jedes Punktes ergeben 1 (%d Ausreißer)" % [side, bad_w])
+		var chain_ok := true
+		for f in 4:
+			for j in 3:
+				var bi := HandMesh.bone_of_finger(f, j)
+				chain_ok = chain_ok and sk.get_bone_parent(bi) == (HandMesh.BONE_ROOT if j == 0 else bi - 1)
+		ok(chain_ok, "Hand %d: vier Finger aus je drei Gliedern (Knochenkette)" % side)
+	# Gelenkwinkel in Grenzen in jeder Haltung (Faust, offen, Waffengriff)
+	var joint_worst := 0.0
+	for pose_c in [0.0, 0.5, 1.0]:
+		for side in 2:
+			hands.cur_f[side] = PackedFloat32Array([pose_c, pose_c, pose_c, pose_c, pose_c])
+		hands._apply()
+		for side in 2:
+			var sk2 := hands.skeletons[side] as Skeleton3D
+			for b in range(1, HandMesh.BONE_COUNT):
+				var e := sk2.get_bone_pose_rotation(b).get_euler()
+				joint_worst = maxf(joint_worst, rad_to_deg(absf(e.x)))
+	ok(joint_worst <= 125.0, "Fingergelenke: größter Beugewinkel %.0f Grad (Grenze 125)" % joint_worst)
 
 	print("== Haltungen ohne Waffe")
 	var all_poses := true
@@ -215,7 +248,7 @@ func _run() -> void:
 	ok(all_poses, "Ruhe, Deckung, Übergabe, Joint: alle Zahlen gültig")
 	ok(cuts == 0, "kein offenes Armende im Bild (%d)" % cuts)
 	print("== Nahes Ausblenden")
-	var skin_mat := (hands.arms[1].find_child("Forearm", true, false) as MeshInstance3D).material_override as ShaderMaterial
+	var skin_mat := (hands.arms[1].find_child("Hand", true, false) as MeshInstance3D).material_override as ShaderMaterial
 	var sleeve_mat := (hands.arms[1].find_child("UpperMesh", true, false) as MeshInstance3D).material_override as ShaderMaterial
 	ok(skin_mat != null and sleeve_mat != null, "Haut und Ärmel haben Shader-Material")
 	if skin_mat != null and sleeve_mat != null:

@@ -37,38 +37,194 @@ static func _arm_w(z: float) -> float:
 	return float((FOREARM_W[FOREARM_W.size() - 1] as Array)[1])
 
 
-## Ein Fingerglied von z = 0 nach −Länge, Radius `r0` am Gelenk zu `r1` an der Spitze, runde Kappen an beiden Enden.
-## `nail`: Nagel auf dem Rücken (Endglied).
-static func phalanx(r0: float, r1: float, length: float, nail := false) -> ArrayMesh:
-	var key := "ph:%.4f:%.4f:%.4f:%s" % [r0, r1, length, nail]
+# --- Eine Haut für die ganze Hand (Phase D, Strang hands2) ---
+# Unterarm, Handfläche, Daumenballen, vier Finger und Daumen sind EIN `ArrayMesh` mit Knochen-Gewichten; am Gelenk gehen die Gewichte
+# weich vom einen zum nächsten Knochen über, darum beugen die Finger glatt und es entstehen keine Löcher. Knochen: 0 Handgelenk (Wurzel),
+# je Finger drei (1 + 3 * Finger + Glied), Daumen 13 bis 15. Die Ruhelage ist gestreckt, die Haltung kommt nur aus den Knochendrehungen.
+const BONE_ROOT := 0
+const BONE_THUMB := 13
+const BONE_COUNT := 16
+const SKIN_SEGS := 8
+## Querschnittsmaß entlang des Fingers (Anteil am Grundradius), Gelenke etwas dicker, Mittelstücke schlanker, Spitze schmal
+const PROFILE_BASE := 1.16       # Fingerwurzel (verschmilzt mit den Nachbarn und der Handfläche)
+
+
+static func bone_of_finger(finger: int, joint: int) -> int:
+	return 1 + 3 * finger + joint
+
+
+static func bone_of_thumb(joint: int) -> int:
+	return BONE_THUMB + joint
+
+
+## Maßstab des Querschnitts bei Abstand `d` von der Wurzel, glatt zwischen Stützpunkten.
+static func _scale_at(lens: Array, d: float) -> float:
+	var l0 := float(lens[0])
+	var l1 := float(lens[1])
+	var l2 := float(lens[2])
+	var pts := [[-0.014, PROFILE_BASE], [0.0, PROFILE_BASE], [l0 * 0.45, 1.0], [l0, 1.04], [l0 + l1 * 0.5, 0.9], [l0 + l1, 0.94],
+		[l0 + l1 + l2 * 0.5, 0.85], [l0 + l1 + l2, 0.78]]
+	for i in pts.size() - 1:
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		if d <= float(b[0]):
+			var t := clampf((d - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
+			return lerpf(float(a[1]), float(b[1]), smoothstep(0.0, 1.0, t))
+	return 0.78
+
+
+## Gewichte eines Punktes im Abstand `d` entlang einer Kette aus drei Gliedern: [Wurzelknochen, Glied 1, 2, 3] (Summe 1).
+static func _chain_weights(lens: Array, d: float, root_blend: float) -> Array:
+	var l0 := float(lens[0])
+	var l1 := float(lens[1])
+	var b0 := l0 * 0.3
+	var b1 := l1 * 0.3
+	var sm0 := smoothstep(l0 - b0, l0 + b0, d)
+	var sm1 := smoothstep(l0 + l1 - b1, l0 + l1 + b1, d)
+	var smr := smoothstep(-root_blend, root_blend, d)
+	return [1.0 - smr, smr * (1.0 - sm0), smr * maxf(sm0 - sm1, 0.0), smr * sm1]
+
+
+## Eine Kette (Finger oder Daumen) als Rohr entlang −Z ab `origin`; `r` Grundradius. `thumb` = Nagel dreht sich etwas zur Seite (hier nicht).
+static func _add_chain(out: Dictionary, origin: Vector3, lens: Array, r: float, bones: Array, root_blend: float) -> void:
+	var total := float(lens[0]) + float(lens[1]) + float(lens[2])
+	var l2 := float(lens[2])
+	var ds: Array = [-0.014, -0.006, 0.0]
+	var start := 0.0
+	for k in 3:
+		var l := float(lens[k])
+		for f in [1.0 / 3.0, 2.0 / 3.0]:
+			ds.append(start + l * f)
+		start += l
+		if k < 2:
+			ds.append(start)
+	var secs: Array = []
+	for d in ds:
+		var w := r * _scale_at(lens, float(d))
+		secs.append({"z": -float(d), "w": w, "yt": w * 0.95, "yb": -w * 0.85, "n": 2.3})
+	var rt := r * 0.78
+	for ph in [38.0, 66.0, 86.0]:
+		var rad := deg_to_rad(ph)
+		var w := rt * cos(rad)
+		secs.append({"z": -total - 0.9 * rt * sin(rad), "w": w, "yt": w * 0.9, "yb": -w * 0.8, "n": 2.3})
+	secs.append({"z": -total - 0.9 * rt, "w": 0.0002, "yt": 0.0001, "yb": -0.0001, "n": 2.0})
+	var kit := ModelKit.new()
+	var l0 := float(lens[0])
+	var l01 := l0 + float(lens[1])
+	kit.tube(secs, SKIN_SEGS, func(p: Vector3, n: Vector3) -> Color:
+		var d := -p.z
+		var v := 1.0
+		var tint := Color.WHITE
+		if n.y < -0.25:
+			tint = Color(1.0, 0.94, 0.91)           # Beugeseite etwas rosiger
+		# Beugefalten an den Gelenken (Handfläche stark, Rücken leicht)
+		var crease := exp(-pow((d - l0) / 0.0025, 2.0)) + exp(-pow((d - l01) / 0.0022, 2.0))
+		v -= crease * (0.09 if n.y < 0.0 else 0.045)
+		var a := 0.0
+		if n.y > 0.5:
+			a = smoothstep(0.55, 0.85, n.y) * smoothstep(total - l2 * 0.68, total - l2 * 0.5, d) * (1.0 - smoothstep(total + 0.1 * l2, total + 0.3 * l2, d))
+		return Color(v * tint.r, v * tint.g, v * tint.b, a))
+	var xf := Transform3D(Basis.IDENTITY, origin)
+	for i in kit.verts.size():
+		var d := -kit.verts[i].z
+		var w := _chain_weights(lens, d, root_blend)
+		_push_skin(out, xf * kit.verts[i], xf.basis * kit.norms[i], kit.cols[i], [BONE_ROOT, bones[0], bones[1], bones[2]], w)
+	_push_indices(out, kit.idx, kit.verts.size())
+
+
+static func _push_skin(out: Dictionary, p: Vector3, n: Vector3, c: Color, b: Array, w: Array) -> void:
+	out["v"].append(p)
+	out["n"].append(n)
+	out["c"].append(c)
+	for k in 4:
+		out["b"].append(int(b[k]))
+		out["w"].append(float(w[k]))
+
+
+## Indizes der zuletzt angehängten `count` Ecken mit Versatz anfügen (der Aufrufer hat sie in der gleichen Reihenfolge angehängt).
+static func _push_indices(out: Dictionary, idx: PackedInt32Array, count: int) -> void:
+	var base: int = out["v"].size() - count
+	for j in idx:
+		out["i"].append(base + j)
+
+
+## Ein fertiges Mesh (Unterarm, Handfläche, Daumenballen) mit Verschiebung, ganz an der Wurzel.
+static func _add_static(out: Dictionary, mesh: ArrayMesh, xf: Transform3D) -> void:
+	var arr := mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	for i in vs.size():
+		_push_skin(out, xf * vs[i], xf.basis * ns[i], cs[i], [BONE_ROOT, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
+	_push_indices(out, arr[Mesh.ARRAY_INDEX], vs.size())
+
+
+## Die ganze Haut einer Hand (`side` 0 links, 1 rechts) als ein Mesh mit Knochen; nach Seite und Tattoo zwischengespeichert.
+static func skinned(side: int, tattoo := false) -> ArrayMesh:
+	var key := "skin:%d:%s" % [side, tattoo]
 	if _cache.has(key):
 		return _cache[key]
-	var secs: Array = []
-	for th in [0.0, 38.0, 68.0]:
-		var rad := deg_to_rad(th)
-		secs.append(_sec(0.62 * r0 * cos(rad), r0 * sin(rad)))
-	secs.append(_sec(0.0, r0))
-	secs.append(_sec(-length * 0.5, lerpf(r0, r1, 0.5) * 0.97))
-	secs.append(_sec(-length, r1))
-	for ph in [32.0, 62.0, 82.0]:
-		var rad := deg_to_rad(ph)
-		secs.append(_sec(-length - 0.95 * r1 * sin(rad), r1 * cos(rad)))
-	secs.append(_sec(-length - 0.95 * r1, 0.0))
-	var kit := ModelKit.new()
-	var fn := func(p: Vector3, n: Vector3) -> Color:
-		var t := clampf(-p.z / length, -0.3, 1.4)
-		var v := 1.0 - 0.07 * (1.0 - smoothstep(0.0, 0.16, t)) * (1.0 if n.y > 0.0 else 0.5)      # Falte am Gelenk
-		var tint := Color(1.0, 1.0, 1.0)
-		if n.y < -0.25:
-			tint = Color(1.0, 0.94, 0.91)       # Beugeseite etwas rosiger und heller
-		var a := 0.0
-		if nail:
-			a = smoothstep(0.55, 0.85, n.y) * smoothstep(0.34, 0.5, t) * (1.0 - smoothstep(0.95, 1.12, t))
-		return Color(v * tint.r, v * tint.g, v * tint.b, a)
-	kit.tube(secs, 12 if nail else 8, fn)
-	var m := kit.to_mesh()
+	var sx := -1.0 if side == 0 else 1.0
+	var out := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "b": PackedInt32Array(), "w": PackedFloat32Array(), "i": PackedInt32Array()}
+	_add_static(out, forearm(tattoo), Transform3D.IDENTITY)
+	_add_static(out, palm(tattoo), Transform3D.IDENTITY)
+	_add_static(out, thenar(), Transform3D(Basis(Vector3.UP, sx * deg_to_rad(14.0)), Vector3(-sx * 0.027, -0.0105, -0.042)))
+	for i in 4:
+		var o := finger_origin(i, sx)
+		_add_chain(out, o, FINGER_LEN[i], FINGER_R[i], [bone_of_finger(i, 0), bone_of_finger(i, 1), bone_of_finger(i, 2)], 0.011)
+	_add_chain(out, thumb_origin(sx), THUMB_LEN, THUMB_R[0], [bone_of_thumb(0), bone_of_thumb(1), bone_of_thumb(2)], 0.016)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out["v"]
+	arrays[Mesh.ARRAY_NORMAL] = out["n"]
+	arrays[Mesh.ARRAY_COLOR] = out["c"]
+	arrays[Mesh.ARRAY_BONES] = out["b"]
+	arrays[Mesh.ARRAY_WEIGHTS] = out["w"]
+	arrays[Mesh.ARRAY_INDEX] = out["i"]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	m.custom_aabb = AABB(Vector3(-0.12, -0.12, -0.30), Vector3(0.24, 0.24, 0.72))
 	_cache[key] = m
 	return m
+
+
+static func finger_origin(i: int, sx: float) -> Vector3:
+	return Vector3(FINGER_X[i] * sx, 0.0, KNUCKLE_Z + [0.0, -0.003, 0.0, 0.007][i])
+
+
+static func thumb_origin(sx: float) -> Vector3:
+	return Vector3(-sx * THUMB_BASE.x, THUMB_BASE.y, THUMB_BASE.z)
+
+
+## Skelett einer Hand: Wurzel am Handgelenk, Finger- und Daumenknochen in Ruhelage (gestreckt, Drehung 0). Das Mesh gehört ihm
+## (`skin` aus den Ruhelagen). Gibt das Skelett zurück; der Aufrufer hängt das Mesh darunter.
+static func skeleton(side: int) -> Skeleton3D:
+	var sx := -1.0 if side == 0 else 1.0
+	var sk := Skeleton3D.new()
+	sk.name = "Skeleton"
+	sk.add_bone("Wrist")
+	for i in 4:
+		var lens: Array = FINGER_LEN[i]
+		var o := finger_origin(i, sx)
+		var parent := BONE_ROOT
+		var offs := [o, Vector3(0, 0, -float(lens[0])), Vector3(0, 0, -float(lens[1]))]
+		for j in 3:
+			sk.add_bone("F%d_%d" % [i, j])
+			var bi := bone_of_finger(i, j)
+			sk.set_bone_parent(bi, parent)
+			sk.set_bone_rest(bi, Transform3D(Basis.IDENTITY, offs[j]))
+			parent = bi
+	var tl: Array = THUMB_LEN
+	var parent := BONE_ROOT
+	var toffs := [thumb_origin(sx), Vector3(0, 0, -float(tl[0])), Vector3(0, 0, -float(tl[1]))]
+	for j in 3:
+		sk.add_bone("T%d" % j)
+		var bi := bone_of_thumb(j)
+		sk.set_bone_parent(bi, parent)
+		sk.set_bone_rest(bi, Transform3D(Basis.IDENTITY, toffs[j]))
+		parent = bi
+	sk.reset_bone_poses()
+	return sk
 
 
 ## Höhe der Handrücken-Oberfläche an der Stelle (x, z) – für aufgesetzte Tattoos.

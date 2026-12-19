@@ -9,11 +9,11 @@ geladen). Kein Blut an den Händen (Blut kommt nur über `Gore.blood_on`), keine
 | --- | --- | --- |
 | Hände des Spielers | `scripts/hands.gd` (`Hands`) | Kind der Kamera: zwei Arme, Haltungen, Waffe, Rückstoß, Nachladen, Hiebe, Zittern, Landestoß, Wandschutz |
 | Stellwerte | `scripts/hands_balance.gd` (`HandsBalance`) | alle Zahlen und Schalter (siehe unten) |
-| Handform | `scripts/hand_mesh.gd` (`HandMesh`) | Handfläche, Daumenballen, Fingerglieder, Unterarm, Ärmel, Uhr, Armband, Ring, Tattoo (statisch, zwischengespeichert) |
+| Handform | `scripts/hand_mesh.gd` (`HandMesh`) | `skinned(side, tattoo)`: Unterarm, Handfläche, Daumenballen, vier Finger und Daumen als EIN Mesh mit Knochen-Gewichten; `skeleton(side)`: 16 Knochen; dazu Ärmel, Uhr, Armband, Ring, Tattoo (zwischengespeichert) |
 | Baukasten | `scripts/weapons/model_kit.gd` (`ModelKit`) | Quader mit Fase, Zylinder, Drehkörper, Rohr mit Querschnitten, Klinge; ein `ArrayMesh` je Teil |
 | Waffenmodelle | `scripts/weapons/weapon_models.gd` (`WeaponModels`) | `build(id)` für `pistol`, `revolver`, `shotgun`, `smg`, `bat`, `knife` |
 | Shader | `shaders/hand_skin.gdshader`, `hand.gdshader`, `hand_gun.gdshader` | Haut (weiches Licht, warmer Rand, Nägel), Stoff, Waffe (Material je Scheitelfarbe) |
-| Prüfung | `tools/check_hands.gd` | 211 Prüfungen ohne Bild (mit Randfällen und einer Zufallsfolge) |
+| Prüfung | `tools/check_hands.gd` | 220 Prüfungen ohne Bild (mit Randfällen und einer Zufallsfolge) |
 | Bilder | `tools/shot_hands.gd` | Haltungen als PNG (Lavapipe, siehe unten) |
 
 Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnittstelle unten auf. `weapon_defs.gd`, `armory.gd` und
@@ -78,6 +78,19 @@ Bewegliche Teile, gefunden über den Namen, mit Meta `rest`: `Slide` (Schlitten)
 Alle Waffen zusammen unter 5 000 Dreiecke, je Modell ein Aufruf mit Material `hand_gun`.
 
 ## Hände
+
+**Neu (Phase D, hands2, 19.12.2026): eine Haut mit Skelett.** Jede Hand ist ein `Skeleton3D` mit 16 Knochen (Handgelenk, je Finger
+Grund-, Mittel- und Endglied, Daumen Mittelhand, Grund-, Endglied) und ein einziges `MeshInstance3D` „Hand“ (rund 1 900 bis 2 000 Dreiecke samt
+Unterarm, glatte Normalen, Scheitelfarbe für Beugefalten und Nagelmaske). Die Finger sind durchgehende, konische Rohre (Wurzel dick und mit
+den Nachbarn verschmolzen, Gelenke leicht verdickt, Spitze abgerundet, Nagel auf dem Rücken); die Gewichte gehen an den Gelenken weich
+vom einen Knochen zum nächsten über (`_chain_weights`), darum beugen sie glatt und es gibt keine Löcher. Der Ring sitzt an einem
+`BoneAttachment3D` am Grundglied des Ringfingers. Die Haltung kommt nur aus den Knochendrehungen in `_apply` (`set_bone_pose_rotation`).
+Daten dazu in `hands_balance.gd`: `JOINT_SCALE` (je Finger ein Faktor auf Grund-, Mittel-, Endgelenk, der kleine Finger rollt sich weiter
+ein) und `REST_CASCADE` (offene Finger hängen entspannt leicht gekrümmt, der kleine am meisten). Die Fingerlängen stehen in `hand_mesh.gd`
+(`FINGER_LEN`: Mittelfinger am längsten, kleiner Finger am kürzesten). Die Haut bleibt `hand_skin.gdshader` (`HAND_SUN_CAP` unverändert).
+Bild: `tools/shot_hands.gd -- <Ordner> --nah --only=...` zeigt die rechte Hand groß.
+
+(Alte Beschreibung der Knotenzahlen unten gilt nicht mehr: es sind etwa 12 Knoten je Arm.)
 
 * Je Arm etwa 22 Knoten (Grenze 40): Unterarm, Ärmel, Oberarm (rund, mit Ellbogenkugel), Handfläche, Daumenballen, vier Finger mit je
   drei Gliedern, Daumen mit drei Gliedern, Uhr oder Armband, Ring. Zusammen etwa 8 400 Dreiecke.
