@@ -24,7 +24,7 @@ Körperteile, kein Nachtreten als Spielziel. Der Waffenhändler („Zapp“) ist
 | Hände des Spielers | `scripts/hands.gd` | `Mode.GUN`: Pistole aus Quadern, Rückstoß, Zielen, Nachladen |
 | Polizei | `scripts/patrol.gd` | feindlich, zielen, schießen, Verstärkung |
 
-Prüfung: `godot --headless --path godot --script tools/check_crime.gd` (69 Prüfungen, läuft nur mit dem System `crime`, Läden
+Prüfung: `godot --headless --path godot --script tools/check_crime.gd` (72 Prüfungen, läuft nur mit dem System `crime`, Läden
 sind Attrappen); Blut und Wunden prüft `tools/check_gore.gd` (103 Prüfungen, ohne Bild). Die Klänge baut `python3 godot/tools/build_crime_audio.py` (numpy).
 
 ## Bedienung
@@ -70,7 +70,7 @@ dem Öffnen. Während die Kassenkraft geht und die Kasse öffnet, hat der Blick 
 **Polizei:** Verbrechen (`CRIMES`): Schuss 60 gesehen / 45 gehört (≤ 45 m), Mord 100/70 (≤ 60 m), Überfall 100, Autodiebstahl 45,
 Schlägerei 35 Aufmerksamkeit. Gezogene Waffe in Sicht: +25 je Sekunde. Danach 14 s feindlich, Alarm 90 s. Beamte bleiben ≤ 12 m
 stehen, rufen, zielen 1,3 s, schießen alle 1,15 s auf höchstens 30 m. Schaden 11. Trefferchance 62 % bis 5 m, fällt linear auf
-7 % bei 30 m; Rennen ×0,55, Gehen ×0,8, Deckung ×0,5, Fahrzeug ×0,5. Gefallene Beamte rufen Verstärkung (6 s Verzug, je 2, höchstens
+7 % bei 30 m; Rennen ×0,55, Gehen ×0,8, Deckung ×0,5, Fahrzeug ×0,5. Von einem Schuss gefällte Beamte (tot oder mit Weste überlebt und am Boden, `shot_down`) rufen Verstärkung (6 s Verzug, je 2, höchstens
 6 Beamte, Pause 18 s, kommen vom Kartenrand 190 m, gehen 14 s nach Ende zurück); gefallene Streife wird nach 25 s ersetzt.
 
 **Autodiebstahl:** beim ersten Nehmen eines geparkten oder fahrenden Autos `crime`/`car_theft`; mit 50 % rennt ein Passant im

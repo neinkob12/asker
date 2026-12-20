@@ -113,7 +113,7 @@ Abdrücke) sind je Takt gedeckelt (`LAND_PER_TICK`, `PRINTS_PER_TICK`).
 0 Wunden, Lache wächst, trocknet und verblasst, Pools gedeckelt, „wenig“ hat weniger als „viel“, Wand- und Fahrzeugspritzer,
 Fußabdrücke und Tropfspur, Zonen und Reaktionen (Humpeln, Hand auf die Wunde, Gerinnen, zweiter Beintreffer → Kriechen,
 Verbluten, Versorgen, Handy, Polizist mit Armtreffer, Kopftreffer), Hilferuf und Nachbarn (Schrei erzeugt, ein Ruf je Treffer, Umstehende rennen), Kriechpose, Spielstand (`blood_level`, alter Schlüssel
-`blood`), Einträge im Testmenü, Knotenzahl, Kosten des Takts. `check_crime.gd` (69 Prüfungen) bleibt grün.
+`blood`), Einträge im Testmenü, Knotenzahl, Kosten des Takts. `check_crime.gd` (72 Prüfungen) bleibt grün.
 
 ## Ein Bild
 

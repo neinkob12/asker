@@ -1801,6 +1801,8 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 			or (GoreBalance.ENABLED and part == "head")
 	if collapse:
 		stay_down = true
+		# Auch wer den Treffer überlebt (Beamte mit Weste), ist von einem Schuss gefällt: die Streife ruft dann Verstärkung
+		shot_down = true
 		crawl_pending = GoreBalance.ENABLED and part == "leg" and role in GoreBalance.CRAWL_ROLES
 		_begin_stagger(direction)
 		return result
