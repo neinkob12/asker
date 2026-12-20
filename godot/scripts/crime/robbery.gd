@@ -3,8 +3,9 @@ extends Node
 ## Laden überfallen (Auftrag 54). Der Verkäufer (Gruppe `clerks`, Meta `shop`) hebt die Hände, sobald die gezogene Waffe auf
 ## ihn zeigt; hält der Spieler sie `ROBBERY_AIM_HOLD` lang drauf, beginnt der Überfall: ein Balken „Kasse wird geleert“ läuft
 ## `ROBBERY_TIME` Sekunden, nach `ROBBERY_ALARM_DELAY` löst der Verkäufer den Alarm aus. Am Ende kommt die Beute als Schwarzgeld.
-## Bricht der Spieler ab (länger als `ROBBERY_GRACE` wegsehen, Waffe weg, Laden verlassen, zu weit, am Boden), gibt es nur einen
-## Teil (Fortschritt mal `ROBBERY_PARTIAL`, unter `ROBBERY_PARTIAL_MIN` nichts). Danach ist der Laden gesperrt (Spielstunden).
+## Kasse (rob2): Der Verkäufer geht an die Kasse, öffnet sie und legt die Beute (300 bis 1000 € je Laden und Tag) auf den Tresen;
+## der Spieler steckt sie ein, wenn er nah genug steht (`pile`). Bricht der Spieler vor dem Öffnen ab (länger als `ROBBERY_GRACE`
+## wegsehen, Waffe weg, Laden verlassen, zu weit, am Boden), gibt es kein Geld. Danach ist der Laden gesperrt (Spielstunden).
 ## Die Läden kommen aus der Absprache `shops` (Knoten in Gruppe `shops`: shop_id, kind, title, door_pos, counter_pos, clerk,
 ## is_open()), das System `shops` ist nicht nötig. Ereignisse: robbery_started, robbery_finished, alarm, crime (robbery).
 
@@ -24,6 +25,15 @@ var last_reason := ""            # warum der letzte Versuch nicht zustande kam: 
 var _grace := 0.0
 var _aim_hold := 0.0
 var _aim_clerk: Pedestrian = null
+var _till := Vector3.ZERO        # Stelle am Boden vor der Kasse, an die die Kassenkraft geht
+var _counter := Vector3.ZERO     # Kasse (Tresen) selbst, Höhe der Ablage
+var _walking := false            # die Kassenkraft geht gerade zur Kasse
+var _walk_t := 0.0
+var _open_t := -1.0              # > 0: die Kasse wird geöffnet (Sekunden übrig)
+var _till_open := false          # die Beute liegt auf dem Tresen
+var pile: MeshInstance3D = null  # das Geld auf dem Tresen
+var pile_amount := 0.0
+var _pile_t := 0.0
 
 
 func setup(g: Node, a: Armory, h: CrimeHud, au: CrimeAudio) -> void:
@@ -43,6 +53,10 @@ func reset() -> void:
 	locks.clear()
 	_grace = 0.0
 	_aim_hold = 0.0
+	_walking = false
+	_open_t = -1.0
+	_till_open = false
+	_free_pile()
 	if hud_ui != null:
 		hud_ui.set_robbery(false)
 
@@ -96,9 +110,12 @@ func why_not(shop_node: Node, ped: Node) -> String:
 	return ""
 
 
-func loot_for(kind: String) -> float:
+## Kassenbestand dieses Ladens an diesem Tag: fest aus Laden und Tag gewürfelt (nicht aus dem globalen Zufall).
+func loot_for(shop_id: String, kind: String) -> float:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s|kasse|%d" % [shop_id, GameState.day])
 	var range_v: Array = CrimeBalance.LOOT.get(kind.to_lower(), CrimeBalance.LOOT["default"])
-	return roundf(rng.randf_range(float(range_v[0]), float(range_v[1])))
+	return roundf(lerpf(float(range_v[0]), float(range_v[1]), r.randf()))
 
 
 ## Beginnt den Überfall am Verkäufer `ped`. Gibt true zurück, wenn er läuft.
@@ -114,9 +131,23 @@ func begin(ped: Pedestrian) -> bool:
 	t = 0.0
 	alarm_sent = false
 	_grace = 0.0
-	loot = loot_for(String(s.get("kind")))
+	loot = loot_for(String(s.get("shop_id")), String(s.get("kind")))
 	active = true
+	_till_open = false
+	_open_t = -1.0
+	_walk_t = 0.0
+	# Die Kasse liegt auf Tischhöhe; der Weg führt über den Boden (Höhe der Kassenkraft)
+	var cp: Variant = s.get("counter_pos")
+	_counter = cp if cp is Vector3 else clerk.global_position
+	_till = Vector3(_counter.x, clerk.global_position.y, _counter.z)
 	clerk.threaten(_player_pos())
+	# Die Kassenkraft geht an die Kasse (zu Fuß, ohne Navigationsnetz: die Kasse liegt im Innenraum)
+	if Vector2(clerk.global_position.x - _till.x, clerk.global_position.z - _till.z).length() > CrimeBalance.TILL_REACH:
+		clerk.walk_path(PackedVector3Array([_till]))
+		_walking = true
+	else:
+		_walking = false
+		_open_t = CrimeBalance.TILL_OPEN_TIME
 	Events.send("robbery_started", {"shop": shop})
 	Events.send("crime", {"kind": "robbery", "pos": _door(), "severity": 60})
 	Sfx.play("alert", -8.0)
@@ -147,7 +178,9 @@ func _still_aiming() -> bool:
 	if to.length() > CrimeBalance.ROBBERY_RANGE:
 		return false
 	var ang := rad_to_deg((-cam.global_transform.basis.z).angle_to(to))
-	return ang <= CrimeBalance.ROBBERY_AIM_ANGLE
+	# Seit die Kassenkraft zur Kasse geht, wandert ihr Kopf mit dem Blick: etwas mehr Spielraum
+	var angle_max := CrimeBalance.ROBBERY_AIM_ANGLE + (CrimeBalance.ROBBERY_AIM_MOVING if (_walking or _open_t > 0.0 or _till_open) else 0.0)
+	return ang <= angle_max
 
 
 func _left_shop() -> bool:
@@ -159,6 +192,7 @@ func _left_shop() -> bool:
 
 ## Jede Physik-Schritt: `aimed` ist der Passant, auf den gerade gezielt wird (oder null).
 func tick(delta: float, aimed: Pedestrian) -> void:
+	_pile_tick(delta)
 	if not active:
 		_tick_start(delta, aimed)
 		return
@@ -173,12 +207,83 @@ func tick(delta: float, aimed: Pedestrian) -> void:
 		if _grace > CrimeBalance.ROBBERY_GRACE:
 			abort()
 			return
-	clerk.threaten(_player_pos())
+	if _walking:
+		# Unterwegs zur Kasse: am Ziel (oder nach zu langer Zeit direkt dort) öffnet sie die Kasse
+		_walk_t += delta
+		var reached := Vector2(clerk.global_position.x - _till.x, clerk.global_position.z - _till.z).length() <= CrimeBalance.TILL_REACH
+		if reached or _walk_t > CrimeBalance.TILL_WALK_MAX:
+			if not reached:
+				clerk.global_position = Vector3(_till.x, clerk.global_position.y, _till.z)
+			_walking = false
+			_open_t = CrimeBalance.TILL_OPEN_TIME
+	elif _open_t > 0.0:
+		_open_t -= delta
+		if _open_t <= 0.0:
+			_open_till()
+	else:
+		clerk.threaten(_player_pos())
 	if not alarm_sent and t >= CrimeBalance.ROBBERY_ALARM_DELAY:
 		_send_alarm()
 	hud_ui.set_robbery(true, progress())
-	if t >= CrimeBalance.ROBBERY_TIME:
+	if t >= CrimeBalance.ROBBERY_TIME and _till_open:
 		finish()
+
+
+## Die Kasse wird geöffnet: die Beute liegt auf dem Tresen, die Kassenkraft hebt wieder die Hände.
+func _open_till() -> void:
+	_open_t = -1.0
+	_till_open = true
+	_spawn_pile(loot)
+	Sfx.play("cash", -4.0)
+	GameState.toast.emit("Die Kasse ist offen: Hol dir das Geld vom Tresen.", "info")
+	if is_instance_valid(clerk):
+		clerk.threaten(_player_pos())
+
+
+func _spawn_pile(amount: float) -> void:
+	_free_pile()
+	var m := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.34, 0.06, 0.16)
+	m.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.36, 0.52, 0.34)      # Geldscheine, neutrales Grün
+	m.material_override = mat
+	var root: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	root.add_child(m)
+	m.global_position = _counter + Vector3(0, 0.03, 0)
+	pile = m
+	pile_amount = amount
+	_pile_t = 0.0
+
+
+func _free_pile() -> void:
+	if pile != null and is_instance_valid(pile):
+		pile.queue_free()
+	pile = null
+	pile_amount = 0.0
+	_pile_t = 0.0
+
+
+## Das Geld auf dem Tresen: verfällt nach einer Weile, steckt der Spieler es ein, sobald er nah genug steht.
+func _pile_tick(delta: float) -> void:
+	if pile == null:
+		return
+	if not is_instance_valid(pile):
+		pile = null
+		pile_amount = 0.0
+		return
+	_pile_t += delta
+	if _pile_t > CrimeBalance.TILL_PILE_LIFETIME:
+		_free_pile()
+		return
+	if game == null or pile.global_position.distance_to(_player_pos()) > CrimeBalance.TILL_PICK_RANGE:
+		return
+	var amount := pile_amount
+	GameState.add_dirty(amount)
+	Sfx.play("cash")
+	GameState.toast.emit("Geld eingesteckt: %s" % ShopWare.euro(amount), "gain")
+	_free_pile()
 
 
 func _tick_start(delta: float, aimed: Pedestrian) -> void:
@@ -212,8 +317,7 @@ func finish() -> void:
 		return
 	var s := shop
 	var id := String(s.get("shop_id"))
-	GameState.add_dirty(loot)
-	Sfx.play("cash")
+	# Die Beute liegt auf dem Tresen (`pile`) und wird eingesteckt, sobald der Spieler nah genug steht.
 	locks[id] = now_hours() + CrimeBalance.LOCKOUT_HOURS
 	_end()
 	Events.send("robbery_finished", {"shop": s, "loot": loot, "success": true})
@@ -225,20 +329,19 @@ func abort() -> void:
 		return
 	var s := shop
 	var id := String(s.get("shop_id"))
-	var prog := progress()
-	var part := 0.0
-	if prog >= CrimeBalance.ROBBERY_PARTIAL_MIN:
-		part = roundf(loot * prog * CrimeBalance.ROBBERY_PARTIAL)
-	if part > 0.0:
-		GameState.add_dirty(part)
+	# Vor dem Öffnen der Kasse gibt es kein Geld; liegt es schon auf dem Tresen, bleibt es dort liegen.
+	var on_counter := _till_open and pile != null
 	locks[id] = now_hours() + CrimeBalance.LOCKOUT_ABORT_HOURS
 	_end()
-	Events.send("robbery_finished", {"shop": s, "loot": part, "success": false})
-	GameState.toast.emit("Überfall abgebrochen." if part <= 0.0 else "Überfall abgebrochen, nur ein Teil der Beute.", "warn")
+	Events.send("robbery_finished", {"shop": s, "loot": 0.0, "success": false})
+	GameState.toast.emit("Überfall abgebrochen, das Geld liegt noch auf dem Tresen." if on_counter else "Überfall abgebrochen.", "warn")
 
 
 func _end() -> void:
 	active = false
+	_walking = false
+	_open_t = -1.0
+	_till_open = false
 	hud_ui.set_robbery(false)
 	var c := clerk
 	clerk = null

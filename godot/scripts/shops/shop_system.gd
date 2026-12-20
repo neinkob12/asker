@@ -8,6 +8,9 @@ extends Node3D
 ##   current_shop() (null draußen), shop_by_id(id), all_shops().
 ##   Ereignisse shop_entered / shop_left {shop}; Marker "shop:<id>" nach game_ready.
 ## Startargument: `--laden=<kennung>` setzt den Spieler gleich in diesen Laden (für Bilder und Prüfungen).
+## Auftrag 55: Regale zum Nehmen (E am Regal legt die Ware in den Korb, bezahlt wird am Tresen), Bestand je Ware (füllt sich über
+## Spielstunden nach), Kunden im Raum (`ShopCustomers`), Ladendiebstahl (`ShopTheft`), Überfall-Varianten (`ShopRobberyExt`),
+## Rollgitter und Eingangslicht draußen (`ShopFront`), Feiertage und Ladenschluss. Jede Neuerung hat einen Schalter in ShopBalance.
 
 var game: Node
 var places: Array = []
@@ -20,6 +23,17 @@ var _fallback_before := Vector3.ZERO
 var _light_masks := {}                 # Sonne und Mond: Lichtmaske von draußen, solange der Spieler drinnen ist
 var _room_info: Dictionary = {}
 var _money_label: Label
+var customers: ShopCustomers = null       # Kunden und Blick des Verkäufers (solange der Spieler drin ist)
+var theft: ShopTheft = null
+var front: ShopFront = null
+var robbery_ext: ShopRobberyExt = null
+var _stock := {}                          # Bestand je Laden (Spielstand), siehe ShopStock
+var _bag := 0                             # Taschen aus dem Laden: so viele Plätze mehr im Korb (Spielstand)
+var _basket: Array = []                   # Waren im Korb (noch unbezahlt)
+var _basket_layer: CanvasLayer = null
+var _basket_label: Label = null
+var _closing_t := -1.0                    # läuft, sobald der Laden zu hat und der Spieler noch drin ist
+var _buy_buttons: Array = []              # [Button, Ware] im offenen Kauf-Fenster
 
 
 func setup(g: Node) -> void:
@@ -28,6 +42,16 @@ func setup(g: Node) -> void:
 	_build_places()
 	GameState.register_section("shops", _save, _load, _reset)
 	Events.on("game_ready", _on_game_ready)
+	Events.on("cheats_collect", _on_cheats_collect)
+	front = ShopFront.new()
+	front.name = "Fronten"
+	add_child(front)
+	front.setup(self, game)
+	robbery_ext = ShopRobberyExt.new()
+	robbery_ext.name = "UeberfallVarianten"
+	add_child(robbery_ext)
+	robbery_ext.setup(self, game)
+	_build_basket_hud()
 
 
 # --- Abfragen für andere Systeme ---
@@ -45,11 +69,24 @@ func all_shops() -> Array:
 
 
 func open_now(place: ShopPlace) -> bool:
+	if _holiday_closed(place):
+		return false
 	return ShopKinds.is_open(place.kind_def, GameState.weekday, float(game.day_night.hour))
 
 
 func closed_text_of(place: ShopPlace) -> String:
+	if _holiday_closed(place):
+		return "Geschlossen, Feiertag"
 	return ShopKinds.closed_text(place.kind_def, GameState.weekday, float(game.day_night.hour))
+
+
+## Feiertag (jeder `HOLIDAY_PERIOD`-te Spieltag ab `HOLIDAY_OFFSET`): nur Läden mit `open_on_holiday` haben auf.
+static func is_holiday(day: int) -> bool:
+	return day >= ShopBalance.HOLIDAY_OFFSET and (day - ShopBalance.HOLIDAY_OFFSET) % ShopBalance.HOLIDAY_PERIOD == 0
+
+
+func _holiday_closed(place: ShopPlace) -> bool:
+	return ShopBalance.CLOSING_ENABLED and is_holiday(GameState.day) and not bool(place.kind_def.get("open_on_holiday", false))
 
 
 ## Darf man gerade eine Tür benutzen (nicht im Auto, auf dem Rad, in einer Blende, in einem Fenster)?
@@ -59,7 +96,8 @@ func can_enter_now() -> bool:
 
 
 func can_leave_now() -> bool:
-	return _current != null and not _busy and not game.busy_scene and not game.menus.is_open() and not GameState.down
+	return _current != null and not _busy and not game.busy_scene and not game.menus.is_open() and not GameState.down \
+			and not (theft != null and theft.holding > 0.0)
 
 
 # --- Aufbau der Türen ---
@@ -188,6 +226,14 @@ func leave(fade := true) -> void:
 		game.hud.fade_to(1.0, ShopBalance.FADE_OUT)
 		await get_tree().create_timer(ShopBalance.FADE_OUT + 0.05).timeout
 	var p := _current
+	if p == null:
+		# Während der Blende wurde alles zurückgesetzt (Neues Spiel, Spielstand geladen): der Raum ist schon weg.
+		if fade:
+			game.hud.fade_to(0.0, ShopBalance.FADE_IN)
+		game.busy_scene = false
+		_busy = false
+		return
+	_settle_basket_on_leave(p)
 	_place_outside(p)
 	_finish_leaving(p)
 	if fade:
@@ -198,7 +244,9 @@ func leave(fade := true) -> void:
 
 ## Räumt den Innenraum weg und meldet shop_left (auch für den Fall, dass der Spieler anders hinausgekommen ist).
 func _finish_leaving(p: ShopPlace) -> void:
+	put_back_basket(true)                   # Ware im Korb kommt ins Regal zurück (nur wer über `leave` hinausgeht, hat sie geklaut)
 	_current = null
+	_closing_t = -1.0
 	_free_room(p)
 	game.safety.safe_points.clear()
 	game.safety.fallback = _fallback_before
@@ -206,11 +254,47 @@ func _finish_leaving(p: ShopPlace) -> void:
 	Events.send("shop_left", {"shop": p})
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Wer drinnen aufgibt oder festgenommen wird, steht plötzlich wieder draußen: dann den Raum wegräumen.
 	if _current != null and not _busy and game != null and game.player != null:
 		if game.player.global_position.distance_to(ShopBalance.ROOM_ORIGIN) > 80.0:
 			_finish_leaving(_current)
+			return
+		_tick_closing(delta)
+
+
+## Ladenschluss, während der Spieler drin ist: erst ein Hinweis, nach `CLOSING_GRACE` Sekunden schickt der Verkäufer ihn hinaus
+## (kein Diebstahl: die Ware im Korb kommt zurück). Bei einem Überfall oder einer Verfolgung wartet er.
+func _tick_closing(delta: float) -> void:
+	if not ShopBalance.CLOSING_ENABLED:
+		return
+	if open_now(_current):
+		_closing_t = -1.0
+		return
+	if theft != null and (theft.alerted or theft.holding > 0.0):
+		return
+	if _robbery_active():
+		return
+	if _closing_t < 0.0:
+		_closing_t = ShopBalance.CLOSING_GRACE
+		game.hud.toast("Verkäufer: „Wir schließen gleich, bitte zahlen und gehen.“", "warn")
+		return
+	_closing_t -= delta
+	if _closing_t <= 0.0 and can_leave_now():
+		_closing_t = -1.0
+		game.hud.toast("Der Verkäufer schickt dich hinaus: Feierabend.", "warn")
+		put_back_basket(true)
+		leave(true)
+	elif _closing_t <= 0.0 and game.menus.is_open():
+		game.menus.close()
+
+
+func _robbery_active() -> bool:
+	var crime: Variant = game.systems.get("crime")
+	if crime == null:
+		return false
+	var r: Variant = crime.get("robbery")
+	return r is Object and bool((r as Object).get("active"))
 
 
 func _set_outdoor_light(on: bool) -> void:
@@ -261,7 +345,7 @@ func _build_room(p: ShopPlace) -> void:
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	_room.add_child(clerk)
-	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {}, "dealer")
+	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)
@@ -274,7 +358,26 @@ func _build_room(p: ShopPlace) -> void:
 	clerk.look_yaw = float(_room_info["clerk_yaw"])
 	clerk.stand_still(false)
 	clerk.model.rotation.y = clerk.look_yaw
+	clerk.begin_act("idle")
+	clerk.act_time = 1.0e9                  # der Verkäufer bleibt bei „stehen und schauen“ (kein Rauchen im Laden)
 	p.clerk = clerk
+	_basket.clear()
+	_closing_t = -1.0
+	var wares: Array = p.kind_def.get("wares", [])
+	ShopStock.refresh(_stock, p.shop_id, wares, _now_hours(), GameState.day)
+	_build_shelves(p, wares)
+	var grid := ShopGrid.new(float(_room_info["w"]), float(_room_info["d"]))
+	customers = ShopCustomers.new()
+	customers.name = "Kunden"
+	customers.grid = grid
+	_room.add_child(customers)
+	customers.setup(self, game, p, _room, _room_info, clerk)
+	theft = ShopTheft.new()
+	theft.name = "Diebstahl"
+	theft.grid = grid
+	_room.add_child(theft)
+	theft.setup(self, game, p, customers)
+	_refresh_basket_hud()
 
 
 ## Tageslicht draußen (0 Nacht bis 1 Tag) aus dem Umgebungslicht: bestimmt Schaufenster und das Licht, das hereinfällt.
@@ -295,15 +398,201 @@ func _lamp_factor() -> float:
 func _free_room(p: ShopPlace) -> void:
 	if p != null:
 		p.clerk = null
+	customers = null
+	theft = null
 	if _room != null:
 		_room.queue_free()
 		_room = null
 
 
-# --- Kaufen ---
+# --- Regale, Korb und Kaufen ---
+
+func _now_hours() -> float:
+	return float(GameState.day) * 24.0 + float(GameState.hour)
+
+
+## Warenfächer aus der Raumbeschreibung (`stations`): je Fach ein dünner Körper vor dem Möbel, der E annimmt.
+func _build_shelves(p: ShopPlace, wares: Array) -> void:
+	if not ShopBalance.SHELVES_ENABLED:
+		return
+	var i := 0
+	for st in _room_info.get("stations", []):
+		var wi := int(st["ware"])
+		if wares.is_empty() or wi < 0 or wi >= 99:
+			continue
+		var spot := ShelfSpot.new()
+		spot.name = "Fach_%d" % i
+		spot.system = self
+		spot.shop = p
+		spot.ware = wares[wi % wares.size()]
+		spot.collision_layer = 1
+		spot.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var sz := st["size"] as Vector2
+		box.size = Vector3(sz.x, sz.y, 0.04)
+		cs.shape = box
+		spot.add_child(cs)
+		_room.add_child(spot)
+		spot.position = st["pos"] as Vector3
+		spot.rotation.y = float(st["yaw"])
+		i += 1
+	var atm: Variant = _room_info.get("atm")
+	if atm is Dictionary:
+		var a := ShelfSpot.new()
+		a.name = "Automat"
+		a.system = self
+		a.shop = p
+		a.hint_label = "E  Geldautomat"
+		a.action = func() -> void: game.hud.toast("Der Automat nimmt hier nur Karten, und Bargeld holst du nicht ab.", "warn")
+		a.collision_layer = 1
+		a.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.7, 1.0, 0.05)
+		cs.shape = box
+		a.add_child(cs)
+		_room.add_child(a)
+		a.position = (atm as Dictionary)["pos"] + Vector3(0.0, 1.2, 0.0)
+		a.rotation.y = float((atm as Dictionary)["yaw"])
+
+
+func stock_of(p: Node, ware: Dictionary) -> int:
+	return ShopStock.count(_stock, String(p.get("shop_id")), ware)
+
+
+func basket_max() -> int:
+	return ShopBalance.BASKET_MAX + _bag * ShopBalance.BASKET_BAG_BONUS
+
+
+func basket_count() -> int:
+	return _basket.size()
+
+
+func basket_can_add() -> bool:
+	return _basket.size() < basket_max()
+
+
+func basket_total() -> float:
+	var t := 0.0
+	for w in _basket:
+		t += float(w["price"])
+	return t
+
+
+func clerk_busy() -> bool:
+	return theft != null and (theft.alerted or theft.holding > 0.0)
+
+
+## E am Regal: die Ware kommt in den Korb (der Bestand sinkt sofort), bezahlt wird am Tresen.
+func take_ware(p: Node, ware: Dictionary) -> bool:
+	if p != _current:
+		return false
+	if not basket_can_add():
+		Sfx.play("deny", -6.0)
+		game.hud.toast("Der Korb ist voll.", "warn")
+		return false
+	if ShopStock.count(_stock, _current.shop_id, ware) <= 0:
+		Sfx.play("deny", -6.0)
+		game.hud.toast("%s ist ausverkauft." % ware["name"], "warn")
+		return false
+	ShopStock.change(_stock, _current.shop_id, ware, -1)
+	_basket.append(ware)
+	Sfx.play("click", -8.0)
+	_refresh_basket_hud()
+	Events.send("shop_taken", {"shop": p, "ware": ware["name"]})
+	return true
+
+
+## Legt den Korb zurück ins Regal (der Bestand kommt wieder). `quiet` ohne Hinweis.
+func put_back_basket(quiet := false) -> void:
+	if _basket.is_empty():
+		return
+	if _current != null:
+		for w in _basket:
+			ShopStock.change(_stock, _current.shop_id, w, 1)
+	_basket.clear()
+	_refresh_basket_hud()
+	if not quiet:
+		game.hud.toast("Alles zurückgelegt.", "")
+
+
+func _bag_add(n: int) -> void:
+	_bag = mini(_bag + n, ShopBalance.BAG_MAX)
+
+
+## Bezahlt den Korb: erst Schwarzgeld, dann sauberes Geld; jede Ware wirkt (Heilung, Pflaster, Joints, Taschen …).
+func checkout(p: ShopPlace) -> bool:
+	if _basket.is_empty() or _current != p:
+		return false
+	var total := basket_total()
+	if not ShopWare.pay(total):
+		Sfx.play("deny", -4.0)
+		game.hud.toast("Zu wenig Bargeld (%s)." % ShopWare.euro(total), "warn")
+		return false
+	var items := _basket.duplicate()
+	_basket.clear()
+	Sfx.play("cash")
+	var lines: Array = []
+	for w in items:
+		lines.append(ShopWare.apply(w, p, _bag_add))
+		Events.send("shop_bought", {"shop": p, "ware": w["name"], "price": float(w["price"])})
+	game.hud.toast("Bezahlt: %s" % ShopWare.euro(total), "gain")
+	if lines.size() <= 3:
+		for l in lines:
+			game.hud.toast(String(l), "gain")
+	_refresh_basket_hud()
+	_refresh_money()
+	game.menus.close()
+	return true
+
+
+## Der Spieler geht hinaus: Ware im Korb ist geklaut (Ladendiebstahl), sonst nichts.
+func _settle_basket_on_leave(p: ShopPlace) -> void:
+	if _basket.is_empty():
+		return
+	var items := _basket.duplicate()
+	var value := basket_total()
+	_basket.clear()
+	_refresh_basket_hud()
+	if ShopBalance.THEFT_ENABLED and theft != null:
+		theft.on_leave(items, value)
+		for w in items:
+			ShopWare.apply(w, p, _bag_add)
+	else:
+		# ohne Diebstahl-Regel kommt die Ware ins Regal zurück
+		for w in items:
+			ShopStock.change(_stock, p.shop_id, w, 1)
+
+
+func _build_basket_hud() -> void:
+	_basket_layer = CanvasLayer.new()
+	_basket_layer.layer = 4
+	_basket_layer.visible = false
+	add_child(_basket_layer)
+	_basket_label = Glass.label("", 18, Glass.TEXT)
+	_basket_label.position = Vector2(24.0, 150.0)
+	_basket_layer.add_child(_basket_label)
+
+
+func _refresh_basket_hud() -> void:
+	if _basket_label == null:
+		return
+	_basket_layer.visible = not _basket.is_empty() and _current != null
+	if _basket.is_empty():
+		return
+	var names: Array = []
+	for w in _basket:
+		names.append(String(w["name"]))
+	_basket_label.text = "Korb %d/%d: %s  (%s)" % [_basket.size(), basket_max(), ", ".join(names), ShopWare.euro(basket_total())]
+
 
 func open_buy(p: ShopPlace) -> void:
 	if game.menus.is_open() or _current != p:
+		return
+	var wares: Array = p.kind_def.get("wares", [])
+	if wares.is_empty() and _basket.is_empty():
+		game.hud.toast("Am Schalter wird nur Geld bewegt – hier gibt es nichts zu kaufen.", "warn")
 		return
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -317,45 +606,131 @@ func open_buy(p: ShopPlace) -> void:
 	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_money_label)
 	_refresh_money()
-	for w in p.kind_def.get("wares", []):
-		var ware: Dictionary = w
-		var text := "%s   %s   (+%d Gesundheit)" % [ware["name"], _euro(float(ware["price"])), int(ware["heal"])]
-		box.add_child(game.menus.button(text, func() -> void: buy(p, ware), 17))
+	if not _basket.is_empty():
+		box.add_child(Glass.label("Dein Korb", 15, Glass.DIM))
+		for w in _basket:
+			box.add_child(Glass.label("%s   %s" % [w["name"], ShopWare.euro(float(w["price"]))], 15))
+		box.add_child(game.menus.button("Bezahlen (%s)" % ShopWare.euro(basket_total()), func() -> void: checkout(p), 18))
+		box.add_child(game.menus.button("Alles zurücklegen", func() -> void: _put_back_and_close(), 16))
+	if not wares.is_empty():
+		if not _basket.is_empty():
+			box.add_child(Glass.label("Gleich mitnehmen", 15, Glass.DIM))
+		_buy_buttons.clear()
+		for w in wares:
+			var ware: Dictionary = w
+			var b: Button = game.menus.button(_ware_text(p, ware), func() -> void: _quick_buy(p, ware), 17)
+			box.add_child(b)
+			_buy_buttons.append([b, ware])
 	box.add_child(game.menus.button("Gehen", func() -> void: game.menus.close(), 17))
 	game.menus.open_custom("shop_buy", box, 460.0)
 
 
+func _put_back_and_close() -> void:
+	put_back_basket(false)
+	game.menus.close()
+
+
+func _ware_text(p: ShopPlace, ware: Dictionary) -> String:
+	var left := ShopStock.count(_stock, p.shop_id, ware)
+	var tail := "(+%d Gesundheit)" % int(ware["heal"]) if int(ware["heal"]) > 0 else "(%s)" % ShopWare.KIND_TEXT.get(String(ware.get("kind", "")), "")
+	if left <= 0:
+		return "%s   ausverkauft" % ware["name"]
+	var stock := "" if ShopStock.unlimited(ware) else "   noch %d" % left
+	return "%s   %s   %s%s" % [ware["name"], ShopWare.euro(float(ware["price"])), tail, stock]
+
+
+func _quick_buy(p: ShopPlace, ware: Dictionary) -> void:
+	buy(p, ware)
+	for e in _buy_buttons:
+		if is_instance_valid(e[0]):
+			(e[0] as Button).text = _ware_text(p, e[1])
+
+
 func buy(p: ShopPlace, ware: Dictionary) -> bool:
-	if not GameState.spend_dirty(float(ware["price"])):
+	if ShopStock.count(_stock, p.shop_id, ware) <= 0:
+		game.hud.toast("%s ist ausverkauft." % ware["name"], "warn")
+		return false
+	var price := float(ware["price"])
+	if not ShopWare.pay(price):
 		game.hud.toast("Zu wenig Bargeld.", "warn")
 		return false
-	GameState.heal(float(ware["heal"]))
-	game.hud.toast("%s: +%d Gesundheit" % [ware["name"], int(ware["heal"])], "gain")
+	ShopStock.change(_stock, p.shop_id, ware, -1)
+	game.hud.toast(ShopWare.apply(ware, p, _bag_add), "gain")
 	_refresh_money()
-	Events.send("shop_bought", {"shop": p, "ware": ware["name"], "price": float(ware["price"])})
+	Events.send("shop_bought", {"shop": p, "ware": ware["name"], "price": price})
 	return true
 
 
 func _refresh_money() -> void:
 	if _money_label != null and is_instance_valid(_money_label):
-		_money_label.text = "Bargeld: %s" % _euro(GameState.dirty)
+		_money_label.text = "Bargeld: %s" % ShopWare.euro(GameState.dirty + GameState.clean)
 
 
 func _euro(v: float) -> String:
-	return ("%.2f €" % v).replace(".", ",")
+	return ShopWare.euro(v)
+
+
+# --- Testmenü ---
+
+## Einträge fürs Testmenü (Ereignis `cheats_collect`): zu jedem Laden springen (nach Art) und die Ladenzeit stellen.
+func _on_cheats_collect(d: Dictionary) -> void:
+	if not d.has("add") or not d.has("place"):
+		return
+	var add: Callable = d["add"]
+	var place: Callable = d["place"]
+	var kinds_seen := {}
+	for p in places:
+		var pl: ShopPlace = p
+		if kinds_seen.has(pl.kind):
+			continue
+		kinds_seen[pl.kind] = true
+		place.call("Zu %s (%s)" % [pl.title, String(pl.kind_def.get("label", pl.kind))], pl.door_pos)
+	add.call("Läden", "Ladenzeit: Mitternacht", func() -> String: return _set_hour_cheat(0.0))
+	add.call("Läden", "Ladenzeit: Mittag", func() -> String: return _set_hour_cheat(12.0))
+	add.call("Läden", "Läden auffüllen", func() -> String:
+		_stock.clear()
+		if _current != null:
+			# Wer gerade im Laden steht: das Regal hier sofort neu anlegen (sonst zählt `change` ins Leere).
+			ShopStock.fill(_stock, _current.shop_id, _current.kind_def.get("wares", []), _now_hours(), GameState.day)
+		return "Alle Regale sind wieder voll.")
+
+
+func _set_hour_cheat(h: float) -> String:
+	var dn: Node = game.day_night
+	dn.hold = false
+	dn.hour = h
+	dn.target_hour = h
+	GameState.hour = h
+	if dn.has_method("apply"):
+		dn.call("apply")
+	return "Uhrzeit: %d Uhr" % int(h)
 
 
 # --- Spielstand ---
 
 func _save() -> Dictionary:
-	return {"inside": _current.shop_id if _current != null else ""}
+	# Was im Korb liegt, gehört beim Laden wieder ins Regal (der Korb selbst wird nicht gespeichert).
+	var st := _stock.duplicate(true)
+	if _current != null:
+		for w in _basket:
+			ShopStock.change(st, _current.shop_id, w, 1)
+	return {"inside": _current.shop_id if _current != null else "", "stock": st, "bag": _bag}
 
 
 func _load(d: Dictionary) -> void:
 	_saved_inside = String(d.get("inside", ""))
+	_stock = ShopStock.sanitize(d.get("stock", {}))
+	_bag = clampi(int(d.get("bag", 0)), 0, ShopBalance.BAG_MAX)
 
 
 func _reset() -> void:
 	_saved_inside = ""
+	_stock.clear()
+	_bag = 0
+	_basket.clear()
+	_closing_t = -1.0
+	if robbery_ext != null:
+		robbery_ext.reset()
 	if _current != null:
 		_finish_leaving(_current)
+	_refresh_basket_hud()                       # sonst bliebe die Korb-Anzeige des alten Spiels stehen

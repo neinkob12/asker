@@ -18,7 +18,7 @@ func _initialize() -> void:
 	floor_body.add_child(fcs)
 	floor_body.position = Vector3(0, -1, 3000)
 	root.add_child(floor_body)
-	var v: Vehicle = main.spawn_vehicle(MODEL, Color(0.1, 0.25, 0.5), Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 3000)))
+	var v = main.spawn_vehicle(MODEL, Color(0.1, 0.25, 0.5), Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 3000)))
 	# Straße suchen: Raycast, ob Boden da ist
 	var space := root.world_3d.direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0, 5, 0), v.global_position + Vector3(0, -5, 0), 1))
@@ -29,24 +29,24 @@ func _initialize() -> void:
 		await physics_frame
 	print("ruhend: y=%.3f, Raeder y:" % v.global_position.y)
 	for w in v.wheels:
-		var ground := w.global_position.y - w.wheel_radius
+		var ground: float = w.global_position.y - w.wheel_radius
 		var gh: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(w.global_position, w.global_position + Vector3(0, -3, 0), 1))
 		print("  Boden y=", gh.get("position", Vector3.ZERO).y)
 		print("  Rad %s Nabe=%.3f unten=%.3f Kontakt=%s" % [w.name, w.global_position.y, ground, w.is_in_contact()])
-	var p0 := v.global_position
+	var p0: Vector3 = v.global_position
 	v.test_input = Vector2(1, 0)
 	var t := 0.0
 	var reached := {}
 	for i in 60 * 14:
 		await physics_frame
 		t += 1.0 / 60.0
-		var kmh := v.forward_speed() * 3.6
+		var kmh: float = v.forward_speed() * 3.6
 		for mark in [50, 100]:
 			if kmh >= mark and not reached.has(mark):
 				reached[mark] = t
 	print("Beschleunigung: ", reached, " Endtempo km/h=%.1f" % (v.forward_speed() * 3.6), " Strecke m=%.1f" % v.global_position.distance_to(p0))
 	v.test_input = Vector2(1, 1)
-	var yaw0 := v.rotation.y
+	var yaw0: float = v.rotation.y
 	for i in 90:
 		await physics_frame
 	print("Lenken links 1,5 s: Kursaenderung Grad=%.1f, Tempo km/h=%.1f, Lage up.y=%.2f" % [rad_to_deg(angle_difference(yaw0, v.rotation.y)), v.forward_speed() * 3.6, v.global_transform.basis.y.y])

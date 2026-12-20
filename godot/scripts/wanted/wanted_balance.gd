@@ -1,0 +1,143 @@
+class_name WantedBalance
+extends RefCounted
+## Stellwerte des Systems „Fahndung“ (Auftrag 55, Strang `wanted`): Zeugen, Fahndungsstufen, Streifenwagen, Straßensperren,
+## Rettungsdienst und Feuerwehr. Zeiten in Sekunden (echte Zeit), Längen in Metern. Größer/kleiner steht jeweils am Wert.
+## Jede Neuerung hat einen eigenen Schalter; steht er auf `false`, läuft das Spiel wie vorher.
+
+# --- Schalter ---
+const ENABLED := true                    # ganzes System (false: nichts davon läuft, die Streife bleibt wie in Auftrag 54)
+const WITNESSES_ENABLED := true          # Zeugen rufen die Polizei (false: Verbrechen zählt nur, wenn eine Streife es sieht)
+const CARS_ENABLED := true               # Streifenwagen und Straßensperren (false: nur Beamte zu Fuß, wie vorher)
+const EMS_ENABLED := true                # Rettungswagen und Sanitäter
+const FIRE_ENABLED := true               # Feuerwehr bei brennenden Autos
+const HUD_ENABLED := true                # Sterne und Richtungspfeil
+
+# --- Zeugen ---
+const WITNESS_RANGE := 30.0              # so weit sieht ein Zeuge ein Verbrechen (Meter); größer = mehr Meldungen
+const WITNESS_FOV_DEG := 110.0           # Blickkegel, volle Breite in Grad; ein Zeuge schaut dorthin, wohin sein Körper zeigt
+const WITNESS_NEAR := 3.5                # so nah merkt jeder etwas, auch im Rücken (Schlag, Schuss neben dem Ohr)
+const WITNESS_EYE := 1.55                # Augenhöhe für die Sichtlinie
+const WITNESS_CALL_MIN := 3.0            # so lange dauert der Anruf (Sekunden, gewürfelt zwischen beiden)
+const WITNESS_CALL_MAX := 8.0
+const WITNESS_MAX := 4                   # so viele rufen gleichzeitig an; größer = schneller Alarm bei Gedränge
+const WITNESS_PER_CRIME := 2             # so viele Zeugen kommen aus einem Verbrechen (die nächsten)
+const WITNESS_COOLDOWN := 25.0           # derselbe Passant ruft frühestens nach so langer Zeit wieder an
+const WITNESS_FLEE_ABORT := 48.0         # läuft der Zeuge weiter als das vom Ort weg (er flieht), bricht der Anruf ab
+const WITNESS_SEED := 55011              # fester Samen der Würfe (Dauer des Anrufs)
+const REPORT_BONUS := 0.15               # jede weitere Meldung in den letzten 20 s zählt so viel mehr
+
+## Verbrechen: `points` (Fahndungswert, wenn es einer sieht und meldet), `attention` (kommt an die Streife, wenn gemeldet).
+const CRIMES := {
+	"shot": {"points": 14.0, "attention": 40.0, "text": "Schüsse"},
+	"kill": {"points": 38.0, "attention": 80.0, "text": "Ein Toter"},
+	"run_over": {"points": 22.0, "attention": 55.0, "text": "Jemand wurde überfahren"},
+	"robbery": {"points": 40.0, "attention": 85.0, "text": "Überfall"},
+	"car_theft": {"points": 12.0, "attention": 35.0, "text": "Autodiebstahl"},
+	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
+	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
+	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},
+}
+const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
+const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert
+const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Autoraub (`carjack_police_called`)
+const EMERGENCY_THEFT_ENABLED := true     # Einsatzfahrzeuge (Streife, Rettung, Feuerwehr) lassen sich klauen (false: nur Autos)
+const EMERGENCY_THEFT_POINTS := 40.0      # wer einen Einsatzwagen nimmt, fällt sofort auf: so viel Fahndungswert
+
+# --- Fahndungsstufen ---
+const HEAT_MAX := 160.0                  # der Fahndungswert hat eine Obergrenze
+const STAR_AT := [24.0, 46.0, 68.0, 92.0, 118.0]   # ab diesem Wert gilt Stufe 1 bis 5
+const ATTENTION_TO_HEAT := 0.9           # die Aufmerksamkeit der Streife (0 bis 100) hebt den Wert mindestens auf dieses Vielfache
+const DECAY := [0.0, 0.95, 0.72, 0.55, 0.42, 0.32]    # Wert je Sekunde, der außer Sicht abfällt, je Stufe (höher = schneller ruhig)
+const LOST_SIGHT_GRACE := 4.0            # so lange nach der letzten Sichtung fällt der Wert noch nicht
+const SHOP_DECAY := 4.0                  # im Laden fällt er so viel schneller (Verstecken)
+const SWAP_DECAY := 2.5                  # nach einem Fahrzeugwechsel (Täterbeschreibung passt nicht mehr) so viel schneller
+const HIDDEN_DECAY := 1.4                # weit vom letzten bekannten Ort und außer Sicht: so viel schneller
+const HIDDEN_DISTANCE := 60.0
+const SEEN_RAISE_LEVEL := 2              # ab dieser Stufe erkennt jede Streife, die dich (passend zur Beschreibung) sieht, sofort
+const ATTENTION_ON_SIGHT := 70.0         # dann steigt die Aufmerksamkeit mindestens darauf (= Verfolgung)
+const REPORT_ATTENTION_MAX := 60.0       # eine Meldung hebt die Aufmerksamkeit höchstens darauf (die Streife kennt nur den Ort, nicht dich)
+const RECOGNIZE_TIME := 3.0              # so lange muss eine Streife dich in einem neuen Fahrzeug sehen, bis sie das neue Bild hat
+
+# --- Streife zu Fuß ---
+const SEARCH_SECONDS := 40.0             # so lange sucht die Streife am letzten bekannten Ort
+const SEARCH_FROM_LEVEL := 1             # ab dieser Stufe geht die Streife zum letzten bekannten Ort
+
+# --- Streifenwagen und Sperren ---
+const CARS_BY_LEVEL := [0, 0, 1, 3, 4, 6]    # so viele Streifenwagen gleichzeitig im Einsatz je Stufe
+const CARS_MAX := 6                      # nie mehr als so viele Streifenwagen
+const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 3, 5]  # so viele Straßensperren an Ausfahrten je Stufe
+const FIRST_CAR_DELAY := 2.0             # so lange nach Erreichen der Stufe fährt der erste Wagen los
+const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Wagen
+const OFFICERS_PER_CAR := 3              # so viele Beamte steigen aus
+const EXIT_STAGGERED := true             # Beamte steigen nacheinander aus, an ihrer Tür (false: wie vorher, sofort am Schlag)
+const EXIT_FIRST := 0.4                  # so lange nach dem Halten steigt der erste Beamte aus (Sekunden)
+const EXIT_STAGGER := 0.45               # jeder weitere Beamte so viel später (Fahrer zuerst, dann die Beifahrerseite)
+const EXIT_WALK := 1.2                   # Gehtempo beim Aussteigen (Meter je Sekunde)
+const OFFICERS_MAX := 14                 # nie mehr als so viele Beamte auf der Karte (Streife, Verstärkung, Wagen)
+const CAR_STAY := 110.0                  # so lange bleibt ein Wagen am Ort, dann fährt er weiter (Sekunden)
+const CAR_LEAVE_AFTER := 10.0            # sinkt die Stufe unter 3, fährt er nach so langer Zeit ab
+const CAR_RELEASE_DISTANCE := 6.0        # Beamte steigen so weit neben dem Wagen aus
+const BLOCK_MIN_PLAYER := 38.0           # Sperren stehen nie näher als das am Spieler
+const BLOCK_BACK := 18.0                 # Abstand der Sperre vor dem Ende der Ausfahrtsspur (Meter)
+const BLOCK_STAY := 180.0                # so lange hält eine Sperre, wenn die Stufe nicht fällt
+const HOSTILE_AT_LEVEL := 4              # ab dieser Stufe schießen die Beamten sofort (feindlich ohne Warnung)
+const HOSTILE_REFRESH := 12.0            # Dauer, die die Streife dann bewaffnet bleibt (wird aufgefrischt)
+const SURROUND_FROM_LEVEL := 3            # ab dieser Stufe fahren die Wagen von verschiedenen Seiten an (umzingeln)
+const SURROUND_RADIUS := 28.0            # Abstand der Zielpunkte vom letzten bekannten Ort (Meter); 0 = alle zum selben Punkt
+
+# --- Strang police3: Rammen, Deckung, Funkruf (jeder Teil einzeln abschaltbar) ---
+const RAM_ENABLED := true                # Streifenwagen schubsen das Spielerauto seitlich am Heck an (false: wie vorher)
+const RAM_FROM_LEVEL := 3                # ab dieser Stufe
+const RAM_RANGE := 5.5                   # so nah (Meter, Mitte zu Mitte) muss der Streifenwagen am Spielerauto sein
+const RAM_COOLDOWN := 7.0                # Abklingzeit je Streifenwagen (Sekunden); größer = seltener
+const RAM_IMPULSE := 5.5                 # seitlicher Schubs in m/s Geschwindigkeitsänderung (klein: ein Schubs, kein Wegschleudern)
+const RAM_IMPACT := 9.0                  # Aufprallgeschwindigkeit für das Schadenssystem (m/s); Schaden ergibt sich aus `Balance`
+const RAM_MIN_SPEED := 3.0               # steht das Spielerauto, wird nicht gerammt
+const COVER_ENABLED := true              # Beamte gehen hinter ihren Streifenwagen in Deckung und zielen von dort (false: wie vorher)
+const COVER_FROM_LEVEL := 3
+const COVER_BEHIND := 1.6                # so weit hinter der Karosserie (von der Fahndungsstelle aus gesehen) steht der Beamte
+const COVER_HOLD := 14.0                 # so lange bleiben sie in Deckung, dann rücken sie vor (Sekunden)
+const COVER_RAIL_CLEAR := 3.5            # Deckung liegt mindestens so weit von Gleisen weg (Meter)
+const RADIO_ENABLED := true              # ein Schuss in Sichtweite einer Streife ruft Verstärkung früher (false: wie vorher)
+const RADIO_RANGE := 55.0                # so weit darf der Beamte vom Schuss weg sein
+const RADIO_DELAY := 0.5                 # der nächste Wagen fährt nach so langer Zeit los (statt nach dem normalen Abstand)
+const RADIO_EXTRA_CARS := 1              # so viele Wagen zusätzlich, solange der Funkruf gilt
+const RADIO_STAY := 45.0                 # so lange gilt der Funkruf (Sekunden)
+
+# --- Strang police5: Verhalten der Beamten zu Fuß (jeder Teil einzeln abschaltbar) ---
+const KEEP_DISTANCE_ENABLED := true      # feindliche Beamte halten Abstand statt auf die Füße des Spielers zu laufen (false: wie vorher)
+const KEEP_DISTANCE := 8.0               # so nah kommt ein feindlicher Beamte dem Spieler (Meter, flach); darin zielt er
+const SPREAD_ENABLED := true             # die Beamten eines Wagens bekommen je eigene Deckung und Vorrückpunkt (false: alle auf einen Punkt)
+const SPREAD_STEP := 2.2                 # Abstand zwischen zwei Beamten eines Wagens beim Vorrücken (Meter, seitlich)
+
+# --- Rettungsdienst ---
+const EMS_DELAY_MIN := 6.0               # so lange nach dem Unfall, bis ein Wagen losfährt (Sekunden, gewürfelt)
+const EMS_DELAY_MAX := 11.0
+const EMS_MAX := 2                       # so viele Rettungswagen gleichzeitig
+const EMS_CREW := 2                      # Sanitäter je Wagen
+const EMS_TREAT_TIME := 4.5              # so lange dauert die Behandlung
+const EMS_WALK_TIMEOUT := 22.0           # so lange darf der Weg zum Verletzten dauern, sonst gilt er als erreicht
+const EMS_REACH := 1.9                   # so nah am Verletzten gilt er als erreicht
+const EMS_COVER_AFTER := 3.0             # so lange nach Ankunft decken sie einen Toten zu
+const EMS_REMOVE_AFTER := 22.0           # so lange liegt ein zugedeckter Toter noch, dann ist er weg (kein langes Verweilen)
+const EMS_REVIVE_HEALTH := 0.5           # Anteil der Gesundheit nach der Behandlung
+const EMS_RETURN_TIMEOUT := 18.0         # so lange darf der Rückweg zum Wagen dauern, dann verschwindet die Crew trotzdem
+const EMS_SCAN := 1.0                    # so oft sucht das System nach Verletzten
+const EMS_FORGET := 120.0                # so lange wird ein Verletzter, der nicht versorgt werden kann, noch gemerkt
+const EMS_SEED := 55021
+const BLANKET_COLOR := Color(0.78, 0.72, 0.5)    # Rettungsdecke (silbrig gelb)
+const BLANKET_SIZE := Vector3(0.75, 0.06, 1.85)
+
+# --- Feuerwehr ---
+const FIRE_DELAY := 9.0                  # so lange nach dem Brandbeginn bis der Wagen losfährt
+const FIRE_TRUCKS_MAX := 1
+const FIRE_TREAT_TIME := 6.0             # so lange löscht die Mannschaft
+const FIRE_REACH := 5.5                  # so nah am Wrack stehen sie beim Löschen
+const FIRE_CREW := 2
+
+# --- Anzeige ---
+const HUD_TOP := 64.0                    # Abstand der Sterne vom oberen Rand
+const STAR_SIZE := 30                    # Schriftgröße der Sterne
+const ARROW_FROM_LEVEL := 3              # ab dieser Stufe zeigt ein Pfeil am Rand zur nächsten Streife
+const ARROW_MARGIN := 46.0               # Abstand des Pfeils vom Bildrand
+const ARROW_NEAR := 14.0                 # näher als das ist keine Richtung nötig (Pfeil aus)

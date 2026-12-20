@@ -17,6 +17,9 @@ const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie 
 const GETUP_BLEND_IN := 0.3
 const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
+const CURB_STEP := 0.22          # höchste Kante (m), die ein Passant selbst hinaufsteigt (Bordstein)
+const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender mit `flee_min` für sein Ziel
+const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
 const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
 const ANIM_WALK_SPEED := 0.85
@@ -60,6 +63,7 @@ var blend: PoseBlend
 var pause_time := 1.0
 var state_time := 0.0
 var wander_time := 0.0
+var _walk_heading := NAN                   # Richtung des letzten Spaziergangs (rad in der Bodenebene), siehe `_wander_angle`
 var rng := RandomNumberGenerator.new()
 var speed_now := 0.0
 var _step_last_pos := Vector3.ZERO
@@ -90,6 +94,14 @@ var path_timer := 0.0
 var player_ref: Node3D
 var gawk_left := 0.0
 var flee_left := 0.0
+## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
+var flee_min := 0.0
+var _prog_pos := Vector3.ZERO
+var _prog_t := 0.0
+var _prog_stuck := 0.0
+var _hops := 0
+var _repick_cd := 0.0
+var no_avoid_left := 0.0          # solange > 0 ohne Ausweichen gehen (festgefahrene Flucht)
 var can_get_up_always := false
 var hit_dir := Vector3.BACK
 var stagger_vel := Vector3.ZERO
@@ -137,13 +149,45 @@ var last_zone := ""                     # Zone des letzten Schusstreffers: "head
 var threat_mode := "up"                 # "up" Hände hoch, "duck" ducken (solange State.THREAT)
 var threat_left := 0.0
 var threat_from := Vector3.ZERO
+var wallet_t := -1.0                    # >= 0: die Figur greift nach der Geldbörse (Sekunden seit Beginn), Auftrag rob2
+var wallet_prop: MeshInstance3D = null
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
+var gait_stride := 1.0                  # Schrittlänge dieser Figur (PersonStyle); kleiner = längere Schritte
 var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
 var path_i := 0
 var gun_prop: BoneAttachment3D
 var gun_flash: Node3D
 var _flash_left := 0.0
+# Stufe nach Abstand (Auftrag 55, Teil B, `ActorLod`): 0 nah voll, 1 mittel (kein Blick, kein Schatten), 2 fern (eingefroren, ohne Ausweichen)
+var detail := 0
+var _shadow_orig := {}                 # Instanz-ID des Netzes -> ursprüngliche Schattenwahl
+var _frozen_anim := false
+var _frozen_mode := 1
+
+# --- Wunden und Verletzungen (Auftrag 55, Strang „gore“; alle Zahlen in `GoreBalance`) ---
+var wound_parts: Array[String] = []     # Körperteile mit Wunden ("chest", "arm" …); leer = unverletzt
+var wound_count := 0
+var bleeding := false                   # verliert Gesundheit (`bleed_rate` je Sekunde), bis Hilfe kommt oder die Wunde gerinnt
+var bleed_rate := 0.0
+var bleed_clot_left := INF              # so lange noch, dann gerinnt eine leichte Wunde von selbst
+var bleed_event_t := 0.0
+var limp := 0.0                         # 0 bis 1: Bein getroffen, humpelt (langsamer, schaukelt)
+var limp_side := "R"
+var limp_phase := 0.0
+var limp_now := 0.0                     # gerade sichtbares Schaukeln (weich)
+var crawling := false                   # liegt (State.KO) und kriecht weg
+var crawl_pending := false              # soll nach dem Fallen kriechen
+var crawl_t := 0.0
+var crawl_left := 0.0
+var crawl_dir := Vector3.FORWARD
+var crawl_poses: Array = []
+var hold_part := ""                     # Hand an der Wunde: "chest", "belly", "arm", "leg" ("" = nein)
+var hold_side := "R"
+var no_aim_left := 0.0                  # Polizist mit Treffer im Arm: so lange kann er nicht zielen
+var cry_cd := 0.0
+var last_part := ""
 
 
 func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> void:
@@ -162,7 +206,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	cs.shape = cap
 	cs.position.y = 0.86
 	add_child(cs)
-	look = PersonLook.roll(seed_value, role)
+	look = PersonLook.roll(seed_value, String(_outfit.get("outfit", role)))     # Auftrag 55: Aussehen darf von der Rolle abweichen (Galerie)
 	model = PersonModel.instance(look)
 	var s: float = look["scale"]
 	model.scale = Vector3(s, s, s)
@@ -239,6 +283,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	hands_layer.main_right = main_right
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
+	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)
 
 
 func _build_tree() -> void:
@@ -273,7 +318,7 @@ func _set_move_anim(speed: float) -> void:
 		var jog_scale := speed / ANIM_JOG_SPEED
 		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
 		anim_scale = lerpf(1.0, anim_scale, walk_amt)
-	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale, 0.4, 1.9))
+	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale / gait_stride, 0.4, 1.9))
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -300,14 +345,18 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
-	_footsteps()
+	if detail < 2:
+		_footsteps()
 	match state:
 		State.PAUSE:
 			_do_pause(delta)
 		State.WANDER:
-			_do_move(delta, WALK_SPEED)
+			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
 		State.FLEE:
-			_do_move(delta, FLEE_SPEED * (CrimeBalance.WOUNDED_SPEED if wounded else 1.0))
+			var flee_factor: float = CrimeBalance.WOUNDED_SPEED if wounded else 1.0
+			if limp > 0.0:
+				flee_factor = minf(flee_factor, GoreBalance.LIMP_SPEED)
+			_do_move(delta, FLEE_SPEED * flee_factor)
 		State.STAGGER:
 			_do_stagger(delta)
 		State.RAGDOLL:
@@ -315,9 +364,13 @@ func _physics_process(delta: float) -> void:
 		State.GETUP:
 			_do_getup(delta)
 		State.KO:
-			_tick_settle(delta)
-			if state_time > (6.0 if role != "civil" else 14.0):
-				_fade_and_respawn()
+			if crawling:
+				_do_crawl(delta)
+			else:
+				_tick_settle(delta)
+				# Wer noch blutet, bleibt liegen, bis er verblutet ist oder Hilfe kommt (`treat`)
+				if state_time > (6.0 if role != "civil" else 14.0) and not bleeding:
+					_fade_and_respawn()
 		State.DEAD:
 			_tick_settle(delta)
 			if state_time > CrimeBalance.DEAD_LINGER:
@@ -334,10 +387,16 @@ func _physics_process(delta: float) -> void:
 			_do_fight(delta)
 		State.SIT:
 			_do_sit(delta)
-	_update_look(delta)
-	_update_layers(delta)
-	_update_lod(delta)
+	_tick_wounds(delta)   # Wunden (Blut, Verbluten) laufen auch bei weit entfernten Figuren weiter
+	if detail == 0:
+		_update_look(delta)
+	if detail < 2:
+		_update_layers(delta)
+		_update_lod(delta)
+		if figure_life != null:
+			figure_life.step(delta)
 	_update_gun(delta)
+	_update_wallet(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
@@ -347,6 +406,11 @@ func _physics_process(delta: float) -> void:
 
 ## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
 func _avoid(desired: Vector3) -> Vector3:
+	if no_avoid_left > 0.0:
+		no_avoid_left -= get_physics_process_delta_time()
+		return desired
+	if detail >= 2:
+		return desired          # ferne Figuren rechnen kein Ausweichen (Auftrag 55, Teil B)
 	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
 	agent.velocity = desired
 	if not has_safe:
@@ -379,9 +443,116 @@ func _do_pause(delta: float) -> void:
 		_set_walk_call(walk_call and rng.randf() < 0.7)
 
 
+func _flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Bordsteinhilfe: Wer gehen will, aber an einer niedrigen Kante hängt (Fahrbahn zum Gehweg, bis `CURB_STEP` hoch), steigt hinauf.
+## Nur wenn er gegen eine Wand läuft und deutlich langsamer ist als gewollt; sonst kostet es nichts.
+func _curb_help(from_pos: Vector3, wanted: Vector3, delta: float) -> void:
+	var want := Vector2(wanted.x, wanted.z)
+	if want.length() < 0.5 or not is_on_wall():
+		return
+	var got := Vector2(global_position.x - from_pos.x, global_position.z - from_pos.z).length() / maxf(delta, 0.0001)
+	if got > want.length() * 0.5:
+		return
+	var step_dir := Vector3(want.x, 0.0, want.y).normalized()
+	var ahead := step_dir * 0.45
+	var up := Vector3.UP * CURB_STEP
+	var lifted := global_transform.translated(up)
+	if test_move(global_transform, up):
+		return                                   # darüber ist Decke
+	if test_move(lifted, ahead):
+		return                                   # auch angehoben im Weg: eine echte Wand
+	global_position += up + step_dir * 0.2
+	velocity.y = 0.0
+
+
+## Fortschrittswache der Flucht: Kommt ein Fliehender 0,5 s nicht voran, sucht er ein neues Ziel (ohne Ausweichen); nach 1,5 s macht er einen kurzen
+## Satz entlang des Wegs auf einen Punkt des Navigationsnetzes, statt stehen zu bleiben.
+func _watch_flee(delta: float) -> void:
+	_prog_t += delta
+	if _prog_t < 0.5:
+		return
+	var moved := _flat_dist(global_position, _prog_pos)
+	_prog_pos = global_position
+	var dt := _prog_t
+	_prog_t = 0.0
+	if moved < FLEE_PROGRESS_MIN * dt:
+		_prog_stuck += dt
+	else:
+		_prog_stuck = 0.0
+		_hops = 0
+		return
+	if _prog_stuck >= 1.5:
+		# Immer noch fest: ein kurzer Satz entlang des Wegs auf einen Punkt des Netzes (kein Verschwinden)
+		_prog_stuck = 0.5
+		var map := get_world_3d().navigation_map
+		var next := agent.get_next_path_position()
+		var dir := Vector3(next.x - global_position.x, 0.0, next.z - global_position.z)
+		dir = dir.normalized() if dir.length() > 0.1 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+		_hops += 1
+		if _hops >= 2 and flee_from != Vector3.ZERO:
+			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
+		var hop_to := NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		# Leeres Netz liefert den Ursprung: nie dorthin springen, nur kurze Sätze erlauben
+		if _hops >= 3 and _flat_dist(hop_to, global_position) < 1.0:
+			# Der Satz brachte nichts (Kante des Netzes): reihum andere Richtungen probieren, bis ein Punkt wirklich woanders liegt
+			for k in 6:
+				var a := rng.randf() * TAU
+				var alt := NavigationServer3D.map_get_closest_point(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
+				if _flat_dist(alt, global_position) >= 1.5:
+					hop_to = alt
+					break
+		if is_finite(hop_to.x) and is_finite(hop_to.z) and _flat_dist(hop_to, global_position) < 9.0:
+			global_position = hop_to
+		velocity = Vector3.ZERO
+		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+	elif _prog_stuck >= 0.5 and _prog_stuck - dt < 0.5:
+		no_avoid_left = 2.0
+		_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+
+
+## Fluchtziel für Fahrer: mehrere Richtungen um „weg vom Auslöser“ probieren, auf das Netz legen und das Ziel nehmen, dessen Weg
+## am geradesten von `flee_from` wegführt (kein Umweg um den Block, keine Sackgasse).
+func _flee_goal(map: RID, dist: float) -> Vector3:
+	var away := global_position - flee_from
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+	var best := Vector3.ZERO
+	var best_score := -INF
+	var base_gap := _flat_dist(global_position, flee_from)
+	for i in FLEE_CANDIDATES:
+		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
+		var want := global_position + away.rotated(Vector3.UP, ang) * dist
+		var p := NavigationServer3D.map_get_closest_point(map, want)
+		var path := NavigationServer3D.map_get_path(map, global_position, p, true)
+		if path.size() < 2:
+			continue
+		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
+		var length := 0.0
+		for k in range(1, path.size()):
+			length += _flat_dist(path[k - 1], path[k])
+		var gain := _flat_dist(p, flee_from) - base_gap
+		var score := gain - 0.6 * maxf(length - gain, 0.0)
+		if score > best_score:
+			best_score = score
+			best = p
+	if best == Vector3.ZERO:
+		best = NavigationServer3D.map_get_closest_point(map, global_position + away * dist)
+	return best
+
+
 func _pick_target(dist: float) -> void:
 	var map := get_world_3d().navigation_map
+	if state == State.FLEE and flee_min > 0.0 and flee_from != Vector3.ZERO:
+		if NavigationServer3D.map_get_iteration_id(map) == 0:
+			return                        # noch kein Netz: kein Ziel (sonst läuft die Figur zum Ursprung)
+		agent.target_position = _flee_goal(map, dist)
+		return
 	var angle := rng.randf() * TAU
+	if Balance.WANDER_PURPOSE and state != State.FLEE:
+		angle = _wander_angle(map, dist)
 	var wanted := global_position + Vector3(cos(angle), 0, sin(angle)) * dist
 	if state == State.FLEE and flee_from != Vector3.ZERO:
 		var away := (global_position - flee_from)
@@ -389,13 +560,46 @@ func _pick_target(dist: float) -> void:
 		wanted = global_position + away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * dist
 	var p := NavigationServer3D.map_get_closest_point(map, wanted)
 	agent.target_position = p
+	if state != State.FLEE:
+		_walk_heading = atan2(p.z - global_position.z, p.x - global_position.x)
+
+
+## Spaziergang mit Richtung (19.12.2026, Rückmeldung „Wege der Personen“): Statt in einer ganz zufälligen Richtung zu gehen (und
+## oft an einer Wand oder Kante zu enden, dann kehrt die Figur um), geht ein Passant ungefähr weiter, wohin er schon ging. Von
+## `WANDER_CANDIDATES` Richtungen um seine bisherige Richtung wählt er die, bei der das Ziel auf dem Netz am weitesten weg liegt
+## (nicht in einer Sackgasse), mit kleinem Abzug fürs Abbiegen; selten dreht er um. Eigener Zufall der Figur.
+func _wander_angle(map: RID, dist: float) -> float:
+	var base := _walk_heading if not is_nan(_walk_heading) else rng.randf() * TAU
+	var best := base
+	var best_score := -1.0e9
+	for i in Balance.WANDER_CANDIDATES:
+		var a := base + rng.randf_range(-1.0, 1.0) * Balance.WANDER_TURN
+		if i == Balance.WANDER_CANDIDATES - 1 and rng.randf() < Balance.WANDER_UTURN_CHANCE:
+			a = base + PI + rng.randf_range(-0.4, 0.4)
+		var w := global_position + Vector3(cos(a), 0, sin(a)) * dist
+		var q := NavigationServer3D.map_get_closest_point(map, w)
+		var reach := _flat_dist(q, global_position)
+		var score := reach - absf(wrapf(a - base, -PI, PI)) * Balance.WANDER_TURN_COST
+		if score > best_score:
+			best_score = score
+			best = a
+	return best
 
 
 func _do_move(delta: float, speed: float) -> void:
 	wander_time += delta
+	_repick_cd -= delta
 	if state == State.FLEE:
 		flee_left -= delta
-	if agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+	if state == State.FLEE and flee_min > 0.0 and (agent.is_navigation_finished() or flee_left <= 0.0) and _flat_dist(global_position, flee_from) < flee_min:
+		# Noch zu nah am Auslöser: weiter weglaufen, nie am Bordstein oder nach Ablauf der Zeit stehen bleiben
+		flee_left = Balance.FLEE_TIME
+		_prog_stuck = 0.0
+		if _repick_cd <= 0.0:
+			_repick_cd = 0.4        # höchstens alle 0,4 s neu wählen (leeres Netz, Insel: sonst jedes Bild sieben Wegsuchen)
+			_pick_target(flee_min + rng.randf_range(20.0, 40.0))
+	elif agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+		flee_min = 0.0
 		state = State.PAUSE
 		pause_time = rng.randf_range(1.5, 6.0)
 		_set_walk_call(false)
@@ -406,10 +610,16 @@ func _do_move(delta: float, speed: float) -> void:
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
 	var target_vel := _avoid(dir * sp)
+	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
+		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
 	velocity.x = move_toward(velocity.x, target_vel.x, 5.0 * delta)
 	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
 	_apply_gravity(delta)
+	var from_pos := global_position
 	move_and_slide()
+	_curb_help(from_pos, target_vel, delta)
+	if state == State.FLEE and flee_min > 0.0:
+		_watch_flee(delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
@@ -432,6 +642,9 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 	health -= damage
 	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -3.0)
 	provoked.emit(attacker_pos)
+	if GoreBalance.ENABLED and damage > 0.0 and health < Balance.PED_HEALTH * 0.5:
+		# Faustschlag, der blutig war: nur ein Hinweis (Blut an den Händen des Spielers), keine Wunde
+		Events.send("ped_wounded", {"ped": self, "melee": true, "severity": 0.2, "site": {}, "part": "head", "dir": direction})
 	if health <= 0.0:
 		_begin_stagger(direction)
 		return
@@ -462,6 +675,11 @@ func _begin_flee() -> void:
 	state_time = 0.0
 	wander_time = 0.0
 	flee_left = Balance.FLEE_TIME
+	if flee_min <= 0.0 and flee_from != Vector3.ZERO:
+		# Wer auf der Fahrbahn erschrickt (außerhalb des Gehweg-Netzes), flieht mit Zielwahl und Fortschrittswache bis auf den Gehweg und weiter
+		var np := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, global_position)
+		if _flat_dist(np, global_position) > 0.5:
+			flee_min = 30.0
 	_pick_target(rng.randf_range(25.0, 45.0))
 
 
@@ -742,6 +960,68 @@ func _update_look(delta: float) -> void:
 	anim_tree.set(PedAnim.P_SIT_VAR, sit_talk)
 
 
+## Stufe der Aktualisierung (Auftrag 55, Teil B; gesetzt von `ActorLod`): 0 nah (alles), 1 mittel (kein Blick, kein Schatten),
+## 2 fern (Animation und Skelett eingefroren, keine Ausweichrechnung). Ferne Figuren gleiten in ihrer letzten Pose über den Weg.
+func set_detail(level: int) -> void:
+	level = clampi(level, 0, 2)
+	if level == detail:
+		return
+	var was := detail
+	detail = level
+	if (was == 0) != (level == 0):
+		_set_shadows(level == 0)
+	if level >= 1 and look_pose != null:
+		look_w = 0.0
+		look_pose.weight = 0.0
+	if level == 2:
+		_freeze_far()
+	elif was == 2:
+		_thaw_far()
+
+
+func _set_shadows(on: bool) -> void:
+	if model == null or not is_instance_valid(model):
+		return
+	# Netze, die später dazukommen (Zigarette, Handy, Wunden) oder wegfallen, werden bei jedem Wechsel neu gelesen; gemerkt wird der
+	# ursprüngliche Wert (manches wirft von Haus aus keinen Schatten). Freigegebene Netze nie über eine getypte Variable anfassen.
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var id := n.get_instance_id()
+		if not _shadow_orig.has(id):
+			_shadow_orig[id] = (n as MeshInstance3D).cast_shadow
+		(n as MeshInstance3D).cast_shadow = _shadow_orig[id] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for id in _shadow_orig.keys():
+		if not is_instance_id_valid(id):
+			_shadow_orig.erase(id)
+
+
+func _freeze_far() -> void:
+	if state in [State.RAGDOLL, State.GETUP, State.KO, State.DEAD, State.STAGGER]:
+		detail = 1               # wer fällt oder liegt, wird nicht eingefroren
+		return
+	_frozen_anim = anim_tree != null and anim_tree.active
+	if _frozen_anim:
+		anim_tree.active = false
+	if skeleton != null:
+		_frozen_mode = skeleton.modifier_callback_mode_process
+		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if agent != null:
+		agent.avoidance_enabled = false
+	has_safe = false
+
+
+func _thaw_far() -> void:
+	if skeleton != null:
+		skeleton.modifier_callback_mode_process = _frozen_mode as Skeleton3D.ModifierCallbackModeProcess
+	if _frozen_anim and anim_tree != null and state not in [State.RAGDOLL, State.KO, State.DEAD]:
+		anim_tree.active = true
+		# Wer sitzt, setzt sich nicht plötzlich aufrecht in die Bank (der Zustand lief eingefroren weiter)
+		PedAnim.playback(anim_tree).start(&"Sit" if (state == State.SIT and sit_stage < 2) else &"Stand")
+	_frozen_anim = false
+	if agent != null:
+		agent.avoidance_enabled = true
+	has_safe = false
+
+
 ## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
 func _update_lod(delta: float) -> void:
 	if anim_tree == null or not anim_tree.active:
@@ -765,6 +1045,8 @@ func _update_lod(delta: float) -> void:
 ## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
 ## mit den Geschwindigkeiten aus der Animation weiter.
 func _begin_stagger(direction: Vector3) -> void:
+	if detail >= 2:
+		set_detail(1)
 	_stop_all()
 	phone_mode = false
 	phone.amount = 0.0
@@ -798,6 +1080,8 @@ func _do_stagger(delta: float) -> void:
 
 
 func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
+	if detail >= 2:
+		set_detail(1)           # eine ferne, eingefrorene Figur taut vor dem Sturz auf (Auftrag 55, Teil B)
 	_stop_all()
 	phone_mode = false
 	phone.amount = 0.0
@@ -838,6 +1122,10 @@ func _do_ragdoll(delta: float) -> void:
 	if not blown and ragdoll_rest_time < 0.25 and state_time < RAGDOLL_MAX_TIME:
 		return
 	var clean := not blown and LyingCheck.is_clean(ragdoll, skeleton, global_position.y)
+	if crawl_pending and not dead and not blown:
+		crawl_pending = false
+		_begin_crawl()
+		return
 	if dead or stay_down:
 		# Erschossen oder schwer verletzt: bleibt liegen (die Würfel unten werden dafür nicht gebraucht)
 		if clean:
@@ -989,6 +1277,7 @@ func _do_getup(delta: float) -> void:
 
 
 func _fade_and_respawn() -> void:
+	_clear_wounds()
 	dead = false
 	stay_down = false
 	wounded = false
@@ -1037,6 +1326,7 @@ func _caps() -> Dictionary:
 		c["wall"] = not lean_wall.is_empty()
 	if role == "civil" and not Seats.list.is_empty():
 		c["seat"] = not Seats.nearest_free(global_position, Balance.ACT_SIT_RADIUS).is_empty()
+	c["coffee"] = String(look.get("carry", "")) == "coffee"     # Auftrag 55: nur wer einen Becher hat
 	return c
 
 
@@ -1465,7 +1755,7 @@ func is_protected() -> bool:
 ## Getroffene humpelnd (Verkäufer heben die Hände, Polizisten bleiben stehen). Hein und der Waffenhändler nehmen keinen Schaden.
 func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos: Vector3, zone_mults := {}) -> Dictionary:
 	var zone := zone_of(hit_pos)
-	var result := {"zone": zone, "damage": 0.0, "killed": false, "ped": self}
+	var result := {"zone": zone, "damage": 0.0, "killed": false, "ped": self, "part": ""}
 	if dead or state == State.DEAD:
 		if state == State.RAGDOLL:
 			Ragdoll.push(ragdoll, direction, 0.3)
@@ -1476,28 +1766,50 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 	var dealt := damage * mult
 	result["damage"] = dealt
 	last_zone = zone
+	# Wo genau? Der nächste Körperabschnitt des Skeletts (Kopf, Brust, Bauch, Arm, Bein; links/rechts)
+	var site: Dictionary = WoundSite.find(self, hit_pos, direction, zone) if GoreBalance.ENABLED else {}
+	var part := String(site.get("part", ""))
+	if part == "":
+		part = "head" if zone == "head" else ("leg" if zone == "legs" else "chest")
+	var side := String(site.get("side", ""))
+	result["part"] = part
+	last_part = part
+	var had_phone := phone_mode or act == "phone" or act == "call" or (phone_prop != null and phone_prop.visible) or (call_prop != null and call_prop.visible)
 	health -= dealt
 	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -2.0)
 	shot_taken.emit(shooter_pos)
 	provoked.emit(shooter_pos)
 	phone_mode = false
-	if health <= 0.0:
+	var fatal := health <= 0.0
+	_register_wound(site, part, side, dealt, direction, hit_pos, fatal)
+	if fatal:
 		die(direction)
 		result["killed"] = true
 		return result
 	flee_from = shooter_pos
+	_cry("help")
 	var down_now := state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP]
 	if down_now:
 		wounded = true
 		return result
 	_stop_all()
 	wounded = true
-	var collapse := (zone == "legs" and health < Balance.PED_HEALTH * CrimeBalance.LEG_COLLAPSE_HEALTH) \
-			or health < Balance.PED_HEALTH * 0.15
+	_react_to_part(part, side, had_phone)
+	var max_h: float = Balance.PED_HEALTH
+	var collapse := (zone == "legs" and health < max_h * CrimeBalance.LEG_COLLAPSE_HEALTH) or health < max_h * 0.15 \
+			or (GoreBalance.ENABLED and ((part == "chest" or part == "belly") and health < max_h * GoreBalance.TORSO_COLLAPSE_HEALTH)) \
+			or (GoreBalance.ENABLED and part == "head")
 	if collapse:
 		stay_down = true
+		crawl_pending = GoreBalance.ENABLED and part == "leg" and role in GoreBalance.CRAWL_ROLES
 		_begin_stagger(direction)
 		return result
+	if role == "officer" and part == "arm" and GoreBalance.ENABLED:
+		no_aim_left = GoreBalance.ARM_NO_AIM_TIME
+		if state == State.AIM:
+			state = State.PAUSE
+			state_time = 0.0
+			pause_time = GoreBalance.ARM_NO_AIM_TIME
 	play_action(&"Hit_Chest")
 	match role:
 		"officer":
@@ -1517,6 +1829,19 @@ func die(direction: Vector3) -> void:
 	shot_down = true
 	wounded = false
 	health = 0.0
+	bleeding = false
+	crawl_pending = false
+	if crawling:
+		# Beim Kriechen gestorben: bleibt in der Bauchlage liegen
+		crawling = false
+		_ensure_keys()
+		blend.seq = [[0.0, pose_keys["belly"]]]
+		blend.seq_time = 0.0
+		settling = false
+		blend.amount = 0.0
+		state = State.DEAD
+		state_time = 0.0
+		return
 	match state:
 		State.RAGDOLL:
 			Ragdoll.push(ragdoll, direction, 0.6)
@@ -1533,6 +1858,46 @@ func die(direction: Vector3) -> void:
 			start_ragdoll(Vector3(direction.x, 0.2, direction.z).normalized() * 1.6)
 		_:
 			_begin_stagger(direction)
+
+
+## Geldbörse (rob2, Ausrauben auf der Straße): Die Figur greift in die Jacke, zieht eine Geldbörse heraus und hält sie hin.
+## `ActionRob` ruft `begin_wallet` beim Start und `end_wallet` am Ende; hier nur die Zeit und das Requisit.
+func begin_wallet() -> void:
+	wallet_t = 0.0
+
+
+func end_wallet() -> void:
+	wallet_t = -1.0
+	if wallet_prop != null:
+		wallet_prop.visible = false
+	if layers != null:
+		layers.set_arm("off", "")
+
+
+func _build_wallet() -> void:
+	wallet_prop = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.12, 0.02, 0.085)
+	wallet_prop.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.32, 0.2, 0.12)       # Leder, dunkelbraun
+	wallet_prop.material_override = mat
+	wallet_prop.position = Vector3(-0.2, 1.05, 0.25)
+	add_child(wallet_prop)
+	wallet_prop.visible = false
+
+
+func _update_wallet(delta: float) -> void:
+	if wallet_t < 0.0:
+		return
+	wallet_t += delta
+	if wallet_prop == null:
+		_build_wallet()
+	# Erst in die Jacke greifen (Hand unten, Pose „pocket“), dann die Geldbörse vorzeigen; danach frei
+	var reaching := wallet_t < CrimeBalance.WALLET_REACH_TIME
+	if layers != null:
+		layers.set_arm("off", "pocket" if reaching else "")
+	wallet_prop.visible = wallet_t >= CrimeBalance.WALLET_REACH_TIME * 0.6 and state != State.KO and not dead
 
 
 ## Bedroht (jemand zielt auf ihn): Hände hoch oder ducken; Verkäufer (Gruppe `clerks`) bleiben so stehen, bis `release_threat`
@@ -1617,6 +1982,8 @@ func panic(from_pos: Vector3) -> void:
 func aim_at(point: Vector3) -> void:
 	if dead or state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD]:
 		return
+	if no_aim_left > 0.0:
+		return                           # Treffer im Arm: kann gerade nicht zielen (Auftrag 55)
 	aim_target = point
 	if state != State.AIM:
 		_clear_act()
@@ -1649,6 +2016,9 @@ func _update_hands_layer(delta: float, live: bool) -> void:
 			want = threat_mode
 		elif state == State.AIM:
 			want = "aim"
+		elif hold_part != "" and state in [State.FLEE, State.PAUSE, State.WANDER, State.STAND]:
+			want = "hold_" + hold_part       # Hand an der Wunde
+			hands_layer.hold_side = hold_side
 	hands_layer.set_want(want)
 	hands_layer.step(delta)
 	hands_layer.active = live and hands_layer.weight > 0.002
@@ -1740,3 +2110,242 @@ func _update_gun(delta: float) -> void:
 		_flash_left -= delta
 		if _flash_left <= 0.0 and gun_flash != null:
 			gun_flash.visible = false
+
+
+# --- Wunden, Verbluten, Humpeln und Kriechen (Auftrag 55, Strang „gore“; docs/blut.md, Zahlen in GoreBalance) ---
+
+## Merkt sich eine Wunde und meldet sie (`ped_wounded`: Gore setzt Maske, Lache und Spur). Wer danach unter
+## `BLEED_BELOW` der Gesundheit liegt, blutet (`_start_bleeding`).
+func _register_wound(site: Dictionary, part: String, side: String, dealt: float, direction: Vector3, hit_pos: Vector3, fatal: bool) -> void:
+	if not GoreBalance.ENABLED:
+		return
+	wound_count += 1
+	if not wound_parts.has(part):
+		wound_parts.append(part)
+	var sev := clampf(dealt / Balance.PED_HEALTH, 0.0, 1.0)
+	Events.send("ped_wounded", {"ped": self, "part": part, "side": side, "site": site, "pos": hit_pos, "dir": direction,
+			"severity": sev, "killed": fatal})
+	if not fatal:
+		_start_bleeding()
+
+
+func _start_bleeding() -> void:
+	if not (role in GoreBalance.BLEED_ROLES):
+		return
+	var max_h: float = Balance.PED_HEALTH
+	if health >= max_h * GoreBalance.BLEED_BELOW:
+		return
+	var was := bleeding
+	bleeding = true
+	bleed_rate = GoreBalance.BLEED_RATE * (1.0 + GoreBalance.BLEED_RATE_PER_WOUND * float(wound_count - 1))
+	# Eine Wunde, die bis zum Gerinnen nicht unter die Schwelle drückt, gerinnt nach `BLEED_CLOT_TIME`; sonst blutet es weiter
+	var survives := health - bleed_rate * GoreBalance.BLEED_CLOT_TIME >= max_h * GoreBalance.BLEED_CLOT_ABOVE
+	bleed_clot_left = GoreBalance.BLEED_CLOT_TIME if survives else INF
+	if not was:
+		bleed_event_t = 0.0                # der erste `ped_bleeding` kommt sofort
+
+
+## Hilfe ist da (Sanitäter, Helfer): die Blutung steht, der Verletzte überlebt (Ereignis `ped_helped`). Die Gesundheit steigt
+## auf mindestens die Hälfte. Wer am Boden liegt, bleibt liegen und ist nach der üblichen Zeit weg (neue Person).
+func treat() -> void:
+	if dead:
+		return
+	if bleeding:
+		bleeding = false
+		Events.send("ped_helped", {"ped": self, "pos": global_position})
+	health = maxf(health, Balance.PED_HEALTH * 0.5)
+	if crawling:
+		crawl_left = 0.0
+
+
+## Zeit, die ein Blutender noch hat (Sekunden), oder −1 ohne Blutung.
+func bleed_time_left() -> float:
+	if not bleeding or bleed_rate <= 0.0:
+		return -1.0
+	return health / bleed_rate
+
+
+func _tick_wounds(delta: float) -> void:
+	if cry_cd > 0.0:
+		cry_cd -= delta
+	if no_aim_left > 0.0:
+		no_aim_left -= delta
+	if bleeding and not dead:
+		var factor := GoreBalance.BLEED_FLEE_FACTOR if speed_now > 1.0 else 1.0
+		health -= bleed_rate * factor * delta
+		bleed_clot_left -= delta
+		if bleed_clot_left <= 0.0:
+			bleeding = false                    # leichte Wunde, von selbst zu
+		elif health <= 0.0:
+			bleeding = false
+			Events.send("ped_bled_out", {"ped": self, "pos": global_position})
+			die(Vector3.ZERO)
+		else:
+			bleed_event_t -= delta
+			if bleed_event_t <= 0.0:
+				bleed_event_t = GoreBalance.BLEED_EVENT_EVERY
+				Events.send("ped_bleeding", {"ped": self, "pos": global_position, "time_left": bleed_time_left(), "rate": bleed_rate})
+	# Humpeln: Körper schaukelt zur kranken Seite und sinkt dabei etwas ein
+	var live := state in [State.FLEE, State.WANDER, State.PAUSE, State.STAND, State.ORDER]
+	var want := limp if (live and speed_now > 0.2) else 0.0
+	limp_now = move_toward(limp_now, want, delta * 4.0)
+	if limp_now <= 0.001 and want == 0.0 and (absf(model.rotation.z) > 0.0 or model.position.y != 0.0):
+		model.rotation.z = 0.0
+		model.position.y = 0.0
+	elif limp_now > 0.001:
+		limp_phase += delta * (1.4 + speed_now * 0.9) * TAU * 0.5
+		var s := sin(limp_phase)
+		var sgn := 1.0 if limp_side == "L" else -1.0
+		model.rotation.z = sgn * limp_now * GoreBalance.LIMP_SWAY * (0.5 + 0.5 * s)
+		model.position.y = -limp_now * GoreBalance.LIMP_DIP * (0.5 + 0.5 * s)
+
+
+## Wie die Figur auf den Treffer reagiert: Hand an die Wunde, Handy fallen lassen (Arm), Humpeln (Bein).
+func _react_to_part(part: String, side: String, had_phone: bool) -> void:
+	if not GoreBalance.ENABLED:
+		return
+	match part:
+		"arm":
+			hold_part = "arm"
+			hold_side = side if side != "" else "R"
+			if had_phone:
+				_drop_phone()
+		"chest", "belly":
+			hold_part = part
+			hold_side = "R" if main_right else "L"
+		"leg":
+			limp = 1.0
+			limp_side = side if side != "" else "R"
+			hold_part = "leg"
+			hold_side = limp_side
+		_:
+			pass
+
+
+## Das Handy fällt aus der Hand (Arm getroffen): ein kleiner Körper, der auf den Boden fällt und nach einer Weile verschwindet.
+func _drop_phone() -> void:
+	if get_parent() == null or skeleton == null:
+		return
+	var existing := get_tree().get_nodes_in_group("gore_dropped")
+	while existing.size() >= GoreBalance.DROPPED_MAX:
+		(existing.pop_front() as Node).queue_free()
+	if phone_prop != null:
+		phone_prop.visible = false
+	var rb := RigidBody3D.new()
+	rb.add_to_group("gore_dropped")
+	rb.collision_layer = 32
+	rb.collision_mask = 1
+	rb.mass = 0.2
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.07, 0.014, 0.14)
+	cs.shape = shape
+	rb.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = shape.size
+	mi.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.06, 0.08)
+	mat.emission_enabled = true
+	mat.emission = Color(0.4, 0.62, 1.0)
+	mat.emission_energy_multiplier = 0.7
+	mi.material_override = mat
+	rb.add_child(mi)
+	get_parent().add_child(rb)
+	var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("DEF-hand.R")).origin
+	rb.global_position = hand
+	rb.linear_velocity = Vector3(rng.randf_range(-0.6, 0.6), 0.8, rng.randf_range(-0.6, 0.6))
+	rb.angular_velocity = Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+	get_tree().create_timer(GoreBalance.DROP_PHONE_LIFETIME).timeout.connect(func() -> void:
+		if is_instance_valid(rb):
+			rb.queue_free())
+	Events.send("ped_dropped", {"ped": self, "kind": "phone", "pos": hand})
+
+
+## Hilferuf (nur ein Ereignis `ped_cry` mit Ort und Art; ein Ton kann daran hängen, siehe docs/blut.md).
+func _cry(kind: String) -> void:
+	if cry_cd > 0.0 or not GoreBalance.ENABLED:
+		return
+	cry_cd = GoreBalance.CRY_COOLDOWN
+	Events.send("ped_cry", {"ped": self, "pos": global_position, "kind": kind, "range": GoreBalance.CRY_RANGE})
+
+
+## Nach dem Fallen auf dem Bauch weiterkriechen (Kopf voran, weg vom Schützen): State.KO mit `crawling`.
+func _begin_crawl() -> void:
+	_ensure_keys()
+	var world_pose: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	_align_to_lying()
+	var away := global_position - flee_from
+	away.y = 0.0
+	if away.length() < 0.1:
+		away = Vector3.BACK.rotated(Vector3.UP, look_yaw)
+	crawl_dir = away.normalized()
+	look_yaw = atan2(crawl_dir.x, crawl_dir.z)           # Kopf nach +Z des Modells: die Bauchlage
+	model.rotation.y = look_yaw
+	Ragdoll.stop(ragdoll)
+	var inv := skeleton.global_transform.affine_inverse()
+	blend.snapshot.clear()
+	for i in world_pose.size():
+		blend.snapshot.append(inv * world_pose[i])
+	if crawl_poses.is_empty():
+		crawl_poses = CrawlPose.build(skeleton, pose_keys["belly"])
+	var stride := GoreBalance.CRAWL_STRIDE
+	blend.seq = [[0.0, crawl_poses[0]], [stride * 0.5, crawl_poses[1]], [stride, crawl_poses[0]]]
+	blend.seq_time = 0.0
+	blend.amount = 1.0
+	settle_time = 0.0
+	settling = true
+	crawling = true
+	crawl_t = 0.0
+	crawl_left = GoreBalance.CRAWL_TIME
+	state = State.KO
+	state_time = 0.0
+	knocked_out = true
+	_cry("help")
+
+
+func _do_crawl(delta: float) -> void:
+	crawl_t += delta
+	crawl_left -= delta
+	_tick_settle(delta)
+	var stride := GoreBalance.CRAWL_STRIDE
+	if not settling:
+		blend.seq_time = fposmod(crawl_t, stride)
+	# Zug und Pause: schneller während der Arm zieht
+	var pull := 0.55 + 0.45 * sin(crawl_t / stride * TAU * 2.0)
+	var sp := GoreBalance.CRAWL_SPEED * pull * (0.0 if settling else 1.0)
+	velocity.x = crawl_dir.x * sp
+	velocity.z = crawl_dir.z * sp
+	_apply_gravity(delta)
+	move_and_slide()
+	speed_now = Vector2(velocity.x, velocity.z).length()
+	if crawl_left <= 0.0:
+		crawling = false
+		blend.seq = [[0.0, pose_keys["belly"]]]
+		blend.seq_time = 0.0
+		state_time = 0.0
+		velocity = Vector3.ZERO
+		speed_now = 0.0
+
+
+## Alles Verletzte zurücksetzen (neue Person an anderer Stelle, siehe `_fade_and_respawn`).
+func _clear_wounds() -> void:
+	var had := wound_count > 0 or bleeding or limp > 0.0 or crawling
+	wound_parts.clear()
+	wound_count = 0
+	bleeding = false
+	bleed_rate = 0.0
+	limp = 0.0
+	limp_now = 0.0
+	crawling = false
+	crawl_pending = false
+	hold_part = ""
+	no_aim_left = 0.0
+	if model != null:
+		model.rotation.z = 0.0
+		model.position.y = 0.0
+	if had:
+		Events.send("ped_wounds_cleared", {"ped": self})

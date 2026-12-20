@@ -22,10 +22,16 @@ var _bend_rear := 0.0
 var _bend_side := 1.0        # welche Seite der Stoßstange hängt (−1 links, 1 rechts)
 var _rear_side := 1.0
 var _max_dent := 0.5
+var glass_material: StandardMaterial3D        # eigene Kopie je Auto, damit Sprünge nur dieses Auto betreffen
+var _glass_base := Color(1, 1, 1, 1)
+var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
+var _paint_color := Color.WHITE
+var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
 
 func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	size = aabb.size
+	_paint_color = paint
 	base_y = aabb.position.y
 	_max_dent = Balance.CAR_DENT_MAX
 	var glass_min_z := 1e9
@@ -60,6 +66,11 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 		if m is ShaderMaterial:
 			m = (m as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
+			_paints.append(m)
+		elif name == "glass" and m is StandardMaterial3D:
+			m = (m as StandardMaterial3D).duplicate()
+			glass_material = m as StandardMaterial3D
+			_glass_base = glass_material.albedo_color
 		_surfaces.append({"arrays": arrays, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m, "name": name})
 	if glass_min_z > 1e8:
 		glass_min_z = -size.z * 0.15
@@ -144,6 +155,9 @@ func reset() -> void:
 		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
 	_bend_front = 0.0
 	_bend_rear = 0.0
+	_lost.clear()
+	for m in _paints:
+		(m as ShaderMaterial).set_shader_parameter("tint", _paint_color)
 	rebuild()
 
 
@@ -157,7 +171,142 @@ func set_bend(front: float, rear: float, side: float) -> void:
 	rebuild()
 
 
+## Glas: 0 heil, 1 gesprungen, 2 zerstört. **Die Scheiben bleiben undurchsichtig und dunkel** (Rückmeldung des Spielers, mehrfach):
+## Sprünge sind helle Risse auf dunklem Grund (Textur mit Dreifach-Projektion, braucht keine UV), nie durchsichtig, nie milchig weiß.
+func set_glass_state(level: int) -> void:
+	if glass_material == null:
+		return
+	var gm := glass_material
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	match level:
+		0:
+			gm.albedo_color = _glass_base
+			gm.albedo_texture = null
+			gm.uv1_triplanar = false
+			gm.roughness = 0.1
+		1:
+			_apply_cracks(gm, false)
+			gm.roughness = 0.45
+		_:
+			_apply_cracks(gm, true)
+			gm.roughness = 0.8
+
+
+func _apply_cracks(gm: StandardMaterial3D, dense: bool) -> void:
+	gm.albedo_color = Color.WHITE
+	gm.albedo_texture = _crack_texture(dense)
+	gm.uv1_triplanar = true
+	gm.uv1_world_triplanar = false
+	gm.uv1_scale = Vector3(0.7, 0.7, 0.7)         # eine Wiederholung etwa alle 1,4 m (Wagenkoordinaten)
+
+
+static var _crack_cache: Dictionary = {}
+
+
+## Dunkle Scheibe mit hellen Rissen (Spinnennetz um zwei bis drei Einschlagpunkte); fest aus einem Schlüssel gewürfelt, nur einmal gebaut.
+static func _crack_texture(dense: bool) -> ImageTexture:
+	if _crack_cache.has(dense):
+		return _crack_cache[dense]
+	var size := 256
+	var base := Color(0.045, 0.05, 0.058) if dense else Color(0.13, 0.15, 0.17)
+	var line := Color(0.46, 0.5, 0.55) if dense else Color(0.68, 0.73, 0.78)
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(base)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90417 if dense else 51233
+	var centers := 3 if dense else 2
+	for _c in centers:
+		var cx := rng.randf_range(0.2, 0.8) * size
+		var cy := rng.randf_range(0.2, 0.8) * size
+		var rays := rng.randi_range(10, 14) if dense else rng.randi_range(6, 9)
+		for r in rays:
+			var ang := TAU * (float(r) + rng.randf_range(-0.3, 0.3)) / float(rays)
+			var length := rng.randf_range(0.22, 0.55) * size
+			var x := cx
+			var y := cy
+			var steps := 6
+			for st in steps:
+				var a := ang + rng.randf_range(-0.22, 0.22)
+				var nx := x + cos(a) * length / float(steps)
+				var ny := y + sin(a) * length / float(steps)
+				_crack_line(img, x, y, nx, ny, line)
+				x = nx
+				y = ny
+		# ein bis zwei Ringe um den Einschlag
+		for ring in (3 if dense else 2):
+			var rad := (0.07 + 0.07 * float(ring)) * size
+			var seg := 14
+			var px := cx + rad
+			var py := cy
+			for k in range(1, seg + 1):
+				var a2 := TAU * float(k) / float(seg)
+				var rr := rad * rng.randf_range(0.85, 1.12)
+				var qx := cx + cos(a2) * rr
+				var qy := cy + sin(a2) * rr
+				if rng.randf() < 0.8:
+					_crack_line(img, px, py, qx, qy, line)
+				px = qx
+				py = qy
+	var tex := ImageTexture.create_from_image(img)
+	_crack_cache[dense] = tex
+	return tex
+
+
+## Linie in das Bild (die Textur wiederholt sich: Koordinaten laufen um).
+static func _crack_line(img: Image, x0: float, y0: float, x1: float, y1: float, col: Color) -> void:
+	var w := img.get_width()
+	var n := maxi(1, int(maxf(absf(x1 - x0), absf(y1 - y0))))
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var px := posmod(int(round(lerpf(x0, x1, t))), w)
+		var py := posmod(int(round(lerpf(y0, y1, t))), w)
+		img.set_pixel(px, py, col)
+
+
+## Ein Teil ist abgefallen: Die Karosserie bekommt dort eine glatte Lücke (Stoßstange flach abgeschnitten, Tür eingedrückt).
+func lose_part(kind: String) -> void:
+	_lost[kind] = true
+	rebuild()
+
+
+func has_lost(kind: String) -> bool:
+	return _lost.has(kind)
+
+
+## Verbrannt: Lack wird fast schwarz.
+func scorch() -> void:
+	for m in _paints:
+		(m as ShaderMaterial).set_shader_parameter("tint", Color(0.05, 0.045, 0.04))
+
+
 func _bent(v: Vector3) -> Vector3:
+	var p := _bent_core(v)
+	if not _lost.is_empty():
+		p = _gaps(p)
+	return p
+
+
+func _gaps(v: Vector3) -> Vector3:
+	var p := v
+	var fz := -size.z * 0.5
+	var rz := size.z * 0.5
+	var low := base_y + size.y * 0.4
+	if _lost.has("bumper_f") and p.z < fz + 0.34 and p.y < low:
+		p.z = fz + 0.34
+	if _lost.has("bumper_r") and p.z > rz - 0.34 and p.y < low:
+		p.z = rz - 0.34
+	var door_lo := hood_back_z + 0.35
+	var door_hi := trunk_front_z - 0.35
+	if p.z > door_lo and p.z < door_hi and p.y > base_y + 0.3 and p.y < base_y + size.y * 0.62:
+		var lim := size.x * 0.5 - 0.15
+		if _lost.has("door_l") and p.x < -lim:
+			p.x = -lim
+		if _lost.has("door_r") and p.x > lim:
+			p.x = lim
+	return p
+
+
+func _bent_core(v: Vector3) -> Vector3:
 	var p := v
 	if _bend_front > 0.001:
 		# Haube: biegt sich ab der Windschutzscheibe nach oben, je weiter vorn, desto stärker

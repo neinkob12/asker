@@ -39,6 +39,7 @@ const ROBBERY_RANGE := 9.0               # so nah am Verkäufer
 const ROBBERY_TIME := 7.0                # so lange dauert das Leeren der Kasse
 const ROBBERY_ALARM_DELAY := 2.5         # nach so vielen Sekunden löst der Verkäufer den Alarm aus
 const ROBBERY_AIM_ANGLE := 28.0          # Grad: so weit darf der Blick vom Verkäufer abweichen
+const ROBBERY_AIM_MOVING := 16.0         # Grad mehr Spielraum, solange die Kassenkraft zur Kasse geht oder sie öffnet
 const ROBBERY_GRACE := 0.7               # so lange darf man wegsehen, ehe es abbricht
 const ROBBERY_PARTIAL := 0.5             # Abbruch: Anteil der Beute, die schon im Beutel ist (mal Fortschritt)
 const ROBBERY_PARTIAL_MIN := 0.25        # unter diesem Fortschritt gibt es gar nichts
@@ -47,48 +48,61 @@ const LOCKOUT_ABORT_HOURS := 2.0
 const CLERK_RELEASE := 3.5               # so lange nach dem Überfall bleiben die Hände oben
 ## Beute je Art [von, bis] in €; unbekannte Arten nehmen "default"; Arten in `NOT_ROBBABLE` nie.
 const LOOT := {
-	"kiosk": [180.0, 320.0], "buedchen": [180.0, 320.0], "spaeti": [220.0, 380.0], "supermarkt": [380.0, 650.0],
-	"baeckerei": [90.0, 180.0], "apotheke": [260.0, 460.0], "tabak": [200.0, 340.0], "kneipe": [160.0, 300.0],
-	"imbiss": [100.0, 210.0], "cafe": [90.0, 190.0], "friseur": [80.0, 160.0], "kleidung": [150.0, 300.0],
-	"elektro": [300.0, 520.0], "default": [150.0, 300.0],
+	"kiosk": [300.0, 600.0], "buedchen": [300.0, 600.0], "spaeti": [300.0, 600.0], "supermarkt": [600.0, 1000.0],
+	"baeckerei": [300.0, 500.0], "apotheke": [600.0, 1000.0], "tabak": [300.0, 600.0], "kneipe": [300.0, 600.0],
+	"imbiss": [300.0, 500.0], "cafe": [300.0, 500.0], "friseur": [300.0, 450.0], "kleidung": [400.0, 800.0],
+	"elektro": [700.0, 1000.0], "default": [300.0, 700.0],
 	# Arten aus godot/data/shop_kinds.json, die man betreten kann
-	"doener": [100.0, 210.0], "pizzeria": [110.0, 220.0], "nudel": [120.0, 240.0], "bar": [180.0, 340.0],
-	"waschsalon": [60.0, 140.0],
+	"doener": [300.0, 500.0], "pizzeria": [300.0, 500.0], "nudel": [300.0, 500.0], "bar": [300.0, 600.0],
+	"waschsalon": [300.0, 400.0],
 }
+## Kasse (Auftrag rob2): die Kassenkraft geht an die Kasse, öffnet sie und legt die Beute auf den Tresen; der Spieler
+## sammelt sie ein, sobald er in `TILL_PICK_RANGE` steht (automatisch), liegt sie länger als `TILL_PILE_LIFETIME`, ist sie weg.
+const TILL_REACH := 0.9                  # so nah an der Kasse gilt der Verkäufer als angekommen (m)
+const TILL_WALK_MAX := 8.0               # länger als so viele Sekunden zu Fuß: die Kassenkraft steht direkt an der Kasse
+const TILL_OPEN_TIME := 1.4              # so lange dauert das Öffnen der Kasse (s), dann liegt das Geld auf dem Tresen
+const TILL_PICK_RANGE := 2.5             # so nah muss der Spieler am Geld stehen, um es einzustecken (m)
+const TILL_PILE_LIFETIME := 60.0         # so lange liegt das Geld auf dem Tresen, danach ist es weg (s)
 const NOT_ROBBABLE := ["bank", "sparkasse", "post"]
 const NOT_ROBBABLE_IDS := ["buedchen", "hein"]   # Heins Büdchen wird nicht überfallen (Hein ist der Lieferant des Spielers)
+const WALLET_REACH_TIME := 0.8           # Ausrauben: so lange greift die Figur in die Jacke, dann hält sie die Geldbörse hin (s)
 const ROBBERY_AIM_HOLD := 0.35           # so lange muss die Waffe auf den Verkäufer zeigen, bis es losgeht
 
 # --- Verbrechen und Polizei ---
 ## Verbrechen: wie viel Aufmerksamkeit ein von der Polizei gesehenes (`seen`) oder gehörtes (`heard`, im Abstand `radius`)
 ## Verbrechen bringt. `hostile`: die Streife greift zur Waffe, wenn sie es mitbekommt.
 const CRIMES := {
+	"shot_loud": {"seen": 60.0, "heard": 55.0, "radius": 65.0, "hostile": true, "text": "Schüsse!"},   # Revolver, Schrotflinte (Auftrag 55)
 	"shot": {"seen": 60.0, "heard": 45.0, "radius": 45.0, "hostile": true, "text": "Schüsse!"},
-	"kill": {"seen": 100.0, "heard": 70.0, "radius": 60.0, "hostile": true, "text": "Jemand wurde erschossen!"},
+	"kill": {"seen": 100.0, "heard": 70.0, "radius": 60.0, "hostile": true, "text": "Jemand wurde getötet!"},
+	"run_over": {"seen": 60.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat gesehen, wie du jemanden angefahren hast."},
 	"robbery": {"seen": 100.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Überfall!"},
 	"car_theft": {"seen": 45.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat den Autodiebstahl gesehen."},
 	"assault": {"seen": 35.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat die Schlägerei gesehen."},
+	"robbery_ped": {"seen": 55.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Jemand wird auf der Straße überfallen!"},    # Auftrag 55 (`actions`): Passant ausgeraubt
+	"pickpocket": {"seen": 20.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat einen Taschendiebstahl gesehen."},
 }
 const DRAWN_SEEN_PER_SECOND := 25.0      # Aufmerksamkeit je Sekunde, wenn eine Streife die gezogene Waffe sieht
 const HOSTILE_HOLD := 14.0               # so lange bleibt die Streife bewaffnet in Alarmbereitschaft, nachdem der Anlass vorbei ist
 const ALARM_HOLD := 90.0                 # so lange läuft ein Alarm (Streife kommt zur Tür)
-const COP_FIRE_RANGE := 30.0
+const COP_FIRE_RANGE := 38.0               # Auftrag 55 police2: weiter (war 30)
 const COP_STANDOFF := 12.0               # näher als das kommen sie nur, um festzunehmen; sie bleiben stehen und zielen
-const COP_WARN_TIME := 1.3               # rufen und zielen, ehe der erste Schuss fällt
-const COP_FIRE_INTERVAL := 1.15
-const COP_DAMAGE := 11.0
-const COP_HIT_NEAR := 0.62               # Trefferchance auf kurze Distanz (≤ HIT_NEAR_DIST)
-const COP_HIT_FAR := 0.07                # Trefferchance in COP_FIRE_RANGE
+const COP_WARN_TIME := 0.9               # rufen und zielen, ehe der erste Schuss fällt
+const COP_FIRE_INTERVAL := 0.85
+const COP_DAMAGE := 13.0
+const COP_HIT_NEAR := 0.74               # Trefferchance auf kurze Distanz (≤ HIT_NEAR_DIST)
+const COP_HIT_FAR := 0.17                # Trefferchance in COP_FIRE_RANGE
 const COP_HIT_NEAR_DIST := 5.0
 const COP_HIT_SPRINT := 0.55             # Faktor, wenn der Spieler rennt
 const COP_HIT_MOVE := 0.8                # Faktor, wenn er geht
-const COP_HIT_COVER := 0.5               # Faktor, wenn er in Deckung ist (rechte Maustaste, ohne Waffe)
-const COP_HIT_VEHICLE := 0.5             # Faktor im Auto oder auf dem Rad
+const COP_HIT_COVER := 0.6               # Faktor, wenn er in Deckung ist (rechte Maustaste, ohne Waffe)
+const COP_HIT_VEHICLE := 0.68            # Faktor im Auto oder auf dem Rad
+const OFFICER_HEALTH_FACTOR := 1.8           # Schutzweste: Beamte halten so viel mehr aus als Passanten (1,0 = wie vorher)
 const COP_SEED := 4093
-const REINFORCE_MAX := 6                 # Beamte insgesamt (Streife und Verstärkung zusammen)
-const REINFORCE_BATCH := 2
-const REINFORCE_DELAY := 6.0             # so lange nach dem Anlass kommt die Verstärkung an den Kartenrand
-const REINFORCE_COOLDOWN := 18.0
+const REINFORCE_MAX := 10                # Beamte insgesamt (Streife und Verstärkung zusammen)
+const REINFORCE_BATCH := 3
+const REINFORCE_DELAY := 3.5             # so lange nach dem Anlass kommt die Verstärkung an den Kartenrand
+const REINFORCE_COOLDOWN := 10.0
 const REINFORCE_RETURN := 14.0           # nach Ende der Verfolgung gehen sie so lange später zurück zum Rand und sind weg
 const REINFORCE_EDGE := 190.0            # Abstand der Einstiegspunkte von der Kartenmitte
 

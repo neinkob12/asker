@@ -482,7 +482,41 @@ erfunden (HEIKEL gilt auch hier, `tools/build_shops.py` hat eine Sperrliste). Pr
 (`scripts/shops/interiors/`: `kit.gd`, `props.gd`, eine Datei je Art in `kinds/`), Fahrgäste am Bahnsteig laufen eigene Wege
 (`Pedestrian.walk_path`, die Bahnsteige liegen nicht im Navigationsnetz). Flach geschattete Shader richten die Normale am Blickvektor aus (nie über `FRONT_FACING`, sonst kommt
 unter Vulkan kein Licht an). Missionen entstehen gemeinsam mit dem Spieler: Im Code steht nur das System und eine Beispiel-Mission.
+Auftrag 55 (Godot: Wucht und Leben, 18.12.2026, `docs/auftraege/55-godot-wucht-und-leben.md`): Neue Systeme in `SYSTEMS`, jedes mit eigener
+Beschreibung unter `godot/docs/` und eigener Prüfung: `impact` (Autos, Verkehr und Bahn fahren Passanten um und über sie, `impact.md`),
+`riders` (Rad- und Rollerfahrer abwerfen und abschießen, `zweiraeder.md`), `carjack` (Fahrer wehren sich beim Autoraub, `autoraub.md`),
+`figures` (Figuren mit Nacht- und Nässe-Shader, Schreck, Galerie, `figuren.md`), `life` (Wetter, Schirme, Straßenmenschen, Tauben, Autoradio auf Y,
+`leben.md`), `wanted` (Fahndung mit Zeugen, Sternen, Streifenwagen und Rettungsdienst, `fahndung.md`). Dazu im Bestand: Fahrphysik und
+`PhysBudget` (`fahrphysik.md`), Hände und Waffenmodelle (`haende.md`, `weapons/weapon_models.gd`), sechs Waffen auf den Tasten 1 bis 6
+(`waffen.md`), Blut in drei Stufen mit Lachen, Spuren, Wundmasken und Verbluten (`crime/gore.gd`, `blut.md`), mehr Läden und Kunden
+(`laeden.md`), Streaming von Läden und Lichtern nach Entfernung (`scripts/stream/`, `leistung.md`, `--stream=0` schaltet es ab, `tools/census.gd`).
+Zweiter Anlauf (nach dem Konto-Limit): `actions` (Ausrauben, Taschendiebstahl, Schießen aus dem Auto, Werfen, schwerer Schlag, Schubsen, Ausweichen;
+`aktionen.md`), Streaming der Figuren in vier Stufen nach Abstand (`stream/actor_lod.gd`, `-- --akteure=0` schaltet es ab, `leistung.md`),
+Szenarien- und Zufallslauf über alle Systeme (`tools/check_scenarios.sh`, `check_monkey.gd`, `qa_audit.gd`, `zusammenspiel.md`) und Korrekturen
+(`check_fixes`, `fixes.md`: HUD der Fahndung, Knoten im Wetterwechsel, Schirme nur über `life`, Hand-Haut mit Lichtgrenze). Offen: Spielgefühl und
+Optik sind nur durch Zahlen belegt, keine echte Bildrate; Zeitprüfungen (`check_traffic` unter 1,5 ms, `check_stream`/`check_tram` mit über 150 s)
+hängen von der Rechnerlast ab.
 Wie alles zusammenspielt: `docs/architektur.md`, Abschnitte "Zusammenspiel der Systeme" und "Städte".
+Dritter Anlauf (19.12.2026, nach dem Probespielen des Spielers; Fehlerliste und Ausbau, zwei Wellen mit Sonnet-Agents):
+Zweiräder (`godot/docs/zweiraeder.md`): Beim Abschuss verschwindet der sitzende Fahrer sofort (`clear_rider`, nur eine Figur), Fahrrad mit fünf Gängen
+(`TwoWheeler.GEARS`, C/X, Bild hoch/runter, Mausrad, HUD „Gang n/5“), Entklemmen an Masten (S im Stand rückwärts, Wegdrehen), Klingel auf B, Absteigen findet freien
+Platz in zwölf Richtungen, KI-Radler mit festem Gang (`TrafficBalance.BIKE_GEARS_ON`), Bremsquietschen. Busse (`verkehr.md`): Bremsmodell mit begrenzter Verzögerung
+(Bus komfortabel 1,6, Not 4,5 m/s²; Reaktionszeit), drei echte Doppeltüren mit Scheibe, die an Haltestellen aufgehen, Wartende und Fahrgäste
+(`traffic_bus_pax.gd`, `--passengers=0` schaltet ab), Dauerwartende an den Haltestellen, Ding-dong und Piepen. Polizei (`fahndung.md`): Lichtbalken und
+Frontblitzer messen das Dach aus dem Modell (`TrafficEmergency.roof_of`), Sirene mit Zweiklang, 3D, Doppler, in der Kabine dumpfer; mehr Streifen und Sperren,
+schnellere Verstärkung, Westen (`OFFICER_HEALTH_FACTOR`), Rammen ab Stern 3, Deckung hinter dem Wagen, Funkruf bei Schüssen (alles Schalter in
+`wanted_balance.gd`). Hände (`haende.md`): komplett neu, ein Mesh je Hand mit Skeleton3D (16 Knochen, Finger aus drei Gliedern, Daumenballen, rund 2000
+Dreiecke), Haltungen als Knochendrehungen. Autoraub (`autoraub.md`): Fahrer blieben am 14 cm hohen Bordstein hängen; `pedestrian.gd` hat Bordsteinhilfe
+(`_curb_help`), Fluchtziele mit Wegprüfung (`_flee_goal`), Mindestabstand `flee_min` und eine Fortschrittswache (`_watch_flee`). **Prüfskripte im
+`--script`-Modus kennen keine Autoloads: Skripte, die in Fahrzeugen oder Verkehr liegen, dürfen nie den Typ `Player` (player.gd, GameState) zitieren,
+sonst kompiliert `check_riders` nicht mehr.** Offen und ehrlich: Spielgefühl, Klang (Sirene, Klingel, Quietschen, Ding-dong) und die meisten Handhaltungen sind nur durch Zahlen
+und wenige Bilder belegt; `check_carjack_curb` schwankt unter Last (ein Fahrer bleibt gelegentlich 3 bis 5 s stehen, nicht alle 30 m in 12 s); `check_actions` (E-Taste:
+Taschendiebstahl, Ausrauben) ist allein 133/0, bei drei bis sechs parallelen Prüfläufen 133/2, also lastabhängig.
+Vierter Anlauf (19.12.2026 abends, Rückmeldung des Spielers; Einzelheiten `docs/auftraege/55-godot-wucht-und-leben.md`): Scheiben bleiben nach einem Unfall dunkel und
+deckend (`CarDamage.set_glass_state`: Risse statt Alpha, nie durchsichtig), `Vehicle` kollidiert nicht mehr mit Passanten (Ebene 8 raus aus der Maske, Treffer rechnet `impact`),
+Einsatzwagen (Streife, Rettung, Löschfahrzeug) lassen sich klauen, Beamte steigen nacheinander aus und verteilen sich, neues Löschfahrzeug `firetruck`
+(`tools/build_firetruck.py`, `CarModels`), Laden-Überfall mit Kasse (300 bis 1000 € auf dem Tresen, `robbery.gd`), Geldbörse beim Ausrauben, Spaziergänger mit Richtung
+(`Pedestrian._wander_angle`). Offen: nichts davon im laufenden Spiel gesehen, die Tür des Streifenwagens schwingt nicht auf, die Wege der Personen sind nur geraten.
 
 ## Architektur in Kürze
 

@@ -139,10 +139,10 @@ func part_weapons(sys) -> void:
 	ok(said.contains("Erst"), "Munition ohne Waffe: Hinweis (%s)" % said)
 	sys.run_entry(entry(sys, "Waffen", "Pistole"))
 	ok(crime.armory.has_weapon("pistol"), "Pistole geholt")
-	ok(int(crime.armory.ammo["pistol"]["mag"]) == 12 and int(crime.armory.ammo["pistol"]["reserve"]) == 96, "Magazin und Reserve voll")
-	crime.armory.ammo["pistol"]["reserve"] = 0
+	ok(int(crime.armory.ammo["pistol"]["mag"]) == 12 and crime.armory.reserve_of("9mm") == 150, "Magazin und Reserve voll")
+	crime.armory.reserves["9mm"] = 0
 	sys.run_entry(entry(sys, "Waffen", "Munition"))
-	ok(int(crime.armory.ammo["pistol"]["reserve"]) == 48, "Munition +48 Schuss")
+	ok(crime.armory.reserve_of("9mm") == 48, "Munition +48 Schuss")
 	ok(crime.armory.draw(), "die geholte Pistole lässt sich ziehen")
 	crime.armory.holster()
 

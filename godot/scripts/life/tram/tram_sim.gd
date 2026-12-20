@@ -27,6 +27,8 @@ class Train extends RefCounted:
 	var doors := 0.0              # 0 zu .. 1 offen
 	var obs_s := INF              # Strecke, ab der etwas im Gleis steht (vom System gemeldet)
 	var emergency := false
+	var crash_until := -1.0       # Auftrag 55: nach einem Treffer bis dahin Vollbremsung und Stillstand (Simulationszeit)
+	var crash_brake := 4.0        # Verzögerung dieser Bremsung (m/s²)
 	var blocked := false          # steht oder bremst wegen Hindernis oder Zug davor
 	var blocked_by := ""          # "obstacle", "train" oder ""
 	var spawned_at := 0.0
@@ -277,6 +279,9 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 		if d_lead < d:
 			d = d_lead
 			by = "train"
+	if trn.crash_until > time:
+		d = minf(d, 0.0)                   # Treffer: sofort stehen bleiben und stehen bleiben
+		by = "obstacle"
 	# --- Soll-Tempo und Beschleunigung: Bremskurve zum nächsten Halt, sonst Höchsttempo der Strecke
 	var v_cap: float = minf(B.VMAX, track.cap_at(trn.s))
 	var b_plan := B.BRAKE * 0.85              # Planwert, 15 % Reserve für den Regler
@@ -304,10 +309,16 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 		if v_ref < v_cap:
 			v_des = v_ref
 			a_ff = -a_stop(v_ref, b_plan, j_plan)
+	if trn.crash_until > time:
+		b_lim = maxf(b_lim, trn.crash_brake)
+		j_lim = B.JERK_EMERGENCY
 	var a_des := clampf(a_ff + B.SPEED_GAIN * (v_des - trn.v), -b_lim, B.ACCEL)
 	var da := clampf(a_des - trn.a, -j_lim * dt, j_lim * dt)
 	var a_new := trn.a + da
 	var v_new := trn.v + a_new * dt
+	if trn.crash_until > time and v_new < 0.4:
+		v_new = 0.0                         # nach einem Treffer nicht auskriechen, sondern stehen
+		a_new = 0.0
 	if v_new <= 0.0:
 		v_new = 0.0
 		a_new = 0.0 if trn.a <= 0.0 else a_new

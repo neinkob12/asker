@@ -226,6 +226,9 @@ static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dict
 			pb.set("joint_constraints/angular_limit_lower", rad_to_deg(lower))
 			pb.set("joint_constraints/angular_limit_upper", rad_to_deg(upper))
 	sim.physical_bones_start_simulation()
+	_count(sim)
+	if sim.has_meta("impact_cap_until"):
+		sim.remove_meta("impact_cap_until")       # Rest eines früheren Aufpralls (die Figur wird wiederverwendet) darf nicht mehr gelten
 	var hips_v := Vector3.ZERO
 	if prev.has("DEF-hips") and dt > 0.0001:
 		hips_v = (now["DEF-hips"].origin - prev["DEF-hips"].origin) / dt
@@ -382,10 +385,18 @@ static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 			ang_damp = lerpf(2.0, 16.0, clampf((age - 1.0) / 0.8, 0.0, 1.0))      # zur Ruhe kommen
 		pb.angular_damp = ang_damp
 		pb.linear_damp = 0.15 if age < 1.0 else lerpf(0.5, 4.0, clampf((age - 1.0) / 0.8, 0.0, 1.0))
-		if pb.linear_velocity.length() > MAX_LIN:
-			pb.linear_velocity = pb.linear_velocity.limit_length(MAX_LIN)
+		var cap := MAX_LIN
+		if sim.has_meta("impact_cap_until") and age < float(sim.get_meta("impact_cap_until")):
+			cap = maxf(MAX_LIN, float(sim.get_meta("impact_cap")))       # nach einem Aufprall von außen darf es kurz schneller sein
+		if pb.linear_velocity.length() > cap:
+			pb.linear_velocity = pb.linear_velocity.limit_length(cap)
 		if pb.angular_velocity.length() > MAX_ANG:
 			pb.angular_velocity = pb.angular_velocity.limit_length(MAX_ANG)
+		# Zittern am Boden verhindern: ganz langsame Körper stehen still
+		if age > 1.0 and pb.linear_velocity.length() < PhysicsBalance.RAGDOLL_REST_LIN and pb.angular_velocity.length() < 0.5:
+			pb.linear_velocity = Vector3.ZERO
+			pb.angular_velocity = Vector3.ZERO
+	_keep_above_ground(sim, delta)
 	if age > START_OVERLAP_TIME and sim.has_meta("temp_exceptions"):
 		for pair in sim.get_meta("temp_exceptions"):
 			var a: PhysicalBone3D = pair[0]
@@ -412,6 +423,78 @@ static func max_speed(sim: PhysicalBoneSimulator3D) -> float:
 
 static func stop(sim: PhysicalBoneSimulator3D) -> void:
 	sim.physical_bones_stop_simulation()
+	_uncount(sim)
 	for pb in bodies(sim):
 		for other in pb.get_collision_exceptions():
 			pb.remove_collision_exception_with(other)
+
+
+## Zählt die Simulation genau einmal ins Budget (`PhysBudget.ragdolls`): doppeltes Starten zählt nicht doppelt, ein Stopp ohne Start nicht
+## abwärts, und wird die Figur mitten in der Simulation aus dem Baum genommen (freigegeben), zählt sie nicht für immer weiter.
+static func _count(sim: PhysicalBoneSimulator3D) -> void:
+	if sim.has_meta("phys_counted"):
+		return
+	sim.set_meta("phys_counted", true)
+	PhysBudget.ragdolls += 1
+	var on_exit := _uncount.bind(sim)
+	if not sim.tree_exiting.is_connected(on_exit):         # `stop` lässt die Verbindung stehen: zweiter Start würde einen Fehler melden (qa)
+		sim.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
+
+
+static func _uncount(sim: PhysicalBoneSimulator3D) -> void:
+	if sim == null or not is_instance_valid(sim) or not sim.has_meta("phys_counted"):
+		return
+	sim.remove_meta("phys_counted")
+	PhysBudget.ragdolls = maxi(PhysBudget.ragdolls - 1, 0)
+
+
+## Ein Aufprall von außen (Auto, Bahn, Explosion): `impulse` ist die **Geschwindigkeitsänderung in m/s** (Richtung = Stoßrichtung,
+## etwa 0,8 mal das Tempo des Autos), `point` der Treffpunkt in Weltkoordinaten. Läuft die Figur noch nicht als Ragdoll, wird sie
+## dazu gemacht (`start_ragdoll`). Körperteile nahe am Treffpunkt bekommen den vollen Stoß, entferntere weniger plus ein Drehstoß um
+## den Hebel; das Ganze ist auf `PhysicsBalance.RAGDOLL_IMPACT_MAX` begrenzt (darüber legt `Pedestrian` die Figur sofort glatt hin).
+## Gibt true zurück, wenn der Stoß angekommen ist.
+static func apply_impact(ped: Variant, impulse: Vector3, point: Vector3) -> bool:       # `ped` ohne Typ: eine freigegebene Figur lehnen wir ab statt zu scheitern
+	if ped == null or not is_instance_valid(ped) or not impulse.is_finite() or not point.is_finite():
+		return false
+	var sim = ped.get("ragdoll")
+	if sim == null or not ped.has_method("start_ragdoll"):
+		return false
+	var v := impulse.limit_length(PhysicsBalance.RAGDOLL_IMPACT_MAX)
+	var running := int(ped.get("state")) == 2          # Pedestrian.State.RAGDOLL
+	if not running:
+		if bool(ped.get("dead")) and int(ped.get("state")) == 12:
+			return false                                # DEAD (kein zweites Mal)
+		ped.call("start_ragdoll", v * 0.6)
+	var age: float = float(sim.get_meta("age", 0.0))
+	sim.set_meta("impact_cap", v.length() * 1.15)
+	sim.set_meta("impact_cap_until", age + PhysicsBalance.RAGDOLL_IMPACT_CAP_TIME)
+	var spread := PhysicsBalance.RAGDOLL_IMPACT_SPREAD
+	for pb in bodies(sim):
+		var d := pb.global_position.distance_to(point)
+		var w := lerpf(0.55, 1.0, 1.0 / (1.0 + (d / spread) * (d / spread)))
+		pb.linear_velocity = (pb.linear_velocity + v * w * (0.4 if not running else 1.0)).limit_length(PhysicsBalance.RAGDOLL_IMPACT_MAX)
+		var lever := pb.global_position - point
+		pb.angular_velocity = (pb.angular_velocity + lever.cross(v) * 0.5 * w).limit_length(MAX_ANG)
+	return true
+
+
+## Alle `GROUND_CHECK` Sekunden: Steckt ein Körper im Boden, bekommt er Auftrieb (kein Schwimmen im Boden).
+static func _keep_above_ground(sim: PhysicalBoneSimulator3D, delta: float) -> void:
+	var t: float = float(sim.get_meta("ground_t", 0.0)) - delta
+	if t > 0.0:
+		sim.set_meta("ground_t", t)
+		return
+	sim.set_meta("ground_t", PhysicsBalance.RAGDOLL_GROUND_CHECK)
+	if not sim.is_inside_tree():
+		return
+	var space := sim.get_world_3d().direct_space_state
+	for pb in bodies(sim):
+		var p := pb.global_position
+		# Strahl nur 0,5 m über dem Körperteil beginnen: Ein Dach, ein Vordach oder eine Treppenunterseite darüber zählt nicht als Boden
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, -0.8, 0), 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var gy: float = (hit["position"] as Vector3).y
+		if p.y < gy - 0.04:
+			pb.linear_velocity.y = maxf(pb.linear_velocity.y, PhysicsBalance.RAGDOLL_GROUND_PUSH)

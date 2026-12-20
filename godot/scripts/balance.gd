@@ -80,6 +80,12 @@ const HEALTH_REGEN_PER_SECOND := 2.0
 const PUNCH_DAMAGE := 22.0
 const PUNCH_COOLDOWN := 0.5
 const PUNCH_REACH := 1.9
+## Spaziergang mit Richtung (siehe `Pedestrian._wander_angle`): Passanten gehen Straßen entlang, statt zufällig umzukehren.
+const WANDER_PURPOSE := true
+const WANDER_CANDIDATES := 5              # so viele Richtungen werden verglichen
+const WANDER_TURN := 1.0                  # rad: so weit weichen sie von ihrer bisherigen Richtung ab (±)
+const WANDER_TURN_COST := 4.0             # m Abzug je rad Abbiegen (bevorzugt geradeaus)
+const WANDER_UTURN_CHANCE := 0.12         # Wahrscheinlichkeit, dass die letzte Richtung eine Kehrtwende ist
 const PED_HEALTH := 55.0
 const PED_PUNCH_DAMAGE := 9.0
 const PED_PUNCH_REACH := 1.5

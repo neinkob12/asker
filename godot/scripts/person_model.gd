@@ -3,6 +3,9 @@ extends RefCounted
 ## Figuren: das Skelett und die Animationen der Quaternius-Bibliothek (CC0), aber ein eigener, angezogener Körper darüber.
 ## Die Teile (Körper, Kleidung, Kopf, Frisur …) liegen in assets/characters/people/parts.bin (gebaut von tools/build_people.py),
 ## je Person setzt `instance()` daraus ein Mesh mit einer Draw-Call-Fläche und einer Palette zusammen.
+## Auftrag 55 (figures): drei Detailstufen (Nah, Mittel, Fern) als Geschwister-Meshes mit Sichtweiten (kein Skript pro Bild),
+## weiche Normalen und Ruhelage-Koordinaten für den Shader, ein Material je Person (Nacht, Nässe, Wunden), Deckel für
+## die Zahl der Figuren und für den Mesh-Zwischenspeicher.
 
 const LIB_PATH := "res://assets/characters/quaternius/AnimationLibrary_Godot_Standard.gltf"
 const DIR := "res://assets/characters/people/"
@@ -12,9 +15,16 @@ static var _bytes := PackedByteArray()
 static var _index: Dictionary = {}
 static var _bones: Array = []
 static var _parts: Dictionary = {}        # Teilname -> ArrayMesh (eine Fläche)
-static var _mesh_cache: Dictionary = {}   # PersonLook.key -> ArrayMesh
+static var _mesh_cache: Dictionary = {}   # "<Stufe>#<Schlüssel>" -> ArrayMesh
+static var _mesh_order: Array = []        # Reihenfolge des Einfügens (ältester zuerst) für den Deckel
 static var _skin: Skin
 static var _shader: Shader
+static var _normal_sign := 0.0
+static var _mats: Array = []              # WeakRef auf die ShaderMaterial der lebenden Figuren
+static var live_count := 0                # wie viele Figuren gerade instanziiert sind (für den Deckel)
+static var created_total := 0
+static var night := 0.0                   # 0 Tag .. 1 Nacht (hellt die Figuren leicht auf)
+static var wetness := 0.0                 # 0 trocken .. 1 nass
 
 
 static func _load_lib() -> void:
@@ -27,8 +37,10 @@ static func _load_lib() -> void:
 		_index = j["parts"]
 		_bones = j["bones"]
 		_shader = load(DIR + "person.gdshader") as Shader
+		_part("head_m")      # eicht die Richtung der Normalen (siehe `_smooth_normals`)
 
 
+## Die Teile als ArrayMesh (ein Teil, eine Fläche), mit weichen Normalen und der Ruhelage in UV/UV2 für den Shader.
 static func _part(name: String) -> ArrayMesh:
 	if _parts.has(name):
 		return _parts[name]
@@ -49,10 +61,19 @@ static func _part(name: String) -> ArrayMesh:
 	var idx := _bytes.slice(off, off + t * 12).to_int32_array()
 	var ca := PackedColorArray()
 	ca.resize(n)
+	var uv := PackedVector2Array()
+	uv.resize(n)
+	var uv2 := PackedVector2Array()
+	uv2.resize(n)
 	for i in n:
 		ca[i] = Color(cols[i * 4], cols[i * 4 + 1], cols[i * 4 + 2], cols[i * 4 + 3])
+		uv[i] = Vector2(pos[i].x, pos[i].y)
+		uv2[i] = Vector2(pos[i].z, 0.0)
 	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = _smooth_normals(pos, idx)
 	arrays[Mesh.ARRAY_COLOR] = ca
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	arrays[Mesh.ARRAY_BONES] = jts
 	arrays[Mesh.ARRAY_WEIGHTS] = wts
 	arrays[Mesh.ARRAY_INDEX] = idx
@@ -62,33 +83,84 @@ static func _part(name: String) -> ArrayMesh:
 	return m
 
 
-## Namen der Teile einer Person.
-static func part_names(look: Dictionary) -> Array:
-	var b: String = look["build"]
-	var names := ["body_" + b, "head_" + String(look["sex"]), "top_%s_%s" % [look["top"], b], "bottom_%s_%s" % [look["bottom"], b],
-			"shoes_" + String(look["shoes"])]
-	if look["hair"] != "":
-		names.append("hair_" + String(look["hair"]))
-	if look["hat"] != "":
-		names.append("hat_" + String(look["hat"]))
-	if look["beard"] != "":
-		names.append("beard_" + String(look["beard"]))
-	if look["glasses"] != "":
-		names.append("glasses_" + String(look["glasses"]))
-	return names
+## Eckpunkt-Normalen als Mittel der Flächennormalen (nach Fläche gewichtet). Die Richtung (außen) kommt aus dem Kopf `head_m`,
+## dessen Flächen sicher nach außen zeigen: Daran wird die Vorzeichenwahl einmal geeicht.
+static func _smooth_normals(pos: PackedVector3Array, idx: PackedInt32Array) -> PackedVector3Array:
+	var nrm := PackedVector3Array()
+	nrm.resize(pos.size())
+	var sum_out := 0.0
+	var center := Vector3.ZERO
+	for p in pos:
+		center += p
+	center /= maxf(float(pos.size()), 1.0)
+	var i := 0
+	while i + 2 < idx.size():
+		var a := idx[i]
+		var b := idx[i + 1]
+		var c := idx[i + 2]
+		var fn := (pos[b] - pos[a]).cross(pos[c] - pos[a])
+		nrm[a] += fn
+		nrm[b] += fn
+		nrm[c] += fn
+		if _normal_sign == 0.0:
+			sum_out += fn.dot((pos[a] + pos[b] + pos[c]) / 3.0 - center)
+		i += 3
+	if _normal_sign == 0.0:
+		_normal_sign = 1.0 if sum_out >= 0.0 else -1.0
+	for k in nrm.size():
+		var v := nrm[k] * _normal_sign
+		nrm[k] = v.normalized() if v.length_squared() > 1e-12 else Vector3.UP
+	return nrm
 
 
-static func _make_mesh(look: Dictionary) -> ArrayMesh:
-	var key := PersonLook.key(look)
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
+## Namen der Teile einer Person für eine Detailstufe: 0 nah (alle Teile), 1 mittel (Körper einfacher, Bart und Brille bleiben),
+## 2 fern (alles einfacher, ohne Bart, Brille und Schal).
+static func part_names(look: Dictionary, lod := 0) -> Array:
+	var names: Array = PersonLook.part_list(look)
+	if lod == 0:
+		return names
+	var out := []
+	for n in names:
+		var s := String(n)
+		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s == "acc_scarf"):
+			continue
+		if lod == 2 or s.begins_with("body_"):
+			out.append(s + "@2")
+		else:
+			out.append(s)
+	return out
+
+
+static func _make_mesh(look: Dictionary, lod := 0) -> ArrayMesh:
+	var ck := "%d#%s" % [lod, PersonLook.key(look)]
+	if _mesh_cache.has(ck):
+		return _mesh_cache[ck]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for n in part_names(look):
+	for n in part_names(look, lod):
 		st.append_from(_part(n), 0, Transform3D.IDENTITY)
 	var m := st.commit()
-	_mesh_cache[key] = m
+	_mesh_cache[ck] = m
+	_mesh_order.append(ck)
+	# Deckel: den ältesten Eintrag vergessen (wer das Mesh noch benutzt, behält es durch die Zählung der Referenzen)
+	while _mesh_order.size() > FiguresBalance.MESH_CACHE_MAX:
+		_mesh_cache.erase(_mesh_order.pop_front())
 	return m
+
+
+## Dreiecke eines Meshes (mit oder ohne Index).
+static func triangles(mesh: ArrayMesh) -> int:
+	var arrays := mesh.surface_get_arrays(0)
+	var idx = arrays[Mesh.ARRAY_INDEX]
+	if idx != null and (idx as PackedInt32Array).size() > 0:
+		return int((idx as PackedInt32Array).size() / 3.0)
+	return int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3.0)
+
+
+## Dreiecke einer Person in einer Detailstufe (ohne eine Figur zu bauen).
+static func triangles_of(look: Dictionary, lod := 0) -> int:
+	_load_lib()
+	return triangles(_make_mesh(look, lod))
 
 
 static func make_material(look: Dictionary) -> ShaderMaterial:
@@ -99,6 +171,14 @@ static func make_material(look: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("pal", ImageTexture.create_from_image(img))
+	m.set_shader_parameter("wrinkle", float(look.get("wrinkle", 0.3)))
+	m.set_shader_parameter("grime", float(look.get("grime", 0.0)))
+	m.set_shader_parameter("lift", FiguresBalance.NIGHT_LIFT * night)
+	m.set_shader_parameter("wet", wetness)
+	m.set_shader_parameter("smooth_amount", FiguresBalance.SMOOTH_AMOUNT)
+	_mats.append(weakref(m))
+	if _mats.size() > FiguresBalance.MAX_FIGURES * 4:
+		_prune_mats()          # ohne das System `figures` ruft niemand `set_environment`: die Liste würde mit jeder neuen Figur wachsen
 	return m
 
 
@@ -117,6 +197,8 @@ static func _make_skin(skeleton: Skeleton3D) -> Skin:
 
 
 ## Neue Kopie: Wurzel (Node3D) mit Rig/Skeleton3D, eigenem Körper und AnimationPlayer. `look` aus PersonLook.roll().
+## Der Körper besteht aus drei Geschwister-Meshes (Nah "Body", Mittel "BodyL1", Fern "BodyL2"); welches zu sehen ist,
+## entscheidet die Sichtweite (`visibility_range_*`) im Renderer.
 static func instance(look: Dictionary) -> Node3D:
 	_load_lib()
 	var root := _scene.instantiate() as Node3D
@@ -125,18 +207,106 @@ static func instance(look: Dictionary) -> Node3D:
 	var parent := old.get_parent()
 	parent.remove_child(old)
 	old.free()
-	var mi := MeshInstance3D.new()
-	mi.name = "Body"
-	mi.mesh = _make_mesh(look)
-	mi.skin = _make_skin(skeleton)
-	mi.material_override = make_material(look)
-	mi.extra_cull_margin = 1.0
-	skeleton.add_child(mi)
-	mi.skeleton = NodePath("..")
-	mi.set_meta("look", look)
+	var mat := make_material(look)
+	var skin := _make_skin(skeleton)
+	var l1 := FiguresBalance.LOD1_DIST
+	var l2 := FiguresBalance.LOD2_DIST
+	for lv in 3:
+		var mi := MeshInstance3D.new()
+		mi.name = "Body" if lv == 0 else "BodyL%d" % lv
+		mi.mesh = _make_mesh(look, lv)
+		mi.skin = skin
+		mi.material_override = mat
+		mi.extra_cull_margin = 1.0
+		if lv == 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if FiguresBalance.FAR_NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if FiguresBalance.LOD_ENABLED:
+			mi.visibility_range_begin = 0.0 if lv == 0 else (l1 if lv == 1 else l2)
+			mi.visibility_range_end = l1 if lv == 0 else (l2 if lv == 1 else 0.0)
+			mi.visibility_range_begin_margin = FiguresBalance.LOD_MARGIN if lv > 0 else 0.0
+			mi.visibility_range_end_margin = FiguresBalance.LOD_MARGIN if lv < 2 else 0.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		else:
+			mi.visible = lv == 0
+		skeleton.add_child(mi)
+		mi.skeleton = NodePath("..")
+		if lv == 0:
+			mi.set_meta("look", look)
+	root.set_meta("look", look)
 	# Laufen, Stehen usw. wiederholen sich
 	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	for a in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Sitting_Idle", "Idle_Talking", "Crouch_Idle", "Walk_Formal"]:
 		if ap.has_animation(a):
 			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	live_count += 1
+	created_total += 1
+	root.tree_exited.connect(_on_gone)
 	return root
+
+
+static func _on_gone() -> void:
+	live_count = maxi(live_count - 1, 0)
+
+
+## true, wenn schon so viele Figuren stehen, wie der Deckel erlaubt (Aufrufer können dann sparen).
+static func at_cap() -> bool:
+	return live_count >= FiguresBalance.MAX_FIGURES
+
+
+## Die Obergrenze selbst (für Anzeigen).
+static func cap() -> int:
+	return FiguresBalance.MAX_FIGURES
+
+
+## Das Material einer Figur (gemeinsam für alle drei Stufen), z. B. für Wunden.
+static func material_of(model: Node) -> ShaderMaterial:
+	var mi := model.find_child("Body", true, false) as MeshInstance3D
+	return mi.material_override as ShaderMaterial if mi != null else null
+
+
+## Die Mesh-Knoten einer Figur (Nah, Mittel, Fern).
+static func lod_nodes(model: Node) -> Array:
+	var out := []
+	for n in ["Body", "BodyL1", "BodyL2"]:
+		var mi := model.find_child(n, true, false)
+		if mi != null:
+			out.append(mi)
+	return out
+
+
+## Wirft die Verweise auf schon freigegebene Materialien aus der Liste.
+static func _prune_mats() -> void:
+	var alive := []
+	for w in _mats:
+		if (w as WeakRef).get_ref() != null:
+			alive.append(w)
+	_mats = alive
+
+
+## Nacht und Nässe für alle lebenden Figuren (vom System `figures` aufgerufen, wenn sich der Tag ändert).
+static func set_environment(new_night: float, new_wet: float) -> void:
+	night = clampf(new_night, 0.0, 1.0)
+	wetness = clampf(new_wet, 0.0, 1.0)
+	var alive := []
+	for w in _mats:
+		var m := (w as WeakRef).get_ref() as ShaderMaterial
+		if m == null:
+			continue
+		alive.append(w)
+		m.set_shader_parameter("lift", FiguresBalance.NIGHT_LIFT * night)
+		m.set_shader_parameter("wet", wetness)
+	_mats = alive
+
+
+## Blick und Lidschlag einer Figur setzen (Instanz-Werte des Shaders, nur an der nahen Stufe).
+## gaze: -1..1 in der Ebene des Kopfes; head_right/head_up: Achsen des Kopfes im Skelettraum.
+static func set_eyes(model: Node, gaze: Vector2, blink: float, head_right: Vector3, head_up: Vector3) -> void:
+	var mi := model as GeometryInstance3D
+	if mi == null:
+		mi = model.find_child("Body", true, false) as GeometryInstance3D
+	if mi == null:
+		return
+	mi.set_instance_shader_parameter("gaze", gaze)
+	mi.set_instance_shader_parameter("blink", blink)
+	mi.set_instance_shader_parameter("head_r", head_right)
+	mi.set_instance_shader_parameter("head_u", head_up)

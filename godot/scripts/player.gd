@@ -29,10 +29,13 @@ var landing_dip := 0.0        # Federung der Kamera nach der Landung
 var landing_vel := 0.0
 var was_on_floor := true
 var last_fall_speed := 0.0
+var _fall_check_pos := Vector3.ZERO     # Auftrag 55: Lage im letzten Bild, um Versetzen (Cheat, Neues Spiel, Laden, Aussteigen) von einem Sturz zu unterscheiden
 var bob_t := 0.0
 var active := true
 var input_enabled := true     # aus, solange ein Menü offen ist oder die Blende läuft
 var punch_cooldown := 0.0
+var invuln_left := 0.0        # Auftrag 55 (`actions`): Unverwundbarkeit beim Ausweichen, Sekunden; `take_damage` tut dann nichts
+var attack_hooked := false    # Auftrag 55 (`actions`): das System übernimmt die linke Maustaste (Schlag beim Loslassen, Wurf), `_punch` kommt über `punch_now`
 var punch_side := 1
 var blocking := false
 var ray: RayCast3D
@@ -45,6 +48,7 @@ var step_dist := 0.0
 var damage_shake := 0.0
 # Schusswaffen (Auftrag 54): `weapon_drawn` setzt `Armory`; mit gezogener Waffe heißen die Maustasten Schießen und Zielen
 var weapon_drawn := false
+var melee_drawn := false      # Schläger oder Messer in der Hand (Auftrag 55): die Maustaste schlägt dann die Waffe, nicht die Faust (`Armory`)
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
@@ -110,6 +114,11 @@ func can_act() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	# Ein Sprung der Position um mehr als 4 m in einem Bild ist ein Versetzen, kein Sturz: der alte Fallwert darf keinen Schaden machen
+	if global_position.distance_to(_fall_check_pos) > 4.0:
+		last_fall_speed = 0.0
+		was_on_floor = true
+	_fall_check_pos = global_position
 	var acting := can_act()
 	var dir_in := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if acting else Vector2.ZERO
 	var wish := (transform.basis * Vector3(dir_in.x, 0, dir_in.y)).normalized()
@@ -134,6 +143,7 @@ func _physics_process(delta: float) -> void:
 	_push_props(pre_velocity)
 	if is_on_floor() and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
+		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
 		if last_fall_speed < -3.0:
 			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
 		elif last_fall_speed < -1.2:
@@ -170,7 +180,7 @@ func _physics_process(delta: float) -> void:
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	blocking = block_held and not weapon_drawn
 	aiming = block_held and weapon_drawn
-	if acting and not weapon_drawn and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
+	if acting and not weapon_drawn and not melee_drawn and not attack_hooked and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
 	recoil_off = move_toward(recoil_off, 0.0, absf(recoil_off) * RECOIL_RETURN * delta + 0.0004)
@@ -208,6 +218,14 @@ func _try_step(motion: Vector3) -> void:
 	if test_move(up, motion.normalized() * maxf(motion.length(), 0.06)):
 		return
 	global_position.y += STEP_HEIGHT
+
+
+## Ein Schlag von außen ausgelöst (System `actions`: schwerer Schlag beim Loslassen). Gibt false zurück, wenn gerade keiner geht.
+func punch_now() -> bool:
+	if not can_act() or weapon_drawn or melee_drawn or blocking or punch_cooldown > 0.0 or hands.is_busy():
+		return false
+	_punch()
+	return true
 
 
 func _punch() -> void:
@@ -255,11 +273,16 @@ func _resolve_punch() -> void:
 		var d := fwd
 		d.y = 0.2
 		punch_hit.emit(c, d.normalized())
+	elif c is Node and (c as Node).has_method("take_punch"):
+		# Rad- und Rollerfahrer im Verkehr (Auftrag 55, `riders`): der Körper entscheidet, was der Schlag bewirkt
+		var pd := fwd
+		pd.y = 0.2
+		(c as Node).call("take_punch", pd.normalized(), Balance.PUNCH_DAMAGE, global_position)
 
 
 ## Schaden vom Gegner. Deckung (rechte Maustaste, Blick zum Angreifer) fängt den Großteil ab.
 func take_damage(amount: float, from_pos: Vector3) -> void:
-	if GameState.down:
+	if GameState.down or invuln_left > 0.0:
 		return
 	var a := amount
 	if blocking:

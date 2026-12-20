@@ -20,9 +20,16 @@ const DETOUR_CHANCE := 0.45               # Anteil der Fahrten, die erst über e
 const ACCEL := 2.2                        # Beschleunigung Auto (m/s²)
 const ACCEL_BUS := 1.3
 const ACCEL_BIKE := 1.0
-const BRAKE := 6.0                        # stärkstes Bremsen, wenn die weiche Rechnung nicht reicht
-const COMFORT := 3.2                      # bequemes Bremsen: daraus rechnet sich das Tempo vor Hindernissen
-const BUS_COMFORT := 2.4
+const BRAKE := 7.5                        # stärkste Verzögerung eines Pkw (Notbremsung, m/s²)
+const BRAKE_BUS := 4.5                    # Notbremsung eines Busses (schwer, Fahrgäste stehen)
+const BRAKE_BIKE := 4.5
+const COMFORT := 2.6                      # bequemes Bremsen: daraus rechnet sich das Tempo vor Hindernissen
+const BUS_COMFORT := 1.6                  # Bus: Komfortbremsung 1,2 bis 2 m/s²
+const COMFORT_CAP := 1.35                 # bequeme Bremsung höchstens so viel mal COMFORT (Bus rund 2,2, Pkw rund 3,5 m/s²)
+const URGENT_EXCESS := 1.0                # liegt das Tempo mehr als so viel (m/s) über dem Sollwert, bremst es mit voller Kraft
+const DRIVER_REACTION_MIN := 0.3          # Reaktionszeit des Fahrers auf ein plötzliches Hindernis (Sekunden, fest je Fahrzeug)
+const DRIVER_REACTION_MAX := 0.8
+const OBSTACLE_PLAN_EXTRA := 10.0         # Vorausschau-Zuschlag zum Bremsweg (Meter)
 const REACTION := 0.5                     # Reaktionszeit im Abstandsmodell (Krauss)
 const MIN_GAP := 1.6                      # so viel Luft bleibt vor dem Vordermann im Stand
 const LOOK_AHEAD := 42.0                  # so weit voraus schauen die Fahrzeuge
@@ -31,6 +38,13 @@ const PACE_MIN := 0.82                    # persönliches Tempo als Anteil des S
 const PACE_MAX := 1.0
 const BIKE_SPEED := 5.2
 const SCOOTER_SPEED := 6.2
+## Gänge der Radfahrer im Verkehr (Auftrag 55, riders3): jeder Radler hat einen festen Gang (aus seinem Samen, Gang 2 bis 4) und fährt das
+## dazu passende Reisetempo (km/h); die Kurbel dreht im Takt von Tempo und Gang, im Stand und beim Ausrollen steht sie (Freilauf).
+## false = wie früher (alle um 18 km/h, Kurbel nach Tempo).
+const BIKE_GEARS_ON := true
+const BIKE_AI_KMH := [20.0, 25.0, 30.0]    # Reisetempo in Gang 2, 3, 4
+const BIKE_PACE_SPREAD := 0.3              # wie viel der zufälligen Tempo-Streuung (0,9 bis 1,1) übrig bleibt
+const BIKE_PEDAL_MIN_SPEED := 0.6          # m/s: darunter wird nicht getreten (kein Zittern der Kurbel im Stand)
 
 # --- Kreuzungen ---
 const REQUEST_BRAKE := 4.0                # Anfrage an die Kreuzung, wenn man mit dieser Verzögerung noch halten kann
@@ -60,6 +74,8 @@ const HORN_EVERY := 4.0
 # --- Bus ---
 const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
+const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
+const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)
 
 # --- Festgefahren ---
 const STUCK_SPEED := 0.3                  # langsamer gilt als stehend
@@ -71,9 +87,22 @@ const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so lang
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---
 const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
-	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38],
+	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38], "firetruck": [3.95, 1.26],
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
 }
+# --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
+const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
+const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
+const EM_SPEED_FACTOR := 1.3              # Reisetempo gegenüber dem Spurtempo (Sonderrecht)
+const EM_SPEED_MAX := 17.0                # m/s, höchstens (rund 60 km/h)
+const EM_ACCEL := 3.4                     # Beschleunigung (m/s²)
+const EM_COMFORT := 4.5                   # bequemes Bremsen: er bremst später als ein Pkw
+const EM_YIELD_AHEAD := 38.0              # so weit voraus weichen Fahrzeuge der Fahrspur aus (Meter vor dem Einsatzfahrzeug)
+const EM_PULL_LAT := 1.25                 # so weit rücken Ausweichende nach rechts (m aus der Spurmitte)
+const EM_PASS_LAT := 1.15                 # so weit versetzt sich das Einsatzfahrzeug nach links, wenn es vorbeifährt
+const EM_YIELD_SPEED := 1.4               # Ausweichende kriechen mit diesem Tempo (m/s), bis das Einsatzfahrzeug vorbei ist
+const EM_JUNCTION_HORIZON := 34.0         # an Kreuzungen halten Fremde zurück, wenn ein Einsatzfahrzeug so nah an der Haltelinie ist (m)
+const EM_ARRIVE_DIST := 0.8               # so nah an der Zielmarke gilt es als angekommen (m)
 const CAR_WEIGHTS := [["klein", 3.0], ["kombi", 2.4], ["limousine", 2.2], ["suv", 1.6], ["van", 1.0], ["taxi", 0.7]]
 const PAINTS := [
 	Color(0.725, 0.737, 0.753), Color(0.114, 0.122, 0.137), Color(0.902, 0.902, 0.886), Color(0.141, 0.204, 0.306),

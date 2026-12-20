@@ -56,6 +56,12 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 	cam.far = 900.0
 	_rig.add_child(cam)
 	_spawn_from_world()
+	# Gänge des Fahrrads (riders2): Mausrad, Bild hoch/runter oder C/X
+	if RidersBalance.GEARS_ON:
+		Controls.add_key("gear_up", KEY_C, "C / Bild hoch / Mausrad  Gang höher (Fahrrad)")
+		Controls.add_key("gear_down", KEY_X, "X / Bild runter / Mausrad  Gang tiefer (Fahrrad)")
+	if RidersBalance.BELL_ON:
+		Controls.add_key("bike_bell", KEY_B, "B  Klingeln (Fahrrad)")
 
 
 # --- Aufstellen ---
@@ -105,6 +111,42 @@ func _disable_collider(colliders: Node, t: Transform3D, aabb: AABB) -> void:
 			return
 
 
+## Nimmt ein Rad auf, das aus dem Verkehr kam und nach einem Abwurf liegengeblieben ist (Auftrag 55, `riders`): ab jetzt kann man
+## es aufsteigen wie jedes andere. `side` ≠ 0: es liegt auf dieser Seite (wie `TwoWheeler.lay_down`), 0: es steht.
+func adopt(w: TwoWheeler, t: Transform3D, side: float) -> void:
+	if w.get_parent() != null:
+		w.get_parent().remove_child(w)
+	_wheeler_root.add_child(w)
+	w.global_transform = t
+	w.clear_rider()
+	w.collision_layer = 4
+	w.collision_mask = 1 | 4 | 8
+	w.add_to_group("twowheelers")
+	w.process_mode = Node.PROCESS_MODE_INHERIT
+	w.set_physics_process(true)
+	w.set_process(true)
+	w.mounted = false
+	w.speed = 0.0
+	w.velocity = Vector3.ZERO
+	w.model.rotation = Vector3.ZERO
+	w.model.position = Vector3.ZERO
+	w.fallen = 0.0
+	if side != 0.0:
+		w.lay_down(side)
+	if not w.crashed.is_connected(_on_crashed):
+		w.crashed.connect(_on_crashed.bind(w))
+	wheelers.append(w)
+
+
+## Nimmt ein Rad wieder weg (aufgeräumt, weit weg): nie das, auf dem der Spieler gerade sitzt.
+func release(w: TwoWheeler) -> void:
+	if w == mounted:
+		return
+	wheelers.erase(w)
+	if is_instance_valid(w):
+		w.queue_free()
+
+
 func _make_wheeler(kind: String, t: Transform3D) -> TwoWheeler:
 	var w := TwoWheeler.new()
 	_wheeler_root.add_child(w)
@@ -152,6 +194,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_orbit_idle = 0.0
 		if event.is_action_pressed("interact"):
 			dismount()
+		elif RidersBalance.BELL_ON and event.is_action_pressed("bike_bell"):
+			ring_bell()
+		elif RidersBalance.GEARS_ON and mounted.has_gears():
+			var d := 0
+			if event.is_action_pressed("gear_up") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEUP):
+				d = 1
+			elif event.is_action_pressed("gear_down") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_PAGEDOWN):
+				d = -1
+			elif event is InputEventMouseButton and event.pressed:
+				if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+					d = 1
+				elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+					d = -1
+			if d != 0:
+				shift_gear(d)
 		return
 	if event.is_action_pressed("interact") and hint != "" and player.active and player.can_act():
 		var w := nearest_mountable()
@@ -168,6 +225,8 @@ func nearest_mountable() -> TwoWheeler:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	for w in wheelers:
+		if not is_instance_valid(w):
+			continue
 		var to := w.global_position - player.global_position
 		to.y = 0.0
 		var d := to.length()
@@ -233,10 +292,15 @@ func find_free_spot(w: TwoWheeler) -> Vector3:
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.34
 	cap.height = 1.76
+	# Auftrag 55 (riders3): zwölf Richtungen (Seiten zuerst, dann vorn und hinten), fünf Abstände bis 3,8 m: Ein Mast, Pfosten,
+	# Baum oder Auto neben dem Rad nimmt nie alle Plätze weg.
 	var candidates: Array[Vector3] = []
-	for r in [0.95, 1.5, 2.2]:
-		for off in [Vector3(-1, 0, 0.2), Vector3(1, 0, 0.2), Vector3(0, 0, 1.3), Vector3(-1, 0, -0.8), Vector3(1, 0, -0.8), Vector3(0, 0, -1.4)]:
-			candidates.append(w.global_transform * (off * r))
+	var dirs: Array[Vector3] = []
+	for a in [90, 270, 60, 300, 120, 240, 0, 180, 30, 330, 150, 210]:
+		dirs.append(Vector3(sin(deg_to_rad(a)), 0.0, cos(deg_to_rad(a))))
+	for r in [0.95, 1.4, 2.0, 2.8, 3.8]:
+		for d in dirs:
+			candidates.append(w.global_transform * (d * r))
 	for pos in candidates:
 		var ray := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 1.0, 0), pos + Vector3(0, -1.0, 0), 1)
 		var hit := space.intersect_ray(ray)
@@ -267,13 +331,40 @@ func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 		dir.y = 0.2
 		collider.take_hit(dir.normalized(), 6.0, w.global_position)
 	var side := 1.0 if w.lean >= 0.0 else -1.0
+	var run := -w.global_transform.basis.z * w.speed * 0.6          # das Rad rutscht noch ein Stück (Auftrag 55)
 	dismount(STAND_UP_TIME)
 	w.tip_over(side)
+	w.skid(run)
 	player.damage_shake = 1.0
 	Sfx.play("hit", -4.0)
 	Sfx.play("land", -2.0)
 	if hud != null:
 		hud.toast("Gestürzt.", "warn")
+
+
+## Ein Fahrzeug hat den Spieler auf dem Rad getroffen (Auftrag 55, vom Verkehr gerufen): Er fliegt vom Rad, das Rad rutscht in
+## Stoßrichtung weiter und bleibt liegen, der Spieler braucht einen Moment zum Aufstehen. `vel`: Tempo des Fahrzeugs (m/s).
+func throw_rider(vel: Vector3, _damage := 0.0) -> void:
+	if mounted == null or not RidersBalance.ENABLED or not RidersBalance.PLAYER_THROWN_ON:
+		return
+	# Ohne das System `riders` (Schalter `--systems=`, `riders=0`) bleibt der Verkehr, wie er war: kein Abwurf
+	if not is_inside_tree() or get_tree().get_first_node_in_group("riders_handler") == null:
+		return
+	var dir := Vector3(vel.x, 0.0, vel.z)
+	if dir.length() < RidersBalance.THROWN_MIN_SPEED:
+		return
+	var w := mounted
+	var side := 1.0 if dir.dot(w.global_transform.basis.x) < 0.0 else -1.0
+	dismount(RidersBalance.THROWN_STAND_UP)
+	w.tip_over(side)
+	w.skid(dir * 0.8)
+	player.velocity = dir * RidersBalance.THROWN_PUSH + Vector3(0, RidersBalance.THROWN_UP, 0)
+	player.damage_shake = 1.0
+	Sfx.play("hit", -2.0)
+	Sfx.play("land", -2.0)
+	if hud != null:
+		hud.toast("Vom Rad gerissen.", "warn")
+	Events.send("player_thrown_from_bike", {"pos": w.global_position, "speed": dir.length()})
 
 
 # --- Takt ---
@@ -293,6 +384,7 @@ func _physics_process(delta: float) -> void:
 			player.rotation.y = w.rotation.y
 			_place_camera(delta)
 			_update_hum(w)
+			_update_squeal(w, delta)
 		hint = ""
 		return
 	# zu Fuß: in der Nähe eines Zweirads den Hinweis zeigen (nur, wenn nichts anderes anvisiert ist)
@@ -303,10 +395,150 @@ func _physics_process(delta: float) -> void:
 			hint = "E  Aufsteigen"
 
 
+## Schaltet das Rad des Spielers um d Gänge (±1). Gibt den neuen Gang zurück, 0 ohne Fahrrad.
+func shift_gear(d: int) -> int:
+	if mounted == null or not mounted.has_gears():
+		return 0
+	var before := mounted.gear
+	var g := mounted.shift_gear(d)
+	if g != before:
+		Sfx.play("cloth", -14.0)
+	return g
+
+
+## Fahrradklingel (B): ein heller Doppelton; Passanten vor dir im Kegel zucken zusammen und sehen her. Gibt zurück, wie viele es gehört
+## haben. Der Roller hat keine Klingel.
+func ring_bell() -> int:
+	if mounted == null or mounted.kind != "bike" or not RidersBalance.BELL_ON:
+		return -1
+	var now := Time.get_ticks_msec()
+	if now - _bell_ms < int(RidersBalance.BELL_COOLDOWN * 1000.0):
+		return -1
+	_bell_ms = now
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = _bell_stream()
+	pl.unit_size = 14.0
+	pl.max_distance = 60.0
+	pl.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	mounted.add_child(pl)
+	pl.position = Vector3(0, 1.0, -0.5)
+	pl.finished.connect(pl.queue_free)
+	if Sfx.enabled:
+		pl.play()
+	else:
+		pl.queue_free()          # ohne Ton kommt nie `finished`: sonst bliebe der Player am Rad hängen
+	var heard := 0
+	var fwd := -mounted.global_transform.basis.z
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var ped := n as Node3D
+		if ped == null or ped.global_position.distance_to(mounted.global_position) > RidersBalance.BELL_RANGE:
+			continue
+		var to := ped.global_position - mounted.global_position
+		to.y = 0.0
+		if to.length() > 1.0 and fwd.dot(to.normalized()) < RidersBalance.BELL_CONE:
+			continue
+		var fl: Object = ped.get("figure_life")
+		if fl != null and fl.has_method("startle_now"):
+			fl.call("startle_now")
+		heard += 1
+	Events.send("bike_bell", {"pos": mounted.global_position, "heard": heard})
+	return heard
+
+
+## Bremsquietschen (riders3): nur Fahrrad, nur beim Bremsen aus hohem Tempo, leise und mit Pause; Lautstärke wächst mit dem Tempo.
+var _squeal_cd := 0.0
+static var _squeal_wav: AudioStreamWAV
+
+
+func _update_squeal(w: TwoWheeler, delta: float) -> void:
+	_squeal_cd = maxf(_squeal_cd - delta, 0.0)
+	if not RidersBalance.SQUEAL_ON or w.kind != "bike" or _squeal_cd > 0.0:
+		return
+	if w.input_throttle >= -0.5 or w.speed < RidersBalance.SQUEAL_MIN_SPEED:
+		return
+	_squeal_cd = RidersBalance.SQUEAL_COOLDOWN
+	if not Sfx.enabled:
+		return
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = _squeal_stream()
+	pl.unit_size = 8.0
+	pl.max_distance = 40.0
+	pl.volume_db = -14.0 + clampf((w.speed - RidersBalance.SQUEAL_MIN_SPEED) * 1.2, 0.0, 6.0)
+	pl.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	w.add_child(pl)
+	pl.position = Vector3(0, 0.5, -0.4)
+	pl.finished.connect(pl.queue_free)
+	pl.play()
+
+
+static func _squeal_stream() -> AudioStreamWAV:
+	if _squeal_wav != null:
+		return _squeal_wav
+	var rate := 22050
+	var n := int(rate * 0.42)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5521
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / float(rate)
+		# Reifenpfeifen: ein hoher Ton mit leichtem Wackeln, dazu ein wenig Rauschen, sanft ein- und ausgeblendet
+		var f := 3100.0 + 260.0 * sin(TAU * 11.0 * t) - 380.0 * t
+		phase += TAU * f / float(rate)
+		var env := minf(t / 0.05, 1.0) * clampf((0.42 - t) / 0.16, 0.0, 1.0)
+		var v := (sin(phase) * 0.55 + sin(phase * 2.01) * 0.12 + rng.randf_range(-1.0, 1.0) * 0.18) * env
+		var sm := int(clampf(v * 0.5, -1.0, 1.0) * 12000.0)
+		data[i * 2] = sm & 0xFF
+		data[i * 2 + 1] = (sm >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	_squeal_wav = wav
+	return wav
+
+
+var _bell_ms := -100000
+static var _bell_wav: AudioStreamWAV
+
+
+static func _bell_stream() -> AudioStreamWAV:
+	if _bell_wav != null:
+		return _bell_wav
+	var rate := 22050
+	var n := int(rate * 0.55)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / float(rate)
+		# zwei Schläge der Glocke (0 und 0,17 s), je mit schnellem Abklingen und zwei Obertönen
+		var v := 0.0
+		for hit in [0.0, 0.17]:
+			if t >= hit:
+				var u: float = t - hit
+				var env := exp(-u * 9.0)
+				v += env * (sin(TAU * 2350.0 * u) * 0.6 + sin(TAU * 3900.0 * u) * 0.25 + sin(TAU * 5600.0 * u) * 0.1)
+		var sm := int(clampf(v * 0.5, -1.0, 1.0) * 14000.0)
+		data[i * 2] = sm & 0xFF
+		data[i * 2 + 1] = (sm >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	_bell_wav = wav
+	return wav
+
+
 func speed_text() -> String:
 	if mounted == null:
 		return ""
-	return "%d km/h" % int(round(mounted.speed * 3.6))
+	var kmh := int(round(mounted.speed * 3.6))
+	if mounted.has_gears():
+		return "Gang %d/%d   %d km/h" % [mounted.gear, TwoWheeler.GEARS.size(), kmh]
+	return "%d km/h" % kmh
 
 
 func _place_camera(delta: float) -> void:

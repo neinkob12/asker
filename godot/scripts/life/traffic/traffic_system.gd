@@ -23,8 +23,12 @@ var game: Node
 var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
+var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
+var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
+var body_streaming := true             # Körper nur nahe am Betrachter (Auftrag 55, Teil B; Prüfungen können es abschalten)
+var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
 var _acc := 0.0
@@ -33,9 +37,13 @@ var _lod_timer := 0.0
 var _tram_timer := 0.0
 var _blink := 0.0
 var _hit_cd: Dictionary = {}
+var _hazard_until: Dictionary = {}        # TrafficVeh -> Simulationszeit, bis der Warnblinker nach einem Treffer ausgeht (Auftrag 55)
 var _ped_obstacles: Array = []
 var _engines: Array = []
 var _horns: Array = []
+var _door_player: AudioStreamPlayer3D     # Türklang der Busse (Auftrag 56)
+var _chime_stream: AudioStream
+var _beep_stream: AudioStream
 var _engine_stream: AudioStream
 var _horn_streams: Array = []
 var _step_cost_us := 0.0
@@ -51,6 +59,7 @@ func setup(g: Node) -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	body_streaming = String(args.get("stream", "1")) != "0" and String(args.get("akteure", "1")) != "0"   # `-- --stream=0` und `--akteure=0` schalten Teil B ab (Auftrag 55)
 	net = TrafficNet.new()
 	if not net.load_net():
 		push_warning("Verkehr: data/lanes.json fehlt (tools/build_lanes.py ausführen)")
@@ -72,6 +81,10 @@ func setup(g: Node) -> void:
 	sim.fill_initial()
 	_sync_bodies()
 	_register_save()
+	bus_pax = TrafficBusPax.new()
+	bus_pax.name = "Busgaeste"
+	add_child(bus_pax)
+	bus_pax.setup(self)
 	enabled = true
 	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
 
@@ -97,6 +110,7 @@ func _physics_process(delta: float) -> void:
 	if n == B.MAX_FRAME_STEPS:
 		_acc = fmod(_acc, B.STEP)
 	_handle_events()
+	_release_hazards()
 	_sync_bodies()
 	var alpha := clampf(_acc / B.STEP, 0.0, 1.0)
 	for id in bodies:
@@ -163,6 +177,15 @@ func _refresh_obstacles(delta: float) -> void:
 			if p.distance_squared_to(me) > PED_RANGE * PED_RANGE:
 				continue
 			_ped_obstacles.append({"pos": p, "dir": Vector2.RIGHT, "hl": 0.35, "hw": 0.35, "kind": "ped"})
+		# Liegende Räder und Dinge auf der Fahrbahn (Gruppe `road_obstacles`, Auftrag 55): wer `obstacle_info()` hat, liefert
+		# {pos, dir, hl, hw, kind}; leer = gerade kein Hindernis
+		for n in get_tree().get_nodes_in_group("road_obstacles"):
+			if not is_instance_valid(n) or not n.has_method("obstacle_info"):
+				continue
+			var info: Dictionary = n.call("obstacle_info")
+			if info.is_empty() or (info["pos"] as Vector2).distance_squared_to(me) > PED_RANGE * PED_RANGE:
+				continue
+			_ped_obstacles.append(info)
 	sim.obstacles.clear()
 	sim.obstacles.append_array(_ped_obstacles)
 	var cv: Node3D = game.get("current_vehicle") as Node3D
@@ -190,17 +213,84 @@ func _obstacle_of(node: Node3D, hl: float, hw: float) -> Dictionary:
 # ====================================================================================================== Körper
 
 func _sync_bodies() -> void:
+	# Auftrag 55 (Teil B): Körper nur für Fahrzeuge nahe am Betrachter; die Rechnung läuft für alle weiter (`ActorBalance`)
+	var streaming := body_streaming and ActorBalance.ENABLED and ActorBalance.TRAFFIC_ENABLED
+	var me := _viewer()
+	var inside_room := absf(me.x) > ActorBalance.VIEW_LIMIT or absf(me.y) > ActorBalance.VIEW_LIMIT
+	if inside_room and streaming:
+		# Betrachter im Innenraum eines Ladens: weder abbauen noch bauen (kein Aufbau-Stoß beim Betreten); nur Einsatzfahrzeuge bekommen
+		# ihren Körper (die Fahndung hängt eine Markierung daran)
+		for v: TrafficVeh in sim.vehicles:
+			if v.is_emergency() and (v.node == null or not is_instance_valid(v.node)):
+				_make_body(v)
+		return
+	var allowed := {}
+	if streaming:
+		allowed = _bodies_allowed(me)
+	var built := 0
 	for v: TrafficVeh in sim.vehicles:
-		if v.node == null or not is_instance_valid(v.node):
-			var body: TrafficBody
-			if v.kind == "car":
-				body = TrafficCarBody.new()
-			else:
-				body = TrafficBody.new()
-			_root.add_child(body)
-			body.build(v, self)
-			v.node = body
-			bodies[v.id] = body
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		if has_body:
+			if streaming and not allowed.has(v):
+				_drop_body(v)
+			continue
+		if streaming:
+			if not allowed.has(v) or built >= ActorBalance.TRAFFIC_BUILD_PER_FRAME:
+				continue
+		_make_body(v)
+		built += 1
+
+
+## Wer ein Fahrzeug von außen bestellt (Testwagen, Einsatzfahrzeug), bekommt den Körper sofort, auch wenn die Warteschlange voll ist.
+func _ensure_body(v: TrafficVeh) -> void:
+	if v != null and (v.node == null or not is_instance_valid(v.node)):
+		_make_body(v)
+
+
+func _make_body(v: TrafficVeh) -> void:
+	var body: TrafficBody
+	# Autos und Einsatzfahrzeuge (Streife, Rettung, Feuerwehr) sind Fahrzeuge zum Klauen (`hijack`), Busse und Zweiräder nicht
+	if v.kind == "car" or v.is_emergency():
+		body = TrafficCarBody.new()
+	else:
+		body = TrafficBody.new()
+	_root.add_child(body)
+	body.build(v, self)
+	v.node = body
+	bodies[v.id] = body
+
+
+## Welche Fahrzeuge einen Körper haben dürfen: alle im Radius (mit Hysterese für die, die schon einen haben) und mindestens die
+## nächsten `TRAFFIC_MIN_BODIES`. Wer gerade Teil von etwas ist (festgehalten, Wrack, Warnblinker nach einem Treffer), behält ihn.
+func _bodies_allowed(me: Vector2) -> Dictionary:
+	var out := {}
+	var order: Array = []
+	for v: TrafficVeh in sim.vehicles:
+		var d := v.pos.distance_to(me)
+		var has_body: bool = v.node != null and is_instance_valid(v.node)
+		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency():
+			out[v] = true
+		else:
+			order.append([d, v])
+	if out.size() < ActorBalance.TRAFFIC_MIN_BODIES:
+		order.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for e in order:
+			if out.size() >= ActorBalance.TRAFFIC_MIN_BODIES:
+				break
+			out[e[1]] = true
+	return out
+
+
+## Der Körper eines fernen Fahrzeugs wird freigegeben; die Rechnung (`TrafficVeh`) bleibt.
+func _drop_body(v: TrafficVeh) -> void:
+	var b := v.node as TrafficBody
+	bodies.erase(v.id)
+	v.node = null
+	bodies_dropped += 1
+	if b != null and is_instance_valid(b):
+		b.remove_from_group("traffic_vehicles")
+		b.queue_free()
 
 
 func _handle_events() -> void:
@@ -208,6 +298,7 @@ func _handle_events() -> void:
 		var v: TrafficVeh = e["veh"]
 		match String(e["type"]):
 			"removed":
+				held_drivers.erase(v.id)
 				if bodies.has(v.id):
 					var b: TrafficBody = bodies[v.id]
 					bodies.erase(v.id)
@@ -217,6 +308,30 @@ func _handle_events() -> void:
 			"honk":
 				_honk(v)
 	sim.events.clear()
+
+
+## Ein Fahrzeug hat jemanden getroffen (Auftrag 55, System `impact`): Es steht sofort, Warnblinker, hupt, der Fahrer bleibt
+## sitzen, nach `hold` Sekunden fährt es weiter. Aufruf nur von außen; die Rechnung selbst kennt keinen Treffer.
+func hit_stop(v: TrafficVeh, hold := 6.0, horn := true) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	v.speed = 0.0
+	if v.state == "drive":
+		v.state = "dwell"                  # Wartezustand der Rechnung (Bus an der Haltestelle): steht `dwell` Sekunden
+		v.dwell = hold
+		v.next_stop -= 1                   # das Ende des Wartens zählt eine Haltestelle weiter, hier war keine
+	v.hazard = true
+	_hazard_until[v] = sim.time + hold
+	if horn:
+		_honk(v)
+
+
+func _release_hazards() -> void:
+	for v in _hazard_until.keys():
+		if sim.time >= float(_hazard_until[v]):
+			_hazard_until.erase(v)
+			if v != null and v.state != "wreck":
+				v.hazard = false
 
 
 func _remove_parked_bus() -> void:
@@ -269,6 +384,9 @@ func _check_contacts() -> void:
 		var pl_node: Node = game.get("player")
 		if pl_node != null and pl_node.has_method("take_damage"):
 			pl_node.call("take_damage", amount, Vector3(v.pos.x, 0.0, v.pos.y))
+		# Auf dem Rad: der Stoß wirft den Spieler ab (Auftrag 55, `Riding.throw_rider`)
+		if riding != null and riding.get("mounted") != null and riding.has_method("throw_rider"):
+			riding.call("throw_rider", Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, amount)
 		v.speed = 0.0
 		stats["run_over"] += 1
 		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": v.speed, "damage": amount})
@@ -293,6 +411,14 @@ func _check_rams(cv: Node3D) -> void:
 		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
 		if rel.length() < RAM_SPEED:
 			continue
+		# Rad und Roller: `riders` wirft den Fahrer ab und nimmt das Rad aus dem Verkehr (Auftrag 55)
+		if (v.kind == "bike" or v.kind == "scooter") and bodies.has(v.id):
+			var ram := {"body": bodies[v.id], "velocity": vel, "speed": rel.length(), "handled": false}
+			Events.send("rider_rammed", ram)
+			if bool(ram["handled"]):
+				stats["rammed"] += 1
+				Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
+				continue
 		sim.wreck(v)
 		stats["rammed"] += 1
 		Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
@@ -309,7 +435,7 @@ func take_over(body: TrafficBody) -> Dictionary:
 		return {}
 	var xf := body.global_transform
 	var info := {
-		"model": v.model, "paint": v.paint, "transform": xf,
+		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
 	_driver_out(v, false, xf)
@@ -320,22 +446,71 @@ func take_over(body: TrafficBody) -> Dictionary:
 	return info
 
 
-## Der Fahrer steigt an der Fahrertür aus. `angry_at_player`: nach einem Rammen; sonst nach einem Diebstahl.
-func _driver_out(v: TrafficVeh, _rammed: bool, xf := Transform3D.IDENTITY) -> void:
-	if xf == Transform3D.IDENTITY:
-		var yaw := atan2(-v.dir.x, -v.dir.y)
-		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
-	var door := xf * Vector3(-(v.hw + 0.7), 0.1, -v.hl * 0.12)
+## Ein Rad oder Roller verlässt den Verkehr, weil sein Fahrer abgeworfen wurde (Auftrag 55, `riders`): raus aus der Rechnung
+## (Fahrzeug, Reservierungen und Hindernisse sind weg, nichts fährt als Geist weiter) und der leere Körper wird entfernt. Das
+## Modell hat `riders` vorher mit `TrafficBody.take_two()` herausgenommen.
+func detach_two_wheeler(body: TrafficBody, reason := "rider_off") -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	var v := body.veh
+	if v != null:
+		bodies.erase(v.id)
+		v.node = null
+		if sim.vehicles.has(v):
+			sim.remove_vehicle(v, reason)
+	body.queue_free()
+
+
+## Tür des Fahrers (Weltpunkt, 0,7 m neben dem Wagen).
+func _door_of(v: TrafficVeh, xf: Transform3D) -> Vector3:
+	return xf * Vector3(-(v.hw + 0.7), 0.1, -v.hl * 0.12)
+
+
+func _xf_of(v: TrafficVeh) -> Transform3D:
+	var yaw := atan2(-v.dir.x, -v.dir.y)
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(v.pos.x, 0.0, v.pos.y))
+
+
+## Ein neuer Passant als Fahrer an der Tür (ohne Verhalten; das entscheidet der Aufrufer).
+func _spawn_driver(v: TrafficVeh, door: Vector3) -> Pedestrian:
 	var peds_node: Node = game.get("peds")
 	if peds_node == null:
-		return
+		return null
 	var driver := Pedestrian.new()
 	driver.name = "Fahrer%d" % v.id
 	peds_node.add_child(driver)
 	driver.setup(v.seed_value ^ 0x5bd1e995)
 	driver.global_position = door
-	stats["driver_out"] += 1
+	return driver
+
+
+## Der Fahrer steigt an der Fahrertür aus. `rammed`: nach einem Rammen; sonst nach einem Diebstahl. Mit dem System `carjack`
+## (Auftrag 55) entscheidet dieses über sein Verhalten: Das Ereignis `traffic_driver_out` trägt `claimed`, und setzt der Zuhörer
+## es auf true, tut der Verkehr nichts weiter. Ohne `carjack` gilt das alte Verhalten (sauer, wehrt sich oder rennt weg).
+func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> void:
+	if xf == Transform3D.IDENTITY:
+		xf = _xf_of(v)
+	var door := _door_of(v, xf)
+	if game.get("peds") == null:
+		return
+	var driver: Pedestrian = null
+	var was_held := false
+	var kept: Variant = held_drivers.get(v.id)
+	if kept != null and is_instance_valid(kept):
+		driver = kept as Pedestrian
+		was_held = true
+	else:
+		driver = _spawn_driver(v, door)
+		stats["driver_out"] += 1
+	held_drivers.erase(v.id)
+	if driver == null:
+		return
 	var pl_pos: Vector3 = game.call("player_pos") if game.has_method("player_pos") else door
+	var claim := {"driver": driver, "pos": door, "model": v.model, "vehicle_id": v.id, "seed": v.seed_value,
+			"rammed": rammed, "held": was_held, "claimed": false, "xf": xf}
+	Events.send("traffic_driver_out", claim)
+	if bool(claim["claimed"]):
+		return
 	var fights := _rng.randf() < DRIVER_ATTACK_SHARE
 	if driver.has_method("confront"):
 		driver.call("confront", pl_pos, fights)
@@ -348,8 +523,131 @@ func _driver_out(v: TrafficVeh, _rammed: bool, xf := Transform3D.IDENTITY) -> vo
 	else:
 		driver.temper = "flee"
 		driver.flee_from = pl_pos
+		driver.flee_min = 60.0
 		driver.call("_begin_flee")
-	Events.send("traffic_driver_out", {"driver": driver, "pos": door, "model": v.model})
+
+
+# ------------------------------------------------------------------------------------------------ Auftrag 55: Autoraub
+
+## Ein fahrendes Auto hält an (jemand zielt mit der Waffe auf den Fahrer): es steht ohne Warnblinker und wird nicht aufgeräumt,
+## solange `keep_held` es auffrischt. Gibt false zurück, wenn es das Fahrzeug nicht (mehr) gibt.
+func hold_vehicle(body: TrafficBody) -> bool:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v) or not (v.kind == "car" or v.is_emergency()):
+		return false
+	sim.wreck(v)
+	v.hazard = false
+	return true
+
+
+func keep_held(body: TrafficBody) -> void:
+	if body != null and body.veh != null:
+		body.veh.wreck_age = 0.0
+
+
+## Das Auto darf weiterfahren (der Fahrer ist wieder drin oder es ist herrenlos geworden und fährt aus der Welt).
+func release_vehicle(body: TrafficBody) -> void:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v):
+		return
+	v.state = "drive"
+	v.hazard = false
+	v.wreck_age = 0.0
+
+
+## Der Fahrer eines angehaltenen Autos steigt aus (ohne Diebstahl). Das Auto bleibt im Verkehr; nimmt der Spieler es später,
+## ist dieser Fahrer der, der aussteigt (`held_drivers`).
+func exit_driver(body: TrafficBody) -> Pedestrian:
+	var v := body.veh if body != null else null
+	if v == null or not sim.vehicles.has(v):
+		return null
+	var kept: Variant = held_drivers.get(v.id)
+	if kept != null and is_instance_valid(kept):
+		return kept as Pedestrian
+	var driver := _spawn_driver(v, _door_of(v, body.global_transform))
+	if driver != null:
+		held_drivers[v.id] = driver
+		stats["driver_out"] += 1
+	return driver
+
+
+## Testmenü und Prüfungen (Auftrag 55): ein stehendes Auto (Panne mit Warnblinker) auf der freien Spur, die `near` am nächsten
+## liegt, mindestens 5 m davon entfernt. Gibt den Körper zurück oder null, wenn nirgends Platz ist.
+func spawn_standing_car(near: Vector3) -> TrafficBody:
+	if sim == null or net == null:
+		return null
+	var me := Vector2(near.x, near.z)
+	var cand: Array = []
+	for lane in net.road_lanes():
+		var length: float = net.length[lane]
+		var s := 5.0
+		while s < length - 5.0:
+			var p: Vector2 = net.pos_at(lane, s)
+			cand.append([p.distance_to(me), lane, s])
+			s += 4.0
+	cand.sort_custom(func(a, b): return a[0] < b[0])
+	var tried := 0
+	for c in cand:
+		if tried >= 40:
+			break
+		tried += 1
+		var v := sim._try_place(int(c[1]), float(c[2]), "car")
+		if v == null:
+			continue
+		sim.wreck(v)
+		_sync_bodies()
+		_ensure_body(v)          # der Aufrufer braucht den Körper sofort (Auftrag 55, Teil B: die Warteschlange der Körper darf ihn nicht aufhalten)
+		return v.node as TrafficBody
+	return null
+
+
+## Das Auto fährt wieder: der Fahrer ist eingestiegen (sein Passant verschwindet).
+func take_back_driver(body: TrafficBody) -> void:
+	if body == null or body.veh == null:
+		return
+	held_drivers.erase(body.veh.id)
+
+
+# ------------------------------------------------------------------------------------------------ Auftrag 55: Einsatzfahrzeuge
+
+## Ein Einsatzfahrzeug (`police`, `ambulance`, `fire`) fährt von einer Einfahrt am Rand zu `target` (Weltpunkt), hält dort und
+## wartet (`veh.arrived`), bis `emergency_release` es wegschickt. Gibt die Fahrzeugdaten zurück (der Körper steht in `veh.node`)
+## oder null, wenn es keinen Weg oder Platz gibt. `opts`: `job`, `stop`, `away` (siehe `TrafficSim.spawn_emergency`).
+func emergency_dispatch(kind_name: String, target: Vector3, opts := {}) -> TrafficVeh:
+	if not enabled or sim == null:
+		return null
+	var v := sim.spawn_emergency(kind_name, Vector2(target.x, target.z), opts)
+	if v != null:
+		_sync_bodies()
+		_ensure_body(v)
+	return v
+
+
+## Das Einsatzfahrzeug fährt zur Ausfahrt; `siren_off`: Sirene und Blaulicht gehen aus.
+func emergency_release(v: TrafficVeh, siren_off := true) -> void:
+	if enabled and v != null:
+		sim.release_emergency(v, siren_off)
+
+
+## Das Einsatzfahrzeug bleibt als Sperre stehen. `keep_block` frischt es auf, solange die Sperre gelten soll.
+func emergency_block(v: TrafficVeh) -> void:
+	if enabled and v != null:
+		sim.block_here(v)
+
+
+func keep_block(v: TrafficVeh) -> void:
+	if v != null:
+		v.wreck_age = 0.0
+
+
+## Alle Einsatzfahrzeuge im Verkehr.
+func emergency_vehicles() -> Array:
+	var out: Array = []
+	if sim != null:
+		for v: TrafficVeh in sim.vehicles:
+			if v.is_emergency():
+				out.append(v)
+	return out
 
 
 # ====================================================================================================== Klang
@@ -376,6 +674,15 @@ func _make_audio() -> void:
 			p.autoplay = false
 			add_child(p)
 			_engines.append({"player": p, "veh": null})
+	if ResourceLoader.exists(dir + "bus_chime.wav"):
+		_chime_stream = load(dir + "bus_chime.wav")
+		_beep_stream = load(dir + "bus_beep.wav") if ResourceLoader.exists(dir + "bus_beep.wav") else null
+		_door_player = AudioStreamPlayer3D.new()
+		_door_player.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+		_door_player.unit_size = 8.0
+		_door_player.max_distance = 45.0
+		_door_player.volume_db = -6.0
+		add_child(_door_player)
 	for i in 2:
 		var h := AudioStreamPlayer3D.new()
 		h.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
@@ -425,6 +732,21 @@ func _follow_engines() -> void:
 		var base := 0.7 if v.kind == "bus" else 0.9
 		p.pitch_scale = base + clampf(v.speed / 13.0, 0.0, 1.0) * 0.9
 		p.volume_db = -16.0 + clampf(v.speed / 13.0, 0.0, 1.0) * 5.0 + (3.0 if v.kind == "bus" else 0.0)
+
+
+## Türklang eines Busses (Auftrag 56): „Ding-dong“ beim Öffnen, Piepen beim Schließen; nur nahe am Betrachter.
+func door_sound(body: TrafficBody, opening: bool) -> void:
+	if _door_player == null:
+		return
+	var me := _viewer()
+	if body.global_position.distance_to(Vector3(me.x, 0.0, me.y)) > 40.0:
+		return
+	var st: AudioStream = _chime_stream if opening else _beep_stream
+	if st == null or _door_player.playing:
+		return
+	_door_player.stream = st
+	_door_player.global_position = body.global_position + Vector3(0, 1.8, 0)
+	_door_player.play()
 
 
 func _honk(v: TrafficVeh) -> void:

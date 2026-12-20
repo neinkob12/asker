@@ -239,9 +239,10 @@ func _initialize() -> void:
 
 	# Verkäufer ansprechen, kaufen
 	var cl = shop.clerk
-	pl.global_position = cl.global_position + Vector3(0.0, 0.1, 2.3)
+	pl.global_position = Vector3(shop.counter_pos.x, 0.1, shop.counter_pos.z + 1.05)     # frei laut Wegprobe der Räume
 	pl.velocity = Vector3.ZERO
-	pl.rotation.y = 0.0
+	var to_clerk: Vector3 = cl.global_position - pl.global_position
+	pl.rotation.y = atan2(-to_clerk.x, -to_clerk.z)
 	pl.pitch = 0.0
 	pl.head.rotation.x = -0.02
 	await frames(12)
@@ -257,6 +258,7 @@ func _initialize() -> void:
 	ok(absf(GS.dirty - (100.0 - float(ware["price"]))) < 0.01, "Kaufen zieht Geld ab (%.2f)" % GS.dirty)
 	ok(GS.health > before_h and absf(GS.health - (before_h + float(ware["heal"]))) < 0.01, "Kaufen heilt (+%d)" % int(ware["heal"]))
 	GS.dirty = 0.5
+	GS.clean = 0.0                      # bezahlt wird erst mit Schwarzgeld, dann mit sauberem Geld
 	ok(not sys.buy(shop, ware) and absf(GS.dirty - 0.5) < 0.001, "ohne Geld kein Kauf")
 	main.menus.close()
 	await frames(4)
@@ -462,5 +464,18 @@ func check_rooms() -> void:
 			sigs[sig] = true
 			n2.queue_free()
 		ok(sigs.size() >= 3, "%s: verschiedene Läden sehen verschieden aus (%d von 6 Abwandlungen)" % [kind, sigs.size()])
+		# Warenfächer und Standplätze (Auftrag 55): liegen im Raum, Fächer außerhalb der Theke-Zone nicht hinter der Rückwand
+		var bad_st := 0
+		for st in info.get("stations", []):
+			var sp3: Vector3 = st["pos"]
+			if absf(sp3.x) > w / 2.0 + 0.05 or absf(sp3.z) > d / 2.0 + 0.05 or sp3.y < 0.0 or sp3.y > 3.0 or not (st["size"] is Vector2):
+				bad_st += 1
+				print("    Fach außerhalb: ", kind, " ", sp3, " Raum ", w, "x", d)
+		for spt in info.get("spots", []):
+			var p3: Vector3 = spt["pos"]
+			if absf(p3.x) > w / 2.0 or absf(p3.z) > d / 2.0 or not String(spt.get("act", "")) in ["browse", "sit", "chair", "queue"]:
+				bad_st += 1
+				print("    Platz außerhalb: ", kind, " ", p3, " Raum ", w, "x", d)
+		ok(bad_st == 0, "%s: Warenfächer und Standplätze liegen im Raum (%d Fächer, %d Plätze)" % [kind, (info.get("stations", []) as Array).size(), (info.get("spots", []) as Array).size()])
 		node.queue_free()
 	print("  Bauzeit am längsten: %.1f ms" % worst_ms)

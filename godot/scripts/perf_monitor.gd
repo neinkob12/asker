@@ -16,6 +16,9 @@ static func snapshot() -> Dictionary:
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"phys_active": int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)),
+		"phys_pairs": int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)),
 	}
 
 
@@ -24,5 +27,36 @@ static func text() -> String:
 	var warn := ""
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
-	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"]]
+	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s\n%s" % [
+		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], figures_text(), stream_text(m) + actors_text() + "\n" + PhysBudget.text()]
+
+
+## Wie viele Figuren leben und wie weit das von der Obergrenze `MAX_FIGURES` entfernt ist (die Grenze erzwingt nur die Galerie im
+## Testmenü; im Spiel zeigt diese Zeile, ob der Wert je erreicht wird).
+static func figures_text() -> String:
+	var n: int = PersonModel.live_count
+	var cap: int = PersonModel.cap()
+	return "Figuren %d/%d%s" % [n, cap, "  (Grenze erreicht)" if n >= cap else ""]
+
+
+## Zeile für das Laden nach Bedarf (Auftrag 55): Zellen, Kollisionsformen, Lichter, Physik. Ohne Streamer nur die Physik.
+static func stream_text(m: Dictionary = {}) -> String:
+	if m.is_empty():
+		m = snapshot()
+	var st: Dictionary = StreamCells.stats
+	var phys := "Physik %.1f ms  ·  %d aktiv  ·  %d Paare" % [m["physics_ms"], m["phys_active"], m["phys_pairs"]]
+	if int(st.get("cells", 0)) == 0:
+		return phys
+	var mode := "" if bool(st.get("enabled", false)) else "  (Streaming aus)"
+	return "Zellen %d/%d  ·  Formen %d/%d  ·  Lichter %d/%d%s\n%s" % [st["vis_on"], st["cells"], st["shapes_on"], st["shapes"],
+			st["lamps_on"], st["lamps"], mode, phys]
+
+
+## Zeile für die Akteure (Auftrag 55, Teil B): gebaute Figuren und Pool, Stufen nah/mittel/fern, Fahrzeugkörper. Leer, wenn es keine gibt.
+static func actors_text() -> String:
+	var a: Dictionary = ActorLod.stats
+	if int(a.get("live", 0)) + int(a.get("pooled", 0)) == 0:
+		return ""
+	var tree := Engine.get_main_loop() as SceneTree
+	var bodies := tree.get_nodes_in_group("traffic_vehicles").size() if tree != null else 0
+	return "\nFiguren %d gebaut · %d Pool · Stufen %d/%d/%d · Fahrzeugkörper %d" % [a["live"], a["pooled"], a["tier0"], a["tier1"], a["tier2"], bodies]
