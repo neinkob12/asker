@@ -12,6 +12,8 @@ func _initialize() -> void:
 	var cross := false
 	var close := false
 	var study := false
+	var tag := ""                             # Zusatz im Dateinamen (`--name=...`)
+	var view_from := Vector3(-0.2, 0.3, -0.27)    # Standort der Studien-Kamera im Raum des rechten Arms (`--blick=x,y,z`)
 	var turn := 0.0
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--grund="):
@@ -20,6 +22,11 @@ func _initialize() -> void:
 			turn = float(String(a).substr(7))   # Hände um die Hochachse drehen: Waffe von der Seite ansehen
 		if String(a) == "--nah":
 			close = true                      # Nahaufnahme der rechten Hand (enger Blickwinkel, Hand in die Mitte)
+		if String(a).begins_with("--blick="):
+			var parts := String(a).substr(8).split(",")
+			view_from = Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
+		if String(a).begins_with("--name="):
+			tag = "_" + String(a).substr(7)
 		if String(a) == "--studie":
 			study = true                      # Handstudie: rechte Hand aus der Nähe von schräg vorn oben (Form der Finger beurteilen)
 		if String(a) == "--kreuz":
@@ -66,6 +73,12 @@ func _initialize() -> void:
 		hands.position = Vector3.ZERO
 	if turn != 0.0:
 		hands.position = Vector3(-0.13, 0.15, -0.1)
+	for a in OS.get_cmdline_user_args():
+		# Ausführung für die Bilder: Jacke (Standard), dunkler Hoodie mit hochgekrempelten Ärmeln, T-Shirt
+		if String(a) == "--look=hoodie":
+			hands.set_look({"sleeve_kind": "hoodie", "sleeve_roll": 0.75, "sleeve": Color(0.1, 0.1, 0.12), "cuff": Color(0.15, 0.15, 0.17)})
+		elif String(a) == "--look=tee":
+			hands.set_look({"sleeve_kind": "tee", "bracelet": false})
 	await process_frame
 	await process_frame
 	var poses := {
@@ -169,7 +182,7 @@ func _initialize() -> void:
 			cam2.fov = 44.0
 			cam2.near = 0.02
 			root.add_child(cam2)
-			cam2.look_at_from_position(arm.to_global(Vector3(-0.2, 0.3, -0.27)), arm.to_global(Vector3(0.0, 0.0, -0.06)), arm.global_basis.y)
+			cam2.look_at_from_position(arm.to_global(view_from), arm.to_global(Vector3(0.0, 0.0, -0.06)), arm.global_basis.y)
 			cam2.make_current()
 			var fill := DirectionalLight3D.new()       # Aufheller aus Blickrichtung, sonst liegt die gezeigte Seite im Schatten
 			fill.light_energy = 0.45
@@ -188,6 +201,6 @@ func _initialize() -> void:
 			for d in range(-6, 7):
 				img.set_pixel(img.get_width() / 2 + d, img.get_height() / 2, Color(1, 0.1, 0.1))
 				img.set_pixel(img.get_width() / 2, img.get_height() / 2 + d, Color(1, 0.1, 0.1))
-		img.save_png("%s/hands_%s%s%s.png" % [out, name, ("_" + ground) if ground != "" else "", ("_" + HandStyle.id) if HandStyle.id != "klassik" else ""])
+		img.save_png("%s/hands_%s%s%s%s.png" % [out, name, tag, ("_" + ground) if ground != "" else "", ("_" + HandStyle.id) if HandStyle.id != "klassik" else ""])
 		print("Bild ", name)
 	quit()

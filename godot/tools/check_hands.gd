@@ -194,7 +194,7 @@ func _run() -> void:
 		ok(sk != null and sk.get_bone_count() == HandMesh.BONE_COUNT, "Hand %d: Skelett mit %d Knochen" % [side, HandMesh.BONE_COUNT])
 		var hand_mi := hands.arms[side].find_child("Hand", true, false) as MeshInstance3D
 		var skin_tris := floori(hand_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3.0)
-		ok(skin_tris >= 700 and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
+		ok(skin_tris >= (300 if HandStyle.flag("asset") else 700) and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
 		var arr := hand_mi.mesh.surface_get_arrays(0)
 		var wb: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var bad_w := 0

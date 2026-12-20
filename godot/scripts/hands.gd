@@ -199,6 +199,7 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("flat_shade", 1.0 if HandStyle.flag("flat") else 0.0)
 		m.set_shader_parameter("toon", HandStyle.f("toon"))
 		m.set_shader_parameter("gloss", HandStyle.f("gloss"))
+		m.set_shader_parameter("facet", 1.0 if HandStyle.flag("asset") else 0.0)
 		_fade(m)
 		_skin_material = m
 	return _skin_material
@@ -274,7 +275,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	# Oberarm hinter dem Ellbogen: läuft aus dem Bild (Richtung wird in `_apply` gesetzt)
 	var upper := Node3D.new()
 	upper.name = "Upper"
-	upper.position = Vector3(0, 0, 0.36)
+	upper.position = Vector3(0, 0, HandMesh.elbow_z())
 	arm.add_child(upper)
 	var up_col: Color = look["skin"] if String(look.get("sleeve_kind", "jacket")) == "tee" else look["sleeve"]
 	var um := CylinderMesh.new()
@@ -285,7 +286,9 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	um.height = HandsBalance.UPPER_LEN
 	um.radial_segments = round_segs
 	um.rings = 1
-	var upper_mi := _mi(upper, um, _cloth_mat(up_col), "UpperMesh")
+	var bare := String(look.get("sleeve_kind", "jacket")) == "tee" and HandStyle.flag("asset")       # nackter Arm: gleiche Haut wie die Hand
+	var upper_mat: Material = skin if bare else _cloth_mat(up_col)
+	var upper_mi := _mi(upper, um, upper_mat, "UpperMesh")
 	upper_mi.position = Vector3(0, 0, HandsBalance.UPPER_LEN * 0.5)
 	upper_mi.rotation = Vector3(deg_to_rad(90), 0, 0)    # Länge entlang Z
 	# Ellbogen: eine Kugel verdeckt den Übergang vom Unterarm zum dickeren Oberarm
@@ -294,7 +297,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	sphere.height = (HandsBalance.UPPER_START_R * thick + 0.003) * 2.0
 	sphere.radial_segments = round_segs
 	sphere.rings = 4 if HandStyle.flag("flat") else 8
-	_mi(upper, sphere, _cloth_mat(up_col), "Elbow")
+	_mi(upper, sphere, upper_mat, "Elbow")
 	uppers.append(upper)
 	# Hand: eine Haut (Unterarm, Handfläche, Daumenballen, Finger, Daumen) an einem Skelett mit Knochen je Glied
 	var skel := HandMesh.skeleton(side)
@@ -303,7 +306,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	hand_mi.skeleton = NodePath("..")
 	hand_mi.skin = skel.create_skin_from_rest_transforms()
 	skeletons[side] = skel
-	if side == 1 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING and not HandStyle.flag("mitt"):
+	if side == 1 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING:
 		var att := BoneAttachment3D.new()
 		att.name = "RingBone"
 		skel.add_child(att)
@@ -1203,7 +1206,7 @@ func _blend(delta: float) -> void:
 		if punch_t >= 0.0 and i == punch_side and mode != Mode.GUN:
 			var t := punch_t
 			var fk := sin(clampf(t / 0.45, 0.0, 1.0) * PI * 0.5) if t < 0.45 else cos(clampf((t - 0.45) / 0.55, 0.0, 1.0) * PI * 0.5)
-			var pp: Dictionary = POSE_PUNCH
+			var pp: Dictionary = (HandStyle.STYLES[HandStyle.id] as Dictionary).get("punch", POSE_PUNCH)      # gestreckte Hände: Schlag höher, Unterarm schräg im Bild
 			var pv: Vector3 = pp["p"]
 			var rv: Vector3 = pp["r"]
 			if i == 0:
@@ -1274,6 +1277,10 @@ func _heal() -> void:
 # --- Anwenden auf die Knoten ---
 
 func _apply() -> void:
+	# Stil mit Streckung: beim Zielen wandert die Anhebung so, dass die Mündung wieder genau auf Zielhöhe (`ads_y`) liegt
+	var view := HandStyle.f("view")
+	if view != 1.0:
+		position.y = lerpf(HandStyle.f("lift"), float(_wp.get("ads_y", 0.0)) * (1.0 - view), _aim_cur)
 	var trem := tremor_amount()
 	for i in 2:
 		var arm := arms[i]
@@ -1298,15 +1305,15 @@ func _apply() -> void:
 			var cas := deg_to_rad(float(HandsBalance.REST_CASCADE[fi])) * (1.0 - c)        # offene Finger hängen leicht gekrümmt, der kleine am meisten
 			var idle := sin(sway_t * 0.9 + float(i) * 1.7 + float(fi) * 0.8) * deg_to_rad(HandsBalance.IDLE_FINGER_MOTION) * (1.0 - c)
 			var yaw := sx * (deg_to_rad(-float(HandsBalance.FINGER_BASE_YAW[fi])) + deg_to_rad(SPREAD_DIR[fi] * HandsBalance.FINGER_SPREAD_MAX * cur_spread[i]))
-			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.PROX_MAX * float(jm[0])) - idle - cas, yaw, 0.0))))
-			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.MID_MAX * float(jm[1])) - idle * 0.6 - cas * 1.2, 0.0, 0.0))))
-			sk.set_bone_pose_rotation(HandMesh.bone_of_finger(fi, 2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.DIST_MAX * float(jm[2])) - cas * 0.6, 0.0, 0.0))))
+			_pose_bone(sk, HandMesh.bone_of_finger(fi, 0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.PROX_MAX * float(jm[0])) - idle - cas, yaw, 0.0))))
+			_pose_bone(sk, HandMesh.bone_of_finger(fi, 1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.MID_MAX * float(jm[1])) - idle * 0.6 - cas * 1.2, 0.0, 0.0))))
+			_pose_bone(sk, HandMesh.bone_of_finger(fi, 2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-c * HandsBalance.DIST_MAX * float(jm[2])) - cas * 0.6, 0.0, 0.0))))
 		# Daumen: im offenen Zustand nach außen, beim Greifen quer über die Finger
 		var tc := cf[4]
-		var tf: Array = HandsBalance.THUMB_FIST
-		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[0])), sx * deg_to_rad(lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)), 0.0))))
-		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[1])), sx * deg_to_rad(tc * float(tf[4])), 0.0))))
-		sk.set_bone_pose_rotation(HandMesh.bone_of_thumb(2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[2])), sx * deg_to_rad(tc * float(tf[5])), 0.0))))
+		var tf: Array = (HandStyle.STYLES[HandStyle.id] as Dictionary).get("thumb_fist", HandsBalance.THUMB_FIST)       # die Modell-Hand hat einen anders sitzenden Daumen
+		_pose_bone(sk, HandMesh.bone_of_thumb(0), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[0])), sx * deg_to_rad(lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)), 0.0))))
+		_pose_bone(sk, HandMesh.bone_of_thumb(1), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[1])), sx * deg_to_rad(tc * float(tf[4])), 0.0))))
+		_pose_bone(sk, HandMesh.bone_of_thumb(2), Quaternion(Basis.from_euler(Vector3(deg_to_rad(-tc * float(tf[2])), sx * deg_to_rad(tc * float(tf[5])), 0.0))))
 	_apply_weapon_pose()
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:
@@ -1317,6 +1324,14 @@ func _apply() -> void:
 		if joint_glow.material_override != _glow_mat:
 			joint_glow.material_override = _glow_mat       # auch nach `set_look` (die Arme wurden neu gebaut)
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
+
+
+## Beugung eines Knochens setzen. Die Modell-Hand hat eine Ruhedrehung je Knochen (`fix`, siehe `HandMesh._asset_skeleton`),
+## die Beugung kommt dahinter; bei der errechneten Hand ist die Ruhedrehung null.
+func _pose_bone(sk: Skeleton3D, bone: int, q: Quaternion) -> void:
+	if sk.has_meta("fix"):
+		q = ((sk.get_meta("fix") as Array)[bone] as Quaternion) * q
+	sk.set_bone_pose_rotation(bone, q)
 
 
 ## Waffe: Lage in der Hand und bewegliche Teile (Schlitten/Verschluss, Hammer, Trommel, Pumpe, Magazin).

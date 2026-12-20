@@ -59,29 +59,36 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
   0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand. `WALL_GUARD = false` schaltet
   auch dieses längenabhängige Zurückrücken ab.
 
-## Drei Stil-Vorschläge zur Auswahl (20.12.2026)
+## Vorschlag „Modell-Hand“ (20.12.2026)
 
-Rückmeldung des Spielers: Hände zu dünn, zu glänzend, Finger und Proportionen ergeben keinen Sinn. Der Stand davor heißt jetzt
-`klassik` und bleibt Standard, bis gewählt ist. Die Vorschläge sind reine Daten in `scripts/hand_style.gd` (`HandStyle.STYLES`):
+Rückmeldung des Spielers: Hände zu dünn, zu glänzend, Finger und Proportionen ergeben keinen Sinn. Drei Abwandlungen der errechneten
+Röhren-Hand (kantig, weich, Blockhand) hat er abgelehnt; sie sind wieder raus. Der Vorschlag jetzt ist ein von Hand modellierter
+Low-Poly-Arm (265 Ecken, „Low Poly Arms Rigged“ von DevMops, OpenGameArt, CC0, siehe `assets/LIZENZ.md`), also die Form, die man aus
+Low-Poly-Spielen in Ego-Sicht kennt. Der alte Stand heißt `klassik` und bleibt Standard, bis der Spieler zugestimmt hat.
 
-| Stil | Idee | Bild |
+| Teil | Datei | Aufgabe |
 | --- | --- | --- |
-| `kantig` (A) | wenige Flächen, flach schattiert, kurze dicke Finger mit sechs Kanten, stumpfe Kuppen | `docs/bilder/haende-stile/a-kantig.png` |
-| `weich` (B) | runde, dicke Finger, breite Hand, Licht in zwei Stufen wie im Comic | `b-weich.png` |
-| `block` (C) | Zeigefinger und Daumen einzeln, die anderen drei Finger ein Block | `c-block.png` |
+| Stil | `scripts/hand_style.gd` (`HandStyle`) | `klassik` und `modell` als Daten; `asset` schaltet auf das Modell um |
+| Baustein | `tools/build_hands.py` (braucht `bpy`) | liest `tools/hands_src/arms_low_poly.blend`, schreibt `data/hand_arm.json`: rechter Arm bis zum Ellbogen in Lage und Maß der Hände, Gewichte auf die 16 Knochen von `HandMesh` umgelegt, Umriss des Unterarms für den Ärmel |
+| Haut und Skelett | `HandMesh._asset_mesh`, `_asset_skeleton` | linke Hand gespiegelt; jeder Knochen liegt entlang seines Glieds, die Ruhedrehung steht als `fix` am Skelett |
+| Haltungen | `Hands._pose_bone` | setzt die Beugung hinter die Ruhedrehung; alle Haltungen, Waffen und Requisiten laufen unverändert weiter |
 
-Allen gemeinsam: ganz matt (`gloss` 0: kein Glanzlicht, kein heller Rand), dickerer Unterarm und Ärmel (`arm`), breitere und dickere
-Hand (`palm_w`, `palm_t`, `thick`), und größer im Bild: `view` streckt die Hände quer und hoch, die Tiefe bleibt. Das wirkt wie ein
-engerer Blickwinkel nur für die Hände (in Ego-Spielen üblich), `lift` holt sie wieder ins Bild. Vergleich der Form:
-`form-offene-hand.png` und `form-faust.png` (oben links vorher, oben rechts A, unten links B, unten rechts C), vorher: `vorher.png`.
+Was den Stil ausmacht: flach schattierte Flächen (`flat`), ganz matt (`gloss` 0), ein festes Licht von oben links vorn, das die Flächen
+auch im Abendlicht trennt (`facet` im Shader `hand_skin`), Hand rund 22 cm lang und Unterarm 33 cm (vorher 20 und 40: zu langer,
+dünner Arm), und größer im Bild: `view` streckt die Hände quer und hoch, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur
+für die Hände, `lift` holt sie ins Bild zurück und wandert beim Zielen so, dass die Mündung wieder auf Zielhöhe liegt. Eigene Werte
+für die Faust des Daumens (`thumb_fist`) und den Schlag (`punch`: höher, Unterarm schräg im Bild statt von vorn).
 
-Ansehen: im Spiel `godot --path godot -- --haende=kantig|weich|block`, als Bild
-`tools/shot_hands.gd -- <Ordner> --stil=<stil>` (mit `--studie` die rechte Hand aus der Nähe von schräg vorn).
+Bilder in `docs/bilder/haende-stile/`: `vorher.png`, `modell-form.png` (offene Hand und Faust aus der Nähe: Jacke, Hoodie
+hochgekrempelt, T-Shirt), `modell-jacke.png`, `modell-hoodie.png`, `modell-tshirt.png` (Ego-Sicht: Deckung, Pistole, Übergabe, Handy,
+Schlag, Messer), `modell-weitere-haltungen.png`.
 
-Offen, bis gewählt ist: Die Haltungen sind für `klassik` abgestimmt. In den neuen Stilen liegt die Mündung beim Zielen zu hoch
-(`check_hands -- --haende=<stil>`: 3 Fehler bei Schrotflinte, Maschinenpistole, Schläger), die Finger greifen Waffe und Handy nicht
-sauber, die Faust ist noch grob, und der Ärmel füllt beim Schlag viel Bild. Das wird für den gewählten Stil nachgezogen; die anderen
-beiden und `klassik` fliegen dann raus.
+Ansehen: im Spiel `godot --path godot -- --haende=modell`, als Bild `tools/shot_hands.gd -- <Ordner> --stil=modell`
+(`--look=hoodie|tee`, `--studie` aus der Nähe, `--blick=x,y,z` Standort der Studien-Kamera, `--name=` Zusatz im Dateinamen).
+Prüfung: `check_hands -- --haende=modell` 221 Prüfungen, 0 Fehler (wie `klassik`).
+
+Offen: nur als Standbild über Software-Vulkan gesehen, nicht im laufenden Spiel. Tattoo und Fingernägel fehlen der Modell-Hand. Der
+Griff um Maschinenpistole und Schrotflinte beim Zielen und der Hieb mit dem Schläger sind noch nicht auf die größere Hand abgestimmt.
 
 ## Waffenmodelle (`WeaponModels`)
 

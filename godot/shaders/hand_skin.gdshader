@@ -19,6 +19,9 @@ uniform float direct_cap = 100.0;
 uniform float flat_shade = 0.0;
 uniform float toon = 0.0;
 uniform float gloss = 1.0;
+// `facet` > 0: Flächen je nach Richtung zur Kamera heller oder dunkler (festes Licht von oben links vorn, unabhängig von der Welt),
+// damit die Form der kantigen Hand auch im flachen Abendlicht lesbar bleibt.
+uniform float facet = 0.0;
 
 // Nahes Ausblenden: was weniger als `fade_near` vor der Kamera liegt, verschwindet ganz, bis `fade_far` dünnt es per Raster aus.
 // So füllen Ellbogen und Ärmel, die dicht vor der Kamera vorbeigehen, nie das Bild (und die nahe Ebene schneidet nichts auf).
@@ -46,6 +49,10 @@ void fragment() {
 	}
 	vec3 shade = pow(COLOR.rgb, vec3(2.2));
 	vec3 base = mix(albedo.rgb * shade, nail.rgb * (0.7 + 0.3 * shade), COLOR.a);
+	if (facet > 0.0) {
+		float key = dot(normalize(NORMAL), normalize(vec3(-0.35, 0.8, 0.45)));
+		base *= mix(1.0, mix(0.62, 1.12, key * 0.5 + 0.5), facet);
+	}
 	ALBEDO = base;
 	ROUGHNESS = mix(1.0, mix(0.66, 0.28, COLOR.a), gloss);
 	SPECULAR = 0.35 * gloss;
