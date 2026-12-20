@@ -59,6 +59,30 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
   0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand. `WALL_GUARD = false` schaltet
   auch dieses längenabhängige Zurückrücken ab.
 
+## Drei Stil-Vorschläge zur Auswahl (20.12.2026)
+
+Rückmeldung des Spielers: Hände zu dünn, zu glänzend, Finger und Proportionen ergeben keinen Sinn. Der Stand davor heißt jetzt
+`klassik` und bleibt Standard, bis gewählt ist. Die Vorschläge sind reine Daten in `scripts/hand_style.gd` (`HandStyle.STYLES`):
+
+| Stil | Idee | Bild |
+| --- | --- | --- |
+| `kantig` (A) | wenige Flächen, flach schattiert, kurze dicke Finger mit sechs Kanten, stumpfe Kuppen | `docs/bilder/haende-stile/a-kantig.png` |
+| `weich` (B) | runde, dicke Finger, breite Hand, Licht in zwei Stufen wie im Comic | `b-weich.png` |
+| `block` (C) | Zeigefinger und Daumen einzeln, die anderen drei Finger ein Block | `c-block.png` |
+
+Allen gemeinsam: ganz matt (`gloss` 0: kein Glanzlicht, kein heller Rand), dickerer Unterarm und Ärmel (`arm`), breitere und dickere
+Hand (`palm_w`, `palm_t`, `thick`), und größer im Bild: `view` streckt die Hände quer und hoch, die Tiefe bleibt. Das wirkt wie ein
+engerer Blickwinkel nur für die Hände (in Ego-Spielen üblich), `lift` holt sie wieder ins Bild. Vergleich der Form:
+`form-offene-hand.png` und `form-faust.png` (oben links vorher, oben rechts A, unten links B, unten rechts C), vorher: `vorher.png`.
+
+Ansehen: im Spiel `godot --path godot -- --haende=kantig|weich|block`, als Bild
+`tools/shot_hands.gd -- <Ordner> --stil=<stil>` (mit `--studie` die rechte Hand aus der Nähe von schräg vorn).
+
+Offen, bis gewählt ist: Die Haltungen sind für `klassik` abgestimmt. In den neuen Stilen liegt die Mündung beim Zielen zu hoch
+(`check_hands -- --haende=<stil>`: 3 Fehler bei Schrotflinte, Maschinenpistole, Schläger), die Finger greifen Waffe und Handy nicht
+sauber, die Faust ist noch grob, und der Ärmel füllt beim Schlag viel Bild. Das wird für den gewählten Stil nachgezogen; die anderen
+beiden und `klassik` fliegen dann raus.
+
 ## Waffenmodelle (`WeaponModels`)
 
 Vereinbarung: **+Y** ist die Griffachse (Faust), **−Z** vorn (Lauf), +X rechts, Ursprung in der Mitte der rechten Faust.

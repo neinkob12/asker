@@ -103,6 +103,11 @@ static var _flash_tex: ImageTexture
 
 func _ready() -> void:
 	_rng.seed = HandsBalance.SHELL_SEED
+	HandStyle.from_args()
+	# Größe im Bild: quer und hoch strecken, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur für die Hände
+	# (der übliche Kniff in Ego-Spielen), ohne zweite Kamera; Haltungen, Wandschutz und Ausblenden rechnen weiter in echten Metern.
+	scale = Vector3(HandStyle.f("view"), HandStyle.f("view"), 1.0)
+	position.y = HandStyle.f("lift")       # die Streckung schiebt die Hände nach unten aus dem Bild, das holt sie zurück
 	_build_all()
 	_light = OmniLight3D.new()
 	_light.light_cull_mask = 2
@@ -191,6 +196,9 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("nail", skin.lerp(Color(0.97, 0.76, 0.74), 0.55))
 		m.set_shader_parameter("lift", HandsBalance.HAND_LIFT)
 		m.set_shader_parameter("direct_cap", HandsBalance.HAND_SUN_CAP)
+		m.set_shader_parameter("flat_shade", 1.0 if HandStyle.flag("flat") else 0.0)
+		m.set_shader_parameter("toon", HandStyle.f("toon"))
+		m.set_shader_parameter("gloss", HandStyle.f("gloss"))
 		_fade(m)
 		_skin_material = m
 	return _skin_material
@@ -201,7 +209,7 @@ func _cloth_mat(col := Color.WHITE) -> ShaderMaterial:
 	m.shader = Mats.shader("hand")
 	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("lift", HandsBalance.CLOTH_LIFT)
-	m.set_shader_parameter("smooth_normals", 1.0)
+	m.set_shader_parameter("smooth_normals", 0.0 if HandStyle.flag("flat") else 1.0)
 	_fade(m)
 	return m
 
@@ -270,20 +278,22 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	arm.add_child(upper)
 	var up_col: Color = look["skin"] if String(look.get("sleeve_kind", "jacket")) == "tee" else look["sleeve"]
 	var um := CylinderMesh.new()
-	um.top_radius = HandsBalance.UPPER_START_R
-	um.bottom_radius = HandsBalance.UPPER_END_R
+	var thick := HandStyle.f("arm")
+	var round_segs := 8 if HandStyle.flag("flat") else 14
+	um.top_radius = HandsBalance.UPPER_START_R * thick
+	um.bottom_radius = HandsBalance.UPPER_END_R * thick
 	um.height = HandsBalance.UPPER_LEN
-	um.radial_segments = 14
+	um.radial_segments = round_segs
 	um.rings = 1
 	var upper_mi := _mi(upper, um, _cloth_mat(up_col), "UpperMesh")
 	upper_mi.position = Vector3(0, 0, HandsBalance.UPPER_LEN * 0.5)
 	upper_mi.rotation = Vector3(deg_to_rad(90), 0, 0)    # Länge entlang Z
 	# Ellbogen: eine Kugel verdeckt den Übergang vom Unterarm zum dickeren Oberarm
 	var sphere := SphereMesh.new()
-	sphere.radius = HandsBalance.UPPER_START_R + 0.003
-	sphere.height = (HandsBalance.UPPER_START_R + 0.003) * 2.0
-	sphere.radial_segments = 14
-	sphere.rings = 8
+	sphere.radius = HandsBalance.UPPER_START_R * thick + 0.003
+	sphere.height = (HandsBalance.UPPER_START_R * thick + 0.003) * 2.0
+	sphere.radial_segments = round_segs
+	sphere.rings = 4 if HandStyle.flag("flat") else 8
 	_mi(upper, sphere, _cloth_mat(up_col), "Elbow")
 	uppers.append(upper)
 	# Hand: eine Haut (Unterarm, Handfläche, Daumenballen, Finger, Daumen) an einem Skelett mit Knochen je Glied
@@ -293,13 +303,13 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	hand_mi.skeleton = NodePath("..")
 	hand_mi.skin = skel.create_skin_from_rest_transforms()
 	skeletons[side] = skel
-	if side == 1 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING:
+	if side == 1 and bool(look.get("ring", true)) and HandsBalance.SHOW_RING and not HandStyle.flag("mitt"):
 		var att := BoneAttachment3D.new()
 		att.name = "RingBone"
 		skel.add_child(att)
 		att.bone_idx = HandMesh.bone_of_finger(2, 0)
-		var ring := _mi(att, HandMesh.ring(float(HandMesh.FINGER_R[2]) * 0.99 * 1.04, Color(0.78, 0.7, 0.45, ModelKit.METAL)), _gun_mat(), "Ring")
-		ring.position = Vector3(0, 0, -float(HandMesh.FINGER_LEN[2][0]) * 0.46)
+		var ring := _mi(att, HandMesh.ring(HandMesh.finger_r(2) * 0.99 * 1.04, Color(0.78, 0.7, 0.45, ModelKit.METAL)), _gun_mat(), "Ring")
+		ring.position = Vector3(0, 0, -float(HandMesh.finger_len(2)[0]) * 0.46)
 	if side == 0 and bool(look.get("watch", true)) and HandsBalance.SHOW_WATCH:
 		_mi(arm, HandMesh.watch(Color(0.07, 0.07, 0.08, ModelKit.POLY), Color(0.55, 0.56, 0.58, ModelKit.METAL)), _gun_mat(), "Watch")
 	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET:

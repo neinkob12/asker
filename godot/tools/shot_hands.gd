@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var ground := ""
 	var cross := false
 	var close := false
+	var study := false
 	var turn := 0.0
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--grund="):
@@ -19,6 +20,8 @@ func _initialize() -> void:
 			turn = float(String(a).substr(7))   # Hände um die Hochachse drehen: Waffe von der Seite ansehen
 		if String(a) == "--nah":
 			close = true                      # Nahaufnahme der rechten Hand (enger Blickwinkel, Hand in die Mitte)
+		if String(a) == "--studie":
+			study = true                      # Handstudie: rechte Hand aus der Nähe von schräg vorn oben (Form der Finger beurteilen)
 		if String(a) == "--kreuz":
 			cross = true                      # Fadenkreuz-Markierung in der Bildmitte (Zielen prüfen)
 	var env := Environment.new()
@@ -48,12 +51,19 @@ func _initialize() -> void:
 	cam.near = 0.06
 	root.add_child(cam)
 	cam.make_current()
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--stil="):
+			HandStyle.use(String(a).substr(7))      # klassik, kantig, weich, block (`scripts/hand_style.gd`)
 	var hands := Hands.new()
 	cam.add_child(hands)
 	hands.rotation_degrees.y = turn
 	if close:
 		cam.fov = 26.0
+		hands.scale = Vector3.ONE                 # Nahaufnahme zeigt die wahre Form, ohne die Streckung des Stils
 		hands.position = Vector3(-0.1, 0.19, 0.02)
+	if study:
+		hands.scale = Vector3.ONE
+		hands.position = Vector3.ZERO
 	if turn != 0.0:
 		hands.position = Vector3(-0.13, 0.15, -0.1)
 	await process_frame
@@ -152,13 +162,32 @@ func _initialize() -> void:
 			hands.set_reload(0.32 if name == "gun_reload" else 0.68)
 			for i in 40:
 				hands.update_motion(0.016, 0.0, 0.0, false)
+		if study:
+			# Handstudie: eigene Kamera schräg über der rechten Hand, die Form von Fingern, Hand und Unterarm aus der Nähe
+			var arm: Node3D = hands.arms[1]
+			var cam2 := Camera3D.new()
+			cam2.fov = 44.0
+			cam2.near = 0.02
+			root.add_child(cam2)
+			cam2.look_at_from_position(arm.to_global(Vector3(-0.2, 0.3, -0.27)), arm.to_global(Vector3(0.0, 0.0, -0.06)), arm.global_basis.y)
+			cam2.make_current()
+			var fill := DirectionalLight3D.new()       # Aufheller aus Blickrichtung, sonst liegt die gezeigte Seite im Schatten
+			fill.light_energy = 0.45
+			cam2.add_child(fill)
+			for i in 3:
+				await process_frame
 		for i in 3:
 			await process_frame
 		var img := root.get_viewport().get_texture().get_image()
+		if study:
+			cam.make_current()
+			for c in root.get_children():
+				if c is Camera3D and c != cam:
+					c.queue_free()
 		if cross:
 			for d in range(-6, 7):
 				img.set_pixel(img.get_width() / 2 + d, img.get_height() / 2, Color(1, 0.1, 0.1))
 				img.set_pixel(img.get_width() / 2, img.get_height() / 2 + d, Color(1, 0.1, 0.1))
-		img.save_png("%s/hands_%s%s.png" % [out, name, ("_" + ground) if ground != "" else ""])
+		img.save_png("%s/hands_%s%s%s.png" % [out, name, ("_" + ground) if ground != "" else "", ("_" + HandStyle.id) if HandStyle.id != "klassik" else ""])
 		print("Bild ", name)
 	quit()
