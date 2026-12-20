@@ -16,14 +16,13 @@ const SUPPORT_TRACKING := true      # Stützhand folgt dem Vorderschaft bzw. Gri
 const NEAR_FADE := true             # Teile von Arm und Ärmel dicht vor der Kamera blenden aus (Ellbogen füllt nie das Bild)
 const LANDING := true               # Landestoß der Hände (auch ohne Zutun des Spielers erkannt)
 const SHOW_PHONE := true            # Handy in der offenen Hand (`Hands.start_phone`)
+const WARM_GRIPS := true            # alle Griffe beim Bauen der Hände vorrechnen (sonst ruckt das erste Ziehen jeder Waffe)
 
 const FADE_NEAR := 0.08              # m vor der Kamera: näher als das ist unsichtbar
 const FADE_FAR := 0.18              # m vor der Kamera: weiter als das ist ganz da, dazwischen Raster
 
-# --- Handy in der Hand (Maße im Raum der Hand: X quer, Y dick, Z lang) ---
-const PHONE_SIZE := Vector3(0.072, 0.0088, 0.15)
-const PHONE_POS := Vector3(0.0, -0.037, -0.075)      # auf der Handfläche (die Fläche schaut nach −Y)
-const PHONE_TILT := 0.0                              # Grad um X: Neigung zusätzlich zur Handhaltung
+# --- Handy in der Hand (Maße im Raum des Handys: X quer, Y hoch, Z dick; der Bildschirm schaut nach +Z) ---
+const PHONE_SIZE := Vector3(0.09, 0.19, 0.011)
 const PHONE_GLOW := 1.1                              # Helligkeit des Bildschirms
 
 # --- Körper, Aussehen (Standard; `Hands.set_look` überschreibt es, später wählbar) ---
@@ -44,6 +43,15 @@ const UPPER_START_R := 0.058        # Radius des Oberarms am Ellbogen
 const UPPER_END_R := 0.072
 const UPPER_LEN := 0.95             # Oberarm hinter dem Unterarm (vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
 const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)   # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen
+
+# --- Arm aus Schulter, Ellbogen und Handgelenk (20.12.2026): Wer etwas hält, bekommt einen gerechneten Arm ---
+const SHOULDER := Vector3(0.2, -0.33, 0.16)      # rechte Schulter im Raum der Hände (links gespiegelt): unter und hinter der Kamera
+const UPPER_ARM := 0.3                           # Länge des Oberarms (m)
+const ELBOW_POLE := Vector3(0.55, -1.0, 0.3)     # dorthin hängt der Ellbogen (rechts: außen, unten)
+const SHOULDER_LONG := Vector3(0.25, -0.16, 0.22) # rechte Schulter beim Zielen mit langer Waffe: Der Kolben liegt an, die Schulter kommt hoch zur Waffe
+const ELBOW_POLE_LONG := Vector3(0.7, -1.0, 0.4)   # rechter Ellbogen an der langen Waffe: seitlich abgespreizt statt unter der Hand
+const WRIST_FLEX := 62.0                         # Grad: so weit knickt das Handgelenk zur Handfläche bzw. zum Handrücken
+const WRIST_SIDE := 40.0                         # Grad: so weit zur Daumen- bzw. Kleinfingerseite
 
 # --- Finger: größter Beugewinkel je Glied bei Krümmung 1 ---
 const PROX_MAX := 82.0
@@ -89,7 +97,6 @@ const AIM_RATE := 7.0
 const RECOIL_DECAY := 9.0
 const FLASH_TIME := 0.06
 const FLASH_SCALE := 2.1             # Größe des Mündungsfeuers = Wert der Waffe (`flash`) mal dieser Faktor (in m)
-const SUPPORT_FOLLOW := 0.9
 const SHELL_POOL := 8
 const SHELL_LIFE := 0.9
 const SHELL_GRAVITY := 9.0
@@ -104,64 +111,110 @@ const SWING_HIT_AT := {"bat": 0.5, "knife": 0.42}          # Anteil der Dauer, a
 const HOLDS := ["pistol", "two_hand", "melee_swing", "knife"]     # alle Haltungen, die `Hands` kennt (anderes aus den Daten wird ersetzt)
 const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_hand", "shotgun": "two_hand", "bat": "melee_swing", "knife": "knife"}
 
-## Je Waffe: `scale` (Maßstab im Arm), `pos` (Faust um den Griff, im Maßstab des Arms), `yaw_hip` (Drehung zur Bildmitte aus der Hüfte),
-## `kick_deg` (Kippen der Hand beim Schuss), `slide_back` (beweglicher Teil beim Schuss, m), `eject` ("fire", "pump", "reload", ""),
-## `flash` (Größe des Mündungsfeuers), `reach` (Abstand der Spitze von der Kamera in der Hüfthaltung, m: so weit rückt die Waffe vor einer Wand zurück), `ads_y` (Höhe der Mündung im Bild beim Zielen, m), `reload` ("mag", "cylinder", "shells", ""),
-## `support` ("legacy" feste Stützhand, "rod" Vorderschaft von unten, "vertical" senkrechter Griff), `pump_delay` (nur Pumpe).
+## Je Waffe: `scale` (Maßstab im Arm), `kick_deg` (Kippen beim Schuss), `slide_back` (beweglicher Teil beim Schuss, m),
+## `eject` ("fire", "pump", "reload", ""), `flash` (Größe des Mündungsfeuers), `reach` (Abstand der Spitze von der Kamera in der
+## Hüfthaltung, m: so weit rückt die Waffe vor einer Wand zurück), `reload` ("mag", "cylinder", "shells", ""), `pump_delay` (nur Pumpe).
+## Lage im Bild, von der Waffe aus gedacht (die Hände ergeben sich aus den Griffen): `hip` = Ort des Griffs `p` und Winkel `a`
+## (Nicken hoch, Gieren nach links, Kanten nach links, Grad) aus der Hüfte; `aim` = Tiefe `z` und Winkel beim Zielen, quer und
+## hoch rückt die Mündung von selbst in die Bildmitte (`ads_y` = Höhe der Mündung im Bild, m).
+## Griffe (`GRIPS`): `r` rechte Hand, `l` linke Hand (fehlt = einhändig, die Linke bleibt unten), `l_reload` = Griff der Linken
+## nur beim Nachladen. Kleine Pistole einhändig, alles Größere beidhändig (Wunsch des Spielers, 20.12.2026).
 const WEAPONS := {
-	"pistol": {"reach": 0.74, "scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 9.0, "slide_back": 0.034,
-		"eject": "fire", "flash": 0.05, "ads_y": -0.012, "reload": "mag", "support": "legacy",
-		"right_hip": Vector3(0.2, -0.22, -0.46), "right_rot": Vector3(3, 3, -88)},
-	"revolver": {"reach": 0.78, "scale": 1.3, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 30.0, "kick_deg": 13.0, "slide_back": 0.0,
-		"eject": "reload", "flash": 0.07, "ads_y": -0.012, "reload": "cylinder", "support": "legacy",
-		"right_hip": Vector3(0.2, -0.22, -0.46), "right_rot": Vector3(3, 3, -88)},
-	"smg": {"reach": 0.82, "scale": 1.05, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 24.0, "kick_deg": 5.0, "slide_back": 0.03,
-		"eject": "fire", "flash": 0.055, "ads_y": -0.02, "reload": "mag", "support": "vertical",
-		"right_hip": Vector3(0.21, -0.24, -0.4), "right_rot": Vector3(3, 3, -88)},
-	"shotgun": {"reach": 1.0, "scale": 0.82, "pos": Vector3(0.0, -0.028, -0.079), "yaw_hip": 22.0, "kick_deg": 12.0, "slide_back": 0.075,
-		"eject": "pump", "flash": 0.09, "ads_y": -0.026, "reload": "shells", "support": "rod", "pump_delay": 0.32,
-		"right_hip": Vector3(0.22, -0.26, -0.4), "right_rot": Vector3(3, 3, -88)},
-	"bat": {"reach": 0.66, "scale": 1.0, "pos": Vector3(0.0, -0.025, -0.085), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
-		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": "handle"},
-	"knife": {"reach": 0.64, "scale": 1.25, "pos": Vector3(0.0, -0.022, -0.082), "yaw_hip": 0.0, "kick_deg": 0.0, "slide_back": 0.0,
-		"eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "", "support": ""},
+	"pistol": {"reach": 0.74, "scale": 1.3, "kick_deg": 9.0, "slide_back": 0.034, "eject": "fire", "flash": 0.05, "ads_y": -0.012, "reload": "mag",
+		"hip": {"p": Vector3(0.17, -0.19, -0.46), "a": Vector3(2, 4, 8)}, "aim": {"z": -0.5, "a": Vector3(0, 0, 0)},
+		"r": "pistol_r", "l_reload": "mag_l"},
+	"revolver": {"reach": 0.78, "scale": 1.3, "kick_deg": 13.0, "slide_back": 0.0, "eject": "reload", "flash": 0.07, "ads_y": -0.012, "reload": "cylinder",
+		"hip": {"p": Vector3(0.11, -0.2, -0.44), "a": Vector3(2, 5, 0)}, "aim": {"z": -0.48, "a": Vector3(0, 0, 0)},
+		"r": "revolver_r", "l": "revolver_l"},
+	"smg": {"reach": 0.9, "scale": 1.25, "kick_deg": 5.0, "slide_back": 0.03, "eject": "fire", "flash": 0.055, "ads_y": -0.042, "reload": "mag",
+		"hip": {"p": Vector3(0.16, -0.22, -0.42), "a": Vector3(2, 6, 6)}, "aim": {"z": -0.34, "a": Vector3(0, 0, 0)},
+		"r": "smg_r", "l": "smg_l"},
+	"shotgun": {"reach": 1.15, "scale": 1.1, "kick_deg": 12.0, "slide_back": 0.075, "eject": "pump", "flash": 0.09, "ads_y": -0.026, "reload": "shells", "pump_delay": 0.32,
+		"hip": {"p": Vector3(0.17, -0.24, -0.42), "a": Vector3(3, 7, 8)}, "aim": {"z": -0.4, "a": Vector3(0, 0, 0)},
+		"r": "shotgun_r", "l": "shotgun_l"},
+	"bat": {"reach": 0.66, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+		"r": "bat_r", "l": "bat_l"},
+	"knife": {"reach": 0.64, "scale": 1.25, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+		"r": "knife_r"},
 }
 
-# Haltung der Hände mit Waffe, Finger: [Zeige-, Mittel-, Ring-, kleiner Finger, Daumen] (Krümmung 0..1)
-const FINGERS_PISTOL_R := [0.3, 0.98, 1.0, 1.0, 0.28]
-const FINGERS_PISTOL_L := [0.92, 0.95, 0.95, 0.95, 0.4]
-const FINGERS_GRIP := [0.95, 0.97, 1.0, 1.0, 0.7]          # Faust um Schläger, Messer, Vorderschaft
-const FINGERS_ROD := [0.78, 0.8, 0.82, 0.84, 0.5]          # Hand von unten um den Vorderschaft
-const FINGERS_LONG_R := [0.3, 0.98, 1.0, 1.0, 0.3]
-
-const AIM_SHIFT_LEGACY := Vector3(-0.145, 0.075, 0.05)      # Pistole: beim Zielen wandert die Waffe zur Bildmitte (Versatz zur Hüfte)
-const SUPPORT_LEGACY := {"p": Vector3(-0.065, -0.235, -0.4), "r": Vector3(40, 10, -78), "c": 0.9}   # linke Hand umfasst die rechte von unten
-## Stützhand relativ zum Marker `Support` (Waffen-Raum, X rechts, Y oben, −Z vorn): Mitte der Faust im Griff, Drehung in Grad
-## als Ausrichtung der Handachsen: "rod" (Vorderschaft, Unterarm kommt von links), "vertical" (senkrechter Griff, Unterarm nach hinten links), "handle" (Schaft des Schlägers, Unterarm gerade nach hinten).
-const SUPPORT_RIG := {
-	"rod": {"x": Vector3(0, 0, -1), "z": Vector3(-0.9, -0.42, 0.0), "palm": Vector3(0, -0.032, -0.075)},
-	"vertical": {"x": Vector3(0, 1, 0), "z": Vector3(-0.6, 0.0, 0.8), "palm": Vector3(0, -0.026, -0.08)},
-	"handle": {"x": Vector3(0, 1, 0), "z": Vector3(0.0, 0.0, 1.0), "palm": Vector3(0, -0.026, -0.08)},
+## Griffe: So sitzt eine Hand am Gegenstand. `x` und `z` sind die Achsen der Hand im Raum des Gegenstands (X der rechten Hand
+## zeigt zum kleinen Finger, der linken zum Daumen; Z zeigt zum Handgelenk; der Handrücken ergibt sich), der Punkt `palm` der
+## Hand (m, im Raum der Hand: Finger nach −Z, Handfläche nach −Y) liegt auf dem Punkt `at` des Gegenstands (in dessen Maßen;
+## mit `mark` zählt `at` ab diesem Marker des Modells). `fingers` und `thumb` gehen an den Griff-Rechner (`HandGrip.solve`),
+## der die Finger schließt, bis sie anliegen; `skip` sind Teile des Modells, an denen die Finger nicht hängen bleiben sollen.
+const GRIPS := {
+	"pistol_r": {"x": Vector3(0, -0.995, 0.1), "z": Vector3(0.0, 0.1, 0.995), "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.004, 0.035, 0.016),
+		"fingers": [{"tip": Vector3(-0.004, 0.031, -0.059)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.013, 0.048, -0.025), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"revolver_r": {"x": Vector3(0, -0.995, 0.1), "z": Vector3(0.0, 0.1, 0.995), "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.004, 0.037, 0.015),
+		"fingers": [{"tip": Vector3(-0.004, 0.032, -0.064)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.013, 0.058, -0.012), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"revolver_l": {"x": Vector3(0, 1, 0), "z": Vector3(-0.35, 0, 0.94), "palm": Vector3(0.0, -0.027, -0.07), "at": Vector3(-0.028, -0.005, 0.0), "wrap": true,
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.014, 0.04, -0.05), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"mag_l": {"x": Vector3(-0.704, -0.141, -0.696), "z": Vector3(-0.682, -0.137, 0.718), "palm": Vector3(0.0, -0.03, -0.08), "at": Vector3(0, -0.11, 0.02), "curl": [0.7, 0.75, 0.8, 0.85, 0.5]},
+	"smg_r": {"skip": ["Mag"], "axis": Vector3(0, -0.978, 0.208), "side": Vector3(1, 0, 0), "psi": 10.0, "lean": 10.0, "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.008, 0.036, 0.018),
+		"fingers": [{"tip": Vector3(0.003, 0.031, -0.055)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.02, 0.058, -0.02), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"smg_l": {"x": Vector3(0, 1, 0.1), "z": Vector3(-0.45, -0.2, 0.87), "palm": Vector3(0.047, -0.022, -0.05), "at": Vector3(-0.004, 0.028, 0.017), "mark": "Support",
+		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.076, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"shotgun_r": {"axis": Vector3(0, -0.97, 0.242), "side": Vector3(1, 0, 0), "psi": 10.0, "lean": 10.0, "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.008, 0.016, 0.018),
+		"fingers": [{"tip": Vector3(0.003, 0.01, -0.063)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.02, 0.04, -0.02), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"shotgun_l": {"x": Vector3(-0.8, 0, -0.6), "z": Vector3(-0.55, -0.3, 0.78), "palm": Vector3(0.0, -0.027, -0.085), "at": Vector3(0, -0.008, 0), "mark": "Support",
+		"thumb": {"base": Vector3(38, 10, 0), "tip": Vector3(-0.022, 0.012, -0.03), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"bat_r": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 30.0, "palm": Vector3(-0.064, -0.042, -0.075), "at": Vector3(0, 0.155, 0),
+		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.072, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"bat_l": {"hand": 0, "axis": Vector3(0, -1, 0), "side": Vector3(-1, 0, 0), "lean": 30.0, "palm": Vector3(0.064, -0.042, -0.075), "at": Vector3(0, 0.028, 0),
+		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.072, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"knife_r": {"x": Vector3(0, -0.94, -0.342), "z": Vector3(-0.2, -0.342, 0.92), "palm": Vector3(-0.064, -0.044, -0.075), "at": Vector3(0, 0.076, 0),
+		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.076, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	# Requisiten (rechte Hand): Handy, Tütchen, Geldscheine, Joint
+	"phone": {"ix": Vector3(-0.4913, 0.3746, 0.7863), "iy": Vector3(-0.8480, 0.0000, -0.5299), "palm": Vector3(-0.0561, -0.0529, -0.1312), "at": Vector3(0, 0, 0),
+		"fingers": [{"tip": Vector3(-0.0450, 0.0178, 0.0030)}, {"tip": Vector3(-0.0450, -0.0217, 0.0030)}, {"tip": Vector3(-0.0450, -0.0612, 0.0030)}, {"tip": Vector3(-0.0450, -0.0954, 0.0030)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0200, -0.0550, 0.0055), "bend": Vector2(-4,-10), "yaw": Vector2(-12,-18)}},
+	"goods": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.03, -0.031, -0.155), "at": Vector3(0, 0, 0),
+		"fingers": [{"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(30, 40, 25)}, {"fixed": true, "from": Vector3(40, 50, 30)}],
+		"thumb": {"base": Vector3(45, -10, 0), "tip": Vector3(-0.008, -0.026, -0.0105), "bend": Vector2(-5, -10), "yaw": Vector2(-10, -15)}},
+	"cash": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.03, -0.022, -0.185), "at": Vector3(0, 0, 0),
+		"fingers": [{"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(30, 40, 25)}, {"fixed": true, "from": Vector3(40, 50, 30)}],
+		"thumb": {"base": Vector3(45, -10, 0), "tip": Vector3(-0.008, -0.052, -0.0056), "bend": Vector2(-5, -10), "yaw": Vector2(-10, -15)}},
+	"joint": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, 1), "palm": Vector3(-0.03, 0.02, -0.152), "at": Vector3(0, 0, 0),
+		"fingers": [{"fixed": true, "from": Vector3(12, 18, 10)}, {"fixed": true, "from": Vector3(14, 20, 12)}, {"fixed": true, "from": Vector3(60, 75, 45)}, {"fixed": true, "from": Vector3(65, 80, 50)}],
+		"thumb": {"base": Vector3(30, -5, 0), "fixed": true, "from": Vector3(30, 20, 25)}},
 }
 
-# --- Schläger (Pose in Kamerabildern: Ort der Hand, Richtung des Schlagkopfs, Richtung des Unterarms) ---
-## Schlüssel: Zeit 0..1 des Hiebs. `d` zeigt vom Griff zum Kopf, `f` ist die Richtung, in die der Unterarm zeigt.
-const BAT_READY := {"p": Vector3(0.24, -0.2, -0.43), "d": Vector3(0.28, 0.92, -0.18), "f": Vector3(-0.12, 0.08, -1.0)}
+## Requisiten im Bild, vom Gegenstand aus gedacht: Ort `p` und Winkel `a` (Nicken, Gieren, Rollen, Grad) im Raum der Hände.
+const PROPS := {
+	"phone": {"p": Vector3(0.06,-0.07,-0.36), "a": Vector3(-18,-10,4)},
+	"goods": {"p": Vector3(0.1, -0.11, -0.5), "d": Vector3(-0.12, 0.18, -0.98), "e": Vector3(-0.35, 0.9, 0.2)},     # Tütchen liegt auf den Fingern und zeigt nach vorn
+	"cash": {"p": Vector3(0.1, -0.11, -0.5), "d": Vector3(-0.12, 0.18, -0.98), "e": Vector3(-0.35, 0.9, 0.2)},
+	"joint": {"p": Vector3(0.03, -0.1, -0.32), "d": Vector3(0.4, -0.9, 0.0), "e": Vector3(-0.55, 0.25, -0.8)},      # Glut nach vorn, Mundstück zum Gesicht
+}
+
+const LEFT_LOW := {"p": Vector3(-0.24, -0.56, -0.3), "r": Vector3(40, -8, 14), "c": 0.55}     # die freie linke Hand bei einhändiger Waffe: unter dem Bild
+const LEFT_GUARD := {"p": Vector3(-0.19, -0.26, -0.44), "r": Vector3(46, -14, 70), "f": [0.8, 0.85, 0.9, 0.9, 0.7]}   # Messer: die Linke als lockere Deckung
+
+# --- Schläger und Messer (im Bild, von der Waffe aus: Ort des Griffs `p`, Richtung zur Spitze `d`, Richtung der Schneide bzw. der Fingerknöchel `e`) ---
+## `e` zeigt vom Körper (zwischen den Ellbogen) zum Griff: Dann liegen die Handgelenke auf der Körperseite und kein Arm verdreht sich.
+## Schlüssel: Zeit 0..1 des Hiebs.
+const BAT_READY := {"p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1), "e": Vector3(0.09, 0.08, -0.99)}
 const BAT_KEYS := [
-	{"t": 0.0, "p": Vector3(0.24, -0.2, -0.43), "d": Vector3(0.28, 0.92, -0.18), "f": Vector3(-0.12, 0.08, -1.0)},
-	{"t": 0.28, "p": Vector3(0.34, -0.06, -0.3), "d": Vector3(0.55, 0.62, 0.56), "f": Vector3(-0.3, 0.1, -1.0)},      # ausholen, Kopf hinter die Schulter
-	{"t": 0.46, "p": Vector3(0.16, -0.12, -0.5), "d": Vector3(0.06, 0.16, -1.0), "f": Vector3(-0.6, 0.0, -1.0)},      # Mitte des Hiebs: Kopf zeigt nach vorn
-	{"t": 0.62, "p": Vector3(-0.1, -0.1, -0.56), "d": Vector3(-0.92, 0.2, -0.45), "f": Vector3(-0.4, 0.6, -0.6)},     # Schlagende links
-	{"t": 0.8, "p": Vector3(-0.2, -0.04, -0.42), "d": Vector3(-0.9, 0.42, 0.1), "f": Vector3(0.1, 0.42, -0.9)},        # Nachschwung
-	{"t": 0.9, "p": Vector3(0.02, -0.12, -0.43), "d": Vector3(-0.3, 0.85, -0.2), "f": Vector3(-0.3, 0.6, -0.7)},
-	{"t": 1.0, "p": Vector3(0.24, -0.2, -0.43), "d": Vector3(0.28, 0.92, -0.18), "f": Vector3(-0.12, 0.08, -1.0)},
+	{"t": 0.0, "p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1), "e": Vector3(0.09, 0.08, -0.99)},
+	{"t": 0.28, "p": Vector3(0.27, -0.22, -0.32), "d": Vector3(0.5, 0.62, 0.6), "e": Vector3(0.25, 0.55, -0.79)},       # ausholen, Kopf hinter die Schulter
+	{"t": 0.37, "p": Vector3(0.24, -0.22, -0.42), "d": Vector3(0.93, 0.25, -0.27), "e": Vector3(0.3, 0.8, -0.5)},        # der Kopf kommt rechts außen herum
+	{"t": 0.46, "p": Vector3(0.12, -0.22, -0.48), "d": Vector3(-0.2, 0.0, -1.0), "e": Vector3(0.41, 0.91, 0.08)},     # Mitte des Hiebs: Kopf zeigt nach vorn, die Handflächen liegen unter dem Griff
+	{"t": 0.62, "p": Vector3(-0.1, -0.22, -0.5), "d": Vector3(-0.92, 0.12, -0.38), "e": Vector3(0.38, 0.56, -0.73)},    # Schlagende links
+	{"t": 0.8, "p": Vector3(-0.18, -0.16, -0.4), "d": Vector3(-0.85, 0.45, 0.25), "e": Vector3(-0.01, 0.47, -0.88)},    # Nachschwung
+	{"t": 0.9, "p": Vector3(0.02, -0.24, -0.42), "d": Vector3(-0.3, 0.9, 0.0), "e": Vector3(0.1, 0.03, -0.99)},
+	{"t": 1.0, "p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1), "e": Vector3(0.09, 0.08, -0.99)},
 ]
-const KNIFE_READY := {"p": Vector3(0.22, -0.2, -0.4), "d": Vector3(-0.05, 0.62, -0.78), "f": Vector3(-0.62, 0.66, -0.1)}
+const KNIFE_READY := {"p": Vector3(0.2, -0.3, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)}
 const KNIFE_KEYS := [
-	{"t": 0.0, "p": Vector3(0.22, -0.2, -0.4), "d": Vector3(-0.05, 0.62, -0.78), "f": Vector3(-0.62, 0.66, -0.1)},
-	{"t": 0.3, "p": Vector3(0.27, -0.16, -0.3), "d": Vector3(-0.1, 0.8, -0.5), "f": Vector3(-0.62, 0.66, -0.1)},          # zurückziehen
-	{"t": 0.42, "p": Vector3(0.1, -0.2, -0.66), "d": Vector3(-0.1, 0.18, -0.98), "f": Vector3(-0.62, 0.66, -0.1)},      # Stoß
-	{"t": 0.6, "p": Vector3(0.14, -0.2, -0.58), "d": Vector3(-0.1, 0.3, -0.95), "f": Vector3(-0.62, 0.66, -0.1)},
-	{"t": 1.0, "p": Vector3(0.22, -0.2, -0.4), "d": Vector3(-0.05, 0.62, -0.78), "f": Vector3(-0.62, 0.66, -0.1)},
+	{"t": 0.0, "p": Vector3(0.2, -0.3, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
+	{"t": 0.3, "p": Vector3(0.24, -0.29, -0.36), "d": Vector3(-0.12, 0.94, -0.3), "e": Vector3(0.0, -0.3, -0.94)},     # zurückziehen
+	{"t": 0.42, "p": Vector3(0.08, -0.24, -0.66), "d": Vector3(-0.1, 0.74, -0.66), "e": Vector3(0.0, -0.66, -0.74)},   # Stoß
+	{"t": 0.6, "p": Vector3(0.11, -0.25, -0.6), "d": Vector3(-0.12, 0.7, -0.7), "e": Vector3(0.0, -0.7, -0.7)},
+	{"t": 1.0, "p": Vector3(0.2, -0.3, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
 ]
 const MELEE_BREATH := 0.006          # Waffe in Ruhe schwankt leicht

@@ -1,9 +1,9 @@
 class_name HandStyle
 extends RefCounted
-## Stil der Ego-Hände (20.12.2026). Ein Stil ist reine Daten: Maße, Schattierung und die Größe im Bild. `klassik` ist der alte
-## Stand (errechnete Röhren) und bleibt Standard, bis der Spieler zugestimmt hat; `modell` ist der Vorschlag mit dem von Hand
-## modellierten Low-Poly-Arm. Umschalten: `HandStyle.use("modell")` vor dem Bauen der Hände, im Spiel `-- --haende=modell`,
-## im Bildskript `tools/shot_hands.gd -- <Ordner> --stil=modell`.
+## Stil der Ego-Hände (20.12.2026). Ein Stil ist reine Daten: Maße, Schattierung und die Größe im Bild. `modell` ist der von Hand
+## modellierte Low-Poly-Arm und seit der Zustimmung des Spielers der Standard; `klassik` ist der alte Stand (errechnete Röhren).
+## Umschalten: `HandStyle.use("klassik")` vor dem Bauen der Hände, im Spiel `-- --haende=klassik`,
+## im Bildskript `tools/shot_hands.gd -- <Ordner> --stil=klassik`.
 
 const STYLES := {
 	# Stand vor den Vorschlägen: echte Maße, glatte Haut mit Glanz, weit weg im Bild
@@ -17,7 +17,7 @@ const STYLES := {
 		"punch": {"p": Vector3(0.07, -0.05, -0.6), "r": Vector3(30, 14, -62), "c": 1.0}},
 }
 
-static var id := "klassik"
+static var id := "modell"
 
 
 static func use(style_id: String) -> void:

@@ -517,6 +517,14 @@ deckend (`CarDamage.set_glass_state`: Risse statt Alpha, nie durchsichtig), `Veh
 Einsatzwagen (Streife, Rettung, Löschfahrzeug) lassen sich klauen, Beamte steigen nacheinander aus und verteilen sich, neues Löschfahrzeug `firetruck`
 (`tools/build_firetruck.py`, `CarModels`), Laden-Überfall mit Kasse (300 bis 1000 € auf dem Tresen, `robbery.gd`), Geldbörse beim Ausrauben, Spaziergänger mit Richtung
 (`Pedestrian._wander_angle`). Offen: nichts davon im laufenden Spiel gesehen, die Tür des Streifenwagens schwingt nicht auf, die Wege der Personen sind nur geraten.
+Hände neu (20.12.2026, Rückmeldung des Spielers, `godot/docs/haende.md`, Abschnitte „Modell-Hand“ und „Griffe“): Die Ego-Hände sind ein von Hand modellierter
+Low-Poly-Arm (CC0, `tools/build_hands.py` → `data/hand_arm.json`, Stil `modell` in `hand_style.gd` ist Standard, `klassik` der alte Stand). **Griffe sind vom Gegenstand
+aus gedacht:** Hand im Bild = Lage des Gegenstands × Griff (`HandsBalance.GRIPS`, `Hands._hand_in_item`), die Finger rechnet `HandGrip` (`scripts/hand_grip.gd`) aus den
+groben Formen des Gegenstands (Meta `shapes` aus `ModelKit`), der Arm folgt per IK mit einem Kegel für das Handgelenk. Pistole einhändig, Revolver beidhändig, Handy
+zwischen Fingern und Daumen, Messer im Hammergriff, Schläger mit zwei Fäusten (Hiebe drehen per Quaternion), MP und Schrotflinte mit Pistolengriff. **Wer ein
+Waffenmodell oder einen Griff ändert, lässt `check_hands` laufen** (misst u. a., ob der Zeigefinger am Abzug liegt) und sieht sich die Haltung mit Hilfslinien an
+(`tools/shot_hands.gd … --skelett`, Studie mit `--blicke=g_links,g_unten --solo`): Nach Zahlen allein sah vieles gut aus, was im Bild falsch war, und umgekehrt.
+Griffe werden beim Bauen der Hände vorgerechnet (`warm_grips`, rund 0,5 s einmal je Programmlauf). Offen: alles nur an Standbildern beurteilt.
 
 ## Architektur in Kürze
 

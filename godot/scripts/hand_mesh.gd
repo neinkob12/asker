@@ -59,6 +59,8 @@ static func _arm_w0(z: float) -> float:
 const BONE_ROOT := 0
 const BONE_THUMB := 13
 const BONE_COUNT := 16
+const BONE_FOREARM := 16         # nur die Modell-Hand: Unterarm als eigener Knochen, damit das Handgelenk abknicken kann
+const WRIST_BLEND := [-0.02, 0.035]   # Bereich in Z, in dem die Haut vom Handknochen zum Unterarmknochen übergeht
 const SKIN_SEGS := 8
 ## Querschnittsmaß entlang des Fingers (Anteil am Grundradius), Gelenke etwas dicker, Mittelstücke schlanker, Spitze schmal
 const PROFILE_BASE := 1.16       # Fingerwurzel (verschmilzt mit den Nachbarn und der Handfläche)
@@ -85,6 +87,11 @@ static func _asset_basis(a: Vector3, b: Vector3) -> Basis:
 	var z := (a - b).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	return Basis(x, z.cross(x), z)
+
+
+## Zahl der Knochen einer Hand im gewählten Stil (die Modell-Hand hat zusätzlich den Unterarm).
+static func bone_count() -> int:
+	return BONE_COUNT + 1 if HandStyle.flag("asset") else BONE_COUNT
 
 
 ## Länge des Unterarms bis zum Ellbogen (dort setzt der Oberarm an).
@@ -271,6 +278,17 @@ static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 		var n: Array = ns[k]
 		var b: Array = (bs[k] as Array).duplicate()
 		var w: Array = (ws[k] as Array).duplicate()
+		# Handgelenk: Was am Wurzelknochen hängt und Richtung Ellbogen liegt, geht weich an den Unterarmknochen über
+		var share := smoothstep(float(WRIST_BLEND[0]), float(WRIST_BLEND[1]), float(v[2]))
+		var root_at := -1
+		for q in b.size():
+			if int(b[q]) == BONE_ROOT:        # die Daten sind Kommazahlen: `find(0)` fände sie nicht
+				root_at = q
+		if share > 0.0 and root_at >= 0 and b.size() < 4:
+			var w0 := float(w[root_at])
+			w[root_at] = w0 * (1.0 - share)
+			b.append(BONE_FOREARM)
+			w.append(w0 * share)
 		while b.size() < 4:
 			b.append(0)
 			w.append(0.0)
@@ -319,14 +337,14 @@ static func skeleton(side: int) -> Skeleton3D:
 	for i in 4:
 		var lens: Array = finger_len(i)
 		var o := finger_origin(i, sx)
-		var parent := BONE_ROOT
+		var up := BONE_ROOT
 		var offs := [o, Vector3(0, 0, -float(lens[0])), Vector3(0, 0, -float(lens[1]))]
 		for j in 3:
 			sk.add_bone("F%d_%d" % [i, j])
 			var bi := bone_of_finger(i, j)
-			sk.set_bone_parent(bi, parent)
+			sk.set_bone_parent(bi, up)
 			sk.set_bone_rest(bi, Transform3D(Basis.IDENTITY, offs[j]))
-			parent = bi
+			up = bi
 	var tl: Array = thumb_len()
 	var parent := BONE_ROOT
 	var toffs := [thumb_origin(sx), Vector3(0, 0, -float(tl[0])), Vector3(0, 0, -float(tl[1]))]
@@ -363,6 +381,9 @@ static func _asset_skeleton(sk: Skeleton3D, sx: float) -> void:
 			fix.append(q)
 			parent = bi
 			parent_xf = global
+	sk.add_bone("Forearm")                       # Geschwister der Hand: steht still, wenn die Hand im Gelenk dreht (siehe `Hands._solve_arm`)
+	sk.set_bone_rest(BONE_FOREARM, Transform3D.IDENTITY)
+	fix.append(Quaternion.IDENTITY)
 	sk.set_meta("fix", fix)
 	sk.reset_bone_poses()
 

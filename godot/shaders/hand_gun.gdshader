@@ -14,8 +14,9 @@ void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = c;
 	METALLIC = metal * 0.5;
-	ROUGHNESS = mix(mix(0.72, 0.55, wood), 0.34, metal);
-	SPECULAR = 0.5;
+	// Holz ist matt: Mit Glanz spiegelte ein Schaft dicht vor der Kamera das Licht so hell, dass er wie Haut aussah
+	ROUGHNESS = mix(mix(0.72, 0.9, wood), 0.34, metal);
+	SPECULAR = mix(0.5, 0.1, wood);
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float rim = pow(1.0 - ndv, 3.0);
 	EMISSION = c * lift + vec3(0.8, 0.86, 1.0) * rim * sheen * (0.25 + 0.75 * metal) + c * rim * 0.15;

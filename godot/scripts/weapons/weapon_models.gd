@@ -21,6 +21,7 @@ const POLY_GRAY := Color(0.2, 0.2, 0.21, ModelKit.POLY)
 const GRIP_RUBBER := Color(0.06, 0.055, 0.055, ModelKit.POLY)
 const WOOD_DARK := Color(0.28, 0.16, 0.085, ModelKit.WOOD)
 const WOOD_LIGHT := Color(0.58, 0.4, 0.22, ModelKit.WOOD)
+const WOOD_STOCK := Color(0.17, 0.075, 0.04, ModelKit.WOOD)     # dunkles Nussholz (Schrotflinte): Helles Holz sah im Licht dicht vor der Kamera wie Haut aus
 const SIGHT_DOT := Color(0.93, 0.93, 0.85, ModelKit.POLY)
 const BORE := Color(0.01, 0.01, 0.012, ModelKit.POLY)
 
@@ -78,6 +79,7 @@ static func _mesh_node(kit: ModelKit, node_name: String, parent: Node3D, pos := 
 	mi.layers = 2
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
+	mi.set_meta("shapes", kit.shapes)      # grobe Formen für den Griff-Rechner (`HandGrip`)
 	parent.add_child(mi)
 	return mi
 
@@ -114,9 +116,10 @@ static func _pistol() -> Node3D:
 	body.box(tilt * Vector3(0, 0.028, 0.0), Vector3(0.0315, 0.036, 0.0415), POLY_GRAY, 0.0, tilt)           # Griffschale (etwas heller, Fingermulden)
 	# Rahmen vor dem Griff und Abzugsbügel
 	body.box(Vector3(0, 0.052, -0.052), Vector3(0.026, 0.02, 0.152), POLY, 0.003)
-	body.box(Vector3(0, 0.0355, -0.075), Vector3(0.008, 0.028, 0.007), POLY, 0.001)                         # Bügel vorn
-	body.box(Vector3(0, 0.0225, -0.0485), Vector3(0.008, 0.007, 0.055), POLY, 0.001)                        # Bügel unten
-	body.box(Vector3(0, 0.033, -0.034), Vector3(0.006, 0.022, 0.007), STEEL_LIGHT, 0.001, _tilt(12.0))      # Abzug
+	# Der Abzug sitzt dort, wo der Zeigefinger der (kräftigen) Hand quer durch den Bügel greift: rund 5 cm vor dem Griff
+	body.box(Vector3(0, 0.0335, -0.082), Vector3(0.008, 0.032, 0.007), POLY, 0.001)                         # Bügel vorn
+	body.box(Vector3(0, 0.0195, -0.052), Vector3(0.008, 0.007, 0.062), POLY, 0.001)                         # Bügel unten
+	body.box(Vector3(0, 0.033, -0.05), Vector3(0.006, 0.022, 0.007), STEEL_LIGHT, 0.001, _tilt(12.0))       # Abzug
 	body.box(Vector3(0.0, 0.056, 0.026), Vector3(0.01, 0.016, 0.012), STEEL_DARK, 0.001)                    # Schlagstück hinten
 	_mesh_node(body, "Body", root)
 	# Schlitten (eigener Knoten: Rückstoß, Repetieren)
@@ -168,9 +171,10 @@ static func _revolver() -> Node3D:
 	body.box(Vector3(0, 0.0965, 0.0255), Vector3(0.012, 0.007, 0.01), STEEL_DARK, 0.001)                     # Kimme
 	body.box(Vector3(0, 0.0825, -0.2005), Vector3(0.0105, 0.0105, 0.0014), BORE)                            # Mündung
 	# Abzugsbügel und Abzug
-	body.box(Vector3(0, 0.0355, -0.055), Vector3(0.008, 0.026, 0.007), STEEL, 0.001)
-	body.box(Vector3(0, 0.0225, -0.0325), Vector3(0.008, 0.007, 0.052), STEEL, 0.001)
-	body.box(Vector3(0, 0.034, -0.03), Vector3(0.006, 0.02, 0.006), STEEL_LIGHT, 0.001, _tilt(10.0))
+	body.box(Vector3(0, 0.0455, -0.058), Vector3(0.014, 0.007, 0.066), STEEL, 0.001)                        # Rahmen unter der Trommel
+	body.box(Vector3(0, 0.0345, -0.084), Vector3(0.008, 0.024, 0.007), STEEL, 0.001)                        # Bügel vorn
+	body.box(Vector3(0, 0.0225, -0.047), Vector3(0.008, 0.007, 0.081), STEEL, 0.001)                        # Bügel unten
+	body.box(Vector3(0, 0.034, -0.055), Vector3(0.006, 0.02, 0.006), STEEL_LIGHT, 0.001, _tilt(10.0))       # Abzug
 	_mesh_node(body, "Body", root)
 	# Trommel (sechs Kammern, dreht sich)
 	var cy := ModelKit.new()
@@ -200,19 +204,24 @@ static func _revolver() -> Node3D:
 static func _shotgun() -> Node3D:
 	var root := Node3D.new()
 	var body := ModelKit.new()
-	# Schaft aus Holz: Handgelenk (Ursprung), Kolbenhals, Backe, Kappe aus Gummi
-	body.box(Vector3(0, -0.004, 0.032), Vector3(0.034, 0.078, 0.082), WOOD_DARK, 0.006, _tilt(-10.0))
-	body.box(Vector3(0, 0.002, 0.135), Vector3(0.036, 0.074, 0.13), WOOD_DARK, 0.006, _tilt(-4.0))
-	body.box(Vector3(0, -0.012, 0.27), Vector3(0.04, 0.106, 0.14), WOOD_DARK, 0.007, _tilt(-6.0))
-	body.box(Vector3(0, -0.014, 0.345), Vector3(0.04, 0.12, 0.016), GRIP_RUBBER, 0.003, _tilt(-6.0))      # Schaftkappe
+	# Pistolengriff (am Ursprung, unter dem Gehäuseende) und Schaft aus Holz dahinter: Hals auf Höhe des Gehäuses, Backe, Kappe
+	# aus Gummi. Mit dem alten geraden Schaft ließ sich die Schusshand nicht glaubhaft setzen (der Unterarm kommt von unten).
+	var tilt := _tilt(-14.0)
+	body.box(Vector3(0, -0.03, 0.0), Vector3(0.036, 0.115, 0.048), WOOD_STOCK, 0.006, tilt)
+	for k in 5:
+		body.box(Vector3(0, -0.03, 0.0) + tilt * Vector3(0, 0.03 - 0.016 * k, -0.0245), Vector3(0.038, 0.004, 0.002), WOOD_DARK, 0.0, tilt)
+	body.box(Vector3(0, 0.04, 0.12), Vector3(0.032, 0.045, 0.17), WOOD_STOCK, 0.006, _tilt(-9.0))
+	body.box(Vector3(0, 0.0, 0.25), Vector3(0.038, 0.1, 0.1), WOOD_STOCK, 0.007, _tilt(-6.0))
+	body.box(Vector3(0, -0.006, 0.305), Vector3(0.038, 0.11, 0.014), GRIP_RUBBER, 0.003, _tilt(-6.0))    # Schaftkappe
 	# Gehäuse aus Stahl mit Auswurföffnung rechts
 	body.box(Vector3(0, 0.057, -0.058), Vector3(0.034, 0.064, 0.19), STEEL, 0.004)
 	body.box(Vector3(0.0175, 0.062, -0.045), Vector3(0.0022, 0.022, 0.07), BORE)                           # Auswurföffnung
 	body.box(Vector3(0, 0.0905, -0.058), Vector3(0.012, 0.004, 0.19), STEEL_DARK, 0.001)                    # Schiene
 	# Abzugsbügel
-	body.box(Vector3(0, 0.02, -0.052), Vector3(0.008, 0.007, 0.07), STEEL, 0.001)
-	body.box(Vector3(0, 0.0345, -0.087), Vector3(0.008, 0.03, 0.007), STEEL, 0.001)
-	body.box(Vector3(0, 0.032, -0.052), Vector3(0.006, 0.024, 0.007), STEEL_LIGHT, 0.001, _tilt(10.0))
+	# (ein echter Bügel unter dem Gehäuse mit Platz für den Finger; vorher lag der Abzug im Gehäuse, 20.12.2026)
+	body.box(Vector3(0, 0.0, -0.052), Vector3(0.008, 0.005, 0.09), STEEL, 0.001)
+	body.box(Vector3(0, 0.0125, -0.094), Vector3(0.008, 0.03, 0.006), STEEL, 0.001)
+	body.box(Vector3(0, 0.012, -0.058), Vector3(0.006, 0.022, 0.007), STEEL_LIGHT, 0.001, _tilt(10.0))
 	# Lauf und Magazinrohr
 	body.cyl(Vector3(0, 0.07, -0.385), 2, 0.0125, 0.58, STEEL, 12, 0.0125, false)
 	body.cyl(Vector3(0, 0.037, -0.33), 2, 0.0105, 0.46, STEEL_DARK, 10, 0.0105, false)
@@ -223,12 +232,12 @@ static func _shotgun() -> Node3D:
 	_mesh_node(body, "Body", root)
 	# Vorderschaft (Pumpe), die Stützhand greift von unten
 	var pk := ModelKit.new()
-	pk.box(Vector3.ZERO, Vector3(0.044, 0.04, 0.17), WOOD_DARK, 0.006)
+	pk.box(Vector3.ZERO, Vector3(0.054, 0.048, 0.19), WOOD_STOCK, 0.007)
 	for k in 7:
-		pk.box(Vector3(0, -0.0205, -0.07 + 0.0235 * k), Vector3(0.036, 0.0025, 0.007), WOOD_LIGHT)
-	var pump := _mesh_node(pk, "Pump", root, Vector3(0, 0.037, -0.31))
+		pk.box(Vector3(0, -0.0245, -0.075 + 0.025 * k), Vector3(0.044, 0.0025, 0.007), WOOD_DARK)
+	var pump := _mesh_node(pk, "Pump", root, Vector3(0, 0.032, -0.31))
 	pump.set_meta("rest", pump.position)
-	_marker(pump, "Support", Vector3(0, -0.012, 0.0))
+	_marker(pump, "Support", Vector3(0, -0.016, 0.0))
 	# Verschlussstück, hinter der Auswurföffnung sichtbar
 	var bk := ModelKit.new()
 	bk.box(Vector3.ZERO, Vector3(0.002, 0.016, 0.034), STEEL_LIGHT, 0.0005)
@@ -274,14 +283,15 @@ static func _smg() -> Node3D:
 		body.cyl(Vector3(sx, 0.07, 0.15), 2, 0.0035, 0.2, STEEL_DARK, 6, 0.0035, false)
 	body.box(Vector3(0, 0.07, 0.255), Vector3(0.034, 0.07, 0.008), STEEL_DARK, 0.0015)
 	# Abzugsbügel, Abzug
-	body.box(Vector3(0, 0.0345, -0.044), Vector3(0.008, 0.03, 0.007), POLY, 0.001)
-	body.box(Vector3(0, 0.02, -0.0255), Vector3(0.008, 0.007, 0.047), POLY, 0.001)
-	body.box(Vector3(0, 0.033, -0.022), Vector3(0.006, 0.022, 0.006), STEEL_LIGHT, 0.001, _tilt(10.0))
+	# (Abzug gut einen Fingerbreit vor dem Griff, das Magazin sitzt vor dem Bügel: Platz für den Zeigefinger, 20.12.2026)
+	body.box(Vector3(0, 0.0345, -0.075), Vector3(0.008, 0.03, 0.007), POLY, 0.001)
+	body.box(Vector3(0, 0.02, -0.04), Vector3(0.008, 0.007, 0.076), POLY, 0.001)
+	body.box(Vector3(0, 0.033, -0.05), Vector3(0.006, 0.022, 0.006), STEEL_LIGHT, 0.001, _tilt(10.0))
 	_mesh_node(body, "Body", root)
 	# Magazin (gebogen: zwei Stücke)
 	var mg := ModelKit.new()
-	mg.box(Vector3(0, -0.03, -0.067), Vector3(0.024, 0.11, 0.034), STEEL_DARK, 0.002, _tilt(-6.0))
-	mg.box(Vector3(0, -0.092, -0.0615), Vector3(0.03, 0.0095, 0.042), POLY_GRAY, 0.002, _tilt(-6.0))
+	mg.box(Vector3(0, -0.03, -0.1), Vector3(0.024, 0.11, 0.034), STEEL_DARK, 0.002, _tilt(-6.0))
+	mg.box(Vector3(0, -0.092, -0.0945), Vector3(0.03, 0.0095, 0.042), POLY_GRAY, 0.002, _tilt(-6.0))
 	var mag := _mesh_node(mg, "Mag", root)
 	mag.set_meta("rest", mag.position)
 	# Spanngriff / Verschluss oben hinten
