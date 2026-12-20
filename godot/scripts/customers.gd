@@ -107,7 +107,7 @@ func spawn_customer(at_spot := false) -> Pedestrian:
 
 func _far_point(around: Vector3, dmin: float, dmax: float) -> Vector3:
 	for i in 14:
-		var p := NavigationServer3D.map_get_random_point(nav_map, 1, true)
+		var p := NavPoints.random_point(nav_map)
 		var d := Vector2(p.x - around.x, p.z - around.z).length()
 		if d < dmin or d > dmax:
 			continue

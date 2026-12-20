@@ -33,6 +33,7 @@ var safe_points: Array[Vector3] = []
 var stuck_time := 0.0
 var rescues := 0
 var _safe_t := 0.0
+var _shape: CollisionShape3D
 var _last_pos := Vector3.ZERO
 var _busy := false
 
@@ -88,7 +89,7 @@ func _path_free(wish: Vector2) -> bool:
 	dir.y = 0.0
 	if dir.length() < 0.1:
 		return false
-	return not body.test_move(body.global_transform, dir.normalized() * 0.15)
+	return not _blocked(body.global_transform, dir.normalized() * 0.15)
 
 
 ## Setzt den Körper 12 cm in Wunschrichtung und 3 cm hoch (Geisterkontakt).
@@ -98,7 +99,7 @@ func unghost(wish: Vector2) -> void:
 	var t := body.global_transform.translated(Vector3(0, 0.03, 0))
 	if body.test_move(body.global_transform, Vector3(0, 0.03, 0)):
 		t = body.global_transform
-	if body.test_move(t, dir * 0.12):
+	if _blocked(t, dir * 0.12):
 		return
 	unghosts += 1
 	player.global_transform = t.translated(dir * 0.12)
@@ -118,12 +119,12 @@ func nudge() -> void:
 		var dir := Vector3(cos(a), 0.0, sin(a))
 		var lo := 0.0
 		var hi := 1.0
-		if not body.test_move(up, dir * hi):
+		if not _blocked(up, dir * hi):
 			lo = hi
 		else:
 			for k in 5:
 				var mid := (lo + hi) * 0.5
-				if body.test_move(up, dir * mid):
+				if _blocked(up, dir * mid):
 					hi = mid
 				else:
 					lo = mid
@@ -137,6 +138,28 @@ func nudge() -> void:
 	player.velocity = Vector3.ZERO
 
 
+## Ist ein Schritt von `from` aus versperrt? Jolt übergeht bei `test_move` einen Körper, den die Kapsel am Start schon berührt, ganz
+## (auch seine übrigen Formen: drei Wände eines Käfigs aus einem Körper galten so als frei). Deshalb prüft zusätzlich ein
+## Überlappungstest der Kapsel am Ziel, 4 cm angehoben, damit Boden und Nähte im Boden nicht zählen.
+func _blocked(from: Transform3D, motion: Vector3) -> bool:
+	var body := player as CharacterBody3D
+	if body.test_move(from, motion):
+		return true
+	if _shape == null:
+		for c in body.get_children():
+			if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+				_shape = c
+				break
+		if _shape == null:
+			return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _shape.shape
+	q.transform = from.translated(motion + Vector3(0, 0.04, 0)) * _shape.transform
+	q.collision_mask = body.collision_mask
+	q.exclude = [body.get_rid()]
+	return not body.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## Wie viele der acht Richtungen sind einen Schritt weit frei (ohne Sprung, ohne Stufe)?
 func free_directions() -> int:
 	var free := 0
@@ -144,12 +167,12 @@ func free_directions() -> int:
 	for i in 8:
 		var a := TAU * float(i) / 8.0
 		var m := Vector3(cos(a), 0.0, sin(a)) * PROBE
-		if not body.test_move(body.global_transform, m):
+		if not _blocked(body.global_transform, m):
 			free += 1
 		else:
 			# Eine niedrige Kante (Bordstein) ist keine Wand: eine Stufe hoch und dann frei?
 			var up := body.global_transform.translated(Vector3(0, 0.38, 0))
-			if not body.test_move(body.global_transform, Vector3(0, 0.38, 0)) and not body.test_move(up, m):
+			if not body.test_move(body.global_transform, Vector3(0, 0.38, 0)) and not _blocked(up, m):
 				free += 1
 	return free
 

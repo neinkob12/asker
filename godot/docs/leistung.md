@@ -293,3 +293,62 @@ weg, die Knotenzahl liegt wieder unter dem Stand davor). Der statische Speicher 
 * Ein Haufen aus zehn gleichzeitigen Ragdolls lässt gelegentlich eine Figur durch den Boden fallen (tiefstes y bis −6 m). Das passiert in der Probe
   mit Teil B an und aus gleich oft und liegt an der Ragdoll-Physik (`ragdoll.gd`), nicht an der Stufenleiter.
 * Welt bauen und Menüs beim Start sind je ein Bild (0,7 und 1,0 s); siehe Ladespitzen.
+
+# Teil C: Einbruch auf 15 Bilder je Sekunde (20.12.2026)
+
+Rückmeldung des Spielers: Auf einer RTX 5070 fiel das Spiel auf etwa 15 FPS, sobald viel los war (viele Leute an einer Stelle,
+Schüsse in eine Menge, nach einem Unfall, Stau). Die Grafikkarte war es nicht: Mit Lavapipe gemessen braucht das Zeichnen rund
+2,5 ms CPU (etwa 640 Draw Calls plus 900 für Schatten). Es war die **Physik in einer Todesspirale**: Ein Physikschritt kostete
+bei viel Betrieb 15 ms und mehr, Godot holt verpasste Schritte nach (bis zu 8 je Bild), jedes Bild wurde länger, also mussten noch
+mehr Schritte nachgeholt werden. Bildzeit ≈ R / (1 − 60·P); ab P ≈ 15 ms landet man genau bei 15 FPS.
+
+## Was geändert ist
+
+- **Jolt statt Godot-Physik** (`project.godot`, `3d/physics_engine="Jolt Physics"`): halbiert die Physikzeit. Unterschiede, die
+  aufgefangen werden mussten: Jolt legt Körper früher schlafen (`jolt_physics_3d/simulation/sleep_velocity_threshold=0.1`, sonst
+  rollt eine Flasche ewig), schiebt Körper nicht über eine CharacterBody an (der Schubs in `phys_props.gd` greift deshalb beim
+  Rennen auf Hüfthöhe an: `PUSH_HIT_HEIGHT`, `PUSH_HIP_Y`, `PUSH_TIP_SPEED` in `balance.gd`, sonst kippt keine Tonne) und
+  übergeht bei `test_move` einen Körper ganz, den die Kapsel am Start schon berührt (das Rettungsnetz prüft deshalb zusätzlich mit
+  einem Überlappungstest am Ziel, `SafetyNet._blocked`).
+- **Höchstens 3 Physikschritte je Bild** (`common/max_physics_steps_per_frame=3`): Bricht die Spirale. Wird es eng, läuft die
+  Welt kurz langsamer statt das Bild einzufrieren.
+- **Passanten** (`pedestrian.gd`): Wer steht, ruft `move_and_slide` nur jeden 8. Schritt (`_slide`, `STILL_SLIDE_EVERY`); das
+  Sichtbare (Blick, Ebenen, LOD, `figure_life`) rechnet nur einmal je Bild mit der aufgelaufenen Zeit, nicht in jedem
+  Physikschritt; Animationen der Stufen rücken versetzt vor (`lod_tick` aus dem Seed), nicht alle im selben Bild.
+- **Zufallspunkte im Netz** (`scripts/nav_points.gd`, `NavPoints`): Dreiecke nach Fläche gewichtet, einmal vorbereitet.
+  `NavigationServer3D.map_get_random_point` kostete je Aufruf rund 0,5 ms (ped_manager, Kunden, Straßenmenschen, Tauben).
+- **Figuren bauen** (`person_model.gd`): Nur die erste neue Figur je Bild baut alle drei Stufen; die anderen zeigen auf Stufe 1
+  und 2 erst das volle Netz und bekommen die groben Stufen nach und nach (`FULL_BUILDS_PER_FRAME`, `LOD_BUILDS_PER_FRAME`).
+- **Ragdolls**: Schlüsselhaltungen (`pose_lib.gd`, `key_poses`) und die Zuordnung Knochen → Körper (`ragdoll.gd`, Meta `pb_map`)
+  werden einmal gerechnet statt bei jedem Sturz.
+- **Beulen** (`car_damage.gd`): `rebuild` biegt nur Punkte vor und hinter den Achsen neu, `dent` überspringt Flächen, deren
+  Hülle nicht im Radius liegt, und `vehicle.gd` baut nach einem Aufprall nur einmal neu: 7–9 ms → rund 2 ms je Beule.
+
+## Messen
+
+- `tools/perf_stress.gd`: Lagen `ruhig`, `menge` (40 Leute um den Spieler), `schuesse` (25 Treffer), `crash`, `stau`, `beule`,
+  `bau`; dazu `--frames=n`, `--lagen=a,b`, `--bestand` (Physik-Inventar), `--bild` (Render-Werte, braucht Vulkan, z. B. Lavapipe
+  unter xvfb). `--fixed-fps 60` misst das normale Spiel, `--fixed-fps 20` den Notbetrieb mit drei Schritten je Bild.
+
+  ```bash
+  godot --headless --path godot --fixed-fps 60 --script tools/perf_stress.gd -- --lagen=menge --frames=300
+  ```
+- `tools/gd_profile.py`: Skript-Profiler über das Debugger-Protokoll (Top-Funktionen, schlimmste Bilder, `--native` für
+  Physik und Server).
+
+  ```bash
+  python3 tools/gd_profile.py --native --top 40 --last 290 -- godot --headless --path . --fixed-fps 60 --script tools/perf_stress.gd -- --lagen=menge --frames=300
+  ```
+
+## Messwerte (Cloud-CPU, ms je Bild, vorher → nachher)
+
+| Lage | 60 Bilder/s | Notbetrieb (20) |
+|---|---|---|
+| ruhig | 14,5 → 6,3 | 36,8 → 14,6 |
+| menge | 25,4 → 12,1 | 68,3 → 22,5 |
+| schuesse | 20,9 → 10,5 | 57,1 → 22,2 |
+| crash | 20,3 → 10,7 | |
+| stau | 16,1 → 9,3 | |
+
+Die Cloud-CPU ist deutlich langsamer als ein Spielrechner; entscheidend ist das Verhältnis und dass die Spirale weg ist.
+Offen: Am echten Rechner mit Bildschirm ist nichts davon gemessen.

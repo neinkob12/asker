@@ -94,8 +94,26 @@ static func pin_hips(skeleton: Skeleton3D, globals: Array[Transform3D], y: float
 	return rigid(globals, Transform3D(Basis.IDENTITY, Vector3(-h.x, y - h.y, -h.z)))
 
 
+static var _key_cache: Dictionary = {}
+
+
 ## Schlüsselposen (lokale Posen) einer Person aus ihren Animationen. Liegen: Idle, flach gedreht.
+## Leistung (20.12.2026): Alle Figuren teilen Skelett und Animationen, die Posen sind darum je Skelett und Bibliothek nur einmal
+## gerechnet (vorher bei jedem Sturz neu, mit Zehntausenden Abfragen der Elternknochen: Ruckler beim Schießen in eine Menge).
+## Die Posen werden nur gelesen (PoseBlend, CrawlPose rechnen auf Kopien).
 static func key_poses(skeleton: Skeleton3D, player: AnimationPlayer) -> Dictionary:
+	var idle_anim := player.get_animation("Idle")
+	var hips := skeleton.find_bone("DEF-hips")
+	var key := "%d:%d:%d:%s" % [skeleton.get_bone_count(), idle_anim.get_instance_id(),
+			player.get_animation("Crouch_Idle").get_instance_id(), str(skeleton.get_bone_rest(maxi(hips, 0)).origin)]
+	if _key_cache.has(key):
+		return _key_cache[key]
+	var keys := _build_key_poses(skeleton, player)
+	_key_cache[key] = keys
+	return keys
+
+
+static func _build_key_poses(skeleton: Skeleton3D, player: AnimationPlayer) -> Dictionary:
 	var idle_l := sample(skeleton, player.get_animation("Idle"), 0.0)
 	var crouch_l := sample(skeleton, player.get_animation("Crouch_Idle"), 0.0)
 	var idle := to_globals(skeleton, idle_l)

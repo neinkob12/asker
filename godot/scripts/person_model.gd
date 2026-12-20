@@ -25,6 +25,16 @@ static var live_count := 0                # wie viele Figuren gerade instanziier
 static var created_total := 0
 static var night := 0.0                   # 0 Tag .. 1 Nacht (hellt die Figuren leicht auf)
 static var wetness := 0.0                 # 0 trocken .. 1 nass
+## Leistung (20.12.2026): Entstehen mehrere Figuren im selben Bild (Gruppe, Fahrgäste, Streife), bekommt nur die erste sofort alle
+## drei Stufen; bei den weiteren zeigen Mittel und Fern zunächst das nahe Mesh und werden in den folgenden Bildern nachgebaut
+## (`_drain_lods`, höchstens `LOD_BUILDS_PER_FRAME` je Bild). Ein Zusammensetzen kostet einige Millisekunden; vier auf einmal
+## gaben einen sichtbaren Ruckler.
+const FULL_BUILDS_PER_FRAME := 1
+const LOD_BUILDS_PER_FRAME := 2
+static var _frame := -1
+static var _full_builds := 0
+static var _lod_queue: Array = []        # [WeakRef auf MeshInstance3D, look, Stufe]
+static var _drain_hooked := false
 
 
 static func _load_lib() -> void:
@@ -131,8 +141,35 @@ static func part_names(look: Dictionary, lod := 0) -> Array:
 	return out
 
 
+static func _cache_key(look: Dictionary, lod: int) -> String:
+	return "%d#%s" % [lod, PersonLook.key(look)]
+
+
+static func _queue_lod(mi: MeshInstance3D, look: Dictionary, lod: int) -> void:
+	_lod_queue.append([weakref(mi), look, lod])
+	if not _drain_hooked:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null:
+			tree.process_frame.connect(_drain_lods)
+			_drain_hooked = true
+
+
+## Baut die zurückgestellten Stufen nach (wenige je Bild; Figuren, die schon wieder weg sind, fallen heraus).
+static func _drain_lods() -> void:
+	var built := 0
+	while not _lod_queue.is_empty() and built < LOD_BUILDS_PER_FRAME:
+		var job: Array = _lod_queue.pop_front()
+		var mi := (job[0] as WeakRef).get_ref() as MeshInstance3D
+		if mi == null or not is_instance_valid(mi) or mi.is_queued_for_deletion():
+			continue
+		var had := _mesh_cache.has(_cache_key(job[1], int(job[2])))
+		mi.mesh = _make_mesh(job[1], int(job[2]))
+		if not had:
+			built += 1
+
+
 static func _make_mesh(look: Dictionary, lod := 0) -> ArrayMesh:
-	var ck := "%d#%s" % [lod, PersonLook.key(look)]
+	var ck := _cache_key(look, lod)
 	if _mesh_cache.has(ck):
 		return _mesh_cache[ck]
 	var st := SurfaceTool.new()
@@ -211,10 +248,23 @@ static func instance(look: Dictionary) -> Node3D:
 	var skin := _make_skin(skeleton)
 	var l1 := FiguresBalance.LOD1_DIST
 	var l2 := FiguresBalance.LOD2_DIST
+	var now_frame := Engine.get_process_frames()
+	if now_frame != _frame:
+		_frame = now_frame
+		_full_builds = 0
+	var full := _full_builds < FULL_BUILDS_PER_FRAME
+	_full_builds += 1
+	var near_mesh: ArrayMesh = null
 	for lv in 3:
 		var mi := MeshInstance3D.new()
 		mi.name = "Body" if lv == 0 else "BodyL%d" % lv
-		mi.mesh = _make_mesh(look, lv)
+		if lv == 0 or full or _mesh_cache.has(_cache_key(look, lv)):
+			mi.mesh = _make_mesh(look, lv)
+		else:
+			mi.mesh = near_mesh
+			_queue_lod(mi, look, lv)
+		if lv == 0:
+			near_mesh = mi.mesh
 		mi.skin = skin
 		mi.material_override = mat
 		mi.extra_cull_margin = 1.0

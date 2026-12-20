@@ -1007,8 +1007,8 @@ func _check_riders2() -> void:
 		tw.input_steer = 0.0
 		for i in 1200:
 			tw.step(1.0 / 60.0)
-			if i % 20 == 0:
-				tw.global_transform = home          # frei im Raum: immer wieder an den Start, damit nichts im Weg steht
+			if i % 5 == 0:
+				tw.global_transform = home          # frei im Raum: immer wieder an den Start (höchstens 1 m Fahrt), damit keine Hauswand im Weg steht
 				await physics_frame
 			if i == 119:
 				res_speed[str(g) + "a"] = tw.speed

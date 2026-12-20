@@ -525,6 +525,11 @@ zwischen Fingern und Daumen, Messer im Hammergriff, Schläger mit zwei Fäusten 
 Waffenmodell oder einen Griff ändert, lässt `check_hands` laufen** (misst u. a., ob der Zeigefinger am Abzug liegt) und sieht sich die Haltung mit Hilfslinien an
 (`tools/shot_hands.gd … --skelett`, Studie mit `--blicke=g_links,g_unten --solo`): Nach Zahlen allein sah vieles gut aus, was im Bild falsch war, und umgekehrt.
 Griffe werden beim Bauen der Hände vorgerechnet (`warm_grips`, rund 0,5 s einmal je Programmlauf). Offen: alles nur an Standbildern beurteilt.
+Ruckeln behoben (20.12.2026, `godot/docs/leistung.md`, Teil C): Der Einbruch auf 15 FPS war eine Physik-Todesspirale, nicht die
+Grafik. Physik läuft mit **Jolt** und höchstens 3 Schritten je Bild; Passanten rechnen Sichtbares einmal je Bild und rufen im Stand
+`move_and_slide` selten (`_slide`); Zufallspunkte im Navigationsnetz über `NavPoints` (nie `map_get_random_point` im Spiel); neue
+Figuren bauen grobe LOD-Stufen verteilt; Beulen biegen nur die Enden neu. Messen: `tools/perf_stress.gd`, `tools/gd_profile.py`.
+Unter Jolt übergeht `test_move` einen Körper, den man schon berührt: für „ist es dort frei?“ zusätzlich `intersect_shape` am Ziel.
 
 ## Architektur in Kürze
 

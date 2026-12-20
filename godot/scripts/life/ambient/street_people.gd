@@ -318,7 +318,7 @@ func _try_group(pp: Vector3) -> bool:
 	var center := Vector3.ZERO
 	var found := false
 	for i in 12:
-		var p := NavigationServer3D.map_get_random_point(_map, 1, true)
+		var p := NavPoints.random_point(_map)
 		if _spawn_ok(p, pp) and _dist(p, pp) > 24.0 and _free_of_extras(p, 6.0):
 			center = p
 			found = true

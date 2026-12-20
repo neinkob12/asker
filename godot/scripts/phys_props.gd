@@ -399,7 +399,15 @@ static func push(rb: RigidBody3D, point: Vector3, normal: Vector3, mover_velocit
 		return
 	var heavy := 1.0 / (1.0 + rb.mass / Balance.PUSH_HEAVY_MASS)
 	var dv := minf(rel * Balance.PUSH_SHARE * heavy, Balance.PUSH_MAX_DV * clampf(rel / 4.2, 1.0, 2.0))
-	_apply_at(rb, n * dv * rb.mass, point, Balance.PUSH_TORQUE * clampf(rel / 4.2, 0.4, 2.2))
+	# Der Körper des Läufers trifft hohe Dinge oben (Hüfte), nicht am Fuß der Kapsel, wo die Berührung gemeldet wird. Die alte
+	# Physik schob mit der Kapsel selbst mit; mit Jolt (Leistung, 20.12.2026) wirkt nur dieser Stoß, darum greift er dort an.
+	var at := point
+	if rb is PropBody:
+		var pb := rb as PropBody
+		var hip_y := rb.global_position.y + minf(pb.height * Balance.PUSH_HIT_HEIGHT, Balance.PUSH_HIP_Y)
+		# nur wer rennt, trifft mit Wucht oben; Gehen schiebt weiter nur
+		at.y = lerpf(at.y, maxf(at.y, hip_y), smoothstep(Balance.PUSH_TIP_SPEED[0], Balance.PUSH_TIP_SPEED[1], rel))
+	_apply_at(rb, n * dv * rb.mass, at, Balance.PUSH_TORQUE * clampf(rel / 4.2, 0.4, 2.2))
 
 
 ## Schlag: gibt dem Gegenstand einen Stoß in `direction` (und einen kleinen Hub), kippt Hohes um.
