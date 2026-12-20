@@ -287,7 +287,18 @@ func _initialize() -> void:
 			fin.append(h[1])
 	ok(fin.size() == 1 and bool(fin[0]["success"]), "robbery_finished mit success")
 	var loot_range: Array = CrimeBalance.LOOT["spaeti"]
+	# Die Beute liegt auf dem Tresen (Auftrag 55, Kasse): gutgeschrieben wird sie erst, wenn der Spieler nah genug steht
+	var pile = sys.robbery.pile
+	ok(pile != null and sys.robbery.pile_amount >= float(loot_range[0]) and sys.robbery.pile_amount <= float(loot_range[1]), "die Beute liegt auf dem Tresen (%.0f €)" % sys.robbery.pile_amount)
+	ok(GS.dirty == dirty0, "außer Reichweite ist noch nichts eingesteckt")
+	if pile != null:
+		var back: Vector3 = pl.global_position
+		pl.global_position = pile.global_position + Vector3(0.0, 0.1, 1.2)
+		await frames(6)
+		pl.global_position = back
+		await frames(2)
 	ok(GS.dirty - dirty0 >= float(loot_range[0]) and GS.dirty - dirty0 <= float(loot_range[1]), "Beute als Schwarzgeld (%.0f €)" % (GS.dirty - dirty0))
+	ok(sys.robbery.pile == null, "der Tresen ist danach leer")
 	ok(sys.robbery.is_locked("probe1"), "der Laden ist gesperrt")
 	ok(not sys.robbery.begin(clerk), "zweiter Versuch gesperrt (%s)" % sys.robbery.last_reason)
 	# Alarm führt die Streife zur Tür
@@ -390,7 +401,8 @@ func _initialize() -> void:
 	armory.cooldown = 0.0
 	var rc = armory.try_fire(aim_dir(cop.global_position + Vector3(0, 1.62, 0)))
 	await frames(3)
-	ok(String(rc.get("kind", "")) == "ped" and (cop.dead or cop.shot_down), "ein getroffener Beamter fällt (%s, Gesundheit %.0f)" % [String(rc.get("kind", "")), cop.health])
+	# Mit Schutzweste überlebt er den Kopfschuss der Pistole, fällt aber um und gilt als gefällt
+	ok(String(rc.get("kind", "")) == "ped" and cop.shot_down and (cop.dead or cop.stay_down), "ein getroffener Beamter fällt (%s, Gesundheit %.0f)" % [String(rc.get("kind", "")), cop.health])
 	await frames(60 * 8)
 	ok(main.patrol.reinforcements.size() > 0, "Verstärkung kommt (%d)" % main.patrol.reinforcements.size())
 	for i in 6:
