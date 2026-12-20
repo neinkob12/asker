@@ -278,10 +278,13 @@ static func _smg() -> Node3D:
 	body.box(Vector3(0, 0.032, -0.205), Vector3(0.028, 0.074, 0.034), POLY, 0.004, _tilt(8.0))
 	for k in 4:
 		body.box(Vector3(0, 0.014 + 0.014 * k, -0.2255), Vector3(0.03, 0.004, 0.002), GRIP_RUBBER)
-	# Drahtschulterstütze
-	for sx in [-0.015, 0.015]:
-		body.cyl(Vector3(sx, 0.07, 0.15), 2, 0.0035, 0.2, STEEL_DARK, 6, 0.0035, false)
-	body.box(Vector3(0, 0.07, 0.255), Vector3(0.034, 0.07, 0.008), STEEL_DARK, 0.0015)
+	# Schulterstütze eingeklappt an der linken Seite, hinten nur eine Kappe (20.12.2026: die zwei Drähte nach hinten wirkten im
+	# Visier leer, ein fester Schaft verdeckte das halbe Bild)
+	body.box(Vector3(0, 0.074, 0.079), Vector3(0.038, 0.052, 0.008), POLY, 0.003)
+	body.box(Vector3(0, 0.06, 0.085), Vector3(0.012, 0.008, 0.005), STEEL, 0.001)
+	body.box(Vector3(-0.0225, 0.07, -0.05), Vector3(0.005, 0.012, 0.23), STEEL_DARK, 0.0015)
+	body.box(Vector3(-0.0235, 0.066, -0.172), Vector3(0.007, 0.05, 0.014), GRIP_RUBBER, 0.002)
+	body.box(Vector3(-0.0215, 0.07, 0.066), Vector3(0.007, 0.018, 0.014), STEEL, 0.001)
 	# Abzugsbügel, Abzug
 	# (Abzug gut einen Fingerbreit vor dem Griff, das Magazin sitzt vor dem Bügel: Platz für den Zeigefinger, 20.12.2026)
 	body.box(Vector3(0, 0.0345, -0.075), Vector3(0.008, 0.03, 0.007), POLY, 0.001)

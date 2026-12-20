@@ -14,7 +14,7 @@ var hands: Hands
 const BUDGET := {"pistol": 3000, "revolver": 3600, "shotgun": 4200, "smg": 4200, "bat": 1200, "knife": 900}
 const PARTS := {"pistol": ["Slide", "Mag"], "revolver": ["Cylinder", "Hammer"], "shotgun": ["Pump", "Bolt"], "smg": ["Bolt", "Mag"], "bat": [], "knife": []}
 # Länge (m) von der kleinsten bis zur größten Ausdehnung des Modells entlang seiner längsten Achse: [min, max]
-const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.45, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34]}
+const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.4, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34]}
 const TRI_BUDGET_HANDS := 24000
 const NODE_BUDGET_ARM := 40
 
@@ -44,8 +44,9 @@ const GRIP_CASES := [
 	{"name": "Schläger", "weapon": "bat", "touch": [3, 3], "deep": [8.0, 8.0]},
 	{"name": "Messer", "weapon": "knife", "touch": [0, 4], "deep": [0.0, 12.0]},
 	{"name": "Handy", "prop": "phone", "touch": [0, 4], "deep": [0.0, 8.0]},
-	{"name": "Übergabe", "prop": "goods", "touch": [0, 2], "deep": [0.0, 10.0]},
-	{"name": "Geld", "prop": "cash", "touch": [0, 2], "deep": [0.0, 10.0]},
+	# Seitgriff: Nur der Daumen liegt mit der Kuppe an, der Zeigefinger stützt mit seiner Seite (das misst `touching` nicht)
+	{"name": "Übergabe", "prop": "goods", "touch": [0, 1], "deep": [0.0, 10.0]},
+	{"name": "Geld", "prop": "cash", "touch": [0, 1], "deep": [0.0, 10.0]},
 	{"name": "Joint", "prop": "joint", "touch": [0, 0], "deep": [0.0, 8.0]},
 ]
 const GRIP_WRIST_MAX := 10.0         # Grad über dem Kegel des Handgelenks, die eine Haltung höchstens haben darf

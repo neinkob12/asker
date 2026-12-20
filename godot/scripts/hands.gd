@@ -17,7 +17,7 @@ const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag 
 
 # Haltung je Hand: Handgelenk-Ort (rechte Hand, linke wird gespiegelt), Winkel in Grad (Nicken, Gieren, Rollen), Krümmung 0..1
 const POSE_REST := {"p": Vector3(0.25, -0.37, -0.38), "r": Vector3(32, 8, -14), "c": 0.5}
-const POSE_GUARD := {"p": Vector3(0.17, -0.22, -0.48), "r": Vector3(46, 14, -70), "c": 1.0}
+const POSE_GUARD := {"p": Vector3(0.135, -0.065, -0.42), "r": Vector3(46, 14, -70), "c": 1.0}
 const POSE_PUNCH := {"p": Vector3(0.05, -0.13, -0.66), "r": Vector3(8, 3, -60), "c": 1.0}
 const POSE_BLOCK := {"p": Vector3(0.09, -0.04, -0.42), "r": Vector3(64, 26, -76), "c": 1.0}
 const SPREAD_DIR := [1.0, 0.35, -0.35, -1.0]

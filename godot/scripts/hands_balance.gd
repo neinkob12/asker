@@ -173,12 +173,14 @@ const GRIPS := {
 	"phone": {"ix": Vector3(-0.4913, 0.3746, 0.7863), "iy": Vector3(-0.8480, 0.0000, -0.5299), "palm": Vector3(-0.0561, -0.0529, -0.1312), "at": Vector3(0, 0, 0),
 		"fingers": [{"tip": Vector3(-0.0450, 0.0178, 0.0030)}, {"tip": Vector3(-0.0450, -0.0217, 0.0030)}, {"tip": Vector3(-0.0450, -0.0612, 0.0030)}, {"tip": Vector3(-0.0450, -0.0954, 0.0030)}],
 		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0200, -0.0550, 0.0055), "bend": Vector2(-4,-10), "yaw": Vector2(-12,-18)}},
-	"goods": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.03, -0.031, -0.155), "at": Vector3(0, 0, 0),
-		"fingers": [{"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(30, 40, 25)}, {"fixed": true, "from": Vector3(40, 50, 30)}],
-		"thumb": {"base": Vector3(45, -10, 0), "tip": Vector3(-0.008, -0.026, -0.0105), "bend": Vector2(-5, -10), "yaw": Vector2(-10, -15)}},
-	"cash": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.03, -0.022, -0.185), "at": Vector3(0, 0, 0),
-		"fingers": [{"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(8, 10, 6)}, {"fixed": true, "from": Vector3(30, 40, 25)}, {"fixed": true, "from": Vector3(40, 50, 30)}],
-		"thumb": {"base": Vector3(45, -10, 0), "tip": Vector3(-0.008, -0.052, -0.0056), "bend": Vector2(-5, -10), "yaw": Vector2(-10, -15)}},
+	# Übergabe: Seitgriff wie beim Geldreichen. Die Hand steht wie zum Handschlag (Daumen oben), die Finger sind zur lockeren Faust
+	# gebogen, der Gegenstand liegt flach auf der Daumenseite des Zeigefingers und ragt nach vorn, der Daumen drückt von oben.
+	"goods": {"ix": Vector3(0, 1, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.072, -0.012, -0.135), "at": Vector3(0, 0, 0),
+		"fingers": [{"fixed": true, "from": Vector3(40, 60, 35)}, {"fixed": true, "from": Vector3(55, 70, 40)}, {"fixed": true, "from": Vector3(65, 80, 45)}, {"fixed": true, "from": Vector3(70, 85, 50)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0, -0.023, 0.0105), "bend": Vector2(8, 14), "yaw": Vector2(0, 0), "on_fingers": false}},
+	"cash": {"ix": Vector3(0, 1, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.067, -0.012, -0.157), "at": Vector3(0, 0, 0),
+		"fingers": [{"fixed": true, "from": Vector3(40, 60, 35)}, {"fixed": true, "from": Vector3(55, 70, 40)}, {"fixed": true, "from": Vector3(65, 80, 45)}, {"fixed": true, "from": Vector3(70, 85, 50)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0, -0.056, 0.0056), "bend": Vector2(8, 14), "yaw": Vector2(0, 0), "on_fingers": false}},
 	"joint": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, 1), "palm": Vector3(-0.03, 0.02, -0.152), "at": Vector3(0, 0, 0),
 		"fingers": [{"fixed": true, "from": Vector3(12, 18, 10)}, {"fixed": true, "from": Vector3(14, 20, 12)}, {"fixed": true, "from": Vector3(60, 75, 45)}, {"fixed": true, "from": Vector3(65, 80, 50)}],
 		"thumb": {"base": Vector3(30, -5, 0), "fixed": true, "from": Vector3(30, 20, 25)}},
@@ -187,8 +189,8 @@ const GRIPS := {
 ## Requisiten im Bild, vom Gegenstand aus gedacht: Ort `p` und Winkel `a` (Nicken, Gieren, Rollen, Grad) im Raum der Hände.
 const PROPS := {
 	"phone": {"p": Vector3(0.06,-0.07,-0.36), "a": Vector3(-18,-10,4)},
-	"goods": {"p": Vector3(0.1, -0.11, -0.5), "d": Vector3(-0.12, 0.18, -0.98), "e": Vector3(-0.35, 0.9, 0.2)},     # Tütchen liegt auf den Fingern und zeigt nach vorn
-	"cash": {"p": Vector3(0.1, -0.11, -0.5), "d": Vector3(-0.12, 0.18, -0.98), "e": Vector3(-0.35, 0.9, 0.2)},
+	"goods": {"p": Vector3(0.06, -0.1, -0.5), "d": Vector3(-0.25, 0.6, -0.75), "e": Vector3(-0.1, -0.75, -0.65)},     # liegt flach, ragt nach vorn zum Gegenüber, Daumen obenauf
+	"cash": {"p": Vector3(0.06, -0.1, -0.5), "d": Vector3(-0.25, 0.6, -0.75), "e": Vector3(-0.1, -0.75, -0.65)},
 	"joint": {"p": Vector3(0.03, -0.1, -0.32), "d": Vector3(0.4, -0.9, 0.0), "e": Vector3(-0.55, 0.25, -0.8)},      # Glut nach vorn, Mundstück zum Gesicht
 }
 
@@ -202,10 +204,10 @@ const BAT_READY := {"p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1
 const BAT_KEYS := [
 	{"t": 0.0, "p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1), "e": Vector3(0.09, 0.08, -0.99)},
 	{"t": 0.28, "p": Vector3(0.27, -0.22, -0.32), "d": Vector3(0.5, 0.62, 0.6), "e": Vector3(0.25, 0.55, -0.79)},       # ausholen, Kopf hinter die Schulter
-	{"t": 0.37, "p": Vector3(0.24, -0.22, -0.42), "d": Vector3(0.93, 0.25, -0.27), "e": Vector3(0.3, 0.8, -0.5)},        # der Kopf kommt rechts außen herum
-	{"t": 0.46, "p": Vector3(0.12, -0.22, -0.48), "d": Vector3(-0.2, 0.0, -1.0), "e": Vector3(0.41, 0.91, 0.08)},     # Mitte des Hiebs: Kopf zeigt nach vorn, die Handflächen liegen unter dem Griff
-	{"t": 0.62, "p": Vector3(-0.1, -0.22, -0.5), "d": Vector3(-0.92, 0.12, -0.38), "e": Vector3(0.38, 0.56, -0.73)},    # Schlagende links
-	{"t": 0.8, "p": Vector3(-0.18, -0.16, -0.4), "d": Vector3(-0.85, 0.45, 0.25), "e": Vector3(-0.01, 0.47, -0.88)},    # Nachschwung
+	{"t": 0.37, "p": Vector3(0.25, -0.22, -0.4), "d": Vector3(0.84, 0.45, -0.3), "e": Vector3(-0.37, 0.09, -0.92)},    # der Kopf kommt rechts außen herum
+	{"t": 0.46, "p": Vector3(0.17, -0.25, -0.47), "d": Vector3(-0.55, 0.22, -0.8), "e": Vector3(0.83, 0.26, -0.5)},    # Treffer: der Schläger liegt schräg nach vorn links im Bild, der Kopf vor der Bildmitte
+	{"t": 0.62, "p": Vector3(-0.06, -0.25, -0.46), "d": Vector3(-0.95, 0.05, -0.3), "e": Vector3(0.3, 0.37, -0.88)},    # Schlagende links
+	{"t": 0.8, "p": Vector3(-0.16, -0.2, -0.4), "d": Vector3(-0.86, 0.41, 0.3), "e": Vector3(-0.14, 0.39, -0.91)},    # Nachschwung
 	{"t": 0.9, "p": Vector3(0.02, -0.24, -0.42), "d": Vector3(-0.3, 0.9, 0.0), "e": Vector3(0.1, 0.03, -0.99)},
 	{"t": 1.0, "p": Vector3(0.2, -0.3, -0.42), "d": Vector3(0.25, 0.93, 0.1), "e": Vector3(0.09, 0.08, -0.99)},
 ]

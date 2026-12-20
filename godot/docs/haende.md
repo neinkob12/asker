@@ -174,6 +174,21 @@ ihn mit herumzulegen. Am Schläger liegen drei von fünf Kuppen an, die anderen 
 dieselben Griffe, ist aber nicht darauf abgestimmt (`check_hands -- --haende=klassik` lässt den Abschnitt „Griffe“ aus und sagt das).
 Im Visier der Schrotflinte sieht man von hinten auf den Schaft; näher heran sprengt das Handgelenk seinen Kegel um 17 bis 26°.
 
+
+### Zweite Runde (20.12.2026, Rückmeldung zu den Bildern)
+
+- **Übergabe (Ware und Geld):** Seitgriff wie beim Geldreichen. Die Hand steht wie zum Handschlag, die Finger sind eine lockere
+  Faust, der Gegenstand liegt flach auf der Daumenseite des Zeigefingers und ragt nach vorn oben zum Gegenüber, der Daumen
+  drückt von oben. Vorher lag er auf den gestreckten Fingern und steckte in ihnen. Die Prüfung verlangt hier nur eine
+  anliegende Kuppe (den Daumen): Der Zeigefinger stützt mit seiner Seite, das misst `touching` nicht.
+- **Deckung:** Fäuste höher und enger (`POSE_GUARD`), auf Höhe des Gesichts.
+- **Schläger, Treffer:** Der Hieb läuft schräg durchs Bild. Im Treffer zeigt der Schläger nach vorn links, der Kopf liegt vor der
+  Bildmitte (vorher zeigte er fast genau von der Kamera weg und war verkürzt kaum zu erkennen). `e` der Schlüssel ist aus der
+  Regel „vom Körper zum Griff, senkrecht zum Schläger“ gerechnet, alle Handgelenke bleiben im Kegel.
+- **MP:** Schulterstütze eingeklappt an der linken Seite, hinten eine Kappe. Die zwei Drähte nach hinten wirkten im Visier leer;
+  ein fester Schaft verdeckte das halbe Bild. Die MP ist dadurch kürzer (0,43 m, Grenze der Prüfung auf 0,4 m gesenkt).
+- Bilder: `docs/bilder/haende-griffe/runde-2.png`, `schlaeger-hieb.png`.
+
 ## Waffenmodelle (`WeaponModels`)
 
 Vereinbarung: **+Y** ist die Griffachse (Faust), **−Z** vorn (Lauf), +X rechts, Ursprung in der Mitte der rechten Faust.
