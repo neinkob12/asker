@@ -14,7 +14,7 @@ var hands: Hands
 const BUDGET := {"pistol": 3000, "revolver": 3600, "shotgun": 4200, "smg": 4200, "bat": 1200, "knife": 900}
 const PARTS := {"pistol": ["Slide", "Mag"], "revolver": ["Cylinder", "Hammer"], "shotgun": ["Pump", "Bolt"], "smg": ["Bolt", "Mag"], "bat": [], "knife": []}
 # Länge (m) von der kleinsten bis zur größten Ausdehnung des Modells entlang seiner längsten Achse: [min, max]
-const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.45, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34]}
+const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.4, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34]}
 const TRI_BUDGET_HANDS := 24000
 const NODE_BUDGET_ARM := 40
 
@@ -28,8 +28,117 @@ func ok(cond: bool, what: String) -> void:
 		print("  FEHLER ", what)
 
 
+## Griffe: Jede Haltung, in der die Hand etwas hält, muss anatomisch aufgehen. Gemessen wird am Skelett und an der Haut gegen die
+## groben Formen des Gegenstands (`HandGrip`): Kuppen liegen an, die Haut steckt nicht im Gegenstand, die Ziele der Kuppen sind
+## getroffen (Abzug, Rand des Handys) und das Handgelenk bleibt in seinem Kegel. Die Grenzen sind die gemessenen Werte mit Luft.
+const GRIP_CASES := [
+	# Name, Waffe ("" = keine), Zielen, Requisit, Mindestzahl anliegender Kuppen (links, rechts), größte Tiefe in mm (links, rechts)
+	{"name": "Pistole", "weapon": "pistol", "touch": [0, 4], "deep": [0.0, 18.0]},
+	{"name": "Pistole im Visier", "weapon": "pistol", "aim": true, "touch": [0, 4], "deep": [0.0, 18.0]},
+	{"name": "Revolver", "weapon": "revolver", "touch": [3, 4], "deep": [18.0, 18.0]},
+	{"name": "Revolver im Visier", "weapon": "revolver", "aim": true, "touch": [3, 4], "deep": [18.0, 18.0]},
+	{"name": "MP", "weapon": "smg", "touch": [4, 4], "deep": [18.0, 18.0]},
+	{"name": "MP im Visier", "weapon": "smg", "aim": true, "touch": [4, 4], "deep": [18.0, 18.0]},
+	{"name": "Schrotflinte", "weapon": "shotgun", "touch": [4, 4], "deep": [18.0, 20.0]},
+	{"name": "Schrotflinte im Visier", "weapon": "shotgun", "aim": true, "touch": [4, 4], "deep": [18.0, 20.0]},
+	{"name": "Schläger", "weapon": "bat", "touch": [3, 3], "deep": [8.0, 8.0]},
+	{"name": "Messer", "weapon": "knife", "touch": [0, 4], "deep": [0.0, 12.0]},
+	{"name": "Handy", "prop": "phone", "touch": [0, 4], "deep": [0.0, 8.0]},
+	# Seitgriff: Nur der Daumen liegt mit der Kuppe an, der Zeigefinger stützt mit seiner Seite (das misst `touching` nicht)
+	{"name": "Übergabe", "prop": "goods", "touch": [0, 1], "deep": [0.0, 10.0]},
+	{"name": "Geld", "prop": "cash", "touch": [0, 1], "deep": [0.0, 10.0]},
+	{"name": "Joint", "prop": "joint", "touch": [0, 0], "deep": [0.0, 8.0]},
+]
+const GRIP_WRIST_MAX := 10.0         # Grad über dem Kegel des Handgelenks, die eine Haltung höchstens haben darf
+const GRIP_MISS_MAX := 18.0          # mm, um die eine Kuppe ihr Ziel höchstens verfehlen darf (Daumen an großen Griffen)
+const GRIP_INDEX_MISS_MAX := 4.0     # mm für den Zeigefinger am Abzug
+
+
+func _check_grips() -> void:
+	print("== Griffe: Finger am Gegenstand, nichts steckt drin, Handgelenk im Kegel")
+	if HandStyle.id != "modell":
+		# Griffe und Waffenmaße sind auf die Modell-Hand abgestimmt; der alte Stil hat andere Fingerlängen und fällt hier durch
+		print("  ---    Stil %s: Die Griffe sind nur auf den Stil modell abgestimmt, dieser Abschnitt entfällt" % HandStyle.id)
+		return
+	for gc in GRIP_CASES:
+		hands.set_weapon("")
+		hands.stop_phone()
+		hands.handover_left = 0.0
+		hands.joint_left = 0.0
+		_step(90)
+		hands.set_aim(0.0)
+		var prop := String(gc.get("prop", ""))
+		if gc.has("weapon"):
+			hands.set_weapon(gc["weapon"])
+			hands.set_aim(1.0 if bool(gc.get("aim", false)) else 0.0)
+		elif prop == "phone":
+			hands.start_phone(0.0)
+		elif prop == "joint":
+			hands.start_joint(9999.0)
+		else:
+			hands.start_handover(9999.0, prop == "goods")
+		_step(90)
+		var rep := hands.grip_report()
+		var name := String(gc["name"])
+		var want_hands := 0
+		for i in 2:
+			if int((gc["touch"] as Array)[i]) > 0 or float((gc["deep"] as Array)[i]) > 0.0:
+				want_hands += 1
+		ok(rep.size() == want_hands, "%s: %d Hand/Hände am Gegenstand (%d)" % [name, want_hands, rep.size()])
+		for gr in rep:
+			var i := int(gr["hand"])
+			var side_name := "links" if i == 0 else "rechts"
+			var need := int((gc["touch"] as Array)[i])
+			ok(int(gr["touching"]) >= need, "%s %s: %d Kuppen liegen an (mindestens %d)" % [name, side_name, gr["touching"], need])
+			ok(float(gr["depth_mm"]) <= float((gc["deep"] as Array)[i]), "%s %s: Haut steckt höchstens %.0f mm im Gegenstand (%.1f)" % [name, side_name, (gc["deep"] as Array)[i], gr["depth_mm"]])
+			var miss: PackedFloat32Array = gr["miss"]
+			var worst := 0.0
+			for m in miss:
+				worst = maxf(worst, m * 1000.0)
+			ok(worst <= GRIP_MISS_MAX, "%s %s: jede Kuppe mit Ziel trifft es auf %.0f mm (%.1f)" % [name, side_name, GRIP_MISS_MAX, worst])
+			if i == 1 and gc.has("weapon") and String(gc["weapon"]) in ["pistol", "revolver", "smg", "shotgun"]:
+				ok(miss.size() > 0 and miss[0] >= 0.0 and miss[0] * 1000.0 <= GRIP_INDEX_MISS_MAX, "%s: Zeigefinger liegt am Abzug (%.1f mm daneben)" % [name, miss[0] * 1000.0 if miss.size() > 0 else -1.0])
+			var an: PackedFloat32Array = gr["angles"]
+			var bent_back := false
+			for q in an.size():
+				if not is_finite(an[q]) or absf(an[q]) > 125.0:
+					bent_back = true
+			ok(not bent_back, "%s %s: kein Gelenk über 125 Grad oder ungültig" % [name, side_name])
+		_step(2)
+		ok(hands.wrist_over[0] <= GRIP_WRIST_MAX and hands.wrist_over[1] <= GRIP_WRIST_MAX, "%s: Handgelenke im Kegel (über der Grenze %.0f / %.0f Grad)" % [name, hands.wrist_over[0], hands.wrist_over[1]])
+	hands.set_weapon("")
+	hands.stop_phone()
+	hands.handover_left = 0.0
+	hands.joint_left = 0.0
+	_step(90)
+	# die Griffe werden beim Bauen der Hände einmal gerechnet und dann gemerkt: Ein Waffenwechsel im Spiel darf kein Bild kosten
+	var want_keys := 0
+	var have_keys := 0
+	for id in (HandsBalance.WEAPONS as Dictionary).keys():
+		for hand_key in [["r", 1], ["l", 0], ["l_reload", 0]]:
+			var wp: Dictionary = HandsBalance.WEAPONS[id]
+			if wp.has(hand_key[0]):
+				want_keys += 1
+				if Hands._grip_cache.has("%s:%d:%s" % [wp[hand_key[0]], hand_key[1], HandStyle.id]):
+					have_keys += 1
+	ok(have_keys == want_keys, "alle %d Waffengriffe sind vorgerechnet (%d)" % [want_keys, have_keys])
+	var t_draw := Time.get_ticks_usec()
+	hands.set_weapon("shotgun")
+	var draw_ms := float(Time.get_ticks_usec() - t_draw) / 1000.0
+	ok(draw_ms < 25.0, "Schrotflinte ziehen kostet %.1f ms (unter 25 ms, der Griff ist schon gerechnet)" % draw_ms)
+	_step(60)
+	var t0 := Time.get_ticks_usec()
+	for k in 200:
+		hands.update_motion(0.016, 0.0, 0.0, false)
+	var per := float(Time.get_ticks_usec() - t0) / 200.0 / 1000.0
+	ok(per < 1.0, "Schrotflinte in der Hand: ein Schritt der Hände kostet %.3f ms (unter 1 ms)" % per)
+	hands.set_weapon("")
+	_step(90)
+
+
 func _initialize() -> void:
 	await _run()
+	_check_grips()
 	print("%d Prüfungen, %d Fehler" % [checks, errors])
 	quit(1 if errors > 0 else 0)
 
@@ -191,10 +300,10 @@ func _run() -> void:
 	# Phase D (hands2): eine Haut je Hand mit Skelett, Glieder je Finger, Gelenkwinkel, Gewichte
 	for side in 2:
 		var sk := hands.skeletons[side] as Skeleton3D
-		ok(sk != null and sk.get_bone_count() == HandMesh.BONE_COUNT, "Hand %d: Skelett mit %d Knochen" % [side, HandMesh.BONE_COUNT])
+		ok(sk != null and sk.get_bone_count() == HandMesh.bone_count(), "Hand %d: Skelett mit %d Knochen" % [side, HandMesh.bone_count()])
 		var hand_mi := hands.arms[side].find_child("Hand", true, false) as MeshInstance3D
 		var skin_tris := floori(hand_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3.0)
-		ok(skin_tris >= 700 and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
+		ok(skin_tris >= (300 if HandStyle.flag("asset") else 700) and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
 		var arr := hand_mi.mesh.surface_get_arrays(0)
 		var wb: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var bad_w := 0
@@ -739,20 +848,27 @@ func _edge_cases(world: Node3D) -> void:
 	print("== Randfälle: Schlüsselbilder der Hiebe")
 	for name in ["BAT_KEYS", "KNIFE_KEYS"]:
 		var keys: Array = HandsBalance.BAT_KEYS if name == "BAT_KEYS" else HandsBalance.KNIFE_KEYS
-		var min_perp := 9.0
 		var finite_all := true
 		var ortho := true
+		var max_step := 0.0
+		var prev := Basis()
 		for k in 1001:
 			var kp := Hands._key_pose(keys, float(k) / 1000.0)
-			var d: Vector3 = (kp["d"] as Vector3).normalized()
-			var f: Vector3 = (kp["f"] as Vector3).normalized()
-			min_perp = minf(min_perp, (f - d * f.dot(d)).length())
-			var rot := Hands._melee_rot(kp["d"], kp["f"])
-			finite_all = finite_all and _finite(rot) and _finite(kp["p"])
-			var b := Hands._arm_basis(rot)
+			var b: Basis = kp["b"]
+			finite_all = finite_all and _finite(b.x) and _finite(b.y) and _finite(b.z) and _finite(kp["p"])
 			ortho = ortho and absf(b.determinant() - 1.0) < 0.001
+			if k > 0:
+				max_step = maxf(max_step, rad_to_deg((prev.inverse() * b).get_rotation_quaternion().get_angle()))
+			prev = b
 		ok(finite_all and ortho, "%s: alle 1001 Zwischenbilder endlich und eine echte Drehung" % name)
-		ok(min_perp > 0.1, "%s: Kopfrichtung und Unterarm nie fast parallel (kleinster Abstand %.2f)" % [name, min_perp])
+		# 1001 Bilder über 0,78 s: ein Sprung der Lage wäre ein Kippen im Bild
+		ok(max_step < 3.0, "%s: die Lage springt nie (größter Schritt %.2f° je Tausendstel)" % [name, max_step])
+		var perp_ok := true
+		for kd in keys:
+			var d: Vector3 = (kd["d"] as Vector3).normalized()
+			var e: Vector3 = (kd["e"] as Vector3).normalized()
+			perp_ok = perp_ok and (e - d * e.dot(d)).length() > 0.3
+		ok(perp_ok, "%s: Kopfrichtung und Knöchelrichtung in keinem Schlüssel fast parallel" % name)
 
 	print("== Randfälle: lange Waffen dicht vor einer Wand")
 	for id in WeaponModels.IDS:

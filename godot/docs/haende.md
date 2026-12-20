@@ -13,7 +13,8 @@ geladen). Kein Blut an den Händen (Blut kommt nur über `Gore.blood_on`), keine
 | Baukasten | `scripts/weapons/model_kit.gd` (`ModelKit`) | Quader mit Fase, Zylinder, Drehkörper, Rohr mit Querschnitten, Klinge; ein `ArrayMesh` je Teil |
 | Waffenmodelle | `scripts/weapons/weapon_models.gd` (`WeaponModels`) | `build(id)` für `pistol`, `revolver`, `shotgun`, `smg`, `bat`, `knife` |
 | Shader | `shaders/hand_skin.gdshader`, `hand.gdshader`, `hand_gun.gdshader` | Haut (weiches Licht, warmer Rand, Nägel), Stoff, Waffe (Material je Scheitelfarbe) |
-| Prüfung | `tools/check_hands.gd` | 220 Prüfungen ohne Bild (mit Randfällen und einer Zufallsfolge) |
+| Griffe | `scripts/hand_grip.gd` (`HandGrip`) | rechnet aus den groben Formen eines Gegenstands, wie sich die Finger darum legen (siehe „Griffe“) |
+| Prüfung | `tools/check_hands.gd` | 346 Prüfungen ohne Bild (mit Randfällen, einer Zufallsfolge und den Griffen) |
 | Bilder | `tools/shot_hands.gd` | Haltungen als PNG (Lavapipe, siehe unten) |
 
 Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnittstelle unten auf. `weapon_defs.gd`, `armory.gd` und
@@ -59,6 +60,135 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
   0,25 m Wandabstand 43 cm hinein, jetzt bleibt jede Waffe bei 0,70, 0,45 und 0,25 m vor der Wand. `WALL_GUARD = false` schaltet
   auch dieses längenabhängige Zurückrücken ab.
 
+## Vorschlag „Modell-Hand“ (20.12.2026)
+
+Rückmeldung des Spielers: Hände zu dünn, zu glänzend, Finger und Proportionen ergeben keinen Sinn. Drei Abwandlungen der errechneten
+Röhren-Hand (kantig, weich, Blockhand) hat er abgelehnt; sie sind wieder raus. Der Vorschlag jetzt ist ein von Hand modellierter
+Low-Poly-Arm (265 Ecken, „Low Poly Arms Rigged“ von DevMops, OpenGameArt, CC0, siehe `assets/LIZENZ.md`), also die Form, die man aus
+Low-Poly-Spielen in Ego-Sicht kennt. Der Spieler hat zugestimmt: `modell` ist der Standard, der alte Stand heißt `klassik`.
+
+| Teil | Datei | Aufgabe |
+| --- | --- | --- |
+| Stil | `scripts/hand_style.gd` (`HandStyle`) | `klassik` und `modell` als Daten; `asset` schaltet auf das Modell um |
+| Baustein | `tools/build_hands.py` (braucht `bpy`) | liest `tools/hands_src/arms_low_poly.blend`, schreibt `data/hand_arm.json`: rechter Arm bis zum Ellbogen in Lage und Maß der Hände, Gewichte auf die 16 Knochen von `HandMesh` umgelegt, Umriss des Unterarms für den Ärmel |
+| Haut und Skelett | `HandMesh._asset_mesh`, `_asset_skeleton` | linke Hand gespiegelt; jeder Knochen liegt entlang seines Glieds, die Ruhedrehung steht als `fix` am Skelett |
+| Haltungen | `Hands._pose_bone` | setzt die Beugung hinter die Ruhedrehung; alle Haltungen, Waffen und Requisiten laufen unverändert weiter |
+
+Was den Stil ausmacht: flach schattierte Flächen (`flat`), ganz matt (`gloss` 0), ein festes Licht von oben links vorn, das die Flächen
+auch im Abendlicht trennt (`facet` im Shader `hand_skin`), Hand rund 22 cm lang und Unterarm 33 cm (vorher 20 und 40: zu langer,
+dünner Arm), und größer im Bild: `view` streckt die Hände quer und hoch, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur
+für die Hände, `lift` holt sie ins Bild zurück und wandert beim Zielen so, dass die Mündung wieder auf Zielhöhe liegt. Eigene Werte
+für die Faust des Daumens (`thumb_fist`) und den Schlag (`punch`: höher, Unterarm schräg im Bild statt von vorn).
+
+Bilder in `docs/bilder/haende-stile/`: `vorher.png`, `modell-form.png` (offene Hand und Faust aus der Nähe: Jacke, Hoodie
+hochgekrempelt, T-Shirt), `modell-jacke.png`, `modell-hoodie.png`, `modell-tshirt.png` (Ego-Sicht: Deckung, Pistole, Übergabe, Handy,
+Schlag, Messer), `modell-weitere-haltungen.png`.
+
+Den alten Stand ansehen: im Spiel `godot --path godot -- --haende=klassik`, als Bild `tools/shot_hands.gd -- <Ordner> --stil=klassik`
+(`--look=hoodie|tee`, `--studie` aus der Nähe, `--blick=x,y,z` Standort der Studien-Kamera, `--name=` Zusatz im Dateinamen).
+
+Offen: nur als Standbild über Software-Vulkan gesehen, nicht im laufenden Spiel. Tattoo und Fingernägel fehlen der Modell-Hand.
+
+## Griffe (20.12.2026, nach der Rückmeldung „die Hände halten nichts so, wie man es hält“)
+
+Rückmeldung des Spielers: Handy lag in der Handfläche und ging durch die Finger, Messer nach innen gedreht, Schläger und Langwaffen
+ohne Sinn; die Pistole soll eine Hand halten. Die Ursache war die Bauart: Jede Haltung war eine Lage der Hand im Bild plus eine feste
+Fingerkrümmung, und der Gegenstand hing irgendwo daran. Jetzt ist es umgekehrt, **vom Gegenstand aus gedacht**:
+
+1. Der Gegenstand hat eine Lage im Bild (Hüfte, Visier, Hieb, Requisit: `WEAPONS`, `BAT_KEYS`, `PROPS`).
+2. Ein **Griff** (`HandsBalance.GRIPS`) sagt, wo die Hand am Gegenstand sitzt: Punkt der Hand (`palm`) auf Punkt des Gegenstands (`at`,
+   dazu `mark` für einen Marker wie `Support`) und die Richtung der Hand. Die Hand im Bild ist immer Gegenstand × Griff
+   (`Hands._hand_in_item`), sie kann also nie neben dem Gegenstand hängen.
+3. Die Finger rechnet `HandGrip` aus den **groben Formen** des Gegenstands (Quader und Stäbe, die `ModelKit` beim Bauen als Meta
+   `shapes` mitschreibt): Jeder Finger schließt sich, bis ein Glied anliegt (`_close`), oder eine Kuppe sucht ein Ziel (`reach`, etwa
+   den Abzug oder den Rand des Handys) und darf dabei nirgends eindringen.
+4. Der Arm folgt per IK. Das Handgelenk hat einen Kegel (`WRIST_FLEX` 62°, `WRIST_SIDE` 40°); `wrist_over` sagt, um wie viel Grad eine
+   Haltung ihn sprengt, `wrist_want` wohin der Unterarm aus Sicht der Hand zeigen will.
+
+Formen eines Griffs in `GRIPS`:
+
+| Angabe | Bedeutung |
+| --- | --- |
+| `x`, `z` | Achsen der Hand im Raum des Gegenstands (Pistole, Revolver, Messer, Stützhände) |
+| `ix`, `iy` | Achsen des Gegenstands im Raum der Hand (Handy, Ware, Geld, Joint) |
+| `axis`, `side`, `psi`, `lean` | Griff um einen Stiel: `axis` den Stiel entlang zum kleinen Finger, `side` vom Stiel zur Handfläche, `psi` dreht die Hand um den Stiel, `lean` kippt die Knöchelreihe gegen den Stiel (ein Pistolengriff liegt schräg in der Hand, der Unterarm kommt dann von unten); `"hand": 0` für die linke |
+| `fingers` | je Finger: nichts (schließt sich), `tip` (Ziel der Kuppe im Raum des Gegenstands), `fixed` mit `from` (feste Winkel), `pad`, `dip`, `lo`, `hi` |
+| `thumb` | `base` (Stellung des Ballens), `tip` oder `tip_hand` (Ziel), `bend`, `yaw`, `deep` (Ballen liegt hinter dem Gegenstand), `lo`, `hi` |
+| `skip` | Namen von Teilen, deren Formen nicht zählen (MP: `Mag`) |
+| `wrap` | die Linke umfasst die Rechte: deren Finger zählen als Formen mit (Revolver) |
+| `curl` | feste Krümmung ohne Rechnung (Magazin beim Nachladen) |
+
+Was sich daraus für die Haltungen ergibt:
+
+* **Handy:** liegt zwischen den vier Fingern am linken Rand und dem Daumen am rechten, der Bildschirm frei.
+* **Pistole:** nur die rechte Hand. **Revolver:** beide, die Linke legt sich um die Finger der Rechten.
+* **Messer:** Hammergriff, Klinge nach vorn oben, Daumen vorn auf dem Griff, die Finger schließen von hinten.
+* **Schläger:** beide Fäuste übereinander am Griffband, der Schläger steht 30° gegen die Knöchelreihe (ein Säbelgriff in Linie mit dem
+  Unterarm sprengt das Handgelenk). Die Lage zwischen zwei Schlüsseln dreht auf dem kürzesten Weg (Quaternion); zwei gemischte
+  Richtungen liefen bei der halben Drehung zwischen Ausholen und Treffer durch null, und das Bild kippte.
+* **MP, Schrotflinte:** rechte Hand am Pistolengriff, Zeigefinger am Abzug, linke Hand am Vordergriff bzw. unter der Pumpe. Für die
+  rechte Schulter gibt es an Langwaffen einen eigenen Punkt (`SHOULDER_LONG`, `ELBOW_POLE_LONG`), sonst knickt das Handgelenk.
+* **Ware, Geld:** liegen auf Zeige- und Mittelfinger, der Daumen hält sie von oben. **Joint:** zwischen Zeige- und Mittelfinger.
+
+**Die Waffen mussten zur Hand passen.** Die Modell-Hand ist kräftig (Handfläche 12 cm breit). Mit echten Maßen lag der Abzug 2 bis
+3 cm hinter der Stelle, an der der Zeigefinger durch den Bügel greift, und ein gerader Gewehrschaft lässt sich von unten gar nicht
+greifen. Darum: Pistole und Revolver im Maßstab 1,3 mit längerem Bügel und dem Abzug weiter vorn, MP 1,25 (Abzug weiter vorn, Magazin
+vor dem Bügel), Schrotflinte 1,1 mit **Pistolengriff**, echtem Abzugsbügel und breiterer Pumpe. Wer ein Waffenmodell ändert, lässt
+danach `check_hands` laufen: Die Prüfung misst, ob der Zeigefinger noch am Abzug liegt.
+
+**Hand und Gegenstand auseinanderhalten.** Beim Zielen mit der Schrotflinte lag der Schaft dicht vor der Kamera und leuchtete
+hautfarben: helles Holz im vollen Licht, während die Haut gedeckelt ist (`HAND_SUN_CAP`). Darum ist das Handlicht ohne Abfall mit der
+Entfernung (`omni_attenuation` 0, sonst bekommt alles Nahe ein Vielfaches), Holz im Shader `hand_gun` matt (kein Glanz), und der
+Schaft dunkles Nussholz (`WOOD_STOCK`). `tools/shot_hands.gd … --nur-waffe` blendet beide Arme aus und zeigt, was im Bild Gegenstand ist.
+
+**Kosten:** Ein Griff kostet beim ersten Rechnen 25 bis 100 ms. `Hands.warm_grips()` rechnet darum alle 15 beim Bauen der Hände vor
+(einmal je Programmlauf rund 0,5 s, Schalter `WARM_GRIPS`), gemerkt in `Hands._grip_cache` je Griff, Seite und Stil. Danach kostet
+das Ziehen einer Waffe 1 bis 4 ms und ein Schritt der Hände 0,13 ms (gemessen ohne Bild).
+
+**Hilfslinien** (Vorschlag des Spielers: Skelettlinien wie auf dem Bild des Hand-Pakets). `tools/shot_hands.gd` zeichnet sie über
+das Bild, ohne Tiefe, damit man Hand und Gegenstand auseinanderhält:
+
+```bash
+# Ego-Bild mit Knochen: Zeigefinger gelb, Mittelfinger grün, Ringfinger türkis, kleiner Finger magenta, Daumen rot, Gelenke weiß,
+# Unterarm und Oberarm blau, Ziele der Kuppen als weiße Kreuze
+… --script tools/shot_hands.gd -- <Ordner> --only=shotgun_aim --skelett
+# Studie aus der Nähe um den Gegenstand herum (Achsen des Gegenstands): g_links, g_rechts, g_oben, g_unten, g_hinten, g_vorn
+… --script tools/shot_hands.gd -- <Ordner> --only=smg --blicke=g_links,g_unten --skelett --solo
+#   --solo blendet die andere Hand aus, --links nimmt die linke Hand, --umriss zeichnet dazu die Formen des Gegenstands (orange),
+#   --nur-waffe blendet beide Arme aus
+```
+
+Eine Studie druckt je Griff: wie viele Kuppen anliegen, wie tief die Haut im Gegenstand steckt (und an welchem Knochen), um wie viel
+jede Kuppe ihr Ziel verfehlt, die Gelenkwinkel und das Handgelenk über der Grenze.
+
+**Prüfung** (`check_hands`, Abschnitt „Griffe“, 14 Haltungen): Hände am Gegenstand, Kuppen liegen an, Haut steckt höchstens so tief
+wie gemessen plus Luft, jede Kuppe trifft ihr Ziel (Zeigefinger am Abzug auf 4 mm), kein Gelenk überdreht, Handgelenke höchstens 10°
+über dem Kegel, alle Griffe vorgerechnet, Ziehen unter 25 ms. Dazu die Hiebe: Die Lage springt zwischen zwei Bildern nie.
+
+Bilder in `docs/bilder/haende-griffe/`: `griffe.png` (Ego-Sicht), `griffe-hilfslinien.png` (dieselben Haltungen mit Knochen),
+`schlaeger-hieb.png` (sechs Bilder aus dem Hieb).
+
+Offen und ehrlich: Alles ist an Standbildern über Software-Vulkan beurteilt, nichts im laufenden Spiel. Der Daumen liegt an den
+dicken Griffen 1 bis 1,5 cm neben seinem Ziel. Die linke Hand am Revolver streckt den Zeigefinger nach vorn unter den Bügel, statt
+ihn mit herumzulegen. Am Schläger liegen drei von fünf Kuppen an, die anderen beiden halten 1 cm Abstand. Der Stil `klassik` nutzt
+dieselben Griffe, ist aber nicht darauf abgestimmt (`check_hands -- --haende=klassik` lässt den Abschnitt „Griffe“ aus und sagt das).
+Im Visier der Schrotflinte sieht man von hinten auf den Schaft; näher heran sprengt das Handgelenk seinen Kegel um 17 bis 26°.
+
+
+### Zweite Runde (20.12.2026, Rückmeldung zu den Bildern)
+
+- **Übergabe (Ware und Geld):** Seitgriff wie beim Geldreichen. Die Hand steht wie zum Handschlag, die Finger sind eine lockere
+  Faust, der Gegenstand liegt flach auf der Daumenseite des Zeigefingers und ragt nach vorn oben zum Gegenüber, der Daumen
+  drückt von oben. Vorher lag er auf den gestreckten Fingern und steckte in ihnen. Die Prüfung verlangt hier nur eine
+  anliegende Kuppe (den Daumen): Der Zeigefinger stützt mit seiner Seite, das misst `touching` nicht.
+- **Deckung:** Fäuste höher und enger (`POSE_GUARD`), auf Höhe des Gesichts.
+- **Schläger, Treffer:** Der Hieb läuft schräg durchs Bild. Im Treffer zeigt der Schläger nach vorn links, der Kopf liegt vor der
+  Bildmitte (vorher zeigte er fast genau von der Kamera weg und war verkürzt kaum zu erkennen). `e` der Schlüssel ist aus der
+  Regel „vom Körper zum Griff, senkrecht zum Schläger“ gerechnet, alle Handgelenke bleiben im Kegel.
+- **MP:** Schulterstütze eingeklappt an der linken Seite, hinten eine Kappe. Die zwei Drähte nach hinten wirkten im Visier leer;
+  ein fester Schaft verdeckte das halbe Bild. Die MP ist dadurch kürzer (0,43 m, Grenze der Prüfung auf 0,4 m gesenkt).
+- Bilder: `docs/bilder/haende-griffe/runde-2.png`, `schlaeger-hieb.png`.
+
 ## Waffenmodelle (`WeaponModels`)
 
 Vereinbarung: **+Y** ist die Griffachse (Faust), **−Z** vorn (Lauf), +X rechts, Ursprung in der Mitte der rechten Faust.
@@ -68,10 +198,10 @@ Bewegliche Teile, gefunden über den Namen, mit Meta `rest`: `Slide` (Schlitten)
 
 | Waffe | Dreiecke | Haltung | Besonderheiten |
 | --- | --- | --- | --- |
-| `pistol` | 844 | `pistol` | Schlitten mit Rillen, Kimme und Korn, Magazin wechselt beim Nachladen |
-| `revolver` | 1012 | `pistol` | Trommel (dreht beim Schuss, schwenkt zum Laden aus), Hammer spannt |
-| `shotgun` | 768 | `two_hand` | Holzschaft, Pumpe: die Stützhand läuft mit, Patronen einzeln |
-| `smg` | 1324 | `two_hand` | Magazin, Drahtschaft, Stützhand am senkrechten Griff |
+| `pistol` | 844 | `pistol` | Schlitten mit Rillen, Kimme und Korn, Magazin wechselt beim Nachladen; **eine Hand** |
+| `revolver` | 1056 | `pistol` | Trommel (dreht beim Schuss, schwenkt zum Laden aus), Hammer spannt; beide Hände, die Linke umfasst die Rechte |
+| `shotgun` | 828 | `two_hand` | Pistolengriff und Schaft aus Holz, Abzugsbügel, breite Pumpe: die Stützhand läuft mit, Patronen einzeln |
+| `smg` | 1324 | `two_hand` | Magazin vor dem Abzugsbügel, Drahtschaft, Stützhand am senkrechten Griff |
 | `bat` | 432 | `melee_swing` | Hiebbahn über Schlüsselbilder (Ausholen, Hieb, Nachschwung) |
 | `knife` | 252 | `knife` | Stich nach vorn, Klinge mit Schneide |
 
@@ -104,12 +234,11 @@ Bild: `tools/shot_hands.gd -- <Ordner> --nah --only=...` zeigt die rechte Hand g
   näher als `FADE_NEAR` vor der Kamera liegt, weg und dünnen bis `FADE_FAR` per Raster aus; sie zeichnen beide Seiten. So füllt ein
   Ellbogen, der dicht an der Kamera vorbeigeht (Nachschwung des Schlägers), nie das Bild, und die nahe Ebene schneidet keinen Arm auf.
   `visible_cuts` rechnet dann mit `FADE_NEAR` als nahe Ebene.
-* Schläger- und Messerhiebe: die Schlüssel `BAT_KEYS`/`KNIFE_KEYS` geben mit `f` an, wohin der Unterarm zeigt; der Ellbogen liegt im Arm
-  immer senkrecht zur Waffenachse, darum muss `f` nicht parallel zu `d` sein (sonst springt der Ellbogen nach oben ins Bild).
+* Schläger- und Messerhiebe: die Schlüssel `BAT_KEYS`/`KNIFE_KEYS` geben die Lage der Waffe an (`d` Kopf bzw. Spitze, `e` Seite der
+  Handfläche), die Hände folgen über ihren Griff; mehr unter „Griffe“.
 * **Fund:** `Node3D.basis = …` überschreibt den Maßstab. Der frühere `ARM_SCALE` von 1,32 hat darum nie gewirkt; alle Haltungen sind
   für 1,0 abgestimmt, `ARM_SCALE` steht jetzt auf 1,0 und wird beim Setzen der Basis mit eingerechnet.
-* Stützhand der Langwaffen: Faustmitte am Marker `Support` (`SUPPORT_RIG`: `rod` Vorderschaft von unten links, `vertical` senkrechter
-  Griff, `handle` Schläger), sie folgt der Pumpe und dem Magazin. Pistolen und Revolver nutzen die feste Haltung `SUPPORT_LEGACY`.
+* Stützhand der Langwaffen: Griff am Marker `Support` (`"mark": "Support"` im Griff), sie folgt der Pumpe; mehr unter „Griffe“.
 * Kleine Bewegungen: Atmen (`BREATHE_*`), Schwanken beim Gehen (`bob`), Zittern bei niedriger Gesundheit (liest `GameState.health`
   über `/root/GameState`, fehlt es, ist es 0) oder `set_strain`, Landestoß, Zurückweichen vor Wänden (ein Strahl, `WALL_MASK`, Länge nach der Waffe),
   Finger bewegen sich leise von selbst.
@@ -134,7 +263,7 @@ zusammen etwa 8 400 Dreiecke und 46 Knoten, die Waffe ein Mesh je Teil. Hülsen 
 
 ```bash
 export XDG_DATA_HOME=/tmp/godot-xdg-hands
-godot --headless --path godot --script tools/check_hands.gd          # 211 Prüfungen, 0 Fehler, ohne Bild
+godot --headless --path godot --script tools/check_hands.gd          # 346 Prüfungen, 0 Fehler, ohne Bild
 godot --headless --path godot --script tools/load_all.gd -d           # keine Warnungen
 # Bilder (Software-Vulkan): eine Haltung oder mehrere mit Komma
 export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json
@@ -143,8 +272,8 @@ xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulk
 ```
 
 Haltungen im Bildskript: `rest, guard, block, punch, punchl, handover, cash, joint, phone, gun, gun_aim, gun_fire, gun_draw,
-gun_reload, gun_reload2, revolver, revolver_aim, shotgun, shotgun_aim, smg, smg_aim, bat, bat_wind, bat_hit, bat_follow, knife,
-knife_stab, sleeves_up`.
+gun_reload, gun_reload2, revolver, revolver_aim, shotgun, shotgun_aim, smg, smg_aim, bat, bat_wind, bat_mid0, bat_mid1, bat_mid15,
+bat_hit, bat_mid2, bat_swing, bat_follow, bat_back, knife, knife_stab, sleeves_up`. Hilfslinien und Blicke um den Gegenstand: siehe „Griffe“.
 Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlaufrichtung), Haltungen ohne ungültige Zahlen und ohne
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 8), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
@@ -153,7 +282,7 @@ Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Kno
 
 * Händewechsel (Waffe oder Ware in die andere Hand legen) fehlt, die Arme sind nicht spiegelbildlich (Uhr links, Ring und Armband
   rechts, Halter der Waffe rechts).
-* Die Stützhand der Pistole ist eine feste Haltung (`SUPPORT_LEGACY`), sie folgt dem Rückstoß, nicht der Hand des Magazins.
+* Die Pistole hält nur die rechte Hand; die Linke kommt zum Nachladen (Griff `mag_l`, eine feste Fingerhaltung).
 * Die Hände zeigen keine Haltung für Auto, Rad oder Bahn; wer fährt, entscheidet selbst, ob die Hände sichtbar bleiben (`Hands` ist ein normaler `Node3D`).
 
 ## Weißer Schleier um die Faust (Auftrag 55, fixes)

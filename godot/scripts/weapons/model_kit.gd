@@ -17,6 +17,10 @@ var cols := PackedColorArray()
 var idx := PackedInt32Array()
 ## So viel heller wird die Fase gegenüber der Fläche (Kanten fangen das Licht).
 var bevel_light := 0.14
+## Grobe Formen des Modells für den Griff-Rechner (`HandGrip`): Quader `{"k": "box", "xf": Transform3D, "h": halbe Maße}` und
+## Stäbe `{"k": "rod", "a": Vector3, "b": Vector3, "ra": float, "rb": float}` (Zylinder oder Kegelstumpf). `box`, `cyl` und
+## `lathe` tragen sich von selbst ein; die Finger schließen sich später um genau diese Formen.
+var shapes: Array = []
 
 
 func tri_count() -> int:
@@ -73,6 +77,7 @@ static func lighten(c: Color, amount: float) -> Color:
 ## Quader mit Fase `bevel` (m). `basis` dreht ihn um seine Mitte `pos`.
 func box(pos: Vector3, size: Vector3, col: Color, bevel := 0.0, basis := Basis.IDENTITY) -> void:
 	var h := size * 0.5
+	shapes.append({"k": "box", "xf": Transform3D(basis, pos), "h": h})
 	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.9)
 	var hc := h - Vector3.ONE * b
 	var edge_col := lighten(col, bevel_light)
@@ -134,6 +139,7 @@ static func _ax(axis: int, t: float, a: float, b: float) -> Vector3:
 func cyl(pos: Vector3, axis: int, r: float, length: float, col: Color, segs := 8, r2 := -1.0, caps := true, basis := Basis.IDENTITY) -> void:
 	var rr2 := r if r2 < 0.0 else r2
 	var half := length * 0.5
+	shapes.append({"k": "rod", "a": pos + basis * _ax(axis, -half, 0.0, 0.0), "b": pos + basis * _ax(axis, half, 0.0, 0.0), "ra": r, "rb": rr2})
 	var ring_a: Array[int] = []
 	var ring_b: Array[int] = []
 	for i in segs:
@@ -167,6 +173,11 @@ func cyl(pos: Vector3, axis: int, r: float, length: float, col: Color, segs := 8
 ## `color_fn(pos: Vector3, ring: int) -> Color` färbt je Punkt (null = `col`).
 func lathe(origin: Vector3, profile: Array, col: Color, segs := 10, color_fn := Callable()) -> void:
 	var rows: Array = []
+	for pi in profile.size() - 1:
+		var p0: Array = profile[pi]
+		var p1: Array = profile[pi + 1]
+		if float(p1[0]) - float(p0[0]) > 0.004:        # kurze Stufen (Kappen) braucht der Griff-Rechner nicht
+			shapes.append({"k": "rod", "a": origin + Vector3(0, float(p0[0]), 0), "b": origin + Vector3(0, float(p1[0]), 0), "ra": float(p0[1]), "rb": float(p1[1])})
 	for pi in profile.size():
 		var pr: Array = profile[pi]
 		var y := float(pr[0])

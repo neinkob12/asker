@@ -28,6 +28,21 @@ static func _sec(z: float, w: float, top := 0.97, bottom := 0.9, n := 2.15) -> D
 
 
 static func _arm_w(z: float) -> float:
+	# Stil: Der Unterarm wird zum Ellbogen hin voll dicker, am Handgelenk nur zum Teil (sonst steht er über die Hand hinaus)
+	var k := HandStyle.f("arm")
+	return _arm_w0(z) * lerpf(1.0 + (k - 1.0) * 0.5, k, smoothstep(0.0, 0.12, z))
+
+
+static func _arm_w0(z: float) -> float:
+	if HandStyle.flag("asset"):
+		# Umriss des Modell-Unterarms (größter Abstand von der Achse), etwas Luft: Ärmel, Uhr und Armband liegen außen herum
+		var prof: Array = asset()["profile"]
+		for k in prof.size() - 1:
+			var p0: Array = prof[k]
+			var p1: Array = prof[k + 1]
+			if z <= float(p1[0]):
+				return lerpf(float(p0[1]), float(p1[1]), clampf((z - float(p0[0])) / (float(p1[0]) - float(p0[0])), 0.0, 1.0)) + 0.002
+		return float((prof[prof.size() - 1] as Array)[1]) + 0.002
 	for i in FOREARM_W.size() - 1:
 		var a: Array = FOREARM_W[i]
 		var b: Array = FOREARM_W[i + 1]
@@ -44,9 +59,62 @@ static func _arm_w(z: float) -> float:
 const BONE_ROOT := 0
 const BONE_THUMB := 13
 const BONE_COUNT := 16
+const BONE_FOREARM := 16         # nur die Modell-Hand: Unterarm als eigener Knochen, damit das Handgelenk abknicken kann
+const WRIST_BLEND := [-0.02, 0.035]   # Bereich in Z, in dem die Haut vom Handknochen zum Unterarmknochen übergeht
 const SKIN_SEGS := 8
 ## Querschnittsmaß entlang des Fingers (Anteil am Grundradius), Gelenke etwas dicker, Mittelstücke schlanker, Spitze schmal
 const PROFILE_BASE := 1.16       # Fingerwurzel (verschmilzt mit den Nachbarn und der Handfläche)
+
+
+# --- Modell-Hand (Stil mit `asset`): von Hand modellierter Low-Poly-Arm aus `data/hand_arm.json` (`tools/build_hands.py`) ---
+static var _asset := {}
+
+
+static func asset() -> Dictionary:
+	if _asset.is_empty():
+		_asset = JSON.parse_string(FileAccess.get_file_as_string("res://data/hand_arm.json"))
+	return _asset
+
+
+## Punkt `k` (0 bis 2 Gelenke, 3 Spitze) der Kette `c` (0 bis 3 Finger, 4 Daumen) im Raum der Hand, für die linke Hand gespiegelt.
+static func _asset_point(c: int, k: int, sx: float) -> Vector3:
+	var a: Array = ((asset()["chains"] as Array)[c] as Array)[k]
+	return Vector3(float(a[0]) * sx, float(a[1]), float(a[2]))
+
+
+## Ausrichtung eines Knochens, der von `a` nach `b` zeigt: −Z entlang des Glieds, Y möglichst zum Handrücken, X ist die Beugeachse.
+static func _asset_basis(a: Vector3, b: Vector3) -> Basis:
+	var z := (a - b).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	return Basis(x, z.cross(x), z)
+
+
+## Zahl der Knochen einer Hand im gewählten Stil (die Modell-Hand hat zusätzlich den Unterarm).
+static func bone_count() -> int:
+	return BONE_COUNT + 1 if HandStyle.flag("asset") else BONE_COUNT
+
+
+## Länge des Unterarms bis zum Ellbogen (dort setzt der Oberarm an).
+static func elbow_z() -> float:
+	return float(asset()["elbow_z"]) if HandStyle.flag("asset") else 0.36
+
+
+## Gliedlängen und Grundradius eines Fingers bzw. des Daumens im gewählten Stil (`HandStyle`).
+static func finger_len(i: int) -> Array:
+	if HandStyle.flag("asset"):
+		return [_asset_point(i, 0, 1.0).distance_to(_asset_point(i, 1, 1.0)), _asset_point(i, 1, 1.0).distance_to(_asset_point(i, 2, 1.0)), _asset_point(i, 2, 1.0).distance_to(_asset_point(i, 3, 1.0))]
+	var k := HandStyle.f("flen")
+	var a: Array = FINGER_LEN[i]
+	return [float(a[0]) * k, float(a[1]) * k, float(a[2]) * k]
+
+
+static func finger_r(i: int) -> float:
+	return float(FINGER_R[i]) * (1.45 if HandStyle.flag("asset") else HandStyle.f("thick"))
+
+
+static func thumb_len() -> Array:
+	var k := lerpf(1.0, HandStyle.f("flen"), 0.5)
+	return [float(THUMB_LEN[0]) * k, float(THUMB_LEN[1]) * k, float(THUMB_LEN[2]) * k]
 
 
 static func bone_of_finger(finger: int, joint: int) -> int:
@@ -62,15 +130,16 @@ static func _scale_at(lens: Array, d: float) -> float:
 	var l0 := float(lens[0])
 	var l1 := float(lens[1])
 	var l2 := float(lens[2])
+	var tip := HandStyle.f("tip")       # Dicke an der Fingerkuppe: 0,78 läuft spitz zu, nahe 1 bleibt der Finger stumpf
 	var pts := [[-0.014, PROFILE_BASE], [0.0, PROFILE_BASE], [l0 * 0.45, 1.0], [l0, 1.04], [l0 + l1 * 0.5, 0.9], [l0 + l1, 0.94],
-		[l0 + l1 + l2 * 0.5, 0.85], [l0 + l1 + l2, 0.78]]
+		[l0 + l1 + l2 * 0.5, lerpf(0.85, 0.95, (tip - 0.78) / 0.22)], [l0 + l1 + l2, tip]]
 	for i in pts.size() - 1:
 		var a: Array = pts[i]
 		var b: Array = pts[i + 1]
 		if d <= float(b[0]):
 			var t := clampf((d - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
 			return lerpf(float(a[1]), float(b[1]), smoothstep(0.0, 1.0, t))
-	return 0.78
+	return tip
 
 
 ## Gewichte eines Punktes im Abstand `d` entlang einer Kette aus drei Gliedern: [Wurzelknochen, Glied 1, 2, 3] (Summe 1).
@@ -86,7 +155,10 @@ static func _chain_weights(lens: Array, d: float, root_blend: float) -> Array:
 
 
 ## Eine Kette (Finger oder Daumen) als Rohr entlang −Z ab `origin`; `r` Grundradius. `thumb` = Nagel dreht sich etwas zur Seite (hier nicht).
-static func _add_chain(out: Dictionary, origin: Vector3, lens: Array, r: float, bones: Array, root_blend: float) -> void:
+static func _add_chain(out: Dictionary, origin: Vector3, lens: Array, r: float, bones: Array, root_blend: float, wide := 1.0) -> void:
+	var ex := HandStyle.f("n")
+	var nails := HandStyle.f("nails")
+	var creases := HandStyle.f("crease")
 	var total := float(lens[0]) + float(lens[1]) + float(lens[2])
 	var l2 := float(lens[2])
 	var ds: Array = [-0.014, -0.006, 0.0]
@@ -101,17 +173,18 @@ static func _add_chain(out: Dictionary, origin: Vector3, lens: Array, r: float, 
 	var secs: Array = []
 	for d in ds:
 		var w := r * _scale_at(lens, float(d))
-		secs.append({"z": -float(d), "w": w, "yt": w * 0.95, "yb": -w * 0.85, "n": 2.3})
-	var rt := r * 0.78
-	for ph in [38.0, 66.0, 86.0]:
+		secs.append({"z": -float(d), "w": w * wide, "yt": w * 0.95, "yb": -w * 0.85, "n": ex})
+	var rt := r * HandStyle.f("tip")
+	for ph in ([52.0] if HandStyle.flag("flat") else [38.0, 66.0, 86.0]):      # kantig: stumpfe Kuppe aus einem Ring
 		var rad := deg_to_rad(ph)
 		var w := rt * cos(rad)
-		secs.append({"z": -total - 0.9 * rt * sin(rad), "w": w, "yt": w * 0.9, "yb": -w * 0.8, "n": 2.3})
-	secs.append({"z": -total - 0.9 * rt, "w": 0.0002, "yt": 0.0001, "yb": -0.0001, "n": 2.0})
+		secs.append({"z": -total - 0.9 * rt * sin(rad), "w": w * (1.0 + (wide - 1.0) * 1.15), "yt": w * 0.9, "yb": -w * 0.8, "n": ex})
+	var cap := 0.2 if HandStyle.flag("flat") else 0.9
+	secs.append({"z": -total - cap * rt, "w": 0.0002, "yt": 0.0001, "yb": -0.0001, "n": 2.0})
 	var kit := ModelKit.new()
 	var l0 := float(lens[0])
 	var l01 := l0 + float(lens[1])
-	kit.tube(secs, SKIN_SEGS, func(p: Vector3, n: Vector3) -> Color:
+	kit.tube(secs, HandStyle.i("fsegs") + (4 if wide > 1.0 else 0), func(p: Vector3, n: Vector3) -> Color:
 		var d := -p.z
 		var v := 1.0
 		var tint := Color.WHITE
@@ -119,11 +192,11 @@ static func _add_chain(out: Dictionary, origin: Vector3, lens: Array, r: float, 
 			tint = Color(1.0, 0.94, 0.91)           # Beugeseite etwas rosiger
 		# Beugefalten an den Gelenken (Handfläche stark, Rücken leicht)
 		var crease := exp(-pow((d - l0) / 0.0025, 2.0)) + exp(-pow((d - l01) / 0.0022, 2.0))
-		v -= crease * (0.09 if n.y < 0.0 else 0.045)
+		v -= crease * (0.09 if n.y < 0.0 else 0.045) * creases
 		var a := 0.0
 		if n.y > 0.5:
 			a = smoothstep(0.55, 0.85, n.y) * smoothstep(total - l2 * 0.68, total - l2 * 0.5, d) * (1.0 - smoothstep(total + 0.1 * l2, total + 0.3 * l2, d))
-		return Color(v * tint.r, v * tint.g, v * tint.b, a))
+		return Color(v * tint.r, v * tint.g, v * tint.b, a * nails))
 	var xf := Transform3D(Basis.IDENTITY, origin)
 	for i in kit.verts.size():
 		var d := -kit.verts[i].z
@@ -161,18 +234,23 @@ static func _add_static(out: Dictionary, mesh: ArrayMesh, xf: Transform3D) -> vo
 
 ## Die ganze Haut einer Hand (`side` 0 links, 1 rechts) als ein Mesh mit Knochen; nach Seite und Tattoo zwischengespeichert.
 static func skinned(side: int, tattoo := false) -> ArrayMesh:
-	var key := "skin:%d:%s" % [side, tattoo]
+	var key := "%s:skin:%d:%s" % [HandStyle.id, side, tattoo]
 	if _cache.has(key):
 		return _cache[key]
 	var sx := -1.0 if side == 0 else 1.0
 	var out := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "b": PackedInt32Array(), "w": PackedFloat32Array(), "i": PackedInt32Array()}
-	_add_static(out, forearm(tattoo), Transform3D.IDENTITY)
+	if HandStyle.flag("asset"):
+		_cache[key] = _asset_mesh(out, sx)
+		return _cache[key]
+	_add_static(out, forearm(tattoo), Transform3D.IDENTITY)       # (Modell-Stil kehrt schon oben zurück)
 	_add_static(out, palm(tattoo), Transform3D.IDENTITY)
-	_add_static(out, thenar(), Transform3D(Basis(Vector3.UP, sx * deg_to_rad(14.0)), Vector3(-sx * 0.027, -0.0105, -0.042)))
+	var pw := HandStyle.f("palm_w")
+	var pt := HandStyle.f("palm_t")
+	_add_static(out, thenar(0.0165 * pw, 0.0125 * pt, 0.032), Transform3D(Basis(Vector3.UP, sx * deg_to_rad(14.0)), Vector3(-sx * 0.027 * pw, -0.0105 * pt, -0.042)))
 	for i in 4:
 		var o := finger_origin(i, sx)
-		_add_chain(out, o, FINGER_LEN[i], FINGER_R[i], [bone_of_finger(i, 0), bone_of_finger(i, 1), bone_of_finger(i, 2)], 0.011)
-	_add_chain(out, thumb_origin(sx), THUMB_LEN, THUMB_R[0], [bone_of_thumb(0), bone_of_thumb(1), bone_of_thumb(2)], 0.016)
+		_add_chain(out, o, finger_len(i), finger_r(i), [bone_of_finger(i, 0), bone_of_finger(i, 1), bone_of_finger(i, 2)], 0.011)
+	_add_chain(out, thumb_origin(sx), thumb_len(), float(THUMB_R[0]) * HandStyle.f("thick"), [bone_of_thumb(0), bone_of_thumb(1), bone_of_thumb(2)], 0.016)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = out["v"]
@@ -188,12 +266,62 @@ static func skinned(side: int, tattoo := false) -> ArrayMesh:
 	return m
 
 
+## Haut aus dem Modell: Ecken, Normalen und Gewichte aus den Daten; die linke Hand ist die gespiegelte rechte.
+static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
+	var d := asset()
+	var vs: Array = d["v"]
+	var ns: Array = d["n"]
+	var bs: Array = d["b"]
+	var ws: Array = d["w"]
+	for k in vs.size():
+		var v: Array = vs[k]
+		var n: Array = ns[k]
+		var b: Array = (bs[k] as Array).duplicate()
+		var w: Array = (ws[k] as Array).duplicate()
+		# Handgelenk: Was am Wurzelknochen hängt und Richtung Ellbogen liegt, geht weich an den Unterarmknochen über
+		var share := smoothstep(float(WRIST_BLEND[0]), float(WRIST_BLEND[1]), float(v[2]))
+		var root_at := -1
+		for q in b.size():
+			if int(b[q]) == BONE_ROOT:        # die Daten sind Kommazahlen: `find(0)` fände sie nicht
+				root_at = q
+		if share > 0.0 and root_at >= 0 and b.size() < 4:
+			var w0 := float(w[root_at])
+			w[root_at] = w0 * (1.0 - share)
+			b.append(BONE_FOREARM)
+			w.append(w0 * share)
+		while b.size() < 4:
+			b.append(0)
+			w.append(0.0)
+		_push_skin(out, Vector3(float(v[0]) * sx, float(v[1]), float(v[2])), Vector3(float(n[0]) * sx, float(n[1]), float(n[2])), Color(1, 1, 1, 0), b, w)
+	var idx: Array = d["i"]
+	for t in range(0, idx.size(), 3):
+		out["i"].append(int(idx[t]))
+		out["i"].append(int(idx[t + 2] if sx < 0.0 else idx[t + 1]))       # Spiegeln dreht den Umlauf um
+		out["i"].append(int(idx[t + 1] if sx < 0.0 else idx[t + 2]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out["v"]
+	arrays[Mesh.ARRAY_NORMAL] = out["n"]
+	arrays[Mesh.ARRAY_COLOR] = out["c"]
+	arrays[Mesh.ARRAY_BONES] = out["b"]
+	arrays[Mesh.ARRAY_WEIGHTS] = out["w"]
+	arrays[Mesh.ARRAY_INDEX] = out["i"]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	m.custom_aabb = AABB(Vector3(-0.16, -0.16, -0.34), Vector3(0.32, 0.32, 0.82))
+	return m
+
+
 static func finger_origin(i: int, sx: float) -> Vector3:
-	return Vector3(FINGER_X[i] * sx, 0.0, KNUCKLE_Z + [0.0, -0.003, 0.0, 0.007][i])
+	if HandStyle.flag("asset"):
+		return _asset_point(i, 0, sx)
+	return Vector3(float(FINGER_X[i]) * sx * HandStyle.f("palm_w"), 0.0, KNUCKLE_Z + [0.0, -0.003, 0.0, 0.007][i])
 
 
 static func thumb_origin(sx: float) -> Vector3:
-	return Vector3(-sx * THUMB_BASE.x, THUMB_BASE.y, THUMB_BASE.z)
+	if HandStyle.flag("asset"):
+		return _asset_point(4, 0, sx)
+	return Vector3(-sx * THUMB_BASE.x * HandStyle.f("palm_w"), THUMB_BASE.y * HandStyle.f("palm_t"), THUMB_BASE.z)
 
 
 ## Skelett einer Hand: Wurzel am Handgelenk, Finger- und Daumenknochen in Ruhelage (gestreckt, Drehung 0). Das Mesh gehört ihm
@@ -203,18 +331,21 @@ static func skeleton(side: int) -> Skeleton3D:
 	var sk := Skeleton3D.new()
 	sk.name = "Skeleton"
 	sk.add_bone("Wrist")
+	if HandStyle.flag("asset"):
+		_asset_skeleton(sk, sx)
+		return sk
 	for i in 4:
-		var lens: Array = FINGER_LEN[i]
+		var lens: Array = finger_len(i)
 		var o := finger_origin(i, sx)
-		var parent := BONE_ROOT
+		var up := BONE_ROOT
 		var offs := [o, Vector3(0, 0, -float(lens[0])), Vector3(0, 0, -float(lens[1]))]
 		for j in 3:
 			sk.add_bone("F%d_%d" % [i, j])
 			var bi := bone_of_finger(i, j)
-			sk.set_bone_parent(bi, parent)
+			sk.set_bone_parent(bi, up)
 			sk.set_bone_rest(bi, Transform3D(Basis.IDENTITY, offs[j]))
-			parent = bi
-	var tl: Array = THUMB_LEN
+			up = bi
+	var tl: Array = thumb_len()
 	var parent := BONE_ROOT
 	var toffs := [thumb_origin(sx), Vector3(0, 0, -float(tl[0])), Vector3(0, 0, -float(tl[1]))]
 	for j in 3:
@@ -227,6 +358,36 @@ static func skeleton(side: int) -> Skeleton3D:
 	return sk
 
 
+## Skelett der Modell-Hand: Gelenke aus den Daten, jeder Knochen entlang seines Glieds ausgerichtet. Die Haltungen aus `Hands`
+## sind für gestreckte Finger entlang −Z gedacht; `fix` (Meta am Skelett, je Knochen ein Quaternion) ist die Ruhedrehung, vor die
+## `Hands` seine Beugung setzt. Der Daumen des Modells steht in Ruhe schon abgespreizt (so wie die alte offene Haltung mit
+## `THUMB_OPEN_YAW`), darum wird diese Spreizung aus seiner Ruhedrehung herausgerechnet.
+static func _asset_skeleton(sk: Skeleton3D, sx: float) -> void:
+	var fix: Array = [Quaternion.IDENTITY]
+	for c in 5:
+		var parent := BONE_ROOT
+		var parent_xf := Transform3D.IDENTITY
+		for j in 3:
+			sk.add_bone(("T%d" % j) if c == 4 else ("F%d_%d" % [c, j]))
+			var bi := 1 + 3 * c + j
+			var a := _asset_point(c, j, sx)
+			var global := Transform3D(_asset_basis(a, _asset_point(c, j + 1, sx)), a)
+			var local := parent_xf.affine_inverse() * global
+			sk.set_bone_parent(bi, parent)
+			sk.set_bone_rest(bi, local)
+			var q := local.basis.get_rotation_quaternion()
+			if c == 4 and j == 0:
+				q = q * Quaternion(Vector3.UP, sx * deg_to_rad(HandsBalance.THUMB_OPEN_YAW)).inverse()
+			fix.append(q)
+			parent = bi
+			parent_xf = global
+	sk.add_bone("Forearm")                       # Geschwister der Hand: steht still, wenn die Hand im Gelenk dreht (siehe `Hands._solve_arm`)
+	sk.set_bone_rest(BONE_FOREARM, Transform3D.IDENTITY)
+	fix.append(Quaternion.IDENTITY)
+	sk.set_meta("fix", fix)
+	sk.reset_bone_poses()
+
+
 ## Höhe der Handrücken-Oberfläche an der Stelle (x, z) – für aufgesetzte Tattoos.
 static func palm_top(x: float, z: float) -> float:
 	for i in PALM_SECTIONS.size() - 1:
@@ -234,8 +395,8 @@ static func palm_top(x: float, z: float) -> float:
 		var b: Array = PALM_SECTIONS[i + 1]
 		if z <= float(a[0]) and z >= float(b[0]):
 			var t := (z - float(a[0])) / (float(b[0]) - float(a[0]))
-			var w := lerpf(float(a[1]), float(b[1]), t)
-			var yt := lerpf(float(a[2]), float(b[2]), t)
+			var w := lerpf(float(a[1]), float(b[1]), t) * HandStyle.f("palm_w")
+			var yt := lerpf(float(a[2]), float(b[2]), t) * HandStyle.f("palm_t")
 			var u := clampf(absf(x) / maxf(w, 0.001), 0.0, 0.999)
 			return yt * pow(1.0 - pow(u, 2.3), 1.0 / 2.3)
 	return 0.012
@@ -243,13 +404,13 @@ static func palm_top(x: float, z: float) -> float:
 
 ## Handfläche und Handrücken (Handgelenk bis Fingerwurzeln); mit `tattoo` kleine Punkte und ein Strich auf dem Rücken.
 static func palm(tattoo := false) -> ArrayMesh:
-	var key := "palm:%s" % tattoo
+	var key := "%s:palm:%s" % [HandStyle.id, tattoo]
 	if _cache.has(key):
 		return _cache[key]
 	var secs: Array = []
 	for s in PALM_SECTIONS:
 		var a: Array = s
-		secs.append({"z": a[0], "w": a[1], "yt": a[2], "yb": a[3], "n": 2.5})
+		secs.append({"z": a[0], "w": float(a[1]) * HandStyle.f("palm_w"), "yt": float(a[2]) * HandStyle.f("palm_t"), "yb": float(a[3]) * HandStyle.f("palm_t"), "n": maxf(2.5, HandStyle.f("n") * 0.8)})
 	var kit := ModelKit.new()
 	var fn := func(p: Vector3, n: Vector3) -> Color:
 		var v := 1.0
@@ -260,7 +421,7 @@ static func palm(tattoo := false) -> ArrayMesh:
 		else:
 			v -= 0.06 * smoothstep(-0.095, -0.108, p.z)  # Knöchel dunkler
 		return Color(v * tint.r, v * tint.g, v * tint.b, 0.0)
-	kit.tube(secs, 16, fn)
+	kit.tube(secs, HandStyle.i("psegs"), fn)
 	if tattoo:
 		var ink := Color(0.3, 0.36, 0.5)
 		for k in 3:
@@ -276,7 +437,7 @@ static func palm(tattoo := false) -> ArrayMesh:
 
 ## Daumenballen: flacher Ellipsoid an der Daumenseite der Handfläche (Mitte im Ursprung, `rx` quer, `ry` Dicke, `rz` Länge).
 static func thenar(rx := 0.0165, ry := 0.0125, rz := 0.032) -> ArrayMesh:
-	var key := "thenar:%.4f" % rx
+	var key := "%s:thenar:%.4f:%.4f" % [HandStyle.id, rx, ry]
 	if _cache.has(key):
 		return _cache[key]
 	var secs: Array = []
@@ -285,7 +446,7 @@ static func thenar(rx := 0.0165, ry := 0.0125, rz := 0.032) -> ArrayMesh:
 		var s := sin(a)
 		secs.append({"z": rz * cos(a), "w": maxf(rx * s, 0.0002), "yt": maxf(ry * s, 0.0002), "yb": -maxf(ry * s, 0.0002), "n": 2.0})
 	var kit := ModelKit.new()
-	kit.tube(secs, 10, func(_p: Vector3, n: Vector3) -> Color:
+	kit.tube(secs, maxi(HandStyle.i("psegs") - 6, 5), func(_p: Vector3, n: Vector3) -> Color:
 		return Color(1.0, 0.95, 0.92, 0.0) if n.y < 0.0 else Color.WHITE)
 	var m := kit.to_mesh()
 	_cache[key] = m
@@ -294,7 +455,7 @@ static func thenar(rx := 0.0165, ry := 0.0125, rz := 0.032) -> ArrayMesh:
 
 ## Unterarm aus Haut vom Handgelenk (z = 0) bis zum Ellbogen (z ≈ 0.4) mit Muskelbauch; Tattoo-Bänder, wenn gewünscht.
 static func forearm(tattoo := false) -> ArrayMesh:
-	var key := "forearm:%s" % tattoo
+	var key := "%s:forearm:%s" % [HandStyle.id, tattoo]
 	if _cache.has(key):
 		return _cache[key]
 	var secs: Array = []
@@ -302,10 +463,10 @@ static func forearm(tattoo := false) -> ArrayMesh:
 	for z in zs:
 		var w := _arm_w(minf(float(z), 0.375))
 		if float(z) > 0.375:
-			w = lerpf(0.0285, 0.0003, smoothstep(0.375, 0.4, float(z)))
+			w = lerpf(0.0285 * HandStyle.f("arm"), 0.0003, smoothstep(0.375, 0.4, float(z)))
 		secs.append(_sec(float(z), w, 0.6, 0.6, 2.3))
 	var kit := ModelKit.new()
-	kit.tube(secs, 14, func(p: Vector3, n: Vector3) -> Color:
+	kit.tube(secs, HandStyle.i("asegs"), func(p: Vector3, n: Vector3) -> Color:
 		var v := 1.0
 		if tattoo and n.y > -0.3:
 			if (p.z > 0.0895 and p.z < 0.0905) or (p.z > 0.1075 and p.z < 0.1085) or (p.z > 0.0905 and p.z < 0.1075 and absi(int(floor(p.x * 700.0))) % 2 == 0):
@@ -323,7 +484,7 @@ static func forearm(tattoo := false) -> ArrayMesh:
 ## größere Werte = hochgekrempelt). Enthält Saum, Falten und die Kuppe am Ellbogen.
 static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) -> ArrayMesh:
 	var hoodie := kind == "hoodie"
-	var clear := 0.0155 if hoodie else 0.0105
+	var clear := (0.0155 if hoodie else 0.0105) * HandStyle.f("arm")
 	var secs: Array = []
 	var zs: Array = [z0 - 0.006, z0, z0 + 0.008, z0 + 0.02, z0 + 0.034]
 	var z := z0 + 0.05
@@ -337,7 +498,7 @@ static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) 
 		var amp := 0.0
 		var frq := 3.0
 		var near := clampf(1.0 - (zf - z0) / 0.2, 0.0, 1.0)           # Falten stauen sich am Handgelenk
-		amp = (0.05 if hoodie else 0.036) * near + 0.012
+		amp = ((0.05 if hoodie else 0.036) * near + 0.012) * (0.0 if HandStyle.flag("flat") else 1.0)
 		frq = 5.0 if hoodie else 4.0
 		if zf <= z0 - 0.005:
 			w = _arm_w(z0) + 0.0008                                     # innen am Handgelenk anliegend
@@ -360,7 +521,7 @@ static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) 
 	var kit := ModelKit.new()
 	var sleeve_c := sleeve_col
 	var cuff_c := cuff_col
-	kit.tube(secs, 16, func(p: Vector3, _n: Vector3) -> Color:
+	kit.tube(secs, HandStyle.i("asegs") + 2, func(p: Vector3, _n: Vector3) -> Color:
 		var fold := 0.5 + 0.5 * sin(atan2(p.y, p.x) * (5.0 if hoodie else 4.0) + p.z * 38.0)
 		var near := clampf(1.0 - (p.z - z0) / 0.2, 0.0, 1.0)
 		var shade := 1.0 - 0.12 * fold * (0.35 + near * 0.65)
