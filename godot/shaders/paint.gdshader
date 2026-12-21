@@ -14,7 +14,7 @@ void vertex() {
 
 void fragment() {
 	// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
-	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	ALBEDO = v_tint * COLOR.rgb;
 	METALLIC = 0.25;
