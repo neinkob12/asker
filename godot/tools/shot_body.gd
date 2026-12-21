@@ -56,7 +56,8 @@ func _initialize() -> void:
 			var b := builds.split(",")
 			l["build"] = b[i % b.size()]
 		for kv in _opt("set", "").split(",", false):
-			l[kv.get_slice(":", 0)] = kv.get_slice(":", 1)
+			var many := kv.get_slice(":", 1).split("|")          # hair:bob|long|bun  verteilt die Werte auf die Reihe
+			l[kv.get_slice(":", 0)] = many[i % many.size()]
 		looks.append(l)
 	var jobs: Array = []                  # [Name, Liste von [look, clip, t]]
 	if strip == "":

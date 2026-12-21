@@ -443,7 +443,7 @@ class Shell:
                 rx, rf, rb, zc = body_section(B, 1.535)
                 x = (rx + off * 0.6) * neck * math.sin(math.radians(a))
                 t = max(x - rx * 0.95, 0.0) / (0.122 - rx * 0.95)
-                p = Vector((x, 1.532 + collar_y + (B["trap"] - 0.038) * t + off * (0.4 + 0.6 * min(t * 3, 1)),
+                p = Vector((x, 1.532 + collar_y + (B["trap"] - 0.038) * t + (off if arms else min(off, 0.020)) * (0.4 + 0.6 * min(t * 3, 1)),
                             zc + (rf if a < 90 else rb) * 1.0 * math.cos(math.radians(a)) * (1 - 0.6 * t) + (J.z * 0.75 - zc) * t))
                 k0[key(n, s)] = self.v(mirror(p, s), w0, shade)
             else:
@@ -473,7 +473,7 @@ class Shell:
         for n, s in C.neck():
             if n[0] == "S":
                 dz = 0.0 if self.far else (0.028 if n == "S1" else -0.030)
-                p = Vector((0.122, 1.494 + B["trap"] + off, J.z * 0.75 + dz * (1.0 + off * 6)))
+                p = Vector((0.122 if arms else 0.108, 1.494 + B["trap"] + (off if arms else min(off, 0.024)), J.z * 0.75 + dz * (1.0 + off * 6)))
                 k1[key(n, s)] = self.v(mirror(p, s), {sp3: 0.45, "DEF-shoulder." + s: 0.55}, shade)
             else:
                 k1[key(n, s)] = fb(n, s, 1.492, 0.014, {sp3: 1.0} if n != "F2" and n != "B2" else {sp3: 0.7, "DEF-shoulder." + s: 0.3}, 0.9)
@@ -906,7 +906,8 @@ def build_top(P, kind, B, far, under=False):
                        grow=coat_grow)
     else:
         ys = ys_to(hem + (0.035 if band and not far else 0.0), far)
-        last = S.trunk(k4, ys)
+        # ohne Bund fällt der Saum lose über Hosenbund und Gesäßtaschen
+        last = S.trunk(k4, ys, grow=(lambda y: 0.0) if band else (lambda y: 0.009 * (1 - smooth(0.95, 1.05, y))))
     if band and not far:
         hem_band(S, hem - 0.012, hem + 0.037, spec["off"] - 0.006, "top2", drape=spec["drape"] * 0.75)
         S.lip(last, order, Vector((0, hem, -0.02)), k=0.15)
@@ -984,7 +985,7 @@ def build_top(P, kind, B, far, under=False):
             J = Rig.J["L"]
             pts = []
             for x, y, dz in ((0.112, 1.500, 0.022), (0.112, 1.501, -0.022), (0.190, 1.488, 0.022), (0.190, 1.489, -0.022)):
-                pts.append(P.vert(Vector((sg * x, y + B["trap"] * (1 if x < 0.15 else 0) + 0.018 + 0.010 * (B["delt"] - 1), J.z * (0.75 if x < 0.15 else 1.0) + dz)),
+                pts.append(P.vert(Vector((sg * x, y + B["trap"] * (1 if x < 0.15 else 0) + 0.009 + 0.010 * (B["delt"] - 1), J.z * (0.75 if x < 0.15 else 1.0) + dz)),
                                   {"DEF-spine.003": 0.3, "DEF-shoulder." + ("L" if sg > 0 else "R"): 0.7}, "top2", 0.95))
             P.quad(pts[0], pts[1], pts[3], pts[2], Vector((sg * 0.15, 1.0, J.z)))
 
@@ -1129,7 +1130,7 @@ def build_bottom(P, kind, B, far):
         if kind in ("jeans", "trousers", "cargo", "shorts"):
             # Gesäßtaschen
             for sg in (1, -1):
-                S.strip([sg * 140, sg * 162], [0.955, 0.90], spec["off"] + 0.004, "bottom2" if kind == "jeans" else "bottom", shade=0.9, sides=False, wf=w_lower)
+                S.strip([sg * 140, sg * 162], [0.955, 0.90], spec["off"] + 0.002, "bottom2" if kind == "jeans" else "bottom", shade=0.9, sides=False, wf=w_lower)
 
 
 def cargo_pocket(S, side, fall):
@@ -1207,7 +1208,11 @@ def build_layer(P, kind, B, far):
     elif kind == "apron":
         S = Shell(P, B, "layer", 0.028, 0.75, far)
         zz = lambda y: 0.014 * (1 - smooth(0.6, 1.0, y))
-        fn = lambda q, a, y: q + Vector((0, 0, zz(y)))
+        # unter der Hüfte hält der Latz Abstand zum Oberschenkel (wie der Mantel), sonst kommt das Hosenbein beim Stehen durch
+
+        def fn(q, a, y):
+            g = zz(y) + (coat_grow(y) + 0.010 if y < 1.0 else 0.0)
+            return q + Vector((math.sin(math.radians(a)) * g * 0.6, 0, math.cos(math.radians(a)) * g))
         S.strip([-40, -20, 0, 20, 40], [1.36, 1.28, 1.18, 1.06], 0.028, "layer", fn=fn, thick=0.006)
         S.strip([-72, -40, 0, 40, 72], [1.06, 0.96, 0.86, 0.74, 0.62], 0.029, "layer", fn=fn, wf=w_skirt, thick=0.006)
         if far:
@@ -1219,19 +1224,19 @@ def build_layer(P, kind, B, far):
             P.cord([body_pt(B, 1.355, sg * 36, 0.030), body_pt(B, 1.43, sg * 38, 0.026), body_pt(B, 1.49, sg * 50, 0.024), Vector((sg * 0.080, 1.535, -0.03)), Vector((sg * 0.03, 1.545, -0.088))],
                    0.007, w_trunk, "layer2", flat=0.4)
     elif kind == "hivis":
-        S = Shell(P, B, "layer", 0.034, 0.75, far)
+        S = Shell(P, B, "layer", 0.040, 0.75, far)
         k4, _, k0, k1 = S.shoulders(arms=False, neck=1.38, neck_drop=0.05)
         order = S.names(S.C.torso())
         last = S.trunk(k4, ys_to(0.90, far))
         S.lip(last, order, Vector((0, 0.9, -0.02)))
         a_all = [0, 27, 56, 80, 103, 126, 153, 180, -153, -126, -103, -80, -56, -27] if not far else [0, 50, 91, 131, 180, -131, -91, -50]
         for y in (1.20, 1.03) if not far else (1.12,):
-            S.strip(a_all, [y + 0.026, y - 0.026], 0.0375, "layer2", closed=True, sides=False)
+            S.strip(a_all, [y + 0.026, y - 0.026], 0.0435, "layer2", closed=True, sides=False)
         for sg in (1, -1):
             for a in (36, 146) if not far else ():
-                S.strip([sg * (a - 9), sg * (a + 9)], [1.465, 1.43, 1.37, 1.30, 1.226] if not far else [1.465, 1.37, 1.226], 0.0375, "layer2", sides=False)
+                S.strip([sg * (a - 9), sg * (a + 9)], [1.465, 1.43, 1.37, 1.30, 1.226] if not far else [1.465, 1.37, 1.226], 0.0435, "layer2", sides=False)
         if not far:
-            S.strip([-2.2, 2.2], [1.42, 1.32, 1.2, 1.1, 1.0, 0.905], 0.039, "metal", shade=0.85, thick=0.006)
+            S.strip([-2.2, 2.2], [1.42, 1.32, 1.2, 1.1, 1.0, 0.905], 0.045, "metal", shade=0.85, thick=0.006)
 
 
 def body_pt(B, y, a, off, drape=0.75):

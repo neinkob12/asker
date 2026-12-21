@@ -423,7 +423,7 @@ func _stand(t: float, lean: float, loose: float, arms := true) -> void:
 	var x := lean * 0.050 + w * 0.006
 	var old := 1.0 - loose
 	var fwd := old * 9.0
-	var hy := 0.914 - absf(lean) * 0.002 - old * 0.022
+	var hy := 0.9165 - absf(lean) * 0.002 - old * 0.022
 	var hr: Transform3D = rest["DEF-hips"]
 	_sp(_id("DEF-hips"), Transform3D(_deg(-1.5 + fwd * 0.3, lean * 4.0, lean * 4.5) * hr.basis.orthonormalized(), Vector3(x, hy, hr.origin.z + 0.004)))
 	_set_rot("DEF-spine.001", _deg(-1.0 + fwd * 0.6, lean * 3.0, lean * 1.0))

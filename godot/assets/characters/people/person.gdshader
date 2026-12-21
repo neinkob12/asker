@@ -67,7 +67,7 @@ void fragment() {
 	bool is_hair = s == 1 || s == 13;
 	bool is_eye = s == 7 || s == 8;
 	bool is_cloth = s == 2 || s == 3 || s == 4 || s == 15 || s == 18 || s == 19 || s == 20 || s == 21 || s == 11 || s == 12;
-	float soft = is_skin ? 0.9 : (is_eye || s == 16 ? 1.0 : (is_hair ? 0.7 : (is_cloth ? 0.68 : 0.5)));
+	float soft = is_skin ? 0.9 : (is_eye || s == 16 ? 1.0 : (is_hair ? 0.7 : (is_cloth ? 0.68 : (s == 5 || s == 6 ? 0.85 : 0.5))));
 	NORMAL = normalize(mix(flat_n, normalize(NORMAL), soft * smooth_amount));
 	float rough = 0.86;
 	float spec = 0.18;

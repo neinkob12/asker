@@ -446,42 +446,60 @@ def build_shoes(kind):
     dress = kind == "dress"
     for side in "LR":
         sg = 1 if side == "L" else -1
-        # Querschnitt nach z: (z, Halbbreite, y unten, y oben)
-        prof = [(-0.095, 0.036, 0.0, 0.085), (-0.07, 0.044, 0.0, 0.09), (0.0, 0.046, 0.0, 0.088), (0.08, 0.050, 0.0, 0.072),
-                (0.14, 0.050, 0.0, 0.052), (0.19, 0.036, 0.0, 0.034)]
+        # Stationen von der Ferse zur Spitze: (z, halbe Breite an der Sohle, Höhe des Oberleders)
+        prof = [(-0.101, 0.020, 0.062), (-0.086, 0.034, 0.088), (-0.020, 0.039, 0.096), (0.040, 0.043, 0.082), (0.100, 0.049, 0.057), (0.158, 0.043, 0.046), (0.188, 0.022, 0.036)]
         if dress:
             # schmaler, spitzer, flacher
-            prof = [(-0.095, 0.032, 0.0, 0.075), (-0.07, 0.038, 0.0, 0.08), (0.0, 0.040, 0.0, 0.074), (0.09, 0.042, 0.0, 0.058),
-                    (0.16, 0.036, 0.0, 0.040), (0.215, 0.020, 0.0, 0.026)]
-        rings_u, rings_s = [], []
-        for z, w, y0, y1 in prof:
-            c = Vector((sg * 0.089, (y0 + y1) / 2 + 0.012, z))
-            rings_u.append((c, Vector((w, 0, 0)), Vector((0, (y1 - y0) / 2 + 0.002, 0))))
+            prof = [(-0.099, 0.018, 0.058), (-0.084, 0.031, 0.080), (-0.020, 0.035, 0.086), (0.045, 0.039, 0.070), (0.110, 0.043, 0.048), (0.175, 0.031, 0.037), (0.210, 0.013, 0.029)]
+        if boot:
+            prof = [(z, w + 0.002, h + 0.006) for z, w, h in prof]
+        # Querschnitt: steil von der Sohle hoch, oben rund über den Spann
+        sect = [(-1.0, 0.0), (-1.02, 0.45), (-0.66, 0.86), (0.0, 1.0), (0.66, 0.86), (1.02, 0.45), (1.0, 0.0)]
+        if LOD[0]:
+            prof = [prof[0], prof[2], prof[4], prof[6]]
+            sect = [sect[0], sect[2], sect[4], sect[6]]
         wf = lambda p: w_foot(p)
-        P.loft(rings_u, wf, "shoes", sides=8, cap0=True, cap1=True, shade_fn=lambda p: 0.85 + 0.15 * smooth(0.0, 0.09, p.y))
-        # Sohle
-        rings_s = []
-        for z, w, y0, y1 in prof:
-            c = Vector((sg * 0.089, 0.011, z))
-            rings_s.append((c, Vector((w + 0.004, 0, 0)), Vector((0, 0.012, 0))))
+        rows = []
+        for i, (z, w, h) in enumerate(prof):
+            row = []
+            for u, t in sect:
+                y = 0.016 + (h - 0.016) * t
+                q = Vector((sg * 0.089 + u * w, y, z + (0.008 * (1 - t) if i == len(prof) - 1 else (-0.004 * (1 - t) if i == 0 else 0.0))))
+                row.append(P.vert(q, wf, "shoes", 0.86 + 0.14 * smooth(0.02, 0.07, y)))
+            rows.append(row)
+        for i in range(len(rows) - 1):
+            mid = Vector((sg * 0.089, 0.02, (prof[i][0] + prof[i + 1][0]) / 2))
+            for k in range(len(sect) - 1):
+                P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], mid)
+        for row, z in ((rows[0], prof[0][0]), (rows[-1], prof[-1][0])):
+            c = P.vert(Vector((sg * 0.089, 0.016, z)), wf, "shoes", 0.86)
+            for k in range(len(sect) - 1):
+                P.tri(row[k], row[k + 1], c, Vector((sg * 0.089, 0.02, 0.04)))
         if not LOD[0]:
-            P.loft(rings_s, wf, "sole", sides=6, cap0=True, cap1=True, shade=0.9)
+            # Sohle: steht rundum etwas über, an der Spitze leicht hochgezogen
+            rings_s = [(Vector((sg * 0.089, 0.011 + (0.004 if i == len(prof) - 1 else 0.0), z + (0.007 if i == len(prof) - 1 else (-0.005 if i == 0 else 0.0)))), Vector((w + 0.006, 0, 0)), Vector((0, 0.0125, 0)))
+                       for i, (z, w, h) in enumerate(prof)]
+            P.loft(rings_s, wf, "sole", sides=4 if dress else 6, cap0=True, cap1=True, shade=0.9)
+            if kind == "sneakers":
+                # Schnürung auf dem Spann
+                for z, h in ((0.030, 0.0865), (0.050, 0.0795), (0.070, 0.0725)):
+                    P.box((sg * 0.089, h, z), (0.040, 0.004, 0.007), wf, "sole", shade=0.95, rot=Matrix.Rotation(0.38, 3, 'X'))
         if high:
             shaft = [(Vector((sg * 0.089, 0.07, -0.03)), Vector((0.046, 0, 0)), Vector((0, 0, 0.058))),
-                     (Vector((sg * 0.089, 0.13, -0.034)), Vector((0.047, 0, 0)), Vector((0, 0, 0.054))),
-                     (Vector((sg * 0.089, 0.155, -0.035)), Vector((0.050, 0, 0)), Vector((0, 0, 0.056)))]
+                     (Vector((sg * 0.089, 0.13, -0.034)), Vector((0.038, 0, 0)), Vector((0, 0, 0.044))),
+                     (Vector((sg * 0.089, 0.155, -0.035)), Vector((0.038, 0, 0)), Vector((0, 0, 0.042)))]
             P.loft(shaft, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.15], 0.05), "shoes", sides=8, cap1=True, shade_fn=vgrad(0.05, 0.2))
             # Schnürung als heller Streifen vorn
-            P.box((sg * 0.089, 0.085, 0.035), (0.03, 0.012, 0.09), wf, "sole", shade=0.95)
+            P.box((sg * 0.089, 0.082, 0.048), (0.026, 0.006, 0.075), wf, "sole", shade=0.95, rot=Matrix.Rotation(0.38, 3, 'X'))
         if not boot and not high and not LOD[0]:
             sock = [(Vector((sg * 0.089, 0.06, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.042))),
                     (Vector((sg * 0.089, 0.135, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.038)))]
             P.loft(sock, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.11], 0.04), "sole", sides=8, shade=0.85)
         if boot:
-            shaft = [(Vector((sg * 0.089, 0.06, -0.030)), Vector((0.043, 0, 0)), Vector((0, 0, 0.056))),
-                     (Vector((sg * 0.089, 0.12, -0.035)), Vector((0.040, 0, 0)), Vector((0, 0, 0.045))),
-                     (Vector((sg * 0.089, 0.185, -0.034)), Vector((0.042, 0, 0)), Vector((0, 0, 0.044))),
-                     (Vector((sg * 0.089, 0.192, -0.034)), Vector((0.044, 0, 0)), Vector((0, 0, 0.046)))]
+            shaft = [(Vector((sg * 0.089, 0.06, -0.030)), Vector((0.041, 0, 0)), Vector((0, 0, 0.050))),
+                     (Vector((sg * 0.089, 0.12, -0.035)), Vector((0.037, 0, 0)), Vector((0, 0, 0.043))),
+                     (Vector((sg * 0.089, 0.185, -0.034)), Vector((0.036, 0, 0)), Vector((0, 0, 0.040))),
+                     (Vector((sg * 0.089, 0.192, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.041)))]
             P.loft(shaft, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.15], 0.05), "shoes", sides=8, cap1=True, shade_fn=vgrad(0.05, 0.25))
     return P
 
@@ -629,7 +647,9 @@ def build_head(face):
     ex, es = F["eye_x"], F["eye_s"]
     ze = skin_z(F, f, 0.12, ex)
     for sg in (1, -1):
-        rot = Matrix.Rotation(sg * 0.20, 3, 'Y')
+        # Auge und Braue liegen so schräg wie die Wange darunter, sonst steht der äußere Rand von der Seite gesehen ab
+        slope = math.atan2(skin_z(F, f, 0.12, ex - 0.015) - skin_z(F, f, 0.12, ex + 0.015), 0.030)
+        rot = Matrix.Rotation(sg * slope * 0.9, 3, 'Y')
         P.box((sg * ex, ye, ze + 0.0035), (0.034 * es, (0.020 if not f else 0.022) * es, 0.006), w_head, "eyewhite", shade=1.0, aux=True, rot=rot)
         P.box((sg * ex + sg * 0.0005, ye, ze + 0.006), (0.0155 * es, 0.0165 * es, 0.006), w_head, "iris", shade=1.0, aux=True, rot=rot)
         bh, bt = F["brow"]
@@ -788,7 +808,8 @@ def build_hair(style):
                 (Vector((0, 1.88, -0.07)), Vector((0.058, 0, 0)), Vector((0, 0, 0.058))),
                 (Vector((0, 1.93, -0.07)), Vector((0.04, 0, 0)), Vector((0, 0, 0.04)))], wf, "hair", sides=8, cap0=True, cap1=True, shade=1.0)
     elif style == "afro":
-        dome(P, wf, "hair", 0.055, edge_hairline(100, 88, 62), 6, sides=16, cy=0.012)
+        dome(P, wf, "hair", lambda a, u: 0.050 * (1.0 - smooth(0.62, 1.0, u) * 0.86) + 0.004 * math.sin(math.radians(a * 5) + u * 8.0) + 0.010 * bell(0.6, 0.25, u),
+             edge_hairline(102, 88, 58), 7, sides=20)
     elif style == "buzz":
         dome(P, wf, "hair", 0.007, edge_hairline(98, 78, 56), 4, sides=16)
     elif style == "slick":
@@ -796,7 +817,7 @@ def build_hair(style):
     elif style == "sidepart":
         dome(P, wf, "hair", vol(0.009, 0.014, 0.012, 0.003, 0.022), edge_hairline(104, 84, 56), 6, sides=18, jag=3.5)
     elif style == "undercut":
-        dome(P, wf, "stubble", 0.006, edge_hairline(100, 80, 56), 4, sides=16)
+        dome(P, wf, "stubble", 0.009, edge_hairline(100, 80, 56), 4, sides=16)
         dome(P, wf, "hair", vol(0.014, 0.018, 0.030, 0.0, 0.010), lambda th: 58 + 6 * math.cos(th), 5, sides=16, jag=4.0)
     elif style == "braids":
         dome(P, wf, "hair", vol(0.010, 0.008, 0.0, 0.002, 0.008), edge_hairline(110, 88, 56), 6, sides=18, jag=2.0)
@@ -816,13 +837,26 @@ def build_hair(style):
                     (Vector((sg * 0.16, 1.43, -0.05)), Vector((0.01, 0, 0)), Vector((0, 0, 0.01)))]
             P.loft(tail, w_head, "hair", sides=6, cap1=True, shade=0.95)
     elif style == "balding":
-        # nur ein Kranz um die Ohren und im Nacken
-        for (v0, v1) in ((-0.30, 0.38),):
-            ring = []
-            for v in (v1, v0):
+        # nur ein Kranz: Schläfen, ein Bogen um das Ohr, tief in den Nacken; oben läuft er flach auf der Haut aus
+        angs = [64, 76, 88, 102, 118, 138, 160, 180] if not LOD[0] else [66, 100, 140, 180]
+        angs = angs + [360 - a for a in reversed(angs[:-1])]
+        xs = [64, 76, 88, 102, 118, 140, 180]
+        rows = []
+        for u, o in ((0.0, 0.002), (0.18, 0.011), (0.7, 0.012), (1.0, 0.004)):
+            row = []
+            for a in angs:
+                b = 180.0 - abs(180.0 - a)
+                lo = float(np.interp(b, xs, [-0.22, -0.12, 0.24, 0.20, -0.30, -0.62, -0.70]))
+                hi = float(np.interp(b, xs, [0.24, 0.46, 0.50, 0.50, 0.50, 0.46, 0.42]))
+                v = hi + (lo - hi) * u
                 rx, rz = head_r(v)
-                ring.append((Vector((0, head_y(v), HC.z - 0.012)), Vector((rx + 0.012, 0, 0)), Vector((0, 0, rz + 0.012))))
-            P.loft(ring, wf, "hair", sides=14, shade=0.95)
+                th = math.radians(a)
+                k = 0.4 if b < 70 else 1.0
+                row.append(P.vert(Vector(((rx + o * k) * math.sin(th), head_y(v), HC.z + (rz + o * k) * math.cos(th))), wf, "hair", 0.86 if u in (0.0, 1.0) else 0.96))
+            rows.append(row)
+        for i in range(len(rows) - 1):
+            for k in range(len(angs) - 1):
+                P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], HC)
     elif style == "manbun":
         dome(P, wf, "hair", vol(0.009, 0.006, 0.004), edge_hairline(102, 82, 54), 6, sides=18, jag=1.5)
         P.loft([(Vector((0, 1.80, -0.10)), Vector((0.05, 0, 0)), Vector((0, 0, 0.05))),
@@ -876,12 +910,12 @@ def build_hat(kind):
                  (Vector((0, head_y(0.46), HC.z)), Vector((0.106, 0, 0)), Vector((0, 0, 0.12)))]
         P.loft(rings, wf, "hat2", sides=14, shade=0.95)
     elif kind == "police_cap":
-        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.122))),
-                 (Vector((0, head_y(0.88), HC.z)), Vector((0.108, 0, 0)), Vector((0, 0, 0.118))),
-                 (Vector((0, head_y(0.98), HC.z + 0.004)), Vector((0.126, 0, 0)), Vector((0, 0, 0.138)))]
+        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0, 0.130))),
+                 (Vector((0, head_y(1.00), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.118))),
+                 (Vector((0, head_y(1.12), HC.z + 0.004)), Vector((0.126, 0, 0)), Vector((0, 0, 0.138)))]
         P.loft(rings, wf, "hat", sides=14, cap1=True, shade=1.0)
-        band = [(Vector((0, head_y(0.40), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0, 0.125))),
-                (Vector((0, head_y(0.58), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0, 0.125)))]
+        band = [(Vector((0, head_y(0.34), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133))),
+                (Vector((0, head_y(0.58), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133)))]
         P.loft(band, wf, "hat2", sides=14, shade=0.95)
         vis = [(Vector((0, head_y(0.52), HC.z + 0.115)), Vector((0.085, 0, 0)), Vector((0, 0.004, 0))),
                (Vector((0, head_y(0.46), HC.z + 0.185)), Vector((0.07, 0, 0)), Vector((0, 0.004, 0)))]
@@ -889,12 +923,12 @@ def build_hat(kind):
         P.box((0, head_y(0.70), HC.z + 0.125), (0.034, 0.034, 0.008), wf, "badge", shade=1.0)
     elif kind == "driver_cap":
         # Dienstmütze ohne Abzeichen, flacher Deckel
-        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.122))),
-                 (Vector((0, head_y(0.80), HC.z)), Vector((0.108, 0, 0)), Vector((0, 0, 0.118))),
-                 (Vector((0, head_y(0.88), HC.z + 0.006)), Vector((0.122, 0, 0)), Vector((0, 0, 0.134)))]
+        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0, 0.130))),
+                 (Vector((0, head_y(0.98), HC.z)), Vector((0.108, 0, 0)), Vector((0, 0, 0.118))),
+                 (Vector((0, head_y(1.07), HC.z + 0.006)), Vector((0.122, 0, 0)), Vector((0, 0, 0.134)))]
         P.loft(rings, wf, "hat", sides=14, cap1=True, shade=1.0)
-        band = [(Vector((0, head_y(0.40), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0, 0.125))),
-                (Vector((0, head_y(0.56), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0, 0.125)))]
+        band = [(Vector((0, head_y(0.34), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133))),
+                (Vector((0, head_y(0.56), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133)))]
         P.loft(band, wf, "hat2", sides=14, shade=0.95)
         vis = [(Vector((0, head_y(0.50), HC.z + 0.115)), Vector((0.08, 0, 0)), Vector((0, 0.004, 0))),
                (Vector((0, head_y(0.45), HC.z + 0.18)), Vector((0.066, 0, 0)), Vector((0, 0.004, 0)))]
@@ -917,7 +951,7 @@ def build_hat(kind):
         P.box((0, head_y(1.0) + 0.012, HC.z - 0.008), (0.014, 0.016, 0.014), wf, "hat2", shade=0.9)
     elif kind == "hardhat":
         dome(P, wf, "hat", 0.032, hat_edge(64, 76, 84), 5)
-        P.box((0, head_y(1.0) + 0.028, HC.z), (0.022, 0.022, 0.2), wf, "hat2", shade=0.95)
+        P.box((0, head_y(1.0) + 0.028, HC.z), (0.026, 0.014, 0.17), wf, "hat", shade=0.88)
         peak = [(Vector((0, head_y(0.50), HC.z + 0.10)), Vector((0.085, 0, 0)), Vector((0, 0.005, 0))),
                 (Vector((0, head_y(0.44), HC.z + 0.17)), Vector((0.065, 0, 0)), Vector((0, 0.005, 0)))]
         P.loft(peak, wf, "hat", sides=4, cap0=True, cap1=True, shade=1.0)
@@ -942,72 +976,65 @@ def build_hat(kind):
     return P
 
 
+def beard_patch(P, angs, lo, hi, off, n=3, shade=0.95, slot="hair"):
+    """Haar auf der Haut: Feld über die Winkel `angs` (Grad ab vorn) zwischen den Höhen lo(a) und hi(a); am Rand läuft es flach aus."""
+    males = [FACES[k] for k in ("m", "m2", "m3")]
+    rows = []
+    for i in range(n + 1):
+        u = i / n
+        row = []
+        for k, a in enumerate(angs):
+            v = lo(a) + (hi(a) - lo(a)) * u
+            q = max((head_point(F, False, v, math.radians(a)) for F in males), key=lambda q: (q - HC).length)
+            d = Vector((q.x, 0.0, q.z - HC.z)).normalized()
+            edge = k in (0, len(angs) - 1) or i == n
+            row.append(P.vert(q + d * (0.002 if edge else off), w_head, slot, shade * (1.0 if k % 2 else 0.92)))
+        rows.append(row)
+    for i in range(n):
+        for k in range(len(angs) - 1):
+            P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], HC)
+    for k in range(len(angs) - 1):
+        m = (rows[0][k].co + rows[0][k + 1].co) / 2
+        P.tri(rows[0][k], rows[0][k + 1], P.vert(Vector((m.x * 0.6, m.y - 0.002, HC.z + (m.z - HC.z) * 0.6)), w_head, slot, 0.8), HC)
+
+
+def moustache(P, wide=0.042, high=0.013, droop=0.18):
+    z = skin_z(FACES["m"], False, -0.36, 0.0)
+    for sg in (1, -1):
+        P.box((sg * wide * 0.45, head_y(-0.375) - droop * 0.004, z + 0.004), (wide, high, 0.012), w_head, "hair", shade=1.0,
+              rot=Matrix.Rotation(sg * -droop, 3, 'Z') @ Matrix.Rotation(sg * 0.25, 3, 'Y'))
+
+
 def build_beard(kind):
     P = Part("beard_" + kind)
     wf = w_head
     if kind in ("stubble", "beard"):
-        off = 0.0035 if kind == "stubble" else 0.012
-        slot = "stubble" if kind == "stubble" else "hair"
-        F = FACES["m"]
-        vs = [-0.99, -0.82, -0.63, -0.42, -0.20]
-        rv = []
-        for i, v in enumerate(vs):
-            row = []
-            for k in range(13):
-                th = math.radians(-102 + k * 17)
-                p = head_point(F, False, v, th)
-                d = Vector((p.x, -0.03 if i == 0 else 0.0, p.z - HC.z)).normalized()
-                row.append(P.vert(p + d * off * (1.0 if 0 < k < 12 else 0.3), wf, slot, 0.92 + 0.08 * (k % 2) if kind == "beard" else 1.0))
-            rv.append(row)
-        for i in range(len(rv) - 1):
-            for k in range(12):
-                # Mund und Nase bleiben frei
-                if i >= 2 and 4 <= k <= 7 or i == 3 and 3 <= k <= 8:
-                    continue
-                P.quad(rv[i][k], rv[i][k + 1], rv[i + 1][k + 1], rv[i + 1][k], HC, "beard")
-        for i in range(12):
-            P.tri(rv[0][i], rv[0][i + 1], P.vert(Vector((0, head_y(-1.0) - 0.004, HC.z + 0.02)), wf, slot, 0.8), HC)
+        angs = [-98, -80, -62, -44, -30, -16, 0, 16, 30, 44, 62, 80, 98]
+        # vorn endet er unter dem Mund, an der Wange steigt er schräg bis vor das Ohr
+        beard_patch(P, angs, lambda a: -0.99 + 0.18 * smooth(60, 98, abs(a)), lambda a: -0.66 + 0.30 * smooth(12, 36, abs(a)) + 0.42 * smooth(36, 90, abs(a)),
+                    0.0035 if kind == "stubble" else 0.011, slot="stubble" if kind == "stubble" else "hair")
         if kind == "beard":
-            z = skin_z(F, False, -0.36, 0.0)
-            for sg in (1, -1):
-                P.box((sg * 0.019, head_y(-0.375), z + 0.004), (0.042, 0.013, 0.012), wf, "hair", shade=1.0, rot=Matrix.Rotation(sg * -0.18, 3, 'Z') @ Matrix.Rotation(sg * 0.25, 3, 'Y'))
+            moustache(P)
     elif kind == "mustache":
-        P.box((0, head_y(-0.37), face_z(-0.37) + 0.018), (0.07, 0.016, 0.014), wf, "hair", shade=1.0)
-        for sg in (1, -1):
-            P.box((sg * 0.034, head_y(-0.42), face_z(-0.42) + 0.012), (0.024, 0.014, 0.012), wf, "hair", shade=1.0)
+        moustache(P, 0.046, 0.016, 0.24)
     elif kind == "goatee":
-        P.box((0, head_y(-0.37), face_z(-0.37) + 0.014), (0.05, 0.012, 0.012), wf, "hair", shade=1.0)
-        P.box((0, head_y(-0.72), face_z(-0.72) + 0.012), (0.036, 0.05, 0.014), wf, "hair", shade=1.0)
+        beard_patch(P, [-26, -15, 0, 15, 26], lambda a: -0.99, lambda a: -0.70 + abs(a) * 0.002, 0.012)
     elif kind == "sideburns":
         for sg in (1, -1):
-            P.box((sg * 0.097, head_y(-0.12), HC.z + 0.035), (0.014, 0.10, 0.05), wf, "hair", shade=1.0)
+            beard_patch(P, [sg * 68, sg * 78, sg * 90], lambda a: -0.36, lambda a: 0.32, 0.007, n=2)
     elif kind == "vandyke":
-        P.box((0, head_y(-0.37), face_z(-0.37) + 0.016), (0.062, 0.014, 0.012), wf, "hair", shade=1.0)
-        P.box((0, head_y(-0.74), face_z(-0.74) + 0.012), (0.034, 0.06, 0.016), wf, "hair", shade=1.0)
+        moustache(P, 0.044, 0.012, 0.22)
+        beard_patch(P, [-22, -12, 0, 12, 22], lambda a: -1.0, lambda a: -0.68 + abs(a) * 0.002, 0.017)
     elif kind == "chinstrap":
-        rv = []
-        for v in (-0.95, -0.78, -0.60, -0.42):
-            rx, rz = head_r(v)
-            row = []
-            for k in range(11):
-                th = math.radians(-100 + k * 20)
-                xx = (rx + 0.008) * math.sin(th)
-                zz = HC.z + (rz + 0.008) * math.cos(th)
-                # vorn (Mund, Kinnmitte) bleibt frei: nur ein Streifen an Kiefer und Wange
-                row.append(P.vert(Vector((xx, head_y(v), zz)), wf, "hair", 1.0))
-            rv.append(row)
-        for i in range(len(rv) - 1):
-            for k in range(10):
-                if abs(k - 5) <= 1 and i < 2:
-                    continue
-                P.quad(rv[i][k], rv[i][k + 1], rv[i + 1][k + 1], rv[i + 1][k], HC)
+        beard_patch(P, [-94, -80, -62, -44, -26, -10, 10, 26, 44, 62, 80, 94], lambda a: -0.99 + 0.55 * smooth(30, 90, abs(a)), lambda a: -0.80 + 0.95 * smooth(40, 90, abs(a)), 0.008, n=2)
     elif kind == "long":
+        moustache(P)
+        beard_patch(P, [-96, -78, -58, -38, -20, 0, 20, 38, 58, 78, 96], lambda a: -0.98, lambda a: -0.66 + 0.62 * smooth(18, 60, abs(a)), 0.013)
         rings = [(Vector((0, head_y(-0.90), face_z(-0.80) - 0.04)), Vector((0.075, 0, 0)), Vector((0, 0, 0.055))),
-                 (Vector((0, 1.50, 0.05)), Vector((0.07, 0, 0)), Vector((0, 0, 0.05))),
-                 (Vector((0, 1.40, 0.075)), Vector((0.058, 0, 0)), Vector((0, 0, 0.04))),
-                 (Vector((0, 1.31, 0.09)), Vector((0.035, 0, 0)), Vector((0, 0, 0.026)))]
+                 (Vector((0, 1.53, 0.065)), Vector((0.062, 0, 0)), Vector((0, 0, 0.045))),
+                 (Vector((0, 1.46, 0.090)), Vector((0.046, 0, 0)), Vector((0, 0, 0.032))),
+                 (Vector((0, 1.40, 0.105)), Vector((0.020, 0, 0)), Vector((0, 0, 0.016)))]
         P.loft(rings, lambda p: chain_w(p.y, ["DEF-spine.003", "DEF-neck", "DEF-head"], [1.40, 1.52], 0.05), "hair", sides=8, cap1=True, shade=0.95)
-        P.box((0, head_y(-0.37), face_z(-0.37) + 0.018), (0.07, 0.016, 0.014), wf, "hair", shade=1.0)
     return P
 
 
@@ -1046,7 +1073,8 @@ def build_glasses(kind):
             P.box((cx + w / 2, ye, ze), (t, h, t), wf, "frame")
             P.box((cx - w / 2, ye, ze), (t, h, t), wf, "frame")
         # Bügel
-        P.box((sg * 0.098, ye, ze - 0.05), (0.005, 0.005, 0.1), wf, "frame")
+        P.cord([Vector((sg * 0.060, ye + 0.010, ze)), Vector((sg * (head_r(0.12)[0] + 0.004), ye + 0.006, HC.z + 0.035)), Vector((sg * (head_r(0.0)[0] + 0.004), ye - 0.004, HC.z - 0.012))],
+               0.0028, wf, "frame")
     P.box((0, ye + 0.008, ze), (0.02, 0.006, 0.006), wf, "frame")
     return P
 
