@@ -37,7 +37,7 @@ static func roof() -> ShaderMaterial:
 static func ground(kind_name: String) -> ShaderMaterial:
 	if not _ground.has(kind_name):
 		var m := ShaderMaterial.new()
-		m.shader = shader("ground")
+		m.shader = shader("ground_marking" if kind_name == "marking" else "ground")     # Auftrag 56: nur Striche brauchen Alpha
 		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
 		if kind_name == "marking":
 			m.render_priority = 1
@@ -149,15 +149,28 @@ static func set_wetness(amount: float) -> void:
 
 
 ## Pfützen und Regenringe auf dem Boden (Wetter, Strang life). Unabhängig vom nassen Boden der Nacht.
+static var _puddles_set := Vector2(-1.0, -1.0)
+static var _puddles_n := 0
 static func set_puddles(puddle: float, ripples: float) -> void:
+	# Auftrag 56 (`tempo`): nur bei merklicher Änderung (oder neuem Material) setzen, sonst erneuert die Karte jedes Mal zehn Puffer
+	var v := Vector2(puddle, ripples)
+	if v.distance_to(_puddles_set) < 0.004 and _puddles_n == _ground.size() and (puddle > 0.0) == (_puddles_set.x > 0.0):
+		return
+	_puddles_set = v
+	_puddles_n = _ground.size()
 	for k in _ground:
 		_ground[k].set_shader_parameter("puddle", puddle)
 		_ground[k].set_shader_parameter("ripples", ripples)
 
 
 ## Fenster nach Uhrzeit und nasse Wände (Wetter, Strang life): Anteil beleuchteter Fenster, Fernseher-Flackern, Nässe 0 bis 1.
+static var _facade_life := Vector3(-1.0, -1.0, -1.0)
 static func set_facade_life(lit_share: float, tv_flicker: float, wet: float) -> void:
+	var v := Vector3(lit_share, tv_flicker, wet)
+	if v.distance_to(_facade_life) < 0.002:
+		return
 	if _facade:
+		_facade_life = v
 		_facade.set_shader_parameter("lit_share", lit_share)
 		_facade.set_shader_parameter("tv_flicker", tv_flicker)
 		_facade.set_shader_parameter("wet", wet)
