@@ -223,12 +223,14 @@ func part_cells() -> void:
 			if key.begins_with("w_") or key.begins_with("sack") or key == "escooter":
 				continue
 			var p: Vector3 = (it[1] as Transform3D).origin
-			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p + Vector3(0, -0.5, 0), 1)
+			if sys.plan.ground.ground(p.x, p.z)[1] == "lawn":
+				continue                   # Wiese: Kollision liegt in der Welt 16 cm tiefer (WorldBounds), das Bild zählt
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.3, 0), p + Vector3(0, -0.5, 0), 1)
 			var hit := space.intersect_ray(q)
 			tested += 1
 			if hit.is_empty() or absf((hit["position"] as Vector3).y - p.y) > 0.05:
 				off += 1
-				sample = "%s bei %s trifft %s" % [key, p, hit.get("position", "nichts")]
+				sample += " %s bei %s trifft %s;" % [key, p.snapped(Vector3.ONE * 0.01), hit.get("position", "nichts")]
 	ok(tested > 100 and off <= tested * 0.01, "Physik-Boden und Dinge stimmen überein (%d von %d daneben; %s)" % [off, tested, sample])
 	var before: int = ch.cells.size()
 	ch.update(Vector3(3000, 0, 0))

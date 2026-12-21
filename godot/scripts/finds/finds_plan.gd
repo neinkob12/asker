@@ -18,6 +18,16 @@ const GUTTER_MIX := [["butts0", 9], ["butts1", 9], ["butts2", 5], ["d_leaves0", 
 const WALL_MIX := [["butts0", 8], ["butts1", 8], ["butts2", 6], ["napkin", 3], ["flyer0", 3], ["flyer1", 3], ["flyer2", 3], ["receipt", 3], ["news_ball", 2],
 		["cup_stand", 3], ["cup_lie", 2], ["can0_lie", 2], ["can3_stand", 1], ["bag_white", 2], ["news_fold", 2], ["d_leaves1", 5], ["d_leaves_up", 4], ["cigpack", 2],
 		["d_crumbs", 3], ["bottle_green_stand", 1], ["bag_stripe", 1], ["d_stain0", 3], ["pizza_shut", 1]]
+## [Hauptstück, was darum herum liegt]
+const NESTS := [
+	["pizza_open", ["napkin", "napkin_flat", "d_crumbs", "d_crumbs", "cup_lie", "foil", "receipt", "d_stain0"]],
+	["bottle_brown_stand", ["bottle_brown_lie", "d_caps", "d_caps", "butts2", "butts1", "can0_flat", "d_shards", "cigpack", "d_stain1"]],
+	["news_open", ["flyer0", "flyer1", "flyer2", "receipt", "news_ball", "ticket", "flyer0", "napkin_flat"]],
+	["tray", ["napkin", "foil", "d_crumbs", "cup_stand", "cup_flat", "napkin_flat", "d_stain0", "can3_lie"]],
+	["", ["butts0", "butts1", "butts2", "butts2", "d_gum", "d_gum", "cigpack", "cup_flat", "d_stain1"]],
+	["can0_lie", ["can1_flat", "can2_lie", "butts1", "bag_white", "d_caps", "receipt", "d_stain1", "butts0"]],
+]
+const PLAZA_MIX := ["d_gum", "d_gum", "d_gum", "d_stain0", "d_stain1", "butts0", "butts1", "napkin_flat", "receipt", "flyer1", "cup_flat", "d_leaves_up"]
 const ODD := ["glove", "umbrella", "mask", "poo", "news_open", "bag_stripe", "glove", "lighter"]
 
 var ground: FindsGround
@@ -178,6 +188,8 @@ func put(s: Sheet, key: String, x: float, z: float, yaw: float, r := 0.06, road 
 		return false
 	var layer := M.layer_of(key)
 	var big := layer == M.LAYER_BIG
+	if layer == M.LAYER_SMALL:
+		scale *= B.SMALL_SCALE
 	if layer != M.LAYER_DECAL:
 		if not _free(s, x, z, r, big):
 			return false
@@ -201,7 +213,7 @@ func put(s: Sheet, key: String, x: float, z: float, yaw: float, r := 0.06, road 
 	for c in [Vector3(ex, 0, ez), Vector3(-ex, 0, ez), Vector3(ex, 0, -ez), Vector3(-ex, 0, -ez)]:
 		var q: Vector3 = bs * c + mid
 		var h := ground.ground(x + q.x, z + q.z)
-		if absf(float(h[0]) - float(g[0])) > 0.022 or String(h[1]) in FindsGround.SPECIAL:
+		if absf(float(h[0]) - float(g[0])) > (0.022 if big else 0.012) or String(h[1]) in FindsGround.SPECIAL:
 			return false
 		top = maxf(top, float(h[0]))
 		if big and ground.inside(x + q.x, z + q.z):
@@ -247,6 +259,8 @@ func cell(c: Vector2i, day: int, weekday: int) -> Dictionary:
 	_parked(s, _rng(c, floori(day / 3.0), 55), c)
 	_sacks(s, r, c, weekday, day)
 	_bulky(s, r, c)
+	_around_big(s, r)
+	_nests(s, r, c)
 	for a in anchors.get(c, []):
 		_at_anchor(s, r, a)
 	_gutter(s, r, c, day)
@@ -265,13 +279,13 @@ func _permanent(s: Sheet, c: Vector2i) -> void:
 		var yaw := atan2(n.x, n.z)
 		if r.randf() < 0.36:
 			put(s, "d_smear", p.x + n.x * 0.22, p.z + n.z * 0.22, yaw + (PI if r.randf() < 0.5 else 0.0), 0.0, true, r.randf_range(0.35, 0.8))
-		if r.randf() < 0.05:
+		if r.randf() < 0.10:
 			var d := r.randf_range(0.5, 1.8)
 			put(s, ["d_stain0", "d_stain1", "d_gum"][r.randi() % 3], p.x - n.x * d, p.z - n.z * d, r.randf() * TAU, 0.0, false, r.randf_range(0.3, 0.6))
 		if r.randf() < 0.012:
 			put(s, "d_valve", p.x - n.x * 0.5, p.z - n.z * 0.5, yaw, 0.0, false, 0.95)
 	for w in ground.walls.get(c, []):
-		if r.randf() < 0.24:
+		if r.randf() < 0.34:
 			var p: Vector3 = w[0]
 			var n: Vector3 = w[1]
 			put(s, "d_wallsmear", p.x + n.x * 0.33, p.z + n.z * 0.33, atan2(n.x, n.z), 0.0, false, r.randf_range(0.35, 0.75))
@@ -672,6 +686,43 @@ func _at_anchor(s: Sheet, r: RandomNumberGenerator, a: Array) -> void:
 		put(s, ["carton", "carton_open", "carton_flat"][r.randi() % 3], q.x, q.z, atan2(dir.x, dir.z) + r.randf_range(-0.3, 0.3), 0.3)
 
 
+## Neben Containern und Säcken fällt immer etwas daneben.
+func _around_big(s: Sheet, r: RandomNumberGenerator) -> void:
+	for i in s.items.size():
+		var key: String = s.items[i][0]
+		var p: Vector3 = (s.items[i][1] as Transform3D).origin
+		if key.begins_with("container_"):
+			if r.randf() < 0.45:
+				put(s, ["sack_black0", "sack_blue", "sack_small", "carton", "carton_flat"][r.randi() % 5], p.x + r.randf_range(-1.3, 1.3), p.z + r.randf_range(-1.3, 1.3), r.randf() * TAU, 0.24)
+			scatter(s, r, p, ["napkin", "cup_flat", "cup_lie", "carton_flat", "receipt", "d_stain1", "d_stain0", "can1_flat", "foil", "bag_white", "d_crumbs"], r.randi_range(4, 8), 0.8, 1.8)
+		elif key.begins_with("sack_") and r.randf() < 0.5:
+			scatter(s, r, p, ["napkin", "receipt", "d_stain1", "cup_flat", "foil", "d_crumbs", "can0_flat"], r.randi_range(1, 3), 0.35, 1.0)
+
+
+## Nester: jemand saß hier, aß hier, feierte hier. Nah an Wand oder Bordstein, dicht in der Mitte, dünn am Rand.
+func _nests(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
+	var walls: Array = ground.walls.get(c, [])
+	var curbs: Array = ground.curbs.get(c, [])
+	for i in roundi((walls.size() + curbs.size()) * B.NESTS + r.randf()):
+		var from_wall := r.randf() < 0.6 and not walls.is_empty()
+		if not from_wall and curbs.is_empty():
+			continue
+		var q: Array = walls[r.randi() % walls.size()] if from_wall else curbs[r.randi() % curbs.size()]
+		var n: Vector3 = q[1] if from_wall else -(q[1] as Vector3)
+		var p: Vector3 = q[0] + n * r.randf_range(0.35, 1.0)
+		var kind: Array = NESTS[r.randi() % NESTS.size()]
+		var yaw := r.randf() * TAU
+		if kind[0] != "":
+			put(s, kind[0], p.x, p.z, yaw, 0.18)
+		scatter(s, r, p, kind[1], r.randi_range(6, 13), 0.12, 1.5, n)
+	# Breite Plätze ohne Kante: Kaugummi, Flecken, ein Zettel hier und da
+	for i in B.PLAZA_BITS:
+		var x := (c.x + r.randf()) * B.CELL
+		var z := (c.y + r.randf()) * B.CELL
+		if _noise(x, z, 77) > 0.38:
+			put(s, PLAZA_MIX[r.randi() % PLAZA_MIX.size()], x, z, r.randf() * TAU, 0.05, false, r.randf_range(0.5, 0.9))
+
+
 ## Rinne: Laub unter Bäumen, Kippen, Becher; in Nestern dicht, dazwischen sauber.
 func _gutter(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> void:
 	for q in ground.curbs.get(c, []):
@@ -681,19 +732,19 @@ func _gutter(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> void:
 		var tree := ground.tree_near(p.x, p.z)
 		if tree and r.randf() < 0.55:
 			var o := r.randf_range(0.18, 0.26)
-			put(s, ["d_leaves0", "d_leaves1", "d_leaves2"][r.randi() % 3], p.x + n.x * o, p.z + n.z * o, r.randf() * TAU, 0.0, true, r.randf_range(0.8, 1.0), 0.42)
+			put(s, ["d_leaves0", "d_leaves1", "d_leaves2"][r.randi() % 3], p.x + n.x * o, p.z + n.z * o, r.randf() * TAU, 0.0, true, r.randf_range(0.8, 1.0), 0.5)
 			if r.randf() < 0.4:
 				put(s, "d_leaves_up", p.x - n.x * r.randf_range(0.5, 1.6), p.z - n.z * r.randf_range(0.5, 1.6), r.randf() * TAU, 0.0, false, 0.95)
-		for k in 2:
-			if r.randf() > B.GUTTER * smoothstep(0.36, 0.85, v) * (1.0 if k == 0 else 0.6):
+		for k in 4:
+			if r.randf() > B.GUTTER * (0.12 + 0.88 * smoothstep(0.34, 0.8, v)) * (1.0 if k == 0 else 0.6):
 				continue
 			var o := r.randf_range(0.07, 0.36)
 			var along := r.randf_range(-0.45, 0.45)
 			var key := _pick(r, GUTTER_MIX)
 			var x := p.x + n.x * o + n.z * along
 			var z := p.z + n.z * o - n.x * along
-			put(s, key, x, z, r.randf() * TAU, 0.05, true, 0.95, 0.42 if key.begins_with("d_leaves") else 1.0)
-		if r.randf() < 0.05 * smoothstep(0.4, 0.8, v):              # was es auf den Gehweg geschafft hat
+			put(s, key, x, z, r.randf() * TAU, 0.05, true, 0.95, 0.5 if key.begins_with("d_leaves") else 1.0)
+		if r.randf() < 0.16 * smoothstep(0.35, 0.8, v):              # was es auf den Gehweg geschafft hat
 			var o := r.randf_range(0.3, 1.4)
 			put(s, _pick(r, GUTTER_MIX), p.x - n.x * o, p.z - n.z * o, r.randf() * TAU, 0.05, false, 0.9)
 
@@ -706,8 +757,8 @@ func _wall_foot(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> vo
 		var v := _noise(p.x, p.z, day % 5 + 40)
 		var e: Array = ground.edges[w[2]]
 		var corner: bool = float(w[3]) < 1.2 or float(w[3]) > float(e[2]) - 1.2
-		var dens := B.WALL * smoothstep(0.4, 0.9, v) * (1.8 if corner else 1.0)
-		for k in 2:
+		var dens := B.WALL * (0.08 + 0.92 * smoothstep(0.36, 0.82, v)) * (1.8 if corner else 1.0)
+		for k in 3:
 			if r.randf() > dens:
 				continue
 			var o := 0.12 + 0.35 * pow(r.randf(), 2.0)

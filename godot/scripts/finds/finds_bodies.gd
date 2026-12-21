@@ -121,7 +121,7 @@ func _activate(at: Vector3, radius: float) -> void:
 			if not chunks.cells.has(c):
 				continue
 			for m in chunks.cells[c]["movable"]:
-				if m["gone"]:
+				if m["gone"] or m.get("loose", false):
 					continue
 				var d := PhysProps._flat_d2(at, (m["xf"] as Transform3D).origin)
 				if d < radius * radius:
@@ -129,7 +129,17 @@ func _activate(at: Vector3, radius: float) -> void:
 	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in mini(3, best.size()):
 		if bodies.size() < B.BODY_MAX:
-			spawn(best[i][1], best[i][2])
+			if _carried((best[i][2]["xf"] as Transform3D).origin):
+				spawn(best[i][1], best[i][2])
+			else:
+				best[i][2]["loose"] = true      # bleibt Bild
+
+
+## Trägt der Boden der Physik hier? Auf der Wiese liegt er 16 cm unter dem sichtbaren Gras (`WorldBounds.DECAL_BANDS` nimmt sie aus der
+## Kollision); ein Körper fiele hindurch.
+func _carried(p: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.4, 0), p + Vector3(0, -0.06, 0), 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _shape(key: String, kind: String) -> Array:

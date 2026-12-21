@@ -1,0 +1,82 @@
+# Kleinleben (Auftrag 56, System `finds`)
+
+Straßendreck, abgestelltes Zeug und Kleinkram zum Aufheben. Das System hängt über `SYSTEMS` in `main.gd`, kennt kein anderes System und
+darf fehlen (`-- --systems=…` ohne `finds`). Vorlage für die Verteilung waren Fotos vom Platz: viel Zeug an Bordsteinkanten, Laternen,
+Hauswänden und Ladentüren, dazwischen saubere Strecken. Alle Schriften, Marken und Plakate sind erfunden.
+
+## Aufbau
+
+```
+scripts/finds/
+  finds_balance.gd   alle Stellwerte (Dichten, Sichtweiten, Werte der Funde)
+  finds_models.gd    lädt assets/finds/finds.glb, Materialien, Schicht je Modell (groß, klein, Auflage)
+  finds_ground.gd    woraus die Orte entstehen: Bodennetz, Bordsteine, Hauswände, Türen, Gleise, belegte Stellen
+  finds_plan.gd      cell(zelle, tag, wochentag) → was liegt wo, was ist zu finden (fest aus Tag und Ort)
+  finds_chunks.gd    Zellen von 32 m: planen und Netze rechnen im Hintergrund, einsetzen, einzelne Dinge ausblenden oder versetzen
+  finds_bodies.gd    was reagiert: Säcke, Kartons, Dosen, Flaschen als echte Körper; wehende Tüten, Papier hinter Autos
+  finds_pickups.gd   Funde: Glitzern, Greifen mit E, Drüberlaufen
+  finds_audio.gd     Töne (assets/audio/finds/)
+  finds_system.gd    Hinweis, Pfand, Geldbörse, Stummel, Testmenü, Spielstand (Abschnitt `finds`)
+shaders/finds*.gdshader
+tools/build_finds.py         baut Atlas und Modelle (143 Stück) in einem Lauf (Blender-Python)
+tools/build_finds_audio.py   baut die Töne (numpy)
+tools/check_finds.gd         Prüfung; `-- --zahlen=1` druckt die Mengen
+```
+
+## Wo was liegt
+
+Kein Ort steht im Code. `finds_ground.gd` liest das Bodennetz, `placement.json`, `lanes.json`, die Fassaden und die Läden; wächst die
+Karte, wächst das Kleinleben mit. `finds_plan.gd` legt daraus:
+
+| Anlass | Was |
+|---|---|
+| Rinne am Bordstein | Laub, Kippen, Becher, Dosen, Zettel, Gullydeckel; in Nestern (`NOISE`), nicht gleichmäßig |
+| Hauswand | Tüten, Flaschen, Flecken, Schriftzüge, Plakate, Schaltkästen mit Aufklebern, einzelne Räder, selten Sperrmüll („Zu verschenken“) |
+| Bordstein | Reihen großer Müllcontainer, Leihräder, Leihroller (jeder dritte liegt), Motorroller, Absperrgitter |
+| Laterne | Knäuel abgestellter Räder, Aufkleber |
+| Abfalleimer, Bank, Haltestelle | Becher, Kippen, Kaugummi, Pfandflaschen daneben |
+| Kneipe, Bar | gestapelte Klappstühle, zugeklappte Schirme, Kreidetafel, Kronkorken, Kölschflaschen, Kränze |
+| Pizzeria, Büdchen, Supermarkt | Pizzakartons, Servietten, Dosen, Kartons, Einkaufswagen |
+| Wiese | Flaschen, Decken-Reste, Laub, Kippen um die Bänke |
+| Hof und Schule (selten) | Kreidebilder, Konfetti, Hundenapf, Handschuh, Schirm |
+
+**Müllabfuhr:** Jeder Bezirk von 96 m hat seinen Wochentag (`collection_day`). Am Abend davor und am Tag selbst stehen Sackhaufen am
+Bordstein, sonst nur vereinzelte. Möbel und Graffiti bleiben immer, abgestellte Räder wechseln alle drei Tage, Müll jeden Tag.
+
+Frei bleiben Fahrbahn, Gleise (2,1 m), Türen (0,75 m, große Dinge 1,6 m), Hausgrundrisse und alles, was schon als Möbel dasteht.
+
+## Aufheben
+
+| Fund | Wert | Wie |
+|---|---|---|
+| Münzen | 1 ct bis 2 € | drüberlaufen oder E |
+| Scheine | 5, 10, 20, selten 50 € | E |
+| Pfand | 8 oder 25 ct | E; abgeben über „Pfand abgeben“ im Angebot von Büdchen und Supermarkt |
+| Joint-Stummel, Feuerzeug | drei Stummel (mit Feuerzeug zwei) ergeben einen Joint | E |
+| Geldbörse | 20 bis 65 € | E, dann behalten (Aufmerksamkeit steigt) oder beim Verkäufer oder der Streife abgeben (Finderlohn, Aufmerksamkeit sinkt) |
+
+Auf der ganzen Karte liegen je Spieltag im Mittel 40 bis 45 €. Funde sind fest aus Tag und Ort; Eingesammeltes steht im Spielstand und
+kommt am selben Tag nicht wieder. Geld ist Schwarzgeld. Ereignisse: `find_picked {kind, cent}`, `find_wallet {returned, where}`, `finds_pfand {cent}`.
+
+## Was reagiert
+
+Kommt der Spieler (zu Fuß 3,2 m, im Auto 5 m) nah heran, wird aus einem Sack, Karton, einer Dose oder Flasche im Netz ein Körper
+(`PhysProps.PropBody`), höchstens 14 zugleich und nur im Budget von `PhysBudget`. Dosen und Flaschen tritt man im Laufen weg, Säcke
+platzen bei harten Stößen. Weit weg und ruhig wandert das Ding an seiner neuen Stelle zurück ins Netz. Container, Räder und Kästen
+sind fest: ein `StaticBody3D` je Zelle auf der Ebene der beweglichen Dinge (32), also ein Hindernis für Spieler und Autos, nicht für Passanten.
+
+## Leistung
+
+Je Zelle höchstens drei Netze (Großes mit Schatten, Kleines, Auflagen) mit einem gemeinsamen Atlas, also höchstens drei Draw Calls je
+Zelle und Sichtweite je Schicht (72, 36 und 46 m). Planen und Rechnen laufen im `WorkerThreadPool`, der Hauptthread setzt nur ein.
+MESSWERTE
+
+Das System hängt nicht im Zellenstrom der Welt (`scripts/stream/`): Der schaltet fertige Knoten sichtbar, hier entstehen die Netze erst
+bei Bedarf und wechseln mit dem Spieltag.
+
+## Grenzen
+
+- Auf der Wiese liegt der Boden der Physik 16 cm unter dem sichtbaren Gras (`WorldBounds.DECAL_BANDS`, zweites Band, nimmt die Wiese mit
+  aus der Kollision). Dinge auf der Wiese liegen richtig im Bild, werden dort aber nicht zu Körpern (`_carried`).
+- Passanten laufen durch abgestellte Räder und Container hindurch, falls ihr Weg dort entlangführt.
+- Modelle nennt man in Prüfskripten nur zur Laufzeit (`load`), `--script` kennt beim Übersetzen keine Autoloads.
