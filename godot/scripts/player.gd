@@ -60,6 +60,14 @@ var damage_shake := 0.0
 # Schusswaffen (Auftrag 54): `weapon_drawn` setzt `Armory`; mit gezogener Waffe heißen die Maustasten Schießen und Zielen
 var weapon_drawn := false
 var melee_drawn := false      # Schläger oder Messer in der Hand (Auftrag 55): die Maustaste schlägt dann die Waffe, nicht die Faust (`Armory`)
+var fist_mult := 1.0          # Schlagring (Auftrag 56): Faktor auf den Faustschaden (setzt `Armory`)
+# Tragen (Auftrag 56, setzt `ActionCarry`): Tempo, Mausweg und Rennen mit einem Ding in den Händen, dazu der Anteil eines Schlags von
+# vorn, den es abfängt; `load_guard_hit` erfährt davon
+var load_speed := 1.0
+var load_look := 1.0
+var load_sprint := true
+var load_guard := 0.0
+var load_guard_hit := Callable()
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
@@ -119,8 +127,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active or not input_enabled or GameState.down:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * MOUSE_SENS)
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, deg_to_rad(-88), deg_to_rad(88))
+		rotate_y(-event.relative.x * MOUSE_SENS * load_look)
+		pitch = clampf(pitch - event.relative.y * MOUSE_SENS * load_look, deg_to_rad(-88), deg_to_rad(88))
 		head.rotation.x = pitch
 
 
@@ -137,10 +145,11 @@ func _physics_process(delta: float) -> void:
 	var acting := can_act()
 	var dir_in := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if acting else Vector2.ZERO
 	var wish := (transform.basis * Vector3(dir_in.x, 0, dir_in.y)).normalized()
-	var sprint := Input.is_action_pressed("sprint") and acting and not blocking
+	var sprint := Input.is_action_pressed("sprint") and acting and not blocking and load_sprint
 	var speed := SPRINT_SPEED if sprint else WALK_SPEED
 	if blocking:
 		speed *= 0.6
+	speed *= load_speed
 	if GameState.dizzy_left > 0.0:
 		speed *= Balance.DIZZY_SPEED
 	var accel := 38.0 if is_on_floor() else 8.0
@@ -370,7 +379,7 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 		# Rad- und Rollerfahrer im Verkehr (Auftrag 55, `riders`): der Körper entscheidet, was der Schlag bewirkt
 		var pd := fwd
 		pd.y = 0.2
-		(c as Node).call("take_punch", pd.normalized(), Balance.PUNCH_DAMAGE, global_position)
+		(c as Node).call("take_punch", pd.normalized(), Balance.PUNCH_DAMAGE * fist_mult, global_position)
 
 
 ## Schaden vom Gegner. Deckung (rechte Maustaste, Blick zum Angreifer) fängt den Großteil ab.
@@ -378,13 +387,16 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 	if GameState.down or invuln_left > 0.0:
 		return
 	var a := amount
-	if blocking:
+	if blocking or load_guard > 0.0:
 		var to_att := from_pos - global_position
 		to_att.y = 0.0
 		var fwd := -global_transform.basis.z
 		fwd.y = 0.0
 		if to_att.length() > 0.01 and fwd.normalized().dot(to_att.normalized()) > 0.35:
-			a *= 1.0 - Balance.BLOCK_REDUCTION
+			# ein Ding in beiden Händen steht zwischen dem Schlag und dem Körper (Auftrag 56)
+			a *= 1.0 - (load_guard if load_guard > 0.0 else Balance.BLOCK_REDUCTION)
+			if load_guard > 0.0 and load_guard_hit.is_valid():
+				load_guard_hit.call(amount, from_pos)
 			Sfx.play("block", -4.0)
 			hands.block_hit(clampf(amount / Balance.PED_PUNCH_DAMAGE, 0.4, 1.6))
 	GameState.hurt(a)

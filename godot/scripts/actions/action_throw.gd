@@ -5,7 +5,10 @@ extends Node
 ## das Ding sitzt dann in der rechten Hand; die linke Maustaste halten holt aus (Balken), loslassen wirft (Bogen, Wurfkraft nach
 ## Haltedauer). G legt es wieder hin. Mit gezogener Waffe ist das Ding weggesteckt und die Maustaste schießt.
 ## Treffer machen Schaden an Figuren und Beulen an Autos, Glas zersplittert (`Throwable`). Ereignisse: `throw_picked {kind}`,
-## `thrown {kind, speed}`, `throwable_hit`, `throwable_shattered`.
+## `thrown {kind, speed, mass}`, `throwable_hit`, `throwable_shattered`.
+## Auftrag 56: Das Ding liegt mit richtigem Griff in der Hand (`Hands.start_carry`, Daten `CarryBalance.HELD`), beim Ausholen deuten Punkte die
+## Flugbahn an (`ThrowArc`), und alles Größere (Kästen, Stühle, Tonnen …) hebt `ActionCarry` (`carry`) auf; es hat Vorrang vor dem Stapel.
+## Fundstücke (`FoundWeapon`): Latten, eine Brechstange und ein Schlagring liegen herum, E nimmt sie; R schlägt eine Flasche ab.
 
 var sys: ActionsSystem
 var carried: Array = []           # Arten (Strings), das letzte ist in der Hand
@@ -17,8 +20,9 @@ var thrown_total := 0
 var picked_total := 0
 var lots_spawned := 0
 var last_thrown: Throwable = null
-var _held_node: MeshInstance3D = null
-var _held_kind := ""
+var carry: ActionCarry
+var arc: ThrowArc
+var found_taken: Array = []       # Fundstücke, die schon jemand mitgenommen hat (Spielstand)
 var _spin := 1
 
 
@@ -27,20 +31,30 @@ func setup(owner_sys: ActionsSystem) -> void:
 	container = Node3D.new()
 	container.name = "Wurfdinge"
 	sys.game.add_child(container)
+	carry = ActionCarry.new()
+	carry.name = "Tragen"
+	add_child(carry)
+	carry.setup(sys)
+	arc = ThrowArc.new()
+	arc.name = "Flugbahn"
+	container.add_child(arc)
 
 
 func reset() -> void:
+	carry.drop_all()
 	carried.clear()
-	charging = false
-	charge_t = 0.0
+	found_taken.clear()
+	stop_charge()
 	_refresh_held()
+	for n in sys.get_tree().get_nodes_in_group("found_weapons"):
+		n.queue_free()
 	for n in sys.get_tree().get_nodes_in_group("throwables"):
 		n.queue_free()
 	lots_spawned = 0
 
 
 func has_item() -> bool:
-	return not carried.is_empty()
+	return not carried.is_empty() or carry.holding()
 
 
 func held_kind() -> String:
@@ -82,7 +96,10 @@ func nearest_pickup() -> Throwable:
 func hint() -> String:
 	var t := nearest_pickup()
 	if t == null:
-		return ""
+		var f := nearest_found()
+		if f != null:
+			return "E  %s nehmen" % String(WeaponDefs.get_def(f.weapon)["name"])
+		return carry.hint() if usable() and sys.player.focus == "" else ""
 	return "E  %s aufheben" % kind_name(t.kind)
 
 
@@ -102,7 +119,8 @@ static func kind_name(kind: String) -> String:
 func on_interact() -> bool:
 	var t := nearest_pickup()
 	if t == null:
-		return false
+		var f := nearest_found()
+		return take_found(f) if f != null else carry.on_interact()
 	pick_up(t)
 	return true
 
@@ -118,6 +136,10 @@ func pick_up(t: Throwable) -> void:
 
 ## G: das Ding in der Hand vor die Füße legen.
 func drop_held() -> bool:
+	stop_charge()
+	if carry.holding():
+		carry.put_down()
+		return true
 	if carried.is_empty():
 		return false
 	var kind := String(carried.pop_back())
@@ -141,13 +163,20 @@ func begin_charge() -> bool:
 
 
 ## Linke Maustaste losgelassen: werfen. Gibt das geworfene Ding zurück (oder null).
-func release() -> Throwable:
+func release() -> RigidBody3D:
 	if not charging:
 		return null
-	charging = false
-	sys.hud_ui.set_bar(false)
+	var held := charge_t
+	stop_charge()
 	if not has_item() or not usable():
 		return null
+	if carry.holding():
+		var rb := carry.throw_now(held)
+		if rb != null:
+			thrown_total += 1
+			cooldown = ActionsBalance.THROW_COOLDOWN
+		return rb
+	charge_t = held
 	return throw_now(charge_t)
 
 
@@ -173,7 +202,7 @@ func throw_now(held: float) -> Throwable:
 	cooldown = ActionsBalance.THROW_COOLDOWN
 	sys.player.hands.punch(1, "throw")                # Auftrag 56: Wurfbewegung statt Faustschlag
 	Sfx.play("whoosh", -4.0)
-	Events.send("thrown", {"kind": kind, "speed": speed})
+	Events.send("thrown", {"kind": kind, "speed": speed, "mass": float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["mass"])})
 	_refresh_held()
 	return t
 
@@ -203,46 +232,143 @@ func spawn(kind: String, pos: Vector3, vel: Vector3, variant := -1) -> Throwable
 
 func tick(delta: float) -> void:
 	cooldown = maxf(cooldown - delta, 0.0)
-	_show_held(has_item() and usable())
+	carry.tick(delta)
+	var hands: Hands = sys.player.hands
+	if not carry.holding() and carry.step == ActionCarry.Step.NONE:
+		_refresh_held()
+		hands.carry_grab = move_toward(hands.carry_grab, 1.0, delta / 0.18)
 	if charging:
 		if not has_item() or not usable():
-			charging = false
-			sys.hud_ui.set_bar(false)
+			stop_charge()
 		else:
-			charge_t = minf(charge_t + delta, ActionsBalance.THROW_CHARGE)
-			sys.hud_ui.set_bar(true, "Wurf: %s" % kind_name(held_kind()), charge_t / ActionsBalance.THROW_CHARGE, "Loslassen wirft · G weglegen", Glass.ACCENT)
-	if has_item():
+			var full := charge_full()
+			charge_t = minf(charge_t + delta, full)
+			var big := carry.holding()
+			var tip := big and carry.weight_class == "heavy"
+			var label := CarryBalance.name_of(carry.kind) if big else kind_name(held_kind())
+			sys.hud_ui.set_bar(true, "%s: %s" % ["Umstoßen" if tip else "Wurf", label], charge_t / full, "Loslassen %s · G ablegen" % ("stößt um" if tip else "wirft"), Glass.ACCENT)
+			hands.carry_charge = clampf(charge_t / full, 0.0, 1.0) * (0.4 if tip else 1.0)
+			if not tip:
+				_show_arc()
+	if carry.holding():
+		var label2 := CarryBalance.name_of(carry.kind)
+		if carry.weight_class == "heavy":
+			sys.hud_ui.set_held("%s, %d kg · Linke Maustaste: umstoßen · G: loslassen" % [label2, roundi(carry.mass)])
+		else:
+			sys.hud_ui.set_held("%s · Linke Maustaste: werfen%s · G: abstellen" % [label2, " · Rechte: Deckung" if carry.two else ""])
+	elif has_item():
 		var n := carried.size()
-		sys.hud_ui.set_held("%s%s · Linke Maustaste halten und loslassen wirft · G legt es hin" % [kind_name(held_kind()), (" ×%d" % n) if n > 1 else ""])
+		sys.hud_ui.set_held("%s%s · Linke Maustaste: werfen · G: ablegen%s" % [kind_name(held_kind()), (" ×%d" % n) if n > 1 else "", " · R: abschlagen" if held_kind() == "bottle" and can_break() else ""])
 	else:
 		sys.hud_ui.set_held("")
 
 
+func charge_full() -> float:
+	return CarryBalance.charge_time(carry.mass) if carry.holding() else ActionsBalance.THROW_CHARGE
+
+
+func stop_charge() -> void:
+	charging = false
+	charge_t = 0.0
+	arc.hide_path()
+	if sys.player.hands != null:
+		sys.player.hands.carry_charge = 0.0
+	if sys.hud_ui != null:
+		sys.hud_ui.set_bar(false)
+
+
+## Punkte der Flugbahn, wie das Ding jetzt flöge.
+func _show_arc() -> void:
+	var from: Vector3
+	var vel: Vector3
+	var skip: Array[RID] = [sys.player.get_rid()]
+	if carry.holding():
+		from = carry.launch_origin()
+		vel = carry.launch_velocity(charge_t)
+		skip.append(carry.body.get_rid())
+	else:
+		var basis: Basis = sys.player.camera.global_transform.basis
+		var speed := ActionRules.throw_speed(charge_t)
+		from = sys.player.camera.global_position - basis.z * 0.4 + basis.x * 0.16 - basis.y * 0.1
+		vel = -basis.z * speed + Vector3.UP * speed * ActionsBalance.THROW_ARC + Vector3(sys.player.velocity.x, 0.0, sys.player.velocity.z) * 0.6
+	arc.show_path(from, vel, sys.game.get_world_3d().direct_space_state, skip)
+
+
+## Gleicht das Ding in der rechten Hand mit dem Stapel ab (das große Ding in `carry` hat Vorrang).
 func _refresh_held() -> void:
+	var hands: Hands = sys.player.hands
+	if hands == null or carry.step != ActionCarry.Step.NONE:
+		return
 	var kind := held_kind()
-	if kind == _held_kind and (_held_node != null or kind == ""):
+	if hands.carry_key == kind:
 		return
-	_held_kind = kind
-	if _held_node != null and is_instance_valid(_held_node):
-		_held_node.queue_free()
-	_held_node = null
-	var hands: Node = sys.player.hands
-	var arms: Array = hands.get("arms") if hands.get("arms") != null else []
-	if kind == "" or arms.size() < 2:
+	if kind == "":
+		hands.stop_carry()
 		return
-	_held_node = MeshInstance3D.new()
-	_held_node.name = "WurfdingInHand"
-	_held_node.mesh = Throwable.mesh_for(kind, 0)
-	_held_node.position = Vector3(0.0, -0.075, -0.1)
-	_held_node.rotation = Vector3(0.0, 0.0, 0.0)
-	_held_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(arms[1] as Node3D).add_child(_held_node)
-	_held_node.visible = false
+	var node := Node3D.new()
+	node.name = "Wurfding"
+	var mi := MeshInstance3D.new()
+	mi.mesh = Throwable.mesh_for(kind, 0)
+	mi.position.y = Throwable.mesh_lift(kind)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	if not hands.start_carry(kind, node, CarryBalance.raw_shapes(CarryBalance.SHAPES[kind]), {"r": CarryBalance.GRIPS[kind]}, CarryBalance.HELD[kind]):
+		node.free()                             # Übergabe oder Handy läuft: gleich noch einmal
 
 
-func _show_held(on: bool) -> void:
-	if _held_node != null and is_instance_valid(_held_node):
-		_held_node.visible = on
+# ---------------------------------------------------------------------------------------------------- Fundstücke
+
+func nearest_found() -> FoundWeapon:
+	if not usable() or sys._armory() == null:
+		return null
+	var cam: Camera3D = sys.player.camera
+	var fwd := -cam.global_transform.basis.z
+	var best: FoundWeapon = null
+	var best_d := ActionsBalance.THROW_PICK_RANGE
+	for n in sys.get_tree().get_nodes_in_group("found_weapons"):
+		var f := n as FoundWeapon
+		if f == null or f.is_queued_for_deletion():
+			continue
+		var to := f.global_position - cam.global_position
+		var d := to.length()
+		if d < best_d and (d < 0.9 or fwd.dot(to.normalized()) > 0.45):
+			best_d = d
+			best = f
+	return best
+
+
+func take_found(f: FoundWeapon) -> bool:
+	carry.drop_all()
+	stop_charge()
+	var d := {"weapon": f.weapon, "draw": true}
+	Events.send("weapon_found", d)
+	if not bool(d.get("taken", false)):
+		return false
+	Sfx.play("cloth", -5.0)
+	found_taken.append(f.spot)
+	f.queue_free()
+	return true
+
+
+## Kann die Flasche in der Hand jetzt abgeschlagen werden?
+func can_break() -> bool:
+	return held_kind() == "bottle" and not carry.holding() and usable() and sys._armory() != null
+
+
+## R: Die Flasche am Boden abschlagen; der Hals bleibt als Waffe in der Hand.
+func break_bottle() -> bool:
+	if not can_break():
+		return false
+	stop_charge()
+	carried.pop_back()
+	_refresh_held()
+	var cam: Camera3D = sys.player.camera
+	var at := cam.global_position - cam.global_transform.basis.z * 0.5 - cam.global_transform.basis.y * 0.3
+	Throwable.burst(container, at)
+	Sfx.play("hit", -7.0)
+	Events.send("throwable_shattered", {"pos": at, "kind": "bottle"})
+	Events.send("weapon_found", {"weapon": WeaponDefs.BROKEN_BOTTLE, "draw": true})
+	return true
 
 
 # ---------------------------------------------------------------------------------------------------- Verteilung
@@ -253,6 +379,7 @@ func spawn_lots() -> int:
 	if shops == null or not shops.has_method("all_shops"):
 		return 0
 	var made := 0
+	_spawn_found(shops.call("all_shops"))
 	for s in shops.call("all_shops"):
 		if lots_spawned >= ActionsBalance.THROW_LOT_MAX:
 			break
@@ -279,3 +406,44 @@ func spawn_lots() -> int:
 			lots_spawned += 1
 			made += 1
 	return made
+
+
+## Fundstücke an festen Stellen: neben Ladentüren, fest aus dem Schlüssel des Ladens (`CarryBalance.FOUND`).
+func _spawn_found(list: Array) -> void:
+	if sys._armory() == null:
+		return
+	var order: Array = []
+	for s in list:
+		if s.get("door_pos") is Vector3:
+			order.append([ActionRules.keyed(hash(String(s.get("shop_id"))), "found"), s])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var i := 0
+	for weapon in CarryBalance.FOUND:
+		if i >= order.size():
+			return
+		var s: Variant = (order[i] as Array)[1]
+		i += 1
+		var spot := String(s.get("shop_id"))
+		if found_taken.has(spot):
+			continue
+		var key := hash(spot)
+		var door: Vector3 = s.get("door_pos")
+		for step in 8:                                # die erste freie Stelle rund um die Tür
+			var ang := (ActionRules.keyed(key, "found_ang") + step / 8.0) * TAU
+			var p := door + Vector3(cos(ang), 0.0, sin(ang)) * 1.5
+			if not sys.los(door + Vector3(0, 1.0, 0), p + Vector3(0, 1.0, 0)):
+				continue
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p + Vector3(0, -2.0, 0), 1)
+			var hit: Dictionary = sys.game.get_world_3d().direct_space_state.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			put_found(String(weapon), hit["position"], ang * 3.0, spot)
+			break
+
+
+func put_found(weapon: String, pos: Vector3, yaw: float, spot := "") -> FoundWeapon:
+	var f := FoundWeapon.create(weapon, spot)
+	container.add_child(f)
+	f.global_position = pos + Vector3(0, 0.03, 0)
+	f.rotation.y = yaw
+	return f

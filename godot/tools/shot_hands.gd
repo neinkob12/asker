@@ -189,6 +189,11 @@ func _initialize() -> void:
 		if String(a).begins_with("--only="):
 			only = String(a).substr(7)
 	var wanted := only.split(",")
+	for w in wanted:
+		# jede Nahkampfwaffe an jeder Stelle des Hiebs: `--only=plank@0,plank@39,crowbar@52` (Hundertstel; ohne Zahl: Bereitschaft)
+		if String(w).contains("@"):
+			var weapon := String(w).get_slice("@", 0)
+			poses[w] = func() -> void: hands.set_weapon(weapon)
 	for name in poses:
 		if only != "" and not wanted.has(name):
 			continue
@@ -213,10 +218,12 @@ func _initialize() -> void:
 		hands.reload_progress = -1.0
 		poses[name].call()
 		var hold := {"bat_wind": 0.28, "bat_mid0": 0.33, "bat_mid1": 0.37, "bat_mid15": 0.42, "bat_hit": 0.46, "bat_mid2": 0.54, "bat_swing": 0.62, "bat_back": 0.9, "bat_follow": 0.84, "knife_stab": 0.42}
+		if String(name).contains("@") and int(String(name).get_slice("@", 1)) > 0:
+			hold[name] = float(String(name).get_slice("@", 1)) / 100.0
 		for i in (9 if name == "gun_draw" else 70):      # Ziehen: nur ein Drittel der Zeit, mitten in der Bewegung
 			if hold.has(name):
 				hands.swing_t = float(hold[name])      # Hieb auf einer Stelle festhalten
-				hands.swing_kind = "knife" if name.begins_with("knife") else "bat"
+				hands.swing_kind = String(name).get_slice("@", 0) if String(name).contains("@") else ("knife" if name.begins_with("knife") else "bat")
 			hands.update_motion(0.016, 0.0, 0.0, hands.blocking)
 		if name == "gun_fire":
 			hands.fire_kick(0.06)

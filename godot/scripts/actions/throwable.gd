@@ -69,6 +69,7 @@ static func create(item_kind: String, item_variant := 0) -> Throwable:
 	var mi := MeshInstance3D.new()
 	mi.name = "Bild"
 	mi.mesh = mesh_for(t.kind, item_variant)
+	mi.position.y = mesh_lift(t.kind)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.add_child(mi)
 	t.add_to_group("throwables")
@@ -100,6 +101,11 @@ static func mesh_for(item_kind: String, item_variant := 0) -> Mesh:
 	b.size = Vector3(0.21, 0.065, 0.1)
 	b.material = _mat("brick", Color(0.55, 0.24, 0.18), 0.9)
 	return b
+
+
+## Dose, Stein und Ziegel sind um ihre Mitte modelliert, der Körper steht auf dem Boden (vorher steckten sie zur Hälfte darin).
+static func mesh_lift(item_kind: String) -> float:
+	return float({"stone": 0.05, "can": 0.06, "brick": 0.0325}.get(item_kind, 0.0))
 
 
 static func _mat(key: String, color: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
@@ -158,29 +164,12 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _hit_ped(ped: Pedestrian, speed: float) -> void:
-	if ped.is_protected():
-		Sfx.play_at("click", global_position, -8.0)         # Hein, der Waffenhändler und Missionsfiguren nehmen keinen Schaden
-		return
-	var dir := linear_velocity
-	if dir.length() < 0.5:
-		dir = global_position - thrower_pos
-	dir.y = 0.15
-	dir = dir.normalized()
-	var dmg := ActionRules.throw_damage(kind, speed)
-	ped.take_hit(dir, dmg, thrower_pos)
-	Events.send("throwable_hit", {"ped": ped, "kind": kind, "damage": dmg, "pos": global_position, "speed": speed})
-	Events.send("crime", {"kind": "assault", "pos": thrower_pos, "severity": 25})
-	Sfx.play_at("hit", global_position, -4.0)
+	ThrowHit.hit_ped(ped, kind, mass * speed, ActionRules.throw_damage(kind, speed), linear_velocity, global_position, thrower_pos, speed)
 
 
 func _hit_vehicle(v: Node3D, speed: float) -> void:
-	var local := v.to_local(global_position)
-	if v.has_method("apply_damage"):
-		v.call("apply_damage", clampf(speed * 0.12 * float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["damage"]), 0.4, 4.0), local)
-	var cd: Variant = v.get("car_damage")
-	if cd != null and (cd as Object).has_method("set_glass_state") and local.y > 0.8 and is_glass() == false and speed > 8.0:
-		(cd as Object).call("set_glass_state", 1)          # harte Dinge (Ziegel, Stein) lassen die Scheibe springen
-	Events.send("throwable_hit", {"vehicle": v, "kind": kind, "pos": global_position, "speed": speed, "window": local.y > 0.8})
+	# harte Dinge (Ziegel, Stein) lassen die Scheibe springen, eine Flasche nicht
+	ThrowHit.hit_vehicle(v, kind, clampf(speed * 0.12 * float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["damage"]), 0.4, 4.0), not is_glass() and speed > 8.0, global_position, speed)
 
 
 ## Zersplittert: Scherben fliegen, ein Klang, das Ding verschwindet.
@@ -193,11 +182,11 @@ func shatter() -> void:
 	Events.send("throwable_shattered", {"pos": pos, "kind": kind})
 	shattered.emit(pos)
 	if is_inside_tree():
-		_burst(get_parent(), pos)
+		burst(get_parent(), pos)
 	queue_free()
 
 
-func _burst(parent: Node, pos: Vector3) -> void:
+static func burst(parent: Node, pos: Vector3) -> void:
 	if parent == null or live_bursts >= 6:
 		return
 	live_bursts += 1

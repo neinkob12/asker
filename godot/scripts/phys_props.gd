@@ -189,6 +189,8 @@ func _physics_process(delta: float) -> void:
 				body.sleeping = true
 				continue
 			var d2 := _flat_d2(f, body.global_position)
+			if body.has_meta("carried"):
+				continue                         # jemand trägt es (Auftrag 56)
 			if d2 > deact2 and (body.sleeping or d2 > deact2 * 2.0):
 				_deactivate(e)
 

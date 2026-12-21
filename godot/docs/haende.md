@@ -112,6 +112,13 @@ Krümmung der Bahnen, Rückweg, Sprünge zwischen Bildern, Kamera), `tools/check
 Bilder aus dem Spiel), Bildfolgen `tools/shot_fight.gd -- <Ordner> --only=hook,upper --gegner --kreuz --aus-ruhe --look=tee`, von außen mit Gelenkpunkten `--oben` und `--seite`, Zahlen je Bild `tools/probe_punch.gd -- hook`. **Wer eine Bahn ändert,
 sieht sich die Bildfolge mit `--gegner` an**: Die Zahlen sagen nicht, ob ein Schlag wie ein Schlag aussieht.
 
+## Tragen (Auftrag 56)
+
+`start_carry(key, node, raw, grips, held, frame)` legt ein Ding in die Hände, `stop_carry()` nimmt es weg (Modus `CARRY`). Mit einem Griff
+(`r`) hängt es an der rechten Hand, `held` ist seine Lage im Bild. Mit zwei Griffen (`r`, `l`) folgen beide Hände der Lage, die `frame` je Bild
+liefert; die Finger rechnet derselbe Griff-Rechner wie bei den Waffen aus `raw`. `carry_grab` (0 bis 1) führt die Hände beim Zugreifen heran,
+`carry_charge` holt aus. Der Schlagring hängt am Grundglied des rechten Mittelfingers (`_set_fist`).
+
 ## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)
 
 * **Requisiten bleiben nie liegen:** Handy, Joint, Ware und Geld wechseln einander ab (`_clear_props`): Joint nehmen legt das Handy
