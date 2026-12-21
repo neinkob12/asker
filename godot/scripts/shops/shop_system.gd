@@ -621,6 +621,11 @@ func open_buy(p: ShopPlace) -> void:
 			var b: Button = game.menus.button(_ware_text(p, ware), func() -> void: _quick_buy(p, ware), 17)
 			box.add_child(b)
 			_buy_buttons.append([b, ware])
+	# Auftrag 56: andere Systeme dürfen Zeilen anhängen (Pfand, Fundsachen); jede schließt das Menü nach der Aktion
+	Events.send("shop_menu", {"shop": p, "kind": p.kind, "add": func(text: String, run: Callable) -> void:
+		box.add_child(game.menus.button(text, func() -> void:
+			run.call()
+			game.menus.close(), 17))})
 	box.add_child(game.menus.button("Gehen", func() -> void: game.menus.close(), 17))
 	game.menus.open_custom("shop_buy", box, 460.0)
 

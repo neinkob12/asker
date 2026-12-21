@@ -20,6 +20,7 @@ Ohne das Menü spielen: `-- --systems=game,traffic,tram,shops,crime`.
 | Wetter | je ein Knopf für klar, bewölkt, leichter Regen, Schauer, Gewitter, Nebel, „automatisch“, „Blitz und Donner“ | Straßenleben |
 | Leben | Gesprächsgruppe, Raucher, Straßenmusiker, Betrunkener, Lieferant, Café-Gäste (je „vor dir“), Leute wegschicken, Tauben auffliegen lassen, Radiosender wechseln, Ort „Zu den Tauben“ | Straßenleben |
 | Blut | Blut: aus / wenig / viel, Passant anschießen (Bein / Arm / Rumpf), Verletzte versorgen | Überfälle (Blut) |
+| Fundsachen | Münze, Schein, Pfandflasche, Geldbörse „vor dir“, Feuerzeug und Stummel, 10 Pfandflaschen, „Müllabfuhr: Säcke an die Straße“ | Kleinleben |
 
 Über den Knöpfen steht der Stand (Schwarzgeld, sauberes Geld, Ware, Joints, Gesundheit) und der letzte Satz, was passiert ist.
 Versetzen geht nur zu Fuß und draußen: Im Laden (der Innenraum liegt weit abseits der Karte) und im Fahrzeug würde der Zustand
