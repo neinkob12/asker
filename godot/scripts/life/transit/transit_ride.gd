@@ -141,6 +141,7 @@ func _enter(v: Node3D, q: Vector3) -> void:
 	_lock(true)
 	_net(false)
 	stats["boarded"] += 1
+	Events.send("rain_shelter", {"on": true})
 	Events.send("transit_boarded", {"kind": v.kind, "line": v.line, "dest": v.dest})
 
 
@@ -470,6 +471,7 @@ func leave(step_out: bool) -> void:
 		stats["thrown"] += 1
 	player.last_fall_speed = 0.0
 	player.was_on_floor = true
+	Events.send("rain_shelter", {"on": false})
 	Events.send("transit_left", {"kind": v.kind if v != null and is_instance_valid(v) else "", "on_foot": step_out})
 
 

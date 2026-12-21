@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bilder vom Mitfahren im echten Spiel (Auftrag 56): Bahnsteig, offene Türen, im Wagen, auf dem Sitz, Bus am Bordstein und innen.
-## Zwischen den Bildern zeichnet es nichts (`render_loop_enabled`), deshalb reicht ein Lauf für alle.
+## Zwischen den Bildern zeichnet es nichts (`disable_3d`; die Zeichenschleife ganz abzuschalten ließ den Speicher volllaufen), deshalb reicht ein Lauf für alle.
 ##   xvfb-run godot --path godot --rendering-driver vulkan --fixed-fps 60 --script tools/shot_transit_ride.gd -- --ordner=/abs [--hour=14] [--nur=bahn|bus]
 
 var main: Node
@@ -35,15 +35,15 @@ func until(cond: Callable, sec: float) -> bool:
 
 
 func shot(name: String) -> void:
-	RenderingServer.render_loop_enabled = true
-	for i in 6:
+	root.disable_3d = false
+	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png("%s/%s%s.png" % [folder, prefix, name])
 	print("Bild %s: %d Dreiecke, %d Zeichenaufrufe" % [name, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-	RenderingServer.render_loop_enabled = false
+	root.disable_3d = true
 
 
 ## Spieler an eine Stelle neben oder in das Fahrzeug `v` (Gang-Koordinaten), Blick auf `look`.
@@ -66,11 +66,11 @@ func _run() -> void:
 	prefix = _arg("vor", "")
 	root.get_node("GameState").autosave_enabled = false
 	root.get_node("GameState").save_path = "user://shot_ride_save.json"
+	root.disable_3d = true        # auch beim Aufwärmen: sonst dauert der Start ohne Grafikkarte Minuten
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"hour": _arg("hour", "14.0"), "nopatrol": "1"}
 	root.add_child(main)
 	await until(func(): return main.game_ready, 60.0)
-	RenderingServer.render_loop_enabled = false
 	player = main.player
 	ride = main.systems["transit"]
 	main.day_night.running = false
