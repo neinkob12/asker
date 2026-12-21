@@ -1767,8 +1767,8 @@ func _heal() -> void:
 		recoil = 0.0
 		recoil_dist = 0.05
 		bob = 0.0
-		for name in ["cam_rot", "cam_pos", "_shock", "_shock_v", "_cam_v", "_cam_shock", "_cam_shock_v", "_cam_follow", "_cam_p", "_cam_pv", "sway_rot", "_sway_v"]:
-			set(name, Vector3.ZERO)
+		for field in ["cam_rot", "cam_pos", "_shock", "_shock_v", "_cam_v", "_cam_shock", "_cam_shock_v", "_cam_follow", "_cam_p", "_cam_pv", "sway_rot", "_sway_v"]:
+			set(field, Vector3.ZERO)
 		if not is_finite(sway_t):
 			sway_t = 0.0
 	for i in 2:
