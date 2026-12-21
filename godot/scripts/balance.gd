@@ -80,6 +80,9 @@ const HEALTH_REGEN_PER_SECOND := 2.0
 const PUNCH_DAMAGE := 22.0
 const PUNCH_COOLDOWN := 0.5
 const PUNCH_REACH := 1.9
+const PUNCH_LUNGE := 0.7           # so weit (m) geht man höchstens mit einem Schritt in den Schlag (Auftrag 56)
+const PUNCH_STAND := 1.0           # bis auf diesen Abstand (m, Mitte zu Mitte)
+const PUNCH_SLIDE_TIME := 0.12     # so lange rutscht jemand nach einem Treffer weg (Weg je Schlag in `HandFight.STRIKES`)
 ## Spaziergang mit Richtung (siehe `Pedestrian._wander_angle`): Passanten gehen Straßen entlang, statt zufällig umzukehren.
 const WANDER_PURPOSE := true
 const WANDER_CANDIDATES := 5              # so viele Richtungen werden verglichen

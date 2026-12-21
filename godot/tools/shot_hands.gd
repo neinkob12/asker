@@ -107,6 +107,7 @@ func _initialize() -> void:
 			HandStyle.use(String(a).substr(7))      # klassik, kantig, weich, block (`scripts/hand_style.gd`)
 	var hands := Hands.new()
 	cam.add_child(hands)
+	hands.free_view = turn != 0.0 or close or study
 	hands.rotation_degrees.y = turn
 	if close:
 		cam.fov = 26.0

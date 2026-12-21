@@ -3,6 +3,8 @@ extends Node
 ## Nahkampf-Feinschliff (Auftrag 55, `actions`):
 ##  * Schwerer Schlag: Linke Maustaste halten statt tippen. Die Kraft steigt bis `HEAVY_MAX_HOLD`, mehr Schaden (`HEAVY_DAMAGE_MULT`),
 ##    ab halber Kraft wirft der Treffer die Figur um (Ragdoll). Kostet Ausdauer. Ein Tipp schlägt beim Loslassen zu wie bisher.
+##    Beim Halten holt die rechte Faust sichtbar aus (`Hands.set_charge`). Ein Tipp kurz vor Ende des Cooldowns geht nicht verloren
+##    (`PUNCH_BUFFER`), er kommt, sobald die Faust wieder frei ist (Auftrag 56).
 ##  * Schlagkombination: Der dritte Tipp-Schlag innerhalb `COMBO_WINDOW` ist stärker (`COMBO_THIRD_MULT`).
 ##  * Ausweichen: A oder D zweimal antippen oder Alt + Richtung. Kurzer Schritt (`DODGE_DISTANCE`) mit Unverwundbarkeit
 ##    (`Player.invuln_left`, `DODGE_INVULN`).
@@ -26,6 +28,9 @@ var pending_third := false
 var pending_t := 0.0
 var counts := {"heavy": 0, "third": 0, "dodge": 0, "shove": 0, "shove_fall": 0, "bonus_damage": 0.0}
 var last_shove_force := 0.0
+var _queued := 0.0                     # gemerkter Schlag: so lange war die Taste gehalten
+var _queue_t := 0.0                    # so lange gilt er noch
+var _shove_ped: Pedestrian = null      # wartet auf das Trefferbild des Schubsens
 var _used := false
 var _tap_left := -1.0
 var _tap_right := -1.0
@@ -35,6 +40,7 @@ var _clock := 0.0
 func setup(owner_sys: ActionsSystem) -> void:
 	sys = owner_sys
 	Events.on("punch_hit", _on_punch_hit)
+	sys.player.hands.strike_contact.connect(_on_strike_contact)
 
 
 func _exit_tree() -> void:
@@ -49,6 +55,8 @@ func reset() -> void:
 	combo_t = 0.0
 	dodge_left = 0.0
 	pending_t = 0.0
+	_queue_t = 0.0
+	_shove_ped = null
 	if sys != null and sys.player != null:
 		sys.player.invuln_left = 0.0
 
@@ -85,6 +93,10 @@ func end_hold() -> bool:
 	sys.hud_ui.set_bar(false)
 	if not punch_ready():
 		return false
+	if sys.player.punch_cooldown > 0.0 and sys.player.punch_cooldown <= ActionsBalance.PUNCH_BUFFER:
+		_queued = hold_t
+		_queue_t = ActionsBalance.PUNCH_BUFFER + 0.05
+		return false
 	return punch_after(hold_t)
 
 
@@ -95,7 +107,7 @@ func punch_after(held: float) -> bool:
 		power = 0.0
 	var count := combo + 1 if combo_t > 0.0 else 1               # zählt erst, wenn der Schlag auch ausgeführt wird (nicht im Cooldown)
 	var third := power <= 0.0 and count >= 3
-	if not sys.player.punch_now():
+	if not sys.player.punch_now(power):
 		return false
 	if power > 0.0 or third:
 		combo = 0
@@ -152,6 +164,7 @@ func dodge(dir: Vector3) -> bool:
 	spend(ActionsBalance.STAMINA_DODGE)
 	counts["dodge"] = int(counts["dodge"]) + 1
 	Sfx.play("whoosh", -7.0)
+	sys.player.hands.lean(dodge_dir.dot(sys.player.global_transform.basis.x), ActionsBalance.DODGE_TIME)
 	return true
 
 
@@ -190,13 +203,35 @@ func shove_target() -> Pedestrian:
 	return null
 
 
-## Schubst `ped` (Wucht aus dem Tempo des Spielers). Gibt die Wucht zurück (0 = nichts passiert).
-func shove(ped: Pedestrian) -> float:
+## Taste F: Beide Hände stoßen vor, geschubst wird im Trefferbild (`_on_strike_contact`).
+func begin_shove(ped: Pedestrian) -> bool:
+	if not shove_ok(ped) or sys.player.hands.is_busy() or sys.player.weapon_drawn or sys.player.melee_drawn:
+		return shove(ped) > 0.0                        # mit einer Waffe in der Hand wie bisher sofort
+	_shove_ped = ped
+	sys.player.hands.shove()
+	return true
+
+
+func _on_strike_contact(kind: String, _side: int, _power: float) -> void:
+	if kind != "shove" or _shove_ped == null:
+		return
+	var ped := _shove_ped if is_instance_valid(_shove_ped) else null
+	_shove_ped = null
+	if ped != null and sys.flat_dist(ped.global_position, sys.player.global_position) <= ActionsBalance.SHOVE_RANGE + 0.4 and shove(ped, false) > 0.0:
+		sys.player.hands.strike_landed(1.0)
+
+
+func shove_ok(ped: Pedestrian) -> bool:
 	if not ActionsBalance.MELEE_ENABLED or ped == null or not is_instance_valid(ped) or ped.dead or ped.is_protected():
-		return 0.0
+		return false
 	if shove_cd > 0.0 or not can_spend(ActionsBalance.STAMINA_SHOVE) or not sys.player.can_act():
-		return 0.0
-	if ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.DEAD]:
+		return false
+	return not (ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.DEAD])
+
+
+## Schubst `ped` sofort (Wucht aus dem Tempo des Spielers). Gibt die Wucht zurück (0 = nichts passiert).
+func shove(ped: Pedestrian, animate := true) -> float:
+	if not shove_ok(ped):
 		return 0.0
 	var pl: Vector3 = sys.player.global_position
 	var dir := ped.global_position - pl
@@ -208,7 +243,8 @@ func shove(ped: Pedestrian) -> float:
 	shove_cd = ActionsBalance.SHOVE_COOLDOWN
 	spend(ActionsBalance.STAMINA_SHOVE)
 	counts["shove"] = int(counts["shove"]) + 1
-	sys.player.hands.punch(0)
+	if animate:
+		sys.player.hands.shove()
 	Sfx.play("whoosh", -5.0)
 	if force >= ActionsBalance.SHOVE_RAGDOLL_FROM:
 		counts["shove_fall"] = int(counts["shove_fall"]) + 1
@@ -239,20 +275,29 @@ func tick(delta: float) -> void:
 			stamina = minf(stamina + ActionsBalance.STAMINA_REGEN * delta, ActionsBalance.STAMINA_MAX)
 		_dodge_input()
 		if Input.is_action_just_pressed("shove"):
-			shove(shove_target())
+			begin_shove(shove_target())
 	else:
 		stamina = minf(stamina + ActionsBalance.STAMINA_REGEN * delta, ActionsBalance.STAMINA_MAX)
 	if dodge_left > 0.0:
 		var step := minf(delta, dodge_left)
 		p.move_and_collide(dodge_dir * (ActionsBalance.DODGE_DISTANCE / ActionsBalance.DODGE_TIME) * step)
 		dodge_left -= delta
+	if _queue_t > 0.0:
+		_queue_t -= delta
+		if punch_ready() and p.punch_cooldown <= 0.0:
+			_queue_t = 0.0
+			punch_after(_queued)
+	var wind := 0.0
 	if holding:
 		if not punch_ready():
 			holding = false
 			sys.hud_ui.set_bar(false)
 		else:
 			hold_t = minf(hold_t + delta, ActionsBalance.HEAVY_MAX_HOLD + 0.2)
+			if can_spend(ActionsBalance.STAMINA_HEAVY):
+				wind = clampf((hold_t - ActionsBalance.HEAVY_SHOW_HOLD) / (ActionsBalance.HEAVY_MAX_HOLD - ActionsBalance.HEAVY_SHOW_HOLD), 0.0, 1.0)
 			if hold_t >= ActionsBalance.HEAVY_MIN_HOLD and can_spend(ActionsBalance.STAMINA_HEAVY):
 				sys.hud_ui.set_bar(true, "Schwerer Schlag", ActionRules.heavy_power(hold_t), "Loslassen schlägt zu", Glass.DANGER)
+	p.hands.set_charge(wind)
 	sys.hud_ui.set_stamina(stamina / ActionsBalance.STAMINA_MAX, _used, delta)
 	_used = false
