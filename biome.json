@@ -12,7 +12,9 @@
       "!**/screenshots",
       "!**/package-lock.json",
       "!**/public/spielstaende",
-      "!**/src/audio/piper/vendor"
+      "!**/src/audio/piper/vendor",
+      "!godot",
+      "!docs/recherche/laeden-chlodwigplatz.json"
     ]
   },
   "formatter": {

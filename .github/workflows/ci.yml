@@ -7,7 +7,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # Playwright hat für 26.04 noch kein Chromium
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
         run: npm run template:smoke
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # Playwright hat für 26.04 noch kein Chromium
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
