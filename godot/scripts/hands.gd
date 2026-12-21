@@ -1066,8 +1066,10 @@ func set_reload(progress: float) -> void:
 ## Hieb mit Schläger oder Messer (gehört immer zur Waffe in der Hand, `_kind` ist nur zur Lesbarkeit beim Aufrufer). Gibt die
 ## Dauer zurück, 0 wenn es nichts zu schwingen gibt.
 func swing(_kind := "") -> float:
-	if weapon_id == "" or weapon_hold == "pistol" or weapon_hold == "two_hand" or swing_t >= 0.0:
+	if weapon_id == "" or weapon_hold == "pistol" or weapon_hold == "two_hand" or (swing_t >= 0.0 and swing_t < HandsBalance.SWING_AGAIN):
 		return 0.0
+	if swing_t >= 0.0:
+		_cancel_swing()                   # der Nachschwung ist fast vorbei: Der nächste Hieb setzt dort an
 	# die Bewegung gehört zur Waffe in der Hand: eine andere `kind` ändert daran nichts, das Signal meldet die wirkliche Art
 	var k := weapon_id if (HandsBalance.SWING_TIMES as Dictionary).has(weapon_id) else ""
 	if k == "":

@@ -15,8 +15,8 @@ extends RefCounted
 
 # --- Haltungen ---
 const REST := {"k": Vector3(0.27, -0.42, -0.42), "h": Vector3(-0.12, 0.3, -1.0), "b": Vector3(0.75, 0.65, 0.1), "e": Vector3(0.36, -0.62, -0.1), "c": 0.45}
-const GUARD := {"k": Vector3(0.15, -0.105, -0.5), "h": Vector3(-0.22, 0.86, -0.46), "b": Vector3(0.7, -0.15, -0.7), "e": Vector3(0.235, -0.48, -0.36)}
-const BLOCK := {"k": Vector3(0.088, -0.005, -0.42), "h": Vector3(-0.1, 1.0, -0.08), "b": Vector3(0.45, 0.0, -0.9), "e": Vector3(0.15, -0.42, -0.42)}
+const GUARD := {"k": Vector3(0.165, -0.13, -0.56), "h": Vector3(-0.22, 0.86, -0.46), "b": Vector3(0.7, -0.15, -0.7), "e": Vector3(0.25, -0.5, -0.4), "s": 0.92}
+const BLOCK := {"k": Vector3(0.092, -0.01, -0.47), "h": Vector3(-0.1, 1.0, -0.08), "b": Vector3(0.45, 0.0, -0.9), "e": Vector3(0.155, -0.43, -0.45), "s": 0.92}
 const RUN := {"k": Vector3(0.24, -0.35, -0.46), "h": Vector3(-0.25, 0.45, -0.85), "b": Vector3(0.95, 0.3, 0.0), "e": Vector3(0.36, -0.55, -0.12), "c": 0.75}
 const CHARGE := {"k": Vector3(0.235, -0.15, -0.36), "h": Vector3(-0.32, 0.5, -0.8), "b": Vector3(0.75, 0.6, 0.05), "e": Vector3(0.42, -0.36, -0.12)}
 const COVER := Vector3(-0.035, 0.03, 0.05)       # so weit geht die andere Faust beim Schlag zum Kinn (Zuschlag auf die Deckung)
@@ -75,9 +75,9 @@ const STRIKES := {
 	"shove": {"side": 1, "both": true, "wind": 0.06, "hit": 0.14, "len": 0.5, "ease": 1.5, "push": 0.0, "dir": Vector3(0, 0.1, 1), "stop": 0.07,
 		"keys": {
 			"wind": {"k": Vector3(0.14, -0.13, -0.36), "h": Vector3(-0.1, 1.0, -0.2), "b": Vector3(0.1, 0.25, 1.0), "e": Vector3(0.28, -0.45, -0.2), "c": 0.2},
-			"via": Vector3(0.12, -0.08, -0.55),
-			"hit": {"k": Vector3(0.095, 0.0, -0.66), "h": Vector3(-0.12, 1.0, -0.18), "b": Vector3(0.05, 0.2, 1.0), "e": Vector3(0.24, -0.36, -0.34), "c": 0.06, "s": 1.1},
-			"past": {"k": Vector3(0.09, 0.0, -0.72), "h": Vector3(-0.12, 0.9, -0.45), "b": Vector3(0.05, 0.45, 0.9), "e": Vector3(0.22, -0.34, -0.38), "c": 0.06, "s": 1.1}},
+			"via": Vector3(0.125, -0.15, -0.5),
+			"hit": {"k": Vector3(0.1, -0.12, -0.62), "h": Vector3(-0.12, 1.0, -0.18), "b": Vector3(0.05, 0.2, 1.0), "e": Vector3(0.24, -0.36, -0.34), "c": 0.06, "s": 1.1},
+			"past": {"k": Vector3(0.095, -0.12, -0.68), "h": Vector3(-0.12, 0.9, -0.45), "b": Vector3(0.05, 0.45, 0.9), "e": Vector3(0.22, -0.34, -0.38), "c": 0.06, "s": 1.1}},
 		"cam": {"wind": Vector3(0.5, 0.0, 0.0), "hit": Vector3(-1.2, 0.0, 0.0), "shock": Vector3(1.6, 0.0, 0.5)}},
 }
 

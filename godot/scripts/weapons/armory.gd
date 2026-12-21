@@ -744,7 +744,9 @@ func _physics_process(delta: float) -> void:
 		if _strike_left <= 0.0:
 			_melee_state = ""
 			if melee_drawn():
-				resolve_melee(_strike_charge)
+				var out := resolve_melee(_strike_charge)
+				if String(out.get("kind", "none")) != "none" and hands.has_method("swing_landed"):
+					hands.call("swing_landed", float(out.get("power", 1.0)))      # Auftrag 56: Halt und Rückprall im Trefferbild
 	# Im Auto, auf dem Rad oder am Boden steckt die Waffe weg
 	if armed() and (game.player_mode() != "" or GameState.down):
 		if GameState.down or game.player_mode() != "car" or not car_ok_fn.is_valid() or not bool(car_ok_fn.call()):

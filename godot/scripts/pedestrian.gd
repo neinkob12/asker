@@ -1775,6 +1775,11 @@ func zone_of(hit_pos: Vector3) -> String:
 
 ## Figuren, die das Spiel braucht, nehmen keinen Schaden und lassen sich nicht bedrohen: Hein (Gruppe `dealer`), der
 ## Waffenhändler (`arms_dealer`) und alle in der Gruppe `protected` (Kontakte der Missionen).
+## Steht auf eigenen Beinen (nicht am Fallen, Liegen oder Aufstehen)? Nur dann schiebt ein Schlag die Figur (Auftrag 56).
+func on_feet() -> bool:
+	return not dead and not (state in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER, State.DEAD, State.SIT])
+
+
 func is_protected() -> bool:
 	return is_in_group("dealer") or is_in_group("arms_dealer") or is_in_group("protected")
 

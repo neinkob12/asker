@@ -107,6 +107,7 @@ const SHELL_SEED := 5501
 ## (`check_melee_feel` prüft das), der dritte Schlüssel mit `hit` in den Bahnen unten liegt auf derselben Zeit.
 const SWING_TIMES := {"bat": 0.64, "knife": 0.38}          # Dauer eines Hiebes (ohne Halt beim Treffer)
 const SWING_HIT_AT := {"bat": 0.375, "knife": 0.2632}      # Anteil der Dauer, an dem der Treffer zählt (Signal `swing_hit`)
+const SWING_AGAIN := 0.7            # ab diesem Anteil darf der nächste Hieb beginnen (der Halt beim Treffer verlängert den Hieb über den Cooldown hinaus)
 const SWING_STOP := {"bat": 0.085, "knife": 0.05}          # Halt beim Treffer (s)
 const SWING_CAM := {                                       # Kameradrehung (Grad: Nicken hoch, Gieren links, Rollen links) wie in `HandFight`
 	"bat": {"wind": Vector3(0.6, -1.8, -1.0), "hit": Vector3(-0.8, 2.6, 1.6), "shock": Vector3(1.4, -1.8, -1.2)},
@@ -246,8 +247,8 @@ const KNIFE_READY := {"p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9,
 const KNIFE_KEYS := [
 	{"t": 0.0, "p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
 	{"t": 0.11, "p": Vector3(0.384, -0.354, -0.36), "d": Vector3(-0.12, 0.94, -0.3), "e": Vector3(0.0, -0.3, -0.94)},     # zurückziehen
-	{"t": 0.2632, "ease": "in", "p": Vector3(0.128, -0.274, -0.66), "d": Vector3(-0.1, 0.74, -0.66), "e": Vector3(0.0, -0.66, -0.74)},   # Stoß
-	{"t": 0.42, "p": Vector3(0.176, -0.29, -0.6), "d": Vector3(-0.12, 0.7, -0.7), "e": Vector3(0.0, -0.7, -0.7)},
+	{"t": 0.2632, "ease": "in", "p": Vector3(0.05, -0.185, -0.66), "d": Vector3(-0.16, 0.8, -0.6), "e": Vector3(-0.1, -0.6, -0.8)},   # Stoß
+	{"t": 0.42, "p": Vector3(0.075, -0.2, -0.62), "d": Vector3(-0.16, 0.79, -0.62), "e": Vector3(-0.1, -0.62, -0.79)},
 	{"t": 1.0, "p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
 ]
 const MELEE_BREATH := 0.006          # Waffe in Ruhe schwankt leicht

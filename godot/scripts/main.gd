@@ -656,11 +656,11 @@ func _dev_game_args() -> void:
 				player.blocking = true
 			"punch":
 				h.punch_len = 1e6
-				h.punch_t = 0.45
+				h.punch_t = h.contact_ratio()          # Trefferbild (Auftrag 56)
 				h.punch_side = 1
 			"punchl":
 				h.punch_len = 1e6
-				h.punch_t = 0.45
+				h.punch_t = h.contact_ratio("", 0)
 				h.punch_side = 0
 			"handover":
 				h.start_handover(9999.0, true)
