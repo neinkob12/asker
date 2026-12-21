@@ -75,7 +75,17 @@ sind fest: ein `StaticBody3D` je Zelle auf der Ebene der beweglichen Dinge (32),
 
 Je Zelle höchstens drei Netze (Großes mit Schatten, Kleines, Auflagen) mit einem gemeinsamen Atlas, also höchstens drei Draw Calls je
 Zelle und Sichtweite je Schicht (72, 36 und 46 m). Planen und Rechnen laufen im `WorkerThreadPool`, der Hauptthread setzt nur ein.
-MESSWERTE
+
+Gemessen (20.12.2026, Software-Grafik 960×540, acht Blicke auf Augenhöhe, jeweils mit und ohne `finds`; der Rechner war stark belegt):
+
+| | ohne | mit | dazu |
+|---|---|---|---|
+| Draw Calls | 761 bis 1390 | 794 bis 1413 | 23 bis 68 |
+| Dreiecke | 236 000 bis 582 000 | 334 000 bis 685 000 | 26 000 bis 139 000 |
+| Knoten | | | rund 265 (32 Zellen) |
+| Skriptzeit je Bild beim Rennen (7 m/s) | | | 0,22 ms (`_process`) + 0,20 ms (Körper) im Mittel, p95 je unter 0,5 ms |
+
+Eine Zelle zu planen kostet rund 20 ms im Hintergrund; ihre drei Netze kommen in drei Bildern nacheinander.
 
 Das System hängt nicht im Zellenstrom der Welt (`scripts/stream/`): Der schaltet fertige Knoten sichtbar, hier entstehen die Netze erst
 bei Bedarf und wechseln mit dem Spieltag.

@@ -27,6 +27,9 @@ const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "
 		"bike_rent": Vector3(0.9, 0.95, 0.35)}
 
 var plan: FindsPlan
+var _beat := 0
+var _hungry := true
+var staged: Array = []                   # Netze, die noch eingesetzt werden: [Zelle, Schicht, Daten, Knoten der Zelle]
 var cells := {}                          # Vector2i -> {day, nodes, items, loot, movable, verts}
 var pending := {}                        # Vector2i -> {task, out}
 var day := 0
@@ -40,8 +43,15 @@ func update(at: Vector3) -> void:
 	view = at
 	if plan == null or at.length() > B.MAP_LIMIT:
 		return
-	_collect_done()
+	if staged.is_empty():
+		_collect_done()
+	else:
+		_stage()
+	_beat += 1
+	if not _hungry and _beat % 6 != 0:
+		return                              # alles da: nur jedes sechste Bild nachsehen
 	var want := _missing()
+	_hungry = not want.is_empty()
 	while pending.size() < B.MAX_TASKS and not want.is_empty():
 		_start(want.pop_front())
 	for c in cells.keys():
@@ -95,12 +105,14 @@ func _collect_done() -> void:
 		WorkerThreadPool.wait_for_task_completion(box["task"])
 		pending.erase(c)
 		if int(box["day"]) == day:
-			_install(c, box["out"])
+			_install(c, box["out"], true)
 			return                          # höchstens eine Zelle je Bild
 
 
 ## Alles im Umkreis sofort bauen (Start, Sprung, Prüfungen).
 func flush(radius := B.LOAD_RADIUS) -> void:
+	while not staged.is_empty():
+		_stage()
 	for c in pending.keys():
 		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
 		if int(pending[c]["day"]) == day:
@@ -152,34 +164,19 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 	return {"pos": pos, "uv": uv, "col": col, "movable": movable, "loot": res["loot"], "items": items, "origin": origin, "day": for_day}
 
 
-func _install(c: Vector2i, d: Dictionary) -> void:
+## `slow`: die drei Netze kommen in drei Bildern nacheinander, damit keine Zelle ein Bild lang aufhält.
+func _install(c: Vector2i, d: Dictionary, slow := false) -> void:
 	var t0 := Time.get_ticks_usec()
 	if cells.has(c):
 		_free_cell(c)
 	var nodes: Array = [null, null, null]
 	for layer in 3:
-		var v: PackedVector3Array = d["pos"][layer]
-		if v.is_empty():
+		if (d["pos"][layer] as PackedVector3Array).is_empty():
 			continue
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = v
-		a[Mesh.ARRAY_TEX_UV] = d["uv"][layer]
-		a[Mesh.ARRAY_COLOR] = d["col"][layer]
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		mesh.surface_set_material(0, M.decal() if layer == M.LAYER_DECAL else M.solid())
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.position = d["origin"]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if layer == M.LAYER_BIG else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Sichtweite misst Godot ab der Mitte der Zelle: der halben Zellbreite wegen kommt sie obendrauf
-		mi.visibility_range_end = [B.VIEW_BIG, B.VIEW_SMALL, B.VIEW_DECAL][layer] + B.CELL * 0.5
-		mi.visibility_range_end_margin = B.VIEW_FADE
-		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		add_child(mi)
-		nodes[layer] = mi
-		stats["tris"] += floori(v.size() / 3.0)
+		if slow:
+			staged.append([c, layer, d, nodes])
+		else:
+			nodes[layer] = _mesh_node(d, layer)
 	var solid := _solid_body(d["items"], d["origin"])
 	if solid != null:
 		add_child(solid)
@@ -191,6 +188,38 @@ func _install(c: Vector2i, d: Dictionary) -> void:
 	stats["upload_us"] = us
 	stats["upload_max_us"] = maxi(stats["upload_max_us"], us)
 	cell_ready.emit(c)
+
+
+func _stage() -> void:
+	var e: Array = staged.pop_front()
+	var t0 := Time.get_ticks_usec()
+	(e[3] as Array)[e[1]] = _mesh_node(e[2], e[1])
+	var us := Time.get_ticks_usec() - t0
+	stats["upload_us"] = us
+	stats["upload_max_us"] = maxi(stats["upload_max_us"], us)
+
+
+func _mesh_node(d: Dictionary, layer: int) -> MeshInstance3D:
+	var v: PackedVector3Array = d["pos"][layer]
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_TEX_UV] = d["uv"][layer]
+	a[Mesh.ARRAY_COLOR] = d["col"][layer]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.surface_set_material(0, M.decal() if layer == M.LAYER_DECAL else M.solid())
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = d["origin"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if layer == M.LAYER_BIG else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Sichtweite misst Godot ab der Mitte der Zelle: der halben Zellbreite wegen kommt sie obendrauf
+	mi.visibility_range_end = [B.VIEW_BIG, B.VIEW_SMALL, B.VIEW_DECAL][layer] + B.CELL * 0.5
+	mi.visibility_range_end_margin = B.VIEW_FADE
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(mi)
+	stats["tris"] += floori(v.size() / 3.0)
+	return mi
 
 
 ## Was im Weg steht, ist fest: ein Körper je Zelle mit je einem Quader. Ebene der Gegenstände (32), damit nur der Spieler und
@@ -219,6 +248,7 @@ func _solid_body(items: Array, origin: Vector3) -> StaticBody3D:
 
 
 func _free_cell(c: Vector2i) -> void:
+	staged = staged.filter(func(w: Array) -> bool: return w[0] != c)
 	var e: Dictionary = cells[c]
 	for n in e["nodes"]:
 		if n != null:
