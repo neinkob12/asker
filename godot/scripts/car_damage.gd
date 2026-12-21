@@ -72,6 +72,13 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 			glass_material = m as StandardMaterial3D
 			_glass_base = glass_material.albedo_color
 		_surfaces.append({"arrays": arrays, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m, "name": name})
+	for sf in _surfaces:
+		var o: PackedVector3Array = sf["orig"]
+		if o.size() > 0:
+			var b := AABB(o[0], Vector3.ZERO)
+			for v in o:
+				b = b.expand(v)
+			sf["box"] = b
 	if glass_min_z > 1e8:
 		glass_min_z = -size.z * 0.15
 		glass_max_z = size.z * 0.3
@@ -84,13 +91,31 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 
 func rebuild() -> void:
 	var out := ArrayMesh.new()
+	# Leistung (20.12.2026): Nur Punkte, die das Biegen oder ein fehlendes Teil überhaupt treffen kann, laufen durch `_bent`;
+	# der Rest wird übernommen. Vorher lief jeder Punkt (rund 6000 je Auto) zweimal je Unfall durch eine Skriptfunktion.
+	var front_lim := -INF
+	if _bend_front > 0.001:
+		front_lim = maxf(hood_back_z, -size.z * 0.5 + 0.42)
+	var rear_lim := INF
+	if _bend_rear > 0.001:
+		rear_lim = minf(trunk_front_z, size.z * 0.5 - 0.42)
+	var any_lost := not _lost.is_empty()
 	for sf in _surfaces:
 		var arrays: Array = sf["arrays"]
 		var cur: PackedVector3Array = sf["cur"]
-		var shaped := PackedVector3Array()
-		shaped.resize(cur.size())
-		for i in cur.size():
-			shaped[i] = _bent(cur[i])
+		var shaped: PackedVector3Array
+		if any_lost:
+			shaped = PackedVector3Array()
+			shaped.resize(cur.size())
+			for i in cur.size():
+				shaped[i] = _bent(cur[i])
+		else:
+			shaped = cur.duplicate()
+			if front_lim > -INF or rear_lim < INF:
+				for i in cur.size():
+					var v := cur[i]
+					if v.z < front_lim or v.z > rear_lim:
+						shaped[i] = _bent_core(v)
 		arrays[Mesh.ARRAY_VERTEX] = shaped
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var s := out.get_surface_count() - 1
@@ -101,13 +126,18 @@ func rebuild() -> void:
 
 
 ## Beule: Punkte im Umkreis von `local_point` rutschen in Stoßrichtung (`local_dir`) und knittern leicht.
-func dent(local_point: Vector3, local_dir: Vector3, amount: float) -> void:
+## `now` false: das Mesh erst beim nächsten `rebuild` (oder `set_bend`) neu bauen (ein Unfall baut so nur einmal).
+func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) -> void:
 	var radius := 0.55 + amount * 0.016
 	var depth := minf(amount * 0.0065, _max_dent)
 	var dir := local_dir.normalized()
 	for sf in _surfaces:
 		var cur: PackedVector3Array = sf["cur"]
 		var orig: PackedVector3Array = sf["orig"]
+		# Teile, deren Hülle (mit größtmöglicher Beule) die Kugel nicht erreicht, bleiben unberührt
+		var box: AABB = sf.get("box", AABB())
+		if box.size != Vector3.ZERO and not box.grow(radius + _max_dent).has_point(local_point):
+			continue
 		for i in cur.size():
 			var v := cur[i]
 			var d := v.distance_to(local_point)
@@ -124,7 +154,8 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float) -> void:
 				nv = orig[i] + off.normalized() * _max_dent
 			cur[i] = nv
 		sf["cur"] = cur
-	rebuild()
+	if now:
+		rebuild()
 
 
 ## Größte Verschiebung eines Punktes gegenüber dem heilen Auto (m), ohne Biegen von Haube und Stoßstange.

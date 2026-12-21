@@ -65,6 +65,10 @@ func _drive(route: Dictionary) -> void:
 		for k in steps:
 			dense.append(a.lerp(b, float(k) / steps))
 	dense.append(pts[pts.size() - 1])
+	# Strecken, die an der Randwand beginnen (Kartenrand bei ±220 m): erst innerhalb der Wand starten, sonst steht das Auto beim
+	# Absetzen in der Wand (Jolt hebt es dann auf die Wand, die alte Physik schob es zur Seite)
+	while dense.size() > 4 and (absf((dense[0] as Vector3).x) > EDGE_WALL - 3.0 or absf((dense[0] as Vector3).z) > EDGE_WALL - 3.0):
+		dense.remove_at(0)
 	var first: Vector3 = dense[0]
 	var dir: Vector3 = ((dense[3] if dense.size() > 3 else dense[1]) as Vector3) - first
 	dir.y = 0.0

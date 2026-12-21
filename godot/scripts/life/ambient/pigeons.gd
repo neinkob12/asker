@@ -82,7 +82,7 @@ func _find_homes() -> void:
 		var tries := 0
 		while homes.size() < 5 and tries < 400:
 			tries += 1
-			var p := NavigationServer3D.map_get_random_point(map, 1, true)
+			var p := NavPoints.random_point(map)
 			if Vector2(p.x - origin.x, p.z - origin.z).length() > 55.0:
 				continue
 			var near := false

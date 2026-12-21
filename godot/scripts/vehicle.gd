@@ -638,7 +638,7 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 		pull = clampf(pull + signf(local_point.x) * front_w * amount / 40.0, -1.0, 1.0)
 	var dir := Vector3(0, 0.15, 0) - local_point
 	dir.y *= 0.3
-	car_damage.dent(local_point, dir, amount)
+	car_damage.dent(local_point, dir, amount, false)        # das Mesh baut `set_bend` gleich danach (einmal je Unfall)
 	car_damage.set_bend(smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_front), smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_rear), local_point.x)
 	body_mi.mesh = car_damage.mesh
 	shake = clampf(shake + amount * Balance.CAR_SHAKE_PER_DAMAGE, 0.0, 1.0)

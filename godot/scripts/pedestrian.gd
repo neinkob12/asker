@@ -26,6 +26,10 @@ const ANIM_WALK_SPEED := 0.85
 const ANIM_JOG_SPEED := 5.0
 const ANIM_GAIT_RATE := 4.0              # Mischraum Stehen/Gehen/Joggen: höchstens so viel je Sekunde (0,25 s von Stehen bis Gehen)
 const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
+## Leistung (20.12.2026): Wer still auf festem Boden steht, rechnet die Kollision nur jeden n-ten Physikschritt (`_slide`).
+## `move_and_slide` war der größte Posten im Physikschritt (0,1 bis 0,25 ms je Figur), und die meisten Figuren stehen.
+const STILL_SLIDE_EVERY := 8
+const STILL_SPEED := 0.03                # m/s: langsamer gilt als still
 const LOOK_RANGE := 9.0                 # so nah muss der Spieler sein, damit jemand ihn ansieht
 const LOOK_MAX_YAW := deg_to_rad(75.0)
 const LOOK_MAX_PITCH := deg_to_rad(28.0)
@@ -54,6 +58,9 @@ var anim_acc := 0.0
 var lod_tick := 0
 var lod_every := 1
 var lod_timer := 0.0
+var _still_ticks := 0
+var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
+var _vis_frame := -1
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var anim_tree: AnimationTree
@@ -284,6 +291,9 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
 	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)
+	# Leistung (20.12.2026): Die seltener gerechneten Animationen (mittlere und ferne Figuren, `_update_lod`) verteilen sich über
+	# die Bilder, statt alle im selben Bild zu rechnen (fest aus dem Seed, ohne einen Wurf zu verbrauchen)
+	lod_tick = absi(seed_value * 7919) % 8
 
 
 func _build_tree() -> void:
@@ -388,13 +398,22 @@ func _physics_process(delta: float) -> void:
 		State.SIT:
 			_do_sit(delta)
 	_tick_wounds(delta)   # Wunden (Blut, Verbluten) laufen auch bei weit entfernten Figuren weiter
-	if detail == 0:
-		_update_look(delta)
-	if detail < 2:
-		_update_layers(delta)
-		_update_lod(delta)
-		if figure_life != null:
-			figure_life.step(delta)
+	# Leistung (20.12.2026): Blick, Gesten, Animation und Mimik sind reine Optik. Holt die Engine in einem Bild mehrere
+	# Physikschritte nach (unter 60 FPS), rechnet die Optik nur im ersten davon, mit der seither vergangenen Zeit. Vorher lief
+	# sie in jedem Schritt: je langsamer das Bild, desto mehr Schritte, desto langsamer das nächste Bild (Abwärtsspirale).
+	_vis_acc += delta
+	var pf := Engine.get_process_frames()
+	if pf != _vis_frame:
+		_vis_frame = pf
+		var vd := _vis_acc
+		_vis_acc = 0.0
+		if detail == 0:
+			_update_look(vd)
+		if detail < 2:
+			_update_layers(vd)
+			_update_lod(vd)
+			if figure_life != null:
+				figure_life.step(vd)
 	_update_gun(delta)
 	_update_wallet(delta)
 	if phone != null:
@@ -418,6 +437,17 @@ func _avoid(desired: Vector3) -> Vector3:
 	return Vector3(safe_velocity.x, 0.0, safe_velocity.z)
 
 
+## `move_and_slide` mit Sparregel: Steht die Figur still auf festem Boden (kein fahrender Untergrund), reicht jeder
+## `STILL_SLIDE_EVERY`-te Schritt; sobald sie sich bewegt oder den Boden verliert, rechnet sie wieder jeden Schritt.
+func _slide() -> void:
+	if is_on_floor() and absf(velocity.x) < STILL_SPEED and absf(velocity.z) < STILL_SPEED \
+			and get_platform_velocity() == Vector3.ZERO and _still_ticks < STILL_SLIDE_EVERY - 1:
+		_still_ticks += 1
+		return
+	_still_ticks = 0
+	move_and_slide()
+
+
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -429,7 +459,7 @@ func _do_pause(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0, 5 * delta)
 	velocity.z = move_toward(velocity.z, 0, 5 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
 	_set_move_anim(speed_now)
 	pause_time -= delta
@@ -616,7 +646,7 @@ func _do_move(delta: float, speed: float) -> void:
 	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
 	_apply_gravity(delta)
 	var from_pos := global_position
-	move_and_slide()
+	_slide()
 	_curb_help(from_pos, target_vel, delta)
 	if state == State.FLEE and flee_min > 0.0:
 		_watch_flee(delta)
@@ -766,7 +796,7 @@ func _do_stand(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0, 10 * delta)
 	velocity.z = move_toward(velocity.z, 0, 10 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
 	_set_move_anim(speed_now)
 	var pl := _player()
@@ -846,7 +876,7 @@ func _do_order(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
 	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
@@ -881,7 +911,7 @@ func _do_fight(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0, 12 * delta)
 		velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	_face(yaw_to(pl.global_position), delta, 10.0)
 	_set_move_anim(speed_now)
@@ -1070,7 +1100,7 @@ func _do_stagger(delta: float) -> void:
 	stagger_vel = stagger_vel.move_toward(Vector3.ZERO, delta * 5.0)
 	velocity.x = stagger_vel.x
 	velocity.z = stagger_vel.z
-	move_and_slide()
+	_slide()
 	lod_tick = lod_every
 	if state_time > STAGGER_TIME:
 		start_ragdoll(hit_dir * 1.6 + Vector3(0, 0.3, 0), true)
@@ -1251,7 +1281,7 @@ func _do_getup(delta: float) -> void:
 	_apply_gravity(delta)
 	velocity.x = 0
 	velocity.z = 0
-	move_and_slide()
+	_slide()
 	var seq_len: float = blend.seq[blend.seq.size() - 1][0]
 	# erst weich aus der Ragdoll-Lage in die Abfolge, am Ende weich in die Animation
 	blend.seq_time = minf(state_time, seq_len)
@@ -1295,7 +1325,7 @@ func _fade_and_respawn() -> void:
 	blend.seq_time = -1.0
 	blend.seq = []
 	var map := get_world_3d().navigation_map
-	var p := NavigationServer3D.map_get_random_point(map, 1, true)
+	var p := NavPoints.random_point(map)
 	global_position = p
 	collision_layer = 8
 	anim_tree.active = true
@@ -1938,7 +1968,7 @@ func _do_threat(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0, 12 * delta)
 	velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
 	_set_move_anim(speed_now)
 	_face(yaw_to(threat_from), delta, 5.0)
@@ -2003,7 +2033,7 @@ func _do_aim(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0, 12 * delta)
 	velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
 	_set_move_anim(speed_now)
 	_face(yaw_to(aim_target), delta, 9.0)
@@ -2322,7 +2352,7 @@ func _do_crawl(delta: float) -> void:
 	velocity.x = crawl_dir.x * sp
 	velocity.z = crawl_dir.z * sp
 	_apply_gravity(delta)
-	move_and_slide()
+	_slide()
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	if crawl_left <= 0.0:
 		crawling = false

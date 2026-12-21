@@ -137,10 +137,23 @@ static func build(skeleton: Skeleton3D) -> PhysicalBoneSimulator3D:
 	return sim
 
 
+## Leistung (20.12.2026): Nachschlagen über eine Tabelle am Simulator (Meta `pb_map`), statt jedes Mal alle Kinder zu
+## durchsuchen (beim Sturz einer Figur sonst Tausende Durchläufe). Fehlt ein Name, wird die Tabelle neu gebaut.
 static func body(sim: PhysicalBoneSimulator3D, bone: String) -> PhysicalBone3D:
-	for c in sim.get_children():
-		if c is PhysicalBone3D and c.bone_name == bone:
-			return c
+	var m: Dictionary = sim.get_meta(&"pb_map", {})
+	var pb: Variant = m.get(bone)
+	if pb != null and is_instance_valid(pb) and (pb as Node).get_parent() == sim:
+		return pb as PhysicalBone3D
+	if m.has(bone) or m.is_empty() or int(sim.get_meta(&"pb_count", -1)) != sim.get_child_count():
+		m = {}
+		for c in sim.get_children():
+			if c is PhysicalBone3D:
+				m[String(c.bone_name)] = c
+		sim.set_meta(&"pb_map", m)
+		sim.set_meta(&"pb_count", sim.get_child_count())
+		pb = m.get(bone)
+		if pb != null:
+			return pb as PhysicalBone3D
 	return null
 
 

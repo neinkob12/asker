@@ -126,6 +126,9 @@ const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spiel
 const PUSH_HEAVY_MASS := 60.0        # ab dieser Masse wird das Schieben deutlich zäher
 const PUSH_MAX_DV := 0.9             # größter Geschwindigkeitszuwachs eines Körpers durch einen Schritt des Spielers (m/s)
 const PUSH_TORQUE := 0.35            # Hebelarm des Anrempelns (1 = am Berührpunkt, 0 = im Schwerpunkt): Gehen schiebt, Rennen kippt
+const PUSH_HIT_HEIGHT := 0.8         # hohe Gegenstände trifft der Körper so weit oben (Anteil ihrer Höhe) …
+const PUSH_HIP_Y := 0.95             # … aber nie höher als die Hüfte (m über dem Fuß des Gegenstands)
+const PUSH_TIP_SPEED := [4.0, 6.5]   # m/s Annäherung: darunter (Gehen) greift der Stoß unten an, darüber (Rennen) oben
 const PUNCH_PROP_SPEED := 5.5        # Geschwindigkeit, die ein Schlag einem leichten Gegenstand gibt
 const PROP_SOUND_MIN_IMPACT := 1.6   # Geschwindigkeitsänderung (m/s), ab der ein Gegenstand klingt
 const PROP_SOUND_RADIUS := 25.0

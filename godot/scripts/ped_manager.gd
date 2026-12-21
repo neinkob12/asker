@@ -41,13 +41,14 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 		await get_tree().physics_frame
 		waited += 1
 	var map := region.get_world_3d().navigation_map
+	NavPoints.setup(region.navigation_mesh, region.global_transform, map)     # schnelle Zufallspunkte (Leistung, 20.12.2026)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4711
 	total = count
 	# Alle Orte zuerst würfeln (immer dieselbe Reihenfolge), gebaut wird nur, was nahe am Betrachter liegt, und nicht alles in einem Bild
 	var recs: Array = []
 	for i in count:
-		var p := NavigationServer3D.map_get_random_point(map, 1, true)
+		var p := NavPoints.random_point(map)
 		recs.append({"i": i, "seed": 1000 + i, "pos": p, "yaw": 0.0, "name": "Passant%d" % i})
 	var view := _view_point()
 	var built := 0
