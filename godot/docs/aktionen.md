@@ -102,7 +102,36 @@ Wie es sich anfühlt (Auftrag 56, Bewegungen in `haende.md`, Abschnitt „Faustk
 mit bis zu `Balance.PUNCH_LUNGE` (0,7 m) in den Schlag, wenn jemand knapp zu weit weg steht (nicht beim Zurückweichen, nicht in der Luft), und
 Getroffene rutschen je nach Schlag 10 bis 20 cm weg, beim Haken zur Seite, und ihr Kopf fliegt in Schlagrichtung.
 
+## Hochheben, tragen, werfen (Auftrag 56)
+
+`action_carry.gd` (`ActionCarry`, Kind von `ActionThrow`) macht jedes lose Ding greifbar: alles in der Gruppe `physprops`, das ein
+`PhysProps.PropBody` ist. Wer neue Dinge auf die Straße legt, muss nichts anmelden; ein Eintrag in `CarryBalance.KINDS` gibt Namen, Lage und
+Griffpunkte, ohne Eintrag fassen die Hände die Kollisionsform an den Seiten.
+
+| Klasse | Masse | Beispiele | Verhalten |
+|---|---|---|---|
+| leicht | bis 2,5 kg | Flasche, Dose, Karton | rennen geht, weiter Wurf |
+| mittel | bis 16 kg | Hütchen, Stuhl, Tisch, Aufsteller, Kasten, Fahrrad | beide Hände, kein Rennen, langsamer gehen und umsehen, kürzerer Wurf |
+| schwer | bis 42 kg | Mülltonne | schleppen (40 % Gehtempo, kostet Ausdauer), Maustaste stößt um |
+| zu schwer | darüber | Pflanzkübel | kurzer Versuch, dann „Zu schwer: Pflanzkübel, 55 kg“ |
+
+* **E** hebt an, **linke Maustaste** halten holt aus (Balken, Punkte der Flugbahn aus `ThrowArc`), loslassen wirft, **G** stellt ab,
+  **rechte Maustaste** hebt das Ding als Deckung: Es fängt von vorn 88 % eines Schlags ab, ohne Heben 45 %.
+* Beidhändig bleibt das Ding ein echter Körper, der mit begrenztem Tempo zur Stelle vor dem Bauch gezogen wird. Deshalb hält ihn jede Wand
+  auf, und Schweres hinkt beim Drehen nach. Klemmt es, weicht der Spieler zurück; hängt es fest, rutscht es aus den Fingern.
+* Es fällt beim Ziehen einer Waffe, Einsteigen, Telefonieren, Sterben, bei der Festnahme und wenn die Kraft ausgeht. Im Spielstand steht es nicht.
+* Treffer rechnet `ThrowHit` aus Masse × Tempo: Zucken, ab `HIT_FALL` Umfallen, Beule, Scheibe; schwere Einschläge verscheuchen Umstehende.
+  Das Verbrechen geht über `crime` an die Fahndung.
+* **Fundstücke** (`FoundWeapon`): vier Latten, eine Brechstange, ein Schlagring neben festen Ladentüren. Mitgenommenes steht im Spielstand (`found`).
+* **Flasche abschlagen:** mit einer Flasche in der Hand R, übrig bleibt die Waffe `broken_bottle`.
+* **Auswahlrad:** Das Ding in den Händen meldet sich über `wheel_collect` im Fach „Werfen“.
+* Wer Körper aus der Welt räumt, lässt solche mit `has_meta("carried")` in Ruhe.
+
+Zahlen: `carry_balance.gd`. Prüfung: `tools/check_carry.gd` (Bilder mit `-- --bilder=<Ordner>`, Auswahl über die Umgebungsvariable `NUR`).
+
 ## Ereignisse
+Neu mit Auftrag 56: `carry_started {kind, mass, class, pos}`, `carry_ended {kind, pos, thrown}`, `carry_failed {kind, mass}`,
+`carry_blocked {kind, amount}`, `weapon_found {weapon, draw}` (hört `crime`, setzt `taken`), `thrown` mit `mass`, `throwable_hit` mit `power`, `fell`.
 
 Gesendet: `robbery_ped {ped, loot, success, resisted}`, `pickpocket {ped, loot, success}`, `crime {kind: "robbery_ped" | "pickpocket"}`,
 `ped_cry {pos}`, `driveby_shot {pos, dir, weapon, spread}`, `throw_picked {kind}`, `thrown {kind, speed}`, `throwable_hit`,

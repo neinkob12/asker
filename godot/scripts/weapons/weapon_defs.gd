@@ -38,6 +38,10 @@ extends RefCounted
 ##   bleed_dps / bleed_time   Blutung nach einem Treffer (Schaden je Sekunde, Dauer), `bleed_kills` = darf töten
 ##   witness_radius  so weit sehen Passanten einen Treffer und rennen weg (Meter, 0 = niemand)
 ##   swing_kind      Name für `hands.swing(kind)`; `camera_kick` Kamerasprung nach dem Schlag (Grad, negativ = nach unten)
+##   durability      Treffer, bis sie zerbricht (0 oder ohne Angabe: hält ewig); `Armory.wear` zählt, die Anzeige nennt den Zustand
+## Faustwaffe (`fist`, Schlagring): Man schlägt mit den Fäusten weiter (alle Schläge aus `HandFight`), nur härter: `mult` Faktor auf
+##   `Balance.PUNCH_DAMAGE`.
+## Preis 0: Der Händler führt sie nicht, man findet sie auf der Straße oder macht sie selbst (Flasche in der Hand, R).
 const FISTS := "fists"
 const PISTOL := "pistol"
 const REVOLVER := "revolver"
@@ -45,9 +49,13 @@ const SHOTGUN := "shotgun"
 const SMG := "smg"
 const BAT := "bat"
 const KNIFE := "knife"
+const CROWBAR := "crowbar"
+const KNUCKLES := "knuckles"
+const PLANK := "plank"
+const BROKEN_BOTTLE := "broken_bottle"
 
-## Reihenfolge der Auswahl: Tasten 1 bis 6 und Mausrad. Ein Eintrag hier ohne Eintrag in `DEFS` wird ignoriert.
-const ORDER := ["pistol", "revolver", "shotgun", "smg", "bat", "knife"]
+## Reihenfolge der Auswahl: Tasten 1 bis 9 und 0, dazu das Mausrad. Ein Eintrag hier ohne Eintrag in `DEFS` wird ignoriert.
+const ORDER := ["pistol", "revolver", "shotgun", "smg", "bat", "knife", "crowbar", "knuckles", "plank", "broken_bottle"]
 
 ## Munitionsarten: Die Reserve gehört der Art, nicht der Waffe (Pistole und Maschinenpistole teilen sich 9 mm).
 ## `pack` Schuss je Packung, `price` Preis einer Packung beim Händler, `reserve_max` so viel trägt man.
@@ -150,6 +158,61 @@ const DEFS := {
 		"price": 90.0,
 		"sound": "knife",
 	},
+	"crowbar": {
+		"short": "Eisen", "name": "Brechstange", "ranged": false, "hold": "melee_one", "silent": true,
+		"blurb": "Ein halber Meter Stahl mit Haken. Schneller als Holz, und Blech mag sie gar nicht.",
+		"damage": 38.0, "zones": {"head": 1.8, "torso": 1.0, "legs": 0.75},
+		"melee": {
+			"reach": 1.9, "arc_deg": 32.0, "windup": 0.2, "cooldown": 0.56,
+			"charge_max": 0.4, "charge_mult": 1.45, "speed_mult": 0.3,
+			"impulse": 4.0, "stun": true, "bleed_dps": 0.0, "bleed_time": 0.0, "bleed_kills": false,
+			"swing_kind": "crowbar", "camera_kick": -1.0, "witness_radius": 13.0,
+		},
+		"loudness": 9.0, "crime": "assault",
+		"vehicle_damage": 9.0, "prop_impulse": 6.0,
+		"price": 140.0,
+		"sound": "bat",
+	},
+	"knuckles": {
+		"short": "Ring", "name": "Schlagring", "ranged": false, "hold": "", "silent": true,
+		"blurb": "Passt in jede Tasche. Aus einem Schlag wird ein Argument.",
+		"damage": 22.0, "zones": {"head": 1.0, "torso": 1.0, "legs": 1.0},
+		"fist": {"mult": 1.8},
+		"loudness": 6.0, "crime": "assault",
+		"vehicle_damage": 0.0, "prop_impulse": 1.0,
+		"price": 110.0,
+		"sound": "bat",
+	},
+	"plank": {
+		"short": "Latte", "name": "Holzlatte", "ranged": false, "hold": "melee_swing", "silent": true,
+		"blurb": "Vom Sperrmüll. Hält ein gutes Dutzend Treffer, dann ist es Brennholz.",
+		"damage": 40.0, "zones": {"head": 1.7, "torso": 1.0, "legs": 0.7}, "durability": 14,
+		"melee": {
+			"reach": 2.3, "arc_deg": 28.0, "windup": 0.3, "cooldown": 0.84,
+			"charge_max": 0.6, "charge_mult": 1.6, "speed_mult": 0.4,
+			"impulse": 5.0, "stun": true, "bleed_dps": 0.0, "bleed_time": 0.0, "bleed_kills": false,
+			"swing_kind": "plank", "camera_kick": -1.6, "witness_radius": 14.0,
+		},
+		"loudness": 9.0, "crime": "assault",
+		"vehicle_damage": 2.5, "prop_impulse": 5.5,
+		"price": 0.0,
+		"sound": "bat",
+	},
+	"broken_bottle": {
+		"short": "Scherbe", "name": "Abgebrochene Flasche", "ranged": false, "hold": "melee_one", "silent": true,
+		"blurb": "Eine Flasche, ein Schlag auf die Kante. Hält nicht lange.",
+		"damage": 18.0, "zones": {"head": 2.0, "torso": 1.0, "legs": 0.6}, "durability": 8,
+		"melee": {
+			"reach": 1.5, "arc_deg": 28.0, "windup": 0.13, "cooldown": 0.46,
+			"charge_max": 0.0, "charge_mult": 1.0, "speed_mult": 0.3,
+			"impulse": 1.0, "stun": false, "bleed_dps": 3.0, "bleed_time": 6.0, "bleed_kills": false,
+			"swing_kind": "broken_bottle", "camera_kick": 0.4, "witness_radius": 10.0,
+		},
+		"loudness": 5.0, "crime": "assault",
+		"vehicle_damage": 0.8, "prop_impulse": 0.8,
+		"price": 0.0,
+		"sound": "knife",
+	},
 }
 
 
@@ -179,7 +242,7 @@ static func allowed(id: String) -> bool:
 		return false
 	if not ArmsBalance.ENABLED:
 		return id == PISTOL
-	if is_melee(id) and not ArmsBalance.MELEE_ENABLED:
+	if (is_melee(id) or is_fist(id)) and not ArmsBalance.MELEE_ENABLED:
 		return false
 	return true
 
@@ -190,6 +253,20 @@ static func is_ranged(id: String) -> bool:
 
 static func is_melee(id: String) -> bool:
 	return get_def(id).get("melee") is Dictionary
+
+
+## Faustwaffe: Man schlägt mit den Fäusten weiter, nur härter (Schlagring).
+static func is_fist(id: String) -> bool:
+	return get_def(id).get("fist") is Dictionary
+
+
+static func fist_mult(id: String) -> float:
+	return float((get_def(id)["fist"] as Dictionary).get("mult", 1.0)) if is_fist(id) else 1.0
+
+
+## Treffer, die sie aushält (0 = hält ewig).
+static func durability(id: String) -> int:
+	return int(get_def(id).get("durability", 0))
 
 
 static func is_auto(id: String) -> bool:

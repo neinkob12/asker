@@ -136,7 +136,7 @@ func _on_punch_hit(d: Dictionary) -> void:
 		return
 	var dir: Vector3 = d.get("dir", Vector3.FORWARD)
 	var mult := ActionRules.punch_damage(1.0, pending_power, pending_third)
-	var extra := Balance.PUNCH_DAMAGE * (mult - 1.0)
+	var extra := Balance.PUNCH_DAMAGE * sys.player.fist_mult * (mult - 1.0)
 	if extra > 0.0 and not ped.is_protected():
 		counts["bonus_damage"] = float(counts["bonus_damage"]) + extra
 		ped.health -= extra
@@ -205,6 +205,8 @@ func shove_target() -> Pedestrian:
 
 ## Taste F: Beide Hände stoßen vor, geschubst wird im Trefferbild (`_on_strike_contact`).
 func begin_shove(ped: Pedestrian) -> bool:
+	if sys.throwing.carry.two_handed():
+		return false                                   # beide Hände sind voll
 	if not shove_ok(ped) or sys.player.hands.is_busy() or sys.player.weapon_drawn or sys.player.melee_drawn:
 		return shove(ped) > 0.0                        # mit einer Waffe in der Hand wie bisher sofort
 	_shove_ped = ped
@@ -269,9 +271,9 @@ func tick(delta: float) -> void:
 	p.invuln_left = maxf(p.invuln_left - delta, 0.0)
 	if p.active and p.can_act() and ActionsBalance.MELEE_ENABLED:
 		var run := Vector2(p.velocity.x, p.velocity.z).length()
-		if Input.is_action_pressed("sprint") and run > Player.WALK_SPEED + 0.6:
+		if Input.is_action_pressed("sprint") and p.load_sprint and run > Player.WALK_SPEED + 0.6:
 			spend(ActionsBalance.STAMINA_SPRINT * delta)
-		else:
+		elif not sys.throwing.carry.straining():             # wer schleppt, erholt sich nicht (Auftrag 56)
 			stamina = minf(stamina + ActionsBalance.STAMINA_REGEN * delta, ActionsBalance.STAMINA_MAX)
 		_dodge_input()
 		if Input.is_action_just_pressed("shove"):

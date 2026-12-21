@@ -459,7 +459,7 @@ func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
 
 func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	var ped := target as Pedestrian
-	ped.take_hit(dir, Balance.PUNCH_DAMAGE, player.global_position)
+	ped.take_hit(dir, Balance.PUNCH_DAMAGE * player.fist_mult, player.global_position)
 	if patrol != null:
 		patrol.on_fight(player.global_position)
 	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})

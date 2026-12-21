@@ -14,7 +14,7 @@ signal swing_finished(kind: String)
 ## Wer den Treffer auswertet, tut es hier und meldet mit `strike_landed` zurück, dass getroffen wurde (Halt, Rückprall, Kamerastoß).
 signal strike_contact(kind: String, side: int, power: float)
 
-enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE }
+enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE, CARRY }
 
 const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag oben
 
@@ -113,6 +113,20 @@ var _was_floor := true
 var _fall_speed := 0.0
 var _player_body: Node
 static var _flash_tex: ImageTexture
+
+# Tragen (Auftrag 56): Etwas liegt in einer Hand (klein, hängt an der Hand) oder in beiden (groß, die Hände folgen dem Ding)
+var carry_key := ""                  # "" = nichts, sonst die Art des Dings
+var carry_two := false
+var carry_node: Node3D               # Bild des Dings (Kind der rechten Hand bzw. der Hände)
+var carry_grab := 0.0                # 0..1: wie weit die Hände am Ding sind (beim Hochheben)
+var carry_charge := 0.0              # 0..1: Ausholen zum Wurf
+var carry_frame := Callable()        # beidhändig: `() -> Transform3D`, Lage des Dings in der Welt
+var _carry_raw: Array = []
+var _carry_grips: Dictionary = {}    # Griffe des Getragenen (wie `HandsBalance.GRIPS`, unter eigenen Schlüsseln)
+var _carry_from: Array = [{}, {}]    # Haltung beider Hände beim Zugreifen
+var _carry_xf := Transform3D.IDENTITY   # Lage des Dings im Raum der Hände
+var _fist_node: Node3D               # Schlagring an der rechten Faust
+var fist_id := ""
 
 # Faustkampf und Trägheit (Auftrag 56): Zustände von Schlag, Halt, Rückprall, Kamera und Nachlaufen beim Umsehen
 var cur_e: Array = [Vector3(-0.3, -0.5, 0.0), Vector3(0.3, -0.5, 0.0)]     # Ellbogen je Hand (Raum der Hände), aus der Haltung
@@ -232,6 +246,10 @@ func warm_grips() -> void:
 ## Baut beide Arme neu (beim Start und wenn sich der Look ändert); eine gezogene Waffe bleibt in der Hand.
 func _build_all() -> void:
 	var keep := weapon_id
+	var keep_fist := fist_id
+	if carry_node != null and is_instance_valid(carry_node) and carry_node.get_parent() != self and carry_node.get_parent() != null:
+		carry_node.get_parent().remove_child(carry_node)       # das Ding in der Hand überlebt den Umbau
+	_fist_node = null
 	for a in arms:
 		a.queue_free()
 		remove_child(a)
@@ -262,6 +280,12 @@ func _build_all() -> void:
 		prop_goods.visible = mode == Mode.HANDOVER and _handover_goods
 	if prop_cash != null:
 		prop_cash.visible = mode == Mode.HANDOVER and not _handover_goods
+	if carry_key != "":
+		prop_shapes[_carry_grip_key(1)] = _carry_raw
+		if not carry_two:
+			arms[1].add_child(carry_node)
+	if keep_fist != "":
+		_set_fist(keep_fist)
 	if keep != "":
 		var h := weapon_hold
 		var drawn := _draw_cur
@@ -553,6 +577,8 @@ func _pose_for(i: int) -> Dictionary:
 			item = "joint" if right else ""
 		Mode.PHONE:
 			item = "phone" if right else ""
+	if mode == Mode.CARRY:
+		return _carry_pose(i)
 	if item != "":
 		# etwas in der Hand: vom Gegenstand aus gedacht (er liegt richtig im Bild), die Hand ergibt sich aus dem Griff
 		var ps: Dictionary = HandsBalance.PROPS[item]
@@ -564,12 +590,13 @@ func _pose_for(i: int) -> Dictionary:
 
 
 ## Haltung der leeren Hand im Kamerabild.
-func _stance(i: int) -> Dictionary:
-	if mode == Mode.BLOCK:
+func _stance(i: int, as_mode := -1) -> Dictionary:
+	var m := mode if as_mode < 0 else as_mode
+	if m == Mode.BLOCK:
 		var bl := HandFight.resolve(HandFight.BLOCK, i)
 		bl["k"] = (bl["k"] as Vector3) + Vector3(0.0, -0.02, 0.06) * _block_push
 		return bl
-	if mode == Mode.GUARD:
+	if m == Mode.GUARD:
 		var g := HandFight.resolve(HandFight.GUARD, i)
 		var k: Vector3 = g["k"]
 		# Deckung federt im Stand: beide Fäuste kreisen klein und versetzt, wie bei jemandem, der auf den Ballen steht
@@ -591,7 +618,7 @@ func _stance(i: int) -> Dictionary:
 		return g
 	var out := HandFight.resolve(HandFight.REST, i)
 	var run := smoothstep(HandsBalance.RUN_FROM, 1.0, walk_amount)
-	if run > 0.0 and mode == Mode.REST:
+	if run > 0.0 and m == Mode.REST:
 		# Rennen: Die Arme pumpen gegengleich, die Fäuste kommen im Takt der Schritte von unten ins Bild
 		out = HandFight.mix(out, HandFight.resolve(HandFight.RUN, i), run)
 		var sw := sin(bob + i * PI)
@@ -601,10 +628,17 @@ func _stance(i: int) -> Dictionary:
 
 # --- Griffe ---
 
+## Angaben eines Griffs: aus den Daten oder vom Ding, das gerade getragen wird.
+func grip_data(key: String) -> Dictionary:
+	if _carry_grips.has(key):
+		return _carry_grips[key]
+	return (HandsBalance.GRIPS as Dictionary).get(key, {})
+
+
 ## Lage der Hand im Raum des Gegenstands (in echten Metern, `s` ist der Maßstab des Gegenstands): Achsen der Hand `x` und `z`,
 ## der Punkt `palm` der Hand liegt auf `at` (siehe `HandsBalance.GRIPS`). `extra` verschiebt den Griffpunkt (bewegliche Teile).
 func _hand_in_item(key: String, s: float, extra := Vector3.ZERO) -> Transform3D:
-	var g: Dictionary = (HandsBalance.GRIPS as Dictionary).get(key, {})
+	var g: Dictionary = grip_data(key)
 	if g.is_empty():
 		return Transform3D.IDENTITY
 	var b: Basis
@@ -640,7 +674,7 @@ func _grip_of(key: String, side: int) -> PackedFloat32Array:
 	var ck := "%s:%d:%s" % [key, side, HandStyle.id]
 	if _grip_cache.has(ck):
 		return _grip_cache[ck]
-	var g: Dictionary = (HandsBalance.GRIPS as Dictionary).get(key, {})
+	var g: Dictionary = grip_data(key)
 	var open := HandGrip.from_curl(PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0]))
 	var out := open
 	if g.has("curl"):
@@ -680,7 +714,7 @@ func grip_report() -> Array:
 	var out: Array = []
 	for i in 2:
 		var key := grip_key[i]
-		if key == "" or (HandsBalance.GRIPS as Dictionary).get(key, {}).has("curl"):
+		if key == "" or grip_data(key).has("curl"):
 			continue
 		var shapes := grip_shapes(key, i)
 		HandGrip.pose(skeletons[i], i, _grip_of(key, i))
@@ -693,7 +727,7 @@ func grip_report() -> Array:
 
 ## Formen des gegriffenen Gegenstands im Raum der Hand `side` (für den Griff-Rechner und die Prüfung).
 func grip_shapes(key: String, side: int) -> Array:
-	var g: Dictionary = (HandsBalance.GRIPS as Dictionary).get(key, {})
+	var g: Dictionary = grip_data(key)
 	if prop_shapes.has(key):
 		return HandGrip.place(prop_shapes[key] as Array, _hand_in_item(key, 1.0).affine_inverse())
 	if weapon_node == null:
@@ -825,7 +859,12 @@ func set_weapon(id: String, hold := "") -> void:
 		# die Hände sind noch nicht gebaut: merken, was verlangt wurde, `_ready` zieht die Waffe dann
 		_pending = [id, hold] if (id != "" and WeaponModels.has(id)) else []
 		return
-	if id == "" or not WeaponModels.has(id):
+	var fist := WeaponDefs.is_fist(id)
+	if fist_id != "" and not (fist and id == fist_id):
+		_set_fist("")
+	if fist and fist_id == "":
+		_set_fist(id)
+	if fist or id == "" or not WeaponModels.has(id):
 		gun_drawn = false
 		if weapon_id != "" and _draw_cur > 0.0:
 			_holstering = true            # die Waffe wandert erst nach unten aus dem Bild, dann geht es zurück in die Ruhe
@@ -849,6 +888,11 @@ func set_weapon(id: String, hold := "") -> void:
 	mode = Mode.GUN
 	punch_t = -1.0
 	_holstering = false
+
+
+## Einhändige Nahkampfwaffe: Die freie Linke hält die Deckung.
+func _one_handed() -> bool:
+	return weapon_hold == "knife" or weapon_hold == "melee_one"
 
 
 func _hold_of(id: String, hold: String) -> String:
@@ -1179,6 +1223,124 @@ func stop_phone() -> void:
 		mode = Mode.REST
 
 
+# --- Tragen (Auftrag 56) ---
+
+## Nimmt ein Ding in die Hände. `node` ist sein Bild (Ursprung wie beim Körper), `raw` die groben Formen (`CarryBalance.raw_shapes`),
+## `grips` die Griffe {"r": …, "l": …} (nur `r` = eine Hand, das Ding hängt an ihr; dann gilt `held` als Lage im Bild). Beidhändig
+## liefert `frame` je Bild die Lage des Dings in der Welt, die Hände folgen ihr. Gibt false zurück, wenn gerade etwas anderes läuft.
+func start_carry(key: String, node: Node3D, raw: Array, grips: Dictionary, held := {}, frame := Callable()) -> bool:
+	if arms.size() < 2 or is_busy():
+		return false
+	stop_carry()
+	carry_key = key
+	carry_two = grips.has("l")
+	carry_node = node
+	carry_frame = frame
+	carry_grab = 0.0
+	carry_charge = 0.0
+	_carry_raw = raw
+	_carry_grips = {_carry_grip_key(1): grips["r"]}
+	prop_shapes[_carry_grip_key(1)] = raw
+	if carry_two:
+		_carry_grips[_carry_grip_key(0)] = grips["l"]
+		prop_shapes[_carry_grip_key(0)] = raw
+		add_child(node)
+		carry_frame_now()
+	else:
+		_carry_grips["held"] = held
+		arms[1].add_child(node)
+		node.transform = _hand_in_item(_carry_grip_key(1), 1.0).affine_inverse()
+	for i in 2:
+		_carry_from[i] = {"p": cur_p[i], "r": cur_r[i], "j": (cur_j[i] as PackedFloat32Array).duplicate(), "e": cur_e[i], "el": cur_el[i], "ik": cur_ik[i], "s": 0.0, "f": cur_f[i]}
+	punch_t = -1.0
+	_strike_on = false
+	guard_time = 0.0
+	return true
+
+
+## Legt das Bild des Dings weg (der Körper gehört dem Aufrufer).
+func stop_carry() -> void:
+	carry_grab = 0.0
+	carry_charge = 0.0
+	if carry_node != null and is_instance_valid(carry_node):
+		carry_node.queue_free()
+		if carry_node.get_parent() != null:
+			carry_node.get_parent().remove_child(carry_node)
+	carry_node = null
+	for side in 2:
+		prop_shapes.erase(_carry_grip_key(side))
+	carry_key = ""
+	carry_two = false
+	carry_frame = Callable()
+	_carry_grips = {}
+	if mode == Mode.CARRY:
+		mode = Mode.REST
+
+
+func _carry_grip_key(side: int) -> String:
+	return "carry_%s_%s" % [carry_key, "l" if side == 0 else "r"]
+
+
+## Lage des Dings im Raum der Hände aus seiner Lage in der Welt holen und das Bild dorthin legen.
+func carry_frame_now() -> void:
+	if not carry_two or not carry_frame.is_valid() or not is_inside_tree():
+		return
+	var xf: Transform3D = carry_frame.call()
+	if not xf.is_finite():
+		return
+	_carry_xf = global_transform.affine_inverse() * xf
+	if carry_node != null and is_instance_valid(carry_node):
+		carry_node.transform = _carry_xf
+
+
+func _carry_pose(i: int) -> Dictionary:
+	if not carry_two:
+		if i == 0:
+			return _fist_pose(_stance(0, Mode.BLOCK if blocking else Mode.REST))
+		var ps: Dictionary = _carry_grips["held"]
+		var c := smoothstep(0.0, 1.0, carry_charge)
+		# Ausholen: Die Hand geht neben den Kopf zurück, das Ding kippt nach hinten
+		var pb := Basis(Vector3.RIGHT, deg_to_rad(HandsBalance.CARRY_COCK_TILT * c)) * _melee_basis(ps["d"], ps["e"])
+		var at := from_cam((ps["p"] as Vector3) + HandsBalance.CARRY_COCK * c)
+		at.y -= 0.3 * (1.0 - carry_grab)
+		var key := _carry_grip_key(1)
+		var h := Transform3D(pb, at) * _hand_in_item(key, 1.0)
+		return {"p": h.origin, "r": _euler_deg(h.basis), "f": PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5]), "s": 0.0, "j": _grip_of(key, 1), "ik": 1.0, "g": key}
+	# beidhändig: Der Griffpunkt am Ding (in der Welt richtig) bestimmt die Hand, die Drehung ohne die Streckung des Bildes
+	var k2 := _carry_grip_key(i)
+	var g := grip_data(k2)
+	var hb := _carry_xf.basis.orthonormalized() * _hand_in_item(k2, 1.0).basis
+	var hp := _carry_xf * (g["at"] as Vector3) - hb * (g["palm"] as Vector3)
+	var pose := {"p": hp, "r": _euler_deg(hb), "f": PackedFloat32Array([0.4, 0.4, 0.4, 0.4, 0.4]), "s": 0.0, "j": _grip_of(k2, i), "ik": 1.0, "g": k2, "e": cur_e[i], "el": 0.0, "exact": true}
+	if carry_grab < 1.0:
+		# Zugreifen: aus der Haltung von eben zum Ding, nie weiter als der Arm reicht
+		var sh := rest_shoulder(i)
+		pose["p"] = sh + ((pose["p"] as Vector3) - sh).limit_length(HandsBalance.CARRY_REACH)
+		pose = _mix(_carry_from[i], pose, smoothstep(0.0, 1.0, carry_grab))
+		pose["g"] = k2
+		pose["exact"] = true
+	return pose
+
+
+## Schlagring: ein Bügel mit vier Ringen über den Grundgliedern der rechten Faust. Er ändert nichts an den Schlägen, nur am Bild.
+func _set_fist(id: String) -> void:
+	if _fist_node != null and is_instance_valid(_fist_node):
+		_fist_node.queue_free()
+	_fist_node = null
+	fist_id = id
+	if id == "" or skeletons.size() < 2 or skeletons[1] == null:
+		return
+	var att := BoneAttachment3D.new()
+	att.name = "Schlagring"
+	skeletons[1].add_child(att)
+	att.bone_idx = HandMesh.bone_of_finger(1, 0)
+	var node := WeaponModels.build(id)
+	if node != null:
+		att.add_child(node)
+		node.position = HandsBalance.KNUCKLES_AT
+	_fist_node = att
+
+
 func is_busy() -> bool:
 	return mode == Mode.HANDOVER or mode == Mode.JOINT or mode == Mode.PHONE
 
@@ -1213,6 +1375,8 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 				stop_phone()
 	elif gun_drawn or _holstering:
 		mode = Mode.GUN
+	elif carry_key != "" and (punch_t < 0.0 or carry_two):
+		mode = Mode.CARRY
 	else:
 		if blocking and punch_t < 0.0:
 			mode = Mode.BLOCK                # ein begonnener Schlag läuft zu Ende, dann geht die Deckung hoch
@@ -1222,6 +1386,9 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 			mode = Mode.REST
 	if guard_time > 0.0 and punch_t < 0.0 and charge <= 0.0 and not blocking:
 		guard_time -= delta
+	if carry_node != null and is_instance_valid(carry_node):
+		carry_node.visible = mode == Mode.CARRY
+	carry_frame_now()
 	var contact := _step_strike(delta)
 	if mode != Mode.GUN and gun_drawn and not is_busy():
 		mode = Mode.GUN
@@ -1575,8 +1742,8 @@ func _weapon_frame() -> Transform3D:
 		w.basis = Basis(Vector3.RIGHT, deg_to_rad(pitch)) * w.basis
 	else:
 		# Schläger und Messer: Schlüssel (Ruhe, Ausholen, Hieb)
-		var keys: Array = HandsBalance.BAT_KEYS if weapon_id == "bat" else HandsBalance.KNIFE_KEYS
-		var rdy: Dictionary = HandsBalance.BAT_READY if weapon_id == "bat" else HandsBalance.KNIFE_READY
+		var keys: Array = (HandsBalance.MELEE_KEYS as Dictionary).get(weapon_id, HandsBalance.KNIFE_KEYS)
+		var rdy: Dictionary = keys[0]
 		var kp: Dictionary
 		if swing_t >= 0.0:
 			kp = _key_pose(keys, clampf(swing_t, 0.0, 1.0))
@@ -1629,8 +1796,8 @@ func _weapon_pose(i: int) -> Dictionary:
 	# die freie Linke: unter dem Bild, beim Messer als lockere Deckung; sie weicht beim Ziehen und vor der Wand mit
 	var dr := 1.0 - _draw_cur
 	var eased := dr * dr * (3.0 - 2.0 * dr)
-	var free := HandFight.resolve(HandFight.GUARD if weapon_hold == "knife" else HandFight.REST, 0)
-	if weapon_hold == "knife":
+	var free := HandFight.resolve(HandFight.GUARD if _one_handed() else HandFight.REST, 0)
+	if _one_handed():
 		free["k"] = (free["k"] as Vector3) + HandsBalance.KNIFE_LEFT
 	var idle := _fist_pose(free)
 	var drop := Vector3(0.0, -0.34 * eased - HandsBalance.WALL_DROP * wall_amount, 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall_amount)
@@ -1742,7 +1909,7 @@ func _blend(delta: float) -> void:
 			continue
 		var pose := _weapon_pose(i) if armed else _pose_for(i)
 		var ki := k
-		if swinging and armed and weapon_hold == "knife" and i == 0:
+		if swinging and armed and _one_handed() and i == 0:
 			ki = 1.0 - exp(-delta * HandsBalance.BLEND_RATE_FIGHT)       # die freie Hand folgt weich
 		var p: Vector3 = pose["p"]
 		var r: Vector3 = pose["r"]
@@ -1761,7 +1928,11 @@ func _blend(delta: float) -> void:
 			off.y -= HandsBalance.LAND_DIP * land_amount
 			off.z += HandsBalance.LAND_DIP * 0.4 * land_amount
 			r.x += HandsBalance.LAND_TILT * land_amount
-		if not armed:
+		if bool(pose.get("exact", false)):
+			ki = 1.0                    # beide Hände am Ding: Es schwingt und federt selbst, die Hände sitzen fest daran
+			off = Vector3.ZERO
+			r = pose["r"]
+		elif not armed:
 			off += _shock * (0.6 if mode == Mode.BLOCK else 0.25)
 			if wall_amount > 0.0:
 				off.z += HandsBalance.WALL_PULL_BACK * wall_amount * 0.5
