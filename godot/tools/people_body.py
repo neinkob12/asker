@@ -1023,7 +1023,7 @@ def shirt_collar(S, k0, slot):
 
 def coat_grow(y):
     """Der Mantel fällt unter der Hüfte weiter und lässt vorn Platz für den Oberschenkel."""
-    return 0.030 * (1 - smooth(0.6, 0.95, y)) + 0.020 * math.exp(-((y - 0.84) / 0.075) ** 2)
+    return 0.030 * (1 - smooth(0.6, 0.95, y)) + 0.030 * math.exp(-((y - 0.79) / 0.10) ** 2)
 
 
 def lapels(S, slot, ybottom, z_off):
@@ -1225,10 +1225,10 @@ def build_layer(P, kind, B, far):
         last = S.trunk(k4, ys_to(0.90, far))
         S.lip(last, order, Vector((0, 0.9, -0.02)))
         a_all = [0, 27, 56, 80, 103, 126, 153, 180, -153, -126, -103, -80, -56, -27] if not far else [0, 50, 91, 131, 180, -131, -91, -50]
-        for y in (1.20, 1.03):
+        for y in (1.20, 1.03) if not far else (1.12,):
             S.strip(a_all, [y + 0.026, y - 0.026], 0.0375, "layer2", closed=True, sides=False)
         for sg in (1, -1):
-            for a in (36, 146):
+            for a in (36, 146) if not far else ():
                 S.strip([sg * (a - 9), sg * (a + 9)], [1.465, 1.43, 1.37, 1.30, 1.226] if not far else [1.465, 1.37, 1.226], 0.0375, "layer2", sides=False)
         if not far:
             S.strip([-2.2, 2.2], [1.42, 1.32, 1.2, 1.1, 1.0, 0.905], 0.039, "metal", shade=0.85, thick=0.006)
