@@ -113,7 +113,7 @@ func _run() -> void:
 			var r = Riders.new()
 			v.add_child(r)
 			r.setup(v, 7 + v.index)
-			r.fill(1.0)
+			r.fill(float(_arg("voll", "0.35")))
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.near = 0.05
@@ -142,10 +142,10 @@ func _run() -> void:
 	if _arg("cam", "") != "":
 		cam.position = _vec(_arg("cam", ""))
 		cam.look_at(_vec(_arg("ziel", "0,1,5")))
-	for i in 6:
+	for i in (6 if _arg("leute", "0") == "0" else 24):
 		await process_frame
 		for v in wagons:
-			v.update_visual(cam.position, 1.0 if night else 0.0, false, 0.016, 0.0, _arg("fern", "0") == "1")
+			v.update_visual(cam.position, 1.0 if night else 0.0, false, 0.016 if _arg("leute", "0") == "0" else 0.08, 0.0, _arg("fern", "0") == "1")
 			v.set_doors(open, 1, open > 0.0 and open < 1.0)
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(_arg("bild", "/tmp/x.png"))

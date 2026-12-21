@@ -7,13 +7,14 @@ extends Node
 ## wird ausgeblendet, nichts bleibt für immer stehen. Figuren sind ganz normale `Pedestrian`.
 ## Stellwerte stehen unten; `--passengers=0` schaltet es ab.
 
+const B := preload("res://scripts/life/traffic/traffic_balance.gd")
 const NEAR := 70.0                        # nur Halte näher am Betrachter bekommen Figuren
 const WAIT_MAX := 3                       # so viele warten höchstens an einer Haltestelle
 const ALIGHT_MAX := 3
 const MAX_FIGURES := 10                   # insgesamt höchstens so viele Figuren (Wartende, Ein- und Aussteigende)
 const APPROACH := 16.0                    # so weit vor dem Halt (Meter) stellen sich Wartende hin
 const KERB := 2.3                         # Abstand der Wartenden von der Bus-Seitenwand (m)
-const DOORS := [4.5, 0.0, -4.55]          # Türen (vorn, Mitte, hinten): so weit vor der Wagenmitte (negativ = dahinter)
+const DOORS := [4.64, 0.10, -3.98]        # Türen (vorn, Mitte, hinten): so weit vor der Wagenmitte (negativ = dahinter)
 const BOARD_REACH := 1.3                  # so nah an der Tür steigt jemand ein
 const WALK := 1.6
 const LIFE_MAX := 50.0                    # so lange darf eine Figur höchstens im Ablauf sein (s); danach weg
@@ -25,7 +26,7 @@ const SITE_FAR := 90.0                    # weiter weg werden sie wieder entfern
 const SITE_GROUP_MAX := 3                 # Gruppengröße 1 bis 3, fest je Haltestelle
 const SITE_RESPAWN := 40.0                # so lange bleibt eine Haltestelle leer, nachdem alle eingestiegen oder gegangen sind (s)
 const SITE_MERGE := 4.0                   # Haltepunkte näher als so viel zählen als eine Haltestelle
-const BUS_HW := 1.38                      # halbe Busbreite für die Aufstellung am Bordstein
+const BUS_HW := 1.30                      # halbe Busbreite für die Aufstellung am Bordstein
 const BUS_FRONT_DOOR := 1.5               # vordere Tür liegt so weit hinter dem Haltepunkt (Front des Busses)
 
 var system: Node
@@ -76,8 +77,12 @@ func _build_sites() -> void:
 							idx = i
 							break
 					if idx < 0:
-						sites.append({"pos": pos, "dir": dir, "spawned": false, "cooldown": 0.0, "cycle": 0})
+						sites.append({"pos": pos, "dir": dir, "spawned": false, "cooldown": 0.0, "cycle": 0, "pull": -1.0})
 						idx = sites.size() - 1
+					var c := float(stops[si]) - float(B.DIMS["bus_solo"][0])
+					var kerbs: Array = b.get_or_add("kerbs", [])
+					kerbs.append({"c": c, "pull": 0.0, "in": clampf(s - float(B.DIMS["bus_solo"][0]) - 1.0, 1.0, B.BUS_KERB_RAMP),
+						"out": clampf(lane_len - (s - float(B.DIMS["bus_solo"][0])) - 1.0, 1.0, B.BUS_KERB_OUT), "site": idx, "lane": int(k), "s": s})
 					site_of["%s:%d" % [String(b["id"]), si]] = idx
 					break
 				acc += lane_len
@@ -107,6 +112,8 @@ func _tick_sites(viewer: Vector2, delta: float) -> void:
 	for i in sites.size():
 		var site: Dictionary = sites[i]
 		var d: float = (site["pos"] as Vector2).distance_to(viewer)
+		if float(site["pull"]) < 0.0 and (d < SITE_FAR or force_site_near):
+			_measure_kerb(i)
 		var alive := _site_recs(i)
 		if bool(site["spawned"]):
 			if alive.is_empty():
@@ -122,6 +129,71 @@ func _tick_sites(viewer: Vector2, delta: float) -> void:
 		site["cooldown"] = maxf(0.0, float(site["cooldown"]) - delta)
 		if (d < SITE_NEAR or force_site_near) and float(site["cooldown"]) <= 0.0:
 			_spawn_site_group(i)
+
+
+## Wie weit muss der Bus nach rechts, damit die Türen am Bordstein stehen? Gemessen einmal je Haltestelle an der echten Welt: seitlich
+## nach der ersten Stufe über 8 cm suchen, an fünf Stellen längs des Busses, die nächste zählt. Steht im Streifen ein geparktes
+## Auto oder ein Mast, zieht der Bus nur so weit, wie Platz ist (oder gar nicht).
+func _measure_kerb(idx: int) -> void:
+	for v: TrafficVeh in system.sim.vehicles:
+		if v.kind == "bus" and v.pos.distance_to(sites[idx]["pos"]) < 45.0:
+			return                                   # nicht unter einem Bus verstellen, der gerade hier ist
+	var space: PhysicsDirectSpaceState3D = system.get_world_3d().direct_space_state
+	var net: TrafficNet = system.sim.net
+	var hw: float = B.DIMS["bus_solo"][1]
+	var hl: float = B.DIMS["bus_solo"][0]
+	var site: Dictionary = sites[idx]
+	for b in net.buses:
+		for k in b.get("kerbs", []):
+			if int(k["site"]) != idx:
+				continue
+			var best := INF
+			var found := 0
+			for e in 5:
+				var s: float = float(k["s"]) - 0.4 - float(e) * (hl * 2.0 - 1.2) / 4.0
+				var p := net.pos_at(int(k["lane"]), s)
+				var r := TrafficNet.right_of(net.dir_at(int(k["lane"]), s))
+				var base := _hit_y(space, p)
+				if base == INF:
+					continue
+				found += 1
+				var x := hw + 0.05
+				while x < hw + B.BUS_KERB_MAX + 0.6:
+					var y := _hit_y(space, p + r * x)
+					if y != INF and y > base + 0.08:
+						best = minf(best, x)
+						break
+					x += 0.05
+			if found < 5:
+				return                                 # Welt hier noch nicht geladen: später noch einmal
+			var pull := 0.0
+			if best < INF:
+				pull = clampf(best - hw - B.BUS_KERB_GAP, 0.0, B.BUS_KERB_MAX)
+			# der Übergang (Smoothstep) ist in der Mitte 1,5-mal so steil wie im Mittel
+			pull = minf(pull, minf(float(k["in"]), float(k["out"])) * B.BUS_KERB_SLOPE)
+			k["pull"] = pull if pull > 0.15 else 0.0
+			site["pull"] = float(k["pull"])
+	if float(site["pull"]) < 0.0:
+		site["pull"] = 0.0
+
+
+func _hit_y(space: PhysicsDirectSpaceState3D, p: Vector2) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 2.4, p.y), Vector3(p.x, -1.0, p.y), 1)
+	var hit := space.intersect_ray(q)
+	return float(hit["position"].y) if not hit.is_empty() else INF
+
+
+## Gehwegpunkt der Haltestelle, die `v` als Nächstes anfährt; hat die Linie keine mehr, die letzte.
+func stop_point(v: TrafficVeh) -> Vector3:
+	var i: int = int(site_of.get("%s:%d" % [v.line_id, clampi(v.next_stop, 0, maxi(0, v.stops.size() - 1))], -1))
+	if i < 0:
+		if sites.is_empty():
+			return Vector3.INF
+		i = 0
+	var site: Dictionary = sites[i]
+	var p: Vector2 = (site["pos"] as Vector2) - (site["dir"] as Vector2) * 3.0 \
+			+ TrafficNet.right_of(site["dir"]) * (BUS_HW + maxf(0.0, float(site["pull"])) + KERB - 0.4)
+	return Vector3(p.x, 0.2, p.y)
 
 
 func _site_recs(idx: int) -> Array:
@@ -144,7 +216,7 @@ func _spawn_site_group(idx: int) -> void:
 		if recs.size() >= MAX_FIGURES:
 			break
 		var jitter := (float(i) - 0.5 * float(n - 1)) * 1.2 + r.randf_range(-0.3, 0.3)
-		var p: Vector2 = (site["pos"] as Vector2) - dir * (BUS_FRONT_DOOR - jitter) + right * (BUS_HW + KERB + r.randf_range(0.0, 0.7))
+		var p: Vector2 = (site["pos"] as Vector2) - dir * (BUS_FRONT_DOOR - jitter) + right * (BUS_HW + maxf(0.0, float(site["pull"])) + KERB - 0.8 * signf(maxf(0.0, float(site["pull"]))) + r.randf_range(0.0, 0.7))
 		var ped := _make(Vector3(p.x, _ground_y(p), p.y), dir)
 		ped.begin_act("phone" if r.randf() < 0.45 else "look")
 		var rec := _add(ped, null, "idle")
@@ -221,8 +293,13 @@ func _watch_bus(v: TrafficVeh, viewer: Vector2) -> void:
 	var out_n := mini(r.randi_range(0, ALIGHT_MAX), v.pax_aboard) if force_out < 0 else force_out
 	v.pax_aboard -= out_n
 	if _near(v, viewer):
+		var riders := _riders_of(v)
 		for i in out_n:
-			_spawn_alighting(v, r, i)
+			# in der Nähe geht jemand sichtbar von seinem Platz zur mittleren oder hinteren Tür
+			if riders != null and riders.alight(1 + i % 2, 1, _stepped_out.bind(v)):
+				stats["alighted"] += 1
+			else:
+				_spawn_alighting(v, r, i)
 	var inside := 0
 	for rec in recs:
 		if rec["bus"] == v.id and rec["mode"] == "wait":
@@ -235,6 +312,26 @@ func _watch_bus(v: TrafficVeh, viewer: Vector2) -> void:
 	# Ohne sichtbare Wartende steigen in der Ferne trotzdem ein paar zu (nur die Zahl)
 	if inside == 0 and not _near(v, viewer):
 		v.pax_aboard = mini(CAPACITY, v.pax_aboard + r.randi_range(0, 3))
+
+
+func _riders_of(v: TrafficVeh) -> Node3D:
+	var body := v.node as TrafficBody
+	return body.transit.riders if body != null and is_instance_valid(body) and body.transit != null else null
+
+
+func _stepped_out(seed_value: int, _door: int, pos: Vector3, v: TrafficVeh) -> void:
+	if not is_inside_tree() or recs.size() >= MAX_FIGURES + 2:
+		return
+	_send_off(_make(Vector3(pos.x, _ground_y(Vector2(pos.x, pos.z)), pos.z), TrafficNet.right_of(v.dir), seed_value), v, _rng_for(v, 3 + seed_value))
+
+
+## Ausgestiegen: vom Bus weg auf den Gehweg und als Passant weiter.
+func _send_off(ped: Pedestrian, v: TrafficVeh, r: RandomNumberGenerator) -> void:
+	var rec := _add(ped, v, "alight")
+	var pos := ped.global_position
+	var away := Vector2(pos.x, pos.z) + v.dir * r.randf_range(-6.0, 8.0) + TrafficNet.right_of(v.dir) * (3.0 + r.randf_range(0.0, 2.0))
+	rec["goal"] = Vector3(away.x, pos.y, away.y)
+	ped.walk_path(PackedVector3Array([rec["goal"]]), WALK)
 
 
 func _spawn_waiting(v: TrafficVeh, sd: float) -> void:
@@ -258,18 +355,17 @@ func _spawn_alighting(v: TrafficVeh, r: RandomNumberGenerator, i: int) -> void:
 	var door := i % 2                         # aus der vorderen oder der mittleren Tür
 	var pos := _door_point(v, 0.35 * float(i >> 1), 0.15, door)
 	var ped := _make(pos, TrafficNet.right_of(v.dir))
-	var rec := _add(ped, v, "alight")
-	var away := v.pos + v.dir * (float(DOORS[door]) + r.randf_range(-6.0, 8.0)) + TrafficNet.right_of(v.dir) * (v.hw + 4.0 + r.randf_range(0.0, 3.0))
-	rec["goal"] = Vector3(away.x, pos.y, away.y)
-	ped.walk_path(PackedVector3Array([rec["goal"]]), WALK)
+	_send_off(ped, v, r)
 	stats["alighted"] += 1
 
 
-func _make(pos: Vector3, look_dir: Vector2) -> Pedestrian:
+func _make(pos: Vector3, look_dir: Vector2, seed_value := -1) -> Pedestrian:
 	var ped := Pedestrian.new()
 	ped.name = "Busgast%d" % _next_seed
 	add_child(ped)
-	ped.setup(33000 + _next_seed, {}, "civil")
+	var sd: int = seed_value if seed_value >= 0 else 33000 + _next_seed
+	ped.setup(sd, {}, "civil")
+	ped.set_meta("seed", sd)
 	_next_seed += 1
 	ped.global_position = pos
 	var yaw := atan2(-look_dir.x, -look_dir.y)
@@ -350,6 +446,9 @@ func _tick(rec: Dictionary, delta: float) -> void:
 			if dist < BOARD_REACH or (float(rec["t"]) > 3.0 and dist < 3.0 and me.state != Pedestrian.State.ORDER):
 				bus.pax_aboard = mini(CAPACITY, bus.pax_aboard + 1)
 				stats["boarded"] += 1
+				var riders := _riders_of(bus)
+				if riders != null:
+					riders.board(int(me.get_meta("seed", 33000)), pos, 0)      # steigt vorn ein und sucht sich drinnen einen Platz
 				_remove(rec)
 				return
 			if me.state != Pedestrian.State.ORDER and float(rec["t"]) > 0.6:

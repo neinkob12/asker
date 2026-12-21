@@ -496,6 +496,25 @@ func _pose(v: TrafficVeh) -> void:
 	v.dir = net.dir_at(v.lane, v.s)
 	if absf(v.lat) > 0.001:
 		v.pos += TrafficNet.right_of(v.dir) * v.lat
+	if not v.kerbs.is_empty():
+		var slope := _kerb(v).y
+		if absf(slope) > 0.0005:
+			v.dir = v.dir.rotated(atan(slope))              # der Bus lenkt zum Bordstein und zurück, statt zu rutschen
+
+
+## Seitenversatz des Busses zum Bordstein an der jetzigen Stelle: (Versatz nach rechts, Steigung je Meter). Auftrag 56.
+func _kerb(v: TrafficVeh) -> Vector2:
+	for k in v.kerbs:
+		var pull: float = k.get("pull", 0.0)
+		if pull <= 0.0:
+			continue
+		var d: float = v.rs - float(k["c"])
+		var span: float = k["in"] if d < 0.0 else k["out"]
+		if absf(d) >= span:
+			continue
+		var t := 1.0 - absf(d) / span
+		return Vector2(pull * t * t * (3.0 - 2.0 * t), pull * 6.0 * t * (1.0 - t) / span * (1.0 if d < 0.0 else -1.0))
+	return Vector2.ZERO
 
 
 static func obb_gap(ap: Vector2, ad: Vector2, ahl: float, ahw: float, bp: Vector2, bd: Vector2, bhl: float, bhw: float) -> float:
@@ -596,14 +615,17 @@ func _spawn_bus(bi: int, start_rs: float) -> bool:
 	var b: Dictionary = net.buses[bi]
 	var v := _make_vehicle("bus")
 	v.line_id = String(b["id"])
+	v.pax_aboard = 3 + v.seed_value % 10           # der Bus kommt schon mit Leuten (Auftrag 56)
 	for k in b["lanes"]:
 		v.route.append(int(k))
 	_compute_rstart(v)
 	for st in b["stops"]:
 		v.stops.append(float(st))
+	v.kerbs = b.get_or_add("kerbs", [])
 	v.rs = maxf(start_rs, 0.5)
 	v.ri = 0
 	_locate(v)
+	v.lat = _kerb(v).x
 	_pose(v)
 	v.prev_pos = v.pos
 	v.prev_dir = v.dir
@@ -623,6 +645,65 @@ func _spawn_bus(bi: int, start_rs: float) -> bool:
 		v.next_stop += 1
 	v.speed = 3.0
 	return _add(v)
+
+
+## Weg vom Bug des Busses bis zum Ende seiner Linie (Kartenrand).
+func way_left(v: TrafficVeh) -> float:
+	return route_end(v) - v.front()
+
+
+## Der Bus wendet am Kartenrand (Auftrag 56, unter der Abblende von `TransitRide`): Er fährt auf der Linie weiter, die dort beginnt,
+## wo seine endet. Was am Einlauf im Weg steht, verschwindet.
+func turn_bus(v: TrafficVeh) -> bool:
+	if v.kind != "bus" or net.buses.is_empty():
+		return false
+	var end := net.pos_at(v.route[v.route.size() - 1], net.length[v.route[v.route.size() - 1]])
+	var best: Dictionary = {}
+	var best_d := INF
+	for b in net.buses:
+		var d := net.pos_at(int(b["lanes"][0]), 0.0).distance_to(end)
+		if d < best_d:
+			best_d = d
+			best = b
+	lane_veh[v.lane].erase(v)
+	for j in v.granted:
+		if users.has(v.route[j]):
+			users[v.route[j]].erase(v)
+	v.granted.clear()
+	v.route.clear()
+	v.stops.clear()
+	for k in best["lanes"]:
+		v.route.append(int(k))
+	for st in best["stops"]:
+		v.stops.append(float(st))
+	v.line_id = String(best["id"])
+	v.kerbs = best.get_or_add("kerbs", [])
+	_compute_rstart(v)
+	v.ri = 0
+	v.lane = v.route[0]
+	v.rs = minf(B.BUS_TURN_IN, net.length[v.route[0]] - 1.0)
+	_locate(v)
+	v.lat = _kerb(v).x
+	_pose(v)
+	v.prev_pos = v.pos
+	v.prev_dir = v.dir
+	lane_veh[v.lane].append(v)
+	v.state = "drive"
+	v.speed = 4.0
+	v.next_stop = 0
+	while v.next_stop < v.stops.size() and v.stops[v.next_stop] < v.front() + 1.0:
+		v.next_stop += 1
+	v.pax_wait = -1
+	v.pax_done = false
+	v.next_j = -1
+	v.next_df = INF
+	v.stuck = 0.0
+	v.still = 0.0
+	v.wait = 0.0
+	for o in vehicles.duplicate():
+		if o != v and o.pos.distance_squared_to(v.pos) < 900.0 and obb_gap(v.pos, v.dir, v.hl + 5.0, v.hw + 0.4, o.pos, o.dir, o.hl, o.hw) < 0.0:
+			remove_vehicle(o, "turn")
+	return true
 
 
 ## Vor jedem Schritt: Wer braucht als Nächstes welchen Bogen (für den Vorrang), und die Reservierungen der Fahrzeuge, die
@@ -701,7 +782,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		return
 	if v.state == "dwell":
 		v.speed = 0.0
-		if v.pax_hold and v.dwell < B.BUS_HOLD_AT and v.pax_extra < B.BUS_HOLD_MAX:
+		if (v.pax_hold or v.ride_hold) and v.dwell < B.BUS_HOLD_AT and v.pax_extra < B.BUS_HOLD_MAX:
 			v.pax_extra += dt                # jemand steht noch an der Tür (Auftrag 56)
 		else:
 			v.dwell -= dt
@@ -923,6 +1004,9 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 	var new_rs := v.rs + v.speed * dt
 	if new_rs >= end:
 		# am Ende des Weges angekommen
+		if v.ride_lock:
+			v.speed = 0.0                      # der Spieler ist an Bord: warten, bis er gewendet hat (`turn_bus`)
+			return false
 		if v.from_edge:
 			stats["crossed"] += 1
 		stats["left"] += 1
@@ -942,6 +1026,8 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 		elif v.siren and v.em_pass:
 			lat_goal = -B.EM_PASS_LAT                          # links an den Ausweichenden vorbei
 	v.lat = move_toward(v.lat, lat_goal, 0.7 * dt)
+	if not v.kerbs.is_empty():
+		v.lat = maxf(v.lat, _kerb(v).x) if v.em_yield else _kerb(v).x
 	_pose(v)
 	# Gleiszone?
 	v.in_zone = false
@@ -1291,6 +1377,8 @@ func _cleanup() -> void:
 				stats["removed_wreck"] += 1
 				remove_vehicle(v, "wreck")
 			continue
+		if v.ride_lock:
+			continue                               # der Spieler sitzt drin (Auftrag 56)
 		var limit := B.STUCK_REMOVE if far else B.STUCK_REMOVE_NEAR
 		if v.stuck > limit:
 			stats["removed_stuck"] += 1

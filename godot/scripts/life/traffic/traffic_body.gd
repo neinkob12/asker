@@ -8,12 +8,10 @@ extends AnimatableBody3D
 const B := preload("res://scripts/life/traffic/traffic_balance.gd")
 const LOD_NEAR := 30.0                    # bis hierher mit einzelnen Rädern
 const LOD_MID := 75.0                     # bis hierher die volle Karosserie, dahinter die grobe Stufe
-const DOOR_Z := [-4.5, 0.0, 4.55]          # Mitte der drei Türen (vorn, Mitte, hinten) entlang der Wagenachse (vorn ist −z), vom Modell abgemessen
-const DOOR_W := 1.25
-const DOOR_H := 1.92
-const DOOR_Y := 1.34
-const DOOR_X := 1.298                      # Außenhaut des Busses liegt bei 1,275 m
-const DOOR_TIME := 0.9                     # so lange dauert Öffnen und Schließen (s)
+const Transit := preload("res://scripts/life/transit/transit_vehicle.gd")
+const TransitRiders := preload("res://scripts/life/transit/transit_riders.gd")
+const TransitB := preload("res://scripts/life/transit/transit_balance.gd")
+const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
 const HEIGHTS := {"klein": 1.5, "kombi": 1.52, "limousine": 1.46, "suv": 1.72, "van": 2.4, "taxi": 1.7, "bus_solo": 3.2, "firetruck": 3.0,
 	"bike": 1.75, "scooter": 1.75}
@@ -30,8 +28,7 @@ var lod := -1
 var _near: Node3D                         # Karosserie ohne Räder + Räder einzeln
 var _mid: MeshInstance3D                  # volle Stufe, Räder eingebacken
 var _far: MeshInstance3D
-var _doors: Node3D                        # Türen des Busses (Auftrag 56)
-var _door_leaves: Array = []
+var transit: Node3D                       # begehbarer Bus (transit_vehicle.gd, Auftrag 56), sonst null
 var _door_t := 0.0
 var _door_target := 0.0
 var _wheels: Array = []                   # {node, radius}
@@ -42,6 +39,8 @@ var _last_two_speed := 0.0               # Tempo im vorigen Bild (Ausrollen erke
 var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
 var _spin := 0.0
+var _steer := 0.0
+var _sign_key := ""
 var _last_hazard := false
 var _last_brake := false
 
@@ -134,94 +133,35 @@ func _build_two_wheeler() -> void:
 	_two.process_mode = Node.PROCESS_MODE_DISABLED
 
 
+## Der Bus ist seit Auftrag 56 ein begehbares Fahrzeug mit echten Türen und Innenraum (`transit_vehicle.gd`); der Körper hier ist nur
+## noch die Kollisionsbox darum. Einsteigen und Mitfahren rechnet `transit_ride.gd`.
 func _build_bus() -> void:
-	_mid = MeshInstance3D.new()
-	_mid.mesh = CarModels.merged("bus_solo")
-	_paint_surfaces(_mid, veh.paint)
-	add_child(_mid)
-	_build_doors()
-	_far = MeshInstance3D.new()
-	_far.mesh = CarModels.far("bus_solo")
-	_paint_surfaces(_far, veh.paint)
-	add_child(_far)
-	_far.visible = false
-
-
-## Echte Türen (Auftrag 56): je Tür zwei Flügel in Wagenfarbe mit Scheibe und Gummikante vor der Öffnung an der rechten Seite.
-## Bei offener Tür gleiten sie nach außen und zur Seite; dahinter bleibt der Einstieg mit warmem Innenlicht.
-static var _door_mats: Dictionary = {}
-
-
-static func _door_mat(key: String) -> StandardMaterial3D:
-	if _door_mats.has(key):
-		return _door_mats[key]
-	var m := StandardMaterial3D.new()
-	match key:
-		"glass":
-			m.albedo_color = Color(0.1, 0.14, 0.18, 0.78)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.metallic = 0.2
-			m.roughness = 0.2
-		"band":
-			m.albedo_color = Color(0.62, 0.05, 0.07)
-			m.roughness = 0.45
-		"rubber":
-			m.albedo_color = Color(0.03, 0.03, 0.035)
-			m.roughness = 0.9
-	_door_mats[key] = m
-	return m
-
-
-func _door_box(parent: Node3D, mat: Material, size: Vector3, pos: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	if _box_mesh == null:
-		_box_mesh = BoxMesh.new()
-	mi.mesh = _box_mesh
-	mi.material_override = mat
-	mi.scale = size
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-
-
-func _build_doors() -> void:
-	_doors = Node3D.new()
-	add_child(_doors)
-	var paint := paint_material(veh.paint)
-	var leaf_w: float = DOOR_W * 0.5 - 0.015
-	for cz in DOOR_Z:
-		for side in [-1.0, 1.0]:
-			var leaf := Node3D.new()
-			leaf.position = Vector3(DOOR_X, DOOR_Y, cz + side * (leaf_w * 0.5 + 0.008))
-			_doors.add_child(leaf)
-			_door_box(leaf, paint, Vector3(0.05, DOOR_H, leaf_w), Vector3.ZERO)
-			_door_box(leaf, _door_mat("glass"), Vector3(0.02, DOOR_H * 0.66, leaf_w - 0.1), Vector3(0.03, DOOR_H * 0.15, 0.0))
-			_door_box(leaf, _door_mat("band"), Vector3(0.056, DOOR_H * 0.26, leaf_w), Vector3(0.0, -DOOR_H * 0.37, 0.0))
-			_door_box(leaf, _door_mat("rubber"), Vector3(0.06, DOOR_H, 0.03), Vector3(0.0, 0.0, -side * (leaf_w * 0.5 - 0.015)))
-			_door_leaves.append({"node": leaf, "z": leaf.position.z, "side": side, "w": leaf_w})
+	transit = Transit.new()
+	add_child(transit)
+	transit.build("bus", veh.seed_value)
+	transit.vehicle = veh
+	transit.owner_node = self
+	update_signs()
+	if system != null and system.game != null and String(system.game.args.get("passengers", "1")) != "0":
+		var rd: Node3D = TransitRiders.new()
+		transit.add_child(rd)
+		rd.setup(transit, veh.seed_value)
+		rd.fill(clampf(veh.pax_aboard / 24.0, 0.0, 0.6))
 
 
 ## Offenheit der Türen 0..1 (nur Bild); bewegt sich weich auf den Sollwert der Rechnung zu.
 func _update_doors(delta: float) -> void:
-	if _doors == null:
+	if transit == null:
 		return
 	var target := veh.door_target()
 	if target != _door_target:
 		_door_target = target
 		if lod <= 1 and system != null and system.has_method("door_sound"):
 			system.door_sound(self, target > 0.5)
-	var vis := lod <= 1
-	if _doors.visible != vis:
-		_doors.visible = vis
-	if absf(_door_t - target) < 0.001:
-		return
+	# Warnleuchten beim Öffnen, Schließen und in den letzten Sekunden davor
+	var warn: bool = absf(_door_t - target) > 0.01 or (veh.state == "dwell" and target > 0.5 and veh.dwell < TrafficVeh.DOOR_CLOSE_LEAD + 1.2)
 	_door_t = move_toward(_door_t, target, delta / DOOR_TIME)
-	var e := smoothstep(0.0, 1.0, _door_t)
-	for l in _door_leaves:
-		var n: Node3D = l["node"]
-		var side: float = l["side"]
-		n.position.z = float(l["z"]) + side * float(l["w"]) * 0.92 * e
-		n.position.x = DOOR_X + 0.16 * minf(1.0, e * 2.0)
+	transit.set_doors(door_open(), 1, warn)
 
 
 ## Wie weit die Türen gerade offen sind (0 zu, 1 ganz auf).
@@ -261,7 +201,7 @@ func _build_signals() -> void:
 	_brake = Node3D.new()
 	_brake.visible = false
 	add_child(_brake)
-	for sx in [-1.0, 1.0]:
+	for sx in ([-1.0, 1.0] if transit == null else []):          # am Bus leuchten die Lampen des Modells
 		_brake.add_child(_light_box(_brake_mat, Vector3(sx * hw * 0.68, 0.78, hl - 0.02), Vector3(0.28, 0.1, 0.04)))
 	_hazard = Node3D.new()
 	_hazard.visible = false
@@ -333,6 +273,8 @@ func _riders() -> Node:
 
 ## Ansprechbar mit E (Absprache `Player.find_interactable`): „Runterziehen“, solange jemand auf dem Rad sitzt.
 func interact_hint(player: Node) -> String:
+	if transit != null:
+		return transit.interact_hint(player)          # Bus: „Einsteigen“ vor der offenen Tür (Auftrag 56)
 	if not has_rider():
 		return ""
 	var h := _riders()
@@ -342,6 +284,9 @@ func interact_hint(player: Node) -> String:
 
 
 func interact(player: Node) -> void:
+	if transit != null:
+		transit.interact(player)
+		return
 	var h := _riders()
 	if h != null and h.has_method("pull_rider"):
 		h.call("pull_rider", self, player)
@@ -374,6 +319,44 @@ func apply_pose(alpha: float) -> void:
 	var yaw := lerp_angle(a0, a1, alpha)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, 0.0, p.y))
 	speed = veh.speed
+	if transit != null:
+		transit.set_physics([global_transform], speed)
+
+
+## Der Bus steht plötzlich woanders (Wende am Kartenrand): nichts überblenden.
+func resnap() -> void:
+	sync_to_physics = false
+	apply_pose(1.0)
+	sync_to_physics = true
+	if transit != null:
+		transit.snap([global_transform])
+
+
+## Linie, Ziel und nächster Halt auf den Anzeigen (Namen erfunden, `transit_balance.gd`).
+func update_signs() -> void:
+	_sign_key = "%s:%d" % [veh.line_id, veh.next_stop]
+	var dest: String = TransitB.BUS_DESTS.get(veh.line_id, TransitB.BUS_DEST_OTHER)
+	var nxt := ""
+	if veh.next_stop < veh.stops.size():
+		nxt = TransitB.BUS_STOP_NAMES[veh.next_stop % TransitB.BUS_STOP_NAMES.size()]
+	transit.set_texts(veh.line_id, dest, nxt)
+
+
+## Bild des Busses: Lage zwischen den letzten beiden Physikschritten, Lenkwinkel aus der Drehung, Anzeigen, Licht.
+func _update_transit(delta: float) -> void:
+	transit.render_between(Engine.get_physics_interpolation_fraction())
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var night := 0.0
+	if system != null and system.game != null and system.game.get("day_night") != null:
+		night = float(system.game.day_night.night)
+	if _sign_key != "%s:%d" % [veh.line_id, veh.next_stop]:
+		update_signs()
+	var turn := angle_difference(atan2(-veh.prev_dir.x, -veh.prev_dir.y), atan2(-veh.dir.x, -veh.dir.y))
+	if veh.speed > 0.5:
+		_steer = lerpf(_steer, clampf(atan(turn / (B.STEP * veh.speed) * 5.88), -0.7, 0.7), clampf(delta * 6.0, 0.0, 1.0))
+	transit.update_visual(cam.global_position, night, veh.braking or veh.state != "drive", delta, _steer)
 
 
 ## Räder drehen, Lichter schalten (nur Bild; vom System jedes Bild gerufen).
@@ -392,6 +375,8 @@ func update_visual(delta: float, blink_on: bool) -> void:
 		_two.speed = veh.speed
 		_two._animate(delta)
 	_update_doors(delta)
+	if transit != null:
+		_update_transit(delta)
 	if _brake != null:
 		var b := veh.braking or (veh.speed < 0.2 and veh.state != "drive")
 		if b != _last_brake:

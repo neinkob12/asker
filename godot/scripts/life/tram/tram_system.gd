@@ -15,6 +15,8 @@ const Sim = preload("res://scripts/life/tram/tram_sim.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
 const View = preload("res://scripts/life/tram/tram_view.gd")
 const Passengers = preload("res://scripts/life/tram/tram_passengers.gd")
+const TB = preload("res://scripts/life/transit/transit_balance.gd")
+const Models = preload("res://scripts/life/transit/transit_models.gd")
 
 var game: Node
 var enabled := false
@@ -128,7 +130,13 @@ func _find_boards() -> void:
 				if absf(pr.y) < best_d:
 					best_d = absf(pr.y)
 					best = i
-			boards.append({"label": lbl, "track": best})
+			var s_b: float = rails[best].project(lbl.global_position, 40.0).x
+			var stop := 0
+			for k in rails[best].stops.size():
+				var st: Dictionary = rails[best].stops[k]
+				if absf(s_b - (float(st["a"]) + float(st["b"])) * 0.5) < absf(s_b - (float(rails[best].stops[stop]["a"]) + float(rails[best].stops[stop]["b"])) * 0.5):
+					stop = k
+			boards.append({"label": lbl, "track": best, "stop": stop})
 
 
 func _is_night_hour() -> bool:
@@ -256,6 +264,7 @@ func _process(delta: float) -> void:
 	if cam != null:
 		cam_pos = cam.global_position
 	var night := _night_amount()
+	Models.set_night(night)
 	for trn in sim.trains:
 		var v = views.get(trn.id)
 		if v != null:
@@ -266,10 +275,38 @@ func _process(delta: float) -> void:
 func _add_view(trn) -> void:
 	var v: Node3D = View.new()
 	add_child(v)
-	v.build(trn, rails[trn.track], _rail_y)
+	v.build(trn, rails[trn.track], _rail_y, String(game.args.get("passengers", "1")) != "0", sim.night)
 	views[trn.id] = v
 	trn.node = v
+	_update_signs(trn)
 	_rebuild_exclude()
+
+
+## Name eines Halts (erfunden): aus der Gleisdatei, sonst der eine bekannte oder eine Nummer.
+func stop_name(track: int, k: int) -> String:
+	var r = rails[track]
+	if k < 0 or k >= r.stops.size():
+		return ""
+	var n := String(r.stops[k]["name"])
+	if n != "":
+		return n
+	if k == r.main_stop:
+		return B.STOP_NAME
+	return B.STOP_NAMES[posmod(k - r.main_stop, B.STOP_NAMES.size())] if track % 2 == 0 else B.STOP_NAMES[posmod(r.main_stop - k, B.STOP_NAMES.size())]
+
+
+func dest_name(trn) -> String:
+	return String(B.LINES[trn.line][1 + trn.track % 2])
+
+
+## Zielanzeigen außen und die Anzeige im Wagen (nächster Halt, sonst das Ziel).
+func _update_signs(trn) -> void:
+	var v = views.get(trn.id)
+	if v == null:
+		return
+	var nxt := stop_name(trn.track, trn.next_stop)
+	for w in v.wagons:
+		w.set_texts(String(B.LINES[trn.line][0]), dest_name(trn), nxt)
 
 
 func _rebuild_exclude() -> void:
@@ -298,12 +335,13 @@ func _handle_events() -> void:
 				_scan_t.erase(trn.id)
 				_bell_t.erase(trn.id)
 			"arrived":
-				Events.send("tram_arrived", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
+				Events.send("tram_arrived", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s), "stop": trn.next_stop})
 			"departed":
 				Events.send("tram_departed", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s)})
 				var v2 = views.get(trn.id)
 				if v2 != null:
 					v2.ring()
+				_update_signs(trn)
 
 
 # ------------------------------------------------------------------------------------------------ Hindernisse
@@ -428,7 +466,7 @@ func _push_player(delta: float) -> void:
 # ------------------------------------------------------------------------------------------------ Voraussage und Tafel
 
 func _predict(trn) -> void:
-	var entry: Dictionary = _pred.get(trn.id, {"eta": -2.0, "eta_t": -99.0})
+	var entry: Dictionary = _pred.get(trn.id, {"etas": {}})
 	entry["s"] = sim.predict_path(trn, int(B.PREDICT_SECONDS / B.PREDICT_DT), B.PREDICT_DT)
 	entry["t"] = sim.time
 	_pred[trn.id] = entry
@@ -440,23 +478,24 @@ func _predict_all() -> void:
 
 
 ## Kommende Halte eines Gleises: [{eta, line, here}] nach Zeit geordnet (eta in Sekunden ab jetzt).
-func upcoming(track: int, count: int) -> Array:
+func upcoming(track: int, count: int, stop := -1) -> Array:
 	var out := []
+	var k_stop: int = stop if stop >= 0 else rails[track].main_stop
 	for trn in sim.trains:
-		if trn.track != track:
+		if trn.track != track or trn.next_stop > k_stop:
 			continue
-		if trn.state == "dwell":
+		if trn.state == "dwell" and trn.next_stop == k_stop:
 			out.append({"eta": 0.0, "line": trn.line, "here": true})
-		elif not trn.served:
+		else:
 			var p = _pred.get(trn.id)
 			var eta := -1.0
-			if p != null and sim.time - float(p["eta_t"]) < 0.9:
-				eta = maxf(0.0, float(p["eta"]) - (sim.time - float(p["eta_t"]))) if float(p["eta"]) >= 0.0 else -1.0
+			var cached = (p["etas"] as Dictionary).get(k_stop) if p != null else null
+			if cached != null and sim.time - float(cached[1]) < 0.9:
+				eta = maxf(0.0, float(cached[0]) - (sim.time - float(cached[1]))) if float(cached[0]) >= 0.0 else -1.0
 			else:
-				eta = sim.predict_eta(trn, 0.2)
+				eta = sim.predict_eta(trn, 0.2, 400.0, k_stop)
 				if p != null:
-					p["eta"] = eta
-					p["eta_t"] = sim.time
+					p["etas"][k_stop] = [eta, sim.time]
 			if eta >= 0.0:
 				# steht ein Zug wegen eines Hindernisses, kommt er später als gerechnet
 				if trn.blocked:
@@ -467,7 +506,7 @@ func upcoming(track: int, count: int) -> Array:
 	var counter: int = sim._counter[track]
 	for k in count:
 		var spawn_in: float = maxf(0.0, ns - sim.time) + k * sim.headway()
-		out.append({"eta": spawn_in + float(sim.nominal_arrive[track]), "line": (counter + k + track) % B.LINES.size(), "here": false})
+		out.append({"eta": spawn_in + float(sim.nominal_stops[track][k_stop]), "line": (counter + k + track) % B.LINES.size(), "here": false})
 	out.sort_custom(func(a, b): return float(a["eta"]) < float(b["eta"]))
 	return out.slice(0, count)
 
@@ -478,23 +517,77 @@ static func minutes_label(seconds: float) -> String:
 	return "%d min" % int(ceil(seconds / 60.0))
 
 
+func _board_rows(track: int, stop: int) -> Array:
+	var rows := []
+	for e in upcoming(track, B.BOARD_ROWS, stop):
+		var line_def: Array = B.LINES[int(e["line"])]
+		rows.append([line_def[0], line_def[1 + (track % 2)], float(e["eta"])])
+	return rows
+
+
 func _update_boards() -> void:
 	for i in rails.size():
-		var rows := []
-		for e in upcoming(i, B.BOARD_ROWS):
-			var line_def: Array = B.LINES[int(e["line"])]
-			rows.append([line_def[0], line_def[1 + (i % 2)], float(e["eta"])])
-		last_board_rows[i] = rows
+		last_board_rows[i] = _board_rows(i, rails[i].main_stop)
 	for b in boards:
 		var lbl: Label3D = b["label"]
 		if not is_instance_valid(lbl):
 			continue
+		var tk := int(b["track"])
 		var lines := PackedStringArray()
-		for r in last_board_rows[int(b["track"])]:
+		for r in (last_board_rows[tk] if int(b["stop"]) == rails[tk].main_stop else _board_rows(tk, int(b["stop"]))):
 			lines.append("%s %s %s" % [(r[0] as String).rpad(2), (r[1] as String).rpad(11), minutes_label(float(r[2]))])
 		if lines.is_empty():
 			lines.append("kein Betrieb")
 		lbl.text = "\n".join(lines)
+
+
+## Wenden am Kartenrand (Auftrag 56, nur unter der Abblende von `TransitRide`): Der Zug kommt auf dem Gleis zurück, dessen Anfang seinem
+## Ende am nächsten liegt (dem Gegengleis). `back`: so weit hinter der Zugspitze steht der Spieler; er landet kurz hinter dem Rand
+## auf der Karte. Züge, die dort gerade fahren, verschwinden (es ist dunkel).
+func turn_around(trn, back: float) -> bool:
+	var old = rails[trn.track]
+	var end: Vector3 = old.pos_at(old.length - old.ext)
+	var best := -1
+	var best_d := INF
+	for i in rails.size():
+		if i == trn.track and rails.size() > 1:
+			continue
+		var d: float = (rails[i].pos_at(rails[i].ext) as Vector3).distance_to(end)
+		if d < best_d:
+			best_d = d
+			best = i
+	if best < 0:
+		return false
+	var track = rails[best]
+	var s_new: float = track.ext + TB.RIDE_TURN_IN + back
+	for o in sim.trains.duplicate():
+		if o != trn and o.track == best and o.s > s_new - sim.length - 40.0 and o.s - sim.length < s_new + 40.0:
+			sim.trains.erase(o)
+			sim.events.append(["removed", o])
+	trn.track = best
+	trn.s = s_new
+	trn.prev_s = s_new
+	trn.v = minf(B.VMAX * 0.6, track.cap_at(s_new))
+	trn.prev_v = trn.v
+	trn.a = 0.0
+	trn.state = "run"
+	trn.doors = 0.0
+	trn.obs_s = INF
+	trn.emergency = false
+	trn.stops_n = track.stops.size()
+	trn.next_stop = track.next_stop_after(s_new + 6.0)
+	_obs.erase(trn.id)
+	_pred.erase(trn.id)
+	_predict(trn)
+	if passengers != null:
+		passengers.forget(trn.id)
+	var v = views.get(trn.id)
+	if v == null:
+		return false
+	v.resnap(track)
+	_update_signs(trn)
+	_handle_events()
+	return true
 
 
 # ------------------------------------------------------------------------------------------------ Hilfen für Prüfskripte und Bilder

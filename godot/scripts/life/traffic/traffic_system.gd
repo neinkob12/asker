@@ -197,7 +197,7 @@ func _refresh_obstacles(delta: float) -> void:
 		sim.obstacles.append(_obstacle_of(riding.mounted as Node3D, 0.9, 0.3))
 	else:
 		var pl: Node3D = game.get("player") as Node3D
-		if pl != null:
+		if pl != null and pl.get("ride") == null:          # an Bord von Bus oder Bahn ist er kein Hindernis (Auftrag 56)
 			sim.obstacles.append({"pos": Vector2(pl.global_position.x, pl.global_position.z), "dir": Vector2.RIGHT,
 					"hl": 0.4, "hw": 0.4, "kind": "player"})
 
@@ -319,6 +319,7 @@ func hit_stop(v: TrafficVeh, hold := 6.0, horn := true) -> void:
 	if v.state == "drive":
 		v.state = "dwell"                  # Wartezustand der Rechnung (Bus an der Haltestelle): steht `dwell` Sekunden
 		v.dwell = hold
+		v.dwell_total = 0.0                # Türen bleiben zu (`TrafficVeh.door_target`)
 		v.next_stop -= 1                   # das Ende des Wartens zählt eine Haltestelle weiter, hier war keine
 	v.hazard = true
 	_hazard_until[v] = sim.time + hold
@@ -332,6 +333,27 @@ func _release_hazards() -> void:
 			_hazard_until.erase(v)
 			if v != null and v.state != "wreck":
 				v.hazard = false
+
+
+## Dienste für das Mitfahren im Bus (Auftrag 56, `TransitRide`).
+func bus_way_left(v: TrafficVeh) -> float:
+	return sim.way_left(v)
+
+
+func turn_bus(v: TrafficVeh) -> bool:
+	if not sim.turn_bus(v):
+		return false
+	_handle_events()
+	var b := v.node as TrafficBody
+	if b != null and is_instance_valid(b):
+		b.resnap()
+		b.update_signs()
+	return true
+
+
+## Punkt auf dem Gehweg der Haltestelle, die der Bus als Nächstes anfährt (oder der letzten seiner Linie).
+func bus_stop_point(v: TrafficVeh) -> Vector3:
+	return bus_pax.stop_point(v) if bus_pax != null else Vector3.INF
 
 
 func _remove_parked_bus() -> void:
@@ -368,7 +390,7 @@ func _check_contacts() -> void:
 		pl_dir = Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2.RIGHT
 	else:
 		var pl: Node3D = game.get("player") as Node3D
-		if pl == null:
+		if pl == null or pl.get("ride") != null:
 			return
 		pl_pos = pl.global_position
 	var me := Vector2(pl_pos.x, pl_pos.z)

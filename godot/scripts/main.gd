@@ -39,6 +39,7 @@ const SYSTEMS := [
 	["game", "res://scripts/game/game_system.gd"],                 # Gerüst: Missionen, Marker, Karte
 	["traffic", "res://scripts/life/traffic/traffic_system.gd"],   # Straßenverkehr mit Bussen, Rädern, Rollern
 	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
+	["transit", "res://scripts/life/transit/transit_ride.gd"],     # Mitfahren in Bahn und Bus (Auftrag 56)
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
 	["carjack", "res://scripts/carjack/carjack_system.gd"],        # Autoraub: Fahrer wehren sich, Zeugen, Bedrohen
@@ -272,13 +273,24 @@ func player_pos() -> Vector3:
 	return player.global_position
 
 
-## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller.
+## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller, "ride" in Bahn oder Bus.
 func player_mode() -> String:
 	if current_vehicle != null:
 		return "car"
 	if riding != null and riding.mounted != null:
 		return "bike"
+	if player != null and player.ride != null:
+		return "ride"                        # Auftrag 56: an Bord von Bahn oder Bus
 	return ""
+
+
+## Ort für den Spielstand: zu Fuß, wo er steht; an Bord von Bahn oder Bus die nächste Haltestelle (Auftrag 56).
+func _save_pos() -> Vector3:
+	if player.ride != null:
+		var p: Vector3 = player.ride.save_point()
+		if p != Vector3.INF:
+			return p
+	return player.global_position
 
 
 func _ground_y(p: Vector3) -> float:
@@ -356,7 +368,7 @@ func _process(delta: float) -> void:
 		hint = "E  Absteigen"
 	else:
 		hud.set_speed("")
-		if hint == "" and riding != null:
+		if hint == "" and riding != null and player.ride == null:
 			hint = riding.hint
 	hud.set_hint(hint if not menus.is_open() else "")
 	# Position für den Spielstand
@@ -364,7 +376,7 @@ func _process(delta: float) -> void:
 	if _pos_timer <= 0.0:
 		_pos_timer = 0.5
 		if current_vehicle == null and not GameState.down:
-			GameState.position = player.global_position
+			GameState.position = _save_pos()
 			GameState.yaw = player.rotation.y
 			GameState.has_position = true
 	# Am Boden: Bild grau, Wahl anzeigen, Frist
@@ -566,7 +578,7 @@ func _on_new_game_state() -> void:
 
 func _on_quit() -> void:
 	if current_vehicle == null:
-		GameState.position = player.global_position
+		GameState.position = _save_pos()
 		GameState.yaw = player.rotation.y
 		GameState.has_position = true
 	GameState.save()

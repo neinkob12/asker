@@ -32,6 +32,8 @@ var level := -1                         # 0 nah, 1 fern
 var front_lit := true                   # erster Teil trägt Scheinwerfer
 var rear_lit := true
 
+var riders: Node3D = null              # Fahrgäste an Bord (transit_riders.gd), null ohne
+
 var _c: Array = []                      # Mitte je Teil in d
 var _nodes: Array = []                  # je Teil {root, holder, solid, glass, shut{-1,1}, far}
 var _bellows: Array = []
@@ -120,8 +122,25 @@ func set_wrap(text: String) -> void:
 			_signs.append(l)
 
 
+## Das Bild der Karosserie eines Teils (Prüfungen).
+func mesh_of(i: int) -> MeshInstance3D:
+	return _nodes[i]["solid"]
+
+
 func _half(i: int) -> float:
 	return float(lay["parts"][i]["len"]) * 0.5
+
+
+## Ansprechbar mit E (Absprache `Player.find_interactable`): „Einsteigen“ vor einer offenen Tür. Das Mitfahren rechnet `TransitRide`.
+func interact_hint(_player: Node) -> String:
+	var r := get_tree().get_first_node_in_group("transit_ride") if is_inside_tree() else null
+	return String(r.call("hint_for", self)) if r != null else ""
+
+
+func interact(_player: Node) -> void:
+	var r := get_tree().get_first_node_in_group("transit_ride")
+	if r != null:
+		r.call("board_at", self)
 
 
 # ------------------------------------------------------------------------------------------------ Türen
@@ -339,6 +358,8 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 			_light.global_position = to_world(Vector3(0.0, 2.1, clampf(lp.z, 4.0, float(lay["len"]) - 4.0)), draw)
 	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit:
 		_add_driver()
+	if riders != null:
+		riders.tick(delta, dist)
 
 
 ## Shader-Wert je Instanz nur bei Änderung setzen.

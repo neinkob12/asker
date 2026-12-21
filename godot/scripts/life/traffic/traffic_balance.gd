@@ -74,6 +74,12 @@ const HORN_EVERY := 4.0
 # --- Bus ---
 const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
+const BUS_KERB_RAMP := 26.0              # so weit vor dem Halt beginnt der Bus, an den Bordstein zu ziehen (m), Auftrag 56
+const BUS_KERB_OUT := 20.0               # und so weit danach ist er wieder in der Spurmitte
+const BUS_KERB_SLOPE := 0.075            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
+const BUS_KERB_GAP := 0.14               # Spalt zwischen Bus und Bordstein (m)
+const BUS_KERB_MAX := 2.4
+const BUS_TURN_IN := 22.0                 # nach dem Wenden am Kartenrand steht die Mitte des Busses so weit auf seiner neuen Linie (m)
 const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
 const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)
 
@@ -87,7 +93,7 @@ const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so lang
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---
 const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
-	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38], "firetruck": [3.95, 1.26],
+	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26],
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
 }
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---

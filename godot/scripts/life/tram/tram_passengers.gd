@@ -16,10 +16,11 @@ var tram: Node
 var game: Node
 var enabled := false
 var recs: Array = []                    # je Figur ein Dictionary (siehe `_add`)
-var spots: Array = []                   # je Gleis: Array von {"pos": Vector3, "look": float}
-var sides: Array = []                   # je Gleis: Seite des Bahnsteigs (+1, −1; 0 = keiner)
-var exits: Array = []                   # je Gleis: zwei Punkte hinter den Bahnsteigenden (Rampen)
-var exit_s: Array = []                  # je Gleis: Strecke (s) dieser beiden Punkte
+var places: Array = []                  # Bahnsteige (Auftrag 56): {track, stop}; zuerst der Haupthalt jedes Gleises (Index = Gleis), dann die übrigen
+var spots: Array = []                   # je Bahnsteig: Array von {"pos": Vector3, "look": float}
+var sides: Array = []                   # je Bahnsteig: Seite des Bahnsteigs (+1, −1; 0 = keiner)
+var exits: Array = []                   # je Bahnsteig: zwei Punkte hinter den Bahnsteigenden (Rampen)
+var exit_s: Array = []                  # je Bahnsteig: Strecke (s) dieser beiden Punkte
 var stats := {"spawned": 0, "alighted": 0, "boarded": 0, "late": 0, "fled": 0, "freed": 0, "unblocked": 0, "teleported": 0}
 
 var _rng := RandomNumberGenerator.new()
@@ -27,7 +28,7 @@ var _polys: Array = []                  # Bahnsteigflächen als PackedVector2Arr
 var _target: Array = []
 var _reroll := 0.0
 var _refill := 0.0
-var _handled := {}                      # Zug-Kennung -> true (Aus- und Einsteigen schon angestoßen)
+var _handled := {}                      # Zug-Kennung -> Nummer des Halts (Aus- und Einsteigen schon angestoßen)
 var _next_seed := 0
 var _inited := false
 var _tick_count := 0
@@ -74,6 +75,11 @@ func count_mode(mode: String) -> int:
 	return n
 
 
+## Der Zug hat gewendet: sein nächster Halt zählt wieder.
+func forget(train_id: int) -> void:
+	_handled.erase(train_id)
+
+
 # ------------------------------------------------------------------------------------------------ Aufbau
 
 ## Wartet, bis Welt, Navigation und Physik bereit sind, und baut dann Bahnsteigflächen, Warteplätze und Ausgänge.
@@ -94,8 +100,16 @@ func _try_init() -> void:
 		_polys.append(arr)
 	var space: PhysicsDirectSpaceState3D = tram.get_world_3d().direct_space_state
 	for i in tram.rails.size():
-		var rail = tram.rails[i]
-		var mid: float = (rail.platform.x + rail.platform.y) * 0.5
+		places.append({"track": i, "stop": tram.rails[i].main_stop})
+	for i in tram.rails.size():
+		for k in tram.rails[i].stops.size():
+			if k != tram.rails[i].main_stop:
+				places.append({"track": i, "stop": k})
+	for i in places.size():
+		var rail = _rail(i)
+		var halt: Dictionary = rail.stops[int(places[i]["stop"])]
+		var plat := Vector2(float(halt["a"]), float(halt["b"]))
+		var mid: float = (plat.x + plat.y) * 0.5
 		var pt: Vector3 = rail.pos_at(mid)
 		var d: Vector3 = rail.dir_at(mid)
 		var nrm := Vector3(-d.z, 0.0, d.x)
@@ -110,8 +124,8 @@ func _try_init() -> void:
 		_target.append(0)
 		if side == 0:
 			continue
-		var s: float = rail.platform.x + 1.5
-		while s <= rail.platform.y - 1.5:
+		var s: float = plat.x + 1.5
+		while s <= plat.y - 1.5:
 			var a: Vector3 = rail.pos_at(s)
 			var da: Vector3 = rail.dir_at(s)
 			var na := Vector3(-da.z, 0.0, da.x) * float(side)
@@ -126,7 +140,7 @@ func _try_init() -> void:
 				spots[i].append({"pos": place, "look": atan2(-na.x, -na.z) + PI, "s": s, "lat": float(lat)})
 				break
 			s += B.PAX_SPOT_STEP
-		for end_s in [rail.platform.x - 7.0, rail.platform.y + 7.0]:
+		for end_s in [plat.x - 7.0, plat.y + 7.0]:
 			var e: Vector3 = rail.pos_at(clampf(end_s, 0.0, rail.length))
 			var de: Vector3 = rail.dir_at(clampf(end_s, 0.0, rail.length))
 			var ne := Vector3(-de.z, 0.0, de.x) * float(side)
@@ -134,13 +148,36 @@ func _try_init() -> void:
 			exits[i].append(Vector3(ep.x, _ground_y(space, ep) + 0.02, ep.z))
 			exit_s[i].append(clampf(end_s, 0.0, rail.length))
 	_roll_targets()
-	for i in tram.rails.size():
-		if sides[i] == 0:
+	for i in places.size():
+		if not _open(i):
 			continue
 		for k in int(_target[i]):
 			_add_waiting(i, -1.0)
 	_inited = true
 	enabled = true
+
+
+func _rail(place: int):
+	return tram.rails[int(places[place]["track"])]
+
+
+## Bahnsteig, an dem ein Zug gerade hält (Index in `places`), sonst −1.
+func _place_of(trn) -> int:
+	for i in places.size():
+		if int(places[i]["track"]) == trn.track and int(places[i]["stop"]) == trn.next_stop:
+			return i
+	return -1
+
+
+## Stehen hier gerade Leute? Bahnsteige weit weg vom Spieler bleiben leer (bei nur einem Halt je Gleis immer offen).
+func _open(place: int) -> bool:
+	if int(sides[place]) == 0:
+		return false
+	if places.size() <= tram.rails.size():
+		return true
+	var halt: Dictionary = _rail(place).stops[int(places[place]["stop"])]
+	var c: Vector3 = _rail(place).pos_at((float(halt["a"]) + float(halt["b"])) * 0.5)
+	return _xz(c, game.player_pos()) < B.PAX_PLACE_RANGE
 
 
 func _in_platform(p: Vector3, margin: float) -> bool:
@@ -195,11 +232,13 @@ func _roll_targets() -> void:
 
 # ------------------------------------------------------------------------------------------------ Figuren anlegen
 
-func _make(pos: Vector3, yaw: float) -> Pedestrian:
+func _make(pos: Vector3, yaw: float, seed_value := -1) -> Pedestrian:
 	var ped := Pedestrian.new()
 	ped.name = "Fahrgast%d" % _next_seed
 	add_child(ped)
-	ped.setup(31000 + _next_seed, {}, "civil")
+	var sd: int = seed_value if seed_value >= 0 else 31000 + _next_seed
+	ped.setup(sd, {}, "civil")
+	ped.set_meta("seed", sd)
 	_next_seed += 1
 	ped.global_position = pos
 	ped.rotation.y = yaw
@@ -211,7 +250,7 @@ func _make(pos: Vector3, yaw: float) -> Pedestrian:
 
 func _add(ped: Pedestrian, track: int, mode: String) -> Dictionary:
 	var rec := {"ped": ped, "track": track, "mode": mode, "t": 0.0, "spot": ped.global_position, "goal": ped.global_position,
-		"train": -1, "phone": _rng.randf() < B.PAX_PHONE_SHARE, "fled": false,
+		"train": -1, "door": 0, "phone": _rng.randf() < B.PAX_PHONE_SHARE, "fled": false,
 		"win": 0.0, "last": ped.global_position, "stuck": 0.0, "tries": 0, "lost": 0.0}
 	recs.append(rec)
 	return rec
@@ -267,7 +306,7 @@ func _begin_wait(rec: Dictionary) -> void:
 	rec["stuck"] = 0.0
 	rec["tries"] = 0
 	rec["lost"] = 0.0
-	var rail = tram.rails[int(rec["track"])]
+	var rail = _rail(int(rec["track"]))
 	var pr: Vector3 = rail.project(ped.global_position, 30.0)
 	var axis_pt: Vector3 = rail.pos_at(pr.x)
 	var yaw := ped.yaw_to(axis_pt)
@@ -307,7 +346,7 @@ func _physics_process(delta: float) -> void:
 	if _refill >= B.PAX_REFILL_EVERY:
 		_refill = 0.0
 		for i in sides.size():
-			if sides[i] != 0 and waiting_count(i) < int(_target[i]) and recs.size() < B.PAX_MAX - B.PAX_ALIGHT_RESERVE:
+			if _open(i) and waiting_count(i) < int(_target[i]) and recs.size() < B.PAX_MAX - B.PAX_ALIGHT_RESERVE:
 				_add_waiting(i, 1.0)
 				break
 
@@ -329,7 +368,7 @@ func _train(id: int) -> Variant:
 ## Weg längs des Bahnsteigs von Strecke `s0` nach `s1` in `lat` m Abstand zur Gleisachse (ohne Navigationsnetz: die Bahnsteige
 ## liegen nicht darin). Punkte alle 3 m.
 func _lane(track: int, s0: float, s1: float, lat: float) -> PackedVector3Array:
-	var rail = tram.rails[track]
+	var rail = _rail(track)
 	var out := PackedVector3Array()
 	var n := maxi(1, int(absf(s1 - s0) / 3.0))
 	for k in range(1, n + 1):
@@ -345,7 +384,7 @@ func _walk(ped: Pedestrian, points: PackedVector3Array, speed := 0.0) -> void:
 
 
 func _door_point(track: int, trn, k: int, lat: float) -> Vector3:
-	var rail = tram.rails[track]
+	var rail = _rail(track)
 	var s: float = clampf(trn.s - float(B.PAX_DOOR_S[k]), 0.0, rail.length)
 	var a: Vector3 = rail.pos_at(s)
 	var d: Vector3 = rail.dir_at(s)
@@ -357,17 +396,32 @@ func _door_point(track: int, trn, k: int, lat: float) -> Vector3:
 ## Stehen die Türen eines Zuges am Bahnsteig auf, steigen Leute aus und Wartende gehen zur Tür.
 func _watch_trains() -> void:
 	for trn in tram.sim.trains:
-		if trn.state != "dwell" or trn.doors < 0.5 or _handled.has(trn.id):
+		if trn.state != "dwell" or trn.doors < 0.5 or int(_handled.get(trn.id, -1)) == trn.next_stop:
 			continue
-		if trn.track >= sides.size() or int(sides[trn.track]) == 0:
+		_handled[trn.id] = trn.next_stop
+		var place := _place_of(trn)
+		if place < 0 or not _open(place):
 			continue
-		_handled[trn.id] = true
-		_alight(trn)
-		_board(trn)
+		_alight(trn, place)
+		_board(trn, place)
 
 
-func _alight(trn) -> void:
-	var track: int = trn.track
+## Fahrgäste an Bord des Wagens, zu dem Tür `di` gehört (transit_riders.gd), oder null. Je Wagen gibt es gleich viele Türen.
+func _riders_at(trn, di: int) -> Node3D:
+	var view = tram.views.get(trn.id)
+	if view == null or view.wagons.is_empty():
+		return null
+	var per: int = view.wagons[0].door_count()
+	var w: int = int(di / float(per))
+	return view.wagons[w].riders if w < view.wagons.size() else null
+
+
+func _door_in_wagon(trn, di: int) -> int:
+	var view = tram.views.get(trn.id)
+	return di % int(view.wagons[0].door_count()) if view != null else 0
+
+
+func _alight(trn, track: int) -> void:
 	var n := _rng.randi_range(int(B.PAX_ALIGHT[0]), int(B.PAX_ALIGHT[1]))
 	var doors: Array = range(B.PAX_DOOR_S.size())
 	for k in n:
@@ -382,22 +436,36 @@ func _alight(trn) -> void:
 				busy = true
 		if busy:
 			continue
-		var ei := 0
-		if (exits[track][1] as Vector3).distance_to(pos) < (exits[track][0] as Vector3).distance_to(pos) + _rng.randf_range(-12.0, 12.0):
-			ei = 1
-		var ex: Vector3 = exits[track][ei]
-		var door_s: float = trn.s - float(B.PAX_DOOR_S[di])
-		var route := _lane(track, door_s, float(exit_s[track][ei]), 2.7)
-		route.append(ex)
-		var ped := _make(pos, 0.0)
-		var rec2 := _add(ped, track, "alight")
-		rec2["goal"] = ex
-		_walk(ped, route)
+		# In der Nähe kommt jemand sichtbar von seinem Platz zur Tür, sonst steht die Person gleich davor
+		var riders := _riders_at(trn, di)
+		if riders != null and riders.alight(_door_in_wagon(trn, di), sides[track], _stepped_out.bind(track)):
+			stats["alighted"] += 1
+			continue
+		_send_off(_make(pos, 0.0), track)
 		stats["alighted"] += 1
 
 
-func _board(trn) -> void:
-	var track: int = trn.track
+func _stepped_out(seed_value: int, _door: int, pos: Vector3, track: int) -> void:
+	if not is_inside_tree() or recs.size() >= B.PAX_MAX:
+		return
+	_send_off(_make(pos + Vector3(0, 0.03, 0), 0.0, seed_value), track)
+
+
+## Ausgestiegen: am Bahnsteig entlang zum näheren Ausgang.
+func _send_off(ped: Pedestrian, track: int) -> void:
+	var pos := ped.global_position
+	var ei := 0
+	if (exits[track][1] as Vector3).distance_to(pos) < (exits[track][0] as Vector3).distance_to(pos) + _rng.randf_range(-12.0, 12.0):
+		ei = 1
+	var ex: Vector3 = exits[track][ei]
+	var route := _lane(track, _rail(track).project(pos, 30.0).x, float(exit_s[track][ei]), 2.7)
+	route.append(ex)
+	var rec2 := _add(ped, track, "alight")
+	rec2["goal"] = ex
+	_walk(ped, route)
+
+
+func _board(trn, track: int) -> void:
 	var pool: Array = []
 	for rec in recs:
 		if int(rec["track"]) == track and String(rec["mode"]) == "wait":
@@ -416,6 +484,7 @@ func _board(trn) -> void:
 				best = di
 		rec["goal"] = _door_point(track, trn, best, B.PAX_DOOR_LAT)
 		rec["train"] = trn.id
+		rec["door"] = best
 		rec["mode"] = "board"
 		rec["t"] = 0.0
 		_walk(ped, PackedVector3Array([rec["goal"]]))
@@ -471,6 +540,9 @@ func _tick(rec: Dictionary, delta: float) -> void:
 		return
 	match mode:
 		"wait":
+			if not _open(int(rec["track"])):
+				_remove(rec)                # Bahnsteig weit weg (nur bei mehreren Halten)
+				return
 			_tick_wait(rec, me, pos, player)
 		"back", "walk_in":
 			var spot: Vector3 = rec["spot"]
@@ -571,7 +643,7 @@ func _tick_wait(rec: Dictionary, me: Pedestrian, pos: Vector3, player: Vector3) 
 		if away.length() < 0.05:
 			away = Vector3(1, 0, 0)
 		var tgt := pos + away.normalized() * 1.1
-		var rail = tram.rails[track]
+		var rail = _rail(track)
 		var pr: Vector3 = rail.project(tgt, 30.0)
 		if _in_platform(tgt, 0.3) and absf(pr.y) >= B.PAX_WAIT_LAT[0] - 0.4:
 			var space: PhysicsDirectSpaceState3D = tram.get_world_3d().direct_space_state
@@ -607,6 +679,9 @@ func _tick_board(rec: Dictionary, me: Pedestrian, pos: Vector3) -> void:
 	var at_nav_end: bool = me.state != Pedestrian.State.ORDER and float(rec["t"]) > 0.5 and dist < B.PAX_BOARD_NAV
 	if dist < B.PAX_BOARD_REACH or at_nav_end:
 		stats["boarded"] += 1
+		var riders := _riders_at(trn, int(rec["door"]))
+		if riders != null and trn.doors > 0.8:
+			riders.board(int(me.get_meta("seed", 31000)), me.global_position, _door_in_wagon(trn, int(rec["door"])))   # geht drinnen weiter
 		_remove(rec)
 		return
 	if me.state != Pedestrian.State.ORDER and float(rec["t"]) > 0.5:
