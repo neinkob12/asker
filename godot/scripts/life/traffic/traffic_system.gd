@@ -80,6 +80,7 @@ func setup(g: Node) -> void:
 	sim.viewer = _viewer()
 	sim.fill_initial()
 	_sync_bodies()
+	_build_templates()
 	_register_save()
 	bus_pax = TrafficBusPax.new()
 	bus_pax.name = "Busgaeste"
@@ -245,6 +246,33 @@ func _sync_bodies() -> void:
 func _ensure_body(v: TrafficVeh) -> void:
 	if v != null and (v.node == null or not is_instance_valid(v.node)):
 		_make_body(v)
+
+
+## Auftrag 56 (`tempo`): je Einsatzwagen ein versteckter Körper beim Laden. Damit liegen Karosserie, Dachmaße, Lack, Blaulicht, Schrift und
+## der Sirenenklang (44.100 Werte) bereit, und das Aufwärmen (`StreamWarmup`) zeichnet sie einmal; der erste Streifenwagen kostete sonst
+## über 30 ms in einem Bild. Sie gehören nicht zum Verkehr (keine Gruppe, keine Kollision, keine Rechenzeit).
+func _build_templates() -> void:
+	var holder := Node3D.new()
+	holder.name = "Vorlagen"
+	holder.visible = false
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(holder)
+	for kind_name: String in B.EM_MODEL:
+		var v := TrafficVeh.new()
+		v.kind = kind_name
+		v.model = String(B.EM_MODEL[kind_name])
+		v.paint = B.EM_PAINT[kind_name]
+		var dims: Array = B.DIMS[v.model]
+		v.hl = float(dims[0])
+		v.hw = float(dims[1])
+		v.id = -1
+		var body := TrafficCarBody.new()
+		holder.add_child(body)
+		body.build(v, self)
+		body.name = "Vorlage_%s" % kind_name
+		body.remove_from_group("traffic_vehicles")
+		body.collision_layer = 0
+		body.position = Vector3(0.0, -60.0, 0.0)
 
 
 func _make_body(v: TrafficVeh) -> void:

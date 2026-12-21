@@ -135,6 +135,14 @@ const FIRE_TREAT_TIME := 6.0             # so lange löscht die Mannschaft
 const FIRE_REACH := 5.5                  # so nah am Wrack stehen sie beim Löschen
 const FIRE_CREW := 2
 
+# --- Vorrat fertiger Einsatzkräfte (Auftrag 56, `figure_reserve.gd`, docs/leistung.md) ---
+const OFFICER_RESERVE := 12              # so viele Beamte stehen fertig gebaut bereit (OFFICERS_MAX minus die zwei der Streife); 0 = aus
+const EMS_RESERVE := 4                   # Sanitäter (zwei Wagen)
+const FIRE_RESERVE := 2
+const RESERVE_LOW := 3                   # solange gejagt wird, erst nachbauen, wenn weniger als so viele bereitstehen (sonst danach in Ruhe)
+const RESERVE_STEP_FRAMES := 6           # ein Bauschritt (ein paar ms) höchstens alle so viele Bilder
+const ORDER_PERIOD := 0.3                # so oft bekommt jeder Beamte in der Verfolgung einen neuen Auftrag (reihum, nicht alle in einem Bild)
+
 # --- Anzeige ---
 const HUD_TOP := 64.0                    # Abstand der Sterne vom oberen Rand
 const STAR_SIZE := 30                    # Schriftgröße der Sterne
