@@ -1,6 +1,6 @@
 # Chlodwigplatz: was auf den Fotos des Spielers zu sehen ist
 
-Stand 21.12.2026. 14 Bilder vom Spieler (Suchtreffer und Street View, meist März 2022, eins Oktober 2022). **Die Bilder selbst liegen
+Stand 21.12.2026. 19 Bilder vom Spieler (Suchtreffer und Street View, meist März 2022, eins Oktober 2022). **Die Bilder selbst liegen
 nicht im Repo** und werden nicht als Textur benutzt; hier steht nur in Worten, wie der Ort aussieht. Echte Namen nur zur Zuordnung,
 im Spiel erfunden. Läden können seit 2022 gewechselt haben. Himmelsrichtungen aus Kompass und Kartenausschnitt der Bilder.
 
@@ -77,6 +77,24 @@ Nachkriegsbauten mit türkisem Ladenschild. Gegenüber die **Stadtmauer** aus du
 
 Schmale Fahrbahn (eine Spur), beidseitig Gehweg mit dunklen Pollern. Links Klinkerhaus mit Balkonen, weiße Putzbauten, Kiosk mit rotem Ausleger, rotorange Markisen; rechts schmale, bunte Gründerzeithäuser (rot, gelb, weiß),
 schwarze Markise eines Lokals, Kreidetafeln, viele Räder und Roller. Eng, alle Häuser vier bis fünf Geschosse, geschlossen.
+
+## Severinstraße nördlich des Tors, Blick nach Norden (Bilder 15 bis 19, März 2022)
+
+Durchgehend: **eine schmale Asphaltspur** (etwa 4 m) ohne hohen Bordstein, beidseitig breite Gehwege aus dunkelgrauen Platten, kurze dunkle Poller am Fahrbahnrand (rechts
+dichter), einzelne Autos halb auf dem Plattenstreifen links, Räder an Bügeln. Häuser vier bis fünf Geschosse, schmal, geschlossen, stark gemischt (Gründerzeit neben glattem Nachkriegsputz).
+
+- **Nr. 1 bis 13 (Bild 15), links/West:** Klinkerhaus mit roten Läden und Sockel; Nachkriegshaus mit Natursteinriemchen und langem Fensterband, darin **Billigmarkt** (rotes Schild, weiße Schrift,
+  Körbe und Ständer auf dem Gehweg); weiße, reich verzierte Gründerzeithäuser; Haus mit Backsteinerkern.
+  **Rechts/Ost, Ecke gleich hinter dem Tor:** cremefarbener Nachkriegsbau mit quadratischen Fenstern, **Feinkost und Obst**: Holzschild mit weißer Schrift, sehr lange **lachsrote Markise** über Eck, Obst und Gemüse in
+  grünen Kisten auf ganzer Länge. Davor kleiner Platz mit Bäumen, Infosäule, rotem Haltestellenmast.
+- **Nr. 28 bis 35 (Bild 16):** links gelber Klinker mit rotbraunem Sandstein und Säulen, **Parfümerie** (rosa Schrift); daneben moderner Bau mit Naturstein und Glaserkern, **Discounter** (blaues Ausleger-Schild). Rechts grauer
+  Altbau mit Graffiti-Sockel, Kneipe (rotes Rundschild), **Pizzeria** mit Front aus rohem Holz und rotem Schild. Mülltonnen am Rand. Danach wechselt die Fahrbahn zu Kopfsteinpflaster.
+- **Severinskirchplatz (Bilder 17, 18):** ganze Fläche **Kleinpflaster in Bögen**, Kanaldeckel, dünne Poller, kahle Linden, Lieferwagen. **St. Severin** (Blick nach Osten auf den Westturm): hoher quadratischer Turm aus braunem Tuff mit
+  dunklen Basaltecken, großes Spitzbogenfenster über dem Portal, Maßwerk-Balustrade, darüber Blendbögen, Fialen; niedrige Seitenschiffe. Rundherum kleine helle Häuser mit zwei bis vier Geschossen, eins blau, eins rot.
+- **Ab Nr. 41 (Bild 17):** links Eckhaus weiß mit grauem Sockel, **Tapasbar** (schwarze Schrift, rot-grünes Zeichen), Café mit Holzfront und Terrassengeländer; rechts Eckhaus creme, **Optiker** mit umlaufendem **blauem Band** und Ausleger,
+  darüber großes ovales Brauereischild, rotes Klinkerhaus.
+- **Um Nr. 48 (Bild 19):** links Gründerzeit mit ockerfarbenem Klinker und weißem Stuck, leerer Laden mit Rollgitter und Graffiti; dunkelgrüne Front mit Buchsbäumen auf dem Vordach; rechts gelbes Haus mit **Schuh- und Modeladen**
+  (rotes Band, Scherengitter), italienisches **Café** (weinroter Ausleger, kleine Holztische mit Tischdecken auf dem Gehweg), **Kiosk** (grüne Leuchtschrift), Kreidetafeln.
 
 ## Stadtbahn (Bilder 1, 2, 8, 10, 12)
 
