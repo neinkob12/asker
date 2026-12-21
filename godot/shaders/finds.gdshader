@@ -1,0 +1,19 @@
+// Kleinleben (Auftrag 56): alle Dinge am Straßenrand mit einem Material. Bild aus dem Bogen mal Ecken-Farbe, Kanten ausgestanzt,
+// COLOR.a = Glanz. Die Normale kommt aus den Ableitungen und zeigt immer zum Blick (wie flat.gdshader, nie über FRONT_FACING).
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform sampler2D atlas : source_color, filter_linear_mipmap;
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
+	vec4 t = texture(atlas, UV);
+	if (t.a < 0.45) {
+		discard;
+	}
+	ALBEDO = t.rgb * COLOR.rgb * mix(1.0, 0.72, wetness * (1.0 - COLOR.a));
+	ROUGHNESS = mix(mix(0.92, 0.34, COLOR.a), 0.3, wetness * 0.7);
+	SPECULAR = mix(0.2, 0.5, COLOR.a);
+}
