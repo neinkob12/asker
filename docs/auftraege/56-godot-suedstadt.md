@@ -1,0 +1,39 @@
+# Auftrag 56: Godot, die Südstadt wächst (Start 21.12.2026)
+
+Rückmeldung des Spielers nach dem Probespielen, verteilt auf acht Stränge (Opus 5.6, Aufwand Mittel).
+Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
+
+| Strang | Aufgabe | gehört ihm (nur er ändert es) |
+| --- | --- | --- |
+| `karte` | Karte größer: mehr Südstadt aus echten Straßendaten | `tools/build_world.py`, `build_lanes.py`, `build_map.py` und Helfer, `data/` (außer Läden), `assets/world/`, `world_builder.gd`, `world_bounds.gd`, `map_math.gd`, `scripts/life/traffic/traffic_net.gd`, `scripts/stream/stream_balance.gd` |
+| `autos` | Autos sportlicher, kein Wackeln beim Einsteigen | Auto-Modelle in `assets/vehicles/` (nicht Bahn, Bus), `vehicle.gd`, `car_*.gd`, `physics_balance.gd` |
+| `haende` | Hände kleiner, Kampf dynamisch | `hand*.gd`, `data/hand_arm.json`, `scripts/actions/action_melee.gd`, Schlagen in `player.gd` |
+| `kvb` | Bahn und Bus: Optik, Türen, Einsteigen, Mitfahren | `scripts/life/tram/`, `traffic_bus*.gd`, Modelle Bahn und Bus, `tools/build_tram.py` |
+| `tempo` | Ruckeln bei viel Polizei, Regen billiger | `scripts/wanted/`, `rain_fx.gd`, `weather_model.gd`, `stream_warmup.gd`, `scripts/stream/` (außer `stream_balance.gd`), Figurenbau |
+| `kleinleben` | Müll, Kleinkram, Münzen und Scheine zum Aufheben | neues System `scripts/finds/`, `litter.gd` |
+| `laeden` | Läden wie in echt | `tools/fetch_places.py`, `build_shops.py`, `shopfront.py`, `data/shops.json`, `shop_kinds.json`, `scripts/shops/`, `docs/recherche/laeden-*` |
+| `staende` | Spielstände zu verschiedenen Zeitpunkten (zweite Welle) | `data/saves/`, Ladeseite in `menus.gd` |
+
+Braucht ein Strang eine Änderung in einer fremden Datei: klein halten, mit Kommentar „Auftrag 56“, im Bericht nennen.
+
+## Regeln für jeden Strang
+
+* **Nur im eigenen Worktree arbeiten** (`ws/<strang>`), nie in `/home/user/asker`, nie pushen, keine fremden Zweige.
+* Zuerst lesen: `CLAUDE.md` (Abschnitte zum Godot-Spiel), `godot/README.md`, das passende `godot/docs/*.md`.
+* `export XDG_DATA_HOME=/tmp/godot-xdg-<strang>`; einmal und nach neuen `class_name`: `godot --headless --path godot --import`.
+  Prüfungen: `timeout 280 godot --headless --path godot --script res://tools/check_game.gd`. Python mit `bpy`, `shapely`,
+  `mapbox_earcut`, `pyarrow`, `numpy`, `pillow` ist installiert.
+* Bilder: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver
+  vulkan --resolution 960x540 …` mit den Skripten `tools/shot_*.gd` (ohne ganze Stadt, Sekunden) oder das Spiel mit `-- --new --shot=…`
+  (Minuten). **Bei allem Sichtbaren gilt: im Bild ansehen und nachbessern**, Zahlen allein haben hier schon oft getäuscht.
+  Es laufen mehrere Stränge auf vier Kernen: nie mehr als ein Godot gleichzeitig je Strang, Zeitprüfungen im Zweifel wiederholen.
+* Systeme kennen einander nicht direkt (Autoload `Events`, Gruppen, `GameState.register_section`). Stellwerte ins Balance-File mit Kommentar.
+* Skripte in Fahrzeugen und Verkehr zitieren nie den Typ `Player` (sonst kompilieren Prüfskripte nicht).
+* Läden, Linien, Marken und Personen heißen erfunden (HEIKEL).
+* Die Karte wird gerade größer (Strang `karte`): keine festen ±220 m, Orte aus `placement.json` lesen; der Ursprung bleibt derselbe.
+* Liefern: Code, das zugehörige `godot/docs/*.md` nachgezogen, eine Prüfung `godot/tools/check_<name>.gd`, `load_all.gd -d` ohne neue Warnungen,
+  `check_game`, `check_systems`, `check_together` und die eigenen Bereichsprüfungen grün. `CLAUDE.md` und dieses Blatt ändert nur der Zusammenführer.
+* Oft und klein committen (genaue Pfade, auch `.gd.uid` und `.import`, nie `.godot/`), Nachricht Deutsch, am Ende:
+  `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` und
+  `Claude-Session: https://claude.ai/code/session_01AJXXnHWJBXfWhsU7ZJwTQb`
+* Bericht am Ende: was gebaut ist, Messwerte vorher und nachher, Prüfungen mit Zahlen, Pfade der Bilder, was nicht geprüft oder offen ist. Ehrlich.
