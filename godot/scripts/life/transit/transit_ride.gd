@@ -494,7 +494,7 @@ func _lock(on: bool) -> void:
 
 
 func _net(on: bool) -> void:
-	var n: Variant = game.get("safety_net")
+	var n: Variant = game.get("safety")
 	if n != null and n is Object and is_instance_valid(n):
 		n.set("enabled", on)
 
@@ -589,6 +589,8 @@ func _turn() -> void:
 			_reorient(rel_yaw)
 			game.day_night.advance_hours(B.RIDE_TURN_MINUTES / 60.0)
 			_told = ""
+		elif _valid():
+			_thrown_out()                                    # kein Rückweg vorhanden: an der Haltestelle absetzen
 	if not busy:
 		await get_tree().create_timer(B.RIDE_TURN_HOLD).timeout
 		game.hud.fade_to(0.0, 0.9, "")

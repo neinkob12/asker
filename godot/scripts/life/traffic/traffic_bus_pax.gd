@@ -112,7 +112,7 @@ func _tick_sites(viewer: Vector2, delta: float) -> void:
 	for i in sites.size():
 		var site: Dictionary = sites[i]
 		var d: float = (site["pos"] as Vector2).distance_to(viewer)
-		if float(site["pull"]) < 0.0 and (d < SITE_FAR or force_site_near):
+		if float(site["pull"]) < 0.0 and (Engine.get_physics_frames() + i) % 7 == 0:     # gleich nach dem Start, einmal je Halt
 			_measure_kerb(i)
 		var alive := _site_recs(i)
 		if bool(site["spawned"]):
@@ -171,10 +171,37 @@ func _measure_kerb(idx: int) -> void:
 				pull = clampf(best - hw - B.BUS_KERB_GAP, 0.0, B.BUS_KERB_MAX)
 			# der Übergang (Smoothstep) ist in der Mitte 1,5-mal so steil wie im Mittel
 			pull = minf(pull, minf(float(k["in"]), float(k["out"])) * B.BUS_KERB_SLOPE)
+			pull = _clear_of_parked(space, net, k, pull)
 			k["pull"] = pull if pull > 0.15 else 0.0
 			site["pull"] = float(k["pull"])
 	if float(site["pull"]) < 0.0:
 		site["pull"] = 0.0
+
+
+## Geparkte Autos neben Anfahrt, Halt und Ausfahrt: so weit nach rechts, dass überall 25 cm Luft bleiben.
+func _clear_of_parked(space: PhysicsDirectSpaceState3D, net: TrafficNet, k: Dictionary, pull: float) -> float:
+	var hl: float = B.DIMS["bus_solo"][0]
+	var hw: float = B.DIMS["bus_solo"][1]
+	var lane := int(k["lane"])
+	var mid := float(k["s"]) - hl
+	var d := -float(k["in"]) - hl
+	while d < float(k["out"]) + hl:
+		var s := mid + d
+		var span: float = k["in"] if d < 0.0 else k["out"]
+		var t := 1.0 - maxf(0.0, absf(d) - hl) / span
+		d += 0.7
+		if s < 0.0 or s > float(net.length[lane]) or t <= 0.05:
+			continue
+		var f := t * t * (3.0 - 2.0 * t)
+		var p := net.pos_at(lane, s)
+		var r := TrafficNet.right_of(net.dir_at(lane, s))
+		var a := Vector3(p.x, 0.75, p.y)
+		var q := PhysicsRayQueryParameters3D.create(a, a + Vector3(r.x, 0, r.y) * (hw + pull + 0.4), 4)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or "veh" in hit["collider"]:
+			continue
+		pull = minf(pull, maxf(0.0, a.distance_to(hit["position"]) - hw - 0.25) / f)
+	return pull
 
 
 func _hit_y(space: PhysicsDirectSpaceState3D, p: Vector2) -> float:

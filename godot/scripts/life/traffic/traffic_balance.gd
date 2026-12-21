@@ -76,7 +76,7 @@ const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
 const BUS_KERB_RAMP := 26.0              # so weit vor dem Halt beginnt der Bus, an den Bordstein zu ziehen (m), Auftrag 56
 const BUS_KERB_OUT := 20.0               # und so weit danach ist er wieder in der Spurmitte
-const BUS_KERB_SLOPE := 0.075            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
+const BUS_KERB_SLOPE := 0.115            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
 const BUS_KERB_GAP := 0.14               # Spalt zwischen Bus und Bordstein (m)
 const BUS_KERB_MAX := 2.4
 const BUS_TURN_IN := 22.0                 # nach dem Wenden am Kartenrand steht die Mitte des Busses so weit auf seiner neuen Linie (m)

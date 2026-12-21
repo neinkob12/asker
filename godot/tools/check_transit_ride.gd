@@ -15,6 +15,7 @@ var worst_jump := 0.0                  # größte Änderung der Lage im Wagen vo
 var watch := false
 var frames := 0
 var _last_lp := Vector3.INF
+var _last_part := -1
 var min_y := INF
 var max_y := -INF
 
@@ -55,7 +56,10 @@ func _run() -> void:
 	if ride == null:
 		quit(1)
 		return
-	process_frame.connect(_measure)
+	var meter := Meter.new()
+	meter.call_back = _measure
+	meter.process_priority = 1000
+	root.add_child(meter)
 	main.day_night.running = false
 	var only := _arg("nur")
 	if only in ["", "halte"]:
@@ -66,6 +70,8 @@ func _run() -> void:
 		await _part_edge()
 	if only in ["", "bus"]:
 		await _part_bus()
+	if only in ["", "bord"]:
+		await _part_kerb()
 	if only in ["", "faelle"]:
 		await _part_cases()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
@@ -73,20 +79,33 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-## Jedes gezeichnete Bild: steht der Spieler genau auf seinem Platz im gezeichneten Wagen, und springt dieser Platz nicht?
+## Misst nach allen anderen Knoten, also genau das, was gezeichnet wird.
+class Meter extends Node:
+	var call_back: Callable
+
+	func _process(_delta: float) -> void:
+		call_back.call()
+
+
+## Jedes gezeichnete Bild, unabhängig von der Rechnung des Systems: Lage des Spielers im Koordinatensystem des gezeichneten Kastens
+## (Knoten der Karosserie), in dem er steht. `worst_jump`: wie weit er sich darin von Bild zu Bild bewegt; `worst_gap`: Abweichung der
+## Höhe vom Boden dieses Kastens.
 func _measure() -> void:
-	if not watch or ride.vehicle == null:
+	if not watch or ride.vehicle == null or ride._turning:
 		_last_lp = Vector3.INF
 		return
 	var v = ride.vehicle
-	var q: Vector3 = v.to_lane(player.global_position, v.draw)
-	var p: Vector3 = ride._lp_prev.lerp(ride.lp, Engine.get_physics_interpolation_fraction())
-	worst_gap = maxf(worst_gap, v.to_world(p, v.draw).distance_to(player.global_position))
+	var i: int = v.part_of(ride.lp.z)
+	var node: Node3D = v._nodes[i]["root"]
+	var q: Vector3 = node.global_transform.affine_inverse() * player.global_position
+	if ride.seat < 0 and absf(ride.lp.x) < 0.6:
+		worst_gap = maxf(worst_gap, absf(q.y - float(v.lay["floor"])))
 	min_y = minf(min_y, q.y)
 	max_y = maxf(max_y, q.y)
-	if _last_lp != Vector3.INF:
+	if _last_lp != Vector3.INF and i == _last_part:
 		worst_jump = maxf(worst_jump, q.distance_to(_last_lp))
 	_last_lp = q
+	_last_part = i
 	frames += 1
 
 
@@ -207,8 +226,10 @@ func _part_tram() -> void:
 	if not got:
 		return
 	ok(before != Vector3.ZERO and absf(player.global_position.y - (v.to_world(Vector3(0, 0.3, ride.lp.z), v.phys) as Vector3).y) < 0.05, "er steht auf dem Wagenboden (%.2f m)" % ride.lp.y)
-	ok(player.collision_mask == 0 and not main.safety_net.enabled, "Kollision und Sicherheitsnetz ruhen an Bord")
+	ok(player.collision_mask == 0 and not main.safety.enabled, "Kollision und Sicherheitsnetz ruhen an Bord")
+	await wait(0.4)
 	_reset_measure()
+	var ticks := Engine.get_physics_frames()
 	await until(func(): return trn.state == "run", 40.0)
 	ok(trn.state == "run", "der Zug fährt mit dem Spieler ab")
 	var s0: float = trn.s
@@ -216,12 +237,12 @@ func _part_tram() -> void:
 	await wait(3.0)
 	ok(player.global_position.distance_to(p0) > 2.0 and Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
 		"er fährt mit (%.1f m) und steht dabei im Wagen still" % player.global_position.distance_to(p0))
-	ok(worst_gap < 0.001 and worst_jump < 0.002, "Anfahren: Abstand zum Platz höchstens %.4f m, Ruckeln je Bild %.4f m" % [worst_gap, worst_jump])
+	ok(worst_gap < 0.001 and worst_jump < 0.002, "Anfahren: Abweichung vom Boden höchstens %.4f m, Ruckeln je Bild %.4f m (%d Bilder auf %d Physikschritte)" % [worst_gap, worst_jump, frames, Engine.get_physics_frames() - ticks])
 	# durch den ganzen Wagen gehen, über beide Gelenke, während er fährt
 	_reset_measure()
 	var there := await walk_lane([Vector3(0, 0, 9.62), Vector3(0, 0, 14.5), Vector3(0, 0, 19.38), Vector3(0, 0, 25.0)], 6.0)
 	ok(there and trn.v > 2.0, "läuft im fahrenden Zug (%.1f m/s) durch beide Gelenke nach hinten (d = %.1f)" % [trn.v, ride.lp.z if ride.vehicle != null else -1.0])
-	ok(worst_gap < 0.001 and worst_jump < 0.12, "dabei Abstand höchstens %.4f m, größter Schritt je Bild %.3f m" % [worst_gap, worst_jump])
+	ok(worst_gap < 0.001 and worst_jump < 0.12, "dabei Abweichung vom Boden höchstens %.4f m, größter Schritt je Bild %.3f m" % [worst_gap, worst_jump])
 	ok(min_y > 0.25 and max_y < 0.36, "nie durch den Boden (Höhe %.3f bis %.3f m)" % [min_y, max_y])
 	# gegen Wand und Sitze laufen
 	player.rotation.y = v.yaw_at(ride.lp.z, v.phys) - PI * 0.5
@@ -299,7 +320,7 @@ func _part_edge() -> void:
 	var trn = ride.vehicle.vehicle
 	var v = ride.vehicle
 	var hour0: float = main.day_night.hour
-	var far_out := 0.0
+	var far_out := -INF
 	var turned := false
 	var start_track: int = trn.track
 	for i in 60 * 200:
@@ -321,7 +342,7 @@ func _part_edge() -> void:
 	ok(absf(pr2.y) < 1.4, "Spieler liegt auf der Achse des neuen Gleises (%.2f m)" % pr2.y)
 	_reset_measure()
 	ok(await until(func(): return trn.state == "dwell" and trn.doors > 0.9, 200.0), "nächster Halt, Türen offen")
-	ok(worst_gap < 0.001 and worst_jump < 0.002, "Bremsen und Kurven: Abstand %.4f m, je Bild %.4f m (%d Bilder)" % [worst_gap, worst_jump, frames])
+	ok(worst_gap < 0.001 and worst_jump < 0.002, "Bremsen und Kurven: Höhe ± %.4f m, je Bild %.4f m (%d Bilder)" % [worst_gap, worst_jump, frames])
 	# zu Fuß hinaus
 	var side := float(v.door_side)
 	var k := 0
@@ -333,13 +354,13 @@ func _part_edge() -> void:
 	face(v.to_world(Vector3(side * 5.0, 0, d), v.phys))
 	press("move_forward")
 	var out := await until(func(): return ride.vehicle == null, 4.0)
-	await wait(0.5)
+	await wait(0.1)
 	press("move_forward", false)
 	await wait(0.3)
 	var pr3: Vector3 = tram.rails[trn.track].project(player.global_position, 10.0)
 	ok(out and main.player_mode() == "", "zu Fuß ausgestiegen (Modus „%s“)" % main.player_mode())
 	ok(absf(pr3.y) > 1.8 and player.is_on_floor() and player.global_position.y > 0.2, "steht auf dem Bahnsteig (%.2f m neben der Achse, Höhe %.2f)" % [pr3.y, player.global_position.y])
-	ok(player.collision_mask != 0 and player.collision_layer == 2 and main.safety_net.enabled, "Kollision und Sicherheitsnetz sind wieder an")
+	ok(player.collision_mask != 0 and player.collision_layer == 2 and main.safety.enabled, "Kollision und Sicherheitsnetz sind wieder an")
 	# E-Einstieg
 	if trn.state == "dwell" and trn.dwell - trn.dwell_t > 7.0:
 		player.global_position = v.to_world(Vector3(side * (float(v.lay["hw"]) + 1.1), 0.32, d + 0.9), v.phys)
@@ -348,8 +369,8 @@ func _part_edge() -> void:
 		await wait(0.1)
 		ok(player.focus.contains("Einsteigen"), "Hinweis vor der Tür: „%s“" % player.focus)
 		await tap_interact()
-		await wait(1.8)
-		ok(ride.vehicle == v and absf(ride.lp.x) < 0.8, "E: geht von selbst hinein")
+		await until(func(): return ride.vehicle == v and absf(ride.lp.x) < 0.6, 4.0)
+		ok(ride.vehicle == v and absf(ride.lp.x) < 0.6, "E: geht von selbst hinein (x = %.2f, Türen %.1f)" % [ride.lp.x, v.door])
 	else:
 		print("    (E-Einstieg hier nicht mehr geprüft: Türen schließen gleich)")
 	tram.clear_trains()
@@ -424,7 +445,7 @@ func _part_bus() -> void:
 	var fwd := await walk_lane([Vector3(0, 0, 4.3), Vector3(0, 0, 2.9)], 5.0)
 	var back := await walk_lane([Vector3(0, 0, 5.9), Vector3(0, 0, 8.6), Vector3(0, 0, 10.2)], 5.0)
 	ok(fwd and back, "geht im fahrenden Bus von vorn nach hinten durch den Gang (d = %.1f)" % (ride.lp.z if ride.vehicle != null else -1.0))
-	ok(worst_gap < 0.001 and worst_jump < 0.12 and min_y > 0.28, "Abstand %.4f m, je Bild %.3f m, Höhe ab %.2f m" % [worst_gap, worst_jump, min_y])
+	ok(worst_gap < 0.001 and worst_jump < 0.12 and min_y > 0.28, "Höhe ± %.4f m, je Bild %.3f m, Höhe ab %.2f m" % [worst_gap, worst_jump, min_y])
 	_reset_measure()
 	var line0: String = bus.line_id
 	var turns0: int = ride.stats["turns"]
@@ -434,7 +455,7 @@ func _part_bus() -> void:
 	_reset_measure()
 	var stop_ok := await until(func(): return bus.state == "dwell" and v.door > 0.9, 150.0)
 	ok(stop_ok, "er hält an der nächsten Haltestelle")
-	ok(worst_gap < 0.001 and worst_jump < 0.002, "Kurven und Bremsen: Abstand %.4f m, je Bild %.4f m (%d Bilder)" % [worst_gap, worst_jump, frames])
+	ok(worst_gap < 0.001 and worst_jump < 0.002, "Kurven und Bremsen: Höhe ± %.4f m, je Bild %.4f m (%d Bilder)" % [worst_gap, worst_jump, frames])
 	bus.dwell = maxf(bus.dwell, 14.0)
 	await walk_lane([Vector3(0, 0, 9.98)], 4.0)
 	face(v.to_world(Vector3(6.0, 0, 9.98), v.phys))
@@ -446,11 +467,34 @@ func _part_bus() -> void:
 	ok(await until(func(): return bus.state == "drive", 60.0), "Bus fährt ohne den Spieler weiter")
 
 
-func _kerb_gap(v) -> float:
+## Jede Linie an ihrer Haltestelle: Wie weit liegt der Gehweg neben jeder Tür?
+func _part_kerb() -> void:
+	print("Bordstein: Abstand der Türen zum Gehweg je Linie")
+	var tr = main.systems.get("traffic")
+	_tram().sim.spawn_enabled = false
+	_tram().clear_trains()
+	for bi in tr.sim.net.buses.size():
+		var bus = _spawn_bus(bi, 30.0)
+		if bus == null:
+			ok(false, "Linie %d kommt" % bi)
+			continue
+		player.global_position = Vector3(bus.pos.x, 0.3, bus.pos.y) + Vector3(TrafficNet.right_of(bus.dir).x, 0, TrafficNet.right_of(bus.dir).y) * 9.0
+		var held := await until(func(): return bus.state == "dwell", 60.0)
+		await wait(0.5)
+		if not held or bus.node == null:
+			ok(false, "Linie %s hält (Zustand %s)" % [bus.line_id, bus.state])
+			continue
+		var gaps := []
+		for d in bus.node.transit.lay["doors"]:
+			gaps.append(snappedf(_kerb_gap(bus.node.transit, float(d)), 0.01))
+		ok(float(gaps.max()) < 1.0, "Linie %s bei %s: Türen vorn bis hinten %s m neben dem Gehweg" % [bus.line_id, str(bus.pos.round()), str(gaps)])
+
+
+func _kerb_gap(v, d := 5.9) -> float:
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var x := 0.03
 	while x < 3.0:
-		var w: Vector3 = v.to_world(Vector3(float(v.lay["hw"]) + x, 1.0, 5.9), v.phys)
+		var w: Vector3 = v.to_world(Vector3(float(v.lay["hw"]) + x, 1.0, d), v.phys)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(w, w + Vector3(0, -2, 0), 1))
 		if not hit.is_empty() and float(hit["position"].y) > 0.09:
 			return x
