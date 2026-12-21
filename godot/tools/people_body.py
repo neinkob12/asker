@@ -23,9 +23,9 @@ BUILDS = {
     # sh Brustkorb-Breite, delt Schulterkappe, waist Taille, hip Becken, belly Bauch, bust Brust (Frau), pec Brust (Mann),
     # arm/leg Umfang, glute Gesäß, neck Halsdicke, trap Trapezmuskel, deep Tiefe des Brustkorbs
     "m_slim": dict(sh=0.94, delt=0.90, waist=0.93, hip=0.93, belly=0.0, bust=0.0, pec=0.004, arm=0.86, leg=0.89, glute=0.004, neck=0.93, trap=0.0, deep=0.92),
-    "m_norm": dict(sh=1.0, delt=1.0, waist=1.0, hip=0.98, belly=0.006, bust=0.0, pec=0.009, arm=1.0, leg=1.0, glute=0.010, neck=1.0, trap=0.004, deep=1.0),
-    "m_heavy": dict(sh=1.09, delt=1.12, waist=1.30, hip=1.14, belly=0.075, bust=0.0, pec=0.016, arm=1.20, leg=1.17, glute=0.016, neck=1.16, trap=0.008, deep=1.14),
-    "m_broad": dict(sh=1.12, delt=1.17, waist=1.04, hip=1.0, belly=0.0, bust=0.0, pec=0.018, arm=1.18, leg=1.07, glute=0.012, neck=1.14, trap=0.014, deep=1.08),
+    "m_norm": dict(sh=1.0, delt=1.0, waist=1.0, hip=0.98, belly=0.006, bust=0.0, pec=0.009, arm=1.0, leg=1.0, glute=0.010, neck=1.0, trap=0.001, deep=1.0),
+    "m_heavy": dict(sh=1.09, delt=1.12, waist=1.30, hip=1.14, belly=0.075, bust=0.0, pec=0.016, arm=1.20, leg=1.17, glute=0.016, neck=1.16, trap=0.002, deep=1.14),
+    "m_broad": dict(sh=1.12, delt=1.17, waist=1.04, hip=1.0, belly=0.0, bust=0.0, pec=0.018, arm=1.18, leg=1.07, glute=0.012, neck=1.14, trap=0.007, deep=1.08),
     "f_slim": dict(sh=0.85, delt=0.75, waist=0.82, hip=0.95, belly=0.0, bust=0.024, pec=0.0, arm=0.74, leg=0.88, glute=0.012, neck=0.78, trap=-0.004, deep=0.85),
     "f_norm": dict(sh=0.88, delt=0.80, waist=0.87, hip=1.06, belly=0.004, bust=0.034, pec=0.0, arm=0.82, leg=0.98, glute=0.020, neck=0.81, trap=-0.003, deep=0.88),
     "f_heavy": dict(sh=0.99, delt=0.97, waist=1.18, hip=1.23, belly=0.045, bust=0.052, pec=0.0, arm=1.06, leg=1.19, glute=0.030, neck=0.92, trap=0.0, deep=1.02),
