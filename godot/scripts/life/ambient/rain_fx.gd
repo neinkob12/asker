@@ -1,83 +1,145 @@
 extends Node3D
-## Regen als GPU-Teilchen um die Kamera (Auftrag 55, Strang `life`). Eine einzige Teilchenquelle folgt der Kamera, die Tropfen sind
-## gestreckte Striche und fallen in der Welt (nicht mit der Kamera mit). Die Zahl der Teilchen hängt an der Regenstärke
-## (`amount_ratio`) und ist nach oben gedeckelt (`LifeBalance.RAIN_MAX_PARTICLES`). Drinnen (Laden) und ohne Regen ist alles aus.
-## Tropfen auf der Kamera gibt es nicht (nicht gebaut: kein Platz im Zeitplan, siehe docs/leben.md, Grenzen).
+## Regen um die Kamera (Auftrag 55, Strang `life`; seit Auftrag 56 ohne Teilchensystem). Ein einziges festes Netz aus
+## `RAIN_MAX_PARTICLES` Strichen, das ganz im Vertex-Shader fällt (`shaders/rain.gdshader`): ein Zeichenaufruf, keine Simulation, keine
+## Rechnung je Tropfen in GDScript, keine Schatten. Hier werden nur Stärke, Wind, Helligkeit und die nächsten Laternen gesetzt, und zwar
+## nur, wenn sie sich merklich ändern. Im Laden und ohne Regen ist das Netz unsichtbar (dann kostet es nichts).
+## Tropfen auf der Kamera gibt es nicht (siehe docs/leben.md, Grenzen).
 
 const B := preload("res://scripts/life/ambient/life_balance.gd")
+const LAMPS := 6                          # so viele Laternen hellen den Regen auf (Feld `lamps` im Shader)
 
-var particles: GPUParticles3D
-var process_mat: ParticleProcessMaterial
+var drops: MeshInstance3D
+var mat: ShaderMaterial
 var shown := 0.0                          # zuletzt gesetzte Regenstärke
 var active := false
-var _wind_x := 0.0
-var _wind_z := 0.0
+var sheltered := false                    # von außen (Ereignis `rain_shelter`): Kamera steht unter einem Dach (Bahn, Bus)
+var param_sets := 0                       # Zahl der gesetzten Shader-Werte (Prüfung: im Dauerregen fast keine)
+var _slant := Vector2(99.0, 0.0)
+var _bright := -1.0
+var _lamp_t := 0.0
+var _lamp_last := PackedVector4Array()
 
 
 func setup() -> void:
 	name = "Regen"
-	particles = GPUParticles3D.new()
-	particles.name = "Tropfen"
-	particles.amount = B.RAIN_MAX_PARTICLES
-	particles.lifetime = B.RAIN_LIFETIME
-	particles.preprocess = B.RAIN_LIFETIME
-	particles.local_coords = false
-	particles.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	particles.fixed_fps = 0
-	# Sichtbereich in Koordinaten der Quelle (sie schwebt RAIN_HEIGHT über der Kamera, die Tropfen fallen bis unter die Füße)
-	particles.visibility_aabb = AABB(Vector3(-B.RAIN_AREA * 0.6, -B.RAIN_HEIGHT - 4.0, -B.RAIN_AREA * 0.6),
-			Vector3(B.RAIN_AREA * 1.2, B.RAIN_HEIGHT + 6.0, B.RAIN_AREA * 1.2))
-	process_mat = ParticleProcessMaterial.new()
-	process_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process_mat.emission_box_extents = Vector3(B.RAIN_AREA * 0.5, 0.2, B.RAIN_AREA * 0.5)
-	process_mat.direction = Vector3(0, -1, 0)
-	process_mat.spread = 1.5
-	process_mat.initial_velocity_min = B.RAIN_SPEED * 0.92
-	process_mat.initial_velocity_max = B.RAIN_SPEED * 1.08
-	process_mat.gravity = Vector3.ZERO
-	process_mat.particle_flag_align_y = true
-	particles.process_material = process_mat
-	var quad := QuadMesh.new()
-	quad.size = Vector2(B.RAIN_DROP_WIDTH, B.RAIN_DROP_LENGTH)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.78, 0.84, 0.95, B.RAIN_ALPHA)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.disable_receive_shadows = true
-	quad.material = mat
-	particles.draw_pass_1 = quad
-	particles.emitting = false
-	particles.top_level = true
-	add_child(particles)
+	mat = ShaderMaterial.new()
+	mat.shader = load("res://shaders/rain.gdshader")
+	mat.set_shader_parameter("area", B.RAIN_AREA)
+	mat.set_shader_parameter("height", B.RAIN_HEIGHT)
+	mat.set_shader_parameter("below", B.RAIN_BELOW)
+	mat.set_shader_parameter("speed", B.RAIN_SPEED)
+	mat.set_shader_parameter("drop_len", B.RAIN_DROP_LENGTH)
+	mat.set_shader_parameter("drop_width", B.RAIN_DROP_WIDTH)
+	mat.set_shader_parameter("opacity", B.RAIN_ALPHA)
+	mat.set_shader_parameter("lamp_range", B.RAIN_LAMP_RANGE)
+	_lamp_last.resize(LAMPS)
+	mat.set_shader_parameter("lamps", _lamp_last)
+	drops = MeshInstance3D.new()
+	drops.name = "Tropfen"
+	drops.mesh = _build_mesh(B.RAIN_MAX_PARTICLES)
+	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drops.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	drops.custom_aabb = AABB(Vector3(-4000, -400, -4000), Vector3(8000, 800, 8000))     # der Shader legt ihn um die Kamera: nie aussortieren
+	drops.top_level = true
+	drops.visible = false                 # versteckt: `StreamWarmup` zeichnet ihn beim Laden einmal vor, der erste Regen ruckelt nicht
+	add_child(drops)
 
 
-## Jedes Bild: `rain` 0 bis 1, `wind` 0 bis 1, `cam` Kameraposition, `indoor` true im Laden.
-func update(rain: float, wind: float, cam: Vector3, indoor: bool) -> void:
-	if particles == null:
+func _build_mesh(n: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = B.WEATHER_SEED
+	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	pos.resize(n * 4)
+	uv.resize(n * 4)
+	uv2.resize(n * 4)
+	idx.resize(n * 6)
+	var corners := [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1)]
+	var tri := [0, 1, 2, 0, 2, 3]
+	for i in n:
+		var r := Vector3(rng.randf(), rng.randf(), rng.randf())
+		var extra := Vector2(rng.randf(), (float(i) + 0.5) / float(n))     # Reihenfolge: bei Stärke 0,5 fällt die erste Hälfte
+		for k in 4:
+			pos[i * 4 + k] = r
+			uv[i * 4 + k] = corners[k]
+			uv2[i * 4 + k] = extra
+		for k in 6:
+			idx[i * 6 + k] = i * 4 + tri[k]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	m.surface_set_material(0, mat)
+	return m
+
+
+func _param(key: String, value: Variant) -> void:
+	mat.set_shader_parameter(key, value)
+	param_sets += 1
+
+
+## Jedes Bild: `rain` 0 bis 1, `wind` 0 bis 1, `cam` Kameraposition, `indoor` true im Laden; `night` 0 Tag bis 1 Nacht und `lights`
+## (Laternen als OmniLight3D) färben den Regen: nachts dunkel, unter Laternen warm und hell.
+func update(rain: float, wind: float, cam: Vector3, indoor: bool, night := 0.0, lights: Array = [], delta := 0.0) -> void:
+	if drops == null:
 		return
-	var on := rain >= B.RAIN_MIN_SHOWN and not indoor
+	var on := rain >= B.RAIN_MIN_SHOWN and not indoor and not sheltered
 	if on != active:
 		active = on
-		particles.emitting = on
-		particles.visible = on
+		drops.visible = on
+		_lamp_t = 0.0
 	if not on:
 		return
-	particles.global_position = cam + Vector3(0, B.RAIN_HEIGHT, 0)
-	# Stärke: Zahl der Tropfen, dazu etwas Wind in die Fallrichtung (nur neu setzen, wenn er sich merklich ändert)
-	particles.amount_ratio = clampf(rain, 0.05, 1.0)
-	var wx := wind * 0.22
-	if absf(wx - _wind_x) > 0.01:
-		_wind_x = wx
-		_wind_z = wx * 0.4
-		process_mat.direction = Vector3(_wind_x, -1.0, _wind_z).normalized()
-	shown = rain
+	var amount := clampf(rain, 0.05, 1.0)
+	if absf(amount - shown) > 0.004:
+		shown = amount
+		_param("amount", amount)
+	var sl := Vector2(wind * 0.22, wind * 0.088)
+	if absf(sl.x - _slant.x) > 0.004:
+		_slant = sl
+		_param("slant", sl)
+	var br := lerpf(1.0, B.RAIN_NIGHT_BRIGHTNESS, night)
+	if absf(br - _bright) > 0.01:
+		_bright = br
+		_param("brightness", br)
+	_lamp_t -= delta
+	if _lamp_t <= 0.0:
+		_lamp_t = B.RAIN_LAMP_TICK
+		_update_lamps(cam, night, lights)
 
 
+## Die nächsten Laternen, die wirklich brennen (alle `RAIN_LAMP_TICK` Sekunden).
+func _update_lamps(cam: Vector3, night: float, lights: Array) -> void:
+	var out := PackedVector4Array()
+	out.resize(LAMPS)
+	if night > 0.02:
+		var near: Array = []
+		var reach := B.RAIN_AREA * 0.5 + B.RAIN_LAMP_RANGE
+		for l in lights:
+			var o := l as OmniLight3D
+			if o == null or not o.visible or o.light_energy < 0.05:
+				continue
+			var d := o.global_position.distance_to(cam)
+			if d < reach:
+				near.append([d, o])
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for i in mini(near.size(), LAMPS):
+			var o: OmniLight3D = near[i][1]
+			var p := o.global_position
+			out[i] = Vector4(p.x, p.y, p.z, clampf(o.light_energy / 3.0, 0.0, 1.0) * B.RAIN_LAMP_GLOW)
+	if out != _lamp_last:
+		_lamp_last = out
+		_param("lamps", out)
+
+
+## Zahl der fallenden Striche (0, wenn es nicht regnet oder man drinnen ist).
 func visible_particles() -> int:
-	if particles == null or not active:
+	if drops == null or not active:
 		return 0
-	return int(round(float(particles.amount) * particles.amount_ratio))
+	return int(round(float(B.RAIN_MAX_PARTICLES) * shown))

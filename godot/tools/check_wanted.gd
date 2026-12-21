@@ -451,6 +451,11 @@ func _check_cars() -> void:
 			if String(x["role"]) == "block" and String(x["state"]) == "arrived":
 				block_u = x
 	ok(not block_u.is_empty() and block_u["veh"].state == "wreck", "eine Sperre steht quer und bleibt stehen")
+	# Die Beamten steigen nacheinander aus (`EXIT_STAGGERED`): Wird die Sperre genau im Bild ihrer Ankunft gefunden, sitzen noch alle drin
+	for i in 20:
+		if block_u.is_empty() or not (block_u["officers"] as Array).is_empty():
+			break
+		await lapse(10, 6)
 	var holders := 0
 	if not block_u.is_empty():
 		for o in block_u["officers"]:

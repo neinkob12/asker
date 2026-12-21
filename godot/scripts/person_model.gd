@@ -14,7 +14,7 @@ static var _scene: PackedScene
 static var _bytes := PackedByteArray()
 static var _index: Dictionary = {}
 static var _bones: Array = []
-static var _parts: Dictionary = {}        # Teilname -> ArrayMesh (eine Fläche)
+static var _parts: Dictionary = {}        # Teilname -> Mesh-Felder (Array wie für `add_surface_from_arrays`), nur im Arbeitsspeicher
 static var _mesh_cache: Dictionary = {}   # "<Stufe>#<Schlüssel>" -> ArrayMesh
 static var _mesh_order: Array = []        # Reihenfolge des Einfügens (ältester zuerst) für den Deckel
 static var _skin: Skin
@@ -29,8 +29,9 @@ static var wetness := 0.0                 # 0 trocken .. 1 nass
 ## drei Stufen; bei den weiteren zeigen Mittel und Fern zunächst das nahe Mesh und werden in den folgenden Bildern nachgebaut
 ## (`_drain_lods`, höchstens `LOD_BUILDS_PER_FRAME` je Bild). Ein Zusammensetzen kostet einige Millisekunden; vier auf einmal
 ## gaben einen sichtbaren Ruckler.
-const FULL_BUILDS_PER_FRAME := 1
-const LOD_BUILDS_PER_FRAME := 2
+## Auftrag 56: auch die erste Figur eines Bildes baut nur ihr nahes Mesh, die beiden groben folgen einzeln in den nächsten Bildern.
+const FULL_BUILDS_PER_FRAME := 0
+const LOD_BUILDS_PER_FRAME := 1
 static var _frame := -1
 static var _full_builds := 0
 static var _lod_queue: Array = []        # [WeakRef auf MeshInstance3D, look, Stufe]
@@ -50,8 +51,8 @@ static func _load_lib() -> void:
 		_part("head_m")      # eicht die Richtung der Normalen (siehe `_smooth_normals`)
 
 
-## Die Teile als ArrayMesh (ein Teil, eine Fläche), mit weichen Normalen und der Ruhelage in UV/UV2 für den Shader.
-static func _part(name: String) -> ArrayMesh:
+## Ein Teil als Mesh-Felder (nicht als Mesh: siehe `_make_mesh`), mit weichen Normalen und der Ruhelage in UV/UV2 für den Shader.
+static func _part(name: String) -> Array:
 	if _parts.has(name):
 		return _parts[name]
 	var d: Dictionary = _index[name]
@@ -87,10 +88,8 @@ static func _part(name: String) -> ArrayMesh:
 	arrays[Mesh.ARRAY_BONES] = jts
 	arrays[Mesh.ARRAY_WEIGHTS] = wts
 	arrays[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_parts[name] = m
-	return m
+	_parts[name] = arrays
+	return arrays
 
 
 ## Eckpunkt-Normalen als Mittel der Flächennormalen (nach Fläche gewichtet). Die Richtung (außen) kommt aus dem Kopf `head_m`,
@@ -168,21 +167,62 @@ static func _drain_lods() -> void:
 			built += 1
 
 
+## Setzt die Teile einer Person zu einem Mesh mit einer Fläche zusammen. Auftrag 56 (`tempo`): ohne `SurfaceTool.append_from`, das jedes
+## Teil von der Grafikkarte zurückliest (vier Puffer je Teil, und die Karte muss dafür jedes Mal leerlaufen: der größte Teil des
+## Rucklers, wenn Polizei kommt; ohne Grafikkarte misst man ihn nicht).
 static func _make_mesh(look: Dictionary, lod := 0) -> ArrayMesh:
 	var ck := _cache_key(look, lod)
 	if _mesh_cache.has(ck):
 		return _mesh_cache[ck]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var jts := PackedInt32Array()
+	var wts := PackedFloat32Array()
+	var idx := PackedInt32Array()
 	for n in part_names(look, lod):
-		st.append_from(_part(n), 0, Transform3D.IDENTITY)
-	var m := st.commit()
+		var a := _part(n)
+		var base := pos.size()
+		pos.append_array(a[Mesh.ARRAY_VERTEX])
+		nrm.append_array(a[Mesh.ARRAY_NORMAL])
+		col.append_array(a[Mesh.ARRAY_COLOR])
+		uv.append_array(a[Mesh.ARRAY_TEX_UV])
+		uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
+		jts.append_array(a[Mesh.ARRAY_BONES])
+		wts.append_array(a[Mesh.ARRAY_WEIGHTS])
+		if base == 0:
+			idx.append_array(a[Mesh.ARRAY_INDEX])
+			continue
+		var from := idx.size()
+		idx.append_array(a[Mesh.ARRAY_INDEX])
+		for i in range(from, idx.size()):
+			idx[i] += base
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_BONES] = jts
+	arrays[Mesh.ARRAY_WEIGHTS] = wts
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_mesh_cache[ck] = m
 	_mesh_order.append(ck)
 	# Deckel: den ältesten Eintrag vergessen (wer das Mesh noch benutzt, behält es durch die Zählung der Referenzen)
 	while _mesh_order.size() > FiguresBalance.MESH_CACHE_MAX:
 		_mesh_cache.erase(_mesh_order.pop_front())
 	return m
+
+
+## Baut eine Detailstufe im Voraus in den Zwischenspeicher (Vorrat, gestaffeltes Aufwachen): `instance` findet sie dann fertig vor.
+static func prepare(look: Dictionary, lod: int) -> void:
+	_load_lib()
+	_make_mesh(look, lod)
 
 
 ## Dreiecke eines Meshes (mit oder ohne Index).

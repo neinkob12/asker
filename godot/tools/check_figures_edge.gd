@@ -89,12 +89,11 @@ func _all_parts() -> void:
 	var bad := 0
 	var worst_name := ""
 	for name in parts:
-		var m := PersonModel._part(String(name))
+		var arr := PersonModel._part(String(name))
 		var why := ""
-		if m == null or m.get_surface_count() != 1:
+		if arr.size() != Mesh.ARRAY_MAX or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 			why = "keine Fläche"
 		else:
-			var arr := m.surface_get_arrays(0)
 			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 			var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]

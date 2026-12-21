@@ -29,6 +29,18 @@ var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
 
+static var _source_cache := {}
+
+
+## Auftrag 56 (`tempo`): Mesh-Felder eines Automodells nur einmal lesen. `surface_get_arrays` holt sie von der Grafikkarte zurück, und die
+## muss dafür leerlaufen: ein Ruckler bei jedem Auto, das im Spiel entsteht (klauen, angefahren).
+static func _source_arrays(src: ArrayMesh, surface: int) -> Array:
+	var key := "%d:%d" % [src.get_instance_id(), surface]
+	if not _source_cache.has(key):
+		_source_cache[key] = [src, src.surface_get_arrays(surface)]      # hält das Modell fest, damit seine Nummer nicht neu vergeben wird
+	return (_source_cache[key][1] as Array).duplicate()
+
+
 func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	size = aabb.size
 	_paint_color = paint
@@ -37,7 +49,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	var glass_min_z := 1e9
 	var glass_max_z := -1e9
 	for s in src.get_surface_count():
-		var arrays := src.surface_get_arrays(s)
+		var arrays := _source_arrays(src, s)
 		var name := src.surface_get_name(s)
 		var mat := src.surface_get_material(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

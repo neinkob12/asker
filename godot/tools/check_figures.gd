@@ -111,7 +111,8 @@ func _models() -> void:
 	var look := PersonLook.roll(123, "civil")
 	var m := PersonModel.instance(look)
 	root.add_child(m)
-	await process_frame
+	for i in 8:
+		await process_frame          # die groben Stufen kommen einzeln in den nächsten Bildern (Auftrag 56)
 	var nodes := PersonModel.lod_nodes(m)
 	ok(nodes.size() == 3, "drei Detailstufen am Modell", "(%d)" % nodes.size())
 	if nodes.size() == 3:

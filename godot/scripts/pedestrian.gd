@@ -2061,19 +2061,14 @@ func _update_hands_layer(delta: float, live: bool) -> void:
 	hands_layer.active = live and hands_layer.weight > 0.002
 
 
-## Pistole in der rechten Hand (nur sichtbar beim Zielen) samt Mündungsfeuer. Für Polizisten.
-func build_gun() -> void:
-	if gun_prop != null or skeleton == null:
-		return
-	gun_prop = BoneAttachment3D.new()
-	gun_prop.name = "Pistole"
-	gun_prop.bone_name = "DEF-hand.R"
-	skeleton.add_child(gun_prop)
-	# Etwas größer als echt (wie die Pistole in der Hand des Spielers): Aus ein paar Metern war sie zwischen den Händen kaum zu sehen.
-	var holder := Node3D.new()
-	holder.name = "Halter"
-	holder.scale = Vector3.ONE * GUN_PROP_SCALE
-	gun_prop.add_child(holder)
+static var _shared_gun: ArrayMesh
+static var _shared_flash: SphereMesh
+
+
+## Die Dienstpistole als ein Mesh mit drei Flächen, für alle gemeinsam (Auftrag 56: vorher zehn eigene Netze je Beamtem).
+static func _gun_mesh() -> ArrayMesh:
+	if _shared_gun != null:
+		return _shared_gun
 	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
 	var slide_mat := StandardMaterial3D.new()
 	slide_mat.albedo_color = Color(0.1, 0.105, 0.12)
@@ -2097,28 +2092,65 @@ func build_gun() -> void:
 		[Vector3(0.008, 0.012, 0.014), Vector3(0, 0.185, 0.054), frame_mat],   # Korn
 		[Vector3(0.022, 0.014, 0.01), Vector3(0, 0.0, 0.054), frame_mat],      # Kimme
 	]
-	for part in parts:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = part[0]
-		mi.mesh = bm
-		mi.material_override = part[2]
-		mi.position = part[1]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(mi)
+	var out := ArrayMesh.new()
+	for m in [slide_mat, frame_mat, dark_mat]:
+		var pos := PackedVector3Array()
+		var nrm := PackedVector3Array()
+		var idx := PackedInt32Array()
+		for part in parts:
+			if part[2] != m:
+				continue
+			var bm := BoxMesh.new()
+			bm.size = part[0]
+			var a := bm.get_mesh_arrays()
+			var base := pos.size()
+			for v in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				pos.append(v + (part[1] as Vector3))
+			nrm.append_array(a[Mesh.ARRAY_NORMAL])
+			for i in (a[Mesh.ARRAY_INDEX] as PackedInt32Array):
+				idx.append(i + base)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_INDEX] = idx
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, m)
+	_shared_gun = out
+	return out
+
+
+## Pistole in der rechten Hand (nur sichtbar beim Zielen) samt Mündungsfeuer. Für Polizisten.
+func build_gun() -> void:
+	if gun_prop != null or skeleton == null:
+		return
+	gun_prop = BoneAttachment3D.new()
+	gun_prop.name = "Pistole"
+	gun_prop.bone_name = "DEF-hand.R"
+	skeleton.add_child(gun_prop)
+	# Etwas größer als echt (wie die Pistole in der Hand des Spielers): Aus ein paar Metern war sie zwischen den Händen kaum zu sehen.
+	var holder := Node3D.new()
+	holder.name = "Halter"
+	holder.scale = Vector3.ONE * GUN_PROP_SCALE
+	gun_prop.add_child(holder)
+	var gun := MeshInstance3D.new()
+	gun.mesh = _gun_mesh()
+	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(gun)
 	gun_flash = Node3D.new()
 	gun_flash.position = Vector3(0, 0.22, 0.03)
 	var fm := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.05
-	sm.height = 0.1
-	sm.radial_segments = 6
-	sm.rings = 3
-	fm.mesh = sm
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.albedo_color = Color(1.0, 0.85, 0.45)
-	fm.material_override = fmat
+	if _shared_flash == null:
+		_shared_flash = SphereMesh.new()
+		_shared_flash.radius = 0.05
+		_shared_flash.height = 0.1
+		_shared_flash.radial_segments = 6
+		_shared_flash.rings = 3
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color(1.0, 0.85, 0.45)
+		_shared_flash.material = fmat
+	fm.mesh = _shared_flash
 	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gun_flash.add_child(fm)
 	var li := OmniLight3D.new()
