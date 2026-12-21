@@ -44,7 +44,7 @@ Dazu seit Auftrag 56 (Faustkampf, Einzelheiten im Abschnitt „Faustkampf“):
 
 | Aufruf | Wirkung |
 | --- | --- |
-| `punch(seite, art := "", kraft := 0, tiefe := 0)` | Schlag (`jab`, `cross`, `hook`, `upper`, `heavy`, `throw`; ohne Art links Jab, rechts Cross); `tiefe` = Abstand des Trefferpunkts vor der Kamera |
+| `punch(seite, art := "", kraft := 0, tiefe := 0)` | Schlag (`hook`, `upper`, `over`, `body`, `jab`, `heavy`, `throw`; ohne Art links Haken, rechts Überhand); `tiefe` = Abstand des Trefferpunkts vor der Kamera |
 | Signal `strike_contact(art, seite, kraft)` | genau im Trefferbild. **Schaden, Ton und Stoß hängen daran, nie an einer eigenen Uhr** |
 | `strike_landed(stärke)` / `swing_landed(stärke)` | Antwort auf `strike_contact` / `swing_hit`: es hat getroffen (kurzer Halt, Rückprall, Stoß der Kamera). Ohne die Antwort geht der Schlag durch |
 | `shove()`, `set_charge(0..1)`, `set_windup(0..1)`, `block_hit(stärke)`, `lean(richtung, zeit)` | beide Hände stoßen vor; rechte Faust holt aus; Schläger holt aus; Treffer in die Deckung; Kopf legt sich in den Ausweichschritt |
@@ -55,44 +55,61 @@ Dazu seit Auftrag 56 (Faustkampf, Einzelheiten im Abschnitt „Faustkampf“):
 Rückmeldung des Spielers: Hände zu groß und zu undynamisch, ein Schlag „macht noch keinen Sinn“. Gemessen war das so: In der Deckung
 nahm eine Hand 31 % der Bildhöhe ein (nur Knöchel und Finger 23 %), der Schlag hob den Arm, die Faust landete 15 % der Bildhöhe neben
 dem Fadenkreuz, und der Schaden kam nach einer eigenen Uhr. Jetzt sind es 20 % (10 %), in Ruhe sind die Hände ganz aus dem Bild, und
-der Schlag endet am Fadenkreuz. Bilder: `docs/bilder/haende-kampf/` (`vorher-nachher.jpg`, `schlaege.jpg`, `schwer-schubsen-block.jpg`,
-`schlaeger-messer.jpg`, `im-spiel.jpg`).
+der Schlag endet am Fadenkreuz. Bilder: `docs/bilder/haende-kampf/` (`vorher-nachher.jpg`, `schlaege.jpg`, `schwer-schubsen-messer.jpg`, `gelenke-von-oben.jpg`,
+`schlaeger.jpg`, `im-spiel.jpg`).
 
 **Größe.** `view` 1,18 statt 1,6 und `lift` 0,03 statt 0,11 (`hand_style.gd`), dazu Haltungen weiter weg vom Auge. Die Orte aller
 Haltungen, Waffen und Requisiten (`HandsBalance.PROPS`, `BAT_*`, `KNIFE_*`, `WEAPONS[…].hip.p`) stehen jetzt im **Kamerabild** (m: rechts,
 hoch, −Z nach vorn; x = y = 0 ist das Fadenkreuz), eine Änderung von `view` verschiebt sie nicht mehr. Griffe rechnen weiter vom
 Gegenstand aus und sind unverändert.
 
-**Schläge als Daten** (`scripts/hand_fight.gd`, reine Rechnung ohne Knoten). Eine Haltung sagt, wo die Knöchel im Bild stehen (`k`), wohin
-Faust (`h`) und Handrücken (`b`) zeigen und wo der Ellbogen ist (`e`); der Arm folgt daraus. Ein Schlag in `STRIKES` hat die Schlüssel
-`wind` (Ausholen), `via` (macht den Bogen), `hit` (Fadenkreuz) und `past` (so weit geht ein Fehlschlag durch), dazu Zeiten, Kamera, Halt und
-Stoß am Ziel:
+**Schläge als schwingender Arm** (`scripts/hand_fight.gd`, reine Rechnung ohne Knoten; zweite und dritte Runde). Rückmeldung des Spielers:
+erst „du schlägst, als ob du deinen Arm nach vorne ausstreckst“, dann „der Arm ist einfach in einem 90-Grad-Winkel, nicht in einem Bogen“.
+Gemessen stand der Ellbogen vom Ausholen bis zum Ausschwung bei 69 bis 80°. Jetzt hat jedes Gelenk seine eigene Kurve:
 
-| Schlag | Hand | Treffer nach | Bahn |
+| Angabe je Schlüssel | Bedeutung |
+| --- | --- |
+| `k` | Knöchel im Kamerabild |
+| `a` | **Winkel im Ellbogen** (Grad, 180 = gestreckt): geht im Schwung auf und rollt sich danach zu |
+| `e` | wohin der Ellbogen zeigt (macht den Schwenk des Unterarms) |
+| `sh` | Schulter, dreht sich mit dem Körper vor; rückt so, dass `a` bei echten Armlängen stimmt |
+| `b` | wohin der Handrücken zeigt; die Faust steht gerade in Verlängerung des Unterarms (Schubsen: `h` = Finger) |
+
+Schlüssel sind `wind` (Ausholen), `hit` (Treffer), `past` (Ausschwung) und `back` (Rückweg auf anderer Bahn), Zeiten in `at`, Tempo der Faust am
+Umkehrpunkt `v0` und im Treffer `v1`. **`v1` macht die Schlagart.** Gerechnet mit glatten Bögen (`arc`), Gelenke versetzt (`LEAD_BODY`,
+`LEAD_ELBOW`): Schulter, Ellbogen, Faust. Vorbild sind Messungen an Boxern (Auszüge aus Studien: Ellbogen im Treffer im Mittel rund 117° beim Haken,
+113° bei der Geraden, 100° beim Aufwärtshaken; der Ellbogen ist vor dem Treffer am schnellsten).
+
+| Schlag | Treffer nach | Ellbogen: Ausholen, Treffer, danach | Faust im Treffer |
 | --- | --- | --- | --- |
-| Jab | links | 115 ms | gerade, kurz |
-| Cross | rechts | 150 ms | gerade, mehr Schulter |
-| Haken | links | 170 ms | von der Seite, Unterarm quer |
-| Aufwärtshaken | rechts | 185 ms | von unten, Handfläche zum Spieler |
-| schwer | rechts | 150 ms nach dem Loslassen | von rechts oben herum, vorher ausgeholt (`CHARGE`) |
+| Haken `hook` | 215 ms | 101°, 116°, 71° | quer, zieht über die Mitte hinaus |
+| Aufwärtshaken `upper` | 225 ms | 117°, 98°, 58° | steil nach oben |
+| Überhand `over` | 230 ms | 65°, 122°, 101° | schräg herunter |
+| Körperhaken `body` | 200 ms | 82°, 106°, 69° | quer, tief |
+| Jab `jab` (selten) | 140 ms | 85°, 132°, 139° | nach vorn, nie gestreckt |
+| schwer `heavy` | 200 ms nach dem Loslassen | 100°, 128°, 85° | weiter Schwinger, Körper dreht mit |
 
-1. *Ausholen*: 40 bis 90 ms, die andere Faust geht ans Kinn (`COVER`), der Körper dreht weg.
-2. *Vorschnellen*: beschleunigt bis zum Treffer (`ease`), die Faust dreht ein, die Kamera dreht mit.
-3. *Trefferbild*: Die Zeit wird genau auf `hit` geklemmt, dann erst kommt `strike_contact`. Traf es, steht die Faust 45 bis 100 ms (nur
-   die Hände, nie die Spielzeit) und prallt zurück; sonst läuft sie 75 ms weiter und zieht den Körper mit.
-4. *Zurück*: gedämpfte Feder in die Deckung (`spring_back`).
+Der Oberarm ist ein biegsamer Schlauch (`_bend_upper`, `UPPER_RINGS`, `ELBOW_BEND`): Er läuft aus dem Unterarm heraus und biegt dann zur Schulter,
+statt als Kante anzusetzen. Mit Waffe bleibt er gerade wie bisher.
 
-Tipp-Schläge laufen durch `CHAIN` (Jab, Cross, Haken, Cross, Jab, Aufwärtshaken): Der dritte, der auch mehr Schaden macht, ist immer ein
-Haken oder Aufwärtshaken. Schläger und Messer folgen denselben Regeln (`SWING_*`): Trefferbild und Schaden (`windup` in `WeaponDefs`) sind
+Trefferbild: Die Zeit wird genau auf `hit` geklemmt, dann erst kommt `strike_contact`. Traf es, wird die Faust 30 bis 100 ms fast
+angehalten (`STOP_CREEP`, nur die Hände, nie die Spielzeit), gibt gegen ihre Schlagrichtung nach und zieht dann weiter durch
+(`LANDED_SWING`); ein Fehlschlag schwingt weiter aus. Die Kamera dreht in Schlagrichtung (`cam`, `dip`).
+
+Welcher Schlag kommt, würfelt `next_kind` (Gewichte `MIX`, beim dritten, stärkeren `MIX_STRONG`): links und rechts im Wechsel, nie zweimal
+dieselbe Art. Jeder Schlag weicht etwas ab (`VARY`: Neigung, Höhe, Weite, Tempo; `Hands.variation = false` für Messungen). Der Kopf der getroffenen
+Person fliegt in Schlagrichtung (`dir`; `Pedestrian._jolt_head`, `LookPose.jolt`).
+
+Das Messer schneidet schräg durch die Mitte und zieht nach links unten durch (vorher ein gerader Stoß). Schläger und Messer folgen denselben Regeln (`SWING_*`): Trefferbild und Schaden (`windup` in `WeaponDefs`) sind
 derselbe Moment, vorher lagen sie bis zu 150 ms auseinander.
 
 **Trägheit.** Hände laufen beim Umsehen nach (`LOOK_SWAY`, `SWAY_*`), schwingen im Gang (`WALK_SWING`), pumpen beim Rennen (`RUN_*`), die
 Deckung federt (`GUARD_BOUNCE`). Übergänge laufen über Quaternionen und beginnen immer an der gerade gezeigten Lage. `HIT_STOP`, `CAM_FEEL`
 und `LOOK_SWAY` schalten Halt, Kamera und Nachlauf ab (wem von Kamerabewegung übel wird: `CAM_FEEL := false`).
 
-**Prüfen und ansehen.** `tools/check_melee_feel.gd` (ohne Stadt: Größen, Treffer am Fadenkreuz, Trefferzeit, Bahnen, Sprünge zwischen
-Bildern, Kamera), `tools/check_melee_game.gd` (im Spiel: Schaden im Trefferbild, Schritt, Rutschen, Reihe, Puffer, Schubsen; mit `-- --bilder=<Ordner>`
-Bilder aus dem Spiel), Bildfolgen `tools/shot_fight.gd -- <Ordner> --only=jab,hook --gegner --kreuz --aus-ruhe --look=tee`. **Wer eine Bahn ändert,
+**Prüfen und ansehen.** `tools/check_melee_feel.gd` (ohne Stadt: Größen, Treffer am Fadenkreuz, Trefferzeit, Ellbogenwinkel, Richtung und
+Krümmung der Bahnen, Rückweg, Sprünge zwischen Bildern, Kamera), `tools/check_melee_game.gd` (im Spiel: Schaden im Trefferbild, Schritt, Rutschen, Reihe, Puffer, Schubsen; mit `-- --bilder=<Ordner>`
+Bilder aus dem Spiel), Bildfolgen `tools/shot_fight.gd -- <Ordner> --only=hook,upper --gegner --kreuz --aus-ruhe --look=tee`, von außen mit Gelenkpunkten `--oben` und `--seite`, Zahlen je Bild `tools/probe_punch.gd -- hook`. **Wer eine Bahn ändert,
 sieht sich die Bildfolge mit `--gegner` an**: Die Zahlen sagen nicht, ob ein Schlag wie ein Schlag aussieht.
 
 ## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)

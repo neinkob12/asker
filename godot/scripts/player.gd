@@ -41,6 +41,9 @@ var punch_side := 1
 var punch_kind := ""          # Art des Schlags, der gerade auf sein Trefferbild wartet ("" = keiner)
 var _chain := 0
 var _chain_t := 0.0
+var _chain_side := 0            # Hand des nächsten Schlags
+var _last_kind := ""
+var _punch_rng := RandomNumberGenerator.new()      # nur für die Schlagart, unabhängig vom Spielzufall
 var _lunge_left := 0.0        # Restweg des Schritts nach vorn (m)
 var _lunge_speed := 0.0
 var _lunge_dir := Vector3.ZERO
@@ -246,7 +249,7 @@ func punch_now(power := 0.0) -> bool:
 	return true
 
 
-## Schlag beginnen (Auftrag 56): Tipp-Schläge laufen durch die Reihe `HandFight.CHAIN`. Getroffen wird genau im Trefferbild der Hände
+## Schlag beginnen (Auftrag 56): Tipp-Schläge sind geschwungen und wechseln Hand und Richtung (`HandFight.MIX`). Getroffen wird genau im Trefferbild der Hände
 ## (`_on_strike_contact`), nicht nach einer eigenen Uhr.
 func _punch(power := 0.0) -> void:
 	punch_cooldown = Balance.PUNCH_COOLDOWN
@@ -255,14 +258,18 @@ func _punch(power := 0.0) -> void:
 		punch_side = int(HandFight.data(punch_kind)["side"])
 		_chain = 0
 		_chain_t = 0.0
+		_chain_side = 0
 	else:
+		# Links und rechts im Wechsel, die Richtung würfelt ein eigener Würfel (von der Seite, von unten, von oben, in den Körper);
+		# nie zweimal dieselbe Art. Wer schnell nachsetzt, landet mit dem dritten Schlag einen starken.
 		if _chain_t <= 0.0:
 			_chain = 0
-		var c: Array = HandFight.CHAIN[_chain]
-		punch_side = int(c[0])
-		punch_kind = String(c[1])
-		_chain = (_chain + 1) % HandFight.CHAIN.size()
+		punch_side = _chain_side
+		_chain_side = 1 - _chain_side
+		_chain = (_chain + 1) % 3
+		punch_kind = HandFight.next_kind(_punch_rng, _last_kind, _chain == 0)
 		_chain_t = HandFight.CHAIN_WINDOW
+	_last_kind = punch_kind
 	hands.punch(punch_side, punch_kind, power, _begin_lunge())
 	punched.emit()
 	Sfx.play("whoosh", -2.0)
@@ -318,7 +325,7 @@ func _step_punch(delta: float) -> void:
 
 
 ## Was der Schlag trifft (Prüfskripte rufen das ohne Angaben: gerader Schlag).
-func _resolve_punch(kind := "cross", side := 1, power := 0.0) -> void:
+func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 	var move := HandFight.data(kind)
 	var space := get_world_3d().direct_space_state
 	var from := camera.global_position

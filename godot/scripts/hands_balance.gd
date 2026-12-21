@@ -42,6 +42,9 @@ const GUN_LIFT := 0.3               # Eigenhelligkeit der Waffe: nachts bleibt s
 const UPPER_START_R := 0.058        # Radius des Oberarms am Ellbogen
 const UPPER_END_R := 0.072
 const UPPER_LEN := 0.95             # Oberarm hinter dem Unterarm (vor ARM_SCALE): Der Ansatz liegt immer außerhalb des Bildes
+const UPPER_OVER := 0.1             # so weit (m) reicht der Oberarm einer Faust über die Schulter hinaus (sie liegt neben oder hinter der Bildkante)
+const UPPER_RINGS := [0.0, 0.1, 0.22, 0.36, 0.52, 0.74, 1.0]     # Ringe des biegsamen Oberarms (Anteil des Bogens, am Ellbogen dichter)
+const ELBOW_BEND := 0.11             # so weit (m) läuft der Arm am Ellbogen geradeaus weiter, bevor er einbiegt: größer = runder
 const ELBOW_DIR := Vector3(0.18, -0.8, 0.57)   # Richtung des Oberarms im Kamerabild: nach unten und zur Kamera hin, leicht nach außen
 
 # --- Arm aus Schulter, Ellbogen und Handgelenk (20.12.2026): Wer etwas hält, bekommt einen gerechneten Arm ---
@@ -246,9 +249,10 @@ const BAT_KEYS := [
 const KNIFE_READY := {"p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)}
 const KNIFE_KEYS := [
 	{"t": 0.0, "p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
-	{"t": 0.11, "p": Vector3(0.384, -0.354, -0.36), "d": Vector3(-0.12, 0.94, -0.3), "e": Vector3(0.0, -0.3, -0.94)},     # zurückziehen
-	{"t": 0.2632, "ease": "in", "p": Vector3(0.05, -0.185, -0.66), "d": Vector3(-0.16, 0.8, -0.6), "e": Vector3(-0.1, -0.6, -0.8)},   # Stoß
-	{"t": 0.42, "p": Vector3(0.075, -0.2, -0.62), "d": Vector3(-0.16, 0.79, -0.62), "e": Vector3(-0.1, -0.62, -0.79)},
+	{"t": 0.13, "p": Vector3(0.43, -0.2, -0.37), "d": Vector3(0.3, 0.93, 0.05), "e": Vector3(-0.05, -0.1, -0.99)},     # Hand geht außen hoch
+	{"t": 0.2632, "ease": "in", "p": Vector3(0.07, -0.185, -0.62), "d": Vector3(-0.2, 0.8, -0.56), "e": Vector3(-0.2, -0.55, -0.8)},   # Schnitt schräg durch die Mitte
+	{"t": 0.42, "ease": "out", "p": Vector3(-0.2, -0.27, -0.5), "d": Vector3(-0.75, 0.55, -0.36), "e": Vector3(-0.4, -0.25, -0.88)},    # zieht nach links unten durch
+	{"t": 0.7, "p": Vector3(0.08, -0.4, -0.43), "d": Vector3(-0.4, 0.87, -0.3), "e": Vector3(-0.1, -0.35, -0.93)},    # unten herum zurück
 	{"t": 1.0, "p": Vector3(0.32, -0.37, -0.46), "d": Vector3(-0.15, 0.9, -0.4), "e": Vector3(0.0, -0.4, -0.9)},
 ]
 const MELEE_BREATH := 0.006          # Waffe in Ruhe schwankt leicht
