@@ -27,6 +27,30 @@ func add_kind(kind: String, parent: Node, target: int, outfit: String, first_see
 		_park(_build(kind, _next_seed(kind)))
 
 
+## Für andere Systeme (Fahrgäste, Straßenmenschen): Vorrat an gewöhnlichen Leuten anmelden, am besten in `setup`. `game` ist der Kern.
+static func register(game: Node, kind: String, parent: Node, target: int, first_seed: int) -> void:
+	var r := _of(game)
+	if r != null and not (r.get("kinds") as Dictionary).has(kind):
+		r.call("add_kind", kind, parent, target, "civil", first_seed, func(_o: Pedestrian) -> void: pass)
+
+
+## Eine Figur der Art `kind` an `pos`: aus dem Vorrat, oder (ohne Streife, nicht angemeldet) frisch gebaut mit `seed_value`.
+static func civilian(game: Node, kind: String, parent: Node, seed_value: int, pos: Vector3) -> Pedestrian:
+	var r := _of(game)
+	if r != null and (r.get("kinds") as Dictionary).has(kind):
+		return r.call("take", kind, pos)
+	var o := Pedestrian.new()
+	parent.add_child(o)
+	o.setup(seed_value, {}, "civil")
+	o.global_position = pos
+	return o
+
+
+static func _of(game: Node) -> Node:
+	var patrol: Variant = game.get("patrol") if game != null else null
+	return (patrol as Node).get("reserve") if patrol is Node else null
+
+
 func _next_seed(kind: String) -> int:
 	kinds[kind]["serial"] = int(kinds[kind]["serial"]) + 1
 	return int(kinds[kind]["seed"]) + int(kinds[kind]["serial"])

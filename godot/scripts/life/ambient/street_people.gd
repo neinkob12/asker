@@ -10,6 +10,7 @@ extends Node
 ## Nutzt nur öffentliche Felder und Methoden der Figuren (`go_to`, `begin_act`, `act_time`, `stand_yaw`, `seat`, `act_pending`,
 ## `play_action`, `idle_var_target`, `layers.set_arm`).
 
+const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 const B := preload("res://scripts/life/ambient/life_balance.gd")
 const GROUP := "life_people"
 
@@ -70,7 +71,7 @@ func setup(sys: Node) -> void:
 	_busker_spot = _snap(origin + Vector3(-9.0, 0.0, 9.0))
 	var args: Dictionary = game.get("args") if game.get("args") != null else {}
 	_show_pending = String(args.get("leute", "1")) == "zeigen"       # Bilder: Musiker und Gruppe gleich am Start
-	_reserve()                                       # beim Laden bauen, nicht erst beim ersten Auftritt
+	FigureReserve.register(game, "leben", self, B.PEOPLE_RESERVE, 7000)   # beim Laden bauen, nicht erst beim ersten Auftritt
 
 
 func _exit_tree() -> void:
@@ -219,28 +220,10 @@ func _busker_tonight() -> bool:
 
 # ------------------------------------------------------------------------------------------------ Figuren
 
-## Der Vorrat der Streife (`figure_reserve.gd`) hält auch einige Straßenmenschen bereit; ohne Streife baut `_make_ped` selbst.
-func _reserve() -> Node:
-	var patrol: Node = game.get("patrol")
-	if patrol == null or patrol.get("reserve") == null:
-		return null
-	var r: Node = patrol.get("reserve")
-	if not (r.get("kinds") as Dictionary).has("leben"):
-		r.call("add_kind", "leben", self, B.PEOPLE_RESERVE, "civil", 7000, func(_o: Pedestrian) -> void: pass)
-	return r
-
-
 func _make_ped(pos: Vector3) -> Pedestrian:
-	var ped: Pedestrian
 	_counter += 1
-	var reserve := _reserve()
-	if reserve != null:
-		ped = reserve.call("take", "leben", pos)     # Auftrag 56: fertig gebaut (eine Gruppe von drei kostete sonst drei Bauten in einem Bild)
-	else:
-		ped = Pedestrian.new()
-		add_child(ped)
-		ped.setup(7000 + _counter * 17)
-		ped.global_position = pos
+	# Auftrag 56: fertig gebaut aus dem Vorrat (eine Gruppe von drei kostete sonst drei Bauten in einem Bild)
+	var ped := FigureReserve.civilian(game, "leben", self, 7000 + _counter * 17, pos)
 	ped.name = "Leben%d" % _counter
 	ped.add_to_group(GROUP)
 	stats["spawned"] += 1
