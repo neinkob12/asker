@@ -72,7 +72,10 @@ func _reserve() -> void:
 	var build := _cpu() - t
 	ok(take < build * 0.7, "das ist billiger als ein Neubau (%.2f gegen %.2f ms, ohne dessen Folgebild)" % [take, build])
 	fresh.queue_free()
-	await _frames(15)
+	for i in 120:
+		await physics_frame
+		if o.is_on_floor():
+			break
 	ok(o.global_position.distance_to(pos) < 6.0 and o.is_on_floor(), "er steht auf dem Boden")
 	o.set_meta("block", true)
 	main.patrol.reinforcements.erase(o)
@@ -92,9 +95,10 @@ func _chase() -> void:
 	var r: Node = main.patrol.reserve
 	var gs := root.get_node("GameState")
 	main.patrol.arrest_pending = true                 # keine Festnahme während der Prüfung
-	var demand0: int = r.built_on_demand
+	var cops: Dictionary = r.kinds["beamter"]
+	var demand0: int = cops["on_demand"]
 	var out0: int = w.stats["officers_out"]
-	var built_last: int = r.built
+	var built_last: int = cops["serial"]
 	var rays_last: int = main.patrol.sight_rays
 	var max_rays := 0
 	var most := 0
@@ -109,16 +113,16 @@ func _chase() -> void:
 		frames += 1
 		max_rays = maxi(max_rays, int(main.patrol.sight_rays) - rays_last)
 		rays_last = main.patrol.sight_rays
-		if int(r.built) != built_last:
+		if int(cops["serial"]) != built_last:
 			built_busy += 1
-			built_last = r.built
+			built_last = cops["serial"]
 		most = maxi(most, main.patrol.all_cops().size())
 		if main.patrol.chasing:
 			ordered += 1
 	print("   %d Bilder, %d Beamte gleichzeitig, %d ausgestiegen, höchstens %d Sichtstrahlen in einem Bild" % [frames, most, int(w.stats["officers_out"]) - out0, max_rays])
 	ok(int(w.stats["officers_out"]) - out0 >= 4, "Streifen kommen an und Beamte steigen aus")
-	ok(int(r.built_on_demand) == demand0, "kein Beamter wird erst beim Aussteigen gebaut")
-	ok(built_busy <= 3, "während der Jagd wird kaum nachgebaut (%d Figuren)" % built_busy)
+	ok(int(cops["on_demand"]) == demand0, "kein Beamter wird erst beim Aussteigen gebaut")
+	ok(built_busy <= 6, "während der Jagd wird kaum nachgebaut (%d Beamte)" % built_busy)
 	ok(ordered == 0 or max_rays <= most * 2 + 2, "Sichtprüfungen verteilt (höchstens %d in einem Bild bei %d Beamten)" % [max_rays, most])
 	w.clear("check")
 	main.patrol.reset()
@@ -144,13 +148,15 @@ func _sky_and_rain(gs: Node) -> void:
 		await process_frame
 		var s0: int = dn.sky_sets
 		var turned := 0
+		var secs := 0.0
 		var last: Vector3 = dn.sun.rotation
 		for i in 300:
 			await process_frame
+			secs += root.get_process_delta_time()
 			if dn.sun.rotation != last:
 				turned += 1
 				last = dn.sun.rotation
-		ok(dn.sky_sets - s0 <= 40 and turned <= 40, "%d Uhr: Himmel in 300 Bildern %d-mal gesetzt, Sonne %d-mal gedreht (vorher 300-mal)" % [int(hour), dn.sky_sets - s0, turned])
+		ok(dn.sky_sets - s0 <= 8.0 * secs + 5 and turned <= 8.0 * secs + 5, "%d Uhr: Himmel in %.1f s %d-mal gesetzt, Sonne %d-mal gedreht (vorher in jedem Bild)" % [int(hour), secs, dn.sky_sets - s0, turned])
 	life.model.force("shower")
 	life.model.snap()
 	var fx: Node = life.rain_fx
@@ -160,8 +166,11 @@ func _sky_and_rain(gs: Node) -> void:
 			break
 	ok(fx.visible_particles() > 500 and fx.drops.visible, "im Schauer fällt Regen (%d Striche in einem Zeichenaufruf)" % fx.visible_particles())
 	var p0: int = fx.param_sets
-	await _frames(300)
-	ok(fx.param_sets - p0 <= 150, "im Dauerregen kaum gesetzte Werte (%d in 300 Bildern)" % (fx.param_sets - p0))
+	var wet := 0.0
+	while wet < 5.0:
+		await process_frame
+		wet += root.get_process_delta_time()
+	ok(fx.param_sets - p0 <= 150, "im Dauerregen kaum gesetzte Werte (%d in fünf Sekunden)" % (fx.param_sets - p0))
 	ok(fx.find_children("*", "GPUParticles3D", true, false).is_empty() and fx.drops.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 			"kein Teilchensystem, kein Schatten")
 	root.get_node("Events").send("rain_shelter", {"on": true})

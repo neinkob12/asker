@@ -318,7 +318,8 @@ mehr Schritte nachgeholt werden. Bildzeit ≈ R / (1 − 60·P); ab P ≈ 15 ms 
 - **Zufallspunkte im Netz** (`scripts/nav_points.gd`, `NavPoints`): Dreiecke nach Fläche gewichtet, einmal vorbereitet.
   `NavigationServer3D.map_get_random_point` kostete je Aufruf rund 0,5 ms (ped_manager, Kunden, Straßenmenschen, Tauben).
 - **Figuren bauen** (`person_model.gd`): Nur die erste neue Figur je Bild baut alle drei Stufen; die anderen zeigen auf Stufe 1
-  und 2 erst das volle Netz und bekommen die groben Stufen nach und nach (`FULL_BUILDS_PER_FRAME`, `LOD_BUILDS_PER_FRAME`).
+  und 2 erst das volle Netz und bekommen die groben Stufen nach und nach (`FULL_BUILDS_PER_FRAME`, `LOD_BUILDS_PER_FRAME`;
+  seit Auftrag 56 gilt das für jede Figur, eine Stufe je Bild).
 - **Ragdolls**: Schlüsselhaltungen (`pose_lib.gd`, `key_poses`) und die Zuordnung Knochen → Körper (`ragdoll.gd`, Meta `pb_map`)
   werden einmal gerechnet statt bei jedem Sturz.
 - **Beulen** (`car_damage.gd`): `rebuild` biegt nur Punkte vor und hinter den Achsen neu, `dent` überspringt Flächen, deren
@@ -352,3 +353,56 @@ mehr Schritte nachgeholt werden. Bildzeit ≈ R / (1 − 60·P); ab P ≈ 15 ms 
 
 Die Cloud-CPU ist deutlich langsamer als ein Spielrechner; entscheidend ist das Verhältnis und dass die Spirale weg ist.
 Offen: Am echten Rechner mit Bildschirm ist nichts davon gemessen.
+
+---
+
+# Teil D: Polizei, Regen und Abend (Auftrag 56, Strang `tempo`, 21.12.2026)
+
+Rückmeldung des Spielers: Es ruckelt, wenn viel Polizei kommt, und der Regen kostet Bilder.
+
+## Ursachen und Lösungen
+
+* **Jeder Beamte wurde beim Aussteigen gebaut** (rund 12 ms in zwei Bildern, drei auf einmal bis 60 ms). Jetzt steht ein **Vorrat** fertig im
+  Baum (`scripts/wanted/figure_reserve.gd`): 12 Beamte, 4 Sanitäter, 2 Feuerwehrleute, dazu einige Straßenmenschen und Fahrgäste.
+  Wer dort steht, ist unsichtbar, rechnet nicht, hat keine Kollision und zählt nirgends mit. `take` kostet unter 1 ms, `give` nimmt
+  Unverletzte zurück, Lücken werden in Schritten nachgebaut (`RESERVE_STEP_FRAMES`), während einer Jagd erst unter `RESERVE_LOW`.
+* **Körper aus der Grafikkarte zurückgelesen:** `SurfaceTool.append_from` und `surface_get_arrays` holen ein Mesh von der Karte, die dafür
+  leerlaufen muss. Eine Figur tat das bis zu hundertmal. `PersonModel` hält die Teile jetzt im Arbeitsspeicher (unter Lavapipe 7,3 → 1,8 ms
+  je Figur), `CarDamage` liest jedes Automodell nur einmal. **Regel: im laufenden Spiel nie `surface_get_arrays`/`append_from` auf Meshes
+  der Karte.** Ohne Grafikkarte (`--headless`) misst man diesen Posten kaum.
+* **Der erste Einsatzwagen** rechnete Sirene, Dachmaße und Lack im Spiel aus: `TrafficSystem._build_templates` baut beim Laden je Art aus
+  `EM_MODEL` eine versteckte Vorlage. Eine neue Art (Mannschaftswagen) kommt damit von selbst dazu.
+* **Aufträge der Verfolgung reihum** (`ORDER_PERIOD`): jeder weiter alle 0,3 s, aber nicht alle im selben Bild. Blaulichter strahlen ab 55 m
+  die Umgebung nicht mehr an (`LIGHT_FADE_FROM`).
+* **Straßenmenschen** flohen vor den Schüssen und wurden alle zwei Sekunden ersetzt (40 neue Figuren in 50 s, über 50 zugleich). Jetzt Pause
+  (`PEOPLE_SCARED_PAUSE`), Geflohene zählen im Budget mit.
+* **Himmel:** `DayNight.apply` setzte jedes Bild alle Himmelsfarben und drehte die Sonne; Godot rechnete darum in jedem Bild die Spiegelung
+  des Himmels neu. Jetzt nur in Schritten, die man nicht sieht (`SKY_STEP`, `SUN_STEP`), und in einem Bild statt in acht
+  (`Sky.PROCESS_MODE_REALTIME`). Allein gemessen (Lavapipe, Rechenzeit aller Fäden): 390 ms je Bild vorher; jetzt rund 270 ms, aber nur in
+  jedem 20. bis 30. Bild.
+* **Regen:** ein festes Netz, das der Vertex-Shader bewegt (`docs/leben.md`), statt eines Teilchensystems.
+* **Boden:** `ALPHA` steckt nur noch im Shader der Farbstriche (`ground_marking.gdshader`). Vorher rechnete der Boden im Tiefen- und
+  Schattendurchgang die volle Rechnung mit. Nässe und Pfützen werden nur bei Änderung gesetzt.
+* **Aufwärmen:** Stellvertreter übernehmen `material_override`, Materialien je Fläche und das Skelett.
+
+## Mehr Beamte je Wagen, neue Arten
+
+`OFFICER_RESERVE` = `OFFICERS_MAX` minus die zwei der Streife halten. Neue Gruppe: `patrol.reserve.add_kind(art, eltern, zahl, aussehen, seed, dress)` beim
+Laden, dann `take(art, ort)` und `give(figur)`. Ist der Vorrat leer, wird sofort gebaut (langsamer, aber richtig). Wer Figuren aus dem
+Vorrat in Listen führt, hört auf `returned`.
+
+## Messwerte
+
+`tools/perf_stress.gd -- --lagen=ruhig,stern5 --frames=600 --polizei_frames=3000 --ausreisser=6`, Rechenzeit des Hauptfadens in ms (kein
+Zeichnen), alter und neuer Stand nacheinander auf einem stark belasteten Rechner. „Ruhig“ zeigt, wie weit die Läufe streuen.
+
+| Lage | Mittel | 99 % | Schlimmstes |
+|---|---|---|---|
+| ruhig | 8,5 → 9,7 | 20,6 → 24,4 | 32,1 → 42,5 |
+| Stern 3 | 10,2 → 10,5 | 18,7 → 18,3 | 32,9 → 30,6 |
+| Stern 5 | 16,9 → 11,7 | 36,8 → 19,9 | 72,9 → 41,4 |
+
+Was an Stern 5 noch herausragte, waren drei Fahrgäste auf einmal; die kommen seither auch aus dem Vorrat. Einzelne Nachbauten bleiben
+(eine Figur, 10 bis 20 ms auf diesem Rechner). Nur an einer echten Grafikkarte messbar: Bildrate, Wirkung des Zurücklesens und der Pipelines.
+
+Prüfung: `tools/check_perf_police.gd` (zählt statt zu stoppen: Bauten, Sichtstrahlen, gesetzte Werte). Regen allein: `tools/shot_rain.gd`.
