@@ -61,3 +61,12 @@ in Köln gespielt, im Untergrund.“ Startet erst auf dem zusammengeführten Sta
 Regeln: erst Fehler und Brüche, dann Neues; keine schlechtere Bildzeit; eigene Grafik, Musik und Texte, nichts von Rockstar übernehmen.
 
 **Reihenfolge am Ende:** zusammenführen, `wohnung`, `gefuehl`, `leistung2`, `staende`, Schlussprüfung.
+
+## Leistung als Bedingung (Spieler, 21.12.2026: „Das alles muss natürlich auch performance-technisch passen“)
+
+* **Vor und nach jedem Zusammenführen** misst der Zusammenführer dieselben Lagen allein auf dem Rechner (`tools/perf_stress.gd`: ruhig, menge, schuesse,
+  crash, stau, Polizei, Regen; Mittel, 99 %, schlimmstes Bild) und `tools/census.gd` (Knoten, Draw Calls, Dreiecke, Lichter, Ladezeit). Bezug ist der Stand 2a34c057.
+* **Grenze:** Ein Strang darf das Mittel einer Lage um höchstens 0,3 ms und das schlimmste Bild um höchstens 2 ms verschlechtern (Cloud-CPU). Mehr geht zurück an den Strang.
+* **Ziel am Ende (`leistung2`):** trotz fünffacher Kartenfläche in keiner Lage langsamer als der Bezug; bei Polizei und Regen deutlich schneller; keine Ruckler beim Erscheinen.
+* Grafikstufen (niedrig, mittel, hoch) im Pausenmenü als Sicherheitsnetz, nicht als Ersatz fürs Optimieren.
+* Echte Bildraten gibt es nur auf dem Rechner des Spielers (F3).
