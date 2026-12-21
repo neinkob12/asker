@@ -512,11 +512,11 @@ func save_point() -> Vector3:
 	var veh: Object = vehicle.vehicle
 	var out := Vector3.INF
 	if vehicle.kind == "tram":
-		var tr: Object = vehicle.owner_node.track
-		var k: int = clampi(veh.next_stop, 0, tr.stops.size() - 1)
-		var s: float = float(tr.stops[k]["s"]) - 24.0
-		var d: Vector3 = tr.dir_at(s)
-		out = tr.pos_at(s) + Vector3(-d.z, 0.0, d.x) * float(tr.stops[k]["side"]) * 2.6
+		var rail: Object = vehicle.owner_node.track
+		var k: int = clampi(veh.next_stop, 0, rail.stops.size() - 1)
+		var s: float = float(rail.stops[k]["s"]) - 24.0
+		var d: Vector3 = rail.dir_at(s)
+		out = rail.pos_at(s) + Vector3(-d.z, 0.0, d.x) * float(rail.stops[k]["side"]) * 2.6
 	else:
 		var body: Node = vehicle.owner_node
 		if body.system != null and body.system.has_method("bus_stop_point"):
@@ -564,8 +564,8 @@ func _watch_edge() -> void:
 	var o: Node = vehicle.owner_node
 	var left := INF
 	if vehicle.kind == "tram":
-		var tr: Object = o.track
-		left = tr.length - tr.ext - (vehicle.vehicle.s - float(vehicle.index) * (float(vehicle.lay["len"]) + B.COUPLER) - lp.z)
+		var rail: Object = o.track
+		left = rail.length - rail.ext - (vehicle.vehicle.s - float(vehicle.index) * (float(vehicle.lay["len"]) + B.COUPLER) - lp.z)
 	elif o.system != null and o.system.has_method("bus_way_left"):
 		left = o.system.bus_way_left(vehicle.vehicle)          # der Bus als Ganzes: am Ende seiner Linie verschwände er
 	if left < B.RIDE_EDGE:

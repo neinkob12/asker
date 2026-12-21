@@ -8,7 +8,7 @@ extends Node3D
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
-const Vehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
+const TransitVehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
 const Riders := preload("res://scripts/life/transit/transit_riders.gd")
 const TB := preload("res://scripts/life/transit/transit_balance.gd")
 
@@ -40,7 +40,7 @@ func build(trn, tk, ry: float, with_riders := true, night := false) -> void:
 	add_to_group("trams")
 	var off := 0.0
 	for w in B.WAGONS:
-		var veh: Node3D = Vehicle.new()
+		var veh: Node3D = TransitVehicle.new()
 		veh.name = "Wagen%d" % w
 		add_child(veh)
 		veh.build("tram", trn.id * 2 + w)

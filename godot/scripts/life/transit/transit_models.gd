@@ -66,7 +66,12 @@ static func part(name: String, node := "Body") -> Dictionary:
 			var is_glass: bool = mi.mesh.surface_get_material(s).resource_name == "glass"
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(s))
-			m.surface_set_material(0, glass() if is_glass else (bellow_material() if name == "transit_bellows" else material()))
+			var mat: Material = glass()
+			if not is_glass:
+				mat = bellow_material()
+				if name != "transit_bellows":
+					mat = material()
+			m.surface_set_material(0, mat)
 			out["glass" if is_glass else "solid"] = m
 	root.free()
 	_parts[key] = out

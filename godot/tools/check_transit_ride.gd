@@ -193,6 +193,10 @@ func walk_in(v, k: int) -> bool:
 	var got := await until(func(): return ride.vehicle != null, 4.0)
 	await until(func(): return ride.vehicle == null or absf(ride.lp.x) < 0.3, 3.0)
 	press("move_forward", false)
+	if not got:
+		var c: KinematicCollision3D = player.get_last_slide_collision()
+		print("    nicht drin: Gang ", v.to_lane(player.global_position, v.phys), " Türen ", v.door, " Modus „", main.player_mode(), "“ Szene ", main.busy_scene,
+			" darf ", player.can_act(), " aktiv ", player.active, " Berührung ", c.get_collider() if c != null else null)
 	return got
 
 
@@ -513,6 +517,8 @@ func _board_tram() -> bool:
 	await physics_frame
 	await physics_frame
 	var got := await walk_in(tram.views[trn.id].wagons[1], 2)
+	if not got:                                    # Aussteigende stehen im Weg: andere Tür
+		got = await walk_in(tram.views[trn.id].wagons[1], 1)
 	return got and ride.vehicle != null
 
 

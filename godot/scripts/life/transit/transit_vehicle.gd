@@ -168,22 +168,22 @@ func set_doors(open: float, side: int, warn: bool) -> void:
 	door = open
 	door_side = side
 	var blink := warn and fmod(Time.get_ticks_msec() * 0.001, 0.6) < 0.36
-	var show := open > 0.001 and level == 0
+	var open_now := open > 0.001 and level == 0
 	for n in _nodes:
 		_param(n["solid"], "door", 1.0 if blink else 0.0)
-	if show != _door_shown or (show and side != _leaf_side):
-		_door_shown = show
+	if open_now != _door_shown or (open_now and side != _leaf_side):
+		_door_shown = open_now
 		_leaf_side = side
 		for n in _nodes:
 			for sd in [-1, 1]:
 				for mi in n["shut"][sd]:
-					mi.visible = level == 0 and not (show and sd == side)
+					mi.visible = level == 0 and not (open_now and sd == side)
 		for r in _leaf_root:
 			var nd: Node3D = r["root"]
-			nd.visible = show
+			nd.visible = open_now
 			nd.position = Vector3(side * (float(lay["hw"]) - 0.005), 0.0, float(r["z"]))
 			nd.rotation.y = 0.0 if side > 0 else PI
-	if show:
+	if open_now:
 		# Schwenkschiebetür: erst ein Stück heraus, dann zur Seite
 		var out := smoothstep(0.0, 0.28, open) * B.LEAF_OUT
 		var slide := smoothstep(0.18, 1.0, open) * (float(lay["door_w"]) * 0.5 - 0.03)

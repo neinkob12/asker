@@ -7,7 +7,7 @@ extends Node3D
 ## `alight()` schickt jemanden zur Tür und ruft dann `done(seed, tür, ort)`, dort entsteht der Passant.
 
 const B := preload("res://scripts/life/transit/transit_balance.gd")
-const Vehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
+const TransitVehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
 
 const SEAT_FORWARD := 0.13             # so weit vorn sitzen die Figuren, damit der Rücken nicht in der Lehne steckt
 
@@ -166,7 +166,7 @@ func _make_figure(rec: Dictionary) -> void:
 		return
 	var walk: bool = rec["mode"] in ["in", "out"]
 	var anim := "Walk" if walk else ("Sitting_Idle" if rec["mode"] == "sit" else "Idle")
-	var fig: Node3D = Vehicle.figure(rec["seed"], anim)
+	var fig: Node3D = TransitVehicle.figure(rec["seed"], anim)
 	add_child(fig)
 	rec["fig"] = fig
 	rec["ap"] = fig.find_child("AnimationPlayer", true, false)
