@@ -44,7 +44,7 @@ func _run() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,tram,transit,impact", "nocustomers": "1", "nopatrol": "1", "hour": "13.0"}
+	main.args = {"systems": "traffic,tram,transit,impact,crime", "nocustomers": "1", "nopatrol": "1", "hour": "13.0"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 1200:
@@ -525,6 +525,16 @@ func _part_cases() -> void:
 	var tram = _tram()
 	var pr: Vector3 = tram.rails[0].project(gs.position, 20.0)
 	ok(absf(pr.y) > 1.8, "der Spielstand merkt sich die Haltestelle, nicht den Wagen (%.2f m neben dem Gleis)" % pr.y)
+	# Waffe und Schüsse
+	var armory = main.systems.get("crime").armory if main.systems.get("crime") != null else null
+	if armory != null:
+		armory.give("pistol")
+		armory.draw("pistol")
+		await wait(0.4)
+		ok(not armory.drawn(), "an Bord bleibt die Waffe weggesteckt")
+		root.get_node("Events").send("weapon_fired", {"pos": player.global_position, "dir": Vector3.FORWARD, "by_player": false})
+		await wait(0.5)
+		ok(ride.vehicle != null and main.player_mode() == "ride", "ein Schuss am Bahnsteig stört die Fahrt nicht")
 	# Tod an Bord, Aufgeben → Büdchen
 	player.take_damage(9999.0, player.global_position + Vector3(1, 0, 0))
 	await wait(1.5)

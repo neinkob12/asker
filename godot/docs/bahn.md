@@ -13,10 +13,14 @@ steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tr
 | `scripts/life/tram/tram_balance.gd` | **alle Stellwerte** (Takt, Fahrverhalten, Hindernisse, Linien, Klänge) |
 | `scripts/life/tram/tram_track.gd` | Gleis: `pos_at(s)`, `dir_at(s)`, `limit_at`, `cap_at`, `project(punkt)` (nächster Punkt, Seite) |
 | `scripts/life/tram/tram_sim.gd` | Simulation: Fahrplan, Regler, Halt, Abstand der Züge, Voraussage. **Ohne Szenenbaum**, feste Schritte |
-| `scripts/life/tram/tram_view.gd` | Darstellung eines Zuges: 6 Wagenteile mit Körper, Scheinwerfer, Türlicht, Klänge |
+| `scripts/life/tram/tram_view.gd` | Darstellung eines Zuges: zwei Wagen (`transit_vehicle.gd`), je Teil ein Quader-Körper, Scheinwerfer, Klänge |
+| `scripts/life/transit/` | begehbare Fahrzeuge und Mitfahren, auch für Busse (Abschnitte „Modell und Türen“, „Mitfahren“) |
+| `tools/build_transit.py` | baut Bahn, Bus, Türblätter, Balg, Rad aus Grundformen → `assets/vehicles/*.glb` und `data/transit_layout.json` |
 | `scripts/life/tram/tram_system.gd` | verbindet alles mit dem Spiel: Hindernis-Abfragen, Tafel, Ereignisse, Dienste |
 | `scripts/life/tram/tram_passengers.gd` | Fahrgäste am Bahnsteig: Wartende, Aussteigen, Einsteigen, Flucht (Abschnitt „Fahrgäste“) |
 | `tools/check_tram.gd` | Prüfung ohne Bild (99 Prüfungen) |
+| `tools/check_transit_ride.gd` | Prüfung Einsteigen und Mitfahren, Bahn und Bus (`--nur=bahn\|bus\|rand\|faelle\|halte\|bord`) |
+| `tools/shot_transit.gd` | Bilder von Bahn und Bus ohne die Stadt (Türen, innen, Nacht, Vollwerbung) |
 
 Die Simulation läuft in den festen Physikschritten (1/60 s). Die Körper der Wagenteile folgen dem Stand je Schritt, die Bilder
 werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_fraction()`).
@@ -32,6 +36,10 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
   `stops.py`, `stop_span`). Der Zug (zwei Wagen, 58,5 m) steht dann längs am Bahnsteig, Spalt zur Kante 7,9 cm, nichts steht über.
 - Tempo-Grenze `vlim` alle 2 m aus dem Kurvenradius: `v ≤ √(1,1 · R)`, nie über 12 m/s, nie unter 3 m/s. Die Sim bremst
   rechtzeitig davor (`cap`, rückwärts gerechnet).
+- **Mehrere Halte je Gleis:** `stops` ist eine Liste `{s, platform: [a, b], name, side, main}`, je Bahnsteigfläche aus
+  `placement["stops"]["platforms"]` ein Halt (Flächen mit weniger als 6 m Lücke zählen als einer, unter 20 m Länge keiner; Namen aus
+  `placement["stops"]["names"]`, sonst `STOP_NAMES`). `side` ist die Seite, auf der die Türen aufgehen. `stop_s` und `platform` bleiben der
+  Haupthalt. Fahrplan, Tafeln, Fahrgäste und Mitfahren arbeiten mit der ganzen Liste.
 - Neu erzeugen: `python3 godot/tools/build_tram.py` (deterministisch). Ändert sich die Haltestelle (`stops.py`, neue Gleise), danach
   das Skript wieder laufen lassen.
 
@@ -122,16 +130,50 @@ Probefahrt beim Start).
 
 ## Bild und Ton
 
-- Zwei Wagen aus `tram_nf_cab`, `tram_nf_mid`, `tram_nf_cab` (hinten umgedreht), Kupplung 0,5 m. Jeder Teil sitzt auf zwei Punkten
-  der Gleislinie (Drehgestelle 30 % der Länge von der Mitte); in Kurven knickt der Zug an den Gelenken. Unterkante 2,5 cm unter dem
-  Schienenkopf wie die frühere stehende Bahn.
-- Weiter als 45 m vom Spieler: grobes Modell (`CarModels.far`).
-- Nachts (`DayNight.night` > 0,3): Scheinwerfer (SpotLight, ohne Schatten, nur nahe am Spieler); die Fenster leuchten über die
-  Materialien der Welt von selbst (`window_lit`).
-- Das Modell hat keine Türflügel: Türlicht (grüne Streifen über den Türen, rot beim Schließen) und Piepton. Ob die Streifen über
-  den echten Türen sitzen, ist nicht am Modell nachgemessen.
+- Zwei Wagen, Kupplung 0,5 m. Jeder Wagen hat zwei lange Endteile und ein kurzes Mittelteil mit hellgrauen Faltenbälgen. Jeder Teil
+  sitzt auf zwei Punkten der Gleislinie (Drehgestelle 30 % der Länge von der Mitte); in Kurven knickt der Zug an den Gelenken.
+- Weiter als `NEAR_LOD` (48 m): grobe Stufe `Far` ohne Innenraum und Glas.
+- Nachts (`DayNight.night` > 0,3): Scheinwerfer (SpotLight, ohne Schatten, nur nahe am Spieler), Innenraum leuchtet über das Material
+  (`transit.gdshader`), dazu eine schwache Lampe je Wagen unter `LIGHT_RANGE`. Vorn weiße, hinten rote Lampen.
 - Klänge je Zug als `AudioStreamPlayer3D` auf dem Kanal `Effects`: Rollen (Schleife, Lautstärke und Tonhöhe nach Tempo), Klingel,
   Türsignal, Tür, Bremsen. Neu erzeugen: `python3 godot/tools/build_tram_audio.py`.
+
+## Modell und Türen (`tools/build_transit.py`, `scripts/life/transit/transit_vehicle.gd`)
+
+Gebaut nach den Fotos des Spielers (`docs/recherche/chlodwigplatz-fotos.md`): weißer Kasten, nur die Fahrerköpfe rot, dunkle
+Einzelfenster, weiße Frontmaske mit rotem Mittelteil und je drei runden Lampen, Zielanzeige gelbgrün auf Schwarz (`Label3D`, vorn,
+hinten und seitlich), Einholm-Stromabnehmer am Fahrdraht. Keine Logos. Jeder sechste Zug trägt Vollwerbung (weinrot und gelb,
+erfundene Sprüche: `WRAP_EVERY`, `WRAP_TEXTS`).
+
+- **Türen:** Je Endteil zwei Doppeltüren auf beiden Seiten, im Modell wirklich ausgeschnitten. Geschlossen zeichnet das Modell sie
+  als `ShutL`/`ShutR`; sobald sie aufgehen, verschwindet das und zwei echte Türblätter (`transit_leaf_tram`: Rahmen, hohes Glas,
+  Gummikante) schwenken `LEAF_OUT` heraus und gleiten zur Seite. Nur die Seite des Bahnsteigs öffnet. Beim Schließen blinken Leuchten,
+  dazu der Piepton. Wer in der Tür steht, hält sie auf (`hold_doors`, höchstens `DOOR_HOLD_MAX`).
+- **Maße** (`data/transit_layout.json`): Türen, Sitze, Haltestangen, `solids` (Kästen, an denen man anstößt), Gelenke. Das Skript misst
+  sie beim Bauen; Modell und Bewegung im Wagen können also nicht auseinanderlaufen. Wer das Modell ändert, ändert nur das Skript.
+
+## Mitfahren (`scripts/life/transit/transit_ride.gd`, System `transit`)
+
+Man geht zu Fuß durch die offene Tür (oder E davor), läuft im fahrenden Wagen herum, setzt sich (E auf einen freien Sitz), schaut
+hinaus und geht am nächsten Halt wieder hinaus. Das gilt für Bahn und Bus gleich.
+
+- **Ohne Physikkörper:** An Bord lebt der Spieler im „Gang“ des Fahrzeugs (`lp` = x nach rechts, y Höhe, z Meter hinter der Nase).
+  Das System rechnet dort Laufen, Springen und Anstoßen (`solids`) und setzt den Spieler jedes Bild auf die **gezeichnete** Lage des
+  Wagens (`process_priority` 60, nach Bahn und Verkehr). Deshalb rutscht, zittert und fällt niemand. An den Gelenken wird
+  zwischen den Teilen überblendet. Kollision und Sicherheitsnetz des Spielers ruhen so lange.
+- **Andocken:** `player.ride` zeigt auf das System; `Player` ruft dann `move()` statt seines eigenen Laufens und fragt
+  `hint()`/`use()` für E. `main.player_mode()` meldet `"ride"`. Ereignisse `transit_boarded` und `transit_left`.
+- **Kartenrand:** `RIDE_EDGE` Meter davor blendet das Bild ab, das Fahrzeug wendet, `RIDE_TURN_MINUTES` Spielminuten vergehen, und die
+  Fahrt geht zurück: die Bahn auf dem Gegengleis (`tram_system.turn_around`), der Bus auf der Linie, die an diesem Rand am nächsten
+  beginnt (`traffic_system.turn_bus`). Der Spieler bleibt auf seinem Platz. Gelesen wird die Länge aus `tram.json`/`lanes.json`, keine feste
+  Kartengröße.
+- **Speichern an Bord:** Der Spielstand bekommt den Punkt der nächsten Haltestelle (`save_point()`); nach dem Laden steht man dort.
+- **Tod, Festnahme, Neues Spiel, Testmenü:** Wer weiter als `RIDE_MOVED` von seinem Platz versetzt wird, ist ausgestiegen.
+  Verschwindet das Fahrzeug, steht der Spieler an der Haltestelle. Steht der Wagen `RIDE_FORCE_AFTER` Sekunden auf der Strecke, geht
+  an der Tür die Notöffnung (E).
+- **Andere Fahrgäste** (`transit_riders.gd`): Figuren auf Sitzen und an Haltestangen, nur nah an der Kamera (`RIDER_RANGE`), höchstens
+  `RIDER_MAX` je Wagen. Wer einsteigt, geht vom Bahnsteig durch die Tür an seinen Platz; wer aussteigt, geht vom Platz durch die Tür
+  hinaus und wird draußen ein gewöhnlicher Passant.
 
 ## Prüfung
 
@@ -142,10 +184,10 @@ Hindernisse (Auto, Spieler, Passant, Sprung vor den Zug), `blocked_in`, `tracks`
 ## Bekannte Grenzen
 
 - Der Takt läuft in Echtzeit-Sekunden, unabhängig von der Spieluhr (die Uhr beeinflusst nur Tag- und Nachttakt und das Licht).
-- Zwei Wagen sind immer gekuppelt; kein Einzelwagen, kein Wenden am Kartenrand (Züge verschwinden im Auslauf).
-- Der Zug ist auf jedem Gleis ein Zug einer Richtung; die Zielanzeige am Zug selbst (Rollband) gibt es nicht.
-- Die Heckleuchten des hinteren Führerstands sind die Frontlichter des Modells (leuchten nachts weiß, nicht rot).
-- Fahrgäste steigen nur am Bahnsteig ein und aus; im Zug sitzt oder steht niemand, Mitfahren gibt es nicht. Es gibt keine Gespräche, Gruppen oder Gepäck, und Aussteigende erscheinen an der Tür (kein Öffnen des Türflügels, das Modell hat keinen).
+- Zwei Wagen sind immer gekuppelt; zwischen ihnen kann man nicht durchgehen (wie im Vorbild).
+- Fährt der Spieler nicht mit, verschwinden Züge im Auslauf hinter dem Kartenrand.
+- Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch, Schüsse und Schläge treffen sie nicht. Die Waffe steckt an Bord weg.
+- Es gibt keine Fahrkarten und keine Kontrolle.
 - Die Bahnsteige liegen **nicht im Navigationsnetz** (Gehende dort wären zur Straße abgebogen). Die Fahrgäste gehen deshalb eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Die Rampen selbst und was hinter den zwei Ausgängen je Bahnsteig liegt, sind nicht nachgemessen.
 - Aussteigende, die am Ausgang noch im Bild sind, bleiben als Passanten, bis sie außer Sicht oder weit weg sind; wer den Bahnsteig nie verlässt, weil der Spieler zusieht, bleibt also stehen oder spaziert.
 - Hindernisse unter 1,45 m Abstand zur Gleisachse zählen; wer genau an der Bahnsteigkante steht (ab 1,62 m), wird nicht erkannt.

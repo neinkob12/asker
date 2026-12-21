@@ -42,6 +42,8 @@ func setup(g: Node) -> void:
 	process_priority = 60               # nach Bahn und Verkehr: erst die Fahrzeuge setzen, dann den Spieler hinein
 	add_to_group("transit_ride")
 	Events.on("tram_departed", _on_departed)
+	for m in preload("res://scripts/life/transit/transit_models.gd").warm():
+		StreamWarmup.add_mesh(m)       # Türblätter, Balg und Innenräume einmal vorab zeichnen (kein Ruckler beim ersten Halt)
 
 
 func _exit_tree() -> void:
@@ -128,6 +130,7 @@ func _enter(v: Node3D, q: Vector3) -> void:
 	_glide = []
 	_look_yaw = INF
 	_out_y = q.y
+	_told = ""
 	_still = 0.0
 	_on_floor = true
 	_yaw = v.yaw_at(lp.z, v.draw)
@@ -215,7 +218,7 @@ func move(p: CharacterBody3D, delta: float, wish: Vector3, speed: float, acting:
 	var in_door := absf(lp.x) > float(lay["inner"]) - 0.15
 	_hold(v if in_door else null)
 	p.velocity = b * Vector3(vel.x, 0.0, vel.z)
-	if absf(lp.x) > hw + B.RIDE_OUT:
+	if absf(lp.x) > hw + B.RIDE_OUT and _glide.is_empty():      # beim E-Einstieg kommt er von draußen
 		leave(true)
 		return
 	p.global_position = v.to_world(lp, v.phys)
