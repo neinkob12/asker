@@ -121,12 +121,17 @@ func _process(_delta: float) -> void:
 	if _job.is_empty():
 		var busy := busy_fn.is_valid() and bool(busy_fn.call())
 		for kind in kinds:
+			if not is_instance_valid(kinds[kind]["parent"]):
+				continue                         # das System dazu gibt es nicht mehr
 			var want := int(kinds[kind]["target"])
 			if stock(kind) < (mini(want, WantedBalance.RESERVE_LOW) if busy else want):
 				_job = {"kind": kind, "seed": _next_seed(kind), "stage": 0}
 				break
 		return
 	var kind := String(_job["kind"])
+	if not is_instance_valid(kinds[kind]["parent"]):
+		_job = {}
+		return
 	var stage := int(_job["stage"])
 	if stage < 3:
 		PersonModel.prepare(PersonLook.roll(int(_job["seed"]), String(kinds[kind]["outfit"])), stage)
