@@ -70,3 +70,21 @@ Regeln: erst Fehler und Brüche, dann Neues; keine schlechtere Bildzeit; eigene 
 * **Ziel am Ende (`leistung2`):** trotz fünffacher Kartenfläche in keiner Lage langsamer als der Bezug; bei Polizei und Regen deutlich schneller; keine Ruckler beim Erscheinen.
 * Grafikstufen (niedrig, mittel, hoch) im Pausenmenü als Sicherheitsnetz, nicht als Ersatz fürs Optimieren.
 * Echte Bildraten gibt es nur auf dem Rechner des Spielers (F3).
+
+### So machen es große Spiele, so machen wir es (`leistung2`)
+
+Stand im Projekt geprüft am 21.12.2026: Laden nach Bedarf, MultiMesh und Sichtweiten gibt es; **Verdeckung, Hochskalieren und Laden im Hintergrund-Thread fehlen**
+(kein `OccluderInstance3D`, kein `use_occlusion_culling`, kein `scaling_3d_mode`), dazu 4-fach-MSAA und vier Schattenstufen mit 4096 fest an.
+
+| Reihenfolge | Große Spiele | Bei uns in Godot |
+| --- | --- | --- |
+| 1 | Nichts zeichnen, was hinter Häusern liegt | Verdeckungskörper aus den Hausgrundrissen (einfache Kästen je Block, in build_world.py erzeugt), `use_occlusion_culling`; in engen Straßen vermutlich der größte Gewinn |
+| 2 | Intern kleiner rechnen, hochskalieren, Auflösung nach Bildzeit | FSR (`scaling_3d_mode`) mit Stufen, Auflösung dynamisch nach gemessener Bildzeit; MSAA je Grafikstufe |
+| 3 | Schatten teilen und seltener rechnen | zwei bis drei Schattenstufen, kürzere Reichweite, Kleinkram und Fernes ohne Schatten, wenige Schattenlichter nachts |
+| 4 | Ferne Blöcke als ein einziges grobes Netz (HLOD) | je Kachel ein zusammengefasstes Fernnetz statt vieler Einzelteile |
+| 5 | Ferne Menschen und Autos sind nur Daten | außer Sicht nur Punkt auf einer Route, Körper, Skelett und Wegsuche erst in der Nähe; ferne Figuren gebacken animiert im MultiMesh |
+| 6 | Festes Zeitbudget je Bild für jede Aufgabe | gemeinsamer Verteiler für KI, Sichtstrahlen, Wegsuche und Bauen mit Budget in Mikrosekunden, Dringendes zuerst |
+| 7 | Laden im Hintergrund, alles aus Vorräten | `load_threaded_request`, `WorkerThreadPool`, Vorräte für Figuren, Autos, Effekte |
+| 8 | Shader vorher übersetzen | Aufwärmbild beim Laden für alle Materialien, Ladebalken statt Ruckler |
+
+Erst messen, dann in dieser Reihenfolge; jede Maßnahme einzeln mit Zahl vorher und nachher, und das Bild muss gleich gut aussehen.
