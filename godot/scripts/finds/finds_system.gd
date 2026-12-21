@@ -57,6 +57,7 @@ func setup(g: Node) -> void:
 	pickups.setup(chunks)
 	pickups.picked.connect(_on_picked)
 	_make_hint()
+	_dress_shopfront()
 	M.set_wetness(0.0)
 	var world_seed := GameState.world_seed
 	_task = WorkerThreadPool.add_task(func() -> void:
@@ -75,6 +76,20 @@ func _exit_tree() -> void:
 	Events.off("weather_changed", _on_weather)
 	Events.off("cheats_collect", _on_cheats)
 	Events.off("shop_menu", _on_shop_menu)
+
+
+## Die Säcke der Ladenfronten (Bestand, aus Quadern) bekommen dieselben Modelle wie der übrige Müll. Ort, Kollision und Physik bleiben.
+func _dress_shopfront() -> void:
+	var front: Node = game.world.get_node_or_null("Ladenfronten")
+	var first := front.get_node_or_null("trashbags") as MultiMeshInstance3D if front != null else null
+	if first == null or first.multimesh == null:
+		return
+	var old := first.multimesh.mesh
+	var fresh := M.merged("shop_sacks", [["sack_black0", Vector3(-0.27, 0, 0.0), 0.4, 0.74], ["sack_yellow0", Vector3(0.04, 0, 0.05), 1.9, 0.7], ["sack_black1", Vector3(0.31, 0, -0.03), 3.3, 0.68]])
+	for n in front.get_children():
+		var mmi := n as MultiMeshInstance3D
+		if mmi != null and mmi.multimesh != null and mmi.multimesh.mesh == old:
+			mmi.multimesh.mesh = fresh
 
 
 ## Wartet auf die Bodenkunde (Prüfungen).

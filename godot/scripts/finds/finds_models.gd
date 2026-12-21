@@ -119,6 +119,20 @@ static func set_wetness(v: float) -> void:
 	decal().set_shader_parameter("wetness", v)
 
 
+## Mehrere Teile zu einem Netz: [[Teil, Ort, Drehung, Größe], …].
+static func merged(key: String, list: Array) -> ArrayMesh:
+	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var col := PackedColorArray()
+	for e in list:
+		var p: Dictionary = parts[e[0]]
+		pos.append_array(Transform3D(Basis(Vector3.UP, float(e[2])).scaled(Vector3.ONE * float(e[3])), e[1]) * (p["pos"] as PackedVector3Array))
+		uv.append_array(p["uv"])
+		col.append_array(p["col"])
+	_put(key, pos, uv, col)
+	return mesh_of(key)
+
+
 ## Netz eines einzelnen Dings (für Körper, Fundstücke, wehende Tüten).
 static func mesh_of(key: String) -> ArrayMesh:
 	if not _meshes.has(key):

@@ -37,8 +37,14 @@ Karte, wächst das Kleinleben mit. `finds_plan.gd` legt daraus:
 | Abfalleimer, Bank, Haltestelle | Becher, Kippen, Kaugummi, Pfandflaschen daneben |
 | Kneipe, Bar | gestapelte Klappstühle, zugeklappte Schirme, Kreidetafel, Kronkorken, Kölschflaschen, Kränze |
 | Pizzeria, Büdchen, Supermarkt | Pizzakartons, Servietten, Dosen, Kartons, Einkaufswagen |
-| Wiese | Flaschen, Decken-Reste, Laub, Kippen um die Bänke |
-| Hof und Schule (selten) | Kreidebilder, Konfetti, Hundenapf, Handschuh, Schirm |
+| überall | Nester (`NESTS`): Essen, Feier, Papier, Kippen, Dosen; je eines im Mittel alle 22 m Wand oder Bordstein |
+| freie Plätze | Kaugummi, Flecken, einzelne Zettel (`PLAZA_BITS`) |
+| neben Containern und Säcken | was danebenfällt (`_around_big`) |
+| Wiese | Flaschen, Dosen, Zeitung, Laub, Kippen um die Bänke |
+| vor Häusern (selten) | Kreidebilder, Konfetti, Hundenapf, Handschuh, Schirm |
+
+Die Müllsäcke der Ladenfronten (Bestand, aus Quadern) bekommen beim Start dasselbe Sackmodell (`_dress_shopfront`), ihr Ort und ihre
+Physik bleiben.
 
 **Müllabfuhr:** Jeder Bezirk von 96 m hat seinen Wochentag (`collection_day`). Am Abend davor und am Tag selbst stehen Sackhaufen am
 Bordstein, sonst nur vereinzelte. Möbel und Graffiti bleiben immer, abgestellte Räder wechseln alle drei Tage, Müll jeden Tag.
