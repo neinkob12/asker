@@ -20,6 +20,7 @@ steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tr
 | `scripts/life/tram/tram_passengers.gd` | Fahrgäste am Bahnsteig: Wartende, Aussteigen, Einsteigen, Flucht (Abschnitt „Fahrgäste“) |
 | `tools/check_tram.gd` | Prüfung ohne Bild (99 Prüfungen) |
 | `tools/check_transit_ride.gd` | Prüfung Einsteigen und Mitfahren, Bahn und Bus (`--nur=bahn\|bus\|rand\|faelle\|halte\|bord`) |
+| `tools/shot_transit_ride.gd` | Bilder vom Mitfahren im echten Spiel |
 | `tools/shot_transit.gd` | Bilder von Bahn und Bus ohne die Stadt (Türen, innen, Nacht, Vollwerbung) |
 
 Die Simulation läuft in den festen Physikschritten (1/60 s). Die Körper der Wagenteile folgen dem Stand je Schritt, die Bilder
@@ -162,7 +163,7 @@ hinaus und geht am nächsten Halt wieder hinaus. Das gilt für Bahn und Bus glei
   Wagens (`process_priority` 60, nach Bahn und Verkehr). Deshalb rutscht, zittert und fällt niemand. An den Gelenken wird
   zwischen den Teilen überblendet. Kollision und Sicherheitsnetz des Spielers ruhen so lange.
 - **Andocken:** `player.ride` zeigt auf das System; `Player` ruft dann `move()` statt seines eigenen Laufens und fragt
-  `hint()`/`use()` für E. `main.player_mode()` meldet `"ride"`. Ereignisse `transit_boarded` und `transit_left`.
+  `hint()`/`use()` für E. `main.player_mode()` meldet `"ride"`. Ereignisse `transit_boarded` und `transit_left`, dazu `rain_shelter` (an Bord regnet es nicht).
 - **Kartenrand:** `RIDE_EDGE` Meter davor blendet das Bild ab, das Fahrzeug wendet, `RIDE_TURN_MINUTES` Spielminuten vergehen, und die
   Fahrt geht zurück: die Bahn auf dem Gegengleis (`tram_system.turn_around`), der Bus auf der Linie, die an diesem Rand am nächsten
   beginnt (`traffic_system.turn_bus`). Der Spieler bleibt auf seinem Platz. Gelesen wird die Länge aus `tram.json`/`lanes.json`, keine feste
@@ -173,7 +174,7 @@ hinaus und geht am nächsten Halt wieder hinaus. Das gilt für Bahn und Bus glei
   an der Tür die Notöffnung (E).
 - **Andere Fahrgäste** (`transit_riders.gd`): Figuren auf Sitzen und an Haltestangen, nur nah an der Kamera (`RIDER_RANGE`), höchstens
   `RIDER_MAX` je Wagen. Wer einsteigt, geht vom Bahnsteig durch die Tür an seinen Platz; wer aussteigt, geht vom Platz durch die Tür
-  hinaus und wird draußen ein gewöhnlicher Passant.
+  hinaus und wird draußen ein gewöhnlicher Passant mit demselben Aussehen (dafür frisch gebaut; alle anderen kommen aus dem Vorrat).
 
 ## Prüfung
 
