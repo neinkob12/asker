@@ -16,6 +16,7 @@ Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
 | `handel` | Dealen, Handy, Verhandeln, Sorten, Lieferanten, Aufträge (Wunsch vom 21.12. abends) | neues System `scripts/deal/`, `trade_session.gd`, `customers.gd`, `kiosk.gd`, `shop.gd`, `spots_data.gd`, Handel in `balance.gd` und `game_state.gd` |
 | `figuren` | Menschen mit richtigem Körper, Rennen und Flucht | `person_*.gd`, `ped_anim.gd`, `pose_*.gd`, `scripts/figures/`, `tools/build_people.py` |
 | `wohnung` | Eigene Wohnung mit Hof in der Elsaßstraße (nach `karte`) | neues System `scripts/home/` |
+| `hud` | Bildschirm-Anzeigen neu, im Geist von GTA (Minimap, Sterne, Meldungen, Geld, Waffen) | `hud.gd`, `*_hud.gd` (nur Darstellung), `minimap.gd`, `big_map.gd`, `map_draw.gd`, `mission_banner.gd`, `objective_panel.gd`, `markers.gd`, neues `scripts/ui/` |
 | `leistung2` | Leistung im Ganzen, nachdem alles zusammengeführt ist | alles, letzte Welle |
 | `staende` | Spielstände zu verschiedenen Zeitpunkten (zweite Welle) | `data/saves/`, Ladeseite in `menus.gd` |
 
