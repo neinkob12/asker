@@ -352,25 +352,37 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	return look
 
 
+## Oberteile und Hosen, unter denen Haut zu sehen ist (Auftrag 56): Haut gibt es nur dort, wo kein Stoff liegt.
+const SKIN_TOP := {"tee": "short", "tank": "none"}
+const SKIN_LEGS := {"shorts": "short", "skirt": "knee"}
+
+
 ## Namen der Teile (ohne Detailstufe). Die Reihenfolge ist fest, damit der Schlüssel gleich bleibt.
+## Unter einer Jacke steckt nur die Vorderseite des Oberteils (`under_…`): Der Rest wäre unsichtbar und könnte durchscheinen.
 static func part_list(look: Dictionary) -> Array:
 	var b: String = look["build"]
-	var names := ["body_" + b, "head_" + String(look["face"]), "top_%s_%s" % [look["top"], b], "bottom_%s_%s" % [look["bottom"], b],
-			"shoes_" + String(look["shoes"])]
-	if look["layer"] != "":
-		names.append("layer_%s_%s" % [look["layer"], b])
-	if look["hair"] != "":
-		names.append("hair_" + String(look["hair"]))
-	if look["hat"] != "":
-		names.append("hat_" + String(look["hat"]))
+	var layer: String = look["layer"]
+	var covered := layer == "jacket" or layer == "puffer"
+	var skin_top: String = "long" if covered else String(SKIN_TOP.get(look["top"], "long"))
+	var names := ["skin_%s_%s_%s" % [skin_top, SKIN_LEGS.get(look["bottom"], "long"), b], "head_" + String(look["face"]),
+			"%s_%s_%s" % ["under" if covered else "top", look["top"], b], "bottom_%s_%s" % [look["bottom"], b], "shoes_" + String(look["shoes"])]
+	if layer != "":
+		names.append("layer_%s_%s" % [layer, b])
+	var hat: String = look["hat"]
+	if look["hair"] != "" and hat != "scarf":
+		# unter Mütze und Hut liegt das Haar an (sonst wächst es durch den Stoff)
+		var flat: bool = hat != "" and hat != "headphones" and look["hair"] in HAIR_UNDER_HAT
+		names.append("hair_" + String(look["hair"]) + ("_h" if flat else ""))
+	if hat != "":
+		names.append("hat_" + hat)
 	if look["beard"] != "":
 		names.append("beard_" + String(look["beard"]))
 	if look["glasses"] != "":
 		names.append("glasses_" + String(look["glasses"]))
 	if look["scarf"]:
-		names.append("acc_scarf")
+		names.append("acc_scarf_" + b)
 	if look["bag"] != "":
-		names.append("acc_" + String(look["bag"]))
+		names.append("acc_%s_%s" % [look["bag"], b])
 	return names
 
 
