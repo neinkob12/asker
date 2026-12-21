@@ -10,6 +10,9 @@ extends RefCounted
 const LIB_PATH := "res://assets/characters/quaternius/AnimationLibrary_Godot_Standard.gltf"
 const DIR := "res://assets/characters/people/"
 
+## Eigene Bewegungen (Stand, Gehen, Rennen, Flucht), gebaut von tools/build_gaits.gd
+const GAITS := preload("res://assets/characters/people/gaits.res")
+
 static var _scene: PackedScene
 static var _bytes := PackedByteArray()
 static var _index: Dictionary = {}
@@ -103,7 +106,7 @@ static func part_names(look: Dictionary, lod := 0) -> Array:
 		var s := String(n)
 		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s.begins_with("acc_scarf")):
 			continue
-		if lod == 2 or s.begins_with("skin_") or s.begins_with("shoes_") or s.begins_with("acc_"):
+		if lod == 2 or s.begins_with("skin_") or s.begins_with("shoes_") or (s.begins_with("acc_") and not s.begins_with("acc_scarf")):
 			out.append(s + "@2")
 		else:
 			out.append(s)
@@ -295,6 +298,8 @@ static func instance(look: Dictionary) -> Node3D:
 	root.set_meta("look", look)
 	# Laufen, Stehen usw. wiederholen sich
 	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if not ap.has_animation_library(&"gait"):
+		ap.add_animation_library(&"gait", GAITS)         # eigene Bewegungen (Auftrag 56, tools/build_gaits.gd)
 	for a in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Sitting_Idle", "Idle_Talking", "Crouch_Idle", "Walk_Formal"]:
 		if ap.has_animation(a):
 			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR

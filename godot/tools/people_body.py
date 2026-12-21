@@ -903,7 +903,7 @@ def build_top(P, kind, B, far, under=False):
         ys = ([1.32, 1.265, 1.21, 1.15, 1.09, 1.03, 0.97, 0.90, 0.80, 0.70, 0.60] if not far else [1.28, 1.10, 0.95, 0.60])
         order = S.names(S.C.skirt())
         last = S.trunk(k4, ys, split=0.96, wf=lambda p: w_skirt(p) if p.y < 0.99 else S.trunk_w(p, "F0", "L"),
-                       grow=lambda y: 0.030 * (1 - smooth(0.6, 0.95, y)))
+                       grow=coat_grow)
     else:
         ys = ys_to(hem + (0.035 if band and not far else 0.0), far)
         last = S.trunk(k4, ys)
@@ -922,7 +922,7 @@ def build_top(P, kind, B, far, under=False):
                 S.arm(s, arms[s], stations_to(end - (0.03 if not far else 0.0), far), w)
                 cuff(S, s, end - 0.034, end, 0.011 if band else 0.016, "top2" if band or kind in ("coat", "shirt") else "top")
     if far:
-        if kind in ("coat", "police", "vest", "hoodie", "shirt"):
+        if kind in ("coat", "police", "hoodie", "shirt"):
             neckband(S, k0, "top2" if kind == "coat" else "top", 0.03)
         if kind == "vest":
             V = Shell(P, B, "top2", 0.030, 0.45, far)
@@ -954,11 +954,11 @@ def build_top(P, kind, B, far, under=False):
         neckband(S, k0, "top2", 0.050, lean=0.014)
         lapels(S, "top2", 1.30, 0.030)
         S.strip([1.0, 6.0], [1.28, 1.2, 1.1, 1.0, 0.9, 0.78, 0.62], spec["off"] + 0.008, "top", shade=0.80, thick=0.010, wf=lambda p: w_skirt(p) if p.y < 0.99 else w_trunk(p.y),
-                fn=lambda q, a, y: q + Vector((0, 0, 0.030 * (1 - smooth(0.6, 0.95, y)))))
+                fn=lambda q, a, y: q + Vector((0, 0, coat_grow(y))))
         for y in (1.24, 1.13, 1.02):
             P.box((0.034, y, body_point(B, y, 12, spec["off"], spec["drape"]).z + 0.008), (0.018, 0.018, 0.008), w_trunk(y), "top2", shade=0.7)
         for sg in (1, -1):
-            S.strip([sg * 36, sg * 62], [0.965, 0.915], spec["off"] + 0.012, "top", shade=0.88, thick=0.010, wf=w_skirt)
+            S.strip([sg * 36, sg * 62], [0.965, 0.915], spec["off"] + 0.022, "top", shade=0.88, thick=0.010, wf=w_skirt)
     elif kind in ("shirt", "vest"):
         shirt_collar(S, k0, "top2" if kind == "shirt" else "top")
         S.strip([-4.0, 4.0], [1.50, 1.44, 1.37, 1.30, 1.21, 1.12, 1.03, hem + 0.012], spec["off"] + 0.004, "top" if kind == "vest" else "top2", shade=0.92, thick=0.005)
@@ -1021,15 +1021,20 @@ def shirt_collar(S, k0, slot):
         P.quad(a, near, tip, f, Vector((0, 1.50, -0.05)))
 
 
+def coat_grow(y):
+    """Der Mantel fällt unter der Hüfte weiter und lässt vorn Platz für den Oberschenkel."""
+    return 0.030 * (1 - smooth(0.6, 0.95, y)) + 0.020 * math.exp(-((y - 0.84) / 0.075) ** 2)
+
+
 def lapels(S, slot, ybottom, z_off):
     """Revers: zwei Dreiecke, die vom Kragen zur Schließkante laufen."""
     P, B = S.P, S.B
     for sg in (1, -1):
         w = w_trunk(1.40)
-        top_in = body_point(B, 1.50, 12, S.off + 0.008)
-        top_out = body_point(B, 1.475, 34, S.off + 0.008)
-        notch = body_point(B, 1.425, 40, S.off + 0.012, 0)
-        low = body_point(B, ybottom, 3, S.off + 0.010, S.drape)
+        top_in = body_point(B, 1.50, 12, S.off + 0.013)
+        top_out = body_point(B, 1.475, 34, S.off + 0.016)
+        notch = body_point(B, 1.425, 40, S.off + 0.020, S.drape)
+        low = body_point(B, ybottom, 3, S.off + 0.013, S.drape)
         vs = [P.vert(Vector((sg * p.x, p.y, p.z + e)), w, slot, s) for p, s, e in ((top_in, 0.9, 0.0), (top_out, 1.0, 0.0), (notch, 1.0, 0.004), (low, 0.95, 0.0))]
         ref = Vector((0, 1.40, -0.1))
         P.tri(vs[0], vs[1], vs[2], ref)
@@ -1255,8 +1260,8 @@ def build_acc(P, kind, B, far):
             mid = (rows[i][0].co + rows[i][4].co + rows[j][0].co + rows[j][4].co) / 4
             for k in range(4):
                 P.quad(rows[i][k], rows[i][k + 1], rows[j][k + 1], rows[j][k], mid)
-        S = Shell(P, B, "acc2", 0.05, 0.8, far)
-        S.strip([10, 30], [1.50, 1.42, 1.33, 1.22, 1.14], 0.052, "acc2", thick=0.014)
+        S = Shell(P, B, "acc2", 0.044, 0.45, far)
+        S.strip([10, 30], [1.50, 1.42, 1.33, 1.22, 1.14], 0.044, "acc2", thick=0.014)
     elif kind == "backpack":
         zb = -0.135
         prof = [(0.99, 0.115, 0.045), (1.02, 0.135, 0.085), (1.15, 0.145, 0.105), (1.32, 0.138, 0.095), (1.42, 0.115, 0.070), (1.455, 0.070, 0.035)]

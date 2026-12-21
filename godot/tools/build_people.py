@@ -835,30 +835,35 @@ def build_hair(style):
     return P
 
 
+def hat_edge(front, side, back):
+    """Rand einer Kopfbedeckung: vorn über den Brauen, seitlich über dem Ohr, hinten tiefer."""
+    return lambda th: float(np.interp(abs((math.degrees(th) + 180.0) % 360.0 - 180.0), [0, 40, 90, 140, 180], [front, front + 1, side, back - 2, back]))
+
+
 def build_hat(kind):
     P = Part("hat_" + kind)
     wf = w_head
     if kind == "cap":
-        dome(P, wf, "hat", 0.022, edge_const(80), 5)
+        dome(P, wf, "hat", 0.022, hat_edge(62, 74, 88), 5)
         # Schirm
-        rings = [(Vector((0, head_y(0.42), HC.z + 0.105)), Vector((0.075, 0, 0)), Vector((0, 0.004, 0))),
-                 (Vector((0, head_y(0.36), HC.z + 0.185)), Vector((0.06, 0, 0)), Vector((0, 0.004, 0)))]
+        rings = [(Vector((0, head_y(0.52), HC.z + 0.098)), Vector((0.080, 0, 0)), Vector((0, 0.004, 0))),
+                 (Vector((0, head_y(0.44), HC.z + 0.185)), Vector((0.062, 0, 0)), Vector((0, 0.004, 0)))]
         P.loft(rings, wf, "hat2", sides=4, cap0=True, cap1=True, shade=1.0)
         P.box((0, head_y(0.95), HC.z + 0.0), (0.012, 0.012, 0.012), wf, "hat2", shade=0.9)
     elif kind == "capback":
-        dome(P, wf, "hat", 0.022, edge_const(82), 5)
+        dome(P, wf, "hat", 0.022, hat_edge(62, 74, 88), 5)
         rings = [(Vector((0, head_y(0.38), HC.z - 0.10)), Vector((0.075, 0, 0)), Vector((0, 0.004, 0))),
                  (Vector((0, head_y(0.32), HC.z - 0.18)), Vector((0.06, 0, 0)), Vector((0, 0.004, 0)))]
         P.loft(rings, wf, "hat2", sides=4, cap0=True, cap1=True, shade=1.0)
     elif kind == "beanie":
-        dome(P, wf, "hat", 0.026, edge_const(98), 5, top=1.02, y_s=1.0)
-        rings = [(Vector((0, head_y(0.40), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.125))),
-                 (Vector((0, head_y(0.18), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.125)))]
+        dome(P, wf, "hat", 0.026, hat_edge(66, 82, 98), 5, top=1.02, y_s=1.0)
+        rings = [(Vector((0, head_y(0.40), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0.030, 0.128))),
+                 (Vector((0, head_y(0.18), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0.030, 0.130)))]
         P.loft(rings, wf, "hat2", sides=14, shade=0.92)
     elif kind == "flatcap":
-        dome(P, wf, "hat", 0.028, edge_const(82), 5, rx_s=1.05, rz_s=1.1)
-        rings = [(Vector((0, head_y(0.42), HC.z + 0.10)), Vector((0.07, 0, 0)), Vector((0, 0.004, 0))),
-                 (Vector((0, head_y(0.38), HC.z + 0.16)), Vector((0.055, 0, 0)), Vector((0, 0.004, 0)))]
+        dome(P, wf, "hat", 0.028, hat_edge(64, 74, 88), 5, rx_s=1.05, rz_s=1.1)
+        rings = [(Vector((0, head_y(0.50), HC.z + 0.105)), Vector((0.074, 0, 0)), Vector((0, 0.004, 0))),
+                 (Vector((0, head_y(0.43), HC.z + 0.165)), Vector((0.055, 0, 0)), Vector((0, 0.004, 0)))]
         P.loft(rings, wf, "hat", sides=4, cap0=True, cap1=True, shade=0.95)
     elif kind == "scarf":
         # Kopftuch: Kuppel, die bis über die Stirn und tief in den Nacken reicht, Knoten im Nacken
@@ -903,21 +908,21 @@ def build_hat(kind):
         P.loft([(Vector((0, 1.56, -0.11)), Vector((0.10, 0, 0)), Vector((0, 0, 0.05))),
                 (Vector((0, 1.47, -0.10)), Vector((0.11, 0, 0)), Vector((0, 0, 0.055)))], w_torso, "hat", sides=10, shade=0.9)
     elif kind == "bucket":
-        dome(P, wf, "hat", 0.022, edge_const(98), 5, rx_s=1.02, rz_s=1.02)
-        brim = [(Vector((0, head_y(0.30), HC.z)), Vector((0.12, 0, 0)), Vector((0, 0, 0.13))),
-                (Vector((0, head_y(0.24), HC.z + 0.01)), Vector((0.19, 0, 0)), Vector((0, 0, 0.20)))]
+        dome(P, wf, "hat", 0.022, hat_edge(64, 78, 88), 5, rx_s=1.02, rz_s=1.02)
+        brim = [(Vector((0, head_y(0.44), HC.z)), Vector((0.12, 0, 0)), Vector((0, 0, 0.13))),
+                (Vector((0, head_y(0.30), HC.z + 0.01)), Vector((0.19, 0, 0)), Vector((0, 0, 0.20)))]
         P.loft(brim, wf, "hat2", sides=14, shade=0.95)
     elif kind == "beret":
         dome(P, wf, "hat", 0.026, edge_const(74), 5, rx_s=1.16, rz_s=1.16, y_s=0.55, cz=-0.008)
         P.box((0, head_y(1.0) + 0.012, HC.z - 0.008), (0.014, 0.016, 0.014), wf, "hat2", shade=0.9)
     elif kind == "hardhat":
-        dome(P, wf, "hat", 0.032, edge_const(82), 5)
+        dome(P, wf, "hat", 0.032, hat_edge(64, 76, 84), 5)
         P.box((0, head_y(1.0) + 0.028, HC.z), (0.022, 0.022, 0.2), wf, "hat2", shade=0.95)
-        peak = [(Vector((0, head_y(0.40), HC.z + 0.10)), Vector((0.085, 0, 0)), Vector((0, 0.005, 0))),
-                (Vector((0, head_y(0.34), HC.z + 0.17)), Vector((0.065, 0, 0)), Vector((0, 0.005, 0)))]
+        peak = [(Vector((0, head_y(0.50), HC.z + 0.10)), Vector((0.085, 0, 0)), Vector((0, 0.005, 0))),
+                (Vector((0, head_y(0.44), HC.z + 0.17)), Vector((0.065, 0, 0)), Vector((0, 0.005, 0)))]
         P.loft(peak, wf, "hat", sides=4, cap0=True, cap1=True, shade=1.0)
-        rim = [(Vector((0, head_y(0.40), HC.z)), Vector((0.118, 0, 0)), Vector((0, 0, 0.13))),
-               (Vector((0, head_y(0.34), HC.z)), Vector((0.13, 0, 0)), Vector((0, 0, 0.14)))]
+        rim = [(Vector((0, head_y(0.50), HC.z)), Vector((0.118, 0, 0)), Vector((0, 0, 0.13))),
+               (Vector((0, head_y(0.44), HC.z)), Vector((0.13, 0, 0)), Vector((0, 0, 0.14)))]
         P.loft(rim, wf, "hat", sides=14, shade=0.9)
     elif kind == "headphones":
         yc = head_y(-0.02)
@@ -941,29 +946,31 @@ def build_beard(kind):
     P = Part("beard_" + kind)
     wf = w_head
     if kind in ("stubble", "beard"):
-        off = 0.004 if kind == "stubble" else 0.014
+        off = 0.0035 if kind == "stubble" else 0.012
         slot = "stubble" if kind == "stubble" else "hair"
+        F = FACES["m"]
+        vs = [-0.99, -0.82, -0.63, -0.42, -0.20]
         rv = []
-        vs = [-0.95, -0.80, -0.62, -0.42, -0.22]
-        for v in vs:
-            rx, rz = head_r(v)
+        for i, v in enumerate(vs):
             row = []
-            for k in range(11):
-                th = math.radians(-100 + k * 20)   # vorn und seitlich (von Ohr zu Ohr), hinten offen
-                xx = (rx + off) * math.sin(th)
-                zz = HC.z + (rz + off) * math.cos(th)
-                yy = head_y(v)
-                if kind == "beard" and v <= -0.8 and abs(math.sin(th)) < 0.5:
-                    yy -= 0.012
-                    zz += 0.012
-                row.append(P.vert(Vector((xx, yy, zz)), wf, slot, 1.0))
+            for k in range(13):
+                th = math.radians(-102 + k * 17)
+                p = head_point(F, False, v, th)
+                d = Vector((p.x, -0.03 if i == 0 else 0.0, p.z - HC.z)).normalized()
+                row.append(P.vert(p + d * off * (1.0 if 0 < k < 12 else 0.3), wf, slot, 0.92 + 0.08 * (k % 2) if kind == "beard" else 1.0))
             rv.append(row)
         for i in range(len(rv) - 1):
-            for k in range(10):
-                P.quad(rv[i][k], rv[i][k + 1], rv[i + 1][k + 1], rv[i + 1][k], HC)
-        # oben Rand: Backenansatz bis zum Ohr
+            for k in range(12):
+                # Mund und Nase bleiben frei
+                if i >= 2 and 4 <= k <= 7 or i == 3 and 3 <= k <= 8:
+                    continue
+                P.quad(rv[i][k], rv[i][k + 1], rv[i + 1][k + 1], rv[i + 1][k], HC, "beard")
+        for i in range(12):
+            P.tri(rv[0][i], rv[0][i + 1], P.vert(Vector((0, head_y(-1.0) - 0.004, HC.z + 0.02)), wf, slot, 0.8), HC)
         if kind == "beard":
-            P.box((0, head_y(-0.55), face_z(-0.55) + 0.006), (0.06, 0.012, 0.01), wf, "hair", shade=1.0)
+            z = skin_z(F, False, -0.36, 0.0)
+            for sg in (1, -1):
+                P.box((sg * 0.019, head_y(-0.375), z + 0.004), (0.042, 0.013, 0.012), wf, "hair", shade=1.0, rot=Matrix.Rotation(sg * -0.18, 3, 'Z') @ Matrix.Rotation(sg * 0.25, 3, 'Y'))
     elif kind == "mustache":
         P.box((0, head_y(-0.37), face_z(-0.37) + 0.018), (0.07, 0.016, 0.014), wf, "hair", shade=1.0)
         for sg in (1, -1):
@@ -1008,7 +1015,7 @@ def build_glasses(kind):
     P = Part("glasses_" + kind)
     wf = w_head
     ye = head_y(0.12)
-    ze = face_z(0.12) + 0.014
+    ze = face_z(0.12) + 0.007
     for sg in (1, -1):
         cx = sg * 0.037
         if kind == "shades":

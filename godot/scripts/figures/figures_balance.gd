@@ -76,3 +76,32 @@ const GALLERY_ROW := 10                # Leute je Reihe
 const GALLERY_SPACING := 0.95          # Abstand in der Reihe in Metern
 const GALLERY_DIST := 3.4              # erste Reihe, Meter vor dem Spieler
 const GALLERY_SEED := 880000           # Seeds der Galerie (jede neue Figur zählt weiter)
+
+# --- Gehen, Rennen, Flucht (Auftrag 56, `PedMotion`; Clips aus tools/build_gaits.gd)
+const FULL_WALK_SPEED := 1.15          # m/s: ab hier ganze Schritte; langsamer = kürzere Schritte
+const JOG_FROM := 1.75                 # m/s: ab hier geht Gehen in Joggen über, bei JOG_FULL ist es ganz Joggen
+const JOG_FULL := 2.7
+const RUN_FROM := 3.0                  # m/s: Joggen wird Rennen
+const RUN_FULL := 4.2
+const GAIT_RATE := 5.0                 # Mischraum 0 steht, 1 geht, 2 joggt, 3 rennt: höchstens so viel je Sekunde
+const CADENCE_MIN := 0.3               # Doppelschritte je Sekunde
+const CADENCE_MAX := 2.4
+const FLEE_PACE_MIN := 0.94            # Tempo auf der Flucht, Faktor je Person
+const FLEE_PACE_MAX := 1.08
+const FLEE_PACE_OLD := 0.72            # Alte fliehen mit kurzen Schritten und langsamer
+const FLEE_PACE_HEAVY := 0.92
+const COVER_SHARE := 0.40              # bei Schüssen: so viele rennen geduckt mit den Händen über dem Kopf
+const FLAIL_SHARE := 0.22              # … und so viele mit rudernden Armen
+const COVER_SHARE_CALM := 0.06         # ohne Schüsse (Schlag, Überfall)
+const FLAIL_SHARE_CALM := 0.16
+const PANIC_MIN := 3.0                 # Sekunden in der Fluchthaltung, danach normales Rennen
+const PANIC_MAX := 6.5
+const PANIC_RATE := 4.0                # 1/s: so schnell kommt und geht die Fluchthaltung
+const STUMBLE_CHANCE := 0.06           # je Sekunde im Rennen: Fußspitze bleibt hängen
+const STUMBLE_SPEED := 0.62            # Tempo, solange die Figur strauchelt
+const TRIP_SHARE := 0.15               # so oft endet das Stolpern am Boden (steht wieder auf und rennt weiter)
+const LOOK_BACK_YAW := 1.25            # rad: Kopf beim Blick über die Schulter
+const LOOK_BACK_TWIST := 0.55          # rad: Oberkörper dreht mit
+const SPENT_AFTER := 8.0               # Sekunden Rennen, bis jemand ganz außer Atem ist
+const SPENT_REST := 9.0                # Sekunden, bis der Atem wieder ruhig ist
+const SPENT_LEAN := 0.42               # rad: so weit beugt sich vor, wer verschnauft

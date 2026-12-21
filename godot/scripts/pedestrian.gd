@@ -22,9 +22,6 @@ const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender 
 const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
 const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
-const ANIM_WALK_SPEED := 0.85
-const ANIM_JOG_SPEED := 5.0
-const ANIM_GAIT_RATE := 4.0              # Mischraum Stehen/Gehen/Joggen: höchstens so viel je Sekunde (0,25 s von Stehen bis Gehen)
 const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
 ## Leistung (20.12.2026): Wer still auf festem Boden steht, rechnet die Kollision nur jeden n-ten Physikschritt (`_slide`).
 ## `move_and_slide` war der größte Posten im Physikschritt (0,1 bis 0,25 ms je Figur), und die meisten Figuren stehen.
@@ -160,6 +157,8 @@ var wallet_t := -1.0                    # >= 0: die Figur greift nach der Geldb�
 var wallet_prop: MeshInstance3D = null
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
+var tripped := false                    # gestolpert und gefallen: steht sicher auf und rennt weiter
 var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
 var gait_stride := 1.0                  # Schrittlänge dieser Figur (PersonStyle); kleiner = längere Schritte
 var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
@@ -223,6 +222,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	hips_bone = skeleton.find_bone("DEF-hips")
+	motion.setup(look)
 	_build_tree()
 	ragdoll = Ragdoll.build(skeleton)
 	blend = PoseBlend.new()
@@ -281,6 +281,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	# Animationen zeitversetzt starten; Rechnen von Hand (je nach Abstand seltener, siehe _update_lod)
 	anim_tree.set(PedAnim.P_SPEED, 1.0)
 	anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	anim_tree.advance(0.01)          # der erste Schritt startet nur die Zustandsmaschine; ohne ihn liefen alle im Gleichschritt
 	anim_tree.advance(rng.randf() * 2.0)
 	idle_var_timer = rng.randf_range(2.0, 7.0)
 	glance_timer = rng.randf_range(0.5, 3.0)
@@ -297,7 +298,8 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 
 
 func _build_tree() -> void:
-	anim_tree = PedAnim.build(self, anim_player, anim_nodes)
+	anim_tree = PedAnim.build(self, anim_player, anim_nodes, motion.clips)
+	motion.bind(anim_nodes)
 	act_node = anim_nodes["act"]
 
 
@@ -316,19 +318,8 @@ func play_action(anim: StringName) -> float:
 
 
 func _set_move_anim(speed: float) -> void:
-	# Mischung Stehen -> Gehen -> Joggen; die Abspielgeschwindigkeit folgt dem echten Tempo, damit die Füße nicht rutschen
-	var walk_amt := smoothstep(0.05, 0.5, speed)
-	var jog_amt := smoothstep(1.7, 3.4, speed)
-	# Mischraum: 0 steht, 1 geht, 2 joggt; läuft dem Tempo weich nach (nie schneller als ANIM_GAIT_RATE je Sekunde)
-	gait_cur = move_toward(gait_cur, walk_amt + jog_amt, ANIM_GAIT_RATE * get_physics_process_delta_time())
-	anim_tree.set(PedAnim.P_GAIT, gait_cur)
-	var anim_scale := 1.0
-	if speed > 0.05:
-		var walk_scale := minf(speed / ANIM_WALK_SPEED, 1.75)
-		var jog_scale := speed / ANIM_JOG_SPEED
-		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
-		anim_scale = lerpf(1.0, anim_scale, walk_amt)
-	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale / gait_stride, 0.4, 1.9))
+	# Mischung Stehen -> Gehen -> Joggen -> Rennen und Takt nach dem echten Tempo, damit die Füße nicht rutschen (`PedMotion`)
+	gait_cur = motion.drive(anim_tree, gait_cur, speed, state == State.FIGHT or state == State.AIM, get_physics_process_delta_time())
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -366,6 +357,14 @@ func _physics_process(delta: float) -> void:
 			var flee_factor: float = CrimeBalance.WOUNDED_SPEED if wounded else 1.0
 			if limp > 0.0:
 				flee_factor = minf(flee_factor, GoreBalance.LIMP_SPEED)
+			var ev := {}
+			flee_factor *= motion.pace * motion.flee_step(speed_now, delta, role == "civil" and detail == 0 and flee_min <= 0.0 and not wounded, ev)
+			if ev.has("stumble"):
+				play_action(&"gait/Stumble")
+			elif ev.has("trip"):
+				tripped = true
+				start_ragdoll(velocity * 1.05 + Vector3(0, 0.4, 0))
+				return
 			_do_move(delta, FLEE_SPEED * flee_factor)
 		State.STAGGER:
 			_do_stagger(delta)
@@ -462,6 +461,11 @@ func _do_pause(delta: float) -> void:
 	_slide()
 	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
 	_set_move_anim(speed_now)
+	if motion.spent > 0.0:
+		# nach der Flucht: verschnaufen und sich nach der Gefahr umdrehen
+		motion.rest_step(delta)
+		if motion.spent > 0.3 and speed_now < 0.4 and flee_from != Vector3.ZERO:
+			_face(yaw_to(flee_from), delta, 3.0)
 	pause_time -= delta
 	if pause_time <= 0.0:
 		if _try_civil_act():
@@ -629,9 +633,9 @@ func _do_move(delta: float, speed: float) -> void:
 			_repick_cd = 0.4        # höchstens alle 0,4 s neu wählen (leeres Netz, Insel: sonst jedes Bild sieben Wegsuchen)
 			_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 	elif agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+		pause_time = rng.randf_range(1.5, 6.0) + (2.5 if state == State.FLEE else 0.0)
 		flee_min = 0.0
 		state = State.PAUSE
-		pause_time = rng.randf_range(1.5, 6.0)
 		_set_walk_call(false)
 		return
 	var next := agent.get_next_path_position()
@@ -699,7 +703,8 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 					_begin_gawk()
 
 
-func _begin_flee() -> void:
+func _begin_flee(shots := false) -> void:
+	motion.begin_flee(shots)
 	_stop_all()
 	state = State.FLEE
 	state_time = 0.0
@@ -956,6 +961,16 @@ func _update_look(delta: float) -> void:
 					want_w = 1.0
 					target_known = true
 		twist_want = 0.0
+		if state == State.FLEE:
+			# Auf der Flucht schaut man nach vorn und ab und zu über die Schulter (Auftrag 56)
+			target_known = true
+			want_w = 0.0
+			if motion.look_back > 0.0 and flee_from != Vector3.ZERO:
+				var side := 1.0 if wrapf(yaw_to(flee_from) - look_yaw, -PI, PI) >= 0.0 else -1.0
+				want_yaw = side * FiguresBalance.LOOK_BACK_YAW
+				want_pitch = 0.0
+				want_w = 1.0
+				twist_want = side * FiguresBalance.LOOK_BACK_TWIST
 		if not target_known and state in [State.STAND, State.PAUSE, State.WANDER, State.SIT]:
 			# ab und zu umsehen
 			var gp: Array = IdleActs.glance(act) if state == State.STAND else [1.5, 5.0, 0.9]
@@ -974,7 +989,7 @@ func _update_look(delta: float) -> void:
 			want_yaw -= twist_want
 		if phone_mode and state == State.STAND:
 			want_w = 0.0
-	look_w = move_toward(look_w, want_w, delta * 2.5)
+	look_w = move_toward(look_w, want_w, delta * (6.0 if state == State.FLEE else 2.5))
 	look_yaw_cur = lerp_angle(look_yaw_cur, want_yaw, clampf(delta * 5.0, 0.0, 1.0))
 	look_pitch_cur = lerpf(look_pitch_cur, want_pitch, clampf(delta * 5.0, 0.0, 1.0))
 	look_pose.weight = look_w
@@ -1167,7 +1182,7 @@ func _do_ragdoll(delta: float) -> void:
 		knocked_out = true
 		return
 	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
-	if can_get_up_always or rng.randf() < 0.65:
+	if can_get_up_always or tripped or rng.randf() < 0.65:
 		_begin_getup()       # blendet aus jeder Lage (auch aus einem Knoten) in die saubere Liegepose und steht auf
 	else:
 		if clean:
@@ -1296,6 +1311,11 @@ func _do_getup(delta: float) -> void:
 		blend.seq_time = -1.0
 		blend.seq = []
 		blend.snapshot.clear()
+		if tripped:
+			# nur gestolpert: weiter rennen
+			tripped = false
+			_begin_flee()
+			return
 		# Verärgert weglaufen
 		health = Balance.PED_HEALTH * 0.6
 		state = State.PAUSE
@@ -1475,7 +1495,7 @@ func _update_layers(delta: float) -> void:
 	_update_hands_layer(delta, live)
 	if not live:
 		return
-	layers.want_twist = twist_want if state == State.STAND else 0.0
+	layers.want_twist = twist_want if state == State.STAND or state == State.FLEE else 0.0
 	layers.step(delta)
 	# Anlehnen: weich hinein und wieder heraus
 	if act != "lean":
@@ -2012,7 +2032,7 @@ func panic(from_pos: Vector3) -> void:
 	_stop_all()
 	phone_mode = false
 	flee_from = from_pos
-	_begin_flee()
+	_begin_flee(true)
 
 
 ## Polizei: zielt mit gestreckten Armen auf einen Punkt (bleibt stehen, dreht sich dorthin). Aufgehoben durch `go_to`/`stand_still`.

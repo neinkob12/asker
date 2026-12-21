@@ -70,7 +70,7 @@ func _initialize() -> void:
 			var row: Array = []
 			for i in n:
 				row.append([looks[0], clip, -float(i) / n])
-			jobs.append(["_" + clip, row])
+			jobs.append(["_" + clip.replace("/", "-"), row])
 	var cam := Camera3D.new()
 	cam.fov = float(_opt("fov", "22"))
 	cam.current = true
