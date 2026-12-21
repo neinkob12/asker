@@ -16,6 +16,9 @@ var rng := RandomNumberGenerator.new()
 var em_rng := RandomNumberGenerator.new()    # eigene Würfel für Einsatzfahrzeuge (der Verkehr bleibt unverändert)
 var time := 0.0
 var hour := 12.0
+var _probe_pts := PackedVector2Array()     # Stützpunkte der Straßen für `spawn_emergency`: Ort, Spur, Weg auf der Spur
+var _probe_lane := PackedInt32Array()
+var _probe_s := PackedFloat32Array()
 var vehicles: Array[TrafficVeh] = []
 var lane_veh: Array = []                  # je Spur Array[TrafficVeh]
 var users: Dictionary = {}                # Bogen -> Array[TrafficVeh], die ihn reserviert haben
@@ -381,15 +384,21 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 	var tl := -1
 	var ts := 0.0
 	var best := INF
-	for lane in roads:
-		var s := 3.0
-		while s < net.length[lane] - 3.0:
-			var d := net.pos_at(lane, s).distance_squared_to(target)
-			if d < best:
-				best = d
-				tl = lane
-				ts = s
-			s += 2.0
+	if _probe_pts.is_empty():
+		# Auftrag 56: die Stützpunkte (alle 2 m auf jeder Straße) nur einmal ausrechnen, nicht bei jedem Einsatzwagen neu
+		for lane in roads:
+			var ps := 3.0
+			while ps < net.length[lane] - 3.0:
+				_probe_pts.append(net.pos_at(lane, ps))
+				_probe_lane.append(lane)
+				_probe_s.append(ps)
+				ps += 2.0
+	for i in _probe_pts.size():
+		var d := _probe_pts[i].distance_squared_to(target)
+		if d < best:
+			best = d
+			tl = _probe_lane[i]
+			ts = _probe_s[i]
 	if tl < 0:
 		return null
 	var away := float(opts.get("away", B.SPAWN_AWAY))

@@ -62,6 +62,7 @@ func setup(g: Node) -> void:
 		hud.setup(game.player.camera)
 	if game.get("patrol") != null:
 		game.patrol.keep_fn = func() -> bool: return level > 0
+		_setup_reserve(game.patrol.reserve)
 	Events.on("crime", _on_crime)
 	Events.on("carjack_police_called", _on_carjack_call)
 	Events.on("vehicle_entered", _on_vehicle_entered)
@@ -74,6 +75,31 @@ func setup(g: Node) -> void:
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
 	enabled = true
 	print("Fahndung: bereit (Zeugen %s, Wagen %s, Rettung %s, Feuerwehr %s)" % [B.WITNESSES_ENABLED, B.CARS_ENABLED, B.EMS_ENABLED, B.FIRE_ENABLED])
+
+
+## Auftrag 56: Sanitäter und Feuerwehrleute stehen fertig im Vorrat der Streife (`figure_reserve.gd`).
+func _setup_reserve(reserve: Node) -> void:
+	if reserve == null or game.get("peds") == null:
+		return
+	reserve.call("add_kind", "sanitaeter", game.peds, B.EMS_RESERVE if B.EMS_ENABLED else 0, "civil", 70000, _dress_crew.bind(true))
+	reserve.call("add_kind", "feuerwehr", game.peds, B.FIRE_RESERVE if B.FIRE_ENABLED else 0, "civil", 71000, _dress_crew.bind(false))
+	reserve.connect("returned", func(o: Pedestrian) -> void:
+		for u in units:
+			(u.get("officers", []) as Array).erase(o)
+			(u.get("crew", []) as Array).erase(o))
+
+
+## Mannschaft zurück in den Vorrat.
+func _crew_home(u: Dictionary) -> void:
+	var patrol := _patrol()
+	for c in (u.get("crew", []) as Array).duplicate():
+		if not is_instance_valid(c):
+			continue
+		if patrol != null and patrol.reserve != null:
+			patrol.reserve.give(c)
+		else:
+			(c as Node).queue_free()
+	u["crew"] = []
 
 
 func _exit_tree() -> void:
@@ -621,9 +647,7 @@ func _unit_gone(u: Dictionary) -> void:
 		(inc as Dictionary)["since"] = _clock
 	if u.has("marker"):
 		Events.send("marker_remove", {"id": u["marker"]})
-	for c in u.get("crew", []):
-		if is_instance_valid(c):
-			(c as Node).queue_free()
+	_crew_home(u)
 	var blanket: Variant = u.get("blanket")
 	if blanket != null and is_instance_valid(blanket):
 		(blanket as Node).queue_free()
@@ -964,10 +988,7 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 				if is_instance_valid(c) and _flat((c as Node3D).global_position, Vector3(v.pos.x, 0.0, v.pos.y)) > 3.2:
 					near = false
 			if near or _clock - float(u["t_state"]) > B.EMS_RETURN_TIMEOUT:
-				for c in u["crew"]:
-					if is_instance_valid(c):
-						(c as Node).queue_free()
-				u["crew"] = []
+				_crew_home(u)
 				traffic.emergency_release(v)
 				u["state"] = "leaving"
 
@@ -987,18 +1008,11 @@ func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
 	var inc: Dictionary = u["incident"]
 	var target: Variant = inc["target"]
 	var goal := (target as Node3D).global_position if is_instance_valid(target) else Vector3(v.pos.x, 0.0, v.pos.y)
-	var peds_node: Node = game.get("peds")
-	if peds_node == null:
+	var patrol := _patrol()
+	if patrol == null or patrol.reserve == null or game.get("peds") == null:
 		return
 	for k in count:
-		var c := Pedestrian.new()
-		c.name = "%s%d" % ["Sanitaeter" if ems else "Feuerwehr", _serial * 10 + k]
-		peds_node.add_child(c)
-		c.setup(70000 + _serial * 7 + k)
-		c.global_position = _nav_point(_door_pos(v, k))
-		c.set_meta("crew", true)
-		c.curious = false
-		_dress_crew(c, ems)
+		var c := patrol.reserve.take("sanitaeter" if ems else "feuerwehr", _nav_point(_door_pos(v, k)))
 		var off := Vector3(0.7 * (1.0 if k == 0 else -1.0), 0.0, 0.5)
 		var spot := goal + off if ems else goal + Vector3(3.2 * (1.0 if k == 0 else -1.0), 0.0, 1.5)
 		c.go_to(_nav_point(spot), 2.8)
@@ -1007,6 +1021,8 @@ func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
 
 ## Warnweste (orange, Feuerwehr rot) und Schrift vorn und hinten.
 func _dress_crew(c: Pedestrian, ems: bool) -> void:
+	c.set_meta("crew", true)
+	c.curious = false
 	var vest := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.4, 0.46, 0.25)
