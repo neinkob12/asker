@@ -2,8 +2,10 @@ extends SceneTree
 ## Bildfolgen der Schläge (Auftrag 56): je Schlag ein Kontaktbogen mit zehn Phasen aus der echten Bewegung (kein Standbild einer
 ## Pose: die Hände laufen mit 60 Schritten je Sekunde, die Kamera geht mit wie im Spiel).
 ##   xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 960x540 --script tools/shot_fight.gd -- <Ordner> [Optionen]
-## --only=jab,cross,hook,upper,heavy,shove,throw,bat,knife,block,run,rest   --gegner (Figur im Bild, der Schlag trifft)
-## --aus-ruhe (der Schlag beginnt mit hängenden Händen statt aus der Deckung)   --kreuz   --look=hoodie|tee   --breite=480
+## --only=hook,upper,over,body,jab,heavy,shove,throw,bat,knife,block,run,rest   --gegner (Figur im Bild, der Schlag trifft)
+## --aus-ruhe (der Schlag beginnt mit hängenden Händen statt aus der Deckung)   --kreuz   --look=hoodie|tee   --breite=640
+## --seite, --oben: Blick von außen auf den Arm (rot Schulter, gelb Ellbogen, blau Handgelenk) statt aus den Augen   --andere (andere Hand)
+## --wuerfeln (mit der kleinen Abweichung je Schlag wie im Spiel)
 ## Schreibt fight_<name>.png (2 Reihen zu 5 Bildern, Zeit in Millisekunden im Protokoll).
 
 const DT := 1.0 / 60.0
@@ -12,15 +14,20 @@ var cam: Camera3D
 var head: Node3D
 var dummy: Node3D
 var landed := false
+var outside := ""               # "seite", "oben": Kamera von außen
+var out_cam: Camera3D
+var marks: Array[MeshInstance3D] = []
+var other := false
 
 
 func _initialize() -> void:
 	var out := "/tmp"
-	var only := "jab,cross,hook,upper,heavy,shove,bat,knife"
+	var only := "hook,upper,over,body,jab,heavy,shove,bat,knife"
 	var foe := false
+	var dice := false
 	var cross := false
 	var from_rest := false
-	var width := 480
+	var width := 640
 	var look := ""
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
@@ -28,6 +35,12 @@ func _initialize() -> void:
 			only = s.substr(7)
 		elif s == "--gegner":
 			foe = true
+		elif s == "--seite" or s == "--oben":
+			outside = s.substr(2)
+		elif s == "--andere":
+			other = true
+		elif s == "--wuerfeln":
+			dice = true
 		elif s == "--kreuz":
 			cross = true
 		elif s == "--aus-ruhe":
@@ -40,6 +53,9 @@ func _initialize() -> void:
 			out = s
 	_world(foe)
 	await process_frame
+	hands.variation = dice
+	if outside != "":
+		_outside()
 	if look == "tee":
 		hands.set_look({"sleeve_kind": "tee"})
 	elif look == "hoodie":
@@ -96,6 +112,43 @@ func _world(foe: bool) -> void:
 			ap.play("Idle")
 
 
+## Kamera von außen und Kugeln an Schulter, Ellbogen und Handgelenk (liegen vor allem anderen).
+func _outside() -> void:
+	out_cam = Camera3D.new()
+	out_cam.fov = 40.0
+	head.add_child(out_cam)
+	out_cam.make_current()
+	for c in [Color(1, 0.1, 0.1), Color(1, 0.9, 0.1), Color(0.2, 0.4, 1)]:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.022
+		sm.height = 0.044
+		mi.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.no_depth_test = true
+		m.render_priority = 100
+		mi.material_override = m
+		hands.add_child(mi)
+		marks.append(mi)
+
+
+func _place_marks(side: int) -> void:
+	if outside == "":
+		return
+	var sx := -1.0 if side == 0 else 1.0
+	if outside == "oben":
+		out_cam.position = Vector3(0.0, 1.5, -0.35)
+		out_cam.rotation_degrees = Vector3(-90, 0, 0)
+	else:
+		out_cam.position = Vector3(1.7 * sx, 0.1, -0.35)
+		out_cam.rotation_degrees = Vector3(0, 90 * sx, 0)
+	var joints := hands.arm_joints(side)
+	for i in 3:
+		marks[i].position = joints[i]
+
+
 func _step(n: int, speed := 0.0, phase := 0.0, block := false) -> void:
 	for i in n:
 		hands.update_motion(DT, speed, phase, block)
@@ -117,6 +170,9 @@ func _sheet(name: String, out: String, from_rest: bool, width: int, cross: bool)
 	var times: Array = []              # Zeitpunkte (s) der Bilder
 	var total := 0.5
 	var hit := 0.0
+	var side := int(HandFight.data(name)["side"]) if HandFight.has(name) else 1
+	if other:
+		side = 1 - side
 	var weapon := name in ["bat", "knife"]
 	if weapon:
 		hands.set_weapon(name)
@@ -137,7 +193,7 @@ func _sheet(name: String, out: String, from_rest: bool, width: int, cross: bool)
 				hands.set_charge(minf(i / 30.0, 1.0))
 				_step(1)
 			hands.set_charge(0.0)
-		total = hands.punch(int(HandFight.data(name)["side"]), name, 1.0 if name == "heavy" else 0.0)
+		total = hands.punch(side, name, 1.0 if name == "heavy" else 0.0)
 		hit = HandFight.hit_time(name)
 	elif name == "block":
 		hands.guard_time = 99.0
@@ -162,6 +218,7 @@ func _sheet(name: String, out: String, from_rest: bool, width: int, cross: bool)
 				hands.block_hit(1.0)
 			t += DT
 		_cam()
+		_place_marks(side)
 		await process_frame
 		await process_frame
 		var img := root.get_viewport().get_texture().get_image()
@@ -174,5 +231,5 @@ func _sheet(name: String, out: String, from_rest: bool, width: int, cross: bool)
 		img.resize(w - 4, h - 4, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(img, Rect2i(0, 0, w - 4, h - 4), Vector2i((i % 5) * w + 2, int(i / 5.0) * h + 2))
 		line += "%d " % roundi(t * 1000.0)
-	sheet.save_png("%s/fight_%s.png" % [out, name])
+	sheet.save_png("%s/fight_%s%s.png" % [out, name, "" if outside == "" else "_" + outside])
 	print("Bogen ", name, "  Treffer bei ", roundi(hit * 1000.0), " ms, Bilder bei ms: ", line, " Handgelenk über der Grenze: ", hands.wrist_over)

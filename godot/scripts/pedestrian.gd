@@ -38,6 +38,9 @@ var state := State.PAUSE
 var model: Node3D
 var look: Dictionary
 var look_pose: LookPose
+var _jolt := Vector3.ZERO         # Auftrag 56: Kopf fliegt in Schlagrichtung (hoch, zur Seite, kippen)
+var _jolt_t := 9.0
+const JOLT_TIME := 0.55
 var curious := true                     # schaut den Spieler an, wenn er nah ist
 var walk_factor := 1.0                  # persönliches Gehtempo
 var idle_var := 0.0                     # Mischung Idle / Idle_Talking
@@ -679,6 +682,7 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 		_begin_stagger(direction)
 		return
 	play_action(&"Hit_Chest")
+	_jolt_head(direction)
 	flee_from = attacker_pos
 	phone_mode = false
 	match role:
@@ -697,6 +701,15 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 					_begin_flee()
 				_:
 					_begin_gawk()
+
+
+## Auftrag 56: Der Kopf geht mit dem Schlag (Haken zur Seite, Aufwärtshaken nach oben, Überhand nach unten), `direction` in der Welt.
+func _jolt_head(direction: Vector3) -> void:
+	if skeleton == null or not direction.is_finite():
+		return
+	var d := (skeleton.global_basis.orthonormalized().inverse() * direction).limit_length(1.0)
+	_jolt = Vector3(clampf(d.y * 1.0 + 0.12, -0.6, 0.75), d.x * 0.95, -d.x * 0.4)
+	_jolt_t = 0.0
 
 
 func _begin_flee() -> void:
@@ -980,6 +993,12 @@ func _update_look(delta: float) -> void:
 	look_pose.weight = look_w
 	look_pose.yaw = look_yaw_cur
 	look_pose.pitch = look_pitch_cur
+	if _jolt_t < JOLT_TIME:
+		_jolt_t += delta
+		# schnell herum, langsam zurück
+		look_pose.jolt = _jolt * smoothstep(0.0, 0.07, _jolt_t) * (1.0 - smoothstep(0.12, JOLT_TIME, _jolt_t))
+	elif look_pose.jolt != Vector3.ZERO:
+		look_pose.jolt = Vector3.ZERO
 	# Idle-Variante (Gesten) wechselt ab und zu weich
 	idle_var_timer -= delta
 	if idle_var_timer <= 0.0:

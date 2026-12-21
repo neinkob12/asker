@@ -129,7 +129,7 @@ func _run() -> void:
 	var early := false
 	var cam_top := 0.0
 	var pushed := 0.0
-	for i in 40:
+	for i in 60:
 		await frames(1)
 		if contact_tick < 0 and p.health < hp:
 			early = true
@@ -159,12 +159,17 @@ func _run() -> void:
 	print("Reihe und Puffer")
 	await frames(80)
 	var kinds: Array = []
+	var sides: Array = []
 	for i in 6:
 		pl.punch_cooldown = 0.0
 		pl.punch_now()
 		kinds.append(pl.punch_kind)
+		sides.append(pl.punch_side)
 		await frames(26)
-	ok(kinds == ["jab", "cross", "hook", "cross", "jab", "upper"], "sechs Tipps: %s" % [kinds])
+	var twice := false
+	for i in range(1, 6):
+		twice = twice or kinds[i] == kinds[i - 1] or sides[i] == sides[i - 1]
+	ok(not twice and kinds[2] in ["hook", "upper", "over"] and kinds[5] in ["hook", "upper", "over"], "sechs Tipps wechseln Hand und Richtung: %s" % [kinds])
 	await frames(80)
 	pl.punch_cooldown = 0.0
 	act.melee.reset()
@@ -173,7 +178,7 @@ func _run() -> void:
 	contact_tick = -1
 	act.melee.begin_hold()
 	ok(not act.melee.end_hold(), "zweiter Tipp fällt in den Cooldown")
-	await frames(22)
+	await frames(34)
 	ok(contact_tick > 0, "er kommt von selbst, sobald die Faust frei ist")
 
 	print("Schwerer Schlag")
@@ -221,7 +226,7 @@ func _pictures() -> void:
 	p.global_position = pl.global_position - pl.global_transform.basis.z * 1.5
 	await frames(3)
 	pl.punch_cooldown = 0.0
-	pl.punch_now()                      # zweiter Schlag der Reihe: Cross
+	pl.punch_now()                      # zweiter Schlag der Reihe
 	for i in 20:
 		await RenderingServer.frame_post_draw
 		if i % 2 == 0:

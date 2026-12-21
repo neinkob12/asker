@@ -100,7 +100,7 @@ Wie es sich anfühlt (Auftrag 56, Bewegungen in `haende.md`, Abschnitt „Faustk
 `HEAVY_SHOW_HOLD` sichtbar aus. Schaden, Ton und Stoß fallen genau im Trefferbild der Hände (`strike_contact`), das gilt auch fürs Schubsen mit F
 (`begin_shove`; `shove()` wirkt sofort). Ein Tipp in den letzten `PUNCH_BUFFER` Sekunden des Cooldowns geht nicht verloren. Der Spieler geht
 mit bis zu `Balance.PUNCH_LUNGE` (0,7 m) in den Schlag, wenn jemand knapp zu weit weg steht (nicht beim Zurückweichen, nicht in der Luft), und
-Getroffene rutschen je nach Schlag 10 bis 22 cm weg, beim Haken zur Seite.
+Getroffene rutschen je nach Schlag 10 bis 20 cm weg, beim Haken zur Seite, und ihr Kopf fliegt in Schlagrichtung.
 
 ## Ereignisse
 

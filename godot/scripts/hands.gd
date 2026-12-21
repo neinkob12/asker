@@ -22,6 +22,8 @@ const SPREAD_DIR := [1.0, 0.35, -0.35, -1.0]
 
 var mode := Mode.REST
 var arms: Array[Node3D] = []           # 0 links, 1 rechts
+var tubes: Array = [null, null]        # Skelett des biegsamen Oberarms je Hand
+var upper_len: Array = [HandsBalance.UPPER_LEN, HandsBalance.UPPER_LEN]     # Länge des Oberarms je Hand (vor dem Maßstab)
 var uppers: Array[Node3D] = []         # Oberarm je Hand (hinter dem Ellbogen, zeigt aus dem Bild heraus)
 var skeletons: Array = [null, null]    # je Hand: Skelett mit 16 Knochen (Wurzel, 4 Finger zu 3 Gliedern, Daumen zu 3), Haut daran (`HandMesh.skinned`)
 var cur_p: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -116,6 +118,10 @@ static var _flash_tex: ImageTexture
 var cur_e: Array = [Vector3(-0.3, -0.5, 0.0), Vector3(0.3, -0.5, 0.0)]     # Ellbogen je Hand (Raum der Hände), aus der Haltung
 var cur_el: Array = [0.0, 0.0]       # Anteil 0..1, mit dem der Ellbogen aus der Haltung kommt (sonst gerechnet)
 var cur_s: Array = [1.0, 1.0]        # Größe je Hand
+var cur_sh: Array = [HandsBalance.SHOULDER * Vector3(-1, 1, 1), HandsBalance.SHOULDER]     # Schulter je Hand (Raum der Hände): dreht sich im Schlag mit dem Körper vor
+var variation := true                # kleine Abweichung je Schlag (Prüf- und Bildskripte schalten sie ab)
+var _vary := HandFight.vary()
+var _vary_rng := RandomNumberGenerator.new()
 var _strike_on := false              # Schlag läuft und ist erfasst (`_strike_from` gilt)
 var _strike_from: Array = [{}, {}]   # Lage beider Hände am Beginn des Schlags: Der Weg beginnt dort, nicht mit einem Sprung
 var _strike_sent := false
@@ -146,6 +152,7 @@ var _sway_v := Vector3.ZERO
 
 func _ready() -> void:
 	_rng.seed = HandsBalance.SHELL_SEED
+	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
 	# Größe im Bild: quer und hoch strecken, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur für die Hände
 	# (der übliche Kniff in Ego-Spielen), ohne zweite Kamera; Haltungen, Wandschutz und Ausblenden rechnen weiter in echten Metern.
@@ -375,19 +382,22 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	upper.position = Vector3(0, 0, HandMesh.elbow_z())
 	fore.add_child(upper)
 	var up_col: Color = look["skin"] if String(look.get("sleeve_kind", "jacket")) == "tee" else look["sleeve"]
-	var um := CylinderMesh.new()
 	var thick := HandStyle.f("arm")
 	var round_segs := 8 if HandStyle.flag("flat") else 14
-	um.top_radius = HandsBalance.UPPER_START_R * thick
-	um.bottom_radius = HandsBalance.UPPER_END_R * thick
-	um.height = HandsBalance.UPPER_LEN
-	um.radial_segments = round_segs
-	um.rings = 1
 	var bare := String(look.get("sleeve_kind", "jacket")) == "tee" and HandStyle.flag("asset")       # nackter Arm: gleiche Haut wie die Hand
 	var upper_mat: Material = skin if bare else _cloth_mat(up_col)
-	var upper_mi := _mi(upper, um, upper_mat, "UpperMesh")
-	upper_mi.position = Vector3(0, 0, HandsBalance.UPPER_LEN * 0.5)
-	upper_mi.rotation = Vector3(deg_to_rad(90), 0, 0)    # Länge entlang Z
+	# Biegsamer Schlauch: ein Knochen je Ring, `_bend_upper` legt ihn als Bogen vom Ellbogen zur Schulter
+	var tube := Skeleton3D.new()
+	tube.name = "Tube"
+	upper.add_child(tube)
+	for ring_i in HandsBalance.UPPER_RINGS.size():
+		var bone := tube.add_bone("R%d" % ring_i)
+		tube.set_bone_rest(bone, Transform3D(Basis.IDENTITY, Vector3(0, 0, float(HandsBalance.UPPER_RINGS[ring_i]) * HandsBalance.UPPER_LEN)))
+	var upper_mi := _mi(tube, _tube_mesh(thick, round_segs), upper_mat, "UpperMesh")
+	upper_mi.skeleton = NodePath("..")
+	upper_mi.skin = tube.create_skin_from_rest_transforms()
+	upper_mi.custom_aabb = AABB(Vector3(-1.2, -1.2, -1.2), Vector3(2.4, 2.4, 2.4))
+	tubes[side] = tube
 	# Ellbogen: eine Kugel verdeckt den Übergang vom Unterarm zum dickeren Oberarm
 	var sphere := SphereMesh.new()
 	sphere.radius = HandsBalance.UPPER_START_R * thick + 0.003
@@ -396,6 +406,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	sphere.rings = 4 if HandStyle.flag("flat") else 8
 	_mi(upper, sphere, upper_mat, "Elbow")
 	uppers.append(upper)
+	_bend_upper(side, Vector3(0, 0, 1), HandsBalance.UPPER_LEN, 0.0)
 	# Hand: eine Haut (Unterarm, Handfläche, Daumenballen, Finger, Daumen) an einem Skelett mit Knochen je Glied
 	var skel := HandMesh.skeleton(side)
 	arm.add_child(skel)
@@ -520,7 +531,15 @@ func _fist_pose(res: Dictionary) -> Dictionary:
 	var sc := float(res["s"])
 	var c := clampf(float(res["c"]), 0.0, 1.0)
 	var f := PackedFloat32Array([c, c, c, c, c])
-	return {"p": from_cam(res["k"]) - b * knuckle() * sc, "r": _euler_deg(b), "f": f, "s": 0.0, "j": HandGrip.from_curl(f), "ik": 1.0, "e": from_cam(res["e"]), "el": 1.0, "sc": sc, "fist": true}
+	var out := {"p": from_cam(res["k"]) - b * knuckle() * sc, "r": _euler_deg(b), "f": f, "s": 0.0, "j": HandGrip.from_curl(f), "ik": 1.0, "e": from_cam(res["e"]), "el": 1.0, "sc": sc, "fist": true}
+	if res.has("sh"):
+		out["sh"] = res["sh"]
+	return out
+
+
+## Schulter in Ruhe (Raum der Hände), links gespiegelt.
+static func rest_shoulder(i: int) -> Vector3:
+	return HandsBalance.SHOULDER * Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
 
 
 ## Haltung beider Hände ohne Waffe (`i` 0 links, 1 rechts): Ruhe, Laufen, Deckung, Block, Ausholen, Requisiten.
@@ -561,7 +580,10 @@ func _stance(i: int) -> Dictionary:
 		g["k"] = k
 		if _charge_cur > 0.0:
 			if i == 1:
-				g = HandFight.mix(g, HandFight.resolve(HandFight.CHARGE, 1), smoothstep(0.0, 1.0, _charge_cur))
+				var cw := smoothstep(0.0, 1.0, _charge_cur)
+				var ch := HandFight.arm(HandFight.CHARGE)
+				g = HandFight.mix(g, ch, cw)
+				g["sh"] = rest_shoulder(1).lerp(ch["sh"], cw)
 				# Spannung: bei voller Kraft zittert die Faust
 				g["k"] = (g["k"] as Vector3) + Vector3(sin(sway_t * 47.0), cos(sway_t * 39.0), 0.0) * 0.0022 * _charge_cur
 			else:
@@ -706,7 +728,7 @@ func _clear_props() -> void:
 		mode = Mode.REST
 
 
-## Schlag mit der angegebenen Hand (0 links, 1 rechts). `kind` aus `HandFight.STRIKES` (leer: links Jab, rechts Cross), `power` 0..1
+## Schlag mit der angegebenen Hand (0 links, 1 rechts). `kind` aus `HandFight.STRIKES` (leer: links Haken, rechts Überhand), `power` 0..1
 ## macht einen schweren Schlag wuchtiger, `depth` ist die Tiefe des Ziels vor der Kamera (m, 0 = aus den Daten). Gibt die Dauer
 ## zurück (0 = geht gerade nicht). Das Signal `strike_contact` kommt genau im Trefferbild.
 func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
@@ -716,14 +738,19 @@ func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
 		return 0.0
 	punch_t = 0.0
 	punch_side = clampi(side, 0, 1)
-	punch_kind = kind if HandFight.has(kind) else ("jab" if punch_side == 0 else "cross")
+	punch_kind = kind if HandFight.has(kind) else _default_kind(punch_side)
 	punch_power = clampf(power, 0.0, 1.0) if is_finite(power) else 0.0
 	punch_depth = _safe_depth(depth)
-	punch_len = HandFight.length(punch_kind, false)
+	_vary = HandFight.vary(_vary_rng if variation else null)
+	punch_len = HandFight.length(punch_kind, false) / float(_vary["speed"])
 	guard_time = GUARD_HOLD
 	_strike_on = false
 	_stop_left = 0.0
 	return punch_len
+
+
+static func _default_kind(side: int) -> String:
+	return "hook" if side == 0 else "over"
 
 
 ## Beide Hände stoßen vor (Schubsen).
@@ -746,7 +773,9 @@ func strike_landed(strength := 1.0) -> void:
 	var s := clampf(strength, 0.0, 2.0) if is_finite(strength) else 1.0
 	_strike_landed = true
 	_stop_left = float(HandFight.data(punch_kind)["stop"]) * (0.75 + 0.25 * s + 0.5 * punch_power) if HandsBalance.HIT_STOP else 0.0
-	_shock_v += Vector3(0.0, -0.12, HandsBalance.HIT_BOUNCE) * (0.7 + 0.3 * s)
+	# Der Körper gibt nach: Die Faust federt gegen ihre Schlagrichtung und etwas zu dir zurück, dann zieht sie weiter durch
+	var against := -((HandFight.data(punch_kind)["v1"] as Vector3).normalized()) * Vector3(-1.0 if punch_side == 0 else 1.0, 1.0, 1.0)
+	_shock_v += (against * 0.6 + Vector3(0.0, 0.0, 0.5)) * HandsBalance.HIT_BOUNCE * (0.7 + 0.3 * s)
 	_cam_shock_v += HandFight.cam_shock(punch_kind, punch_side) * HandsBalance.CAM_SHOCK * (0.7 + 0.3 * s)
 
 
@@ -777,7 +806,7 @@ func lean(dir: float, time := 0.2) -> void:
 
 ## Zeit des Trefferbilds als Anteil der Schlagdauer (für Standbilder: `punch_t` darauf setzen).
 func contact_ratio(kind := "", side := 1) -> float:
-	var k := kind if HandFight.has(kind) else ("jab" if side == 0 else "cross")
+	var k := kind if HandFight.has(kind) else _default_kind(side)
 	return HandFight.hit_time(k) / HandFight.length(k, false)
 
 
@@ -1240,7 +1269,7 @@ func _step_strike(delta: float) -> bool:
 		_strike_on = false
 		return false
 	if punch_kind == "" or not HandFight.has(punch_kind):
-		punch_kind = "jab" if punch_side == 0 else "cross"
+		punch_kind = _default_kind(punch_side)
 	var total := HandFight.length(punch_kind, false)
 	var at := HandFight.hit_time(punch_kind) / total
 	if not _strike_on:
@@ -1248,10 +1277,10 @@ func _step_strike(delta: float) -> bool:
 		_strike_landed = false
 		_strike_sent = punch_t > at               # Standbild hinter dem Treffer: nichts mehr melden
 		for i in 2:
-			_strike_from[i] = {"p": cur_p[i], "r": cur_r[i], "e": cur_e[i], "el": cur_el[i], "s": cur_s[i], "t": punch_t}
+			_strike_from[i] = {"p": cur_p[i], "r": cur_r[i], "e": cur_e[i], "el": cur_el[i], "s": cur_s[i], "sh": cur_sh[i], "t": punch_t}
 	if _stop_left > 0.0:
 		_stop_left -= delta
-		return false
+		delta *= HandFight.STOP_CREEP         # im Halt läuft der Schlag ganz langsam weiter, statt einzufrieren
 	punch_t += delta / maxf(punch_len, 0.0001)
 	if not _strike_sent and punch_t >= at:
 		punch_t = at
@@ -1275,6 +1304,7 @@ func _step_body(delta: float) -> void:
 		var b := HandFight.body(punch_kind, punch_t * HandFight.length(punch_kind, false), _strike_landed)
 		target = HandFight.cam_target(punch_kind, punch_side, b)
 		tp.z = -HandsBalance.CAM_PUSH * clampf(b, -0.4, 1.4)
+		tp.y = -HandFight.dip(punch_kind, b)
 	elif swing_t >= 0.0:
 		var cam: Dictionary = HandsBalance.SWING_CAM[swing_kind]
 		var hit := _swing_hit_at()
@@ -1647,6 +1677,7 @@ func _snap(i: int, pose: Dictionary) -> void:
 	cur_e[i] = pose.get("e", cur_e[i])
 	cur_el[i] = float(pose.get("el", 0.0))
 	cur_s[i] = float(pose.get("sc", 1.0))
+	cur_sh[i] = pose.get("sh", rest_shoulder(i))
 	cur_grip[i] = 0.0
 	cur_spread[i] = 0.0
 
@@ -1656,28 +1687,21 @@ func _snap(i: int, pose: Dictionary) -> void:
 func _strike_hand(i: int, delta: float) -> void:
 	var t := punch_t * HandFight.length(punch_kind, false)
 	var home := HandFight.resolve(HandFight.GUARD, i)
-	var res := HandFight.strike_pose(punch_kind, i, t, _strike_landed, punch_depth, home)
+	var res := HandFight.strike_pose(punch_kind, i, t, _strike_landed, punch_depth, home, rest_shoulder(i), _vary)
 	if punch_power > 0.0:
 		res["s"] = float(res["s"]) + 0.08 * punch_power * (1.0 if t >= HandFight.hit_time(punch_kind) * 0.5 else 0.0) * (float(res["s"]) - 1.0) / 0.28
 	res["k"] = (res["k"] as Vector3) + _shock
 	var pose := _fist_pose(res)
 	var from: Dictionary = _strike_from[i]
-	var w := 1.0 - smoothstep(0.0, HandFight.hit_time(punch_kind) * 0.85, t)
-	var p: Vector3 = pose["p"]
-	var q := _arm_basis(pose["r"]).get_rotation_quaternion()
-	var e: Vector3 = pose["e"]
-	var sc := float(pose["sc"])
-	if w > 0.0 and float(from.get("t", 1.0)) <= 0.0:
-		var start := _fist_pose(home)
-		p += ((from["p"] as Vector3) - (start["p"] as Vector3)) * w
-		e += ((from["e"] as Vector3) - (start["e"] as Vector3)) * w
-		sc += (float(from["s"]) - 1.0) * w
-		var dq := _arm_basis(from["r"]).get_rotation_quaternion() * _arm_basis(start["r"]).get_rotation_quaternion().inverse()
-		q = Quaternion.IDENTITY.slerp(dq, w) * q
-	cur_p[i] = p
-	cur_r[i] = _euler_deg(Basis(q))
-	cur_e[i] = e
-	cur_s[i] = sc
+	var at: Array = HandFight.data(punch_kind)["at"]
+	var w := 1.0 - smoothstep(0.0, minf(maxf(float(at[0]), 0.1), float(at[1]) * 0.7), t)
+	if float(from.get("t", 1.0)) > 0.0:
+		w = 0.0                         # Standbild mitten im Schlag
+	cur_p[i] = (pose["p"] as Vector3).lerp(from["p"], w)
+	cur_r[i] = _euler_deg(Basis(_arm_basis(pose["r"]).get_rotation_quaternion().slerp(_arm_basis(from["r"]).get_rotation_quaternion(), w)))
+	cur_e[i] = (pose["e"] as Vector3).lerp(from["e"], w)
+	cur_s[i] = lerpf(float(pose["sc"]), float(from["s"]), w)
+	cur_sh[i] = (pose["sh"] as Vector3).lerp(from["sh"], w)
 	cur_el[i] = lerpf(1.0, float(from.get("el", 1.0)), w)
 	cur_ik[i] = lerpf(cur_ik[i], 1.0, 1.0 - exp(-delta * 30.0))
 	var k := 1.0 - exp(-delta * HandsBalance.STRIKE_CURL_RATE)
@@ -1747,6 +1771,7 @@ func _blend(delta: float) -> void:
 		cur_e[i] = (cur_e[i] as Vector3).lerp(e + off, ki)
 		cur_el[i] = lerpf(cur_el[i], float(pose.get("el", 0.0)), ki)
 		cur_s[i] = lerpf(cur_s[i], float(pose.get("sc", 1.0)), ki)
+		cur_sh[i] = (cur_sh[i] as Vector3).lerp(pose.get("sh", rest_shoulder(i)), ki)
 		grip_key[i] = String(pose.get("g", ""))
 		_mix_fingers(i, pose["f"], pose["j"], float(pose["s"]), ki)
 		cur_grip[i] = lerpf(cur_grip[i], 0.0 if bool(pose.get("fist", false)) else 1.0, ki)
@@ -1779,7 +1804,7 @@ func _heal() -> void:
 		for v in (cur_j[i] as PackedFloat32Array):
 			good = good and is_finite(v)
 		good = good and is_finite(cur_ik[i]) and is_finite(cur_grip[i]) and (cur_j[i] as PackedFloat32Array).size() == HandGrip.SIZE
-		good = good and (cur_e[i] as Vector3).is_finite() and is_finite(cur_el[i]) and is_finite(cur_s[i])
+		good = good and (cur_e[i] as Vector3).is_finite() and (cur_sh[i] as Vector3).is_finite() and is_finite(cur_el[i]) and is_finite(cur_s[i])
 		if not good:
 			_snap(i, _pose_for(i))
 
@@ -1825,6 +1850,13 @@ func _apply() -> void:
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
 
 
+## Gelenke des Arms `i` im Raum der Hände: [Schulter, Ellbogen, Handgelenk] (Prüf- und Bildskripte).
+func arm_joints(i: int) -> Array[Vector3]:
+	var hb := arms[i].basis.orthonormalized()
+	var wrist := arms[i].position
+	return [cur_sh[i], wrist + hb * fores[i].basis * Vector3(0, 0, HandMesh.elbow_z() * float(cur_s[i])), wrist]
+
+
 ## Arm aus Schulter und Hand: Der Ellbogen hängt unten außen, der Unterarm zeigt von der Hand dorthin, und das Handgelenk
 ## knickt nur so weit, wie ein echtes kann (zur Seite weniger als auf und ab). Mit `cur_ik` 0 bleibt der Unterarm starr an der
 ## Hand wie früher (Ruhe, Fäuste), und der Oberarm zeigt in die feste Richtung `ELBOW_DIR`.
@@ -1834,7 +1866,7 @@ func _solve_arm(i: int) -> void:
 	var wrist := arms[i].position
 	var dir := Vector3(0, 0, 1)
 	var l2 := HandMesh.elbow_z() * float(cur_s[i])
-	var sh := Vector3(HandsBalance.SHOULDER.x * sx, HandsBalance.SHOULDER.y, HandsBalance.SHOULDER.z)
+	var sh: Vector3 = cur_sh[i]
 	var sk: Skeleton3D = skeletons[i]
 	var jointed := sk.get_bone_count() > HandMesh.BONE_FOREARM       # nur die Modell-Hand hat ein Handgelenk
 	var k := cur_ik[i] if jointed else 0.0
@@ -1879,6 +1911,66 @@ func _solve_arm(i: int) -> void:
 	var up_dir := fixed_dir if to_shoulder.length() < 0.001 else fixed_dir.lerp(to_shoulder.normalized(), k).normalized()
 	var local_dir := (hb * Basis(q)).inverse() * up_dir
 	uppers[i].basis = Basis(Quaternion(Vector3(0, 0, 1), local_dir)) if local_dir.z > -0.999 else Basis(Vector3.RIGHT, PI)
+	# Faust: Der Oberarm endet kurz hinter der Schulter (sonst liefe er am Kopf vorbei wieder ins Bild) und biegt weich aus dem Unterarm heraus
+	var w: float = k * float(cur_el[i])
+	var long := lerpf(HandsBalance.UPPER_LEN, minf((to_shoulder.length() + HandsBalance.UPPER_OVER) / float(cur_s[i]), HandsBalance.UPPER_LEN), w)
+	(uppers[i].get_node("Elbow") as Node3D).scale = Vector3.ONE * lerpf(1.0, 0.9, w)       # im Bogen verschwindet die Kugel im Schlauch
+	_bend_upper(i, uppers[i].basis.inverse() * Vector3(0, 0, 1), long, HandsBalance.ELBOW_BEND * w)
+
+
+## Oberarm als Bogen: beginnt am Ellbogen in Richtung `start` (Verlängerung des Unterarms, Raum des Oberarms), `bend` weit (m), und läuft
+## dann zur Schulter (`length` auf der Z-Achse). `bend` 0 = gerade.
+func _bend_upper(i: int, start: Vector3, length: float, bend: float) -> void:
+	upper_len[i] = length
+	var tube := tubes[i] as Skeleton3D
+	if tube == null:
+		return
+	var p1 := start * bend if bend > 0.0001 else Vector3(0, 0, length * 0.5)
+	var p2 := Vector3(0, 0, length)
+	var last := Vector3(0, 0, 1)
+	var q := Quaternion.IDENTITY
+	for n in HandsBalance.UPPER_RINGS.size():
+		var u := float(HandsBalance.UPPER_RINGS[n])
+		var tan_v := (p1 * (1.0 - u) + (p2 - p1) * u).normalized()
+		if last.dot(tan_v) > -0.999:
+			q = Quaternion(last, tan_v) * q              # mitgeführt, damit der Stoff sich nicht verdreht
+		last = tan_v
+		tube.set_bone_pose_position(n, p1 * 2.0 * u * (1.0 - u) + p2 * u * u)
+		tube.set_bone_pose_rotation(n, q)
+
+
+## Schlauch des Oberarms: Ringe um die Z-Achse, jeder an seinem Knochen, hinten zu.
+static func _tube_mesh(thick: float, segs: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := HandsBalance.UPPER_RINGS.size()
+	for n in rings:
+		var r := lerpf(HandsBalance.UPPER_START_R, HandsBalance.UPPER_END_R, float(HandsBalance.UPPER_RINGS[n])) * thick
+		for j in segs:
+			var a := TAU * j / segs
+			st.set_bones(PackedInt32Array([n, 0, 0, 0]))
+			st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+			st.set_normal(Vector3(cos(a), sin(a), 0))
+			st.set_color(Color.WHITE)
+			st.add_vertex(Vector3(cos(a) * r, sin(a) * r, float(HandsBalance.UPPER_RINGS[n]) * HandsBalance.UPPER_LEN))
+	for n in rings - 1:
+		for j in segs:
+			var a0 := n * segs + j
+			var a1 := n * segs + (j + 1) % segs
+			for v in [a0, a0 + segs, a1, a1, a0 + segs, a1 + segs]:
+				st.add_index(v)
+	# Deckel hinten mit eigenen Ecken (die Normale zeigt nach hinten)
+	for j in segs:
+		var a := TAU * j / segs
+		st.set_bones(PackedInt32Array([rings - 1, 0, 0, 0]))
+		st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+		st.set_normal(Vector3(0, 0, 1))
+		st.set_color(Color.WHITE)
+		st.add_vertex(Vector3(cos(a), sin(a), 0) * HandsBalance.UPPER_END_R * thick + Vector3(0, 0, HandsBalance.UPPER_LEN))
+	for j in range(1, segs - 1):
+		for v in [rings * segs, rings * segs + j + 1, rings * segs + j]:
+			st.add_index(v)
+	return st.commit()
 
 
 ## Waffe: Lage in der Hand und bewegliche Teile (Schlitten/Verschluss, Hammer, Trommel, Pumpe, Magazin).
@@ -1952,13 +2044,13 @@ func visible_cuts(fov := 78.0, aspect := 21.0 / 9.0, near := 0.06) -> int:
 		var xf: Transform3D = inv * uppers[i].global_transform
 		var dir := xf.basis.z.normalized()
 		var sc := xf.basis.z.length()
-		var length := HandsBalance.UPPER_LEN * sc
+		var length := float(upper_len[i]) * sc
 		var origin := xf.origin
 		# Endkappe: Mittelpunkt und Rand
 		var end := origin + dir * length
 		var side := dir.cross(Vector3.UP).normalized()
 		var up_v := dir.cross(side).normalized()
-		var r_end := HandsBalance.UPPER_END_R * sc
+		var r_end := HandsBalance.UPPER_END_R * xf.basis.x.length()
 		var pts: Array[Vector3] = [end]
 		for k in 8:
 			var a := TAU * float(k) / 8.0
