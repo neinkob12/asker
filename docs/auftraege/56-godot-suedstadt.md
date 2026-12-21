@@ -12,6 +12,7 @@ Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
 | `tempo` | Ruckeln bei viel Polizei, Regen billiger | `scripts/wanted/`, `rain_fx.gd`, `weather_model.gd`, `stream_warmup.gd`, `scripts/stream/` (außer `stream_balance.gd`), Figurenbau |
 | `kleinleben` | Müll, Kleinkram, Münzen und Scheine zum Aufheben | neues System `scripts/finds/`, `litter.gd` |
 | `laeden` | Läden wie in echt | `tools/fetch_places.py`, `build_shops.py`, `shopfront.py`, `data/shops.json`, `shop_kinds.json`, `scripts/shops/`, `docs/recherche/laeden-*` |
+| `verfolgung` | Polizei steckt nicht mehr im Stau, geklaute Streifenwagen, Mannschaftswagen, Sirenen im Takt (Rückmeldung vom 21.12. abends) | `traffic_sim.gd`, `traffic_emergency.gd`, `scripts/carjack/`, Verhalten in `scripts/wanted/` (Vorrat und Tempo: `tempo`) |
 | `staende` | Spielstände zu verschiedenen Zeitpunkten (zweite Welle) | `data/saves/`, Ladeseite in `menus.gd` |
 
 Braucht ein Strang eine Änderung in einer fremden Datei: klein halten, mit Kommentar „Auftrag 56“, im Bericht nennen.
