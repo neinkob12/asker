@@ -17,6 +17,7 @@ Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
 | `figuren` | Menschen mit richtigem Körper, Rennen und Flucht | `person_*.gd`, `ped_anim.gd`, `pose_*.gd`, `scripts/figures/`, `tools/build_people.py` |
 | `wohnung` | Eigene Wohnung mit Hof in der Elsaßstraße (nach `karte`) | neues System `scripts/home/` |
 | `hud` | Bildschirm-Anzeigen neu, im Geist von GTA (Minimap, Sterne, Meldungen, Geld, Waffen) | `hud.gd`, `*_hud.gd` (nur Darstellung), `minimap.gd`, `big_map.gd`, `map_draw.gd`, `mission_banner.gd`, `objective_panel.gd`, `markers.gd`, neues `scripts/ui/` |
+| `gefuehl` | „Wie GTA 6, nur in Köln, im Untergrund“: offene Welt aus einem Guss (nach dem Zusammenführen, vor `leistung2`) | siehe Abschnitt „Letzte Welle: Gefühl“ |
 | `leistung2` | Leistung im Ganzen, nachdem alles zusammengeführt ist | alles, letzte Welle |
 | `staende` | Spielstände zu verschiedenen Zeitpunkten (zweite Welle) | `data/saves/`, Ladeseite in `menus.gd` |
 
@@ -43,3 +44,20 @@ Braucht ein Strang eine Änderung in einer fremden Datei: klein halten, mit Komm
   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` und
   `Claude-Session: https://claude.ai/code/session_01AJXXnHWJBXfWhsU7ZJwTQb`
 * Bericht am Ende: was gebaut ist, Messwerte vorher und nachher, Prüfungen mit Zahlen, Pfade der Bilder, was nicht geprüft oder offen ist. Ehrlich.
+
+## Letzte Welle: Gefühl (Strang `gefuehl`)
+
+Wunsch des Spielers: „Am Ende nochmal mehr fühlen lassen wie GTA 6. Dass man wirklich das Gefühl hat, man ist in einem Open-World-Game, kann alles machen,
+in Köln gespielt, im Untergrund.“ Startet erst auf dem zusammengeführten Stand und **verbindet**, was da ist, statt neue Einzelsysteme zu stapeln:
+
+1. **Selbst spielen und eine Mängelliste führen:** drei Wege von je etwa 20 Spielminuten (dealen, Ärger mit der Polizei, nur herumstreunen), jede Stelle notieren, an der die Welt leer, stumm oder unlogisch ist.
+2. **Welt reagiert:** Leute kommentieren Auto, Waffe, Prügelei und Ruf; Zeugen filmen; Streit, Straßenmusik, Taschendieb, Panne, Unfall, Razzia bei anderen, Deal in der Gasse als kleine Zufallsereignisse, in die man eingreifen kann; höchstens eins gleichzeitig in der Nähe.
+3. **Alles anfassbar:** die nächsten zehn Dinge, die man im Vorbeigehen versucht (Automat, Bank, Kippe, Klingel, Mülltonne, Büdchen-Kölsch, Radio, Taxi, Bahn, Rad), tun etwas Sinnvolles.
+4. **Übergänge ohne Bruch:** Einsteigen, Türen, Handy, Verhandlung, Verhaftung, Tod, Aufwachen in der Wohnung; Kamera und Ton gehen mit.
+5. **Klang und Licht:** Stadtbett je Ort und Uhrzeit, Radiosender mit erfundenen Moderationen, Musik zieht bei Fahndung an; Stimmung je Tageszeit (goldene Stunde, nasse Nacht mit Neon).
+6. **Anfang:** Aufwachen in der Wohnung, ein Auftrag, der in zehn Minuten durch alles führt (Hof, Büdchen, erster Deal, Bahn, erstes Auto, erster Ärger).
+7. **Köln:** Ton, Sprüche, Orte, Büdchen, Kölsch, Bahn; alles erfunden benannt.
+
+Regeln: erst Fehler und Brüche, dann Neues; keine schlechtere Bildzeit; eigene Grafik, Musik und Texte, nichts von Rockstar übernehmen.
+
+**Reihenfolge am Ende:** zusammenführen, `wohnung`, `gefuehl`, `leistung2`, `staende`, Schlussprüfung.
