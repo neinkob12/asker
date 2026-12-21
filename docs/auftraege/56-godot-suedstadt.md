@@ -13,6 +13,10 @@ Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
 | `kleinleben` | Müll, Kleinkram, Münzen und Scheine zum Aufheben | neues System `scripts/finds/`, `litter.gd` |
 | `laeden` | Läden wie in echt | `tools/fetch_places.py`, `build_shops.py`, `shopfront.py`, `data/shops.json`, `shop_kinds.json`, `scripts/shops/`, `docs/recherche/laeden-*` |
 | `verfolgung` | Polizei steckt nicht mehr im Stau, geklaute Streifenwagen, Mannschaftswagen, Sirenen im Takt (Rückmeldung vom 21.12. abends) | `traffic_sim.gd`, `traffic_emergency.gd`, `scripts/carjack/`, Verhalten in `scripts/wanted/` (Vorrat und Tempo: `tempo`) |
+| `handel` | Dealen, Handy, Verhandeln, Sorten, Lieferanten, Aufträge (Wunsch vom 21.12. abends) | neues System `scripts/deal/`, `trade_session.gd`, `customers.gd`, `kiosk.gd`, `shop.gd`, `spots_data.gd`, Handel in `balance.gd` und `game_state.gd` |
+| `figuren` | Menschen mit richtigem Körper, Rennen und Flucht | `person_*.gd`, `ped_anim.gd`, `pose_*.gd`, `scripts/figures/`, `tools/build_people.py` |
+| `wohnung` | Eigene Wohnung mit Hof in der Elsaßstraße (nach `karte`) | neues System `scripts/home/` |
+| `leistung2` | Leistung im Ganzen, nachdem alles zusammengeführt ist | alles, letzte Welle |
 | `staende` | Spielstände zu verschiedenen Zeitpunkten (zweite Welle) | `data/saves/`, Ladeseite in `menus.gd` |
 
 Braucht ein Strang eine Änderung in einer fremden Datei: klein halten, mit Kommentar „Auftrag 56“, im Bericht nennen.
