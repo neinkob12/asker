@@ -8,6 +8,7 @@ extends Node
 ## Stellwerte stehen unten; `--passengers=0` schaltet es ab.
 
 const B := preload("res://scripts/life/traffic/traffic_balance.gd")
+const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 const NEAR := 70.0                        # nur Halte näher am Betrachter bekommen Figuren
 const WAIT_MAX := 3                       # so viele warten höchstens an einer Haltestelle
 const ALIGHT_MAX := 3
@@ -50,6 +51,8 @@ func setup(sys: Node) -> void:
 	var args: Dictionary = sys.game.get("args") if sys.game != null and sys.game.get("args") != null else {}
 	enabled = String(args.get("passengers", "1")) != "0"
 	_build_sites()
+	if enabled:
+		FigureReserve.register(system.game, "busgast", self, 4, 33000)
 
 
 ## Haltestellen aus den Buslinien des Netzes: Haltepunkt (Front des Busses) als Ort und Fahrtrichtung.
@@ -386,15 +389,19 @@ func _spawn_alighting(v: TrafficVeh, r: RandomNumberGenerator, i: int) -> void:
 	stats["alighted"] += 1
 
 
+## Fertig aus dem Vorrat (Auftrag 56, `tempo`); wer gerade noch sichtbar im Wagen saß (`seed_value`), wird mit demselben Aussehen gebaut.
 func _make(pos: Vector3, look_dir: Vector2, seed_value := -1) -> Pedestrian:
-	var ped := Pedestrian.new()
+	var ped: Pedestrian
+	if seed_value >= 0:
+		ped = Pedestrian.new()
+		add_child(ped)
+		ped.setup(seed_value, {}, "civil")
+		ped.global_position = pos
+	else:
+		ped = FigureReserve.civilian(system.game, "busgast", self, 33000 + _next_seed, pos)
 	ped.name = "Busgast%d" % _next_seed
-	add_child(ped)
-	var sd: int = seed_value if seed_value >= 0 else 33000 + _next_seed
-	ped.setup(sd, {}, "civil")
-	ped.set_meta("seed", sd)
+	ped.set_meta("seed", int(ped.rng.seed))
 	_next_seed += 1
-	ped.global_position = pos
 	var yaw := atan2(-look_dir.x, -look_dir.y)
 	ped.rotation.y = yaw
 	ped.look_yaw = yaw

@@ -37,6 +37,17 @@ var punch_cooldown := 0.0
 var invuln_left := 0.0        # Auftrag 55 (`actions`): Unverwundbarkeit beim Ausweichen, Sekunden; `take_damage` tut dann nichts
 var attack_hooked := false    # Auftrag 55 (`actions`): das System übernimmt die linke Maustaste (Schlag beim Loslassen, Wurf), `_punch` kommt über `punch_now`
 var punch_side := 1
+# Faustschlag (Auftrag 56): Reihe der Schläge, laufender Schlag, Schritt in den Schlag, Rutschen der Getroffenen
+var punch_kind := ""          # Art des Schlags, der gerade auf sein Trefferbild wartet ("" = keiner)
+var _chain := 0
+var _chain_t := 0.0
+var _chain_side := 0            # Hand des nächsten Schlags
+var _last_kind := ""
+var _punch_rng := RandomNumberGenerator.new()      # nur für die Schlagart, unabhängig vom Spielzufall
+var _lunge_left := 0.0        # Restweg des Schritts nach vorn (m)
+var _lunge_speed := 0.0
+var _lunge_dir := Vector3.ZERO
+var _slides: Array = []       # {ped, vel, left}: Getroffene rutschen ein Stück weg
 var blocking := false
 var ray: RayCast3D
 var focus: String = ""        # Hinweistext für die Anzeige
@@ -87,6 +98,7 @@ func _ready() -> void:
 	hands = Hands.new()
 	hands.name = "Hands"
 	camera.add_child(hands)
+	hands.strike_contact.connect(_on_strike_contact)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -97,6 +109,9 @@ func set_active(on: bool) -> void:
 	collision_layer = 2 if on else 0
 	collision_mask = (1 | 4 | 8 | PhysProps.LAYER) if on else 0      # im Auto darf der unsichtbare Spieler nichts anstoßen
 	velocity = Vector3.ZERO
+	punch_kind = ""
+	_lunge_left = 0.0
+	_slides.clear()
 	set_physics_process(on)
 	if on:
 		camera.make_current()
@@ -169,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		camera.rotation.x = sin(Time.get_ticks_msec() * 0.05) * 0.03 * damage_shake
 	else:
 		camera.rotation.x = 0.0
+	camera.rotation.y = 0.0
 	# Fäuste (mit gezogener Waffe: rechte Maustaste zielt, linke schießt `Armory`)
 	punch_cooldown -= delta
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -181,7 +197,11 @@ func _physics_process(delta: float) -> void:
 	head.rotation.x = pitch + recoil_off
 	camera.fov = lerpf(camera.fov, aim_fov if aiming else BASE_FOV, clampf(delta * AIM_FOV_RATE, 0.0, 1.0))
 	hands.set_aim(1.0 if aiming else 0.0)
+	_step_punch(delta)
 	hands.update_motion(delta, moving, bob_t, blocking)
+	# Der Körper geht mit in Schlag, Treffer und Ausweichen (Auftrag 56): die Hände rechnen das, hier kommt es auf die Kamera
+	camera.rotation += hands.cam_rot * (PI / 180.0)
+	camera.position = hands.cam_pos
 	_update_focus()
 	if global_position.y < -15.0:
 		global_position = Vector3(0, 2, 0)
@@ -232,27 +252,92 @@ func _try_step(motion: Vector3) -> void:
 
 
 ## Ein Schlag von außen ausgelöst (System `actions`: schwerer Schlag beim Loslassen). Gibt false zurück, wenn gerade keiner geht.
-func punch_now() -> bool:
+## `power` über 0: schwerer Schlag mit dieser Kraft.
+func punch_now(power := 0.0) -> bool:
 	if not can_act() or weapon_drawn or melee_drawn or blocking or punch_cooldown > 0.0 or hands.is_busy():
 		return false
-	_punch()
+	_punch(power)
 	return true
 
 
-func _punch() -> void:
+## Schlag beginnen (Auftrag 56): Tipp-Schläge sind geschwungen und wechseln Hand und Richtung (`HandFight.MIX`). Getroffen wird genau im Trefferbild der Hände
+## (`_on_strike_contact`), nicht nach einer eigenen Uhr.
+func _punch(power := 0.0) -> void:
 	punch_cooldown = Balance.PUNCH_COOLDOWN
-	punch_side = 1 - punch_side
-	hands.punch(punch_side)
+	if power > 0.0:
+		punch_kind = "heavy"
+		punch_side = int(HandFight.data(punch_kind)["side"])
+		_chain = 0
+		_chain_t = 0.0
+		_chain_side = 0
+	else:
+		# Links und rechts im Wechsel, die Richtung würfelt ein eigener Würfel (von der Seite, von unten, von oben, in den Körper);
+		# nie zweimal dieselbe Art. Wer schnell nachsetzt, landet mit dem dritten Schlag einen starken.
+		if _chain_t <= 0.0:
+			_chain = 0
+		punch_side = _chain_side
+		_chain_side = 1 - _chain_side
+		_chain = (_chain + 1) % 3
+		punch_kind = HandFight.next_kind(_punch_rng, _last_kind, _chain == 0)
+		_chain_t = HandFight.CHAIN_WINDOW
+	_last_kind = punch_kind
+	hands.punch(punch_side, punch_kind, power, _begin_lunge())
 	punched.emit()
 	Sfx.play("whoosh", -2.0)
-	# Der Schlag trifft in der Mitte der Bewegung
-	await get_tree().create_timer(0.12).timeout
-	if not is_inside_tree() or not active:
-		return
-	_resolve_punch()
 
 
-func _resolve_punch() -> void:
+func _on_strike_contact(kind: String, side: int, power: float) -> void:
+	if kind != punch_kind:
+		return                    # Wurf oder Schubsen: die Wirkung kommt vom System `actions`
+	punch_kind = ""
+	if active:
+		_resolve_punch(kind, side, power)
+
+
+## Steht jemand knapp zu weit weg, geht der Körper mit einem kleinen Schritt in den Schlag. Gibt die Tiefe des Trefferpunkts vor der
+## Kamera zurück (m), 0 = wie in den Daten.
+func _begin_lunge() -> float:
+	_lunge_left = 0.0
+	var fwd := -camera.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position + fwd * (Balance.PUNCH_REACH + 0.2), 8 | 1 | 4)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not (hit["collider"] is Pedestrian):
+		return 0.0
+	var ped := hit["collider"] as Pedestrian
+	var to := ped.global_position - global_position
+	to.y = 0.0
+	var dist := to.length()
+	var dir := to / maxf(dist, 0.001)
+	var back := velocity.dot(dir) < -0.5                 # wer zurückweicht, wird nicht nach vorn gezogen
+	if is_on_floor() and not back and not ped.dead and ped.on_feet():
+		_lunge_left = clampf(dist - Balance.PUNCH_STAND, 0.0, Balance.PUNCH_LUNGE)
+		_lunge_dir = dir
+		_lunge_speed = _lunge_left / HandFight.hit_time(punch_kind)
+	return clampf(dist - _lunge_left - 0.32, 0.5, 0.68)
+
+
+## Schritt in den Schlag und Rutschen der Getroffenen, dazu die Uhr der Schlagreihe.
+func _step_punch(delta: float) -> void:
+	_chain_t = maxf(_chain_t - delta, 0.0)
+	if _lunge_left > 0.0:
+		var step := minf(_lunge_speed * delta, _lunge_left)
+		_lunge_left -= step
+		if not can_act() or not is_on_floor() or move_and_collide(_lunge_dir * step) != null:
+			_lunge_left = 0.0
+	for i in range(_slides.size() - 1, -1, -1):
+		var s: Dictionary = _slides[i]
+		var ped := s["ped"] as Pedestrian if is_instance_valid(s["ped"]) else null
+		s["left"] = float(s["left"]) - delta
+		if ped == null or float(s["left"]) <= 0.0 or not ped.on_feet():
+			_slides.remove_at(i)
+			continue
+		ped.move_and_collide((s["vel"] as Vector3) * delta)
+
+
+## Was der Schlag trifft (Prüfskripte rufen das ohne Angaben: gerader Schlag).
+func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
+	var move := HandFight.data(kind)
 	var space := get_world_3d().direct_space_state
 	var from := camera.global_position
 	var fwd := -camera.global_transform.basis.z
@@ -264,6 +349,7 @@ func _resolve_punch() -> void:
 	if not phit.is_empty() and (phit["collider"] as Node).is_in_group("physprops"):
 		PhysProps.kick(phit["collider"] as RigidBody3D, phit["position"], fwd)
 		Sfx.play("thud", -10.0)
+		hands.strike_landed(0.6)
 	var q := PhysicsRayQueryParameters3D.create(from, to, 8 | 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
@@ -279,11 +365,18 @@ func _resolve_punch() -> void:
 			return
 		hit = {"collider": res[0]["collider"]}
 	Sfx.play("punch", -4.0)
+	hands.strike_landed(1.0 + 0.5 * power)
 	var c: Object = hit["collider"]
 	if c is Node3D and ((c as Node).is_in_group("pedestrians") or (c as Node).is_in_group("clerks")):
-		var d := fwd
-		d.y = 0.2
+		# Richtung des Stoßes gehört zum Schlag: gerade nach hinten, beim Haken zur Seite, beim Aufwärtshaken nach oben
+		var push: Vector3 = move["dir"]
+		var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
+		var d := flat * push.z + flat.cross(Vector3.UP) * push.x * (1.0 if side == 1 else -1.0) + Vector3.UP * push.y
 		punch_hit.emit(c, d.normalized())
+		var ped := c as Pedestrian
+		if ped != null and is_instance_valid(ped) and ped.on_feet() and not ped.is_protected() and float(move["push"]) > 0.0:
+			d.y = 0.0
+			_slides.append({"ped": ped, "vel": d.normalized() * float(move["push"]) / Balance.PUNCH_SLIDE_TIME, "left": Balance.PUNCH_SLIDE_TIME})
 	elif c is Node and (c as Node).has_method("take_punch"):
 		# Rad- und Rollerfahrer im Verkehr (Auftrag 55, `riders`): der Körper entscheidet, was der Schlag bewirkt
 		var pd := fwd
@@ -304,6 +397,7 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 		if to_att.length() > 0.01 and fwd.normalized().dot(to_att.normalized()) > 0.35:
 			a *= 1.0 - Balance.BLOCK_REDUCTION
 			Sfx.play("block", -4.0)
+			hands.block_hit(clampf(amount / Balance.PED_PUNCH_DAMAGE, 0.4, 1.6))
 	GameState.hurt(a)
 	damage_shake = 1.0
 	Sfx.play("hit", -2.0)

@@ -171,7 +171,7 @@ func throw_now(held: float) -> Throwable:
 		last_thrown = t
 	thrown_total += 1
 	cooldown = ActionsBalance.THROW_COOLDOWN
-	sys.player.hands.punch(1)
+	sys.player.hands.punch(1, "throw")                # Auftrag 56: Wurfbewegung statt Faustschlag
 	Sfx.play("whoosh", -4.0)
 	Events.send("thrown", {"kind": kind, "speed": speed})
 	_refresh_held()

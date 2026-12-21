@@ -44,7 +44,7 @@ void fragment() {
 	near_fade(FRAGCOORD.xy, VERTEX.z);
 	if (flat_shade > 0.5) {
 		// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
-		vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 		NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	}
 	vec3 shade = pow(COLOR.rgb, vec3(2.2));

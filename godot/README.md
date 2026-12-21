@@ -69,6 +69,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
 | `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted` |
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
+| `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten

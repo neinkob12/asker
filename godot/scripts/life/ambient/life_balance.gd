@@ -6,7 +6,7 @@ extends RefCounted
 
 # --- Schalter (Priorität von oben nach unten) ---
 const WEATHER_ENABLED := true            # Wetter (Zustände, Himmel, nasse Straße)
-const RAIN_FX_ENABLED := true            # Regen als Teilchen um die Kamera
+const RAIN_FX_ENABLED := true            # Regen um die Kamera (ein Netz, bewegt im Shader)
 const LIGHTNING_ENABLED := true          # Blitz und Donner bei Gewitter
 const UMBRELLAS_ENABLED := true          # Schirme, schnelleres Gehen, Unterstellen
 const TRAFFIC_WEATHER_ENABLED := true    # Verkehr bei Regen langsamer und etwas dünner
@@ -73,14 +73,18 @@ const FLASH_SUN := 2.2                   # und so viel Sonne
 const FLASH_FADE := 5.5                  # Abklingen des Blitzes je Sekunde
 
 # --- Wetter: Regen als Teilchen ---
-const RAIN_MAX_PARTICLES := 2600         # harte Obergrenze (bei Gewitter); weniger Regen = weniger Teilchen (amount_ratio)
-const RAIN_AREA := 22.0                  # Kantenlänge der Regenfläche um die Kamera (m)
-const RAIN_HEIGHT := 11.0                # so hoch über der Kamera fallen die Tropfen an
+const RAIN_MAX_PARTICLES := 2200         # so viele Striche hat das Netz (Gewitter: alle); weniger Regen zeigt nur den ersten Teil
+const RAIN_AREA := 24.0                  # Kantenlänge des Regenkastens um die Kamera (m); größer = dünner
+const RAIN_HEIGHT := 12.0                # Höhe des Kastens
+const RAIN_BELOW := 3.5                  # so weit reicht er unter die Kamera (Augenhöhe plus Bordstein)
 const RAIN_SPEED := 17.0                 # Fallgeschwindigkeit (m/s)
-const RAIN_LIFETIME := 0.95              # Lebensdauer; RAIN_SPEED × LIFETIME muss die Höhe über Kamera + Augenhöhe schaffen
-const RAIN_DROP_LENGTH := 0.55           # Länge eines Tropfens (Strich, m)
-const RAIN_DROP_WIDTH := 0.014
-const RAIN_ALPHA := 0.38
+const RAIN_DROP_LENGTH := 0.62           # Länge eines Strichs (m)
+const RAIN_DROP_WIDTH := 0.010
+const RAIN_ALPHA := 0.46
+const RAIN_NIGHT_BRIGHTNESS := 0.5     # nachts ist der Regen so viel dunkler (1 = wie am Tag); die Laternen hellen ihn auf
+const RAIN_LAMP_GLOW := 1.3              # wie stark er im Schein einer Laterne leuchtet (0 = gar nicht)
+const RAIN_LAMP_RANGE := 7.5             # so weit reicht der Schein im Regen (m)
+const RAIN_LAMP_TICK := 0.4              # die nächsten Laternen so oft neu suchen (Sekunden)
 const RAIN_MIN_SHOWN := 0.06             # unter dieser Stärke gibt es noch keinen sichtbaren Regen
 
 # --- Wetter: Gewitter ---
@@ -124,11 +128,13 @@ const TRAFFIC_DENSITY_RAIN := 0.75       # Dichte-Faktor bei Regen 1
 
 # --- Menschen am Platz ---
 const PEOPLE_RANGE := 90.0               # nur Figuren innerhalb dieser Entfernung vom Spieler bleiben da; weiter weg werden sie abgebaut
+const PEOPLE_RESERVE := 5                # so viele Straßenmenschen stehen fertig gebaut bereit (`figure_reserve.gd`)
 const PEOPLE_BUDGET := 14                # alle Figuren dieses Systems zusammen (zusätzlich zu den Passanten und Kunden)
 const ORPHAN_MIN_SECONDS := 20.0         # eine vom Spiel übernommene Figur (umgehauen, geflohen) bleibt mindestens so lange
 const ORPHAN_FAR := 60.0                 # dann wird sie entfernt, sobald sie weiter weg und nicht im Bild ist
 const ORPHAN_MAX_SECONDS := 300.0        # spätestens nach so langer Zeit (wenn gerade niemand hinsieht)
 const PEOPLE_POP_SAFE := 45.0            # näher als das erscheint niemand im Bild (nur hinter dem Spieler oder um die Ecke)
+const PEOPLE_SCARED_PAUSE := 20.0        # nach einem Schreck (jemand flieht, liegt) kommt so viele Sekunden niemand Neues dazu
 const PEOPLE_TICK := 2.0                 # Sekunden zwischen zwei Planungsdurchgängen
 const CAFE_GUESTS_MAX := 4               # Gäste an den Tischen draußen (Stühle aus der Welt)
 const CAFE_HOURS := [10.0, 22.0]         # so lange sitzen Gäste draußen (nicht bei Regen)

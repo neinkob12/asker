@@ -36,7 +36,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 ## Kleine Eingriffe außerhalb des Ordners
 
 * `player.gd`: `invuln_left` (Unverwundbarkeit, `take_damage` tut dann nichts), `attack_hooked` (das System übernimmt die linke Maustaste),
-  `punch_now()` (ein Schlag von außen). Ohne das System bleibt alles wie vorher.
+  `punch_now(power := 0)` (ein Schlag von außen, mit Kraft ein schwerer). Ohne das System bleibt alles wie vorher.
 * `weapons/armory.gd`: `shot_exclude` (Körper, durch die ein Schuss geht) und `car_ok_fn` (Callable): Im Auto steckt die Waffe nur weg, wenn es `false` meldet; sonst überlässt das Arsenal
   Schießen und Nachladen im Auto dem System `actions`.
 * `crime/crime_balance.gd` und `wanted/wanted_balance.gd`: Verbrechen `robbery_ped` und `pickpocket`.
@@ -95,6 +95,12 @@ Kraft um (Ragdoll). Der dritte Tipp-Schlag in `COMBO_WINDOW` Sekunden ist ×1,7 
 Der Zuschlag kommt über das Ereignis `punch_hit` des Kerns, der den normalen Schaden schon verteilt hat. Die Ausdauer (kleiner Balken
 unten links, blendet aus) sinkt beim Sprinten und bei diesen Zügen und wächst von selbst; ohne Rest gibt es keinen schweren Schlag, kein
 Ausweichen und kein Schubsen.
+
+Wie es sich anfühlt (Auftrag 56, Bewegungen in `haende.md`, Abschnitt „Faustkampf“): Beim Halten holt die rechte Faust ab
+`HEAVY_SHOW_HOLD` sichtbar aus. Schaden, Ton und Stoß fallen genau im Trefferbild der Hände (`strike_contact`), das gilt auch fürs Schubsen mit F
+(`begin_shove`; `shove()` wirkt sofort). Ein Tipp in den letzten `PUNCH_BUFFER` Sekunden des Cooldowns geht nicht verloren. Der Spieler geht
+mit bis zu `Balance.PUNCH_LUNGE` (0,7 m) in den Schlag, wenn jemand knapp zu weit weg steht (nicht beim Zurückweichen, nicht in der Luft), und
+Getroffene rutschen je nach Schlag 10 bis 20 cm weg, beim Haken zur Seite, und ihr Kopf fliegt in Schlagrichtung.
 
 ## Ereignisse
 

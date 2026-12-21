@@ -10,6 +10,7 @@ extends Node
 ## `flee` (Schuss, Bedrohung) · `down` (gefallen, bewusstlos, tot; verschwindet, sobald die Figur woanders neu erscheint).
 ## Niemand steht näher als `PAX_AXIS_MIN` an der Gleisachse. Startangabe `--passengers=0` schaltet alles ab.
 
+const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 
 var tram: Node
@@ -41,6 +42,7 @@ func setup(t: Node) -> void:
 	_rng.seed = B.SEED + 77
 	Events.on("weapon_fired", _on_shot)
 	Events.on("tram_hit", _on_tram_hit)
+	FigureReserve.register(game, "fahrgast", self, 4, 31000)
 
 
 func _exit_tree() -> void:
@@ -232,15 +234,19 @@ func _roll_targets() -> void:
 
 # ------------------------------------------------------------------------------------------------ Figuren anlegen
 
+## Fertig aus dem Vorrat (Auftrag 56, `tempo`); wer gerade noch sichtbar im Wagen saß (`seed_value`), wird mit demselben Aussehen gebaut.
 func _make(pos: Vector3, yaw: float, seed_value := -1) -> Pedestrian:
-	var ped := Pedestrian.new()
+	var ped: Pedestrian
+	if seed_value >= 0:
+		ped = Pedestrian.new()
+		add_child(ped)
+		ped.setup(seed_value, {}, "civil")
+		ped.global_position = pos
+	else:
+		ped = FigureReserve.civilian(game, "fahrgast", self, 31000 + _next_seed, pos)
 	ped.name = "Fahrgast%d" % _next_seed
-	add_child(ped)
-	var sd: int = seed_value if seed_value >= 0 else 31000 + _next_seed
-	ped.setup(sd, {}, "civil")
-	ped.set_meta("seed", sd)
+	ped.set_meta("seed", int(ped.rng.seed))
 	_next_seed += 1
-	ped.global_position = pos
 	ped.rotation.y = yaw
 	ped.look_yaw = yaw
 	ped.stand_yaw = yaw

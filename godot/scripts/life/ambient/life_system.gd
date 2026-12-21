@@ -62,6 +62,7 @@ func setup(g: Node) -> void:
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_changed)
 	Events.on("shop_left", _on_shop_changed)
+	Events.on("rain_shelter", _on_rain_shelter)
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
 	print("Straßenleben: Wetter %s, Teile %s" % [model.state if model != null else "aus", parts.keys()])
 
@@ -170,6 +171,13 @@ func _send_event(force_send: bool) -> void:
 	Events.send("weather_changed", d)
 
 
+## Auftrag 56: Wer die Kamera unter ein Dach stellt (Bahn, Bus, Unterstand), sagt `{on = true}`, dann fällt um sie herum kein Regen
+## (der Ton und die Nässe draußen bleiben).
+func _on_rain_shelter(p: Dictionary) -> void:
+	if rain_fx != null:
+		rain_fx.sheltered = bool(p.get("on", false))
+
+
 func _on_shop_changed(_d: Dictionary) -> void:
 	indoor = _inside_shop()
 
@@ -201,7 +209,8 @@ func _process(delta: float) -> void:
 			dn.weather = model.sky_values()
 		var rain := float(model.values["rain"])
 		if rain_fx != null:
-			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor)
+			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor, float(dn.night) if dn != null else 0.0,
+					dn.lamp_lights if dn != null else [], delta)
 		if sound != null:
 			var muffle := B.MUFFLE_INDOOR_DB if indoor else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)
 			sound.set_rain(rain, muffle)

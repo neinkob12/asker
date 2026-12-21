@@ -9,6 +9,7 @@ extends Node3D
 const FLASH_STEP := 0.09                 # s: ein Schritt des Blitzmusters (Doppelblitz je Seite, dann die andere)
 const FLASH_PATTERN := [1, 0, 1, 0, 2, 0, 2, 0]   # 1 = linke Seite (blau), 2 = rechte Seite, 0 = dunkel
 const FLASH_PERIOD := 0.34               # nur noch Kompatibilität (Prüfungen lesen sie)
+const LIGHT_FADE_FROM := 55.0            # m bis zur Kamera
 const LIGHT_RANGE := 11.0
 const LIGHT_ENERGY := 2.4
 const SIREN_RANGE := 170.0               # m: so weit ist die Sirene zu hören
@@ -126,8 +127,11 @@ static func roof_of(model: String) -> Dictionary:
 	var mesh := CarModels.merged(model)
 	var top := 0.0
 	var front_z := 99.0
+	var verts: Array[PackedVector3Array] = []           # nur einmal von der Grafikkarte holen (Auftrag 56)
 	for si in mesh.get_surface_count():
-		for v in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+		verts.append(mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX])
+	for list in verts:
+		for v in list:
 			top = maxf(top, v.y)
 			front_z = minf(front_z, v.z)
 	var z0 := 99.0
@@ -135,8 +139,8 @@ static func roof_of(model: String) -> Dictionary:
 	var hw := 0.0
 	var front_h := 0.0
 	var side_x := 0.0
-	for si in mesh.get_surface_count():
-		for v in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+	for list in verts:
+		for v in list:
 			if v.y > 0.55 and v.y < 0.92 and absf(v.z) < 1.4:
 				side_x = maxf(side_x, absf(v.x))     # Flanke auf Türhöhe (ohne Spiegel und Radkästen darüber)
 			if v.y > top - 0.05:
@@ -257,6 +261,9 @@ func setup(v: TrafficVeh) -> void:
 	_light.light_energy = 0.0
 	_light.light_color = Color(0.25, 0.4, 1.0)
 	_light.shadow_enabled = false
+	_light.distance_fade_enabled = true      # Auftrag 56: ferne Blaulichter leuchten nur noch selbst, ohne die Umgebung anzustrahlen
+	_light.distance_fade_begin = LIGHT_FADE_FROM
+	_light.distance_fade_length = 15.0
 	_light.position = _bar_pos + Vector3(0.0, 0.45, 0.0)
 	add_child(_light)
 	_siren = AudioStreamPlayer3D.new()
