@@ -48,8 +48,11 @@ void boden_probe(vec2 p, float px, float n1, float n2, inout vec3 albedo, inout 
 	if (kind == 0 || kind == 6) {
 		zwei_lagen(p, 4.04, M_ASPHALT, c, s);
 		vec3 base = vec3(0.13, 0.127, 0.123) * macro;
+		// Zustand je Gegend (über gut 100 m): 1 = alt und geflickt wie am Platz, 0 = fast neu
+		float zustand = smoothstep(0.3, 0.6, vnoise(p * 0.0085 + 59.0));
 		// alte Decke mit Rissen
-		float alt = smoothstep(0.54, 0.6, vnoise(p * 0.075 + 11.0));
+		float schwelle = mix(0.8, 0.54, zustand);
+		float alt = smoothstep(schwelle, schwelle + 0.06, vnoise(p * 0.075 + 11.0));
 		if (alt > 0.0) {
 			vec3 rc = mat_farbe(p / 3.0, M_ASPHALT_RISS);
 			c = mix(c, rc * 0.92, alt);
@@ -58,7 +61,7 @@ void boden_probe(vec2 p, float px, float n1, float n2, inout vec3 albedo, inout 
 		// Flicken: rechteckige Stücke neuerer Asphalt mit Teernaht
 		vec2 fc = floor(p / vec2(5.3, 4.1));
 		float fh = hash21(fc + 17.0);
-		if (fh < 0.24) {
+		if (fh < mix(0.06, 0.24, zustand)) {
 			vec2 fq = (fract(p / vec2(5.3, 4.1)) - 0.5) * vec2(5.3, 4.1);
 			vec2 half_s = vec2(0.6 + 1.5 * hash21(fc + 3.0), 0.45 + 1.1 * hash21(fc + 8.0));
 			vec2 dq = abs(fq + (vnoise(p * 3.0) - 0.5) * 0.06) - half_s;
@@ -282,7 +285,7 @@ void fragment() {
 		albedo = mix(mix(vec3(0.07), base, 0.88), mix(vec3(0.07), base, smoothstep(0.006, 0.018 + fwidth(d) * 1.6, d)), f_mid);
 		rough = mix(0.8, 0.4, wetness * 0.8);
 	}
-	float probe = probe_maske(p);
+	float probe = probe_maske();
 	if (probe > 0.002) {
 		// Karte: x nach Osten, oben im Bild = −z. Senkrechte Seiten (Bordstein) bekommen ihre Karte von der Seite.
 		vec3 ng = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

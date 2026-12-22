@@ -37,7 +37,7 @@ void fragment() {
 	vec3 albedo = mix(vec3(0.07, 0.065, 0.06), base, smoothstep(0.012, 0.03, d));
 	albedo *= 1.0 - 0.35 * exp(-max(v_world.y - 0.14, 0.0) * 0.7) * vnoise(p * 2.0);
 	float rough = 0.95;
-	float probe = probe_maske(v_world.xz);
+	float probe = probe_maske();
 	if (probe > 0.002) {
 		// Tuff und Trachyt der Torburg: Quader aus der Karte, darüber große Verfärbungen, Ruß unter Vorsprüngen, Moos am Fuß
 		vec2 uv = vec2(p.x, -p.y) / 2.6;
