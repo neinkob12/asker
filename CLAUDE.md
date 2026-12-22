@@ -557,6 +557,11 @@ Auftrag 58 (Godot: neue Gegenstände, 22.12.2026, `docs/auftraege/58-godot-gegen
 Warentütchen neu, nach der Zustimmung des Spielers auch alle übrigen Waffen, Wurfdinge, Kasten, Geld, Geldbörse, Sporttasche (`scripts/items/`: `item_look.gd`, `item_view.gd`; `assets/items/`,
 gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw. `-- --gegenstaende=0`. Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
 verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Probe an Severin- und Elsaßstraße (56 Häuser) mit
+Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
+Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
+**Ganze Karte (`--alles`) erst nach dem Ja des Spielers.** Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze
 

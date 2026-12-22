@@ -38,7 +38,17 @@ Rahmungen setzt `build_facades.py` mit denselben Zahlen; `tools/check_facades.gd
 
 Das Erdgeschoss behält sein altes Raster: Klingeln, Hausnummern, Kellerfenster und Ladenfronten aus `placement.json` sitzen danach.
 
-@@BENCH@@
+**Zwei Wege verglichen** (`tools/bench_recess.gd`, dieselbe Wand mit 40 Fenstern bildfüllend, Software-Renderer, zweiter Durchgang):
+
+| Weg | Zeichenzeit | Dreiecke | Speicher |
+| --- | --- | --- | --- |
+| Tiefe gerechnet (gewählt) | 141 ms | 2 | unter 1 KB |
+| echte Öffnungen als Netz | 275 ms | 1954 | 229 KB |
+| bisher, gemalte Fenster | 284 ms | 2 | unter 1 KB |
+
+Die Zeiten sind ein Verhältnis auf dem Prozessor, keine Bildrate. Die Fassung mit echten Öffnungen benutzt für die Wand den bisherigen Shader;
+ein Teil des Abstands kommt daher und nicht von den Öffnungen. Sicher ist der Unterschied bei Dreiecken und Speicher: Auf der ganzen Karte
+wären echte Öffnungen mehrere Millionen Dreiecke.
 
 ## Haustypen
 
@@ -51,7 +61,15 @@ auf Kopfhöhe steht nichts weiter als 36 cm vor.
 
 ## Leistung
 
-@@PERF@@
+Gemessen am 22.12.2026 ohne Grafikkarte (`tools/census.gd`, geschätzt für das, was im Blick liegt; Leute und Wagen schwanken je Lauf):
+
+| Standort | Dreiecke im Blick alt / neu | Zeichenaufrufe alt / neu |
+| --- | --- | --- |
+| Severinstraße | 0,28 / 0,30 Mio. | 564 / 619 |
+| Elsaßstraße | 0,36 / 0,43 Mio. | 821 / 850 |
+
+Textur-Speicher unverändert 215 MB. Rechenzeit je Bild ohne Zeichnen (`tools/perf_stress.gd`): stehend 8,6 / 7,2 ms, Fahrt 7,6 / 7,6 ms, längstes
+Bild 19,3 / 21,8 ms (Schwankung zwischen Läufen in dieser Größe). Eine echte Bildrate hat niemand gemessen.
 
 Sichtweiten (Meter): volle Teile bis 42, danach die einfache Fassung; Rohre und Kästen bis 62, Fensterrahmungen bis 85, Balkone, Gauben und
 Schornsteine bis 130. Dahinter trägt der gemalte Rahmen im Shader das Bild. Kleinteile und ferne Rahmungen einer Zelle (32 m) sind zu je
@@ -60,5 +78,6 @@ einem Netz zusammengefasst. Grafikstufe niedrig: keine Zimmer hinter den Scheibe
 ## Prüfen
 
 `tools/check_facades.gd` (Teile an der Wand, Rahmung um die Öffnung, Läden, Türen und Kopfhöhe frei, Abstand zu Laternen und Bäumen,
-Umschalten). `check_world` prüft weiter den alten Stand: Er liegt unverändert daneben. Bilder: `tools/shot_grafik.gd` mit den Blicken `haus`,
+Umschalten). **`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu und überschreibt die Karten-Dateien:** nie neben anderen
+Prüfungen laufen lassen, am besten in einer Kopie. `check_world` prüft weiter den alten Stand: Er liegt unverändert daneben. Bilder: `tools/shot_grafik.gd` mit den Blicken `haus`,
 `severinhoch`, `elsassprobe`, `elsasshaus`, `nah`, dazu `--fassaden=alt` für das Bild vorher.
