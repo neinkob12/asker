@@ -42,6 +42,7 @@ const PROP_RANGE_SMALL := 70.0           # Kleinteile (Hydrant, Poller, Briefkas
 const PROP_RANGE_LANTERN := 135.0        # Laternen sieht man weit
 const FACADE_PART_RANGE := 130.0         # Balkone, Schornsteine, Fallrohre
 const FACADE_PIPE_RANGE := 70.0          # Fallrohre sind dünn: früher aus
+const STREET_SIGN_RANGE := 75.0           # Straßennamen an den Ecken
 const TREE_RANGE := 135.0
 const TUFT_RANGE := 55.0                 # Grasbüschel
 const BUSH_RANGE := 95.0

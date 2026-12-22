@@ -102,6 +102,8 @@ Prüfung: `godot --headless --path godot --fixed-fps 60 --script tools/check_aut
 
 * Jeder Körper schläft nach `PROP_REST_TIME` Ruhe von selbst ein (`PROP_REST_SPEED`, `PROP_REST_SPIN`), Geschwindigkeit gedeckelt auf `PROP_MAX_SPEED`,
   unter `PROP_KILL_Y` kehrt ein durchgefallener Gegenstand an seinen Platz zurück. Schwere Autos schieben wie bisher (Massen in `Balance.PROP_SPECS`).
+* **Fehlt eine Art in der Karte**, gibt es keinen Absturz: Stuhl, Tisch und Obstkiste kommen aus dem Code (`front_models.gd`), der Kasten aus `beer_crate.gd`,
+  alles andere wird ein Klotz mit Warnung (`PhysProps.has_model`).
 * **Parkende Autos ruckeln:** Rammt ein Fahrzeug ein geparktes Auto, kommt das Ereignis `parked_car_hit`; `PhysProps` lässt das Bild des Autos
   (Instanz im MultiMesh) kurz in Stoßrichtung schwingen und sich ein wenig drehen. Die Kollisionsform bleibt fest.
 * **`PHYS_BUDGET`** (150): `PhysBudget.total()` = aktive Gegenstände + abgefallene Teile + 11 je laufende Ragdoll. Über dem Budget aktiviert `PhysProps`

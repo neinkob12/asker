@@ -49,6 +49,7 @@ var car_ok_fn := Callable()        # Auftrag 55 (`actions`): `() -> bool`, die F
 var trigger_override := false      # Prüfskripte: der Abzug bleibt gedrückt (Dauerfeuer, ohne erfasste Maus)
 var _event_gate := -10.0           # Dauerfeuer meldet Schüsse nur alle `AUTO_EVENT_INTERVAL` Sekunden
 var _shot_clock := -10.0           # Zeitpunkt des letzten Schusses (die Streuung klingt erst danach ab)
+var phone_open := false            # Auftrag 56: das Handy ist auf, Ziffern und Q gehören ihm
 var _gate_weapon := ""             # …und nur für dieselbe Waffe (ein Wechsel meldet den ersten Schuss sofort)
 
 
@@ -791,7 +792,7 @@ func _physics_process(delta: float) -> void:
 		_abort_charge()
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if game.player_mode() == "" and not hands.is_busy():
+	if game.player_mode() == "" and not hands.is_busy() and not phone_open:
 		if Input.is_action_just_pressed("weapon_toggle"):
 			toggle()
 		for n in range(1, WeaponDefs.ORDER.size() + 1):

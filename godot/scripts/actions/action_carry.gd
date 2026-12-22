@@ -99,7 +99,7 @@ static func _center(rb: RigidBody3D) -> Vector3:
 func hint() -> String:
 	var rb := nearest()
 	if rb == null:
-		return ""
+		return "" if fruit_crate().is_empty() else "E  Obstkiste nehmen"
 	var item := CarryBalance.name_of(String(rb.get("kind")))
 	match CarryBalance.class_of(rb.mass):
 		"heavy":
@@ -116,7 +116,19 @@ func on_interact() -> bool:
 	if sys.player.focus != "" or not sys.throwing.usable():
 		return false
 	var rb := nearest()
+	if rb == null and body == null and try_cd <= 0.0:
+		var found := fruit_crate()
+		if not found.is_empty():
+			rb = (sys.game.get("physprops") as PhysProps).take_fruit_crate(found)
 	return rb != null and pick_up(rb)
+
+
+## Die Obstkiste der Auslage, auf die man gerade schaut (`PhysProps.fruit_crate_at`), sonst leer.
+func fruit_crate() -> Dictionary:
+	var props := sys.game.get("physprops") as PhysProps
+	if not CarryBalance.ENABLED or body != null or props == null:
+		return {}
+	return props.fruit_crate_at(sys.look_ray(1 | 4 | PhysProps.LAYER, CarryBalance.PICK_RANGE + 0.4))
 
 
 ## Nimmt `rb` in die Hände. Zu schwere Dinge gibt es nur als Versuch (true, danach liegt es noch da).

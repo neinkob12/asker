@@ -89,7 +89,7 @@ wird verabschiedet. Wer geht, geht erst weit weg (45 m) und wird erst unsichtbar
 
 | Szene | Wann | Was |
 |---|---|---|
-| Café-Gäste | 10 bis 22 Uhr | setzen sich an die Tische draußen (aus der Platzierung: `table` mit `chair` in 1,3 m), mit dem Sitzablauf der Figuren |
+| Café-Gäste | 10 bis 22 Uhr | setzen sich an die Tische draußen (Ladenfronten, Feld `tables`), mit dem Sitzablauf der Figuren |
 | Gesprächsgruppen | 9 bis 1 Uhr | 2 bis 4 im Kreis, Blick zur Mitte, Gesten und Lachen im Takt (`GROUP_LAUGH_EVERY`) |
 | Raucher | 18 bis 3 Uhr | vor Kneipen, Bars, Clubs (Eingang aus `data/shops.json`), Rauchhaltung |
 | Wartende | 8 bis 23 Uhr | stehen am Ladeneingang und sehen aufs Handy oder telefonieren (höchstens 3 gleichzeitig, selten) |

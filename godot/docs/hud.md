@@ -28,9 +28,28 @@ die Anzeige von GTA 6 ist Stand Dezember 2026 nichts offiziell bestätigt; wir r
 | Mitte | Taste am Gegenstand, Balken (Kasse, Ausrauben), Fadenkreuz | nach Bedarf | `scripts/ui/ui_prompt.gd`, `ui_progress.gd` |
 | Mitte | roter Bogen: aus dieser Richtung kam der Treffer | 1,6 s | `CrimeHud.hurt_from` |
 | oben | Band: Auftrag beginnt, erledigt, gescheitert, verhaftet, gestorben | Ereignis | `scripts/ui/hud_banner.gd` |
+| oben Mitte | Warnung „Motor brennt“ mit Sekunden und Taste (`HudAlert.warn`) | solange der Wagen brennt | `scripts/ui/hud_alert.gd` |
+| links neben dem Tacho | Schalter L Blaulicht, K Sirene, leuchten in Blau (`hud.slot_switches`) | im geklauten Einsatzwagen | `scripts/ui/hud_switches.gd` |
+| in der Welt | Zeichen über Zielen (siehe unten) | Auftrag, Kunde, Ablage | `scripts/game/markers.gd` |
 | oben links | Hinweise für neue Spieler | wie bisher | `scripts/hud.gd` |
 
 `toast()` sortiert selbst: Reine Geldbeträge („+45 €“) zeigt der Geldzähler, `Name: „…“` wird Untertitel, alles andere eine Mitteilung.
+
+Unter der Schwarzblende und bei offenem Rad schweigen die Tastenhinweise (`Hud.quiet`), Sterne und Streifen-Pfeil liegen nie über Schwarz.
+Eine Anzeige eines anderen Systems, die `area()` hat und in der Gruppe `hud_area` steht, prüft `check_hud` mit.
+
+## Ziele in der Welt
+
+Kein Leuchtstrahl: ein kleines Zeichen in fester Bildschirmgröße (17 Punkte nah, 27 weit weg) über dem Ziel, darüber die Entfernung; der Name
+steht nur, wenn man ungefähr hinsieht. Orte haben einen feinen Strich zum Boden, Leute nicht. Am Boden liegt ein dünner Ring (ein
+Zeichenaufruf, ab 30 m weg), der die Straße nicht einfärbt. Näher als 1,6 m ist alles weg, dort steht der Tastenhinweis. Nicht im Bild: ein
+Pfeil am Rand mit der Entfernung.
+
+## Menüs
+
+Pausenmenü, Tasten, Klangprobe, Testmenü, Rückfrage und Missionen stehen frei auf einem Schatten vom linken Rand, Verhandeln und Einkauf
+rechts. Knöpfe (`Glass.button`) sind Schrift mit einer feinen Linie und werden beim Zeigen hell. `add_pause_toggle` landet in der Spalte
+„Einstellungen“, `add_pause_page` bei den großen Einträgen. Ein Hauptmenü gibt es nicht, das Spiel startet direkt auf dem Platz.
 
 ## Karte
 
@@ -101,6 +120,9 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
 
 - `tools/check_hud.gd`: in 35 Zuständen und sieben Auflösungen (960 × 540 bis 3840 × 2160, auch 21:9) überlappt nichts und nichts ragt aus
   dem Bild; dazu Wege, Wegpunkt, Mitteilungen, Geldzähler und Rad. Dauert Sekunden, ohne die Stadt.
+- `tools/check_ui_input.gd`: drückt im laufenden Spiel echte Tasten und Maustasten (Rad, Handy, Karte, Menüs, Handel, im Auto, im
+  Einsatzwagen, beim Sterben) und prüft danach Mausfang, Zeit und Blick. Braucht ein Fenster (`xvfb-run`), rund acht Minuten auf
+  Software-Grafik; mit `--out=` entstehen dabei die Bilder `spiel_*.jpg`.
 - `tools/shot_hud.gd`: dieselben Zustände als Bilder über einem Spielbild (`--bg`). Ein neuer Zustand kommt in `tools/hud_fixture.gd`.
 - `tools/perf_hud.gd`: Zeichenaufrufe und Zeit. Vorher und nachher auf demselben Rechner (Software-Grafik, 1080p):
 
@@ -111,4 +133,4 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
   | alles eingeblendet | 98 → 100 | 6843 → 942 | 0,37 → 0,33 ms |
 
   Dazu die Karte, 31 Zeichenaufrufe je Neuzeichnung, nur wenn sie sich bewegt. Auf einer echten Grafikkarte nicht gemessen.
-- Bilder: `docs/bilder/hud/`.
+- Bilder: `docs/bilder/hud/`; `spiel_*.jpg` sind aus dem laufenden Spiel, die übrigen aus `shot_hud.gd` und `shot_deal.gd`.

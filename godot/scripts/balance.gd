@@ -104,6 +104,9 @@ const GIVE_UP_MONEY_MIN := 100.0
 const PROP_ACTIVATE_RADIUS := 45.0   # nur so nah am Spieler gibt es Körper; weiter weg bleibt es ein MultiMesh
 const PROP_DEACTIVATE_RADIUS := 62.0
 const PROP_MAX_ACTIVE := 90          # Obergrenze gleichzeitiger Körper (Draw Calls: je einer)
+const FRONT_REACH := 2.8                 # so nah am Spieler (m) werden Stühle und Tische der Lokale zu Körpern (Auftrag 56) …
+const FRONT_LOOKAHEAD := 0.6         # … unterwegs um den Weg dieser Sekunden weiter (Auto)
+const FRONT_KEEP := 25.0             # verrückte bleiben bis hierhin Körper, danach nur noch Bild
 const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
 	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
 	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
@@ -115,6 +118,7 @@ const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verklei
 	"cone": {"mass": 3.0, "friction": 0.6, "bounce": 0.2, "shrink": Vector3(0.85, 0.98, 0.85)},
 	"aframe": {"mass": 7.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
 	"crate": {"mass": 14.0, "friction": 0.6, "bounce": 0.08, "shrink": Vector3(1.0, 1.0, 1.0)},
+	"fruitcrate": {"mass": 7.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.98, 0.95, 0.98)},
 	"bottle": {"mass": 0.4, "friction": 0.35, "bounce": 0.25, "shrink": Vector3(1.0, 1.0, 1.0)},
 }
 const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spielers übernimmt ein angerempelter Körper je Schritt

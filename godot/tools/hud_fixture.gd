@@ -24,6 +24,7 @@ var actions_hud: ActionsHud
 var carjack_hud: CarjackHud
 var wanted: WantedHud
 var wheel: Node
+var alert: HudAlert
 var cam: Camera3D
 var state := ""
 var _cop: Node3D
@@ -159,6 +160,8 @@ func build(background: Texture2D = null) -> void:
 	carjack_hud = CarjackHud.new()
 	add_child(carjack_hud)
 	carjack_hud.setup()
+	alert = HudAlert.new()
+	hud.add_child(alert)
 	wanted = WantedHud.new()
 	add_child(wanted)
 	wanted.setup(cam)
@@ -225,6 +228,8 @@ func clear() -> void:
 	hud.show_help = false
 	hud.help_panel.visible = false
 	hud.fps_label.visible = false
+	hud.slot_switches.set_items([])
+	alert.off()
 	hud.subtitle.visible = false
 	for t in hud.toasts.get_children():
 		t.queue_free()
@@ -361,8 +366,10 @@ func apply(name: String) -> void:
 				car.damage = 88.0
 				car.burning = true
 				hud.set_speed("23 km/h")
+				alert.warn("Motor brennt", "E  Aussteigen", 4)
 			if name == "auto_fahndung":
 				car.damage = 45.0
+				hud.slot_switches.set_items([["L", "Blaulicht", true], ["K", "Sirene", false]])
 				hud.set_speed("112 km/h")
 				_weapon("smg")
 				_set_wanted(4)
@@ -462,7 +469,7 @@ func rects() -> Dictionary:
 	if actions_hud.panel.visible:
 		out["Balken Aktion"] = actions_hud.panel.get_global_rect()
 	if actions_hud.held_label.visible and actions_hud.held_label.modulate.a > 0.02:
-		out["In der Hand"] = actions_hud.held_label.get_global_rect()
+		out["In der Hand"] = actions_hud.held_label.area()
 	if hud.side > 0.0:
 		var v := hud.get_viewport().get_visible_rect().size
 		out["Handy"] = Rect2(v.x - hud.side, 0, hud.side, v.y)

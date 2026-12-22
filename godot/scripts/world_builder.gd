@@ -38,6 +38,7 @@ func build() -> void:
 	_add_building_solids()
 	_add_outskirts()
 	_add_gate_and_plaza()
+	_add_shore_and_signs()
 	_add_props()
 	_add_facade_parts()
 	_add_facade_kit()
@@ -108,6 +109,8 @@ func _add_outskirts() -> void:
 		if mi == null:
 			continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.name == "frachter":
+			_sail(mi)
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
 			if m == null:
@@ -121,6 +124,52 @@ func _add_outskirts() -> void:
 			else:
 				mi.mesh.surface_set_material(s, Mats.flat_from(m))
 	add_child(root)
+
+
+## Das Frachtschiff zieht langsam den Rhein hinab und beginnt im Dunst von vorn (placement["barge"]: Weg in x und z).
+func _sail(ship: Node3D) -> void:
+	var way: Array = placement.get("barge", [])
+	if way.size() < 2:
+		return
+	var from := ship.position
+	var goal := from + Vector3(way[0], 0.0, way[1])
+	ship.position = from.lerp(goal, 0.45)
+	var tw := ship.create_tween()
+	tw.tween_property(ship, "position", goal, from.distance_to(goal) * 0.55 / BARGE_SPEED)
+	tw.tween_callback(func() -> void:
+		ship.position = from
+		var lap := ship.create_tween().set_loops()
+		lap.tween_property(ship, "position", goal, from.distance_to(goal) / BARGE_SPEED).from(from))
+
+
+## Rheinufer (tools/riverside.py): Poller, Leitern und Treppen an der Kaimauer, dazu das angelegte Schiff. Straßenschilder
+## (tools/street_signs.py): je Zelle ein Netz mit einem gemeinsamen Schriftbild.
+func _add_shore_and_signs() -> void:
+	var shore := (load("res://assets/world/shore.glb") as PackedScene).instantiate() as Node3D
+	shore.name = "Ufer"
+	add_child(shore)
+	for c in shore.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		_fix_prop_materials(mi.mesh as ArrayMesh)
+		if mi.name != "schiff":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_set_range(mi, StreamBalance.PROP_RANGE)
+	var signs := (load("res://assets/world/street_signs.glb") as PackedScene).instantiate() as Node3D
+	signs.name = "Strassenschilder"
+	add_child(signs)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/world/street_signs.png")
+	mat.roughness = 0.6
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for c in signs.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set_range(mi, StreamBalance.STREET_SIGN_RANGE)
 
 
 func _add_bounds() -> void:
@@ -195,6 +244,9 @@ func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
 			Mats.register_emissive(m, 0.05, 3.0)
 		elif m.resource_name == "glass":
 			m.metallic_specular = 0.9
+		elif m.resource_name == "pane":            # getönte Scheibe: durchsichtig, spiegelt den Himmel (Treppen und Pavillon der U-Bahn)
+			m.metallic_specular = 1.0
+			m.roughness = 0.06
 		elif m.emission_enabled == false and m.metallic < 0.3:
 			mesh.surface_set_material(s, Mats.flat_from(m))
 	return mesh
@@ -327,6 +379,7 @@ func _add_facade_parts() -> void:
 
 const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
 const KIT_CELL := StreamBalance.CELL   # Zellen der Fassadenteile (MultiMesh je Art und Zelle): gleich den Zellen des Streamers, damit kein Teil über zwei Zellen reicht
+const BARGE_SPEED := 3.2            # Frachtschiff auf dem Rhein, m/s
 const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
 const KIT_RANGE_DORMER := 130.0
 ## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
@@ -540,9 +593,8 @@ func _add_trees() -> void:
 				var node_name := "Baum%d_%s_%d_%d" % [v, mi.name, ck.x, ck.y]
 				stream.add_lazy(first, func() -> void:
 					var xfs: Array = cell_trees.map(func(t: Dictionary) -> Transform3D:
-						# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
 						var sv: float = t["height"] / model_top
-						return Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8)), at(t["x"], t["y"], CURB)))
+						return Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv, sv, sv)), at(t["x"], t["y"], CURB)))
 					var mmi := multimesh_node(node_name, mesh, xfs)
 					_set_range(mmi, StreamBalance.TREE_RANGE)
 					root.add_child(mmi)

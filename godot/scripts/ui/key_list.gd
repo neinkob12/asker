@@ -15,19 +15,32 @@ static func parse(text: String) -> Array:
 	for line in text.split("\n", false):
 		for part in gap.sub(line, "\t", true).split("\t", false):
 			var m := split.search(part)
-			out.append([m.get_string(1), m.get_string(2)] if m != null else ["", part])
+			if m == null:
+				out.append(["", part])
+			elif m.get_string(1).length() > 22 and not m.get_string(1).contains(" / "):                          # keine Taste, sondern ein Satz: der steht vorn im Text
+				var words := m.get_string(1).split(" ", true, 1)
+				out.append([words[0], "%s: %s" % [words[1], m.get_string(2)]])
+			else:
+				out.append([m.get_string(1), m.get_string(2)])
 	return out
 
 
 func _init(text: String) -> void:
 	add_theme_constant_override("separation", 26)
 	var rows := parse(text)
-	var half := ceili(rows.size() / 2.0)
+	var lines := 0                                   # Spalten nach Höhe teilen, lange Zeilen brechen um
+	for r in rows:
+		lines += _lines_of(r)
+	var half := 0
+	var seen := 0
+	while half < rows.size() and seen < lines / 2.0:
+		seen += _lines_of(rows[half])
+		half += 1
 	for c in 2:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
 		add_child(v)
-		for r in rows.slice(c * half, (c + 1) * half):
+		for r in (rows.slice(0, half) if c == 0 else rows.slice(half)):
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 12)
 			h.add_child(Cap.new(String(r[0])))
@@ -36,6 +49,10 @@ func _init(text: String) -> void:
 			l.custom_minimum_size = Vector2(COLUMN - KEY_WIDTH - 12.0, 0)
 			h.add_child(l)
 			v.add_child(h)
+
+
+static func _lines_of(r: Array) -> int:
+	return ceili(UiStyle.text_width(String(r[1]), 17) / (COLUMN - KEY_WIDTH - 12.0))
 
 
 ## Die Taste rechtsbündig; „Alt + A/D/W/S“ und „C / Bild hoch“ werden einzelne Kappen.

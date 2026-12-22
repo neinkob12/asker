@@ -1,7 +1,7 @@
 class_name Glass
 extends RefCounted
 ## Bausteine für Fenster und Knöpfe (Menüs, Läden, Testmenü …). Seit Auftrag 56 (Strang hud) im Stil der neuen Anzeige: kantige Flächen
-## in Nachtviolett mit einer Linie in der Akzentfarbe, Knöpfe, die beim Zeigen hell werden, Schrift Barlow. Der Name „Glas“ ist
+## in Nachtviolett mit einer Linie in der Akzentfarbe, Knöpfe mit einer feinen Linie, die beim Zeigen hell werden, Schrift Barlow. Der Name „Glas“ ist
 ## geblieben, weil viele Teile ihn nutzen. Farben und Schriften kommen aus `UiStyle` (scripts/ui/ui_style.gd).
 
 const BG := Color(0.055, 0.035, 0.085, 0.66)
@@ -59,12 +59,20 @@ static func button(text: String, size := 17) -> Button:
 	b.add_theme_color_override("font_pressed_color", UiStyle.INK)
 	b.add_theme_color_override("font_hover_pressed_color", UiStyle.INK)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
-	b.add_theme_stylebox_override("normal", style(Color(1, 1, 1, 0.075), 0, 14))
+	b.add_theme_stylebox_override("normal", _button_rest())
 	b.add_theme_stylebox_override("hover", style(UiStyle.WHITE, 0, 14))
 	b.add_theme_stylebox_override("pressed", style(UiStyle.ORANGE, 0, 14))
 	b.add_theme_stylebox_override("disabled", style(Color(1, 1, 1, 0.03), 0, 14))
 	b.custom_minimum_size = Vector2(0, 38)
 	return b
+
+
+## Knopf in Ruhe: keine graue Fläche, nur eine feine Linie darunter; beim Zeigen wird er ganz hell.
+static func _button_rest() -> StyleBoxFlat:
+	var s := style(Color(1, 1, 1, 0.0), 0, 14)
+	s.border_color = Color(1, 1, 1, 0.24)
+	s.border_width_bottom = 2
+	return s
 
 
 ## Schmaler Balken mit schrägen Enden.

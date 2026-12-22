@@ -207,7 +207,7 @@ steht, wartet niemand mehr. Rettungsgasse, Gegenspur, Gleise, Zurücksetzen und 
   `einsatzzug` reicht für einen Zug; ein zweiter bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel). Höchstens `TEAM_LIMIT` Beamte.
 - **Sirenen (`traffic_sirens.gd`):** drei Stimmen, zusammen gestartet und nie einzeln neu, also ein Takt; zu hören sind die nächsten (0, −8, −13 dB).
   Am Einsatzort nach 2,5 s nur noch Blaulicht, im Stand kurze Töne. Der Klang ist weicher (Energie über 1,2 kHz 1,9 % statt 9,7 %).
-- **Sterne** hängen unter dem gemessenen Rand der Uhr und unter dem Hinweis der ersten Minute (`wanted_hud.gd`, `_place`).
+- **Sterne** stehen fest oben rechts (`HUD_TOP`); das Geld rückt darunter, Hinweise stehen oben links (`hud.md`).
 - **Testmenü:** „Mannschaftswagen rufen“, „Streifenwagen zum Fahren“, „Mannschaftswagen zum Fahren“.
 - **Prüfen:** `check_chase` (Dauerlauf und Kreuzungen), `check_emergency` (Sirenen, Klauen, Einsatzzug, Einsteigen, Anzeige); Bilder `shot_chase.gd`.
 

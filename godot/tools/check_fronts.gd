@@ -58,6 +58,47 @@ func _run() -> void:
 	quit(1 if bad > 0 else 0)
 
 
+## Einzelne Stühle, Tische und Obstkisten (greifbar, Auftrag 56): Jedes Stück wird im Netz genau gefunden, und nur seine Ecken gehören dazu.
+func _check_pieces(s: ShopFronts) -> void:
+	s.load_all()
+	var chairs := 0
+	var want := 0
+	for t in s.tables:
+		want += (t[2] as Array).size()
+	var owner := {}
+	for p in s.pieces:
+		var c: Dictionary = p["cell"]
+		var arr := ((c["node"] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var count := 0
+		var box := AABB()
+		for r in p["runs"]:
+			for k in (r[1] as PackedByteArray).size() / 8:
+				var v: int = int(r[0]) + k
+				var key := "%s/%s/%d" % [c["x"], c["z"], v]
+				if owner.has(key):
+					_t(false, "Ecke gehört zu zwei Stücken")
+				owner[key] = true
+				var q: Vector3 = (p["xf"] as Transform3D).affine_inverse() * (verts[v] + (c["node"] as Node3D).position)
+				box = AABB(q, Vector3.ZERO) if count == 0 else box.expand(q)
+				count += 1
+		var model := FrontModels.mesh(p["kind"], int(p["variant"])).get_aabb()
+		var gap := (box.position - model.position).abs() + (box.end - model.end).abs()
+		_t(maxf(gap.x, maxf(gap.y, gap.z)) < 0.09, "%s im Netz wie das Modell (%s, %s)" % [p["kind"], box, model])
+		_t(count == (120 if p["kind"] == "chair" else count) and count > 60, "%s: %d Ecken" % [p["kind"], count])
+		chairs += int(p["kind"] == "chair")
+	_t(chairs == want and s.pieces.size() == want + s.tables.size(), "alle Stühle und Tische sind einzeln da (%d Stühle, %d Tische)" % [chairs, s.tables.size()])
+	var crates := 0
+	var slowest_ms := 0.0
+	for it in s.items:
+		var t0 := Time.get_ticks_usec()
+		var list := s.crates_of(String(it["key"]))
+		slowest_ms = maxf(slowest_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+		crates += list.size()
+	_t(crates > 50 and crates % 6 == 0, "Obstkisten in den Auslagen (%d)" % crates)
+	print("  %d Stühle, %d Tische, %d Obstkisten einzeln (Kisten suchen: höchstens %.1f ms)" % [chairs, s.tables.size(), crates, slowest_ms])
+
+
 ## Datei laden, Netze und Teile prüfen. `shops`: id -> Laden aus shops.json (leer = Musterdatei ohne Läden).
 func _check_file(path: String, shops: Dictionary, min_goods: int) -> void:
 	var s := ShopFronts.new()
@@ -99,6 +140,8 @@ func _check_file(path: String, shops: Dictionary, min_goods: int) -> void:
 			if n.length() > 2e-4 and n.normalized().dot(d.normalized()) < 0.6:       # winzige Flächen kippen durch das Runden der Lage
 				wrong += 1
 		_t(wrong == 0, "Umlauf und Normale passen (%d falsch)" % wrong)
+	if not shops.is_empty():
+		_check_pieces(s)
 	s.update(at + Vector3(5000.0, 0.0, 0.0))
 	_t(s.tris == 0, "weit weg wird alles freigegeben")
 

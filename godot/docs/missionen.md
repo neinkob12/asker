@@ -8,7 +8,7 @@ Speichern.
 
 - **Oben links** steht Titel und aktuelles Ziel (ein Satz), daneben Zähler („2 von 3“) oder Restzeit. Ein neues Ziel blendet auf,
   ein erledigtes steht kurz mit Haken da.
-- **In der Welt** steht über jedem Ziel eine Lichtsäule mit Raute (auch durch Häuser sichtbar). Liegt das Ziel nicht im Bild, zeigt
+- **In der Welt** steht über jedem Ziel ein kleines Zeichen mit Entfernung (auch durch Häuser sichtbar), am Boden ein dünner Ring (`hud.md`). Liegt das Ziel nicht im Bild, zeigt
   ein Pfeil am Bildrand die Richtung, daneben die Entfernung in Metern.
 - **Oben rechts** die Minikarte (dreht sich mit dem Blick, im Auto etwas weiter herausgezoomt). **M** öffnet die große Karte mit
   Legende, **L** die Missions-Übersicht (laufende Mission mit allen Schritten, Angebote, Erledigtes, Kontakte mit Beziehung).
@@ -154,7 +154,7 @@ Events.send("marker_add", {"id": "streife:1", "node": streifen_knoten, "label": 
 Events.send("marker_remove", {"id": "laden:rewe"})
 ```
 
-- `kind`: `mission` (goldene Raute, bekommt zusätzlich Lichtsäule und Bildrand-Pfeil), `shop` (grünes Quadrat), `police` (rotes
+- `kind`: `mission` (goldene Raute, bekommt zusätzlich Zeichen in der Welt und Bildrand-Pfeil), `shop` (grünes Quadrat), `police` (rotes
   Dreieck), `info` (blauer Punkt). Unbekannte Arten werden `info`.
 - Mit `node` folgt der Marker dem Knoten und **verschwindet von selbst**, wenn der Knoten nicht mehr im Baum steht.
 - Dieselbe `id` ersetzt den Marker. Die Polizisten der Gruppe `officers` zeigt die Karte ohnehin.
@@ -255,6 +255,6 @@ timeout 290 godot --headless --path godot --script tools/check_missions.gd
 - Die Zeit läuft nur im laufenden Spiel (nicht in Fenstern); Zeitgrenzen sind Sekunden Spielzeit, nicht Spielstunden.
 - Die Minikarte ist ein Quadrat (kein Kreis). Das Kartenbild ist ein fester Plan des Kiez (Häuser, Straßen, Gleise, Grün); neue Straßen
   erscheinen erst nach `build_map.py`.
-- Missions-Marker, die sehr weit weg sind, kleben am Rand der Minikarte; die Lichtsäule ist 60 m hoch und aus großer Ferne nur in Sichtlinie
-  zu sehen (durch Häuser trägt sie, der Bildrand-Pfeil zeigt immer die Richtung).
+- Missions-Marker, die sehr weit weg sind, kleben am Rand der Minikarte; das Zeichen in
+  der Welt sieht man auch durch Häuser.
 - Orte, die nicht in der Nähe einer begehbaren Fläche liegen, rasten auf die nächste Stelle ein (kann weit weg sein).

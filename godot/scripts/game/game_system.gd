@@ -524,7 +524,7 @@ func _process(delta: float) -> void:
 		game.hud.set_place(nav.net.street_at(Vector2(here.x, here.z)))       # Auftrag 56: Straßenname an der Karte
 
 
-## Setzt die Marker der Kontakte: wer einen Auftrag hat, bekommt Raute und Lichtsäule, alle anderen einen blauen Punkt.
+## Setzt die Marker der Kontakte: wer einen Auftrag hat, bekommt Zeichen und Ring, alle anderen einen blauen Punkt.
 func _refresh_contact_markers() -> void:
 	if contacts == null:
 		return
@@ -553,6 +553,8 @@ func _input(event: InputEvent) -> void:
 		toggle_window("map")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("missions"):
+		if game.hud.slot_switches.visible:                       # Auftrag 56 (hud): im geklauten Einsatzwagen gehört L dem Blaulicht
+			return
 		toggle_window("missions")
 		get_viewport().set_input_as_handled()
 
@@ -569,7 +571,7 @@ func toggle_window(kind: String) -> void:
 		var content := BigMap.build(self, markers)
 		m.open_custom("map", content, 420.0)
 	else:
-		m.open_custom("missions", MissionLog.build_log(self), 540.0)
+		m.open_custom("missions", MissionLog.build_log(self), 540.0, "left")
 
 
 # --- Spielstand ---

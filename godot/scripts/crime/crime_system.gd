@@ -134,6 +134,8 @@ func _wire_events() -> void:
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("weapon_found", _on_weapon_found)
+	Events.on("phone_opened", _on_phone.bind(true))          # Auftrag 56: Ziffern wählen dann Apps, keine Waffen
+	Events.on("phone_closed", _on_phone.bind(false))
 	Events.on("blood_burst", _on_blood_burst)
 	GameState.died.connect(_on_player_down)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
@@ -146,7 +148,13 @@ func _exit_tree() -> void:
 	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("weapon_found", _on_weapon_found)
+	Events.off("phone_opened", _on_phone.bind(true))
+	Events.off("phone_closed", _on_phone.bind(false))
 	Events.off("blood_burst", _on_blood_burst)
+
+
+func _on_phone(_d: Dictionary, on: bool) -> void:
+	armory.phone_open = on
 
 
 ## Eine Waffe von der Straße (Auftrag 56, Ereignis `weapon_found {weapon, draw}`): Latte, Brechstange, Schlagring oder die selbst

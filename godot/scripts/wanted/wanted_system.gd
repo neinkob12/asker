@@ -62,9 +62,6 @@ func setup(g: Node) -> void:
 		hud.name = "Anzeige"
 		add_child(hud)
 		hud.setup(game.player.camera)
-		if game.get("hud") != null:
-			hud.clock_label = game.hud.get("clock_label")
-			hud.tip_panel = game.hud.get("tip_panel")
 	if game.get("patrol") != null:
 		game.patrol.keep_fn = func() -> bool: return level > 0
 		_setup_reserve(game.patrol.reserve)
@@ -1466,6 +1463,7 @@ func _process(_delta: float) -> void:
 	if not enabled or hud == null:
 		return
 	_sync_hud()
+	hud.visible = game.get("hud") == null or game.hud.fade_rect.color.a < 0.5          # Auftrag 56: nicht über der Schwarzblende
 	hud.show_arrow = false
 	if level >= B.ARROW_FROM_LEVEL:
 		var pl := _player_pos()

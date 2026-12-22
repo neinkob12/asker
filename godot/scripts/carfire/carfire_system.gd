@@ -18,8 +18,7 @@ var stats := {"hits": 0, "ignited": 0, "exploded": 0, "evacuated": 0, "cleared":
 var _pending: Array = []           # Kettenreaktion: {id, damage, left, by}
 var _clock := 0.0
 var _tick := 0.0
-var _panel: PanelContainer
-var _label: Label
+var _alert: HudAlert
 var _warned_foot := {}
 
 
@@ -242,8 +241,6 @@ func _on_burning(d: Dictionary) -> void:
 	if not known and (node is Vehicle or node is BurningBus):          # Totalschaden: das Auto hat sich selbst angezündet
 		fires.append({"node": node, "by": "player" if node.get("driven") else "", "blast": -1.0})
 	cars.erase(node.get_instance_id())
-	if node == game.get("current_vehicle"):
-		game.hud.toast("Der Motor brennt! Raus aus dem Wagen!", "bad")
 
 
 func _on_exploded(d: Dictionary) -> void:
@@ -351,46 +348,23 @@ func _build_hud() -> void:
 	layer.layer = 3
 	layer.name = "Brandwarnung"
 	add_child(layer)
-	_panel = PanelContainer.new()
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.45, 0.05, 0.03, 0.88)
-	box.border_color = Color(1.0, 0.55, 0.2)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(10)
-	box.content_margin_left = 22.0
-	box.content_margin_right = 22.0
-	box.content_margin_top = 10.0
-	box.content_margin_bottom = 10.0
-	_panel.add_theme_stylebox_override("panel", box)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.offset_top = 96.0
-	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label = Label.new()
-	_label.add_theme_font_size_override("font_size", 24)
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_panel.add_child(_label)
-	layer.add_child(_panel)
-	_panel.visible = false
+	_alert = HudAlert.new()                          # Auftrag 56 (hud): große Schrift statt rotem Kasten
+	layer.add_child(_alert)
 
 
 ## Im brennenden Auto und zu Fuß direkt daneben: was los ist, und wie viele Sekunden noch bleiben.
 func _update_hud() -> void:
-	var text := ""
 	var own: Variant = game.get("current_vehicle")
 	if own != null and is_instance_valid(own) and own is Vehicle and (own as Vehicle).burning and not (own as Vehicle).has_exploded:
-		text = "MOTOR BRENNT  ·  E aussteigen  ·  %d s" % ceili((own as Vehicle).fire_left())
-	else:
-		var me: Vector3 = game.player_pos()
-		for f in fires:
-			var left: float = f["node"].call("fire_left")
-			if left < PhysicsBalance.EXPLODE_WARN + 1.0 and (f["node"] as Node3D).global_position.distance_to(me) < B.HUD_NEAR:
-				text = "Weg hier, der Wagen explodiert!"
-	_panel.visible = text != ""
-	if text != "":
-		_label.text = text
-		_panel.modulate.a = 1.0 if fmod(_clock, 0.8) < 0.5 else 0.72
-		_panel.reset_size()
+		_alert.warn("Motor brennt", "E  Aussteigen", ceili((own as Vehicle).fire_left()))
+		return
+	var me: Vector3 = game.player_pos()
+	for f in fires:
+		var left: float = f["node"].call("fire_left")
+		if left < PhysicsBalance.EXPLODE_WARN + 1.0 and (f["node"] as Node3D).global_position.distance_to(me) < B.HUD_NEAR:
+			_alert.warn("Weg hier, der Wagen explodiert")
+			return
+	_alert.off()
 
 
 # ====================================================================================================== Testmenü

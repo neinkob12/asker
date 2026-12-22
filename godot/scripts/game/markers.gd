@@ -2,22 +2,24 @@ class_name Markers
 extends Node
 ## Marker für alle (Auftrag 54, Gerüst). Jedes System meldet `Events.send("marker_add", {id, pos | node, label, kind, icon?})` und
 ## `Events.send("marker_remove", {id})`; hier laufen sie zusammen. Minikarte und große Karte lesen `all()`.
-## Missions-Marker (`kind == "mission"`) bekommen zusätzlich eine Lichtsäule mit Raute in der Welt (sichtbar auch durch Häuser)
-## und am Bildrand einen Pfeil mit Entfernung, wenn sie nicht im Bild sind.
+## Ziele (`GameBalance.WORLD_MARKER_KINDS`) stehen zusätzlich in der Welt (Auftrag 56, Strang hud): ein kleines Zeichen über dem Ziel in
+## fester Bildschirmgröße mit einem feinen Strich zum Boden, weit weg etwas größer, in Armlänge weg. Am Boden liegt nur ein dünner Ring,
+## der ab 30 m verschwindet. Keine Säule, nichts färbt Straße oder Leute ein. Nicht im Bild: ein Pfeil am Rand mit der Entfernung.
 ##
 ## Ein Marker mit `node` folgt dem Knoten und verschwindet von selbst, wenn der Knoten nicht mehr im Baum steht.
 
 var _items: Dictionary = {}          # id -> {id, pos?, node?, label, kind}
-var _beams: Dictionary = {}          # id -> Node3D
-var _beam_mats: Dictionary = {}      # id -> Material der Säule (wird in der Nähe durchsichtiger)
+var _rings: Dictionary = {}          # id -> MeshInstance3D, dünner Ring am Boden
 var overlay: MarkerOverlay
 var sys: Node
-var _time := 0.0
 
 const KINDS := ["mission", "shop", "police", "info", "customer", "supplier", "drop", "waypoint", "home"]     # customer bis drop: Handel, home: Wohnung (Auftrag 56)
-const BEAM_ALPHA := 0.3
-const BEAM_FADE_NEAR := 3.0                # näher als das ist die Säule fast unsichtbar
-const BEAM_FADE_FAR := 15.0                # ab hier voll sichtbar
+const RING_NEAR := 1.2                     # näher als das ist der Ring weg (man steht darauf)
+const RING_FAR := 30.0                     # und weiter weg auch
+const HEAD_NODE := 1.98                    # Höhe des Zeichens über einer Person
+const HEAD_PLACE := 1.9                    # über einem Ort
+
+static var _ring_mesh: TorusMesh
 
 
 func setup(system: Node, layer: CanvasLayer) -> void:
@@ -52,12 +54,12 @@ func add(d: Dictionary) -> void:
 	else:
 		item["pos"] = d["pos"]
 	_items[id] = item
-	_sync_beam(id)
+	_sync_ring(id)
 
 
 func remove(id: String) -> void:
 	_items.erase(id)
-	_drop_beam(id)
+	_drop_ring(id)
 
 
 func clear() -> void:
@@ -77,7 +79,7 @@ func all() -> Array:
 	for id in _items:
 		var item: Dictionary = _items[id]
 		var p := _pos_of(item)
-		out.append({"id": id, "pos": p, "label": item["label"], "kind": item["kind"], "icon": item["icon"]})
+		out.append({"id": id, "pos": p, "label": item["label"], "kind": item["kind"], "icon": item["icon"], "follows": item.has("node")})
 	return out
 
 
@@ -105,98 +107,70 @@ func _purge() -> void:
 			remove(String(id))
 
 
-# --- Lichtsäule in der Welt ---
+# --- Ring am Boden ---
 
-func _sync_beam(id: String) -> void:
-	_drop_beam(id)
+func _sync_ring(id: String) -> void:
+	_drop_ring(id)
 	var item: Dictionary = _items[id]
 	if not GameBalance.WORLD_MARKER_KINDS.has(item["kind"]) or sys == null or sys.game == null:
 		return
-	var root := Node3D.new()
-	root.name = "Marker_%s" % id.replace(":", "_")
-	var color := MapDraw.color_of(item["kind"])
-	var beam := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = GameBalance.BEAM_RADIUS * 0.6
-	cyl.bottom_radius = GameBalance.BEAM_RADIUS
-	cyl.height = GameBalance.BEAM_HEIGHT
-	cyl.radial_segments = 8
-	cyl.rings = 1
-	beam.mesh = cyl
-	beam.position.y = GameBalance.BEAM_HEIGHT * 0.5
-	var beam_mat := _glow(Color(color.r, color.g, color.b, BEAM_ALPHA))
-	beam_mat.no_depth_test = false                  # die Säule steht in der Welt; durch Häuser zeigen Raute und Bildrand-Pfeil den Weg
-	beam.material_override = beam_mat
-	_beam_mats[id] = beam_mat
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(beam)
-	var gem := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.24                            # Auftrag 56: klein und schlank, wächst mit der Entfernung (siehe `_process`)
-	sphere.height = 0.74
-	sphere.radial_segments = 4
-	sphere.rings = 2
-	gem.mesh = sphere
-	gem.name = "Raute"
-	gem.position.y = 2.7
-	gem.material_override = _glow(Color(color.r, color.g, color.b, 0.95))
-	gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(gem)
-	sys.game.add_child(root)
-	root.global_position = _pos_of(item)
-	_beams[id] = root
-
-
-func _glow(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
+	if _ring_mesh == null:
+		_ring_mesh = TorusMesh.new()
+		_ring_mesh.inner_radius = 0.56
+		_ring_mesh.outer_radius = 0.6
+		_ring_mesh.rings = 28
+		_ring_mesh.ring_segments = 4
+	var ring := MeshInstance3D.new()
+	ring.name = "Marker_%s" % id.replace(":", "_")
+	ring.mesh = _ring_mesh
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.scale = Vector3(1, 0.4, 1)
+	var m := StandardMaterial3D.new()                 # mit Tiefentest: Beine, Autos und Bordsteine liegen davor
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.no_depth_test = true                 # sichtbar auch hinter Häusern
-	m.albedo_color = c
-	m.render_priority = 5
-	return m
+	m.albedo_color = MapDraw.color_of(item["kind"])
+	ring.material_override = m
+	ring.visible = false
+	sys.game.add_child(ring)
+	ring.global_position = _pos_of(item) + Vector3(0, 0.05, 0)
+	_rings[id] = ring
 
 
-func _drop_beam(id: String) -> void:
-	_beam_mats.erase(id)
-	if _beams.has(id):
-		var b: Variant = _beams[id]
+func _drop_ring(id: String) -> void:
+	if _rings.has(id):
+		var b: Variant = _rings[id]
 		if b != null and is_instance_valid(b):
+			(b as Node).name = "Weg"                      # der Nachfolger mit gleicher Kennung bekommt den Namen sofort
 			(b as Node).queue_free()
-		_beams.erase(id)
+		_rings.erase(id)
 
 
-func _process(delta: float) -> void:
-	_time += delta
+func _process(_delta: float) -> void:
 	_purge()
-	for id in _beams.keys():
+	for id in _rings.keys():
 		var item: Dictionary = _items.get(id, {})
 		if item.is_empty():
-			_drop_beam(String(id))
+			_drop_ring(String(id))
 			continue
-		var root := _beams[id] as Node3D
-		root.global_position = _pos_of(item)
-		var mat := _beam_mats.get(id, null) as StandardMaterial3D
-		if mat != null and sys != null:
-			var d := StepTypes.flat_distance(sys.player_pos(), root.global_position)
-			mat.albedo_color.a = BEAM_ALPHA * clampf((d - BEAM_FADE_NEAR) / (BEAM_FADE_FAR - BEAM_FADE_NEAR), 0.08, 1.0)
-		var gem := root.get_node_or_null("Raute") as Node3D
-		if gem != null:
-			gem.rotation.y = _time * 1.6
-			gem.position.y = 2.7 + sin(_time * 2.2) * 0.12
-			if sys != null:
-				gem.scale = Vector3.ONE * clampf(StepTypes.flat_distance(sys.player_pos(), root.global_position) / 14.0, 1.0, 3.0)
+		var ring := _rings[id] as MeshInstance3D
+		var at := _pos_of(item)
+		var d := StepTypes.flat_distance(sys.player_pos(), at)
+		ring.visible = d > RING_NEAR and d < RING_FAR
+		if ring.visible:
+			ring.global_position = at + Vector3(0, 0.05, 0)
+			(ring.material_override as StandardMaterial3D).albedo_color.a = 0.8 * clampf((RING_FAR - d) / 12.0, 0.0, 1.0) * clampf((d - RING_NEAR) / 1.5, 0.0, 1.0)
 
 
 func _exit_tree() -> void:
 	Events.off("marker_add", _on_add)
 	Events.off("marker_remove", _on_remove)
-	for id in _beams.keys():
-		_drop_beam(String(id))
+	for id in _rings.keys():
+		_drop_ring(String(id))
 
 
-## Zeichnet Entfernung und Randpfeile der Missions-Marker über dem Bild.
+## Zeichnet Zeichen, Entfernung und Randpfeile der Ziele über dem Bild.
 class MarkerOverlay extends Control:
+	const NAME_CONE := 0.17                    # der Name steht nur, wenn man ungefähr hinsieht (Anteil der Bildhöhe um die Mitte)
 	var markers: Markers
 	var sys: Node
 
@@ -223,17 +197,36 @@ class MarkerOverlay extends Control:
 			var pos: Vector3 = m["pos"]
 			var dist := StepTypes.flat_distance(player_pos, pos)
 			var color := MapDraw.color_of(m["kind"])
-			var head := pos + Vector3(0, 4.4, 0)
+			var head := pos + Vector3(0, HEAD_NODE if m["follows"] else HEAD_PLACE, 0)
 			var behind := cam.is_position_behind(head)
 			var sp := cam.unproject_position(head)
 			var inside := not behind and sp.x > 90.0 and sp.x < rect.x - 90.0 and sp.y > 30.0 and sp.y < rect.y - 30.0
 			if inside:
-				if dist > GameBalance.MARKER_MIN_DISTANCE:
-					MapDraw.text(self, sp + Vector2(0, -24), String(m["label"]), 18, color, HORIZONTAL_ALIGNMENT_CENTER)
-					MapDraw.text(self, sp + Vector2(0, -6), MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+				_sign(cam, m, pos, sp, dist, color, rect)
 			else:
 				var dir := MapMath.screen_dir(player_pos, yaw, pos)
 				var p := MapMath.ring_point(rect, dir)
 				MapDraw.arrow(self, p, dir, 12.0, color)
 				var inward := -dir.normalized() * 28.0
 				MapDraw.text(self, p + inward + Vector2(0, 5), MapMath.distance_text(dist), 16, color, HORIZONTAL_ALIGNMENT_CENTER)
+
+	func _sign(cam: Camera3D, m: Dictionary, pos: Vector3, sp: Vector2, dist: float, color: Color, rect: Vector2) -> void:
+		var a := clampf((dist - 1.6) / 2.4, 0.0, 1.0)          # in Armlänge weg, dort steht der Tastenhinweis
+		if a <= 0.0:
+			return
+		var size := lerpf(17.0, 27.0, clampf((dist - 6.0) / 60.0, 0.0, 1.0))
+		var at := sp - Vector2(0, size * 0.7 + 12.0)
+		# feiner Strich vom Zeichen zum Ziel: bei Orten bis zum Boden, bei Leuten nur bis über den Kopf
+		var foot := sp
+		if not m["follows"] and not cam.is_position_behind(pos):
+			foot = cam.unproject_position(pos)
+		var from := at + Vector2(0, size * 0.62)
+		if foot.y > from.y + 2.0:
+			draw_polyline_colors(PackedVector2Array([from, foot]), PackedColorArray([Color(color, 0.85 * a), Color(color, 0.1 * a)]), 1.5, true)
+		HudIcons.draw(self, MapDraw.icon_of(m), at, size, Color(color, a), 0.8 * a)
+		if dist <= GameBalance.MARKER_MIN_DISTANCE:
+			return
+		var y := at.y - size * 0.5 - 7.0
+		MapDraw.text(self, Vector2(at.x, y), MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.92 * a), HORIZONTAL_ALIGNMENT_CENTER)
+		if String(m["label"]) != "" and at.distance_to(rect * 0.5) < rect.y * NAME_CONE:
+			MapDraw.text(self, Vector2(at.x, y - 19.0), String(m["label"]), 18, Color(color, a), HORIZONTAL_ALIGNMENT_CENTER)

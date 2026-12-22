@@ -12,7 +12,7 @@ signal quit_requested
 const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W treten, S bremsen, A D lenken)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        F5   Notfall-Reset"
 
 const HUD_SIZES := [1.0, 1.15, 0.85]
-const PAUSE_WIDTH := 480.0       # Breite des Pausenmenüs: zwei Knöpfe nebeneinander
+const COLUMN := 300.0             # Breite einer Spalte im Pausenmenü
 
 var player: Player
 var kind := ""                  # "", pause, trade, shop, confirm, keys
@@ -98,16 +98,20 @@ func _centered(content: Control, width: float, anchor := "center") -> PanelConta
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.custom_minimum_size = Vector2(width, 0)
 	p.add_child(content)
-	if anchor == "right":
-		# Gespräche und Einkauf (Auftrag 56): kein Kasten, sondern ein Schatten vom rechten Rand, auf dem der Inhalt frei steht
+	if anchor == "right" or anchor == "left":
+		# Auftrag 56: kein Kasten, sondern ein Schatten vom Rand, auf dem der Inhalt frei steht. Rechts Gespräche und Einkauf, links das
+		# Pausenmenü mit seinen Seiten
 		var clear_style := StyleBoxEmpty.new()
 		clear_style.set_content_margin_all(14)
 		p.add_theme_stylebox_override("panel", clear_style)
 		var shade := Panel.new()
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		shade.add_theme_stylebox_override("panel", UiStyle.scrim("right", 0.97))
-		shade.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-		shade.offset_left = -(width + 60.0) * 1.75
+		shade.add_theme_stylebox_override("panel", UiStyle.scrim(anchor, 0.97))
+		shade.set_anchors_preset(Control.PRESET_RIGHT_WIDE if anchor == "right" else Control.PRESET_LEFT_WIDE)
+		if anchor == "right":
+			shade.offset_left = -(width + 60.0) * 2.3
+		else:
+			shade.offset_right = (width + 60.0) * 1.75
 		root.add_child(shade)
 	root.add_child(p)
 	match anchor:
@@ -117,6 +121,11 @@ func _centered(content: Control, width: float, anchor := "center") -> PanelConta
 			p.grow_vertical = Control.GROW_DIRECTION_BOTH
 			p.offset_left -= 60
 			p.offset_right -= 60
+		"left":
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
+			p.grow_vertical = Control.GROW_DIRECTION_BOTH
+			p.offset_left += 60
+			p.offset_right += 60
 		_:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 			p.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -138,6 +147,10 @@ func _refit(p: PanelContainer, anchor: String) -> void:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 			p.offset_left -= 60
 			p.offset_right -= 60
+		elif anchor == "left":
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
+			p.offset_left += 60
+			p.offset_right += 60
 		else:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 
@@ -196,12 +209,12 @@ func _open_pause_page(entry: Dictionary) -> void:
 	kind = "page"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(Glass.label(String(entry["label"]), 28))
+	v.add_child(UiStyle.text(String(entry["label"]).to_upper(), 44, UiStyle.WHITE, UiStyle.F.TITLE))
 	var content: Variant = (entry["build"] as Callable).call()
 	if content is Control:
 		v.add_child(content as Control)
-	v.add_child(_btn("Zurück", open_pause_again))
-	_centered(v, float(entry["width"]))
+	v.add_child(_back())
+	_centered(v, float(entry["width"]), "left")
 
 
 # --- Pausenmenü ---
@@ -211,18 +224,22 @@ func open_pause() -> void:
 		return
 	_clear()
 	_show("pause")
+	# Links die großen Einträge, daneben die Einstellungen; beide Spalten wachsen nach unten mit jedem System, das etwas anmeldet
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	var t := UiStyle.text("PAUSE", 56, UiStyle.WHITE, UiStyle.F.TITLE)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var sub := Glass.label("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 14, Glass.DIM)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(_btn("Weiter", close))
-	# Schalter und Seiten stehen zu zweit nebeneinander: Mit jedem System kam ein Knopf dazu, untereinander ragte das Menü in
-	# kleinen Fenstern (etwa im Spiel-Reiter des Editors) oben und unten aus dem Bild.
-	var switches: Array = [_btn("Tasten", open_keys)]
+	v.add_theme_constant_override("separation", 0)
+	v.add_child(UiStyle.text("PAUSE", 72, UiStyle.WHITE, UiStyle.F.TITLE))
+	v.add_child(UiStyle.text("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 18, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 22)
+	v.add_child(gap)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 56)
+	v.add_child(columns)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(COLUMN, 0)
+	left.add_theme_constant_override("separation", 0)
+	columns.add_child(left)
+	var switches: Array = []
 	var tips := _btn("Hinweise: %s" % ("an" if GameState.tips_enabled else "aus"), func() -> void: pass)
 	tips.pressed.connect(func() -> void:
 		GameState.tips_enabled = not GameState.tips_enabled
@@ -256,36 +273,42 @@ func open_pause() -> void:
 				(entry["set"] as Callable).call((int((entry["get"] as Callable).call()) + 1) % stages.size())
 			tb.text = _toggle_text(entry))
 		switches.append(tb)
-	_pause_rows(v, switches)
-	var pages: Array = []
+	left.add_child(_entry("Weiter", close))
+	left.add_child(_entry("Tasten", open_keys))
 	for pg in pause_pages:
 		var page: Dictionary = pg
-		pages.append(_btn(String(page["label"]), func() -> void: _open_pause_page(page)))
-	_pause_rows(v, pages)
-	_pause_rows(v, [_btn("Neues Spiel", open_confirm_new), _btn("Beenden", func() -> void: quit_requested.emit())])
+		left.add_child(_entry(String(page["label"]), func() -> void: _open_pause_page(page)))
+	left.add_child(_entry("Neues Spiel", open_confirm_new))
+	left.add_child(_entry("Beenden", func() -> void: quit_requested.emit()))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(COLUMN, 0)
+	right.add_theme_constant_override("separation", 2)
+	columns.add_child(right)
+	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
+	for sw in switches:
+		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+		right.add_child(sw as Button)
 	if build_stamp != "":
-		var stamp := Glass.label("Stand %s" % build_stamp, 12, Glass.DIM)
-		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(stamp)
-	_centered(v, PAUSE_WIDTH)
+		v.add_child(gap.duplicate())
+		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))
+	_centered(v, COLUMN * 2.0 + 56.0, "left")
+
+
+## Großer Eintrag im Pausenmenü: nur Schrift, beim Zeigen eine helle Fläche.
+func _entry(text: String, cb: Callable) -> Button:
+	var b := _btn(text, cb, 28)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font", UiStyle.font(UiStyle.F.TITLE))
+	var rest := StyleBoxEmpty.new()
+	rest.content_margin_left = 0
+	b.add_theme_stylebox_override("normal", rest)
+	b.custom_minimum_size.y = 44
+	return b
 
 
 func _hud_size_text() -> String:
 	var h: Hud = get_parent().get("hud")
 	return "%d %%" % roundi((h.user_scale if h != null else 1.0) * 100.0)
-
-
-## Legt Knöpfe zu zweit nebeneinander in `box`, beide gleich breit; bleibt einer übrig, bekommt er die ganze Zeile.
-func _pause_rows(box: VBoxContainer, buttons: Array) -> void:
-	var row: HBoxContainer = null
-	for b in buttons:
-		if row == null or row.get_child_count() >= 2:
-			row = HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			box.add_child(row)
-		var c := b as Control
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(c)
 
 
 ## Kurzname des Standes, mit dem das Spiel gestartet wurde (die ersten sieben Zeichen des Git-Commits). So sieht man im
@@ -320,13 +343,23 @@ func open_keys() -> void:
 	kind = "keys"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(UiStyle.text("TASTEN", 38, UiStyle.WHITE, UiStyle.F.TITLE))
+	v.add_child(UiStyle.text("TASTEN", 44, UiStyle.WHITE, UiStyle.F.TITLE))
 	var keys_text := KEYS_TEXT
 	for line in Controls.help_lines:
 		keys_text += "\n" + line
-	v.add_child(KeyList.new(keys_text))
-	v.add_child(_btn("Zurück", open_pause_again))
-	_centered(v, 1066)
+	var roll := ScrollContainer.new()                    # mit jedem System kommen Tasten dazu: die Liste rollt, Titel und „Zurück“ bleiben stehen
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.custom_minimum_size = Vector2(0, clampf(root.get_viewport_rect().size.y - 190.0, 200.0, 900.0))
+	roll.add_child(KeyList.new(keys_text))
+	v.add_child(roll)
+	v.add_child(_back())
+	_centered(v, 1090, "left")
+
+
+func _back() -> Button:
+	var b := _btn("Zurück", open_pause_again)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return b
 
 
 func open_pause_again() -> void:
@@ -341,7 +374,7 @@ func open_confirm_new() -> void:
 	kind = "confirm"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(Glass.label("Neues Spiel anfangen?", 26))
+	v.add_child(UiStyle.text("NEUES SPIEL ANFANGEN?", 44, UiStyle.WHITE, UiStyle.F.TITLE))
 	v.add_child(Glass.label("Dein Fortschritt (Geld, Ware, Stammkunden) wird gelöscht.", 16, Glass.DIM))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
@@ -354,7 +387,7 @@ func open_confirm_new() -> void:
 	h.add_child(yes)
 	h.add_child(no)
 	v.add_child(h)
-	_centered(v, 440)
+	_centered(v, 440, "left")
 
 
 # --- Handel ---

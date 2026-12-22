@@ -193,7 +193,7 @@ func _test_own() -> void:
 	v.test_input = Vector2(0, 0)
 	v.ignite(true)
 	await _wait(0.5)
-	ok(fire._panel.visible and String(fire._label.text).contains("BRENNT"), "Warnung im Bild: „%s“" % fire._label.text)
+	ok(fire._alert.visible and String(fire._alert.text).contains("BRENNT"), "Warnung im Bild: „%s“" % fire._alert.text)
 	await _wait(8.0)
 	ok(v.has_exploded and gs.health <= 5.0, "wer sitzen bleibt, überlebt nicht (Gesundheit %.0f)" % gs.health)
 	gs.down = false

@@ -484,25 +484,25 @@ func _resume() -> void:
 # ====================================================================================================== Anzeige
 
 func _hud() -> void:
-	print("== Sterne unter der Uhr")
+	print("== Sterne oben rechts")                     # Auftrag 56 (hud): Uhr unten links, Hinweise oben links, Geld rückt unter die Sterne
 	await calm()
 	w.set_level(3)
-	main.hud.tip_panel.visible = true
-	for i in 4:
-		await process_frame
-	ok(not main.hud.tip_panel.get_global_rect().intersects(w.hud.panel_rect()), "auch der Hinweis der ersten Minute bleibt frei (%s, %s)" % [main.hud.tip_panel.get_global_rect(), w.hud.panel_rect()])
-	main.hud.tip_panel.visible = false
-	for i in 4:
-		await process_frame
+	main.hud.show_tip("Halte Umschalt zum Rennen. Die Karte unten links zeigt, wohin es geht.", 1, 5)
+	main.hud.refresh()
+	main.hud.show_all = true
 	for sz in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(1280, 960)]:
 		root.size = sz
-		for i in 4:
+		for i in 40:
 			await process_frame
-		var clock: Control = main.hud.clock_label
-		while not clock is PanelContainer:
-			clock = clock.get_parent()
-		var a: Rect2 = clock.get_viewport_transform() * clock.get_global_rect()
-		var b: Rect2 = w.hud._panel.get_viewport_transform() * w.hud.panel_rect()
-		ok(not a.intersects(b) and b.position.y - a.end.y < 30.0 and absf(a.get_center().x - b.get_center().x) < 6.0,
-				"%d x %d: Uhr bis %.0f, Sterne ab %.0f (keine Überdeckung, mittig)" % [sz.x, sz.y, a.end.y, b.position.y])
+		var stars: Rect2 = w.hud.panel_rect()
+		var view: Vector2 = main.hud.get_viewport().get_visible_rect().size
+		var hit := ""
+		var areas: Dictionary = main.hud.areas()
+		for k in areas:
+			if (areas[k] as Rect2).intersects(stars):
+				hit += " %s %s" % [k, areas[k]]
+		ok(hit == "" and stars.end.x <= view.x and stars.position.x > view.x * 0.5 and stars.position.y >= 0.0,
+				"%d x %d: Sterne frei (%s von %s)%s" % [sz.x, sz.y, stars, view, hit])
+	main.hud.show_all = false
+	main.hud.hide_tip()
 	await calm()

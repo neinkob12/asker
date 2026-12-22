@@ -127,6 +127,8 @@ func _load_cafes() -> void:
 			cafe_sets.append({"table": t, "seats": seats})
 	# Auftrag 56: Die Tische vor den Lokalen kommen aus den Ladenfronten (Knoten der Gruppe `shop_fronts`, Feld `tables`).
 	var fronts := get_tree().get_first_node_in_group("shop_fronts")
+	if fronts != null:
+		(fronts.get("guests") as Array).clear()
 	for t: Array in (fronts.get("tables") if fronts != null else []):
 		var table := Vector3(float(t[0]), 0.0, float(t[1]))
 		var pair := []
@@ -135,6 +137,7 @@ func _load_cafes() -> void:
 			var ahead := (table - c).normalized()
 			pair.append({"pos": Vector3(c.x, _snap(c).y + Seats.SEAT_TOP, c.z), "front": ahead, "face": atan2(ahead.x, ahead.z), "taken": false})
 		cafe_sets.append({"table": table, "seats": pair})
+		(fronts.get("guests") as Array).append(pair)        # Auftrag 56: Wo jemand sitzt, lässt sich der Stuhl nicht wegtragen
 
 
 # ------------------------------------------------------------------------------------------------ Planung

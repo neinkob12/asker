@@ -11,7 +11,7 @@ void fragment() {
 	float m = COLOR.a;
 	float metal = smoothstep(0.75, 1.0, m);
 	float wood = 1.0 - smoothstep(0.0, 0.25, abs(m - 0.5));
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	METALLIC = metal * 0.5;
 	// Holz ist matt: Mit Glanz spiegelte ein Schaft dicht vor der Kamera das Licht so hell, dass er wie Haut aussah

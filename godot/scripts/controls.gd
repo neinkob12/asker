@@ -44,9 +44,10 @@ var help_lines: Array[String] = []
 
 ## Meldet eine Taste für eine Aktion an (legt die Aktion an, wenn es sie noch nicht gibt). `help` ist die Zeile für die
 ## Tastenhilfe, etwa "M   Karte". Gibt false zurück, wenn die Taste schon einer anderen Aktion gehört.
-func add_key(action: String, key: Key, help := "") -> bool:
+## `shared`: Die Taste darf doppelt belegt sein, weil beide Aktionen nie zugleich gelten (L: Missionen zu Fuß, Blaulicht im Einsatzwagen).
+func add_key(action: String, key: Key, help := "", shared := false) -> bool:
 	for other in InputMap.get_actions():
-		if String(other) == action or String(other).begins_with("ui_"):
+		if shared or String(other) == action or String(other).begins_with("ui_"):
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and (ev as InputEventKey).physical_keycode == key:

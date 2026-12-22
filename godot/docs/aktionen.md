@@ -111,7 +111,7 @@ Griffpunkte, ohne Eintrag fassen die Hände die Kollisionsform an den Seiten.
 | Klasse | Masse | Beispiele | Verhalten |
 |---|---|---|---|
 | leicht | bis 2,5 kg | Flasche, Dose, Karton | rennen geht, weiter Wurf |
-| mittel | bis 16 kg | Hütchen, Stuhl, Tisch, Aufsteller, Kasten, Fahrrad | beide Hände, kein Rennen, langsamer gehen und umsehen, kürzerer Wurf |
+| mittel | bis 16 kg | Hütchen, Stuhl, Tisch, Obstkiste, Aufsteller, Kasten, Fahrrad | beide Hände, kein Rennen, langsamer gehen und umsehen, kürzerer Wurf |
 | schwer | bis 42 kg | Mülltonne | schleppen (40 % Gehtempo, kostet Ausdauer), Maustaste stößt um |
 | zu schwer | darüber | Pflanzkübel | kurzer Versuch, dann „Zu schwer: Pflanzkübel, 55 kg“ |
 
@@ -125,6 +125,8 @@ Griffpunkte, ohne Eintrag fassen die Hände die Kollisionsform an den Seiten.
 * **Fundstücke** (`FoundWeapon`): vier Latten, eine Brechstange, ein Schlagring neben festen Ladentüren. Mitgenommenes steht im Spielstand (`found`).
 * **Flasche abschlagen:** mit einer Flasche in der Hand R, übrig bleibt die Waffe `broken_bottle`.
 * **Auswahlrad:** Das Ding in den Händen meldet sich über `wheel_collect` im Fach „Werfen“.
+* **Vor den Lokalen:** Stühle, Tische und Obstkisten der Ladenfronten sind greifbar (`docs/laeden.md`, „Einzelne Möbel“). Sitzt jemand auf dem Stuhl
+  oder an dem Tisch, geht es nicht; ein weggetragener Stuhl ist für Gäste vergeben.
 * Wer Körper aus der Welt räumt, lässt solche mit `has_meta("carried")` in Ruhe.
 
 Zahlen: `carry_balance.gd`. Prüfung: `tools/check_carry.gd` (Bilder mit `-- --bilder=<Ordner>`, Auswahl über die Umgebungsvariable `NUR`).

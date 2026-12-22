@@ -36,6 +36,10 @@ from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
 import square  # noqa: E402
+from trees import YOUNG  # noqa: E402
+import skyline  # noqa: E402
+import riverside  # noqa: E402
+import street_signs  # noqa: E402
 from houses import BAND_STYLES, BRICK, CHURCH, PLAIN, Houses, guess_style, wall_seed  # noqa: E402
 from kiez_data import AREA, in_area, load_kiez, load_plaza  # noqa: E402
 from burg import FILL_HEIGHT, burg_geometry  # noqa: E402
@@ -644,13 +648,19 @@ RIVER_WIDTH = 340.0
 FAR = 3000.0
 
 
-def build_far(data):
+NORTH_BRIDGE, SOUTH_BRIDGE = 740.0, -520.0      # Lage der Brücken (y): im Dunst, aber von der Promenade noch zu sehen
+BARGE_RUN = 1500.0                             # so weit fährt das Frachtschiff, bevor es von vorn beginnt
+
+
+def build_far(data, building_polys):
     """far.glb: alles hinter dem Kartenrand. Dunkle Fläche knapp unter der Straße, der Rhein (über den Rand hinaus verlängert) mit
     Kaimauern an beiden Ufern. Der Rhein liegt tiefer, deshalb hat die Fläche dort ein Loch."""
     ground = Bucket(Material("asphalt", (1, 1, 1, 1), roughness=0.95))
     river_b = Bucket(Material("river", (0.05, 0.07, 0.06, 1), roughness=0.2))
     wall_b = Bucket(Material("quay", (0.30, 0.285, 0.265, 1), roughness=0.95))
     shores = []
+    extra = []
+    houses = skyline.Houses(lambda name: Bucket(Material(name, (1, 1, 1, 1), roughness=0.9)), WALL_COLORS, ROOF_COLORS, srgb)
     for w in data["water"]:
         pts = list(to_poly(w).exterior.coords)[:-1]
         n = len(pts)
@@ -673,6 +683,22 @@ def build_far(data):
         full = [beyond(line[0], mid), *line, beyond(line[-1], mid)]
         other = [(x + RIVER_WIDTH, y) for x, y in full]
         river = river.union(Polygon(full + other[::-1]))
+        # Gegenüber und Brücken (skyline.py): nur so weit, wie der Dunst sehen lässt
+        span = LineString(full)
+
+        def bank_at(y, span=span):
+            hit = span.intersection(LineString([(-FAR, y), (FAR, y)]))
+            return (hit.x, hit.y)
+        north, south = bank_at(NORTH_BRIDGE), bank_at(SOUTH_BRIDGE)
+        across = [bank_at(y) for y in np.arange(NORTH_BRIDGE, SOUTH_BRIDGE - 1.0, -30.0)]
+        extra += skyline.far_bank([(x + RIVER_WIDTH, y) for x, y in across], houses, AREA)
+        extra.append(skyline.cable_bridge(north, (north[0] + RIVER_WIDTH, north[1])))
+        extra.append(skyline.arch_bridge(south, (south[0] + RIVER_WIDTH, south[1])))
+        way = (north[0] - south[0], north[1] - south[1])
+        run = BARGE_RUN / math.hypot(*way)
+        a_x, a_y = south[0] + RIVER_WIDTH * 0.52, south[1] - 60.0
+        extra.append(skyline.barge(a_x, a_y, math.atan2(way[1], way[0])))
+        BUILD_EXTRAS["barge"] = [round(way[0] * run, 1), round(-way[1] * run, 1)]
         for bank, sign in ((full, 1), (other, -1)):
             for (ax, ay), (bx, by) in zip(bank, bank[1:]):
                 ln = math.hypot(bx - ax, by - ay)
@@ -684,7 +710,10 @@ def build_far(data):
     land = box(-FAR, -FAR, FAR, FAR).difference(river).difference(BOUNDS.buffer(-6, join_style="mitre"))
     flat_top(ground, land, -0.05)
     flat_top(river_b, river.intersection(box(-FAR, -FAR, FAR, FAR)), WATER_LEVEL)
-    nodes = [Node("land", [ground.primitive()])] + ([Node("rhein", [river_b.primitive()]), Node("kai", [wall_b.primitive()])] if shores else [])
+    extra += skyline.backdrop(data, AREA, building_polys, river, houses)
+    for side, parts in sorted(houses.parts.items()):
+        extra.append(Node("haus_" + side, [b.primitive() for b in parts]))
+    nodes = [Node("land", [ground.primitive()])] + ([Node("rhein", [river_b.primitive()]), Node("kai", [wall_b.primitive()])] if shores else []) + extra
     size = Writer().write(OUT_ASSETS / "far.glb", nodes, separate="all")
     print(f"  far.glb {size / 1024:.0f} KB")
 
@@ -1380,7 +1409,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         kind = tree_rng.randrange(5)
         tall = round(tree_rng.uniform(8.0, 14.0), 2)
         if (x, y) in planes:
-            kind, tall = 2, round(13.0 + tall * 0.25, 2)                       # Platanen am Platz
+            kind, tall = (2, 5)[k // 2 % 2], round(13.0 + tall * 0.25, 2)                       # Platanen am Platz
         elif ring_north.distance(Point(x, y)) < 16 and (x + 100) * 0.55 + (y + 42) * 0.83 > 0:
             kind, tall = 1, round(11.0 + tall * 0.45, 2)                       # Säulenpappeln am Karolingerring, Nordseite
         elif bay.distance(Point(x, y)) < 0.8:
@@ -1403,6 +1432,18 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
 
     extra = more_trees(data, roads, buildings_u, walk, [(t["x"], t["y"]) for t in placement["trees"]], lamp_points)
     placement["trees"] += extra
+    # Bäume nicht im Turm der Bottmühle und nicht direkt davor
+    placement["trees"] = [t for t in placement["trees"] if math.hypot(t["x"] - 244.0, t["y"] - 102.0) > 19.0]
+    riverside.place(placement, data, AREA, walkable, building_polys, lamp_points)
+    # Säulenpappeln nur, wo sie geplant sind (Karolingerring Nordseite); an Straßen mischen sich Robinien und junge Bäume darunter
+    vary = random.Random(77)
+    for t in placement["trees"]:
+        pick, short = vary.random(), vary.uniform(4.6, 6.2)
+        at_ring = ring_north.distance(Point(t["x"], t["y"])) < 17
+        if t["variant"] == 1 and not at_ring:
+            t["variant"] = 7
+        if t["variant"] not in (2, 5) and not at_ring and pick < 0.14:
+            t["variant"], t["height"] = YOUNG, round(short, 2)
     print(f"  Bäume: {len(placement['trees'])}, davon {len(extra)} in Grünanlagen und Alleen ergänzt")
 
     # Laternen nicht in Baumkronen (Lichtkegel und Mast): zu nahe Laternen entfallen.
@@ -1509,8 +1550,8 @@ def main():
     axes = straighten_stop(data["roads"])
     print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
+    data["green"] += riverside.lawns(data, AREA, to_poly)          # Wiesenstreifen am Rhein
     walk, track = build_ground(data, plaza, bounds)
-    build_far(data)
     print("Haltestelle")
     stop_nodes, stops = build_stops(data["roads"], walk, bounds)
     size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes, separate="all")
@@ -1519,6 +1560,7 @@ def main():
     footprints = build_buildings(data, {"Severinstorburg"})
     building_polys = [to_poly(b) for b in data["buildings"] if b.get("name") != "Severinstorburg"]
     building_polys = [p for p in building_polys if not p.is_empty and p.area >= 4]
+    build_far(data, building_polys)
     print("Begehbare Flaeche")
     blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"]]
                           + [Point(x, y).buffer(r + 0.1) for x, y, r in stops["taken"]])
@@ -1554,8 +1596,18 @@ def main():
                                    rail_lines, building_polys, GROUND_FLOOR, FLOOR, BUILD_EXTRAS["eaves"])
     placement["facade"] = facade
     print("  Fassaden: " + ", ".join(f"{k} {v}" for k, v in sorted(fcounts.items())))
+    # Rheinufer und Straßenschilder (riverside.py, street_signs.py)
+    Writer().write(OUT_ASSETS / "shore.glb", riverside.build(data, AREA), separate="all")
+    placement["barge"] = BUILD_EXTRAS["barge"]
+    carriage = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2, cap_style="flat")
+                            for r in data["roads"] if r["class"] in VEHICLE_CLASSES])
+    sign_posts = street_signs.write(data, walkable, carriage, building_polys, placement, rail_lines,
+                                    Path(__file__).parent / "sign_fonts/condensed.woff2", OUT_ASSETS / "street_signs.png",
+                                    OUT_ASSETS / "street_signs.glb", Writer())
+    for x, y in sign_posts:
+        placement["solids"].append([[x - 0.05, y - 0.05, x + 0.05, y - 0.05, x + 0.05, y + 0.05, x - 0.05, y + 0.05], CURB, 3.0])
     # Netz der Gehwege erst jetzt schreiben, damit die Baumstämme ausgespart sind
-    trunks = [Point(t["x"], t["y"]).buffer(0.35, quad_segs=1) for t in placement["trees"]]
+    trunks = [Point(t["x"], t["y"]).buffer(0.35, quad_segs=1) for t in placement["trees"]] + [Point(p).buffer(0.2, quad_segs=1) for p in sign_posts]
     # und nur, wo jemand etwas zu suchen hat: an Straßen und Wegen, in Parks, auf dem Platz. Höfe hinter den Häusern sieht niemand; sie
     # machten das Netz fünfmal so groß, und jede Wegsuche geht alle seine Flächen durch.
     streets = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 7.5)

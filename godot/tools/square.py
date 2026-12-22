@@ -24,13 +24,16 @@ RING_R = 25.5                    # bis hier zählt eine Bordsteinkante zum Kreis
 
 KIT = Material("square_kit", (1, 1, 1, 1), roughness=0.85)
 GLASS = Material("glass", (0.05, 0.09, 0.1, 1), roughness=0.12)
-PANE = Material("pane", (0.55, 0.72, 0.7, 0.3), roughness=0.1, blend=True, double_sided=True)
+PANE = Material("pane", (0.035, 0.06, 0.07, 0.5), roughness=0.1, blend=True, double_sided=True)
 
 # Treppen zur U-Bahn: Anfang (oben) und Ende (unten) der Mittellinie, Breite. Unten geschlossen, nur Kulisse.
 STAIRS = [
     ((13.4, -131.0), (10.9, -117.5), 2.6),          # Bonner Straße, östlicher Gehweg
     ((-23.4, -106.6), (-14.4, -112.1), 2.6),        # Südwestecke zur Merowingerstraße
 ]
+# Torbau der Ulrepforte (Grundriss der Daten): Mitte, Richtung in Grad, halbe Dicke
+ULRE_WALL = (-464.0, 247.2, 55.8)
+ULRE_HALF = 7.35
 PAVILION = {"x": -4.6, "y": -61.6, "w": 4.4, "l": 6.6}
 
 
@@ -41,6 +44,7 @@ def lin(rgb, a=1.0):
 
 
 STEEL, DARK, PALE, WOOD = lin((150, 154, 158)), lin((46, 48, 52)), lin((214, 210, 200)), lin((92, 72, 54))
+RAIL = lin((96, 100, 104))
 TUFF, TUFF_DARK, SLATE = lin((158, 134, 106)), lin((70, 64, 60)), lin((62, 66, 76))
 BASALT, BRICK, LIME = lin((112, 104, 96)), lin((150, 82, 62)), lin((196, 186, 166))
 
@@ -106,14 +110,14 @@ def build_stairs(solids):
         for k in range(steps):
             top = CURB - (k + 1) * depth / steps
             u0 = 0.15 + k * run / steps
-            f.box(s, KIT, u0 + run / steps / 2, top - 0.25, 0.0, (run / steps, 0.25, w), PALE if k % 2 == 0 else lin((184, 180, 172)))
+            f.box(s, KIT, u0 + run / steps / 2, top - 0.25, 0.0, (run / steps, 0.25, w), lin((158, 154, 146)) if k % 2 == 0 else lin((136, 132, 126)))
         for side in (-1, 1):
-            f.box(s, KIT, ln / 2, CURB - depth - 0.2, side * (w / 2 - 0.05), (ln, depth + 0.2, 0.1), lin((176, 172, 164)))    # Wangen
+            f.box(s, KIT, ln / 2, CURB - depth - 0.2, side * (w / 2 - 0.05), (ln, depth + 0.2, 0.1), lin((142, 138, 132)))    # Wangen
             f.box(s, KIT, ln / 2, CURB, side * (w / 2 + 0.12), (ln + 0.5, 0.24, 0.26), PALE)                            # Sockel
-            f.box(s, KIT, ln / 2, CURB + 1.22, side * (w / 2 + 0.12), (ln + 0.5, 0.06, 0.08), STEEL)                    # Handlauf
+            f.box(s, KIT, ln / 2, CURB + 1.22, side * (w / 2 + 0.12), (ln + 0.5, 0.06, 0.08), RAIL)                    # Handlauf
             n = max(2, int(ln // 1.7))
             for m in range(n + 1):
-                f.box(s, KIT, m * ln / n, CURB + 0.24, side * (w / 2 + 0.12), (0.06, 1.0, 0.06), STEEL)
+                f.box(s, KIT, m * ln / n, CURB + 0.24, side * (w / 2 + 0.12), (0.06, 1.0, 0.06), RAIL)
             a, b = f.p3(0, CURB + 0.28, side * (w / 2 + 0.12)), f.p3(ln, CURB + 0.28, side * (w / 2 + 0.12))
             c, d = f.p3(ln, CURB + 1.2, side * (w / 2 + 0.12)), f.p3(0, CURB + 1.2, side * (w / 2 + 0.12))
             s.quad(PANE, a, b, c, d)
@@ -121,13 +125,13 @@ def build_stairs(solids):
             solids.append([ring_of(rail), CURB, 1.3])
         # Stirnseite über dem unteren Ende und geschlossenes Rollgitter; oben eine Kette als Absperrung
         f.box(s, KIT, ln + 0.05, CURB, 0.0, (0.26, 0.24, w + 0.5), PALE)
-        f.box(s, KIT, ln + 0.05, CURB + 1.22, 0.0, (0.08, 0.06, w + 0.4), STEEL)
+        f.box(s, KIT, ln + 0.05, CURB + 1.22, 0.0, (0.08, 0.06, w + 0.4), RAIL)
         a, b = f.p3(ln + 0.05, CURB + 0.28, -w / 2), f.p3(ln + 0.05, CURB + 0.28, w / 2)
         c, d = f.p3(ln + 0.05, CURB + 1.2, w / 2), f.p3(ln + 0.05, CURB + 1.2, -w / 2)
         s.quad(PANE, a, b, c, d)
         f.box(s, KIT, ln - 0.1, CURB - depth, 0.0, (0.12, depth, w), DARK)
         for k in range(9):
-            f.box(s, KIT, ln - 0.18, CURB - depth + 0.15 + k * 0.32, 0.0, (0.05, 0.05, w - 0.2), STEEL)
+            f.box(s, KIT, ln - 0.18, CURB - depth + 0.15 + k * 0.32, 0.0, (0.05, 0.05, w - 0.2), RAIL)
         f.box(s, KIT, 0.0, CURB + 0.95, 0.0, (0.07, 0.08, w + 0.3), lin((190, 40, 36)))                                # Absperrbalken
         f.box(s, KIT, 0.0, CURB + 0.5, 0.0, (0.07, 0.08, w + 0.3), lin((220, 218, 210)))
         # blaues Schild mit weißem U auf einem Mast
@@ -153,7 +157,12 @@ def build_pavilion(axis_deg, solids):
     f = pavilion_frame(axis_deg)
     hl, hw = PAVILION["l"] / 2, PAVILION["w"] / 2
     f.box(s, KIT, 0, CURB, 0, (2 * hl, 0.16, 2 * hw), lin((120, 120, 118)))
-    f.box(s, GLASS, 0, CURB + 0.16, 0, (2 * hl - 0.16, 2.75, 2 * hw - 0.16), None)
+    # Getönte Scheiben, dahinter der Aufzugschacht und eine Bank: man sieht hinein
+    f.box(s, PANE, 0, CURB + 0.16, 0, (2 * hl - 0.16, 2.75, 2 * hw - 0.16), None)
+    f.box(s, KIT, 0.9, CURB + 0.16, 0, (2.3, 2.75, 2.2), lin((96, 100, 104)))
+    f.box(s, KIT, 0.9, CURB + 0.3, 0, (2.4, 2.1, 1.3), STEEL)
+    f.box(s, KIT, -2.0, CURB + 0.5, 0, (0.4, 0.08, 2.6), WOOD)
+    f.box(s, KIT, -2.0, CURB + 0.16, 0, (0.3, 0.34, 0.2), DARK)
     for u in np.linspace(-hl + 0.06, hl - 0.06, 6):
         for v in (-hw + 0.05, hw - 0.05):
             f.box(s, KIT, u, CURB + 0.16, v, (0.09, 2.8, 0.09), STEEL)
@@ -306,6 +315,14 @@ def square_tower(s, f, u, v, w, h, body, trim, spire=0.0, sides=4, west=-1, gall
         f.box(s, KIT, u, h * band - 0.25, v, (w + 0.6, 0.5, w + 0.6), trim)
     glass = lin((40, 52, 64))
     if windows:
+        for face in (2, -2, -west):
+            for off in (-0.24, 0.0, 0.24):
+                du, dv = (math.copysign(hw, face), off * w) if abs(face) == 1 else (off * w, math.copysign(hw, face))
+                _pointed(s, f, u + du, v + dv, h * 0.47, h * 0.66, w * 0.17, face, trim, 0.06)
+                _pointed(s, f, u + du, v + dv, h * 0.48, h * 0.645, w * 0.11, face, glass if off == 0.0 else body * 0.8, 0.1)
+        for off in (-0.24, 0.0, 0.24):
+            _pointed(s, f, u + west * hw, v + off * w, h * 0.47, h * 0.66, w * 0.17, west, trim, 0.06)
+            _pointed(s, f, u + west * hw, v + off * w, h * 0.48, h * 0.645, w * 0.11, west, glass if off == 0.0 else body * 0.8, 0.1)
         _pointed(s, f, u + west * hw, v, 0.2, 4.6, w * 0.32, west, lin((74, 48, 34)))
         _pointed(s, f, u + west * hw, v, h * 0.17, h * 0.4, w * 0.4, west, trim, 0.06)
         _pointed(s, f, u + west * hw, v, h * 0.18, h * 0.385, w * 0.33, west, glass, 0.12)
@@ -361,6 +378,10 @@ def build_landmarks(solids):
 
     def luther(s, f):
         square_tower(s, f, 0, 0, 8.4, 30.0, lin((176, 160, 132)), lin((128, 112, 92)), spire=15.0)
+        # Langhaus mit steilem Dach und Dachreiter, Querhaus
+        gable_roof(s, f, 3.6, 20.6, -1.3, 15.6, 13.35, 8.0, SLATE, lin((176, 160, 132)))
+        f.box(s, KIT, 14.0, 20.6, -1.3, (1.2, 2.2, 1.2), SLATE)
+        _cone(s, f, 14.0, -1.3, 1.1, 22.8, 28.0, 6, SLATE)
         block(f, -4.2, 4.2, -4.2, 4.2, 30)
     add("lutherkirche", -473.5, -210.0, -123.0, luther)
 
@@ -376,38 +397,97 @@ def build_landmarks(solids):
         _cone(s, f, 4, 0, 1.4, 24.0, 32.0, 6, SLATE)
     add("kartaeuserkirche", -281.5, 304.5, -16.0, kartaeuser)
 
-    def round_tower(color, r, h, roof, crown=True, sides=14):
+    def opening(s, f, r, t, h0, h1, w, trim, pane=DARK):
+        """Spitzbogenöffnung mit Gewände an einer runden oder schrägen Wand: Richtung `t`, Abstand `r` von der Mitte."""
+        x, y = f.at(math.cos(t) * r, math.sin(t) * r)
+        g = Frame(x, y, f.a + t)
+        _pointed(s, g, 0, 0, h0 - 0.18, h1 + 0.22, w + 0.44, 1, trim, 0.06)
+        _pointed(s, g, 0, 0, h0, h1, w, 1, pane, 0.12)
+
+    def round_tower(color, r, h, roof, crown=True, sides=14, gate=None, levels=(0.35, 0.65)):
+        trim = np.clip(color * np.array([1.45, 1.42, 1.36, 1.0], np.float32), 0, 1)
+
         def fn(s, f):
             _cone(s, f, 0, 0, r * 1.05, 0, h, sides, color, r1=r * 0.97)
+            _cone(s, f, 0, 0, r * 1.05 + 0.25, 0, 0.9, sides, trim, r1=r * 1.05 + 0.1)
+            for lvl in levels:
+                _cone(s, f, 0, 0, r * 1.02 + 0.12, h * lvl - 1.5, h * lvl - 1.2, sides, trim, r1=r * 1.02 + 0.12)
+            top = r + 0.35 if crown else r + 0.12
             if crown:
-                _cone(s, f, 0, 0, r + 0.35, h - 1.2, h, sides, color, r1=r + 0.35)
+                # Kragsteine unter dem Zinnenkranz
+                for k in range(sides * 2):
+                    t = math.pi * k / sides
+                    x, y = f.at(math.cos(t) * (r + 0.12), math.sin(t) * (r + 0.12))
+                    s.box(KIT, (x, h - 1.55, -y), (0.5, 0.7, 0.34), yaw=f.a + t, color=trim)
+                _cone(s, f, 0, 0, top, h - 1.2, h, sides, color, r1=top)
                 _battlements(s, f, 0, 0, r + 0.3, h, sides, color)
             if roof > 0:
-                _cone(s, f, 0, 0, r * 0.9 if crown else r + 0.4, h, h + roof, sides, SLATE)
-            for k in range(4):
-                t = math.pi / 4 + k * math.pi / 2
-                for lvl in (0.35, 0.65):
-                    x, y = f.at(math.cos(t) * r, math.sin(t) * r)
-                    s.box(KIT, (x, h * lvl, -y), (0.4, 1.4, 0.6), yaw=f.a + t, color=lin((36, 34, 34)))
+                # Traufe: ein Ring unter dem Kegel, damit kein Himmel durchscheint; oben eine Kugel mit Fahne
+                eave = r * 0.92 if crown else r + 0.55
+                _cone(s, f, 0, 0, r * 0.8, h - 0.5, h + 0.12, sides, trim, r1=eave)
+                _cone(s, f, 0, 0, eave, h + 0.12, h + roof, sides, SLATE)
+                f.box(s, KIT, 0, h + roof - 0.3, 0, (0.09, 1.7, 0.09), DARK)
+                f.box(s, KIT, 0.4, h + roof + 0.9, 0, (0.7, 0.35, 0.05), lin((176, 142, 60)))
+            for i, lvl in enumerate(levels):
+                for k in range(6):
+                    opening(s, f, r * (1.05 - 0.08 * lvl), k * math.pi / 3 + i * math.pi / 6, h * lvl, h * lvl + 1.9, 0.8, trim)
+            if gate is not None:
+                opening(s, f, r * 1.05, math.radians(gate), 0.1, 3.6, 2.0, trim, lin((74, 48, 34)))
             solids.append([ring_of(Point(f.x, f.y).buffer(r, 4)), 0.0, h])
         return fn
-    add("bottmuehle", 244.0, 102.0, 0, round_tower(BASALT, 5.4, 15.5, 5.5))
-    add("ulrepforte", -453.0, 262.0, 0, round_tower(BASALT, 4.6, 13.5, 6.0))
-    add("ulrepforte_tor", -466.0, 247.0, 0, round_tower(lin((132, 118, 104)), 3.2, 10.5, 5.0, crown=False))
-    add("sachsenturm", -598.5, 358.0, 0, round_tower(BASALT, 3.4, 10.5, 4.0))
+    add("bottmuehle", 244.0, 102.0, 0, round_tower(BASALT, 5.4, 15.5, 5.5, levels=(0.42, 0.68)))
+    add("ulrepforte", -453.0, 262.0, 0, round_tower(BASALT, 4.6, 14.5, 6.0, levels=(0.68,)))
+    add("ulrepforte_tor", -466.0, 247.0, 0, round_tower(lin((132, 118, 104)), 3.2, 11.5, 5.0, crown=False, levels=(0.83,)))
+    add("sachsenturm", -598.5, 358.0, 0, round_tower(BASALT, 3.4, 10.5, 4.0, gate=-90.0))
+
+    # Ulrepforte: Torbogen und Fenster auf beiden Seiten des Torbaus
+    def ulre_wall(s, f):
+        trim = lin((150, 138, 122))
+        for side in (1, -1):
+            for u, h0, h1, w, pane in ((0.0, 0.1, 4.8, 3.2, lin((58, 42, 32))), (-4.2, 3.0, 5.0, 1.0, DARK), (4.2, 3.0, 5.0, 1.0, DARK)):
+                _pointed(s, f, u, 0, h0 - 0.1, h1 + 0.3, w + 0.6, 2 * side, trim, ULRE_HALF + 0.06)
+                _pointed(s, f, u, 0, h0, h1, w, 2 * side, pane, ULRE_HALF + 0.12)
+    add("ulrepforte_mauer", *ULRE_WALL, ulre_wall)
 
     def bayen(s, f):
-        light = lin((190, 180, 162))
+        light, trim, pane = lin((186, 176, 158)), lin((142, 130, 114)), lin((40, 44, 50))
         f.box(s, KIT, 0, 0, 0, (11.0, 18.0, 11.0), light)
-        f.box(s, KIT, 0, 17.4, 0, (12.0, 0.8, 12.0), light)
-        _battlements(s, f, 0, 0, 6.6, 18.2, 12, light)
+        f.box(s, KIT, 0, 0, 0, (11.8, 1.2, 11.8), trim)
+        for h in (5.0, 10.6, 16.6):
+            f.box(s, KIT, 0, h, 0, (11.5, 0.35, 11.5), trim)
+        for su in (-1, 1):                                                    # Eckquader
+            for sv in (-1, 1):
+                for k in range(9):
+                    f.box(s, KIT, su * 5.35, 1.4 + k * 1.75, sv * 5.35, (0.9 if k % 2 else 1.3, 0.8, 1.3 if k % 2 else 0.9), trim)
+        for side in (-1, 1):                                                  # Kragsteine und Zinnenkranz
+            for k in range(8):
+                f.box(s, KIT, side * 5.7, 16.9, -4.9 + k * 1.4, (0.7, 0.7, 0.5), trim)
+                f.box(s, KIT, -4.9 + k * 1.4, 16.9, side * 5.7, (0.5, 0.7, 0.7), trim)
+            f.box(s, KIT, side * 5.9, 17.6, 0, (0.5, 1.1, 12.3), light)
+            f.box(s, KIT, 0, 17.6, side * 5.9, (12.3, 1.1, 0.5), light)
+            for k in range(6):
+                f.box(s, KIT, side * 5.9, 18.7, -5.0 + k * 2.0, (0.5, 0.9, 1.1), light)
+                f.box(s, KIT, -5.0 + k * 2.0, 18.7, side * 5.9, (1.1, 0.9, 0.5), light)
+        for su in (-1, 1):                                                    # Ecktürmchen
+            for sv in (-1, 1):
+                _cone(s, f, su * 5.9, sv * 5.9, 0.5, 15.2, 17.4, 6, trim, r1=1.15)
+                _cone(s, f, su * 5.9, sv * 5.9, 1.15, 17.4, 20.4, 6, light, r1=1.15)
+                _cone(s, f, su * 5.9, sv * 5.9, 1.35, 20.4, 22.8, 6, SLATE)
         _cone(s, f, 0, 0, 4.6, 18.0, 29.0, 8, light, r1=4.6, turn=math.pi / 8)
+        for h in (22.0, 27.4):
+            _cone(s, f, 0, 0, 4.85, h, h + 0.35, 8, trim, r1=4.85, turn=math.pi / 8)
         _cone(s, f, 0, 0, 5.0, 28.2, 29.2, 8, light, r1=5.0, turn=math.pi / 8)
         _battlements(s, f, 0, 0, 5.0, 29.2, 8, light)
+        for k in range(8):
+            opening(s, f, 4.6 * math.cos(math.pi / 8), k * math.pi / 4, 23.2, 26.4, 1.1, trim, pane)
         for face in (1, -1, 2, -2):
-            for h in (6.0, 12.0):
-                du, dv = (math.copysign(5.5, face), 0) if abs(face) == 1 else (0, math.copysign(5.5, face))
-                _pointed(s, f, du, dv, h, h + 2.4, 1.1, face, lin((40, 44, 50)))
+            for off in (-2.6, 0.0, 2.6):
+                for h0, h1, w in ((6.4, 9.2, 1.2), (12.0, 14.8, 1.2)):
+                    du, dv = (math.copysign(5.5, face), off) if abs(face) == 1 else (off, math.copysign(5.5, face))
+                    _pointed(s, f, du, dv, h0 - 0.18, h1 + 0.25, w + 0.45, face, trim, 0.06)
+                    _pointed(s, f, du, dv, h0, h1, w, face, pane, 0.12)
+        _pointed(s, f, 5.5, 0, 0.1, 4.2, 3.0, 1, trim, 0.32)
+        _pointed(s, f, 5.5, 0, 0.1, 3.8, 2.3, 1, lin((74, 48, 34)), 0.38)
         block(f, -5.5, 5.5, -5.5, 5.5, 18)
     add("bayenturm", 521.0, 205.5, 0, bayen)
 

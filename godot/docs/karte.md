@@ -15,12 +15,21 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 
 ## Bauen
 
-`python3 tools/build_world.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`, dann `godot --headless --import` und
+`python3 tools/build_world.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
 `tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
 
 - `kiez_data.py`: Quelle und `AREA`. Dieselben Grenzen stehen in `scripts/world_area.gd`; `check_map` vergleicht alle Stellen.
 - `houses.py`: Aussehen der Häuser nach Straße, `HAND` für einzelne Häuser am Platz, der Severinstraße und der Merowingerstraße nach Fotos.
 - `square.py`: Platz, Kreisel, Platanen, U-Bahn-Treppen, Bogenlampen. `greenery.py`: Büsche und Gras.
+- `trees.py`: Modelle der Bäume (`assets/props/trees.glb`, von Hand starten, wenn sie sich ändern). Feld `variant` in `placement["trees"]`: 0 Linde,
+  1 Säulenpappel (nur Karolingerring Nordseite), 2 und 5 Platane, 3 Ahorn, 4 Birke, 6 junger Baum mit Pfählen, 7 Robinie.
+- `skyline.py`: Kulisse in `far.glb`. Die Straßen laufen hinter dem Bauzaun 250 m zwischen Häusern weiter und enden an einer Zeile;
+  am anderen Rheinufer Bäume und Häuser, im Norden eine Schrägseil-, im Süden eine Bogenbrücke, dazu ein Frachtschiff, das fährt
+  (`WorldBuilder._sail`). Ein Haus hat 14 Dreiecke und den Fassaden-Shader der echten Häuser. Ohne Kollision und Schatten.
+- `riverside.py`: Promenade. Bänke, Laternen und Bäume landen in `placement.json`, Poller, Leitern, Treppen und das Ausflugsschiff in `shore.glb`.
+- `street_signs.py`: Straßennamen an 110 Kreuzungen, ein Netz je 64-m-Zelle, ein Schriftbild (`street_signs.png`). Sichtweite
+  `StreamBalance.STREET_SIGN_RANGE`. Straßennamen sind echt.
+- Glas der U-Bahn (`PANE` in `square.py`) bleibt ein durchsichtiges StandardMaterial: `Mats.flat_from` macht jede Fläche deckend.
 - `build_world.py` endet mit einer Prüfung der Aufstellung (nichts im Haus, nichts auf der Fahrbahn); sie muss 0 Verstöße melden.
 - `shop_slots` in `data/placement.json` beschreibt jede Ladenfront (`x, y` Türmitte, `n` Richtung nach außen, `ln`, `shop`, `kiosk`, `b`, `p`, `q`,
   `seg`, `floors`, `height`, `street`, `front`). Der echte Name aus der Recherche kommt nie in diese Datei.
@@ -33,4 +42,4 @@ führt weiter, an jeder Straße liegt begehbarer Gehweg, an elf neuen Orten fahr
 ## Grenzen
 
 Passanten queren keine Fahrbahnen, das Netz besteht aus Häuserblöcken. Dinge, die ein System erst im Spiel aufstellt (Container und Räder von
-`finds`), sind im gebackenen Netz nicht ausgespart.
+`finds`), sind im gebackenen Netz nicht ausgespart. Treppen und Schiff am Rhein sind Kulisse, das Geländer hält den Spieler an Land.

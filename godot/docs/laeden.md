@@ -57,6 +57,12 @@ tools/shot_front.gd          Bilder ohne Stadt; tools/shoot.gd Bilder in der Sta
 - **Zwei Stufen:** Zellen von 48 m. Die ferne Stufe (rund 25 Dreiecke je Laden: Wand, Scheiben, Schildband, Markise, Schirme) liegt immer im Speicher; die nahe kommt ab
   `FRONT_LOAD` (55 m bis zum Rand der Zelle) dazu und ersetzt sie. Ein Thread entpackt und legt das Netz an, das Bild danach hängt nur noch ein: höchstens ein Netz oder ein Körper je
   Bild, gemessen rund 0,1 ms (alle zwei Bilder ein Durchgang über die Zellen, rund 0,15 bis 0,3 ms). Am Platz kommen 70 bis 145 Draw Calls und 235.000 bis 360.000 Dreiecke dazu. Beim Start lädt `load_near` die Umgebung hinter dem Ladebild.
+- **Einzelne Möbel** (greifbar, `ShopFronts.pieces`): Stühle und Tische stecken im Netz ihrer Zelle. Beim ersten Laden sucht der Thread ihre Ecken (rund 4 ms),
+  `hide_piece` lässt sie zusammenfallen und schaltet den Kasten des Tischs ab. Den Körper macht `PhysProps` erst ab `Balance.FRONT_REACH` (2,8 m, im Auto weiter)
+  mit dem gleichen Modell aus `front_models.gd`; unberührt wird er wieder Bild, verrückt bleibt er als Bild an der neuen Stelle liegen (bis zum Neustart).
+  `guests` trägt `street_people.gd` ein: besetzt = fest. Was in einem Mast oder Kasten steckt, bleibt immer Bild. Obstkisten (`crates_of`, `take_crate`)
+  kommen einzeln aus der Auslage; ist sie neu aufgebaut, ist sie wieder voll. **Wer in `tools/shop_fronts.py` Maße oder Farben von `chair`, `table_set`,
+  `goods_crates` oder `goods_fruit` ändert, zieht `front_models.gd` und die Farben in `shop_fronts.gd` nach** (`check_fronts` vergleicht beides).
 - **Dateiform** (Kopf als JSON, dann Brotli je Netz): Lage 4 × uint16 im Kasten `box` (Godots gepacktes Format), 8 Byte für CUSTOM0 (Farbe, Lichtschein) und CUSTOM1 (Normale,
   Leuchten), zuerst Vierecke mit immer gleichen Indizes (stehen nicht in der Datei), dann der Rest mit uint16. Rund 6 MB für 442 Fronten. Wird sie zu groß: Lamellenabstand
   der Rollgitter in `shop_fronts.py` vergrößern.

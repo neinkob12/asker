@@ -8,7 +8,7 @@ extends CanvasLayer
 const HELD_HOLD := 5.0
 
 var panel: UiProgress
-var held_label: Label
+var held_label: UiPrompt
 var hint: UiPrompt
 var hud: Hud
 var _held_fade: HudFade
@@ -20,13 +20,10 @@ func setup() -> void:
 	panel = UiProgress.new(260.0)
 	add_child(panel)
 	panel.pin_center(150.0)
-	held_label = UiStyle.text("", 18, UiStyle.WHITE, UiStyle.F.BOLD)
-	held_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	held_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
-	held_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	held_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	held_label.offset_top -= 170.0
-	held_label.offset_bottom -= 170.0
+	held_label = UiPrompt.new()
+	held_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	held_label.offset_top = -186.0
+	held_label.offset_bottom = -186.0
 	held_label.visible = false
 	add_child(held_label)
 	_held_fade = HudFade.new(held_label, HELD_HOLD)
@@ -40,6 +37,7 @@ func setup() -> void:
 
 
 func _process(delta: float) -> void:
+	visible = hud == null or not hud.quiet
 	if hint.visible:                                 # steht am Gegenstand schon ein Hinweis („E  Einsteigen“), rückt dieser darunter
 		var under := hud != null and hud.prompt.visible and hud.prompt.text != ""
 		hint.global_position = hud.prompt.position + Vector2(0, 34) if under else get_viewport().get_visible_rect().size * 0.5 + Vector2(0, 96)

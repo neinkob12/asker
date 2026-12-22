@@ -21,6 +21,7 @@ var hint_label: Label                 # unsichtbar, hält den rohen Text; gezeic
 var prompt: UiPrompt
 var speed_label: Label                # unsichtbar, hält den rohen Text; gezeichnet wird `speedo`
 var speedo: HudSpeedo
+var slot_switches: HudSwitches
 var help_label: Label
 var help_panel: PanelContainer
 var fps_label: Label
@@ -67,6 +68,8 @@ var show_all := false                 # Taste Z gehalten (oder von einem Prüfsk
 var gray_amount := 0.0
 var wanted := 0
 var ui_scale := 1.0
+var quiet := false                    # Rad offen oder Schwarzblende: Tastenhinweise schweigen
+var _wheel_open := false
 var user_scale := 1.0                 # Größe der Anzeigen (Pausenmenü)
 var _pulse := 0.0
 var _flash := 0.0
@@ -119,6 +122,8 @@ func _ready() -> void:
 	GameState.toast.connect(toast)
 	Events.on("wanted_level", _on_wanted)
 	Events.on("phone_opened", _on_phone_opened)
+	Events.on("wheel_opened", _on_wheel.bind(true))
+	Events.on("wheel_closed", _on_wheel.bind(false))
 	Events.on("phone_closed", _on_phone_closed)
 	Controls.add_key("hud_all", KEY_Z, "Z  halten: alle Anzeigen zeigen (Geld, Ware, Ort)")
 	refresh()
@@ -127,6 +132,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Events.off("wanted_level", _on_wanted)
 	Events.off("phone_opened", _on_phone_opened)
+	Events.off("wheel_opened", _on_wheel.bind(true))
+	Events.off("wheel_closed", _on_wheel.bind(false))
 	Events.off("phone_closed", _on_phone_closed)
 
 
@@ -280,6 +287,8 @@ func _build_right() -> void:
 	slot_top_right.add_child(fps_label)
 	speedo = HudSpeedo.new()
 	_pin(speedo, Control.PRESET_BOTTOM_RIGHT, UiStyle.MARGIN, UiStyle.MARGIN - 6.0)
+	slot_switches = HudSwitches.new()                     # Blaulicht und Sirene im geklauten Einsatzwagen
+	_pin(slot_switches, Control.PRESET_BOTTOM_RIGHT, UiStyle.MARGIN + speedo.custom_minimum_size.x + 26.0, UiStyle.MARGIN - 4.0)
 	speed_label = Label.new()
 	speed_label.visible = false
 	add_child(speed_label)
@@ -519,6 +528,10 @@ func message(title: String, text: String, look := {}) -> void:
 	_toast_life(t, 7.0)
 
 
+func _on_wheel(_d: Dictionary, on: bool) -> void:
+	_wheel_open = on
+
+
 func _on_phone_opened(d: Dictionary) -> void:
 	_side_goal = float(d.get("width", 0.0))
 
@@ -629,6 +642,7 @@ func _process(delta: float) -> void:
 	if fps_label.visible:
 		fps_label.text = PerfMonitor.text()   # F3: FPS, Draw Calls, Dreiecke (scripts/perf_monitor.gd)
 	var all := show_all or (InputMap.has_action("hud_all") and Input.is_action_pressed("hud_all"))
+	quiet = _wheel_open or fade_rect.color.a > 0.5
 	var mode := vehicle_mode()
 	for m in [money_clean, money_dirty]:
 		(m as HudMoney).tick(delta, all)
@@ -683,7 +697,7 @@ func _read_vehicle() -> void:
 func _place_prompt(delta: float, mode: String) -> void:
 	_hint_age += delta
 	var text := hint_label.text
-	if mode != "" and _hint_age > CAR_HINT_HOLD and not show_all:
+	if quiet or (mode != "" and (_hint_age > CAR_HINT_HOLD or speedo.burning) and not show_all):          # brennt der Wagen, steht die Taste groß oben
 		text = ""
 	if text != _hint_text:
 		_hint_text = text
@@ -748,6 +762,10 @@ func areas() -> Dictionary:
 	add.call("Joints", count_joints)
 	add.call("FPS", fps_label)
 	add.call("Tacho", speedo)
+	add.call("Schalter", slot_switches)
+	for n in get_tree().get_nodes_in_group("hud_area"):          # Anzeigen anderer Systeme mit `area()`
+		if (n as CanvasItem).is_visible_in_tree():
+			out[String(n.get_meta("area_name", n.name))] = n.call("area")
 	add.call("Hinweis", tip_panel)
 	add.call("Tastenhilfe", help_panel)
 	add.call("Untertitel", subtitle)

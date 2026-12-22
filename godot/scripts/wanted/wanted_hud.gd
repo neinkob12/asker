@@ -18,8 +18,6 @@ var searching := false                  # niemand sieht ihn, sie suchen
 var target := Vector3.ZERO              # Weltpunkt der nächsten Streife (Pfeil)
 var show_arrow := false
 var camera: Camera3D
-var tip_panel: Control                  # Hinweise der ersten Minute (oben Mitte), solange sie zu sehen sind
-var clock_label: Control                # Uhr im HUD des Kerns: die Sterne hängen darunter
 
 var _panel: VBoxContainer
 var _stars: Array[Star] = []
@@ -61,31 +59,11 @@ func setup(cam: Camera3D) -> void:
 	_panel.offset_right -= UiStyle.MARGIN - 4.0
 	_panel.offset_top = B.HUD_TOP
 	_panel.visible = false
-	_place()
 	_arrow = Control.new()
 	_arrow.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arrow.draw.connect(_draw_arrow)
 	add_child(_arrow)
-
-
-## Die Sterne hängen unter dem Feld der Uhr (Auftrag 56: vorher eine feste Höhe, die Zeile mit dem Wochentag lag darunter). Gemessen wird
-## der echte untere Rand, also stimmt es bei jeder Auflösung und Schriftgröße.
-func _place() -> void:
-	var top := B.HUD_TOP
-	if clock_label != null and is_instance_valid(clock_label) and clock_label.is_inside_tree():
-		var box: Control = clock_label
-		while box != null and not box is PanelContainer:
-			box = box.get_parent() as Control
-		if box != null and box.size.y > 1.0:
-			var to_mine := _panel.get_viewport_transform().affine_inverse() * box.get_viewport_transform()
-			top = (to_mine * box.get_global_rect()).end.y + B.HUD_GAP
-	if tip_panel != null and is_instance_valid(tip_panel) and tip_panel.is_visible_in_tree():
-		var tip := _panel.get_viewport_transform().affine_inverse() * tip_panel.get_viewport_transform()
-		top = maxf(top, (tip * tip_panel.get_global_rect()).end.y + B.HUD_GAP)      # Hinweis der ersten Minute: darunter
-	if absf(_panel.offset_top - top) > 0.5:
-		_panel.offset_top = top
-		_panel.offset_bottom = top + _panel.get_combined_minimum_size().y
 
 
 func panel_rect() -> Rect2:
@@ -136,7 +114,6 @@ func _process(delta: float) -> void:
 	_t += delta
 	if level <= 0:
 		return
-	_place()
 	if seen:
 		# erkannt: die Sterne leuchten im Wechsel gold und weiß
 		var k := absf(sin(_t * 6.0))

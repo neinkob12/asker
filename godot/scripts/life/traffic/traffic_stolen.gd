@@ -14,17 +14,15 @@ const ACT_HORN := "siren_horn"
 var system: Node
 var units: Array = []                    # [{vehicle: Vehicle (ohne Typ), veh: TrafficVeh (Stellvertreter), em: TrafficEmergency}]
 var stats := {"stolen": 0}
-var _box: HBoxContainer
-var _l_light: Label
-var _l_horn: Label
+var _switches: HudSwitches
 var _shown := ""
 
 
 func setup(sys: Node) -> void:
 	system = sys
 	name = "Geklaut"
-	Controls.add_key(ACT_LIGHT, KEY_LIGHT, "L   Blaulicht (geklauter Einsatzwagen)")
-	Controls.add_key(ACT_HORN, KEY_HORN, "K   Martinshorn (geklauter Einsatzwagen)")
+	Controls.add_key(ACT_LIGHT, KEY_LIGHT, "L   Blaulicht (geklauter Einsatzwagen)", true)
+	Controls.add_key(ACT_HORN, KEY_HORN, "K   Martinshorn (geklauter Einsatzwagen)", true)
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	_build_hud()
 
@@ -143,39 +141,25 @@ func _process(delta: float) -> void:
 
 func _build_hud() -> void:
 	var hud: Variant = system.game.get("hud")
-	if hud == null or (hud as Object).get("speed_label") == null:
+	if hud == null or (hud as Object).get("slot_switches") == null:
 		return
-	var speed: Label = hud.speed_label
-	_box = HBoxContainer.new()
-	_box.alignment = BoxContainer.ALIGNMENT_END
-	_box.add_theme_constant_override("separation", 14)
-	_box.visible = false
-	_l_light = Glass.label("", 14)
-	_l_horn = Glass.label("", 14)
-	_box.add_child(_l_light)
-	_box.add_child(_l_horn)
-	speed.get_parent().add_child(_box)
-	speed.get_parent().move_child(_box, speed.get_index())
+	_switches = hud.slot_switches                    # Auftrag 56 (hud): Schalter links neben dem Tacho
 
 
 func _update_hud(cur: Dictionary) -> void:
-	if _box == null or not is_instance_valid(_box):
+	if _switches == null or not is_instance_valid(_switches):
 		return
 	var key := "" if cur.is_empty() else "%s%s" % [(cur["veh"] as TrafficVeh).siren, (cur["veh"] as TrafficVeh).horn]
 	if key == _shown:
 		return
 	_shown = key
-	_box.visible = key != ""
 	if key == "":
+		_switches.set_items([])
 		return
 	var v: TrafficVeh = cur["veh"]
-	_l_light.text = "L  Blaulicht %s" % ("an" if v.siren else "aus")
-	_l_light.modulate = Color(0.55, 0.75, 1.0) if v.siren else Color(1, 1, 1, 0.55)
-	var horn: bool = v.siren and v.horn
-	_l_horn.text = "K  Sirene %s" % ("an" if horn else "aus")
-	_l_horn.modulate = Color(0.55, 0.75, 1.0) if horn else Color(1, 1, 1, 0.55)
+	_switches.set_items([["L", "Blaulicht", v.siren], ["K", "Sirene", v.siren and v.horn]])
 
 
 ## Text der Anzeige (für Prüfungen), leer = nicht zu sehen.
 func hud_text() -> String:
-	return "%s | %s" % [_l_light.text, _l_horn.text] if _box != null and _box.visible else ""
+	return _switches.plain() if _switches != null and is_instance_valid(_switches) else ""

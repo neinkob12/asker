@@ -13,9 +13,11 @@ func _init() -> void:
 	nm.agent_max_climb = 0.3
 	nm.agent_max_slope = 45.0
 	nm.region_min_size = 4.0
-	nm.region_merge_size = 20.0
-	nm.edge_max_length = 12.0
-	nm.edge_max_error = 1.3
+	# Jede Wegsuche geht alle Flächen des Netzes durch (Auftrag 56): lange Kanten bleiben ganz und kleine Zacken fallen weg, das halbiert das
+	# Netz (15300 -> 8100 Flächen, 1,0 -> 0,5 ms je Suche). Der Fehler (0,45 m) bleibt im Abstand, den walkable.glb zu Wänden hält.
+	nm.region_merge_size = 40.0
+	nm.edge_max_length = 0.0
+	nm.edge_max_error = 1.8
 	nm.vertices_per_polygon = 6.0
 	var src := NavigationMeshSourceGeometryData3D.new()
 	src.add_mesh(mi.mesh, mi.transform)

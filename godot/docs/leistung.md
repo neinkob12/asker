@@ -420,3 +420,9 @@ Die Karte ist fünfmal so groß wie vorher. Damit Ladezeit und Bilder nicht mitw
 - **Gehwegnetz:** Die Fläche fürs Backen lässt Höfe und Baumstämme aus. `NavPoints.closest` sucht den nächsten Netzpunkt in einem 8-m-Raster
   statt über alle Flächen (Server: über 1 ms je Aufruf). Im Spiel immer `NavPoints.closest`, nie `map_get_closest_point`.
 - **Um den Spieler:** Verkehr, Passanten, Streifen und Verstärkung verteilen sich um den Spieler, ihre Zahl ist gleich geblieben.
+- **Wegsuche:** Der Server geht je Suche alle Flächen des Netzes durch. Die große Karte hatte 15 300 statt 4 800 Flächen, eine Suche kostete
+  1,0 statt 0,3 ms. Gröbere Kanten in `bake_navmesh.gd` (8 100 Flächen) bringen sie auf 0,5 ms.
+- **Kulisse:** Häuser hinter dem Rand und Gegenufer je Himmelsrichtung ein Netz; Straßenschilder je Zelle ein Zeichenaufruf bis 75 m.
+- **Woraus „ruhig“ besteht** (`perf_stress.gd`, ein System allein gegen keines): ohne Systeme 3,9 ms, Verkehr allein 5,7, mit Bahn und Straßenleben 7,1, alles
+  zusammen 10 bis 12 ms. Der Mehrverbrauch der großen Karte war zum größten Teil Streuung des Rechners: abwechselnd gemessen lagen der Stand vor dem
+  Umbau bei 11,3 ms und die große Karte bei 12,0 ms. Echt war die Wegsuche (siehe oben), sie ist halbiert.

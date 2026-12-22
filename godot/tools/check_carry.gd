@@ -113,7 +113,7 @@ func _run() -> void:
 
 	print("Heben und Tragen")
 	var reach := {}
-	for kind in ["cone", "chair", "crate", "table", "aframe", "veh_bike"]:
+	for kind in ["cone", "chair", "crate", "table", "aframe", "veh_bike", "fruitcrate"]:
 		await _reset()
 		var b = await _put(kind)
 		ok(carry.nearest() == b, "%s: wird vor dem Spieler gefunden (Hinweis „%s“)" % [kind, th.hint()])
@@ -346,7 +346,213 @@ func _run() -> void:
 	ok(th.last_thrown != null and is_instance_valid(th.last_thrown) and th.last_thrown.kind == "brick" and th.carried.is_empty(), "Ziegel fliegt beim Loslassen")
 	act.test_captured = false
 
+	await _fronts()
 	await _weapons()
+
+
+## Stellt den Spieler `dist` m vor `at` (vom Punkt `from` aus gesehen) und richtet den Blick auf die Höhe `y` darüber.
+func _face(at: Vector3, from: Vector3, dist: float, y: float) -> void:
+	var d := Vector3(from.x - at.x, 0, from.z - at.z).normalized()
+	await _reset(Vector3(at.x, at.y, at.z) + d * dist)
+	_aim(at + Vector3(0, y, 0))
+	await frames(4)
+
+
+func _aim(to: Vector3) -> void:
+	var v: Vector3 = to - pl.camera.global_position
+	pl.rotation.y = atan2(-v.x, -v.z)
+	pl.pitch = atan2(v.y, Vector2(v.x, v.z).length())
+	pl.head.rotation.x = pl.pitch
+
+
+func _front_entry(piece: Dictionary) -> Dictionary:
+	for e in props.front_entries:
+		if e["front"] == piece:
+			return e
+	return {}
+
+
+## Ein Tisch vor einem Lokal nahe am Start mit zwei freien Stühlen: [Tisch, Stuhl, Stuhl] als Stücke der Ladenfronten.
+func _terrace(skip := 0) -> Array:
+	var f = props.fronts
+	var best := []
+	var order := []
+	for i in f.tables.size():
+		order.append([Vector2(float(f.tables[i][0]) - home.x, float(f.tables[i][1]) - home.z).length(), i])
+	order.sort()
+	var ti: int = order[skip][1]
+	for p in f.pieces:
+		if p["table"] == ti:
+			best.append(p)
+	return best
+
+
+## Geweckt bleibt alles stehen, wo es im Bild stand (nichts steckt in Wand, Boden oder Schirm und springt heraus).
+func _settle(count: int) -> void:
+	var f = props.fronts
+	var worst := 0.0
+	var moved := []
+	var n := 0
+	var fixed := 0
+	for ti in range(0, f.tables.size(), maxi(int(ceil(float(f.tables.size()) / count)), 1)):
+		var tp := Vector3(float(f.tables[ti][0]), 0.14, float(f.tables[ti][1]))
+		pl.set_physics_process(false)
+		pl.global_position = tp + Vector3(0, 25.0, 0)            # über dem Tisch: der Takt misst flach, nichts wird angerempelt
+		for i in 300:
+			await frames(1)
+			if props.front_entries.all(func(e: Dictionary) -> bool: return e["front"]["table"] != ti or e["body"] != null or e.has("gone")):
+				break
+		var list: Array = props.front_entries.filter(func(e: Dictionary) -> bool: return e["front"]["table"] == ti)
+		for e in list:
+			fixed += int(e.has("gone"))
+			if e["body"] != null:
+				e["body"].sleeping = false
+				e["body"].apply_central_impulse(Vector3(0, -0.1, 0))
+		await frames(50)
+		for e in list:
+			if e["body"] == null:
+				continue
+			n += 1
+			var d: float = e["body"].global_position.distance_to(e["front"]["xf"].origin)
+			var up: float = e["body"].global_basis.y.y
+			worst = maxf(worst, d)
+			if d > 0.06 or up < 0.99:
+				moved.append("%s Tisch %d: %.2f m, Neigung %.2f, bei %s" % [e["kind"], ti, d, up, tp])
+	pl.set_physics_process(true)
+	ok(n >= count * 2 and moved.size() <= n / 50, "geweckt bleiben sie stehen: %d von %d verrutscht, %d stecken fest, höchstens %.1f cm %s" % [moved.size(), n, fixed, worst * 100.0, moved.slice(0, 40)])
+
+
+## Stühle, Tische und Obstkisten vor den Lokalen (`ShopFronts` + `PhysProps`)
+func _fronts() -> void:
+	print("Vor den Lokalen")
+	var f = props.fronts
+	ok(f != null and f.pieces.size() > 200, "Stühle und Tische der Ladenfronten sind bekannt (%d)" % f.pieces.size())
+	var set_ := _terrace()
+	var table: Dictionary = set_[0]
+	var chair: Dictionary = set_[1]
+	var other: Dictionary = set_[2]
+	var tp: Vector3 = table["xf"].origin
+	var cp: Vector3 = chair["xf"].origin
+	pl.global_position = cp + Vector3(12, 0.2, 0)
+	for i in 400:
+		await frames(1)
+		if f.piece_ready(table):
+			break
+	ok(f.piece_ready(table) and _front_entry(chair)["body"] == null and not chair["hidden"], "von weitem: nur Bild, kein Körper")
+	# Sitzt jemand da, bleibt alles stehen
+	var seats := [{"taken": true}, {"taken": false}]
+	f.guests = []
+	for i in f.tables.size():
+		f.guests.append(seats if i == int(table["table"]) else [{"taken": false}, {"taken": false}])
+	var side := cp + (cp - tp).normalized() * 2.0
+	await _face(cp, side, 1.15, 0.5)
+	await frames(40)
+	ok(_front_entry(chair)["body"] == null and _front_entry(table)["body"] == null, "besetzt: Stuhl und Tisch bleiben fest")
+	ok(not carry.on_interact() or carry.body == _front_entry(other)["body"], "besetzt: E nimmt ihn nicht")
+	carry.drop_all()
+	seats[0]["taken"] = false
+	await _reset(cp + Vector3(12, 0.0, 0))
+	await frames(40)
+	ok(not other["hidden"] and not seats[1]["taken"], "unberührter Stuhl wird wieder Bild")
+	# frei: der Stuhl wird zum Körper, sobald man davor steht
+	await _face(cp, side, 1.15, 0.5)
+	await frames(40)
+	var b = _front_entry(chair)["body"]
+	ok(b != null and chair["hidden"] and carry.nearest() == b, "frei: Stuhl ist greifbar (Hinweis „%s“)" % th.hint())
+	ok(seats[0]["taken"], "solange er ein Körper ist, setzt sich niemand")
+	ok(b != null and b.global_position.distance_to(cp) < 0.05 and b.sleeping, "Stuhl steht still am alten Platz (%.1f cm)" % (b.global_position.distance_to(cp) * 100.0))
+	var node: Node3D = table["cell"]["node"]
+	if _front_entry(table)["body"] != null:
+		ok(node.get_child(0).get_child(int(table["solid"])).disabled, "Tisch: feste Form ist weg, solange er ein Körper ist")
+	ok(carry.on_interact() and carry.body == b, "E hebt den Stuhl hoch")
+	await frames(80)
+	ok(carry.body == b and carry.step == 2 and _grip_gap() < 0.03, "Stuhl in den Händen (Lücke %.1f cm)" % (_grip_gap() * 100.0))
+	pl.rotation.y = atan2(-(side - cp).x, -(side - cp).z)
+	pl.pitch = 0.0
+	pl.head.rotation.x = 0.0
+	await frames(40)
+	carry.throw_now(1.0)
+	await frames(150)
+	ok(is_instance_valid(b) and act.flat_dist(b.global_position, cp) > 2.0, "geworfen: liegt %.1f m weiter" % act.flat_dist(b.global_position, cp))
+	var lies: Vector3 = b.global_position
+	# weit weg: liegt als Bild da, die Zelle wird entladen und neu geladen, der Platz bleibt leer
+	pl.global_position = cp + Vector3(300, 60, 0)
+	pl.velocity = Vector3.ZERO
+	pl.set_physics_process(false)
+	await frames(60)
+	var e := _front_entry(chair)
+	ok(e["body"] == null and e["still"] != null and (e["still"] as Node3D).global_position.distance_to(lies) < 0.3 and chair["hidden"], "weit weg: bleibt als Bild liegen, der alte Platz ist leer")
+	ok(not table["hidden"] and _front_entry(table)["body"] == null, "der Tisch ist wieder Bild")
+	pl.set_physics_process(true)
+	var back: Vector3 = lies
+	await _reset(back + (side - cp).normalized() * 1.2)
+	await frames(40)
+	ok(_front_entry(chair)["body"] != null and _front_entry(chair)["still"] == null, "zurück: wieder greifbar")
+	# Tisch
+	var t2 := _terrace(3)
+	tp = t2[0]["xf"].origin
+	var q: Vector3 = (t2[1]["xf"].origin - tp).normalized().cross(Vector3.UP)
+	await _reset(tp + q * 1.25)
+	for i in 400:
+		await frames(1)
+		if f.piece_ready(t2[0]):
+			break
+	_aim(tp + Vector3(0, 0.72, 0))
+	await frames(50)
+	var tb = _front_entry(t2[0])["body"]
+	ok(tb != null and carry.on_interact() and carry.body == tb, "Tisch hochheben")
+	await frames(110)
+	ok(carry.body == tb and carry.step == 2, "Tisch in den Händen")
+	th.drop_held()
+	await frames(60)
+	await _settle(int(OS.get_environment("TISCHE")) if OS.get_environment("TISCHE") != "" else 14)
+	# Obstkiste
+	var found := []
+	for it in f.items:
+		if f.crates_of(String(it["key"])).size() > 0:
+			found.append(it)
+	var it: Dictionary = found[0]
+	var shop_xf := Transform3D(Basis(Vector3.UP, float(it["yaw"])), Vector3(float(it["x"]), 0, float(it["z"])))
+	var crate: Dictionary = f.crates_of(String(it["key"]))[0]
+	var at: Vector3 = shop_xf * (crate["xf"] as Transform3D).origin
+	GS.hour = 12.0
+	await _reset(at + shop_xf.basis.z * 1.0 - Vector3(0, at.y - 0.2, 0))
+	_aim(at + Vector3(0, 0.1, 0))
+	for i in 600:
+		await frames(1)
+		if i % 20 == 19 and not carry.fruit_crate().is_empty():
+			break
+	ok(carry.hint().contains("Obstkiste"), "Auslage %s: Hinweis „%s“" % [it["key"], carry.hint()])
+	ok(carry.on_interact() and carry.kind == "fruitcrate", "Obstkiste aus der Auslage genommen")
+	await frames(70)
+	ok(carry.body != null and carry.step == 2 and _grip_gap() < 0.03, "Obstkiste in den Händen (Lücke %.1f cm)" % (_grip_gap() * 100.0))
+	var fb = carry.body
+	carry.throw_now(1.0)
+	await frames(60)
+	ok(fb != null and is_instance_valid(fb) and fb.global_position.y > -0.2, "Obstkiste geworfen")
+	_aim(at + Vector3(0, 0.1, 0))
+	await frames(5)
+	var again: Dictionary = carry.fruit_crate()
+	ok(again.is_empty() or again["index"] != 0, "dieselbe Kiste gibt es nicht zweimal")
+	f.guests = []
+	var t0 := Time.get_ticks_usec()
+	for i in 50:
+		props._clock = 0.0
+		props._physics_process(0.0)
+	var tick := (Time.get_ticks_usec() - t0) / 50000.0
+	var cell: Dictionary = table["cell"]
+	var keep := []
+	for i in cell["pieces"]:
+		keep.append(f.pieces[i]["runs"])
+		f.pieces[i]["runs"] = []
+	t0 = Time.get_ticks_usec()
+	var surface: Dictionary = f._unpack(cell["near"])
+	var t1 := Time.get_ticks_usec()
+	f._find_runs(cell, surface)
+	var t2_us := Time.get_ticks_usec()
+	for i in keep.size():
+		f.pieces[cell["pieces"][i]]["runs"] = keep[i]
+	print("  Messung: Takt alle 0,25 s %.2f ms (%d Einträge); Suche im Thread %.0f ms zu %.0f ms Auspacken (%d Ecken)" % [tick, props.entries.size() + props.front_entries.size(), (t2_us - t1) / 1000.0, (t1 - t0) / 1000.0, int(cell["near"]["n"])])
 
 
 func _weapons() -> void:
@@ -459,6 +665,67 @@ func _shot(name: String) -> void:
 	print("  Bild ", name)
 
 
+## Terrasse: erst nur Bild, dann dieselben Stühle als Körper (darf man nicht sehen), dann einer weggetragen; Kasten und Obstkiste.
+func _terrace_pictures() -> void:
+	var f = props.fronts
+	var set_ := _terrace()
+	var tp: Vector3 = set_[0]["xf"].origin
+	var cp: Vector3 = set_[1]["xf"].origin
+	var away := (cp - tp).normalized().rotated(Vector3.UP, 0.7)
+	var reach: float = load("res://scripts/balance.gd").FRONT_REACH
+	await _reset(tp + away * (reach + 0.8))
+	for i in 400:
+		await frames(1)
+		if f.piece_ready(set_[0]):
+			break
+	_aim(tp + Vector3(0, 0.5, 0))
+	await frames(40)
+	await _shot("terrasse_bild")
+	for e in props.front_entries:                 # von Hand auslösen: gleicher Blick, jetzt Körper
+		if e["front"]["table"] == set_[0]["table"]:
+			props._tick_front(e, tp, 3.0)
+	props.set_physics_process(false)
+	await frames(4)
+	await _shot("terrasse_koerper")
+	props.set_physics_process(true)
+	await _reset(cp + (cp - tp).normalized() * 1.15)
+	_aim(cp + Vector3(0, 0.5, 0))
+	await frames(40)
+	carry.on_interact()
+	await frames(70)
+	pl.global_position += (cp - tp).normalized() * 1.2
+	_aim(tp + Vector3(0, 0.45, 0))
+	await frames(40)
+	await _shot("terrasse_stuhl")
+	carry.drop_all()
+	await _reset()
+	var c = await _put("crate", 0.95)
+	await _put("fruitcrate", 1.5)
+	_aim(c.global_position + Vector3(0, 0.15, -0.1))
+	await frames(5)
+	await _shot("kasten_boden")
+	for it in f.items:
+		var list: Array = f.crates_of(String(it["key"]))
+		if list.is_empty():
+			continue
+		var xf := Transform3D(Basis(Vector3.UP, float(it["yaw"])), Vector3(float(it["x"]), 0, float(it["z"])))
+		var at: Vector3 = xf * (list[0]["xf"] as Transform3D).origin
+		await _reset(at + xf.basis.z * 1.0 - Vector3(0, at.y - 0.2, 0))
+		_aim(at + Vector3(0, 0.1, 0))
+		for i in 300:
+			await frames(1)
+			if i % 20 == 19 and not carry.fruit_crate().is_empty():
+				break
+		carry.on_interact()
+		await frames(60)
+		pl.global_position += xf.basis.z * 0.7
+		_aim(at + Vector3(0, 0.0, 0))
+		await frames(40)
+		await _shot("obstkiste")
+		break
+	carry.drop_all()
+
+
 func _pictures() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	RenderingServer.render_loop_enabled = false
@@ -494,6 +761,8 @@ func _pictures() -> void:
 			act.test_captured = false
 		carry.drop_all()
 		b.queue_free()
+	if only == "" or only.contains("terrasse"):
+		await _terrace_pictures()
 	var arm = main.systems.get("crime").armory
 	for id in ["crowbar", "plank", "broken_bottle", "knuckles"]:
 		if only != "" and not only.contains(id):

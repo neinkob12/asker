@@ -206,11 +206,29 @@ func world_nodes() -> int:
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		n += 1
-		if node.is_in_group("pedestrians") or node.is_in_group("traffic_vehicles"):
+		if node.is_in_group("pedestrians") or node.is_in_group("traffic_vehicles") or node.name == &"Busgaeste":      # Fahrgäste kommen mit dem Bus (Auftrag 56)
 			continue
 		for c in node.get_children():
 			stack.append(c)
 	return n
+
+
+## Dieselbe Zählung, aufgeteilt nach Ort (System und Kind darunter): zeigt bei einer Abweichung, wo sie herkommt.
+func world_nodes_by_place() -> Dictionary:
+	var out := {}
+	var stack: Array = [[root, ""]]
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var node: Node = e[0]
+		out[e[1]] = int(out.get(e[1], 0)) + 1
+		if node.is_in_group("pedestrians") or node.is_in_group("traffic_vehicles") or node.name == &"Busgaeste":      # Fahrgäste kommen mit dem Bus (Auftrag 56)
+			continue
+		for c in node.get_children():
+			var place: String = e[1]
+			if place.count("/") < 4:
+				place += "/" + String(c.name).rstrip("0123456789").get_slice("@", 1 if String(c.name).begins_with("@") else 0)
+			stack.append([c, place])
+	return out
 
 
 func ped_with_umbrellas(sys) -> int:
@@ -311,6 +329,7 @@ func part_scene() -> void:
 	# Speicher stabil nach zehn Wetterwechseln
 	await frames(5)
 	var nodes_before := world_nodes()
+	var places_before := world_nodes_by_place()
 	var umb_nodes_before := count_named(main, "Regenschirm")
 	var orph_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var res_before := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
@@ -329,6 +348,12 @@ func part_scene() -> void:
 	ok(count_named(main, "Regenschirm") == umb_nodes_before and ped_with_umbrellas(sys) == 0, "nach den Wechseln hängt kein Schirm mehr an einer Figur")
 	var dn_orph := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - orph_before
 	var dn_res := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT) - res_before
+	if absf(dn_nodes) > 12:
+		var places := world_nodes_by_place()
+		for k in places.merged(places_before):
+			var d := int(places.get(k, 0)) - int(places_before.get(k, 0))
+			if absi(d) > 1:
+				print("    ", k, ": ", d)
 	ok(absf(dn_nodes) <= 12, "Knoten nach zehn Wechseln unverändert (Unterschied %d)" % int(dn_nodes))
 	ok(dn_orph <= 3, "keine verwaisten Knoten (Unterschied %d)" % int(dn_orph))
 	ok(absf(dn_res) <= 40, "Ressourcen stabil (Unterschied %d)" % int(dn_res))

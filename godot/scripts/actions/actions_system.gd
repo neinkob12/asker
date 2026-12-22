@@ -311,11 +311,11 @@ func place_things() -> String:
 	if props == null:
 		return "Hier gibt es keine losen Dinge"
 	var b := player.global_transform.basis
-	var kinds := ["cone", "chair", "crate", "table", "bin240", "planter"]
+	var kinds := ["cone", "chair", "crate", "table", "bin240", "planter", "fruitcrate"].filter(func(k: String) -> bool: return bool((props as Object).call("has_model", k)))
 	for i in kinds.size():
-		var at := player.global_position - b.z * 2.4 + b.x * (1.1 * (i - 2.5)) + Vector3(0, 0.05, 0)
+		var at := player.global_position - b.z * 2.4 + b.x * (1.1 * (i - (kinds.size() - 1) * 0.5)) + Vector3(0, 0.05, 0)
 		(props as Object).call("make_body", kinds[i], Transform3D(Basis(Vector3.UP, player.rotation.y), at))
-	return "Hütchen, Stuhl, Kasten, Tisch, Tonne und Pflanzkübel stehen vor dir (E hebt an)"
+	return "Hütchen, Stuhl, Kasten, Tisch, Tonne, Pflanzkübel und Obstkiste stehen vor dir (E hebt an)"
 
 
 ## Setzt die nächste Zivilfigur drei Meter vor den Spieler, mit dem Rücken zu ihm (Taschendiebstahl: ranschleichen und E halten;

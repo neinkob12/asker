@@ -14,11 +14,9 @@ const BIGMAP_ZOOM_MAX := 7.0                # so weit lässt sich die Karte hera
 const BIGMAP_LABEL_PX := 1.15              # ab so vielen Bildpunkten je Meter stehen auch Namen der Läden da
 
 # Marker in der Welt und am Bildrand
-const BEAM_HEIGHT := 60.0
-const BEAM_RADIUS := 0.35
 const EDGE_MARGIN := 46.0                  # Abstand der Pfeile vom Bildrand
 const MARKER_MIN_DISTANCE := 5.0           # näher als das blendet die Entfernung aus
-const WORLD_MARKER_KINDS := ["mission", "customer", "drop"]    # nur diese Arten bekommen Lichtsäule und Bildrand-Pfeil
+const WORLD_MARKER_KINDS := ["mission", "customer", "drop"]    # nur diese Arten bekommen Zeichen in der Welt und Bildrand-Pfeil
 
 # Farben der Marker (Art -> Farbe)
 const COLORS := {

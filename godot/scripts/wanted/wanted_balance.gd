@@ -170,7 +170,6 @@ const ORDER_PERIOD := 0.3                # so oft bekommt jeder Beamte in der Ve
 # --- Anzeige ---
 const HUD_TOP := 32.0                    # Abstand der Sterne vom oberen Rand (oben rechts seit Auftrag 56)
 const STAR_SIZE := 33                    # Kantenlänge eines Sterns
-const HUD_GAP := 8.0                     # Abstand unter dem Feld der Uhr
 const ARROW_FROM_LEVEL := 3              # ab dieser Stufe zeigt ein Pfeil am Rand zur nächsten Streife
 const ARROW_MARGIN := 46.0               # Abstand des Pfeils vom Bildrand
 const ARROW_NEAR := 14.0                 # näher als das ist keine Richtung nötig (Pfeil aus)

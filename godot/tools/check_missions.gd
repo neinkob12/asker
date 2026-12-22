@@ -210,7 +210,7 @@ func _initialize() -> void:
 	var drop: Vector3 = sys.place_pos("ecke")
 	ok(not target_marker.is_empty() and target_marker["kind"] == "mission" and (target_marker["pos"] as Vector3).distance_to(pickup) < 0.5,
 			"Marker steht am Abholort")
-	ok(main.get_node_or_null("Marker_mission_target") != null, "Lichtsäule steht in der Welt")
+	ok(main.get_node_or_null("Marker_mission_target") != null, "Ring am Boden steht in der Welt")
 	var parcel = sys._parcel
 	ok(parcel != null and is_instance_valid(parcel), "Das Paket liegt am Abholort")
 	put_player(pickup + Vector3(0, 0, 1.3), 0.0, 0.65)
@@ -255,7 +255,7 @@ func _initialize() -> void:
 	ok(sys.is_done("demo_paket") and sys.offers().is_empty(), "erledigt und nicht mehr angeboten")
 	ok(sys.banner.visible, "Einblendung zeigt das Ergebnis")
 	ok(sys.markers.has_marker("mission:target") == false, "Missions-Marker ist weg")
-	ok(main.get_node_or_null("Marker_mission_target") == null or main.get_node("Marker_mission_target").is_queued_for_deletion(), "Lichtsäule ist weg")
+	ok(main.get_node_or_null("Marker_mission_target") == null or main.get_node("Marker_mission_target").is_queued_for_deletion(), "Ring ist weg")
 
 	print("Scheitern: Festnahme, Zeit, Zusammenbruch")
 	main.menus.close()
@@ -488,7 +488,7 @@ func _initialize() -> void:
 	await frames(3)
 	ok(not sys.markers.has_marker("t4"), "Marker verschwindet mit seinem Knoten")
 	EV.send("marker_add", {"id": "t5", "pos": Vector3(3, 0, 3), "kind": "mission", "label": "Säule"})
-	ok(main.get_node_or_null("Marker_t5") != null, "Missions-Marker bekommt eine Lichtsäule")
+	ok(main.get_node_or_null("Marker_t5") != null, "Missions-Marker bekommt einen Ring am Boden")
 	EV.send("marker_remove", {"id": "t5"})
 	EV.send("marker_remove", {"id": "t2"})
 

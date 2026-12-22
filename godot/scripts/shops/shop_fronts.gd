@@ -20,6 +20,8 @@ const GROUP := "shop_fronts"
 
 var items: Array = []                    # je Front: key, shop, kind, x, z, yaw, w, door_x, gate, goods
 var tables: Array = []                   # Tische draußen: [x, z, [[x, z] je Stuhl]] (Gäste: life/ambient/street_people.gd)
+var pieces: Array = []                   # Auftrag 56: die Stühle und Tische daraus einzeln, siehe „Einzelne Möbel“ unten
+var guests: Array = []                   # je Tisch die Sitze der Gäste [{"taken", …}] (setzt street_people.gd), leer = niemand sitzt draußen
 var cells: Array = []                    # je Zelle: Kopf aus der Datei, dazu "node", "far_node", "task", "ready"
 var follow := false
 var tris := 0                            # Dreiecke der gerade geladenen nahen Zellen (Prüfskript)
@@ -55,6 +57,7 @@ func open(path: String) -> bool:
 			c["far_node"] = _instance(c, _mesh(_unpack(c["far"])))
 	for it in items:
 		_by_key[String(it["key"])] = it
+	_prepare_pieces()
 	add_to_group(GROUP)
 	return true
 
@@ -116,13 +119,15 @@ func update(at: Vector3) -> bool:
 
 ## Im Thread: auspacken. Hauptthread liest "ready" erst, wenn der Auftrag fertig ist.
 func _load_near(c: Dictionary) -> void:
-	c["ready"] = {"mesh": _mesh(_unpack(c["near"]))}
+	var surface := _unpack(c["near"])
+	c["ready"] = {"mesh": _mesh(surface), "runs": _find_runs(c, surface)}
 
 
 ## Erst das Netz, im nächsten Bild die Körper.
 func _step(c: Dictionary) -> void:
 	if c["node"] != null:
 		_solids(c["node"], c["solid"], -(c["node"] as Node3D).position)
+		_hide_pieces(c)
 		return
 	if int(c["task"]) >= 0:
 		WorkerThreadPool.wait_for_task_completion(int(c["task"]))
@@ -130,6 +135,8 @@ func _step(c: Dictionary) -> void:
 	if (c["ready"] as Dictionary).is_empty():
 		_load_near(c)
 	c["node"] = _instance(c, c["ready"]["mesh"])
+	_take_runs(c["ready"]["runs"])
+	_hide_pieces(c)
 	c["ready"] = {}
 	tris += _tris_of(c["near"])
 	if c["far_node"] != null:
@@ -220,6 +227,9 @@ func part(key: String, what: String) -> MeshInstance3D:
 	inst.position = Vector3(float(it["x"]), 0.0, float(it["z"]))
 	inst.rotation.y = float(it["yaw"])
 	_solids(inst, h["solid"], Vector3.ZERO)
+	if what == "goods":
+		for b in inst.get_children():
+			b.set_meta("front_goods", key)       # Auftrag 56: Obstkisten lassen sich herausnehmen (`crates_of`)
 	return inst
 
 
@@ -261,3 +271,235 @@ func _unpack(h: Dictionary) -> Dictionary:
 const FORMAT := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_INDEX \
 		| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
 		| Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (1 << 35)       # 1 << 35: Fassung des Formats seit Godot 4.2
+
+
+# --- Einzelne Möbel (Auftrag 56) ---
+#
+# Stühle und Tische stecken im Netz ihrer Zelle. Damit man sie anfassen kann, merkt sich `pieces`, wo ihre Ecken liegen (der Thread sucht sie
+# beim ersten Laden der Zelle). `hide_piece` lässt nur diese Ecken in einem Punkt zusammenfallen, das Netz bleibt sonst, wie es ist; den Körper
+# macht `PhysProps`. Je Stück: {"kind", "xf" (Welt), "cell", "table", "seat" (-1 beim Tisch), "solid", "runs" [[erste Ecke, Lage]], "variant", "hidden"}
+
+const FLOOR := 0.14                       # Oberkante Gehweg (WALK in tools/shop_fronts.py)
+const TABLE_BOX := Vector3(0.7, 0.9, 0.7)      # Kollision eines Tischs
+const TABLE_TOPS := [0xCEDADE, 0x425C78]     # Farben der Teile eines Tischs (0xBBGGRR): Platten …
+const TABLE_FOOT := 0x403C3C                 # … Fuß …
+const TABLE_CUP := 0xE6EEF0                  # … und Tasse (tools/shop_fronts.py, table_set)
+const CRATE_WOOD := [0x5484AA, 0x427096]     # Obstkisten: goods_crates, goods_fruit
+
+
+func _prepare_pieces() -> void:
+	for c in cells:
+		c["pieces"] = []
+	for ti in tables.size():
+		var t: Array = tables[ti]
+		var at := Vector3(float(t[0]), FLOOR, float(t[1]))
+		for c in cells:
+			var solid: Array = c["solid"]
+			for k in solid.size():
+				var s: Array = solid[k]
+				if absf(float(s[0]) - at.x) > 0.03 or absf(float(s[2]) - at.z) > 0.03 or absf(float(s[4]) - TABLE_BOX.y) > 0.01:
+					continue
+				_add_piece(c, "table", Transform3D(Basis(Vector3.UP, float(s[6])), at), ti, -1, k)
+				var seats: Array = t[2]
+				for ci in seats.size():
+					var p := Vector3(float(seats[ci][0]), FLOOR, float(seats[ci][1]))
+					_add_piece(c, "chair", Transform3D(Basis(Vector3.UP, atan2(at.x - p.x, at.z - p.z)), p), ti, ci, -1)
+
+
+func _add_piece(c: Dictionary, kind: String, xf: Transform3D, table: int, seat: int, solid: int) -> void:
+	(c["pieces"] as Array).append(pieces.size())
+	pieces.append({"kind": kind, "xf": xf, "cell": c, "table": table, "seat": seat, "solid": solid, "runs": [], "variant": 0, "hidden": false})
+
+
+## Im Thread: welche Ecken des Netzes gehören zu welchem Stück? Nur beim ersten Mal, danach leer. {Nummer: {"runs", "variant"}}
+func _find_runs(c: Dictionary, surface: Dictionary) -> Dictionary:
+	var out := {}
+	var grid := {}                        # Meterraster -> Stücke, die dort liegen können
+	for i in c["pieces"]:
+		var p: Dictionary = pieces[i]
+		if not (p["runs"] as Array).is_empty():
+			return {}
+		out[i] = {"runs": [], "variant": 0, "last": -2}
+		var at := (p["xf"] as Transform3D).origin - Vector3(float(c["x"]), 0.0, float(c["z"]))
+		for dx in [-0.4, 0.4]:
+			for dz in [-0.4, 0.4]:
+				var g := Vector2i(floori(at.x + dx), floori(at.z + dz))
+				if not grid.has(g):
+					grid[g] = []
+				if not (grid[g] as Array).has(i):
+					(grid[g] as Array).append(i)
+	if grid.is_empty():
+		return {}
+	var pos: PackedByteArray = surface["vertex_data"]
+	var attr: PackedByteArray = surface["attribute_data"]
+	var box: AABB = surface["aabb"]
+	var step := box.size / 65535.0
+	var inv := {}
+	for i in out:
+		inv[i] = (Transform3D(Basis.IDENTITY, Vector3(-float(c["x"]), 0.0, -float(c["z"]))) * (pieces[i]["xf"] as Transform3D)).affine_inverse()
+	for v in int(surface["vertex_count"]):
+		var o := v * VERTEX_BYTES
+		var x := box.position.x + pos.decode_u16(o) * step.x
+		var z := box.position.z + pos.decode_u16(o + 4) * step.z
+		var g := Vector2i(floori(x), floori(z))
+		if not grid.has(g):
+			continue
+		var y := box.position.y + pos.decode_u16(o + 2) * step.y
+		for i in grid[g]:
+			var q: Vector3 = (inv[i] as Transform3D) * Vector3(x, y, z)
+			if q.y < -0.02 or q.y > 0.92:
+				continue
+			var col := attr.decode_u32(v * ATTR_BYTES) & 0xFFFFFF
+			var found: Dictionary = out[i]
+			if pieces[i]["kind"] == "chair":
+				if absf(q.x) > 0.22 or absf(q.z) > 0.22:
+					continue
+			else:
+				if q.x * q.x + q.z * q.z > 0.36 * 0.36:
+					continue
+				if TABLE_TOPS.has(col):
+					found["variant"] = int(found["variant"]) | col
+				elif col == TABLE_CUP:
+					found["variant"] = int(found["variant"]) | (1 << 24)
+				elif col != TABLE_FOOT:
+					continue                         # der Schirm steht oft mitten im Tisch
+			var runs: Array = found["runs"]
+			if int(found["last"]) != v - 1 or int(runs[-1][2]) != col:
+				runs.append([v, v, col])
+			runs[-1][1] = v
+			found["last"] = v
+			break
+	for i in out:
+		if pieces[i]["kind"] == "chair":
+			_only_chair(out[i])
+		for r in out[i]["runs"]:
+			r[1] = pos.slice(int(r[0]) * VERTEX_BYTES, (int(r[1]) + 1) * VERTEX_BYTES)
+	return out
+
+
+## Manchmal ragt etwas anderes in den Platz eines Stuhls: Dazu gehören nur Sitz und Lehne (48 Ecken einer Farbe) und die dunkleren Beine.
+static func _only_chair(found: Dictionary) -> void:
+	var runs: Array = found["runs"]
+	for r in runs:
+		var leg := FrontModels.shade(int(r[2]), 0.6)
+		if int(r[1]) - int(r[0]) == 47 and runs.any(func(o: Array) -> bool: return int(o[2]) == leg):
+			found["variant"] = r[2]
+			found["runs"] = runs.filter(func(o: Array) -> bool: return int(o[2]) == int(r[2]) or int(o[2]) == leg)
+			return
+
+
+func _take_runs(found: Dictionary) -> void:
+	for i in found:
+		pieces[i]["runs"] = found[i]["runs"]
+		pieces[i]["variant"] = found[i]["variant"]
+
+
+## Steht das Stück gerade im geladenen Netz, und kennt man seine Ecken?
+func piece_ready(p: Dictionary) -> bool:
+	var node: Node = p["cell"]["node"]
+	return node != null and (node.get_child_count() > 0 or int(p["solid"]) < 0) and not (p["runs"] as Array).is_empty()
+
+
+## Sitzt jemand darauf bzw. daran (oder ist auf dem Weg dorthin)?
+func piece_occupied(p: Dictionary) -> bool:
+	if int(p["table"]) >= guests.size():
+		return false
+	var seats: Array = guests[p["table"]]
+	for ci in seats.size():
+		if (int(p["seat"]) < 0 or int(p["seat"]) == ci) and bool(seats[ci]["taken"]) and not bool(seats[ci].get("gone", false)):
+			return true
+	return false
+
+
+## Nimmt ein Stück aus dem Bild der Straße (`on`) oder stellt es wieder hin. Seine Plätze sind so lange vergeben.
+func hide_piece(p: Dictionary, on: bool) -> void:
+	p["hidden"] = on
+	_show_piece(p)
+	if int(p["table"]) >= guests.size():
+		return
+	var gone := {}
+	for i in p["cell"]["pieces"]:
+		var q: Dictionary = pieces[i]
+		if q["table"] == p["table"] and q["hidden"]:
+			gone[q["seat"]] = true
+	var seats: Array = guests[p["table"]]
+	for ci in seats.size():
+		var lost: bool = gone.has(-1) or gone.has(ci)
+		var s: Dictionary = seats[ci]
+		if lost and not bool(s["taken"]):
+			s["taken"] = true
+			s["gone"] = true
+		elif not lost and bool(s.get("gone", false)):
+			s["taken"] = false
+			s["gone"] = false
+
+
+func _hide_pieces(c: Dictionary) -> void:
+	for i in c["pieces"]:
+		if pieces[i]["hidden"]:
+			_show_piece(pieces[i])
+
+
+func _show_piece(p: Dictionary) -> void:
+	var node := p["cell"]["node"] as MeshInstance3D
+	if node == null:
+		return
+	_write_runs(node.mesh, p["runs"], p["hidden"])
+	if int(p["solid"]) >= 0 and node.get_child_count() > 0:
+		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
+
+
+static func _write_runs(mesh: Mesh, runs: Array, hidden: bool) -> void:
+	for r in runs:
+		var bytes: PackedByteArray = r[1]
+		if hidden:
+			bytes = PackedByteArray()
+			bytes.resize((r[1] as PackedByteArray).size())      # alle Ecken an einer Stelle: nichts zu sehen
+		RenderingServer.mesh_surface_update_vertex_region(mesh.get_rid(), 0, int(r[0]) * VERTEX_BYTES, bytes)
+
+
+## Die Obstkisten einer Auslage in Laden-Koordinaten: [{"xf", "variant", "runs"}]. Sucht beim ersten Mal (rund 1 bis 2 ms), sonst fertig.
+func crates_of(key: String) -> Array:
+	var it := item(key)
+	if it.is_empty() or not it.get("goods") is Dictionary:
+		return []
+	if it.has("crates"):
+		return it["crates"]
+	var out: Array = []
+	it["crates"] = out
+	var surface := _unpack(it["goods"])
+	var pos: PackedByteArray = surface["vertex_data"]
+	var attr: PackedByteArray = surface["attribute_data"]
+	var box: AABB = surface["aabb"]
+	var n := int(surface["vertex_count"])
+	var v := 0
+	# Reihenfolge der Ecken einer Kiste (goods_crates, goods_fruit): Holz 20, Boden 8, je Frucht 20
+	while v + 28 <= n:
+		var col := attr.decode_u32(v * ATTR_BYTES) & 0xFFFFFF
+		var style := CRATE_WOOD.find(col)
+		if style < 0 or (attr.decode_u32((v + 19) * ATTR_BYTES) & 0xFFFFFF) != col:
+			v += 4
+			continue
+		var count := 28 + (12 if style == 0 else 9) * 20
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for k in 20:
+			var o := (v + k) * VERTEX_BYTES
+			var q := box.position + Vector3(pos.decode_u16(o), pos.decode_u16(o + 2), pos.decode_u16(o + 4)) / 65535.0 * box.size
+			lo = lo.min(q)
+			hi = hi.max(q)
+		if hi.x - lo.x < 0.5 or v + count > n:       # nur ein Brett
+			v += 20
+			continue
+		var tilt := Basis(Vector3.RIGHT, 0.2 if style == 0 else 0.18)
+		var fruit := attr.decode_u32((v + 28) * ATTR_BYTES) & 0xFFFFFF
+		var half := 0.075 if style == 0 else 0.08
+		out.append({"xf": Transform3D(tilt, (lo + hi) * 0.5 - tilt.y * half), "variant": fruit | (style << 24),
+				"runs": [[v, pos.slice(v * VERTEX_BYTES, (v + count) * VERTEX_BYTES)]]})
+		v += count
+	return out
+
+
+## Nimmt eine Obstkiste aus dem Bild einer Auslage.
+static func take_crate(goods: MeshInstance3D, crate: Dictionary) -> void:
+	_write_runs(goods.mesh, crate["runs"], true)
