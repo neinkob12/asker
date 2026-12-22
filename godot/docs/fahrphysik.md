@@ -134,6 +134,8 @@ kostet `FALL_DAMAGE_PER_M` Gesundheit (6 m ≈ 33, 12 m tödlich), ab `FALL_DIZZ
 * **Zähler der Ragdolls** im Budget (`PhysBudget.ragdolls`): jede Simulation zählt genau einmal (Meta `phys_counted` an der Simulation), auch das Freigeben der Figur
   mitten in der Simulation zählt ab (`tree_exiting`). Vorher wäre der Zähler bei jedem verlorenen Passanten gewachsen, bis `over_budget()` dauerhaft wahr gewesen wäre.
 * **Sturzschaden und Versetzen:** Springt die Spielerposition in einem Bild um mehr als 4 m (Cheat, Neues Spiel, Zurücksetzen, Laden, Aussteigen), setzt `Player` den Fallwert zurück.
+* **Auf einem anderen Auto festgefahren** (`PERCH_*`, `Vehicle._slide_off`): Hängt das Auto schräg auf einem anderen und der Fahrer gibt eine halbe
+  Sekunde Gas, rutscht es in Fahrtrichtung herunter. Prüfung: `check_perched`.
 * **Neues Spiel im Wrack:** `main` steigt vor dem Neustart aus dem Auto aus (sonst brannte das alte Wrack im neuen Spiel weiter am Spieler).
 * **Boden-Probe der Ragdoll:** Der Strahl beginnt nur 0,5 m über dem Körperteil, ein Vordach darüber gilt nicht als Boden.
 * **Abhängigkeiten in Prüfskripten:** `Ragdoll` hängt an `PhysBudget`; das zählt die Autoteile über die Gruppe `car_parts` und kennt `CarFx` nicht. Hinge es an `CarFx`

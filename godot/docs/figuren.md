@@ -116,7 +116,7 @@ Jedes Merkmal hängt von Alter, Geschlecht und Rolle ab.
 - **Zubehör:** Schal (`acc_scarf`), Rucksack, Umhängetasche; in der Hand ein Einkaufsbeutel oder ein Kaffeebecher
   (`look["carry"]`), ein Schirm (`look["umbrella"]`, nur bei Regen sichtbar), Handy in der Hand, Kopfhörer.
 - **Rollen:** `civil`, `customer`, `officer` (Polizei in Uniform mit Mütze, keine Waffen), `dealer` (Hein), `clerk` (Verkäufer
-  mit Schürze), `driver` (Bahnfahrer mit Dienstmütze), `worker` (Müllwerker mit Warnweste und Schmutz). Der Laden ruft Verkäufer
+  mit Schürze), `driver` (Bahnfahrer mit Dienstmütze), `worker` (Müllwerker mit Warnweste und Schmutz), `crew_ems` und `crew_fire` (Rettung und Feuerwehr, Schrift aus `team_kit.gd`). Der Laden ruft Verkäufer
   mit der Rolle `dealer` und `{"outfit": "clerk"}` (`Pedestrian.setup(seed, {"outfit": "<rolle>"}, rolle)` bestimmt das Aussehen
   unabhängig von der Rolle; so auch die Galerie im Testmenü). Es gibt keine Seed-Bereiche mehr: Eine Figur mit der Rolle `dealer`
   ohne `outfit` sieht immer aus wie Hein.

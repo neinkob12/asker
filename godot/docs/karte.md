@@ -27,7 +27,7 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
   am anderen Rheinufer Bäume und Häuser, im Norden eine Schrägseil-, im Süden eine Bogenbrücke, dazu ein Frachtschiff, das fährt
   (`WorldBuilder._sail`). Ein Haus hat 14 Dreiecke und den Fassaden-Shader der echten Häuser. Ohne Kollision und Schatten.
 - `riverside.py`: Promenade. Bänke, Laternen und Bäume landen in `placement.json`, Poller, Leitern, Treppen und das Ausflugsschiff in `shore.glb`.
-- `street_signs.py`: Straßennamen an 110 Kreuzungen, ein Netz je 64-m-Zelle, ein Schriftbild (`street_signs.png`). Sichtweite
+- `street_signs.py`: Straßennamen an 100 Kreuzungen (keine zwei Masten näher als 9 m, die eine Straße gemeinsam haben, `CLOSE`), ein Netz je 64-m-Zelle, ein Schriftbild (`street_signs.png`). Sichtweite
   `StreamBalance.STREET_SIGN_RANGE`. Straßennamen sind echt.
 - Glas der U-Bahn (`PANE` in `square.py`) bleibt ein durchsichtiges StandardMaterial: `Mats.flat_from` macht jede Fläche deckend.
 - `build_world.py` endet mit einer Prüfung der Aufstellung (nichts im Haus, nichts auf der Fahrbahn); sie muss 0 Verstöße melden.

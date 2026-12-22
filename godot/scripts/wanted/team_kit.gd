@@ -122,6 +122,29 @@ static func _at_bone(skeleton: Skeleton3D, bone: String) -> Node3D:
 	return holder
 
 
+## Schrift für Rettung und Feuerwehr vorn und hinten auf der Warnweste. Die Weste selbst gehört zum Körper (`PersonLook`, `crew_ems` und
+## `crew_fire`); die Schrift hängt am Brustknochen und geht beim Bücken, Knien und Fallen mit.
+static func dress_crew(o: Node3D, ems: bool) -> void:
+	var skeleton: Skeleton3D = o.get("skeleton")
+	if skeleton == null:
+		return
+	var chest := _at_bone(skeleton, "DEF-spine.003")
+	if chest == null:
+		return
+	for side in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = "RETTUNG" if ems else "FEUERWEHR"
+		l.font_size = 36
+		l.pixel_size = 0.0019 if ems else 0.0016
+		l.outline_size = 0
+		l.shaded = false
+		l.double_sided = false
+		l.position = Vector3(0, 0.03, -0.022 + 0.182 * side)
+		l.rotation.y = 0.0 if side > 0 else PI
+		l.visibility_range_end = 45.0
+		chest.add_child(l)
+
+
 static func dress(o: Node3D, shield: bool) -> void:
 	var skeleton: Skeleton3D = o.get("skeleton")
 	if skeleton == null:

@@ -52,6 +52,8 @@ var last_impact := 0.0              # letzte Aufprallgeschwindigkeit (m/s), für
 var last_severity := 0              # `Severity` des letzten Unfalls
 var _vhist: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # Geschwindigkeiten der letzten Bilder
 var _had_hit_contact := false
+var _touches_car := false           # berührt gerade ein anderes Fahrzeug (Ebene 4)
+var _perched_t := 0.0               # so lange hängt das Auto schon mit Gas auf einem anderen
 var _hit_cooldown := 0.0
 var _clock := 0.0
 var top_speed := MAX_SPEED           # m/s, je Modell (`CarModels.SPECS`)
@@ -443,8 +445,29 @@ func _physics_process(delta: float) -> void:
 	_update_wheels(delta, true)
 	_apply_forces(delta, throttle)
 	_catch_drift()
+	_slide_off(delta, throttle)
 	_update_motor(delta, throttle)
 	_place_camera(delta)
+
+
+## Hängt das Auto schräg auf einem anderen fest (Räder in der Luft) und der Fahrer gibt Gas, rutscht es in Fahrtrichtung herunter. Ohne
+## diese Hilfe war es in sieben von acht nachgestellten Lagen auch mit Vollgas nicht freizubekommen (`tools/check_perched.gd`).
+func _slide_off(delta: float, throttle: float) -> void:
+	var up := global_transform.basis.y.y
+	var hangs := _touches_car and (contacts < 4 or up < PhysicsBalance.PERCH_LEVEL)
+	if not hangs or absf(throttle) < 0.3 or up < 0.3:
+		_perched_t = maxf(_perched_t - delta * 2.0, 0.0)
+		return
+	if _perched_t < PhysicsBalance.PERCH_WAIT and linear_velocity.length() > 0.6:
+		return
+	_perched_t = minf(_perched_t + delta, PhysicsBalance.PERCH_WAIT + 0.5)
+	if _perched_t < PhysicsBalance.PERCH_WAIT:
+		return
+	var dir := -global_transform.basis.z * signf(throttle)
+	dir.y = 0.0
+	dir = dir.normalized()
+	if linear_velocity.dot(dir) < PhysicsBalance.PERCH_SPEED:
+		apply_central_force((dir * PhysicsBalance.PERCH_PUSH + Vector3.UP * PhysicsBalance.PERCH_LIFT) * mass)
 
 
 ## Fängt das Heck ab, wenn der Schwimmwinkel groß wird: Der Drift bleibt lenkbar, statt zum Kreisel zu werden (Auftrag 56).
@@ -754,10 +777,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var best_other: Object = null
 	var best_n := Vector3.ZERO
 	var hit_contact := false
+	_touches_car = false
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i) as Node
 		if other == null or other is Pedestrian or other is PhysicalBone3D:
 			continue
+		if other is CollisionObject3D and (other as CollisionObject3D).collision_layer & 4:
+			_touches_car = true
 		var n := state.get_contact_local_normal(i)
 		if absf(n.y) > 0.75:
 			continue            # Boden oder Bordstein unter dem Chassis, kein Aufprall

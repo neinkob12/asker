@@ -10,6 +10,7 @@ extends Node
 ## `emergency_dispatched {kind, pos}`, `emergency_arrived {kind, pos}`, `ped_revived {ped}`.
 
 const B := preload("res://scripts/wanted/wanted_balance.gd")
+const TeamKit := preload("res://scripts/wanted/team_kit.gd")
 const SAVE_ID := "wanted"
 const DOWNED := [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
 
@@ -90,8 +91,8 @@ func setup(g: Node) -> void:
 func _setup_reserve(reserve: Node) -> void:
 	if reserve == null or game.get("peds") == null:
 		return
-	reserve.call("add_kind", "sanitaeter", game.peds, B.EMS_RESERVE if B.EMS_ENABLED else 0, "civil", 70000, _dress_crew.bind(true))
-	reserve.call("add_kind", "feuerwehr", game.peds, B.FIRE_RESERVE if B.FIRE_ENABLED else 0, "civil", 71000, _dress_crew.bind(false))
+	reserve.call("add_kind", "sanitaeter", game.peds, B.EMS_RESERVE if B.EMS_ENABLED else 0, "crew_ems", 70000, _dress_crew.bind(true))
+	reserve.call("add_kind", "feuerwehr", game.peds, B.FIRE_RESERVE if B.FIRE_ENABLED else 0, "crew_fire", 71000, _dress_crew.bind(false))
 	reserve.connect("returned", func(o: Pedestrian) -> void:
 		for u in units:
 			(u.get("officers", []) as Array).erase(o)
@@ -1339,28 +1340,7 @@ func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
 func _dress_crew(c: Pedestrian, ems: bool) -> void:
 	c.set_meta("crew", true)
 	c.curious = false
-	var vest := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.4, 0.46, 0.25)
-	vest.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.95, 0.4, 0.05) if ems else Color(0.75, 0.1, 0.08)
-	mat.roughness = 0.7
-	vest.material_override = mat
-	vest.position = Vector3(0.0, 1.2, 0.0)
-	vest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.model.add_child(vest)
-	for side in [1.0, -1.0]:
-		var l := Label3D.new()
-		l.text = "RETTUNG" if ems else "FEUERWEHR"
-		l.font_size = 36
-		l.pixel_size = 0.0026
-		l.modulate = Color(1, 1, 1)
-		l.shaded = false
-		l.double_sided = false
-		l.position = Vector3(0, 1.22, 0.128 * side)
-		l.rotation.y = 0.0 if side > 0 else PI
-		c.model.add_child(l)
+	TeamKit.dress_crew(c, ems)
 
 
 func _finish_treatment(u: Dictionary, inc: Dictionary, target: Variant) -> void:

@@ -25,6 +25,9 @@ REACH = 17.0                 # so weit von der Kreuzung darf der Mast stehen
 SAME_GAP = 45.0              # dieselbe Paarung nicht noch einmal in der Nähe (geteilte Fahrbahnen)
 
 
+CLOSE = 9.0                  # näher stehen keine zwei Masten, die eine Straße gemeinsam haben (Severinstor: drei auf 3,6 m)
+
+
 def atlas(names, font_path, out):
     """Schriftbild; gibt je Name (u0, v0, u1, v1, Breite in Metern) zurück und einen grauen Fleck für den Mast."""
     rows = (len(names) + 1) // 2 + 1
@@ -94,6 +97,8 @@ def corners(data, walkable, carriage, buildings, taken, rails):
                     if best is None:
                         continue
                     q = best[1]
+                    if any({a, b} & {o[2], o[4]} and math.hypot(o[0] - q.x, o[1] - q.y) < CLOSE for o in out):
+                        continue
                     used.append((a, b, p.x, p.y))
                     taken.append((q.x, q.y))
                     out.append((round(q.x, 2), round(q.y, 2), a, wa, b, wb))
