@@ -63,6 +63,12 @@ def build(job):
         return name, None, None
     body, con, info = r
     rot, hips = body.locals(finger_poses(fig)[spec.get("fingers", "loose")])
+    if "arms" in spec:                             # Arme aus einer anderen Aufnahme, gleicher Takt (beide: linker Fuß zuerst)
+        other = build((name, {k: v for k, v in {**spec, **spec["arms"]}.items() if k != "arms"}))[2]
+        for n in other["rot"]:
+            if n[4:].split(".")[0] in ("shoulder", "upper_arm", "forearm", "hand"):
+                assert len(other["rot"][n]) == len(rot[n])
+                rot[n] = other["rot"][n]
     info.update({"loop": kind != "once", "length": body.n / FPS, "source": f, "contact": {s: [int(x) for x in con[s]] for s in con}})
     if kind != "gait":
         info.pop("stride", None)
@@ -104,7 +110,7 @@ def main():
     only = [x for x in opt("nur", "").split(",") if x]
     jobs = [(n, s) for n, s in ms.CLIPS.items() if not only or n in only]
     print("hole Aufnahmen nach", CACHE)
-    src.fetch_styles(CACHE, sorted({s["file"] for _, s in jobs if not s["file"].startswith("emm_")}))
+    src.fetch_styles(CACHE, sorted({f for _, s in jobs for f in (s["file"], s.get("arms", s)["file"]) if not f.startswith("emm_")}))
     src.fetch_emm(CACHE, sorted({s["file"][4:] for _, s in jobs if s["file"].startswith("emm_")}))
     clips = []
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:

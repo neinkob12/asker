@@ -18,7 +18,7 @@ def walk(style, **kw):
 def run(style, **kw):
     """Die Aufgenommenen laufen im 4-Meter-Raum höchstens 3 m/s: Schritt strecken und Ausschlag verstärken macht daraus Rennen."""
     return {"kind": "gait", "file": style + "_FR", "gaze": 5, "cycles": (1,), "fingers": "fist", "stretch": 1.35, "reach": 1.0, "lean": 15,
-            "amp": {"thigh": 1.3, "shin": 1.25, "upper_arm": 1.25}, "elbow": 72, "knees": (28, 22), **kw}
+            "amp": {"thigh": 1.3, "shin": 1.25, "upper_arm": 1.5, "spine": 1.7}, "elbow": 72, "knees": (28, 22), **kw}
 
 
 def jog(style, **kw):
@@ -37,7 +37,7 @@ OWN = {"gaze": None}                      # die Kopfhaltung gehört zum Stil
 
 CLIPS = {
     # Gehen
-    "Walk_Neutral": walk("Neutral"),
+    "Walk_Neutral": walk("Neutral", amp={"upper_arm": 1.8, "forearm": 1.3, "spine": 1.4}),
     "Walk_Rushed": walk("Rushed"),
     "Walk_Old": walk("Old", stretch=1.25, gaze=28),
     "Walk_Depressed": walk("Depressed", gaze=20),
@@ -83,7 +83,9 @@ CLIPS = {
     "Run_Angry2": run("Angry", at=2562, stretch=1.4, reach=1.05, lean=17, amp={"thigh": 1.3, "shin": 1.3, "upper_arm": 1.2}),
     "Run_BigSteps": run("BigSteps", stretch=1.25),
     "Run_WildArms": run("WildArms", elbow=15, fingers="open"),
-    "Run_SwingShoulders": run("SwingShoulders"),
+    "Run_SwingShoulders": run("SwingShoulders", amp={"thigh": 1.3, "shin": 1.25, "upper_arm": 1.25}),
+    # Panik auf der Flucht: Beine vom Rennen, Arme aus der wilden Aufnahme
+    "Run_Panic": run("Rushed", fingers="open", arms={"file": "WildArms_FR", "elbow": 15}),
     # Rückwärts, seitwärts
     "Back_Neutral": {"kind": "gait", "file": "Neutral_BW", "way": "B", "gaze": 4},
     "Back_Swat": {"kind": "gait", "file": "Swat_BW", "way": "B", "gaze": 4},

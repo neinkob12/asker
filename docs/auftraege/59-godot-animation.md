@@ -89,9 +89,9 @@ Draft-PR auf main, nacheinander gemergt. Agents: Opus 5.6 auf Mittel, höchstens
 
 ## Ergebnis Schritt 0 (22.12.2026)
 
-Beschreibung und Übersicht aller 91 Clips: `godot/docs/animation.md`.
+Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 
-- **Werkzeug:** `tools/build_mocap.py` holt die Aufnahmen, überträgt sie auf unser Skelett und schreibt `mocap.res` (91 Clips, rund 1,2 MB).
+- **Werkzeug:** `tools/build_mocap.py` holt die Aufnahmen, überträgt sie auf unser Skelett und schreibt `mocap.res` (92 Clips, rund 1,2 MB).
 - **Quellen:** 100STYLE (Gehen, Joggen, Rennen, Stehen), Quaternius UAL 2 (Handlungen) und neu EMM („Environment-aware Motion Matching“,
   CC BY 4.0, zenodo.org/records/17220516) für Loslaufen, Anhalten und Drehen: das fehlt in 100STYLE. CMU wurde nicht gebraucht.
 - **Film:** `tools/film_anim.gd` (eine Figur, alt neben neu) und `tools/film_street.gd` (neun Passanten im Betrieb).

@@ -266,6 +266,36 @@ func _in_game() -> void:
 	for i in 100:
 		await physics_frame
 		await process_frame
+	var parts: Array = await _slide(peds, cam, 120)
+	for i in peds.size():
+		var v: float = Vector2(peds[i].velocity.x, peds[i].velocity.z).length()
+		var part: float = parts[i]
+		# Zwischen den Gangarten wird gemischt: 9 % gelten hier (die gebauten Clips liegen in check_body bei derselben Grenze)
+		ok(part < 0.09, "Person %d bei %.1f m/s: Füße rutschen kaum" % [200 + i, v], "(%.1f %%, Takt %.2f)" % [part * 100, peds[i].motion.cadence])
+	# Übergänge: dieselben Leute werden schneller, vom Gehen bis zum Rennen, und bleiben auf Zwischentempi
+	for sp in [2.1, 3.5, 4.4]:
+		for i in peds.size():
+			peds[i].walk_path(PackedVector3Array([Vector3(i * 2.0, 0, 185)]), sp)
+		var change: Array = await _slide(peds, cam, 45)
+		var steady: Array = await _slide(peds, cam, 45)
+		print("  Wechsel auf %.1f m/s: beim Wechsel %s %%, danach %s %%" % [sp, _pct(change), _pct(steady)])
+	# Flucht
+	for p in peds:
+		p.panic(p.global_position - Vector3(0, 0, 3))
+	for i in 60:
+		await physics_frame
+		await process_frame
+	var fl: Array = await _slide(peds, cam, 60)
+	for i in peds.size():
+		print("  Flucht %d: %.1f m/s, Takt %.2f, Haltung %s %.1f, rutscht %.0f %%" % [200 + i, peds[i].speed_now, peds[i].motion.cadence, peds[i].motion.panic_kind, peds[i].motion.panic, fl[i] * 100])
+	MocapStyle.force(false)
+
+
+## Misst über `frames` Bilder, wie schnell der tragende Fuß jeder Person über den Boden wandert: Anteil am Tempo
+func _slide(peds: Array, cam: Camera3D, frames: int) -> Array:
+	var way := []
+	for p in peds:
+		way.append(0.0)
 	var last := []
 	var sum := []
 	var cnt := []
@@ -273,15 +303,18 @@ func _in_game() -> void:
 		last.append({})
 		sum.append(0.0)
 		cnt.append(0)
-	for f in 120:
+	for f in frames:
 		var back := 999.0                        # Kamera hinter allen: wer nicht im Bild ist, rechnet seltener
 		for p in peds:
 			back = minf(back, p.global_position.z)
-		cam.global_position = Vector3(8, 2, back - 3.0)
+		cam.global_position = Vector3(peds[0].global_position.x + 8, 2, back - 3.0)
 		await physics_frame
 		await process_frame
 		for i in peds.size():
 			var p = peds[i]
+			way[i] += Vector2(p.velocity.x, p.velocity.z).length()
+			if not is_instance_valid(p) or not is_instance_valid(p.skeleton):
+				continue                              # gestürzt oder ausgetauscht
 			var k: Skeleton3D = p.skeleton
 			var least := 9.0
 			for s in ["L", "R"]:
@@ -297,9 +330,11 @@ func _in_game() -> void:
 			if least < 9.0:
 				sum[i] += least
 				cnt[i] += 1
+	var out := []
 	for i in peds.size():
-		var v: float = Vector2(peds[i].velocity.x, peds[i].velocity.z).length()
-		var part: float = sum[i] / maxf(cnt[i], 1) / maxf(v, 0.1)
-		# Zwischen den Gangarten wird gemischt: 9 % gelten hier (die gebauten Clips liegen in check_body bei derselben Grenze)
-		ok(part < 0.09, "Person %d bei %.1f m/s: Füße rutschen kaum" % [200 + i, v], "(%.1f %%, Takt %.2f)" % [part * 100, peds[i].motion.cadence])
-	MocapStyle.force(false)
+		out.append(sum[i] / maxf(cnt[i], 1) / maxf(way[i] / frames, 0.1))
+	return out
+
+
+func _pct(a: Array) -> String:
+	return ", ".join(a.map(func(x: float) -> String: return "%.0f" % (x * 100.0)))

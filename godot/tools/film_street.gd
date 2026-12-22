@@ -3,7 +3,7 @@ extends SceneTree
 ## Bewegungen (`MocapStyle`), auf einer leeren Fläche. Zeigt, was der Schalter `--anim=neu` im Spiel ändert.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --fixed-fps 60 \
 ##     --script tools/film_street.gd -- --out=/ordner [--tempo=0] [--sek=7] [--name=passanten] [--ab=300]
-## `--tempo=0`: jeder schlendert in seinem eigenen Tempo, sonst laufen alle so schnell (m/s). `--ab`: erste Kennung der Personen.
+## `--tempo=0`: jeder schlendert in seinem eigenen Tempo, sonst laufen alle so schnell (m/s). `--ab`: erste Kennung der Personen. `--flucht=1`: alle fliehen vor einem Schuss.
 
 const SIDE := 60.0
 
@@ -66,6 +66,8 @@ func _initialize() -> void:
 	var first := int(_opt("ab", "300"))
 	var stage := Control.new()
 	root.add_child(stage)
+	var flee := _opt("flucht", "") != ""
+	var runners := []
 	for side in 2:
 		MocapStyle.force(side == 1)
 		for i in 9:
@@ -78,6 +80,7 @@ func _initialize() -> void:
 			p.curious = false
 			p.rotation.y = 0.0
 			p.walk_path(PackedVector3Array([Vector3(x, 0, 120)]), speed if speed > 0.0 else 1.3 * float(p.walk_factor))
+			runners.append(p)
 			if side == 1:
 				print("  %d: %s" % [first + i, p.motion.clips["walk"]])
 		var box := SubViewportContainer.new()
@@ -104,6 +107,17 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	for f in 20:
 		await process_frame
+	if flee:                                      # Schuss von hinten: jeder zweite rudert mit den Armen, die anderen ducken sich
+		for i in runners.size():
+			var p = runners[i]
+			p.panic(p.global_position - Vector3(0, 0, 4))
+			p.motion.panic = 0.0
+			for tries in 60:
+				if p.motion.panic_kind == ("Run_Flail" if i % 2 == 0 else "Run_Cover") and p.motion.panic_want > 0.0:
+					break
+				p.motion.panic_want = 0.0
+				p.motion.begin_flee(true)
+			p.motion.panic_left = 9.0
 	for f in int(float(_opt("sek", "7")) * 30.0):
 		await process_frame
 		await process_frame

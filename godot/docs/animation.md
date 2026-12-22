@@ -8,7 +8,7 @@ godot --path godot -- --anim=neu        # Passanten gehen, joggen, rennen und st
 ```
 
 Was umgeschaltet wird: Gehen, Joggen, Rennen und Stehen der Passanten und Beamten, 20 Gangstile fest aus dem Seed der Person (Alter, Körperbau, Tüte
-in der Hand). Nicht umgeschaltet: Kampf, Zielen, Treffer, Flucht mit Händen über dem Kopf, schnelles Laufen alter Leute, Ego-Hände.
+in der Hand). Nicht umgeschaltet: Kampf, Zielen, Treffer, Flucht geduckt mit Händen über dem Kopf, schnelles Laufen alter Leute, Ego-Hände.
 
 ## Dateien
 
@@ -19,7 +19,7 @@ in der Hand). Nicht umgeschaltet: Kampf, Zielen, Treffer, Flucht mit Händen üb
 | `tools/mocap_clips.py` | sucht die Auftritte, schließt Schleifen, korrigiert Haltung, Knie, Ellbogen, Blick |
 | `tools/mocap_specs.py` | **die Liste der Clips** mit ihren Werten; hier trägt man Neues ein |
 | `tools/build_mocap.py` | ein Befehl für alles, ruft am Ende `tools/pack_mocap.gd` |
-| `assets/characters/people/mocap.res` | Ergebnis, 91 Clips, 1.17 MB (1168255 Bytes) |
+| `assets/characters/people/mocap.res` | Ergebnis, 92 Clips, 1.18 MB (1181107 Bytes) |
 | `scripts/figures/mocap_style.gd` | wählt je Person den Stil; Weichen in `ped_motion.gd`, `ped_anim.gd`, `person_life.gd` |
 | `scripts/credits.gd` | „Mitwirkende“ im Hauptmenü und Pausenmenü |
 
@@ -108,6 +108,7 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 | `Run_BigSteps` | 100STYLE, `BigSteps_FR` | 2,66 m | lange Sätze | gut |
 | `Run_Rushed` | 100STYLE, `Rushed_FR` | 2,46 m | Rennen, Standard | gut |
 | `Run_SwingShoulders` | 100STYLE, `SwingShoulders_FR` | 2,18 m | schwerer Läufer | gut |
+| `Run_Panic` | 100STYLE, `Rushed_FR`, Arme aus `WildArms_FR` | 2,60 m | Flucht mit rudernden Armen | gut |
 | `Run_WildArms` | 100STYLE, `WildArms_FR` | 1,64 m | Panik, Arme fliegen | gut |
 
 ### Rückwärts und seitwärts
@@ -198,8 +199,23 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 - **Übergänge:** Loslaufen, Anhalten und Drehen gibt es als Clips, im Spiel wird noch gemischt. In Kurven dreht sich der Körper wie bisher.
 - **Mehrfach dieselbe Person:** Wer denselben Stil hat, bewegt sich gleich; nur Takt und Größe unterscheiden sich.
 - **Treffer** (`Hit_Knockback`) wirkt übertrieben, dem Schießen fehlt Wucht.
+- **Zwischen Gehen und Joggen** (um 2,3 m/s) rutschen die Füße um 10 bis 15 %, alt 5 bis 11 %. Dort läuft im Alltag kaum jemand, es fällt beim
+  Losrennen auf.
 - **Finger** sind in den Aufnahmen nicht enthalten, die Hände bleiben halb offen.
 - Im Betrieb rutschen die Füße um 3 bis 7 % des Tempos, weil zwischen den Gangarten gemischt wird; die Clips selbst liegen unter 5 %.
+
+## Hinweis zum alten Rennen (Vermutung des Spielers: „Fehler beim Laufen“)
+
+Gemessen am linken Arm und am Rumpf, alt (`gaits.res`) gegen neu:
+
+| | Rumpf nach vorn | Arm vor und zurück | Ellbogen hinter der Schulter |
+|---|---|---|---|
+| Rennen alt / neu | 1° / 8° | 56 / 49 cm | 25 / 21 cm |
+| Flucht mit rudernden Armen alt / neu | −5° / 5° | **14** / 52 cm | nie / 8 cm |
+| Gehen alt / neu | −8° / −6° | 48 / 41 cm | 11 / 6 cm |
+
+Echte Fehler im alten Stand: Bei `Run_Flail` rudern die Arme gar nicht, und wer geduckt flieht (`Run_Cover`), rutscht um 16 %, weil der Takt mit der
+Schrittlänge von `Run` gerechnet wird. Mit `--anim=neu` ist beides behoben (3 bis 4 %), im Standard steht es noch so.
 
 ## Quellen und Lizenzen
 
