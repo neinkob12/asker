@@ -491,7 +491,10 @@ def build_atlas():
         put("flyer%d" % i, im)
     im = shade((226, 214, 176), C, C, 38, .05)
     d = ImageDraw.Draw(im)
-    d.ellipse([34, 22, 94, 82], fill=(170, 40, 36)); centered(d, 64, 36, "K", font(32), (246, 236, 200)); centered(d, 64, 92, "HELL", font(22), (70, 50, 30))
+    # Etikett wie auf der großen Flasche (Auftrag 58, build_item_textures.py): rote Ränder, rotes Rund mit dem Büdchen, erfundene Marke
+    d.rectangle([0, 0, C, 10], fill=(158, 30, 28)); d.rectangle([0, C - 10, C, C], fill=(158, 30, 28))
+    d.ellipse([44, 14, 84, 54], fill=(158, 30, 28)); d.rectangle([54, 32, 74, 45], fill=(240, 229, 200)); d.rectangle([52, 25, 76, 32], fill=(196, 150, 62))
+    centered(d, 64, 58, "Büdchenbräu", fit("Büdchenbräu", 116, 30), (158, 30, 28)); centered(d, 64, 88, "KÖLSCH", font(22), (44, 26, 20))
     put("beer", im)
     im = crumple((236, 236, 238), C, C, 39, .12, 30)
     d = ImageDraw.Draw(im)

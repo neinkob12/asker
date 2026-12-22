@@ -2,7 +2,6 @@
 // Die Karten kommen aus tools/build_materials.py: `probe_farbe` ist ein Faktor um den Mittelwert MAT_MEAN (unsere Farbe bleibt die Farbe des
 // Hauses), `probe_flaeche` trägt Normale (RG) und Rauheit (B). Alle Werte setzt `scripts/grafik_probe.gd`.
 global uniform float probe_an;             // 0 = Bild wie vor Auftrag 57
-global uniform vec4 probe_feld;            // Bereich der Probe: xmin, zmin, xmax, zmax
 global uniform int probe_guete;            // 2 hoch, 1 mittel, 0 niedrig (Probe aus, alte Oberflächen)
 global uniform float probe_nacht;
 global uniform vec3 probe_zenit;           // Himmel oben und am Horizont (linear), für die Spiegelung in Scheiben und Lack
@@ -28,13 +27,9 @@ const float M_SCHIEFER = 12.0;
 const float M_ZIEGEL = 13.0;
 const float M_HOLZ = 14.0;
 
-float probe_maske(vec2 xz) {
-	if (probe_guete == 0) {                  // niedrig: die alten, billigen Oberflächen
-		return 0.0;
-	}
-	vec2 a = xz - probe_feld.xy;
-	vec2 b = probe_feld.zw - xz;
-	return probe_an * smoothstep(-5.0, 5.0, min(min(a.x, a.y), min(b.x, b.y)));
+// 1 = neue Oberflächen. Die Stufe niedrig behält die alten, billigen.
+float probe_maske() {
+	return probe_guete == 0 ? 0.0 : probe_an;
 }
 
 vec3 mat_farbe(vec2 uv, float layer) {

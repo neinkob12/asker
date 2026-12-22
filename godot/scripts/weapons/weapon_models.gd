@@ -56,6 +56,7 @@ static func build(id: String) -> Node3D:
 			root = _knuckles()
 		_:
 			return null
+	ItemLook.dress_weapon(root, id)          # Auftrag 58: neue Formen, Marker und Griffe bleiben
 	root.name = "Weapon_" + id
 	root.set_meta("weapon_id", id)
 	var tris := 0

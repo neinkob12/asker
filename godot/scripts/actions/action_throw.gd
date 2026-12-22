@@ -334,11 +334,7 @@ func _refresh_held() -> void:
 		return
 	var node := Node3D.new()
 	node.name = "Wurfding"
-	var mi := MeshInstance3D.new()
-	mi.mesh = Throwable.mesh_for(kind, 0)
-	mi.position.y = Throwable.mesh_lift(kind)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
+	node.add_child(Throwable.view_of(kind))
 	if not hands.start_carry(kind, node, CarryBalance.raw_shapes(CarryBalance.SHAPES[kind]), {"r": CarryBalance.GRIPS[kind]}, CarryBalance.HELD[kind]):
 		node.free()                             # Übergabe oder Handy läuft: gleich noch einmal
 

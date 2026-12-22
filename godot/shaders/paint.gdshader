@@ -37,7 +37,7 @@ void fragment() {
 	SPECULAR = 0.6;
 	CLEARCOAT = 0.4;
 	CLEARCOAT_ROUGHNESS = 0.08;
-	float probe = probe_maske(v_world.xz);
+	float probe = probe_maske();
 	if (probe > 0.002) {
 		// Klarlack: Himmel und Häuserzeile spiegeln sich, flach gesehen stärker; Straßenstaub an den Schwellern
 		vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);

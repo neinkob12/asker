@@ -16,7 +16,7 @@ void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	ALBEDO = vec3(0.03, 0.04, 0.05);
-	float probe = probe_maske(v_world.xz);
+	float probe = probe_maske();
 	ROUGHNESS = mix(0.9, 0.12, probe);
 	SPECULAR = mix(0.2, 0.3, probe);
 	if (probe > 0.002) {

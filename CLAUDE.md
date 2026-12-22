@@ -549,10 +549,14 @@ Doppelt belegte Tasten nur mit `Controls.add_key(…, shared)`. Hinweise über `
 `wheel_collect`, Testmenü über `cheats_collect`. Eine Figur, die ein System festhält, trägt die Marke `keep_live` (sonst räumt der Streamer sie weg).
 Wer Maße von Türen oder Fronten ändert, zieht `front_models.gd` nach. `check_ui_input` braucht ein Fenster (`xvfb-run`, Vulkan), der Rest läuft headless.
 Fotos des Spielers sind nur Vorlage, nie Textur und nie im Repo. Offen und ehrlich: Bildrate, Klang und Bewegung hat niemand live gesehen.
-Auftrag 57 (Godot: Grafikprobe, 22.12.2026, `docs/auftraege/57-godot-grafik.md`, `godot/docs/grafik.md`): Materialien von Poly Haven (CC0), nasse
-Spiegelungen, Schmutz, Dunst und Farbstimmung, **nur am Chlodwigplatz und Anfang der Severinstraße** (`GrafikProbe.AREA`), bis der Spieler zustimmt; dann `WHOLE_MAP`.
-Pausenmenü „Neue Grafik“, `-- --probe=0|alles`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
+Auftrag 57 (Godot: neue Grafik, 22.12.2026, `docs/auftraege/57-godot-grafik.md`, `godot/docs/grafik.md`): Materialien von Poly Haven (CC0), nasse
+Spiegelungen, Schmutz, Dunst und Farbstimmung, seit der Zustimmung des Spielers auf der **ganzen Karte**.
+Pausenmenü „Neue Grafik“, `-- --probe=0`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
 alten Oberflächen. Vergleichsbilder: `tools/shot_grafik.gd`. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 58 (Godot: neue Gegenstände, 22.12.2026, `docs/auftraege/58-godot-gegenstaende.md`, `godot/docs/waffen.md`): Pistole, Messer, Bierflasche, Handy und
+Warentütchen neu, nach der Zustimmung des Spielers auch alle übrigen Waffen, Wurfdinge, Kasten, Geld, Geldbörse, Sporttasche (`scripts/items/`: `item_look.gd`, `item_view.gd`; `assets/items/`,
+gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw. `-- --gegenstaende=0`. Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
+verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
 Auftrag 59 (Godot: alle Modelle neu, 22.12.2026, `docs/auftraege/59-godot-modelle.md`): Fahrzeuge, Personen und Gegenstände neu gezeichnet, dazu Van
 `minivan` und Motorrad `motorbike`. **Normalen kommen jetzt aus dem Modell** (weich auf Rundungen, hart an Kanten), nicht mehr aus den
 Bildschirm-Ableitungen. Alles entsteht in Python: Autos `tools/build_cars.py` (Baukasten `car_kit.py`), Bus und Bahn `build_transit.py`, Zweiräder

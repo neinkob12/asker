@@ -40,7 +40,7 @@ void fragment() {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 		float f = 0.05 + 0.75 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		mirror = mix(mix(vec3(0.13, 0.13, 0.13), vec3(0.62, 0.74, 0.88), smoothstep(0.02, 0.14, r.y)), vec3(0.012, 0.014, 0.03), night) * f;
-		float probe = probe_maske(v_world.xz);
+		float probe = probe_maske();
 		if (probe > 0.002) {
 			// die Scheibe hängt nie ganz glatt: das Spiegelbild wellt sich ein wenig
 			vec3 well = vec3(vnoise(v_world.xy * 0.9) - 0.5, vnoise(v_world.zy * 0.8 + 7.0) - 0.5, vnoise(v_world.xz + v_world.y) - 0.5) * 0.035;

@@ -108,7 +108,7 @@ const HELD := {
 }
 ## Griffe dazu (wie `HandsBalance.GRIPS`)
 const GRIPS := {
-	"bottle": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.062, -0.08), "at": Vector3(0, 0.105, 0)},
+	"bottle": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.062, -0.08), "at": Vector3(0, 0.105, 0), "thumb": {"base": Vector3(0, -20, 0), "tip": Vector3(0, 0.1, 0.036), "yaw": Vector2.ZERO, "on_fingers": false}},
 	"can": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.059, -0.08), "at": Vector3(0, 0.06, 0)},
 	"stone": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 6.0, "palm": Vector3(-0.045, -0.078, -0.08), "at": Vector3(0, 0.05, 0)},
 	"brick": {"x": Vector3(1, 0, 0), "z": Vector3(0, 0.1, 1), "palm": Vector3(0.0, -0.028, -0.075), "at": Vector3(0, 0.065, 0.01)},

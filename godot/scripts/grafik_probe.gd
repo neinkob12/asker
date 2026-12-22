@@ -1,12 +1,9 @@
 class_name GrafikProbe
 extends RefCounted
-## Grafikprobe (Auftrag 57, docs/grafik.md): echte Materialien, Spiegelung, weicheres Licht, Schmutz und Dunst am Chlodwigplatz und am Anfang
-## der Severinstraße. Hier liegen Schalter und Bereich; gerechnet wird in den Shadern (`shaders/material.gdshaderinc`), das Licht setzen
+## Neue Grafik (Auftrag 57, docs/grafik.md): echte Materialien, Spiegelung, weicheres Licht, Schmutz und Dunst auf der ganzen Karte.
+## Hier liegt der Schalter; gerechnet wird in den Shadern (`shaders/material.gdshaderinc`), das Licht setzen
 ## `GraphicsLevel` (Teures je Stufe) und `DayNight` (Farben). Aus (`-- --probe=0` oder Pausenmenü „Neue Grafik“) ist das Bild wie vorher.
-## Auf die ganze Karte ausrollen: `AREA` auf `WHOLE_MAP` setzen.
 
-const AREA := Vector4(-85.0, -125.0, 75.0, 112.0)            # xmin, zmin, xmax, zmax
-const WHOLE_MAP := Vector4(-2000.0, -2000.0, 2000.0, 2000.0)
 const LAMP_SHINE := 2.2
 
 static var on := true
@@ -14,7 +11,6 @@ static var on := true
 
 static func setup(main: Node) -> void:
 	on = String(main.args.get("probe", "1")) != "0"
-	RenderingServer.global_shader_parameter_set("probe_feld", WHOLE_MAP if String(main.args.get("probe", "1")) == "alles" else AREA)
 	_push()
 	_lamps(main)
 	main.menus.add_pause_toggle("Neue Grafik", func() -> int: return 1 if on else 0, func(v: int) -> void: switch(main, v == 1), ["aus", "an"])

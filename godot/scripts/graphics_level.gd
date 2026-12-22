@@ -114,6 +114,7 @@ func apply(i: int) -> void:
 	env.ssil_enabled = GrafikProbe.on and bool(l["ssil"])
 	env.volumetric_fog_enabled = GrafikProbe.on and bool(l["vol"])
 	RenderingServer.global_shader_parameter_set("probe_guete", int(l["guete"]))
+	ItemLook.level_changed(int(l["guete"]))
 	if main.world != null and main.world.lamp_budget != null:
 		main.world.lamp_budget.budget = l["lamps"]
 

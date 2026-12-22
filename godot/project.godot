@@ -45,10 +45,6 @@ probe_an={
 "type": "float",
 "value": 1.0
 }
-probe_feld={
-"type": "vec4",
-"value": Vector4(-85, -125, 75, 112)
-}
 probe_guete={
 "type": "int",
 "value": 2
