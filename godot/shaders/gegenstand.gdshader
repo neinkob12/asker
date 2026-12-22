@@ -74,5 +74,9 @@ void fragment() {
 		AO = zu;
 		AO_LIGHT_AFFECT = 0.4;
 		EMISSION = umgebung(r, rau) * fr * zu * zu * mix(0.75, 0.9, metall) + c * lift * zu;
+		// Nachts ein kühler Schimmer an Rändern und blanken Kanten, sonst verschwindet Dunkles vor dunklem Grund
+		if (!bild && !ware) {
+			EMISSION += vec3(0.085, 0.1, 0.13) * probe_nacht * zu * (0.12 + 0.9 * pow(1.0 - ndv, 2.0) + 0.7 * riss);
+		}
 	}
 }
