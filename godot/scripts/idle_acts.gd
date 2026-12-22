@@ -23,6 +23,7 @@ const ARM_POSES := {
 	"wave": {"anchor": "DEF-head", "at": Vector3(0.27, 0.12, 0.13), "pole": Vector3(0.9, -0.2, -0.3), "wobble": Vector3(0.05, 0.012, 0.0), "freq": 3.2},
 	"hips_main": {"anchor": "DEF-hips", "at": Vector3(0.20, 0.13, 0.04), "pole": Vector3(1.0, 0.1, -0.5)},
 	"hips_off": {"anchor": "DEF-hips", "at": Vector3(0.20, 0.13, 0.04), "pole": Vector3(1.0, 0.1, -0.5)},
+	"flinch": {"anchor": "DEF-head", "at": Vector3(0.10, -0.03, 0.17), "pole": Vector3(0.7, -1.0, 0.1)},     # Schreck (Auftrag 59)
 	"scratch": {"anchor": "DEF-head", "at": Vector3(0.10, 0.07, -0.05), "pole": Vector3(0.6, -0.5, -0.7), "wobble": Vector3(0.0, 0.012, 0.012), "freq": 4.0},
 	"watch": {"anchor": "DEF-spine.003", "at": Vector3(0.0, -0.10, 0.27), "pole": Vector3(0.3, -1.0, 0.2)},
 	"coffee_hold": {"anchor": "DEF-spine.002", "at": Vector3(-0.06, -0.04, 0.22), "pole": Vector3(0.5, -1.0, 0.0)},

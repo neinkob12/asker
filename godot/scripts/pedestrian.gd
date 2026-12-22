@@ -186,6 +186,8 @@ var wallet_prop: MeshInstance3D = null
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
 var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
+var steps := PedSteps.new()             # Loslaufen, Anhalten, Drehen aus Aufnahmen (Auftrag 59)
+var foot_lock: PedFeet                       # hält die Füße am Boden (nur nah)
 var tripped := false                    # gestolpert und gefallen: steht sicher auf und rennt weiter
 var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
 var gait_stride := 1.0                  # Schrittlänge dieser Figur (PersonStyle); kleiner = längere Schritte
@@ -310,6 +312,12 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
 	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)
+	steps.setup(self)
+	if steps.on:
+		foot_lock = PedFeet.new()                   # Auftrag 59: letzte Schicht, sie setzt die Füße auf das Ergebnis aller anderen
+		foot_lock.name = "PedFeet"
+		foot_lock.ped = self
+		skeleton.add_child(foot_lock)
 	# Leistung (20.12.2026): Die seltener gerechneten Animationen (mittlere und ferne Figuren, `_update_lod`) verteilen sich über
 	# die Bilder, statt alle im selben Bild zu rechnen (fest aus dem Seed, ohne einen Wurf zu verbrauchen)
 	lod_tick = absi(seed_value * 7919) % 8
@@ -338,6 +346,7 @@ func play_action(anim: StringName) -> float:
 func _set_move_anim(speed: float) -> void:
 	# Mischung Stehen -> Gehen -> Joggen -> Rennen und Takt nach dem echten Tempo, damit die Füße nicht rutschen (`PedMotion`)
 	gait_cur = motion.drive(anim_tree, gait_cur, speed, state == State.FIGHT or state == State.AIM, get_physics_process_delta_time())
+	steps.tick(_step_dt)
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -440,6 +449,8 @@ func _physics_process(delta: float) -> void:
 		_vis_frame = pf
 		var vd := _vis_acc
 		_vis_acc = 0.0
+		if foot_lock != null:
+			foot_lock.time += vd
 		if detail == 0:
 			_update_look(vd)
 		if detail < 2:
@@ -498,11 +509,10 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _do_pause(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0, 5 * delta)
-	velocity.z = move_toward(velocity.z, 0, 5 * delta)
+	steps.halt(5.0, delta)
 	_apply_gravity(delta)
 	_slide()
-	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
+	speed_now = _slowing(4.0, delta)
 	_set_move_anim(speed_now)
 	if motion.spent > 0.0:
 		# nach der Flucht: verschnaufen und sich nach der Gefahr umdrehen
@@ -521,6 +531,11 @@ func _do_pause(delta: float) -> void:
 		state_time = 0.0
 		wander_time = 0.0
 		_set_walk_call(walk_call and rng.randf() < 0.7)
+
+
+## Tempo beim Stehenbleiben: mit Aufnahmen das wirkliche, sonst läuft es wie früher aus
+func _slowing(rate: float, delta: float) -> float:
+	return Vector2(velocity.x, velocity.z).length() if steps.on else move_toward(speed_now, 0.0, rate * delta)
 
 
 func _flat_dist(a: Vector3, b: Vector3) -> float:
@@ -663,11 +678,10 @@ func _do_cross(delta: float) -> void:
 			elif state != State.WANDER:
 				cross = {}                            # kommt nicht hin: weiter wie sonst
 		"wait":
-			velocity.x = move_toward(velocity.x, 0, 6 * delta)
-			velocity.z = move_toward(velocity.z, 0, 6 * delta)
+			steps.halt(6.0, delta, 0.5)
 			_apply_gravity(delta)
 			_slide()
-			speed_now = move_toward(speed_now, 0.0, 5.0 * delta)
+			speed_now = _slowing(5.0, delta)
 			_set_move_anim(speed_now)
 			_face(yaw_to(to), delta, 5.0)
 			glance_timer = 1.0
@@ -693,14 +707,13 @@ func _do_cross(delta: float) -> void:
 				_leave_cross()
 				return
 			var v := way.normalized() * ActorBalance.CROSS_SPEED * (1.0 - 0.4 * limp)
-			velocity.x = move_toward(velocity.x, v.x, 6.0 * delta)
-			velocity.z = move_toward(velocity.z, v.z, 6.0 * delta)
+			_steer(v, 6.0, delta, false)
 			_apply_gravity(delta)
 			var was := global_position
 			_slide()
 			_curb_help(was, v, delta)
 			speed_now = Vector2(velocity.x, velocity.z).length()
-			if speed_now > 0.2:
+			if speed_now > 0.2 and not steps.on:
 				_turn_to(atan2(-velocity.x, -velocity.z) + PI, delta)
 			_set_move_anim(speed_now)
 			_prog_stuck = _prog_stuck + delta if speed_now < 0.4 else 0.0
@@ -820,8 +833,7 @@ func _do_move(delta: float, speed: float) -> void:
 	var target_vel := _avoid(dir * sp)
 	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
 		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
-	velocity.x = move_toward(velocity.x, target_vel.x, 5.0 * delta)
-	velocity.z = move_toward(velocity.z, target_vel.z, 5.0 * delta)
+	_steer(target_vel, 5.0, delta, state == State.WANDER)
 	_apply_gravity(delta)
 	var from_pos := global_position
 	_slide()
@@ -830,10 +842,20 @@ func _do_move(delta: float, speed: float) -> void:
 		_watch_flee(delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
-	if flat.length() > 0.2:
+	if flat.length() > 0.2 and not steps.on:
 		# Die Modelle schauen nach +Z (glTF), daher wird um 180° gedreht
 		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
+
+
+## Geschwindigkeit zum Wunsch führen. Mit Aufnahmen (Auftrag 59) samt Loslaufen, Kurve und Blickrichtung; `calm` = niemand hat es eilig,
+## dann gibt die Aufnahme das Tempo der ersten Schritte vor.
+func _steer(target: Vector3, accel: float, delta: float, calm: bool) -> void:
+	if steps.on:
+		steps.move(target, accel, delta, calm)
+		return
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
 
 
 ## Schlag, der immer umwirft (Prüfskripte, harte Treffer).
@@ -918,6 +940,8 @@ func _player() -> Node3D:
 
 
 func _face(yaw: float, delta: float, rate := 8.0) -> void:
+	if state in [State.STAND, State.PAUSE, State.WANDER] and steps.face(yaw, delta, speed_now):
+		return                                # große Drehungen im Stand mit Schritten (Auftrag 59)
 	_turn_to(yaw, delta, rate * 0.8)
 
 
@@ -987,11 +1011,10 @@ func stand_still(with_phone := false) -> void:
 
 
 func _do_stand(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0, 10 * delta)
-	velocity.z = move_toward(velocity.z, 0, 10 * delta)
+	steps.halt(10.0, delta, 0.7)
 	_apply_gravity(delta)
 	_slide()
-	speed_now = move_toward(speed_now, 0.0, 6.0 * delta)
+	speed_now = _slowing(6.0, delta)
 	_set_move_anim(speed_now)
 	var pl := _player()
 	if watch_player and pl != null:
@@ -1071,15 +1094,14 @@ func _do_order(delta: float) -> void:
 		tv = Vector3.ZERO                    # am Bordstein oder vor dem Gleis (Auftrag 56)
 	elif not own:
 		tv = _sidestep(tv, delta)
-	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
-	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
+	_steer(tv, 6.0, delta, order_speed < FiguresBalance.JOG_FROM)
 	_apply_gravity(delta)
 	var was := global_position
 	_slide()
 	_curb_help(was, tv, delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
-	if flat.length() > 0.2:
+	if flat.length() > 0.2 and not steps.on:
 		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
 
@@ -1089,6 +1111,8 @@ func _sidestep(tv: Vector3, delta: float) -> Vector3:
 	if _side_t < 0.0:
 		_side_t = minf(_side_t + delta, 0.0)
 		return tv.rotated(Vector3.UP, _side_a)
+	if steps.kind != "":
+		return tv                                        # dreht sich gerade um oder läuft los
 	_side_t = _side_t + delta if speed_now < 0.25 * tv.length() else maxf(_side_t - 2.0 * delta, 0.0)
 	if _side_t > 0.5:
 		_side_t = -0.6

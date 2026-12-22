@@ -115,18 +115,29 @@ CLIPS = {
     "Stand_StickRight": stand("WalkingStickRight", gaze=8),
     "Stand_Followed": stand("Followed", steps=True),
     # Einmalig: mit Weg (Meta "travel")
-    "Start_Walk": once("emm_basic_locomotion_1", 92, 182),
-    "Stop_Walk": once("emm_basic_locomotion_1", 181, 330),
-    "Start_Jog": once("emm_basic_locomotion_2", 44, 135),
-    "Stop_Jog": once("emm_basic_locomotion_2", 134, 226),
-    "Start_Walk180": once("emm_basic_locomotion_1", 440, 612),
-    "Start_Jog180": once("emm_basic_locomotion_2", 240, 359),
+    "Start_Walk": once("emm_basic_locomotion_1", 92, 182, pace="walk"),
+    "Stop_Walk": once("emm_basic_locomotion_1", 181, 330, pace="walk"),
+    "Start_Jog": once("emm_basic_locomotion_2", 44, 135, pace="jog"),
+    "Stop_Jog": once("emm_basic_locomotion_2", 134, 226, pace="jog"),
+    "Start_Walk180": once("emm_basic_locomotion_1", 440, 612, pace="walk"),
+    "Start_Jog180": once("emm_basic_locomotion_2", 240, 359, pace="jog"),
+    # gespiegelt: der andere Fuß zuerst, die andere Drehrichtung
+    "Start_Walk_M": once("emm_basic_locomotion_1", 92, 182, pace="walk", mirror=True),
+    "Stop_Walk_M": once("emm_basic_locomotion_1", 181, 330, pace="walk", mirror=True),
+    "Start_Jog_M": once("emm_basic_locomotion_2", 44, 135, pace="jog", mirror=True),
+    "Stop_Jog_M": once("emm_basic_locomotion_2", 134, 226, pace="jog", mirror=True),
+    "Start_Walk180_M": once("emm_basic_locomotion_1", 440, 612, pace="walk", mirror=True),
+    "Start_Jog180_M": once("emm_basic_locomotion_2", 240, 359, pace="jog", mirror=True),
     "Turn_L60": once("emm_turn_in_place", 512, 600),
     "Turn_R60": once("emm_turn_in_place", 724, 818),
     "Turn_L90": once("emm_turn_in_place", 978, 1082),
     "Turn_R90": once("emm_turn_in_place", 1222, 1328),
     "Turn_L180": once("emm_turn_in_place", 1490, 1630),
+    "Turn_R180": once("emm_turn_in_place", 1490, 1630, mirror=True),
 }
+
+# Mit welcher Gangart die Beinstellung einer einmaligen Bewegung verglichen wird (Meta "phase", siehe mocap_clips.phases)
+PHASE_OF = {"walk": "Walk_Neutral", "jog": "Jog_Quick"}
 
 # zweite Quaternius-Bibliothek: Clips, die zum Spiel passen (Schwert, Schild, Ninja, Rutschen, Zombies, Holzhacken bleiben draußen)
 UAL2 = ["OverhandThrow", "Hit_Knockback", "LayToIdle", "Melee_Hook", "Consume", "Yes", "Idle_No_Loop", "Idle_FoldArms_Loop",

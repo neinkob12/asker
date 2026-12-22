@@ -24,6 +24,14 @@ const P_PLAYBACK := "parameters/Posture/playback"
 const P_SPEED := "parameters/Speed/scale"
 const P_UPPER := "parameters/Upper/request"
 const P_ACT := "parameters/Act/request"
+## Übergänge aus Aufnahmen (Auftrag 59, `PedSteps`; nur mit aufgenommenen Bewegungen im Baum)
+const P_STEP := "parameters/Step/blend_amount"
+const P_STEP_MIX := "parameters/StepMix/blend_amount"
+const P_STEP_SEEK := ["parameters/StepSeek0/seek_request", "parameters/StepSeek1/seek_request"]
+const P_GAIT_SEEK := "parameters/GaitSeek/seek_request"
+const P_WALK_POS := "parameters/Posture/Stand/Walk/current_position"
+const P_JOG_POS := "parameters/Posture/Stand/Jog/current_position"
+const P_RUN_POS := "parameters/Posture/Stand/Run/current_position"
 
 
 ## Baut den Baum, hängt ihn an `parent` und gibt ihn zurück. In `nodes` kommen "act" und "upper" (AnimationNodeAnimation).
@@ -96,7 +104,26 @@ static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary,
 	sm.add_transition(&"SitExit", &"Stand", _tr(XFADE_STAND, AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END, AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO))
 	bt.add_node(&"Posture", sm)
 	bt.add_node(&"Speed", AnimationNodeTimeScale.new())
-	bt.connect_node(&"Speed", 0, &"Posture")
+	var below := &"Speed"
+	if anim_player.has_animation_library(&"mocap"):
+		# Loslaufen, Anhalten, Drehen: zwei Clips im Wechsel über dem Gehen, die Zeit setzt `PedSteps`
+		bt.add_node(&"GaitSeek", AnimationNodeTimeSeek.new())
+		bt.connect_node(&"GaitSeek", 0, &"Posture")
+		bt.connect_node(&"Speed", 0, &"GaitSeek")
+		bt.add_node(&"StepMix", AnimationNodeBlend2.new())
+		for i in 2:
+			var clip_node := _anim(&"mocap/Start_Walk")
+			nodes["step%d" % i] = clip_node
+			bt.add_node(StringName("StepAnim%d" % i), clip_node)
+			bt.add_node(StringName("StepSeek%d" % i), AnimationNodeTimeSeek.new())
+			bt.connect_node(StringName("StepSeek%d" % i), 0, StringName("StepAnim%d" % i))
+			bt.connect_node(&"StepMix", i, StringName("StepSeek%d" % i))
+		bt.add_node(&"Step", AnimationNodeBlend2.new())
+		bt.connect_node(&"Step", 0, &"Speed")
+		bt.connect_node(&"Step", 1, &"StepMix")
+		below = &"Step"
+	else:
+		bt.connect_node(&"Speed", 0, &"Posture")
 	# Oberkörper allein (Schlag, Übergabe): nur die Knochen der Wirbelsäule aufwärts und die Arme
 	var up_anim := _anim(&"Punch_Jab")
 	nodes["upper"] = up_anim
@@ -108,7 +135,7 @@ static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary,
 	for path in upper_paths(anim_player):
 		upper.set_filter_path(path, true)
 	bt.add_node(&"Upper", upper)
-	bt.connect_node(&"Upper", 0, &"Speed")
+	bt.connect_node(&"Upper", 0, below)
 	bt.connect_node(&"Upper", 1, &"UpperAnim")
 	# Ganzer Körper (Treffer)
 	var act_anim := _anim(&"Hit_Chest")

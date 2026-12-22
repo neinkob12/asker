@@ -105,3 +105,28 @@ const LOOK_BACK_TWIST := 0.55          # rad: Oberkörper dreht mit
 const SPENT_AFTER := 8.0               # Sekunden Rennen, bis jemand ganz außer Atem ist
 const SPENT_REST := 9.0                # Sekunden, bis der Atem wieder ruhig ist
 const SPENT_LEAN := 0.42               # rad: so weit beugt sich vor, wer verschnauft
+
+# --- Übergänge und Füße (Auftrag 59, `PedSteps`, `PedFeet`)
+const STEPS_RANGE := 30.0              # m: so nah spielt eine Figur Loslaufen, Anhalten und Drehen aus Aufnahmen
+const TURN_FROM := 0.80                # rad: ab hier dreht sich, wer steht, mit Schritten (darunter schiebt er nur nach)
+const TURN_PACE := 1.2                 # so schnell läuft die Aufnahme der Drehung
+const CURVE_RATE := 2.6                # rad/s: schneller dreht im ruhigen Gehen niemand
+const CURVE_SPIN := 14.0               # rad/s²: so schnell kommt und geht die Drehung
+const CURVE_CRAB := 0.45               # rad: so weit darf der Weg vom Blick abweichen
+const WALK_ACCEL := 1.8                # m/s²: schneller werden im ruhigen Gehen
+const LEAN_SIDE := 0.75                # Neigung in die Kurve (1 = wie die Fliehkraft es verlangt)
+const LEAN_REST := 0.4                 # so viel davon bleibt, wenn die Aufnahme sich schon selbst hineinlegt
+const LEAN_FRONT := 0.45
+const LEAN_MAX := 0.2                  # rad
+const FEET_RANGE := 14.0               # m: so nah werden die Füße am Boden festgehalten
+const FEET_FADE := 3.0                 # m: davor blendet es aus
+const FOOT_LOW := 0.03                 # m über der Ruhehöhe: so tief gilt der Ballen als am Boden
+const FOOT_HIGH := 0.09                 # m: ein Fuß, der tragen soll, aber so hoch schwebt, wird nicht festgehalten
+const FOOT_DRIFT := 0.17               # m: so weit darf die Haltung wegziehen, dann setzt die Figur den Fuß nach
+const FOOT_TWIST := 0.55               # rad: dasselbe für die Drehung
+const FOOT_STEP_TIME := 0.26           # s: ein Nachsetzen
+const FOOT_STEP_LIFT := 0.05           # m
+const LEG_REACH := 0.985               # Anteil der Beinlänge, bis zu dem ein festgehaltener Fuß das Bein streckt
+const FOOT_RELEASE := 16.0              # 1/s: so schnell findet der abgehobene Fuß zurück zur Aufnahme
+const FLINCH_DROP := 0.13              # m: so tief sackt zusammen, wer erschrickt
+const FLINCH_CURL := 0.30              # rad: so weit rollt sich der Rücken ein
