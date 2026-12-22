@@ -572,6 +572,10 @@ ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Frem
 Session „Körper“, Schritt 1 (Probe, wartet auf das Ja des Spielers): Loslaufen, Anhalten, Drehen, Schreck und Flucht aus Aufnahmen (`figures/ped_steps.gd`), der tragende
 Fuß bleibt stehen (`figures/ped_feet.gd`, Prüfung `check_steps` mit `--fixed-fps 60`). Haltungen misst man nach allen Schichten (`BoneAttachment3D`, Ende des Bildes) und auch bei
 30 und 45 Bildern je Sekunde, nicht nur bei 60.
+Auftrag 59, Session „Ego“ (22.12.2026, `godot/docs/haende.md`, „Neue Bewegung“): Mit `--anim=neu` bewegen sich alle Waffen, Würfe, Fäuste, Alltagsgriffe und die Kamera
+aus Federn und Stößen (`scripts/hand_motion.gd`, Werte je Waffe `hand_motion_data.gd`, Nachladen `hand_reload.gd`, Hiebe `hand_swing.gd`, Handy/Handel/Zugreifen `hand_daily.gd`), Faustschläge als
+Gelenkkette (`scripts/hand_punch.gd`: nur Haltungen angeben, nie Zwischenpunkte), Probe bis zum Ja des Spielers. Nachlade-Zeiten und die Töne `reload*_neu.wav` immer zusammen ändern. Im neuen Stil verlässt ein Wurfding die Hand
+erst im Bild des Loslassens (0,14 s). Ansehen mit `tools/film_ego.gd`, prüfen mit `check_ego` und den Hände-Prüfungen in beiden Stilen.
 Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
 Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
 Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).

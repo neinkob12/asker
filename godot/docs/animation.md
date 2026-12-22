@@ -69,6 +69,9 @@ Anteil des Weges, um den der tragende Fuß rutscht (`film_street.gd`, ohne Bild 
 **Messen nur nach allen Schichten:** `get_bone_global_pose` zeigt von außen die Haltung **vor** `PedFeet`. Prüfungen hängen ein `BoneAttachment3D` an und
 lesen am Ende des Bildes (`Late` in `check_mocap` und `film_street`).
 
+**Ego-Sicht:** `tools/film_ego.gd` filmt die eigenen Hände in einem Testraum, alt neben neu (Szenen und Aufruf im Kopf der Datei). Die Hände
+nutzen keine Clips, sie werden gerechnet: `docs/haende.md`, „Neue Bewegung“.
+
 ## Regeln der Clips
 
 - Gangarten sind Schleifen auf der Stelle: ein Doppelschritt je Sekunde, linker Fuß zuerst, Meta `stride` = Schrittlänge des Doppelschritts bei

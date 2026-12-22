@@ -108,6 +108,32 @@ const STRIKES := {
 		"cam": {"wind": Vector3(0.8, 0.0, 0.0), "hit": Vector3(-1.4, 0.0, 0.0), "shock": Vector3(1.4, 0.0, 0.4)}},
 }
 
+## Auftrag 59 (`--anim=neu`): dieselben Schläge mit denselben Trefferzeiten und derselben Wirkung. Die **Bewegung** der Faustschläge steht als
+## Gelenkkette in `HandPunch.KEYS`, hier nur Zeiten, Schub, Kamera und die Richtung im Treffer (`v1`, für den
+## Rückprall; `body` und `heavy` nehmen die aus `STRIKES`). „over“ ist hier eine rechte Gerade. Der Wurf hat noch Eckpunkte: echtes Ausholen und Durchschwung, `h` führt das Handgelenk (hinten abgeknickt, danach nach unten geklappt).
+const STRIKES_NEW := {
+	"jab": {"side": 0, "at": [0.05, 0.14, 0.175, 0.3, 0.5], "stop": 0.03, "push": 0.1, "dir": Vector3(0, 0.15, 1), "dip": 0.0, "v1": Vector3(0.0, 2.8, -5.2),
+		"cam": {"wind": Vector3(0.3, -1.2, 0.4), "hit": Vector3(-0.5, 2.4, -0.9), "shock": Vector3(1.4, 0.5, 0.8)}},
+	"over": {"side": 1, "at": [0.12, 0.23, 0.35, 0.53, 0.78], "stop": 0.045, "push": 0.14, "dir": Vector3(-0.35, -0.45, 0.8), "dip": 0.03, "v1": Vector3(-0.8, 0.8, -5.0),
+		"cam": {"wind": Vector3(0.6, -3.4, 1.2), "hit": Vector3(-0.9, 4.2, -1.3), "shock": Vector3(1.0, 1.0, 1.0)}},
+	"hook": {"side": 0, "at": [0.11, 0.215, 0.325, 0.5, 0.76], "stop": 0.045, "push": 0.2, "dir": Vector3(-0.85, 0.1, 0.5), "dip": 0.02, "v1": Vector3(-3.4, 2.0, -2.3),
+		"cam": {"wind": Vector3(-0.4, -3.8, 1.6), "hit": Vector3(-0.3, 5.4, 2.0), "shock": Vector3(0.4, 2.4, 2.2)}},
+	"upper": {"side": 1, "at": [0.12, 0.225, 0.34, 0.52, 0.78], "stop": 0.05, "push": 0.12, "dir": Vector3(-0.1, 0.8, 0.5), "dip": 0.085, "rise": true, "v1": Vector3(-0.3, 3.8, -2.2),
+		"cam": {"wind": Vector3(-3.0, -2.4, 1.2), "hit": Vector3(4.2, 1.8, -1.2), "shock": Vector3(2.8, 0.4, 1.0)}},
+	"throw": {"side": 1, "at": [0.055, 0.14, 0.24, 0.42, 0.66], "stop": 0.0, "push": 0.0, "dir": Vector3(0, 0, 1), "dip": 0.03,
+		"v0": Vector3(-0.2, 1.4, -2.6), "v1": Vector3(-2.6, -1.4, -4.2),
+		"keys": {
+			"wind": {"k": Vector3(0.35, 0.12, -0.33), "e": Vector3(0.6, -0.12, 0.0), "sh": Vector3(0.28, -0.22, 0.16), "h": Vector3(0.0, 0.85, -0.35), "b": Vector3(1.0, 0.05, 0.15), "a": 66, "c": 0.7},
+			"hit": {"k": Vector3(0.14, 0.09, -0.6), "e": Vector3(0.44, -0.24, -0.16), "sh": Vector3(0.24, -0.2, -0.08), "h": Vector3(-0.15, 0.3, -1.0), "b": Vector3(1.0, 0.25, 0.0), "a": 138, "c": 0.35},
+			"past": {"k": Vector3(-0.13, -0.24, -0.58), "e": Vector3(0.32, -0.4, -0.22), "sh": Vector3(0.16, -0.26, -0.2), "h": Vector3(-0.4, -0.55, -0.85), "b": Vector3(0.6, 0.8, -0.5), "a": 156, "c": 0.12},
+			"back": {"k": Vector3(0.0, -0.46, -0.42), "e": Vector3(0.36, -0.55, -0.16), "sh": Vector3(0.2, -0.3, -0.02), "h": Vector3(-0.3, 0.0, -1.0), "b": Vector3(0.5, 0.8, -0.2), "a": 112, "c": 0.35}},
+		"cam": {"wind": Vector3(1.4, -3.6, 1.6), "hit": Vector3(-1.6, 2.8, -1.2), "shock": Vector3.ZERO}},
+}
+## Ausholen zum Wurf (volle Kraft) und die freie Hand, die dabei zum Ziel zeigt
+const THROW_COCK := {"k": Vector3(0.345, 0.04, -0.34), "e": Vector3(0.6, -0.2, 0.0), "sh": Vector3(0.27, -0.24, 0.13), "h": Vector3(0.0, 0.8, -0.5), "b": Vector3(1.0, 0.0, 0.1), "c": 0.7}
+const THROW_AIM := {"k": Vector3(0.2, -0.2, -0.6), "h": Vector3(-0.1, 0.5, -1.0), "b": Vector3(0.6, 0.75, 0.2), "e": Vector3(0.34, -0.5, -0.24), "c": 0.22}
+static var neu := false            # gesetzt von `Hands`, wenn die neue Bewegung läuft
+
 ## Welche Schläge ein Tipp zieht (Gewicht) und welche beim dritten, stärkeren. Die Hände wechseln sich ab, eine Art kommt nie zweimal
 ## hintereinander (`next_kind`).
 const MIX := {"hook": 3.0, "upper": 2.6, "over": 2.4, "body": 2.0, "jab": 0.9}
@@ -133,6 +159,8 @@ static func has(kind: String) -> bool:
 
 
 static func data(kind: String) -> Dictionary:
+	if neu and STRIKES_NEW.has(kind):
+		return STRIKES_NEW[kind]
 	return STRIKES.get(kind, STRIKES["hook"])
 
 
@@ -268,6 +296,8 @@ static func _key(p: Dictionary, side: int, dz: float, v: Dictionary, wide: bool)
 ## Trefferpunkts vor der Kamera (m, 0 = aus den Daten; Schulter und Ellbogen gehen mit, der Knick bleibt), `home`: Deckung (aufgelöst),
 ## `home_sh`: Schulter in Ruhe (Raum der Hände), `v`: Abweichung (`vary`).
 static func strike_pose(kind: String, side: int, t: float, landed: bool, depth: float, home: Dictionary, home_sh: Vector3, v: Dictionary) -> Dictionary:
+	if neu and HandPunch.has(kind):
+		return HandPunch.pose(kind, side, t, landed, depth, home, home_sh, v)
 	var d := data(kind)
 	var keys: Dictionary = d["keys"]
 	var at: Array = d["at"]
@@ -355,6 +385,12 @@ static func _tangent(ks: Array, ts: Array, i: int, c: String, v0: Vector3, v1: V
 	if i == 1:
 		return Vector3.ZERO
 	return (ks[i + 1][c] - ks[i - 1][c]) / (float(ts[i + 1]) - float(ts[i - 1]))
+
+
+## Abstand der Faust im Treffer, wenn nichts anderes gemessen ist (m vor der Kamera).
+static func hit_depth(kind: String) -> float:
+	var hit: Dictionary = (HandPunch.KEYS[kind]["keys"] as Array)[1] if neu and HandPunch.has(kind) else (data(kind)["keys"] as Dictionary)["hit"]
+	return -(hit["k"] as Vector3).z
 
 
 ## Wie weit der Körper in den Schlag geht: −1 ausgeholt, +1 beim Treffer, danach zurück auf 0 (für Kamera und Schulter).

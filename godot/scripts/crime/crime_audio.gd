@@ -17,6 +17,10 @@ const FILES := {
 	"reload": ["reload"],
 	"reload_revolver": ["reload_revolver"],
 	"reload_smg": ["reload_smg"],
+	"reload_neu": ["reload_neu"],
+	"reload_revolver_neu": ["reload_revolver_neu"],
+	"reload_smg_neu": ["reload_smg_neu"],
+	"shell_neu": ["shell_neu"],
 	"swing_bat": ["swing_bat_0", "swing_bat_1"],
 	"swing_knife": ["swing_knife_0", "swing_knife_1"],
 	"thud_body": ["thud_body_0", "thud_body_1", "thud_body_2"],
@@ -90,7 +94,8 @@ func shot(sound: String, pos: Vector3) -> void:
 
 ## Nachladen; `kind` ist der Klang aus `WeaponDefs` (`reload`, `reload_revolver`, `reload_smg`, `shell`).
 func reload(pos: Vector3, kind := "reload") -> void:
-	play(kind, pos, -3.0, 6.0)
+	var fresh := kind + "_neu"            # Auftrag 59: Klicks passend zur neuen Nachlade-Bewegung
+	play(fresh if HandFight.neu and not (_streams.get(fresh, []) as Array).is_empty() else kind, pos, -3.0, 6.0)
 
 
 ## Schwung einer Nahkampfwaffe (`sound` = `bat` oder `knife`).
