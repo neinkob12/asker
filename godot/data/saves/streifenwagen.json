@@ -1,0 +1,3246 @@
+{
+	"attention": 45.0,
+	"clean": 120.0,
+	"day": 3,
+	"dirty": 3985.0,
+	"down": false,
+	"has_pos": true,
+	"health": 100.0,
+	"hour": 21.524999999997355,
+	"joints": 2,
+	"meta": {
+		"place": "Kartäuserwall",
+		"saved_at": 0,
+		"text": "Blaulicht an, zwei Sterne. L schaltet das Licht, K das Martinshorn.",
+		"title": "Im geklauten Streifenwagen"
+	},
+	"pos": [
+		-102.19,
+		0.3,
+		-27.45
+	],
+	"regulars": {
+		"0": -1,
+		"1": 7,
+		"11": -2,
+		"13": 0,
+		"14": 6,
+		"15": 1,
+		"16": 7,
+		"19": -2,
+		"2": 2,
+		"3": 0,
+		"5": -2,
+		"6": -2,
+		"7": 3,
+		"8": 4,
+		"9": 3
+	},
+	"reputation": 43.00000000000003,
+	"rng_state": "2700691905631802023",
+	"run": "test-streifenwagen",
+	"sales_count": 36,
+	"sales_total": 6696.0,
+	"sections": {
+		"actions": {
+			"found": [],
+			"pick": {
+				"locks": {}
+			},
+			"rob": {
+				"locks": {}
+			},
+			"stamina": 100.0,
+			"stats": {
+				"dodges": 0,
+				"driveby_shots": 0,
+				"heavy": 0,
+				"pick_caught": 0,
+				"picked": 0,
+				"rob_resisted": 0,
+				"robbed": 0,
+				"shoves": 0,
+				"thrown": 0
+			}
+		},
+		"crime": {
+			"ammo": {
+				"pistol": {
+					"mag": 12
+				}
+			},
+			"blood": true,
+			"blood_level": 2,
+			"last": "pistol",
+			"locks": {},
+			"owned": [
+				"pistol"
+			],
+			"reserves": {
+				"9mm": 12
+			},
+			"wear": {}
+		},
+		"deal": {
+			"battery": 82.0,
+			"jobs": {
+				"active": {},
+				"completed": 0.0,
+				"offers": [
+					{
+						"by": "linden",
+						"cid": 15.0,
+						"from": "",
+						"id": "deal_job_376",
+						"item": "Päckchen",
+						"kind": "debt",
+						"own": false,
+						"pay": 85.0,
+						"sum": 210.0,
+						"supplier": "",
+						"text": "Henrik schuldet mir 210 € und geht mir aus dem Weg. Steht oft bei der Rolandstraße. Ein Gespräch wäre gut, wie, ist deine Sache. 40 Prozent sind für dich.",
+						"time": 0.0,
+						"title": "Schulden eintreiben",
+						"to": "job_roland",
+						"until": 97.59113807677991,
+						"via": ""
+					},
+					{
+						"by": "linden",
+						"cid": -1.0,
+						"from": "job_volksgarten",
+						"id": "deal_job_378",
+						"item": "Rucksack",
+						"kind": "smuggle",
+						"own": false,
+						"pay": 175.0,
+						"sum": 0.0,
+						"supplier": "",
+						"text": "Eine Tasche muss von der Volksgartenstraße zu dem Sachsenring. Auf dem geraden Weg steht eine Streife, und die Tasche riecht. Geh drum herum, bleib unauffällig.",
+						"time": 0.0,
+						"title": "An der Kontrolle vorbei",
+						"to": "job_ring",
+						"until": 98.77178401946786,
+						"via": ""
+					},
+					{
+						"by": "hein",
+						"cid": -1.0,
+						"from": "job_roland",
+						"id": "deal_job_380",
+						"item": "Koffer",
+						"kind": "deliver",
+						"own": false,
+						"pay": 145.0,
+						"sum": 0.0,
+						"supplier": "",
+						"text": "Hol das Ding bei der Rolandstraße ab und bring es zu dem Ubierring. Frag nicht, was drin ist. Es eilt.",
+						"time": 290.0,
+						"title": "Eilsendung",
+						"to": "job_ubierring",
+						"until": 97.95157213210808,
+						"via": ""
+					}
+				],
+				"rng": "-5684493722813523588",
+				"serial": 380.0
+			},
+			"market": {
+				"heat": {
+					"alteburger": 0.0,
+					"chlodwig": 0.0,
+					"merowinger": 0.0,
+					"rheinau": 0.0,
+					"severin": 0.0,
+					"ubierring": 9.431249999999991,
+					"ulrepforte": 0.0,
+					"volksgarten": 0.0
+				},
+				"next": 100.58541393279792,
+				"rng": "-7862376389626252346",
+				"rumor": {
+					"corner": "alteburger",
+					"sort": "Nachtschicht",
+					"until": 95.68749999999764
+				},
+				"sold": {
+					"alteburger": 0.0,
+					"chlodwig": 1.900000000000052,
+					"merowinger": 0.0,
+					"rheinau": 0.0,
+					"severin": 0.0,
+					"ubierring": 17.012499999999974,
+					"ulrepforte": 0.0,
+					"volksgarten": 0.0
+				}
+			},
+			"orders": {
+				"book": {},
+				"debts": [],
+				"deliveries": [],
+				"next": 94.2805383104179,
+				"orders": [
+					{
+						"cid": 7.0,
+						"corner": "severin",
+						"expires": 53.46249999999889,
+						"from": 53.094730818747365,
+						"grams": 9.0,
+						"id": 17.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 31.0,
+						"reply": {},
+						"session": {
+							"amount": 9.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 9.0,
+								"boost": {
+									"Hopfengold": 1.1
+								},
+								"factor": 1.2380356788635254,
+								"id": 7.0,
+								"key": 1017.0,
+								"margin": 1.3467658415436743,
+								"name": "Nico",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 0.0,
+								"twist": "",
+								"type": "feier",
+								"want": 31.0
+							},
+							"fair": 16.66987157643262,
+							"last": -1.0,
+							"mood": 0.65,
+							"patience": 2.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 55.40205189037212
+					},
+					{
+						"cid": 3.0,
+						"corner": "ubierring",
+						"expires": 54.57499999999891,
+						"from": 54.247213438032965,
+						"grams": 7.0,
+						"id": 18.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 25.0,
+						"reply": {},
+						"session": {
+							"amount": 7.0,
+							"counter": 25.0,
+							"customer": {
+								"amount": 7.0,
+								"boost": {
+									"Hopfengold": 1.0
+								},
+								"factor": 1.1400405794382094,
+								"id": 3.0,
+								"key": 1018.0,
+								"margin": 1.3010651722550393,
+								"name": "Dario",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 1.0,
+								"twist": "",
+								"type": "feier",
+								"want": 24.0
+							},
+							"fair": 15.684172206586666,
+							"last": 26.428571428571427,
+							"mood": 0.64,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04166666666666674,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 56.40797598647962
+					},
+					{
+						"cid": 13.0,
+						"corner": "severin",
+						"expires": 55.56249999999892,
+						"from": 54.960544169424885,
+						"grams": 7.0,
+						"id": 19.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 17.0,
+						"reply": {},
+						"session": {
+							"amount": 7.0,
+							"counter": 17.0,
+							"customer": {
+								"amount": 7.0,
+								"boost": {
+									"Gras": 1.0
+								},
+								"factor": 1.176029795408249,
+								"id": 13.0,
+								"key": 1019.0,
+								"margin": 1.1998985677957534,
+								"name": "Mara",
+								"patience": 4.0,
+								"sort": "Gras",
+								"trust": 2.0,
+								"twist": "",
+								"type": "kunst",
+								"want": 16.5
+							},
+							"fair": 14.288461351227962,
+							"last": 18.285714285714285,
+							"mood": 0.6300000000000001,
+							"patience": 3.0,
+							"rounds": 1.0,
+							"shift": 0.03030303030303027,
+							"sort": "Gras"
+						},
+						"sort": "Gras",
+						"status": "missed",
+						"until": 56.764175832747334
+					},
+					{
+						"cid": 1.0,
+						"corner": "volksgarten",
+						"expires": 57.24999999999895,
+						"from": 57.645294990538495,
+						"grams": 9.0,
+						"id": 20.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 24.5,
+						"reply": {},
+						"session": {
+							"amount": 9.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 9.0,
+								"boost": {
+									"Platanenharz": 1.0
+								},
+								"factor": 1.2198949098587035,
+								"id": 1.0,
+								"key": 1020.0,
+								"margin": 1.1011296947300435,
+								"name": "Mehmet",
+								"patience": 3.0,
+								"sort": "Platanenharz",
+								"trust": 2.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 24.5
+							},
+							"fair": 16.79908273191483,
+							"last": -1.0,
+							"mood": 0.6600000000000001,
+							"patience": 3.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Platanenharz"
+						},
+						"sort": "Platanenharz",
+						"status": "done",
+						"until": 60.27397474288835
+					},
+					{
+						"cid": 0.0,
+						"corner": "ubierring",
+						"expires": 58.374999999998906,
+						"from": 57.88335907745252,
+						"grams": 6.0,
+						"id": 21.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 15.0,
+						"reply": {},
+						"session": {
+							"amount": 6.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 6.0,
+								"boost": {
+									"Gras": 1.0
+								},
+								"factor": 1.1253218740224835,
+								"id": 0.0,
+								"key": 1021.0,
+								"margin": 1.09234689027071,
+								"name": "Jonas",
+								"patience": 4.0,
+								"sort": "Gras",
+								"trust": 1.0,
+								"twist": "",
+								"type": "studi",
+								"want": 15.0
+							},
+							"fair": 12.968681848619132,
+							"last": -1.0,
+							"mood": 0.6000000000000001,
+							"patience": 4.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Gras"
+						},
+						"sort": "Gras",
+						"status": "missed",
+						"until": 60.205009820937015
+					},
+					{
+						"cid": 16.0,
+						"corner": "chlodwig",
+						"expires": 59.64999999999883,
+						"from": 58.86190001964452,
+						"grams": 9.0,
+						"id": 22.0,
+						"meet": 0.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 10.5,
+						"reply": {},
+						"session": {
+							"amount": 9.0,
+							"counter": 10.5,
+							"customer": {
+								"amount": 9.0,
+								"boost": {
+									"Gras": 1.0
+								},
+								"factor": 1.052264654636383,
+								"id": 16.0,
+								"key": 1022.0,
+								"margin": 1.0707044507563117,
+								"name": "Sandra",
+								"patience": 1.0,
+								"sort": "Gras",
+								"trust": 3.0,
+								"twist": "",
+								"type": "urgestein",
+								"want": 10.5
+							},
+							"fair": 9.593564045429227,
+							"last": 11.666666666666666,
+							"mood": 0.552884115992493,
+							"patience": 0.0,
+							"rounds": 1.0,
+							"shift": 0.0,
+							"sort": "Gras"
+						},
+						"sort": "Gras",
+						"status": "done",
+						"until": 60.91462199687841
+					},
+					{
+						"cid": 1.0,
+						"corner": "ulrepforte",
+						"expires": 61.21249999999875,
+						"from": 60.80188557529324,
+						"grams": 17.0,
+						"id": 23.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 21.5,
+						"reply": {},
+						"session": {
+							"amount": 17.0,
+							"counter": 21.5,
+							"customer": {
+								"amount": 17.0,
+								"boost": {
+									"Hopfengold": 1.1
+								},
+								"factor": 1.262868583202362,
+								"id": 1.0,
+								"key": 1023.0,
+								"margin": 1.137430752515793,
+								"name": "Mehmet",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 4.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 20.5
+							},
+							"fair": 11.79903632721489,
+							"last": 22.58823529411765,
+							"mood": 0.68,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04878048780487809,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 63.20662233257168
+					},
+					{
+						"cid": 1.0,
+						"corner": "ulrepforte",
+						"expires": 62.774999999998656,
+						"from": 62.430009931562985,
+						"grams": 16.0,
+						"id": 24.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 17.5,
+						"reply": {},
+						"session": {
+							"amount": 16.0,
+							"counter": 17.5,
+							"customer": {
+								"amount": 16.0,
+								"boost": {
+									"Platanenharz": 1.0
+								},
+								"factor": 1.38859001994133,
+								"id": 1.0,
+								"key": 1024.0,
+								"margin": 1.0881804440915586,
+								"name": "Mehmet",
+								"patience": 3.0,
+								"sort": "Platanenharz",
+								"trust": 6.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 17.0
+							},
+							"fair": 10.348197322829732,
+							"last": 18.6875,
+							"mood": 0.74,
+							"patience": 2.0,
+							"rounds": 1.0,
+							"shift": 0.02941176470588225,
+							"sort": "Platanenharz"
+						},
+						"sort": "Platanenharz",
+						"status": "done",
+						"until": 65.19614562415941
+					},
+					{
+						"cid": 16.0,
+						"corner": "alteburger",
+						"expires": 64.49999999999855,
+						"from": 64.6656027603135,
+						"grams": 5.0,
+						"id": 25.0,
+						"meet": 0.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 24.5,
+						"reply": {},
+						"session": {
+							"amount": 5.0,
+							"counter": 24.5,
+							"customer": {
+								"amount": 5.0,
+								"boost": {
+									"Nachtschicht": 1.0
+								},
+								"factor": 1.0035806715488436,
+								"id": 16.0,
+								"key": 1025.0,
+								"margin": 1.0400006192922593,
+								"name": "Sandra",
+								"patience": 3.0,
+								"sort": "Nachtschicht",
+								"trust": 4.0,
+								"twist": "",
+								"type": "urgestein",
+								"want": 24.0
+							},
+							"fair": 11.700249849269568,
+							"last": 26.4,
+							"mood": 0.5767584770989936,
+							"patience": 2.0,
+							"rounds": 1.0,
+							"shift": 0.02083333333333326,
+							"sort": "Nachtschicht"
+						},
+						"sort": "Nachtschicht",
+						"status": "done",
+						"until": 67.35781987190103
+					},
+					{
+						"cid": 8.0,
+						"corner": "rheinau",
+						"expires": 65.81249999999848,
+						"from": 66.11045719718781,
+						"grams": 7.0,
+						"id": 26.0,
+						"meet": 0.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 43.0,
+						"reply": {},
+						"session": {
+							"amount": 7.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 7.0,
+								"boost": {
+									"Nachtschicht": 1.0
+								},
+								"factor": 1.107528291642666,
+								"id": 8.0,
+								"key": 1026.0,
+								"margin": 1.401116971075535,
+								"name": "Ranya",
+								"patience": 2.0,
+								"sort": "Nachtschicht",
+								"trust": 5.0,
+								"twist": "",
+								"type": "anzug",
+								"want": 43.0
+							},
+							"fair": 16.99986139860507,
+							"last": -1.0,
+							"mood": 0.67,
+							"patience": 2.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Nachtschicht"
+						},
+						"sort": "Nachtschicht",
+						"status": "done",
+						"until": 68.64936567878571
+					},
+					{
+						"cid": 7.0,
+						"corner": "chlodwig",
+						"expires": 67.51249999999838,
+						"from": 66.9187266588195,
+						"grams": 17.0,
+						"id": 27.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 16.5,
+						"reply": {},
+						"session": {
+							"amount": 17.0,
+							"counter": 16.5,
+							"customer": {
+								"amount": 17.0,
+								"boost": {
+									"Gras": 1.22
+								},
+								"factor": 1.254265910387039,
+								"id": 7.0,
+								"key": 1027.0,
+								"margin": 1.3173944160342217,
+								"name": "Nico",
+								"patience": 2.0,
+								"sort": "Gras",
+								"trust": 1.0,
+								"twist": "",
+								"type": "feier",
+								"want": 16.0
+							},
+							"fair": 10.552920449972152,
+							"last": 17.58823529411765,
+							"mood": 0.64,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.03125,
+							"sort": "Gras"
+						},
+						"sort": "Gras",
+						"status": "done",
+						"until": 69.69545242786246
+					},
+					{
+						"cid": 1.0,
+						"corner": "chlodwig",
+						"expires": 68.76249999999831,
+						"from": 68.06592336892913,
+						"grams": 19.0,
+						"id": 28.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 16.5,
+						"reply": {},
+						"session": {
+							"amount": 19.0,
+							"counter": 16.5,
+							"customer": {
+								"amount": 19.0,
+								"boost": {
+									"Platanenharz": 1.0
+								},
+								"factor": 1.2518465995788577,
+								"id": 1.0,
+								"key": 1028.0,
+								"margin": 1.0706872072815896,
+								"name": "Mehmet",
+								"patience": 3.0,
+								"sort": "Platanenharz",
+								"trust": 8.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 16.0
+							},
+							"fair": 10.593543289071416,
+							"last": 17.57894736842105,
+							"mood": 0.8,
+							"patience": 2.0,
+							"rounds": 1.0,
+							"shift": 0.03125,
+							"sort": "Platanenharz"
+						},
+						"sort": "Platanenharz",
+						"status": "missed",
+						"until": 70.02946535348724
+					},
+					{
+						"cid": 9.0,
+						"corner": "ulrepforte",
+						"expires": 69.93749999999824,
+						"from": 69.48238444948021,
+						"grams": 50.0,
+						"id": 29.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 21.5,
+						"reply": {},
+						"session": {
+							"amount": 50.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 50.0,
+								"boost": {
+									"Hopfengold": 1.1
+								},
+								"factor": 1.2349182665348053,
+								"id": 9.0,
+								"key": 1029.0,
+								"margin": 1.02,
+								"name": "Kevin",
+								"patience": 5.0,
+								"sort": "Hopfengold",
+								"trust": 5.0,
+								"twist": "",
+								"type": "haendler",
+								"want": 21.5
+							},
+							"fair": 12.403321652683706,
+							"last": -1.0,
+							"mood": 0.65,
+							"patience": 5.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "missed",
+						"until": 72.07423425340477
+					},
+					{
+						"cid": 7.0,
+						"corner": "rheinau",
+						"expires": 71.01249999999818,
+						"from": 71.54506990051088,
+						"grams": 7.0,
+						"id": 30.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 26.0,
+						"reply": {},
+						"session": {
+							"amount": 7.0,
+							"counter": 26.0,
+							"customer": {
+								"amount": 7.0,
+								"boost": {
+									"Hopfengold": 1.0
+								},
+								"factor": 1.0384589731693268,
+								"id": 7.0,
+								"key": 1030.0,
+								"margin": 1.3120348557829855,
+								"name": "Nico",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 2.0,
+								"twist": "",
+								"type": "feier",
+								"want": 25.0
+							},
+							"fair": 17.705037006717337,
+							"last": 27.571428571428573,
+							"mood": 0.6699999999999999,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04000000000000003,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 73.58427616691408
+					},
+					{
+						"cid": 11.0,
+						"corner": "volksgarten",
+						"expires": 72.36249999999811,
+						"from": 72.10742999553491,
+						"grams": 13.0,
+						"id": 31.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 36.5,
+						"reply": {},
+						"session": {
+							"amount": 13.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 13.0,
+								"boost": {
+									"Domspitze": 1.0
+								},
+								"factor": 1.1804238557815552,
+								"id": 11.0,
+								"key": 1031.0,
+								"margin": 1.1156419542431832,
+								"name": "Emre",
+								"patience": 3.0,
+								"sort": "Domspitze",
+								"trust": 0.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 36.5
+							},
+							"fair": 19.79724699330026,
+							"last": -1.0,
+							"mood": 0.6000000000000001,
+							"patience": 3.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Domspitze"
+						},
+						"sort": "Domspitze",
+						"status": "missed",
+						"until": 74.20491935252954
+					},
+					{
+						"cid": 1.0,
+						"corner": "volksgarten",
+						"expires": 73.98749999999804,
+						"from": 73.5986733579616,
+						"grams": 18.0,
+						"id": 32.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 18.5,
+						"reply": {},
+						"session": {
+							"amount": 18.0,
+							"counter": 18.5,
+							"customer": {
+								"amount": 18.0,
+								"boost": {
+									"Veedelsmische": 1.1
+								},
+								"factor": 1.1802082061767578,
+								"id": 1.0,
+								"key": 1032.0,
+								"margin": 1.1109748546779157,
+								"name": "Mehmet",
+								"patience": 2.0,
+								"sort": "Veedelsmische",
+								"trust": 6.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 18.0
+							},
+							"fair": 21.532994277797737,
+							"last": 19.77777777777778,
+							"mood": 0.74,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.02777777777777768,
+							"sort": "Veedelsmische"
+						},
+						"sort": "Veedelsmische",
+						"status": "done",
+						"until": 75.63521887302203
+					},
+					{
+						"cid": 19.0,
+						"corner": "alteburger",
+						"expires": 75.41249999999803,
+						"from": 75.17054479598804,
+						"grams": 8.0,
+						"id": 33.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 35.5,
+						"reply": {},
+						"session": {
+							"amount": 8.0,
+							"counter": 35.5,
+							"customer": {
+								"amount": 8.0,
+								"boost": {
+									"Nachtschicht": 1.0
+								},
+								"factor": 0.9034302830696106,
+								"id": 19.0,
+								"key": 1033.0,
+								"margin": 1.162545008957386,
+								"name": "Yunus",
+								"patience": 4.0,
+								"sort": "Nachtschicht",
+								"trust": 0.0,
+								"twist": "",
+								"type": "studi",
+								"want": 34.0
+							},
+							"fair": 18.8718157095699,
+							"last": 37.375,
+							"mood": 0.53,
+							"patience": 3.0,
+							"rounds": 1.0,
+							"shift": 0.04411764705882359,
+							"sort": "Nachtschicht"
+						},
+						"sort": "Nachtschicht",
+						"status": "missed",
+						"until": 77.22461908340259
+					},
+					{
+						"cid": 6.0,
+						"corner": "volksgarten",
+						"expires": 76.58749999999804,
+						"from": 76.47838376998706,
+						"grams": 13.0,
+						"id": 34.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 18.5,
+						"reply": {},
+						"session": {
+							"amount": 13.0,
+							"counter": 18.5,
+							"customer": {
+								"amount": 13.0,
+								"boost": {
+									"Veedelsmische": 1.1
+								},
+								"factor": 1.197108030319214,
+								"id": 6.0,
+								"key": 1034.0,
+								"margin": 1.1797149506211282,
+								"name": "Tobi",
+								"patience": 2.0,
+								"sort": "Veedelsmische",
+								"trust": 0.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 18.0
+							},
+							"fair": 21.532994277797737,
+							"last": 19.76923076923077,
+							"mood": 0.56,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.02777777777777768,
+							"sort": "Veedelsmische"
+						},
+						"sort": "Veedelsmische",
+						"status": "missed",
+						"until": 78.30534099578662
+					},
+					{
+						"cid": 14.0,
+						"corner": "severin",
+						"expires": 77.74999999999807,
+						"from": 78.14216560172842,
+						"grams": 11.0,
+						"id": 35.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 22.0,
+						"reply": {},
+						"session": {
+							"amount": 11.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 11.0,
+								"boost": {
+									"Hopfengold": 1.1
+								},
+								"factor": 0.9829368621110915,
+								"id": 14.0,
+								"key": 1035.0,
+								"margin": 1.3405404642224312,
+								"name": "Luca",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 2.0,
+								"twist": "",
+								"type": "feier",
+								"want": 22.0
+							},
+							"fair": 14.93882386972597,
+							"last": -1.0,
+							"mood": 0.71,
+							"patience": 2.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 80.95575898933218
+					},
+					{
+						"cid": 1.0,
+						"corner": "merowinger",
+						"expires": 79.42499999999808,
+						"from": 79.46462953376579,
+						"grams": 17.0,
+						"id": 36.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 37.5,
+						"reply": {},
+						"session": {
+							"amount": 17.0,
+							"counter": 37.5,
+							"customer": {
+								"amount": 17.0,
+								"boost": {
+									"Rheinnebel": 1.1
+								},
+								"factor": 1.443750423192978,
+								"id": 1.0,
+								"key": 1036.0,
+								"margin": 1.1569732528924943,
+								"name": "Mehmet",
+								"patience": 2.0,
+								"sort": "Rheinnebel",
+								"trust": 7.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 36.0
+							},
+							"fair": 12.263183561024718,
+							"last": 39.588235294117645,
+							"mood": 0.77,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04166666666666674,
+							"sort": "Rheinnebel"
+						},
+						"sort": "Rheinnebel",
+						"status": "missed",
+						"until": 81.67878902244377
+					},
+					{
+						"cid": 8.0,
+						"corner": "ubierring",
+						"expires": 81.14999999999812,
+						"from": 80.61857452678493,
+						"grams": 7.0,
+						"id": 37.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 36.5,
+						"reply": {},
+						"session": {
+							"amount": 7.0,
+							"counter": 36.5,
+							"customer": {
+								"amount": 7.0,
+								"boost": {
+									"Rheinnebel": 1.1
+								},
+								"factor": 1.0969792187213896,
+								"id": 8.0,
+								"key": 1037.0,
+								"margin": 1.358725909292698,
+								"name": "Ranya",
+								"patience": 2.0,
+								"sort": "Rheinnebel",
+								"trust": 6.0,
+								"twist": "",
+								"type": "anzug",
+								"want": 35.0
+							},
+							"fair": 15.37550273060753,
+							"last": 38.57142857142857,
+							"mood": 0.6599999999999999,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04285714285714293,
+							"sort": "Rheinnebel"
+						},
+						"sort": "Rheinnebel",
+						"status": "missed",
+						"until": 82.60588338661006
+					},
+					{
+						"cid": 1.0,
+						"corner": "chlodwig",
+						"expires": 83.54999999999801,
+						"from": 84.0623631000499,
+						"grams": 16.0,
+						"id": 38.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 17.0,
+						"reply": {},
+						"session": {
+							"amount": 16.0,
+							"counter": 17.0,
+							"customer": {
+								"amount": 16.0,
+								"boost": {
+									"Platanenharz": 1.1
+								},
+								"factor": 1.249385431408882,
+								"id": 1.0,
+								"key": 1038.0,
+								"margin": 1.1708488342165948,
+								"name": "Mehmet",
+								"patience": 3.0,
+								"sort": "Platanenharz",
+								"trust": 5.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 16.5
+							},
+							"fair": 9.970127236843108,
+							"last": 18.125,
+							"mood": 0.7100000000000001,
+							"patience": 2.0,
+							"rounds": 1.0,
+							"shift": 0.03030303030303027,
+							"sort": "Platanenharz"
+						},
+						"sort": "Platanenharz",
+						"status": "done",
+						"until": 86.2389428138713
+					},
+					{
+						"cid": 2.0,
+						"corner": "severin",
+						"expires": 84.97499999999792,
+						"from": 84.92932609367163,
+						"grams": 6.0,
+						"id": 39.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 14.5,
+						"reply": {},
+						"session": {
+							"amount": 6.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 6.0,
+								"boost": {
+									"Hopfengold": 1.1
+								},
+								"factor": 1.00373113155365,
+								"id": 2.0,
+								"key": 1039.0,
+								"margin": 1.081224212795496,
+								"name": "Lea",
+								"patience": 3.0,
+								"sort": "Hopfengold",
+								"trust": 0.0,
+								"twist": "",
+								"type": "studi",
+								"want": 14.5
+							},
+							"fair": 10.363275530198466,
+							"last": -1.0,
+							"mood": 0.5700000000000001,
+							"patience": 3.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 87.09112623977454
+					},
+					{
+						"cid": 16.0,
+						"corner": "severin",
+						"expires": 86.19999999999786,
+						"from": 86.81063927459503,
+						"grams": 10.0,
+						"id": 40.0,
+						"meet": 0.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 28.0,
+						"reply": {},
+						"session": {
+							"amount": 10.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 10.0,
+								"boost": {
+									"Nachtschicht": 1.0
+								},
+								"factor": 1.293515437841415,
+								"id": 16.0,
+								"key": 1040.0,
+								"margin": 1.0387014615535737,
+								"name": "Sandra",
+								"patience": 1.0,
+								"sort": "Nachtschicht",
+								"trust": 6.0,
+								"twist": "",
+								"type": "urgestein",
+								"want": 28.0
+							},
+							"fair": 10.670588478375691,
+							"last": -1.0,
+							"mood": 0.73,
+							"patience": 1.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Nachtschicht"
+						},
+						"sort": "Nachtschicht",
+						"status": "done",
+						"until": 89.24179495620514
+					},
+					{
+						"cid": 14.0,
+						"corner": "ubierring",
+						"expires": 87.82499999999776,
+						"from": 87.47378726291433,
+						"grams": 18.0,
+						"id": 41.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 22.0,
+						"reply": {},
+						"session": {
+							"amount": 18.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 18.0,
+								"boost": {
+									"Hopfengold": 1.0
+								},
+								"factor": 1.255465680360794,
+								"id": 14.0,
+								"key": 1041.0,
+								"margin": 1.3276060327887536,
+								"name": "Luca",
+								"patience": 1.0,
+								"sort": "Hopfengold",
+								"trust": 3.0,
+								"twist": "",
+								"type": "feier",
+								"want": 22.0
+							},
+							"fair": 12.812918942172942,
+							"last": -1.0,
+							"mood": 0.74,
+							"patience": 1.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 90.03762359905019
+					},
+					{
+						"cid": 15.0,
+						"corner": "chlodwig",
+						"expires": 88.9999999999977,
+						"from": 88.89474906921157,
+						"grams": 10.0,
+						"id": 42.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 0.0,
+						"pinged": true,
+						"price": 13.5,
+						"reply": {},
+						"session": {
+							"amount": 10.0,
+							"counter": -1.0,
+							"customer": {
+								"amount": 10.0,
+								"boost": {
+									"Hopfengold": 1.0
+								},
+								"factor": 1.1570568084716797,
+								"id": 15.0,
+								"key": 1042.0,
+								"margin": 1.02,
+								"name": "Henrik",
+								"patience": 3.0,
+								"sort": "Hopfengold",
+								"trust": 0.0,
+								"twist": "",
+								"type": "urgestein",
+								"want": 13.5
+							},
+							"fair": 9.304995123555209,
+							"last": -1.0,
+							"mood": 0.55,
+							"patience": 3.0,
+							"rounds": 0.0,
+							"shift": 0.0,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "done",
+						"until": 90.98431053161391
+					},
+					{
+						"cid": 3.0,
+						"corner": "ubierring",
+						"expires": 90.7374999999976,
+						"from": 90.72257190036534,
+						"grams": 11.0,
+						"id": 43.0,
+						"meet": 0.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 29.5,
+						"reply": {},
+						"session": {
+							"amount": 11.0,
+							"counter": 29.5,
+							"customer": {
+								"amount": 11.0,
+								"boost": {
+									"Nachtschicht": 1.0
+								},
+								"factor": 0.9487475574016572,
+								"id": 3.0,
+								"key": 1043.0,
+								"margin": 1.2543153382837773,
+								"name": "Dario",
+								"patience": 1.0,
+								"sort": "Nachtschicht",
+								"trust": 2.0,
+								"twist": "",
+								"type": "feier",
+								"want": 28.5
+							},
+							"fair": 14.094210836390236,
+							"last": 31.363636363636363,
+							"mood": 0.6699999999999999,
+							"patience": 0.0,
+							"rounds": 1.0,
+							"shift": 0.03508771929824572,
+							"sort": "Nachtschicht"
+						},
+						"sort": "Nachtschicht",
+						"status": "missed",
+						"until": 92.91554932880162
+					},
+					{
+						"cid": 14.0,
+						"corner": "ubierring",
+						"expires": 92.3374999999975,
+						"from": 92.5584328441595,
+						"grams": 10.0,
+						"id": 44.0,
+						"meet": 2.0,
+						"moved": false,
+						"n": 1.0,
+						"pinged": true,
+						"price": 25.0,
+						"reply": {},
+						"session": {
+							"amount": 10.0,
+							"counter": 25.0,
+							"customer": {
+								"amount": 10.0,
+								"boost": {
+									"Rheinnebel": 1.1
+								},
+								"factor": 0.995512229204178,
+								"id": 14.0,
+								"key": 1044.0,
+								"margin": 1.3471799150109292,
+								"name": "Luca",
+								"patience": 2.0,
+								"sort": "Rheinnebel",
+								"trust": 4.0,
+								"twist": "",
+								"type": "feier",
+								"want": 24.0
+							},
+							"fair": 12.127782916792407,
+							"last": 26.4,
+							"mood": 0.73,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.04166666666666674,
+							"sort": "Rheinnebel"
+						},
+						"sort": "Rheinnebel",
+						"status": "done",
+						"until": 94.88621189880122
+					},
+					{
+						"cid": 1.0,
+						"corner": "volksgarten",
+						"expires": 93.68749999999744,
+						"from": 93.76368423938494,
+						"grams": 18.0,
+						"id": 45.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"price": 46.5,
+						"reply": {},
+						"session": {
+							"amount": 18.0,
+							"counter": 46.5,
+							"customer": {
+								"amount": 18.0,
+								"boost": {
+									"Rheinnebel": 1.0
+								},
+								"factor": 1.4494861871004106,
+								"id": 1.0,
+								"key": 1045.0,
+								"margin": 1.1756254610419274,
+								"name": "Mehmet",
+								"patience": 3.0,
+								"sort": "Rheinnebel",
+								"trust": 7.0,
+								"twist": "",
+								"type": "dauergast",
+								"want": 44.5
+							},
+							"fair": 16.737615748767247,
+							"last": 48.94444444444444,
+							"mood": 0.77,
+							"patience": 2.0,
+							"rounds": 1.0,
+							"shift": 0.04494382022471921,
+							"sort": "Rheinnebel"
+						},
+						"sort": "Rheinnebel",
+						"status": "agreed",
+						"until": 96.14938780307511
+					},
+					{
+						"cid": 15.0,
+						"corner": "chlodwig",
+						"expires": 94.82499999999736,
+						"from": 95.0492857456181,
+						"grams": 12.0,
+						"id": 46.0,
+						"meet": 1.0,
+						"moved": false,
+						"n": 1.0,
+						"price": 13.5,
+						"reply": {},
+						"session": {
+							"amount": 12.0,
+							"counter": 13.5,
+							"customer": {
+								"amount": 12.0,
+								"boost": {
+									"Hopfengold": 1.0
+								},
+								"factor": 0.9784892916679382,
+								"id": 15.0,
+								"key": 1046.0,
+								"margin": 1.0654833632707597,
+								"name": "Henrik",
+								"patience": 2.0,
+								"sort": "Hopfengold",
+								"trust": 1.0,
+								"twist": "",
+								"type": "urgestein",
+								"want": 13.0
+							},
+							"fair": 10.413819447890155,
+							"last": 14.333333333333334,
+							"mood": 0.49066384479508635,
+							"patience": 1.0,
+							"rounds": 1.0,
+							"shift": 0.03846153846153855,
+							"sort": "Hopfengold"
+						},
+						"sort": "Hopfengold",
+						"status": "agreed",
+						"until": 97.55643138885236
+					}
+				],
+				"rng": "-737128084846282055",
+				"serial": 46.0,
+				"threads": {
+					"c:0": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 41.82499999999922,
+								"text": "Hii, WG-Abend :) 7 g Veedelsmische? Ab 19:00, obere Severinstraße. Wir kriegen 84 € zusammen."
+							},
+							{
+								"me": true,
+								"t": 41.82499999999922,
+								"text": "Geht klar. Obere Severinstraße, 19:00."
+							},
+							{
+								"me": false,
+								"t": 41.84999999999922,
+								"text": "Top. Ab 19:00, obere Severinstraße."
+							},
+							{
+								"me": false,
+								"t": 43.03749999999915,
+								"text": "Bin da. Obere Severinstraße."
+							},
+							{
+								"me": false,
+								"t": 56.774999999998904,
+								"text": "Brauch 6 g Gras, ab 09:55 An der Bottmühle. 90 € okay?"
+							},
+							{
+								"me": true,
+								"t": 56.8249999999989,
+								"text": "Geht klar. An der Bottmühle, 09:55."
+							},
+							{
+								"me": false,
+								"t": 56.8749999999989,
+								"text": "Passt! Ab 09:55."
+							},
+							{
+								"me": false,
+								"t": 57.887499999998845,
+								"text": "Bin da. An der Bottmühle."
+							},
+							{
+								"me": false,
+								"t": 60.21249999999871,
+								"text": "Ich hab ewig gewartet. Danke für nichts."
+							}
+						],
+						"t": 60.21249999999871,
+						"unread": 7.0
+					},
+					"c:1": {
+						"msgs": [
+							{
+								"me": true,
+								"t": 59.69999999999874,
+								"text": "Geht klar. Sachsenring, Richtung Westen, 12:50."
+							},
+							{
+								"me": false,
+								"t": 59.749999999998735,
+								"text": "Top. Ab 12:50, Sachsenring, Richtung Westen."
+							},
+							{
+								"me": false,
+								"t": 60.81249999999868,
+								"text": "Steh hier. Sachsenring, Richtung Westen, bis 15:10."
+							},
+							{
+								"me": false,
+								"t": 61.174999999998654,
+								"text": "Hey, hast du 16 g Platanenharz? Sachsenring, Richtung Westen, ab 14:25. Zahl 272 €."
+							},
+							{
+								"me": true,
+								"t": 61.19999999999865,
+								"text": "299 € für die 16 g."
+							},
+							{
+								"me": false,
+								"t": 61.24999999999865,
+								"text": "Uff. 280 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 61.26249999999865,
+								"text": "Geht klar. Sachsenring, Richtung Westen, 14:25."
+							},
+							{
+								"me": false,
+								"t": 61.31249999999865,
+								"text": "Super, ich bin da. Sachsenring, Richtung Westen."
+							},
+							{
+								"me": false,
+								"t": 62.437499999998586,
+								"text": "Steh hier. Sachsenring, Richtung Westen, bis 17:10."
+							},
+							{
+								"me": false,
+								"t": 67.16249999999832,
+								"text": "Hey, hast du 19 g Platanenharz? An der Haltestelle Chlodwigplatz, ab 20:05. Zahl 304 €."
+							},
+							{
+								"me": true,
+								"t": 67.19999999999831,
+								"text": "334 € für die 19 g."
+							},
+							{
+								"me": false,
+								"t": 67.22499999999832,
+								"text": "Uff. 314 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 67.26249999999831,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 20:05."
+							},
+							{
+								"me": false,
+								"t": 67.2999999999983,
+								"text": "Super, ich bin da. An der Haltestelle Chlodwigplatz."
+							},
+							{
+								"me": false,
+								"t": 68.07499999999827,
+								"text": "Steh hier. An der Haltestelle Chlodwigplatz, bis 22:00."
+							},
+							{
+								"me": false,
+								"t": 70.03749999999815,
+								"text": "Bin jetzt weg. So wird das nichts."
+							},
+							{
+								"me": false,
+								"t": 72.38749999999804,
+								"text": "Hey, hast du 18 g Veedelsmische? Vorgebirgstraße, ab 01:35. Zahl 324 €."
+							},
+							{
+								"me": true,
+								"t": 72.38749999999804,
+								"text": "356 € für die 18 g."
+							},
+							{
+								"me": false,
+								"t": 72.41249999999805,
+								"text": "Uff. 333 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 72.44999999999804,
+								"text": "Geht klar. Vorgebirgstraße, 01:35."
+							},
+							{
+								"me": false,
+								"t": 72.49999999999804,
+								"text": "Super, ich bin da. Vorgebirgstraße."
+							},
+							{
+								"me": false,
+								"t": 73.59999999999803,
+								"text": "Steh hier. Vorgebirgstraße, bis 03:40."
+							},
+							{
+								"me": false,
+								"t": 77.82499999999808,
+								"text": "Hey, hast du 17 g Rheinnebel? Merowingerstraße, Westende, ab 07:30. Zahl 612 €."
+							},
+							{
+								"me": true,
+								"t": 77.82499999999808,
+								"text": "673 € für die 17 g."
+							},
+							{
+								"me": false,
+								"t": 77.84999999999809,
+								"text": "Uff. 638 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 77.88749999999808,
+								"text": "Geht klar. Merowingerstraße, Westende, 07:30."
+							},
+							{
+								"me": false,
+								"t": 77.91249999999809,
+								"text": "Super, ich bin da. Merowingerstraße, Westende."
+							},
+							{
+								"me": false,
+								"t": 79.47499999999812,
+								"text": "Steh hier. Merowingerstraße, Westende, bis 09:40."
+							},
+							{
+								"me": false,
+								"t": 81.68749999999802,
+								"text": "Bin jetzt weg. So wird das nichts."
+							},
+							{
+								"me": false,
+								"t": 81.94999999999801,
+								"text": "Hey, hast du 16 g Platanenharz? An der Haltestelle Chlodwigplatz, ab 12:05. Zahl 264 €."
+							},
+							{
+								"me": true,
+								"t": 81.94999999999801,
+								"text": "290 € für die 16 g."
+							},
+							{
+								"me": false,
+								"t": 81.99999999999801,
+								"text": "Uff. 272 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 82.01249999999801,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 12:05."
+							},
+							{
+								"me": false,
+								"t": 82.04999999999801,
+								"text": "Super, ich bin da. An der Haltestelle Chlodwigplatz."
+							},
+							{
+								"me": false,
+								"t": 84.0624999999979,
+								"text": "Bin da. An der Haltestelle Chlodwigplatz."
+							},
+							{
+								"me": false,
+								"t": 92.08749999999743,
+								"text": "Bist du unterwegs? 18 g Rheinnebel, Volksgartenstraße, Westende, ab 21:45. Dachte an 801 €."
+							},
+							{
+								"me": true,
+								"t": 92.13749999999744,
+								"text": "881 € für die 18 g."
+							},
+							{
+								"me": false,
+								"t": 92.18749999999744,
+								"text": "Bisschen viel. 837 €?"
+							},
+							{
+								"me": true,
+								"t": 92.19999999999744,
+								"text": "Geht klar. Volksgartenstraße, Westende, 21:45."
+							},
+							{
+								"me": false,
+								"t": 92.23749999999742,
+								"text": "Top. Ab 21:45, Volksgartenstraße, Westende."
+							}
+						],
+						"t": 92.23749999999742,
+						"unread": 36.0
+					},
+					"c:11": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 70.76249999999811,
+								"text": "Hey, hast du 13 g Domspitze? Vorgebirgstraße, ab morgen 00:05. Zahl 475 €."
+							},
+							{
+								"me": true,
+								"t": 70.76249999999811,
+								"text": "Geht klar. Vorgebirgstraße, morgen 00:05."
+							},
+							{
+								"me": false,
+								"t": 70.79999999999811,
+								"text": "Super, ich bin da. Vorgebirgstraße."
+							},
+							{
+								"me": false,
+								"t": 72.11249999999804,
+								"text": "Steh hier. Vorgebirgstraße, bis 02:10."
+							},
+							{
+								"me": false,
+								"t": 74.21249999999804,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 74.21249999999804,
+						"unread": 4.0
+					},
+					"c:13": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 45.43749999999902,
+								"text": "Bist du unterwegs? 5 g Platanenharz, Volksgartenstraße, Westende, ab 23:35. Dachte an 110 €."
+							},
+							{
+								"me": true,
+								"t": 45.449999999999015,
+								"text": "121 € für die 5 g."
+							},
+							{
+								"me": false,
+								"t": 45.48749999999902,
+								"text": "Bisschen viel. 115 €?"
+							},
+							{
+								"me": true,
+								"t": 45.51249999999901,
+								"text": "Geht klar. Volksgartenstraße, Westende, 23:35."
+							},
+							{
+								"me": false,
+								"t": 45.54999999999901,
+								"text": "Top. Ab 23:35, Volksgartenstraße, Westende."
+							},
+							{
+								"me": false,
+								"t": 47.549999999998896,
+								"text": "Bin da. Volksgartenstraße, Westende."
+							},
+							{
+								"me": false,
+								"t": 53.96249999999892,
+								"text": "Brauch 7 g Gras, ab 07:00 Severinstraße, nah am Tor. 116 € okay?"
+							},
+							{
+								"me": true,
+								"t": 54.01249999999892,
+								"text": "128 € für die 7 g."
+							},
+							{
+								"me": false,
+								"t": 54.03749999999892,
+								"text": "Bisschen viel. 119 €?"
+							},
+							{
+								"me": true,
+								"t": 54.07499999999892,
+								"text": "Geht klar. Severinstraße, nah am Tor, 07:00."
+							},
+							{
+								"me": false,
+								"t": 54.12499999999892,
+								"text": "Top. Ab 07:00, Severinstraße, nah am Tor."
+							},
+							{
+								"me": false,
+								"t": 54.96249999999893,
+								"text": "Steh hier. Severinstraße, nah am Tor, bis 08:45."
+							},
+							{
+								"me": false,
+								"t": 56.774999999998904,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 56.774999999998904,
+						"unread": 9.0
+					},
+					"c:14": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 23.81249999999971,
+								"text": "DIGGA 5 g Gras ab morgen 01:05 oben an der Bonner Straße?? 73 € sofort auf die Hand"
+							},
+							{
+								"me": true,
+								"t": 23.824999999999708,
+								"text": "80 € für die 5 g."
+							},
+							{
+								"me": false,
+								"t": 23.862499999999702,
+								"text": "Uff. 75 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 23.887499999999704,
+								"text": "Geht klar. Oben an der Bonner Straße, morgen 01:05."
+							},
+							{
+								"me": false,
+								"t": 23.912499999999703,
+								"text": "YES. Ab morgen 01:05!"
+							},
+							{
+								"me": false,
+								"t": 25.062499999999694,
+								"text": "Steh hier. Oben an der Bonner Straße, bis 02:55."
+							},
+							{
+								"me": false,
+								"t": 25.787499999999692,
+								"text": "DIGGA 11 g Platanenharz ab 03:00 An der Bottmühle?? 215 € sofort auf die Hand"
+							},
+							{
+								"me": true,
+								"t": 25.824999999999697,
+								"text": "237 € für die 11 g."
+							},
+							{
+								"me": false,
+								"t": 25.874999999999694,
+								"text": "Bisschen viel. 226 €?"
+							},
+							{
+								"me": true,
+								"t": 25.887499999999697,
+								"text": "Geht klar. An der Bottmühle, 03:00."
+							},
+							{
+								"me": false,
+								"t": 25.937499999999694,
+								"text": "YES. Ab 03:00!"
+							},
+							{
+								"me": false,
+								"t": 26.974999999999707,
+								"text": "Bin da. An der Bottmühle."
+							},
+							{
+								"me": false,
+								"t": 46.849999999998936,
+								"text": "Bist du unterwegs? 5 g Platanenharz, Ubierring, Richtung Rhein, ab 23:50. Dachte an 93 €."
+							},
+							{
+								"me": true,
+								"t": 46.88749999999894,
+								"text": "102 € für die 5 g."
+							},
+							{
+								"me": false,
+								"t": 46.92499999999893,
+								"text": "Uff. 98 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 46.94999999999893,
+								"text": "Geht klar. Ubierring, Richtung Rhein, 23:50."
+							},
+							{
+								"me": false,
+								"t": 46.99999999999893,
+								"text": "Super, ich bin da. Ubierring, Richtung Rhein."
+							},
+							{
+								"me": false,
+								"t": 47.83749999999888,
+								"text": "Steh hier. Ubierring, Richtung Rhein, bis morgen 01:50."
+							},
+							{
+								"me": false,
+								"t": 49.83749999999887,
+								"text": "Bin jetzt weg. So wird das nichts."
+							},
+							{
+								"me": false,
+								"t": 76.14999999999807,
+								"text": "Hey, hast du 11 g Hopfengold? Obere Severinstraße, ab 06:10. Zahl 242 €."
+							},
+							{
+								"me": true,
+								"t": 76.19999999999807,
+								"text": "Geht klar. Obere Severinstraße, 06:10."
+							},
+							{
+								"me": false,
+								"t": 76.22499999999806,
+								"text": "YES. Ab 06:10!"
+							},
+							{
+								"me": false,
+								"t": 78.1499999999981,
+								"text": "Bin da. Obere Severinstraße."
+							},
+							{
+								"me": false,
+								"t": 86.22499999999776,
+								"text": "DIGGA 18 g Hopfengold ab 15:30 Ubierring, Richtung Rhein?? 396 € sofort auf die Hand"
+							},
+							{
+								"me": true,
+								"t": 86.26249999999777,
+								"text": "Geht klar. Ubierring, Richtung Rhein, 15:30."
+							},
+							{
+								"me": false,
+								"t": 86.31249999999777,
+								"text": "Passt! Ab 15:30."
+							},
+							{
+								"me": false,
+								"t": 87.47499999999769,
+								"text": "Bin da. Ubierring, Richtung Rhein."
+							},
+							{
+								"me": false,
+								"t": 90.73749999999752,
+								"text": "DIGGA 10 g Rheinnebel ab 20:35 An der Bottmühle?? 240 € sofort auf die Hand"
+							},
+							{
+								"me": true,
+								"t": 90.76249999999752,
+								"text": "264 € für die 10 g."
+							},
+							{
+								"me": false,
+								"t": 90.79999999999752,
+								"text": "Hmm, sagen wir 250 €?"
+							},
+							{
+								"me": true,
+								"t": 90.82499999999752,
+								"text": "Geht klar. An der Bottmühle, 20:35."
+							},
+							{
+								"me": false,
+								"t": 90.84999999999752,
+								"text": "YES. Ab 20:35!"
+							},
+							{
+								"me": false,
+								"t": 92.5624999999974,
+								"text": "Bin da. An der Bottmühle."
+							}
+						],
+						"t": 92.5624999999974,
+						"unread": 23.0
+					},
+					"c:15": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 87.3999999999977,
+								"text": "Bist du unterwegs? 10 g Hopfengold, an der Haltestelle Chlodwigplatz, ab 16:55. Dachte an 135 €."
+							},
+							{
+								"me": true,
+								"t": 87.4499999999977,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 16:55."
+							},
+							{
+								"me": false,
+								"t": 87.47499999999769,
+								"text": "Passt! Ab 16:55."
+							},
+							{
+								"me": false,
+								"t": 88.89999999999762,
+								"text": "Steh hier. An der Haltestelle Chlodwigplatz, bis 19:00."
+							},
+							{
+								"me": false,
+								"t": 93.22499999999738,
+								"text": "Guten Tag. Ich hätte gern 12 g Hopfengold. An der Haltestelle Chlodwigplatz, ab 23:05. 156 €. Gruß."
+							},
+							{
+								"me": true,
+								"t": 93.26249999999736,
+								"text": "172 € für die 12 g."
+							},
+							{
+								"me": false,
+								"t": 93.31249999999736,
+								"text": "Hmm, sagen wir 162 €?"
+							},
+							{
+								"me": true,
+								"t": 93.32499999999736,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 23:05."
+							},
+							{
+								"me": false,
+								"t": 93.36249999999735,
+								"text": "Top. Ab 23:05, an der Haltestelle Chlodwigplatz."
+							}
+						],
+						"t": 93.36249999999735,
+						"unread": 6.0
+					},
+					"c:16": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 33.124999999999716,
+								"text": "Guten Tag. Ich hätte gern 12 g Gras. Oben an der Bonner Straße, ab 10:05. 126 €. Gruß."
+							},
+							{
+								"me": true,
+								"t": 33.13749999999971,
+								"text": "139 € für die 12 g."
+							},
+							{
+								"me": false,
+								"t": 33.17499999999971,
+								"text": "Bisschen viel. 132 €?"
+							},
+							{
+								"me": true,
+								"t": 33.19999999999971,
+								"text": "Geht klar. Oben an der Bonner Straße, 10:05."
+							},
+							{
+								"me": false,
+								"t": 33.237499999999706,
+								"text": "Top. Ab 10:05, oben an der Bonner Straße."
+							},
+							{
+								"me": false,
+								"t": 34.07499999999966,
+								"text": "Bin da. Oben an der Bonner Straße."
+							},
+							{
+								"me": false,
+								"t": 38.47499999999941,
+								"text": "Hey, hast du 8 g Platanenharz? Vor der Torburg, ab 15:55. Zahl 88 €."
+							},
+							{
+								"me": true,
+								"t": 38.512499999999406,
+								"text": "97 € für die 8 g."
+							},
+							{
+								"me": false,
+								"t": 38.54999999999941,
+								"text": "Uff. 88 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 38.574999999999406,
+								"text": "Geht klar. Vor der Torburg, 15:55."
+							},
+							{
+								"me": false,
+								"t": 38.6249999999994,
+								"text": "Super, ich bin da. Vor der Torburg."
+							},
+							{
+								"me": false,
+								"t": 39.912499999999326,
+								"text": "Steh hier. Vor der Torburg, bis 18:05."
+							},
+							{
+								"me": false,
+								"t": 41.47499999999924,
+								"text": "Übrigens: Am Volksgarten sitzt tagsüber eine ältere Dame. Frau Linden. Du würdest nie drauf kommen."
+							},
+							{
+								"me": false,
+								"t": 58.04999999999883,
+								"text": "Guten Tag. Ich hätte gern 9 g Gras. Vor der Torburg, ab 10:50. 95 €. Gruß."
+							},
+							{
+								"me": true,
+								"t": 58.07499999999883,
+								"text": "105 € für die 9 g."
+							},
+							{
+								"me": false,
+								"t": 58.09999999999883,
+								"text": "Hmm, sagen wir 95 €?"
+							},
+							{
+								"me": true,
+								"t": 58.13749999999883,
+								"text": "Geht klar. Vor der Torburg, 10:50."
+							},
+							{
+								"me": false,
+								"t": 58.18749999999883,
+								"text": "Top. Ab 10:50, vor der Torburg."
+							},
+							{
+								"me": false,
+								"t": 58.86249999999879,
+								"text": "Bin da. Vor der Torburg."
+							},
+							{
+								"me": false,
+								"t": 62.89999999999856,
+								"text": "Bist du unterwegs? 5 g Nachtschicht, Alteburger Straße, Mitte, ab 16:40. Dachte an 120 €."
+							},
+							{
+								"me": true,
+								"t": 62.94999999999855,
+								"text": "132 € für die 5 g."
+							},
+							{
+								"me": false,
+								"t": 62.987499999998555,
+								"text": "Uff. 123 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 63.01249999999855,
+								"text": "Geht klar. Alteburger Straße, Mitte, 16:40."
+							},
+							{
+								"me": false,
+								"t": 63.04999999999855,
+								"text": "Passt! Ab 16:40."
+							},
+							{
+								"me": false,
+								"t": 64.67499999999846,
+								"text": "Bin da. Alteburger Straße, Mitte."
+							},
+							{
+								"me": false,
+								"t": 66.32499999999837,
+								"text": "Übrigens: Im Rheinauhafen, an der Agrippinawerft, kommt abends was übers Wasser. Er heißt Kranich."
+							},
+							{
+								"me": false,
+								"t": 84.59999999999786,
+								"text": "Hey, hast du 10 g Nachtschicht? Severinstraße, Höhe Kirche, ab 14:50. Zahl 280 €."
+							},
+							{
+								"me": true,
+								"t": 84.63749999999786,
+								"text": "Geht klar. Severinstraße, Höhe Kirche, 14:50."
+							},
+							{
+								"me": false,
+								"t": 84.67499999999785,
+								"text": "Passt! Ab 14:50."
+							},
+							{
+								"me": false,
+								"t": 86.81249999999774,
+								"text": "Steh hier. Severinstraße, Höhe Kirche, bis 17:15."
+							}
+						],
+						"t": 86.81249999999774,
+						"unread": 21.0
+					},
+					"c:19": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 73.81249999999804,
+								"text": "Bist du unterwegs? 8 g Nachtschicht, Alteburger Straße, Südende, ab 03:10. Dachte an 272 €."
+							},
+							{
+								"me": true,
+								"t": 73.82499999999804,
+								"text": "299 € für die 8 g."
+							},
+							{
+								"me": false,
+								"t": 73.87499999999804,
+								"text": "Uff. 284 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 73.88749999999804,
+								"text": "Geht klar. Alteburger Straße, Südende, 03:10."
+							},
+							{
+								"me": false,
+								"t": 73.92499999999804,
+								"text": "Passt! Ab 03:10."
+							},
+							{
+								"me": false,
+								"t": 75.17499999999805,
+								"text": "Steh hier. Alteburger Straße, Südende, bis 05:15."
+							},
+							{
+								"me": false,
+								"t": 77.22499999999808,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 77.22499999999808,
+						"unread": 5.0
+					},
+					"c:2": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 83.37499999999793,
+								"text": "Hey, hast du 6 g Hopfengold? Obere Severinstraße, ab 12:55. Zahl 87 €."
+							},
+							{
+								"me": true,
+								"t": 83.38749999999793,
+								"text": "Geht klar. Obere Severinstraße, 12:55."
+							},
+							{
+								"me": false,
+								"t": 83.42499999999792,
+								"text": "Passt! Ab 12:55."
+							},
+							{
+								"me": false,
+								"t": 84.93749999999784,
+								"text": "Steh hier. Obere Severinstraße, bis 15:05."
+							}
+						],
+						"t": 84.93749999999784,
+						"unread": 3.0
+					},
+					"c:3": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 27.77499999999972,
+								"text": "Hey, hast du 6 g Gras? An der Haltestelle Chlodwigplatz, ab 05:40. Zahl 99 €."
+							},
+							{
+								"me": true,
+								"t": 27.82499999999972,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 05:40."
+							},
+							{
+								"me": false,
+								"t": 27.87499999999972,
+								"text": "YES. Ab 05:40!"
+							},
+							{
+								"me": false,
+								"t": 29.699999999999743,
+								"text": "Steh hier. An der Haltestelle Chlodwigplatz, bis 08:00."
+							},
+							{
+								"me": false,
+								"t": 30.962499999999764,
+								"text": "Übrigens: In der Severinstraße, Höhe Severinskirche, steht abends eine Mirella im Hauseingang. Frag nett."
+							},
+							{
+								"me": false,
+								"t": 52.97499999999891,
+								"text": "Brauch 7 g Hopfengold, ab 06:15 Ubierring, Richtung Rhein. 168 € okay?"
+							},
+							{
+								"me": true,
+								"t": 53.01249999999891,
+								"text": "185 € für die 7 g."
+							},
+							{
+								"me": false,
+								"t": 53.062499999998906,
+								"text": "Bisschen viel. 175 €?"
+							},
+							{
+								"me": true,
+								"t": 53.07499999999891,
+								"text": "Geht klar. Ubierring, Richtung Rhein, 06:15."
+							},
+							{
+								"me": false,
+								"t": 53.124999999998906,
+								"text": "Top. Ab 06:15, Ubierring, Richtung Rhein."
+							},
+							{
+								"me": false,
+								"t": 54.24999999999893,
+								"text": "Steh hier. Ubierring, Richtung Rhein, bis 08:25."
+							},
+							{
+								"me": false,
+								"t": 89.1374999999976,
+								"text": "Brauch 11 g Nachtschicht, ab 18:45 Ubierring, Mitte. 314 € okay?"
+							},
+							{
+								"me": true,
+								"t": 89.1374999999976,
+								"text": "345 € für die 11 g."
+							},
+							{
+								"me": false,
+								"t": 89.1749999999976,
+								"text": "Bisschen viel. 325 €?"
+							},
+							{
+								"me": true,
+								"t": 89.1999999999976,
+								"text": "Geht klar. Ubierring, Mitte, 18:45."
+							},
+							{
+								"me": false,
+								"t": 89.2499999999976,
+								"text": "Top. Ab 18:45, Ubierring, Mitte."
+							},
+							{
+								"me": false,
+								"t": 90.72499999999752,
+								"text": "Bin da. Ubierring, Mitte."
+							},
+							{
+								"me": false,
+								"t": 92.9249999999974,
+								"text": "Ich hab ewig gewartet. Danke für nichts."
+							}
+						],
+						"t": 92.9249999999974,
+						"unread": 13.0
+					},
+					"c:5": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 21.887499999999815,
+								"text": "Brauch 9 g Gras, ab 22:50 Merowingerstraße, Mitte. 140 € okay?"
+							},
+							{
+								"me": true,
+								"t": 21.887499999999815,
+								"text": "154 € für die 9 g."
+							},
+							{
+								"me": false,
+								"t": 21.937499999999815,
+								"text": "Bisschen viel. 144 €?"
+							},
+							{
+								"me": true,
+								"t": 21.949999999999815,
+								"text": "Geht klar. Merowingerstraße, Mitte, 22:50."
+							},
+							{
+								"me": false,
+								"t": 21.987499999999812,
+								"text": "Super, ich bin da. Merowingerstraße, Mitte."
+							},
+							{
+								"me": false,
+								"t": 22.824999999999765,
+								"text": "Steh hier. Merowingerstraße, Mitte, bis morgen 00:40."
+							},
+							{
+								"me": false,
+								"t": 24.662499999999696,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 24.662499999999696,
+						"unread": 5.0
+					},
+					"c:6": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 74.98749999999805,
+								"text": "Hey, hast du 13 g Veedelsmische? Volksgartenstraße, Westende, ab 04:30. Zahl 234 €."
+							},
+							{
+								"me": true,
+								"t": 75.01249999999806,
+								"text": "257 € für die 13 g."
+							},
+							{
+								"me": false,
+								"t": 75.06249999999805,
+								"text": "Uff. 241 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 75.07499999999806,
+								"text": "Geht klar. Volksgartenstraße, Westende, 04:30."
+							},
+							{
+								"me": false,
+								"t": 75.11249999999805,
+								"text": "Super, ich bin da. Volksgartenstraße, Westende."
+							},
+							{
+								"me": false,
+								"t": 76.48749999999808,
+								"text": "Steh hier. Volksgartenstraße, Westende, bis 06:20."
+							},
+							{
+								"me": false,
+								"t": 78.3124999999981,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 78.3124999999981,
+						"unread": 5.0
+					},
+					"c:7": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 51.86249999999889,
+								"text": "Brauch 9 g Hopfengold, ab 05:05 obere Severinstraße. 279 € okay?"
+							},
+							{
+								"me": true,
+								"t": 51.887499999998894,
+								"text": "Geht klar. Obere Severinstraße, 05:05."
+							},
+							{
+								"me": false,
+								"t": 51.92499999999889,
+								"text": "YES. Ab 05:05!"
+							},
+							{
+								"me": false,
+								"t": 53.09999999999891,
+								"text": "Bin da. Obere Severinstraße."
+							},
+							{
+								"me": false,
+								"t": 65.91249999999839,
+								"text": "Bist du unterwegs? 17 g Gras, an der Haltestelle Chlodwigplatz, ab 18:55. Dachte an 272 €."
+							},
+							{
+								"me": true,
+								"t": 65.94999999999838,
+								"text": "299 € für die 17 g."
+							},
+							{
+								"me": false,
+								"t": 65.99999999999838,
+								"text": "Bisschen viel. 281 €?"
+							},
+							{
+								"me": true,
+								"t": 66.01249999999838,
+								"text": "Geht klar. An der Haltestelle Chlodwigplatz, 18:55."
+							},
+							{
+								"me": false,
+								"t": 66.04999999999838,
+								"text": "Super, ich bin da. An der Haltestelle Chlodwigplatz."
+							},
+							{
+								"me": false,
+								"t": 66.92499999999833,
+								"text": "Steh hier. An der Haltestelle Chlodwigplatz, bis 21:40."
+							},
+							{
+								"me": false,
+								"t": 69.41249999999819,
+								"text": "DIGGA 7 g Hopfengold ab 23:35 Rheinauhafen, Anna-Schneider-Steig?? 175 € sofort auf die Hand"
+							},
+							{
+								"me": true,
+								"t": 69.44999999999818,
+								"text": "193 € für die 7 g."
+							},
+							{
+								"me": false,
+								"t": 69.48749999999819,
+								"text": "Uff. 182 € geht, mehr nicht."
+							},
+							{
+								"me": true,
+								"t": 69.51249999999818,
+								"text": "Geht klar. Rheinauhafen, Anna-Schneider-Steig, 23:35."
+							},
+							{
+								"me": false,
+								"t": 69.54999999999818,
+								"text": "Passt! Ab 23:35."
+							},
+							{
+								"me": false,
+								"t": 71.54999999999806,
+								"text": "Bin da. Rheinauhafen, Anna-Schneider-Steig."
+							}
+						],
+						"t": 71.54999999999806,
+						"unread": 11.0
+					},
+					"c:8": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 29.48749999999974,
+								"text": "Hey, hast du 4 g Platanenharz? An der Bottmühle, ab 07:20. Zahl 58 €."
+							},
+							{
+								"me": true,
+								"t": 29.51249999999974,
+								"text": "64 € für die 4 g."
+							},
+							{
+								"me": false,
+								"t": 29.562499999999744,
+								"text": "Hmm, sagen wir 60 €?"
+							},
+							{
+								"me": true,
+								"t": 29.574999999999743,
+								"text": "Geht klar. An der Bottmühle, 07:20."
+							},
+							{
+								"me": false,
+								"t": 29.599999999999746,
+								"text": "Notiert. Ab 07:20."
+							},
+							{
+								"me": false,
+								"t": 31.32499999999977,
+								"text": "Bin da. An der Bottmühle."
+							},
+							{
+								"me": false,
+								"t": 31.874999999999776,
+								"text": "Übrigens: Nachts steht an der Ulrepforte einer, den alle nur den Pförtner nennen. Billig, aber wieg nach."
+							},
+							{
+								"me": false,
+								"t": 37.03749999999949,
+								"text": "Brauch 9 g Gras, ab 14:05 Trajanstraße. 104 € okay?"
+							},
+							{
+								"me": true,
+								"t": 37.07499999999949,
+								"text": "114 € für die 9 g."
+							},
+							{
+								"me": false,
+								"t": 37.09999999999949,
+								"text": "Hmm, sagen wir 108 €?"
+							},
+							{
+								"me": true,
+								"t": 37.13749999999949,
+								"text": "Geht klar. Trajanstraße, 14:05."
+							},
+							{
+								"me": false,
+								"t": 37.16249999999948,
+								"text": "Top. Ab 14:05, Trajanstraße."
+							},
+							{
+								"me": false,
+								"t": 38.12499999999943,
+								"text": "Bin da. Trajanstraße."
+							},
+							{
+								"me": false,
+								"t": 49.99999999999886,
+								"text": "10 g Gras. Alteburger Straße, Südende, ab 04:05. 200 €. Bitte pünktlich."
+							},
+							{
+								"me": true,
+								"t": 50.012499999998866,
+								"text": "220 € für die 10 g."
+							},
+							{
+								"me": false,
+								"t": 50.04999999999887,
+								"text": "Bisschen viel. 210 €?"
+							},
+							{
+								"me": true,
+								"t": 50.074999999998866,
+								"text": "Geht klar. Alteburger Straße, Südende, 04:05."
+							},
+							{
+								"me": false,
+								"t": 50.099999999998865,
+								"text": "Passt! Ab 04:05."
+							},
+							{
+								"me": false,
+								"t": 52.12499999999889,
+								"text": "Steh hier. Alteburger Straße, Südende, bis 06:45."
+							},
+							{
+								"me": false,
+								"t": 64.21249999999849,
+								"text": "7 g Nachtschicht. Rheinauhafen, Agrippinawerft, ab 18:05. 301 €. Bitte pünktlich."
+							},
+							{
+								"me": true,
+								"t": 64.26249999999848,
+								"text": "Geht klar. Rheinauhafen, Agrippinawerft, 18:05."
+							},
+							{
+								"me": false,
+								"t": 64.31249999999848,
+								"text": "Super, ich bin da. Rheinauhafen, Agrippinawerft."
+							},
+							{
+								"me": false,
+								"t": 66.11249999999838,
+								"text": "Bin da. Rheinauhafen, Agrippinawerft."
+							},
+							{
+								"me": false,
+								"t": 67.5249999999983,
+								"text": "Übrigens: In der Mainzer Straße hat Onkel Bo eine Garage. Der gibt sogar auf Pump."
+							},
+							{
+								"me": false,
+								"t": 79.54999999999812,
+								"text": "7 g Rheinnebel. An der Bottmühle, ab 08:35. 245 €. Bitte pünktlich."
+							},
+							{
+								"me": true,
+								"t": 79.57499999999811,
+								"text": "270 € für die 7 g."
+							},
+							{
+								"me": false,
+								"t": 79.61249999999812,
+								"text": "Bisschen viel. 256 €?"
+							},
+							{
+								"me": true,
+								"t": 79.63749999999811,
+								"text": "Geht klar. An der Bottmühle, 08:35."
+							},
+							{
+								"me": false,
+								"t": 79.67499999999812,
+								"text": "Passt! Ab 08:35."
+							},
+							{
+								"me": false,
+								"t": 80.62499999999808,
+								"text": "Steh hier. An der Bottmühle, bis 10:35."
+							},
+							{
+								"me": false,
+								"t": 82.61249999999798,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 82.61249999999798,
+						"unread": 22.0
+					},
+					"c:9": {
+						"msgs": [
+							{
+								"me": false,
+								"t": 31.38749999999977,
+								"text": "Hey, hast du 22 g Gras? Oben an der Bonner Straße, ab 09:15. Zahl 275 €."
+							},
+							{
+								"me": true,
+								"t": 31.38749999999977,
+								"text": "303 € für die 22 g."
+							},
+							{
+								"me": false,
+								"t": 31.42499999999977,
+								"text": "Bisschen viel. 286 €?"
+							},
+							{
+								"me": true,
+								"t": 31.44999999999977,
+								"text": "Geht klar. Oben an der Bonner Straße, 09:15."
+							},
+							{
+								"me": false,
+								"t": 31.49999999999977,
+								"text": "Passt! Ab 09:15."
+							},
+							{
+								"me": false,
+								"t": 33.27499999999971,
+								"text": "Steh hier. Oben an der Bonner Straße, bis 11:05."
+							},
+							{
+								"me": false,
+								"t": 34.21249999999965,
+								"text": "29 g Gras. 363 €. Merowingerstraße, Westende, ab 11:45. Ja oder nein."
+							},
+							{
+								"me": true,
+								"t": 34.26249999999965,
+								"text": "399 € für die 29 g."
+							},
+							{
+								"me": false,
+								"t": 34.287499999999646,
+								"text": "Bisschen viel. 377 €?"
+							},
+							{
+								"me": true,
+								"t": 34.32499999999965,
+								"text": "Geht klar. Merowingerstraße, Westende, 11:45."
+							},
+							{
+								"me": false,
+								"t": 34.36249999999964,
+								"text": "Passt! Ab 11:45."
+							},
+							{
+								"me": false,
+								"t": 35.737499999999564,
+								"text": "Bin da. Merowingerstraße, Westende."
+							},
+							{
+								"me": false,
+								"t": 43.63749999999912,
+								"text": "23 g Veedelsmische. 219 €. Merowingerstraße, Mitte, ab 21:15. Ja oder nein."
+							},
+							{
+								"me": true,
+								"t": 43.63749999999912,
+								"text": "Geht klar. Merowingerstraße, Mitte, 21:15."
+							},
+							{
+								"me": false,
+								"t": 43.66249999999911,
+								"text": "Super, ich bin da. Merowingerstraße, Mitte."
+							},
+							{
+								"me": false,
+								"t": 45.23749999999903,
+								"text": "Steh hier. Merowingerstraße, Mitte, bis 23:15."
+							},
+							{
+								"me": false,
+								"t": 68.33749999999824,
+								"text": "Bist du unterwegs? 50 g Hopfengold, Sachsenring, Richtung Westen, ab 21:30. Dachte an 1.075 €."
+							},
+							{
+								"me": true,
+								"t": 68.38749999999825,
+								"text": "Geht klar. Sachsenring, Richtung Westen, 21:30."
+							},
+							{
+								"me": false,
+								"t": 68.41249999999825,
+								"text": "Passt! Ab 21:30."
+							},
+							{
+								"me": false,
+								"t": 69.48749999999819,
+								"text": "Steh hier. Sachsenring, Richtung Westen, bis morgen 00:05."
+							},
+							{
+								"me": false,
+								"t": 72.07499999999804,
+								"text": "Bin jetzt weg. So wird das nichts."
+							}
+						],
+						"t": 72.07499999999804,
+						"unread": 15.0
+					}
+				}
+			},
+			"stashes": {
+				"home": {
+					"capacity": 1500.0,
+					"items": {},
+					"name": "Versteck in der Wohnung",
+					"x": -180.8664093017578,
+					"z": 89.59012603759766
+				}
+			}
+		},
+		"feel": {
+			"first_day": {
+				"told": 10
+			},
+			"sound": {
+				"music": true
+			},
+			"touch": {
+				"cigs": 0,
+				"emptied": {},
+				"radio": 1
+			}
+		},
+		"finds": {
+			"cent": 0,
+			"count": 0,
+			"day": 3,
+			"lighter": false,
+			"pfand": [],
+			"stubs": 0,
+			"taken": [],
+			"wallet": 0
+		},
+		"game": {
+			"contacts": {
+				"relations": {}
+			},
+			"done": {
+				"erster_tag": 1
+			},
+			"failed": {},
+			"mission": "",
+			"stats": {
+				"sales": 36
+			},
+			"step": 5
+		},
+		"home": {
+			"bloody": false,
+			"bottles": [],
+			"bottles_day": 0,
+			"cars": [],
+			"fridge_day": 0,
+			"lights": {
+				"bath": true,
+				"kitchen": true,
+				"room": true
+			},
+			"meals": 3,
+			"outfit": "bomber",
+			"rack": {},
+			"station": -1
+		},
+		"life": {
+			"radio": {
+				"station": 0
+			}
+		},
+		"riders": {
+			"bikes_down": 0,
+			"bikes_landed": 0,
+			"killed": 0,
+			"pulled": 0,
+			"punched": 0,
+			"rammed": 0,
+			"shot": 0,
+			"stood_up": 0,
+			"thrown": 0
+		},
+		"shops": {
+			"bag": 0,
+			"inside": "",
+			"stock": {}
+		},
+		"traffic": {
+			"driver_out": 0,
+			"honks": 0,
+			"rammed": 0,
+			"run_over": 0
+		},
+		"wanted": {
+			"description": {
+				"color_name": "weiß",
+				"key": "veh:1865391583625",
+				"model": "kombi",
+				"on_foot": false,
+				"text": "kombi, weiß"
+			},
+			"heat": 56.0,
+			"last_known": [
+				-101.21380615234375,
+				0.0,
+				-29.076763153076172
+			],
+			"stats": {
+				"arrests": 0,
+				"blocks": 0,
+				"calls": 0,
+				"calls_aborted": 0,
+				"cars_arrived": 0,
+				"cars_sent": 0,
+				"covered": 0,
+				"ems_sent": 0,
+				"fires_out": 0,
+				"level_max": 2,
+				"officers_out": 0,
+				"removed": 0,
+				"reports": 0,
+				"revived": 0
+			}
+		},
+		"world": {
+			"bikes": [
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						27.98,
+						0.15,
+						-43.5
+					],
+					"yaw": -2.887
+				},
+				{
+					"kind": "scooter",
+					"lies": 0.0,
+					"pos": [
+						28.9,
+						0.15,
+						-43.74
+					],
+					"yaw": -2.887
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						81.7,
+						0.15,
+						189.41
+					],
+					"yaw": 2.443
+				},
+				{
+					"kind": "scooter",
+					"lies": 0.0,
+					"pos": [
+						82.43,
+						0.15,
+						190.02
+					],
+					"yaw": 2.443
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						57.98,
+						0.15,
+						216.83
+					],
+					"yaw": 2.445
+				},
+				{
+					"kind": "scooter",
+					"lies": 0.0,
+					"pos": [
+						57.25,
+						0.15,
+						216.22
+					],
+					"yaw": 2.445
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						54.370000000000005,
+						0.15,
+						253.3
+					],
+					"yaw": 0.163
+				},
+				{
+					"kind": "scooter",
+					"lies": 0.0,
+					"pos": [
+						55.31,
+						0.15,
+						253.15
+					],
+					"yaw": 0.163
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						284.31,
+						0.15,
+						-56.02
+					],
+					"yaw": -0.014
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"pos": [
+						95.21,
+						0.15,
+						-282.12
+					],
+					"yaw": -1.496
+				}
+			],
+			"chasing": false,
+			"described": true,
+			"pitch": 0.0,
+			"seat": "car",
+			"seat_index": 0.0,
+			"taken": [],
+			"vehicles": [
+				{
+					"damage": 0.0,
+					"flat": [],
+					"from": "traffic",
+					"front": 0.0,
+					"glass": 0.0,
+					"light": true,
+					"lost": [],
+					"model": "kombi",
+					"paint": "dbe3f2",
+					"pos": [
+						-101.21,
+						0.0,
+						-29.08
+					],
+					"pull": 0.0,
+					"rear": 0.0,
+					"siren_kind": "police",
+					"wrecked": false,
+					"yaw": 1.03
+				}
+			],
+			"weather": "clear",
+			"weather_forced": ""
+		}
+	},
+	"stock": {
+		"Domspitze": 10,
+		"Gras": 0,
+		"Hopfengold": 13,
+		"Nachtschicht": 3,
+		"Platanenharz": 4,
+		"Rheinnebel": 30,
+		"Veedelsmische": 112
+	},
+	"suppliers": {
+		"bo": {
+			"day": 3.0,
+			"deals": 1.0,
+			"debt": 0.0,
+			"disc": 0.0,
+			"due": 0.0,
+			"hint": 1.0,
+			"met": true,
+			"sold": {},
+			"spent": 118.0,
+			"stock_trust": 1.0,
+			"tries": 0.0,
+			"trust": 1.0
+		},
+		"hein": {
+			"day": 3.0,
+			"deals": 8.0,
+			"debt": 0.0,
+			"disc": 0.05,
+			"due": 0.0,
+			"hint": 0.0,
+			"met": true,
+			"sold": {
+				"Platanenharz": 20.0
+			},
+			"spent": 503.0,
+			"stock_trust": 4.0,
+			"tries": 3.0,
+			"trust": 4.0
+		},
+		"kranich": {
+			"day": 3.0,
+			"deals": 1.0,
+			"debt": 0.0,
+			"disc": 0.05,
+			"due": 0.0,
+			"hint": 1.0,
+			"met": true,
+			"sold": {
+				"Domspitze": 10.0,
+				"Rheinnebel": 40.0
+			},
+			"spent": 254.0,
+			"stock_trust": 0.0,
+			"tries": 1.0,
+			"trust": 1.0
+		},
+		"linden": {
+			"day": 3.0,
+			"deals": 2.0,
+			"debt": 0.0,
+			"disc": 0.05,
+			"due": 0.0,
+			"hint": 1.0,
+			"met": true,
+			"sold": {
+				"Nachtschicht": 10.0
+			},
+			"spent": 94.0,
+			"stock_trust": 0.0,
+			"tries": 1.0,
+			"trust": 1.0
+		},
+		"mirella": {
+			"day": 3.0,
+			"deals": 1.0,
+			"debt": 0.0,
+			"disc": 0.0,
+			"due": 0.0,
+			"hint": 1.0,
+			"met": true,
+			"sold": {},
+			"spent": 241.0,
+			"stock_trust": 0.0,
+			"tries": 0.0,
+			"trust": 0.0
+		},
+		"pfoertner": {
+			"day": 3.0,
+			"debt": 0.0,
+			"disc": 0.0,
+			"due": 0.0,
+			"hint": 1.0,
+			"met": true,
+			"sold": {},
+			"spent": 0.0,
+			"stock_trust": 0.0,
+			"tries": 0.0,
+			"trust": 0.0
+		}
+	},
+	"test": "streifenwagen",
+	"tips_enabled": true,
+	"tips_seen": [
+		"tip_hein",
+		"tip_customer",
+		"tip_patrol"
+	],
+	"version": 2,
+	"weekday": 0,
+	"world_seed": 159,
+	"yaw": 1.030056357383728
+}

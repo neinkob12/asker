@@ -26,6 +26,8 @@ var _open_frames := 0
 ## Zusätzliche Schalter im Pausenmenü, von Systemen angemeldet (`add_pause_toggle`): {label, get, set}
 var pause_toggles: Array = []
 var pause_pages: Array = []            # eigene Seiten im Pausenmenü (add_pause_page)
+var home_fn := Callable()              # Auftrag 56: im Hauptmenü führt „Zurück“ dorthin statt ins Pausenmenü
+var live := false                      # Auftrag 56: hinter dem Hauptmenü läuft das Spiel weiter
 var build_stamp := ""                  # Stand des Spiels (Kurzname des Commits), unten im Pausenmenü
 
 
@@ -59,7 +61,8 @@ func _show(new_kind: String) -> void:
 	kind = new_kind
 	root.visible = true
 	_open_frames = 0
-	get_tree().paused = true
+	dim.color.a = 0.2 if live else 0.62
+	get_tree().paused = not live
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if player:
 		player.input_enabled = false
@@ -90,7 +93,7 @@ func _unpause_soon() -> void:
 
 
 func _apply_unpause() -> void:
-	get_tree().paused = kind != ""
+	get_tree().paused = kind != "" and not live
 
 
 func _centered(content: Control, width: float, anchor := "center") -> PanelContainer:
@@ -239,6 +242,29 @@ func open_pause() -> void:
 	left.custom_minimum_size = Vector2(COLUMN, 0)
 	left.add_theme_constant_override("separation", 0)
 	columns.add_child(left)
+	left.add_child(_entry("Weiter", close))
+	left.add_child(_entry("Tasten", open_keys))
+	for pg in pause_pages:
+		var page: Dictionary = pg
+		left.add_child(_entry(String(page["label"]), func() -> void: _open_pause_page(page)))
+	left.add_child(_entry("Neues Spiel", open_confirm_new))
+	left.add_child(_entry("Beenden", func() -> void: quit_requested.emit()))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(COLUMN, 0)
+	right.add_theme_constant_override("separation", 2)
+	columns.add_child(right)
+	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
+	for sw in _make_switches():
+		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+		right.add_child(sw as Button)
+	if build_stamp != "":
+		v.add_child(gap.duplicate())
+		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))
+	_centered(v, COLUMN * 2.0 + 56.0, "left")
+
+
+## Die Schalter der Einstellungen (Pausenmenü und Hauptmenü).
+func _make_switches() -> Array:
 	var switches: Array = []
 	var tips := _btn("Hinweise: %s" % ("an" if GameState.tips_enabled else "aus"), func() -> void: pass)
 	tips.pressed.connect(func() -> void:
@@ -273,25 +299,21 @@ func open_pause() -> void:
 				(entry["set"] as Callable).call((int((entry["get"] as Callable).call()) + 1) % stages.size())
 			tb.text = _toggle_text(entry))
 		switches.append(tb)
-	left.add_child(_entry("Weiter", close))
-	left.add_child(_entry("Tasten", open_keys))
-	for pg in pause_pages:
-		var page: Dictionary = pg
-		left.add_child(_entry(String(page["label"]), func() -> void: _open_pause_page(page)))
-	left.add_child(_entry("Neues Spiel", open_confirm_new))
-	left.add_child(_entry("Beenden", func() -> void: quit_requested.emit()))
-	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(COLUMN, 0)
-	right.add_theme_constant_override("separation", 2)
-	columns.add_child(right)
-	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
-	for sw in switches:
-		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
-		right.add_child(sw as Button)
-	if build_stamp != "":
-		v.add_child(gap.duplicate())
-		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))
-	_centered(v, COLUMN * 2.0 + 56.0, "left")
+	return switches
+
+
+## Einstellungen als eigene Seite (Hauptmenü, Auftrag 56): Schalter in zwei Spalten.
+func open_settings() -> void:
+	_open_pause_page({"label": "Einstellungen", "width": COLUMN * 2.0 + 40.0, "build": func() -> Control:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 24)
+		grid.add_theme_constant_override("v_separation", 2)
+		for sw in _make_switches():
+			(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+			(sw as Button).custom_minimum_size.x = COLUMN
+			grid.add_child(sw as Button)
+		return grid})
 
 
 ## Großer Eintrag im Pausenmenü: nur Schrift, beim Zeigen eine helle Fläche.
@@ -364,6 +386,9 @@ func _back() -> Button:
 
 func open_pause_again() -> void:
 	kind = ""
+	if home_fn.is_valid():
+		home_fn.call()
+		return
 	open_pause()
 
 
@@ -375,13 +400,15 @@ func open_confirm_new() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	v.add_child(UiStyle.text("NEUES SPIEL ANFANGEN?", 44, UiStyle.WHITE, UiStyle.F.TITLE))
-	v.add_child(Glass.label("Dein Fortschritt (Geld, Ware, Stammkunden) wird gelöscht.", 16, Glass.DIM))
+	var what := Glass.label("Du fängst bei null an. Dein letzter Stand liegt danach unter „Spielstände“ als „Vorheriger Stand“.", 16, Glass.DIM)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(what)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	var yes := _btn("Ja, neu anfangen", func() -> void:
 		close()
 		new_game_requested.emit())
-	var no := _btn("Nein", close)
+	var no := _btn("Nein", open_pause_again if home_fn.is_valid() else close)
 	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(yes)
@@ -437,7 +464,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kind == "":
 			if not GameState.down or true:
 				open_pause()
-		elif kind == "keys" or kind == "page":
+		elif kind == "main":
+			pass                                                     # Auftrag 56: Hauptmenü, dahinter ist noch kein Spiel
+		elif kind == "keys" or kind == "page" or home_fn.is_valid():
 			open_pause_again()
 		elif kind == "trade":
 			_finish_trade()

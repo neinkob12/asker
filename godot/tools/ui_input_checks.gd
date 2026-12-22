@@ -199,7 +199,7 @@ func run() -> int:
 	main.day_night.running = false
 	await wait(1.0)
 	home = main.player.global_position
-	for part in ["menue", "welt", "rad", "handy", "karte", "handel", "auto", "einsatz", "tod"]:
+	for part in ["menue", "stande", "welt", "rad", "handy", "karte", "handel", "auto", "einsatz", "tod"]:
 		if only.is_empty() or only.has(part):
 			print("== ", part)
 			await calm()
@@ -392,6 +392,127 @@ func _menue() -> void:
 	await shot("neues_spiel")
 	await tap(KEY_ESCAPE)
 	await playing("nach der Rückfrage")
+
+
+# ====================================================================================================== Spielstände und Hauptmenü (Auftrag 56)
+
+func _panel() -> SavePanel:
+	for c in main.menus.root.find_children("*", "VBoxContainer", true, false):
+		if c is SavePanel:
+			return c
+	return null
+
+
+## Holt einen Knopf der Liste ins Bild und klickt ihn.
+func _click_row(text: String, last := false) -> bool:
+	var hit: Button
+	for b: Button in _panel().find_children("*", "Button", true, false):
+		if b.text.strip_edges() == text:
+			hit = b
+			if not last:
+				break
+	if hit == null:
+		print("         kein Knopf „%s“" % text)
+		return false
+	(_panel().find_child("Liste", true, false) as ScrollContainer).ensure_control_visible(hit)
+	await frames(3)
+	await click(center_of(hit))
+	return true
+
+
+func _loaded() -> void:
+	await frames(2)
+	while main.systems["saves"].loading:
+		await get_tree().process_frame
+	await wait(1.0)
+
+
+func _stande() -> void:
+	var saves: Node = main.systems["saves"]
+	SaveStore.dir = "user://check_ui_saves/"
+	for n in range(1, 7):
+		SaveStore.delete(SaveStore.slot_path(n))
+	GameState.dirty = 420.0
+	await tap(KEY_ESCAPE)
+	await wait(0.2)
+	await click_button(main.menus.root, "Spielstände")
+	await wait(0.3)
+	ok(_panel() != null, "Klick auf „Spielstände“ öffnet die Ladeseite")
+	await _click_row("Speichern")
+	ok(is_equal_approx(float(SaveStore.head(SaveStore.slot_path(1)).get("dirty", 0.0)), 420.0), "Klick auf „Speichern“ füllt Platz 1")
+	await shot("ladeseite")
+	var list := _panel().find_child("Liste", true, false) as ScrollContainer
+	point(center_of(list))
+	var y := list.scroll_vertical
+	for i in 6:
+		button(MOUSE_BUTTON_WHEEL_DOWN, true)
+		button(MOUSE_BUTTON_WHEEL_DOWN, false)
+		await frames(2)
+	ok(list.scroll_vertical > y, "das Mausrad blättert zu den Testspielständen (%d)" % list.scroll_vertical)
+	await shot("ladeseite_tests")
+	GameState.dirty = 1.0
+	list.scroll_vertical = 0
+	await frames(2)
+	await _click_row("Laden")
+	await _loaded()
+	ok(is_equal_approx(GameState.dirty, 420.0) and not main.menus.is_open(), "Klick auf „Laden“ bringt den Stand zurück")
+	await playing("nach dem Laden")
+	await tap(KEY_ESCAPE)
+	await wait(0.2)
+	await click_button(main.menus.root, "Spielstände")
+	await wait(0.2)
+	await _click_row("Löschen", true)
+	await shot("ladeseite_rueckfrage")
+	await _click_row("Ja")
+	ok(not FileAccess.file_exists(SaveStore.slot_path(1)), "Löschen mit Rückfrage")
+	await tap(KEY_ESCAPE)
+	ok(main.menus.kind == "pause", "Esc führt zurück zur Pause")
+	await tap(KEY_ESCAPE)
+	await playing("nach der Ladeseite")
+
+	# Hauptmenü
+	GameState.dirty = 430.0
+	GameState.save()
+	saves.main_menu = MainMenu.new(saves)
+	saves.add_child(saves.main_menu)
+	saves.main_menu.open()
+	await wait(1.5)
+	ok(main.menus.kind == "main" and Input.mouse_mode == VISIBLE_ and not get_tree().paused, "Hauptmenü: Zeiger da, die Kulisse läuft")
+	await shot("hauptmenue")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_P)
+	await tap(KEY_M)
+	ok(main.menus.kind == "main" and not main.systems["deal"].phone._open, "Esc, P und M tun dort nichts")
+	await click_button(main.menus.root, "Einstellungen")
+	await wait(0.2)
+	ok(main.menus.kind == "page", "„Einstellungen“ öffnet sich")
+	await shot("hauptmenue_einstellungen")
+	await tap(KEY_ESCAPE)
+	ok(main.menus.kind == "main", "Esc führt zurück ins Hauptmenü")
+	await click_button(main.menus.root, "Laden")
+	await wait(0.2)
+	ok(_panel() != null and find_button(_panel(), "Speichern") == null, "„Laden“ zeigt die Stände ohne Speichern")
+	await shot("hauptmenue_laden")
+	await click_button(main.menus.root, "Zurück")
+	await click_button(main.menus.root, "Neues Spiel")
+	await wait(0.2)
+	ok(main.menus.kind == "confirm", "„Neues Spiel“ fragt nach, wenn ein Stand da ist")
+	await click_button(main.menus.root, "Nein")
+	ok(main.menus.kind == "main", "„Nein“ führt zurück")
+	await click_button(main.menus.root, "Weiterspielen")
+	await _loaded()
+	ok(is_equal_approx(GameState.dirty, 430.0) and main.hud.visible and not saves.in_menu, "„Weiterspielen“ lädt den eigenen Stand")
+	await playing("nach dem Hauptmenü")
+	saves.main_menu = MainMenu.new(saves)
+	saves.add_child(saves.main_menu)
+	saves.main_menu.open()
+	await wait(0.5)
+	await click_button(main.menus.root, "Neues Spiel")
+	await click_button(main.menus.root, "Ja, neu anfangen")
+	await wait(1.0)
+	ok(not saves.in_menu and is_equal_approx(GameState.dirty, Balance.START_DIRTY), "„Neues Spiel“ fängt von vorn an (%d €)" % int(GameState.dirty))
+	await wait(4.0)                                          # Aufwachen zu Hause, wenn die Wohnung mitspielt
+	await playing("nach dem neuen Spiel")
 
 
 # ====================================================================================================== Ziele in der Welt

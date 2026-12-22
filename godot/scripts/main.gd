@@ -60,6 +60,7 @@ const SYSTEMS := [
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
+	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
@@ -224,7 +225,7 @@ func _setup_game() -> void:
 	# Systeme (Verkehr, Bahn, Läden, Gerüst, Überfälle): vor dem Laden, damit ihre Abschnitte im Spielstand ankommen
 	await _load_systems()
 	# Spielstand
-	if not args.has("new") and GameState.has_save() and not args.has("shot"):
+	if not args.has("new") and GameState.has_save() and not args.has("shot") and not GameState.hold_saves:      # im Hauptmenü lädt erst „Weiterspielen“
 		GameState.load_game()
 	if GameState.has_position:
 		player.global_position = GameState.position
@@ -573,6 +574,10 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 # --- Neues Spiel, Beenden ---
 
 func _on_new_game() -> void:
+	var saves: Node = systems.get("saves")
+	if saves != null and saves.in_menu:
+		saves.main_menu.new_game()          # Auftrag 56: aus dem Hauptmenü
+		return
 	GameState.new_game()
 
 

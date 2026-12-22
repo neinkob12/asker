@@ -49,7 +49,7 @@ Pfeil am Rand mit der Entfernung.
 
 Pausenmenü, Tasten, Klangprobe, Testmenü, Rückfrage und Missionen stehen frei auf einem Schatten vom linken Rand, Verhandeln und Einkauf
 rechts. Knöpfe (`Glass.button`) sind Schrift mit einer feinen Linie und werden beim Zeigen hell. `add_pause_toggle` landet in der Spalte
-„Einstellungen“, `add_pause_page` bei den großen Einträgen. Ein Hauptmenü gibt es nicht, das Spiel startet direkt auf dem Platz.
+„Einstellungen“, `add_pause_page` bei den großen Einträgen. Hauptmenü und Ladeseite: `docs/spielstaende.md`.
 
 ## Karte
 

@@ -525,7 +525,7 @@ func _on_game_ready(_d: Dictionary) -> void:
 			game.wake_point = wake_place()
 			game.wake_yaw = wake_yaw()
 			game.wake_text = "Du wachst zu Hause auf."
-		if not GameState.has_position:
+		if not GameState.has_position and not GameState.hold_saves:      # Auftrag 56: im Hauptmenü beginnt noch kein Spiel
 			begin_at_home()
 	_place_cars()
 	var pd := to_local(game.player_pos())

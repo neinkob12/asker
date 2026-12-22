@@ -201,7 +201,7 @@ steht, wartet niemand mehr. Rettungsgasse, Gegenspur, Gleise, Zurücksetzen und 
 - **Klauen (`traffic_stolen.gd`):** Der Wagen bleibt, was er ist (Lack, Balken, Schrift, Modell). **L** Blaulicht, **K** Sirene, Anzeige über dem
   Tacho; mit Blaulicht macht der Verkehr Platz. Die Besatzung steigt in Dienstkleidung aus (Ereignis `traffic_crew_out`, `claimed`): Beamte
   ziehen, schießen und rufen Verstärkung, mindestens Stufe `POLICE_THEFT_LEVEL`; Feuerwehrleute gehen auf den Dieb los, Sanitäter weichen zurück.
-  Bedrohen und Rammen lösen dasselbe aus. Fahrzeuge stehen nicht im Spielstand, also auch keine geklauten Einsatzwagen.
+  Bedrohen und Rammen lösen dasselbe aus. Ein geklauter Einsatzwagen steht mit Blaulicht im Spielstand (`docs/spielstaende.md`).
 - **Mannschaftswagen (`tools/build_teamvan.py`, Modell `mannschaftswagen`):** ab Stufe 4 (`TEAMS_BY_LEVEL`), fünf Leute mit Helm und Weste, jeder
   zweite mit Schild (`team_kit.gd`), einer nach dem anderen aus der Schiebetür, dann `TEAM_LINE_TIME` lang eine Linie zum Täter hin. Der Vorrat
   `einsatzzug` reicht für einen Zug; ein zweiter bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel). Höchstens `TEAM_LIMIT` Beamte.

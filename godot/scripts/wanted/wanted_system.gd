@@ -1564,6 +1564,8 @@ func _load(d: Dictionary) -> void:
 	var lk: Array = d.get("last_known", [0.0, 0.0, 0.0])
 	last_known = Vector3(float(lk[0]), float(lk[1]), float(lk[2])) if lk.size() >= 3 else Vector3.ZERO
 	description = (d.get("description", {}) as Dictionary).duplicate()
+	if not (description.has("key") and description.has("text")):      # Auftrag 56: aus einer kaputten Datei
+		description = {}
 	var st: Dictionary = d.get("stats", {})
 	for k in stats:
 		stats[k] = int(st.get(k, stats[k]))

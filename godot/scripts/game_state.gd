@@ -11,7 +11,7 @@ signal arrested(lost_grams: int, lost_money: float)
 signal sale_made(price_total: float, grams: int, world_pos: Vector3)
 signal new_game_started
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := SaveStore.VERSION
 
 
 ## Meldet einen Verkauf (der Streifen reagiert darauf). Das Signal selbst löst nur diese Funktion aus.
@@ -20,6 +20,14 @@ func announce_sale(price_total: float, grams: int, world_pos: Vector3) -> void:
 
 var save_path := "user://savegame.json"
 var autosave_enabled := true
+# Auftrag 56 (Spielstände, docs/spielstaende.md)
+var run_id := ""                    # Kennung dieses Laufs: „Neues Spiel“ überschreibt den vorigen nicht mehr
+var test_run := ""                  # Kennung eines Testspielstands; dann geht alles Automatische in eine eigene Datei
+var hold_saves := false             # Hauptmenü: noch kein Spiel, nichts schreiben
+var autosave_fn := Callable()       # speichert an einer sicheren Stelle und ohne Ruckler (setzt das System `saves`)
+var meta_fn := Callable()           # Kopf des Stands (Ort, Bild, Datum) für die Ladeseite
+var load_error := ""                # Satz für den Spieler, wenn beim Laden etwas nicht stimmte
+var _own_run := "?"                 # Lauf in der eigenen Datei ("?" = noch nicht nachgesehen)
 
 var health := Balance.HEALTH_MAX
 var invulnerable := false          # Testmenü: kein Schaden (steht nicht im Spielstand)
@@ -85,6 +93,8 @@ func reset() -> void:
 	since_hit = 99.0
 	world_seed = Balance.WORLD_SEED
 	rng.seed = world_seed
+	run_id = ""
+	test_run = ""
 	_sections_reset()
 	changed.emit()
 
@@ -107,6 +117,8 @@ func new_game() -> void:
 func register_section(id: String, save_cb: Callable, load_cb: Callable, reset_cb := Callable()) -> void:
 	_sections[id] = {"save": save_cb, "load": load_cb, "reset": reset_cb}
 	if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
+		if save_cb.is_valid():
+			_section_data[id] = SaveStore.fit(_section_data[id], save_cb.call())
 		load_cb.call(_section_data[id])
 
 
@@ -339,11 +351,14 @@ func _process(delta: float) -> void:
 		_autosave_timer += delta
 		if _autosave_timer >= Balance.AUTOSAVE_SECONDS:
 			_autosave_timer = 0.0
-			save()
+			if autosave_fn.is_valid():
+				autosave_fn.call()
+			elif not hold_saves:
+				save()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled and not hold_saves:
 		save()
 
 
@@ -355,6 +370,13 @@ func plain(d: Dictionary) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
+	var out := to_dict_core()
+	out["sections"] = _sections_to_dict()
+	return out
+
+
+## Der Stand ohne die Abschnitte der Systeme.
+func to_dict_core() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"health": health, "dirty": dirty, "clean": clean, "stock": stock, "joints": joints,
@@ -363,12 +385,23 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "tips_enabled": tips_enabled, "tips_seen": tips_seen,
 		"sales_count": sales_count, "sales_total": sales_total,
 		"reputation": reputation, "suppliers": plain(suppliers),
+		"run": run(), "test": test_run,
 		"down": down, "world_seed": world_seed, "rng_state": str(rng.state),
-		"sections": _sections_to_dict(),
 	}
 
 
-func from_dict(d: Dictionary) -> void:
+## Kennung dieses Laufs (beim ersten Speichern vergeben).
+func run() -> String:
+	if run_id == "":
+		run_id = "%x%04x" % [int(Time.get_unix_time_from_system()), randi() % 65536]
+	return run_id
+
+
+func from_dict(raw: Dictionary) -> void:
+	# Auftrag 56: falsche Typen und unendliche Zahlen fallen weg, bevor eine Regel sie sieht
+	var d: Dictionary = SaveStore.fit(raw, to_dict_core())
+	run_id = String(d.get("run", ""))
+	test_run = String(d.get("test", ""))
 	health = float(d.get("health", Balance.HEALTH_MAX))
 	dirty = float(d.get("dirty", Balance.START_DIRTY))
 	clean = float(d.get("clean", Balance.START_CLEAN))
@@ -377,20 +410,25 @@ func from_dict(d: Dictionary) -> void:
 	for k in st:
 		# unbekannte Sorten (alter oder fremder Stand) zählen als normales Gras, damit keine Ware verschwindet
 		var sort_id := String(k) if Sorts.has(String(k)) else Balance.PRODUCT
-		stock[sort_id] = int(stock.get(sort_id, 0)) + int(st[k])
+		if st[k] is float or st[k] is int:
+			stock[sort_id] = int(stock.get(sort_id, 0)) + maxi(int(st[k]), 0)
 	joints = int(d.get("joints", Balance.START_JOINTS))
 	attention = float(d.get("attention", 0.0))
 	hour = float(d.get("hour", Balance.START_HOUR))
 	day = int(d.get("day", 0))
 	weekday = int(d.get("weekday", Balance.START_WEEKDAY))
 	var p: Array = d.get("pos", [0, 0, 0])
+	if p.size() < 3 or not p.all(func(x: Variant) -> bool: return x is float or x is int):
+		p = [0, 0, 0]
+		d["has_pos"] = false
 	position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 	yaw = float(d.get("yaw", 0.0))
 	has_position = bool(d.get("has_pos", false))
 	regulars = {}
 	var rg: Dictionary = d.get("regulars", {})
 	for k in rg:
-		regulars[String(k)] = int(rg[k])
+		if rg[k] is float or rg[k] is int:
+			regulars[String(k)] = int(rg[k])
 	tips_enabled = bool(d.get("tips_enabled", true))
 	tips_seen = (d.get("tips_seen", []) as Array).duplicate()
 	sales_count = int(d.get("sales_count", 0))
@@ -414,38 +452,67 @@ func from_dict(d: Dictionary) -> void:
 	for id in _sections:
 		if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
 			var cb: Callable = _sections[id]["load"]
+			var shape: Callable = _sections[id]["save"]
 			if cb.is_valid():
+				if shape.is_valid():
+					_section_data[id] = SaveStore.fit(_section_data[id], shape.call())
 				cb.call(_section_data[id])
 	changed.emit()
 
 
 ## Hat der Spieler schon einmal gespielt (Speicherstand vorhanden)?
 func has_save() -> bool:
-	return FileAccess.file_exists(save_path)
+	return FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak")
+
+
+## Wohin dieser Lauf automatisch gespeichert wird: Ein Testspielstand hat seine eigene Datei.
+func active_path() -> String:
+	return save_path if test_run == "" else SaveStore.test_path()
+
+
+## Der ganze Stand mit Kopf, fertig zum Schreiben (niemand ändert ihn mehr).
+func snapshot() -> Dictionary:
+	var meta: Dictionary = meta_fn.call() if meta_fn.is_valid() else {"saved_at": int(Time.get_unix_time_from_system())}     # zuerst: hält im Auto den Ort fest
+	var d := to_dict().duplicate(true)
+	d["meta"] = meta
+	return d
+
+
+## Hebt den eigenen Stand eines anderen Laufs auf, bevor dieser Lauf die Datei übernimmt.
+func keep_previous() -> void:
+	if test_run != "" or _own_run == run():
+		return
+	SaveStore.finish()
+	if FileAccess.file_exists(save_path):
+		var old := SaveStore.read(save_path)
+		if not old["ok"]:
+			SaveStore.copy(save_path, save_path.get_basename() + "_unlesbar.json")      # nie etwas wegwerfen, das jemand noch retten will
+		elif String(old["data"].get("run", "")) != run_id:
+			SaveStore.copy(save_path, SaveStore.previous_path(save_path))
+	_own_run = run_id
 
 
 func save() -> bool:
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f == null:
-		push_warning("Speichern nicht möglich: %s" % save_path)
-		return false
-	f.store_string(JSON.stringify(to_dict(), "\t"))
-	return true
+	keep_previous()
+	var err := SaveStore.write(active_path(), snapshot())
+	if err != "":
+		push_warning("Speichern nicht möglich: %s" % err)
+	return err == ""
 
 
-func load_game() -> bool:
-	if not FileAccess.file_exists(save_path):
+## Lädt den automatischen Stand. Geht das nicht, bleibt alles, wie es ist, und `load_error` sagt, warum.
+func load_game(path := "") -> bool:
+	var r := SaveStore.read(path if path != "" else save_path)
+	load_error = String(r["error"])
+	if not r["ok"]:
 		return false
-	var f := FileAccess.open(save_path, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	from_dict(parsed)
+	from_dict(r["data"])
+	if path == "" or path == save_path:
+		_own_run = run()                      # ein alter Stand ohne Kennung bekommt jetzt eine
 	return true
 
 
 func delete_save() -> void:
-	if FileAccess.file_exists(save_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	SaveStore.delete(save_path)
+	SaveStore.delete(SaveStore.previous_path(save_path))
+	_own_run = "?"

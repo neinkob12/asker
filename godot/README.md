@@ -27,7 +27,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | Tab | Halten: Auswahlrad für Waffen, Wurfdinge und Joints; kurz: letzte Waffe |
 | Z | Halten: alle Anzeigen zeigen (Geld, Ware, Ort) |
 | E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, Laden betreten und verlassen, Verkäufer und Auftraggeber ansprechen, Auto nehmen (geparkt oder aus dem Verkehr), einsteigen/aussteigen (nur das Nächste im Blick) |
-| Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
+| Esc | Pausemenü (Weiter, Tasten, Spielstände, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
 | F9 | Neues Spiel (mit Nachfrage) |
 | F2 | Testmenü: Geld, Ware, Waffen, Orte per Klick (auch über Esc › Testmenü) |
 | J | Am Boden: Joint rauchen (35 % Gesundheit) |
@@ -110,7 +110,8 @@ Start am Chlodwigplatz am Abend mit 350 € Schwarzgeld, 120 € sauber, 20 g Gr
 - **Verkaufen:** 3 bis 6 Kunden warten an festen Orten (`scripts/spots_data.gd`), mit Handy oder Umsehen. E öffnet das Handelsfenster: Kunde nennt Menge und Preis, du stellst Preis und Menge ein und verhandelst über mehrere Runden (Probe, hart bleiben, weggehen). Zu teuer: Ablehnung oder Gegenangebot, je nach Laune und verdeckter Schmerzgrenze. Abends und nachts kommen mehr Kunden. Stammkunden merken sich Fairness (kommen öfter, zahlen mehr). Ohne Ware heißt es „Hast du nichts?“.
 - **Polizei:** Zwei Streifen (dunkelblau) laufen eine Runde; sie schießen nur, wenn du geschossen hast, die Waffe in ihrer Sicht ziehst oder ein Alarm läuft (`docs/ueberfaelle.md`). Ein Verkauf oder Kampf in ihrem Sichtkegel hebt die Aufmerksamkeit (Balken unten rechts); ab 70 rufen sie und jagen dich. Gefasst: Ware am Körper weg, 25 % vom Schwarzgeld weg, Aufwachen am Büdchen. Abseits der Sicht sinkt die Aufmerksamkeit.
 - **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Blut gibt es nur bei Schüssen und lässt sich im Pausemenü abschalten.
-- **Speichern:** `user://savegame.json` (Autosave alle paar Minuten und beim Beenden). Der Zufall läuft mit gespeichertem Seed.
+- **Speichern:** von selbst an sicheren Stellen (`user://savegame.json`), dazu sechs eigene Plätze und elf Testspielstände für jeden Abschnitt des
+  Spiels: Pausenmenü › Spielstände oder Hauptmenü › Laden. Der Zufall läuft mit gespeichertem Seed. Alles dazu: `docs/spielstaende.md`.
 - **Tipps:** Drei kurze Hinweise in der ersten Minute, im Pausemenü abschaltbar.
 - **Töne:** Dateien in `assets/audio/` (Herkunft je Datei: `assets/LIZENZ.md`). Schritte je Untergrund (Pflaster, Asphalt, Gras; gelesen aus den Bodenkacheln), sechs Varianten mit kleiner Zufallsabweichung, Sprint schneller; weiche Schläge, Luftzug beim Verfehlen, Block, Landung, Stoffrascheln. Passanten haben leise, räumliche Schritte (nur nahe an der Kamera). Busse `Effects` und `Ambience`, Begrenzer auf Master. Leise Straßenkulisse (abends ruhiger), im Pausemenü abschaltbar (Ton und Straßenkulisse). Erzeugen: `python3 godot/tools/build_audio.py`; messen: `python3 godot/tools/analyze_audio.py` (Spitze, Gleichanteil, Spektralschwerpunkt, Abklingzeit, Klingeln). **Nichts davon ist gehört worden**, nur gemessen.
 - **Passanten:** Baukasten mit Kleidung, Frisuren und Gesichtern (`tools/build_people.py` → `assets/characters/people/`, `scripts/person_look.gd`, `person_model.gd`), je Passant ein fester Look aus dem Seed. Fallen und Liegen: Ragdoll mit Gelenkgrenzen (`scripts/ragdoll.gd`), Stolpern vor dem Fall, Aufstehen aus Schlüsselhaltungen (`pose_lib.gd`, `pose_blend.gd`), Prüfung der Liegehaltung (`lying_check.gd`).
@@ -122,6 +123,7 @@ Alle Stellschrauben stehen in `scripts/balance.gd` (Preise, Kundenzahl, Polizei,
 ```
 godot --headless --path godot --script tools/check_falls.gd -- --n=40   # 40 Stürze: Ruhe, Tempo, Gelenke, Aufstehen
 xvfb-run godot --path godot --script tools/shot_peds.gd -- --mode=fall      # Bilder der Passanten (Modi: look, fall, getup, keys …), tools/shot_people.gd zeigt die Vielfalt
+godot --headless --path godot --fixed-fps 60 --script res://tools/check_saves.gd   # Spielstände: kaputte Dateien, jeder Testspielstand
 godot --headless --path godot --script tools/check_game.gd     # Ablauf: Kauf, Verkauf, Polizei, Kampf, Sterben, Speichern, Menüs
 xvfb-run godot --path godot --script tools/shot_hands.gd -- <ordner>   # Bilder der Hände
 ```

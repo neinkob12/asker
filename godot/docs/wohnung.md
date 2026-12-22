@@ -55,8 +55,8 @@ gebaut (`wall_pieces`). `clear` räumt Einfahrt und Hof (Autos, Bäume, Kleinkra
 | Pfandflaschen | wandern in die Pfandtüte (System `finds`), nach drei Tagen stehen neue da |
 | Lichtschalter | je einer für Zimmer, Küche, Bad |
 
-Drinnen lädt das Handy. Ein Auto, das im Hof steht, kommt mit in den Spielstand (Modell, Farbe, Ort, Schadenswert; Beulen nicht). Räder und
-Roller nicht.
+Drinnen lädt das Handy. Ein Auto, das im Hof steht, kommt mit in den Spielstand; seit Auftrag 56 gilt das
+für alle Fahrzeuge und Räder in der Stadt (`docs/spielstaende.md`).
 
 ## Spielstart und Aufwachen
 

@@ -47,6 +47,7 @@ var _listening: Dictionary = {}
 var _parcel: Node3D
 var _contact_marks: Dictionary = {}    # id -> Schlüssel des gesetzten Markers
 var _slow := 0.0
+var _waiting: Dictionary = {}          # Auftrag 56: geladene Mission {id, step}, die noch niemand angemeldet hat
 
 
 func setup(g: Node) -> void:
@@ -289,6 +290,10 @@ func add_mission(d: Dictionary) -> Array:
 	var errors := MissionDefs.validate(d, self)
 	if errors.is_empty():
 		defs[String(d["id"])] = d
+		if _waiting.get("id", "") == String(d["id"]) and not runner.is_active():        # Auftrag 56: aus dem Spielstand, war noch nicht angemeldet
+			var step := clampi(int(_waiting["step"]), 0, (d["steps"] as Array).size() - 1)
+			_waiting = {}
+			runner.start(defs[String(d["id"])], step, true)
 	return errors
 
 
@@ -304,6 +309,7 @@ func start_mission(id: String) -> bool:
 		return _refuse("Mission '%s' ist fehlerhaft: %s" % [id, "; ".join(errors)])
 	if not can_start(d):
 		return _refuse("Mission '%s' ist jetzt nicht verfügbar." % id)
+	_waiting = {}
 	runner.start(d)
 	return true
 
@@ -578,7 +584,7 @@ func toggle_window(kind: String) -> void:
 
 func _save() -> Dictionary:
 	return {
-		"mission": runner.active_id, "step": runner.step_index,
+		"mission": runner.active_id if _waiting.is_empty() else String(_waiting["id"]), "step": runner.step_index if _waiting.is_empty() else int(_waiting["step"]),
 		"done": done.duplicate(), "failed": failed.duplicate(), "stats": stats.duplicate(),
 		"contacts": contacts.save(),
 	}
@@ -586,6 +592,7 @@ func _save() -> Dictionary:
 
 func _load(d: Dictionary) -> void:
 	runner.finish(false, "load", true)
+	_waiting = {}
 	done = _ints(d.get("done", {}))
 	failed = _ints(d.get("failed", {}))
 	stats = _ints(d.get("stats", {}))
@@ -594,10 +601,13 @@ func _load(d: Dictionary) -> void:
 	if id != "" and defs.has(id) and MissionDefs.validate(defs[id], self).is_empty():
 		var steps := (defs[id]["steps"] as Array).size()
 		runner.start(defs[id], clampi(int(d.get("step", 0)), 0, steps - 1), true)
+	elif id != "":
+		_waiting = {"id": id, "step": int(d.get("step", 0))}     # Auftrag 56: „Erster Tag“ meldet sich erst mit `game_ready` an
 	_refresh_contact_markers()
 
 
 func _reset() -> void:
+	_waiting = {}
 	if runner != null:
 		runner.finish(false, "reset", true)
 	done = {}

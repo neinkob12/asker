@@ -2,7 +2,7 @@ extends SceneTree
 ## Bedient Rad, Handy, große Karte und Menüs im laufenden Spiel mit echten Eingaben (Auftrag 56, Strang hud); was genau, steht in
 ## `ui_input_checks.gd`. Braucht ein Fenster (der Mausfang geht headless nicht); die 3D-Welt wird nur für Bilder gezeichnet.
 ##   VK_ICD_FILENAMES=… xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --resolution 1280x720 \
-##       --script res://tools/check_ui_input.gd [-- --out=/abs/ordner] [--only=menue,welt,rad,handy,karte,auto,tod,einsatz]
+##       --script res://tools/check_ui_input.gd [-- --out=/abs/ordner] [--only=menue,stande,welt,rad,handy,karte,auto,tod,einsatz]
 
 
 func _initialize() -> void:

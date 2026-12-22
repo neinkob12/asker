@@ -39,6 +39,16 @@ func set_value(v: float) -> void:
 	queue_redraw()
 
 
+## Setzt den Betrag ohne „+/−“ daneben (Auftrag 56: ein geladener Stand ist kein Gewinn).
+func jump(v: float) -> void:
+	value = v
+	shown = v
+	delta_sum = 0.0
+	_delta_left = 0.0
+	fade.poke()
+	queue_redraw()
+
+
 func tick(delta: float, force: bool) -> void:
 	fade.tick(delta, force)
 	if _delta_left > 0.0:
