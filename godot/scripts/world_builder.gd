@@ -288,7 +288,7 @@ func _furniture_nodes() -> Node3D:
 	return props_scene
 
 
-## `smooth`: Möbel aus tools/build_props.py bringen weiche Normalen mit (Auftrag 58), alles andere bleibt flach geschattet.
+## `smooth`: Möbel aus tools/build_props.py bringen weiche Normalen mit (Auftrag 59), alles andere bleibt flach geschattet.
 func _fix_prop_materials(mesh: ArrayMesh, smooth := false) -> ArrayMesh:
 	for s in mesh.get_surface_count():
 		var m := mesh.surface_get_material(s) as StandardMaterial3D

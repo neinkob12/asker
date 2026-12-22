@@ -91,7 +91,7 @@ class Mesh:
         self.n += len(pts)
 
     def smooth(self, pts, nrm, col, glow=0.0, spill=0.25):
-        """Vieleck mit eigener Normale je Ecke: runde Formen (Auftrag 58)."""
+        """Vieleck mit eigener Normale je Ecke: runde Formen (Auftrag 59)."""
         nrm = [(q[0] / ln, q[1] / ln, q[2] / ln) for q, ln in ((q, max(math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2), 1e-9)) for q in nrm)]
         if self.front_only and all(q[2] < -0.05 for q in nrm):
             return

@@ -73,7 +73,7 @@ func box(size: Vector3, pos: Vector3, color: Color, glow := 0.0, bottom := true)
 		_quad(p[0], p[1], p[5], p[4], -ny, c)
 
 
-## Möbelgroßer Quader mit gefasten Kanten (Auftrag 58): Die Fase ist etwas heller und fängt das Licht, die Ecken sind nicht mehr messerscharf.
+## Möbelgroßer Quader mit gefasten Kanten (Auftrag 59): Die Fase ist etwas heller und fängt das Licht, die Ecken sind nicht mehr messerscharf.
 func _soft_box(o: Vector3, b: Basis, h: Vector3, col: Color, bottom: bool) -> void:
 	var e := clampf(minf(h.x, minf(h.y, h.z)) * 0.3, 0.003, 0.012)
 	var i := h - Vector3(e, e, e)
@@ -178,7 +178,7 @@ func _link(a: int, b: int, c: int, d: int) -> void:
 	_idx.append_array([a, c, b, a, d, c])
 
 
-## Kegelstumpf (Zylinder: gleiche Radien) mit der Unterkante bei `pos`, Achse Y. `segs` Seiten, rundum weich schattiert (Auftrag 58).
+## Kegelstumpf (Zylinder: gleiche Radien) mit der Unterkante bei `pos`, Achse Y. `segs` Seiten, rundum weich schattiert (Auftrag 59).
 func cyl(r_bottom: float, r_top: float, height: float, pos: Vector3, color: Color, glow := 0.0, segs := 12, caps := true) -> void:
 	var r := maxf(r_bottom, r_top)
 	var least := 24 if r > 0.24 else (16 if r > 0.09 else (10 if r > 0.022 else 7))

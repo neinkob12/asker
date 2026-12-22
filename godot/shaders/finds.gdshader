@@ -12,7 +12,7 @@ void fragment() {
 	float len2 = dot(c, c);
 	vec3 flat_n = len2 > 1e-16 && len2 < 1e16 ? c / sqrt(len2) : VIEW;
 	flat_n = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
-	// Auftrag 58: weiche Normalen aus dem Modell, zur sichtbaren Seite gedreht (beidseitige Blätter); ohne brauchbare Normale die der Fläche
+	// Auftrag 59: weiche Normalen aus dem Modell, zur sichtbaren Seite gedreht (beidseitige Blätter); ohne brauchbare Normale die der Fläche
 	vec3 soft = dot(NORMAL, flat_n) < 0.0 ? -NORMAL : NORMAL;
 	NORMAL = normalize(mix(flat_n, soft, step(0.2, dot(soft, flat_n))));
 	vec4 t = texture(atlas, UV);

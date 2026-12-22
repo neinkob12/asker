@@ -666,7 +666,7 @@ class Model:
             self.tri([q[i], q[j], q[k]], col, gloss, cell, None if uvs is None else [uvs[i], uvs[j], uvs[k]])
 
     def box(self, center, size, col=(255, 255, 255), gloss=0.1, cells=None, yaw=0.0, tilt=0.0, roll=0.0, skip="", soft=None):
-        """soft: Fase in Metern (Auftrag 58), ohne Angabe von selbst für alles, was kein Karton oder Papier ist.
+        """soft: Fase in Metern (Auftrag 59), ohne Angabe von selbst für alles, was kein Karton oder Papier ist.
         cells: Name für alle oder {"top": …, "side": …}. tilt um x, roll um z, dann yaw um y."""
         s = np.asarray(size, np.float32) / 2
         R = rot(yaw, tilt, roll)
@@ -729,7 +729,7 @@ class Model:
     def lathe(self, prof, seg=8, col=(255, 255, 255), gloss=0.3, cell="grime", cols=None, m=None, squash=None):
         """Drehkörper aus [(Radius, Höhe), …]; Bild läuft einmal herum. m: 3×4-Lage, squash(p) verbiegt."""
         if 6 <= seg <= 12 and max(r for r, _ in prof) > 0.02:
-            seg = seg + 5                  # runder als früher (Auftrag 58)
+            seg = seg + 5                  # runder als früher (Auftrag 59)
         H0, H1 = prof[0][1], prof[-1][1]
         def P(i, k):
             a = math.tau * k / seg
@@ -817,7 +817,7 @@ class Model:
 
 
 def smooth_normals(p, crease=48.0):
-    """Weiche Normalen für eine Dreiecks-Suppe (Auftrag 58): je Ecke das nach Fläche gewichtete Mittel der Nachbarflächen, die weniger als
+    """Weiche Normalen für eine Dreiecks-Suppe (Auftrag 59): je Ecke das nach Fläche gewichtete Mittel der Nachbarflächen, die weniger als
     `crease` Grad geneigt sind. Kanten von Kartons bleiben hart, Dosen und Säcke werden rund."""
     tri = p.reshape(-1, 3, 3).astype(np.float64)
     g = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])

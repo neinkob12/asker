@@ -114,7 +114,7 @@ static func _ring(st: SurfaceTool, at: Vector3, y0: float, y1: float, r0: float,
 		var lo := at + Vector3(0, y0, 0)
 		var hi := at + Vector3(0, y1, 0)
 		var lean := Vector3(0, (r0 - r1) / maxf(y1 - y0, 0.0001), 0)
-		var np := (p + lean).normalized()          # runde Flächen haben die Normale der Rundung, nicht die des Dreiecks (Auftrag 58)
+		var np := (p + lean).normalized()          # runde Flächen haben die Normale der Rundung, nicht die des Dreiecks (Auftrag 59)
 		var nq := (q + lean).normalized()
 		_tri(st, lo + p * r0, lo + q * r0, hi + q * r1, col, np, nq, nq)
 		if r1 > 0.0:

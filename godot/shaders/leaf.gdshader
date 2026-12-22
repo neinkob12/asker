@@ -1,4 +1,4 @@
-// Laub (Auftrag 58): Die Normale kommt aus dem Modell und zeigt von der Mitte der Krone weg, auch auf der Rückseite eines Blatts. So
+// Laub (Auftrag 59): Die Normale kommt aus dem Modell und zeigt von der Mitte der Krone weg, auch auf der Rückseite eines Blatts. So
 // bleibt die Krone rund, obwohl sie aus einzelnen Blättern besteht.
 shader_type spatial;
 render_mode cull_disabled;

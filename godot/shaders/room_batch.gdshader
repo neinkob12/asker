@@ -1,5 +1,5 @@
 // Gesammelte Kleinteile eines Raums in einem Netz: Farbe je Ecke (sRGB), die Alpha-Stelle trägt das Eigenleuchten (0 bis 1 = 0 bis 4).
-// Die Normale kommt aus dem Netz: Rundes ist weich schattiert, Quader bleiben kantig (Auftrag 58).
+// Die Normale kommt aus dem Netz: Rundes ist weich schattiert, Quader bleiben kantig (Auftrag 59).
 shader_type spatial;
 render_mode cull_back;
 

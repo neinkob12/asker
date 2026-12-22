@@ -7,7 +7,7 @@ const BASES := ["clinker", "granite", "stone", "wood", "planks", "plaster", "pai
 const GOODS := ["fruit", "flowers", "clothes", "board", "papers", "bargain", "stack", "crates", "socks", "hedge"]
 const MAX_FRONT_TRIS := 6500             # eine Front allein
 const MAX_CELL_MS := 6.0                  # ein Schritt im Bild (Ziel 2 ms, hier Luft für langsame Prüfrechner)
-const MAX_CITY_BYTES := 8500000          # seit Auftrag 58 runde Stühle, Obst und Auslagen (vorher 6,5 MB)
+const MAX_CITY_BYTES := 8500000          # seit Auftrag 59 runde Stühle, Obst und Auslagen (vorher 6,5 MB)
 
 var slowest := 0.0
 var ok := 0

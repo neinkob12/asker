@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Straßenmöbel für das Godot-Spiel, neu gezeichnet mit Rundungen, Fasen, Schrauben und Farben (Auftrag 58).
+"""Straßenmöbel für das Godot-Spiel, neu gezeichnet mit Rundungen, Fasen, Schrauben und Farben (Auftrag 59).
 
     python3 godot/tools/build_props.py            # baut assets/props/furniture.glb (ruft export_models.export_furniture)
     python3 godot/tools/build_props.py --probe    # nur Maße und Dreiecke

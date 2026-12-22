@@ -1,4 +1,4 @@
-// Gegenstände mit echten Rundungen (Auftrag 58): nimmt die Normalen des Modells (weich, mit harten Kanten, wo sie hingehören) statt der
+// Gegenstände mit echten Rundungen (Auftrag 59): nimmt die Normalen des Modells (weich, mit harten Kanten, wo sie hingehören) statt der
 // Bildschirm-Ableitung aus flat.gdshader. Dazu Abrieb an den Kanten, Staub am Boden und eine leise Fleckigkeit, alles gerechnet.
 shader_type spatial;
 render_mode cull_back;

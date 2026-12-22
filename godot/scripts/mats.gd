@@ -94,7 +94,7 @@ static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
 	return m
 
 
-## Gegenstände mit weichen Normalen aus dem Modell (Auftrag 58, `prop.gdshader`): Straßenmöbel aus `tools/build_props.py`.
+## Gegenstände mit weichen Normalen aus dem Modell (Auftrag 59, `prop.gdshader`): Straßenmöbel aus `tools/build_props.py`.
 static var _prop_cache := {}
 static func prop_from(src: StandardMaterial3D) -> ShaderMaterial:
 	var stoff: Array = STOFFE.get(src.resource_name, [-1.0, 1.0])
@@ -116,7 +116,7 @@ static func prop_from(src: StandardMaterial3D) -> ShaderMaterial:
 	return m
 
 
-## Laub der Bäume und Büsche (Auftrag 58): weiche Normalen, von beiden Seiten sichtbar, leicht durchscheinend, wiegt sich im Wind.
+## Laub der Bäume und Büsche (Auftrag 59): weiche Normalen, von beiden Seiten sichtbar, leicht durchscheinend, wiegt sich im Wind.
 ## `core` = Kern der Krone mit gemaltem Laub, sonst nur einzelne Blätter.
 static var _leaves: Array[ShaderMaterial] = [null, null]
 static func leaves(core := true) -> ShaderMaterial:

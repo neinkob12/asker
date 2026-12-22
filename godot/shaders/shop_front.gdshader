@@ -30,7 +30,7 @@ void fragment() {
 	ALBEDO = face_col.rgb;
 	vec3 mirror = vec3(0.0);
 	if (face_col.a > 0.002 && face_col.a < 0.006) {
-		// Runde Ware hinter der Scheibe (Auftrag 58): die Spiegelung gehört zur Scheibe, nicht zur Rundung, deshalb hier nur ein Hauch
+		// Runde Ware hinter der Scheibe (Auftrag 59): die Spiegelung gehört zur Scheibe, nicht zur Rundung, deshalb hier nur ein Hauch
 		ALBEDO *= mix(0.55, 0.9, night);
 		mirror = mix(vec3(0.4, 0.45, 0.5), vec3(0.012, 0.014, 0.03), night) * 0.05;
 	} else if (face_col.a < 0.002) {

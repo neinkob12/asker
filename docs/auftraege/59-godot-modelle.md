@@ -1,4 +1,4 @@
-# Auftrag 58: Godot, alle Modelle neu gezeichnet
+# Auftrag 59: Godot, alle Modelle neu gezeichnet
 
 Wunsch vom 22.12.2026: alle 3D-Figuren des Godot-Spiels neu und besser. Autos detailreicher, dazu zwei weitere Modelle (Van und Motorrad),
 Personen natürlicher, alle anderen Gegenstände detailreicher.

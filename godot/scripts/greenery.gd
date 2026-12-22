@@ -1,6 +1,6 @@
 class_name Greenery
 extends RefCounted
-## Grün im Kiez, im Code erzeugt (seit Auftrag 58 mit einzelnen Blättern und weichen Normalen): Grasbüschel, Büsche, Hecken und Efeu aus
+## Grün im Kiez, im Code erzeugt (seit Auftrag 59 mit einzelnen Blättern und weichen Normalen): Grasbüschel, Büsche, Hecken und Efeu aus
 ## data/placement.json (Listen `tufts` und `bushes`), dazu Baumscheiben mit Einfassung für die Straßenbäume.
 ## Je Form und Ton ein MultiMesh, so bleiben es wenige Draw Calls.
 

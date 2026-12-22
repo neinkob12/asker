@@ -1,6 +1,6 @@
 class_name Kiosk
 extends Node3D
-## Das Büdchen: kleiner Kiosk mit offener Luke, Ware in den Regalen, gestreifter Markise und leuchtender Schrift (Auftrag 58). Hein steht davor.
+## Das Büdchen: kleiner Kiosk mit offener Luke, Ware in den Regalen, gestreifter Markise und leuchtender Schrift (Auftrag 59). Hein steht davor.
 ## Nachts leuchtet es warm (echtes Licht). Kollision nur am Gehäuse, damit man drumherum laufen kann.
 
 var light: OmniLight3D

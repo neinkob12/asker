@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baut die Bäume der Stadt (assets/props/trees.glb), Low Poly aus Grundformen.  Aufruf: python3 godot/tools/trees.py
 
-Je Art ein Knoten mit drei Teilen: Wood (Stamm, Äste), Leaves (Krone) und Tufts (einzelne Blätter darüber, nur in der Nähe, Auftrag 58). Die Reihenfolge ist die Nummer `variant` in placement.json:
+Je Art ein Knoten mit drei Teilen: Wood (Stamm, Äste), Leaves (Krone) und Tufts (einzelne Blätter darüber, nur in der Nähe, Auftrag 59). Die Reihenfolge ist die Nummer `variant` in placement.json:
 0 Linde, 1 Säulenpappel, 2 Platane, 3 Ahorn, 4 Birke, 5 Platane (zweite Form), 6 junger Baum mit Pfählen, 7 Robinie.
 Die Modelle sind in Metern gebaut; world_builder.gd skaliert sie gleichmäßig auf die Höhe des einzelnen Baums.
 
@@ -60,7 +60,7 @@ class Tree:
     def limb(self, pts, radii, sides, colors):
         """Ast oder Stamm als Kette von Ringen; `colors` ist eine Liste, jede Fläche würfelt daraus (Platane: gescheckt)."""
         rings = []
-        if sides >= 5:                      # Auftrag 58: runde Stämme, dicke mit Wurzelanlauf
+        if sides >= 5:                      # Auftrag 59: runde Stämme, dicke mit Wurzelanlauf
             sides = sides * 2 if max(radii) > 0.15 else sides + 3
             if max(radii) > 0.2 and pts[0][1] < 0:
                 r0 = radii[0]

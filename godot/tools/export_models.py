@@ -210,7 +210,7 @@ def vehicle_prop_node(name, raw, kinds):
 def export_furniture():
     OUT.joinpath("props").mkdir(parents=True, exist_ok=True)
     data = json.load(open(DATA / "furniture.json"))["models"]
-    from build_props import nodes as new_props          # Auftrag 58: neu gezeichnete Möbel ersetzen die gleichnamigen
+    from build_props import nodes as new_props          # Auftrag 59: neu gezeichnete Möbel ersetzen die gleichnamigen
     fresh = new_props()
     roots = [fresh.pop(n).node() if n in fresh else furniture_node(n, data[n]) for n in FURNITURE]
     roots += [p.node() for p in fresh.values()]
