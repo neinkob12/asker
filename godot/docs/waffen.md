@@ -38,6 +38,19 @@ Schrot aus 3 m tötet sicher. Ein Beintreffer des Revolvers tötet nicht gleich 
 * Startargument `--pistol` (wie vorher): Pistole mit vollem Magazin und Reserve. Neu (Entwicklungshilfe): `--waffe=revolver,bat` oder `--waffe=all` gibt die
   genannten Waffen voll geladen und zieht die erste (`WeaponDefs.parse_arg`).
 
+## Vier Nahkampfwaffen dazu (Auftrag 56)
+
+| Waffe | Taste | Art | Schaden | Preis | Hält |
+|---|---|---|---|---|---|
+| Brechstange (`crowbar`) | 7 | eine Hand, schräg über die Schulter; harte Beulen am Blech | 38 | 140 € | ewig |
+| Schlagring (`knuckles`) | 8 | die normalen Faustschläge, Schaden × 1,8 (`fist.mult`) | 1,8 × Faust | 110 € | ewig |
+| Holzlatte (`plank`) | 9 | zwei Hände, von oben | 40 | nur gefunden | 14 Treffer |
+| Abgebrochene Flasche (`broken_bottle`) | 0 | Stoß, blutet | 18 | nur selbst gemacht | 8 Treffer |
+
+Abnutzung zählt `Armory.wear` (im Spielstand); die Anzeige nennt „Zustand x %“, am Ende kommt das Ereignis `weapon_broken {weapon, pos}`.
+Eine Waffe mit `fist` ist weder Fern- noch Nahkampfwaffe im Sinn von `is_ranged`/`is_melee`: vorher `WeaponDefs.is_fist` fragen.
+Die Schwungbahnen stehen in `HandsBalance.MELEE_KEYS`; Fundorte und Flasche in `aktionen.md`.
+
 ## Munition je Art
 
 Die Reserve gehört der **Art**, nicht der Waffe: Pistole und MP teilen sich 9 mm (Reserve bis 150, Packung 12 für 45 €), Revolver

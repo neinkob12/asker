@@ -285,7 +285,7 @@ func _live_time(tr: Dictionary) -> float:
 
 func _weapons() -> void:
 	print("== Schläger und Messer: Bild und Schaden im selben Moment")
-	for id in ["bat", "knife"]:
+	for id in ["bat", "knife", "crowbar", "plank", "broken_bottle"]:
 		var m: Dictionary = WeaponDefs.get_def(id)["melee"]
 		var wind := float(m["windup"])
 		var hit := float(HandsBalance.SWING_TIMES[id]) * float(HandsBalance.SWING_HIT_AT[id])

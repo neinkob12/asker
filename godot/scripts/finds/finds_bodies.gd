@@ -220,6 +220,8 @@ func _retire(at: Vector3) -> void:
 	for i in range(bodies.size() - 1, -1, -1):
 		var e: Dictionary = bodies[i]
 		var b: PhysProps.PropBody = e["body"]
+		if b.has_meta("carried"):
+			continue  # in der Hand des Spielers
 		var d2 := PhysProps._flat_d2(at, b.global_position)
 		var lost := b.global_position.y < -2.0
 		var full := bodies.size() >= B.BODY_MAX and d2 > 36.0 and b.sleeping
