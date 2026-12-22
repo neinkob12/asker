@@ -286,9 +286,11 @@ const FORMAT := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRA
 const FLOOR := 0.14                       # Oberkante Gehweg (WALK in tools/shop_fronts.py)
 const TABLE_BOX := Vector3(0.7, 0.9, 0.7)      # Kollision eines Tischs
 const TABLE_TOPS := [0xCEDADE, 0x425C78]     # Farben der Teile eines Tischs (0xBBGGRR): Platten …
-const TABLE_FOOT := 0x403C3C                 # … Fuß …
+const TABLE_PARTS := [0x403C3C, 0x71787A, 0x243342, 0x16223A]     # … Fuß, Ränder der beiden Platten, Kaffee …
 const TABLE_CUP := 0xE6EEF0                  # … und Tasse (tools/shop_fronts.py, table_set)
-const CRATE_WOOD := [0x5484AA, 0x427096]     # Obstkisten: goods_crates, goods_fruit
+const CRATE_CORE := [0x233747, 0x1C2F3F]     # Obstkisten: dunkler Kern, das erste Teil von crate_frame (goods_crates, goods_fruit)
+const CRATE_FRAME := 256                     # Ecken von Kern, Brettern und Pfosten, danach 8 vom Boden
+const FRUIT_VERTS := 84                      # Ecken einer Frucht (ball, 7 x 3 Vierecke)
 
 
 func _prepare_pieces() -> void:
@@ -356,7 +358,7 @@ func _find_runs(c: Dictionary, surface: Dictionary) -> Dictionary:
 			var col := attr.decode_u32(v * ATTR_BYTES) & 0xFFFFFF
 			var found: Dictionary = out[i]
 			if pieces[i]["kind"] == "chair":
-				if absf(q.x) > 0.22 or absf(q.z) > 0.22:
+				if absf(q.x) > 0.235 or q.z > 0.235 or q.z < -0.262:         # die Lehne ist nach hinten geschwungen
 					continue
 			else:
 				if q.x * q.x + q.z * q.z > 0.36 * 0.36:
@@ -365,7 +367,7 @@ func _find_runs(c: Dictionary, surface: Dictionary) -> Dictionary:
 					found["variant"] = int(found["variant"]) | col
 				elif col == TABLE_CUP:
 					found["variant"] = int(found["variant"]) | (1 << 24)
-				elif col != TABLE_FOOT:
+				elif not TABLE_PARTS.has(col):
 					continue                         # der Schirm steht oft mitten im Tisch
 			var runs: Array = found["runs"]
 			if int(found["last"]) != v - 1 or int(runs[-1][2]) != col:
@@ -381,12 +383,12 @@ func _find_runs(c: Dictionary, surface: Dictionary) -> Dictionary:
 	return out
 
 
-## Manchmal ragt etwas anderes in den Platz eines Stuhls: Dazu gehören nur Sitz und Lehne (48 Ecken einer Farbe) und die dunkleren Beine.
+## Manchmal ragt etwas anderes in den Platz eines Stuhls: Dazu gehören nur Sitz (116 Ecken einer Farbe), Lehne und die dunkleren Beine.
 static func _only_chair(found: Dictionary) -> void:
 	var runs: Array = found["runs"]
 	for r in runs:
 		var leg := FrontModels.shade(int(r[2]), 0.6)
-		if int(r[1]) - int(r[0]) == 47 and runs.any(func(o: Array) -> bool: return int(o[2]) == leg):
+		if int(r[1]) - int(r[0]) == 115 and runs.any(func(o: Array) -> bool: return int(o[2]) == leg):
 			found["variant"] = r[2]
 			found["runs"] = runs.filter(func(o: Array) -> bool: return int(o[2]) == int(r[2]) or int(o[2]) == leg)
 			return
@@ -477,26 +479,26 @@ func crates_of(key: String) -> Array:
 	var box: AABB = surface["aabb"]
 	var n := int(surface["vertex_count"])
 	var v := 0
-	# Reihenfolge der Ecken einer Kiste (goods_crates, goods_fruit): Holz 20, Boden 8, je Frucht 20
-	while v + 28 <= n:
+	# Reihenfolge der Ecken einer Kiste (goods_crates, goods_fruit): Rahmen (zuerst der Kern mit 16), Boden, Früchte
+	while v + CRATE_FRAME + 8 <= n:
 		var col := attr.decode_u32(v * ATTR_BYTES) & 0xFFFFFF
-		var style := CRATE_WOOD.find(col)
-		if style < 0 or (attr.decode_u32((v + 19) * ATTR_BYTES) & 0xFFFFFF) != col:
+		var style := CRATE_CORE.find(col)
+		if style < 0 or (attr.decode_u32((v + 15) * ATTR_BYTES) & 0xFFFFFF) != col:
 			v += 4
 			continue
-		var count := 28 + (12 if style == 0 else 9) * 20
+		var count := CRATE_FRAME + 8 + (12 if style == 0 else 9) * FRUIT_VERTS
 		var lo := Vector3.INF
 		var hi := -Vector3.INF
-		for k in 20:
+		for k in 16:
 			var o := (v + k) * VERTEX_BYTES
 			var q := box.position + Vector3(pos.decode_u16(o), pos.decode_u16(o + 2), pos.decode_u16(o + 4)) / 65535.0 * box.size
 			lo = lo.min(q)
 			hi = hi.max(q)
 		if hi.x - lo.x < 0.5 or v + count > n:       # nur ein Brett
-			v += 20
+			v += 16
 			continue
 		var tilt := Basis(Vector3.RIGHT, 0.2 if style == 0 else 0.18)
-		var fruit := attr.decode_u32((v + 28) * ATTR_BYTES) & 0xFFFFFF
+		var fruit := attr.decode_u32((v + CRATE_FRAME + 8) * ATTR_BYTES) & 0xFFFFFF
 		var half := 0.075 if style == 0 else 0.08
 		out.append({"xf": Transform3D(tilt, (lo + hi) * 0.5 - tilt.y * half), "variant": fruit | (style << 24),
 				"runs": [[v, pos.slice(v * VERTEX_BYTES, (v + count) * VERTEX_BYTES)]]})

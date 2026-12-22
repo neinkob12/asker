@@ -80,6 +80,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 			m = (m as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
 			_paints.append(m)
+			arrays[Mesh.ARRAY_COLOR] = _colors_of(arrays)
 		elif name == "glass" and m is StandardMaterial3D:
 			m = (m as StandardMaterial3D).duplicate()
 			glass_material = m as StandardMaterial3D
@@ -133,12 +134,42 @@ func rebuild() -> void:
 					if v.z < front_lim or v.z > rear_lim:
 						shaped[i] = _bent_core(v)
 		arrays[Mesh.ARRAY_VERTEX] = shaped
+		if sf["mat"] is ShaderMaterial and arrays[Mesh.ARRAY_COLOR] != null and _paints.has(sf["mat"]):
+			arrays[Mesh.ARRAY_COLOR] = _worn_colors(sf, shaped)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var s := out.get_surface_count() - 1
 		out.surface_set_name(s, sf["name"])
 		if sf["mat"] != null:
 			out.surface_set_material(s, sf["mat"])
 	mesh = out
+
+
+static func _colors_of(arrays: Array) -> PackedColorArray:
+	if arrays[Mesh.ARRAY_COLOR] != null:
+		return (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()      # die Felder des Modells teilen sich alle Autos
+	var col := PackedColorArray()
+	col.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	col.fill(Color.WHITE)
+	return col
+
+
+## Vertex-Farben des Lacks: Alpha 1 = heil, 0 = ab `CRUMPLE_FULL` Verschiebung ganz zerbeult. Der Lack-Shader nimmt dort die Normale der
+## Dreiecksfläche statt der weichen aus dem Modell, sonst spiegelte die Beule wie heiles Blech. Heile Autos kosten nur einen Vergleich.
+const CRUMPLE_FULL := 0.07
+func _worn_colors(sf: Dictionary, shaped: PackedVector3Array) -> PackedColorArray:
+	var orig: PackedVector3Array = sf["orig"]
+	var col: PackedColorArray = (sf["arrays"] as Array)[Mesh.ARRAY_COLOR]
+	if shaped == orig:
+		if bool(sf.get("worn", false)):
+			sf["worn"] = false
+			for i in col.size():
+				col[i].a = 1.0
+		return col
+	sf["worn"] = true
+	for i in col.size():
+		var d := shaped[i].distance_squared_to(orig[i])
+		col[i].a = 1.0 if d < 0.000001 else 1.0 - minf(sqrt(d) / CRUMPLE_FULL, 1.0)
+	return col
 
 
 ## Beule: Punkte im Umkreis von `local_point` rutschen in Stoßrichtung (`local_dir`) und knittern leicht.
@@ -161,7 +192,7 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) 
 				continue
 			var f := 1.0 - d / radius
 			f = f * f * (3.0 - 2.0 * f)
-			var h := _hash(orig[i])
+			var h := _wave(orig[i])
 			var move := dir * depth * f + Vector3(h.x, h.y * 0.5, h.z) * depth * 0.28 * f
 			var nv := v + move
 			# nie weiter als _max_dent vom Original entfernt
@@ -390,8 +421,10 @@ func _bent_core(v: Vector3) -> Vector3:
 	return p
 
 
-static func _hash(v: Vector3) -> Vector3:
-	var a := sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453
-	var b := sin(v.x * 39.346 + v.y * 11.135 + v.z * 83.155) * 24634.6345
-	var c := sin(v.x * 73.156 + v.y * 52.235 + v.z * 9.151) * 12345.6789
-	return Vector3(a - floorf(a), b - floorf(b), c - floorf(c)) * 2.0 - Vector3.ONE
+## Knitterfalten: ein weiches Wellenfeld im Raum (Falten von 15 bis 40 cm) statt eines Wurfs je Punkt. Leuchten, Dichtungen und Zierleisten
+## liegen nur Millimeter über dem Blech: Sie wandern so mit ihm mit, statt darin zu versinken.
+static func _wave(v: Vector3) -> Vector3:
+	return Vector3(
+		sin(v.y * 19.0 + v.z * 13.0 + 1.7) * 0.6 + sin(v.z * 27.0 - v.y * 9.0) * 0.4,
+		sin(v.z * 17.0 + v.x * 15.0 + 0.6) * 0.6 + sin(v.x * 25.0 + v.z * 8.0) * 0.4,
+		sin(v.x * 18.0 - v.y * 14.0 + 2.9) * 0.6 + sin(v.y * 26.0 + v.x * 10.0) * 0.4)

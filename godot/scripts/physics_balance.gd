@@ -59,7 +59,7 @@ const REVERSE_POWER := 0.55
 
 const BRAKE_K := 0.028                 # Bremskraft je kg bei voller Bremse (alter Wert, ≈ 1 g)
 const ABS_ENABLED := true
-const ABS_MODELS := ["kombi", "limousine", "suv", "van", "taxi", "kompakt", "coupe"]   # Modelle mit ABS; „klein“ blockiert die Räder
+const ABS_MODELS := ["kombi", "limousine", "suv", "van", "taxi", "kompakt", "coupe", "minivan"]   # Modelle mit ABS; „klein“ blockiert die Räder
 const LOCK_SLIP := 0.28                # Schlupf (1 − Radtempo/Fahrtempo), ab dem ein Rad blockiert
 const ABS_RELEASE := 0.55              # so viel Bremskraft bleibt bei ABS-Eingriff
 const NOABS_BRAKE_GAIN := 1.5          # Fahrer ohne ABS treten fester: ohne Eingriff blockieren die Räder eher

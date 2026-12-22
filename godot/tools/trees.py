@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baut die Bäume der Stadt (assets/props/trees.glb), Low Poly aus Grundformen.  Aufruf: python3 godot/tools/trees.py
 
-Je Art ein Knoten mit zwei Teilen: Wood (Stamm, Äste) und Leaves (Krone). Die Reihenfolge ist die Nummer `variant` in placement.json:
+Je Art ein Knoten mit drei Teilen: Wood (Stamm, Äste), Leaves (Krone) und Tufts (einzelne Blätter darüber, nur in der Nähe, Auftrag 59). Die Reihenfolge ist die Nummer `variant` in placement.json:
 0 Linde, 1 Säulenpappel, 2 Platane, 3 Ahorn, 4 Birke, 5 Platane (zweite Form), 6 junger Baum mit Pfählen, 7 Robinie.
 Die Modelle sind in Metern gebaut; world_builder.gd skaliert sie gleichmäßig auf die Höhe des einzelnen Baums.
 
@@ -18,7 +18,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from glb import Material, Node, Primitive, Writer, flat_normals, srgb_to_linear  # noqa: E402
+from build_finds import smooth_normals  # noqa: E402
+from glb import Material, Node, Primitive, Writer, srgb_to_linear  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "assets/props/trees.glb"
 BARK = Material("bark", (1, 1, 1, 1), roughness=0.95)
@@ -54,11 +55,17 @@ SPHERE = icosphere()
 class Tree:
     def __init__(self, name, seed):
         self.name, self.rng = name, random.Random(seed)
-        self.wood, self.wood_col, self.blobs = [], [], []
+        self.wood, self.wood_col, self.blobs, self.leaf_n = [], [], [], []
 
     def limb(self, pts, radii, sides, colors):
         """Ast oder Stamm als Kette von Ringen; `colors` ist eine Liste, jede Fläche würfelt daraus (Platane: gescheckt)."""
         rings = []
+        if sides >= 5:                      # Auftrag 59: runde Stämme, dicke mit Wurzelanlauf
+            sides = sides * 2 if max(radii) > 0.15 else sides + 3
+            if max(radii) > 0.2 and pts[0][1] < 0:
+                r0 = radii[0]
+                pts = [pts[0], (pts[0][0], 0.12, pts[0][2]), *pts[1:]]
+                radii = [r0 * 1.12, r0 * 0.88 + radii[1] * 0.12, *radii[1:]]
         for k, (p, r) in enumerate(zip(pts, radii)):
             p = np.array(p, float)
             d = np.array(pts[min(k + 1, len(pts) - 1)], float) - np.array(pts[max(k - 1, 0)], float)
@@ -93,11 +100,12 @@ class Tree:
             v[:, 1] = np.where(v[:, 1] < 0, v[:, 1] * flat, v[:, 1])
             a = self.rng.uniform(0, 6.28)
             v = np.stack([v[:, 0] * math.cos(a) - v[:, 2] * math.sin(a), v[:, 1], v[:, 0] * math.sin(a) + v[:, 2] * math.cos(a)], 1)
-            p = c + v * r
+            p = c + v * r * 0.93                 # die Blätter stehen darüber hinaus
             tone = self.rng.uniform(-0.12, 0.12)
+            soft = v / np.array((1, 1, 1)) / r
+            soft /= np.linalg.norm(soft, axis=1, keepdims=True)
             for f in faces:
                 tri = p[f]
-                m = tri.mean(0)
                 inside = False
                 for j, (c2, r2, f2) in enumerate(self.blobs):
                     if j != k:
@@ -106,22 +114,67 @@ class Tree:
                         inside = inside or bool((np.linalg.norm(q, axis=1) < 0.84).all())
                 if inside:
                     continue
-                n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-                n /= np.linalg.norm(n)
-                t = 0.5 * (m[1] - lo) / (hi - lo) + 0.32 * (n[1] * 0.5 + 0.5) + 0.12 + tone + self.rng.uniform(-0.05, 0.05)
                 pos += [*tri]
-                col.append(dark + (light - dark) * min(1.0, max(0.0, t)))
+                self.leaf_n += [*soft[f]]
+                for q, n in zip(tri, soft[f]):       # Farbe je Ecke: keine Facetten im Laub
+                    t = 0.5 * (q[1] - lo) / (hi - lo) + 0.32 * (n[1] * 0.5 + 0.5) + 0.1 + tone
+                    col.append(dark + (light - dark) * min(1.0, max(0.0, t)))
         return pos, col
+
+    def tufts(self, dark, light, size=0.2, cover=0.85):
+        """Einzelne Blätter (je zwei Dreiecke, geknickt) auf der Krone. Die Normale zeigt von der Mitte der Kugel weg: Die Krone bleibt weich
+        schattiert und franst nur am Rand aus."""
+        rng = random.Random(self.name)
+        lo = min(c[1] - r[1] * f for c, r, f in self.blobs)
+        hi = max(c[1] + r[1] for c, r, f in self.blobs)
+        dark, light = np.array(dark, float), np.array(light, float)
+        pos, nrm, col = [], [], []
+        for k, (c, r, flat) in enumerate(self.blobs):
+            area = 4 * math.pi * ((r[0] * r[1]) ** 1.6 / 3 + (r[0] * r[2]) ** 1.6 / 3 + (r[1] * r[2]) ** 1.6 / 3) ** (1 / 1.6)
+            for _ in range(int(area * cover / (size * size))):
+                d = np.array([rng.gauss(0, 1) for _ in range(3)])
+                d /= np.linalg.norm(d)
+                e = d * (1, flat if d[1] < 0 else 1, 1)
+                p = c + e * r * rng.uniform(0.9, 1.08)
+                hidden = False
+                for j, (c2, r2, f2) in enumerate(self.blobs):
+                    if j != k:
+                        q = (p - c2) / r2
+                        q[1] = q[1] / f2 if q[1] < 0 else q[1]
+                        hidden = hidden or np.linalg.norm(q) < 0.93
+                if hidden:
+                    continue
+                n = d / r
+                n /= np.linalg.norm(n)
+                s = size * rng.uniform(0.7, 1.35)
+                side = np.cross(n, [rng.gauss(0, 1) for _ in range(3)])
+                side /= np.linalg.norm(side)
+                along = np.cross(n, side) * 0.8 + n * rng.uniform(0.1, 0.75) + np.array((0, -0.35, 0))
+                along /= np.linalg.norm(along)
+                a, b = p - along * s * 0.5, p + along * s * 0.62
+                w = side * s * 0.36
+                mid = p + n * s * 0.1
+                t = 0.5 * (p[1] - lo) / (hi - lo) + 0.32 * (n[1] * 0.5 + 0.5) + 0.14 + rng.uniform(-0.2, 0.22)
+                tone = dark + (light - dark) * min(1.15, max(0.0, t))
+                for tri in ((a, mid + w, b), (a, b, mid - w)):
+                    pos += tri
+                    nrm += [n * 0.8 + along * u * 0.2 for u in (-1, 0, 1)]
+                    col.append(tone)
+        nrm = np.array(nrm)
+        return np.array(pos, np.float32), (nrm / np.linalg.norm(nrm, axis=1, keepdims=True)).astype(np.float32), col
 
     def node(self, dark, light):
         root = Node(self.name)
         wood = np.array(self.wood, np.float32).reshape(-1, 3)
         leaf, lcol = self.leaves(dark, light)
-        for name, mat, p, c in (("Wood", BARK, wood, self.wood_col), ("Leaves", LEAF, np.array(leaf, np.float32), lcol)):
+        fine, fine_n, fcol = self.tufts(dark, light, 0.13 if self.name == "jung" else 0.21 if self.name in ("birke", "robinie", "pappel") else 0.27)
+        for name, mat, p, n, c in (("Wood", BARK, wood, smooth_normals(wood, 62.0), self.wood_col),
+                                   ("Leaves", LEAF, np.array(leaf, np.float32), np.array(self.leaf_n, np.float32), np.array(lcol) * 0.8), ("Tufts", LEAF, fine, fine_n, fcol)):
             idx = np.arange(len(p), dtype=np.uint32)
-            colors = np.repeat(srgb_to_linear(np.clip(np.array(c, np.float32), 0, 255)), 3, axis=0).astype(np.float32)
-            root.add(Node(name, [Primitive(mat, p, idx, flat_normals(p, idx), colors)]))
-        self.count = (len(wood) // 3, len(leaf) // 3)
+            c = np.array(c, np.float32)
+            colors = srgb_to_linear(np.clip(c if len(c) == len(p) else np.repeat(c, 3, axis=0), 0, 255)).astype(np.float32)
+            root.add(Node(name, [Primitive(mat, p, idx, n, colors)]))
+        self.count = (len(wood) // 3, len(leaf) // 3, len(fine) // 3)
         return root
 
 
@@ -228,7 +281,7 @@ def build():
     out.append((t, (74, 100, 50), (156, 180, 98)))
     nodes = [t.node(d, l) for t, d, l in out]
     size = Writer().write(OUT, nodes)
-    print(f"  trees.glb: {size / 1024:.0f} KB, " + ", ".join(f"{t.name} {t.count[0]}+{t.count[1]}" for t, _, _ in out))
+    print(f"  trees.glb: {size / 1024:.0f} KB, " + ", ".join(f"{t.name} {t.count[0]}+{t.count[1]}+{t.count[2]}" for t, _, _ in out))
 
 
 if __name__ == "__main__":

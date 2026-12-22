@@ -139,7 +139,7 @@ class Writer:
 
         def collect(ns):
             for n in ns:
-                if n.mesh:
+                if n.mesh and not getattr(n, "layered", False):     # `layered`: Schichten schon mit Abstand gezeichnet (build_props.py)
                     flat.append(n)
                 collect(n.children)
 
