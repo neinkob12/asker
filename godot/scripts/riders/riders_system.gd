@@ -491,6 +491,8 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	if add.is_valid():
 		add.call("Zweiräder", "Radfahrer vor dir erzeugen", func() -> String: return _cheat_spawn("bike"))
 		add.call("Zweiräder", "Roller-Fahrer vor dir erzeugen", func() -> String: return _cheat_spawn("scooter"))
+		add.call("Zweiräder", "Motorradfahrer vor dir erzeugen", func() -> String: return _cheat_spawn("motorbike"))
+		add.call("Zweiräder", "Motorrad vor dich stellen", _cheat_motorbike)
 		add.call("Zweiräder", "Nächsten Fahrer vom Rad werfen", func() -> String:
 			var b := nearest_rider(_player_pos())
 			if b == null:
@@ -545,6 +547,23 @@ func _cheat_gear_test() -> String:
 	return String(r.call("speed_text")) + "  (C/X, Bild hoch/runter, Mausrad)"
 
 
+## Ein leeres Motorrad quer vor den Spieler, zum Aufsteigen mit E.
+func _cheat_motorbike() -> String:
+	var r := _riding()
+	var pl: Node3D = game.get("player") as Node3D
+	if r == null or pl == null or r.get("mounted") != null:
+		return "Steig erst ab"
+	var fwd := -pl.global_transform.basis.z
+	fwd.y = 0.0
+	var at := pl.global_position + fwd.normalized() * 1.9
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.2, 0), at + Vector3(0, -2.0, 0), 1)
+	var hit := pl.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return "Hier ist kein Boden"
+	r.call("_make_wheeler", "motorbike", Transform3D(Basis(Vector3.UP, pl.rotation.y + PI * 0.5), hit["position"]))
+	return "Motorrad steht vor dir (E  Aufsteigen)"
+
+
 func _cheat_spawn(kind: String) -> String:
 	var pl: Node3D = game.get("player") as Node3D
 	var fwd := -pl.global_transform.basis.z
@@ -553,7 +572,7 @@ func _cheat_spawn(kind: String) -> String:
 	for dist in [12.0, 8.0, 18.0, 5.0, 25.0]:
 		var b := spawn_rider(kind, pl.global_position + fwd * dist)
 		if b != null:
-			return "%s auf der Straße (E zieht ihn vom Rad, Faust oder Pistole werfen ihn ab)" % ("Radfahrer" if kind == "bike" else "Roller-Fahrer")
+			return "%s auf der Straße (E zieht ihn vom Rad, Faust oder Pistole werfen ihn ab)" % {"bike": "Radfahrer", "motorbike": "Motorradfahrer"}.get(kind, "Roller-Fahrer")
 	return "Hier ist keine Straße in der Nähe (oder kein Platz). Geh näher an die Fahrbahn."
 
 

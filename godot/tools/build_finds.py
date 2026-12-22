@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 import os
 import random
+import sys
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -636,6 +637,7 @@ class Model:
 
     def __init__(self, name):
         self.name, self.p, self.c, self.t, self.n = name, [], [], [], []
+        self.crease = 48.0
 
     @staticmethod
     def uv(cell, u, v):
@@ -666,10 +668,15 @@ class Model:
             q = (a, b, c, d)
             self.tri([q[i], q[j], q[k]], col, gloss, cell, None if uvs is None else [uvs[i], uvs[j], uvs[k]])
 
-    def box(self, center, size, col=(255, 255, 255), gloss=0.1, cells=None, yaw=0.0, tilt=0.0, roll=0.0, skip=""):
-        """cells: Name für alle oder {"top": …, "side": …}. tilt um x, roll um z, dann yaw um y."""
+    def box(self, center, size, col=(255, 255, 255), gloss=0.1, cells=None, yaw=0.0, tilt=0.0, roll=0.0, skip="", soft=None):
+        """soft: Fase in Metern (Auftrag 59), ohne Angabe von selbst für alles, was kein Karton oder Papier ist.
+        cells: Name für alle oder {"top": …, "side": …}. tilt um x, roll um z, dann yaw um y."""
         s = np.asarray(size, np.float32) / 2
         R = rot(yaw, tilt, roll)
+        if soft is None:
+            soft = 0 if skip or isinstance(cells, dict) or cells not in (None, "sofa", "quilt") else (.045 if cells else .012)
+        if soft and 2 * s.min() > .02:
+            return self._soft_box(np.asarray(center, np.float32), s, min(soft, float(s.min()) * .55), R, col, gloss, cells or "grime")
         def P(i, j, k):
             return np.asarray(center, np.float32) + R @ (np.array([i, j, k], np.float32) * s)
         faces = {"top": ((-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1)), "bottom": ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)),
@@ -685,8 +692,47 @@ class Model:
                 cell = cells.get(f, cells.get("side", "grime") if f not in ("top", "bottom") else cells.get("top" if f == "top" else "bottom", "grime"))
             self.quad(*[P(*v) for v in q], col=col, gloss=gloss, cell=cell)
 
+    def _soft_box(self, c, s, e, R, col, gloss, cell):
+        """Quader mit Fase rundum: Polster, Gehäuse, Latten."""
+        i = s - e
+        def P(v):
+            return c + R @ np.asarray(v, np.float32)
+        def out(pts, n, cl, uv=None):
+            p = [P(q) for q in pts]
+            if np.dot(np.cross(p[1] - p[0], p[2] - p[0]), R @ np.asarray(n, np.float32)) < 0:
+                p, uv = p[::-1], None if uv is None else uv[::-1]
+            if len(p) == 3:
+                self.tri(p, col, gloss, cl, uv)
+            else:
+                self.quad(*p, col=col, gloss=gloss, cell=cl, uvs=uv if uv is not None else ([(.4, .6), (.6, .6), (.6, .4), (.4, .4)] if cl != "grime" else None))
+        for a in range(3):
+            u, v = [(2, 1), (0, 2), (0, 1)][a]
+            for q in (-1, 1):
+                pts = []
+                for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    p = [0., 0., 0.]
+                    p[a], p[u], p[v] = q * s[a], su * i[u], sv * i[v]
+                    pts.append(p)
+                n = [0, 0, 0]; n[a] = q
+                out(pts, n, cell, [(0, 1), (1, 1), (1, 0), (0, 0)])
+            for su in (-1, 1):
+                for sv in (-1, 1):
+                    pts = []
+                    for t, w in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
+                        p = [0., 0., 0.]
+                        p[a] = t * i[a]
+                        p[u], p[v] = (su * s[u], sv * i[v]) if w == 0 else (su * i[u], sv * s[v])
+                        pts.append(p)
+                    n = [0, 0, 0]; n[u], n[v] = su, sv
+                    out(pts, n, cell)
+        for k in range(8):
+            q = np.array([1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1])
+            out([q * (s[0], i[1], i[2]), q * (i[0], s[1], i[2]), q * (i[0], i[1], s[2])], q, cell, [(.45, .55), (.55, .55), (.5, .45)] if cell != "grime" else None)
+
     def lathe(self, prof, seg=8, col=(255, 255, 255), gloss=0.3, cell="grime", cols=None, m=None, squash=None):
         """Drehkörper aus [(Radius, Höhe), …]; Bild läuft einmal herum. m: 3×4-Lage, squash(p) verbiegt."""
+        if 6 <= seg <= 12 and max(r for r, _ in prof) > 0.02:
+            seg = seg + 5                  # runder als früher (Auftrag 59)
         H0, H1 = prof[0][1], prof[-1][1]
         def P(i, k):
             a = math.tau * k / seg
@@ -700,7 +746,7 @@ class Model:
             for k in range(seg):
                 v0, v1 = 1 - (prof[i][1] - H0) / max(1e-6, H1 - H0), 1 - (prof[i + 1][1] - H0) / max(1e-6, H1 - H0)
                 v0, v1 = min(max(v0, 0), 1), min(max(v1, 0), 1)
-                u0, u1 = k / seg, (k + 1) / seg
+                u0, u1 = 1 - k / seg, 1 - (k + 1) / seg          # rückwärts: Von außen gelesen stand die Schrift sonst spiegelverkehrt
                 uv = None if ce == "grime" else [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
                 self.quad(P(i, k + 1), P(i, k), P(i + 1, k), P(i + 1, k + 1), c, gloss, ce, uv)
 
@@ -710,6 +756,7 @@ class Model:
         ref = np.array([1, 0, 0], np.float32) if abs(y[1]) > .8 else np.array([0, 1, 0], np.float32)
         x = np.cross(ref, y); x /= np.linalg.norm(x)
         z = np.cross(x, y)
+        seg = {3: 5, 4: 6, 5: 8}.get(seg, seg)
         self.lathe([(0, 0), (r, 0), (r, float(np.linalg.norm(b - a))), (0, float(np.linalg.norm(b - a)))], seg, col, gloss, m=(np.stack([x, y, z], axis=1), a))
 
     def flat(self, w, d, cell, col=(255, 255, 255), gloss=0.05, y=0.004, bumps=0.0, nx=1, nz=1, seed=0):
@@ -726,7 +773,7 @@ class Model:
     def wall(self, w, h, cell, col=(255, 255, 255), gloss=0.05, z=0.0):
         self.quad((-w / 2, -h / 2, z), (w / 2, -h / 2, z), (w / 2, h / 2, z), (-w / 2, h / 2, z), col, gloss, cell)
 
-    def lump(self, rx, ry, rz, col, gloss, cell, seed, rings=6, seg=10, amount=.16, flat_bottom=.55, neck=0.0, cy=None):
+    def lump(self, rx, ry, rz, col, gloss, cell, seed, rings=6, seg=10, amount=.16, flat_bottom=.55, neck=0.0, cy=None, jitter=.35):
         """Beutel-Körper: Kugel mit Dellen, unten platt, oben zum Knoten zusammengezogen."""
         r = random.Random(seed)
         ph = [r.uniform(0, 9) for _ in range(6)]
@@ -737,7 +784,7 @@ class Model:
             row = []
             for k in range(seg):
                 a = math.tau * k / seg
-                s = 1 + amount * (math.sin(a * 2 + ph[0] + t * 2) * .5 + math.sin(a * 3 + ph[1] - t * 3) * .4 + math.sin(a * 5 + ph[2] + t * 5) * .35 + r.uniform(-.35, .35))
+                s = 1 + amount * (math.sin(a * 2 + ph[0] + t * 2) * .5 + math.sin(a * 3 + ph[1] - t * 3) * .4 + math.sin(a * 5 + ph[2] + t * 5) * .35 + r.uniform(-jitter, jitter) + (.35 - jitter) * .8 * math.sin(a * 9 + ph[3] + t * 3) * math.sin(t))
                 y = -math.cos(t) * ry
                 rad = math.sin(t) ** .8 if i not in (0, rings) else 0
                 if neck > 0 and i > rings * .55:           # Falten laufen zum Knoten zusammen
@@ -753,7 +800,7 @@ class Model:
         for i in range(rings):
             for k in range(seg):
                 n = (k + 1) % seg
-                uv = [((k + 1) / seg, 1 - i / rings), (k / seg, 1 - i / rings), (k / seg, 1 - (i + 1) / rings), ((k + 1) / seg, 1 - (i + 1) / rings)]
+                uv = [(1 - (k + 1) / seg, 1 - i / rings), (1 - k / seg, 1 - i / rings), (1 - k / seg, 1 - (i + 1) / rings), (1 - (k + 1) / seg, 1 - (i + 1) / rings)]
                 self.quad(g[i][n], g[i][k], g[i + 1][k], g[i + 1][n], col, gloss, cell, uv)
         return g[rings][0][1]
 
@@ -769,7 +816,25 @@ class Model:
 
     def node(self, material):
         p = np.concatenate(self.p)
-        return Node(self.name, [Primitive(material, p, np.arange(len(p)), np.concatenate(self.n), np.concatenate(self.c), np.concatenate(self.t))])
+        return Node(self.name, [Primitive(material, p, np.arange(len(p)), smooth_normals(p, crease=self.crease), np.concatenate(self.c), np.concatenate(self.t))])
+
+
+def smooth_normals(p, crease=48.0):
+    """Weiche Normalen für eine Dreiecks-Suppe (Auftrag 59): je Ecke das nach Fläche gewichtete Mittel der Nachbarflächen, die weniger als
+    `crease` Grad geneigt sind. Kanten von Kartons bleiben hart, Dosen und Säcke werden rund."""
+    tri = p.reshape(-1, 3, 3).astype(np.float64)
+    g = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    f = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+    _, key = np.unique(np.round(p.astype(np.float64) * 20000).astype(np.int64), axis=0, return_inverse=True)
+    key = key.ravel()
+    groups = np.split(np.argsort(key, kind="stable"), np.cumsum(np.bincount(key))[:-1])
+    lim, out = math.cos(math.radians(crease)), np.empty((len(p), 3))
+    for corners in groups:
+        t = corners // 3
+        w = (f[t] @ f[t].T > lim).astype(float)
+        out[corners] = w @ g[t]
+    ln = np.linalg.norm(out, axis=1, keepdims=True)
+    return np.where(ln > 1e-12, out / np.maximum(ln, 1e-12), np.repeat(f, 3, axis=0)).astype(np.float32)
 
 
 def rot(yaw=0.0, tilt=0.0, roll=0.0):
@@ -780,7 +845,7 @@ def rot(yaw=0.0, tilt=0.0, roll=0.0):
 
 def sack(name, seed, col, cell, gloss, r=(.27, .33, .25)):
     m = Model(name)
-    top = m.lump(r[0], r[1], r[2], col, gloss, cell, seed, 7, 11, .2, .6, .16)
+    top = m.lump(r[0], r[1], r[2], col, gloss, cell, seed, 13, 24, .2, .6, .16, jitter=.1)
     # Knoten mit zwei Zipfeln
     m.lathe([(.035, top - .02), (.048, top + .012), (.03, top + .035)], 6, col, gloss, cell)
     rnd = random.Random(seed)
@@ -848,7 +913,7 @@ def build_models():
     out.append(sack("sack_yellow1", 5, (244, 246, 236), "yellow", .65, (.33, .27, .28)))
     out.append(sack("sack_small", 6, (228, 228, 230), "film", .6, (.15, .17, .14)))
     m = new("sack_torn")
-    m.lump(.3, .13, .28, (44, 45, 50), .8, "film", 7, 5, 11, .34, .5, .5)
+    m.lump(.3, .13, .28, (44, 45, 50), .8, "film", 7, 9, 20, .34, .5, .5, jitter=.14)
     for k in range(9):
         r = random.Random(70 + k)
         a, d = r.uniform(0, math.tau), r.uniform(.2, .55)
@@ -857,7 +922,12 @@ def build_models():
         q.lump(.05, .035, .045, col, .2, cell, 80 + k, 4, 6, .3, .6)
         m.add(q, None, (math.cos(a) * d, 0, math.sin(a) * d))
     m = new("carton")
-    m.box((0, .15, 0), (.42, .3, .32), (244, 240, 232), .05, "card")
+    m.box((0, .148, 0), (.42, .296, .32), (244, 240, 232), .05, "card")
+    for s in (-1, 1):                               # zwei Deckelklappen mit Fuge, Klebeband darüber und die Seiten herunter
+        m.box((0, .298, s * .0805), (.418, .004, .157), (250, 246, 238), .05, "card")
+    m.box((0, .3012, 0), (.422, .0015, .05), (176, 128, 74), .7)
+    for s in (-1, 1):
+        m.box((s * .2108, .265, 0), (.0015, .072, .05), (176, 128, 74), .7)
     m = new("carton_open")
     m.box((0, .13, 0), (.46, .26, .34), (236, 230, 220), .05, "card", skip="top")
     for sx, sz, w, d, yaw, ang in ((0, .17, .46, .16, 0, .5), (0, -.17, .46, .16, math.pi, .9), (.23, 0, .34, .16, math.pi / 2, .2), (-.23, 0, .34, .16, -math.pi / 2, 1.0)):
@@ -1193,7 +1263,8 @@ def build_models():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    build_atlas()
+    if "--modelle" not in sys.argv:        # nur die Modelle: der Bogen bleibt, wie er ist
+        build_atlas()
     mat = Material("finds", (1, 1, 1, 1), roughness=.8, double_sided=True)
     models = build_models()
     size = Writer().write(os.path.join(OUT, "finds.glb"), [m.node(mat) for m in models])

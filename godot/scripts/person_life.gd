@@ -64,6 +64,8 @@ func setup(ped_node: Node) -> void:
 		sc = sc.get_base_script()
 	look = ped.look
 	style = PersonStyle.of(look)
+	if ped.motion.mocap_speed > 0.0:
+		style = MocapStyle.soften(style, ped.motion.mocap_speed)
 	rng.seed = int(look.get("seed", 1)) * 15485863 + 3
 	skeleton = ped.skeleton
 	head_bone = skeleton.find_bone("DEF-head")

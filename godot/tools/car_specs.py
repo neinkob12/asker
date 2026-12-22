@@ -1,22 +1,35 @@
 """Maße und Form der Autos für `build_cars.py` (Meter, vorn ist -Z, Farben linear).
 
 Jeder Wert ist eine Stellschraube der Form:
-  length, half_width      Länge und halbe Breite der Karosserie (dazu `flare` an den Radhäusern)
+  length, half_width      Länge und halbe Breite der Karosserie (dazu `flare` an den Radhäusern, `flare_reach` = wie weit sie auslaufen)
   axles, radius, tire     Achsen (z), Radradius, Reifenbreite
   rows                    Höhe der sieben Reihen (Unterkante, Lippe, Stoßfänger, Sicke, Licht unten, Licht oben, Schulter) an sechs
                           Stellen: Front, Ecke, hinter dem Vorderrad, vor dem Hinterrad, Heckecke, Heck. Steigt die Schulter nach hinten: Keil.
   inset_*                 Rücksprung je Reihe gegen den breitesten Punkt (Front, Seite, Heck)
   plan                    halbe Breite in der Draufsicht über die Länge (positiv: ab vorn, negativ: ab hinten)
-  roof                    Seitenprofil der Kabine (z, y) von der Haube bis zum Heck
+  roof                    Seitenprofil der Kabine (z, y) von der Haube bis zum Heck, `roof_round` rundet die Übergänge
   pillars                 Säulen in den Seitenfenstern: (z unten, z oben, Breite oder None = bis hinten, Material)
+  rim                     Felge aus `car_wheels.RIMS`
+
+Gesicht (`face`) und Heck (`back`) sind Vielecke aus (q, Reihe): q = 0 Fahrzeugmitte, 1 = Ecke, 1,2 = 10 cm um die Ecke herum; Reihe wie oben,
+Brüche erlaubt (3,5 = halb zwischen Sicke und Licht unten). `lamp` Gehäuse der Leuchte, `bowls` Töpfe (q, Reihe, Radius), `drl` Lichtlinien
+(Punkte, Breite), `blink` Blinker, `grille`/`intake`/`side_intake` Öffnungen, dazu `…_frame` (Material, Farbe, Breite) und `…_fill`
+(Muster bars|slats|grid|mesh, Zahl, Material, Farbe). Hinten `cells` (Vieleck, reverse|amber|lit|dark) und `strips` in der Leuchte, `lower` Diffusor.
 """
+
+DARK = (0.022, 0.024, 0.027)
+GREY = (0.05, 0.053, 0.058)
+BLACK = (0.006, 0.007, 0.008)
+SILVER = (0.62, 0.64, 0.67)
+ANTHRA = (0.10, 0.105, 0.115)
+PIANO = (0.014, 0.015, 0.018)
 
 def rows(front, corner, mid_f, mid_r, tail, rear):
     return {"front": front, "corner": corner, "mid_f": mid_f, "mid_r": mid_r, "tail": tail, "rear": rear}
 
 
 BASE = {
-    "arch_gap": 0.05, "lip": 0.045, "flare": 0.05, "low": "plastic", "corner_f": 0.42, "corner_r": 0.36,
+    "arch_gap": 0.05, "flare": 0.05, "low": "plastic", "corner_f": 0.42, "corner_r": 0.36,
     "front_curve": [0.0, 0.008, 0.035, 0.115, 0.235], "rear_curve": [0.0, 0.006, 0.025, 0.08, 0.18],
     "plan": [(0.0, 0.93), (0.42, 0.965), (0.95, 1.0), (1.6, 0.985), (-1.6, 0.985), (-0.9, 1.0), (-0.36, 0.965), (-0.001, 0.93)],
     "inset_front": [0.075, 0.02, 0.0, 0.015, 0.045, 0.085, 0.15],
@@ -24,7 +37,7 @@ BASE = {
     "inset_rear": [0.13, 0.07, 0.0, 0.02, 0.012, 0.03, 0.045],
     "crown": 0.045, "cabin_k": 0.90, "tumble": 0.42, "belt": 0.025, "frame": 0.045,
     "face": {}, "back": {}, "splitter": 0.03, "skirt": 0.03, "door_low": (-0.75, 0.75),
-    "sidewall": 0.085, "spokes": 5, "trim": True,
+    "sidewall": 0.085, "rim": "fuenf", "trim": True,
 }
 
 
@@ -48,9 +61,20 @@ SPECS = {
         pillars=[(0.27, 0.30, 0.07, "plastic"), (1.02, 1.12, None, "paint")], hatch=True, rear_screen=(0.14, 0.92), bow=(0.10, 0.05),
         spoiler={"kind": "roof", "length": 0.13, "drop": 0.03},
         seams=[(-0.80, -0.74, 0.6, 6.0), (0.30, 0.30, 0.6, 6.0), (0.93, 1.02, 2.6, 6.0)], door_low=(-0.79, 0.80), handles=[0.16, 0.86],
-        mirror=(-0.62, 1.0), spokes=5, twin=False, rim_color=(0.42, 0.43, 0.45), spoke_w=(0.05, 0.036),
-        face={"intake": 3, "grille": 0, "light": (3, 5), "lenses": (3.5,)},
-        back={"light": 3, "fins": (0.16,), "exhaust": (0.48,), "wrap": True, "tall": False}),
+        mirror=(-0.62, 1.0), rim="stern", rim_color=(0.42, 0.43, 0.45),
+        face={"lamp": [(0.50, 3.25), (0.62, 2.95), (1.02, 3.2), (1.22, 4.1), (1.26, 5.0), (1.02, 5.15), (0.66, 4.7), (0.52, 4.0)],
+              "bowls": [(0.83, 4.05, 0.052)], "drl": [([(0.56, 3.45), (0.66, 3.2), (0.98, 3.4), (1.14, 4.1), (1.19, 4.8)], 0.016)],
+              "blink": [([(1.02, 4.85), (0.72, 4.45)], 0.014)],
+              "grille": [(0, 3.35), (0.42, 3.4), (0.45, 3.75), (0, 3.7)], "grille_fill": ("bars", 1, "metal", SILVER),
+              "intake": [(0, 0.95), (0.62, 0.95), (0.70, 1.35), (0.60, 2.0), (0, 2.0)], "intake_fill": ("mesh", 4, "plastic", GREY),
+              "side_intake": [(0.80, 1.05), (0.98, 1.15), (0.98, 1.85), (0.84, 1.8)], "side_intake_fill": ("bars", 1, "plastic", GREY),
+              "badge": (0, 4.25, 0.045), "plate": 2.45, "hood": 0.66},
+        back={"lamp": [[(0.72, 3.0), (1.05, 2.95), (1.30, 3.6), (1.24, 5.4), (0.80, 5.45), (0.72, 4.6)]],
+              "cells": [([(0.76, 3.2), (1.0, 3.15), (1.0, 3.65), (0.76, 3.7)], "reverse"), ([(1.0, 3.15), (1.3, 3.2), (1.3, 3.65), (1.0, 3.65)], "amber"),
+                        ([(0.80, 4.1), (1.2, 4.1), (1.16, 4.55), (0.80, 4.55)], "dark")],
+              "strips": [([(0.76, 3.9), (1.24, 3.9), (1.20, 5.1), (0.84, 5.2), (0.78, 4.5)], 0.013)],
+              "lower": [(0, 0.0), (0.80, 0.0), (0.86, 1.2), (0.66, 1.5), (0, 1.5)], "fins": (0.16,), "fin_top": 1.35, "exhaust": (0.48,), "plate": 2.55,
+              "plate_field": [(0, 2.05), (0.42, 2.05), (0.44, 3.05), (0, 3.05)], "lines": [[(0, 1.75), (0.62, 1.75), (0.70, 2.4), (0.70, 5.7)]], "grip": [(0, 0.17, 3.4)]}),
     # Tiefergelegter Kompaktsportler: gleiche Klasse wie der Kleinwagen, aber breit, flach und mit großem Spoiler
     "kompakt": car(
         color=(0.05, 0.22, 0.55), length=4.20, half_width=0.90, axles=(-1.32, 1.34), radius=0.33, tire=0.245, flare=0.07, arch_gap=0.035,
@@ -61,11 +85,21 @@ SPECS = {
         inset_rear=[0.12, 0.05, 0.0, 0.03, 0.035, 0.05, 0.075],
         roof=[(-0.88, 0.87), (-0.12, 1.305), (0.40, 1.35), (1.02, 1.33), (1.58, 1.255), (1.93, 0.965)], win_y=(0.91, 1.31),
         pillars=[(0.36, 0.40, 0.07, "plastic"), (1.20, 0.93, None, "paint")], hatch=True, rear_screen=(0.16, 0.90), bow=(0.11, 0.05),
-        spoiler={"kind": "roof", "length": 0.24, "drop": 0.035}, splitter=0.055, skirt=0.055, vents=True, roof_black=True,
+        spoiler={"kind": "roof", "length": 0.24, "drop": 0.035}, splitter=0.055, skirt=0.055, vents=((-1.50, 0.04), (-1.40, 0.04)), roof_black=True,
         seams=[(-0.78, -0.72, 0.6, 6.0), (0.40, 0.40, 0.6, 6.0), (1.00, 1.08, 2.6, 6.0)], door_low=(-0.77, 0.86), handles=[0.25, 0.92],
-        mirror=(-0.56, 0.965), spokes=5, twin=True, rim_color=(0.16, 0.165, 0.18), lip_color=(0.65, 0.05, 0.04), sidewall=0.065, spoke_w=(0.034, 0.024),
-        face={"intake": 3, "grille": 2, "grille_low": True, "bars": 4, "light": (2, 5), "lenses": (2.6, 3.5)},
-        back={"light": 3, "fins": (0.12, 0.33, 0.52), "exhaust": (0.20, 0.44), "pipe_r": 0.05, "wrap": True, "band": True}),
+        mirror=(-0.56, 0.965), rim="ypsilon", rim_color=(0.16, 0.165, 0.18), lip_color=(0.65, 0.05, 0.04), sidewall=0.065,
+        face={"lamp": [(0.44, 3.55), (0.60, 3.15), (1.05, 3.4), (1.28, 4.5), (1.26, 5.1), (0.98, 5.0), (0.50, 4.35)],
+              "bowls": [(0.74, 4.0, 0.040), (0.92, 4.15, 0.040)], "drl": [([(0.48, 3.85), (0.62, 3.40), (1.03, 3.62), (1.23, 4.6)], 0.015), ([(0.52, 4.2), (0.98, 4.8), (1.2, 4.95)], 0.010)],
+              "grille": [(0, 2.35), (0.40, 2.35), (0.50, 3.0), (0.38, 4.25), (0, 4.35)], "grille_fill": ("mesh", 5, "gloss", GREY), "grille_frame": ("gloss", PIANO, 0.012),
+              "intake": [(0, 0.75), (0.56, 0.75), (0.62, 1.2), (0.50, 1.75), (0, 1.75)], "intake_fill": ("mesh", 3, "plastic", GREY),
+              "side_intake": [(0.70, 0.95), (1.0, 1.05), (1.06, 2.6), (0.96, 2.7), (0.80, 1.7)], "side_intake_fill": ("bars", 3, "plastic", GREY), "side_intake_frame": ("gloss", PIANO, 0.010),
+              "badge": (0, 3.45, 0.038), "plate": 1.95, "hood": 0.58, "sensors": ((0.60, 2.1), (1.02, 2.95))},
+        back={"lamp": [[(0.56, 3.75), (1.0, 3.45), (1.32, 3.7), (1.28, 5.2), (0.66, 5.1)]],
+              "cells": [([(0.6, 4.0), (0.82, 3.8), (0.82, 4.2), (0.62, 4.3)], "reverse"), ([(0.84, 4.55), (1.24, 4.55), (1.22, 4.85), (0.84, 4.85)], "dark")],
+              "strips": [([(0.62, 4.95), (1.24, 5.0), (1.27, 3.95), (1.0, 3.75), (0.86, 3.85)], 0.014), ([(0.86, 4.35), (1.22, 4.35)], 0.010)],
+              "band": [(0, 4.0), (0.60, 4.0), (0.62, 4.6), (0, 4.6)], "lower": [(0, 0.0), (0.90, 0.0), (1.0, 1.5), (0.70, 1.6), (0.58, 1.9), (0, 1.9)],
+              "fins": (0.10, 0.30, 0.50), "fin_top": 1.7, "exhaust": (0.40, 0.53), "pipe_r": 0.048, "pipe_row": 0.9, "plate": 2.7,
+              "lines": [[(0, 2.1), (0.54, 2.1), (0.60, 2.6), (0.60, 3.7)], [(0.72, 5.1), (0.74, 5.7)]], "grip": [(0, 0.15, 3.7)]}),
     # Sportcoupé: lange Haube, kurzes Heck, breite Hüften
     "coupe": car(
         color=(0.62, 0.05, 0.03), length=4.46, half_width=0.93, axles=(-1.36, 1.33), radius=0.35, tire=0.27, flare=0.075, arch_gap=0.035,
@@ -79,11 +113,20 @@ SPECS = {
         roof=[(-0.62, 0.84), (0.13, 1.215), (0.52, 1.25), (0.95, 1.225), (1.42, 1.09), (1.90, 0.935)], win_y=(0.88, 1.22),
         cabin_k=0.89, cabin_k_rear=0.80, tumble=0.55, crown=0.055, deck_profile=[0.62, 0.70, 1.0, 1.35, 0.5, 0.0],
         pillars=[(0.60, 0.72, 0.035, "plastic"), (1.32, 0.98, None, "paint")], rear_screen=(0.10, 0.93), bow=(0.14, 0.05),
-        spoiler={"kind": "lip", "height": 0.05, "length": 0.16}, splitter=0.06, skirt=0.055, vents=True,
+        spoiler={"kind": "lip", "height": 0.05, "length": 0.16}, splitter=0.06, skirt=0.055, vents=((-1.45, 0.05), (-1.32, 0.05)),
         seams=[(-0.62, -0.55, 0.6, 6.0), (0.66, 0.70, 0.6, 6.0)], door_low=(-0.61, 0.66), handles=[0.52],
-        mirror=(-0.28, 0.93), spokes=5, twin=True, rim_color=(0.40, 0.41, 0.43), sidewall=0.06, spoke_w=(0.036, 0.026),
-        face={"intake": 3, "grille": 0, "light": (2, 5), "lenses": (2.55, 3.45)},
-        back={"light": 2, "fins": (0.12, 0.30, 0.48), "exhaust": (0.40, 0.56), "pipe_r": 0.048, "band": True}),
+        mirror=(-0.28, 0.93), rim="doppel", rim_color=(0.40, 0.41, 0.43), sidewall=0.06,
+        face={"lamp": [(0.46, 3.9), (0.56, 3.55), (0.98, 3.75), (1.42, 4.95), (1.38, 5.25), (1.0, 4.9), (0.52, 4.35)],
+              "bowls": [(0.70, 4.08, 0.034), (0.86, 4.2, 0.034)], "drl": [([(0.50, 4.12), (0.58, 3.75), (0.98, 3.98), (1.36, 5.0)], 0.014)],
+              "intake": [(0, 0.8), (0.60, 0.8), (0.66, 1.4), (0.52, 2.75), (0, 2.75)], "intake_fill": ("mesh", 8, "gloss", GREY), "intake_frame": ("gloss", PIANO, 0.014),
+              "side_intake": [(0.76, 0.85), (1.0, 1.0), (1.10, 2.9), (1.0, 3.05), (0.80, 1.7)], "side_intake_fill": ("bars", 2, "plastic", GREY),
+              "badge": (0, 3.75, 0.040), "plate": 1.55, "hood": 0.70, "sensors": ((0.70, 2.4),)},
+        back={"lamp": [[(0, 4.05), (0.60, 4.05), (1.05, 3.85), (1.30, 4.1), (1.26, 4.95), (0, 4.75)]],
+              "cells": [([(0, 4.2), (0.52, 4.2), (0.52, 4.6), (0, 4.6)], "dark"), ([(0.56, 4.15), (0.70, 4.10), (0.70, 4.35), (0.56, 4.35)], "reverse")],
+              "strips": [([(0, 4.68), (0.56, 4.70), (1.22, 4.82), (1.25, 4.2), (1.04, 4.05), (0.74, 4.2)], 0.012), ([(0.76, 4.45), (1.2, 4.5)], 0.009)],
+              "lower": [(0, 0.0), (0.92, 0.0), (1.02, 1.3), (0.78, 1.7), (0.60, 2.0), (0, 2.0)], "fins": (0.12, 0.28, 0.42), "fin_top": 1.8,
+              "exhaust": (0.56, 0.68), "pipe_r": 0.046, "pipe_row": 0.95, "plate": 2.75, "plate_field": [(0, 2.25), (0.40, 2.25), (0.44, 3.25), (0, 3.25)],
+              "lines": [[(0.44, 2.75), (1.3, 2.9)]]}),
     # Kombi: Sportkombi mit flachem, nach hinten fallendem Dach
     "kombi": car(
         color=(0.1, 0.25, 0.5), length=4.68, half_width=0.90, axles=(-1.42, 1.42), radius=0.34, tire=0.235, flare=0.05,
@@ -96,9 +139,18 @@ SPECS = {
         pillars=[(0.24, 0.26, 0.07, "plastic"), (1.10, 1.02, 0.06, "plastic"), (1.78, 1.50, None, "paint")], hatch=True, rear_screen=(0.12, 0.90),
         spoiler={"kind": "roof", "length": 0.15, "drop": 0.03}, rails=True, trim="chrome",
         seams=[(-0.80, -0.74, 0.6, 6.0), (0.27, 0.27, 0.6, 6.0), (1.02, 1.14, 2.6, 6.0)], door_low=(-0.79, 0.94), handles=[0.12, 0.96],
-        mirror=(-0.60, 0.99), spokes=5, twin=True, rim_color=(0.45, 0.46, 0.48), sidewall=0.08, spoke_w=(0.034, 0.024),
-        face={"intake": 3, "grille": 2, "bars": 3, "chrome": True, "light": (2, 5), "lenses": (2.6, 3.5)},
-        back={"light": 3, "fins": (0.14, 0.36), "exhaust": (0.55,), "band": True}),
+        mirror=(-0.60, 0.99), rim="viele", rim_color=(0.45, 0.46, 0.48), sidewall=0.08,
+        face={"lamp": [(0.50, 3.5), (0.58, 3.2), (1.05, 3.3), (1.30, 4.2), (1.30, 5.0), (0.98, 5.05), (0.54, 4.75)],
+              "bowls": [(0.72, 4.0, 0.042), (0.93, 4.05, 0.042)], "drl": [([(0.56, 4.55), (0.98, 4.82), (1.25, 4.78), (1.25, 4.25), (1.06, 3.55)], 0.014)],
+              "grille": [(0, 2.75), (0.42, 2.75), (0.48, 3.1), (0.49, 4.6), (0.44, 4.85), (0, 4.95)], "grille_fill": ("bars", 6, "metal", SILVER), "grille_frame": ("metal", SILVER, 0.012),
+              "intake": [(0, 0.95), (0.60, 0.95), (0.66, 1.3), (0.56, 1.85), (0, 1.85)], "intake_fill": ("grid", 2, "plastic", GREY),
+              "side_intake": [(0.76, 1.05), (1.02, 1.15), (1.04, 1.9), (0.86, 1.95)], "side_intake_fill": ("bars", 1, "metal", SILVER),
+              "badge": (0, 3.95, 0.044), "plate": 2.25, "hood": 0.64},
+        back={"lamp": [[(0.60, 3.5), (1.0, 3.2), (1.42, 3.4), (1.40, 5.15), (0.94, 5.25), (0.60, 5.0)]],
+              "cells": [([(0.64, 3.7), (0.84, 3.55), (0.84, 4.0), (0.64, 4.05)], "reverse"), ([(0.86, 3.5), (1.38, 3.55), (1.38, 3.8), (0.86, 3.8)], "amber"), ([(0.9, 4.5), (1.36, 4.5), (1.36, 4.8), (0.9, 4.8)], "dark")],
+              "strips": [([(0.64, 4.85), (0.94, 5.05), (1.36, 4.98), (1.38, 4.0), (0.92, 4.0)], 0.014)],
+              "lower": [(0, 0.0), (0.86, 0.0), (0.94, 1.1), (0.70, 1.4), (0, 1.4)], "fins": (0.14, 0.36), "fin_top": 1.2, "exhaust": (0.56,), "plate": 3.05,
+              "plate_field": [(0, 2.55), (0.42, 2.55), (0.45, 3.6), (0, 3.6)], "lines": [[(0, 2.05), (0.55, 2.05), (0.62, 2.6), (0.62, 3.5)], [(0.74, 5.15), (0.76, 5.7)]], "grip": [(0, 0.30, 3.75)]}),
     # Limousine: gestreckt, lange Haube, Schulter steigt, kurzer Kofferraum mit Abrisskante
     "limousine": car(
         color=(0.06, 0.06, 0.07), length=4.73, half_width=0.91, axles=(-1.44, 1.42), radius=0.345, tire=0.245, flare=0.05,
@@ -112,12 +164,22 @@ SPECS = {
         pillars=[(0.30, 0.32, 0.07, "plastic"), (1.42, 1.05, None, "paint")], rear_screen=(0.10, 0.93), bow=(0.12, 0.05),
         spoiler={"kind": "lip", "height": 0.028, "length": 0.12}, trim="chrome",
         seams=[(-0.74, -0.67, 0.6, 6.0), (0.33, 0.33, 0.6, 6.0), (1.02, 1.16, 2.6, 6.0)], door_low=(-0.73, 0.95), handles=[0.18, 0.98],
-        mirror=(-0.48, 0.98), spokes=5, twin=True, rim_color=(0.30, 0.31, 0.33), sidewall=0.075, spoke_w=(0.034, 0.024),
-        face={"intake": 3, "grille": 2, "bars": 3, "chrome": True, "light": (2, 5), "lenses": (2.6, 3.5)},
-        back={"light": 2, "fins": (0.14, 0.36), "exhaust": (0.52,), "band": True}),
+        mirror=(-0.48, 0.98), rim="turbine", rim_color=(0.30, 0.31, 0.33), sidewall=0.075,
+        face={"lamp": [(0.49, 3.55), (0.60, 3.15), (1.06, 3.45), (1.36, 4.55), (1.34, 5.15), (0.98, 5.0), (0.53, 4.7)],
+              "bowls": [(0.72, 4.0, 0.041), (0.92, 4.15, 0.041)], "drl": [([(0.54, 3.85), (0.62, 3.40), (1.04, 3.68), (1.30, 4.65)], 0.014), ([(0.58, 4.55), (0.97, 4.8), (1.28, 4.95)], 0.009)],
+              "grille": [(0, 2.65), (0.36, 2.65), (0.47, 3.3), (0.48, 4.3), (0.42, 4.8), (0, 4.9)], "grille_fill": ("slats", 8, "metal", SILVER), "grille_frame": ("metal", SILVER, 0.014),
+              "intake": [(0, 0.95), (0.58, 0.95), (0.64, 1.25), (0.54, 1.8), (0, 1.8)], "intake_fill": ("bars", 3, "plastic", GREY),
+              "side_intake": [(0.74, 1.0), (1.02, 1.1), (1.06, 1.95), (0.92, 2.05)], "side_intake_fill": ("bars", 1, "metal", SILVER),
+              "badge": (0, 5.25, 0.030), "plate": 2.15, "hood": 0.60},
+        back={"lamp": [[(0.48, 3.85), (1.0, 3.45), (1.38, 3.75), (1.36, 5.05), (0.98, 5.15), (0.50, 4.95)]],
+              "cells": [([(0.52, 4.05), (0.74, 3.88), (0.74, 4.2), (0.52, 4.3)], "reverse"), ([(0.84, 4.35), (1.32, 4.35), (1.32, 4.65), (0.84, 4.65)], "dark")],
+              "strips": [([(0.52, 4.78), (0.98, 4.95), (1.31, 4.88), (1.33, 4.0), (1.0, 3.72), (0.78, 3.95)], 0.013), ([(0.80, 4.25), (1.30, 4.22)], 0.009)],
+              "band": [(0, 4.62), (0.47, 4.62), (0.47, 4.78), (0, 4.78)], "lower": [(0, 0.0), (0.88, 0.0), (0.96, 0.9), (0.76, 1.25), (0, 1.25)], "fins": (0.14, 0.36), "fin_top": 1.1,
+              "exhaust": (0.58,), "pipe_r": 0.045, "pipe_row": 0.62, "plate": 3.05, "plate_field": [(0, 2.55), (0.40, 2.55), (0.44, 3.65), (0, 3.65)],
+              "lines": [[(0, 2.1), (0.62, 2.1), (0.70, 2.6), (0.72, 3.6)], [(0.70, 5.05), (0.72, 5.7)]]}),
     # Geländewagen: höher, aber gestreckt und mit fließendem Heck
     "suv": car(
-        color=(0.45, 0.47, 0.5), length=4.55, half_width=0.935, axles=(-1.36, 1.36), radius=0.385, tire=0.255, flare=0.06, lift=0.08, lip=0.06,
+        color=(0.45, 0.47, 0.5), length=4.55, half_width=0.935, axles=(-1.36, 1.36), radius=0.385, tire=0.255, flare=0.06, lift=0.08,
         arch_gap=0.06, cladding=True,
         rows=rows([0.23, 0.32, 0.56, 0.70, 0.80, 0.865, 0.905], [0.23, 0.32, 0.56, 0.73, 0.83, 0.90, 0.955],
                   [0.24, 0.36, 0.54, 0.76, 0.865, 0.93, 1.02], [0.24, 0.36, 0.54, 0.80, 0.90, 0.97, 1.075],
@@ -128,9 +190,48 @@ SPECS = {
         pillars=[(0.24, 0.26, 0.08, "plastic"), (1.06, 0.98, 0.06, "plastic"), (1.60, 1.30, None, "paint")], hatch=True, rear_screen=(0.14, 0.90),
         spoiler={"kind": "roof", "length": 0.18, "drop": 0.035}, rails=True, splitter=0.03, skirt=0.04,
         seams=[(-0.78, -0.72, 0.9, 6.0), (0.27, 0.27, 0.9, 6.0), (0.98, 1.10, 2.6, 6.0)], door_low=(-0.77, 0.86), handles=[0.12, 0.90],
-        mirror=(-0.56, 1.15), mirror_size=(0.18, 0.14, 0.16), spokes=6, twin=False, rim_color=(0.16, 0.165, 0.18), sidewall=0.095, spoke_w=(0.05, 0.034),
-        face={"intake": 3, "grille": 2, "grille_low": True, "bars": 4, "light": (2, 5), "lenses": (2.6, 3.5)},
-        back={"light": 3, "fins": (0.2,), "exhaust": (0.50,), "band": True}),
+        mirror=(-0.56, 1.15), mirror_size=(0.18, 0.14, 0.16), rim="sechs", rim_color=(0.16, 0.165, 0.18), sidewall=0.095,
+        face={"lamp": [(0.52, 3.9), (0.56, 3.55), (1.04, 3.55), (1.26, 4.2), (1.26, 5.0), (0.96, 5.0), (0.54, 4.85)],
+              "bowls": [(0.74, 4.2, 0.046), (0.94, 4.2, 0.046)], "drl": [([(0.57, 3.72), (1.03, 3.72), (1.20, 4.25), (1.20, 4.8)], 0.018)],
+              "grille": [(0, 2.35), (0.30, 2.35), (0.48, 2.95), (0.50, 4.7), (0.45, 4.95), (0, 5.05)], "grille_fill": ("grid", 4, "gloss", GREY), "grille_frame": ("metal", ANTHRA, 0.020),
+              "intake": [(0, 0.95), (0.66, 0.95), (0.72, 1.3), (0.62, 1.75), (0, 1.75)], "intake_fill": ("bars", 2, "plastic", GREY),
+              "side_intake": [(0.76, 1.95), (1.02, 2.0), (1.06, 2.9), (0.80, 2.8)], "side_intake_fill": ("bars", 1, "light_front", (0.6, 0.62, 0.66)),
+              "inserts": [([(0, 0.25), (0.50, 0.25), (0.56, 0.82), (0, 0.82)], "metal", SILVER)],
+              "badge": (0, 3.9, 0.050), "plate": 2.05, "hood": 0.66, "sensors": ((0.40, 1.95), (1.04, 1.6))},
+        back={"lamp": [[(0.58, 3.7), (0.98, 3.45), (1.36, 3.6), (1.34, 5.1), (0.94, 5.2), (0.58, 4.8)]],
+              "cells": [([(0.62, 3.9), (0.84, 3.78), (0.84, 4.15), (0.62, 4.2)], "reverse"), ([(0.88, 3.7), (1.32, 3.75), (1.32, 4.0), (0.88, 4.0)], "amber")],
+              "strips": [([(0.62, 4.65), (0.94, 5.0), (1.30, 4.95), (1.31, 4.2)], 0.018), ([(0.70, 4.4), (1.27, 4.55)], 0.012)],
+              "band": [(0, 4.3), (0.57, 4.3), (0.57, 4.6), (0, 4.6)], "lower": [(0, 0.0), (0.98, 0.0), (1.06, 1.7), (0.60, 1.9), (0, 1.9)], "fins": (0.2, 0.45), "fin_top": 1.2,
+              "exhaust": (0.56,), "pipe_r": 0.045, "plate": 3.1, "plate_field": [(0, 2.65), (0.42, 2.65), (0.46, 3.7), (0, 3.7)],
+              "lines": [[(0, 2.2), (0.52, 2.2), (0.60, 2.8), (0.60, 3.7)], [(0.74, 5.05), (0.76, 5.7)]], "grip": [(0, 0.28, 3.95)], "sensors": ((0.45, 1.2), (0.92, 1.3))}),
+    # Minivan: Familienbus mit Fenstern rundum, Schiebetüren mit Laufschiene, drei Sitzreihen, Reling
+    "minivan": car(
+        color=(0.13, 0.22, 0.27), length=4.77, half_width=0.94, axles=(-1.55, 1.42), radius=0.35, tire=0.235, flare=0.045, lift=0.03,
+        rows=rows([0.18, 0.27, 0.50, 0.66, 0.76, 0.83, 0.87], [0.18, 0.27, 0.50, 0.70, 0.80, 0.88, 0.935],
+                  [0.19, 0.30, 0.46, 0.72, 0.86, 0.94, 1.03], [0.19, 0.30, 0.46, 0.74, 0.88, 0.97, 1.07],
+                  [0.23, 0.35, 0.58, 0.76, 0.92, 1.03, 1.10], [0.24, 0.36, 0.59, 0.77, 0.93, 1.04, 1.11]),
+        light_slant_f=0.06, corner_f=0.45, corner_r=0.24, nose=0.45, tail=0.26, trim="chrome",
+        front_curve=[0.0, 0.012, 0.045, 0.13, 0.25], rear_curve=[0.0, 0.004, 0.015, 0.045, 0.11],
+        inset_front=[0.07, 0.015, 0.0, 0.015, 0.06, 0.11, 0.18], inset_rear=[0.08, 0.02, 0.0, 0.01, 0.008, 0.015, 0.02],
+        inset_side=[0.05, 0.018, 0.032, 0.0, 0.014, 0.025, 0.05],
+        roof=[(-1.66, 1.04), (-0.62, 1.66), (-0.05, 1.745), (1.05, 1.755), (1.96, 1.69), (2.26, 1.12)], win_y=(1.12, 1.68),
+        cabin_k=0.94, tumble=0.21, frame=0.05, belt=0.03, roof_crown=0.035, screen=(0.06, 0.94), rear_screen=(0.20, 0.93), bow=(0.12, 0.02), hatch=True,
+        pillars=[(-1.06, -0.90, 0.045, "paint"), (-0.30, -0.30, 0.10, "plastic"), (0.80, 0.80, 0.09, "plastic"), (1.92, 1.76, None, "paint")],
+        spoiler={"kind": "roof", "length": 0.13, "drop": 0.03}, splitter=0.03, skirt=0.035, rails=True, rail_color=SILVER, panorama=(0.18, 0.52),
+        seams=[(-1.05, -1.01, 0.9, 6.0), (-0.25, -0.25, 0.9, 6.0), (0.86, 0.86, 1.9, 6.0)], door_low=(-1.04, 0.85), handles=[-0.37, -0.12],
+        slide_rail=[(0.95, 1.84, 5.35)], fuel_at=(1.72, 4.55), mirror=(-0.98, 1.21), mirror_size=(0.19, 0.17, 0.16), rim="doppel", sidewall=0.09,
+        face={"lamp": [(0.50, 4.2), (0.56, 3.75), (1.04, 3.85), (1.34, 5.0), (1.34, 5.55), (1.02, 5.2), (0.54, 4.75)],
+              "bowls": [(0.70, 4.22, 0.038), (0.87, 4.30, 0.038), (1.02, 4.5, 0.034)], "drl": [([(0.53, 4.05), (0.60, 3.88), (1.03, 4.0), (1.29, 5.1)], 0.013), ([(0.56, 4.68), (1.0, 5.02), (1.28, 5.35)], 0.009)],
+              "grille": [(0, 2.3), (0.44, 2.3), (0.56, 2.9), (0.48, 4.5), (0, 4.65)], "grille_fill": ("bars", 5, "metal", SILVER), "grille_frame": ("metal", SILVER, 0.013),
+              "intake": [(0, 0.85), (0.66, 0.85), (0.72, 1.2), (0.62, 1.65), (0, 1.65)], "intake_fill": ("bars", 2, "plastic", GREY),
+              "side_intake": [(0.80, 1.05), (1.02, 1.1), (1.05, 2.35), (0.92, 2.45)], "side_intake_fill": ("bars", 1, "light_front", (0.6, 0.62, 0.66)),
+              "badge": (0, 5.05, 0.036), "plate": 1.95, "hood": 0.62, "sensors": ((0.62, 2.0),)},
+        back={"lamp": [[(0.66, 3.75), (0.84, 3.55), (1.10, 2.95), (1.42, 3.1), (1.40, 5.75), (1.08, 5.8), (0.96, 4.45), (0.66, 4.3)]],
+              "cells": [([(1.10, 3.15), (1.36, 3.2), (1.36, 3.6), (1.08, 3.6)], "reverse"), ([(1.10, 5.2), (1.35, 5.2), (1.35, 5.5), (1.12, 5.5)], "amber")],
+              "strips": [([(0.69, 4.02), (1.0, 3.95), (1.16, 4.6), (1.20, 5.6)], 0.015), ([(1.12, 3.9), (1.35, 4.0), (1.35, 5.0)], 0.012)],
+              "band": [(0, 3.95), (0.65, 3.95), (0.65, 4.15), (0, 4.15)], "lower": [(0, 0.0), (0.94, 0.0), (1.0, 1.3), (0.70, 1.55), (0, 1.55)], "fins": (0.25,), "fin_top": 1.2,
+              "exhaust": (), "plate": 2.85, "plate_field": [(0, 2.4), (0.42, 2.4), (0.45, 3.4), (0, 3.4)],
+              "lines": [[(0, 1.85), (0.70, 1.85), (0.82, 2.4), (0.84, 3.5)], [(0.98, 4.5), (1.02, 5.8)]], "grip": [(0, 0.24, 3.65)], "sensors": ((0.45, 1.1), (1.0, 1.8))}),
     # Transporter: kurze Schnauze, Dach steigt in einem Zug, breite Spur
     "van": car(
         color=(0.92, 0.92, 0.9), length=5.45, half_width=1.0, axles=(-1.72, 1.55), radius=0.36, tire=0.245, flare=0.045, lift=0.04,
@@ -142,12 +243,22 @@ SPECS = {
         inset_rear=[0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], inset_side=[0.05, 0.015, 0.03, 0.0, 0.01, 0.018, 0.03],
         plan=[(0.0, 0.92), (0.42, 0.96), (1.0, 1.0), (1.6, 0.995), (-1.6, 0.995), (-0.9, 1.0), (-0.16, 0.99), (-0.001, 0.97)],
         roof=[(-1.93, 1.13), (-1.02, 1.95), (-0.35, 2.12), (1.0, 2.16), (2.55, 2.12), (2.68, 1.17)], win_y=(1.2, 1.95),
-        cabin_k=0.955, tumble=0.10, crown=0.05, frame=0.06, belt=0.035, roof_crown=0.05, screen=(0.06, 0.93), rear_screen=(0.36, 0.92), bow=(0.12, 0.0),
+        cabin_k=0.955, tumble=0.10, crown=0.05, frame=0.06, belt=0.035, roof_crown=0.034, screen=(0.06, 0.93), rear_screen=(0.36, 0.92), bow=(0.12, 0.0),
         pillars=[(-0.42, -0.42, None, "paint")], splitter=0.03, skirt=0.03,
         seams=[(-1.22, -1.22, 0.6, 6.0), (-0.36, -0.36, 0.6, 6.0), (0.90, 0.90, 0.9, 6.0)], door_low=(-1.2, 0.9), handles=[-0.52, -0.22],
-        mirror=(-1.36, 1.34), mirror_size=(0.18, 0.26, 0.15), spokes=6, rim_color=(0.35, 0.36, 0.38), sidewall=0.11, spoke_w=(0.05, 0.04),
-        face={"intake": 3, "grille": 2, "bars": 3, "light": (2, 5), "lenses": (2.6, 3.5)},
-        back={"light": 4, "tall": False, "split": False, "diffuser": False, "exhaust": (), "wrap": True}),
+        mirror=(-1.36, 1.34), mirror_size=(0.18, 0.26, 0.15), rim="stahl", rim_color=(0.35, 0.36, 0.38), sidewall=0.11,
+        face={"lamp": [(0.55, 3.35), (0.70, 3.1), (1.04, 3.2), (1.24, 4.2), (1.30, 5.35), (1.10, 5.45), (0.86, 4.7), (0.56, 4.3)],
+              "bowls": [(0.76, 3.82, 0.052), (0.99, 4.0, 0.052)], "drl": [([(0.60, 3.5), (0.72, 3.30), (1.0, 3.38), (1.18, 4.2), (1.24, 5.2)], 0.016)],
+              "blink": [([(1.14, 5.2), (1.0, 4.75)], 0.018)],
+              "grille": [(0, 3.05), (0.46, 3.05), (0.50, 3.4), (0.49, 4.1), (0, 4.2)], "grille_fill": ("bars", 3, "plastic", GREY), "grille_frame": ("plastic", GREY, 0.016),
+              "intake": [(0, 0.9), (0.62, 0.9), (0.68, 1.3), (0.60, 2.0), (0, 2.0)], "intake_fill": ("bars", 3, "plastic", GREY),
+              "side_intake": [(0.78, 1.1), (1.0, 1.15), (1.02, 1.8), (0.82, 1.8)], "side_intake_fill": ("bars", 1, "light_front", (0.6, 0.62, 0.66)),
+              "badge": (0, 4.75, 0.052), "plate": 2.5, "hood": 0.74},
+        back={"lamp": [[(0.90, 2.6), (1.14, 2.6), (1.14, 5.7), (0.90, 5.7)]],
+              "cells": [([(0.93, 2.75), (1.11, 2.75), (1.11, 3.35), (0.93, 3.35)], "reverse"), ([(0.93, 4.6), (1.11, 4.6), (1.11, 5.0), (0.93, 5.0)], "amber")],
+              "strips": [([(0.93, 3.6), (1.11, 3.6), (1.11, 4.4), (0.93, 4.4), (0.93, 3.62)], 0.014)],
+              "lower": [(0, 0.0), (1.02, 0.0), (1.06, 1.25), (0, 1.25)], "fins": (), "exhaust": (), "plate": 1.95, "lines": [[(0, 1.4), (0.86, 1.4), (0.86, 5.8)]],
+              "sensors": ((0.4, 0.8), (0.9, 0.8))}),
 }
 SPECS["taxi"] = dict(SPECS["limousine"], color=(0.9, 0.78, 0.12), taxi=True, rim_color=(0.42, 0.43, 0.45),
-                     spoiler=None, back=dict(SPECS["limousine"]["back"], exhaust=(0.52,)))
+                     spoiler=None, rim="stern", panorama=None)

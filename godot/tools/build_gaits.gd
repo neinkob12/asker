@@ -51,6 +51,8 @@ var ap: AnimationPlayer
 var ids := {}
 var rest := {}                     # Ruhelage (Skelettraum)
 var hang := {}                     # Arme hängend, relativ zum Brustkorb: Basis je Knochen
+const LOOSE := {"DEF-f_index": 0.2, "DEF-f_middle": 0.26, "DEF-f_ring": 0.32, "DEF-f_pinky": 0.36, "DEF-thumb": 0.25}
+const THUMB_GAP := 0.3                # Winkel zwischen Daumen und Zeigefinger bei lockerer Hand (Bogenmaß)
 var fingers := {}                  # lokale Drehung der Finger: "loose" und "fist"
 var paths := {}
 var worst := 0.0
@@ -68,8 +70,27 @@ func _initialize() -> void:
 	for k in src.get_track_count():
 		paths[String(src.track_get_path(k)).get_slice(":", 1)] = src.track_get_path(k)
 	_load_hang(src)
-	fingers["loose"] = _finger_pose(src, 0.0)
 	fingers["fist"] = _finger_pose(ap.get_animation("Sprint"), 0.0)
+	# Lockere Hand: Im Clip der Bibliothek stehen Daumen und Zeigefinger gegeneinander (sieht aus wie „OK“). Deshalb aus der Ruhelage
+	# (gestreckt) ein Stück Richtung Faust, zum kleinen Finger hin mehr, der Daumen legt sich seitlich an.
+	fingers["loose"] = {}
+	for n: String in fingers["fist"]:
+		var t := 0.0
+		for f: String in LOOSE:
+			if n.begins_with(f):
+				t = float(LOOSE[f])
+		fingers["loose"][n] = sk.get_bone_rest(ids[n]).basis.get_rotation_quaternion().slerp(fingers["fist"][n], t)
+	sk.reset_bone_poses()
+	for side: String in ["L", "R"]:       # Daumen Richtung Zeigefinger drehen, bis nur ein kleiner Winkel bleibt
+		var base := "DEF-thumb.01." + side
+		if not ids.has(base):
+			continue
+		var g := _gp(_id(base))
+		var tip := (_gp(_id("DEF-thumb.03." + side)).origin - g.origin).normalized()
+		var along := (_gp(_id("DEF-f_index.02." + side)).origin - _gp(_id("DEF-hand." + side)).origin).normalized()
+		g.basis = Basis(tip.cross(along).normalized(), maxf(tip.angle_to(along) - THUMB_GAP, 0.0)) * g.basis
+		_sp(_id(base), g)
+		fingers["loose"][base] = sk.get_bone_pose_rotation(ids[base])
 	var lib := AnimationLibrary.new()
 	var strides := {}
 	for n in GAITS:
@@ -80,6 +101,9 @@ func _initialize() -> void:
 		print("%-10s Schritt %.2f m, Bein höchstens %.1f %% überstreckt" % [n, g["stride"], maxf(worst - 1.0, 0.0) * 100.0])
 	lib.add_animation("Stand", _bake(6.0, 24, func(t: float) -> void: _stand(t, 1.0, 1.0), "loose"))
 	lib.add_animation("Stand_R", _bake(6.0, 24, func(t: float) -> void: _stand(t, -1.0, 1.0), "loose"))
+	lib.add_animation("Stand_Even", _bake(6.0, 24, func(t: float) -> void: _stand(t, 0.30, 1.0), "loose"))      # Gewicht fast auf beiden Beinen
+	# Schwere halten die Arme weiter vom Bauch
+	lib.add_animation("Stand_Heavy", _bake(6.0, 24, func(t: float) -> void: _stand(t, -0.7, 1.0, true, 7.0), "loose"))
 	lib.add_animation("Stand_Old", _bake(6.0, 24, func(t: float) -> void: _stand(t, 0.35, 0.0), "loose"))
 	lib.add_animation("Talk", _talk())
 	lib.add_animation("Stumble", _stumble())
@@ -418,26 +442,28 @@ func _arm_cover(s: String, t: float) -> void:
 
 ## Gewicht auf einem Bein (`lean` 1 = links, -1 = rechts, 0 = beide), Arme locker. Die Füße stehen in allen Ständen an derselben Stelle,
 ## darum lässt sich zwischen ihnen mischen: Das Gewicht wandert, die Füße nicht.
-func _stand(t: float, lean: float, loose: float, arms := true) -> void:
+func _stand(t: float, lean: float, loose: float, arms := true, wide := 0.0) -> void:
 	var w := sin(TAU * t)
-	var x := lean * 0.050 + w * 0.006
+	var x := lean * 0.044 + w * 0.005
 	var old := 1.0 - loose
 	var fwd := old * 9.0
-	var hy := 0.9165 - absf(lean) * 0.002 - old * 0.013
+	var hy := 0.9110 - absf(lean) * 0.002 - old * 0.013
 	var hr: Transform3D = rest["DEF-hips"]
+	# Becken sinkt auf der entlasteten Seite, Brust und Schultern gleichen aus
 	_sp(_id("DEF-hips"), Transform3D(_deg(-1.5 + fwd * 0.3, lean * 4.0, lean * 4.5) * hr.basis.orthonormalized(), Vector3(x, hy, hr.origin.z + 0.004)))
 	_set_rot("DEF-spine.001", _deg(-1.0 + fwd * 0.6, lean * 3.0, lean * 1.0))
 	_set_rot("DEF-spine.002", _deg(1.0 + fwd, lean * 1.0, -lean * 2.0 - w * 0.3))
 	_set_rot("DEF-spine.003", _deg(2.0 + fwd * 1.2, -lean * 1.5, -lean * 3.0 - w * 0.5))
 	_set_rot("DEF-neck", _deg(9.0 + fwd * 1.5, -lean * 1.0, -lean * 1.0))
 	_set_rot("DEF-head", _deg(1.0 + fwd * 0.3, w * 1.5, lean * 1.0))
+	var foot: Vector3 = (rest["DEF-foot.L"] as Transform3D).origin
 	for s in SIDES:
 		var sg: float = SIDES[s]
-		# rechter Fuß etwas vorn, beide leicht nach außen
-		var z := -0.012 if s == "L" else 0.050
-		_leg(s, Vector3(sg * 0.108, (rest["DEF-foot.L"] as Transform3D).origin.y, z + (rest["DEF-foot.L"] as Transform3D).origin.z), 0.0, 0.0, sg * (9.0 if s == "L" else 15.0))
+		# Das entlastete Bein steht etwas weiter vorn und dreht nach außen, das Standbein steht fast gerade unter der Hüfte
+		var free := clampf(0.5 - 0.5 * sg * lean, 0.0, 1.0)
+		_leg(s, Vector3(sg * (0.082 + 0.010 * free), foot.y, foot.z - 0.010 + 0.052 * free), 0.0, 0.0, sg * (8.0 + 8.0 * free))
 		if arms:
-			_arm(s, 1.0 + fwd * 1.1 + w * 0.8, 6.0 + sg * lean * 2.0, 17.0 + old * 14.0 + sg * 2.0, 18.0)
+			_arm(s, 1.0 + fwd * 1.1 + w * 0.8 + free * 2.0, 6.5 + wide + old * 3.0 + sg * lean * 1.5, 16.0 + old * 14.0 + free * 5.0, 10.0, -1.5)
 
 
 ## Reden: Stand mit Gewicht rechts, Arme und Hände aus dem Clip der Bibliothek.

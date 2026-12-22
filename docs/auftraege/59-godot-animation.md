@@ -1,6 +1,6 @@
 # Auftrag 59: Animation neu (Godot-Spiel)
 
-Stand: Plan vom 22.12.2026, noch nicht begonnen. Auftrag 58 ist die Gegenstände-Probe (eigene Session).
+Stand: Schritt 0 „Fundament“ gebaut (22.12.2026), wartet auf das Ja des Spielers; Schritte „Körper“ und „Ego“ noch nicht begonnen. Auftrag 58 ist die Gegenstände-Probe (eigene Session).
 
 ## Wunsch des Spielers
 
@@ -86,6 +86,30 @@ müssen komplett überarbeitet werden.“ Vorbild sind große Spiele (GTA 6).
 **Absprachen:** Keine Session ändert Dateien der anderen; gemeinsame Werkzeuge aus Schritt 0 ändern nur nach Nachricht. `pedestrian.gd` gehört
 A; braucht B dort etwas (Wurf, Übergabe), schreibt B es A. Eigene Zweige, je ein
 Draft-PR auf main, nacheinander gemergt. Agents: Opus 5.6 auf Mittel, höchstens zwei gleichzeitig, kurze Aufträge.
+
+## Ergebnis Schritt 0 (22.12.2026)
+
+Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
+
+- **Werkzeug:** `tools/build_mocap.py` holt die Aufnahmen, überträgt sie auf unser Skelett und schreibt `mocap.res` (92 Clips, rund 1,2 MB).
+- **Quellen:** 100STYLE (Gehen, Joggen, Rennen, Stehen), Quaternius UAL 2 (Handlungen) und neu EMM („Environment-aware Motion Matching“,
+  CC BY 4.0, zenodo.org/records/17220516) für Loslaufen, Anhalten und Drehen: das fehlt in 100STYLE. CMU wurde nicht gebraucht.
+- **Film:** `tools/film_anim.gd` (eine Figur, alt neben neu) und `tools/film_street.gd` (neun Passanten im Betrieb).
+- **Rennen neu** (Rückmeldung des Spielers: zu gebückt, Beine zu geknickt): aus Messpunkten echter Läufer (Maus u. a., CC0), siehe
+  `godot/docs/animation.md`, Abschnitt „Rennen aus Messpunkten“.
+- **Eingeschaltet** (Ja des Spielers, 22.12.2026): Gehen, Joggen, Rennen und Stehen der Leute mit Aufnahmen, 20 Gangstile. `-- --anim=alt` schaltet zurück.
+- **Nennung:** Seite „Mitwirkende“ im Hauptmenü und Pausenmenü (`scripts/credits.gd`).
+- **Prüfung:** `check_mocap` (595 Prüfungen). Beim Bau gefunden: Alte Leute rutschten im langsamen Gehen um 35 %, weil das Spiel dort zur Hälfte
+  den Stand einmischte; jetzt 6 %.
+- **Grün:** `check_figures`, `check_body`, `check_anim`, `check_riders`, `check_carjack`, `check_saves`, `check_ui_input`, `check_together`,
+  `check_mocap`, `load_all` (eine alte Warnung in `game/markers.gd`). `check_body` erlaubt beim Gehen mit Aufnahmen gebeugte
+  Arme (Stil der Person), nur das alte Gehen muss sie hängen lassen.
+- **Mit den neuen 3D-Modellen (PR 175) probiert:** `check_mocap` 605/0, Gehen und Rennen als Film angesehen, passt ohne Änderung.
+- **Schwankt schon auf main:** `check_stream` („nach dem Durchqueren“) fiel in vier Läufen auf main dreimal durch, auf diesem Zweig zweimal.
+- **Leistung** (ohne Grafikkarte, ms je Bild im Mittel, `perf_stress`): ruhig 9,4 alt und 7,9 neu, Menge 16,1 und 12,9, Schüsse 17,8 und 15,4. Der
+  Unterschied liegt im Rauschen (vor der Änderung 7,7, 14,4, 15,6); Speicher rund 6 MB mehr. Keine Bildrate auf echter Grafikkarte gemessen.
+- **Offen für „Körper“:** Loslaufen, Anhalten, Drehen und die Handlungen sind nur als Film gezeigt, nicht eingebaut; Filme mit den neuen
+  Körpern aus Auftrag 60 wiederholen; Handy und Gehstock in die Hand geben, dann passen die Telefon- und Stock-Gänge.
 
 ## Regeln
 

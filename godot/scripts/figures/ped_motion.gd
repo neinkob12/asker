@@ -14,6 +14,9 @@ var pace := 1.0                          # Tempo auf der Flucht, Faktor auf Pede
 var clips := {}
 var strides := [1.3, 2.0, 2.9]
 var body_scale := 1.0
+var mocap_speed := 0.0                   # > 0: aufgenommene Bewegungen, Faktor des Stils auf das Gehtempo (`MocapStyle`)
+var panic_stride := 2.5
+var slow_gain := 1.0                     # Stile mit kurzen Schritten (alte Leute) sind schon bei kleinem Tempo ganz im Gehen
 var cadence := 0.0                       # Doppelschritte je Sekunde (für Prüfungen)
 var ready := 0.0                         # 0 entspannter Stand .. 1 Kampfstellung (Clip „Idle“ der Bibliothek)
 var panic := 0.0                         # 0 normales Rennen .. 1 Fluchthaltung
@@ -40,14 +43,27 @@ func setup(look: Dictionary) -> void:
 		pace *= FiguresBalance.FLEE_PACE_OLD
 	elif heavy:
 		pace *= FiguresBalance.FLEE_PACE_HEAVY
+	# Standbein links, rechts oder fast gleich verteilt: ein Wurf, fest aus dem Seed
+	var side := 0.0 if old else rng.randf()
+	var stand := "Stand" if side < 0.4 else ("Stand_R" if side < 0.8 else "Stand_Even")
+	if heavy:
+		stand = "Stand_Heavy"
+	if not LIB.has_animation(stand):
+		stand = "Stand"
 	clips = {
-		"stand": "Stand_Old" if old else ("Stand" if rng.randf() < 0.5 else "Stand_R"),
+		"stand": "Stand_Old" if old else stand,
 		"walk": "Walk_Old" if old else "Walk",
 		"jog": "Run_Old" if old else "Jog",
 		"run": "Run_Old" if old else "Run",
 	}
 	var st: Dictionary = LIB.get_meta("stride")
 	strides = [float(st[clips["walk"]]), float(st[clips["jog"]]), float(st[clips["run"]])]
+	if MocapStyle.enabled():                 # Auftrag 59: aufgenommene Bewegungen statt der gebauten (`--anim=alt` schaltet zurück)
+		var m := MocapStyle.of(look)
+		clips = m["clips"]
+		strides = m["strides"]
+		mocap_speed = m["speed"]
+		slow_gain = maxf(1.0, FiguresBalance.FULL_WALK_SPEED / (float(strides[0]) * 0.75))
 
 
 func bind(nodes: Dictionary) -> void:
@@ -74,9 +90,12 @@ func stride_at(gait: float) -> float:
 
 ## Setzt Mischung und Takt im Baum. Gibt die neue Mischung zurück.
 func drive(tree: AnimationTree, gait: float, speed: float, fighting: bool, delta: float) -> float:
-	gait = move_toward(gait, gait_for(speed), FiguresBalance.GAIT_RATE * delta)
+	gait = move_toward(gait, gait_for(maxf(speed, minf(speed * slow_gain, FiguresBalance.FULL_WALK_SPEED))), FiguresBalance.GAIT_RATE * delta)
 	tree.set(PedAnim.P_GAIT, gait)
-	cadence = clampf(speed / maxf(stride_at(gait), 0.12), FiguresBalance.CADENCE_MIN, FiguresBalance.CADENCE_MAX)
+	var stride := stride_at(gait)
+	if mocap_speed > 0.0 and panic > 0.0:     # die Fluchthaltung hat eine andere Schrittlänge als das aufgenommene Rennen
+		stride = lerpf(stride, panic_stride * body_scale, panic * clampf(gait - 2.0, 0.0, 1.0))
+	cadence = clampf(speed / maxf(stride, 0.12), FiguresBalance.CADENCE_MIN, FiguresBalance.CADENCE_MAX)
 	tree.set(PedAnim.P_SPEED, lerpf(1.0, cadence, clampf(gait * 4.0, 0.0, 1.0)))
 	var want_ready := 1.0 if fighting else 0.0
 	if ready != want_ready:
@@ -110,6 +129,11 @@ func begin_flee(shots: bool) -> void:
 	if panic < 0.05 and _nodes.has("panic"):
 		panic_kind = kind
 		(_nodes["panic"] as AnimationNodeAnimation).animation = StringName("gait/" + kind)
+		if mocap_speed > 0.0:
+			var wild := kind == "Run_Flail"
+			panic_stride = float(((MocapStyle.library() if wild else LIB).get_meta("stride") as Dictionary)["Run_Panic" if wild else kind])
+			if wild:
+				(_nodes["panic"] as AnimationNodeAnimation).animation = &"mocap/Run_Panic"
 	panic_want = 1.0
 	panic_left = rng.randf_range(FiguresBalance.PANIC_MIN, FiguresBalance.PANIC_MAX)
 

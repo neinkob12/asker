@@ -7,7 +7,7 @@ const BASES := ["clinker", "granite", "stone", "wood", "planks", "plaster", "pai
 const GOODS := ["fruit", "flowers", "clothes", "board", "papers", "bargain", "stack", "crates", "socks", "hedge"]
 const MAX_FRONT_TRIS := 6500             # eine Front allein
 const MAX_CELL_MS := 6.0                  # ein Schritt im Bild (Ziel 2 ms, hier Luft für langsame Prüfrechner)
-const MAX_CITY_BYTES := 6500000
+const MAX_CITY_BYTES := 8500000          # seit Auftrag 59 runde Stühle, Obst und Auslagen (vorher 6,5 MB)
 
 var slowest := 0.0
 var ok := 0
@@ -85,7 +85,7 @@ func _check_pieces(s: ShopFronts) -> void:
 		var model := FrontModels.mesh(p["kind"], int(p["variant"])).get_aabb()
 		var gap := (box.position - model.position).abs() + (box.end - model.end).abs()
 		_t(maxf(gap.x, maxf(gap.y, gap.z)) < 0.09, "%s im Netz wie das Modell (%s, %s)" % [p["kind"], box, model])
-		_t(count == (120 if p["kind"] == "chair" else count) and count > 60, "%s: %d Ecken" % [p["kind"], count])
+		_t(count == (580 if p["kind"] == "chair" else count) and count > 60, "%s: %d Ecken" % [p["kind"], count])
 		chairs += int(p["kind"] == "chair")
 	_t(chairs == want and s.pieces.size() == want + s.tables.size(), "alle Stühle und Tische sind einzeln da (%d Stühle, %d Tische)" % [chairs, s.tables.size()])
 	var crates := 0
@@ -137,8 +137,10 @@ func _check_file(path: String, shops: Dictionary, min_goods: int) -> void:
 			var n := (verts[index[k + 2]] - a).cross(verts[index[k + 1]] - a)
 			var o := index[k] * 4
 			var d := Vector3(extra[o] - 128, extra[o + 1] - 128, extra[o + 2] - 128)
-			if n.length() > 2e-4 and n.normalized().dot(d.normalized()) < 0.6:       # winzige Flächen kippen durch das Runden der Lage
+			if n.length() > 2e-4 and n.normalized().dot(d.normalized()) < 0.4:       # winzige Flächen kippen durch das Runden der Lage, runde Ware hat gemittelte Normalen
 				wrong += 1
+				if wrong < 4:
+					print("    falsch: %s n %s daten %s farbe %s" % [a, n.normalized(), d.normalized(), (arr[Mesh.ARRAY_CUSTOM0] as PackedByteArray).slice(o, o + 4)])
 		_t(wrong == 0, "Umlauf und Normale passen (%d falsch)" % wrong)
 	if not shops.is_empty():
 		_check_pieces(s)

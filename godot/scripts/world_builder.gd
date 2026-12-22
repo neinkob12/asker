@@ -41,8 +41,7 @@ func build() -> void:
 	_add_gate_and_plaza()
 	_add_shore_and_signs()
 	_add_props()
-	_add_facade_parts()
-	_add_facade_kit()
+	_add_facades()
 	stats["shopfront"] = Shopfront.build(self, placement, stream)
 	_add_shop_fronts()
 	_add_trees()
@@ -288,13 +287,16 @@ func _furniture_nodes() -> Node3D:
 	return props_scene
 
 
-func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
+## `smooth`: Möbel aus tools/build_props.py bringen weiche Normalen mit (Auftrag 59), alles andere bleibt flach geschattet.
+func _fix_prop_materials(mesh: ArrayMesh, smooth := false) -> ArrayMesh:
 	for s in mesh.get_surface_count():
 		var m := mesh.surface_get_material(s) as StandardMaterial3D
 		if m == null:
 			continue
 		if m.resource_name == "light":
 			Mats.register_emissive(m, 0.05, 3.0)
+		elif smooth and m.resource_name != "glass":
+			mesh.surface_set_material(s, Mats.prop_from(m))
 		elif m.resource_name == "glass":
 			m.metallic_specular = 0.9
 		elif m.resource_name == "pane":            # getönte Scheibe: durchsichtig, spiegelt den Himmel (Treppen und Pavillon der U-Bahn)
@@ -325,8 +327,10 @@ func _add_props() -> void:
 			push_warning("Möbel fehlt: %s" % model)
 			continue
 		# Laternen sind Bogenlampen (Auftrag 56, square.py): der Schirm hängt LAMP_HEAD vor dem Mast zur Straße hin
-		var arc: bool = model == "lantern" and _arc_lamp != null
-		var mesh := _fix_prop_materials(_arc_lamp if arc else node.mesh as ArrayMesh)
+		# (tools/build_props.py, `lantern_arc`; die aus square.glb ist nur die Reserve)
+		var fine := furn.get_node_or_null("lantern_arc") as MeshInstance3D if model == "lantern" else null
+		var arc: bool = fine != null or (model == "lantern" and _arc_lamp != null)
+		var mesh := _fix_prop_materials(fine.mesh as ArrayMesh, true) if fine != null else _fix_prop_materials(_arc_lamp if arc else node.mesh as ArrayMesh, not arc)
 		var list: Array = groups[model]
 		var aabb := mesh.get_aabb()
 		var is_phys := PhysProps.is_physical(model)
@@ -383,110 +387,12 @@ func _add_props() -> void:
 	_add_lamp_glows(root, lamp_heads)
 
 
-## Bauteile der Fassaden (Balkone, Schornsteine, Fallrohre): je Teil ein MultiMesh, Lage aus placement["facade"].
-## Eintrag: [Name, x, y, z, tx, tz, nx, nz], Basis = (Wandrichtung, hoch, heraus).
-func _add_facade_parts() -> void:
-	var items: Array = placement.get("facade", [])
-	if items.is_empty():
-		return
-	var scene := (load("res://assets/props/facade_parts.glb") as PackedScene).instantiate() as Node3D
-	var root := Node3D.new()
-	root.name = "Fassadenteile"
-	add_child(root)
-	var by_part := {}
-	for item in items:
-		var part_key: String = item[0]
-		if not by_part.has(part_key):
-			by_part[part_key] = []
-		by_part[part_key].append(item)
-	for part_name in by_part:
-		var node := scene.get_node_or_null(part_name) as MeshInstance3D
-		if node == null:
-			push_warning("Bauteil fehlt: %s" % part_name)
-			continue
-		var mesh := node.mesh as ArrayMesh
-		for s in mesh.get_surface_count():
-			var m := mesh.surface_get_material(s) as StandardMaterial3D
-			if m:
-				mesh.surface_set_material(s, Mats.flat_from(m))
-		var list: Array = by_part[part_name]
-		var by_cell := {}
-		for it in list:
-			var ck := StreamCells.key_of(Vector3(it[1], 0.0, it[3]), StreamBalance.CELL)
-			if not by_cell.has(ck):
-				by_cell[ck] = []
-			(by_cell[ck] as Array).append(it)
-		var range_end := StreamBalance.FACADE_PIPE_RANGE if part_name.begins_with("pipe") else StreamBalance.FACADE_PART_RANGE
-		for ck in by_cell:
-			var cell_items: Array = by_cell[ck]
-			var first := Vector3(cell_items[0][1], cell_items[0][2], cell_items[0][3])
-			stream.add_lazy(first, func() -> void:
-				var xfs: Array = cell_items.map(func(it: Array) -> Transform3D:
-					return Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])), Vector3(it[1], it[2], it[3])))
-				var mmi := multimesh_node("%s_%d_%d" % [part_name, ck.x, ck.y], mesh, xfs)
-				_set_range(mmi, range_end)
-				root.add_child(mmi)
-				stream.add_visual(mmi, first))
-	scene.free()
-
-
-const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
-const KIT_CELL := StreamBalance.CELL   # Zellen der Fassadenteile (MultiMesh je Art und Zelle): gleich den Zellen des Streamers, damit kein Teil über zwei Zellen reicht
 const BARGE_SPEED := 3.2            # Frachtschiff auf dem Rhein, m/s
-const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
-const KIT_RANGE_DORMER := 130.0
-## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
-## float32: Art, x, y, z, Drehung um Y, Breitenfaktor), Modelle aus assets/world/facade_kit.glb.
-func _add_facade_kit() -> void:
-	var f := FileAccess.open("res://data/facade_instances.bin", FileAccess.READ)
-	if f == null:
-		return
-	var data := f.get_buffer(f.get_length()).to_float32_array()
-	f.close()
-	var scene := (load("res://assets/world/facade_kit.glb") as PackedScene).instantiate() as Node3D
-	var meshes := {}
-	for kind in KIT_KINDS:
-		var node := scene.get_node_or_null(kind) as MeshInstance3D
-		if node == null:
-			push_warning("Fassadenteil fehlt: %s" % kind)
-			continue
-		var mesh := node.mesh as ArrayMesh
-		for s in mesh.get_surface_count():
-			var m := mesh.surface_get_material(s) as StandardMaterial3D
-			if m:
-				mesh.surface_set_material(s, Mats.flat_from(m))
-		meshes[kind] = mesh
-	var cells := {}   # "kind|i|j" -> Array of Transform3D
-	var count := floori(data.size() / 6.0)
-	for n in count:
-		var k := int(data[n * 6])
-		var x := data[n * 6 + 1]
-		var z := data[n * 6 + 3]
-		var key := "%d|%d|%d" % [k, floori(x / KIT_CELL), floori(z / KIT_CELL)]
-		if not cells.has(key):
-			cells[key] = []
-		var xf_basis := Basis(Vector3.UP, data[n * 6 + 4]).scaled_local(Vector3(data[n * 6 + 5], 1.0, 1.0))
-		(cells[key] as Array).append(Transform3D(xf_basis, Vector3(x, data[n * 6 + 2], z)))
-	var root := Node3D.new()
-	root.name = "Fassadenkit"
-	add_child(root)
-	for key in cells:
-		var kind: String = KIT_KINDS[int(key.split("|")[0])]
-		if not meshes.has(kind):
-			continue
-		var list: Array = cells[key]
-		var first := (list[0] as Transform3D).origin
-		stream.add_lazy(first, func() -> void:
-			var mmi := multimesh_node(kind, meshes[kind], list)
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
-			# Überblenden statt Aufpoppen: am Rand der Sichtweite löst sich das Teil in einem Streifen von 10 m auf (Dither).
-			mmi.visibility_range_end_margin = 10.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			root.add_child(mmi)
-			stream.add_visual(mmi, first))
-		stats["kit"] = int(stats.get("kit", 0)) + list.size()
-	scene.free()
+const KIT_CELL := Fassaden.KIT_CELL
+const KIT_KINDS := Fassaden.KIT_KINDS
+## Fassadenteile und neue Häuser (Auftrag 61): scripts/fassaden.gd
+func _add_facades() -> void:
+	Fassaden.build(self)
 
 
 ## Ladenfronten der Stadt (Auftrag 56, scripts/shops/shop_fronts.gd): Schilder, Schaufenster, Markisen, Tische. Lädt sich selbst nach.
@@ -651,7 +557,8 @@ func _add_trees() -> void:
 			for si in mi.mesh.get_surface_count():
 				var tm := mi.mesh.surface_get_material(si) as StandardMaterial3D
 				if tm:
-					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
+					mi.mesh.surface_set_material(si, Mats.leaves(not String(mi.name).begins_with("Tufts")) if tm.resource_name == "leaves" else Mats.prop_from(tm))
+			var fine := String(mi.name).begins_with("Tufts")          # einzelne Blätter nur in der Nähe, ohne eigenen Schatten
 			for ck in by_cell:
 				var cell_trees: Array = by_cell[ck]
 				var first := at(cell_trees[0]["x"], cell_trees[0]["y"], 0.0)
@@ -662,7 +569,9 @@ func _add_trees() -> void:
 						var sv: float = t["height"] / model_top
 						return Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv, sv, sv)), at(t["x"], t["y"], CURB)))
 					var mmi := multimesh_node(node_name, mesh, xfs)
-					_set_range(mmi, StreamBalance.TREE_RANGE)
+					_set_range(mmi, StreamBalance.TUFTS_RANGE if fine else StreamBalance.TREE_RANGE)
+					if fine:
+						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					root.add_child(mmi)
 					stream.add_visual(mmi, first))
 		for t in list:

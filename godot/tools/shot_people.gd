@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bilder der Figuren (ohne Welt, schnell):
 ## xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 1280x720 --script tools/shot_people.gd -- out.png [Optionen]
-## Optionen: --seeds=1,2,3  --role=civil|customer|officer|dealer  --back  --evening  --anim=Idle|Walk|...  --close  --dist=6.5
+## Optionen: --seeds=1,2,3  --role=civil|customer|officer|dealer  --back  --evening  --anim=gait/Stand|Idle|Walk|...  --close  --dist=6.5
 ## --t=<Sekunden in der Animation>  --fov=40  --turn=<Grad>
 ## --gallery  Galerie der Vielfalt (Auftrag 55): 24 Figuren in zwei Reihen, darunter Verkäufer, Fahrer, Arbeiter, Polizist;
 ##            --gallery=<Anfang>  wählt andere Seeds.  --faces  näher heran (Gesichter)
@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var role := "civil"
 	var back := false
 	var evening := false
-	var anim := "Idle"
+	var anim := "gait/Stand"
 	var dist := 6.5
 	var fov := 40.0
 	var t := 0.4

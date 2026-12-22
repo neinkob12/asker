@@ -4,7 +4,7 @@ extends RefCounted
 ## seiner Mitte auf diesem Weg in Metern ab Wegbeginn, `lane`/`s` dieselbe Stelle als Spur und Bogenlänge.
 
 var id := 0
-var kind := "car"                  # "car", "bus", "bike", "scooter", "police", "ambulance", "fire" (Einsatzfahrzeuge, Auftrag 55)
+var kind := "car"                  # "car", "bus", "bike", "scooter", "motorbike", "police", "ambulance", "fire" (Einsatzfahrzeuge, Auftrag 55)
 var model := "klein"
 var paint := Color.GRAY
 var seed_value := 0
