@@ -266,6 +266,8 @@ func _free_player() -> AudioStreamPlayer:
 
 ## "pavement", "asphalt" oder "grass" an dieser Stelle (aus den Flächen der Bodenkacheln, Raster 1 m, bei Bedarf gefüllt).
 func surface_at(where: Vector3) -> String:
+	if WorldDepth.is_below(where):
+		return "pavement"                 # U-Bahn: Stein (Auftrag 62)
 	_prepare_ground()
 	var key := Vector2i(floori(where.x / CELL), floori(where.z / CELL))
 	if _cell_cache.has(key):

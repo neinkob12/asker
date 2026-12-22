@@ -36,9 +36,9 @@ static func _ensure() -> void:
 	register("escape", EscapeStep.new())
 
 
-## Entfernung in der Ebene (x, z), Höhe zählt nicht.
+## Entfernung in der Ebene (x, z), Höhe zählt nicht; liegt einer der Punkte unten in der Station, kommt der Weg hinunter dazu.
 static func flat_distance(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+	return Vector2(a.x - b.x, a.z - b.z).length() + (WorldDepth.WAY if WorldDepth.apart(a, b) else 0.0)
 
 
 ## Passt die Fahrweise des Spielers zu `mode`? "foot" (zu Fuß), "vehicle" (Auto oder Rad), "car", "bike", "any".

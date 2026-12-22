@@ -539,6 +539,8 @@ func _apply_gravity(delta: float) -> void:
 ## Der Straßenboden ist eine dünne Fläche: Wer zwischen Auto und Boden gerät (ein Sanitäter an der Wagentür), kann darunter gedrückt werden
 ## und fiele endlos. Zurück auf den nächsten begehbaren Punkt, wenn der in der Nähe liegt (nicht auf Teststrecken ohne Netz).
 func _catch_fall() -> void:
+	if WorldDepth.is_below(global_position) and global_position.y > WorldDepth.fall_limit(global_position):
+		return                                              # in der U-Bahn-Station liegt der Boden tiefer (Auftrag 62)
 	var up := NavPoints.closest_any(get_world_3d().navigation_map, Vector3(global_position.x, 0.0, global_position.z))
 	if Vector2(up.x - global_position.x, up.z - global_position.z).length() < 8.0:
 		global_position = up + Vector3(0.0, 0.05, 0.0)
@@ -2328,6 +2330,8 @@ func confront(target_pos: Vector3, fight: bool) -> void:
 
 ## Ein Schuss ist gefallen: weglaufen (nur, wer sich frei bewegen kann).
 func panic(from_pos: Vector3) -> void:
+	if WorldDepth.apart(global_position, from_pos):          # was oben passiert, hört unten in der Station niemand (Auftrag 62)
+		return
 	if dead or role == "officer" or is_in_group("clerks") or is_protected():
 		return
 	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FLEE, State.THREAT, State.FIGHT, State.AIM]:

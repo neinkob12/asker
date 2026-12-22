@@ -158,6 +158,8 @@ func in_view(p: Vector3) -> bool:
 
 ## Drinnen (Laden, Wohnung, Bahn)? Dort schweigt die Straße.
 func indoors() -> bool:
+	if WorldDepth.is_below(game.player_pos()):
+		return true                             # U-Bahn (Auftrag 62)
 	var shops: Variant = game.systems.get("shops")
 	if shops != null and shops.current_shop() != null:
 		return true

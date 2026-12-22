@@ -225,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	camera.rotation += hands.cam_rot * (PI / 180.0)
 	camera.position = hands.cam_pos
 	_update_focus()
-	if global_position.y < -15.0:
+	if global_position.y < minf(-15.0, WorldDepth.fall_limit(global_position) - 1.0):         # U-Bahn liegt tiefer (Auftrag 62)
 		global_position = Vector3(0, 2, 0)
 
 

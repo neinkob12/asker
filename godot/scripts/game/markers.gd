@@ -222,7 +222,14 @@ class MarkerOverlay extends Control:
 				var p := MapMath.ring_point(rect, dir)
 				MapDraw.arrow(self, p, dir, 12.0, color)
 				var inward := -dir.normalized() * 28.0
-				MapDraw.text(self, p + inward + Vector2(0, 5), MapMath.distance_text(dist), 16, color, HORIZONTAL_ALIGNMENT_CENTER)
+				MapDraw.text(self, p + inward + Vector2(0, 5), _floor_text(pos) + MapMath.distance_text(dist), 16, color, HORIZONTAL_ALIGNMENT_CENTER)
+
+	## Liegt das Ziel ein Stockwerk weiter (Straße oder U-Bahn), steht es dabei (Auftrag 62).
+	func _floor_text(pos: Vector3) -> String:
+		var me: Vector3 = sys.player_pos()
+		if not WorldDepth.apart(me, pos):
+			return ""
+		return "unten · " if WorldDepth.is_below(pos) else "oben · "
 
 	func _sign(cam: Camera3D, m: Dictionary, pos: Vector3, sp: Vector2, dist: float, color: Color, rect: Vector2) -> void:
 		var a := clampf((dist - 1.6) / 2.4, 0.0, 1.0)          # in Armlänge weg, dort steht der Tastenhinweis
@@ -241,6 +248,6 @@ class MarkerOverlay extends Control:
 		if dist <= GameBalance.MARKER_MIN_DISTANCE:
 			return
 		var y := at.y - size * 0.5 - 7.0
-		MapDraw.text(self, Vector2(at.x, y), MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.92 * a), HORIZONTAL_ALIGNMENT_CENTER)
+		MapDraw.text(self, Vector2(at.x, y), _floor_text(pos) + MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.92 * a), HORIZONTAL_ALIGNMENT_CENTER)
 		if String(m["label"]) != "" and at.distance_to(rect * 0.5) < rect.y * NAME_CONE:
 			MapDraw.text(self, Vector2(at.x, y - 19.0), String(m["label"]), 18, Color(color, a), HORIZONTAL_ALIGNMENT_CENTER)

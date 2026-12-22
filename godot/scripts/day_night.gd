@@ -30,6 +30,7 @@ const SUN_STEP := 0.0012                # Winkelschritt der Sonne im Bogenmaß (
 const GOLD_SUN := 0.95                  # Auftrag 56 (`gefuehl`): so viel stärker scheint die Sonne kurz vor dem Untergang
 const MOON := 0.4
 const AMBIENT_NIGHT := 0.46             # Umgebungslicht nachts (vorher 0,34 und sehr blau)
+var under := 0.0                        # Auftrag 62: 0 oben, 1 in der U-Bahn-Station (kein Himmel, keine Sonne, Kunstlicht)
 var sky_sets := 0                       # so oft wurde der Himmel neu gesetzt (Prüfung `check_perf_police`)
 var _sky_top := Color(-1, -1, -1)
 var _sky_hor := Color(-1, -1, -1)
@@ -145,6 +146,7 @@ func apply() -> void:
 	var sun_energy := maxf(day_energy, dusk_fill) + GOLD_SUN * gold_t
 	if not wx.is_empty():
 		sun_energy = sun_energy * float(wx["sun_mul"]) + float(wx["flash_sun"])
+	sun_energy *= 1.0 - under
 	if absf(sun_energy - sun.light_energy) >= SKY_STEP:      # auch die Stärke der Sonne geht in den Himmel ein
 		sun.light_energy = sun_energy
 	sun.visible = sun.light_energy > 0.02
@@ -154,6 +156,7 @@ func apply() -> void:
 	if _differs(sun_col, sun.light_color):
 		sun.light_color = sun_col
 	_aim(moon, Vector3(deg_to_rad(-48.0), az + PI, 0))
+	moon_night *= 1.0 - under
 	if absf(MOON * moon_night - moon.light_energy) >= SKY_STEP:
 		moon.light_energy = MOON * moon_night
 		moon.light_color = Color(0.74, 0.79, 0.94)          # Auftrag 56: blasser Mond statt Blaulicht
@@ -203,6 +206,8 @@ func apply() -> void:
 		env.adjustment_saturation = 1.08
 		env.adjustment_contrast = 1.05
 		env.ambient_light_sky_contribution = 0.55
+	if under > 0.0:
+		_below()
 	var n := new_night
 	if absf(n - night) > 0.002:
 		night = n
@@ -220,6 +225,18 @@ func apply() -> void:
 	if absf(wet - _wet_shown) > 0.003:
 		_wet_shown = wet
 		Mats.set_wetness(wet)
+
+
+## Unter der Erde (Auftrag 62): Umgebungslicht der Röhren statt Himmel, kaum Dunst, ruhige Belichtung; `under` mischt entlang der Treppe.
+func _below() -> void:
+	env.ambient_light_energy = lerpf(env.ambient_light_energy, UndergroundLook.AMBIENT_ENERGY, under)
+	env.ambient_light_color = env.ambient_light_color.lerp(UndergroundLook.AMBIENT, under)
+	env.ambient_light_sky_contribution = lerpf(env.ambient_light_sky_contribution, 0.0, under)
+	env.fog_light_color = env.fog_light_color.lerp(UndergroundLook.FOG, under)
+	env.fog_density = lerpf(env.fog_density, 0.0025, under)
+	env.volumetric_fog_density = lerpf(env.volumetric_fog_density, 0.0, under)
+	env.adjustment_saturation = lerpf(env.adjustment_saturation, 1.0, under)
+	UndergroundLook.tone(env, under)
 
 
 ## Stimmung der Grafikprobe (Auftrag 57): Schatten am Tag weniger blau, abends wärmer, nachts mehr Kontrast bei gleicher Lesbarkeit; dazu

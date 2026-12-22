@@ -72,7 +72,7 @@ func update_view(force := false) -> void:
 	var k := get_viewport().get_screen_transform().get_scale().x if is_inside_tree() else 1.0
 	var px := Vector2i((size * maxf(k, 0.5)).ceil())
 	var busy := wanted > 0 or not get_tree().get_nodes_in_group("officers").is_empty()
-	var key := "%.1f %.1f %.3f %.1f %s %d %d" % [p.x, p.z, yaw, view_meters, px, nav.line.size() if nav != null else 0, int(_t * 12.0) if busy else int(_t * 2.0)]
+	var key := "%s%.1f %.1f %.3f %.1f %s %d %d" % ["u" if WorldDepth.is_below(p) else "", p.x, p.z, yaw, view_meters, px, nav.line.size() if nav != null else 0, int(_t * 12.0) if busy else int(_t * 2.0)]
 	if key == _last and not force:
 		return
 	_last = key
@@ -158,6 +158,8 @@ func _draw() -> void:
 			continue
 		MapDraw.marker(self, m["kind"], at["pos"], 7.5, MapDraw.icon_of(m))
 	MapDraw.player(self, center, 0.0, 8.0)
+	if WorldDepth.is_below(player):
+		UiStyle.draw_text(self, center + Vector2(0, 28), "UNTEN", 17, UiStyle.WHITE, UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_CENTER)       # Auftrag 62
 	draw_circle(np, 8.0, Color(UiStyle.INK, 0.8), true, -1.0, true)
 	UiStyle.draw_text(self, np + Vector2(0, 5.5), "N", 15, UiStyle.WHITE, UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_CENTER)
 	if nav != null and nav.kind != "" and nav.distance > 12.0:

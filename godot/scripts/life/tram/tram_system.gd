@@ -396,7 +396,7 @@ func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
 			best = _refine(track, s0, len_box, space)
 			break
 	# Spieler zu Fuß: auch dort, wo die Körperabfrage ihn nicht trifft (liegt, springt)
-	if game != null and game.player_mode() == "":
+	if game != null and game.player_mode() == "" and not WorldDepth.is_below(game.player_pos()):
 		var pp: Vector3 = game.player_pos()
 		var pr: Vector3 = track.project(pp, 8.0)
 		if absf(pr.y) < B.PLAYER_CORRIDOR and pr.x > trn.s - 1.0 and pr.x < trn.s + horizon and pr.x < best:

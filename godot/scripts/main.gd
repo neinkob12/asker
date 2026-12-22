@@ -60,6 +60,7 @@ const SYSTEMS := [
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
+	["underground", "res://scripts/underground/underground_system.gd"],   # U-Bahn-Station unter dem Platz (Auftrag 62)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]
 const TIPS := [
@@ -259,6 +260,8 @@ func _setup_game() -> void:
 ## Lädt die Systeme aus `SYSTEMS`, die es gibt und die gewählt sind, hängt sie als Kinder ein und ruft `setup(self)`.
 func _load_systems() -> void:
 	var wanted := String(args.get("systems", "all"))
+	if wanted != "all" and not wanted.split(",").has("underground"):
+		UndergroundCover.lay(self)            # ohne Station sind ihre Treppen am Platz zugedeckt (Auftrag 62)
 	if wanted == "none":
 		return
 	var names := wanted.split(",")

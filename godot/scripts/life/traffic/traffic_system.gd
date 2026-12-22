@@ -217,7 +217,7 @@ func _refresh_obstacles(delta: float) -> void:
 		var me := _viewer()
 		for n in get_tree().get_nodes_in_group("pedestrians"):
 			var ped := n as Node3D
-			if ped == null or not ped.visible:
+			if ped == null or not ped.visible or WorldDepth.is_below(ped.global_position):      # in der U-Bahn (Auftrag 62)
 				continue
 			var p := Vector2(ped.global_position.x, ped.global_position.z)
 			if p.distance_squared_to(me) > PED_RANGE * PED_RANGE:
@@ -252,7 +252,7 @@ func _refresh_obstacles(delta: float) -> void:
 		sim.obstacles.append(_obstacle_of(riding.mounted as Node3D, 0.9, 0.3))
 	else:
 		var pl: Node3D = game.get("player") as Node3D
-		if pl != null and pl.get("ride") == null:          # an Bord von Bus oder Bahn ist er kein Hindernis (Auftrag 56)
+		if pl != null and pl.get("ride") == null and not WorldDepth.is_below(pl.global_position):          # an Bord von Bus oder Bahn ist er kein Hindernis (Auftrag 56)
 			sim.obstacles.append({"pos": Vector2(pl.global_position.x, pl.global_position.z), "dir": Vector2.RIGHT,
 					"hl": 0.4, "hw": 0.4, "kind": "player"})
 

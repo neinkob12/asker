@@ -224,6 +224,8 @@ func _draw() -> void:
 			MapDraw.text(self, p + Vector2(15, 6), String(m["label"]), 18, MapDraw.color_of(m["kind"]))
 	var pl: Vector3 = sys.player_pos()
 	MapDraw.player(self, to_map(Vector2(pl.x, pl.z)), -sys.player_yaw(), 11.0)
+	if WorldDepth.is_below(pl):
+		MapDraw.text(self, to_map(Vector2(pl.x, pl.z)) + Vector2(0, 34), "UNTEN", 18, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	if nav != null and nav.kind != "":
 		UiStyle.draw_text(self, size - Vector2(16, 14), "%s   %s" % ["Wegpunkt" if nav.kind == "waypoint" else "Auftrag", MapMath.distance_text(nav.distance)], 24, nav.color().lightened(0.2),
 				UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_RIGHT)
