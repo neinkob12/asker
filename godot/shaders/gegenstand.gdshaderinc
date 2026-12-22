@@ -22,6 +22,14 @@ const int G_FOLIE = 12;
 const int G_BLUETE = 13;
 const int G_HARZ = 14;
 const int G_KRUME = 15;
+const int G_ROHHOLZ = 16;
+const int G_ZIEGEL = 17;
+const int G_STEIN = 18;
+const int G_DOSE = 19;
+const int G_GELD = 20;
+const int G_STOFF = 21;
+const int G_LEDER = 22;
+const int G_KASTEN = 23;
 
 // Weiches Spiegelbild für matte Flächen: Himmel oben, Häuser in der Mitte, Straße unten. Nachts bleibt ein Rest vom Laternenlicht.
 vec3 umgebung_weich(vec3 r) {

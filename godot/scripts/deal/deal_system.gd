@@ -346,6 +346,18 @@ func _spawn_bag(id: int, p: Vector3) -> Node3D:
 	cs.shape = box
 	cs.position.y = 0.3
 	b.add_child(cs)
+	b.add_child(_bag_view())
+	b.on_take = take_drop.bind(id)
+	game.add_child(b)
+	b.global_position = p
+	return b
+
+
+## Bild der Sporttasche: seit Auftrag 58 das Netz „tasche“, ausgeschaltet die Rolle mit zwei Riemen.
+static func _bag_view() -> Node3D:
+	if ItemLook.on:
+		return ItemView.create("tasche", null, null, true)
+	var b := Node3D.new()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.2, 0.32, 0.5)
 	mat.roughness = 0.55
@@ -374,9 +386,6 @@ func _spawn_bag(id: int, p: Vector3) -> Node3D:
 		s.position = Vector3(x, 0.17, 0)
 		s.material_override = strap_mat
 		b.add_child(s)
-	b.on_take = take_drop.bind(id)
-	game.add_child(b)
-	b.global_position = p
 	return b
 
 

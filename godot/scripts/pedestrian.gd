@@ -1853,6 +1853,7 @@ func _ensure_cig() -> void:
 	var palm_x := -1.0 if main_right else 1.0
 	body.position = Vector3(palm_x * 0.032, 0.15, 0.0)
 	body.rotation = Vector3(PI * 0.5, 0, 0)
+	ItemLook.dress(body, "zigarette")            # Auftrag 58
 	cig_prop.add_child(body)
 	var tip := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -2175,13 +2176,11 @@ func end_wallet() -> void:
 
 
 func _build_wallet() -> void:
-	wallet_prop = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.12, 0.02, 0.085)
-	wallet_prop.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.32, 0.2, 0.12)       # Leder, dunkelbraun
-	wallet_prop.material_override = mat
+	wallet_prop = ItemView.create("boerse", box, mat)      # Auftrag 58
 	wallet_prop.position = Vector3(-0.2, 1.05, 0.25)
 	add_child(wallet_prop)
 	wallet_prop.visible = false
@@ -2617,7 +2616,11 @@ func _drop_phone() -> void:
 	mat.emission = Color(0.4, 0.62, 1.0)
 	mat.emission_energy_multiplier = 0.7
 	mi.material_override = mat
-	rb.add_child(mi)
+	if ItemLook.on:                              # Auftrag 58: dasselbe Handy wie in der Hand
+		rb.add_child(ItemLook.passer_phone())
+		mi.free()
+	else:
+		rb.add_child(mi)
 	get_parent().add_child(rb)
 	var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("DEF-hand.R")).origin
 	rb.global_position = hand

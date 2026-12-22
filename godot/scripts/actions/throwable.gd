@@ -76,11 +76,8 @@ static func create(item_kind: String, item_variant := 0) -> Throwable:
 static func view_of(item_kind: String, item_variant := 0) -> MeshInstance3D:
 	if item_kind == "bottle":
 		return BottleView.create(item_variant)
-	var mi := MeshInstance3D.new()
-	mi.name = "Bild"
-	mi.mesh = mesh_for(item_kind, item_variant)
+	var mi := ItemView.create(String({"stone": "stein", "can": "dose"}.get(item_kind, "ziegel")), mesh_for(item_kind, item_variant))      # Auftrag 58
 	mi.position.y = mesh_lift(item_kind)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 

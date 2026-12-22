@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Sammelbild der kleinen Gegenstände (Auftrag 58): Metall, Griff, Holz, Etiketten, Handy, Folie, Ware in zwei Bildern mit 4 x 4 Feldern.
+"""Sammelbild der kleinen Gegenstände (Auftrag 58): Metall, Griff, Holz, Etiketten, Handy, Folie, Ware in zwei Bildern mit 4 x 6 Feldern.
 
   python3 godot/tools/build_item_textures.py [--cache=/tmp/ph]     (braucht Pillow und numpy, danach `godot --headless --path godot --import`)
 
   assets/items/farbe.png     Farbe. Stoffe (Metall, Holz, Gummi …) sind ein Faktor um MEAN, Bilder (Etikett, Bildschirm …) echte Farben.
   assets/items/flaeche.png   R, G = Neigung der Normalen, B = Rauheit
 
-Alles ist gerechnet, nur das Holz und die Grundstruktur des Metalls kommen von Poly Haven (CC0, siehe assets/items/LIZENZ.md).
+Alles ist gerechnet, nur Hölzer, Leder und die Grundstruktur des Metalls kommen von Poly Haven (CC0, siehe assets/items/LIZENZ.md).
 Die Reihenfolge der Felder steht auch in shaders/gegenstand.gdshaderinc (G_*) und tools/build_items.py, alle drei müssen übereinstimmen.
 """
 import os
@@ -24,7 +24,8 @@ FONTS = os.path.join(HERE, "..", "assets", "fonts")
 S = 512
 MEAN = 0.5
 NAMES = ["stahl", "klinge", "griff", "kunststoff", "holz", "gummi", "etikett", "rueckseite", "kronkorken", "handyglas",
-         "bildschirm", "fingerabdruck", "folie", "bluete", "harz", "krume"]
+         "bildschirm", "fingerabdruck", "folie", "bluete", "harz", "krume",
+         "rohholz", "ziegel", "stein", "dose", "geld", "stoff", "leder", "kasten"]
 rng = np.random.default_rng(58)
 
 
@@ -474,12 +475,150 @@ def krume(_):
     return pack(np.clip(lin / lin.mean() * 0.4, 0, 1), slope(a.mean(axis=2), 2.4), 0.85)
 
 
+# --- Zweite Runde: Holzlatte, Ziegel, Stein, Dose, Geld, Tasche, Leder, Kasten ---
+
+def rohholz(cache):
+    """Sägeraues, verwittertes Holz (Poly Haven, CC0), Maserung entlang v."""
+    diff = fetch(cache, "rough_wood", "diff")
+    diff = np.asarray(Image.fromarray((diff * 255).astype(np.uint8)).resize((S, S), Image.LANCZOS), np.float32) / 255
+    lin = to_linear(diff)
+    lin = (lin / lin.mean(axis=(0, 1))) ** 1.25
+    gx = np.abs(np.diff(lin.mean(axis=2), axis=1)).mean()
+    gy = np.abs(np.diff(lin.mean(axis=2), axis=0)).mean()
+    if gy > gx:                                           # Maserung läuft quer: aufrecht stellen
+        lin = np.rot90(lin)
+    fibre = noise(180, 6, seed=161)
+    lin = lin * (0.8 + 0.4 * fibre)[:, :, None]
+    return pack(factor(lin), slope(lin.mean(axis=2) * 0.5 + fibre * 0.4, 1.3), 0.82)
+
+
+def ziegel(_):
+    """Gebrannter Ton: Sandkorn, dunkle Brandflecken, kleine Löcher."""
+    grain = noise(230, seed=171) * 0.6 + noise(120, seed=172) * 0.4
+    cloud = noise(5, octaves=4, seed=173)
+    pits = np.clip(noise(48, octaves=2, seed=174) - 0.66, 0, 1) * 3
+    h = np.clip(0.6 + 0.35 * (grain - 0.5) - pits, 0, 1)
+    v = 0.7 + 0.35 * (grain - 0.5) + 0.7 * (cloud - 0.5) - 0.5 * np.clip(pits, 0, 1)
+    col = np.dstack([v, v * (1 - 0.10 * (cloud - 0.5)), v * (1 - 0.25 * (cloud - 0.5))])
+    return pack(factor(col), slope(h, 1.5), 0.9)
+
+
+def stein(_):
+    """Rheinkiesel und Pflasterbruch: Grauwacke mit hellen Adern."""
+    grain = noise(200, seed=181) * 0.5 + noise(90, seed=182) * 0.5
+    cloud = noise(4, octaves=5, seed=183)
+    vein = np.clip(1 - np.abs(noise(3, octaves=3, seed=184) - 0.5) * 70, 0, 1) * np.clip(noise(5, octaves=2, seed=185) * 3 - 1.6, 0, 1)
+    v = 0.6 + 0.3 * (grain - 0.5) + 0.6 * (cloud - 0.5) + 0.13 * vein
+    return pack(factor(np.dstack([v * 1.02, v, v * 0.95])), slope(grain * 0.5 + cloud * 1.4, 0.9), 0.78 - 0.15 * vein)
+
+
+def dose(_):
+    """Getränkedose der erfundenen „Büdchen-Limo“, einmal rundherum (zwei Schauseiten)."""
+    k = 2
+    w = S * k
+    top, low = (14, 92, 88), (242, 178, 40)
+    im = Image.new("RGB", (w, w), top)
+    d = ImageDraw.Draw(im)
+    for i in range(2):
+        cx = (128 + i * 256) * k
+        d.ellipse([cx - 118 * k, 250 * k, cx + 118 * k, 486 * k], fill=low)                # Zitronenscheibe
+        d.ellipse([cx - 104 * k, 264 * k, cx + 104 * k, 472 * k], fill=(252, 226, 120))
+        for j in range(8):
+            a = j * np.pi / 4 + 0.2
+            p = [(cx + np.cos(a + q) * r0 * k, 368 * k + np.sin(a + q) * r0 * k) for q, r0 in ((0.0, 14), (-0.30, 92), (0.0, 97), (0.30, 92))]
+            d.polygon(p, fill=low)
+        center(d, cx, 116 * k, "Büdchen", font("Condensed-ExtraBoldItalic", 74 * k), CREAM)
+        center(d, cx, 184 * k, "LIMO", font("Condensed-ExtraBoldItalic", 84 * k), low)
+        d.line([(cx - 84 * k, 236 * k), (cx + 84 * k, 236 * k)], fill=CREAM, width=3 * k)
+    d.rectangle([0, 0, w, 26 * k], fill=(200, 203, 206))
+    d.rectangle([0, w - 18 * k, w, w], fill=(200, 203, 206))
+    a = np.asarray(im.resize((S, S), Image.LANCZOS), np.float32) / 255
+    scr = scratches(30, 191)
+    a = np.clip(a * (0.96 + 0.08 * noise(200, seed=192))[:, :, None] + scr[:, :, None] * 0.3, 0, 1)
+    return pack(to_linear(a), slope(scr, 0.4), 0.24 + 0.1 * noise(6, octaves=3, seed=193))
+
+
+def geld(_):
+    """Spielgeld, kein echter Schein: oben ein Phantasieschein (Zeile 0..256), unten die Kante eines Bündels und die Banderole."""
+    k = 2
+    w = S * k
+    im = Image.new("RGB", (w, w), (196, 206, 178))
+    d = ImageDraw.Draw(im)
+    dark, mid = (52, 92, 70), (126, 158, 124)
+    h = 256 * k
+    d.rectangle([12 * k, 12 * k, w - 12 * k, h - 12 * k], outline=dark, width=4 * k)
+    for i in range(26):                                   # Guilloche
+        p = [(x, h / 2 + np.sin(x / w * np.pi * 6 + i * 0.24) * (20 + i * 3.2) * k) for x in range(24 * k, w - 24 * k, 4 * k)]
+        d.line(p, fill=mid, width=k)
+    cx = w * 0.5
+    d.ellipse([cx - 84 * k, 44 * k, cx + 84 * k, 212 * k], fill=(210, 218, 192), outline=dark, width=4 * k)
+    d.rectangle([cx - 44 * k, 118 * k, cx + 44 * k, 176 * k], fill=dark)                    # Büdchen statt Kopf
+    d.polygon([(cx - 56 * k, 118 * k), (cx + 56 * k, 118 * k), (cx + 42 * k, 88 * k), (cx - 42 * k, 88 * k)], fill=dark)
+    d.rectangle([cx - 32 * k, 130 * k, cx + 14 * k, 154 * k], fill=(210, 218, 192))
+    for x in (82, S - 82):
+        center(d, x * k, 128 * k, "50", font("Condensed-ExtraBoldItalic", 104 * k), dark)
+    center(d, cx, 28 * k, "SPIELGELD", font("Condensed-Bold", 22 * k), dark, 5 * k)
+    r = np.random.default_rng(201)
+    y = h
+    while y < (256 + 170) * k:                            # Schnittkante: viele dünne Lagen
+        t = int(r.integers(2, 6))
+        v = int(r.integers(120, 226))
+        d.rectangle([0, y, w, y + t], fill=(v - 8, v, v - 26))
+        y += t
+    d.rectangle([0, 426 * k, w, w], fill=(232, 224, 204))
+    d.rectangle([0, 434 * k, w, 442 * k], fill=RED)
+    d.rectangle([0, 496 * k, w, 504 * k], fill=RED)
+    a, n2, rr = paper(im, 202, 0.3)
+    return pack(to_linear(a), n2, rr)
+
+
+def stoff(_):
+    """Dichtes Nylongewebe: Leinwandbindung."""
+    n = 64
+    y, x = np.mgrid[0:S, 0:S] / S * n
+    over = (np.floor(x) + np.floor(y)) % 2
+    warp = np.sin((x % 1) * np.pi) * (0.5 + 0.5 * np.sin((y % 1) * np.pi))
+    weft = np.sin((y % 1) * np.pi) * (0.5 + 0.5 * np.sin((x % 1) * np.pi))
+    h = np.where(over > 0.5, warp, weft)
+    cloud = noise(4, octaves=4, seed=211)
+    return pack(factor(0.45 + 0.45 * h + 0.3 * (cloud - 0.5)), slope(h, 0.9), 0.74 - 0.12 * h)
+
+
+def leder(cache):
+    """Genarbtes Leder (Poly Haven, CC0)."""
+    diff, rough = (np.asarray(Image.fromarray((fetch(cache, "leather_white", q) * 255).astype(np.uint8)).resize((S, S), Image.LANCZOS), np.float32) / 255
+                   for q in ("diff", "rough"))
+    lin = to_linear(diff)
+    lin = lin / lin.mean(axis=(0, 1))
+    g = lin.mean(axis=2)
+    return pack(factor(lin), slope(np.clip(g * 0.5, 0, 1), 1.6), 0.5 + 0.6 * (rough[:, :, 1] - rough[:, :, 1].mean()))
+
+
+def kasten(_):
+    """Schild des Getränkekastens (obere Hälfte), darunter verkratzter roter Kunststoff als Farbe."""
+    k = 2
+    w = S * k
+    im = Image.new("RGB", (w, w), RED)
+    d = ImageDraw.Draw(im)
+    d.ellipse([8 * k, 8 * k, w - 8 * k, 248 * k], fill=CREAM)
+    d.ellipse([20 * k, 18 * k, w - 20 * k, 238 * k], outline=RED, width=5 * k)
+    d.ellipse([30 * k, 26 * k, w - 30 * k, 230 * k], outline=GOLD, width=3 * k)
+    center(d, w / 2, 116 * k, "Büdchenbräu", font("Condensed-ExtraBoldItalic", 88 * k), RED)
+    center(d, w / 2, 182 * k, "KÖLSCH", font("Condensed-Bold", 38 * k), INK, 10 * k)
+    center(d, w / 2, 58 * k, "SÜDSTADT", font("Condensed-SemiBold", 24 * k), INK, 6 * k)
+    a = np.asarray(im.resize((S, S), Image.LANCZOS), np.float32) / 255
+    scr = scratches(80, 221)
+    cloud = noise(5, octaves=4, seed=222)
+    a = np.clip(a * (0.88 + 0.24 * cloud)[:, :, None] + scr[:, :, None] * 0.22, 0, 1)
+    return pack(to_linear(a), slope(scr * 0.6 + noise(150, seed=223) * 0.2, 0.7), 0.46 + 0.14 * (cloud - 0.5))
+
+
 def main():
     cache = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--cache=")), "/tmp/ph")
     os.makedirs(cache, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    color = np.zeros((S * 4, S * 4, 3), np.float32)
-    surface = np.zeros((S * 4, S * 4, 3), np.float32)
+    color = np.zeros((S * 6, S * 4, 3), np.float32)
+    surface = np.zeros((S * 6, S * 4, 3), np.float32)
     for i, name in enumerate(NAMES):
         c, f = globals()[name](cache)
         y, x = i // 4 * S, i % 4 * S

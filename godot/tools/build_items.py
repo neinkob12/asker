@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Formen der kleinen Gegenstände (Auftrag 58): Pistole, Messer, Bierflasche, Handy, Warentütchen als assets/items/gegenstaende.glb.
+Die übrigen Waffen, Wurfdinge, Kasten, Geld und Tasche stehen in build_items_more.py.
 
   pip install bpy numpy          (Blender als Python-Paket)
   python3 godot/tools/build_items.py && godot --headless --path godot --import
@@ -26,7 +27,8 @@ from build_item_textures import NAMES  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "items", "gegenstaende.glb")
 L = {n: float(i) for i, n in enumerate(NAMES)}
-SCALE = {"stahl": 0.11, "klinge": 0.06, "griff": 0.026, "kunststoff": 0.06, "holz": 0.07, "gummi": 0.05, "handyglas": 0.1, "harz": 0.05, "krume": 0.03, "bluete": 0.03}
+SCALE = {"stahl": 0.11, "klinge": 0.06, "griff": 0.026, "kunststoff": 0.06, "holz": 0.07, "gummi": 0.05, "handyglas": 0.1, "harz": 0.05, "krume": 0.03, "bluete": 0.03,
+         "rohholz": 0.16, "ziegel": 0.12, "stein": 0.10, "stoff": 0.075, "leder": 0.08}
 RAY_LEN = 0.022
 
 
@@ -670,6 +672,8 @@ def main():
     nets["tuete_folie"], nets["tuete_verschluss"] = folie(), verschluss()
     for art in ("bluete", "harz", "krume"):
         nets["ware_" + art] = inhalt(art)
+    from build_items_more import more                                      # erst hier: die Datei holt sich die Helfer von oben
+    more(nets)
     w = Writer()
     nodes = []
     for name, net in nets.items():

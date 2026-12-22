@@ -1,6 +1,6 @@
 class_name ItemLook
 extends RefCounted
-## Gegenstände-Probe (Auftrag 58, docs/waffen.md): neue Formen und Oberflächen für Pistole, Messer, Bierflasche, Handy und Warentütchen.
+## Neue Gegenstände (Auftrag 58, docs/waffen.md): Formen und Oberflächen für alle Waffen, Bierflasche, Handy, Ware, Geld und Wurfdinge.
 ## Formen: assets/items/gegenstaende.glb (tools/build_items.py), Bilder: farbe.png und flaeche.png (tools/build_item_textures.py),
 ## Shader: gegenstand*.gdshader. Alles teilt sich diese beiden Sammelbilder und wenige Materialien.
 ##
@@ -15,6 +15,14 @@ const NEAR := 7.0                       # ab hier (m) die einfache Fassung ohne 
 const WEAPONS := {
 	"pistol": {"Body": "pistole_koerper", "Slide": "pistole_schlitten", "Mag": "pistole_magazin"},
 	"knife": {"Body": "messer"},
+	"revolver": {"Body": "revolver_koerper", "Cylinder": "revolver_trommel", "Hammer": "revolver_hahn"},
+	"shotgun": {"Body": "flinte_koerper", "Pump": "flinte_schaft", "Bolt": "flinte_verschluss"},
+	"smg": {"Body": "mp_koerper", "Mag": "mp_magazin", "Bolt": "mp_verschluss"},
+	"bat": {"Body": "schlaeger"},
+	"crowbar": {"Body": "brechstange"},
+	"plank": {"Body": "latte"},
+	"broken_bottle": {"Body": "scherbe_rand"},
+	"knuckles": {"Body": "schlagring"},
 }
 const HAND_LIFT := 0.25
 const BOTTLE_COLORS: Array[Color] = [Color(0.62, 0.36, 0.1), Color(0.2, 0.52, 0.26), Color(0.74, 0.84, 0.82)]   # braun, grün, klar
@@ -104,6 +112,26 @@ static func dress_weapon(root: Node3D, id: String) -> void:
 		if mi != null and m != null:
 			mi.mesh = m
 			mi.material_override = solid(true)
+	if id == "broken_bottle":
+		_dress_shard(root.find_child("Body", true, false) as MeshInstance3D)
+
+
+## Abgebrochene Flasche: leeres braunes Glas über Bruchkante und Halsband; auf der Grafikstufe niedrig undurchsichtig.
+static func _dress_shard(body: MeshInstance3D) -> void:
+	var glass := MeshInstance3D.new()
+	glass.name = "Glas"
+	glass.mesh = mesh("scherbe_einfach" if simple() else "scherbe_glas")
+	glass.material_override = bottle_far(0) if simple() else _mat("glas_leer", "gegenstand_glas", {"glas": BOTTLE_COLORS[0], "voll": 0.0, "beschlag": 0.0})
+	glass.cast_shadow = body.cast_shadow
+	glass.layers = body.layers
+	body.add_child(glass)
+
+
+## Kleinteile an festen Knoten (Hülse, Geld und Joint in der Hand, Zigarette): Netz und Material tauschen, wenn der Schalter an ist.
+static func dress(mi: MeshInstance3D, key: String, in_hand := false) -> void:
+	if on:
+		mi.mesh = mesh(key)
+		mi.material_override = solid(in_hand)
 
 
 ## Dienstpistole der Beamten: die einfache Fassung derselben Pistole, in einem Netz. Lauf nach +Y, oben nach +Z (Raum der Figurenhand).

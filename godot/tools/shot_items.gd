@@ -1,5 +1,5 @@
 extends SceneTree
-## Bilder der Gegenstände-Probe (Auftrag 58): Pistole, Messer, Bierflasche, Handy, Warentütchen, nah und in der Hand, bei Tag, Nacht und Regen,
+## Bilder der Gegenstände (Auftrag 58): Waffen, Bierflasche, Handy, Ware, Geld und Wurfdinge, nah und in der Hand, bei Tag, Nacht und Regen,
 ## alt oder neu vom selben Punkt.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
 ##     --resolution 1280x720 --script res://tools/shot_items.gd -- --ordner=/abs/ordner [--alt] [--welt] [--zeit=tag,nacht,regen] \
@@ -20,7 +20,35 @@ const NEAR := {
 	"tuete_harz": [Vector3(8, 18, 4), Vector3(0, 0, 0), 0.2],
 	"tuete_mische": [Vector3(8, 18, 4), Vector3(0, 0, 0), 0.2],
 }
+const NEAR_MORE := {
+	"revolver": [Vector3(8, 62, 0), Vector3(0, 0.04, -0.07), 0.5],
+	"revolver2": [Vector3(20, -120, 0), Vector3(0, 0.04, -0.07), 0.5],
+	"flinte": [Vector3(10, 68, 0), Vector3(0, 0.03, -0.18), 1.75],
+	"flinte2": [Vector3(20, -112, 0), Vector3(0, 0.03, -0.0), 0.95],
+	"mp": [Vector3(10, 64, 0), Vector3(0, 0.02, -0.12), 0.85],
+	"mp2": [Vector3(20, -118, 0), Vector3(0, 0.02, -0.12), 0.85],
+	"schlaeger": [Vector3(10, 30, 62), Vector3(0, 0.3, 0), 1.7],
+	"brechstange": [Vector3(10, 62, 0), Vector3(0, 0.16, -0.03), 1.25],
+	"latte": [Vector3(10, 30, 62), Vector3(0, 0.36, 0), 1.9],
+	"latte2": [Vector3(10, 35, 62), Vector3(0, 0.7, 0), 0.75],
+	"scherbe": [Vector3(14, 20, -30), Vector3(0, 0.05, 0), 0.62],
+	"schlagring": [Vector3(20, 25, 0), Vector3(0.012, 0, 0), 0.3],
+	"stein": [Vector3(20, 20, 0), Vector3(0, 0.05, 0), 0.36],
+	"dose": [Vector3(16, 20, 6), Vector3(0, 0.06, 0), 0.36],
+	"dose2": [Vector3(38, 150, 0), Vector3(0, 0.06, 0), 0.36],
+	"ziegel": [Vector3(26, 28, 0), Vector3(0, 0.03, 0), 0.56],
+	"kasten": [Vector3(24, 24, 0), Vector3(0, 0.14, 0), 1.25],
+	"geldstapel": [Vector3(34, 18, 0), Vector3(0, 0.0, 0), 0.75],
+	"tasche": [Vector3(18, 24, 0), Vector3(0, 0.17, 0), 1.5],
+	"boerse": [Vector3(48, 18, 0), Vector3(0, 0, 0), 0.34],
+	"huelse": [Vector3(20, 20, 50), Vector3(0, 0, 0), 0.06],
+	"geldhand": [Vector3(6, 24, 4), Vector3(0, 0, 0), 0.32],
+	"joint": [Vector3(14, 64, 0), Vector3(0, 0, 0), 0.24],
+}
 const HAND := ["pistole", "zielen", "messer", "flasche", "handy", "tuete"]
+const HAND_MORE := ["revolver", "flinte", "mp", "mpziel", "schlaeger", "brechstange", "latte", "scherbe", "schlagring", "dose", "stein", "ziegel", "geld", "joint"]
+const WEAPON_OF := {"revolver": "revolver", "flinte": "shotgun", "mp": "smg", "mpziel": "smg", "schlaeger": "bat", "brechstange": "crowbar", "latte": "plank", "scherbe": "broken_bottle",
+		"schlagring": "knuckles"}
 const SPOT := [Vector3(-6.5, 1.7, 23.0), Vector3(-13.0, 1.2, -20.0)]
 
 var _opts := {}
@@ -57,6 +85,13 @@ func _run() -> void:
 	for k: String in HAND:
 		shots.append("hand_" + k)
 	shots.append("boden")
+	for k: String in NEAR_MORE:
+		shots.append("nah_" + k)
+	for k: String in HAND_MORE:
+		shots.append("hand_" + k)
+	shots.append_array(["boden2", "boden3"] as Array[String])
+	if _opts.has("neue"):                    # nur die zweite Runde
+		shots = shots.slice(NEAR.size() + HAND.size() + 1)
 	for t in times:
 		if world != null:
 			await _world_time(world, t)
@@ -72,7 +107,7 @@ func _run() -> void:
 			cam.look_at_from_position(SPOT[0], SPOT[1])
 			var kind := id.get_slice("_", 0)
 			if kind == "nah":
-				var spec: Array = NEAR[id.trim_prefix("nah_")]
+				var spec: Array = NEAR.get(id.trim_prefix("nah_"), NEAR_MORE.get(id.trim_prefix("nah_")))
 				var item := _item(id.trim_prefix("nah_").trim_suffix("2"))
 				cam.fov = 28.0
 				holder.position = Vector3(0, 0, -float(spec[2]))
@@ -83,7 +118,7 @@ func _run() -> void:
 				hands.visible = true
 				_pose(hands, id.trim_prefix("hand_"))
 			else:
-				_ground(holder, cam)
+				_ground(holder, cam, id)
 			for i in (3 if world != null else 6):
 				await process_frame
 			root.get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [dir, id, t])
@@ -97,6 +132,23 @@ func _run() -> void:
 
 
 func _item(kind: String) -> Node3D:
+	if WEAPON_OF.has(kind):
+		return WeaponModels.build(WEAPON_OF[kind])
+	match kind:
+		"stein", "dose", "ziegel":
+			var wrap := Node3D.new()
+			wrap.add_child(load("res://scripts/actions/throwable.gd").view_of({"stein": "stone", "dose": "can"}.get(kind, "brick")))
+			return wrap
+		"kasten":
+			return ItemView.create("kasten", BeerCrate.mesh(), null, true)
+		"tasche":
+			return load("res://scripts/deal/deal_system.gd")._bag_view()
+		"geldstapel", "boerse":
+			var box := BoxMesh.new()
+			box.size = Vector3(0.34, 0.06, 0.16) if kind == "geldstapel" else Vector3(0.12, 0.02, 0.085)
+			var bm := StandardMaterial3D.new()
+			bm.albedo_color = Color(0.36, 0.52, 0.34) if kind == "geldstapel" else Color(0.32, 0.2, 0.12)
+			return ItemView.create(kind, box, bm)
 	match kind:
 		"pistole":
 			return WeaponModels.build("pistol")
@@ -106,7 +158,7 @@ func _item(kind: String) -> Node3D:
 			return load("res://scripts/items/bottle_view.gd").create(0)
 	var h := Hands.new()
 	root.add_child(h)
-	var src: Node3D = h.prop_phone if kind == "handy" else h.prop_goods
+	var src: Node3D = {"handy": h.prop_phone, "geldhand": h.prop_cash, "joint": h.prop_joint, "huelse": h.get_node_or_null("Shell0")}.get(kind, h.prop_goods)
 	if h.has_method("set_goods"):
 		h.call("set_goods", {"tuete_harz": "Platanenharz", "tuete_mische": "Veedelsmische"}.get(kind, ""))
 	var out := src.duplicate() as Node3D
@@ -124,10 +176,25 @@ func _pose(hands: Hands, kind: String) -> void:
 	hands.prop_goods.visible = false
 	hands.handover_left = 0.0
 	hands._remove_weapon()
+	hands._set_fist("")
 	hands.gun_drawn = false
 	hands.set_aim(0.0)
 	hands.mode = Hands.Mode.REST
+	if WEAPON_OF.has(kind):
+		hands.set_weapon(WEAPON_OF[kind])
+		hands.set_aim(1.0 if kind == "mpziel" else 0.0)
 	match kind:
+		"geld":
+			hands.start_handover(9999.0, false)
+		"joint":
+			hands.start_joint(9999.0)
+		"dose", "stein", "ziegel":
+			var k := String({"dose": "can", "stein": "stone"}.get(kind, "brick"))
+			var n := Node3D.new()
+			n.add_child(load("res://scripts/actions/throwable.gd").view_of(k))
+			hands.update_motion(0.016, 0.0, 0.0, false)
+			hands.start_carry(k, n, CarryBalance.raw_shapes(CarryBalance.SHAPES[k]), {"r": CarryBalance.GRIPS[k]}, CarryBalance.HELD[k])
+			hands.carry_grab = 1.0
 		"pistole":
 			hands.set_weapon("pistol")
 		"zielen":
@@ -146,11 +213,13 @@ func _pose(hands: Hands, kind: String) -> void:
 			hands.start_carry("bottle", node, CarryBalance.raw_shapes(CarryBalance.SHAPES["bottle"]), {"r": CarryBalance.GRIPS["bottle"]}, CarryBalance.HELD["bottle"])
 			hands.carry_grab = 1.0
 	for i in 90:
+		if kind == "schlagring":
+			hands.guard_time = 1.0           # Deckung, sonst ist die Faust nicht im Bild
 		hands.update_motion(0.016, 0.0, 0.0, false)
 
 
-## Alle fünf auf einer Platte vor der Kamera, wie sie am Boden oder auf einem Tisch liegen.
-func _ground(holder: Node3D, cam: Camera3D) -> void:
+## Alles auf einer Platte vor der Kamera, wie es am Boden oder auf einem Tisch liegt: „boden“ die ersten fünf, „boden2“ Waffen, „boden3“ der Rest.
+func _ground(holder: Node3D, cam: Camera3D, id := "boden") -> void:
 	cam.fov = 45.0
 	cam.look_at_from_position(SPOT[0], SPOT[0] + Vector3(0, -0.75, -1.0))
 	holder.top_level = true
@@ -167,6 +236,15 @@ func _ground(holder: Node3D, cam: Camera3D) -> void:
 	holder.add_child(plate)
 	var where := {"pistole": [Vector3(-0.36, 0.018, 0.02), Vector3(0, 60, 90)], "messer": [Vector3(-0.08, 0.012, 0.2), Vector3(90, 0, 70)], "flasche": [Vector3(0.0, 0, -0.1), Vector3(0, 10, 0)],
 			"handy": [Vector3(0.2, 0.006, 0.06), Vector3(-90, 0, -14)], "tuete": [Vector3(0.36, 0.012, 0.08), Vector3(-90, 0, 12)]}
+	if id == "boden2":
+		cam.fov = 54.0
+		where = {"flinte": [Vector3(0.14, 0.02, -0.24), Vector3(0, 94, 90)], "schlaeger": [Vector3(-0.38, 0.036, -0.12), Vector3(0, 3, -90)], "latte": [Vector3(-0.42, 0.038, 0.24), Vector3(0, -2, -90)],
+				"brechstange": [Vector3(-0.36, 0.014, 0.02), Vector3(90, 90, 0)], "mp": [Vector3(0.34, 0.02, 0.07), Vector3(0, 78, 90)], "revolver": [Vector3(-0.02, 0.022, 0.1), Vector3(0, 70, 90)],
+				"scherbe": [Vector3(0.38, 0.036, -0.08), Vector3(0, 25, -90)], "schlagring": [Vector3(-0.36, 0.006, 0.12), Vector3(-90, 0, 12)]}
+	elif id == "boden3":
+		where = {"tasche": [Vector3(-0.24, 0, -0.1), Vector3(0, 16, 0)], "kasten": [Vector3(0.28, 0, -0.12), Vector3(0, -18, 0)], "geldstapel": [Vector3(0.1, 0.03, 0.17), Vector3(0, 6, 0)],
+				"dose": [Vector3(-0.38, 0, 0.19), Vector3(0, 10, 0)], "stein": [Vector3(-0.26, 0, 0.21), Vector3(0, 10, 0)], "ziegel": [Vector3(0.42, 0, 0.18), Vector3(0, -14, 0)],
+				"boerse": [Vector3(-0.12, 0.01, 0.2), Vector3(0, 14, 0)]}
 	for k: String in where:
 		var it := _item(k)
 		it.position = where[k][0]

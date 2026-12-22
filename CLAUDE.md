@@ -553,9 +553,9 @@ Auftrag 57 (Godot: neue Grafik, 22.12.2026, `docs/auftraege/57-godot-grafik.md`,
 Spiegelungen, Schmutz, Dunst und Farbstimmung, seit der Zustimmung des Spielers auf der **ganzen Karte**.
 Pausenmenü „Neue Grafik“, `-- --probe=0`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
 alten Oberflächen. Vergleichsbilder: `tools/shot_grafik.gd`. Offen: nur Standbilder gesehen, keine Bildrate.
-Auftrag 58 (Godot: Gegenstände-Probe, 22.12.2026, `docs/auftraege/58-godot-gegenstaende.md`, `godot/docs/waffen.md`): Pistole, Messer, Bierflasche, Handy und
-Warentütchen neu (`scripts/items/item_look.gd`, `assets/items/`, gebaut mit `tools/build_items.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw.
-`-- --gegenstaende=0`. **Andere Gegenstände erst, wenn der Spieler zustimmt.** Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
+Auftrag 58 (Godot: neue Gegenstände, 22.12.2026, `docs/auftraege/58-godot-gegenstaende.md`, `godot/docs/waffen.md`): Pistole, Messer, Bierflasche, Handy und
+Warentütchen neu, nach der Zustimmung des Spielers auch alle übrigen Waffen, Wurfdinge, Kasten, Geld, Geldbörse, Sporttasche (`scripts/items/`: `item_look.gd`, `item_view.gd`; `assets/items/`,
+gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw. `-- --gegenstaende=0`. Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
 verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
 
 ## Architektur in Kürze

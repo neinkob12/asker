@@ -18,13 +18,13 @@ void fragment() {
 	float zu = clamp(COLOR.a, 0.0, 1.0);
 	vec2 uv = vec2(UV.x, UV.y) * mal;
 	vec3 t = texture(farbe, vec3(uv, float(feld))).rgb;
-	bool bild = feld == G_ETIKETT || feld == G_RUECKSEITE || feld == G_KRONKORKEN || feld == G_BILDSCHIRM;
+	bool bild = feld == G_ETIKETT || feld == G_RUECKSEITE || feld == G_KRONKORKEN || feld == G_BILDSCHIRM || feld == G_DOSE || feld == G_GELD || feld == G_KASTEN;
 	bool ware = feld == G_BLUETE || feld == G_HARZ || feld == G_KRUME;
 	vec3 c = ton * (bild ? t : t / DING_MEAN);
 	if (ware || (feld == G_GUMMI && COLOR.r > 0.99)) {
 		c *= faerbung.rgb;
 	}
-	float metall = feld == G_STAHL || feld == G_KLINGE ? 1.0 : (feld == G_KRONKORKEN ? 0.35 : 0.0);
+	float metall = feld == G_STAHL || feld == G_KLINGE ? 1.0 : (feld == G_KRONKORKEN || feld == G_DOSE ? 0.35 : 0.0);
 	if (probe_guete == 0) {
 		ALBEDO = c * zu;
 		METALLIC = metall * 0.4;

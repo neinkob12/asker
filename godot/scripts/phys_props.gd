@@ -530,10 +530,15 @@ func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
 	cs.shape = info["shape"]
 	cs.position = info["center"]
 	b.add_child(cs)
-	var mi := MeshInstance3D.new() if kind != "bottle" else BottleView.create(variant)
-	if kind != "bottle":
-		mi.mesh = _mesh_for(kind, variant)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "bottle" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi: MeshInstance3D
+	match kind:
+		"bottle":
+			mi = BottleView.create(variant)
+		"crate":
+			mi = ItemView.create("kasten", crate_mesh(), null, true)          # Auftrag 58
+		_:
+			mi = MeshInstance3D.new()
+			mi.mesh = _mesh_for(kind, variant)
 	b.add_child(mi)
 	b.add_to_group("physprops")
 	add_child(b)
