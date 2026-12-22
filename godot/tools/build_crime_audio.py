@@ -242,6 +242,45 @@ def reload_smg():
     return normalize(fade_out(sig), -7.0)
 
 
+# Auftrag 59, neue Bewegung (`--anim=neu`): dieselben Klänge, die Klicks sitzen auf den Bildern der neuen Nachlade-Bewegung
+# (Zeiten = Anteile aus `hand_motion_data.gd` und `hand_reload.gd` mal `reload_time` der Waffe).
+def reload_new():
+    r = rng_for("reload_neu")
+    t = tvec(1.45)
+    sig = tick(t, 0.20, 1900, 0.5, 0.03, r=r)                                           # Magazin fällt
+    sig += tick(t, 0.80, 1500, 0.8, 0.045, r=r) + tick(t, 0.86, 2300, 0.4, 0.02, r=r)  # Magazin rein
+    sig += tick(t, 1.12, 1100, 0.9, 0.05, r=r) + tick(t, 1.19, 2600, 0.8, 0.025, r=r)  # Schlitten zurück und vor
+    return normalize(fade_out(sig), -7.0)
+
+
+def reload_revolver_new():
+    r = rng_for("reload_revolver_neu")
+    t = tvec(2.7)
+    sig = tick(t, 0.34, 1100, 0.7, 0.05, r=r)                                           # Trommel raus
+    sig += tick(t, 0.77, 1500, 0.5, 0.03, r=r)                                          # Ausstoßer
+    for j in range(6):
+        sig += tick(t, 0.98 + 0.045 * j + 0.012 * (j % 3), 3300 + 260 * (j % 4), 0.2, 0.03, r=r)      # Hülsen am Boden
+    sig += tick(t, 1.70, 900, 0.8, 0.05, r=r) + tick(t, 1.76, 2000, 0.5, 0.02, r=r)    # Schnelllader sitzt und löst aus
+    sig += tick(t, 2.38, 800, 0.9, 0.07, r=r) + tick(t, 2.43, 2300, 0.6, 0.02, r=r)    # Trommel zu
+    return normalize(fade_out(sig), -7.0)
+
+
+def reload_smg_new():
+    r = rng_for("reload_smg_neu")
+    t = tvec(1.75)
+    sig = tick(t, 0.21, 700, 0.8, 0.06, r=r)                                            # Magazin fällt
+    sig += tick(t, 0.92, 550, 1.0, 0.08, r=r) + tick(t, 0.98, 1700, 0.6, 0.03, r=r)    # Magazin rein
+    sig += tick(t, 1.41, 420, 0.9, 0.07, r=r) + tick(t, 1.49, 2200, 0.9, 0.03, r=r)    # Verschluss zurück und vor
+    return normalize(fade_out(sig), -7.0)
+
+
+def shell_new():
+    r = rng_for("shell_neu")
+    t = tvec(0.62)
+    sig = tick(t, 0.37, 900, 0.5, 0.05, r=r) + tick(t, 0.45, 2000, 0.6, 0.03, r=r)      # Patrone an die Klappe, rein
+    return normalize(fade_out(sig, 5.0), -8.0)
+
+
 def swing_bat(i):
     r = rng_for(f"swing_bat_{i}")
     t = tvec(0.42)
@@ -308,6 +347,10 @@ def main():
     write_wav("shell", shell())
     write_wav("reload_revolver", reload_revolver())
     write_wav("reload_smg", reload_smg())
+    write_wav("reload_neu", reload_new())
+    write_wav("reload_revolver_neu", reload_revolver_new())
+    write_wav("reload_smg_neu", reload_smg_new())
+    write_wav("shell_neu", shell_new())
     print("fertig:", sorted(os.listdir(OUT)))
 
 

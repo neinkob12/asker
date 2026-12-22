@@ -126,8 +126,8 @@ Rechnung in `scripts/hand_motion.gd` (`HandMotion`), `Hands` fragt sie nur, wenn
 Zwei Bausteine statt Sinus und gleichmäßiger Rampen: **Haltungen**, zwischen denen Federn überblenden, und **Stöße** auf Federn (Schritt, Schuss,
 Landung, Drehung), die nach dem Gewicht ausschwingen.
 
-- **Waffen** stehen in `HandMotion.WEAPONS` (Nachlauf, Rückstoß, Haltung beim Rennen, Weg aus dem Holster, Haltungen beim Nachladen). Bisher nur die
-  Pistole; eine Waffe ohne Eintrag bewegt sich wie vorher. Die Griffe sind dieselben, neu sind `mag_hold` und `slide_l`.
+- **Waffen** stehen in `HandMotionData.WEAPONS` (`scripts/hand_motion_data.gd`: Nachlauf, Rückstoß, Haltung beim Rennen, Weg aus dem Holster,
+  Haltungen beim Nachladen), alle neun. Eine Waffe ohne Eintrag bewegt sich wie vorher. Die Griffe sind dieselben, dazu kamen welche zum Nachladen.
 - **Übergänge:** `bump()` merkt sich den Abstand jeder Hand von ihrer neuen Bahn, er klingt in etwa 0,2 s ab. So springt beim Abbrechen nichts.
 - **Schritte:** Mit dem neuen Stil ist ein Umlauf von `bob_t` ein Schritt (`STRIDE_WALK`, `STRIDE_SPRINT`), Bild, Hände und Ton haben einen Takt.
 - **Nachladen:** Zeiten als Anteile (`MAG_DROP` … `RACK_GO`). Das leere Magazin fällt frei durch die Welt, das neue hängt an der linken Hand.
@@ -136,10 +136,39 @@ Landung, Drehung), die nach dem Gewicht ausschwingen.
 - **Wurf:** noch Eckpunkte in `STRIKES_NEW`. Er meldet `strike_contact`, erst dann lässt `ActionThrow` das Ding los; wird er unterbrochen, bleibt es
   in der Tasche. `throw_now` wirft weiter sofort (Prüfskripte).
 - **Kamera:** `HandMotion.comfort` (Pausenmenü „Kamerabewegung“). „Aus“ hält die Kamera ganz still, auch bei Schlägen.
-- **Ansehen:** `tools/film_ego.gd` (Szenen `pistole`, `ziehen`, `laufen`, `schiessen`, `laden`, `wurf`, `faust`), mit `--bogen=von,bis,schritt` als
+- **Ansehen:** `tools/film_ego.gd` (Szenen u. a. `pistole`, `ziehen`, `laufen`, `schiessen`, `laden`, `wurf`, `faust`), mit `--bogen=von,bis,schritt` als
   Bilderbogen. **Prüfen:** `tools/check_ego.gd`, dazu `check_hands`, `check_melee_feel` und `check_actions` auch mit `-- --anim=neu`.
 - **Noch unecht:** Bei weitem Blickwinkel sieht man beim Ausschwung der Haken den Ellbogen als harte Kante. Der Handrücken verdeckt beim Durchladen den Schlitten. Beim Nachladen und Haken ist der Ärmel sehr dick. Die Finger bewegen
   sich beim Griff ans Magazin kaum einzeln. Alles an Filmen aus einem Testraum beurteilt, nicht im Spiel gespielt.
+
+### Nachladen je Waffe (Schritt 2, `scripts/hand_reload.gd`)
+
+- **Revolver:** Trommel ausschwenken, auf den Ausstoßer drücken (Hülsen fallen), Schnelllader ansetzen, Trommel zu. Nach dem Schuss spannt der Hahn.
+- **Maschinenpistole:** wie die Pistole mit eigenen Zeiten (`mag`), das Magazin fällt vor dem Griff heraus, dann Verschluss zurück und vor.
+- **Schrotflinte:** Patrone für Patrone von unten an die Klappe; die Pumpe reißt zurück, schlägt an, schnellt vor und stößt dabei die Waffe.
+- **Töne:** eigene Dateien `…_neu.wav` (`tools/build_crime_audio.py`), die Klicks sitzen auf den Bildern. **Wer Zeiten ändert, ändert beides.**
+
+### Hiebe (`scripts/hand_swing.gd`, `HandSwing`)
+
+Eine Bahn sind Haltungen der Waffe mit Sekunde, Ort, Richtung der Spitze und der Schneide; Ort und Drehung laufen auf glatten Kurven hindurch.
+Die Hände eilen voraus, die Spitze schnellt erst kurz vor dem Treffer durch. Treffer, Dauer und Schaden sind unverändert.
+
+- **Treffer:** Schläger, Brechstange und Latte prallen zurück (`bounce`), Messer und Flasche ziehen durch. Ins Leere schwingt alles weit aus.
+- **Reihe:** Innerhalb von 0,4 s folgt beim Schläger die Rückhand, beim Messer Rückschnitt und Stich. Nach einem Rückprall wird neu ausgeholt.
+- Die freie Linke geht als Gegengewicht mit, die Kamera folgt dem Rumpf.
+
+### Alltag (`scripts/hand_daily.gd`, `HandDaily`)
+
+- **Handy, Joint, Ware, Geld** kommen aus der Tasche und gehen dorthin zurück, sichtbar nur, solange die Hand sie hält. Der Spieler ist beim
+  Wegstecken sofort wieder frei.
+- **Übergabe:** ab 1,2 s ein ganzer Handel (Ware hin, leere Hand, Geld zurück), kürzer oder mit Geld ein Zugreifen und Einstecken.
+- **Zugreifen:** Jede Benutzung (Signal `Player.interact`, außer bei Leuten) löst einen kurzen Griff nach vorn aus. Mit Waffe in einer Hand greift
+  die Linke, mit zwei Händen an der Waffe niemand.
+- **Tragen und Werfen:** Schweres hängt tiefer, sackt bei jedem Schritt durch und kostet beim Heben und Werfen einen Ruck der Kamera (`effort`).
+- **Lenken:** nichts zu tun, Auto und Zweirad fahren in der dritten Person, die Hände sind dort nicht im Bild.
+- **Ansehen:** Szenen `revolver`, `mp`, `schrot`, `schlaeger`, `messer`, `eisen`, `latte`, `scherbe`, `alltag` in `film_ego.gd`.
+- **Noch unecht:** Beim Stich mit Messer und Flasche faltet sich der Ärmel am Ellbogen für ein bis zwei Bilder sichtbar. Der Griff nach vorn zielt
+  in die Bildmitte, nicht auf die Klinke. Beim Laden des Revolvers verdeckt die Hand den Schnelllader fast ganz.
 
 ### Schläge als Gelenkkette (`HandPunch`)
 

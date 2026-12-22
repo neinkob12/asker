@@ -745,11 +745,13 @@ func _edge_cases(world: Node3D) -> void:
 	hands.mode = Hands.Mode.REST
 	ok(hands.start_phone(0.0), "Handy nehmen")
 	hands.start_joint(0.3)
+	_step(11)
 	ok(hands.mode == Hands.Mode.JOINT and not hands.prop_phone.visible and hands.prop_joint.visible, "Joint nehmen legt das Handy weg")
 	_step(40)
 	ok(hands.mode == Hands.Mode.REST and not hands.prop_joint.visible and not hands.prop_phone.visible, "nach dem Joint: Ruhe, nichts liegt herum")
 	ok(hands.start_phone(0.0), "Handy nehmen (2)")
 	hands.start_handover(0.3, false)
+	_step(11)
 	ok(not hands.prop_phone.visible and hands.prop_cash.visible and hands.mode == Hands.Mode.HANDOVER, "Übergabe mit Geld legt das Handy weg")
 	_step(40)
 	ok(hands.mode == Hands.Mode.REST and not hands.prop_cash.visible and not hands.prop_phone.visible, "nach der Übergabe: Ruhe, Handy bleibt weg")

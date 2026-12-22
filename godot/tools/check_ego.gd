@@ -185,6 +185,91 @@ func _initialize() -> void:
 		shake = top
 	_step(120)
 	ok(hands.cam_rot.length() < 0.05 and hands.cam_pos.length() < 0.003, "Kamera kommt zur Ruhe")
+	HandMotion.comfort = 2
+	print("== Übrige Schusswaffen")
+	for g in [["revolver", 3.1, 1], ["smg", 2.1, 1], ["shotgun", 0.55, 4]]:
+		hands.set_weapon(g[0])
+		_step(70)
+		_fresh()
+		for r in int(g[2]):
+			var n := int(float(g[1]) / DT)
+			for k in n:
+				hands.reload_progress = float(k) / n
+				_step(1)
+		hands.reload_progress = -1.0
+		_step(50)
+		ok(jump < 0.1, "%s, Nachladen: kein Sprung (%.3f m je Bild)" % [g[0], jump])
+		_fresh()
+		for k in 5:
+			hands.fire_kick(0.05)
+			_step(6)
+		_step(90)
+		ok(jump < 0.13 and hands.motion.sane(), "%s, Schüsse: kein Sprung (%.3f m je Bild)" % [g[0], jump])
+		ok(not hands.motion.loading.loader.visible and not hands.motion.loading.shell.visible if hands.motion.loading.loader != null else true, "%s: keine Patrone bleibt in der Luft" % g[0])
+	print("== Schläger und Messer")
+	for w in HandSwing.SWINGS:
+		hands.set_weapon(w)
+		_step(80)
+		var home := hands.weapon_node.global_transform
+		var dur := float((HandsBalance.SWING_TIMES as Dictionary)[w])
+		for landed in [false, true]:
+			_fresh()
+			for path in 3:
+				hands.swing("")
+				for k in int(dur / DT) + 3:
+					_step(1)
+					if landed and hands.swing_t >= hands._swing_hit_at() and not hands._swing_landed and hands.swing_t < 0.9:
+						hands.swing_landed(1.0)
+			ok(jump < 0.26, "%s, drei Hiebe %s: kein Sprung (%.3f m je Bild)" % [w, "mit Treffer" if landed else "ins Leere", jump])
+			_step(90)
+			ok(hands.weapon_node.global_transform.origin.distance_to(home.origin) < 0.02, "%s: danach wieder in Ruhe" % w)
+		var keys: Array = HandSwing.keys_of(w, "fore", true)
+		var prev := HandSwing.frame(w, "fore", 0.0, false)
+		var worst := 0.0
+		for k in int(dur * 240.0):
+			var now := HandSwing.frame(w, "fore", float(k) / 240.0, false)
+			worst = maxf(worst, now.origin.distance_to(prev.origin))
+			prev = now
+		ok(worst < 0.06 and keys.size() >= 4, "%s: die Bahn ist überall stetig (%.3f m je 1/240 s)" % [w, worst])
+	print("== Alltag")
+	hands.set_weapon("")
+	_step(80)
+	hands.start_phone()
+	_step(3)
+	ok(not hands.prop_phone.visible, "Handy: erst greift die Hand in die Tasche")
+	_step(40)
+	ok(hands.prop_phone.visible, "Handy: liegt in der Hand")
+	hands.stop_phone()
+	ok(hands.prop_phone.visible and not hands.is_busy(), "Handy weg: die Hand ist sofort frei, das Handy geht sichtbar in die Tasche")
+	_step(20)
+	ok(not hands.prop_phone.visible, "Handy ist eingesteckt")
+	_fresh()
+	hands.start_handover(1.5, true)
+	var seen := ""
+	for k in 130:
+		_step(1)
+		var now := "Ware" if hands.prop_goods.visible else ("Geld" if hands.prop_cash.visible else "-")
+		if not seen.ends_with(now):
+			seen += now
+	ok(seen == "-Ware-Geld-", "Handel: Ware hin, leere Hand, Geld zurück, eingesteckt (%s)" % seen)
+	ok(jump < 0.13, "Handel: kein Sprung (%.3f m je Bild)" % jump)
+	hands.start_joint(3.2)
+	_step(100)
+	ok(hands.prop_joint.visible and hands.motion.daily.glow > 0.8, "Joint: glimmt beim Zug")
+	_step(120)
+	ok(not hands.prop_joint.visible, "Joint ist weg")
+	hands.start_phone()
+	_step(30)
+	hands.punch(1)
+	ok(not hands.prop_phone.visible, "Schlag mit Handy: Handy sofort weg")
+	_step(120)
+	_fresh()
+	hands.motion.daily.reach()
+	var far := 0.0
+	for k in 40:
+		_step(1)
+		far = minf(far, hands.arms[1].position.z)
+	ok(far < -0.42 and jump < 0.13, "Zugreifen: Hand geht nach vorn (%.2f) ohne Sprung (%.3f)" % [far, jump])
 	print("== Robust")
 	hands.set_weapon("pistol")
 	for d in [0.25, 0.0, 0.2, 0.001, 0.25]:

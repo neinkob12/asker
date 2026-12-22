@@ -186,6 +186,9 @@ func pick_up(rb: RigidBody3D) -> bool:
 		sys.player.load_sprint = false
 		rb.visible = false
 		return true
+	hands.carry_mass = mass
+	if two and hands.motion != null:
+		hands.motion.effort(clampf(mass / 25.0, 0.15, 1.0), -1.0)      # in die Knie, bevor das Ding hochkommt
 	step = Step.LIFT
 	step_len = CarryBalance.lift_time(mass)
 	lifted_total += 1
@@ -340,8 +343,15 @@ func _target() -> Transform3D:
 	var c := smoothstep(0.0, 1.0, p.hands.carry_charge)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(16.0 * c + 12.0 * _raised))
 	var b := yaw * nod * tilt * _rot
-	var walk := sin(p.bob_t) * 0.016 * clampf(Vector2(p.velocity.x, p.velocity.z).length() / Player.WALK_SPEED, 0.0, 1.0)
-	var off := _at + Vector3(0.0, 0.14 * c + 0.3 * _raised + walk, 0.1 * c + 0.05 * _raised + _jolt)
+	var going := clampf(Vector2(p.velocity.x, p.velocity.z).length() / Player.WALK_SPEED, 0.0, 1.0)
+	var walk := sin(p.bob_t) * 0.016 * going
+	var side := 0.0
+	if p.hands.motion != null:
+		# Gewicht: Bei jedem Schritt sackt das Ding schnell durch und kommt langsam wieder hoch, etwas später als der Körper
+		var ph := p.bob_t - 0.55
+		walk = sin(ph + 0.55 * cos(ph)) * lerpf(0.012, 0.024, clampf(mass / 25.0, 0.0, 1.0)) * going
+		side = sin(p.bob_t * 0.5) * 0.009 * going
+	var off := _at + Vector3(side, 0.14 * c + 0.3 * _raised + walk, 0.1 * c + 0.05 * _raised + _jolt)
 	var eye := p.global_position + Vector3(0, Player.EYE_HEIGHT, 0)
 	return Transform3D(b, eye + yaw * nod * off - b * _com)
 
@@ -545,6 +555,8 @@ func throw_now(held: float) -> RigidBody3D:
 	last_thrown = rb
 	if was_two:
 		p.hands.shove()
+		if p.hands.motion != null:
+			p.hands.motion.effort(clampf(m / 25.0, 0.2, 1.0), 1.0)
 	else:
 		p.hands.punch(1, "throw")
 	Sfx.play("whoosh", -4.0 if not tip else -8.0)

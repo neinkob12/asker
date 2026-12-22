@@ -366,6 +366,7 @@ func _refresh_held() -> void:
 	var node := Node3D.new()
 	node.name = "Wurfding"
 	node.add_child(Throwable.view_of(kind))
+	hands.carry_mass = float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["mass"])
 	if not hands.start_carry(kind, node, CarryBalance.raw_shapes(CarryBalance.SHAPES[kind]), {"r": CarryBalance.GRIPS[kind]}, CarryBalance.HELD[kind]):
 		node.free()                             # Übergabe oder Handy läuft: gleich noch einmal
 

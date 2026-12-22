@@ -19,6 +19,17 @@ const SCENES := {
 	"laufen": {"titel": "Laufen", "sek": 5.0, "do": [[0.0, "waffe", "pistol"], [0.6, "taste", "move_forward"], [2.2, "taste", "sprint"], [3.8, "schuss"], [4.4, "los", "sprint"], [4.4, "los", "move_forward"]]},
 	"schiessen": {"titel": "Schießen", "sek": 4.0, "do": [[0.0, "waffe", "pistol"], [0.8, "schuss"], [1.2, "schuss"], [1.48, "schuss"], [2.0, "ziel", 1.0], [2.6, "schuss"], [3.0, "schuss"], [3.4, "ziel", 0.0]]},
 	"laden": {"titel": "Nachladen", "sek": 3.0, "do": [[0.0, "waffe", "pistol"], [0.8, "nachladen", 1.6]]},
+	"revolver": {"titel": "Revolver", "sek": 10.6, "do": [[0.2, "waffe", "revolver"], [1.2, "schuss"], [2.0, "schuss"], [2.8, "nachladen", 3.1], [6.2, "taste", "move_forward"], [6.2, "taste", "sprint"], [8.0, "los", "sprint"], [8.0, "los", "move_forward"], [8.4, "ziel", 1.0], [9.0, "schuss"], [9.8, "ziel", 0.0]]},
+	"mp": {"titel": "Maschinenpistole", "sek": 10.0, "do": [[0.2, "waffe", "smg"], [1.0, "salve", 12], [2.4, "nachladen", 2.1], [4.9, "taste", "move_forward"], [4.9, "taste", "sprint"], [6.8, "los", "sprint"], [6.8, "los", "move_forward"], [7.2, "ziel", 1.0], [7.8, "salve", 8], [8.8, "ziel", 0.0]]},
+	"schrot": {"titel": "Schrotflinte", "sek": 11.0, "do": [[0.2, "waffe", "shotgun"], [1.0, "schuss"], [2.0, "schuss"], [3.2, "patronen", 3], [5.5, "taste", "move_forward"], [5.5, "taste", "sprint"], [7.4, "los", "sprint"], [7.4, "los", "move_forward"], [8.0, "ziel", 1.0], [8.6, "schuss"], [10.0, "ziel", 0.0]]},
+	"schlaeger": {"titel": "Schläger", "sek": 8.0, "do": [[0.2, "waffe", "bat"], [1.00, "hieb"], [1.72, "hieb"], [2.44, "hieb"], [3.76, "sack", 1.15], [3.86, "hieb"], [4.58, "hieb"], [5.56, "sack", 0.0], [5.66, "taste", "move_forward"], [5.66, "taste", "sprint"], [7.36, "los", "sprint"], [7.36, "los", "move_forward"]]},
+	"messer": {"titel": "Messer", "sek": 7.0, "do": [[0.2, "waffe", "knife"], [1.00, "hieb"], [1.40, "hieb"], [1.80, "hieb"], [2.80, "sack", 1.15], [2.90, "hieb"], [3.30, "hieb"], [4.60, "sack", 0.0], [4.70, "taste", "move_forward"], [4.70, "taste", "sprint"], [6.40, "los", "sprint"], [6.40, "los", "move_forward"]]},
+	"eisen": {"titel": "Brechstange", "sek": 7.0, "do": [[0.2, "waffe", "crowbar"], [1.00, "hieb"], [1.58, "hieb"], [2.76, "sack", 1.15], [2.86, "hieb"], [3.44, "hieb"], [4.56, "sack", 0.0], [4.66, "taste", "move_forward"], [4.66, "taste", "sprint"], [6.36, "los", "sprint"], [6.36, "los", "move_forward"]]},
+	"latte": {"titel": "Holzlatte", "sek": 7.5, "do": [[0.2, "waffe", "plank"], [1.00, "hieb"], [1.86, "hieb"], [3.32, "sack", 1.15], [3.42, "hieb"], [4.28, "hieb"], [5.12, "sack", 0.0], [5.22, "taste", "move_forward"], [5.22, "taste", "sprint"], [6.92, "los", "sprint"], [6.92, "los", "move_forward"]]},
+	"scherbe": {"titel": "Abgebrochene Flasche", "sek": 6.8, "do": [[0.2, "waffe", "broken_bottle"], [1.00, "hieb"], [1.48, "hieb"], [2.56, "sack", 1.15], [2.66, "hieb"], [3.14, "hieb"], [4.36, "sack", 0.0], [4.46, "taste", "move_forward"], [4.46, "taste", "sprint"], [6.16, "los", "sprint"], [6.16, "los", "move_forward"]]},
+	"alltag": {"titel": "Handy, Übergabe, Geld, Joint, Zugreifen", "sek": 12.6, "do": [
+		[0.4, "handy", true], [2.0, "handy", false], [2.8, "geben", 1.5, true], [5.0, "geben", 0.5, false], [6.2, "joint", 3.2],
+		[10.2, "greifen"], [11.0, "waffe", "pistol"], [11.8, "greifen"]]},
 	"wurf": {"titel": "Flasche werfen", "sek": 8.6, "do": [
 		[0.0, "flasche", 3], [1.0, "halten"], [1.85, "lassen"], [3.4, "halten"], [3.5, "lassen"], [5.0, "halten"], [5.6, "ablegen"], [6.2, "flasche", 1], [6.8, "halten"], [7.5, "lassen"]]},
 	"faust": {"titel": "Faustschläge", "sek": 6.4, "do": [
@@ -56,6 +67,9 @@ var turn_left := 0.0
 var reload_t := -1.0
 var reload_len := 1.6
 var charge_left := 0.0
+var burst := 0
+var burst_t := 0.0
+var rounds := 0
 
 
 func _opt(k: String, d: String) -> String:
@@ -195,11 +209,22 @@ func _setup(style: String) -> void:
 			var d: Vector3 = (load("res://scripts/hand_fight.gd") as GDScript).call("data", kind)["dir"]
 			bag_dir = Vector3(d.x * (1.0 if side == 1 else -1.0), 0, -d.z).normalized()
 			bag_v += 1.9 + power * 1.6)
+	pl.hands.swing_hit.connect(func(kind: String) -> void:
+		if bag.position.y > 0.0:
+			pl.hands.swing_landed(1.0)
+			bag_dir = Vector3(-0.7, 0, -0.7).normalized()
+			bag_v += 0.8 if kind in ["knife", "broken_bottle"] else 2.6)
 	turn_left = 0.0
 	reload_t = -1.0
 	charge_left = 0.0
 	bag_a = 0.0
 	bag_v = 0.0
+
+
+func _fire() -> void:
+	var d: Dictionary = (load("res://scripts/weapons/weapon_defs.gd") as GDScript).call("get_def", pl.hands.weapon_id)
+	pl.hands.fire_kick(float(d.get("recoil_kick", 0.055)))
+	pl.kick_recoil(float(d.get("recoil_pitch_deg", 1.7)) * (0.7 if pl.aiming else 1.0))
 
 
 func _do(e: Array) -> void:
@@ -216,8 +241,27 @@ func _do(e: Array) -> void:
 			turn = Vector2(e[2], e[3]) / float(e[4])
 			turn_left = e[4]
 		"schuss":
-			h.fire_kick(0.055)
-			pl.kick_recoil(1.7 * (0.7 if pl.aiming else 1.0))
+			_fire()
+		"handy":
+			if e[2]:
+				h.start_phone()
+			else:
+				h.stop_phone()
+		"geben":
+			h.start_handover(e[2], e[3])
+		"joint":
+			h.start_joint(e[2])
+		"greifen":
+			h.motion.daily.reach() if h.motion != null else null
+		"hieb":
+			h.swing("")
+		"salve":
+			burst = int(e[2])
+			burst_t = 0.0
+		"patronen":
+			rounds = int(e[2]) - 1
+			reload_t = 0.0
+			reload_len = 0.55
 		"ziel":
 			if e[2] > 0.5:
 				Input.action_press("block")
@@ -278,6 +322,16 @@ func _record(name: String, style: String, out: String) -> String:
 			pl.hands.set_reload(reload_t / reload_len if reload_t < reload_len else -1.0)
 			if reload_t >= reload_len:
 				reload_t = -1.0
+				if rounds > 0:
+					rounds -= 1
+					reload_t = 0.0
+					pl.hands.set_reload(0.0)
+		if burst > 0:
+			burst_t -= dt
+			if burst_t <= 0.0:
+				burst_t += 0.075
+				burst -= 1
+				_fire()
 		if charge_left > 0.0:
 			charge_left -= dt
 			pl.hands.set_charge(1.0 - charge_left / 0.45)
