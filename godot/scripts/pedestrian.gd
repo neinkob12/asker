@@ -293,19 +293,9 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	phone_prop = BoneAttachment3D.new()
 	phone_prop.bone_name = "DEF-hand.R"
 	skeleton.add_child(phone_prop)
-	var pm := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.07, 0.014, 0.14)
-	pm.mesh = bm
-	var phm := StandardMaterial3D.new()
-	phm.albedo_color = Color(0.05, 0.06, 0.08)
-	phm.emission_enabled = true
-	phm.emission = Color(0.4, 0.62, 1.0)
-	phm.emission_energy_multiplier = 0.9
-	pm.material_override = phm
-	pm.position = Vector3(0, 0.05, 0.06)
-	phone_prop.add_child(pm)
+	phone_prop.add_child(_phone_view())
 	phone_prop.visible = false
+	add_to_group(ItemLook.GROUP)
 	# Animationen zeitversetzt starten; Rechnen von Hand (je nach Abstand seltener, siehe _update_lod)
 	anim_tree.set(PedAnim.P_SPEED, 1.0)
 	anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -1863,6 +1853,7 @@ func _ensure_cig() -> void:
 	var palm_x := -1.0 if main_right else 1.0
 	body.position = Vector3(palm_x * 0.032, 0.15, 0.0)
 	body.rotation = Vector3(PI * 0.5, 0, 0)
+	ItemLook.dress(body, "zigarette")            # Auftrag 58
 	cig_prop.add_child(body)
 	var tip := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -1897,6 +1888,11 @@ func _ensure_call() -> void:
 	pm.material_override = mat
 	pm.position = Vector3((-1.0 if main_right else 1.0) * 0.03, 0.07, 0.0)
 	call_prop.add_child(pm)
+	if ItemLook.on:                              # Auftrag 58: das einfache Handy, der Schirm zum Ohr
+		var side := -1.0 if main_right else 1.0
+		pm.mesh = ItemLook.mesh("handy_fern")
+		pm.material_override = ItemLook.solid()
+		pm.basis = Basis(Vector3(0, 0, -side), Vector3(0, 1, 0), Vector3(side, 0, 0)).scaled(Vector3.ONE * 0.7)
 	call_prop.visible = false
 
 
@@ -2180,13 +2176,11 @@ func end_wallet() -> void:
 
 
 func _build_wallet() -> void:
-	wallet_prop = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.12, 0.02, 0.085)
-	wallet_prop.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.32, 0.2, 0.12)       # Leder, dunkelbraun
-	wallet_prop.material_override = mat
+	wallet_prop = ItemView.create("boerse", box, mat)      # Auftrag 58
 	wallet_prop.position = Vector3(-0.2, 1.05, 0.25)
 	add_child(wallet_prop)
 	wallet_prop.visible = false
@@ -2333,8 +2327,41 @@ static var _shared_gun: ArrayMesh
 static var _shared_flash: SphereMesh
 
 
+## Handy zum Draufschauen: seit Auftrag 58 die einfache Fassung des eigenen Handys, sonst der leuchtende Quader.
+static func _phone_view() -> Node3D:
+	if ItemLook.on:
+		var v := ItemLook.passer_phone()
+		v.position = Vector3(0, 0.05, 0.06)
+		return v
+	var pm := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.07, 0.014, 0.14)
+	pm.mesh = bm
+	var phm := StandardMaterial3D.new()
+	phm.albedo_color = Color(0.05, 0.06, 0.08)
+	phm.emission_enabled = true
+	phm.emission = Color(0.4, 0.62, 1.0)
+	phm.emission_energy_multiplier = 0.9
+	pm.material_override = phm
+	pm.position = Vector3(0, 0.05, 0.06)
+	return pm
+
+
+## Schalter „Neue Gegenstände“: Handy und Dienstpistole dieser Figur tauschen.
+func item_look_changed(rebuild: bool) -> void:
+	if not rebuild:
+		return
+	if phone_prop != null and phone_prop.get_child_count() > 0:
+		phone_prop.get_child(0).free()
+		phone_prop.add_child(_phone_view())
+	if gun_prop != null:
+		(gun_prop.get_node("Halter/Waffe") as MeshInstance3D).mesh = _gun_mesh()
+
+
 ## Die Dienstpistole als ein Mesh mit drei Flächen, für alle gemeinsam (Auftrag 56: vorher zehn eigene Netze je Beamtem).
 static func _gun_mesh() -> ArrayMesh:
+	if ItemLook.on:
+		return ItemLook.police_pistol()
 	if _shared_gun != null:
 		return _shared_gun
 	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
@@ -2402,6 +2429,7 @@ func build_gun() -> void:
 	holder.scale = Vector3.ONE * GUN_PROP_SCALE
 	gun_prop.add_child(holder)
 	var gun := MeshInstance3D.new()
+	gun.name = "Waffe"
 	gun.mesh = _gun_mesh()
 	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(gun)
@@ -2588,7 +2616,11 @@ func _drop_phone() -> void:
 	mat.emission = Color(0.4, 0.62, 1.0)
 	mat.emission_energy_multiplier = 0.7
 	mi.material_override = mat
-	rb.add_child(mi)
+	if ItemLook.on:                              # Auftrag 58: dasselbe Handy wie in der Hand
+		rb.add_child(ItemLook.passer_phone())
+		mi.free()
+	else:
+		rb.add_child(mi)
 	get_parent().add_child(rb)
 	var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("DEF-hand.R")).origin
 	rb.global_position = hand

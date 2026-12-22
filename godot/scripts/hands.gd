@@ -57,6 +57,8 @@ var joint_left := 0.0
 var phone_left := 0.0
 var phone_hold := false              # Handy bleibt oben, bis `stop_phone` kommt
 var _handover_goods := true          # Übergabe mit Ware (true) oder Geld (false), für den Umbau der Arme
+var _goods_sort := ""                 # Sorte im Tütchen (`set_goods`), `_goods_shown` = was gebaut ist
+var _goods_shown := ""
 var _pending: Array = []             # Waffe, die vor dem Einhängen verlangt wurde: [Kennung, Haltung], kommt in `_ready` in die Hand
 var blocking := false
 var sway_t := 0.0
@@ -165,6 +167,7 @@ var _sway_v := Vector3.ZERO
 
 
 func _ready() -> void:
+	add_to_group(ItemLook.GROUP)
 	_rng.seed = HandsBalance.SHELL_SEED
 	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
@@ -245,6 +248,14 @@ func warm_grips() -> void:
 
 
 ## Baut beide Arme neu (beim Start und wenn sich der Look ändert); eine gezogene Waffe bleibt in der Hand.
+## Schalter „Neue Gegenstände“ (Auftrag 58): Hände samt Waffe, Handy und Tütchen neu bauen. Die Grafikstufe regelt der Shader selbst.
+func item_look_changed(rebuild: bool) -> void:
+	if rebuild or weapon_id == "broken_bottle":          # ihr Glas hängt an der Grafikstufe
+		for mi in _shell_nodes:
+			_shell_look(mi)
+		_build_all()
+
+
 func _build_all() -> void:
 	var keep := weapon_id
 	var keep_fist := fist_id
@@ -459,19 +470,28 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		_box(prop_cash, Vector3(0.066, 0.124, 0.011), Vector3.ZERO, Color(0.42, 0.55, 0.38))
 		_box(prop_cash, Vector3(0.068, 0.022, 0.0125), Vector3(0, 0.012, 0), Color(0.82, 0.78, 0.6))
 		_box(prop_cash, Vector3(0.062, 0.12, 0.0035), Vector3(0.004, 0.004, 0.0072), Color(0.5, 0.63, 0.45))
+		if ItemLook.on:                              # Auftrag 58: ein Bündel mit Banderole statt der drei Quader
+			for c in prop_cash.get_children():
+				c.free()
+			ItemLook.dress(_mi(prop_cash, null, null, "Buendel"), "geldhand", true)
 		prop_shapes["cash"] = [{"k": "box", "xf": Transform3D.IDENTITY, "h": Vector3(0.033, 0.062, 0.0056)}]
 		arm.add_child(prop_cash)
 		# Tütchen: kleiner Beutel mit Ware, oben der Verschluss
 		prop_goods = _prop("goods")
-		_box(prop_goods, Vector3(0.058, 0.07, 0.02), Vector3.ZERO, Color(0.86, 0.88, 0.82))
-		_box(prop_goods, Vector3(0.046, 0.046, 0.0215), Vector3(0, -0.008, 0), Color(0.42, 0.62, 0.28))
-		_box(prop_goods, Vector3(0.06, 0.008, 0.008), Vector3(0, 0.037, 0), Color(0.7, 0.74, 0.7))
+		_goods_shown = ""
+		set_goods(_goods_sort)
 		prop_shapes["goods"] = [{"k": "box", "xf": Transform3D.IDENTITY, "h": Vector3(0.029, 0.035, 0.0105)}]
 		arm.add_child(prop_goods)
 		# Joint: Länge entlang Z, das Mundstück bei +Z, die Glut bei −Z
 		prop_joint = _prop("joint")
-		_cyl(prop_joint, 0.0052, 0.0072, 0.092, Vector3.ZERO, Color(0.92, 0.9, 0.84), 6)
+		var paper := _cyl(prop_joint, 0.0052, 0.0072, 0.092, Vector3.ZERO, Color(0.92, 0.9, 0.84), 6)
+		if ItemLook.on:
+			paper.rotation = Vector3.ZERO
+			ItemLook.dress(paper, "joint", true)
 		joint_glow = _cyl(prop_joint, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05), Color(1.0, 0.5, 0.15), 6)
+		if ItemLook.on:                              # Glut an der Spitze statt eines Rings davor
+			joint_glow.position.z = -0.0425
+			joint_glow.scale = Vector3(0.93, 0.6, 0.93)
 		prop_shapes["joint"] = [{"k": "rod", "a": Vector3(0, 0, -0.054), "b": Vector3(0, 0, 0.046), "ra": 0.0072, "rb": 0.0052}]
 		arm.add_child(prop_joint)
 		if HandsBalance.SHOW_PHONE:
@@ -518,7 +538,25 @@ func _build_phone() -> Node3D:
 	sm.emission_energy_multiplier = HandsBalance.PHONE_GLOW
 	screen.material_override = sm
 	root.add_child(screen)
+	ItemLook.dress_phone(root, HandsBalance.PHONE_GLOW)      # Auftrag 58
 	return root
+
+
+## Welche Sorte im Tütchen steckt (Kennung aus `Sorts`, "" = die übliche). Das Bild wird nur bei einem Wechsel neu gebaut.
+func set_goods(sort: String) -> void:
+	_goods_sort = sort if Sorts.has(sort) else Sorts.BASE
+	if prop_goods == null or _goods_shown == _goods_sort:
+		return
+	_goods_shown = _goods_sort
+	for c in prop_goods.get_children():
+		prop_goods.remove_child(c)
+		c.queue_free()
+	if ItemLook.on:
+		ItemLook.build_bag(prop_goods, _goods_sort, Sorts.color(_goods_sort))
+		return
+	_box(prop_goods, Vector3(0.058, 0.07, 0.02), Vector3.ZERO, Color(0.86, 0.88, 0.82))
+	_box(prop_goods, Vector3(0.046, 0.046, 0.0215), Vector3(0, -0.008, 0), Color(0.42, 0.62, 0.28))
+	_box(prop_goods, Vector3(0.06, 0.008, 0.008), Vector3(0, 0.037, 0), Color(0.7, 0.74, 0.7))
 
 
 static func _screen_texture() -> ImageTexture:
@@ -1048,24 +1086,34 @@ static func _make_flash_texture() -> ImageTexture:
 
 func _build_shell_pool() -> void:
 	for k in HandsBalance.SHELL_POOL:
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0034
-		cm.bottom_radius = 0.0034
-		cm.height = 0.015
-		cm.radial_segments = 6
-		cm.rings = 1
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.82, 0.62, 0.26)
-		m.metallic = 0.75
-		m.roughness = 0.35
-		m.emission_enabled = true
-		m.emission = Color(0.25, 0.17, 0.05)
-		var mi := _mi(self, cm, m, "Shell%d" % k)
+		var mi := _mi(self, null, null, "Shell%d" % k)
+		_shell_look(mi)
 		mi.visible = false
 		_shell_nodes.append(mi)
 		_shell_vel.append(Vector3.ZERO)
 		_shell_spin.append(Vector3.ZERO)
 		_shell_age.append(0.0)
+
+
+## Bild einer Hülse: die neue mit Rille und Boden (Auftrag 58) oder der einfache Zylinder.
+func _shell_look(mi: MeshInstance3D) -> void:
+	if ItemLook.on:
+		ItemLook.dress(mi, "huelse", true)
+		return
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0034
+	cm.bottom_radius = 0.0034
+	cm.height = 0.015
+	cm.radial_segments = 6
+	cm.rings = 1
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.82, 0.62, 0.26)
+	m.metallic = 0.75
+	m.roughness = 0.35
+	m.emission_enabled = true
+	m.emission = Color(0.25, 0.17, 0.05)
+	mi.mesh = cm
+	mi.material_override = m
 
 
 ## Lässt eine Hülse aus dem Auswurf springen (rechts, hoch und etwas nach hinten, wie ein Teilchen, gedeckelt durch den Pool).
@@ -1192,9 +1240,11 @@ func land_kick(amount := 1.0) -> void:
 		land_amount = maxf(land_amount, clampf(amount, 0.0, 1.0))
 
 
-func start_handover(duration: float, goods := true) -> void:
+func start_handover(duration: float, goods := true, sort := "") -> void:
 	if arms.size() < 2:
 		return
+	if goods:
+		set_goods(sort)
 	_clear_props()
 	_handover_goods = goods
 	mode = Mode.HANDOVER

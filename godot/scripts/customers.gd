@@ -258,7 +258,7 @@ func finish_trade(session: TradeSession, ped: Pedestrian, hands: Hands = null) -
 	if session != null and session.sold:
 		ped.play_action(&"Interact")
 		if hands != null:
-			hands.start_handover(1.5, true)
+			hands.start_handover(1.5, true, session.sold_sort)
 		await get_tree().create_timer(1.7).timeout
 		if is_instance_valid(ped):
 			leave(ped)

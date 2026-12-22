@@ -69,14 +69,15 @@ static func for_shop(kind: String) -> String:
 
 ## Umriss der Waffe von der Seite als flaches Netz (Lauf nach rechts), höchstens 1 breit, Mitte im Ursprung. {} ohne Modell.
 static func shape(id: String) -> Dictionary:
-	if _shapes.has(id):
-		return _shapes[id]
+	var key := id + ("" if ItemLook.on else "_alt")          # Auftrag 58: Umriss folgt dem Schalter „Neue Gegenstände“
+	if _shapes.has(key):
+		return _shapes[key]
 	var out := {}
 	var node: Node3D = WeaponModels.build(id) if WeaponModels.has(id) else null
 	if node != null:
 		out = shape_of(node)
 		node.free()
-	_shapes[id] = out
+	_shapes[key] = out
 	return out
 
 
