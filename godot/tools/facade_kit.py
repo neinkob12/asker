@@ -271,18 +271,19 @@ def window_parts():
 def flowers(s, w, y, z):
     """Blumenkasten mit Büscheln."""
     box(s, (0, y + 0.08, z), (w, 0.16, 0.17), lin(106, 62, 44), skip=())
-    cols = [lin(180, 44, 52), lin(212, 92, 128), lin(222, 190, 70), lin(196, 60, 44)]
-    n = max(4, int(w / 0.16))
-    for k in range(n):
-        x = -w / 2 + w * (k + 0.5) / n
-        dy = 0.05 * ((k * 7) % 3)
-        r = 0.1
-        top = (x, y + 0.3 + dy, z + 0.02 * ((k * 5) % 3 - 1))
-        ring = [(x - r, y + 0.15, z - r), (x + r, y + 0.15, z - r), (x + r, y + 0.13, z + r), (x - r, y + 0.13, z + r)]
-        c = lin(52, 84, 44) if k % 2 else cols[(k // 2) % 4]
-        for i in range(4):
-            a, b = ring[i], ring[(i + 1) % 4]
-            s.tri_list(MAT, [[a, top, b]], c)
+    cols = [lin(170, 52, 58), lin(196, 104, 130), lin(214, 196, 120), lin(212, 208, 204)]
+    # Laub als flacher, unregelmäßiger Buschstreifen, darauf kleine Blüten
+    n = max(4, int(w / 0.2))
+    line = [(-w / 2 + w * k / n, 0.24 + 0.05 * ((k * 5) % 3), 0.1 + 0.02 * ((k * 7) % 3)) for k in range(n + 1)]
+    green = [lin(58, 88, 48), lin(74, 102, 56)]
+    for k, ((x0, h0, d0), (x1, h1, d1)) in enumerate(zip(line, line[1:])):
+        c = green[k % 2]
+        quad(s, (x0, y + 0.1, z + d0), (x1, y + 0.1, z + d1), (x1, y + h1, z + 0.03), (x0, y + h0, z + 0.03), (0, 0.4, 1), c)
+        quad(s, (x0, y + h0, z + 0.03), (x1, y + h1, z + 0.03), (x1, y + 0.14, z - 0.08), (x0, y + 0.14, z - 0.08), (0, 1, -0.6), c)
+        m = (x0 + x1) / 2
+        for j in range(2):
+            bx, by, bz = m + (0.05 if j else -0.05), y + (h0 + h1) / 2 * (0.75 if j else 0.98), z + (0.075 if j else 0.045)
+            box(s, (bx, by, bz), (0.05, 0.05, 0.045), cols[(k + int(w * 10)) % 4], skip=("-z", "-y"))
 
 
 def door_parts():
@@ -377,10 +378,12 @@ def balcony_parts():
         if prof:
             box(s, (0, -th - 0.02, d / 2 - 0.04), (w - 0.06, 0.07, d - 0.06), SCHATTIG if col is SCHMUCK else col)
 
+    # Konsole einzeln: Über einem Laden wird sie flacher, damit sie nicht in das Schild reicht. Ursprung an ihrer Oberkante.
+    s = Soup()
+    console(s, 0.0, 0.0, 0.18, 0.62, d - 0.25)
+    out["b_konsole"] = s
     s = Soup()
     slab(s, SCHMUCK)
-    for sx in (-1, 1):
-        console(s, sx * (w / 2 - 0.28), -0.17, 0.17, 0.62, d - 0.25)
     rail(s, w, d, 0.02, 1.0)
     # Zierbogen im Gitter
     for k in range(5):
@@ -390,19 +393,13 @@ def balcony_parts():
     out["b_eisen"] = s
     s = Soup()
     slab(s, SCHMUCK, prof=False)
-    for sx in (-1, 1):
-        box(s, (sx * (w / 2 - 0.28), -0.36, 0.25), (0.17, 0.44, 0.5), SCHMUCK)
     rail(s, w, d, 0.02, 1.0, gap=0.3)
     out["b_eisen_m"] = s
 
     s = Soup()
     slab(s, SCHMUCK)
-    for sx in (-1, 1):
-        console(s, sx * (w / 2 - 0.28), -0.17, 0.2, 0.66, d - 0.2)
     m = Soup()
     slab(m, SCHMUCK, prof=False)
-    for sx in (-1, 1):
-        box(m, (sx * (w / 2 - 0.28), -0.36, 0.25), (0.2, 0.44, 0.5), SCHMUCK)
     for q in (s, m):
         for sx in (-1, 1):
             box(q, (sx * (w / 2 - 0.1), 0.5, d - 0.1), (0.2, 1.0, 0.2), SCHMUCK, skip=("-y",))
@@ -570,6 +567,11 @@ def detail_parts():
         w = 0.62 if k % 2 else 0.4
         box(s, (-w / 2, 3.0 * (k + 0.5) / n, 0.03), (w, 3.0 / n - 0.035, 0.06), SCHMUCK)
     out["quader"] = s
+    s = Soup()                                           # gespiegelt (negative Streckung drehte die Dreiecke um)
+    for k in range(n):
+        w = 0.62 if k % 2 else 0.4
+        box(s, (w / 2, 3.0 * (k + 0.5) / n, 0.03), (w, 3.0 / n - 0.035, 0.06), SCHMUCK)
+    out["quader_l"] = s
     # Fallrohr: 1 m Rohr (gestreckt), Kopf mit Bogen zur Rinne, Fuß, Schelle
     r = 0.05
     s = Soup()

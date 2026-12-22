@@ -393,6 +393,9 @@ class Builder:
                     e.balcony.append((k, r))
                     y = f.gh + r * f.fh + 0.02
                     self.put(f.balkon_art, e, t, y, f.vor, sx=w_ / 1.9, rgb=f.schmuck)
+                    if f.balkon_art != "b_beton":
+                        for sx in (-1, 1):
+                            self.put("b_konsole", e, t + sx * (w_ / 2 - 0.28), y - 0.17, f.vor, sy=min(1.0, max(0.2, (y - 0.19 - FASCIA) / 0.62)), rgb=f.schmuck)
                     if rng.random() < 0.35:
                         self.put("blumen_balkon", e, t, y, f.vor, sx=w_ / 1.9 * 0.95)
                     if f.kind == NK and rng.random() < 0.3:
@@ -507,6 +510,11 @@ class Builder:
                 self.put(f.tuer, e, t, 0.0, 0.0, rgb=f.schmuck)
                 if f.floors >= 3 and 1.6 < t < e.ln - 1.6 and f.kind in (GZ, AB) and rng.random() < 0.5:
                     self.put("wandlampe", e, t + 0.98, 2.35, 0.0)
+                for sx in (-1.0, 1.0):
+                    x = t + sx * 1.24
+                    if g_bay > 2.38 and 0.5 < x < e.ln - 0.5 and not blocked(x, 0.45) and g_bay - g_hw - 0.2 > 1.46:
+                        self.put("briefkasten", e, x, 1.0, 0.0)
+                        break
                 self.count("Haustür")
                 continue
             name = {"f_gz_gerade": "f_gz_rahmen", "f_gz_dreieck": "f_gz_rahmen", "f_gz_bogen": "f_gz_rahmen"}.get(f.teil, f.teil)
@@ -625,7 +633,7 @@ class Builder:
                 m = max(1, int(round((high - low) / 3.0)))
                 sy = (high - low) / m / 3.0
                 for k in range(m):
-                    self.put("quader", e, 0.0 if first else e.ln, low + k * sy * 3.0, vor, sx=-1.0 if first == (e.sign > 0) else 1.0, sy=sy, rgb=f.schmuck)
+                    self.put("quader_l" if first == (e.sign > 0) else "quader", e, 0.0 if first else e.ln, low + k * sy * 3.0, vor, sy=sy, rgb=f.schmuck)
 
     @staticmethod
     def gaps(holes, ln):

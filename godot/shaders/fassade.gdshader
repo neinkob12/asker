@@ -62,14 +62,14 @@ float scheitel(float x, float hw, float y1, float rise) {
 	return y1 - r + sqrt(max(r * r - x * x, 0.0));
 }
 
-// Schatten eines vorstehenden Kastens (Bank, Verdachung) auf die Wand: Unterkante yb, Oberkante yt, Ausladung o, halbe Breite w
-float kasten(vec2 p, vec3 l, float yb, float yt, float o, float w) {
+// Schatten eines vorstehenden Kastens (Bank, Verdachung) auf die Wand: Unterkante yb, Ausladung o, halbe Breite w
+float kasten(vec2 p, vec3 l, float yb, float o, float w, float px) {
 	if (l.y < 0.02 || l.z < 0.02 || p.y > yb + 0.01) {
 		return 1.0;
 	}
 	float t = (yb - p.y) / l.y;
 	float x = p.x + l.x * t;
-	float f = max(length(l.xy / l.y) * 0.01, 0.012) + fwidth(p.y);
+	float f = max(length(l.xy / l.y) * 0.01, 0.012) + px;   // px von außen: p springt von Achse zu Achse, seine Ableitung gäbe Linien
 	float drin = (1.0 - smoothstep(o - f, o + f, l.z * t)) * (1.0 - smoothstep(w - f, w + f, abs(x)));
 	return 1.0 - drin;
 }
@@ -125,7 +125,7 @@ void fragment() {
 		float m = min(d, dx + (kind == 3.0 ? 0.0 : 0.03));
 		float fuge = 1.0 - smoothstep(0.012, 0.045, m);
 		albedo *= 1.0 - 0.34 * fuge * weg;
-		relief = (d < dx ? vec2(0.0, fy < h * 0.5 ? -1.0 : 1.0) : vec2(fx < breit * 0.5 ? -1.0 : 1.0, 0.0)) * smoothstep(0.05, 0.02, m) * step(0.008, m) * 0.8 * weg;
+		relief = (d < dx ? vec2(0.0, fy < h * 0.5 ? -1.0 : 1.0) : vec2(fx < breit * 0.5 ? -0.3 : 0.3, 0.0)) * smoothstep(0.05, 0.02, m) * step(0.008, m) * 0.8 * weg;
 		albedo *= 0.96 + 0.08 * hash21(vec2(floor(u / breit + 0.5 * mod(r, 2.0)), r) + seed * 9.0) * weg;
 	}
 	// Brandwand: ausgebesserte Putzfelder, zugesetzter Kaminzug, Abdruck eines alten Dachs
@@ -246,7 +246,7 @@ void fragment() {
 			float bank = kind == 1.0 ? 0.045 : 0.1;
 			albedo = mix(albedo, schmuck, step(abs(p.x), hw + 0.12) * step(y0 - bank, p.y) * step(p.y, y0));
 			if (typ > 0.5) {
-				sun *= kasten(p, L, y0 - bank, y0, 0.03, hw + 0.1);
+				sun *= kasten(p, L, y0 - bank, 0.03, hw + 0.1, px);
 			}
 			// Fahnen unter den Enden der Bank
 			float ab = (abs(p.x) - hw - 0.06) / 0.09;
@@ -257,12 +257,12 @@ void fragment() {
 			// Schatten der vorstehenden Teile: Bank immer, Verdachung nur bei Gründerzeit und Haustür
 			if (art == 0.0) {
 				float aus = kind == 1.0 ? 0.12 : (kind == 2.0 ? 0.13 : 0.17);
-				sun *= kasten(p, L, y0 - 0.1, y0, aus, hw + 0.2);
+				sun *= kasten(p, L, y0 - 0.1, aus, hw + 0.2, px);
 				if (kind == 0.0 && rise == 0.0) {
-					sun *= kasten(p, L, y1 + 0.14 * st, y1 + 0.3, 0.12, hw * 1.35);
+					sun *= kasten(p, L, y1 + 0.14 * st, 0.12, hw * 1.35, px);
 				}
 			} else if (art == 1.0) {
-				sun *= kasten(p, L, y1 + 0.1, y1 + 0.3, kind == 1.0 ? 0.0 : 0.24, 0.85);
+				sun *= kasten(p, L, y1 + 0.1, kind == 1.0 ? 0.0 : 0.24, 0.85, px);
 			}
 		}
 	}
@@ -317,7 +317,7 @@ void fragment() {
 				float sp = step(0.02, abs(h.x)) * (kind == 0.0 ? step(0.018, abs(abs(h.x) - 0.28)) : 1.0);
 				glas = sp;
 				c = mix(tuer * 0.9, vec3(0.03, 0.035, 0.04), sp);
-				c_emit = vec3(1.0, 0.72, 0.42) * 0.3 * smoothstep(0.2, 0.7, night) * sp;
+				c_emit = vec3(1.0, 0.72, 0.42) * 0.17 * smoothstep(0.2, 0.7, night) * sp;
 			} else if (h.y < kampf && abs(h.x) < hw - 0.05) {
 				float fluegel = kind == 0.0 ? 1.0 : 0.0;             // Altbau: zwei Flügel
 				float fx = fluegel > 0.5 ? abs(h.x) - 0.275 : h.x;
@@ -333,7 +333,7 @@ void fragment() {
 				if (bh > 0.75) {
 					glas = feld_i * (kind == 1.0 || zelle > 0.45 ? 1.0 : 0.0);
 					c = mix(c, vec3(0.03, 0.035, 0.04), glas);
-					c_emit = vec3(1.0, 0.72, 0.42) * 0.3 * smoothstep(0.2, 0.7, night) * glas;
+					c_emit = vec3(1.0, 0.72, 0.42) * 0.17 * smoothstep(0.2, 0.7, night) * glas;
 				}
 				c *= 1.0 - 0.7 * fuge;
 				float griff = rect(vec2(h.x, bh), vec2(fluegel > 0.5 ? 0.03 : 0.38, 0.92), vec2(fluegel > 0.5 ? 0.06 : 0.42, 1.12), aa * 0.6);
@@ -440,7 +440,7 @@ void fragment() {
 					float ecke = 0.55 + 0.45 * smoothstep(0.0, 0.9, min(zb - abs(z.x), fh - 0.25 - z.y));
 					vec2 lampe = vec2(z.y - fh + 0.75, length(vec2(z.x, z.z - 1.7)));
 					float nah = 1.0 / (0.7 + dot(lampe, lampe) * 0.55);
-					raum = zc * 0.07 * (1.0 - b / 5.0) * ecke;
+					raum = zc * 0.11 * (1.0 - b / 5.0) * ecke;
 					leucht = warm * zc * (0.35 + 1.5 * nah) * ecke;
 					// Hängelampe
 					vec2 lp = ro.xy + rd.xy * 1.7;
@@ -484,7 +484,7 @@ void fragment() {
 					stoff = v2.y - g_lo - fw < 0.09 ? vec3(0.34, 0.15, 0.09) : vec3(0.06, 0.12, 0.05);
 				}
 				vec3 stoff_licht = warm * stoff * (0.42 + 0.35 * smoothstep(-0.2, 1.0, rel));
-				vec3 innenbild = mix(raum, stoff * 0.42, zu);
+				vec3 innenbild = mix(raum, stoff * 0.62, zu);
 				vec3 innenlicht = mix(leucht, stoff_licht, zu) * an;
 				float gl = 1.0 - holz;
 				c = mix(rc, innenbild, gl);
@@ -506,7 +506,7 @@ void fragment() {
 			float w = 0.012 + z_ab * 0.03 + px * 0.5;
 			hell = smoothstep(-w, w, hw - abs(a.x)) * smoothstep(-w, w, scheitel(a.x, hw, y1, rise) - a.y) * smoothstep(-w, w, a.y - y0 + 0.01);
 			if (typ < 0.5 && kind == 0.0 && art == 0.0 && rise == 0.0) {
-				hell *= kasten(a, L, y1 + 0.14, y1 + 0.3, 0.12, hw * 1.35);
+				hell *= kasten(a, L, y1 + 0.14, 0.12, hw * 1.35, px);
 			}
 		}
 		sun = mix(sun, hell, loch);
@@ -544,14 +544,16 @@ void fragment() {
 			if (kind == 2.0) {
 				layer = t4.z < 0.5 ? M_KLINKER : (t4.z < 1.5 ? M_KLINKER_HELL : M_KLINKER_ALT);
 				size = layer == M_KLINKER ? 1.05 : (layer == M_KLINKER_HELL ? 1.5 : 2.2);
-				staerke = 1.0;
+				staerke = 0.75;
 			} else if (kind == 3.0) {
 				layer = M_QUADER;
 				size = 2.4;
 				staerke = 0.8;
 			}
 			vec2 uv = vec2(u, -v) / size + shift;
-			vec3 c = mix(vec3(1.0), mat_farbe(uv, layer), staerke);
+			vec3 c = mat_farbe(uv, layer);
+			if (kind == 2.0) c = max(c, vec3(0.62, 0.6, 0.6));       // ausgebrochene Steine der Karte nicht als schwarze Löcher
+			c = mix(vec3(1.0), c, staerke);
 			vec3 s = mat_flaeche(uv, layer);
 			neig += s.xy * (staerke < 0.5 ? 0.6 : 1.0);
 			if (layer < 1.5 && probe_guete > 0) {
@@ -584,7 +586,7 @@ void fragment() {
 		vec3 rr = reflect(-V, normalize(v_n + schief));
 		float nah = mix(0.6, 1.0, AO);
 		if (probe > 0.002) {
-			emit += stadt_spiegel(rr) * schlick(0.09, dot(v_n, V)) * glas * probe * nah;
+			emit += stadt_spiegel(rr) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
 		}
 	}
 	albedo *= 1.0 - wet * 0.2 * (1.0 - smoothstep(0.0, 4.0, v) * 0.6) * frei;
@@ -607,5 +609,5 @@ void light() {
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float d = nh * nh * (r2 * r2 - 1.0) + 1.0;
 	float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(LIGHT, h), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT += min(r2 * r2 / (4.0 * PI * d * d) * f / (0.25 + r2), 4.0) * nl * a * LIGHT_COLOR * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += min(r2 * r2 / (4.0 * PI * d * d) * f / (0.25 + r2), 0.8) * nl * a * LIGHT_COLOR * SPECULAR_AMOUNT;
 }

@@ -2,6 +2,7 @@ extends SceneTree
 ## Vergleichsbilder der neuen Grafik (Auftrag 57; `--probe=0` = altes Bild): feste Kamera, feste Stunde, festes Wetter, wenige Bilder je Station.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulkan \
 ##     --resolution 960x540 --script res://tools/shot_grafik.gd -- --ordner=/abs/ordner [--nur=platz_tag,severin_regen] [--stufe=hoch|mittel|niedrig]
+## `--folge=12 --schritt=0.04`: danach so viele Bilder mit je einem Schritt (m) nach vorn (`<Blick>_f00.png` …), gegen Flimmern und Aufpoppen.
 ## Mehrere Läufe mit verschiedenem `--nur` dürfen nebeneinander laufen (je eigenes XDG_DATA_HOME).
 
 ## Blick: Kamera (x, y, z) und Blickpunkt. Zeiten: Name -> [Stunde, Wetter].
@@ -102,5 +103,10 @@ func _run() -> void:
 			img.save_png(dir + "/" + id + ".png")
 			print("Bild %s nach %.1f s, %.0f ms je Bild (Software), Textur-Speicher %.0f MB" % [id, (Time.get_ticks_msec() - t1) / 1000.0, ms,
 					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
+			for k in int(opts.get("folge", "0")):
+				cam.global_position += -cam.global_basis.z * Vector3(1, 0, 1) * float(opts.get("schritt", "0.04"))
+				await process_frame
+				await process_frame
+				root.get_viewport().get_texture().get_image().save_png("%s/%s_f%02d.png" % [dir, id, k])
 	print("fertig")
 	OS.kill(OS.get_process_id())            # `quit()` bleibt mit dem Software-Treiber beim Aufräumen hängen

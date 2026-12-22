@@ -1,0 +1,64 @@
+# Neue Häuser (Auftrag 61)
+
+Häuser mit eigener Höhe, Fenstern mit echter Tiefe, Rahmungen, Gesimsen, Erkern, Balkonen, Gauben und Eingängen in Nischen. **Stand:
+Probe** an zwei Straßenstücken (Severinstraße ab der Torburg, Elsaßstraße), 56 Häuser. Der Rest der Karte bleibt, wie er war, bis der
+Spieler die Probe gesehen und Ja gesagt hat.
+
+Umschalten: Pausenmenü „Neue Häuser“ oder `-- --fassaden=alt|neu` (Standard neu). Die alten Dateien (`buildings.glb`,
+`facade_instances.bin`, `placement.json`) sind unverändert; an den neuen Häusern blendet das Spiel die alten Kacheln und Teile nur aus.
+
+## Bauen
+
+```
+python3 godot/tools/build_facades.py            # die Probe; nach build_world.py (und build_shops.py), etwa 20 s
+python3 godot/tools/build_facades.py --alles    # ganze Karte (Schritt 2, erst nach dem Ja)
+godot --headless --path godot --import
+```
+
+| Datei | Inhalt |
+| --- | --- |
+| `tools/facade_plan.py` | Hausplaner: Haustyp, Geschosshöhen, Fensterform, Farben, welche großen Formen. Fest aus der Lage gewürfelt; gleicht ein Haus dem Nachbarn (Form, Farbe oder Traufhöhe), wird neu gewürfelt |
+| `tools/facade_kit.py` | Bauteile (rund 60 Netze, die meisten mit einfacher Fassung `_m`) |
+| `tools/build_facades.py` | Setzt beides an die Häuser: Wände, Gesimse, Dächer, Erker, Zwerchhäuser; schreibt alle Dateien |
+| `assets/world/houses_neu.glb`, `assets/world/fassade_kit.glb` | Haus-Kacheln (ersetzen gleichnamige aus `buildings.glb`) und Bauteile |
+| `data/fassaden.bin`, `data/fassaden.json` | Wandtafel und Lage der Teile; Namen und die Nummern der alten Teile, die wegfallen |
+| `data/occluders_neu.bin` | Verdeckungskörper mit den neuen Höhen |
+| `scripts/fassaden.gd` | Laden, Zellen, Sichtweiten, Umschalten |
+| `shaders/fassade.gdshader`, `shaders/fassade_teil.gdshader` | Wand mit Öffnungen, Bauteile |
+
+## Fenster mit Tiefe
+
+Die Wand bleibt eine glatte Fläche aus zwei Dreiecken. Der Shader verfolgt den Sehstrahl in die Öffnung: Er trifft die Laibung, den Rahmen
+(13 bis 26 cm hinter der Wand), die Scheibe oder dahinter Gardine, Rollo, Lamellen, Pflanzen oder das Zimmer. Der Sonnenschatten in der
+Öffnung und unter Bank und Verdachung ist gerechnet (`v_sonne`, `light()`), alles Vorstehende ist echte Form. Weit weg (ein Pixel über
+2,5 cm) geht die Tiefe weich auf null, sonst flimmern die schmalen Laibungen.
+
+Maße kommen aus der **Wandtafel**: 32 Zahlen je Wand als Textur (`Out.row` in Python, `t0` bis `t7` im Shader, gleiche Reihenfolge).
+Rahmungen setzt `build_facades.py` mit denselben Zahlen; `tools/check_facades.gd` rechnet nach, dass beides zusammenpasst.
+
+Das Erdgeschoss behält sein altes Raster: Klingeln, Hausnummern, Kellerfenster und Ladenfronten aus `placement.json` sitzen danach.
+
+@@BENCH@@
+
+## Haustypen
+
+Gründerzeit (Rahmungen mit gerader, Dreiecks- oder Bogenverdachung, Bossen, Konsolfries, Erker, Zwerchhaus), Nachkrieg (niedrige Geschosse,
+Rollladenkästen, Loggien, Betonbalkone, Vordach), Backstein (Bögen und Stürze, Bänder), Naturstein, schlichter Altbau. Farben und Stile der
+nach Fotos festgelegten Häuser (`tools/houses.py`) gelten weiter. Kirchen, das Haus der Wohnung und die Baulücke bleiben ausgenommen.
+
+Feste Regeln: Vorsprünge nur über den Ladenfronten (3,72 m); Erker und Balkone nur, wo keine Laterne, kein Baum und kein Haus im Weg ist;
+auf Kopfhöhe steht nichts weiter als 36 cm vor.
+
+## Leistung
+
+@@PERF@@
+
+Sichtweiten (Meter): volle Teile bis 42, danach die einfache Fassung; Rohre und Kästen bis 62, Fensterrahmungen bis 85, Balkone, Gauben und
+Schornsteine bis 130. Dahinter trägt der gemalte Rahmen im Shader das Bild. Kleinteile und ferne Rahmungen einer Zelle (32 m) sind zu je
+einem Netz zusammengefasst. Grafikstufe niedrig: keine Zimmer hinter den Scheiben, keine Materialkarten.
+
+## Prüfen
+
+`tools/check_facades.gd` (Teile an der Wand, Rahmung um die Öffnung, Läden, Türen und Kopfhöhe frei, Abstand zu Laternen und Bäumen,
+Umschalten). `check_world` prüft weiter den alten Stand: Er liegt unverändert daneben. Bilder: `tools/shot_grafik.gd` mit den Blicken `haus`,
+`severinhoch`, `elsassprobe`, `elsasshaus`, `nah`, dazu `--fassaden=alt` für das Bild vorher.

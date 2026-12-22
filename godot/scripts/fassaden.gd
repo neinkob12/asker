@@ -203,30 +203,78 @@ func _new_parts() -> void:
 		meshes[String(mi.name)] = mi.mesh
 	scene.free()
 	var cells := {}
+	var merged := {}                      # "klein|i|j" und "fern|i|j": viele verschiedene kleine Teile, zusammen ein Netz (ein Zeichenaufruf)
 	for it: Dictionary in read_parts():
 		var at: Vector3 = (it["xf"] as Transform3D).origin
-		var key := "%s|%d|%d" % [it["name"], floori(at.x / CELL), floori(at.z / CELL)]
-		if not cells.has(key):
-			cells[key] = []
-		(cells[key] as Array).append(it)
-	for key: String in cells:
-		var part: String = key.split("|")[0]
+		var part: String = it["name"]
 		if not meshes.has(part):
 			push_warning("Bauteil fehlt: %s" % part)
 			continue
+		var place := "|%d|%d" % [floori(at.x / CELL), floori(at.z / CELL)]
+		var reach := range_of(part)
+		if reach == RANGE_SMALL:
+			(merged.get_or_add("klein" + place, []) as Array).append(it)
+		else:
+			(cells.get_or_add(part + place, []) as Array).append(it)
+			if reach == RANGE_MID:
+				(merged.get_or_add("fern" + place, []) as Array).append(it)
+		stats["teile"] += 1
+	for key: String in cells:
+		var part: String = key.split("|")[0]
 		var list: Array = cells[key]
 		var at: Vector3 = (list[0]["xf"] as Transform3D).origin
 		var far_end := range_of(part)
 		var simple: Mesh = meshes.get(part + "_m")
 		_later(true, at, func() -> void:
 			var a := _multi(part, meshes[part], list, at)
-			if simple == null:
-				_range(a, 0.0, far_end)
-			else:
-				_range(a, 0.0, NEAR)
-				var b := _multi(part + "_m", simple, list, at)
-				_range(b, NEAR, far_end))
-		stats["teile"] += list.size()
+			_range(a, 0.0, NEAR if simple != null or far_end == RANGE_MID else far_end)
+			if simple != null and far_end != RANGE_MID:
+				_range(_multi(part + "_m", simple, list, at), NEAR, far_end))
+	for key: String in merged:
+		var list: Array = merged[key]
+		var at: Vector3 = (list[0]["xf"] as Transform3D).origin
+		var small := key.begins_with("klein")
+		_later(true, at, func() -> void:
+			var mi := MeshInstance3D.new()
+			mi.name = "Klein" if small else "Fern"
+			mi.mesh = _merge(meshes, list, "" if small else "_m")
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_range(mi, 0.0 if small else NEAR, RANGE_SMALL if small else RANGE_MID)
+			(_roots[true] as Node3D).add_child(mi)
+			world.stream.add_visual(mi, at))
+
+
+## Alle Teile der Liste als ein Netz, Schmuckfarbe eingerechnet.
+static func _merge(meshes: Dictionary, list: Array, suffix: String) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	var index := PackedInt32Array()
+	var cache := {}
+	for it: Dictionary in list:
+		var part: String = it["name"]
+		if not cache.has(part):
+			cache[part] = (meshes.get(part + suffix, meshes[part]) as Mesh).surface_get_arrays(0)
+		var a: Array = cache[part]
+		var base := verts.size()
+		verts.append_array((it["xf"] as Transform3D) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var tint: Color = it["color"]
+		var cols: PackedColorArray = (a[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+		for i in cols.size():
+			var c := cols[i]
+			if c.a > 0.75:
+				cols[i] = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, 0.0)
+		colors.append_array(cols)
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			index.append(base + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, material("zier"))
+	return mesh
 
 
 ## Ein Bauauftrag für die Fassung `neu`; ist sie aus, wartet er bis zum Umschalten.

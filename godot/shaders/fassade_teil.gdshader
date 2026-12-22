@@ -41,6 +41,7 @@ void fragment() {
 		c *= 0.93 + 0.1 * n;
 		c *= mix(1.0, 0.86, smoothstep(0.5, 0.95, nw.y));
 		c *= mix(1.0, 0.8, smoothstep(0.5, 0.95, -nw.y));
+		c *= mix(1.0, 0.7, leiste * exp(-max(v_w.y, 0.0) * 4.0) * (0.6 + 0.6 * n));       // Spritzwasser am Sockel
 		c *= 1.0 - wet * 0.16;
 		rough = mix(rough, 0.45, wet * 0.5);
 	}
