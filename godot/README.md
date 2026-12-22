@@ -75,6 +75,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
+| `feel` | `scripts/feel/` | Spielgefühl: Mission „Erster Tag“, Sprüche und Filmen, Zufallsereignisse mit Eingriff, Dinge zum Anfassen, Kamerafahrt, Klangbett, Musik bei Fahndung | `docs/gefuehl.md` | `check_feel` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten

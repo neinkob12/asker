@@ -486,7 +486,9 @@ func _input(event: InputEvent) -> void:
 		if can_act():
 			ride.use(self)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and focus_target != null and can_act():
+	elif event.is_action_pressed("interact") and is_instance_valid(focus_target) and can_act():
+		# Auftrag 56: Eingaben kommen vor dem Physikschritt, der `focus_target` neu sucht; das Ziel kann am Ende des letzten Bildes freigegeben
+		# worden sein. `!= null` gilt dann noch, und der Methodenaufruf darauf beendet das Spiel (Signal 11).
 		var c := focus_target
 		if c.has_meta("parked_car") or c.is_in_group("vehicles") or c.has_method("hijack"):
 			request_enter.emit(c)

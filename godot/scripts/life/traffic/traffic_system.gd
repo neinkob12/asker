@@ -483,9 +483,10 @@ func _check_contacts() -> void:
 		# Auf dem Rad: der Stoß wirft den Spieler ab (Auftrag 55, `Riding.throw_rider`)
 		if riding != null and riding.get("mounted") != null and riding.has_method("throw_rider"):
 			riding.call("throw_rider", Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, amount)
+		var hit_speed := v.speed                 # Auftrag 56: vor dem Anhalten merken, sonst meldet das Ereignis immer 0
 		v.speed = 0.0
 		stats["run_over"] += 1
-		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": v.speed, "damage": amount})
+		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": hit_speed, "damage": amount})
 
 
 ## Das Spielerauto rammt Verkehr: wer hart getroffen wird, bleibt mit Warnblinker stehen, der Fahrer steigt aus.

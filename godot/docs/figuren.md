@@ -254,6 +254,16 @@ unsichtbar Knoten, jetzt erst beim ersten Regen; leise Waffen ließen trotzdem a
 Galerie stehen; freigegebene Galerie-Figuren zählten gegen den Deckel; die Haltungs-Schicht drehte beim Sturz noch 0,3 s lang
 Knochen der Ragdoll.
 
+## Absturz mit Signal 11: Zugriff auf freigegebene Figuren (Auftrag 56)
+
+Ein **Methodenaufruf** auf ein freigegebenes Objekt ist ohne angehängten Debugger kein Skriptfehler, Godot stürzt mit Signal 11 ab. `x != null`
+hilft nicht (das gilt auch für freigegebene Objekte). Passanten werden im laufenden Spiel freigegeben, sobald sie jenseits von `POOL_OUT` liegen, auch
+nach einem K. o. (sie kommen erst woanders neu und fallen dort in den Pool). Wer eine Figur über mehrere Bilder festhält, prüft vor jedem
+Zugriff `is_instance_valid(x)` oder setzt die Marke `keep_live` (Prüfskripte, die mit `peds.peds[0]` arbeiten).
+
+`tools/check_freed.gd` sucht solche Stellen: alle Systeme an, Figuren werden geschlagen, erschossen, überfahren und in jedem Zustand
+freigegeben. Mit Debugger gibt es eine Meldung mit Ort: `yes c | godot -d --headless --path godot --fixed-fps 60 --script res://tools/check_freed.gd`.
+
 ## Bekannte Grenzen
 
 - Schirme: entschieden (Auftrag 55, fixes): `life` besitzt sie, die der Figuren sind nur Ersatz ohne `life` (siehe oben).

@@ -306,6 +306,7 @@ func _run() -> void:
 	main.patrol.enabled = false
 	GS.set_attention(0.0)
 	var victim = main.peds.peds[0]
+	victim.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	victim.global_position = Vector3(-4, 0.2, 30)
 	victim.temper = "fight"
 	victim.state = Ped.State.PAUSE
@@ -319,6 +320,7 @@ func _run() -> void:
 	ok(GS.health < 100.0, "Zurückschlagender trifft den Spieler (Gesundheit %d)" % int(GS.health))
 	victim.state = Ped.State.PAUSE
 	var fled = main.peds.peds[1]
+	fled.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	fled.global_position = Vector3(-4, 0.2, 33)
 	fled.temper = "flee"
 	fled.state = Ped.State.PAUSE
@@ -326,6 +328,7 @@ func _run() -> void:
 	main._on_punch_hit(fled, Vector3(0, 0.2, 1))
 	ok(fled.state == Ped.State.FLEE, "Ein anderer Passant flieht")
 	var gawk = main.peds.peds[2]
+	gawk.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	gawk.global_position = Vector3(-4, 0.2, 29)
 	gawk.temper = "gawk"
 	gawk.state = Ped.State.PAUSE

@@ -59,6 +59,7 @@ const SYSTEMS := [
 	["carfire", "res://scripts/carfire/carfire_system.gd"],        # Autos: zerschossener Motor raucht, brennt, explodiert (Auftrag 56)
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
+	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],

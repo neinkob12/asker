@@ -267,6 +267,7 @@ func part_scene() -> void:
 	ok(traffic != null and absf(float(traffic.sim.speed_scale) - 1.0) < 0.001, "Verkehr fährt voll Tempo")
 	# Ein Passant, der einen Schirm tragen darf, und der Spieler daneben (die Passanten sind über die ganze Welt verteilt)
 	var ped0 = main.peds.peds[0]
+	ped0.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	for cand in get_nodes_in_group("pedestrians"):
 		if sys.umbrellas._fit(cand) and sys.umbrellas._share_of(cand):
 			ped0 = cand

@@ -488,6 +488,7 @@ func part_obstacles() -> void:
 	# --- ein Passant im Gleis
 	sys.clear_trains()
 	var ped: Node3D = main.peds.peds[0]
+	ped.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	ped.global_position = Vector3(sp.x, 0.1, sp.z)
 	var tr3 = sys.spawn_test_train(0, 100.0, 12.0)
 	stopped = await _wait_for_stop(tr3, 60 * 70)

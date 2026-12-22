@@ -35,7 +35,7 @@ func _initialize() -> void:
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": String(opts.get("systems", "all")), "new": "1", "hour": String(opts.get("stunde", "18.7"))}
-	for k in ["stream", "akteure"]:
+	for k in ["stream", "akteure", "feel"]:
 		if opts.has(k):
 			main.args[k] = String(opts[k])
 	root.add_child(main)

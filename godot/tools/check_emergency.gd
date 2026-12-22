@@ -267,6 +267,7 @@ func _steal() -> void:
 		var veh = u["veh"]
 		veh.siren = false
 		veh.horn = false
+		gs.health = 1.0e6                    # Auftrag 56: die Besatzung schießt weiter; niedergeschossen gäbe es keinen Fahrer mehr zu prüfen
 		await frames(3)
 		ok(tr.sim.player_siren.is_empty() and "aus" in tr.stolen.hud_text(), "Blaulicht aus, die Anzeige sagt es (%s)" % tr.stolen.hud_text())
 		_press("blue_light")
@@ -280,13 +281,14 @@ func _steal() -> void:
 		ok(veh.horn and tr.sirens.audible().has(veh.id), "K: Sirene an und zu hören")
 		_press("blue_light")
 		await frames(12)
-		ok(not veh.siren and not veh.horn, "L: beides aus")
+		ok(not veh.siren and not veh.horn, "L: beides aus (am Steuer %s, am Boden %s)" % [main.current_vehicle, gs.down])
 		main.exit_vehicle()
 		await frames(5)
 		ok(is_instance_valid(u["em"]) and not tr.stolen.unit_of(car).is_empty() and tr.stolen.hud_text() == "", "nach dem Aussteigen bleibt es ein Einsatzwagen, die Anzeige ist weg")
 		main._on_request_enter(car)
 		await frames(3)
 		ok(main.current_vehicle == car and tr.stolen.units.filter(func(x): return x["vehicle"] == car).size() == 1, "wieder einsteigen: derselbe Wagen, ein Aufbau")
+		gs.health = 100.0
 		main.exit_vehicle()
 		car.queue_free()
 		await frames(3)

@@ -52,6 +52,7 @@ Meta-Marken) und wird über Ereignisse abgegeben.
 | Besatzung von Streife, Rettung, Feuerwehr | `wanted` (`units`) | Meta `crew`, `ems_done` | Wagen weg: `_unit_gone` |
 | Verkäufer, Kunden im Laden | `shops` | Gruppen `clerks`, `shoppers`; Meta `shop` | Laden verlassen/Neues Spiel |
 | Treffer, Stoß, Ragdoll nach Fahrzeugtreffer | `impact` | Ereignis `vehicle_hit_ped`; Meta `impact_free` | `Pedestrian.start_ragdoll`, danach liegt/steht die Figur wieder dem Manager |
+| Zufallsereignis auf der Straße | `feel` (`Happenings`) | Meta `feel`, `interactable` | Flucht, Kampf, Bedrohen: gehört ab da dem Spiel; vorbei: geht weg und verschwindet außer Sicht |
 | Blut, Wunden | `gore` (in `crime`) | Meta `gore_wounds` | `ped_wounds_cleared` |
 
 **Regel bei Streit:** Wer eine Figur übernimmt, setzt ihren Zustand selbst (`go_to`, `walk_path`, `stand_still`, `panic`,

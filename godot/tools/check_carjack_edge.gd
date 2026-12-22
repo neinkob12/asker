@@ -279,6 +279,7 @@ func _full() -> void:
 	for p in main.peds.peds:
 		p.global_position = Vector3(300, 0, 300)
 	var witness = main.peds.peds[0]
+	witness.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	witness.global_position = spot + Vector3(6, 0, 0)
 	witness.stand_still(false)
 	await frames(3)
@@ -354,6 +355,7 @@ func _alone() -> void:
 	for p in main.peds.peds:
 		p.global_position = Vector3(300, 0, 300)
 	var witness = main.peds.peds[0]
+	witness.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	var spot: Vector3 = main.spawn_point + Vector3(0, 0, 3)
 	witness.global_position = spot + Vector3(6, 0, 0)
 	witness.stand_still(false)

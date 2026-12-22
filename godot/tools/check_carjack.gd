@@ -447,6 +447,7 @@ func _scene() -> void:
 	ok(cj.counts["witnesses"] == w0 and cj.cases.is_empty(), "ohne Zeugen (nachts oder leer): nichts passiert")
 	ok(is_equal_approx(GS.attention, att2), "und kein Alarm (Aufmerksamkeit bleibt %.0f)" % GS.attention)
 	var witness = main.peds.peds[0]
+	witness.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	witness.global_position = spot + Vector3(8, 0, 0)
 	witness.stand_still(false)
 	await frames(3)
@@ -479,6 +480,7 @@ func _scene() -> void:
 		p.global_position = Vector3(300, 0, 300)
 	var pv = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(Vector3.UP, 0.0), main.spawn_point + Vector3(0, 0, -2)))
 	witness = main.peds.peds[1]
+	witness.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
 	witness.global_position = pv.global_position + Vector3(7, 0.2, 0)
 	witness.stand_still(false)
 	await frames(3)

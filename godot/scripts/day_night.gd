@@ -27,6 +27,9 @@ var _wet_shown := -1.0
 ## Sonne lässt Godot die Spiegelung des Himmels neu rechnen (Würfelbild mit allen Rauheitsstufen), vorher also in jedem Bild.
 const SKY_STEP := 0.004                 # Farbschritt (1/255), ab dem der Himmel neu gesetzt wird
 const SUN_STEP := 0.0012                # Winkelschritt der Sonne im Bogenmaß (0,07 Grad), etwa zwei bis drei Schritte pro Sekunde
+const GOLD_SUN := 0.95                  # Auftrag 56 (`gefuehl`): so viel stärker scheint die Sonne kurz vor dem Untergang
+const MOON := 0.4
+const AMBIENT_NIGHT := 0.46             # Umgebungslicht nachts (vorher 0,34 und sehr blau)
 var sky_sets := 0                       # so oft wurde der Himmel neu gesetzt (Prüfung `check_perf_police`)
 var _sky_top := Color(-1, -1, -1)
 var _sky_hor := Color(-1, -1, -1)
@@ -137,7 +140,9 @@ func apply() -> void:
 	_aim(sun, Vector3(deg_to_rad(-maxf(elev, 7.0)), az, 0))
 	var day_energy := lerpf(0.0, 1.5, smoothstep(-2.0, 12.0, elev))
 	var dusk_fill := 1.05 * glow_t * (1.0 - smoothstep(0.0, 10.0, elev))
-	var sun_energy := maxf(day_energy, dusk_fill)
+	# Goldene Stunde (Auftrag 56, `gefuehl`): eine flache Sonne wirft warmes, kräftiges Licht statt eines matten Rests
+	var gold_t := smoothstep(-3.0, 4.0, elev) * (1.0 - smoothstep(9.0, 20.0, elev))
+	var sun_energy := maxf(day_energy, dusk_fill) + GOLD_SUN * gold_t
 	if not wx.is_empty():
 		sun_energy = sun_energy * float(wx["sun_mul"]) + float(wx["flash_sun"])
 	if absf(sun_energy - sun.light_energy) >= SKY_STEP:      # auch die Stärke der Sonne geht in den Himmel ein
@@ -145,18 +150,20 @@ func apply() -> void:
 	sun.visible = sun.light_energy > 0.02
 	var sun_col := Color(1.0, 0.5, 0.25).lerp(Color(1.0, 0.93, 0.82), smoothstep(0.0, 25.0, elev))
 	sun_col = sun_col.lerp(Color(1.0, 0.68, 0.48), glow_t * (1.0 - smoothstep(0.0, 12.0, elev)))
+	sun_col = sun_col.lerp(Color(1.0, 0.66, 0.36), gold_t * 0.7)
 	if _differs(sun_col, sun.light_color):
 		sun.light_color = sun_col
 	_aim(moon, Vector3(deg_to_rad(-48.0), az + PI, 0))
-	if absf(0.5 * moon_night - moon.light_energy) >= SKY_STEP:
-		moon.light_energy = 0.5 * moon_night
+	if absf(MOON * moon_night - moon.light_energy) >= SKY_STEP:
+		moon.light_energy = MOON * moon_night
+		moon.light_color = Color(0.74, 0.79, 0.94)          # Auftrag 56: blasser Mond statt Blaulicht
 	moon.visible = moon_night > 0.05
 	var top_day := Color(0.22, 0.42, 0.78)
 	var hor_day := Color(0.62, 0.72, 0.85)
 	var top_dusk := Color(0.17, 0.26, 0.52)        # kühles Blau oben
 	var hor_dusk := Color(0.98, 0.56, 0.3)         # orangener Rest am Horizont
-	var top_night := Color(0.02, 0.035, 0.09)
-	var hor_night := Color(0.07, 0.09, 0.17)
+	var top_night := Color(0.03, 0.036, 0.07)
+	var hor_night := Color(0.15, 0.115, 0.135)      # Auftrag 56: über der Stadt steht nachts warmer Dunst von den Laternen
 	var top := top_night.lerp(top_day, day_t).lerp(top_dusk, glow_t * 0.85)
 	var hor := hor_night.lerp(hor_day, day_t).lerp(hor_dusk, glow_t)
 	if not wx.is_empty():
@@ -176,12 +183,12 @@ func apply() -> void:
 		if sky_mat.sun_angle_max != 25.0:
 			sky_mat.sun_angle_max = 25.0
 	# Umgebungslicht: nachts bewusst nicht schwarz (Formen, Autos und Kleinkram bleiben lesbar), in der Dämmerung kühl
-	env.ambient_light_energy = lerpf(0.34, 0.85, smoothstep(0.0, 1.0, day_t * 1.3)) + 0.12 * glow_t
-	env.ambient_light_color = Color(0.3, 0.4, 0.66).lerp(Color(0.62, 0.6, 0.58), day_t)   # nachts kühles Blau
+	env.ambient_light_energy = lerpf(AMBIENT_NIGHT, 0.85, smoothstep(0.0, 1.0, day_t * 1.3)) + 0.3 * glow_t
+	env.ambient_light_color = Color(0.45, 0.43, 0.54).lerp(Color(0.62, 0.6, 0.58), day_t).lerp(Color(0.68, 0.55, 0.52), glow_t * 0.6)   # nachts nur noch leicht kühl
 	if not wx.is_empty():
 		env.ambient_light_energy = env.ambient_light_energy * float(wx["ambient_mul"]) + float(wx["flash_ambient"])
 	env.background_energy_multiplier = lerpf(0.95, 1.0, day_t)
-	env.fog_light_color = Color(0.07, 0.09, 0.16).lerp(Color(0.64, 0.7, 0.78), day_t).lerp(Color(0.62, 0.45, 0.45), glow_t * 0.6)
+	env.fog_light_color = Color(0.125, 0.105, 0.125).lerp(Color(0.64, 0.7, 0.78), day_t).lerp(Color(0.74, 0.5, 0.4), glow_t * 0.6)
 	env.fog_density = lerpf(0.0042, 0.0022, day_t)         # leichter Dunst
 	if not wx.is_empty():
 		env.fog_density += float(wx["fog_add"])
