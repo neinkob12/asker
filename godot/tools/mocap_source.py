@@ -84,8 +84,9 @@ def fetch_emm(cache, names):
         with zipfile.ZipFile(io.BufferedReader(_Remote(EMM_URL), 1 << 20)) as z:
             files = {os.path.basename(i)[:-4]: i for i in z.namelist() if i.endswith(".bvh")}
             for n in want:
+                data = z.read(files[n])                  # erst ganz holen, dann schreiben: ein Abbruch ließ sonst eine leere Datei zurück
                 with open(os.path.join(cache, "emm_%s.bvh" % n), "wb") as f:
-                    f.write(z.read(files[n]))
+                    f.write(data)
 
 
 def fetch_runners(cache, people):

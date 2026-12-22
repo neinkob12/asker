@@ -26,6 +26,8 @@ func _initialize() -> void:
 	var lib := AnimationLibrary.new()
 	var strides := {}
 	var travel := {}
+	var phase := {}
+	var contact := {}
 	var sources := {}
 	var keys := 0
 	var all := 0
@@ -79,8 +81,17 @@ func _initialize() -> void:
 			for q in c["travel"]:
 				p.append(Vector3(q[0], q[1], q[2]))
 			travel[c["name"]] = p
+		if c.has("phase"):
+			phase[c["name"]] = PackedFloat32Array(c["phase"])
+		if c.has("contact"):
+			var q := PackedByteArray()
+			for i in (c["contact"]["L"] as Array).size():
+				q.append(int(c["contact"]["L"][i]) + 2 * int(c["contact"]["R"][i]))
+			contact[c["name"]] = q
 	lib.set_meta("stride", strides)
 	lib.set_meta("travel", travel)
+	lib.set_meta("phase", phase)
+	lib.set_meta("contact", contact)         # je Bild: 1 = linker Fuß trägt, 2 = rechter, 3 = beide
 	lib.set_meta("source", sources)
 	lib.set_meta("about", doc["about"])
 	var out := _opt("out", "res://assets/characters/people/mocap.res")

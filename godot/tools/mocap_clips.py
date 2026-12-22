@@ -406,25 +406,57 @@ def once(rig, bvh, spec):
     """Einmalige Bewegung (Anlaufen, Anhalten, Drehen): Zeit wie aufgenommen, dazu der Weg je Bild (x, z, Drehung)."""
     a, z = spec["range"]
     g, hips, sc = fetch(rig, bvh, a, z)
-    face = heading(bvh, 8)[a:z]
-    q0 = qinv(qaxis([0, 1, 0], np.full(z - a, face[0] if not spec.get("face_end") else face[-1])))
+    ends = min(40, a), min(40, len(bvh.pos) - z)         # Rand für die Glättung: sonst bremst der Weg an den Schnittstellen
+    face = heading(bvh, 8)[a - ends[0]:z + ends[1]]
+    first = face[ends[0]] if not spec.get("face_end") else face[ends[0] + z - a - 1]
+    q0 = qinv(qaxis([0, 1, 0], np.full(z - a, first)))
     g = {k: qmul(q0, v) for k, v in g.items()}
     hips = qrot(q0, hips)
-    hips[:, [0, 2]] -= hips[0, [0, 2]]
+    base = hips[0] * np.array([1, 0, 1])
+    hips = hips - base
+    wide = qrot(np.broadcast_to(q0[:1], (len(face), 4)), fetch(rig, bvh, a - ends[0], z + ends[1])[1]) - base
     idx = np.arange(0, z - a, 2)
     con = contacts(bvh, a, z)
     con = {s: clean(con[s][a:z][idx], False, 3, 4) for s in SIDES}
     hp = hips[idx]
-    path = smooth(hp * np.array([1, 0, 1]), 6.0, False)
-    yaw = smooth((face - face[0] if not spec.get("face_end") else face - face[-1])[:, None], 8.0, False)[idx, 0]
+    path = smooth(wide * np.array([1, 0, 1]), 12.0, False)[ends[0]:][idx]
+    yaw = smooth((face - first)[:, None], 16.0, False)[ends[0]:][idx, 0]
     body = Body(rig, {k: v[idx] for k, v in g.items()}, hp, False, path)
     body.plant(con)
     body.toes(con)
     body.twist()
-    world = {k: v.copy() for k, v in body.g.items()}
     # Drehung der Figur aus der Pose nehmen (sie steht im Weg)
     q = qinv(qaxis([0, 1, 0], yaw))
     body.g = {k: qmul(q, v) for k, v in body.g.items()}
     loc = qrot(q, body.hips - path)
     body.hips, body.travel = loc, np.zeros_like(loc)
     return body, con, {"length": len(idx) / FPS, "travel": np.stack([path[:, 0], path[:, 2], yaw], 1), "frames": [int(a), int(z)], "drop": body.drop}
+
+
+def stance(body):
+    """Merkmale der Beinstellung je Bild (Knie und Knöchel zur Hüfte, m), um Stellen verschiedener Aufnahmen zu vergleichen"""
+    out = []
+    for s in SIDES:
+        th, kn, an = body.leg_points(s)
+        out += [an - th, 0.5 * (kn - th)]
+    return np.concatenate(out, 1)
+
+
+def phases(feat, loop_feat, cycles):
+    """Zu jedem Bild einer einmaligen Bewegung die Stelle im Doppelschritt (0..1) einer Gangart: gleiche Beinstellung, gleiche Bewegung"""
+    n = len(loop_feat) // cycles
+    lf = loop_feat[:n]
+    lv = (np.roll(lf, -1, 0) - np.roll(lf, 1, 0)) * 3.0
+    fv = np.gradient(feat, axis=0) * 6.0
+    # der Schritt in der Aufnahme ist verschieden groß: nur die Form zählt. Größe und Mitte aus dem Doppelschritt um das Bild herum,
+    # sonst zählt das Stehen davor oder danach mit und die Füße landen beim Übergang ins Gehen daneben.
+    spread = np.std(lf[:, [2, 8]], 0).mean()
+    win = min(n, len(feat))
+    out = []
+    for i in range(len(feat)):
+        a = min(max(i - win // 2, 0), len(feat) - win)
+        near = feat[a:a + win]
+        size = np.maximum(np.std(near[:, [2, 8]], 0).mean(), 0.05) / spread
+        d = np.sum((feat[i] - near.mean(0) - (lf - lf.mean(0)) * size) ** 2, 1) + np.sum((fv[i] - lv * size) ** 2, 1)
+        out.append(int(np.argmin(d)) / n)
+    return out

@@ -266,7 +266,15 @@ func _in_game() -> void:
 	for i in 100:
 		await physics_frame
 		await process_frame
-	var parts: Array = await _slide(peds, cam, 120)
+	# Läufer und Geher getrennt: Neben den Gehern wäre der Läufer bald so fern, dass er absichtlich gröber gerechnet wird
+	var quick := peds.filter(func(p: Node3D) -> bool: return Vector2(p.velocity.x, p.velocity.z).length() > 3.0)
+	var calm := peds.filter(func(p: Node3D) -> bool: return not quick.has(p))
+	var parts := []
+	parts.resize(peds.size())
+	for group: Array in [quick, calm]:
+		var got: Array = await _slide(group, cam, 120) if not group.is_empty() else []
+		for i in got.size():
+			parts[peds.find(group[i])] = got[i]
 	for i in peds.size():
 		var v: float = Vector2(peds[i].velocity.x, peds[i].velocity.z).length()
 		var part: float = parts[i]
@@ -291,48 +299,88 @@ func _in_game() -> void:
 	MocapStyle.force(false)
 
 
-## Misst über `frames` Bilder, wie schnell der tragende Fuß jeder Person über den Boden wandert: Anteil am Tempo
+## Kommt in jedem Bild als Letzter dran, nach Physik, Animation und allen Schichten am Skelett.
+class Late extends Node:
+	signal done
+
+	func _init() -> void:
+		process_priority = 100000
+
+	func _process(_delta: float) -> void:
+		done.emit()
+
+
+## Kamera hinter allen: wer nicht im Bild ist, rechnet seltener
+func _follow(peds: Array, cam: Camera3D) -> void:
+	var back := 999.0
+	for p in peds:
+		back = minf(back, p.global_position.z)
+	cam.global_position = Vector3(peds[0].global_position.x + 8, 2, back - 3.0)
+
+
+## Misst über `frames` Physikschritte, wie schnell der tragende Fuß jeder Person über den Boden wandert: Anteil am Tempo
 func _slide(peds: Array, cam: Camera3D, frames: int) -> Array:
 	var way := []
 	for p in peds:
 		way.append(0.0)
+	var steps := []
+	var was := []
+	for p in peds:
+		was.append(p.global_position)
+		steps.append(0)
 	var last := []
 	var sum := []
 	var cnt := []
+	var late := Late.new()                       # misst am Ende jedes Bildes, was wirklich gezeigt wird
+	root.add_child(late)
+	var seen := []                               # Fuß und Zehen, wie man sie sieht: nach allen Schichten (`PedFeet`), die Pose des Skeletts ist davor
 	for i in peds.size():
+		seen.append({})
+		for n in ["DEF-foot.L", "DEF-foot.R", "DEF-toe.L", "DEF-toe.R"]:
+			var h := BoneAttachment3D.new()
+			h.bone_name = n
+			peds[i].skeleton.add_child(h)
+			seen[i][n] = h
 		last.append({})
 		sum.append(0.0)
 		cnt.append(0)
-	for f in frames:
-		var back := 999.0                        # Kamera hinter allen: wer nicht im Bild ist, rechnet seltener
-		for p in peds:
-			back = minf(back, p.global_position.z)
-		cam.global_position = Vector3(peds[0].global_position.x + 8, 2, back - 3.0)
-		await physics_frame
-		await process_frame
+	var warm := Engine.get_physics_frames() + 45
+	while Engine.get_physics_frames() < warm:                # Kamera schon hinstellen: Die Füße hält erst fest, wer nah ist (Abstand wird alle 0,5 s gemessen)
+		_follow(peds, cam)
+		await late.done
+	for i in peds.size():
+		was[i] = peds[i].global_position if is_instance_valid(peds[i]) else was[i]
+	var from := Engine.get_physics_frames()
+	while Engine.get_physics_frames() < from + frames:       # Physikschritte zählen, nicht Bilder: ohne Bild laufen mehrere hundert je Sekunde
+		_follow(peds, cam)
+		await late.done
 		for i in peds.size():
 			var p = peds[i]
-			way[i] += Vector2(p.velocity.x, p.velocity.z).length()
 			if not is_instance_valid(p) or not is_instance_valid(p.skeleton):
 				continue                              # gestürzt oder ausgetauscht
+			var gone := Vector2(p.global_position.x - was[i].x, p.global_position.z - was[i].z).length()
+			was[i] = p.global_position
+			way[i] += gone
+			steps[i] += 1 if gone > 0.0001 else 0      # ohne Kopfbremse zeichnet Godot auch Bilder ohne Physikschritt
 			var k: Skeleton3D = p.skeleton
 			var least := 9.0
 			for s in ["L", "R"]:
 				var fo := k.find_bone("DEF-foot." + s)
 				var rest := k.get_bone_global_rest(fo)
-				var pts := [k.global_transform * k.get_bone_global_pose(k.find_bone("DEF-toe." + s)).origin,
-						k.global_transform * (k.get_bone_global_pose(fo) * (rest.affine_inverse() * Vector3(rest.origin.x, 0.015, rest.origin.z - 0.045)))]
+				var pts := [(seen[i]["DEF-toe." + s] as Node3D).global_position,
+						(seen[i]["DEF-foot." + s] as Node3D).global_transform * ((rest.affine_inverse() * Vector3(rest.origin.x, 0.015, rest.origin.z - 0.045)))]
 				var w := 0 if pts[0].y < pts[1].y else 1
 				var down: bool = pts[w].y < ON_FLOOR + 0.004
 				if down and last[i].has(s) and last[i][s][1] == w and last[i][s][2]:
-					least = minf(least, Vector2(pts[w].x - last[i][s][0].x, pts[w].z - last[i][s][0].z).length() * 60.0)
+					least = minf(least, Vector2(pts[w].x - last[i][s][0].x, pts[w].z - last[i][s][0].z).length())
 				last[i][s] = [pts[w], w, down]
-			if least < 9.0:
+			if least < 9.0 and gone > 0.0001:
 				sum[i] += least
 				cnt[i] += 1
+	late.queue_free()
 	var out := []
 	for i in peds.size():
-		out.append(sum[i] / maxf(cnt[i], 1) / maxf(way[i] / frames, 0.1))
+		out.append(sum[i] / maxf(cnt[i], 1) / maxf(way[i] / maxi(steps[i], 1), 0.001))
 	return out
 
 

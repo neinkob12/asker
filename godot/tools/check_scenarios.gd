@@ -161,7 +161,7 @@ func _add_flat_ground() -> void:
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(400.0, 1.0, 400.0)
+	box.size = Vector3(1200.0, 1.0, 1200.0)      # groß genug für Flüchtende: Auf 400 m liefen Leute über den Rand und fielen
 	cs.shape = box
 	body.add_child(cs)
 	main.add_child(body)
