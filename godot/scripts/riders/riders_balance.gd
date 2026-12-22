@@ -37,6 +37,7 @@ const RIDER_LEG_COLLAPSE := 0.5        # unter diesem Anteil der Gesundheit nach
 # --- Das Rad nach dem Sturz (RigidBody3D, danach ein ganz normales Rad zum Aufsteigen) ---
 const BIKE_MASS := 14.0                # kg
 const SCOOTER_MASS := 16.0
+const MOTORBIKE_MASS := 180.0
 const BIKE_FRICTION := 0.85
 const BIKE_BOUNCE := 0.12
 const BIKE_LINEAR_DAMP := 0.35         # bremst das Rutschen (größer: bleibt früher liegen)

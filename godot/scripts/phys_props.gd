@@ -274,7 +274,7 @@ func _register_furniture(model: String) -> void:
 	var node := world._furniture_nodes().get_node_or_null(model) as MeshInstance3D
 	if node == null:
 		return
-	var mesh := world._fix_prop_materials(node.mesh as ArrayMesh)
+	var mesh := world._fix_prop_materials(node.mesh as ArrayMesh, true)
 	_meshes[model] = {"mesh": mesh, "aabb": mesh.get_aabb()}
 
 
@@ -698,41 +698,57 @@ static func bottle_label_material() -> StandardMaterial3D:
 
 
 
-## Flasche: gedrehter Körper aus acht Seiten (Boden, Bauch, Schulter, Hals).
+## Flasche: weich gerundeter Drehkörper (Boden, Bauch, Schulter, Hals, Wulst), Etikett am Bauch und Bändchen am Hals.
 static func bottle_mesh(variant := 0) -> ArrayMesh:
 	var key := "_bottle%d" % (variant % BOTTLE_COLORS.size())
 	if _meshes.has(key):
 		return _meshes[key]
-	var prof := [[0.0, 0.0], [0.032, 0.0], [0.036, 0.012], [0.036, 0.15], [0.028, 0.185], [0.013, 0.21], [0.013, 0.255], [0.0, 0.26]]
-	var seg := 8
+	var body: Array[Vector2] = [Vector2(0.0, 0.004), Vector2(0.026, 0.0), Vector2(0.033, 0.003), Vector2(0.036, 0.012), Vector2(0.036, 0.142), Vector2(0.0345, 0.156), Vector2(0.029, 0.172), Vector2(0.021, 0.188),
+			Vector2(0.0155, 0.204), Vector2(0.013, 0.222), Vector2(0.0126, 0.244), Vector2(0.0148, 0.246), Vector2(0.0152, 0.252), Vector2(0.0142, 0.258), Vector2(0.011, 0.26), Vector2(0.009, 0.25), Vector2(0.0, 0.24)]
+	var label: Array[Vector2] = [Vector2(0.036, 0.034), Vector2(0.0367, 0.0345), Vector2(0.0367, 0.122), Vector2(0.036, 0.1225)]
+	var collar: Array[Vector2] = [Vector2(0.0205, 0.19), Vector2(0.0142, 0.217), Vector2(0.0128, 0.2175)]
 	var mesh := ArrayMesh.new()
-	# Fläche 0: Glas, Fläche 1: Etikett (Band um den Bauch)
-	for part in 2:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in prof.size() - 1:
-			var is_label := i == 2
-			if is_label != (part == 1):
-				continue
-			var grow := 1.06 if is_label else 1.0
-			for k in seg:
-				var a0 := TAU * k / seg
-				var a1 := TAU * (k + 1) / seg
-				var p00 := Vector3(cos(a0) * prof[i][0] * grow, prof[i][1], sin(a0) * prof[i][0] * grow)
-				var p01 := Vector3(cos(a1) * prof[i][0] * grow, prof[i][1], sin(a1) * prof[i][0] * grow)
-				var p10 := Vector3(cos(a0) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a0) * prof[i + 1][0] * grow)
-				var p11 := Vector3(cos(a1) * prof[i + 1][0] * grow, prof[i + 1][1], sin(a1) * prof[i + 1][0] * grow)
-				for tri in [[p00, p10, p11], [p00, p11, p01]]:
-					if (tri[0] as Vector3).is_equal_approx(tri[1]) or (tri[1] as Vector3).is_equal_approx(tri[2]) or (tri[0] as Vector3).is_equal_approx(tri[2]):
-						continue
-					for v in tri:
-						st.add_vertex(v)
-		st.generate_normals()
-		st.commit(mesh)
+	_lathe(mesh, [body], 18)
+	_lathe(mesh, [label, collar], 18)
 	mesh.surface_set_material(0, bottle_material(variant))
 	mesh.surface_set_material(1, bottle_label_material())
 	_meshes[key] = mesh
 	return mesh
+
+
+## Drehkörper aus Profilen (Radius, Höhe) als eine Fläche des Netzes; Normalen gemittelt, außer an scharfen Knicken.
+static func _lathe(mesh: ArrayMesh, profiles: Array, seg: int) -> void:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for prof: Array[Vector2] in profiles:
+		var face: Array[Vector2] = []
+		for i in prof.size() - 1:
+			var d := prof[i + 1] - prof[i]
+			face.append(Vector2(d.y, -d.x).normalized())
+		for i in face.size():
+			var n0 := face[i]
+			var n1 := face[i]
+			if i > 0 and face[i - 1].dot(face[i]) > 0.7:
+				n0 = (face[i - 1] + face[i]).normalized()
+			if i < face.size() - 1 and face[i + 1].dot(face[i]) > 0.7:
+				n1 = (face[i + 1] + face[i]).normalized()
+			var base := v.size()
+			for k in seg + 1:
+				var a := TAU * k / seg
+				var c := cos(a)
+				var s := -sin(a)
+				v.append_array([Vector3(c * prof[i].x, prof[i].y, s * prof[i].x), Vector3(c * prof[i + 1].x, prof[i + 1].y, s * prof[i + 1].x)])
+				n.append_array([Vector3(c * n0.x, n0.y, s * n0.x), Vector3(c * n1.x, n1.y, s * n1.x)])
+			for k in seg:
+				var q := base + k * 2
+				idx.append_array([q, q + 3, q + 2, q, q + 1, q + 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_INDEX] = idx
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
 ## Getränkekasten mit Griffmulden, Flaschen und Etikett (Auftrag 56).

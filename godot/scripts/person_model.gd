@@ -51,8 +51,8 @@ static func _load_lib() -> void:
 		_shader = load(DIR + "person.gdshader") as Shader
 
 
-## Ein Teil als Mesh-Felder (nicht als Mesh: siehe `_make_mesh`), mit weichen Normalen (rechnet build_people.py) und der Ruhelage in
-## UV/UV2 für den Shader.
+## Ein Teil als Mesh-Felder (nicht als Mesh: siehe `_make_mesh`), mit weichen Normalen und der Ruhelage in UV/UV2 für den Shader. Alles
+## steht fertig in der Datei (build_people.py, `pack`): Hier wird nur ausgeschnitten, keine Schleife über die Punkte.
 static func _part(name: String) -> Array:
 	if _parts.has(name):
 		return _parts[name]
@@ -62,41 +62,63 @@ static func _part(name: String) -> Array:
 	var off: int = d["off"]
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	var pos := _bytes.slice(off, off + n * 12).to_vector3_array()
+	arrays[Mesh.ARRAY_VERTEX] = _bytes.slice(off, off + n * 12).to_vector3_array()
 	off += n * 12
-	var nrm := _bytes.slice(off, off + n * 12).to_vector3_array()
+	arrays[Mesh.ARRAY_NORMAL] = _bytes.slice(off, off + n * 12).to_vector3_array()
 	off += n * 12
-	var wts := _bytes.slice(off, off + n * 16).to_float32_array()
+	arrays[Mesh.ARRAY_WEIGHTS] = _bytes.slice(off, off + n * 16).to_float32_array()
 	off += n * 16
-	var jts := _bytes.slice(off, off + n * 16).to_int32_array()
+	arrays[Mesh.ARRAY_BONES] = _bytes.slice(off, off + n * 16).to_int32_array()
 	off += n * 16
-	var cols := _bytes.slice(off, off + n * 16).to_float32_array()
+	arrays[Mesh.ARRAY_COLOR] = _bytes.slice(off, off + n * 16).to_color_array()
 	off += n * 16
-	var idx := _bytes.slice(off, off + t * 12).to_int32_array()
-	var ca := PackedColorArray()
-	ca.resize(n)
-	var uv := PackedVector2Array()
-	uv.resize(n)
-	var uv2 := PackedVector2Array()
-	uv2.resize(n)
-	for i in n:
-		ca[i] = Color(cols[i * 4], cols[i * 4 + 1], cols[i * 4 + 2], cols[i * 4 + 3])
-		uv[i] = Vector2(pos[i].x, pos[i].y)
-		uv2[i] = Vector2(pos[i].z, 0.0)
-	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_COLOR] = ca
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_BONES] = jts
-	arrays[Mesh.ARRAY_WEIGHTS] = wts
-	arrays[Mesh.ARRAY_INDEX] = idx
+	arrays[Mesh.ARRAY_TEX_UV] = _bytes.slice(off, off + n * 8).to_vector2_array()
+	off += n * 8
+	arrays[Mesh.ARRAY_TEX_UV2] = _bytes.slice(off, off + n * 8).to_vector2_array()
+	off += n * 8
+	arrays[Mesh.ARRAY_INDEX] = _bytes.slice(off, off + t * 12).to_int32_array()
 	_parts[name] = arrays
 	return arrays
 
 
-## Namen der Teile einer Person für eine Detailstufe: 0 nah (alle Teile), 1 mittel (Haut, Schuhe und Taschen einfacher, Kleidung und
-## Kopf bleiben), 2 fern (alles einfacher, ohne Bart, Brille und Schal).
+const JOINED := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]
+
+
+## Hängt die Felder eines Teils an `to` an.
+static func _append(to: Array, part: Array) -> void:
+	if to[Mesh.ARRAY_VERTEX] == null:
+		for k in JOINED + [Mesh.ARRAY_INDEX]:
+			to[k] = part[k].duplicate()
+		return
+	var base: int = to[Mesh.ARRAY_VERTEX].size()
+	for k: int in JOINED:
+		var joined = to[k]
+		joined.append_array(part[k])
+		to[k] = joined
+	var idx: PackedInt32Array = to[Mesh.ARRAY_INDEX]
+	idx.append_array(_shifted(part[Mesh.ARRAY_INDEX], base))
+	to[Mesh.ARRAY_INDEX] = idx
+
+
+## Alle Einträge um `base` erhöht. Eine Schleife über 25.000 Einträge kostet in GDScript Millisekunden, deshalb rechnet der Kern: Die
+## Ganzzahlen werden als (winzige) Kommazahlen gelesen, dort ist Addieren unter 2^23 dasselbe wie bei Ganzzahlen. Rechnet eine
+## Maschine mit solchen Zahlen nicht, merkt es die Probe am Anfang und Ende, dann zählt die Schleife.
+static func _shifted(idx: PackedInt32Array, base: int) -> PackedInt32Array:
+	if idx.is_empty() or base == 0:
+		return idx
+	var b := PackedInt32Array([base, base, base]).to_byte_array().to_vector3_array()[0]
+	var out := (Transform3D(Basis.IDENTITY, b) * idx.to_byte_array().to_vector3_array()).to_byte_array().to_int32_array()
+	var last := idx.size() - 1
+	if out.size() == idx.size() and out[0] == idx[0] + base and out[1] == idx[1] + base and out[last] == idx[last] + base:
+		return out
+	out = idx.duplicate()
+	for i in out.size():
+		out[i] += base
+	return out
+
+
+## Namen der Teile einer Person für eine Detailstufe: 0 nah, 1 mittel ("@1", ausgedünnt aus denselben Formen), 2 fern ("@2", eigene
+## einfache Formen, ohne Bart, Brille und Schal).
 static func part_names(look: Dictionary, lod := 0) -> Array:
 	var names: Array = PersonLook.part_list(look)
 	if lod == 0:
@@ -106,10 +128,7 @@ static func part_names(look: Dictionary, lod := 0) -> Array:
 		var s := String(n)
 		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s.begins_with("acc_scarf")):
 			continue
-		if lod == 2 or s.begins_with("skin_") or s.begins_with("shoes_") or (s.begins_with("acc_") and not s.begins_with("acc_scarf")):
-			out.append(s + "@2")
-		else:
-			out.append(s)
+		out.append(s + "@%d" % lod)
 	return out
 
 
@@ -140,48 +159,20 @@ static func _drain_lods() -> void:
 			built += 1
 
 
-## Setzt die Teile einer Person zu einem Mesh mit einer Fläche zusammen. Auftrag 56 (`tempo`): ohne `SurfaceTool.append_from`, das jedes
+## Setzt die Teile einer Person zu einem Mesh mit einer Fläche zusammen. Ein Teil kann andere mitbringen ("with" im Verzeichnis: die Haut
+## die Hände ihres Körperbaus, die nur einmal in der Datei liegen). Auftrag 56 (`tempo`): ohne `SurfaceTool.append_from`, das jedes
 ## Teil von der Grafikkarte zurückliest (vier Puffer je Teil, und die Karte muss dafür jedes Mal leerlaufen: der größte Teil des
 ## Rucklers, wenn Polizei kommt; ohne Grafikkarte misst man ihn nicht).
 static func _make_mesh(look: Dictionary, lod := 0) -> ArrayMesh:
 	var ck := _cache_key(look, lod)
 	if _mesh_cache.has(ck):
 		return _mesh_cache[ck]
-	var pos := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var col := PackedColorArray()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var jts := PackedInt32Array()
-	var wts := PackedFloat32Array()
-	var idx := PackedInt32Array()
-	for n in part_names(look, lod):
-		var a := _part(n)
-		var base := pos.size()
-		pos.append_array(a[Mesh.ARRAY_VERTEX])
-		nrm.append_array(a[Mesh.ARRAY_NORMAL])
-		col.append_array(a[Mesh.ARRAY_COLOR])
-		uv.append_array(a[Mesh.ARRAY_TEX_UV])
-		uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
-		jts.append_array(a[Mesh.ARRAY_BONES])
-		wts.append_array(a[Mesh.ARRAY_WEIGHTS])
-		if base == 0:
-			idx.append_array(a[Mesh.ARRAY_INDEX])
-			continue
-		var from := idx.size()
-		idx.append_array(a[Mesh.ARRAY_INDEX])
-		for i in range(from, idx.size()):
-			idx[i] += base
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_COLOR] = col
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_BONES] = jts
-	arrays[Mesh.ARRAY_WEIGHTS] = wts
-	arrays[Mesh.ARRAY_INDEX] = idx
+	for n in part_names(look, lod):
+		_append(arrays, _part(n))
+		for w in _index[n].get("with", []):
+			_append(arrays, _part(String(w)))
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_mesh_cache[ck] = m

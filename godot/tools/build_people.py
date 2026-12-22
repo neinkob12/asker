@@ -14,6 +14,7 @@ so laufen die Animationen der Bibliothek unverändert auf den neuen Körpern.
 import gzip
 import json
 import math
+import multiprocessing
 import os
 import struct
 import sys
@@ -25,6 +26,10 @@ from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import people_body as body  # noqa: E402
+import people_hair as hair  # noqa: E402
+import people_hand as hand  # noqa: E402
+import people_head as head  # noqa: E402
+import people_refine as refine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GODOT = os.path.dirname(HERE)
@@ -37,12 +42,6 @@ REF_DEFAULT = Vector((0, 1.7, 0.01))
 LOD = [False]
 LOD_SIDES = 0.5
 LOD_MIN_BOX = 0.045
-
-# Kopf, Haar, Hut, Bart und Brille sind in einem größeren Maß modelliert (aus der ersten Fassung) und werden beim Schreiben
-# um das Kinn herum verkleinert: ein Kopf von 24 cm auf 1,82 m Körper sind rund 7,5 Köpfe, wie bei einem Menschen.
-HEAD_PARTS = ("head_", "hair_", "hat_", "beard_", "glasses_")
-HEAD_SCALE = (0.82, 0.865, 0.85)
-HEAD_PIVOT = Vector((0, 1.575, 0.0))
 
 # Farb-Plätze: je Person gibt es eine Palette mit diesen Einträgen (scripts/person_look.gd)
 SLOTS = ["skin", "hair", "top", "top2", "bottom", "shoes", "sole", "eyewhite", "iris", "lip", "frame", "hat", "hat2",
@@ -194,6 +193,7 @@ def hang_of(bone):
 
 
 body.setup_rig(REST, HANG)
+HANG_ALL = np.array([np.array(hang_of(b)) if hang_of(b) is not None else np.eye(4) for b in BONES])
 smooth = body.smooth
 w_torso = lambda p: body.w_trunk(p.y)
 
@@ -354,13 +354,24 @@ class Part:
             self.quad(*[pts[i] for i in f], ref=Vector(c))
         return pts
 
-    def finish(self):
-        if self.name.startswith(HEAD_PARTS):
-            for v, _, _ in self.verts:
-                v.co = Vector((v.co.x * HEAD_SCALE[0], HEAD_PIVOT.y + (v.co.y - HEAD_PIVOT.y) * HEAD_SCALE[1], HEAD_PIVOT.z + (v.co.z - HEAD_PIVOT.z) * HEAD_SCALE[2]))
-            for f, r in self.refs.items():
-                if r is not None:
-                    self.refs[f] = Vector((r.x * HEAD_SCALE[0], HEAD_PIVOT.y + (r.y - HEAD_PIVOT.y) * HEAD_SCALE[1], HEAD_PIVOT.z + (r.z - HEAD_PIVOT.z) * HEAD_SCALE[2]))
+    def coarse(self):
+        """Grobes Netz in der hängenden Haltung für people_refine: Dreiecke nach außen, Gewichte dicht (Punkte x Knochen)."""
+        self.orient()
+        w = np.zeros((len(self.verts), len(BONES)))
+        for i, (_, ws, _) in enumerate(self.verts):
+            for b, k in ws:
+                w[i, BONE_INDEX[b]] += k
+        vs = [v for v, _, _ in self.verts]
+        tri = np.array([[v.index for v in f.verts] for f in self.bm.faces], int)
+        pos = np.array([tuple(v.co) for v in vs])
+        keep = np.linalg.norm(np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]), axis=1) > 1e-10
+        m = dict(pos=pos, nrm=refine.normals(pos, tri[keep]), tri=tri[keep], w=w, slot=np.array([v[self.slot_l] for v in vs]), shade=np.array([v[self.shade_l] for v in vs]),
+                 au=np.zeros(len(vs)), av=np.ones(len(vs)), det=np.zeros(len(vs)))
+        self.bm.free()
+        return m
+
+    def orient(self):
+        """Umlaufsinn je Band nach außen, dann Dreiecke."""
         self.bm.normal_update()
         votes = {}
         for f in self.bm.faces:
@@ -375,6 +386,9 @@ class Part:
             if (votes[g] < 0) != (g in self.inward):
                 f.normal_flip()
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])
+
+    def finish(self):
+        self.orient()
         bm = self.bm
         # Weiche Normalen: nach Fläche gewichtet, über Nähte hinweg (gleicher Ort = gleiche Normale)
         acc = {}
@@ -431,659 +445,10 @@ class Part:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Schuhe (Körper, Kleidung und Taschen: people_body.py)
+# Alle Teile
 # ---------------------------------------------------------------------------------------------------------------
 
-
-def vgrad(lo, hi):
-    return lambda p: 0.84 + 0.16 * smooth(lo, hi, p.y)
-
-
-def build_shoes(kind):
-    P = Part("shoes_%s" % kind)
-    boot = kind == "boots"
-    high = kind == "hightop"
-    dress = kind == "dress"
-    for side in "LR":
-        sg = 1 if side == "L" else -1
-        # Stationen von der Ferse zur Spitze: (z, halbe Breite an der Sohle, Höhe des Oberleders)
-        prof = [(-0.101, 0.020, 0.062), (-0.086, 0.034, 0.088), (-0.020, 0.039, 0.096), (0.040, 0.043, 0.082), (0.100, 0.049, 0.057), (0.158, 0.043, 0.046), (0.188, 0.022, 0.036)]
-        if dress:
-            # schmaler, spitzer, flacher
-            prof = [(-0.099, 0.018, 0.058), (-0.084, 0.031, 0.080), (-0.020, 0.035, 0.086), (0.045, 0.039, 0.070), (0.110, 0.043, 0.048), (0.175, 0.031, 0.037), (0.210, 0.013, 0.029)]
-        if boot:
-            prof = [(z, w + 0.002, h + 0.006) for z, w, h in prof]
-        # Querschnitt: steil von der Sohle hoch, oben rund über den Spann
-        sect = [(-1.0, 0.0), (-1.02, 0.45), (-0.66, 0.86), (0.0, 1.0), (0.66, 0.86), (1.02, 0.45), (1.0, 0.0)]
-        if LOD[0]:
-            prof = [prof[0], prof[2], prof[4], prof[6]]
-            sect = [sect[0], sect[2], sect[4], sect[6]]
-        wf = lambda p: w_foot(p)
-        rows = []
-        for i, (z, w, h) in enumerate(prof):
-            row = []
-            for u, t in sect:
-                y = 0.016 + (h - 0.016) * t
-                q = Vector((sg * 0.089 + u * w, y, z + (0.008 * (1 - t) if i == len(prof) - 1 else (-0.004 * (1 - t) if i == 0 else 0.0))))
-                row.append(P.vert(q, wf, "shoes", 0.86 + 0.14 * smooth(0.02, 0.07, y)))
-            rows.append(row)
-        for i in range(len(rows) - 1):
-            mid = Vector((sg * 0.089, 0.02, (prof[i][0] + prof[i + 1][0]) / 2))
-            for k in range(len(sect) - 1):
-                P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], mid)
-        for row, z in ((rows[0], prof[0][0]), (rows[-1], prof[-1][0])):
-            c = P.vert(Vector((sg * 0.089, 0.016, z)), wf, "shoes", 0.86)
-            for k in range(len(sect) - 1):
-                P.tri(row[k], row[k + 1], c, Vector((sg * 0.089, 0.02, 0.04)))
-        if not LOD[0]:
-            # Sohle: steht rundum etwas über, an der Spitze leicht hochgezogen
-            rings_s = [(Vector((sg * 0.089, 0.011 + (0.004 if i == len(prof) - 1 else 0.0), z + (0.007 if i == len(prof) - 1 else (-0.005 if i == 0 else 0.0)))), Vector((w + 0.006, 0, 0)), Vector((0, 0.0125, 0)))
-                       for i, (z, w, h) in enumerate(prof)]
-            P.loft(rings_s, wf, "sole", sides=4 if dress else 6, cap0=True, cap1=True, shade=0.9)
-            if kind == "sneakers":
-                # Schnürung auf dem Spann
-                for z, h in ((0.030, 0.0865), (0.050, 0.0795), (0.070, 0.0725)):
-                    P.box((sg * 0.089, h, z), (0.040, 0.004, 0.007), wf, "sole", shade=0.95, rot=Matrix.Rotation(0.38, 3, 'X'))
-        if high:
-            shaft = [(Vector((sg * 0.089, 0.07, -0.03)), Vector((0.046, 0, 0)), Vector((0, 0, 0.058))),
-                     (Vector((sg * 0.089, 0.13, -0.034)), Vector((0.038, 0, 0)), Vector((0, 0, 0.044))),
-                     (Vector((sg * 0.089, 0.155, -0.035)), Vector((0.038, 0, 0)), Vector((0, 0, 0.042)))]
-            P.loft(shaft, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.15], 0.05), "shoes", sides=8, cap1=True, shade_fn=vgrad(0.05, 0.2))
-            # Schnürung als heller Streifen vorn
-            P.box((sg * 0.089, 0.082, 0.048), (0.026, 0.006, 0.075), wf, "sole", shade=0.95, rot=Matrix.Rotation(0.38, 3, 'X'))
-        if not boot and not high and not LOD[0]:
-            sock = [(Vector((sg * 0.089, 0.06, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.042))),
-                    (Vector((sg * 0.089, 0.135, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.038)))]
-            P.loft(sock, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.11], 0.04), "sole", sides=8, shade=0.85)
-        if boot:
-            shaft = [(Vector((sg * 0.089, 0.06, -0.030)), Vector((0.041, 0, 0)), Vector((0, 0, 0.050))),
-                     (Vector((sg * 0.089, 0.12, -0.035)), Vector((0.037, 0, 0)), Vector((0, 0, 0.043))),
-                     (Vector((sg * 0.089, 0.185, -0.034)), Vector((0.036, 0, 0)), Vector((0, 0, 0.040))),
-                     (Vector((sg * 0.089, 0.192, -0.034)), Vector((0.037, 0, 0)), Vector((0, 0, 0.041)))]
-            P.loft(shaft, lambda p: chain_w(-p.y, ["DEF-foot." + side, "DEF-shin." + side], [-0.15], 0.05), "shoes", sides=8, cap1=True, shade_fn=vgrad(0.05, 0.25))
-    return P
-
-
-# ---------------------------------------------------------------------------------------------------------------
-# Kopf
-# ---------------------------------------------------------------------------------------------------------------
-
-HS = 1.10                       # Kopf etwas größer als natürlich (Figuren-Stil)
-HRY = 0.128 * HS
-HC = Vector((0, 1.575 + HRY, 0.012))  # Kopfmitte
-# (v, rx, rz): v = Höhe in HRY von -1 bis 1
-HPROF = [(-1.0, 0.040, 0.050), (-0.80, 0.066, 0.082), (-0.50, 0.086, 0.102), (-0.15, 0.097, 0.112), (0.25, 0.099, 0.113),
-         (0.60, 0.090, 0.104), (0.85, 0.068, 0.082), (0.97, 0.036, 0.046)]
-
-
-def head_r(v):
-    vs = [p[0] for p in HPROF]
-    return float(np.interp(v, vs, [p[1] for p in HPROF])) * HS, float(np.interp(v, vs, [p[2] for p in HPROF])) * HS
-
-
-def head_y(v):
-    return HC.y + v * HRY
-
-
-def face_z(v):
-    return HC.z + head_r(v)[1]
-
-
-# Gesichtsformen (Auftrag 55): je Geschlecht drei. jaw = Breite des Unterkiefers, point = Spitze des Kinns, cheek = Wangen,
-# nose = (Breite, Länge, Vorsprung), eye_x = Augenabstand, eye_s = Augengröße, brow = (Höhe, Dicke), ear = Ohrengröße,
-# lip = (Breite, Höhe), chin = zusätzliches Kinn nach vorn (m)
-FACES = {
-    "m":  dict(jaw=1.0, point=1.0, cheek=1.0, nose=(0.011, 0.028, 0.024), eye_x=0.037, eye_s=1.0, brow=(0.036, 0.008), ear=1.0, lip=(0.050, 0.009), chin=0.0),
-    "m2": dict(jaw=1.09, point=1.06, cheek=1.03, nose=(0.017, 0.022, 0.020), eye_x=0.040, eye_s=0.92, brow=(0.033, 0.012), ear=1.1, lip=(0.056, 0.010), chin=0.012),
-    "m3": dict(jaw=0.94, point=0.80, cheek=0.97, nose=(0.009, 0.034, 0.031), eye_x=0.033, eye_s=1.06, brow=(0.039, 0.007), ear=1.3, lip=(0.045, 0.008), chin=0.0),
-    "f":  dict(jaw=1.0, point=1.0, cheek=1.0, nose=(0.009, 0.028, 0.024), eye_x=0.037, eye_s=1.0, brow=(0.036, 0.006), ear=0.9, lip=(0.046, 0.013), chin=0.0),
-    "f2": dict(jaw=1.05, point=1.04, cheek=1.04, nose=(0.008, 0.017, 0.018), eye_x=0.041, eye_s=1.16, brow=(0.034, 0.006), ear=0.85, lip=(0.050, 0.017), chin=0.0),
-    "f3": dict(jaw=0.97, point=0.78, cheek=0.96, nose=(0.010, 0.033, 0.029), eye_x=0.035, eye_s=0.9, brow=(0.040, 0.005), ear=0.95, lip=(0.044, 0.012), chin=0.0),
-}
-
-
-# Kopfhaut: (v, Halbbreite, Tiefe vorn, Tiefe hinten) in Einheiten vor HS. Hinten läuft der Schädel in den Nacken zurück, vorn steht
-# das Kinn vor (die Haare nehmen weiter HPROF als Hülle).
-SKULL = [(-1.0, 0.030, 0.066, 0.000), (-0.88, 0.050, 0.094, 0.022), (-0.70, 0.070, 0.102, 0.050), (-0.50, 0.082, 0.104, 0.076), (-0.28, 0.092, 0.106, 0.096),
-         (-0.05, 0.096, 0.107, 0.108), (0.14, 0.097, 0.106, 0.112), (0.34, 0.096, 0.108, 0.112), (0.60, 0.088, 0.100, 0.103), (0.82, 0.068, 0.078, 0.082), (0.96, 0.036, 0.042, 0.046)]
-
-
-def head_point(F, f, v, th):
-    """Punkt der Gesichts- und Schädelhaut (th = 0 vorn, + links)."""
-    vs = [q[0] for q in SKULL]
-    rx, zf, zb = [float(np.interp(v, vs, [q[i] for q in SKULL])) * HS for i in (1, 2, 3)]
-    s, c = math.sin(th), math.cos(th)
-    k = 1.0
-    if v < -0.2:
-        kk = smooth(-0.2, -0.55, v) if False else 1.0 - smooth(-0.55, -0.2, v)
-        k *= 1.0 + ((0.92 if f else 1.03) * F["jaw"] - 1.0) * kk
-    if v < -0.6:
-        k *= 1.0 + (F["point"] - 1.0) * (1.0 - smooth(-0.9, -0.6, v))
-    if -0.55 < v < 0.15:
-        k *= 1.0 + (F["cheek"] - 1.0) * bell(-0.2, 0.25, v)
-    e = 0.90
-    x = rx * k * math.copysign(abs(s) ** e, s)
-    z = (zf if c >= 0 else zb) * math.copysign(abs(c) ** (0.80 if c > 0 else 1.0), c)
-    if c > 0:
-        ax = abs(x)
-        z -= 0.008 * bell(0.10, 0.13, v) * bell(0.040, 0.026, ax)                 # Augenhöhlen
-        z += (0.002 if f else 0.005) * bell(0.33, 0.10, v) * (1 - smooth(0.05, 0.08, ax))   # Brauenwulst
-        z += 0.004 * bell(-0.18, 0.16, v) * bell(0.062, 0.022, ax)                # Wangenknochen
-        z += 0.004 * bell(-0.52, 0.16, v) * bell(0.0, 0.030, ax)                  # Mundpartie
-        z += (0.004 + F["chin"] * 0.6) * bell(-0.90, 0.12, v) * bell(0.0, 0.035, ax)   # Kinn
-    return Vector((x, head_y(v), HC.z + z))
-
-
-def skin_z(F, f, v, x):
-    """Tiefe der Gesichtshaut an der Stelle (v, x)."""
-    best = None
-    for i in range(0, 80):
-        q = head_point(F, f, v, math.radians(i))
-        if best is None or abs(q.x - abs(x)) < best[0]:
-            best = (abs(q.x - abs(x)), q.z)
-    return best[1]
-
-
-def build_head(face):
-    P = Part("head_" + face)
-    F = FACES[face]
-    f = face[0] == "f"
-    n = 16 if not LOD[0] else 8
-    vs = [q[0] for q in SKULL] if not LOD[0] else [-1.0, -0.70, -0.28, 0.14, 0.60, 0.96]
-    rows = []
-    for v in vs:
-        row = []
-        for k in range(n):
-            p = head_point(F, f, v, 2 * math.pi * k / n)
-            sh = 0.90 + 0.10 * smooth(-0.8, -0.2, v)
-            if abs(p.x) < 0.07 and p.z > HC.z:
-                sh -= 0.10 * bell(0.10, 0.12, v) * bell(0.040, 0.03, abs(p.x))
-            row.append(P.vert(p, w_head, "skin", sh))
-        rows.append(row)
-    for i in range(len(rows) - 1):
-        for k in range(n):
-            P.quad(rows[i][k], rows[i][(k + 1) % n], rows[i + 1][(k + 1) % n], rows[i + 1][k], HC, "skull")
-    for row, y in ((rows[0], head_y(-1.0) - 0.002), (rows[-1], head_y(1.0))):
-        m = P.vert(Vector((0, y, HC.z + (0.03 if y < HC.y else 0.0))), w_head, "skin", 0.85 if y < HC.y else 1.0)
-        for k in range(n):
-            P.tri(row[k], row[(k + 1) % n], m, HC)
-    if LOD[0]:
-        ye = head_y(0.12)
-        for sg in (1, -1):
-            P.box((sg * F["eye_x"], ye, skin_z(F, f, 0.12, F["eye_x"]) + 0.002), (0.030, 0.012, 0.05), w_head, "brow", shade=0.8)
-        return P
-    # Ohren: flache Muscheln, hinten leicht abstehend
-    for sg in (1, -1):
-        es = F["ear"]
-        x0 = head_point(F, f, -0.02, math.radians(92)).x
-        ring = [(Vector((sg * (x0 - 0.004), head_y(-0.04), HC.z - 0.006)), Vector((0, 0.030 * es, 0)), Vector((0, 0, 0.016 * es))),
-                (Vector((sg * (x0 + 0.010), head_y(0.0), HC.z - 0.014)), Vector((0, 0.037 * es, 0)), Vector((sg * -0.004, 0, 0.022 * es))),
-                (Vector((sg * (x0 + 0.013), head_y(0.0), HC.z - 0.013)), Vector((0, 0.024 * es, 0)), Vector((sg * -0.003, 0, 0.013 * es)))]
-        P.loft(ring, w_head, "skin", sides=7, cap1=True, shade=0.88)
-    # Nase: Rücken, Spitze, Flügel
-    nw, nl, npj = F["nose"]
-    drop = (nl - 0.028) * 1.6
-    z1, z2, z3 = skin_z(F, f, 0.16, 0.0), skin_z(F, f, -0.22, 0.0), skin_z(F, f, -0.34, 0.0)
-    tip_y = head_y(-0.22) - drop
-    pt = {}
-    for sg in (1, -1):
-        pt["b", sg] = P.vert((sg * nw * 0.55, head_y(0.18), z1 - 0.003), w_head, "skin", 1.0)
-        pt["s", sg] = P.vert((sg * nw * 1.25, head_y(-0.02), z1 - 0.006), w_head, "skin", 0.95)
-        pt["t", sg] = P.vert((sg * nw * 0.55, tip_y + 0.004, z2 + npj * 0.95), w_head, "skin", 1.02 if f else 1.0)
-        pt["u", sg] = P.vert((sg * nw * 0.50, tip_y - 0.009, z2 + npj * 0.80), w_head, "skin", 0.82)
-        pt["w", sg] = P.vert((sg * nw * 1.65, tip_y - 0.007, z2 + npj * 0.12), w_head, "skin", 0.92)
-    base = P.vert((0, tip_y - 0.014, z3 - 0.002), w_head, "skin", 0.75)
-    r = Vector((0, head_y(-0.1), z2 - 0.02))
-    P.quad(pt["b", 1], pt["b", -1], pt["t", -1], pt["t", 1], r)
-    P.quad(pt["t", 1], pt["t", -1], pt["u", -1], pt["u", 1], r)
-    P.tri(pt["u", 1], pt["u", -1], base, r)
-    for sg in (1, -1):
-        P.tri(pt["b", sg], pt["s", sg], pt["t", sg], r)
-        P.tri(pt["s", sg], pt["w", sg], pt["t", sg], r)
-        P.tri(pt["t", sg], pt["w", sg], pt["u", sg], r)
-        P.tri(pt["u", sg], pt["w", sg], base, r)
-    # Augen, Brauen und Mund liegen auf der Haut auf (gedreht wie die Wange)
-    ye = head_y(0.12)
-    ex, es = F["eye_x"], F["eye_s"]
-    ze = skin_z(F, f, 0.12, ex)
-    for sg in (1, -1):
-        # Auge und Braue liegen so schräg wie die Wange darunter, sonst steht der äußere Rand von der Seite gesehen ab
-        slope = math.atan2(skin_z(F, f, 0.12, ex - 0.015) - skin_z(F, f, 0.12, ex + 0.015), 0.030)
-        rot = Matrix.Rotation(sg * slope * 0.9, 3, 'Y')
-        P.box((sg * ex, ye, ze + 0.0035), (0.034 * es, (0.020 if not f else 0.022) * es, 0.006), w_head, "eyewhite", shade=1.0, aux=True, rot=rot)
-        P.box((sg * ex + sg * 0.0005, ye, ze + 0.006), (0.0155 * es, 0.0165 * es, 0.006), w_head, "iris", shade=1.0, aux=True, rot=rot)
-        bh, bt = F["brow"]
-        P.box((sg * ex * 1.03, ye + bh * 0.86, skin_z(F, f, 0.36, ex) + 0.001), (0.042, bt, 0.007), w_head, "brow", shade=1.0, rot=rot @ Matrix.Rotation(sg * -0.10, 3, 'Z'))
-        P.box((sg * ex, ye + 0.0115 * es, ze + 0.005), (0.036 * es, 0.0035 if f else 0.0025, 0.007), w_head, "brow", shade=1.0 if f else 0.9, rot=rot)
-    lw, lh = F["lip"]
-    P.box((0, head_y(-0.53), skin_z(F, f, -0.53, 0.0) - 0.0005), (lw, lh, 0.008), w_head, "lip", shade=1.0, aux=True)
-    return P
-
-
-def curtain(P, rows, a0, wf, slot="hair", n=13, thick=0.012, jag=0.0, shade=0.95):
-    """Offener Haarvorhang um Seiten und Hinterkopf: rows = (y, rx, rz, Mitte z); vorn bleibt der Winkel ±a0 frei."""
-    if LOD[0]:
-        n = 7
-        jag = 0.0
-    if UNDER_HAT[0]:
-        rows = [(min(y, head_y(-0.02)), min(rx, 0.120) if y > 1.6 else rx, min(rz, 0.124) if y > 1.6 else rz, cz) for y, rx, rz, cz in rows]
-    out, inn = [], []
-    for i, (y, rx, rz, cz) in enumerate(rows):
-        ro, ri = [], []
-        for k in range(n):
-            a = math.radians(a0 + (360 - 2 * a0) * k / (n - 1))
-            yy = y - (jag * (k % 2) if i == len(rows) - 1 else 0.0)
-            sh = shade * (0.90 + 0.10 * (k % 2)) * (0.88 if i == len(rows) - 1 else 1.0)
-            ro.append(P.vert(Vector((rx * math.sin(a), yy, cz + rz * math.cos(a))), wf, slot, sh))
-            ri.append(P.vert(Vector(((rx - thick) * math.sin(a), yy, cz + (rz - thick) * math.cos(a))), wf, slot, sh * 0.7))
-        out.append(ro)
-        inn.append(ri)
-    for i in range(len(rows) - 1):
-        c = Vector((0, (rows[i][0] + rows[i + 1][0]) / 2, rows[i][3]))
-        for k in range(n - 1):
-            P.quad(out[i][k], out[i][k + 1], out[i + 1][k + 1], out[i + 1][k], c, "cur%d" % id(out))
-            P.quad(inn[i][k + 1], inn[i][k], inn[i + 1][k], inn[i + 1][k + 1], c * 1.0 + Vector((0, 0, 0)), "curi%d" % id(out))
-        for k in (0, n - 1):
-            m = (out[i][k].co + inn[i][k].co + out[i + 1][k].co + inn[i + 1][k].co) / 4
-            P.quad(out[i][k], inn[i][k], inn[i + 1][k], out[i + 1][k], m - Vector((0, 0, 1)))
-    for k in range(n - 1):
-        P.quad(out[-1][k], out[-1][k + 1], inn[-1][k + 1], inn[-1][k], Vector((0, rows[-1][0] + 0.3, rows[-1][3])))
-    # innen: Umlaufsinn umgekehrt zur Außenseite
-    P.inward.add("curi%d" % id(out))
-
-
-W_HAIR = lambda p: chain_w(p.y, ["DEF-spine.003", "DEF-neck", "DEF-head"], [1.44, 1.56], 0.05)
-
-
-# Frisuren unter Mütze und Hut: der Schopf liegt an, nur was darunter hervorschaut, bleibt (`hair_<frisur>_h`)
-UNDER_HAT = [False]
 HAT_HAIR = ("crop", "short", "medium", "bob", "long", "ponytail", "buzz", "sidepart")
-
-
-def dome(P, wf, slot, off, edge_fn, rings_n=5, sides=14, top=0.99, rx_s=1.0, rz_s=1.0, y_s=1.0, shade=1.0, cz=0.0, cy=0.0, jag=0.0):
-    """Kuppel über dem Schädel; edge_fn(winkel) = Polarwinkel (Grad) des unteren Rands (0 = Scheitel, 90 = Äquator).
-    `off` darf eine Funktion (Winkel ab vorn in Grad mit Vorzeichen, Anteil 0 Scheitel .. 1 Rand) sein: Volumen, Tolle, Scheitel.
-    `jag` lässt den Rand in Strähnen auslaufen (Grad)."""
-    if LOD[0]:
-        rings_n = max(2, rings_n // 2)
-        sides = max(7, int(round(sides * LOD_SIDES)))
-        jag = 0.0
-    if UNDER_HAT[0]:
-        off, jag = 0.006, 0.0
-    of = off if callable(off) else (lambda a, u: off)
-    rv = []
-    o0 = of(0.0, 0.0)
-    apex = P.vert(Vector((0, head_y(1.0) + o0 * 1.2 * y_s + cy, HC.z + cz)), wf, slot, shade)
-    for i in range(1, rings_n + 1):
-        row = []
-        u = i / rings_n
-        for k in range(sides):
-            th = (k + 0.5) * 2 * math.pi / sides
-            deg = (math.degrees(th) + 180.0) % 360.0 - 180.0
-            o = of(deg, u)
-            phi_max = math.radians(edge_fn(th) + (jag * (1 if k % 2 else -1) if i == rings_n else 0.0))
-            v = math.cos(phi_max * u)
-            v = min(v, 0.985)
-            rx, rz = head_r(v)
-            x = (rx + o) * rx_s * math.sin(th)
-            z = (rz + o) * rz_s * math.cos(th)
-            y = head_y(v) + o * max(v, 0.0) * y_s + cy
-            sh = shade * (0.88 + 0.12 * (k % 2)) if jag else shade
-            row.append(P.vert(Vector((x, y, HC.z + z + cz)), wf, slot, sh * (0.86 if i == rings_n else 1.0)))
-        rv.append(row)
-    for k in range(sides):
-        P.tri(apex, rv[0][(k + 1) % sides], rv[0][k], HC)
-    for i in range(len(rv) - 1):
-        for k in range(sides):
-            P.quad(rv[i][k], rv[i + 1][k], rv[i + 1][(k + 1) % sides], rv[i][(k + 1) % sides], HC)
-    return rv
-
-
-def bell(c, w, x):
-    return math.exp(-((x - c) / w) ** 2)
-
-
-def vol(base, top=0.0, front=0.0, side=0.0, part=0.0, back=0.0):
-    """Haarfülle: überall `base`, oben `top`, Tolle über der Stirn `front`, an den Seiten `side`, `part` eine Scheitelseite höher."""
-    def f(a, u):
-        h = max(1.0 - u, 0.0)
-        o = base * (1.0 - 0.45 * max(u - 0.8, 0.0) / 0.2) + top * h ** 0.7
-        o += front * bell(0, 42, a) * bell(0.62, 0.34, u)
-        o += side * bell(90, 34, abs(a)) * (1 - abs(2 * u - 1.2))
-        o += back * bell(180, 50, abs(a)) * bell(0.6, 0.35, u)
-        if part:
-            o += part * h * (1.0 if a > 15 else (-0.5 if a > -20 else 0.0))
-        return max(o, 0.007)
-    return f
-
-
-def edge_const(deg):
-    return lambda th: deg
-
-
-def edge_hairline(back=105, side=88, front=62):
-    """Haaransatz: vorn hoch (Stirn frei), an der Schläfe Koteletten vor dem Ohr, über dem Ohr ein Bogen, tief in den Nacken.
-    Ohne diese Kante sah jede Frisur aus wie eine Badekappe."""
-    pts = [(0, front - 6), (24, front - 5), (44, front + 1), (60, front + 14), (74, side + 16), (86, side + 14), (97, side - 2), (112, side + 6), (126, back + 4), (150, back + 14), (180, back + 16)]
-    xs = [q[0] for q in pts]
-    ys = [q[1] for q in pts]
-
-    def f(th):
-        a = abs((math.degrees(th) + 180.0) % 360.0 - 180.0)
-        return float(np.interp(a, xs, ys))
-    return f
-
-
-def build_hair(style):
-    P = Part("hair_" + style)
-    wf = w_head
-    if style == "crop":
-        dome(P, wf, "hair", vol(0.006, 0.010, 0.006), edge_hairline(98, 78, 55), 5, sides=16, jag=2.5)
-    elif style == "short":
-        dome(P, wf, "hair", vol(0.010, 0.016, 0.014, 0.004, 0.0, 0.008), edge_hairline(102, 84, 60), 6, sides=18, jag=5.0)
-    elif style == "quiff":
-        dome(P, wf, "hair", vol(0.007, 0.030, 0.042, 0.0), edge_hairline(100, 80, 52), 6, sides=18, jag=3.0)
-    elif style == "curly":
-        dome(P, wf, "hair", lambda a, u: 0.022 + 0.018 * (1 - u) + 0.009 * math.sin(math.radians(a * 7) + u * 9.0), edge_hairline(100, 82, 58), 6, sides=20, jag=5.0)
-    elif style == "medium":
-        dome(P, wf, "hair", vol(0.013, 0.012, 0.010, 0.004, 0.012), edge_hairline(112, 96, 60), 6, sides=18, jag=2.0)
-        curtain(P, [(head_y(0.10), 0.122, 0.124, 0.0), (head_y(-0.45), 0.124, 0.126, -0.004), (head_y(-0.95), 0.112, 0.112, -0.016)], 84, wf, jag=0.016)
-    elif style == "bob":
-        dome(P, wf, "hair", vol(0.015, 0.012, 0.004, 0.004, 0.010), edge_hairline(112, 98, 58), 6, sides=18)
-        curtain(P, [(head_y(0.25), 0.124, 0.126, 0.002), (head_y(-0.35), 0.132, 0.130, 0.000), (head_y(-0.90), 0.128, 0.122, -0.004)], 62, wf, jag=0.006)
-    elif style == "long":
-        dome(P, wf, "hair", vol(0.013, 0.010, 0.0, 0.004, 0.008), edge_hairline(112, 98, 56), 6, sides=18)
-        curtain(P, [(head_y(0.25), 0.122, 0.124, 0.002), (head_y(-0.45), 0.128, 0.128, -0.006), (1.53, 0.128, 0.118, -0.022), (1.42, 0.125, 0.105, -0.050), (1.32, 0.105, 0.085, -0.075)], 72, W_HAIR, jag=0.022)
-    elif style == "ponytail":
-        dome(P, wf, "hair", vol(0.009, 0.006, 0.004), edge_hairline(106, 82, 54), 6, sides=18, jag=1.5)
-        rings = [(Vector((0, 1.77, -0.108)), Vector((0.022, 0, 0)), Vector((0, 0.022, 0.0))),
-                 (Vector((0, 1.775, -0.150)), Vector((0.030, 0, 0)), Vector((0, 0.026, -0.012))),
-                 (Vector((0, 1.70, -0.190)), Vector((0.036, 0, 0)), Vector((0, 0.010, 0.030))),
-                 (Vector((0, 1.58, -0.195)), Vector((0.034, 0, 0)), Vector((0, 0, 0.028))),
-                 (Vector((0, 1.47, -0.180)), Vector((0.012, 0, 0)), Vector((0, 0, 0.010)))]
-        P.loft(rings, w_head, "hair", sides=6, cap1=True, shade=0.95)
-    elif style == "bun":
-        dome(P, wf, "hair", vol(0.009, 0.006, 0.004), edge_hairline(106, 82, 54), 6, sides=18, jag=1.5)
-        P.loft([(Vector((0, 1.84, -0.07)), Vector((0.05, 0, 0)), Vector((0, 0, 0.05))),
-                (Vector((0, 1.88, -0.07)), Vector((0.058, 0, 0)), Vector((0, 0, 0.058))),
-                (Vector((0, 1.93, -0.07)), Vector((0.04, 0, 0)), Vector((0, 0, 0.04)))], wf, "hair", sides=8, cap0=True, cap1=True, shade=1.0)
-    elif style == "afro":
-        dome(P, wf, "hair", lambda a, u: 0.050 * (1.0 - smooth(0.62, 1.0, u) * 0.86) + 0.004 * math.sin(math.radians(a * 5) + u * 8.0) + 0.010 * bell(0.6, 0.25, u),
-             edge_hairline(102, 88, 58), 7, sides=20)
-    elif style == "buzz":
-        dome(P, wf, "hair", 0.007, edge_hairline(98, 78, 56), 4, sides=16)
-    elif style == "slick":
-        dome(P, wf, "hair", vol(0.009, 0.010, 0.006, 0.0, 0.0, 0.016), edge_hairline(108, 84, 50), 6, sides=18, jag=2.0)
-    elif style == "sidepart":
-        dome(P, wf, "hair", vol(0.009, 0.014, 0.012, 0.003, 0.022), edge_hairline(104, 84, 56), 6, sides=18, jag=3.5)
-    elif style == "undercut":
-        dome(P, wf, "stubble", 0.009, edge_hairline(100, 80, 56), 4, sides=16)
-        dome(P, wf, "hair", vol(0.014, 0.018, 0.030, 0.0, 0.010), lambda th: 58 + 6 * math.cos(th), 5, sides=16, jag=4.0)
-    elif style == "braids":
-        dome(P, wf, "hair", vol(0.010, 0.008, 0.0, 0.002, 0.008), edge_hairline(110, 88, 56), 6, sides=18, jag=2.0)
-        for sg in (1, -1):
-            br = [(Vector((sg * (0.085 + 0.012 * (i / 8) - 0.0), 1.67 - i * 0.045, -0.085 - 0.075 * smooth(0, 4, i))), Vector((0.021 if i % 2 else 0.015, 0, 0)), Vector((0, 0, 0.020 if i % 2 else 0.014))) for i in range(9)]
-            P.loft(br, W_HAIR, "hair", sides=6, cap0=True, cap1=True, shade=0.95)
-    elif style == "wavy":
-        dome(P, wf, "hair", vol(0.018, 0.012, 0.0, 0.006, 0.012), edge_hairline(114, 100, 58), 6, sides=18)
-        curtain(P, [(head_y(0.25), 0.128, 0.130, 0.002), (head_y(-0.20), 0.140, 0.136, -0.002), (head_y(-0.75), 0.130, 0.128, -0.010), (1.52, 0.142, 0.124, -0.024), (1.43, 0.130, 0.108, -0.046), (1.37, 0.130, 0.100, -0.060)],
-                66, W_HAIR, jag=0.020)
-    elif style == "pigtails":
-        dome(P, wf, "hair", vol(0.009, 0.006, 0.004), edge_hairline(106, 82, 54), 6, sides=18, jag=1.5)
-        for sg in (1, -1):
-            tail = [(Vector((sg * 0.12, 1.74, -0.03)), Vector((0.025, 0, 0)), Vector((0, 0, 0.025))),
-                    (Vector((sg * 0.15, 1.62, -0.04)), Vector((0.028, 0, 0)), Vector((0, 0, 0.028))),
-                    (Vector((sg * 0.16, 1.50, -0.05)), Vector((0.02, 0, 0)), Vector((0, 0, 0.02))),
-                    (Vector((sg * 0.16, 1.43, -0.05)), Vector((0.01, 0, 0)), Vector((0, 0, 0.01)))]
-            P.loft(tail, w_head, "hair", sides=6, cap1=True, shade=0.95)
-    elif style == "balding":
-        # nur ein Kranz: Schläfen, ein Bogen um das Ohr, tief in den Nacken; oben läuft er flach auf der Haut aus
-        angs = [64, 76, 88, 102, 118, 138, 160, 180] if not LOD[0] else [66, 100, 140, 180]
-        angs = angs + [360 - a for a in reversed(angs[:-1])]
-        xs = [64, 76, 88, 102, 118, 140, 180]
-        rows = []
-        for u, o in ((0.0, 0.002), (0.18, 0.011), (0.7, 0.012), (1.0, 0.004)):
-            row = []
-            for a in angs:
-                b = 180.0 - abs(180.0 - a)
-                lo = float(np.interp(b, xs, [-0.22, -0.12, 0.24, 0.20, -0.30, -0.62, -0.70]))
-                hi = float(np.interp(b, xs, [0.24, 0.46, 0.50, 0.50, 0.50, 0.46, 0.42]))
-                v = hi + (lo - hi) * u
-                rx, rz = head_r(v)
-                th = math.radians(a)
-                k = 0.4 if b < 70 else 1.0
-                row.append(P.vert(Vector(((rx + o * k) * math.sin(th), head_y(v), HC.z + (rz + o * k) * math.cos(th))), wf, "hair", 0.86 if u in (0.0, 1.0) else 0.96))
-            rows.append(row)
-        for i in range(len(rows) - 1):
-            for k in range(len(angs) - 1):
-                P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], HC)
-    elif style == "manbun":
-        dome(P, wf, "hair", vol(0.009, 0.006, 0.004), edge_hairline(102, 82, 54), 6, sides=18, jag=1.5)
-        P.loft([(Vector((0, 1.80, -0.10)), Vector((0.05, 0, 0)), Vector((0, 0, 0.05))),
-                (Vector((0, 1.85, -0.11)), Vector((0.058, 0, 0)), Vector((0, 0, 0.058))),
-                (Vector((0, 1.90, -0.10)), Vector((0.04, 0, 0)), Vector((0, 0, 0.04)))], wf, "hair", sides=8, cap0=True, cap1=True, shade=1.0)
-    elif style == "curly_long":
-        dome(P, wf, "hair", lambda a, u: 0.028 + 0.016 * (1 - u) + 0.008 * math.sin(math.radians(a * 7) + u * 9.0), edge_hairline(114, 100, 60), 6, sides=20)
-        curtain(P, [(head_y(0.35), 0.138, 0.138, 0.000), (head_y(-0.15), 0.158, 0.150, -0.004), (head_y(-0.70), 0.150, 0.146, -0.010), (1.52, 0.160, 0.140, -0.020), (1.42, 0.140, 0.118, -0.045)],
-                62, W_HAIR, n=17, jag=0.028, thick=0.02)
-    return P
-
-
-def hat_edge(front, side, back):
-    """Rand einer Kopfbedeckung: vorn über den Brauen, seitlich über dem Ohr, hinten tiefer."""
-    return lambda th: float(np.interp(abs((math.degrees(th) + 180.0) % 360.0 - 180.0), [0, 40, 90, 140, 180], [front, front + 1, side, back - 2, back]))
-
-
-def build_hat(kind):
-    P = Part("hat_" + kind)
-    wf = w_head
-    if kind == "cap":
-        dome(P, wf, "hat", 0.022, hat_edge(62, 74, 88), 5)
-        # Schirm
-        rings = [(Vector((0, head_y(0.52), HC.z + 0.098)), Vector((0.080, 0, 0)), Vector((0, 0.004, 0))),
-                 (Vector((0, head_y(0.44), HC.z + 0.185)), Vector((0.062, 0, 0)), Vector((0, 0.004, 0)))]
-        P.loft(rings, wf, "hat2", sides=4, cap0=True, cap1=True, shade=1.0)
-        P.box((0, head_y(0.95), HC.z + 0.0), (0.012, 0.012, 0.012), wf, "hat2", shade=0.9)
-    elif kind == "capback":
-        dome(P, wf, "hat", 0.022, hat_edge(62, 74, 88), 5)
-        rings = [(Vector((0, head_y(0.38), HC.z - 0.10)), Vector((0.075, 0, 0)), Vector((0, 0.004, 0))),
-                 (Vector((0, head_y(0.32), HC.z - 0.18)), Vector((0.06, 0, 0)), Vector((0, 0.004, 0)))]
-        P.loft(rings, wf, "hat2", sides=4, cap0=True, cap1=True, shade=1.0)
-    elif kind == "beanie":
-        dome(P, wf, "hat", 0.026, hat_edge(66, 82, 98), 5, top=1.02, y_s=1.0)
-        rings = [(Vector((0, head_y(0.40), HC.z)), Vector((0.114, 0, 0)), Vector((0, 0.030, 0.128))),
-                 (Vector((0, head_y(0.18), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0.030, 0.130)))]
-        P.loft(rings, wf, "hat2", sides=14, shade=0.92)
-    elif kind == "flatcap":
-        dome(P, wf, "hat", 0.028, hat_edge(64, 74, 88), 5, rx_s=1.05, rz_s=1.1)
-        rings = [(Vector((0, head_y(0.50), HC.z + 0.105)), Vector((0.074, 0, 0)), Vector((0, 0.004, 0))),
-                 (Vector((0, head_y(0.43), HC.z + 0.165)), Vector((0.055, 0, 0)), Vector((0, 0.004, 0)))]
-        P.loft(rings, wf, "hat", sides=4, cap0=True, cap1=True, shade=0.95)
-    elif kind == "scarf":
-        # Kopftuch: Kuppel, die bis über die Stirn und tief in den Nacken reicht, Knoten im Nacken
-        dome(P, wf, "hat", 0.020, lambda th: 72 + 40 * max(-math.cos(th), 0.0) + 12 * abs(math.sin(th)), 5)
-        P.loft([(Vector((0, 1.62, -0.12)), Vector((0.04, 0, 0)), Vector((0, 0, 0.03))),
-                (Vector((0, 1.57, -0.15)), Vector((0.05, 0, 0)), Vector((0, 0, 0.03))),
-                (Vector((0, 1.52, -0.14)), Vector((0.02, 0, 0)), Vector((0, 0, 0.02)))], wf, "hat2", sides=6, cap0=True, cap1=True)
-        # Band über der Stirn
-        rings = [(Vector((0, head_y(0.55), HC.z)), Vector((0.106, 0, 0)), Vector((0, 0, 0.12))),
-                 (Vector((0, head_y(0.46), HC.z)), Vector((0.106, 0, 0)), Vector((0, 0, 0.12)))]
-        P.loft(rings, wf, "hat2", sides=14, shade=0.95)
-    elif kind == "police_cap":
-        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0, 0.130))),
-                 (Vector((0, head_y(1.00), HC.z)), Vector((0.112, 0, 0)), Vector((0, 0, 0.118))),
-                 (Vector((0, head_y(1.12), HC.z + 0.004)), Vector((0.126, 0, 0)), Vector((0, 0, 0.138)))]
-        P.loft(rings, wf, "hat", sides=14, cap1=True, shade=1.0)
-        band = [(Vector((0, head_y(0.34), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133))),
-                (Vector((0, head_y(0.58), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133)))]
-        P.loft(band, wf, "hat2", sides=14, shade=0.95)
-        vis = [(Vector((0, head_y(0.52), HC.z + 0.115)), Vector((0.085, 0, 0)), Vector((0, 0.004, 0))),
-               (Vector((0, head_y(0.46), HC.z + 0.185)), Vector((0.07, 0, 0)), Vector((0, 0.004, 0)))]
-        P.loft(vis, wf, "hat2", sides=4, cap0=True, cap1=True, shade=0.95)
-        P.box((0, head_y(0.70), HC.z + 0.125), (0.034, 0.034, 0.008), wf, "badge", shade=1.0)
-    elif kind == "driver_cap":
-        # Dienstmütze ohne Abzeichen, flacher Deckel
-        rings = [(Vector((0, head_y(0.45), HC.z)), Vector((0.116, 0, 0)), Vector((0, 0, 0.130))),
-                 (Vector((0, head_y(0.98), HC.z)), Vector((0.108, 0, 0)), Vector((0, 0, 0.118))),
-                 (Vector((0, head_y(1.07), HC.z + 0.006)), Vector((0.122, 0, 0)), Vector((0, 0, 0.134)))]
-        P.loft(rings, wf, "hat", sides=14, cap1=True, shade=1.0)
-        band = [(Vector((0, head_y(0.34), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133))),
-                (Vector((0, head_y(0.56), HC.z)), Vector((0.119, 0, 0)), Vector((0, 0, 0.133)))]
-        P.loft(band, wf, "hat2", sides=14, shade=0.95)
-        vis = [(Vector((0, head_y(0.50), HC.z + 0.115)), Vector((0.08, 0, 0)), Vector((0, 0.004, 0))),
-               (Vector((0, head_y(0.45), HC.z + 0.18)), Vector((0.066, 0, 0)), Vector((0, 0.004, 0)))]
-        P.loft(vis, wf, "hat2", sides=4, cap0=True, cap1=True, shade=0.95)
-    elif kind == "hood_up":
-        # Kapuze auf: Kuppel bis tief in den Nacken, vorn ein Rand um das Gesicht
-        dome(P, wf, "hat", 0.040, lambda th: 74 + 40 * max(-math.cos(th), 0.0) + 14 * abs(math.sin(th)), 5, rz_s=1.04)
-        rim = [(Vector((0, head_y(0.62), HC.z + 0.01)), Vector((0.118, 0, 0)), Vector((0, 0, 0.13))),
-               (Vector((0, head_y(0.50), HC.z + 0.015)), Vector((0.118, 0, 0)), Vector((0, 0, 0.135)))]
-        P.loft(rim, wf, "hat2", sides=14, shade=0.92)
-        P.loft([(Vector((0, 1.56, -0.11)), Vector((0.10, 0, 0)), Vector((0, 0, 0.05))),
-                (Vector((0, 1.47, -0.10)), Vector((0.11, 0, 0)), Vector((0, 0, 0.055)))], w_torso, "hat", sides=10, shade=0.9)
-    elif kind == "bucket":
-        dome(P, wf, "hat", 0.022, hat_edge(64, 78, 88), 5, rx_s=1.02, rz_s=1.02)
-        brim = [(Vector((0, head_y(0.44), HC.z)), Vector((0.12, 0, 0)), Vector((0, 0, 0.13))),
-                (Vector((0, head_y(0.30), HC.z + 0.01)), Vector((0.19, 0, 0)), Vector((0, 0, 0.20)))]
-        P.loft(brim, wf, "hat2", sides=14, shade=0.95)
-    elif kind == "beret":
-        dome(P, wf, "hat", 0.026, edge_const(74), 5, rx_s=1.16, rz_s=1.16, y_s=0.55, cz=-0.008)
-        P.box((0, head_y(1.0) + 0.012, HC.z - 0.008), (0.014, 0.016, 0.014), wf, "hat2", shade=0.9)
-    elif kind == "hardhat":
-        dome(P, wf, "hat", 0.032, hat_edge(64, 76, 84), 5)
-        P.box((0, head_y(1.0) + 0.028, HC.z), (0.026, 0.014, 0.17), wf, "hat", shade=0.88)
-        peak = [(Vector((0, head_y(0.50), HC.z + 0.10)), Vector((0.085, 0, 0)), Vector((0, 0.005, 0))),
-                (Vector((0, head_y(0.44), HC.z + 0.17)), Vector((0.065, 0, 0)), Vector((0, 0.005, 0)))]
-        P.loft(peak, wf, "hat", sides=4, cap0=True, cap1=True, shade=1.0)
-        rim = [(Vector((0, head_y(0.50), HC.z)), Vector((0.118, 0, 0)), Vector((0, 0, 0.13))),
-               (Vector((0, head_y(0.44), HC.z)), Vector((0.13, 0, 0)), Vector((0, 0, 0.14)))]
-        P.loft(rim, wf, "hat", sides=14, shade=0.9)
-    elif kind == "headphones":
-        yc = head_y(-0.02)
-        ry = head_y(1.0) + 0.032 - yc
-        R = 0.113
-        arc = []
-        for i in range(9):
-            th = math.pi * i / 8.0
-            c = Vector((R * math.cos(th), yc + ry * math.sin(th), HC.z - 0.004))
-            arc.append((c, Vector((math.cos(th) * 0.006, math.sin(th) * 0.006, 0)), Vector((0, 0, 0.013))))
-        P.loft(arc, wf, "hat2", sides=6, cap0=True, cap1=True, shade=0.95)
-        for sg in (1, -1):
-            cup = [(Vector((sg * 0.108, yc, HC.z - 0.004)), Vector((0, 0.05, 0)), Vector((0, 0, 0.044))),
-                   (Vector((sg * 0.124, yc, HC.z - 0.004)), Vector((0, 0.054, 0)), Vector((0, 0, 0.048))),
-                   (Vector((sg * 0.138, yc, HC.z - 0.004)), Vector((0, 0.04, 0)), Vector((0, 0, 0.036)))]
-            P.loft(cup, wf, "hat", sides=10, cap0=True, cap1=True, shade=0.95)
-    return P
-
-
-def beard_patch(P, angs, lo, hi, off, n=3, shade=0.95, slot="hair"):
-    """Haar auf der Haut: Feld über die Winkel `angs` (Grad ab vorn) zwischen den Höhen lo(a) und hi(a); am Rand läuft es flach aus."""
-    males = [FACES[k] for k in ("m", "m2", "m3")]
-    rows = []
-    for i in range(n + 1):
-        u = i / n
-        row = []
-        for k, a in enumerate(angs):
-            v = lo(a) + (hi(a) - lo(a)) * u
-            q = max((head_point(F, False, v, math.radians(a)) for F in males), key=lambda q: (q - HC).length)
-            d = Vector((q.x, 0.0, q.z - HC.z)).normalized()
-            edge = k in (0, len(angs) - 1) or i == n
-            row.append(P.vert(q + d * (0.002 if edge else off), w_head, slot, shade * (1.0 if k % 2 else 0.92)))
-        rows.append(row)
-    for i in range(n):
-        for k in range(len(angs) - 1):
-            P.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k], HC)
-    for k in range(len(angs) - 1):
-        m = (rows[0][k].co + rows[0][k + 1].co) / 2
-        P.tri(rows[0][k], rows[0][k + 1], P.vert(Vector((m.x * 0.6, m.y - 0.002, HC.z + (m.z - HC.z) * 0.6)), w_head, slot, 0.8), HC)
-
-
-def moustache(P, wide=0.042, high=0.013, droop=0.18):
-    z = skin_z(FACES["m"], False, -0.36, 0.0)
-    for sg in (1, -1):
-        P.box((sg * wide * 0.45, head_y(-0.375) - droop * 0.004, z + 0.004), (wide, high, 0.012), w_head, "hair", shade=1.0,
-              rot=Matrix.Rotation(sg * -droop, 3, 'Z') @ Matrix.Rotation(sg * 0.25, 3, 'Y'))
-
-
-def build_beard(kind):
-    P = Part("beard_" + kind)
-    wf = w_head
-    if kind in ("stubble", "beard"):
-        angs = [-98, -80, -62, -44, -30, -16, 0, 16, 30, 44, 62, 80, 98]
-        # vorn endet er unter dem Mund, an der Wange steigt er schräg bis vor das Ohr
-        beard_patch(P, angs, lambda a: -0.99 + 0.18 * smooth(60, 98, abs(a)), lambda a: -0.66 + 0.30 * smooth(12, 36, abs(a)) + 0.42 * smooth(36, 90, abs(a)),
-                    0.0035 if kind == "stubble" else 0.011, slot="stubble" if kind == "stubble" else "hair")
-        if kind == "beard":
-            moustache(P)
-    elif kind == "mustache":
-        moustache(P, 0.046, 0.016, 0.24)
-    elif kind == "goatee":
-        beard_patch(P, [-26, -15, 0, 15, 26], lambda a: -0.99, lambda a: -0.70 + abs(a) * 0.002, 0.012)
-    elif kind == "sideburns":
-        for sg in (1, -1):
-            beard_patch(P, [sg * 68, sg * 78, sg * 90], lambda a: -0.36, lambda a: 0.32, 0.007, n=2)
-    elif kind == "vandyke":
-        moustache(P, 0.044, 0.012, 0.22)
-        beard_patch(P, [-22, -12, 0, 12, 22], lambda a: -1.0, lambda a: -0.68 + abs(a) * 0.002, 0.017)
-    elif kind == "chinstrap":
-        beard_patch(P, [-94, -80, -62, -44, -26, -10, 10, 26, 44, 62, 80, 94], lambda a: -0.99 + 0.55 * smooth(30, 90, abs(a)), lambda a: -0.80 + 0.95 * smooth(40, 90, abs(a)), 0.008, n=2)
-    elif kind == "long":
-        moustache(P)
-        beard_patch(P, [-96, -78, -58, -38, -20, 0, 20, 38, 58, 78, 96], lambda a: -0.98, lambda a: -0.66 + 0.62 * smooth(18, 60, abs(a)), 0.013)
-        rings = [(Vector((0, head_y(-0.90), face_z(-0.80) - 0.04)), Vector((0.075, 0, 0)), Vector((0, 0, 0.055))),
-                 (Vector((0, 1.53, 0.065)), Vector((0.062, 0, 0)), Vector((0, 0, 0.045))),
-                 (Vector((0, 1.46, 0.090)), Vector((0.046, 0, 0)), Vector((0, 0, 0.032))),
-                 (Vector((0, 1.40, 0.105)), Vector((0.020, 0, 0)), Vector((0, 0, 0.016)))]
-        P.loft(rings, lambda p: chain_w(p.y, ["DEF-spine.003", "DEF-neck", "DEF-head"], [1.40, 1.52], 0.05), "hair", sides=8, cap1=True, shade=0.95)
-    return P
-
-
-def build_glasses(kind):
-    P = Part("glasses_" + kind)
-    wf = w_head
-    ye = head_y(0.12)
-    ze = face_z(0.12) + 0.007
-    for sg in (1, -1):
-        cx = sg * 0.037
-        if kind == "shades":
-            P.box((cx, ye, ze), (0.052, 0.040, 0.008), wf, "lens", shade=1.0)
-        elif kind == "aviator":
-            P.box((cx, ye - 0.004, ze), (0.054, 0.050, 0.006), wf, "lens", shade=1.0)
-            t = 0.004
-            P.box((cx, ye + 0.025 - 0.004, ze), (0.058, t, t), wf, "metal")
-            P.box((cx, ye - 0.029, ze), (0.050, t, t), wf, "metal")
-        elif kind == "thick":
-            w, h, t = 0.048, 0.040, 0.009
-            P.box((cx, ye + h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx, ye - h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx + w / 2, ye, ze), (t, h, t), wf, "frame")
-            P.box((cx - w / 2, ye, ze), (t, h, t), wf, "frame")
-        elif kind == "cateye":
-            w, h, t = 0.046, 0.034, 0.005
-            P.box((cx, ye + h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx, ye - h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx + w / 2, ye, ze), (t, h, t), wf, "frame")
-            P.box((cx - w / 2, ye, ze), (t, h, t), wf, "frame")
-            P.box((cx + sg * (w / 2 + 0.006), ye + h / 2 + 0.008, ze), (0.016, 0.012, t), wf, "frame")
-        else:
-            w, h = (0.046, 0.040) if kind == "square" else (0.042, 0.042)
-            t = 0.005
-            P.box((cx, ye + h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx, ye - h / 2, ze), (w + t, t, t), wf, "frame")
-            P.box((cx + w / 2, ye, ze), (t, h, t), wf, "frame")
-            P.box((cx - w / 2, ye, ze), (t, h, t), wf, "frame")
-        # Bügel
-        P.cord([Vector((sg * 0.060, ye + 0.010, ze)), Vector((sg * (head_r(0.12)[0] + 0.004), ye + 0.006, HC.z + 0.035)), Vector((sg * (head_r(0.0)[0] + 0.004), ye - 0.004, HC.z - 0.012))],
-               0.0028, wf, "frame")
-    P.box((0, ye + 0.008, ze), (0.02, 0.006, 0.006), wf, "frame")
-    return P
-
-
-# ---------------------------------------------------------------------------------------------------------------
-# Hauptprogramm
-# ---------------------------------------------------------------------------------------------------------------
-
-
 LAYER_KINDS = ("jacket", "puffer", "apron", "hivis")
 TOP_KINDS = ("tee", "sweater", "hoodie", "bomber", "coat", "vest", "police", "shirt", "tank")
 BOTTOM_KINDS = ("jeans", "trousers", "joggers", "shorts", "skirt", "cargo", "leggings")
@@ -1104,94 +469,205 @@ SKIN_LEGS = ("long", "knee", "short")
 UNDER_KINDS = ("tee", "sweater", "shirt", "hoodie", "tank")
 
 
-def build_set():
-    parts = []
-    far = LOD[0]
+# Stufen: "" nah, "@1" mittel, "@2" fern. Je Art der Anteil am groben Netz und die Obergrenze (Dreiecke)
+NEAR = {"skin": (1.3, 760), "top": (1.4, 1400), "under": (1.2, 360), "bottom": (1.75, 1250), "layer": (1.25, 1400), "acc": (1.0, 900)}
+MID = {"skin": (0.42, 260), "top": (0.28, 290), "under": (0.45, 110), "bottom": (0.32, 210), "layer": (0.26, 300), "acc": (0.35, 180)}
+KNIT = {"top_sweater", "top_hoodie", "top_bomber", "under_sweater", "bottom_joggers"}
+HAIR_HATS = ("hood_up", "scarf")
 
-    def add(name, fn, *args):
-        P = Part(name)
-        fn(P, *args)
-        parts.append(P)
 
-    for bname, params in body.BUILDS.items():
-        B = dict(params)
+def body_jobs():
+    for b in body.BUILDS:
         for t in SKIN_TOPS:
             for lg in SKIN_LEGS:
-                add("skin_%s_%s_%s" % (t, lg, bname), body.build_skin, B, t, lg, far)
+                yield ("skin", (t, lg), b)
         for kind in TOP_KINDS:
-            add("top_%s_%s" % (kind, bname), body.build_top, kind, B, far)
+            yield ("top", (kind,), b)
         for kind in UNDER_KINDS:
-            add("under_%s_%s" % (kind, bname), body.build_top, kind, B, far, True)
+            yield ("under", (kind,), b)
         for kind in BOTTOM_KINDS:
-            add("bottom_%s_%s" % (kind, bname), body.build_bottom, kind, B, far)
+            yield ("bottom", (kind,), b)
         for kind in LAYER_KINDS:
-            add("layer_%s_%s" % (kind, bname), body.build_layer, kind, B, far)
+            yield ("layer", (kind,), b)
         for kind in ACC_KINDS:
-            add("acc_%s_%s" % (kind, bname), body.build_acc, kind, B, far)
-    for kind in SHOE_KINDS:
-        parts.append(build_shoes(kind))
-    for fc in FACE_KINDS:
-        parts.append(build_head(fc))
-    for st in HAIR_KINDS:
-        parts.append(build_hair(st))
-    UNDER_HAT[0] = True
-    for st in HAT_HAIR:
-        P = build_hair(st)
-        P.name += "_h"
-        parts.append(P)
-    UNDER_HAT[0] = False
-    for k in HAT_KINDS:
-        parts.append(build_hat(k))
-    for k in BEARD_KINDS:
-        parts.append(build_beard(k))
-    for k in GLASSES_KINDS:
-        parts.append(build_glasses(k))
-    return parts
+            yield ("acc", (kind,), b)
+
+
+def make_part(art, args, bname, far):
+    P = Part("_".join((art,) + args + (bname,)))
+    B = dict(body.BUILDS[bname])
+    if art == "skin":
+        body.build_skin(P, B, args[0], args[1], far)
+    elif art in ("top", "under"):
+        body.build_top(P, args[0], B, far, art == "under")
+    else:
+        {"bottom": body.build_bottom, "layer": body.build_layer, "acc": body.build_acc}[art](P, args[0], B, far)
+    return P
+
+
+def ribs(m, name):
+    """Gestrickte Bünde: Rippen laufen quer zum Umfang, `det` misst um Rumpf, Arm, Bein oder Hals herum (m)."""
+    if name.rsplit("_", 2)[0] not in KNIT:
+        return
+    r = m["pos"]
+    s = (m["slot"] == SLOT["top2"]) | (m["slot"] == SLOT["bottom2"])
+    ax = np.abs(r[:, 0])
+    arm = (ax > 0.25) & (r[:, 1] > 1.2)
+    leg = r[:, 1] < 0.4
+    neck = (r[:, 1] > 1.45) & ~arm
+    det = 0.15 * np.arctan2(r[:, 0], r[:, 2] + 0.03)
+    det = np.where(neck, 0.075 * np.arctan2(r[:, 0], r[:, 2] + 0.01), det)
+    det = np.where(arm, 0.036 * np.arctan2(r[:, 1] - 1.441, r[:, 2] + 0.068), det)
+    det = np.where(leg, 0.045 * np.arctan2(ax - 0.089, r[:, 2] + 0.036), det)
+    m["det"] = np.where(s, det, m["det"])
+    m["au"] = np.where(s & ~((name.startswith("top_hoodie")) & neck), 1.0, m["au"])
+
+
+def run_body(job):
+    """Ein Körper- oder Kleidungsteil in allen drei Stufen."""
+    art, args, bname = job
+    LOD[0] = False
+    P = make_part(art, args, bname, False)
+    m = P.coarse()
+    out = refine.build(m, args[0] if art in ("top", "under", "bottom", "layer") else ("skin_" + bname[0] if art == "skin" else ""), HANG_ALL, (NEAR[art], MID[art]))
+    for d in out:
+        ribs(d, P.name)
+        if P.name.startswith("bottom_jeans"):
+            d["au"] = np.where((d["slot"] == SLOT["bottom"]) | (d["slot"] == SLOT["bottom2"]), 0.5, d["au"])
+    LOD[0] = True
+    F = make_part(art, args, bname, True).finish()
+    F["det"] = np.zeros(len(F["pos"]))
+    LOD[0] = False
+    res = [(P.name, out[0]), (P.name + "@1", out[1]), (P.name + "@2", F)]
+    if art == "skin":
+        for i in (0, 1):
+            res[i][1]["with"] = "hand_%s" % bname + ("@1" if i else "")
+    return res
+
+
+def hair_weights(p):
+    return np.array([[dict(normalize(chain_w(y, ["DEF-spine.003", "DEF-neck", "DEF-head"], [1.44, 1.56], 0.05))).get(b, 0.0) for b in BONES] for y in p[:, 1]])
+
+
+def run_head(job):
+    """Kopf, Frisur, Hut, Bart oder Brille in allen Stufen (schon in der Ruhelage)."""
+    art, kind = job
+    res = []
+    for lv in (0, 1, 2):
+        if lv == 2 and art in ("beard", "glasses"):
+            continue
+        name = "%s_%s" % (art, kind)
+        if art == "head":
+            d = head.bake_head(kind, lv)
+        elif art == "hair":
+            d = hair.build_hair(kind[:-2] if kind.endswith("_h") else kind, lv, kind.endswith("_h"))
+        else:
+            d = {"hat": hair.build_hat, "beard": hair.build_beard, "glasses": hair.build_glasses}[art](kind, lv)
+        d = {k: np.asarray(v) for k, v in d.items()}
+        n = len(d["pos"])
+        if art == "hair" or (art == "hat" and kind in HAIR_HATS) or (art == "beard" and kind == "long"):
+            d["w"] = hair_weights(d["pos"])
+            if art == "beard":
+                d["w"][:] = 0
+                d["w"][:, BONE_INDEX["DEF-head"]] = 1
+        else:
+            d["w"] = np.zeros((n, len(BONES)))
+            d["w"][:, BONE_INDEX["DEF-head"]] = 1.0
+        res.append((name + ("@%d" % lv if lv else ""), d))
+    return res
+
+
+def foot_weights(p):
+    out = np.zeros((len(p), len(BONES)))
+    for i, q in enumerate(p):
+        s = "L" if q[0] >= 0 else "R"
+        up = smooth(0.10, 0.17, q[1])
+        for b, v in w_foot(Vector(q)).items():
+            out[i, BONE_INDEX[b]] += v * (1 - up)
+        out[i, BONE_INDEX["DEF-shin." + s]] += up
+    return out
+
+
+def run_shoes(kind):
+    out = hand.bake_shoes(kind, (560, 120, 30), BONE_INDEX, SLOT["shoes"], SLOT["sole"], foot_weights)
+    return [("shoes_%s" % kind + ("@%d" % i if i else ""), d) for i, d in enumerate(out)]
+
+
+def run_hand(bname):
+    B = body.BUILDS[bname]
+    k = 0.90 + 0.10 * B["arm"] if B["arm"] >= 1 else 0.80 + 0.20 * B["arm"]
+    out = hand.bake_hand(REST, k * 0.985, bname.startswith("f"), (540, 90), BONE_INDEX)
+    return [("hand_%s" % bname + ("@1" if i else ""), d) for i, d in enumerate(out)]
+
+
+def run(job):
+    return {"body": run_body, "head": run_head, "shoes": run_shoes, "hand": run_hand}[job[0]](job[1])
+
+
+def all_jobs():
+    # Hände zuerst: die Haut verweist auf sie
+    jobs = [("hand", b) for b in body.BUILDS]
+    jobs += [("body", j) for j in body_jobs()]
+    jobs += [("shoes", k) for k in SHOE_KINDS]
+    jobs += [("head", ("head", k)) for k in FACE_KINDS]
+    jobs += [("head", ("hair", k)) for k in HAIR_KINDS] + [("head", ("hair", k + "_h")) for k in HAT_HAIR]
+    jobs += [("head", ("hat", k)) for k in HAT_KINDS] + [("head", ("beard", k)) for k in BEARD_KINDS] + [("head", ("glasses", k)) for k in GLASSES_KINDS]
+    return jobs
+
+
+def pack(d):
+    """Felder eines Teils als Bytes (Reihenfolge wie PersonModel._part liest). Gerundet, damit sich die Datei gut packen lässt."""
+    n = len(d["pos"])
+    pos = (np.round(np.asarray(d["pos"], float) * 8192) / 8192).astype("<f4")
+    nrm = np.asarray(d["nrm"], float)
+    nrm = (np.round(nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9) * 64) / 64).astype("<f4")
+    if "w" in d:
+        o = np.argsort(-d["w"], axis=1, kind="stable")[:, :4]
+        w = np.take_along_axis(d["w"], o, 1)
+        w = np.round(w / w.sum(1, keepdims=True) * 64) * 4
+        w[:, 0] += 256 - w.sum(1)
+        o = np.where(w > 0, o, 0)
+    else:
+        w, o = np.round(d["weights"] * 256), d["joints"]
+        w[:, 0] += 256 - w.sum(1)
+        d = dict(d, idx=np.asarray(d["idx"]).reshape(-1, 3)[:, ::-1])
+    col = np.stack([d["slot"] / 255.0, np.round(np.clip(d["shade"], 0, 1) * 255) / 255, np.round(np.clip(d["au"], 0, 1) * 255) / 255, np.round(np.clip(d["av"], 0, 1) * 255) / 255], 1)
+    det = np.round(np.asarray(d["det"], float) * 8192) / 8192
+    uv2 = np.stack([pos[:, 2], det], 1)
+    # Godot zeichnet im Uhrzeigersinn: Reihenfolge umdrehen
+    idx = np.asarray(d["idx"]).reshape(-1, 3)[:, ::-1]
+    assert idx.max() < n and np.isfinite(pos).all() and np.isfinite(nrm).all()
+    return b"".join((pos.tobytes(), nrm.tobytes(), (w / 256).astype("<f4").tobytes(), o.astype("<i4").tobytes(), col.astype("<f4").tobytes(), pos[:, :2].tobytes(),
+                     uv2.astype("<f4").tobytes(), idx.astype("<i4").tobytes()))
 
 
 def main():
-    parts = build_set()
-    # Detailstufe 2 (fern): gleiche Teile mit weniger Seiten und Ringen, Name mit "@2"
-    LOD[0] = True
-    for P in build_set():
-        if P.name.startswith(LOD_SKIP):
-            P.bm.free()
-            continue
-        P.name = P.name + "@2"
-        parts.append(P)
-    LOD[0] = False
-
     index = {}
     blob = bytearray()
-    total_tris = 0
-    for P in parts:
-        d = P.finish()
-        n = len(d["pos"])
-        t = len(d["idx"]) // 3
-        total_tris += t
-        off = len(blob)
-        blob += d["pos"].tobytes()
-        blob += d["nrm"].tobytes()
-        blob += d["weights"].tobytes()
-        blob += d["joints"].tobytes()
-        # Farb-Platz und Schatten: Platz in der Roten, Schatten in der Grünen Farbe (0..255)
-        col = np.zeros((n, 4), dtype=np.float32)
-        col[:, 0] = d["slot"] / 255.0
-        col[:, 1] = np.clip(d["shade"], 0, 1)
-        col[:, 2] = d["au"]      # blau und alpha: örtliche Koordinate der Augen (0..1), sonst 0 und 1
-        col[:, 3] = d["av"]
-        blob += col.tobytes()
-        blob += d["idx"].tobytes()
-        index[P.name] = dict(off=off, v=n, t=t)
+    done = {}
+    with multiprocessing.get_context("fork").Pool(os.cpu_count()) as pool:
+        for i, res in enumerate(pool.imap(run, all_jobs(), chunksize=1)):
+            for name, d in res:
+                done[name] = d
+            if i % 50 == 0:
+                print("…", i, res[0][0], flush=True)
+    for name in [n for s in ("", "@1", "@2") for n in done if n[-2:] == s or (not s and "@" not in n)]:
+        d = done[name]
+        e = dict(off=len(blob), v=len(d["pos"]), t=np.asarray(d["idx"]).size // 3)
+        if "with" in d:
+            e["with"] = [d["with"]]
+        blob += pack(d)
+        index[name] = e
     os.makedirs(OUT, exist_ok=True)
     # gepackt (mtime 0: gleiche Teile geben dieselben Bytes); Godot packt die Datei beim ersten Zugriff aus
-    open(os.path.join(OUT, "parts.bin"), "wb").write(gzip.compress(bytes(blob), 9, mtime=0))
-    json.dump(dict(size=len(blob), bones=BONES, slots=SLOTS, parts=index), open(os.path.join(OUT, "parts.json"), "w"), indent=0)
-    print("Teile:", len(parts), "Dreiecke gesamt:", total_tris, "Bytes:", len(blob))
-    for n in ("skin_long_long_m_norm", "skin_none_short_m_norm", "skin_long_long_m_norm@2", "top_tee_m_norm", "top_hoodie_m_norm", "top_hoodie_m_norm@2", "top_coat_f_norm",
-              "bottom_jeans_m_norm", "bottom_jeans_m_norm@2", "shoes_boots", "shoes_sneakers@2", "head_m", "head_m@2", "hair_long", "layer_jacket_m_norm", "layer_puffer_m_norm",
-              "under_tee_m_norm", "acc_backpack_m_norm"):
-        print(" ", n, index[n]["v"], "Punkte", index[n]["t"], "Dreiecke")
+    packed = gzip.compress(bytes(blob), 9, mtime=0)
+    open(os.path.join(OUT, "parts.bin"), "wb").write(packed)
+    json.dump(dict(size=len(blob), uv=True, bones=BONES, slots=SLOTS, parts=index), open(os.path.join(OUT, "parts.json"), "w"), indent=0)
+    print("Teile:", len(index), "Dreiecke gesamt:", sum(e["t"] for e in index.values()), "Bytes:", len(blob), "gepackt:", len(packed))
+    for n in ("skin_long_long_m_norm", "skin_none_short_m_norm", "hand_m_norm", "top_tee_m_norm", "top_hoodie_m_norm", "top_coat_f_norm", "bottom_jeans_m_norm", "shoes_sneakers", "head_m",
+              "hair_long", "layer_jacket_m_norm", "layer_puffer_m_norm", "under_tee_m_norm", "acc_backpack_m_norm"):
+        print(" ", n, [index[n + s]["t"] for s in ("", "@1", "@2") if n + s in index], "Dreiecke")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,7 @@
 class_name Riding
 extends Node
-## Fahrrad und E-Roller im Spiel: stellt fahrbare Zweiräder in die Welt (ersetzt die festen Fahrräder an Ständern und Wänden, dazu Roller
-## daneben), steuert Auf- und Absteigen (E), Eingabe, Verfolgerkamera, Ton und Stürze. Das Fahrzeug selbst steht in `TwoWheeler`,
+## Fahrrad, E-Roller und Motorrad im Spiel: stellt fahrbare Zweiräder in die Welt (ersetzt die festen Fahrräder an Ständern und Wänden, dazu Roller
+## und ein paar Motorräder daneben), steuert Auf- und Absteigen (E), Eingabe, Verfolgerkamera, Ton und Stürze. Das Fahrzeug selbst steht in `TwoWheeler`,
 ## die Haltung des Fahrers in `RidePose`.
 ##
 ## Steuerung: W treten bzw. Gas, Umschalt kräftiger treten, S bremsen, A und D lenken, Maus dreht die Kamera um das Fahrzeug,
@@ -12,6 +12,9 @@ signal mounted_changed(wheeler: TwoWheeler)
 
 const BIKES_NEAR_SPAWN := 6          # so viele feste Fahrräder nahe dem Start werden fahrbar
 const SCOOTERS := 4                  # Roller daneben
+const MOTORBIKES := 3                # und Motorräder
+const MOTOR_PAINTS := [Color(0.55, 0.07, 0.05), Color(0.09, 0.1, 0.12), Color(0.16, 0.3, 0.24)]
+const MOTOR_GEARS := [11.0, 17.5, 24.0, 32.0]      # m/s, bis zu denen ein Gang reicht (nur Klang)
 const MOUNT_RANGE := 2.3
 const MOUNT_CONE := 0.3              # cos des halben Winkels, in dem man hinsehen muss (nah dran geht es immer)
 const CAM_DIST := 3.4
@@ -98,6 +101,25 @@ func _spawn_from_world() -> void:
 		count += 1
 		if count <= SCOOTERS:
 			_place_scooter_next_to(bike)
+	_spawn_motorbikes()
+
+
+## Motorräder in der Nähe der Räder am Start, wo Platz ist.
+func _spawn_motorbikes() -> void:
+	var made := 0
+	for bike: TwoWheeler in wheelers.duplicate():
+		if made >= MOTORBIKES:
+			return
+		if bike.kind != "bike":
+			continue
+		for off: float in [1.9, -1.9, 2.8, -2.8, 3.8, -3.8]:
+			var t := bike.global_transform
+			t.origin += t.basis.x * off
+			if not _free_for(t, Vector3(0.95, 0.9, 2.3)):
+				continue
+			_make_wheeler("motorbike", t, MOTOR_PAINTS[made % MOTOR_PAINTS.size()])
+			made += 1
+			break
 
 
 func _disable_collider(colliders: Node, t: Transform3D, aabb: AABB) -> void:
@@ -147,10 +169,10 @@ func release(w: TwoWheeler) -> void:
 		w.queue_free()
 
 
-func _make_wheeler(kind: String, t: Transform3D) -> TwoWheeler:
+func _make_wheeler(kind: String, t: Transform3D, color: Color = Color(0, 0, 0, 0)) -> TwoWheeler:
 	var w := TwoWheeler.new()
 	_wheeler_root.add_child(w)
-	w.setup(kind)
+	w.setup(kind, color)
 	w.global_transform = t
 	w.crashed.connect(_on_crashed.bind(w))
 	wheelers.append(w)
@@ -168,10 +190,14 @@ func _place_scooter_next_to(bike: TwoWheeler) -> void:
 
 
 func _free_for_scooter(t: Transform3D) -> bool:
+	return _free_for(t, Vector3(0.7, 0.9, 1.5))
+
+
+func _free_for(t: Transform3D, size: Vector3) -> bool:
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.7, 0.9, 1.5)
+	box.size = size
 	q.shape = box
 	q.transform = Transform3D(t.basis, t.origin + Vector3(0, 0.6, 0.1))
 	q.collision_mask = 1 | 4 | 8
@@ -329,7 +355,7 @@ func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 	if collider is Node and (collider as Node).is_in_group("pedestrians") and collider.has_method("take_hit"):
 		var dir := -w.global_transform.basis.z
 		dir.y = 0.2
-		collider.take_hit(dir.normalized(), 6.0, w.global_position)
+		collider.take_hit(dir.normalized(), clampf(w.speed * 1.8, 6.0, 45.0) if w.kind == "motorbike" else 6.0, w.global_position)
 	var side := 1.0 if w.lean >= 0.0 else -1.0
 	var run := -w.global_transform.basis.z * w.speed * 0.6          # das Rad rutscht noch ein Stück (Auftrag 55)
 	dismount(STAND_UP_TIME)
@@ -363,7 +389,7 @@ func throw_rider(vel: Vector3, _damage := 0.0) -> void:
 	Sfx.play("hit", -2.0)
 	Sfx.play("land", -2.0)
 	if hud != null:
-		hud.toast("Vom Rad gerissen.", "warn")
+		hud.toast("Vom Motorrad gerissen." if w.kind == "motorbike" else "Vom Rad gerissen.", "warn")
 	Events.send("player_thrown_from_bike", {"pos": w.global_position, "speed": dir.length()})
 
 
@@ -553,7 +579,8 @@ func _place_camera(delta: float) -> void:
 	var pitch := 0.2 + _cam_orbit.y
 	var target := w.global_position + Vector3(0, CAM_HEIGHT, 0)
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
-	var want := target + dir * CAM_DIST * cos(pitch) + Vector3(0, CAM_DIST * sin(pitch) + 0.3, 0)
+	var dist := CAM_DIST + (0.6 + w.speed * 0.02 if w.kind == "motorbike" else 0.0)
+	var want := target + dir * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + 0.3, 0)
 	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(target, want, 1)
 	var hit := space.intersect_ray(q)
@@ -573,7 +600,7 @@ func _place_camera(delta: float) -> void:
 func _start_hum(w: TwoWheeler) -> void:
 	_stop_hum()
 	_hum = AudioStreamPlayer.new()
-	_hum.stream = _make_loop(w.kind)
+	_hum.stream = _motor_loop() if w.kind == "motorbike" else _make_loop(w.kind)
 	_hum.volume_db = -60.0
 	_hum.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
 	add_child(_hum)
@@ -594,7 +621,18 @@ func _update_hum(w: TwoWheeler) -> void:
 	if not Sfx.enabled:
 		_hum.volume_db = -80.0
 		return
-	if w.kind == "scooter":
+	if w.kind == "motorbike":
+		# Drehzahl aus gedachten Gängen: steigt im Gang, fällt beim Hochschalten
+		var low := 0.0
+		var rpm := 1.0
+		for top: float in MOTOR_GEARS:
+			if w.speed <= top:
+				rpm = (w.speed - low * 0.55) / (top - low * 0.55)
+				break
+			low = top
+		_hum.pitch_scale = lerpf(_hum.pitch_scale, 0.95 + clampf(rpm, 0.0, 1.0) * 1.55, 0.18)
+		_hum.volume_db = lerpf(_hum.volume_db, -21.0 + 5.0 * maxf(w.input_throttle, 0.0) + 3.0 * clampf(rpm, 0.0, 1.0), 0.25)
+	elif w.kind == "scooter":
 		_hum.volume_db = lerpf(-46.0, -24.0, k) if w.speed > 0.05 else -60.0
 		_hum.pitch_scale = 0.7 + k * 1.1
 	else:
@@ -603,6 +641,22 @@ func _update_hum(w: TwoWheeler) -> void:
 
 
 static var _loops: Dictionary = {}
+
+
+## Motorton: die Schleife der Autos, höher gespielt. Fehlt sie, das Surren des Rollers.
+static func _motor_loop() -> AudioStreamWAV:
+	if _loops.has("motorbike"):
+		return _loops["motorbike"]
+	var path := "res://assets/audio/traffic/engine.wav"
+	if not ResourceLoader.exists(path):
+		return _make_loop("scooter")
+	var s := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = 0
+	s.loop_end = int(s.data.size() / 2.0)
+	_loops["motorbike"] = s
+	return s
+
 
 ## Eine Sekunde, ganze Schwingungen: Roller = tiefer Ton mit Obertönen, Rad = gefiltertes Rauschen.
 static func _make_loop(kind: String) -> AudioStreamWAV:

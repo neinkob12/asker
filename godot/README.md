@@ -87,6 +87,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 - **Zusammenspiel der neuen Systeme:** `docs/zusammenspiel.md` (wer wen steuert, Reihenfolge der Ereignisse, Grenzen). Szenarien über alle Systeme: `tools/check_scenarios.sh` (10 bis 15 Minuten), Zufallslauf `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=2`.
 - **Neue Grafik (Auftrag 57):** Echte Oberflächen, Spiegelungen, Schmutz und Dunst auf der ganzen Karte; Pausenmenü „Neue Grafik“, `-- --probe=0` zeigt das alte Bild (`docs/grafik.md`).
 - **Neue Gegenstände (Auftrag 58):** alle Waffen, Flasche, Handy, Ware, Geld, Tasche und Wurfdinge neu; Pausenmenü „Neue Gegenstände“, `-- --gegenstaende=0` zeigt die alten (`docs/waffen.md`).
+- **Modelle (Auftrag 59):** Fahrzeuge, Personen und Gegenstände neu gezeichnet, dazu Van und Motorrad; die Normalen kommen aus den Modellen (`../docs/auftraege/59-godot-modelle.md`).
 - **Leistung:** Läden, Lichter und Figuren laden nach Entfernung (`docs/leistung.md`; `-- --stream=0` schaltet alles ab, `-- --akteure=0` nur die Figuren-Stufen). F3 zeigt Zellen, Lichter, Figuren je Stufe.
 - **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
@@ -243,7 +244,7 @@ Das Rad tritt man mit W (bis etwa 25 km/h, rollt aus, lehnt sich in Kurven, S br
 20 cm werden überfahren. Wände, Autos und Leute sind Hindernisse; ein harter Aufprall wirft den Fahrer kurz ab, ohne Schaden. Der Fahrer
 sitzt in einer festen Haltung (`scripts/ride_pose.gd`, IK: Hände am Lenker, Füße auf Pedalen oder Trittbrett); Räder, Lenker und Pedale
 bewegen sich. Abgestellte Fahrzeuge bleiben stehen (`scripts/riding.gd`: ersetzt die sechs Rad-Kulissen am nächsten zum Start und
-stellt bis zu vier Roller daneben). Modelle: `tools/export_two_wheelers.py` schreibt `assets/vehicles/two_wheelers.glb`.
+stellt bis zu vier Roller daneben). Modelle: `tools/build_two_wheelers.py` schreibt `assets/vehicles/two_wheelers.glb`, `tools/build_motorbike.py` das Motorrad (`docs/zweiraeder.md`).
 Bilder: `tools/shot_ride.gd` (`--kind=bike|scooter`). Prüfungen in `tools/check_extra.gd` (von `check_game.gd` geladen): Aufsteigen,
 Haltung, Strecke und Tempo, Ausrollen, Neigung, Wandfahrt, Absteigen.
 

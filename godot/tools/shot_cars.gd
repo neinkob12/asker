@@ -6,7 +6,8 @@ extends SceneTree
 ## `--reihe=1` stellt alle Modelle nebeneinander, `--fern=1` zeigt die grobe Stufe.
 
 const PAINT := {"klein": Color(0.72, 0.12, 0.1), "kompakt": Color(0.06, 0.24, 0.58), "coupe": Color(0.75, 0.32, 0.03), "kombi": Color(0.14, 0.26, 0.42),
-	"limousine": Color(0.54, 0.56, 0.59), "suv": Color(0.18, 0.29, 0.23), "van": Color(0.85, 0.85, 0.83), "taxi": Color(0.93, 0.78, 0.18), "firetruck": Color(0.72, 0.1, 0.08)}
+	"limousine": Color(0.54, 0.56, 0.59), "suv": Color(0.18, 0.29, 0.23), "van": Color(0.85, 0.85, 0.83), "taxi": Color(0.93, 0.78, 0.18), "firetruck": Color(0.72, 0.1, 0.08),
+	"minivan": Color(0.36, 0.46, 0.52), "mannschaftswagen": Color(0.86, 0.89, 0.95)}
 var opts := {}
 var cam: Camera3D
 
@@ -76,6 +77,8 @@ func _scene(night: bool) -> void:
 	we.environment = env
 	root.add_child(we)
 	var sun := DirectionalLight3D.new()
+	sun.shadow_normal_bias = float(opts.get("bias", "1.2"))          # wie im Spiel (main.gd); zum Suchen von Schattenmustern
+	sun.shadow_bias = 0.04
 	sun.rotation = Vector3(deg_to_rad(-42), deg_to_rad(-150), 0)
 	sun.light_energy = 0.12 if night else 1.35
 	sun.light_color = Color(1.0, 0.94, 0.85)

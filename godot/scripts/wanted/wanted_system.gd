@@ -180,7 +180,8 @@ func signature() -> Dictionary:
 	if mode == "bike":
 		var m: Node = game.get("riding").mounted if game.get("riding") != null else null
 		var id := m.get_instance_id() if m != null else 0
-		return {"key": "veh:%d" % id, "on_foot": false, "model": "Rad", "color_name": "", "text": "auf einem Rad"}
+		return {"key": "veh:%d" % id, "on_foot": false, "model": "Motorrad" if m != null and m.get("kind") == "motorbike" else "Rad", "color_name": "",
+				"text": "auf einem Motorrad" if m != null and m.get("kind") == "motorbike" else "auf einem Rad"}
 	return {"key": _foot_key, "on_foot": true, "model": "", "color_name": "", "text": _foot_text}
 
 
