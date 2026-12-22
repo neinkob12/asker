@@ -266,7 +266,15 @@ func _in_game() -> void:
 	for i in 100:
 		await physics_frame
 		await process_frame
-	var parts: Array = await _slide(peds, cam, 120)
+	# Läufer und Geher getrennt: Neben den Gehern wäre der Läufer bald so fern, dass er absichtlich gröber gerechnet wird
+	var quick := peds.filter(func(p: Node3D) -> bool: return Vector2(p.velocity.x, p.velocity.z).length() > 3.0)
+	var calm := peds.filter(func(p: Node3D) -> bool: return not quick.has(p))
+	var parts := []
+	parts.resize(peds.size())
+	for group: Array in [quick, calm]:
+		var got: Array = await _slide(group, cam, 120) if not group.is_empty() else []
+		for i in got.size():
+			parts[peds.find(group[i])] = got[i]
 	for i in peds.size():
 		var v: float = Vector2(peds[i].velocity.x, peds[i].velocity.z).length()
 		var part: float = parts[i]
@@ -302,7 +310,15 @@ class Late extends Node:
 		done.emit()
 
 
-## Misst über `frames` Bilder, wie schnell der tragende Fuß jeder Person über den Boden wandert: Anteil am Tempo
+## Kamera hinter allen: wer nicht im Bild ist, rechnet seltener
+func _follow(peds: Array, cam: Camera3D) -> void:
+	var back := 999.0
+	for p in peds:
+		back = minf(back, p.global_position.z)
+	cam.global_position = Vector3(peds[0].global_position.x + 8, 2, back - 3.0)
+
+
+## Misst über `frames` Physikschritte, wie schnell der tragende Fuß jeder Person über den Boden wandert: Anteil am Tempo
 func _slide(peds: Array, cam: Camera3D, frames: int) -> Array:
 	var way := []
 	for p in peds:
@@ -328,12 +344,15 @@ func _slide(peds: Array, cam: Camera3D, frames: int) -> Array:
 		last.append({})
 		sum.append(0.0)
 		cnt.append(0)
+	var warm := Engine.get_physics_frames() + 45
+	while Engine.get_physics_frames() < warm:                # Kamera schon hinstellen: Die Füße hält erst fest, wer nah ist (Abstand wird alle 0,5 s gemessen)
+		_follow(peds, cam)
+		await late.done
+	for i in peds.size():
+		was[i] = peds[i].global_position if is_instance_valid(peds[i]) else was[i]
 	var from := Engine.get_physics_frames()
 	while Engine.get_physics_frames() < from + frames:       # Physikschritte zählen, nicht Bilder: ohne Bild laufen mehrere hundert je Sekunde
-		var back := 999.0                        # Kamera hinter allen: wer nicht im Bild ist, rechnet seltener
-		for p in peds:
-			back = minf(back, p.global_position.z)
-		cam.global_position = Vector3(peds[0].global_position.x + 8, 2, back - 3.0)
+		_follow(peds, cam)
 		await late.done
 		for i in peds.size():
 			var p = peds[i]
