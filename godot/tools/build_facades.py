@@ -145,6 +145,47 @@ def wall(b, p, q, n, sign, ys, us, row, rgb, top=None):
           uv2=[(row, sign)] * 4)
 
 
+HOLES = []                # Löcher in den Wänden: {"von": [x, y], "bis": [x, y], "y0": m, "y1": m} (Ost, Nord), aus data/fassaden_loecher.json
+
+
+def load_holes(path) -> None:
+    HOLES[:] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def holes_of(p, u, n, ln, y_max):
+    """Löcher, deren beide Enden höchstens 40 cm vor oder hinter dieser Wand liegen: [(von, bis, unten, oben)] in Metern entlang der Wand."""
+    out = []
+    for h in HOLES:
+        rel = [((k[0] - p[0]) * u[0] + (k[1] - p[1]) * u[1], abs((k[0] - p[0]) * n[0] + (k[1] - p[1]) * n[1])) for k in (h["von"], h["bis"])]
+        a, b = sorted(r[0] for r in rel)
+        if max(r[1] for r in rel) < 0.4 and a > -0.05 and b < ln + 0.05 and h["y0"] < h["y1"] <= y_max:
+            out.append((max(a, 0.0), min(b, ln), h["y0"], h["y1"]))
+    return sorted(out)
+
+
+def wall_open(b, p, q, n, sign, ys, ln, row, rgb, top=None):
+    """Wie `wall` über die ganze Länge, lässt aber die Löcher aus. Die Meter entlang der Wand bleiben, das Muster läuft also durch."""
+    u = ((q[0] - p[0]) / ln, (q[1] - p[1]) / ln)
+    tp, tq = top if top is not None else (ys[1], ys[1])
+    at = lambda t: (p[0] + u[0] * t, p[1] + u[1] * t)  # noqa: E731
+    holes = holes_of(p, u, n, ln, min(tp, tq))
+    if not holes:
+        wall(b, p, q, n, sign, ys, (0, ln), row, rgb, top)
+        return
+    cuts = sorted({0.0, ln, *(k for h in holes for k in h[:2])})
+    for t0, t1 in zip(cuts, cuts[1:]):
+        if t1 - t0 < 0.005:
+            continue
+        y = ys[0]
+        for _, _, y0, y1 in sorted((h for h in holes if h[0] < (t0 + t1) / 2 < h[1]), key=lambda h: h[2]):
+            if y0 > y + 0.005:
+                wall(b, at(t0), at(t1), n, sign, (y, y0), (t0, t1), row, rgb)
+            y = max(y, y1)
+        ends = tuple(tp + (tq - tp) * t / ln for t in (t0, t1))
+        if min(ends) > y + 0.005:
+            wall(b, at(t0), at(t1), n, sign, (y, 0), (t0, t1), row, rgb, ends)
+
+
 # --- Raster --------------------------------------------------------------------------------------------------------
 
 def grids(f, seed_old, ln, eave_old, covered, has_door, typ):
@@ -286,7 +327,7 @@ class Builder:
             nb_ok = f.floors == 1 and ln >= 2.4 and not h.kiosk and e.typ != PARTY
             r = self.out.row(**{**base, "typ": e.typ, "bay": 2.4, "nb": 0, "off": 0.4, "rows": 0, "g_bay": 2.4, "g_nb": int((ln - 0.8) // 2.4) if nb_ok else 0,
                                 "g_off": (ln - int((ln - 0.8) // 2.4) * 2.4) / 2, "g_hw": 0.45, "g_y0": 1.2, "g_y1": 2.2})
-            wall(wand, p, q, n, e.sign, (0, 0), (0, ln), r, rgb, (tp, tq))
+            wall_open(wand, p, q, n, e.sign, (0, 0), ln, r, rgb, (tp, tq))
             return
         (bay, nb, off), (g_bay, g_nb, g_off), paar = grids(f, seed_old, ln, h.eave, covered, True, e.typ)
         hw = f.hw
@@ -313,7 +354,7 @@ class Builder:
                             "g_sturz": f.g_sturz, "tuer_h": f.tuer_h,
                             "masken": loggia + balk * 256 + ((1 << getattr(f, "balk_rows", 0)) - 1) * 65536 * (balk > 0)})
         if vor > 0:
-            wall(wand, p, q, n, e.sign, (0, f.gh), (0, ln), r, rgb)
+            wall_open(wand, p, q, n, e.sign, (0, f.gh), ln, r, rgb)
             p2 = (p[0] + e.m0[0] * vor, p[1] + e.m0[1] * vor)
             q2 = (q[0] + e.m1[0] * vor, q[1] + e.m1[1] * vor)
             wall(wand, p2, q2, n, e.sign, (f.gh, 0), (-e.ext0, ln + e.ext1), r, rgb, (tp, tq))
@@ -323,7 +364,7 @@ class Builder:
                     blank = blank if blank is not None else self.out.row(**{**base, "typ": YARD, "bay": 2.0, "nb": 0, "off": 0.0, "rows": 0})
                     wall(wand, a, b, nn, 1.0, (f.gh, f.top), (0, vor), blank, rgb)
         else:
-            wall(wand, p, q, n, e.sign, (0, 0), (0, ln), r, rgb, (tp, tq))
+            wall_open(wand, p, q, n, e.sign, (0, 0), ln, r, rgb, (tp, tq))
         if e.typ == STREET:
             self.windows(h, f, e, erker_cols, loggia, balk, blocked, door, g_bay, g_nb, g_off, g_hw)
         elif e.typ == YARD:
@@ -852,6 +893,7 @@ def main():
     everything = "--alles" in sys.argv
     data = bw.load_kiez()
     data["buildings"] = [b for b in data["buildings"] if not bw.to_poly(b).contains(Point(-4.5, -62.5))]
+    load_holes(DATA / "fassaden_loecher.json")
     skip = {"Severinstorburg"}
     bw.build_buildings(data, skip, plan_only=True)
     houses, plans, cover, exposed = bw.BUILD_EXTRAS["houses"]

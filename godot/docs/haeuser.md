@@ -50,6 +50,28 @@ Die Zeiten sind ein Verhältnis auf dem Prozessor, keine Bildrate. Die Fassung m
 ein Teil des Abstands kommt daher und nicht von den Öffnungen. Sicher ist der Unterschied bei Dreiecken und Speicher: Auf der ganzen Karte
 wären echte Öffnungen mehrere Millionen Dreiecke.
 
+## Löcher für Ladentür und Schaufenster (Vorbereitung für Auftrag 62)
+
+Die Wände sind heute auch hinter den Ladenfronten geschlossen. Wer einen Raum wirklich hinter die Ladentür stellt, trägt das Loch in
+`data/fassaden_loecher.json` ein (eine Liste, von Hand oder aus `build_shops.py` geschrieben; fehlt die Datei, bleibt alles zu) und baut neu:
+
+```json
+[{"von": [-34.1, 61.0], "bis": [-30.2, 62.3], "y0": 0.0, "y1": 3.1}]
+```
+
+`von` und `bis` sind Kartenkoordinaten in Metern (Ost, Nord; in Godot x und −z) auf der Hauswand, höchstens 40 cm davor oder dahinter; `y0`
+und `y1` die Höhe. Mehrere Löcher je Wand gehen (Tür bis zum Boden, Schaufenster ab der Brüstung), das Muster der Wand läuft weiter durch.
+Gebaut wird das in `build_facades.py` (`HOLES`, `holes_of`, `wall_open`). Die Beispielzahlen sind ausgedacht.
+
+Ein Loch in der Wand allein reicht nicht. Dazu gehören drei Stellen, die noch **nicht** umgebaut sind:
+
+- **Kollision:** Häuser haben keine Wand-Kollision, sondern volle Körper aus den Grundrissen (`placement.json`, `footprints`; gebaut in
+  `world_builder.gd`, `_add_building_solids`, 0 bis 14 m hoch). Der Raum muss dort aus dem Grundriss ausgespart werden (in `build_world.py`, wo
+  `footprints` entsteht), darüber braucht es eine Decke.
+- **Verdeckung:** Der Verdeckungskörper im Haus (`build_occluders.py`, `occluders.bin` und `occluders_neu.bin`) würde den Raum von außen
+  wegblenden. Er muss hinter den Raum rücken.
+- **Alter Stand:** `--fassaden=alt` und alle Häuser außerhalb der Probe stehen in `buildings.glb` aus `build_world.py`. Dort gibt es keine Löcher.
+
 ## Haustypen
 
 Gründerzeit (Rahmungen mit gerader, Dreiecks- oder Bogenverdachung, Bossen, Konsolfries, Erker, Zwerchhaus), Nachkrieg (niedrige Geschosse,
