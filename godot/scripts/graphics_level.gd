@@ -10,13 +10,15 @@ extends Node
 
 const NAMES := ["automatisch", "hoch", "mittel", "niedrig"]
 const PATH := "user://grafik.cfg"
-## Je Sprosse: Stufe (Name in der Anzeige), Auflösung der Welt, MSAA, Schattenlagen, Schattenweite, Größe der Schattenkarte, Weichheit, SSAO, Laternen
+## Je Sprosse: Stufe (Name in der Anzeige), Auflösung der Welt, MSAA, Schattenlagen, Schattenweite, Größe der Schattenkarte, Weichheit, SSAO, Laternen.
+## Dazu die Grafikprobe (Auftrag 57): Spiegelung auf nassem Boden (`ssr`), Licht, das von Flächen zurückfällt (`ssil`), Dunst im Raum (`vol`) und
+## die Güte der Materialien im Shader (`guete`: 2 alles, 1 ohne Kleinteile, 0 ohne Normalen).
 const LADDER := [
-	{"level": 1, "scale": 1.0, "msaa": Viewport.MSAA_4X, "splits": 4, "dist": 140.0, "atlas": 4096, "soft": 3, "ssao": true, "lamps": 12},
-	{"level": 2, "scale": 1.0, "msaa": Viewport.MSAA_2X, "splits": 4, "dist": 110.0, "atlas": 4096, "soft": 2, "ssao": false, "lamps": 10},
-	{"level": 2, "scale": 0.85, "msaa": Viewport.MSAA_2X, "splits": 2, "dist": 90.0, "atlas": 3072, "soft": 2, "ssao": false, "lamps": 8},
-	{"level": 3, "scale": 0.7, "msaa": Viewport.MSAA_2X, "splits": 2, "dist": 60.0, "atlas": 2048, "soft": 1, "ssao": false, "lamps": 6},
-	{"level": 3, "scale": 0.55, "msaa": Viewport.MSAA_DISABLED, "splits": 2, "dist": 50.0, "atlas": 2048, "soft": 0, "ssao": false, "lamps": 6},
+	{"level": 1, "scale": 1.0, "msaa": Viewport.MSAA_4X, "splits": 4, "dist": 140.0, "atlas": 4096, "soft": 3, "ssao": true, "lamps": 12, "ssr": 48, "ssil": true, "vol": true, "guete": 2},
+	{"level": 2, "scale": 1.0, "msaa": Viewport.MSAA_2X, "splits": 4, "dist": 110.0, "atlas": 4096, "soft": 2, "ssao": false, "lamps": 10, "ssr": 24, "ssil": false, "vol": false, "guete": 1},
+	{"level": 2, "scale": 0.85, "msaa": Viewport.MSAA_2X, "splits": 2, "dist": 90.0, "atlas": 3072, "soft": 2, "ssao": false, "lamps": 8, "ssr": 0, "ssil": false, "vol": false, "guete": 1},
+	{"level": 3, "scale": 0.7, "msaa": Viewport.MSAA_2X, "splits": 2, "dist": 60.0, "atlas": 2048, "soft": 1, "ssao": false, "lamps": 6, "ssr": 0, "ssil": false, "vol": false, "guete": 0},
+	{"level": 3, "scale": 0.55, "msaa": Viewport.MSAA_DISABLED, "splits": 2, "dist": 50.0, "atlas": 2048, "soft": 0, "ssao": false, "lamps": 6, "ssr": 0, "ssil": false, "vol": false, "guete": 0},
 ]
 const FIXED := {1: 0, 2: 1, 3: 3}            # gewählte Stufe -> Sprosse
 const SLOW_MS := 15.0                       # so lange darf die Grafikkarte im Mittel je Bild brauchen (60 Bilder je Sekunde sind 16,7 ms)
@@ -104,7 +106,14 @@ func apply(i: int) -> void:
 	var sun: DirectionalLight3D = main.sun
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(l["splits"]) == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = l["dist"]
-	(main.env_node as WorldEnvironment).environment.ssao_enabled = l["ssao"]
+	var env := (main.env_node as WorldEnvironment).environment
+	env.ssao_enabled = l["ssao"]
+	env.ssr_enabled = GrafikProbe.on and int(l["ssr"]) > 0
+	if env.ssr_enabled:
+		env.ssr_max_steps = l["ssr"]
+	env.ssil_enabled = GrafikProbe.on and bool(l["ssil"])
+	env.volumetric_fog_enabled = GrafikProbe.on and bool(l["vol"])
+	RenderingServer.global_shader_parameter_set("probe_guete", int(l["guete"]))
 	if main.world != null and main.world.lamp_budget != null:
 		main.world.lamp_budget.budget = l["lamps"]
 

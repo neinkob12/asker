@@ -38,3 +38,38 @@ anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 environment/defaults/default_clear_color=Color(0.05, 0.06, 0.08, 1)
+
+[shader_globals]
+
+probe_an={
+"type": "float",
+"value": 1.0
+}
+probe_feld={
+"type": "vec4",
+"value": Vector4(-85, -125, 75, 112)
+}
+probe_guete={
+"type": "int",
+"value": 2
+}
+probe_nacht={
+"type": "float",
+"value": 0.0
+}
+probe_zenit={
+"type": "vec3",
+"value": Vector3(0.04, 0.15, 0.57)
+}
+probe_horizont={
+"type": "vec3",
+"value": Vector3(0.34, 0.48, 0.69)
+}
+probe_farbe={
+"type": "sampler2DArray",
+"value": "res://assets/materials/farbe.jpg"
+}
+probe_flaeche={
+"type": "sampler2DArray",
+"value": "res://assets/materials/flaeche.jpg"
+}

@@ -3,6 +3,7 @@ extends SceneTree
 ## einbricht, und misst je Lage die Zeit eines Bildes, aufgeteilt in Skripte (`_process`), Physikschritt und Rest.
 ##   godot --headless --path godot --fixed-fps 60 --script tools/perf_stress.gd -- [--frames=240] [--lagen=ruhig,menge,schuesse,crash,stau]
 ## `--fixed-fps 60` macht jedes Bild zu genau einem Physikschritt: Dann ist die Bilddauer die reine Rechenzeit (ohne Grafikkarte).
+## `--grafik=hoch|mittel|niedrig` wählt die Grafikstufe, `--probe=0` das alte Bild (docs/grafik.md).
 ## Lagen:
 ##   ruhig     Spieler steht am Platz, normales Leben
 ##   menge     40 Passanten stehen dicht um den Spieler (Ausweichen, Blicke, Animationen)
@@ -42,7 +43,7 @@ func _initialize() -> void:
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": String(opts.get("systems", "all")), "new": "1", "hour": String(opts.get("stunde", "18.7"))}
-	for k in ["stream", "akteure", "feel"]:
+	for k in ["stream", "akteure", "feel", "grafik", "probe"]:
 		if opts.has(k):
 			main.args[k] = String(opts[k])
 	root.add_child(main)

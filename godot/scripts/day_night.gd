@@ -176,6 +176,7 @@ func apply() -> void:
 		_sky_top = top
 		_sky_hor = hor
 		sky_sets += 1
+		GrafikProbe.set_sky(top, hor)
 		sky_mat.sky_top_color = top
 		sky_mat.sky_horizon_color = hor
 		sky_mat.ground_horizon_color = hor.darkened(0.25)
@@ -196,6 +197,12 @@ func apply() -> void:
 	env.tonemap_exposure = lerpf(1.15, 1.0, day_t)
 	env.glow_intensity = lerpf(0.85, 0.55, day_t)           # Lichter strahlen nachts etwas aus
 	env.glow_hdr_threshold = lerpf(1.0, 1.1, day_t)
+	if GrafikProbe.on:
+		_probe_mood(day_t, glow_t, wx)
+	else:
+		env.adjustment_saturation = 1.08
+		env.adjustment_contrast = 1.05
+		env.ambient_light_sky_contribution = 0.55
 	var n := new_night
 	if absf(n - night) > 0.002:
 		night = n
@@ -213,3 +220,16 @@ func apply() -> void:
 	if absf(wet - _wet_shown) > 0.003:
 		_wet_shown = wet
 		Mats.set_wetness(wet)
+
+
+## Stimmung der Grafikprobe (Auftrag 57): Schatten am Tag weniger blau, abends wärmer, nachts mehr Kontrast bei gleicher Lesbarkeit; dazu
+## Dunst im Raum (nur Stufe „hoch“), der bei Regen und Nebel dichter wird.
+func _probe_mood(day_t: float, glow_t: float, wx: Dictionary) -> void:
+	env.ambient_light_sky_contribution = lerpf(0.45, 0.22, day_t)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.74, 0.68, 0.6), 0.75 * day_t * (1.0 - glow_t)).lerp(Color(0.6, 0.5, 0.46), 0.5 * (1.0 - day_t) * (1.0 - glow_t))
+	if day_t < 0.5:
+		env.ambient_light_energy *= 1.35
+	env.volumetric_fog_density = lerpf(0.012, 0.0025, day_t) + 0.004 * glow_t + float(wx.get("fog_add", 0.0)) * 1.2
+	env.volumetric_fog_albedo = env.fog_light_color.lightened(0.5)
+	env.adjustment_saturation = lerpf(1.02, 1.05, day_t) + 0.06 * glow_t
+	env.adjustment_contrast = lerpf(1.08, 1.06, day_t)

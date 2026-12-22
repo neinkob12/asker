@@ -125,6 +125,7 @@ func _ready() -> void:
 	menus.name = "Menus"
 	menus.player = player
 	add_child(menus)
+	GrafikProbe.setup(self)
 	var graphics := GraphicsLevel.new()          # Auftrag 56 (Leistung): Grafikstufen, automatisch nach gemessener Zeit
 	graphics.name = "Grafik"
 	add_child(graphics)
@@ -363,6 +364,15 @@ func _make_environment() -> void:
 	env.ssao_enabled = true
 	env.ssao_intensity = 1.6
 	env.ssao_radius = 1.5
+	env.ssr_fade_in = 0.1                  # Auftrag 57: Werte der Spiegelung, des Rücklichts und des Dunsts; an schaltet sie `GraphicsLevel`
+	env.ssr_fade_out = 1.5
+	env.ssr_depth_tolerance = 0.4
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.9
+	env.volumetric_fog_density = 0.0
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_ambient_inject = 0.15
+	env.volumetric_fog_anisotropy = 0.35
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
 	env.adjustment_contrast = 1.05

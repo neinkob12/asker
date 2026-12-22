@@ -552,6 +552,7 @@ func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb:
 
 
 const GLOW_CELL := 64.0
+const CONE_HEIGHT := 3.6            # Länge des Lichtkegels unter einer Laterne
 const LAMP_LIGHT_FADE := 32.0       # echte Lichter nur in der Nähe (Rest: Lichtschein ohne Lichtquelle)
 
 ## Lichtschein der Laternen: ein Fleck auf dem Boden (Lichtkegel) und ein Heiligenschein am Kopf, je Zelle ein MultiMesh.
@@ -563,6 +564,15 @@ func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
 	var halo_mesh := QuadMesh.new()
 	halo_mesh.size = Vector2(2.6, 2.6)
 	halo_mesh.material = Mats.lamp_glow(true)
+	var cone_mesh := CylinderMesh.new()        # Lichtkegel im Dunst (Auftrag 57)
+	cone_mesh.top_radius = 0.16
+	cone_mesh.bottom_radius = 2.1
+	cone_mesh.height = CONE_HEIGHT
+	cone_mesh.radial_segments = 20
+	cone_mesh.rings = 1
+	cone_mesh.cap_top = false
+	cone_mesh.cap_bottom = false
+	cone_mesh.material = Mats.lamp_cone()
 	var pools := {}
 	for h in heads:
 		var v: Vector3 = h
@@ -572,20 +582,22 @@ func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
 		(pools[key] as Array).append(v)
 	for key in pools:
 		var list: Array = pools[key]
-		for pass_i in 2:
+		for pass_i in 3:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = pool_mesh if pass_i == 0 else halo_mesh
+			mm.mesh = [pool_mesh, halo_mesh, cone_mesh][pass_i]
 			mm.instance_count = list.size()
 			for i in list.size():
 				var head: Vector3 = list[i]
 				var pos := Vector3(head.x, CURB + 0.05, head.z) if pass_i == 0 else head
+				if pass_i == 2:
+					pos.y -= CONE_HEIGHT * 0.5 + 0.05
 				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "LampGlow%d" % pass_i
 			mmi.multimesh = mm
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = 110.0 if pass_i == 0 else 200.0
+			mmi.visibility_range_end = [110.0, 200.0, 90.0][pass_i]
 			mmi.custom_aabb = AABB(Vector3(key.x * GLOW_CELL - 6, -1, key.y * GLOW_CELL - 6), Vector3(GLOW_CELL + 12, 8, GLOW_CELL + 12))
 			parent.add_child(mmi)
 

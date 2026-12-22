@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode cull_back;
 
 #include "common.gdshaderinc"
+#include "material.gdshaderinc"
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 // Auftrag 55 (Strang life): Fenster nach Uhrzeit (Anteil beleuchteter Fenster), Fernseher-Flackern, nasse Wände bei Regen
@@ -15,9 +16,11 @@ uniform float tv_flicker : hint_range(0.0, 1.0) = 0.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_nrm;
+varying vec3 v_world;
 
 void vertex() {
 	v_nrm = NORMAL;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -42,6 +45,11 @@ void fragment() {
 	float rough = 0.92;
 	vec3 emit = vec3(0.0);
 	float spec = 0.25;
+	float probe = probe_maske(v_world.xz);
+	float glas = 0.0;                    // Anteil Scheibe, Rahmen und Ladenteile an diesem Punkt (dort liegt kein Putz)
+	float anbau = 0.0;
+	float lauf = 0.0;                    // Schmutzfahnen unter den Fensterbänken
+	float scheibe_id = 0.0;
 
 	// Giebeldreieck über der Traufe (Spitzgiebel an Schrägdächern): dunkler Verschlag mit Brettern statt Putz in der Wandfarbe,
 	// sonst leuchtet die tiefe Abendsonne die glatte Fläche orange an.
@@ -80,12 +88,12 @@ void fragment() {
 			vec2 bf = fract(bq);
 			float seam = max(step(bf.x, 0.06), step(bf.y, 0.16));
 			float tone = 0.86 + 0.28 * hash21(floor(bq) + seed * 7.0);
-			albedo *= mix(1.0, mix(tone, 1.35, seam), 1.0 - smoothstep(0.015, 0.05, px));
+			albedo *= mix(1.0, mix(tone, 1.35, seam), (1.0 - smoothstep(0.015, 0.05, px)) * (1.0 - probe));
 		} else if (style == 6.0 || style == 7.0) {
 			vec2 sq = vec2(u / 0.9 + 0.5 * mod(floor(v / 0.45), 2.0), v / 0.45);
 			vec2 sf = fract(sq);
 			float seam = max(step(sf.x, 0.02), step(sf.y, 0.04));
-			albedo *= mix(1.0, mix(0.9 + 0.2 * hash21(floor(sq) + seed), 0.6, seam), 1.0 - smoothstep(0.03, 0.12, px));
+			albedo *= mix(1.0, mix(0.9 + 0.2 * hash21(floor(sq) + seed), 0.6, seam), (1.0 - smoothstep(0.03, 0.12, px)) * (1.0 - probe));
 		} else if (style == 2.0) {
 			// Stuck: Bossen im Erdgeschoss, Gurtgesimse über jedem zweiten Geschoss
 			float boss = step(fract(v / 0.42), 0.1) * step(0.75, v) * step(v, gh - 0.2);
@@ -111,6 +119,8 @@ void fragment() {
 				albedo = mix(albedo, wall * 1.25, rim7);
 				albedo = mix(albedo, mix(vec3(0.03, 0.045, 0.06), wall * 0.7, bar7), in7);
 				rough = mix(rough, 0.35, in7 * (1.0 - bar7));
+				glas = in7 * (1.0 - bar7);
+				anbau = in7 * bar7;
 				emit += vec3(1.0, 0.6, 0.25) * 0.12 * in7 * (1.0 - bar7) * night;
 			}
 		} else if (in_bay) {
@@ -180,9 +190,19 @@ void fragment() {
 					vec3 sign_col = mix(vec3(0.03, 0.05, 0.04), vec3(0.2, 0.03, 0.03), step(0.5, fract(seed * 37.0)));
 					sign_col = mix(sign_col, vec3(0.04, 0.05, 0.12), step(0.8, fract(seed * 23.0)));
 					albedo = mix(albedo, sign_col, fascia);
+					anbau = max(awning, fascia);
 					emit += sign_col * 0.8 * fascia * night;
 				}
 				albedo = mix(albedo, wall * 1.15, sill);
+				scheibe_id = cellh;
+				if (probe > 0.002 && p.y < lo.y) {
+					// Regenwasser läuft an den Enden der Fensterbank herunter und zieht Fahnen
+					float ab = (abs(p.x) - hi.x - 0.02) / 0.09;
+					float ende = exp(-ab * ab);
+					float mitte = step(abs(p.x), hi.x) * 0.45;
+					float faden = vnoise(vec2(u * 17.0 + seed * 50.0, v * 0.9));
+					lauf = (ende + mitte) * smoothstep(0.3, 0.8, faden) * smoothstep(lo.y - 1.5 - faden, lo.y - 0.1, p.y) * (0.35 + 0.65 * hash21(vec2(bi, row) + seed));
+				}
 
 				vec3 glass = mix(vec3(0.015, 0.02, 0.03), vec3(0.04, 0.05, 0.07), cellh) * depth_shade;
 				// Vorhänge bei manchen Fenstern
@@ -194,6 +214,8 @@ void fragment() {
 				albedo = mix(albedo, win, outer);
 				rough = mix(rough, mix(0.3, 0.6, clamp(frame + mull, 0.0, 1.0)), outer);
 				spec = mix(spec, 0.45, outer * (1.0 - clamp(frame + mull, 0.0, 1.0)));
+				glas = outer * (1.0 - clamp(frame + mull, 0.0, 1.0));
+				anbau = max(anbau, outer - glas);
 
 				// Nachts leuchten einige Fenster warm.
 				float lit_h = hash21(vec2(bi, row) + seed * 57.0);
@@ -229,8 +251,77 @@ void fragment() {
 		}
 	}
 
+	if (probe > 0.002) {
+		float frei = 1.0 - clamp(glas + anbau, 0.0, 1.0);
+		vec2 shift = vec2(seed * 17.3, seed * 9.1);
+		float alter = hash11(seed * 311.0);
+		alter = 0.12 + 0.88 * alter * alter;        // wie verwittert dieses Haus ist
+		float giebel = step(eave + 0.2, v);
+		// Karte je Wandart (Größe in Metern)
+		float layer = seed < 0.5 ? M_PUTZ : M_PUTZ_RAU;
+		float size = 2.6;
+		if (style == 3.0) {
+			float w3 = fract(seed * 5.7);
+			layer = w3 < 0.45 ? M_KLINKER : (w3 < 0.8 ? M_KLINKER_HELL : M_KLINKER_ALT);
+			size = layer == M_KLINKER ? 1.05 : (layer == M_KLINKER_HELL ? 1.5 : 2.2);
+		} else if (style == 6.0 || style == 7.0) {
+			layer = M_QUADER;
+			size = 2.4;
+		}
+		bool putz = layer < 1.5;
+		if (giebel > 0.5) {
+			layer = M_HOLZ;
+			size = 1.8;
+		}
+		vec2 uv = vec2(u, -v) / size + shift;
+		vec3 c = mat_farbe(uv, layer);
+		vec3 s = mat_flaeche(uv, layer);
+		vec2 nrm = s.xy;
+		float gross = vnoise(vec2(u, v) * 0.35 + shift) * 0.6 + vnoise(vec2(u, v) * 1.1 + shift) * 0.4;
+		if (putz && giebel < 0.5) {
+			c = mix(vec3(1.0), c, layer == M_PUTZ ? 1.1 : 0.5);     // die raue Karte ist gestreckt, ihre Flecken würden sonst groß
+			if (probe_guete > 0) {
+				// alter Putz scheint fleckig durch, am Fuß und unter der Traufe zuerst
+				float rand = exp(-v * 0.55) + exp(-max(eave - v, 0.0) * 0.8) * 0.6;
+				float alt = smoothstep(0.72, 1.1, gross * 0.6 + rand * 0.45 + alter * 0.4);
+				vec2 uv2 = vec2(u, -v) / 3.3 + shift.yx;
+				c = mix(c, mix(vec3(1.0), mat_farbe(uv2, M_PUTZ_ALT), 0.7) * 0.95, alt * 0.55);
+				nrm = mix(nrm, mat_flaeche(uv2, M_PUTZ_ALT).xy, alt);
+			}
+			nrm *= 1.5;
+			// feine Risse
+			vec2 rp = vec2(u, v) * 0.8 + shift + (vec2(vnoise(vec2(u, v) * 2.3), vnoise(vec2(v, u) * 2.3 + 8.0)) - 0.5) * 0.5;
+			float linie = abs(vnoise(rp) - 0.5);
+			float riss = (1.0 - smoothstep(0.001, 0.005 + aa.x * 0.6, linie)) * smoothstep(0.66, 0.78, vnoise(vec2(u, v) * 0.3 + shift * 2.0)) * step(0.45, alter);
+			c *= 1.0 - 0.35 * riss * (1.0 - smoothstep(0.01, 0.04, aa.x));
+		}
+		vec3 a2 = albedo * c;
+		// Schmutz: Fahnen unter Fensterbänken und Traufe, Spritzwasser am Sockel, Verdeckung unter dem Gesims
+		float traufe = smoothstep(eave - 3.5, eave - 0.6, v) * smoothstep(0.45, 0.85, vnoise(vec2(u * 5.0 + seed * 90.0, v * 0.22))) * (1.0 - giebel);
+		float dreck = clamp(lauf * 0.75 + traufe * 0.55, 0.0, 1.0) * (0.35 + 0.65 * alter);
+		a2 *= mix(vec3(1.0), vec3(0.5, 0.47, 0.42), dreck);
+		float spritz = exp(-v * 1.5) * (0.5 + 0.8 * vnoise(vec2(u * 2.2, v * 3.0) + shift));
+		a2 *= mix(vec3(1.0), vec3(0.6, 0.56, 0.49), clamp(spritz, 0.0, 1.0) * 0.8);
+		a2 *= 1.0 - 0.3 * exp(-max(eave - 0.6 - v, 0.0) * 2.5) * step(v, eave - 0.6);
+		albedo = mix(albedo, a2, probe * frei);
+		rough = mix(rough, clamp(s.z, 0.55, 1.0), probe * frei);
+		if (probe_guete > 0) {
+			NORMAL = mat_kippen(NORMAL, VERTEX, UV, nrm * probe * frei);
+		}
+		if (glas > 0.01) {
+			// Scheibe: jede sitzt ein wenig anders, das Spiegelbild springt von Fenster zu Fenster
+			vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+			vec3 schief = (vec3(scheibe_id, fract(scheibe_id * 7.3), fract(scheibe_id * 13.7)) - 0.5) * 0.09;
+			schief += (vec3(vnoise(vec2(u, v) * 1.6), vnoise(vec2(v, u) * 1.4 + 3.0), 0.5) - 0.5) * 0.03;
+			vec3 r = reflect(-vw, normalize(nw + schief));
+			emit += stadt_spiegel(r) * schlick(0.1, dot(nw, vw)) * glas * probe * 1.1;
+			rough = mix(rough, 0.12, glas * probe);
+			spec = mix(spec, 0.3, glas * probe);
+		}
+	}
 	albedo *= 1.0 - wet * 0.22 * (1.0 - smoothstep(0.0, 4.0, v) * 0.6);
-	rough = mix(rough, 0.5, wet * 0.5);
+	rough = mix(rough, min(rough, 0.5), wet * 0.5);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = spec;

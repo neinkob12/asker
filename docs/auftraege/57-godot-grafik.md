@@ -29,3 +29,11 @@ Texturen, alle Prüfungen der Welt grün.
 
 Laden: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<name>/<name>_<diff|nor_gl|arm>_1k.jpg` (die Hosts sind in der Umgebung frei),
 Größe in Metern aus `https://api.polyhaven.com/info/<name>` (`dimensions` in Millimetern).
+
+## Stand der Probe (22.12.2026)
+
+Alle fünf Schritte sind im Ausschnitt umgesetzt (`godot/docs/grafik.md`), noch nicht auf der ganzen Karte: Das entscheidet der Spieler anhand der
+Bilder. Werkzeug für die festen Kamerapunkte: `godot/tools/shot_grafik.gd`. Materialien gepackt aus Poly Haven (CC0, `assets/materials/LIZENZ.md`).
+SDFGI ist nicht an (SSIL auf hoch reicht), auf der Stufe niedrig bleiben die alten Oberflächen. Plakate und Graffiti kommen weiter aus `finds`.
+
+Offen und ehrlich: Beurteilt wurden nur Standbilder von fünf Blickpunkten, keine Bewegung und keine Bildrate auf einer echten Grafikkarte.

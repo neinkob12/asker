@@ -69,13 +69,18 @@ static func trim() -> ShaderMaterial:
 		_trim.set_shader_parameter("albedo", Color(1, 1, 1))
 		_trim.set_shader_parameter("use_vertex_color", 1.0)
 		_trim.set_shader_parameter("roughness", 0.9)
+		_trim.set_shader_parameter("stoff", 1.0)
+		_trim.set_shader_parameter("stoff_size", 1.4)
 	return _trim
 
 
 ## Flächig geschattete Variante eines importierten Materials (Auftrag: kräftige Facetten, matte Farben).
 static var _flat_cache := {}
 static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
-	var key := "%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness]
+	if src.resource_name == "kit_glass":
+		return pane()
+	var stoff: Array = STOFFE.get(src.resource_name, [-1.0, 1.0])
+	var key := "%s|%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness, stoff[0]]
 	if _flat_cache.has(key):
 		return _flat_cache[key]
 	var m := ShaderMaterial.new()
@@ -83,8 +88,35 @@ static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", src.albedo_color)
 	m.set_shader_parameter("use_vertex_color", 1.0 if src.vertex_color_use_as_albedo else 0.0)
 	m.set_shader_parameter("roughness", clampf(maxf(src.roughness, 0.8), 0.0, 1.0))
+	m.set_shader_parameter("stoff", stoff[0])
+	m.set_shader_parameter("stoff_size", stoff[1])
 	_flat_cache[key] = m
 	return m
+
+
+## Oberfläche je Materialname der GLB-Dateien (Auftrag 57): Feld der Materialkarte (M_* in material.gdshaderinc), Größe in Metern.
+const STOFFE := {
+	"wood": [14.0, 1.3], "bark": [2.0, 1.1], "concrete": [2.0, 1.8], "slab": [1.0, 1.0], "stone": [1.0, 1.4], "sill": [1.0, 0.9], "roofing": [12.0, 1.7],
+}
+
+
+## Scheiben der Türen und Schaufenster aus dem Fassadenbaukasten: spiegeln Himmel und Häuserzeile (Auftrag 57).
+static var _pane: ShaderMaterial
+static func pane() -> ShaderMaterial:
+	if _pane == null:
+		_pane = ShaderMaterial.new()
+		_pane.shader = shader("scheibe")
+	return _pane
+
+
+## Lichtkegel unter den Laternen (Auftrag 57); folgt der Tageszeit wie die Lichtscheine.
+static var _cone: ShaderMaterial
+static func lamp_cone() -> ShaderMaterial:
+	if _cone == null:
+		_cone = ShaderMaterial.new()
+		_cone.shader = shader("lichtkegel")
+		_glows.append(_cone)
+	return _cone
 
 
 ## Lack eines Autos als eigenes ShaderMaterial (für fahrbare Autos); im MultiMesh kommt die Farbe aus INSTANCE_CUSTOM.
@@ -144,6 +176,7 @@ static func lamp_level(amount: float) -> float:
 
 
 static func set_night(amount: float) -> void:
+	RenderingServer.global_shader_parameter_set("probe_nacht", amount)
 	for g in _glows:
 		g.set_shader_parameter("night", lamp_level(amount))
 	if _facade:
@@ -167,6 +200,8 @@ static func set_puddles(puddle: float, ripples: float) -> void:
 	if v.distance_to(_puddles_set) < 0.004 and _puddles_n == _ground.size() and (puddle > 0.0) == (_puddles_set.x > 0.0):
 		return
 	_puddles_set = v
+	if _cone:
+		_cone.set_shader_parameter("dunst", clampf(puddle, 0.0, 1.0))
 	_puddles_n = _ground.size()
 	for k in _ground:
 		_ground[k].set_shader_parameter("puddle", puddle)
