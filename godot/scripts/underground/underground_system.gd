@@ -248,7 +248,9 @@ func _update_sky() -> void:
 	var dn: DayNight = game.day_night
 	var c := dn.sky_mat.sky_horizon_color.lerp(dn.sky_mat.sky_top_color, 0.4) if dn.sky_mat != null else Color(0.4, 0.45, 0.5)
 	var day := 1.0 - dn.night
-	station.look.set_sky(c * (0.55 + 0.75 * day) + Color(0.02, 0.018, 0.014))
+	var grey := c.get_luminance()                    # von oben kommt auch, was Häuser und Pflaster zurückwerfen: weniger blau als der Himmel selbst
+	c = c.lerp(Color(grey * 1.04, grey, grey * 0.94), 0.65)
+	station.look.set_sky(c * (0.5 + 0.35 * day) + Color(0.02, 0.018, 0.014))
 
 
 ## Weiche Schatten unter den nächsten Figuren (der Shader der Station malt sie auf den Boden).

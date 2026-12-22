@@ -55,6 +55,38 @@ oben ausblenden, solange man unten ist (das spart Leistung). `player.gd` holt Ge
 oder die Grenze zieht mit. Karte, Marker, Fahndung und Speichern brauchen „unten“ als Ort.
 Namen: Bahnhöfe und Linien im Spiel heißen erfunden wie bisher (Hafenring, Südtor …), kein Logo. Ob echte Straßennamen als Haltnamen kommen, entscheidet der Spieler.
 
+### Ergebnis Schritt 1 (22.12.2026)
+
+Die Station „Südtor“ steht und ist begehbar (`godot/docs/ubahn.md`). Der Spieler schickte während der Arbeit Fotos der echten Station; Form, Material
+und Licht richten sich danach (Pilzstützen mit Leuchtring, Lochdecke, Milchglaswände, Röhre aus rohem Beton), Namen, Zeichen und Werbung sind erfunden.
+
+- **Tiefer als geplant:** Bahnsteig auf −14,6 m statt höchstens −12 m, weil die echte Station sehr tief liegt. Die Grenze im Fallnetz zieht nur im
+  Grundriss der Station mit (`WorldDepth`), überall sonst bleibt sie bei −3 m.
+- **Eingänge:** beide Treppen und der Aufzug im Glaspavillon. Weitere Treppen gibt es nicht, oben ist dafür kein Platz ohne Umbau des Kreisels.
+- **Beim Einhängen gefunden:** Autos „überfuhren“ Leute zehn Meter unter der Straße, Schreck und Zeugen reichten durch die Decke. Jetzt getrennt.
+
+{{ZAHLEN}}
+
+**Offen und ehrlich:** nur Standbilder und ein gerechneter Film gesehen, keine Bildrate, Klang nur gemessen, nicht gehört. Die Straßentreppen haben
+keine Rolltreppe daneben (in echt schon), sie sind dafür mit 2,6 m zu schmal.
+
+### Schritt 2: der Zug (Beschreibung für die nächste Session)
+
+Ein Zug pendelt zwischen „Südtor“ und einer zweiten Station am Kartäuserhof (Lage etwa x −85, Daten-y 400, erfundener Name „Kartäusertor“).
+
+1. **Gleis:** Mittellinien beider Gleise stehen in `data/underground/suedtor.json` (`tracks`, Schienenoberkante −14,9 m), die Fortsetzung in
+   `tools/kiez/ubahn.json`. Daraus Gleisdaten wie `data/tram.json` bauen und `TramTrack`/`TramSim` benutzen, mit eigener Liste statt der oberirdischen.
+2. **Wagen:** Modell und Türen der Stadtbahn (`scripts/life/transit/`). Der Wagenboden liegt 0,3 m über der Schiene, der Bahnsteig auch: ebener Einstieg,
+   Spalt 0,3 m (Kante 1,62 m neben der Gleisachse). `TransitRide` bleibt zuständig, `WorldDepth` braucht den Tunnel als weiteren Grundriss.
+3. **Tunnel:** gerade Stücke als MultiMesh, nur rund um den Zug sichtbar; Lampen ziehen als leuchtende Streifen vorbei. Kein Licht mit Schatten.
+4. **Kartäusertor:** eigene Datei `tools/underground_kartaeusertor.py` mit demselben Baukasten; Ausgang auf der Karte, enger Bahnhof, Glasaufzug in der Mitte.
+5. **Ablauf:** alle 90 s ein Zug, 25 s Halt, Gong und Ansage (Text), Luftzug 6 s vorher (Klang liegt bereit), Lichtkegel in der Röhre.
+   Leute steigen ein und aus (`underground_people.gd`: Ziel „Zug“ statt „Straße“). Wer im Gleis steht: Zug bremst wie oben.
+6. **Fahndung:** Beamte fahren mit, wenn sie beim Einsteigen auf 10 m dran sind, sonst verlieren sie dich bis zur nächsten Station.
+7. **Prüfen:** `check_underground` um einen Teil `zug` erweitern; `check_transit_ride` und `check_tram` müssen gleich bleiben.
+
+Vorher auf main sein müssen die neuen Bahn-Modelle (Session „3D-Modelle“).
+
 ## Teil B: Läden ohne Ladebild (eigene Session, nächster Schritt nach den Fassaden)
 
 Der Spieler will: Die Läden sind direkt dort, wo ihre Tür ist, und man geht einfach hinein.

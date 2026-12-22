@@ -68,7 +68,7 @@ func way() -> PackedVector3Array:
 	var b: Dictionary = st.data["banks"][0]
 	var top := p(s["top"])
 	var d := p(s["dir"])
-	var out := PackedVector3Array([top - d * 11.0, top - d * 3.0, top, p(s["end"]), p(n["passA"]), p(n["inA"]), p(n["east"]), p(n["midE"])])
+	var out := PackedVector3Array([top - d * 7.0, top - d * 3.0, top, p(s["end"]), p(n["passA"]), p(n["inA"]), p(n["east"]), p(n["midE"])])
 	for e: Dictionary in st.data["escalators"]:
 		if bool(e["down"]) and p(e["top"]).distance_to(p(b["top"])) < 6.0:
 			var ed := p(e["dir"])

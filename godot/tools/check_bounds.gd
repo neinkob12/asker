@@ -91,6 +91,7 @@ func _initialize() -> void:
 	root.add_child(env_root)
 	world = load("res://scripts/world_builder.gd").new()
 	env_root.add_child(world)
+	load("res://scripts/underground/underground_cover.gd").lay(env_root)          # ohne Station liegen Bauplatten auf ihren Treppen (Auftrag 62)
 	world.build()
 	if not _raw:
 		var cleaned: int = load("res://scripts/world_bounds.gd").clean_ground(world)

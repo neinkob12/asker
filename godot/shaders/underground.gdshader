@@ -182,6 +182,7 @@ void fragment() {
 		float loch = 1.0 - smoothstep(0.4, 0.6, length(l));
 		col *= mix(1.12 - 0.5 * loch, 0.95, clamp(fw.x * 55.0, 0.0, 1.0)) * (0.9 + 0.16 * hash21(floor(UV / g)));
 		col *= 1.0 - 0.85 * f;
+		light *= welt.y < -6.0 ? 0.74 : 1.0;      // die niedrige Bahnsteigdecke liegt dicht an den Leuchten
 		rough = 0.38;
 		metal = 0.3;
 		spec = 0.6;
