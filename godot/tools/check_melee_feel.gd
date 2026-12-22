@@ -507,6 +507,12 @@ func _arm_now(side: int) -> Dictionary:
 
 func _joints() -> void:
 	print("== Der Arm schwingt: Ellbogen öffnet und schließt sich, die Bahn ist ein Bogen, Rückweg woanders")
+	# Neue Bewegung (`HandPunch`): Der zweite Schlag der Serie ist eine Rechte **Gerade** (vorher gab es kaum Gerade). Sie geht in den Gegner hinein,
+	# also gelten für sie die Regeln der Schwinger (quer, krummer Weg) nicht.
+	# Haken leben dort vom Rumpf: Der Ellbogen bleibt fast fest gebeugt (Messungen in docs/haende.md), sein Spiel darf also kleiner sein; die Schulter
+	# folgt einer echten Drehung, ihr schnellstes Bild darf ein Bild (1/60 s) neben dem der Faust liegen.
+	var least := 15.0 if HandFight.neu else 25.0
+	var swings := SWINGS.filter(func(k: String) -> bool: return not (HandFight.neu and k == "over"))
 	for kind in KINDS:
 		for side in 2:
 			var mx := -1.0 if side == 0 else 1.0
@@ -543,17 +549,19 @@ func _joints() -> void:
 			for n in range(wind, past + 1):
 				lo = minf(lo, ang[n])
 				hi = maxf(hi, ang[n])
-			ok(hi - lo > 25.0, "%s: Ellbogen steht nicht fest, %.0f° beim Ausholen, %.0f° im Treffer, %.0f° danach" % [who, ang[wind], ang[hit], ang[past]])
+			ok(hi - lo > least, "%s: Ellbogen steht nicht fest, %.0f° beim Ausholen, %.0f° im Treffer, %.0f° danach" % [who, ang[wind], ang[hit], ang[past]])
 			ok(ang[hit] > 80.0 and ang[hit] < 150.0 and hi < 152.0, "%s: im Treffer gebeugt (%.0f°), nie gestreckt (höchstens %.0f°)" % [who, ang[hit], hi])
-			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > (55.0 if kind in SWINGS else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
+			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > (55.0 if kind in swings else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
 			match kind:
 				"hook", "heavy", "body":
 					ok(dir.x < -0.75, "%s: Faust geht im Treffer quer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 				"upper":
 					ok(dir.y > 0.75, "%s: Faust steigt im Treffer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
+				"over" when HandFight.neu:
+					ok(dir.z < -0.7 and dir.x < -0.1, "%s: Faust geht im Treffer in den Gegner hinein (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 				"over":
 					ok(dir.y < -0.5 and dir.x < -0.3, "%s: Faust fällt schräg herunter (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
-			if not (kind in SWINGS):
+			if not (kind in swings):
 				continue
 			ok(absf(dir.z) < 0.5, "%s: Anteil nach vorn im Treffer %.0f %%" % [who, absf(dir.z) * 100.0])
 			# Krümmung: Weg vom Umkehrpunkt bis zum Ausschwung gegen die gerade Strecke
@@ -570,7 +578,7 @@ func _joints() -> void:
 				gap = maxf(gap, near)
 			ok(gap > 0.12, "%s: Rückweg bis zu %.0f cm neben dem Hinweg" % [who, gap * 100.0])
 			# Peitsche: Schulter ist vor der Faust am schnellsten
-			ok(_peak(shoulder, wind + 1, hit) <= _peak(pts, wind + 1, hit), "%s: Schulter zieht vor der Faust an (Bild %d, %d)" % [who, _peak(shoulder, wind + 1, hit), _peak(pts, wind + 1, hit)])
+			ok(_peak(shoulder, wind + 1, hit) <= _peak(pts, wind + 1, hit) + (1 if HandFight.neu else 0), "%s: Schulter zieht vor der Faust an (Bild %d, %d)" % [who, _peak(shoulder, wind + 1, hit), _peak(pts, wind + 1, hit)])
 
 
 ## Bild mit dem größten Weg zwischen `from` und `to`.

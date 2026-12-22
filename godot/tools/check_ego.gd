@@ -124,6 +124,46 @@ func _initialize() -> void:
 		var at: Vector3 = hit[0]
 		ok(at != Vector3.INF and (kind in ["throw", "body"] or Vector2(at.x, at.y).length() < 0.05), "%s: im Trefferbild steht die Faust am Fadenkreuz (%.3f, %.3f)" % [kind, at.x, at.y])
 		ok(jump < 0.24, "%s: kein Sprung (%.3f m je Bild)" % [kind, jump])
+	print("== Gelenkkette: Der Arm bleibt ein Arm, die Faust geht nicht durch die Deckungshand")
+	for kind in HandPunch.KEYS:
+		for side in 2:
+			for land in 2:
+				var near := 9.0
+				var near_t := 0.0
+				var bend := 0.0
+				var bend_t := 0.0
+				var lens := Vector2(9.0, 0.0)
+				var cb2 := func(_k: String, _s: int, _p: float) -> void:
+					if land == 1:
+						hands.strike_landed()
+				hands.strike_contact.connect(cb2)
+				hands.punch(side, kind)
+				for n in 60:
+					_step(1)
+					if hands.punch_t < 0.0:
+						break
+					var j := hands.arm_joints(side)
+					var other: Transform3D = hands.arms[1 - side].transform
+					var fist := other * (Hands.knuckle() * 0.55)                    # Mitte der Deckungsfaust
+					var mine: Vector3 = hands.arms[side].transform * (Hands.knuckle() * 0.55)
+					var d := minf(mine.distance_to(fist), Geometry3D.get_closest_point_to_segment(fist, j[2], j[1]).distance_to(fist))
+					if d < near:
+						near = d
+						near_t = n / 60.0
+					var b2 := rad_to_deg((-hands.arms[side].transform.basis.z).angle_to(j[2] - j[1]))
+					if b2 > bend:
+						bend = b2
+						bend_t = n / 60.0
+					var up := j[0].distance_to(j[1])
+					var at: Array = HandFight.data(kind)["at"]
+					if n / 60.0 > float(at[0]) and n / 60.0 < float(at[2]):          # in der Deckung liegt die Schulter weiter hinten, außerhalb des Bildes
+						lens = Vector2(minf(lens.x, up), maxf(lens.y, up))
+				_step(60)
+				hands.strike_contact.disconnect(cb2)
+				var who := "%s %s%s" % [kind, ["links", "rechts"][side], ", Treffer" if land == 1 else ""]
+				ok(near > 0.085, "%s: %.0f mm zwischen Faust und Deckungshand (bei %.2f s)" % [who, near * 1000.0, near_t])
+				ok(bend < 40.0, "%s: Handgelenk höchstens %.0f° geknickt (bei %.2f s)" % [who, bend, bend_t])
+				ok(lens.x > 0.24 and lens.y < 0.37, "%s: Oberarm bleibt gleich lang (%.2f bis %.2f m)" % [who, lens.x, lens.y])
 	print("== Kamera")
 	var shake := 0.0
 	for stage in 3:

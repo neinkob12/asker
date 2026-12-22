@@ -108,41 +108,17 @@ const STRIKES := {
 		"cam": {"wind": Vector3(0.8, 0.0, 0.0), "hit": Vector3(-1.4, 0.0, 0.0), "shock": Vector3(1.4, 0.0, 0.4)}},
 }
 
-## Auftrag 59 (`--anim=neu`): dieselben Schläge mit denselben Trefferzeiten, aber mit längerem Weg aus dem Körper. Der Ellbogen bleibt unten
-## außen (vorher lag der Ärmel quer im Bild), Schulter und Kopf gehen weiter mit. Der Wurf hat hier ein echtes Ausholen und einen Durchschwung:
-## `h` führt das Handgelenk (hinten abgeknickt, im Loslassen gerade, danach nach unten geklappt).
+## Auftrag 59 (`--anim=neu`): dieselben Schläge mit denselben Trefferzeiten und derselben Wirkung. Die **Bewegung** der Faustschläge steht als
+## Gelenkkette in `HandPunch.KEYS`, hier nur Zeiten, Schub, Kamera und die Richtung im Treffer (`v1`, für den
+## Rückprall; `body` und `heavy` nehmen die aus `STRIKES`). „over“ ist hier eine rechte Gerade. Der Wurf hat noch Eckpunkte: echtes Ausholen und Durchschwung, `h` führt das Handgelenk (hinten abgeknickt, danach nach unten geklappt).
 const STRIKES_NEW := {
-	"jab": {"side": 0, "at": [0.05, 0.14, 0.175, 0.3, 0.5], "stop": 0.03, "push": 0.1, "dir": Vector3(0, 0.15, 1), "dip": 0.0,
-		"v0": Vector3(-0.2, 0.3, -2.6), "v1": Vector3(-1.2, 0.7, -5.0),
-		"keys": {
-			"wind": {"k": Vector3(0.2, -0.13, -0.36), "e": Vector3(0.4, -0.5, -0.06), "sh": Vector3(0.24, -0.3, 0.14), "a": 54, "b": Vector3(0.9, 0.1, -0.3), "c": 0.92},
-			"hit": {"k": Vector3(0.0, 0.0, -0.64), "e": Vector3(0.36, -0.4, -0.26), "sh": Vector3(0.17, -0.27, -0.1), "a": 138, "b": Vector3(0.25, 1.0, 0.0), "s": 1.14},
-			"past": {"k": Vector3(-0.03, 0.015, -0.71), "e": Vector3(0.34, -0.36, -0.32), "sh": Vector3(0.15, -0.26, -0.15), "a": 146, "b": Vector3(0.1, 1.0, 0.0), "s": 1.14},
-			"back": {"k": Vector3(0.12, -0.1, -0.46), "e": Vector3(0.4, -0.48, -0.2), "sh": Vector3(0.2, -0.3, 0.05), "a": 72, "b": Vector3(0.7, 0.3, -0.5), "c": 0.9}},
+	"jab": {"side": 0, "at": [0.05, 0.14, 0.175, 0.3, 0.5], "stop": 0.03, "push": 0.1, "dir": Vector3(0, 0.15, 1), "dip": 0.0, "v1": Vector3(0.0, 2.8, -5.2),
 		"cam": {"wind": Vector3(0.3, -1.2, 0.4), "hit": Vector3(-0.5, 2.4, -0.9), "shock": Vector3(1.4, 0.5, 0.8)}},
-	"over": {"side": 1, "at": [0.12, 0.23, 0.35, 0.53, 0.78], "stop": 0.045, "push": 0.14, "dir": Vector3(-0.35, -0.45, 0.8), "dip": 0.03,
-		"v0": Vector3(0.3, 2.6, -2.6), "v1": Vector3(-3.2, -6.4, -1.0),
-		"keys": {
-			"wind": {"k": Vector3(0.38, 0.17, -0.31), "e": Vector3(0.5, -0.32, -0.1), "sh": Vector3(0.28, -0.26, 0.18), "a": 56, "b": Vector3(0.8, 0.2, 0.0), "c": 0.9},
-			"hit": {"k": Vector3(0.0, 0.0, -0.6), "e": Vector3(0.46, -0.06, -0.23), "sh": Vector3(0.28, -0.2, -0.03), "a": 130, "b": Vector3(0.15, 1.0, -0.2), "s": 1.12},
-			"past": {"k": Vector3(-0.14, -0.32, -0.53), "e": Vector3(0.27, -0.24, -0.36), "sh": Vector3(0.16, -0.26, -0.18), "a": 118, "b": Vector3(-0.2, 0.9, -0.5), "s": 1.06},
-			"back": {"k": Vector3(0.05, -0.34, -0.42), "e": Vector3(0.36, -0.5, -0.2), "sh": Vector3(0.2, -0.3, -0.02), "a": 64, "b": Vector3(0.6, 0.3, -0.6), "c": 0.88}},
-		"cam": {"wind": Vector3(1.8, -3.4, 1.4), "hit": Vector3(-2.8, 4.0, -1.4), "shock": Vector3(-2.2, 1.0, 1.0)}},
-	"hook": {"side": 0, "at": [0.11, 0.215, 0.325, 0.5, 0.76], "stop": 0.045, "push": 0.2, "dir": Vector3(-0.85, 0.1, 0.5), "dip": 0.02,
-		"v0": Vector3(1.4, 0.8, -3.6), "v1": Vector3(-7.8, 0.4, 0.8),
-		"keys": {
-			"wind": {"k": Vector3(0.46, -0.17, -0.34), "e": Vector3(0.5, -0.42, 0.02), "sh": Vector3(0.28, -0.3, 0.2), "a": 78, "b": Vector3(0.7, 0.4, -0.4), "c": 0.9},
-			"hit": {"k": Vector3(0.0, 0.0, -0.56), "e": Vector3(0.54, 0.02, -0.7), "sh": Vector3(0.26, -0.28, -0.02), "a": 112, "b": Vector3(0.0, 0.5, -1.0), "s": 1.1},
-			"past": {"k": Vector3(-0.33, 0.05, -0.52), "e": Vector3(0.16, -0.2, -0.56), "sh": Vector3(0.1, -0.29, -0.18), "a": 76, "b": Vector3(-0.5, 0.35, -0.8), "s": 1.05},
-			"back": {"k": Vector3(-0.05, -0.28, -0.4), "e": Vector3(0.28, -0.52, -0.28), "sh": Vector3(0.17, -0.32, -0.04), "a": 58, "b": Vector3(0.3, 0.0, -0.9), "c": 0.88}},
+	"over": {"side": 1, "at": [0.12, 0.23, 0.35, 0.53, 0.78], "stop": 0.045, "push": 0.14, "dir": Vector3(-0.35, -0.45, 0.8), "dip": 0.03, "v1": Vector3(-0.8, 0.8, -5.0),
+		"cam": {"wind": Vector3(0.6, -3.4, 1.2), "hit": Vector3(-0.9, 4.2, -1.3), "shock": Vector3(1.0, 1.0, 1.0)}},
+	"hook": {"side": 0, "at": [0.11, 0.215, 0.325, 0.5, 0.76], "stop": 0.045, "push": 0.2, "dir": Vector3(-0.85, 0.1, 0.5), "dip": 0.02, "v1": Vector3(-3.4, 2.0, -2.3),
 		"cam": {"wind": Vector3(-0.4, -3.8, 1.6), "hit": Vector3(-0.3, 5.4, 2.0), "shock": Vector3(0.4, 2.4, 2.2)}},
-	"upper": {"side": 1, "at": [0.12, 0.225, 0.34, 0.52, 0.78], "stop": 0.05, "push": 0.12, "dir": Vector3(-0.1, 0.8, 0.5), "dip": 0.085, "rise": true,
-		"v0": Vector3(-0.6, -1.0, -3.0), "v1": Vector3(-0.8, 6.8, -0.8),
-		"keys": {
-			"wind": {"k": Vector3(0.27, -0.37, -0.34), "e": Vector3(0.36, -0.7, 0.0), "sh": Vector3(0.28, -0.36, 0.18), "a": 104, "b": Vector3(0.5, -0.8, -0.3), "c": 0.9},
-			"hit": {"k": Vector3(0.0, 0.0, -0.56), "e": Vector3(0.15, -0.6, -0.42), "sh": Vector3(0.26, -0.38, -0.02), "a": 100, "b": Vector3(0.1, -0.1, -1.0), "s": 1.08},
-			"past": {"k": Vector3(-0.07, 0.2, -0.52), "e": Vector3(0.14, -0.4, -0.42), "sh": Vector3(0.24, -0.38, -0.1), "a": 78, "b": Vector3(-0.1, 0.4, -1.0), "s": 1.03},
-			"back": {"k": Vector3(0.24, 0.05, -0.46), "e": Vector3(0.36, -0.42, -0.3), "sh": Vector3(0.24, -0.34, 0.0), "a": 66, "b": Vector3(0.6, 0.0, -0.8), "c": 0.88}},
+	"upper": {"side": 1, "at": [0.12, 0.225, 0.34, 0.52, 0.78], "stop": 0.05, "push": 0.12, "dir": Vector3(-0.1, 0.8, 0.5), "dip": 0.085, "rise": true, "v1": Vector3(-0.3, 3.8, -2.2),
 		"cam": {"wind": Vector3(-3.0, -2.4, 1.2), "hit": Vector3(4.2, 1.8, -1.2), "shock": Vector3(2.8, 0.4, 1.0)}},
 	"throw": {"side": 1, "at": [0.055, 0.14, 0.24, 0.42, 0.66], "stop": 0.0, "push": 0.0, "dir": Vector3(0, 0, 1), "dip": 0.03,
 		"v0": Vector3(-0.2, 1.4, -2.6), "v1": Vector3(-2.6, -1.4, -4.2),
@@ -320,6 +296,8 @@ static func _key(p: Dictionary, side: int, dz: float, v: Dictionary, wide: bool)
 ## Trefferpunkts vor der Kamera (m, 0 = aus den Daten; Schulter und Ellbogen gehen mit, der Knick bleibt), `home`: Deckung (aufgelöst),
 ## `home_sh`: Schulter in Ruhe (Raum der Hände), `v`: Abweichung (`vary`).
 static func strike_pose(kind: String, side: int, t: float, landed: bool, depth: float, home: Dictionary, home_sh: Vector3, v: Dictionary) -> Dictionary:
+	if neu and HandPunch.has(kind):
+		return HandPunch.pose(kind, side, t, landed, depth, home, home_sh, v)
 	var d := data(kind)
 	var keys: Dictionary = d["keys"]
 	var at: Array = d["at"]
@@ -407,6 +385,12 @@ static func _tangent(ks: Array, ts: Array, i: int, c: String, v0: Vector3, v1: V
 	if i == 1:
 		return Vector3.ZERO
 	return (ks[i + 1][c] - ks[i - 1][c]) / (float(ts[i + 1]) - float(ts[i - 1]))
+
+
+## Abstand der Faust im Treffer, wenn nichts anderes gemessen ist (m vor der Kamera).
+static func hit_depth(kind: String) -> float:
+	var hit: Dictionary = (HandPunch.KEYS[kind]["keys"] as Array)[1] if neu and HandPunch.has(kind) else (data(kind)["keys"] as Dictionary)["hit"]
+	return -(hit["k"] as Vector3).z
 
 
 ## Wie weit der Körper in den Schlag geht: −1 ausgeholt, +1 beim Treffer, danach zurück auf 0 (für Kamera und Schulter).

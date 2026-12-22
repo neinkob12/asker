@@ -131,13 +131,35 @@ Landung, Drehung), die nach dem Gewicht ausschwingen.
 - **Übergänge:** `bump()` merkt sich den Abstand jeder Hand von ihrer neuen Bahn, er klingt in etwa 0,2 s ab. So springt beim Abbrechen nichts.
 - **Schritte:** Mit dem neuen Stil ist ein Umlauf von `bob_t` ein Schritt (`STRIDE_WALK`, `STRIDE_SPRINT`), Bild, Hände und Ton haben einen Takt.
 - **Nachladen:** Zeiten als Anteile (`MAG_DROP` … `RACK_GO`). Das leere Magazin fällt frei durch die Welt, das neue hängt an der linken Hand.
-- **Schläge und Wurf:** `HandFight.STRIKES_NEW`. Trefferzeit und Wirkung bleiben, `check_ego` vergleicht sie. Der Wurf meldet `strike_contact`,
-  erst dann lässt `ActionThrow` das Ding los; wird er unterbrochen, bleibt es in der Tasche. `throw_now` wirft weiter sofort (Prüfskripte).
+- **Faustschläge** sind eine Gelenkkette (`scripts/hand_punch.gd`, `HandPunch`), siehe unten „Schläge als Gelenkkette“. Zeiten, Schub und Kamera
+  stehen in `HandFight.STRIKES_NEW`; Trefferzeit und Wirkung bleiben, `check_ego` vergleicht sie.
+- **Wurf:** noch Eckpunkte in `STRIKES_NEW`. Er meldet `strike_contact`, erst dann lässt `ActionThrow` das Ding los; wird er unterbrochen, bleibt es
+  in der Tasche. `throw_now` wirft weiter sofort (Prüfskripte).
 - **Kamera:** `HandMotion.comfort` (Pausenmenü „Kamerabewegung“). „Aus“ hält die Kamera ganz still, auch bei Schlägen.
 - **Ansehen:** `tools/film_ego.gd` (Szenen `pistole`, `ziehen`, `laufen`, `schiessen`, `laden`, `wurf`, `faust`), mit `--bogen=von,bis,schritt` als
   Bilderbogen. **Prüfen:** `tools/check_ego.gd`, dazu `check_hands`, `check_melee_feel` und `check_actions` auch mit `-- --anim=neu`.
-- **Noch unecht:** Der Handrücken verdeckt beim Durchladen den Schlitten. Beim Nachladen und Haken ist der Ärmel sehr dick. Die Finger bewegen
+- **Noch unecht:** Bei weitem Blickwinkel sieht man beim Ausschwung der Haken den Ellbogen als harte Kante. Der Handrücken verdeckt beim Durchladen den Schlitten. Beim Nachladen und Haken ist der Ärmel sehr dick. Die Finger bewegen
   sich beim Griff ans Magazin kaum einzeln. Alles an Filmen aus einem Testraum beurteilt, nicht im Spiel gespielt.
+
+### Schläge als Gelenkkette (`HandPunch`)
+
+Rückmeldung des Spielers zur ersten Probe: „noch zu starr, der Winkel passt nicht“. Der Grund: Schläge waren Punkte im Bild, zwischen denen die Faust
+wanderte, der Arm hing hinterher. Jetzt nennt `KEYS` je Schlag vier **Haltungen** (Ausholen, Treffer, Ausschwung, Rückweg) mit Drehung des Rumpfs,
+Knöchel, Ellbogen und Handrücken. Daraus rechnet `_solve` Gelenkwinkel, und nur die laufen dazwischen: Rumpf → Schulter → Oberarm → Ellbogen →
+Unterarm → Faust. Die Bögen entstehen von selbst.
+
+- **Reihenfolge:** `LEAD` lässt den Rumpf schon ziehen, während die Faust noch ausholt; `DRIVE` macht jedes Gelenk bis zum Treffer schneller.
+- **Gerade** (`jab`, `over`): Die Schulter kommt vor und zur Mitte, der Ellbogen hinter die Faust, die Faust dreht sich zuletzt ein. `over` war eine
+  Überhand von oben und ist jetzt eine rechte Gerade: Die Serie hatte sonst fast keinen geraden Schlag.
+- **Haken** (`hook`, `body`, `heavy`): Der Arm bleibt rund 90 bis 110° gebeugt, der Ellbogen steigt fast auf Höhe der Faust, der Rumpf macht den Schwung.
+- **Aufwärtshaken:** Der Unterarm sinkt fast in die Waagerechte und steht im Treffer senkrecht, Handfläche zu dir.
+- **Deckungshand:** geht mit der Gegenschulter zurück, damit die Schlagfaust nicht durch sie fährt (`check_ego`: mindestens 85 mm).
+- **Prüfung:** `check_melee_feel` misst im neuen Stil dieselben Dinge mit zwei begründeten Ausnahmen: `over` muss in den Gegner hinein statt herunter,
+  und der Ellbogen darf bei Haken ruhiger sein (15 statt 25° Spiel), weil er es in echt auch ist.
+- **Vorbild:** nur gemessene Zahlen, keine fremden Bewegungsdaten im Spiel. Handgelenke von Boxern (zenodo.org/records/14965635, CC BY 4.0: Gerade
+  rund 0,12 s, Haken 0,19 bis 0,31 s, die Faust dreht vor allem in den letzten 80 ms), Winkel und Tempo beim Haken (pmc.ncbi.nlm.nih.gov/articles/PMC7739747),
+  Schulterweg aus den CC0-Bewegungen in `mocap.res`. Eine freie Ganzkörper-Aufnahme von Boxschlägen haben wir nicht gefunden.
+- **Ansehen:** `film_ego --nur=faust`, am Gegner `tools/shot_fight.gd … --gegner --anim=neu`.
 
 ## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)
 

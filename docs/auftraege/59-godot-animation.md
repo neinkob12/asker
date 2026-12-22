@@ -118,6 +118,10 @@ Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --
 - **Wurf:** Ausholen neben dem Kopf, freie Hand zeigt zum Ziel, die Flasche verlässt die Hand im Bild des Loslassens. **Geändert:** Sie fliegt
   dadurch 0,14 s nach dem Loslassen der Taste (vorher sofort, während die Hand noch gar nicht vorn war). Kraft und Tempo sind gleich.
 - **Fäuste:** mehr Weg aus Schulter und Kopf, die andere Faust geht im Gegenzug zurück. Schaden, Trefferzeit und Schub sind gleich.
+- **Fäuste, zweite Runde** (Rückmeldung: „noch zu starr, der Winkel passt nicht“): alle sechs Schläge neu als Gelenkkette aus Rumpf, Schulter,
+  Ellbogen und Unterarm (`scripts/hand_punch.gd`), nach Messungen an Boxern. Der zweite Schlag der Serie ist jetzt eine rechte Gerade. Die Faust geht
+  nicht mehr durch die Deckungshand. Danach wieder grün: `load_all`, `check_hands`, `check_melee_feel` und `check_together` in beiden Stilen,
+  `check_ego`, `check_melee_game`, `check_actions`, `check_actions_edge`, `check_carry` und `check_crime` im neuen. Am Gegner nur Standbilder gesehen.
 - **Kamera:** Schritte, Landung, Schuss und Treffer; Pausenmenü „Kamerabewegung“ (aus, wenig, normal).
 - **Offen (Schritt 2, erst nach dem Ja):** alle anderen Waffen, Messer und Schläger, schwere Dinge, der schwere Schlag, Handy, Geld, Tür, Lenkrad.
 - **Schalter:** Die Hände haben einen eigenen (`HandMotion.enabled()`) und laufen nur mit ausdrücklichem `--anim=neu`. Auf dem Zweig von PR 176 sind die

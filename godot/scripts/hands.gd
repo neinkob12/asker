@@ -651,7 +651,7 @@ func _stance(i: int, as_mode := -1) -> Dictionary:
 		if motion != null and punch_t >= 0.0 and _strike_on and i != punch_side:
 			# Gegenzug: Beim Ausholen kommt die andere Faust vor, mit dem Schlag reißt der Körper sie zurück (und aus dem Weg der Schlagfaust)
 			var turn := HandFight.body(punch_kind, punch_t * HandFight.length(punch_kind, false), _strike_landed)
-			k += Vector3(0.05 if i == 1 else -0.05, -0.045, 0.06) * turn if turn > 0.0 else Vector3(-0.01 if i == 1 else 0.01, 0.0, 0.07) * turn
+			k += Vector3(0.09 if i == 1 else -0.09, -0.05, 0.13) * minf(turn, 1.0) if turn > 0.0 else Vector3(-0.01 if i == 1 else 0.01, 0.0, 0.07) * turn
 		if punch_t >= 0.0 and i != punch_side:
 			k += HandFight.COVER * Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)      # die andere Faust bleibt am Kinn
 		g["k"] = k
@@ -864,7 +864,7 @@ func shove() -> float:
 
 ## Tiefe des Trefferpunkts: nie in eine Wand hinein, die schon vor der Kamera steht.
 func _safe_depth(depth: float) -> float:
-	var d := depth if is_finite(depth) and depth > 0.0 else -float(((HandFight.data(punch_kind)["keys"] as Dictionary)["hit"] as Dictionary)["k"].z)
+	var d := depth if is_finite(depth) and depth > 0.0 else HandFight.hit_depth(punch_kind)
 	if wall_dist < 90.0:
 		d = minf(d, wall_dist - HandsBalance.WALL_MARGIN * 0.5)
 	return clampf(d, HandFight.DEPTH_MIN, HandFight.DEPTH_MAX)
