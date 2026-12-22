@@ -573,6 +573,11 @@ Auftrag 59, Session „Ego“ (22.12.2026, `godot/docs/haende.md`, „Neue Beweg
 aus Federn und Stößen (`scripts/hand_motion.gd`, Werte je Waffe `hand_motion_data.gd`, Nachladen `hand_reload.gd`, Hiebe `hand_swing.gd`, Handy/Handel/Zugreifen `hand_daily.gd`), Faustschläge als
 Gelenkkette (`scripts/hand_punch.gd`: nur Haltungen angeben, nie Zwischenpunkte), Probe bis zum Ja des Spielers. Nachlade-Zeiten und die Töne `reload*_neu.wav` immer zusammen ändern. Im neuen Stil verlässt ein Wurfding die Hand
 erst im Bild des Loslassens (0,14 s). Ansehen mit `tools/film_ego.gd`, prüfen mit `check_ego` und den Hände-Prüfungen in beiden Stilen.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
+Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
+Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
+**`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze
 
