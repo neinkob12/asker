@@ -1,0 +1,75 @@
+# Auftrag 62: U-Bahn unter der Südstadt und Türen ohne Ladebild (Godot)
+
+Stand 22.12.2026: **Vorbereitung.** Verlauf und Plan stehen, gebaut ist noch nichts. Wunsch des Spielers: am Chlodwigplatz in die U-Bahn-Station
+laufen, dort in die Bahn steigen, später bis Barbarossaplatz und Neumarkt. Dazu Läden, in die man einfach hineingeht.
+
+## Was es in echt gibt
+
+Netz aus der Suche (Wikipedia, KVB; die Seiten selbst waren von hier gesperrt, vor dem Bau noch einmal prüfen), Lage aus Overture.
+
+| Strecke | Weg |
+|---|---|
+| Linie 17 | Severinstraße, Kartäuserhof, Chlodwigplatz, Bonner Wall (alle unterirdisch), dann oben: Schönhauser Straße … Rodenkirchen |
+| Lücke | Zwischen Severinstraße und Heumarkt fährt nichts (Einsturz 2009), durchgehend geplant zum Jahreswechsel 2031/2032 |
+| Linien 15 und 16 | am Chlodwigplatz oben, auf dem Ring. Die haben wir schon als Bahn auf der Straße |
+| Linien 3 und 4 | im Tunnel am Neumarkt, dann oben über Severinstraße zur Brücke |
+| Linien 16 und 18 | im Tunnel am Neumarkt, am Barbarossaplatz oben |
+
+Bauart der Bahnhöfe: Mittelbahnsteig (Bonner Wall: Seitenbahnsteige). Chlodwigplatz: Bahnsteig rund 17 m tief, darüber eine große ovale
+Zwischenebene unter dem Kreisel mit sechs Treppen, einem Aufzug, Oberlichtern und pilzförmigen Stützen. Kartäuserhof: enger Bahnhof, gläserner
+Aufzug in der Mitte. Severinstraße: Bahnsteig rund 20 m tief, 18 m breit, sehr lange Rolltreppe.
+
+## Was unsere Karte hergibt
+
+Die Karte ist 1320 × 770 m (x −660 … 660, Daten-y −330 … 440). Daten-y zeigt nach Norden, Godot-z ist −y.
+
+| Ort | Lage (x, Daten-y) | auf der Karte? |
+|---|---|---|
+| Chlodwigplatz | Mitte Bahnsteig etwa (2, −55) | ja; zwei Treppen und der Glaspavillon stehen schon, sind aber unten zu (`tools/square.py`) |
+| Kartäuserhof | etwa (−80 … −90, 360 … 440) | gerade noch, am Nordrand |
+| Bonner Wall | etwa (80, −500) | nein, 170 m südlich vom Rand |
+| Severinstraße | etwa (−165, 850) | nein, 400 m nördlich |
+| Barbarossaplatz | etwa (−1160, 790) | nein, rund 500 m westlich |
+| Neumarkt | etwa (−800, 1550) | nein, mehr als 1 km nördlich |
+
+`godot/tools/kiez/ubahn.json` (neu): alle Tunnelgleise der Kölner Innenstadt mit Tiefenstufe, in denselben Metern wie `suedstadt.json`, gefiltert aus
+Overture (ODbL). `class: planned` ist noch nicht in Betrieb. Beide Röhren liegen am Chlodwigplatz 15 m auseinander, dazwischen der Bahnsteig.
+Tiefen in Metern stehen nicht darin; die Lagen der Bahnhöfe sind aus dem Gleisabstand geschätzt.
+
+Weil man unter der Erde die Stadt nicht sieht, können Barbarossaplatz und Neumarkt **zuerst nur als Bahnhöfe** entstehen. Oben ist dann ein
+Rollgitter zu. Wächst die Karte, geht es auf.
+
+## Teil A: U-Bahn (eigene Session)
+
+1. **Probe Chlodwigplatz:** Treppe hinunter, ohne Ladebild und ohne Taste. Zwischenebene, Rolltreppen, Aufzug, Bahnsteig, beide Röhren.
+   Der Spieler sagt Ja oder Nein.
+2. **Zug:** vorhandene Bahn und vorhandenes Mitfahren (`scripts/life/transit/`), aber erhöhter Bahnsteig passend zur Tür, dunkler Tunnel, Fahrwind, Durchsage.
+   Pendelt zunächst Chlodwigplatz – Kartäuserhof. Dort auch Aus- und Aufgang bauen.
+3. **Netz:** Severinstraße, Bonner Wall, dann Barbarossaplatz und Neumarkt als Bahnhöfe unter Tage. Der Spieler bleibt im Zug, Strecke wird vor dem Zug gebaut
+   und dahinter abgeräumt.
+4. **Leben:** Fahrgäste, Kontrolleur, Kiosk, Musiker, Müll, Kunden zum Dealen, Flucht vor der Polizei durch die Bahn (Fahndung folgt oder verliert dich).
+
+Technik: eigene Datei je Bahnhof, Boden nur an den Treppen offen (`stair_holes`), Navigationsnetz mit Treppe verbunden, unten eigenes Licht, Regen und Sonne aus,
+oben ausblenden, solange man unten ist (das spart Leistung). `player.gd` holt Gefallene ab y < −15 zurück: Der Bahnsteig liegt darum bei höchstens −12 m
+oder die Grenze zieht mit. Karte, Marker, Fahndung und Speichern brauchen „unten“ als Ort.
+Namen: Bahnhöfe und Linien im Spiel heißen erfunden wie bisher (Hafenring, Südtor …), kein Logo. Ob echte Straßennamen als Haltnamen kommen, entscheidet der Spieler.
+
+## Teil B: Läden ohne Ladebild (eigene Session)
+
+Heute: E drücken, Bild wird schwarz, der Raum entsteht weit weg bei x = 3000 (`shop_system.gd`, `ROOM_ORIGIN`). 110 von 379 Läden sind so betretbar.
+
+Ziel: Tür geht auf, wenn man davorsteht, man läuft hinein, durchs Fenster sieht man den echten Raum und von innen die Straße.
+
+- Raum steht am echten Platz hinter der Front und wird gebaut, wenn man auf etwa 15 m herankommt, auf mehrere Bilder verteilt. Nur ein bis drei sind gleichzeitig da.
+- Die Hauswand bekommt an der Front ein Loch, auch in der Kollision. Wände werden nur von außen gezeichnet, darum stört das Haus von innen nicht.
+- Räume müssen in den Grundriss passen. Was zu groß ist, wird kleiner gebaut; wo es nicht geht, bleibt die alte Art.
+- Alles, was `ROOM_ORIGIN` annimmt (Kunden, Überfall, Klauen, Speichern, Prüfungen), rechnet mit der Lage des Ladens.
+- Passanten, Polizei und Kugeln kommen durch die Tür. Nachts ist sie zu.
+- Probe: Büdchen und zwei Läden am Platz, dann alle betretbaren. Danach Wohnung und Hausflure.
+
+## Reihenfolge
+
+| Teil | darf anfangen |
+|---|---|
+| A, Schritt 1 | sofort möglich: fast nur neue Dateien, dazu `square.py`. Zug (Schritt 2) erst, wenn die 3D-Modelle auf main sind |
+| B | erst, wenn 3D-Modelle (Ladenfronten) **und** Häuser (Auftrag 61, Fassaden) auf main sind, sonst ändern drei Sessions dieselbe Wand |
