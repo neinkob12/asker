@@ -1,6 +1,7 @@
 # Auftrag 62: U-Bahn unter der Südstadt und Türen ohne Ladebild (Godot)
 
-Stand 22.12.2026: **Vorbereitung.** Verlauf und Plan stehen, gebaut ist noch nichts. Wunsch des Spielers: am Chlodwigplatz in die U-Bahn-Station
+Stand 22.12.2026: Teil A (U-Bahn) läuft in einer eigenen Session (`claude/ubahn-chlodwigplatz`). **Teil B (Läden) ist beschlossen und kommt direkt danach dran,
+sobald die echten Fassaden (Auftrag 61) und die 3D-Modelle auf main sind** (Zusage des Spielers). Wunsch des Spielers: am Chlodwigplatz in die U-Bahn-Station
 laufen, dort in die Bahn steigen, später bis Barbarossaplatz und Neumarkt. Dazu Läden, in die man einfach hineingeht.
 
 ## Was es in echt gibt
@@ -54,7 +55,9 @@ oben ausblenden, solange man unten ist (das spart Leistung). `player.gd` holt Ge
 oder die Grenze zieht mit. Karte, Marker, Fahndung und Speichern brauchen „unten“ als Ort.
 Namen: Bahnhöfe und Linien im Spiel heißen erfunden wie bisher (Hafenring, Südtor …), kein Logo. Ob echte Straßennamen als Haltnamen kommen, entscheidet der Spieler.
 
-## Teil B: Läden ohne Ladebild (eigene Session)
+## Teil B: Läden ohne Ladebild (eigene Session, nächster Schritt nach den Fassaden)
+
+Der Spieler will: Die Läden sind direkt dort, wo ihre Tür ist, und man geht einfach hinein.
 
 Heute: E drücken, Bild wird schwarz, der Raum entsteht weit weg bei x = 3000 (`shop_system.gd`, `ROOM_ORIGIN`). 110 von 379 Läden sind so betretbar.
 
@@ -71,5 +74,5 @@ Ziel: Tür geht auf, wenn man davorsteht, man läuft hinein, durchs Fenster sieh
 
 | Teil | darf anfangen |
 |---|---|
-| A, Schritt 1 | sofort möglich: fast nur neue Dateien, dazu `square.py`. Zug (Schritt 2) erst, wenn die 3D-Modelle auf main sind |
-| B | erst, wenn 3D-Modelle (Ladenfronten) **und** Häuser (Auftrag 61, Fassaden) auf main sind, sonst ändern drei Sessions dieselbe Wand |
+| A, Schritt 1 | gestartet am 22.12.2026: fast nur neue Dateien, dazu `square.py`. Zug (Schritt 2) erst, wenn die 3D-Modelle auf main sind |
+| B, als Nächstes | sobald 3D-Modelle (Ladenfronten) **und** Häuser (Auftrag 61, Fassaden) auf main sind; vorher würden drei Sessions dieselbe Wand ändern |
