@@ -95,6 +95,8 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 - **Quellen:** 100STYLE (Gehen, Joggen, Rennen, Stehen), Quaternius UAL 2 (Handlungen) und neu EMM („Environment-aware Motion Matching“,
   CC BY 4.0, zenodo.org/records/17220516) für Loslaufen, Anhalten und Drehen: das fehlt in 100STYLE. CMU wurde nicht gebraucht.
 - **Film:** `tools/film_anim.gd` (eine Figur, alt neben neu) und `tools/film_street.gd` (neun Passanten im Betrieb).
+- **Rennen neu** (Rückmeldung des Spielers: zu gebückt, Beine zu geknickt): aus Messpunkten echter Läufer (Maus u. a., CC0), siehe
+  `godot/docs/animation.md`, Abschnitt „Rennen aus Messpunkten“.
 - **Probe:** `-- --anim=neu` schaltet Gehen, Joggen, Rennen und Stehen der Leute um, 20 Gangstile. Standard bleibt alt.
 - **Nennung:** Seite „Mitwirkende“ im Hauptmenü und Pausenmenü (`scripts/credits.gd`).
 - **Prüfung:** `check_mocap` (595 Prüfungen). Beim Bau gefunden: Alte Leute rutschten im langsamen Gehen um 35 %, weil das Spiel dort zur Hälfte

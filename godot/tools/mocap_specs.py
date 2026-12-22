@@ -1,24 +1,20 @@
 """Welche Aufnahme wird welcher Clip (Auftrag 59)? Reine Daten für build_mocap.py; die Übersicht mit Urteil steht in docs/animation.md.
 
-Angaben: `kind` gait (Schleife, ein Doppelschritt je Sekunde) | stand (Schleife) | once (einmalig, mit Weg), `file` die Aufnahme
+Angaben: `kind` gait (Schleife, ein Doppelschritt je Sekunde) | runner (Rennen aus Messpunkten, mocap_run.py) | stand (Schleife) | once (einmalig, mit Weg), `file` die Aufnahme
 (emm_… = Environment-aware Motion Matching, sonst 100STYLE), `cycles` erlaubte Doppelschritte, `at` genaue Stelle (Bild des linken
 Auftritts), `range` Suchbereich oder Ausschnitt (Bilder, 60 je Sekunde), `way` F/B/L/R, `stretch` Schritt strecken (`reach` Anteil der
 Beine), `amp` Ausschlag je Knochenart verstärken, `lean` Vorlage, `gaze` Blick (Grad nach unten), `pose` feste Zusatzdrehung, `knees` Schwungbein höher
-(Schenkel, Unterschenkel), `elbow` kleinste Beugung im Ellbogen, `fingers`, `mirror` (links und rechts tauschen).
+(Schenkel, Unterschenkel), `elbow` kleinste Beugung im Ellbogen, `fingers`, `mirror` (links und rechts tauschen), `duty` Anteil
+des Bodenkontakts je Bein, `rise` Hüfte höher in Metern (Knie gestreckter), `arms` Arme aus einer anderen Aufnahme.
 """
 
 ABOUT = ("100STYLE (Ian Mason, CC BY 4.0), Environment-aware Motion Matching (Ponton, Andrews, Andujar, Pelechano, CC BY 4.0), "
+         "Constructing predictive models of human running (Maus u. a., CC0), "
          "Quaternius Universal Animation Library 2 (CC0); auf das Skelett der Figuren uebertragen und angepasst")
 
 
 def walk(style, **kw):
     return {"kind": "gait", "file": style + "_FW", "gaze": 4, "stretch": 1.1, **kw}
-
-
-def run(style, **kw):
-    """Die Aufgenommenen laufen im 4-Meter-Raum höchstens 3 m/s: Schritt strecken und Ausschlag verstärken macht daraus Rennen."""
-    return {"kind": "gait", "file": style + "_FR", "gaze": 5, "cycles": (1,), "fingers": "fist", "stretch": 1.35, "reach": 1.0, "lean": 15,
-            "amp": {"thigh": 1.3, "shin": 1.25, "upper_arm": 1.5, "spine": 1.7}, "elbow": 72, "knees": (28, 22), **kw}
 
 
 def jog(style, **kw):
@@ -34,6 +30,16 @@ def once(file, a, b, **kw):
 
 
 OWN = {"gaze": None}                      # die Kopfhaltung gehört zum Stil
+
+def runner(person, **kw):
+    """Rennen aus Messpunkten echter Läufer (mocap_run.py)"""
+    return {"kind": "runner", "file": "run_%d" % person, "gaze": 5, "fingers": "fist", **kw}
+
+
+def sprint(person, **kw):
+    """Schnelles Rennen: gemessen sind 2,6 bis 3,1 m/s, also Bodenkontakt kürzer, Flug und Schritt länger, Knie höher, Arme kräftiger."""
+    return runner(person, **{"elbow": 92, "duty": 0.23, "stretch": 1.12, "reach": 1.12, **kw})
+
 
 CLIPS = {
     # Gehen
@@ -78,14 +84,15 @@ CLIPS = {
     "Jog_Heavyset": jog("Heavyset", stretch=1.2, reach=1.0),
     "Jog_Swat": jog("Swat"),
     "Jog_Proud": jog("Proud", stretch=1.25, reach=1.0),
-    "Run_Rushed": run("Rushed", at=470, stretch=1.3, lean=17),
-    "Run_Angry": run("Angry", at=1282, stretch=1.45, lean=17, amp={"thigh": 1.4, "shin": 1.3, "upper_arm": 1.2}),
-    "Run_Angry2": run("Angry", at=2562, stretch=1.4, reach=1.05, lean=17, amp={"thigh": 1.3, "shin": 1.3, "upper_arm": 1.2}),
-    "Run_BigSteps": run("BigSteps", stretch=1.25),
-    "Run_WildArms": run("WildArms", elbow=15, fingers="open"),
-    "Run_SwingShoulders": run("SwingShoulders", amp={"thigh": 1.3, "shin": 1.25, "upper_arm": 1.25}),
+    "Jog_Easy": runner(2, knees=(8, 8), amp={"upper_arm": 1.7}, elbow=80, lean=8, duty=0.3, rise=0.02, fingers="half"),
+    "Jog_Quick": runner(3, knees=(6, 0), amp={"upper_arm": 1.6, "spine": 1.3}, elbow=80, lean=9, rise=0.03),
+    "Run_Strong": sprint(3, knees=(28, 16), amp={"upper_arm": 2.4, "spine": 1.5}, lean=11, rise=0.035),
+    "Run_Quick": sprint(1, knees=(30, 32), amp={"upper_arm": 2.4, "spine": 1.3}, lean=11, rise=0.03),
+    "Run_Light": sprint(2, knees=(30, 26), amp={"upper_arm": 2.6, "spine": 1.4}, lean=10, rise=0.02, stretch=1.15, reach=1.15),
+    "Run_Long": sprint(7, knees=(36, 36), amp={"upper_arm": 2.6, "spine": 1.4}, lean=9, rise=0.03, duty=0.22, stretch=1.15, reach=1.15),
     # Panik auf der Flucht: Beine vom Rennen, Arme aus der wilden Aufnahme
-    "Run_Panic": run("Rushed", fingers="open", arms={"file": "WildArms_FR", "elbow": 15}),
+    "Run_Panic": sprint(3, knees=(28, 16), amp={"spine": 1.5}, lean=11, rise=0.035, fingers="open",
+                        arms={"kind": "gait", "file": "WildArms_FR", "cycles": (1,), "elbow": 15, "amp": {"upper_arm": 1.5}, "stretch": 1.35, "reach": 1.0}),
     # Rückwärts, seitwärts
     "Back_Neutral": {"kind": "gait", "file": "Neutral_BW", "way": "B", "gaze": 4},
     "Back_Swat": {"kind": "gait", "file": "Swat_BW", "way": "B", "gaze": 4},

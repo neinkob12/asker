@@ -174,7 +174,7 @@ class Body:
         ball = ankle + qrot(q, qrot(inv, np.array([to[0] - an[0], -an[1], to[2] - an[2]])))
         return heel, ball
 
-    def plant(self, contact, stretch=1.0, flat=0.0):
+    def plant(self, contact, stretch=1.0, rise=0.0, clear=0.004):
         """Füße heften. contact {Seite: [Bild] bool}. stretch streckt den Schritt in Laufrichtung (Weg der Hüfte ist schon gestreckt)."""
         n, loop = self.n, self.loop
         target, knee = {}, {}
@@ -223,12 +223,12 @@ class Body:
                     corr[(e + np.arange(m)) % n] = c0 + (c1 - c0) * u
                 if not loop and order[0][0] > 0:
                     corr[:order[0][0]] = corr[order[0][0]]
-                under = np.maximum(-(low + corr[:, 1]) + 0.004, 0) * ~contact[s]
+                under = np.maximum(-(low + corr[:, 1]) + clear, 0) * ~contact[s]
                 corr[:, 1] += np.maximum(smooth(under, 1.5, loop), under)
             target[s], knee[s] = a + corr, kn
         # Hüfte: mittlere Höhenkorrektur mitnehmen, dann nur so weit senken, wie das längste Bein braucht
         lift = np.mean([np.mean(target[s][:, 1] - self.leg_points(s)[2][:, 1]) for s in SIDES])
-        self.hips[:, 1] += lift
+        self.hips[:, 1] += lift + rise
         reach = self.rig.leg * 0.994
         for _ in range(4):
             over = np.zeros(n)

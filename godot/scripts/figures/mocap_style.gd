@@ -34,8 +34,8 @@ const WALKS := {
 }
 const HEAVY := "Walk_Heavyset"           # kräftige Leute: jeder zweite geht so
 const HANDS_FREE := ["Walk_HandsInPockets", "Walk_ArmsFolded", "Walk_ArmsBehindBack"]    # geht nicht mit Tüte oder Becher
-const JOGS := ["Jog_Rushed", "Jog_Neutral", "Jog_Proud"]
-const RUNS := ["Run_Rushed", "Run_Angry", "Run_Angry2", "Run_SwingShoulders"]
+const JOGS := ["Jog_Quick", "Jog_Easy", "Jog_Neutral", "Jog_Proud"]
+const RUNS := ["Run_Strong", "Run_Quick", "Run_Light", "Run_Long"]
 
 static var _on := -1
 static var _lib: AnimationLibrary

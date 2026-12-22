@@ -70,12 +70,12 @@ func _credits(lib: AnimationLibrary) -> void:
 		for e in g[1]:
 			if e["must"]:
 				ok(e["what"] in shown and e["by"] in shown and e["src"] in links and e["lic"][1] in links, "%s: Name, Quelle und Lizenz stehen auf der Seite" % e["what"])
-	for t in ["100STYLE Dataset, Ian Mason, CC BY 4.0", "Environment-aware Motion Matching", "OpenStreetMap", "Barlow", "Bearbeitet"]:
+	for t in ["100STYLE Dataset, Ian Mason, CC BY 4.0", "Environment-aware Motion Matching", "Constructing predictive models of human running", "OpenStreetMap", "Barlow", "Bearbeitet"]:
 		ok(t in list, "LIZENZ.md nennt „%s“" % t)
 	ok("angepasst" in shown, "die Seite sagt, dass die Bewegungen angepasst wurden")
 	for n in lib.get_animation_list():
 		var src := String((lib.get_meta("source") as Dictionary).get(n, ""))
-		ok(src.begins_with("emm_") or src.begins_with("UAL2/") or src.get_slice("_", 1) in ["FW", "FR", "BW", "SW", "SR", "ID"], "%s: Quelle bekannt (%s)" % [n, src])
+		ok(src.begins_with("emm_") or src.begins_with("run_") or src.begins_with("UAL2/") or src.get_slice("_", 1) in ["FW", "FR", "BW", "SW", "SR", "ID"], "%s: Quelle bekannt (%s)" % [n, src])
 
 
 ## Ballen und Ferse (Skelettraum)

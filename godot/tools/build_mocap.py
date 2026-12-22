@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Baut die aufgenommenen Bewegungen der Figuren (Auftrag 59): 100STYLE, EMM und Quaternius 2 -> assets/characters/people/mocap.res
+"""Baut die aufgenommenen Bewegungen der Figuren (Auftrag 59): 100STYLE, EMM, Läufer und Quaternius 2 -> assets/characters/people/mocap.res
 
-    python3 godot/tools/build_mocap.py [--cache=ORDNER] [--nur=Walk_Neutral,Run_Rushed] [--godot=godot] [--out=res://…]
+    python3 godot/tools/build_mocap.py [--cache=ORDNER] [--nur=Walk_Neutral,Run_Strong] [--godot=godot] [--out=res://…]
 
 Holt nur die gebrauchten Aufnahmen (Teilabruf, rund 150 MB), überträgt sie (mocap_retarget.py, mocap_clips.py), schreibt eine
 Zwischendatei und lässt `pack_mocap.gd` daraus die Animationen packen. Welche Aufnahme welcher Clip wird, steht in mocap_specs.py.
@@ -17,6 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 import mocap_clips as mc
+import mocap_run as mr
 import mocap_specs as ms
 import mocap_source as src
 from mocap_retarget import FPS, Rig
@@ -52,13 +53,17 @@ def build(job):
     fig = src.Gltf(FIGURE)
     rig = Rig(fig)
     f = spec["file"]
-    bvh = src.Bvh(os.path.join(CACHE, f + ".bvh"))
-    cut = src.cuts(CACHE).get(f, (0, len(bvh.pos)))
-    cut = (cut[0], min(cut[1], len(bvh.pos)))
-    if spec.get("mirror"):
-        mc.mirror(bvh)
     kind = spec["kind"]
-    r = {"gait": lambda: mc.gait(rig, bvh, cut, spec), "stand": lambda: mc.stand(rig, bvh, cut, spec), "once": lambda: mc.once(rig, bvh, spec)}[kind]()
+    if kind == "runner":
+        with np.load(os.path.join(CACHE, f + ".npz")) as z:
+            bvh, cut = {k: z[k].astype(float) for k in z.files}, None
+    else:
+        bvh = src.Bvh(os.path.join(CACHE, f + ".bvh"))
+        cut = src.cuts(CACHE).get(f, (0, len(bvh.pos)))
+        cut = (cut[0], min(cut[1], len(bvh.pos)))
+        if spec.get("mirror"):
+            mc.mirror(bvh)
+    r = {"runner": lambda: mr.runner(rig, bvh, spec), "gait": lambda: mc.gait(rig, bvh, cut, spec), "stand": lambda: mc.stand(rig, bvh, cut, spec), "once": lambda: mc.once(rig, bvh, spec)}[kind]()
     if r is None:
         return name, None, None
     body, con, info = r
@@ -70,7 +75,7 @@ def build(job):
                 assert len(other["rot"][n]) == len(rot[n])
                 rot[n] = other["rot"][n]
     info.update({"loop": kind != "once", "length": body.n / FPS, "source": f, "contact": {s: [int(x) for x in con[s]] for s in con}})
-    if kind != "gait":
+    if kind not in ("gait", "runner"):
         info.pop("stride", None)
     if "travel" in info:
         info["travel"] = np.round(info["travel"], 4).tolist()
@@ -110,7 +115,8 @@ def main():
     only = [x for x in opt("nur", "").split(",") if x]
     jobs = [(n, s) for n, s in ms.CLIPS.items() if not only or n in only]
     print("hole Aufnahmen nach", CACHE)
-    src.fetch_styles(CACHE, sorted({f for _, s in jobs for f in (s["file"], s.get("arms", s)["file"]) if not f.startswith("emm_")}))
+    src.fetch_styles(CACHE, sorted({f for _, s in jobs for f in (s["file"], s.get("arms", s)["file"]) if not f.startswith(("emm_", "run_"))}))
+    src.fetch_runners(CACHE, sorted({int(s["file"][4:]) for _, s in jobs if s["file"].startswith("run_")}))
     src.fetch_emm(CACHE, sorted({s["file"][4:] for _, s in jobs if s["file"].startswith("emm_")}))
     clips = []
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
