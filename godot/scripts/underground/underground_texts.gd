@@ -19,4 +19,4 @@ static func board(kind: String, hour: float) -> String:
 			return "%02d:%02d" % [int(hour) % 24, int(fposmod(hour, 1.0) * 60.0)]
 		"tafel":
 			return "Gleis 1   %s\nGleis 2   %s\nZüge fahren unregelmäßig" % [NEXT["gleis1"], NEXT["gleis2"]]
-	return "%s\nZug unregelmäßig" % NEXT.get(kind, STATION)
+	return "Südtor                         %02d:%02d\n%s            Gleis %s\nZüge fahren unregelmäßig" % [int(hour) % 24, int(fposmod(hour, 1.0) * 60.0), NEXT.get(kind, STATION), kind.right(1)]

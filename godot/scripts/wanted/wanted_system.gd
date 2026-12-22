@@ -147,7 +147,7 @@ func _player_pos() -> Vector3:
 
 
 func _flat(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+	return Vector2(a.x - b.x, a.z - b.z).length() + (WorldDepth.WAY if WorldDepth.apart(a, b) else 0.0)          # oben und unten sind weit auseinander (Auftrag 62)
 
 
 func _nav_point(p: Vector3) -> Vector3:

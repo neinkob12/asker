@@ -19,7 +19,7 @@ from shapely.geometry import Polygon
 from glb import Material, Node, Primitive
 
 # Oberflächen, gleiche Zahlen wie in shaders/underground.gdshader
-CONCRETE, TERRAZZO, TILE, PANEL, METAL, LAMP, PAINT, TRACK, TACTILE, SIGN, SKYLIGHT, WOOD, GRANITE = range(13)
+CONCRETE, TERRAZZO, TILE, PANEL, METAL, LAMP, PAINT, TRACK, TACTILE, SIGN, SKYLIGHT, WOOD, GRANITE, PERF, GLOW, FAIR = range(16)
 KINDS = 16.0
 MAT = Material("underground", (1, 1, 1, 1))
 GLAS = Material("ug_glas", (0.55, 0.68, 0.7, 0.16), roughness=0.08, blend=True, double_sided=True)
@@ -34,11 +34,12 @@ def lin(r, g, b):
 
 
 class Chart:
-    __slots__ = ("poly", "o", "ux", "uy", "n", "kind", "color", "w", "h", "x0", "y0", "tw", "th", "px", "py", "section", "emit", "uv", "tris")
+    __slots__ = ("poly", "o", "ux", "uy", "n", "kind", "color", "w", "h", "x0", "y0", "tw", "th", "px", "py", "section", "emit", "uv", "tris", "vn")
 
     def __init__(self, poly, o, ux, uy, kind, color, res, section, emit, uv):
         self.poly, self.o, self.ux, self.uy = poly, np.asarray(o, float), np.asarray(ux, float), np.asarray(uy, float)
         self.n = np.cross(self.ux, self.uy)
+        self.vn = None                       # Normalen je Ecke (runde Teile)
         self.kind, self.color, self.section, self.emit, self.uv = kind, np.asarray(color, float), section, emit, uv
         self.x0, self.y0, x1, y1 = poly.bounds
         self.w, self.h = x1 - self.x0, y1 - self.y0
@@ -61,7 +62,8 @@ class Chart:
 class Lamp:
     """Leuchtende Fläche: Mitte, Richtung, Länge und Breite in Metern, Farbe mal Stärke."""
 
-    def __init__(self, mid, along, length, width, normal, power, day=False):
+    def __init__(self, mid, along, length, width, normal, power, day=False, focus=0.0):
+        self.focus = focus                   # 0 streut nach allen Seiten, größer bündelt nach vorn (Leuchte mit Raster)
         self.mid, self.along, self.normal = np.asarray(mid, float), np.asarray(along, float), np.asarray(normal, float)
         self.length, self.width, self.power, self.day = length, width, np.asarray(power, float), day
 
@@ -74,6 +76,7 @@ class Kit:
         self.hulls: list = []
         self.res = res
         self.section = "halle"
+        self.halo = 0.0
         self.dynamic = {}
 
     # ------------------------------------------------------------------ Flächen
@@ -160,7 +163,13 @@ class Kit:
             for (r0, h0), (r1, h1) in zip(profile, profile[1:]):
                 a, b = frame.p3(u + r0 * math.cos(a0), h0, v + r0 * math.sin(a0)), frame.p3(u + r0 * math.cos(a1), h0, v + r0 * math.sin(a1))
                 c, d = frame.p3(u + r1 * math.cos(a1), h1, v + r1 * math.sin(a1)), frame.p3(u + r1 * math.cos(a0), h1, v + r1 * math.sin(a0))
+                before = len(self.charts)
                 self.quad(a, b, c, d, kind, color, res=res)
+                if len(self.charts) > before and r0 > 1e-3 and r1 > 1e-3:
+                    vn = [np.asarray(frame.d3(math.cos(t), math.sin(t))) * (h1 - h0) - np.array([0, r1 - r0, 0]) for t in (a0, a1, a1, a0)]
+                    vn = np.asarray(vn) / math.hypot(h1 - h0, r1 - r0)
+                    if vn[0] @ self.charts[-1].n > 0.5:
+                        self.charts[-1].vn = vn
 
     def pane(self, a, b, c, d):
         self.glass += [[a, b, c], [a, c, d]]
@@ -171,7 +180,7 @@ class Kit:
     def prism_hull(self, frame, ring, y0, y1):
         self.hull([frame.p3(u, y, v) for u, v in ring for y in (y0, y1)])
 
-    def lamp(self, frame, mid, along, length, width, normal, power, body=True):
+    def lamp(self, frame, mid, along, length, width, normal, power, body=True, focus=0.0):
         """Röhre: leuchtende Fläche, die Richtung `normal` strahlt (Godot-Achsen). `along` örtlich (u, v)."""
         al = np.asarray(frame.d3(*along), float)
         al /= np.linalg.norm(al)
@@ -185,7 +194,9 @@ class Kit:
             peak = power.max() if power.max() > 0 else 1.0
             self.quad(a, b, c, d, LAMP, power / peak, res=1.0, emit=power)
         if power.max() > 0:
-            self.lamps.append(Lamp(m + n * 0.02, al, length, width, n, power))
+            self.lamps.append(Lamp(m + n * 0.02, al, length, width, n, power, focus=focus))
+            if n[1] < -0.9 and self.halo > 0.0:          # Lichthof an der Decke: ein Teil des Lichts geht seitlich und nach oben
+                self.lamps.append(Lamp(m + n * 0.9, al, length, max(width, 0.15), -n, power * self.halo))
 
     # ------------------------------------------------------------------ Lichtbild
     def pack(self, width=2048):
@@ -235,7 +246,12 @@ class Kit:
             ty, tx = np.nonzero(ok)
             p = np.stack([gx[ok], gy[ok]], 1)
             pos.append(c.at(p) + c.n * 0.012)
-            nrm.append(np.repeat(c.n[None], len(p), 0))
+            if c.vn is None:
+                nrm.append(np.repeat(c.n[None], len(p), 0))
+            else:
+                f = ((p[:, :1] - c.x0) / max(c.w, 1e-6))
+                m = c.vn[0] * (1 - f) + c.vn[1] * f
+                nrm.append(m / np.linalg.norm(m, axis=1, keepdims=True))
             tex.append(np.stack([tx + c.px, ty + c.py], 1))
             alb.append(np.repeat((c.color * (0.0 if c.kind == LAMP else 0.85))[None], len(p), 0))
         pos, nrm, tex, alb = np.concatenate(pos), np.concatenate(nrm), np.concatenate(tex), np.concatenate(alb)
@@ -251,7 +267,8 @@ class Kit:
                 r2 = (d ** 2).sum(1)
                 r = np.sqrt(r2)
                 d /= r[:, None]
-                g = np.clip((d * nrm[near]).sum(1), 0, 1) * np.clip(-(d @ lamp.normal), 0, 1) / np.maximum(r2, 0.06)
+                out = np.clip(-(d @ lamp.normal), 0, 1)
+                g = np.clip((d * nrm[near]).sum(1), 0, 1) * out ** (1 + lamp.focus) * (1 + lamp.focus / 2) / np.maximum(r2, 0.06)
                 hit = g > 1e-5
                 sel = near[hit]
                 if len(sel) == 0:
@@ -361,7 +378,7 @@ class Kit:
                 pts, tris = c.tris
                 m = len(pts)
                 pos.append(c.at(pts))
-                nrm.append(np.repeat(c.n[None], m, 0))
+                nrm.append(np.repeat(c.n[None], m, 0) if c.vn is None or m != 4 else c.vn)
                 col.append(np.concatenate([np.repeat(c.color[None], m, 0), np.full((m, 1), (c.kind + 0.5) / KINDS)], 1))
                 loc = pts - [c.x0, c.y0]
                 uv.append(np.asarray(c.uv, float) if c.uv is not None else pts)

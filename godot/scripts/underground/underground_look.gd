@@ -38,6 +38,22 @@ func set_mirror(o: Vector3, u: Vector3, v: Vector3, rect: Vector4, tops: Vector2
 	solid.set_shader_parameter("sp_decke", tops)
 
 
+## Was sich im Hallenboden und in der Decke spiegelt: die Leuchtwände auf dem Oval und die Stützen davor.
+func set_glow(d: Dictionary, columns: Array) -> void:
+	var o: Array = d["oval"]
+	solid.set_shader_parameter("oval", Vector4(o[0], o[1], o[2], 0))
+	solid.set_shader_parameter("wand_y", Vector2(d["y"][0], d["y"][1]))
+	for side: String in ["west", "east"]:
+		var out := PackedVector2Array()
+		for r: Array in d[side]:
+			out.append(Vector2(r[0], r[1]))
+		solid.set_shader_parameter("wand_" + side, out)
+	var c := PackedVector2Array()
+	for p: Array in columns:
+		c.append(Vector2(p[0], p[1]))
+	solid.set_shader_parameter("stuetzen", c)
+
+
 ## Belichtung, Glühen und Dunst unter der Erde, mit `k` von 0 (oben) bis 1 (unten) eingemischt.
 static func tone(env: Environment, k: float) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES

@@ -2267,6 +2267,8 @@ func confront(target_pos: Vector3, fight: bool) -> void:
 
 ## Ein Schuss ist gefallen: weglaufen (nur, wer sich frei bewegen kann).
 func panic(from_pos: Vector3) -> void:
+	if WorldDepth.apart(global_position, from_pos):          # was oben passiert, hört unten in der Station niemand (Auftrag 62)
+		return
 	if dead or role == "officer" or is_in_group("clerks") or is_protected():
 		return
 	if state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP, State.DEAD, State.FLEE, State.THREAT, State.FIGHT, State.AIM]:

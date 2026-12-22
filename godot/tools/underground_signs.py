@@ -12,7 +12,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 FONTS = Path(__file__).resolve().parent / "sign_fonts"
-W, H = 2048, 2048
+W, H = 2048, 3072
 BLUE, WHITE, INK, OCKER, PETROL = (20, 48, 112), (238, 240, 242), (24, 26, 30), (226, 168, 40), (24, 92, 100)
 _cache = {}
 
@@ -194,6 +194,55 @@ def shelf(d, w, h, _):
         d.rectangle((0, y - 6, w, y), fill=(120, 92, 66))
 
 
+def wall_name(d, w, h, _):
+    """Namensschild an der Röhre: rotes Feld, darunter weiße Zeilen mit den Ausgängen."""
+    d.rectangle((0, 0, w, h), fill=(240, 240, 236))
+    d.rectangle((0, 0, w, h * .56), fill=(196, 30, 32))
+    text(d, (w * .05, h * .28), "Südtor", font("sans", int(h * .4)), WHITE, "lm")
+    for y, s in ((.68, "Ausgang Bonner Straße"), (.87, "Ausgang Merowingerstraße")):
+        text(d, (w * .13, h * y), s, font("condensed", int(h * .13)), INK, "lm")
+        d.polygon([(w * .05, h * y), (w * .085, h * (y - .05)), (w * .085, h * (y + .05))], fill=INK)
+
+
+def track_no(n):
+    def draw(d, w, h, _):
+        d.rectangle((0, 0, w, h), fill=(28, 30, 34))
+        d.rectangle((w * .05, h * .04, w * .95, h * .96), fill=(240, 240, 236))
+        text(d, (w / 2, h * .17), "Gleis", font("sans", int(h * .19)), INK)
+        text(d, (w / 2, h * .6), str(n), font("sans", int(h * .62)), INK)
+    return draw
+
+
+def entrance(d, w, h, _):
+    """Schild über dem Abgang: U, Name, Zeichen für Kamera und Rauchverbot."""
+    d.rectangle((0, 0, w, h), fill=(236, 236, 232))
+    m = h * .2
+    s = h - 2 * m
+    d.rectangle((m, m, m + s, m + s), fill=BLUE)
+    b = int(s * .14)
+    d.line([(m + s * .3, m + s * .18), (m + s * .3, m + s * .58)], fill=WHITE, width=b)
+    d.line([(m + s * .7, m + s * .18), (m + s * .7, m + s * .58)], fill=WHITE, width=b)
+    d.arc((m + s * .3 - b / 2, m + s * .34, m + s * .7 + b / 2, m + s * .84), 0, 180, fill=WHITE, width=b)
+    text(d, (m * 1.6 + s, h / 2), "Südtor", font("sans", int(h * .42)), INK, "lm")
+    x = w - m - s
+    d.ellipse((x, m, x + s, m + s), fill=(200, 30, 34))
+    d.ellipse((x + s * .13, m + s * .13, x + s * .87, m + s * .87), fill=(240, 240, 236))
+    d.rectangle((x + s * .22, m + s * .47, x + s * .78, m + s * .56), fill=INK)
+    d.line([(x + s * .2, m + s * .2), (x + s * .8, m + s * .8)], fill=(200, 30, 34), width=int(s * .11))
+    x -= s * 1.2
+    d.rectangle((x, m, x + s, m + s), fill=BLUE)
+    d.rectangle((x + s * .2, m + s * .34, x + s * .64, m + s * .62), fill=WHITE)
+    d.polygon([(x + s * .64, m + s * .48), (x + s * .84, m + s * .32), (x + s * .84, m + s * .64)], fill=WHITE)
+
+
+def sos(d, w, h, _):
+    d.rectangle((0, 0, w, h), fill=(238, 238, 232))
+    d.rectangle((0, 0, w, h * .24), fill=(196, 30, 32))
+    text(d, (w / 2, h * .12), "NOTRUF", font("sans", int(h * .12)), WHITE)
+    text(d, (w / 2, h * .42), "SOS", font("sans", int(h * .2)), INK)
+    d.ellipse((w * .36, h * .62, w * .64, h * .62 + w * .28), fill=(196, 30, 32))
+
+
 def forbid(d, w, h, _):
     d.rectangle((0, 0, w, h), fill=(240, 206, 40))
     f = font("sans", int(h * .2))
@@ -214,8 +263,11 @@ def build(path):
     a.add("weg_gleis", 1024, 128, way("Gleis 1 und 2", "runter"))
     a.add("weg_halle", 1024, 128, way("Ausgang · Kiosk", "hoch"))
     a.add("weg_lift", 512, 128, way("Aufzug", "hoch"))
-    a.add("gleis1", 384, 128, plate("Gleis 1"))
-    a.add("gleis2", 384, 128, plate("Gleis 2"))
+    a.add("gleis1", 160, 200, track_no(1))
+    a.add("gleis2", 160, 200, track_no(2))
+    a.add("name_wand", 640, 240, wall_name)
+    a.add("eingang", 768, 128, entrance)
+    a.add("sos", 192, 256, sos)
     a.add("kiosk", 768, 128, plate("BÜDCHEN UNTEN", (190, 40, 34), (250, 236, 200), 0.7, "round"))
     a.add("u", 128, 128, u_sign)
     a.add("verbot", 512, 192, forbid)

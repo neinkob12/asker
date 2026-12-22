@@ -27,7 +27,9 @@ func build(path: String) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = m.name
 		mi.mesh = m.mesh
-		mi.material_override = look.glass if String(m.name).begins_with("glas") else look.solid
+		mi.material_override = look.solid
+		if String(m.name).begins_with("glas"):
+			mi.material_override = look.glass
 		mi.layers = UndergroundLook.LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -54,6 +56,7 @@ func build(path: String) -> void:
 		(bodies[sec] as StaticBody3D).add_child(cs)
 	for d: Dictionary in data["labels"]:
 		_label(d)
+	look.set_glow(data["glow"], data["columns"])
 	var mi_d: Dictionary = data["mirror"]
 	var rc: Array = mi_d["rect"]
 	look.set_mirror(_o, _u, _v, Vector4(float(rc[0]), float(rc[1]), float(rc[2]), float(rc[3])), Vector2(float(mi_d["hall"]), float(mi_d["platform"])))
@@ -83,9 +86,11 @@ func _label(d: Dictionary) -> void:
 	l.font = load("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 	l.font_size = 48
 	l.outline_size = 0
-	l.modulate = Color(1.0, 0.78, 0.3) if kind != "uhr" else Color(0.92, 0.95, 0.95)
-	l.pixel_size = {"tafel": 0.0033, "uhr": 0.0052}.get(kind, 0.0028)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if kind == "tafel" else HORIZONTAL_ALIGNMENT_CENTER
+	l.modulate = Color(1.0, 0.6, 0.2) if kind != "uhr" else Color(0.92, 0.95, 0.95)
+	l.pixel_size = {"tafel": 0.0033, "uhr": 0.0052}.get(kind, 0.0042)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if kind != "uhr" else HORIZONTAL_ALIGNMENT_CENTER
+	if kind != "uhr":
+		l.position -= l.basis.x * float(d["w"]) * 0.45          # linksbündig am Rand der Tafel
 	l.layers = UndergroundLook.LAYER
 	l.set_meta("kind", kind)
 	l.text = UndergroundTexts.board(kind, 0.0)
