@@ -31,7 +31,11 @@ const P_ACT := "parameters/Act/request"
 static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary, clips := {}) -> AnimationTree:
 	if not anim_player.has_animation_library(&"gait"):
 		anim_player.add_animation_library(&"gait", PedMotion.LIB)
-	var clip := func(k: String, d: String) -> StringName: return StringName("gait/" + String(clips.get(k, d)))
+	var clip := func(k: String, d: String) -> StringName:
+		var n := String(clips.get(k, d))
+		return StringName(n if "/" in n else "gait/" + n)
+	if String(clips.get("walk", "")).begins_with("mocap/") and not anim_player.has_animation_library(&"mocap"):
+		anim_player.add_animation_library(&"mocap", MocapStyle.library())
 	for a in LOOPS:
 		# nur bei Änderung: jedes Setzen wirft den Zwischenspeicher aller Figuren weg (siehe `PersonModel.instance`)
 		if anim_player.has_animation(a) and anim_player.get_animation(a).loop_mode != Animation.LOOP_LINEAR:
