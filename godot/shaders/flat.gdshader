@@ -32,7 +32,7 @@ void fragment() {
 	}
 	float rough = roughness;
 	if (stoff > -0.5) {
-		float probe = probe_maske(v_world.xz);
+		float probe = probe_maske();
 		if (probe > 0.002) {
 			// Karte auf die Hauptrichtung der Fläche gelegt (Lage im Modell); lange Achse waagerecht
 			vec3 on = abs(normalize(cross(dFdx(v_obj), dFdy(v_obj)) + vec3(0.0, 1e-9, 0.0)));

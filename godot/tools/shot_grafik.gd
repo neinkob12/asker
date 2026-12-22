@@ -1,5 +1,5 @@
 extends SceneTree
-## Vergleichsbilder der Grafikprobe (Auftrag 57): feste Kamera, feste Stunde, festes Wetter, wenige Bilder je Station.
+## Vergleichsbilder der neuen Grafik (Auftrag 57; `--probe=0` = altes Bild): feste Kamera, feste Stunde, festes Wetter, wenige Bilder je Station.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulkan \
 ##     --resolution 960x540 --script res://tools/shot_grafik.gd -- --ordner=/abs/ordner [--nur=platz_tag,severin_regen] [--stufe=hoch|mittel|niedrig]
 ## Mehrere Läufe mit verschiedenem `--nur` dürfen nebeneinander laufen (je eigenes XDG_DATA_HOME).
@@ -11,6 +11,15 @@ const VIEWS := {
 	"severin": [Vector3(-25.0, 1.6, -42.0), Vector3(-34.5, 3.0, -104.0)],
 	"wand": [Vector3(-13.0, 1.6, -40.0), Vector3(-24.0, 3.4, -52.0)],
 	"auto": [Vector3(1.6, 1.45, -26.6), Vector3(7.6, 0.75, -22.3)],
+	"sachsenring": [Vector3(-285.0, 1.7, -53.0), Vector3(-440.0, 5.0, -160.0)],       # ab hier: Rest der Karte
+	"bonner": [Vector3(9.0, 1.7, 140.0), Vector3(34.0, 5.0, 268.0)],
+	"elsass": [Vector3(-120.0, 1.7, 158.0), Vector3(0.0, 5.0, 250.0)],
+	"ufer": [Vector3(606.0, 1.7, 180.0), Vector3(598.0, 3.0, 90.0)],
+	"wall": [Vector3(-240.0, 1.7, -121.0), Vector3(-440.0, 4.0, -268.0)],
+	"alteburger": [Vector3(172.0, 1.7, 140.0), Vector3(206.0, 5.0, 300.0)],
+	"bayen": [Vector3(402.0, 1.7, -350.0), Vector3(470.0, 5.0, -215.0)],
+	"dach": [Vector3(20.0, 45.0, 150.0), Vector3(-130.0, 0.0, 20.0)],
+	"dachost": [Vector3(420.0, 45.0, 170.0), Vector3(560.0, 0.0, 30.0)],
 }
 const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"], "nachtregen": [22.5, "rain"]}
 

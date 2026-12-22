@@ -38,7 +38,7 @@ void fragment() {
 		float n = vnoise(UV * 6.0) * 0.5 + mix(0.5, vnoise(UV * 27.0), 1.0 - smoothstep(0.03, 0.12, max(fwidth(UV.x), fwidth(UV.y)))) * 0.5;
 		albedo = base * (0.7 + 0.5 * n);
 	}
-	float probe = probe_maske(v_world.xz);
+	float probe = probe_maske();
 	if (probe > 0.002) {
 		bool schraeg = COLOR.a > 0.5;
 		float layer = schraeg ? (base.r > base.b * 1.35 ? M_ZIEGEL : M_SCHIEFER) : M_ASPHALT;
