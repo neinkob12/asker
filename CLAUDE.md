@@ -549,9 +549,9 @@ Doppelt belegte Tasten nur mit `Controls.add_key(…, shared)`. Hinweise über `
 `wheel_collect`, Testmenü über `cheats_collect`. Eine Figur, die ein System festhält, trägt die Marke `keep_live` (sonst räumt der Streamer sie weg).
 Wer Maße von Türen oder Fronten ändert, zieht `front_models.gd` nach. `check_ui_input` braucht ein Fenster (`xvfb-run`, Vulkan), der Rest läuft headless.
 Fotos des Spielers sind nur Vorlage, nie Textur und nie im Repo. Offen und ehrlich: Bildrate, Klang und Bewegung hat niemand live gesehen.
-Auftrag 57 (Godot: Grafikprobe, 22.12.2026, `docs/auftraege/57-godot-grafik.md`, `godot/docs/grafik.md`): Materialien von Poly Haven (CC0), nasse
-Spiegelungen, Schmutz, Dunst und Farbstimmung, **nur am Chlodwigplatz und Anfang der Severinstraße** (`GrafikProbe.AREA`), bis der Spieler zustimmt; dann `WHOLE_MAP`.
-Pausenmenü „Neue Grafik“, `-- --probe=0|alles`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
+Auftrag 57 (Godot: neue Grafik, 22.12.2026, `docs/auftraege/57-godot-grafik.md`, `godot/docs/grafik.md`): Materialien von Poly Haven (CC0), nasse
+Spiegelungen, Schmutz, Dunst und Farbstimmung, seit der Zustimmung des Spielers auf der **ganzen Karte**.
+Pausenmenü „Neue Grafik“, `-- --probe=0`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
 alten Oberflächen. Vergleichsbilder: `tools/shot_grafik.gd`. Offen: nur Standbilder gesehen, keine Bildrate.
 Auftrag 58 (Godot: Gegenstände-Probe, 22.12.2026, `docs/auftraege/58-godot-gegenstaende.md`, `godot/docs/waffen.md`): Pistole, Messer, Bierflasche, Handy und
 Warentütchen neu (`scripts/items/item_look.gd`, `assets/items/`, gebaut mit `tools/build_items.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw.

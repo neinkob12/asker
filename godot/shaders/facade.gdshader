@@ -45,7 +45,7 @@ void fragment() {
 	float rough = 0.92;
 	vec3 emit = vec3(0.0);
 	float spec = 0.25;
-	float probe = probe_maske(v_world.xz);
+	float probe = probe_maske();
 	float glas = 0.0;                    // Anteil Scheibe, Rahmen und Ladenteile an diesem Punkt (dort liegt kein Putz)
 	float anbau = 0.0;
 	float lauf = 0.0;                    // Schmutzfahnen unter den Fensterbänken

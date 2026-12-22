@@ -37,3 +37,8 @@ Bilder. Werkzeug für die festen Kamerapunkte: `godot/tools/shot_grafik.gd`. Mat
 SDFGI ist nicht an (SSIL auf hoch reicht), auf der Stufe niedrig bleiben die alten Oberflächen. Plakate und Graffiti kommen weiter aus `finds`.
 
 Offen und ehrlich: Beurteilt wurden nur Standbilder von fünf Blickpunkten, keine Bewegung und keine Bildrate auf einer echten Grafikkarte.
+
+## Ganze Karte (22.12.2026)
+
+Der Spieler hat zugestimmt, die Begrenzung auf den Ausschnitt ist weg. Neu dabei: Risse und Flicken sind je Gegend verschieden dicht. Angesehen an
+neuen Blickpunkten (Sachsenring, Bonner Straße, Elsaßstraße, Kartäuserwall, Alteburger Straße, Bayenstraße, Rheinufer, zwei Blicke von oben).
