@@ -15,6 +15,7 @@ const ARM_POSES := {
 	"smoke_support": {"anchor": "DEF-hips", "at": Vector3(-0.07, 0.30, 0.18), "pole": Vector3(0.2, -1.0, -0.2)},
 	"fidget_main": {"anchor": "DEF-hips", "at": Vector3(0.05, 0.37, 0.21), "pole": Vector3(0.6, -1.0, -0.3), "wobble": Vector3(0.025, 0.02, 0.015), "freq": 1.3},
 	"fidget_off": {"anchor": "DEF-hips", "at": Vector3(0.03, 0.34, 0.20), "pole": Vector3(0.6, -1.0, -0.3), "wobble": Vector3(0.02, 0.02, 0.012), "freq": 1.7},
+	# Auftrag 56: die verschränkten Arme liegen vor dem neuen Körper, nicht darin
 	"cross_main": {"anchor": "DEF-spine.002", "at": Vector3(-0.05, 0.0, 0.19), "pole": Vector3(1.0, -0.75, 0.35)},
 	"cross_off": {"anchor": "DEF-spine.002", "at": Vector3(-0.05, -0.055, 0.225), "pole": Vector3(1.0, -0.75, 0.35)},
 	"pocket": {"anchor": "DEF-hips", "at": Vector3(0.19, -0.02, 0.02), "pole": Vector3(1.0, -0.2, -1.0)},
