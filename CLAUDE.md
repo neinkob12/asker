@@ -562,6 +562,9 @@ Bewegungen (100STYLE, EMM, Quaternius UAL 2) liegen in `assets/characters/people
 `tools/mocap_specs.py`; im Spiel nur mit `-- --anim=neu` (`MocapStyle`), Standard bleibt alt bis zum Ja des Spielers. Bewegungen immer als Film
 ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
 `assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
+Auftrag 59, Session „Ego“ (22.12.2026, `godot/docs/haende.md`, „Neue Bewegung“): Mit `--anim=neu` bewegen sich Pistole, Flaschenwurf, Fäuste und Kamera
+aus Federn und Stößen (`scripts/hand_motion.gd`, `HandFight.STRIKES_NEW`), Probe bis zum Ja des Spielers. Im neuen Stil verlässt ein Wurfding die Hand
+erst im Bild des Loslassens (0,14 s). Ansehen mit `tools/film_ego.gd`, prüfen mit `check_ego` und den Hände-Prüfungen in beiden Stilen.
 
 ## Architektur in Kürze
 

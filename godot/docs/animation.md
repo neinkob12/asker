@@ -40,6 +40,9 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vul
 **Eine Bewegung ist erst fertig, wenn jemand den Film oder die Bildfolge angesehen hat.** Die Zahlen fanden rutschende Füße; hängende Arme, verdrehte
 Unterarme und starre Blicke sah man nur im Bild.
 
+**Ego-Sicht:** `tools/film_ego.gd` filmt die eigenen Hände in einem Testraum, alt neben neu (Szenen und Aufruf im Kopf der Datei). Die Hände
+nutzen keine Clips, sie werden gerechnet: `docs/haende.md`, „Neue Bewegung“.
+
 ## Regeln der Clips
 
 - Gangarten sind Schleifen auf der Stelle: ein Doppelschritt je Sekunde, linker Fuß zuerst, Meta `stride` = Schrittlänge des Doppelschritts bei

@@ -1,0 +1,158 @@
+extends SceneTree
+## Prüft die neue Bewegung der Ego-Hände (Auftrag 59, `HandMotion`): godot --headless --path godot --script tools/check_ego.gd
+## Kein Sprung bei Unterbrechungen, Magazin sitzt in der Hand, Visier und Fadenkreuz treffen sich, Wurf und Schläge treffen zur alten Zeit,
+## „Kamerabewegung: aus“ hält die Kamera ganz still, unsinnige Zeitschritte vergiften nichts.
+
+const DT := 1.0 / 60.0
+var checks := 0
+var errors := 0
+var hands: Hands
+var cam: Camera3D
+var bob := 0.0
+var jump := 0.0                      # größter Weg einer Hand in einem Bild (m)
+var turn := 0.0                      # größte Drehung (Grad)
+
+
+func ok(v: bool, text: String) -> void:
+	checks += 1
+	if not v:
+		errors += 1
+	print("  %s %s" % ["OK    " if v else "FEHLER", text])
+
+
+func _step(n: int, speed := 0.0) -> void:
+	for k in n:
+		if speed > 0.5:
+			bob += DT * speed / 1.8 * TAU
+		var p := [hands.arms[0].position, hands.arms[1].position]
+		var q := [hands.arms[0].quaternion, hands.arms[1].quaternion]
+		hands.update_motion(DT, speed, bob, false)
+		for i in 2:
+			jump = maxf(jump, (hands.arms[i].position - (p[i] as Vector3)).length())
+			turn = maxf(turn, rad_to_deg((q[i] as Quaternion).angle_to(hands.arms[i].quaternion)))
+
+
+func _fresh() -> void:
+	jump = 0.0
+	turn = 0.0
+
+
+func _initialize() -> void:
+	MocapStyle.force(true)
+	cam = Camera3D.new()
+	root.add_child(cam)
+	hands = Hands.new()
+	cam.add_child(hands)
+	hands.variation = false
+	await process_frame
+	ok(hands.motion != null and HandFight.neu, "Schalter an: neue Bewegung läuft")
+	print("== Pistole")
+	hands.set_weapon("pistol")
+	_step(5)
+	ok(not hands.weapon_node.visible or hands._draw_cur > 0.12, "Ziehen: erst greifen, dann ist die Waffe zu sehen")
+	_step(25)
+	ok(hands._draw_cur >= 1.0, "Ziehen dauert so lange wie bisher")
+	_step(40)
+	_fresh()
+	_step(60)
+	ok(jump < 0.0006, "Ruhig halten: nur Atem (%.2f mm je Bild)" % (jump * 1000.0))
+	hands.aim_amount = 1.0
+	_step(9)
+	ok(hands.motion.aim > 0.85, "Zielen: nach 0,15 s im Visier (%.2f)" % hands.motion.aim)
+	_step(40)
+	hands.motion._breath = 0.95
+	var m := hands.weapon_node.get_node("Muzzle") as Node3D
+	var mp := cam.to_local(m.global_position)
+	ok(absf(mp.x) < 0.006 and mp.y < 0.0 and mp.y > -0.05, "Visier: Mündung in der Bildmitte (%.4f, %.4f)" % [mp.x, mp.y])
+	hands.aim_amount = 0.0
+	_step(40)
+	print("== Rennen")
+	_step(120, 7.4)
+	ok(hands.motion.run > 0.95, "Rennen: Waffe gesenkt")
+	hands.fire_kick(0.055)
+	_step(7, 7.4)
+	ok(hands.motion.run < 0.2, "Schuss im Rennen: Waffe nach 0,12 s oben (%.2f)" % hands.motion.run)
+	_step(90)
+	print("== Nachladen")
+	_fresh()
+	var held := 0.0
+	var dropped := false
+	for k in 97:
+		hands.set_reload(k / 96.0)
+		_step(1)
+		var t := hands.motion.reload_t
+		var mag: MeshInstance3D = hands._parts["Mag"]
+		dropped = dropped or (hands.motion._mag != null and hands.motion._mag.visible)
+		if t > HandMotion.MAG_SEEN and t < HandMotion.MAG_IN:
+			held = maxf(held, (mag.global_position - hands.arms[0].global_position).length())
+	ok(dropped, "Leeres Magazin fällt heraus")
+	ok(held > 0.02 and held < 0.24, "Neues Magazin sitzt in der linken Hand (höchstens %.3f m vom Handgelenk)" % held)
+	ok(jump < 0.09, "Nachladen: kein Sprung (%.3f m je Bild)" % jump)
+	hands.set_reload(-1.0)
+	_step(30)
+	_fresh()
+	for k in 40:
+		hands.set_reload(k / 96.0)
+		_step(1)
+	var before := jump
+	hands.set_reload(-1.0)
+	_fresh()
+	_step(20)
+	ok(jump < maxf(before, 0.05), "Nachladen abgebrochen: Hände gleiten zurück (%.3f m je Bild)" % jump)
+	_fresh()
+	hands.set_weapon("")
+	_step(6)
+	hands.set_weapon("pistol")
+	_step(30)
+	ok(jump < 0.13, "Wegstecken und sofort wieder ziehen: kein Sprung (%.3f m je Bild)" % jump)
+	hands.set_weapon("")
+	_step(60)
+	print("== Schläge und Wurf")
+	for kind in HandFight.STRIKES_NEW:
+		var a: Dictionary = HandFight.STRIKES[kind]
+		var b: Dictionary = HandFight.STRIKES_NEW[kind]
+		if kind != "throw":
+			ok(is_equal_approx(a["at"][1], b["at"][1]) and is_equal_approx(a["push"], b["push"]) and a["dir"] == b["dir"], "%s: Trefferzeit und Wirkung wie bisher" % kind)
+			ok(float(b["at"][4]) - float(a["at"][4]) < 0.045, "%s: kaum länger (%.2f s)" % [kind, float(b["at"][4])])
+		_fresh()
+		var hit := [Vector3.INF]
+		var cb := func(_k: String, s: int, _p: float) -> void: hit[0] = cam.to_local(hands.arms[s].global_transform * Hands.knuckle())
+		hands.strike_contact.connect(cb)
+		hands.punch(int(b["side"]), kind)
+		_step(60)
+		hands.strike_contact.disconnect(cb)
+		var at: Vector3 = hit[0]
+		ok(at != Vector3.INF and (kind in ["throw", "body"] or Vector2(at.x, at.y).length() < 0.05), "%s: im Trefferbild steht die Faust am Fadenkreuz (%.3f, %.3f)" % [kind, at.x, at.y])
+		ok(jump < 0.24, "%s: kein Sprung (%.3f m je Bild)" % [kind, jump])
+	print("== Kamera")
+	var shake := 0.0
+	for stage in 3:
+		HandMotion.comfort = stage
+		_step(60)
+		var top := 0.0
+		for k in 90:
+			_step(1, 7.4)
+			top = maxf(top, maxf(hands.cam_rot.length(), hands.cam_pos.length() * 20.0))
+		hands.land_kick(1.0)
+		hands.motion.hurt(Vector3(1, 0, -1))
+		for k in 60:
+			_step(1)
+			top = maxf(top, hands.cam_rot.length())
+		if stage == 0:
+			ok(top < 0.0001, "Kamerabewegung aus: Kamera steht ganz still")
+		else:
+			ok(top > shake and top < 7.0, "Stufe %d: höchstens %.1f°" % [stage, top])
+		shake = top
+	_step(120)
+	ok(hands.cam_rot.length() < 0.05 and hands.cam_pos.length() < 0.003, "Kamera kommt zur Ruhe")
+	print("== Robust")
+	hands.set_weapon("pistol")
+	for d in [0.25, 0.0, 0.2, 0.001, 0.25]:
+		hands.update_motion(d, 7.0, bob, false)
+		hands.fire_kick(0.05)
+	ok(hands.motion.sane() and hands.arms[1].position.is_finite(), "Lange Ruckler: alles endlich")
+	hands.motion._s["kick_r"][0] = Vector3(NAN, 0, 0)
+	_step(3)
+	ok(hands.motion.sane() and hands.arms[1].position.is_finite(), "NaN in einer Feder heilt")
+	print("%d Prüfungen, %d Fehler" % [checks, errors])
+	quit(1 if errors > 0 else 0)

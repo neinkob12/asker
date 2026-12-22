@@ -131,6 +131,7 @@ func _ready() -> void:
 	add_child(graphics)
 	graphics.setup(self)
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
+	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
 	safety.player = player

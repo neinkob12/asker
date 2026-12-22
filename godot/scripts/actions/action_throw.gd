@@ -24,6 +24,8 @@ var carry: ActionCarry
 var arc: ThrowArc
 var found_taken: Array = []       # Fundstücke, die schon jemand mitgenommen hat (Spielstand)
 var _spin := 1
+var _pending := -1.0              # Auftrag 59: Wurf läuft, das Ding fliegt erst im Bild des Loslassens (Wert = Haltedauer, −1 = keiner)
+var _from_hand := false
 
 
 func setup(owner_sys: ActionsSystem) -> void:
@@ -38,6 +40,7 @@ func setup(owner_sys: ActionsSystem) -> void:
 	arc = ThrowArc.new()
 	arc.name = "Flugbahn"
 	container.add_child(arc)
+	sys.player.hands.strike_contact.connect(_on_strike_contact)
 
 
 func reset() -> void:
@@ -203,8 +206,24 @@ func release() -> RigidBody3D:
 			thrown_total += 1
 			cooldown = ActionsBalance.THROW_COOLDOWN
 		return rb
+	if sys.player.hands.motion != null and sys.player.hands.punch(1, "throw") > 0.0:
+		_pending = held                       # Die Hand schnellt sofort los, das Ding verlässt sie 0,14 s später
+		cooldown = ActionsBalance.THROW_COOLDOWN
+		Sfx.play("whoosh", -4.0)
+		return null
 	charge_t = held
 	return throw_now(charge_t)
+
+
+## Bild des Loslassens: Jetzt verlässt das Ding die Hand, von dort aus, wo es gerade zu sehen ist.
+func _on_strike_contact(kind: String, _side: int, _power: float) -> void:
+	if kind != "throw" or _pending < 0.0:
+		return
+	var held := _pending
+	_pending = -1.0
+	_from_hand = true
+	throw_now(held)
+	_from_hand = false
 
 
 ## Wirft das Ding in der Hand nach `held` Sekunden Ausholen (Prüfskripte rufen das direkt).
@@ -219,16 +238,23 @@ func throw_now(held: float) -> Throwable:
 	var origin := cam.global_position + fwd * 0.4 + basis.x * 0.16 - basis.y * 0.1
 	if not sys.los(cam.global_position, origin):
 		origin = cam.global_position + fwd * 0.12
+	var node: Node3D = sys.player.hands.carry_node
+	var seen := _from_hand and node != null and is_instance_valid(node) and node.is_inside_tree() and sys.los(cam.global_position, node.global_position)
+	if seen:
+		origin = node.global_position
 	var vel := fwd * speed + Vector3.UP * speed * ActionsBalance.THROW_ARC + Vector3(sys.player.velocity.x, 0.0, sys.player.velocity.z) * 0.6
 	var t := spawn(kind, origin, vel)
 	if t != null:
+		if seen:
+			t.global_basis = node.global_basis.orthonormalized()
 		_spin += 1
 		t.launch(vel, sys.player.global_position, _spin * 7919)
 		last_thrown = t
 	thrown_total += 1
 	cooldown = ActionsBalance.THROW_COOLDOWN
-	sys.player.hands.punch(1, "throw")                # Auftrag 56: Wurfbewegung statt Faustschlag
-	Sfx.play("whoosh", -4.0)
+	if not _from_hand:
+		sys.player.hands.punch(1, "throw")                # Auftrag 56: Wurfbewegung statt Faustschlag
+		Sfx.play("whoosh", -4.0)
 	Events.send("thrown", {"kind": kind, "speed": speed, "mass": float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["mass"])})
 	_refresh_held()
 	return t
@@ -261,9 +287,14 @@ func tick(delta: float) -> void:
 	cooldown = maxf(cooldown - delta, 0.0)
 	carry.tick(delta)
 	var hands: Hands = sys.player.hands
+	if _pending >= 0.0 and hands.punch_t < 0.0:
+		_pending = -1.0                       # unterbrochen (Waffe gezogen, Handy): Das Ding bleibt in der Tasche
 	if not carry.holding() and carry.step == ActionCarry.Step.NONE:
 		_refresh_held()
-		hands.carry_grab = move_toward(hands.carry_grab, 1.0, delta / 0.18)
+		if hands.motion == null:
+			hands.carry_grab = move_toward(hands.carry_grab, 1.0, delta / 0.18)
+		elif hands.punch_t < 0.0:
+			hands.carry_grab = move_toward(hands.carry_grab, 1.0, delta / 0.4)
 	if charging:
 		if not has_item() or not usable():
 			stop_charge()

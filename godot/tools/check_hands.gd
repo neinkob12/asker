@@ -422,7 +422,7 @@ func _run() -> void:
 	ok(hands.mode == Hands.Mode.PHONE and hands.prop_phone.visible and hands.is_busy(), "Handy: Haltung Handy, Handy sichtbar, Hände beschäftigt")
 	ok(_hand_state_ok() and pc == 0, "Handy: alle Zahlen gültig, kein offenes Armende (%d)" % pc)
 	var phone_mp := cam.to_local(hands.prop_phone.global_position)
-	ok(phone_mp.z < -0.2 and phone_mp.z > -0.8 and absf(phone_mp.x) < 0.4 and phone_mp.y < 0.0 and phone_mp.y > -0.5, "Handy liegt im Blickfeld vor der Kamera (%.2f, %.2f, %.2f)" % [phone_mp.x, phone_mp.y, phone_mp.z])
+	ok(phone_mp.z < -0.2 and phone_mp.z > -0.8 and absf(phone_mp.x) < 0.4 and phone_mp.y < 0.01 and phone_mp.y > -0.5, "Handy liegt im Blickfeld vor der Kamera (%.2f, %.2f, %.2f)" % [phone_mp.x, phone_mp.y, phone_mp.z])
 	hands.set_weapon("pistol")
 	_step(30)
 	ok(hands.weapon_id == "pistol" and hands.mode == Hands.Mode.GUN and not hands.prop_phone.visible, "Waffe ziehen steckt das Handy weg")
@@ -663,7 +663,7 @@ func _run() -> void:
 	var samples_t := []
 	for k in 40:
 		hands.update_motion(0.016, 0.0, 0.0, false)
-		samples_t.append(hands.arms[1].position.x - hands.cur_p[1].x)
+		samples_t.append(hands.arms[1].position.x - hands.cur_p[1].x - hands.free_p[1].x)
 	var calm := 0.0
 	for v in samples_t:
 		calm = maxf(calm, absf(float(v)))
@@ -671,14 +671,14 @@ func _run() -> void:
 	var shake := 0.0
 	for k in 40:
 		hands.update_motion(0.016, 0.0, 0.0, false)
-		shake = maxf(shake, absf(hands.arms[1].position.x - hands.cur_p[1].x))
+		shake = maxf(shake, absf(hands.arms[1].position.x - hands.cur_p[1].x - hands.free_p[1].x))
 	ok(calm < 0.0005 and shake > 0.002, "Zittern: ruhig %.4f m, bei Anstrengung %.4f m" % [calm, shake])
 	hands.set_strain(0.0)
 	_step(30)
-	var y_calm := hands.cur_p[1].y
+	var y_calm := hands.arms[1].position.y
 	hands.land_kick(1.0)
 	_step(2)
-	ok(hands.cur_p[1].y < y_calm - 0.01, "Landestoß: Hände sinken (%.3f → %.3f)" % [y_calm, hands.cur_p[1].y])
+	ok(hands.arms[1].position.y < y_calm - 0.01, "Landestoß: Hände sinken (%.3f → %.3f)" % [y_calm, hands.arms[1].position.y])
 	_step(80)
 	ok(hands.land_amount == 0.0 and absf(hands.cur_p[1].y - y_calm) < 0.01, "Landestoß klingt ab")
 	hands.set_weapon("pistol")

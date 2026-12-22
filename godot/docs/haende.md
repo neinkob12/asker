@@ -119,6 +119,25 @@ sieht sich die Bildfolge mit `--gegner` an**: Die Zahlen sagen nicht, ob ein Sch
 liefert; die Finger rechnet derselbe Griff-Rechner wie bei den Waffen aus `raw`. `carry_grab` (0 bis 1) führt die Hände beim Zugreifen heran,
 `carry_charge` holt aus. Der Schlagring hängt am Grundglied des rechten Mittelfingers (`_set_fist`).
 
+## Neue Bewegung (Auftrag 59, `-- --anim=neu`)
+
+Rechnung in `scripts/hand_motion.gd` (`HandMotion`), `Hands` fragt sie nur, wenn der Schalter an ist (`hands.motion`, sonst `null`).
+Zwei Bausteine statt Sinus und gleichmäßiger Rampen: **Haltungen**, zwischen denen Federn überblenden, und **Stöße** auf Federn (Schritt, Schuss,
+Landung, Drehung), die nach dem Gewicht ausschwingen.
+
+- **Waffen** stehen in `HandMotion.WEAPONS` (Nachlauf, Rückstoß, Haltung beim Rennen, Weg aus dem Holster, Haltungen beim Nachladen). Bisher nur die
+  Pistole; eine Waffe ohne Eintrag bewegt sich wie vorher. Die Griffe sind dieselben, neu sind `mag_hold` und `slide_l`.
+- **Übergänge:** `bump()` merkt sich den Abstand jeder Hand von ihrer neuen Bahn, er klingt in etwa 0,2 s ab. So springt beim Abbrechen nichts.
+- **Schritte:** Mit dem neuen Stil ist ein Umlauf von `bob_t` ein Schritt (`STRIDE_WALK`, `STRIDE_SPRINT`), Bild, Hände und Ton haben einen Takt.
+- **Nachladen:** Zeiten als Anteile (`MAG_DROP` … `RACK_GO`). Das leere Magazin fällt frei durch die Welt, das neue hängt an der linken Hand.
+- **Schläge und Wurf:** `HandFight.STRIKES_NEW`. Trefferzeit und Wirkung bleiben, `check_ego` vergleicht sie. Der Wurf meldet `strike_contact`,
+  erst dann lässt `ActionThrow` das Ding los; wird er unterbrochen, bleibt es in der Tasche. `throw_now` wirft weiter sofort (Prüfskripte).
+- **Kamera:** `HandMotion.comfort` (Pausenmenü „Kamerabewegung“). „Aus“ hält die Kamera ganz still, auch bei Schlägen.
+- **Ansehen:** `tools/film_ego.gd` (Szenen `pistole`, `ziehen`, `laufen`, `schiessen`, `laden`, `wurf`, `faust`), mit `--bogen=von,bis,schritt` als
+  Bilderbogen. **Prüfen:** `tools/check_ego.gd`, dazu `check_hands`, `check_melee_feel` und `check_actions` auch mit `-- --anim=neu`.
+- **Noch unecht:** Der Handrücken verdeckt beim Durchladen den Schlitten. Beim Nachladen und Haken ist der Ärmel sehr dick. Die Finger bewegen
+  sich beim Griff ans Magazin kaum einzeln. Alles an Filmen aus einem Testraum beurteilt, nicht im Spiel gespielt.
+
 ## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)
 
 * **Requisiten bleiben nie liegen:** Handy, Joint, Ware und Geld wechseln einander ab (`_clear_props`): Joint nehmen legt das Handy

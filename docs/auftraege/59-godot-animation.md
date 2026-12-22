@@ -108,6 +108,20 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 - **Offen für „Körper“:** Loslaufen, Anhalten, Drehen und die Handlungen sind nur als Film gezeigt, nicht eingebaut; Filme mit den neuen
   Körpern aus Auftrag 60 wiederholen; Handy und Gehstock in die Hand geben, dann passen die Telefon- und Stock-Gänge.
 
+## Session „Ego“, Schritt 1 (22.12.2026): Probe, wartet auf das Ja des Spielers
+
+Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --anim=neu`, Standard bleibt alt. Beschreibung:
+`godot/docs/haende.md`, „Neue Bewegung“.
+
+- **Pistole:** federt und schleppt nach, senkt sich beim Rennen, kommt beim Schuss sofort hoch. Beim Nachladen fällt das leere Magazin heraus,
+  die Linke holt ein neues, schiebt es hinein und zieht den Schlitten durch.
+- **Wurf:** Ausholen neben dem Kopf, freie Hand zeigt zum Ziel, die Flasche verlässt die Hand im Bild des Loslassens. **Geändert:** Sie fliegt
+  dadurch 0,14 s nach dem Loslassen der Taste (vorher sofort, während die Hand noch gar nicht vorn war). Kraft und Tempo sind gleich.
+- **Fäuste:** mehr Weg aus Schulter und Kopf, die andere Faust geht im Gegenzug zurück. Schaden, Trefferzeit und Schub sind gleich.
+- **Kamera:** Schritte, Landung, Schuss und Treffer; Pausenmenü „Kamerabewegung“ (aus, wenig, normal).
+- **Offen (Schritt 2, erst nach dem Ja):** alle anderen Waffen, Messer und Schläger, schwere Dinge, der schwere Schlag, Handy, Geld, Tür, Lenkrad.
+- **Fund für andere:** `scripts/feel/company.gd:39` greift in `check_actions_edge` auf eine freigegebene Figur zu (Skriptfehler, auch mit altem Stil).
+
 ## Regeln
 
 - **Jede Änderung als Film ansehen**, aus den Bildern des Films in Folge. Zahlen allein gelten nicht als Beleg.

@@ -161,7 +161,7 @@ const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_han
 const WEAPONS := {
 	"pistol": {"reach": 0.74, "scale": 1.3, "kick_deg": 9.0, "slide_back": 0.034, "eject": "fire", "flash": 0.05, "ads_y": -0.012, "reload": "mag",
 		"hip": {"p": Vector3(0.17, -0.19, -0.46), "a": Vector3(2, 4, 8)}, "aim": {"z": -0.5, "a": Vector3(0, 0, 0)},
-		"r": "pistol_r", "l_reload": "mag_l"},
+		"r": "pistol_r", "l_reload": "mag_l", "l_mag": "mag_hold", "l_rack": "slide_l"},
 	"revolver": {"reach": 0.78, "scale": 1.3, "kick_deg": 13.0, "slide_back": 0.0, "eject": "reload", "flash": 0.07, "ads_y": -0.012, "reload": "cylinder",
 		"hip": {"p": Vector3(0.11, -0.2, -0.44), "a": Vector3(2, 5, 0)}, "aim": {"z": -0.48, "a": Vector3(0, 0, 0)},
 		"r": "revolver_r", "l": "revolver_l"},
@@ -198,6 +198,11 @@ const GRIPS := {
 	"revolver_l": {"x": Vector3(0, 1, 0), "z": Vector3(-0.35, 0, 0.94), "palm": Vector3(0.0, -0.027, -0.07), "at": Vector3(-0.028, -0.005, 0.0), "wrap": true,
 		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.014, 0.04, -0.05), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
 	"mag_l": {"x": Vector3(-0.704, -0.141, -0.696), "z": Vector3(-0.682, -0.137, 0.718), "palm": Vector3(0.0, -0.03, -0.08), "at": Vector3(0, -0.11, 0.02), "curl": [0.7, 0.75, 0.8, 0.85, 0.5]},
+	# Magazin auf dem Handteller, Finger daran hoch (Auftrag 59): So schiebt der Ballen es in den Schacht
+	"mag_hold": {"x": Vector3(-0.8, -0.1, -0.6), "z": Vector3(-0.55, -0.45, 0.72), "palm": Vector3(0.0, -0.028, -0.075), "at": Vector3(0, -0.064, 0.017), "curl": [0.5, 0.6, 0.66, 0.72, 0.12]},
+	# Linke über den Schlitten gelegt, zum Durchladen (Auftrag 59): Finger rechts herunter, Daumen zum Schützen
+	"slide_l": {"x": Vector3(0.25, 0.35, 0.9), "z": Vector3(-0.8, -0.5, 0.42), "palm": Vector3(0.0, -0.026, -0.095), "at": Vector3(-0.004, 0.094, 0.008),
+		"thumb": {"base": Vector3(30, 0, 0), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0)}},
 	"smg_r": {"skip": ["Mag"], "axis": Vector3(0, -0.978, 0.208), "side": Vector3(1, 0, 0), "psi": 10.0, "lean": 10.0, "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.008, 0.036, 0.018),
 		"fingers": [{"tip": Vector3(0.003, 0.031, -0.055)}],
 		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.02, 0.058, -0.02), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
