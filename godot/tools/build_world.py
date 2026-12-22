@@ -22,18 +22,24 @@ from pathlib import Path
 
 import mapbox_earcut as earcut
 import numpy as np
+import shapely
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parent))
 from glb import Material, Node, Primitive, Writer  # noqa: E402
 from clutter import place_clutter  # noqa: E402
 from greenery import place_greenery  # noqa: E402
 from facade_extras import place_facade  # noqa: E402
-from kiez_data import load_kiez, load_plaza  # noqa: E402
+import square  # noqa: E402
+from houses import BAND_STYLES, BRICK, CHURCH, PLAIN, Houses, guess_style, wall_seed  # noqa: E402
+from kiez_data import AREA, in_area, load_kiez, load_plaza  # noqa: E402
 from burg import FILL_HEIGHT, burg_geometry  # noqa: E402
+import shop_walls  # noqa: E402
 from shopfront import GROUND as SHOP_GROUND, KINDS as SHOP_KINDS, MOVABLE as SHOP_MOVABLE, build_models as shop_models, place as shop_place  # noqa: E402
 from zones import DoorZones, enforce  # noqa: E402
 from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
@@ -47,7 +53,9 @@ OUT_DATA = ROOT / "godot/data"
 
 CURB = 0.14          # Höhe des Bordsteins
 TILE = 110.0         # Kantenlänge einer Kachel (Kulling und Kollision je Kachel)
-HALF = 220.0
+COLS = int(math.ceil((AREA[2] - AREA[0]) / TILE - 1e-6))      # Kacheln von Westen nach Osten (i) ...
+ROWS = int(math.ceil((AREA[3] - AREA[1]) / TILE - 1e-6))      # ... und von Süden nach Norden (j)
+BOUNDS = box(*AREA)
 GROUND_FLOOR = 3.9   # Höhe des Erdgeschosses
 FLOOR = 3.1          # Höhe jedes weiteren Geschosses
 BED_HALF = 1.45      # halbe Breite des Gleiskörpers (Lichtraum der Bahn, wie trackbed.ts)
@@ -158,9 +166,26 @@ def flat_top(bucket, poly, height, uv_scale=1.0):
 
 
 def tile_of(x, y):
-    i = int(min(max((x + HALF) // TILE, 0), 3))
-    j = int(min(max((y + HALF) // TILE, 0), 3))
+    i = int(min(max((x - AREA[0]) // TILE, 0), COLS - 1))
+    j = int(min(max((y - AREA[1]) // TILE, 0), ROWS - 1))
     return i, j
+
+
+def cells():
+    """Alle Kacheln: (i, j, Rechteck)."""
+    for i in range(COLS):
+        for j in range(ROWS):
+            x0, y0 = AREA[0] + i * TILE, AREA[1] + j * TILE
+            yield i, j, box(x0, y0, x0 + TILE, y0 + TILE)
+
+
+def on_rim(ax, ay, bx, by):
+    """Liegt die Kante auf dem Kartenrand? Dort gibt es weder Bordstein noch Mauer."""
+    for v, w, lo, hi in ((ax, bx, AREA[0], AREA[2]), (ay, by, AREA[1], AREA[3])):
+        for edge in (lo, hi):
+            if abs(v - edge) < 0.02 and abs(w - edge) < 0.02:
+                return True
+    return False
 
 
 def ring_area(ring):
@@ -175,10 +200,119 @@ def to_poly(item):
     p = Polygon(ring, holes)
     if not p.is_valid:
         p = p.buffer(0)
+    if any(not g.exterior.is_ccw for g in polygons(p)):       # buffer(0) dreht um; shop_walls.py braucht den Außenring links herum
+        p = MultiPolygon([orient(g) for g in polygons(p)]) if len(polygons(p)) > 1 else orient(polygons(p)[0])
     return p
 
 
 # --- Boden ---------------------------------------------------------------------------------------------------------
+
+SEVERIN_HALF = 2.3                       # halbe Breite der Fahrspur auf der Severinstraße
+CHURCH_SQUARE = (-66.0, 148.0, -22.0, 206.0)      # Severinskirchplatz (x0, y0, x1, y1)
+TAXI_RANK = 7                            # so viele Taxis stehen am Karolingerring
+
+
+def street_line(data, name):
+    """Alle Mittellinien einer Straße als eine Geometrie."""
+    return unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"]
+                        if r.get("name") == name and r["class"] in VEHICLE_CLASSES + ("pedestrian",)])
+
+
+def lawn_free(lawn):
+    return BOUNDS.difference(lawn)
+
+
+def plane_trees(data, plaza):
+    """Die zwei Reihen Platanen auf dem Platz (Lage aus den Kartendaten)."""
+    ax, ay, ang = plaza["axis"]["x"], plaza["axis"]["y"], math.radians(plaza["axis"]["angle_deg"])
+    out = []
+    for x, y in zip(data["trees"][0::2], data["trees"][1::2]):
+        s = (x - ax) * math.sin(ang) - (y - ay) * math.cos(ang)
+        t = (x - ax) * math.cos(ang) + (y - ay) * math.sin(ang)
+        if 5 < s < 66 and abs(t) < 20:
+            out.append((x, y))
+    return out
+
+
+AVENUES = ("Ubierring", "Sachsenring", "Karolingerring", "Bonner Straße", "Alteburger Straße", "Volksgartenstraße",
+           "Rolandstraße", "Titusstraße", "Vorgebirgstraße", "Agrippinaufer", "Trajanstraße", "Mainzer Straße",
+           "Merowingerstraße", "Bayenstraße", "Martin-Luther-Platz", "Annostraße")
+
+
+def more_trees(data, roads, buildings_u, walk, taken, lamps):
+    """Bäume, die in den Kartendaten fehlen: locker in den Grünanlagen, in Reihen auf breiten Gehwegen der Ringe und Alleen."""
+    rng = random.Random(56)
+    wheels = unary_union([l.buffer(r["width"] / 2 + 0.6, cap_style="flat") for r, l in roads if r["class"] in VEHICLE_CLASSES])
+    paths = unary_union([l.buffer(r["width"] / 2 + 0.9) for r, l in roads if r["class"] not in VEHICLE_CLASSES + ("rail",)])
+    rails = unary_union([l.buffer(3.6) for r, l in roads if r["class"] == "rail"])
+    blocked = unary_union([wheels, rails, buildings_u.buffer(3.0), box(-60.0, -100.0, 50.0, 40.0)])
+    shapely.prepare(blocked)
+    shapely.prepare(paths)
+    out, all_pts = [], list(taken)
+
+    def free(x, y, gap):
+        return all(abs(x - a) > gap or abs(y - b) > gap or math.hypot(x - a, y - b) > gap for a, b in all_pts)
+
+    def put(x, y, kind, lo, hi):
+        out.append({"x": round(x, 2), "y": round(y, 2), "variant": kind, "height": round(rng.uniform(lo, hi), 2),
+                    "yaw": round(rng.uniform(0, 6.283), 2)})
+        all_pts.append((x, y))
+
+    inside = BOUNDS.buffer(-3, join_style="mitre")
+    for g in data["green"]:
+        poly = Polygon(list(zip(g["ring"][0::2], g["ring"][1::2]))).buffer(0).buffer(-2.2).intersection(inside)
+        if poly.is_empty or poly.area < 120:
+            continue
+        x0, y0, x1, y1 = poly.bounds
+        kinds = rng.sample(range(5), 3)                    # je Anlage drei Arten, das wirkt gepflanzt
+        for i in range(int((x1 - x0) / 9.5) + 1):
+            for j in range(int((y1 - y0) / 9.5) + 1):
+                x, y = x0 + (i + rng.uniform(0.1, 0.9)) * 9.5, y0 + (j + rng.uniform(0.1, 0.9)) * 9.5
+                q = Point(x, y)
+                if rng.random() > 0.62 or not poly.contains(q) or blocked.intersects(q) or paths.intersects(q) or not free(x, y, 6.5):
+                    continue
+                if any(math.hypot(x - a, y - b) < 4.0 for a, b in lamps):
+                    continue
+                put(x, y, rng.choice(kinds), 8.0, 14.0)
+    broad = walk.buffer(-0.7)
+    shapely.prepare(broad)
+    for r, line in roads:
+        if r.get("name") not in AVENUES or r["class"] not in VEHICLE_CLASSES or line.length < 24:
+            continue
+        kind = sum(map(ord, r["name"])) % 5
+        s = 9.0
+        while s < line.length - 8.0:
+            a, b = line.interpolate(s - 0.5), line.interpolate(s + 0.5)
+            ux, uy = b.x - a.x, b.y - a.y
+            for side in (-1, 1):
+                off = r["width"] / 2 + 1.0
+                x, y = (a.x + b.x) / 2 - uy * side * off, (a.y + b.y) / 2 + ux * side * off
+                x2, y2 = x - uy * side * 2.2, y + ux * side * 2.2         # dahinter bleibt Platz zum Gehen
+                q = Point(x, y)
+                if not inside.contains(q) or not broad.contains(q) or not broad.contains(Point(x2, y2)) or blocked.intersects(q):
+                    continue
+                if not free(x, y, 9.0) or any(math.hypot(x - c, y - d) < 4.5 for c, d in lamps):
+                    continue
+                put(x, y, kind, 8.0, 11.5)
+            s += 13.0
+    return out
+
+
+def taxi_lane(data):
+    """Mittellinie der südlichen Fahrbahn des Karolingerrings neben dem Taxistand."""
+    for r in data["roads"]:
+        if r.get("name") == "Karolingerring" and r["line"][:2] == [-214.9, 14.0]:
+            line = LineString(list(zip(r["line"][0::2], r["line"][1::2])))
+            return line, line.project(Point(-112.0, -51.5)), r["width"]
+    raise SystemExit("Karolingerring nicht gefunden")
+
+
+def taxi_bay(data):
+    """Bucht im Gehweg, in der die Taxis stehen (2,1 m tief)."""
+    line, s0, width = taxi_lane(data)
+    part = LineString([line.interpolate(s0 + k) for k in np.arange(0.0, TAXI_RANK * 5.6 + 1.5, 1.0)])
+    return part.buffer(-(width / 2 + 2.1), single_sided=True, cap_style="flat")
+
 
 def build_ground(data, plaza, bounds):
     asphalt = Material("asphalt", (1, 1, 1, 1), roughness=0.95)
@@ -191,6 +325,10 @@ def build_ground(data, plaza, bounds):
     plaza_mat = Material("plaza", (1, 1, 1, 1), roughness=0.8)
     gutter_m = Material("gutter", (1, 1, 1, 1), roughness=0.9)
     groove_m = Material("groove", (1, 1, 1, 1), roughness=0.9)
+    setts_m = Material("setts", (1, 1, 1, 1), roughness=0.9)         # Granit-Großpflaster (Band am Kreisel, Fahrbahn am Severinskirchplatz)
+    ballast_m = Material("ballast", (1, 1, 1, 1), roughness=1.0)     # Schotter zwischen den Gleisen
+    cobbles_m = Material("cobbles", (1, 1, 1, 1), roughness=0.9)     # Kleinpflaster in Bögen
+    slabs_m = Material("slabs", (1, 1, 1, 1), roughness=0.9)         # dunkle Betonplatten (Severinstraße, Kartäuserwall)
 
     tiles = {}
 
@@ -215,8 +353,18 @@ def build_ground(data, plaza, bounds):
     blocks = unary_union([to_poly(b) for b in data["blocks"]] + [plaza_floor.difference(building_union)] + ped)
     # Platzrand glätten: schmale Schlitze (unter 1,2 m) und Spitzen schließen, Kanten vereinfachen.
     blocks = blocks.buffer(CLOSE_GAP).buffer(-CLOSE_GAP).buffer(-0.2).buffer(0.2).simplify(0.05)
-    blocks = blocks.intersection(bounds)
-    green = unary_union([to_poly(g) for g in data["green"]]).intersection(bounds)
+    water = unary_union([to_poly(w) for w in data["water"]] + [Polygon()])
+    # Am Ufer: Die Daten legen die Promenade als Block bis über das Wasser; der Boden endet an der Kaimauer.
+    blocks = blocks.intersection(bounds).difference(water)
+    # Severinstraße: eine schmale Spur, der Plattengehweg rückt bis auf 2,3 m an die Mitte heran (Fotos 15 bis 19).
+    lane = street_line(data, "Severinstraße")
+    others = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 1.5, cap_style="flat")
+                          for r in data["roads"] if r["class"] in VEHICLE_CLASSES and r.get("name") != "Severinstraße"])
+    widen = lane.buffer(5.0, cap_style="flat").difference(lane.buffer(SEVERIN_HALF)).difference(others).difference(building_union)
+    blocks = blocks.union(widen.intersection(box(-200, 122, 0, 440))).buffer(0.15).buffer(-0.15).intersection(bounds)
+    # Taxistand: eine Parkbucht am Karolingerring; Treppen zur U-Bahn: Öffnungen im Gehweg
+    blocks = blocks.difference(taxi_bay(data)).difference(square.stair_holes())
+    green = unary_union([to_poly(g) for g in data["green"]]).intersection(bounds).difference(water)
 
     # Gleiskörper: Streifen um die Gleislinien, bündig mit der Fahrbahn.
     rails = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
@@ -230,16 +378,27 @@ def build_ground(data, plaza, bounds):
     print(f"  Gehweg {paving.area:.0f} m2, Wiese {lawn_area.area:.0f} m2, Gleise {track.area:.0f} m2")
     DEBUG_GEOM.update(paving=paving, lawn=lawn_area, track=track, blocks=blocks, plaza_floor=plaza_floor)
 
-    for i in range(4):
-        for j in range(4):
-            x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            cell = box(x0, y0, x0 + TILE, y0 + TILE)
-            # Fahrbahn: ein Quad je Kachel auf Höhe 0
-            corners = [(x0, y0), (x0 + TILE, y0), (x0 + TILE, y0 + TILE), (x0, y0 + TILE)]
-            flat_top(bucket(i, j, asphalt), Polygon(corners), 0.0, 1.0)
-            flat_top(bucket(i, j, sidewalk), paving.intersection(cell), CURB)
-            flat_top(bucket(i, j, lawn), lawn_area.intersection(cell), CURB + 0.02)
-            flat_top(bucket(i, j, trackbed), track.intersection(cell), TRACK_H)
+    # Dunkle Platten entlang Severinstraße, Kartäuserwall und Severinswall
+    dark = unary_union([lane, street_line(data, "Kartäuserwall"), street_line(data, "Severinswall")]).buffer(11.0)
+    dark = dark.difference(plaza_floor.buffer(1.0))
+    dark_paving = paving.intersection(dark)
+    # Gleise: im Rasen über der Insel, im Schotter außerhalb der Kreuzungen, sonst Pflaster
+    island = Point(*square.ISLAND).buffer(square.ISLAND_R - 0.6)
+    crossings = unary_union([vehicle_ways.buffer(0.6)] + [LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(1.6)
+                                                          for r in data["roads"] if r["class"] == "footway"])
+    track_lawn = track.intersection(island)
+    track_ballast = track.difference(island).difference(crossings)
+    track_paved = track.difference(island).intersection(crossings)
+    holes = square.stair_holes().union(water)
+    for i, j, cell in cells():
+        # Fahrbahn: ein Quad je Kachel auf Höhe 0, am Rhein bis zur Kaimauer
+        flat_top(bucket(i, j, asphalt), cell.difference(holes), 0.0, 1.0)
+        flat_top(bucket(i, j, sidewalk), paving.difference(dark).intersection(cell), CURB)
+        flat_top(bucket(i, j, slabs_m), dark_paving.intersection(cell), CURB)
+        flat_top(bucket(i, j, lawn), lawn_area.intersection(cell), CURB + 0.02)
+        flat_top(bucket(i, j, trackbed), track_paved.intersection(cell), TRACK_H)
+        flat_top(bucket(i, j, ballast_m), track_ballast.intersection(cell), TRACK_H)
+        flat_top(bucket(i, j, lawn), track_lawn.intersection(cell), TRACK_H)
 
     # Bordsteine: senkrechte Wände entlang der Ränder von Gehweg + Wiese.
     def wall_ring(area, h0, h1, inward=False):
@@ -249,9 +408,7 @@ def build_ground(data, plaza, bounds):
                 pts = np.asarray(ring.coords)
                 for k in range(len(pts) - 1):
                     (ax, ay), (bx, by) = pts[k], pts[k + 1]
-                    if abs(ax) > HALF - 0.01 and abs(bx) > HALF - 0.01 and abs(ax - bx) < 0.01:
-                        continue
-                    if abs(ay) > HALF - 0.01 and abs(by) > HALF - 0.01 and abs(ay - by) < 0.01:
+                    if on_rim(ax, ay, bx, by):
                         continue
                     dx, dy = bx - ax, by - ay
                     ln = math.hypot(dx, dy)
@@ -280,20 +437,24 @@ def build_ground(data, plaza, bounds):
         inner_lawn = lawn_area.buffer(-0.16)
         ring_area = lawn_area.difference(inner_lawn)
         top_h = CURB + EDGING
-        for i in range(4):
-            for j in range(4):
-                x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-                flat_top(bucket(i, j, curb), ring_area.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), top_h)
+        for i, j, cell in cells():
+            flat_top(bucket(i, j, curb), ring_area.intersection(cell), top_h)
         wall_ring(lawn_area, CURB, top_h)
         if not inner_lawn.is_empty:
             wall_ring(inner_lawn, CURB + 0.02, top_h, inward=True)
 
     # Rinne: ein dunkler Streifen von 42 cm an jedem Bordstein (Entwässerung), flach auf der Fahrbahn.
-    gutter_zone = raised.buffer(GUTTER).difference(raised).difference(track.buffer(0.05)).intersection(bounds)
-    for i in range(4):
-        for j in range(4):
-            x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, gutter_m), gutter_zone.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), GUTTER_H)
+    gutter_zone = raised.buffer(GUTTER).difference(raised).difference(track.buffer(0.05)).intersection(bounds).difference(water).difference(square.stair_holes())
+    # Am Kreisel statt der Rinne ein Band aus Großpflaster (1,1 m), innen um die Insel und außen am Platz
+    ring = Point(*square.ISLAND).buffer(square.RING_R)
+    setts = raised.buffer(1.1).difference(raised).difference(track.buffer(0.05)).intersection(ring).intersection(bounds)
+    gutter_zone = gutter_zone.difference(ring)
+    # Severinskirchplatz: ganz aus Kleinpflaster, die Fahrbahn dort aus Kopfsteinen
+    church_square = box(*CHURCH_SQUARE).difference(building_union)
+    setts = setts.union(church_square.intersection(lane.buffer(4.0)).difference(raised.buffer(0.02)))
+    for i, j, cell in cells():
+        flat_top(bucket(i, j, gutter_m), gutter_zone.difference(setts).intersection(cell), GUTTER_H)
+        flat_top(bucket(i, j, setts_m), setts.intersection(cell), GUTTER_H)
 
     # Gleise: zwei Rillenschienen je Linie (Normalspur 1,435 m), bündig im Pflaster: dunkle Rille, schmaler Stahlkopf.
     for line in rails:
@@ -306,7 +467,7 @@ def build_ground(data, plaza, bounds):
                 pts = np.asarray(g_.coords)
                 for k in range(len(pts) - 1):
                     (ax, ay), (bx, by) = pts[k], pts[k + 1]
-                    if max(abs(ax), abs(ay), abs(bx), abs(by)) > HALF + 0.5:
+                    if not in_area(ax, ay, -0.5) or not in_area(bx, by, -0.5):
                         continue
                     add_rail_strip(bucket, tile_of, groove_m, ax, ay, bx, by, 0.065, GROOVE_H)
                     add_rail_strip(bucket, tile_of, rail, ax, ay, bx, by, 0.034, RAIL_H)
@@ -325,7 +486,7 @@ def build_ground(data, plaza, bounds):
             mid = Point((a.x + b.x) / 2, (a.y + b.y) / 2)
             near = [k for k in tree.query(mid.buffer(9.0)) if road_lines[k][1] is not line
                     and road_lines[k][1].distance(mid) < 9.0 and road_lines[k][0]["class"] != "rail"]
-            if near or abs(mid.x) > HALF - 3 or abs(mid.y) > HALF - 3:
+            if near or not in_area(mid.x, mid.y, 3):
                 continue
             dx, dy = b.x - a.x, b.y - a.y
             ln = math.hypot(dx, dy)
@@ -339,6 +500,7 @@ def build_ground(data, plaza, bounds):
             bucket(i, j, marking).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
     # Parkstreifen: eine durchgehende weiße Linie (10 cm) an der Kante des Parkstreifens, nur auf der Fahrbahn.
+    raised_wide, track_wide = raised.buffer(0.05), track.buffer(0.2)
     for r, line in road_lines:
         for side in parking_sides(r):
             if line.length < 24:
@@ -357,12 +519,11 @@ def build_ground(data, plaza, bounds):
                     if g_.length > 14 else None
                 if sub is None or sub.length < 2:
                     continue
-                strip = sub.buffer(0.05, cap_style="flat").difference(raised.buffer(0.05)).difference(track.buffer(0.2))
-                strip = strip.intersection(box(-HALF + 1, -HALF + 1, HALF - 1, HALF - 1))
-                for i in range(4):
-                    for j in range(4):
-                        x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-                        flat_top(bucket(i, j, marking), strip.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), MARK_H)
+                strip = sub.buffer(0.05, cap_style="flat").difference(raised_wide).difference(track_wide)
+                strip = strip.intersection(BOUNDS.buffer(-1, join_style="mitre"))
+                for i, j, cell in cells():
+                    if cell.intersects(strip):
+                        flat_top(bucket(i, j, marking), strip.intersection(cell), MARK_H)
 
     # Zebrastreifen: wo ein Fußweg eine Nebenstraße quert (ohne Ampel), vier Balken quer über die Fahrbahn.
     # Die Furt an Hauptstraßen mit Ampel bleibt weg. Der Fußweg sagt, wo; die Richtung ergibt sich aus der Fahrbahn.
@@ -376,7 +537,7 @@ def build_ground(data, plaza, bounds):
             if r["class"] not in ("residential", "service", "living_street", "tertiary") or r["width"] < 5.5:
                 continue
             hit = fw.intersection(line)
-            if hit.is_empty or hit.geom_type != "Point" or abs(hit.x) > HALF - 3 or abs(hit.y) > HALF - 3:
+            if hit.is_empty or hit.geom_type != "Point" or not in_area(hit.x, hit.y, 3):
                 continue
             s_ = line.project(hit)
             a_, b_ = line.interpolate(max(s_ - 0.5, 0)), line.interpolate(min(s_ + 0.5, line.length))
@@ -439,19 +600,15 @@ def build_ground(data, plaza, bounds):
     def at(s, t):
         return (ax_ + math.sin(ang) * s + math.cos(ang) * t, ay_ - math.cos(ang) * s + math.sin(ang) * t)
 
-    inlays = []
-    for inl in plaza["inlays"]:
-        if inl["shape"] == "rect":
-            inlays.append(Polygon([at(inl["s"][0], inl["t"][0]), at(inl["s"][0], inl["t"][1]),
-                                   at(inl["s"][1], inl["t"][1]), at(inl["s"][1], inl["t"][0])]))
-        else:
-            c = at(*inl["at"])
-            inlays.append(Point(c).buffer(inl["radius"], 32))
-    inlay = unary_union(inlays).intersection(walk)
-    for i in range(4):
-        for j in range(4):
-            x0, y0 = -HALF + i * TILE, -HALF + j * TILE
-            flat_top(bucket(i, j, plaza_mat), inlay.intersection(box(x0, y0, x0 + TILE, y0 + TILE)), CURB + INLAY_H)
+    # Große graubeige Platten auf der ganzen Fläche, Kleinpflaster in der Mitte und um die Platanen (Fotos 3, 6, 7).
+    wide = Polygon([at(2.0, -24.0), at(2.0, 24.0), at(68.0, 24.0), at(68.0, -24.0)])
+    middle = Polygon([at(9.0, -3.2), at(9.0, 3.2), at(54.0, 3.2), at(54.0, -3.2)])
+    spots = unary_union([Point(x, y).buffer(3.1, 10) for x, y in plane_trees(data, plaza)])
+    cobbles = middle.union(spots).intersection(paving).union(church_square.intersection(paving).intersection(lawn_free(lawn_area)))
+    inlay = wide.intersection(paving).difference(cobbles)
+    for i, j, cell in cells():
+        flat_top(bucket(i, j, plaza_mat), inlay.intersection(cell), CURB + INLAY_H)
+        flat_top(bucket(i, j, cobbles_m), cobbles.intersection(cell), CURB + INLAY_H)
 
     nodes = []
     for (i, j), mats in sorted(tiles.items()):
@@ -473,6 +630,58 @@ def add_rail_strip(bucket, tile_of, material, ax, ay, bx, by, half_w, h):
     quad = [world(ax + nx, ay + ny, h), world(bx + nx, by + ny, h), world(bx - nx, by - ny, h), world(ax - nx, ay - ny, h)]
     i, j = tile_of((ax + bx) / 2, (ay + by) / 2)
     bucket(i, j, material).add(quad, [0, 2, 1, 0, 3, 2], (0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
+# --- Umland --------------------------------------------------------------------------------------------------------
+
+WATER_LEVEL = -2.4       # Wasserspiegel des Rheins unter der Straße (wie WorldBounds.WATER_LEVEL)
+RIVER_WIDTH = 340.0
+FAR = 3000.0
+
+
+def build_far(data):
+    """far.glb: alles hinter dem Kartenrand. Dunkle Fläche knapp unter der Straße, der Rhein (über den Rand hinaus verlängert) mit
+    Kaimauern an beiden Ufern. Der Rhein liegt tiefer, deshalb hat die Fläche dort ein Loch."""
+    ground = Bucket(Material("asphalt", (1, 1, 1, 1), roughness=0.95))
+    river_b = Bucket(Material("river", (0.05, 0.07, 0.06, 1), roughness=0.2))
+    wall_b = Bucket(Material("quay", (0.30, 0.285, 0.265, 1), roughness=0.95))
+    shores = []
+    for w in data["water"]:
+        pts = list(to_poly(w).exterior.coords)[:-1]
+        n = len(pts)
+        # Uferlinie: die Kanten, die nicht auf dem Kartenrand liegen, am Stück
+        start = next(k for k in range(n) if on_rim(*pts[k - 1], *pts[k]) and not on_rim(*pts[k], *pts[(k + 1) % n]))
+        line = [pts[start]]
+        k = start
+        while not on_rim(*pts[k % n], *pts[(k + 1) % n]):
+            line.append(pts[(k + 1) % n])
+            k += 1
+        if line[0][1] < line[-1][1]:
+            line.reverse()                                   # von Norden nach Süden
+        shores.append(line)
+    river = Polygon()
+    for line in shores:
+        def beyond(p, q, reach=FAR):
+            d = math.hypot(p[0] - q[0], p[1] - q[1])
+            return p[0] + (p[0] - q[0]) / d * reach, p[1] + (p[1] - q[1]) / d * reach
+        mid = line[len(line) // 2]
+        full = [beyond(line[0], mid), *line, beyond(line[-1], mid)]
+        other = [(x + RIVER_WIDTH, y) for x, y in full]
+        river = river.union(Polygon(full + other[::-1]))
+        for bank, sign in ((full, 1), (other, -1)):
+            for (ax, ay), (bx, by) in zip(bank, bank[1:]):
+                ln = math.hypot(bx - ax, by - ay)
+                nx, ny = -(by - ay) / ln * sign, (bx - ax) / ln * sign           # zeigt zum Wasser (Osten bzw. Westen)
+                p = [world(ax, ay, WATER_LEVEL - 1), world(bx, by, WATER_LEVEL - 1), world(bx, by, CURB), world(ax, ay, CURB)]
+                a_, b_, c_ = (np.array(v) for v in p[:3])
+                tri = [0, 1, 2, 0, 2, 3] if np.dot(np.cross(b_ - a_, c_ - a_), (nx, 0, -ny)) > 0 else [0, 2, 1, 0, 3, 2]
+                wall_b.add(p, tri, (nx, 0, -ny))
+    land = box(-FAR, -FAR, FAR, FAR).difference(river).difference(BOUNDS.buffer(-6, join_style="mitre"))
+    flat_top(ground, land, -0.05)
+    flat_top(river_b, river.intersection(box(-FAR, -FAR, FAR, FAR)), WATER_LEVEL)
+    nodes = [Node("land", [ground.primitive()])] + ([Node("rhein", [river_b.primitive()]), Node("kai", [wall_b.primitive()])] if shores else [])
+    size = Writer().write(OUT_ASSETS / "far.glb", nodes, separate="all")
+    print(f"  far.glb {size / 1024:.0f} KB")
 
 
 # --- Häuser --------------------------------------------------------------------------------------------------------
@@ -505,18 +714,159 @@ def insert_crossings(ring_pts, tfun):
 
 
 BUILD_EXTRAS = {"doors": [], "walls": [], "slots": []}
-SHOPS_JSON = OUT_DATA / "shops.json"
-
-
-def load_shops_by_door() -> dict:
-    """Die Läden aus data/shops.json (macht tools/build_shops.py), je Tür: {(x, y): Laden}. Fehlt die Datei, gibt es
-    keine Schilder (und keine Auslage vor den Läden). Türen sind in Daten-Koordinaten (x Ost, y Nord), auf 2 Stellen gerundet."""
-    if not SHOPS_JSON.exists():
-        return {}
-    return {(round(s["door"][0], 2), round(s["door"][1], 2)): s for s in json.loads(SHOPS_JSON.read_text())["shops"]}
-
 GATE = {"x": -17.5, "y": 6.5, "angle_deg": 12.4, "width": 15.0, "depth": 11.0,
         "wing": {"x": -17.4, "z": -3.9, "length": 18.5, "depth": 3.4, "height": 6.4, "rot_deg": -21.7}}
+
+
+MANSARD_INSET = 1.25     # die Mansarde weicht so weit zurück ...
+MANSARD_RISE = 2.9       # ... und ist so hoch
+
+
+def wall_normal(part, p, q, ln):
+    """Richtung aus dem Haus heraus an der Wand p-q des Außenrings."""
+    nx, ny = (q[1] - p[1]) / ln, -(q[0] - p[0]) / ln
+    mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+    return (-nx, -ny) if part.contains(Point(mx + nx * 0.05, my + ny * 0.05)) else (nx, ny)
+
+
+def main_front(part, houses):
+    """Richtung (Einheitsvektor) der längsten Wand, die auf eine Straße schaut, oder None."""
+    pts = list(part.exterior.coords)[:-1]
+    best = None
+    for k in range(len(pts)):
+        a, b = pts[k], pts[(k + 1) % len(pts)]
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        if ln < 3.0 or (best is not None and ln <= best[0]):
+            continue
+        n = wall_normal(part, a, b, ln)
+        if houses.street_of(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), n) is not None:
+            best = (ln, np.array([(b[0] - a[0]) / ln, (b[1] - a[1]) / ln]))
+    return None if best is None else best[1]
+
+
+def plan_house(item, part, index, houses, number):
+    """Maße, Farben, Dach und Stil eines Hausteils (ohne Geometrie)."""
+    cx, cy = part.centroid.x, part.centroid.y
+    rng = random.Random(int(cx * 10) * 100003 + int(cy * 10) * 7 + index)
+    area = part.area
+    kind = item.get("kind", "")
+    if item.get("floors"):
+        floors = int(item["floors"])
+    elif item.get("height"):
+        floors = max(1, round((item["height"] - 0.8) / FLOOR))
+    elif kind in ("garages", "garage", "shed") or area < 40:
+        floors = 1
+    elif kind == "church":
+        floors = 7
+    else:
+        floors = rng.choice([4, 4, 5, 5, 5, 6])
+    special = houses.special.get(number, {})
+    floors = special.get("floors", floors)
+    if floors == 1:
+        eave = 3.2 if area < 60 else GROUND_FLOOR
+    else:
+        eave = GROUND_FLOOR + (floors - 1) * FLOOR
+    eave += 0.2
+
+    wall_rgb = srgb(WALL_COLORS[rng.randrange(len(WALL_COLORS))]) * rng.uniform(0.9, 1.05)
+    roof_rgb = srgb(ROOF_COLORS[rng.randrange(len(ROOF_COLORS))])
+    seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0   # Mitte eines Stücks von 1/1024: stabil gegen Rundung im Shader
+    kiosk = area < 30 and not item.get("floors") and not item.get("height")
+    if kiosk:
+        wall_rgb = srgb((92, 112, 98))
+        roof_rgb = srgb((58, 62, 60))
+    house_variant = int(seed * 1000) % 6
+    roof_type = item.get("roof") or rng.choice(["gabled", "flat", "gabled", "mansard", "flat"])
+    roof_type = special.get("roof", roof_type)
+    if "rgb" in special:
+        wall_rgb = srgb(special["rgb"])
+    style = PLAIN if kiosk else CHURCH if kind == "church" else special.get("style", guess_style(rng, floors, roof_type))
+    if style == BRICK and "rgb" not in special:
+        wall_rgb = srgb(rng.choice([(140, 74, 58), (122, 66, 54), (156, 92, 66), (110, 72, 62)]))
+    # Mansarde: steile dunkle Dachfläche rundum, oben flach. Nur auf Grundrissen, die nach innen versetzt noch ein Stück bleiben.
+    inner = part.buffer(-MANSARD_INSET, join_style="mitre") if roof_type in ("mansard", "gambrel") else None
+    mansard = inner is not None and inner.geom_type == "Polygon" and inner.area > 20.0 and floors >= 3 and not part.interiors \
+        and not inner.interiors
+    if roof_type in ("hipped", "gabled") or (roof_type in ("mansard", "gambrel") and not mansard):
+        roof_type = "gabled"
+    else:
+        roof_type = "flat"
+
+    obb = part.minimum_rotated_rectangle
+    rect_ratio = area / max(obb.area, 1e-6)
+    use_gable = roof_type == "gabled" and rect_ratio > 0.7 and area > 30 and floors >= 2
+    if not use_gable:
+        roof_type = "flat"
+    ring_pts = list(part.exterior.coords)[:-1]
+    if use_gable:
+        oc = np.asarray(obb.exterior.coords)[:-1]
+        e0, e1 = oc[1] - oc[0], oc[2] - oc[1]
+        long_e, short_e = (e0, e1) if np.linalg.norm(e0) >= np.linalg.norm(e1) else (e1, e0)
+        # In der Zeile läuft der First an der Straße entlang, auch wenn das Haus tiefer als breit ist.
+        street = main_front(part, houses)
+        if street is not None and floors >= 3:
+            along_long = abs(float(np.dot(long_e, street))) / float(np.linalg.norm(long_e))
+            if along_long < 0.6:
+                long_e, short_e = short_e, long_e
+        d = long_e / np.linalg.norm(long_e)           # Firstrichtung
+        nrm = np.array([-d[1], d[0]])
+        centre = oc.mean(axis=0)
+        half_w = np.linalg.norm(short_e) / 2
+        rise = min(half_w * math.tan(math.radians(36)), 5.2)
+        rise = max(rise, 1.6)
+
+        def tval(p, centre=centre, nrm=nrm):
+            return float((p[0] - centre[0]) * nrm[0] + (p[1] - centre[1]) * nrm[1])
+
+        def roof_h(p, tval=tval, half_w=half_w, rise=rise):
+            return rise * max(0.0, 1 - abs(tval(p)) / half_w)
+        top_of = lambda p: eave + roof_h(p)  # noqa: E731
+        top_flat = None
+    else:
+        rise = 0.0
+        top_flat = eave + (0.05 if mansard else 0.3)
+        top_of = lambda p: top_flat  # noqa: E731
+    h = SimpleNamespace(item=item, part=part, index=index, floors=floors, eave=eave, cx=cx, cy=cy, rng=rng, kind=kind, area=area,
+                        wall_rgb=wall_rgb, roof_rgb=roof_rgb, seed=seed, kiosk=kiosk, variant=house_variant, use_gable=use_gable,
+                        mansard=inner if mansard else None, style=style, top_of=top_of, top_flat=top_flat, rise=rise, fronts={})
+    if use_gable:
+        h.tval, h.roof_h, h.half_w, h.centre, h.nrm, h.d, h.long_e = tval, roof_h, half_w, centre, nrm, d, long_e
+    return h
+
+
+def add_mansard(roof_b, h, instances):
+    """Steile Dachfläche zwischen Traufe und dem nach innen versetzten Umriss, Gauben über den Straßenwänden. Gibt die Höhe oben zurück."""
+    low, high = h.eave + 0.05, h.eave + 0.05 + MANSARD_RISE
+    outer = h.part.exterior
+    for piece in polygons(h.part.difference(h.mansard)):
+        verts, idx = triangulate(piece)
+        pos = np.array([world(x, y, low if outer.distance(Point(x, y)) < MANSARD_INSET * 0.5 else high) for x, y in verts], np.float32)
+        for t in idx.reshape(-1, 3):
+            a, b, c = pos[t]
+            n = np.cross(b - a, c - a)
+            if np.linalg.norm(n) < 1e-6:
+                continue
+            if n[1] < 0:
+                t, n = t[[0, 2, 1]], -n
+            n = n / np.linalg.norm(n)
+            side = np.array([-n[2], 0.0, n[0]])
+            side = side / max(np.linalg.norm(side), 1e-6)
+            roof_b.add(pos[t], [0, 1, 2], tuple(n), col=np.array([*h.roof_rgb, 1.0], np.float32),
+                       uv=[(float(np.dot(pos[k], side)), float(pos[k][1])) for k in t])
+    pts = list(outer.coords)[:-1]
+    for k, _street in h.fronts.items():
+        a, b = pts[k], pts[(k + 1) % len(pts)]
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        if ln < 5.0:
+            continue
+        nx, ny = wall_normal(h.part, a, b, ln)
+        count = int((ln - 2.0) // 2.9)
+        for m in range(count):
+            f = (m + 0.5) / count
+            f = (1.0 + (ln - 2.0) * f) / ln
+            x, y = a[0] + (b[0] - a[0]) * f - nx * 0.4, a[1] + (b[1] - a[1]) * f - ny * 0.4
+            instances.append((fg.KIND["dormer"], x, low + 0.75, -y, math.atan2(nx, -ny), 1.0))
+    return high
 
 
 def build_buildings(data, skip_names):
@@ -526,8 +876,6 @@ def build_buildings(data, skip_names):
     tiles = {}
     footprints = []
     instances = []      # Fenster, Türen, Gauben: (Art, x, y, z, Drehung, Breitenfaktor)
-    shops = []          # Schilder: [Name, x, y, z, nx, nz, Breite, Schriftfarbe, Schildfarbe]
-    shop_by_door = load_shops_by_door()
     all_parts = []
     for it in data["buildings"]:
         if it.get("name") in skip_names:
@@ -536,7 +884,6 @@ def build_buildings(data, skip_names):
         if not pl.is_empty and pl.area >= 4:
             all_parts.extend(polygons(pl))
     part_tree = STRtree(all_parts)
-    shop_rng = random.Random(77)
 
     def exposed(part, mx, my, nx, ny):
         """Wand mit freiem Blick nach außen (nicht an ein Nachbarhaus gebaut)."""
@@ -549,7 +896,11 @@ def build_buildings(data, skip_names):
     def bucket(i, j, mat):
         return tiles.setdefault((i, j), {}).setdefault(mat.name, Bucket(mat))
 
-    stats = {"gable": 0, "flat": 0}
+    # Erster Durchgang: Maße, Dach und Stil je Haus und welche Wand an welcher Straße liegt; dann die Läden der Soll-Liste auf die
+    # Straßenwände verteilen (houses.py). Zweiter Durchgang: die Geometrie.
+    stats = {"gable": 0, "flat": 0, "mansard": 0}
+    houses = Houses(all_parts, data["roads"])
+    plans, front_walls = [], []
     for index, item in enumerate(data["buildings"]):
         if item.get("name") in skip_names:
             continue
@@ -557,69 +908,41 @@ def build_buildings(data, skip_names):
         if poly.is_empty or poly.area < 4:
             continue
         for part in polygons(poly):
-            cx, cy = part.centroid.x, part.centroid.y
-            rng = random.Random(int(cx * 10) * 100003 + int(cy * 10) * 7 + index)
-            area = part.area
-            kind = item.get("kind", "")
-            if item.get("floors"):
-                floors = int(item["floors"])
-            elif item.get("height"):
-                floors = max(1, round((item["height"] - 0.8) / FLOOR))
-            elif kind in ("garages", "garage", "shed") or area < 40:
-                floors = 1
-            elif kind == "church":
-                floors = 7
-            else:
-                floors = rng.choice([4, 4, 5, 5, 5, 6])
-            if floors == 1:
-                eave = 3.2 if area < 60 else GROUND_FLOOR
-            else:
-                eave = GROUND_FLOOR + (floors - 1) * FLOOR
-            eave += 0.2
+            h = plan_house(item, part, index, houses, len(plans))
+            pts = list(part.exterior.coords)[:-1]
+            if h.use_gable:
+                pts = insert_crossings(pts, h.tval)
+            for k in range(len(pts)):
+                a, b = pts[k], pts[(k + 1) % len(pts)]
+                ln = math.hypot(b[0] - a[0], b[1] - a[1])
+                if ln < 1.8:
+                    continue
+                n = wall_normal(part, a, b, ln)
+                mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                if not exposed(part, *mid, *n):
+                    continue
+                hit = houses.street_of(mid, n)
+                if hit is not None:
+                    h.fronts[k] = hit[0]
+                    front_walls.append(((len(plans), k), a, b, hit[0], len(plans)))
             footprints.append(list(map(float, np.round(np.asarray(part.exterior.coords)[:-1].flatten(), 2))))
-
-            wall_rgb = srgb(WALL_COLORS[rng.randrange(len(WALL_COLORS))]) * rng.uniform(0.9, 1.05)
-            roof_rgb = srgb(ROOF_COLORS[rng.randrange(len(ROOF_COLORS))])
-            seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0   # Mitte eines Stücks von 1/1024: stabil gegen Rundung im Shader
-            kiosk = area < 30 and not item.get("floors") and not item.get("height")
-            if kiosk:
-                wall_rgb = srgb((92, 112, 98))
-                roof_rgb = srgb((58, 62, 60))
-            house_variant = int(seed * 1000) % 6
-            roof_type = item.get("roof") or rng.choice(["gabled", "flat", "gabled", "mansard", "flat"])
-            if roof_type in ("hipped", "mansard", "gabled"):
-                roof_type = "gabled"
-            else:
-                roof_type = "flat"
-
-            obb = part.minimum_rotated_rectangle
-            rect_ratio = area / max(obb.area, 1e-6)
-            use_gable = roof_type == "gabled" and rect_ratio > 0.7 and area > 30 and floors >= 2
-            if not use_gable:
-                roof_type = "flat"
-            ring_pts = list(part.exterior.coords)[:-1]
+            plans.append(h)
+    # Welcher Laden an welcher Wand steht, rechnet shop_walls.py (Auftrag 56, Teil 2): Unter den fertigen Ladenfronten gibt es keine
+    # Schaufenster, Türen und Kleinteile aus dem Fassadenbausatz. `cover`: Wand -> [(von, bis)] in Metern.
+    shop_slots, cover = shop_walls.plan(houses, front_walls, [h.eave for h in plans])
+    BUILD_EXTRAS["slots"] = shop_slots
+    BUILD_EXTRAS["doors"] = shop_walls.door_list(shop_slots)
+    BUILD_EXTRAS["eaves"] = [(h.floors, h.eave) for h in plans]
+    print(f"  {len(plans)} Hausteile, {len(front_walls)} Straßenwände")
+    for number, h in enumerate(plans):
+        if True:
+            item, part, index, floors, eave = h.item, h.part, h.index, h.floors, h.eave
+            cx, cy, rng, kind, area = h.cx, h.cy, h.rng, h.kind, h.area
+            wall_rgb, roof_rgb, seed, kiosk, house_variant = h.wall_rgb, h.roof_rgb, h.seed, h.kiosk, h.variant
+            use_gable, mansard, style = h.use_gable, h.mansard, h.style
+            top_of, top_flat, rise = h.top_of, h.top_flat, h.rise
             if use_gable:
-                oc = np.asarray(obb.exterior.coords)[:-1]
-                e0, e1 = oc[1] - oc[0], oc[2] - oc[1]
-                long_e, short_e = (e0, e1) if np.linalg.norm(e0) >= np.linalg.norm(e1) else (e1, e0)
-                d = long_e / np.linalg.norm(long_e)           # Firstrichtung
-                nrm = np.array([-d[1], d[0]])
-                centre = oc.mean(axis=0)
-                half_w = np.linalg.norm(short_e) / 2
-                rise = min(half_w * math.tan(math.radians(36)), 5.2)
-                rise = max(rise, 1.6)
-
-                def tval(p, centre=centre, nrm=nrm):
-                    return float((p[0] - centre[0]) * nrm[0] + (p[1] - centre[1]) * nrm[1])
-
-                def roof_h(p, tval=tval, half_w=half_w, rise=rise):
-                    return rise * max(0.0, 1 - abs(tval(p)) / half_w)
-                top_of = lambda p: eave + roof_h(p)  # noqa: E731
-                top_flat = None
-            else:
-                rise = 0.0
-                top_flat = eave + 0.3
-                top_of = lambda p: top_flat  # noqa: E731
+                tval, roof_h, half_w, centre, nrm, d, long_e = h.tval, h.roof_h, h.half_w, h.centre, h.nrm, h.d, h.long_e
 
             i, j = tile_of(cx, cy)
             wall_b = bucket(i, j, facade)
@@ -663,51 +986,40 @@ def build_buildings(data, skip_names):
                     if np.dot(np.cross(b - a, c - a), n3) < 0:
                         tri = [0, 2, 1, 0, 3, 2]
                     col = np.array([*wall_rgb, min(eave / 32.0, 1.0)], np.float32)
+                    # Wände mit Laden malt der Shader wie eine gewöhnliche Hauswand; die Front davor bringt alles mit.
+                    street = h.fronts.get(k) if ri == 0 else None
+                    fronts_here = cover.get((number, k), []) if ri == 0 else []
+                    seed = wall_seed(h.seed, False)
                     wall_b.add(verts, tri, n3, col=col,
                                uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                               uv2=[(seed, round(ln, 3))] * 4)
+                               uv2=[(style + seed, round(ln, 3))] * 4)
                     # Echte Geometrie nur an freien Außenwänden
-                    if ri == 0 and ln >= 1.8 and exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny):
+                    if ri == 0 and ln >= 1.8 and (street is not None or exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny)):
                         out_g = (nx, -ny)
-                        found, is_shop = fg.wall_instances(p, q, round(ln, 3), out_g, seed, eave, house_variant, kiosk)
-                        instances.extend(found)
-                        # Türen für die Türzonen (zones.py): echte Türen, bei Läden die mittlere Achse als Eingang.
-                        door_kinds = (fg.KIND["door_a"], fg.KIND["door_b"])
-                        shop_kinds = (fg.KIND["shop_a"], fg.KIND["shop_b"], fg.KIND["shop_c"])
-                        ground = [f for f in found if f[2] == 0.0]
-                        entrances = [f for f in ground if f[0] in door_kinds]
-                        if is_shop and ground:
-                            entrances = [f for f in ground if f[0] in shop_kinds][len([f for f in ground if f[0] in shop_kinds]) // 2:][:1]
-                        for f in entrances:
-                            BUILD_EXTRAS["doors"].append([round(f[1], 2), round(-f[3], 2), round(nx, 3), round(ny, 3)])
-                        # Erdgeschoss-Wände für die Ladenfronten (shopfront.py): Lage der Tür und der Fenster längs der Wand.
                         ux_, uy_ = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
                         along = lambda f: (f[1] - p[0]) * ux_ + (-f[3] - p[1]) * uy_
-                        # Der Laden an dieser Tür (shops.json: echte Lage, erfundener Name). Ohne Eintrag: kein Schild, keine Auslage.
-                        door_xy = (round(entrances[0][1], 2), round(-entrances[0][3], 2)) if entrances else None
-                        found_shop = shop_by_door.get(door_xy)
-                        if door_xy is not None:
-                            # Jede Wand mit Tür ist ein möglicher Platz für einen Laden (build_shops.py liest das aus placement.json).
-                            BUILD_EXTRAS["slots"].append({"x": door_xy[0], "y": door_xy[1], "n": [round(nx, 3), round(ny, 3)],
-                                                          "ln": round(ln, 2), "shop": bool(is_shop), "kiosk": bool(kiosk)})
-                        BUILD_EXTRAS["walls"].append({
-                            "p": (round(p[0], 2), round(p[1], 2)), "q": (round(q[0], 2), round(q[1], 2)), "n": (nx, ny),
-                            "shop": bool(is_shop), "name": found_shop["name"] if found_shop else None,
-                            "kind": found_shop["kind"] if found_shop else None, "kiosk": bool(kiosk),
-                            "door": [round(along(f), 2) for f in entrances],
-                            "windows": [round(along(f), 2) for f in ground if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
-                        if found_shop:
-                            # Schild: über der Tür; an Schaufenster-Wänden im Schildband (3,37 m), sonst zwischen Erdgeschoss
-                            # und erstem Stock (3,0 m).
-                            shops.append([found_shop["name"], round(door_xy[0] + nx * 0.24, 2), 3.37 if is_shop else 3.0,
-                                          round(-(door_xy[1] + ny * 0.24), 2), round(nx, 3), round(-ny, 3), round(ln - 1.0, 1),
-                                          found_shop["sign"]["text"], found_shop["sign"]["bg"]])
+                        found, _ = fg.wall_instances(p, q, round(ln, 3), out_g, seed, eave, house_variant, kiosk, bands=style in BAND_STYLES)
+                        found = [f for f in found if f[2] > 0.0 or not any(a_ - 0.75 < along(f) < b_ + 0.75 for a_, b_ in fronts_here)]
+                        if street is not None and style != CHURCH:
+                            instances.extend(found)      # Hofwände und Seiten malt der Shader, ohne eigene Rahmen
+                            ground = [f for f in found if f[2] == 0.0]
+                            for f in ground:             # Haustüren für die Türzonen (zones.py); Ladentüren stehen schon in der Liste
+                                if f[0] in (fg.KIND["door_a"], fg.KIND["door_b"]):
+                                    BUILD_EXTRAS["doors"].append([round(f[1], 2), round(-f[3], 2), round(nx, 3), round(ny, 3)])
+                            for t0, t1 in shop_walls.free_spans(fronts_here, ln):        # Kleinteile nur neben den Ladenfronten
+                                here = [f for f in ground if t0 <= along(f) < t1]
+                                BUILD_EXTRAS["walls"].append({
+                                    "p": (round(p[0] + ux_ * t0, 2), round(p[1] + uy_ * t0, 2)),
+                                    "q": (round(p[0] + ux_ * t1, 2), round(p[1] + uy_ * t1, 2)), "n": (nx, ny),
+                                    "shop": False, "kind": None, "kiosk": bool(kiosk),
+                                    "door": [round(along(f) - t0, 2) for f in here if f[0] in (fg.KIND["door_a"], fg.KIND["door_b"])],
+                                    "windows": [round(along(f) - t0, 2) for f in here if f[0] in (fg.KIND["win_gr_w"], fg.KIND["win_gr_d"])]})
                         par = False
                         if use_gable:
                             par = abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) / ln > 0.9
-                        if ln >= 3.0 and (par or not use_gable):
-                            for c_, sz_, yaw_, col_ in fg.trim_boxes(None, p, q, ln, out_g, eave, wall_rgb, par,
-                                                                     not use_gable):
+                        if ln >= 3.0 and (street is not None or ln >= 6.0) and (par or not use_gable):
+                            for c_, sz_, yaw_, col_ in fg.trim_boxes(None, p, q, ln, out_g, eave, wall_rgb, par or mansard is not None,
+                                                                     not use_gable and mansard is None):
                                 tb = Soup()
                                 tb.box(trim_m, c_, sz_, yaw=yaw_, color=col_, skip=("-y",))
                                 for pr in tb.primitives():
@@ -754,7 +1066,9 @@ def build_buildings(data, skip_names):
                             instances.append((fg.KIND["dormer"], float(pxy[0]), eave + rise * 0.5, float(-pxy[1]),
                                               math.atan2(out_x, out_z), 1.0))
             else:
-                for piece in polygons(part):
+                if mansard is not None:
+                    top_flat = add_mansard(roof_b, h, instances)
+                for piece in polygons(part if mansard is None else mansard):
                     verts, idx = triangulate(piece)
                     pos = np.array([world(x, y, top_flat) for x, y in verts], np.float32)
                     tri = idx.reshape(-1, 3)
@@ -763,7 +1077,7 @@ def build_buildings(data, skip_names):
                     tri[flip] = tri[flip][:, [0, 2, 1]]
                     roof_b.add(pos, tri, (0, 1, 0), col=np.array([*(roof_rgb * 0.8), 0.0], np.float32),
                                uv=[(x, y) for x, y in verts])
-                stats["flat"] += 1
+                stats["flat" if mansard is None else "mansard"] += 1
 
     nodes = []
     for (i, j), mats in sorted(tiles.items()):
@@ -772,8 +1086,7 @@ def build_buildings(data, skip_names):
     arr = np.asarray(instances, np.float32).reshape(-1, 6)
     (OUT_DATA / "facade_instances.bin").write_bytes(arr.tobytes())
     fg.write_kit(Writer, OUT_ASSETS / "facade_kit.glb")
-    BUILD_EXTRAS["shops"] = shops
-    print(f"  Fassadenteile: {len(arr)} Instanzen, {len(shops)} Schilder")
+    print(f"  Fassadenteile: {len(arr)} Instanzen")
     size = Writer().write(OUT_ASSETS / "buildings.glb", nodes, separate="all")
     print(f"  buildings.glb {size / 1024:.0f} KB, {len(footprints)} Häuser, {stats}")
     return footprints
@@ -781,8 +1094,10 @@ def build_buildings(data, skip_names):
 
 # --- Begehbare Fläche ----------------------------------------------------------------------------------------------
 
-def build_walkable(walk, buildings_union, blocked):
+def build_walkable(walk, buildings_union, blocked, min_part=0.0):
     area = walk.difference(buildings_union.buffer(0.35)).difference(blocked).buffer(-0.01).buffer(0.01)
+    if min_part > 0.0:
+        area = unary_union([p for p in polygons(area) if p.area >= min_part]).simplify(0.08)
     mat = Material("walkable", (1, 1, 1, 1))
     b = Bucket(mat)
     flat_top(b, area, CURB)
@@ -817,12 +1132,49 @@ def parking_sides(road):
     return []
 
 
+def tidy_up(placement, track, carriage, walls):
+    """Reste, die die Regeln beim Aufstellen nicht sehen: Parker aufeinander (Straßenecken) oder im Gleis, Bäume auf der Fahrbahn
+    (Lage aus den Kartendaten), Bänke an einer Hausecke, die nicht von der Wand wegschauen."""
+    kept, rects = [], []
+    for c in placement["cars"]:
+        rect = car_rect(c)
+        if rect.intersects(track) or any(rect.intersects(o) for o in rects if o.distance(rect) < 0.01):
+            continue
+        kept.append(c)
+        rects.append(rect)
+    trunks = STRtree([Point(t["x"], t["y"]) for t in placement["trees"]])
+    placement["props"] = [p for p in placement["props"] if p["model"] in ("lantern", "drain", "manhole")
+                          or not len(trunks.query(Point(p["x"], p["y"]).buffer(0.95), predicate="intersects"))]
+    poles = STRtree([Point(p["x"], p["y"]) for p in placement["props"] if p["model"] == "lantern"])
+    placement["props"] = [p for p in placement["props"] if p["model"] != "bikestand"
+                          or not len(poles.query(Point(p["x"], p["y"]).buffer(0.75), predicate="intersects"))]
+    trees = [t for t in placement["trees"] if not carriage.intersects(Point(t["x"], t["y"]).buffer(0.4))]
+
+    def bench_ok(p):
+        if p["model"] != "bench":
+            return True
+        pt = Point(p["x"], p["y"])
+        if walls.distance(pt) >= 1.2:
+            return True
+        q = nearest_points(walls, pt)[0]
+        nl = math.hypot(pt.x - q.x, pt.y - q.y) or 1.0
+        return ((pt.x - q.x) * math.cos(p["yaw"]) + (pt.y - q.y) * math.sin(p["yaw"])) / nl >= 0.97
+    props = [p for p in placement["props"] if bench_ok(p)]
+    print(f"  Aufgeräumt: {len(placement['cars']) - len(kept)} Autos, {len(placement['trees']) - len(trees)} Bäume, "
+          f"{len(placement['props']) - len(props)} Bänke")
+    placement["cars"], placement["trees"], placement["props"] = kept, trees, props
+
+
 def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops):
     rng = random.Random(7)
     paint_rng = random.Random(4711)   # eigener Strom: neue Farben verschieben die Lage der Autos nicht
     roads = [(r, LineString(list(zip(r["line"][0::2], r["line"][1::2])))) for r in data["roads"]]
     all_lines = STRtree([l for _, l in roads])
-    bounds = box(-HALF + 2, -HALF + 2, HALF - 2, HALF - 2)
+    bounds = BOUNDS.buffer(-2, join_style="mitre")
+    size_factor = BOUNDS.area / (440.0 * 440.0)      # Stückzahlen je Fläche, geeicht am ersten Ausschnitt
+    walk_lamp, walk_item, walk_tree = walkable.buffer(-0.2), walkable.buffer(-0.4), walkable.buffer(0.2)
+    for g_ in (walk_lamp, walk_item, walk_tree):
+        shapely.prepare(g_)
     buildings_u = unary_union(building_polys)
     btree = STRtree(building_polys)
     ax_, ay_, ang = plaza["axis"]["x"], plaza["axis"]["y"], math.radians(plaza["axis"]["angle_deg"])
@@ -833,6 +1185,12 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     placement = {"cars": [], "props": [], "trees": []}
     rails = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
     rail_zone = unary_union([r.buffer(3.2) for r in rails])
+
+    def lane_gap(x, y):
+        """Abstand zur nächsten Fahrbahnkante (negativ: auf der Fahrbahn)."""
+        p = Point(x, y)
+        near = [roads[k] for k in all_lines.query(p.buffer(12.0)) if roads[k][0]["class"] in VEHICLE_CLASSES]
+        return min((ln.distance(p) - r["width"] / 2 for r, ln in near), default=9.0)
 
     # Parkende Autos entlang der Straßen mit Parkstreifen. yaw ist die Fahrtrichtung in Daten-Koordinaten (Radiant).
     def car_ok(x, y):
@@ -893,28 +1251,19 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                 for s in (flip, -flip) if road["class"] in ("primary", "secondary") else (flip,):
                     x, y = a.x + uy * off * s, a.y - ux * off * s
                     p = Point(x, y)
-                    if walkable.buffer(-0.2).contains(p) and bounds.contains(p) \
+                    if walk_lamp.contains(p) and bounds.contains(p) \
                             and all(math.hypot(x - lx, y - ly) > 14 for lx, ly in lamp_points):
                         lamp_points.append((x, y))
                         placement["props"].append({"model": "lantern", "x": round(x, 2), "y": round(y, 2),
-                                                   "yaw": round(math.atan2(-uy * s, -ux * s) , 3)})
+                                                   "yaw": round(math.atan2(ux * s, -uy * s), 3)})      # zur Straße
                 flip = -flip
             d += step
 
     # Platz: Bänke, Mülleimer, Kübel, Fahrradbügel, Poller, Laternen aus den Plänen des Browser-Spiels.
-    for bench in plaza["benches"]:
-        x, y = at(*bench["at"])
-        fx, fy = at(*bench["face"])
-        placement["props"].append({"model": "bench", "x": round(x, 2), "y": round(y, 2),
-                                   "yaw": round(math.atan2(fy - y, fx - x), 3)})
     for s, t in plaza["bins"]:
         x, y = at(s, t)
         placement["props"].append({"model": "litter", "x": round(x, 2), "y": round(y, 2), "yaw": 0})
-    for pl in plaza["planters"]:
-        x, y = at(*pl["at"])
-        placement["props"].append({"model": pl["model"], "x": round(x, 2), "y": round(y, 2),
-                                   "yaw": round(ang, 3)})
-    for row in plaza["bike_rows"] + plaza["bollard_rows"]:
+    for row in plaza["bike_rows"]:
         model = "bikestand" if row in plaza["bike_rows"] else "bollard"
         (s0, t0), (s1, t1) = row["from"], row["to"]
         n = max(1, int(round(math.hypot(s1 - s0, t1 - t0) / row["step"])))
@@ -925,8 +1274,41 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                        "yaw": round(ang + math.pi / 2 if model == "bikestand" else 0, 3)})
     for s, t in plaza["lamps"]:
         x, y = at(s, t)
-        placement["props"].append({"model": "lantern", "x": round(x, 2), "y": round(y, 2), "yaw": 0})
+        if not walk_lamp.contains(Point(x, y)):
+            continue
+        tx, ty = at(s, 0.0)
+        placement["props"].append({"model": "lantern", "x": round(x, 2), "y": round(y, 2), "yaw": round(math.atan2(ty - y, tx - x), 3)})
         lamp_points.append((x, y))
+    # Poller: am Rand zum Kreisel alle 3 m, an der Severinstraße beidseitig am Fahrbahnrand
+    cx, cy = square.ISLAND
+    for k in range(120):
+        t = 2 * math.pi * k / 120 * 2.6 / 2.4
+        if t > 2 * math.pi:
+            break
+        for r in (22.9, 23.5, 24.3):
+            x, y = cx + math.cos(t) * r, cy + math.sin(t) * r
+            if walk_item.contains(Point(x, y)) and 0.35 < math.sin(t) and lane_gap(x, y) > 0.35:
+                placement["props"].append({"model": "bollard", "x": round(x, 2), "y": round(y, 2), "yaw": 0})
+                break
+    severin = [ln for r, ln in roads if r.get("name") == "Severinstraße"]
+    for line in severin:
+        for side, step in ((1, 5.0), (-1, 7.5)):
+            for d in np.arange(2.5, line.length - 1.0, step):
+                a, b = line.interpolate(d), line.interpolate(min(d + 0.5, line.length))
+                ln = math.hypot(b.x - a.x, b.y - a.y) or 1.0
+                off = (SEVERIN_HALF + 0.45) * side
+                x, y = a.x - (b.y - a.y) / ln * off, a.y + (b.x - a.x) / ln * off
+                if y > 122 and walk_item.contains(Point(x, y)):
+                    placement["props"].append({"model": "bollard", "x": round(x, 2), "y": round(y, 2), "yaw": 0})
+    # Taxistand
+    t_line, t_s, t_width = taxi_lane(data)
+    for k in range(TAXI_RANK):
+        a, b = t_line.interpolate(t_s + 3.6 + k * 5.5), t_line.interpolate(t_s + 4.1 + k * 5.5)
+        ln = math.hypot(b.x - a.x, b.y - a.y)
+        ux, uy = (b.x - a.x) / ln, (b.y - a.y) / ln
+        lat = t_width / 2 + 1.02
+        placement["cars"].append({**placement["cars"][0], "model": "taxi", "bay": True, "x": round(a.x + uy * lat, 2), "y": round(a.y - ux * lat, 2),
+                                  "yaw": round(math.atan2(uy, ux), 3)})
 
     # Verteilte Kleinigkeiten auf dem Gehweg nahe Straßen: Mülleimer, Poller, Hydranten, Briefkästen, Bänke.
     extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4),
@@ -935,7 +1317,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     for model, count, wall_gap in extras:
         tries = 0
         n = 0
-        while n < count and tries < 4000:
+        while n < round(count * size_factor) and tries < 4000 * size_factor:
             tries += 1
             road, line = rng.choice(roads)
             if road["class"] not in ("secondary", "primary", "tertiary", "residential", "living_street"):
@@ -951,7 +1333,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
             off = road["width"] / 2 + 1.0
             x, y = a.x + uy * off * s, a.y - ux * off * s
             p = Point(x, y)
-            if not walkable.buffer(-0.4).contains(p) or not bounds.contains(p):
+            if not walk_item.contains(p) or not bounds.contains(p):
                 continue
             if any(math.hypot(x - qx, y - qy) < 6 for qx, qy in placed + lamp_points[:0]):
                 continue
@@ -964,21 +1346,38 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
 
     # Bäume aus den Kartendaten.
     tr = data["trees"]
+    planes = set(plane_trees(data, plaza))
+    bay = taxi_bay(data)
+    ring_north = LineString([(-44.0, -78.5), (-75.4, -58.4), (-118.6, -29.8), (-159.7, -1.9), (-199.7, 31.7)])
     for k in range(0, len(tr), 2):
         x, y = tr[k], tr[k + 1]
+        kind = tree_rng.randrange(5)
+        tall = round(tree_rng.uniform(8.0, 14.0), 2)
+        if (x, y) in planes:
+            kind, tall = 2, round(13.0 + tall * 0.25, 2)                       # Platanen am Platz
+        elif ring_north.distance(Point(x, y)) < 16 and (x + 100) * 0.55 + (y + 42) * 0.83 > 0:
+            kind, tall = 1, round(11.0 + tall * 0.45, 2)                       # Säulenpappeln am Karolingerring, Nordseite
+        elif bay.distance(Point(x, y)) < 0.8:
+            x, y = round(x - 0.565 * 2.9, 2), round(y - 0.825 * 2.9, 2)         # hinter die Taxis
+        elif box(*CHURCH_SQUARE).contains(Point(x, y)):
+            kind = 0                                                            # Linden am Severinskirchplatz
         p = Point(x, y)
         if not bounds.contains(p):
             continue
         if any(building_polys[m].distance(p) < 1.5 for m in btree.query(p.buffer(2.5))):
             continue
-        if not walkable.buffer(0.2).contains(p):
+        if not walk_tree.contains(p):
             continue
         if any(math.hypot(x - lx, y - ly) < 2.2 for lx, ly in lamp_points):
             continue
         # Höhe in Metern (8 bis 14 m, Stadtbäume); world_builder rechnet daraus den Maßstab je Art.
-        placement["trees"].append({"x": x, "y": y, "variant": tree_rng.randrange(5),
-                                   "height": round(tree_rng.uniform(8.0, 14.0), 2),
+        placement["trees"].append({"x": x, "y": y, "variant": kind,
+                                   "height": tall,
                                    "yaw": round(tree_rng.uniform(0, 6.283), 2)})
+
+    extra = more_trees(data, roads, buildings_u, walk, [(t["x"], t["y"]) for t in placement["trees"]], lamp_points)
+    placement["trees"] += extra
+    print(f"  Bäume: {len(placement['trees'])}, davon {len(extra)} in Grünanlagen und Alleen ergänzt")
 
     # Laternen nicht in Baumkronen (Lichtkegel und Mast): zu nahe Laternen entfallen.
     def crown(t):
@@ -1037,7 +1436,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     counts = place_clutter(placement, data["roads"], rails, walkable, building_polys, zones)
     print("  Kleinkram: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     # Grün: Grasbüschel, Büsche, Hecken, Efeu, dazu Gullydeckel auf der Fahrbahn (greenery.py).
-    gcounts = place_greenery(placement, data["roads"], walkable, box(-HALF, -HALF, HALF, HALF),
+    gcounts = place_greenery(placement, data["roads"], walkable, BOUNDS,
                              [to_poly(g) for g in data["green"]], building_polys)
     print("  Grün: " + ", ".join(f"{k} {v}" for k, v in sorted(gcounts.items())))
     # Regeln: nichts in Türzonen, der Gehweg bleibt neben jedem Ding mindestens 1,5 m frei (zones.py).
@@ -1046,6 +1445,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     roadside = carriage_u.union(unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]))
     dropped = enforce(placement, zones, roadside, buildings_u, lambda m: POLES.get(m, FURN_RADIUS.get(m, 0.4)), CAR_SIZE)
     print("  Regeln (Türzone, Gehweg 1,5 m): entfernt " + ", ".join(f"{k} {v}" for k, v in dropped.items()))
+    tidy_up(placement, unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]), carriage_u, buildings_u)
     placement["doors"] = BUILD_EXTRAS["doors"]
     # Ladenfronten und Feinheiten an den Erdgeschossen (shopfront.py), nach den Regeln oben.
     shop_items, shop_counts = shop_place(BUILD_EXTRAS["walls"], zones, roadside, buildings_u, walk, placement["props"], placement["trees"])
@@ -1053,8 +1453,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                               "ground": {k: [v[1], v[2]] for k, v in SHOP_GROUND.items()},
                               "items": [[SHOP_KINDS.index(k), x, y, h, yaw] for k, x, y, h, yaw in shop_items]}
     print("  Ladenfronten: " + ", ".join(f"{k} {v}" for k, v in sorted(shop_counts.items())))
-    placement["plaza"] = {"axis": plaza["axis"], "fountain": plaza["fountain"],
-                          "fountain_world": [round(v, 2) for v in at(*plaza["fountain"]["at"])]}
+    placement["plaza"] = {"axis": plaza["axis"]}
     placement["spawn"] = {"x": round(at(34, 5)[0], 2), "y": round(at(34, 5)[1], 2),
                           "yaw_look_at": [round(at(0, 0)[0], 2), round(at(0, 0)[1], 2)]}
     placement["gate"] = dict(GATE)
@@ -1063,7 +1462,11 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     placement["gate"]["arch"] = [round(v, 2) for xy in list(BUILD_EXTRAS["burg"]["arch"].exterior.coords)[:-1] for v in xy]
     placement["gate"]["block"] = [[round(v, 2) for xy in list(g.exterior.coords)[:-1] for v in xy]
                                   for g in (BUILD_EXTRAS["burg"]["block"].geoms if hasattr(BUILD_EXTRAS["burg"]["block"], "geoms") else [BUILD_EXTRAS["burg"]["block"]])]
-    placement["bounds"] = HALF
+    # Kartenfläche in Godot-Koordinaten (x0, z0, x1, z1); `bounds` ist die größte halbe Kante (für alte Werkzeuge).
+    placement["area"] = [AREA[0], -AREA[3], AREA[2], -AREA[1]]
+    placement["bounds"] = max(abs(v) for v in AREA)
+    placement["water"] = [[round(v, 2) for xy in list(p.exterior.coords)[:-1] for v in xy]
+                          for p in (to_poly(w) for w in data["water"])]
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
                           "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"]}
     return placement
@@ -1074,11 +1477,14 @@ def main():
     OUT_DATA.mkdir(parents=True, exist_ok=True)
     data = load_kiez()
     plaza = load_plaza()
-    bounds = box(-HALF, -HALF, HALF, HALF)
+    bounds = BOUNDS
+    # Das kleine Gebäude am Kreisel ist der Glaspavillon der U-Bahn: kommt als eigenes Modell (square.py)
+    data["buildings"] = [b for b in data["buildings"] if not to_poly(b).contains(Point(-4.5, -62.5))]
     axes = straighten_stop(data["roads"])
     print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
     walk, track = build_ground(data, plaza, bounds)
+    build_far(data)
     print("Haltestelle")
     stop_nodes, stops = build_stops(data["roads"], walk, bounds)
     size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes, separate="all")
@@ -1090,6 +1496,19 @@ def main():
     print("Begehbare Flaeche")
     blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"]]
                           + [Point(x, y).buffer(r + 0.1) for x, y, r in stops["taken"]])
+    # Platz und Wahrzeichen (square.py): eigene Modelle mit festen Körpern
+    solids = []
+    axis = plaza["axis"]["angle_deg"]
+    bench_node, bench_blocks = square.build_benches(plane_trees(data, plaza), axis, solids)
+    wall_green = [to_poly(g) for g in data["green"] if to_poly(g).contains(Point(-30.0, -1.0))][0]
+    wall_node, wall_blocks = square.build_low_wall(wall_green, solids, unary_union(building_polys + [
+        to_poly(b).buffer(0.6) for b in data["buildings"] if b.get("name") == "Severinstorburg"]))
+    square_nodes = [square.build_pavilion(axis, solids), square.build_stairs(solids), bench_node, wall_node,
+                    square.build_arc_lamp()] + square.build_landmarks(solids)
+    size = Writer().write(OUT_ASSETS / "square.glb", square_nodes, separate="all")
+    print(f"  square.glb {size / 1024:.0f} KB, {len(solids)} feste Körper")
+    blocked = blocked.union(unary_union([square.stair_blocks(), square.pavilion_poly(axis).buffer(0.35)]
+                                        + [b.buffer(0.2) for b in bench_blocks + wall_blocks]))
     # Severinstorburg: Grundriss der Daten plus Torbau sind nicht begehbar, nur die Durchfahrt (burg.py).
     burg_poly = [to_poly(b) for b in data["buildings"] if b.get("name") == "Severinstorburg"][0]
     burg = burg_geometry(GATE, burg_poly)
@@ -1099,16 +1518,26 @@ def main():
     print("Platzierung")
     placement = build_placement(data, plaza, walk, walkable, building_polys, random.Random(11), stops)
     placement["footprints"] = footprints
+    placement["solids"] = [[r, round(y0, 2), round(h, 2)] for r, y0, h in solids]
     size = Writer().write(OUT_ASSETS.parent / "props" / "shopfront.glb", shop_models(), separate=True)
     print(f"  shopfront.glb {size / 1024:.0f} KB")
-    placement["shops"] = BUILD_EXTRAS["shops"]
     placement["shop_slots"] = BUILD_EXTRAS["slots"]
     # Fassaden: Balkone, Schornsteine, Fallrohre (facade_extras.py), Geschosse wie in build_buildings.
     rail_lines = [LineString(list(zip(r["line"][0::2], r["line"][1::2]))) for r in data["roads"] if r["class"] == "rail"]
     facade, fcounts = place_facade(data["buildings"], {"Severinstorburg"}, to_poly, polygons, walkable, data["roads"],
-                                   rail_lines, building_polys, GROUND_FLOOR, FLOOR)
+                                   rail_lines, building_polys, GROUND_FLOOR, FLOOR, BUILD_EXTRAS["eaves"])
     placement["facade"] = facade
     print("  Fassaden: " + ", ".join(f"{k} {v}" for k, v in sorted(fcounts.items())))
+    # Netz der Gehwege erst jetzt schreiben, damit die Baumstämme ausgespart sind
+    trunks = [Point(t["x"], t["y"]).buffer(0.35, quad_segs=1) for t in placement["trees"]]
+    # und nur, wo jemand etwas zu suchen hat: an Straßen und Wegen, in Parks, auf dem Platz. Höfe hinter den Häusern sieht niemand; sie
+    # machten das Netz fünfmal so groß, und jede Wegsuche geht alle seine Flächen durch.
+    streets = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 7.5)
+                           for r in data["roads"] if r["class"] != "rail"]
+                          + [to_poly(g).buffer(1.0) for g in data["green"]]
+                          + [Polygon(list(zip(p[0::2], p[1::2]))).buffer(12) for p in stops["platforms"]]
+                          + [box(-60.0, -100.0, 50.0, 60.0), box(*CHURCH_SQUARE)])
+    build_walkable(walk.intersection(streets), unary_union(building_polys + [solid_burg]), unary_union([blocked] + trunks), 20.0)
     print("Pruefung")
     from check_placement import check, report
     problems = check(placement, data, walk, track, building_polys, to_poly)

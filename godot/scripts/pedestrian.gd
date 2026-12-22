@@ -531,13 +531,13 @@ func _watch_flee(delta: float) -> void:
 		_hops += 1
 		if _hops >= 2 and flee_from != Vector3.ZERO:
 			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
-		var hop_to := NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		var hop_to := NavPoints.closest(map, global_position + dir * minf(1.5 * _hops, 6.0))
 		# Leeres Netz liefert den Ursprung: nie dorthin springen, nur kurze Sätze erlauben
 		if _hops >= 3 and _flat_dist(hop_to, global_position) < 1.0:
 			# Der Satz brachte nichts (Kante des Netzes): reihum andere Richtungen probieren, bis ein Punkt wirklich woanders liegt
 			for k in 6:
 				var a := rng.randf() * TAU
-				var alt := NavigationServer3D.map_get_closest_point(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
+				var alt := NavPoints.closest(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
 				if _flat_dist(alt, global_position) >= 1.5:
 					hop_to = alt
 					break
@@ -562,7 +562,7 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 	for i in FLEE_CANDIDATES:
 		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
 		var want := global_position + away.rotated(Vector3.UP, ang) * dist
-		var p := NavigationServer3D.map_get_closest_point(map, want)
+		var p := NavPoints.closest(map, want)
 		var path := NavigationServer3D.map_get_path(map, global_position, p, true)
 		if path.size() < 2:
 			continue
@@ -576,7 +576,7 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 			best_score = score
 			best = p
 	if best == Vector3.ZERO:
-		best = NavigationServer3D.map_get_closest_point(map, global_position + away * dist)
+		best = NavPoints.closest(map, global_position + away * dist)
 	return best
 
 
@@ -595,7 +595,7 @@ func _pick_target(dist: float) -> void:
 		var away := (global_position - flee_from)
 		away.y = 0
 		wanted = global_position + away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * dist
-	var p := NavigationServer3D.map_get_closest_point(map, wanted)
+	var p := NavPoints.closest(map, wanted)
 	agent.target_position = p
 	if state != State.FLEE:
 		_walk_heading = atan2(p.z - global_position.z, p.x - global_position.x)
@@ -614,7 +614,7 @@ func _wander_angle(map: RID, dist: float) -> float:
 		if i == Balance.WANDER_CANDIDATES - 1 and rng.randf() < Balance.WANDER_UTURN_CHANCE:
 			a = base + PI + rng.randf_range(-0.4, 0.4)
 		var w := global_position + Vector3(cos(a), 0, sin(a)) * dist
-		var q := NavigationServer3D.map_get_closest_point(map, w)
+		var q := NavPoints.closest(map, w)
 		var reach := _flat_dist(q, global_position)
 		var score := reach - absf(wrapf(a - base, -PI, PI)) * Balance.WANDER_TURN_COST
 		if score > best_score:
@@ -725,7 +725,7 @@ func _begin_flee(shots := false) -> void:
 	flee_left = Balance.FLEE_TIME
 	if flee_min <= 0.0 and flee_from != Vector3.ZERO:
 		# Wer auf der Fahrbahn erschrickt (außerhalb des Gehweg-Netzes), flieht mit Zielwahl und Fortschrittswache bis auf den Gehweg und weiter
-		var np := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, global_position)
+		var np := NavPoints.closest(get_world_3d().navigation_map, global_position)
 		if _flat_dist(np, global_position) > 0.5:
 			flee_min = 30.0
 	_pick_target(rng.randf_range(25.0, 45.0))
@@ -1364,7 +1364,7 @@ func _fade_and_respawn() -> void:
 	blend.seq_time = -1.0
 	blend.seq = []
 	var map := get_world_3d().navigation_map
-	var p := NavPoints.random_point(map)
+	var p := NavPoints.random_point_near(map, global_position, 60.0, 200.0)       # Auftrag 56: in der Nähe, nicht irgendwo auf der Karte
 	global_position = p
 	collision_layer = 8
 	anim_tree.active = true

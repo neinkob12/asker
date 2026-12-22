@@ -11,7 +11,7 @@ Speichern.
 - **In der Welt** steht über jedem Ziel eine Lichtsäule mit Raute (auch durch Häuser sichtbar). Liegt das Ziel nicht im Bild, zeigt
   ein Pfeil am Bildrand die Richtung, daneben die Entfernung in Metern.
 - **Oben rechts** die Minikarte (dreht sich mit dem Blick, im Auto etwas weiter herausgezoomt). **M** öffnet die große Karte mit
-  Legende, **Tab** die Missions-Übersicht (laufende Mission mit allen Schritten, Angebote, Erledigtes, Kontakte mit Beziehung).
+  Legende, **L** die Missions-Übersicht (laufende Mission mit allen Schritten, Angebote, Erledigtes, Kontakte mit Beziehung).
   Beide halten das Spiel an, Esc oder dieselbe Taste schließt.
 - **Auftraggeber** sind Figuren in der Welt. Wer einen Auftrag hat, trägt eine goldene Raute auf der Karte. E öffnet das Angebot
   (wer, worum, Lohn, „Annehmen“ oder „Später“).
@@ -136,7 +136,7 @@ nach einem Stoß zurück an ihren Platz und kommt neu, wenn sie verschwindet. Si
 
 **Beziehung** von −100 bis 100: `relation(id)`, `add_relation(id, wert)`. Worte dazu: Feind, Abgeneigt, Kühl, Neutral, Bekannt,
 Vertraut, Freund. Eine Mission kann die Beziehung über `reward.relation`, `penalty.relation` ändern und über
-`requires.relation` davon abhängen. Die Übersicht (Tab) zeigt sie als Balken.
+`requires.relation` davon abhängen. Die Übersicht (L) zeigt sie als Balken.
 
 ## Orte
 

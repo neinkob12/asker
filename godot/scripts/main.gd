@@ -50,15 +50,18 @@ const SYSTEMS := [
 	["figures", "res://scripts/figures/figure_system.gd"],         # Figuren: Nacht und Nässe im Shader, Zusammenzucken, Galerie im Testmenü
 	["life", "res://scripts/life/ambient/life_system.gd"],         # Straßenleben: Wetter, Menschen am Platz, Tauben, Radio
 	["wanted", "res://scripts/wanted/wanted_system.gd"],           # Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55)
+	["deal", "res://scripts/deal/deal_system.gd"],                 # Handel: Ecken, Handy, Bestellungen, Lieferanten, kleine Aufträge (Auftrag 56)
 	["actions", "res://scripts/actions/actions_system.gd"],        # Aktionen: ausrauben, Taschendiebstahl, aus dem Auto schießen, werfen, Nahkampf (Auftrag 55)
+	["carfire", "res://scripts/carfire/carfire_system.gd"],        # Autos: zerschossener Motor raucht, brennt, explodiert (Auftrag 56)
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
+	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
 	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
 ]
-const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · Tab halten Auswahlrad, kurz letzte Waffe · M Karte · L Missionen · Z halten alles zeigen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
 var _lap_t := 0
@@ -86,7 +89,7 @@ func _ready() -> void:
 	_lap("Welt gebaut")
 	print("Welt gebaut: ", world.stats)
 	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
-	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
+	WorldBounds.build_edge(world)   # glatter Rand mit sichtbarem Bauzaun
 	Seats.build(world.placement, WorldBuilder.CURB)      # Sitzplätze auf den Bänken (für Passanten)
 
 	day_night = DayNight.new()
@@ -459,11 +462,22 @@ func _on_interact(target: Node) -> void:
 		menus.open_trade(session, ped)
 	elif target.is_in_group("dealer"):
 		shop_visited = true
-		menus.open_shop(target as Node3D)
+		_talk_supplier(target as Node3D)
 	else:
 		var it := Player.find_interactable(target)
 		if it != null:
 			it.call("interact", player)
+
+
+## Lieferant angesprochen (Auftrag 56). Hein redet mit jedem, die anderen erst mit Ruf oder Empfehlung.
+func _talk_supplier(who: Node3D) -> void:
+	var id := String(who.get_meta("supplier", "hein"))
+	if not Suppliers.is_met(id):
+		if not Suppliers.will_talk(id):
+			hud.toast("%s: „Kenn ich nicht. Verzieh dich.“" % Suppliers.def(id)["name"], "warn")
+			return
+		Suppliers.meet(id)
+	menus.open_shop(who, id)
 
 
 func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
@@ -697,8 +711,8 @@ func _dev_game_args() -> void:
 		var session := customers.start_trade(c)
 		menus.open_trade(session, c)
 		if args.has("offer"):
-			menus._price_slider.value = float(args["offer"])
-			menus._on_offer()
+			menus.trade.price_slider.value = float(args["offer"])
+			menus.trade.offer()
 	if args.has("tip"):
 		hud.show_tip(TIPS[int(args["tip"])][1], int(args["tip"]) + 1, TIPS.size())
 	if args.has("toast"):
@@ -716,18 +730,22 @@ func _on_request_enter(collider: Node) -> void:
 	var v: Vehicle
 	var source := "own"
 	var info := {}
+	var gone: Array[RID] = []          # Auftrag 56: die Kulisse, die gerade verschwindet, zählt nicht als Boden unter dem neuen Auto
+	if collider is CollisionObject3D and not collider is Vehicle:
+		gone.append((collider as CollisionObject3D).get_rid())
+	if collider is Vehicle and (collider as Vehicle).has_exploded:      # Auftrag 56: ausgebranntes Wrack
+		hud.toast("Da fährt nichts mehr.", "info")
+		return
 	if collider.has_meta("parked_car"):
 		info = world.take_parked(collider as StaticBody3D)
-		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"], Vector3.ZERO, gone)
 		source = "parked"
 	elif collider.has_method("hijack"):
 		# Fahrzeug des Verkehrs: gibt {model, paint, transform, velocity?, driver?} zurück und nimmt sich selbst heraus
 		info = collider.call("hijack")
 		if info.is_empty():
 			return
-		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
-		if info.has("velocity"):
-			v.linear_velocity = info["velocity"]
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
 		source = "traffic"
 	else:
 		v = collider as Vehicle
@@ -741,11 +759,12 @@ func _on_request_enter(collider: Node) -> void:
 	Events.send("vehicle_entered", {"vehicle": v, "source": source, "first_time": not info.is_empty(), "info": info})
 
 
-func spawn_vehicle(model: String, paint: Color, xf: Transform3D) -> Vehicle:
+## Auftrag 56: Das Auto entsteht in der Ruhelage seiner Federn auf dem gemessenen Boden (`Vehicle.place`), nicht mehr 25 cm darüber.
+func spawn_vehicle(model: String, paint: Color, xf: Transform3D, velocity := Vector3.ZERO, ignore: Array[RID] = []) -> Vehicle:
 	var v := Vehicle.new()
 	vehicles.add_child(v)
 	v.setup(model, paint)
-	v.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.25, 0))
+	v.place(xf, velocity, ignore)
 	v.set_night(day_night.night)
 	return v
 

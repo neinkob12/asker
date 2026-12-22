@@ -42,6 +42,21 @@ static func kind(id: String) -> Dictionary:
 	return _kinds.get(id, {})
 
 
+## Die Art eines Ladens mit seinen eigenen Öffnungszeiten (Feld `hours` in shops.json), wenn er welche hat.
+static func def_of(shop: Dictionary) -> Dictionary:
+	var k := kind(String(shop["kind"]))
+	if k.is_empty() or not shop.has("hours"):
+		return k
+	var own := k.duplicate()
+	own["hours"] = shop["hours"]
+	return own
+
+
+## Der Innenraum eines Ladens: ein eigener aus shops.json ("interior", etwa die Bäckerei mit Café) vor dem der Art.
+static func interior(shop: Dictionary, k: Dictionary) -> String:
+	return String(shop.get("interior", k.get("interior", "")))
+
+
 ## Die Öffnungszeit eines Wochentags (0 Montag … 6 Sonntag) als [auf, zu] in Stunden (zu über 24 = nach Mitternacht) oder [].
 static func window(k: Dictionary, weekday: int) -> Array:
 	var h: Dictionary = k.get("hours", {})

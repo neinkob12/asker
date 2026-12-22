@@ -4,7 +4,7 @@ extends RefCounted
 ## `main.gd` ruft `register(game)` einmal auf; die Einträge hängen sich über das Ereignis `cheats_collect` ein (docs/testmenue.md).
 ## Nichts davon gehört ins fertige Spiel, es ist nur zum Ausprobieren.
 
-const MAP_LIMIT := 225.0         # jenseits davon liegt ein Ladeninnenraum (weit abseits der Karte): dort nichts erzeugen
+const MAP_LIMIT := WorldArea.FAR         # jenseits davon liegt ein Ladeninnenraum (weit abseits der Karte): dort nichts erzeugen
 
 static var _model_index := 0
 static var _last_car: Node = null

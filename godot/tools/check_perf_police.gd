@@ -85,7 +85,10 @@ func _reserve() -> void:
 	o2.health -= 20.0
 	r.give(o2)
 	ok(o2.is_queued_for_deletion(), "ein Verletzter kommt nicht zurück, er wird freigegeben")
-	await _frames(WB.RESERVE_STEP_FRAMES * 7)
+	for i in WB.RESERVE_STEP_FRAMES * 14:         # davor kann gerade noch eine andere Art an der Reihe sein
+		await process_frame
+		if r.stock("beamter") == WB.OFFICER_RESERVE:
+			break
 	ok(r.stock("beamter") == WB.OFFICER_RESERVE, "die Lücke ist nachgebaut")
 
 

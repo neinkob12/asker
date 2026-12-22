@@ -64,6 +64,16 @@ func put_player(pos: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	pl.velocity = Vector3.ZERO
 
 
+## Stellt den Spieler 2 m vor eine Figur, dorthin, wo nichts dazwischen steht (Auftrag 56: neben Kalle steht jetzt ein Baum mit Bank).
+func face(figure: Node3D) -> void:
+	for i in 12:
+		var a := TAU * i / 12.0
+		put_player(figure.global_position + Vector3(sin(a), 0, cos(a)) * 2.0, a)
+		await frames(8)
+		if main.player.focus != "":
+			return
+
+
 func find_button(node: Node, text: String) -> Button:
 	if node is Button and (node as Button).text == text:
 		return node as Button
@@ -114,10 +124,11 @@ func _initialize() -> void:
 	var pl = main.player
 
 	print("Umrechnung Welt -> Karte")
-	ok(MapMath.world_to_image(-220, -220).is_equal_approx(Vector2(0, 0)), "Nordwestecke -> Bildpunkt (0, 0)")
-	ok(MapMath.world_to_image(220, 220).is_equal_approx(Vector2(1024, 1024)), "Südostecke -> (1024, 1024)")
-	ok(MapMath.world_to_image(0, 0).is_equal_approx(Vector2(512, 512)), "Mitte -> (512, 512)")
-	ok(MapMath.world_to_image(-220, 220).is_equal_approx(Vector2(0, 1024)), "Südwestecke -> (0, 1024)")
+	# Auftrag 56: die Karte ist mit der Südstadt gewachsen, die Ecken kommen aus `MapMath.AREA`
+	var area := MapMath.AREA
+	ok(MapMath.world_to_image(area.position.x, area.position.y).is_equal_approx(Vector2.ZERO), "Nordwestecke -> Bildpunkt (0, 0)")
+	ok(MapMath.world_to_image(area.end.x, area.end.y).is_equal_approx(MapMath.IMAGE_SIZE), "Südostecke -> %s" % MapMath.IMAGE_SIZE)
+	ok(MapMath.world_to_image(area.position.x, area.end.y).is_equal_approx(Vector2(0, MapMath.IMAGE_SIZE.y)), "Südwestecke -> (0, unten)")
 	ok(MapMath.image_to_world(MapMath.world_to_image(-11.0, 22.8)).is_equal_approx(Vector2(-11.0, 22.8)), "Rückrechnung stimmt")
 	var c := Vector2(100, 100)
 	var v := MapMath.to_view(Vector3(10, 0, 0), Vector3(10, 0, 10), 0.0, 2.0, c)
@@ -142,10 +153,10 @@ func _initialize() -> void:
 	for m in ["toast", "set_hint", "fade_to", "show_tip", "hide_tip", "set_clock", "refresh", "show_down", "set_gray", "set_speed",
 			"damage_flash", "set_help_text"]:
 		ok(main.hud.has_method(m), "Hud.%s bleibt" % m)
-	ok(main.hud.slot_top_left != null and sys.objective.get_parent() == main.hud.slot_top_left, "Ziel-Anzeige sitzt oben links")
-	ok(sys.minimap.get_parent().get_parent() == main.hud.slot_top_right, "Minikarte sitzt oben rechts")
+	ok(sys.objective.get_parent() == main.hud.slot_bottom_center, "Ziel-Zeile sitzt unten in der Mitte")
+	ok(sys.minimap.get_parent() == main.hud.slot_minimap, "Minikarte sitzt unten links")
 	ok(not sys.objective.visible, "ohne Mission ist die Ziel-Anzeige leer")
-	ok(InputMap.has_action("map") and InputMap.has_action("missions"), "Tasten M und Tab sind angemeldet")
+	ok(InputMap.has_action("map") and InputMap.has_action("missions"), "Tasten M und L sind angemeldet")
 	ok(root.get_node("Controls").help_lines.has("M   Karte"), "Tastenhilfe kennt M")
 
 	print("Kontakte und Angebot")
@@ -172,8 +183,7 @@ func _initialize() -> void:
 		ok(pos.distance_to(raw) < 6.0, "Ort '%s' liegt auf einem Gehweg (%.1f m von der Wunschstelle)" % [id, pos.distance_to(raw)])
 
 	print("Ansprechen (E) und Annehmen")
-	put_player(kalle.global_position + Vector3(0, 0, 2.0), 0.0)
-	await frames(8)
+	await face(kalle)
 	ok(pl.focus == "E  Mit Kalle Brandt reden", "E-Hinweis an Kalle (%s)" % pl.focus)
 	await press("interact")
 	await frames(3)
@@ -229,8 +239,7 @@ func _initialize() -> void:
 	ok(sys.stat("sales") == sales_before + 2, "Zähler sales zählt mit")
 	ok(sys.stat("sale_grams") >= 8, "Zähler sale_grams")
 	var dirty_before: float = GS.dirty
-	put_player(kalle.global_position + Vector3(0, 0, 2.0), 0.0)
-	await frames(8)
+	await face(kalle)
 	await press("interact")
 	await frames(3)
 	ok(main.menus.kind == "talk", "Kalle spricht (Gespräch offen)")
@@ -370,8 +379,7 @@ func _initialize() -> void:
 	await frames(2)
 	ok(not sys.is_done("t_talk"), "talk: falscher Kontakt zählt nicht")
 	var tilda: Node3D = sys.contacts.figure("tilda")
-	put_player(tilda.global_position + Vector3(0, 0, 2.0), 0.0)
-	await frames(8)
+	await face(tilda)
 	await press("interact")
 	await frames(3)
 	ok(main.menus.kind == "talk", "talk: Tilda spricht")
@@ -493,7 +501,7 @@ func _initialize() -> void:
 	ok(sys.stat("vehicles_entered") == v0 + 1 and sys.stat("cars_stolen") == stolen_before + 2, "vehicle_entered wird gezählt, geklaute extra")
 	ok(sys.stat("gibt_es_nicht") == 0, "unbekannter Zähler ist 0")
 
-	print("Karte (M) und Missionen (Tab)")
+	print("Karte (M) und Missionen (L)")
 	put_player(spot)
 	await frames(3)
 	await press("map")
@@ -503,17 +511,17 @@ func _initialize() -> void:
 	await frames(2)
 	ok(not main.menus.is_open() and not paused, "M schließt sie wieder, das Spiel läuft")
 	await press("missions")
-	ok(main.menus.kind == "missions" and paused, "Tab öffnet die Übersicht und hält das Spiel an")
+	ok(main.menus.kind == "missions" and paused, "L öffnet die Übersicht und hält das Spiel an")
 	await press("missions")
 	await frames(2)
-	ok(not main.menus.is_open() and not paused, "Tab schließt sie wieder")
+	ok(not main.menus.is_open() and not paused, "L schließt sie wieder")
 	await press("map")
 	await press("pause")
 	await frames(2)
 	ok(not main.menus.is_open() and not paused, "Esc schließt die Karte")
 	await press("map")
 	await press("missions")
-	ok(main.menus.kind == "map", "Tab im offenen Kartenfenster ändert nichts")
+	ok(main.menus.kind == "map", "L im offenen Kartenfenster ändert nichts")
 	main.menus.close()
 	await frames(3)
 

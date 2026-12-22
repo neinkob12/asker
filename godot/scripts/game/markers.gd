@@ -1,6 +1,6 @@
 class_name Markers
 extends Node
-## Marker für alle (Auftrag 54, Gerüst). Jedes System meldet `Events.send("marker_add", {id, pos | node, label, kind})` und
+## Marker für alle (Auftrag 54, Gerüst). Jedes System meldet `Events.send("marker_add", {id, pos | node, label, kind, icon?})` und
 ## `Events.send("marker_remove", {id})`; hier laufen sie zusammen. Minikarte und große Karte lesen `all()`.
 ## Missions-Marker (`kind == "mission"`) bekommen zusätzlich eine Lichtsäule mit Raute in der Welt (sichtbar auch durch Häuser)
 ## und am Bildrand einen Pfeil mit Entfernung, wenn sie nicht im Bild sind.
@@ -14,7 +14,7 @@ var overlay: MarkerOverlay
 var sys: Node
 var _time := 0.0
 
-const KINDS := ["mission", "shop", "police", "info"]
+const KINDS := ["mission", "shop", "police", "info", "customer", "supplier", "drop", "waypoint"]     # customer bis drop: Handel (Auftrag 56)
 const BEAM_ALPHA := 0.3
 const BEAM_FADE_NEAR := 3.0                # näher als das ist die Säule fast unsichtbar
 const BEAM_FADE_FAR := 15.0                # ab hier voll sichtbar
@@ -46,7 +46,7 @@ func add(d: Dictionary) -> void:
 	var kind := String(d.get("kind", "info"))
 	if not KINDS.has(kind):
 		kind = "info"
-	var item := {"id": id, "label": String(d.get("label", "")), "kind": kind}
+	var item := {"id": id, "label": String(d.get("label", "")), "kind": kind, "icon": String(d.get("icon", ""))}      # Auftrag 56: eigenes Symbol
 	if d.has("node") and d["node"] != null:
 		item["node"] = d["node"]
 	else:
@@ -77,7 +77,7 @@ func all() -> Array:
 	for id in _items:
 		var item: Dictionary = _items[id]
 		var p := _pos_of(item)
-		out.append({"id": id, "pos": p, "label": item["label"], "kind": item["kind"]})
+		out.append({"id": id, "pos": p, "label": item["label"], "kind": item["kind"], "icon": item["icon"]})
 	return out
 
 
@@ -132,13 +132,13 @@ func _sync_beam(id: String) -> void:
 	root.add_child(beam)
 	var gem := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.55
-	sphere.height = 1.5
+	sphere.radius = 0.24                            # Auftrag 56: klein und schlank, wächst mit der Entfernung (siehe `_process`)
+	sphere.height = 0.74
 	sphere.radial_segments = 4
 	sphere.rings = 2
 	gem.mesh = sphere
 	gem.name = "Raute"
-	gem.position.y = 3.2
+	gem.position.y = 2.7
 	gem.material_override = _glow(Color(color.r, color.g, color.b, 0.95))
 	gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(gem)
@@ -183,7 +183,9 @@ func _process(delta: float) -> void:
 		var gem := root.get_node_or_null("Raute") as Node3D
 		if gem != null:
 			gem.rotation.y = _time * 1.6
-			gem.position.y = 3.2 + sin(_time * 2.2) * 0.25
+			gem.position.y = 2.7 + sin(_time * 2.2) * 0.12
+			if sys != null:
+				gem.scale = Vector3.ONE * clampf(StepTypes.flat_distance(sys.player_pos(), root.global_position) / 14.0, 1.0, 3.0)
 
 
 func _exit_tree() -> void:
@@ -227,11 +229,11 @@ class MarkerOverlay extends Control:
 			var inside := not behind and sp.x > 90.0 and sp.x < rect.x - 90.0 and sp.y > 30.0 and sp.y < rect.y - 30.0
 			if inside:
 				if dist > GameBalance.MARKER_MIN_DISTANCE:
-					MapDraw.text(self, sp + Vector2(0, -22), String(m["label"]), 15, color, HORIZONTAL_ALIGNMENT_CENTER)
-					MapDraw.text(self, sp + Vector2(0, -6), MapMath.distance_text(dist), 14, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+					MapDraw.text(self, sp + Vector2(0, -24), String(m["label"]), 18, color, HORIZONTAL_ALIGNMENT_CENTER)
+					MapDraw.text(self, sp + Vector2(0, -6), MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 			else:
 				var dir := MapMath.screen_dir(player_pos, yaw, pos)
-				var p := MapMath.edge_point(rect, GameBalance.EDGE_MARGIN, dir)
-				MapDraw.arrow(self, p, dir, 15.0, color)
+				var p := MapMath.ring_point(rect, dir)
+				MapDraw.arrow(self, p, dir, 12.0, color)
 				var inward := -dir.normalized() * 28.0
-				MapDraw.text(self, p + inward + Vector2(0, 5), MapMath.distance_text(dist), 14, color, HORIZONTAL_ALIGNMENT_CENTER)
+				MapDraw.text(self, p + inward + Vector2(0, 5), MapMath.distance_text(dist), 16, color, HORIZONTAL_ALIGNMENT_CENTER)

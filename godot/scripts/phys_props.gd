@@ -136,13 +136,14 @@ func _scatter_generated(kiosk: Node3D) -> void:
 		elif model == "litter" and rng.randf() < 0.3:
 			var a := rng.randf() * TAU
 			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Vector3(cos(a), 0, sin(a)) * 0.7), 0.0, rng.randi() % 3)
-	var shops: Array = world.placement.get("shops", [])
-	for i in range(0, shops.size(), 6):
-		var sh: Array = shops[i]
-		# [Name, x, Höhe, z, nx, nz, Breite]: ein Aufsteller 1,1 m vor der Wand, seitlich versetzt
-		var normal := Vector3(sh[4], 0, sh[5])
+	var shops: Array = world.placement.get("shop_slots", [])
+	for i in range(0, shops.size(), 9):
+		var sh: Dictionary = shops[i]
+		# Ein Aufsteller neben der Tür, 0,9 m vor der Front (c = Mitte der Front, n = Richtung nach draußen, w = Breite)
+		var normal := Vector3(sh["n"][0], 0, -float(sh["n"][1]))
 		var tangent := Vector3(-normal.z, 0, normal.x)
-		var pos := Vector3(sh[1], 0, sh[3]) + normal * 1.1 + tangent * rng.randf_range(-1.2, 1.2)
+		var side := -1.0 if WorldBuilder.at(sh["x"], sh["y"]).distance_to(WorldBuilder.at(sh["c"][0], sh["c"][1]) + tangent) < float(sh["w"]) * 0.25 + 1.0 else 1.0
+		var pos := WorldBuilder.at(sh["x"], sh["y"]) + normal * 0.9 + tangent * side * 1.3
 		_add_generated("aframe", Transform3D(Basis(Vector3.UP, atan2(normal.x, normal.z)), pos), 0.0)
 
 

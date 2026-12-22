@@ -15,7 +15,7 @@ Aufruf (braucht Python 3.10+ und `pip install pyarrow`):
     python3 godot/tools/fetch_places.py --release 2026-12-16.0
     python3 godot/tools/fetch_places.py --radius 300
 
-Ausgabe je Ort: id, name (echt!), kategorie (taxonomy.primary), kategorien (alle), x, y (lokale Meter um den Mittelpunkt, x Ost,
+Ausgabe je Ort: id, name (echt! leer bei Praxen, Büros und Privatpersonen, place_privacy.py), kategorie (taxonomy.primary), kategorien (alle), x, y (lokale Meter um den Mittelpunkt, x Ost,
 y Nord, wie die Daten des Weltbaus), adresse, vertrauen (0..1), status, quellen. Ganz oben: Release, Quelle, Lizenz, Zeit.
 """
 from __future__ import annotations
@@ -190,8 +190,11 @@ def main():
             "quellen": sorted({s.get("dataset") for s in (r.get("sources") or []) if s.get("dataset")}),
         })
     places.sort(key=lambda p: (p["y"], p["x"], p["id"]))
+    from place_privacy import scrub
+    print(f"{scrub(places)} Praxis- und Privatnamen entfernt", file=sys.stderr)
     doc = {
-        "hinweis": "RECHERCHE mit echten Namen. Wird vom Spiel nicht geladen. Nicht ins Spiel kopieren (Regel HEIKEL).",
+        "hinweis": "RECHERCHE mit echten Namen von Läden und öffentlichen Orten (Praxis- und Privatnamen entfernt, siehe "
+                   "godot/tools/place_privacy.py). Wird vom Spiel nicht geladen. Nicht ins Spiel kopieren (Regel HEIKEL).",
         "quelle": "Overture Maps Foundation, Thema places (Typ place)",
         "lizenz": "CDLA Permissive 2.0 (https://cdla.dev/permissive-2-0/), Daten aus Meta, Microsoft u. a.",
         "release": release,

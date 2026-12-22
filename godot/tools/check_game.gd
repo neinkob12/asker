@@ -86,7 +86,7 @@ func _run() -> void:
 	var pl = main.player
 	# 1. Neues Spiel
 	print("Start")
-	ok(is_equal_approx(GS.dirty, 1250.0) and is_equal_approx(GS.clean, 320.0), "Start: 1.250 € schwarz, 320 € sauber")
+	ok(is_equal_approx(GS.dirty, 350.0) and is_equal_approx(GS.clean, 120.0), "Start: 350 € schwarz, 120 € sauber (Auftrag 56)")
 	ok(GS.grams_of("Gras") == 20 and GS.joints == 2, "Start: 20 g Gras, 2 Joints")
 	ok(is_equal_approx(GS.health, 100.0) and is_equal_approx(GS.attention, 0.0), "Start: Gesundheit 100, Aufmerksamkeit 0")
 	ok(GS.street_price(23.0) > GS.street_price(12.0), "Nachts ist der Straßenpreis höher als mittags")
@@ -128,15 +128,17 @@ func _run() -> void:
 	ok(paused, "Spiel ist angehalten, solange das Menü offen ist")
 	ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Maus ist frei im Menü")
 	ok(requests[0] == 0, "E steigt dabei nicht ins Auto")
-	main.menus._set_packs(1)
-	main.menus._on_buy()
-	ok(is_equal_approx(GS.dirty, 1250.0 - ShopC.pack_price()) and GS.grams_of("Gras") == 20 + Balance.DEALER_PACK, "Paket gekauft: Schwarzgeld sinkt, Ware steigt (%s, %d g)" % [Glass.euro(GS.dirty), GS.grams_of("Gras")])
+	var cost: float = ShopC.price(20)
+	main.menus.shop.set_grams("Gras", 20)
+	main.menus.shop.buy()
+	ok(is_equal_approx(GS.dirty, 350.0 - cost) and GS.grams_of("Gras") == 40, "20 g gekauft: Schwarzgeld sinkt, Ware steigt (%s, %d g)" % [Glass.euro(GS.dirty), GS.grams_of("Gras")])
 	var dirty_before = GS.dirty
 	GS.dirty = 50.0
-	main.menus._on_buy()
-	ok(GS.grams_of("Gras") == 20 + Balance.DEALER_PACK and is_equal_approx(GS.dirty, 50.0), "Ohne Geld kein Kauf")
+	main.menus.shop.set_grams("Gras", 40)
+	main.menus.shop.buy()
+	ok(GS.grams_of("Gras") == 40 and is_equal_approx(GS.dirty, 50.0), "Ohne Geld kein Kauf")
 	GS.dirty = dirty_before
-	ok(ShopC.pack_price() / Balance.DEALER_PACK < GS.street_price(), "Heins Preis liegt unter dem Straßenpreis")
+	ok(ShopC.price(10) / 10.0 < GS.street_price(), "Heins Preis liegt unter dem Straßenpreis")
 	await press("pause")
 	await wait(0.1)
 	ok(main.menus.kind == "" and not paused, "Esc schließt das Menü, Spiel läuft wieder")
@@ -159,8 +161,8 @@ func _run() -> void:
 	var d0 = GS.dirty
 	var g0 = GS.grams_of("Gras")
 	var price = session.want()
-	main.menus._price_slider.value = clampf(price, Balance.PRICE_MIN, Balance.PRICE_MAX)
-	main.menus._on_offer()
+	main.menus.trade.price_slider.value = price
+	main.menus.trade.offer()
 	await wait(0.2)
 	ok(session.sold, "Fairer Preis wird angenommen")
 	ok(is_equal_approx(GS.dirty, d0 + session.sold_price * session.sold_grams), "Schwarzgeld steigt um %s" % Glass.euro(session.sold_price * session.sold_grams))
@@ -218,10 +220,13 @@ func _run() -> void:
 	GS.regulars["3"] = 8
 	var cB = TS.make_customer(3, 0, fair)
 	ok(float(cB["want"]) > float(cA["want"]), "Stammkunde zahlt mehr (%d statt %d €/g)" % [int(cB["want"]), int(cA["want"])])
+	var there = main.customers.active.duplicate()
+	main.customers.active.clear()                 # wer schon am Platz steht, kommt nicht noch einmal
 	var hits = 0
 	for i in 2000:
 		if main.customers._pick_identity() == 3:
 			hits += 1
+	main.customers.active.assign(there)
 	ok(hits > 2000.0 / Balance.CUSTOMER_IDENTITIES * 1.8, "Stammkunden kommen öfter (%d von 2000 statt ca. %d)" % [hits, 2000 / Balance.CUSTOMER_IDENTITIES])
 	GS.regulars.clear()
 	var ca = TS.make_customer(11, 4, fair)
@@ -456,7 +461,7 @@ func _run() -> void:
 	main._on_new_game()
 	main.menus.close()
 	await wait(0.5)
-	ok(is_equal_approx(GS.dirty, 1250.0) and GS.grams_of("Gras") == 20 and GS.joints == 2, "Neues Spiel setzt alles zurück")
+	ok(is_equal_approx(GS.dirty, 350.0) and GS.grams_of("Gras") == 20 and GS.joints == 2, "Neues Spiel setzt alles zurück")
 	ok(main.customers.active.size() >= 1, "Neues Spiel: Kunden stehen wieder bereit")
 
 	# 10. Rand und Festhängen, Arme, Fahrrad und E-Roller (tools/check_extra.gd)

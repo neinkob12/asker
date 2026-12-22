@@ -7,7 +7,8 @@ extends RefCounted
 const PATH := "res://data/lanes.json"
 
 var ok := false
-var half := 220.0
+var half := 660.0                   # größte halbe Kante der Karte; die Fläche selbst steht in `area`
+var area := Rect2()                 # Kartenfläche (x, z), Auftrag 56
 var count := 0
 var pts: Array = []                 # PackedVector2Array je Spur
 var cum: Array = []                 # PackedFloat32Array: Bogenlänge je Punkt
@@ -31,6 +32,8 @@ var source := PackedInt32Array()    # Bogen: die Spur, aus der er kommt
 var conflicts: Array = []           # PackedInt32Array je Bogen
 var conflicts_big: Array = []       # PackedInt32Array je Bogen: Konflikte, wenn ein Bus beteiligt ist (lange Standfläche)
 var yield_to: Array = []            # PackedInt32Array je Bogen: weicht diesen Bögen
+var oneway: Array[bool] = []        # Straßenspur ohne Gegenverkehr (Auftrag 56); Bögen zählen als solche
+var roomy: Array[bool] = []        # keine parkenden Autos am Rand: neben der Spur ist noch Platz (Auftrag 56)
 var zones: Array = []               # je Spur Array von {s0, s1, crossings: [{track, t0, t1}]}
 var sources: Array[int] = []        # Spuren, auf denen Fahrzeuge am Rand hereinkommen
 var sinks: Array[int] = []          # Spuren, die aus dem Ausschnitt hinausführen
@@ -38,6 +41,14 @@ var buses: Array = []               # {id, dest, lanes, begin, stops, length, he
 var ring_length: Array = []
 var tracks: Array = []              # PackedVector2Array je Gleis (Godot-Koordinaten)
 var _dist_cache := {}
+var _to_cache := {}
+var _pred: Array = []               # je Spur: Straßenspuren, aus denen man hierher kommt (mit Bogen): Array[[Spur, Bogen]]
+## Probepunkte auf allen Straßenspuren, alle `PROBE_STEP` Meter: damit findet man Spuren in der Nähe, ohne das ganze Netz abzutasten.
+const PROBE_STEP := 12.0
+var probe_pos := PackedVector2Array()
+var probe_dir := PackedVector2Array()
+var probe_lane := PackedInt32Array()
+var probe_s := PackedFloat32Array()
 
 
 func load_net(path := PATH) -> bool:
@@ -48,6 +59,8 @@ func load_net(path := PATH) -> bool:
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
 	half = float(d["half"])
+	var ar: Array = d.get("area", [-half, -half, half, half])
+	area = Rect2(float(ar[0]), float(ar[1]), float(ar[2]) - float(ar[0]), float(ar[3]) - float(ar[1]))
 	var lanes: Array = d["lanes"]
 	count = lanes.size()
 	length.resize(count)
@@ -109,6 +122,8 @@ func load_net(path := PATH) -> bool:
 		for j in l.get("yield_to", []):
 			yt.append(int(j))
 		yield_to.append(yt)
+		roomy.append(absf(float(l.get("width", 0.0)) - float(l["strip"]) * (1.0 if bool(l.get("oneway", true)) else 2.0)) < 0.6)
+		oneway.append(bool(l.get("oneway", true)))
 		zones.append(l.get("zones", []))
 	for i in d["sources"]:
 		sources.append(int(i))
@@ -121,8 +136,54 @@ func load_net(path := PATH) -> bool:
 		for k in range(0, t.size(), 2):
 			ta.append(Vector2(float(t[k]), float(t[k + 1])))
 		tracks.append(ta)
+	_make_probes()
 	ok = true
 	return true
+
+
+func _make_probes() -> void:
+	_pred.resize(count)
+	for i in count:
+		_pred[i] = []
+	for i in count:
+		if is_arc[i]:
+			continue
+		for a in next[i]:
+			for t in next[a]:
+				(_pred[t] as Array).append([i, a])
+		var n := maxi(1, roundi(length[i] / PROBE_STEP))
+		for k in n:
+			var s := (float(k) + 0.5) * length[i] / float(n)
+			probe_pos.append(pos_at(i, s))
+			probe_dir.append(dir_at(i, s))
+			probe_lane.append(i)
+			probe_s.append(s)
+
+
+## Probepunkte (Nummern) mit Abstand `r0` bis `r1` von `c`.
+func probes_in(c: Vector2, r0: float, r1: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var a := r0 * r0
+	var b := r1 * r1
+	for i in probe_pos.size():
+		var d := probe_pos[i].distance_squared_to(c)
+		if d >= a and d <= b:
+			out.append(i)
+	return out
+
+
+## Straßenspuren, die näher als etwa `r` an `c` vorbeiführen; ist keine so nah, wird der Umkreis verdoppelt.
+func lanes_near(c: Vector2, r: float) -> Array[int]:
+	var out: Array[int] = []
+	while out.is_empty() and r < 4000.0:
+		var seen := {}
+		for i in probes_in(c, 0.0, r + PROBE_STEP):
+			if not seen.has(probe_lane[i]):
+				seen[probe_lane[i]] = true
+				out.append(probe_lane[i])
+		r *= 2.0
+	out.sort()
+	return out
 
 
 ## Punkt auf der Spur bei Bogenlänge `s` (an den Enden begrenzt).
@@ -202,6 +263,34 @@ func _paths_from(start: int) -> Dictionary:
 	var r := {"dist": dist, "via_lane": via_lane, "via_arc": via_arc}
 	_dist_cache[start] = r
 	return r
+
+
+## Kürzeste Wege von allen Straßenspuren zu `target` (rückwärts gerechnet): Entfernung je Spur, INF ohne Weg.
+func dist_to(target: int) -> PackedFloat32Array:
+	if _to_cache.has(target):
+		return _to_cache[target]
+	var dist := PackedFloat32Array()
+	dist.resize(count)
+	dist.fill(INF)
+	dist[target] = 0.0
+	var open: Array = [target]
+	while not open.is_empty():
+		var bi := 0
+		for k in open.size():
+			if dist[open[k]] < dist[open[bi]]:
+				bi = k
+		var i: int = open[bi]
+		open.remove_at(bi)
+		for e in _pred[i]:
+			var nd: float = dist[i] + length[e[1]] + length[i]
+			if nd < dist[e[0]]:
+				dist[e[0]] = nd
+				if not open.has(e[0]):
+					open.append(e[0])
+	if _to_cache.size() > 60:
+		_to_cache.clear()
+	_to_cache[target] = dist
+	return dist
 
 
 ## Weg [Spur, Bogen, Spur, ...] von `a` nach `b` oder leer, wenn es keinen gibt (a == b: nur [a]).

@@ -30,6 +30,7 @@ const REPORT_BONUS := 0.15               # jede weitere Meldung in den letzten 2
 const CRIMES := {
 	"shot": {"points": 14.0, "attention": 40.0, "text": "Schüsse"},
 	"kill": {"points": 38.0, "attention": 80.0, "text": "Ein Toter"},
+	"explosion": {"points": 45.0, "attention": 90.0, "text": "Ein Auto ist explodiert"},       # Auftrag 56 (`carfire`)
 	"run_over": {"points": 22.0, "attention": 55.0, "text": "Jemand wurde überfahren"},
 	"robbery": {"points": 40.0, "attention": 85.0, "text": "Überfall"},
 	"car_theft": {"points": 12.0, "attention": 35.0, "text": "Autodiebstahl"},
@@ -41,6 +42,7 @@ const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
 const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert
 const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Autoraub (`carjack_police_called`)
 const EMERGENCY_THEFT_ENABLED := true     # Einsatzfahrzeuge (Streife, Rettung, Feuerwehr) lassen sich klauen (false: nur Autos)
+const POLICE_THEFT_LEVEL := 3             # einen besetzten Streifenwagen nehmen: mindestens diese Fahndungsstufe
 const EMERGENCY_THEFT_POINTS := 40.0      # wer einen Einsatzwagen nimmt, fällt sofort auf: so viel Fahndungswert
 
 # --- Fahndungsstufen ---
@@ -69,6 +71,27 @@ const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 3, 5]  # so viele Straßensperren an Ausfa
 const FIRST_CAR_DELAY := 2.0             # so lange nach Erreichen der Stufe fährt der erste Wagen los
 const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Wagen
 const OFFICERS_PER_CAR := 3              # so viele Beamte steigen aus
+# Mannschaftswagen (Auftrag 56): Kastenwagen mit Einsatzzug, der eine Linie bildet
+const TEAMS_BY_LEVEL := [0, 0, 0, 0, 1, 2]    # so viele der Wagen aus CARS_BY_LEVEL sind Mannschaftswagen
+const TEAM_SIZE := 5                     # so viele steigen aus (Schiebetür rechts), jeder zweite mit Schild
+const TEAM_LIMIT := 19                   # Obergrenze aller Beamten, solange ein Einsatzzug aussteigt (sonst OFFICERS_MAX)
+const TEAM_HEALTH := 1.35                # Helm, Weste und Schild: so viel mehr als ein Beamter
+const TEAM_LINE_AHEAD := 5.0             # so weit vor dem Wagen (zum Täter hin) steht die Linie (Meter)
+const TEAM_LINE_STEP := 1.25             # Abstand der Leute in der Linie
+const TEAM_LINE_TIME := 22.0             # so lange hält sie, dann rücken sie vor (Sekunden)
+const TEAM_EXIT_STAGGER := 0.6           # einer nach dem anderen
+# Wieder einsteigen (Auftrag 56): Ist der Gesuchte weg, steigen die Beamten ein und fahren hinterher; ohne Beamte bleibt der Wagen leer stehen
+const RETARGET_MOVE := 25.0              # so weit muss er sich entfernt haben, damit ein Wagen unterwegs ein neues Ziel bekommt (Meter)
+const RETARGET_EVERY := 2.0              # s
+const RESUME_DISTANCE := 85.0            # so weit weg vom angekommenen Wagen: einsteigen und hinterher
+const RESUME_AFTER := 6.0                # frühestens so lange nach der Ankunft
+const BOARD_TIME := 14.0                 # so lange dauert das Einsteigen höchstens
+const BOARD_AWAY := 5.0                  # weit weg vom Spieler und ungesehen: so lange, dann sitzen alle drin
+const BOARD_REACH := 2.6                 # so nah am Wagen ist man drin (Abstand zur Karosserie, Meter)
+const BOARD_SPEED := 3.4                 # Lauftempo zum Wagen
+const EMPTY_KEEP := 60.0                 # leerer Wagen verschwindet frühestens nach so langer Zeit, nur weit weg und ungesehen
+const CREW_HOSTILE := 40.0               # so lange bleiben Beamte nach dem Diebstahl ihres Wagens schussbereit
+const CREW_LOOSE_TIME := 45.0            # Sanitäter und Feuerwehrleute ohne Wagen bleiben so lange auf der Straße
 const EXIT_STAGGERED := true             # Beamte steigen nacheinander aus, an ihrer Tür (false: wie vorher, sofort am Schlag)
 const EXIT_FIRST := 0.4                  # so lange nach dem Halten steigt der erste Beamte aus (Sekunden)
 const EXIT_STAGGER := 0.45               # jeder weitere Beamte so viel später (Fahrer zuerst, dann die Beifahrerseite)
@@ -137,6 +160,7 @@ const FIRE_CREW := 2
 
 # --- Vorrat fertiger Einsatzkräfte (Auftrag 56, `figure_reserve.gd`, docs/leistung.md) ---
 const OFFICER_RESERVE := 12              # so viele Beamte stehen fertig gebaut bereit (OFFICERS_MAX minus die zwei der Streife); 0 = aus
+const TEAM_RESERVE := 5                  # Einsatzzug (ein Mannschaftswagen)
 const EMS_RESERVE := 4                   # Sanitäter (zwei Wagen)
 const FIRE_RESERVE := 2
 const RESERVE_LOW := 3                   # solange gejagt wird, erst nachbauen, wenn weniger als so viele bereitstehen (sonst danach in Ruhe)
@@ -144,8 +168,9 @@ const RESERVE_STEP_FRAMES := 6           # ein Bauschritt (ein paar ms) höchste
 const ORDER_PERIOD := 0.3                # so oft bekommt jeder Beamte in der Verfolgung einen neuen Auftrag (reihum, nicht alle in einem Bild)
 
 # --- Anzeige ---
-const HUD_TOP := 64.0                    # Abstand der Sterne vom oberen Rand
-const STAR_SIZE := 30                    # Schriftgröße der Sterne
+const HUD_TOP := 32.0                    # Abstand der Sterne vom oberen Rand (oben rechts seit Auftrag 56)
+const STAR_SIZE := 33                    # Kantenlänge eines Sterns
+const HUD_GAP := 8.0                     # Abstand unter dem Feld der Uhr
 const ARROW_FROM_LEVEL := 3              # ab dieser Stufe zeigt ein Pfeil am Rand zur nächsten Streife
 const ARROW_MARGIN := 46.0               # Abstand des Pfeils vom Bildrand
 const ARROW_NEAR := 14.0                 # näher als das ist keine Richtung nötig (Pfeil aus)

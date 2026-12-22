@@ -129,8 +129,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active or not input_enabled or GameState.down:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * MOUSE_SENS * load_look)
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENS * load_look, deg_to_rad(-88), deg_to_rad(88))
+		rotate_y(-event.screen_relative.x * MOUSE_SENS * load_look)
+		pitch = clampf(pitch - event.screen_relative.y * MOUSE_SENS * load_look, deg_to_rad(-88), deg_to_rad(88))
 		head.rotation.x = pitch
 
 
@@ -445,7 +445,7 @@ func _update_focus() -> void:
 			focus = "E  Ansprechen"
 			focus_target = c
 		elif c is Node and (c as Node).is_in_group("dealer"):
-			focus = "E  Mit Hein reden"
+			focus = "E  Mit %s reden" % (c as Node).get_meta("title", "Hein")     # Auftrag 56: mehrere Lieferanten
 			focus_target = c
 		elif c is Node and (c as Node).has_method("hijack"):
 			# Fahrendes oder wartendes Fahrzeug des Verkehrs: `hijack()` gibt es an den Spieler ab (Auftrag 54)

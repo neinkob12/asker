@@ -13,7 +13,7 @@ const TransitRiders := preload("res://scripts/life/transit/transit_riders.gd")
 const TransitB := preload("res://scripts/life/transit/transit_balance.gd")
 const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
-const HEIGHTS := {"klein": 1.5, "kombi": 1.52, "limousine": 1.46, "suv": 1.72, "van": 2.4, "taxi": 1.7, "bus_solo": 3.2, "firetruck": 3.0,
+const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7,
 	"bike": 1.75, "scooter": 1.75}
 
 static var _paint_cache: Dictionary = {}
@@ -201,11 +201,23 @@ func _build_signals() -> void:
 	_brake = Node3D.new()
 	_brake.visible = false
 	add_child(_brake)
-	for sx in ([-1.0, 1.0] if transit == null else []):          # am Bus leuchten die Lampen des Modells
+	# Auftrag 56: bei Autos leuchten die Rückleuchten des Modells selbst, sonst zwei Kästchen
+	var own: ArrayMesh = CarModels.brake_mesh(veh.model) if _near != null and transit == null else null
+	if own != null:
+		var bl := MeshInstance3D.new()
+		bl.mesh = own
+		bl.material_override = _brake_mat
+		bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_brake.add_child(bl)
+	for sx in ([-1.0, 1.0] if own == null and transit == null else []):
 		_brake.add_child(_light_box(_brake_mat, Vector3(sx * hw * 0.68, 0.78, hl - 0.02), Vector3(0.28, 0.1, 0.04)))
 	_hazard = Node3D.new()
 	_hazard.visible = false
 	add_child(_hazard)
+	if _near != null:                      # Blinker sitzen an den gemessenen Ecken der Karosserie (Auftrag 56)
+		for c in CarModels.corners(veh.model):
+			_hazard.add_child(_light_box(_hazard_mat, c, Vector3(0.1, 0.09, 0.1)))
+		return
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			_hazard.add_child(_light_box(_hazard_mat, Vector3(sx * (hw - 0.1), 0.72, sz * (hl - 0.05)), Vector3(0.14, 0.12, 0.1)))

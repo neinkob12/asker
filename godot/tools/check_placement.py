@@ -85,7 +85,8 @@ def check(placement, data, walk, track, building_polys, to_poly):
             bad("Auto auf Bahnsteig", tag)
         if poly.intersection(walk_u).area > 0.15 * poly.area:
             bad("Auto auf Gehweg", tag)
-        if poly.intersection(carriage_u).area < 0.85 * poly.area:
+        # „bay“: Parkbucht im Gehweg (Taxistand), liegt neben der Fahrbahn
+        if not c.get("bay") and poly.intersection(carriage_u).area < 0.85 * poly.area:
             bad("Auto nicht auf Fahrbahn", tag)
     tree = STRtree(boxes)
     for i, poly in enumerate(boxes):

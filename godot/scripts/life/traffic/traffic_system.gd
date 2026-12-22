@@ -11,11 +11,13 @@ const ENGINE_VOICES := 4                  # so viele Motoren brummen gleichzeiti
 const ENGINE_RANGE := 28.0
 const PED_SCAN := 0.2                     # Passanten als Hindernisse alle so viele Sekunden einlesen
 const PED_RANGE := 45.0
+const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers zählen so weit
 const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
 const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
 const HIT_COOLDOWN := 1.2
 const RAM_SPEED := 4.5                    # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
 const DRIVER_ATTACK_SHARE := 0.62         # so viele Fahrer gehen auf den Dieb los, der Rest flucht und rennt
+const SEEN_RANGE := 130.0                  # m
 const REFRESH_TRAM := 1.0
 const SAVE_ID := "traffic"
 
@@ -28,6 +30,8 @@ var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
 var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
 var body_streaming := true             # Körper nur nahe am Betrachter (Auftrag 55, Teil B; Prüfungen können es abschalten)
+var sirens: TrafficSirens                 # alle Sirenen in einem Takt (Auftrag 56)
+var stolen: TrafficStolen                 # vom Spieler geklaute Einsatzwagen (Auftrag 56)
 var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
@@ -49,6 +53,9 @@ var _horn_streams: Array = []
 var _step_cost_us := 0.0
 var _step_count := 0
 var _rng := RandomNumberGenerator.new()
+
+
+var _last_outside := Vector2.ZERO
 
 
 func setup(g: Node) -> void:
@@ -78,6 +85,7 @@ func setup(g: Node) -> void:
 	if g.get("day_night") != null:
 		sim.hour = float(g.day_night.hour)
 	sim.viewer = _viewer()
+	sim.window = B.WINDOW                      # Auftrag 56: Verkehr um den Betrachter
 	sim.fill_initial()
 	_sync_bodies()
 	_build_templates()
@@ -86,6 +94,13 @@ func setup(g: Node) -> void:
 	bus_pax.name = "Busgaeste"
 	add_child(bus_pax)
 	bus_pax.setup(self)
+	sim.seen_fn = _in_view
+	sirens = TrafficSirens.new()
+	add_child(sirens)
+	sirens.setup(self)
+	stolen = TrafficStolen.new()
+	add_child(stolen)
+	stolen.setup(self)
 	enabled = true
 	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
 
@@ -98,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	if game.get("day_night") != null:
 		sim.hour = float(game.day_night.hour)
-	sim.viewer = _viewer()
+	sim.viewer = _sim_viewer()
 	_refresh_tram(delta)
 	_refresh_obstacles(delta)
 	_acc += delta
@@ -148,6 +163,27 @@ func _viewer() -> Vector2:
 	return Vector2(p.x, p.z)
 
 
+## Der Betrachter für die Simulation: Im Innenraum eines Ladens (weit abseits der Karte) bleibt es der letzte Punkt draußen, sonst leerte
+## sich die Straße vor der Tür (Auftrag 56).
+func _sim_viewer() -> Vector2:
+	var p := _viewer()
+	if not WorldArea.is_indoors(Vector3(p.x, 0.0, p.y)):
+		_last_outside = p
+	return _last_outside
+
+
+## Sieht der Spieler diese Stelle gerade (grob: vor der Kamera und nicht weiter als `SEEN_RANGE`)? Dort verschwindet kein Fahrzeug
+## (Auftrag 56).
+func _in_view(p: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var to := p - Vector2(cam.global_position.x, cam.global_position.z)
+	var fwd := -cam.global_transform.basis.z
+	var f := Vector2(fwd.x, fwd.z)
+	return to.length() < SEEN_RANGE and (to.length() < 12.0 or (f.length() > 0.1 and f.normalized().dot(to.normalized()) > 0.45))
+
+
 # ====================================================================================================== Bahn und Hindernisse
 
 func _refresh_tram(delta: float) -> void:
@@ -187,6 +223,15 @@ func _refresh_obstacles(delta: float) -> void:
 			if info.is_empty() or (info["pos"] as Vector2).distance_squared_to(me) > PED_RANGE * PED_RANGE:
 				continue
 			_ped_obstacles.append(info)
+		# Autos, die der Spieler stehen gelassen hat (Auftrag 56): Vorher fuhr der Verkehr hindurch oder stand dahinter für immer
+		for n in get_tree().get_nodes_in_group("vehicles"):
+			var car := n as Node3D
+			if car == null or car == game.get("current_vehicle") or car.get("size") == null:
+				continue
+			var at := Vector2(car.global_position.x, car.global_position.z)
+			if at.distance_squared_to(me) > CAR_RANGE * CAR_RANGE:
+				continue
+			_ped_obstacles.append(_obstacle_of(car, float(car.get("size").z) * 0.5, float(car.get("size").x) * 0.5))
 	sim.obstacles.clear()
 	sim.obstacles.append_array(_ped_obstacles)
 	var cv: Node3D = game.get("current_vehicle") as Node3D
@@ -257,10 +302,11 @@ func _build_templates() -> void:
 	holder.visible = false
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(holder)
-	for kind_name: String in B.EM_MODEL:
+	for entry: Array in [["police", B.EM_MODEL["police"]], ["police", B.TEAM_MODEL], ["ambulance", B.EM_MODEL["ambulance"]], ["fire", B.EM_MODEL["fire"]]]:
+		var kind_name := String(entry[0])
 		var v := TrafficVeh.new()
 		v.kind = kind_name
-		v.model = String(B.EM_MODEL[kind_name])
+		v.model = String(entry[1])
 		v.paint = B.EM_PAINT[kind_name]
 		var dims: Array = B.DIMS[v.model]
 		v.hl = float(dims[0])
@@ -269,7 +315,7 @@ func _build_templates() -> void:
 		var body := TrafficCarBody.new()
 		holder.add_child(body)
 		body.build(v, self)
-		body.name = "Vorlage_%s" % kind_name
+		body.name = "Vorlage_%s" % v.model
 		body.remove_from_group("traffic_vehicles")
 		body.collision_layer = 0
 		body.position = Vector3(0.0, -60.0, 0.0)
@@ -469,9 +515,14 @@ func _check_rams(cv: Node3D) -> void:
 				stats["rammed"] += 1
 				Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
 				continue
+		if v.is_emergency() and rel.length() < B.EM_RAM_SPEED:
+			continue                             # ein Rempler hält keinen Einsatzwagen auf (Auftrag 56)
 		sim.wreck(v)
 		stats["rammed"] += 1
 		Events.send("traffic_rammed", {"vehicle_kind": v.kind, "speed": rel.length()})
+		if v.is_emergency():
+			_crew_out(v, "ram", _xf_of(v))
+			continue
 		if v.kind == "car" or v.kind == "bus":
 			_driver_out(v, true)
 
@@ -486,14 +537,73 @@ func take_over(body: TrafficBody) -> Dictionary:
 	var xf := body.global_transform
 	var info := {
 		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
-		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
+		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew,
 	}
-	_driver_out(v, false, xf)
+	if v.is_emergency():
+		_crew_out(v, "theft", xf)
+	else:
+		_driver_out(v, false, xf)
 	bodies.erase(v.id)
 	v.node = null
 	sim.remove_vehicle(v, "hijack")
 	body.queue_free()
 	return info
+
+
+## Türmitte `i` des Busses entlang der Wagenachse; die Türen stehen im Bauplan des begehbaren Wagens (`transit_vehicle.gd`).
+func _bus_door_z(body: TrafficBody, i: int) -> float:
+	if body.transit == null:
+		return 0.0
+	var doors: Array = body.transit.lay["doors"]
+	return (body.transit.transform * Vector3(0.0, 0.0, float(doors[i % doors.size()]))).z
+
+
+## Auftrag 56 (`carfire`): Ein brennendes Auto oder ein Bus verlässt den Verkehr, ohne dass noch jemand aussteigt (die Insassen sind
+## schon raus). Gibt {model, paint, transform, kind, velocity, hl, hw} zurück, leer, wenn es das Fahrzeug nicht mehr gibt.
+func burn_out(body: TrafficBody) -> Dictionary:
+	var v := body.veh
+	if v == null or not sim.vehicles.has(v):
+		return {}
+	var info := {
+		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw,
+		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
+	}
+	held_drivers.erase(v.id)
+	bodies.erase(v.id)
+	v.node = null
+	sim.remove_vehicle(v, "burnt")
+	body.queue_free()
+	return info
+
+
+## Auftrag 56 (`carfire`): Das Fahrzeug bleibt stehen, `count` Insassen steigen aus und rennen vor `from` weg (Bus: aus den Türen
+## rechts, sonst neben der Fahrertür). Gibt die Passanten zurück.
+func evacuate(body: TrafficBody, count: int, from: Vector3) -> Array:
+	var v := body.veh
+	var out: Array = []
+	if v == null or not sim.vehicles.has(v):
+		return out
+	var held := held_drivers.has(v.id)
+	sim.wreck(v)
+	var xf := body.global_transform
+	for i in count:
+		var ped: Pedestrian = null
+		if v.kind == "bus":
+			ped = _spawn_driver(v, xf * Vector3(v.hw + 0.8 + 0.5 * floorf(i / 3.0), 0.1, _bus_door_z(body, i)))
+			if ped != null:
+				ped.name = "Fahrgast%d_%d" % [v.id, i]
+		elif i == 0:
+			ped = exit_driver(body)
+		if ped == null:
+			continue
+		out.append(ped)
+		if held and v.kind != "bus":
+			continue                            # steht schon draußen (Autoraub), der bestimmt selbst
+		ped.temper = "flee"
+		ped.flee_from = from
+		ped.flee_min = 45.0
+		ped.call("_begin_flee")
+	return out
 
 
 ## Ein Rad oder Roller verlässt den Verkehr, weil sein Fahrer abgeworfen wurde (Auftrag 55, `riders`): raus aus der Rechnung
@@ -577,6 +687,46 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 		driver.call("_begin_flee")
 
 
+## Die Besatzung eines Einsatzwagens steigt aus (Auftrag 56): `reason` "theft" (der Spieler nimmt den Wagen), "ram" (gerammt) oder
+## "threat" (er zielt auf sie). Das System `wanted` stellt Beamte, Sanitäter oder Feuerwehrleute aus seinem Vorrat hin und sagt, was
+## sie tun (`claimed`). Ohne dieses System steigen Leute in Uniform aus: Beamte und Feuerwehr wehren sich, Sanitäter weichen zurück.
+func _crew_out(v: TrafficVeh, reason: String, xf: Transform3D) -> void:
+	var count := v.crew
+	v.crew = 0
+	held_drivers.erase(v.id)
+	if count <= 0 or game.get("peds") == null:
+		return                                     # leer abgestellt: niemand steigt aus
+	stats["driver_out"] += count
+	var d := {"kind": v.kind, "model": v.model, "count": count, "veh": v, "vehicle_id": v.id, "xf": xf, "hl": v.hl, "hw": v.hw,
+			"reason": reason, "claimed": false}
+	Events.send("traffic_crew_out", d)
+	if bool(d["claimed"]):
+		return
+	var pl_pos: Vector3 = game.call("player_pos") if game.has_method("player_pos") else xf.origin
+	for k in mini(count, 2):
+		var who := Pedestrian.new()
+		who.name = "Besatzung%d_%d" % [v.id, k]
+		game.get("peds").add_child(who)
+		who.setup((v.seed_value ^ 0x5bd1e995) + k * 101, {}, "officer" if v.kind == "police" else "civil")
+		who.global_position = xf * Vector3((v.hw + 0.7) * (-1.0 if k == 0 else 1.0), 0.1, -v.hl * 0.12)
+		if v.kind == "police":
+			who.build_gun()
+			who.aim_at(pl_pos + Vector3(0, 1.2, 0))
+		else:
+			who.confront(pl_pos, v.kind == "fire")
+
+
+## Jemand bedroht einen Einsatzwagen mit der Waffe: Er hält an, die Besatzung steigt aus (Beamte schießen zurück).
+func crew_alarm(body: TrafficBody) -> bool:
+	var v := body.veh if body != null else null
+	if v == null or not v.is_emergency() or not sim.vehicles.has(v) or v.crew <= 0:
+		return false
+	if v.state == "drive" and not v.arrived:
+		sim.arrive(v, true)
+	_crew_out(v, "threat", body.global_transform)
+	return true
+
+
 # ------------------------------------------------------------------------------------------------ Auftrag 55: Autoraub
 
 ## Ein fahrendes Auto hält an (jemand zielt mit der Waffe auf den Fahrer): es steht ohne Warnblinker und wird nicht aufgeräumt,
@@ -628,7 +778,7 @@ func spawn_standing_car(near: Vector3) -> TrafficBody:
 		return null
 	var me := Vector2(near.x, near.z)
 	var cand: Array = []
-	for lane in net.road_lanes():
+	for lane in net.lanes_near(me, 90.0):
 		var length: float = net.length[lane]
 		var s := 5.0
 		while s < length - 5.0:
@@ -683,6 +833,16 @@ func emergency_release(v: TrafficVeh, siren_off := true) -> void:
 func emergency_block(v: TrafficVeh) -> void:
 	if enabled and v != null:
 		sim.block_here(v)
+
+
+## Der Gesuchte ist weitergefahren: neues Ziel für einen Wagen, der noch unterwegs ist (Auftrag 56).
+func emergency_retarget(v: TrafficVeh, target: Vector3) -> bool:
+	return enabled and v != null and sim.retarget_emergency(v, Vector2(target.x, target.z))
+
+
+## Ein angekommener Wagen fährt mit Blaulicht weiter, die Besatzung ist wieder eingestiegen (Auftrag 56).
+func emergency_resume(v: TrafficVeh, target: Vector3) -> bool:
+	return enabled and v != null and sim.resume_emergency(v, Vector2(target.x, target.z))
 
 
 func keep_block(v: TrafficVeh) -> void:

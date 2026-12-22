@@ -8,11 +8,11 @@ extends Node
 
 const DEFS := {
 	"kalle": {
-		"name": "Kalle Brandt", "role": "Hehler am Platz", "seed": 7741, "x": -1.0, "z": 26.0, "yaw": 200.0, "demo": true,
+		"name": "Kalle Brandt", "role": "Hehler am Platz", "seed": 7741, "x": 3.5, "z": 27.0, "yaw": 200.0, "demo": true,
 		"text": "Ich kenne hier jeden, und jeder kennt mich. Wenn du Arbeit suchst, sag Bescheid.",
 	},
 	"tilda": {
-		"name": "Tilda Weidner", "role": "Kioskbesitzerin", "seed": 5532, "x": -16.0, "z": 40.0, "yaw": 90.0, "demo": true,
+		"name": "Tilda Weidner", "role": "Kioskbesitzerin", "seed": 5532, "x": -11.5, "z": 37.0, "yaw": 90.0, "demo": true,
 		"text": "Schönes Wetter für Geschäfte aller Art. Ich habe nichts gesehen, falls jemand fragt.",
 	},
 }

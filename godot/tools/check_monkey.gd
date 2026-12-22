@@ -259,7 +259,7 @@ func random_nav_point() -> Vector3:
 	var nav: RID = main.get_world_3d().navigation_map
 	for i in 6:
 		var p := NavigationServer3D.map_get_random_point(nav, 1, true)
-		if p != Vector3.ZERO and maxf(absf(p.x), absf(p.z)) < 210.0:
+		if p != Vector3.ZERO and WorldArea.has(p, 10.0):
 			return p
 	return main.spawn_point
 

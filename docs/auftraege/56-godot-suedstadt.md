@@ -1,6 +1,6 @@
 # Auftrag 56: Godot, die Südstadt wächst (Start 21.12.2026)
 
-Rückmeldung des Spielers nach dem Probespielen, verteilt auf acht Stränge (Opus 5.6, Aufwand Mittel).
+Rückmeldung des Spielers nach dem Probespielen, verteilt auf acht Stränge.
 Stil bleibt **Low Poly**. Was der Spieler sagt, steht in „…“.
 
 | Strang | Aufgabe | gehört ihm (nur er ändert es) |

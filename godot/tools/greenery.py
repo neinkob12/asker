@@ -12,9 +12,12 @@ import math
 import random
 
 from shapely.geometry import LineString, Point
+from shapely import prepare
 from shapely.ops import unary_union
 
-TUFT_MAX = 4000
+from kiez_data import AREA, in_area
+
+TUFT_MAX = 14000
 BUSH_COUNT = 34
 HEDGE_SEGMENTS = 7
 GULLY_SPACING = 45.0
@@ -138,7 +141,7 @@ def place_greenery(placement: dict, roads: list, walkable, bounds, green_polys: 
                 side = rng.choice([-1, 1])
                 off = side * (road["width"] / 2 - 0.7)
                 x, y = a.x + uy * off, a.y - ux * off
-                if abs(x) < 215 and abs(y) < 215:
+                if in_area(x, y, 5.0):
                     placement["props"].append({"model": "manhole", "x": round(x, 2), "y": round(y, 2),
                                                "yaw": 0.0, "h": 0.0})
                     gullies += 1

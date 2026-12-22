@@ -16,9 +16,6 @@ var rng := RandomNumberGenerator.new()
 var em_rng := RandomNumberGenerator.new()    # eigene Würfel für Einsatzfahrzeuge (der Verkehr bleibt unverändert)
 var time := 0.0
 var hour := 12.0
-var _probe_pts := PackedVector2Array()     # Stützpunkte der Straßen für `spawn_emergency`: Ort, Spur, Weg auf der Spur
-var _probe_lane := PackedInt32Array()
-var _probe_s := PackedFloat32Array()
 var vehicles: Array[TrafficVeh] = []
 var lane_veh: Array = []                  # je Spur Array[TrafficVeh]
 var users: Dictionary = {}                # Bogen -> Array[TrafficVeh], die ihn reserviert haben
@@ -26,6 +23,7 @@ var waiting: Dictionary = {}              # Bogen -> Array[TrafficVeh], die ihn 
 var ring_load: Array[float] = []
 var obstacles: Array = []                 # {pos: Vector2, dir: Vector2, hl, hw, kind: String}
 var viewer := Vector2(1.0e6, 1.0e6)       # wo der Spieler ist (nichts Sichtbares entfernen, nichts vor der Nase einsetzen)
+var window := 0.0                         # > 0: Verkehr nur in diesem Umkreis des Betrachters (Auftrag 56); 0 = ganze Karte (Prüfungen)
 var tram_probe := Callable()              # (point: Vector3, radius: float, horizon: float) -> bool
 var enabled_density := 1.0
 var speed_scale := 1.0                    # Tempo aller Fahrzeuge mal diesem Faktor (Wetter: Regen und Nebel bremsen; Strang life)
@@ -40,12 +38,18 @@ var _yield_ids := {}                       # Fahrzeuge, die einem Einsatzfahrzeu
 var _spawn_timer := 0.0
 var _bus_next: Array[float] = []
 var _rail_cache := {}
+var pursuit := TrafficPursuit.new()         # Rettungsgasse, Vorbeifahren, Entklemmen (Auftrag 56)
+var seen_fn := Callable()                  # (pos: Vector2) -> bool: Sieht der Spieler diese Stelle? Ohne Angabe zählt nur der Abstand
+var _hit: TrafficVeh = null                 # wer in `_hits` im Weg war
+var player_siren := {}                     # Einsatzwagen des Spielers mit Blaulicht: {pos, dir, hl, hw}; der Verkehr macht Platz
+var _window_at := Vector2(1.0e6, 1.0e6)    # Betrachter im letzten Schritt (Sprungerkennung)
 
 
 func setup(traffic_net: TrafficNet, seed_value := 7) -> void:
 	net = traffic_net
 	rng.seed = seed_value
 	em_rng.seed = seed_value + 5501
+	pursuit.setup(self)
 	lane_veh.clear()
 	for i in net.count:
 		lane_veh.append([])
@@ -81,8 +85,40 @@ func count_kind(kinds: Array) -> int:
 
 ## Anfangsbild: so viele Fahrzeuge, wie zur Uhrzeit gehören, verteilt über das Netz (nur auf freien Stellen).
 func fill_initial() -> void:
+	_window_at = viewer
+	_fill(0.0)
+	# ein Bus je Linie, wenn die Uhrzeit nach Busfahren aussieht
+	if hour > 5.5:
+		for bi in net.buses.size():
+			if rng.randf() < 0.7:
+				var b: Dictionary = net.buses[bi]
+				var total := float(b["length"])
+				for k in 6:
+					if _spawn_bus(bi, rng.randf_range(10.0, total * 0.45)):
+						break
+
+
+## Ist das Fenster um den Betrachter an? (Prüfskripte ohne Betrachter rechnen die ganze Karte.)
+func windowed() -> bool:
+	return window > 0.0 and absf(viewer.x) < 1.0e5
+
+
+## Füllt bis zur Wunschzahl auf: im Fenster um den Betrachter (nicht näher als `away`) oder auf der ganzen Karte.
+func _fill(away: float) -> void:
 	var want := density(hour)
 	var roads := net.road_lanes()
+	if windowed():
+		var spots := net.probes_in(viewer, away, window)
+		if spots.is_empty():
+			return
+		for kind_name: String in ["car", "bike"]:
+			var kinds: Array = ["car"] if kind_name == "car" else ["bike", "scooter"]
+			var left := 200
+			while count_kind(kinds) < int(want.x if kind_name == "car" else want.y) and left > 0:
+				left -= 1
+				var i := spots[rng.randi() % spots.size()]
+				_try_place(net.probe_lane[i], net.probe_s[i] + rng.randf_range(-5.0, 5.0), kind_name)
+		return
 	var tries := 0
 	while count_kind(["car"]) < int(want.x) and tries < 400:
 		tries += 1
@@ -93,15 +129,6 @@ func fill_initial() -> void:
 		tries += 1
 		var lane: int = roads[rng.randi() % roads.size()]
 		_try_place(lane, rng.randf_range(2.0, maxf(2.5, net.length[lane] - 2.0)), "bike")
-	# ein Bus je Linie, wenn die Uhrzeit nach Busfahren aussieht
-	if hour > 5.5:
-		for bi in net.buses.size():
-			if rng.randf() < 0.7:
-				var b: Dictionary = net.buses[bi]
-				var total := float(b["length"])
-				for k in 6:
-					if _spawn_bus(bi, rng.randf_range(10.0, total * 0.45)):
-						break
 
 
 func _try_place(lane: int, s: float, kind_name: String, exact := false) -> TrafficVeh:
@@ -148,6 +175,7 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 			v.comfort = B.EM_COMFORT
 			v.pace = 1.0
 			v.siren = true
+			v.crew = int(B.EM_CREW[kind_name])
 		"bus":
 			v.model = "bus_solo"
 			v.paint = B.BUS_PAINT
@@ -179,11 +207,20 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 	return v
 
 
+## Der Streifenwagen wird zum Mannschaftswagen (Auftrag 56): größer, schwerer, mehr Beamte.
+func _make_team(v: TrafficVeh) -> void:
+	v.model = B.TEAM_MODEL
+	v.crew = B.TEAM_CREW
+	v.accel = B.EM_ACCEL * 0.75
+	v.hl = float(B.DIMS[v.model][0])
+	v.hw = float(B.DIMS[v.model][1])
+
+
 ## Setzt ein Fahrzeug der Art `kind_name` auf die Straßenspur, die `at` (x, z) am nächsten liegt und zur Richtung `dir` passt
 ## (Vector2.ZERO = egal). Für Prüfskripte und das Testmenü (Auftrag 55). Gibt null zurück, wenn dort kein Platz ist.
 func spawn_at(kind_name: String, at: Vector2, dir := Vector2.ZERO, speed_now := -1.0) -> TrafficVeh:
 	var cands: Array = []
-	for lane in net.road_lanes():
+	for lane in net.lanes_near(at, 60.0):
 		var s := 3.0
 		var best_s := -1.0
 		var best_d := INF
@@ -234,14 +271,15 @@ func _plan_route(lane: int) -> Array[int]:
 		return out
 	var sink: int = sinks[rng.randi() % sinks.size()]
 	if rng.randf() < B.DETOUR_CHANCE:
-		var wps: Array[int] = []
-		for k in net.count:
-			if not net.is_arc[k] and dist[k] < INF and k != lane and k != sink and not net.is_exit[k]:
-				var back := net._paths_from(k)
-				if back["dist"][sink] < INF:
-					wps.append(k)
-		if not wps.is_empty():
-			var wp: int = wps[rng.randi() % wps.size()]
+		# Auftrag 56: ein paar Würfe statt einer Liste aller Stationen mit ihren Wegen (das kostete im größeren Netz eine Sekunde)
+		var to_sink := net.dist_to(sink)
+		var wp := -1
+		for _try in B.DETOUR_TRIES:
+			var k: int = net.probe_lane[rng.randi() % net.probe_lane.size()]
+			if dist[k] < INF and k != lane and k != sink and not net.is_exit[k] and to_sink[k] < INF:
+				wp = k
+				break
+		if wp >= 0:
 			var a := net.route(lane, wp)
 			var b := net.route(wp, sink)
 			if not a.is_empty() and not b.is_empty():
@@ -334,16 +372,18 @@ func remove_vehicle(v: TrafficVeh, reason := "") -> void:
 
 # ====================================================================================================== Einsatzfahrzeuge (Auftrag 55)
 
-## Vor jedem Schritt: Wer fährt vor einem Einsatzfahrzeug (Sirene an) auf derselben Route, weicht aus (`em_yield`, `em_gap`).
-## Nur auf geraden Spuren; in Kreuzungen regelt es die Vorfahrt (`_try_grant`).
+## Vor jedem Schritt: Wer fährt vor einem Einsatzfahrzeug (Sirene an) auf derselben Route oder kommt ihm auf der Gegenspur entgegen, macht
+## Platz (`em_yield`, `em_gap`): rechts heran, Tempo raus, weiterrollen (Rettungsgasse). In Kreuzungen regelt es die Vorfahrt (`_try_grant`).
 func _em_prepass() -> void:
 	var any := false
 	for v in vehicles:
 		v.em_yield = false
 		v.em_pass = false
 		v.em_gap = INF
-		if v.siren and v.state != "wreck":
+		if v.siren and v.state == "drive":
 			any = true
+	if not player_siren.is_empty():
+		_player_siren_prepass()
 	if not any:
 		return
 	for e in vehicles:
@@ -357,19 +397,104 @@ func _em_prepass() -> void:
 			if net.is_arc[lane]:
 				continue
 			for o: TrafficVeh in lane_veh[lane]:
-				if o == e or o.siren:
-					continue
-				var dc: float = base + o.s - e.rs                  # Mitte zu Mitte, positiv: der andere liegt vorn
-				var d: float = dc - o.hl - e.hl                    # Lücke zwischen den Stoßfängern
-				# wer Platz macht, bleibt rechts, bis das Einsatzfahrzeug ganz vorbei ist (sonst ruckelt es zurück in dessen Spur)
-				if dc > -(o.hl + e.hl + 1.0) and d < B.EM_YIELD_AHEAD:
-					o.em_yield = true
-					o.em_gap = minf(o.em_gap, d)
-					if o.lat > B.EM_PULL_LAT - 0.4 and dc < o.hl + e.hl + 4.0:
-						e.em_pass = true                           # neben dem Ausweichenden: weiter links halten
-					if not _yield_ids.has(o.id):
-						_yield_ids[o.id] = true
-						stats["yielded_cars"] = int(stats.get("yielded_cars", 0)) + 1
+				if o != e and not o.siren:
+					_yield_to(o, base + o.s - e.rs, e.hl)
+			var opp := pursuit.opposite(lane)
+			if opp >= 0:
+				for o: TrafficVeh in lane_veh[opp]:
+					if not o.siren:
+						_yield_to(o, base + net.length[lane] - o.s - e.rs, e.hl)
+
+
+## `o` macht Platz, wenn es zwischen Heck und `EM_YIELD_AHEAD` vor dem Einsatzfahrzeug liegt. `dc`: Mitte zu Mitte, positiv = liegt vorn.
+func _yield_to(o: TrafficVeh, dc: float, ehl: float) -> void:
+	var d := dc - o.hl - ehl                               # Lücke zwischen den Stoßfängern
+	# wer Platz macht, bleibt rechts, bis das Einsatzfahrzeug ganz vorbei ist (sonst ruckelt es zurück in dessen Spur)
+	if dc <= -(o.hl + ehl + 1.0) or d >= B.EM_YIELD_AHEAD:
+		return
+	o.em_yield = true
+	o.em_gap = minf(o.em_gap, d)
+	if not _yield_ids.has(o.id):
+		_yield_ids[o.id] = true
+		stats["yielded_cars"] = int(stats.get("yielded_cars", 0)) + 1
+
+
+## Der Spieler fährt einen Einsatzwagen mit Blaulicht: Wer vor ihm auf der Straße ist (gleiche Richtung oder entgegen), macht Platz.
+func _player_siren_prepass() -> void:
+	var p: Vector2 = player_siren["pos"]
+	var d: Vector2 = player_siren["dir"]
+	for o in vehicles:
+		if o.siren or o.pos.distance_squared_to(p) > 2500.0:
+			continue
+		var rel := o.pos - p
+		if absf(rel.dot(TrafficNet.right_of(d))) < 7.0 and absf(o.dir.dot(d)) > 0.6:
+			_yield_to(o, rel.dot(d), float(player_siren["hl"]))
+
+
+## Ein Einsatzfahrzeug hält hier an und bleibt stehen (`arrived`), bis `release_emergency` oder `resume_emergency` es weiterschickt.
+## `on_foot`: Es kam nicht weiter, die Beamten laufen den Rest.
+func arrive(v: TrafficVeh, on_foot := false) -> void:
+	v.arrived = true
+	if OS.get_environment("TRAFFIC_DEBUG") != "":
+		print("arrive t=%.1f veh %d lat=%.2f goal=%.2f lane=%d s=%.1f/%.1f rest=%.1f plan=%.1f still=%.1f foot=%s range=%s" % [time, v.id, v.lat, v.lat_goal, v.lane, v.s, net.length[v.lane], v.target_rs - v.rs, v.plan_free, v.still, on_foot, pursuit.lat_range(v, v.lane, B.EM_KERB, false)])
+	v.on_foot = on_foot
+	v.speed = 0.0
+	v.rev_left = 0.0
+	v.state = "dwell"
+	v.dwell = 1.0e9
+	# Es fährt vorerst nicht weiter: Kreuzungen hinter ihm und vor ihm wieder freigeben (wo es im Weg steht, sieht `_body_in_way`)
+	for j in v.granted:
+		if users.has(v.route[j]):
+			users[v.route[j]].erase(v)
+	v.granted.clear()
+	stats["em_arrived"] = int(stats.get("em_arrived", 0)) + 1
+	events.append({"type": "arrived", "veh": v})
+
+
+## Neues Ziel für ein Einsatzfahrzeug, das unterwegs ist (der Gesuchte ist weitergefahren): anderer Weg, wo nötig wenden. Gibt false zurück,
+## wenn es gerade nicht geht (mitten im Bogen, kein Weg); dann gilt das alte Ziel weiter.
+func retarget_emergency(v: TrafficVeh, target: Vector2) -> bool:
+	if v == null or v.state != "drive" or v.turn_t >= 0.0 or not vehicles.has(v):
+		return false
+	var from := v.lane
+	if net.is_arc[from]:
+		from = net.next[from][0]
+	var spot := pursuit.place_near(target, from)
+	if int(spot[0]) < 0:
+		return false
+	# Führt der Weg weit herum und geht es auf der Gegenspur deutlich kürzer, wendet es
+	var opp := pursuit.opposite(v.lane)
+	if opp >= 0:
+		var spot2 := pursuit.place_near(target, opp)
+		if int(spot2[0]) >= 0:
+			var here: float = net._paths_from(from)["dist"][int(spot[0])]
+			var there: float = net._paths_from(opp)["dist"][int(spot2[0])]
+			if there + 60.0 < here and pursuit.begin_turn(v, int(spot2[0]), float(spot2[1])):
+				v.goal = target
+				return true
+	if not pursuit.reroute(v, int(spot[0]), float(spot[1])):
+		return false
+	v.goal = target
+	return true
+
+
+## Ein angekommenes Einsatzfahrzeug fährt mit Blaulicht weiter zu einem neuen Ziel (die Beamten sind wieder eingestiegen).
+func resume_emergency(v: TrafficVeh, target: Vector2) -> bool:
+	if v == null or not v.arrived or not vehicles.has(v):
+		return false
+	v.state = "drive"
+	v.dwell = 0.0
+	v.siren = true
+	v.jam = 0.0
+	v.jam_stage = 0
+	v.still = 0.0
+	if not retarget_emergency(v, target):
+		v.state = "dwell"
+		v.dwell = 1.0e9
+		return false
+	v.arrived = false
+	v.on_foot = false
+	return true
 
 
 ## Schickt ein Einsatzfahrzeug (`police`, `ambulance`, `fire`) von einer Einfahrt am Kartenrand zum Punkt `target` (x, z): Es
@@ -380,41 +505,28 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 	var roads := net.road_lanes()
 	if roads.is_empty() or net.sources.is_empty():
 		return null
-	# nächste Straßenstelle am Ziel
-	var tl := -1
-	var ts := 0.0
-	var best := INF
-	if _probe_pts.is_empty():
-		# Auftrag 56: die Stützpunkte (alle 2 m auf jeder Straße) nur einmal ausrechnen, nicht bei jedem Einsatzwagen neu
-		for lane in roads:
-			var ps := 3.0
-			while ps < net.length[lane] - 3.0:
-				_probe_pts.append(net.pos_at(lane, ps))
-				_probe_lane.append(lane)
-				_probe_s.append(ps)
-				ps += 2.0
-	for i in _probe_pts.size():
-		var d := _probe_pts[i].distance_squared_to(target)
-		if d < best:
-			best = d
-			tl = _probe_lane[i]
-			ts = _probe_s[i]
+	# nächste Straßenstelle am Ziel (nach Möglichkeit eine, an der man neben dem stehenden Wagen noch vorbeikommt)
+	var spot := pursuit.place_near(target)
+	var tl: int = spot[0]
+	var ts: float = spot[1]
 	if tl < 0:
 		return null
 	var away := float(opts.get("away", B.SPAWN_AWAY))
 	# Einfahrten mit kurzem Weg zuerst, sie dürfen nicht vor der Nase des Betrachters liegen
-	var cands: Array = []
+	var cands: Array = []                     # [Weglänge, Spur, Stelle auf der Spur]
+	var to_target := net.dist_to(tl)
 	for src in net.sources:
-		if net.pos_at(src, 0.0).distance_to(viewer) < away:
-			continue
-		var a := net.route(src, tl)
-		if a.is_empty():
-			continue
-		var route_len := 0.0
-		for k in a:
-			route_len += net.length[k]
-		cands.append([route_len, src, a])
+		if to_target[src] < INF and net.pos_at(src, 0.0).distance_to(viewer) >= away:
+			cands.append([to_target[src], src, 0.5])
+	if windowed():
+		# Auftrag 56: Die Einfahrten am Kartenrand liegen oft einen Kilometer weit weg. Einsatzwagen kommen deshalb auch auf einer Straße
+		# herein, die knapp außerhalb der Sicht liegt.
+		for i in net.probes_in(viewer, maxf(away, B.EM_WINDOW_IN), B.EM_WINDOW_OUT):
+			var pl: int = net.probe_lane[i]
+			if to_target[pl] < INF and pl != tl and net.probe_s[i] < net.length[pl] - net.hold[pl] - 9.0:
+				cands.append([to_target[pl] - net.probe_s[i], pl, net.probe_s[i]])
 	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	cands.resize(mini(cands.size(), 14))
 	# Ausfahrt hinter dem Ziel
 	var res := net._paths_from(tl)
 	var sink_dist: PackedFloat32Array = res["dist"]
@@ -425,7 +537,9 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 	for ci in cands.size():
 		var src: int = cands[ci][1]
 		var route_in: Array[int] = []
-		route_in.assign(cands[ci][2])
+		route_in.assign(net.route(src, tl))
+		if route_in.is_empty():
+			continue
 		var out: Array[int] = []
 		out.assign(route_in)
 		if not sinks.is_empty():
@@ -436,17 +550,19 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 				out.append_array(b)
 		out = _dedupe_loop(out)
 		var v := _make_vehicle(kind_name)
+		if bool(opts.get("team", false)):
+			_make_team(v)
 		v.route = out
 		_compute_rstart(v)
 		v.ri = 0
-		v.rs = 0.5
+		v.rs = float(cands[ci][2])
 		_locate(v)
 		_pose(v)
 		v.prev_pos = v.pos
 		v.prev_dir = v.dir
 		var blocked := false
 		for o in lane_veh[v.lane]:
-			if o.s - o.hl < B.SPAWN_CLEAR + v.hl * 2.0:
+			if absf(o.s - v.s) - o.hl < B.SPAWN_CLEAR + v.hl * 2.0:
 				blocked = true
 		if blocked or not _is_free(v):
 			continue
@@ -456,6 +572,7 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 		v.job = int(opts.get("job", 0))
 		if bool(opts.get("stop", true)):
 			v.target_rs = v.rstart[idx] + ts
+		v.goal = target
 		v.speed = minf(net.speed[src] * 0.9, 10.0)
 		v.from_edge = true
 		if _add(v):
@@ -471,11 +588,19 @@ func release_emergency(v: TrafficVeh, siren_off := true) -> void:
 		return
 	v.target_rs = -1.0
 	v.arrived = false
+	v.on_foot = false
+	v.jam = 0.0
+	v.jam_stage = 0
+	# Der Weg endet nach einer Umleitung am Einsatzort: bis zu einer Ausfahrt verlängern (es darf nicht mitten auf der Straße verschwinden)
+	if v.turn_t < 0.0 and not net.sinks.has(v.route[v.route.size() - 1]):
+		pursuit.reroute(v, -1, 0.0)
 	if v.state == "dwell" or v.state == "wreck":
 		v.state = "drive"
 		v.dwell = 0.0
 		v.hazard = false
-	v.siren = not siren_off
+	# Blaulicht bleibt an, bis er aus dem Pulk heraus ist (sonst steckte er im selben Stau, den sein Einsatz gemacht hat)
+	v.siren = true
+	v.leave_run = B.EM_LEAVE_RUN if siren_off else 0.0
 
 
 ## Ein Einsatzfahrzeug bleibt als Sperre stehen (Straßensperre): wie ein Unfallauto, aber ohne Warnblinker, mit Blaulicht.
@@ -556,6 +681,7 @@ func step(dt: float = B.STEP) -> void:
 	time += dt
 	_spawn_tick(dt)
 	_prepass()
+	pursuit.collect_intruders()
 	var list := vehicles.duplicate()
 	for v: TrafficVeh in list:
 		if vehicles.has(v):
@@ -564,7 +690,54 @@ func step(dt: float = B.STEP) -> void:
 	_cleanup()
 
 
+## Fluchtpunkte für Straßensperren: Ausfahrten am Kartenrand (so weit davor: `back`) und, mit Fenster, Straßen, die vom Betrachter
+## wegführen, in 90 bis 170 m Abstand (Auftrag 56).
+func exit_points(back: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for lane in net.sinks:
+		out.append(net.pos_at(lane, maxf(2.0, net.length[lane] - back)))
+	if windowed():
+		for i in net.probes_in(viewer, 90.0, 170.0):
+			var away := (net.probe_pos[i] - viewer).normalized()
+			if net.probe_dir[i].dot(away) > 0.75 and (net.cls[net.probe_lane[i]] == "primary" or net.cls[net.probe_lane[i]] == "secondary" or i % 3 == 0):
+				out.append(net.probe_pos[i])
+	return out
+
+
+## Fenster um den Betrachter: Nach einem Sprung (Testmenü, Tod, Laden) gilt sofort der neue Ort, sonst verschwinden nur die, die zu weit
+## weg sind. Busse bleiben (Fahrplan), Einsatzwagen, Wracks und Festgehaltene auch.
+func _window_tick() -> void:
+	if not windowed():
+		return
+	var jumped := viewer.distance_to(_window_at) > B.WINDOW_JUMP
+	_window_at = viewer
+	var i := vehicles.size() - 1
+	while i >= 0:
+		var v := vehicles[i]
+		if v.state == "drive" and v.kind != "bus" and not v.is_emergency() and v.pos.distance_to(viewer) > (window if jumped else B.WINDOW_OUT):
+			stats["left_window"] = int(stats.get("left_window", 0)) + 1
+			remove_vehicle(v, "window")
+		i -= 1
+	if jumped:
+		_fill(B.SPAWN_AWAY)
+
+
+## Ein neues Fahrzeug am Rand des Fensters: Die Hälfte der Würfe bevorzugt Straßen, die zum Betrachter hinführen.
+func _spawn_in_ring(kind_name: String) -> void:
+	var spots := net.probes_in(viewer, B.WINDOW_IN, window)
+	if spots.is_empty():
+		return
+	for _try in 6:
+		var i := spots[rng.randi() % spots.size()]
+		if net.probe_dir[i].dot((viewer - net.probe_pos[i]).normalized()) < -0.3 and rng.randf() < 0.75:
+			continue
+		if _try_place(net.probe_lane[i], net.probe_s[i], kind_name) != null:
+			return
+	stats["spawn_failed"] += 1
+
+
 func _spawn_tick(dt: float) -> void:
+	_window_tick()
 	_spawn_timer -= dt
 	if _spawn_timer > 0.0:
 		return
@@ -591,6 +764,16 @@ func _spawn_tick(dt: float) -> void:
 	if need_bike and (not need_car or rng.randf() < 0.3):
 		kind_name = "bike"
 	var lane: int = net.sources[rng.randi() % net.sources.size()]
+	if windowed():
+		# Einfahrten am Kartenrand, die im Fenster liegen, zählen mit; sonst kommt das Fahrzeug am Rand des Fensters dazu
+		var near: Array[int] = []
+		for k in net.sources:
+			if net.pos_at(k, 0.0).distance_to(viewer) < window:
+				near.append(k)
+		if near.is_empty() or rng.randf() < 0.5:
+			_spawn_in_ring(kind_name)
+			return
+		lane = near[rng.randi() % near.size()]
 	var p0 := net.pos_at(lane, 0.0)
 	if p0.distance_to(viewer) < B.SPAWN_AWAY:
 		stats["spawn_failed"] += 1
@@ -785,6 +968,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	v.prev_dir = v.dir
 	v.age += dt
 	v.honk_cd = maxf(0.0, v.honk_cd - dt)
+	v.side_hold = false
 	if v.state == "wreck":
 		v.speed = 0.0
 		v.wreck_age += dt
@@ -799,18 +983,29 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.state = "drive"
 			v.next_stop += 1
 		return
+	if v.turn_t >= 0.0:
+		pursuit.tick_turn(v, dt)
+		return
+	if v.rev_left > 0.0:
+		pursuit.reverse_step(v, dt)
+		return
 	var vt := _cruise(v)
 	var limit_kind := ""
+	if v.siren:
+		pursuit.steer_emergency(v, dt)
 	# --- Kurventempo
 	vt = minf(vt, _curve_limit(v))
 	# --- Vordermann, Reservierung, Gleise: ein Lauf über den Weg
 	var lead_gap := INF
 	var lead_speed := 0.0
+	var lead: TrafficVeh = null
 	var stop_dist := INF
 	var stop_kind := ""
 	var fr := v.front()
 	var j := v.ri
 	var arc_blocked := false
+	var side_speed := 99.0
+	var aim := _lat_aim(v)                       # dorthin will es quer zur Spur
 	while j < v.route.size():
 		var lane: int = v.route[j]
 		var base: float = v.rstart[j]
@@ -821,14 +1016,25 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			if po <= v.rs:
 				continue
 			var gap := po - v.rs - v.hl - o.hl
-			# Einsatzfahrzeug: wer am rechten Rand Platz macht, ist kein Vordermann mehr; es fährt links vorbei
-			if v.siren and o.em_yield and o.lat > B.EM_PULL_LAT - 0.4 and not o.is_emergency():
-				if gap < 30.0:
-					v.em_pass = true
-				continue
+			# Wer seitlich neben dem Weg steht oder fährt, ist kein Vordermann (Rettungsgasse, Vorbeifahren, Räder am Rand)
+			var side := absf(o.lat - v.lat)
+			if (v.siren or v.passing) and gap > -1.0 and absf(o.speed) < 0.3 and absf(o.lat - aim) > v.hw + o.hw + 0.04:
+				continue                     # steht: wie nah er heran darf, weiß der Seitenplan (`plan_free`)
+			if side > v.hw + o.hw + 0.02:
+				if absf(o.lat - aim) > v.hw + o.hw + 0.08:
+					if v.siren and gap < 30.0:
+						v.em_pass = true
+					continue
+				if gap < 0.3:
+					v.side_hold = true       # schon Seite an Seite: den Versatz halten, bis er vorbei ist
+					side_speed = o.speed
+					continue
 			if gap < lead_gap:
 				lead_gap = gap
 				lead_speed = o.speed
+				lead = o
+				if (o.arrived or o.state == "wreck") and not v.siren:
+					lead_gap -= B.PASS_ROOM            # Platz lassen, um daran vorbeizuziehen
 		if net.is_arc[lane]:
 			if j > v.ri:
 				var src := net.source[lane]
@@ -890,6 +1096,13 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			break
 		j += 1
 	v.lead_gap = lead_gap
+	v.lead = lead
+	if v.side_hold and side_speed > 1.0:
+		# neben einem anderen, aber über den Rand der Spur hinaus (parkende Autos): zurückfallen lassen
+		var rg := pursuit.lat_range(v, v.route[mini(v.ri + (1 if net.is_arc[v.lane] else 0), v.route.size() - 1)], 0.0, false)
+		if v.lat < rg.x - 0.1 or v.lat > rg.y + 0.1:
+			vt = minf(vt, side_speed * 0.5)
+			limit_kind = "vehicle"
 	if lead_gap < INF:
 		var vk := _krauss(lead_gap, lead_speed, v.comfort)
 		if vk < vt:
@@ -901,25 +1114,34 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		if td < stop_dist:
 			stop_dist = maxf(td, 0.0)
 			stop_kind = "target"
-		if (td <= B.EM_ARRIVE_DIST and v.speed < 0.5) or (td <= 12.0 and v.still > 3.0):
-			v.arrived = true
-			v.speed = 0.0
-			v.state = "dwell"
-			v.dwell = 1.0e9                  # bis `release_emergency`
-			stats["em_arrived"] = int(stats.get("em_arrived", 0)) + 1
-			events.append({"type": "arrived", "veh": v})
+		if (td <= B.EM_ARRIVE_DIST and v.speed < 0.5) or (td <= 16.0 and v.still > 2.0):
+			arrive(v)
 			return
 	if stop_dist < INF:
 		var vs := _stop_speed(stop_dist, v.comfort)
 		if vs < vt:
 			vt = vs
 			limit_kind = stop_kind
-	# --- Platz machen für ein Einsatzfahrzeug hinter mir: kriechen und nach rechts rücken
-	if v.em_yield:
-		var ys := B.EM_YIELD_SPEED if v.em_gap > 7.0 else 0.0
+	# --- Platz machen (Rettungsgasse): rechts heran und langsam weiterrollen. Wo kein Platz zum Vorbeifahren ist (schmale Straße, Bogen,
+	# Gleis), fährt es zügig weiter bis zur nächsten Lücke, statt mitten auf der Spur zu halten (Auftrag 56: daran stand der Bus)
+	if v.em_yield and pursuit.can_be_passed(v, v.lane):
+		var ys := B.EM_YIELD_SPEED if v.em_gap > 9.0 else B.EM_YIELD_CREEP
 		if ys < vt:
 			vt = ys
 			limit_kind = "emergency"
+	# --- Seitenplan: so weit ist der gewählte Versatz frei
+	if v.siren or v.passing:
+		var vp := _stop_speed(maxf(v.plan_free - 0.8, 0.0), v.comfort)
+		if v.passing:
+			vp = minf(vp, B.PASS_SPEED)
+		if vp < vt:
+			vt = vp
+			limit_kind = "vehicle"
+	if not pursuit.intruders.is_empty():
+		var vi := pursuit.intruder_speed(v)
+		if vi < vt:
+			vt = vi
+			limit_kind = "vehicle"
 	# --- Haltestelle des Busses
 	if v.kind == "bus" and v.next_stop < v.stops.size():
 		var sd: float = float(v.stops[v.next_stop]) - fr
@@ -943,8 +1165,10 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		else:
 			v.next_stop += 1
 	# --- Hindernisse
-	if not obstacles.is_empty():
+	var ob_kind := 0.0
+	if not obstacles.is_empty() and not v.siren and not v.passing:      # die anderen beiden sehen Hindernisse im Seitenplan
 		var ob := _obstacle_speed(v)
+		ob_kind = ob.y
 		if ob.x < 98.0:
 			if not v.obs_seen:
 				v.obs_seen = true
@@ -959,6 +1183,21 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	else:
 		v.obs_seen = false
 	v.block_kind = limit_kind
+	var parked_car := limit_kind == "player" and ob_kind > 1.5        # ein abgestelltes Auto; um einen Menschen fährt niemand knapp herum
+	# --- Hinter etwas, das nicht wegfährt (Einsatzwagen, Unfallauto, abgestelltes Auto): nach kurzem Warten daran vorbei
+	if v.passing:
+		v.held_up = v.held_up + dt if v.speed < 0.5 else maxf(v.held_up - dt, B.PASS_WAIT)
+		pursuit.steer_civil(v, dt)
+	elif not v.siren:
+		var fixed := (parked_car and v.speed < 1.0) or (limit_kind == "vehicle" and lead != null and lead_gap < 12.0 \
+				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
+				or (v.blocked_by != 0 and v.still > 2.0)            # Körper an Körper (in der Kreuzung): seitlich daran vorbei
+		if fixed and v.speed < 1.5 and v.state == "drive":
+			v.held_up += dt
+			if v.held_up > B.PASS_WAIT:
+				pursuit.steer_civil(v, dt)
+		elif v.speed > 1.5:
+			v.held_up = 0.0
 	# --- Tempo
 	if vt >= v.speed:
 		v.speed = minf(vt, v.speed + v.accel * dt)
@@ -985,6 +1224,11 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		v.still = 0.0
 		v.stuck = 0.0
 		v.block_time = 0.0
+	if v.siren:
+		if v.state == "drive":
+			pursuit.watch_emergency(v, dt)
+	else:
+		pursuit.watch_civil(v)
 	if v.stuck > v.max_stuck:
 		v.max_stuck = v.stuck
 		if v.max_stuck > float(stats["max_stuck"]):
@@ -1008,6 +1252,40 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		stats["blocked_by_check"] += 1
 
 
+## Käme `v` mit der neuen Lage einem anderen näher, als es darf? (`old`: Lage vor dem Schritt; wer sich löst, darf immer)
+func _hits(v: TrafficVeh, old: Dictionary) -> bool:
+	_hit = null
+	for o in vehicles:
+		if o == v or o.pos.distance_squared_to(v.pos) > 400.0:
+			continue
+		var gn := obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
+		if gn < 0.02 and gn < obb_gap(old["pos"], old["dir"], v.hl, v.hw, o.pos, o.dir, o.hl, o.hw) - 0.0005:
+			v.blocked_by = o.id
+			_hit = o
+			return true
+	return false
+
+
+## Versatz ohne besonderen Grund: Räder halten sich rechts, alle anderen fahren in der Mitte.
+func home_lat(v: TrafficVeh) -> float:
+	if not v.kerbs.is_empty():
+		return _kerb(v).x                                     # Bus an der Haltestelle: heran an den Bordstein
+	return net.bike_side[v.lane] if (v.kind == "bike" or v.kind == "scooter") and not net.is_arc[v.lane] else 0.0
+
+
+## Gewünschter Versatz quer zur Spur: Seitenplan, Rettungsgasse, Räder rechts, sonst die Spurmitte.
+func _lat_aim(v: TrafficVeh) -> float:
+	if v.siren or v.passing or v.rev_left > 0.0:
+		return v.lat_goal                                     # der Seitenplan (`TrafficPursuit`)
+	if v.arrived:
+		return v.lat
+	var arc := net.is_arc[v.lane]
+	var g := home_lat(v)
+	if v.em_yield and not arc:
+		g = maxf(g, pursuit.lat_range(v, v.lane, B.YIELD_KERB, false).y)      # Platz machen (nur auf geraden Spuren)
+	return g
+
+
 func _move(v: TrafficVeh, dt: float) -> bool:
 	var end := route_end(v)
 	var new_rs := v.rs + v.speed * dt
@@ -1023,41 +1301,40 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 		return true
 	var old := {"rs": v.rs, "ri": v.ri, "s": v.s, "lane": v.lane, "pos": v.pos, "dir": v.dir, "lat": v.lat}
 	v.rs = new_rs
-	var last_lane := v.lane
 	_locate_light(v)
-	# Räder halten sich rechts (nur auf Straßenspuren)
-	var lat_goal := 0.0
-	if v.kind == "bike" or v.kind == "scooter":
-		lat_goal = net.bike_side[v.lane] if not net.is_arc[v.lane] else 0.0
-	if not net.is_arc[v.lane]:
-		if v.em_yield:
-			lat_goal = maxf(lat_goal, B.EM_PULL_LAT)           # Platz machen (nur auf geraden Spuren)
-		elif v.siren and v.em_pass:
-			lat_goal = -B.EM_PASS_LAT                          # links an den Ausweichenden vorbei
-	v.lat = move_toward(v.lat, lat_goal, 0.7 * dt)
-	if not v.kerbs.is_empty():
-		v.lat = maxf(v.lat, _kerb(v).x) if v.em_yield else _kerb(v).x
+	var lat_goal := v.lat if v.side_hold else _lat_aim(v)
+	var lat_rate := 0.7
+	if v.siren or v.passing or v.rev_left > 0.0:
+		lat_rate = minf(0.35 + absf(v.speed) * TrafficPursuit.slope(v), B.LAT_RATE_EM if v.siren else B.LAT_RATE * 1.6)
+	elif v.em_yield:
+		lat_rate = B.LAT_RATE
+	if v.speed < 0.05 and v.speed > -0.05 and not v.em_yield:
+		lat_rate = 0.0                                         # im Stand rückt niemand zur Seite
+	if not v.kerbs.is_empty() and v.speed > 0.05:
+		lat_rate = maxf(lat_rate, 0.3 + absf(_kerb(v).y) * v.speed)      # der Bus folgt der Linie an den Bordstein
+	var lat_was := v.lat
+	v.lat = move_toward(v.lat, lat_goal, lat_rate * dt)
+	v.lat_vel = (v.lat - lat_was) / dt
 	_pose(v)
 	# Gleiszone?
 	v.in_zone = false
 	for z in net.zones[v.lane]:
 		if v.s + v.hl > float(z["s0"]) and v.s - v.hl < float(z["s1"]):
 			v.in_zone = true
-	# Prüfung: frei?
-	var blocked := false
-	for o in vehicles:
-		if o == v:
-			continue
-		var dsq := o.pos.distance_squared_to(v.pos)
-		if dsq > 400.0:
-			continue
-		var gn := obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
-		if gn < 0.02:
-			var go := obb_gap(old["pos"], old["dir"], v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
-			if gn < go - 0.0005:
-				blocked = true
-				v.blocked_by = o.id
-				break
+	# Prüfung: frei? Klemmt nur das Rücken zur Seite, geht es geradeaus weiter
+	var blocked := _hits(v, old)
+	if blocked and absf(v.lat - lat_was) > 0.0001:
+		v.lat = lat_was
+		v.lat_vel = 0.0
+		_pose(v)
+		blocked = _hits(v, old)
+	if blocked and v.still > 0.6 and v.speed > 0.0 and _hit != null:
+		# Seite an Seite verhakt (zwei in derselben Kurve): im Anfahren ein paar Zentimeter vom anderen weg (je länger, desto mehr)
+		var away := -signf((_hit.pos - v.pos).dot(TrafficNet.right_of(v.dir)))
+		var rg := pursuit.lat_range(v, v.lane, B.EM_KERB, false)
+		v.lat = clampf(lat_was + away * minf(0.02 + (v.still - 0.6) * 0.03, 0.15), minf(rg.x, lat_was), maxf(rg.y, lat_was))
+		_pose(v)
+		blocked = _hits(v, old)
 	if not blocked:
 		v.blocked_by = 0
 	if blocked:
@@ -1070,8 +1347,10 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 		v.speed = 0.0
 		return false
 	v.distance += v.speed * dt
-	if last_lane != v.lane and net.is_arc[last_lane] == false:
-		pass
+	if v.leave_run > 0.0:
+		v.leave_run -= v.speed * dt
+		if v.leave_run <= 0.0:
+			v.siren = false
 	return true
 
 
@@ -1118,21 +1397,25 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 	var arc: int = v.route[j]
 	# Kreisel: Einfahrt nur, wenn der Ring nicht zu voll ist
 	var ring_id := net.arc_ring[arc]
-	if ring_id >= 0 and net.prio[arc] == 1:
+	var pushy := v.siren and v.wait > B.EM_PATIENCE        # Sonderrecht: an Stehenden vorbei in die Kreuzung (die Standfläche wird beim Fahren geprüft)
+	if ring_id >= 0 and net.prio[arc] == 1 and not v.siren:
 		if ring_load[ring_id] + 2.0 * v.hl + 1.0 > B.RING_FILL * float(net.ring_length[ring_id]):
 			stats["refused"] += 1
 			v.refuse = "ring"
 			return false
+	# Festgefahren: Nach langer Wartezeit zählt auch für andere nur noch, wer sich in der Kreuzung bewegt
+	if v.wait > B.GRIDLOCK_PATIENCE:
+		pushy = true
 	# kreuzende Bögen belegt? (mit einem Bus beteiligt zählt die lange Standfläche)
 	for c in net.conflicts[arc]:
-		if users.has(c) and not users[c].is_empty():
+		if users.has(c) and not users[c].is_empty() and not ((pushy or v.wait > 2.0) and _all_still(users[c], v, pushy)):
 			stats["refused"] += 1
 			v.refuse = "conflict %d" % c
 			return false
 	for c in net.conflicts_big[arc]:
 		if users.has(c):
 			for u: TrafficVeh in users[c]:
-				if u != v and (u.kind == "bus" or v.kind == "bus"):
+				if u != v and (u.kind == "bus" or v.kind == "bus") and not (pushy and absf(u.speed) < 0.3):
 					# Wer auf einem Schwesterbogen (gleicher Anfang) hinter mir fährt, folgt mir und steht nicht im Weg
 					if net.is_arc[v.lane]:
 						var src_lane: int = net.source[v.lane]
@@ -1142,7 +1425,7 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 					v.refuse = "conflict_bus %d" % c
 					return false
 	# Steht jemand mit seinem Körper im Weg (wartend an einer anderen Haltelinie), fährt man nicht hinein
-	if _body_in_way(v, j):
+	if not (pushy and v.siren) and _body_in_way(v, j):
 		stats["refused"] += 1
 		v.refuse = "body"
 		return false
@@ -1152,7 +1435,7 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 			if not waiting.has(c):
 				continue
 			for u: TrafficVeh in waiting[c]:
-				if u != v and u.siren and u.state == "drive" and u.next_df < B.EM_JUNCTION_HORIZON:
+				if u != v and u.siren and u.state == "drive" and u.next_df < B.EM_JUNCTION_HORIZON and u.still < B.EM_DEFER_STILL:
 					stats["yielded_to_emergency"] = int(stats.get("yielded_to_emergency", 0)) + 1
 					v.refuse = "emergency %d" % u.id
 					return false
@@ -1175,6 +1458,8 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 	var need := (v.hl + B.STORAGE_EXTRA + 0.6) if net.prio[arc] == 10 else (2.0 * v.hl + B.STORAGE_EXTRA)
 	if v.wait > B.ROOM_PATIENCE:
 		need = v.hl * 0.5     # wer lange wartet, darf in eine knappere Lücke (die Standfläche bleibt durch die Prüfung beim Fahren sicher)
+	if v.siren:
+		need = -INF           # es fährt an den Wartenden vorbei
 	if room < need:
 		stats["refused"] += 1
 		v.refuse = "room %.1f" % room
@@ -1188,6 +1473,14 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 	_grant_direct(v, j)
 	v.wait = 0.0
 	stats["grants"] += 1
+	return true
+
+
+## Stehen alle in `list`? Ohne `any` zählen nur die, die `v` selbst im Weg stehen (sie warten auf ihn: dann muss er fahren).
+func _all_still(list: Array, v: TrafficVeh, any: bool) -> bool:
+	for u: TrafficVeh in list:
+		if absf(u.speed) > 0.3 or not (any or (u.blocked_by == v.id and u.still > 1.5)):
+			return false
 	return true
 
 
@@ -1274,6 +1567,8 @@ func _zone_closed(v: TrafficVeh, lane: int, zi: int, z: Dictionary, _base: float
 						return true
 					pos = base2 + float(z2["s1"])
 					moved_on = true
+	if v.siren:
+		return false                       # Einsatzfahrzeuge fahren an den Wartenden vorbei
 	# 2. Hinter der Zone muss das ganze Fahrzeug Platz haben (nie im Gleis stehen)
 	var need := 2.0 * v.hl + B.STORAGE_EXTRA
 	var room := _room_from(v, zs1)
@@ -1335,7 +1630,7 @@ func _room_from(v: TrafficVeh, pos: float) -> float:
 
 # ====================================================================================================== Hindernisse
 
-## (Tempo, ob ein Spieler der Grund ist) für das nächste Hindernis im Korridor vor dem Fahrzeug.
+## (Tempo, Grund: 0 Passant, 1 Spieler zu Fuß, 2 ein Auto) für das nächste Hindernis im Korridor vor dem Fahrzeug.
 func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var near: Array = []
 	var look := maxf(B.OBSTACLE_REACH, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
@@ -1366,13 +1661,13 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			var gap := obb_gap(pp, dd, v.hl, v.hw + margin, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
 			if gap < 0.0 and d < best_d:
 				best_d = d
-				best_player = 1.0 if String(o["kind"]) != "ped" else 0.0
+				best_player = 0.0 if String(o["kind"]) == "ped" else (2.0 if float(o["hl"]) > 1.0 else 1.0)
 		if best_d < INF:
 			break
 		d += B.OBSTACLE_SAMPLE
 	if best_d == INF:
 		return Vector2(99.0, 0.0)
-	return Vector2(_stop_speed(maxf(0.0, best_d - 1.3), v.comfort), best_player)
+	return Vector2(_stop_speed(maxf(0.0, best_d - (B.PASS_ROOM + 1.3 if best_player > 1.5 else 1.3)), v.comfort), best_player)
 
 
 # ====================================================================================================== Aufräumen
@@ -1380,7 +1675,7 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 func _cleanup() -> void:
 	var list := vehicles.duplicate()
 	for v: TrafficVeh in list:
-		var far := v.pos.distance_to(viewer) > B.VISIBLE_RADIUS
+		var far := v.pos.distance_to(viewer) > B.VISIBLE_RADIUS and not (seen_fn.is_valid() and bool(seen_fn.call(v.pos)))
 		if v.state == "wreck":
 			if v.wreck_age > B.WRECK_REMOVE and far:
 				stats["removed_wreck"] += 1

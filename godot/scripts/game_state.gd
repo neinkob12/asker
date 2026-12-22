@@ -39,6 +39,8 @@ var tips_enabled := true
 var tips_seen: Array = []
 var sales_count := 0
 var sales_total := 0.0
+var reputation := 0.0               # Ruf im Veedel, 0 bis 100 (Auftrag 56)
+var suppliers: Dictionary = {}      # Lieferant -> Zustand (Regeln in `Suppliers`, Auftrag 56)
 
 var down := false
 var down_time := 0.0
@@ -75,6 +77,8 @@ func reset() -> void:
 	regulars = {}
 	sales_count = 0
 	sales_total = 0.0
+	reputation = 0.0
+	suppliers = {}
 	down = false
 	down_time = 0.0
 	dizzy_left = 0.0
@@ -161,6 +165,19 @@ func spend_dirty(amount: float) -> bool:
 		return false
 	add_dirty(-amount)
 	return true
+
+
+## Ruf ändern (0 bis 100). Oben wird es zäher: Ab 50 zählt jeder Punkt nur noch halb.
+func add_reputation(delta: float) -> void:
+	if delta > 0.0 and reputation >= 50.0:
+		delta *= 0.5
+	reputation = clampf(reputation + delta, 0.0, 100.0)
+	changed.emit()
+
+
+## Spielstunden seit Beginn des ersten Tages (für Fristen und Zeitfenster).
+func abs_hour() -> float:
+	return float(day) * 24.0 + hour
 
 
 # --- Aufmerksamkeit ---
@@ -332,6 +349,11 @@ func _notification(what: int) -> void:
 
 # --- Speichern und Laden ---
 
+## Daten so, wie sie nach dem Laden aus JSON aussehen (Zahlen als Kommazahl, Schlüssel sortiert): Zweimal gespeichert ist gleich gespeichert.
+func plain(d: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(d, "", true, true))
+
+
 func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
@@ -340,6 +362,7 @@ func to_dict() -> Dictionary:
 		"pos": [position.x, position.y, position.z], "yaw": yaw, "has_pos": has_position,
 		"regulars": regulars, "tips_enabled": tips_enabled, "tips_seen": tips_seen,
 		"sales_count": sales_count, "sales_total": sales_total,
+		"reputation": reputation, "suppliers": plain(suppliers),
 		"down": down, "world_seed": world_seed, "rng_state": str(rng.state),
 		"sections": _sections_to_dict(),
 	}
@@ -352,7 +375,9 @@ func from_dict(d: Dictionary) -> void:
 	stock = {}
 	var st: Dictionary = d.get("stock", {})
 	for k in st:
-		stock[String(k)] = int(st[k])
+		# unbekannte Sorten (alter oder fremder Stand) zählen als normales Gras, damit keine Ware verschwindet
+		var sort_id := String(k) if Sorts.has(String(k)) else Balance.PRODUCT
+		stock[sort_id] = int(stock.get(sort_id, 0)) + int(st[k])
 	joints = int(d.get("joints", Balance.START_JOINTS))
 	attention = float(d.get("attention", 0.0))
 	hour = float(d.get("hour", Balance.START_HOUR))
@@ -370,6 +395,14 @@ func from_dict(d: Dictionary) -> void:
 	tips_seen = (d.get("tips_seen", []) as Array).duplicate()
 	sales_count = int(d.get("sales_count", 0))
 	sales_total = float(d.get("sales_total", 0.0))
+	# Auftrag 56: ältere Stände kennen weder Ruf noch Lieferanten; der Ruf ergibt sich dort aus den Verkäufen
+	reputation = clampf(float(d.get("reputation", minf(sales_count * 0.5, 30.0))), 0.0, 100.0)
+	suppliers = {}
+	var sup: Variant = d.get("suppliers", {})
+	if typeof(sup) == TYPE_DICTIONARY:
+		for k in sup:
+			if Suppliers.DEFS.has(k) and typeof(sup[k]) == TYPE_DICTIONARY:
+				suppliers[String(k)] = (sup[k] as Dictionary).duplicate(true)
 	down = false           # tot wird nie gespeichert: wer geladen wird, steht
 	if health <= 0.0:
 		health = Balance.HEALTH_MAX * 0.5

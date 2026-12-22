@@ -121,7 +121,7 @@ func part_data() -> void:
 		var t = rails[i]
 		var a: Vector3 = t.pos_at(t.ext)
 		var b: Vector3 = t.pos_at(t.length - t.ext)
-		ok(absf(absf(a.x) - 220.0) < 0.6 and absf(absf(b.x) - 220.0) < 0.6 and signf(a.x) != signf(b.x),
+		ok(absf(WorldArea.rim_distance(a)) < 0.6 and absf(WorldArea.rim_distance(b)) < 0.6 and a.distance_to(b) > 600.0,
 				"Gleis %d läuft von Kartenrand zu Kartenrand (x %.1f nach %.1f)" % [i, a.x, b.x])
 		ok(t.length > 2.0 * t.ext + 400.0, "Gleis %d: Länge %.0f m mit Auslauf %.0f m an beiden Enden" % [i, t.length, t.ext])
 		# Fahrdraht liegt auf derselben Linie: größter Abstand der Drahtpunkte zur Gleislinie

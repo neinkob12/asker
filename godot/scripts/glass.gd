@@ -1,32 +1,36 @@
 class_name Glass
 extends RefCounted
-## Bausteine für die Oberfläche im Glas-Look: dunkle, leicht durchscheinende Flächen, klare helle Schrift.
+## Bausteine für Fenster und Knöpfe (Menüs, Läden, Testmenü …). Seit Auftrag 56 (Strang hud) im Stil der neuen Anzeige: kantige Flächen
+## in Nachtviolett mit einer Linie in der Akzentfarbe, Knöpfe, die beim Zeigen hell werden, Schrift Barlow. Der Name „Glas“ ist
+## geblieben, weil viele Teile ihn nutzen. Farben und Schriften kommen aus `UiStyle` (scripts/ui/ui_style.gd).
 
-const BG := Color(0.05, 0.06, 0.08, 0.66)
-const BG_STRONG := Color(0.04, 0.05, 0.07, 0.86)
+const BG := Color(0.055, 0.035, 0.085, 0.66)
+const BG_STRONG := Color(0.055, 0.035, 0.085, 0.94)
 const EDGE := Color(1, 1, 1, 0.12)
-const TEXT := Color(1, 1, 1, 0.94)
-const DIM := Color(1, 1, 1, 0.58)
-const MONEY_DIRTY := Color(0.97, 0.78, 0.36)
-const MONEY_CLEAN := Color(0.58, 0.88, 0.64)
-const GOODS := Color(0.74, 0.92, 0.5)
-const JOINT := Color(0.95, 0.72, 0.52)
-const DANGER := Color(0.95, 0.36, 0.3)
-const ACCENT := Color(0.52, 0.72, 1.0)
+const TEXT := UiStyle.WHITE
+const DIM := UiStyle.DIM
+const MONEY_DIRTY := UiStyle.DIRTY
+const MONEY_CLEAN := UiStyle.CLEAN
+const GOODS := UiStyle.GOODS
+const JOINT := UiStyle.JOINT
+const DANGER := UiStyle.DANGER
+const ACCENT := Color(0.55, 0.74, 1.0)
 
 
-static func style(color: Color = BG, radius := 12, margin := 12) -> StyleBoxFlat:
+## Fläche ohne Rundung (`radius` bleibt als Angabe erhalten, zählt aber nicht mehr); starke Flächen (Fenster) tragen oben eine Linie.
+static func style(color: Color = BG, _radius := 12, margin := 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
-	s.set_corner_radius_all(radius)
-	s.set_border_width_all(1)
-	s.border_color = EDGE
+	s.set_corner_radius_all(0)
+	if color.a >= 0.8 and color.get_luminance() < 0.15:
+		s.border_width_top = 3
+		s.border_color = UiStyle.PINK
+		s.shadow_color = Color(0, 0, 0, 0.45)
+		s.shadow_size = 18
 	s.content_margin_left = margin
 	s.content_margin_right = margin
 	s.content_margin_top = margin * 0.7
 	s.content_margin_bottom = margin * 0.7
-	s.shadow_color = Color(0, 0, 0, 0.35)
-	s.shadow_size = 6
 	return s
 
 
@@ -37,35 +41,33 @@ static func panel(color: Color = BG, radius := 12, margin := 12) -> PanelContain
 	return p
 
 
+## Text; ab 26 als kursiver Titel, ab 19 halbfett. Barlow läuft kleiner als die alte Schrift, deshalb ein bis zwei Punkte mehr.
 static func label(text := "", size := 16, color: Color = TEXT) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 1)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+	if size >= 26:
+		return UiStyle.text(text, size + 8, color, UiStyle.F.TITLE)
+	return UiStyle.text(text, size + 1, color, UiStyle.F.BOLD if size >= 19 else UiStyle.F.TEXT)
 
 
 static func button(text: String, size := 17) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_override("font", UiStyle.font(UiStyle.F.BOLD))
+	b.add_theme_font_size_override("font_size", size + 1)
 	b.add_theme_color_override("font_color", TEXT)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", UiStyle.INK)
+	b.add_theme_color_override("font_pressed_color", UiStyle.INK)
+	b.add_theme_color_override("font_hover_pressed_color", UiStyle.INK)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
-	b.add_theme_stylebox_override("normal", style(Color(1, 1, 1, 0.08), 9, 14))
-	b.add_theme_stylebox_override("hover", style(Color(1, 1, 1, 0.17), 9, 14))
-	b.add_theme_stylebox_override("pressed", style(Color(0.52, 0.72, 1.0, 0.35), 9, 14))
-	b.add_theme_stylebox_override("disabled", style(Color(1, 1, 1, 0.03), 9, 14))
+	b.add_theme_stylebox_override("normal", style(Color(1, 1, 1, 0.075), 0, 14))
+	b.add_theme_stylebox_override("hover", style(UiStyle.WHITE, 0, 14))
+	b.add_theme_stylebox_override("pressed", style(UiStyle.ORANGE, 0, 14))
+	b.add_theme_stylebox_override("disabled", style(Color(1, 1, 1, 0.03), 0, 14))
 	b.custom_minimum_size = Vector2(0, 38)
 	return b
 
 
+## Schmaler Balken mit schrägen Enden.
 static func bar(width: float, height: float, color: Color) -> ProgressBar:
 	var b := ProgressBar.new()
 	b.custom_minimum_size = Vector2(width, height)
@@ -73,11 +75,12 @@ static func bar(width: float, height: float, color: Color) -> ProgressBar:
 	b.show_percentage = false
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(1, 1, 1, 0.1)
-	bg.set_corner_radius_all(int(height / 2.0))
+	bg.bg_color = UiStyle.TRACK
+	bg.skew = Vector2(0.35, 0.0)
+	bg.set_expand_margin_all(1.5)
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = color
-	fg.set_corner_radius_all(int(height / 2.0))
+	fg.skew = Vector2(0.35, 0.0)
 	b.add_theme_stylebox_override("background", bg)
 	b.add_theme_stylebox_override("fill", fg)
 	return b

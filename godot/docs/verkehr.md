@@ -1,6 +1,6 @@
 # Straßenverkehr (Auftrag 54, Teil „traffic“)
 
-Autos, Busse, Fahrräder und E-Roller fahren von allein durch den Kiez (440 × 440 m um den Chlodwigplatz). Sie bleiben in
+Autos, Busse, Fahrräder und E-Roller fahren von allein durch den Kiez (1320 × 770 m, Südstadt vom Sachsenring bis zum Rhein, `karte.md`). Sie bleiben in
 ihrer Spur, kommen am Kartenrand herein und gehen am Kartenrand hinaus, halten Vorfahrt, bleiben nie im Gleis oder mitten
 in der Kreuzung stehen und bremsen für den Spieler, Passanten und die Stadtbahn. Der Spieler kann ein fahrendes Auto
 nehmen („E  Auto nehmen“), der Fahrer steigt aus und ist sauer.
@@ -221,3 +221,19 @@ anderen Fahrzeugen). `TrafficEmergency` setzt für dieses Modell keinen Seitenst
 kommt wie sonst aus `roof_of` (das Fahrerhaus ist der höchste Punkt). Maße: 7,5 m lang, 2,5 m breit, Fahrerhaus 3,0 m hoch; `DIMS` 3,95 × 1,26. Als Spielerauto 7,5 t, `power` 5400.
 Bild: `tools/shot_firetruck.gd`.
 
+## Neue Autos und Brand (Auftrag 56, Strang `autos`)
+
+* Alle Modelle sind neu (`tools/build_cars.py`, Maße und Linien in `tools/car_specs.py`), dazu `kompakt` (tiefergelegter Kompaktsportler, 4,28 × 1,94 m)
+  und `coupe` (Sportcoupé, 4,54 × 2,04 m). Maße für den Verkehr in `DIMS`, Häufigkeit in `CAR_WEIGHTS` (`traffic_balance.gd`).
+* `burn_out(body)` nimmt ein Auto aus dem Verkehr und gibt seine Lage, Farbe und sein Tempo zurück; `evacuate(body, count, from)` lässt Fahrer und Fahrgäste
+  aussteigen und von `from` weglaufen. Beides ruft nur `carfire` (`autobrand.md`). Wracks stehen in der Gruppe `road_obstacles`.
+
+## Rettungsgasse und Verfolgung (Auftrag 56, Strang `verfolgung`)
+
+- **Zivilverkehr** (`_em_prepass`, `_yield_to`, `_lat_aim`): Wer Blaulicht hinter oder vor sich hat, zieht nach rechts an den Rand und rollt langsam
+  weiter, der Bus bis zur nächsten Lücke; danach geht es normal weiter. Gleiches gilt für den Spieler im geklauten Einsatzwagen (`sim.player_siren`).
+- **Einsatzwagen** (`traffic_pursuit.gd`): Ein Seitenplan sucht Platz neben Stehenden, auch auf der Gegenspur, dem Gleis und dem Bordstein. Kommt er
+  nicht durch, setzt er zurück, sucht einen neuen Weg oder die Besatzung steigt aus und läuft. Vor den Augen des Spielers verschwindet nichts.
+- **Seitenlage:** `home_lat(v)` ist die Ruhelage in der Spur (Räder rechts, Busse nach `_kerb` an den Bordstein), `_lat_aim(v)` das Ziel mit Ausweichen.
+- **Stehen gelassene Autos** des Spielers sind Hindernisse (`CAR_RANGE`), der Verkehr fährt vorbei.
+- **Kreuzungen:** `EM_PATIENCE` und `EM_DEFER_STILL` verhindern, dass Streife und Querverkehr aufeinander warten.

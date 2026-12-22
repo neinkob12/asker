@@ -100,6 +100,14 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 	var col := hit["collider"] as Node
 	var pos: Vector3 = hit["position"]
 	var normal: Vector3 = hit["normal"]
+	# Auftrag 56: das System `carfire` rechnet den Motorschaden für alle Autos (auch geparkte und im Verkehr) und setzt `claimed`
+	var shot := {"node": col, "pos": pos, "dir": dir, "weapon": String(def.get("short", "")), "scale": scale, "holes": holes, "claimed": false}
+	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks"):
+		Events.send("vehicle_shot", shot)
+	if bool(shot["claimed"]):
+		if gore != null:
+			gore.sparks(pos, normal)
+		return {"kind": "vehicle"}
 	if col is Vehicle:
 		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)) * scale, (col as Vehicle).to_local(pos))
 		if gore != null:

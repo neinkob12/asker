@@ -7,11 +7,13 @@ extends RefCounted
 const ENABLED := true
 
 # --- Zellen ---
-const CELL := 64.0                       # Kantenlänge einer Zelle (Karte −220 bis +220 m, also 8 × 8 Zellen)
+const CELL := 64.0                       # Kantenlänge einer Zelle (Karte 1320 × 770 m, also etwa 21 × 13 Zellen)
 const FORCE_RING := 1                    # die Zelle des Betrachters und so viele Ringe Nachbarn sind immer an
 const TICK := 0.2                        # so oft wird neu geplant (Sekunden); dazwischen läuft nur die Warteschlange
 const VIS_PER_FRAME := 6                 # so viele Zellen schalten ihre Anzeige je Bild höchstens um (gleichmäßig, kein Ruckeln)
 const COL_PER_FRAME := 2                 # so viele Zellen schalten ihre Kollision je Bild höchstens um
+const LAZY_BUDGET_MS := 1.5              # so lange baut jedes Bild höchstens an neuen Zellen (Auftrag 56: Fassaden, Möbel, Bäume entstehen erst in der Nähe)
+const LAZY_NOW := 60.0                   # nach einem Sprung: bis zu diesem Abstand steht sofort alles, der Rest folgt in den nächsten Bildern
 const TELEPORT_DIST := 30.0              # springt der Betrachter weiter als das (Testmenü, Tod, Laden, Tür), gilt die Warteschlange sofort
 
 # --- Anzeige: bis wohin die Zellen sichtbar sind ---

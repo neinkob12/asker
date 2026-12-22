@@ -104,7 +104,7 @@ const REINFORCE_BATCH := 3
 const REINFORCE_DELAY := 3.5             # so lange nach dem Anlass kommt die Verstärkung an den Kartenrand
 const REINFORCE_COOLDOWN := 10.0
 const REINFORCE_RETURN := 14.0           # nach Ende der Verfolgung gehen sie so lange später zurück zum Rand und sind weg
-const REINFORCE_EDGE := 190.0            # Abstand der Einstiegspunkte von der Kartenmitte
+const REINFORCE_EDGE := 190.0            # Abstand der Einstiegspunkte vom Spieler (Auftrag 56, vorher von der Kartenmitte)
 
 # --- Autodiebstahl ---
 const OWNER_CHANCE := 0.5                # so oft kommt ein Besitzer wütend angerannt

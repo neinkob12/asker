@@ -23,7 +23,7 @@ func ok(cond: bool, what: String) -> void:
 
 
 func fold(t: String) -> String:
-	return t.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+	return t.to_lower().replace("é", "e").replace("è", "e").replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
 
 
 func tokens(t: String) -> Array:
@@ -122,7 +122,7 @@ func _initialize() -> void:
 	var dup := false
 	for s in doc["shops"]:
 		var d: Array = s["door"]
-		if absf(float(d[0])) > 220.0 or absf(float(d[1])) > 220.0:
+		if not WorldArea.has(Vector3(float(d[0]), 0.0, -float(d[1]))):
 			in_map = false
 		if not known.has(String(s["kind"])):
 			kind_ok = false
@@ -136,10 +136,11 @@ func _initialize() -> void:
 		if names.has(key):
 			dup = true
 		names[key] = true
-	ok(in_map, "jeder Laden liegt in der Karte (±220 m)")
+	ok(in_map, "jeder Laden liegt in der Karte (WorldArea)")
 	ok(kind_ok, "jeder Laden hat eine bekannte Art")
 	ok(door_ok, "jede Tür höchstens 1,5 m von einer Tür des Weltbaus (schlimmster Abstand %.2f m)" % worst)
 	ok(not dup, "Namen sind eindeutig")
+	check_walls(placement, doc)
 	# Namen gegen die echten Namen und die Sperrliste
 	var raw_path := ProjectSettings.globalize_path("res://").path_join("../docs/recherche/laeden-chlodwigplatz.json")
 	var raw = JSON.parse_string(FileAccess.get_file_as_string(raw_path))
@@ -200,6 +201,7 @@ func _initialize() -> void:
 	await start_game(true)
 	ok(main.game_ready and sys != null, "Spiel und System shops sind bereit")
 	ok(sys.all_shops().size() == enter_n, "Gruppe shops: %d Knoten" % sys.all_shops().size())
+	await check_doors(doc)
 	var pl = main.player
 	var rescues0: int = main.safety.rescues
 	var marker_n := 0
@@ -303,10 +305,10 @@ func _initialize() -> void:
 	set_time(15.0, 6)
 	var bk: Node = null
 	for p in sys.all_shops():
-		if p.kind == "baeckerei":
+		if p.kind_def["hours"]["sun"] == null:
 			bk = p
 			break
-	ok(bk != null and not bk.is_open(), "Bäckerei ist sonntags um 15 Uhr geschlossen")
+	ok(bk != null and not bk.is_open(), "Laden ohne Sonntagszeiten ist sonntags um 15 Uhr geschlossen")
 	set_time(12.0, 2)
 
 	# Aus dem Rad oder Auto: nicht betreten
@@ -327,13 +329,73 @@ func _initialize() -> void:
 	pl = main.player
 	var back: Node = sys.shop_by_id(saved_id)
 	ok(back != null and pl.global_position.distance_to(back.door_pos) <= 1.5, "nach dem Laden steht der Spieler vor der Tür (%.2f m)" % pl.global_position.distance_to(back.door_pos))
-	ok(sys.current_shop() == null and absf(pl.global_position.x) < 230.0, "und ist wieder auf der Karte")
+	ok(sys.current_shop() == null and WorldArea.has(pl.global_position), "und ist wieder auf der Karte")
 	GS.delete_save()
 
 	await check_rooms()
 
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+## Lage der Fronten (Auftrag 56): am Platz lückenlos, überall höchstens eine Front je Wandstück.
+func check_walls(placement: Dictionary, doc: Dictionary) -> void:
+	var slots: Array = placement["shop_slots"]
+	var overlap := 0
+	for i in slots.size():
+		var a: Dictionary = slots[i]
+		var t := Vector2(-float(a["n"][1]), float(a["n"][0]))
+		for j in slots.size():
+			var b: Dictionary = slots[j]
+			var off := Vector2(float(b["c"][0]) - float(a["c"][0]), float(b["c"][1]) - float(a["c"][1]))
+			var same := float(a["n"][0]) * float(b["n"][0]) + float(a["n"][1]) * float(b["n"][1]) > 0.98
+			if i < j and same and absf(off.dot(Vector2(a["n"][0], a["n"][1]))) < 1.0 and absf(off.dot(t)) < (float(a["w"]) + float(b["w"])) / 2.0 - 0.15:
+				overlap += 1
+				print("    übereinander: ", a["key"], " / ", b["key"])
+	ok(overlap == 0, "keine Front liegt auf einer anderen (%d Fronten)" % slots.size())
+	var right := 0
+	var n := 0
+	for s in slots:
+		if not bool(s["side"]):
+			n += 1
+			right += int(bool(s["home"]) and bool(s["right"]))
+	ok(n == (doc["shops"] as Array).size(), "je Laden genau eine Hauptfront")
+	ok(float(right) / n > 0.9, "Läden im Haus und an der Straße ihrer Adresse: %d von %d" % [right, n])
+	# Reihenfolge der echten Hausnummern an der West- und Ostseite des Platzes (von Süden nach Norden)
+	for side in [[7, 9, 11, 13, 15, 17], [12, 14, 16, 20, 24, 26, 28]]:
+		var last := -INF
+		var sorted_ok := true
+		for nr in side:
+			for s in slots:
+				if String(s["key"]).begins_with("chlodwigplatz-%d-" % nr) and not bool(s["side"]):
+					sorted_ok = sorted_ok and float(s["y"]) > last
+					last = maxf(last, float(s["y"]))
+					break
+		ok(sorted_ok, "Hausnummern %s in der richtigen Reihenfolge" % str(side))
+
+
+## Jede Tür liegt am Gehwegnetz (das kennt keine Höfe), und vor den Türen der betretbaren Läden steht nichts.
+func check_doors(doc: Dictionary) -> void:
+	var map: RID = main.player.get_world_3d().navigation_map
+	var lost := 0
+	var farthest := 0.0
+	for s in doc["shops"]:
+		var d := Vector3(float(s["door"][0]) + float(s["facing"][0]) * 1.2, 0.1, -float(s["door"][1]) - float(s["facing"][1]) * 1.2)
+		var near := NavigationServer3D.map_get_closest_point(map, d)
+		var off := Vector2(near.x - d.x, near.z - d.z).length()
+		if off > 1.6:
+			lost += 1
+			print("    kein Gehweg: ", s["id"], " (%.1f m)" % off)
+		farthest = maxf(farthest, off)
+	ok(lost <= 14 and farthest < 8.0, "vor jeder Ladentür liegt ein öffentlicher Gehweg (kein Hof; %d Häuser stehen hinter Vorgärten)" % lost)
+	var space := root.get_world_3d().direct_space_state
+	var blocked := 0
+	for p in sys.all_shops():
+		if not _box_free(space, p.door_pos + Vector3(0.0, 0.95, 0.0), Vector3(0.6, 1.2, 0.6)):
+			blocked += 1
+			print("    verstellt: ", p.shop_id)
+	ok(blocked == 0, "vor jeder betretbaren Tür ist Platz (%d Türen)" % sys.all_shops().size())
+	await physics_frame
 
 
 # --- Räume einzeln (Feinschliff): Erscheinungspunkt, Weg, Sichtlinie, Größe, Bauzeit, Abwechslung ---

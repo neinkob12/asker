@@ -10,6 +10,8 @@ func _initialize() -> void:
 	var w: Node3D = main.world          # ohne Klassenname: der zöge beim Einlesen Skripte nach, die Autoloads brauchen
 	for tile in w.get_node("Ground").get_children():
 		var mi := tile as MeshInstance3D
+		if mi == null:
+			continue                                    # Behälter ohne Netz
 		var s := ""
 		for i in mi.mesh.get_surface_count():
 			s += "%s:%d " % [mi.mesh.surface_get_material(i).get("shader") != null, mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX].size()]

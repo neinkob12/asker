@@ -4,8 +4,8 @@ extends RefCounted
 ## Spielzeit in Stunden. Wer am Gefühl drehen will, ändert nur diese Datei.
 
 # --- Start ---
-const START_DIRTY := 1250.0
-const START_CLEAN := 320.0
+const START_DIRTY := 350.0            # Auftrag 56: der Anfang ist knapp (vorher 1.250 €)
+const START_CLEAN := 120.0
 const START_GRAMS := 20
 const START_JOINTS := 2
 const START_HOUR := 18.7
@@ -26,24 +26,16 @@ const PRICE_MIN := 5.0
 const PRICE_MAX := 24.0
 const PRICE_CHEAP := 0.8             # Knopf „billig“
 const PRICE_EXPENSIVE := 1.35        # Knopf „teuer“
-const DEALER_PRICE := 7.0            # Hein verlangt je Gramm
-const DEALER_PACK := 28              # Paketgröße in Gramm
-const DEALER_PACK_MAX := 4           # so viele Pakete auf einmal
+# Einkaufspreise, Bestand und Rabatte der Lieferanten: scripts/deal/suppliers.gd und deal_balance.gd (Auftrag 56)
 
 # --- Kunden ---
-const CUSTOMER_IDENTITIES := 16      # so viele feste Kundenfiguren gibt es
+const CUSTOMER_IDENTITIES := 24      # so viele feste Kundenfiguren gibt es (Namen und Typen in scripts/deal/clients.gd)
 const CUSTOMER_MAX_BY_PHASE := {"day": 2, "evening": 3, "night": 4}
 const CUSTOMER_SPAWN_BY_PHASE := {"day": 55.0, "evening": 28.0, "night": 18.0}   # Sekunden bis zum nächsten Kunden
 const CUSTOMER_WAIT_MIN := 110.0     # so lange wartet einer am Spot
 const CUSTOMER_WAIT_MAX := 190.0
-const CUSTOMER_AMOUNT_MIN := 1
-const CUSTOMER_AMOUNT_MAX := 5
 const WANT_FACTOR_MIN := 0.9         # Preisvorstellung relativ zum fairen Preis
 const WANT_FACTOR_MAX := 1.25
-const HAGGLE_TOLERANCE := 0.16       # bis so viel über der Vorstellung wird gehandelt
-const HAGGLE_COUNTER := 1.06         # Gegenangebot relativ zur Vorstellung
-const PATIENCE_MIN := 1
-const PATIENCE_MAX := 3
 const TRUST_MAX := 10
 const TRUST_PRICE_BONUS := 0.025     # je Vertrauenspunkt zahlt ein Stammkunde so viel mehr
 const TRUST_SPAWN_WEIGHT := 0.5      # je Vertrauenspunkt so viel mehr Gewicht bei der Auswahl

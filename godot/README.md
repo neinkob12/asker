@@ -21,8 +21,11 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
 | Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
 | Q, R | Waffe ziehen und wegstecken, nachladen (die Waffen gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
+| P | Handy: Chats, Leute, Ware, Jobs, Karte; das Spiel läuft weiter (`docs/handel.md`) |
 | 1 bis 6, Mausrad | Waffe wählen: Pistole, Revolver, Schrotflinte, Maschinenpistole, Schläger, Messer (`docs/waffen.md`) |
-| M, Tab | Große Karte, Missionen und Kontakte |
+| M, L | Große Karte (Klick setzt einen Wegpunkt), Missionen und Kontakte |
+| Tab | Halten: Auswahlrad für Waffen, Wurfdinge und Joints; kurz: letzte Waffe |
+| Z | Halten: alle Anzeigen zeigen (Geld, Ware, Ort) |
 | E | Das Anvisierte: Kunde ansprechen, bei Hein einkaufen, Laden betreten und verlassen, Verkäufer und Auftraggeber ansprechen, Auto nehmen (geparkt oder aus dem Verkehr), einsteigen/aussteigen (nur das Nächste im Blick) |
 | Esc | Pausemenü (Weiter, Tasten, Hinweise und Ton an/aus, Neues Spiel, Beenden); Menüs geben die Maus frei |
 | F9 | Neues Spiel (mit Nachfrage) |
@@ -37,7 +40,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 
 ## Was der Prototyp zeigt
 
-- Den Kiez um den Chlodwigplatz aus den Daten des Browser-Spiels: Häuser mit Fassaden, Fenstern und Dächern, Fahrbahn, Gehweg, Bordstein, Rasen, Gleisbett, Platz mit Brunnen und dem Severinstor.
+- Den Kiez um den Chlodwigplatz aus den Daten des Browser-Spiels: Häuser mit Fassaden, Fenstern und Dächern, Fahrbahn, Gehweg, Bordstein, Rasen, Gleisbett, Platz mit Platanen und dem Severinstor; seit Auftrag 56 die ganze Südstadt vom Sachsenring bis zum Rhein (`docs/karte.md`).
 - Geparkte Autos, Laternen, Bänke, Bäume (Modelle aus Blender als GLB), eine abgestellte Stadtbahn und ein Bus als Kulisse.
 - Fahren mit `VehicleBody3D` (echte Federung), Verfolgerkamera, Räder drehen und lenken.
 - Rund 36 Passanten mit Skelett und `AnimationTree`, die über ein `NavigationRegion3D` auf den Gehwegen laufen.
@@ -67,8 +70,10 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
 | `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
 | `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
-| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted` |
+| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted`, `check_chase`, `check_emergency` |
+| `deal` | `scripts/deal/` | Handel: acht Sorten, sechs Lieferanten, Verhandeln, Handy mit Bestellungen, Ecken mit eigenem Preis, Ablagen, kleine Aufträge, Lager-Schnittstelle | `docs/handel.md` | `check_deal` |
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
+| `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
@@ -98,10 +103,10 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 
 ## Das Spiel (spielbarer Kern)
 
-Start am Chlodwigplatz am Abend mit 1.250 € Schwarzgeld, 320 € sauber, 20 g Gras und 2 Joints.
+Start am Chlodwigplatz am Abend mit 350 € Schwarzgeld, 120 € sauber, 20 g Gras und 2 Joints.
 
-- **Einkaufen:** Hein am Büdchen (E) verkauft Gras in Packs zu 28 g für Schwarzgeld, unter dem Straßenpreis.
-- **Verkaufen:** 3 bis 6 Kunden warten an festen Orten (`scripts/spots_data.gd`), mit Handy oder Umsehen. E öffnet das Handelsfenster: Kunde nennt Menge und Preis, du wählst Preis (Regler oder Billig/Fair/Teuer). Zu teuer: Ablehnung oder Gegenangebot, je nach Geduld des Kunden. Abends und nachts kommen mehr Kunden. Stammkunden merken sich Fairness (kommen öfter, zahlen mehr). Ohne Ware heißt es „Hast du nichts?“.
+- **Einkaufen:** Hein am Büdchen (E) verkauft mehrere Sorten für Schwarzgeld, mit Mengenrabatt, Tagespreisen und Feilschen; weitere Lieferanten, Handy (P), Bestellungen, Ecken und kleine Aufträge beschreibt `docs/handel.md`.
+- **Verkaufen:** 3 bis 6 Kunden warten an festen Orten (`scripts/spots_data.gd`), mit Handy oder Umsehen. E öffnet das Handelsfenster: Kunde nennt Menge und Preis, du stellst Preis und Menge ein und verhandelst über mehrere Runden (Probe, hart bleiben, weggehen). Zu teuer: Ablehnung oder Gegenangebot, je nach Laune und verdeckter Schmerzgrenze. Abends und nachts kommen mehr Kunden. Stammkunden merken sich Fairness (kommen öfter, zahlen mehr). Ohne Ware heißt es „Hast du nichts?“.
 - **Polizei:** Zwei Streifen (dunkelblau) laufen eine Runde; sie schießen nur, wenn du geschossen hast, die Waffe in ihrer Sicht ziehst oder ein Alarm läuft (`docs/ueberfaelle.md`). Ein Verkauf oder Kampf in ihrem Sichtkegel hebt die Aufmerksamkeit (Balken unten rechts); ab 70 rufen sie und jagen dich. Gefasst: Ware am Körper weg, 25 % vom Schwarzgeld weg, Aufwachen am Büdchen. Abseits der Sicht sinkt die Aufmerksamkeit.
 - **Kampf:** Passanten haben Gesundheit; manche wehren sich, manche fliehen, manche gaffen. Bei 0 sinkt die Kamera, das Bild wird grau: J (Joint) oder Enter (aufgeben): 6 Stunden später am Büdchen, volle Gesundheit, 30 % weniger Schwarzgeld (mindestens 100 €). Blut gibt es nur bei Schüssen und lässt sich im Pausemenü abschalten.
 - **Speichern:** `user://savegame.json` (Autosave alle paar Minuten und beim Beenden). Der Zufall läuft mit gespeichertem Seed.
@@ -128,7 +133,8 @@ Entwickler-Optionen für Bilder: `--teleport=kiosk|customer|cop`, `--hands=guard
 Die GLB-Dateien entstehen aus den Daten des Browser-Spiels, ohne Blender. Python 3 mit `pip install numpy shapely mapbox-earcut`, dann aus der Repo-Wurzel:
 
 ```
-python3 godot/tools/export_models.py     # Fahrzeuge, Straßenmöbel, Bäume nach godot/assets/
+python3 godot/tools/export_models.py     # Bus, Bahn, Straßenmöbel, Bäume nach godot/assets/
+python3 godot/tools/build_cars.py        # Autos (Auftrag 56), braucht nur numpy
 python3 godot/tools/build_world.py       # Boden, Häuser, begehbare Fläche, data/placement.json
 godot --headless --path godot --import   # Godot neu importieren
 godot --headless --path godot --script tools/bake_navmesh.gd   # Navmesh neu berechnen (data/navmesh.res)
@@ -159,7 +165,7 @@ Neu erzeugen: `python3 tools/export_models.py`, dann `python3 tools/build_world.
 
 ## Welt, zweite Runde (Fahrzeuge, Haltestelle, Häuser, Licht, Leistung)
 
-- **Fahrzeuge** (`tools/export_models.py`): Glas ist dunkel und undurchsichtig (vorher halb durchsichtig, die Autos wirkten hohl); Lackpalette wie im Browser (`CAR_PAINTS` in `build_world.py`); jedes Modell hat einen Knoten `Far` (grobe Stufe). Geparkte Autos: je Modell und 64-m-Zelle ein MultiMesh nah (bis 38 m) und ein MultiMesh fern.
+- **Fahrzeuge** (Autos seit Auftrag 56 aus `tools/build_cars.py`, danach `--import`; Bus und Bahn aus `tools/export_models.py`): Glas ist dunkel und undurchsichtig (vorher halb durchsichtig, die Autos wirkten hohl); Lackpalette wie im Browser (`CAR_PAINTS` in `build_world.py`); jedes Modell hat einen Knoten `Far` (grobe Stufe). Geparkte Autos: je Modell und 64-m-Zelle ein MultiMesh nah (bis 38 m) und ein MultiMesh fern.
 - **Haltestelle und Gleise** (`tools/stops.py` → `assets/world/stops.glb`): Bahnsteige als erhöhte Flächen mit Rampen, Wartehäuschen nur auf dem Bahnsteig mit der Rückwand vom Gleis weg, Masten und Fahrdraht, Gleiskörper wie `trackbed.ts`. Straße: Rinne am Bordstein, Parkstreifenkanten, Bordsteinabsenkungen an Zebrastreifen, Rasen mit Einfassung.
 - **Prüfung der Aufstellung** (`tools/check_placement.py`, läuft am Ende von `build_world.py`): meldet Autos und Dinge im Gleis, auf Bahnsteigen, in Häusern, übereinander, Laternen in Baumkronen usw. Sollwert: 0 Verstöße. Der „hellbraune Kasten“ war ein 9,9 m² großes Gebäude aus den Kartendaten (im Browser ein grüner Kiosk); es hat jetzt Kioskfarbe und Tür.
 - **Häuser** (`tools/facade_geo.py`): echte Geometrie an freien Außenwänden: Fensterrahmen mit Kreuz, Sims und Sturz, Schaufenster mit Schild, Markise und Ladennamen (`Label3D`, erfundene Namen), Türen mit Stufe, Gauben, Sockel, Gesims, Traufrinne, Attika. Die Teile sind kleine Modelle (`assets/world/facade_kit.glb`), ihre Lage steht in `data/facade_instances.bin` (je Teil 6 float32) und wird als MultiMesh je Zelle mit Sichtweite 70 m (Gauben 140 m) aufgebaut. Das Raster der Fenster rechnet wie `shaders/facade.gdshader`. Ein Export in eine Spiel-Datei muss `*.bin` einschließen.

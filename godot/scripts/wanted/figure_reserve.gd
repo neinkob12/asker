@@ -62,7 +62,8 @@ func _build(kind: String, seed_value: int) -> Pedestrian:
 	var o := Pedestrian.new()
 	o.name = "%s%d" % [kind.capitalize(), seed_value]
 	(k["parent"] as Node).add_child(o)
-	o.setup(seed_value, {}, String(k["outfit"]))
+	var outfit := String(k["outfit"])
+	o.setup(seed_value, {"outfit": outfit}, "officer" if outfit == "officer_team" else outfit)
 	(k["dress"] as Callable).call(o)
 	o.set_meta("reserve", kind)
 	built += 1
@@ -121,7 +122,7 @@ func give(o: Pedestrian) -> void:
 	if not kinds.has(kind) or stock(kind) >= int(kinds[kind]["target"]) or not _fresh(o):
 		o.queue_free()
 		return
-	for m in ["block", "reported", "ems_done"]:
+	for m in ["block", "reported", "ems_done", "line"]:
 		if o.has_meta(m):
 			o.remove_meta(m)
 	o.no_aim_left = 0.0

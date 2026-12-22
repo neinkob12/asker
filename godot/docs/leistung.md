@@ -1,6 +1,6 @@
 # Leistung: Laden nach Bedarf (Auftrag 55, Strang `stream`)
 
-Das Spiel zeichnet und rechnet nur, was in der Nähe des Spielers liegt. Die Karte (440 × 440 m um den Chlodwigplatz) ist in
+Das Spiel zeichnet und rechnet nur, was in der Nähe des Spielers liegt. Die Karte (1320 × 770 m, Südstadt vom Sachsenring bis zum Rhein, `karte.md`) ist in
 Zellen zu 64 m geteilt; jede Zelle schaltet ihre **Anzeige** und ihre **Kollision** nach Abstand zum Betrachter an und aus,
 gleichmäßig verteilt über mehrere Bilder. Dazu kommen ein Budget für Laternenlichter, Sichtweiten mit Überblenden, abgeschaltete
 Knochenformen ferner Passanten und ein Aufwärmen der Schatten und Materialien beim Start. Alles hängt am Schalter
@@ -33,7 +33,7 @@ Andere Systeme wissen nichts davon; der Streamer liest nur die Kamera (oder die 
 | --- | --- |
 | Anzeige einer Zelle | an, wenn der Zellenrand näher als `VIS_RADIUS` (175 m, nachts ×0,85) am Betrachter liegt, plus `VIS_HYSTERESIS` 18 m, damit nichts an der Grenze flackert; die Zelle des Betrachters und ein Ring Nachbarn sind immer an (`FORCE_RING`) |
 | Kollision von Häusern, Möbeln, Baumstämmen, geparkten Autos, Ladenfronten | an näher als `COL_RADIUS` 105 m (plus Zuschlag `COL_MARGIN` für breite Formen); Schüsse und Spieler treffen dahinter nichts, was man nicht sehen kann |
-| Boden, Fahrbahn, Gebäudekacheln (Trimesh), Kartenrand | **immer an**: Verkehr, Passanten und Ragdolls laufen überall darauf, der Spieler fällt nie durch |
+| Boden, Fahrbahn, Hausprismen (je Zelle ein Körper), Kartenrand | **immer an**: Verkehr, Passanten und Ragdolls laufen überall darauf, der Spieler fällt nie durch |
 | Laternenlichter | 120 Lichter in der Welt, die 12 nächsten brennen (`LAMP_BUDGET`), Wechsel überblenden 0,7 s mit Trägheit (`LAMP_SWAP_BONUS`), am Tag sofort alle aus; der Lichtschein (Sprite) bleibt überall |
 | Scheinwerfer der Fahrzeuge | Engine-Abstandsfaden ab 38 m, aus bei 52 m (`HEADLIGHT_FADE_*`) |
 | Knochenformen der Passanten | an näher als `BONE_RADIUS` 55 m und bei jedem Sturz, Treffer und K. o. sofort; weit weg bleibt der Körper (Kapsel) für Schüsse |
@@ -406,3 +406,17 @@ Was an Stern 5 noch herausragte, waren drei Fahrgäste auf einmal; die kommen se
 (eine Figur, 10 bis 20 ms auf diesem Rechner). Nur an einer echten Grafikkarte messbar: Bildrate, Wirkung des Zurücklesens und der Pipelines.
 
 Prüfung: `tools/check_perf_police.gd` (zählt statt zu stoppen: Bauten, Sichtstrahlen, gesetzte Werte). Regen allein: `tools/shot_rain.gd`.
+
+# Teil E: Große Karte (Auftrag 56)
+
+Die Karte ist fünfmal so groß wie vorher. Damit Ladezeit und Bilder nicht mitwachsen:
+
+- **Bauen nach Bedarf:** Möbel, Fassadenteile, Schaufenster und Bäume melden sich mit `StreamCells.add_lazy(pos, Callable)` an. Gebaut wird
+  beim Laden nur, was näher als `LAZY_NOW` liegt, der Rest erst, wenn seine Zelle in Sicht kommt, höchstens `LAZY_BUDGET_MS` je Bild
+  (`stream_balance.gd`). Prüfungen, die alles brauchen, rufen `flush(true)`.
+- **Körper je Zelle:** Ein `StaticBody3D` mit tausenden Formen rechnet sich bei jedem Abschalten einer Form neu (das erste Bild hing
+  10 s). `cell_body` und `split_body` legen je 64-m-Zelle einen eigenen Körper an. Häuser haben nur noch Prismen, kein Trimesh.
+- **Boden:** `WorldBounds.MAX_EDGE` 8 statt 4 m (unter Jolt genug, `check_bounds`: 2400 Läufe ohne Falle).
+- **Gehwegnetz:** Die Fläche fürs Backen lässt Höfe und Baumstämme aus. `NavPoints.closest` sucht den nächsten Netzpunkt in einem 8-m-Raster
+  statt über alle Flächen (Server: über 1 ms je Aufruf). Im Spiel immer `NavPoints.closest`, nie `map_get_closest_point`.
+- **Um den Spieler:** Verkehr, Passanten, Streifen und Verstärkung verteilen sich um den Spieler, ihre Zahl ist gleich geblieben.

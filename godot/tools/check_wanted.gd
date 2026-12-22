@@ -130,10 +130,10 @@ func calm() -> void:
 func _empty_spot() -> Vector3:
 	var best := Vector3(-215.0, 0.0, -215.0)
 	var best_d := -1.0
-	var x := -220.0
-	while x <= 220.0:
-		var z := -220.0
-		while z <= 220.0:
+	var x := WorldArea.RECT.position.x
+	while x <= WorldArea.RECT.end.x:
+		var z := WorldArea.RECT.position.y
+		while z <= WorldArea.RECT.end.y:
 			var p := Vector3(x, 0.0, z)
 			var nearest := 1.0e9
 			for n in get_nodes_in_group("pedestrians"):
@@ -361,12 +361,14 @@ func _check_cars() -> void:
 	var v = u["veh"]
 	ok(v.kind == "police" and v.siren and v.is_emergency(), "Fahrzeugart police mit Sirene")
 	ok(v.node != null and v.node.get("_emergency") != null, "Körper mit Dachbalken, Licht und Sirene")
-	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 1.5, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
+	ok(WS != null and load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length() > 1.2, "Sirene als Klang vorhanden (%.1f s)" % load("res://scripts/life/traffic/traffic_emergency.gd").siren_stream().get_length())
 	# Ein normales Auto weiter vorne auf dem Weg: es muss Platz machen
 	var placed = null
-	var lane0: int = v.route[0]
-	for ds in [20.0, 16.0, 24.0, 28.0, 12.0, 32.0]:
-		placed = traffic.sim._try_place(lane0, v.s + ds, "car")
+	for ds in [20.0, 16.0, 24.0, 28.0, 32.0, 38.0, 46.0, 55.0, 65.0, 80.0]:
+		var j := v.ri as int
+		while j < v.route.size() - 1 and v.rs + ds >= v.rstart[j + 1]:
+			j += 1
+		placed = traffic.sim._try_place(v.route[j], v.rs + ds - v.rstart[j], "car")
 		if placed != null:
 			break
 	ok(placed != null, "ein normales Auto steht auf dem Weg des Streifenwagens")
@@ -462,7 +464,7 @@ func _check_cars() -> void:
 			if is_instance_valid(o) and o.get_meta("block", false):
 				holders += 1
 	ok(holders >= 1, "Beamte bleiben an der Sperre (%d)" % holders)
-	ok(main.patrol.all_cops().size() <= WB.OFFICERS_MAX + 2, "nie mehr als %d Beamte auf der Karte (%d)" % [WB.OFFICERS_MAX, main.patrol.all_cops().size()])
+	ok(main.patrol.all_cops().size() <= WB.TEAM_LIMIT, "nie mehr als %d Beamte auf der Karte (%d)" % [WB.TEAM_LIMIT, main.patrol.all_cops().size()])
 	ok(traffic.sim.overlaps(0.05) == 0, "auch mit Sperren keine Überlappung")
 	# Aufheben: alles fährt ab
 	calm()

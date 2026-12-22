@@ -81,7 +81,7 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------------------------------------ Orte
 
 func _snap(p: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(_map, p) if _map.is_valid() else p
+	return NavPoints.closest(_map, p) if _map.is_valid() else p
 
 
 func _load_shops() -> void:
@@ -125,6 +125,16 @@ func _load_cafes() -> void:
 				seats.append({"pos": pos, "front": front, "face": atan2(front.x, front.z), "taken": false})
 		if not seats.is_empty():
 			cafe_sets.append({"table": t, "seats": seats})
+	# Auftrag 56: Die Tische vor den Lokalen kommen aus den Ladenfronten (Knoten der Gruppe `shop_fronts`, Feld `tables`).
+	var fronts := get_tree().get_first_node_in_group("shop_fronts")
+	for t: Array in (fronts.get("tables") if fronts != null else []):
+		var table := Vector3(float(t[0]), 0.0, float(t[1]))
+		var pair := []
+		for q: Array in t[2]:
+			var c := Vector3(float(q[0]), 0.0, float(q[1]))
+			var ahead := (table - c).normalized()
+			pair.append({"pos": Vector3(c.x, _snap(c).y + Seats.SEAT_TOP, c.z), "front": ahead, "face": atan2(ahead.x, ahead.z), "taken": false})
+		cafe_sets.append({"table": table, "seats": pair})
 
 
 # ------------------------------------------------------------------------------------------------ Planung
@@ -321,7 +331,7 @@ func _try_group(pp: Vector3) -> bool:
 	var center := Vector3.ZERO
 	var found := false
 	for i in 12:
-		var p := NavPoints.random_point(_map)
+		var p := NavPoints.random_point_near(_map, pp, 24.0, 150.0)
 		if _spawn_ok(p, pp) and _dist(p, pp) > 24.0 and _free_of_extras(p, 6.0):
 			center = p
 			found = true

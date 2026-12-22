@@ -159,11 +159,12 @@ func _check_pull() -> void:
 	ok(pl.focus == "E  Runterziehen" and pl.focus_target == body, "Spieler-Fokus zeigt „E Runterziehen“ (focus='%s')" % pl.focus)
 	ev.clear_history()
 	var xf0: Vector3 = body.global_position
+	var at_pull: int = tr.sim.count_kind(["bike", "scooter"])          # erst hier zählen: Der Verkehr setzt inzwischen selbst Räder ein
 	var res: Dictionary = body.call("interact", pl) if false else rs.pull_rider(body, pl)
 	ok(bool(res.get("ok", false)), "pull_rider gelingt")
 	ok(not tr.sim.vehicles.has(veh), "Fahrzeug ist aus der Verkehrsrechnung heraus (kein Geisterfahrzeug)")
 	ok(not tr.bodies.has(veh.id), "Körper nicht mehr im Verkehrssystem")
-	ok(tr.sim.count_kind(["bike", "scooter"]) == before, "Zahl der Zweiräder wieder wie vorher")
+	ok(tr.sim.count_kind(["bike", "scooter"]) == at_pull - 1, "genau ein Zweirad weniger (%d nach %d)" % [tr.sim.count_kind(["bike", "scooter"]), at_pull])
 	var bike = res["bike"]
 	var ped = res["ped"]
 	ok(is_instance_valid(bike) and bike.is_in_group("fallen_bikes"), "das Rad ist ein Starrkörper (RigidBody3D)")

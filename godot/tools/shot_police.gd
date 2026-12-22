@@ -28,6 +28,7 @@ func _run() -> void:
 	var v := TrafficVeh.new()
 	v.kind = _arg("art", "police")
 	v.model = model
+	v.paint = TB.EM_PAINT.get(v.kind, Color(0.8, 0.8, 0.85))
 	v.hl = float(dims[0])
 	v.hw = float(dims[1])
 	v.siren = true
@@ -38,7 +39,10 @@ func _run() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = TB.EM_PAINT.get(v.kind, Color(0.8, 0.8, 0.85))
 	mat.roughness = 0.4
-	mi.material_override = mat
+	for s in mi.mesh.get_surface_count():
+		var own: Material = mi.mesh.surface_get_material(s)
+		if own == null or own is ShaderMaterial or own.resource_name == "paint":
+			mi.set_surface_override_material(s, mat)
 	car.add_child(mi)
 	var em := TrafficEmergency.new()
 	car.add_child(em)
@@ -74,7 +78,10 @@ func _run() -> void:
 	for who in _arg("seiten", "vorn").split(","):
 		em._set_lamps(1 if who == "vorn" else 2)
 		var z := -1.0 if who == "vorn" else 1.0
-		cam.global_position = Vector3(3.2, 2.0, 5.5 * z)
+		if _arg("tuer", "") != "":
+			v.door_open = true
+			em.tick(2.0)
+		cam.global_position = Vector3(3.2, 2.0, 5.5 * z) * (1.25 if v.hl > 2.8 else 1.0)
 		cam.look_at(Vector3(0, 0.9, 0), Vector3.UP)
 		for i in 3:
 			await process_frame

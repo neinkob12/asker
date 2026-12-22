@@ -11,7 +11,7 @@ Beulen) bleiben in `Balance.CAR_*`.
 | --- | --- |
 | `scripts/vehicle.gd` | Fahrmodell, Getriebe, Haftung, Stabilisator, Unfall (`take_hit`), Brand und Explosion (Zustand des Autos) |
 | `scripts/car_fx.gd` | Unfallfolgen als statische Helfer: Teile (Pool), Glas, Reifen, Feuer, Druckwelle, Tunnelblick |
-| `scripts/car_damage.gd` | Karosserie: Beulen, Haube, Glas-Zustand (`set_glass_state`), Lücken für Teile (`lose_part`), Verbrennen (`scorch`) |
+| `scripts/car_damage.gd` | Karosserie: Beulen, Haube, Glas-Zustand (`set_glass_state`), Lücken für Teile (`lose_part`), Verkohlen (`char_all`) |
 | `scripts/phys_props.gd` | Gegenstände: Schlaf, Tempogrenze, Rückholen aus dem Boden, parkende Autos ruckeln |
 | `scripts/ragdoll.gd` | Gelenke, Ruhe, Boden, **`apply_impact`** |
 | `scripts/fall_damage.gd` | Sturzschaden des Spielers (Aufruf in `Player` beim Landen) |
@@ -47,6 +47,27 @@ Das `glass.gd` aus der Aufgabe ist die Glas-**Oberfläche** (Look „Glas“ der
   Dämpfung der Projekteinstellungen (0,1 je s) ist für Autos abgestellt (`DAMP_MODE_REPLACE`), sonst bremste sie doppelt.
   Hangabtrieb macht die Engine selbst: ohne Gas und ohne Bremse rollt das Auto bergab, das geparkte Auto steht auf der Parkbremse.
 
+### Auftrag 56: Ruhelage, Bordstein, sportlicher
+
+* **Kein Wackeln beim Einsteigen.** Früher fiel ein neu erzeugtes Auto aus rund 25 cm Höhe in seine viel zu weich gedämpften Federn und schwang
+  zwei Sekunden nach. `Vehicle.place(xf)` sucht jetzt den Boden unter jedem Rad und setzt das Auto genau in die Ruhelage der Federn, auch schräg
+  oder halb auf dem Bordstein. Zwei Eigenheiten der Engine sind eingerechnet: Sie zählt vom Einfedern nur den Anteil (r + Feder) / (2r + Feder)
+  (`_ray_gain`), und im ersten Schritt trägt noch keine Feder (kleiner Gegenschwung). `main.spawn_vehicle(model, paint, xf, velocity, ignore)` ist der
+  eine Weg, ein Auto in die Welt zu stellen. Gemessen: vorher 342 bis 462 mm Schwingung, jetzt höchstens 2,3 mm.
+* **Dämpfung** (`SUSP_COMPRESSION`, `SUSP_RELAXATION`): rund die Hälfte bis drei Viertel der kritischen, vorher ein Zehntel.
+* **Bordstein trifft nur Räder und Federn.** Das Bremsen und Kippen kam daher, dass der Radstrahl die senkrechte Seite der Kante traf und die Engine
+  das als Boden nahm. `_skip_curb_face` erkennt solche Kontakte (Normale flacher als `CURB_FACE_NORMAL`) und nimmt ihren Stoß zurück; die Feder hebt
+  das Auto dann über die Kante. Die Kollisionsform der Karosserie beginnt erst 30 cm über dem Boden. Gemessen über alle Modelle bei 10 bis 80 km/h, frontal, schräg
+  und streifend: Tempoverlust bis 13 % → höchstens 1 %, Ruck bis 2,3 g → höchstens 0,6 g, Neigung höchstens 4,9°, kein Schaden, kein Ereignis.
+* **Drift bleibt fangbar** (`DRIFT_CATCH_*`): Ab 20° Schwimmwinkel hilft ein Gegendrehmoment. Ein Zug an der Handbremse bei 60 km/h gibt 41 bis 46°
+  und ist nach 0,7 s gefangen (vorher drehte sich das Auto auf 87°).
+* **Schaltstufen** (`GEAR_PULL`): unten kräftig, oben ruhiger, dazu ein Motorton aus der Drehzahl (`ENGINE_SOUND_*`) und Bremslicht.
+* **Kamera** (`CAM_*`): Sichtfeld wächst mit dem Tempo, die Kamera fällt beim Beschleunigen zurück, schaut in den Drift und legt sich leicht in die Kurve.
+* **Jedes Modell fährt anders** (`CarModels.SPECS`: Kraft, Höchsttempo, Querbeschleunigung, Lenkung, Härte, Neigung). 0 auf 100 km/h: Coupé 4,3 s,
+  Kompakt 5,6, Limousine 6,9, SUV 7,9, Taxi 8,3, Kombi 8,7, Van 10,1, Klein 13,0, Löschfahrzeug 16,7.
+
+Prüfung: `godot --headless --path godot --fixed-fps 60 --script tools/check_autos.gd -- [--nur=modelle|ruhe|fahren|bordstein|welt]`.
+
 ## Unfall
 
 `Vehicle._integrate_forces` misst beim ersten Kontakt mit Hartem den Aufprall (Geschwindigkeitssprung am Auto, m/s) und ruft verzögert
@@ -72,6 +93,7 @@ Das `glass.gd` aus der Aufgabe ist die Glas-**Oberfläche** (Look „Glas“ der
   weg erschrecken sie (`panic`), leichte Körper und Autos fliegen, der Spieler zu Fuß nahebei nimmt Schaden (`take_damage`), der Fahrer nimmt
   `EXPLODE_DRIVER_DAMAGE` und wird ausgeworfen (Ereignis `vehicle_exit_request`, `main.gd` steigt aus). Das **Wrack bleibt**, Lack schwarz, brennt
   `FIRE_BURN_TIME` weiter.
+  Zerschossene Motoren, Vorwarnung, Kettenreaktion und Wracks: `autobrand.md`.
 * **Fahrer:** Ab `DRIVER_HURT_MIN` verliert der Spieler im Auto Gesundheit (`GameState.hurt`), die Kamera ruckt nach oben (`CAM_KICK`), ab `TUNNEL_MIN_IMPACT`
   dunkelt ein Tunnelblick das Bild ab (`TUNNEL_TIME`).
 * Signale am Auto: `damaged(amount, total)`, **`crashed(impact, collider)`**, `exploded(vehicle)`, `burning_started(vehicle)`.

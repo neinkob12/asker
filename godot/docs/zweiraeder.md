@@ -123,7 +123,7 @@ Offen: Bremslicht und Quietschen, weicheres Umkippen beim harten Lenken, KI-Radf
 
 **Tastenbelegung geprüft** (alle `add_key`, `KEYS` in `controls.gd`, `KEY_*` in allen Skripten, `project.godot` ohne eigene Tasten): B, C und X
 sind in keinem anderen System belegt; `Controls.add_key` verweigert ohnehin jede doppelte Taste. Belegt sind: W A S D, Shift, Leertaste, E,
-N, T, H, J, Enter, Esc, M, Tab, Q, R, 1 bis 6, Y (Autoradio), F (Schubsen), G (ablegen), Alt (Ausweichen), F2 (Testmenü), F3, F5, F9. Die Tasten
+N, T, H, J, Enter, Esc, M, L, Tab (Auswahlrad), Z (alle Anzeigen), Q, R, 1 bis 6, Y (Autoradio), F (Schubsen), G (ablegen), Alt (Ausweichen), F2 (Testmenü), F3, F5, F9. Die Tasten
 des Fahrrads (wirken nur, solange man darauf sitzt, `Riding._unhandled_input`):
 
 | Taste | Folge |

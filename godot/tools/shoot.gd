@@ -49,6 +49,15 @@ func _initialize() -> void:
 		cam.global_position = Vector3(float(v[0]), float(v[1]), float(v[2]))
 		cam.rotation = Vector3(deg_to_rad(float(v[4])), deg_to_rad(float(v[3])), 0.0)
 		cam.fov = float(v[5]) if v.size() > 5 else 75.0
+		# Der Spieler steht unter der Kamera: Ladenfronten, Rollgitter und Auslagen richten sich nach ihm (Auftrag 56).
+		main.player.global_position = cam.global_position - Vector3(0.0, 1.6, 0.0)
+		var fronts := get_first_node_in_group("shop_fronts")
+		if fronts != null:
+			fronts.call("load_near", cam.global_position)
+		var shops: Node = main.systems.get("shops")
+		if shops != null and shops.get("front") != null:
+			shops.front.update_all()
+			shops.front.finish()
 		for i in 14:
 			await process_frame
 		var img := root.get_viewport().get_texture().get_image()

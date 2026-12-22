@@ -139,7 +139,7 @@ def layout(seed: float, wlen: float, eave: float):
     nb = int(usable // bay)
     off = (wlen - nb * bay) * 0.5
     frac = float(np.float32(s32 * np.float32(13.7)) % np.float32(1.0))
-    shop = frac > 0.5 and wlen > 6.5 and eave > 3.95
+    shop = frac > 0.5 and wlen > 3.6 and eave > 3.15
     rows = []
     r = 0
     while GH + r * FH + 2.5 < eave:
@@ -148,7 +148,7 @@ def layout(seed: float, wlen: float, eave: float):
     return bay, nb, off, shop, rows
 
 
-def wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk=False):
+def wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk=False, bands=False):
     """Fenster, Schaufenster und Türen einer Wand. p, q in Daten-Koordinaten, out_g = Richtung heraus in Godot (x, z)."""
     bay, nb, off, shop, rows = layout(seed, ln, eave)
     if kiosk:
@@ -172,7 +172,7 @@ def wall_instances(p, q, ln, out_g, seed, eave, house_variant, kiosk=False):
         elif not kiosk:
             out.append((KIND["win_gr_w"] + (house_variant % 2), gx, 0.0, gz, yaw, 1.0))
         for r in rows:
-            out.append((KIND["win_up_w"] + (house_variant % 2), gx, GH + r * FH, gz, yaw, 1.0))
+            out.append((KIND["win_up_w"] + (house_variant % 2), gx, GH + r * FH, gz, yaw, bay / 1.24 if bands else 1.0))
     return out, shop
 
 

@@ -39,6 +39,7 @@ func setup(g: Node) -> void:
 	hud_ui = ActionsHud.new()
 	hud_ui.name = "Anzeige"
 	add_child(hud_ui)
+	hud_ui.hud = game.hud                             # Auftrag 56: Ausdauer sitzt an der Karte
 	hud_ui.setup()
 	rob = ActionRob.new()
 	rob.name = "Ausrauben"

@@ -4,16 +4,21 @@ extends RefCounted
 ##  - `merged(name)`: Karosserie und Räder in einem Mesh (für geparkte Autos als MultiMesh)
 ##  - `parts(name)`: Karosserie-Mesh, Räder (Mesh + Lage + Radius) und Maße (für fahrbare Autos)
 
-const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck"]
-## Radradius, Radstand etc. stehen im Modell; hier nur, was die Physik zusätzlich braucht.
+const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen"]
+## Radradius, Radstand etc. stehen im Modell (`tools/build_cars.py`); hier nur, was die Physik zusätzlich braucht (Auftrag 56: jedes
+## Modell fährt anders): `power` Zugkraft (6500 = mittel), `top` Höchsttempo (m/s), `lat_g` Kurventempo und `steer` Lenkgeschwindigkeit
+## (Faktoren), `stiff` Federhärte (Faktor), `tilt` Nicken und Wanken im Bild (Faktor).
 const SPECS := {
-	"klein": {"mass": 950.0, "power": 5200.0, "radius": 0.30},
-	"kombi": {"mass": 1300.0, "power": 6500.0, "radius": 0.32},
-	"limousine": {"mass": 1450.0, "power": 8000.0, "radius": 0.32},
-	"suv": {"mass": 1800.0, "power": 9000.0, "radius": 0.37},
-	"van": {"mass": 2200.0, "power": 8500.0, "radius": 0.34},
-	"taxi": {"mass": 1450.0, "power": 7500.0, "radius": 0.32},
-	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
+	"klein": {"mass": 950.0, "power": 6100.0, "radius": 0.315, "top": 38.0, "lat_g": 1.0, "steer": 1.1, "stiff": 1.0, "tilt": 1.15},
+	"kombi": {"mass": 1350.0, "power": 7700.0, "radius": 0.34, "top": 42.0, "lat_g": 0.98, "steer": 1.0, "stiff": 1.0, "tilt": 0.95},
+	"limousine": {"mass": 1450.0, "power": 9200.0, "radius": 0.345, "top": 44.0, "lat_g": 1.04, "steer": 1.0, "stiff": 1.1, "tilt": 0.85},
+	"suv": {"mass": 1850.0, "power": 8600.0, "radius": 0.385, "top": 41.0, "lat_g": 0.88, "steer": 0.88, "stiff": 0.9, "tilt": 1.35},
+	"van": {"mass": 2200.0, "power": 7600.0, "radius": 0.36, "top": 38.0, "lat_g": 0.78, "steer": 0.78, "stiff": 0.88, "tilt": 1.4},
+	"taxi": {"mass": 1450.0, "power": 8000.0, "radius": 0.345, "top": 42.0, "lat_g": 0.96, "steer": 0.95, "stiff": 0.95, "tilt": 1.0},
+	"kompakt": {"mass": 1250.0, "power": 11200.0, "radius": 0.33, "top": 45.0, "lat_g": 1.18, "steer": 1.3, "stiff": 1.35, "tilt": 0.6},      # tiefergelegter Kompaktsportler
+	"coupe": {"mass": 1400.0, "power": 13800.0, "radius": 0.35, "top": 50.0, "lat_g": 1.24, "steer": 1.25, "stiff": 1.4, "tilt": 0.55},       # Sportcoupé
+	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5, "top": 34.0, "lat_g": 0.62, "steer": 0.62, "stiff": 0.95, "tilt": 1.3},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
+	"mannschaftswagen": {"mass": 3100.0, "power": 8200.0, "radius": 0.37, "top": 40.0, "lat_g": 0.74, "steer": 0.76, "stiff": 0.95, "tilt": 1.35},   # Mannschaftswagen der Polizei (tools/build_teamvan.py)
 }
 
 static var _merged: Dictionary = {}
@@ -124,6 +129,152 @@ static func parts(name: String) -> Dictionary:
 	root.free()
 	_parts[name] = info
 	return info
+
+
+## Wechselt einzelne geparkte Autos der Karte gegen die seltenen neuen Modelle aus (Auftrag 56), fest aus dem Index: Sie stehen nicht in
+## `placement.json`. Nur an Plätzen längerer Modelle, damit nichts über die Lücke ragt.
+const PARKED_RARE := {"coupe": 17, "kompakt": 11}       # etwa jedes wievielte lange Auto
+static func parked_model(model: String, index: int) -> String:
+	if model != "kombi" and model != "limousine":
+		return model
+	var h := absi(hash(index * 7349 + 20261221))
+	if h % int(PARKED_RARE["coupe"]) == 0:
+		return "coupe"
+	if (h >> 8) % int(PARKED_RARE["kompakt"]) == 0:
+		return "kompakt"
+	return model
+
+
+## Bremslicht: die Rückleuchten des Modells als eigenes Mesh, 6 mm vor der Karosserie (null, wenn das Modell keine hat). Je Modell einmal.
+static var _brake_meshes: Dictionary = {}
+static func brake_mesh(name: String) -> ArrayMesh:
+	if _brake_meshes.has(name):
+		return _brake_meshes[name]
+	var body: ArrayMesh = parts(name)["body"]
+	var out: ArrayMesh = null
+	for s in body.get_surface_count():
+		var mat := body.surface_get_material(s)
+		if mat == null or mat.resource_name != "light_rear":
+			continue
+		var arr := body.surface_get_arrays(s)
+		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		for i in pos.size():
+			pos[i] += nrm[i] * 0.006
+		var slim: Array = []
+		slim.resize(Mesh.ARRAY_MAX)
+		slim[Mesh.ARRAY_VERTEX] = pos
+		slim[Mesh.ARRAY_NORMAL] = nrm
+		slim[Mesh.ARRAY_INDEX] = arr[Mesh.ARRAY_INDEX]
+		if out == null:
+			out = ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, slim)
+	_brake_meshes[name] = out
+	return out
+
+
+## Die vier Ecken der Karosserie auf Leuchtenhöhe (für Warnblinker), gemessen am Modell: [vorn links, vorn rechts, hinten links, hinten rechts].
+static var _corners: Dictionary = {}
+static func corners(name: String) -> Array:
+	if _corners.has(name):
+		return _corners[name]
+	var body: ArrayMesh = parts(name)["body"]
+	var best := [-INF, -INF, -INF, -INF]
+	var out := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	for s in body.get_surface_count():
+		for v in body.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			if v.y < 0.55 or v.y > 0.9:
+				continue
+			var k := (0 if v.z < 0.0 else 2) + (0 if v.x < 0.0 else 1)
+			var d := absf(v.x) + absf(v.z)
+			if d > best[k]:
+				best[k] = d
+				out[k] = v
+	_corners[name] = out
+	return out
+
+
+## Wie weit die Karosserie an Punkten (Länge z, Höhe y) nach rechts reicht, für Folien und Schriften auf der Flanke (0 = kein Blech).
+## Einmal über alle Dreiecke, je Punkt das äußerste.
+static func flank(name: String, points: Array[Vector2]) -> PackedFloat32Array:
+	return _reach(name, points, 0)
+
+
+## Dasselbe nach vorn: wie weit vorn (−z) das Blech an den Punkten (Seite x, Höhe y) steht, als positive Zahl.
+static func nose(name: String, points: Array[Vector2]) -> PackedFloat32Array:
+	return _reach(name, points, 1)
+
+
+static func _reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(points.size())
+	var body: ArrayMesh = parts(name)["body"]
+	for s in body.get_surface_count():
+		var arr := body.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx := PackedInt32Array()
+		if arr[Mesh.ARRAY_INDEX] != null:
+			idx = arr[Mesh.ARRAY_INDEX]
+		var n := idx.size() if not idx.is_empty() else vs.size()
+		for k in range(0, n, 3):
+			var a := vs[idx[k] if not idx.is_empty() else k]
+			var b := vs[idx[k + 1] if not idx.is_empty() else k + 1]
+			var c := vs[idx[k + 2] if not idx.is_empty() else k + 2]
+			if way == 1:                                # nach vorn: (x, y, z) wird zu (−z, y, x)
+				a = Vector3(-a.z, a.y, a.x)
+				b = Vector3(-b.z, b.y, b.x)
+				c = Vector3(-c.z, c.y, c.x)
+			if a.x <= 0.3 or b.x <= 0.3 or c.x <= 0.3:
+				continue
+			var pa := Vector2(a.z, a.y)
+			var pb := Vector2(b.z, b.y)
+			var pc := Vector2(c.z, c.y)
+			var area := (pb - pa).cross(pc - pa)
+			if absf(area) < 0.00001:
+				continue
+			var lo := pa.min(pb).min(pc)
+			var hi := pa.max(pb).max(pc)
+			for i in points.size():
+				var p := points[i]
+				if p.x < lo.x or p.x > hi.x or p.y < lo.y or p.y > hi.y:
+					continue
+				var u := (pb - p).cross(pc - p) / area
+				var w := (pc - p).cross(pa - p) / area
+				if u < -0.001 or w < -0.001 or u + w > 1.001:
+					continue
+				out[i] = maxf(out[i], a.x * u + b.x * w + c.x * (1.0 - u - w))
+	return out
+
+
+## Folie auf beiden Flanken zwischen den Höhen `y0` und `y1`: folgt Türen, Schulter und Radkästen, statt als Brett daneben zu stehen.
+static func flank_strip(name: String, y0: float, y1: float, half_length: float) -> ArrayMesh:
+	const COLS := 26
+	const ROWS := 3
+	var pts: Array[Vector2] = []
+	for c in COLS + 1:
+		for r in ROWS + 1:
+			pts.append(Vector2(lerpf(-half_length, half_length, float(c) / COLS), lerpf(y0, y1, float(r) / ROWS)))
+	var x := flank(name, pts)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [1.0, -1.0]:
+		for c in COLS:
+			for r in ROWS:
+				var i := c * (ROWS + 1) + r
+				var q := [i, i + ROWS + 1, i + ROWS + 2, i + 1]
+				var ok := true
+				for k: int in q:
+					ok = ok and x[k] > 0.3
+				if not ok:
+					continue
+				var v: Array[Vector3] = []
+				for k: int in q:
+					v.append(Vector3(side * (x[k] + 0.008), pts[k].y, pts[k].x))
+				var order: Array = [0, 1, 2, 0, 2, 3] if side > 0.0 else [0, 2, 1, 0, 3, 2]
+				for o: int in order:
+					st.set_normal((v[2] - v[0]).cross(v[1] - v[0]).normalized() * side)
+					st.add_vertex(v[o])
+	return st.commit()
 
 
 static func _replace_materials(mesh: ArrayMesh, lights: Array) -> void:

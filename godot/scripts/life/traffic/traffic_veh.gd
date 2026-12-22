@@ -71,12 +71,40 @@ var blocked_by := 0               # Kennung des Fahrzeugs, dessen Standfläche d
 var node: Node3D = null            # Darstellung (gehört dem System, nicht der Simulation)
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Sonderrecht, Ziel, Warten am Einsatzort
 var siren := false                 # Blaulicht und Sirene an: andere weichen aus, Vorfahrt wird genommen
+var horn := true                   # das Martinshorn läuft mit dem Blaulicht (der Spieler schaltet es einzeln, Auftrag 56)
+var door_open := false             # Schiebetür des Mannschaftswagens (Auftrag 56)
+var crew := 0                      # so viele Einsatzkräfte sitzen noch drin (0 = leer: wer es nimmt, trifft niemanden)
 var target_rs := -1.0              # Wegmaß der Fahrzeugmitte, bei dem es hält (-1 = fährt nur durch)
 var arrived := false               # steht am Ziel (wartet auf `TrafficSim.release_emergency`)
 var job := 0                       # Kennung des Einsatzes beim Besteller (nur durchgereicht)
 var em_yield := false              # weicht gerade einem Einsatzfahrzeug hinter sich aus
 var em_pass := false               # ein Einsatzfahrzeug fährt gerade an einem Ausweichenden vorbei (versetzt nach links)
 var em_gap := INF                  # Abstand des Einsatzfahrzeugs hinter mir, solange ich ausweiche
+var on_foot := false               # angekommen, weil es nicht weiterging: die Beamten laufen den Rest (Auftrag 56)
+var by_player := false             # der Spieler sitzt am Steuer (nur bei dem Stellvertreter seines Wagens, Auftrag 56)
+# --- Seitenplan und Entklemmen (`TrafficPursuit`, Auftrag 56)
+var lat_goal := 0.0                # dorthin rückt es seitlich (m aus der Spurmitte, rechts positiv)
+var lat_vel := 0.0                 # so schnell rückt es gerade (m/s), für die Schräglage im Bild
+var passing := false               # ein ziviles Fahrzeug fährt gerade an einem Hindernis vorbei
+var plan_left := 0.0               # Sekunden bis zum nächsten Seitenplan
+var plan_free := INF               # so weit ist der geplante Versatz frei
+var plan_blocker: Variant = null
+var goal := Vector2.INF                    # Einsatzwagen: der bestellte Ort (der Halteplatz liegt daneben auf der Straße)
+var jam_rounds := 0                        # so oft hat der Wächter schon alles versucht
+var leave_run := 0.0                      # > 0: Einsatzwagen auf dem Heimweg, Blaulicht noch so viele Meter an
+var lead: TrafficVeh = null                 # Vordermann im letzten Schritt
+var side_hold := false                    # Seite an Seite mit einem anderen: Versatz halten, bis er vorbei ist
+var held_up := 0.0                 # so lange steht es schon hinter etwas, das nicht wegfährt
+var jam := 0.0                     # Wächter: Sekunden fast ohne Fahrt (Einsatzfahrzeug)
+var jam_stage := 0                 # 0 nichts, 1 zurückgesetzt, 2 neuer Weg, 3 ausgestiegen
+var rev_left := 0.0                # so viele Meter setzt es noch zurück
+var turn_t := -1.0                 # Wendeschleife 0..1 (-1: wendet nicht)
+var turn_wait := 0.0
+var turn_from: Array = []
+var turn_to: Array = []
+var turn_route: Array[int] = []
+var turn_s := 0.0
+var turn_goal := -1.0
 
 
 ## Ein Einsatzfahrzeug (Streifenwagen, Rettungswagen, Feuerwehr).

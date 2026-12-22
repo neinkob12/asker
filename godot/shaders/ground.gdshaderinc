@@ -3,7 +3,8 @@
 // (und im Schatten) die ganze Rechnung macht: Der Boden füllt das halbe Bild und wurde so doppelt gerechnet.
 #include "common.gdshaderinc"
 
-// 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz, 8 Rinne, 9 Schienenrille
+// 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz, 8 Rinne, 9 Schienenrille,
+// 10 Großpflaster, 11 Schotter, 12 Kleinpflaster in Bögen, 13 dunkle Betonplatten (Auftrag 56)
 uniform int kind = 0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 // Auftrag 55 (Strang life): Pfützen und Regenringe, nur bei Regenwetter (nicht bei nassem Boden von der Nacht allein)
@@ -91,6 +92,38 @@ void fragment() {
 	} else if (kind == 9) {
 		albedo = vec3(0.012);
 		rough = 0.9;
+	} else if (kind == 10 || kind == 12) {
+		// Granitpflaster: große Steine in Reihen (10) oder kleine in Bögen (12), je Stein ein Ton, dunkle Fugen
+		vec2 q;
+		if (kind == 10) {
+			float row10 = floor(p.y / 0.2);
+			q = vec2(p.x / 0.24 + mod(row10, 2.0) * 0.5 + hash11(row10) * 0.3, p.y / 0.2);
+		} else {
+			float fan = fract(p.x / 1.4) - 0.5;
+			q = vec2(p.x / 0.11, p.y / 0.11 + fan * fan * 9.0);
+			q.x += mod(floor(q.y), 2.0) * 0.5;
+		}
+		vec2 f = fract(q);
+		float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+		float tone = hash21(floor(q));
+		vec3 base = mix(vec3(0.17, 0.165, 0.155), vec3(0.33, 0.31, 0.28), tone) * (0.88 + 0.24 * n2);
+		float vis = kind == 10 ? f_big : f_mid;
+		albedo = mix(base * 0.8, mix(vec3(0.05, 0.047, 0.042), base, smoothstep(0.03, 0.16 + fwidth(d) * 1.8, d)), vis);
+		rough = mix(0.82, 0.4, wetness * 0.8);
+	} else if (kind == 11) {
+		// Schotter: grobe graubraune Steine, dazwischen Schwellen als dunkle Bänder nur in der Nähe
+		float s1 = mix(0.5, hash21(floor(p * 14.0 + vnoise(p * 9.0) * 2.0)), f_mid);
+		albedo = mix(vec3(0.12, 0.105, 0.09), vec3(0.3, 0.27, 0.235), s1) * (0.85 + 0.3 * n1);
+		rough = 0.98;
+	} else if (kind == 13) {
+		float row13 = floor(p.y / 0.4);
+		vec2 q = vec2(p.x / 0.6 + mod(row13, 2.0) * 0.5, p.y / 0.4);
+		vec2 f = fract(q);
+		vec2 dd = vec2(min(f.x, 1.0 - f.x) * 0.6, min(f.y, 1.0 - f.y) * 0.4);
+		float d = min(dd.x, dd.y);
+		vec3 base = vec3(0.165, 0.165, 0.168) * (0.84 + 0.3 * hash21(floor(q))) * (0.9 + 0.2 * n2);
+		albedo = mix(base * 0.95, mix(vec3(0.07), base, smoothstep(0.004, 0.014 + fwidth(d) * 1.6, d)), f_big);
+		rough = mix(0.86, 0.36, wetness * 0.8);
 	} else {
 		float row = floor(p.y / 0.45);
 		vec2 q = vec2(p.x / 0.9 + mod(row, 2.0) * 0.5, p.y / 0.45);
@@ -103,7 +136,7 @@ void fragment() {
 		rough = mix(0.8, 0.4, wetness * 0.8);
 	}
 	// Pfützen: Rauschen über dem Boden, wo es über der Schwelle liegt, glatt und dunkel (spiegelt den Himmel); Regenringe darin
-	if (puddle > 0.001 && (kind == 0 || kind == 1 || kind == 4 || kind == 7)) {
+	if (puddle > 0.001 && (kind == 0 || kind == 1 || kind == 4 || kind == 7 || kind >= 12)) {
 		float pn = vnoise(p * 0.42 + 3.0) * 0.62 + vnoise(p * 1.7 + 9.0) * 0.38;
 		float edge = 1.0 - puddle * 0.44;
 		float pm = smoothstep(edge, edge + 0.07, pn);

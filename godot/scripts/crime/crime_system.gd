@@ -287,10 +287,11 @@ func _on_alarm(d: Dictionary) -> void:
 
 
 ## Der Schaden selbst kommt schon aus `Patrol._cop_fire` (über `Player.take_damage`); hier nur der rote Bildrand.
-func _on_cop_shot(damage: float, hit: bool, _from: Vector3) -> void:
+func _on_cop_shot(damage: float, hit: bool, from: Vector3) -> void:
 	if not hit or damage <= 0.0:
 		return
 	hud_ui.hurt_edge(clampf(damage / 20.0, 0.3, 1.0))
+	hud_ui.hurt_from(from, damage / 20.0)             # Auftrag 56: Bogen in Richtung des Schützen
 
 
 func _on_player_down() -> void:

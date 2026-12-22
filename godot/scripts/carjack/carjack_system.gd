@@ -808,6 +808,11 @@ func _watch_aim(step: float) -> void:
 func hold_up(body: Node) -> CarjackCase:
 	if not enabled or body == null or not body.has_method("hold") or bool(body.get("held")):
 		return null
+	if body.has_method("emergency_kind") and String(body.call("emergency_kind")) != "":
+		# Auftrag 56: Einsatzkräfte heben nicht die Hände. Der Wagen hält, die Besatzung steigt aus; was sie tut, regelt `wanted`
+		if bool(body.call("crew_alarm")):
+			_toast("Die Besatzung springt heraus!", "warn")
+		return null
 	var vid := int(body.call("vehicle_id"))
 	var type := type_for(int(body.call("driver_seed")), vid)
 	if not bool(body.call("hold")):

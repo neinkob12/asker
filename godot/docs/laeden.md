@@ -6,28 +6,62 @@ Echte Lage, erfundene Namen, betretbare Läden rund um den Chlodwigplatz. Recher
 ## Aufbau
 
 ```
-tools/fetch_places.py      Overture Places holen → docs/recherche/laeden-chlodwigplatz.json (Recherche, wird nicht geladen)
-tools/build_world.py       legt in placement.json "shop_slots" ab (jede Haustür) und setzt Schilder und Auslage nach shops.json
-tools/build_shops.py       echte Orte → Art → nächste Tür → erfundener Name → data/shops.json (+ Tabelle im Recherche-Blatt)
-tools/compare_placement.py prüft, dass die festen Abschnitte von placement.json (Autos, Dinge, Bäume, Bahn …) gleich blieben
-tools/check_shops.gd       Prüfung ohne Bild (Daten, Namen, Betreten, Kaufen, Verlassen, Speichern)
+tools/fetch_places.py        Overture Places holen → docs/recherche/laeden-chlodwigplatz.json (Recherche, wird nicht geladen)
+tools/build_shop_targets.py  Soll-Liste nach Hausnummern → docs/recherche/laeden-soll.json, Aussehen je Front → data/shop_fronts.json
+tools/build_world.py         Häuser; ruft shop_walls.py: welcher Laden an welcher Wand steht → placement.json "shop_slots" und "doors"
+tools/build_shops.py         Namen prüfen, Öffnungszeiten, wer betretbar ist → data/shops.json (+ Tabelle im Recherche-Blatt),
+                             ruft am Ende shop_city.py: die Fronten der Stadt → data/shop_fronts.bin
+tools/check_shops.gd         Prüfung ohne Bild (Daten, Namen, Lage, Betreten, Kaufen, Verlassen, Speichern)
 data/shop_kinds.json       Arten: Name, Schildfarben, Öffnungszeiten, Auslage, Overture-Kategorien, Waren, Namensmuster
 data/shops.json            die Läden: Kennung, Art, Name, Tür (Daten-Koordinaten x Ost, y Nord), Blick, betretbar
 scripts/shops/             shop_system.gd (System), shop_place.gd (Laden mit Tür), shop_kinds.gd (Daten laden, Zeiten),
                            shop_balance.gd (Stellwerte), clerk_talk.gd, room_door.gd, interiors/kit.gd + rooms.gd (Räume)
 ```
 
-Reihenfolge nach Änderungen an Häusern oder Daten: `build_world.py` → `build_shops.py` → `build_world.py` (zweiter Lauf bringt die
-Schilder). Der Weltbau ist deterministisch; `compare_placement.py` zeigt, dass Autos, Dinge, Bäume, Bahn, Bus, Haltestelle,
-Platz, Startpunkt, Tor, Grundrisse, Türen, Grasbüschel und Büsche gleich blieben (eigener Zufallsstrom je Wand für die Auslage).
+**Reihenfolge**, jeder Schritt deterministisch:
+- Häuser, Straßen oder Bäume geändert: `build_world.py` (rund 5 bis 8 Minuten) → `build_shops.py` (1 bis 2 Minuten). Kein zweiter Weltbau mehr nötig.
+- Läden oder Aussehen geändert: `build_shop_targets.py`, dann ebenso (nur Farben, Schilder, Auslagen: ohne Weltbau, `build_shops.py` reicht;
+  neue, gestrichene oder andere Breiten brauchen den Weltbau, weil darunter die Fenster des Bausatzes wegfallen).
+- Python-Pakete: `numpy`, `shapely`, `trimesh` wie der Weltbau, dazu `brotli`.
 
-## Schilder und Auslage
+## Wer steht wo (`tools/shop_walls.py`, Auftrag 56)
 
-- Ein Schild bekommt nur ein Haus mit echtem Laden (Eintrag in shops.json). An Schaufenster-Wänden sitzt es im Schildband
-  (3,37 m), sonst zwischen Erdgeschoss und erstem Stock (3,0 m). Hinter der Schrift sitzt eine Tafel in der Farbe der Art
-  (`world_builder.gd`, `_add_shop_labels`; Schriftfarbe und Tafelfarbe stehen je Art in `shop_kinds.json`: `sign`).
-- Schaufenster ohne echten Laden stehen leer (keine Auslage, kein Ausleger-Schild).
-- Was vor dem Laden steht, bestimmt `front` der Art (`FRONT_RULES` in `tools/shopfront.py`): Obstkisten, Bistrotische, Aufsteller …
+Gerade Wandstücke eines Hauses an derselben Straße bilden eine Kette. Ein Laden kommt an das Haus, in dem sein Adresspunkt liegt, und dort an die Front zur
+Straße seiner Adresse; Nähe ist nur der Rückfall (`REACH` 24 m, Zuschläge `WRONG_STREET`, `WRONG_HOUSE`). Hofwände sind keine Ketten, dort steht nie ein Laden.
+Mehrere Läden teilen sich eine Kette in der Reihenfolge ihrer Adresspunkte. Am Chlodwigplatz füllen die Läden die Wand ganz (lückenlos bis auf die Praxis in Nr. 18
+und das Tor). An Ecken läuft die Front auf die zweite Wand weiter (`side`), auch um ein abgeschrägtes Stück (`turn` 2). Wo die Daten offensichtlich danebenliegen,
+hilft `HINT` (Ort), breite Läden stehen in `WIDE`. Bericht im Weltbau: 379 Läden, davon 352 im Haus und an der Straße ihrer Adresse, 35 ohne Front
+(fast alle außerhalb der Karte).
+
+Unter einer Ladenfront baut der Weltbau weder Schaufenster noch Türen des Fassadenbausatzes. Schaufenster ohne Laden bleiben leer.
+
+## Ladenfronten nach Fotos (Auftrag 56)
+
+```
+tools/front_specs.py         wie jede Front aussieht: von Hand nach Fotos (PHOTO, PHOTO_HOUSES), sonst fest gewürfelt aus der Art
+tools/shop_fronts.py         Geometrie je Front und Dateiform; schreibt für sich allein data/shop_fronts_demo.bin (Musterreihen)
+tools/shop_city.py           alle Fronten der Stadt; lässt Tische, Schirme und Auslagen weg, wo der Gehweg zu schmal ist oder etwas steht
+scripts/shops/shop_fronts.gd ShopFronts: open, follow, update, load_near, load_all, part (Knoten baut world_builder.gd, Gruppe "shop_fronts")
+scripts/shops/shop_front.gd  Rollgitter oder Auslage je nach Öffnungszeit, Schild „Geschlossen“, Eingangslicht
+shaders/shop_front.gdshader  ein Material für alles: Farbe, Normale, Leuchten und Spiegelung der Scheibe stecken in den Ecken
+tools/shot_front.gd          Bilder ohne Stadt; tools/shoot.gd Bilder in der Stadt; tools/check_fronts.gd prüft Daten, Netze, Teile und Ladezeit
+```
+
+- **Schild:** Einzelbuchstaben, bunte Buchstaben, Leuchtband, Schreibschrift, Tafel, dazu Ausleger und Fahne. Farben und Charakter folgen dem Foto,
+  Namen und Schriftzüge sind erfunden; **keine Logos nachbauen**.
+- **Rest der Front:** Markise (auch über Eck, Feld `corner`), Schirme, Tische, Sockel (Klinker, Granit, Holz, Bretter), Auslagen (Obst in Kisten,
+  Blumenregale, Ständer, Kreidetafel, Hecke), Graffiti.
+- **Rollgitter** (`shutter`: Bauart, Farbe, `night` oder `half`) und Auslage sind eigene Netze je Laden: `ShopFronts.part(key, "gate")` und
+  `part(key, "goods")`. Das System `shops` zeigt sie für **alle** Läden in `FRONT_PART_RANGE` (45 m), höchstens ein neues Teil je Bild. Leer stehende Läden haben
+  die Art `leer`.
+- **Zwei Stufen:** Zellen von 48 m. Die ferne Stufe (rund 25 Dreiecke je Laden: Wand, Scheiben, Schildband, Markise, Schirme) liegt immer im Speicher; die nahe kommt ab
+  `FRONT_LOAD` (55 m bis zum Rand der Zelle) dazu und ersetzt sie. Ein Thread entpackt und legt das Netz an, das Bild danach hängt nur noch ein: höchstens ein Netz oder ein Körper je
+  Bild, gemessen rund 0,1 ms (alle zwei Bilder ein Durchgang über die Zellen, rund 0,15 bis 0,3 ms). Am Platz kommen 70 bis 145 Draw Calls und 235.000 bis 360.000 Dreiecke dazu. Beim Start lädt `load_near` die Umgebung hinter dem Ladebild.
+- **Dateiform** (Kopf als JSON, dann Brotli je Netz): Lage 4 × uint16 im Kasten `box` (Godots gepacktes Format), 8 Byte für CUSTOM0 (Farbe, Lichtschein) und CUSTOM1 (Normale,
+  Leuchten), zuerst Vierecke mit immer gleichen Indizes (stehen nicht in der Datei), dann der Rest mit uint16. Rund 6 MB für 442 Fronten. Wird sie zu groß: Lamellenabstand
+  der Rollgitter in `shop_fronts.py` vergrößern.
+- Eine Front steht 0,24 m vor der Wand und bringt Fenster, Tür und Schild mit. Im Mittel rund 1750 Dreiecke, größte etwa 5300.
+- Aussehen ändern: Eintrag in `PHOTO`, dann ansehen (`shot_front.gd -- --serie=laden:tag:zu:abstand:seite:datei`, mehrere mit `;`).
 
 ## Eine Art ergänzen
 
@@ -35,7 +69,7 @@ Platz, Startpunkt, Tor, Grundrisse, Türen, Grasbüschel und Büsche gleich blie
    `sign` {text, bg}, `hours` {mon_fri, sat, sun als [auf, zu] oder null, zu über 24 = nach Mitternacht}, `overture` (Kategorien
    aus Overture, bei Mehrdeutigem `hints` + `hint_categories` für Wörter im echten Namen), `templates` für die Namen,
    `generic` (Wörter, die kein prägendes Wort sind), `wares`, `interior` (leer = nur Schild).
-2. `python3 godot/tools/build_shops.py`, dann `build_world.py`.
+2. `build_shop_targets.py` → `build_world.py` → `build_shops.py` (aus `godot/tools/`).
 3. Namenswörter (`{ort}`, `{adj}`, `{sym}`, `{zum}` …) stehen in `name_words`. Das Werkzeug lehnt Namen ab, die echten gleichen,
    ein prägendes Wort mit echten Namen teilen oder auf der Sperrliste (`BLOCKLIST` in `build_shops.py`) stehen.
 
@@ -64,6 +98,9 @@ zwei bis drei Dinge den Platz oder die Sorte wechseln. Ansehen mit `tools/shot_r
 Theke (1,2 m breit) steht nichts Festes. Von Augenhöhe und von 3 m vor dem Verkäufer geht eine Sichtlinie zur Brust des
 Verkäufers ohne Körper der Kollisionsebene 1. Höchstens 450 Netze je Raum, Bauzeit unter 80 ms, alle Teile auf `RoomKit.LAYER`
 ohne Schatten.
+
+Seit Auftrag 56 gibt es dazu `drogerie`, `haushalt` (auch Sonderposten) und `baeckerei_cafe`. Ein einzelner Laden kann einen anderen Raum bekommen
+als seine Art: Feld `interior` am Laden in `shops.json` (`ShopKinds.interior`).
 
 ## Eine Ware ergänzen
 
@@ -143,7 +180,7 @@ Nahe der Tür (`FLEE_EXIT_DIST`) gilt er als hinaus; hängt er an einer Möbelka
   Schwarzgeld, dann sauberes Geld), Wirkung `ShopWare.apply` (Heilung, Joints, Pflaster, Taschen …). Ereignis
   `shop_bought {shop, ware, price}`.
 - Spielstand-Abschnitt `shops`: `{ "inside": "<kennung>" }`. Wurde drinnen gespeichert, steht der Spieler nach dem Laden vor
-  der Tür des Ladens (erkennt `|x|` oder `|z|` > 230 m bei `game_ready`).
+  der Tür des Ladens (erkennt `|x|` oder `|z|` > `OUTSIDE_LIMIT` bei `game_ready`).
 - Wacht ein Raum nach Aufgeben oder Festnahme auf, obwohl der Spieler draußen ist (mehr als 80 m vom Raum), räumt `_process` auf
   und sendet `shop_left`.
 
@@ -161,21 +198,21 @@ Bilder im Innenraum: `… -- --new --laden=<kennung> --shot=/pfad.png --frames=3
 ## Stellwerte
 
 `scripts/shops/shop_balance.gd` (Lage des Raums, Blenden, Abstand vor der Tür, Korb, Bestand, Kunden, Klauen, Überfall-Varianten, Ladenschluss,
-`BAG_MAX` für Taschen, `LEAVE_SPEED`/`FLEE_*` für gehende Kunden); `tools/build_shops.py` (`MAX_COST`,
-`WRONG_WALL_PENALTY`, `ENTER_RADIUS`, `ENTER_MAX_PER_KIND`, Obergrenzen für Praxen und Studios über `max_count` in der Art).
+`BAG_MAX` für Taschen, `LEAVE_SPEED`/`FLEE_*` für gehende Kunden); `FRONT_*` für die Ladenfronten); `tools/build_shops.py`
+(`ENTER_RADIUS`, `ENTER_MAX_PER_KIND`, `ENTER_TOTAL`, `INTERIOR`: wer betretbar ist und mit welchem Raum), `tools/shop_walls.py` (Zuordnung).
 
 ## Bekannte Grenzen
 
-- Die Zuordnung echter Orte zu Türen ist eine Annäherung (keine Hausnummern in den Kiezdaten); Overture weiß nicht, ob ein Ort
-  im Erdgeschoss liegt. Nur eine Quelle, nichts ist nachgeprüft außer der Waschsalon-Stichprobe.
-- Jedes zweite Haus hat Schaufenster (Zufall aus dem Weltbau): Läden an Häusern ohne Schaufenster haben nur Schild über der Tür.
+- Overture weiß nicht, ob ein Ort im Erdgeschoss liegt; am Platz und an der Severinstraße sind die Läden mit Fotos abgeglichen (Stand 2022 bis 2024), in den
+  Nebenstraßen gibt es nur eine Quelle. Reihenfolge und Breite mehrerer Läden im selben Haus sind dort geschätzt.
+- Nur gut 100 der 379 Läden sind betretbar (alle am Platz, deren Art einen Raum hat, dann die nächsten); die übrigen haben nur eine Front.
+- Außerhalb der vollen Fronten (ab etwa 55 bis 100 m) steht die ferne Stufe ohne Schrift; beim Wechsel springt das sichtbar um.
 - Die Räume sind aus Quadern gebaut und einfach; die Verkäufer sind „dealer“-Figuren (sehen aus wie Hein-Verwandte, rauchen
   oder lehnen sich gelegentlich), das Aussehen kommt aus `person_look.gd`.
 - Ein Laden lässt sich nur zu Fuß betreten; Passanten der Straße und die Streife gehen nicht hinein (die Kunden drinnen gehören dem
   Laden). Drinnen laufen Passanten und Streife der Straße weiter (an der Kartenkante); Sonne und Mond sind drinnen ausgeblendet, das
   Umgebungslicht bleibt (nachts dunkel).
-- Öffnungszeiten stehen je Art, nicht je Laden. Die alten Räume (Kiosk, Supermarkt, Imbiss, Café, Kneipe, Waschsalon, Bäckerei,
-  Nudelhaus) haben noch keine Warenfächer am Regal, nur den Schnellkauf; die Schilder leuchten nachts nicht von selbst (nur das
-  Eingangslicht davor).
+- Eigene Öffnungszeiten (`hours` in shops.json) haben nur Läden, zu denen die Recherche welche kennt, sonst gelten die der Art. Die alten Räume (Kiosk, Supermarkt, Imbiss, Café, Kneipe, Waschsalon, Bäckerei,
+  Nudelhaus) haben noch keine Warenfächer am Regal, nur den Schnellkauf.
 - Kunden und Verkäufer reagieren auf die gezogene Waffe über die Eigenschaft `armory` des Systems `crime` (kein fester Import); läuft
   `crime` nicht, reagieren sie nur auf Schüsse.

@@ -29,7 +29,7 @@ func setup(g: Node, a: Armory, pos: Vector3 = CrimeBalance.DEALER_POS) -> void:
 	ped.stand_still(false)
 	ped.set_meta("interactable", self)
 	# Auf der Karte zu finden (das Gerüst zeigt den Marker; ohne Gerüst hört niemand zu)
-	Events.send("marker_add", {"id": "crime:dealer", "node": ped, "label": CrimeBalance.DEALER_NAME, "kind": "info"})
+	Events.send("marker_add", {"id": "crime:dealer", "node": ped, "label": CrimeBalance.DEALER_NAME, "kind": "info", "icon": "gun_shop"})      # Auftrag 56: Symbol
 
 
 func interact_hint(_player: Node) -> String:

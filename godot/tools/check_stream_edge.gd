@@ -83,6 +83,8 @@ func _run() -> void:
 	# (die Klasse des Weltbaus nicht im Text nennen: sie zöge Autoloads nach, die beim Übersetzen dieses Skripts noch fehlen)
 	var kit_cell := float((world.get_script() as GDScript).get_script_constant_map().get("KIT_CELL", 0.0))
 	ok(kit_cell > 0.0 and is_zero_approx(fposmod(StreamBalance.CELL, kit_cell)), "Zellen der Fassadenteile teilen die Zellen ohne Rest (%d | %d)" % [int(kit_cell), int(StreamBalance.CELL)])
+	stream.enabled = false                # alle Teile bauen lassen (Auftrag 56: ferne Zellen entstehen sonst erst in der Nähe)
+	stream.enabled = true
 	var night_r := StreamBalance.night_radius()
 	var unranged := 0
 	var too_far := 0

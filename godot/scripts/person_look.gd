@@ -68,7 +68,8 @@ static func _pick(rng: RandomNumberGenerator, list: Array):
 
 ## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein, Verkäufer, Fahrer, Arbeiter).
 static func roll(seed_value: int, role := "civil") -> Dictionary:
-	var out_role := role
+	var bare := role == "officer_team"         # Einsatzzug (Auftrag 56): Uniform ohne Mütze, den Helm setzt `team_kit.gd` auf
+	var out_role := "officer" if bare else role
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var look := {}
@@ -224,8 +225,8 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	var acc2_c := _tone(acc_c, 0.7)
 	if out_role == "officer":
 		female = false
-		hat = "police_cap"
-		hair = ["crop", "short", "buzz"][rng.randi() % 3]
+		hat = "" if bare else "police_cap"
+		hair = "buzz" if bare else ["crop", "short", "buzz"][rng.randi() % 3]
 		beard = ""
 		top = "police"
 		bottom = "trousers"

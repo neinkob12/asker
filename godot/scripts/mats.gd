@@ -10,7 +10,7 @@ static var _emissive: Array = []   # [material, tagesenergie, nachtenergie]
 
 const GROUND_KINDS := {
 	"asphalt": 0, "sidewalk": 1, "curb": 2, "lawn": 3, "trackbed": 4, "rail": 5, "marking": 6, "plaza": 7,
-	"gutter": 8, "groove": 9,
+	"gutter": 8, "groove": 9, "setts": 10, "ballast": 11, "cobbles": 12, "slabs": 13,
 }
 
 
@@ -126,6 +126,16 @@ static func shopfront() -> ShaderMaterial:
 		_shopfront.shader = shader("shopfront")
 		_glows.append(_shopfront)
 	return _shopfront
+
+
+## Ladenfronten mit Schrift, Auslage und Markise (Auftrag 56, shaders/shop_front.gdshader); folgt der Tageszeit wie die Lichtscheine.
+static var _shop_front_mesh: ShaderMaterial
+static func shop_front_mesh() -> ShaderMaterial:
+	if _shop_front_mesh == null:
+		_shop_front_mesh = ShaderMaterial.new()
+		_shop_front_mesh.shader = shader("shop_front")
+		_glows.append(_shop_front_mesh)
+	return _shop_front_mesh
 
 
 ## Wie stark die Laternen brennen (0 Tag .. 1 Nacht): schon in der Dämmerung gut sichtbar.

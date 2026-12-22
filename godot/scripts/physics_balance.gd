@@ -30,14 +30,18 @@ const ROLLOVER_SPIN := 2.4             # Dreh-Stoß dabei (rad/s je 10 m/s Aufpr
 const STEER_ENABLED := true            # Lenkwinkel nach Tempo (Querbeschleunigung begrenzt)
 const STEER_MAX := 0.55                # größter Radeinschlag (rad ≈ 31°)
 const STEER_MIN := 0.045               # kleinster Einschlag bei Höchsttempo
-const STEER_LAT_G := 0.85              # angenommene Querbeschleunigung (g), nach der der Einschlag bemessen wird
-const STEER_RATE_LOW := 3.2            # rad/s, wie schnell der Einschlag nachläuft, im Stand
-const STEER_RATE_HIGH := 1.5           # ... bei 25 m/s
-const STEER_RETURN := 1.7              # Faktor beim Zurückdrehen zur Mitte
+const STEER_LAT_G := 1.0               # angenommene Querbeschleunigung (g), nach der der Einschlag bemessen wird (Auftrag 56: 0,85 → 1,0, × `lat_g` je Modell)
+const STEER_RATE_LOW := 4.4            # rad/s, wie schnell der Einschlag nachläuft, im Stand (Auftrag 56: 3,2 → 4,4)
+const STEER_RATE_HIGH := 2.2           # ... bei 25 m/s (1,5 → 2,2)
+const STEER_RETURN := 2.0              # Faktor beim Zurückdrehen zur Mitte
 
 const DRIFT_ENABLED := true            # Handbremse: Heck bricht aus
-const HAND_REAR_GRIP := 0.45           # Haftung der Hinterachse bei gezogener Handbremse (Anteil)
-const HAND_STEER := 0.2               # Radeinschlag (rad), der mit gezogener Handbremse auch bei Tempo erlaubt ist (Gegenlenken im Drift)
+const HAND_REAR_GRIP := 0.42           # Haftung der Hinterachse bei gezogener Handbremse (Anteil)
+const HAND_STEER := 0.26               # Radeinschlag (rad), der mit gezogener Handbremse auch bei Tempo erlaubt ist (Gegenlenken im Drift)
+const DRIFT_CATCH_FROM := 0.35         # ab diesem Schwimmwinkel (rad ≈ 20°) fängt eine Hilfe das Heck ab, damit der Drift kein Kreisel wird (Auftrag 56)
+const DRIFT_CATCH_K := 26.0            # Rückdrehung (rad/s²) je rad darüber
+const DRIFT_CATCH_DAMP := 7.0          # ... und je rad/s, mit dem der Winkel noch wächst
+const DRIFT_CATCH_MAX := 26.0          # Obergrenze (rad/s²)
 const HAND_RECOVER := 0.7              # Sekunden, bis die Haftung nach dem Lösen zurück ist
 const HAND_BRAKE_K := 0.04             # Bremskraft der Handbremse je kg (nur hinten)
 
@@ -46,7 +50,8 @@ const GEAR_COUNT := 5
 const GEAR_TOP := [0.2, 0.37, 0.56, 0.77, 1.0]    # Anteil von MAX_SPEED, den jeder Gang bei Höchstdrehzahl erreicht
 const SHIFT_UP_RPM := 0.93             # normierte Drehzahl (0 Leerlauf .. 1 Rotlicht), ab der hochgeschaltet wird
 const SHIFT_DOWN_RPM := 0.40
-const SHIFT_TIME := 0.16               # Sekunden ohne Antrieb beim Schalten
+const SHIFT_TIME := 0.11               # Sekunden ohne Antrieb beim Schalten (Auftrag 56: 0,16 → 0,11, der Ruck kommt aus GEAR_PULL)
+const GEAR_PULL := [1.34, 1.16, 1.0, 0.88, 0.78]   # Zugkraft je Gang (Auftrag 56): unten kräftig, oben ruhiger, man spürt jede Stufe
 const IDLE_RPM := 0.18
 const TORQUE_CURVE := [[0.0, 0.62], [0.35, 0.9], [0.62, 1.0], [0.85, 0.94], [1.0, 0.78]]   # [Drehzahl, Drehmoment]
 const REVERSE_MAX_SPEED := 9.0         # m/s, schneller geht es rückwärts nicht
@@ -54,7 +59,7 @@ const REVERSE_POWER := 0.55
 
 const BRAKE_K := 0.028                 # Bremskraft je kg bei voller Bremse (alter Wert, ≈ 1 g)
 const ABS_ENABLED := true
-const ABS_MODELS := ["kombi", "limousine", "suv", "van", "taxi"]   # Modelle mit ABS; „klein“ blockiert die Räder
+const ABS_MODELS := ["kombi", "limousine", "suv", "van", "taxi", "kompakt", "coupe"]   # Modelle mit ABS; „klein“ blockiert die Räder
 const LOCK_SLIP := 0.28                # Schlupf (1 − Radtempo/Fahrtempo), ab dem ein Rad blockiert
 const ABS_RELEASE := 0.55              # so viel Bremskraft bleibt bei ABS-Eingriff
 const NOABS_BRAKE_GAIN := 1.5          # Fahrer ohne ABS treten fester: ohne Eingriff blockieren die Räder eher
@@ -68,6 +73,30 @@ const AIR_DENSITY := 1.2
 const ENGINE_GAIN := 0.58              # Ausgleich dafür, dass Drehmomentkurve und Schaltpausen den Mittelwert senken (Beschleunigung wie vor Auftrag 55)
 const ENGINE_BRAKE := 0.35             # m/s² Schubbremse beim Gaswegnehmen (nur gefahren)
 const COM_HEIGHT := 0.25               # Schwerpunkt-Höhe über der Wagenunterkante (tief = kippt nicht von selbst)
+
+# --- Federung und Ruhelage (Auftrag 56) ---
+# Die alten Dämpfer (0,6 / 0,85) waren nur ein Zehntel der kritischen Dämpfung: Jedes Auto schwang nach dem Einsteigen sekundenlang nach.
+# Kritisch gedämpft wäre √k (bei k = 70 also 8,4 je Rad); die Hälfte bis drei Viertel davon ist sportlich straff, aber nicht bockig.
+const SUSP_STIFFNESS := 70.0           # Federhärte (Kraft je kg und m), × `stiff` des Modells
+const SUSP_COMPRESSION := 0.52         # Dämpfung beim Einfedern (Anteil der kritischen)
+const SUSP_RELAXATION := 0.72          # ... beim Ausfedern
+const SUSP_REST := 0.16                # Länge der entlasteten Feder (m)
+const SUSP_TRAVEL := 0.22
+const CURB_FACE_NORMAL := 0.5            # Radkontakt mit steilerer Normale (y) zählt als Bordsteinseite, nicht als Boden
+const PLACE_REACH := 1.6               # so weit unter dem Rad sucht `Vehicle.place` den Boden (m); sonst fällt das Auto
+const HOLD_SPEED := 0.45               # ohne Gas unter diesem Tempo (m/s) hält die Bremse: kein Wegrollen im Stand
+const HOLD_BRAKE := 0.4                # ... mit diesem Anteil der vollen Bremse
+
+# --- Bild und Kamera am Steuer (Auftrag 56) ---
+const CAM_FOV := 70.0                  # Sichtfeld im Stand (Grad)
+const CAM_FOV_SPEED := 20.0            # so viel weiter bei Höchsttempo (Coupé)
+const CAM_PULL := 0.075                # Kamera fällt beim Beschleunigen zurück (m je m/s²), beim Bremsen rückt sie auf
+const CAM_PULL_MAX := 0.75
+const CAM_LAG := 5.0                   # wie schnell die Kamera der Fahrtrichtung folgt (je s)
+const CAM_DRIFT_LOOK := 0.35           # Anteil des Schwimmwinkels, um den die Kamera in den Drift schaut
+const CAM_ROLL := 0.0032               # Neigung in der Kurve (rad je m/s² Querbeschleunigung)
+const ENGINE_SOUND_ENABLED := true     # Motorton des eigenen Autos aus der Drehzahl (Datei des Verkehrs)
+const ENGINE_SOUND_DB := -17.0
 
 # --- Kollisionsfolgen ---
 const CRASH_ENABLED := true            # Schwere aus dem Geschwindigkeitssprung, Teile, Glas, Reifen, Brand
@@ -99,15 +128,17 @@ const TIRE_FLAT_SQUASH := 0.78         # Höhe des platten Rades (Anteil, nur Bi
 
 const FIRE_ENABLED := true
 const FIRE_DELAY := 3.5                # Sekunden vom Totalschaden bis es brennt
-const EXPLODE_DELAY := 7.0             # Sekunden Brand bis zur Explosion
-const EXPLODE_CHANCE := 0.7            # wie viele Wracks wirklich explodieren (fest gewürfelt)
+const EXPLODE_DELAY := 8.0             # Sekunden Brand bis zur Explosion
+const EXPLODE_WARN := 3.0              # so lange vorher zischt es und die Flammen schlagen hoch (Auftrag 56)
+const EXPLODE_CHANCE := 0.8            # wie viele Unfall-Wracks wirklich explodieren (fest gewürfelt); zerschossene Motoren immer
+const FIRE_LIGHTS_MAX := 2             # so viele Brände haben gleichzeitig echtes Licht (Auftrag 56)
 const EXPLODE_RADIUS := 7.0            # m, Druckwelle
 const EXPLODE_IMPULSE := 9.0           # m/s, Geschwindigkeitsänderung für leichte Körper am Rand der Nähe
 const EXPLODE_PED_DAMAGE := 60.0       # Schaden für Passanten in der Nähe (fällt nach außen ab)
-const EXPLODE_DRIVER_DAMAGE := 55.0    # Schaden für den Fahrer, wenn er noch drinsitzt
-const EXPLODE_PLAYER_DAMAGE := 45.0    # Schaden für den Spieler zu Fuß in der Nähe (fällt ab)
-const FIRE_BURN_TIME := 40.0           # Sekunden, die das Wrack nach der Explosion weiter brennt
-const FIRE_DRIVER_DAMAGE_PER_S := 6.0  # Schaden je Sekunde, solange der Spieler im brennenden Wrack sitzt
+const EXPLODE_DRIVER_DAMAGE := 80.0    # Schaden für den Fahrer, wenn er noch drinsitzt
+const EXPLODE_PLAYER_DAMAGE := 85.0    # Schaden für den Spieler zu Fuß in der Nähe (fällt ab)
+const FIRE_BURN_TIME := 25.0           # Sekunden, die das Wrack nach der Explosion weiter brennt
+const FIRE_DRIVER_DAMAGE_PER_S := 3.0  # Schaden je Sekunde im brennenden Auto (mit dem Knall zusammen tödlich)
 
 const DRIVER_HURT_ENABLED := true
 const DRIVER_HURT_MIN := 8.0           # Aufprall (m/s), ab dem der Fahrer etwas abbekommt

@@ -5,7 +5,7 @@ Aufruf (aus der Repo-Wurzel):  python3 godot/tools/export_models.py
 Braucht nur Python 3 und numpy (pip install numpy), kein Blender.
 
 Ausgabe:
-  assets/vehicles/<modell>.glb   Autos, Transporter, Bus, Stadtbahn-Wagen (Karosserie + Räder als eigene Knoten)
+  assets/vehicles/<modell>.glb   Bus und Stadtbahn-Wagen (die Autos baut seit Auftrag 56 `build_cars.py`)
   assets/props/furniture.glb     Straßenmöbel: ein Knoten je Modell (Laterne, Bank, Mülltonne ...), dazu die Zweiräder
                                  veh_bike und veh_escooter aus vehicles.json
   assets/props/trees.glb         die fünf Baumarten (Knoten linde, pappel, platane, ahorn, birke)
@@ -128,8 +128,8 @@ def export_vehicles():
     vehicles = json.load(open(DATA / "vehicles.json"))
     transit = json.load(open(DATA / "transit.json"))
     kinds = vehicles["kinds"]
-    wanted = {"klein": vehicles, "kombi": vehicles, "limousine": vehicles, "suv": vehicles, "van": vehicles,
-              "taxi": vehicles, "bus_solo": transit, "tram_nf_cab": transit, "tram_nf_mid": transit}
+    # Auftrag 56: Pkw, Transporter und Taxi baut jetzt `build_cars.py` (eigene, sportlichere Modelle nur für das Godot-Spiel).
+    wanted = {"bus_solo": transit, "tram_nf_cab": transit, "tram_nf_mid": transit}
     for name, source in wanted.items():
         raw = source["models"][name]
         path = OUT / "vehicles" / f"{name}.glb"

@@ -19,7 +19,7 @@ const GRAMS_STEP := 50              # Gramm je Klick
 const JOINTS_STEP := 5
 const HOURS := [[8.0, "Morgen"], [13.0, "Mittag"], [20.0, "Abend"], [1.0, "Nacht"]]
 const PAGE_CHROME := 330.0          # Höhe von Überschrift, Stand, „Alles holen“, „Zurück“ und Rand um die Knopfliste
-const MAP_LIMIT := 400.0            # weiter draußen ist der Spieler in einem Innenraum (die Räume liegen weit abseits der Karte)
+const MAP_LIMIT := WorldArea.FAR            # weiter draußen ist der Spieler in einem Innenraum (die Räume liegen weit abseits der Karte)
 ## Reihenfolge der Gruppen auf der Seite; unbekannte Gruppen anderer Systeme kommen dahinter.
 const GROUP_ORDER := ["Geld", "Ware", "Waffen", "Körper", "Polizei", "Uhrzeit", "Orte"]
 

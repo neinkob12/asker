@@ -32,6 +32,12 @@ const WAKE_INTERVAL := 0.12              # so viele Sekunden liegen zwischen zwe
 const WAKE_BURST := 3                    # nach einem Sprung des Betrachters (Testmenü, Laden, Tod): so viele Aufbauten je Takt zusätzlich
 const START_BUILD_PER_FRAME := 3         # beim Spielstart: so viele Figuren je Bild (statt alle im ersten Bild)
 
+# --- Menschen um den Betrachter (Auftrag 56) ---
+const CROWD_RADIUS := 215.0              # in diesem Umkreis verteilen sich die Passanten des Verwalters
+const RECYCLE_OUT := 235.0               # ein Datensatz weiter weg als das bekommt einen neuen Ort im Ring um den Betrachter
+const RECYCLE_TICK := 0.5                # so oft wird nachgesehen (Sekunden) ...
+const RECYCLE_PER_TICK := 3              # ... und so viele ziehen dabei höchstens um
+
 # --- Ragdoll-Budget und Liegende ---
 const RAGDOLL_MAX := 6                   # so viele Passanten simulieren gleichzeitig ein Ragdoll; die ältesten legen sich sofort hin
 const RAGDOLL_FAR_STOP := 90.0           # weiter weg als das legt sich ein fallender Passant sofort hin (ohne Simulation)
@@ -47,4 +53,4 @@ const TRAFFIC_BUILD_PER_FRAME := 2       # so viele Körper werden je Physikbild
 const TRAFFIC_MIN_BODIES := 16           # mindestens so viele Körper (die nächsten Fahrzeuge) bleiben immer: Prüfungen zählen Körper
 
 # --- Betrachter außerhalb der Karte (Laden-Innenraum bei x=3000) ---
-const VIEW_LIMIT := 300.0                # weiter als das vom Mittelpunkt: der Betrachter ist nicht in der Welt, nichts wird umgeschaltet
+const VIEW_LIMIT := WorldArea.FAR                # weiter als das vom Mittelpunkt: der Betrachter ist nicht in der Welt, nichts wird umgeschaltet

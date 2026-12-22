@@ -746,7 +746,7 @@ func part_dealer_fit() -> void:
 		var panel: Control = dl._list
 		while panel != null and not (panel is PanelContainer):
 			panel = panel.get_parent() as Control
-		var vp := Rect2(Vector2.ZERO, Vector2(size))
+		var vp: Rect2 = root.get_visible_rect()          # Auftrag 56: die Anzeige skaliert mit dem Fenster
 		var r: Rect2 = panel.get_global_rect() if panel != null else Rect2()
 		if panel != null and not vp.grow(1.0).encloses(r):
 			for c in panel.get_child(0).get_children():
@@ -770,15 +770,15 @@ func part_hud() -> void:
 	ok(hud.ammo_panel.visible and hud.ammo_label.visible and hud.ammo_name.text == "SCHROTFLINTE", "Schrot: Munitionsanzeige mit Namen")
 	ok(hud.ammo_label.text == "%d / %d" % [armory.mag(), armory.reserve()], "Anzeige zeigt Magazin / Reserve (%s)" % hud.ammo_label.text)
 	ok(hud.ammo_state.text == "Schrot", "unter der Zahl steht die Munitionsart (%s)" % hud.ammo_state.text)
-	ok(hud.bar_panel.visible, "Auswahlleiste sichtbar")
+	ok(hud.bar_panel.visible != WheelBalance.ENABLED, "Auswahlleiste nur ohne Rad (Auftrag 56: das Rad ersetzt sie)")
 	root.size = Vector2i(1600, 900)               # ohne Fenster ist die Fläche winzig: wie im Spiel rechnen
 	await frames(4)
 	var vp := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size)
 	var bar_r: Rect2 = hud.bar_panel.get_global_rect()
 	var am_r: Rect2 = hud.ammo_panel.get_global_rect()
 	ok(vp.encloses(bar_r) and vp.encloses(am_r), "Leiste (%.0f×%.0f) und Munitionsanzeige liegen im Bild (%.0f×%.0f)" % [bar_r.size.x, bar_r.size.y, vp.size.x, vp.size.y])
-	ok(not bar_r.intersects(am_r) and bar_r.end.y <= am_r.position.y + 0.5, "Leiste steht über der Munitionsanzeige, nichts überdeckt sich")
-	ok(bar_r.size.x < vp.size.x * 0.5, "Leiste bleibt auch mit allen zehn schmal (%.0f px von %.0f)" % [bar_r.size.x, vp.size.x])
+	ok(WheelBalance.ENABLED or not bar_r.intersects(am_r) and bar_r.end.y <= am_r.position.y + 0.5, "Leiste steht über der Munitionsanzeige, nichts überdeckt sich")
+	ok(WheelBalance.ENABLED or bar_r.size.x < vp.size.x * 0.5, "Leiste bleibt auch mit allen zehn schmal (%.0f px von %.0f)" % [bar_r.size.x, vp.size.x])
 	var visible_slots := 0
 	for id in hud.bar_slots:
 		if (hud.bar_slots[id]["panel"] as Control).visible:
@@ -799,7 +799,7 @@ func part_hud() -> void:
 	armory.draw("knife")
 	armory.holster()
 	sys._update_hud()
-	ok(hud.bar_panel.visible, "kurz nach dem Wechsel bleibt die Leiste sichtbar")
+	ok(hud.bar_panel.visible != WheelBalance.ENABLED, "kurz nach dem Wechsel: Leiste nur ohne Rad")
 	armory.bar_t = 0.0
 	sys._update_hud()
 	ok(not hud.bar_panel.visible, "dann verschwindet sie")

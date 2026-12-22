@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kiez_data import load_kiez  # noqa: E402
+from kiez_data import AREA, in_area, load_kiez  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "lanes.json"
@@ -34,7 +34,6 @@ CARRIAGEWAY = {"primary", "secondary", "tertiary", "residential", "living_street
 CRUISE = {"primary": 12.5, "secondary": 11.0, "tertiary": 10.0, "residential": 7.5}
 RANK = {"primary": 5, "secondary": 4, "tertiary": 3, "residential": 2}
 BUS_ROAD_NAMES = ["Bonner Straße"]
-HALF = 220.0
 
 # roadSpace.ts
 PARK_CURB_GAP = 0.22
@@ -509,12 +508,32 @@ def build(data, placement):
     def roadlanes_from(node):
         return [j for j in range(road_count) if lanes[j].frm == node]
 
+    # Einbahnstraßen, die im Innern enden, ohne dass dort jemand weiterfahren darf (die Fortsetzung ist etwa eine Spielstraße): keine Spur,
+    # sonst staut sich der Verkehr an ihrem Ende (Auftrag 56). Mehrmals, weil dahinter neue Sackgassen entstehen können.
+    dropped = set()
+    while True:
+        found = {j for j in range(road_count) if j not in dropped and in_area(*lanes[j].poly.at(lanes[j].poly.length)[:2], 1.0)
+                 and not [k for k in roadlanes_from(lanes[j].to) if k not in dropped]}
+        if not found:
+            break
+        dropped |= found
+    if dropped:
+        print("Spuren ohne Ausweg weggelassen:", ", ".join(sorted({lanes[j].name or "?" for j in dropped})))
+        keep = [j for j in range(road_count) if j not in dropped]
+        for new, j in enumerate(keep):
+            lanes[j].id = new
+        lanes = [lanes[j] for j in keep]
+        road_count = len(lanes)
+
     targets, has_pred = [], set()
     for i in range(road_count):
         lane = lanes[i]
         allr = roadlanes_from(lane.to)
         others = [j for j in allr if lanes[j].road != lane.road]
-        targets.append(others if others else allr)
+        ex, ey, _, _ = lane.poly.at(lane.poly.length)
+        # Am Kartenrand wendet niemand: Dort fährt der Verkehr hinaus (und aus dem Gegenüber herein). In echten Sackgassen
+        # bleibt nur die eigene Straße zurück.
+        targets.append(others if others else (allr if in_area(ex, ey, 1.0) else []))
         for j in targets[-1]:
             has_pred.add(j)
     for i in range(road_count):
@@ -531,7 +550,7 @@ def build(data, placement):
         lane = lanes[i]
         ex, ey, edx, edy = lane.poly.at(lane.poly.length)
         if not targets[i]:
-            lane.exit = abs(ex) > HALF - 8 or abs(ey) > HALF - 8
+            lane.exit = not in_area(ex, ey, 8)
             continue
         for j in targets[i]:
             tgt = lanes[j]
@@ -734,14 +753,18 @@ def analyse_junctions(lanes, road_count):
 
 # ------------------------------------------------------------------------------------------------------ Bus
 BUS_STOPS = {"ring": (-89.9, -68.8, 0.82, -0.57), "bonner": (15.1, -160.7, -0.19, 0.98), "ubier": (60.0, -61.2, -0.97, -0.23)}
+# Ein- und Ausfahrten der Linien am Kartenrand: Sachsenring, Bonner Straße, Agrippinaufer, Bayenstraße (x, y, Richtung)
+WEST_IN, WEST_OUT = (-655, 308, 0.83, -0.56), (-655, 363, -0.83, 0.56)
+SOUTH_IN, SOUTH_OUT = (46.5, -325, -0.19, 0.98), (41.5, -325, 0.19, -0.98)
+RIVER_IN, NORTH_OUT = (652, -325, -0.31, 0.95), (367, 435, -0.49, 0.87)
 BUS_LINES = [
-    {"id": "31", "dest": "Meschenich", "route": [(-206.4, 8.4, 0.89, -0.45), (-32.6, -100.6, 1, 0), (19.6, -209, 0.19, -0.98)], "stops": ["ring"],
+    {"id": "31", "dest": "Kiesgrube", "route": [WEST_IN, (-206.4, 8.4, 0.89, -0.45), (-32.6, -100.6, 1, 0), (19.6, -209, 0.19, -0.98), SOUTH_OUT], "stops": ["ring"],
      "headway": [150, 420], "offset": 20},
-    {"id": "33", "dest": "Neumarkt", "route": [(25.7, -211.6, -0.19, 0.98), (-183.8, 17.9, -0.72, 0.7)], "stops": ["bonner"],
+    {"id": "33", "dest": "Marktplatz", "route": [SOUTH_IN, (25.7, -211.6, -0.19, 0.98), (-183.8, 17.9, -0.72, 0.7), WEST_OUT], "stops": ["bonner"],
      "headway": [170, 450], "offset": 95},
-    {"id": "36", "dest": "Marienburg", "route": [(142.5, -40.6, -0.97, -0.22), (19.6, -209, 0.19, -0.98)], "stops": ["ubier"],
+    {"id": "36", "dest": "Villenring", "route": [RIVER_IN, (142.5, -40.6, -0.97, -0.22), (19.6, -209, 0.19, -0.98), SOUTH_OUT], "stops": ["ubier"],
      "headway": [190, 480], "offset": 60},
-    {"id": "42", "dest": "Ubierring", "route": [(-206.4, 8.4, 0.89, -0.45), (-32.6, -100.6, 1, 0), (128, -65.3, 0.96, 0.28)], "stops": ["ubier" if False else "ring"],
+    {"id": "42", "dest": "Hafentor", "route": [WEST_IN, (-206.4, 8.4, 0.89, -0.45), (-32.6, -100.6, 1, 0), (128, -65.3, 0.96, 0.28), NORTH_OUT], "stops": ["ubier" if False else "ring"],
      "headway": [200, 500], "offset": 130},
 ]
 
@@ -817,7 +840,7 @@ def build_bus(lanes):
         for _ in range(4):
             last = lanes[seq[-1]]
             x, y, _, _ = last.poly.at(last.poly.length)
-            if last.exit or not last.next or abs(x) > HALF - 10 or abs(y) > HALF - 10:
+            if last.exit or not last.next or not in_area(x, y, 10):
                 break
             j = last.next[0]
             t = lanes[j].next[0]
@@ -899,8 +922,8 @@ def rail_zones(lanes, tracks):
 
 
 # ------------------------------------------------------------------------------------------------------ Prüfung gegen Parker
-def audit_parkers(lanes, placement, margin=0.2, hl_hw=(CAR_HL, 0.95)):
-    """Keine Spur darf so nah an einem parkenden Auto liegen, dass ein fahrendes es streift (Wagenrechteck gegen Parkerrechteck)."""
+def audit_parkers(lanes, placement, margin=0.35, hl_hw=(CAR_HL, 0.95)):
+    """Keine Spur darf so nah an einem parkenden Auto liegen, dass ein fahrendes es streift (Wagenrechteck gegen Parkerrechteck). In Bögen schwingen Autos etwas aus, daher 0,35 m."""
     cars = []
     for c in placement["cars"]:
         hl, hw = PARKER[c["model"]]
@@ -999,6 +1022,48 @@ def limits(poly: Poly):
     return [round(v, 1) for v in lim]
 
 
+GAPS = ROOT / "data" / "edge_gaps.json"
+GAP_ROAD, GAP_TRACK = 11.0, 6.5         # Breite der Lücke im Bauzaun für eine Straße bzw. ein Gleis (Meter)
+
+
+def write_edge_gaps(out):
+    """Lücken im Zaun am Kartenrand, wo Straßen und Gleise hinausführen (scripts/world_bounds.gd). Eigene kleine Datei, damit
+    das Spiel beim Start nicht für ein paar Zahlen das ganze Straßennetz liest."""
+    x0, z0, x1, z1 = out["area"]
+    spots = [(out["lanes"][i]["pts"][0:2], GAP_ROAD) for i in out["sources"]]
+    spots += [(out["lanes"][i]["pts"][-2:], GAP_ROAD) for i in out["sinks"]]
+    for t in out["tracks"]:
+        spots += [(t[0:2], GAP_TRACK), (t[-2:], GAP_TRACK)]
+    gaps = []
+    for (x, z), width in spots:
+        side, dist = min(enumerate((x1 - x, x - x0, z1 - z, z - z0)), key=lambda e: e[1])      # 0 = +X, 1 = -X, 2 = +Z, 3 = -Z
+        if dist > 8.0:
+            continue
+        at = z if side < 2 else x
+        near = next((g for g in gaps if g["side"] == side and abs(g["at"] - at) < 4.0), None)
+        if near:
+            near["width"] = max(near["width"], width)
+        else:
+            gaps.append({"side": side, "at": round(at, 2), "width": width})
+    GAPS.write_text(json.dumps({"gaps": gaps}, separators=(",", ":")), encoding="utf-8")
+    print(f"Lücken im Zaun: {len(gaps)}")
+
+
+def drop_grazed(lanes, placement):
+    """Parker, die ein fahrendes Auto streifen würde, verschwinden aus data/placement.json (Kurven enger Straßen)."""
+    gone = 0
+    for _ in range(8):
+        bad = audit_parkers(lanes, placement)
+        if not bad:
+            break
+        hit = {k for _, _, (_, _, k) in bad}
+        placement["cars"] = [c for k, c in enumerate(placement["cars"]) if k not in hit]
+        gone += len(hit)
+    if gone:
+        PLACEMENT.write_text(json.dumps(placement, separators=(",", ":")))
+        print(f"Geparkte Autos entfernt, die der Verkehr streifen würde: {gone}")
+
+
 def main():
     data = load_kiez()
     placement = json.loads(PLACEMENT.read_text())
@@ -1022,7 +1087,7 @@ def main():
         if l.road < 0:
             continue
         x, y, _, _ = l.poly.at(0)
-        if l.id not in has_pred and (abs(x) > HALF - 14 or abs(y) > HALF - 14):
+        if l.id not in has_pred and not in_area(x, y, 14):
             sources.append(l.id)
         if l.exit:
             sinks.append(l.id)
@@ -1050,12 +1115,13 @@ def main():
                            "crossings": [{"track": c["track"], "t0": round(c["t0"], 1), "t1": round(c["t1"], 1)} for c in z["crossings"]]}
                           for z in zones[l.id]]
         out_lanes.append(d)
-    out = {"half": HALF, "lanes": out_lanes, "sources": sources, "sinks": sinks, "buses": buses,
+    out = {"half": max(abs(v) for v in AREA), "area": [AREA[0], -AREA[3], AREA[2], -AREA[1]], "lanes": out_lanes, "sources": sources, "sinks": sinks, "buses": buses,
            "rings": ring_len, "tracks": [[round(v, 2) for v in t.p] for t in tracks]}
     # Tracks in Godot-Koordinaten
     out["tracks"] = [[round(tr.p[i], 2) if i % 2 == 0 else round(-tr.p[i], 2) for i in range(len(tr.p))] for tr in tracks]
     OUT.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
+    write_edge_gaps(out)
     n_road = sum(1 for l in lanes if l.road >= 0)
     total = sum(l.poly.length for l in lanes if l.road >= 0)
     print(f"Spuren: {n_road} auf Straßen ({total:.0f} m), {len(lanes) - n_road} Bögen; Kreisel: {len(ring_len)} {[round(v) for v in ring_len]}")
@@ -1064,6 +1130,7 @@ def main():
     print(f"Gleiszonen auf {len(zones)} Spuren; Konflikte je Bogen im Mittel "
           f"{sum(len(v) for v in conflicts.values()) / max(1, len(conflicts)):.1f} (mit Bus {sum(len(v) for v in big.values()) / max(1, len(big)):.1f}); "
           f"Datei {OUT.stat().st_size // 1024} KB")
+    drop_grazed(lanes, placement)
     bad = audit_parkers(lanes, placement)
     print(f"Prüfung gegen {len(placement['cars'])} parkende Autos: {len(bad)} Spuren mit Streifen")
     for lane_id, road, (gap, s, k) in bad[:20]:

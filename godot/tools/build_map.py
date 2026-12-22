@@ -4,9 +4,9 @@
     pip install pillow
     python3 godot/tools/build_map.py            # schreibt godot/assets/ui/kiez_map.png
 
-Das Bild zeigt den ganzen Kiez (440 x 440 m) von oben, Norden oben, im dunklen Glas-Look: Grün, Häuser, Straßen nach Breite,
-Fußwege, Gleise, der Brunnen. Die Umrechnung Welt -> Bildpunkt steht als Konstanten in scripts/game/map_math.gd und muss mit
-SIZE und HALF hier übereinstimmen:  px = (x + 220) / 440 * 1024,  py = (z + 220) / 440 * 1024  (Godot-z = -Daten-y).
+Das Bild zeigt die ganze Karte (AREA in kiez_data.py) von oben, Norden oben, im dunklen Glas-Look: Grün, Häuser, Straßen nach Breite,
+Fußwege, Gleise, das Tor. Die Umrechnung Welt -> Bildpunkt steht als Konstanten in scripts/game/map_math.gd und muss mit
+PER_M und AREA hier übereinstimmen:  px = (x + 660) * 2,4,  py = (z + 440) * 2,4  (Godot-z = -Daten-y).
 """
 from __future__ import annotations
 
@@ -18,10 +18,11 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from kiez_data import load_kiez  # noqa: E402
+from kiez_data import AREA, load_kiez  # noqa: E402
 
-SIZE = 1024
-HALF = 220.0
+PER_M = 2.4                  # Bildpunkte je Meter, wie MapMath.IMAGE_PER_METER
+WIDTH, HEIGHT = round((AREA[2] - AREA[0]) * PER_M), round((AREA[3] - AREA[1]) * PER_M)
+WATER = (28, 52, 78)
 SS = 2                      # Zeichnen in doppelter Größe, dann verkleinern (glatte Kanten)
 OUT = HERE.parent / "assets" / "ui" / "kiez_map.png"
 
@@ -48,8 +49,8 @@ RAIL = (196, 202, 214)
 
 def to_px(x: float, y: float) -> tuple[float, float]:
     """Daten (x Osten, y Norden) -> Bildpunkt im vergrößerten Bild."""
-    k = SIZE * SS / (2 * HALF)
-    return ((x + HALF) * k, (HALF - y) * k)
+    k = PER_M * SS
+    return ((x - AREA[0]) * k, (AREA[3] - y) * k)
 
 
 def pairs(flat):
@@ -59,8 +60,8 @@ def pairs(flat):
 def main() -> None:
     kiez = load_kiez()
     placement = json.loads((HERE.parent / "data" / "placement.json").read_text(encoding="utf-8"))
-    k = SIZE * SS / (2 * HALF)                       # Pixel je Meter
-    img = Image.new("RGB", (SIZE * SS, SIZE * SS), BG)
+    k = PER_M * SS                       # Pixel je Meter
+    img = Image.new("RGB", (WIDTH * SS, HEIGHT * SS), BG)
     d = ImageDraw.Draw(img)
 
     for b in kiez.get("blocks", []):
@@ -71,6 +72,9 @@ def main() -> None:
         pts = pairs(g["ring"])
         if len(pts) >= 3:
             d.polygon(pts, fill=GREEN)
+
+    for w in kiez.get("water", []):
+        d.polygon(pairs(w["ring"]), fill=WATER)
 
     roads = kiez["roads"]
     for cls in ORDER:
@@ -95,7 +99,7 @@ def main() -> None:
             d.line(pts, fill=RAIL, width=max(2, int(0.9 * k)), joint="curve")
     for wire in placement.get("stops", {}).get("wires", []):
         # Fahrdraht-Linien liegen in Godot-Koordinaten (x, Höhe, z)
-        pts = [((wire[i] + HALF) * k, (wire[i + 2] + HALF) * k) for i in range(0, len(wire) - 2, 3)]
+        pts = [to_px(wire[i], -wire[i + 2]) for i in range(0, len(wire) - 2, 3)]
         if len(pts) >= 2:
             d.line(pts, fill=RAIL, width=max(2, int(0.9 * k)))
 
@@ -110,14 +114,7 @@ def main() -> None:
         if len(pts) >= 3:
             d.polygon(pts, fill=(48, 54, 68), outline=BUILDING_EDGE)
 
-    # Brunnen
-    fx, fy = placement["plaza"]["fountain"]["at"]
-    fr = placement["plaza"]["fountain"]["radius"]
-    cx, cy = placement["plaza"]["fountain_world"]
-    px, py = to_px(cx, cy)                          # fountain_world: Daten-Koordinaten (x Osten, y Norden)
-    d.ellipse([px - fr * k, py - fr * k, px + fr * k, py + fr * k], fill=(52, 82, 112), outline=(120, 160, 200), width=2)
-
-    img = img.resize((SIZE, SIZE), Image.LANCZOS)
+    img = img.resize((WIDTH, HEIGHT), Image.LANCZOS)
     img = img.filter(ImageFilter.GaussianBlur(0.35))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT)

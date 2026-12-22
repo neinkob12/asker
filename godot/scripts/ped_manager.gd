@@ -10,6 +10,8 @@ var peds: Array[Pedestrian] = []         # nur gebaute Figuren (die im Pool fehl
 var actors: ActorStream                 # Laden nach Bedarf für Passanten (Auftrag 55, scripts/stream/actor_stream.gd)
 var lod: ActorLod                        # Stufenleiter und Pool (Auftrag 55, Teil B)
 var pool: Array = []                     # Datensätze: {"i", "seed", "pos", "yaw", "name"}
+var _recycle_t := 0.0
+var _recycle_view := Vector3.ZERO
 var total := 0                           # alle Passanten des Verwalters (gebaute und im Pool)
 
 
@@ -46,11 +48,12 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 	rng.seed = 4711
 	total = count
 	# Alle Orte zuerst würfeln (immer dieselbe Reihenfolge), gebaut wird nur, was nahe am Betrachter liegt, und nicht alles in einem Bild
+	# Auftrag 56: rund um den Betrachter, nicht über die ganze Karte (die ist fünfmal so groß wie zuerst)
+	var view := _view_point()
 	var recs: Array = []
 	for i in count:
-		var p := NavPoints.random_point(map)
+		var p := NavPoints.random_point_near(map, view, 0.0, ActorBalance.CROWD_RADIUS)
 		recs.append({"i": i, "seed": 1000 + i, "pos": p, "yaw": 0.0, "name": "Passant%d" % i})
-	var view := _view_point()
 	var built := 0
 	for r in recs:
 		var d := Vector2((r["pos"] as Vector3).x - view.x, (r["pos"] as Vector3).z - view.z).length()
@@ -68,6 +71,29 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 func _view_point() -> Vector3:
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	return pl.global_position if pl != null else Vector3.ZERO
+
+
+## Wer im Pool liegt und weit hinter dem Betrachter zurückbleibt, bekommt einen neuen Ort im Ring um ihn herum (Auftrag 56): So sind immer
+## gleich viele Leute in der Nähe, egal, wo in der Südstadt man ist. Im Ring baut niemand sichtbar auf (`POOL_IN` bis `CROWD_RADIUS`);
+## nach einem Sprung dürfen sie auch näher stehen.
+func _process(delta: float) -> void:
+	_recycle_t -= delta
+	if _recycle_t > 0.0 or pool.is_empty() or lod == null or not lod.pooling or region == null:
+		return
+	_recycle_t = ActorBalance.RECYCLE_TICK
+	var view := lod.viewpoint
+	var jumped := view.distance_to(_recycle_view) > StreamBalance.TELEPORT_DIST
+	_recycle_view = view
+	var map := region.get_world_3d().navigation_map
+	var left := pool.size() if jumped else ActorBalance.RECYCLE_PER_TICK
+	for r in pool:
+		var p: Vector3 = r["pos"]
+		if Vector2(p.x - view.x, p.z - view.z).length() < ActorBalance.RECYCLE_OUT:
+			continue
+		r["pos"] = NavPoints.random_point_near(map, view, 25.0 if jumped else ActorBalance.POOL_IN + 5.0, ActorBalance.CROWD_RADIUS)
+		left -= 1
+		if left <= 0:
+			break
 
 
 # --- Pool (Auftrag 55, Teil B) ---------------------------------------------------------------------------------------------------

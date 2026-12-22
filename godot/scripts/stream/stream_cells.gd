@@ -7,19 +7,22 @@ extends Node
 ## und es schalten je Bild nur wenige Zellen um (`VIS_PER_FRAME`, `COL_PER_FRAME`). Die Zelle des Betrachters und ihre Nachbarn
 ## sind immer an. Springt der Betrachter weit (Testmenü, Tod, Festnahme, Ladentür, Laden eines Spielstands), gilt der neue Stand
 ## sofort (`flush`), damit nie ein Spieler vor einer ungeladenen Zelle steht.
+## Seit Auftrag 56 (große Karte) entstehen die Anzeigeteile einer Zelle erst, wenn der Betrachter zum ersten Mal in ihre Nähe kommt
+## (`add_lazy`: ein kleiner Auftrag je Teil, höchstens `LAZY_BUDGET_MS` je Bild): Das Laden kostet so nicht mehr als bei der kleinen Karte.
 ## Boden, Fahrbahn, Rand und alles, worauf Verkehr und Passanten überall auf der Karte laufen, ist nie Teil davon.
 ## Sichtweiten je Weltteil (`visibility_range_end` mit Überblenden) stehen in `StreamBalance` und werden beim Bauen gesetzt.
 
 ## Zählwerte für F3 (PerfMonitor) und die Prüfungen.
 static var stats := {"cells": 0, "vis_on": 0, "col_on": 0, "shapes": 0, "shapes_on": 0, "lamps": 0, "lamps_on": 0,
-		"toggles": 0, "queue": 0, "flushes": 0, "enabled": false}
+		"toggles": 0, "queue": 0, "lazy": 0, "flushes": 0, "enabled": false}
 
 var enabled := true:
 	set(v):
 		enabled = v
 		if not v:
 			_plan_all_on()
-			flush()
+			flush(true)
+var lazy_left := 0                       # Aufträge, die noch niemand gebraucht hat (Teile ferner Zellen)
 var lights: StreamLights                 # liefert die Nacht (kürzere Sicht) und die Zahl brennender Lichter
 var cells := {}                          # Vector2i -> {"vis": Array, "shapes": Array, "muted": Array, "vis_muted": Array, "vis_on": bool, "col_on": bool, "want_vis": bool, "want_col": bool, "x0", "z0", "x1", "z1"}
 var viewpoint := Vector3.ZERO
@@ -29,6 +32,7 @@ var flushes := 0
 var _dirty_vis: Array = []
 var _dirty_col: Array = []
 var _tick := 0.0
+var _stats_t := 0.0
 var _have_view := false
 var _prev_frame_view := Vector3.ZERO     # Betrachter im Bild davor (Sprungerkennung)
 
@@ -50,8 +54,8 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	d["add"].call("Leistung", "Streaming an/aus (jetzt %s)" % ("an" if enabled else "aus"), func() -> String:
 		set_streaming(not enabled)
 		return "Streaming %s: Zellen, Lichter, Knochenformen" % ("an" if enabled else "aus"))
-	d["place"].call("Weit weg: Ecke Nordost", Vector3(200.0, 0.6, -200.0))
-	d["place"].call("Weit weg: Ecke Südwest", Vector3(-200.0, 0.6, 200.0))
+	d["place"].call("Weit weg: Bottmühle", Vector3(196.0, 0.6, -112.0))
+	d["place"].call("Weit weg: Lutherkirche", Vector3(-455.0, 0.6, 235.0))
 
 
 ## Streaming für Welt, Lichter und Passanten zusammen schalten (Testmenü, Prüfungen).
@@ -69,7 +73,7 @@ static func key_of(p: Vector3, size: float = StreamBalance.CELL) -> Vector2i:
 func _cell(key: Vector2i) -> Dictionary:
 	if not cells.has(key):
 		var s := StreamBalance.CELL
-		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
+		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "lazy": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
 				"x0": key.x * s, "z0": key.y * s, "x1": (key.x + 1) * s, "z1": (key.y + 1) * s}
 	return cells[key]
 
@@ -84,6 +88,24 @@ func add_visual(node: Node3D, pos: Vector3, half: float = -1.0) -> void:
 	(_cell(key_of(pos))["vis"] as Array).append(node)
 
 
+## Ein Anzeigeteil, das erst entsteht, wenn seine Zelle gebraucht wird (Auftrag 56): `build` legt die Knoten an und meldet sie mit
+## `add_visual` in derselben Zelle. Ohne Streaming entstehen alle sofort.
+func add_lazy(pos: Vector3, build: Callable) -> void:
+	(_cell(key_of(pos))["lazy"] as Array).append(build)
+	lazy_left += 1
+
+
+## Baut wartende Teile einer Zelle, bis `deadline` (Mikrosekunden der Uhr) erreicht ist. true: nichts mehr offen.
+func _build_lazy(c: Dictionary, deadline: int) -> bool:
+	var list: Array = c["lazy"]
+	while not list.is_empty():
+		(list.pop_back() as Callable).call()
+		lazy_left -= 1
+		if Time.get_ticks_usec() >= deadline:
+			return list.is_empty()
+	return true
+
+
 ## Ein Anzeigeteil gehört zur Zelle der Mitte seiner Box (Weltkoordinaten).
 func add_visual_aabb(node: Node3D, box: AABB) -> void:
 	add_visual(node, box.get_center())
@@ -95,23 +117,44 @@ func add_shape(cs: CollisionShape3D, pos: Vector3) -> void:
 	(_cell(key_of(pos))["shapes"] as Array).append(cs)
 
 
-## Alle Formen eines festen Körpers (Kinder `CollisionShape3D`); die Lage ist der Mittelpunkt der Form (konvexe Stücke: Mittel der Punkte).
-func add_shapes_of(body: Node3D) -> int:
-	var n := 0
-	for c in body.get_children():
+## Fester Körper für die Formen der Zelle, in der `pos` liegt (Kind von `parent`). Viele kleine Körper statt eines großen: Eine Form
+## an- oder abzuschalten rechnet den ganzen Körper neu; bei einem Körper mit 5 000 Häusern hing das erste Bild sekundenlang (Auftrag 56).
+static func cell_body(parent: Node3D, pos: Vector3) -> StaticBody3D:
+	var key := key_of(pos)
+	var id := "Zelle_%d_%d" % [key.x, key.y]
+	var body := parent.get_node_or_null(id) as StaticBody3D
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = id
+		body.collision_layer = 1
+		body.collision_mask = 0
+		parent.add_child(body)
+	return body
+
+
+## Verteilt die Formen eines Körpers (noch nicht im Baum) auf Körper je Zelle und meldet sie an. Gibt den Behälter mit demselben Namen
+## zurück; `body` wird freigegeben. Bei konvexen Stücken zählt die Mitte der Punkte.
+func split_body(body: StaticBody3D) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = body.name
+	var list := body.get_children()
+	list.reverse()                       # von hinten: dann kostet das Herausnehmen nichts
+	for c in list:
 		var cs := c as CollisionShape3D
 		if cs == null or cs.shape == null:
 			continue
-		var local := cs.position
+		var pos := cs.position
 		var cv := cs.shape as ConvexPolygonShape3D
 		if cv != null and cv.points.size() > 0:
 			var sum := Vector3.ZERO
 			for pt in cv.points:
 				sum += pt
-			local += sum / float(cv.points.size())
-		add_shape(cs, world_xform(body) * local)
-		n += 1
-	return n
+			pos += sum / float(cv.points.size())
+		body.remove_child(cs)
+		cell_body(holder, pos).add_child(cs)
+		add_shape(cs, pos)
+	body.free()
+	return holder
 
 
 ## Lage in der Welt, auch wenn die Welt noch nicht im Baum hängt (Prüfskripte bauen sie allein, `global_transform` meldet dort Fehler).
@@ -130,7 +173,7 @@ func cell_count() -> int:
 
 func _process(delta: float) -> void:
 	if not enabled:
-		_update_stats()               # F3 soll "Streaming aus" und alle Zellen als an zeigen, nicht den letzten Stand
+		_update_stats(delta)          # F3 soll "Streaming aus" und alle Zellen als an zeigen, nicht den letzten Stand
 		return
 	var p := _view()
 	var jumped := _have_view and p.distance_to(_prev_frame_view) > StreamBalance.TELEPORT_DIST
@@ -144,7 +187,7 @@ func _process(delta: float) -> void:
 			flush()
 		_have_view = true
 	_apply(StreamBalance.VIS_PER_FRAME, StreamBalance.COL_PER_FRAME)
-	_update_stats()
+	_update_stats(delta)
 
 
 func _view() -> Vector3:
@@ -191,7 +234,7 @@ func _plan(p: Vector3) -> void:
 		var forced := absi(key.x - focus_key.x) <= StreamBalance.FORCE_RING and absi(key.y - focus_key.y) <= StreamBalance.FORCE_RING
 		var vr := vis_r + (StreamBalance.VIS_HYSTERESIS if c["vis_on"] else 0.0)
 		c["want_vis"] = forced or d <= vr
-		if c["want_vis"] != c["vis_on"]:
+		if c["want_vis"] != c["vis_on"] or (c["want_vis"] and not (c["lazy"] as Array).is_empty()):
 			_dirty_vis.append([d, key])
 		var cr := col_r + (StreamBalance.COL_HYSTERESIS if c["col_on"] else 0.0)
 		c["want_col"] = forced or d <= cr or not StreamBalance.COLLISION_STREAMING
@@ -208,7 +251,7 @@ func _plan_all_on() -> void:
 		var c: Dictionary = cells[key]
 		c["want_vis"] = true
 		c["want_col"] = true
-		if not c["vis_on"]:
+		if not c["vis_on"] or not (c["lazy"] as Array).is_empty():
 			_dirty_vis.append([0.0, key])
 		if not c["col_on"]:
 			_dirty_col.append([0.0, key])
@@ -221,23 +264,30 @@ func _dist(c: Dictionary, p: Vector3) -> float:
 
 
 ## Setzt die Warteschlangen sofort um (Sprung des Betrachters, Prüfskripte).
-func flush() -> void:
+## Neue Teile entstehen dabei nur bis `LAZY_NOW` um den Betrachter sofort, der Rest in den nächsten Bildern; `all`: wirklich alles.
+func flush(all: bool = false) -> void:
 	flushes += 1
-	_apply(1 << 20, 1 << 20)
+	_apply(1 << 20, 1 << 20, INF if all else StreamBalance.LAZY_NOW)
 
 
-func _apply(vis_budget: int, col_budget: int) -> void:
+func _apply(vis_budget: int, col_budget: int, now_radius: float = -1.0) -> void:
+	var deadline := Time.get_ticks_usec() + int(StreamBalance.LAZY_BUDGET_MS * 1000.0)
+	var later: Array = []
 	# Nahe zuerst einschalten, ferne ausschalten: die Reihenfolge der Warteschlange (nach Abstand) gilt für beides
 	var i := 0
 	while i < _dirty_vis.size() and vis_budget > 0:
 		var key: Vector2i = _dirty_vis[i][1]
 		var c: Dictionary = cells[key]
+		if c["want_vis"] and not (c["lazy"] as Array).is_empty():
+			var now: bool = float(_dirty_vis[i][0]) <= now_radius
+			if (not now and Time.get_ticks_usec() >= deadline) or not _build_lazy(c, (1 << 62) if now else deadline):
+				later.append(_dirty_vis[i])
 		if c["vis_on"] != c["want_vis"]:
 			_set_vis(c, c["want_vis"])
 			vis_budget -= 1
 		i += 1
 	if i > 0:
-		_dirty_vis = _dirty_vis.slice(i)
+		_dirty_vis = later + _dirty_vis.slice(i)
 	i = 0
 	while i < _dirty_col.size() and col_budget > 0:
 		var key: Vector2i = _dirty_col[i][1]
@@ -295,7 +345,16 @@ func _set_col(c: Dictionary, on: bool) -> void:
 	c["shapes"] = live
 
 
-func _update_stats() -> void:
+## Zählwerte neu, höchstens alle `TICK` Sekunden (sie gehen über alle Zellen und Lichter).
+func _update_stats(delta: float) -> void:
+	_stats_t -= delta
+	if _stats_t > 0.0:
+		return
+	_stats_t = StreamBalance.TICK
+	_count_stats()
+
+
+func _count_stats() -> void:
 	var v := 0
 	var k := 0
 	var sh := 0
@@ -315,6 +374,7 @@ func _update_stats() -> void:
 	stats["shapes_on"] = sh_on
 	stats["toggles"] = toggles
 	stats["queue"] = _dirty_vis.size() + _dirty_col.size()
+	stats["lazy"] = lazy_left
 	stats["flushes"] = flushes
 	stats["enabled"] = enabled
 	if lights != null:
@@ -330,6 +390,7 @@ func census() -> Dictionary:
 		for n in c["vis"]:
 			if is_instance_valid(n):
 				r["vis_nodes_on" if (n as Node3D).visible else "vis_nodes_off"] += 1
+		r["vis_nodes_off"] += (c["lazy"] as Array).size()      # noch nicht gebaut zählt als aus
 		for s in c["shapes"]:
 			if is_instance_valid(s):
 				r["shapes_off" if (s as CollisionShape3D).disabled else "shapes_on"] += 1

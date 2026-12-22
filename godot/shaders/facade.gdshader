@@ -1,6 +1,8 @@
 // Hausfassade aus Metern: Die Fenster sind kein Mesh, sondern ein Raster im Shader.
 // Eingaben je Ecke: COLOR.rgb = Wandfarbe, COLOR.a = Traufhöhe / 32, UV = (Meter entlang der Wand, Meter über dem Boden),
-// UV2 = (Zufallszahl des Hauses, Länge dieses Wandstücks).
+// UV2 = (Stil + Zufallszahl der Wand, Länge dieses Wandstücks). Stil (Auftrag 56, wie in tools/houses.py): 0 schlichter Putz, 1 Fensterbänder
+// (Nachkrieg), 2 Gründerzeit mit Stuck, 3 Backstein, 4 Fensterbänder mit rostroten Brüstungen, 5 mit blaugrauen, 6 Natursteinplatten,
+// 7 Mauerwerk mit Spitzbogenfenstern (Kirchen, Stadttürme).
 shader_type spatial;
 render_mode cull_back;
 
@@ -24,7 +26,9 @@ void fragment() {
 	// Zufallszahl und Wandlänge sind je Wand konstant, kommen aber durch die Interpolation mit Rundungsfehlern an (1e-6).
 	// hash21 ist darauf empfindlich (ein Fenster würfelt dann je Pixel neu: Punktmuster in der Scheibe). Darum auf das
 	// Raster runden, mit dem tools/build_world.py sie schreibt (Seed: Mitte von 1/1024, Länge: ganze Millimeter).
-	float seed = (floor(UV2.x * 1024.0) + 0.5) / 1024.0;
+	float style = floor(UV2.x);
+	bool bands = style == 1.0 || style == 4.0 || style == 5.0;
+	float seed = (floor(fract(UV2.x) * 1024.0) + 0.5) / 1024.0;
 	float wlen = floor(UV2.y * 1000.0 + 0.5) / 1000.0;
 	float u = UV.x;
 	float v = UV.y;
@@ -56,7 +60,7 @@ void fragment() {
 		float bi = floor(lu / bay);
 		float bx = lu - bi * bay - bay * 0.5;
 		bool in_bay = lu > 0.0 && bi < nb;
-		bool shop = fract(seed * 13.7) > 0.5 && wlen > 6.5 && eave > 3.95;
+		bool shop = fract(seed * 13.7) > 0.5 && wlen > 3.6 && eave > 3.15;
 
 		// Sockel, Gurtgesims und Traufgesims
 		if (v < 0.75) {
@@ -68,7 +72,48 @@ void fragment() {
 		albedo = mix(albedo, wall * 1.1, cornice);
 		albedo *= 1.0 - 0.35 * rect(vec2(0.0, v), vec2(-1.0, eave - 0.62), vec2(1.0, eave - 0.55), vec2(0.0, aa.y));
 
-		if (in_bay) {
+		// Mauerwerk: Muster, die kleiner als ein Pixel sind, werden zum Mittelwert (sonst flimmert die Wand in der Ferne)
+		float px = max(fwidth(u), fwidth(v));
+		if (style == 3.0) {
+			vec2 bq = vec2(u / 0.25, v / 0.083);
+			bq.x += 0.5 * mod(floor(bq.y), 2.0);
+			vec2 bf = fract(bq);
+			float seam = max(step(bf.x, 0.06), step(bf.y, 0.16));
+			float tone = 0.86 + 0.28 * hash21(floor(bq) + seed * 7.0);
+			albedo *= mix(1.0, mix(tone, 1.35, seam), 1.0 - smoothstep(0.015, 0.05, px));
+		} else if (style == 6.0 || style == 7.0) {
+			vec2 sq = vec2(u / 0.9 + 0.5 * mod(floor(v / 0.45), 2.0), v / 0.45);
+			vec2 sf = fract(sq);
+			float seam = max(step(sf.x, 0.02), step(sf.y, 0.04));
+			albedo *= mix(1.0, mix(0.9 + 0.2 * hash21(floor(sq) + seed), 0.6, seam), 1.0 - smoothstep(0.03, 0.12, px));
+		} else if (style == 2.0) {
+			// Stuck: Bossen im Erdgeschoss, Gurtgesimse über jedem zweiten Geschoss
+			float boss = step(fract(v / 0.42), 0.1) * step(0.75, v) * step(v, gh - 0.2);
+			albedo *= 1.0 - 0.28 * boss * (1.0 - smoothstep(0.04, 0.14, px));
+			float bv = v - gh - fh;
+			float belt2 = rect(vec2(0.0, bv), vec2(-1.0, -0.1), vec2(1.0, 0.1), vec2(0.0, aa.y));
+			albedo = mix(albedo, wall * 1.16, belt2 * step(gh + fh * 1.5, eave));
+		} else if (bands && v > gh && v < eave - 0.6) {
+			// Brüstungsfelder unter den Fensterbändern
+			vec3 panel = style == 4.0 ? vec3(0.24, 0.085, 0.05) : (style == 5.0 ? vec3(0.2, 0.26, 0.32) : wall * 0.86);
+			float bf = fract((v - gh) / fh) * fh;
+			albedo = mix(albedo, panel, step(bf, 0.78) * step(0.75, u) * step(u, wlen - 0.75) * step(1.0, nb));
+		}
+
+		if (style == 7.0) {
+			// Kirchenwand: je Achse ein hohes Spitzbogenfenster in Steinrahmen (nur, wenn die Wand hoch genug ist)
+			if (in_bay && eave > 9.0) {
+				float hw7 = 0.72;
+				float top7 = eave - 1.8 - abs(bx) * abs(bx) * 2.2;
+				float in7 = step(abs(bx), hw7) * step(2.6, v) * step(v, top7);
+				float rim7 = step(abs(bx), hw7 + 0.18) * step(2.4, v) * step(v, top7 + 0.35);
+				float bar7 = max(step(abs(bx), 0.05), step(fract(v / 1.5), 0.06));
+				albedo = mix(albedo, wall * 1.25, rim7);
+				albedo = mix(albedo, mix(vec3(0.03, 0.045, 0.06), wall * 0.7, bar7), in7);
+				rough = mix(rough, 0.35, in7 * (1.0 - bar7));
+				emit += vec3(1.0, 0.6, 0.25) * 0.12 * in7 * (1.0 - bar7) * night;
+			}
+		} else if (in_bay) {
 			float row;
 			float fy;
 			if (v < gh) {
@@ -94,7 +139,7 @@ void fragment() {
 						hi = vec2(0.55, 2.55);
 					}
 				} else {
-					float half_w = 0.52 + 0.14 * hash11(seed * 5.0);
+					float half_w = bands ? bay * 0.5 : 0.62;
 					lo = vec2(-half_w, 0.85);
 					hi = vec2(half_w, 2.4);
 				}
@@ -113,6 +158,16 @@ void fragment() {
 				float depth_shade = 1.0 - 0.5 * rect(p, vec2(lo.x, hi.y - 0.22), vec2(hi.x, hi.y), aa)
 						- 0.3 * rect(p, vec2(lo.x, lo.y), vec2(lo.x + 0.12, hi.y), aa);
 				// Sims unter dem Fenster
+				if (style == 2.0 && row >= 0.0) {
+					// Stuckrahmen, im ersten Stock mit Dreiecksgiebel
+					float surround = rect(p, lo - vec2(0.16, 0.0), hi + vec2(0.16, 0.18), aa);
+					albedo = mix(albedo, wall * 1.2, surround);
+					if (row < 1.0) {
+						float t = hi.y + 0.2 + 0.32 * (1.0 - abs(p.x) / (hi.x + 0.22));
+						float gable = step(abs(p.x), hi.x + 0.22) * step(hi.y + 0.18, p.y) * (1.0 - smoothstep(t - 0.02, t + aa.y, p.y));
+						albedo = mix(albedo, wall * 1.22, gable);
+					}
+				}
 				float sill = rect(p, vec2(lo.x - 0.1, lo.y - 0.1), vec2(hi.x + 0.1, lo.y - 0.02), aa);
 				// Laden: Schild darüber
 				if (row < 0.0 && shop) {

@@ -13,7 +13,7 @@ var net
 var props := false          # --props: bewegliche Gegenstände (Tonnen, Kisten …) sind wach und werden vom Spieler geschoben
 var player            # Player (ohne Typangabe: Autoloads sind beim Übersetzen eines Skripts mit --script noch nicht da)
 var world             # WorldBuilder
-var half := 220.0
+var area := WorldArea.RECT      # Kartenfläche (Auftrag 56: Rechteck statt ±220 m)
 const CELL := 1.0
 var _no_edge := false
 var _raw := false          # ohne die Bereinigung der Bodenkollision (zeigt die Fallen des alten Stands)
@@ -23,11 +23,11 @@ var reach_list: Array = []
 
 
 func _cell(p: Vector3) -> Vector2i:
-	return Vector2i(floori((p.x + half) / CELL), floori((p.z + half) / CELL))
+	return Vector2i(floori((p.x - area.position.x) / CELL), floori((p.z - area.position.y) / CELL))
 
 
 func _center(c: Vector2i) -> Vector2:
-	return Vector2((c.x + 0.5) * CELL - half, (c.y + 0.5) * CELL - half)
+	return Vector2((c.x + 0.5) * CELL + area.position.x, (c.y + 0.5) * CELL + area.position.y)
 
 
 func _ground(x: float, z: float) -> float:
@@ -53,7 +53,7 @@ func _flood() -> void:
 		var ya: float = reach[c]
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = c + d
-			if reach.has(n) or n.x < 0 or n.y < 0 or n.x >= int(2.0 * half / CELL) or n.y >= int(2.0 * half / CELL):
+			if reach.has(n) or n.x < 0 or n.y < 0 or n.x >= int(area.size.x / CELL) or n.y >= int(area.size.y / CELL):
 				continue
 			var b := _center(n)
 			var yb := _ground(b.x, b.y)
@@ -96,8 +96,7 @@ func _initialize() -> void:
 		var cleaned: int = load("res://scripts/world_bounds.gd").clean_ground(world)
 		print("Bodenkollision bereinigt: ", cleaned, " Dreiecke entfernt")
 		if not _no_edge:
-			load("res://scripts/world_bounds.gd").build_edge(world, float(world.placement["bounds"]))
-	half = float(world.placement["bounds"])
+			load("res://scripts/world_bounds.gd").build_edge(world)
 	player = load("res://scripts/player.gd").new()
 	root.add_child(player)
 	player.input_enabled = true
@@ -120,7 +119,7 @@ func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	_flood()
-	print("Erreichbare Fläche: %d Zellen zu %.0f m (%.0f %% der Karte)" % [reach.size(), CELL, 100.0 * reach.size() * CELL * CELL / (4.0 * half * half)])
+	print("Erreichbare Fläche: %d Zellen zu %.0f m (%.0f %% der Karte)" % [reach.size(), CELL, 100.0 * reach.size() * CELL * CELL / area.get_area()])
 	if _debug_at != "":
 		await _debug()
 		quit()
@@ -144,7 +143,7 @@ func _initialize() -> void:
 					await _report(end)
 				print("  FALLE  Start ", _fmt(start), " Richtung ", int(rad_to_deg(yaw)), "° Ende ", _fmt(end), "  --at=%.3f,%.3f,%.3f,%d" % [start.x, start.z, rad_to_deg(yaw), 1 if jumpy else 0])
 	if verbose:
-		print("Welt ±", half, " m")
+		print("Welt ", area)
 	print("%d Startpunkte, %d Läufe, %d Fallen" % [tried, tried * 8, traps])
 	quit(1 if traps > 0 else 0)
 
@@ -156,16 +155,16 @@ func _fmt(v: Vector3) -> String:
 func _pick_start(rng: RandomNumberGenerator) -> Vector3:
 	if reach_list.is_empty():
 		return Vector3.INF
-	var x := rng.randf_range(-half + 2.0, half - 2.0)
-	var z := rng.randf_range(-half + 2.0, half - 2.0)
+	var x := rng.randf_range(area.position.x + 2.0, area.end.x - 2.0)
+	var z := rng.randf_range(area.position.y + 2.0, area.end.y - 2.0)
 	if rng.randf() < 0.5:          # die Hälfte der Starts nahe am Rand
 		var side := rng.randi() % 4
 		var off := rng.randf_range(1.0, 35.0)
 		match side:
-			0: x = half - off
-			1: x = -half + off
-			2: z = half - off
-			_: z = -half + off
+			0: x = area.end.x - off
+			1: x = area.position.x + off
+			2: z = area.end.y - off
+			_: z = area.position.y + off
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	# Boden suchen: Strahl von knapp über der Straße nach unten, Treffer muss ebenerdig sein
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 2.5, z), Vector3(x, -2.0, z), 1)
