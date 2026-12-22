@@ -236,6 +236,13 @@ static func _picture(rb: RigidBody3D) -> Node3D:
 	root.name = "Getragenes"
 	for n in rb.find_children("*", "MeshInstance3D", true, false):
 		var src := n as MeshInstance3D
+		if src.get_parent() is BottleView:
+			continue                             # Glas und Etikett gehören zum Bild der Flasche
+		if src is BottleView:
+			var bottle := BottleView.create((src as BottleView).variant)
+			bottle.transform = rb.global_transform.affine_inverse() * src.global_transform
+			root.add_child(bottle)
+			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = src.mesh
 		mi.material_override = src.material_override

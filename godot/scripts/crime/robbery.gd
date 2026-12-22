@@ -242,13 +242,11 @@ func _open_till() -> void:
 
 func _spawn_pile(amount: float) -> void:
 	_free_pile()
-	var m := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.34, 0.06, 0.16)
-	m.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.36, 0.52, 0.34)      # Geldscheine, neutrales Grün
-	m.material_override = mat
+	var m := ItemView.create("geldstapel", box, mat)      # Auftrag 58: Bündel und lose Scheine
 	var root: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	root.add_child(m)
 	m.global_position = _counter + Vector3(0, 0.03, 0)
