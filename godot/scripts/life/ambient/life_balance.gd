@@ -128,7 +128,7 @@ const TRAFFIC_DENSITY_RAIN := 0.75       # Dichte-Faktor bei Regen 1
 
 # --- Menschen am Platz ---
 const PEOPLE_RANGE := 90.0               # nur Figuren innerhalb dieser Entfernung vom Spieler bleiben da; weiter weg werden sie abgebaut
-const PEOPLE_RESERVE := 4                # so viele Straßenmenschen stehen fertig gebaut bereit (`figure_reserve.gd`)
+const PEOPLE_RESERVE := 5                # so viele Straßenmenschen stehen fertig gebaut bereit (`figure_reserve.gd`)
 const PEOPLE_BUDGET := 14                # alle Figuren dieses Systems zusammen (zusätzlich zu den Passanten und Kunden)
 const ORPHAN_MIN_SECONDS := 20.0         # eine vom Spiel übernommene Figur (umgehauen, geflohen) bleibt mindestens so lange
 const ORPHAN_FAR := 60.0                 # dann wird sie entfernt, sobald sie weiter weg und nicht im Bild ist

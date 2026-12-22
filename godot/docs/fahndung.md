@@ -51,6 +51,10 @@ Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spi
 Das System kennt andere Systeme nur über `Events`, Gruppen und `game.systems.get("traffic")` (mit Null-Prüfung). Fehlt der Verkehr, laufen
 Zeugen, Stufen und Beamte zu Fuß trotzdem (Teil `lonely`); fehlt `crime`, gibt es keine Verbrechen, das System bleibt ruhig.
 
+`figure_reserve.gd` (Auftrag 56): Vorrat fertig gebauter Beamter, Sanitäter und Feuerwehrleute, damit eine ankommende Streife nicht ruckelt.
+`Patrol.add_officer_at` und die Verstärkung holen sich ihre Beamten dort, Heimkehrer gehen zurück. Zahlen: `OFFICER_RESERVE`, `EMS_RESERVE`,
+`FIRE_RESERVE`; Beschreibung in `leistung.md`, Teil D.
+
 ## Ereignisse
 
 Gesendet: `wanted_level` {level, old}, `wanted_reported` {pos, points}, `wanted_description` {description}, `witness_calling`

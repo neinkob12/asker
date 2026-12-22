@@ -4,16 +4,17 @@ extends Node
 ## fertig im Baum: versteckt, ohne Rechenzeit (`PROCESS_MODE_DISABLED`), ohne Kollision und in keiner Gruppe. `take` stellt eine Figur
 ## in den Dienst (unter 1 ms), `give` nimmt eine unverletzte zurück. Was fehlt (Gefallene), wird in Ruhe nachgebaut, je Bild höchstens
 ## ein Schritt (`RESERVE_STEP_FRAMES`). Ist der Vorrat leer, baut `take` sofort, wie vorher.
+## Auch Fahrgäste und Straßenmenschen kommen von hier (`register`, `civilian`), werden aber nicht zurückgenommen.
 ## Zahlen: `WantedBalance` (`*_RESERVE`), Beschreibung: docs/leistung.md, Teil D.
 
 signal returned(figure: Pedestrian)      # eine Figur ist zurück im Vorrat (wer sie noch in einer Liste führt, streicht sie)
 
 const PARK_POS := Vector3(0.0, -60.0, 0.0)
 
-static var built := 0                    # gebaute Einsatzkräfte insgesamt
+static var built := 0                    # gebaute Figuren insgesamt
 static var built_on_demand := 0          # davon mitten im Spiel, weil der Vorrat leer war (Prüfung `check_perf_police`)
 
-var kinds := {}                          # Art -> {parent, target, outfit, seed, serial, dress: Callable, stock: Array}
+var kinds := {}                          # Art -> {parent, target, outfit, seed, serial, on_demand, dress: Callable, stock: Array}
 var busy_fn := Callable()                # liefert true, solange gejagt wird: dann nur nachbauen, wenn es knapp wird
 var _step := 0
 var _job := {}                           # laufender Nachbau: {kind, seed, stage}
@@ -22,7 +23,7 @@ var _tour := 0
 
 ## Meldet eine Art an und baut ihren Vorrat sofort (beim Laden). `dress` bekommt die Figur nach `setup` (Weste, Schrift, Pistole).
 func add_kind(kind: String, parent: Node, target: int, outfit: String, first_seed: int, dress: Callable) -> void:
-	kinds[kind] = {"parent": parent, "target": target, "outfit": outfit, "seed": first_seed, "serial": 0, "dress": dress, "stock": []}
+	kinds[kind] = {"parent": parent, "target": target, "outfit": outfit, "seed": first_seed, "serial": 0, "on_demand": 0, "dress": dress, "stock": []}
 	for i in target:
 		_park(_build(kind, _next_seed(kind)))
 
@@ -95,6 +96,7 @@ func take(kind: String, pos: Vector3) -> Pedestrian:
 			o = c
 	if o == null:
 		built_on_demand += 1
+		kinds[kind]["on_demand"] = int(kinds[kind]["on_demand"]) + 1
 		o = _build(kind, _next_seed(kind))
 	else:
 		PersonModel.live_count += 1
