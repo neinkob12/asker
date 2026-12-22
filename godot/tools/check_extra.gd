@@ -261,6 +261,14 @@ func _run_free(w: TwoWheeler, xf: Transform3D, length: float) -> bool:
 	w.global_transform = saved
 	if blocked:
 		return false
+	# Unter Jolt übersieht der lange Schwung Körper, die das Fahrzeug am Start schon berührt: dieselbe Strecke zusätzlich mit Strahlen.
+	var side := xf.basis.x * 0.45
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		var from := xf.origin + off + Vector3(0, 0.6, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + fwd * (length + 1.0), 1)
+		q.exclude = [w.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			return false
 	for i in range(0, int(length) + 1, 2):
 		var p := xf.origin + fwd * float(i)
 		var ray := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1, 0), p + Vector3(0, -1, 0), 1)
