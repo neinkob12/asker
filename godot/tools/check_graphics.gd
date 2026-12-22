@@ -26,7 +26,21 @@ func _initialize() -> void:
 	var sun: DirectionalLight3D = main.sun
 	ok(sun.directional_shadow_max_distance == 140.0 and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "und die Schatten")
 	ok(main.env_node.environment.ssao_enabled and root.scaling_3d_scale == 1.0, "und die volle Auflösung")
+	# Grafikprobe (Auftrag 57)
+	var env: Environment = main.env_node.environment
+	ok(GrafikProbe.on and env.ssr_enabled and env.ssil_enabled and env.volumetric_fog_enabled, "„hoch“ spiegelt, wirft Licht zurück und hat Dunst")
+	GrafikProbe.switch(main, false)
+	ok(not env.ssr_enabled and not env.ssil_enabled and not env.volumetric_fog_enabled and is_equal_approx(env.ambient_light_sky_contribution, 0.55),
+			"„Neue Grafik: aus“ stellt das alte Licht her")
+	GrafikProbe.switch(main, true)
+	g.choose(2)
+	ok(env.ssr_enabled and not env.ssil_enabled and not env.volumetric_fog_enabled, "„mittel“ behält nur die Spiegelung")
+	for map: String in ["farbe", "flaeche"]:
+		var path := "res://assets/materials/%s.jpg" % map
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))        # ohne Bild hat die geladene Karte keine Maße, darum die Quelle
+		ok(load(path) is TextureLayered and img.get_size() == Vector2i(4096, 4096), "Materialkarte %s: 4 x 4 Felder mit 1K" % map)
 	g.choose(3)
+	ok(not env.ssr_enabled, "„niedrig“ spart auch die Spiegelung")
 	ok(g.step == 3 and root.scaling_3d_scale < 1.0 and sun.directional_shadow_max_distance < 100.0, "„niedrig“ greift")
 	ok(PerfMonitor.text().contains("niedrig"), "F3 nennt die Stufe")
 	ok(PerfMonitor.text().contains("längstes Bild"), "F3 nennt das längste Bild")

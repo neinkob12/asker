@@ -85,6 +85,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
   Laden, Marker der Läden, Anzeige ohne Überlappung, Verkehr neben der Bahn). `tools/load_all.gd -d` lädt jedes Skript und zeigt Warnungen.
 - **Zusammenspiel der neuen Systeme:** `docs/zusammenspiel.md` (wer wen steuert, Reihenfolge der Ereignisse, Grenzen). Szenarien über alle Systeme: `tools/check_scenarios.sh` (10 bis 15 Minuten), Zufallslauf `SKRIPT=check_monkey tools/check_scenarios.sh -- --sekunden=90 --seed=2`.
+- **Grafikprobe (Auftrag 57):** Echte Oberflächen, Spiegelungen, Dunst am Chlodwigplatz und Anfang der Severinstraße; Pausenmenü „Neue Grafik“, `-- --probe=0` zeigt das alte Bild (`docs/grafik.md`).
 - **Leistung:** Läden, Lichter und Figuren laden nach Entfernung (`docs/leistung.md`; `-- --stream=0` schaltet alles ab, `-- --akteure=0` nur die Figuren-Stufen). F3 zeigt Zellen, Lichter, Figuren je Stufe.
 - **Dauerlauf:** `tools/check_long.gd` lässt das ganze Spiel vier Spielminuten laufen (`-- --sekunden=240 --stunde=13`) und zählt, was nie
   passieren darf (Fahrzeuge ineinander oder in der Bahn, Passanten unter dem Boden); in der Mitte steht der Spieler auf der Fahrspur,
