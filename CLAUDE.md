@@ -557,6 +557,11 @@ Auftrag 58 (Godot: neue Gegenstände, 22.12.2026, `docs/auftraege/58-godot-gegen
 Warentütchen neu, nach der Zustimmung des Spielers auch alle übrigen Waffen, Wurfdinge, Kasten, Geld, Geldbörse, Sporttasche (`scripts/items/`: `item_look.gd`, `item_view.gd`; `assets/items/`,
 gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw. `-- --gegenstaende=0`. Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
 verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
+Auftrag 59 (Godot: Animation neu, 22.12.2026, `docs/auftraege/59-godot-animation.md`, `godot/docs/animation.md`): Schritt 0 steht. Aufgenommene
+Bewegungen (100STYLE, EMM, Quaternius UAL 2) liegen in `assets/characters/people/mocap.res`, gebaut mit `tools/build_mocap.py` aus der Liste
+`tools/mocap_specs.py`; im Spiel nur mit `-- --anim=neu` (`MocapStyle`), Standard bleibt alt bis zum Ja des Spielers. Bewegungen immer als Film
+ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
+`assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
 
 ## Architektur in Kürze
 
