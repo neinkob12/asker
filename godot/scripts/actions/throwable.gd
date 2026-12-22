@@ -66,15 +66,22 @@ static func create(item_kind: String, item_variant := 0) -> Throwable:
 			cs.shape = box
 			cs.position = Vector3(0, 0.0325, 0)
 	t.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.name = "Bild"
-	mi.mesh = mesh_for(t.kind, item_variant)
-	mi.position.y = mesh_lift(t.kind)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.add_child(mi)
+	t.add_child(view_of(t.kind, item_variant))
 	t.add_to_group("throwables")
 	t.body_entered.connect(t._on_body_entered)
 	return t
+
+
+## Fertiges Bild eines Wurfdings (am Boden und in der Hand gleich).
+static func view_of(item_kind: String, item_variant := 0) -> MeshInstance3D:
+	if item_kind == "bottle":
+		return BottleView.create(item_variant)
+	var mi := MeshInstance3D.new()
+	mi.name = "Bild"
+	mi.mesh = mesh_for(item_kind, item_variant)
+	mi.position.y = mesh_lift(item_kind)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 static func mesh_for(item_kind: String, item_variant := 0) -> Mesh:

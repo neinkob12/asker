@@ -214,6 +214,7 @@ static func set_facade_life(lit_share: float, tv_flicker: float, wet: float) -> 
 	var v := Vector3(lit_share, tv_flicker, wet)
 	if v.distance_to(_facade_life) < 0.002:
 		return
+	ItemLook.set_wet(wet)
 	if _facade:
 		_facade_life = v
 		_facade.set_shader_parameter("lit_share", lit_share)

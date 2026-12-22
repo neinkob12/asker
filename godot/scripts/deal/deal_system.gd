@@ -389,7 +389,8 @@ func take_drop(id: int) -> void:
 		parts.append("%d g %s" % [int(res["goods"][s]), s])
 	GameState.toast.emit(", ".join(parts), "gain")
 	Sfx.play("cloth")
-	game.player.hands.start_handover(0.8, true)
+	var got: Array = (res["goods"] as Dictionary).keys()
+	game.player.hands.start_handover(0.8, true, String(got[0]) if not got.is_empty() else "")
 	if int(res["short"]) > 0:
 		GameState.toast.emit("Da fehlen %d g." % int(res["short"]), "warn")
 	if bool(res["watched"]):

@@ -139,6 +139,28 @@ dauert höchstens 7 s).
 `smg` (je mit Varianten), `pump`, `hammer`, `shell`, `reload_revolver`, `reload_smg`, `swing_bat`, `swing_knife`, `thud_body`, `stab`.
 Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tabelle in `klangprobe.md`).
 
+## Gegenstände-Probe (Auftrag 58)
+
+Pistole, Messer, Bierflasche, Handy und Warentütchen haben neue Formen und Oberflächen. Alles andere bleibt, bis der Spieler zustimmt.
+Schalter: Pausenmenü „Neue Gegenstände“, Start mit den alten: `-- --gegenstaende=0`.
+
+| Datei | Aufgabe |
+|---|---|
+| `scripts/items/item_look.gd` | Schalter, Netze, geteilte Materialien, Einkleiden von Waffen, Handy und Tütchen; kennt keine Autoloads |
+| `scripts/items/bottle_view.gd` | Bild der Flasche: nah Glas mit Bier, ab 7 m und auf „niedrig“ ein undurchsichtiger Körper |
+| `shaders/gegenstand.gdshader` | alles Undurchsichtige: Stoff aus dem Sammelbild, blanke Kanten, Spiegelung, Regentropfen |
+| `shaders/gegenstand_glas`, `_folie`, `_schirm` | Flaschenglas mit gerechnetem Bierspiegel, Folie, leuchtender Bildschirm; je eine Lage |
+| `tools/build_item_textures.py` | Sammelbild mit 16 Feldern (`assets/items/farbe.png`, `flaeche.png`) |
+| `tools/build_items.py` | Formen aus Blender (`assets/items/gegenstaende.glb`), danach `--import` |
+
+* **Griffe:** `WeaponModels` baut die alten Modelle weiter; `ItemLook.dress_weapon` tauscht nur die Netze. Marker und grobe Formen (`shapes`) bleiben, also
+  sitzen die Finger und der Zeigefinger am Abzug genau wie vorher. Nur an der Flasche ist der Griff neu: Der Daumen steckte 18 mm im Glas, jetzt liegt er davor.
+* **Überall gleich:** Dienstpistole der Beamten, Handys der Passanten, Flaschen am Boden, beim Tragen und Werfen, Fundwaffen, Umriss im Auswahlrad. Die
+  Pfandflaschen (`build_finds.py`) tragen dasselbe Etikett.
+* **Ware:** `Hands.start_handover(dauer, true, sorte)` zeigt Blüten in der Farbe der Sorte, bei Platanenharz eine Platte, bei Veedelsmische Krümel (`ItemLook.GOODS`).
+* **Noch ein Gegenstand:** Form in `build_items.py` mit einem Feld aus `NAMES`, Stoff wenn nötig in ein Feld des Sammelbilds, `ItemLook.solid()` als Material.
+* Prüfen: `tools/check_items.gd` (Sekunden). Bilder: `tools/shot_items.gd` (gestellt oder mit `--welt` auf dem Platz, `--alt` für vorher).
+
 ## Eine Waffe ergänzen
 
 1. Eintrag in `WeaponDefs.DEFS` (Felder im Kopf der Datei) und der Kennung in `ORDER`; bei neuer Munition in `AMMO_KINDS` und `AMMO_ORDER`.

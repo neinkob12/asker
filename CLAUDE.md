@@ -553,6 +553,10 @@ Auftrag 57 (Godot: Grafikprobe, 22.12.2026, `docs/auftraege/57-godot-grafik.md`,
 Spiegelungen, Schmutz, Dunst und Farbstimmung, **nur am Chlodwigplatz und Anfang der Severinstraße** (`GrafikProbe.AREA`), bis der Spieler zustimmt; dann `WHOLE_MAP`.
 Pausenmenü „Neue Grafik“, `-- --probe=0|alles`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
 alten Oberflächen. Vergleichsbilder: `tools/shot_grafik.gd`. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 58 (Godot: Gegenstände-Probe, 22.12.2026, `docs/auftraege/58-godot-gegenstaende.md`, `godot/docs/waffen.md`): Pistole, Messer, Bierflasche, Handy und
+Warentütchen neu (`scripts/items/item_look.gd`, `assets/items/`, gebaut mit `tools/build_items.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw.
+`-- --gegenstaende=0`. **Andere Gegenstände erst, wenn der Spieler zustimmt.** Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
+verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
 
 ## Architektur in Kürze
 

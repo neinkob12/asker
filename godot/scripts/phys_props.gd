@@ -16,7 +16,7 @@ const MASK := 1 | 4 | 16 | 32
 ## Frei stehende Dinge. Der Abfalleimer („litter“) sitzt auf einem Pfosten im Boden und ist deshalb fest (kippte sonst als Ganzes um).
 const FROM_WORLD := ["bin240", "chair", "table", "veh_bike", "planter", "planter2"]
 ## Glasfarben (hell genug, dass Flaschen abends keine schwarze Silhouette werden) und Etikett
-const BOTTLE_COLORS := [Color(0.62, 0.36, 0.1), Color(0.2, 0.52, 0.26), Color(0.74, 0.84, 0.82)]
+const BOTTLE_COLORS: Array[Color] = ItemLook.BOTTLE_COLORS
 const BOTTLE_LABEL := Color(0.86, 0.8, 0.62)
 const MAX_ACTIVATIONS_PER_TICK := 10
 const TICK := 0.25
@@ -530,8 +530,9 @@ func make_body(kind: String, xf: Transform3D, variant := 0) -> PropBody:
 	cs.shape = info["shape"]
 	cs.position = info["center"]
 	b.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.mesh = _mesh_for(kind, variant)
+	var mi := MeshInstance3D.new() if kind != "bottle" else BottleView.create(variant)
+	if kind != "bottle":
+		mi.mesh = _mesh_for(kind, variant)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "bottle" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(mi)
 	b.add_to_group("physprops")
