@@ -19,7 +19,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 import build_world as bw
-from build_occluders import read_glb
+from build_occluders import read_tiles
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK_FREE = 2.0           # Gehweg erst so weit neben der Gleismitte: die Bahn ist 1,33 m halb breit und stößt sonst Leute an
@@ -95,7 +95,7 @@ def main():
     data = bw.load_kiez()
     bw.straighten_stop(data["roads"])
     placement = json.loads((ROOT / "data/placement.json").read_text())
-    walkable = walk_union(read_glb(ROOT / "assets/world/walkable.glb"))
+    walkable = walk_union(read_tiles([ROOT / "assets/world/walkable.glb"]))
     lines = [(r, LineString(list(zip(r["line"][0::2], r["line"][1::2])))) for r in data["roads"]]
     rails = unary_union([ln.buffer(bw.BED_HALF + 0.3) for r, ln in lines if r["class"] == "rail"])
     tracks = unary_union([ln.buffer(TRACK_FREE - MARGIN) for r, ln in lines if r["class"] == "rail"])

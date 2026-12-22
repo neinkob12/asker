@@ -572,6 +572,11 @@ ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Frem
 Session „Körper“, Schritt 1 (Probe, wartet auf das Ja des Spielers): Loslaufen, Anhalten, Drehen, Schreck und Flucht aus Aufnahmen (`figures/ped_steps.gd`), der tragende
 Fuß bleibt stehen (`figures/ped_feet.gd`, Prüfung `check_steps` mit `--fixed-fps 60`). Haltungen misst man nach allen Schichten (`BoneAttachment3D`, Ende des Bildes) und auch bei
 30 und 45 Bildern je Sekunde, nicht nur bei 60.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
+Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
+Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
+**`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze
 

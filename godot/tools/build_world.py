@@ -903,7 +903,9 @@ def add_mansard(roof_b, h, instances):
     return high
 
 
-def build_buildings(data, skip_names):
+def build_buildings(data, skip_names, plan_only=False, without=None):
+    """`plan_only`: nur Maße, Dach und Stil (BUILD_EXTRAS["houses"]). `without`: Nummern der Hausteile, die build_facades.py selbst baut;
+    dann entstehen nur die Kacheln der übrigen Häuser als Rückgabe {(i, j): {Material: Bucket}}, ohne Dateien zu schreiben."""
     facade = Material("facade", (1, 1, 1, 1), roughness=0.9)
     roof_m = Material("roof", (1, 1, 1, 1), roughness=0.85)
     trim_m = Material("trim", (1, 1, 1, 1), roughness=0.9)
@@ -967,6 +969,9 @@ def build_buildings(data, skip_names):
     BUILD_EXTRAS["slots"] = shop_slots
     BUILD_EXTRAS["doors"] = shop_walls.door_list(shop_slots)
     BUILD_EXTRAS["eaves"] = [(h.floors, h.eave) for h in plans]
+    BUILD_EXTRAS["houses"] = (houses, plans, cover, exposed)       # für die neuen Fassaden (build_facades.py, Auftrag 61)
+    if plan_only:
+        return []
     print(f"  {len(plans)} Hausteile, {len(front_walls)} Straßenwände")
     for number, h in enumerate(plans):
         if True:
@@ -980,7 +985,7 @@ def build_buildings(data, skip_names):
 
             i, j = tile_of(cx, cy)
             # Auftrag 56 (`wohnung`): Baulücke und Hof. Alles wird gerechnet (gleiche Würfe), aber nicht in die Karte geschrieben.
-            gone = home_yard.is_removed(part)
+            gone = home_yard.is_removed(part) or (without is not None and number in without)
             kept_instances = len(instances)
             if gone:
                 i, j = "gone", 0
@@ -1135,6 +1140,8 @@ def build_buildings(data, skip_names):
 
     nodes = []
     tiles.pop(("gone", 0), None)
+    if without is not None:
+        return tiles
     for (i, j), mats in sorted(tiles.items()):
         prims = [b.primitive() for b in mats.values()]
         nodes.append(Node(f"b_{i}_{j}", [p for p in prims if p]))
