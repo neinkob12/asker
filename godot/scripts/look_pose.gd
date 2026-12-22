@@ -6,6 +6,7 @@ extends SkeletonModifier3D
 var weight := 0.0
 var yaw := 0.0
 var pitch := 0.0
+var jolt := Vector3.ZERO       # Auftrag 56: Treffer am Kopf (Bogenmaß: hoch, zur Seite, kippen), wirkt auch ohne Blick
 const NECK_SHARE := 0.4
 const HEAD_SHARE := 0.6
 var _neck := -1
@@ -13,7 +14,7 @@ var _head := -1
 
 
 func _process_modification() -> void:
-	if weight <= 0.001:
+	if weight <= 0.001 and jolt == Vector3.ZERO:
 		return
 	var sk := get_skeleton()
 	if sk == null:
@@ -28,4 +29,7 @@ func _process_modification() -> void:
 		var share: float = pair[1] * weight
 		var g := sk.get_bone_global_pose(i)
 		g.basis = Basis(Vector3.UP, yaw * share) * Basis(Vector3.RIGHT, -pitch * share) * g.basis
+		if jolt != Vector3.ZERO:
+			var js: float = pair[1]
+			g.basis = Basis(Vector3.UP, jolt.y * js) * Basis(Vector3.BACK, jolt.z * js) * Basis(Vector3.RIGHT, -jolt.x * js) * g.basis
 		sk.set_bone_global_pose(i, g)

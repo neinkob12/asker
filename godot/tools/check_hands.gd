@@ -11,10 +11,10 @@ var errors := 0
 var cam: Camera3D
 var hands: Hands
 
-const BUDGET := {"pistol": 3000, "revolver": 3600, "shotgun": 4200, "smg": 4200, "bat": 1200, "knife": 900}
-const PARTS := {"pistol": ["Slide", "Mag"], "revolver": ["Cylinder", "Hammer"], "shotgun": ["Pump", "Bolt"], "smg": ["Bolt", "Mag"], "bat": [], "knife": []}
+const BUDGET := {"pistol": 3000, "revolver": 3600, "shotgun": 4200, "smg": 4200, "bat": 1200, "knife": 900, "crowbar": 1200, "plank": 900, "broken_bottle": 900, "knuckles": 3200}
+const PARTS := {"pistol": ["Slide", "Mag"], "revolver": ["Cylinder", "Hammer"], "shotgun": ["Pump", "Bolt"], "smg": ["Bolt", "Mag"], "bat": [], "knife": [], "crowbar": [], "plank": [], "broken_bottle": [], "knuckles": []}
 # Länge (m) von der kleinsten bis zur größten Ausdehnung des Modells entlang seiner längsten Achse: [min, max]
-const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.4, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34]}
+const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.4, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34], "crowbar": [0.5, 0.7], "plank": [0.85, 1.1], "broken_bottle": [0.2, 0.3], "knuckles": [0.09, 0.15]}
 const TRI_BUDGET_HANDS := 24000
 const NODE_BUDGET_ARM := 40
 
@@ -43,6 +43,9 @@ const GRIP_CASES := [
 	{"name": "Schrotflinte im Visier", "weapon": "shotgun", "aim": true, "touch": [4, 4], "deep": [18.0, 20.0]},
 	{"name": "Schläger", "weapon": "bat", "touch": [3, 3], "deep": [8.0, 8.0]},
 	{"name": "Messer", "weapon": "knife", "touch": [0, 4], "deep": [0.0, 12.0]},
+	{"name": "Brechstange", "weapon": "crowbar", "touch": [0, 3], "deep": [0.0, 12.0]},
+	{"name": "Holzlatte", "weapon": "plank", "touch": [3, 3], "deep": [14.0, 14.0]},
+	{"name": "Abgebrochene Flasche", "weapon": "broken_bottle", "touch": [0, 3], "deep": [0.0, 12.0]},
 	{"name": "Handy", "prop": "phone", "touch": [0, 4], "deep": [0.0, 8.0]},
 	# Seitgriff: Nur der Daumen liegt mit der Kuppe an, der Zeigefinger stützt mit seiner Seite (das misst `touching` nicht)
 	{"name": "Übergabe", "prop": "goods", "touch": [0, 1], "deep": [0.0, 10.0]},
@@ -247,8 +250,8 @@ func _run() -> void:
 		var lim: Array = LENGTH[id]
 		ok(longest >= float(lim[0]) and longest <= float(lim[1]), "%s: Länge %.3f m (erlaubt %.2f bis %.2f)" % [id, longest, lim[0], lim[1]])
 		var mz := (m.find_child("Muzzle", true, false) as Node3D).global_position
-		if id == "bat" or id == "knife":
-			ok(mz.y > 0.2, "%s: Schlagpunkt/Spitze liegt oben (y=%.2f)" % [id, mz.y])
+		if not WeaponDefs.is_ranged(id):
+			ok(mz.y > (0.14 if id == "broken_bottle" else 0.2) or WeaponDefs.is_fist(id), "%s: Schlagpunkt/Spitze liegt oben (y=%.2f)" % [id, mz.y])
 		else:
 			ok(mz.z <= bb.position.z + 0.02, "%s: Mündung vorn am Modell (z=%.3f, vorderster Punkt %.3f)" % [id, mz.z, bb.position.z])
 		var finite := true
@@ -449,6 +452,8 @@ func _run() -> void:
 
 	print("== Waffen in der Hand")
 	for id in WeaponModels.IDS:
+		if WeaponDefs.is_fist(id):
+			continue                        # Schlagring: kein Ding im Griff, sitzt auf der Faust (`check_carry`)
 		hands.set_weapon(id)
 		_step(40)
 		var line := "%s (Haltung %s)" % [id, hands.weapon_hold]
@@ -458,7 +463,7 @@ func _run() -> void:
 		var mp := cam.to_local(mz.global_position)
 		ok(mp.z < -0.15 and mp.z > -1.6 and absf(mp.x) < 1.0 and absf(mp.y) < 0.8, "%s: Mündung im Blickfeld vor der Kamera (%.2f, %.2f, %.2f)" % [line, mp.x, mp.y, mp.z])
 		# Zielen und Nachladen
-		if id != "bat" and id != "knife":
+		if WeaponDefs.is_ranged(id):
 			hands.set_aim(1.0)
 			_step(70)
 			good = good and _hand_state_ok()
@@ -540,7 +545,7 @@ func _run() -> void:
 	_step(60)
 
 	print("== Hiebe")
-	for id in ["bat", "knife"]:
+	for id in ["bat", "knife", "crowbar", "plank", "broken_bottle"]:
 		hands.set_weapon(id)
 		_step(40)
 		var hits := [0]
@@ -846,8 +851,8 @@ func _edge_cases(world: Node3D) -> void:
 	_step(80)
 
 	print("== Randfälle: Schlüsselbilder der Hiebe")
-	for name in ["BAT_KEYS", "KNIFE_KEYS"]:
-		var keys: Array = HandsBalance.BAT_KEYS if name == "BAT_KEYS" else HandsBalance.KNIFE_KEYS
+	for name in HandsBalance.MELEE_KEYS:
+		var keys: Array = HandsBalance.MELEE_KEYS[name]
 		var finite_all := true
 		var ortho := true
 		var max_step := 0.0
@@ -872,6 +877,8 @@ func _edge_cases(world: Node3D) -> void:
 
 	print("== Randfälle: lange Waffen dicht vor einer Wand")
 	for id in WeaponModels.IDS:
+		if WeaponDefs.is_fist(id):
+			continue
 		var worst_pen := -9.0
 		var line := ""
 		for d in [0.7, 0.45, 0.25]:

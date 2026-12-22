@@ -4,8 +4,8 @@ Ausgabe in data/placement.json unter "facade": je Teil [Name, x, y, z, tx, tz, n
 (x nach Osten, y hoch, z = -y_daten). (tx, tz) ist die Richtung entlang der Wand, (nx, nz) die Richtung aus der
 Wand heraus. scripts/world_builder.gd baut daraus die Drehung Basis(Wandrichtung, hoch, heraus).
 
-Die Geschosse und die Traufhöhe rechnen wie `build_buildings` in build_world.py (gleicher Zufall je Haus), damit
-ein Balkon immer auf einem echten Geschoss sitzt.
+Die Geschosse und die Traufhöhe kommen aus `build_buildings` in build_world.py (`eaves`: je Hausteil Geschosse und Höhe), damit ein
+Balkon immer auf einem echten Geschoss sitzt.
 """
 from __future__ import annotations
 
@@ -23,31 +23,8 @@ PIPE_SHARE = 0.12        # Anteil der Straßenfronten mit einem Fallrohr an eine
 BALCONY_WIDTH = 2.6      # balcony_iron_26 ist 2,6 m breit
 
 
-def house_eave(item: dict, part, index: int, ground: float, floor: float) -> tuple[int, float]:
-    """Geschosse und Traufhöhe eines Hausteils, genau wie in build_buildings (gleiche Zufallsfolge)."""
-    cx, cy = part.centroid.x, part.centroid.y
-    rng = random.Random(int(cx * 10) * 100003 + int(cy * 10) * 7 + index)
-    area = part.area
-    kind = item.get("kind", "")
-    if item.get("floors"):
-        floors = int(item["floors"])
-    elif item.get("height"):
-        floors = max(1, round((item["height"] - 0.8) / floor))
-    elif kind in ("garages", "garage", "shed") or area < 40:
-        floors = 1
-    elif kind == "church":
-        floors = 7
-    else:
-        floors = rng.choice([4, 4, 5, 5, 5, 6])
-    if floors == 1:
-        eave = 3.2 if area < 60 else ground
-    else:
-        eave = ground + (floors - 1) * floor
-    return floors, eave + 0.2
-
-
 def place_facade(data_buildings: list, skip_names: set, to_poly, polygons, walkable, roads: list, rails: list,
-                 building_polys: list, ground: float, floor: float) -> tuple[list, dict]:
+                 building_polys: list, ground: float, floor: float, eaves: list) -> tuple[list, dict]:
     rng = random.Random(53)
     # Hausteile in derselben Reihenfolge und mit denselben Filtern wie build_buildings.
     parts = []
@@ -58,7 +35,7 @@ def place_facade(data_buildings: list, skip_names: set, to_poly, polygons, walka
         if poly.is_empty or poly.area < 4:
             continue
         for part in polygons(poly):
-            parts.append((index, item, part))
+            parts.append((len(parts), item, part))
     tree = STRtree([p for _, _, p in parts])
 
     def part_at(x: float, y: float):
@@ -88,7 +65,7 @@ def place_facade(data_buildings: list, skip_names: set, to_poly, polygons, walka
         if hit is None:
             continue
         index, item, part = hit
-        floors, eave = house_eave(item, part, index, ground, floor)
+        floors, eave = eaves[index]
         if floors < 3:
             continue
         (ax, ay), (bx, by) = f["a"], f["b"]
@@ -118,7 +95,7 @@ def place_facade(data_buildings: list, skip_names: set, to_poly, polygons, walka
         if id(part) in seen or part.area < 60:
             continue
         seen.add(id(part))
-        floors, eave = house_eave(item, part, index, ground, floor)
+        floors, eave = eaves[index]
         if floors < 3 or rng.random() > CHIMNEY_SHARE:
             continue
         inner = part.buffer(-2.0)

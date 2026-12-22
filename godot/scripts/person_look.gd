@@ -68,7 +68,8 @@ static func _pick(rng: RandomNumberGenerator, list: Array):
 
 ## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein, Verkäufer, Fahrer, Arbeiter).
 static func roll(seed_value: int, role := "civil") -> Dictionary:
-	var out_role := role
+	var bare := role == "officer_team"         # Einsatzzug (Auftrag 56): Uniform ohne Mütze, den Helm setzt `team_kit.gd` auf
+	var out_role := "officer" if bare else role
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var look := {}
@@ -224,8 +225,8 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	var acc2_c := _tone(acc_c, 0.7)
 	if out_role == "officer":
 		female = false
-		hat = "police_cap"
-		hair = ["crop", "short", "buzz"][rng.randi() % 3]
+		hat = "" if bare else "police_cap"
+		hair = "buzz" if bare else ["crop", "short", "buzz"][rng.randi() % 3]
 		beard = ""
 		top = "police"
 		bottom = "trousers"
@@ -272,7 +273,7 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 		bag = ""
 		carry = ""
 		top = ["shirt", "tee", "sweater", "shirt"][rng.randi() % 4]
-		bottom = ["jeans", "trousers", "jeans"][rng.randi() % 3] if not female else ["jeans", "trousers", "skirt"][rng.randi() % 3]
+		bottom = ["jeans", "trousers", "jeans"][rng.randi() % 3] if not female else ["jeans", "trousers", "leggings"][rng.randi() % 3]          # kein Rock: er stieß durch die Schürze
 		shoes = ["sneakers", "dress", "sneakers"][rng.randi() % 3]
 		var ap: Array = [Color(0.18, 0.34, 0.26), Color(0.52, 0.18, 0.18), Color(0.20, 0.26, 0.42), Color(0.22, 0.20, 0.20), Color(0.62, 0.52, 0.30)]
 		layer_c = ap[rng.randi() % ap.size()]
@@ -352,25 +353,37 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	return look
 
 
+## Oberteile und Hosen, unter denen Haut zu sehen ist (Auftrag 56): Haut gibt es nur dort, wo kein Stoff liegt.
+const SKIN_TOP := {"tee": "short", "tank": "none"}
+const SKIN_LEGS := {"shorts": "short", "skirt": "knee"}
+
+
 ## Namen der Teile (ohne Detailstufe). Die Reihenfolge ist fest, damit der Schlüssel gleich bleibt.
+## Unter einer Jacke steckt nur die Vorderseite des Oberteils (`under_…`): Der Rest wäre unsichtbar und könnte durchscheinen.
 static func part_list(look: Dictionary) -> Array:
 	var b: String = look["build"]
-	var names := ["body_" + b, "head_" + String(look["face"]), "top_%s_%s" % [look["top"], b], "bottom_%s_%s" % [look["bottom"], b],
-			"shoes_" + String(look["shoes"])]
-	if look["layer"] != "":
-		names.append("layer_%s_%s" % [look["layer"], b])
-	if look["hair"] != "":
-		names.append("hair_" + String(look["hair"]))
-	if look["hat"] != "":
-		names.append("hat_" + String(look["hat"]))
+	var layer: String = look["layer"]
+	var covered := layer == "jacket" or layer == "puffer"
+	var skin_top: String = "long" if covered else String(SKIN_TOP.get(look["top"], "long"))
+	var names := ["skin_%s_%s_%s" % [skin_top, SKIN_LEGS.get(look["bottom"], "long"), b], "head_" + String(look["face"]),
+			"%s_%s_%s" % ["under" if covered else "top", look["top"], b], "bottom_%s_%s" % [look["bottom"], b], "shoes_" + String(look["shoes"])]
+	if layer != "":
+		names.append("layer_%s_%s" % [layer, b])
+	var hat: String = look["hat"]
+	if look["hair"] != "" and hat != "scarf":
+		# unter Mütze und Hut liegt das Haar an (sonst wächst es durch den Stoff)
+		var flat: bool = hat != "" and hat != "headphones" and look["hair"] in HAIR_UNDER_HAT
+		names.append("hair_" + String(look["hair"]) + ("_h" if flat else ""))
+	if hat != "":
+		names.append("hat_" + hat)
 	if look["beard"] != "":
 		names.append("beard_" + String(look["beard"]))
 	if look["glasses"] != "":
 		names.append("glasses_" + String(look["glasses"]))
 	if look["scarf"]:
-		names.append("acc_scarf")
+		names.append("acc_scarf_" + b)
 	if look["bag"] != "":
-		names.append("acc_" + String(look["bag"]))
+		names.append("acc_%s_%s" % [look["bag"], b])
 	return names
 
 

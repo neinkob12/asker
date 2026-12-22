@@ -1,6 +1,6 @@
 extends Node3D
-## Darstellung eines Zuges (Auftrag 54, Teil Bahn): sechs Wagenteile (zwei Wagen aus Führerstand, Mittelteil, Führerstand), jedes mit
-## Körper (AnimatableBody3D, Ebene 4) und Bild; Scheinwerfer, Türlicht und Klänge. Die Rechnung steht in tram_sim.gd, hier wird nur
+## Darstellung eines Zuges (Auftrag 54, Teil Bahn; Wagen neu mit Auftrag 56): zwei begehbare Wagen (`transit_vehicle.gd`, je drei Teile
+## mit Gelenken), dazu je Teil ein Körper (AnimatableBody3D, Ebene 4), Scheinwerfer und Klänge. Die Rechnung steht in tram_sim.gd, hier wird nur
 ## gezeichnet. Die Körper folgen dem Stand der Simulation (je Physikschritt), die Bilder werden zwischen zwei Schritten überblendet.
 ##
 ## Jeder Teil sitzt auf zwei Punkten der Gleislinie (Drehgestelle): Lage in der Mitte, Richtung aus der Verbindung. In Kurven
@@ -8,17 +8,18 @@ extends Node3D
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
-const MODELS := ["tram_nf_cab", "tram_nf_mid", "tram_nf_cab"]
+const TransitVehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
+const Riders := preload("res://scripts/life/transit/transit_riders.gd")
+const TB := preload("res://scripts/life/transit/transit_balance.gd")
 
 var train                                   # tram_sim.Train
 var track: Track                            # Gleis (tram_track.gd)
 var speed := 0.0                            # m/s (Gruppe "trams")
-var parts: Array = []                       # je Teil: {body, mesh, model, front, len, cz, flip, far, bogie, half_w}
+var parts: Array = []                       # je Teil: {body, mesh, model, front, len, bogie, half_w, wagon}
+var wagons: Array = []                      # zwei `transit_vehicle.gd`
 var length := 0.0
 var rail_y := 0.045
 var light: SpotLight3D
-var door_lights: Array = []                 # MeshInstance3D (Türlicht)
-var door_mat: StandardMaterial3D
 var _roll: AudioStreamPlayer3D
 var _fx: Array = []                         # AudioStreamPlayer3D für Klingel, Piepton, Tür, Bremsen
 var _streams := {}
@@ -31,7 +32,7 @@ var _tf: Array = []                         # aktuelle Lage je Teil (physikalisc
 
 
 ## Baut Teile und Körper. `trn` ist der Zug aus der Simulation, `tk` sein Gleis.
-func build(trn, tk, ry: float) -> void:
+func build(trn, tk, ry: float, with_riders := true, night := false) -> void:
 	train = trn
 	track = tk
 	rail_y = ry
@@ -39,41 +40,51 @@ func build(trn, tk, ry: float) -> void:
 	add_to_group("trams")
 	var off := 0.0
 	for w in B.WAGONS:
-		for i in MODELS.size():
-			var m: ArrayMesh = CarModels.merged(MODELS[i])
-			var a: AABB = m.get_aabb()
-			var plen := a.size.z
-			var p := {
-				"model": MODELS[i], "front": off, "len": plen, "cz": a.position.z + a.size.z * 0.5,
-				"flip": i == 2, "bogie": plen * B.BOGIE_FRAC, "half_w": a.size.x * 0.5, "far": false,
-			}
+		var veh: Node3D = TransitVehicle.new()
+		veh.name = "Wagen%d" % w
+		add_child(veh)
+		veh.build("tram", trn.id * 2 + w)
+		veh.vehicle = trn
+		veh.owner_node = self
+		veh.index = w
+		veh.front_lit = w == 0
+		veh.rear_lit = w == B.WAGONS - 1
+		wagons.append(veh)
+		if with_riders:
+			var rd: Node3D = Riders.new()
+			veh.add_child(rd)
+			rd.setup(veh, trn.id * 2 + w)
+			var span: Array = TB.RIDER_SHARE_NIGHT if night else TB.RIDER_SHARE_DAY
+			rd.fill(lerpf(span[0], span[1], fmod(trn.id * 0.618 + w * 0.37, 1.0)))
+		for i in veh.lay["parts"].size():
+			var lp: Dictionary = veh.lay["parts"][i]
+			var plen: float = lp["len"]
+			var hw: float = veh.lay["hw"]
 			var body := AnimatableBody3D.new()
 			body.name = "Teil%d" % parts.size()
 			body.collision_layer = 4
 			body.collision_mask = 0
+			body.set_meta("interactable", veh)          # E an der offenen Tür: einsteigen (Auftrag 56)
 			body.sync_to_physics = true
 			var cs := CollisionShape3D.new()
 			var box := BoxShape3D.new()
-			box.size = Vector3(a.size.x, B.BODY_HEIGHT, plen)
+			box.size = Vector3(hw * 2.0, B.BODY_HEIGHT, plen)
 			cs.shape = box
 			cs.position = Vector3(0, B.BODY_HEIGHT * 0.5, 0)
 			body.add_child(cs)
 			add_child(body)
-			var mi := MeshInstance3D.new()
-			mi.mesh = m
-			mi.top_level = true
-			mi.position = Vector3.ZERO
-			body.add_child(mi)
-			p["body"] = body
-			p["mesh"] = mi
-			parts.append(p)
-			off += plen
+			parts.append({"model": lp["model"], "front": off + float(lp["front"]), "len": plen, "bogie": plen * B.BOGIE_FRAC,
+				"half_w": hw, "wagon": w, "body": body, "mesh": veh.mesh_of(i)})
+		off += float(veh.lay["len"])
 		off += B.COUPLER_GAP if w < B.WAGONS - 1 else 0.0
 	length = off
+	if TB.WRAP_EVERY > 0 and trn.id % TB.WRAP_EVERY == 3:
+		for veh in wagons:
+			veh.set_wrap(TB.WRAP_TEXTS[trn.id % TB.WRAP_TEXTS.size()])
 	_tf.resize(parts.size())
 	_build_lights()
 	_build_audio()
-	place(trn.s, trn.s, 1.0, true)
+	resnap()
 
 
 func _build_lights() -> void:
@@ -87,26 +98,6 @@ func _build_lights() -> void:
 	light.shadow_enabled = false
 	light.visible = false
 	add_child(light)
-	# Türlicht: kleine Leuchtstreifen über den Türen (das Modell hat keine Türflügel), leuchten beim Öffnen und Schließen
-	door_mat = StandardMaterial3D.new()
-	door_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	door_mat.albedo_color = Color(0.25, 1.0, 0.35)
-	var strip := BoxMesh.new()
-	strip.size = Vector3(0.05, 0.16, 0.7)
-	strip.material = door_mat
-	for p in parts:
-		var zs: Array = [-2.4, 2.4] if String(p["model"]) == "tram_nf_mid" else [1.6]
-		for side in [-1.0, 1.0]:
-			for z in zs:
-				var d := MeshInstance3D.new()
-				d.mesh = strip
-				d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				d.visible = false
-				d.set_meta("part", parts.find(p))
-				d.set_meta("local", Vector3(side * (float(p["half_w"]) + 0.02), 2.6, float(p["cz"]) + float(z)))
-				d.top_level = true
-				add_child(d)
-				door_lights.append(d)
 
 
 func _load_stream(file: String) -> AudioStream:
@@ -170,50 +161,73 @@ func part_transform(i: int, s: float) -> Transform3D:
 		dir = track.dir_at(c)
 	dir = dir.normalized()
 	var bas := Basis.looking_at(dir, Vector3.UP)
-	if p["flip"]:
-		bas = bas * Basis(Vector3.UP, PI)
 	var pos := (p0 + p1) * 0.5
 	pos.y = rail_y - B.RIDE_DROP
 	return Transform3D(bas, pos)
 
 
-## Setzt die Körper auf den Stand `s` (je Physikschritt). Die Bilder folgen in `place`.
-func sync_bodies() -> void:
+## Lagen aller Teile eines Wagens bei Spitze `s`.
+func _wagon_tf(w: int, s: float) -> Array:
+	var out := []
 	for i in parts.size():
-		var xf := part_transform(i, train.s)
-		_tf[i] = xf
-		(parts[i]["body"] as AnimatableBody3D).global_transform = xf
+		if int(parts[i]["wagon"]) == w:
+			out.append(part_transform(i, s))
+	return out
+
+
+## Setzt die Körper auf den Stand der Simulation (je Physikschritt). Die Bilder folgen in `place`.
+func sync_bodies() -> void:
 	speed = train.v
+	for w in wagons.size():
+		wagons[w].set_physics(_wagon_tf(w, train.s), train.v)
+	var k := 0
+	for veh in wagons:
+		for xf in veh.phys:
+			_tf[k] = xf
+			(parts[k]["body"] as AnimatableBody3D).global_transform = xf
+			k += 1
+
+
+## Der Zug steht plötzlich woanders (Aufbau, Wende am Kartenrand): nichts überblenden, Körper sofort dorthin.
+func resnap(new_track = null) -> void:
+	if new_track != null:
+		track = new_track
+	speed = train.v
+	var k := 0
+	for w in wagons.size():
+		wagons[w].snap(_wagon_tf(w, train.s))
+		wagons[w].speed = train.v
+		for xf in wagons[w].phys:
+			_tf[k] = xf
+			var body: AnimatableBody3D = parts[k]["body"]
+			body.sync_to_physics = false
+			body.global_transform = xf
+			body.sync_to_physics = true
+			k += 1
 
 
 ## Bilder zwischen zwei Simulationsschritten: Spitze bei s_prev + (s_cur - s_prev) * frac.
 func place(s_prev: float, s_cur: float, frac: float, _force := false) -> void:
 	var s := lerpf(s_prev, s_cur, frac)
-	for i in parts.size():
-		var p: Dictionary = parts[i]
-		var xf := part_transform(i, s)
-		var mi: MeshInstance3D = p["mesh"]
-		# Bild so verschieben, dass die Mitte seines Netzes auf der Mitte des Teils liegt
-		mi.global_transform = Transform3D(xf.basis, xf.origin + xf.basis * Vector3(0, 0, -float(p["cz"])))
-	_update_door_lights()
+	for w in wagons.size():
+		wagons[w].set_render(_wagon_tf(w, s))
 
 
-func _update_door_lights() -> void:
-	var on: bool = train.doors > 0.02 or (train.state == "dwell" and train.dwell - train.dwell_t < B.DOOR_CLOSE_LEAD)
-	for d in door_lights:
-		d.visible = on
-		if on:
-			var p: Dictionary = parts[int(d.get_meta("part"))]
-			var xf: Transform3D = (p["mesh"] as MeshInstance3D).global_transform
-			d.global_transform = Transform3D(xf.basis, xf * (d.get_meta("local") as Vector3))
-	if on:
-		# öffnend grün, schließend (letzte Sekunden der Haltezeit) rot
-		var closing: bool = train.dwell - train.dwell_t < B.DOOR_CLOSE_LEAD + B.DOOR_TIME
-		door_mat.albedo_color = Color(1.0, 0.3, 0.2) if closing else Color(0.25, 1.0, 0.35)
+## Seite des Bahnsteigs am Halt, an dem der Zug steht (oder der als Nächstes kommt): +1 rechts, −1 links der Fahrtrichtung.
+func door_side() -> int:
+	var k: int = clampi(train.next_stop, 0, track.stops.size() - 1)
+	return int(track.stops[k]["side"])
+
+
+## So oft wird der Zug gezeichnet und seine Körper gesetzt (Auftrag 56, Leistung): 1 jedes Bild, weit weg seltener. Die Bahn fährt auf der
+## ganzen Karte, sechs Züge kosteten sonst auch hinter drei Häuserblöcken jedes Bild volle Rechnung. Wo niemand hinsieht, reicht grob.
+func stride(cam_pos: Vector3) -> int:
+	var d := global_position.distance_to(cam_pos) - length * 0.5
+	return 1 if d < B.FULL_RATE_DIST else (B.FAR_STRIDE if d < B.SLOW_RATE_DIST else B.SLOW_STRIDE)
 
 
 ## Jedes Bild: Licht, Klänge, grobes Modell weit weg.
-func update_life(cam_pos: Vector3, night: float, _delta: float) -> void:
+func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
 	_cam_pos = cam_pos
 	var nose_pos: Vector3 = track.pos_at(train.s)
 	var nose_dir: Vector3 = track.dir_at(train.s)
@@ -224,13 +238,14 @@ func update_life(cam_pos: Vector3, night: float, _delta: float) -> void:
 		var from := nose_pos + nose_dir * 0.4 + Vector3(0, 1.0, 0)
 		light.global_position = from
 		light.look_at(from + nose_dir * 10.0 + Vector3(0, -0.35, 0), Vector3.UP)
-	# grobe Stufe, wenn weit weg (Mitte des Zuges)
 	var mid_pos: Vector3 = track.pos_at(train.s - length * 0.5)
-	var far := mid_pos.distance_to(cam_pos) - length * 0.5 > B.NEAR_LOD
-	for p in parts:
-		if bool(p["far"]) != far:
-			p["far"] = far
-			(p["mesh"] as MeshInstance3D).mesh = CarModels.far(String(p["model"])) if far else CarModels.merged(String(p["model"]))
+	# Türen: gemeinsam auf der Bahnsteigseite, Warnleuchten beim Öffnen und in den letzten Sekunden
+	var left: float = train.dwell - train.dwell_t
+	var warn: bool = train.state == "dwell" and (left < B.DOOR_CLOSE_LEAD + 1.0 or (train.doors > 0.0 and train.doors < 0.98))
+	var side := door_side()
+	for w in wagons:
+		w.set_doors(train.doors, side, warn)
+		w.update_visual(cam_pos, night, train.a < -0.15 or train.v < 0.05, delta)
 	# Klänge am Ort des Zuges (Mitte)
 	global_position = mid_pos
 	var v: float = train.v
@@ -271,6 +286,5 @@ func release() -> void:
 	for p in parts:
 		var body := p["body"] as CollisionObject3D
 		body.collision_layer = 0            # sofort aus der Physik (der Knoten selbst verschwindet erst am Bildende)
-		(p["mesh"] as MeshInstance3D).visible = false
 	visible = false
 	queue_free()

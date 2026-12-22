@@ -86,9 +86,8 @@ func _run() -> void:
 			shots[want] = true
 			if _arg("ohne", "") == "1":
 				var bd = tr.bodies.get(bus.id)
-				if bd != null and bd._doors != null:
-					bd._doors.queue_free()
-					bd._doors = null
+				if bd != null and bd.transit != null:
+					bd.transit.set_doors(0.0, 1, false)
 			await _take(bus, "%s_%s.png" % [out, want])
 	print("Bilder: ", shots)
 	quit(0)

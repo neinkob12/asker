@@ -129,15 +129,17 @@ static func bike(b: RoomBatch, pos: Vector3, yaw: float, frame: Color, solid := 
 	b.pop()
 
 
-## Eimer mit Schnittblumen.
+## Eimer mit Schnittblumen: ein dichter Strauß mit Laub am Rand, jede Blüte etwas anders.
 static func flower_bucket(b: RoomBatch, pos: Vector3, col: Color, rng: RandomNumberGenerator) -> void:
-	b.cyl(0.14, 0.11, 0.3, pos, Color(0.55, 0.57, 0.6), 0.0, 8)
-	for i in 7:
-		var a := rng.randf() * TAU
-		var r := rng.randf() * 0.07
-		var hgt := 0.45 + rng.randf() * 0.25
-		b.box(Vector3(0.012, hgt, 0.012), pos + Vector3(cos(a) * r, 0.3 + hgt / 2.0 - 0.1, sin(a) * r), Color(0.25, 0.5, 0.25), 0.0, false)
-		b.sphere(0.055, pos + Vector3(cos(a) * r * 1.2, 0.3 + hgt - 0.08, sin(a) * r * 1.2), col.lerp(Color(1, 1, 1), rng.randf() * 0.3), Vector3(1, 0.7, 1), 0.0, 6, 3)
+	b.cyl(0.11, 0.14, 0.3, pos, Color(0.55, 0.57, 0.6), 0.0, 8)
+	for i in 4:                           # Laub
+		var g := TAU * (float(i) + rng.randf() * 0.5) / 4.0
+		b.sphere(0.1, pos + Vector3(cos(g) * 0.09, 0.38, sin(g) * 0.09), Color(0.2, 0.42 + rng.randf() * 0.14, 0.22), Vector3(1.0, 1.1, 1.0), 0.0, 5, 3)
+	for i in 11:
+		var a := TAU * float(i) * 0.382 + rng.randf() * 0.4
+		var r := 0.16 * sqrt(float(i) / 11.0)
+		var hgt := 0.62 - r * 0.7 + rng.randf() * 0.08
+		b.sphere(0.055 + rng.randf() * 0.014, pos + Vector3(cos(a) * r, hgt, sin(a) * r), col.lerp(Color(1, 1, 1), rng.randf() * 0.35), Vector3(1, 0.75, 1), 0.0, 6, 3)
 
 
 ## Geldautomat an der Wand (Schauseite +Z): Kasten, Bildschirm, Tastatur, Schlitz.

@@ -11,12 +11,56 @@ static var _map := RID()
 static var _tris := PackedVector3Array()      # drei Ecken je Dreieck, in Weltkoordinaten
 static var _cdf := PackedFloat32Array()       # aufsummierte Flächen
 static var _total := 0.0
+## Dreiecke nach Zellen (Auftrag 56): damit gibt es schnell einen Punkt in der Nähe, ohne über die ganze Karte zu würfeln.
+const CELL := 32.0
+static var _cells := {}                       # Vector2i -> {"tris": PackedInt32Array, "cdf": PackedFloat32Array, "total": float}
+
+
+## Feines Raster für `closest` (Auftrag 56): je Zelle die Dreiecke, die sie berühren.
+const FINE := 8.0
+const CLOSEST_REACH := 3.0                    # so weit sucht `closest` selbst, weiter weg fragt es den Navigationsserver
+static var _fine := {}                        # Vector2i -> PackedInt32Array
+
+
+## Alle Flächen, auf denen jemand gehen kann (Gehweg, Übergänge, Fahrbahn, Gleise), im selben feinen Raster: für alle, die ein Ziel haben
+## (`closest_any`). Schlendern, Kunden, Erscheinen bleiben auf dem Gehweg (`closest`, `random_point`).
+static var _any_tris := PackedVector3Array()
+static var _any_fine := {}
+static var _walk_region := RID()              # Gehweg-Region: die Karte des Servers enthält auch Fahrbahn und Gleise
+
+
+## Alle vier Netze anmelden (nach `setup`): `meshes` in Weltkoordinaten.
+static func setup_any(meshes: Array[NavigationMesh], walk_region: RID) -> void:
+	_walk_region = walk_region
+	_any_tris = PackedVector3Array()
+	_any_fine = {}
+	for mesh in meshes:
+		var verts := mesh.get_vertices()
+		for i in mesh.get_polygon_count():
+			var poly := mesh.get_polygon(i)
+			for k in range(1, poly.size() - 1):
+				var n := floori(_any_tris.size() / 3.0)
+				_any_tris.append(verts[poly[0]])
+				_any_tris.append(verts[poly[k]])
+				_any_tris.append(verts[poly[k + 1]])
+				_enter(_any_fine, n, verts[poly[0]], verts[poly[k]], verts[poly[k + 1]])
+
+
+static func _enter(fine: Dictionary, i: int, a: Vector3, b: Vector3, c: Vector3) -> void:
+	for fx in range(floori(minf(a.x, minf(b.x, c.x)) / FINE), floori(maxf(a.x, maxf(b.x, c.x)) / FINE) + 1):
+		for fz in range(floori(minf(a.z, minf(b.z, c.z)) / FINE), floori(maxf(a.z, maxf(b.z, c.z)) / FINE) + 1):
+			var fk := Vector2i(fx, fz)
+			if not fine.has(fk):
+				fine[fk] = PackedInt32Array()
+			fine[fk].append(i)
 
 
 ## Netz anmelden: `mesh` ist das NavigationMesh der Region, `xf` ihre Lage in der Welt, `map` die Karte, zu der sie gehört.
 static func setup(mesh: NavigationMesh, xf: Transform3D, map: RID) -> void:
 	_tris = PackedVector3Array()
 	_cdf = PackedFloat32Array()
+	_cells = {}
+	_fine = {}
 	_total = 0.0
 	_map = RID()
 	if mesh == null:
@@ -36,6 +80,22 @@ static func setup(mesh: NavigationMesh, xf: Transform3D, map: RID) -> void:
 			_tris.append(c)
 			_total += area
 			_cdf.append(_total)
+	_cells = {}
+	for i in _cdf.size():
+		var m := (_tris[i * 3] + _tris[i * 3 + 1] + _tris[i * 3 + 2]) / 3.0
+		var key := Vector2i(floori(m.x / CELL), floori(m.z / CELL))
+		if not _cells.has(key):
+			_cells[key] = {"tris": PackedInt32Array(), "cdf": PackedFloat32Array(), "total": 0.0}
+		var c: Dictionary = _cells[key]
+		c["total"] = float(c["total"]) + _cdf[i] - (_cdf[i - 1] if i > 0 else 0.0)
+		c["tris"].append(i)
+		c["cdf"].append(c["total"])
+	_fine = {}
+	for i in _cdf.size():
+		var a := _tris[i * 3]
+		var b := _tris[i * 3 + 1]
+		var c := _tris[i * 3 + 2]
+		_enter(_fine, i, a, b, c)
 	if not _cdf.is_empty():
 		_map = map
 
@@ -45,12 +105,109 @@ static func ready_for(map: RID) -> bool:
 	return _map.is_valid() and map == _map and not _cdf.is_empty()
 
 
+## Liegt `p` auf dem Gehweg-Netz?
+static func on_walk(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	for i in (_fine.get(Vector2i(floori(p.x / FINE), floori(p.z / FINE)), PackedInt32Array()) as PackedInt32Array):
+		if Geometry2D.point_is_inside_triangle(q, Vector2(_tris[i * 3].x, _tris[i * 3].z), Vector2(_tris[i * 3 + 1].x, _tris[i * 3 + 1].z), Vector2(_tris[i * 3 + 2].x, _tris[i * 3 + 2].z)):
+			return true
+	return false
+
+
 ## Gleichverteilter Punkt auf dem Netz (Ebene 1) der Karte `map`.
 static func random_point(map: RID) -> Vector3:
 	if not ready_for(map):
 		return NavigationServer3D.map_get_random_point(map, 1, true)
 	var t := randf() * _total
-	var i := mini(_cdf.bsearch(t), _cdf.size() - 1)
+	return _in_triangle(mini(_cdf.bsearch(t), _cdf.size() - 1))
+
+
+## Zufälliger Punkt auf dem Netz, `r0` bis `r1` Meter (in der Ebene) von `centre` entfernt (Auftrag 56). Findet sich keiner, kommt der
+## nächste begehbare Punkt zu `centre` zurück.
+static func random_point_near(map: RID, centre: Vector3, r0: float, r1: float) -> Vector3:
+	if not ready_for(map):
+		for _try in 40:
+			var q := NavigationServer3D.map_get_random_point(map, 1, true)
+			var dq := Vector2(q.x - centre.x, q.z - centre.z).length()
+			if dq >= r0 and dq <= r1:
+				return q
+		return NavigationServer3D.map_get_closest_point(map, centre)
+	var list: Array = []
+	var sums := PackedFloat32Array()
+	var sum := 0.0
+	for cx in range(floori((centre.x - r1) / CELL), floori((centre.x + r1) / CELL) + 1):
+		for cz in range(floori((centre.z - r1) / CELL), floori((centre.z + r1) / CELL) + 1):
+			var key := Vector2i(cx, cz)
+			if not _cells.has(key):
+				continue
+			var off := Vector2((float(cx) + 0.5) * CELL - centre.x, (float(cz) + 0.5) * CELL - centre.z).length()
+			if off > r1 + CELL or off < r0 - CELL:
+				continue
+			list.append(_cells[key])
+			sum += float(_cells[key]["total"])
+			sums.append(sum)
+	if list.is_empty():
+		return _server_walk(map, centre)
+	for _try in 40:
+		var c: Dictionary = list[mini(sums.bsearch(randf() * sum), list.size() - 1)]
+		var cdf: PackedFloat32Array = c["cdf"]
+		var k := mini(cdf.bsearch(randf() * float(c["total"])), cdf.size() - 1)
+		var p := _in_triangle((c["tris"] as PackedInt32Array)[k])
+		var d := Vector2(p.x - centre.x, p.z - centre.z).length()
+		if d >= r0 and d <= r1:
+			return p
+	return closest(map, centre)
+
+
+## Der nächste Punkt auf dem Netz, wie `NavigationServer3D.map_get_closest_point`, aber schnell, wenn `p` auf dem Netz oder nahe daran
+## liegt: Der Server geht bei jedem Aufruf alle Flächen der Karte durch (auf der großen Karte über 1 ms), hier sind es die paar Dreiecke
+## der Nachbarschaft. Die Höhe von `p` zählt nicht mit (das Netz hat nur eine Ebene).
+static func closest(map: RID, p: Vector3) -> Vector3:
+	if not ready_for(map):
+		return NavigationServer3D.map_get_closest_point(map, p)
+	var q := _near(_tris, _fine, p)
+	return q if q != Vector3.INF else _server_walk(map, p)
+
+
+## Wie `closest`, aber auch auf Fahrbahn, Übergängen und Gleisen: für alle, die ein Ziel haben (Polizei, Verfolger, Rettungsdienst).
+static func closest_any(map: RID, p: Vector3) -> Vector3:
+	if not ready_for(map) or _any_fine.is_empty():
+		return NavigationServer3D.map_get_closest_point(map, p)
+	var q := _near(_any_tris, _any_fine, p)
+	return q if q != Vector3.INF else NavigationServer3D.map_get_closest_point(map, p)
+
+
+static func _server_walk(map: RID, p: Vector3) -> Vector3:
+	return NavigationServer3D.region_get_closest_point(_walk_region, p) if _walk_region.is_valid() else NavigationServer3D.map_get_closest_point(map, p)
+
+
+## Der nächste Punkt auf den Dreiecken im Umkreis von `CLOSEST_REACH`, sonst `Vector3.INF`.
+static func _near(tris: PackedVector3Array, fine: Dictionary, p: Vector3) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	var best := Vector3.INF
+	var best_d := CLOSEST_REACH * CLOSEST_REACH
+	var home := Vector2i(floori(p.x / FINE), floori(p.z / FINE))
+	for i in (fine.get(home, PackedInt32Array()) as PackedInt32Array):
+		var a := tris[i * 3]
+		var b := tris[i * 3 + 1]
+		var c := tris[i * 3 + 2]
+		if Geometry2D.point_is_inside_triangle(q, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+			return Vector3(p.x, a.y, p.z)
+	for fx in range(floori((p.x - CLOSEST_REACH) / FINE), floori((p.x + CLOSEST_REACH) / FINE) + 1):
+		for fz in range(floori((p.z - CLOSEST_REACH) / FINE), floori((p.z + CLOSEST_REACH) / FINE) + 1):
+			for i in (fine.get(Vector2i(fx, fz), PackedInt32Array()) as PackedInt32Array):
+				for k in 3:
+					var a := tris[i * 3 + k]
+					var b := tris[i * 3 + (k + 1) % 3]
+					var s := Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), Vector2(b.x, b.z))
+					var d := s.distance_squared_to(q)
+					if d < best_d:
+						best_d = d
+						best = Vector3(s.x, a.y, s.y)
+	return best
+
+
+static func _in_triangle(i: int) -> Vector3:
 	var a := _tris[i * 3]
 	var b := _tris[i * 3 + 1]
 	var c := _tris[i * 3 + 2]
@@ -64,4 +221,9 @@ static func clear() -> void:
 	_map = RID()
 	_tris = PackedVector3Array()
 	_cdf = PackedFloat32Array()
+	_cells = {}
+	_fine = {}
 	_total = 0.0
+	_any_tris = PackedVector3Array()
+	_any_fine = {}
+	_walk_region = RID()

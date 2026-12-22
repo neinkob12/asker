@@ -435,10 +435,12 @@ func _scare(rec: Dictionary, from: Vector3, delay: float) -> void:
 	rec["state"] = "threat"
 	rec["t"] = delay + _rng.randf_range(ShopBalance.THREAT_TIME.x, ShopBalance.THREAT_TIME.y)
 	var snd := delay
+	var pid: int = (ped as Object).get_instance_id()
 	get_tree().create_timer(maxf(snd, 0.01)).timeout.connect(func() -> void:
-		if is_instance_valid(ped) and not ped.dead and String(rec["state"]) == "threat":
-			ped.threaten(from)
-			ped.threat_left = INF)           # Weglaufen macht `_flee` selbst (im Raum gibt es kein Navigationsnetz)
+		var q := instance_from_id(pid) as Pedestrian
+		if q != null and not q.dead and String(rec["state"]) == "threat":
+			q.threaten(from)
+			q.threat_left = INF)           # Weglaufen macht `_flee` selbst (im Raum gibt es kein Navigationsnetz)
 	Events.send("shop_panic", {"shop": shop, "ped": ped})
 
 

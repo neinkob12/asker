@@ -18,6 +18,7 @@ const DWELL_MAX := 26.0
 const DOOR_OPEN_DELAY := 1.4          # Türen gehen so lange nach dem Stehen auf
 const DOOR_TIME := 2.0                # Dauer des Öffnens und Schließens
 const DOOR_CLOSE_LEAD := 4.6          # Türen beginnen so lange vor der Abfahrt zu schließen (dazu Piepton)
+const DOOR_HOLD_MAX := 20.0            # steht der Spieler in der Tür, wartet der Zug höchstens so lange (Auftrag 56)
 const STOP_TOLERANCE := 0.5           # Soll: Zugspitze höchstens so weit vom Haltepunkt (Prüfung)
 
 # --- Fahrverhalten
@@ -51,6 +52,10 @@ const PUSH_COOLDOWN := 1.5
 # --- Voraussage (für `blocked_in` und die Tafel)
 const PREDICT_DT := 0.2
 const PREDICT_SECONDS := 14.0
+const FULL_RATE_DIST := 150.0         # bis hierhin (Meter von der Kamera zum Zug) wird der Zug in jedem Bild gesetzt
+const FAR_STRIDE := 2                 # dahinter jedes zweite Bild
+const SLOW_RATE_DIST := 260.0         # und ab hier
+const SLOW_STRIDE := 6                # jedes sechste (10-mal je Sekunde: ein Zug rückt dabei höchstens gut einen Meter weiter)
 const PREDICT_EVERY := 0.5
 
 # --- Zug
@@ -68,6 +73,7 @@ const LINES := [
 	["11", "Markt", "Dom-Allee"],
 ]
 const STOP_NAME := "Südtor"
+const STOP_NAMES := ["Südtor", "Torwall", "Brückenplatz", "Alter Hafen", "Rheinpark", "Ziegelei", "Volksgartenring"]   # weitere Halte, falls die Welt keine Namen liefert (erfunden)
 const BOARD_PREFIX := "5  Südtor"     # so beginnt der Text der Abfahrtstafel der Welt (world_builder.gd, BOARD_TEXT["screen"])
 const BOARD_EVERY := 1.0
 const BOARD_ROWS := 2
@@ -82,6 +88,7 @@ const PAX_MAX := 12                   # so viele Figuren höchstens gleichzeitig
 # Wartende je Bahnsteig nach Stunde: [von, bis, wenigstens, höchstens]; die Zahl wird alle PAX_REROLL Sekunden neu gewürfelt
 const PAX_WAIT_BY_HOUR := [[6.0, 9.0, 3, 5], [9.0, 17.0, 2, 6], [17.0, 20.0, 2, 5], [20.0, 23.0, 1, 3], [23.0, 24.0, 0, 2], [0.0, 6.0, 0, 2]]
 const PAX_ALIGHT_RESERVE := 3         # so viele Plätze der Obergrenze bleiben für Aussteigende frei (Wartende füllen nur bis PAX_MAX minus das)
+const PAX_PLACE_RANGE := 160.0          # bei mehreren Halten je Gleis: nur Bahnsteige so nah am Spieler haben Fahrgäste (Auftrag 56)
 const PAX_REROLL := 90.0
 const PAX_REFILL_EVERY := 6.0         # so oft kommt höchstens eine neue Person über die Rampe
 const PAX_AXIS_MIN := 1.7             # niemand ist näher als das an der Gleisachse (Prüfung)
@@ -89,7 +96,7 @@ const PAX_WAIT_LAT := [2.7, 3.5]      # Querabstand der Warteplätze von der Gle
 const PAX_SPOT_STEP := 1.8            # Abstand der Warteplätze entlang des Bahnsteigs
 const PAX_SPOT_GAP := 1.5             # zwei Wartende stehen mindestens so weit auseinander
 const PAX_DOOR_LAT := 2.1             # Aussteigende erscheinen so weit von der Gleisachse an der Tür
-const PAX_DOOR_S := [5.0, 11.0, 18.0, 25.0, 33.0, 40.0, 47.0, 53.0]   # Türen: Abstand hinter der Zugspitze
+const PAX_DOOR_S := [5.35, 9.62, 19.38, 23.65, 34.85, 39.12, 48.88, 53.15]   # Türen: Abstand hinter der Zugspitze (transit_layout.json, zweiter Wagen + 29,5)
 const PAX_ALIGHT := [2, 5]            # so viele steigen je Halt aus (und noch Platz da ist)
 const PAX_BOARD := [2, 4]             # so viele Wartende gehen je Halt zur Tür
 const PAX_WALK_SPEED := 1.7           # Tempo zur Tür und zum Ausgang

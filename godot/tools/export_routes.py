@@ -4,11 +4,10 @@ import json
 import math
 from pathlib import Path
 
-from kiez_data import load_kiez
+from kiez_data import AREA, load_kiez
 
 VEHICLE = ("primary", "secondary", "tertiary", "residential", "living_street", "service")
 MIN_LENGTH = 40.0
-HALF = 230.0
 
 
 def length(pts):
@@ -22,7 +21,7 @@ def main() -> None:
         if r["class"] not in VEHICLE:
             continue
         pts = [(r["line"][i], -r["line"][i + 1]) for i in range(0, len(r["line"]), 2)]
-        pts = [p for p in pts if abs(p[0]) < HALF and abs(p[1]) < HALF]
+        pts = [p for p in pts if AREA[0] - 10 < p[0] < AREA[2] + 10 and AREA[1] - 10 < -p[1] < AREA[3] + 10]
         if len(pts) < 2 or length(pts) < MIN_LENGTH:
             continue
         routes.append({"name": r.get("name", ""), "class": r["class"], "width": r["width"],

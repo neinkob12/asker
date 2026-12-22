@@ -36,6 +36,7 @@ func _initialize() -> void:
 	GS = root.get_node("GameState")
 	GS.save_path = "user://check_stream2_save.json"
 	GS.autosave_enabled = false
+	GS.invulnerable = true                 # die Prüfplätze liegen auf der Straße: überfahren hieße Krankenhaus (6 Stunden später, anderer Ort)
 	GS.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": "all", "new": "1", "hour": "13"}
@@ -97,13 +98,65 @@ func _put(p: Vector3, yaw := 0.0) -> void:
 
 
 ## Ein Passant für die Prüfung (nicht in `mgr.peds`: gehört nie in den Pool), steht still.
+## Zahl der Läufe, in denen das Skelett der Figur gerechnet wurde (Auftrag 56: die Aufsätze laufen im Takt der Animation, der Modus sagt nichts mehr).
+func _skeleton_updates(p, frames := 16) -> int:
+	var n := [0]
+	var count := func() -> void: n[0] += 1
+	p.skeleton.skeleton_updated.connect(count)
+	for i in frames:
+		await process_frame
+	p.skeleton.skeleton_updated.disconnect(count)
+	return n[0]
+
+
+## Knoten unterhalb von `node`: zählt nur den Laden, nicht die Straße, die nebenher nachlädt.
+func _node_count(node: Node) -> int:
+	var n := 1
+	for ch in node.get_children(true):
+		n += _node_count(ch)
+	return n
+
+
+## Steht wirklich nur da: ohne das sucht sich die Figur eine Wand zum Anlehnen oder eine Bank (Auftrag 56).
+func _just_stand(p) -> void:
+	p.stand_still(false)
+	p.act_pending = ""
+	p.state = PedClass.State.STAND
+	p.act = "warten"
+	p.act_time = 9999.0
+	p.phone_mode = false                   # `stand_still` würfelt eine Haltung aus; mit Handy bliebe die Figur für immer gebaut
+
+
+## Wer ist gebaut, wer im Pool, und wie weit weg (Datensatz -> [gebaut, Abstand])? Auch im Raum gehen draußen alle weiter: Wer dabei selbst
+## über den Rand des Pools läuft, darf wechseln. Der Raum selbst (x > 1000) darf nichts umschalten.
+func _ring_of_people() -> Dictionary:
+	var out := {}
+	for p in mgr.peds:
+		if is_instance_valid(p) and p.has_meta("pool_rec"):
+			out[int((p.get_meta("pool_rec") as Dictionary)["i"])] = [true, p.global_position.distance_to(lod.viewpoint)]
+	for rec in mgr.pool:
+		out[int(rec["i"])] = [false, (rec["pos"] as Vector3).distance_to(lod.viewpoint)]
+	return out
+
+
+func _switched_inside(before: Dictionary) -> int:
+	var now := _ring_of_people()
+	var n := 0
+	for id: int in now:
+		if before.has(id) and bool(before[id][0]) != bool(now[id][0]):
+			var d: float = before[id][1]
+			if (bool(before[id][0]) and d < ActorBalance.POOL_OUT - 12.0) or (not bool(before[id][0]) and d > ActorBalance.POOL_IN + 12.0):
+				n += 1
+	return n
+
+
 func _ped(at: Vector3, role := "civil"):
 	serial += 1
 	var p = PedClass.new()
 	main.peds.add_child(p)
 	p.setup(9800 + serial, {}, role)
 	p.global_position = at
-	p.stand_still(false)
+	_just_stand(p)
 	made.append(p)
 	return p
 
@@ -176,6 +229,7 @@ func _run() -> void:
 	var e = _ped(base + Vector3(0, 0, 100.0))
 	var f = _ped(base + Vector3(10, 0, -120.0))
 	f.watch_player = true
+	f.gawk_left = 9999.0
 	var g = _ped(base + Vector3(-10, 0, -100.0))
 	ok(a.is_in_group("pedestrians"), "Prüf-Figuren sind in der Gruppe der Passanten")
 	await _wait(1.6)
@@ -188,7 +242,7 @@ func _run() -> void:
 	ok(e.detail == 2, "100 m HINTER der Kamera: fern (Zuschlag %.0f m, Stufe %d)" % [ActorBalance.BEHIND_BONUS, e.detail])
 	ok(g.detail == 1, "100 m voraus: noch mittel (Stufe %d)" % g.detail)
 	ok(not c.anim_tree.active, "ferne Figur: AnimationTree aus")
-	ok(c.skeleton.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL, "ferne Figur: Skelett wird nicht aktualisiert")
+	ok(await _skeleton_updates(c) == 0, "ferne Figur: Skelett wird nicht aktualisiert")
 	ok(c.agent == null or not c.agent.avoidance_enabled, "ferne Figur: keine Ausweichrechnung")
 	ok(a.anim_tree.active and b.anim_tree.active, "nahe und mittlere Figur: AnimationTree an")
 	var shadow_off := true
@@ -225,7 +279,7 @@ func _run() -> void:
 	ok(h.detail == 2 and not h.anim_tree.active, "Figur in 15 m von Hand eingefroren")
 	await _until(func(): return h.detail == 0, 12.0)
 	ok(h.detail == 0 and h.anim_tree.active, "Figur in 15 m taut auf (Stufe %d, AnimationTree an)" % h.detail)
-	ok(h.skeleton.modifier_callback_mode_process != Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL, "und das Skelett wird wieder aktualisiert")
+	ok(await _skeleton_updates(h) > 0, "und das Skelett wird wieder aktualisiert")
 	ok(h.agent == null or h.agent.avoidance_enabled, "und die Ausweichrechnung läuft wieder")
 
 	# Treffer an einer fernen, eingefrorenen Figur: taut sofort auf, fällt als Ragdoll
@@ -351,12 +405,12 @@ func _run() -> void:
 	if mgr.live_count() > ActorBalance.MIN_LIVE + 1:
 		var x = null
 		for p in mgr.peds:
-			if p.state in [PedClass.State.WANDER, PedClass.State.PAUSE, PedClass.State.STAND]:
+			if p.state in [PedClass.State.WANDER, PedClass.State.PAUSE, PedClass.State.STAND] and not lod.is_pinned(p):     # Handy-Figuren bleiben immer
 				x = p
 				break
 		ok(x != null, "eine ruhige gebaute Figur für den Handelnden-Test")
 		if x != null:
-			x.stand_still(false)
+			_just_stand(x)
 			x.global_position = Vector3(-200.0, 0.14, 200.0)
 			x.role = "dealer"
 			lod.set_process(true)
@@ -365,7 +419,8 @@ func _run() -> void:
 			ok(is_instance_valid(x) and mgr.peds.has(x), "Dealer (handelt) in 565 m Abstand bleibt gebaut (Stufe %d)" % x.detail)
 			ok(x.detail <= 1, "und mindestens mittel")
 			x.role = "civil"
-			await _wait(1.5)
+			var x_id: int = x.get_instance_id()              # die Nummer statt der Figur: sie wird während des Wartens freigegeben
+			await _until(func(): return not is_instance_id_valid(x_id), 10.0)
 			ok(not is_instance_valid(x) or x.is_queued_for_deletion() or not mgr.peds.has(x), "als Zivilist ohne Tätigkeit geht sie in den Pool")
 	lod.set_process(true)
 	lod.set_physics_process(true)
@@ -493,27 +548,27 @@ func _run_shop() -> void:
 		if now_state != last_state:
 			last_state = now_state
 			calm_since = Time.get_ticks_msec()
-	var nodes_before := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var nodes_before := _node_count(shops)
 	var mem_before := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
-	var live_before: int = mgr.live_count()
-	var pooled_before: int = mgr.pooled_count()
+	var ring_before := _ring_of_people()
 	var bodies_before: int = traffic.bodies.size() if traffic != null and traffic.get("enabled") else 0
 	var t0 := Time.get_ticks_usec()
 	await shops.enter(place, false)
 	var enter_ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	await _wait(2.0)
-	var nodes_in := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var nodes_in := _node_count(shops)
 	var mem_in := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	ok(shops.current_shop() == place and main.player.global_position.x > 1000.0, "Spieler steht im Innenraum (x %.0f)" % main.player.global_position.x)
 	ok(absf(lod.viewpoint.x) < ActorBalance.VIEW_LIMIT and absf(lod.viewpoint.z) < ActorBalance.VIEW_LIMIT, "Betrachter der Stufen bleibt in der Welt (%.0f, %.0f), nichts wird umgeschaltet" % [lod.viewpoint.x, lod.viewpoint.z])
-	ok(mgr.live_count() == live_before and mgr.pooled_count() == pooled_before, "im Raum: gebaute Figuren %d und Pool %d unverändert" % [mgr.live_count(), mgr.pooled_count()])
+	var switched := _switched_inside(ring_before)
+	ok(switched == 0 and _ring_of_people().size() == ring_before.size() and ring_before.size() > 10, "im Raum: gebaute Figuren %d und Pool %d, niemand umgeschaltet, der nicht selbst über den Rand lief (%d)" % [mgr.live_count(), mgr.pooled_count(), switched])
 	if traffic != null and traffic.get("enabled"):
 		ok(traffic.bodies.size() == bodies_before, "im Raum: Fahrzeugkörper unverändert (%d)" % traffic.bodies.size())
 	print("  Bauzeit des Raums samt zwei Physikschritten: %.1f ms  |  Knoten %d -> %d (+%d)  |  Speicher %.0f -> %.0f MB" % [enter_ms, nodes_before, nodes_in, nodes_in - nodes_before, mem_before, mem_in])
 	ok(nodes_in - nodes_before > 50, "der Raum hat Knoten (+%d)" % (nodes_in - nodes_before))
 	await shops.leave(false)
 	await _wait(1.5)
-	var nodes_after := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var nodes_after := _node_count(shops)
 	var mem_after := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	ok(shops.get("_room") == null, "nach dem Verlassen ist der Raum freigegeben")
 	ok(nodes_after < nodes_in - 50, "Knotenzahl sinkt nach dem Verlassen: %d -> %d" % [nodes_in, nodes_after])

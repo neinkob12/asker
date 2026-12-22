@@ -75,9 +75,9 @@ func _run() -> void:
 	var shape_total: int = c0["shapes_on"] + c0["shapes_off"]
 	ok(visual_total > 1500, "Anzeigeteile in Zellen: %d" % visual_total)
 	ok(shape_total > 1800, "Kollisionsformen in Zellen: %d" % shape_total)
-	ok(lamps.lamps.size() == 120, "Laternenlichter im Budget: %d" % lamps.lamps.size())
+	ok(lamps.lamps.size() == world.lights.size() and lamps.lamps.size() > 300, "Laternenlichter im Budget: %d" % lamps.lamps.size())
 	ok(stream.enabled, "Streaming ist an (Standard)")
-	ok(world.parked.size() == 116, "geparkte Autos: %d" % world.parked.size())
+	ok(world.parked.size() == world.placement["cars"].size() and world.parked.size() > 500, "geparkte Autos: %d" % world.parked.size())
 
 	# --- Am Platz: ferne Zellen aus, nahe an ---
 	print("-- Zellen nach Abstand")
@@ -91,7 +91,7 @@ func _run() -> void:
 	ok(_ring_on(stream, main.player.global_position), "Zelle des Spielers und alle Nachbarn sind an (Anzeige und Kollision)")
 	ok(_near_shapes_on(stream, main.player.global_position, StreamBalance.COL_RADIUS - 5.0), "alle Formen näher als %d m sind an" % int(StreamBalance.COL_RADIUS - 5.0))
 	# Am Rand fern von der Mitte: noch weniger Zellen
-	_put(Vector3(-205.0, 0.4, 205.0))
+	_put(Vector3(-645.0, 0.4, 315.0))
 	await _frames(40)
 	var st_edge: Dictionary = StreamCells.stats.duplicate()
 	ok(int(st_edge["shapes_on"]) < int(st["shapes_on"]), "in der Ecke weniger Formen an (%d) als am Platz (%d)" % [st_edge["shapes_on"], st["shapes_on"]])
@@ -158,11 +158,11 @@ func _run() -> void:
 	rng.seed = 5501
 	var missing := 0
 	for i in 40:
-		var q := Vector3(rng.randf_range(-215.0, 215.0), 0.4, rng.randf_range(-215.0, 215.0))
+		var q := Vector3(rng.randf_range(WorldArea.RECT.position.x + 5.0, WorldArea.RECT.end.x - 5.0), 0.4, rng.randf_range(WorldArea.RECT.position.y + 5.0, WorldArea.RECT.end.y - 5.0))
 		_put(q)
 		await process_frame
-		var hit := _ray(Vector3(q.x, 30.0, q.z), Vector3(q.x, -5.0, q.z))
-		if hit.is_empty():
+		var hit := _ray(Vector3(q.x, 30.0, q.z), Vector3(q.x, -9.0, q.z))        # -9: das Rheinbett liegt tiefer als die Straße
+		if hit.is_empty() and not _wet(q):
 			missing += 1
 	ok(missing == 0, "40 Zufallspunkte: überall Boden (ohne Boden: %d)" % missing)
 
@@ -233,7 +233,7 @@ func _run() -> void:
 	await _frames(70)
 	var c2 := stream.census()
 	ok(c2["shapes_off"] == 0 and c2["vis_nodes_off"] == 0, "Streaming aus: alles sichtbar und mit Kollision")
-	ok(_lit_count(lamps) == 120, "Streaming aus: alle 120 Laternen brennen bei Nacht (%d)" % _lit_count(lamps))
+	ok(_lit_count(lamps) == lamps.lamps.size(), "Streaming aus: alle Laternen brennen bei Nacht (%d)" % _lit_count(lamps))
 	stream.enabled = true
 	lamps.enabled = true
 	await _frames(80)
@@ -245,7 +245,7 @@ func _run() -> void:
 	var actors: ActorStream = main.peds.actors
 	ok(actors != null and actors.enabled, "Akteure-Streamer läuft")
 	stream.enabled = true
-	_put(Vector3(-205.0, 0.4, 205.0))
+	_put(Vector3(-645.0, 0.4, 315.0))
 	await _frames(60)
 	var far_ped: Node3D = null
 	var far_d := 0.0
@@ -300,11 +300,12 @@ func _run() -> void:
 	print("-- Geparkte Autos")
 	_put(Vector3(-4.0, 0.4, 31.5))
 	await _frames(30)
+	var parked_before: int = world.parked.size()
 	var body: StaticBody3D = world.parked[0]
 	var info: Dictionary = world.take_parked(body)
 	ok(info.has("model") and info.has("transform"), "geparktes Auto lässt sich nehmen")
 	await _frames(5)
-	ok(world.parked.size() == 115, "nach dem Nehmen 115 geparkte Autos (%d)" % world.parked.size())
+	ok(world.parked.size() == parked_before - 1, "nach dem Nehmen ein geparktes Auto weniger (%d von %d)" % [world.parked.size(), parked_before])
 	# Wiederholter Lauf: die Zelle mit dem entnommenen Auto schaltet ohne Fehler um (die Form ist weg)
 	_put(Vector3(-205.0, 0.4, -205.0))
 	await _frames(60)
@@ -415,3 +416,14 @@ func _lit_are_nearest(lamps: StreamLights, p: Vector3) -> bool:
 		if li.visible and li.light_energy > 0.05 and p.distance_to(li.global_position) > limit:
 			return false
 	return true
+
+
+## Liegt der Punkt im Rhein? Dort gibt es keinen Boden, die Wand am Ufer hält den Spieler ab.
+func _wet(q: Vector3) -> bool:
+	for ring: Array in main.world.placement["water"]:
+		var poly := PackedVector2Array()
+		for i in range(0, ring.size(), 2):
+			poly.append(Vector2(ring[i], -float(ring[i + 1])))
+		if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), poly):
+			return true
+	return false

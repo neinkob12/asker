@@ -194,9 +194,9 @@ func part_crowd_burst() -> void:
 	ok(armory.shots_total >= 25, "Dauerfeuer schoss mehr als 25 Mal (%d)" % armory.shots_total)
 	var kills := 0
 	for p in spawned:
-		if is_instance_valid(p) and p.dead:
+		if is_instance_valid(p) and (p.dead or p.stay_down or p.shot_down):
 			kills += 1
-	ok(kills >= 1, "mindestens ein Getroffener liegt (%d tot)" % kills)
+	ok(kills >= 1, "mindestens ein Getroffener liegt (%d)" % kills)
 	ok(EV.count("weapon_fired") <= 20, "Dauerfeuer überflutet die Ereignisse nicht (%d weapon_fired)" % EV.count("weapon_fired"))
 	print("  (Aufmerksamkeit nach dem Feuer: %.0f)" % GS.attention)
 	armory.holster()

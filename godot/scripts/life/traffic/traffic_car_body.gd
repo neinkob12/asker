@@ -17,6 +17,16 @@ func hijack() -> Dictionary:
 	return system.call("take_over", self)
 
 
+## Einsatzwagen: "police", "ambulance" oder "fire", sonst leer (Auftrag 56). Der Autoraub hält sie nicht an wie ein gewöhnliches Auto,
+## sondern ruft `crew_alarm`.
+func emergency_kind() -> String:
+	return veh.kind if veh != null and veh.is_emergency() else ""
+
+
+func crew_alarm() -> bool:
+	return system != null and bool(system.call("crew_alarm", self))
+
+
 ## Fester Samen des Fahrers (aus dem Fahrzeug); gleiche Zahl, gleicher Fahrer-Typ.
 func driver_seed() -> int:
 	return veh.seed_value if veh != null else 0

@@ -74,6 +74,10 @@ BASE = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/'
 # Kieze: Name, Ursprung der lokalen Koordinaten (lng, lat), halbe Kantenlänge des Quadrats in Metern und die
 # Wahrzeichen ('landmarks'): Nur diese Gebäude behalten ihren Namen. Alle anderen Namen aus den Daten (Hotels, Firmen,
 # Vereine, Heime) fallen weg, im Spiel heißen Läden und Häuser erfunden (Regel HEIKEL, docs/recherche/README.md).
+SUEDSTADT_LANDMARKS = {
+    'Severinstorburg', 'St. Severin', 'Lutherkirche Südstadt', 'St. Paul', 'Kartäuserkirche', 'Ulrepforte',
+    'Bottmühle', 'Bayenturm', 'Sachsenturm', 'Bürgerhaus Stollwerck', 'Schornsteinstumpf Stollwerck-Fabrik',
+}
 KIEZE = {
     # Chlodwigplatz (Südstadt): Severinstorburg, die Enden von Severinstraße, Bonner Straße und Merowingerstraße,
     # Karolingerring und Ubierring. Quadrat 440 × 440 m.
@@ -82,6 +86,15 @@ KIEZE = {
         'origin': (6.9596, 50.9219),
         'half': 220,
         'landmarks': {'Severinstorburg', 'St. Severin'},
+    },
+    # Größerer Ausschnitt nur für das Godot-Spiel (Auftrag 56): gleicher Ursprung, Rechteck ('rect': Westen, Süden, Osten,
+    # Norden in Metern) von der Ulrepforte bis an den Rhein, von St. Severin bis in die Bonner Straße. Ausgabe als JSON.
+    'suedstadt': {
+        'name': 'Südstadt',
+        'origin': (6.9596, 50.9219),
+        'rect': (-660, -330, 660, 440),
+        'json': 'godot/tools/kiez/suedstadt.json',
+        'landmarks': SUEDSTADT_LANDMARKS,
     },
 }
 # Rand beim Laden in Metern: Gebäude am Rand bleiben ganz, Fahrbahnen knapp außerhalb schneiden noch die Blöcke.
@@ -371,6 +384,11 @@ def load(release, kiez_id, box, cache):
 M_LAT = 111_320.0
 
 
+def rect_of(half):
+    """Ausschnitt als (Westen, Süden, Osten, Norden): `half` ist die halbe Kante eines Quadrats oder schon ein Rechteck."""
+    return half if isinstance(half, tuple) else (-half, -half, half, half)
+
+
 def projection(origin):
     """Lokale Projektion in Meter um den Ursprung (x Ost, y Nord), wie in build-roads.py; für einen Kiez genau genug.
     Gibt die Funktion für Geometrien und die Meter pro Längengrad zurück."""
@@ -437,7 +455,7 @@ def note_sources(row, used):
 
 
 def build_buildings(rows, to_m, half, used, landmarks):
-    square = shapely.box(-half, -half, half, half)
+    square = shapely.box(*rect_of(half))
     skipped = Counter()
     found = []
     for row in rows:
@@ -581,10 +599,11 @@ def clip_line(pts, half):
     """Schneidet die Linie auf das Quadrat zu (Liang-Barsky je Abschnitt). Gibt die Stücke im Quadrat zurück, die
     Richtung bleibt."""
     pieces, current = [], []
+    west, south, east, north = rect_of(half)
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         dx, dy = x1 - x0, y1 - y0
         t0, t1 = 0.0, 1.0
-        for p, q in ((-dx, x0 + half), (dx, half - x0), (-dy, y0 + half), (dy, half - y0)):
+        for p, q in ((-dx, x0 - west), (dx, east - x0), (-dy, y0 - south), (dy, north - y0)):
             if p == 0:
                 if q < 0:
                     t0, t1 = 1.0, 0.0
@@ -711,7 +730,7 @@ def build_roads(rows, to_m, half, houses, used):
 
 def build_blocks(carriageways, half):
     """Gehweg- und Platzflächen: das Quadrat ohne die Fahrbahnen (runde Ecken mit wenigen Segmenten)."""
-    square = shapely.box(-half, -half, half, half)
+    square = shapely.box(*rect_of(half))
     roadway = shapely.unary_union(
         [shapely.LineString(pts).buffer(width / 2, quad_segs=BUFFER_SEGMENTS) for pts, width in carriageways]
     )
@@ -721,7 +740,7 @@ def build_blocks(carriageways, half):
 def build_areas(rows, classes, to_m, half, used):
     """Flächen der Arten in classes (None = alle), vereinigt und auf das Quadrat zugeschnitten. Gibt die Polygone und
     die Arten zurück, die im Quadrat liegen, aber nicht dabei sind."""
-    square = shapely.box(-half, -half, half, half)
+    square = shapely.box(*rect_of(half))
     shapes = []
     unused = Counter()
     for row in rows:
@@ -737,18 +756,19 @@ def build_areas(rows, classes, to_m, half, used):
 
 
 def clip_areas(shapes, half):
-    square = shapely.box(-half, -half, half, half)
+    square = shapely.box(*rect_of(half))
     return tidy(shapely.unary_union(shapes).intersection(square), AREA_TOLERANCE, AREA_MIN_AREA)
 
 
 def build_trees(rows, to_m, half, used):
     """Einzelne Bäume im Quadrat als flache Zahlenfolge, sortiert nach Lage."""
     trees = set()
+    west, south, east, north = rect_of(half)
     for row in rows:
         if row.get('class') != 'tree':
             continue
         point = to_m(shapely.from_wkb(row['geometry']))
-        if point.geom_type == 'Point' and abs(point.x) <= half and abs(point.y) <= half:
+        if point.geom_type == 'Point' and west <= point.x <= east and south <= point.y <= north:
             trees.add((round(point.y, 1) + 0.0, round(point.x, 1) + 0.0))
             note_sources(row, used)
     return [v for y, x in sorted(trees) for v in (x, y)]
@@ -757,7 +777,7 @@ def build_trees(rows, to_m, half, used):
 def build(kiez_id, release, rows):
     """Baut die KiezData eines Kiezes aus den geladenen Zeilen. Gibt die Daten und die Zeilen für den Bericht zurück."""
     kiez = KIEZE[kiez_id]
-    half = kiez['half']
+    half = kiez.get('rect') or kiez['half']
     to_m, _ = projection(kiez['origin'])
     used = Counter()
     notes = []
@@ -891,6 +911,25 @@ def write(data, used, out_file):
         f.write('\n'.join(header + [''] + body) + '\n')
 
 
+def write_json(data, used, out_file):
+    """Dasselbe als JSON (eine Zeile je Gebäude, Straße oder Fläche), für Werkzeuge außerhalb des Browser-Spiels."""
+    head = {
+        'source': f'Overture Maps, Release {data["release"]}, ODbL 1.0, © OpenStreetMap-Mitwirkende, © Overture Maps Foundation. '
+        f'Erzeugt von src/game3d/tools/build-kiez.py --kiez {data["id"]}. Datensätze: '
+        + ', '.join(name for name, _ in used.most_common())
+    }
+    lines = []
+    for key, value in {**head, **data}.items():
+        if isinstance(value, list) and value and isinstance(value[0], dict):
+            rows = ',\n'.join(json.dumps(v, ensure_ascii=False, separators=(',', ':')) for v in value)
+            lines.append(f'"{key}":[\n{rows}\n]')
+        else:
+            lines.append(f'"{key}":' + json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+    os.makedirs(os.path.dirname(out_file), exist_ok=True)
+    with open(out_file, 'w', encoding='utf-8') as f:
+        f.write('{\n' + ',\n'.join(lines) + '\n}\n')
+
+
 def format_file(out_file):
     """Formatiert die Datei mit Biome aus node_modules (dasselbe wie npx biome check --write <Datei>)."""
     biome = os.path.join(REPO, 'node_modules', '.bin', 'biome')
@@ -922,22 +961,31 @@ def main():
     kiez = KIEZE[args.kiez]
     lng, lat = kiez['origin']
     _, m_lng = projection(kiez['origin'])
-    reach = kiez['half'] + LOAD_MARGIN
-    box = (lng - reach / m_lng, lng + reach / m_lng, lat - reach / M_LAT, lat + reach / M_LAT)
+    west, south, east, north = rect_of(kiez.get('rect') or kiez['half'])
+    box = (
+        lng + (west - LOAD_MARGIN) / m_lng,
+        lng + (east + LOAD_MARGIN) / m_lng,
+        lat + (south - LOAD_MARGIN) / M_LAT,
+        lat + (north + LOAD_MARGIN) / M_LAT,
+    )
 
     rows = load(release, args.kiez, box, args.cache)
     data, used, notes = build(args.kiez, release, rows)
-    out_file = os.path.normpath(os.path.join(OUT_DIR, f'{args.kiez}.ts'))
-    write(data, used, out_file)
-    if not args.no_format:
-        format_file(out_file)
+    if 'json' in kiez:
+        out_file = os.path.join(REPO, kiez['json'])
+        write_json(data, used, out_file)
+    else:
+        out_file = os.path.normpath(os.path.join(OUT_DIR, f'{args.kiez}.ts'))
+        write(data, used, out_file)
+        if not args.no_format:
+            format_file(out_file)
 
     size = os.path.getsize(out_file)
     log(f'{os.path.relpath(out_file, REPO)}: {size / 1024:.0f} KB, Release {release}')
     for line in count_lines(data) + notes:
         log('  ' + line)
     log('  Datensätze: ' + ', '.join(f'{name} {n}' for name, n in used.most_common()))
-    if size > MAX_BYTES:
+    if size > MAX_BYTES and 'json' not in kiez:
         log(f'  Achtung: größer als {MAX_BYTES // 1024} KB. Toleranzen erhöhen oder den Ausschnitt verkleinern.')
 
 

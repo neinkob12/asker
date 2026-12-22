@@ -1,0 +1,81 @@
+# Die Karte: Südstadt vom Sachsenring bis zum Rhein (Auftrag 56)
+
+Grundriss aus Overture (echte Straßen, Häuser, Gleise, Grün, Rhein), Ursprung wie im Browser-Spiel: Chlodwigplatz bei (0, 0), x nach Osten,
+Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 … 330.** Vorher waren es ±220 m.
+
+| Ort | ungefähr (x, z) |
+|---|---|
+| Chlodwigplatz, Severinstorburg | (−4, 30), (−8, −8) |
+| Severinstraße bis St. Severin | (−45, −150) und weiter nach Norden |
+| Bonner Straße nach Süden | (35, 270) |
+| Karolingerring, Sachsenring, Ulrepforte | (−100, 65), (−453, −262) |
+| Ubierring bis Rheinufer, Bayenturm | (521, −205) |
+| Bottmühle | (244, −102) |
+| Lutherkirche | (−473, 210) |
+
+## Bauen
+
+`python3 tools/build_world.py`, `build_occluders.py` (Verdeckung, siehe `leistung.md`, Teil F), `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
+`tools/build_street_net.py`, `tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
+
+- `kiez_data.py`: Quelle und `AREA`. Dieselben Grenzen stehen in `scripts/world_area.gd`; `check_map` vergleicht alle Stellen.
+- `houses.py`: Aussehen der Häuser nach Straße, `HAND` für einzelne Häuser am Platz, der Severinstraße und der Merowingerstraße nach Fotos.
+- `square.py`: Platz, Kreisel, Platanen, U-Bahn-Treppen, Bogenlampen. `greenery.py`: Büsche und Gras.
+- `trees.py`: Modelle der Bäume (`assets/props/trees.glb`, von Hand starten, wenn sie sich ändern). Feld `variant` in `placement["trees"]`: 0 Linde,
+  1 Säulenpappel (nur Karolingerring Nordseite), 2 und 5 Platane, 3 Ahorn, 4 Birke, 6 junger Baum mit Pfählen, 7 Robinie.
+- `skyline.py`: Kulisse in `far.glb`. Die Straßen laufen hinter dem Bauzaun 250 m zwischen Häusern weiter und enden an einer Zeile;
+  am anderen Rheinufer Bäume und Häuser, im Norden eine Schrägseil-, im Süden eine Bogenbrücke, dazu ein Frachtschiff, das fährt
+  (`WorldBuilder._sail`). Ein Haus hat 14 Dreiecke und den Fassaden-Shader der echten Häuser. Ohne Kollision und Schatten.
+- `riverside.py`: Promenade. Bänke, Laternen und Bäume landen in `placement.json`, Poller, Leitern, Treppen und das Ausflugsschiff in `shore.glb`.
+- `street_signs.py`: Straßennamen an 110 Kreuzungen, ein Netz je 64-m-Zelle, ein Schriftbild (`street_signs.png`). Sichtweite
+  `StreamBalance.STREET_SIGN_RANGE`. Straßennamen sind echt.
+- Glas der U-Bahn (`PANE` in `square.py`) bleibt ein durchsichtiges StandardMaterial: `Mats.flat_from` macht jede Fläche deckend.
+- `build_world.py` endet mit einer Prüfung der Aufstellung (nichts im Haus, nichts auf der Fahrbahn); sie muss 0 Verstöße melden.
+- `shop_slots` in `data/placement.json` beschreibt jede Ladenfront (`x, y` Türmitte, `n` Richtung nach außen, `ln`, `shop`, `kiosk`, `b`, `p`, `q`,
+  `seg`, `floors`, `height`, `street`, `front`). Der echte Name aus der Recherche kommt nie in diese Datei.
+
+## Prüfen
+
+`tools/check_map.gd`: Grenzen überall gleich, Boden ohne Löcher (Raster 7 m), sichtbarer Boden trägt, Kapseln fallen nirgends durch, jede Spur
+führt weiter, an jeder Straße liegt begehbarer Gehweg, an elf neuen Orten fahren Autos und gehen Leute. Dazu `check_bounds` (Fallen).
+
+## Grenzen
+
+Passanten queren keine Fahrbahnen, das Netz besteht aus Häuserblöcken. Dinge, die ein System erst im Spiel aufstellt (Container und Räder von
+`finds`), sind im gebackenen Netz nicht ausgespart. Treppen und Schiff am Rhein sind Kulisse, das Geländer hält den Spieler an Land.
+
+## Prüfung: Fassadenteile und Hof (`tools/check_world.gd`)
+
+Jedes Fenster, jede Tür, Gaube, jeder Balkon, Schornstein, jedes Fallrohr, jede Klingel und Hausnummer muss an einem gezeichneten Haus
+sitzen: Ein Strahl von draußen (bei Gauben und Schornsteinen von oben) muss dort die Vorderseite einer Hausfläche treffen. Dazu: im Hof der
+Wohnung und in der Einfahrt steht kein Baum, Schild oder Möbel. Endet mit Fehlercode, wenn etwas schwebt.
+
+Schwebende Fensterrahmen in einem Bild heißen meist: Die Kamera steht **in** einem Haus. Wände werden nur von außen gezeichnet, die Rahmen
+von beiden Seiten. `tools/shoot.gd` meldet das mit „ACHTUNG Bild …: Die Kamera steht in einem Haus“.
+
+## Wege für Leute (Auftrag 56, Runde 4)
+
+Früher waren die Gehwege Inseln: Beamte, Schläger und Sanitäter blieben am Bordstein stehen, niemand ging hinüber. Jetzt gibt es ein
+vollständiges Netz auf **einer** Navigationskarte mit vier Regionen (`tools/build_street_net.py` → `data/street_net.json` →
+`bake_navmesh.gd` → `navmesh*.res`), die Kante an Kante aneinandergrenzen:
+
+| Region | Ebene | Kosten je Meter (`ActorBalance`) |
+| --- | --- | --- |
+| `walk` Gehweg | 1 (`Pedestrian.NAV_WALK`) | 1 |
+| `cross` Übergang | 2 (`NAV_STREET`) | `CROSS_COST` 1 |
+| `road` Fahrbahn | 2 | `ROAD_COST` 2,5 |
+| `rail` Gleise | 2 | `RAIL_COST` 4 |
+
+- **Schlendern** sucht nur auf Ebene 1. **Wer ein Ziel hat** (`go_to`, Kampf, Flucht) sucht auf beiden (`NAV_ALL`); alles, was über `go_to` läuft
+  (Beamte, Einsatzzug, Rettungsdienst, Begleiter), kann es von selbst. Bahnsteige und die Lücken zwischen parkenden Autos sind nicht im Netz.
+- `NavPoints.closest` = nächster Punkt auf dem **Gehweg** (Erscheinen, Schlendern), `NavPoints.closest_any` = auch auf der Fahrbahn (Ziele),
+  `NavPoints.on_walk` = liegt der Punkt auf dem Gehweg? `map_get_closest_point` nie direkt: Es kennt keine Ebenen und liefert auch Fahrbahn.
+- **Übergänge** (`data/crossings.json`, `scripts/crossings.gd`): wo Fußwege der Karte Fahrbahn oder Gleise queren, dazu alle 45 m einer. Nach einer
+  Pause geht ein Passant mit `CROSS_SHARE` (30 %) zu einem in der Nähe, schaut nach links und rechts und geht zügig hinüber. `may_go` fragt den
+  Verkehr (`TrafficSystem.can_cross`) und die Bahn (`TramSystem.blocked_in`, sie hat Vorrang) für die ganze Zeit voraus. Nach `CROSS_WISH` Sekunden
+  halten die Autos, die noch bequem können (`wish`); wer schon steht, für den gehen alle Wartenden zusammen. Danach hat der Verkehr `CROSS_REST`
+  Sekunden Ruhe. Nach `CROSS_GIVE_UP` gibt er auf. Die Strecke steht als Hindernis in der Gruppe `road_obstacles`.
+- Gehende mit Ziel schauen auch am Bordstein (bis `STROLL_MAX`), Rennende nicht; vor dem Gleis wartet jeder, wenn binnen `RAIL_AHEAD` Sekunden
+  eine Bahn kommt.
+- Der Verkehr hat keine Ampeln, deshalb gibt es auch für Fußgänger keine.
+- Prüfung: `tools/check_crossing.gd` (Erreichbarkeit, Beamter über die Straße, vier Minuten Querungen); Bild: `tools/shot_crossing.gd`.

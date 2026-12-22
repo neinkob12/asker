@@ -106,10 +106,14 @@ func complete_step() -> void:
 	var done_text := type.text(sys, step, st)
 	type.finish(sys, step, st)
 	sys.on_step_done(done_text)
-	if step_index + 1 >= (def["steps"] as Array).size():
+	var next := step_index + 1
+	var steps: Array = def["steps"]
+	while next < steps.size() and StepTypes.get_type(String(steps[next]["type"])).skip(sys, steps[next]):
+		next += 1                       # Auftrag 56: was der Spieler längst getan hat, fragt die Mission nicht noch einmal
+	if next >= steps.size():
 		finish(true, "")
 	else:
-		_begin_step(step_index + 1)
+		_begin_step(next)
 
 
 func fail(reason: String) -> void:

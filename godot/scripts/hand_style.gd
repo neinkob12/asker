@@ -12,9 +12,8 @@ const STYLES := {
 	# Modell: von Hand modellierter Low-Poly-Arm (CC0, `tools/build_hands.py`) statt errechneter Röhren. `asset` schaltet in
 	# `HandMesh` auf die Daten aus `data/hand_arm.json` um; die Maßfaktoren davor gelten dann nicht.
 	"modell": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 10,
-		"flat": true, "toon": 0.0, "gloss": 0.0, "nails": 0.0, "crease": 0.0, "view": 1.6, "lift": 0.11, "tip": 0.78, "asset": true,
-		"thumb_fist": [8.0, 10.0, 10.0, -20.0, -25.0, -20.0],
-		"punch": {"p": Vector3(0.07, -0.05, -0.6), "r": Vector3(30, 14, -62), "c": 1.0}},
+		"flat": true, "toon": 0.0, "gloss": 0.0, "nails": 0.0, "crease": 0.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true,
+		"thumb_fist": [8.0, 10.0, 10.0, -20.0, -25.0, -20.0]},
 }
 
 static var id := "modell"

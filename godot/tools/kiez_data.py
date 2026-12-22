@@ -9,7 +9,67 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "src/game3d/world/data"
 
 
-def load_kiez(name="chlodwigplatz"):
+KIEZ_JSON = Path(__file__).resolve().parent / "kiez"
+KIEZ = "suedstadt"          # der Ausschnitt des Godot-Spiels (Auftrag 56)
+# Kartenfläche in Daten-Koordinaten (Westen, Süden, Osten, Norden) in Metern um den Ursprung. Alle Werkzeuge nehmen sie von
+# hier; zur Laufzeit steht sie in scripts/world_area.gd (tools/check_map.gd prüft, dass beide übereinstimmen).
+AREA = (-660.0, -330.0, 660.0, 440.0)
+RAIL_JOIN = 0.05            # Gleisstücke mit gemeinsamem Endpunkt werden ein Gleis
+
+
+def in_area(x, y, margin=0.0):
+    """Liegt der Punkt in der Karte, mindestens `margin` Meter vom Rand?"""
+    return AREA[0] + margin <= x <= AREA[2] - margin and AREA[1] + margin <= y <= AREA[3] - margin
+
+
+def load_kiez(name=KIEZ):
+    """Kiez-Daten: aus godot/tools/kiez/<name>.json (Auftrag 56) oder aus der TypeScript-Datei des Browser-Spiels."""
+    path = KIEZ_JSON / f"{name}.json"
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        _old_first(data)
+        _join_rails(data)
+        return data
+    return _load_ts(name)
+
+
+def _old_first(data):
+    """Häuser des ersten Ausschnitts (Chlodwigplatz) zuerst und in alter Reihenfolge: Farbe, Dach und Geschosse eines Hauses
+    hängen an seiner Nummer, der Platz soll nach dem Ausbau aussehen wie vorher."""
+    order = {tuple(b["ring"]): k for k, b in enumerate(_load_ts("chlodwigplatz")["buildings"])}
+    data["buildings"].sort(key=lambda b: order.get(tuple(b["ring"]), len(order)))
+    data["first_buildings"] = sum(1 for b in data["buildings"] if tuple(b["ring"]) in order)
+
+
+def _join_rails(data):
+    """Die Gleise liegen in Stücken vor (Weichen teilen sie). Die zwei Durchgangsgleise werden je eine Linie und stehen vorn
+    (stops.long_rails nimmt die ersten zwei): Gleis 0 von Osten nach Westen, Gleis 1 von Westen nach Osten."""
+    rails = [r for r in data["roads"] if r["class"] == "rail"]
+    others = [r for r in data["roads"] if r["class"] != "rail"]
+    west, _, east, _ = AREA
+
+    def ends(r):
+        return r["line"][:2], r["line"][-2:]
+
+    def near(p, q):
+        return abs(p[0] - q[0]) < RAIL_JOIN and abs(p[1] - q[1]) < RAIL_JOIN
+
+    joined, used = [], set()
+    for start_x, end_x in ((east, west), (west, east)):
+        first = next(k for k, r in enumerate(rails) if abs(ends(r)[0][0] - start_x) < 0.5)
+        chain, line = [first], list(rails[first]["line"])
+        while abs(line[-2] - end_x) > 0.5:
+            # An einer Weiche geht es dorthin weiter, wo das Stück den Rand erreicht (nicht in die Wendeschleife).
+            step = next(k for k, r in enumerate(rails) if k not in chain and near(ends(r)[0], line[-2:])
+                        and abs(ends(r)[1][0] - end_x) < 0.5)
+            chain.append(step)
+            line += rails[step]["line"][2:]
+        used.update(chain)
+        joined.append({**rails[first], "line": line})
+    data["roads"] = joined + [r for k, r in enumerate(rails) if k not in used] + others
+
+
+def _load_ts(name):
     """Die Datei ist ein TypeScript-Objekt aus Zahlen und Zeichenketten; wir machen daraus JSON."""
     text = (DATA / f"{name}.ts").read_text(encoding="utf-8")
     body = text[text.index("= {") + 2: text.rindex("};") + 1]

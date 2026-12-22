@@ -104,7 +104,7 @@ func _disable_collider(colliders: Node, t: Transform3D, aabb: AABB) -> void:
 	if colliders == null:
 		return
 	var want := t * (aabb.position + aabb.size * 0.5)
-	for ch in colliders.get_children():
+	for ch in colliders.find_children("*", "CollisionShape3D", true, false):       # Auftrag 56: je Zelle ein Körper
 		var cs := ch as CollisionShape3D
 		if cs != null and cs.position.distance_to(want) < 0.03:
 			cs.disabled = true
@@ -189,8 +189,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if mounted != null:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			_cam_orbit.x -= event.relative.x * 0.004
-			_cam_orbit.y = clampf(_cam_orbit.y + event.relative.y * 0.003, -0.4, 0.7)
+			_cam_orbit.x -= event.screen_relative.x * 0.004
+			_cam_orbit.y = clampf(_cam_orbit.y + event.screen_relative.y * 0.003, -0.4, 0.7)
 			_orbit_idle = 0.0
 		if event.is_action_pressed("interact"):
 			dismount()

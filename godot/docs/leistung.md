@@ -1,6 +1,6 @@
 # Leistung: Laden nach Bedarf (Auftrag 55, Strang `stream`)
 
-Das Spiel zeichnet und rechnet nur, was in der Nähe des Spielers liegt. Die Karte (440 × 440 m um den Chlodwigplatz) ist in
+Das Spiel zeichnet und rechnet nur, was in der Nähe des Spielers liegt. Die Karte (1320 × 770 m, Südstadt vom Sachsenring bis zum Rhein, `karte.md`) ist in
 Zellen zu 64 m geteilt; jede Zelle schaltet ihre **Anzeige** und ihre **Kollision** nach Abstand zum Betrachter an und aus,
 gleichmäßig verteilt über mehrere Bilder. Dazu kommen ein Budget für Laternenlichter, Sichtweiten mit Überblenden, abgeschaltete
 Knochenformen ferner Passanten und ein Aufwärmen der Schatten und Materialien beim Start. Alles hängt am Schalter
@@ -33,7 +33,7 @@ Andere Systeme wissen nichts davon; der Streamer liest nur die Kamera (oder die 
 | --- | --- |
 | Anzeige einer Zelle | an, wenn der Zellenrand näher als `VIS_RADIUS` (175 m, nachts ×0,85) am Betrachter liegt, plus `VIS_HYSTERESIS` 18 m, damit nichts an der Grenze flackert; die Zelle des Betrachters und ein Ring Nachbarn sind immer an (`FORCE_RING`) |
 | Kollision von Häusern, Möbeln, Baumstämmen, geparkten Autos, Ladenfronten | an näher als `COL_RADIUS` 105 m (plus Zuschlag `COL_MARGIN` für breite Formen); Schüsse und Spieler treffen dahinter nichts, was man nicht sehen kann |
-| Boden, Fahrbahn, Gebäudekacheln (Trimesh), Kartenrand | **immer an**: Verkehr, Passanten und Ragdolls laufen überall darauf, der Spieler fällt nie durch |
+| Boden, Fahrbahn, Hausprismen (je Zelle ein Körper), Kartenrand | **immer an**: Verkehr, Passanten und Ragdolls laufen überall darauf, der Spieler fällt nie durch |
 | Laternenlichter | 120 Lichter in der Welt, die 12 nächsten brennen (`LAMP_BUDGET`), Wechsel überblenden 0,7 s mit Trägheit (`LAMP_SWAP_BONUS`), am Tag sofort alle aus; der Lichtschein (Sprite) bleibt überall |
 | Scheinwerfer der Fahrzeuge | Engine-Abstandsfaden ab 38 m, aus bei 52 m (`HEADLIGHT_FADE_*`) |
 | Knochenformen der Passanten | an näher als `BONE_RADIUS` 55 m und bei jedem Sturz, Treffer und K. o. sofort; weit weg bleibt der Körper (Kapsel) für Schüsse |
@@ -318,7 +318,8 @@ mehr Schritte nachgeholt werden. Bildzeit ≈ R / (1 − 60·P); ab P ≈ 15 ms 
 - **Zufallspunkte im Netz** (`scripts/nav_points.gd`, `NavPoints`): Dreiecke nach Fläche gewichtet, einmal vorbereitet.
   `NavigationServer3D.map_get_random_point` kostete je Aufruf rund 0,5 ms (ped_manager, Kunden, Straßenmenschen, Tauben).
 - **Figuren bauen** (`person_model.gd`): Nur die erste neue Figur je Bild baut alle drei Stufen; die anderen zeigen auf Stufe 1
-  und 2 erst das volle Netz und bekommen die groben Stufen nach und nach (`FULL_BUILDS_PER_FRAME`, `LOD_BUILDS_PER_FRAME`).
+  und 2 erst das volle Netz und bekommen die groben Stufen nach und nach (`FULL_BUILDS_PER_FRAME`, `LOD_BUILDS_PER_FRAME`;
+  seit Auftrag 56 gilt das für jede Figur, eine Stufe je Bild).
 - **Ragdolls**: Schlüsselhaltungen (`pose_lib.gd`, `key_poses`) und die Zuordnung Knochen → Körper (`ragdoll.gd`, Meta `pb_map`)
   werden einmal gerechnet statt bei jedem Sturz.
 - **Beulen** (`car_damage.gd`): `rebuild` biegt nur Punkte vor und hinter den Achsen neu, `dent` überspringt Flächen, deren
@@ -352,3 +353,134 @@ mehr Schritte nachgeholt werden. Bildzeit ≈ R / (1 − 60·P); ab P ≈ 15 ms 
 
 Die Cloud-CPU ist deutlich langsamer als ein Spielrechner; entscheidend ist das Verhältnis und dass die Spirale weg ist.
 Offen: Am echten Rechner mit Bildschirm ist nichts davon gemessen.
+
+---
+
+# Teil D: Polizei, Regen und Abend (Auftrag 56, Strang `tempo`, 21.12.2026)
+
+Rückmeldung des Spielers: Es ruckelt, wenn viel Polizei kommt, und der Regen kostet Bilder.
+
+## Ursachen und Lösungen
+
+* **Jeder Beamte wurde beim Aussteigen gebaut** (rund 12 ms in zwei Bildern, drei auf einmal bis 60 ms). Jetzt steht ein **Vorrat** fertig im
+  Baum (`scripts/wanted/figure_reserve.gd`): 12 Beamte, 4 Sanitäter, 2 Feuerwehrleute, dazu einige Straßenmenschen und Fahrgäste.
+  Wer dort steht, ist unsichtbar, rechnet nicht, hat keine Kollision und zählt nirgends mit. `take` kostet unter 1 ms, `give` nimmt
+  Unverletzte zurück, Lücken werden in Schritten nachgebaut (`RESERVE_STEP_FRAMES`), während einer Jagd erst unter `RESERVE_LOW`.
+* **Körper aus der Grafikkarte zurückgelesen:** `SurfaceTool.append_from` und `surface_get_arrays` holen ein Mesh von der Karte, die dafür
+  leerlaufen muss. Eine Figur tat das bis zu hundertmal. `PersonModel` hält die Teile jetzt im Arbeitsspeicher (unter Lavapipe 7,3 → 1,8 ms
+  je Figur), `CarDamage` liest jedes Automodell nur einmal. **Regel: im laufenden Spiel nie `surface_get_arrays`/`append_from` auf Meshes
+  der Karte.** Ohne Grafikkarte (`--headless`) misst man diesen Posten kaum.
+* **Der erste Einsatzwagen** rechnete Sirene, Dachmaße und Lack im Spiel aus: `TrafficSystem._build_templates` baut beim Laden je Art aus
+  `EM_MODEL` eine versteckte Vorlage. Eine neue Art (Mannschaftswagen) kommt damit von selbst dazu.
+* **Aufträge der Verfolgung reihum** (`ORDER_PERIOD`): jeder weiter alle 0,3 s, aber nicht alle im selben Bild. Blaulichter strahlen ab 55 m
+  die Umgebung nicht mehr an (`LIGHT_FADE_FROM`).
+* **Straßenmenschen** flohen vor den Schüssen und wurden alle zwei Sekunden ersetzt (40 neue Figuren in 50 s, über 50 zugleich). Jetzt Pause
+  (`PEOPLE_SCARED_PAUSE`), Geflohene zählen im Budget mit.
+* **Himmel:** `DayNight.apply` setzte jedes Bild alle Himmelsfarben und drehte die Sonne; Godot rechnete darum in jedem Bild die Spiegelung
+  des Himmels neu. Jetzt nur in Schritten, die man nicht sieht (`SKY_STEP`, `SUN_STEP`), und in einem Bild statt in acht
+  (`Sky.PROCESS_MODE_REALTIME`). Allein gemessen (Lavapipe, Rechenzeit aller Fäden): 390 ms je Bild vorher; jetzt rund 270 ms, aber nur in
+  jedem 20. bis 30. Bild.
+* **Regen:** ein festes Netz, das der Vertex-Shader bewegt (`docs/leben.md`), statt eines Teilchensystems.
+* **Boden:** `ALPHA` steckt nur noch im Shader der Farbstriche (`ground_marking.gdshader`). Vorher rechnete der Boden im Tiefen- und
+  Schattendurchgang die volle Rechnung mit. Nässe und Pfützen werden nur bei Änderung gesetzt.
+* **Aufwärmen:** Stellvertreter übernehmen `material_override`, Materialien je Fläche und das Skelett.
+
+## Mehr Beamte je Wagen, neue Arten
+
+`OFFICER_RESERVE` = `OFFICERS_MAX` minus die zwei der Streife halten. Neue Gruppe: `patrol.reserve.add_kind(art, eltern, zahl, aussehen, seed, dress)` beim
+Laden, dann `take(art, ort)` und `give(figur)`. Ist der Vorrat leer, wird sofort gebaut (langsamer, aber richtig). Wer Figuren aus dem
+Vorrat in Listen führt, hört auf `returned`.
+
+## Messwerte
+
+`tools/perf_stress.gd -- --lagen=ruhig,stern5 --frames=600 --polizei_frames=3000 --ausreisser=6`, Rechenzeit des Hauptfadens in ms (kein
+Zeichnen), alter und neuer Stand nacheinander auf einem stark belasteten Rechner. „Ruhig“ zeigt, wie weit die Läufe streuen.
+
+| Lage | Mittel | 99 % | Schlimmstes |
+|---|---|---|---|
+| ruhig | 8,5 → 9,7 | 20,6 → 24,4 | 32,1 → 42,5 |
+| Stern 3 | 10,2 → 10,5 | 18,7 → 18,3 | 32,9 → 30,6 |
+| Stern 5 | 16,9 → 11,7 | 36,8 → 19,9 | 72,9 → 41,4 |
+
+Was an Stern 5 noch herausragte, waren drei Fahrgäste auf einmal; die kommen seither auch aus dem Vorrat. Einzelne Nachbauten bleiben
+(eine Figur, 10 bis 20 ms auf diesem Rechner). Nur an einer echten Grafikkarte messbar: Bildrate, Wirkung des Zurücklesens und der Pipelines.
+
+Prüfung: `tools/check_perf_police.gd` (zählt statt zu stoppen: Bauten, Sichtstrahlen, gesetzte Werte). Regen allein: `tools/shot_rain.gd`.
+
+# Teil E: Große Karte (Auftrag 56)
+
+Die Karte ist fünfmal so groß wie vorher. Damit Ladezeit und Bilder nicht mitwachsen:
+
+- **Bauen nach Bedarf:** Möbel, Fassadenteile, Schaufenster und Bäume melden sich mit `StreamCells.add_lazy(pos, Callable)` an. Gebaut wird
+  beim Laden nur, was näher als `LAZY_NOW` liegt, der Rest erst, wenn seine Zelle in Sicht kommt, höchstens `LAZY_BUDGET_MS` je Bild
+  (`stream_balance.gd`). Prüfungen, die alles brauchen, rufen `flush(true)`.
+- **Körper je Zelle:** Ein `StaticBody3D` mit tausenden Formen rechnet sich bei jedem Abschalten einer Form neu (das erste Bild hing
+  10 s). `cell_body` und `split_body` legen je 64-m-Zelle einen eigenen Körper an. Häuser haben nur noch Prismen, kein Trimesh.
+- **Boden:** `WorldBounds.MAX_EDGE` 8 statt 4 m (unter Jolt genug, `check_bounds`: 2400 Läufe ohne Falle).
+- **Gehwegnetz:** Die Fläche fürs Backen lässt Höfe und Baumstämme aus. `NavPoints.closest` sucht den nächsten Netzpunkt in einem 8-m-Raster
+  statt über alle Flächen (Server: über 1 ms je Aufruf). Im Spiel immer `NavPoints.closest`, nie `map_get_closest_point`.
+- **Um den Spieler:** Verkehr, Passanten, Streifen und Verstärkung verteilen sich um den Spieler, ihre Zahl ist gleich geblieben.
+- **Wegsuche:** Der Server geht je Suche alle Flächen des Netzes durch. Die große Karte hatte 15 300 statt 4 800 Flächen, eine Suche kostete
+  1,0 statt 0,3 ms. Gröbere Kanten in `bake_navmesh.gd` (8 100 Flächen) bringen sie auf 0,5 ms.
+- **Wege über die Straße:** Mit Fahrbahn und Gleisen sind es 13 400 Flächen. Eine Suche mit Ziel kostet 1,1 bis 1,2 ms, eine auf dem Gehweg 0,65 bis
+  0,75 ms (der Server geht beide Male alle Flächen durch), die längste 3 ms. Dafür sucht `go_to` nicht neu, solange das Ziel am selben Platz
+  steht. Die Bildzeit blieb gleich (`perf_stress.gd`, je dreimal im Wechsel: „ruhig“ 8,9 zu 8,5 ms, „menge“ 14,8 zu 14,8 ms).
+- **Kulisse:** Häuser hinter dem Rand und Gegenufer je Himmelsrichtung ein Netz; Straßenschilder je Zelle ein Zeichenaufruf bis 75 m.
+- **Woraus „ruhig“ besteht** (`perf_stress.gd`, ein System allein gegen keines): ohne Systeme 3,9 ms, Verkehr allein 5,7, mit Bahn und Straßenleben 7,1, alles
+  zusammen 10 bis 12 ms. Der Mehrverbrauch der großen Karte war zum größten Teil Streuung des Rechners: abwechselnd gemessen lagen der Stand vor dem
+  Umbau bei 11,3 ms und die große Karte bei 12,0 ms. Echt war die Wegsuche (siehe oben), sie ist halbiert.
+
+# Teil F: Wieder so schnell wie vor der großen Karte (Auftrag 56, Strang `leistung2`, 22.12.2026)
+
+Bezug ist der Stand 2a34c057 (kleine Karte, weniger Systeme). Gemessen wird die Rechenzeit des Hauptfadens mit `tools/perf_stress.gd`, abwechselnd
+Bezug und Stand. **Eine Bildrate steht hier nirgends:** Es gibt auf dem Messrechner keine Grafikkarte.
+
+## Was die langen Bilder waren
+
+- **Animationen:** `loop_mode` wurde bei jeder neuen Figur neu gesetzt, auch auf denselben Wert. Godot verwirft dann die Zwischenspeicher **aller**
+  AnimationTrees: 40 bis 60 ms in dem Bild, in dem jemand entsteht. Nur noch setzen, wenn sich der Wert ändert (`ped_anim.gd`, `person_model.gd`).
+- **Voraussage der Bahn:** Alle Züge rechneten im selben Bild. Jetzt reihum, ferne Züge seltener (`tram_sim.gd`).
+- **Verkehr:** Ein Rechenschritt (25 je Sekunde) lag ganz in einem Bild. `traffic_sim.begin_step/drive_some/finish_step` rechnen ihn über zwei Bilder
+  verteilt vor; gezeichnet wird zwischen dem letzten und dem fertigen Schritt.
+
+## Was das Mittel gesenkt hat
+
+- **Skelette:** Aufsätze (Blick, Arme) liefen doppelt. Jetzt einmal je Bild (`Pedestrian._update_lod`), außerhalb des Blicks jedes sechste Bild.
+- **Ferne Geher:** Ab 14 m prüft nur jeder dritte Physikschritt gegen Wände (`GLIDE_EVERY`), dazwischen gleitet die Figur geradeaus weiter. Eingefrorene
+  ferne Figuren rechnen jeden vierten Schritt (`FAR_EVERY`). Wer getroffen wird oder handelt, rechnet sofort wieder voll.
+- **Listen statt Suchen:** Marker, Wegwerf-Tüten, Ladenfronten und Leute vor einem Wagen werden vorsortiert.
+
+## Zeichnen
+
+- **Verdeckung:** `tools/build_occluders.py` legt in jedes Haus einen Quader (`data/occluders.bin`), dahinter wird nichts gezeichnet. Nach jeder Änderung an der
+  Welt neu bauen. `-- --verdeckung=0` schaltet sie ab.
+- **Schatten** zeichnen die groben Stufen der Möbel, Bäume und Autos; das Bild selbst ist gleich geblieben.
+- **Grafikstufen** (`scripts/graphics_level.gd`): Hoch, Mittel, Niedrig oder Automatisch im Pausenmenü. Prüfung `tools/check_graphics.gd`. F3 zeigt die Stufe.
+
+## Laden
+
+- **Häuser und Baumstämme** bekommen ihre Körper erst, wenn ihre Zelle Kollision braucht (`StreamCells.add_lazy_shapes`): 5 000 Knoten und eine halbe Sekunde weniger.
+- **Bodenkollision** rechnen andere Fäden (`WorldBounds.clean_ground_start`), der Hauptfaden baut derweil Spieler und Menüs.
+- **Griffe der Hände** merkt sich `GripStore` in `user://griffe.bin` unter einer Prüfsumme aller Eingaben. Der erste Programmlauf rechnet sie (rund 0,5 s).
+- Laden dauert trotzdem noch länger als im Bezug, weil acht Systeme dazugekommen sind (Werte unten).
+
+## Regeln
+
+- `loop_mode`, Sichtbarkeit und Text nur setzen, wenn sich der Wert ändert.
+- Was alle paar Schritte für viele gerechnet wird, bekommt einen Versatz je Figur oder Fahrzeug, nie alle im selben Bild.
+- Feste Körper abseits des Spielers über `StreamCells`, nie die ganze Karte auf einmal.
+
+## Messwerte (Endmessung 22.12.2026, zwei Runden im Wechsel, ms Rechenzeit des Hauptfadens, Mittel / 99 % / längstes Bild)
+
+| Lage | Bezug 2a34c057 | Stand |
+|---|---|---|
+| ruhig | 8,3 / 21,9 / 45,2 | 7,2 / 11,2 / 16,6 |
+| Menge | 15,4 / 28,5 / 124,5 | 12,1 / 18,4 / 25,5 |
+| Schüsse | 15,8 / 30,9 / 54,9 | 11,1 / 19,4 / 26,1 |
+| Stau | 14,8 / 27,1 / 43,0 | 10,1 / 15,8 / 17,7 |
+| Stern 5 | 13,9 / 28,9 / 53,3 | 12,2 / 22,1 / 29,9 |
+| Regen | 12,5 / 24,2 / 66,8 | 12,4 / 23,2 / 40,6 |
+| Nacht | 10,9 / 19,3 / 28,2 | 11,3 / 18,9 / 23,1 |
+| Fahrt | 8,8 / 23,2 / 116,2 | 10,3 / 18,6 / 25,2 |
+
+Laden: 3,8 s, 9 300 Knoten, 267 MB im Bezug; 4,9 bis 5,9 s, 15 800 Knoten, 457 MB im Stand.

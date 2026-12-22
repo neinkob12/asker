@@ -410,7 +410,7 @@ def place(walls: list, zones, roadside, building_walls, walk, props: list, trees
             return False
         if zones.blocked(x, y, r):
             return False
-        if free_width(x, y, r, roadside, building_walls) < WALK_MIN:
+        if free_width(x, y, r, roadside, building_walls) < WALK_MIN + 0.05:
             return False
         for k in tree.query(circle):
             ox, oy, orad = taken[k]

@@ -38,7 +38,7 @@ A_LAT = 1.1                  # größte Querbeschleunigung in Kurven (m/s²): v 
 V_MIN = 3.0                  # nie langsamer als das in einer Kurve
 CURV_WINDOW = 9.0            # Abstand der drei Punkte für den Kurvenradius (m)
 SPEED_STEP = 2.0             # Abstand der Tempo-Grenzen (m)
-TRAIN_LEN = 58.5             # zwei Wagen mit Kupplung: 2 x 29,01 + 0,5 (siehe tram_balance.gd)
+TRAIN_LEN = 58.5             # zwei Wagen mit Kupplung: 2 x 29,0 + 0,5 (data/transit_layout.json)
 
 
 def unit(dx: float, dy: float) -> tuple[float, float]:
@@ -77,6 +77,42 @@ def speed_limits(line: LineString) -> list[float]:
     # Mit Tempo-Anpassung (Bremsen vor langsameren Stücken) rechnet die Simulation selbst; hier nur ein Minimum über ±4 m.
     out = [min(lim[max(0, i - 2): i + 3]) for i in range(n)]
     return [round(v, 2) for v in out]
+
+
+def all_stops(line: LineString, polys: list[Polygon], names: list[str], main_head: float) -> list[dict]:
+    """Alle Halte eines Gleises (Auftrag 56): jede Bahnsteigfläche, deren Kante am Gleis liegt, wird auf die Linie projiziert;
+    Flächen, die sich längs berühren (Lücke unter 6 m), sind ein Halt. Der Haupthalt behält seinen Haltepunkt."""
+    spans = []
+    for k, p in enumerate(polys):
+        if p.area < 5.0 or p.distance(line) > TRAM_HALF + 0.6:
+            continue
+        ps = [line.project(Point(c)) for c in p.exterior.coords if line.distance(Point(c)) < 9.0]
+        if ps:
+            m = (min(ps) + max(ps)) * 0.5
+            q0, q1 = line.interpolate(m), line.interpolate(m + 0.5)
+            c = p.centroid
+            cross = (q1.x - q0.x) * (c.y - q0.y) - (q1.y - q0.y) * (c.x - q0.x)
+            spans.append([min(ps), max(ps), names[k] if k < len(names) else "", -1 if cross > 0 else 1])   # +1 = rechts der Fahrtrichtung
+    spans.sort()
+    groups: list[list] = []
+    for sp in spans:
+        if groups and sp[0] - groups[-1][1] < 6.0 and sp[3] == groups[-1][3]:
+            groups[-1][1] = max(groups[-1][1], sp[1])
+            groups[-1][2] = groups[-1][2] or sp[2]
+        else:
+            groups.append(list(sp))
+    out = []
+    for a, b, name, side in groups:
+        main = a - 1.0 <= main_head <= b + 1.5
+        # Spitze 1 m vor dem Bahnsteigende; auf langen Bahnsteigen steht der Zug in der Mitte
+        head = main_head if main else min(b - 1.0, (a + b) * 0.5 + TRAIN_LEN * 0.5)
+        if b - a < 20.0:
+            continue                       # zu kurz für einen Halt (Rest einer Rampe)
+        out.append({"s": round(head + EXT, 3), "platform": [round(a + EXT, 2), round(b + EXT, 2)], "name": name, "side": side, "main": main})
+    if not any(o["main"] for o in out):
+        out.append({"s": round(main_head + EXT, 3), "platform": [0.0, 0.0], "name": "", "side": 1, "main": True})
+        out.sort(key=lambda o: o["s"])
+    return out
 
 
 def main() -> None:
@@ -131,6 +167,7 @@ def main() -> None:
         plat_from = min(sp[0] for sp in spans) if spans else frm
         plat_to = max(sp[1] for sp in spans) if spans else to
         tail_s = head_s - TRAIN_LEN
+        halts = all_stops(line, plat_polys, placement["stops"].get("names", []), head_s)
         tracks.append({
             "id": ti,
             "name": ["west", "ost"][ti] if len(lines) == 2 else str(ti),
@@ -140,6 +177,7 @@ def main() -> None:
             "s": s_list,
             "stop_s": round(stop_s, 3),
             "platform": [round(plat_from + EXT, 2), round(plat_to + EXT, 2)],
+            "stops": halts,
             "speed_step": SPEED_STEP,
             "vlim": limits,
         })
@@ -147,7 +185,7 @@ def main() -> None:
             f"  Gleis {ti}: {len(points)} Punkte, Länge {eline.length:.1f} m (davon {2 * EXT:.0f} m Auslauf), "
             f"Haltepunkt s={stop_s:.1f} (Spitze), Bahnsteig {plat_from:.1f}..{plat_to:.1f}, Zug {tail_s:.1f}..{head_s:.1f}, "
             f"Abweichung Fahrdraht {dev_wire * 100:.1f} cm (Sehnen {dev_chord * 100:.1f} cm), Spalt Zug-Bahnsteig {gap * 100:.1f} cm, "
-            f"Tempo {min(limits):.1f}..{max(limits):.1f} m/s")
+            f"Tempo {min(limits):.1f}..{max(limits):.1f} m/s, {len(halts)} Halt(e)")
         if tail_s < plat_from - 0.5 or head_s > plat_to + 0.5:
             report.append(f"  WARNUNG Gleis {ti}: Zug steht über den Bahnsteig hinaus ({tail_s:.1f}..{head_s:.1f} gegen {plat_from:.1f}..{plat_to:.1f})")
         if abs(gap - 0.085) > 0.04:

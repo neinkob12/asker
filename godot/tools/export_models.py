@@ -5,10 +5,10 @@ Aufruf (aus der Repo-Wurzel):  python3 godot/tools/export_models.py
 Braucht nur Python 3 und numpy (pip install numpy), kein Blender.
 
 Ausgabe:
-  assets/vehicles/<modell>.glb   Autos, Transporter, Bus, Stadtbahn-Wagen (Karosserie + Räder als eigene Knoten)
+  assets/vehicles/<modell>.glb   Bus und Stadtbahn-Wagen (die Autos baut seit Auftrag 56 `build_cars.py`)
   assets/props/furniture.glb     Straßenmöbel: ein Knoten je Modell (Laterne, Bank, Mülltonne ...), dazu die Zweiräder
                                  veh_bike und veh_escooter aus vehicles.json
-  assets/props/trees.glb         die fünf Baumarten (Knoten linde, pappel, platane, ahorn, birke)
+  (Die Bäume, assets/props/trees.glb, baut seit Auftrag 56 tools/trees.py.)
 
 Koordinaten: Die Modelle im Browser-Spiel haben x nach vorn, y nach oben, z nach rechts. Fahrzeuge werden hier so
 gedreht, dass vorn bei -Z liegt (Konvention von Godot), alles andere bleibt, wie es ist (y nach oben).
@@ -128,8 +128,8 @@ def export_vehicles():
     vehicles = json.load(open(DATA / "vehicles.json"))
     transit = json.load(open(DATA / "transit.json"))
     kinds = vehicles["kinds"]
-    wanted = {"klein": vehicles, "kombi": vehicles, "limousine": vehicles, "suv": vehicles, "van": vehicles,
-              "taxi": vehicles, "bus_solo": transit, "tram_nf_cab": transit, "tram_nf_mid": transit}
+    # Auftrag 56: Pkw, Transporter und Taxi baut jetzt `build_cars.py` (eigene, sportlichere Modelle nur für das Godot-Spiel).
+    wanted = {"bus_solo": transit, "tram_nf_cab": transit, "tram_nf_mid": transit}
     for name, source in wanted.items():
         raw = source["models"][name]
         path = OUT / "vehicles" / f"{name}.glb"
@@ -217,30 +217,6 @@ def export_furniture():
 
 # --- Bäume ---------------------------------------------------------------------------------------------------------
 
-LEAF_TINT = {"linde": (0.72, 0.95, 0.5), "pappel": (0.68, 0.92, 0.46), "platane": (0.62, 0.86, 0.44),
-             "ahorn": (0.78, 0.9, 0.46), "birke": (0.84, 1.0, 0.56)}
-
-
-def export_trees():
-    data = json.load(open(DATA / "trees.json"))
-    roots = []
-    for variant in data["variants"]:
-        root = Node(variant["name"])
-        for key, mat in (("wood", Material("bark", (1, 1, 1, 1), roughness=0.95)),
-                         ("leaves", Material("leaves", (1, 1, 1, 1), roughness=0.85, double_sided=True))):
-            part = variant[key]
-            pos = np.array(part["position"], np.float32).reshape(-1, 3) / 1000.0
-            tri_colors = np.array(part["color"], np.float32).reshape(-1, 3)
-            col = np.repeat(srgb_to_linear(tri_colors * 1.0), 3, axis=0).astype(np.float32)
-            if key == "leaves":  # Farbstich der Art, wie im Browser-Spiel (Laub ist dort grau-weiß und wird getönt)
-                col = col * np.array(LEAF_TINT.get(variant["name"], (0.7, 0.9, 0.5)), np.float32) ** 2.2
-            idx = np.arange(len(pos), dtype=np.uint32)
-            root.add(Node(key.capitalize(), [Primitive(mat, pos, idx, flat_normals(pos, idx), col)]))
-        roots.append(root)
-    size = Writer().write(OUT / "props" / "trees.glb", roots)
-    print(f"  trees.glb: {size / 1024:.0f} KB, {len(roots)} Arten")
-
-
 # --- Bauteile der Fassaden -----------------------------------------------------------------------------------------
 
 # Balkone, Schornsteine, Fallrohr und Blumenkasten aus der Bauteil-Bibliothek des Browser-Spiels (facadeParts.ts).
@@ -283,7 +259,5 @@ if __name__ == "__main__":
     export_vehicles()
     print("Strassenmoebel")
     export_furniture()
-    print("Baeume")
-    export_trees()
     print("Fassadenteile")
     export_facade_parts()

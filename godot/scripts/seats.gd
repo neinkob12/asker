@@ -8,6 +8,11 @@ const SEAT_TOP := 0.45
 const SEAT_SIDE := 0.42             # Abstand der beiden Plätze von der Bankmitte (Bank ist 1,8 m lang)
 const SEAT_DEPTH := -0.04
 
+## Geschwungene Bänke um die Platanen (tools/square.py, `build_benches`; Auftrag 56): Bögen aus je neun kurzen Stücken. Sie stecken in
+## square.glb und stehen in placement.json nur als feste Körper, erkennbar an der Höhe. Jedes zweite Stück ist ein Platz, Blick nach außen.
+const ARC_HEIGHT := 0.47
+const ARC_PARTS := 9
+
 static var list: Array = []
 
 
@@ -24,6 +29,31 @@ static func build(placement: Dictionary, curb: float) -> void:
 		for side in [-1.0, 1.0]:
 			var pos: Vector3 = base + basis * Vector3(SEAT_SIDE * side, SEAT_TOP, SEAT_DEPTH)
 			list.append({"pos": pos, "front": front, "face": atan2(front.x, front.z), "taken": false})
+	_add_arcs(placement, curb)
+
+
+static func _add_arcs(placement: Dictionary, curb: float) -> void:
+	var mids: Array[Vector3] = []
+	for e: Array in placement.get("solids", []):
+		if not is_equal_approx(float(e[2]), ARC_HEIGHT) or (e[0] as Array).size() != 8:
+			continue
+		var m := Vector3.ZERO
+		for k in 4:
+			m += Vector3(float(e[0][k * 2]), 0.0, -float(e[0][k * 2 + 1])) * 0.25
+		mids.append(m)
+	for first in range(0, mids.size() - ARC_PARTS + 1, ARC_PARTS):
+		var a := mids[first]
+		var b := mids[first + ARC_PARTS - 1]
+		var top := mids[first + floori(ARC_PARTS * 0.5)]
+		# Mitte des Kreises aus Sehne und Bogenhöhe
+		var chord := (a + b) * 0.5
+		var rise := top.distance_to(chord)
+		var radius := (a.distance_squared_to(b) * 0.25 + rise * rise) / (2.0 * rise)
+		var center := top + (chord - top).normalized() * radius
+		for k in range(1, ARC_PARTS, 2):
+			var spot := mids[first + k]
+			var front := (spot - center).normalized()
+			list.append({"pos": Vector3(spot.x, curb + SEAT_TOP, spot.z) + front * SEAT_DEPTH, "front": front, "face": atan2(front.x, front.z), "taken": false})
 
 
 ## Freier Platz, der am nächsten liegt (innerhalb `radius`), sonst leeres Dictionary.

@@ -8,9 +8,9 @@ extends RefCounted
 ## Marker (leere `Node3D`): `Muzzle` (Mündung bzw. Spitze/Schlagpunkt), `Grip` (rechte Hand, = Ursprung), `Support` (linke Hand,
 ## bei Einhandwaffen nur ein Vorschlag), `EjectPort` (Auswurf). Bewegliche Teile: `Slide`, `Hammer`, `Cylinder`, `Pump`, `Bolt`, `Mag`
 ## (nur die, die die Waffe hat). Die Hand verschiebt sie für Rückstoß, Repetieren und Nachladen.
-## Meta am Wurzelknoten: `weapon_id`, `tris` (Dreiecke), `parts` (Meshes), `kind` ("pistol", "revolver", "long", "melee", "knife").
+## Meta am Wurzelknoten: `weapon_id`, `tris` (Dreiecke), `parts` (Meshes), `kind` ("pistol", "revolver", "long", "melee", "knife", "fist").
 
-const IDS := ["pistol", "revolver", "shotgun", "smg", "bat", "knife"]
+const IDS := ["pistol", "revolver", "shotgun", "smg", "bat", "knife", "crowbar", "plank", "broken_bottle", "knuckles"]
 
 # Farben (Metall dunkel gebläut, Polymer fast schwarz, Holz warm); das Alpha trägt die Materialart
 const STEEL := Color(0.17, 0.18, 0.2, ModelKit.METAL)
@@ -46,6 +46,14 @@ static func build(id: String) -> Node3D:
 			root = _bat()
 		"knife":
 			root = _knife()
+		"crowbar":
+			root = _crowbar()
+		"plank":
+			root = _plank()
+		"broken_bottle":
+			root = _broken_bottle()
+		"knuckles":
+			root = _knuckles()
 		_:
 			return null
 	root.name = "Weapon_" + id
@@ -372,3 +380,102 @@ static func _knife() -> Node3D:
 	_marker(root, "EjectPort", Vector3.ZERO)
 	root.set_meta("kind", "knife")
 	return root
+
+
+# --- Brechstange, Holzlatte, abgebrochene Flasche, Schlagring (Auftrag 56) ---
+
+const PAINT_BLUE := Color(0.1, 0.17, 0.3, ModelKit.METAL)
+const GLASS_GREEN := Color(0.2, 0.42, 0.24, ModelKit.METAL)
+const GLASS_EDGE := Color(0.5, 0.72, 0.56, ModelKit.METAL)
+const NAIL := Color(0.5, 0.48, 0.45, ModelKit.METAL)
+const PLANK_RAW := Color(0.36, 0.25, 0.155, ModelKit.WOOD)
+const PLANK_WET := Color(0.24, 0.165, 0.1, ModelKit.WOOD)
+
+
+static func _finish(root: Node3D, tip: float, support := 0.0, kind := "melee") -> Node3D:
+	_marker(root, "Muzzle", Vector3(0, tip, 0.0))
+	_marker(root, "Grip", Vector3.ZERO)
+	_marker(root, "Support", Vector3(0, support, 0.0))
+	_marker(root, "EjectPort", Vector3.ZERO)
+	root.set_meta("kind", kind)
+	return root
+
+
+## Sechskantstahl, dunkelblau lackiert, oben der gebogene Haken mit gespaltener Klaue (zeigt nach vorn), unten der flache Meißel.
+static func _crowbar() -> Node3D:
+	var root := Node3D.new()
+	var body := ModelKit.new()
+	body.cyl(Vector3(0, 0.155, 0), 1, 0.0115, 0.51, PAINT_BLUE, 6, 0.0115, true)
+	body.cyl(Vector3(0, 0.005, 0), 1, 0.0135, 0.15, GRIP_RUBBER, 8, 0.0135, true)               # Griffband
+	body.box(Vector3(0, -0.12, -0.004), Vector3(0.024, 0.06, 0.009), STEEL_LIGHT, 0.002, Basis(Vector3.RIGHT, 0.12))
+	# Haken: vier kurze Stücke im Bogen, dann die Klaue
+	var at := Vector3(0, 0.405, 0)
+	var ang := 0.0
+	for k in 5:
+		ang += deg_to_rad(30.0)
+		var dir := Vector3(0, cos(ang), -sin(ang))
+		body.cyl(at + dir * 0.014, 1, 0.0118, 0.034, PAINT_BLUE, 6, 0.0112, true, Basis(Vector3.RIGHT, -ang))
+		at += dir * 0.026
+	var tip_dir := Vector3(0, cos(ang), -sin(ang))
+	for sx in [-1.0, 1.0]:
+		body.box(at + tip_dir * 0.022 + Vector3(0.0075 * sx, 0, 0), Vector3(0.0105, 0.05, 0.008), STEEL_LIGHT, 0.0015, Basis(Vector3.RIGHT, -ang))
+	_mesh_node(body, "Body", root)
+	return _finish(root, 0.46)
+
+
+## Raues Kantholz mit Schmalstelle zum Greifen, gesplittertem Ende und zwei krummen Nägeln.
+static func _plank() -> Node3D:
+	var root := Node3D.new()
+	var body := ModelKit.new()
+	body.box(Vector3(0, 0.045, 0), Vector3(0.032, 0.36, 0.05), PLANK_RAW, 0.003)
+	body.box(Vector3(0, 0.5, 0), Vector3(0.034, 0.56, 0.074), PLANK_RAW, 0.003)
+	body.box(Vector3(0.0172, 0.46, 0.008), Vector3(0.001, 0.4, 0.018), PLANK_WET)
+	body.box(Vector3(-0.0172, 0.52, -0.016), Vector3(0.001, 0.36, 0.012), PLANK_WET)
+	# Bruchkante: Splitter verschieden lang
+	var cuts := [[-0.027, 0.05], [-0.009, 0.085], [0.01, 0.035], [0.027, 0.066]]
+	for c in cuts:
+		body.box(Vector3(0, 0.78 + float(c[1]) * 0.5 - 0.004, float(c[0])), Vector3(0.026, float(c[1]), 0.0165), PLANK_WET.lerp(WOOD_LIGHT, 0.6), 0.004)
+	for k in 2:
+		body.cyl(Vector3(0.0, 0.66 + 0.06 * k, 0.014 - 0.03 * k), 0, 0.0022, 0.085, NAIL, 5, 0.0014, true, Basis(Vector3(0, 0, 1), 0.2 - 0.3 * k))
+	_mesh_node(body, "Body", root)
+	return _finish(root, 0.72, 0.12)
+
+
+## Flaschenhals in der Faust, darüber die Schulter und ein Kranz aus Zacken.
+static func _broken_bottle() -> Node3D:
+	var root := Node3D.new()
+	var body := ModelKit.new()
+	body.lathe(Vector3.ZERO, [[-0.075, 0.0], [-0.074, 0.0155], [-0.06, 0.0155], [-0.058, 0.0128], [0.055, 0.0135], [0.075, 0.02], [0.1, 0.034], [0.118, 0.036]], GLASS_GREEN, 9)
+	var n := 9
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		var h: float = [0.05, 0.022, 0.066, 0.03, 0.045, 0.018, 0.058, 0.026, 0.038][k]
+		var half := 0.0125
+		var out := Vector3(cos(a), 0, sin(a))
+		var tan_dir := Vector3(-sin(a), 0, cos(a))
+		var base := out * 0.036 + Vector3(0, 0.117, 0)
+		var tip := out * 0.037 + Vector3(0, 0.117 + h, 0) + tan_dir * (0.006 if k % 2 == 0 else -0.004)
+		var inner := out * 0.0325 + Vector3(0, 0.117, 0)
+		body.tri_flat(base - tan_dir * half, base + tan_dir * half, tip, GLASS_EDGE, out)
+		body.tri_flat(inner - tan_dir * half, inner + tan_dir * half, tip, GLASS_GREEN, -out)
+	_mesh_node(body, "Body", root)
+	return _finish(root, 0.16, 0.0, "knife")
+
+
+## Schlagring: vier Ringe über den Fingern, davor ein kantiger Bügel. Sitzt am Knochen des Mittelfingers (−Z zur Fingerspitze,
+## +Y zum Handrücken, +X zum kleinen Finger), nicht im Griff einer Faust.
+static func _knuckles() -> Node3D:
+	var root := Node3D.new()
+	var body := ModelKit.new()
+	var brass := Color(0.62, 0.48, 0.2, ModelKit.METAL)
+	for k in 4:
+		var x := -0.031 + 0.0285 * k
+		var y: float = [0.0, 0.002, 0.0, -0.004][k]
+		var segs := 8
+		for q in segs:
+			var a := TAU * float(q) / float(segs)
+			var c := Vector3(x + cos(a) * 0.0165, y + sin(a) * 0.0178, 0.0)
+			body.box(c, Vector3(0.0055, 0.0148, 0.011), brass, 0.001, Basis(Vector3(0, 0, 1), a))
+		body.box(Vector3(x, y + 0.0215, -0.001), Vector3(0.017, 0.0095, 0.0125), brass, 0.003)         # Schlagkante
+	_mesh_node(body, "Body", root)
+	return _finish(root, 0.03, 0.0, "fist")

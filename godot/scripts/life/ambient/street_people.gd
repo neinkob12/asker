@@ -10,6 +10,7 @@ extends Node
 ## Nutzt nur öffentliche Felder und Methoden der Figuren (`go_to`, `begin_act`, `act_time`, `stand_yaw`, `seat`, `act_pending`,
 ## `play_action`, `idle_var_target`, `layers.set_arm`).
 
+const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 const B := preload("res://scripts/life/ambient/life_balance.gd")
 const GROUP := "life_people"
 
@@ -54,6 +55,7 @@ var _rain := 0.0
 var _busker_spot := Vector3.ZERO
 var _sway_t := 0.0
 var _show_pending := false
+var _scared_until := 0.0                  # so lange kommt niemand Neues dazu (jemand ist geflohen oder verletzt)
 
 
 func setup(sys: Node) -> void:
@@ -69,6 +71,7 @@ func setup(sys: Node) -> void:
 	_busker_spot = _snap(origin + Vector3(-9.0, 0.0, 9.0))
 	var args: Dictionary = game.get("args") if game.get("args") != null else {}
 	_show_pending = String(args.get("leute", "1")) == "zeigen"       # Bilder: Musiker und Gruppe gleich am Start
+	FigureReserve.register(game, "leben", self, B.PEOPLE_RESERVE, 7000)   # beim Laden bauen, nicht erst beim ersten Auftritt
 
 
 func _exit_tree() -> void:
@@ -78,7 +81,7 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------------------------------------ Orte
 
 func _snap(p: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(_map, p) if _map.is_valid() else p
+	return NavPoints.closest(_map, p) if _map.is_valid() else p
 
 
 func _load_shops() -> void:
@@ -122,6 +125,19 @@ func _load_cafes() -> void:
 				seats.append({"pos": pos, "front": front, "face": atan2(front.x, front.z), "taken": false})
 		if not seats.is_empty():
 			cafe_sets.append({"table": t, "seats": seats})
+	# Auftrag 56: Die Tische vor den Lokalen kommen aus den Ladenfronten (Knoten der Gruppe `shop_fronts`, Feld `tables`).
+	var fronts := get_tree().get_first_node_in_group("shop_fronts")
+	if fronts != null:
+		(fronts.get("guests") as Array).clear()
+	for t: Array in (fronts.get("tables") if fronts != null else []):
+		var table := Vector3(float(t[0]), 0.0, float(t[1]))
+		var pair := []
+		for q: Array in t[2]:
+			var c := Vector3(float(q[0]), 0.0, float(q[1]))
+			var ahead := (table - c).normalized()
+			pair.append({"pos": Vector3(c.x, _snap(c).y + Seats.SEAT_TOP, c.z), "front": ahead, "face": atan2(ahead.x, ahead.z), "taken": false})
+		cafe_sets.append({"table": table, "seats": pair})
+		(fronts.get("guests") as Array).append(pair)        # Auftrag 56: Wo jemand sitzt, lässt sich der Stuhl nicht wegtragen
 
 
 # ------------------------------------------------------------------------------------------------ Planung
@@ -202,7 +218,9 @@ func _plan() -> void:
 		if over or wrong_time or (rainy and e.kind != "delivery") or _dist(e.ped.global_position, pp) > B.PEOPLE_RANGE * 1.6:
 			_send_away(e)
 	_cull(pp)
-	if entries.size() >= B.PEOPLE_BUDGET or rainy:
+	# Auftrag 56: Wer flieht, wird ein gewöhnlicher Passant und machte seinen Platz frei; bei einer Schießerei kam deshalb alle zwei Sekunden
+	# jemand Neues dazu (40 Figuren in 50 s), der sofort auch floh. Darum Pause nach einem Schreck, und Geflohene zählen mit.
+	if entries.size() + orphans.size() >= B.PEOPLE_BUDGET or rainy or _time < _scared_until:
 		return
 	# Neues: höchstens eine Sache je Durchgang, damit nicht alles auf einmal erscheint
 	if _try_cafe(pp) or _try_group(pp) or _try_smoker(pp) or _try_waiter(pp) or _try_busker(pp) or _try_drunk(pp) or _try_delivery(pp):
@@ -216,13 +234,11 @@ func _busker_tonight() -> bool:
 # ------------------------------------------------------------------------------------------------ Figuren
 
 func _make_ped(pos: Vector3) -> Pedestrian:
-	var ped := Pedestrian.new()
 	_counter += 1
+	# Auftrag 56: fertig gebaut aus dem Vorrat (eine Gruppe von drei kostete sonst drei Bauten in einem Bild)
+	var ped := FigureReserve.civilian(game, "leben", self, 7000 + _counter * 17, pos)
 	ped.name = "Leben%d" % _counter
-	add_child(ped)
-	ped.setup(7000 + _counter * 17)
 	ped.add_to_group(GROUP)
-	ped.global_position = pos
 	stats["spawned"] += 1
 	return ped
 
@@ -318,7 +334,7 @@ func _try_group(pp: Vector3) -> bool:
 	var center := Vector3.ZERO
 	var found := false
 	for i in 12:
-		var p := NavPoints.random_point(_map)
+		var p := NavPoints.random_point_near(_map, pp, 24.0, 150.0)
 		if _spawn_ok(p, pp) and _dist(p, pp) > 24.0 and _free_of_extras(p, 6.0):
 			center = p
 			found = true
@@ -869,6 +885,7 @@ func _drop(e: Extra, release: bool) -> void:
 			if int(e.ped.state) == Pedestrian.State.SIT:
 				e.ped._leave_seat_now()
 			stats["released"] += 1
+			_scared_until = _time + B.PEOPLE_SCARED_PAUSE
 			orphans.append({"ped": e.ped, "born": _time})
 		else:
 			e.ped.queue_free()

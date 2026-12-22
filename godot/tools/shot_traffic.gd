@@ -90,8 +90,8 @@ func _run() -> void:
 			var s := 0.0
 			while s < net.length[lane]:
 				var p := net.pos_at(lane, s)
-				var m := maxf(absf(p.x), absf(p.y))
-				if m > net.half - 35.0 and m < net.half - 25.0:
+				var m := WorldArea.rim_distance(Vector3(p.x, 0.0, p.y))
+				if m > 25.0 and m < 35.0:
 					var outward := Vector2(signf(p.x), 0.0) if absf(p.x) > absf(p.y) else Vector2(0.0, signf(p.y))
 					var q := p + outward * 30.0
 					await _take(Vector3(p.x, 2.2, p.y), Vector3(q.x, 0.8, q.y), out + "_rand.png")

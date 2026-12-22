@@ -1,15 +1,16 @@
 class_name WantedHud
 extends CanvasLayer
-## Anzeige der Fahndung (Auftrag 55, Strang `wanted`), im Glas-Look wie die anderen Anzeigen: fünf Sterne oben in der Mitte
-## (gefüllt bis zur Stufe, blinkend, solange eine Streife den Täter erkennt), darunter „GESUCHT“, und ab Stufe 3 ein Pfeil am
-## Bildrand, der zur nächsten Streife zeigt. Liegt über dem Bestand-HUD (`hud.gd` bleibt unberührt). Kennt nur die Welt-Lage,
+## Anzeige der Fahndung (Auftrag 55, Strang `wanted`; Aussehen neu mit 56, Strang `hud`): fünf Sterne oben rechts, frei auf dem Bild.
+## Gefüllt bis zur Stufe, der Rest als Umriss; ein neuer Stern springt auf. Solange eine Streife den Täter erkennt, wechselt das Leuchten
+## zwischen Weiß und Gold; suchen sie nur noch, blinken die Sterne langsam aus und ein. Daneben steht kurz „GESUCHT“ bzw. „SIE SUCHEN DICH“.
+## Ab Stufe 3 zeigt ein Pfeil zur nächsten Streife. Liegt über dem Bestand-HUD (`hud.gd` bleibt unberührt). Kennt nur die Welt-Lage,
 ## die das System ihr gibt (`set_state`).
 
 const B := preload("res://scripts/wanted/wanted_balance.gd")
-const STAR := "★"
 const GOLD := Color(1.0, 0.82, 0.25)
 const RED := Color(1.0, 0.3, 0.25)
-const DIM := Color(1, 1, 1, 0.22)
+const TEXT_HOLD := 4.0                  # so lange steht der Text nach einem Wechsel der Lage
+const DIM := Color(1, 1, 1, 0.42)
 
 var level := 0
 var seen := false                       # eine Streife erkennt den Täter gerade
@@ -18,8 +19,9 @@ var target := Vector3.ZERO              # Weltpunkt der nächsten Streife (Pfeil
 var show_arrow := false
 var camera: Camera3D
 
-var _panel: PanelContainer
-var _stars: Array[Label] = []
+var _panel: VBoxContainer
+var _stars: Array[Star] = []
+var _text_left := 0.0
 var _text: Label
 var _arrow: Control
 var _t := 0.0
@@ -30,24 +32,31 @@ func setup(cam: Camera3D) -> void:
 	camera = cam
 	layer = 12
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_panel = Glass.panel(Glass.BG, 14, 10)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
+	_panel = VBoxContainer.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_theme_constant_override("separation", 2)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 1)
+	_text = UiStyle.text("GESUCHT", 19, UiStyle.WHITE, UiStyle.F.NUM)
+	_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_text)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(6, 0)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
 	for i in 5:
-		var l := Glass.label(STAR, B.STAR_SIZE, DIM)
+		var l := Star.new()
+		l.modulate = DIM
 		row.add_child(l)
 		_stars.append(l)
-	_text = Glass.label("GESUCHT", 12, RED)
-	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(row)
-	v.add_child(_text)
-	_panel.add_child(v)
+	_panel.add_child(row)
 	add_child(_panel)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_panel.offset_left -= UiStyle.MARGIN - 4.0
+	_panel.offset_right -= UiStyle.MARGIN - 4.0
 	_panel.offset_top = B.HUD_TOP
 	_panel.visible = false
 	_arrow = Control.new()
@@ -57,12 +66,19 @@ func setup(cam: Camera3D) -> void:
 	add_child(_arrow)
 
 
+func panel_rect() -> Rect2:
+	return _panel.get_global_rect()
+
+
 func set_state(new_level: int, is_seen: bool, is_searching: bool) -> void:
 	# Unverändert: nichts neu setzen (das Blinken der Sterne läuft in `_process` weiter). Die Lage kommt vom System bei jedem
 	# Physik-Schritt und bei jedem Stufenwechsel, nicht erst im Zeichentakt, sonst hinkt die Anzeige (und jede Prüfung, die nur
 	# Physik-Schritte abwartet) um ein Bild hinterher.
 	if _applied and new_level == level and is_seen == seen and is_searching == searching:
 		return
+	var old := level
+	if not _applied or is_seen != seen or new_level != level:
+		_text_left = TEXT_HOLD
 	_applied = true
 	level = new_level
 	seen = is_seen
@@ -73,6 +89,9 @@ func set_state(new_level: int, is_seen: bool, is_searching: bool) -> void:
 		return
 	for i in 5:
 		_stars[i].modulate = GOLD if i < level else DIM
+		_stars[i].lit = i < level
+		if i < level and i >= old:
+			_stars[i].pop()
 	_text.text = "GESUCHT" if seen else ("SIE SUCHEN DICH" if searching else "GESUCHT")
 
 
@@ -85,15 +104,28 @@ func panel_visible() -> bool:
 	return _panel != null and _panel.visible
 
 
+## Rückt die Sterne um so viele Pixel vom rechten Rand weg (das Handy ist offen).
+func shift_by(px: float) -> void:
+	_panel.offset_right = -UiStyle.MARGIN + 4.0 - px
+	_panel.offset_left = _panel.offset_right - _panel.get_combined_minimum_size().x
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if level <= 0:
 		return
 	if seen:
-		# blinkende Sterne, solange eine Streife den Täter erkennt
-		var k := 0.55 + 0.45 * absf(sin(_t * 6.0))
+		# erkannt: die Sterne leuchten im Wechsel gold und weiß
+		var k := absf(sin(_t * 6.0))
 		for i in level:
-			_stars[i].modulate = Color(GOLD.r, GOLD.g * k, GOLD.b * k)
+			_stars[i].modulate = GOLD.lerp(Color.WHITE, k * 0.75)
+	elif searching:
+		# niemand sieht ihn: sie blinken langsam aus
+		var k := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * 3.6))
+		for i in level:
+			_stars[i].modulate = Color(GOLD, k)
+	_text_left = maxf(_text_left - delta, 0.0)
+	_text.modulate.a = clampf(_text_left * 2.0, 0.0, 1.0)
 	_arrow.queue_redraw()
 
 
@@ -140,10 +172,39 @@ func _draw_arrow() -> void:
 		return
 	var p: Vector2 = arrow_state["pos"]
 	var dir: Vector2 = arrow_state["dir"]
-	var side := Vector2(-dir.y, dir.x)
-	var pts := PackedVector2Array([p + dir * 14.0, p - dir * 10.0 + side * 11.0, p - dir * 10.0 - side * 11.0])
-	_arrow.draw_colored_polygon(pts, Color(0.25, 0.45, 1.0, 0.92))
-	_arrow.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(1, 1, 1, 0.8), 2.0)
+	p = MapMath.ring_point(_arrow.size, dir)          # gezeichnet auf dem Ring um die Mitte, frei von den Ecken
+	MapDraw.arrow(_arrow, p, dir, 12.0, UiStyle.LAW)
+	HudIcons.draw(_arrow, "cop", p - dir * 24.0, 22.0, UiStyle.LAW)
 
 
 var arrow_state := {}                   # letzte gezeichnete Lage des Pfeils (für Prüfungen), leer = kein Pfeil
+
+
+
+## Ein Stern: gefüllt oder als Umriss; `pop` lässt ihn beim Dazukommen groß aufspringen.
+class Star extends Control:
+	var lit := false:
+		set(v):
+			if v != lit:
+				lit = v
+				queue_redraw()
+	var grow := 0.0
+	var _tween: Tween
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(B.STAR_SIZE + 2, B.STAR_SIZE + 4)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func pop() -> void:
+		if not is_inside_tree():
+			return
+		if _tween:
+			_tween.kill()
+		_tween = create_tween()
+		_tween.tween_method(func(v: float) -> void:
+			grow = v
+			queue_redraw(), 1.0, 0.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+
+	func _draw() -> void:
+		var s := float(B.STAR_SIZE) * (1.0 + grow * 1.1)
+		HudIcons.draw(self, "star" if lit else "star_ring", size * 0.5, s, Color.WHITE if lit else Color(1, 1, 1, 1), 0.6)

@@ -11,7 +11,8 @@ signal quit_requested
 
 const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W treten, S bremsen, A D lenken)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        F5   Notfall-Reset"
 
-const PAUSE_WIDTH := 480.0       # Breite des Pausenmenüs: zwei Knöpfe nebeneinander
+const HUD_SIZES := [1.0, 1.15, 0.85]
+const COLUMN := 300.0             # Breite einer Spalte im Pausenmenü
 
 var player: Player
 var kind := ""                  # "", pause, trade, shop, confirm, keys
@@ -19,21 +20,14 @@ var root: Control
 var dim: ColorRect
 var session: TradeSession
 var ped: Node3D
-var _price_slider: HSlider
-var _price_label: Label
-var _sum_label: Label
-var _line_label: Label
-var _buttons_box: Container
-var _sell_button: Button
-var _counter_button: Button
-var _packs := 1
-var _packs_label: Label
-var _shop_msg: Label
-var _shop_info: Label
+var trade: TradePanel            # offenes Verhandlungsfenster
+var shop: ShopPanel              # offener Einkauf
 var _open_frames := 0
 ## Zusätzliche Schalter im Pausenmenü, von Systemen angemeldet (`add_pause_toggle`): {label, get, set}
 var pause_toggles: Array = []
 var pause_pages: Array = []            # eigene Seiten im Pausenmenü (add_pause_page)
+var home_fn := Callable()              # Auftrag 56: im Hauptmenü führt „Zurück“ dorthin statt ins Pausenmenü
+var live := false                      # Auftrag 56: hinter dem Hauptmenü läuft das Spiel weiter
 var build_stamp := ""                  # Stand des Spiels (Kurzname des Commits), unten im Pausenmenü
 
 
@@ -47,7 +41,7 @@ func _ready() -> void:
 	add_child(root)
 	dim = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.35)
+	dim.color = Color(UiStyle.INK, 0.62)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(dim)
 	root.visible = false
@@ -67,7 +61,8 @@ func _show(new_kind: String) -> void:
 	kind = new_kind
 	root.visible = true
 	_open_frames = 0
-	get_tree().paused = true
+	dim.color.a = 0.2 if live else 0.62
+	get_tree().paused = not live
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if player:
 		player.input_enabled = false
@@ -98,7 +93,7 @@ func _unpause_soon() -> void:
 
 
 func _apply_unpause() -> void:
-	get_tree().paused = kind != ""
+	get_tree().paused = kind != "" and not live
 
 
 func _centered(content: Control, width: float, anchor := "center") -> PanelContainer:
@@ -106,6 +101,21 @@ func _centered(content: Control, width: float, anchor := "center") -> PanelConta
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.custom_minimum_size = Vector2(width, 0)
 	p.add_child(content)
+	if anchor == "right" or anchor == "left":
+		# Auftrag 56: kein Kasten, sondern ein Schatten vom Rand, auf dem der Inhalt frei steht. Rechts Gespräche und Einkauf, links das
+		# Pausenmenü mit seinen Seiten
+		var clear_style := StyleBoxEmpty.new()
+		clear_style.set_content_margin_all(14)
+		p.add_theme_stylebox_override("panel", clear_style)
+		var shade := Panel.new()
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shade.add_theme_stylebox_override("panel", UiStyle.scrim(anchor, 0.97))
+		shade.set_anchors_preset(Control.PRESET_RIGHT_WIDE if anchor == "right" else Control.PRESET_LEFT_WIDE)
+		if anchor == "right":
+			shade.offset_left = -(width + 60.0) * 2.3
+		else:
+			shade.offset_right = (width + 60.0) * 1.75
+		root.add_child(shade)
 	root.add_child(p)
 	match anchor:
 		"right":
@@ -114,6 +124,11 @@ func _centered(content: Control, width: float, anchor := "center") -> PanelConta
 			p.grow_vertical = Control.GROW_DIRECTION_BOTH
 			p.offset_left -= 60
 			p.offset_right -= 60
+		"left":
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
+			p.grow_vertical = Control.GROW_DIRECTION_BOTH
+			p.offset_left += 60
+			p.offset_right += 60
 		_:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 			p.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -135,6 +150,10 @@ func _refit(p: PanelContainer, anchor: String) -> void:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 			p.offset_left -= 60
 			p.offset_right -= 60
+		elif anchor == "left":
+			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
+			p.offset_left += 60
+			p.offset_right += 60
 		else:
 			p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 
@@ -193,12 +212,12 @@ func _open_pause_page(entry: Dictionary) -> void:
 	kind = "page"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(Glass.label(String(entry["label"]), 28))
+	v.add_child(UiStyle.text(String(entry["label"]).to_upper(), 44, UiStyle.WHITE, UiStyle.F.TITLE))
 	var content: Variant = (entry["build"] as Callable).call()
 	if content is Control:
 		v.add_child(content as Control)
-	v.add_child(_btn("Zurück", open_pause_again))
-	_centered(v, float(entry["width"]))
+	v.add_child(_back())
+	_centered(v, float(entry["width"]), "left")
 
 
 # --- Pausenmenü ---
@@ -208,18 +227,45 @@ func open_pause() -> void:
 		return
 	_clear()
 	_show("pause")
+	# Links die großen Einträge, daneben die Einstellungen; beide Spalten wachsen nach unten mit jedem System, das etwas anmeldet
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	var t := Glass.label("Pause", 30)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var sub := Glass.label("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 14, Glass.DIM)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(_btn("Weiter", close))
-	# Schalter und Seiten stehen zu zweit nebeneinander: Mit jedem System kam ein Knopf dazu, untereinander ragte das Menü in
-	# kleinen Fenstern (etwa im Spiel-Reiter des Editors) oben und unten aus dem Bild.
-	var switches: Array = [_btn("Tasten", open_keys)]
+	v.add_theme_constant_override("separation", 0)
+	v.add_child(UiStyle.text("PAUSE", 72, UiStyle.WHITE, UiStyle.F.TITLE))
+	v.add_child(UiStyle.text("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 18, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 22)
+	v.add_child(gap)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 56)
+	v.add_child(columns)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(COLUMN, 0)
+	left.add_theme_constant_override("separation", 0)
+	columns.add_child(left)
+	left.add_child(_entry("Weiter", close))
+	left.add_child(_entry("Tasten", open_keys))
+	for pg in pause_pages:
+		var page: Dictionary = pg
+		left.add_child(_entry(String(page["label"]), func() -> void: _open_pause_page(page)))
+	left.add_child(_entry("Neues Spiel", open_confirm_new))
+	left.add_child(_entry("Beenden", func() -> void: quit_requested.emit()))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(COLUMN, 0)
+	right.add_theme_constant_override("separation", 2)
+	columns.add_child(right)
+	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
+	for sw in _make_switches():
+		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+		right.add_child(sw as Button)
+	if build_stamp != "":
+		v.add_child(gap.duplicate())
+		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))
+	_centered(v, COLUMN * 2.0 + 56.0, "left")
+
+
+## Die Schalter der Einstellungen (Pausenmenü und Hauptmenü).
+func _make_switches() -> Array:
+	var switches: Array = []
 	var tips := _btn("Hinweise: %s" % ("an" if GameState.tips_enabled else "aus"), func() -> void: pass)
 	tips.pressed.connect(func() -> void:
 		GameState.tips_enabled = not GameState.tips_enabled
@@ -235,6 +281,13 @@ func open_pause() -> void:
 		Sfx.ambience_enabled = not Sfx.ambience_enabled
 		amb.text = "Straßenkulisse: %s" % ("an" if Sfx.ambience_enabled else "aus"))
 	switches.append(amb)
+	var ui := _btn("Anzeige: %s" % _hud_size_text(), func() -> void: pass)            # Auftrag 56: Größe aller Anzeigen
+	ui.pressed.connect(func() -> void:
+		var h: Hud = get_parent().get("hud")
+		if h != null:
+			h.set_user_scale(HUD_SIZES[(HUD_SIZES.find(h.user_scale) + 1) % HUD_SIZES.size()])
+			ui.text = "Anzeige: %s" % _hud_size_text())
+	switches.append(ui)
 	for tg in pause_toggles:
 		var entry: Dictionary = tg
 		var tb := _btn(_toggle_text(entry), func() -> void: pass)
@@ -246,31 +299,38 @@ func open_pause() -> void:
 				(entry["set"] as Callable).call((int((entry["get"] as Callable).call()) + 1) % stages.size())
 			tb.text = _toggle_text(entry))
 		switches.append(tb)
-	_pause_rows(v, switches)
-	var pages: Array = []
-	for pg in pause_pages:
-		var page: Dictionary = pg
-		pages.append(_btn(String(page["label"]), func() -> void: _open_pause_page(page)))
-	_pause_rows(v, pages)
-	_pause_rows(v, [_btn("Neues Spiel", open_confirm_new), _btn("Beenden", func() -> void: quit_requested.emit())])
-	if build_stamp != "":
-		var stamp := Glass.label("Stand %s" % build_stamp, 12, Glass.DIM)
-		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(stamp)
-	_centered(v, PAUSE_WIDTH)
+	return switches
 
 
-## Legt Knöpfe zu zweit nebeneinander in `box`, beide gleich breit; bleibt einer übrig, bekommt er die ganze Zeile.
-func _pause_rows(box: VBoxContainer, buttons: Array) -> void:
-	var row: HBoxContainer = null
-	for b in buttons:
-		if row == null or row.get_child_count() >= 2:
-			row = HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			box.add_child(row)
-		var c := b as Control
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(c)
+## Einstellungen als eigene Seite (Hauptmenü, Auftrag 56): Schalter in zwei Spalten.
+func open_settings() -> void:
+	_open_pause_page({"label": "Einstellungen", "width": COLUMN * 2.0 + 40.0, "build": func() -> Control:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 24)
+		grid.add_theme_constant_override("v_separation", 2)
+		for sw in _make_switches():
+			(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+			(sw as Button).custom_minimum_size.x = COLUMN
+			grid.add_child(sw as Button)
+		return grid})
+
+
+## Großer Eintrag im Pausenmenü: nur Schrift, beim Zeigen eine helle Fläche.
+func _entry(text: String, cb: Callable) -> Button:
+	var b := _btn(text, cb, 28)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font", UiStyle.font(UiStyle.F.TITLE))
+	var rest := StyleBoxEmpty.new()
+	rest.content_margin_left = 0
+	b.add_theme_stylebox_override("normal", rest)
+	b.custom_minimum_size.y = 44
+	return b
+
+
+func _hud_size_text() -> String:
+	var h: Hud = get_parent().get("hud")
+	return "%d %%" % roundi((h.user_scale if h != null else 1.0) * 100.0)
 
 
 ## Kurzname des Standes, mit dem das Spiel gestartet wurde (die ersten sieben Zeichen des Git-Commits). So sieht man im
@@ -305,17 +365,30 @@ func open_keys() -> void:
 	kind = "keys"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(Glass.label("Tasten", 28))
+	v.add_child(UiStyle.text("TASTEN", 44, UiStyle.WHITE, UiStyle.F.TITLE))
 	var keys_text := KEYS_TEXT
 	for line in Controls.help_lines:
 		keys_text += "\n" + line
-	v.add_child(Glass.label(keys_text, 17))
-	v.add_child(_btn("Zurück", open_pause_again))
-	_centered(v, 560)
+	var roll := ScrollContainer.new()                    # mit jedem System kommen Tasten dazu: die Liste rollt, Titel und „Zurück“ bleiben stehen
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.custom_minimum_size = Vector2(0, clampf(root.get_viewport_rect().size.y - 190.0, 200.0, 900.0))
+	roll.add_child(KeyList.new(keys_text))
+	v.add_child(roll)
+	v.add_child(_back())
+	_centered(v, 1090, "left")
+
+
+func _back() -> Button:
+	var b := _btn("Zurück", open_pause_again)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return b
 
 
 func open_pause_again() -> void:
 	kind = ""
+	if home_fn.is_valid():
+		home_fn.call()
+		return
 	open_pause()
 
 
@@ -326,23 +399,26 @@ func open_confirm_new() -> void:
 	kind = "confirm"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	v.add_child(Glass.label("Neues Spiel anfangen?", 26))
-	v.add_child(Glass.label("Dein Fortschritt (Geld, Ware, Stammkunden) wird gelöscht.", 16, Glass.DIM))
+	v.add_child(UiStyle.text("NEUES SPIEL ANFANGEN?", 44, UiStyle.WHITE, UiStyle.F.TITLE))
+	var what := Glass.label("Du fängst bei null an. Dein letzter Stand liegt danach unter „Spielstände“ als „Vorheriger Stand“.", 16, Glass.DIM)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(what)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	var yes := _btn("Ja, neu anfangen", func() -> void:
 		close()
 		new_game_requested.emit())
-	var no := _btn("Nein", close)
+	var no := _btn("Nein", open_pause_again if home_fn.is_valid() else close)
 	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(yes)
 	h.add_child(no)
 	v.add_child(h)
-	_centered(v, 440)
+	_centered(v, 440, "left")
 
 
 # --- Handel ---
+# Seit Auftrag 56 stehen die Fenster in scripts/deal/trade_panel.gd (Verhandeln) und shop_panel.gd (Einkauf).
 
 func open_trade(new_session: TradeSession, who: Node3D) -> void:
 	if kind != "":
@@ -351,112 +427,10 @@ func open_trade(new_session: TradeSession, who: Node3D) -> void:
 	ped = who
 	_clear()
 	_show("trade")
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new()
-	var nm := Glass.label(str(session.customer["name"]), 26)
-	head.add_child(nm)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	var trust: int = int(session.customer["trust"])
-	if trust >= 2:
-		head.add_child(Glass.label("Stammkunde " + "★".repeat(mini(floori(trust / 2.0), 5)), 15, Glass.MONEY_DIRTY))
-	v.add_child(head)
-	_line_label = Glass.label(session.line, 18)
-	_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_line_label.custom_minimum_size = Vector2(380, 70)
-	v.add_child(_line_label)
-	var have := GameState.grams_of(Balance.PRODUCT)
-	if have <= 0:
-		var b := _btn("Tut mir leid", func() -> void: _finish_trade())
-		v.add_child(b)
-		_centered(v, 430, "right")
-		return
-	v.add_child(Glass.label("DEIN PREIS JE GRAMM", 12, Glass.DIM))
-	_price_label = Glass.label("", 30, Glass.MONEY_DIRTY)
-	v.add_child(_price_label)
-	_price_slider = HSlider.new()
-	_price_slider.min_value = Balance.PRICE_MIN
-	_price_slider.max_value = Balance.PRICE_MAX
-	_price_slider.step = 1.0
-	_price_slider.focus_mode = Control.FOCUS_NONE
-	_price_slider.custom_minimum_size = Vector2(380, 26)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Glass.ACCENT
-	fill.set_corner_radius_all(3)
-	fill.content_margin_top = 3
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(1, 1, 1, 0.14)
-	track.set_corner_radius_all(3)
-	track.content_margin_top = 3
-	_price_slider.add_theme_stylebox_override("slider", track)
-	_price_slider.add_theme_stylebox_override("grabber_area", fill)
-	_price_slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	v.add_child(_price_slider)
-	var presets := session.preset_prices()
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	for key in ["cheap", "fair", "expensive"]:
-		var label := {"cheap": "Billig", "fair": "Fair", "expensive": "Teuer"}[key] as String
-		var price: float = presets[key]
-		var b := _btn("%s  %d €" % [label, int(price)], func() -> void: _price_slider.value = price, 16)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(b)
-	v.add_child(hb)
-	_sum_label = Glass.label("", 16, Glass.DIM)
-	v.add_child(_sum_label)
-	_buttons_box = HBoxContainer.new()
-	_buttons_box.add_theme_constant_override("separation", 8)
-	_sell_button = _btn("Verkaufen", _on_offer)
-	_sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_buttons_box.add_child(_sell_button)
-	_counter_button = _btn("Passt", _on_accept_counter)
-	_counter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_counter_button.visible = false
-	_buttons_box.add_child(_counter_button)
-	var cancel := _btn("Weggehen", func() -> void: _finish_trade())
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_buttons_box.add_child(cancel)
-	v.add_child(_buttons_box)
-	_price_slider.value_changed.connect(func(_x: float) -> void: _refresh_trade())
-	_price_slider.value = clampf(session.want(), Balance.PRICE_MIN, Balance.PRICE_MAX)
-	_refresh_trade()
-	_centered(v, 430, "right")
-
-
-func _refresh_trade() -> void:
-	if session == null or _price_slider == null:
-		return
-	var p := _price_slider.value
-	_price_label.text = "%d € / g" % int(p)
-	_sum_label.text = "%d g × %d € = %s     Ware danach: %d g" % [session.amount, int(p), Glass.euro(p * session.amount), maxi(GameState.grams_of(Balance.PRODUCT) - session.amount, 0)]
-
-
-func _on_offer() -> void:
-	var res := session.offer(_price_slider.value)
-	_after_offer(res)
-
-
-func _on_accept_counter() -> void:
-	_after_offer(session.accept_counter())
-
-
-func _after_offer(res: Dictionary) -> void:
-	_line_label.text = str(res["line"])
-	match res["kind"]:
-		"deal":
-			Sfx.play("cash")
-			_finish_trade()
-		"counter":
-			_counter_button.visible = true
-			_counter_button.text = "Passt  %d €" % int(res["price"])
-			Sfx.play("deny", -6.0)
-		_:
-			Sfx.play("deny")
-			_sell_button.disabled = true
-			_counter_button.visible = false
-			(_buttons_box.get_child(_buttons_box.get_child_count() - 1) as Button).text = "Okay"
+	trade = TradePanel.new(session)
+	trade.done.connect(_finish_trade)
+	var box := _centered(trade, 470, "right")
+	trade.layout_changed.connect(func() -> void: _refit(box, "right"))
 
 
 func _finish_trade() -> void:
@@ -464,72 +438,22 @@ func _finish_trade() -> void:
 	var p := ped
 	session = null
 	ped = null
+	trade = null
 	close()
 	trade_finished.emit(s, p)
 
 
-# --- Hein ---
+# --- Hein und die anderen Lieferanten ---
 
-func open_shop(who: Node3D) -> void:
+func open_shop(who: Node3D, supplier := "hein") -> void:
 	if kind != "":
 		return
 	ped = who
-	_packs = 1
 	_clear()
 	_show("shop")
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	v.add_child(Glass.label("Hein", 28))
-	var l := Glass.label("„Na, was brauchst du? Gras, frisch rein. Nur Schwarzgeld, du weißt ja.“", 17)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(380, 56)
-	v.add_child(l)
-	_shop_info = Glass.label("", 15, Glass.DIM)
-	v.add_child(_shop_info)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var minus := _btn("−", func() -> void: _set_packs(_packs - 1))
-	var plus := _btn("+", func() -> void: _set_packs(_packs + 1))
-	_packs_label = Glass.label("", 22, Glass.GOODS)
-	_packs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_packs_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(minus)
-	row.add_child(_packs_label)
-	row.add_child(plus)
-	v.add_child(row)
-	_shop_msg = Glass.label("", 15, Glass.DANGER)
-	v.add_child(_shop_msg)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	var buy := _btn("Kaufen", _on_buy)
-	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var leave := _btn("Tschüss", close)
-	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb.add_child(buy)
-	hb.add_child(leave)
-	v.add_child(hb)
-	_set_packs(1)
-	_centered(v, 430, "right")
-
-
-func _set_packs(n: int) -> void:
-	_packs = clampi(n, 1, Balance.DEALER_PACK_MAX)
-	_packs_label.text = "%d × %d g  =  %s" % [_packs, Balance.DEALER_PACK, Glass.euro(Shop.pack_price() * _packs)]
-	_shop_info.text = "%d € je Gramm (auf der Straße gehen ca. %d €)     Schwarz: %s     Ware: %d g" % [int(Balance.DEALER_PRICE), int(GameState.street_price()), Glass.euro(GameState.dirty), GameState.total_grams()]
-
-
-func _on_buy() -> void:
-	var res := Shop.buy(_packs)
-	if res["ok"]:
-		Sfx.play("buy")
-		_shop_msg.text = ""
-		_shop_msg.add_theme_color_override("font_color", Glass.MONEY_CLEAN)
-		_shop_msg.text = "Gekauft."
-		_set_packs(_packs)
-	else:
-		Sfx.play("deny")
-		_shop_msg.add_theme_color_override("font_color", Glass.DANGER)
-		_shop_msg.text = str(res["reason"])
+	shop = ShopPanel.new(supplier)
+	shop.done.connect(close)
+	_centered(shop, 550, "right")
 
 
 # --- Eingabe ---
@@ -540,7 +464,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kind == "":
 			if not GameState.down or true:
 				open_pause()
-		elif kind == "keys" or kind == "page":
+		elif kind == "main":
+			pass                                                     # Auftrag 56: Hauptmenü, dahinter ist noch kein Spiel
+		elif kind == "keys" or kind == "page" or home_fn.is_valid():
 			open_pause_again()
 		elif kind == "trade":
 			_finish_trade()

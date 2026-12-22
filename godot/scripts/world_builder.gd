@@ -20,6 +20,8 @@ var phys_sources: Array = []
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
 		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
+const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
+var _arc_lamp: ArrayMesh = null
 const NO_COLLIDER := ["manhole", "drain", "bikewreck", "parasol"]
 
 
@@ -34,19 +36,21 @@ func build() -> void:
 	_add_ground()
 	_add_buildings()
 	_add_building_solids()
+	_add_occluders()
 	_add_outskirts()
 	_add_gate_and_plaza()
+	_add_shore_and_signs()
 	_add_props()
 	_add_facade_parts()
 	_add_facade_kit()
-	stats["shopfront"] = Shopfront.build(self, placement)
+	stats["shopfront"] = Shopfront.build(self, placement, stream)
+	_add_shop_fronts()
 	_add_trees()
 	Greenery.build(self, placement, stream)
 	_add_parked_cars()
 	_add_transit()
 	_add_stops()
 	_add_bounds()
-	_stream_register_statics()
 	stream.enabled = stream_on and StreamBalance.ENABLED
 	lamp_budget.enabled = stream.enabled
 	if lamp_budget.enabled and is_inside_tree():
@@ -62,25 +66,6 @@ func _make_stream() -> void:
 	stream.lights = lamp_budget
 
 
-## Feste Körper, die nur in der Nähe Kollision brauchen (Häuser, Mauerwerk, Ladenfronten); die Möbel, Baumstämme und geparkten Autos
-## melden sich beim Bauen selbst an. Boden, Fahrbahn, Gleise und Rand sind nie dabei.
-func _stream_register_statics() -> void:
-	for path in ["BuildingSolids", "BurgSolids", "Ladenfronten/ShopfrontSolid"]:
-		var body := get_node_or_null(path) as Node3D
-		if body != null:
-			stream.add_shapes_of(body)
-	# Schilder und Ladenfront-Teile: Anzeige nach Zelle
-	var fronts := get_node_or_null("Ladenfronten")
-	if fronts != null:
-		for c in fronts.get_children():
-			var mmi := c as MultiMeshInstance3D
-			if mmi != null and mmi.multimesh != null:
-				var box := StreamCells.world_xform(mmi) * mmi.multimesh.get_aabb()
-				if box.size == Vector3.ZERO:
-					continue        # Box unbekannt (ohne Bildschirm): bleibt immer sichtbar, statt in der Zelle am Ursprung zu landen
-				stream.add_visual_aabb(mmi, box)
-
-
 func _tiles(path: String, shadows: bool) -> Node3D:
 	var root := (load(path) as PackedScene).instantiate() as Node3D
 	for tile in root.get_children():
@@ -94,7 +79,6 @@ func _tiles(path: String, shadows: bool) -> Node3D:
 			if repl:
 				mesh.surface_set_material(s, repl)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.create_trimesh_collision()
 		stats["tiles"] += 1
 	add_child(root)
 	return root
@@ -110,33 +94,148 @@ func _add_buildings() -> void:
 	b.name = "Buildings"
 
 
-## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht.
+## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht. Seit Auftrag 56
+## die einzige Kollision der Häuser: Die Netze selbst (24 MB) als Kollision kosteten bei der großen Karte Sekunden beim Laden.
 func _add_building_solids() -> void:
-	add_child(Solids.prisms(placement["footprints"], 0.0, 9.0, "BuildingSolids"))
+	var holder := Node3D.new()
+	holder.name = "BuildingSolids"
+	add_child(holder)
+	var by_cell := {}
+	for ring: Array in placement["footprints"]:
+		var mid := Vector3.ZERO
+		for i in range(0, ring.size(), 2):
+			mid += Vector3(float(ring[i]), 0.0, -float(ring[i + 1]))
+		var key := StreamCells.key_of(mid / maxf(ring.size() * 0.5, 1.0))
+		if not by_cell.has(key):
+			by_cell[key] = []
+		(by_cell[key] as Array).append(ring)
+	for key: Vector2i in by_cell:
+		var rings: Array = by_cell[key]
+		var at_cell := Vector3((key.x + 0.5) * StreamBalance.CELL, 0.0, (key.y + 0.5) * StreamBalance.CELL)
+		stream.add_lazy_shapes(at_cell, func() -> void:
+			var body := Solids.prisms(rings, 0.0, 14.0, "Zelle_%d_%d" % [key.x, key.y])
+			for cs in body.get_children():
+				stream.add_shape(cs as CollisionShape3D, at_cell)
+			holder.add_child(body))
 
 
+## Verdeckungskörper (Auftrag 56, Leistung; tools/build_occluders.py): grobe Hauskörper hinter den Fassaden. Was hinter einer Häuserzeile
+## liegt, zeichnet Godot dann nicht. `-- --verdeckung=0` schaltet es ab (Vergleichsbilder).
+func _add_occluders() -> void:
+	if OS.get_cmdline_user_args().has("--verdeckung=0"):
+		return
+	var raw := FileAccess.get_file_as_bytes("res://data/occluders.bin")
+	if raw.size() < 8:
+		return
+	var n := raw.decode_u32(0) * 12
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(raw.slice(8, 8 + n).to_vector3_array(), raw.slice(8 + n).to_int32_array())
+	var node := OccluderInstance3D.new()
+	node.name = "Verdeckung"
+	node.occluder = occ
+	add_child(node)
+	if is_inside_tree():
+		get_viewport().use_occlusion_culling = true
+
+
+## Was hinter dem Rand liegt (assets/world/far.glb, tools/build_world.py): dunkle Fläche weit außen, damit dort kein Nichts ist, der Rhein
+## mit Kaimauer und das andere Ufer. Ohne Kollision, der Spieler kommt nie dorthin.
 func _add_outskirts() -> void:
-	# Dunkle Fläche weit außen, damit hinter dem Rand kein Nichts liegt.
-	var plane := MeshInstance3D.new()
-	var m := PlaneMesh.new()
-	m.size = Vector2(6000, 6000)
-	plane.mesh = m
-	plane.position = Vector3(0, -0.05, 0)
-	plane.material_override = Mats.ground("asphalt")
-	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(plane)
+	var root := (load("res://assets/world/far.glb") as PackedScene).instantiate() as Node3D
+	root.name = "Umland"
+	for c in root.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.name == "frachter":
+			_sail(mi)
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if m == null:
+				continue
+			if m.resource_name == "river":
+				var wm := ShaderMaterial.new()
+				wm.shader = Mats.shader("river")
+				mi.mesh.surface_set_material(s, wm)
+			elif Mats.world_material(m.resource_name) != null:
+				mi.mesh.surface_set_material(s, Mats.world_material(m.resource_name))
+			else:
+				mi.mesh.surface_set_material(s, Mats.flat_from(m))
+	add_child(root)
+
+
+## Das Frachtschiff zieht langsam den Rhein hinab und beginnt im Dunst von vorn (placement["barge"]: Weg in x und z).
+func _sail(ship: Node3D) -> void:
+	var way: Array = placement.get("barge", [])
+	if way.size() < 2:
+		return
+	var from := ship.position
+	var goal := from + Vector3(way[0], 0.0, way[1])
+	ship.position = from.lerp(goal, 0.45)
+	var tw := ship.create_tween()
+	tw.tween_property(ship, "position", goal, from.distance_to(goal) * 0.55 / BARGE_SPEED)
+	tw.tween_callback(func() -> void:
+		ship.position = from
+		var lap := ship.create_tween().set_loops()
+		lap.tween_property(ship, "position", goal, from.distance_to(goal) / BARGE_SPEED).from(from))
+
+
+## Rheinufer (tools/riverside.py): Poller, Leitern und Treppen an der Kaimauer, dazu das angelegte Schiff. Straßenschilder
+## (tools/street_signs.py): je Zelle ein Netz mit einem gemeinsamen Schriftbild.
+func _add_shore_and_signs() -> void:
+	var shore := (load("res://assets/world/shore.glb") as PackedScene).instantiate() as Node3D
+	shore.name = "Ufer"
+	add_child(shore)
+	for c in shore.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		_fix_prop_materials(mi.mesh as ArrayMesh)
+		if mi.name != "schiff":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_set_range(mi, StreamBalance.PROP_RANGE)
+		else:
+			_light_ship(mi.mesh as ArrayMesh)
+	var signs := (load("res://assets/world/street_signs.glb") as PackedScene).instantiate() as Node3D
+	signs.name = "Strassenschilder"
+	add_child(signs)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/world/street_signs.png")
+	mat.roughness = 0.6
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for c in signs.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set_range(mi, StreamBalance.STREET_SIGN_RANGE)
+
+
+## Auftrag 56: Abends brennt im Ausflugsschiff Licht. Die Fenster stecken alle im Material "glass"; es wird nur für das Schiff kopiert.
+func _light_ship(mesh: ArrayMesh) -> void:
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null or m.resource_name != "glass":
+			continue
+		var lit := m.duplicate() as StandardMaterial3D
+		lit.emission = Color(1.0, 0.72, 0.38)
+		Mats.register_emissive(lit, 0.0, 1.1)
+		mesh.surface_set_material(s, lit)
 
 
 func _add_bounds() -> void:
-	var h: float = placement["bounds"] + 1.0
+	var area := WorldArea.RECT.grow(1.0)
+	var mid := area.get_center()
 	var body := StaticBody3D.new()
 	body.name = "Bounds"
 	for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(2, 60, 2.0 * h) if dir.x != 0 else Vector3(2.0 * h, 60, 2)
+		box.size = Vector3(2, 60, area.size.y) if dir.x != 0 else Vector3(area.size.x, 60, 2)
 		cs.shape = box
-		cs.position = dir * (h + 1.0) + Vector3(0, 25, 0)
+		cs.position = Vector3(mid.x, 25, mid.y) + dir * ((area.size.x if dir.x != 0 else area.size.y) * 0.5 + 1.0)
 		body.add_child(cs)
 	add_child(body)
 
@@ -151,79 +250,36 @@ func _add_gate_and_plaza() -> void:
 	gate.rotation.y = deg_to_rad(gp["angle_deg"])
 	# Rest des Burg-Grundrisses als massiver Mauerblock (tools/burg.py), sonst liefe man in die Burg hinein.
 	add_child(Severinstor.build_fill(gp.get("fill", []), CURB, gp.get("fill_height", 7.0)))
-	add_child(Solids.prisms(gp.get("fill", []), CURB, gp.get("fill_height", 7.0), "BurgSolids"))
-	# Brunnen
-	var fw: Array = placement["plaza"]["fountain_world"]
-	var r: float = placement["plaza"]["fountain"]["radius"]
-	var fountain := Node3D.new()
-	fountain.name = "Brunnen"
-	fountain.position = at(fw[0], fw[1], CURB + 0.012)
-	add_child(fountain)
-	var stone := ShaderMaterial.new()
-	stone.shader = Mats.shader("stone")
-	stone.set_shader_parameter("course", 0.25)
-	var rim := CSGCombiner3D.new()
-	rim.use_collision = true
-	fountain.add_child(rim)
-	var outer := CSGCylinder3D.new()
-	outer.radius = r + 0.35
-	outer.height = 0.55
-	outer.sides = 40
-	outer.position.y = 0.275
-	outer.material = stone
-	rim.add_child(outer)
-	var inner := CSGCylinder3D.new()
-	inner.radius = r
-	inner.height = 0.5
-	inner.sides = 40
-	inner.position.y = 0.36
-	inner.operation = CSGShape3D.OPERATION_SUBTRACTION
-	rim.add_child(inner)
-	var pillar := CSGCylinder3D.new()
-	pillar.radius = 0.35
-	pillar.height = 1.9
-	pillar.position.y = 0.95
-	pillar.material = stone
-	rim.add_child(pillar)
-	var bowl := CSGCylinder3D.new()
-	bowl.radius = 0.9
-	bowl.height = 0.25
-	bowl.position.y = 1.55
-	bowl.material = stone
-	rim.add_child(bowl)
-	var water := MeshInstance3D.new()
-	var wm := CylinderMesh.new()
-	wm.top_radius = r - 0.02
-	wm.bottom_radius = r - 0.02
-	wm.height = 0.02
-	wm.radial_segments = 40
-	var wmat := ShaderMaterial.new()
-	wmat.shader = Mats.shader("water")
-	wm.material = wmat
-	water.mesh = wm
-	water.position.y = 0.42
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fountain.add_child(water)
-	var spray := CPUParticles3D.new()
-	spray.position.y = 1.7
-	spray.amount = 120
-	spray.lifetime = 1.4
-	spray.direction = Vector3.UP
-	spray.spread = 28.0
-	spray.initial_velocity_min = 2.6
-	spray.initial_velocity_max = 4.2
-	spray.gravity = Vector3(0, -9.8, 0)
-	var dm := SphereMesh.new()
-	dm.radius = 0.025
-	dm.height = 0.05
-	dm.radial_segments = 6
-	dm.rings = 3
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.8, 0.9, 1.0, 0.6)
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dm.material = dmat
-	spray.mesh = dm
-	fountain.add_child(spray)
+	add_child(stream.split_body(Solids.prisms(gp.get("fill", []), CURB, gp.get("fill_height", 7.0), "BurgSolids")))
+	_add_square()
+
+
+## Chlodwigplatz nach den Fotos und die Wahrzeichen der Südstadt (tools/square.py): Pavillon und Treppen der U-Bahn, geschwungene Bänke,
+## Sitzmauer, Kirchtürme, Stadttürme. Feste Körper stehen als Grundrisse in placement["solids"].
+func _add_square() -> void:
+	var root := (load("res://assets/world/square.glb") as PackedScene).instantiate() as Node3D
+	root.name = "Platz"
+	add_child(root)
+	for c in root.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		if mi.name == "lantern_arc":
+			_arc_lamp = mi.mesh as ArrayMesh
+			mi.queue_free()
+			continue
+		_fix_prop_materials(mi.mesh as ArrayMesh)
+		if not String(mi.name).begins_with("lm_"):
+			_set_range(mi, StreamBalance.TREE_RANGE)
+	var body := StaticBody3D.new()
+	body.name = "SquareSolids"
+	for e: Array in placement.get("solids", []):
+		var part := Solids.prisms([e[0]], e[1], e[2], "Teil")
+		for cs in part.get_children():
+			part.remove_child(cs)
+			body.add_child(cs)
+		part.free()
+	add_child(stream.split_body(body))
 
 
 func _furniture_nodes() -> Node3D:
@@ -241,6 +297,9 @@ func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
 			Mats.register_emissive(m, 0.05, 3.0)
 		elif m.resource_name == "glass":
 			m.metallic_specular = 0.9
+		elif m.resource_name == "pane":            # getönte Scheibe: durchsichtig, spiegelt den Himmel (Treppen und Pavillon der U-Bahn)
+			m.metallic_specular = 1.0
+			m.roughness = 0.06
 		elif m.emission_enabled == false and m.metallic < 0.3:
 			mesh.surface_set_material(s, Mats.flat_from(m))
 	return mesh
@@ -257,16 +316,17 @@ func _add_props() -> void:
 			groups[model] = []
 		groups[model].append(p)
 	var furn := _furniture_nodes()
-	var colliders := StaticBody3D.new()
+	var colliders := Node3D.new()          # je Zelle ein Körper (StreamCells.cell_body)
 	colliders.name = "PropColliders"
-	root.add_child(colliders)
 	var lamp_heads: Array = []
 	for model in groups:
 		var node := furn.get_node_or_null(model) as MeshInstance3D
 		if node == null:
 			push_warning("Möbel fehlt: %s" % model)
 			continue
-		var mesh := _fix_prop_materials(node.mesh as ArrayMesh)
+		# Laternen sind Bogenlampen (Auftrag 56, square.py): der Schirm hängt LAMP_HEAD vor dem Mast zur Straße hin
+		var arc: bool = model == "lantern" and _arc_lamp != null
+		var mesh := _fix_prop_materials(_arc_lamp if arc else node.mesh as ArrayMesh)
 		var list: Array = groups[model]
 		var aabb := mesh.get_aabb()
 		var is_phys := PhysProps.is_physical(model)
@@ -286,12 +346,13 @@ func _add_props() -> void:
 				by_cell[ck] = []
 			(by_cell[ck] as Array).append(t)
 			if model == "lantern":
-				_add_lamp_light(root, pos + Vector3(0, 4.9, 0))
-				lamp_heads.append(pos + Vector3(0, 4.9, 0))
+				var head: Vector3 = t * LAMP_HEAD if arc else pos + Vector3(0, 4.9, 0)
+				_add_lamp_light(root, head)
+				lamp_heads.append(head)
 			if is_phys:
 				phys_xfs.append(t)
 			elif not NO_COLLIDER.has(model):
-				var cs := _add_prop_collider(colliders, model, t, aabb)
+				var cs := _add_prop_collider(StreamCells.cell_body(colliders, pos), model, t, aabb)
 				stream.add_shape(cs, pos)
 		if is_phys:
 			# Bewegliche Möbel (PhysProps) bleiben ein MultiMesh für die ganze Karte: der Körper-Tausch arbeitet mit dem Index darin.
@@ -311,19 +372,14 @@ func _add_props() -> void:
 			var range_end := _prop_range(model)
 			for ck in by_cell:
 				var xfs: Array = by_cell[ck]
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = mesh
-				mm.instance_count = xfs.size()
-				for i in xfs.size():
-					mm.set_instance_transform(i, xfs[i])
-				var mmi := MultiMeshInstance3D.new()
-				mmi.multimesh = mm
-				mmi.name = "%s_%d_%d" % [model, ck.x, ck.y]
-				_set_range(mmi, range_end)
-				root.add_child(mmi)
-				stream.add_visual(mmi, (xfs[0] as Transform3D).origin)
+				var first := (xfs[0] as Transform3D).origin
+				stream.add_lazy(first, func() -> void:
+					var mmi := multimesh_node("%s_%d_%d" % [model, ck.x, ck.y], mesh, xfs)
+					_set_range(mmi, range_end)
+					root.add_child(mmi)
+					stream.add_visual(mmi, first))
 		stats["props"] += list.size()
+	root.add_child(colliders)
 	_add_lamp_glows(root, lamp_heads)
 
 
@@ -363,30 +419,22 @@ func _add_facade_parts() -> void:
 		var range_end := StreamBalance.FACADE_PIPE_RANGE if part_name.begins_with("pipe") else StreamBalance.FACADE_PART_RANGE
 		for ck in by_cell:
 			var cell_items: Array = by_cell[ck]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh
-			mm.instance_count = cell_items.size()
-			for i in cell_items.size():
-				var it: Array = cell_items[i]
-				var xf := Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])),
-						Vector3(it[1], it[2], it[3]))
-				mm.set_instance_transform(i, xf)
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "%s_%d_%d" % [part_name, ck.x, ck.y]
-			mmi.multimesh = mm
-			_set_range(mmi, range_end)
-			root.add_child(mmi)
-			var first: Array = cell_items[0]
-			stream.add_visual(mmi, Vector3(first[1], first[2], first[3]))
+			var first := Vector3(cell_items[0][1], cell_items[0][2], cell_items[0][3])
+			stream.add_lazy(first, func() -> void:
+				var xfs: Array = cell_items.map(func(it: Array) -> Transform3D:
+					return Transform3D(Basis(Vector3(it[4], 0.0, it[5]), Vector3.UP, Vector3(it[6], 0.0, it[7])), Vector3(it[1], it[2], it[3])))
+				var mmi := multimesh_node("%s_%d_%d" % [part_name, ck.x, ck.y], mesh, xfs)
+				_set_range(mmi, range_end)
+				root.add_child(mmi)
+				stream.add_visual(mmi, first))
 	scene.free()
 
 
 const KIT_KINDS := ["win_up_w", "win_up_d", "win_gr_w", "win_gr_d", "shop_a", "shop_b", "shop_c", "door_a", "door_b", "dormer"]
 const KIT_CELL := StreamBalance.CELL   # Zellen der Fassadenteile (MultiMesh je Art und Zelle): gleich den Zellen des Streamers, damit kein Teil über zwei Zellen reicht
+const BARGE_SPEED := 3.2            # Frachtschiff auf dem Rhein, m/s
 const KIT_RANGE := 70.0         # Sichtweite für Fenster, Türen, Schaufenster
 const KIT_RANGE_DORMER := 130.0
-const SHOP_LABEL_RANGE := 40.0
 ## Fenster, Türen, Schaufenster und Gauben als echte Geometrie: Lage aus data/facade_instances.bin (je Teil sechs
 ## float32: Art, x, y, z, Drehung um Y, Breitenfaktor), Modelle aus assets/world/facade_kit.glb.
 func _add_facade_kit() -> void:
@@ -427,76 +475,47 @@ func _add_facade_kit() -> void:
 		if not meshes.has(kind):
 			continue
 		var list: Array = cells[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[kind]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = kind
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
-		# Überblenden statt Aufpoppen: am Rand der Sichtweite löst sich das Teil in einem Streifen von 10 m auf (Dither).
-		mmi.visibility_range_end_margin = 10.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		root.add_child(mmi)
-		stream.add_visual(mmi, (list[0] as Transform3D).origin)
+		var first := (list[0] as Transform3D).origin
+		stream.add_lazy(first, func() -> void:
+			var mmi := multimesh_node(kind, meshes[kind], list)
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = KIT_RANGE_DORMER if kind == "dormer" else KIT_RANGE
+			# Überblenden statt Aufpoppen: am Rand der Sichtweite löst sich das Teil in einem Streifen von 10 m auf (Dither).
+			mmi.visibility_range_end_margin = 10.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			root.add_child(mmi)
+			stream.add_visual(mmi, first))
 		stats["kit"] = int(stats.get("kit", 0)) + list.size()
 	scene.free()
-	_add_shop_labels(root)
 
 
-## Namen auf den Ladenschildern (Auftrag 54, Teil Läden): [Name, x, y, z, nx, nz, Breite, Schriftfarbe, Schildfarbe]. Die Namen
-## sind erfunden (data/shops.json, tools/build_shops.py). Hinter der Schrift sitzt eine flache Tafel in der Farbe der Ladenart,
-## damit der Name auf jeder Hausfarbe lesbar ist. Nur in der Nähe sichtbar; Tafeln mit gleicher Farbe teilen ein Material.
-func _add_shop_labels(root: Node3D) -> void:
-	var shops: Array = placement.get("shops", [])
-	var labels := Node3D.new()
-	labels.name = "Ladenschilder"
-	root.add_child(labels)
-	var plate_mats := {}
-	var plate_mesh := QuadMesh.new()
-	plate_mesh.size = Vector2(1.0, 1.0)
-	for sh in shops:
-		var text_col := Color(sh[7]) if sh.size() > 7 else Color(0.92, 0.88, 0.78)
-		var plate_col := Color(sh[8]) if sh.size() > 8 else Color(0.1, 0.1, 0.1)
-		var yaw := atan2(sh[4], sh[5])
-		var l := Label3D.new()
-		l.text = sh[0]
-		l.pixel_size = 0.006
-		l.font_size = 40
-		l.modulate = text_col
-		l.outline_size = 0
-		l.shaded = false
-		l.no_depth_test = false
-		l.double_sided = false
-		l.visibility_range_end = SHOP_LABEL_RANGE
-		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Label3D schaut mit +Z nach vorn (zum Betrachter): Drehung so, dass +Z = Wand heraus
-		l.rotation.y = yaw
-		l.position = Vector3(sh[1], sh[2], sh[3])
-		labels.add_child(l)
-		stream.add_visual(l, l.position)
-		# Tafel: so breit wie die Schrift (etwas Rand), 4 cm hinter dem Text
-		var box := l.get_aabb().size
-		var plate := MeshInstance3D.new()
-		plate.mesh = plate_mesh
-		var key := plate_col.to_html(false)
-		if not plate_mats.has(key):
-			var m := StandardMaterial3D.new()
-			m.albedo_color = plate_col
-			m.roughness = 0.9
-			plate_mats[key] = m
-		plate.material_override = plate_mats[key]
-		plate.scale = Vector3(box.x + 0.4, box.y + 0.22, 1.0)
-		plate.rotation.y = yaw
-		plate.position = Vector3(sh[1], sh[2], sh[3]) + Vector3(sh[4], 0.0, sh[5]) * -0.02
-		plate.visibility_range_end = SHOP_LABEL_RANGE
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		labels.add_child(plate)
-		stream.add_visual(plate, plate.position)
+## Ladenfronten der Stadt (Auftrag 56, scripts/shops/shop_fronts.gd): Schilder, Schaufenster, Markisen, Tische. Lädt sich selbst nach.
+func _add_shop_fronts() -> void:
+	var fronts := ShopFronts.new()
+	if not fronts.open("res://data/shop_fronts.bin"):
+		push_warning("data/shop_fronts.bin fehlt oder passt nicht: python3 godot/tools/build_shops.py")
+		fronts.free()
+		return
+	fronts.name = "ShopFronts"
+	add_child(fronts)
+	var sp: Dictionary = placement["spawn"]
+	fronts.load_near(at(sp["x"], sp["y"]))
+	fronts.follow = true
+	stats["shop_fronts"] = fronts.items.size()
+
+
+## Ein MultiMesh aus fertigen Lagen, noch nicht im Baum.
+static func multimesh_node(node_name: String, mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	return mmi
 
 
 ## Sichtweite je Möbelart (Meter), aus den Stellwerten in `StreamBalance`.
@@ -519,7 +538,7 @@ func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb:
 	var cs := CollisionShape3D.new()
 	if POLES.has(model):
 		var cyl := CylinderShape3D.new()
-		cyl.radius = clampf(minf(aabb.size.x, aabb.size.z) * 0.5, 0.09, 0.25)
+		cyl.radius = 0.12 if model == "lantern" else clampf(minf(aabb.size.x, aabb.size.z) * 0.5, 0.09, 0.25)
 		cyl.height = aabb.size.y
 		cs.shape = cyl
 		cs.transform = Transform3D(Basis.IDENTITY, t.origin + Vector3(0, aabb.size.y * 0.5, 0))
@@ -533,6 +552,7 @@ func _add_prop_collider(body: StaticBody3D, model: String, t: Transform3D, aabb:
 
 
 const GLOW_CELL := 64.0
+const CONE_HEIGHT := 3.6            # Länge des Lichtkegels unter einer Laterne
 const LAMP_LIGHT_FADE := 32.0       # echte Lichter nur in der Nähe (Rest: Lichtschein ohne Lichtquelle)
 
 ## Lichtschein der Laternen: ein Fleck auf dem Boden (Lichtkegel) und ein Heiligenschein am Kopf, je Zelle ein MultiMesh.
@@ -544,6 +564,15 @@ func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
 	var halo_mesh := QuadMesh.new()
 	halo_mesh.size = Vector2(2.6, 2.6)
 	halo_mesh.material = Mats.lamp_glow(true)
+	var cone_mesh := CylinderMesh.new()        # Lichtkegel im Dunst (Auftrag 57)
+	cone_mesh.top_radius = 0.16
+	cone_mesh.bottom_radius = 2.1
+	cone_mesh.height = CONE_HEIGHT
+	cone_mesh.radial_segments = 20
+	cone_mesh.rings = 1
+	cone_mesh.cap_top = false
+	cone_mesh.cap_bottom = false
+	cone_mesh.material = Mats.lamp_cone()
 	var pools := {}
 	for h in heads:
 		var v: Vector3 = h
@@ -553,20 +582,22 @@ func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
 		(pools[key] as Array).append(v)
 	for key in pools:
 		var list: Array = pools[key]
-		for pass_i in 2:
+		for pass_i in 3:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = pool_mesh if pass_i == 0 else halo_mesh
+			mm.mesh = [pool_mesh, halo_mesh, cone_mesh][pass_i]
 			mm.instance_count = list.size()
 			for i in list.size():
 				var head: Vector3 = list[i]
 				var pos := Vector3(head.x, CURB + 0.05, head.z) if pass_i == 0 else head
+				if pass_i == 2:
+					pos.y -= CONE_HEIGHT * 0.5 + 0.05
 				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "LampGlow%d" % pass_i
 			mmi.multimesh = mm
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = 110.0 if pass_i == 0 else 200.0
+			mmi.visibility_range_end = [110.0, 200.0, 90.0][pass_i]
 			mmi.custom_aabb = AABB(Vector3(key.x * GLOW_CELL - 6, -1, key.y * GLOW_CELL - 6), Vector3(GLOW_CELL + 12, 8, GLOW_CELL + 12))
 			parent.add_child(mmi)
 
@@ -598,8 +629,9 @@ func _add_trees() -> void:
 		if not by_variant.has(v):
 			by_variant[v] = []
 		by_variant[v].append(t)
-	var trunks := StaticBody3D.new()
-	root.add_child(trunks)
+	var trunks := Node3D.new()
+	trunks.name = "Staemme"
+	var feet := {}                         # Zelle -> Fußpunkte der Stämme
 	for v in by_variant:
 		var variant := scene.get_child(v) as Node3D
 		var list: Array = by_variant[v]
@@ -622,34 +654,42 @@ func _add_trees() -> void:
 					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
 			for ck in by_cell:
 				var cell_trees: Array = by_cell[ck]
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = mi.mesh
-				mm.instance_count = cell_trees.size()
-				for i in cell_trees.size():
-					var t: Dictionary = cell_trees[i]
-					# Höhe in Metern; etwas schmaler als hoch (Stadtbaum, keine Kugel).
-					var sv: float = t["height"] / model_top
-					var xf_basis := Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv * 0.8, sv, sv * 0.8))
-					mm.set_instance_transform(i, Transform3D(xf_basis, at(t["x"], t["y"], CURB)))
-				var mmi := MultiMeshInstance3D.new()
-				mmi.multimesh = mm
-				mmi.name = "Baum%d_%s_%d_%d" % [v, mi.name, ck.x, ck.y]
-				_set_range(mmi, StreamBalance.TREE_RANGE)
-				root.add_child(mmi)
-				var t0: Dictionary = cell_trees[0]
-				stream.add_visual(mmi, at(t0["x"], t0["y"], 0.0))
+				var first := at(cell_trees[0]["x"], cell_trees[0]["y"], 0.0)
+				var mesh := mi.mesh
+				var node_name := "Baum%d_%s_%d_%d" % [v, mi.name, ck.x, ck.y]
+				stream.add_lazy(first, func() -> void:
+					var xfs: Array = cell_trees.map(func(t: Dictionary) -> Transform3D:
+						var sv: float = t["height"] / model_top
+						return Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv, sv, sv)), at(t["x"], t["y"], CURB)))
+					var mmi := multimesh_node(node_name, mesh, xfs)
+					_set_range(mmi, StreamBalance.TREE_RANGE)
+					root.add_child(mmi)
+					stream.add_visual(mmi, first))
 		for t in list:
-			var cs := CollisionShape3D.new()
-			# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
-			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.4
-			cyl.height = 2.6
-			cs.shape = cyl
-			cs.position = at(t["x"], t["y"], CURB + 1.3)
-			trunks.add_child(cs)
-			stream.add_shape(cs, cs.position)
+			var foot := at(t["x"], t["y"], CURB + 1.3)
+			var foot_key := StreamCells.key_of(foot)
+			if not feet.has(foot_key):
+				feet[foot_key] = []
+			(feet[foot_key] as Array).append(foot)
 		stats["trees"] += list.size()
+	# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.4
+	cyl.height = 2.6
+	for foot_key: Vector2i in feet:
+		var spots: Array = feet[foot_key]
+		stream.add_lazy_shapes(spots[0], func() -> void:
+			var body := StaticBody3D.new()
+			body.collision_layer = 1
+			body.collision_mask = 0
+			for foot: Vector3 in spots:
+				var cs := CollisionShape3D.new()
+				cs.shape = cyl
+				cs.position = foot
+				body.add_child(cs)
+				stream.add_shape(cs, foot)
+			trunks.add_child(body))
+	root.add_child(trunks)
 	scene.free()
 
 
@@ -667,6 +707,7 @@ func _add_parked_cars() -> void:
 	var groups := {}
 	for i in placement["cars"].size():
 		var c: Dictionary = placement["cars"][i]
+		c["model"] = CarModels.parked_model(c["model"], i)          # Auftrag 56: seltene Sportwagen, fest aus dem Index
 		var key := "%s|%d|%d" % [c["model"], floori(c["x"] / CAR_CELL), floori(c["y"] / CAR_CELL)]
 		if not groups.has(key):
 			groups[key] = {"model": c["model"], "idx": []}
@@ -676,13 +717,18 @@ func _add_parked_cars() -> void:
 		var idxs: Array = groups[key]["idx"]
 		var near := _car_multimesh(CarModels.merged(model), idxs.size(), true)
 		var far := _car_multimesh(CarModels.far(model), idxs.size(), false)
+		# Schatten wirft die grobe Stufe (Auftrag 56, Leistung): Die feine kostete in jeder der vier Schattenlagen alle Dreiecke noch einmal
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := _car_multimesh(CarModels.far(model), idxs.size(), true)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		var aabb := (near.multimesh as MultiMesh).mesh.get_aabb()
 		for k in idxs.size():
 			var c: Dictionary = placement["cars"][idxs[k]]
 			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
 			var pc: Array = c["paint"]
 			var lin := Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear()   # placement: sRGB, Shader: linear
-			for mmi in [near, far]:
+			for mmi in [near, far, shade]:
 				mmi.multimesh.set_instance_transform(k, t)
 				mmi.multimesh.set_instance_custom_data(k, lin)
 			var body := StaticBody3D.new()
@@ -695,16 +741,19 @@ func _add_parked_cars() -> void:
 			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
 			body.add_child(cs)
 			stream.add_shape(cs, t.origin)
-			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far]})
+			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far, shade]})
 			root.add_child(body)
 			parked.append(body)
 		near.name = "%s_nah" % key
 		far.name = "%s_fern" % key
 		root.add_child(near)
+		shade.name = "%s_schatten" % key
 		root.add_child(far)
+		root.add_child(shade)
 		var c0: Dictionary = placement["cars"][idxs[0]]
 		stream.add_visual(near, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
 		stream.add_visual(far, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
+		stream.add_visual(shade, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
 		stats["cars"] += idxs.size()
 
 
@@ -799,6 +848,7 @@ const STOP_NAME := "Südtor"
 const BOARD_TEXT := {
 	"ad": {"text": "KAISER\nKühl & frisch\nseit 1893", "size": 44, "color": Color(0.42, 0.08, 0.06), "w": 0.95, "emit": 0.0},
 	"stopname": {"text": STOP_NAME, "size": 30, "color": Color(0.06, 0.32, 0.16), "w": 0.5, "emit": 0.0},
+	"shelter": {"text": STOP_NAME, "size": 60, "color": Color(0.95, 0.95, 0.92), "w": 2.5, "emit": 0.5},
 	"screen": {"text": "5  Südtor      2 min\n11 Markt      6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
 }
 
@@ -809,7 +859,7 @@ func _add_stop_boards(root: Node3D) -> void:
 		if spec.is_empty():
 			continue
 		var lbl := Label3D.new()
-		lbl.text = String(spec["text"])
+		lbl.text = String(b[6]) if b.size() > 6 else String(spec["text"])      # Name des Halts aus den Daten (Auftrag 56)
 		lbl.font_size = int(spec["size"])
 		lbl.pixel_size = 0.0016 if b[0] == "screen" else 0.0032 if b[0] == "ad" else 0.0022
 		lbl.modulate = spec["color"]
@@ -840,6 +890,9 @@ func _add_stops() -> void:
 			var m := mesh.surface_get_material(s) as StandardMaterial3D
 			if m == null:
 				continue
+			if m.resource_name == "ticket":      # Auftrag 56: das Rot der Automaten blendete in der Sonne
+				m.albedo_color = Color(0.36, 0.05, 0.045)
+				m.roughness = 0.7
 			if m.emission_enabled:
 				# Abends gedämpft (Tafel und Anzeige blendeten mit Energie 2,2 weiß über, mit Glow noch stärker)
 				match m.resource_name:
@@ -851,7 +904,7 @@ func _add_stops() -> void:
 		var copy := MeshInstance3D.new()
 		copy.name = node.name
 		copy.mesh = mesh
-		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name == "StopGlass" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name in ["StopGlass", "Platform"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(copy)
 		if node.name != "StopGlass":
 			copy.create_trimesh_collision()

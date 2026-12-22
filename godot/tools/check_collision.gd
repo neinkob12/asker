@@ -18,6 +18,10 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 4:
 		await physics_frame
+	for n in get_nodes_in_group("stream_cells") + main.find_children("*", "StreamCells", true, false):
+		n.set_streaming(false)               # Formen ferner Zellen sind sonst abgeschaltet; hier zählt die ganze Karte
+	for i in 4:
+		await physics_frame
 	var placement: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/placement.json"))
 	var space := root.world_3d.direct_space_state
 	var body := CharacterBody3D.new()
@@ -188,7 +192,7 @@ func _offsets(length: float, step: float) -> Array:
 func _is_prop(collider: Object) -> bool:
 	var n := collider as Node
 	while n != null:
-		if n.name in ["PropColliders", "Trees", "Ladenfronten"]:
+		if n.name in ["PropColliders", "Trees", "Ladenfronten", "SquareSolids"]:
 			return true
 		n = n.get_parent()
 	return false

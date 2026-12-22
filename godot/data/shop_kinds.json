@@ -585,10 +585,8 @@
    "overture": [
     "cafe",
     "coffee_shop",
-    "coffee_and_tea_supplies",
     "smoothie_juice_bar",
-    "frozen_yogurt_shop",
-    "tea_room"
+    "frozen_yogurt_shop"
    ],
    "hints": [],
    "hint_categories": [],
@@ -847,7 +845,6 @@
     "cheese_shop",
     "specialty_foods_store",
     "food_and_beverage_store",
-    "health_food_store",
     "organic_grocery_store",
     "produce_store",
     "farmers_market",
@@ -997,7 +994,6 @@
     "cocktail_bar",
     "wine_bar",
     "tapas_bar",
-    "hookah_bar",
     "gay_bar",
     "lounge",
     "whiskey_bar",
@@ -1326,8 +1322,7 @@
    "overture": [
     "liquor_store",
     "beer_wine_and_spirits",
-    "beverage_store",
-    "wine_and_spirits"
+    "beverage_store"
    ],
    "hints": [],
    "hint_categories": [],
@@ -1413,8 +1408,7 @@
     "sun": null
    },
    "overture": [
-    "pharmacy",
-    "medical_supply_store"
+    "pharmacy"
    ],
    "hints": [],
    "hint_categories": [],
@@ -1496,14 +1490,7 @@
    "overture": [
     "hair_salon",
     "barber",
-    "beauty_salon",
-    "nail_salon",
-    "esthetician",
-    "skin_care_and_makeup",
-    "spa",
-    "laser_hair_removal",
-    "cosmetics_and_fragrance_store",
-    "beauty_supply_store"
+    "beauty_salon"
    ],
    "hints": [],
    "hint_categories": [],
@@ -1633,7 +1620,6 @@
     "womens_clothing_store",
     "mens_clothing_store",
     "designer_clothing",
-    "shoe_store",
     "fashion_accessories_store",
     "hat_store",
     "bridal_shop",
@@ -1689,8 +1675,8 @@
     "Mode {sym}",
     "Boutique {ort}",
     "Kleiderschrank {sym}",
-    "Schuhhaus {ort}",
-    "Mode {adj}"
+    "Mode {adj}",
+    "Mode {ort}"
    ],
    "generic": [
     "mode",
@@ -1887,6 +1873,1162 @@
    ]
   },
   {
+   "id": "schuhe",
+   "label": "Schuhgeschäft",
+   "front": "fein",
+   "sign": {
+    "text": "#f4efe6",
+    "bg": "#8a2b2b"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "shoe_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "kleidung",
+   "wares": [
+    {
+     "id": "hausschuhe",
+     "name": "Hausschuhe",
+     "price": 15.0,
+     "heal": 2,
+     "kind": "kleidung",
+     "stock": 4
+    },
+    {
+     "id": "wollsocken",
+     "name": "Wollsocken",
+     "price": 7.0,
+     "heal": 1,
+     "kind": "kleidung",
+     "stock": 8
+    },
+    {
+     "id": "schuhcreme",
+     "name": "Schuhcreme",
+     "price": 5.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "sportbeutel",
+     "name": "Sportbeutel",
+     "price": 18.0,
+     "heal": 0,
+     "kind": "tasche",
+     "stock": 3,
+     "bag": 1
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Schuhhaus {sym}",
+    "Schuhe {ort}",
+    "Schuhhaus {ort}",
+    "Sohle {ort}"
+   ],
+   "generic": [
+    "schuhhaus",
+    "schuhe",
+    "sohle",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "drogerie",
+   "label": "Drogerie",
+   "front": "fein",
+   "sign": {
+    "text": "#2d4a80",
+    "bg": "#f0ead2"
+   },
+   "hours": {
+    "mon_fri": [
+     8,
+     20
+    ],
+    "sat": [
+     8,
+     20
+    ],
+    "sun": null
+   },
+   "overture": [
+    "drugstore",
+    "beauty_supply_store",
+    "cosmetics_and_fragrance_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "drogerie",
+   "wares": [
+    {
+     "id": "shampoo",
+     "name": "Shampoo",
+     "price": 3.5,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    },
+    {
+     "id": "pflasterrolle",
+     "name": "Pflasterrolle",
+     "price": 3.0,
+     "heal": 5,
+     "kind": "pflaster",
+     "stock": 8
+    },
+    {
+     "id": "deo",
+     "name": "Deo",
+     "price": 2.8,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    },
+    {
+     "id": "vitamintabletten",
+     "name": "Vitamintabletten",
+     "price": 4.5,
+     "heal": 12,
+     "kind": "medizin",
+     "stock": 6
+    },
+    {
+     "id": "muesliriegel",
+     "name": "Müsliriegel",
+     "price": 1.2,
+     "heal": 8,
+     "kind": "essen",
+     "stock": 12
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Drogerie {sym}",
+    "Drogerie {ort}",
+    "Drogerie {adj}"
+   ],
+   "generic": [
+    "drogerie",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "haushalt",
+   "label": "Haushaltswaren",
+   "front": "fein",
+   "sign": {
+    "text": "#ffffff",
+    "bg": "#1b1c1f"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     19
+    ],
+    "sun": null
+   },
+   "overture": [
+    "home_goods_store",
+    "kitchen_supply_store",
+    "furniture_store",
+    "gift_shop"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "haushalt",
+   "wares": [
+    {
+     "id": "kaffeebecher",
+     "name": "Kaffeebecher",
+     "price": 6.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    },
+    {
+     "id": "duftkerze",
+     "name": "Duftkerze",
+     "price": 8.0,
+     "heal": 1,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "stofftasche",
+     "name": "Stofftasche",
+     "price": 9.0,
+     "heal": 0,
+     "kind": "tasche",
+     "stock": 4,
+     "bag": 1
+    },
+    {
+     "id": "schokolade",
+     "name": "Schokolade",
+     "price": 3.0,
+     "heal": 10,
+     "kind": "essen",
+     "stock": 10
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Haushaltswaren {sym}",
+    "Tisch & Tasse {ort}",
+    "Haushaltswaren {ort}",
+    "Schöne Dinge {ort}"
+   ],
+   "generic": [
+    "haushaltswaren",
+    "tisch",
+    "tasse",
+    "schöne",
+    "dinge",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "nagelstudio",
+   "label": "Nagelstudio",
+   "front": "fein",
+   "sign": {
+    "text": "#f4dfe8",
+    "bg": "#3a2a36"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     19
+    ],
+    "sat": [
+     10,
+     17
+    ],
+    "sun": null
+   },
+   "overture": [
+    "nail_salon"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Nagelstudio {sym}",
+    "Nagelstudio {ort}",
+    "Nägel {ort}"
+   ],
+   "generic": [
+    "nagelstudio",
+    "nägel",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "schluesseldienst",
+   "label": "Schlüsseldienst",
+   "front": "fein",
+   "sign": {
+    "text": "#f2e6b8",
+    "bg": "#7a2c22"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18
+    ],
+    "sat": [
+     10,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "key_and_locksmith",
+    "shoe_repair"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Schlüsseldienst {sym}",
+    "Schlüssel & Schuh {ort}",
+    "Schlüsseldienst {ort}"
+   ],
+   "generic": [
+    "schlüsseldienst",
+    "schlüssel",
+    "schuh",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "shisha",
+   "label": "Shisha-Bar",
+   "front": "bistro",
+   "sign": {
+    "text": "#c89ae8",
+    "bg": "#1c1626"
+   },
+   "hours": {
+    "mon_fri": [
+     16,
+     26
+    ],
+    "sat": [
+     16,
+     28
+    ],
+    "sun": [
+     16,
+     26
+    ]
+   },
+   "overture": [
+    "hookah_bar"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "kneipe",
+   "wares": [
+    {
+     "id": "minztee",
+     "name": "Minztee",
+     "price": 3.5,
+     "heal": 8,
+     "kind": "trinken",
+     "stock": 8
+    },
+    {
+     "id": "cola",
+     "name": "Cola",
+     "price": 3.0,
+     "heal": 5,
+     "kind": "trinken",
+     "stock": 10
+    },
+    {
+     "id": "nuesse",
+     "name": "Nüsse",
+     "price": 3.0,
+     "heal": 8,
+     "kind": "essen",
+     "stock": 8
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Shisha-Bar {sym}",
+    "Rauchsalon {ort}",
+    "Shisha {ort}"
+   ],
+   "generic": [
+    "shisha-bar",
+    "shisha",
+    "rauchsalon",
+    "eck",
+    "haus"
+   ],
+   "open_on_holiday": true
+  },
+  {
+   "id": "reisebuero",
+   "label": "Reisebüro",
+   "front": "fein",
+   "sign": {
+    "text": "#ffffff",
+    "bg": "#22628c"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18
+    ],
+    "sat": [
+     10,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "travel_agent",
+    "travel_service"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Reisebüro {sym}",
+    "Reisen {ort}",
+    "Fernweh {sym}"
+   ],
+   "generic": [
+    "reisebüro",
+    "reisen",
+    "fernweh",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "sonderposten",
+   "label": "Sonderposten",
+   "front": "fein",
+   "sign": {
+    "text": "#ffffff",
+    "bg": "#c8282c"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     20
+    ],
+    "sat": [
+     9,
+     20
+    ],
+    "sun": null
+   },
+   "overture": [
+    "discount_store",
+    "variety_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "haushalt",
+   "wares": [
+    {
+     "id": "wundertuete",
+     "name": "Wundertüte",
+     "price": 2.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 12
+    },
+    {
+     "id": "billigsocken",
+     "name": "Socken im Bündel",
+     "price": 4.0,
+     "heal": 1,
+     "kind": "kleidung",
+     "stock": 10
+    },
+    {
+     "id": "kekse",
+     "name": "Kekse",
+     "price": 1.5,
+     "heal": 9,
+     "kind": "essen",
+     "stock": 12
+    },
+    {
+     "id": "tragetasche",
+     "name": "Große Tragetasche",
+     "price": 3.0,
+     "heal": 0,
+     "kind": "tasche",
+     "stock": 6,
+     "bag": 1
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Sonderposten {sym}",
+    "Restposten {ort}",
+    "Schnäppchen {ort}"
+   ],
+   "generic": [
+    "sonderposten",
+    "restposten",
+    "schnäppchen",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "sanitaetshaus",
+   "label": "Sanitätshaus",
+   "front": "fein",
+   "sign": {
+    "text": "#f4f6f6",
+    "bg": "#2c6a86"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18
+    ],
+    "sat": [
+     9.5,
+     13
+    ],
+    "sun": null
+   },
+   "overture": [
+    "medical_supply_store",
+    "orthopedist"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "apotheke",
+   "wares": [
+    {
+     "id": "bandage",
+     "name": "Bandage",
+     "price": 14.0,
+     "heal": 30,
+     "kind": "medizin",
+     "stock": 5
+    },
+    {
+     "id": "kompresse",
+     "name": "Kompresse",
+     "price": 5.0,
+     "heal": 14,
+     "kind": "pflaster",
+     "stock": 8
+    },
+    {
+     "id": "waermflasche",
+     "name": "Wärmflasche",
+     "price": 11.0,
+     "heal": 8,
+     "kind": "medizin",
+     "stock": 4
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Sanitätshaus {sym}",
+    "Sanitätshaus {ort}"
+   ],
+   "generic": [
+    "sanitätshaus",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "reformhaus",
+   "label": "Reformhaus",
+   "front": "gemuese",
+   "sign": {
+    "text": "#f3f2de",
+    "bg": "#3f6b35"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18.5
+    ],
+    "sat": [
+     9,
+     15
+    ],
+    "sun": null
+   },
+   "overture": [
+    "health_food_store",
+    "vitamins_and_supplements"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Reformhaus {sym}",
+    "Naturkost {ort}",
+    "Reformhaus {ort}"
+   ],
+   "generic": [
+    "reformhaus",
+    "naturkost",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "spielwaren",
+   "label": "Spielwaren",
+   "front": "fein",
+   "sign": {
+    "text": "#2a2a2c",
+    "bg": "#f0c63c"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18.5
+    ],
+    "sat": [
+     10,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "toy_store",
+    "hobby_shop"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Spielwaren {sym}",
+    "Spielzeug {ort}",
+    "Kinderland {sym}"
+   ],
+   "generic": [
+    "spielwaren",
+    "spielzeug",
+    "kinderland",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "sonnenstudio",
+   "label": "Sonnenstudio",
+   "front": "fein",
+   "sign": {
+    "text": "#3a1c10",
+    "bg": "#f0a83a"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     22
+    ],
+    "sat": [
+     10,
+     20
+    ],
+    "sun": [
+     10,
+     20
+    ]
+   },
+   "overture": [
+    "tanning_salon"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Sonnenstudio {sym}",
+    "Bräunungsbank {ort}"
+   ],
+   "generic": [
+    "sonnenstudio",
+    "bräunungsbank",
+    "eck",
+    "haus"
+   ],
+   "open_on_holiday": true
+  },
+  {
+   "id": "hoerakustik",
+   "label": "Hörakustik",
+   "front": "fein",
+   "sign": {
+    "text": "#ffffff",
+    "bg": "#7f8a8e"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18
+    ],
+    "sat": [
+     10,
+     13
+    ],
+    "sun": null
+   },
+   "overture": [
+    "hearing_aid_store",
+    "audiologist"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Hörakustik {sym}",
+    "Hörgeräte {ort}"
+   ],
+   "generic": [
+    "hörakustik",
+    "hörgeräte",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "post",
+   "label": "Postfiliale",
+   "front": "fein",
+   "sign": {
+    "text": "#26262a",
+    "bg": "#e8c234"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18
+    ],
+    "sat": [
+     9,
+     13
+    ],
+    "sun": null
+   },
+   "overture": [
+    "post_office",
+    "shipping_center"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Post & Paket {ort}",
+    "Paketladen {sym}"
+   ],
+   "generic": [
+    "post",
+    "paket",
+    "paketladen",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "wein",
+   "label": "Weinhandlung",
+   "front": "fein",
+   "sign": {
+    "text": "#ecd9a6",
+    "bg": "#4a1a2a"
+   },
+   "hours": {
+    "mon_fri": [
+     11,
+     19.5
+    ],
+    "sat": [
+     10,
+     18
+    ],
+    "sun": null
+   },
+   "overture": [
+    "wine_and_spirits",
+    "winery"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "spaeti",
+   "wares": [
+    {
+     "id": "rotwein",
+     "name": "Rotwein",
+     "price": 9.0,
+     "heal": 4,
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "id": "weisswein",
+     "name": "Weißwein",
+     "price": 8.5,
+     "heal": 4,
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "id": "salzgebaeck",
+     "name": "Salzgebäck",
+     "price": 3.0,
+     "heal": 9,
+     "kind": "essen",
+     "stock": 8
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Weinhandlung {sym}",
+    "Weinkeller {ort}",
+    "Wein {ort}"
+   ],
+   "generic": [
+    "weinhandlung",
+    "weinkeller",
+    "wein",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "kosmetik",
+   "label": "Kosmetikstudio",
+   "front": "fein",
+   "sign": {
+    "text": "#5a2f3c",
+    "bg": "#f0dcd8"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18
+    ],
+    "sat": [
+     10,
+     15
+    ],
+    "sun": null
+   },
+   "overture": [
+    "esthetician",
+    "skin_care_and_makeup",
+    "spa",
+    "laser_hair_removal"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Kosmetik {sym}",
+    "Kosmetikstudio {ort}"
+   ],
+   "generic": [
+    "kosmetik",
+    "kosmetikstudio",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "tee",
+   "label": "Teeladen",
+   "front": "fein",
+   "sign": {
+    "text": "#f2ead0",
+    "bg": "#3f5a34"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18.5
+    ],
+    "sat": [
+     10,
+     16
+    ],
+    "sun": null
+   },
+   "overture": [
+    "coffee_and_tea_supplies",
+    "tea_room"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Teeladen {sym}",
+    "Teekontor {ort}",
+    "Tee {ort}"
+   ],
+   "generic": [
+    "teeladen",
+    "teekontor",
+    "tee",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "kaufhaus",
+   "label": "Kaufhaus",
+   "front": "fein",
+   "sign": {
+    "text": "#f4f4f0",
+    "bg": "#8e2a30"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     19
+    ],
+    "sat": [
+     9,
+     19
+    ],
+    "sun": null
+   },
+   "overture": [
+    "department_store"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "kleidung",
+   "wares": [
+    {
+     "id": "unterhemden",
+     "name": "Unterhemden im Dreierpack",
+     "price": 9.0,
+     "heal": 0,
+     "kind": "kleidung",
+     "stock": 6
+    },
+    {
+     "id": "strickmuetze",
+     "name": "Strickmütze",
+     "price": 8.0,
+     "heal": 0,
+     "kind": "kleidung",
+     "stock": 6
+    },
+    {
+     "id": "rucksack",
+     "name": "Rucksack",
+     "price": 24.0,
+     "heal": 0,
+     "kind": "tasche",
+     "stock": 3,
+     "bag": 1
+    },
+    {
+     "id": "bonbons",
+     "name": "Bonbons",
+     "price": 2.0,
+     "heal": 8,
+     "kind": "essen",
+     "stock": 10
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Kaufhaus {sym}",
+    "Warenhaus {ort}"
+   ],
+   "generic": [
+    "kaufhaus",
+    "warenhaus",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "pfandhaus",
+   "label": "Pfandleihe",
+   "front": "fein",
+   "sign": {
+    "text": "#f0dc9a",
+    "bg": "#26303a"
+   },
+   "hours": {
+    "mon_fri": [
+     10,
+     18
+    ],
+    "sat": [
+     10,
+     14
+    ],
+    "sun": null
+   },
+   "overture": [
+    "pawn_shop"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Pfandleihe {sym}",
+    "Pfandhaus {ort}"
+   ],
+   "generic": [
+    "pfandleihe",
+    "pfandhaus",
+    "eck",
+    "haus"
+   ]
+  },
+  {
+   "id": "kino",
+   "label": "Kino",
+   "front": "bar",
+   "sign": {
+    "text": "#f8e6b0",
+    "bg": "#7a1a22"
+   },
+   "hours": {
+    "mon_fri": [
+     15,
+     25
+    ],
+    "sat": [
+     14,
+     26
+    ],
+    "sun": [
+     14,
+     25
+    ]
+   },
+   "overture": [
+    "movie_theater",
+    "cinema"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "",
+   "wares": [],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Filmtheater {sym}",
+    "Lichtspiele {ort}"
+   ],
+   "generic": [
+    "filmtheater",
+    "lichtspiele",
+    "kino",
+    "eck",
+    "haus"
+   ],
+   "open_on_holiday": true
+  },
+  {
+   "id": "foto",
+   "label": "Foto und Druck",
+   "front": "fein",
+   "sign": {
+    "text": "#1d2a1c",
+    "bg": "#8fd06a"
+   },
+   "hours": {
+    "mon_fri": [
+     9,
+     18.5
+    ],
+    "sat": [
+     10,
+     15
+    ],
+    "sun": null
+   },
+   "overture": [
+    "camera_and_photography_store",
+    "printing_service",
+    "photo_lab"
+   ],
+   "hints": [],
+   "hint_categories": [],
+   "interior": "elektro",
+   "wares": [
+    {
+     "id": "bilderrahmen",
+     "name": "Bilderrahmen",
+     "price": 9.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "speicherkarte",
+     "name": "Speicherkarte",
+     "price": 15.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 5
+    },
+    {
+     "id": "abzug",
+     "name": "Abzug vom Dom",
+     "price": 4.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 8
+    }
+   ],
+   "has_sign": true,
+   "max_count": 0,
+   "templates": [
+    "Foto {sym}",
+    "Druckladen {ort}",
+    "Copyshop {sym}"
+   ],
+   "generic": [
+    "foto",
+    "druckladen",
+    "copyshop",
+    "eck",
+    "haus"
+   ]
+  },
+  {
    "id": "laden",
    "label": "Gemischtwaren",
    "front": "fein",
@@ -1906,22 +3048,14 @@
     "sun": null
    },
    "overture": [
-    "gift_shop",
-    "toy_store",
-    "home_goods_store",
-    "furniture_store",
     "shopping",
-    "discount_store",
-    "department_store",
     "hardware_home_and_garden_store",
     "home_improvement_store",
     "building_supply_store",
     "musical_instrument_store",
     "art_gallery",
     "sporting_goods_store",
-    "pawn_shop",
     "antique_store",
-    "key_and_locksmith",
     "pet_groomer"
    ],
    "hints": [],
@@ -1968,7 +3102,6 @@
    },
    "overture": [
     "eyewear_store",
-    "hearing_aid_store",
     "optometrist"
    ],
    "hints": [],
@@ -2042,7 +3175,6 @@
     "electronics_store",
     "it_service_and_computer_repair",
     "telecommunications_service",
-    "camera_and_photography_store",
     "electronic_parts_supplier"
    ],
    "hints": [],

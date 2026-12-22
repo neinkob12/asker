@@ -28,8 +28,12 @@ static var _sound_second := 0
 
 var world: WorldBuilder
 var focus_fn: Callable
+var speed_fn: Callable                # Tempo des Spielers (m/s), gesetzt von `main`; fehlt es, gilt 0
 var entries: Array = []
 var active_count := 0
+var fronts: ShopFronts                # Ladenfronten mit Stühlen, Tischen, Obstkisten (Auftrag 56); null ohne die Datei
+var front_entries: Array = []         # ihre Stühle und Tische einzeln, dieselben Einträge je Tisch in `_front_sets`
+var _front_sets: Array = []
 var _clock := 0.0
 var _shape_cache: Dictionary = {}
 var _phys_mats: Dictionary = {}
@@ -88,11 +92,180 @@ func setup(w: WorldBuilder, kiosk: Node3D, focus: Callable) -> void:
 			# entstehen und hochgeschleudert (Fehlerrunde)
 			var claimed: bool = w.claimed.has("%s:%d" % [src["model"], i])
 			entries.append({"kind": src["model"], "xf": xfs[i], "mm": src["mm"], "idx": i, "body": null, "gen": false, "dead": claimed})
+	# Auftrag 56: Stuhl und Tisch hängen nicht mehr an der Karte, sie stehen vor den Lokalen (`ShopFronts`)
+	for model in ["chair", "table", "fruitcrate"]:
+		if not _meshes.has(model):
+			var m := FrontModels.mesh(model)
+			_meshes[model] = {"mesh": m, "aabb": m.get_aabb(), "front": true}
+	_add_front_pieces()
 	_register_furniture("cone")
 	_register_furniture("aframe")
 	_scatter_generated(kiosk)
 	set_physics_process(true)
 	Events.on("parked_car_hit", _on_parked_hit)
+
+
+# --- Stühle, Tische und Obstkisten vor den Lokalen (Auftrag 56) ---
+#
+# Sie stecken im zusammengefassten Netz der Ladenfronten. Erst in Reichweite (`FRONT_REACH`, im Auto weiter) macht der Takt
+# daraus Körper und blendet die Stelle im Netz aus. Was unberührt blieb, wird gleich wieder zum Bild, was verrückt wurde, bleibt als
+# schlichtes Bild ohne Körper liegen, bis wieder jemand kommt. Wo jemand sitzt, bleibt alles fest.
+
+func _add_front_pieces() -> void:
+	fronts = get_tree().get_first_node_in_group(ShopFronts.GROUP) as ShopFronts
+	if fronts == null:
+		return
+	for p in fronts.pieces:
+		if int(p["seat"]) < 0:
+			_front_sets.append({"at": (p["xf"] as Transform3D).origin, "entries": [], "busy": false})       # der Tisch kommt vor seinen Stühlen
+		var e := {"kind": p["kind"], "xf": p["xf"], "body": null, "front": p, "still": null}
+		(_front_sets[-1]["entries"] as Array).append(e)
+		front_entries.append(e)
+
+
+func _tick_front(e: Dictionary, f: Vector3, reach: float) -> bool:
+	var p: Dictionary = e["front"]
+	if e.has("gone"):
+		return false
+	var raw: Variant = e["body"]
+	if raw != null and not is_instance_valid(raw):
+		e["body"] = null                         # jemand anderes hat den Körper weggeräumt: Der Platz bleibt leer
+		e["gone"] = true
+		active_count -= 1
+		return false
+	var body: PropBody = raw
+	if body == null:
+		if _flat_d2(f, (e["xf"] as Transform3D).origin) > reach * reach or active_count >= Balance.PROP_MAX_ACTIVE or not fronts.piece_ready(p):
+			return false
+		if not bool(p["hidden"]) and fronts.piece_occupied(p):
+			return false
+		if not bool(p["hidden"]) and _front_blocked(e):
+			return false
+		var xf: Transform3D = e["xf"]
+		body = make_body(e["kind"], xf, int(p["variant"]))
+		body.sleeping = true
+		body.collision_mask = _front_mask()
+		if e["kind"] == "table" and not bool(p["hidden"]):
+			body.collision_layer = 1 | LAYER         # am alten Platz hält der Tisch Passanten auf wie sein Kasten im festen Bild
+		e["body"] = body
+		if e["still"] != null:
+			(e["still"] as Node).queue_free()
+			e["still"] = null
+		else:
+			fronts.hide_piece(p, true)
+		active_count += 1
+		PhysBudget.props = active_count
+		return true
+	if body.has_meta("carried"):
+		return false
+	if body.global_position.y < PhysicsBalance.PROP_KILL_Y:
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		body.global_transform = e["xf"]              # durch den Boden gefallen
+		body.sleeping = true
+		return false
+	var home: Transform3D = p["xf"]
+	var at_home := body.global_position.distance_to(home.origin) < 0.04 and body.global_basis.y.y > 0.995 and body.global_basis.z.dot(home.basis.z) > 0.995
+	if not body.has_node("Wurftreffer"):        # im Flug bestimmt `ThrowHit` die Maske (Passanten zählen dann)
+		body.collision_mask = _front_mask()
+	body.collision_layer = 1 | LAYER if at_home and e["kind"] == "table" else LAYER
+	if at_home and fronts.piece_occupied(p):
+		_front_home(e)                           # jemand hat sich gesetzt, während er schon Körper war: wieder fest
+		return true
+	var far := reach + 1.5 if at_home else maxf(reach + 1.5, Balance.FRONT_KEEP)
+	if _flat_d2(f, body.global_position) < far * far or not (body.sleeping or at_home):
+		return false
+	if at_home:
+		_front_home(e)
+		return true
+	e["xf"] = body.global_transform
+	var still := MeshInstance3D.new()
+	still.mesh = _mesh_for(e["kind"], int(p["variant"]))
+	still.visibility_range_end = 70.0
+	add_child(still)
+	still.global_transform = body.global_transform
+	e["still"] = still
+	_free_front_body(e)
+	return true
+
+
+## Jeder Passant trägt ruhende Knochen-Körper (Ebene 16) mit sich, die jedes Hindernis wegschieben: Ein Vorbeigehender schob so die halbe
+## Terrasse zwei Meter weit. Deshalb zählen sie nur, solange wirklich jemand stürzt.
+static func _front_mask() -> int:
+	return MASK if PhysBudget.ragdolls > 0 else MASK & ~16
+
+
+## Der Körper steht noch an seinem Platz: wieder Teil des festen Bilds.
+func _front_home(e: Dictionary) -> void:
+	e["xf"] = e["front"]["xf"]
+	fronts.hide_piece(e["front"], false)
+	_free_front_body(e)
+
+
+func _free_front_body(e: Dictionary) -> void:
+	(e["body"] as Node).queue_free()
+	e["body"] = null
+	active_count -= 1
+	PhysBudget.props = active_count
+
+
+## Steckt das Möbel in etwas (Schirmständer, Hauswand, Mast)? Dann spränge ein Körper heraus: Steht das andere fest, bleibt das Möbel immer Bild.
+func _front_blocked(e: Dictionary) -> bool:
+	var p: Dictionary = e["front"]
+	var info := _shape_info(e["kind"])
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = info["shape"]
+	q.transform = (e["xf"] as Transform3D) * Transform3D(Basis.IDENTITY, (info["center"] as Vector3) + Vector3(0, 0.03, 0))
+	q.collision_mask = 1 | 4 | LAYER
+	var node := p["cell"]["node"] as Node3D
+	var solids: Node = node.get_child(0) if node.get_child_count() > 0 else null
+	var own := -1                                    # der Kasten des eigenen Tischs zählt nicht
+	for i in p["cell"]["pieces"]:
+		if fronts.pieces[i]["table"] == p["table"] and int(fronts.pieces[i]["solid"]) >= 0:
+			own = int(fronts.pieces[i]["solid"])
+	var blocked := false
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		if hit["collider"] == solids and int(hit["shape"]) == own:
+			continue
+		blocked = true
+		if hit["collider"] is StaticBody3D:
+			e["gone"] = true
+	return blocked
+
+
+## Die Obstkiste, auf die der Blickstrahl `hit` an einer Auslage trifft: {"goods", "crate"}, sonst leer.
+func fruit_crate_at(hit: Dictionary) -> Dictionary:
+	if fronts == null or hit.is_empty() or not (hit["collider"] as Node).has_meta("front_goods"):
+		return {}
+	var goods := (hit["collider"] as Node).get_parent() as MeshInstance3D
+	var gone: Array = goods.get_meta("taken", [])
+	var at := goods.global_transform.affine_inverse() * (hit["position"] as Vector3)
+	var best := {}
+	var best_d := 0.45
+	var list := fronts.crates_of(String((hit["collider"] as Node).get_meta("front_goods")))
+	for i in list.size():
+		var d := ((list[i]["xf"] as Transform3D).origin + Vector3(0, 0.08, 0)).distance_to(at)
+		if d < best_d and not gone.has(i):
+			best_d = d
+			best = {"goods": goods, "crate": list[i], "index": i}
+	return best
+
+
+## Nimmt diese Kiste aus der Auslage und macht einen Körper daraus. Weit weg verschwindet er, die Auslage ist beim nächsten Aufbau wieder voll.
+func take_fruit_crate(found: Dictionary) -> PropBody:
+	var goods: MeshInstance3D = found["goods"]
+	var crate: Dictionary = found["crate"]
+	ShopFronts.take_crate(goods, crate)
+	goods.set_meta("taken", (goods.get_meta("taken", []) as Array) + [found["index"]])
+	var xf := goods.global_transform * (crate["xf"] as Transform3D)
+	var body := make_body("fruitcrate", xf, int(crate["variant"]))
+	for b in goods.get_children():
+		if b is StaticBody3D:
+			body.add_collision_exception_with(b)     # steht noch in der festen Auslage
+	entries.append({"kind": "fruitcrate", "xf": xf, "mm": null, "idx": -1, "body": body, "gen": true, "dead": false, "once": true})
+	active_count += 1
+	PhysBudget.props = active_count
+	return body
 
 
 func _register_furniture(model: String) -> void:
@@ -136,13 +309,14 @@ func _scatter_generated(kiosk: Node3D) -> void:
 		elif model == "litter" and rng.randf() < 0.3:
 			var a := rng.randf() * TAU
 			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Vector3(cos(a), 0, sin(a)) * 0.7), 0.0, rng.randi() % 3)
-	var shops: Array = world.placement.get("shops", [])
-	for i in range(0, shops.size(), 6):
-		var sh: Array = shops[i]
-		# [Name, x, Höhe, z, nx, nz, Breite]: ein Aufsteller 1,1 m vor der Wand, seitlich versetzt
-		var normal := Vector3(sh[4], 0, sh[5])
+	var shops: Array = world.placement.get("shop_slots", [])
+	for i in range(0, shops.size(), 9):
+		var sh: Dictionary = shops[i]
+		# Ein Aufsteller neben der Tür, 0,9 m vor der Front (c = Mitte der Front, n = Richtung nach draußen, w = Breite)
+		var normal := Vector3(sh["n"][0], 0, -float(sh["n"][1]))
 		var tangent := Vector3(-normal.z, 0, normal.x)
-		var pos := Vector3(sh[1], 0, sh[3]) + normal * 1.1 + tangent * rng.randf_range(-1.2, 1.2)
+		var side := -1.0 if WorldBuilder.at(sh["x"], sh["y"]).distance_to(WorldBuilder.at(sh["c"][0], sh["c"][1]) + tangent) < float(sh["w"]) * 0.25 + 1.0 else 1.0
+		var pos := WorldBuilder.at(sh["x"], sh["y"]) + normal * 0.9 + tangent * side * 1.3
 		_add_generated("aframe", Transform3D(Basis(Vector3.UP, atan2(normal.x, normal.z)), pos), 0.0)
 
 
@@ -161,9 +335,27 @@ func _physics_process(delta: float) -> void:
 	var act2 := Balance.PROP_ACTIVATE_RADIUS * Balance.PROP_ACTIVATE_RADIUS
 	var deact2 := Balance.PROP_DEACTIVATE_RADIUS * Balance.PROP_DEACTIVATE_RADIUS
 	var started := 0
+	# echtes Tempo, nicht aus dem Ort gerechnet: Ein Sprung (Respawn, Testmenü) sah sonst aus wie rasende Fahrt
+	var speed: float = speed_fn.call() if speed_fn.is_valid() else 0.0
+	var reach := Balance.FRONT_REACH + minf(speed, 25.0) * Balance.FRONT_LOOKAHEAD
+	for s in _front_sets:
+		if not bool(s["busy"]) and _flat_d2(f, s["at"]) > (reach + 1.0) * (reach + 1.0):
+			continue                                 # Tisch und Stühle unberührt und weit weg: ein Vergleich für alle drei
+		var busy := false
+		for e in s["entries"]:
+			if (e["body"] != null or (started < MAX_ACTIVATIONS_PER_TICK and not PhysBudget.over_budget())) and _tick_front(e, f, reach):
+				started += 1
+			busy = busy or e["body"] != null or e["still"] != null
+		s["busy"] = busy
 	var fresh: Array = []   # Orte der Aufsteller, die in diesem Takt neu entstehen (der Physikserver sieht sie erst im nächsten Schritt)
 	for e in entries:
 		if e["dead"]:
+			continue
+		var raw: Variant = e["body"]
+		if raw != null and not is_instance_valid(raw):
+			e["body"] = null                     # jemand anderes hat den Körper weggeräumt
+			e["dead"] = true
+			active_count -= 1
 			continue
 		var body: PropBody = e["body"]
 		if body == null:
@@ -189,6 +381,8 @@ func _physics_process(delta: float) -> void:
 				body.sleeping = true
 				continue
 			var d2 := _flat_d2(f, body.global_position)
+			if body.has_meta("carried"):
+				continue                         # jemand trägt es (Auftrag 56)
 			if d2 > deact2 and (body.sleeping or d2 > deact2 * 2.0):
 				_deactivate(e)
 
@@ -240,6 +434,7 @@ func _deactivate(e: Dictionary) -> void:
 		e["hidden"] = false
 	body.queue_free()
 	e["body"] = null
+	e["dead"] = e.has("once")
 	active_count -= 1
 	PhysBudget.props = active_count
 
@@ -272,7 +467,7 @@ func _shape_info(kind: String) -> Dictionary:
 			box.size = Vector3(0.4, 0.3, 0.3)
 			info = {"shape": box, "center": Vector3(0, 0.15, 0), "height": 0.3}
 		_:
-			var aabb: AABB = _meshes[kind]["aabb"]
+			var aabb: AABB = (_model(kind) as Dictionary)["aabb"]
 			var box := BoxShape3D.new()
 			box.size = aabb.size * shrink
 			info = {"shape": box, "center": aabb.position + aabb.size * 0.5, "height": aabb.size.y}
@@ -286,7 +481,23 @@ func _mesh_for(kind: String, variant: int) -> Mesh:
 			return bottle_mesh(variant)
 		"crate":
 			return crate_mesh()
-	return _meshes[kind]["mesh"]
+	var m := _model(kind)
+	return FrontModels.mesh(kind, variant) if m.has("front") else m["mesh"]
+
+
+## Gibt es für diese Art ein Modell (die Karte liefert nicht mehr jede)?
+func has_model(kind: String) -> bool:
+	return kind == "bottle" or kind == "crate" or _meshes.has(kind)
+
+
+## Modell und Maße einer Art. Liefert die Karte sie nicht, ein schlichter Klotz statt eines Absturzes.
+func _model(kind: String) -> Dictionary:
+	if not _meshes.has(kind):
+		push_warning("Gegenstand „%s“: kein Modell in der Karte" % kind)
+		var box := BoxMesh.new()
+		box.size = Vector3(0.5, 0.5, 0.5)
+		_meshes[kind] = {"mesh": box, "aabb": AABB(Vector3(-0.25, 0.0, -0.25), box.size)}
+	return _meshes[kind]
 
 
 ## Legt einen Körper an (aktiv, nicht schlafend). Für Streaming und Prüfskripte.
@@ -518,38 +729,6 @@ static func bottle_mesh(variant := 0) -> ArrayMesh:
 	return mesh
 
 
-## Getränkekasten: Wanne und darin zwanzig Flaschenhälse.
+## Getränkekasten mit Griffmulden, Flaschen und Etikett (Auftrag 56).
 static func crate_mesh() -> ArrayMesh:
-	if _meshes.has("_crate"):
-		return _meshes["_crate"]
-	var out := ArrayMesh.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.4, 0.3, 0.3)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)))
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.014
-	cyl.bottom_radius = 0.016
-	cyl.height = 0.08
-	cyl.radial_segments = 6
-	cyl.rings = 1
-	var st2 := SurfaceTool.new()
-	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ix in 5:
-		for iz in 4:
-			st2.append_from(cyl, 0, Transform3D(Basis.IDENTITY, Vector3(-0.152 + ix * 0.076, 0.30, -0.105 + iz * 0.07)))
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st2.commit_to_arrays())
-	var crate_mat := ShaderMaterial.new()
-	crate_mat.shader = Mats.shader("flat")
-	crate_mat.set_shader_parameter("albedo", Color(0.5, 0.1, 0.09))
-	crate_mat.set_shader_parameter("use_vertex_color", 0.0)
-	var neck_mat := ShaderMaterial.new()
-	neck_mat.shader = Mats.shader("flat")
-	neck_mat.set_shader_parameter("albedo", Color(0.5, 0.3, 0.1))
-	neck_mat.set_shader_parameter("use_vertex_color", 0.0)
-	out.surface_set_material(0, crate_mat)
-	out.surface_set_material(1, neck_mat)
-	_meshes["_crate"] = out
-	return out
+	return BeerCrate.mesh()

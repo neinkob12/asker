@@ -31,6 +31,9 @@ func _initialize() -> void:
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": String(opts.get("systems", "all")), "new": "1", "hour": String(opts.get("stunde", "18.7"))}
+	for k in ["grafik", "probe"]:            # Grafikstufe und altes Bild (docs/grafik.md)
+		if opts.has(k):
+			main.args[k] = String(opts[k])
 	if opts.has("stream"):
 		main.args["stream"] = String(opts["stream"])
 	if opts.has("akteure"):

@@ -10,7 +10,8 @@ extends RefCounted
 ## Theke und die Sichtlinie Auge → Brust des Verkäufers (nichts mit Kollision dazwischen; Überfall).
 
 const ROOMS := ["imbiss", "nudel", "kiosk", "baeckerei", "kneipe", "supermarkt", "waschsalon", "cafe",
-		"doener", "apotheke", "friseur", "spaeti", "elektro", "kleidung", "blumen", "buecher", "fahrrad", "optiker", "bank"]
+		"doener", "apotheke", "friseur", "spaeti", "elektro", "kleidung", "blumen", "buecher", "fahrrad", "optiker", "bank",
+		"drogerie", "haushalt", "baeckerei_cafe"]
 const WARM := Color(1.0, 0.82, 0.58)
 const COOL := Color(0.86, 0.93, 1.0)
 
@@ -23,7 +24,7 @@ static func build(interior: String, root: Node3D, title: String, rng: RandomNumb
 	var info := _build(interior, root, title, rng, accent)
 	# Füllicht in der Raummitte (Sonne und Mond sind drinnen aus, das Umgebungslicht ist nachts dunkel)
 	if not info.is_empty():
-		var fill := WARM if interior in ["kneipe", "nudel", "baeckerei", "cafe", "imbiss", "doener", "friseur", "buecher", "blumen"] else COOL
+		var fill := WARM if interior in ["kneipe", "nudel", "baeckerei", "cafe", "imbiss", "doener", "friseur", "buecher", "blumen", "haushalt", "baeckerei_cafe"] else COOL
 		RoomKit.lamp(root, Vector3(0.0, ShopBalance.ROOM_HEIGHT - 0.5, 0.0), fill, 1.0, maxf(float(info["w"]), float(info["d"])) * 1.4)
 	return info
 
@@ -68,4 +69,10 @@ static func _build(interior: String, root: Node3D, title: String, rng: RandomNum
 			return RoomOptiker.build(root, title, rng, accent)
 		"bank":
 			return RoomBank.build(root, title, rng, accent)
+		"drogerie":
+			return RoomDrogerie.build(root, title, rng, accent)
+		"haushalt":
+			return RoomHaushalt.build(root, title, rng, accent)
+		"baeckerei_cafe":
+			return RoomBaeckereiCafe.build(root, title, rng, accent)
 	return {}

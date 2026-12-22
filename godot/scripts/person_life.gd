@@ -17,6 +17,7 @@ var rng := RandomNumberGenerator.new()
 var t := 0.0
 var walk_amt := 0.0
 var phase := 0.0
+var breath_t := 0.0
 var startle := 0.0
 var nod_t := -1.0
 var greet_left := 0.0
@@ -34,7 +35,6 @@ var cup_prop: BoneAttachment3D
 var umbrella_prop: BoneAttachment3D
 var sip_timer := 6.0
 var sipping := false
-var walk_len := 1.1
 var eyes_on := false
 var greets_total := 0                    # für die Prüfung
 var startles_total := 0
@@ -78,8 +78,6 @@ func setup(ped_node: Node) -> void:
 	blink_timer = float(style["blink_first"])
 	sacc_timer = rng.randf_range(FiguresBalance.SACCADE_MIN, FiguresBalance.SACCADE_MAX)
 	enc_timer = rng.randf_range(0.2, FiguresBalance.ENCOUNTER_CHECK)
-	if ped.anim_player != null and ped.anim_player.has_animation("Walk"):
-		walk_len = maxf((ped.anim_player.get_animation("Walk") as Animation).length, 0.4)
 	# Persönliches Gehtempo und Schrittlänge (Pedestrian liest `gait_stride`)
 	if FiguresBalance.STYLE_ENABLED:
 		ped.walk_factor *= float(style["speed"])
@@ -118,8 +116,12 @@ func step(delta: float) -> void:
 	pose.stand_amount = 0.5 if st == S.SIT else 1.0
 	phase = _walk_phase(delta)
 	pose.phase = phase
-	var rate: float = float(style["breath_rate"]) * lerpf(1.0, FiguresBalance.BREATH_WALK_FACTOR, walk_amt)
-	pose.breath = sin(t * TAU * rate + float(style["phase"]))
+	# Außer Atem nach der Flucht (Auftrag 56): schneller und tiefer atmen, vorgebeugt stehen
+	var spent: float = ped.motion.spent
+	var rate: float = float(style["breath_rate"]) * lerpf(1.0, FiguresBalance.BREATH_WALK_FACTOR, walk_amt) * (1.0 + 1.4 * spent)
+	breath_t += delta * TAU * rate
+	pose.breath = sin(breath_t + float(style["phase"])) * (1.0 + 2.0 * spent)
+	pose.spent = spent * (1.0 - walk_amt) if st == S.PAUSE else move_toward(pose.spent, 0.0, delta * 2.0)
 	pose.weight_shift = float(style["lean_side"]) * sin(t * 0.35 + float(style["phase"])) * (1.0 - walk_amt) if st == S.STAND or st == S.PAUSE else 0.0
 	startle = move_toward(startle, 0.0, delta / FiguresBalance.STARTLE_TIME)
 	pose.startle = startle
@@ -146,16 +148,10 @@ func step(delta: float) -> void:
 	_tick_props(delta, alive)
 
 
-## Takt der Schritte: aus der laufenden Gehanimation (wenn es sie gibt), sonst aus dem Tempo.
+## Takt der Schritte: läuft mit dem Takt der Gangart mit (jeder Clip ist ein Doppelschritt je Sekunde). Die Schultern selbst lesen
+## die Fußstellung aus der Pose (`PersonPose`), damit sie nie gegen die Schritte laufen.
 func _walk_phase(delta: float) -> float:
-	if ped.anim_tree != null:
-		var pb := PedAnim.playback(ped.anim_tree)
-		if pb != null and pb.is_playing() and pb.get_current_node() == &"Stand":
-			var plen := pb.get_current_length()
-			if plen > 0.05:
-				return TAU * pb.get_current_play_position() / plen
-	var anim_scale: float = float(ped.anim_tree.get(PedAnim.P_SPEED)) if ped.anim_tree != null else 1.0
-	return phase + TAU * delta * anim_scale / walk_len
+	return fposmod(phase + TAU * delta * float(ped.motion.cadence) * walk_amt, TAU)
 
 
 # --- Augen ---------------------------------------------------------------------------------------------------------------

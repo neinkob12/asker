@@ -31,7 +31,7 @@ Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spi
    wieder hoch (Ereignis `ped_revived`). **Tote werden zugedeckt** (Rettungsdecke) und nach 22 s abgeräumt (nichts Grausames im Bild).
 7. **Feuerwehr.** Ein brennendes Auto (Ereignis `vehicle_burning`) bekommt nach 9 s ein Löschfahrzeug, die Mannschaft löscht in 6 s
    (`Vehicle._extinguish`, das Feuer geht nicht wieder an).
-8. **Anzeige.** Fünf Sterne und „GESUCHT“ oben (`wanted_hud.gd`, Glas-Look); ab Stufe 3 ein Pfeil am Rand zur nächsten Streife
+8. **Anzeige.** Fünf Sterne oben rechts, „GESUCHT“ steht kurz daneben (`wanted_hud.gd`, Aussehen in `hud.md`); ab Stufe 3 ein Pfeil am Rand zur nächsten Streife
    (reine Funktion `arrow_for` und getestet). Bei Festnahme steht „Festnahme“.
 9. **Spielstand.** Abschnitt `wanted` (Wert, letzter bekannter Ort, Beschreibung, Zähler). Stufe und Wert bleiben beim Laden.
 
@@ -51,11 +51,15 @@ Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spi
 Das System kennt andere Systeme nur über `Events`, Gruppen und `game.systems.get("traffic")` (mit Null-Prüfung). Fehlt der Verkehr, laufen
 Zeugen, Stufen und Beamte zu Fuß trotzdem (Teil `lonely`); fehlt `crime`, gibt es keine Verbrechen, das System bleibt ruhig.
 
+`figure_reserve.gd` (Auftrag 56): Vorrat fertig gebauter Beamter, Sanitäter und Feuerwehrleute, damit eine ankommende Streife nicht ruckelt.
+`Patrol.add_officer_at` und die Verstärkung holen sich ihre Beamten dort, Heimkehrer gehen zurück. Zahlen: `OFFICER_RESERVE`, `EMS_RESERVE`,
+`FIRE_RESERVE`; Beschreibung in `leistung.md`, Teil D.
+
 ## Ereignisse
 
 Gesendet: `wanted_level` {level, old}, `wanted_reported` {pos, points}, `wanted_description` {description}, `witness_calling`
 {ped}, `witness_aborted` {ped}, `emergency_dispatched` {kind, pos}, `emergency_arrived` {kind, pos}, `ped_revived` {ped}.
-Gehört: `crime` {kind: shot/kill/run_over/robbery/car_theft/assault, pos}, `carjack_police_called`, `vehicle_burning`,
+Gehört: `crime` {kind: shot/kill/run_over/robbery/car_theft/assault/explosion, pos}, `carjack_police_called`, `vehicle_burning`,
 `shop_entered`, `shop_left`, `cheats_collect`, Signale `arrested`, `gave_up` von `GameState`.
 Marker: der Streifenwagen meldet sich mit `marker_add` (kind `police`) an, die Karte zeigt ihn.
 
@@ -174,3 +178,38 @@ Behoben, jeweils mit eigenem Schalter in `wanted_balance.gd`:
 
 Offen (im Messlauf gesehen, nicht behoben): Verstärkung („Wache“) stand bei 212 m vom Ort, ohne sich zu bewegen,
 während die Stufe 4 lief; Ursache unklar (vermutlich Navigation am Kartenrand). Aussteigen mit Bild nicht geprüft.
+
+## Strang `verfolgung` (Auftrag 56): Stau, geklaute Einsatzwagen, Mannschaftswagen, Sirenen
+
+**Warum alles stand.** An der Haltelinie wartete die Streife, bis der kreuzende Bogen frei war; der Querverkehr hielt ihn mit dem Heck noch
+besetzt und wartete seinerseits auf die Streife (Vorrang für Blaulicht). Beide standen für immer (gemessen mit `check_wanted`: `conflict 132`
+gegen `emergency 77`, über 40 s). Dazu hielten Autos und Busse mitten auf der Spur an, statt Platz zu machen. Heute: Eine Streife fährt nach
+`EM_PATIENCE` an Stehenden in der Kreuzung vorbei (die Standfläche wird beim Fahren geprüft), und auf eine Streife, die länger als `EM_DEFER_STILL`
+steht, wartet niemand mehr. Rettungsgasse, Gegenspur, Gleise, Zurücksetzen und neue Wege: `docs/verkehr.md`, letzter Abschnitt.
+
+| `check_chase` (6 Orte, Sterne 1, 2, 3, 5, je 180 s) | vorher | nachher |
+|---|---|---|
+| Streifen stehen (Anteil der Fahrzeit) | 68,5 % | 24,1 % |
+| längstes Stehen einer Streife | 154 s | 50 s |
+| angekommen / losgeschickt | 39 / 119 | 76 / 111 |
+| mittlere Zeit bis zur Ankunft | 41 s | 31 s |
+| Zivilverkehr steht | 33,4 % | 18,7 % |
+| Fahrzeuge herausgenommen, nah / fern | 31 / 186 | 15 / 87 |
+
+- **Einsteigen und hinterher:** Entkommt der Gesuchte (`RESUME_DISTANCE`), laufen die Beamten zum Wagen zurück und fahren weiter; Wagen
+  unterwegs bekommen neue Ziele (`RETARGET_*`). Ohne Beamte bleibt der Wagen leer stehen und lässt sich nehmen.
+- **Klauen (`traffic_stolen.gd`):** Der Wagen bleibt, was er ist (Lack, Balken, Schrift, Modell). **L** Blaulicht, **K** Sirene, Anzeige über dem
+  Tacho; mit Blaulicht macht der Verkehr Platz. Die Besatzung steigt in Dienstkleidung aus (Ereignis `traffic_crew_out`, `claimed`): Beamte
+  ziehen, schießen und rufen Verstärkung, mindestens Stufe `POLICE_THEFT_LEVEL`; Feuerwehrleute gehen auf den Dieb los, Sanitäter weichen zurück.
+  Bedrohen und Rammen lösen dasselbe aus. Ein geklauter Einsatzwagen steht mit Blaulicht im Spielstand (`docs/spielstaende.md`).
+- **Mannschaftswagen (`tools/build_teamvan.py`, Modell `mannschaftswagen`):** ab Stufe 4 (`TEAMS_BY_LEVEL`), fünf Leute mit Helm und Weste, jeder
+  zweite mit Schild (`team_kit.gd`), einer nach dem anderen aus der Schiebetür, dann `TEAM_LINE_TIME` lang eine Linie zum Täter hin. Der Vorrat
+  `einsatzzug` reicht für einen Zug; ein zweiter bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel). Höchstens `TEAM_LIMIT` Beamte.
+- **Sirenen (`traffic_sirens.gd`):** drei Stimmen, zusammen gestartet und nie einzeln neu, also ein Takt; zu hören sind die nächsten (0, −8, −13 dB).
+  Am Einsatzort nach 2,5 s nur noch Blaulicht, im Stand kurze Töne. Der Klang ist weicher (Energie über 1,2 kHz 1,9 % statt 9,7 %).
+- **Sterne** stehen fest oben rechts (`HUD_TOP`); das Geld rückt darunter, Hinweise stehen oben links (`hud.md`).
+- **Testmenü:** „Mannschaftswagen rufen“, „Streifenwagen zum Fahren“, „Mannschaftswagen zum Fahren“.
+- **Prüfen:** `check_chase` (Dauerlauf und Kreuzungen), `check_emergency` (Sirenen, Klauen, Einsatzzug, Einsteigen, Anzeige); Bilder `shot_chase.gd`.
+
+Grenzen: In engen Straßen mit Gegenverkehr und auf der Bonner Straße stehen Streifen weiter oft (um 50 % bei Stern 3 und 5); sperrt das Auto des
+Spielers eine schmale Straße, ist sie wirklich zu. Wie die Sirenen klingen, hat niemand gehört, nur gemessen.

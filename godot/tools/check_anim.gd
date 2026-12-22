@@ -336,7 +336,12 @@ func _world_checks(PedC) -> void:
 	for p in main.world.placement["props"]:
 		if p["model"] == "bench":
 			benches += 1
-	ok(benches > 0 and Seats.list.size() == benches * 2, "Plätze aus den Bänken der Welt: %d Bänke, %d Plätze" % [benches, Seats.list.size()])
+	var arcs := 0                  # geschwungene Bänke um die Platanen (Auftrag 56): je neun Stücke, vier Plätze
+	for e: Array in main.world.placement["solids"]:
+		arcs += 1 if is_equal_approx(float(e[2]), Seats.ARC_HEIGHT) else 0
+	ok(benches > 0 and arcs > 0 and arcs % Seats.ARC_PARTS == 0, "geschwungene Bänke am Platz: %d Stücke" % arcs)
+	arcs = floori(float(arcs) / Seats.ARC_PARTS)
+	ok(Seats.list.size() == benches * 2 + arcs * 4, "Plätze aus den Bänken der Welt: %d Bänke, %d Bögen, %d Plätze" % [benches, arcs, Seats.list.size()])
 	var curb_ok := true
 	for s in Seats.list:
 		var gy := _ground_y(main, (s["pos"] as Vector3) + (s["front"] as Vector3) * 0.9)
@@ -345,6 +350,11 @@ func _world_checks(PedC) -> void:
 	ok(curb_ok, "Sitzfläche liegt überall 0,45 m über dem Boden darunter")
 	# Wände für Anlehner
 	var map: RID = main.peds.region.get_world_3d().navigation_map
+	for _i in 600:
+		if NavPoints.ready_for(map):
+			break
+		await physics_frame
+	print("   Wegenetz bereit: ", NavPoints.ready_for(map), ", Karte ", NavigationServer3D.map_get_iteration_id(map), ", Punkt ", NavPoints.closest(map, Vector3(10.0, 0.2, 10.0)))
 	var probe = _ped(PedC, 900, "customer", Vector3(-4, 0.2, 31))
 	await physics_frame
 	var rng := RandomNumberGenerator.new()
@@ -353,9 +363,10 @@ func _world_checks(PedC) -> void:
 	var tested := 0
 	var spots := []
 	for s in SpotsData.SPOTS:
-		spots.append(NavigationServer3D.map_get_closest_point(map, Vector3(s["x"], 0.0, s["z"])))
+		spots.append(NavPoints.closest(map, Vector3(s["x"], 0.0, s["z"])))
+	# Fester Seed (Auftrag 56): Ziehungen im Umkreis des Platzes, auf den nächsten begehbaren Punkt gelegt
 	for i in 160:
-		var pt := NavigationServer3D.map_get_random_point(map, 1, true)
+		var pt := NavPoints.closest(map, Vector3(rng.randf_range(-300.0, 300.0), 0.2, rng.randf_range(-300.0, 300.0)))
 		probe.global_position = pt
 		var w: Dictionary = probe._find_wall()
 		tested += 1
@@ -366,7 +377,7 @@ func _world_checks(PedC) -> void:
 			var hit := back_check.intersect_ray(q)
 			if hit.is_empty():
 				found = -1000
-	ok(found >= 5, "Wände zum Anlehnen: an %d von %d zufälligen Gehwegpunkten liegt eine durchgehende Wand in %.1f m, jede erreichbar mit freiem Stand" % [found, tested, Balance.LEAN_WALL_RANGE])
+	ok(found >= 20, "Wände zum Anlehnen: an %d von %d zufälligen Gehwegpunkten liegt eine durchgehende Wand in %.1f m, jede erreichbar mit freiem Stand" % [found, tested, Balance.LEAN_WALL_RANGE])
 	probe.queue_free()
 	# Zur Bank laufen und sitzen
 	var sat := 0
@@ -378,7 +389,7 @@ func _world_checks(PedC) -> void:
 		if Vector2((s["pos"] as Vector3).x - player_pos.x, (s["pos"] as Vector3).z - player_pos.z).length() < 40.0 and seats_try.size() < 3:
 			seats_try.append(s)
 	for s in seats_try:
-		var start := NavigationServer3D.map_get_closest_point(map, (s["pos"] as Vector3) + Vector3(6, 0, 4))
+		var start := NavPoints.closest(map, (s["pos"] as Vector3) + Vector3(6, 0, 4))
 		start.y += 0.1
 		var pc = _ped(PedC, 910 + tried, "civil", start)
 		await physics_frame

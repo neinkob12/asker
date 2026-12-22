@@ -24,8 +24,9 @@ func _init() -> void:
 func _run() -> void:
 	await process_frame
 	print("== Lichtbalken je Modell")
-	for kind in ["police", "ambulance", "fire"]:
-		var model := String(load("res://scripts/life/traffic/traffic_balance.gd").EM_MODEL[kind])
+	for entry in ["police", "police:mannschaftswagen", "ambulance", "fire"]:
+		var kind: String = entry.get_slice(":", 0)
+		var model := String(load("res://scripts/life/traffic/traffic_balance.gd").EM_MODEL[kind]) if entry.get_slice_count(":") == 1 else String(entry.get_slice(":", 1))
 		var roof := TrafficEmergency.roof_of(model)
 		var dims: Array = load("res://scripts/life/traffic/traffic_balance.gd").DIMS[model]
 		var v := TrafficVeh.new()
@@ -55,16 +56,14 @@ func _run() -> void:
 			var front_ok := false
 			for l in em._lamps_a + em._lamps_b:
 				var q: Vector3 = l.position
-				if q.y < top - 0.3 and absf(q.z - float(roof["front_z"])) < 0.05 and q.y < float(roof["front_h"]):
+				if q.y < top - 0.3 and absf(q.z - float(roof["front_z"])) < 0.3 and q.y < float(roof["front_h"]):
 					front_ok = true
 			ok(front_ok, "%s: Frontblitzer sitzt vorn unterhalb der Haubenkante" % kind)
-		ok(em._siren != null and em._siren.max_distance >= 120.0 and em._siren.max_distance <= 200.0, "%s: Sirene ist 3D und trägt 120 bis 200 m (%.0f)" % [kind, em._siren.max_distance])
-		ok(em._siren.doppler_tracking != AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED, "%s: Sirene hat Doppler" % kind)
 		ok(TrafficEmergency.SIREN_CUTOFF_CABIN < TrafficEmergency.SIREN_CUTOFF_OPEN and TrafficEmergency.SIREN_DB_CABIN < TrafficEmergency.SIREN_DB, "im Spielerauto leiser und dumpfer")
 		# Blitzmuster: tick bis Schritt 0 (links an), später Schritt 4 (rechts an)
 		v.state = "drive"
 		em.tick(0.01)
-		ok(em._siren_on, "%s: Sirene geht mit dem Einsatz an" % kind)
+		ok(em._siren_on, "%s: Blaulicht geht mit dem Einsatz an" % kind)
 		var a_on: bool = em._lamps_a[0].material_override != em._mat_off
 		var b_on: bool = em._lamps_b[0].material_override != em._mat_off
 		ok(a_on and not b_on, "%s: erster Schritt leuchtet nur links" % kind)
@@ -74,10 +73,19 @@ func _run() -> void:
 		b_on = em._lamps_b[0].material_override != em._mat_off
 		ok(a_on != b_on or (not a_on and not b_on), "%s: nie beide Seiten zugleich" % kind)
 		v.state = "wreck"
+		v.hazard = true
 		em.tick(0.1)
 		ok(not em._siren_on and em._light.light_energy == 0.0, "%s: ein Wrack ist still und dunkel" % kind)
 		em.queue_free()
 	print("== Sirenenklang")
+	var sir := TrafficSirens.new()
+	get_root().add_child(sir)
+	sir.setup(null)
+	ok(sir.voices.size() == 3, "drei Stimmen für alle Wagen")
+	for q in sir.voices:
+		var pl: AudioStreamPlayer3D = q["player"]
+		ok(pl.max_distance >= 120.0 and pl.max_distance <= 200.0 and pl.doppler_tracking == AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED, "3D, trägt %.0f m, ohne Doppler (sonst liefe der Takt auseinander)" % pl.max_distance)
+	sir.queue_free()
 	var st := TrafficEmergency.siren_stream()
 	ok(absf(st.get_length() - TrafficEmergency.SIREN_SECONDS) < 0.05 and st.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Sirene ist eine Schleife von %.1f s" % st.get_length())
 

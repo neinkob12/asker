@@ -8,10 +8,10 @@ Speichern.
 
 - **Oben links** steht Titel und aktuelles Ziel (ein Satz), daneben Zähler („2 von 3“) oder Restzeit. Ein neues Ziel blendet auf,
   ein erledigtes steht kurz mit Haken da.
-- **In der Welt** steht über jedem Ziel eine Lichtsäule mit Raute (auch durch Häuser sichtbar). Liegt das Ziel nicht im Bild, zeigt
+- **In der Welt** steht über jedem Ziel ein kleines Zeichen mit Entfernung (auch durch Häuser sichtbar), am Boden ein dünner Ring (`hud.md`). Liegt das Ziel nicht im Bild, zeigt
   ein Pfeil am Bildrand die Richtung, daneben die Entfernung in Metern.
 - **Oben rechts** die Minikarte (dreht sich mit dem Blick, im Auto etwas weiter herausgezoomt). **M** öffnet die große Karte mit
-  Legende, **Tab** die Missions-Übersicht (laufende Mission mit allen Schritten, Angebote, Erledigtes, Kontakte mit Beziehung).
+  Legende, **L** die Missions-Übersicht (laufende Mission mit allen Schritten, Angebote, Erledigtes, Kontakte mit Beziehung).
   Beide halten das Spiel an, Esc oder dieselbe Taste schließt.
 - **Auftraggeber** sind Figuren in der Welt. Wer einen Auftrag hat, trägt eine goldene Raute auf der Karte. E öffnet das Angebot
   (wer, worum, Lohn, „Annehmen“ oder „Später“).
@@ -136,7 +136,7 @@ nach einem Stoß zurück an ihren Platz und kommt neu, wenn sie verschwindet. Si
 
 **Beziehung** von −100 bis 100: `relation(id)`, `add_relation(id, wert)`. Worte dazu: Feind, Abgeneigt, Kühl, Neutral, Bekannt,
 Vertraut, Freund. Eine Mission kann die Beziehung über `reward.relation`, `penalty.relation` ändern und über
-`requires.relation` davon abhängen. Die Übersicht (Tab) zeigt sie als Balken.
+`requires.relation` davon abhängen. Die Übersicht (L) zeigt sie als Balken.
 
 ## Orte
 
@@ -154,7 +154,7 @@ Events.send("marker_add", {"id": "streife:1", "node": streifen_knoten, "label": 
 Events.send("marker_remove", {"id": "laden:rewe"})
 ```
 
-- `kind`: `mission` (goldene Raute, bekommt zusätzlich Lichtsäule und Bildrand-Pfeil), `shop` (grünes Quadrat), `police` (rotes
+- `kind`: `mission` (goldene Raute, bekommt zusätzlich Zeichen in der Welt und Bildrand-Pfeil), `shop` (grünes Quadrat), `police` (rotes
   Dreieck), `info` (blauer Punkt). Unbekannte Arten werden `info`.
 - Mit `node` folgt der Marker dem Knoten und **verschwindet von selbst**, wenn der Knoten nicht mehr im Baum steht.
 - Dieselbe `id` ersetzt den Marker. Die Polizisten der Gruppe `officers` zeigt die Karte ohnehin.
@@ -218,6 +218,7 @@ eingebauten, oder von einem anderen Teil beim Start). Was man überschreiben kan
 | `events_for(step)` | Namen von `Events`, auf die der Schritt wartet; sie kommen in `on_event(sys, step, st, name, data)` (true = erledigt). |
 | `start(sys, step, st)` / `finish(sys, step, st)` | Beginn und Ende (auch bei Scheitern): Dinge in der Welt anlegen und wieder wegräumen. |
 | `tick(sys, step, st, dt)` | Jedes Bild, solange das Spiel läuft. true = erledigt. |
+| `skip(sys, step)` | true, wenn der Schritt beim Erreichen schon erledigt ist: er wird übersprungen (Standard: false). |
 | `text(sys, step, st)` / `counter(sys, step, st)` | Satz und Zähler oben links („2 von 3“, `StepTypes.clock(sekunden)`). |
 | `target(sys, step, st)` | Wohin der Marker kommt: `Vector3`, `Node3D` (Marker folgt) oder `null`. |
 | `handles_time()` | `true`, wenn die Art die Zeitgrenze `time` selbst verwaltet. |
@@ -255,6 +256,6 @@ timeout 290 godot --headless --path godot --script tools/check_missions.gd
 - Die Zeit läuft nur im laufenden Spiel (nicht in Fenstern); Zeitgrenzen sind Sekunden Spielzeit, nicht Spielstunden.
 - Die Minikarte ist ein Quadrat (kein Kreis). Das Kartenbild ist ein fester Plan des Kiez (Häuser, Straßen, Gleise, Grün); neue Straßen
   erscheinen erst nach `build_map.py`.
-- Missions-Marker, die sehr weit weg sind, kleben am Rand der Minikarte; die Lichtsäule ist 60 m hoch und aus großer Ferne nur in Sichtlinie
-  zu sehen (durch Häuser trägt sie, der Bildrand-Pfeil zeigt immer die Richtung).
+- Missions-Marker, die sehr weit weg sind, kleben am Rand der Minikarte; das Zeichen in
+  der Welt sieht man auch durch Häuser.
 - Orte, die nicht in der Nähe einer begehbaren Fläche liegen, rasten auf die nächste Stelle ein (kann weit weg sein).

@@ -12,7 +12,7 @@ const RANGE := 55.0
 const CURB := 0.14
 
 
-static func build(parent: Node3D, placement: Dictionary) -> Dictionary:
+static func build(parent: Node3D, placement: Dictionary, stream: StreamCells) -> Dictionary:
 	var stats := {"items": 0, "multimeshes": 0, "movable": 0}
 	var data: Dictionary = placement.get("shopfront", {})
 	if data.is_empty():
@@ -41,7 +41,6 @@ static func build(parent: Node3D, placement: Dictionary) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Ladenfronten"
 	parent.add_child(root)
-	root.add_child(solid)
 	var instance := {}
 	for it in data["items"]:
 		var kind: String = kinds[int(it[0])]
@@ -85,20 +84,16 @@ static func build(parent: Node3D, placement: Dictionary) -> Dictionary:
 	for key in cells:
 		var kind: String = key.split("|")[0]
 		var list: Array = cells[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[kind]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = kind
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = RANGE
-		mmi.visibility_range_end_margin = 8.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		root.add_child(mmi)
+		var first := (list[0] as Transform3D).origin
+		stream.add_lazy(first, func() -> void:                  # Auftrag 56: erst in der Nähe
+			var mmi := WorldBuilder.multimesh_node(kind, meshes[kind], list)
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = RANGE
+			mmi.visibility_range_end_margin = 8.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			root.add_child(mmi)
+			stream.add_visual(mmi, first))
 		stats["multimeshes"] += 1
+	root.add_child(stream.split_body(solid))
 	scene.free()
 	return stats

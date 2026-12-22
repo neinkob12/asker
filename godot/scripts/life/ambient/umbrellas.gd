@@ -69,7 +69,7 @@ func _find_shelters() -> void:
 		var door: Array = s["door"]
 		var face: Array = s.get("facing", [0, 0])
 		var want := Vector3(float(door[0]) + float(face[0]) * 0.9, 0.0, -(float(door[1]) + float(face[1]) * 0.9))
-		var q := NavigationServer3D.map_get_closest_point(map, want)
+		var q := NavPoints.closest(map, want)
 		if Vector2(q.x - want.x, q.z - want.z).length() < 1.6:
 			shelters.append(q)
 

@@ -4,8 +4,8 @@ extends RefCounted
 ## Spielzeit in Stunden. Wer am Gefühl drehen will, ändert nur diese Datei.
 
 # --- Start ---
-const START_DIRTY := 1250.0
-const START_CLEAN := 320.0
+const START_DIRTY := 350.0            # Auftrag 56: der Anfang ist knapp (vorher 1.250 €)
+const START_CLEAN := 120.0
 const START_GRAMS := 20
 const START_JOINTS := 2
 const START_HOUR := 18.7
@@ -26,24 +26,16 @@ const PRICE_MIN := 5.0
 const PRICE_MAX := 24.0
 const PRICE_CHEAP := 0.8             # Knopf „billig“
 const PRICE_EXPENSIVE := 1.35        # Knopf „teuer“
-const DEALER_PRICE := 7.0            # Hein verlangt je Gramm
-const DEALER_PACK := 28              # Paketgröße in Gramm
-const DEALER_PACK_MAX := 4           # so viele Pakete auf einmal
+# Einkaufspreise, Bestand und Rabatte der Lieferanten: scripts/deal/suppliers.gd und deal_balance.gd (Auftrag 56)
 
 # --- Kunden ---
-const CUSTOMER_IDENTITIES := 16      # so viele feste Kundenfiguren gibt es
+const CUSTOMER_IDENTITIES := 24      # so viele feste Kundenfiguren gibt es (Namen und Typen in scripts/deal/clients.gd)
 const CUSTOMER_MAX_BY_PHASE := {"day": 2, "evening": 3, "night": 4}
 const CUSTOMER_SPAWN_BY_PHASE := {"day": 55.0, "evening": 28.0, "night": 18.0}   # Sekunden bis zum nächsten Kunden
 const CUSTOMER_WAIT_MIN := 110.0     # so lange wartet einer am Spot
 const CUSTOMER_WAIT_MAX := 190.0
-const CUSTOMER_AMOUNT_MIN := 1
-const CUSTOMER_AMOUNT_MAX := 5
 const WANT_FACTOR_MIN := 0.9         # Preisvorstellung relativ zum fairen Preis
 const WANT_FACTOR_MAX := 1.25
-const HAGGLE_TOLERANCE := 0.16       # bis so viel über der Vorstellung wird gehandelt
-const HAGGLE_COUNTER := 1.06         # Gegenangebot relativ zur Vorstellung
-const PATIENCE_MIN := 1
-const PATIENCE_MAX := 3
 const TRUST_MAX := 10
 const TRUST_PRICE_BONUS := 0.025     # je Vertrauenspunkt zahlt ein Stammkunde so viel mehr
 const TRUST_SPAWN_WEIGHT := 0.5      # je Vertrauenspunkt so viel mehr Gewicht bei der Auswahl
@@ -80,6 +72,9 @@ const HEALTH_REGEN_PER_SECOND := 2.0
 const PUNCH_DAMAGE := 22.0
 const PUNCH_COOLDOWN := 0.5
 const PUNCH_REACH := 1.9
+const PUNCH_LUNGE := 0.7           # so weit (m) geht man höchstens mit einem Schritt in den Schlag (Auftrag 56)
+const PUNCH_STAND := 1.0           # bis auf diesen Abstand (m, Mitte zu Mitte)
+const PUNCH_SLIDE_TIME := 0.12     # so lange rutscht jemand nach einem Treffer weg (Weg je Schlag in `HandFight.STRIKES`)
 ## Spaziergang mit Richtung (siehe `Pedestrian._wander_angle`): Passanten gehen Straßen entlang, statt zufällig umzukehren.
 const WANDER_PURPOSE := true
 const WANDER_CANDIDATES := 5              # so viele Richtungen werden verglichen
@@ -109,6 +104,9 @@ const GIVE_UP_MONEY_MIN := 100.0
 const PROP_ACTIVATE_RADIUS := 45.0   # nur so nah am Spieler gibt es Körper; weiter weg bleibt es ein MultiMesh
 const PROP_DEACTIVATE_RADIUS := 62.0
 const PROP_MAX_ACTIVE := 90          # Obergrenze gleichzeitiger Körper (Draw Calls: je einer)
+const FRONT_REACH := 2.8                 # so nah am Spieler (m) werden Stühle und Tische der Lokale zu Körpern (Auftrag 56) …
+const FRONT_LOOKAHEAD := 0.6         # … unterwegs um den Weg dieser Sekunden weiter (Auto)
+const FRONT_KEEP := 25.0             # verrückte bleiben bis hierhin Körper, danach nur noch Bild
 const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
 	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
 	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
@@ -120,6 +118,7 @@ const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verklei
 	"cone": {"mass": 3.0, "friction": 0.6, "bounce": 0.2, "shrink": Vector3(0.85, 0.98, 0.85)},
 	"aframe": {"mass": 7.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
 	"crate": {"mass": 14.0, "friction": 0.6, "bounce": 0.08, "shrink": Vector3(1.0, 1.0, 1.0)},
+	"fruitcrate": {"mass": 7.0, "friction": 0.7, "bounce": 0.05, "shrink": Vector3(0.98, 0.95, 0.98)},
 	"bottle": {"mass": 0.4, "friction": 0.35, "bounce": 0.25, "shrink": Vector3(1.0, 1.0, 1.0)},
 }
 const PUSH_SHARE := 0.85             # so viel von der Geschwindigkeit des Spielers übernimmt ein angerempelter Körper je Schritt

@@ -1,0 +1,92 @@
+extends SceneTree
+## Vergleichsbilder der Grafikprobe (Auftrag 57): feste Kamera, feste Stunde, festes Wetter, wenige Bilder je Station.
+##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulkan \
+##     --resolution 960x540 --script res://tools/shot_grafik.gd -- --ordner=/abs/ordner [--nur=platz_tag,severin_regen] [--stufe=hoch|mittel|niedrig]
+## Mehrere Läufe mit verschiedenem `--nur` dürfen nebeneinander laufen (je eigenes XDG_DATA_HOME).
+
+## Blick: Kamera (x, y, z) und Blickpunkt. Zeiten: Name -> [Stunde, Wetter].
+const VIEWS := {
+	"platz": [Vector3(-6.5, 1.7, 23.0), Vector3(-13.0, 3.8, -20.0)],
+	"strasse": [Vector3(30.0, 1.5, 73.0), Vector3(-30.0, 2.6, 79.0)],
+	"severin": [Vector3(-25.0, 1.6, -42.0), Vector3(-34.5, 3.0, -104.0)],
+	"wand": [Vector3(-13.0, 1.6, -40.0), Vector3(-24.0, 3.4, -52.0)],
+	"auto": [Vector3(1.6, 1.45, -26.6), Vector3(7.6, 0.75, -22.3)],
+}
+const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"], "nachtregen": [22.5, "rain"]}
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var opts := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := String(a).trim_prefix("--").split("=", true, 1)
+		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var t0 := Time.get_ticks_msec()
+	var dir := String(opts.get("ordner", "/tmp"))
+	DirAccess.make_dir_recursive_absolute(dir)
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://shot_grafik.json"
+	gs.autosave_enabled = false
+	gs.delete_save()
+	root.get_viewport().disable_3d = true            # beim Laden nichts zeichnen (spart auf dem Rechner ohne Grafikkarte Minuten)
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"new": "1", "home": "0", "menu": "0", "nocustomers": "1", "nopatrol": "1", "systems": String(opts.get("systems", "life,shops,finds")),
+			"grafik": String(opts.get("stufe", "hoch"))}
+	root.add_child(main)
+	while not main.game_ready:
+		await process_frame
+	print("geladen nach %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	main.day_night.running = false
+	gs.tips_enabled = false
+	for c in main.find_children("*", "CanvasLayer", true, false):
+		(c as CanvasLayer).visible = false
+	main.player.set_physics_process(false)
+	main.player.visible = false
+	var cam := Camera3D.new()
+	cam.near = 0.08
+	cam.far = 1200.0
+	cam.fov = 70.0
+	main.add_child(cam)
+	cam.make_current()
+	var only := String(opts.get("nur", "")).split(",", false)
+	for v: String in VIEWS:
+		for t: String in TIMES:
+			var id := v + "_" + t
+			if not only.is_empty() and not only.has(id):
+				continue
+			var t1 := Time.get_ticks_msec()
+			root.get_viewport().disable_3d = true
+			cam.look_at_from_position(VIEWS[v][0], VIEWS[v][1])
+			main.player.global_position = cam.global_position - Vector3(0.0, 1.6, 0.0)
+			var fronts := get_first_node_in_group("shop_fronts")
+			if fronts != null:
+				fronts.call("load_near", cam.global_position)
+			var life: Node = main.systems.get("life")
+			if life != null:
+				life.set_weather("shower" if TIMES[t][1] == "rain" else "clear", true)
+				if TIMES[t][1] == "":
+					life.model.wet = 0.0
+					life.model.puddle = 0.0
+			main.day_night.hour = float(TIMES[t][0])
+			main.day_night.target_hour = main.day_night.hour
+			main.day_night.apply()
+			gs.hour = main.day_night.hour
+			for i in 240:                      # Kleinkram, Fronten und Lichter laden nach und nach
+				await process_frame
+			root.get_viewport().disable_3d = false
+			var n := int(opts.get("bilder", "8"))
+			var t2 := 0
+			for i in n:
+				if i == n / 2:
+					t2 = Time.get_ticks_usec()
+				await process_frame
+			var ms := (Time.get_ticks_usec() - t2) / 1000.0 / (n - n / 2)      # ohne Grafikkarte: nur zum Vergleich zweier Stände, keine Bildrate
+			var img := root.get_viewport().get_texture().get_image()
+			img.save_png(dir + "/" + id + ".png")
+			print("Bild %s nach %.1f s, %.0f ms je Bild (Software), Textur-Speicher %.0f MB" % [id, (Time.get_ticks_msec() - t1) / 1000.0, ms,
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
+	print("fertig")
+	OS.kill(OS.get_process_id())            # `quit()` bleibt mit dem Software-Treiber beim Aufräumen hängen

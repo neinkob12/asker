@@ -109,12 +109,12 @@ func _dev_scene(kind: String) -> void:
 func _wire_input() -> void:
 	Controls.add_key("weapon_toggle", KEY_Q, "Q  Waffe ziehen / wegstecken (die zuletzt benutzte)")
 	Controls.add_key("reload", KEY_R, "R  Nachladen")
-	var keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+	var keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 	for i in keys.size():
 		Controls.add_key("weapon_%d" % (i + 1), keys[i])
-	Controls.add_help("1 bis 6  Waffe wählen (Pistole, Revolver, Schrot, MP, Schläger, Messer) · Mausrad schaltet durch")
+	Controls.add_help("1 bis 9 und 0  Waffe wählen (Pistole, Revolver, Schrot, MP, Schläger, Messer, Brechstange, Schlagring, Latte, Scherbe) · Mausrad schaltet durch")
 	Controls.add_help("Schusswaffe: Linke Maustaste schießen (MP: halten) · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
-	Controls.add_help("Schläger: Linke Maustaste halten holt aus, loslassen schlägt zu · Messer: Klick = Stich")
+	Controls.add_help("Schläger, Brechstange, Latte: Linke Maustaste halten holt aus, loslassen schlägt zu · Messer: Klick = Stich")
 	game.menus.add_pause_toggle("Blut", func() -> int: return gore.level, func(v: int) -> void: set_blood_level(v), GoreBalance.LEVEL_NAMES)
 
 
@@ -133,10 +133,13 @@ func _wire_events() -> void:
 	Events.on("alarm", _on_alarm)
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("cheats_collect", _on_cheats_collect)
+	Events.on("weapon_found", _on_weapon_found)
+	Events.on("phone_opened", _on_phone.bind(true))          # Auftrag 56: Ziffern wählen dann Apps, keine Waffen
+	Events.on("phone_closed", _on_phone.bind(false))
 	Events.on("blood_burst", _on_blood_burst)
 	GameState.died.connect(_on_player_down)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
-	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit())
+	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit(true))
 
 
 func _exit_tree() -> void:
@@ -144,7 +147,26 @@ func _exit_tree() -> void:
 	Events.off("alarm", _on_alarm)
 	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("cheats_collect", _on_cheats_collect)
+	Events.off("weapon_found", _on_weapon_found)
+	Events.off("phone_opened", _on_phone.bind(true))
+	Events.off("phone_closed", _on_phone.bind(false))
 	Events.off("blood_burst", _on_blood_burst)
+
+
+func _on_phone(_d: Dictionary, on: bool) -> void:
+	armory.phone_open = on
+
+
+## Eine Waffe von der Straße (Auftrag 56, Ereignis `weapon_found {weapon, draw}`): Latte, Brechstange, Schlagring oder die selbst
+## abgeschlagene Flasche. Wer meldet, muss `crime` nicht kennen; ohne dieses System passiert nichts.
+func _on_weapon_found(d: Dictionary) -> void:
+	var id := String(d.get("weapon", ""))
+	if armory == null or not WeaponDefs.allowed(id):
+		return
+	armory.give(id)
+	if bool(d.get("draw", false)) and not GameState.down:
+		armory.draw(id)
+	d["taken"] = true
 
 
 ## Blut von anderen Systemen (Auftrag 55, `impact`): `pos`, `dir` (Spritzrichtung), `amount` (0 bis 1,5; 1 = ein Treffer),
@@ -165,12 +187,14 @@ func _on_armory_hit(result: Dictionary) -> void:
 		hud_ui.hit_marker(bool(result.get("killed", false)))
 
 
-## Testmenü (scripts/cheats): jede Waffe des Händlers samt Munition als Knopf (eine Reihe je Munitionsart), dazu der Weg zum
+## Testmenü (scripts/cheats): jede Waffe samt Munition als Knopf (eine Reihe je Munitionsart), dazu der Weg zum
 ## Händler. Eine neue Waffe in `WeaponDefs.DEFS` steht damit von selbst im Testmenü.
 func _on_cheats_collect(d: Dictionary) -> void:
 	var add: Callable = d.get("add", Callable())
 	if add.is_valid():
-		for id in WeaponDefs.for_sale():
+		for id in WeaponDefs.ORDER:                 # auch die, die der Händler nicht führt (Latte, Scherbe)
+			if not WeaponDefs.allowed(String(id)):
+				continue
 			var weapon: String = id
 			var def := WeaponDefs.get_def(weapon)
 			var cap := int(WeaponDefs.kind_info(WeaponDefs.ammo_kind_of(weapon)).get("reserve_max", 0))
@@ -271,10 +295,11 @@ func _on_alarm(d: Dictionary) -> void:
 
 
 ## Der Schaden selbst kommt schon aus `Patrol._cop_fire` (über `Player.take_damage`); hier nur der rote Bildrand.
-func _on_cop_shot(damage: float, hit: bool, _from: Vector3) -> void:
+func _on_cop_shot(damage: float, hit: bool, from: Vector3) -> void:
 	if not hit or damage <= 0.0:
 		return
 	hud_ui.hurt_edge(clampf(damage / 20.0, 0.3, 1.0))
+	hud_ui.hurt_from(from, damage / 20.0)             # Auftrag 56: Bogen in Richtung des Schützen
 
 
 func _on_player_down() -> void:
@@ -283,12 +308,16 @@ func _on_player_down() -> void:
 		robbery.abort()
 
 
-func _clear_pursuit() -> void:
+## `in_view` (Auftrag 56): Bei der Festnahme steht der Beamte noch vor dir. Er lässt nur ab; zurückgesetzt wird unter der Blende (`main.gd`).
+func _clear_pursuit(in_view := false) -> void:
 	armory.holster()
 	if robbery.active:
 		robbery.abort()
 	if game.patrol != null:
-		game.patrol.reset()
+		if in_view:
+			game.patrol.stand_by()
+		else:
+			game.patrol.reset()
 
 
 # --- Autodiebstahl ---
@@ -352,9 +381,11 @@ func _update_hud() -> void:
 		text = "Leer – R"
 	elif melee and armory.melee_state() == "charge":
 		text = "Ausholen …"
+	elif WeaponDefs.durability(armory.current) > 0:
+		text = "Zustand %d %%" % roundi(armory.condition(armory.current) * 100.0)
 	var def := armory.current_def()
 	var kind := WeaponDefs.ammo_kind_of(armory.current)
-	hud_ui.set_ammo(held, String(def.get("name", "")), armory.mag(), armory.reserve(), text, WeaponDefs.kind_name(kind) if kind != "" else "", melee)
+	hud_ui.set_ammo(held, String(def.get("name", "")), armory.mag(), armory.reserve(), text, WeaponDefs.kind_name(kind) if kind != "" else "", not drawn)
 	hud_ui.set_charge(armory.charge_fraction())
 	hud_ui.set_weapon_bar(armory.owned_list(), armory.current, held or armory.bar_t > 0.0)
 	if melee:

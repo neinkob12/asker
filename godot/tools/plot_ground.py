@@ -36,7 +36,7 @@ def main():
     view = [float(v) for v in sys.argv[2:6]] if len(sys.argv) >= 6 else [-80, -60, 80, 60]
     data = load_kiez()
     plaza = load_plaza()
-    bounds = box(-bw.HALF, -bw.HALF, bw.HALF, bw.HALF)
+    bounds = bw.BOUNDS
     bw.straighten_stop(data["roads"])
     bw.OUT_ASSETS = Path("/tmp/plot_ground_assets")
     bw.OUT_ASSETS.mkdir(exist_ok=True)

@@ -1,6 +1,6 @@
 class_name MissionLog
 extends RefCounted
-## Die Fenster des Gerüsts (Auftrag 54): Missions-Übersicht (Tab), Angebot, Gespräch. Gebaut aus den Bausteinen von `Glass`
+## Die Fenster des Gerüsts (Auftrag 54): Missions-Übersicht (L), Angebot, Gespräch. Gebaut aus den Bausteinen von `Glass`
 ## und `Menus`; geöffnet über `game.menus.open_custom`. Reine Darstellung, die Daten kommen aus dem System `sys`.
 
 
@@ -59,7 +59,7 @@ static func build_log(sys: Node) -> Control:
 	v.add_child(_heading("Kontakte"))
 	for id in sys.contacts.ids():
 		v.add_child(_contact_row(sys, String(id)))
-	outer.add_child(Glass.label("Tab oder Esc schließt", 13, Glass.DIM))
+	outer.add_child(Glass.label("L oder Esc schließt", 13, Glass.DIM))
 	return outer
 
 

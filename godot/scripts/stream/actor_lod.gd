@@ -115,6 +115,9 @@ func is_acting(ped: Object) -> bool:
 	return false
 
 
+## WICHTIG (Auftrag 56): Wer eine Figur über mehrere Bilder festhält, prüft vor JEDEM Zugriff `is_instance_valid` oder setzt die Marke
+## `keep_live`. Ein Methodenaufruf auf eine freigegebene Figur ist im Spiel kein Skriptfehler, sondern ein Absturz (Signal 11); nur mit
+## angehängtem Debugger (Start aus dem Editor) meldet Godot ihn. `tools/check_freed.gd` sucht solche Stellen.
 ## Darf die Figur nicht in den Pool? Telefonierende Zeugen (die Fahndung hält ihre Figur in einer Liste, eine freigegebene Instanz
 ## wäre dort ein Fehler) und alles, was ein anderes System mit der Marke `keep_live` ausdrücklich festhält. Einfrieren dürfen sie
 ## trotzdem (die Figur selbst bleibt ja).

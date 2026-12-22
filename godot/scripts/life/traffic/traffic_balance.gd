@@ -14,6 +14,17 @@ const DENSITY := [
 const SPAWN_EVERY := 1.4                  # alle so viele Sekunden eine Chance auf ein neues Fahrzeug am Rand
 const SPAWN_CLEAR := 14.0                 # so viel Platz muss am Spurbeginn frei sein
 const SPAWN_AWAY := 32.0                  # nicht näher am Betrachter einsetzen (kein Aufpoppen vor der Nase)
+# --- Verkehr um den Betrachter (Auftrag 56) ---
+## Die Karte ist fünfmal so groß wie zuerst; die Dichte oben gilt für ein Fenster um den Betrachter (rund die alte Karte), nicht für
+## die ganze Fläche. Fahrzeuge kommen am Rand des Fensters dazu (weiter weg, als Fahrzeugkörper gebaut werden) oder an einer echten
+## Einfahrt am Kartenrand und verschwinden, wenn sie das Fenster verlassen. Busse fahren ihre ganze Linie.
+const WINDOW := 235.0                     # Radius des Fensters
+const WINDOW_IN := 185.0                  # neue Fahrzeuge zwischen WINDOW_IN und WINDOW (Körper gibt es bis 160 m)
+const WINDOW_OUT := 275.0                 # weiter weg: Fahrzeug verlässt die Simulation
+const WINDOW_JUMP := 60.0                 # springt der Betrachter weiter als das, wird das Fenster neu gefüllt
+const DETOUR_TRIES := 6                   # so viele Zwischenstationen werden für einen Umweg probiert
+const EM_WINDOW_IN := 170.0               # Einsatzfahrzeuge setzen so weit vom Betrachter ein ...
+const EM_WINDOW_OUT := 300.0              # ... bis höchstens so weit (oder an einer echten Einfahrt)
 const DETOUR_CHANCE := 0.45               # Anteil der Fahrten, die erst über eine Zwischenstation im Viertel führen
 
 # --- Fahren ---
@@ -74,12 +85,19 @@ const HORN_EVERY := 4.0
 # --- Bus ---
 const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
+const BUS_KERB_RAMP := 36.0              # so weit vor dem Halt beginnt der Bus, an den Bordstein zu ziehen (m), Auftrag 56
+const BUS_KERB_OUT := 32.0               # und so weit danach ist er wieder in der Spurmitte
+const BUS_KERB_SLOPE := 0.125            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
+const BUS_KERB_GAP := 0.14               # Spalt zwischen Bus und Bordstein (m)
+const BUS_KERB_MARGIN := 0.08            # seitlicher Zuschlag im Hindernis-Korridor, solange der Bus am Bordstein entlangfährt (m)
+const BUS_KERB_MAX := 4.2                # am Karolingerring liegt ein Parkstreifen zwischen Spur und Bordstein: rund 3,9 m
+const BUS_TURN_IN := 22.0                 # nach dem Wenden am Kartenrand steht die Mitte des Busses so weit auf seiner neuen Linie (m)
 const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
 const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)
 
 # --- Festgefahren ---
 const STUCK_SPEED := 0.3                  # langsamer gilt als stehend
-const STUCK_REMOVE := 40.0                # so lange stehen, außer Sicht herausnehmen
+const STUCK_REMOVE := 25.0                # so lange stehen, außer Sicht herausnehmen (Auftrag 56: vorher 40)
 const STUCK_REMOVE_NEAR := 120.0          # in Sicht erst viel später
 const VISIBLE_RADIUS := 45.0
 const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so langer Zeit, wenn der Spieler weg ist
@@ -87,23 +105,68 @@ const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so lang
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---
 const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
-	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.38], "firetruck": [3.95, 1.26],
+	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26], "mannschaftswagen": [3.02, 1.05],
+	"kompakt": [2.15, 0.98], "coupe": [2.28, 1.03],          # Auftrag 56
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
 }
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
 const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
 const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
+const TEAM_MODEL := "mannschaftswagen"    # Karosserie des Mannschaftswagens der Polizei (Auftrag 56, tools/build_teamvan.py)
+const EM_CREW := {"police": 3, "ambulance": 2, "fire": 3}   # so viele Einsatzkräfte sitzen drin, wenn er kommt
+const TEAM_CREW := 5                      # ... im Mannschaftswagen
+const EM_RAM_SPEED := 9.0                 # m/s: erst ein so harter Stoß legt einen Einsatzwagen still (darunter fährt er weiter)
 const EM_SPEED_FACTOR := 1.3              # Reisetempo gegenüber dem Spurtempo (Sonderrecht)
 const EM_SPEED_MAX := 17.0                # m/s, höchstens (rund 60 km/h)
 const EM_ACCEL := 3.4                     # Beschleunigung (m/s²)
 const EM_COMFORT := 4.5                   # bequemes Bremsen: er bremst später als ein Pkw
 const EM_YIELD_AHEAD := 38.0              # so weit voraus weichen Fahrzeuge der Fahrspur aus (Meter vor dem Einsatzfahrzeug)
-const EM_PULL_LAT := 1.25                 # so weit rücken Ausweichende nach rechts (m aus der Spurmitte)
-const EM_PASS_LAT := 1.15                 # so weit versetzt sich das Einsatzfahrzeug nach links, wenn es vorbeifährt
-const EM_YIELD_SPEED := 1.4               # Ausweichende kriechen mit diesem Tempo (m/s), bis das Einsatzfahrzeug vorbei ist
+const EM_PULL_LAT := 1.25                 # (früher fester Versatz der Ausweichenden; heute bis an den Rand der Spur, `TrafficPursuit.lat_range`)
+const EM_YIELD_SPEED := 3.2               # Ausweichende fahren höchstens so schnell, solange sie nach rechts rücken (m/s)
+const EM_YIELD_CREEP := 1.3               # steht der Wagen dicht hinter ihnen: Schritttempo, aber nie ganz stehen (m/s)
+# --- Rettungsgasse, Vorbeifahren, Entklemmen (Auftrag 56, `traffic_pursuit.gd`) ---
+const PLAN_EVERY := 0.2                   # so oft sucht ein Einsatzfahrzeug seinen Versatz neu (s)
+const PLAN_STEP := 2.0                    # Abstand der Proben auf dem Weg (m)
+const PLAN_REACH_MAX := 44.0              # so weit schaut der Seitenplan höchstens
+const PLAN_SLOPE := 0.42                  # so viel seitlich je Meter Fahrt
+const PLAN_SLOPE_SLOW := 0.8              # ... im Schritttempo, mit vollem Einschlag
+const PASS_SIDE := 0.14                   # Luft zur Seite beim Vorbeifahren (m)
+const PASS_SIDE_PERSON := 0.55            # ... neben Menschen und Rädern (m)
+const EM_KERB := 0.35                     # Einsatzfahrzeuge dürfen so weit über die Kante (Bordstein, Gleisbett); bei 0,5 m stehen die Laternen (Auftrag 56)
+const PASS_KERB := 0.2                    # Zivile, die an einem Hindernis vorbeifahren
+const PASS_KERB_AFTER := 9.0               # stehen sie so lange (s), nehmen sie auch den Gehweg halb mit ...
+const PASS_KERB_LATE := 0.9                # ... so weit (m)
+const PARK_FROM := 26.0                    # so weit vor dem Einsatzort zieht ein Einsatzfahrzeug an den Rand (m)
+const YIELD_KERB := 0.15                  # Ausweichende
+const LAT_RATE_EM := 2.4                  # m/s seitlich, höchstens (Einsatzfahrzeug in Fahrt)
+const LAT_RATE := 0.9                     # m/s seitlich, Zivile
+const EM_STOP_WIDTH := 4.2                # auf schmaleren Einbahnstraßen halten Einsatzwagen ungern (es käme keiner mehr vorbei)
+const GRIDLOCK_PATIENCE := 12.0           # so lange wartet jeder an der Haltelinie auf Stehende in der Kreuzung (s)
+const EM_FOOT_MAX := 60.0                 # weiter als so weg vom Ziel steigt niemand aus (m)
+const EM_FOOT_ANY := 45.0                 # so nah am Ziel dürfen sie überall aussteigen (m)
+const EM_FOOT_LAST := 130.0               # nach mehreren vergeblichen Versuchen laufen sie auch von so weit her (m)
+const PASS_ROOM := 3.4                    # so viel mehr Abstand bleibt vor stehenden Einsatzwagen, Unfall- und fremden Autos (m)
+const EM_LEAVE_RUN := 45.0                # so weit fährt ein Einsatzwagen nach dem Einsatz noch mit Blaulicht (m)
+const PASS_WAIT := 1.8                    # so lange wartet ein ziviles Fahrzeug hinter etwas Stehendem, bis es vorbeifährt (s)
+const PASS_REACH := 24.0
+const PASS_NEED := 9.0                    # so viel freier Weg gehört dazu (m, plus halbe Wagenlänge)
+const PASS_SPEED := 4.2                   # m/s beim Vorbeifahren
+const PASS_ONCOMING := 48.0               # auf die Gegenspur nur, wenn so weit niemand entgegenkommt (m)
+const TURN_AHEAD := 5.0                   # so weit voraus reicht die Wendeschleife (m)
+const TURN_TIME := 2.6                    # so lange dauert sie (s)
+const CIVIL_TURN_AFTER := 14.0            # so lange steht ein Auto, bis es wendet (nur Straßen mit Gegenspur)
+const EM_JAM_REVERSE := 1.6               # Einsatzfahrzeug steht so lange: zurücksetzen (s)
+const EM_JAM_REROUTE := 4.0               # ... anderer Weg oder wenden
+const EM_JAM_LEAVE := 8.0                 # ... die Beamten steigen aus und laufen
+const EM_JAM_RAIL := 14.0                 # vor einer Bahn darf es so lange warten
+const EM_REVERSE := 5.0                   # m
+const EM_REVERSE_SPEED := 2.4             # m/s
+const EM_PATIENCE := 1.0                  # so lange achtet ein Einsatzfahrzeug an der Haltelinie auf Stehende in der Kreuzung (s)
+const EM_DEFER_STILL := 5.0                # steckt es selbst länger fest, warten sie nicht mehr darauf: sonst hält jeder den anderen auf (s)
 const EM_JUNCTION_HORIZON := 34.0         # an Kreuzungen halten Fremde zurück, wenn ein Einsatzfahrzeug so nah an der Haltelinie ist (m)
 const EM_ARRIVE_DIST := 0.8               # so nah an der Zielmarke gilt es als angekommen (m)
-const CAR_WEIGHTS := [["klein", 3.0], ["kombi", 2.4], ["limousine", 2.2], ["suv", 1.6], ["van", 1.0], ["taxi", 0.7]]
+const CAR_WEIGHTS := [["klein", 3.0], ["kombi", 2.4], ["limousine", 2.2], ["suv", 1.6], ["van", 1.0], ["taxi", 0.7],
+	["kompakt", 0.55], ["coupe", 0.35]]          # Auftrag 56: selten
 const PAINTS := [
 	Color(0.725, 0.737, 0.753), Color(0.114, 0.122, 0.137), Color(0.902, 0.902, 0.886), Color(0.141, 0.204, 0.306),
 	Color(0.478, 0.122, 0.122), Color(0.337, 0.353, 0.376), Color(0.184, 0.29, 0.227), Color(0.541, 0.561, 0.588),

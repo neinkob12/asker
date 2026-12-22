@@ -1,7 +1,7 @@
 class_name CheckMark
 extends Control
-## Kleines Zeichen vor einem Schritt (Auftrag 54, Gerüst): `DONE` ein grüner Haken, `CURRENT` ein heller Ring mit Punkt,
-## `TODO` ein matter Ring. Gezeichnet, weil nicht jede Schrift Häkchen hat.
+## Kleines Zeichen vor einem Schritt (Auftrag 54, Gerüst): `DONE` ein grüner Haken, `CURRENT` eine goldene Raute,
+## `TODO` eine leere Raute. Gezeichnet, weil nicht jede Schrift Häkchen hat.
 
 enum Mode { TODO, CURRENT, DONE }
 
@@ -20,12 +20,12 @@ func _init(start_mode: Mode = Mode.TODO) -> void:
 
 func _draw() -> void:
 	var c := size * 0.5 + Vector2(0, 2)
+	var r := 6.5
+	var gem := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)])
 	match mode:
 		Mode.DONE:
-			draw_circle(c, 8.0, Glass.MONEY_CLEAN.darkened(0.45))
-			draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 3.5), c + Vector2(4.5, -3.5)]), Glass.MONEY_CLEAN, 2.2, true)
+			HudIcons.draw(self, "check", c, 18.0, UiStyle.CLEAN)
 		Mode.CURRENT:
-			draw_arc(c, 7.5, 0.0, TAU, 24, GameBalance.COLORS["mission"], 2.0, true)
-			draw_circle(c, 3.0, GameBalance.COLORS["mission"])
+			draw_colored_polygon(gem.slice(0, 4), UiStyle.MISSION)
 		_:
-			draw_arc(c, 7.5, 0.0, TAU, 24, Glass.DIM, 1.5, true)
+			draw_polyline(gem, UiStyle.DIM, 1.5, true)

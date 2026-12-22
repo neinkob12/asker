@@ -10,7 +10,7 @@ uniform float roughness = 0.85;
 
 void fragment() {
 	// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
-	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = roughness;

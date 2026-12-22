@@ -47,9 +47,11 @@ func _on_cry(d: Dictionary) -> void:
 		if delay < 0.05:
 			ped.panic(pos)
 		else:
+			var nid := ped.get_instance_id()
 			get_tree().create_timer(delay).timeout.connect(func() -> void:
-				if is_instance_valid(ped):
-					ped.panic(pos))
+				var near := instance_from_id(nid) as Pedestrian
+				if near != null:
+					near.panic(pos))
 
 
 func _on_fired(d: Dictionary) -> void:

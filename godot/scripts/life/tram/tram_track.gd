@@ -13,11 +13,15 @@ var points := PackedVector3Array()
 var s_at := PackedFloat32Array()     # Bogenlänge an jedem Punkt
 var stop_s := 0.0                    # Strecke s der Zugspitze, wenn der Zug am Bahnsteig steht
 var platform := Vector2.ZERO         # Bahnsteig von .. bis (s)
+var stops: Array = []                # alle Halte in Fahrtrichtung (Auftrag 56): {s, a, b, name, side} (side +1 = Bahnsteig rechts der Fahrtrichtung); `stop_s` und `platform` sind der Haupthalt
+var main_stop := 0                   # Index des Haupthalts in `stops`
 var vlim := PackedFloat32Array()     # Tempo-Grenze je speed_step
 var cap := PackedFloat32Array()      # Höchsttempo je speed_step, so dass man vor jeder langsamen Stelle noch bremsen kann
 var speed_step := 2.0
 var rail_y := 0.045
 var _samples := PackedVector3Array() # dichte Linie (SAMPLE) für die Suche
+var _seg_at := PackedInt32Array()    # Meter -> Segment (`_build_seg_index`)
+var _seg_from := 0.0
 var _grid := {}                      # Zelle (Vector2i, 8 m) -> Array der Indizes in _samples
 
 
@@ -45,6 +49,15 @@ func _init_from(t: Dictionary, ry: float, plan_brake: float) -> void:
 	stop_s = float(t["stop_s"])
 	var pl: Array = t.get("platform", [0.0, 0.0])
 	platform = Vector2(float(pl[0]), float(pl[1]))
+	for st in t.get("stops", []):
+		var sp: Array = st.get("platform", [0.0, 0.0])
+		stops.append({"s": float(st["s"]), "a": float(sp[0]), "b": float(sp[1]), "name": String(st.get("name", "")), "side": int(st.get("side", 1))})
+	if stops.is_empty():                  # ältere Datei mit nur einem Halt
+		stops.append({"s": stop_s, "a": platform.x, "b": platform.y, "name": "", "side": 1})
+	stops.sort_custom(func(x, y): return float(x["s"]) < float(y["s"]))
+	for i in stops.size():
+		if absf(float(stops[i]["s"]) - stop_s) < absf(float(stops[main_stop]["s"]) - stop_s):
+			main_stop = i
 	speed_step = float(t.get("speed_step", 2.0))
 	for p in t["points"]:
 		points.append(Vector3(float(p[0]), float(p[1]), float(p[2])))
@@ -59,7 +72,21 @@ func _init_from(t: Dictionary, ry: float, plan_brake: float) -> void:
 	_build_samples()
 
 
+## Nachschlagen statt halbieren (Auftrag 56, Leistung): je Meter das Segment, in dem dieser Meter beginnt.
+func _build_seg_index() -> void:
+	var last := s_at.size() - 2
+	if last < 0:
+		return
+	var i := 0
+	_seg_from = s_at[0]
+	for m in int(s_at[last + 1] - s_at[0]) + 2:
+		while i < last and s_at[i + 1] <= _seg_from + m:
+			i += 1
+		_seg_at.append(i)
+
+
 func _build_samples() -> void:
+	_build_seg_index()
 	var n := int(length / SAMPLE) + 1
 	for i in n:
 		var p := pos_at(minf(i * SAMPLE, length))
@@ -70,21 +97,25 @@ func _build_samples() -> void:
 		(_grid[key] as Array).append(i)
 
 
+## Nummer des nächsten Halts, dessen Haltepunkt noch vor der Zugspitze `s` liegt (`stops.size()`, wenn keiner mehr kommt).
+func next_stop_after(s: float, tolerance := 0.8) -> int:
+	for i in stops.size():
+		if float(stops[i]["s"]) >= s - tolerance:
+			return i
+	return stops.size()
+
+
 ## Index i mit s_at[i] <= s < s_at[i+1] (begrenzt auf die Segmente).
 func _seg(s: float) -> int:
-	var lo := 0
 	var hi := s_at.size() - 2
 	if s <= s_at[0]:
 		return 0
 	if s >= s_at[hi + 1]:
 		return hi
-	while lo < hi:
-		var mid := (lo + hi + 1) >> 1
-		if s_at[mid] <= s:
-			lo = mid
-		else:
-			hi = mid - 1
-	return lo
+	var i := _seg_at[int(s - _seg_from)]
+	while i < hi and s_at[i + 1] <= s:
+		i += 1
+	return i
 
 
 ## Ort auf der Mittellinie bei Strecke s (außerhalb gerade verlängert).

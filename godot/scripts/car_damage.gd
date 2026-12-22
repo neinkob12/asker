@@ -9,6 +9,7 @@ extends RefCounted
 
 var mesh: ArrayMesh
 var light_materials: Array = [null, null]       # [links, rechts]; StandardMaterial3D mit Leuchten
+var rear_material: StandardMaterial3D          # Rückleuchten dieses Autos (Auftrag 56: Bremslicht)
 var size := Vector3.ONE
 var base_y := 0.0
 var hood_back_z := 0.0       # hinter dieser Linie (nach vorn) liegt die Haube
@@ -29,6 +30,18 @@ var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
 
+static var _source_cache := {}
+
+
+## Auftrag 56 (`tempo`): Mesh-Felder eines Automodells nur einmal lesen. `surface_get_arrays` holt sie von der Grafikkarte zurück, und die
+## muss dafür leerlaufen: ein Ruckler bei jedem Auto, das im Spiel entsteht (klauen, angefahren).
+static func _source_arrays(src: ArrayMesh, surface: int) -> Array:
+	var key := "%d:%d" % [src.get_instance_id(), surface]
+	if not _source_cache.has(key):
+		_source_cache[key] = [src, src.surface_get_arrays(surface)]      # hält das Modell fest, damit seine Nummer nicht neu vergeben wird
+	return (_source_cache[key][1] as Array).duplicate()
+
+
 func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	size = aabb.size
 	_paint_color = paint
@@ -37,7 +50,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	var glass_min_z := 1e9
 	var glass_max_z := -1e9
 	for s in src.get_surface_count():
-		var arrays := src.surface_get_arrays(s)
+		var arrays := _source_arrays(src, s)
 		var name := src.surface_get_name(s)
 		var mat := src.surface_get_material(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -71,6 +84,9 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 			m = (m as StandardMaterial3D).duplicate()
 			glass_material = m as StandardMaterial3D
 			_glass_base = glass_material.albedo_color
+		elif name == "light_rear" and m is StandardMaterial3D:
+			m = (m as StandardMaterial3D).duplicate()
+			rear_material = m as StandardMaterial3D
 		_surfaces.append({"arrays": arrays, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m, "name": name})
 	for sf in _surfaces:
 		var o: PackedVector3Array = sf["orig"]
@@ -238,21 +254,21 @@ static var _crack_cache: Dictionary = {}
 static func _crack_texture(dense: bool) -> ImageTexture:
 	if _crack_cache.has(dense):
 		return _crack_cache[dense]
-	var size := 256
+	var edge := 256
 	var base := Color(0.045, 0.05, 0.058) if dense else Color(0.13, 0.15, 0.17)
 	var line := Color(0.46, 0.5, 0.55) if dense else Color(0.68, 0.73, 0.78)
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var img := Image.create(edge, edge, false, Image.FORMAT_RGBA8)
 	img.fill(base)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90417 if dense else 51233
 	var centers := 3 if dense else 2
 	for _c in centers:
-		var cx := rng.randf_range(0.2, 0.8) * size
-		var cy := rng.randf_range(0.2, 0.8) * size
+		var cx := rng.randf_range(0.2, 0.8) * edge
+		var cy := rng.randf_range(0.2, 0.8) * edge
 		var rays := rng.randi_range(10, 14) if dense else rng.randi_range(6, 9)
 		for r in rays:
 			var ang := TAU * (float(r) + rng.randf_range(-0.3, 0.3)) / float(rays)
-			var length := rng.randf_range(0.22, 0.55) * size
+			var length := rng.randf_range(0.22, 0.55) * edge
 			var x := cx
 			var y := cy
 			var steps := 6
@@ -265,7 +281,7 @@ static func _crack_texture(dense: bool) -> ImageTexture:
 				y = ny
 		# ein bis zwei Ringe um den Einschlag
 		for ring in (3 if dense else 2):
-			var rad := (0.07 + 0.07 * float(ring)) * size
+			var rad := (0.07 + 0.07 * float(ring)) * edge
 			var seg := 14
 			var px := cx + rad
 			var py := cy
@@ -304,10 +320,11 @@ func has_lost(kind: String) -> bool:
 	return _lost.has(kind)
 
 
-## Verbrannt: Lack wird fast schwarz.
-func scorch() -> void:
-	for m in _paints:
-		(m as ShaderMaterial).set_shader_parameter("tint", Color(0.05, 0.045, 0.04))
+## Ausgebrannt: jede Fläche bekommt Ruß statt Lack, Lampen und Glas; wo Scheiben waren, sind dunkle Löcher.
+func char_all(soot: Material, hole: Material) -> void:
+	for sf in _surfaces:
+		sf["mat"] = hole if sf["name"] in ["glass", "light_front", "light_rear"] else soot
+	rebuild()
 
 
 func _bent(v: Vector3) -> Vector3:

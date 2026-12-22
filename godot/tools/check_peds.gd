@@ -34,7 +34,11 @@ func _initialize() -> void:
 		minmax[1] = maxf(minmax[1], p.global_position.y)
 	print("Hoehen der Passanten y von %.2f bis %.2f" % [minmax[0], minmax[1]])
 	# Schlag
+	# Die Prüfung hält diese Figur 13 Sekunden lang fest. Ohne die Marke `keep_live` räumt das Spiel sie ab: Wer weit weg K. o. liegt, kommt
+	# woanders neu, ist dort zu weit weg und wird als Datensatz in den Pool gelegt und freigegeben. Der nächste Methodenaufruf auf die
+	# freigegebene Figur beendete Godot dann mit Signal 11 (ohne Debugger prüft die Engine das nicht).
 	var victim = peds[0]
+	victim.set_meta("keep_live", true)
 	var before: Vector3 = victim.global_position
 	victim.hit(Vector3(1, 0.2, 0).normalized())
 	await physics_frame

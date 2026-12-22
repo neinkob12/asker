@@ -27,8 +27,17 @@ static func text() -> String:
 	var warn := ""
 	if m["draw_calls"] > BUDGET_DRAW_CALLS or m["triangles"] > BUDGET_TRIANGLES:
 		warn = "  (über Budget)"
-	return "%d FPS  ·  %.1f ms\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s\n%s" % [
-		m["fps"], m["frame_ms"], m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], figures_text(), stream_text(m) + actors_text() + "\n" + PhysBudget.text()]
+	return "%d FPS  ·  %.1f ms  ·  längstes Bild %.0f ms\n%s\nDraw Calls %d  ·  Dreiecke %.2f Mio%s\nObjekte %d  ·  Knoten %d  ·  VRAM %d MB\n%s\n%s" % [
+		m["fps"], 1000.0 / maxf(m["fps"], 1.0), GraphicsLevel.worst_ms(), graphics_text(), m["draw_calls"], m["triangles"] / 1.0e6, warn, m["objects"], m["nodes"], m["video_mb"], figures_text(), stream_text(m) + actors_text() + "\n" + PhysBudget.text()]
+
+
+## Grafikkarte und Grafikstufe (Auftrag 56, Leistung); bei „automatisch“ auch, was die Karte je Bild braucht.
+static func graphics_text() -> String:
+	var g := GraphicsLevel.current
+	var card := RenderingServer.get_video_adapter_name()
+	if g == null:
+		return card if card != "" else "ohne Bild"
+	return "%s  ·  Grafik %s%s" % [card if card != "" else "ohne Bild", g.label(), "  ·  Karte %.1f ms" % g.gpu_ms if g.gpu_ms > 0.0 else ""]
 
 
 ## Wie viele Figuren leben und wie weit das von der Obergrenze `MAX_FIGURES` entfernt ist (die Grenze erzwingt nur die Galerie im

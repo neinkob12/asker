@@ -36,7 +36,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 ## Kleine Eingriffe außerhalb des Ordners
 
 * `player.gd`: `invuln_left` (Unverwundbarkeit, `take_damage` tut dann nichts), `attack_hooked` (das System übernimmt die linke Maustaste),
-  `punch_now()` (ein Schlag von außen). Ohne das System bleibt alles wie vorher.
+  `punch_now(power := 0)` (ein Schlag von außen, mit Kraft ein schwerer). Ohne das System bleibt alles wie vorher.
 * `weapons/armory.gd`: `shot_exclude` (Körper, durch die ein Schuss geht) und `car_ok_fn` (Callable): Im Auto steckt die Waffe nur weg, wenn es `false` meldet; sonst überlässt das Arsenal
   Schießen und Nachladen im Auto dem System `actions`.
 * `crime/crime_balance.gd` und `wanted/wanted_balance.gd`: Verbrechen `robbery_ped` und `pickpocket`.
@@ -52,7 +52,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 | E halten im Rücken einer Figur (höchstens 1 m, ±60° um die Rückenlinie) | Taschen durchsuchen (Balken `PICK_TIME`), keine Waffe nötig |
 | Q im Auto | Pistole, Revolver oder Maschinenpistole ziehen oder wegstecken |
 | Linke Maustaste im Auto | Schuss aus dem Fenster in Blickrichtung (Maschinenpistole: halten), R lädt nach |
-| E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand |
+| E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand; liegen mehrere Dinge da, nimmt E das, worauf man schaut (`aimed`), auch wenn ein anderes näher liegt |
 | Linke Maustaste halten und loslassen mit Ding in der Hand | werfen (Wurfkraft nach Haltedauer) |
 | G | Ding in der Hand vor die Füße legen |
 | Linke Maustaste halten (ohne Ding, ohne Waffe) | schwerer Schlag, Kraft steigt von `HEAVY_MIN_HOLD` bis `HEAVY_MAX_HOLD`; ein Tipp schlägt beim Loslassen wie bisher zu |
@@ -96,7 +96,44 @@ Der Zuschlag kommt über das Ereignis `punch_hit` des Kerns, der den normalen Sc
 unten links, blendet aus) sinkt beim Sprinten und bei diesen Zügen und wächst von selbst; ohne Rest gibt es keinen schweren Schlag, kein
 Ausweichen und kein Schubsen.
 
+Wie es sich anfühlt (Auftrag 56, Bewegungen in `haende.md`, Abschnitt „Faustkampf“): Beim Halten holt die rechte Faust ab
+`HEAVY_SHOW_HOLD` sichtbar aus. Schaden, Ton und Stoß fallen genau im Trefferbild der Hände (`strike_contact`), das gilt auch fürs Schubsen mit F
+(`begin_shove`; `shove()` wirkt sofort). Ein Tipp in den letzten `PUNCH_BUFFER` Sekunden des Cooldowns geht nicht verloren. Der Spieler geht
+mit bis zu `Balance.PUNCH_LUNGE` (0,7 m) in den Schlag, wenn jemand knapp zu weit weg steht (nicht beim Zurückweichen, nicht in der Luft), und
+Getroffene rutschen je nach Schlag 10 bis 20 cm weg, beim Haken zur Seite, und ihr Kopf fliegt in Schlagrichtung.
+
+## Hochheben, tragen, werfen (Auftrag 56)
+
+`action_carry.gd` (`ActionCarry`, Kind von `ActionThrow`) macht jedes lose Ding greifbar: alles in der Gruppe `physprops`, das ein
+`PhysProps.PropBody` ist. Wer neue Dinge auf die Straße legt, muss nichts anmelden; ein Eintrag in `CarryBalance.KINDS` gibt Namen, Lage und
+Griffpunkte, ohne Eintrag fassen die Hände die Kollisionsform an den Seiten.
+
+| Klasse | Masse | Beispiele | Verhalten |
+|---|---|---|---|
+| leicht | bis 2,5 kg | Flasche, Dose, Karton | rennen geht, weiter Wurf |
+| mittel | bis 16 kg | Hütchen, Stuhl, Tisch, Obstkiste, Aufsteller, Kasten, Fahrrad | beide Hände, kein Rennen, langsamer gehen und umsehen, kürzerer Wurf |
+| schwer | bis 42 kg | Mülltonne | schleppen (40 % Gehtempo, kostet Ausdauer), Maustaste stößt um |
+| zu schwer | darüber | Pflanzkübel | kurzer Versuch, dann „Zu schwer: Pflanzkübel, 55 kg“ |
+
+* **E** hebt an, **linke Maustaste** halten holt aus (Balken, Punkte der Flugbahn aus `ThrowArc`), loslassen wirft, **G** stellt ab,
+  **rechte Maustaste** hebt das Ding als Deckung: Es fängt von vorn 88 % eines Schlags ab, ohne Heben 45 %.
+* Beidhändig bleibt das Ding ein echter Körper, der mit begrenztem Tempo zur Stelle vor dem Bauch gezogen wird. Deshalb hält ihn jede Wand
+  auf, und Schweres hinkt beim Drehen nach. Klemmt es, weicht der Spieler zurück; hängt es fest, rutscht es aus den Fingern.
+* Es fällt beim Ziehen einer Waffe, Einsteigen, Telefonieren, Sterben, bei der Festnahme und wenn die Kraft ausgeht. Im Spielstand steht es nicht.
+* Treffer rechnet `ThrowHit` aus Masse × Tempo: Zucken, ab `HIT_FALL` Umfallen, Beule, Scheibe; schwere Einschläge verscheuchen Umstehende.
+  Das Verbrechen geht über `crime` an die Fahndung.
+* **Fundstücke** (`FoundWeapon`): vier Latten, eine Brechstange, ein Schlagring neben festen Ladentüren. Mitgenommenes steht im Spielstand (`found`).
+* **Flasche abschlagen:** mit einer Flasche in der Hand R, übrig bleibt die Waffe `broken_bottle`.
+* **Auswahlrad:** Das Ding in den Händen meldet sich über `wheel_collect` im Fach „Werfen“.
+* **Vor den Lokalen:** Stühle, Tische und Obstkisten der Ladenfronten sind greifbar (`docs/laeden.md`, „Einzelne Möbel“). Sitzt jemand auf dem Stuhl
+  oder an dem Tisch, geht es nicht; ein weggetragener Stuhl ist für Gäste vergeben.
+* Wer Körper aus der Welt räumt, lässt solche mit `has_meta("carried")` in Ruhe.
+
+Zahlen: `carry_balance.gd`. Prüfung: `tools/check_terrace.gd` (Gast sitzt, Auto durch die Terrasse) und `tools/check_carry.gd` (Bilder mit `-- --bilder=<Ordner>`, Auswahl über die Umgebungsvariable `NUR`).
+
 ## Ereignisse
+Neu mit Auftrag 56: `carry_started {kind, mass, class, pos}`, `carry_ended {kind, pos, thrown}`, `carry_failed {kind, mass}`,
+`carry_blocked {kind, amount}`, `weapon_found {weapon, draw}` (hört `crime`, setzt `taken`), `thrown` mit `mass`, `throwable_hit` mit `power`, `fell`.
 
 Gesendet: `robbery_ped {ped, loot, success, resisted}`, `pickpocket {ped, loot, success}`, `crime {kind: "robbery_ped" | "pickpocket"}`,
 `ped_cry {pos}`, `driveby_shot {pos, dir, weapon, spread}`, `throw_picked {kind}`, `thrown {kind, speed}`, `throwable_hit`,

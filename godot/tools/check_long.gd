@@ -103,7 +103,8 @@ func _initialize() -> void:
 	ok(fewest >= 6 and most <= 70, "Zahl der Fahrzeuge bleibt im Rahmen (%d bis %d)" % [fewest, most])
 	ok(trams_seen > 0, "Bahnen waren unterwegs (bis zu %d gleichzeitig)" % trams_seen)
 	var st: Dictionary = traffic.sim.stats
-	ok(int(st["crossed"]) >= 5, "Fahrzeuge haben die Karte durchquert (%d)" % int(st["crossed"]))
+	# Auf der großen Karte (Auftrag 56) erreicht kaum ein Auto in vier Minuten den Rand; dass der Verkehr fließt, sieht man an den Nachgerückten
+	ok(int(st["spawned"]) >= 80, "der Verkehr fließt: %d Fahrzeuge kamen dazu, %d fuhren über den Rand" % [int(st["spawned"]), int(st["crossed"])])
 	ok(float(st["max_stuck"]) < 60.0, "niemand stand länger als 60 s fest (längstes %.1f s)" % float(st["max_stuck"]))
 	ok(float(st["max_rail_still"]) < 3.0, "niemand stand länger als 3 s im Gleis (längstes %.1f s)" % float(st["max_rail_still"]))
 	print("  Zähler Verkehr: ", st)

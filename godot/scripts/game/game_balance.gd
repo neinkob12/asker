@@ -3,28 +3,32 @@ extends RefCounted
 ## Stellwerte des Gerüsts (Auftrag 54): Karte, Marker, Probe-Mission. Eigene Datei, nicht `balance.gd`.
 
 # Minikarte
-const MINIMAP_SIZE := 190.0                # Kantenlänge in Pixeln
-const MINIMAP_VIEW_FOOT := 70.0            # so viele Meter zeigt die Karte (Kantenlänge) zu Fuß
-const MINIMAP_VIEW_CAR := 130.0            # im Fahrzeug etwas weiter
+const MINIMAP_SIZE := Vector2(300, 186)    # Größe in Pixeln bei 1600 × 900 (Auftrag 56: breit, unten links)
+const MINIMAP_VIEW_FOOT := 125.0           # so viele Meter zeigt die Karte in der Breite zu Fuß
+const MINIMAP_VIEW_CAR := 210.0            # im Fahrzeug weiter
 const MINIMAP_ZOOM_SPEED := 4.0            # Weichheit des Wechsels
-const MINIMAP_REFRESH := 0.05              # Neuzeichnen höchstens so oft (Sekunden)
+const MINIMAP_REFRESH := 0.033             # Neuzeichnen höchstens so oft (Sekunden), nur nach Bewegung
 
 # Große Karte
-const BIGMAP_MAX := 700.0                  # größte Kantenlänge in Pixeln
+const BIGMAP_ZOOM_MAX := 7.0                # so weit lässt sich die Karte heranholen (Vielfaches der ganzen Karte)
+const BIGMAP_LABEL_PX := 1.15              # ab so vielen Bildpunkten je Meter stehen auch Namen der Läden da
 
 # Marker in der Welt und am Bildrand
-const BEAM_HEIGHT := 60.0
-const BEAM_RADIUS := 0.35
 const EDGE_MARGIN := 46.0                  # Abstand der Pfeile vom Bildrand
 const MARKER_MIN_DISTANCE := 5.0           # näher als das blendet die Entfernung aus
-const WORLD_MARKER_KINDS := ["mission"]    # nur diese Arten bekommen Lichtsäule und Bildrand-Pfeil
+const WORLD_MARKER_KINDS := ["mission", "customer", "drop"]    # nur diese Arten bekommen Zeichen in der Welt und Bildrand-Pfeil
 
 # Farben der Marker (Art -> Farbe)
 const COLORS := {
-	"mission": Color(1.0, 0.82, 0.25),
-	"shop": Color(0.58, 0.88, 0.64),
-	"police": Color(0.95, 0.36, 0.3),
-	"info": Color(0.52, 0.72, 1.0),
+	"mission": UiStyle.MISSION,
+	"shop": Color(0.95, 0.9, 1.0),
+	"police": UiStyle.LAW,
+	"info": Color(0.75, 0.62, 1.0),
+	"waypoint": UiStyle.PINK,
+	"customer": Color(0.98, 0.6, 0.32),      # Auftrag 56: Bestellung, Lieferant, Ablage
+	"supplier": Color(0.78, 0.62, 1.0),
+	"drop": Color(0.4, 0.85, 0.88),
+	"home": Color(1.0, 0.98, 0.92),          # Auftrag 56: eigene Wohnung
 }
 const PLAYER_COLOR := Color(1, 1, 1)
 

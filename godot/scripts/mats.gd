@@ -10,7 +10,7 @@ static var _emissive: Array = []   # [material, tagesenergie, nachtenergie]
 
 const GROUND_KINDS := {
 	"asphalt": 0, "sidewalk": 1, "curb": 2, "lawn": 3, "trackbed": 4, "rail": 5, "marking": 6, "plaza": 7,
-	"gutter": 8, "groove": 9,
+	"gutter": 8, "groove": 9, "setts": 10, "ballast": 11, "cobbles": 12, "slabs": 13,
 }
 
 
@@ -37,7 +37,7 @@ static func roof() -> ShaderMaterial:
 static func ground(kind_name: String) -> ShaderMaterial:
 	if not _ground.has(kind_name):
 		var m := ShaderMaterial.new()
-		m.shader = shader("ground")
+		m.shader = shader("ground_marking" if kind_name == "marking" else "ground")     # Auftrag 56: nur Striche brauchen Alpha
 		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
 		if kind_name == "marking":
 			m.render_priority = 1
@@ -69,13 +69,18 @@ static func trim() -> ShaderMaterial:
 		_trim.set_shader_parameter("albedo", Color(1, 1, 1))
 		_trim.set_shader_parameter("use_vertex_color", 1.0)
 		_trim.set_shader_parameter("roughness", 0.9)
+		_trim.set_shader_parameter("stoff", 1.0)
+		_trim.set_shader_parameter("stoff_size", 1.4)
 	return _trim
 
 
 ## Flächig geschattete Variante eines importierten Materials (Auftrag: kräftige Facetten, matte Farben).
 static var _flat_cache := {}
 static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
-	var key := "%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness]
+	if src.resource_name == "kit_glass":
+		return pane()
+	var stoff: Array = STOFFE.get(src.resource_name, [-1.0, 1.0])
+	var key := "%s|%s|%s|%s" % [src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness, stoff[0]]
 	if _flat_cache.has(key):
 		return _flat_cache[key]
 	var m := ShaderMaterial.new()
@@ -83,8 +88,35 @@ static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", src.albedo_color)
 	m.set_shader_parameter("use_vertex_color", 1.0 if src.vertex_color_use_as_albedo else 0.0)
 	m.set_shader_parameter("roughness", clampf(maxf(src.roughness, 0.8), 0.0, 1.0))
+	m.set_shader_parameter("stoff", stoff[0])
+	m.set_shader_parameter("stoff_size", stoff[1])
 	_flat_cache[key] = m
 	return m
+
+
+## Oberfläche je Materialname der GLB-Dateien (Auftrag 57): Feld der Materialkarte (M_* in material.gdshaderinc), Größe in Metern.
+const STOFFE := {
+	"wood": [14.0, 1.3], "bark": [2.0, 1.1], "concrete": [2.0, 1.8], "slab": [1.0, 1.0], "stone": [1.0, 1.4], "sill": [1.0, 0.9], "roofing": [12.0, 1.7],
+}
+
+
+## Scheiben der Türen und Schaufenster aus dem Fassadenbaukasten: spiegeln Himmel und Häuserzeile (Auftrag 57).
+static var _pane: ShaderMaterial
+static func pane() -> ShaderMaterial:
+	if _pane == null:
+		_pane = ShaderMaterial.new()
+		_pane.shader = shader("scheibe")
+	return _pane
+
+
+## Lichtkegel unter den Laternen (Auftrag 57); folgt der Tageszeit wie die Lichtscheine.
+static var _cone: ShaderMaterial
+static func lamp_cone() -> ShaderMaterial:
+	if _cone == null:
+		_cone = ShaderMaterial.new()
+		_cone.shader = shader("lichtkegel")
+		_glows.append(_cone)
+	return _cone
 
 
 ## Lack eines Autos als eigenes ShaderMaterial (für fahrbare Autos); im MultiMesh kommt die Farbe aus INSTANCE_CUSTOM.
@@ -128,12 +160,23 @@ static func shopfront() -> ShaderMaterial:
 	return _shopfront
 
 
+## Ladenfronten mit Schrift, Auslage und Markise (Auftrag 56, shaders/shop_front.gdshader); folgt der Tageszeit wie die Lichtscheine.
+static var _shop_front_mesh: ShaderMaterial
+static func shop_front_mesh() -> ShaderMaterial:
+	if _shop_front_mesh == null:
+		_shop_front_mesh = ShaderMaterial.new()
+		_shop_front_mesh.shader = shader("shop_front")
+		_glows.append(_shop_front_mesh)
+	return _shop_front_mesh
+
+
 ## Wie stark die Laternen brennen (0 Tag .. 1 Nacht): schon in der Dämmerung gut sichtbar.
 static func lamp_level(amount: float) -> float:
 	return clampf(amount * 1.8, 0.0, 1.0)
 
 
 static func set_night(amount: float) -> void:
+	RenderingServer.global_shader_parameter_set("probe_nacht", amount)
 	for g in _glows:
 		g.set_shader_parameter("night", lamp_level(amount))
 	if _facade:
@@ -149,15 +192,30 @@ static func set_wetness(amount: float) -> void:
 
 
 ## Pfützen und Regenringe auf dem Boden (Wetter, Strang life). Unabhängig vom nassen Boden der Nacht.
+static var _puddles_set := Vector2(-1.0, -1.0)
+static var _puddles_n := 0
 static func set_puddles(puddle: float, ripples: float) -> void:
+	# Auftrag 56 (`tempo`): nur bei merklicher Änderung (oder neuem Material) setzen, sonst erneuert die Karte jedes Mal zehn Puffer
+	var v := Vector2(puddle, ripples)
+	if v.distance_to(_puddles_set) < 0.004 and _puddles_n == _ground.size() and (puddle > 0.0) == (_puddles_set.x > 0.0):
+		return
+	_puddles_set = v
+	if _cone:
+		_cone.set_shader_parameter("dunst", clampf(puddle, 0.0, 1.0))
+	_puddles_n = _ground.size()
 	for k in _ground:
 		_ground[k].set_shader_parameter("puddle", puddle)
 		_ground[k].set_shader_parameter("ripples", ripples)
 
 
 ## Fenster nach Uhrzeit und nasse Wände (Wetter, Strang life): Anteil beleuchteter Fenster, Fernseher-Flackern, Nässe 0 bis 1.
+static var _facade_life := Vector3(-1.0, -1.0, -1.0)
 static func set_facade_life(lit_share: float, tv_flicker: float, wet: float) -> void:
+	var v := Vector3(lit_share, tv_flicker, wet)
+	if v.distance_to(_facade_life) < 0.002:
+		return
 	if _facade:
+		_facade_life = v
 		_facade.set_shader_parameter("lit_share", lit_share)
 		_facade.set_shader_parameter("tv_flicker", tv_flicker)
 		_facade.set_shader_parameter("wet", wet)

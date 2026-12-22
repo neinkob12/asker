@@ -82,7 +82,7 @@ func _find_homes() -> void:
 		var tries := 0
 		while homes.size() < 5 and tries < 400:
 			tries += 1
-			var p := NavPoints.random_point(map)
+			var p := NavPoints.random_point_near(map, origin, 0.0, 55.0)
 			if Vector2(p.x - origin.x, p.z - origin.z).length() > 55.0:
 				continue
 			var near := false
@@ -95,7 +95,7 @@ func _find_homes() -> void:
 		homes.append(origin)
 	# Die erste Futterstelle liegt am Platz selbst (nahe dem Start)
 	if map.is_valid():
-		homes[0] = NavigationServer3D.map_get_closest_point(map, origin + Vector3(6.0, 0.0, 4.0))
+		homes[0] = NavPoints.closest(map, origin + Vector3(6.0, 0.0, 4.0))
 
 
 func _build_meshes() -> void:

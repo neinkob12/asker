@@ -9,16 +9,16 @@ extends RefCounted
 const KIOSK := {"name": "Büdchen", "x": -6.5, "z": 2.2, "yaw_deg": 180.0}
 
 const SPOTS := [
-	{"id": "brunnen", "name": "Am Brunnen", "x": -5.5, "z": 24.5},
+	{"id": "brunnen", "name": "Unter den Platanen", "x": -7.0, "z": 23.0},
 	{"id": "tor", "name": "Beim Tor", "x": -3.5, "z": -3.0},
-	{"id": "ecke", "name": "Nordostecke", "x": 21.0, "z": 8.0},
+	{"id": "ecke", "name": "Nordostecke", "x": 4.5, "z": 11.0},
 	{"id": "haltestelle", "name": "Haltestelle", "x": 40.0, "z": 60.0},
-	{"id": "west", "name": "Seitenstraße West", "x": -27.0, "z": 52.0},
+	{"id": "west", "name": "Seitenstraße West", "x": -26.0, "z": 50.0},
 	{"id": "sued", "name": "Südplatz", "x": 8.0, "z": 58.0},
 ]
 
 const ROUTE := [
-	{"x": -18.0, "z": 42.0},
+	{"x": -16.0, "z": 45.0},
 	{"x": -8.0, "z": 16.0},
 	{"x": -16.0, "z": -2.0},
 	{"x": 16.0, "z": 6.0},

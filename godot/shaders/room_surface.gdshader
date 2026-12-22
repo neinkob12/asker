@@ -23,9 +23,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
-	vec3 wn = normalize(cross(dFdx(v_world), dFdy(v_world)));
+	vec3 wn = normalize(cross(dFdx(v_world), dFdy(v_world)) + vec3(0.0, 0.0, 1e-12));
 	bool horizontal = abs(wn.y) > 0.7;
 	vec2 uv = horizontal ? v_world.xz : vec2(abs(wn.x) > abs(wn.z) ? v_world.z : v_world.x, v_world.y);
 	float px = max(length(dFdx(uv)), length(dFdy(uv)));

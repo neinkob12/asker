@@ -4,53 +4,77 @@ extends RefCounted
 ##  - `clean_ground(world)`: Farbstriche (Mittellinien, Parkstreifen, Rinne, Schienenrillen) liegen 6 bis 20 mm über der Fahrbahn und
 ##    waren Teil der Bodenkollision; ihre Kanten und hauchdünnen Splitterdreiecke hielten den Spieler fest (er lief auf der Stelle).
 ##    Hier werden sie aus der Kollision genommen, der Boden darunter trägt weiter.
-##  - `build_edge(world)`: sichtbarer, glatter Rand (Bauzaun) etwas vor dem Ende des Bodens statt unsichtbarer Kästen an der Kante.
+##  - `build_edge(world)`: sichtbarer, glatter Rand (Bauzaun, am Rhein ein Geländer) etwas vor dem Ende des Bodens statt unsichtbarer Kästen an der Kante.
 
 ## Rein optische Auflagen: Rinne, Gleiskörper, Markierungen, Rillen und Schienenköpfe (1,5 bis 4,5 cm) über dem Asphalt, die
-## Granit-Einlage (2,5 cm) über dem Gehweg. Sie tragen nichts; ihre Kanten sind Stolperkanten für `move_and_slide`.
-const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.144, 0.175)]   # (von, bis) Höhe in Metern
-const MAX_EDGE := 4.0              # längste Kante eines Boden-Dreiecks in der Kollision (Meter)
+## Granit-Einlage (2,5 cm, also 0,165 m) über dem Gehweg. Sie tragen nichts; ihre Kanten sind Stolperkanten für `move_and_slide`.
+## Die Wiese liegt auf 0,16 m und gehört **nicht** dazu: Unter ihr ist kein Gehweg, sie trägt selbst (`check_map` prüft das).
+const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.1625, 0.1675)]   # (von, bis) Höhe in Metern
+const MAX_EDGE := 8.0              # längste Kante eines Boden-Dreiecks in der Kollision (Meter); unter Jolt reichen 8 (vorher 4, doppelte Ladezeit)
 const SLIVER_WIDTH := 0.02          # schmaler als 2 cm gilt als Splitter
 const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens (Meter)
 
 
-## Ersetzt die Kollision jeder Bodenkachel durch eine ohne Farbstriche und Splitter. Gibt die Zahl der entfernten Dreiecke zurück.
+## Baut die Kollision jeder Bodenkachel ohne Farbstriche und Splitter. Gibt die Zahl der entfernten Dreiecke zurück.
+## `_tiles` legt für den Boden selbst keine Kollision an (Auftrag 56, das wäre doppelte Arbeit); wer nur die Welt baut, ruft auch das hier.
 static func clean_ground(world: Node) -> int:
-	var removed := 0
+	return clean_ground_finish(clean_ground_start(world))
+
+
+## Erste Hälfte (Auftrag 56, Leistung): holt die Netze und lässt die Dreiecke in anderen Fäden sortieren, während der Hauptfaden weiterlädt.
+## Das Ergebnis gehört in `clean_ground_finish`; erst danach trägt der Boden.
+static func clean_ground_start(world: Node) -> Dictionary:
 	var ground := world.get_node_or_null("Ground")
 	if ground == null:
-		return 0
+		return {"jobs": [], "task": -1}
+	var jobs: Array = []
 	for tile in ground.get_children():
 		var mi := tile as MeshInstance3D
 		if mi == null:
 			continue
-		var body: StaticBody3D = null
-		for ch in mi.get_children():
-			if ch is StaticBody3D:
-				body = ch
-		if body == null:
-			continue
-		var faces := PackedVector3Array()
-		var mesh := mi.mesh
-		for s in mesh.get_surface_count():
-			var arr := mesh.surface_get_arrays(s)
-			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			var count := ix.size() if ix.size() > 0 else vs.size()
-			for t in floori(count / 3.0):
-				var a: Vector3 = vs[ix[t * 3]] if ix.size() > 0 else vs[t * 3]
-				var b: Vector3 = vs[ix[t * 3 + 1]] if ix.size() > 0 else vs[t * 3 + 1]
-				var c: Vector3 = vs[ix[t * 3 + 2]] if ix.size() > 0 else vs[t * 3 + 2]
-				if _is_decal(a, b, c) or _is_sliver(a, b, c):
-					removed += 1
-					continue
-				_split(faces, a, b, c, 0)
-		for ch in body.get_children():
-			if ch is CollisionShape3D:
-				var shape := ConcavePolygonShape3D.new()
-				shape.set_faces(faces)
-				(ch as CollisionShape3D).shape = shape
+		var arrays: Array = []
+		for s in mi.mesh.get_surface_count():
+			arrays.append(mi.mesh.surface_get_arrays(s))
+		jobs.append({"mi": mi, "arrays": arrays, "faces": PackedVector3Array(), "removed": 0})
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: _clean_tile(jobs[i]), jobs.size(), -1, true, "Bodenkollision") if not jobs.is_empty() else -1
+	return {"jobs": jobs, "task": task}
+
+
+static func clean_ground_finish(work: Dictionary) -> int:
+	if int(work["task"]) >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(int(work["task"]))
+	var jobs: Array = work["jobs"]
+	var removed := 0
+	for job: Dictionary in jobs:
+		removed += int(job["removed"])
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(job["faces"])
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		var body := StaticBody3D.new()
+		body.name = "Boden"
+		body.add_child(cs)
+		(job["mi"] as Node).add_child(body)
 	return removed
+
+
+static func _clean_tile(job: Dictionary) -> void:
+	var faces := PackedVector3Array()
+	var removed := 0
+	for arr: Array in job["arrays"]:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var count := ix.size() if ix.size() > 0 else vs.size()
+		for t in floori(count / 3.0):
+			var a: Vector3 = vs[ix[t * 3]] if ix.size() > 0 else vs[t * 3]
+			var b: Vector3 = vs[ix[t * 3 + 1]] if ix.size() > 0 else vs[t * 3 + 1]
+			var c: Vector3 = vs[ix[t * 3 + 2]] if ix.size() > 0 else vs[t * 3 + 2]
+			if _is_decal(a, b, c) or _is_sliver(a, b, c):
+				removed += 1
+				continue
+			_split(faces, a, b, c, 0)
+	job["faces"] = faces
+	job["removed"] = removed
 
 
 ## Teilt lange Dreiecke an der Mitte der längsten Kante, bis keine Kante länger als MAX_EDGE ist. Die Bodenflächen waren Fächer aus
@@ -98,59 +122,46 @@ static func _is_sliver(a: Vector3, b: Vector3, c: Vector3) -> bool:
 ## Breite der Lücke im sichtbaren Zaun für eine Straße bzw. ein Gleis (Meter). Die Wand für den Spieler bleibt trotzdem lückenlos.
 const GAP_ROAD := 11.0
 const GAP_TRACK := 6.5
-const LANES_PATH := "res://data/lanes.json"
+const GAPS_PATH := "res://data/edge_gaps.json"
+const WATER_LEVEL := -2.4           # Wasserspiegel des Rheins unter der Straße (Meter)
 
 
 ## Stellen am Rand, an denen Straßen (Verkehr) und Gleise die Karte verlassen: [{side, at, width}]. `side` 0 = +X, 1 = −X, 2 = +Z, 3 = −Z,
-## `at` die Lage entlang des Randes. Aus data/lanes.json (tools/build_lanes.py); fehlt die Datei, bleibt der Zaun zu.
-static func edge_gaps(half: float) -> Array:
-	var out: Array = []
-	var f := FileAccess.open(LANES_PATH, FileAccess.READ)
+## `at` die Lage entlang des Randes. Kommt fertig aus data/edge_gaps.json (tools/build_lanes.py); fehlt die Datei, bleibt der Zaun zu.
+static func edge_gaps() -> Array:
+	var f := FileAccess.open(GAPS_PATH, FileAccess.READ)
 	if f == null:
-		return out
+		return []
 	var d: Variant = JSON.parse_string(f.get_as_text())
-	if typeof(d) != TYPE_DICTIONARY:
-		return out
-	var lanes := {}
-	for l in d.get("lanes", []):
-		lanes[int(l["id"])] = l
-	var spots: Array = []
-	for id in d.get("sources", []):
-		var pts: Array = lanes[int(id)]["pts"]
-		spots.append([Vector2(float(pts[0]), float(pts[1])), GAP_ROAD])
-	for id in d.get("sinks", []):
-		var pts2: Array = lanes[int(id)]["pts"]
-		spots.append([Vector2(float(pts2[pts2.size() - 2]), float(pts2[pts2.size() - 1])), GAP_ROAD])
-	for t in d.get("tracks", []):
-		var tp: Array = t
-		if tp.size() >= 4:
-			spots.append([Vector2(float(tp[0]), float(tp[1])), GAP_TRACK])
-			spots.append([Vector2(float(tp[tp.size() - 2]), float(tp[tp.size() - 1])), GAP_TRACK])
-	for sp in spots:
-		var p: Vector2 = sp[0]
-		if maxf(absf(p.x), absf(p.y)) < half - 8.0:
-			continue
-		var gap := {}
-		if absf(p.x) >= absf(p.y):
-			gap = {"side": 0 if p.x > 0.0 else 1, "at": p.y, "width": float(sp[1])}
-		else:
-			gap = {"side": 2 if p.y > 0.0 else 3, "at": p.x, "width": float(sp[1])}
-		var dup := false
-		for g in out:
-			if int(g["side"]) == int(gap["side"]) and absf(float(g["at"]) - float(gap["at"])) < 4.0:
-				g["width"] = maxf(float(g["width"]), float(gap["width"]))
-				dup = true
-		if not dup:
-			out.append(gap)
+	return d.get("gaps", []) if typeof(d) == TYPE_DICTIONARY else []
+
+
+## Abschnitte des Randes, die im Rhein liegen: dort steht kein Zaun. [{side, from, to}] aus den Wasserflächen (Ringe in Daten-Koordinaten).
+static func _water_cuts(water: Array) -> Array:
+	var out: Array = []
+	var r := WorldArea.RECT
+	for ring: Array in water:
+		var n := floori(ring.size() / 2.0)
+		for i in n:
+			var a := Vector2(float(ring[i * 2]), -float(ring[i * 2 + 1]))
+			var j := (i + 1) % n
+			var b := Vector2(float(ring[j * 2]), -float(ring[j * 2 + 1]))
+			for side in 4:
+				var line: float = [r.end.x, r.position.x, r.end.y, r.position.y][side]
+				var va := a.x if side < 2 else a.y
+				var vb := b.x if side < 2 else b.y
+				if absf(va - line) < 0.1 and absf(vb - line) < 0.1:
+					var pa := a.y if side < 2 else a.x
+					var pb := b.y if side < 2 else b.x
+					out.append({"side": side, "from": minf(pa, pb), "to": maxf(pa, pb)})
 	return out
 
 
 ## Glatter, durchgehender Rand: vier Wände ohne Nischen, `EDGE_INSET` Meter vor dem Ende des Bodens, dazu ein sichtbarer Bauzaun.
-## Die alten unsichtbaren Kästen (`Bounds`) liegen dahinter; der Boden endet bei `bounds`, zwischen Boden und Kästen klaffte eine Lücke,
-## in die der Spieler fiel. Der **sichtbare** Zaun hat Lücken dort, wo Straßen und Gleise die Karte verlassen (`edge_gaps`), mit
-## Leitkegeln und Leitpfosten daneben; die Wand für den Spieler (Kollision) bleibt ohne Lücke.
-static func build_edge(world: Node, half: float) -> Node3D:
-	var line := half - EDGE_INSET
+## Die alten unsichtbaren Kästen (`Bounds`) liegen dahinter; der Boden endet am Rand von `WorldArea.RECT`, zwischen Boden und Kästen klaffte
+## eine Lücke, in die der Spieler fiel. Der **sichtbare** Zaun hat Lücken dort, wo Straßen und Gleise die Karte verlassen (`edge_gaps`),
+## mit Leitkegeln daneben, und dort, wo der Rhein liegt; die Wand für den Spieler (Kollision) bleibt ohne Lücke.
+static func build_edge(world: Node) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Rand"
 	var body := StaticBody3D.new()
@@ -159,37 +170,39 @@ static func build_edge(world: Node, half: float) -> Node3D:
 	root.add_child(body)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/fence.gdshader")
-	var reach := line + 0.6                      # die Wände überlappen an den Ecken: keine Spalte, keine Nische
-	var gaps := edge_gaps(half)
+	var area := WorldArea.RECT.grow(-EDGE_INSET)
+	var gaps := edge_gaps()
+	var placement: Dictionary = world.get("placement") if world.get("placement") != null else {}
+	var wet := _water_cuts(placement.get("water", []))
 	var cone_spots: Array = []
 	for side in 4:
-		var dir := Vector3.ZERO
-		match side:
-			0: dir = Vector3(1, 0, 0)
-			1: dir = Vector3(-1, 0, 0)
-			2: dir = Vector3(0, 0, 1)
-			_: dir = Vector3(0, 0, -1)
+		var dir: Vector3 = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][side]
+		var line: float = [area.end.x, -area.position.x, area.end.y, -area.position.y][side]     # Abstand der Wand vom Ursprung längs `dir`
 		var along_x := dir.z != 0.0
-		var size := Vector3(2.0 * reach, 12.0, 0.6) if along_x else Vector3(0.6, 12.0, 2.0 * reach)
+		var tangent := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var from_a := (area.position.x if along_x else area.position.y) - 0.3
+		var to_b := (area.end.x if along_x else area.end.y) + 0.3
+		var length := to_b - from_a + 0.6            # die Wände überlappen an den Ecken: keine Spalte, keine Nische
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = size
+		box.size = Vector3(length, 12.0, 0.6) if along_x else Vector3(0.6, 12.0, length)
 		cs.shape = box
-		cs.position = dir * (line + 0.3) + Vector3(0, 5.0, 0)
+		cs.position = dir * (line + 0.3) + tangent * ((from_a + to_b) * 0.5) + Vector3(0, 5.0, 0)
 		body.add_child(cs)
 		# Sichtbarer Zaun: Abschnitte zwischen den Lücken
 		var cuts: Array = []
 		for g in gaps:
-			if int(g["side"]) == side:
-				cuts.append(Vector2(float(g["at"]) - float(g["width"]) * 0.5, float(g["at"]) + float(g["width"]) * 0.5))
-				var tangent := Vector3(0, 0, 1) if not along_x else Vector3(1, 0, 0)
-				var base := dir * (line - 0.1) + tangent * float(g["at"])
-				for k in [-1.0, 1.0]:
-					for o in [0.0, 1.3, 2.6]:
-						cone_spots.append(base + tangent * (k * (float(g["width"]) * 0.5 + 0.4 + o)) - dir * 0.6)
+			if int(g["side"]) != side:
+				continue
+			cuts.append(Vector2(float(g["at"]) - float(g["width"]) * 0.5, float(g["at"]) + float(g["width"]) * 0.5))
+			var base := dir * (line - 0.1) + tangent * float(g["at"])
+			for k in [-1.0, 1.0]:
+				for o in [0.0, 1.3, 2.6]:
+					cone_spots.append(base + tangent * (k * (float(g["width"]) * 0.5 + 0.4 + o)) - dir * 0.6)
+		for w in wet:
+			if int(w["side"]) == side:
+				cuts.append(Vector2(float(w["from"]), float(w["to"])))
 		cuts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-		var from_a := -line - 0.3
-		var to_b := line + 0.3
 		var pieces: Array = []
 		var cursor := from_a
 		for c: Vector2 in cuts:
@@ -205,14 +218,74 @@ static func build_edge(world: Node, half: float) -> Node3D:
 			bm.size = Vector3(seg, 2.6, 0.06) if along_x else Vector3(0.06, 2.6, seg)
 			mi.mesh = bm
 			mi.material_override = mat
-			var mid := (pc.x + pc.y) * 0.5
-			var at := dir * (line - 0.03) + (Vector3(mid, 0, 0) if along_x else Vector3(0, 0, mid))
-			mi.position = at + Vector3(0, 1.3, 0)
+			mi.position = dir * (line - 0.03) + tangent * ((pc.x + pc.y) * 0.5) + Vector3(0, 1.3, 0)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 	_add_cones(root, cone_spots)
+	_add_shore(root, body, placement.get("water", []))
 	world.add_child(root)
 	return root
+
+
+## Ufer des Rheins: Geländer auf der Kaimauer (je Uferstück Pfosten und zwei Rohre, ein Netz) und eine unsichtbare Wand dahinter, damit
+## niemand ins Wasser fällt. Die Kaimauer selbst steckt in assets/world/far.glb (tools/build_world.py).
+static func _add_shore(root: Node3D, body: StaticBody3D, water: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	for ring: Array in water:
+		var n := floori(ring.size() / 2.0)
+		var centre := Vector2.ZERO
+		for i in n:
+			centre += Vector2(float(ring[i * 2]), -float(ring[i * 2 + 1])) / float(n)
+		for i in n:
+			var j := (i + 1) % n
+			var a := Vector3(float(ring[i * 2]), 0.0, -float(ring[i * 2 + 1]))
+			var b := Vector3(float(ring[j * 2]), 0.0, -float(ring[j * 2 + 1]))
+			if WorldArea.rim_distance((a + b) * 0.5) < 0.2:
+				continue                      # Kante auf dem Kartenrand: Wasser geht draußen weiter
+			var along := (b - a).normalized()
+			var land := Vector3(-along.z, 0.0, along.x)          # zeigt vom Wasser weg an Land
+			if land.dot(Vector3(centre.x, 0.0, centre.y) - a) > 0.0:
+				land = -land
+			var length := a.distance_to(b)
+			var turn := Basis(along, Vector3.UP, along.cross(Vector3.UP))
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(length + 0.8, 14.0, 0.5)
+			cs.shape = box
+			cs.transform = Transform3D(turn, (a + b) * 0.5 + land * 0.35 + Vector3(0, 4.0, 0))
+			body.add_child(cs)
+			for h in [0.62, 1.12]:
+				_rail_box(st, Transform3D(turn, (a + b) * 0.5 + land * 0.35 + Vector3(0, h, 0)), Vector3(length, 0.05, 0.05))
+			var posts := maxi(1, roundi(length / 2.4))
+			for k in posts:
+				var p := a.lerp(b, (float(k) + 0.5) / float(posts)) + land * 0.35
+				_rail_box(st, Transform3D(turn, p + Vector3(0, 0.62, 0)), Vector3(0.06, 1.05, 0.06))
+			any = true
+	if not any:
+		return
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Gelaender"
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.2, 0.23, 0.26)
+	m.metallic = 0.4
+	m.roughness = 0.55
+	mi.material_override = m
+	root.add_child(mi)
+
+
+## Ein Kasten (Mitte und Drehung in `t`) in das Netz des Geländers.
+static func _rail_box(st: SurfaceTool, t: Transform3D, size: Vector3) -> void:
+	var h := size * 0.5
+	var c := PackedVector3Array()
+	for i in 8:
+		c.append(t * Vector3(h.x if i & 1 else -h.x, h.y if i & 2 else -h.y, h.z if i & 4 else -h.z))
+	for q in [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]:
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(c[q[k]])
 
 
 ## Leitkegel (orange mit weißem Streifen aus Vertexfarbe) an den Lücken, ein MultiMesh.

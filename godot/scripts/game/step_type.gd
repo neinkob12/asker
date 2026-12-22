@@ -61,3 +61,8 @@ func finish(_sys: Node, _step: Dictionary, _st: Dictionary) -> void:
 ## true, wenn die Art die Zeitgrenze `time` selbst verwaltet (sonst zählt der Schritt ab seinem Beginn).
 func handles_time() -> bool:
 	return false
+
+
+## Auftrag 56: true, wenn sich der Schritt schon erledigt hat, bevor er beginnt (er wird still übersprungen).
+func skip(_sys: Node, _step: Dictionary) -> bool:
+	return false

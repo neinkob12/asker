@@ -9,6 +9,7 @@ extends RefCounted
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
+const NOMINAL_STEP := 4.0             # so fein (Meter) merkt sich `_calibrate` die einsame Fahrt
 
 
 class Train extends RefCounted:
@@ -21,7 +22,16 @@ class Train extends RefCounted:
 	var a := 0.0
 	var prev_v := 0.0
 	var state := "run"            # "run" oder "dwell"
-	var served := false           # Halt schon gehabt
+	var next_stop := 0            # nächster Halt (Index in `Track.stops`), am Bahnsteig der Halt, an dem der Zug steht
+	var stops_n := 1              # Zahl der Halte des Gleises
+	var served: bool:             # kein Halt mehr vor dem Zug
+		get:
+			return next_stop >= stops_n
+		set(on):
+			next_stop = stops_n if on else mini(next_stop, stops_n - 1)
+	var hold_doors := false       # Türen bleiben offen, Abfahrt wartet (jemand steht in der Tür, Auftrag 56)
+	var held := 0.0
+	var ride_lock := false        # der Spieler fährt mit (Auftrag 56)
 	var dwell := 24.0             # Haltezeit dieses Zuges
 	var dwell_t := 0.0
 	var doors := 0.0              # 0 zu .. 1 offen
@@ -53,7 +63,8 @@ class Train extends RefCounted:
 		t.v = v
 		t.a = a
 		t.state = state
-		t.served = served
+		t.stops_n = stops_n
+		t.next_stop = next_stop
 		t.dwell = dwell
 		t.dwell_t = dwell_t
 		t.emergency = emergency
@@ -68,6 +79,9 @@ var night := false
 var events: Array = []                # [Name, Zug] seit dem letzten `take_events()`
 var next_spawn: Array = []            # je Gleis
 var nominal_arrive: Array = []        # je Gleis: Sekunden von der Einfahrt bis zum Stehen am Halt (Fahrt ohne Hindernis)
+var nominal_stops: Array = []         # je Gleis: dasselbe für jeden Halt (Array)
+var nominal_time: Array = []          # je Gleis: Sekunden seit der Einfahrt an jeder Stelle (alle NOMINAL_STEP Meter), für `quick_eta`
+var nominal_speed: Array = []         # je Gleis: Tempo an derselben Stelle
 var nominal_leave: Array = []
 var nominal_run: Array = []
 var spawn_enabled := true
@@ -87,6 +101,9 @@ func setup(track_list: Array, train_length: float) -> void:
 		next_spawn.append(0.0)
 		nominal_arrive.append(0.0)
 		nominal_leave.append(0.0)
+		nominal_stops.append([])
+		nominal_time.append(PackedFloat32Array())
+		nominal_speed.append(PackedFloat32Array())
 		nominal_run.append(0.0)
 	_calibrate()
 
@@ -173,6 +190,8 @@ func _spawn(i: int, s0: float, v0: float) -> Train:
 	trn.v = v0
 	trn.prev_v = v0
 	trn.spawned_at = time
+	trn.stops_n = tracks[i].stops.size()
+	trn.next_stop = mini(tracks[i].next_stop_after(s0), trn.stops_n - 1)
 	var dr := RandomNumberGenerator.new()
 	dr.seed = B.SEED * 31 + trn.id
 	trn.dwell = lerpf(B.DWELL_MIN, B.DWELL_MAX, dr.randf())
@@ -182,11 +201,12 @@ func _spawn(i: int, s0: float, v0: float) -> Train:
 
 
 ## Setzt einen Zug sofort an den Halt (Bild, Prüfung): steht am Bahnsteig, Haltezeit läuft.
-func spawn_at_stop(i: int, dwell_elapsed := 3.0) -> Train:
+func spawn_at_stop(i: int, dwell_elapsed := 3.0, stop := -1) -> Train:
 	var track = tracks[i]
-	var trn := _spawn(i, track.stop_s, 0.0)
+	var k: int = stop if stop >= 0 else track.main_stop
+	var trn := _spawn(i, float(track.stops[k]["s"]), 0.0)
 	trn.state = "dwell"
-	trn.served = false
+	trn.next_stop = k
 	trn.arrived_at = time
 	trn.dwell_t = dwell_elapsed
 	trn.doors = _doors(trn)
@@ -249,11 +269,17 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 	if trn.state == "dwell":
 		trn.v = 0.0
 		trn.a = 0.0
-		trn.dwell_t += dt
+		# Jemand steht in der Tür: die Uhr hält kurz vor dem Schließen an (höchstens DOOR_HOLD_MAX)
+		var next_t := trn.dwell_t + dt
+		if trn.hold_doors and trn.held < B.DOOR_HOLD_MAX and trn.dwell_t <= trn.dwell - B.DOOR_CLOSE_LEAD and next_t > trn.dwell - B.DOOR_CLOSE_LEAD:
+			trn.held += dt
+			next_t = trn.dwell_t
+		trn.dwell_t = next_t
 		trn.doors = _doors(trn)
 		if trn.dwell_t >= trn.dwell:
 			trn.state = "run"
-			trn.served = true
+			trn.next_stop += 1
+			trn.held = 0.0
 			trn.doors = 0.0
 			if emit:
 				events.append(["departed", trn])
@@ -262,9 +288,9 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 	var d := INF
 	var by := ""
 	if not trn.served:
-		var d_station: float = track.stop_s - trn.s
+		var d_station: float = float(track.stops[trn.next_stop]["s"]) - trn.s
 		if d_station < -0.8:
-			trn.served = true                  # Haltepunkt verpasst (Notbremsung davor): kein Halt mehr
+			trn.next_stop += 1                 # Haltepunkt verpasst (Notbremsung davor): weiter zum nächsten
 		else:
 			d = d_station
 			by = "station"
@@ -336,14 +362,14 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 	trn.blocked = trn.v < 0.5 and (by == "obstacle" or by == "train") and d < 3.0
 	trn.blocked_by = by if (trn.blocked or (d < 40.0 and (by == "obstacle"))) else ""
 	# --- Ankunft am Bahnsteig
-	if not trn.served and by == "station" and trn.v < 0.06 and (track.stop_s - trn.s) < 0.4:
+	if not trn.served and by == "station" and trn.v < 0.06 and (float(track.stops[trn.next_stop]["s"]) - trn.s) < 0.4:
 		trn.v = 0.0
 		trn.a = 0.0
 		trn.state = "dwell"
 		trn.dwell_t = 0.0
 		trn.doors = 0.0
 		trn.arrived_at = time
-		trn.stop_error = trn.s - track.stop_s
+		trn.stop_error = trn.s - float(track.stops[trn.next_stop]["s"])
 		if emit:
 			events.append(["arrived", trn])
 
@@ -366,21 +392,56 @@ func predict_path(trn: Train, count: int, dt: float) -> PackedFloat32Array:
 
 
 ## Sekunden, bis der Zug am Bahnsteig steht (ohne Hindernisse): 0, wenn er dort steht, -1, wenn er nicht mehr dorthin kommt.
-func predict_eta(trn: Train, dt: float, max_eta := 150.0) -> float:
-	if trn.state == "dwell":
-		return 0.0
-	if trn.served:
+## `stop` ist der Halt (Index), ohne Angabe der Haupthalt des Gleises.
+func predict_eta(trn: Train, dt: float, max_eta := 400.0, stop := -1) -> float:
+	var k: int = stop if stop >= 0 else tracks[trn.track].main_stop
+	if trn.next_stop > k:
 		return -1.0
+	if trn.state == "dwell" and trn.next_stop == k:
+		return 0.0
 	var c := trn.copy_state()
 	var t := 0.0
 	while t < max_eta:
 		_update(c, dt, null, false)
 		t += dt
-		if c.state == "dwell":
+		if c.state == "dwell" and c.next_stop == k:
 			return t
-		if c.served:
+		if c.next_stop > k:
 			return -1.0
 	return -1.0
+
+
+## Wie `predict_eta`, aber abgelesen statt durchgerechnet (Auftrag 56, Leistung): `_calibrate` merkt sich von der einsamen Fahrt, wann
+## der Zug wo ist. Die Zeit bis zum Halt ist der Unterschied zweier Einträge, dazu die eigene Haltezeit an den Halten dazwischen und
+## die Zeit, die ein gerade langsamerer Zug zum Beschleunigen braucht. Die Tafeln rechneten vorher jede Sekunde 6 000 Schritte in einem Bild.
+func quick_eta(trn: Train, stop := -1) -> float:
+	var track = tracks[trn.track]
+	var k: int = stop if stop >= 0 else track.main_stop
+	if trn.next_stop > k:
+		return -1.0
+	if trn.state == "dwell" and trn.next_stop == k:
+		return 0.0
+	var mean := (B.DWELL_MIN + B.DWELL_MAX) * 0.5
+	var stops: Array = nominal_stops[trn.track]
+	var arrive: float = stops[k]
+	if arrive < 0.0:
+		return -1.0
+	if trn.state == "dwell":
+		return arrive - float(stops[trn.next_stop]) - mean + trn.dwell - trn.dwell_t + (trn.dwell - mean) * (k - trn.next_stop - 1)
+	var times: PackedFloat32Array = nominal_time[trn.track]
+	var x := clampf((trn.s - (track.ext - B.SPAWN_BEHIND)) / NOMINAL_STEP, 0.0, times.size() - 1.001)
+	var i := int(x)
+	var here := lerpf(times[i], times[i + 1], x - i)
+	# Rund um einen Halt springt die Zeit um die Haltezeit: an der richtigen Seite des Sprungs bleiben
+	here = minf(here, float(stops[trn.next_stop]))
+	if trn.next_stop > 0:
+		here = maxf(here, float(stops[trn.next_stop - 1]) + mean)
+	var speeds: PackedFloat32Array = nominal_speed[trn.track]
+	var slower := maxf(0.0, lerpf(speeds[i], speeds[i + 1], x - i) - trn.v)
+	var lost := 0.0
+	if slower > 0.5:
+		lost = slower * slower / (2.0 * B.ACCEL * maxf(speeds[i], 1.0)) + 0.5 * B.ACCEL / B.JERK
+	return maxf(0.0, arrive - here + lost + (trn.dwell - mean) * (k - trn.next_stop))
 
 
 ## Einsame Fahrt eines Zuges über das Gleis: Zeiten von der Einfahrt bis zum Halt und zur Abfahrt (für die Tafel).
@@ -389,6 +450,7 @@ func _calibrate() -> void:
 		var track = tracks[i]
 		var trn := Train.new()
 		trn.track = i
+		trn.stops_n = track.stops.size()
 		trn.s = track.ext - B.SPAWN_BEHIND
 		trn.v = minf(B.VMAX, track.cap_at(trn.s))
 		trn.dwell = (B.DWELL_MIN + B.DWELL_MAX) * 0.5
@@ -397,17 +459,33 @@ func _calibrate() -> void:
 		var arrive := -1.0
 		var leave := -1.0
 		var run := -1.0
-		while t < 400.0:
+		var times := PackedFloat32Array([0.0])
+		var speeds := PackedFloat32Array([trn.v])
+		var s0 := trn.s
+		var per_stop := []
+		per_stop.resize(track.stops.size())
+		per_stop.fill(-1.0)
+		while t < 1200.0:
 			var was := trn.state
 			_update(trn, dt, null, false)
 			t += dt
-			if arrive < 0.0 and trn.state == "dwell":
-				arrive = t
-			if leave < 0.0 and was == "dwell" and trn.state == "run":
+			while trn.s >= s0 + times.size() * NOMINAL_STEP:
+				times.append(t)
+				speeds.append(trn.v)
+			if was == "run" and trn.state == "dwell":
+				per_stop[trn.next_stop] = t
+				if trn.next_stop == track.main_stop:
+					arrive = t
+			if leave < 0.0 and was == "dwell" and trn.state == "run" and trn.next_stop == track.main_stop + 1:
 				leave = t
 			if trn.s - length > track.length - track.ext + 6.0:
 				run = t
 				break
+		times.append(t)
+		speeds.append(trn.v)
+		nominal_time[i] = times
+		nominal_speed[i] = speeds
 		nominal_arrive[i] = arrive
+		nominal_stops[i] = per_stop
 		nominal_leave[i] = leave
 		nominal_run[i] = run

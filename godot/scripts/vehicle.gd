@@ -11,10 +11,7 @@ extends VehicleBody3D
 
 const MAX_SPEED := 40.0            # m/s, Gas wird darüber abgeregelt
 const ACCEL := 3.2               # Motorkraft je kg (Godot-Einheit, abgestimmt mit tools/check_vehicle.gd)
-const REST_LENGTH := 0.16
-const ATTACH_EXTRA := 0.04        # Feinabstimmung der Radhöhe (siehe tools/check_vehicle.gd)
-## Im Ruhezustand drückt das Gewicht die Federn 2,3 cm zusammen: die Räder (nur das Bild) werden so weit angehoben.
-const WHEEL_SAG_VISUAL := 0.023
+const GRAVITY := 9.8
 
 ## Schadensstufen aus dem Aufprall (m/s, siehe `PhysicsBalance.SEVERITY_*`)
 enum Severity { NONE, SCRATCH, DENT, HEAVY, SEVERE, TOTAL }
@@ -57,6 +54,18 @@ var _vhist: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.
 var _had_hit_contact := false
 var _hit_cooldown := 0.0
 var _clock := 0.0
+var top_speed := MAX_SPEED           # m/s, je Modell (`CarModels.SPECS`)
+var braking := false                 # Bremslicht an
+var _attach: Array[float] = []       # Höhe des oberen Federpunkts je Rad: im Stand liegt das Auto damit genau auf y = 0 (Auftrag 56)
+var _stiff := 70.0
+## Godot misst die Federlänge verkürzt: Von jedem Zentimeter, den das Rad einfedert, zählen nur L / (L + r) (L = Federlänge + Radius r;
+## ausgemessen, gilt für jede Härte, Masse und Radgröße). Die Feder ist also um diesen Faktor weicher, und das Rad im Bild hängt zu tief.
+var _ray_gain := 0.6
+var _brake_lit := false
+var _cam_pull := 0.0
+var _cam_roll := 0.0
+var _cam_slip := 0.0
+var _motor: AudioStreamPlayer
 var _vis := Vector3.ZERO             # Nicken (x), Heben (y), Wanken (z) des Aufbaus, nur fürs Bild
 var _vis_v := Vector3.ZERO
 var _last_vel := Vector3.ZERO
@@ -67,6 +76,9 @@ var _rf := 1.0
 # --- Fahrmodell (Auftrag 55) ---
 var gear := 1                       # −1 rückwärts, 1..GEAR_COUNT vorwärts
 var engine_rpm := 0.0               # 0 Leerlauf .. 1 Höchstdrehzahl (für den Motorton)
+var _slip_was := 0.0
+var _free_vel := Vector3.ZERO        # Tempo und Drehung im letzten Bild ohne Kontakt eines Rades mit einer senkrechten Kante
+var _free_spin := Vector3.ZERO
 var slip_angle := 0.0               # rad, Winkel zwischen Fahrtrichtung und Wagenlängsachse (Drift), mit Vorzeichen
 var v_long := 0.0                   # m/s vorwärts (negativ rückwärts)
 var v_lat := 0.0                    # m/s seitwärts (positiv nach rechts)
@@ -104,6 +116,11 @@ var _fire_t := 0.0
 var _burn_t := 0.0
 var _flames: CPUParticles3D
 var _fire_light: OmniLight3D
+var _fire_sound: AudioStreamPlayer3D
+var _sure_blast := false             # explodiert auf jeden Fall (zerschossen), sonst entscheidet `EXPLODE_CHANCE`
+var _warned := false
+var _doused := false                 # gelöscht oder ausgebrannt: fängt nicht von selbst wieder an
+var engine_stage := 0                # Zustand des Motors aus dem System `carfire`: 0 heil, 1 heller, 2 dunkler Rauch
 var _rng := RandomNumberGenerator.new()
 var _cam_kick := 0.0
 var _tunnel_t := 0.0
@@ -118,6 +135,7 @@ func setup(model: String, paint: Color) -> void:
 	var aabb: AABB = info["aabb"]
 	size = aabb.size
 	mass = spec["mass"]
+	top_speed = float(spec.get("top", MAX_SPEED))
 	_serial += 1
 	_rng.seed = Balance.WORLD_SEED + _serial * 7919
 	has_abs = PhysicsBalance.ABS_ENABLED and PhysicsBalance.ABS_MODELS.has(model)
@@ -155,37 +173,18 @@ func setup(model: String, paint: Color) -> void:
 	add_child(lower)
 	var cabin := CollisionShape3D.new()
 	var cb := BoxShape3D.new()
-	cb.size = Vector3(size.x * 0.9, size.y - 0.95, size.z * 0.55)
+	var roof_y := maxf(aabb.end.y - 0.03, 1.05)          # Auftrag 56: bis zum echten Dach (vorher fehlte die Bodenfreiheit)
+	cb.size = Vector3(size.x * 0.8, roof_y - 0.9, size.z * 0.5)
 	cabin.shape = cb
-	cabin.position = Vector3(0, 0.95 + (size.y - 0.95) * 0.5, size.z * 0.04)
+	cabin.position = Vector3(0, 0.9 + (roof_y - 0.9) * 0.5, size.z * 0.05)
 	add_child(cabin)
-	# Räder
+	# Räder. Achsen zuerst: Die Vorderachse trägt weniger oder mehr als die Hintere, danach richtet sich, wie weit ihre Feder im Stand
+	# einsinkt. Der obere Federpunkt sitzt genau so, dass das stehende Auto auf ebenem Boden waagerecht auf y = 0 liegt (Auftrag 56).
 	var fz := 0.0
 	var fn := 0
 	var rz := 0.0
 	var rn := 0
 	for w in info["wheels"]:
-		var wheel := VehicleWheel3D.new()
-		wheel.wheel_radius = w["radius"]
-		wheel.wheel_rest_length = REST_LENGTH
-		wheel.suspension_travel = 0.22
-		wheel.suspension_stiffness = 70.0
-		wheel.suspension_max_force = mass * 14.0
-		wheel.damping_compression = 0.6
-		wheel.damping_relaxation = 0.85
-		wheel.wheel_friction_slip = PhysicsBalance.GRIP_BASE
-		wheel.wheel_roll_influence = 0.12
-		wheel.use_as_steering = w["steer"]
-		wheel.use_as_traction = not w["steer"]
-		wheel.position = Vector3(w["pos"].x, w["radius"] + REST_LENGTH * 0.6 + ATTACH_EXTRA, w["pos"].z)
-		var wm := MeshInstance3D.new()
-		wm.mesh = w["mesh"]
-		wm.position = Vector3(0, WHEEL_SAG_VISUAL, 0)
-		wheel.add_child(wm)
-		add_child(wheel)
-		wheels.append(wheel)
-		wheel_specs.append(w)
-		_wheel_mi.append(wm)
 		if w["steer"]:
 			fz += float(w["pos"].z)
 			fn += 1
@@ -196,6 +195,36 @@ func setup(model: String, paint: Color) -> void:
 		front_z = fz / fn
 	if rn > 0:
 		rear_z = rz / rn
+	_stiff = PhysicsBalance.SUSP_STIFFNESS * float(spec.get("stiff", 1.0))
+	var radius: float = float(info["wheels"][0]["radius"])
+	_ray_gain = (PhysicsBalance.SUSP_REST + radius) / (PhysicsBalance.SUSP_REST + 2.0 * radius)
+	var keff := _stiff * _ray_gain
+	var crit := sqrt(keff)
+	var share_f := clampf(rear_z / maxf(rear_z - front_z, 0.5), 0.2, 0.8)
+	for w in info["wheels"]:
+		var wheel := VehicleWheel3D.new()
+		wheel.wheel_radius = w["radius"]
+		wheel.wheel_rest_length = PhysicsBalance.SUSP_REST
+		wheel.suspension_travel = PhysicsBalance.SUSP_TRAVEL
+		wheel.suspension_stiffness = _stiff
+		wheel.suspension_max_force = mass * 14.0
+		wheel.damping_compression = PhysicsBalance.SUSP_COMPRESSION * crit
+		wheel.damping_relaxation = PhysicsBalance.SUSP_RELAXATION * crit
+		wheel.wheel_friction_slip = PhysicsBalance.GRIP_BASE
+		wheel.wheel_roll_influence = 0.12
+		wheel.use_as_steering = w["steer"]
+		wheel.use_as_traction = not w["steer"]
+		var sag := GRAVITY * (share_f if w["steer"] else 1.0 - share_f) * 0.5 / keff
+		var attach_y: float = float(w["radius"]) + PhysicsBalance.SUSP_REST - sag
+		_attach.append(attach_y)
+		wheel.position = Vector3(w["pos"].x, attach_y, w["pos"].z)
+		var wm := MeshInstance3D.new()
+		wm.mesh = w["mesh"]
+		wheel.add_child(wm)
+		add_child(wheel)
+		wheels.append(wheel)
+		wheel_specs.append(w)
+		_wheel_mi.append(wm)
 	# Scheinwerfer
 	for sx in [-0.62, 0.62]:
 		var l := SpotLight3D.new()
@@ -213,17 +242,107 @@ func setup(model: String, paint: Color) -> void:
 	cam_rig.top_level = true
 	add_child(cam_rig)
 	cam = Camera3D.new()
-	cam.fov = 72.0
+	cam.fov = PhysicsBalance.CAM_FOV
 	cam.near = 0.1
 	cam.far = 900.0
 	cam_rig.add_child(cam)
 
 
+## Setzt das Auto so hin, wie es stehen (oder rollen) würde: Lage und Neigung im Gleichgewicht der Federn auf dem Boden, der unter den
+## vier Rädern gemessen wird, Tempo sofort übernommen, der Aufbau ruhig. So wackelt beim Einsteigen nichts (Auftrag 56). `xf`: Lage der
+## Kulisse (Ursprung am Boden), `ignore`: Körper, die gerade verschwinden (die Kulisse selbst). Ohne Boden in Reichweite fällt das Auto.
+func place(xf: Transform3D, vel := Vector3.ZERO, ignore: Array[RID] = []) -> bool:
+	global_transform = xf.orthonormalized()
+	linear_velocity = vel
+	angular_velocity = Vector3.ZERO
+	_last_vel = vel
+	_free_vel = vel
+	_free_spin = Vector3.ZERO
+	_vis = Vector3.ZERO
+	_vis_v = Vector3.ZERO
+	for i in _vhist.size():
+		_vhist[i] = vel
+	if not is_inside_tree():
+		return false
+	var skip: Array[RID] = [get_rid()]
+	skip.append_array(ignore)
+	var space := get_world_3d().direct_space_state
+	var pose := global_transform
+	var keff := _stiff * _ray_gain
+	var gaps: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var ok := false
+	for step in 10:
+		var found := 0
+		var lift := INF
+		var r0 := 0.0
+		var rx := 0.0
+		var rz := 0.0
+		var m := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # Summen über die tragenden Räder: 1, x, z, xx, zz, xz
+		for i in wheels.size():
+			var local := Vector3(wheels[i].position.x, _attach[i], wheels[i].position.z)
+			var from := pose * local
+			var up := pose.basis.y
+			var reach := PhysicsBalance.SUSP_REST + wheels[i].wheel_radius
+			var q := PhysicsRayQueryParameters3D.create(from, from - up * (reach + PhysicsBalance.PLACE_REACH), collision_mask, skip)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				gaps[i] = PhysicsBalance.SUSP_REST
+				continue
+			found += 1
+			var length := from.distance_to(hit["position"]) - wheels[i].wheel_radius
+			gaps[i] = clampf(length, 0.0, PhysicsBalance.SUSP_REST)
+			lift = minf(lift, length - PhysicsBalance.SUSP_REST)
+			var dx := PhysicsBalance.SUSP_REST - length
+			if dx <= 0.0:
+				continue
+			r0 += dx
+			rx -= local.z * dx
+			rz += local.x * dx
+			m[0] += 1.0
+			m[1] += local.x
+			m[2] += local.z
+			m[3] += local.x * local.x
+			m[4] += local.z * local.z
+			m[5] += local.x * local.z
+		if found < 3:
+			break
+		ok = true
+		if m[0] < 3.0:
+			# noch in der Luft: absenken, bis das nächste Rad trägt, und die Ebene der Räder suchen lassen
+			pose.origin -= pose.basis.y * (maxf(lift, 0.0) + 0.03)
+			continue
+		# Gleichgewicht: Kräfte und Momente der Federn gegen Gewicht und Stabilisator, linear gelöst
+		var roll := asin(clampf(pose.basis.x.y, -1.0, 1.0))
+		var ar := (PhysicsBalance.ANTI_ROLL_K / keff) if PhysicsBalance.ANTI_ROLL_ENABLED else 0.0
+		var jac := Basis(Vector3(m[0], -m[2], m[1]), Vector3(-m[2], m[4], -m[5]), Vector3(m[1], -m[5], m[3] + ar))
+		if absf(jac.determinant()) < 0.0001:
+			break
+		var res := Vector3(r0 - GRAVITY * maxf(pose.basis.y.y, 0.5) / keff, rx, rz - ar * roll)
+		var d := jac.inverse() * res
+		d = Vector3(clampf(d.x, -0.3, 0.3), clampf(d.y, -0.2, 0.2), clampf(d.z, -0.2, 0.2))
+		pose.origin += pose.basis.y * d.x
+		pose.basis = (pose.basis * Basis.from_euler(Vector3(d.y, 0.0, d.z))).orthonormalized()
+		if d.length() < 0.0001 and step > 0:
+			break
+	if not ok:
+		return false
+	global_transform = pose
+	for i in wheels.size():                        # nur das Bild bis zum ersten Physik-Schritt: Räder stehen gleich auf dem Boden
+		wheels[i].position.y = _attach[i] - gaps[i]
+	# Im allerersten Schritt kennen die Räder den Boden noch nicht (Federn ohne Kraft): Das eine Bild freien Fall hebt dieser Schubs auf.
+	linear_velocity += Vector3.UP * GRAVITY / float(Engine.physics_ticks_per_second)
+	return true
+
+
 func set_driver(on: bool) -> void:
 	driven = on
+	_set_motor(on)
 	if on:
 		cam_yaw = rotation.y
 		cam_orbit = Vector2.ZERO
+		_cam_pull = 0.0
+		_cam_roll = 0.0
+		_cam_slip = 0.0
 		cam.make_current()
 		_place_camera(1.0)
 	else:
@@ -249,6 +368,16 @@ func _update_lights(left_factor: float, right_factor: float) -> void:
 		var m: StandardMaterial3D = car_damage.light_materials[i] if car_damage != null else null
 		if m != null:
 			m.emission_energy_multiplier = lerpf(0.15, 2.5, night_amount) * factors[i]
+	if car_damage != null and car_damage.rear_material != null:
+		car_damage.rear_material.emission_energy_multiplier = 3.2 if _brake_lit else lerpf(0.2, 0.9, night_amount)
+
+
+## Bremslicht: Fußbremse oder Handbremse, nur solange jemand fährt.
+func _update_brake_light() -> void:
+	braking = driven and (_brake_in > 0.5 or handbrake_on)
+	if braking != _brake_lit:
+		_brake_lit = braking
+		_update_lights(_lf, _rf)
 
 
 func forward_speed() -> float:
@@ -260,6 +389,7 @@ func _physics_process(delta: float) -> void:
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
 	_roll_free = maxf(_roll_free - delta, 0.0)
 	_update_damage_effects(delta)
+	_skip_curb_face()
 	_update_body_motion(delta)
 	_measure_motion()
 	_update_fire(delta)
@@ -267,6 +397,7 @@ func _physics_process(delta: float) -> void:
 	if not driven:
 		engine_force = 0.0
 		_brake_in = 0.0
+		_update_brake_light()
 		_update_wheels(delta, false)
 		_apply_forces(delta, 0.0)
 		return
@@ -291,6 +422,8 @@ func _physics_process(delta: float) -> void:
 		br = maxf(br, test_brake)
 	elif throttle <= 0.0 and Input.is_action_pressed("move_back") and v > 0.8:
 		br = 1.0
+	if br <= 0.0 and absf(throttle) < 0.05 and absf(v) < PhysicsBalance.HOLD_SPEED:
+		br = PhysicsBalance.HOLD_BRAKE          # steht: nicht wegrollen (Auftrag 56)
 	engine_force = -f   # Godot schiebt bei positiver Kraft nach +Z; vorn ist hier -Z
 	_brake_in = br
 	var hand := Input.is_action_pressed("jump") if test_input.x == INF else test_hand
@@ -298,7 +431,7 @@ func _physics_process(delta: float) -> void:
 	var s_in := test_input.y if test_input.x != INF else Input.get_axis("move_right", "move_left")
 	var speed := absf(v)
 	var max_steer := _steer_limit(speed)
-	var rate := lerpf(PhysicsBalance.STEER_RATE_LOW, PhysicsBalance.STEER_RATE_HIGH, clampf(speed / 25.0, 0.0, 1.0))
+	var rate := lerpf(PhysicsBalance.STEER_RATE_LOW, PhysicsBalance.STEER_RATE_HIGH, clampf(speed / 25.0, 0.0, 1.0)) * float(spec.get("steer", 1.0))
 	if absf(s_in) < 0.05:
 		rate *= PhysicsBalance.STEER_RETURN
 	steer_value = move_toward(steer_value, s_in * max_steer, delta * rate)
@@ -306,9 +439,67 @@ func _physics_process(delta: float) -> void:
 	var drag := pull * damage_front / 100.0 * Balance.CAR_PULL_STEER * clampf(speed / 12.0, 0.0, 1.0)
 	drag += _flat_pull() * clampf(speed / 8.0, 0.0, 1.0)
 	steering = steer_value + drag
+	_update_brake_light()
 	_update_wheels(delta, true)
 	_apply_forces(delta, throttle)
+	_catch_drift()
+	_update_motor(delta, throttle)
 	_place_camera(delta)
+
+
+## Fängt das Heck ab, wenn der Schwimmwinkel groß wird: Der Drift bleibt lenkbar, statt zum Kreisel zu werden (Auftrag 56).
+func _catch_drift() -> void:
+	var rate := angle_difference(_slip_was, slip_angle) * float(Engine.physics_ticks_per_second)
+	_slip_was = slip_angle
+	if not PhysicsBalance.DRIFT_ENABLED or contacts < 3 or v_long < 2.0:
+		return
+	var side := signf(slip_angle)
+	var over := absf(slip_angle) - PhysicsBalance.DRIFT_CATCH_FROM
+	if over <= 0.0:
+		return
+	# Rutscht das Auto nach rechts (v_lat > 0), steht die Nase links vom Weg: zurück nach rechts drehen (negatives Moment um y).
+	# Gedämpft wird nur, solange der Winkel noch wächst, das Zurückkommen bremst niemand.
+	var acc := over * PhysicsBalance.DRIFT_CATCH_K + maxf(rate * side, 0.0) * PhysicsBalance.DRIFT_CATCH_DAMP * minf(over * 5.0, 1.0)
+	var yaw_inertia := 1.0 / maxf(get_inverse_inertia_tensor().y.y, 0.00001)
+	apply_torque(global_transform.basis.y * -side * minf(acc, PhysicsBalance.DRIFT_CATCH_MAX) * yaw_inertia * clampf(linear_velocity.length() / 8.0, 0.0, 1.0))
+
+
+## Motorton des eigenen Autos: Schleife aus dem Verkehr, Tonhöhe aus der Drehzahl, beim Schalten kurz weg.
+func _set_motor(on: bool) -> void:
+	if not PhysicsBalance.ENGINE_SOUND_ENABLED:
+		return
+	if not on:
+		if _motor != null:
+			_motor.stop()
+		return
+	if _motor == null:
+		var path := "res://assets/audio/traffic/engine.wav"
+		if not ResourceLoader.exists(path):
+			return
+		var s := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = int(s.data.size() / 2.0)
+		_motor = AudioStreamPlayer.new()
+		_motor.stream = s
+		_motor.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+		add_child(_motor)
+	_motor.volume_db = PhysicsBalance.ENGINE_SOUND_DB - 8.0
+	_motor.pitch_scale = 0.8
+	_motor.play()
+
+
+func _update_motor(delta: float, throttle: float) -> void:
+	if _motor == null:
+		return
+	if wrecked:
+		_motor.volume_db = move_toward(_motor.volume_db, -60.0, delta * 60.0)
+		return
+	var sporty := clampf((float(spec["power"]) - 5000.0) / 9000.0, 0.0, 1.0)
+	var want := lerpf(0.75, lerpf(1.7, 2.3, sporty), clampf(engine_rpm, 0.0, 1.0))
+	_motor.pitch_scale = lerpf(_motor.pitch_scale, want, clampf(delta * 9.0, 0.0, 1.0))
+	var vol := PhysicsBalance.ENGINE_SOUND_DB + (5.0 * absf(throttle) if _shift_t <= 0.0 else -4.0) - 4.0 + 3.0 * engine_rpm
+	_motor.volume_db = lerpf(_motor.volume_db, vol, clampf(delta * 14.0, 0.0, 1.0))
 
 
 ## Größter sinnvoller Radeinschlag bei diesem Tempo: so, dass die Querbeschleunigung die Haftung (STEER_LAT_G) nicht übersteigt.
@@ -316,7 +507,7 @@ func _steer_limit(speed: float) -> float:
 	if not PhysicsBalance.STEER_ENABLED:
 		return minf(0.55, 11.0 * size.z * 0.6 / (speed * speed + 1.0))
 	var wheelbase := maxf(rear_z - front_z, 1.5)
-	var a_max := PhysicsBalance.STEER_LAT_G * 9.81 * clampf(grip_front, 0.5, 1.0)
+	var a_max := PhysicsBalance.STEER_LAT_G * float(spec.get("lat_g", 1.0)) * 9.81 * clampf(grip_front, 0.5, 1.0)
 	var lim := atan(wheelbase * a_max / (speed * speed + 1.0))
 	lim = clampf(lim, PhysicsBalance.STEER_MIN, PhysicsBalance.STEER_MAX)
 	if PhysicsBalance.DRIFT_ENABLED and _hand_amt > 0.05:
@@ -329,18 +520,18 @@ func _steer_limit(speed: float) -> float:
 func _engine(v: float, reverse := false) -> float:
 	if wrecked:
 		return 0.0
-	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / MAX_SPEED, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
+	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / top_speed, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
 	if not PhysicsBalance.GEARBOX_ENABLED:
 		return base
 	if reverse:
 		return base * 0.85 * PhysicsBalance.ENGINE_GAIN
-	return base * _torque_now * PhysicsBalance.ENGINE_GAIN
+	return base * _torque_now * PhysicsBalance.ENGINE_GAIN * float(PhysicsBalance.GEAR_PULL[clampi(gear - 1, 0, PhysicsBalance.GEAR_COUNT - 1)])
 
 
 ## Getriebe: Gang nach Tempo wählen, Drehzahl berechnen, Drehmoment aus der Kennlinie (0 während der Schaltpause).
 func _update_gear(v: float, delta: float) -> void:
 	if not PhysicsBalance.GEARBOX_ENABLED:
-		engine_rpm = clampf(absf(v) / MAX_SPEED, 0.0, 1.0)
+		engine_rpm = clampf(absf(v) / top_speed, 0.0, 1.0)
 		_torque_now = 1.0
 		return
 	_shift_t = maxf(_shift_t - delta, 0.0)
@@ -352,7 +543,7 @@ func _update_gear(v: float, delta: float) -> void:
 	if gear < 1:
 		gear = 1
 	var a := maxf(v, 0.0)
-	var top := MAX_SPEED * float(PhysicsBalance.GEAR_TOP[gear - 1])
+	var top := top_speed * float(PhysicsBalance.GEAR_TOP[gear - 1])
 	var rpm := PhysicsBalance.IDLE_RPM + (1.0 - PhysicsBalance.IDLE_RPM) * clampf(a / top, 0.0, 1.0)
 	if _shift_t <= 0.0:
 		if rpm > PhysicsBalance.SHIFT_UP_RPM and gear < PhysicsBalance.GEAR_COUNT:
@@ -361,7 +552,7 @@ func _update_gear(v: float, delta: float) -> void:
 		elif gear > 1 and rpm < PhysicsBalance.SHIFT_DOWN_RPM:
 			gear -= 1
 			_shift_t = PhysicsBalance.SHIFT_TIME * 0.6
-		top = MAX_SPEED * float(PhysicsBalance.GEAR_TOP[gear - 1])
+		top = top_speed * float(PhysicsBalance.GEAR_TOP[gear - 1])
 		rpm = PhysicsBalance.IDLE_RPM + (1.0 - PhysicsBalance.IDLE_RPM) * clampf(a / top, 0.0, 1.0)
 	engine_rpm = rpm
 	_torque_now = 0.0 if _shift_t > 0.0 else torque_at(rpm)
@@ -376,6 +567,22 @@ static func torque_at(rpm: float) -> float:
 			var t := (rpm - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
 			return lerpf(float(a[1]), float(b[1]), clampf(t, 0.0, 1.0))
 	return float((curve[curve.size() - 1] as Array)[1])
+
+
+## Streift das Auto schräg an einer Bordsteinkante entlang, trifft der Strahl eines Rades in einzelnen Bildern die senkrechte Seite des
+## Steins statt des Bodens, und Godot schiebt das Auto mit der ganzen Federkraft quer. Ein echtes Rad rollt dort hoch: Das Bild zählt
+## nicht, waagerechtes Tempo und Gieren bleiben wie davor (Auftrag 56). Stößt die Karosserie wirklich an, gilt der Stoß.
+func _skip_curb_face() -> void:
+	var side := false
+	for w in wheels:
+		if w.is_in_contact() and w.get_contact_normal().y < PhysicsBalance.CURB_FACE_NORMAL:
+			side = true
+	if side and not _had_hit_contact and global_transform.basis.y.y > 0.8:
+		linear_velocity = Vector3(_free_vel.x, clampf(linear_velocity.y, -1.5, 1.5), _free_vel.z)
+		angular_velocity = _free_spin
+	else:
+		_free_spin = angular_velocity
+	_free_vel = linear_velocity
 
 
 ## Messwerte des Fahrzeugs im eigenen Koordinatensystem: Längs- und Quertempo, Gierrate, Schräglaufwinkel, Bodenkontakt.
@@ -459,6 +666,9 @@ func _update_wheels(delta: float, live: bool) -> void:
 			g *= PhysicsBalance.TIRE_FLAT_GRIP
 			br += mass * PhysicsBalance.TIRE_FLAT_DRAG
 		_wheel_ground[i] = g
+		# Rad im Bild genau auf den Boden heben (siehe `_ray_gain`)
+		var pressed := maxf(PhysicsBalance.SUSP_REST - (_attach[i] - w.position.y), 0.0) if w.is_in_contact() else 0.0
+		(_wheel_mi[i] as MeshInstance3D).position.y = pressed * w.wheel_radius / (PhysicsBalance.SUSP_REST + w.wheel_radius)
 		w.wheel_friction_slip = clampf(PhysicsBalance.GRIP_BASE * g, 0.35, 4.6)
 		w.brake = br
 		if slip_f > PhysicsBalance.SLIP_FULL * 0.9 or slip_r > PhysicsBalance.SLIP_FULL * 0.9:
@@ -506,12 +716,13 @@ func _update_body_motion(delta: float) -> void:
 	a_long = -b.z.dot(acc)
 	a_lat = b.x.dot(acc)
 	var mx := Balance.CAR_BODY_MAX_TILT
+	var tilt: float = float(spec.get("tilt", 1.0))
 	var target := Vector3(
-		clampf(-b.z.dot(acc) * Balance.CAR_BODY_PITCH, -mx, mx),
+		clampf(-b.z.dot(acc) * Balance.CAR_BODY_PITCH * tilt, -mx, mx),
 		clampf(-acc.y * Balance.CAR_BODY_HEAVE, -0.07, 0.07),
-		clampf(-b.x.dot(acc) * Balance.CAR_BODY_ROLL, -mx, mx))
+		clampf(-b.x.dot(acc) * Balance.CAR_BODY_ROLL * tilt, -mx, mx))
 	var w := 13.0
-	_vis_v += ((target - _vis) * w * w - _vis_v * 2.0 * 0.5 * w) * delta
+	_vis_v += ((target - _vis) * w * w - _vis_v * 2.0 * 0.62 * w) * delta
 	_vis += _vis_v * delta
 	_vis = _vis.clamp(Vector3(-mx, -0.09, -mx), Vector3(mx, 0.09, mx))
 	var pivot := Vector3(0, 0.45, 0)
@@ -526,7 +737,8 @@ func body_pitch_deg() -> float:
 
 ## Motorleistung nach Schaden: 1 heil, Balance.CAR_POWER_MIN bei 100.
 func power_factor() -> float:
-	return lerpf(1.0, Balance.CAR_POWER_MIN, clampf(damage / 100.0, 0.0, 1.0))
+	var engine := 0.55 if burning else (0.8 if engine_stage > 1 else 1.0)
+	return lerpf(1.0, Balance.CAR_POWER_MIN, clampf(damage / 100.0, 0.0, 1.0)) * engine
 
 
 # --- Aufprall und Schaden ---
@@ -708,6 +920,12 @@ func repair() -> void:
 	lost_parts.clear()
 	_fire_t = 0.0
 	_burn_t = 0.0
+	_doused = false
+	engine_stage = 0
+	remove_from_group("road_obstacles")
+	if _fire_sound != null:
+		_fire_sound.queue_free()
+		_fire_sound = null
 	if _flames != null:
 		_flames.queue_free()
 		_flames = null
@@ -718,7 +936,7 @@ func repair() -> void:
 		if wheel_flat[i]:
 			wheel_flat[i] = false
 			(_wheel_mi[i] as MeshInstance3D).scale = Vector3.ONE
-			wheels[i].suspension_stiffness = 70.0
+			wheels[i].suspension_stiffness = _stiff
 
 
 # --- Totalschaden, Brand, Explosion ---
@@ -731,41 +949,83 @@ func _become_wreck() -> void:
 
 
 func _update_fire(delta: float) -> void:
-	if not PhysicsBalance.FIRE_ENABLED or not wrecked:
+	if not PhysicsBalance.FIRE_ENABLED or not (wrecked or burning):
 		return
 	if not burning:
+		if _doused or has_exploded:
+			return
 		_fire_t -= delta
 		if _fire_t <= 0.0:
 			_ignite()
 		return
 	_burn_t += delta
+	var left := fire_left()
 	if _fire_light != null:
-		_fire_light.light_energy = (2.2 + sin(_clock * 17.0) * 0.5 + sin(_clock * 9.3) * 0.4) * (0.55 if has_exploded else 1.0)
-	if driven:
+		var near := 1.0 + 0.6 * smoothstep(PhysicsBalance.EXPLODE_WARN, 0.0, left)
+		_fire_light.light_energy = (2.2 + sin(_clock * 17.0) * 0.5 + sin(_clock * 9.3) * 0.4) * (0.55 if has_exploded else near)
+	if driven and not has_exploded:
 		GameState.hurt(PhysicsBalance.FIRE_DRIVER_DAMAGE_PER_S * delta)
-	if not has_exploded and _burn_t >= PhysicsBalance.EXPLODE_DELAY:
-		if _rng.randf() < PhysicsBalance.EXPLODE_CHANCE:
-			_explode()
-		else:
-			has_exploded = true      # kein Knall, das Wrack brennt nur
-	if has_exploded and _burn_t > PhysicsBalance.EXPLODE_DELAY + PhysicsBalance.FIRE_BURN_TIME:
+	if not has_exploded:
+		if left < PhysicsBalance.EXPLODE_WARN and not _warned:
+			_warn()
+		if left <= 0.0:
+			if _sure_blast or _rng.randf() < PhysicsBalance.EXPLODE_CHANCE:
+				_explode()
+			else:
+				has_exploded = true      # kein Knall, das Wrack brennt nur aus
+				wrecked = true
+				CarFx.char_car(self)
+	elif _burn_t > PhysicsBalance.EXPLODE_DELAY + PhysicsBalance.FIRE_BURN_TIME:
 		_extinguish()
+
+
+## Sekunden bis zum Knall (INF, wenn es nicht brennt oder schon geknallt hat).
+func fire_left() -> float:
+	return PhysicsBalance.EXPLODE_DELAY - _burn_t if burning and not has_exploded else INF
+
+
+## Von außen anzünden (System `carfire`: zerschossener Motor, Kettenreaktion). `sure`: explodiert auf jeden Fall.
+func ignite(sure := true) -> void:
+	if burning or has_exploded:
+		return
+	_sure_blast = sure
+	_ignite()
 
 
 func _ignite() -> void:
 	burning = true
+	_warned = false
 	_burn_t = 0.0
 	var fx := CarFx.make_fire(self)
 	_flames = fx["flames"]
 	_fire_light = fx["light"]
+	_fire_sound = fx["sound"]
+	add_to_group("road_obstacles")          # der Verkehr hält vor dem brennenden Auto (siehe `obstacle_info`)
 	Events.send("vehicle_burning", {"vehicle": self, "pos": global_position})
 	burning_started.emit(self)
 
 
+## Kurz vor dem Knall: die Flammen schlagen hoch, es zischt.
+func _warn() -> void:
+	_warned = true
+	if _flames != null:
+		_flames.scale_amount_max *= 1.7
+		_flames.initial_velocity_max *= 1.5
+	CarFx.hiss(self, Vector3(0, 0.8, -size.z * 0.3))
+	Events.send("vehicle_fire_warning", {"vehicle": self, "pos": global_position, "left": fire_left()})
+
+
 func _extinguish() -> void:
 	burning = false
+	_doused = true
+	wrecked = true
 	if _flames != null:
 		_flames.emitting = false
+	if smoke != null:
+		CarFx.smoke_stage(smoke, 2)
+	if _fire_sound != null:
+		_fire_sound.queue_free()
+		_fire_sound = null
 	if _fire_light != null:
 		_fire_light.light_energy = 0.0
 		_fire_light.visible = false        # ein Licht mit Energie 0 zählt in manchen Renderern trotzdem zur Grenze je Objekt
@@ -773,12 +1033,26 @@ func _extinguish() -> void:
 
 func _explode() -> void:
 	has_exploded = true
+	wrecked = true
+	damage = 100.0
+	engine_force = 0.0
+	_burn_t = maxf(_burn_t, PhysicsBalance.EXPLODE_DELAY)
 	CarFx.explode(self)
 	exploded.emit(self)
-	Events.send("vehicle_exploded", {"vehicle": self, "pos": global_position})
+	Events.send("vehicle_exploded", {"vehicle": self, "pos": global_position, "scale": 1.0})
 	if driven:
 		GameState.hurt(PhysicsBalance.EXPLODE_DRIVER_DAMAGE)
 		Events.send("vehicle_exit_request", {"vehicle": self})
+
+
+## Hindernis für den Verkehr (Gruppe `road_obstacles`): nur das brennende oder ausgebrannte Auto.
+func obstacle_info() -> Dictionary:
+	if not (burning or has_exploded):
+		return {}
+	var fwd := -global_transform.basis.z
+	var d := Vector2(fwd.x, fwd.z)
+	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized() if d.length() > 0.1 else Vector2.RIGHT,
+			"hl": size.z * 0.5, "hw": size.x * 0.5, "kind": "wreck"}
 
 
 ## Flackernde und ausgefallene Scheinwerfer, Rauch aus der Haube.
@@ -793,71 +1067,29 @@ func _update_damage_effects(_delta: float) -> void:
 		right = 0.0
 	if left != _lf or right != _rf:
 		_update_lights(left, right)
-	if damage >= Balance.CAR_SMOKE_FROM:
+	if burning or has_exploded:
+		return                              # Rauch stellen `CarFx.make_fire` und `_extinguish`
+	if damage >= Balance.CAR_SMOKE_FROM or engine_stage > 0:
 		if smoke == null:
 			_make_smoke()
-		var heavy := damage >= Balance.CAR_SMOKE_HEAVY
+		var heavy := damage >= Balance.CAR_SMOKE_HEAVY or engine_stage > 1
 		if heavy != _smoke_heavy or not smoke.emitting:
 			_smoke_heavy = heavy
-			smoke.emitting = true
-			smoke.amount = 26 if heavy else 12
-			smoke.color_ramp.set_color(0, Color(0.15, 0.15, 0.15, 0.55) if heavy else Color(0.85, 0.85, 0.85, 0.4))
-			smoke.color_ramp.set_color(1, Color(0.12, 0.12, 0.12, 0.0) if heavy else Color(0.8, 0.8, 0.8, 0.0))
+			CarFx.smoke_stage(smoke, 2 if heavy else 1)
 	elif smoke != null and smoke.emitting:
 		smoke.emitting = false
 
 
 func _make_smoke() -> void:
-	smoke = CPUParticles3D.new()
-	smoke.name = "Rauch"
-	smoke.position = Vector3(0, car_damage.hood_y + 0.1, car_damage.hood_back_z - 0.5)
-	smoke.local_coords = false
-	smoke.lifetime = 1.8
-	smoke.direction = Vector3.UP
-	smoke.spread = 22.0
-	smoke.initial_velocity_min = 0.7
-	smoke.initial_velocity_max = 1.4
-	smoke.gravity = Vector3(0, 0.9, 0)
-	smoke.scale_amount_min = 0.5
-	smoke.scale_amount_max = 0.9
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 0.5))
-	curve.add_point(Vector2(1, 2.4))
-	smoke.scale_amount_curve = curve
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.85, 0.85, 0.85, 0.4))
-	grad.set_color(1, Color(0.8, 0.8, 0.8, 0.0))
-	smoke.color_ramp = grad
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.6, 0.6)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.vertex_color_use_as_albedo = true
-	var tex := GradientTexture2D.new()
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	tex.width = 64
-	tex.height = 64
-	var g2 := Gradient.new()
-	g2.set_color(0, Color(1, 1, 1, 1))
-	g2.set_color(1, Color(1, 1, 1, 0))
-	tex.gradient = g2
-	mat.albedo_texture = tex
-	quad.material = mat
-	smoke.mesh = quad
-	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(smoke)
+	smoke = CarFx.make_smoke(self, Vector3(0, car_damage.hood_y + 0.1, car_damage.hood_back_z - 0.5))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not driven:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		cam_orbit.x -= event.relative.x * 0.004
-		cam_orbit.y = clampf(cam_orbit.y + event.relative.y * 0.003, -0.5, 0.6)
+		cam_orbit.x -= event.screen_relative.x * 0.004
+		cam_orbit.y = clampf(cam_orbit.y + event.screen_relative.y * 0.003, -0.5, 0.6)
 		orbit_idle = 0.0
 
 
@@ -868,13 +1100,18 @@ func _place_camera(delta: float) -> void:
 	var heading := rotation.y
 	if absf(forward_speed()) < 1.0 and orbit_idle > 100.0:
 		heading = cam_yaw
-	cam_yaw = lerp_angle(cam_yaw, heading, clampf(delta * 4.0, 0.0, 1.0))
+	# In den Drift schauen, beim Gasgeben zurückfallen, in der Kurve leicht neigen (Auftrag 56)
+	var moving := smoothstep(4.0, 9.0, v_long)
+	_cam_slip = lerpf(_cam_slip, clampf(slip_angle, -1.0, 1.0) * moving, clampf(delta * 4.0, 0.0, 1.0))
+	cam_yaw = lerp_angle(cam_yaw, heading - _cam_slip * PhysicsBalance.CAM_DRIFT_LOOK, clampf(delta * PhysicsBalance.CAM_LAG, 0.0, 1.0))
+	_cam_pull = lerpf(_cam_pull, clampf(a_long * PhysicsBalance.CAM_PULL, -PhysicsBalance.CAM_PULL_MAX * 0.6, PhysicsBalance.CAM_PULL_MAX), clampf(delta * 3.0, 0.0, 1.0))
+	_cam_roll = lerpf(_cam_roll, clampf(a_lat * PhysicsBalance.CAM_ROLL, -0.045, 0.045), clampf(delta * 4.0, 0.0, 1.0))
 	var yaw := cam_yaw + cam_orbit.x
-	var dist := 5.6 + size.z * 0.12
+	var dist := 5.2 + size.z * 0.12 + _cam_pull
 	var dir := Vector3(sin(yaw), 0, cos(yaw))        # zeigt nach hinten (+Z bei yaw 0)
-	var target := global_position + Vector3(0, 1.35, 0)
-	var pitch := 0.18 + cam_orbit.y + _cam_kick
-	var offset := dir * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + 0.6, 0)
+	var target := global_position + Vector3(0, 0.72 + size.y * 0.42, 0)
+	var pitch := 0.16 + cam_orbit.y + _cam_kick
+	var offset := dir * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + 0.5, 0)
 	var want := target + offset
 	# nicht durch Wände ziehen
 	var space := get_world_3d().direct_space_state
@@ -887,4 +1124,6 @@ func _place_camera(delta: float) -> void:
 		want += Vector3(sin(_clock * 71.0), sin(_clock * 53.0 + 1.0), sin(_clock * 63.0 + 2.0)) * shake * 0.22
 	cam_rig.global_position = want
 	cam_rig.look_at(target + Vector3(0, 0.1, 0), Vector3.UP)
-	cam.fov = lerpf(cam.fov, 72.0 + clampf(absf(forward_speed()) * 0.6, 0.0, 16.0), clampf(delta * 3.0, 0, 1))
+	cam_rig.rotate_object_local(Vector3.BACK, -_cam_roll)
+	var rush := clampf(absf(forward_speed()) / 50.0, 0.0, 1.0)
+	cam.fov = lerpf(cam.fov, PhysicsBalance.CAM_FOV + PhysicsBalance.CAM_FOV_SPEED * (1.0 - pow(1.0 - rush, 1.6)), clampf(delta * 3.5, 0, 1))

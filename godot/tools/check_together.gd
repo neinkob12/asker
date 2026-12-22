@@ -176,12 +176,10 @@ func _initialize() -> void:
 	print("         Fenster: ", root.get_visible_rect().size)
 	var rects := {}
 	var hud: Node = main.hud
-	rects["Werte unten links"] = _panel_of(hud.clean_label).get_global_rect()
-	rects["Ort unten rechts"] = _panel_of(hud.place_label).get_global_rect()
+	rects = hud.areas()                    # Auftrag 56: nur, was gerade zu sehen ist (alle Zustände misst check_hud)
 	rects["Munition"] = (crime.hud_ui.ammo_panel as Control).get_global_rect()
-	rects["Uhr"] = _panel_of(hud.clock_label).get_global_rect()
-	rects["oben links"] = (hud.slot_top_left as Control).get_global_rect()
-	rects["oben rechts"] = (hud.slot_top_right as Control).get_global_rect()
+	rects["Waffen-Leiste"] = (crime.hud_ui.bar_panel as Control).get_global_rect()
+	ok(rects.has("Karte") or rects.size() >= 5, "sichtbar: %s" % ", ".join(PackedStringArray(rects.keys())))
 	var names: Array = rects.keys()
 	var clash := ""
 	for i in names.size():

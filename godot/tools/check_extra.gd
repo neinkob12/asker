@@ -167,7 +167,10 @@ func _check_riding() -> void:
 		await t.wait(0.2)
 		t.ok(rd.mounted == w and not pl.active and w.rider != null and w.rider.visible, "%s: E steigt auf, Fahrer sichtbar, Spieler zu Fuß aus" % w.spec["title"])
 		t.ok(w.ride_pose != null and w.ride_pose.seat != null, "%s: Haltung des Fahrers ist gesetzt" % w.spec["title"])
-		# 2. Fahren auf freier Strecke
+		# 2. Fahren auf freier Strecke. Leute auf dem Platz zählen dabei nicht: Wer quer über die Strecke läuft, drückt das Rad weg und
+		# macht die Messung zufällig (Auftrag 56).
+		var mask: int = w.collision_mask
+		w.collision_mask = mask & 1
 		var start: Variant = _open_run(w, 28.0)
 		t.ok(start != null, "%s: freie Strecke von 28 m gefunden" % w.spec["title"])
 		if start != null:
@@ -212,6 +215,7 @@ func _check_riding() -> void:
 			t.ok(along < float(wall_start["dist"]) - 0.1, "%s: fährt nicht durch die Wand (%.1f m von %.1f m bis zur Wand)" % [w.spec["title"], along, wall_start["dist"]])
 			t.ok(rd.mounted == null and pl.active, "%s: harter Aufprall wirft den Fahrer ab (Spieler zu Fuß)" % w.spec["title"])
 			await t.wait(1.6)
+		w.collision_mask = mask
 		# 4. Absteigen
 		if rd.mounted == null:
 			_stand_near(w, 1.2)
@@ -261,6 +265,14 @@ func _run_free(w: TwoWheeler, xf: Transform3D, length: float) -> bool:
 	w.global_transform = saved
 	if blocked:
 		return false
+	# Unter Jolt übersieht der lange Schwung Körper, die das Fahrzeug am Start schon berührt: dieselbe Strecke zusätzlich mit Strahlen.
+	var side := xf.basis.x * 0.45
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		var from := xf.origin + off + Vector3(0, 0.6, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + fwd * (length + 1.0), 1)
+		q.exclude = [w.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			return false
 	for i in range(0, int(length) + 1, 2):
 		var p := xf.origin + fwd * float(i)
 		var ray := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1, 0), p + Vector3(0, -1, 0), 1)

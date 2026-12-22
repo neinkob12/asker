@@ -69,9 +69,14 @@ func all_shops() -> Array:
 
 
 func open_now(place: ShopPlace) -> bool:
-	if _holiday_closed(place):
+	return open_def(place.kind_def)
+
+
+## Dasselbe für eine Art mit Öffnungszeiten (auch für Läden, die man nicht betreten kann).
+func open_def(def: Dictionary) -> bool:
+	if ShopBalance.CLOSING_ENABLED and is_holiday(GameState.day) and not bool(def.get("open_on_holiday", false)):
 		return false
-	return ShopKinds.is_open(place.kind_def, GameState.weekday, float(game.day_night.hour))
+	return ShopKinds.is_open(def, GameState.weekday, float(game.day_night.hour))
 
 
 func closed_text_of(place: ShopPlace) -> String:
@@ -112,8 +117,8 @@ func _build_places() -> void:
 	for s in ShopKinds.shops():
 		if not bool(s.get("enterable", false)):
 			continue
-		var kd := ShopKinds.kind(String(s["kind"]))
-		if kd.is_empty() or not Rooms.has_room(String(kd.get("interior", ""))):
+		var kd := ShopKinds.def_of(s)
+		if kd.is_empty() or not Rooms.has_room(ShopKinds.interior(s, kd)):
 			continue
 		var p := ShopPlace.new()
 		p.name = "Laden_%s" % s["id"]
@@ -149,7 +154,8 @@ func _build_places() -> void:
 func _on_game_ready(_d: Dictionary) -> void:
 	for p in places:
 		var pl: ShopPlace = p
-		Events.send("marker_add", {"id": "shop:%s" % pl.shop_id, "pos": pl.door_pos, "label": pl.title, "kind": ShopBalance.MARKER_KIND})
+		Events.send("marker_add", {"id": "shop:%s" % pl.shop_id, "pos": pl.door_pos, "label": pl.title, "kind": ShopBalance.MARKER_KIND,
+				"icon": HudIcons.for_shop(pl.kind)})          # Auftrag 56: Symbol nach der Art des Ladens
 	var wanted := String(game.args.get("laden", ""))
 	if wanted != "" and _by_id.has(wanted):
 		await enter(_by_id[wanted], false)
@@ -327,7 +333,7 @@ func _build_room(p: ShopPlace) -> void:
 	var accent := Color(String(p.kind_def["sign"]["bg"]))
 	RoomKit.light_factor = _lamp_factor()
 	RoomKit.daylight = _daylight()
-	_room_info = Rooms.build(String(p.kind_def["interior"]), _room, p.title, rng, accent)
+	_room_info = Rooms.build(ShopKinds.interior(p.data, p.kind_def), _room, p.title, rng, accent)
 	p.counter_pos = ShopBalance.ROOM_ORIGIN + (_room_info["counter"] as Vector3)
 	# Tür nach draußen
 	var door := RoomDoor.new()
@@ -621,6 +627,11 @@ func open_buy(p: ShopPlace) -> void:
 			var b: Button = game.menus.button(_ware_text(p, ware), func() -> void: _quick_buy(p, ware), 17)
 			box.add_child(b)
 			_buy_buttons.append([b, ware])
+	# Auftrag 56: andere Systeme dürfen Zeilen anhängen (Pfand, Fundsachen); jede schließt das Menü nach der Aktion
+	Events.send("shop_menu", {"shop": p, "kind": p.kind, "add": func(text: String, run: Callable) -> void:
+		box.add_child(game.menus.button(text, func() -> void:
+			run.call()
+			game.menus.close(), 17))})
 	box.add_child(game.menus.button("Gehen", func() -> void: game.menus.close(), 17))
 	game.menus.open_custom("shop_buy", box, 460.0)
 

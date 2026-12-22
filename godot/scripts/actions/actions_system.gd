@@ -10,7 +10,7 @@ extends Node
 ##  * Nahkampf (`ActionMelee`): schwerer Schlag, Dreier-Kombination, Ausweichen, Schubsen, Ausdauer.
 ## Kennt andere Systeme nur über Ereignisse und `has_method`: `crime` (die Waffen: `armory`), `shops` (Türen für die Flaschen),
 ## `cheats_collect` (Testmenü). Fehlt eines, läuft der Rest. Neue Tasten: Alt (Ausweichen), F (Schubsen), G (Ding ablegen).
-## Sendet `robbery_ped`, `pickpocket`, `driveby_shot`, `thrown`, `throw_picked`, `throwable_hit`, `throwable_shattered`, `shoved`.
+## Sendet `carry_started`, `carry_ended`, `carry_failed`, `carry_blocked`, `weapon_found`, `robbery_ped`, `pickpocket`, `driveby_shot`, `thrown`, `throw_picked`, `throwable_hit`, `throwable_shattered`, `shoved`.
 
 const SAVE_ID := "actions"
 
@@ -39,6 +39,7 @@ func setup(g: Node) -> void:
 	hud_ui = ActionsHud.new()
 	hud_ui.name = "Anzeige"
 	add_child(hud_ui)
+	hud_ui.hud = game.hud                             # Auftrag 56: Ausdauer sitzt an der Karte
 	hud_ui.setup()
 	rob = ActionRob.new()
 	rob.name = "Ausrauben"
@@ -62,6 +63,8 @@ func setup(g: Node) -> void:
 		Controls.add_key("dodge", KEY_ALT, "Alt + A/D/W/S  Ausweichen (A oder D doppelt tippen geht auch)")
 		Controls.add_key("shove", KEY_F, "F  Schubsen (aus dem Lauf wirft es um)")
 		Controls.add_key("drop_item", KEY_G, "G  Ding in der Hand ablegen")
+		Controls.add_help("E  lose Dinge hochheben (Kasten, Stuhl, Tonne …): Schweres schleppen · linke Maustaste halten: werfen · rechte: als Deckung heben")
+		Controls.add_help("R mit einer Flasche in der Hand  Boden abschlagen")
 		Controls.add_help("Linke Maustaste halten  schwerer Schlag · mit Flasche in der Hand: werfen")
 		Controls.add_help("E bei gezogener Waffe vor einer Figur mit erhobenen Händen  Ausrauben · E halten im Rücken einer Figur  Taschendiebstahl")
 		Controls.add_help("Q im Auto  Waffe ziehen, linke Maustaste schießt aus dem Fenster")
@@ -72,6 +75,7 @@ func setup(g: Node) -> void:
 		player.attack_hooked = false
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("game_ready", _on_game_ready)
+	Events.on("wheel_collect", _on_wheel_collect)
 	GameState.register_section(SAVE_ID, Callable(self, "_save_section"), Callable(self, "_load_section"), Callable(self, "_reset_section"))
 	GameState.new_game_started.connect(_reset_section)
 	GameState.died.connect(_cancel_all)
@@ -82,6 +86,7 @@ func setup(g: Node) -> void:
 func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("game_ready", _on_game_ready)
+	Events.off("wheel_collect", _on_wheel_collect)
 	if GameState.new_game_started.is_connected(_reset_section):
 		GameState.new_game_started.disconnect(_reset_section)
 	if GameState.died.is_connected(_cancel_all):
@@ -157,7 +162,7 @@ func _on_arrested(_grams: int, _money: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED and melee != null and throwing != null and hud_ui != null:
 		melee.holding = false
-		throwing.charging = false
+		throwing.stop_charge()
 		hud_ui.set_bar(false)
 
 
@@ -165,7 +170,8 @@ func _cancel_all() -> void:
 	rob.abort()
 	pick.abort()
 	melee.holding = false
-	throwing.charging = false
+	throwing.stop_charge()
+	throwing.carry.drop_all()                           # tot oder festgenommen: Was in den Händen war, liegt da
 	hud_ui.set_bar(false)
 
 
@@ -188,8 +194,12 @@ func _physics_process(delta: float) -> void:
 		if pick.active:
 			pick.abort()
 		if throwing.charging:
-			throwing.charging = false
-			hud_ui.set_bar(false)
+			throwing.stop_charge()
+		if throwing.carry.body != null:
+			if game.get("current_vehicle") != null or String(game.call("player_mode")) != "" or GameState.down:
+				throwing.carry.drop_all()               # ins Auto passt nur, was in die Tasche passt
+			else:
+				throwing.carry.tick(delta)              # Gespräch oder Blende: Das Ding bleibt in den Händen
 		if melee.holding:
 			melee.holding = false
 			hud_ui.set_bar(false)                       # sonst bliebe der Balken „Schwerer Schlag“ nach dem Einsteigen stehen
@@ -197,6 +207,8 @@ func _physics_process(delta: float) -> void:
 	melee.tick(delta)
 	if foot and Input.is_action_just_pressed("drop_item"):
 		throwing.drop_held()
+	if foot and InputMap.has_action("reload") and Input.is_action_just_pressed("reload"):
+		throwing.break_bottle()
 	_update_hint(delta, foot)
 
 
@@ -211,6 +223,8 @@ func _attack_input() -> void:
 		if throwing.charging and (not down or not captured):
 			throwing.release()
 		return
+	if throwing.carry.body != null and throwing.carry.two:
+		return                                         # beide Hände sind voll
 	if not ActionsBalance.MELEE_ENABLED:
 		if pressed:
 			player.punch_now()                     # Faust wie sonst: ohne Nahkampf-Feinschliff schlägt der Tipp sofort zu (der Haken sitzt wegen des Werfens)
@@ -263,11 +277,45 @@ func _on_cheats_collect(d: Dictionary) -> void:
 				throwing.carried.append(k)
 			throwing._refresh_held()
 			return "Ziegel, Stein und Dose in der Hand")
+		add.call("Aktionen", "Dinge zum Hochheben (Reihe vor dir)", func() -> String: return place_things())
+		add.call("Aktionen", "Fundstücke vor dir (Latte, Brechstange, Schlagring)", func() -> String:
+			var fwd := -player.global_transform.basis.z
+			var i := 0
+			for id in [WeaponDefs.PLANK, WeaponDefs.CROWBAR, WeaponDefs.KNUCKLES]:
+				throwing.put_found(id, player.global_position + fwd * 1.5 + player.global_transform.basis.x * (0.5 * i - 0.5), player.rotation.y)
+				i += 1
+			return "Latte, Brechstange und Schlagring liegen vor dir (E)")
 	if ActionsBalance.ROB_ENABLED or ActionsBalance.PICK_ENABLED:
 		add.call("Aktionen", "Passanten-Szene (Opfer vor dir)", func() -> String: return place_victim())
 	add.call("Aktionen", "Ausdauer füllen", func() -> String:
 		melee.stamina = ActionsBalance.STAMINA_MAX
 		return "Ausdauer voll")
+
+
+## Einträge für das Auswahlrad (System `wheel`): das große Ding in den Händen. Waffen und den Stapel kleiner Dinge liest das Rad selbst.
+func _on_wheel_collect(d: Dictionary) -> void:
+	if not enabled or not throwing.carry.holding() or bool(d.get("in_car", false)) or not (d.get("items") is Array):
+		return
+	var c := throwing.carry
+	(d["items"] as Array).append({"id": "carry", "group": "throw", "name": CarryBalance.name_of(c.kind), "count": "%s kg" % _kg(c.mass), "icon": "throw",
+		"text": "In beiden Händen. Wer etwas anderes nimmt, lässt es fallen." if c.two else "In der Hand.", "active": true, "ok": true, "why": "", "use": func() -> void: pass})
+
+
+static func _kg(m: float) -> String:
+	return str(roundi(m)) if m >= 1.0 else ("%.1f" % m).replace(".", ",")
+
+
+## Stellt je ein Ding jeder Masseklasse in eine Reihe vor den Spieler (Testmenü, Bilder).
+func place_things() -> String:
+	var props: Variant = game.get("physprops")
+	if props == null:
+		return "Hier gibt es keine losen Dinge"
+	var b := player.global_transform.basis
+	var kinds := ["cone", "chair", "crate", "table", "bin240", "planter", "fruitcrate"].filter(func(k: String) -> bool: return bool((props as Object).call("has_model", k)))
+	for i in kinds.size():
+		var at := player.global_position - b.z * 2.4 + b.x * (1.1 * (i - (kinds.size() - 1) * 0.5)) + Vector3(0, 0.05, 0)
+		(props as Object).call("make_body", kinds[i], Transform3D(Basis(Vector3.UP, player.rotation.y), at))
+	return "Hütchen, Stuhl, Kasten, Tisch, Tonne, Pflanzkübel und Obstkiste stehen vor dir (E hebt an)"
 
 
 ## Setzt die nächste Zivilfigur drei Meter vor den Spieler, mit dem Rücken zu ihm (Taschendiebstahl: ranschleichen und E halten;
@@ -307,6 +355,7 @@ func _save_section() -> Dictionary:
 		"pick": pick.save(),
 		"stamina": melee.stamina,
 		"stats": stats(),
+		"found": throwing.found_taken.duplicate(),
 	}
 
 
@@ -315,6 +364,13 @@ func _load_section(d: Dictionary) -> void:
 		rob.load_data(d["rob"])
 	if d.get("pick") is Dictionary:
 		pick.load_data(d["pick"])
+	throwing.found_taken = []
+	if d.get("found") is Array:
+		for spot in d["found"]:
+			throwing.found_taken.append(String(spot))
+		for n in get_tree().get_nodes_in_group("found_weapons"):
+			if throwing.found_taken.has((n as FoundWeapon).spot):
+				n.queue_free()
 	melee.stamina = clampf(float(d.get("stamina", ActionsBalance.STAMINA_MAX)), 0.0, ActionsBalance.STAMINA_MAX)
 
 

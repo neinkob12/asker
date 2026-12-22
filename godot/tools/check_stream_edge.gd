@@ -83,6 +83,8 @@ func _run() -> void:
 	# (die Klasse des Weltbaus nicht im Text nennen: sie zöge Autoloads nach, die beim Übersetzen dieses Skripts noch fehlen)
 	var kit_cell := float((world.get_script() as GDScript).get_script_constant_map().get("KIT_CELL", 0.0))
 	ok(kit_cell > 0.0 and is_zero_approx(fposmod(StreamBalance.CELL, kit_cell)), "Zellen der Fassadenteile teilen die Zellen ohne Rest (%d | %d)" % [int(kit_cell), int(StreamBalance.CELL)])
+	stream.enabled = false                # alle Teile bauen lassen (Auftrag 56: ferne Zellen entstehen sonst erst in der Nähe)
+	stream.enabled = true
 	var night_r := StreamBalance.night_radius()
 	var unranged := 0
 	var too_far := 0
@@ -183,6 +185,7 @@ func _run() -> void:
 			far_d = d
 			far_ped = p
 	ok(far_ped != null and actors.entries.has(far_ped.get_instance_id()), "ferner Passant ist erfasst")
+	far_ped.set_meta("keep_live", true)          # Auftrag 56: sonst legt ihn der Pool während der Prüfung weg und gibt ihn frei
 	var id := far_ped.get_instance_id()
 	var was_off := bool(actors.entries[id]["off"])
 	ok(was_off, "ferner Passant: Knochenformen aus")
@@ -198,6 +201,7 @@ func _run() -> void:
 			victim = p
 	ok(victim != null, "zweiter ferner Passant gefunden (%d m)" % int(victim_d))
 	if victim != null:
+		victim.set_meta("keep_live", true)
 		var ve: Dictionary = actors.entries.get(victim.get_instance_id(), {})
 		ok(not ve.is_empty() and bool(ve["off"]), "zweiter Passant: Knochenformen aus")
 		victim.take_shot(Vector3(1, 0, 0), 5000.0, victim.global_position + Vector3(-30.0, 1.5, 0.0), victim.global_position + Vector3(0.0, 1.4, 0.0), {})

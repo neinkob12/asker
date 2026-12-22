@@ -1,6 +1,6 @@
 extends Node
 ## Gerüst (Auftrag 54, Kurzname `game`): Missionen als Daten, Ziel-Anzeige, Marker in der Welt, Minikarte, große Karte (M),
-## Missions-Übersicht (Tab), Kontakte mit Beziehung, Zähler. Beschreibung für Missions-Autoren: godot/docs/missionen.md.
+## Missions-Übersicht (L), Kontakte mit Beziehung, Zähler. Beschreibung für Missions-Autoren: godot/docs/missionen.md.
 ##
 ## Öffentliche Methoden (für Prüfskripte und andere Teile):
 ##   start_mission(id) -> bool, abort_mission(), active_mission() -> Dictionary, is_done(id) -> bool, offers() -> Array,
@@ -32,6 +32,7 @@ var markers: Markers
 var runner: MissionRunner
 var objective: ObjectivePanel
 var minimap: Minimap
+var nav: Navigator                      # Weg entlang der Straßen zum Wegpunkt oder Ziel (Auftrag 56)
 var banner: MissionBanner
 var layer: CanvasLayer
 var demo_enabled := true
@@ -46,11 +47,12 @@ var _listening: Dictionary = {}
 var _parcel: Node3D
 var _contact_marks: Dictionary = {}    # id -> Schlüssel des gesetzten Markers
 var _slow := 0.0
+var _waiting: Dictionary = {}          # Auftrag 56: geladene Mission {id, step}, die noch niemand angemeldet hat
 
 
 func setup(g: Node) -> void:
 	game = g
-	process_mode = Node.PROCESS_MODE_ALWAYS          # Tasten M und Tab müssen auch im Fenster ankommen (das Spiel steht dann)
+	process_mode = Node.PROCESS_MODE_ALWAYS          # Tasten M und L müssen auch im Fenster ankommen (das Spiel steht dann)
 	demo_enabled = GameBalance.DEMO_ENABLED and not game.args.has("nodemo")
 	var builtin := MissionDefs.all()
 	for id in builtin:
@@ -80,7 +82,7 @@ func setup(g: Node) -> void:
 	runner.sys = self
 	_build_ui()
 	Controls.add_key("map", KEY_M, "M   Karte")
-	Controls.add_key("missions", KEY_TAB, "Tab   Missionen")
+	Controls.add_key("missions", KEY_L, "L   Missionen")               # Auftrag 56: Tab gehört dem Auswahlrad
 	for ev in COUNTED:
 		Events.on(ev, _on_counted.bind(ev))
 	Events.on("robbery_finished", _on_counted.bind("robbery_finished"))
@@ -96,21 +98,33 @@ func setup(g: Node) -> void:
 
 func _build_ui() -> void:
 	var hud: Hud = game.hud
+	# Auftrag 56 (hud): Ziel unten in der Mitte, Karte unten links, Ergebnis auf dem Band der Anzeige
 	objective = ObjectivePanel.new()
 	objective.name = "Ziel"
-	hud.slot_top_left.add_child(objective)
-	var panel := Glass.panel(Glass.BG, 12, 6)
-	panel.name = "Minikarte"
+	objective.hud = hud
+	hud.slot_bottom_center.add_child(objective)
+	nav = Navigator.new()
+	nav.setup(self, markers)
 	minimap = Minimap.new()
+	minimap.name = "Minikarte"
 	minimap.sys = self
 	minimap.markers = markers
-	panel.add_child(minimap)
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	hud.slot_top_right.add_child(panel)
-	hud.slot_top_right.move_child(panel, 0)
-	banner = MissionBanner.new()
-	banner.name = "Ergebnis"
-	layer.add_child(banner)
+	minimap.nav = nav
+	hud.slot_minimap.add_child(minimap)
+	banner = MissionBanner.new(hud.banner)
+
+
+## Wörter, die im Ziel farbig stehen: Orte und Personen golden, Polizei blau, Ware grün.
+func goal_words() -> Dictionary:
+	var out := {"Büdchen": UiStyle.MISSION, "Polizei": UiStyle.LAW, "Streife": UiStyle.LAW, "Paket": UiStyle.GOODS, "Ware": UiStyle.GOODS, "Kunden": UiStyle.CLEAN, "Kunde": UiStyle.CLEAN}
+	for id in _places:
+		var n := String(_places[id]["name"])
+		for article in ["dem ", "der ", "den "]:
+			n = n.trim_prefix(article)
+		out[n] = UiStyle.MISSION
+	for id in contacts.ids():
+		out[contacts.display_name(String(id))] = UiStyle.MISSION
+	return out
 
 
 # --- Lesen für Schritte und andere Teile ---
@@ -257,7 +271,7 @@ func place_name(step: Dictionary) -> String:
 ## Nächster begehbarer Punkt (Navigationsfläche der Passanten).
 func snap(p: Vector3) -> Vector3:
 	var map: RID = game.peds.region.get_world_3d().navigation_map
-	return NavigationServer3D.map_get_closest_point(map, p)
+	return NavPoints.closest(map, p)
 
 
 ## Bodenhöhe unter dem Punkt.
@@ -276,6 +290,10 @@ func add_mission(d: Dictionary) -> Array:
 	var errors := MissionDefs.validate(d, self)
 	if errors.is_empty():
 		defs[String(d["id"])] = d
+		if _waiting.get("id", "") == String(d["id"]) and not runner.is_active():        # Auftrag 56: aus dem Spielstand, war noch nicht angemeldet
+			var step := clampi(int(_waiting["step"]), 0, (d["steps"] as Array).size() - 1)
+			_waiting = {}
+			runner.start(defs[String(d["id"])], step, true)
 	return errors
 
 
@@ -291,6 +309,7 @@ func start_mission(id: String) -> bool:
 		return _refuse("Mission '%s' ist fehlerhaft: %s" % [id, "; ".join(errors)])
 	if not can_start(d):
 		return _refuse("Mission '%s' ist jetzt nicht verfügbar." % id)
+	_waiting = {}
 	runner.start(d)
 	return true
 
@@ -336,7 +355,10 @@ func _on_step_event(data: Dictionary, event_name: String) -> void:
 # Rückmeldungen des Ablaufs (MissionRunner)
 
 func on_mission_started(id: String, resumed: bool) -> void:
+	objective.words = goal_words()
 	objective.show_mission(String(defs[id]["title"]), bool(defs[id].get("demo", false)))
+	if not resumed:
+		banner.show_start(String(defs[id]["title"]))
 	_refresh_contact_markers()
 	if not resumed:
 		Events.send("mission_started", {"id": id})
@@ -499,13 +521,16 @@ func _process(delta: float) -> void:
 	if game == null or not game.game_ready or get_tree().paused:
 		return
 	runner.tick(delta)
+	nav.tick(delta)
 	_slow -= delta
 	if _slow <= 0.0:
 		_slow = 1.0
 		_refresh_contact_markers()
+		var here := player_pos()
+		game.hud.set_place(nav.net.street_at(Vector2(here.x, here.z)))       # Auftrag 56: Straßenname an der Karte
 
 
-## Setzt die Marker der Kontakte: wer einen Auftrag hat, bekommt Raute und Lichtsäule, alle anderen einen blauen Punkt.
+## Setzt die Marker der Kontakte: wer einen Auftrag hat, bekommt Zeichen und Ring, alle anderen einen blauen Punkt.
 func _refresh_contact_markers() -> void:
 	if contacts == null:
 		return
@@ -525,7 +550,7 @@ func _refresh_contact_markers() -> void:
 				"label": contacts.display_name(String(id)) if kind == "info" else "%s: Auftrag" % contacts.display_name(String(id))})
 
 
-# --- Karte und Übersicht (M, Tab) ---
+# --- Karte und Übersicht (M, L) ---
 
 func _input(event: InputEvent) -> void:
 	if game == null or not game.game_ready:
@@ -534,6 +559,8 @@ func _input(event: InputEvent) -> void:
 		toggle_window("map")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("missions"):
+		if game.hud.slot_switches.visible:                       # Auftrag 56 (hud): im geklauten Einsatzwagen gehört L dem Blaulicht
+			return
 		toggle_window("missions")
 		get_viewport().set_input_as_handled()
 
@@ -548,16 +575,16 @@ func toggle_window(kind: String) -> void:
 		return
 	if kind == "map":
 		var content := BigMap.build(self, markers)
-		m.open_custom("map", content, maxf((content.get_child(1) as Control).custom_minimum_size.x + 44.0, 520.0))
+		m.open_custom("map", content, 420.0)
 	else:
-		m.open_custom("missions", MissionLog.build_log(self), 540.0)
+		m.open_custom("missions", MissionLog.build_log(self), 540.0, "left")
 
 
 # --- Spielstand ---
 
 func _save() -> Dictionary:
 	return {
-		"mission": runner.active_id, "step": runner.step_index,
+		"mission": runner.active_id if _waiting.is_empty() else String(_waiting["id"]), "step": runner.step_index if _waiting.is_empty() else int(_waiting["step"]),
 		"done": done.duplicate(), "failed": failed.duplicate(), "stats": stats.duplicate(),
 		"contacts": contacts.save(),
 	}
@@ -565,6 +592,7 @@ func _save() -> Dictionary:
 
 func _load(d: Dictionary) -> void:
 	runner.finish(false, "load", true)
+	_waiting = {}
 	done = _ints(d.get("done", {}))
 	failed = _ints(d.get("failed", {}))
 	stats = _ints(d.get("stats", {}))
@@ -573,10 +601,13 @@ func _load(d: Dictionary) -> void:
 	if id != "" and defs.has(id) and MissionDefs.validate(defs[id], self).is_empty():
 		var steps := (defs[id]["steps"] as Array).size()
 		runner.start(defs[id], clampi(int(d.get("step", 0)), 0, steps - 1), true)
+	elif id != "":
+		_waiting = {"id": id, "step": int(d.get("step", 0))}     # Auftrag 56: „Erster Tag“ meldet sich erst mit `game_ready` an
 	_refresh_contact_markers()
 
 
 func _reset() -> void:
+	_waiting = {}
 	if runner != null:
 		runner.finish(false, "reset", true)
 	done = {}
@@ -618,3 +649,8 @@ func _on_game_ready(_d: Dictionary) -> void:
 		toggle_window("map")
 	if a.has("missions"):
 		toggle_window("missions")
+
+
+func _exit_tree() -> void:
+	if nav != null:
+		nav.detach()

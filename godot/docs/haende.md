@@ -40,6 +40,85 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
 
 `Mode`: `REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE`. `is_busy()` ist wahr bei Übergabe, Joint und Handy.
 
+Dazu seit Auftrag 56 (Faustkampf, Einzelheiten im Abschnitt „Faustkampf“):
+
+| Aufruf | Wirkung |
+| --- | --- |
+| `punch(seite, art := "", kraft := 0, tiefe := 0)` | Schlag (`hook`, `upper`, `over`, `body`, `jab`, `heavy`, `throw`; ohne Art links Haken, rechts Überhand); `tiefe` = Abstand des Trefferpunkts vor der Kamera |
+| Signal `strike_contact(art, seite, kraft)` | genau im Trefferbild. **Schaden, Ton und Stoß hängen daran, nie an einer eigenen Uhr** |
+| `strike_landed(stärke)` / `swing_landed(stärke)` | Antwort auf `strike_contact` / `swing_hit`: es hat getroffen (kurzer Halt, Rückprall, Stoß der Kamera). Ohne die Antwort geht der Schlag durch |
+| `shove()`, `set_charge(0..1)`, `set_windup(0..1)`, `block_hit(stärke)`, `lean(richtung, zeit)` | beide Hände stoßen vor; rechte Faust holt aus; Schläger holt aus; Treffer in die Deckung; Kopf legt sich in den Ausweichschritt |
+| `cam_rot` (Grad), `cam_pos` (m) | Bewegung der Kamera aus alldem, der Spieler legt sie auf seine Kamera |
+
+## Faustkampf (Auftrag 56)
+
+Rückmeldung des Spielers: Hände zu groß und zu undynamisch, ein Schlag „macht noch keinen Sinn“. Gemessen war das so: In der Deckung
+nahm eine Hand 31 % der Bildhöhe ein (nur Knöchel und Finger 23 %), der Schlag hob den Arm, die Faust landete 15 % der Bildhöhe neben
+dem Fadenkreuz, und der Schaden kam nach einer eigenen Uhr. Jetzt sind es 20 % (10 %), in Ruhe sind die Hände ganz aus dem Bild, und
+der Schlag endet am Fadenkreuz. Bilder: `docs/bilder/haende-kampf/` (`vorher-nachher.jpg`, `schlaege.jpg`, `schwer-schubsen-messer.jpg`, `gelenke-von-oben.jpg`,
+`schlaeger.jpg`, `im-spiel.jpg`).
+
+**Größe.** `view` 1,18 statt 1,6 und `lift` 0,03 statt 0,11 (`hand_style.gd`), dazu Haltungen weiter weg vom Auge. Die Orte aller
+Haltungen, Waffen und Requisiten (`HandsBalance.PROPS`, `BAT_*`, `KNIFE_*`, `WEAPONS[…].hip.p`) stehen jetzt im **Kamerabild** (m: rechts,
+hoch, −Z nach vorn; x = y = 0 ist das Fadenkreuz), eine Änderung von `view` verschiebt sie nicht mehr. Griffe rechnen weiter vom
+Gegenstand aus und sind unverändert.
+
+**Schläge als schwingender Arm** (`scripts/hand_fight.gd`, reine Rechnung ohne Knoten; zweite und dritte Runde). Rückmeldung des Spielers:
+erst „du schlägst, als ob du deinen Arm nach vorne ausstreckst“, dann „der Arm ist einfach in einem 90-Grad-Winkel, nicht in einem Bogen“.
+Gemessen stand der Ellbogen vom Ausholen bis zum Ausschwung bei 69 bis 80°. Jetzt hat jedes Gelenk seine eigene Kurve:
+
+| Angabe je Schlüssel | Bedeutung |
+| --- | --- |
+| `k` | Knöchel im Kamerabild |
+| `a` | **Winkel im Ellbogen** (Grad, 180 = gestreckt): geht im Schwung auf und rollt sich danach zu |
+| `e` | wohin der Ellbogen zeigt (macht den Schwenk des Unterarms) |
+| `sh` | Schulter, dreht sich mit dem Körper vor; rückt so, dass `a` bei echten Armlängen stimmt |
+| `b` | wohin der Handrücken zeigt; die Faust steht gerade in Verlängerung des Unterarms (Schubsen: `h` = Finger) |
+
+Schlüssel sind `wind` (Ausholen), `hit` (Treffer), `past` (Ausschwung) und `back` (Rückweg auf anderer Bahn), Zeiten in `at`, Tempo der Faust am
+Umkehrpunkt `v0` und im Treffer `v1`. **`v1` macht die Schlagart.** Gerechnet mit glatten Bögen (`arc`), Gelenke versetzt (`LEAD_BODY`,
+`LEAD_ELBOW`): Schulter, Ellbogen, Faust. Vorbild sind Messungen an Boxern (Auszüge aus Studien: Ellbogen im Treffer im Mittel rund 117° beim Haken,
+113° bei der Geraden, 100° beim Aufwärtshaken; der Ellbogen ist vor dem Treffer am schnellsten).
+
+| Schlag | Treffer nach | Ellbogen: Ausholen, Treffer, danach | Faust im Treffer |
+| --- | --- | --- | --- |
+| Haken `hook` | 215 ms | 101°, 116°, 71° | quer, zieht über die Mitte hinaus |
+| Aufwärtshaken `upper` | 225 ms | 117°, 98°, 58° | steil nach oben |
+| Überhand `over` | 230 ms | 65°, 122°, 101° | schräg herunter |
+| Körperhaken `body` | 200 ms | 82°, 106°, 69° | quer, tief |
+| Jab `jab` (selten) | 140 ms | 85°, 132°, 139° | nach vorn, nie gestreckt |
+| schwer `heavy` | 200 ms nach dem Loslassen | 100°, 128°, 85° | weiter Schwinger, Körper dreht mit |
+
+Der Oberarm ist ein biegsamer Schlauch (`_bend_upper`, `UPPER_RINGS`, `ELBOW_BEND`): Er läuft aus dem Unterarm heraus und biegt dann zur Schulter,
+statt als Kante anzusetzen. Mit Waffe bleibt er gerade wie bisher.
+
+Trefferbild: Die Zeit wird genau auf `hit` geklemmt, dann erst kommt `strike_contact`. Traf es, wird die Faust 30 bis 100 ms fast
+angehalten (`STOP_CREEP`, nur die Hände, nie die Spielzeit), gibt gegen ihre Schlagrichtung nach und zieht dann weiter durch
+(`LANDED_SWING`); ein Fehlschlag schwingt weiter aus. Die Kamera dreht in Schlagrichtung (`cam`, `dip`).
+
+Welcher Schlag kommt, würfelt `next_kind` (Gewichte `MIX`, beim dritten, stärkeren `MIX_STRONG`): links und rechts im Wechsel, nie zweimal
+dieselbe Art. Jeder Schlag weicht etwas ab (`VARY`: Neigung, Höhe, Weite, Tempo; `Hands.variation = false` für Messungen). Der Kopf der getroffenen
+Person fliegt in Schlagrichtung (`dir`; `Pedestrian._jolt_head`, `LookPose.jolt`).
+
+Das Messer schneidet schräg durch die Mitte und zieht nach links unten durch (vorher ein gerader Stoß). Schläger und Messer folgen denselben Regeln (`SWING_*`): Trefferbild und Schaden (`windup` in `WeaponDefs`) sind
+derselbe Moment, vorher lagen sie bis zu 150 ms auseinander.
+
+**Trägheit.** Hände laufen beim Umsehen nach (`LOOK_SWAY`, `SWAY_*`), schwingen im Gang (`WALK_SWING`), pumpen beim Rennen (`RUN_*`), die
+Deckung federt (`GUARD_BOUNCE`). Übergänge laufen über Quaternionen und beginnen immer an der gerade gezeigten Lage. `HIT_STOP`, `CAM_FEEL`
+und `LOOK_SWAY` schalten Halt, Kamera und Nachlauf ab (wem von Kamerabewegung übel wird: `CAM_FEEL := false`).
+
+**Prüfen und ansehen.** `tools/check_melee_feel.gd` (ohne Stadt: Größen, Treffer am Fadenkreuz, Trefferzeit, Ellbogenwinkel, Richtung und
+Krümmung der Bahnen, Rückweg, Sprünge zwischen Bildern, Kamera), `tools/check_melee_game.gd` (im Spiel: Schaden im Trefferbild, Schritt, Rutschen, Reihe, Puffer, Schubsen; mit `-- --bilder=<Ordner>`
+Bilder aus dem Spiel), Bildfolgen `tools/shot_fight.gd -- <Ordner> --only=hook,upper --gegner --kreuz --aus-ruhe --look=tee`, von außen mit Gelenkpunkten `--oben` und `--seite`, Zahlen je Bild `tools/probe_punch.gd -- hook`. **Wer eine Bahn ändert,
+sieht sich die Bildfolge mit `--gegner` an**: Die Zahlen sagen nicht, ob ein Schlag wie ein Schlag aussieht.
+
+## Tragen (Auftrag 56)
+
+`start_carry(key, node, raw, grips, held, frame)` legt ein Ding in die Hände, `stop_carry()` nimmt es weg (Modus `CARRY`). Mit einem Griff
+(`r`) hängt es an der rechten Hand, `held` ist seine Lage im Bild. Mit zwei Griffen (`r`, `l`) folgen beide Hände der Lage, die `frame` je Bild
+liefert; die Finger rechnet derselbe Griff-Rechner wie bei den Waffen aus `raw`. `carry_grab` (0 bis 1) führt die Hände beim Zugreifen heran,
+`carry_charge` holt aus. Der Schlagring hängt am Grundglied des rechten Mittelfingers (`_set_fist`).
+
 ## Härtung (Gegenprüfung, was ein Aufrufer falsch oder zur falschen Zeit tun kann)
 
 * **Requisiten bleiben nie liegen:** Handy, Joint, Ware und Geld wechseln einander ab (`_clear_props`): Joint nehmen legt das Handy
@@ -78,7 +157,7 @@ Was den Stil ausmacht: flach schattierte Flächen (`flat`), ganz matt (`gloss` 0
 auch im Abendlicht trennt (`facet` im Shader `hand_skin`), Hand rund 22 cm lang und Unterarm 33 cm (vorher 20 und 40: zu langer,
 dünner Arm), und größer im Bild: `view` streckt die Hände quer und hoch, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur
 für die Hände, `lift` holt sie ins Bild zurück und wandert beim Zielen so, dass die Mündung wieder auf Zielhöhe liegt. Eigene Werte
-für die Faust des Daumens (`thumb_fist`) und den Schlag (`punch`: höher, Unterarm schräg im Bild statt von vorn).
+für die Faust des Daumens (`thumb_fist`). Seit Auftrag 56 ist die Streckung kleiner (1,18), siehe „Faustkampf“.
 
 Bilder in `docs/bilder/haende-stile/`: `vorher.png`, `modell-form.png` (offene Hand und Faust aus der Nähe: Jacke, Hoodie
 hochgekrempelt, T-Shirt), `modell-jacke.png`, `modell-hoodie.png`, `modell-tshirt.png` (Ego-Sicht: Deckung, Pistole, Übergabe, Handy,
@@ -181,7 +260,7 @@ Im Visier der Schrotflinte sieht man von hinten auf den Schaft; näher heran spr
   Faust, der Gegenstand liegt flach auf der Daumenseite des Zeigefingers und ragt nach vorn oben zum Gegenüber, der Daumen
   drückt von oben. Vorher lag er auf den gestreckten Fingern und steckte in ihnen. Die Prüfung verlangt hier nur eine
   anliegende Kuppe (den Daumen): Der Zeigefinger stützt mit seiner Seite, das misst `touching` nicht.
-- **Deckung:** Fäuste höher und enger (`POSE_GUARD`), auf Höhe des Gesichts.
+- **Deckung:** Fäuste höher und enger, auf Höhe des Gesichts (seit Auftrag 56 `HandFight.GUARD`).
 - **Schläger, Treffer:** Der Hieb läuft schräg durchs Bild. Im Treffer zeigt der Schläger nach vorn links, der Kopf liegt vor der
   Bildmitte (vorher zeigte er fast genau von der Kamera weg und war verkürzt kaum zu erkennen). `e` der Schlüssel ist aus der
   Regel „vom Körper zum Griff, senkrecht zum Schläger“ gerechnet, alle Handgelenke bleiben im Kegel.

@@ -159,11 +159,12 @@ func _check_pull() -> void:
 	ok(pl.focus == "E  Runterziehen" and pl.focus_target == body, "Spieler-Fokus zeigt „E Runterziehen“ (focus='%s')" % pl.focus)
 	ev.clear_history()
 	var xf0: Vector3 = body.global_position
+	var at_pull: int = tr.sim.count_kind(["bike", "scooter"])          # erst hier zählen: Der Verkehr setzt inzwischen selbst Räder ein
 	var res: Dictionary = body.call("interact", pl) if false else rs.pull_rider(body, pl)
 	ok(bool(res.get("ok", false)), "pull_rider gelingt")
 	ok(not tr.sim.vehicles.has(veh), "Fahrzeug ist aus der Verkehrsrechnung heraus (kein Geisterfahrzeug)")
 	ok(not tr.bodies.has(veh.id), "Körper nicht mehr im Verkehrssystem")
-	ok(tr.sim.count_kind(["bike", "scooter"]) == before, "Zahl der Zweiräder wieder wie vorher")
+	ok(tr.sim.count_kind(["bike", "scooter"]) == at_pull - 1, "genau ein Zweirad weniger (%d nach %d)" % [tr.sim.count_kind(["bike", "scooter"]), at_pull])
 	var bike = res["bike"]
 	var ped = res["ped"]
 	ok(is_instance_valid(bike) and bike.is_in_group("fallen_bikes"), "das Rad ist ein Starrkörper (RigidBody3D)")
@@ -276,6 +277,9 @@ func _check_punch() -> void:
 
 func _check_shot() -> void:
 	print("Schüsse")
+	for p in get_nodes_in_group("pedestrians"):       # der eben Abgeworfene stünde in der Schusslinie
+		if String(p.name).begins_with("Radfahrer"):
+			p.queue_free()
 	var armory = main.systems["crime"].armory
 	armory.give("pistol")
 	armory.spread_override = 0.0
@@ -295,6 +299,8 @@ func _check_shot() -> void:
 	var dir = (target - from).normalized()
 	var space = pl.get_world_3d().direct_space_state
 	var hit = ShotC.cast(space, from, dir, 40.0, [pl.get_rid()])
+	if hit.is_empty() or hit["collider"] != body:
+		print("     getroffen: ", hit.get("collider"), " bei ", hit.get("position"), ", Fahrer bei ", body.global_position, ", Kamera ", from)
 	ok(not hit.is_empty() and hit["collider"] == body, "der Schuss trifft den Körper des Fahrers")
 	if hit.is_empty() or hit["collider"] != body:
 		return

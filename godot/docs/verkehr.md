@@ -1,6 +1,6 @@
 # Straßenverkehr (Auftrag 54, Teil „traffic“)
 
-Autos, Busse, Fahrräder und E-Roller fahren von allein durch den Kiez (440 × 440 m um den Chlodwigplatz). Sie bleiben in
+Autos, Busse, Fahrräder und E-Roller fahren von allein durch den Kiez (1320 × 770 m, Südstadt vom Sachsenring bis zum Rhein, `karte.md`). Sie bleiben in
 ihrer Spur, kommen am Kartenrand herein und gehen am Kartenrand hinaus, halten Vorfahrt, bleiben nie im Gleis oder mitten
 in der Kreuzung stehen und bremsen für den Spieler, Passanten und die Stadtbahn. Der Spieler kann ein fahrendes Auto
 nehmen („E  Auto nehmen“), der Fahrer steigt aus und ist sauer.
@@ -72,7 +72,7 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
 * Ein `AnimatableBody3D` je Fahrzeug, Ebene 4, Maske 0, Gruppe `traffic_vehicles`, Eigenschaft `speed`, Box als Form.
 * Autos: bis 30 m Karosserie mit einzelnen, drehenden Rädern (`CarModels.parts`), bis 75 m das zusammengebackene Modell,
   dahinter die grobe Stufe (`CarModels.far`). Lack je Fahrzeug über ein geteiltes Material je Farbe.
-* Bus: `CarModels.merged("bus_solo")` mit grober Stufe. Rad und Roller: das `TwoWheeler`-Modell nur als Darstellung
+* Bus: begehbares Fahrzeug (`scripts/life/transit/transit_vehicle.gd`, siehe `bahn.md`, „Mitfahren“) mit grober Stufe. Rad und Roller: das `TwoWheeler`-Modell nur als Darstellung
   (ohne Kollision, nicht aufsteigbar), Fahrer aus `PersonLook.roll(seed)`; Fahrer und Lack stehen fest im Seed des Fahrzeugs.
 * Bremslichter (rote Kästchen hinten) und Warnblinker (orange, blinkend) je Fahrzeug; Scheinwerfer und Rücklichter leuchten
   über die gemeinsamen Nachtmaterialien (`Mats.set_night`). **Keine** echten Lichter je Wagen (zu teuer).
@@ -187,14 +187,24 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
   `OBSTACLE_REACH`). Taucht ein Hindernis (Spieler, Passant) plötzlich im Korridor auf, vergeht die Reaktionszeit des Fahrers
   (`react`, 0,3 bis 0,8 s, fest aus dem Seed), bevor er bremst; bei kurzer Distanz reicht der Weg dann nicht mehr, und der
   Spieler wird getroffen (`impact`). Ein Bus bei 11 m/s braucht rund 50 m bis zum Stand. Die Bahn bremst mit 1 m/s² (`tram`).
-* **Türen.** `TrafficBody._build_doors()`: je Tür (vorn, Mitte und hinten, `DOOR_Z`, vom Modell abgemessen) zwei Flügel in Wagenfarbe mit Scheibe und
-  Gummikante vor der Öffnung an der rechten Seite. `TrafficVeh.door_target()` ist 1, solange der Bus an der Haltestelle steht
-  (`DOOR_OPEN_DELAY` nach dem Halt bis `DOOR_CLOSE_LEAD` vor der Abfahrt); die Flügel gleiten in `DOOR_TIME` nach außen
-  und zur Seite; dahinter sieht man den Innenraum. In der Ferne (`_far`) sind die Türen aus.
+* **Türen.** Drei Doppeltüren rechts, im Modell ausgeschnitten, mit eigenen Türblättern (`transit_leaf_bus`), die herausschwenken und
+  zur Seite gleiten. `TrafficVeh.door_target()` ist 1, solange der Bus an der Haltestelle steht (`DOOR_OPEN_DELAY` nach dem Halt bis
+  `DOOR_CLOSE_LEAD` vor der Abfahrt), `DOOR_TIME` für eine Bewegung. Wer in der Tür steht, hält sie auf (`ride_hold`, bis `BUS_HOLD_MAX`).
+* **An den Bordstein.** Die Haltepunkte liegen auf der Fahrspur, der Gehweg ist oft über 2 m weg. `TrafficBusPax._measure_kerb`
+  misst einmal je Haltestelle, wie weit der Bus nach rechts muss (Bordstein, geparkte Autos neben Anfahrt und Ausfahrt), und
+  `TrafficSim._kerb` zieht ihn auf `BUS_KERB_RAMP` Metern weich hinüber und auf `BUS_KERB_OUT` zurück. Gemessen: Türen 0,12 bis
+  0,51 m neben dem Gehweg.
+* **Mitfahren:** wie in der Bahn (`bahn.md`). Am Ende der Linie wendet der Bus mit dem Spieler auf die Linie, die dort am nächsten
+  beginnt. Ziele und Haltnamen auf den Anzeigen stehen erfunden in `transit_balance.gd` (`BUS_DESTS`), nicht in `lanes.json`.
+* **Haltebucht.** `build_lanes.py` (`clear_bus_bays`, `BUS_BAY`) nimmt Parker neben Anfahrt und Halt weg; der Bus zieht bis 4,2 m
+  (`BUS_KERB_MAX`) nach rechts. Am Bordstein zählt im Hindernis-Korridor nur `BUS_KERB_MARGIN`: Wer auf dem Gehweg wartet, hält ihn
+  nicht auf.
+* **Gleis und Haltelinie.** Liegt hinter einer Gleiszone gleich eine Haltelinie, fährt niemand ins Gleis, bevor die Kreuzung für ihn frei
+  gegeben ist (`_zone_closed`, Schritt 3). Messhilfe: `tools/probe_rail.gd` (`-- --seed=3 --s=600 --hour=8.5`).
 * **Fahrgäste** (`traffic_bus_pax.gd`, `System_traffic.bus_pax`): Kommt ein Bus an eine Haltestelle (`APPROACH` Meter davor),
   stellen sich 0 bis 3 Wartende an den Bordstein (nur nahe am Betrachter, `NEAR`). Bei offenen Türen steigen 0 bis 3
   Fahrgäste aus (erscheinen an der Tür, gehen als Passanten weiter) und die Wartenden gehen zur vorderen Tür und steigen ein (Aussteigende nehmen die vordere und die mittlere Tür)
-  (die Figur verschwindet an der Tür). Der Bus zählt seine Fahrgäste (`pax_aboard`, höchstens `CAPACITY`). Jede Figur hat eine
+  (durch die Tür an einen Platz, `transit_riders.gd`). Der Bus zählt seine Fahrgäste (`pax_aboard`, höchstens `CAPACITY`). Jede Figur hat eine
   Frist (`LIFE_MAX`); wer festhängt, verschwindet, nach Panik oder Treffer übernehmen die anderen Systeme. `--passengers=0`
   schaltet es ab.
 * **Haltestelle lebt (zweite Welle).** Jede Haltestelle (aus den Haltepunkten der Buslinien, nahe Punkte zählen als eine, `SITE_MERGE`)
@@ -204,8 +214,7 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
   einer Pause wieder Stehen/Telefon, nie Hinsetzen. Kommt der Bus, werden sie zu Einsteigenden (kein zusätzliches Würfeln, wenn
   welche da sind). Solange jemand zur Tür geht, wartet der Bus ab `BUS_HOLD_AT` Restzeit bis zu `BUS_HOLD_MAX` zusätzlich
   (`TrafficVeh.pax_hold`, zusammen rund 50 s). Schreck und Treffer übernehmen wie bei allen Passanten die anderen Systeme.
-  `--passengers=0` schaltet auch die Dauerwartenden ab. Fahrgäste als Silhouetten im Bus gibt es nicht (der Innenraum zeigt
-  schon Sitze, siehe Bild).
+  `--passengers=0` schaltet auch die Dauerwartenden ab.
 * **Prüfung:** `tools/check_buses.gd` (Bremsweg Bus und Pkw, Türen, Ein- und Aussteigen, keine hängende Figur);
   Bild: `tools/shot_bus.gd` (Türen zu, auf, Abfahrt; braucht xvfb und lavapipe).
 
@@ -217,3 +226,19 @@ anderen Fahrzeugen). `TrafficEmergency` setzt für dieses Modell keinen Seitenst
 kommt wie sonst aus `roof_of` (das Fahrerhaus ist der höchste Punkt). Maße: 7,5 m lang, 2,5 m breit, Fahrerhaus 3,0 m hoch; `DIMS` 3,95 × 1,26. Als Spielerauto 7,5 t, `power` 5400.
 Bild: `tools/shot_firetruck.gd`.
 
+## Neue Autos und Brand (Auftrag 56, Strang `autos`)
+
+* Alle Modelle sind neu (`tools/build_cars.py`, Maße und Linien in `tools/car_specs.py`), dazu `kompakt` (tiefergelegter Kompaktsportler, 4,28 × 1,94 m)
+  und `coupe` (Sportcoupé, 4,54 × 2,04 m). Maße für den Verkehr in `DIMS`, Häufigkeit in `CAR_WEIGHTS` (`traffic_balance.gd`).
+* `burn_out(body)` nimmt ein Auto aus dem Verkehr und gibt seine Lage, Farbe und sein Tempo zurück; `evacuate(body, count, from)` lässt Fahrer und Fahrgäste
+  aussteigen und von `from` weglaufen. Beides ruft nur `carfire` (`autobrand.md`). Wracks stehen in der Gruppe `road_obstacles`.
+
+## Rettungsgasse und Verfolgung (Auftrag 56, Strang `verfolgung`)
+
+- **Zivilverkehr** (`_em_prepass`, `_yield_to`, `_lat_aim`): Wer Blaulicht hinter oder vor sich hat, zieht nach rechts an den Rand und rollt langsam
+  weiter, der Bus bis zur nächsten Lücke; danach geht es normal weiter. Gleiches gilt für den Spieler im geklauten Einsatzwagen (`sim.player_siren`).
+- **Einsatzwagen** (`traffic_pursuit.gd`): Ein Seitenplan sucht Platz neben Stehenden, auch auf der Gegenspur, dem Gleis und dem Bordstein. Kommt er
+  nicht durch, setzt er zurück, sucht einen neuen Weg oder die Besatzung steigt aus und läuft. Vor den Augen des Spielers verschwindet nichts.
+- **Seitenlage:** `home_lat(v)` ist die Ruhelage in der Spur (Räder rechts, Busse nach `_kerb` an den Bordstein), `_lat_aim(v)` das Ziel mit Ausweichen.
+- **Stehen gelassene Autos** des Spielers sind Hindernisse (`CAR_RANGE`), der Verkehr fährt vorbei.
+- **Kreuzungen:** `EM_PATIENCE` und `EM_DEFER_STILL` verhindern, dass Streife und Querverkehr aufeinander warten.

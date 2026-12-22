@@ -25,11 +25,11 @@ func setup(g: Node, a: Armory, pos: Vector3 = CrimeBalance.DEALER_POS) -> void:
 	ped.remove_from_group("pedestrians")
 	ped.add_to_group("arms_dealer")
 	var map: RID = game.peds.region.get_world_3d().navigation_map if game.peds != null and game.peds.region != null else RID()
-	ped.global_position = NavigationServer3D.map_get_closest_point(map, pos) if map.is_valid() else pos
+	ped.global_position = NavPoints.closest(map, pos) if map.is_valid() else pos
 	ped.stand_still(false)
 	ped.set_meta("interactable", self)
 	# Auf der Karte zu finden (das Gerüst zeigt den Marker; ohne Gerüst hört niemand zu)
-	Events.send("marker_add", {"id": "crime:dealer", "node": ped, "label": CrimeBalance.DEALER_NAME, "kind": "info"})
+	Events.send("marker_add", {"id": "crime:dealer", "node": ped, "label": CrimeBalance.DEALER_NAME, "kind": "info", "icon": "gun_shop"})      # Auftrag 56: Symbol
 
 
 func interact_hint(_player: Node) -> String:

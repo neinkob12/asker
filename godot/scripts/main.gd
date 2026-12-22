@@ -21,6 +21,9 @@ var riding: Riding
 var hein: Pedestrian
 var respawn_point := Vector3.ZERO
 var respawn_yaw := 0.0
+var wake_point := Vector3.INF         # Auftrag 56 (`home`): hier wachst du nach Aufgeben und Festnahme auf; INF = am Büdchen
+var wake_yaw := 0.0
+var wake_text := "Du wachst am Büdchen auf."
 var spawn_point := Vector3.ZERO
 var busy_scene := false              # Blende läuft (Festnahme, Aufgeben)
 var game_ready := false
@@ -39,6 +42,7 @@ const SYSTEMS := [
 	["game", "res://scripts/game/game_system.gd"],                 # Gerüst: Missionen, Marker, Karte
 	["traffic", "res://scripts/life/traffic/traffic_system.gd"],   # Straßenverkehr mit Bussen, Rädern, Rollern
 	["tram", "res://scripts/life/tram/tram_system.gd"],            # Stadtbahn
+	["transit", "res://scripts/life/transit/transit_ride.gd"],     # Mitfahren in Bahn und Bus (Auftrag 56)
 	["shops", "res://scripts/shops/shop_system.gd"],               # Läden: Lage, Türen, Innenräume
 	["crime", "res://scripts/crime/crime_system.gd"],              # Waffen, Überfälle, Polizei-Reaktion
 	["carjack", "res://scripts/carjack/carjack_system.gd"],        # Autoraub: Fahrer wehren sich, Zeugen, Bedrohen
@@ -49,14 +53,21 @@ const SYSTEMS := [
 	["figures", "res://scripts/figures/figure_system.gd"],         # Figuren: Nacht und Nässe im Shader, Zusammenzucken, Galerie im Testmenü
 	["life", "res://scripts/life/ambient/life_system.gd"],         # Straßenleben: Wetter, Menschen am Platz, Tauben, Radio
 	["wanted", "res://scripts/wanted/wanted_system.gd"],           # Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55)
+	["deal", "res://scripts/deal/deal_system.gd"],                 # Handel: Ecken, Handy, Bestellungen, Lieferanten, kleine Aufträge (Auftrag 56)
 	["actions", "res://scripts/actions/actions_system.gd"],        # Aktionen: ausrauben, Taschendiebstahl, aus dem Auto schießen, werfen, Nahkampf (Auftrag 55)
+	["home", "res://scripts/home/home_system.gd"],                 # Eigene Wohnung: Tor, Hof, Zimmer, Küche, Bad, Schlafen (Auftrag 56)
+	["carfire", "res://scripts/carfire/carfire_system.gd"],        # Autos: zerschossener Motor raucht, brennt, explodiert (Auftrag 56)
+	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
+	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
+	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
+	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]
 const TIPS := [
 	["tip_hein", "Geh zum Büdchen und kauf bei Hein."],
 	["tip_customer", "Such einen Kunden: Wer am Platz wartet und aufs Handy schaut, will etwas."],
 	["tip_patrol", "Pass auf die Streife auf: Verkaufe nicht, wenn sie dich sehen kann."],
 ]
-const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
+const HELP_TEXT := "WASD laufen · Umschalt rennen · Leertaste springen · Maus schauen\nLinke Maustaste schlagen · Rechte Maustaste Deckung · E ansprechen / einsteigen / aufsteigen (Rad, Roller)\nLinke Maustaste halten schwerer Schlag · F schubsen · Alt oder A/D doppelt ausweichen · G Ding ablegen · Tab halten Auswahlrad, kurz letzte Waffe · M Karte · L Missionen · Z halten alles zeigen · E vor Flasche aufheben, im Rücken Taschendiebstahl\nEsc Pause · F9 Neues Spiel · N Tageszeit · T Uhr anhalten · F3 FPS · H Hilfe"
 
 
 var _lap_t := 0
@@ -83,8 +94,8 @@ func _ready() -> void:
 	world.build()
 	_lap("Welt gebaut")
 	print("Welt gebaut: ", world.stats)
-	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
-	WorldBounds.build_edge(world, float(world.placement["bounds"]))   # glatter Rand mit sichtbarem Bauzaun
+	var ground_work := WorldBounds.clean_ground_start(world)          # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
+	WorldBounds.build_edge(world)   # glatter Rand mit sichtbarem Bauzaun
 	Seats.build(world.placement, WorldBuilder.CURB)      # Sitzplätze auf den Bänken (für Passanten)
 
 	day_night = DayNight.new()
@@ -114,6 +125,11 @@ func _ready() -> void:
 	menus.name = "Menus"
 	menus.player = player
 	add_child(menus)
+	GrafikProbe.setup(self)
+	var graphics := GraphicsLevel.new()          # Auftrag 56 (Leistung): Grafikstufen, automatisch nach gemessener Zeit
+	graphics.name = "Grafik"
+	add_child(graphics)
+	graphics.setup(self)
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
 	safety.player = player
@@ -137,6 +153,7 @@ func _ready() -> void:
 	GameState.gave_up.connect(_on_gave_up)
 	GameState.arrested.connect(_on_arrested)
 	GameState.new_game_started.connect(_on_new_game_state)
+	WorldBounds.clean_ground_finish(ground_work)
 	set_process(true)
 	_lap("Spieler, Menüs")
 	await peds.setup(PED_COUNT)
@@ -206,6 +223,7 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	physprops.speed_fn = player_speed                        # Auftrag 56
 	_lap("Streife, Gegenstände")
 	Events.on("vehicle_exit_request", _on_vehicle_exit_request)       # Auftrag 55: Explosion wirft den Fahrer aus dem Wagen
 	PhysicsCheats.register(self)                                       # Auftrag 55: Testmenü-Gruppe „Physik“
@@ -214,7 +232,7 @@ func _setup_game() -> void:
 	# Systeme (Verkehr, Bahn, Läden, Gerüst, Überfälle): vor dem Laden, damit ihre Abschnitte im Spielstand ankommen
 	await _load_systems()
 	# Spielstand
-	if not args.has("new") and GameState.has_save() and not args.has("shot"):
+	if not args.has("new") and GameState.has_save() and not args.has("shot") and not GameState.hold_saves:      # im Hauptmenü lädt erst „Weiterspielen“
 		GameState.load_game()
 	if GameState.has_position:
 		player.global_position = GameState.position
@@ -272,13 +290,34 @@ func player_pos() -> Vector3:
 	return player.global_position
 
 
-## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller.
+## Wie schnell der Spieler sich selbst bewegt (m/s, waagerecht): zu Fuß, im Auto, auf Rad und Roller; in Bahn und Bus 0 (Auftrag 56).
+func player_speed() -> float:
+	var v: Vector3 = player.velocity if player.ride == null else Vector3.ZERO
+	if current_vehicle != null:
+		v = (current_vehicle as RigidBody3D).linear_velocity
+	elif riding != null and riding.mounted != null:
+		v = riding.mounted.velocity
+	return Vector2(v.x, v.z).length()
+
+
+## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller, "ride" in Bahn oder Bus.
 func player_mode() -> String:
 	if current_vehicle != null:
 		return "car"
 	if riding != null and riding.mounted != null:
 		return "bike"
+	if player != null and player.ride != null:
+		return "ride"                        # Auftrag 56: an Bord von Bahn oder Bus
 	return ""
+
+
+## Ort für den Spielstand: zu Fuß, wo er steht; an Bord von Bahn oder Bus die nächste Haltestelle (Auftrag 56).
+func _save_pos() -> Vector3:
+	if player.ride != null:
+		var p: Vector3 = player.ride.save_point()
+		if p != Vector3.INF:
+			return p
+	return player.global_position
 
 
 func _ground_y(p: Vector3) -> float:
@@ -288,7 +327,7 @@ func _ground_y(p: Vector3) -> float:
 
 
 func _snap(map: RID, p: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(map, p)
+	return NavPoints.closest(map, p)           # nur auf dem Gehweg (Auftrag 56)
 
 
 func _player_world() -> Vector3:
@@ -325,6 +364,15 @@ func _make_environment() -> void:
 	env.ssao_enabled = true
 	env.ssao_intensity = 1.6
 	env.ssao_radius = 1.5
+	env.ssr_fade_in = 0.1                  # Auftrag 57: Werte der Spiegelung, des Rücklichts und des Dunsts; an schaltet sie `GraphicsLevel`
+	env.ssr_fade_out = 1.5
+	env.ssr_depth_tolerance = 0.4
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.9
+	env.volumetric_fog_density = 0.0
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_ambient_inject = 0.15
+	env.volumetric_fog_anisotropy = 0.35
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
 	env.adjustment_contrast = 1.05
@@ -356,7 +404,7 @@ func _process(delta: float) -> void:
 		hint = "E  Absteigen"
 	else:
 		hud.set_speed("")
-		if hint == "" and riding != null:
+		if hint == "" and riding != null and player.ride == null:
 			hint = riding.hint
 	hud.set_hint(hint if not menus.is_open() else "")
 	# Position für den Spielstand
@@ -364,7 +412,7 @@ func _process(delta: float) -> void:
 	if _pos_timer <= 0.0:
 		_pos_timer = 0.5
 		if current_vehicle == null and not GameState.down:
-			GameState.position = player.global_position
+			GameState.position = _save_pos()
 			GameState.yaw = player.rotation.y
 			GameState.has_position = true
 	# Am Boden: Bild grau, Wahl anzeigen, Frist
@@ -446,11 +494,22 @@ func _on_interact(target: Node) -> void:
 		menus.open_trade(session, ped)
 	elif target.is_in_group("dealer"):
 		shop_visited = true
-		menus.open_shop(target as Node3D)
+		_talk_supplier(target as Node3D)
 	else:
 		var it := Player.find_interactable(target)
 		if it != null:
 			it.call("interact", player)
+
+
+## Lieferant angesprochen (Auftrag 56). Hein redet mit jedem, die anderen erst mit Ruf oder Empfehlung.
+func _talk_supplier(who: Node3D) -> void:
+	var id := String(who.get_meta("supplier", "hein"))
+	if not Suppliers.is_met(id):
+		if not Suppliers.will_talk(id):
+			hud.toast("%s: „Kenn ich nicht. Verzieh dich.“" % Suppliers.def(id)["name"], "warn")
+			return
+		Suppliers.meet(id)
+	menus.open_shop(who, id)
 
 
 func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
@@ -459,7 +518,7 @@ func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
 
 func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	var ped := target as Pedestrian
-	ped.take_hit(dir, Balance.PUNCH_DAMAGE, player.global_position)
+	ped.take_hit(dir, Balance.PUNCH_DAMAGE * player.fist_mult, player.global_position)
 	if patrol != null:
 		patrol.on_fight(player.global_position)
 	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})
@@ -493,22 +552,36 @@ func _on_gave_up(loss: float, _hours: float) -> void:
 	day_night.hold = true             # die neue Uhrzeit steht schon im Zustand, sie gilt erst unter der Schwarzblende
 	player.input_enabled = false
 	hud.show_down(false, false, 0, 0.0)
-	await hud.fade_to(1.0, 1.2, "Du wachst am Büdchen auf.\n6 Stunden später").finished
+	await hud.fade_to(1.0, 1.2, wake_text + "\n6 Stunden später").finished
 	day_night.load_from_state()
-	player.global_position = respawn_point
-	player.rotation.y = respawn_yaw
-	player.velocity = Vector3.ZERO
+	_wake_up()
 	player.down_t = 0.0
 	player.begin_stand_up(0.0)
 	hud.set_gray(0.0)
-	GameState.position = respawn_point
+	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(3.2).timeout
+	_feel_shot("wake_shot")
 	hud.fade_to(0.0, 1.0, "")
 	player.input_enabled = true
 	busy_scene = false
 	if loss > 0.0:
 		hud.toast("−%s" % Glass.euro(loss).replace("−", ""), "loss")
+
+
+## Aufwachen nach Aufgeben oder Festnahme: am Büdchen, mit eigener Wohnung dort (Auftrag 56).
+func _wake_up() -> void:
+	var at_home := wake_point != Vector3.INF
+	player.global_position = wake_point if at_home else respawn_point
+	player.rotation.y = wake_yaw if at_home else respawn_yaw
+	player.velocity = Vector3.ZERO
+
+
+## Auftrag 56: kurzer Kameramoment aus `feel/feel_camera.gd` (Festnahme, Aufwachen); ohne das System passiert nichts.
+func _feel_shot(shot: String) -> void:
+	var cam: Variant = systems["feel"].parts.get("camera") if systems.has("feel") else null
+	if cam != null:
+		await cam.call(shot)
 
 
 func _on_arrested(lost_grams: int, lost_money: float) -> void:
@@ -521,14 +594,14 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 	if riding != null:
 		riding.force_dismount()
 	Sfx.play("alert", -4.0)
+	await _feel_shot("arrest_shot")
 	var text := "Festgenommen.\nWare beschlagnahmt: %d g\nSchwarzgeld eingezogen: %s" % [lost_grams, Glass.euro(lost_money)]
 	await hud.fade_to(1.0, 0.7, text).finished
-	player.global_position = respawn_point
-	player.rotation.y = respawn_yaw
-	player.velocity = Vector3.ZERO
-	GameState.position = respawn_point
+	_wake_up()
+	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(Balance.ARREST_FADE).timeout
+	_feel_shot("wake_shot")
 	hud.fade_to(0.0, 1.0, "")
 	player.input_enabled = true
 	busy_scene = false
@@ -537,6 +610,10 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 # --- Neues Spiel, Beenden ---
 
 func _on_new_game() -> void:
+	var saves: Node = systems.get("saves")
+	if saves != null and saves.in_menu:
+		saves.main_menu.new_game()          # Auftrag 56: aus dem Hauptmenü
+		return
 	GameState.new_game()
 
 
@@ -566,7 +643,7 @@ func _on_new_game_state() -> void:
 
 func _on_quit() -> void:
 	if current_vehicle == null:
-		GameState.position = player.global_position
+		GameState.position = _save_pos()
 		GameState.yaw = player.rotation.y
 		GameState.has_position = true
 	GameState.save()
@@ -656,11 +733,11 @@ func _dev_game_args() -> void:
 				player.blocking = true
 			"punch":
 				h.punch_len = 1e6
-				h.punch_t = 0.45
+				h.punch_t = h.contact_ratio()          # Trefferbild (Auftrag 56)
 				h.punch_side = 1
 			"punchl":
 				h.punch_len = 1e6
-				h.punch_t = 0.45
+				h.punch_t = h.contact_ratio("", 0)
 				h.punch_side = 0
 			"handover":
 				h.start_handover(9999.0, true)
@@ -684,8 +761,8 @@ func _dev_game_args() -> void:
 		var session := customers.start_trade(c)
 		menus.open_trade(session, c)
 		if args.has("offer"):
-			menus._price_slider.value = float(args["offer"])
-			menus._on_offer()
+			menus.trade.price_slider.value = float(args["offer"])
+			menus.trade.offer()
 	if args.has("tip"):
 		hud.show_tip(TIPS[int(args["tip"])][1], int(args["tip"]) + 1, TIPS.size())
 	if args.has("toast"):
@@ -703,18 +780,22 @@ func _on_request_enter(collider: Node) -> void:
 	var v: Vehicle
 	var source := "own"
 	var info := {}
+	var gone: Array[RID] = []          # Auftrag 56: die Kulisse, die gerade verschwindet, zählt nicht als Boden unter dem neuen Auto
+	if collider is CollisionObject3D and not collider is Vehicle:
+		gone.append((collider as CollisionObject3D).get_rid())
+	if collider is Vehicle and (collider as Vehicle).has_exploded:      # Auftrag 56: ausgebranntes Wrack
+		hud.toast("Da fährt nichts mehr.", "info")
+		return
 	if collider.has_meta("parked_car"):
 		info = world.take_parked(collider as StaticBody3D)
-		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"], Vector3.ZERO, gone)
 		source = "parked"
 	elif collider.has_method("hijack"):
 		# Fahrzeug des Verkehrs: gibt {model, paint, transform, velocity?, driver?} zurück und nimmt sich selbst heraus
 		info = collider.call("hijack")
 		if info.is_empty():
 			return
-		v = spawn_vehicle(info["model"], info["paint"], info["transform"])
-		if info.has("velocity"):
-			v.linear_velocity = info["velocity"]
+		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
 		source = "traffic"
 	else:
 		v = collider as Vehicle
@@ -728,11 +809,12 @@ func _on_request_enter(collider: Node) -> void:
 	Events.send("vehicle_entered", {"vehicle": v, "source": source, "first_time": not info.is_empty(), "info": info})
 
 
-func spawn_vehicle(model: String, paint: Color, xf: Transform3D) -> Vehicle:
+## Auftrag 56: Das Auto entsteht in der Ruhelage seiner Federn auf dem gemessenen Boden (`Vehicle.place`), nicht mehr 25 cm darüber.
+func spawn_vehicle(model: String, paint: Color, xf: Transform3D, velocity := Vector3.ZERO, ignore: Array[RID] = []) -> Vehicle:
 	var v := Vehicle.new()
 	vehicles.add_child(v)
 	v.setup(model, paint)
-	v.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.25, 0))
+	v.place(xf, velocity, ignore)
 	v.set_night(day_night.night)
 	return v
 

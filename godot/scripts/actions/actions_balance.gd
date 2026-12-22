@@ -88,6 +88,8 @@ const DODGE_TIME := 0.22                 # Dauer des Schritts
 const DODGE_INVULN := 0.25               # Unverwundbarkeit (s) ab Beginn des Ausweichens
 const DODGE_COOLDOWN := 0.8
 const HEAVY_MIN_HOLD := 0.3              # ab so langem Halten wird der Schlag „schwer“ (kürzer = normaler Schlag)
+const HEAVY_SHOW_HOLD := 0.1             # ab hier sieht man die Faust ausholen (Auftrag 56)
+const PUNCH_BUFFER := 0.25               # ein Schlag so kurz (s) vor Ende des Cooldowns wird gemerkt und kommt gleich danach
 const HEAVY_MAX_HOLD := 0.8              # Kraft steigt bis zu dieser Zeit
 const HEAVY_DAMAGE_MULT := 2.4           # Schaden bei voller Kraft (mal `Balance.PUNCH_DAMAGE`)
 const HEAVY_THROW := 7.5                 # m/s Wucht (Ragdoll), bei voller Kraft

@@ -1,0 +1,57 @@
+[
+	{
+		"id": "aufwachen",
+		"title": "Aufwachen",
+		"text": "Der erste Morgen im eigenen Bett. Gleich meldet sich Hein mit dem ersten Auftrag."
+	},
+	{
+		"id": "erster_deal",
+		"title": "Der erste Deal",
+		"text": "Mittag am Büdchen, die ersten Scheine in der Tasche. Hein gibt ein Kölsch aus."
+	},
+	{
+		"id": "haltestelle",
+		"title": "An der Haltestelle",
+		"text": "Der erste Deal ist gemacht, das Kölsch getrunken. Steig in die nächste Bahn oder den Bus."
+	},
+	{
+		"id": "stammkunden",
+		"title": "Kleiner Dealer",
+		"text": "Früher Abend am Chlodwigplatz. Ein paar Kunden kennen dich, einer hat schon geschrieben."
+	},
+	{
+		"id": "lieferanten",
+		"title": "Mehrere Lieferanten",
+		"text": "Mehrere Quellen, offene Bestellungen und kleine Aufträge. Schau zuerst aufs Handy."
+	},
+	{
+		"id": "bewaffnet",
+		"title": "Gut bewaffnet",
+		"text": "Du stehst im Hof neben deinem Coupé, Waffen und Munition am Mann, Ware im Schrank."
+	},
+	{
+		"id": "verfolgung",
+		"title": "Mitten in der Verfolgung",
+		"text": "Drei Sterne, die Polizei am Heck, du sitzt am Steuer. Gib Gas."
+	},
+	{
+		"id": "streifenwagen",
+		"title": "Im geklauten Streifenwagen",
+		"text": "Blaulicht an, zwei Sterne. L schaltet das Licht, K das Martinshorn."
+	},
+	{
+		"id": "regennacht",
+		"title": "Nachts im Regen",
+		"text": "Nasse Straßen, wenig Zeugen, gelbe Regenjacke. Die Nachtkunden warten."
+	},
+	{
+		"id": "rheinufer",
+		"title": "Am Rheinufer",
+		"text": "Mit dem Rad am Rhein, freie Bahn nach Norden und Süden."
+	},
+	{
+		"id": "boss",
+		"title": "Reich mit allem",
+		"text": "Alle Lieferanten, alle Sorten, volles Lager, jede Waffe und drei Autos im Hof."
+	}
+]

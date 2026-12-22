@@ -210,17 +210,17 @@ static func burst_tire(v: Vehicle, idx: int) -> void:
 	Events.send("tire_burst", {"vehicle": v, "wheel": idx, "pos": v.wheels[idx].global_position})
 
 
-# --- Brand und Explosion ---
+# --- Rauch, Brand und Explosion ---
+# Alles hier hängt an einem beliebigen Knoten (Auto, geparktes Auto, Verkehr, Bus): Meshes und Materialien gibt es je einmal, das
+# System `carfire` wärmt sie beim Start vor (`warm_meshes`). Echtes Licht haben höchstens `FIRE_LIGHTS_MAX` Brände (Auftrag 56).
 
-static func _flame_mesh() -> QuadMesh:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.7, 0.7)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.vertex_color_use_as_albedo = true
+const FIRE_AUDIO := "res://assets/audio/fire/"
+static var _fx_mesh := {}
+static var _fire_lights: Array = []
+static var _boom_i := 0
+
+
+static func _soft_texture() -> GradientTexture2D:
 	var tex := GradientTexture2D.new()
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5, 0.5)
@@ -229,106 +229,334 @@ static func _flame_mesh() -> QuadMesh:
 	tex.height = 64
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.45, Color(1, 1, 1, 0.75))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
 	tex.gradient = g
-	mat.albedo_texture = tex
-	quad.material = mat
-	return quad
+	return tex
 
 
-## Flammen und Feuerschein am Wrack: Vorn an der Haube, dazu ein flackerndes Licht.
-static func make_fire(v: Vehicle) -> Dictionary:
-	var fl := CPUParticles3D.new()
-	fl.name = "Flammen"
-	fl.position = Vector3(0, v.car_damage.hood_y + 0.15, v.car_damage.hood_back_z - 0.4)
-	fl.local_coords = false
-	fl.amount = 22
-	fl.lifetime = 0.9
-	fl.direction = Vector3.UP
-	fl.spread = 18.0
-	fl.initial_velocity_min = 1.0
-	fl.initial_velocity_max = 2.4
-	fl.gravity = Vector3(0, 1.4, 0)
-	fl.scale_amount_min = 0.6
-	fl.scale_amount_max = 1.2
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 0.8))
-	curve.add_point(Vector2(1, 0.15))
-	fl.scale_amount_curve = curve
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.85, 0.35, 0.95))
-	grad.set_color(1, Color(0.9, 0.15, 0.02, 0.0))
-	fl.color_ramp = grad
-	fl.mesh = _flame_mesh()
-	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(fl)
+## Die vier Partikel-Meshes: "flame" (hell, addiert), "smoke" (deckend), "spark" (kleiner heller Strich), "chunk" (Blechstück).
+static func fx_mesh(kind: String) -> Mesh:
+	if _fx_mesh.has(kind):
+		return _fx_mesh[kind]
+	var mat := StandardMaterial3D.new()
+	var mesh: PrimitiveMesh
+	if kind == "chunk":
+		var box := BoxMesh.new()
+		box.size = Vector3(0.22, 0.05, 0.15)
+		mat.albedo_color = Color(0.06, 0.055, 0.05)
+		mat.roughness = 0.9
+		mesh = box
+	else:
+		var quad := QuadMesh.new()
+		quad.size = {"flame": Vector2(0.7, 0.7), "smoke": Vector2(0.7, 0.7), "spark": Vector2(0.05, 0.05)}[kind]
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		if kind != "smoke":
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if kind != "spark":
+			mat.proximity_fade_enabled = true             # weicher Übergang zu Boden und Blech statt einer harten Kante
+			mat.proximity_fade_distance = 0.5
+			mat.albedo_texture = _soft_texture()
+		mesh = quad
+	mesh.material = mat
+	_fx_mesh[kind] = mesh
+	return mesh
+
+
+static func warm_meshes() -> Array:
+	return [fx_mesh("flame"), fx_mesh("smoke"), fx_mesh("spark"), fx_mesh("chunk")]
+
+
+static func _curve(pts: Array) -> Curve:
+	var c := Curve.new()
+	c.max_value = 6.0
+	for p: Vector2 in pts:
+		c.add_point(p)
+	return c
+
+
+static func _ramp(cols: Array) -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array(cols.map(func(c: Array) -> float: return c[0]))
+	g.colors = PackedColorArray(cols.map(func(c: Array) -> Color: return c[1]))
+	return g
+
+
+static func _emitter(kind: String, amount: int, life: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = life
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.mesh = fx_mesh(kind)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	return p
+
+
+## Rauch aus der Haube; `smoke_stage` stellt ihn ein.
+static func make_smoke(parent: Node3D, pos: Vector3) -> CPUParticles3D:
+	var s := _emitter("smoke", 14, 2.2)
+	s.name = "Rauch"
+	s.position = pos
+	s.spread = 16.0
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	s.emission_box_extents = Vector3(0.45, 0.02, 0.25)
+	s.initial_velocity_min = 0.8
+	s.initial_velocity_max = 1.6
+	s.gravity = Vector3(0.25, 0.9, 0.1)
+	s.angular_velocity_min = -30.0
+	s.angular_velocity_max = 30.0
+	s.scale_amount_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.6)])
+	parent.add_child(s)
+	smoke_stage(s, 1)
+	return s
+
+
+## 1 = heller Dampf, 2 = dunkler Rauch, 3 = schwarze Säule über den Flammen.
+static func smoke_stage(s: CPUParticles3D, stage: int) -> void:
+	var c: Color = [Color(0.85, 0.85, 0.86, 0.5), Color(0.85, 0.85, 0.86, 0.5), Color(0.13, 0.125, 0.12, 0.72), Color(0.045, 0.042, 0.04, 0.8)][stage]
+	s.amount = [18, 18, 26, 34][stage]
+	s.lifetime = [2.0, 2.0, 2.6, 4.0][stage]
+	s.scale_amount_min = [0.6, 0.6, 0.8, 1.0][stage]
+	s.scale_amount_max = [1.1, 1.1, 1.4, 1.7][stage]
+	s.color_ramp = _ramp([[0.0, Color(c, 0.0)], [0.12, c], [0.6, Color(c, c.a * 0.6)], [1.0, Color(c, 0.0)]])
+	s.emitting = true
+
+
+## Flammen. `extent` ist die halbe Fläche, aus der es brennt (Motorraum), `size` die Größe der Zungen.
+static func make_flames(parent: Node3D, pos: Vector3, extent: Vector3, size := 1.0) -> CPUParticles3D:
+	var f := _emitter("flame", 34, 0.75)
+	f.name = "Flammen"
+	f.position = pos
+	f.spread = 9.0
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	f.emission_box_extents = extent
+	f.initial_velocity_min = 1.0 * size
+	f.initial_velocity_max = 2.5 * size
+	f.gravity = Vector3(0.2, 1.8, 0.1)
+	f.scale_amount_min = 0.7 * size
+	f.scale_amount_max = 1.35 * size
+	f.scale_amount_curve = _curve([Vector2(0, 0.55), Vector2(0.2, 1.0), Vector2(1, 0.12)])
+	f.color_ramp = _ramp([[0.0, Color(1.0, 0.82, 0.38, 0.0)], [0.08, Color(1.0, 0.72, 0.25, 0.75)], [0.45, Color(1.0, 0.36, 0.05, 0.6)], [1.0, Color(0.5, 0.05, 0.0, 0.0)]])
+	parent.add_child(f)
+	return f
+
+
+## Flackerlicht, wenn noch eines frei ist (sonst null: Der Brand leuchtet dann nur durch seine Flammen).
+static func make_fire_light(parent: Node3D, pos: Vector3) -> OmniLight3D:
+	_fire_lights = _fire_lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and (l as OmniLight3D).visible and not (l as Node).is_queued_for_deletion())
+	if _fire_lights.size() >= PhysicsBalance.FIRE_LIGHTS_MAX:
+		return null
 	var light := OmniLight3D.new()
-	light.position = Vector3(0, 1.0, -0.6)
-	light.light_color = Color(1.0, 0.55, 0.2)
+	light.position = pos
+	light.light_color = Color(1.0, 0.5, 0.18)
 	light.omni_range = 9.0
 	light.light_energy = 2.2
 	light.shadow_enabled = false
-	v.add_child(light)
+	parent.add_child(light)
+	_fire_lights.append(light)
+	return light
+
+
+## Knistern des Feuers als Schleife am Ort.
+static func make_fire_sound(parent: Node3D, pos: Vector3) -> AudioStreamPlayer3D:
+	var p := _player(parent, "fire_loop_0", 7.0, 45.0)
+	if p != null:
+		p.position = pos
+		var s := (p.stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = int(s.get_length() * s.mix_rate)
+		p.stream = s
+		p.play()
+	return p
+
+
+static func _player(parent: Node, file: String, unit: float, dist: float) -> AudioStreamPlayer3D:
+	if not Sfx.enabled or not ResourceLoader.exists(FIRE_AUDIO + file + ".wav"):
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load(FIRE_AUDIO + file + ".wav")
+	p.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
+	p.unit_size = unit
+	p.max_distance = dist
+	parent.add_child(p)
+	return p
+
+
+## Vorwarnung kurz vor dem Knall: Druck zischt aus dem Motorraum.
+static func hiss(parent: Node3D, pos: Vector3) -> void:
+	var p := _player(parent, "hiss_0", 9.0, 60.0)
+	if p != null:
+		p.position = pos
+		p.finished.connect(p.queue_free)
+		p.play()
+
+
+## Flammen und Feuerschein am Auto: vorn aus dem Motorraum.
+static func make_fire(v: Vehicle) -> Dictionary:
+	var pos := Vector3(0, v.car_damage.hood_y + 0.02, (v.car_damage.hood_back_z - v.size.z * 0.5) * 0.5)
+	var extent := Vector3(v.size.x * 0.3, 0.04, absf(v.car_damage.hood_back_z + v.size.z * 0.5) * 0.3)
 	if v.smoke == null:
 		v._make_smoke()
-	v.smoke.emitting = true
-	v.smoke.amount = 30
-	v.smoke.color_ramp.set_color(0, Color(0.1, 0.1, 0.1, 0.6))
-	v.smoke.color_ramp.set_color(1, Color(0.08, 0.08, 0.08, 0.0))
-	return {"flames": fl, "light": light}
+	smoke_stage(v.smoke, 3)
+	return {"flames": make_flames(v, pos, extent), "light": make_fire_light(v, pos + Vector3(0, 0.8, 0)), "sound": make_fire_sound(v, pos)}
 
 
-## Explosion: Feuerball, Druckwelle auf alles in der Nähe, Wrack wird angehoben und schwarz.
+## Das Auto ist ausgebrannt: Ruß statt Lack, dunkle Löcher statt Scheiben und Lampen.
+static func char_car(v: Vehicle) -> void:
+	v.glass_level = 2
+	v.car_damage.set_glass_state(2)
+	v.car_damage.char_all(char_material(), hole_material())
+	v.body_mi.mesh = v.car_damage.mesh
+	for mi in v.find_children("*", "MeshInstance3D", true, false):      # Lack, Glas, Lampen, Kennzeichen: alles verkohlt
+		if (mi as MeshInstance3D).mesh != null and mi != v.body_mi:
+			(mi as MeshInstance3D).material_override = char_material()
+	v._update_lights(0.0, 0.0)
+
+
+## Explosion eines Autos: Bild und Klang, das Wrack wird schwarz und hebt ab, Teile fliegen, dann die Druckwelle.
 static func explode(v: Vehicle) -> void:
 	var pos := v.global_position + Vector3(0, 0.8, 0)
-	var tree := v.get_tree()
-	var ball := CPUParticles3D.new()
-	ball.one_shot = true
-	ball.amount = 44
-	ball.lifetime = 1.5
-	ball.explosiveness = 0.95
-	ball.local_coords = false
-	ball.direction = Vector3.UP
-	ball.spread = 180.0
-	ball.initial_velocity_min = 3.0
-	ball.initial_velocity_max = 9.0
-	ball.gravity = Vector3(0, 1.0, 0)
-	ball.damping_min = 2.0
-	ball.damping_max = 4.0
-	ball.scale_amount_min = 1.6
-	ball.scale_amount_max = 3.0
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.85, 0.4, 1.0))
-	grad.set_color(1, Color(0.15, 0.1, 0.08, 0.0))
-	ball.color_ramp = grad
-	ball.mesh = _flame_mesh()
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder(v).add_child(ball)
-	ball.global_position = pos
-	ball.emitting = true
-	tree.create_timer(ball.lifetime + 0.5).timeout.connect(ball.queue_free)
+	boom(holder(v), pos, 1.0)
+	char_car(v)
+	for i in v.wheels.size():                         # Reifen sind weg, das Wrack liegt tief
+		v.wheel_flat[i] = true
+		(v._wheel_mi[i] as MeshInstance3D).scale = Vector3(0.9, PhysicsBalance.TIRE_FLAT_SQUASH, 0.9)
+	for kind in ["bumper_f", "door_l", "door_r"]:
+		if not v.lost_parts.has(kind):
+			var part := drop_part(v, kind, 18.0)
+			((part.get_child(1) as MeshInstance3D).mesh as BoxMesh).material = char_material()
+	v.apply_central_impulse(Vector3.UP * v.mass * 3.4)
+	v.apply_torque_impulse(Vector3(v._rng.randf_range(-1.0, 1.0), v._rng.randf_range(-0.4, 0.4), v._rng.randf_range(-1.0, 1.0)) * v.mass * 1.1)
+	blast(v, pos, PhysicsBalance.EXPLODE_RADIUS, 1.0, v.driven)
+
+
+## Dunkles Loch, wo Scheiben und Lampen waren.
+static var _hole_mat: StandardMaterial3D
+static func hole_material() -> StandardMaterial3D:
+	if _hole_mat == null:
+		_hole_mat = StandardMaterial3D.new()
+		_hole_mat.albedo_color = Color(0.004, 0.004, 0.004)
+		_hole_mat.roughness = 1.0
+		_hole_mat.metallic_specular = 0.0
+	return _hole_mat
+
+
+static var _char_mat: StandardMaterial3D
+static func char_material() -> StandardMaterial3D:
+	if _char_mat == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 7
+		noise.frequency = 0.035
+		noise.fractal_octaves = 4
+		var img := noise.get_seamless_image(64, 64)
+		img.convert(Image.FORMAT_RGB8)
+		var soot := Color(0.055, 0.052, 0.05)
+		var rust := Color(0.15, 0.1, 0.072)
+		for y in 64:
+			for x in 64:
+				img.set_pixel(x, y, soot.lerp(rust, smoothstep(0.3, 0.95, img.get_pixel(x, y).r)))
+		img.generate_mipmaps()
+		_char_mat = StandardMaterial3D.new()
+		_char_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_char_mat.uv1_triplanar = true
+		_char_mat.uv1_scale = Vector3.ONE * 0.6
+		_char_mat.roughness = 1.0
+		_char_mat.metallic_specular = 0.15
+	return _char_mat
+
+
+## Feuerball, schwarze Wolke, Funken, Blechstücke, Lichtblitz und Knall an einem Ort. `scale` > 1 für den Bus.
+static func boom(host: Node, pos: Vector3, scale: float) -> void:
+	var tree := host.get_tree()
+	var all: Array = []
+	var ball := _emitter("flame", int(60 * scale), 1.1)
+	ball.spread = 100.0
+	ball.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	ball.emission_sphere_radius = 1.1 * scale
+	ball.initial_velocity_min = 2.0 * scale
+	ball.initial_velocity_max = 8.5 * scale
+	ball.gravity = Vector3(0, 9.0, 0)
+	ball.damping_min = 6.0
+	ball.damping_max = 11.0
+	ball.scale_amount_min = 2.6 * scale
+	ball.scale_amount_max = 5.4 * scale
+	ball.scale_amount_curve = _curve([Vector2(0, 0.4), Vector2(0.25, 1.0), Vector2(1, 0.7)])
+	ball.color_ramp = _ramp([[0.0, Color(1.0, 0.85, 0.5, 0.75)], [0.15, Color(1.0, 0.5, 0.12, 0.42)], [0.55, Color(0.85, 0.2, 0.02, 0.32)], [1.0, Color(0.2, 0.02, 0.0, 0.0)]])
+	all.append(ball)
+	var cloud := _emitter("smoke", int(30 * scale), 4.2)
+	cloud.spread = 70.0
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = 0.9 * scale
+	cloud.initial_velocity_min = 1.5 * scale
+	cloud.initial_velocity_max = 6.0 * scale
+	cloud.gravity = Vector3(0.3, 1.3, 0.1)
+	cloud.damping_min = 1.6
+	cloud.damping_max = 3.0
+	cloud.angular_velocity_min = -25.0
+	cloud.angular_velocity_max = 25.0
+	cloud.scale_amount_min = 1.8 * scale
+	cloud.scale_amount_max = 3.2 * scale
+	cloud.scale_amount_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.0)])
+	cloud.color_ramp = _ramp([[0.0, Color(0.1, 0.06, 0.03, 0.0)], [0.08, Color(0.07, 0.05, 0.04, 0.85)], [0.5, Color(0.06, 0.055, 0.05, 0.6)], [1.0, Color(0.08, 0.08, 0.08, 0.0)]])
+	all.append(cloud)
+	var sparks := _emitter("spark", int(60 * scale), 1.3)
+	sparks.spread = 85.0
+	sparks.initial_velocity_min = 6.0
+	sparks.initial_velocity_max = 17.0
+	sparks.gravity = Vector3(0, -14.0, 0)
+	sparks.scale_amount_min = 0.8
+	sparks.scale_amount_max = 2.0
+	sparks.color_ramp = _ramp([[0.0, Color(1.0, 0.9, 0.5, 1.0)], [0.7, Color(1.0, 0.45, 0.1, 0.9)], [1.0, Color(0.6, 0.1, 0.0, 0.0)]])
+	all.append(sparks)
+	var chunks := _emitter("chunk", int(16 * scale), 1.6)
+	chunks.spread = 75.0
+	chunks.initial_velocity_min = 5.0
+	chunks.initial_velocity_max = 12.0
+	chunks.gravity = Vector3(0, -12.0, 0)
+	chunks.particle_flag_rotate_y = true
+	chunks.angular_velocity_min = -700.0
+	chunks.angular_velocity_max = 700.0
+	chunks.scale_amount_min = 0.5
+	chunks.scale_amount_max = 1.5
+	all.append(chunks)
+	for p: CPUParticles3D in all:
+		p.one_shot = true
+		p.explosiveness = 0.96
+		host.add_child(p)
+		p.global_position = pos + Vector3(0, 0.7 * scale if p == ball or p == cloud else 0.0, 0)
+		p.emitting = true
+		tree.create_timer(p.lifetime * 2.0 + 0.5).timeout.connect(p.queue_free)
 	var flash := OmniLight3D.new()
-	flash.light_color = Color(1.0, 0.7, 0.3)
-	flash.omni_range = 22.0
-	flash.light_energy = 14.0
-	holder(v).add_child(flash)
-	flash.global_position = pos
+	flash.light_color = Color(1.0, 0.68, 0.32)
+	flash.omni_range = 26.0
+	flash.light_energy = 16.0
+	flash.shadow_enabled = false
+	host.add_child(flash)
+	flash.global_position = pos + Vector3(0, 1.0, 0)
 	var tw := flash.create_tween()
-	tw.tween_property(flash, "light_energy", 0.0, 0.6)
+	tw.tween_property(flash, "light_energy", 0.0, 0.55)
 	tw.tween_callback(flash.queue_free)
-	Sfx.play_at("thud", pos, 8.0)
-	Sfx.play_at("hit", pos, 6.0)
-	# Wrack: schwarz, angehoben
-	v.car_damage.scorch()
-	v.apply_central_impulse(Vector3.UP * v.mass * 2.2)
-	v.apply_torque_impulse(Vector3(v._rng.randf_range(-1.0, 1.0), 0.0, v._rng.randf_range(-1.0, 1.0)) * v.mass * 0.8)
-	_blast(v, pos)
+	_boom_i += 1
+	var snd := _player(host, "explosion_%d" % (_boom_i % 2), 30.0, 420.0)
+	if snd != null:
+		snd.global_position = pos
+		snd.volume_db = 4.0
+		snd.finished.connect(snd.queue_free)
+		snd.play()
 
 
 ## Druckwelle: Passanten werden verletzt oder erschrecken, leichte Körper und Autos fliegen, der Spieler zu Fuß bekommt Schaden.
-static func _blast(v: Vehicle, pos: Vector3) -> void:
-	var r := PhysicsBalance.EXPLODE_RADIUS
-	var tree := v.get_tree()
+## Autos in der Nähe nehmen über das Ereignis `vehicle_exploded` Schaden am Motor (System `carfire`, Kettenreaktion).
+static func blast(src: Node3D, pos: Vector3, r: float, power := 1.0, player_inside := false) -> void:
+	var tree := src.get_tree()
 	for n in tree.get_nodes_in_group("pedestrians"):
 		var p := n as Node3D
 		if p == null:
@@ -339,7 +567,7 @@ static func _blast(v: Vehicle, pos: Vector3) -> void:
 		dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
 		if d < r and p.has_method("take_hit"):
 			var fall := 1.0 - d / r
-			p.call("take_hit", dir, PhysicsBalance.EXPLODE_PED_DAMAGE * fall + 8.0, pos)
+			p.call("take_hit", dir, (PhysicsBalance.EXPLODE_PED_DAMAGE * fall + 8.0) * power, pos)
 		elif d < r * 3.0 and p.has_method("panic"):
 			p.call("panic", pos)
 	for n in tree.get_nodes_in_group("physprops"):
@@ -353,7 +581,7 @@ static func _blast(v: Vehicle, pos: Vector3) -> void:
 			b.apply_central_impulse((dir + Vector3(0, 0.5, 0)).normalized() * b.mass * PhysicsBalance.EXPLODE_IMPULSE * (1.0 - d / (r * 1.3)))
 	for n in tree.get_nodes_in_group("vehicles"):
 		var other := n as RigidBody3D
-		if other == null or other == v:
+		if other == null or other == src:
 			continue
 		var d := other.global_position.distance_to(pos)
 		if d < r:
@@ -362,12 +590,12 @@ static func _blast(v: Vehicle, pos: Vector3) -> void:
 	for n in tree.get_nodes_in_group("car_parts"):
 		var b := n as RigidBody3D
 		if b != null and b.global_position.distance_to(pos) < r:
-			b.apply_central_impulse((b.global_position - pos).normalized() * b.mass * 6.0)
+			b.apply_central_impulse(((b.global_position - pos).normalized() + Vector3(0, 0.4, 0)) * b.mass * 5.0)
 	var player := tree.get_first_node_in_group("player")
-	if player != null and not v.driven and player is Node3D:
+	if player != null and not player_inside and player is Node3D:
 		var d := (player as Node3D).global_position.distance_to(pos)
 		if d < r and player.has_method("take_damage"):
-			player.call("take_damage", PhysicsBalance.EXPLODE_PLAYER_DAMAGE * (1.0 - d / r) + 5.0, pos)
+			player.call("take_damage", (PhysicsBalance.EXPLODE_PLAYER_DAMAGE * (1.0 - d / r) + 5.0) * power, pos)
 
 
 # --- Tunnelblick ---

@@ -17,18 +17,28 @@ const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie 
 const GETUP_BLEND_IN := 0.3
 const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
+## Ebenen des Wegenetzes (Auftrag 56): Gehwege; Übergänge, Fahrbahn und Gleise. Schlendern sucht nur auf den Gehwegen, wer ein Ziel hat, überall.
+const NAV_WALK := 1
+const NAV_STREET := 2
+const NAV_ALL := 3
 const CURB_STEP := 0.22          # höchste Kante (m), die ein Passant selbst hinaufsteigt (Bordstein)
 const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender mit `flee_min` für sein Ziel
 const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
 const GUN_PROP_SCALE := 1.3            # Dienstpistole der Beamten: etwas größer als echt, damit man sie aus der Ferne erkennt
 ## Tempo, bei dem die Füße in den Animationen am Boden stehen bleiben (gemessen mit tools/check_gait.gd)
-const ANIM_WALK_SPEED := 0.85
-const ANIM_JOG_SPEED := 5.0
-const ANIM_GAIT_RATE := 4.0              # Mischraum Stehen/Gehen/Joggen: höchstens so viel je Sekunde (0,25 s von Stehen bis Gehen)
 const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
 ## Leistung (20.12.2026): Wer still auf festem Boden steht, rechnet die Kollision nur jeden n-ten Physikschritt (`_slide`).
 ## `move_and_slide` war der größte Posten im Physikschritt (0,1 bis 0,25 ms je Figur), und die meisten Figuren stehen.
 const STILL_SLIDE_EVERY := 8
+## Auftrag 56: Wer unbehelligt geht und weiter weg ist als `GLIDE_DIST`, prüft nur jeden `GLIDE_EVERY`-ten Schritt gegen die Welt;
+## dazwischen gleitet er mit derselben Geschwindigkeit weiter (höchstens 7 cm, die nächste Prüfung schiebt ihn zurück).
+const GLIDE_DIST := 14.0
+const GLIDE_EVERY := 3
+const FAR_EVERY := 4                     # eingefrorene Figuren (Stufe 2) rechnen jeden so vielten Schritt
+## Figuren weiter weg als `UNSEEN_DIST` und mehr als rund 70 Grad neben der Blickrichtung bewegen sich nur alle `UNSEEN_EVERY` Bilder.
+const UNSEEN_DIST := 5.0
+const UNSEEN_DOT := 0.34
+const UNSEEN_EVERY := 6
 const STILL_SPEED := 0.03                # m/s: langsamer gilt als still
 const LOOK_RANGE := 9.0                 # so nah muss der Spieler sein, damit jemand ihn ansieht
 const LOOK_MAX_YAW := deg_to_rad(75.0)
@@ -38,6 +48,9 @@ var state := State.PAUSE
 var model: Node3D
 var look: Dictionary
 var look_pose: LookPose
+var _jolt := Vector3.ZERO         # Auftrag 56: Kopf fliegt in Schlagrichtung (hoch, zur Seite, kippen)
+var _jolt_t := 9.0
+const JOLT_TIME := 0.55
 var curious := true                     # schaut den Spieler an, wenn er nah ist
 var walk_factor := 1.0                  # persönliches Gehtempo
 var idle_var := 0.0                     # Mischung Idle / Idle_Talking
@@ -57,6 +70,10 @@ var has_safe := false
 var anim_acc := 0.0
 var lod_tick := 0
 var lod_every := 1
+var _glide_ticks := 0
+var _far_ticks := 0
+var _far_acc := 0.0
+var _step_dt := 1.0 / 60.0              # Länge des laufenden Schritts (ferne Figuren rechnen seltener)
 var lod_timer := 0.0
 var _still_ticks := 0
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
@@ -103,6 +120,14 @@ var gawk_left := 0.0
 var flee_left := 0.0
 ## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
 var flee_min := 0.0
+var cross := {}                          # Auftrag 56: unterwegs über einen Übergang (`Crossings.near`, dazu "phase": go, wait, over), sonst leer
+var _cross_last := -1
+var _road_to := Vector3.INF              # mit Ziel über die Fahrbahn: bis hierher gehört ihm die Strecke
+var _road_wait := 0.0
+var _road_t := 0.0
+var _road_hold := false
+var _side_t := 0.0                       # > 0: so lange kommt er nicht voran; < 0: weicht gerade seitlich aus
+var _side_a := 0.0
 var _prog_pos := Vector3.ZERO
 var _prog_t := 0.0
 var _prog_stuck := 0.0
@@ -160,6 +185,8 @@ var wallet_t := -1.0                    # >= 0: die Figur greift nach der Geldb�
 var wallet_prop: MeshInstance3D = null
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
+var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
+var tripped := false                    # gestolpert und gefallen: steht sicher auf und rennt weiter
 var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
 var gait_stride := 1.0                  # Schrittlänge dieser Figur (PersonStyle); kleiner = längere Schritte
 var path_points := PackedVector3Array()   # eigener Weg ohne Navigationsnetz (`walk_path`), z. B. auf dem Bahnsteig
@@ -223,6 +250,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	hips_bone = skeleton.find_bone("DEF-hips")
+	motion.setup(look)
 	_build_tree()
 	ragdoll = Ragdoll.build(skeleton)
 	blend = PoseBlend.new()
@@ -281,6 +309,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	# Animationen zeitversetzt starten; Rechnen von Hand (je nach Abstand seltener, siehe _update_lod)
 	anim_tree.set(PedAnim.P_SPEED, 1.0)
 	anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	anim_tree.advance(0.01)          # der erste Schritt startet nur die Zustandsmaschine; ohne ihn liefen alle im Gleichschritt
 	anim_tree.advance(rng.randf() * 2.0)
 	idle_var_timer = rng.randf_range(2.0, 7.0)
 	glance_timer = rng.randf_range(0.5, 3.0)
@@ -297,7 +326,8 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 
 
 func _build_tree() -> void:
-	anim_tree = PedAnim.build(self, anim_player, anim_nodes)
+	anim_tree = PedAnim.build(self, anim_player, anim_nodes, motion.clips)
+	motion.bind(anim_nodes)
 	act_node = anim_nodes["act"]
 
 
@@ -316,19 +346,8 @@ func play_action(anim: StringName) -> float:
 
 
 func _set_move_anim(speed: float) -> void:
-	# Mischung Stehen -> Gehen -> Joggen; die Abspielgeschwindigkeit folgt dem echten Tempo, damit die Füße nicht rutschen
-	var walk_amt := smoothstep(0.05, 0.5, speed)
-	var jog_amt := smoothstep(1.7, 3.4, speed)
-	# Mischraum: 0 steht, 1 geht, 2 joggt; läuft dem Tempo weich nach (nie schneller als ANIM_GAIT_RATE je Sekunde)
-	gait_cur = move_toward(gait_cur, walk_amt + jog_amt, ANIM_GAIT_RATE * get_physics_process_delta_time())
-	anim_tree.set(PedAnim.P_GAIT, gait_cur)
-	var anim_scale := 1.0
-	if speed > 0.05:
-		var walk_scale := minf(speed / ANIM_WALK_SPEED, 1.75)
-		var jog_scale := speed / ANIM_JOG_SPEED
-		anim_scale = lerpf(walk_scale, jog_scale, jog_amt)
-		anim_scale = lerpf(1.0, anim_scale, walk_amt)
-	anim_tree.set(PedAnim.P_SPEED, clampf(anim_scale / gait_stride, 0.4, 1.9))
+	# Mischung Stehen -> Gehen -> Joggen -> Rennen und Takt nach dem echten Tempo, damit die Füße nicht rutschen (`PedMotion`)
+	gait_cur = motion.drive(anim_tree, gait_cur, speed, state == State.FIGHT or state == State.AIM, get_physics_process_delta_time())
 
 
 ## Schrittgeräusch nach zurückgelegter Strecke (Gehen etwa 0,6 m je Schritt, Joggen bis 1,3 m), räumlich und leise.
@@ -354,6 +373,19 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Leistung (Auftrag 56): Wer fern und eingefroren nur geht, steht oder sitzt, rechnet jeden vierten Schritt, mit der seither
+	# vergangenen Zeit. Wer handelt, ist nie eingefroren (`ActorLod.is_acting`).
+	if detail >= 2 and state in [State.WANDER, State.PAUSE, State.STAND, State.SIT]:
+		_far_acc += delta
+		_far_ticks += 1
+		if _far_ticks < FAR_EVERY:
+			return
+		_step_dt = _far_acc
+		delta = _far_acc
+	else:
+		_step_dt = delta
+	_far_ticks = 0
+	_far_acc = 0.0
 	state_time += delta
 	if detail < 2:
 		_footsteps()
@@ -361,11 +393,22 @@ func _physics_process(delta: float) -> void:
 		State.PAUSE:
 			_do_pause(delta)
 		State.WANDER:
-			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			if cross.is_empty():
+				_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			else:
+				_do_cross(delta)
 		State.FLEE:
 			var flee_factor: float = CrimeBalance.WOUNDED_SPEED if wounded else 1.0
 			if limp > 0.0:
 				flee_factor = minf(flee_factor, GoreBalance.LIMP_SPEED)
+			var ev := {}
+			flee_factor *= motion.pace * motion.flee_step(speed_now, delta, role == "civil" and detail == 0 and flee_min <= 0.0 and not wounded, ev)
+			if ev.has("stumble"):
+				play_action(&"gait/Stumble")
+			elif ev.has("trip"):
+				tripped = true
+				start_ragdoll(velocity * 1.05 + Vector3(0, 0.4, 0))
+				return
 			_do_move(delta, FLEE_SPEED * flee_factor)
 		State.STAGGER:
 			_do_stagger(delta)
@@ -445,6 +488,15 @@ func _slide() -> void:
 		_still_ticks += 1
 		return
 	_still_ticks = 0
+	if state == State.WANDER and cam_dist > GLIDE_DIST and _glide_ticks < GLIDE_EVERY - 1 and is_on_floor() and not is_on_wall() \
+			and get_platform_velocity() == Vector3.ZERO:
+		_glide_ticks += 1
+		global_position += Vector3(velocity.x * _step_dt, 0.0, velocity.z * _step_dt)
+		return
+	_glide_ticks = 0
+	var rest := _step_dt - get_physics_process_delta_time()
+	if rest > 0.001:
+		global_position += Vector3(velocity.x * rest, 0.0, velocity.z * rest)       # `move_and_slide` geht nur einen Schritt weit
 	move_and_slide()
 
 
@@ -462,9 +514,17 @@ func _do_pause(delta: float) -> void:
 	_slide()
 	speed_now = move_toward(speed_now, 0.0, 4.0 * delta)
 	_set_move_anim(speed_now)
+	if motion.spent > 0.0:
+		# nach der Flucht: verschnaufen und sich nach der Gefahr umdrehen
+		motion.rest_step(delta)
+		if motion.spent > 0.3 and speed_now < 0.4 and flee_from != Vector3.ZERO:
+			_face(yaw_to(flee_from), delta, 3.0)
 	pause_time -= delta
 	if pause_time <= 0.0:
+		cross = {}
 		if _try_civil_act():
+			return
+		if _begin_cross():
 			return
 		_pick_target(rng.randf_range(15.0, 45.0))
 		state = State.WANDER
@@ -524,13 +584,13 @@ func _watch_flee(delta: float) -> void:
 		_hops += 1
 		if _hops >= 2 and flee_from != Vector3.ZERO:
 			dir = Vector3(global_position.x - flee_from.x, 0.0, global_position.z - flee_from.z).normalized()   # weiter fest: vom Auslöser weg statt am Weg entlang
-		var hop_to := NavigationServer3D.map_get_closest_point(map, global_position + dir * minf(1.5 * _hops, 6.0))
+		var hop_to := NavPoints.closest(map, global_position + dir * minf(1.5 * _hops, 6.0))
 		# Leeres Netz liefert den Ursprung: nie dorthin springen, nur kurze Sätze erlauben
 		if _hops >= 3 and _flat_dist(hop_to, global_position) < 1.0:
 			# Der Satz brachte nichts (Kante des Netzes): reihum andere Richtungen probieren, bis ein Punkt wirklich woanders liegt
 			for k in 6:
 				var a := rng.randf() * TAU
-				var alt := NavigationServer3D.map_get_closest_point(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
+				var alt := NavPoints.closest(map, global_position + Vector3(cos(a), 0.0, sin(a)) * 4.0)
 				if _flat_dist(alt, global_position) >= 1.5:
 					hop_to = alt
 					break
@@ -555,8 +615,8 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 	for i in FLEE_CANDIDATES:
 		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
 		var want := global_position + away.rotated(Vector3.UP, ang) * dist
-		var p := NavigationServer3D.map_get_closest_point(map, want)
-		var path := NavigationServer3D.map_get_path(map, global_position, p, true)
+		var p := NavPoints.closest(map, want)
+		var path := NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL)
 		if path.size() < 2:
 			continue
 		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
@@ -569,12 +629,140 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 			best_score = score
 			best = p
 	if best == Vector3.ZERO:
-		best = NavigationServer3D.map_get_closest_point(map, global_position + away * dist)
+		best = NavPoints.closest(map, global_position + away * dist)
 	return best
+
+
+## Auftrag 56: ab und zu zum nächsten Übergang und hinüber (Anteil `ActorBalance.CROSS_SHARE`).
+func _begin_cross() -> bool:
+	if role != "civil" or Crossings.active == null or rng.randf() >= ActorBalance.CROSS_SHARE:
+		return false
+	cross = Crossings.active.near(global_position, _cross_last, rng)
+	if cross.is_empty():
+		return false
+	_cross_last = cross["i"]
+	agent.navigation_layers = NAV_WALK
+	agent.target_position = cross["from"]
+	state = State.WANDER
+	state_time = 0.0
+	wander_time = 0.0
+	return true
+
+
+## Hält diese Figur gerade eine Strecke über die Straße frei (`Crossings`)?
+func holds_road() -> bool:
+	return state == State.WANDER and cross.get("phase", "") in ["wait", "over"] or state == State.ORDER and _road_to != Vector3.INF
+
+
+## Über einen Übergang: hingehen, am Rand stehen und nach beiden Seiten schauen, dann zügig hinüber. Auf den Gleisen bleibt niemand stehen,
+## weil `may_go` die Bahn für die ganze Zeit vorausfragt.
+func _do_cross(delta: float) -> void:
+	var from: Vector3 = cross["from"]
+	var to: Vector3 = cross["to"]
+	cross["t"] = float(cross["t"]) + delta
+	match String(cross["phase"]):
+		"go":
+			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			if _flat_dist(global_position, from) < 1.1:
+				cross["phase"] = "wait"
+				cross["t"] = 0.0
+				cross["look"] = rng.randf_range(float(ActorBalance.CROSS_LOOK[0]), float(ActorBalance.CROSS_LOOK[1]))
+				state = State.WANDER
+				_set_walk_call(false)
+				Crossings.active.stats["started"] += 1
+			elif state != State.WANDER:
+				cross = {}                            # kommt nicht hin: weiter wie sonst
+		"wait":
+			velocity.x = move_toward(velocity.x, 0, 6 * delta)
+			velocity.z = move_toward(velocity.z, 0, 6 * delta)
+			_apply_gravity(delta)
+			_slide()
+			speed_now = move_toward(speed_now, 0.0, 5.0 * delta)
+			_set_move_anim(speed_now)
+			_face(yaw_to(to), delta, 5.0)
+			glance_timer = 1.0
+			glance_yaw = 1.15 * (1.0 if fmod(float(cross["t"]), 1.4) < 0.7 else -1.0)      # links, rechts, links
+			_road_t -= delta
+			if float(cross["t"]) > float(cross["look"]) and _road_t <= 0.0:
+				_road_t = 0.25
+				if Crossings.active.may_go(self, global_position, to, ActorBalance.CROSS_SPEED, int(cross["i"])):
+					cross["phase"] = "over"
+					cross["t"] = 0.0
+					glance_yaw = 0.0
+					_prog_stuck = 0.0
+				elif float(cross["t"]) > float(cross["look"]) + ActorBalance.CROSS_WISH:
+					Crossings.active.wish(self, global_position, to, int(cross["i"]))
+			if float(cross["t"]) > ActorBalance.CROSS_GIVE_UP:
+				Crossings.active.stats["gave_up"] += 1
+				_leave_cross()
+		"over":
+			var way := to - global_position
+			way.y = 0.0
+			if way.length() < 0.5:
+				Crossings.active.stats["done"] += 1
+				_leave_cross()
+				return
+			var v := way.normalized() * ActorBalance.CROSS_SPEED * (1.0 - 0.4 * limp)
+			velocity.x = move_toward(velocity.x, v.x, 6.0 * delta)
+			velocity.z = move_toward(velocity.z, v.z, 6.0 * delta)
+			_apply_gravity(delta)
+			var was := global_position
+			_slide()
+			_curb_help(was, v, delta)
+			speed_now = Vector2(velocity.x, velocity.z).length()
+			if speed_now > 0.2:
+				_turn_to(atan2(-velocity.x, -velocity.z) + PI, delta)
+			_set_move_anim(speed_now)
+			_prog_stuck = _prog_stuck + delta if speed_now < 0.4 else 0.0
+			if _prog_stuck > 2.0 or float(cross["t"]) > 30.0:
+				# etwas steht im Weg: auf dem Wegenetz darum herum auf den nächsten Gehweg
+				_leave_cross()
+				go_to(NavPoints.closest(get_world_3d().navigation_map, to), ActorBalance.CROSS_SPEED)
+
+
+func _leave_cross() -> void:
+	cross = {}
+	state = State.PAUSE
+	pause_time = rng.randf_range(0.1, 0.6)
+	_walk_heading = atan2(velocity.z, velocity.x) if speed_now > 0.5 else _walk_heading
+
+
+## Wer mit Ziel unterwegs ist (ORDER), wartet vor dem Gleis, wenn eine Bahn kommt; wer dabei geht und nicht rennt, schaut auch am Bordstein.
+func _must_wait(dir: Vector3, delta: float) -> bool:
+	var guard := Crossings.active
+	if guard == null or dir == Vector3.ZERO:
+		return false
+	_road_t -= delta
+	if _road_t > 0.0:
+		return _road_hold
+	_road_t = 0.2
+	if _road_to != Vector3.INF and (NavPoints.on_walk(global_position) and _flat_dist(global_position, _road_to) < 3.0 or _road_wait > 25.0):
+		_road_to = Vector3.INF
+	_road_hold = guard.rail_wait(global_position, dir)
+	if _road_hold or order_speed > ActorBalance.STROLL_MAX:
+		return _road_hold
+	if _road_to == Vector3.INF and NavPoints.on_walk(global_position) and not NavPoints.on_walk(global_position + dir * 0.9):
+		var far := Vector3.INF
+		for k in range(2, 13):
+			if NavPoints.on_walk(global_position + dir * float(k) * 1.5):
+				far = global_position + dir * float(k) * 1.5
+				break
+		if far != Vector3.INF and far.distance_to(global_position) > 3.5:
+			if guard.may_go(self, global_position, far, order_speed) or _road_wait > 12.0:
+				_road_to = far
+				_road_wait = 0.0
+			else:
+				_road_wait += 0.2
+				_road_hold = true
+				state_time -= 0.2                    # Warten zählt nicht als Gehen (nach 30 s gäbe ORDER sonst auf)
+	elif _road_to != Vector3.INF:
+		_road_wait += 0.2
+	return _road_hold
 
 
 func _pick_target(dist: float) -> void:
 	var map := get_world_3d().navigation_map
+	agent.navigation_layers = NAV_ALL if state == State.FLEE else NAV_WALK        # auf der Flucht auch über die Straße (Auftrag 56)
 	if state == State.FLEE and flee_min > 0.0 and flee_from != Vector3.ZERO:
 		if NavigationServer3D.map_get_iteration_id(map) == 0:
 			return                        # noch kein Netz: kein Ziel (sonst läuft die Figur zum Ursprung)
@@ -588,7 +776,7 @@ func _pick_target(dist: float) -> void:
 		var away := (global_position - flee_from)
 		away.y = 0
 		wanted = global_position + away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * dist
-	var p := NavigationServer3D.map_get_closest_point(map, wanted)
+	var p := NavPoints.closest(map, wanted)
 	agent.target_position = p
 	if state != State.FLEE:
 		_walk_heading = atan2(p.z - global_position.z, p.x - global_position.x)
@@ -607,7 +795,7 @@ func _wander_angle(map: RID, dist: float) -> float:
 		if i == Balance.WANDER_CANDIDATES - 1 and rng.randf() < Balance.WANDER_UTURN_CHANCE:
 			a = base + PI + rng.randf_range(-0.4, 0.4)
 		var w := global_position + Vector3(cos(a), 0, sin(a)) * dist
-		var q := NavigationServer3D.map_get_closest_point(map, w)
+		var q := NavPoints.closest(map, w)
 		var reach := _flat_dist(q, global_position)
 		var score := reach - absf(wrapf(a - base, -PI, PI)) * Balance.WANDER_TURN_COST
 		if score > best_score:
@@ -629,9 +817,9 @@ func _do_move(delta: float, speed: float) -> void:
 			_repick_cd = 0.4        # höchstens alle 0,4 s neu wählen (leeres Netz, Insel: sonst jedes Bild sieben Wegsuchen)
 			_pick_target(flee_min + rng.randf_range(20.0, 40.0))
 	elif agent.is_navigation_finished() or wander_time > 40.0 or (state == State.FLEE and flee_left <= 0.0):
+		pause_time = rng.randf_range(1.5, 6.0) + (2.5 if state == State.FLEE else 0.0)
 		flee_min = 0.0
 		state = State.PAUSE
-		pause_time = rng.randf_range(1.5, 6.0)
 		_set_walk_call(false)
 		return
 	var next := agent.get_next_path_position()
@@ -679,6 +867,7 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 		_begin_stagger(direction)
 		return
 	play_action(&"Hit_Chest")
+	_jolt_head(direction)
 	flee_from = attacker_pos
 	phone_mode = false
 	match role:
@@ -699,7 +888,17 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 					_begin_gawk()
 
 
-func _begin_flee() -> void:
+## Auftrag 56: Der Kopf geht mit dem Schlag (Haken zur Seite, Aufwärtshaken nach oben, Überhand nach unten), `direction` in der Welt.
+func _jolt_head(direction: Vector3) -> void:
+	if skeleton == null or not direction.is_finite():
+		return
+	var d := (skeleton.global_basis.orthonormalized().inverse() * direction).limit_length(1.0)
+	_jolt = Vector3(clampf(d.y * 1.0 + 0.12, -0.6, 0.75), d.x * 0.95, -d.x * 0.4)
+	_jolt_t = 0.0
+
+
+func _begin_flee(shots := false) -> void:
+	motion.begin_flee(shots)
 	_stop_all()
 	state = State.FLEE
 	state_time = 0.0
@@ -707,7 +906,7 @@ func _begin_flee() -> void:
 	flee_left = Balance.FLEE_TIME
 	if flee_min <= 0.0 and flee_from != Vector3.ZERO:
 		# Wer auf der Fahrbahn erschrickt (außerhalb des Gehweg-Netzes), flieht mit Zielwahl und Fortschrittswache bis auf den Gehweg und weiter
-		var np := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, global_position)
+		var np := NavPoints.closest(get_world_3d().navigation_map, global_position)
 		if _flat_dist(np, global_position) > 0.5:
 			flee_min = 30.0
 	_pick_target(rng.randf_range(25.0, 45.0))
@@ -749,9 +948,14 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
 	_leave_seat_now()
+	var same := state == State.ORDER and agent.navigation_layers == NAV_ALL and agent.target_position.distance_squared_to(p) < 0.25
 	order_target = p
 	order_speed = speed
-	agent.target_position = p
+	_road_to = Vector3.INF if state != State.ORDER else _road_to
+	# Aufträge kommen oft jede halbe Sekunde neu: Steht das Ziel noch am selben Platz, bleibt der Weg (jede Suche kostet rund 1 ms)
+	if not same or agent.is_navigation_finished():
+		agent.navigation_layers = NAV_ALL
+		agent.target_position = p
 	state = State.ORDER
 	state_time = 0.0
 	wander_time = 0.0
@@ -789,7 +993,7 @@ func stand_still(with_phone := false) -> void:
 	if with_phone:
 		begin_act("phone")
 	else:
-		_next_act()
+		_next_act(role == "civil")          # Auftrag 56: wer stehen bleiben soll, geht nicht als Erstes zur nächsten Bank
 
 
 func _do_stand(delta: float) -> void:
@@ -873,15 +1077,33 @@ func _do_order(delta: float) -> void:
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
+	if not own and _must_wait(dir, delta):
+		tv = Vector3.ZERO                    # am Bordstein oder vor dem Gleis (Auftrag 56)
+	elif not own:
+		tv = _sidestep(tv, delta)
 	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
 	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)
+	var was := global_position
 	_slide()
+	_curb_help(was, tv, delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
 		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
+
+
+## Kommt jemand mit Ziel nicht vom Fleck (Pfosten, Mülltonne, parkendes Auto genau in der Linie), geht er kurz schräg daran vorbei.
+func _sidestep(tv: Vector3, delta: float) -> Vector3:
+	if _side_t < 0.0:
+		_side_t = minf(_side_t + delta, 0.0)
+		return tv.rotated(Vector3.UP, _side_a)
+	_side_t = _side_t + delta if speed_now < 0.25 * tv.length() else maxf(_side_t - 2.0 * delta, 0.0)
+	if _side_t > 0.5:
+		_side_t = -0.6
+		_side_a = 1.25 if _side_a <= 0.0 else -1.25      # abwechselnd links und rechts
+	return tv
 
 
 func _do_fight(delta: float) -> void:
@@ -892,6 +1114,7 @@ func _do_fight(delta: float) -> void:
 		state = State.PAUSE
 		pause_time = 2.0
 		return
+	var was := global_position
 	var to := pl.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
@@ -900,6 +1123,7 @@ func _do_fight(delta: float) -> void:
 	if moving:
 		if path_timer <= 0.0:
 			path_timer = 0.3
+			agent.navigation_layers = NAV_ALL
 			agent.target_position = pl.global_position
 		var next := agent.get_next_path_position()
 		var d2 := next - global_position
@@ -912,6 +1136,8 @@ func _do_fight(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
 	_slide()
+	if moving:
+		_curb_help(was, velocity if Vector2(velocity.x, velocity.z).length() > 0.6 else to.normalized() * 3.0, delta)
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	_face(yaw_to(pl.global_position), delta, 10.0)
 	_set_move_anim(speed_now)
@@ -956,6 +1182,16 @@ func _update_look(delta: float) -> void:
 					want_w = 1.0
 					target_known = true
 		twist_want = 0.0
+		if state == State.FLEE:
+			# Auf der Flucht schaut man nach vorn und ab und zu über die Schulter (Auftrag 56)
+			target_known = true
+			want_w = 0.0
+			if motion.look_back > 0.0 and flee_from != Vector3.ZERO:
+				var side := 1.0 if wrapf(yaw_to(flee_from) - look_yaw, -PI, PI) >= 0.0 else -1.0
+				want_yaw = side * FiguresBalance.LOOK_BACK_YAW
+				want_pitch = 0.0
+				want_w = 1.0
+				twist_want = side * FiguresBalance.LOOK_BACK_TWIST
 		if not target_known and state in [State.STAND, State.PAUSE, State.WANDER, State.SIT]:
 			# ab und zu umsehen
 			var gp: Array = IdleActs.glance(act) if state == State.STAND else [1.5, 5.0, 0.9]
@@ -965,7 +1201,7 @@ func _update_look(delta: float) -> void:
 				var width: float = gp[2]
 				glance_yaw = rng.randf_range(-width, width) if rng.randf() < 0.7 else 0.0
 				glance_pitch = rng.randf_range(-0.15, 0.2)
-			want_yaw = glance_yaw if state != State.WANDER else glance_yaw * 0.3
+			want_yaw = glance_yaw if state != State.WANDER or cross.get("phase", "") == "wait" else glance_yaw * 0.3
 			want_pitch = glance_pitch
 			want_w = 0.85
 			# Wer sich umsieht, dreht den Oberkörper ein Stück mit (Teil des Blicks)
@@ -974,12 +1210,18 @@ func _update_look(delta: float) -> void:
 			want_yaw -= twist_want
 		if phone_mode and state == State.STAND:
 			want_w = 0.0
-	look_w = move_toward(look_w, want_w, delta * 2.5)
+	look_w = move_toward(look_w, want_w, delta * (6.0 if state == State.FLEE else 2.5))
 	look_yaw_cur = lerp_angle(look_yaw_cur, want_yaw, clampf(delta * 5.0, 0.0, 1.0))
 	look_pitch_cur = lerpf(look_pitch_cur, want_pitch, clampf(delta * 5.0, 0.0, 1.0))
 	look_pose.weight = look_w
 	look_pose.yaw = look_yaw_cur
 	look_pose.pitch = look_pitch_cur
+	if _jolt_t < JOLT_TIME:
+		_jolt_t += delta
+		# schnell herum, langsam zurück
+		look_pose.jolt = _jolt * smoothstep(0.0, 0.07, _jolt_t) * (1.0 - smoothstep(0.12, JOLT_TIME, _jolt_t))
+	elif look_pose.jolt != Vector3.ZERO:
+		look_pose.jolt = Vector3.ZERO
 	# Idle-Variante (Gesten) wechselt ab und zu weich
 	idle_var_timer -= delta
 	if idle_var_timer <= 0.0:
@@ -1055,21 +1297,40 @@ func _thaw_far() -> void:
 ## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
 func _update_lod(delta: float) -> void:
 	if anim_tree == null or not anim_tree.active:
+		_skeleton_manual(false)
 		return
+	_skeleton_manual(true)
 	lod_timer -= delta
 	if lod_timer <= 0.0:
 		lod_timer = 0.5
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
-			var d := cam.global_position.distance_to(global_position)
+			var off := global_position - cam.global_position
+			var d := off.length()
 			cam_dist = d
 			lod_every = 1 if d < 20.0 else (2 if d < 38.0 else (4 if d < 65.0 else 8))
+			# Auftrag 56: weit außerhalb des Blicks reicht die nächste Stufe; dort wird öfter nachgesehen, falls der Spieler sich umdreht
+			if d > UNSEEN_DIST and off.dot(-cam.global_transform.basis.z) < d * UNSEEN_DOT:
+				lod_every = maxi(lod_every, UNSEEN_EVERY)
+				lod_timer = 0.1
 	anim_acc += delta
 	lod_tick += 1
 	if lod_tick >= lod_every:
 		lod_tick = 0
 		anim_tree.advance(anim_acc)
+		skeleton.advance(anim_acc)
 		anim_acc = 0.0
+
+
+## Leistung (Auftrag 56): Die Aufsätze des Skeletts (Haltung, Blick, Arme …) laufen nur zusammen mit der Animation. Im Takt der Engine
+## rechnete jede Figur ihr Skelett zweimal je Bild, ferne trotz seltenerer Animation in jedem Bild. Ohne Animation (Ragdoll, liegend)
+## gilt wieder der Takt der Engine.
+func _skeleton_manual(on: bool) -> void:
+	if skeleton == null:
+		return
+	var want := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	if skeleton.modifier_callback_mode_process != want:
+		skeleton.modifier_callback_mode_process = want
 
 
 ## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
@@ -1124,6 +1385,7 @@ func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
 	var prev: Dictionary = prev_pose if from_stagger else {}
 	var base := Vector3(stagger_vel.x, 0.0, stagger_vel.z) if from_stagger else Vector3.ZERO
 	anim_tree.active = false
+	_skeleton_manual(false)
 	if not from_stagger:
 		base = impulse_velocity
 	Ragdoll.start(ragdoll, skeleton, prev, dt, base)
@@ -1167,7 +1429,7 @@ func _do_ragdoll(delta: float) -> void:
 		knocked_out = true
 		return
 	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
-	if can_get_up_always or rng.randf() < 0.65:
+	if can_get_up_always or tripped or rng.randf() < 0.65:
 		_begin_getup()       # blendet aus jeder Lage (auch aus einem Knoten) in die saubere Liegepose und steht auf
 	else:
 		if clean:
@@ -1296,6 +1558,11 @@ func _do_getup(delta: float) -> void:
 		blend.seq_time = -1.0
 		blend.seq = []
 		blend.snapshot.clear()
+		if tripped:
+			# nur gestolpert: weiter rennen
+			tripped = false
+			_begin_flee()
+			return
 		# Verärgert weglaufen
 		health = Balance.PED_HEALTH * 0.6
 		state = State.PAUSE
@@ -1325,7 +1592,7 @@ func _fade_and_respawn() -> void:
 	blend.seq_time = -1.0
 	blend.seq = []
 	var map := get_world_3d().navigation_map
-	var p := NavPoints.random_point(map)
+	var p := NavPoints.random_point_near(map, global_position, 60.0, 200.0)       # Auftrag 56: in der Nähe, nicht irgendwo auf der Karte
 	global_position = p
 	collision_layer = 8
 	anim_tree.active = true
@@ -1361,8 +1628,9 @@ func _caps() -> Dictionary:
 
 
 ## Nächsten Zeitvertreib wählen (Kunden, Dealer, Polizisten im Stehen).
-func _next_act() -> void:
-	_start_act(IdleActs.pick(role, rng, _caps(), act))
+## `stay` lässt weg, wofür man erst irgendwohin gehen müsste (Bank, Wand).
+func _next_act(stay := false) -> void:
+	_start_act(IdleActs.pick(role, rng, {"coffee": String(look.get("carry", "")) == "coffee"} if stay else _caps(), act))
 
 
 func _start_act(act_name: String) -> void:
@@ -1475,7 +1743,7 @@ func _update_layers(delta: float) -> void:
 	_update_hands_layer(delta, live)
 	if not live:
 		return
-	layers.want_twist = twist_want if state == State.STAND else 0.0
+	layers.want_twist = twist_want if state == State.STAND or state == State.FLEE else 0.0
 	layers.step(delta)
 	# Anlehnen: weich hinein und wieder heraus
 	if act != "lean":
@@ -1775,6 +2043,11 @@ func zone_of(hit_pos: Vector3) -> String:
 
 ## Figuren, die das Spiel braucht, nehmen keinen Schaden und lassen sich nicht bedrohen: Hein (Gruppe `dealer`), der
 ## Waffenhändler (`arms_dealer`) und alle in der Gruppe `protected` (Kontakte der Missionen).
+## Steht auf eigenen Beinen (nicht am Fallen, Liegen oder Aufstehen)? Nur dann schiebt ein Schlag die Figur (Auftrag 56).
+func on_feet() -> bool:
+	return not dead and not (state in [State.RAGDOLL, State.GETUP, State.KO, State.STAGGER, State.DEAD, State.SIT])
+
+
 func is_protected() -> bool:
 	return is_in_group("dealer") or is_in_group("arms_dealer") or is_in_group("protected")
 
@@ -2007,7 +2280,7 @@ func panic(from_pos: Vector3) -> void:
 	_stop_all()
 	phone_mode = false
 	flee_from = from_pos
-	_begin_flee()
+	_begin_flee(true)
 
 
 ## Polizei: zielt mit gestreckten Armen auf einen Punkt (bleibt stehen, dreht sich dorthin). Aufgehoben durch `go_to`/`stand_still`.
@@ -2056,19 +2329,14 @@ func _update_hands_layer(delta: float, live: bool) -> void:
 	hands_layer.active = live and hands_layer.weight > 0.002
 
 
-## Pistole in der rechten Hand (nur sichtbar beim Zielen) samt Mündungsfeuer. Für Polizisten.
-func build_gun() -> void:
-	if gun_prop != null or skeleton == null:
-		return
-	gun_prop = BoneAttachment3D.new()
-	gun_prop.name = "Pistole"
-	gun_prop.bone_name = "DEF-hand.R"
-	skeleton.add_child(gun_prop)
-	# Etwas größer als echt (wie die Pistole in der Hand des Spielers): Aus ein paar Metern war sie zwischen den Händen kaum zu sehen.
-	var holder := Node3D.new()
-	holder.name = "Halter"
-	holder.scale = Vector3.ONE * GUN_PROP_SCALE
-	gun_prop.add_child(holder)
+static var _shared_gun: ArrayMesh
+static var _shared_flash: SphereMesh
+
+
+## Die Dienstpistole als ein Mesh mit drei Flächen, für alle gemeinsam (Auftrag 56: vorher zehn eigene Netze je Beamtem).
+static func _gun_mesh() -> ArrayMesh:
+	if _shared_gun != null:
+		return _shared_gun
 	# Rahmen der Handknochens: Lauf nach +Y, oben +Z, Seite X. Schlitten dunkel, Griffstück heller, Mündung als dunkles Ende.
 	var slide_mat := StandardMaterial3D.new()
 	slide_mat.albedo_color = Color(0.1, 0.105, 0.12)
@@ -2092,28 +2360,65 @@ func build_gun() -> void:
 		[Vector3(0.008, 0.012, 0.014), Vector3(0, 0.185, 0.054), frame_mat],   # Korn
 		[Vector3(0.022, 0.014, 0.01), Vector3(0, 0.0, 0.054), frame_mat],      # Kimme
 	]
-	for part in parts:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = part[0]
-		mi.mesh = bm
-		mi.material_override = part[2]
-		mi.position = part[1]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(mi)
+	var out := ArrayMesh.new()
+	for m in [slide_mat, frame_mat, dark_mat]:
+		var pos := PackedVector3Array()
+		var nrm := PackedVector3Array()
+		var idx := PackedInt32Array()
+		for part in parts:
+			if part[2] != m:
+				continue
+			var bm := BoxMesh.new()
+			bm.size = part[0]
+			var a := bm.get_mesh_arrays()
+			var base := pos.size()
+			for v in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				pos.append(v + (part[1] as Vector3))
+			nrm.append_array(a[Mesh.ARRAY_NORMAL])
+			for i in (a[Mesh.ARRAY_INDEX] as PackedInt32Array):
+				idx.append(i + base)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_INDEX] = idx
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, m)
+	_shared_gun = out
+	return out
+
+
+## Pistole in der rechten Hand (nur sichtbar beim Zielen) samt Mündungsfeuer. Für Polizisten.
+func build_gun() -> void:
+	if gun_prop != null or skeleton == null:
+		return
+	gun_prop = BoneAttachment3D.new()
+	gun_prop.name = "Pistole"
+	gun_prop.bone_name = "DEF-hand.R"
+	skeleton.add_child(gun_prop)
+	# Etwas größer als echt (wie die Pistole in der Hand des Spielers): Aus ein paar Metern war sie zwischen den Händen kaum zu sehen.
+	var holder := Node3D.new()
+	holder.name = "Halter"
+	holder.scale = Vector3.ONE * GUN_PROP_SCALE
+	gun_prop.add_child(holder)
+	var gun := MeshInstance3D.new()
+	gun.mesh = _gun_mesh()
+	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(gun)
 	gun_flash = Node3D.new()
 	gun_flash.position = Vector3(0, 0.22, 0.03)
 	var fm := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.05
-	sm.height = 0.1
-	sm.radial_segments = 6
-	sm.rings = 3
-	fm.mesh = sm
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.albedo_color = Color(1.0, 0.85, 0.45)
-	fm.material_override = fmat
+	if _shared_flash == null:
+		_shared_flash = SphereMesh.new()
+		_shared_flash.radius = 0.05
+		_shared_flash.height = 0.1
+		_shared_flash.radial_segments = 6
+		_shared_flash.rings = 3
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color(1.0, 0.85, 0.45)
+		_shared_flash.material = fmat
+	fm.mesh = _shared_flash
 	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gun_flash.add_child(fm)
 	var li := OmniLight3D.new()
@@ -2289,9 +2594,11 @@ func _drop_phone() -> void:
 	rb.global_position = hand
 	rb.linear_velocity = Vector3(rng.randf_range(-0.6, 0.6), 0.8, rng.randf_range(-0.6, 0.6))
 	rb.angular_velocity = Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+	var rb_id := rb.get_instance_id()
 	get_tree().create_timer(GoreBalance.DROP_PHONE_LIFETIME).timeout.connect(func() -> void:
-		if is_instance_valid(rb):
-			rb.queue_free())
+		var fallen := instance_from_id(rb_id) as Node
+		if fallen != null:
+			fallen.queue_free())
 	Events.send("ped_dropped", {"ped": self, "kind": "phone", "pos": hand})
 
 

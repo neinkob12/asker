@@ -36,6 +36,8 @@ var _clock := 0.0
 var _cooldown: Dictionary = {}            # Instanz-ID -> Zeit, bis zu der dieser Passant nicht noch einmal anruft
 var _report_times: Array[float] = []
 var _in_shop := false
+var _foot_key := "foot"                   # Auftrag 56 (`home`): Umziehen ändert die Beschreibung zu Fuß
+var _foot_text := "zu Fuß"
 var _next_car_at := 0.0
 var _next_block_at := 0.0
 var _resp_t := 0.0
@@ -62,13 +64,21 @@ func setup(g: Node) -> void:
 		hud.setup(game.player.camera)
 	if game.get("patrol") != null:
 		game.patrol.keep_fn = func() -> bool: return level > 0
+		_setup_reserve(game.patrol.reserve)
 	Events.on("crime", _on_crime)
 	Events.on("carjack_police_called", _on_carjack_call)
 	Events.on("vehicle_entered", _on_vehicle_entered)
+	Events.on("traffic_crew_out", _on_crew_out)
 	Events.on("vehicle_burning", _on_burning)
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_entered)
 	Events.on("shop_left", _on_shop_left)
+	Events.on("home_entered", _on_shop_entered)       # Auftrag 56 (`home`): die eigene Wohnung ist ein Versteck wie ein Laden
+	Events.on("home_left", _on_shop_left)
+	Events.on("wanted_cool", _on_cool)
+	Events.on("player_outfit", _on_outfit)
+	Events.on("phone_opened", _on_phone_opened)          # Auftrag 56: die Sterne rücken neben das Handy
+	Events.on("phone_closed", _on_phone_closed)
 	GameState.arrested.connect(_on_arrested)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: clear("gave_up"))
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
@@ -76,14 +86,46 @@ func setup(g: Node) -> void:
 	print("Fahndung: bereit (Zeugen %s, Wagen %s, Rettung %s, Feuerwehr %s)" % [B.WITNESSES_ENABLED, B.CARS_ENABLED, B.EMS_ENABLED, B.FIRE_ENABLED])
 
 
+## Auftrag 56: Sanitäter und Feuerwehrleute stehen fertig im Vorrat der Streife (`figure_reserve.gd`).
+func _setup_reserve(reserve: Node) -> void:
+	if reserve == null or game.get("peds") == null:
+		return
+	reserve.call("add_kind", "sanitaeter", game.peds, B.EMS_RESERVE if B.EMS_ENABLED else 0, "civil", 70000, _dress_crew.bind(true))
+	reserve.call("add_kind", "feuerwehr", game.peds, B.FIRE_RESERVE if B.FIRE_ENABLED else 0, "civil", 71000, _dress_crew.bind(false))
+	reserve.connect("returned", func(o: Pedestrian) -> void:
+		for u in units:
+			(u.get("officers", []) as Array).erase(o)
+			(u.get("crew", []) as Array).erase(o))
+
+
+## Mannschaft zurück in den Vorrat.
+func _crew_home(u: Dictionary) -> void:
+	var patrol := _patrol()
+	for c in (u.get("crew", []) as Array).duplicate():
+		if not is_instance_valid(c):
+			continue
+		if patrol != null and patrol.reserve != null:
+			patrol.reserve.give(c)
+		else:
+			(c as Node).queue_free()
+	u["crew"] = []
+
+
 func _exit_tree() -> void:
 	Events.off("crime", _on_crime)
 	Events.off("carjack_police_called", _on_carjack_call)
 	Events.off("vehicle_entered", _on_vehicle_entered)
+	Events.off("traffic_crew_out", _on_crew_out)
 	Events.off("vehicle_burning", _on_burning)
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("shop_entered", _on_shop_entered)
 	Events.off("shop_left", _on_shop_left)
+	Events.off("home_entered", _on_shop_entered)
+	Events.off("home_left", _on_shop_left)
+	Events.off("wanted_cool", _on_cool)
+	Events.off("player_outfit", _on_outfit)
+	Events.off("phone_opened", _on_phone_opened)
+	Events.off("phone_closed", _on_phone_closed)
 
 
 # ====================================================================================================== Hilfen
@@ -112,7 +154,7 @@ func _nav_point(p: Vector3) -> Vector3:
 	var map := _nav_map()
 	if map == RID():
 		return p
-	return NavigationServer3D.map_get_closest_point(map, p)
+	return NavPoints.closest_any(map, p)          # auch auf der Fahrbahn (Auftrag 56)
 
 
 func _nav_map() -> RID:
@@ -139,7 +181,7 @@ func signature() -> Dictionary:
 		var m: Node = game.get("riding").mounted if game.get("riding") != null else null
 		var id := m.get_instance_id() if m != null else 0
 		return {"key": "veh:%d" % id, "on_foot": false, "model": "Rad", "color_name": "", "text": "auf einem Rad"}
-	return {"key": "foot", "on_foot": true, "model": "", "color_name": "", "text": "zu Fuß"}
+	return {"key": _foot_key, "on_foot": true, "model": "", "color_name": "", "text": _foot_text}
 
 
 static func color_name(c: Color) -> String:
@@ -316,8 +358,83 @@ func _on_vehicle_entered(d: Dictionary) -> void:
 		return
 	_note_crime_place(_player_pos())
 	_add_heat(B.EMERGENCY_THEFT_POINTS)
+	if kind == "police" and int(info.get("crew", 0)) > 0 and level < B.POLICE_THEFT_LEVEL:
+		set_heat(float(B.STAR_AT[B.POLICE_THEFT_LEVEL - 1]) + 2.0)
 	_toast("Einsatzwagen geklaut. Die Leitstelle hat den Wagen auf dem Schirm.", "bad")
 	_set_description(signature())
+
+
+## Die Besatzung eines Einsatzwagens steigt aus, weil der Spieler ihn nimmt, rammt oder bedroht (Auftrag 56, `TrafficSystem._crew_out`).
+## Beamte in Uniform kommen an beiden Seiten heraus, ziehen und rufen Verstärkung; Feuerwehrleute gehen auf den Dieb los, Sanitäter
+## weichen zurück. Niemand davon ist ein gewöhnlicher Passant.
+func _on_crew_out(d: Dictionary) -> void:
+	var patrol := _patrol()
+	if not enabled or patrol == null or not patrol.enabled:
+		return
+	d["claimed"] = true
+	var xf: Transform3D = d["xf"]
+	var kind := String(d["kind"])
+	var reason := String(d["reason"])
+	var u := {}
+	for x in units:
+		if x["veh"] == d["veh"]:
+			u = x
+	if kind != "police":
+		_loose_crew_out(d, xf, kind)
+		return
+	var team := String(d["model"]) == TrafficBalance.TEAM_MODEL
+	var out: Array = []
+	for k in int(d["count"]):
+		var o := patrol.add_officer_at(_door_at(xf, float(d["hl"]), float(d["hw"]), k), false, B.TEAM_LIMIT, "einsatzzug" if team else "beamter")
+		if o == null:
+			break
+		o.look_yaw = o.yaw_to(_player_pos())
+		out.append(o)
+		stats["officers_out"] += 1
+	if not u.is_empty():
+		u["exits"] = []
+		(u["officers"] as Array).append_array(out)
+		if String(u["state"]) == "going":
+			u["state"] = "arrived"
+			u["arr_t"] = _clock
+	if reason == "ram":
+		_remember_player()
+		patrol.on_crime("assault", xf.origin)
+		if not patrol.chasing:
+			patrol.attack_on_crew(0.0)
+	else:
+		_remember_player()
+		patrol.attack_on_crew(B.CREW_HOSTILE)
+		if reason == "threat":
+			_add_heat(B.EMERGENCY_THEFT_POINTS)
+
+
+## Türen auf beiden Seiten: gerade Nummern an der Fahrerseite (links), ungerade rechts, weitere nach hinten versetzt.
+func _door_at(xf: Transform3D, hl: float, hw: float, k: int) -> Vector3:
+	return xf * Vector3((hw + 0.75) * (-1.0 if k % 2 == 0 else 1.0), 0.1, -hl * 0.12 + floorf(k * 0.5) * 1.1)
+
+
+func _loose_crew_out(d: Dictionary, xf: Transform3D, kind: String) -> void:
+	var patrol := _patrol()
+	for k in mini(int(d["count"]), 2):
+		var c := patrol.reserve.take("sanitaeter" if kind == "ambulance" else "feuerwehr", _nav_point(_door_at(xf, float(d["hl"]), float(d["hw"]), k)))
+		c.look_yaw = c.yaw_to(_player_pos())
+		c.confront(_player_pos(), kind == "fire")
+		_loose.append({"ped": c, "until": _clock + B.CREW_LOOSE_TIME})
+
+
+## Leute ohne Wagen gehen zurück in den Vorrat, sobald ihre Zeit um ist und der Spieler sie nicht mehr vor sich hat.
+func _tick_loose() -> void:
+	for e in _loose.duplicate():
+		var ref: Variant = e["ped"]
+		if not is_instance_valid(ref):
+			_loose.erase(e)
+			continue
+		var c: Pedestrian = ref
+		if _clock < float(e["until"]) or _flat(c.global_position, _player_pos()) < 45.0:
+			continue
+		_loose.erase(e)
+		_patrol().reserve.give(c)
 
 
 func _on_carjack_call(d: Dictionary) -> void:
@@ -389,7 +506,14 @@ func _update_level() -> void:
 
 
 ## Alles auf Anfang: Wert 0, Wagen fahren ab, Verstärkung geht (Festnahme, Aufgeben, Spielstart, Testmenü).
-func clear(_why := "") -> void:
+func clear(why := "") -> void:
+	if why == "arrest" or why == "gave_up":
+		# Schnitt (Blende): Die Streife hat ihre Leute schon weggeschickt, sie gelten als wieder eingestiegen
+		for u in units:
+			if String(u["role"]) in ["patrol", "block"] and String(u["state"]) in ["arrived", "boarding", "resume"] and u["veh"] != null:
+				(u["veh"] as TrafficVeh).crew = 2
+				u["officers"] = []
+				u["exits"] = []
 	heat = 0.0
 	description = {}
 	var old := level
@@ -409,10 +533,11 @@ func _stand_down() -> void:
 		patrol.search_left = 0.0
 		if patrol.chasing:
 			patrol.end_chase()
-		patrol.dismiss_reinforcements()
-	for u in units.duplicate():
+	for u in units.duplicate():                  # erst einsteigen lassen, wer einen Wagen hat, dann geht der Rest zu Fuß
 		if String(u["role"]) in ["patrol", "block"]:
 			_release_unit(u)
+	if patrol != null:
+		patrol.dismiss_reinforcements()
 
 
 func _on_arrested(_grams: int, _money: float) -> void:
@@ -423,8 +548,31 @@ func _on_arrested(_grams: int, _money: float) -> void:
 		_toast("Festnahme bei Fahndungsstufe %d: Ware und ein Teil des Geldes sind weg." % lv, "loss")
 
 
+func _on_phone_opened(d: Dictionary) -> void:
+	if hud != null:
+		hud.shift_by(float(d.get("width", 0.0)))
+
+
+func _on_phone_closed(_d: Dictionary) -> void:
+	if hud != null:
+		hud.shift_by(0.0)
+
+
 func _on_shop_entered(_d: Dictionary) -> void:
 	_in_shop = true
+
+
+## Auftrag 56 (`home`): Schlafen, Duschen, Umziehen ohne Sichtkontakt lassen die Fahndung abkühlen.
+func _on_cool(d: Dictionary) -> void:
+	heat = maxf(heat - maxf(float(d.get("amount", 0.0)), 0.0), 0.0)
+	_update_level()
+
+
+## Auftrag 56 (`home`): neue Kleidung. In der ersten (`first`) bleibt alles beim Alten.
+func _on_outfit(d: Dictionary) -> void:
+	var first := bool(d.get("first", true))
+	_foot_key = "foot" if first else "foot:%s" % d.get("id", "")
+	_foot_text = "zu Fuß" if first else "zu Fuß, %s" % d.get("text", "")
 
 
 func _on_shop_left(_d: Dictionary) -> void:
@@ -478,6 +626,7 @@ func _tick_level(delta: float) -> void:
 
 
 var _last_seen_t := -99.0
+var _loose: Array = []                   # [{ped, until}]: Sanitäter und Feuerwehrleute, deren Wagen weg ist (Auftrag 56)
 
 
 # ====================================================================================================== Reaktion der Polizei
@@ -523,7 +672,7 @@ func _tick_response(delta: float) -> void:
 		if (role == "patrol" and int(B.CARS_BY_LEVEL[clampi(level, 0, 5)]) == 0) or (role == "block" and int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)]) == 0):
 			if float(u.get("low_since", -1.0)) < 0.0:
 				u["low_since"] = _clock
-			elif _clock - float(u["low_since"]) > B.CAR_LEAVE_AFTER and String(u["state"]) != "leaving":
+			elif _clock - float(u["low_since"]) > B.CAR_LEAVE_AFTER and not (String(u["state"]) in GONE_STATES):
 				_release_unit(u)
 		else:
 			u["low_since"] = -1.0
@@ -532,7 +681,15 @@ func _tick_response(delta: float) -> void:
 func _count_units(role: String) -> int:
 	var n := 0
 	for u in units:
-		if String(u["role"]) == role and String(u["state"]) != "leaving":
+		if String(u["role"]) == role and not (String(u["state"]) in GONE_STATES):
+			n += 1
+	return n
+
+
+func _count_teams() -> int:
+	var n := 0
+	for u in units:
+		if bool(u.get("team", false)) and String(u["state"]) in ["going", "arrived", "resume"]:
 			n += 1
 	return n
 
@@ -547,20 +704,21 @@ func _surround_target() -> Vector3:
 
 
 ## Ein Streifenwagen fährt von einer Einfahrt am Rand zu `target`. Gibt die Einheit zurück oder null.
-func dispatch_patrol_car(target: Vector3) -> Dictionary:
+func dispatch_patrol_car(target: Vector3, team := false) -> Dictionary:
 	var traffic := _traffic()
 	if traffic == null or not B.CARS_ENABLED:
 		return {}
 	_serial += 1
-	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial})
+	var want_team := _count_teams() < int(B.TEAMS_BY_LEVEL[clampi(level, 0, 5)])
+	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial, "team": team or want_team})
 	if v == null:
 		return {}
-	var u := {"role": "patrol", "veh": v, "state": "going", "t0": _clock, "target": target, "officers": [], "low_since": -1.0}
+	var u := {"role": "patrol", "team": v.model == TrafficBalance.TEAM_MODEL, "veh": v, "state": "going", "t0": _clock, "target": target, "officers": [], "low_since": -1.0}
 	units.append(u)
 	stats["cars_sent"] += 1
 	Events.send("emergency_dispatched", {"kind": "police", "pos": target})
 	if v.node != null:
-		Events.send("marker_add", {"id": "wanted:car:%d" % _serial, "node": v.node, "label": "Streife", "kind": "police"})
+		Events.send("marker_add", {"id": "wanted:car:%d" % _serial, "node": v.node, "label": "Einsatzzug" if bool(u["team"]) else "Streife", "kind": "police"})
 		u["marker"] = "wanted:car:%d" % _serial
 	return u
 
@@ -575,8 +733,7 @@ func dispatch_block() -> Dictionary:
 		return {}
 	var pl := _player_pos()
 	var cands: Array = []
-	for lane in net.sinks:
-		var p2: Vector2 = net.pos_at(lane, maxf(2.0, net.length[lane] - B.BLOCK_BACK))
+	for p2: Vector2 in (traffic.get("sim") as TrafficSim).exit_points(B.BLOCK_BACK):      # Auftrag 56: auch Straßen in der Nähe, nicht nur der Kartenrand
 		var p3 := Vector3(p2.x, 0.0, p2.y)
 		if _flat(p3, pl) < B.BLOCK_MIN_PLAYER:
 			continue
@@ -601,16 +758,120 @@ func dispatch_block() -> Dictionary:
 	return u
 
 
+## Zustände, in denen eine Einheit nicht mehr zum Einsatz zählt: steigt ein und fährt heim, fährt heim, leer stehen gelassen.
+const GONE_STATES := ["leaving", "boarding", "empty"]
+
+
+## Der Wagen fährt heim. Sind seine Beamten draußen, steigen sie erst ein (Auftrag 56: vorher fuhr er leer davon).
 func _release_unit(u: Dictionary) -> void:
+	if String(u["state"]) in GONE_STATES:
+		return
+	if String(u["state"]) == "arrived" and _begin_boarding(u, false):
+		return
+	_drive_home(u)
+
+
+func _drive_home(u: Dictionary) -> void:
 	var traffic := _traffic()
 	if traffic != null and u["veh"] != null:
+		(u["veh"] as TrafficVeh).door_open = false
 		traffic.emergency_release(u["veh"])
 	u["state"] = "leaving"
-	if String(u["role"]) == "block":
-		for o in u["officers"]:
-			if is_instance_valid(o):
-				(o as Node).set_meta("block", false)
-				(o as Pedestrian).stand_still(false)
+
+
+## Die Beamten dieses Wagens laufen zurück und steigen ein; danach fährt er heim oder (`resume`) dem Gesuchten hinterher. Gibt false
+## zurück, wenn es keinen Wagen mehr gibt, zu dem sie könnten.
+func _begin_boarding(u: Dictionary, resume: bool) -> bool:
+	var v: TrafficVeh = u["veh"]
+	var patrol := _patrol()
+	if v == null or patrol == null or v.state == "wreck" and v.hazard:
+		return false
+	var list: Array = []
+	for o in u["officers"]:
+		if is_instance_valid(o) and (o as Pedestrian).visible and patrol._active(o) and not (o as Pedestrian).shot_down:
+			list.append(o)
+	u["exits"] = []
+	if list.is_empty() and v.crew <= 0:
+		_leave_empty(u)                          # niemand mehr da, der fahren könnte
+		return true
+	for o in list:
+		patrol.let_go(o)
+	u["boarding"] = list
+	u["board_t"] = _clock
+	u["board_go"] = 0.0
+	u["resume"] = resume
+	u["state"] = "resume" if resume else "boarding"
+	return true
+
+
+func _leave_empty(u: Dictionary) -> void:
+	u["state"] = "empty"
+	u["empty_t"] = _clock
+	(u["veh"] as TrafficVeh).horn = false
+	if u.has("marker"):
+		Events.send("marker_remove", {"id": u["marker"]})
+		u.erase("marker")
+
+
+func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
+	var patrol := _patrol()
+	var car := Vector3(v.pos.x, 0.0, v.pos.y)
+	var again := _clock >= float(u["board_go"])
+	if again:
+		u["board_go"] = _clock + 1.2
+	if v.model == TrafficBalance.TEAM_MODEL:
+		v.door_open = true
+	var late := _clock - float(u["board_t"]) > B.BOARD_TIME
+	# Weit weg vom Spieler ruhen Figuren (`stream/actor_lod.gd`): Dort sieht niemand zu, nach ein paar Sekunden sitzen sie drin
+	var away := _clock - float(u["board_t"]) > B.BOARD_AWAY and _flat(car, _player_pos()) > 60.0 and not bool(_traffic().sim.seen_fn.call(v.pos))
+	var rest: Array = []
+	var on_foot := false
+	var i := 0
+	for ref in u["boarding"]:
+		if not is_instance_valid(ref):
+			continue
+		var o: Pedestrian = ref
+		if not o.visible or not patrol._active(o) or o.shot_down:
+			patrol.take_back(o)                  # unterwegs getroffen
+			continue
+		var d := TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, Vector2(o.global_position.x, o.global_position.z), Vector2.RIGHT, 0.3, 0.3)
+		if d < B.BOARD_REACH - 1.2 or (d < B.BOARD_REACH + 3.0 and late) or (away and d < 45.0):
+			(u["officers"] as Array).erase(o)
+			patrol.reserve.give(o)
+			v.crew += 1
+			continue
+		if late:
+			patrol.take_back(o)                  # kommt nicht hin: geht zu Fuß
+			on_foot = true
+			(u["officers"] as Array).erase(o)
+			continue
+		if again:
+			o.go_to(_nav_point(_door_pos(v, i)), B.BOARD_SPEED)
+		rest.append(o)
+		i += 1
+	u["boarding"] = rest
+	if on_foot and level <= 0:
+		patrol.dismiss_reinforcements()
+	if not rest.is_empty() and _flat(car, _player_pos()) < 32.0 and level > 0 and patrol.last_seen:
+		# Er ist wieder da: alle bleiben draußen
+		for o in rest:
+			patrol.take_back(o)
+		u["boarding"] = []
+		u["state"] = "arrived"
+		u["arr_t"] = _clock
+		return
+	if not rest.is_empty():
+		return
+	v.door_open = false
+	if v.crew <= 0:
+		_leave_empty(u)
+	elif bool(u["resume"]) and level > 0 and _traffic().emergency_resume(v, _surround_target()):
+		u["state"] = "going"
+		u["t0"] = _clock
+		u["target"] = last_known
+		stats["resumed"] = int(stats.get("resumed", 0)) + 1
+	else:
+		_drive_home(u)
 
 
 func _unit_gone(u: Dictionary) -> void:
@@ -621,9 +882,16 @@ func _unit_gone(u: Dictionary) -> void:
 		(inc as Dictionary)["since"] = _clock
 	if u.has("marker"):
 		Events.send("marker_remove", {"id": u["marker"]})
-	for c in u.get("crew", []):
-		if is_instance_valid(c):
-			(c as Node).queue_free()
+	for o in u.get("boarding", []):
+		if is_instance_valid(o) and _patrol() != null:
+			_patrol().take_back(o)                   # der Wagen ist weg (geklaut), während sie einsteigen wollten
+	if String(u["role"]) in ["ems", "fire"] and String(u["state"]) != "leaving":
+		for c in (u.get("crew", []) as Array):      # ihr Wagen ist weg: sie bleiben stehen, statt sich in Luft aufzulösen
+			if is_instance_valid(c):
+				(c as Pedestrian).stand_still(false)
+				_loose.append({"ped": c, "until": _clock + B.CREW_LOOSE_TIME * 0.5})
+		u["crew"] = []
+	_crew_home(u)
 	var blanket: Variant = u.get("blanket")
 	if blanket != null and is_instance_valid(blanket):
 		(blanket as Node).queue_free()
@@ -647,7 +915,7 @@ func _door_pos(v: TrafficVeh, k := 0) -> Vector3:
 	# gerade Nummern an der Fahrerseite, ungerade an der Beifahrerseite (hinten versetzt, wenn mehr als zwei)
 	var sign_side := 1.0 if k % 2 == 0 else -1.0
 	var side := Vector2(-v.dir.y, v.dir.x) * sign_side
-	var p := v.pos + side * (v.hw + B.CAR_RELEASE_DISTANCE * 0.4) - v.dir * (0.6 + float(k / 2) * 1.2)
+	var p := v.pos + side * (v.hw + B.CAR_RELEASE_DISTANCE * 0.4) - v.dir * (0.6 + floorf(k * 0.5) * 1.2)
 	return Vector3(p.x, 0.0, p.y)
 
 
@@ -655,6 +923,23 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 	var st := String(u["state"])
 	var role := String(u["role"])
 	_tick_exits(u, v)
+	if st == "boarding" or st == "resume":
+		if role == "block":
+			traffic.keep_block(v)
+		_tick_boarding(u, v)
+		return
+	if st == "empty":
+		# Der leere Wagen steht da, wer will, kann ihn nehmen; weit weg und ungesehen räumt ihn jemand ab
+		if _clock - float(u["empty_t"]) > B.EMPTY_KEEP and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) > 70.0 \
+				and not bool(traffic.sim.seen_fn.call(v.pos)):
+			traffic.sim.remove_vehicle(v, "abandoned")
+		return
+	if st == "going" and role == "patrol" and level > 0 and _clock >= float(u.get("retarget_at", 0.0)):
+		u["retarget_at"] = _clock + B.RETARGET_EVERY
+		if _flat(u["target"], last_known) > B.RETARGET_MOVE + (B.SURROUND_RADIUS if level >= B.SURROUND_FROM_LEVEL else 0.0) and not v.arrived:
+			if traffic.emergency_retarget(v, last_known):
+				u["target"] = last_known
+				stats["retargets"] = int(stats.get("retargets", 0)) + 1
 	if st == "going":
 		if v.arrived or v.state == "wreck":
 			u["state"] = "arrived"
@@ -679,6 +964,17 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 				_release_unit(u)
 		elif _clock - float(u["arr_t"]) > B.CAR_STAY:
 			_release_unit(u)
+		elif level > 0 and _clock - float(u["arr_t"]) > B.RESUME_AFTER and (u.get("exits", []) as Array).is_empty() \
+				and _flat(Vector3(v.pos.x, 0.0, v.pos.y), last_known) > B.RESUME_DISTANCE \
+				and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) > B.RESUME_DISTANCE:
+			_begin_boarding(u, true)
+	if u.has("line_until") and _clock >= float(u["line_until"]):
+		u.erase("line_until")
+		for o in u["officers"]:
+			if is_instance_valid(o) and (o as Node).has_meta("line"):
+				(o as Node).remove_meta("line")
+	if st == "arrived" and v.door_open and (u.get("exits", []) as Array).is_empty() and _clock - float(u["arr_t"]) > 9.0:
+		v.door_open = false
 
 
 ## Rammen (ab `RAM_FROM_LEVEL`): Ein Streifenwagen nahe am fahrenden Spielerauto gibt ihm einen kurzen seitlichen Schubs am Heck
@@ -780,12 +1076,25 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
 	var patrol := _patrol()
 	if patrol == null or not patrol.enabled:
 		return
+	if v.crew <= 0:
+		return
 	var seat := Vector3(v.pos.x, 0.0, v.pos.y)
-	var o := patrol.add_officer_at(seat, String(u["role"]) == "block", B.OFFICERS_MAX)
+	var team := bool(u.get("team", false))
+	if team:
+		seat = _slide_door(v)
+	if team and patrol.reserve.stock("einsatzzug") == 0:
+		return                                   # der zweite Einsatzzug bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel)
+	var o := patrol.add_officer_at(seat, String(u["role"]) == "block", B.TEAM_LIMIT if team else B.OFFICERS_MAX, "einsatzzug" if team else "beamter")
 	if o == null:
 		return
+	v.crew -= 1
 	u["officers"].append(o)
 	stats["officers_out"] += 1
+	if team:
+		if u.has("line_until"):
+			o.set_meta("line", _line_point(u, v, k))
+			o.go_to(o.get_meta("line"), 2.6)
+		return
 	if patrol.chasing:
 		return                                   # die Jagd übernimmt (add_officer_at setzt den Weg)
 	var goal := _door_pos(v, k)
@@ -797,9 +1106,37 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
 	o.go_to(_nav_point(goal), B.EXIT_WALK)
 
 
+## Vor der Schiebetür des Mannschaftswagens (rechte Seite).
+func _slide_door(v: TrafficVeh) -> Vector3:
+	var p := v.pos + TrafficNet.right_of(v.dir) * (v.hw + 0.55) + v.dir * 0.25
+	return Vector3(p.x, 0.0, p.y)
+
+
+## Platz Nummer `k` in der Linie des Einsatzzugs: quer zur Richtung auf den Täter, ein paar Meter vor dem Wagen. Steht er näher, rückt
+## sie an den Wagen heran.
+func _line_point(u: Dictionary, v: TrafficVeh, k: int) -> Vector3:
+	var to: Vector3 = u["line_to"]
+	var d := Vector2(to.x - v.pos.x, to.z - v.pos.y)
+	var dir := d.normalized() if d.length() > 0.5 else v.dir
+	var reach := absf(dir.dot(v.dir)) * v.hl + absf(dir.dot(TrafficNet.right_of(v.dir))) * v.hw
+	var p := v.pos + dir * clampf(d.length() - 4.0, reach + 1.2, reach + B.TEAM_LINE_AHEAD)
+	p += Vector2(-dir.y, dir.x) * (float(k) - float(B.TEAM_SIZE - 1) * 0.5) * B.TEAM_LINE_STEP
+	return _nav_point(Vector3(p.x, 0.0, p.y))
+
+
 func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
 	var patrol := _patrol()
 	if patrol == null or not patrol.enabled:
+		return
+	if bool(u.get("team", false)):
+		# Einsatzzug: Schiebetür auf, einer nach dem anderen heraus, dann eine Linie zum Täter hin
+		v.door_open = true
+		u["line_until"] = _clock + B.TEAM_LINE_TIME
+		u["line_to"] = last_known
+		var team_exits: Array = []
+		for k in B.TEAM_SIZE:
+			team_exits.append({"k": k, "at": _clock + 0.8 + float(k) * B.TEAM_EXIT_STAGGER})
+		u["exits"] = team_exits
 		return
 	if B.EXIT_STAGGERED:
 		var exits: Array = []
@@ -964,10 +1301,8 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 				if is_instance_valid(c) and _flat((c as Node3D).global_position, Vector3(v.pos.x, 0.0, v.pos.y)) > 3.2:
 					near = false
 			if near or _clock - float(u["t_state"]) > B.EMS_RETURN_TIMEOUT:
-				for c in u["crew"]:
-					if is_instance_valid(c):
-						(c as Node).queue_free()
-				u["crew"] = []
+				v.crew += (u["crew"] as Array).size()
+				_crew_home(u)
 				traffic.emergency_release(v)
 				u["state"] = "leaving"
 
@@ -987,18 +1322,12 @@ func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
 	var inc: Dictionary = u["incident"]
 	var target: Variant = inc["target"]
 	var goal := (target as Node3D).global_position if is_instance_valid(target) else Vector3(v.pos.x, 0.0, v.pos.y)
-	var peds_node: Node = game.get("peds")
-	if peds_node == null:
+	var patrol := _patrol()
+	if patrol == null or patrol.reserve == null or game.get("peds") == null:
 		return
+	v.crew = maxi(v.crew - count, 0)
 	for k in count:
-		var c := Pedestrian.new()
-		c.name = "%s%d" % ["Sanitaeter" if ems else "Feuerwehr", _serial * 10 + k]
-		peds_node.add_child(c)
-		c.setup(70000 + _serial * 7 + k)
-		c.global_position = _nav_point(_door_pos(v, k))
-		c.set_meta("crew", true)
-		c.curious = false
-		_dress_crew(c, ems)
+		var c := patrol.reserve.take("sanitaeter" if ems else "feuerwehr", _nav_point(_door_pos(v, k)))
 		var off := Vector3(0.7 * (1.0 if k == 0 else -1.0), 0.0, 0.5)
 		var spot := goal + off if ems else goal + Vector3(3.2 * (1.0 if k == 0 else -1.0), 0.0, 1.5)
 		c.go_to(_nav_point(spot), 2.8)
@@ -1007,6 +1336,8 @@ func _unload_crew(u: Dictionary, v: TrafficVeh) -> void:
 
 ## Warnweste (orange, Feuerwehr rot) und Schrift vorn und hinten.
 func _dress_crew(c: Pedestrian, ems: bool) -> void:
+	c.set_meta("crew", true)
+	c.curious = false
 	var vest := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.4, 0.46, 0.25)
@@ -1117,6 +1448,7 @@ func _physics_process(delta: float) -> void:
 	if _ems_t <= 0.0:
 		_ems_t = B.EMS_SCAN
 		_scan_downed()
+		_tick_loose()
 	_tick_incidents()
 
 
@@ -1131,6 +1463,7 @@ func _process(_delta: float) -> void:
 	if not enabled or hud == null:
 		return
 	_sync_hud()
+	hud.visible = game.get("hud") == null or game.hud.fade_rect.color.a < 0.5          # Auftrag 56: nicht über der Schwarzblende
 	hud.show_arrow = false
 	if level >= B.ARROW_FROM_LEVEL:
 		var pl := _player_pos()
@@ -1171,12 +1504,32 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	add.call("Fahndung", "Streifenwagen rufen", func() -> String:
 		var u := dispatch_patrol_car(_player_pos())
 		return "Streifenwagen unterwegs" if not u.is_empty() else "Kein Platz für einen Wagen")
+	add.call("Fahndung", "Mannschaftswagen rufen", func() -> String:
+		var u := dispatch_patrol_car(_player_pos(), true)
+		return "Mannschaftswagen unterwegs" if not u.is_empty() else "Kein Platz für einen Wagen")
+	add.call("Fahndung", "Streifenwagen zum Fahren", func() -> String:
+		return _give_car("limousine"))
+	add.call("Fahndung", "Mannschaftswagen zum Fahren", func() -> String:
+		return _give_car(TrafficBalance.TEAM_MODEL))
 	add.call("Fahndung", "Rettungswagen rufen", func() -> String:
 		var ped := spawn_injured_near(_player_pos())
 		if ped == null:
 			return "Niemand in der Nähe"
 		report_injured(ped, 0.0)
 		return "Ein Passant liegt verletzt, der Rettungswagen kommt")
+
+
+## Testmenü: ein leerer Polizeiwagen steht vor dem Spieler (fahrbar, mit Blaulicht auf L und Sirene auf K).
+func _give_car(model: String) -> String:
+	var traffic := _traffic()
+	if traffic == null or not game.has_method("spawn_vehicle"):
+		return "Geht gerade nicht"
+	var pl: Node3D = game.get("player")
+	var fwd := -pl.global_transform.basis.z
+	var at := pl.global_position + Vector3(fwd.x, 0.0, fwd.z).normalized() * 6.0
+	var car: Node3D = game.spawn_vehicle(model, TrafficBalance.EM_PAINT["police"], Transform3D(Basis(Vector3.UP, pl.rotation.y + PI * 0.5), at))
+	traffic.stolen.attach(car, "police")
+	return "Der Wagen steht vor dir"
 
 
 ## Legt den nächsten Passanten im Umkreis von 50 m schwer verletzt hin (Testmenü, Prüfungen). Gibt ihn zurück oder null.
@@ -1211,6 +1564,8 @@ func _load(d: Dictionary) -> void:
 	var lk: Array = d.get("last_known", [0.0, 0.0, 0.0])
 	last_known = Vector3(float(lk[0]), float(lk[1]), float(lk[2])) if lk.size() >= 3 else Vector3.ZERO
 	description = (d.get("description", {}) as Dictionary).duplicate()
+	if not (description.has("key") and description.has("text")):      # Auftrag 56: aus einer kaputten Datei
+		description = {}
 	var st: Dictionary = d.get("stats", {})
 	for k in stats:
 		stats[k] = int(st.get(k, stats[k]))

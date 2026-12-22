@@ -10,7 +10,7 @@ vec3 to_linear(vec3 c) {
 }
 
 void fragment() {
-	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
 	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
 	vec3 c = to_linear(COLOR.rgb);
 	ALBEDO = c;

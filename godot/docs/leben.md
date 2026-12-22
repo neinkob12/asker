@@ -13,7 +13,7 @@ scripts/life/ambient/
   life_balance.gd    alle Stellwerte und je Teil ein Schalter (…_ENABLED)
   life_system.gd     das System: lädt die Teile, Takt, Ereignis weather_changed, Testmenü, Spielstand (Abschnitt „life“)
   weather_model.gd   reine Rechnung (RefCounted): Tagesplan aus Welt-Seed und Tag, weiche Übergänge, Nässe, Blitz und Donner
-  rain_fx.gd         Regen: ein GPUParticles3D um die Kamera, gedeckelt (RAIN_MAX_PARTICLES)
+  rain_fx.gd         Regen: ein festes Netz um die Kamera, bewegt in shaders/rain.gdshader (RAIN_MAX_PARTICLES Striche)
   life_sound.gd      Regen-, Wind-, Donner-Töne, play_at() für Einzelklänge (Tauben, Krähen), alles auf den Bussen Ambience/Effects
   umbrellas.gd       Schirme, schneller gehen, Unterstellen an Ladeneingängen
   street_people.gd   Café-Gäste, Gruppen, Raucher, Musiker, Betrunkene, Lieferanten (echte Pedestrian-Figuren)
@@ -53,8 +53,10 @@ Start-Angaben (hinter `--`):
   bei Blitz hellt es kurz auf. Ohne `weather` ist `DayNight` unverändert.
 * **Boden und Wände:** `Mats.set_puddles(puddle, ripples)` (Pfützen als dunklere, glatte Flecken aus Rauschen, Ringe im Regen) und
   `Mats.set_facade_life(lit_share, tv_flicker, wet)` (Fenster, Fernseher, nasse Wände) setzen nur Shader-Parameter.
-* **Regen:** ein `GPUParticles3D` über der Kamera, gestreckte Striche, folgt der Kamera, Zahl nach Regenstärke (`amount_ratio`),
-  hart gedeckelt auf `RAIN_MAX_PARTICLES` (2600). Im Laden und ohne Regen aus (`visible_particles()` = 0).
+* **Regen (Auftrag 56):** ein einziges Netz aus `RAIN_MAX_PARTICLES` (2200) Strichen, das der Vertex-Shader um die Kamera fallen lässt: ein
+  Zeichenaufruf, keine Simulation, kein Schatten. `rain_fx.gd` setzt nur Stärke, Wind, Helligkeit und die nächsten sechs Laternen
+  (`RAIN_LAMP_*`, dort leuchten die Tropfen warm), und nur bei Änderung. Im Laden und ohne Regen aus (`visible_particles()` = 0). Wer die
+  Kamera unter ein Dach stellt (Bahn, Bus), sendet `rain_shelter` mit `{on = true}` und danach `{on = false}`.
 * **Gewitter:** Blitze (`LIGHTNING_ENABLED`) mit Flackern, Donner danach mit Verzögerung nach Entfernung (drei erzeugte Donner).
 * **Ton:** zwei Regenschleifen (leicht, kräftig) werden nach Stärke übergeblendet, dazu die Windschleife. Im Laden und im Auto
   dumpfer (`MUFFLE_INDOOR_DB`, `MUFFLE_CAR_DB`).
@@ -87,7 +89,7 @@ wird verabschiedet. Wer geht, geht erst weit weg (45 m) und wird erst unsichtbar
 
 | Szene | Wann | Was |
 |---|---|---|
-| Café-Gäste | 10 bis 22 Uhr | setzen sich an die Tische draußen (aus der Platzierung: `table` mit `chair` in 1,3 m), mit dem Sitzablauf der Figuren |
+| Café-Gäste | 10 bis 22 Uhr | setzen sich an die Tische draußen (Ladenfronten, Feld `tables`), mit dem Sitzablauf der Figuren |
 | Gesprächsgruppen | 9 bis 1 Uhr | 2 bis 4 im Kreis, Blick zur Mitte, Gesten und Lachen im Takt (`GROUP_LAUGH_EVERY`) |
 | Raucher | 18 bis 3 Uhr | vor Kneipen, Bars, Clubs (Eingang aus `data/shops.json`), Rauchhaltung |
 | Wartende | 8 bis 23 Uhr | stehen am Ladeneingang und sehen aufs Handy oder telefonieren (höchstens 3 gleichzeitig, selten) |
@@ -140,7 +142,7 @@ Tagesplan), „Blitz und Donner“. Gruppe **Leben**: Gesprächsgruppe, Raucher,
 
 Gemessen ohne Bild (Dummy-Renderer, Gewitter am Platz, 8 Figuren des Teils): zusammen etwa 0,2 ms je Bild für alle Teile
 (Wetter und Himmel 0,06 ms, Tauben 0,12 ms, Menschen 0,003 ms; Schirme alle halbe Sekunde 0,3 ms, Planung alle 2 s unter 0,01 ms).
-Der Regen kostet auf der Grafikkarte: ein Teilchensystem, höchstens 2600 Tropfen, nur bei Regen und draußen. Tauben und Menschen
+Der Regen kostet einen Zeichenaufruf mit 2200 schmalen Strichen, nur bei Regen und draußen. Tauben und Menschen
 rechnen nur in der Nähe des Spielers (`PIGEON_ACTIVE_RANGE`, `PEOPLE_RANGE`), nichts wird dauernd neu angelegt.
 
 ## Prüfen

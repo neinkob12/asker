@@ -6,7 +6,7 @@ extends RefCounted
 ## Benannte Orte (Godot-Koordinaten x, z in Metern). Beim Start rastet jeder auf die nächste begehbare Stelle ein.
 const PLACES := {
 	"hinterhof": {"name": "dem Hinterhof an der Westseite", "x": -26.0, "z": 50.0},
-	"ecke": {"name": "der Nordostecke", "x": 21.0, "z": 8.0},
+	"ecke": {"name": "der Nordostecke", "x": 4.5, "z": 11.0},
 }
 
 const MISSIONS := {

@@ -2,35 +2,43 @@ class_name TrafficEmergency
 extends Node3D
 ## Aussehen und Klang eines Einsatzfahrzeugs im Verkehr (Auftrag 55, System `wanted`): Dachbalken mit blau (Streife, Rettung:
 ## blau, Feuerwehr: blau) wechselnd blinkenden Lampen, ein Streifen und eine Aufschrift an der Seite, ein einziges Licht je
-## Fahrzeug (OmniLight3D, wechselt Blau und Rot, nur nachts kräftig) und die Sirene (Tatütata, hergestellt im Code, ein
-## `AudioStreamPlayer3D`). Gehört einem `TrafficBody` und wird von ihm gebaut und getaktet. Lampen und Aufschrift teilen
+## Fahrzeug (OmniLight3D, wechselt Blau und Rot, nur nachts kräftig). Die Sirene (Tatütata, hergestellt im Code, `siren_stream`) spielt
+## `TrafficSirens` für alle Wagen in einem Takt (Auftrag 56). Gehört einem `TrafficBody` und wird von ihm gebaut und getaktet. Lampen und Aufschrift teilen
 ## sich Material und Mesh, damit die Draw Calls klein bleiben.
 
 const FLASH_STEP := 0.09                 # s: ein Schritt des Blitzmusters (Doppelblitz je Seite, dann die andere)
 const FLASH_PATTERN := [1, 0, 1, 0, 2, 0, 2, 0]   # 1 = linke Seite (blau), 2 = rechte Seite, 0 = dunkel
 const FLASH_PERIOD := 0.34               # nur noch Kompatibilität (Prüfungen lesen sie)
+const LIGHT_FADE_FROM := 55.0            # m bis zur Kamera
 const LIGHT_RANGE := 11.0
 const LIGHT_ENERGY := 2.4
 const SIREN_RANGE := 170.0               # m: so weit ist die Sirene zu hören
-const SIREN_UNIT := 30.0                 # m: bis hierher voll laut, danach nimmt es nach und nach ab (bei 100 m rund -10 dB)
-const SIREN_DB := -2.0
-const SIREN_DB_CABIN := -7.0             # im Spielerauto leiser und dumpfer
-const SIREN_CUTOFF_OPEN := 6500.0        # Hz, im Freien
+const SIREN_UNIT := 24.0                 # m: bis hierher voll laut, danach nimmt es nach und nach ab (bei 100 m rund -12 dB)
+const SIREN_DB := -6.0
+const SIREN_DB_CABIN := -12.0            # im Spielerauto leiser und dumpfer
+const SIREN_CUTOFF_OPEN := 4200.0        # Hz, im Freien
 const SIREN_CUTOFF_CABIN := 1500.0       # Hz, im Auto (Scheiben zu)
 const SIREN_RATE := 22050                # Abtastrate der erzeugten Sirene
-const SIREN_SECONDS := 2.0               # Länge einer Schleife (zwei Töne, eine Sekunde je Ton)
+const SIREN_SECONDS := 1.5               # Länge einer Schleife = ein Takt (zwei Töne zu je 0,75 s)
 const SIREN_LOW := 440.0                 # Hz
-const SIREN_HIGH := 587.0
+const SIREN_HIGH := 585.0
 const STRIPE_COLORS := {"police": Color(0.1, 0.22, 0.62), "ambulance": Color(0.9, 0.35, 0.05), "fire": Color(0.95, 0.95, 0.9)}
 const LABELS := {"police": "POLIZEI", "ambulance": "RETTUNG", "fire": "FEUERWEHR"}
 const STRIPE_LENGTH := 1.25              # Länge des Seitenstreifens als Vielfaches der halben Wagenlänge (die Enden der Karosserie verjüngen sich)
 const BAR_LENGTH := 0.3                  # Tiefe des Lichtbalkens (Meter)
 const BAR_SINK := 0.04                   # der Fuß sitzt so tief im Dach (das Dach ist leicht gewölbt)
 static var _roof_cache: Dictionary = {}
+static var _strip_cache: Dictionary = {}     # Streifen je Karosserie, einmal gebaut
 ## Modelle mit eigenem Streifen im Modell (kein aufgesetzter Seitenstreifen) und eigener Höhe der Aufschrift (Löschfahrzeug:
 ## Streifen und Leiter gehören zum Modell `firetruck`, die Aufschrift sitzt über den Rollläden).
-const MODEL_HAS_STRIPE := ["firetruck"]
-const LABEL_HEIGHT := {"firetruck": 2.5}
+const MODEL_HAS_STRIPE := ["firetruck", "mannschaftswagen"]
+const STRIPE_Y := 0.72                   # Mitte des Streifens (Meter über der Straße), auf der Tür
+const LABEL_Z := 0.15
+const LABEL_Z_BY_MODEL := {"mannschaftswagen": 2.12}     # hinter der Schiebetür, auch wenn sie offen steht
+const DOOR_MODEL := {"mannschaftswagen": "res://assets/vehicles/mannschaftswagen_tuer.glb"}   # Schiebetür rechts (Auftrag 56)
+const DOOR_SLIDE := 1.14                 # m, so weit gleitet das Blatt nach hinten
+const DOOR_TIME := 0.7                   # s
+const LABEL_HEIGHT := {"firetruck": 2.5, "mannschaftswagen": 1.13}
 
 static var _siren_stream: AudioStreamWAV
 static var _mat_blue: StandardMaterial3D
@@ -42,35 +50,42 @@ var veh: TrafficVeh
 var _lamps_a: Array[MeshInstance3D] = []   # linke Seite (blau)
 var _lamps_b: Array[MeshInstance3D] = []   # rechte Seite (rot beziehungsweise blau)
 var _light: OmniLight3D
-var _siren: AudioStreamPlayer3D
+var _door: MeshInstance3D                 # Schiebetür (nur Mannschaftswagen)
+var _opening: MeshInstance3D
+var _door_t := 0.0                        # 0 zu .. 1 offen
 var _t := 0.0
 var _siren_on := false
 var _bar_pos := Vector3.ZERO
 var _step := 0
-var _cabin := false
-var _cabin_check := 0.0
 
 
-## Die Sirene als geschleifte Welle: Hoch und Tief im Wechsel (eine Sekunde je Ton), mit sanftem Übergang und Oberton. Wird
-## einmal gebaut (rund 70.000 Abtastwerte) und von allen Fahrzeugen geteilt.
+## Die Sirene als geschleifte Welle: Tief und Hoch im Wechsel. Weich gemacht (Auftrag 56): wenige, leise Obertöne statt des schrillen
+## fünften, jeder Ton setzt mit einer kurzen Senke neu an, und die Schleife schließt ohne Phasensprung (vorher ein Knacks je Runde).
 static func siren_stream() -> AudioStreamWAV:
 	if _siren_stream != null:
 		return _siren_stream
 	var n := int(SIREN_RATE * SIREN_SECONDS)
+	var half := SIREN_SECONDS * 0.5
+	var freq := PackedFloat32Array()
+	freq.resize(n)
+	var cycles := 0.0
+	for i in n:
+		var t := float(i) / float(SIREN_RATE)
+		var up := smoothstep(half - 0.03, half + 0.03, t) - smoothstep(SIREN_SECONDS - 0.03, SIREN_SECONDS + 0.03, t) \
+				+ (1.0 - smoothstep(-0.03, 0.03, t))
+		freq[i] = lerpf(SIREN_LOW, SIREN_HIGH, up)
+		cycles += freq[i] / float(SIREN_RATE)
+	var fit := roundf(cycles) / cycles                   # ganze Zahl von Schwingungen je Schleife
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	var phase := 0.0
-	var cycle := SIREN_SECONDS / 2.0
 	for i in n:
 		var t := float(i) / float(SIREN_RATE)
-		# Tonhöhe: Rechteckwechsel mit weichem Übergang (0,12 s)
-		var u := fmod(t, cycle) / cycle
-		var edge := smoothstep(0.0, 0.12 / cycle, u) - smoothstep(0.5, 0.5 + 0.12 / cycle, u)
-		var f := lerpf(SIREN_LOW, SIREN_HIGH, edge)
-		phase += TAU * f / float(SIREN_RATE)
-		var sample := sin(phase) * 0.5 + sin(phase * 2.0) * 0.18 + sin(phase * 3.0) * 0.16 + sin(phase * 5.0) * 0.07
-		var v := int(clampf(sample, -1.0, 1.0) * 14000.0)
-		data.encode_s16(i * 2, v)
+		var edge := minf(minf(t, SIREN_SECONDS - t), absf(t - half))
+		var env := lerpf(0.35, 1.0, smoothstep(0.0, 0.07, edge))
+		var sample := (sin(phase) + sin(phase * 2.0) * 0.26 + sin(phase * 3.0) * 0.14 + sin(phase * 4.0) * 0.04) * 0.5 * env
+		data.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 17000.0))
+		phase += TAU * freq[i] * fit / float(SIREN_RATE)
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = SIREN_RATE
@@ -126,8 +141,11 @@ static func roof_of(model: String) -> Dictionary:
 	var mesh := CarModels.merged(model)
 	var top := 0.0
 	var front_z := 99.0
+	var verts: Array[PackedVector3Array] = []           # nur einmal von der Grafikkarte holen (Auftrag 56)
 	for si in mesh.get_surface_count():
-		for v in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+		verts.append(mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX])
+	for list in verts:
+		for v in list:
 			top = maxf(top, v.y)
 			front_z = minf(front_z, v.z)
 	var z0 := 99.0
@@ -135,8 +153,8 @@ static func roof_of(model: String) -> Dictionary:
 	var hw := 0.0
 	var front_h := 0.0
 	var side_x := 0.0
-	for si in mesh.get_surface_count():
-		for v in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+	for list in verts:
+		for v in list:
 			if v.y > 0.55 and v.y < 0.92 and absf(v.z) < 1.4:
 				side_x = maxf(side_x, absf(v.x))     # Flanke auf Türhöhe (ohne Spiegel und Radkästen darüber)
 			if v.y > top - 0.05:
@@ -212,7 +230,9 @@ func setup(v: TrafficVeh) -> void:
 			fm.size = Vector3(0.22, 0.07, 0.04)
 			fl.mesh = fm
 			fl.material_override = _mat_off
-			fl.position = Vector3(side * v.hw * 0.42, fy, float(roof["front_z"]) - 0.01)
+			# auf dem Grill, nicht auf Höhe der weiter vorn stehenden Frontlippe (Auftrag 56)
+			var grill := CarModels.nose(v.model, [Vector2(side * v.hw * 0.42, fy)] as Array[Vector2])[0]
+			fl.position = Vector3(side * v.hw * 0.42, fy, -grill - 0.01 if grill > 0.5 else float(roof["front_z"]) - 0.01)
 			fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(fl)
 			if side < 0.0:
@@ -227,73 +247,106 @@ func setup(v: TrafficVeh) -> void:
 		sm.albedo_color = stripe_color
 		sm.roughness = 0.5
 		_stripe_cache[key] = sm
+	# Der Streifen liegt als Folie auf dem Blech und folgt den Radkästen, die Aufschrift steht auf der Tür (Auftrag 56)
+	var stripe_y: float = STRIPE_Y
+	if not MODEL_HAS_STRIPE.has(v.model):
+		if not _strip_cache.has(v.model):
+			_strip_cache[v.model] = CarModels.flank_strip(v.model, stripe_y - 0.1, stripe_y + 0.1, v.hl * STRIPE_LENGTH * 0.5)
+		var st := MeshInstance3D.new()
+		st.mesh = _strip_cache[v.model]
+		st.material_override = _stripe_cache[key]
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(st)
+	var flank: float = float(roof["side_x"]) if float(roof["side_x"]) > 0.3 else v.hw
+	if not LABEL_HEIGHT.has(v.model):
+		flank = CarModels.flank(v.model, [Vector2(LABEL_Z, stripe_y)] as Array[Vector2])[0]
 	for side in [-1.0, 1.0]:
-		var flank: float = float(roof["side_x"]) if float(roof["side_x"]) > 0.3 else v.hw
-		if not MODEL_HAS_STRIPE.has(v.model):
-			var st := MeshInstance3D.new()
-			var stm := BoxMesh.new()
-			stm.size = Vector3(0.03, 0.2, v.hl * STRIPE_LENGTH)
-			st.mesh = stm
-			st.material_override = _stripe_cache[key]
-			st.position = Vector3(side * (flank + 0.005), 0.78, 0.0)
-			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(st)
 		var label := Label3D.new()
 		label.text = String(LABELS.get(v.kind, ""))
 		label.font_size = 36
 		label.pixel_size = 0.0036
-		label.modulate = Color(1, 1, 1) if v.kind != "ambulance" else Color(0.9, 0.3, 0.05)
+		label.modulate = Color(1, 1, 1)
 		label.outline_size = 0
 		label.shaded = false
 		label.double_sided = false
-		label.position = Vector3(side * (flank + 0.03), float(LABEL_HEIGHT.get(v.model, 1.03)), 0.0)
+		label.position = Vector3(side * (flank + 0.03), float(LABEL_HEIGHT.get(v.model, stripe_y)), float(LABEL_Z_BY_MODEL.get(v.model, 0.0 if LABEL_HEIGHT.has(v.model) else LABEL_Z)))
 		label.rotation.y = PI * 0.5 if side > 0.0 else -PI * 0.5
 		add_child(label)
+	if v.model == "mannschaftswagen":            # Schrift auch am Heck
+		var back := Label3D.new()
+		back.text = String(LABELS.get(v.kind, ""))
+		back.font_size = 36
+		back.pixel_size = 0.0036
+		back.outline_size = 0
+		back.shaded = false
+		back.double_sided = false
+		back.position = Vector3(-0.42, float(LABEL_HEIGHT[v.model]), 3.0)
+		add_child(back)
 	# Feuerwehr: Leiter auf dem Dach, hinten (liest sich als Feuerwehrwagen, nicht als Kastenwagen)
 	if v.kind == "fire" and v.model != "firetruck":      # das Löschfahrzeug hat seine Leiter im Modell
 		_add_ladder(roof)
+	if DOOR_MODEL.has(v.model):
+		_build_door(v)
 	_light = OmniLight3D.new()
 	_light.omni_range = LIGHT_RANGE
 	_light.light_energy = 0.0
 	_light.light_color = Color(0.25, 0.4, 1.0)
 	_light.shadow_enabled = false
+	_light.distance_fade_enabled = true      # Auftrag 56: ferne Blaulichter leuchten nur noch selbst, ohne die Umgebung anzustrahlen
+	_light.distance_fade_begin = LIGHT_FADE_FROM
+	_light.distance_fade_length = 15.0
 	_light.position = _bar_pos + Vector3(0.0, 0.45, 0.0)
 	add_child(_light)
-	_siren = AudioStreamPlayer3D.new()
-	_siren.stream = siren_stream()
-	_siren.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
-	_siren.unit_size = SIREN_UNIT
-	_siren.max_distance = SIREN_RANGE
-	_siren.volume_db = SIREN_DB
-	_siren.position = _bar_pos
-	_siren.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
-	_siren.attenuation_filter_cutoff_hz = SIREN_CUTOFF_OPEN
-	add_child(_siren)
 
 
-## Jedes Bild: Lampen wechseln, Licht und Sirene folgen dem Zustand `veh.siren` (ein Wrack blinkt und heult nicht mehr).
+## Schiebetür des Mannschaftswagens: das Blatt liegt in geschlossener Lage auf der Karosserie, dahinter der dunkle Einstieg.
+func _build_door(v: TrafficVeh) -> void:
+	var scene := (load(String(DOOR_MODEL[v.model])) as PackedScene).instantiate()
+	for part in ["Opening", "Door"]:
+		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		mi.get_parent().remove_child(mi)
+		mi.owner = null
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		if part == "Door":
+			_door = mi
+			for i in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(i).resource_name == "door":
+					mi.set_surface_override_material(i, Mats.paint(v.paint if v.paint != Color.GRAY else Color(0.86, 0.89, 0.95)))     # derselbe Lack wie die Karosserie
+		else:
+			_opening = mi
+			_opening.visible = false
+	scene.free()
+
+
+func _move_door(delta: float) -> void:
+	var goal := 1.0 if veh.door_open else 0.0
+	if _door_t == goal:
+		return
+	_door_t = move_toward(_door_t, goal, delta / DOOR_TIME)
+	_opening.visible = _door_t > 0.0
+	var k := smoothstep(0.0, 1.0, _door_t)
+	_door.position = Vector3(0.045 * minf(_door_t * 5.0, 1.0), 0.0, DOOR_SLIDE * k)
+
+
+## Jedes Bild: Lampen und Licht folgen dem Zustand `veh.siren` (ein Wrack blinkt nicht mehr).
 func tick(delta: float) -> void:
 	if veh == null:
 		return
-	var on := veh.siren and veh.state != "wreck"
+	if _door != null:
+		_move_door(delta)
+	var on := veh.siren and not (veh.state == "wreck" and veh.hazard)      # eine Straßensperre steht als „wreck“ ohne Warnblinker: sie blinkt weiter
 	if on != _siren_on:
 		_siren_on = on
 		if on:
 			_t = FLASH_STEP                     # das erste Muster gleich im nächsten Schritt
 			_step = 0
-			if _siren != null and not _siren.playing:
-				_siren.play(fmod(float(veh.id) * 0.37, SIREN_SECONDS))
+			_t += float(absi(veh.id) % 7) * -0.045      # Blaulichter dürfen leicht versetzt blitzen
 		else:
-			if _siren != null:
-				_siren.stop()
 			_set_lamps(0)
 			_light.light_energy = 0.0
 	if not on:
 		return
-	_cabin_check -= delta
-	if _cabin_check <= 0.0:
-		_cabin_check = 0.4
-		_update_cabin()
 	_t += delta
 	if _t >= FLASH_STEP:
 		_t = 0.0
@@ -307,19 +360,6 @@ func tick(delta: float) -> void:
 			_light.light_energy = LIGHT_ENERGY
 
 
-## Sitzt der Spieler in einem Auto, klingt die Sirene leiser und dumpfer (Scheiben zu).
-func _update_cabin() -> void:
-	if not is_inside_tree():
-		return
-	var pl: Node = get_tree().get_first_node_in_group("player")   # ohne Typ Player: sonst hängt dieses Skript an player.gd (GameState)
-	var cabin: bool = pl != null and "active" in pl and not bool(pl.get("active"))
-	if cabin == _cabin or _siren == null:
-		return
-	_cabin = cabin
-	_siren.volume_db = SIREN_DB_CABIN if cabin else SIREN_DB
-	_siren.attenuation_filter_cutoff_hz = SIREN_CUTOFF_CABIN if cabin else SIREN_CUTOFF_OPEN
-
-
 ## `side`: 0 dunkel, 1 linke Seite blau, 2 rechte Seite (Polizei rot, sonst blau).
 func _set_lamps(side: int) -> void:
 	for l in _lamps_a:
@@ -328,6 +368,6 @@ func _set_lamps(side: int) -> void:
 		l.material_override = (_mat_red if veh.kind == "police" else _mat_blue) if side == 2 else _mat_off
 
 
-## Ist die Sirene an (für Prüfungen).
-func siren_active() -> bool:
-	return _siren_on and _siren != null and _siren.playing
+## Läuft das Blaulicht (für Prüfungen). Welche Sirene man hört, weiß `TrafficSirens`.
+func light_active() -> bool:
+	return _siren_on

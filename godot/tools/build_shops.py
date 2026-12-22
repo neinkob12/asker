@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Baut data/shops.json: welche Art Laden in Wirklichkeit wo liegt, mit ERFUNDENEN Namen.
+"""Baut data/shops.json: die Läden an ihren echten Hausnummern, mit ERFUNDENEN Namen.
 
-Ablauf (aus der Repo-Wurzel):
-    python3 godot/tools/fetch_places.py        einmalig: echte Orte aus Overture Places holen (Recherche, wird nicht geladen)
-    python3 godot/tools/build_world.py         legt in placement.json die Türen ("shop_slots") der Häuser ab
-    python3 godot/tools/build_shops.py         ordnet die echten Orte den Türen zu, erfindet die Namen, schreibt shops.json
-    python3 godot/tools/build_world.py         bringt Schilder und Auslage vor den Läden nach shops.json
+Ablauf (aus der Repo-Wurzel), wenn sich etwas ändert:
+    python3 godot/tools/fetch_places.py         nur bei neuen Daten: echte Orte aus Overture Places (Recherche, wird nicht geladen)
+    python3 godot/tools/build_shop_targets.py   Soll-Liste und Aussehen der Fronten (docs/recherche/laeden-soll.json, data/shop_fronts.json)
+    python3 godot/tools/build_world.py          Häuser; legt mit shop_walls.py in placement.json ab, welcher Laden an welcher Wand steht
+    python3 godot/tools/build_shops.py          schreibt shops.json und baut die Ladenfronten der Stadt (shop_city.py -> shop_fronts.bin)
 
-Der Weltbau ist deterministisch: Ändern sich Häuser oder Türen, läuft die Kette neu (schlägt sich in shops.json nieder).
-Der zweite Lauf von build_world.py ändert die Türen nicht, so bleibt shops.json gültig.
+Nur das Aussehen geändert? Dann reichen build_shop_targets.py und build_shops.py (unter einer Minute).
 
 Regeln (HEIKEL, docs/recherche/README.md):
   - Im Spiel steht kein echter Name. Ein erfundener Name teilt mit keinem echten Namen aus den Rohdaten ein prägendes Wort,
     gleicht keinem (auch nicht als Teil) und enthält keine Kette oder Marke aus der Sperrliste (BLOCKLIST).
-  - Namen sind fest aus Art, Tür und Samen gewürfelt (gleiche Daten, gleiche Namen).
-  - Läden ohne echte Entsprechung gibt es nicht: Häuser ohne echten Laden bekommen kein Schild.
+  - Läden ohne echte Entsprechung gibt es nicht.
 Das Blatt docs/recherche/laeden-chlodwigplatz.md bekommt die Tabelle (zwischen den Marken TABELLE) mit den echten Namen.
 """
 from __future__ import annotations
@@ -25,34 +23,31 @@ import math
 import random
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "godot" / "data"
 PLACES = ROOT / "docs" / "recherche" / "laeden-chlodwigplatz.json"
 SHEET = ROOT / "docs" / "recherche" / "laeden-chlodwigplatz.md"
+TARGETS = ROOT / "docs" / "recherche" / "laeden-soll.json"
 KINDS_JSON = DATA / "shop_kinds.json"
 OUT = DATA / "shops.json"
 
 SEED = 54
-HALF = 218.0                # Orte außerhalb (Karte ±220 m) zählen nicht
-MAX_COST = 40.0
-WRONG_WALL_PENALTY = 20.0
-MIN_CONFIDENCE = 0.2
-ENTER_RADIUS = 175.0        # betretbar nur nahe am Platz (Mittelpunkt 0, 0)
-ENTER_RADIUS_FAR = 215.0    # Pflicht-Arten, die es im inneren Ring nicht gibt (Waschsalon)
-ENTER_KINDS_PRIORITY = ["doener", "kiosk", "baeckerei", "kneipe", "nudel", "supermarkt", "waschsalon"]  # Pflicht
-ENTER_MAX_PER_KIND = 4      # je Art höchstens so viele betretbare Läden (Auftrag 55: mehr Arten, mehr Läden)
-ENTER_TOTAL = 66            # insgesamt höchstens so viele (vorher 24)
-# Hier steht, wer eine Tür vor die andere bekommt: Läden und Essen vor Praxen und Studios (Reihenfolge der Zuordnung).
-OFFICE_LIKE = {"arzt", "studio", "hotel", "bank", "buero"}
+ENTER_RADIUS = 230.0        # betretbar: Läden mit Innenraum so nah am Platz (Mittelpunkt 0, 0), am Platz selbst alle
+ENTER_MAX_PER_KIND = 8      # je Art höchstens so viele (die am Platz und die nächsten zuerst)
+# Ein anderer Raum als der der Art (ShopKinds.interior)
+INTERIOR = {"chlodwigplatz-12-baeckerei": "baeckerei_cafe"}
+ENTER_TOTAL = 110           # insgesamt höchstens so viele
 
 # Ketten, Marken, Läden und Wörter, die nie in einem erfundenen Namen stehen (klein geschrieben, als Teil des Namens).
 BLOCKLIST = """
 rewe edeka aldi lidl netto penny kaufland real globus tegut denn's alnatura dm rossmann müller budni douglas tchibo
-mcdonald burger king kfc subway starbucks nordsee dunkin domino pizza hut vapiano l'osteria block house hans im glück
-kamps backwerk ihle merzenich bäckerei hubertus sparkasse volksbank commerzbank deutsche bank postbank ing santander
+mcdonald kfc subway starbucks nordsee dunkin domino vapiano l'osteria block house hans im glück
+kamps backwerk ihle merzenich sparkasse volksbank commerzbank deutsche bank postbank ing santander
 hypovereinsbank targobank vodafone telekom o2 telefónica apple samsung saturn mediamarkt h&m zara c&a primark deichmann
 thalia hugendubel fielmann apollo mister spex kik tedi action ikea obi hornbach bauhaus dhl hermes ups dpd amazon
 google facebook meta microsoft nike adidas puma lacoste levi's jack wolfskin esprit s.oliver tom tailor marc o'polo
@@ -62,17 +57,21 @@ ben jerry's häagen dazs langnese schöller eisdiele-kette ditsch ditsch's
 shell aral esso total jet
 nahkauf flaschenpost
 """.replace("\n", " ").split()
-BLOCK_PHRASES = ["burger king", "pizza hut", "hans im glück", "mister spex", "jack wolfskin", "tom tailor", "red bull",
+BLOCK_PHRASES = ["bäckerei hubertus", "burger king", "pizza hut", "hans im glück", "mister spex", "jack wolfskin", "tom tailor", "red bull",
                  "block house", "coca cola", "coca-cola", "ben & jerry", "c&a", "h&m", "s.oliver"]
 # Wörter, die zu jedem Namen passen und kein „prägendes Wort“ sind.
-GENERIC = set("""
+GENERIC = set("""platz ecke
 der die das den dem des ein eine einer eines und & am im an in auf zum zur zu bei von vor hinter unter beim vom und
 köln cologne koeln kölner südstadt stadt veedel nord süd ost west gmbh kg ug mbh e.v. ev ohg co
 cafe café restaurant bar kneipe pub bistro grill imbiss bäckerei backstube kiosk büdchen apotheke praxis salon studio
 shop store laden markt supermarkt getränke friseur hair mode boutique hotel haus stube eck bank
-""".split())
+caffe eiscafe kaffeebar espressobar kaffeehaus ristorante trattoria pizza brauhaus gaststätte wirtschaft irish cantina taqueria sushi
+falafel tantuni sushi-bar shisha-lounge shisha lounge tapasbar post lotto käse eier tabakwaren schuhhaus drogerie parfümerie reformhaus
+sanitätshaus buchhandlung antiquariat spielwaren kaufhaus pfandhaus kosmetik nagelstudio sonnenstudio hörakustik augenoptik optik
+schlüsseldienst reisebüro uhren schmuck juwelier strumpfwaren haushaltswaren metzgerei natur-metzgerei kindermode grüne
+""".split())            # Berufs- und Gattungswörter (Auftrag 56): kein prägendes Wort, auch wenn echte Läden sie im Namen tragen
 TOKEN = re.compile(r"[a-zäöüß0-9&'\.\-]+", re.I)
-UMLAUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+UMLAUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "é": "e", "è": "e", "ı": "i", "ş": "s"})   # é: sonst wird „Café“ zu „caf“ (prägend)
 
 
 def fold(text: str) -> str:
@@ -101,6 +100,8 @@ def load_kinds():
 
 def classify(place: dict, kinds: list[dict]) -> str | None:
     """Art im Spiel für einen echten Ort (nach Kategorie, bei Mehrdeutigem nach Namenshinweisen). None = nicht dargestellt."""
+    if "art" in place:                      # Name entfernt (place_privacy.py), die Art steht fest
+        return place["art"]
     cat = place["kategorie"]
     name = place["name"].lower()
     for k in kinds:
@@ -116,44 +117,6 @@ def classify(place: dict, kinds: list[dict]) -> str | None:
     return None
 
 
-# --- Zuordnung an Türen -------------------------------------------------------------------------------------------------
-
-def assign(places: list[dict], slots: list[dict], kinds_by_id: dict) -> list[tuple[dict, dict, float]]:
-    """Ordnet Orte Türen zu: erst die billigsten Paare (Abstand + Zuschlag), jede Tür und jeder Ort höchstens einmal."""
-    pairs = []
-    for pi, p in enumerate(places):
-        office = p["kind"] in OFFICE_LIKE
-        for si, s in enumerate(slots):
-            dx, dy = s["x"] - p["x"], s["y"] - p["y"]
-            if abs(dx) > MAX_COST or abs(dy) > MAX_COST:
-                continue
-            d = math.hypot(dx, dy)
-            # Läden gehören an Schaufenster-Wände, Praxen und Büros an gewöhnliche Haustüren.
-            cost = d + (WRONG_WALL_PENALTY if (s["shop"] == office) else 0.0)
-            # Kleine Hütten (Kioskhäuschen) nur für Kioske.
-            if s["kiosk"] and p["kind"] != "kiosk":
-                cost += 40.0
-            if cost <= MAX_COST:
-                pairs.append((cost, -p["vertrauen"], p["id"], pi, si, d))
-    pairs.sort()
-    used_p, used_s, out = set(), set(), []
-    count = Counter()
-    # Zwei Durchgänge: erst Läden und Gastronomie, dann Praxen, Studios, Banken und Hotels auf den übrigen Türen.
-    for office_pass in (False, True):
-        for cost, _, _, pi, si, d in pairs:
-            p = places[pi]
-            if (p["kind"] in OFFICE_LIKE) != office_pass or pi in used_p or si in used_s:
-                continue
-            cap = kinds_by_id[p["kind"]].get("max_count", 0)
-            if cap and count[p["kind"]] >= cap:
-                continue
-            count[p["kind"]] += 1
-            used_p.add(pi)
-            used_s.add(si)
-            out.append((p, slots[si], d))
-    return out
-
-
 # --- Namen -------------------------------------------------------------------------------------------------------------
 
 class Namer:
@@ -162,7 +125,7 @@ class Namer:
         self.kinds = kinds_by_id
         self.real_names = real_names
         self.real_fold = [fold(n) for n in real_names]
-        generic_all = set(GENERIC)
+        generic_all = {fold(g) for g in GENERIC}
         for k in kinds_by_id.values():
             generic_all |= {fold(g) for g in k["generic"]}
         self.generic = generic_all
@@ -228,18 +191,13 @@ class Namer:
         raise SystemExit(f"Kein freier Name für {kind_id} ({key}) gefunden.")
 
 
-# --- Sicherheit der Recherche -------------------------------------------------------------------------------------------------
-
-def certainty(place: dict, dist: float) -> str:
-    """gut: Overture ist sicher (≥ 0,85), der Ort offen oder ohne Vermerk und die Tür ≤ 15 m daneben.
-    mittel: Vertrauen ≥ 0,6 und Tür ≤ 25 m. sonst: ungeprüft (nur eine Quelle, Lage oder Art unsicher)."""
-    if place["status"] == "permanently_closed":
-        return "ungeprüft"
-    if place["vertrauen"] >= 0.85 and dist <= 15:
-        return "gut"
-    if place["vertrauen"] >= 0.6 and dist <= 25:
-        return "mittel"
-    return "ungeprüft"
+def hours_of(target: dict, kind: dict) -> dict | None:
+    """Eigene Öffnungszeiten eines Ladens (Recherche), wenn sie von denen der Art abweichen."""
+    z = target.get("zeiten")
+    if not z:
+        return None
+    h = {"mon_fri": z["mo_fr"], "sat": z["sa"], "sun": z["so"]}
+    return None if h == kind["hours"] else h
 
 
 def main() -> None:
@@ -247,74 +205,36 @@ def main() -> None:
     kinds_by_id = {k["id"]: k for k in kinds}
     raw = json.loads(PLACES.read_text(encoding="utf-8"))
     placement = json.loads((DATA / "placement.json").read_text())
-    slots = [t for t in placement["shop_slots"] if abs(t["x"]) <= HALF and abs(t["y"]) <= HALF]   # Türen auf der Karte
+    targets = {t["schluessel"]: t for t in json.loads(TARGETS.read_text(encoding="utf-8"))["laeden"] if t.get("schluessel")}
+    fronts = {f["key"]: f for f in json.loads((DATA / "shop_fronts.json").read_text(encoding="utf-8"))["fronts"]}
+    slots = [s for s in placement["shop_slots"] if not s["side"]]
     if not slots:
         raise SystemExit("placement.json hat keine shop_slots: erst build_world.py laufen lassen.")
-    all_real = [p["name"] for p in raw["orte"] if p["name"]]
+    namer = Namer(words, kinds_by_id, [p["name"] for p in raw["orte"] if p["name"]])
+    shops = []
+    for s in sorted(slots, key=lambda s: s["key"]):
+        t, k = targets[s["key"]], kinds_by_id[targets[s["key"]]["art"]]
+        problem = namer.problem(t["spielname"])
+        if problem:
+            raise SystemExit(f"{s['key']}: Name „{t['spielname']}“ geht nicht ({problem})")
+        namer.used.add(fold(t["spielname"]))
+        sg = fronts[s["key"]]["sign"]
+        shop = {"id": s["key"], "kind": t["art"], "name": t["spielname"], "door": [s["x"], s["y"]], "facing": s["n"],
+                "sign": {"bg": sg[1], "text": sg[2]} if sg else k["sign"], "enterable": False, "street": t["strasse"], "nr": t["nr"], "sure": t["sicherheit"]}
+        h = hours_of(t, k)
+        if h:
+            shop["hours"] = h
+        if s["key"] in INTERIOR:
+            shop["interior"] = INTERIOR[s["key"]]
+        shops.append(shop)
 
-    # Orte → Arten
-    cand = []
-    skipped = Counter()
-    for p in raw["orte"]:
-        if abs(p["x"]) > HALF or abs(p["y"]) > HALF:
-            continue
-        if p["status"] == "permanently_closed":
-            skipped["dauerhaft geschlossen"] += 1
-            continue
-        if p["vertrauen"] < MIN_CONFIDENCE:
-            skipped["Vertrauen zu klein"] += 1
-            continue
-        kind = classify(p, kinds)
-        if kind is None:
-            kind = "buero"
-        if not kinds_by_id[kind]["has_sign"]:
-            skipped["Büro oder Dienstleister (kein Schild)"] += 1
-            continue
-        cand.append({**p, "kind": kind})
-    print(f"{len(raw['orte'])} Orte in den Rohdaten, {len(cand)} davon als Laden mit Schild geeignet")
-
-    pairs = assign(cand, slots, kinds_by_id)
-    print(f"{len(pairs)} Läden an Türen gelegt, {len(cand) - len(pairs)} Orte ohne passende Tür")
-
-    namer = Namer(words, kinds_by_id, all_real)
-    pairs.sort(key=lambda t: (t[1]["x"], t[1]["y"]))
-    shops, rows = [], []
-    per_kind = Counter()
-    for place, slot, dist in pairs:
-        kid = place["kind"]
-        per_kind[kid] += 1
-        sid = "%s-%s" % (kid, hashlib.sha1(f"{slot['x']},{slot['y']}".encode()).hexdigest()[:5])
-        name = namer.make(kid, sid)
-        k = kinds_by_id[kid]
-        shops.append({
-            "id": sid, "kind": kid, "name": name,
-            "door": [slot["x"], slot["y"]], "facing": slot["n"], "wall_shop": slot["shop"],
-            "sign": k["sign"], "enterable": False, "ref": place["id"][:8], "sure": certainty(place, dist),
-        })
-        rows.append((place, shops[-1], dist))
-
-    # Betretbar: die Läden rund um den Platz; erst die Pflicht-Arten (je Art bis zu ENTER_MAX_PER_KIND, die nächsten zuerst),
-    # dann weitere Arten mit Innenraum.
     def near(s):
-        return math.hypot(s["door"][0], s["door"][1])
-    with_interior = sorted((s for s in shops if kinds_by_id[s["kind"]]["interior"]), key=near)
+        return (s["street"] != "Chlodwigplatz", math.hypot(*s["door"]))
     taken = Counter()
-    for kid in ENTER_KINDS_PRIORITY:
-        # Pflicht-Arten: die nächsten innerhalb ENTER_RADIUS; gibt es dort keine, gilt der weitere Ring (ENTER_RADIUS_FAR).
-        for limit in (ENTER_RADIUS, ENTER_RADIUS_FAR):
-            for s in with_interior:
-                if s["kind"] == kid and near(s) <= limit and taken[kid] < ENTER_MAX_PER_KIND and not s["enterable"]:
-                    s["enterable"] = True
-                    taken[kid] += 1
-            if taken[kid]:
-                break
-    for s in with_interior:
-        if not s["enterable"] and near(s) <= ENTER_RADIUS and taken[s["kind"]] < ENTER_MAX_PER_KIND and sum(taken.values()) < ENTER_TOTAL:
-            s["enterable"] = True
-            taken[s["kind"]] += 1
-    # Arten, die im inneren Ring gar nicht vorkommen (Optiker), nehmen die nächsten im weiteren Ring (Auftrag 55).
-    for s in with_interior:
-        if not s["enterable"] and taken[s["kind"]] == 0 and near(s) <= ENTER_RADIUS_FAR and sum(taken.values()) < ENTER_TOTAL + 4:
+    for s in sorted(shops, key=near):
+        far, dist = near(s)
+        if (kinds_by_id[s["kind"]]["interior"] or "interior" in s) and (not far or dist <= ENTER_RADIUS and taken[s["kind"]] < ENTER_MAX_PER_KIND) \
+                and sum(taken.values()) < ENTER_TOTAL:
             s["enterable"] = True
             taken[s["kind"]] += 1
 
@@ -329,37 +249,29 @@ def main() -> None:
         "shops": shops,
     }
     OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{len(shops)} Läden → {OUT.relative_to(ROOT)}")
-    print("je Art: " + ", ".join(f"{k} {v}" for k, v in sorted(per_kind.items())))
-    print("betretbar: " + ", ".join(f"{k} {v}" for k, v in sorted(taken.items())) + f"  (insgesamt {sum(taken.values())})")
-    write_sheet(raw, cand, rows, kinds_by_id, skipped, len(slots), per_kind, taken)
+    print(f"{len(shops)} Läden → {OUT.relative_to(ROOT)}, betretbar {sum(taken.values())}: " + ", ".join(f"{k} {v}" for k, v in sorted(taken.items())))
+    write_sheet(shops, slots, targets, kinds_by_id)
+    import shop_city
+    shop_city.main(placement)
 
 
-def write_sheet(raw, cand, rows, kinds_by_id, skipped, n_slots, per_kind, taken):
+def write_sheet(shops, slots, targets, kinds_by_id):
     """Schreibt die Tabelle in das Recherche-Blatt (zwischen <!-- TABELLE --> und <!-- /TABELLE -->)."""
-    lines = ["| echter Ort (Kategorie) | Abstand | Art im Spiel | erfundener Name | betretbar | Sicherheit |", "| --- | --- | --- | --- | --- | --- |"]
-    for place, shop, dist in sorted(rows, key=lambda r: (r[1]["kind"], r[1]["name"])):
-        lines.append("| %s (%s) | %.0f m | %s | %s | %s | %s |" % (
-            place["name"].replace("|", "/"), place["kategorie"], dist, kinds_by_id[shop["kind"]]["label"], shop["name"],
-            "ja" if shop["enterable"] else "", shop["sure"]))
-    block = "\n".join(lines)
-    stats = {
-        "orte": len(raw["orte"]), "kandidaten": len(cand), "tueren": n_slots, "laeden": len(rows),
-        "ohne_tuer": len(cand) - len(rows), "gut": sum(1 for r in rows if r[1]["sure"] == "gut"),
-        "mittel": sum(1 for r in rows if r[1]["sure"] == "mittel"), "ungeprueft": sum(1 for r in rows if r[1]["sure"] == "ungeprüft"),
-    }
-    per = ", ".join(f"{kinds_by_id[k]['label']} {v}" for k, v in sorted(per_kind.items(), key=lambda kv: -kv[1]))
-    skip = ", ".join(f"{k}: {v}" for k, v in skipped.items())
-    summary = (f"Stand der Zuordnung (von `build_shops.py` geschrieben): {stats['orte']} Orte in den Rohdaten (±260 m), "
-               f"{stats['kandidaten']} davon als Laden mit Schild geeignet ({skip}), {stats['tueren']} Türen im Weltbau, "
-               f"{stats['laeden']} Läden im Spiel, {stats['ohne_tuer']} Orte ohne passende Tür. Sicherheit: gut {stats['gut']}, "
-               f"mittel {stats['mittel']}, ungeprüft {stats['ungeprueft']}.\n\nJe Art im Spiel: {per}.")
+    by_key = {s["key"]: s for s in slots}
+    lines = ["| Adresse | echter Ort | Art im Spiel | erfundener Name | betretbar | Tür zum Adresspunkt | Sicherheit |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    for s in sorted(shops, key=lambda s: (s["street"], int(re.match(r"\d+", s["nr"])[0]), s["id"])):
+        slot = by_key[s["id"]]
+        lines.append("| %s %s | %s | %s | %s | %s | %.0f m%s | %s |" % (
+            s["street"], s["nr"], (targets[s["id"]].get("echt") or "").replace("|", "/"), kinds_by_id[s["kind"]]["label"], s["name"],
+            "ja" if s["enterable"] else "", slot["dist"], "" if slot["home"] else " (Nachbarhaus)", s["sure"]))
+    home = sum(s["home"] and s["right"] for s in slots)
+    summary = (f"Stand der Zuordnung (von `build_shops.py` geschrieben): {len(shops)} Läden an Straßenfronten, {home} davon im Haus und an der Straße "
+               f"ihrer Adresse, {sum(not s['home'] for s in slots)} an der nächsten Front daneben.")
     if not SHEET.exists():
         return
     text = SHEET.read_text(encoding="utf-8")
-    new = "<!-- TABELLE -->\n" + summary + "\n\n" + block + "\n<!-- /TABELLE -->"
-    text = re.sub(r"<!-- TABELLE -->.*?<!-- /TABELLE -->", lambda m: new, text, flags=re.S)
-    SHEET.write_text(text, encoding="utf-8")
+    new = "<!-- TABELLE -->\n" + summary + "\n\n" + "\n".join(lines) + "\n<!-- /TABELLE -->"
+    SHEET.write_text(re.sub(r"<!-- TABELLE -->.*?<!-- /TABELLE -->", lambda m: new, text, flags=re.S), encoding="utf-8")
 
 
 if __name__ == "__main__":

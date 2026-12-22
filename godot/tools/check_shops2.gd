@@ -336,13 +336,16 @@ func _initialize() -> void:
 		sys.customers._clerk_turned_for = 0.0
 		return sys.theft.alerted or sys.theft.grabs > 0, 200)
 	ok(seen_clerk, "Verkäufer sieht den Dieb nahe der Tür und wird aufmerksam")
+	var before := [GS.health]             # Stand kurz vor dem Zupacken (bis dahin heilt der Spieler von selbst)
 	var grabbed: bool = await wait_for(func() -> bool:
 		pl.global_position = Vector3(3000.0, 0.1, float(sys._room_info["d"]) / 2.0 - 1.0)
 		pl.velocity = Vector3.ZERO
+		if sys.theft.grabs == 0:
+			before[0] = GS.health
 		return sys.theft.grabs > 0, 500)
 	ok(grabbed, "er läuft hin und packt zu")
 	ok(sys.basket_count() == 0 and sys.stock_of(sk, drink) >= stock_theft + 0, "Ware zurück im Regal (Korb leer)")
-	ok(GS.health < 80.0 or sys.theft._bat_t >= 0.0, "Schubser kostet Gesundheit")
+	ok(GS.health < float(before[0]) - 1.0 or sys.theft._bat_t >= 0.0, "Schubser kostet Gesundheit")
 	ok(not sys.can_leave_now() or sys.theft.holding <= 0.0, "beim Festhalten ist die Tür kurz zu")
 	await frames(120)
 	# bemerkt und mit Ware hinaus: Alarm
@@ -390,15 +393,17 @@ func _initialize() -> void:
 	pl.velocity = Vector3.ZERO
 	sys.front.update_all()
 	await frames(2)
-	ok(sm.shutter != null and sm.shutter.visible, "Rollgitter vor dem geschlossenen Laden")
+	sys.front.finish()
+	var gate: MeshInstance3D = sys.front.part_of(sm.shop_id, "gate")
+	ok(gate != null and gate.visible, "Rollgitter vor dem geschlossenen Laden")
 	ok(sm.closed_label != null and sm.closed_label.text.begins_with("Geschlossen"), "Schild: %s" % (sm.closed_label.text.replace("\n", " ") if sm.closed_label != null else ""))
 	var out_dir: Vector3 = sm.global_transform.basis.z
-	var shut_off: Vector3 = sm.shutter.global_position - sm.global_position
-	ok(out_dir.dot(sm.shutter.global_transform.basis.z) > 0.99 and shut_off.dot(out_dir) > 0.05 and shut_off.dot(out_dir) < 0.2, "Rollgitter steht dicht vor der Tür und zeigt nach draußen")
-	ok(sm.shutter.global_position.y - ShopBalance.SHUTTER_SIZE.y / 2.0 >= sm.door_pos.y - 0.3 and sm.shutter.global_position.y - ShopBalance.SHUTTER_SIZE.y / 2.0 <= sm.door_pos.y, "Rollgitter beginnt am Boden")
+	var front_face := gate.global_position + out_dir * (gate.mesh as ArrayMesh).get_aabb().end.z
+	ok(out_dir.dot(gate.global_transform.basis.z) > 0.99 and absf((front_face - sm.global_position).dot(out_dir)) < 0.2, "Rollgitter sitzt an der Tür und zeigt nach draußen")
+	ok((gate.mesh as ArrayMesh).get_aabb().position.y < 0.3, "Rollgitter beginnt am Boden")
 	set_time(12.0, 2, 3)
 	sys.front.update_all()
-	ok(sm.shutter != null and not sm.shutter.visible, "Rollgitter weg, sobald offen")
+	ok(not gate.visible, "Rollgitter weg, sobald offen")
 	set_time(19.5, 2, 3)
 	sys.front.update_all()
 	ok(sm.front_light != null and sm.front_light.visible, "Eingangslicht am Abend")

@@ -2,7 +2,7 @@ class_name Armory
 extends Node
 ## Die Waffen des Spielers (Auftrag 54, erweitert in Auftrag 55 „arms“): Besitz, Munition je Art, Auswählen, Schießen, Nahkampf.
 ##
-## Bedienung: Q zieht die zuletzt benutzte Waffe oder steckt sie weg, die Tasten 1 bis 6 wählen die Waffe (`WeaponDefs.ORDER`),
+## Bedienung: Q zieht die zuletzt benutzte Waffe oder steckt sie weg, die Tasten 1 bis 9 und 0 wählen die Waffe (`WeaponDefs.ORDER`),
 ## das Mausrad schaltet durch, die linke Maustaste schießt (Dauerfeuer bei `auto`: gedrückt halten) bzw. schlägt (Schläger: halten
 ## zum Ausholen, loslassen schlägt zu), die rechte zielt (`Player.aiming`), R lädt nach (Schrot einzeln, Schießen bricht ab).
 ## Munition liegt je Art in `reserves` (Pistole und Maschinenpistole teilen sich 9 mm), das Magazin je Waffe in `ammo`.
@@ -23,6 +23,7 @@ var hands: Hands
 var gore: Gore
 var audio: CrimeAudio
 var owned := {}                    # Waffe -> true
+var wear := {}                     # Waffe mit begrenzter Haltbarkeit -> Treffer, die sie schon hinter sich hat (Auftrag 56)
 var ammo := {}                     # Fernwaffe -> {"mag": int}
 var reserves := {}                 # Munitionsart -> Schuss in Reserve
 var current := WeaponDefs.FISTS
@@ -48,6 +49,7 @@ var car_ok_fn := Callable()        # Auftrag 55 (`actions`): `() -> bool`, die F
 var trigger_override := false      # Prüfskripte: der Abzug bleibt gedrückt (Dauerfeuer, ohne erfasste Maus)
 var _event_gate := -10.0           # Dauerfeuer meldet Schüsse nur alle `AUTO_EVENT_INTERVAL` Sekunden
 var _shot_clock := -10.0           # Zeitpunkt des letzten Schusses (die Streuung klingt erst danach ab)
+var phone_open := false            # Auftrag 56: das Handy ist auf, Ziffern und Q gehören ihm
 var _gate_weapon := ""             # …und nur für dieselbe Waffe (ein Wechsel meldet den ersten Schuss sofort)
 
 
@@ -65,6 +67,7 @@ func reset() -> void:
 	if armed():
 		holster()
 	owned.clear()
+	wear.clear()
 	ammo.clear()
 	reserves.clear()
 	current = WeaponDefs.FISTS
@@ -110,6 +113,7 @@ func give(id: String, mag_rounds := -1, reserve_rounds := CrimeBalance.AMMO_RESE
 		return
 	var def := WeaponDefs.get_def(id)
 	owned[id] = true
+	wear.erase(id)                            # eine neue Latte ist eine neue Latte
 	if not WeaponDefs.is_ranged(id):
 		return
 	var mag_size := int(def.get("mag", 0))
@@ -200,6 +204,7 @@ func draw(id := "") -> bool:
 	var def := current_def()
 	player.weapon_drawn = WeaponDefs.is_ranged(id)
 	player.melee_drawn = WeaponDefs.is_melee(id)
+	player.fist_mult = WeaponDefs.fist_mult(id)
 	player.aim_fov = float(def.get("aim_fov", Player.BASE_FOV))
 	_show_in_hands(id)
 	Sfx.play("cloth", -6.0)
@@ -218,6 +223,7 @@ func holster() -> void:
 	current = WeaponDefs.FISTS
 	player.weapon_drawn = false
 	player.melee_drawn = false
+	player.fist_mult = 1.0
 	player.aiming = false
 	_show_in_hands("")
 	hands.set_reload(-1.0)
@@ -236,7 +242,7 @@ func toggle() -> void:
 		draw()
 
 
-## Taste 1 bis 6: die Waffe ziehen; ist sie schon in der Hand, wegstecken. Gibt false zurück, wenn man sie nicht hat.
+## Taste 1 bis 0: die Waffe ziehen; ist sie schon in der Hand, wegstecken. Gibt false zurück, wenn man sie nicht hat.
 func select_slot(n: int) -> bool:
 	if n < 1 or n > WeaponDefs.ORDER.size():
 		return false
@@ -496,6 +502,32 @@ func _finish_reload() -> void:
 
 # --- Nahkampf (Schläger, Messer) ---
 
+## Zustand 1 (neu) bis 0 (zerbricht gleich); ohne begrenzte Haltbarkeit immer 1.
+func condition(id: String) -> float:
+	var d := WeaponDefs.durability(id)
+	return 1.0 if d <= 0 else clampf(1.0 - float(int(wear.get(id, 0))) / float(d), 0.0, 1.0)
+
+
+## Ein Treffer nutzt die Waffe ab; am Ende zerbricht sie in der Hand und ist weg (Ereignis `weapon_broken`). Gibt true zurück, wenn sie brach.
+func wear_down(id: String) -> bool:
+	var d := WeaponDefs.durability(id)
+	if d <= 0 or not has_weapon(id):
+		return false
+	wear[id] = int(wear.get(id, 0)) + 1
+	if int(wear[id]) < d:
+		return false
+	var pos := player.camera.global_position - player.camera.global_transform.basis.z * 0.6
+	if current == id:
+		holster()
+	owned.erase(id)
+	wear.erase(id)
+	if last_used == id:
+		last_used = _first_owned() if _first_owned() != "" else WeaponDefs.PISTOL
+	Sfx.play_at("thud" if id == WeaponDefs.PLANK else "click", pos, 0.0)
+	Events.send("weapon_broken", {"weapon": id, "pos": pos})
+	return true
+
+
 func melee_state() -> String:
 	return _melee_state
 
@@ -744,7 +776,11 @@ func _physics_process(delta: float) -> void:
 		if _strike_left <= 0.0:
 			_melee_state = ""
 			if melee_drawn():
-				resolve_melee(_strike_charge)
+				var out := resolve_melee(_strike_charge)
+				if String(out.get("kind", "none")) != "none":
+					if hands.has_method("swing_landed"):
+						hands.call("swing_landed", float(out.get("power", 1.0)))      # Auftrag 56: Halt und Rückprall im Trefferbild
+					wear_down(current)
 	# Im Auto, auf dem Rad oder am Boden steckt die Waffe weg
 	if armed() and (game.player_mode() != "" or GameState.down):
 		if GameState.down or game.player_mode() != "car" or not car_ok_fn.is_valid() or not bool(car_ok_fn.call()):
@@ -756,7 +792,7 @@ func _physics_process(delta: float) -> void:
 		_abort_charge()
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if game.player_mode() == "" and not hands.is_busy():
+	if game.player_mode() == "" and not hands.is_busy() and not phone_open:
 		if Input.is_action_just_pressed("weapon_toggle"):
 			toggle()
 		for n in range(1, WeaponDefs.ORDER.size() + 1):
@@ -820,7 +856,7 @@ func save() -> Dictionary:
 	var a := {}
 	for id in ammo:
 		a[id] = {"mag": int(ammo[id]["mag"])}
-	return {"owned": owned.keys(), "ammo": a, "reserves": reserves.duplicate(), "last": last_used}
+	return {"owned": owned.keys(), "ammo": a, "reserves": reserves.duplicate(), "last": last_used, "wear": wear.duplicate()}
 
 
 func load_data(d: Dictionary) -> void:
@@ -832,6 +868,12 @@ func load_data(d: Dictionary) -> void:
 		for id in ids:
 			if WeaponDefs.exists(str(id)):
 				owned[str(id)] = true
+	wear.clear()
+	var worn: Variant = d.get("wear", {})
+	if worn is Dictionary:
+		for id in worn:
+			if owned.has(String(id)) and WeaponDefs.durability(String(id)) > 0:
+				wear[String(id)] = clampi(int(worn[id]), 0, WeaponDefs.durability(String(id)) - 1)
 	var a: Variant = d.get("ammo", {})
 	if a is Dictionary:
 		for id in a:

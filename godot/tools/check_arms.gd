@@ -141,7 +141,7 @@ func _initialize() -> void:
 func part_startarg() -> void:
 	print("Startargument --waffe")
 	ok(WeaponDefs.parse_arg("revolver,bat") == ["revolver", "bat"], "revolver,bat → genau diese zwei, in der Reihenfolge")
-	ok(WeaponDefs.parse_arg("all") == Array(WeaponDefs.ORDER), "all → alle sechs")
+	ok(WeaponDefs.parse_arg("all") == Array(WeaponDefs.ORDER), "all → alle zehn")
 	ok(WeaponDefs.parse_arg("gewehr,fists,smg,smg, knife") == ["smg", "knife"], "Unbekanntes, Fäuste und Doppeltes fallen weg")
 	ok(WeaponDefs.parse_arg("").is_empty(), "leer → nichts")
 
@@ -150,7 +150,7 @@ func part_startarg() -> void:
 
 func part_defs() -> void:
 	print("Waffen als Daten")
-	ok(WeaponDefs.ORDER.size() == 6, "sechs Waffen in der Auswahl")
+	ok(WeaponDefs.ORDER.size() == 10, "zehn Waffen in der Auswahl (Tasten 1 bis 0)")
 	var all_ok := true
 	for id in WeaponDefs.ORDER:
 		var d := WeaponDefs.get_def(String(id))
@@ -159,13 +159,13 @@ func part_defs() -> void:
 		if WeaponDefs.is_ranged(String(id)):
 			all_ok = all_ok and d.has("damage") and d.has("mag") and d.has("fire_interval") and WeaponDefs.AMMO_KINDS.has(WeaponDefs.ammo_kind_of(String(id)))
 		else:
-			all_ok = all_ok and WeaponDefs.is_melee(String(id)) and (d["melee"] as Dictionary).has("reach") and d.has("silent")
+			all_ok = all_ok and d.has("silent") and ((WeaponDefs.is_melee(String(id)) and (d["melee"] as Dictionary).has("reach")) or WeaponDefs.fist_mult(String(id)) > 1.0)
 	ok(all_ok, "jede Waffe hat Name, Haltung, Preis, Klang und ihre Felder")
 	ok(WeaponDefs.is_auto("smg") and not WeaponDefs.is_auto("pistol"), "nur die Maschinenpistole feuert im Dauerfeuer")
 	ok(int(WeaponDefs.get_def("shotgun")["pellets"]) >= 6, "die Schrotflinte hat mehrere Strahlen (%d)" % int(WeaponDefs.get_def("shotgun")["pellets"]))
 	ok(WeaponDefs.is_silent("bat") and WeaponDefs.is_silent("knife") and not WeaponDefs.is_silent("pistol"), "Schläger und Messer sind leise")
 	ok(WeaponDefs.ammo_kind_of("pistol") == WeaponDefs.ammo_kind_of("smg") and WeaponDefs.ammo_kind_of("revolver") != "9mm" and WeaponDefs.ammo_kind_of("shotgun") == "shot", "Munitionsarten: Pistole und MP teilen sich 9 mm")
-	ok(WeaponDefs.for_sale().size() == 6 and WeaponDefs.slot_of("smg") == 4 and WeaponDefs.slot_of("fists") == 0, "Händler führt alle sechs, Taste 4 = MP")
+	ok(WeaponDefs.for_sale().size() == 8 and not WeaponDefs.for_sale().has("plank") and WeaponDefs.slot_of("smg") == 4 and WeaponDefs.slot_of("fists") == 0, "Händler führt acht, Latte und Scherbe nicht, Taste 4 = MP")
 	var d := WeaponDefs.get_def("shotgun")
 	ok(is_equal_approx(WeaponDefs.falloff_scale(d, 1.0), 1.0) and WeaponDefs.falloff_scale(d, 100.0) == float(d["falloff"]["min"]), "Schrot: Entfernung nahe voll, weit nur noch Rest")
 	var mid := WeaponDefs.falloff_scale(d, 22.0)
@@ -180,7 +180,7 @@ func part_select() -> void:
 	fresh_armory()
 	for id in WeaponDefs.ORDER:
 		armory.give(String(id))
-	ok(armory.owned_list() == WeaponDefs.ORDER, "alle sechs im Besitz, in Reihenfolge der Auswahl")
+	ok(armory.owned_list() == WeaponDefs.ORDER, "alle im Besitz, in Reihenfolge der Auswahl")
 	ok(armory.select_slot(2) and armory.current == "revolver" and pl.weapon_drawn and not pl.melee_drawn, "Taste 2 zieht den Revolver")
 	ok(armory.drawn() and armory.armed(), "Fernwaffe gezogen")
 	armory.cooldown = 0.0
@@ -191,6 +191,9 @@ func part_select() -> void:
 	ok(armory.current == "bat", "Q zieht die zuletzt benutzte Waffe (Schläger)")
 	armory.cycle(1)
 	ok(armory.current == "knife", "Mausrad weiter: Messer")
+	for i in WeaponDefs.ORDER.size() - WeaponDefs.slot_of("knife"):
+		armory.cycle(1)
+	ok(armory.current == String(WeaponDefs.ORDER.back()), "Mausrad weiter bis zur letzten Waffe (%s)" % armory.current)
 	armory.cycle(1)
 	ok(armory.current == "fists", "Mausrad hinter der letzten Waffe: weggesteckt")
 	armory.cycle(1)
@@ -636,7 +639,7 @@ func part_save() -> void:
 	armory.reset()
 	ok(not armory.has_weapon("revolver"), "zurückgesetzt: nichts im Besitz")
 	ok(GS.load_game(), "Laden gelingt")
-	ok(armory.owned_list() == WeaponDefs.ORDER and int(armory.ammo["revolver"]["mag"]) == 3 and int(armory.ammo["smg"]["mag"]) == 11, "alle sechs Waffen und die Magazine sind wieder da")
+	ok(armory.owned_list() == WeaponDefs.ORDER and int(armory.ammo["revolver"]["mag"]) == 3 and int(armory.ammo["smg"]["mag"]) == 11, "alle Waffen und die Magazine sind wieder da")
 	ok(armory.reserve_of("revolver") == 17 and armory.reserve_of("9mm") == 77, "Reserven je Art sind wieder da (Revolver 17, 9 mm 77)")
 	ok(armory.last_used == "revolver", "zuletzt benutzte Waffe bleibt (Q)")
 	# alter Spielstand (Auftrag 54): Reserve je Waffe
@@ -743,7 +746,7 @@ func part_dealer_fit() -> void:
 		var panel: Control = dl._list
 		while panel != null and not (panel is PanelContainer):
 			panel = panel.get_parent() as Control
-		var vp := Rect2(Vector2.ZERO, Vector2(size))
+		var vp: Rect2 = root.get_visible_rect()          # Auftrag 56: die Anzeige skaliert mit dem Fenster
 		var r: Rect2 = panel.get_global_rect() if panel != null else Rect2()
 		if panel != null and not vp.grow(1.0).encloses(r):
 			for c in panel.get_child(0).get_children():
@@ -767,20 +770,20 @@ func part_hud() -> void:
 	ok(hud.ammo_panel.visible and hud.ammo_label.visible and hud.ammo_name.text == "SCHROTFLINTE", "Schrot: Munitionsanzeige mit Namen")
 	ok(hud.ammo_label.text == "%d / %d" % [armory.mag(), armory.reserve()], "Anzeige zeigt Magazin / Reserve (%s)" % hud.ammo_label.text)
 	ok(hud.ammo_state.text == "Schrot", "unter der Zahl steht die Munitionsart (%s)" % hud.ammo_state.text)
-	ok(hud.bar_panel.visible, "Auswahlleiste sichtbar")
+	ok(hud.bar_panel.visible != WheelBalance.ENABLED, "Auswahlleiste nur ohne Rad (Auftrag 56: das Rad ersetzt sie)")
 	root.size = Vector2i(1600, 900)               # ohne Fenster ist die Fläche winzig: wie im Spiel rechnen
 	await frames(4)
 	var vp := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size)
 	var bar_r: Rect2 = hud.bar_panel.get_global_rect()
 	var am_r: Rect2 = hud.ammo_panel.get_global_rect()
 	ok(vp.encloses(bar_r) and vp.encloses(am_r), "Leiste (%.0f×%.0f) und Munitionsanzeige liegen im Bild (%.0f×%.0f)" % [bar_r.size.x, bar_r.size.y, vp.size.x, vp.size.y])
-	ok(not bar_r.intersects(am_r) and bar_r.end.y <= am_r.position.y + 0.5, "Leiste steht über der Munitionsanzeige, nichts überdeckt sich")
-	ok(bar_r.size.x < vp.size.x * 0.45, "Leiste bleibt schmal (%.0f px von %.0f)" % [bar_r.size.x, vp.size.x])
+	ok(WheelBalance.ENABLED or not bar_r.intersects(am_r) and bar_r.end.y <= am_r.position.y + 0.5, "Leiste steht über der Munitionsanzeige, nichts überdeckt sich")
+	ok(WheelBalance.ENABLED or bar_r.size.x < vp.size.x * 0.5, "Leiste bleibt auch mit allen zehn schmal (%.0f px von %.0f)" % [bar_r.size.x, vp.size.x])
 	var visible_slots := 0
 	for id in hud.bar_slots:
 		if (hud.bar_slots[id]["panel"] as Control).visible:
 			visible_slots += 1
-	ok(visible_slots == 6, "Auswahlleiste zeigt sechs Waffen")
+	ok(visible_slots == 10, "Auswahlleiste zeigt zehn Waffen (%d)" % visible_slots)
 	ok(hud.reticle.visible and hud.reticle_style == "ring" and hud.ring.visible, "Schrot: weiter Ring als Fadenkreuz")
 	armory.draw("pistol")
 	sys._update_hud()
@@ -796,7 +799,7 @@ func part_hud() -> void:
 	armory.draw("knife")
 	armory.holster()
 	sys._update_hud()
-	ok(hud.bar_panel.visible, "kurz nach dem Wechsel bleibt die Leiste sichtbar")
+	ok(hud.bar_panel.visible != WheelBalance.ENABLED, "kurz nach dem Wechsel: Leiste nur ohne Rad")
 	armory.bar_t = 0.0
 	sys._update_hud()
 	ok(not hud.bar_panel.visible, "dann verschwindet sie")
@@ -854,6 +857,6 @@ func part_cheats() -> void:
 				ammo_rows += 1
 			else:
 				weapons += 1
-	ok(weapons == 6, "Testmenü: ein Knopf je Waffe (%d)" % weapons)
+	ok(weapons == 10, "Testmenü: ein Knopf je Waffe (%d)" % weapons)
 	ok(ammo_rows == 3, "Testmenü: ein Knopf je Munitionsart (%d)" % ammo_rows)
 	ok(places.has("Zum Waffenhändler"), "Testmenü: Weg zum Waffenhändler")
