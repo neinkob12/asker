@@ -116,6 +116,7 @@ const CURVE_CRAB := 0.45               # rad: so weit darf der Weg vom Blick abw
 const WALK_ACCEL := 1.8                # m/s²: schneller werden im ruhigen Gehen
 const LEAN_SIDE := 0.75                # Neigung in die Kurve (1 = wie die Fliehkraft es verlangt)
 const LEAN_REST := 0.4                 # so viel davon bleibt, wenn die Aufnahme sich schon selbst hineinlegt
+const LEAN_MOST := 0.24                # rad: schräger liegt beim Losrennen mit Kehrtwende niemand (von den Füßen bis zum Kopf)
 const LEAN_FRONT := 0.45
 const LEAN_MAX := 0.2                  # rad
 const FEET_RANGE := 14.0               # m: so nah werden die Füße am Boden festgehalten

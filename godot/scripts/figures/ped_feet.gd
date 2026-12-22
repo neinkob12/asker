@@ -16,6 +16,7 @@ var locks := 0                           # Zähler für Prüfskripte
 var resteps := 0
 var _last_time := 0.0
 var _hips := -1
+var _head := -1
 var _spine: Array[int] = []
 var _still := 0.0                        # s, so lange steht er schon ruhig
 var _still_yaw := INF
@@ -37,6 +38,7 @@ func _forget() -> void:
 ## Knochennummern und Ruhehöhen einmal nachschlagen (die Suche nach dem Namen kostet bei vierzig Leuten spürbar Zeit)
 func _look_up(sk: Skeleton3D) -> void:
 	_hips = sk.find_bone("DEF-hips")
+	_head = sk.find_bone("DEF-head")
 	for n in ["DEF-spine.001", "DEF-spine.002", "DEF-spine.003"]:
 		_spine.append(sk.find_bone(n))
 	for s in SIDES:
@@ -70,14 +72,16 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or ped == null:
 		return
+	if _hips < 0:
+		_look_up(sk)
 	var dt := clampf(time - _last_time, 0.0, 0.1)
 	_last_time = time
 	var on := ped.on_feet() and ped.state != Pedestrian.State.SIT and ped.detail == 0 and ped.lean_amt <= 0.01
 	weight = clampf((FiguresBalance.FEET_RANGE - ped.cam_dist) / FiguresBalance.FEET_FADE, 0.0, 1.0) if on else 0.0
 	var lean: Vector2 = ped.steps.lean if on and ped.steps != null else Vector2.ZERO
+	if on and ped.steps != null and ped.steps.weight > 0.0 and ped.steps.clip.begins_with("Start_Jog180"):
+		lean = _upright(sk, lean)
 	var drop := FiguresBalance.FLINCH_DROP * flinch if on else 0.0
-	if _hips < 0:
-		_look_up(sk)
 	if weight <= 0.0:
 		if bool(_foot["L"]["held"]) or bool(_foot["R"]["held"]):
 			_forget()
@@ -127,6 +131,16 @@ func _process_modification() -> void:
 		at = hip + (at - hip).limit_length(most)
 		var p := LimbIK.reach(sk, i_leg, i_shin, i_foot, at, pole, 1.0)
 		sk.set_bone_global_pose(i_foot, Transform3D(rot * foot.basis, p))
+
+
+## Die Aufnahme der Kehrtwende stammt aus vollem Lauf, der Körper liegt darin fast flach. Wer aus dem Stand flieht, richtet sich mehr auf.
+func _upright(sk: Skeleton3D, lean: Vector2) -> Vector2:
+	var head := sk.get_bone_global_pose(_head).origin
+	var low := (sk.get_bone_global_pose(_foot["L"]["toe"]).origin + sk.get_bone_global_pose(_foot["R"]["toe"]).origin) * 0.5
+	var line := Vector2(head.x - low.x, head.z - low.z)
+	var angle := atan2(line.length(), head.y - low.y)
+	var over := angle - FiguresBalance.LEAN_MOST
+	return lean if over <= 0.0 else lean - line.normalized() * over * PoseLib.smooth01(ped.steps.weight)
 
 
 ## Hüfte um den Punkt zwischen den Füßen neigen und absenken.

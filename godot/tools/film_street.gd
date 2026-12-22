@@ -131,9 +131,11 @@ func _initialize() -> void:
 			p.motion.panic_left = 9.0
 	var every := 2 * int(_opt("dichte", "1"))                # --dichte=2: 15 Bilder/s, schneller; --nurmessen=1: ohne Bilder (geht --headless)
 	var blind := _opt("nurmessen", "") != ""
+	var late := Late.new()                    # misst am Ende jedes Bildes, was wirklich gezeigt wird
+	root.add_child(late)
 	for f in int(float(_opt("sek", "7")) * 60.0 / every):
 		for part in every:
-			await process_frame
+			await late.done
 			_drive(runners, scene, f * every + part)
 		_follow(runners, scene, f == 0)
 		if blind:
@@ -159,6 +161,17 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(dir.path_join(n))
 	DirAccess.remove_absolute(dir)
 	quit()
+
+
+## Kommt in jedem Bild als Letzter dran, nach Physik, Animation und allen Schichten am Skelett.
+class Late extends Node:
+	signal done
+
+	func _init() -> void:
+		process_priority = 100000
+
+	func _process(_delta: float) -> void:
+		done.emit()
 
 
 var _track := {}                         # Figur -> {way, slip, last, leg, wait}
@@ -253,5 +266,5 @@ func _drive(all: Array, scene: String, tick: int) -> void:
 				var m := w - (d["last"][s] as Vector3)
 				least = minf(least, Vector2(m.x, m.z).length())
 			d["last"][s] = w
-		if least < 0.1 and ground < 0.03:
+		if least < 6.0 * root.get_process_delta_time() and ground < 0.03:
 			d["slip"] = float(d["slip"]) + least

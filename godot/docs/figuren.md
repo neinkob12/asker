@@ -17,6 +17,8 @@ hängt allein an `Gore.blood_on` und kommt nicht aus diesem Strang.
 | Bewegung wählen | `scripts/figures/ped_motion.gd` (`PedMotion`) | Clips je Person, Takt aus dem Tempo, Flucht mit Varianten, Stolpern, Verschnaufen |
 | Gangart | `scripts/person_style.gd` (`PersonStyle`) | Persönliche Gangart, Tempo, Schrittlänge, Haltung, Atemrhythmus (reine Daten) |
 | Haltung | `scripts/person_pose.gd` (`PersonPose`) | Skelett-Modifier: Wirbelsäule, Schultern, Kopf, Atmung, Schreck, Nicken |
+| Schritte | `scripts/figures/ped_steps.gd` (`PedSteps`) | Loslaufen, Anhalten, Drehen, Kurven aus Aufnahmen (`animation.md`) |
+| Füße | `scripts/figures/ped_feet.gd` (`PedFeet`) | Skelett-Modifier: Der tragende Fuß bleibt stehen, nur nah an der Kamera |
 | Leben | `scripts/person_life.gd` (`PersonLife`) | Augen und Lidschlag, Begegnungen, Schreck, Tüte, Kaffeebecher, Schirm |
 | Ruhehaltungen | `scripts/idle_acts.gd` | Neue Handlungen im Stehen (Hände in die Hüften, Kratzen, Uhr, Kaffee, Reden) |
 | System | `scripts/figures/figure_system.gd` | Nacht und Nässe, Schüsse, Regen, Testmenü |

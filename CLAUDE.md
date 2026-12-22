@@ -569,6 +569,9 @@ Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läuf
 `tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
 ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
 `assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
+Session „Körper“, Schritt 1 (Probe, wartet auf das Ja des Spielers): Loslaufen, Anhalten, Drehen, Schreck und Flucht aus Aufnahmen (`figures/ped_steps.gd`), der tragende
+Fuß bleibt stehen (`figures/ped_feet.gd`, Prüfung `check_steps` mit `--fixed-fps 60`). Haltungen misst man nach allen Schichten (`BoneAttachment3D`, Ende des Bildes) und auch bei
+30 und 45 Bildern je Sekunde, nicht nur bei 60.
 
 ## Architektur in Kürze
 

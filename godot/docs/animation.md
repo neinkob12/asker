@@ -21,13 +21,16 @@ in der Hand). Nicht umgeschaltet: Kampf, Zielen, Treffer, Flucht geduckt mit Hä
 | `tools/mocap_run.py` | Rennen aus Messpunkten echter Läufer |
 | `tools/mocap_specs.py` | **die Liste der Clips** mit ihren Werten; hier trägt man Neues ein |
 | `tools/build_mocap.py` | ein Befehl für alles, ruft am Ende `tools/pack_mocap.gd` |
-| `assets/characters/people/mocap.res` | Ergebnis, 92 Clips, 1.17 MB (1172703 Bytes) |
+| `assets/characters/people/mocap.res` | Ergebnis, 99 Clips, 1.30 MB (1299111 Bytes) |
 | `scripts/figures/mocap_style.gd` | wählt je Person den Stil; Weichen in `ped_motion.gd`, `ped_anim.gd`, `person_life.gd` |
+| `scripts/figures/ped_steps.gd` | Loslaufen, Anhalten, Drehen und Kurven im Spiel (siehe „Übergänge im Spiel“) |
+| `scripts/figures/ped_feet.gd` | Füße fest am Boden: Beine folgen per Rechnung (IK), nur nah an der Kamera |
 | `scripts/credits.gd` | „Mitwirkende“ im Hauptmenü und Pausenmenü |
 
 ```bash
 python3 godot/tools/build_mocap.py --cache=/leerer/ordner        # lädt nur die gebrauchten Aufnahmen (nie ins Repo), baut alles neu
 godot --headless --path godot --script tools/check_mocap.gd      # -- --tabelle zeigt alle Messwerte
+godot --headless --path godot --fixed-fps 60 --script tools/check_steps.gd      # Loslaufen, Anhalten, Drehen, Flucht, Schreck
 ```
 
 ## Filme
@@ -37,17 +40,43 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vul
   --auftrag=res://tools/film_jobs.json --out=/ordner [--nur=gehen,werfen]     # eine Figur, alt und neu nebeneinander
 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --fixed-fps 60 --script tools/film_street.gd -- \
   --out=/ordner [--tempo=4.4] [--ab=300]                                      # neun Passanten im echten Betrieb, alt gegen neu
+# --szene=wege (losgehen, anhalten, umdrehen) oder --szene=schreck (Knall, dann Flucht); --blick=seite|vorn|hinten, --name=…, --sek=…
 ```
 
 **Eine Bewegung ist erst fertig, wenn jemand den Film oder die Bildfolge angesehen hat.** Die Zahlen fanden rutschende Füße; hängende Arme, verdrehte
 Unterarme und starre Blicke sah man nur im Bild.
+
+## Übergänge im Spiel (Session „Körper“, Schritt 1)
+
+- **`PedSteps`** wählt aus Wunschtempo und Richtung einen Clip: losgehen, losrennen (auch mit Kehrtwende), anhalten, im Stand drehen. Ruhige Leute
+  gehen so schnell los, wie es die Aufnahme zeigt. Wer es eilig hat (Flucht, Kampf, Beamte), behält sein altes Tempo, der Clip läuft schneller mit.
+- **`PedFeet`** hält den Fuß fest, der laut `contact` trägt, und führt ihn weich zurück, wenn er abhebt. Nur bis `STEPS_RANGE` und nur, solange die Person
+  auf den Beinen ist; wer ruhig steht, kostet nichts. Im schnellen Rennen lässt es los.
+- **Bild und Physik laufen selten genau gleich.** Kommt ein Bild auf mehrere Physikschritte, schob die Physik den Körper weiter, während die Beine noch
+  standen: Das Rutschen war auf langsamen Rechnern viel größer als hier gemessen. `Pedestrian._hold_model` lässt das Modell bis zum nächsten Bild dort,
+  wo seine Haltung gerechnet wurde (höchstens ein paar Zentimeter; der Körper der Physik ist unverändert).
+- **Schreck:** Ein Knall lässt Leute zusammenzucken, sich ducken und dann losrennen.
+
+Anteil des Weges, um den der tragende Fuß rutscht (`film_street.gd`, ohne Bild gemessen):
+
+| Bilder je Sekunde | Losgehen, Anhalten, Umdrehen alt / neu | Schreck und Flucht alt / neu |
+|---|---|---|
+| 60 | 25 % / 1,3 % | 13 % / 3,6 % |
+| 45 | 69 % / 7,3 % | 46 % / 3,9 % |
+| 30 | 26 % / 2,4 % | 9 % / 3,1 % |
+| 25 | 40 % / 3,4 % | 30 % / 3,9 % |
+
+**Messen nur nach allen Schichten:** `get_bone_global_pose` zeigt von außen die Haltung **vor** `PedFeet`. Prüfungen hängen ein `BoneAttachment3D` an und
+lesen am Ende des Bildes (`Late` in `check_mocap` und `film_street`).
 
 ## Regeln der Clips
 
 - Gangarten sind Schleifen auf der Stelle: ein Doppelschritt je Sekunde, linker Fuß zuerst, Meta `stride` = Schrittlänge des Doppelschritts bei
   Größe 1. Clips mit zwei Sekunden enthalten zwei Doppelschritte. Der Takt im Spiel ist Tempo durch Schrittlänge.
 - Loslaufen, Anhalten und Drehen tragen ihren Weg im Meta `travel` (je Bild x, z, Drehung); das Spiel muss die Figur damit bewegen.
-- Die Datei hat vier Metas: `stride`, `travel`, `source`, `about`.
+- Die Datei hat sechs Metas: `stride`, `travel`, `source`, `about`, dazu je Bild `phase` (Stelle im Doppelschritt) und `contact` (welcher Fuß trägt:
+  1 links, 2 rechts, 3 beide).
+- Clips mit `_M` am Ende und `Turn_R180` sind gespiegelt: So beginnt das Losgehen mit dem Fuß, der gerade frei ist.
 - `check_mocap` verlangt: Standfuß rutscht höchstens 5 % des Tempos (oder unter 4 cm/s), nichts unter dem Boden, Schleife ohne Sprung,
   Knie und Ellbogen in menschlichen Grenzen, jede Quelle unter „Mitwirkende“ genannt.
 
@@ -129,7 +158,10 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 | Clip | Quelle | Schrittlänge | Wofür | Urteil |
 |---|---|---|---|---|
 | `Start_Jog` | EMM, `basic_locomotion_2` | – | loslaufen | gut |
-| `Start_Jog180` | EMM, `basic_locomotion_2` | – | umdrehen und loslaufen | gut |
+| `Start_Jog180` | EMM, `basic_locomotion_2` | – | umdrehen und loslaufen | starke Schräglage, im Spiel aufgerichtet |
+| `Start_Walk_M`, `Start_Walk180_M`, `Stop_Walk_M` | gespiegelt | – | wie ohne `_M`, mit dem anderen Fuß | gut |
+| `Start_Jog_M`, `Start_Jog180_M`, `Stop_Jog_M` | gespiegelt | – | wie ohne `_M`, mit dem anderen Fuß | gut, bei 180° starke Schräglage |
+| `Turn_R180` | gespiegelt aus `Turn_L180` | – | ganz umdrehen, rechts herum | gut |
 | `Start_Walk` | EMM, `basic_locomotion_1` | – | aus dem Stand losgehen | gut |
 | `Start_Walk180` | EMM, `basic_locomotion_1` | – | umdrehen und losgehen | gut |
 | `Stop_Jog` | EMM, `basic_locomotion_2` | – | abbremsen | gut |
@@ -198,13 +230,13 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 ## Was noch unecht aussieht
 
 - **Alte Leute** gehen sehr gebückt; für normales Alter fehlt eine Aufnahme dazwischen.
-- **Übergänge:** Loslaufen, Anhalten und Drehen gibt es als Clips, im Spiel wird noch gemischt. In Kurven dreht sich der Körper wie bisher.
+- **Losrennen mit Kehrtwende:** Die Aufnahme stammt aus vollem Lauf. Der Körper wird im Spiel aufgerichtet, legt sich aber noch deutlich zur Seite,
+  und die Füße rutschen dort am meisten (bis etwa 7 %).
+- **Treppen und Bordstein:** Die Füße kennen nur ebenen Boden.
+- **Kampf, Zielen, Treffer:** noch die alten Bewegungen, ohne feste Füße.
 - **Mehrfach dieselbe Person:** Wer denselben Stil hat, bewegt sich gleich; nur Takt und Größe unterscheiden sich.
 - **Treffer** (`Hit_Knockback`) wirkt übertrieben, dem Schießen fehlt Wucht.
-- **Zwischen Gehen und Joggen** (um 2,3 m/s) rutschen die Füße um 10 bis 15 %, alt 5 bis 11 %. Dort läuft im Alltag kaum jemand, es fällt beim
-  Losrennen auf.
 - **Finger** sind in den Aufnahmen nicht enthalten, die Hände bleiben halb offen.
-- Im Betrieb rutschen die Füße um 3 bis 7 % des Tempos, weil zwischen den Gangarten gemischt wird; die Clips selbst liegen unter 5 %.
 
 ## Rennen aus Messpunkten (nach „zu sehr gebückt, die Beine sind zu sehr geknickt“)
 

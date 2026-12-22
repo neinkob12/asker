@@ -111,6 +111,17 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 - **Offen für „Körper“:** Loslaufen, Anhalten, Drehen und die Handlungen sind nur als Film gezeigt, nicht eingebaut; Filme mit den neuen
   Körpern aus Auftrag 60 wiederholen; Handy und Gehstock in die Hand geben, dann passen die Telefon- und Stock-Gänge.
 
+## Session „Körper“, Schritt 1: Probe (22.12.2026, wartet auf das Ja des Spielers)
+
+- **Eingebaut:** Loslaufen, Anhalten, Umdrehen und Drehen im Stand, dazu Schreck und Flucht (`ped_steps.gd`, `ped_feet.gd`). Einzelheiten und Messwerte
+  in `godot/docs/animation.md`, Abschnitt „Übergänge im Spiel“.
+- **Gefunden und behoben:** Füße rutschten umso mehr, je weiter die Bildrate von 60 abwich. Und: Ein Sanitäter an der Wagentür konnte unter den
+  Straßenboden gedrückt werden (Meldung aus `check_scenarios`, schon vorher da); `_catch_fall` holt solche Leute zurück. Der Passant unter dem
+  Boden war vom Rand der künstlichen Testfläche gelaufen.
+- **`check_mocap`** las die Haltung vor der Fußschicht und zählte ohne Bild viel zu viele Bilder; jetzt misst es das, was man sieht.
+- **Neue Prüfung** `check_steps`: 89 Prüfungen.
+- **Offen:** siehe „Was noch unecht aussieht“. Alles nur als Film auf leerer Fläche gesehen, keine Bildrate auf echter Grafikkarte gemessen.
+
 ## Regeln
 
 - **Jede Änderung als Film ansehen**, aus den Bildern des Films in Folge. Zahlen allein gelten nicht als Beleg.

@@ -76,8 +76,13 @@ var _far_acc := 0.0
 var _step_dt := 1.0 / 60.0              # Länge des laufenden Schritts (ferne Figuren rechnen seltener)
 var lod_timer := 0.0
 var _still_ticks := 0
+const FALL_LOST := -6.0                 # m/s: so schnell fällt niemand vom Bordstein oder einer Treppe
+const FALL_DEEP := -1.5                 # m: darunter liegt keine Straße
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
 var _vis_frame := -1
+var _vis_pos := Vector3.ZERO             # dort wurde die Haltung zuletzt gerechnet (siehe `_hold_model`)
+var _lag := Vector3.ZERO
+var _lag_at := Vector3.ZERO
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var anim_tree: AnimationTree
@@ -451,6 +456,7 @@ func _physics_process(delta: float) -> void:
 		_vis_acc = 0.0
 		if foot_lock != null:
 			foot_lock.time += vd
+			_hold_model(true)
 		if detail == 0:
 			_update_look(vd)
 		if detail < 2:
@@ -458,6 +464,8 @@ func _physics_process(delta: float) -> void:
 			_update_lod(vd)
 			if figure_life != null:
 				figure_life.step(vd)
+	elif foot_lock != null and on_feet() and cam_dist < FiguresBalance.STEPS_RANGE:
+		_hold_model(false)
 	_update_gun(delta)
 	_update_wallet(delta)
 	if phone != null:
@@ -465,6 +473,23 @@ func _physics_process(delta: float) -> void:
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
 		if phone_prop != null:
 			phone_prop.visible = phone.amount > 0.2
+
+
+## Holt die Engine mehrere Physikschritte in einem Bild nach, steht die Haltung schon fest, während der Körper weiterläuft: Die Füße
+## würden mitgeschleift. Das Modell bleibt deshalb bis zum nächsten Bild dort, wo seine Haltung gerechnet wurde (höchstens ein paar cm).
+func _hold_model(fresh: bool) -> void:
+	if _lag != Vector3.ZERO:
+		if model.position.is_equal_approx(_lag_at):        # sonst hat inzwischen jemand das Modell selbst gesetzt
+			model.position -= _lag
+		_lag = Vector3.ZERO
+	if fresh:
+		_vis_pos = global_position
+		return
+	var back := _vis_pos - global_position
+	if back.length_squared() < 0.04:
+		_lag = global_basis.inverse() * back
+		model.position += _lag
+		_lag_at = model.position
 
 
 ## Wunschgeschwindigkeit an die Ausweich-Rechnung geben; zurück kommt die Geschwindigkeit, die niemanden anrempelt.
@@ -504,8 +529,19 @@ func _slide() -> void:
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+		if velocity.y < FALL_LOST and global_position.y < FALL_DEEP:
+			_catch_fall()
 	else:
 		velocity.y = -0.5
+
+
+## Der Straßenboden ist eine dünne Fläche: Wer zwischen Auto und Boden gerät (ein Sanitäter an der Wagentür), kann darunter gedrückt werden
+## und fiele endlos. Zurück auf den nächsten begehbaren Punkt, wenn der in der Nähe liegt (nicht auf Teststrecken ohne Netz).
+func _catch_fall() -> void:
+	var up := NavPoints.closest_any(get_world_3d().navigation_map, Vector3(global_position.x, 0.0, global_position.z))
+	if Vector2(up.x - global_position.x, up.z - global_position.z).length() < 8.0:
+		global_position = up + Vector3(0.0, 0.05, 0.0)
+		velocity = Vector3.ZERO
 
 
 func _do_pause(delta: float) -> void:

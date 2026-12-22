@@ -51,6 +51,7 @@ func _initialize() -> void:
 	await _walks()
 	await _flight()
 	await _standing()
+	await _fallen()
 	await _old_way()
 	print("check_steps: %d gut, %d Fehler" % [ok, bad])
 	quit(1 if bad > 0 else 0)
@@ -235,6 +236,16 @@ func _standing() -> void:
 
 
 ## `--anim=alt`: keine neue Schicht, kein Übergang im Baum
+## Wer unter den dünnen Straßenboden gedrückt wird, fällt nicht endlos (gefunden mit `check_scenarios`: ein Sanitäter an der Wagentür).
+func _fallen() -> void:
+	var p := _ped(640, Vector3(6, -1.2, 6))
+	await physics_frame
+	for i in 90:
+		await physics_frame
+	_check("unter den Boden geraten: steht wieder oben", p.global_position.y > -0.1, "y %.2f" % p.global_position.y)
+	p.queue_free()
+
+
 func _old_way() -> void:
 	MocapStyle.force(false)
 	var p := _ped(104, Vector3.ZERO)
