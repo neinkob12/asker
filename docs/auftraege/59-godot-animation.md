@@ -124,7 +124,9 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 - **Leistung** (ohne Grafikkarte, `perf_stress`, ms je Bild im Mittel, vorher / nachher): zwei Läufe: ruhig 12,8 / 13,1 und 14,5 / 13,9, Menge 20,8 / 21,5 und 21,2 / 22,9. In der Menge also rund 1 ms mehr.
   `census`: gleich viele Zeichenaufrufe und Dreiecke (unter 3 % Unterschied), 10 bis 15 MB mehr Speicher.
 - **Offen:** siehe „Was noch unecht aussieht“. Alles nur als Film auf leerer Fläche gesehen, keine Bildrate auf echter Grafikkarte gemessen.
-## Session „Ego“, Schritt 1 (22.12.2026): Probe, wartet auf das Ja des Spielers
+## Session „Ego“, Schritt 1 (22.12.2026)
+
+**Ja des Spielers am 23.12.2026: Die neuen Handbewegungen sind Standard,** `--anim=alt` schaltet zurück. Was unten vom alten Standard steht, ist überholt.
 
 Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --anim=neu`, Standard bleibt alt. Beschreibung:
 `godot/docs/haende.md`, „Neue Bewegung“.

@@ -119,9 +119,9 @@ sieht sich die Bildfolge mit `--gegner` an**: Die Zahlen sagen nicht, ob ein Sch
 liefert; die Finger rechnet derselbe Griff-Rechner wie bei den Waffen aus `raw`. `carry_grab` (0 bis 1) führt die Hände beim Zugreifen heran,
 `carry_charge` holt aus. Der Schlagring hängt am Grundglied des rechten Mittelfingers (`_set_fist`).
 
-## Neue Bewegung (Auftrag 59, `-- --anim=neu`)
+## Neue Bewegung (Auftrag 59, Standard; `-- --anim=alt` zeigt die alte)
 
-Eigener Schalter `HandMotion.enabled()`: nur mit ausdrücklichem `--anim=neu`, auch wenn die Bewegungen der Leute (`MocapStyle`) schon Standard sind.
+Schalter `HandMotion.enabled()`: seit dem Ja des Spielers (23.12.2026) an, `--anim=alt` schaltet auf die alten Bewegungen zurück (zusammen mit denen der Leute).
 Rechnung in `scripts/hand_motion.gd` (`HandMotion`), `Hands` fragt sie nur, wenn der Schalter an ist (`hands.motion`, sonst `null`).
 Zwei Bausteine statt Sinus und gleichmäßiger Rampen: **Haltungen**, zwischen denen Federn überblenden, und **Stöße** auf Federn (Schritt, Schuss,
 Landung, Drehung), die nach dem Gewicht ausschwingen.
@@ -137,7 +137,7 @@ Landung, Drehung), die nach dem Gewicht ausschwingen.
   in der Tasche. `throw_now` wirft weiter sofort (Prüfskripte).
 - **Kamera:** `HandMotion.comfort` (Pausenmenü „Kamerabewegung“). „Aus“ hält die Kamera ganz still, auch bei Schlägen.
 - **Ansehen:** `tools/film_ego.gd` (Szenen u. a. `pistole`, `ziehen`, `laufen`, `schiessen`, `laden`, `wurf`, `faust`), mit `--bogen=von,bis,schritt` als
-  Bilderbogen. **Prüfen:** `tools/check_ego.gd`, dazu `check_hands`, `check_melee_feel` und `check_actions` auch mit `-- --anim=neu`.
+  Bilderbogen. **Prüfen:** `tools/check_ego.gd`, dazu `check_hands`, `check_melee_feel` und `check_actions` auch mit `-- --anim=alt`.
 - **Noch unecht:** Bei weitem Blickwinkel sieht man beim Ausschwung der Haken den Ellbogen als harte Kante. Der Handrücken verdeckt beim Durchladen den Schlitten. Beim Nachladen und Haken ist der Ärmel sehr dick. Die Finger bewegen
   sich beim Griff ans Magazin kaum einzeln. Alles an Filmen aus einem Testraum beurteilt, nicht im Spiel gespielt.
 

@@ -86,10 +86,10 @@ func _init(owner = null) -> void:
 		_s[k] = [Vector3.ZERO, Vector3.ZERO]
 
 
-## Eigener Schalter, nicht `MocapStyle`: Dessen Ja des Spielers gilt den Leuten. Diese Probe läuft nur mit ausdrücklichem `-- --anim=neu`.
+## Standard seit dem Ja des Spielers (23.12.2026); `-- --anim=alt` schaltet auf die alten Bewegungen zurück (zusammen mit denen der Leute).
 static func enabled() -> bool:
 	if _on < 0:
-		_on = 1 if "--anim=neu" in OS.get_cmdline_user_args() else 0
+		_on = 0 if "--anim=alt" in OS.get_cmdline_user_args() else 1
 	return _on == 1
 
 
