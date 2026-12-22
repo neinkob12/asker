@@ -564,6 +564,16 @@ Bildschirm-Ableitungen. Alles entsteht in Python: Autos `tools/build_cars.py` (B
 `build_people.py` (danach `--import`, dann `build_gaits.gd` für Haltung und Hände), Fronten `shop_fronts.py` (Stuhl, Tisch und Kiste stehen ein zweites Mal in
 `front_models.gd`, beide gleich halten, `check_fronts`). Bilder ohne Stadt: `shot_props.gd`, `shot_cars.gd`, `shot_people.gd`, `shot_transit.gd`.
 `check_placement.py` ist keine reine Prüfung: Es baut die Welt und schreibt `placement.json` und `assets/world/`. Offen: nur an Standbildern beurteilt.
+Auftrag 59 (Godot: Animation neu, 22.12.2026, `docs/auftraege/59-godot-animation.md`, `godot/docs/animation.md`): Schritt 0 steht. Aufgenommene
+Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läufer, `tools/mocap_run.py`) liegen in `assets/characters/people/mocap.res`, gebaut mit `tools/build_mocap.py` aus der Liste
+`tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
+ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
+`assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
+Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
+Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
+**`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt

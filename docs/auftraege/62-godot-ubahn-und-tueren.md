@@ -78,6 +78,9 @@ und Licht richten sich danach (Pilzstützen mit Leuchtring, Lochdecke, Milchglas
 Rechenzeit je Bild (Mittel): ruhig 8,2 → 7,5 ms, Menge 15,8 → 12,3 ms, Stau 17,7 → 13,7 ms. Das ist Messstreuung, keine Verbesserung: Es ist nur nichts
 langsamer geworden. Speicher 487 → 550 MB.
 
+Nach dem Einmischen von Modellen, Animation und Häusern (`bfbd216a`) neu gezählt: oben 0,56 bis 1,23 Mio. Dreiecke (die neuen Häuser und Modelle, nicht die
+Station), Halle 0,14 Mio. mit 148 Aufrufen, Bahnsteig 0,10 Mio. mit 149. Die neuen Häuser sind unten also ebenfalls ausgeblendet.
+
 **Offen und ehrlich:** nur Standbilder und ein gerechneter Film gesehen, keine Bildrate, Klang nur gemessen, nicht gehört. Die Straßentreppen haben
 keine Rolltreppe daneben (in echt schon), sie sind dafür mit 2,6 m zu schmal.
 

@@ -12,6 +12,8 @@ const POINTS := [
 	["Platz am Tor", Vector3(-4.0, 1.7, 31.5), -10.0],
 	["Strasse mit Laeden", Vector3(12.0, 1.7, 100.0), -5.0],
 	["Haltestelle", Vector3(52.0, 1.7, 56.0), -138.0],
+	["Severinstrasse", Vector3(-27.5, 1.7, -46.0), 12.0],          # Auftrag 61: Probe der neuen Fassaden
+	["Elsassstrasse", Vector3(-88.0, 1.7, 181.5), 58.6],
 	["U-Bahn Halle", Vector3(9.2, -3.5, 108.7), 12.0],          # Auftrag 62
 	["U-Bahn Bahnsteig", Vector3(-5.5, -12.9, 77.0), 12.0],
 ]

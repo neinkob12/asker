@@ -131,6 +131,7 @@ func _ready() -> void:
 	graphics.name = "Grafik"
 	add_child(graphics)
 	graphics.setup(self)
+	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
