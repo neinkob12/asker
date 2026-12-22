@@ -63,6 +63,8 @@ func setup(g: Node) -> void:
 	Events.on("shop_entered", _on_shop_changed)
 	Events.on("shop_left", _on_shop_changed)
 	Events.on("rain_shelter", _on_rain_shelter)
+	Events.on("home_entered", _on_home_in)     # Auftrag 56 (`home`): in der eigenen Wohnung ist es trocken und leiser
+	Events.on("home_left", _on_home_out)
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
 	print("Straßenleben: Wetter %s, Teile %s" % [model.state if model != null else "aus", parts.keys()])
 
@@ -86,6 +88,8 @@ func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("shop_entered", _on_shop_changed)
 	Events.off("shop_left", _on_shop_changed)
+	Events.off("home_entered", _on_home_in)
+	Events.off("home_left", _on_home_out)
 	if umbrellas != null:
 		umbrellas.clear_all()
 	if game != null and is_instance_valid(game) and game.get("day_night") != null:
@@ -176,6 +180,14 @@ func _send_event(force_send: bool) -> void:
 func _on_rain_shelter(p: Dictionary) -> void:
 	if rain_fx != null:
 		rain_fx.sheltered = bool(p.get("on", false))
+
+
+func _on_home_in(_d: Dictionary) -> void:
+	indoor = true
+
+
+func _on_home_out(_d: Dictionary) -> void:
+	indoor = false
 
 
 func _on_shop_changed(_d: Dictionary) -> void:

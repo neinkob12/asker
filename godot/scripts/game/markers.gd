@@ -14,7 +14,7 @@ var overlay: MarkerOverlay
 var sys: Node
 var _time := 0.0
 
-const KINDS := ["mission", "shop", "police", "info", "customer", "supplier", "drop", "waypoint"]     # customer bis drop: Handel (Auftrag 56)
+const KINDS := ["mission", "shop", "police", "info", "customer", "supplier", "drop", "waypoint", "home"]     # customer bis drop: Handel, home: Wohnung (Auftrag 56)
 const BEAM_ALPHA := 0.3
 const BEAM_FADE_NEAR := 3.0                # näher als das ist die Säule fast unsichtbar
 const BEAM_FADE_FAR := 15.0                # ab hier voll sichtbar

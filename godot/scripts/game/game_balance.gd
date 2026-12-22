@@ -30,6 +30,7 @@ const COLORS := {
 	"customer": Color(0.98, 0.6, 0.32),      # Auftrag 56: Bestellung, Lieferant, Ablage
 	"supplier": Color(0.78, 0.62, 1.0),
 	"drop": Color(0.4, 0.85, 0.88),
+	"home": Color(1.0, 0.98, 0.92),          # Auftrag 56: eigene Wohnung
 }
 const PLAYER_COLOR := Color(1, 1, 1)
 

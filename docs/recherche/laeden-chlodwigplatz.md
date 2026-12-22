@@ -31,7 +31,7 @@ in der Tabelle „Nachbarhaus“). An Hofwänden steht nichts. Praxen, Studios u
 ## Tabelle: echter Ort → Art im Spiel → erfundener Name
 
 <!-- TABELLE -->
-Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfronten, 352 davon im Haus und an der Straße ihrer Adresse, 11 an der nächsten Front daneben.
+Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfronten, 351 davon im Haus und an der Straße ihrer Adresse, 12 an der nächsten Front daneben.
 
 | Adresse | echter Ort | Art im Spiel | erfundener Name | betretbar | Tür zum Adresspunkt | Sicherheit |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfr
 | Elsaßstr. 30 |  | Restaurant | Gasthaus an der Linde |  | 1 m | gut |
 | Elsaßstr. 32 |  | Café | Tasse an der Bahn | ja | 3 m | gut |
 | Elsaßstr. 32 |  | Restaurant | Küche am Eck |  | 4 m | gut |
-| Elsaßstr. 38 |  | Gemischtwaren | Wunderkiste am Stadtgarten |  | 2 m | gut |
+| Elsaßstr. 38 |  | Gemischtwaren | Wunderkiste am Stadtgarten |  | 9 m (Nachbarhaus) | gut |
 | Elsaßstr. 48 |  | Restaurant | Tafelrunde Kappes |  | 4 m | gut |
 | Elsaßstr. 52 |  | Feinkost | Feinkost Lustige |  | 2 m | gut |
 | Elsaßstr. 53 |  | Nudelrestaurant | Nudelküche Tonne |  | 3 m | gut |

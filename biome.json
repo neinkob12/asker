@@ -14,7 +14,7 @@
       "!**/public/spielstaende",
       "!**/src/audio/piper/vendor",
       "!godot",
-      "!docs/recherche/*.json"
+      "!docs/recherche/laeden-chlodwigplatz.json"
     ]
   },
   "formatter": {

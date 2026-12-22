@@ -21,6 +21,9 @@ var riding: Riding
 var hein: Pedestrian
 var respawn_point := Vector3.ZERO
 var respawn_yaw := 0.0
+var wake_point := Vector3.INF         # Auftrag 56 (`home`): hier wachst du nach Aufgeben und Festnahme auf; INF = am Büdchen
+var wake_yaw := 0.0
+var wake_text := "Du wachst am Büdchen auf."
 var spawn_point := Vector3.ZERO
 var busy_scene := false              # Blende läuft (Festnahme, Aufgeben)
 var game_ready := false
@@ -52,6 +55,7 @@ const SYSTEMS := [
 	["wanted", "res://scripts/wanted/wanted_system.gd"],           # Fahndung: Zeugen, Sterne, Streifenwagen, Rettungsdienst (Auftrag 55)
 	["deal", "res://scripts/deal/deal_system.gd"],                 # Handel: Ecken, Handy, Bestellungen, Lieferanten, kleine Aufträge (Auftrag 56)
 	["actions", "res://scripts/actions/actions_system.gd"],        # Aktionen: ausrauben, Taschendiebstahl, aus dem Auto schießen, werfen, Nahkampf (Auftrag 55)
+	["home", "res://scripts/home/home_system.gd"],                 # Eigene Wohnung: Tor, Hof, Zimmer, Küche, Bad, Schlafen (Auftrag 56)
 	["carfire", "res://scripts/carfire/carfire_system.gd"],        # Autos: zerschossener Motor raucht, brennt, explodiert (Auftrag 56)
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
@@ -520,15 +524,13 @@ func _on_gave_up(loss: float, _hours: float) -> void:
 	day_night.hold = true             # die neue Uhrzeit steht schon im Zustand, sie gilt erst unter der Schwarzblende
 	player.input_enabled = false
 	hud.show_down(false, false, 0, 0.0)
-	await hud.fade_to(1.0, 1.2, "Du wachst am Büdchen auf.\n6 Stunden später").finished
+	await hud.fade_to(1.0, 1.2, wake_text + "\n6 Stunden später").finished
 	day_night.load_from_state()
-	player.global_position = respawn_point
-	player.rotation.y = respawn_yaw
-	player.velocity = Vector3.ZERO
+	_wake_up()
 	player.down_t = 0.0
 	player.begin_stand_up(0.0)
 	hud.set_gray(0.0)
-	GameState.position = respawn_point
+	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(3.2).timeout
 	hud.fade_to(0.0, 1.0, "")
@@ -536,6 +538,14 @@ func _on_gave_up(loss: float, _hours: float) -> void:
 	busy_scene = false
 	if loss > 0.0:
 		hud.toast("−%s" % Glass.euro(loss).replace("−", ""), "loss")
+
+
+## Aufwachen nach Aufgeben oder Festnahme: am Büdchen, mit eigener Wohnung dort (Auftrag 56).
+func _wake_up() -> void:
+	var at_home := wake_point != Vector3.INF
+	player.global_position = wake_point if at_home else respawn_point
+	player.rotation.y = wake_yaw if at_home else respawn_yaw
+	player.velocity = Vector3.ZERO
 
 
 func _on_arrested(lost_grams: int, lost_money: float) -> void:
@@ -550,10 +560,8 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 	Sfx.play("alert", -4.0)
 	var text := "Festgenommen.\nWare beschlagnahmt: %d g\nSchwarzgeld eingezogen: %s" % [lost_grams, Glass.euro(lost_money)]
 	await hud.fade_to(1.0, 0.7, text).finished
-	player.global_position = respawn_point
-	player.rotation.y = respawn_yaw
-	player.velocity = Vector3.ZERO
-	GameState.position = respawn_point
+	_wake_up()
+	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(Balance.ARREST_FADE).timeout
 	hud.fade_to(0.0, 1.0, "")

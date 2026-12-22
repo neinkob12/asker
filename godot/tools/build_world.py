@@ -46,6 +46,7 @@ from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
+import home_yard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_ASSETS = ROOT / "godot/assets/world"
@@ -563,8 +564,12 @@ def build_ground(data, plaza, bounds):
     # Bordsteinabsenkungen: an jedem Ende eines Zebrastreifens eine Rampe (2,4 m breit, 0,8 m lang) vom Gehweg auf die Fahrbahn.
     raised_edge = raised.boundary
     ramps = 0
-    for hx_, hy_, vx, vy, half in zebra_spots:
-        for sgn in (-1, 1):
+    # Auftrag 56 (`wohnung`): breite Absenkung vor dem Tor zum Hinterhof, nur auf der Torseite (home_yard.py)
+    elsass = [(r, ln_) for r, ln_ in road_lines if r.get("name") == "Elsaßstraße"]
+    gate_road = min(elsass, key=lambda e: e[1].distance(Point(home_yard.to_data(home_yard.GATE_X, -4.4))))
+    zebra_spots.append((*home_yard.driveway(gate_road[1]), gate_road[0]["width"] / 2 - 0.35, home_yard.DRIVE_HALF))
+    for hx_, hy_, vx, vy, half, *drive in zebra_spots:
+        for sgn in ((1,) if drive else (-1, 1)):
             qx, qy = hx_ + vx * sgn * (half + 0.4), hy_ + vy * sgn * (half + 0.4)
             q = Point(qx, qy)
             if raised_edge.distance(q) > 1.6:
@@ -577,7 +582,7 @@ def build_ground(data, plaza, bounds):
                 ol = 1.0
             ox, oy = ox / ol, oy / ol           # nach außen auf die Fahrbahn
             tx, ty = -oy, ox
-            w = 1.2
+            w = drive[0] if drive else 1.2
             top_l, top_r = (bx_ + tx * w, by_ + ty * w), (bx_ - tx * w, by_ - ty * w)
             bot_l, bot_r = (top_l[0] + ox * 0.8, top_l[1] + oy * 0.8), (top_r[0] + ox * 0.8, top_r[1] + oy * 0.8)
             pts = [world(*top_l, CURB), world(*top_r, CURB), world(*bot_r, GUTTER_H), world(*bot_l, GUTTER_H)]
@@ -925,11 +930,11 @@ def build_buildings(data, skip_names):
                 if hit is not None:
                     h.fronts[k] = hit[0]
                     front_walls.append(((len(plans), k), a, b, hit[0], len(plans)))
-            footprints.append(list(map(float, np.round(np.asarray(part.exterior.coords)[:-1].flatten(), 2))))
+            footprints.append(home_yard.footprint(part, list(map(float, np.round(np.asarray(part.exterior.coords)[:-1].flatten(), 2)))))
             plans.append(h)
     # Welcher Laden an welcher Wand steht, rechnet shop_walls.py (Auftrag 56, Teil 2): Unter den fertigen Ladenfronten gibt es keine
     # Schaufenster, Türen und Kleinteile aus dem Fassadenbausatz. `cover`: Wand -> [(von, bis)] in Metern.
-    shop_slots, cover = shop_walls.plan(houses, front_walls, [h.eave for h in plans])
+    shop_slots, cover = shop_walls.plan(houses, [w for w in front_walls if not home_yard.is_removed(plans[w[0][0]].part)], [h.eave for h in plans])
     BUILD_EXTRAS["slots"] = shop_slots
     BUILD_EXTRAS["doors"] = shop_walls.door_list(shop_slots)
     BUILD_EXTRAS["eaves"] = [(h.floors, h.eave) for h in plans]
@@ -945,6 +950,11 @@ def build_buildings(data, skip_names):
                 tval, roof_h, half_w, centre, nrm, d, long_e = h.tval, h.roof_h, h.half_w, h.centre, h.nrm, h.d, h.long_e
 
             i, j = tile_of(cx, cy)
+            # Auftrag 56 (`wohnung`): Baulücke und Hof. Alles wird gerechnet (gleiche Würfe), aber nicht in die Karte geschrieben.
+            gone = home_yard.is_removed(part)
+            kept_instances = len(instances)
+            if gone:
+                i, j = "gone", 0
             wall_b = bucket(i, j, facade)
             roof_b = bucket(i, j, roof_m)
 
@@ -990,9 +1000,22 @@ def build_buildings(data, skip_names):
                     street = h.fronts.get(k) if ri == 0 else None
                     fronts_here = cover.get((number, k), []) if ri == 0 else []
                     seed = wall_seed(h.seed, False)
-                    wall_b.add(verts, tri, n3, col=col,
-                               uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                               uv2=[(style + seed, round(ln, 3))] * 4)
+                    home_wall = home_yard.wall_pieces(p, q, ln) if home_yard.is_house(part) else None
+                    if home_wall is None:
+                        wall_b.add(verts, tri, n3, col=col,
+                                   uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
+                                   uv2=[(style + seed, round(ln, 3))] * 4)
+                    else:
+                        assert abs(tp - tq) < 1e-6, "Hofwand der Wohnung ist keine Traufwand"
+                        # Hofwand der Wohnung: Erdgeschoss in Stücken um echte Öffnungen (Wandlänge 1 = der Shader malt keine Fenster)
+                        ends = [t for t0, t1, _, _ in home_wall for t in (t0, t1)]
+                        far = (max(ends), ln) if min(ends) < 0.1 else (0.0, min(ends))
+                        full = round(ln, 3)
+                        for t0, t1, h0, h1, wl in [(*w_, 1.0) for w_ in home_wall] + [
+                                (0.0, ln, home_yard.FLOOR_TOP, tp, full), (*far, 0.0, home_yard.FLOOR_TOP, full)]:
+                            a_, b_ = [(p[0] + dx * t / ln, p[1] + dy * t / ln) for t in (t0, t1)]
+                            wall_b.add([world(*a_, h0), world(*b_, h0), world(*b_, h1), world(*a_, h1)], tri, n3, col=col,
+                                       uv=[(t0, h0), (t1, h0), (t1, h1), (t0, h1)], uv2=[(style + seed, wl)] * 4)
                     # Echte Geometrie nur an freien Außenwänden
                     if ri == 0 and ln >= 1.8 and (street is not None or exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny)):
                         out_g = (nx, -ny)
@@ -1078,8 +1101,11 @@ def build_buildings(data, skip_names):
                     roof_b.add(pos, tri, (0, 1, 0), col=np.array([*(roof_rgb * 0.8), 0.0], np.float32),
                                uv=[(x, y) for x, y in verts])
                 stats["flat" if mansard is None else "mansard"] += 1
+            if gone:
+                del instances[kept_instances:]
 
     nodes = []
+    tiles.pop(("gone", 0), None)
     for (i, j), mats in sorted(tiles.items()):
         prims = [b.primitive() for b in mats.values()]
         nodes.append(Node(f"b_{i}_{j}", [p for p in prims if p]))
@@ -1542,6 +1568,8 @@ def main():
     from check_placement import check, report
     problems = check(placement, data, walk, track, building_polys, to_poly)
     report(problems)
+    cleared = home_yard.clear(placement)      # Auftrag 56 (`wohnung`): Einfahrt und Hof räumen, erst nach allen Würfen
+    print("  Hinterhof der Wohnung geräumt: " + ", ".join(f"{k} {v}" for k, v in cleared.items() if v))
     with open(OUT_DATA / "placement.json", "w") as f:
         json.dump(placement, f, separators=(",", ":"))
     print(f"  placement.json: {len(placement['cars'])} Autos, {len(placement['props'])} Dinge, "

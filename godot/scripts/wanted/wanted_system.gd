@@ -36,6 +36,8 @@ var _clock := 0.0
 var _cooldown: Dictionary = {}            # Instanz-ID -> Zeit, bis zu der dieser Passant nicht noch einmal anruft
 var _report_times: Array[float] = []
 var _in_shop := false
+var _foot_key := "foot"                   # Auftrag 56 (`home`): Umziehen ändert die Beschreibung zu Fuß
+var _foot_text := "zu Fuß"
 var _next_car_at := 0.0
 var _next_block_at := 0.0
 var _resp_t := 0.0
@@ -74,6 +76,10 @@ func setup(g: Node) -> void:
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_entered)
 	Events.on("shop_left", _on_shop_left)
+	Events.on("home_entered", _on_shop_entered)       # Auftrag 56 (`home`): die eigene Wohnung ist ein Versteck wie ein Laden
+	Events.on("home_left", _on_shop_left)
+	Events.on("wanted_cool", _on_cool)
+	Events.on("player_outfit", _on_outfit)
 	Events.on("phone_opened", _on_phone_opened)          # Auftrag 56: die Sterne rücken neben das Handy
 	Events.on("phone_closed", _on_phone_closed)
 	GameState.arrested.connect(_on_arrested)
@@ -117,6 +123,10 @@ func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("shop_entered", _on_shop_entered)
 	Events.off("shop_left", _on_shop_left)
+	Events.off("home_entered", _on_shop_entered)
+	Events.off("home_left", _on_shop_left)
+	Events.off("wanted_cool", _on_cool)
+	Events.off("player_outfit", _on_outfit)
 	Events.off("phone_opened", _on_phone_opened)
 	Events.off("phone_closed", _on_phone_closed)
 
@@ -174,7 +184,7 @@ func signature() -> Dictionary:
 		var m: Node = game.get("riding").mounted if game.get("riding") != null else null
 		var id := m.get_instance_id() if m != null else 0
 		return {"key": "veh:%d" % id, "on_foot": false, "model": "Rad", "color_name": "", "text": "auf einem Rad"}
-	return {"key": "foot", "on_foot": true, "model": "", "color_name": "", "text": "zu Fuß"}
+	return {"key": _foot_key, "on_foot": true, "model": "", "color_name": "", "text": _foot_text}
 
 
 static func color_name(c: Color) -> String:
@@ -553,6 +563,19 @@ func _on_phone_closed(_d: Dictionary) -> void:
 
 func _on_shop_entered(_d: Dictionary) -> void:
 	_in_shop = true
+
+
+## Auftrag 56 (`home`): Schlafen, Duschen, Umziehen ohne Sichtkontakt lassen die Fahndung abkühlen.
+func _on_cool(d: Dictionary) -> void:
+	heat = maxf(heat - maxf(float(d.get("amount", 0.0)), 0.0), 0.0)
+	_update_level()
+
+
+## Auftrag 56 (`home`): neue Kleidung. In der ersten (`first`) bleibt alles beim Alten.
+func _on_outfit(d: Dictionary) -> void:
+	var first := bool(d.get("first", true))
+	_foot_key = "foot" if first else "foot:%s" % d.get("id", "")
+	_foot_text = "zu Fuß" if first else "zu Fuß, %s" % d.get("text", "")
 
 
 func _on_shop_left(_d: Dictionary) -> void:

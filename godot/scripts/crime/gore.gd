@@ -123,6 +123,7 @@ func _ready() -> void:
 	_hole_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	Events.on("ped_wounded", _on_ped_wounded)
 	Events.on("ped_wounds_cleared", _on_wounds_cleared)
+	Events.on("player_washed", _on_player_washed)
 	Events.on("vehicle_hit_ped", _on_vehicle_hit)
 
 
@@ -833,6 +834,13 @@ func _remove_wounds(ped: Node) -> void:
 		for m in (ped.get_meta("gore_wounds") as Array):
 			_drop_wound(m as Mark, ped.get_instance_id())
 		ped.remove_meta("gore_wounds")
+
+
+## Auftrag 56 (`home`): geduscht, der Spieler hinterlässt keine blutigen Spuren mehr.
+func _on_player_washed(_d: Dictionary) -> void:
+	var pl: Node = get_tree().get_first_node_in_group("player")
+	if pl != null and _walkers.has(pl.get_instance_id()):
+		(_walkers[pl.get_instance_id()] as Dictionary)["blood"] = 0.0
 
 
 func _on_wounds_cleared(d: Dictionary) -> void:

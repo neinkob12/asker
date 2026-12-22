@@ -5,7 +5,7 @@ extends RefCounted
 
 const OUTLINE := Color(0.055, 0.035, 0.085, 0.92)
 const ICONS := {"mission": "mission", "shop": "shop", "police": "cop", "info": "person", "waypoint": "waypoint",
-	"customer": "phone", "supplier": "leaf", "drop": "box"}
+	"customer": "phone", "supplier": "leaf", "drop": "box", "home": "home"}
 
 
 static func color_of(kind: String) -> Color:
