@@ -827,27 +827,52 @@ def cup(m, x, y, z):
 
 
 def umbrella(m, x, z, col, open_, rng):
-    y = WALK
-    m.box((x, y + 0.04, z), (0.62, 0.08, 0.62), (120, 118, 112), skip="d")
+    y, steel, dark = WALK, (188, 188, 184), (44, 44, 46)
+    m.slab((x, y + 0.035, z), (0.62, 0.07, 0.62), 0.09, (128, 126, 120))
+    m.tube((x, y + 0.07, z), (x, y + 0.34, z), 0.042, (150, 150, 148), 8, 0.038)
+    m.tube((x + 0.04, y + 0.27, z), (x + 0.075, y + 0.27, z), 0.014, dark, 6)
+
+    def skin(rows, tone):
+        """Stoff aus Ringen von unten nach oben; die Normale jeder Ecke kommt aus den Nachbarn, so fallen die Falten weich."""
+        n = len(rows[0])
+
+        def normal(i, k):
+            p, q = rows[max(i - 1, 0)][k], rows[min(i + 1, len(rows) - 1)][k]
+            l, r = rows[i][k - 1], rows[i][(k + 1) % n]
+            u, w = [q[j] - p[j] for j in range(3)], [r[j] - l[j] for j in range(3)]
+            return (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        for i in range(len(rows) - 1):
+            for k in range(n):
+                j = (k + 1) % n
+                m.smooth([rows[i][j], rows[i][k], rows[i + 1][k], rows[i + 1][j]], [normal(i, j), normal(i, k), normal(i + 1, k), normal(i + 1, j)], tone(i, k), spill=0.05)
     if open_:
-        m.tube((x, y, z), (x, y + 2.75, z), 0.028, (188, 188, 184), 5, cap=False)
+        m.tube((x, y + 0.3, z), (x, y + 2.75, z), 0.026, steel, 7, cap=False)
+        m.tube((x, y + 1.98, z), (x, y + 2.05, z), 0.045, dark, 7)
+        m.tube((x, y + 2.76, z), (x, y + 2.86, z), 0.05, dark, 7, 0.018)
         r, lo, hi = 1.5, y + 2.25, y + 2.8
-        ring = [(x + r * math.cos(math.pi / 4 + math.pi / 4 * k) * (1.0 if k % 2 else 1.25), z + r * math.sin(math.pi / 4 + math.pi / 4 * k) * (1.0 if k % 2 else 1.25))
-                for k in range(8)]
-        ring = [(x + max(-r, min(r, px - x)), z + max(-r, min(r, pz - z))) for px, pz in ring]
+        ring = []
+        for k in range(8):                                      # Ecken und Kantenmitten eines Quadrats, die Mitten hängen etwas durch
+            ang, far = math.pi / 4 * (k + 1), 1.25 if k % 2 == 0 else 0.985
+            ring.append((max(-r, min(r, 2 * r * math.cos(ang))) * (1.0 if k % 2 == 0 else far), max(-r, min(r, 2 * r * math.sin(ang))) * (1.0 if k % 2 == 0 else far)))
+        rows = [[(x + px * f, h - (0.03 if k % 2 else 0.0) * f, z + pz * f) for k, (px, pz) in enumerate(ring)] for f, h in ((1.0, lo), (0.55, lo + 0.27), (0.03, hi))]
+        skin(rows, lambda i, k: shade(col, 1.0 if (k // 2) % 2 else 0.9))
         for k in range(8):
-            a, b = ring[k], ring[(k + 1) % 8]
-            c = shade(col, 1.0 if (k // 2) % 2 else 0.9)
-            m.poly([(b[0], lo, b[1]), (a[0], lo, a[1]), (x, hi, z)], c, spill=0.05)
-            m.poly([(a[0], lo - 0.01, a[1]), (b[0], lo - 0.01, b[1]), (x, hi - 0.02, z)], shade(col, 0.65), spill=0.8)
-            m.poly([(b[0], lo - 0.16, b[1]), (a[0], lo - 0.16, a[1]), (a[0], lo, a[1]), (b[0], lo, b[1])], shade(c, 0.92))
-            m.poly([(a[0], lo - 0.16, a[1]), (b[0], lo - 0.16, b[1]), (b[0], lo, b[1]), (a[0], lo, a[1])], shade(col, 0.6), spill=0.6)
-    else:       # zugeklappt: schmaler, oben spitzer Stoff mit Band
-        m.tube((x, y, z), (x, y + 0.9, z), 0.028, (188, 188, 184), 5, cap=False)
-        m.tube((x, y + 0.75, z), (x, y + 1.35, z), 0.2, shade(col, 0.9), 7, 0.12, cap=False)
-        m.poly([(x + 0.2 * math.cos(-2 * math.pi * k / 7), y + 0.75, z + 0.2 * math.sin(-2 * math.pi * k / 7)) for k in range(7)][::-1], shade(col, 0.6))
-        m.tube((x, y + 1.35, z), (x, y + 1.42, z), 0.13, shade(col, 0.72), 7)
-        m.tube((x, y + 1.4, z), (x, y + 2.6, z), 0.17, col, 7, 0.05)
+            a, b, c = rows[0][k], rows[0][(k + 1) % 8], shade(col, 1.0 if (k // 2) % 2 else 0.9)
+            a0, b0 = (a[0], a[1] - 0.16, a[2]), (b[0], b[1] - 0.16, b[2])
+            m.poly([(a[0], a[1] - 0.01, a[2]), (b[0], b[1] - 0.01, b[2]), (x, hi - 0.02, z)], shade(col, 0.65), spill=0.8)
+            m.poly([b0, a0, a, b], shade(c, 0.92))
+            m.poly([a0, b0, b, a], shade(col, 0.6), spill=0.6)
+            m.tube((x, y + 2.02, z), (x + ring[k][0] * 0.5, lo + 0.22, z + ring[k][1] * 0.5), 0.012, steel, 3, cap=False)
+    else:       # zugeklappt: sechs Falten, mit einem Band zusammengerafft, oben eine Kappe
+        m.tube((x, y + 0.3, z), (x, y + 0.92, z), 0.026, steel, 7, cap=False)
+        turn, rows = rng.uniform(0, 6.28), []
+        for h, out, fold in ((0.78, 0.17, 0.42), (1.02, 0.16, 0.4), (1.36, 0.088, 0.12), (1.64, 0.13, 0.32), (2.62, 0.034, 0.05)):
+            rows.append([(x + rr * math.cos(ang), y + h + (0.05 if k % 2 and h < 0.8 else 0.0), z + rr * math.sin(ang))
+                         for k in range(12) for ang, rr in ((turn + math.pi / 6 * k + 0.12 * h, out * (1.0 if k % 2 == 0 else 1.0 - fold)),)])
+        skin(rows, lambda i, k: shade(col, 1.0 if k % 2 else 0.88))
+        m.fan(rows[0][1::2], shade(col, 0.45))             # nur die inneren Ecken: ein ebenes Sechseck
+        m.tube((x, y + 1.33, z), (x, y + 1.39, z), 0.094, shade(col, 0.6), 8)
+        m.tube((x, y + 2.6, z), (x, y + 2.7, z), 0.036, dark, 8, 0.014)
     m.solid.append([x, y + 1.0, z, 0.3, 2.0, 0.3, 0.0])
 
 
@@ -1399,7 +1424,7 @@ def main():
         m, info = front(f, w)
         x += w / 2
         z = row * ROW_STEP
-        cell = (int(x // CELL), row)           # je Reihe eine Zelle, sonst wären es zu viele Ecken
+        cell = (int(x // (CELL / 2)), row)     # je Reihe eigene, halb so breite Zellen, sonst wären es zu viele Ecken
         placed.append((m, x, z, 0.0, cell))
         goods, tables = outside(f, w)
         for part, _, _, _ in tables:

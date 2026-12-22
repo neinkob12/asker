@@ -1,6 +1,13 @@
-// Figuren: Farbe aus einer kleinen Palette je Person, Licht und Oberfläche je Farb-Platz (Auftrag 55, Strang figures).
-// Die Vertexfarbe trägt den Farb-Platz (Rot, 0..255) und einen Schatten (Grün). UV und UV2 tragen den Ort in der Ruhelage
+// Figuren: Farbe aus einer kleinen Palette je Person, Licht und Oberfläche je Farb-Platz (Auftrag 55, Strang figures; Haut, Haar und
+// Stoff neu am 22.12.2026).
+// Die Vertexfarbe trägt den Farb-Platz (Rot, 0..255) und einen Schatten (Grün). UV und UV2.x tragen den Ort in der Ruhelage
 // (x, y, z in Metern, wandern nicht mit der Animation): daran hängen Gewebe, Falten, Schmutz und Wunden.
+// Blau, Alpha und UV2.y (`detail`) heißen je Platz etwas anderes (gesetzt in tools/people_head.py, people_hair.py, people_body.py):
+//   Augen  Blau/Alpha = Ort in der Lidspalte bzw. auf der Iris (0..1)
+//   Haut   Blau = Lippenrot 0..1, Alpha = 1 minus Rötung (Wangen, Nase, Ohren, Knöchel)
+//   Brauen Blau = quer (0..1), Alpha = längs
+//   Haar   Alpha = Dichte (1 geschlossen, 0 ausgefranst), detail = Ort quer zur Strähne in Metern
+//   Stoff  Blau = Art (0 glatt, 0,5 Jeans, 1 Rippstrick), detail = Ort quer zur Rippe in Metern
 // Plätze (Reihenfolge wie PersonLook.SLOTS): 0 skin, 1 hair, 2 top, 3 top2, 4 bottom, 5 shoes, 6 sole, 7 eyewhite, 8 iris, 9 lip,
 // 10 frame, 11 hat, 12 hat2, 13 brow, 14 stubble, 15 bottom2, 16 lens, 17 badge, 18 layer, 19 layer2, 20 acc, 21 acc2, 22 metal.
 shader_type spatial;
@@ -11,7 +18,7 @@ uniform float lift = 0.0;            // nachts etwas aufhellen, damit Gesichter 
 uniform float wet = 0.0;             // 0 trocken .. 1 nass (Stoff dunkler und glänzender)
 uniform float wrinkle = 0.3;         // Alter der Haut: 0 glatt .. 1 faltig
 uniform float grime = 0.0;           // Schmutz an Knien, Ellbogen, Saum und Schuhen
-uniform float smooth_amount = 1.0;   // 0 = ganz flach schattiert (Stil), 1 = weich nach Platz
+uniform float smooth_amount = 1.0;   // 0 = ganz flach schattiert (alter Stil), 1 = weiche Normalen aus dem Baukasten
 // Wunden (gehört Strang gore): je Eintrag xyz = Ort in der Ruhelage des Modells, w = Radius in Metern (0 = aus)
 uniform vec4 wounds[8];
 uniform vec4 wound_color : source_color = vec4(0.30, 0.02, 0.03, 1.0);
@@ -25,8 +32,8 @@ instance uniform vec3 head_u = vec3(0.0, 1.0, 0.0);
 varying float slot_f;
 varying float shade_f;
 varying vec3 rest;
-varying float face_y;
-varying vec2 eye_uv;                // örtliche Koordinate auf Augapfel und Iris (0..1), aus Blau und Alpha der Eckpunktfarbe
+varying float detail;
+varying vec2 aux;                   // Blau und Alpha der Eckpunktfarbe (Bedeutung je Platz, siehe oben)
 
 const float KNEE_Y = 0.53;
 const float ELBOW_X = 0.466;
@@ -46,15 +53,33 @@ float vnoise(vec3 p) {
 	return mix(a, b, f.z);
 }
 
+float vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash31(vec3(i, 7.0)), hash31(vec3(i + vec2(1, 0), 7.0)), f.x), mix(hash31(vec3(i + vec2(0, 1), 7.0)), hash31(vec3(i + vec2(1, 1), 7.0)), f.x), f.y);
+}
+
+// Normale nach einer Höhe h (Meter) kippen, ohne Tangenten (aus den Ableitungen im Bild)
+vec3 bump(vec3 n, vec3 p, float h) {
+	vec3 px = dFdx(p);
+	vec3 py = dFdy(p);
+	vec3 r1 = cross(py, n);
+	vec3 r2 = cross(n, px);
+	float det = dot(px, r1);
+	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+	return normalize(max(abs(det), 1e-12) * n - g);
+}
+
 void vertex() {
 	slot_f = COLOR.r * 255.0;
 	shade_f = COLOR.g;
 	rest = vec3(UV, UV2.x);
-	face_y = 1.575 + (rest.y - 1.575) / 0.865;      // Höhe im Gesicht im alten, größeren Kopfmaß (HEAD_SCALE in build_people.py)
-	eye_uv = vec2(COLOR.b, COLOR.a);
+	detail = UV2.y;
+	aux = vec2(COLOR.b, COLOR.a);
 	if (int(slot_f + 0.5) == 8) {
 		// Die Iris folgt dem Blick: ein Stück in der Ebene des Kopfes verschieben
-		VERTEX += (head_r * gaze.x + head_u * gaze.y) * 0.0052;
+		VERTEX += (head_r * gaze.x + head_u * gaze.y) * 0.0046;
 	}
 }
 
@@ -62,102 +87,177 @@ void fragment() {
 	int s = int(slot_f + 0.5);
 	vec3 c = texelFetch(pal, ivec2(s, 0), 0).rgb;
 	vec3 skin_c = texelFetch(pal, ivec2(0, 0), 0).rgb;
-	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	bool is_skin = s == 0 || s == 9 || s == 14;
-	bool is_hair = s == 1 || s == 13;
+	bool is_skin = s == 0 || s == 9;
 	bool is_eye = s == 7 || s == 8;
 	bool is_cloth = s == 2 || s == 3 || s == 4 || s == 15 || s == 18 || s == 19 || s == 20 || s == 21 || s == 11 || s == 12;
-	float soft = is_skin ? 0.9 : (is_eye || s == 16 ? 1.0 : (is_hair ? 0.7 : (is_cloth ? 0.68 : (s == 5 || s == 6 ? 0.85 : 0.5))));
-	NORMAL = normalize(mix(flat_n, normalize(NORMAL), soft * smooth_amount));
+	bool cut = false;                   // erst am Ende verwerfen: die Ableitungen im Bild brauchen alle Nachbarpunkte
+	vec3 n = normalize(NORMAL);
+	if (smooth_amount < 0.99) {
+		vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		n = normalize(mix(flat_n * sign(dot(flat_n, n) + 1e-5), n, smooth_amount));
+	}
 	float rough = 0.86;
 	float spec = 0.18;
 	float metallic = 0.0;
 	vec3 back = vec3(0.0);
 	float rim = 0.0;
-	float aa_w = clamp(1.0 - fwidth(rest.x + rest.y) * 700.0, 0.0, 1.0);
+	float px_m = fwidth(rest.x) + fwidth(rest.y) + fwidth(rest.z);      // Meter je Bildpunkt: feine Muster blenden damit aus
+	float fine = clamp(1.4 - px_m * 700.0, 0.0, 1.0);
+	float mid = clamp(1.4 - px_m * 130.0, 0.0, 1.0);
+	// Gesicht in Millimetern (wie tools/people_head.py): Kinn 0, Augen 114, Haaransatz 185
+	float fx = abs(rest.x) / 0.001075;
+	float fy = (rest.y - 1.575) / 0.001059;
 
 	if (is_skin) {
-		rough = 0.64;
-		spec = 0.32;
-		rim = 0.5;
+		rough = 0.58;
+		spec = 0.34;
+		rim = 0.4;
 		back = vec3(0.10, 0.035, 0.02);
-		// Poren und leichte Hautunruhe
-		float n = vnoise(rest * 260.0) * 0.5 + vnoise(rest * 90.0) * 0.5;
-		c *= 1.0 - 0.07 * (n - 0.5);
-		// Gesicht: Falten (Stirn, Augenwinkel, Mundfalten) wachsen mit dem Alter
-		bool head = face_y > 1.58 && rest.z > 0.02;
-		if (head && s == 0) {
-			float fore = smoothstep(0.0, 1.0, sin(face_y * 230.0 + vnoise(rest * 60.0) * 2.5)) * smoothstep(1.80, 1.84, face_y) * (1.0 - smoothstep(1.90, 1.93, face_y));
-			float crow = smoothstep(0.75, 1.0, sin((rest.x - sign(rest.x) * 0.058) * 300.0 + face_y * 160.0)) * (1.0 - smoothstep(0.0, 0.03, abs(abs(rest.x) - 0.062))) * step(1.70, face_y) * step(face_y, 1.79);
-			float mouth = smoothstep(0.7, 1.0, sin((abs(rest.x) - 0.035 + (1.70 - face_y) * 0.25) * 340.0)) * smoothstep(0.0, 0.03, abs(face_y - 1.665)) * step(abs(rest.x), 0.07) * step(1.60, face_y) * step(face_y, 1.69);
-			float lines = clamp(fore * 0.7 + crow + mouth * 0.8, 0.0, 1.0) * aa_w;
-			c *= 1.0 - 0.22 * wrinkle * lines;
-			// Altersflecken und ein Hauch Rot auf Wangen und Nase
-			c = mix(c, c * vec3(1.06, 0.93, 0.9), 0.5 * smoothstep(0.55, 0.8, vnoise(rest * 55.0)) * wrinkle);
-			c = mix(c, c * vec3(1.05, 0.92, 0.9), 0.25 * smoothstep(0.5, 0.0, abs(face_y - 1.66)) * smoothstep(0.03, 0.07, abs(rest.x)));
+		float n1 = vnoise(rest * 85.0);
+		float n2 = fine > 0.0 ? vnoise(rest * 420.0) : 0.5;
+		c *= 1.0 - 0.07 * (n1 - 0.5) - 0.05 * fine * (n2 - 0.5);
+		// Rötung und durchscheinendes Blut: Wangen, Nase, Ohren, Knöchel
+		float warm = clamp(1.0 - aux.y, 0.0, 1.0) * (0.75 + 0.5 * n1);
+		c = mix(c, c * vec3(1.10, 0.76, 0.71), 0.62 * warm);
+		rough = mix(rough, 0.50, warm * 0.6);
+		if (fy > 0.0 && fy < 190.0 && rest.z > 0.03 && fx < 75.0 && wrinkle > 0.02) {
+			// Falten: Stirn, Augenwinkel, Tränensack, Nase zum Mund (Tiefe wächst mit dem Alter)
+			float wob = (n1 - 0.5) * 6.0;
+			float fore = pow(0.5 + 0.5 * sin((fy + wob - fx * fx * 0.004) * 0.62), 6.0) * smoothstep(142.0, 152.0, fy) * smoothstep(182.0, 170.0, fy) * smoothstep(52.0, 30.0, fx);
+			float crow = pow(0.5 + 0.5 * sin((fy - 112.0) / max(fx - 34.0, 4.0) * 16.0), 5.0) * smoothstep(46.0, 50.0, fx) * smoothstep(64.0, 54.0, fx) * smoothstep(16.0, 8.0, abs(fy - 112.0));
+			float fold = smoothstep(2.6, 0.0, abs(fx - (20.0 + (76.0 - fy) * 0.42))) * smoothstep(80.0, 72.0, fy) * smoothstep(38.0, 52.0, fy);
+			float bag = smoothstep(1.8, 0.0, abs(fy - 101.5 + (fx - 32.0) * (fx - 32.0) * -0.018)) * smoothstep(15.0, 9.0, abs(fx - 32.0));
+			float lines = clamp(fore * 0.8 + crow * 0.7 + fold * 0.9 + bag * 0.7, 0.0, 1.0) * mid * wrinkle;
+			c *= 1.0 - 0.26 * lines;
+			n = bump(n, VERTEX, -0.0007 * lines);
+			c = mix(c, c * vec3(0.90, 0.80, 0.72), 0.55 * smoothstep(0.62, 0.8, vnoise(rest * 150.0)) * smoothstep(0.5, 1.0, wrinkle));
 		}
-		if (s == 9) {
-			rough = 0.42;
-			spec = 0.55;
-			// Lippen als weiche Linse mit dunkler Mundlinie (örtliche Koordinate wie bei den Augen)
-			vec2 ql = (eye_uv - 0.5) * 2.0;
-			float lens = 1.0 - pow(abs(ql.x), 1.7);
-			if (abs(ql.y) > lens * (ql.y > 0.0 ? 0.85 : 1.0)) {
-				discard;
-			}
-			c = mix(c, c * 0.5, smoothstep(0.30, 0.0, abs(ql.y - 0.06)));
+		// Lippen
+		float lip = s == 9 ? 1.0 : smoothstep(0.25, 0.75, aux.x);
+		if (lip > 0.0) {
+			vec3 lc = texelFetch(pal, ivec2(9, 0), 0).rgb;
+			c = mix(c, lc * (0.92 + 0.16 * vnoise(vec3(rest.x * 900.0, rest.y * 120.0, 0.0))), lip * 0.88);
+			rough = mix(rough, 0.38, lip);
+			spec = mix(spec, 0.5, lip);
 		}
-	} else if (is_hair) {
-		rough = 0.52;
-		spec = 0.4;
-		rim = 0.35;
-		float strands = 0.5 + 0.5 * sin(rest.y * 520.0 + rest.x * 340.0 + vnoise(rest * 70.0) * 4.0);
-		c *= 0.9 + 0.2 * strands * aa_w + 0.1 * (1.0 - aa_w);
+	} else if (s == 1) {
+		// Haar: Strähnen laufen längs, `detail` misst quer dazu
+		float along = rest.y + rest.z * 0.6;
+		float s1 = vnoise2(vec2(detail * 1100.0, along * 26.0));
+		float s2 = vnoise2(vec2(detail * 260.0, along * 9.0 + 3.0));
+		s1 = mix(0.5, s1, clamp(1.5 - fwidth(detail) * 900.0, 0.0, 1.0));
+		float st = s1 * 0.55 + s2 * 0.45;
+		if (aux.y < 0.97 && st * 0.9 + 0.08 > aux.y) {
+			cut = true;
+		}
+		c *= 0.62 + 0.70 * st;
+		n = bump(n, VERTEX, 0.0016 * s2 + 0.0004 * s1);
+		rough = 0.50 - 0.14 * s2;
+		spec = (0.30 + 0.35 * st) * (1.0 - 0.6 * aux.x);     // Locken (aux.x 1) glänzen matter
+		rough = mix(rough, 0.78, aux.x);
+		rim = 0.25;
+	} else if (s == 13) {
+		// Brauen und Wimpern: einzelne schräge Haare, am Rand ausgefranst
+		float w = aux.y * 34.0 - (aux.x - 0.5) * 5.0;
+		float h = vnoise2(vec2(w * 1.6, 2.0)) * 0.6 + vnoise2(vec2(w * 0.7, aux.x * 3.0)) * 0.4;
+		float edge = abs(aux.x - 0.5) * 2.0;
+		float ends = smoothstep(0.0, 0.10, aux.y) * smoothstep(1.0, 0.86, aux.y);
+		if (edge > 0.30 + 0.75 * h * (0.5 + 0.5 * ends)) {
+			cut = true;
+		}
+		c *= 0.75 + 0.5 * h;
+		rough = 0.6;
+	} else if (s == 14) {
+		// Stoppeln: Punkte auf der Haut, am Rand läuft der Bart in die Haut aus
+		float d1 = vnoise(rest * 620.0);
+		float dots = mix(0.5, smoothstep(0.35, 0.75, d1), fine);
+		c = mix(skin_c, c * (0.75 + 0.3 * vnoise(rest * 60.0)), clamp(aux.y * (0.55 + 0.75 * dots), 0.0, 1.0));
+		rough = 0.66;
+		spec = 0.25;
+		back = vec3(0.06, 0.02, 0.012);
 	} else if (is_eye) {
-		rough = s == 8 ? 0.12 : 0.22;
-		spec = 0.9;
-		// Lidschlag: Augen schließen sich zur Haut
-		c = mix(c, skin_c * 0.93, clamp(blink * 1.4, 0.0, 1.0));
-		vec2 q = (eye_uv - 0.5) * 2.0;
+		vec2 q = (aux - 0.5) * 2.0;
+		float open_y;                                   // Höhe in der Lidspalte: 0 Unterlid .. 1 Oberlid
 		if (s == 8) {
-			// Iris rund, Pupille in der Mitte, ein Lichtpunkt
 			float rr = length(q);
 			if (rr > 1.0) {
-				discard;
+				cut = true;
 			}
-			c *= mix(0.18, 1.0, smoothstep(0.30, 0.46, rr));
-			c = mix(c, vec3(1.0), 0.85 * smoothstep(0.30, 0.14, length(q - vec2(0.38, 0.42))));
-			c *= mix(1.0, 0.7, smoothstep(0.75, 1.0, rr));
+			open_y = (q.y * 6.2 + 4.9) / 10.3;
+			float ang = atan(q.y, q.x);
+			float fib = vnoise2(vec2(ang * 9.0, rr * 2.0));
+			c *= mix(0.75, 1.35, fib) * mix(1.25, 0.8, smoothstep(0.35, 0.95, rr));
+			c *= mix(1.0, 0.28, smoothstep(0.80, 1.0, rr));                     // dunkler Rand
+			c *= smoothstep(0.34, 0.42, rr);                                   // Pupille
+			c = mix(c, vec3(1.0), 0.9 * smoothstep(0.21, 0.13, length(q - vec2(0.34, 0.40))));
+			rough = 0.08;
 		} else {
-			// Augapfel als Mandel: oben flacher, unten runder; am Oberlid ein Schatten
-			float e = length(vec2(q.x, q.y * (q.y > 0.0 ? 1.25 : 1.05)));
-			if (e > 1.0) {
-				discard;
-			}
-			c = mix(c, skin_c * 0.7, 0.5 * smoothstep(0.35, 0.95, q.y));
-			c *= mix(1.0, 0.82, smoothstep(0.6, 1.0, abs(q.x)));
+			open_y = aux.y;
+			c = mix(c, vec3(0.80, 0.42, 0.36), 0.42 * smoothstep(0.55, 1.0, abs(q.x)));       // Augenwinkel
+			c *= 0.95 - 0.07 * vnoise(rest * 300.0);
+			rough = 0.28;
+		}
+		spec = s == 8 ? 0.7 : 0.4;
+		c *= mix(1.0, 0.34, smoothstep(0.48, 1.02, open_y)) * mix(0.86, 1.0, smoothstep(0.0, 0.22, open_y));                       // Schatten des Oberlids
+		// Lidschlag: das Oberlid kommt als Haut herunter, mit dem Wimpernrand davor
+		float lid = 1.12 - 1.25 * blink;
+		if (blink > 0.02 && open_y > lid) {
+			c = mix(skin_c * vec3(0.92, 0.84, 0.80), vec3(0.05, 0.035, 0.03), smoothstep(0.13, 0.03, open_y - lid));
+			rough = 0.6;
+			spec = 0.3;
 		}
 	} else if (s == 16) {
 		rough = 0.06;
 		spec = 1.0;
 		c *= 0.8;
-	} else if (s == 22) {
-		rough = 0.3;
-		metallic = 0.85;
-		spec = 0.7;
+	} else if (s == 22 || s == 17) {
+		rough = 0.32;
+		metallic = 0.8;
+		spec = 0.6;
 	} else if (is_cloth) {
 		rough = 0.88;
 		spec = 0.14;
-		rim = 0.12;
-		// Webstruktur: feines Gitter, aus der Ferne verschwindend
-		float weave = sin(rest.x * 1050.0) * sin(rest.y * 1050.0 + rest.z * 140.0) * 0.5 + 0.5;
-		float fibre = vnoise(rest * 380.0);
-		c *= 1.0 - 0.10 * aa_w * (weave * 0.6 + fibre * 0.4 - 0.5);
-		// Falten: lange, weiche Streifen
-		c *= 1.0 - 0.07 * (vnoise(vec3(rest.x * 18.0, rest.y * 55.0, rest.z * 18.0)) - 0.5);
+		rim = 0.14;
+		float weave = fine > 0.0 ? sin(rest.x * 1050.0) * sin(rest.y * 1050.0 + rest.z * 140.0) * 0.5 + 0.5 : 0.5;
+		float fibre = vnoise(rest * 210.0);
+		c *= 1.0 - 0.10 * fine * (weave - 0.5) - 0.09 * mid * (fibre - 0.5);
+		// Kleine Falten als Relief: quer zum Ärmel um den Ellbogen, quer zum Bein an Knie, Schritt und Saum, schräg am Rumpf
+		float ax = abs(rest.x);
+		float sleeve = step(1.25, rest.y) * step(0.24, ax);
+		float leg = step(rest.y, 0.93) * (1.0 - sleeve);
+		vec3 fp = sleeve > 0.5 ? vec3(rest.x * 36.0 + rest.y * 13.0, rest.y * 11.0, rest.z * 13.0)
+				: (leg > 0.5 ? vec3(rest.x * 11.0 + 5.0, rest.y * 21.0 + rest.z * 16.0, rest.z * 10.0) : vec3(rest.x * 10.0, rest.y * 15.0 + ax * 12.0, rest.z * 10.0));
+		// Zwischen den Bereichen (Schulter, Hüfte) laufen sie aus, dort ist die Ruhelage gestaucht
+		float amt = sleeve > 0.5 ? smoothstep(0.24, 0.34, ax) * (0.12 + 0.75 * smoothstep(0.13, 0.0, abs(ax - ELBOW_X)))
+				: (leg > 0.5 ? smoothstep(0.93, 0.86, rest.y) * (0.08 + 0.55 * smoothstep(0.12, 0.0, abs(rest.y - KNEE_Y)) + 0.6 * smoothstep(0.28, 0.08, rest.y) + 0.35 * smoothstep(0.74, 0.86, rest.y))
+				: 0.28 * smoothstep(0.93, 1.00, rest.y) * smoothstep(0.20, 0.13, ax));
+		if (s == 20 || s == 21) {
+			amt *= 0.3;                   // Taschen sind steifer
+		}
+		float knit = smoothstep(0.75, 1.0, aux.x);
+		float f1 = vnoise(fp);
+		float fold = 1.0 - abs(2.0 * f1 - 1.0);
+		float h = 0.0060 * amt * fold * fold * (1.0 - knit);
+		c *= 1.0 - 0.12 * amt * (0.45 - fold) * (1.0 - knit);
+		if (knit > 0.0) {
+			float rib = 0.5 + 0.5 * sin(detail * 1150.0);
+			float rib_aa = clamp(1.5 - fwidth(detail) * 420.0, 0.0, 1.0);
+			c *= 1.0 - 0.30 * knit * rib_aa * (1.0 - rib);
+			h += 0.0009 * knit * rib_aa * rib;
+		}
+		n = bump(n, VERTEX, h);
+		float denim = smoothstep(0.25, 0.45, aux.x) * (1.0 - knit);
+		if (denim > 0.0) {
+			// Jeans: Köper und ausgewaschene Stellen auf Oberschenkel und Knie
+			float twill = 0.5 + 0.5 * sin((rest.y + abs(rest.x) * 0.8 + rest.z * 0.8) * 1500.0);
+			c *= 1.0 + denim * (0.16 * fine * (twill - 0.5) + 0.20 * (fibre - 0.5) * mid);
+			float worn = smoothstep(0.0, 0.075, rest.z + 0.015) * smoothstep(0.38, 0.60, rest.y) * smoothstep(0.92, 0.74, rest.y) * smoothstep(0.085, 0.0, abs(abs(rest.x) - 0.10));
+			c = mix(c, c * 1.35 + vec3(0.035, 0.04, 0.045), denim * worn * (0.45 + 0.4 * fold));
+		}
 	} else if (s == 5 || s == 6) {
-		rough = s == 6 ? 0.9 : 0.55;
-		spec = 0.3;
+		rough = s == 6 ? 0.9 : 0.52;
+		spec = 0.32;
+		c *= 1.0 - 0.12 * (vnoise(rest * 95.0) - 0.5);
 	}
 
 	// Schmutz: Knie, Ellbogen, Saum der Hose, Schuhe
@@ -186,6 +286,10 @@ void fragment() {
 			spec = mix(spec, 0.8, m);
 		}
 	}
+	if (cut) {
+		discard;
+	}
+	NORMAL = n;
 	ALBEDO = c * shade_f;
 	EMISSION = c * shade_f * lift;
 	ROUGHNESS = rough;

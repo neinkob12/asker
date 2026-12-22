@@ -19,22 +19,23 @@ const HAIRS := [Color(0.07, 0.06, 0.06), Color(0.20, 0.12, 0.08), Color(0.36, 0.
 const HAIR_WEIGHTS := [0.26, 0.28, 0.2, 0.1, 0.05, 0.05, 0.02, 0.04]
 ## Gefärbtes Haar (selten, nur die Jungen)
 const HAIR_DYED := [Color(0.18, 0.32, 0.72), Color(0.82, 0.30, 0.52), Color(0.20, 0.55, 0.42), Color(0.78, 0.18, 0.16), Color(0.85, 0.80, 0.55)]
-const TOPS := [Color(0.20, 0.21, 0.23), Color(0.14, 0.20, 0.32), Color(0.30, 0.35, 0.20), Color(0.50, 0.16, 0.16),
-		Color(0.78, 0.60, 0.20), Color(0.52, 0.53, 0.55), Color(0.88, 0.87, 0.84), Color(0.16, 0.38, 0.42),
-		Color(0.45, 0.30, 0.20), Color(0.68, 0.34, 0.18), Color(0.60, 0.72, 0.80), Color(0.08, 0.08, 0.09),
-		Color(0.14, 0.30, 0.22), Color(0.40, 0.22, 0.38), Color(0.82, 0.54, 0.56), Color(0.36, 0.42, 0.58),
-		Color(0.70, 0.66, 0.50), Color(0.26, 0.26, 0.34), Color(0.55, 0.62, 0.42), Color(0.74, 0.40, 0.34)]
-const BOTTOMS := [Color(0.13, 0.17, 0.28), Color(0.24, 0.32, 0.47), Color(0.07, 0.07, 0.08), Color(0.30, 0.30, 0.32),
-		Color(0.55, 0.48, 0.36), Color(0.78, 0.72, 0.60), Color(0.22, 0.26, 0.16), Color(0.36, 0.24, 0.20), Color(0.15, 0.15, 0.2),
-		Color(0.40, 0.46, 0.55), Color(0.46, 0.40, 0.28)]
-const SHOES := [Color(0.88, 0.88, 0.86), Color(0.08, 0.08, 0.09), Color(0.45, 0.45, 0.47), Color(0.34, 0.22, 0.14),
-		Color(0.72, 0.18, 0.16), Color(0.16, 0.22, 0.38), Color(0.62, 0.55, 0.40)]
+## Kleiderfarben (22.12.2026 gedämpft: Alltag statt Buntstift; Zahl und Reihenfolge gleich, damit jeder Seed dieselbe Person bleibt)
+const TOPS := [Color(0.20, 0.21, 0.23), Color(0.14, 0.19, 0.29), Color(0.29, 0.32, 0.23), Color(0.38, 0.17, 0.17),
+		Color(0.62, 0.52, 0.32), Color(0.50, 0.51, 0.53), Color(0.84, 0.83, 0.80), Color(0.20, 0.34, 0.38), Color(0.38, 0.29, 0.22),
+		Color(0.50, 0.33, 0.24), Color(0.58, 0.67, 0.74), Color(0.09, 0.09, 0.10), Color(0.16, 0.27, 0.22), Color(0.32, 0.23, 0.32),
+		Color(0.66, 0.52, 0.51), Color(0.34, 0.39, 0.50), Color(0.64, 0.60, 0.50), Color(0.25, 0.25, 0.31), Color(0.46, 0.50, 0.39),
+		Color(0.56, 0.38, 0.34)]
+const BOTTOMS := [Color(0.13, 0.17, 0.26), Color(0.24, 0.31, 0.43), Color(0.08, 0.08, 0.09), Color(0.28, 0.28, 0.30),
+		Color(0.48, 0.43, 0.34), Color(0.62, 0.57, 0.48), Color(0.24, 0.26, 0.19), Color(0.31, 0.25, 0.21), Color(0.15, 0.16, 0.20),
+		Color(0.38, 0.44, 0.52), Color(0.40, 0.36, 0.28)]
+const SHOES := [Color(0.80, 0.79, 0.76), Color(0.09, 0.09, 0.10), Color(0.42, 0.42, 0.43), Color(0.32, 0.22, 0.15),
+		Color(0.27, 0.17, 0.15), Color(0.18, 0.21, 0.29), Color(0.50, 0.44, 0.34)]
 const IRISES := [Color(0.25, 0.16, 0.09), Color(0.10, 0.08, 0.07), Color(0.28, 0.42, 0.58), Color(0.30, 0.44, 0.28), Color(0.45, 0.46, 0.48)]
 ## Jacken und Schals (Plätze `layer` und `acc`)
-const OUTER := [Color(0.16, 0.18, 0.22), Color(0.30, 0.22, 0.14), Color(0.22, 0.32, 0.25), Color(0.42, 0.14, 0.14),
-		Color(0.20, 0.26, 0.40), Color(0.52, 0.50, 0.44), Color(0.08, 0.08, 0.09), Color(0.62, 0.40, 0.18), Color(0.74, 0.74, 0.76)]
-const SCARVES := [Color(0.60, 0.14, 0.14), Color(0.18, 0.22, 0.46), Color(0.82, 0.74, 0.50), Color(0.14, 0.14, 0.15),
-		Color(0.28, 0.45, 0.30), Color(0.78, 0.40, 0.18)]
+const OUTER := [Color(0.16, 0.18, 0.22), Color(0.31, 0.25, 0.18), Color(0.23, 0.29, 0.24), Color(0.33, 0.17, 0.17),
+		Color(0.19, 0.24, 0.34), Color(0.47, 0.45, 0.40), Color(0.09, 0.09, 0.10), Color(0.50, 0.39, 0.25), Color(0.62, 0.62, 0.63)]
+const SCARVES := [Color(0.44, 0.17, 0.17), Color(0.20, 0.24, 0.38), Color(0.68, 0.62, 0.47), Color(0.15, 0.15, 0.16),
+		Color(0.27, 0.38, 0.29), Color(0.56, 0.37, 0.24)]
 
 const BUILDS_M := ["m_slim", "m_norm", "m_heavy", "m_broad"]
 const BUILDS_F := ["f_slim", "f_norm", "f_heavy", "f_pear"]
@@ -60,6 +61,18 @@ static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:
 
 static func _tone(c: Color, f: float) -> Color:
 	return Color(clampf(c.r * f, 0, 1), clampf(c.g * f, 0, 1), clampf(c.b * f, 0, 1))
+
+
+## Farbe eines Kleidungsstücks neben einem anderen: Beißen sich zwei kräftige Töne, verliert dieses die Hälfte seiner Sättigung; ist es
+## genauso hell und gleich gefärbt, wird es etwas dunkler (sonst verschwimmen Hemd und Hose).
+static func _beside(c: Color, other: Color) -> Color:
+	var apart := absf(c.h - other.h)
+	apart = minf(apart, 1.0 - apart)
+	if c.s > 0.25 and other.s > 0.25 and apart > 0.10:
+		return Color.from_hsv(c.h, c.s * 0.5, c.v)
+	if absf(c.v - other.v) < 0.07 and apart < 0.06:
+		return _tone(c, 0.72 if c.v > 0.25 else 1.5)
+	return c
 
 
 static func _pick(rng: RandomNumberGenerator, list: Array):
@@ -92,7 +105,7 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	look["old"] = old
 	look["age"] = age
 	var builds: Array = BUILDS_F if female else BUILDS_M
-	var bw: Array = [[0.30, 0.38, 0.10, 0.22], [0.2, 0.4, 0.22, 0.18], [0.14, 0.38, 0.38, 0.10]][age]
+	var bw: Array = [[0.33, 0.43, 0.09, 0.15], [0.24, 0.45, 0.19, 0.12], [0.17, 0.43, 0.32, 0.08]][age]
 	look["build"] = builds[_weighted(rng, bw)]
 	if out_role == "dealer":
 		look["build"] = "m_heavy"
@@ -212,12 +225,18 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	var shoe_c: Color = SHOES[rng.randi() % SHOES.size()]
 	var hat_c: Color = TOPS[rng.randi() % TOPS.size()]
 	var iris_c: Color = IRISES[rng.randi() % IRISES.size()]
-	var frame_c: Color = [Color(0.08, 0.08, 0.09), Color(0.35, 0.22, 0.12), Color(0.75, 0.62, 0.3), Color(0.5, 0.5, 0.55), Color(0.62, 0.16, 0.2)][rng.randi() % 5]
+	var frame_c: Color = [Color(0.08, 0.08, 0.09), Color(0.35, 0.22, 0.12), Color(0.62, 0.53, 0.33), Color(0.5, 0.5, 0.55), Color(0.40, 0.16, 0.18)][rng.randi() % 5]
 	var layer_c: Color = OUTER[rng.randi() % OUTER.size()]
 	var acc_c: Color = SCARVES[rng.randi() % SCARVES.size()] if (scarf or bag == "") else [Color(0.18, 0.2, 0.26), Color(0.30, 0.34, 0.22), Color(0.45, 0.2, 0.15), Color(0.12, 0.12, 0.13)][rng.randi() % 4]
 	if bag != "" and not scarf:
 		acc_c = [Color(0.18, 0.2, 0.26), Color(0.30, 0.34, 0.22), Color(0.45, 0.2, 0.15), Color(0.12, 0.12, 0.13), Color(0.62, 0.5, 0.3)][rng.randi() % 5]
 	var umbrella_c: Color = [Color(0.12, 0.12, 0.14), Color(0.16, 0.22, 0.4), Color(0.5, 0.12, 0.14), Color(0.2, 0.36, 0.26)][rng.randi() % 4]
+	# Zusammenspiel: nur ein Teil darf Farbe zeigen, der Rest ordnet sich unter (ohne neue Würfe)
+	top2_c = top2_c.lerp(_tone(top_c, 0.66), 0.45)
+	layer_c = _beside(layer_c, top_c)
+	bot_c = _beside(bot_c, top_c)
+	shoe_c = _beside(shoe_c, bot_c)
+	hat_c = _beside(hat_c, layer_c if layer != "" else top_c)
 	look["phone"] = role == "customer"
 	var grime := rng.randf_range(0.0, 0.3)
 	# feste Rollen
@@ -318,6 +337,8 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	look["hat"] = hat
 	look["beard"] = beard
 	look["glasses"] = glasses
+	if bottom == "skirt" and (top == "coat" or layer == "apron"):
+		bottom = "leggings"               # Rock und Mantel (oder Schürze) enden gleich hoch: Der eine Saum käme durch den anderen
 	look["top"] = top
 	look["bottom"] = bottom
 	look["shoes"] = shoes
@@ -334,7 +355,7 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 	var cols := {
 		"skin": skin, "hair": hair_c, "top": top_c, "top2": top2_c, "bottom": bot_c, "shoes": shoe_c,
 		"sole": Color(0.80, 0.79, 0.76) if shoes in ["sneakers", "hightop"] else Color(0.07, 0.07, 0.07),
-		"eyewhite": Color(0.93, 0.92, 0.90), "iris": iris_c, "lip": lip, "frame": frame_c,
+		"eyewhite": Color(0.78, 0.76, 0.73).lerp(skin, 0.10 + 0.14 * (1.0 - skin.get_luminance())), "iris": iris_c, "lip": lip, "frame": frame_c,
 		"hat": hat_c, "hat2": _tone(hat_c, 0.6), "brow": _tone(hair_c, 0.8), "stubble": skin.lerp(hair_c, 0.4),
 		"bottom2": _tone(bot_c, 1.35) if bot_c.get_luminance() < 0.3 else _tone(bot_c, 0.7), "lens": Color(0.04, 0.04, 0.06),
 		"badge": Color(0.72, 0.72, 0.74),

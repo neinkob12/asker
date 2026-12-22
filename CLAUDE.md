@@ -553,6 +553,13 @@ Auftrag 57 (Godot: Grafikprobe, 22.12.2026, `docs/auftraege/57-godot-grafik.md`,
 Spiegelungen, Schmutz, Dunst und Farbstimmung, **nur am Chlodwigplatz und Anfang der Severinstraße** (`GrafikProbe.AREA`), bis der Spieler zustimmt; dann `WHOLE_MAP`.
 Pausenmenü „Neue Grafik“, `-- --probe=0|alles`. Karten nur über `mat_farbe`/`mat_flaeche` lesen (NaN an Hauskanten gibt sonst weiße Bälle), niedrig behält die
 alten Oberflächen. Vergleichsbilder: `tools/shot_grafik.gd`. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 58 (Godot: alle Modelle neu, 22.12.2026, `docs/auftraege/58-godot-modelle.md`): Fahrzeuge, Personen und Gegenstände neu gezeichnet, dazu Van
+`minivan` und Motorrad `motorbike`. **Normalen kommen jetzt aus dem Modell** (weich auf Rundungen, hart an Kanten), nicht mehr aus den
+Bildschirm-Ableitungen. Alles entsteht in Python: Autos `tools/build_cars.py` (Baukasten `car_kit.py`), Bus und Bahn `build_transit.py`, Zweiräder
+`build_two_wheelers.py`/`build_motorbike.py`, Straßenmöbel `build_props.py` (`propkit.py`, Shader `prop.gdshader`), Bäume `trees.py` (`leaf.gdshader`), Personen
+`build_people.py` (danach `--import`, dann `build_gaits.gd` für Haltung und Hände), Fronten `shop_fronts.py` (Stuhl, Tisch und Kiste stehen ein zweites Mal in
+`front_models.gd`, beide gleich halten, `check_fronts`). Bilder ohne Stadt: `shot_props.gd`, `shot_cars.gd`, `shot_people.gd`, `shot_transit.gd`.
+`check_placement.py` ist keine reine Prüfung: Es baut die Welt und schreibt `placement.json` und `assets/world/`. Offen: nur an Standbildern beurteilt.
 
 ## Architektur in Kürze
 

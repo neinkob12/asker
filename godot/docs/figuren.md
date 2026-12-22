@@ -10,7 +10,7 @@ hängt allein an `Gore.blood_on` und kommt nicht aus diesem Strang.
 | Teil | Datei | Aufgabe |
 |---|---|---|
 | Aussehen würfeln | `scripts/person_look.gd` (`PersonLook`) | Aus Seed und Rolle ein Aussehen (Körperbau, Gesicht, Haar, Kleidung, Farben) |
-| Teile bauen | `tools/build_people.py` (Kopf, Haare, Schuhe), `tools/people_body.py` (Körper, Kleidung, Hände) | Blender (`bpy`) schreibt alle Teile nach `assets/characters/people/parts.bin` und `parts.json` |
+| Teile bauen | `tools/build_people.py` (Ablauf, Stufen, Datei), `people_body.py` (Schnitt von Körper und Kleidung), `people_refine.py` (Rundung, Falten, Hals), `people_head.py` (Köpfe), `people_hair.py` (Haare, Bärte, Hüte, Brillen), `people_hand.py` (Hände, Schuhe), `people_sculpt.py` (Werkzeug) | Python mit Blender (`bpy`) schreibt alle Teile nach `assets/characters/people/parts.bin` und `parts.json` |
 | Modell zusammensetzen | `scripts/person_model.gd` (`PersonModel`) | Teile zu einem Mesh pro Detailstufe, Palette, Material, Nacht und Nässe, Augen |
 | Shader | `assets/characters/people/person.gdshader` | Haut, Augen, Stoff, Schmutz, Nässe, Wunden (Platz für `gore`) |
 | Bewegungen bauen | `tools/build_gaits.gd` | rechnet Stand, Gehen, Joggen, Rennen und die Fluchthaltungen nach `assets/characters/people/gaits.res` |
@@ -41,9 +41,20 @@ Trapezmuskel, Schulterdach und Achsel bis zum Saum, Ärmel und Beine wachsen aus
 - **Abstände der Schichten** (`off`): Haut 0, Hose 0,008 bis 0,017, Oberteil 0,013 bis 0,02, Jacke darüber, Warnweste 0,040. Mantel und
   Schürze halten vorn mit `coat_grow` Abstand zum Oberschenkel, Säume fallen locker über den Hosenbund. Kommt irgendwo Stoff durch, ist
   meist einer dieser Werte zu klein.
-- **Kopf** (`HEAD_SCALE`): 7,4 Köpfe Körpergröße. Bärte (`beard_patch`), Haarkranz und Haaransatz folgen der Haut; Frisuren haben eine
-  Fassung `_h` für unter dem Hut.
-- **Schuhe**: Stationen von der Ferse bis zur Spitze mit rundem Spann und Sohle.
+- **Körperhöhe** 7,4 Köpfe.
+
+### Natürlichere Figuren (22.12.2026)
+
+- **Köpfe** (`people_head.py`): aus weichen Körpern modelliert (Abstandsfunktion, `people_sculpt.sculpt`) in Millimetern (Kinn 0, Augen 114,
+  Scheitel 230): Augenhöhle, Lider mit Dicke, Augapfel als Kugel, Jochbein, Nasenflügel und Nasenlöcher, Philtrum, Lippen, Kieferwinkel,
+  Ohrmuschel. Sechs Gesichter sind Zahlen in `FACES`, dazu eine leichte Asymmetrie. Danach dünnt `decimate` aus: Augen und Mund behalten viele
+  Dreiecke, der Scheitel wenige; die Normalen kommen vom feinen Netz.
+- **Haare** (`people_hair.py`): Kappe über der Kopfhaut mit Haaransatz (`hairline`), Fülle (`vol`), darüber Strähnen (`tiers`, `flowing`, `lock`).
+  Der Rand taucht in die Haut, der Shader franst ihn aus. Unter einem Hut gilt die flache Fassung `_h`.
+- **Kleidung** (`people_refine.py`): Das grobe Netz aus `people_body.py` wird zweimal gewölbt geteilt, bekommt Falten als Verschiebung (Ellbogen,
+  Achsel, Bund, Schritt, Kniekehle, Saum; Stärke je Stoff in `CLOTH`) und wird je Stufe ausgedünnt (`NEAR`, `MID` in `build_people.py`).
+- **Hände** (`people_hand.py`): auf den Fingerknochen des Skeletts modelliert, drei Glieder, Ballen, Nägel. Sie liegen je Körperbau einmal in der
+  Datei, die Haut bringt sie über `"with"` im Verzeichnis mit.
 
 | Maß im entspannten Stand | vorher | jetzt | Mensch |
 |---|---|---|---|
@@ -67,7 +78,7 @@ mischen, ohne dass die Beine gegeneinander laufen. Die Schrittlänge steht als M
 | `Walk`, `Walk_Old` | 1,32 / 0,86 m | Gehen, Alte mit kurzen Schritten |
 | `Jog`, `Run`, `Run_Old` | 2,05 / 2,95 / 1,75 m | Joggen, Rennen (Arme um 90°, Knie hoch, Flugphase, Vorlage) |
 | `Run_Cover`, `Run_Flail` | 2,55 / 2,75 m | Flucht geduckt mit den Händen über dem Kopf, mit rudernden Armen |
-| `Stand`, `Stand_R`, `Stand_Old`, `Talk` | – | entspannter Stand auf einem Standbein, Reden |
+| `Stand`, `Stand_R`, `Stand_Even`, `Stand_Heavy`, `Stand_Old`, `Talk` | – | entspannter Stand (links, rechts, fast gleich verteilt; fest aus dem Seed), Schwere mit Abstand zum Bauch, Reden |
 | `Stumble` | – | Straucheln (1 s) |
 
 `PedMotion.drive` stellt je Bild den Takt: Tempo / (Schrittlänge × Körpergröße). **Wer das Tempo einer Figur ändert, muss nichts an der
@@ -115,7 +126,7 @@ alle acht Körperbauten, 21 von 20+ Frisuren, alle drei Alter, beide Geschlechte
 
 ### Teile neu bauen
 
-`tools/build_people.py` braucht das Python-Paket `bpy` (`pip install bpy numpy`). Es läuft in etwa zwei Sekunden und ist
+`tools/build_people.py` braucht das Python-Paket `bpy` (`pip install bpy numpy`). Es läuft auf vier Kernen in etwa vier Minuten und ist
 deterministisch (zweimal bauen gibt dieselben Bytes):
 
 ```
@@ -125,7 +136,8 @@ godot --headless --path godot --import
 
 Neue Teile stehen nach `parts.json`, die Palette (`SLOTS`) in `PersonLook.SLOTS` muss mit `parts.json["slots"]` übereinstimmen
 (die Prüfung vergleicht beide). **Neue Farbplätze nur hinten anhängen**, damit alte Teile gültig bleiben. Die Datei `parts.bin`
-ist rund 14 MB groß (698 Teile, gepackt etwa 3,6 MB).
+ist rund 28 MB groß (1082 Teile, gepackt etwa 7 MB). Reihenfolge je Teil (`pack`, `PersonModel._part`): Ort, Normale, Gewichte, Knochen, Farbe,
+UV, UV2, Dreiecke.
 
 ## Haut und Stoff (Shader `person.gdshader`)
 
@@ -133,14 +145,14 @@ Pro Figur ein `ShaderMaterial` mit einer Palettentextur (`pal`, Breite = Zahl de
 im Rot-Kanal der Scheitelpunktfarbe (`r = Platz/255`), die Schattierung im Grün-Kanal. Die Ruhelage-Position der Scheitelpunkte
 liegt in UV und UV2, weil der Scheitelpunkt nach dem Skinning schon bewegt ist.
 
-- **Haut:** weiche Poren, Stirn-, Augen- und Mundfalten (nach `wrinkle` skaliert), Altersflecken, Streiflicht an den Rändern.
-- **Augen:** Augapfel als Mandel mit Lidschatten, runde Iris mit Pupille und Lichtpunkt (aus einer örtlichen Koordinate in Blau
-  und Alpha der Eckpunktfarbe, die nur die Augen-Kästchen tragen; außerhalb der Form wird nichts gezeichnet), Glanz,
-  Lidschlag (Mischung zur Hautfarbe), Iris verschiebt sich mit dem Blick (Instanz-Wert `gaze`), Linsen und Metall bei Brillen.
-- **Stoff:** feines Gewebe (mit `fwidth` ausgeblendet, damit nichts flimmert), Falten-Rauschen, Schmutz an Knien, Ellbogen und
-  Saum (`grime`), Nässe (`wet`: dunkler und glänzender), Nacht-Aufheller (`lift`).
-- **Normalen:** weich im GDScript berechnet (`PersonModel._smooth_normals`), je Farbplatz gemischt mit der flachen Normale
-  (Haut 0,9, Augen 1, Haar 0,7, Stoff 0,68, Schuhe 0,85, Rest 0,5; `smooth_amount` regelt alles zusammen).
+- **Haut:** Poren, Rötung an Wangen, Nase, Ohren, Knöcheln (Alpha = 1 minus Rötung), Lippen (Blau), Falten an Stirn, Augen, Nase und
+  Mund nach `wrinkle`, Streiflicht an den Rändern.
+- **Augen:** Augapfel und Iris hinter der Lidöffnung (Blau und Alpha = Ort in der Lidspalte bzw. auf der Iris), Schatten des Oberlids; beim
+  Lidschlag kommt die Haut mit dem Wimpernrand von oben. Die Iris verschiebt sich mit `gaze`.
+- **Haar, Brauen, Bart:** Strähnen längs, quer gemessen mit `UV2.y`; Alpha ist die Dichte (unter 0,97 franst es aus), Blau 1 = Locken (matt).
+- **Stoff:** Gewebe und kleine Falten als Relief aus der Ruhelage (mit `fwidth` ausgeblendet), Blau 0,5 = Jeans (Köper, ausgewaschen), 1 = Rippstrick
+  (Rippen über `UV2.y`), Schmutz (`grime`), Nässe (`wet`), Nacht-Aufheller (`lift`).
+- **Normalen** stehen fertig in der Datei; `smooth_amount` mischt mit der flachen Normale.
 
 Uniforms am Material: `pal, lift, wet, wrinkle, grime, smooth_amount`. Instanz-Uniforms (je Figur, nur an der nahen Stufe):
 `gaze` (vec2), `blink`, `head_r`, `head_u`.
@@ -179,15 +191,16 @@ Figur fällt, k.o. ist, stirbt oder weit weg ist (`Balance.ANIM_FAR_DISTANCE`). 
 ## Detailstufen und Leistung
 
 Drei Meshes pro Figur als Geschwister (`Body`, `BodyL1`, `BodyL2`) mit `visibility_range` (`LOD1_DIST` 18 m, `LOD2_DIST` 36 m,
-`LOD_MARGIN` 2 m); die ferne Stufe wirft keinen Schatten. Ein Material und ein Draw Call je Stufe. Die fernen Teile
-(`<teil>@2`) bauen sich mit halben Seitenzahlen, ausgedünnten Ringen und ohne kleine Kästchen, Sohlen, Daumen, Bart, Brille und
-Schal; die mittlere Stufe nimmt die vollen Teile mit einfacheren Körperteilen.
+`LOD_MARGIN` 2 m); die ferne Stufe wirft keinen Schatten. Ein Material und ein Draw Call je Stufe. Jede Stufe hat
+eigene Teile: nah ohne Zusatz, mittel `<teil>@1` (aus denselben Formen ausgedünnt), fern `<teil>@2` (einfacher, ohne Bart, Brille und Schal).
 
-| Stufe | Grenze | Mittel (200 Leute) | schlimmster Fall |
+| Stufe | Grenze | Mittel | schlimmster Fall |
 |---|---|---|---|
-| nah | 12 000 | 3 434 (vorher 3 169) | 4 211 |
-| mittel | 4 000 | 2 605 (vorher 2 297) | 3 391 |
-| fern | 1 200 | 866 (vorher 769) | 1 135 |
+| nah | 12 000 | 9 018 (vorher 3 434) | 10 795 |
+| mittel | 4 000 | 1 860 (vorher 2 605) | 2 391 |
+| fern | 1 200 | 945 (vorher 866) | 1 186 |
+
+(Geschätzt mit 3000 nachgewürfelten Aussehen in Python; `check_figures` misst die echten.)
 
 Kosten (gemessen im Prüfskript, ohne Grafikkarte): ein Mesh aus Teilen zusammensetzen etwa 2 ms, ein ganzer Passant rund 4 ms, der
 Animationsbaum 20 bis 42 µs je Figur und Bild (`tools/bench_figures.gd`), ein Schritt von `PersonLife` etwa 13 µs je Figur (40 Figuren im Nahbereich), die Haltungs-Schicht rechnet nur nah und
