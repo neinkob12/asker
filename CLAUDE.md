@@ -557,10 +557,17 @@ Auftrag 58 (Godot: neue Gegenstände, 22.12.2026, `docs/auftraege/58-godot-gegen
 Warentütchen neu, nach der Zustimmung des Spielers auch alle übrigen Waffen, Wurfdinge, Kasten, Geld, Geldbörse, Sporttasche (`scripts/items/`: `item_look.gd`, `item_view.gd`; `assets/items/`,
 gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_textures.py`), Schalter „Neue Gegenstände“ bzw. `-- --gegenstaende=0`. Getauscht werden nur Netze und Material; die groben Griffformen (`shapes`) bleiben, sonst
 verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
-Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Probe an Severin- und Elsaßstraße (56 Häuser) mit
+Auftrag 59 (Godot: alle Modelle neu, 22.12.2026, `docs/auftraege/59-godot-modelle.md`): Fahrzeuge, Personen und Gegenstände neu gezeichnet, dazu Van
+`minivan` und Motorrad `motorbike`. **Normalen kommen jetzt aus dem Modell** (weich auf Rundungen, hart an Kanten), nicht mehr aus den
+Bildschirm-Ableitungen. Alles entsteht in Python: Autos `tools/build_cars.py` (Baukasten `car_kit.py`), Bus und Bahn `build_transit.py`, Zweiräder
+`build_two_wheelers.py`/`build_motorbike.py`, Straßenmöbel `build_props.py` (`propkit.py`, Shader `prop.gdshader`), Bäume `trees.py` (`leaf.gdshader`), Personen
+`build_people.py` (danach `--import`, dann `build_gaits.gd` für Haltung und Hände), Fronten `shop_fronts.py` (Stuhl, Tisch und Kiste stehen ein zweites Mal in
+`front_models.gd`, beide gleich halten, `check_fronts`). Bilder ohne Stadt: `shot_props.gd`, `shot_cars.gd`, `shot_people.gd`, `shot_transit.gd`.
+`check_placement.py` ist keine reine Prüfung: Es baut die Welt und schreibt `placement.json` und `assets/world/`. Offen: nur an Standbildern beurteilt.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
 Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
 Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
-**Ganze Karte (`--alles`): Ja des Spielers liegt vor, eingecheckt wird sie erst nach den 3D-Modellen (PR 175).** Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+**`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
 `tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze

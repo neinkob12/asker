@@ -123,7 +123,7 @@ func capture() -> Dictionary:
 				out["seat_index"] = (out["bikes"] as Array).size()
 			var p := w.global_position
 			(out["bikes"] as Array).append({"kind": w.kind, "pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
-					"yaw": snappedf(w.rotation.y, 0.001), "lies": signf(w.model.rotation.z) if w.fallen > 0.0 else 0.0})
+					"yaw": snappedf(w.rotation.y, 0.001), "lies": signf(w.model.rotation.z) if w.fallen > 0.0 else 0.0, "paint": w.paint_color.to_html(false)})
 	for i in _parked.size():
 		if not is_instance_valid(_parked[i]) or (_parked[i] as Node).is_queued_for_deletion():
 			(out["taken"] as Array).append(i)
@@ -182,8 +182,11 @@ func apply_world(d: Dictionary) -> void:
 	var bikes: Array = []
 	if game.riding != null and not _list(d, "bikes").is_empty():
 		game.riding.force_dismount()
+		# Stände von vor den Motorrädern kennen keine Lackfarbe: Dann bleiben die Motorräder am Start stehen
+		var old := _list(d, "bikes").all(func(e: Variant) -> bool: return not (e is Dictionary and e.has("paint")))
 		for w: TwoWheeler in game.riding.wheelers.duplicate():
-			game.riding.release(w)
+			if not (old and w.kind == "motorbike"):
+				game.riding.release(w)
 		for e: Variant in _list(d, "bikes"):
 			bikes.append(_make_bike(e))
 	if String(d.get("seat", "")) != "":
@@ -214,7 +217,8 @@ func _make_bike(e: Variant) -> TwoWheeler:
 	if not e is Dictionary or not TwoWheeler.SPECS.has(String(e.get("kind", ""))) or _list(e, "pos").size() < 3:
 		return null
 	var a: Array = e["pos"]
-	var w: TwoWheeler = game.riding._make_wheeler(String(e["kind"]), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), Vector3(float(a[0]), float(a[1]), float(a[2]))))
+	var w: TwoWheeler = game.riding._make_wheeler(String(e["kind"]), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), Vector3(float(a[0]), float(a[1]), float(a[2]))),
+			Color.from_string(String(e.get("paint", "")), Color(0, 0, 0, 0)))
 	if float(e.get("lies", 0.0)) != 0.0:
 		w.lay_down(signf(float(e["lies"])))
 	return w

@@ -23,13 +23,13 @@ BUILDS = {
     # sh Brustkorb-Breite, delt Schulterkappe, waist Taille, hip Becken, belly Bauch, bust Brust (Frau), pec Brust (Mann),
     # arm/leg Umfang, glute Gesäß, neck Halsdicke, trap Trapezmuskel, deep Tiefe des Brustkorbs
     "m_slim": dict(sh=0.94, delt=0.90, waist=0.93, hip=0.93, belly=0.0, bust=0.0, pec=0.004, arm=0.86, leg=0.89, glute=0.004, neck=0.93, trap=0.0, deep=0.92),
-    "m_norm": dict(sh=1.0, delt=1.0, waist=1.0, hip=0.98, belly=0.006, bust=0.0, pec=0.009, arm=1.0, leg=1.0, glute=0.010, neck=1.0, trap=0.001, deep=1.0),
-    "m_heavy": dict(sh=1.09, delt=1.12, waist=1.30, hip=1.14, belly=0.075, bust=0.0, pec=0.016, arm=1.20, leg=1.17, glute=0.016, neck=1.16, trap=0.002, deep=1.14),
-    "m_broad": dict(sh=1.12, delt=1.17, waist=1.04, hip=1.0, belly=0.0, bust=0.0, pec=0.018, arm=1.18, leg=1.07, glute=0.012, neck=1.14, trap=0.007, deep=1.08),
-    "f_slim": dict(sh=0.85, delt=0.75, waist=0.82, hip=0.95, belly=0.0, bust=0.024, pec=0.0, arm=0.74, leg=0.88, glute=0.012, neck=0.78, trap=-0.004, deep=0.85),
-    "f_norm": dict(sh=0.88, delt=0.80, waist=0.87, hip=1.06, belly=0.004, bust=0.034, pec=0.0, arm=0.82, leg=0.98, glute=0.020, neck=0.81, trap=-0.003, deep=0.88),
-    "f_heavy": dict(sh=0.99, delt=0.97, waist=1.18, hip=1.23, belly=0.045, bust=0.052, pec=0.0, arm=1.06, leg=1.19, glute=0.030, neck=0.92, trap=0.0, deep=1.02),
-    "f_pear": dict(sh=0.87, delt=0.81, waist=0.94, hip=1.23, belly=0.014, bust=0.030, pec=0.0, arm=0.88, leg=1.15, glute=0.032, neck=0.82, trap=-0.003, deep=0.88),
+    "m_norm": dict(sh=0.98, delt=0.97, waist=1.0, hip=0.98, belly=0.006, bust=0.0, pec=0.009, arm=1.0, leg=1.0, glute=0.010, neck=1.0, trap=0.001, deep=1.0),
+    "m_heavy": dict(sh=1.06, delt=1.07, waist=1.30, hip=1.14, belly=0.075, bust=0.0, pec=0.016, arm=1.20, leg=1.17, glute=0.016, neck=1.16, trap=0.002, deep=1.14),
+    "m_broad": dict(sh=1.055, delt=1.09, waist=1.04, hip=1.0, belly=0.0, bust=0.0, pec=0.018, arm=1.18, leg=1.07, glute=0.012, neck=1.07, trap=0.004, deep=1.05),
+    "f_slim": dict(sh=0.85, delt=0.75, waist=0.85, hip=0.93, belly=0.0, bust=0.024, pec=0.0, arm=0.74, leg=0.88, glute=0.012, neck=0.78, trap=-0.004, deep=0.85),
+    "f_norm": dict(sh=0.88, delt=0.80, waist=0.90, hip=1.0, belly=0.004, bust=0.034, pec=0.0, arm=0.82, leg=0.98, glute=0.020, neck=0.81, trap=-0.003, deep=0.88),
+    "f_heavy": dict(sh=0.99, delt=0.97, waist=1.16, hip=1.15, belly=0.045, bust=0.052, pec=0.0, arm=1.06, leg=1.19, glute=0.030, neck=0.92, trap=0.0, deep=1.02),
+    "f_pear": dict(sh=0.87, delt=0.81, waist=0.95, hip=1.12, belly=0.014, bust=0.030, pec=0.0, arm=0.88, leg=1.15, glute=0.032, neck=0.82, trap=-0.003, deep=0.88),
 }
 
 # Rumpf von unten nach oben: Höhe, Halbbreite, Tiefe vorn, Tiefe hinten, Mitte z
@@ -767,7 +767,7 @@ def build_skin(P, B, top, legs, far):
         for s in "LR":
             S.leg(s, None, ([0.80, 0.72, 0.64, 0.585, 0.532, 0.48, 0.40, 0.32, 0.22, 0.14, 0.09] if legs == "knee" else [0.64, 0.585, 0.532, 0.48, 0.40, 0.32, 0.22, 0.14, 0.09])
                   if not far else ([0.80] if legs == "knee" else []) + [0.62, 0.53, 0.40, 0.09], lip=False)
-    for s in "LR":
+    for s in "LR" if far else "":              # nah und mittel: people_hand.py
         build_hand(P, s, far, 0.90 + 0.10 * B["arm"] if B["arm"] >= 1 else 0.80 + 0.20 * B["arm"])
 
 
@@ -842,7 +842,7 @@ def neckband(S, k0, slot, tall, grow=0.0, shade=0.94, gap=None, lean=0.0):
         v = k0[n]
         d = Vector((v.co.x, 0, v.co.z - c.z))
         d = d.normalized() if d.length > 1e-5 else Vector((0, 0, 1))
-        base[n] = S.P.copy(v, v.co + d * 0.001, shade * 0.9, slot)
+        base[n] = S.P.copy(v, v.co + d * 0.003 - Vector((0, 0.005, 0)), shade * 0.9, slot)
         up[n] = S.P.copy(v, v.co + d * (grow + lean) + Vector((0, tall, 0)), shade, slot)
         inn[n] = S.P.copy(v, v.co.lerp(Vector((c.x, v.co.y, c.z)), 0.14) + d * (grow + lean) * 0.5 + Vector((0, tall * 0.25, 0)), shade * 0.5, slot)
     S.band(base, up, seq, c, closed=not gap)
@@ -874,15 +874,15 @@ def loose(o0, o1):
 def build_top(P, kind, B, far, under=False):
     """`under`: nur die Vorderseite, für alles, was unter einer offenen Jacke steckt."""
     spec = {
-        "tee": dict(off=0.010, sl=0.014, drape=0.65, hem=0.905, end=0.185, neck=1.16, drop=0.012),
-        "sweater": dict(off=0.016, sl=0.015, drape=0.65, hem=0.93, end=0.515, neck=1.06, drop=0.0),
-        "hoodie": dict(off=0.024, sl=0.022, drape=0.8, hem=0.92, end=0.515, neck=1.10, drop=0.0),
+        "tee": dict(off=0.010, sl=0.014, drape=0.92, hem=0.925, end=0.185, neck=1.16, drop=0.012),
+        "sweater": dict(off=0.016, sl=0.015, drape=0.88, hem=0.93, end=0.515, neck=1.06, drop=0.0),
+        "hoodie": dict(off=0.024, sl=0.022, drape=0.9, hem=0.92, end=0.515, neck=1.10, drop=0.0),
         "bomber": dict(off=0.027, sl=0.026, drape=0.75, hem=0.95, end=0.510, neck=1.08, drop=0.0),
-        "coat": dict(off=0.030, sl=0.026, drape=0.35, hem=0.60, end=0.525, neck=1.12, drop=0.02),
+        "coat": dict(off=0.030, sl=0.026, drape=0.65, hem=0.60, end=0.525, neck=1.12, drop=0.02),
         "vest": dict(off=0.013, sl=0.014, drape=0.3, hem=0.94, end=0.525, neck=1.05, drop=0.0),
         "police": dict(off=0.014, sl=0.016, drape=0.35, hem=0.965, end=0.522, neck=1.05, drop=0.0),
-        "shirt": dict(off=0.012, sl=0.015, drape=0.5, hem=0.90, end=0.522, neck=1.05, drop=0.006),
-        "tank": dict(off=0.011, sl=0.0, drape=0.3, hem=0.915, end=0.0, neck=1.32, drop=0.045),
+        "shirt": dict(off=0.012, sl=0.015, drape=0.88, hem=0.922, end=0.522, neck=1.05, drop=0.006),
+        "tank": dict(off=0.011, sl=0.0, drape=0.8, hem=0.93, end=0.0, neck=1.32, drop=0.045),
     }[kind]
     S = Shell(P, B, "top", spec["off"], spec["drape"], far, spec["sl"], over=True)
     if under:
@@ -907,7 +907,7 @@ def build_top(P, kind, B, far, under=False):
     else:
         ys = ys_to(hem + (0.035 if band and not far else 0.0), far)
         # ohne Bund fällt der Saum lose über Hosenbund und Gesäßtaschen
-        last = S.trunk(k4, ys, grow=(lambda y: 0.0) if band else (lambda y: 0.009 * (1 - smooth(0.95, 1.05, y))))
+        last = S.trunk(k4, ys, grow=(lambda y: 0.0) if band else (lambda y: 0.006 * bump(0.99, 0.035, y) - 0.001 * (1 - smooth(0.93, 0.97, y))))
     if band and not far:
         hem_band(S, hem - 0.012, hem + 0.037, spec["off"] - 0.006, "top2", drape=spec["drape"] * 0.75)
         S.lip(last, order, Vector((0, hem, -0.02)), k=0.15)
@@ -934,7 +934,7 @@ def build_top(P, kind, B, far, under=False):
         return
     # Kragen und Zierde
     if kind in ("tee", "sweater"):
-        neckband(S, k0, "top2" if kind == "sweater" else "top", 0.018 if kind == "tee" else 0.030, lean=-0.004)
+        neckband(S, k0, "top2" if kind == "sweater" else "top", 0.011 if kind == "tee" else 0.030, lean=-0.004)
     elif kind == "tank":
         neckband(S, k0, "top2", 0.005, lean=-0.002)
         # Armausschnitt: schmaler Saum
@@ -1024,7 +1024,7 @@ def shirt_collar(S, k0, slot):
 
 def coat_grow(y):
     """Der Mantel fällt unter der Hüfte weiter und lässt vorn Platz für den Oberschenkel."""
-    return 0.030 * (1 - smooth(0.6, 0.95, y)) + 0.030 * math.exp(-((y - 0.79) / 0.10) ** 2)
+    return 0.022 * (1 - smooth(0.6, 0.95, y)) + 0.032 * math.exp(-((y - 0.79) / 0.10) ** 2)
 
 
 def lapels(S, slot, ybottom, z_off):
@@ -1093,7 +1093,7 @@ def build_bottom(P, kind, B, far):
             for n, s in S.C.skirt():
                 ang = S.C.ang[n]
                 p = body_point(B, max(y, 0.90), ang, 0.007)
-                g = 0.012 + 0.060 * (1 - smooth(0.56, 0.90, y)) if y < 0.95 else 0.0
+                g = 0.012 + 0.042 * (1 - smooth(0.56, 0.90, y)) + 0.026 * bump(0.78, 0.07, y) if y < 0.95 else 0.0
                 a = math.radians(ang)
                 p = Vector((p.x + math.sin(a) * g, y, p.z + math.cos(a) * g * 0.9))
                 p = mirror(p, s)

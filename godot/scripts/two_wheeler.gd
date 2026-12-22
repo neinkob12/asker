@@ -1,8 +1,9 @@
 class_name TwoWheeler
 extends CharacterBody3D
-## Fahrrad und E-Roller: eigenes Fahrmodell ohne VehicleBody3D (Fahrradmodell: Lenkwinkel, Gierrate aus Tempo und Radstand, Neigung in
+## Fahrrad, E-Roller und Motorrad: eigenes Fahrmodell ohne VehicleBody3D (Fahrradmodell: Lenkwinkel, Gierrate aus Tempo und Radstand, Neigung in
 ## Kurven). Das Rad beschleunigt durch Treten (W), rollt aus und bremst mit S; der Roller hat einen Motor und rollt weniger aus.
-## Das Modell (assets/vehicles/two_wheelers.glb, gebaut von tools/export_two_wheelers.py) hat Rahmen, Räder, Gabel (lenkt) und Kurbel;
+## Das Motorrad hat einen starken Motor, legt sich tief in die Kurve und tritt nicht.
+## Die Modelle (assets/vehicles/two_wheelers.glb aus tools/build_two_wheelers.py, motorbike.glb aus tools/build_motorbike.py) haben Rahmen, Räder, Gabel (lenkt) und Kurbel;
 ## die Teile drehen und lenken sichtbar. Der Fahrer ist eine Person aus PersonModel mit der Haltung aus `RidePose`.
 ## Gefahren wird über `Riding` (Eingabe, Kamera, Auf- und Absteigen); hier steht nur das Fahrzeug.
 
@@ -23,6 +24,16 @@ const SPECS := {
 		"hip_lift": 0.0,
 		"grip": Vector3(0.24, 1.05, -0.4), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.9, 0.04),
 	},
+	# Maße aus tools/build_motorbike.py (Achsen, Lenkachse, Griffe, Rasten, Sitzbank): dort ändern heißt hier mit ändern
+	"motorbike": {
+		"title": "Motorrad", "node": "", "scene": "res://assets/vehicles/motorbike.glb", "root": "motorbike",
+		"max_speed": 115.0 / 3.6, "accel": 6.5, "boost_accel": 8.5, "coast": 0.9, "drag": 0.004,
+		"brake": 8.5, "wheelbase": 1.42, "wheel_r": 0.31, "max_steer": 0.5, "cadence": 0.0,
+		"seat": Vector3(0, 0.9, 0.2), "lean_deg": 26.0, "hip_lift": 0.0, "knee_out": 0.3,
+		"grip": Vector3(0.33, 0.995, -0.345), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.9135, 0.4067),
+		"foot_l": Vector3(-0.2, 0.348, 0.2), "foot_r": Vector3(0.2, 0.348, 0.2),
+		"length": 2.0, "tilt": 0.9, "tilt_max": 0.7, "half_length": 1.05,
+	},
 }
 ## Gänge des Fahrrads (Auftrag 55, riders2): `dev` = Weg je Kurbelumdrehung in m (Übersetzung), `kmh` = Höchsttempo, `accel` = Faktor auf die
 ## Beschleunigung. Ein höherer Gang tritt sich langsamer (weniger Tritte je Meter), fährt schneller, zieht aber träge an.
@@ -39,12 +50,16 @@ const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Pas
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
 const SCENE_PATH := "res://assets/vehicles/two_wheelers.glb"
+## Lack ohne eigene Angabe (Material „paint“ des Modells; im Verkehr und im Spielstand steht die Farbe am Fahrzeug)
+const PAINT := {"bike": Color(0.16, 0.38, 0.54), "scooter": Color(0.86, 0.86, 0.84), "motorbike": Color(0.55, 0.07, 0.05)}
 const LAY_ANGLE := 1.35              # Neigung des liegenden Fahrzeugs (rad)
 
-static var _scene: PackedScene
+static var _scenes: Dictionary = {}
+static var _paints: Dictionary = {}
 
 var kind := "bike"
 var spec: Dictionary
+var paint_color := Color.WHITE
 var model: Node3D                       # alles Sichtbare; neigt sich in Kurven
 var wheel_f: Node3D
 var wheel_r: Node3D
@@ -78,14 +93,16 @@ var _crank_angle := 0.0
 var _axis := Vector3(0, 1, 0.1).normalized()
 
 
-static func _load_scene() -> PackedScene:
-	if _scene == null:
-		_scene = load(SCENE_PATH) as PackedScene
-	return _scene
+static func _load_scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(path) as PackedScene
+	return _scenes[path]
 
 
-func setup(kind_name: String) -> void:
+## `color`: Lack; ohne Angabe die Farbe der Art aus `PAINT`.
+func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	kind = kind_name
+	paint_color = color if color.a > 0.0 else PAINT[kind_name]
 	spec = SPECS[kind_name]
 	name = "%s" % spec["title"]
 	add_to_group("twowheelers")
@@ -97,7 +114,7 @@ func setup(kind_name: String) -> void:
 	var low := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.28
-	cap.height = 1.6
+	cap.height = float(spec.get("length", 1.6))
 	low.shape = cap
 	low.rotation = Vector3(deg_to_rad(90), 0, 0)
 	low.position = Vector3(0, 0.3, 0.05)
@@ -114,8 +131,8 @@ func setup(kind_name: String) -> void:
 	model = Node3D.new()
 	model.name = "Modell"
 	add_child(model)
-	var scene := _load_scene().instantiate() as Node3D
-	var src := scene.get_node(("bike" if kind == "bike" else "escooter")) as Node3D
+	var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
+	var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
 	var suffix: String = spec["node"]
 	for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank"]:
 		var n := src.get_node_or_null(part + suffix) as MeshInstance3D
@@ -124,6 +141,7 @@ func setup(kind_name: String) -> void:
 		src.remove_child(n)
 		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
 		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
+		_apply_paint(n)
 		model.add_child(n)
 		match part:
 			"WheelF": wheel_f = n
@@ -146,13 +164,28 @@ func _fix_mesh(mesh: ArrayMesh) -> ArrayMesh:
 		var m := mesh.surface_get_material(s) as StandardMaterial3D
 		if m == null:
 			continue
-		if m.resource_name == "light_front" or m.resource_name == "light_rear" or m.resource_name == "light":
+		if m.resource_name == "paint":         # vor der Marke: Rahmen und Schutzblech teilen sich das Material
+			mesh.surface_set_material(s, Mats.paint())
 			continue
-		if m.resource_name == "glass":
-			m.metallic_specular = 0.9
-		elif not m.emission_enabled and m.metallic < 0.5:
-			mesh.surface_set_material(s, Mats.flat_from(m))
+		if m.has_meta("fixed"):
+			continue
+		m.set_meta("fixed", true)              # das Material gehört allen Fahrzeugen der Art: nur einmal anmelden
+		match m.resource_name:
+			"light_front":
+				Mats.register_emissive(m, 0.15, 2.5)
+			"light_rear":
+				Mats.register_emissive(m, 0.2, 0.9)
 	return mesh
+
+
+## Lackflächen bekommen ein Material je Farbe (geteilt), der Rest behält das Material des Modells (Normalen stehen im Modell).
+func _apply_paint(mi: MeshInstance3D) -> void:
+	for s in mi.mesh.get_surface_count():
+		if mi.mesh.surface_get_material(s) is ShaderMaterial:
+			var key := paint_color.to_html(false)
+			if not _paints.has(key):
+				_paints[key] = Mats.paint(paint_color)
+			mi.set_surface_override_material(s, _paints[key])
 
 
 func _make_markers() -> void:
@@ -170,8 +203,8 @@ func _make_markers() -> void:
 		foot_l = _marker("FussL", Vector3(-0.14, y, p), crank)
 		foot_r = _marker("FussR", Vector3(0.14, y, -p), crank)
 	else:
-		foot_l = _marker("FussL", Vector3(-0.045, 0.125, 0.06), model)
-		foot_r = _marker("FussR", Vector3(0.045, 0.125, 0.38), model)
+		foot_l = _marker("FussL", spec.get("foot_l", Vector3(-0.045, 0.125, 0.06)), model)
+		foot_r = _marker("FussR", spec.get("foot_r", Vector3(0.045, 0.125, 0.38)), model)
 
 
 func _marker(marker_name: String, pos: Vector3, parent: Node3D) -> Marker3D:
@@ -203,6 +236,7 @@ func set_rider(look: Dictionary) -> void:
 	ride_pose.foot_r = foot_r
 	ride_pose.lean_deg = spec["lean_deg"]
 	ride_pose.hip_lift = spec["hip_lift"]
+	ride_pose.knee_out = float(spec.get("knee_out", 0.12))
 	sk.add_child(ride_pose)
 
 
@@ -295,7 +329,8 @@ func step(delta: float) -> void:
 			yaw_rate += pivot * signf(f.cross(tang).y)
 	rotate_y(yaw_rate * delta)
 	# Neigung: Fliehkraft gegen Schwerkraft
-	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * 0.6, -0.4, 0.4)
+	var tilt_max := float(spec.get("tilt_max", 0.4))
+	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * float(spec.get("tilt", 0.6)), -tilt_max, tilt_max)
 	lean = lerpf(lean, lean_target, clampf(delta * 6.0, 0.0, 1.0))
 	model.rotation.z = lean
 	# Bewegung
@@ -435,7 +470,7 @@ func obstacle_info() -> Dictionary:
 	var d := Vector2(f.x, f.z)
 	if d.length() < 0.01:
 		d = Vector2.RIGHT
-	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized(), "hl": 0.9, "hw": 0.45, "kind": "ped"}
+	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized(), "hl": float(spec.get("half_length", 0.9)), "hw": 0.45, "kind": "ped"}
 
 
 func _physics_process(delta: float) -> void:

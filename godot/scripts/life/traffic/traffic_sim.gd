@@ -112,7 +112,7 @@ func _fill(away: float) -> void:
 		if spots.is_empty():
 			return
 		for kind_name: String in ["car", "bike"]:
-			var kinds: Array = ["car"] if kind_name == "car" else ["bike", "scooter"]
+			var kinds: Array = ["car"] if kind_name == "car" else B.TWO_WHEELERS
 			var left := 200
 			while count_kind(kinds) < int(want.x if kind_name == "car" else want.y) and left > 0:
 				left -= 1
@@ -125,7 +125,7 @@ func _fill(away: float) -> void:
 		var lane: int = roads[rng.randi() % roads.size()]
 		_try_place(lane, rng.randf_range(2.0, maxf(2.5, net.length[lane] - 2.0)), "car")
 	tries = 0
-	while count_kind(["bike", "scooter"]) < int(want.y) and tries < 400:
+	while count_kind(B.TWO_WHEELERS) < int(want.y) and tries < 400:
 		tries += 1
 		var lane: int = roads[rng.randi() % roads.size()]
 		_try_place(lane, rng.randf_range(2.0, maxf(2.5, net.length[lane] - 2.0)), "bike")
@@ -182,15 +182,22 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 			v.comfort = B.BUS_COMFORT
 			v.brake = B.BRAKE_BUS
 			v.pace = 0.92
-		"bike", "scooter":
-			if kind_name == "bike" and not exact and rng.randf() < 0.35:
-				v.kind = "scooter"
+		"bike", "scooter", "motorbike":
+			if kind_name == "bike" and not exact:
+				if rng.randf() < 0.35:
+					v.kind = "scooter"
+				if int((v.seed_value >> 14) % 100) < B.MOTORBIKE_SHARE:          # fest aus dem Samen, kein Wurf aus dem Strom
+					v.kind = "motorbike"
 			v.model = v.kind
 			v.paint = B.PAINTS[rng.randi() % B.PAINTS.size()]
 			v.accel = B.ACCEL_BIKE
 			v.comfort = 2.4
 			v.brake = B.BRAKE_BIKE
 			v.pace = rng.randf_range(0.9, 1.1)
+			if v.kind == "motorbike":
+				v.accel = B.ACCEL_MOTORBIKE
+				v.comfort = 3.0
+				v.brake = B.BRAKE
 			if v.kind == "bike" and B.BIKE_GEARS_ON:
 				# Auftrag 55 (riders3): fester Gang aus dem Samen (kein Wurf aus dem Strom), Tempo passend zum Gang
 				v.gear = 2 + int((v.seed_value >> 10) % 3)
@@ -794,7 +801,7 @@ func _spawn_tick(dt: float) -> void:
 			else:
 				_bus_next[bi] = time + 5.0
 	var cars := count_kind(["car"])
-	var bikes := count_kind(["bike", "scooter"])
+	var bikes := count_kind(B.TWO_WHEELERS)
 	var need_car := cars < int(want.x)
 	var need_bike := bikes < int(want.y)
 	if not need_car and not need_bike:

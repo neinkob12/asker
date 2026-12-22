@@ -47,6 +47,9 @@ const LOOK_AHEAD := 42.0                  # so weit voraus schauen die Fahrzeuge
 const LATERAL_ACCEL := 2.2                # Querbeschleunigung in Kurven (steckt schon in den Spurdaten)
 const PACE_MIN := 0.82                    # persönliches Tempo als Anteil des Spurtempos
 const PACE_MAX := 1.0
+const TWO_WHEELERS := ["bike", "scooter", "motorbike"]
+const MOTORBIKE_SHARE := 16                # von 100 Zweirädern sind so viele Motorräder (sie fahren im Tempo der Autos mittig in der Spur)
+const ACCEL_MOTORBIKE := 3.2
 const BIKE_SPEED := 5.2
 const SCOOTER_SPEED := 6.2
 ## Gänge der Radfahrer im Verkehr (Auftrag 55, riders3): jeder Radler hat einen festen Gang (aus seinem Samen, Gang 2 bis 4) und fährt das
@@ -107,7 +110,8 @@ const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
 	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26], "mannschaftswagen": [3.02, 1.05],
 	"kompakt": [2.15, 0.98], "coupe": [2.28, 1.03],          # Auftrag 56
-	"bike": [0.9, 0.3], "scooter": [0.75, 0.28],
+	"minivan": [2.375, 1.0],
+	"bike": [0.9, 0.3], "scooter": [0.75, 0.28], "motorbike": [1.05, 0.4],
 }
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
 const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
@@ -166,7 +170,7 @@ const EM_DEFER_STILL := 5.0                # steckt es selbst länger fest, wart
 const EM_JUNCTION_HORIZON := 34.0         # an Kreuzungen halten Fremde zurück, wenn ein Einsatzfahrzeug so nah an der Haltelinie ist (m)
 const EM_ARRIVE_DIST := 0.8               # so nah an der Zielmarke gilt es als angekommen (m)
 const CAR_WEIGHTS := [["klein", 3.0], ["kombi", 2.4], ["limousine", 2.2], ["suv", 1.6], ["van", 1.0], ["taxi", 0.7],
-	["kompakt", 0.55], ["coupe", 0.35]]          # Auftrag 56: selten
+	["kompakt", 0.55], ["coupe", 0.35], ["minivan", 0.8]]          # Auftrag 56: selten
 const PAINTS := [
 	Color(0.725, 0.737, 0.753), Color(0.114, 0.122, 0.137), Color(0.902, 0.902, 0.886), Color(0.141, 0.204, 0.306),
 	Color(0.478, 0.122, 0.122), Color(0.337, 0.353, 0.376), Color(0.184, 0.29, 0.227), Color(0.541, 0.561, 0.588),

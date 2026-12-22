@@ -165,7 +165,7 @@ func _make_figure(rec: Dictionary) -> void:
 	if rec["fig"] != null:
 		return
 	var walk: bool = rec["mode"] in ["in", "out"]
-	var anim := "Walk" if walk else ("Sitting_Idle" if rec["mode"] == "sit" else "Idle")
+	var anim := "Walk" if walk else ("Sitting_Idle" if rec["mode"] == "sit" else "gait/Stand")
 	var fig: Node3D = TransitVehicle.figure(rec["seed"], anim)
 	add_child(fig)
 	rec["fig"] = fig
@@ -238,7 +238,7 @@ func _walk(r: Dictionary, delta: float) -> void:
 		var pd := Vector2(player_lp.x - lp.x, player_lp.z - lp.z)
 		if pd.length() < 0.6 and pd.dot(flat) > 0.0 and float(r.get("wait", 0.0)) < 2.5:
 			r["wait"] = float(r.get("wait", 0.0)) + delta
-			_anim(r, "Idle")
+			_anim(r, "gait/Stand")
 			return
 	_anim(r, "Walk")
 	var step := B.RIDER_WALK * delta
@@ -261,7 +261,7 @@ func _stay(r: Dictionary) -> void:
 	if spot < 0:
 		r["path"] = []
 		r["mode"] = "stand"
-		_anim(r, "Idle")
+		_anim(r, "gait/Stand")
 		return
 	var sp: Vector3 = spots[spot]["pos"]
 	r["spot"] = spot
@@ -290,7 +290,7 @@ func _settle(r: Dictionary) -> void:
 	r["lp"] = s["pos"]
 	r["yaw"] = s["yaw"]
 	r["mode"] = "sit" if s["sit"] else "stand"
-	_anim(r, "Sitting_Idle" if s["sit"] else "Idle")
+	_anim(r, "Sitting_Idle" if s["sit"] else "gait/Stand")
 
 
 ## Stehende machen dem Spieler Platz.

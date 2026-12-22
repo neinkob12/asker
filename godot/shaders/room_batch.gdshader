@@ -1,5 +1,5 @@
 // Gesammelte Kleinteile eines Raums in einem Netz: Farbe je Ecke (sRGB), die Alpha-Stelle trägt das Eigenleuchten (0 bis 1 = 0 bis 4).
-// Flach geschattet, die Normale richtet sich am Blickvektor aus (siehe flat.gdshader).
+// Die Normale kommt aus dem Netz: Rundes ist weich schattiert, Quader bleiben kantig (Auftrag 59).
 shader_type spatial;
 render_mode cull_back;
 
@@ -10,8 +10,6 @@ vec3 to_linear(vec3 c) {
 }
 
 void fragment() {
-	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
-	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
 	vec3 c = to_linear(COLOR.rgb);
 	ALBEDO = c;
 	EMISSION = c * COLOR.a * 4.0;
