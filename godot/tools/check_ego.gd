@@ -262,14 +262,27 @@ func _initialize() -> void:
 	_step(30)
 	hands.punch(1)
 	ok(not hands.prop_phone.visible, "Schlag mit Handy: Handy sofort weg")
-	_step(120)
-	_fresh()
-	hands.motion.daily.reach()
+	_step(600)
+	ok(hands.mode == Hands.Mode.REST, "Nach dem Schlag gehen die Hände wieder herunter")
 	var far := 0.0
+	_fresh()
+	var low: Vector3 = hands.arms[1].position
+	hands.motion.daily.reach()
 	for k in 40:
 		_step(1)
-		far = minf(far, hands.arms[1].position.z)
-	ok(far < -0.42 and jump < 0.13, "Zugreifen: Hand geht nach vorn (%.2f) ohne Sprung (%.3f)" % [far, jump])
+		far = maxf(far, hands.arms[1].position.distance_to(low))
+	ok(far > 0.12 and jump < 0.13, "Zugreifen mit leerer Hand: %.2f m nach vorn ohne Sprung (%.3f)" % [far, jump])
+	for w in [["pistol", true], ["knife", true], ["shotgun", false], ["bat", false]]:
+		hands.set_weapon(w[0])
+		_step(80)
+		_fresh()
+		var rest: Vector3 = hands.arms[0].position
+		hands.motion.daily.reach()
+		far = 0.0
+		for k in 50:
+			_step(1)
+			far = maxf(far, hands.arms[0].position.distance_to(rest))
+		ok((far > 0.12) == bool(w[1]) and jump < 0.13, "Zugreifen mit %s: Linke %s (%.2f m)" % [w[0], "greift" if w[1] else "bleibt an der Waffe", far])
 	print("== Robust")
 	hands.set_weapon("pistol")
 	for d in [0.25, 0.0, 0.2, 0.001, 0.25]:

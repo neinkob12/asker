@@ -569,8 +569,9 @@ Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läuf
 `tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
 ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
 `assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
-Auftrag 59, Session „Ego“ (22.12.2026, `godot/docs/haende.md`, „Neue Bewegung“): Mit `--anim=neu` bewegen sich Pistole, Flaschenwurf, Fäuste und Kamera
-aus Federn und Stößen (`scripts/hand_motion.gd`), Faustschläge als Gelenkkette (`scripts/hand_punch.gd`: nur Haltungen angeben, nie Zwischenpunkte), Probe bis zum Ja des Spielers. Im neuen Stil verlässt ein Wurfding die Hand
+Auftrag 59, Session „Ego“ (22.12.2026, `godot/docs/haende.md`, „Neue Bewegung“): Mit `--anim=neu` bewegen sich alle Waffen, Würfe, Fäuste, Alltagsgriffe und die Kamera
+aus Federn und Stößen (`scripts/hand_motion.gd`, Werte je Waffe `hand_motion_data.gd`, Nachladen `hand_reload.gd`, Hiebe `hand_swing.gd`, Handy/Handel/Zugreifen `hand_daily.gd`), Faustschläge als
+Gelenkkette (`scripts/hand_punch.gd`: nur Haltungen angeben, nie Zwischenpunkte), Probe bis zum Ja des Spielers. Nachlade-Zeiten und die Töne `reload*_neu.wav` immer zusammen ändern. Im neuen Stil verlässt ein Wurfding die Hand
 erst im Bild des Loslassens (0,14 s). Ansehen mit `tools/film_ego.gd`, prüfen mit `check_ego` und den Hände-Prüfungen in beiden Stilen.
 
 ## Architektur in Kürze

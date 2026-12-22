@@ -201,7 +201,7 @@ static func _at(keys: Array, t: float) -> Array:
 func reach() -> void:
 	if hands.is_busy() or hands.punch_t >= 0.0 or hands.swing_t >= 0.0 or hands.blocking or hands.reload_progress >= 0.0 or hands.carry_key != "":
 		return
-	if hands.gun_drawn and not hands._one_handed():
+	if hands.gun_drawn and not (hands._one_handed() or hands.weapon_hold == "pistol") or hands.aim_amount > 0.1:
 		return
 	_reach_side = 0 if hands.gun_drawn else 1
 	_reach = 0.0

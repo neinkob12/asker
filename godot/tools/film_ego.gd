@@ -32,6 +32,8 @@ const SCENES := {
 		[10.2, "greifen"], [11.0, "waffe", "pistol"], [11.8, "greifen"]]},
 	"wurf": {"titel": "Flasche werfen", "sek": 8.6, "do": [
 		[0.0, "flasche", 3], [1.0, "halten"], [1.85, "lassen"], [3.4, "halten"], [3.5, "lassen"], [5.0, "halten"], [5.6, "ablegen"], [6.2, "flasche", 1], [6.8, "halten"], [7.5, "lassen"]]},
+	"ziegel": {"titel": "Ziegel werfen, mit Waffe greifen", "sek": 6.6, "do": [
+		[0.0, "flasche", 1, "brick"], [0.8, "halten"], [1.6, "lassen"], [3.0, "waffe", "pistol"], [4.2, "greifen"], [5.2, "waffe", "knife"], [6.0, "greifen"]]},
 	"faust": {"titel": "Faustschläge", "sek": 6.4, "do": [
 		[0.0, "sack", 1.15], [0.8, "schlag", "jab", 0], [1.22, "schlag", "over", 1], [1.68, "schlag", "hook", 0], [2.14, "schlag", "upper", 1],
 		[3.2, "sack", 0.0], [3.5, "schlag", "hook", 0], [4.0, "schlag", "body", 0], [4.5, "sack", 1.15], [4.6, "laden", 0.45], [5.1, "schlag", "heavy", 1, 1.0]]},
@@ -272,7 +274,7 @@ func _do(e: Array) -> void:
 			reload_len = e[2]
 		"flasche":
 			for i in int(e[2]):
-				act.throwing.carried.append("bottle")
+				act.throwing.carried.append(String(e[3]) if e.size() > 3 else "bottle")
 		"halten":
 			act.test_captured = true          # das System hält die Taste selbst: Prüfhaken statt Maus
 			act.test_attack = true

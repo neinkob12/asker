@@ -126,7 +126,6 @@ Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --
   nicht mehr durch die Deckungshand. Danach wieder grün: `load_all`, `check_hands`, `check_melee_feel` und `check_together` in beiden Stilen,
   `check_ego`, `check_melee_game`, `check_actions`, `check_actions_edge`, `check_carry` und `check_crime` im neuen. Am Gegner nur Standbilder gesehen.
 - **Kamera:** Schritte, Landung, Schuss und Treffer; Pausenmenü „Kamerabewegung“ (aus, wenig, normal).
-- **Offen (Schritt 2, erst nach dem Ja):** alle anderen Waffen, Messer und Schläger, schwere Dinge, der schwere Schlag, Handy, Geld, Tür, Lenkrad.
 - **Schalter:** Die Hände haben einen eigenen (`HandMotion.enabled()`) und laufen nur mit ausdrücklichem `--anim=neu`. Auf dem Zweig von PR 176 sind die
   neuen Bewegungen der Leute schon Standard; dieses Ja gilt nicht für die Probe hier. Nach dem Ja des Spielers den Standard dort umstellen.
 - **Grün:** `load_all -d`, `check_items`, `check_mocap`, `check_graphics`, `check_systems`, `check_riders`, `check_carjack`, `check_hud` (mit Auswahlrad, ein
@@ -136,6 +135,26 @@ Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --
 - **Skriptfehler, der schon da war:** `check_actions_edge` meldet Zugriffe auf freigegebene Figuren in `feel/company.gd`, in beiden Stilen.
 - **Leistung** (`perf_stress`, ohne Grafikkarte, ms je Bild im Mittel; vorher, danach alt, danach neu): ruhig 7,0 / 7,6 / 8,4, Menge 17,1 / 14,3 / 15,2,
   Schüsse 17,3 / 15,3 / 15,3. Je ein Lauf, die Läufe schwanken um mehr als diese Unterschiede. Keine Bildrate gemessen.
+
+## Session „Ego“, Schritt 2 (22.12.2026): alle Waffen und Handgriffe, Probe
+
+Der Spieler hat Schritt 1 freigegeben („Mach mal noch die übrigen Waffen und Handgriffe und das optimieren wir dann nochmal im Nachhinein perfekt“).
+Weiter nur mit `-- --anim=neu`. Beschreibung: `godot/docs/haende.md`, „Neue Bewegung“.
+
+- **Schusswaffen:** Revolver (Trommel, Hülsen, Schnelllader), Maschinenpistole (Magazin, Verschluss), Schrotflinte (Patrone für Patrone, Pumpe).
+  Nachladezeiten unverändert, eigene Töne, deren Klicks auf den Bildern sitzen.
+- **Schlagen:** Schläger, Messer, Brechstange, Latte, abgebrochene Flasche auf glatten Bahnen, Rückprall beim Treffer, Reihen mit Rückhand und Stich.
+  Trefferzeit, Dauer und Schaden unverändert.
+- **Alltag:** Handy, Handel, Geld, Joint, Zugreifen beim Benutzen, Gewicht beim Heben, Tragen und Werfen.
+- **Kein Umbau:** Lenken (Fahrzeuge sind in der dritten Person, die Hände sind nicht im Bild). Der Taschendiebstahl hat keine eigene Geste.
+- **Gefunden:** Nach der letzten Schrotpatrone sprang die Linke in einem Bild 23 cm an den Vorderschaft; `check_ego` misst das jetzt.
+- **Noch unecht:** Ärmel faltet sich beim Stich ein bis zwei Bilder, Griff nach vorn zielt in die Bildmitte statt auf die Klinke, Hände verdecken
+  Schnelllader, Magazin und Schlitten oft. Nur an Bildern aus dem Testraum beurteilt, Töne nicht angehört, nicht im Spiel gespielt.
+- **Grün** (nach dem Zusammenführen mit main): `load_all`, `check_hands`, `check_melee_feel`, `check_together` in beiden Stilen; `check_ego`, `check_items`,
+  `check_mocap`, `check_graphics`, `check_systems`, `check_melee_game`, `check_actions`, `check_actions_edge`, `check_carry`, `check_crime`, `check_arms` im
+  neuen; `check_hud`, `check_riders`, `check_carjack` im alten. Angepasst: `check_hands` wartet, bis die Hand das Ding wirklich hält.
+- **Leistung** (`perf_stress`, ohne Grafikkarte, ms je Bild im Mittel, alter / neuer Stil): ruhig 9,3 / 8,5, Menge 15,8 / 15,6, Schüsse 14,6 / 16,9.
+  Je ein Lauf, der Unterschied liegt in der Schwankung. Keine Bildrate gemessen.
 
 ## Regeln
 
