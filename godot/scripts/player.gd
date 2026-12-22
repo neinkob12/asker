@@ -70,6 +70,8 @@ var load_guard := 0.0
 var load_guard_hit := Callable()
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
+var ride: Object = null       # Auftrag 56: `TransitRide`, solange der Spieler in Bahn oder Bus mitfährt
+var sit_drop := 0.0           # so viel tiefer liegen die Augen im Sitzen (setzt `TransitRide`)
 var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
 
 
@@ -152,31 +154,23 @@ func _physics_process(delta: float) -> void:
 	speed *= load_speed
 	if GameState.dizzy_left > 0.0:
 		speed *= Balance.DIZZY_SPEED
-	var accel := 38.0 if is_on_floor() else 8.0
-	var target := wish * speed
-	velocity.x = move_toward(velocity.x, target.x, accel * delta)
-	velocity.z = move_toward(velocity.z, target.z, accel * delta)
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-		last_fall_speed = velocity.y
-	elif acting and Input.is_action_just_pressed("jump"):
-		velocity.y = JUMP_VELOCITY
-	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
-	var pre_velocity := velocity
-	move_and_slide()
-	_push_props(pre_velocity)
-	if is_on_floor() and not was_on_floor:
+	if ride != null:
+		ride.move(self, delta, wish, speed, acting)      # Auftrag 56: an Bord von Bahn oder Bus rechnet `TransitRide` im Gang des Wagens
+	else:
+		_walk(delta, wish, speed, acting)
+	var grounded := is_on_floor() if ride == null else bool(ride.grounded())
+	if grounded and not was_on_floor:
 		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
 		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
 		if last_fall_speed < -3.0:
 			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
 		elif last_fall_speed < -1.2:
 			Sfx.step(global_position, false)
-	was_on_floor = is_on_floor()
+	was_on_floor = grounded
 	landing_vel += (-90.0 * landing_dip - 13.0 * landing_vel) * delta
 	landing_dip += landing_vel * delta
 	var moving := Vector2(velocity.x, velocity.z).length()
-	if is_on_floor() and moving > 0.5:
+	if grounded and moving > 0.5:
 		bob_t += delta * (moving * 1.55)
 		step_dist += moving * delta
 		if step_dist >= (STEP_LENGTH_SPRINT if sprint else STEP_LENGTH):
@@ -192,7 +186,7 @@ func _physics_process(delta: float) -> void:
 	if GameState.dizzy_left > 0.0:
 		sway = sin(Time.get_ticks_msec() * 0.003) * 0.03 * clampf(GameState.dizzy_left / 2.0, 0.0, 1.0)
 	var bobv := sin(bob_t) * 0.028 * clampf(moving / SPRINT_SPEED, 0, 1)
-	head.position.y = eye + landing_dip + (bobv if down_t < 0.1 else 0.0)
+	head.position.y = eye - sit_drop * (1.0 - down_t) + landing_dip + (bobv if down_t < 0.1 else 0.0)
 	camera.rotation.z = lerpf(0.0, deg_to_rad(68.0), smoothstep(0.0, 1.0, down_t)) + sway
 	if damage_shake > 0.0:
 		damage_shake = maxf(damage_shake - delta * 3.0, 0.0)
@@ -220,6 +214,23 @@ func _physics_process(delta: float) -> void:
 	_update_focus()
 	if global_position.y < -15.0:
 		global_position = Vector3(0, 2, 0)
+
+
+## Laufen zu Fuß: beschleunigen, springen, Stufen nehmen, schieben.
+func _walk(delta: float, wish: Vector3, speed: float, acting: bool) -> void:
+	var accel := 38.0 if is_on_floor() else 8.0
+	var target := wish * speed
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+		last_fall_speed = velocity.y
+	elif acting and Input.is_action_just_pressed("jump"):
+		velocity.y = JUMP_VELOCITY
+	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
+	var pre_velocity := velocity
+	move_and_slide()
+	_push_props(pre_velocity)
 
 
 ## Gegenstände, gegen die man gelaufen ist, bekommen einen Stoß (CharacterBody3D schiebt von sich aus nichts).
@@ -419,6 +430,9 @@ func _update_focus() -> void:
 	focus_target = null
 	if not can_act():
 		return
+	if ride != null:
+		focus = String(ride.hint(self))         # Auftrag 56: hinsetzen, aufstehen, Notöffnung
+		return
 	if ray.is_colliding():
 		var c := ray.get_collider()
 		if c is StaticBody3D and (c as Node).has_meta("parked_car"):
@@ -468,7 +482,11 @@ static func find_interactable(node: Node) -> Object:
 func _input(event: InputEvent) -> void:
 	if not active or not input_enabled:
 		return
-	if event.is_action_pressed("interact") and focus_target != null and can_act():
+	if event.is_action_pressed("interact") and ride != null:
+		if can_act():
+			ride.use(self)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact") and focus_target != null and can_act():
 		var c := focus_target
 		if c.has_meta("parked_car") or c.is_in_group("vehicles") or c.has_method("hijack"):
 			request_enter.emit(c)

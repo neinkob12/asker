@@ -13,6 +13,8 @@ var points := PackedVector3Array()
 var s_at := PackedFloat32Array()     # Bogenlänge an jedem Punkt
 var stop_s := 0.0                    # Strecke s der Zugspitze, wenn der Zug am Bahnsteig steht
 var platform := Vector2.ZERO         # Bahnsteig von .. bis (s)
+var stops: Array = []                # alle Halte in Fahrtrichtung (Auftrag 56): {s, a, b, name, side} (side +1 = Bahnsteig rechts der Fahrtrichtung); `stop_s` und `platform` sind der Haupthalt
+var main_stop := 0                   # Index des Haupthalts in `stops`
 var vlim := PackedFloat32Array()     # Tempo-Grenze je speed_step
 var cap := PackedFloat32Array()      # Höchsttempo je speed_step, so dass man vor jeder langsamen Stelle noch bremsen kann
 var speed_step := 2.0
@@ -45,6 +47,15 @@ func _init_from(t: Dictionary, ry: float, plan_brake: float) -> void:
 	stop_s = float(t["stop_s"])
 	var pl: Array = t.get("platform", [0.0, 0.0])
 	platform = Vector2(float(pl[0]), float(pl[1]))
+	for st in t.get("stops", []):
+		var sp: Array = st.get("platform", [0.0, 0.0])
+		stops.append({"s": float(st["s"]), "a": float(sp[0]), "b": float(sp[1]), "name": String(st.get("name", "")), "side": int(st.get("side", 1))})
+	if stops.is_empty():                  # ältere Datei mit nur einem Halt
+		stops.append({"s": stop_s, "a": platform.x, "b": platform.y, "name": "", "side": 1})
+	stops.sort_custom(func(x, y): return float(x["s"]) < float(y["s"]))
+	for i in stops.size():
+		if absf(float(stops[i]["s"]) - stop_s) < absf(float(stops[main_stop]["s"]) - stop_s):
+			main_stop = i
 	speed_step = float(t.get("speed_step", 2.0))
 	for p in t["points"]:
 		points.append(Vector3(float(p[0]), float(p[1]), float(p[2])))
@@ -68,6 +79,14 @@ func _build_samples() -> void:
 		if not _grid.has(key):
 			_grid[key] = []
 		(_grid[key] as Array).append(i)
+
+
+## Nummer des nächsten Halts, dessen Haltepunkt noch vor der Zugspitze `s` liegt (`stops.size()`, wenn keiner mehr kommt).
+func next_stop_after(s: float, tolerance := 0.8) -> int:
+	for i in stops.size():
+		if float(stops[i]["s"]) >= s - tolerance:
+			return i
+	return stops.size()
 
 
 ## Index i mit s_at[i] <= s < s_at[i+1] (begrenzt auf die Segmente).
