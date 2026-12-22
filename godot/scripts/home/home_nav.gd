@@ -69,7 +69,7 @@ static func build(root: Node3D, home: Dictionary, map: RID) -> NavigationRegion3
 	var link := NavigationLink3D.new()
 	link.name = "Torweg"
 	var z := float(home["gate"][0]) + HomeBuilder.FOOT_LEAF * 0.5
-	var street := NavigationServer3D.map_get_closest_point(map, root.global_transform * Vector3(float(home["gate_x"]) - 1.3, HomeBuilder.GROUND, z))
+	var street := NavPoints.closest(map, root.global_transform * Vector3(float(home["gate_x"]) - 1.3, HomeBuilder.GROUND, z))
 	link.start_position = root.global_transform.affine_inverse() * street
 	link.end_position = Vector3(float(home["gate_x"]) + 0.9, HomeBuilder.GROUND, z)
 	link.bidirectional = true

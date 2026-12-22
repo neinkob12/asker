@@ -185,6 +185,7 @@ func _run() -> void:
 			far_d = d
 			far_ped = p
 	ok(far_ped != null and actors.entries.has(far_ped.get_instance_id()), "ferner Passant ist erfasst")
+	far_ped.set_meta("keep_live", true)          # Auftrag 56: sonst legt ihn der Pool während der Prüfung weg und gibt ihn frei
 	var id := far_ped.get_instance_id()
 	var was_off := bool(actors.entries[id]["off"])
 	ok(was_off, "ferner Passant: Knochenformen aus")
@@ -200,6 +201,7 @@ func _run() -> void:
 			victim = p
 	ok(victim != null, "zweiter ferner Passant gefunden (%d m)" % int(victim_d))
 	if victim != null:
+		victim.set_meta("keep_live", true)
 		var ve: Dictionary = actors.entries.get(victim.get_instance_id(), {})
 		ok(not ve.is_empty() and bool(ve["off"]), "zweiter Passant: Knochenformen aus")
 		victim.take_shot(Vector3(1, 0, 0), 5000.0, victim.global_position + Vector3(-30.0, 1.5, 0.0), victim.global_position + Vector3(0.0, 1.4, 0.0), {})

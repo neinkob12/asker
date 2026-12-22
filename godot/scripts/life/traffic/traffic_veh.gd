@@ -31,6 +31,11 @@ var pos := Vector2.ZERO            # Godot-Koordinaten (x, z) der Mitte und Fahr
 var dir := Vector2.RIGHT
 var prev_pos := Vector2.ZERO
 var prev_dir := Vector2.RIGHT
+# Was das Bild zeigt (Auftrag 56): die Lagen am Anfang und Ende des letzten fertigen Schritts; `pos` kann schon einen Schritt weiter sein
+var show_from := Vector2.ZERO
+var show_to := Vector2.ZERO
+var show_dir_from := Vector2.RIGHT
+var show_dir_to := Vector2.RIGHT
 
 var state := "drive"               # "drive", "dwell" (Bus an der Haltestelle), "wreck" (liegengeblieben nach einem Stoß)
 var hazard := false                # Warnblinker
@@ -140,3 +145,21 @@ func door_target() -> float:
 
 const DOOR_OPEN_DELAY := 0.8
 const DOOR_CLOSE_LEAD := 2.2
+
+
+## Neu hingestellt oder versetzt: nichts überblenden.
+func snap_pose() -> void:
+	prev_pos = pos
+	prev_dir = dir
+	show_from = pos
+	show_to = pos
+	show_dir_from = dir
+	show_dir_to = dir
+
+
+## Der Schritt ist fertig: Das Bild blendet jetzt von der vorigen zur neuen Lage.
+func publish_pose() -> void:
+	show_from = show_to
+	show_dir_from = show_dir_to
+	show_to = pos
+	show_dir_to = dir

@@ -17,6 +17,10 @@ const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie 
 const GETUP_BLEND_IN := 0.3
 const GETUP_BLEND_OUT := 0.3
 const FLEE_SPEED := 4.6
+## Ebenen des Wegenetzes (Auftrag 56): Gehwege; Übergänge, Fahrbahn und Gleise. Schlendern sucht nur auf den Gehwegen, wer ein Ziel hat, überall.
+const NAV_WALK := 1
+const NAV_STREET := 2
+const NAV_ALL := 3
 const CURB_STEP := 0.22          # höchste Kante (m), die ein Passant selbst hinaufsteigt (Bordstein)
 const FLEE_CANDIDATES := 7        # so viele Richtungen probiert ein Fliehender mit `flee_min` für sein Ziel
 const FLEE_PROGRESS_MIN := 1.2   # m/s: weniger gilt auf der Flucht als stehen
@@ -26,6 +30,15 @@ const MAX_TURN_RATE := 7.0              # rad/s beim Gehen
 ## Leistung (20.12.2026): Wer still auf festem Boden steht, rechnet die Kollision nur jeden n-ten Physikschritt (`_slide`).
 ## `move_and_slide` war der größte Posten im Physikschritt (0,1 bis 0,25 ms je Figur), und die meisten Figuren stehen.
 const STILL_SLIDE_EVERY := 8
+## Auftrag 56: Wer unbehelligt geht und weiter weg ist als `GLIDE_DIST`, prüft nur jeden `GLIDE_EVERY`-ten Schritt gegen die Welt;
+## dazwischen gleitet er mit derselben Geschwindigkeit weiter (höchstens 7 cm, die nächste Prüfung schiebt ihn zurück).
+const GLIDE_DIST := 14.0
+const GLIDE_EVERY := 3
+const FAR_EVERY := 4                     # eingefrorene Figuren (Stufe 2) rechnen jeden so vielten Schritt
+## Figuren weiter weg als `UNSEEN_DIST` und mehr als rund 70 Grad neben der Blickrichtung bewegen sich nur alle `UNSEEN_EVERY` Bilder.
+const UNSEEN_DIST := 5.0
+const UNSEEN_DOT := 0.34
+const UNSEEN_EVERY := 6
 const STILL_SPEED := 0.03                # m/s: langsamer gilt als still
 const LOOK_RANGE := 9.0                 # so nah muss der Spieler sein, damit jemand ihn ansieht
 const LOOK_MAX_YAW := deg_to_rad(75.0)
@@ -57,6 +70,10 @@ var has_safe := false
 var anim_acc := 0.0
 var lod_tick := 0
 var lod_every := 1
+var _glide_ticks := 0
+var _far_ticks := 0
+var _far_acc := 0.0
+var _step_dt := 1.0 / 60.0              # Länge des laufenden Schritts (ferne Figuren rechnen seltener)
 var lod_timer := 0.0
 var _still_ticks := 0
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
@@ -103,6 +120,14 @@ var gawk_left := 0.0
 var flee_left := 0.0
 ## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
 var flee_min := 0.0
+var cross := {}                          # Auftrag 56: unterwegs über einen Übergang (`Crossings.near`, dazu "phase": go, wait, over), sonst leer
+var _cross_last := -1
+var _road_to := Vector3.INF              # mit Ziel über die Fahrbahn: bis hierher gehört ihm die Strecke
+var _road_wait := 0.0
+var _road_t := 0.0
+var _road_hold := false
+var _side_t := 0.0                       # > 0: so lange kommt er nicht voran; < 0: weicht gerade seitlich aus
+var _side_a := 0.0
 var _prog_pos := Vector3.ZERO
 var _prog_t := 0.0
 var _prog_stuck := 0.0
@@ -348,6 +373,19 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Leistung (Auftrag 56): Wer fern und eingefroren nur geht, steht oder sitzt, rechnet jeden vierten Schritt, mit der seither
+	# vergangenen Zeit. Wer handelt, ist nie eingefroren (`ActorLod.is_acting`).
+	if detail >= 2 and state in [State.WANDER, State.PAUSE, State.STAND, State.SIT]:
+		_far_acc += delta
+		_far_ticks += 1
+		if _far_ticks < FAR_EVERY:
+			return
+		_step_dt = _far_acc
+		delta = _far_acc
+	else:
+		_step_dt = delta
+	_far_ticks = 0
+	_far_acc = 0.0
 	state_time += delta
 	if detail < 2:
 		_footsteps()
@@ -355,7 +393,10 @@ func _physics_process(delta: float) -> void:
 		State.PAUSE:
 			_do_pause(delta)
 		State.WANDER:
-			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			if cross.is_empty():
+				_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			else:
+				_do_cross(delta)
 		State.FLEE:
 			var flee_factor: float = CrimeBalance.WOUNDED_SPEED if wounded else 1.0
 			if limp > 0.0:
@@ -447,6 +488,15 @@ func _slide() -> void:
 		_still_ticks += 1
 		return
 	_still_ticks = 0
+	if state == State.WANDER and cam_dist > GLIDE_DIST and _glide_ticks < GLIDE_EVERY - 1 and is_on_floor() and not is_on_wall() \
+			and get_platform_velocity() == Vector3.ZERO:
+		_glide_ticks += 1
+		global_position += Vector3(velocity.x * _step_dt, 0.0, velocity.z * _step_dt)
+		return
+	_glide_ticks = 0
+	var rest := _step_dt - get_physics_process_delta_time()
+	if rest > 0.001:
+		global_position += Vector3(velocity.x * rest, 0.0, velocity.z * rest)       # `move_and_slide` geht nur einen Schritt weit
 	move_and_slide()
 
 
@@ -471,7 +521,10 @@ func _do_pause(delta: float) -> void:
 			_face(yaw_to(flee_from), delta, 3.0)
 	pause_time -= delta
 	if pause_time <= 0.0:
+		cross = {}
 		if _try_civil_act():
+			return
+		if _begin_cross():
 			return
 		_pick_target(rng.randf_range(15.0, 45.0))
 		state = State.WANDER
@@ -563,7 +616,7 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
 		var want := global_position + away.rotated(Vector3.UP, ang) * dist
 		var p := NavPoints.closest(map, want)
-		var path := NavigationServer3D.map_get_path(map, global_position, p, true)
+		var path := NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL)
 		if path.size() < 2:
 			continue
 		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
@@ -580,8 +633,136 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 	return best
 
 
+## Auftrag 56: ab und zu zum nächsten Übergang und hinüber (Anteil `ActorBalance.CROSS_SHARE`).
+func _begin_cross() -> bool:
+	if role != "civil" or Crossings.active == null or rng.randf() >= ActorBalance.CROSS_SHARE:
+		return false
+	cross = Crossings.active.near(global_position, _cross_last, rng)
+	if cross.is_empty():
+		return false
+	_cross_last = cross["i"]
+	agent.navigation_layers = NAV_WALK
+	agent.target_position = cross["from"]
+	state = State.WANDER
+	state_time = 0.0
+	wander_time = 0.0
+	return true
+
+
+## Hält diese Figur gerade eine Strecke über die Straße frei (`Crossings`)?
+func holds_road() -> bool:
+	return state == State.WANDER and cross.get("phase", "") in ["wait", "over"] or state == State.ORDER and _road_to != Vector3.INF
+
+
+## Über einen Übergang: hingehen, am Rand stehen und nach beiden Seiten schauen, dann zügig hinüber. Auf den Gleisen bleibt niemand stehen,
+## weil `may_go` die Bahn für die ganze Zeit vorausfragt.
+func _do_cross(delta: float) -> void:
+	var from: Vector3 = cross["from"]
+	var to: Vector3 = cross["to"]
+	cross["t"] = float(cross["t"]) + delta
+	match String(cross["phase"]):
+		"go":
+			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
+			if _flat_dist(global_position, from) < 1.1:
+				cross["phase"] = "wait"
+				cross["t"] = 0.0
+				cross["look"] = rng.randf_range(float(ActorBalance.CROSS_LOOK[0]), float(ActorBalance.CROSS_LOOK[1]))
+				state = State.WANDER
+				_set_walk_call(false)
+				Crossings.active.stats["started"] += 1
+			elif state != State.WANDER:
+				cross = {}                            # kommt nicht hin: weiter wie sonst
+		"wait":
+			velocity.x = move_toward(velocity.x, 0, 6 * delta)
+			velocity.z = move_toward(velocity.z, 0, 6 * delta)
+			_apply_gravity(delta)
+			_slide()
+			speed_now = move_toward(speed_now, 0.0, 5.0 * delta)
+			_set_move_anim(speed_now)
+			_face(yaw_to(to), delta, 5.0)
+			glance_timer = 1.0
+			glance_yaw = 1.15 * (1.0 if fmod(float(cross["t"]), 1.4) < 0.7 else -1.0)      # links, rechts, links
+			_road_t -= delta
+			if float(cross["t"]) > float(cross["look"]) and _road_t <= 0.0:
+				_road_t = 0.25
+				if Crossings.active.may_go(self, global_position, to, ActorBalance.CROSS_SPEED, int(cross["i"])):
+					cross["phase"] = "over"
+					cross["t"] = 0.0
+					glance_yaw = 0.0
+					_prog_stuck = 0.0
+				elif float(cross["t"]) > float(cross["look"]) + ActorBalance.CROSS_WISH:
+					Crossings.active.wish(self, global_position, to, int(cross["i"]))
+			if float(cross["t"]) > ActorBalance.CROSS_GIVE_UP:
+				Crossings.active.stats["gave_up"] += 1
+				_leave_cross()
+		"over":
+			var way := to - global_position
+			way.y = 0.0
+			if way.length() < 0.5:
+				Crossings.active.stats["done"] += 1
+				_leave_cross()
+				return
+			var v := way.normalized() * ActorBalance.CROSS_SPEED * (1.0 - 0.4 * limp)
+			velocity.x = move_toward(velocity.x, v.x, 6.0 * delta)
+			velocity.z = move_toward(velocity.z, v.z, 6.0 * delta)
+			_apply_gravity(delta)
+			var was := global_position
+			_slide()
+			_curb_help(was, v, delta)
+			speed_now = Vector2(velocity.x, velocity.z).length()
+			if speed_now > 0.2:
+				_turn_to(atan2(-velocity.x, -velocity.z) + PI, delta)
+			_set_move_anim(speed_now)
+			_prog_stuck = _prog_stuck + delta if speed_now < 0.4 else 0.0
+			if _prog_stuck > 2.0 or float(cross["t"]) > 30.0:
+				# etwas steht im Weg: auf dem Wegenetz darum herum auf den nächsten Gehweg
+				_leave_cross()
+				go_to(NavPoints.closest(get_world_3d().navigation_map, to), ActorBalance.CROSS_SPEED)
+
+
+func _leave_cross() -> void:
+	cross = {}
+	state = State.PAUSE
+	pause_time = rng.randf_range(0.1, 0.6)
+	_walk_heading = atan2(velocity.z, velocity.x) if speed_now > 0.5 else _walk_heading
+
+
+## Wer mit Ziel unterwegs ist (ORDER), wartet vor dem Gleis, wenn eine Bahn kommt; wer dabei geht und nicht rennt, schaut auch am Bordstein.
+func _must_wait(dir: Vector3, delta: float) -> bool:
+	var guard := Crossings.active
+	if guard == null or dir == Vector3.ZERO:
+		return false
+	_road_t -= delta
+	if _road_t > 0.0:
+		return _road_hold
+	_road_t = 0.2
+	if _road_to != Vector3.INF and (NavPoints.on_walk(global_position) and _flat_dist(global_position, _road_to) < 3.0 or _road_wait > 25.0):
+		_road_to = Vector3.INF
+	_road_hold = guard.rail_wait(global_position, dir)
+	if _road_hold or order_speed > ActorBalance.STROLL_MAX:
+		return _road_hold
+	if _road_to == Vector3.INF and NavPoints.on_walk(global_position) and not NavPoints.on_walk(global_position + dir * 0.9):
+		var far := Vector3.INF
+		for k in range(2, 13):
+			if NavPoints.on_walk(global_position + dir * float(k) * 1.5):
+				far = global_position + dir * float(k) * 1.5
+				break
+		if far != Vector3.INF and far.distance_to(global_position) > 3.5:
+			if guard.may_go(self, global_position, far, order_speed) or _road_wait > 12.0:
+				_road_to = far
+				_road_wait = 0.0
+			else:
+				_road_wait += 0.2
+				_road_hold = true
+				state_time -= 0.2                    # Warten zählt nicht als Gehen (nach 30 s gäbe ORDER sonst auf)
+	elif _road_to != Vector3.INF:
+		_road_wait += 0.2
+	return _road_hold
+
+
 func _pick_target(dist: float) -> void:
 	var map := get_world_3d().navigation_map
+	agent.navigation_layers = NAV_ALL if state == State.FLEE else NAV_WALK        # auf der Flucht auch über die Straße (Auftrag 56)
 	if state == State.FLEE and flee_min > 0.0 and flee_from != Vector3.ZERO:
 		if NavigationServer3D.map_get_iteration_id(map) == 0:
 			return                        # noch kein Netz: kein Ziel (sonst läuft die Figur zum Ursprung)
@@ -767,9 +948,14 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
 	_leave_seat_now()
+	var same := state == State.ORDER and agent.navigation_layers == NAV_ALL and agent.target_position.distance_squared_to(p) < 0.25
 	order_target = p
 	order_speed = speed
-	agent.target_position = p
+	_road_to = Vector3.INF if state != State.ORDER else _road_to
+	# Aufträge kommen oft jede halbe Sekunde neu: Steht das Ziel noch am selben Platz, bleibt der Weg (jede Suche kostet rund 1 ms)
+	if not same or agent.is_navigation_finished():
+		agent.navigation_layers = NAV_ALL
+		agent.target_position = p
 	state = State.ORDER
 	state_time = 0.0
 	wander_time = 0.0
@@ -807,7 +993,7 @@ func stand_still(with_phone := false) -> void:
 	if with_phone:
 		begin_act("phone")
 	else:
-		_next_act()
+		_next_act(role == "civil")          # Auftrag 56: wer stehen bleiben soll, geht nicht als Erstes zur nächsten Bank
 
 
 func _do_stand(delta: float) -> void:
@@ -891,15 +1077,33 @@ func _do_order(delta: float) -> void:
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
+	if not own and _must_wait(dir, delta):
+		tv = Vector3.ZERO                    # am Bordstein oder vor dem Gleis (Auftrag 56)
+	elif not own:
+		tv = _sidestep(tv, delta)
 	velocity.x = move_toward(velocity.x, tv.x, 6.0 * delta)
 	velocity.z = move_toward(velocity.z, tv.z, 6.0 * delta)
 	_apply_gravity(delta)
+	var was := global_position
 	_slide()
+	_curb_help(was, tv, delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	speed_now = flat.length()
 	if flat.length() > 0.2:
 		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
+
+
+## Kommt jemand mit Ziel nicht vom Fleck (Pfosten, Mülltonne, parkendes Auto genau in der Linie), geht er kurz schräg daran vorbei.
+func _sidestep(tv: Vector3, delta: float) -> Vector3:
+	if _side_t < 0.0:
+		_side_t = minf(_side_t + delta, 0.0)
+		return tv.rotated(Vector3.UP, _side_a)
+	_side_t = _side_t + delta if speed_now < 0.25 * tv.length() else maxf(_side_t - 2.0 * delta, 0.0)
+	if _side_t > 0.5:
+		_side_t = -0.6
+		_side_a = 1.25 if _side_a <= 0.0 else -1.25      # abwechselnd links und rechts
+	return tv
 
 
 func _do_fight(delta: float) -> void:
@@ -910,6 +1114,7 @@ func _do_fight(delta: float) -> void:
 		state = State.PAUSE
 		pause_time = 2.0
 		return
+	var was := global_position
 	var to := pl.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
@@ -918,6 +1123,7 @@ func _do_fight(delta: float) -> void:
 	if moving:
 		if path_timer <= 0.0:
 			path_timer = 0.3
+			agent.navigation_layers = NAV_ALL
 			agent.target_position = pl.global_position
 		var next := agent.get_next_path_position()
 		var d2 := next - global_position
@@ -930,6 +1136,8 @@ func _do_fight(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
 	_slide()
+	if moving:
+		_curb_help(was, velocity if Vector2(velocity.x, velocity.z).length() > 0.6 else to.normalized() * 3.0, delta)
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	_face(yaw_to(pl.global_position), delta, 10.0)
 	_set_move_anim(speed_now)
@@ -993,7 +1201,7 @@ func _update_look(delta: float) -> void:
 				var width: float = gp[2]
 				glance_yaw = rng.randf_range(-width, width) if rng.randf() < 0.7 else 0.0
 				glance_pitch = rng.randf_range(-0.15, 0.2)
-			want_yaw = glance_yaw if state != State.WANDER else glance_yaw * 0.3
+			want_yaw = glance_yaw if state != State.WANDER or cross.get("phase", "") == "wait" else glance_yaw * 0.3
 			want_pitch = glance_pitch
 			want_w = 0.85
 			# Wer sich umsieht, dreht den Oberkörper ein Stück mit (Teil des Blicks)
@@ -1089,21 +1297,40 @@ func _thaw_far() -> void:
 ## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
 func _update_lod(delta: float) -> void:
 	if anim_tree == null or not anim_tree.active:
+		_skeleton_manual(false)
 		return
+	_skeleton_manual(true)
 	lod_timer -= delta
 	if lod_timer <= 0.0:
 		lod_timer = 0.5
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
-			var d := cam.global_position.distance_to(global_position)
+			var off := global_position - cam.global_position
+			var d := off.length()
 			cam_dist = d
 			lod_every = 1 if d < 20.0 else (2 if d < 38.0 else (4 if d < 65.0 else 8))
+			# Auftrag 56: weit außerhalb des Blicks reicht die nächste Stufe; dort wird öfter nachgesehen, falls der Spieler sich umdreht
+			if d > UNSEEN_DIST and off.dot(-cam.global_transform.basis.z) < d * UNSEEN_DOT:
+				lod_every = maxi(lod_every, UNSEEN_EVERY)
+				lod_timer = 0.1
 	anim_acc += delta
 	lod_tick += 1
 	if lod_tick >= lod_every:
 		lod_tick = 0
 		anim_tree.advance(anim_acc)
+		skeleton.advance(anim_acc)
 		anim_acc = 0.0
+
+
+## Leistung (Auftrag 56): Die Aufsätze des Skeletts (Haltung, Blick, Arme …) laufen nur zusammen mit der Animation. Im Takt der Engine
+## rechnete jede Figur ihr Skelett zweimal je Bild, ferne trotz seltenerer Animation in jedem Bild. Ohne Animation (Ragdoll, liegend)
+## gilt wieder der Takt der Engine.
+func _skeleton_manual(on: bool) -> void:
+	if skeleton == null:
+		return
+	var want := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	if skeleton.modifier_callback_mode_process != want:
+		skeleton.modifier_callback_mode_process = want
 
 
 ## Harter Treffer: kurz taumeln (Treffer-Animation, Schritt nach hinten), dann fällt die Figur als Ragdoll
@@ -1158,6 +1385,7 @@ func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
 	var prev: Dictionary = prev_pose if from_stagger else {}
 	var base := Vector3(stagger_vel.x, 0.0, stagger_vel.z) if from_stagger else Vector3.ZERO
 	anim_tree.active = false
+	_skeleton_manual(false)
 	if not from_stagger:
 		base = impulse_velocity
 	Ragdoll.start(ragdoll, skeleton, prev, dt, base)
@@ -1400,8 +1628,9 @@ func _caps() -> Dictionary:
 
 
 ## Nächsten Zeitvertreib wählen (Kunden, Dealer, Polizisten im Stehen).
-func _next_act() -> void:
-	_start_act(IdleActs.pick(role, rng, _caps(), act))
+## `stay` lässt weg, wofür man erst irgendwohin gehen müsste (Bank, Wand).
+func _next_act(stay := false) -> void:
+	_start_act(IdleActs.pick(role, rng, {"coffee": String(look.get("carry", "")) == "coffee"} if stay else _caps(), act))
 
 
 func _start_act(act_name: String) -> void:
@@ -2365,9 +2594,11 @@ func _drop_phone() -> void:
 	rb.global_position = hand
 	rb.linear_velocity = Vector3(rng.randf_range(-0.6, 0.6), 0.8, rng.randf_range(-0.6, 0.6))
 	rb.angular_velocity = Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+	var rb_id := rb.get_instance_id()
 	get_tree().create_timer(GoreBalance.DROP_PHONE_LIFETIME).timeout.connect(func() -> void:
-		if is_instance_valid(rb):
-			rb.queue_free())
+		var fallen := instance_from_id(rb_id) as Node
+		if fallen != null:
+			fallen.queue_free())
 	Events.send("ped_dropped", {"ped": self, "kind": "phone", "pos": hand})
 
 

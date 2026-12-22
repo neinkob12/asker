@@ -148,8 +148,7 @@ func _try_place(lane: int, s: float, kind_name: String, exact := false) -> Traff
 	v.speed = 0.0
 	_locate(v)
 	_pose(v)
-	v.prev_pos = v.pos
-	v.prev_dir = v.dir
+	v.snap_pose()
 	if not _is_free(v):
 		return null
 	v.speed = minf(net.speed[lane] * 0.6, 8.0) if kind_name == "car" else 3.0
@@ -558,8 +557,7 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 		v.rs = float(cands[ci][2])
 		_locate(v)
 		_pose(v)
-		v.prev_pos = v.pos
-		v.prev_dir = v.dir
+		v.snap_pose()
 		var blocked := false
 		for o in lane_veh[v.lane]:
 			if absf(o.s - v.s) - o.hl < B.SPAWN_CLEAR + v.hl * 2.0:
@@ -678,16 +676,57 @@ func _is_free(v: TrafficVeh, margin := 0.4) -> bool:
 # ====================================================================================================== Schritt
 
 func step(dt: float = B.STEP) -> void:
+	if not _stepping:
+		begin_step(dt)
+	drive_some(_work.size())
+	finish_step()
+
+
+## Ein Schritt in Teilen (Leistung, Auftrag 56): `begin_step`, dann `drive_some`, bis alle gefahren sind, dann `finish_step`. So verteilt
+## `TrafficSystem` die Rechnung auf die Bilder zwischen zwei Schritten, statt sie in jedem zweiten bis dritten Bild auf einmal zu machen.
+## Das Bild zeigt nur fertige Schritte (`TrafficVeh.show_from`/`show_to`). Reihenfolge und Ergebnis sind dieselben wie in `step`.
+var _stepping := false
+var _work: Array[TrafficVeh] = []
+var _work_i := 0
+var _work_dt := 0.0
+
+
+func begin_step(dt: float = B.STEP) -> void:
+	_stepping = true
+	_work_dt = dt
 	time += dt
 	_spawn_tick(dt)
 	_prepass()
 	pursuit.collect_intruders()
-	var list := vehicles.duplicate()
-	for v: TrafficVeh in list:
+	_work = vehicles.duplicate()
+	_work_i = 0
+
+
+func is_stepping() -> bool:
+	return _stepping
+
+
+func work_left() -> int:
+	return _work.size() - _work_i
+
+
+func drive_some(n: int) -> void:
+	var end := mini(_work_i + n, _work.size())
+	while _work_i < end:
+		var v := _work[_work_i]
+		_work_i += 1
 		if vehicles.has(v):
-			_drive(v, dt)
+			_drive(v, _work_dt)
+
+
+func finish_step() -> void:
+	_stepping = false
+	_work.clear()
+	_work_i = 0
 	_update_ring_load()
 	_cleanup()
+	for v: TrafficVeh in vehicles:
+		v.publish_pose()
 
 
 ## Fluchtpunkte für Straßensperren: Ausfahrten am Kartenrand (so weit davor: `back`) und, mit Fenster, Straßen, die vom Betrachter
@@ -787,8 +826,7 @@ func _spawn_tick(dt: float) -> void:
 	v.rs = 0.5
 	_locate(v)
 	_pose(v)
-	v.prev_pos = v.pos
-	v.prev_dir = v.dir
+	v.snap_pose()
 	# Platz: nichts in den ersten SPAWN_CLEAR Metern der Spur
 	for o in lane_veh[lane]:
 		if o.s - o.hl < B.SPAWN_CLEAR + v.hl * 2.0:
@@ -819,8 +857,7 @@ func _spawn_bus(bi: int, start_rs: float) -> bool:
 	_locate(v)
 	v.lat = _kerb(v).x
 	_pose(v)
-	v.prev_pos = v.pos
-	v.prev_dir = v.dir
+	v.snap_pose()
 	if net.is_arc[v.lane]:
 		return false
 	if start_rs < 1.0:
@@ -877,8 +914,7 @@ func turn_bus(v: TrafficVeh) -> bool:
 	_locate(v)
 	v.lat = _kerb(v).x
 	_pose(v)
-	v.prev_pos = v.pos
-	v.prev_dir = v.dir
+	v.snap_pose()
 	lane_veh[v.lane].append(v)
 	v.state = "drive"
 	v.speed = 4.0
@@ -1643,20 +1679,40 @@ func _room_from(v: TrafficVeh, pos: float) -> float:
 
 # ====================================================================================================== Hindernisse
 
+## Jemand steht am Übergang und will hinüber (Auftrag 56, `Crossings`): Es hält, wer noch bequem kann; wer schon zu nah ist, fährt durch.
+func _yields(v: TrafficVeh, o: Dictionary) -> bool:
+	var gap := obb_gap(v.pos, v.dir, v.hl, v.hw, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
+	return gap > 0.2 and (v.speed < 2.5 or gap > v.stopping_distance() + 1.5)
+
+
 ## (Tempo, Grund: 0 Passant, 1 Spieler zu Fuß, 2 ein Auto) für das nächste Hindernis im Korridor vor dem Fahrzeug.
 func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var near: Array = []
 	var look := maxf(B.OBSTACLE_REACH, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
 	var reach := look + v.hl
 	var reach_sq := reach * reach
+	# Auftrag 56, Leistung: Bleibt das Fahrzeug auf seiner Spur, zählt nur, was davor liegt. Der Fächer (45 Grad und breiter) deckt jede
+	# Krümmung einer Spur ab; die vielen Leute auf dem Gehweg neben und hinter dem Wagen fallen so vor der teuren Rechnung weg.
+	var fan := not net.is_arc[v.lane] and net.length[v.lane] - v.s > look
+	var side_room := v.hw + v.hl + B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN + absf(v.lat) + 1.0
 	for o in obstacles:
-		if (o["pos"] as Vector2).distance_squared_to(v.pos) < reach_sq:
-			near.append(o)
+		var off: Vector2 = (o["pos"] as Vector2) - v.pos
+		if off.length_squared() >= reach_sq:
+			continue
+		if fan:
+			var fwd := off.dot(v.dir)
+			var size := maxf(float(o["hl"]), float(o["hw"])) * 1.5
+			if fwd < -(v.hl + size + 1.0) or absf(off.cross(v.dir)) > maxf(fwd, 0.0) + side_room + size:
+				continue
+		near.append(o)
 	if near.is_empty():
 		return Vector2(99.0, 0.0)
 	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
 	if v.kind == "bus" and v.lat > 0.5:
 		margin = B.BUS_KERB_MARGIN                 # am Bordstein: wer auf dem Gehweg wartet, steht nicht im Weg (Auftrag 56)
+	for i in range(near.size() - 1, -1, -1):
+		if near[i].has("wish") and not _yields(v, near[i]):
+			near.remove_at(i)
 	var best_d := INF
 	var best_player := 0.0
 	var d := B.OBSTACLE_SAMPLE

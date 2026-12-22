@@ -11,6 +11,8 @@ const ENGINE_VOICES := 4                  # so viele Motoren brummen gleichzeiti
 const ENGINE_RANGE := 28.0
 const PED_SCAN := 0.2                     # Passanten als Hindernisse alle so viele Sekunden einlesen
 const PED_RANGE := 45.0
+const HOLD_RANGE := 110.0                # Übergänge, an denen jemand geht, gelten weiter als einzelne Leute (es sind wenige)
+const CROSS_SCAN := 70.0                 # so weit schaut, wer über die Straße will (Auftrag 56)
 const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers zählen so weit
 const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
 const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
@@ -125,6 +127,13 @@ func _physics_process(delta: float) -> void:
 		_step_count += 1
 	if n == B.MAX_FRAME_STEPS:
 		_acc = fmod(_acc, B.STEP)
+	if n == 0:
+		# Zwischen zwei Schritten: den nächsten in zwei Hälften vorrechnen (Auftrag 56, Leistung)
+		if not sim.is_stepping():
+			sim.begin_step(B.STEP)
+			sim.drive_some(ceili(sim.work_left() * 0.5))
+		else:
+			sim.drive_some(sim.work_left())
 	_handle_events()
 	_release_hazards()
 	_sync_bodies()
@@ -220,7 +229,7 @@ func _refresh_obstacles(delta: float) -> void:
 			if not is_instance_valid(n) or not n.has_method("obstacle_info"):
 				continue
 			var info: Dictionary = n.call("obstacle_info")
-			if info.is_empty() or (info["pos"] as Vector2).distance_squared_to(me) > PED_RANGE * PED_RANGE:
+			if info.is_empty() or (info["pos"] as Vector2).distance_squared_to(me) > HOLD_RANGE * HOLD_RANGE:
 				continue
 			_ped_obstacles.append(info)
 		# Autos, die der Spieler stehen gelassen hat (Auftrag 56): Vorher fuhr der Verkehr hindurch oder stand dahinter für immer
@@ -246,6 +255,45 @@ func _refresh_obstacles(delta: float) -> void:
 		if pl != null and pl.get("ride") == null:          # an Bord von Bus oder Bahn ist er kein Hindernis (Auftrag 56)
 			sim.obstacles.append({"pos": Vector2(pl.global_position.x, pl.global_position.z), "dir": Vector2.RIGHT,
 					"hl": 0.4, "hw": 0.4, "kind": "player"})
+
+
+## Auftrag 56 (Übergänge): Kann jemand in `need` Sekunden von `a` nach `b` über die Straße? 2 = es ist frei, 1 = es kommen Autos, aber alle
+## können bequem anhalten (nur mit `may_stop`), 0 = warten.
+func can_cross(a: Vector2, b: Vector2, need: float, may_stop: bool) -> int:
+	if not enabled or sim == null:
+		return 2
+	var mid := (a + b) * 0.5
+	var ab := (b - a).normalized()
+	var half := a.distance_to(b) * 0.5
+	var best := 2
+	for v: TrafficVeh in sim.vehicles:
+		if v.pos.distance_squared_to(mid) > CROSS_SCAN * CROSS_SCAN:
+			continue
+		var room := TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw + 0.3, mid, ab, half, 1.0)
+		if room < 0.3:
+			return 0                                   # steht oder fährt gerade darauf
+		var to := mid - v.pos
+		if to.dot(v.dir) < -half - 1.0:
+			continue                                   # schon vorbei
+		var dist := maxf(to.length() - half - v.hl, room)
+		if v.speed < 0.4 and dist > 1.0 and v.still > 1.0:
+			best = mini(best, 1)                       # wartet schon (hinter anderen, an einem Übergang)
+			continue
+		if dist > maxf(v.speed, 3.0) * (need + 0.5):
+			continue
+		if not may_stop or v.is_emergency() or v.siren or v.passing or dist < v.stopping_distance() + v.speed * 0.3 + 3.5:
+			return 0
+		best = 1
+	if best == 1 and not may_stop:
+		return 0
+	var cv: Node3D = game.get("current_vehicle") as Node3D          # der Spieler am Steuer: vor ihm nur in eine echte Lücke
+	if cv != null:
+		var vel: Vector3 = cv.get("linear_velocity") if cv.get("linear_velocity") is Vector3 else Vector3.ZERO
+		var rel := mid - Vector2(cv.global_position.x, cv.global_position.z)
+		var closing := Vector2(vel.x, vel.z).dot(rel.normalized())
+		if rel.length() < half + 3.0 or closing > 1.0 and (rel.length() - half) / closing < need + 1.0:
+			return 0
+	return best
 
 
 func _obstacle_of(node: Node3D, hl: float, hw: float) -> Dictionary:
@@ -332,6 +380,7 @@ func _make_body(v: TrafficVeh) -> void:
 	body.build(v, self)
 	v.node = body
 	bodies[v.id] = body
+	body.resnap()        # sofort am Ort: Mit `sync_to_physics` läge der Körper sonst bis zum nächsten Physikschritt im Nullpunkt der Karte
 
 
 ## Welche Fahrzeuge einen Körper haben dürfen: alle im Radius (mit Hysterese für die, die schon einen haben) und mindestens die
@@ -368,6 +417,9 @@ func _drop_body(v: TrafficVeh) -> void:
 
 
 func _handle_events() -> void:
+	for id: int in held_drivers.keys():
+		if not is_instance_valid(held_drivers[id]):       # Fahrer inzwischen weggeräumt: Das Auto gilt nicht länger als festgehalten
+			held_drivers.erase(id)
 	for e in sim.events:
 		var v: TrafficVeh = e["veh"]
 		match String(e["type"]):

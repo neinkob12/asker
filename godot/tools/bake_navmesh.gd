@@ -1,29 +1,28 @@
 extends SceneTree
-## Backt das Navigationsnetz der Gehwege aus assets/world/walkable.glb nach data/navmesh.res.
-## Aufruf: godot --headless --path godot --script tools/bake_navmesh.gd   (dauert etwa eine halbe Minute)
+## Macht aus data/street_net.json (tools/build_street_net.py) die Navigationsnetze: data/navmesh.res (Gehwege, darauf wird geschlendert),
+## data/navmesh_cross.res (Übergänge), data/navmesh_road.res (Fahrbahn) und data/navmesh_rail.res (Gleise).
+## Aufruf: godot --headless --path godot --script res://tools/bake_navmesh.gd   (eine Sekunde; gebacken wird nichts mehr, die Flächen sind fertig)
+
+const HEIGHT := 0.34                     # wie bisher gut über dem Gehweg; das Netz ist überall gleich hoch, laufen tun die Figuren mit der Physik
+const FILES := {"walk": "navmesh", "cross": "navmesh_cross", "road": "navmesh_road", "rail": "navmesh_rail"}
+
 
 func _init() -> void:
-	var root_scene := (load("res://assets/world/walkable.glb") as PackedScene).instantiate()
-	var mi := root_scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	var nm := NavigationMesh.new()
-	nm.cell_size = 0.25
-	nm.cell_height = 0.1
-	nm.agent_radius = 0.35
-	nm.agent_height = 1.8
-	nm.agent_max_climb = 0.3
-	nm.agent_max_slope = 45.0
-	nm.region_min_size = 4.0
-	# Jede Wegsuche geht alle Flächen des Netzes durch (Auftrag 56): lange Kanten bleiben ganz und kleine Zacken fallen weg, das halbiert das
-	# Netz (15300 -> 8100 Flächen, 1,0 -> 0,5 ms je Suche). Der Fehler (0,45 m) bleibt im Abstand, den walkable.glb zu Wänden hält.
-	nm.region_merge_size = 40.0
-	nm.edge_max_length = 0.0
-	nm.edge_max_error = 1.8
-	nm.vertices_per_polygon = 6.0
-	var src := NavigationMeshSourceGeometryData3D.new()
-	src.add_mesh(mi.mesh, mi.transform)
-	var t0 := Time.get_ticks_msec()
-	NavigationServer3D.bake_from_source_geometry_data(nm, src)
-	print("Navmesh: ", nm.get_polygon_count(), " Polygone, ", nm.get_vertices().size(), " Ecken, ", (Time.get_ticks_msec() - t0), " ms")
-	var err := ResourceSaver.save(nm, "res://data/navmesh.res", ResourceSaver.FLAG_COMPRESS)
-	print("Gespeichert: ", err)
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/street_net.json"))
+	for kind: String in FILES:
+		var part: Dictionary = doc[kind]
+		var flat: Array = part["verts"]
+		var verts := PackedVector3Array()
+		for i in range(0, flat.size(), 2):
+			verts.append(Vector3(flat[i], HEIGHT, flat[i + 1]))
+		var nm := NavigationMesh.new()
+		nm.cell_size = 0.25
+		nm.cell_height = 0.1
+		nm.agent_radius = 0.35
+		nm.vertices = verts
+		for p: Array in part["polys"]:
+			p.reverse()                            # Umlaufsinn wie bei gebackenen Netzen
+			nm.add_polygon(PackedInt32Array(p))
+		var err := ResourceSaver.save(nm, "res://data/%s.res" % FILES[kind], ResourceSaver.FLAG_COMPRESS)
+		print("Netz %s: %d Flächen, %d Ecken, gespeichert: %d" % [kind, nm.get_polygon_count(), verts.size(), err])
 	quit()

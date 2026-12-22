@@ -733,6 +733,11 @@ func s_shop_robbery() -> void:
 	var shoppers := get_nodes_in_group("shoppers").size()
 	print("   Kunden im Laden: ", shoppers)
 	await frames(int((CrimeBalance.ROBBERY_ALARM_DELAY + CrimeBalance.ROBBERY_TIME) * 60.0) + 60)
+	# Die Beute liegt auf dem Tresen (Auftrag 55): erst hingehen, dann steckt der Spieler sie ein
+	ok(crime.robbery.pile != null, "die Beute liegt auf dem Tresen")
+	if crime.robbery.pile != null:
+		main.player.global_position = crime.robbery.pile.global_position + Vector3(0.0, 0.1, 1.2)
+		await frames(6)
 	ok(GS.dirty > dirty0, "Beute als Schwarzgeld (%.0f → %.0f)" % [dirty0, GS.dirty])
 	ok(not crime.robbery.active, "Überfall ist vorbei")
 	crime.armory.holster()
@@ -941,6 +946,30 @@ func s_newgame_mid() -> void:
 
 # ====================================================================================================== Speichern und Laden
 
+## Zählt und druckt die Stellen, an denen sich zwei Spielstand-Teile unterscheiden. Zahlen dürfen um 0,01 abweichen: Ein Auto setzt sich
+## nach dem Laden auf die Federn.
+func _print_diff(path: String, a: Variant, b: Variant) -> int:
+	var n := 0
+	if a is Dictionary and b is Dictionary:
+		for k: Variant in a:
+			n += _print_diff("%s.%s" % [path, k], a[k], b.get(k))
+		for k: Variant in b:
+			if not a.has(k):
+				print("   anders: %s.%s nur nachher" % [path, k])
+				n += 1
+	elif a is Array and b is Array and a.size() == b.size():
+		for i in a.size():
+			n += _print_diff("%s[%d]" % [path, i], a[i], b[i])
+	elif (a is float or a is int) and (b is float or b is int):
+		if absf(float(a) - float(b)) > 0.01:
+			print("   anders: %s: %s → %s" % [path, a, b])
+			n += 1
+	elif JSON.stringify(a, "", true) != JSON.stringify(b, "", true):
+		print("   anders: %s: %s → %s" % [path, JSON.stringify(a).left(160), JSON.stringify(b).left(160)])
+		n += 1
+	return n
+
+
 func s_save_roundtrip() -> void:
 	# etwas Zustand in möglichst vielen Systemen erzeugen
 	GS.dirty = 1234.0
@@ -960,7 +989,6 @@ func s_save_roundtrip() -> void:
 		await frames(60)
 	await frames(60)
 	var d1: Dictionary = GS._sections_to_dict()
-	var s1 := JSON.stringify(d1, "", true)
 	ok(GS.save(), "Speichern gelingt")
 	var keys: Array = d1.keys()
 	print("   Abschnitte: ", ", ".join(PackedStringArray(keys)))
@@ -969,8 +997,7 @@ func s_save_roundtrip() -> void:
 	ok(GS.load_game(), "Laden gelingt")
 	await frames(30)
 	var d2: Dictionary = GS._sections_to_dict()
-	var s2 := JSON.stringify(d2, "", true)
-	var same := s1 == s2
+	var same := _print_diff("Stand", d1, d2) == 0
 	ok(same, "Rundlauf: Speichern, Laden, Speichern gibt dieselben Abschnitte")
 	if not same:
 		for key in d1:

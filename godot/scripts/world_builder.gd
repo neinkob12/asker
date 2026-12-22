@@ -97,7 +97,26 @@ func _add_buildings() -> void:
 ## Feste Körper unter allen Häusern (konvexe Prismen nach Grundriss), damit man an Ecken nicht durch die Wand rutscht. Seit Auftrag 56
 ## die einzige Kollision der Häuser: Die Netze selbst (24 MB) als Kollision kosteten bei der großen Karte Sekunden beim Laden.
 func _add_building_solids() -> void:
-	add_child(stream.split_body(Solids.prisms(placement["footprints"], 0.0, 14.0, "BuildingSolids")))
+	var holder := Node3D.new()
+	holder.name = "BuildingSolids"
+	add_child(holder)
+	var by_cell := {}
+	for ring: Array in placement["footprints"]:
+		var mid := Vector3.ZERO
+		for i in range(0, ring.size(), 2):
+			mid += Vector3(float(ring[i]), 0.0, -float(ring[i + 1]))
+		var key := StreamCells.key_of(mid / maxf(ring.size() * 0.5, 1.0))
+		if not by_cell.has(key):
+			by_cell[key] = []
+		(by_cell[key] as Array).append(ring)
+	for key: Vector2i in by_cell:
+		var rings: Array = by_cell[key]
+		var at_cell := Vector3((key.x + 0.5) * StreamBalance.CELL, 0.0, (key.y + 0.5) * StreamBalance.CELL)
+		stream.add_lazy_shapes(at_cell, func() -> void:
+			var body := Solids.prisms(rings, 0.0, 14.0, "Zelle_%d_%d" % [key.x, key.y])
+			for cs in body.get_children():
+				stream.add_shape(cs as CollisionShape3D, at_cell)
+			holder.add_child(body))
 
 
 ## Verdeckungskörper (Auftrag 56, Leistung; tools/build_occluders.py): grobe Hauskörper hinter den Fassaden. Was hinter einer Häuserzeile
@@ -600,6 +619,7 @@ func _add_trees() -> void:
 		by_variant[v].append(t)
 	var trunks := Node3D.new()
 	trunks.name = "Staemme"
+	var feet := {}                         # Zelle -> Fußpunkte der Stämme
 	for v in by_variant:
 		var variant := scene.get_child(v) as Node3D
 		var list: Array = by_variant[v]
@@ -634,16 +654,29 @@ func _add_trees() -> void:
 					root.add_child(mmi)
 					stream.add_visual(mmi, first))
 		for t in list:
-			var cs := CollisionShape3D.new()
-			# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
-			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.4
-			cyl.height = 2.6
-			cs.shape = cyl
-			cs.position = at(t["x"], t["y"], CURB + 1.3)
-			StreamCells.cell_body(trunks, cs.position).add_child(cs)
-			stream.add_shape(cs, cs.position)
+			var foot := at(t["x"], t["y"], CURB + 1.3)
+			var foot_key := StreamCells.key_of(foot)
+			if not feet.has(foot_key):
+				feet[foot_key] = []
+			(feet[foot_key] as Array).append(foot)
 		stats["trees"] += list.size()
+	# Stamm bis zur ersten Krone: kräftig genug, dass niemand durch ihn hindurch läuft.
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.4
+	cyl.height = 2.6
+	for foot_key: Vector2i in feet:
+		var spots: Array = feet[foot_key]
+		stream.add_lazy_shapes(spots[0], func() -> void:
+			var body := StaticBody3D.new()
+			body.collision_layer = 1
+			body.collision_mask = 0
+			for foot: Vector3 in spots:
+				var cs := CollisionShape3D.new()
+				cs.shape = cyl
+				cs.position = foot
+				body.add_child(cs)
+				stream.add_shape(cs, foot)
+			trunks.add_child(body))
 	root.add_child(trunks)
 	scene.free()
 

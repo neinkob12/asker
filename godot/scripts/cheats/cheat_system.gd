@@ -173,7 +173,7 @@ func teleport(label: String, where: Variant) -> String:
 	else:
 		return "Den Ort gibt es gerade nicht"
 	var nav: RID = game.get_world_3d().navigation_map
-	var on_nav := NavigationServer3D.map_get_closest_point(nav, target)
+	var on_nav := NavPoints.closest(nav, target)
 	if on_nav.distance_to(target) < 12.0:
 		target = on_nav
 	game.player.global_position = target + Vector3(0, 0.3, 0)

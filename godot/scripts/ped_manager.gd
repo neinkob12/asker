@@ -6,6 +6,8 @@ extends Node3D
 ## (`wake_record`). `peds` enthält nur die gebauten Figuren. Die Stufen nach Abstand rechnet `ActorLod` (scripts/stream/actor_lod.gd).
 
 var region: NavigationRegion3D
+var street_regions: Array[NavigationRegion3D] = []   # Übergänge, Fahrbahn, Gleise (Auftrag 56)
+var crossings: Crossings                 # Übergänge für Passanten, Vorrang der Bahn (Auftrag 56)
 var peds: Array[Pedestrian] = []         # nur gebaute Figuren (die im Pool fehlen hier)
 var actors: ActorStream                 # Laden nach Bedarf für Passanten (Auftrag 55, scripts/stream/actor_stream.gd)
 var lod: ActorLod                        # Stufenleiter und Pool (Auftrag 55, Teil B)
@@ -31,6 +33,7 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 	region.name = "Gehwege"
 	region.navigation_mesh = load("res://data/navmesh.res") as NavigationMesh
 	add_child(region)
+	_add_street_nets()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	# Warten, bis das Navmesh wirklich in der Karte steht (die erste Synchronisierung kommt erst nach ein paar Bildern)
@@ -38,12 +41,17 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 	var probe := Vector3(-4.0, 0.0, 31.5)
 	while waited < 300:
 		var nm := region.get_world_3d().navigation_map
-		if NavigationServer3D.map_get_iteration_id(nm) > 0 and NavigationServer3D.map_get_closest_point(nm, probe).distance_to(probe) < 6.0:
+		if NavigationServer3D.map_get_iteration_id(nm) > 0 and NavigationServer3D.region_get_closest_point(region.get_rid(), probe).distance_to(probe) < 6.0:
 			break
 		await get_tree().physics_frame
 		waited += 1
 	var map := region.get_world_3d().navigation_map
 	NavPoints.setup(region.navigation_mesh, region.global_transform, map)     # schnelle Zufallspunkte (Leistung, 20.12.2026)
+	NavPoints.setup_any(_all_nets(), region.get_rid())
+	crossings = Crossings.new()
+	crossings.name = "Uebergaenge"
+	add_child(crossings)
+	crossings.setup(get_parent())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4711
 	total = count
@@ -65,6 +73,28 @@ func setup(count: int, _avoid: Vector3 = Vector3.ZERO) -> void:
 				await get_tree().process_frame            # nicht alle im selben Bild (Spitze beim Start)
 		else:
 			pool.append(r)
+
+
+## Übergänge, Fahrbahn und Gleise (Auftrag 56, tools/build_street_net.py): eigene Regionen derselben Karte auf Ebene 2. Sie grenzen Kante an
+## Kante an die Gehwege. Wer nur Ebene 1 sucht (Schlendern, Kunden beim Erscheinen), merkt nichts davon; wer ein Ziel hat, nimmt beide.
+func _add_street_nets() -> void:
+	# Ecken unter 0,25 m Abstand (die Karte rastert sonst so grob) bleiben verschieden, sonst fehlten Übergänge an den Kanten
+	NavigationServer3D.map_set_merge_rasterizer_cell_scale(get_world_3d().navigation_map, 0.1)
+	for row: Array in [["cross", ActorBalance.CROSS_COST], ["road", ActorBalance.ROAD_COST], ["rail", ActorBalance.RAIL_COST]]:
+		var r := NavigationRegion3D.new()
+		r.name = "Netz_" + String(row[0])
+		r.navigation_mesh = load("res://data/navmesh_%s.res" % row[0]) as NavigationMesh
+		r.navigation_layers = Pedestrian.NAV_STREET
+		r.travel_cost = float(row[1])
+		add_child(r)
+		street_regions.append(r)
+
+
+func _all_nets() -> Array[NavigationMesh]:
+	var out: Array[NavigationMesh] = [region.navigation_mesh]
+	for r in street_regions:
+		out.append(r.navigation_mesh)
+	return out
 
 
 ## Wo der Betrachter beim Start steht (der Spieler, sonst die Mitte).
@@ -119,7 +149,7 @@ func pool_ped(ped: Node) -> bool:
 	if ped == null or not is_instance_valid(ped) or not peds.has(ped) or not ped.has_meta("pool_rec"):
 		return false
 	var rec: Dictionary = ped.get_meta("pool_rec")
-	rec["pos"] = (ped as Node3D).global_position
+	rec["pos"] = NavPoints.closest(region.get_world_3d().navigation_map, (ped as Node3D).global_position)      # nie auf der Fahrbahn (Auftrag 56)
 	rec["yaw"] = float(ped.get("look_yaw"))
 	peds.erase(ped)
 	pool.append(rec)

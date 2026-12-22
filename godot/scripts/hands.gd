@@ -241,6 +241,7 @@ func warm_grips() -> void:
 	_marks = keep_marks
 	for key in prop_shapes.keys():
 		_grip_of(String(key), 1)
+	GripStore.save()
 
 
 ## Baut beide Arme neu (beim Start und wenn sich der Look ändert); eine gezogene Waffe bleibt in der Hand.
@@ -680,8 +681,18 @@ func _grip_of(key: String, side: int) -> PackedFloat32Array:
 	if g.has("curl"):
 		out = HandGrip.from_curl(PackedFloat32Array(g["curl"] as Array))
 	elif not g.is_empty() and skeletons[side] != null:
-		out = HandGrip.solve(skeletons[side], side, grip_shapes(key, side), _grip_spec(key, g, side), open)
-		_grip_miss[ck] = HandGrip.last_miss.duplicate()
+		var shapes := grip_shapes(key, side)
+		var spec := _grip_spec(key, g, side)
+		var sk: Skeleton3D = skeletons[side]
+		var stored_key := GripStore.key_of(sk, side, shapes, spec)      # Auftrag 56: Ergebnis vom letzten Programmlauf
+		var stored := GripStore.find(stored_key)
+		if stored.is_empty():
+			out = HandGrip.solve(sk, side, shapes, spec, open)
+			_grip_miss[ck] = HandGrip.last_miss.duplicate()
+			GripStore.put(stored_key, out, _grip_miss[ck])
+		else:
+			out = stored["pose"]
+			_grip_miss[ck] = stored["miss"]
 	_grip_cache[ck] = out
 	return out
 

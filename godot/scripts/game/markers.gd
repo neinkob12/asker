@@ -9,6 +9,7 @@ extends Node
 ## Ein Marker mit `node` folgt dem Knoten und verschwindet von selbst, wenn der Knoten nicht mehr im Baum steht.
 
 var _items: Dictionary = {}          # id -> {id, pos?, node?, label, kind}
+var _world: Dictionary = {}          # id -> derselbe Eintrag, nur die Ziele in der Welt (Auftrag 56, Leistung)
 var _rings: Dictionary = {}          # id -> MeshInstance3D, dünner Ring am Boden
 var overlay: MarkerOverlay
 var sys: Node
@@ -54,11 +55,16 @@ func add(d: Dictionary) -> void:
 	else:
 		item["pos"] = d["pos"]
 	_items[id] = item
+	if GameBalance.WORLD_MARKER_KINDS.has(kind):
+		_world[id] = item
+	else:
+		_world.erase(id)
 	_sync_ring(id)
 
 
 func remove(id: String) -> void:
 	_items.erase(id)
+	_world.erase(id)
 	_drop_ring(id)
 
 
@@ -86,9 +92,9 @@ func all() -> Array:
 ## Nur die Ziele, die in der Welt stehen (für das Bild, das jedes Mal neu zeichnet): spart das Zusammenstellen aller Laden-Marker.
 func world_targets() -> Array:
 	var out: Array = []
-	for id in _items:
-		var item: Dictionary = _items[id]
-		if GameBalance.WORLD_MARKER_KINDS.has(item["kind"]) and _valid(item):
+	for id in _world:
+		var item: Dictionary = _world[id]
+		if _valid(item):
 			out.append({"id": id, "pos": _pos_of(item), "label": item["label"], "kind": item["kind"], "icon": item["icon"], "follows": item.has("node")})
 	return out
 

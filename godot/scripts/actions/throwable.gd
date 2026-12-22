@@ -209,7 +209,9 @@ static func burst(parent: Node, pos: Vector3) -> void:
 	p.emitting = true
 	var tree := parent.get_tree()
 	if tree != null:
+		var burst_id := p.get_instance_id()
 		tree.create_timer(1.2).timeout.connect(func() -> void:
 			live_bursts = maxi(live_bursts - 1, 0)
-			if is_instance_valid(p):
-				p.queue_free())
+			var burst := instance_from_id(burst_id) as Node
+			if burst != null:
+				burst.queue_free())

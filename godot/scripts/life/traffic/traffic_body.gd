@@ -325,9 +325,9 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 
 ## Lage aus der Simulation, zwischen dem vorigen und dem jetzigen Schritt überblendet.
 func apply_pose(alpha: float) -> void:
-	var p := veh.prev_pos.lerp(veh.pos, alpha)
-	var a0 := atan2(-veh.prev_dir.x, -veh.prev_dir.y)
-	var a1 := atan2(-veh.dir.x, -veh.dir.y)
+	var p := veh.show_from.lerp(veh.show_to, alpha)
+	var a0 := atan2(-veh.show_dir_from.x, -veh.show_dir_from.y)
+	var a1 := atan2(-veh.show_dir_to.x, -veh.show_dir_to.y)
 	var yaw := lerp_angle(a0, a1, alpha)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, 0.0, p.y))
 	speed = veh.speed
@@ -365,7 +365,7 @@ func _update_transit(delta: float) -> void:
 		night = float(system.game.day_night.night)
 	if _sign_key != "%s:%d" % [veh.line_id, veh.next_stop]:
 		update_signs()
-	var turn := angle_difference(atan2(-veh.prev_dir.x, -veh.prev_dir.y), atan2(-veh.dir.x, -veh.dir.y))
+	var turn := angle_difference(atan2(-veh.show_dir_from.x, -veh.show_dir_from.y), atan2(-veh.show_dir_to.x, -veh.show_dir_to.y))
 	if veh.speed > 0.5:
 		_steer = lerpf(_steer, clampf(atan(turn / (B.STEP * veh.speed) * 5.88), -0.7, 0.7), clampf(delta * 6.0, 0.0, 1.0))
 	transit.update_visual(cam.global_position, night, veh.braking or veh.state != "drive", delta, _steer)

@@ -403,6 +403,10 @@ func _team() -> void:
 		if o.has_meta("line"):
 			gaps.append(snappedf(Vector2(o.global_position.x - o.get_meta("line").x, o.global_position.z - o.get_meta("line").z).length(), 0.1))
 	ok(kit == last and shields >= 2, "alle mit Helm und Weste, %d mit Schild" % shields)
+	print("   Wagen %s Richtung %s, Ziel der Linie %s, Spieler %s" % [v.pos, v.dir, u.get("line_to"), main.player_pos()])
+	for o in u["officers"]:
+		if o.has_meta("line"):
+			print("     Beamter %s, Platz %s, Zustand %s, Tempo %.1f, im Bild %s" % [o.global_position, o.get_meta("line"), o.state, Vector2(o.velocity.x, o.velocity.z).length(), o.is_physics_processing()])
 	var held := 0
 	for g in gaps:
 		if g < 1.5:

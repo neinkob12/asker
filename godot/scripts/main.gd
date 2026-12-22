@@ -94,7 +94,7 @@ func _ready() -> void:
 	world.build()
 	_lap("Welt gebaut")
 	print("Welt gebaut: ", world.stats)
-	WorldBounds.clean_ground(world)                                   # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
+	var ground_work := WorldBounds.clean_ground_start(world)          # Bodenkollision ohne Farbstriche und Splitter (Festhängen)
 	WorldBounds.build_edge(world)   # glatter Rand mit sichtbarem Bauzaun
 	Seats.build(world.placement, WorldBuilder.CURB)      # Sitzplätze auf den Bänken (für Passanten)
 
@@ -152,6 +152,7 @@ func _ready() -> void:
 	GameState.gave_up.connect(_on_gave_up)
 	GameState.arrested.connect(_on_arrested)
 	GameState.new_game_started.connect(_on_new_game_state)
+	WorldBounds.clean_ground_finish(ground_work)
 	set_process(true)
 	_lap("Spieler, Menüs")
 	await peds.setup(PED_COUNT)
@@ -325,7 +326,7 @@ func _ground_y(p: Vector3) -> float:
 
 
 func _snap(map: RID, p: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(map, p)
+	return NavPoints.closest(map, p)           # nur auf dem Gehweg (Auftrag 56)
 
 
 func _player_world() -> Vector3:

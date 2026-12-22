@@ -73,7 +73,7 @@ static func key_of(p: Vector3, size: float = StreamBalance.CELL) -> Vector2i:
 func _cell(key: Vector2i) -> Dictionary:
 	if not cells.has(key):
 		var s := StreamBalance.CELL
-		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "lazy": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
+		cells[key] = {"vis": [], "shapes": [], "muted": [], "vis_muted": [], "lazy": [], "lazy_col": [], "vis_on": true, "col_on": true, "want_vis": true, "want_col": true,
 				"x0": key.x * s, "z0": key.y * s, "x1": (key.x + 1) * s, "z1": (key.y + 1) * s}
 	return cells[key]
 
@@ -104,6 +104,19 @@ func _build_lazy(c: Dictionary, deadline: int) -> bool:
 		if Time.get_ticks_usec() >= deadline:
 			return list.is_empty()
 	return true
+
+
+## Feste Formen, die erst entstehen, wenn ihre Zelle Kollision braucht (Auftrag 56, Leistung: Häuser und Stämme der ganzen Karte zu
+## bauen kostete eine halbe Sekunde beim Laden und 6 000 Knoten). `build` legt sie an und meldet sie mit `add_shape` in derselben Zelle.
+func add_lazy_shapes(pos: Vector3, build: Callable) -> void:
+	(_cell(key_of(pos))["lazy_col"] as Array).append(build)
+
+
+func _build_lazy_shapes(c: Dictionary) -> void:
+	var list: Array = c["lazy_col"]
+	c["lazy_col"] = []
+	for b: Callable in list:
+		b.call()
 
 
 ## Ein Anzeigeteil gehört zur Zelle der Mitte seiner Box (Weltkoordinaten).
@@ -238,7 +251,7 @@ func _plan(p: Vector3) -> void:
 			_dirty_vis.append([d, key])
 		var cr := col_r + (StreamBalance.COL_HYSTERESIS if c["col_on"] else 0.0)
 		c["want_col"] = forced or d <= cr or not StreamBalance.COLLISION_STREAMING
-		if c["want_col"] != c["col_on"]:
+		if c["want_col"] != c["col_on"] or (c["want_col"] and not (c["lazy_col"] as Array).is_empty()):
 			_dirty_col.append([d, key])
 	_dirty_vis.sort_custom(func(a, b): return a[0] < b[0])
 	_dirty_col.sort_custom(func(a, b): return a[0] < b[0])
@@ -253,7 +266,7 @@ func _plan_all_on() -> void:
 		c["want_col"] = true
 		if not c["vis_on"] or not (c["lazy"] as Array).is_empty():
 			_dirty_vis.append([0.0, key])
-		if not c["col_on"]:
+		if not c["col_on"] or not (c["lazy_col"] as Array).is_empty():
 			_dirty_col.append([0.0, key])
 
 
@@ -292,6 +305,10 @@ func _apply(vis_budget: int, col_budget: int, now_radius: float = -1.0) -> void:
 	while i < _dirty_col.size() and col_budget > 0:
 		var key: Vector2i = _dirty_col[i][1]
 		var c: Dictionary = cells[key]
+		if c["want_col"] and not (c["lazy_col"] as Array).is_empty():
+			_build_lazy_shapes(c)
+			if c["col_on"]:
+				col_budget -= 1
 		if c["col_on"] != c["want_col"]:
 			_set_col(c, c["want_col"])
 			col_budget -= 1

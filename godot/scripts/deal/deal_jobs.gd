@@ -67,7 +67,7 @@ func refresh(near: Vector3, debts: Array) -> void:
 		if String(d["status"]) == "job" and not _has_debt(int(d["cid"])):
 			offers.push_front(_debt(int(d["cid"]), float(d["sum"]), true))
 	var guard := 0
-	while offers.size() < DealBalance.JOBS_ON_BOARD and guard < 20:
+	while offers.size() < DealBalance.JOBS_ON_BOARD and guard < 20 and _has_free_kind():
 		guard += 1
 		var o := _make(near)
 		var double := false
@@ -85,7 +85,8 @@ func _has_debt(cid: int) -> bool:
 	return not active.is_empty() and String(active["kind"]) == "debt" and int(active["cid"]) == cid
 
 
-func _make(near: Vector3) -> Dictionary:
+## Was es beim jetzigen Ruf gibt (öfter genannt = öfter gewürfelt).
+func _kinds() -> Array:
 	var kinds: Array = ["deliver", "deliver", "pickup"]
 	if GameState.reputation >= 5.0:
 		kinds.append_array(["debt", "smuggle"])
@@ -93,6 +94,17 @@ func _make(near: Vector3) -> Dictionary:
 		kinds.append("smuggle")
 	if not _meetable().is_empty():
 		kinds.append_array(["meet", "meet"])
+	return kinds
+
+
+## Gibt es eine Art, die noch nicht am Brett hängt? Jede hängt höchstens einmal da.
+func _has_free_kind() -> bool:
+	var shown: Array = offers.map(func(o: Dictionary) -> String: return String(o["kind"]))
+	return _kinds().any(func(k: String) -> bool: return not shown.has(k))
+
+
+func _make(near: Vector3) -> Dictionary:
+	var kinds := _kinds()
 	match String(kinds[rng.randi() % kinds.size()]):
 		"pickup":
 			return _pickup(near)

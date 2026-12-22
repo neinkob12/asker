@@ -154,7 +154,7 @@ func _nav_point(p: Vector3) -> Vector3:
 	var map := _nav_map()
 	if map == RID():
 		return p
-	return NavPoints.closest(map, p)
+	return NavPoints.closest_any(map, p)          # auch auf der Fahrbahn (Auftrag 56)
 
 
 func _nav_map() -> RID:

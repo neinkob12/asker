@@ -38,6 +38,22 @@ const RECYCLE_OUT := 235.0               # ein Datensatz weiter weg als das beko
 const RECYCLE_TICK := 0.5                # so oft wird nachgesehen (Sekunden) ...
 const RECYCLE_PER_TICK := 3              # ... und so viele ziehen dabei höchstens um
 
+# --- Über die Straße (Auftrag 56, scripts/crossings.gd) ---
+## Wege mit Ziel: so viel teurer ist ein Meter als auf dem Gehweg. Höher = eher zum Übergang, niedriger = eher geradeaus hinüber.
+const CROSS_COST := 1.0
+const ROAD_COST := 2.5
+const RAIL_COST := 4.0
+const CROSS_SHARE := 0.3                 # so oft geht ein Passant nach einer Pause zum nächsten Übergang und hinüber (0 = nie)
+const CROSS_NEAR := 45.0                 # so weit (m) geht er dafür höchstens
+const CROSS_SPEED := 1.75                # hinüber geht es zügig (m/s)
+const CROSS_LOOK := [0.9, 1.9]           # so lange steht er vorher am Rand und schaut (s, von bis)
+const CROSS_WISH := 2.5                  # nach so vielen Sekunden am Rand halten die Autos, die noch können
+const CROSS_GIVE_UP := 25.0              # kommt er so lange nicht hinüber, lässt er es
+const CROSS_REST := 7.0                  # Pause (s) nach einer Querung, bis die nächste Gruppe Autos anhalten darf (sonst stünde der Verkehr)
+const YIELD_RANGE := 110.0               # so nah am Betrachter hält der Verkehr für sie (`TrafficSystem.HOLD_RANGE`); weiter weg nur in echte Lücken
+const STROLL_MAX := 2.3                  # wer mit Ziel langsamer geht, schaut am Bordstein auch; Laufende (Polizei, Verfolger) nicht
+const RAIL_AHEAD := 3.5                  # kommt binnen so vieler Sekunden eine Bahn, wartet jeder mit Ziel vor dem Gleis
+
 # --- Ragdoll-Budget und Liegende ---
 const RAGDOLL_MAX := 6                   # so viele Passanten simulieren gleichzeitig ein Ragdoll; die ältesten legen sich sofort hin
 const RAGDOLL_FAR_STOP := 90.0           # weiter weg als das legt sich ein fallender Passant sofort hin (ohne Simulation)

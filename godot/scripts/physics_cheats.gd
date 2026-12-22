@@ -11,7 +11,8 @@ static var _last_car: Node = null
 
 
 static func register(game: Node) -> void:
-	Events.on("cheats_collect", func(d: Dictionary) -> void: _collect(game, d))
+	var ref: WeakRef = weakref(game)                     # nicht `game` selbst: nach einem Neuladen hält die Lambda sonst ein gelöschtes Objekt fest
+	Events.on("cheats_collect", func(d: Dictionary) -> void: _collect(ref.get_ref() as Node, d))
 
 
 static func _collect(game: Node, d: Dictionary) -> void:

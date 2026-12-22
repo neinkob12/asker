@@ -347,9 +347,11 @@ func _end() -> void:
 	clerk = null
 	shop = null
 	if is_instance_valid(c):
+		var cid := c.get_instance_id()        # über die Kennung: Wer den Laden bis dahin verlässt, räumt die Kassenkraft weg
 		get_tree().create_timer(CrimeBalance.CLERK_RELEASE).timeout.connect(func() -> void:
-			if is_instance_valid(c) and not c.dead:
-				c.release_threat())
+			var q := instance_from_id(cid) as Pedestrian
+			if q != null and not q.dead:
+				q.release_threat())
 
 
 func save() -> Dictionary:

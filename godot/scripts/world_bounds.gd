@@ -18,9 +18,15 @@ const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens 
 ## Baut die Kollision jeder Bodenkachel ohne Farbstriche und Splitter. Gibt die Zahl der entfernten Dreiecke zurück.
 ## `_tiles` legt für den Boden selbst keine Kollision an (Auftrag 56, das wäre doppelte Arbeit); wer nur die Welt baut, ruft auch das hier.
 static func clean_ground(world: Node) -> int:
+	return clean_ground_finish(clean_ground_start(world))
+
+
+## Erste Hälfte (Auftrag 56, Leistung): holt die Netze und lässt die Dreiecke in anderen Fäden sortieren, während der Hauptfaden weiterlädt.
+## Das Ergebnis gehört in `clean_ground_finish`; erst danach trägt der Boden.
+static func clean_ground_start(world: Node) -> Dictionary:
 	var ground := world.get_node_or_null("Ground")
 	if ground == null:
-		return 0
+		return {"jobs": [], "task": -1}
 	var jobs: Array = []
 	for tile in ground.get_children():
 		var mi := tile as MeshInstance3D
@@ -30,8 +36,14 @@ static func clean_ground(world: Node) -> int:
 		for s in mi.mesh.get_surface_count():
 			arrays.append(mi.mesh.surface_get_arrays(s))
 		jobs.append({"mi": mi, "arrays": arrays, "faces": PackedVector3Array(), "removed": 0})
-	for job: Dictionary in jobs:
-		_clean_tile(job)
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: _clean_tile(jobs[i]), jobs.size(), -1, true, "Bodenkollision") if not jobs.is_empty() else -1
+	return {"jobs": jobs, "task": task}
+
+
+static func clean_ground_finish(work: Dictionary) -> int:
+	if int(work["task"]) >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(int(work["task"]))
+	var jobs: Array = work["jobs"]
 	var removed := 0
 	for job: Dictionary in jobs:
 		removed += int(job["removed"])

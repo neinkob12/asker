@@ -350,7 +350,7 @@ func end_chase() -> void:
 func _chase_point() -> Vector3:
 	var p := _player_pos()
 	if alarm_left > 0.0:
-		var near := NavPoints.closest(nav_map, p)
+		var near := NavPoints.closest_any(nav_map, p)
 		if near.distance_to(p) > 25.0:
 			return alarm_pos
 	return p
@@ -389,7 +389,7 @@ func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 		return
 	if o.has_meta("shield"):
 		# Schildträger schießen nicht: Sie rücken vor und stellen den Täter
-		o.go_to(NavigationServer3D.map_get_closest_point(nav_map, p), Balance.COP_CHASE_SPEED * 0.85)
+		o.go_to(NavPoints.closest_any(nav_map, p), Balance.COP_CHASE_SPEED * 0.85)
 		return
 	if hostile and _can_shoot(o, p):
 		o.aim_at(p)
@@ -404,7 +404,7 @@ func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 		else:
 			o.go_to(keep, Balance.COP_CHASE_SPEED)
 		return
-	o.go_to(NavPoints.closest(nav_map, p), Balance.COP_CHASE_SPEED)
+	o.go_to(NavPoints.closest_any(nav_map, p), Balance.COP_CHASE_SPEED)
 
 
 ## Linie des Einsatzzugs (Auftrag 56): Jeder geht an seinen Platz, dreht sich zum Täter und bleibt dort, bis `wanted` die Linie auflöst.
@@ -432,7 +432,7 @@ func _keep_point(o: Pedestrian, p: Vector3) -> Vector3:
 	if from.length() <= keep:
 		return Vector3.INF
 	var goal := p + from.normalized() * keep
-	return NavPoints.closest(nav_map, goal)
+	return NavPoints.closest_any(nav_map, goal)
 
 
 ## Bewaffnet in Alarmbereitschaft: hat geschossen, Alarm läuft, oder verfolgt einen Spieler mit gezogener Waffe.
@@ -543,7 +543,7 @@ func _tick_patrol(delta: float) -> void:
 		# Fahndung (Auftrag 55): die Streife geht zum letzten bekannten Ort und bleibt dort eine Weile
 		if not _searching and is_instance_valid(leader) and _active(leader):
 			_searching = true
-			leader.go_to(NavPoints.closest(nav_map, search_pos), Balance.COP_PATROL_SPEED * 2.4)
+			leader.go_to(NavPoints.closest_any(nav_map, search_pos), Balance.COP_PATROL_SPEED * 2.4)
 		wait_left = 1.0
 	elif _searching:
 		_searching = false
@@ -755,7 +755,7 @@ func spawn_reinforcements() -> int:
 		_reinforce_serial += 1
 		var o := _spawn_officer(9200 + _reinforce_serial, pos, "Verstaerkung%d" % _reinforce_serial)
 		reinforcements.append(o)
-		o.go_to(NavPoints.closest(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
+		o.go_to(NavPoints.closest_any(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
 		made += 1
 	if made > 0:
 		reinforced.emit(made)
@@ -801,7 +801,7 @@ func add_officer_at(pos: Vector3, hold := false, limit := 99, kind := "beamter")
 	if hold:
 		o.set_meta("block", true)
 	elif chasing:
-		o.go_to(NavPoints.closest(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
+		o.go_to(NavPoints.closest_any(nav_map, _chase_point()), Balance.COP_CHASE_SPEED)
 	return o
 
 

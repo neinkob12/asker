@@ -426,3 +426,58 @@ Die Karte ist fünfmal so groß wie vorher. Damit Ladezeit und Bilder nicht mitw
 - **Woraus „ruhig“ besteht** (`perf_stress.gd`, ein System allein gegen keines): ohne Systeme 3,9 ms, Verkehr allein 5,7, mit Bahn und Straßenleben 7,1, alles
   zusammen 10 bis 12 ms. Der Mehrverbrauch der großen Karte war zum größten Teil Streuung des Rechners: abwechselnd gemessen lagen der Stand vor dem
   Umbau bei 11,3 ms und die große Karte bei 12,0 ms. Echt war die Wegsuche (siehe oben), sie ist halbiert.
+
+# Teil F: Wieder so schnell wie vor der großen Karte (Auftrag 56, Strang `leistung2`, 22.12.2026)
+
+Bezug ist der Stand 2a34c057 (kleine Karte, weniger Systeme). Gemessen wird die Rechenzeit des Hauptfadens mit `tools/perf_stress.gd`, abwechselnd
+Bezug und Stand. **Eine Bildrate steht hier nirgends:** Es gibt auf dem Messrechner keine Grafikkarte.
+
+## Was die langen Bilder waren
+
+- **Animationen:** `loop_mode` wurde bei jeder neuen Figur neu gesetzt, auch auf denselben Wert. Godot verwirft dann die Zwischenspeicher **aller**
+  AnimationTrees: 40 bis 60 ms in dem Bild, in dem jemand entsteht. Nur noch setzen, wenn sich der Wert ändert (`ped_anim.gd`, `person_model.gd`).
+- **Voraussage der Bahn:** Alle Züge rechneten im selben Bild. Jetzt reihum, ferne Züge seltener (`tram_sim.gd`).
+- **Verkehr:** Ein Rechenschritt (25 je Sekunde) lag ganz in einem Bild. `traffic_sim.begin_step/drive_some/finish_step` rechnen ihn über zwei Bilder
+  verteilt vor; gezeichnet wird zwischen dem letzten und dem fertigen Schritt.
+
+## Was das Mittel gesenkt hat
+
+- **Skelette:** Aufsätze (Blick, Arme) liefen doppelt. Jetzt einmal je Bild (`Pedestrian._update_lod`), außerhalb des Blicks jedes sechste Bild.
+- **Ferne Geher:** Ab 14 m prüft nur jeder dritte Physikschritt gegen Wände (`GLIDE_EVERY`), dazwischen gleitet die Figur geradeaus weiter. Eingefrorene
+  ferne Figuren rechnen jeden vierten Schritt (`FAR_EVERY`). Wer getroffen wird oder handelt, rechnet sofort wieder voll.
+- **Listen statt Suchen:** Marker, Wegwerf-Tüten, Ladenfronten und Leute vor einem Wagen werden vorsortiert.
+
+## Zeichnen
+
+- **Verdeckung:** `tools/build_occluders.py` legt in jedes Haus einen Quader (`data/occluders.bin`), dahinter wird nichts gezeichnet. Nach jeder Änderung an der
+  Welt neu bauen. `-- --verdeckung=0` schaltet sie ab.
+- **Schatten** zeichnen die groben Stufen der Möbel, Bäume und Autos; das Bild selbst ist gleich geblieben.
+- **Grafikstufen** (`scripts/graphics_level.gd`): Hoch, Mittel, Niedrig oder Automatisch im Pausenmenü. Prüfung `tools/check_graphics.gd`. F3 zeigt die Stufe.
+
+## Laden
+
+- **Häuser und Baumstämme** bekommen ihre Körper erst, wenn ihre Zelle Kollision braucht (`StreamCells.add_lazy_shapes`): 5 000 Knoten und eine halbe Sekunde weniger.
+- **Bodenkollision** rechnen andere Fäden (`WorldBounds.clean_ground_start`), der Hauptfaden baut derweil Spieler und Menüs.
+- **Griffe der Hände** merkt sich `GripStore` in `user://griffe.bin` unter einer Prüfsumme aller Eingaben. Der erste Programmlauf rechnet sie (rund 0,5 s).
+- Laden dauert trotzdem noch länger als im Bezug, weil acht Systeme dazugekommen sind (Werte unten).
+
+## Regeln
+
+- `loop_mode`, Sichtbarkeit und Text nur setzen, wenn sich der Wert ändert.
+- Was alle paar Schritte für viele gerechnet wird, bekommt einen Versatz je Figur oder Fahrzeug, nie alle im selben Bild.
+- Feste Körper abseits des Spielers über `StreamCells`, nie die ganze Karte auf einmal.
+
+## Messwerte (Endmessung 22.12.2026, zwei Runden im Wechsel, ms Rechenzeit des Hauptfadens, Mittel / 99 % / längstes Bild)
+
+| Lage | Bezug 2a34c057 | Stand |
+|---|---|---|
+| ruhig | 8,3 / 21,9 / 45,2 | 7,2 / 11,2 / 16,6 |
+| Menge | 15,4 / 28,5 / 124,5 | 12,1 / 18,4 / 25,5 |
+| Schüsse | 15,8 / 30,9 / 54,9 | 11,1 / 19,4 / 26,1 |
+| Stau | 14,8 / 27,1 / 43,0 | 10,1 / 15,8 / 17,7 |
+| Stern 5 | 13,9 / 28,9 / 53,3 | 12,2 / 22,1 / 29,9 |
+| Regen | 12,5 / 24,2 / 66,8 | 12,4 / 23,2 / 40,6 |
+| Nacht | 10,9 / 19,3 / 28,2 | 11,3 / 18,9 / 23,1 |
+| Fahrt | 8,8 / 23,2 / 116,2 | 10,3 / 18,6 / 25,2 |
+
+Laden: 3,8 s, 9 300 Knoten, 267 MB im Bezug; 4,9 bis 5,9 s, 15 800 Knoten, 457 MB im Stand.

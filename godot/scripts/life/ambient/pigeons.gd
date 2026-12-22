@@ -95,7 +95,7 @@ func _find_homes() -> void:
 		homes.append(origin)
 	# Die erste Futterstelle liegt am Platz selbst (nahe dem Start)
 	if map.is_valid():
-		homes[0] = NavigationServer3D.map_get_closest_point(map, origin + Vector3(6.0, 0.0, 4.0))
+		homes[0] = NavPoints.closest(map, origin + Vector3(6.0, 0.0, 4.0))
 
 
 func _build_meshes() -> void:
