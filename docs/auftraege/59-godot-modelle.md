@@ -56,3 +56,5 @@ immer kantig aus, egal wie fein sie gebaut waren. Jetzt bringen die Modelle ihre
   der Cargohose stehen etwas ab.
 - Prüfungen, die schon vor diesem Auftrag fehlschlugen (mit dem alten Stand verglichen): `check_chase` (eine Streife steht länger als 75 s),
   `check_drive` „Poller vor dem Tor“, `check_traffic` „unter 1,5 ms“ auf dieser Maschine.
+- `check_scenarios` meldet zwei Funde (ein Sanitäter und ein Passant unter dem Boden). Ob das schon vorher so war, ist nicht geklärt.
+  `check_rest` ist nicht zu Ende gelaufen (über 25 Minuten, auf `main` ebenso). `check_extra` lässt sich auch auf `main` nicht starten.
