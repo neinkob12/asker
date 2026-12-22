@@ -239,7 +239,8 @@ func _gaits() -> void:
 		print("  %s (%.1f m/s): Fuß am Boden rutscht mit %.0f %% des Tempos, Flugphase %.0f %%, Ellbogen %.0f bis %.0f Grad, Knie bis %.2f m" % [row[1], p.speed_now, ratio * 100, 100.0 * fly / total, lo, hi, knee])
 		ok(ratio < 0.22, "%s: Füße rutschen kaum" % row[1], "(%.0f %%)" % (ratio * 100))
 		if speed < 2.0:
-			ok(fly < 5 and lo > 125.0, "%s: immer ein Fuß am Boden, Arme locker" % row[1], "(Flug %d Bilder, Ellbogen ab %.0f Grad)" % [fly, lo])
+			# Aufnahmen haben ihren eigenen Stil (eilige Leute beugen die Arme), nur das gebaute Gehen muss sie hängen lassen
+			ok(fly < 5 and lo > (75.0 if MocapStyle.enabled() else 125.0), "%s: immer ein Fuß am Boden, Arme locker" % row[1], "(Flug %d Bilder, Ellbogen ab %.0f Grad)" % [fly, lo])
 		elif speed > 4.0:
 			ok(fly > total * 0.12, "rennen hat eine Flugphase", "(%.0f %%)" % (100.0 * fly / total))
 			ok(lo > 55.0 and hi < 125.0, "rennen: Arme um 90 Grad gebeugt", "(%.0f bis %.0f)" % [lo, hi])

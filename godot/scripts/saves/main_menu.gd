@@ -87,6 +87,7 @@ func show_root() -> void:
 			new_game()))
 	v.add_child(m._entry("Laden", func() -> void: m._open_pause_page(m.pause_pages[0])))
 	v.add_child(m._entry("Einstellungen", m.open_settings))
+	v.add_child(m._entry("Mitwirkende", func() -> void: m._open_pause_page(Credits.page())))
 	v.add_child(m._entry("Beenden", func() -> void: get_tree().quit()))
 	v.add_child(note)
 	if m.build_stamp != "":

@@ -564,6 +564,11 @@ Bildschirm-Ableitungen. Alles entsteht in Python: Autos `tools/build_cars.py` (B
 `build_people.py` (danach `--import`, dann `build_gaits.gd` für Haltung und Hände), Fronten `shop_fronts.py` (Stuhl, Tisch und Kiste stehen ein zweites Mal in
 `front_models.gd`, beide gleich halten, `check_fronts`). Bilder ohne Stadt: `shot_props.gd`, `shot_cars.gd`, `shot_people.gd`, `shot_transit.gd`.
 `check_placement.py` ist keine reine Prüfung: Es baut die Welt und schreibt `placement.json` und `assets/world/`. Offen: nur an Standbildern beurteilt.
+Auftrag 59 (Godot: Animation neu, 22.12.2026, `docs/auftraege/59-godot-animation.md`, `godot/docs/animation.md`): Schritt 0 steht. Aufgenommene
+Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läufer, `tools/mocap_run.py`) liegen in `assets/characters/people/mocap.res`, gebaut mit `tools/build_mocap.py` aus der Liste
+`tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
+ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
+`assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
 
 ## Architektur in Kürze
 
