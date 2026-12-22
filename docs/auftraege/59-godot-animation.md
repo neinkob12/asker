@@ -30,8 +30,8 @@ müssen komplett überarbeitet werden.“ Vorbild sind große Spiele (GTA 6).
 | Quelle | Lizenz | Urteil |
 |---|---|---|
 | Quaternius UAL 1 (schon drin) und UAL 2 Standard | CC0 | **nehmen.** UAL 2 hat 43 Clips, u. a. `OverhandThrow`, `Melee_Hook`, `Hit_Knockback`, `LayToIdle`, `Idle_TalkingPhone_Loop`, `Walk_Carry_Loop`, `Idle_FoldArms_Loop`. Von Hand animiert. Download über OpenGameArt geht. Andere Knochennamen als UAL 1 |
-| 100STYLE (Ian Mason, 100 Gangstile, 60 Bilder/s, BVH) | CC BY 4.0 laut Projektseite | **nehmen** für Gehen, Rennen und Stehen. Namensnennung in `LIZENZ.md` und im Abspann. `zenodo.org` muss frei sein |
-| CMU Mocap (über 2.500 Aufnahmen) | frei, auch in verkauften Spielen; die Daten selbst nicht weiterverkaufen (nur aus zweiter Hand gelesen, vor Nutzung auf `mocap.cs.cmu.edu` prüfen) | **gezielt** für Werfen, Kampf, Stürze; verrauscht, braucht Nacharbeit |
+| 100STYLE (Ian Mason, 100 Gangstile, 60 Bilder/s, BVH) | CC BY 4.0 laut Projektseite | **nehmen** für Gehen, Rennen und Stehen. Lizenz bei Zenodo geprüft, `zenodo.org` ist freigegeben. Namensnennung in `LIZENZ.md` und im Abspann. `100STYLE.zip` hat 1,5 GB: nie ins Repo, nur einzelne Dateien daraus holen (zenodo.org/records/8127870) |
+| CMU Mocap (über 2.500 Aufnahmen) | frei, auch in verkauften Spielen; die Daten selbst nicht weiterverkaufen (nur aus zweiter Hand gelesen, vor Nutzung auf `mocap.cs.cmu.edu` prüfen) | **nur wenn nötig** für Werfen, Kampf, Stürze; verrauscht. Die Seite war am 22.12. aus der Cloud nicht erreichbar, der Plan darf nicht davon abhängen |
 | Bandai Namco, Ubisoft LAFAN1 | nur nicht kommerziell | **verboten** |
 | BONES-SEED | eigene Lizenz, keine öffentlichen Kopien | **nicht**, das Repo ist öffentlich |
 | Mixamo | Rohdateien nicht weitergeben | **nicht**, das Repo ist öffentlich |
@@ -44,6 +44,14 @@ müssen komplett überarbeitet werden.“ Vorbild sind große Spiele (GTA 6).
   Zuerst gute Aufnahmen mit sauberen Übergängen; erst wenn das nicht reicht, ein Versuch nur für nahe Figuren.
 
 ## Ablauf
+
+### Wann was anfangen darf
+
+| Schritt | wartet auf |
+|---|---|
+| 0 Fundament | nichts: nur neue Dateien; Probe-Filme nach dem Merge der Modelle mit den neuen Personen wiederholen |
+| Session B „Ego“ | Auftrag 58, Gegenstände (`claude/gegenstaende-probe`, PR 173) auf main |
+| Session A „Körper“ | Auftrag 60, 3D-Modelle (`claude/keen-mccarthy-4wps3r`) auf main; dort entstehen neue Körper und Hände, auch `build_gaits.gd` und `ped_motion.gd` ändern sich |
 
 ### Schritt 0: Fundament (eine Session, zuerst, klein)
 
@@ -75,8 +83,8 @@ müssen komplett überarbeitet werden.“ Vorbild sind große Spiele (GTA 6).
 5. Schläge, Messer, Schläger; Handy, Geld, Tütchen, Tür, Aufheben
 6. Kamera: Schritt und Atem spürbar, aber nie Übelkeit; Stärke im Pausenmenü einstellbar
 
-**Absprachen:** Keine Session ändert Dateien der anderen; gemeinsame Werkzeuge aus Schritt 0 ändern nur nach Nachricht. Modelle und
-Materialien der Gegenstände gehören Auftrag 58: Session B beginnt mit den Griffen erst, wenn er auf main ist. Eigene Zweige, je ein
+**Absprachen:** Keine Session ändert Dateien der anderen; gemeinsame Werkzeuge aus Schritt 0 ändern nur nach Nachricht. `pedestrian.gd` gehört
+A; braucht B dort etwas (Wurf, Übergabe), schreibt B es A. Eigene Zweige, je ein
 Draft-PR auf main, nacheinander gemergt. Agents: Opus 5.6 auf Mittel, höchstens zwei gleichzeitig, kurze Aufträge.
 
 ## Regeln
