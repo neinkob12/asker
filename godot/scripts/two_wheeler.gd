@@ -12,13 +12,15 @@ const SPECS := {
 	"bike": {
 		"title": "Fahrrad", "node": "", "max_speed": 25.0 / 3.6, "accel": 2.3, "boost_accel": 3.4, "coast": 0.55, "drag": 0.04,
 		"brake": 6.0, "wheelbase": 1.06, "wheel_r": 0.34, "max_steer": 0.5, "cadence": 2.2,
-		"seat": Vector3(0, 0.99, 0.2), "lean_deg": 20.0, "hip_lift": 0.0,
-		"grip": Vector3(0.26, 0.98, -0.5), "pedal": 0.17, "pedal_y": 0.011, "axis": Vector3(0, 0.22, 0.05),
+		"seat": Vector3(0, 0.95, 0.2), "lean_deg": 36.0,          # Auftrag 56: so reichen die Hände an den Lenker
+		"hip_lift": 0.0,
+		"grip": Vector3(0.26, 0.955, -0.385), "pedal": 0.17, "pedal_y": 0.011, "axis": Vector3(0, 0.22, 0.05),
 	},
 	"scooter": {
 		"title": "E-Roller", "node": "2", "max_speed": 20.0 / 3.6, "accel": 3.0, "boost_accel": 3.0, "coast": 1.1, "drag": 0.06,
 		"brake": 6.5, "wheelbase": 0.91, "wheel_r": 0.11, "max_steer": 0.45, "cadence": 0.0,
-		"seat": Vector3(0, 1.0, 0.2), "lean_deg": 6.0, "hip_lift": 0.0,
+		"seat": Vector3(0, 1.0, 0.12), "lean_deg": 20.0,
+		"hip_lift": 0.0,
 		"grip": Vector3(0.24, 1.05, -0.4), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.9, 0.04),
 	},
 }

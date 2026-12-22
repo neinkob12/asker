@@ -259,8 +259,9 @@ func _peds() -> void:
 	a.stand_still(false)
 	b.stand_still(false)
 	await _frames(5)
+	var greeted: int = a.figure_life.greets_total      # vorher kann schon eine zufällige Begegnung gezählt haben
 	a.figure_life._greet(b, true)
-	ok(a.figure_life.greets_total == 1 and a.figure_life.greet_left > 0.0, "Gruß beginnt")
+	ok(a.figure_life.greets_total == greeted + 1 and a.figure_life.greet_left > 0.0, "Gruß beginnt")
 	ok(b.figure_life.nod_t >= 0.0 or b.figure_life.greet_left > 0.0, "der Andere nickt zurück")
 	var greet_gaze := 0.0
 	for i in int(ceil((FiguresBalance.GREET_TIME + 0.5) * 60.0)):

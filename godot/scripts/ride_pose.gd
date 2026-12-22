@@ -16,7 +16,8 @@ var amount := 1.0
 var _idx: Dictionary = {}
 
 const ANKLE_HEIGHT := 0.104     # Knöchel über der Sohle
-const WRIST_BACK := 0.06        # Handgelenk hinter der Griffmitte
+const WRIST_BACK := 0.075       # Handgelenk hinter der Griffmitte (die Handfläche liegt auf)
+const WRIST_UP := 0.035         # und etwas darüber
 
 
 func _bone(sk: Skeleton3D, bone_name: String) -> int:
@@ -34,10 +35,12 @@ func _process_modification() -> void:
 	var hips := _bone(sk, "DEF-hips")
 	var gh := sk.get_bone_global_pose(hips)
 	gh.origin = inv * seat.global_position + Vector3(0, hip_lift, 0)
-	sk.set_bone_global_pose(hips, gh)
-	# Oberkörper nach vorn (um die Querachse), der Kopf gleicht die Neigung zum Teil aus
+	# Oberkörper nach vorn (um die Querachse), der Kopf gleicht die Neigung zum Teil aus. Auftrag 56: auch das Becken kippt mit, sonst
+	# kamen die Schultern nicht weit genug vor und die Hände schwebten über dem Lenker.
 	var lean := deg_to_rad(lean_deg)
-	for pair in [["DEF-spine.001", 0.5], ["DEF-spine.002", 0.5]]:
+	gh.basis = Basis(Vector3.RIGHT, lean * 0.4) * gh.basis
+	sk.set_bone_global_pose(hips, gh)
+	for pair in [["DEF-spine.001", 0.3], ["DEF-spine.002", 0.3]]:
 		var si := _bone(sk, pair[0])
 		if si >= 0:
 			var g := sk.get_bone_global_pose(si)
@@ -62,9 +65,29 @@ func _process_modification() -> void:
 	for side in ["L", "R"]:
 		var grip: Node3D = grip_l if side == "L" else grip_r
 		if grip != null:
-			var target := inv * grip.global_position + Vector3(0, 0, WRIST_BACK)
+			var target := inv * grip.global_position + Vector3(0, WRIST_UP, -WRIST_BACK)
 			var s := 1.0 if side == "L" else -1.0
 			_ik(sk, "DEF-upper_arm." + side, "DEF-forearm." + side, "DEF-hand." + side, target, Vector3(s * 0.7, -0.7, -0.3))
+			_hold(sk, side, s)
+
+
+## Hand auf dem Griff: Finger nach vorn unten, Handrücken oben, Finger um den Lenker gekrümmt.
+func _hold(sk: Skeleton3D, side: String, s: float) -> void:
+	var hand := _bone(sk, "DEF-hand." + side)
+	var mid := _bone(sk, "DEF-f_middle.01." + side)
+	if hand < 0 or mid < 0:
+		return
+	var g := sk.get_bone_global_pose(hand)
+	var along := sk.get_bone_rest(mid).origin.normalized()          # Richtung der Finger in der Hand
+	g.basis = Basis(Quaternion((g.basis * along).normalized(), Vector3(-s * 0.12, -0.25, 1.0).normalized())) * g.basis
+	sk.set_bone_global_pose(hand, g)
+	for f in ["f_index", "f_middle", "f_ring", "f_pinky"]:
+		for k in ["01", "02", "03"]:
+			var i := _bone(sk, "DEF-%s.%s.%s" % [f, k, side])
+			if i >= 0:
+				var gf := sk.get_bone_global_pose(i)
+				gf.basis = Basis(Vector3.RIGHT, deg_to_rad({"01": 30.0, "02": 45.0, "03": 35.0}[k])) * gf.basis
+				sk.set_bone_global_pose(i, gf)
 
 
 ## Zwei-Knochen-Rechnung: `upper` und `lower` so drehen, dass `end` auf `target` zeigt; `hint` gibt die Richtung des Gelenks.

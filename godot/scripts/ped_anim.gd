@@ -1,6 +1,6 @@
 class_name PedAnim
 extends RefCounted
-## Der AnimationTree einer Figur: eine Zustandsmaschine „Haltung“ (Stehen/Gehen/Joggen als Mischraum nach Tempo, Hinsetzen,
+## Der AnimationTree einer Figur: eine Zustandsmaschine „Haltung“ (Stehen/Gehen/Joggen/Rennen als Mischraum nach Tempo, Hinsetzen,
 ## Sitzen, Aufstehen) mit weichen Übergängen, darüber die Abspielgeschwindigkeit nach dem echten Tempo und zwei Einmal-Ebenen:
 ## „Upper“ nur für den Oberkörper (Schlag, Übergabe, während die Beine weiterlaufen) und „Act“ für den ganzen Körper (Treffer).
 ## Alles kommt aus den Clips der Quaternius-Bibliothek (CC0); gemischt wird hier.
@@ -17,6 +17,8 @@ const LOOPS := ["Idle", "Idle_Talking", "Walk", "Jog_Fwd", "Sitting_Idle", "Sitt
 ## Parameterpfade (einmal hier, damit niemand sie rät)
 const P_GAIT := "parameters/Posture/Stand/blend_position"
 const P_IDLE_VAR := "parameters/Posture/Stand/Idle/IdleVar/blend_amount"
+const P_READY := "parameters/Posture/Stand/Idle/Ready/blend_amount"
+const P_PANIC := "parameters/Posture/Stand/Run/RunVar/blend_amount"
 const P_SIT_VAR := "parameters/Posture/Sit/SitVar/blend_amount"
 const P_PLAYBACK := "parameters/Posture/playback"
 const P_SPEED := "parameters/Speed/scale"
@@ -25,7 +27,11 @@ const P_ACT := "parameters/Act/request"
 
 
 ## Baut den Baum, hängt ihn an `parent` und gibt ihn zurück. In `nodes` kommen "act" und "upper" (AnimationNodeAnimation).
-static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary) -> AnimationTree:
+## `clips`: Namen aus der Bibliothek „gait“ für stand, walk, jog, run (siehe `PedMotion`); ohne Angabe die normalen.
+static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary, clips := {}) -> AnimationTree:
+	if not anim_player.has_animation_library(&"gait"):
+		anim_player.add_animation_library(&"gait", PedMotion.LIB)
+	var clip := func(k: String, d: String) -> StringName: return StringName("gait/" + String(clips.get(k, d)))
 	for a in LOOPS:
 		if anim_player.has_animation(a):
 			anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -33,21 +39,38 @@ static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary)
 	tree.name = "AnimationTree"
 	parent.add_child(tree)
 	var bt := AnimationNodeBlendTree.new()
-	# Stehen: Idle und Idle_Talking gemischt, dazu Gehen und Joggen im Mischraum (0 = steht, 1 = geht, 2 = joggt)
+	# Stehen: entspannter Stand und Reden gemischt, dazu die Kampfstellung der Bibliothek („Ready“); danach Gehen, Joggen und
+	# Rennen im Mischraum (0 = steht, 1 = geht, 2 = joggt, 3 = rennt). Auftrag 56: eigene Clips, alle im selben Takt.
 	var idle_tree := AnimationNodeBlendTree.new()
-	idle_tree.add_node(&"Idle", _anim(&"Idle"))
-	idle_tree.add_node(&"Talk", _anim(&"Idle_Talking"))
+	idle_tree.add_node(&"Idle", _anim(clip.call("stand", "Stand")))
+	idle_tree.add_node(&"Talk", _anim(&"gait/Talk"))
 	idle_tree.add_node(&"IdleVar", AnimationNodeBlend2.new())
 	idle_tree.connect_node(&"IdleVar", 0, &"Idle")
 	idle_tree.connect_node(&"IdleVar", 1, &"Talk")
-	idle_tree.connect_node(&"output", 0, &"IdleVar")
+	idle_tree.add_node(&"Guard", _anim(&"Idle"))
+	idle_tree.add_node(&"Ready", AnimationNodeBlend2.new())
+	idle_tree.connect_node(&"Ready", 0, &"IdleVar")
+	idle_tree.connect_node(&"Ready", 1, &"Guard")
+	idle_tree.connect_node(&"output", 0, &"Ready")
+	var run_tree := AnimationNodeBlendTree.new()
+	var panic := _anim(&"gait/Run_Cover")
+	nodes["panic"] = panic
+	run_tree.add_node(&"Run", _anim(clip.call("run", "Run")))
+	run_tree.add_node(&"Panic", panic)
+	var run_var := AnimationNodeBlend2.new()
+	run_var.sync = true
+	run_tree.add_node(&"RunVar", run_var)
+	run_tree.connect_node(&"RunVar", 0, &"Run")
+	run_tree.connect_node(&"RunVar", 1, &"Panic")
+	run_tree.connect_node(&"output", 0, &"RunVar")
 	var stand := AnimationNodeBlendSpace1D.new()
 	stand.min_space = 0.0
-	stand.max_space = 2.0
+	stand.max_space = 3.0
 	stand.sync = true
 	stand.add_blend_point(idle_tree, 0.0, -1, &"Idle")
-	stand.add_blend_point(_anim(&"Walk"), 1.0, -1, &"Walk")
-	stand.add_blend_point(_anim(&"Jog_Fwd"), 2.0, -1, &"Jog")
+	stand.add_blend_point(_anim(clip.call("walk", "Walk")), 1.0, -1, &"Walk")
+	stand.add_blend_point(_anim(clip.call("jog", "Jog")), 2.0, -1, &"Jog")
+	stand.add_blend_point(run_tree, 3.0, -1, &"Run")
 	# Sitzen: Sitting_Idle und Sitting_Talking
 	var sit_tree := AnimationNodeBlendTree.new()
 	sit_tree.add_node(&"SitIdle", _anim(&"Sitting_Idle"))

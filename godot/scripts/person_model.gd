@@ -10,6 +10,9 @@ extends RefCounted
 const LIB_PATH := "res://assets/characters/quaternius/AnimationLibrary_Godot_Standard.gltf"
 const DIR := "res://assets/characters/people/"
 
+## Eigene Bewegungen (Stand, Gehen, Rennen, Flucht), gebaut von tools/build_gaits.gd
+const GAITS := preload("res://assets/characters/people/gaits.res")
+
 static var _scene: PackedScene
 static var _bytes := PackedByteArray()
 static var _index: Dictionary = {}
@@ -19,7 +22,6 @@ static var _mesh_cache: Dictionary = {}   # "<Stufe>#<Schlüssel>" -> ArrayMesh
 static var _mesh_order: Array = []        # Reihenfolge des Einfügens (ältester zuerst) für den Deckel
 static var _skin: Skin
 static var _shader: Shader
-static var _normal_sign := 0.0
 static var _mats: Array = []              # WeakRef auf die ShaderMaterial der lebenden Figuren
 static var live_count := 0                # wie viele Figuren gerade instanziiert sind (für den Deckel)
 static var created_total := 0
@@ -42,16 +44,15 @@ static func _load_lib() -> void:
 	if _scene == null:
 		_scene = load(LIB_PATH) as PackedScene
 	if _index.is_empty():
-		var f := FileAccess.open(DIR + "parts.bin", FileAccess.READ)
-		_bytes = f.get_buffer(f.get_length())
 		var j := JSON.parse_string(FileAccess.get_file_as_string(DIR + "parts.json")) as Dictionary
+		_bytes = FileAccess.get_file_as_bytes(DIR + "parts.bin").decompress(int(j["size"]), FileAccess.COMPRESSION_GZIP)
 		_index = j["parts"]
 		_bones = j["bones"]
 		_shader = load(DIR + "person.gdshader") as Shader
-		_part("head_m")      # eicht die Richtung der Normalen (siehe `_smooth_normals`)
 
 
-## Ein Teil als Mesh-Felder (nicht als Mesh: siehe `_make_mesh`), mit weichen Normalen und der Ruhelage in UV/UV2 für den Shader.
+## Ein Teil als Mesh-Felder (nicht als Mesh: siehe `_make_mesh`), mit weichen Normalen (rechnet build_people.py) und der Ruhelage in
+## UV/UV2 für den Shader.
 static func _part(name: String) -> Array:
 	if _parts.has(name):
 		return _parts[name]
@@ -62,6 +63,8 @@ static func _part(name: String) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	var pos := _bytes.slice(off, off + n * 12).to_vector3_array()
+	off += n * 12
+	var nrm := _bytes.slice(off, off + n * 12).to_vector3_array()
 	off += n * 12
 	var wts := _bytes.slice(off, off + n * 16).to_float32_array()
 	off += n * 16
@@ -81,7 +84,7 @@ static func _part(name: String) -> Array:
 		uv[i] = Vector2(pos[i].x, pos[i].y)
 		uv2[i] = Vector2(pos[i].z, 0.0)
 	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = _smooth_normals(pos, idx)
+	arrays[Mesh.ARRAY_NORMAL] = nrm
 	arrays[Mesh.ARRAY_COLOR] = ca
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2
@@ -92,38 +95,8 @@ static func _part(name: String) -> Array:
 	return arrays
 
 
-## Eckpunkt-Normalen als Mittel der Flächennormalen (nach Fläche gewichtet). Die Richtung (außen) kommt aus dem Kopf `head_m`,
-## dessen Flächen sicher nach außen zeigen: Daran wird die Vorzeichenwahl einmal geeicht.
-static func _smooth_normals(pos: PackedVector3Array, idx: PackedInt32Array) -> PackedVector3Array:
-	var nrm := PackedVector3Array()
-	nrm.resize(pos.size())
-	var sum_out := 0.0
-	var center := Vector3.ZERO
-	for p in pos:
-		center += p
-	center /= maxf(float(pos.size()), 1.0)
-	var i := 0
-	while i + 2 < idx.size():
-		var a := idx[i]
-		var b := idx[i + 1]
-		var c := idx[i + 2]
-		var fn := (pos[b] - pos[a]).cross(pos[c] - pos[a])
-		nrm[a] += fn
-		nrm[b] += fn
-		nrm[c] += fn
-		if _normal_sign == 0.0:
-			sum_out += fn.dot((pos[a] + pos[b] + pos[c]) / 3.0 - center)
-		i += 3
-	if _normal_sign == 0.0:
-		_normal_sign = 1.0 if sum_out >= 0.0 else -1.0
-	for k in nrm.size():
-		var v := nrm[k] * _normal_sign
-		nrm[k] = v.normalized() if v.length_squared() > 1e-12 else Vector3.UP
-	return nrm
-
-
-## Namen der Teile einer Person für eine Detailstufe: 0 nah (alle Teile), 1 mittel (Körper einfacher, Bart und Brille bleiben),
-## 2 fern (alles einfacher, ohne Bart, Brille und Schal).
+## Namen der Teile einer Person für eine Detailstufe: 0 nah (alle Teile), 1 mittel (Haut, Schuhe und Taschen einfacher, Kleidung und
+## Kopf bleiben), 2 fern (alles einfacher, ohne Bart, Brille und Schal).
 static func part_names(look: Dictionary, lod := 0) -> Array:
 	var names: Array = PersonLook.part_list(look)
 	if lod == 0:
@@ -131,9 +104,9 @@ static func part_names(look: Dictionary, lod := 0) -> Array:
 	var out := []
 	for n in names:
 		var s := String(n)
-		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s == "acc_scarf"):
+		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s.begins_with("acc_scarf")):
 			continue
-		if lod == 2 or s.begins_with("body_"):
+		if lod == 2 or s.begins_with("skin_") or s.begins_with("shoes_") or (s.begins_with("acc_") and not s.begins_with("acc_scarf")):
 			out.append(s + "@2")
 		else:
 			out.append(s)
@@ -325,6 +298,8 @@ static func instance(look: Dictionary) -> Node3D:
 	root.set_meta("look", look)
 	# Laufen, Stehen usw. wiederholen sich
 	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if not ap.has_animation_library(&"gait"):
+		ap.add_animation_library(&"gait", GAITS)         # eigene Bewegungen (Auftrag 56, tools/build_gaits.gd)
 	for a in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Sitting_Idle", "Idle_Talking", "Crouch_Idle", "Walk_Formal"]:
 		if ap.has_animation(a):
 			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
