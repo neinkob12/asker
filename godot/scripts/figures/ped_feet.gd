@@ -139,8 +139,9 @@ func _upright(sk: Skeleton3D, lean: Vector2) -> Vector2:
 	var low := (sk.get_bone_global_pose(_foot["L"]["toe"]).origin + sk.get_bone_global_pose(_foot["R"]["toe"]).origin) * 0.5
 	var line := Vector2(head.x - low.x, head.z - low.z)
 	var angle := atan2(line.length(), head.y - low.y)
-	var over := angle - FiguresBalance.LEAN_MOST
-	return lean if over <= 0.0 else lean - line.normalized() * over * PoseLib.smooth01(ped.steps.weight)
+	var over := maxf(angle - FiguresBalance.LEAN_MOST, 0.0)
+	var w := PoseLib.smooth01(ped.steps.weight)
+	return lean * (1.0 - w) - line.normalized() * over * w             # die Aufnahme legt sich schon selbst in die Kurve
 
 
 ## Hüfte um den Punkt zwischen den Füßen neigen und absenken.
