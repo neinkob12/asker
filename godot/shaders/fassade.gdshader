@@ -1,7 +1,8 @@
 // Neue Hausfassade (Auftrag 61, docs/haeuser.md). Die Wand ist eine glatte Fläche; Öffnungen mit Laibung, Rahmen, Scheibe und Zimmer rechnet
 // dieser Shader aus der Wandtafel: Der Sehstrahl läuft durch die Öffnung und trifft Laibung, Rahmen oder Glas in echter Tiefe. Alles, was
 // vorsteht (Rahmungen, Bänke, Gesimse, Balkone), ist echte Form und kommt aus tools/build_facades.py mit demselben Raster.
-// Eingaben je Ecke: COLOR.rgb = Wandfarbe, UV = (Meter entlang der Wand, Meter über dem Boden), UV2 = (Zeile der Wandtafel, Richtung von u).
+// Eingaben je Ecke: COLOR.rgb = Wandfarbe, UV = (Meter entlang der Wand, Meter über dem Boden), UV2 = (Zeile der
+// Wandtafel modulo 128, 1 + Zeile / 128; Vorzeichen = Richtung von u).
 shader_type spatial;
 render_mode cull_back;
 
@@ -29,7 +30,7 @@ varying vec3 v_w;
 varying float v_sonne;      // 1 = Sonne kommt hin
 
 void vertex() {
-	int nr = int(UV2.x + 0.5);
+	int nr = int(UV2.x + 0.5) + 128 * (int(abs(UV2.y) + 0.5) - 1);
 	ivec2 at = ivec2((nr % 256) * 8, nr / 256);
 	t0 = texelFetch(tafel, at, 0);
 	t1 = texelFetch(tafel, at + ivec2(1, 0), 0);

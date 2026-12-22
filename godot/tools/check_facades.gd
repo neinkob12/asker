@@ -25,7 +25,7 @@ func _t(cond: bool, what: String, detail: String = "") -> void:
 		return
 	bad += 1
 	_seen[what] = int(_seen.get(what, 0)) + 1
-	if int(_seen[what]) <= 4:
+	if int(_seen[what]) <= (1000 if "--alle" in OS.get_cmdline_user_args() else 4):
 		print("FEHLER  %s  %s" % [what, detail])
 
 
@@ -91,7 +91,7 @@ func _run() -> void:
 	var walls := raw.decode_u32(0)
 	var tab := raw.slice(8, 8 + walls * 128).to_float32_array()
 	for i in uv2s.size():
-		if absf(uv2s[i].x - roundf(uv2s[i].x)) > 0.2 or roundf(uv2s[i].x) >= walls:
+		if absf(uv2s[i].x - roundf(uv2s[i].x)) > 0.2 or absf(uv2s[i].y - roundf(uv2s[i].y)) > 0.2 or _row(uv2s[i]) >= walls:
 			_t(false, "Tafelzeile einer Wand lesbar", str(uv2s[i]))
 			break
 
@@ -140,7 +140,7 @@ func _run() -> void:
 				# 2 Öffnung der Wandtafel an derselben Stelle
 				if part.begins_with("f_") and part != "f_bank":
 					var o := _opening(tab, faces, uvs, uv2s, _face_at(faces, hit["position"]), at)
-					_t(o.size() == 3 and absf(o[0]) < 0.012 and absf(o[1]) < 0.012, "Rahmung sitzt um die Öffnung", "%s %s" % [tag, o])
+					_t(o.size() == 3 and absf(o[0]) < 0.012 and absf(o[1]) < 0.012, "Rahmung sitzt um die Öffnung", "%s %s Zeile %d, Wand %.2f m vor dem Teil" % [tag, o, _row(uv2s[maxi(_face_at(faces, hit["position"]), 0) * 3]), ((hit["position"] as Vector3) - at).dot(n)])
 					if o.size() == 3:
 						_t(absf(o[2] - 0.6 * xf.basis.x.length()) < 0.02, "Rahmung so breit wie die Öffnung", "%s %s" % [tag, o])
 						fitted += 1
@@ -166,9 +166,17 @@ func _run() -> void:
 					_t(not box.grow(0.25).has_point(Vector3(p.x, box.get_center().y, p.y)), "Balkon frei von Laternen und Bäumen", tag)
 
 	# 4 Haustüren: davor und in der Öffnung steht kein anderes Teil
+	var by_cell := {}
+	for it: Dictionary in parts:
+		var o: Vector3 = (it["xf"] as Transform3D).origin
+		(by_cell.get_or_add(Vector2i(floori(o.x / 8.0), floori(o.z / 8.0)), []) as Array).append(it)
 	for d: Array in doors:
 		var inv: Transform3D = (d[2] as Transform3D).affine_inverse()
-		for it: Dictionary in parts:
+		var near: Array = []
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				near.append_array(by_cell.get(Vector2i(floori((d[0] as Vector3).x / 8.0) + i, floori((d[0] as Vector3).z / 8.0) + j), []))
+		for it: Dictionary in near:
 			if String(it["name"]).begins_with("t_") or (it["xf"] as Transform3D).origin.distance_squared_to(d[0]) > 36.0:
 				continue
 			var b: AABB = inv * ((it["xf"] as Transform3D) * (boxes[it["name"]] as AABB))
@@ -193,11 +201,18 @@ func _run() -> void:
 
 
 ## Dreieck, auf dem der Punkt liegt (die Physik nennt es nicht).
+var _grid := {}                           # Feld von 16 m -> Nummern der Flächen
+
+
 func _face_at(faces: PackedVector3Array, p: Vector3) -> int:
-	for f in floori(faces.size() / 3.0):
+	if _grid.is_empty():
+		for f in floori(faces.size() / 3.0):
+			var box := AABB(faces[f * 3], Vector3.ZERO).expand(faces[f * 3 + 1]).expand(faces[f * 3 + 2]).grow(0.05)
+			for i in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
+				for j in range(floori(box.position.z / 16.0), floori(box.end.z / 16.0) + 1):
+					(_grid.get_or_add(Vector2i(i, j), []) as Array).append(f)
+	for f: int in _grid.get(Vector2i(floori(p.x / 16.0), floori(p.z / 16.0)), []):
 		var a := faces[f * 3]
-		if absf(a.x - p.x) > 45.0 or absf(a.z - p.z) > 45.0:
-			continue
 		var e1 := faces[f * 3 + 1] - a
 		var e2 := faces[f * 3 + 2] - a
 		var nn := e1.cross(e2)
@@ -208,6 +223,11 @@ func _face_at(faces: PackedVector3Array, p: Vector3) -> int:
 		if s >= -0.001 and t >= -0.001 and s + t <= 1.002:
 			return f
 	return -1
+
+
+## Zeile der Wandtafel, wie im Shader
+func _row(uv2: Vector2) -> int:
+	return int(roundf(uv2.x)) + 128 * (int(roundf(absf(uv2.y))) - 1)
 
 
 ## Abstand des Teils von der Öffnung nach der Wandtafel: [quer, hoch, halbe Breite]. Rechnet wie shaders/fassade.gdshader.
@@ -225,7 +245,7 @@ func _opening(tab: PackedFloat32Array, faces: PackedVector3Array, uvs: PackedVec
 	var s := (p - a).cross(e2).dot(nn) / area
 	var t := e1.cross(p - a).dot(nn) / area
 	var uv := uvs[i] + (uvs[i + 1] - uvs[i]) * s + (uvs[i + 2] - uvs[i]) * t
-	var o := int(roundf(uv2s[i].x)) * 32
+	var o := _row(uv2s[i]) * 32
 	var v := uv.y - 0.15
 	if v < tab[o + 2]:
 		var k := floorf((uv.x - tab[o + 22]) / tab[o + 20])

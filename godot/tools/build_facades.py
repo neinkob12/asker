@@ -142,7 +142,7 @@ def wall(b, p, q, n, sign, ys, us, row, rgb, top=None):
     if np.dot(np.cross(e - a, c - a), n3) < 0:
         tri = [0, 2, 1, 0, 3, 2]
     b.add(v, tri, n3, col=np.array([*np.clip(rgb, 0, 1), 1.0], np.float32), uv=[(us[0], y0), (us[1], y0), (us[1], tq), (us[0], tp)],
-          uv2=[(row, sign)] * 4)
+          uv2=[(row % 128, sign * (1 + row // 128))] * 4)      # zwei kleine Zahlen: Godot speichert UV2 gerundet (15 Bit je Fläche)
 
 
 HOLES = []                # Löcher in den Wänden: {"von": [x, y], "bis": [x, y], "y0": m, "y1": m} (Ost, Nord), aus data/fassaden_loecher.json
@@ -153,12 +153,14 @@ def load_holes(path) -> None:
 
 
 def holes_of(p, u, n, ln, y_max):
-    """Löcher, deren beide Enden höchstens 40 cm vor oder hinter dieser Wand liegen: [(von, bis, unten, oben)] in Metern entlang der Wand."""
+    """Löcher, deren beide Enden höchstens 40 cm vor oder hinter dieser Wand liegen: [(von, bis, unten, oben)] in Metern entlang der Wand.
+    Ein Loch darf über das Ende hinausgehen: Unter dem First ist die Giebelwand geteilt, die andere Hälfte lässt dann ihren Teil aus."""
     out = []
     for h in HOLES:
         rel = [((k[0] - p[0]) * u[0] + (k[1] - p[1]) * u[1], abs((k[0] - p[0]) * n[0] + (k[1] - p[1]) * n[1])) for k in (h["von"], h["bis"])]
         a, b = sorted(r[0] for r in rel)
-        if max(r[1] for r in rel) < 0.4 and a > -0.05 and b < ln + 0.05 and h["y0"] < h["y1"] <= y_max:
+        flach = b - a > 0.9 * math.dist(h["von"], h["bis"])                      # läuft wie die Wand, nicht um die Ecke
+        if max(r[1] for r in rel) < 0.4 and flach and min(b, ln) - max(a, 0.0) > 0.005 and h["y0"] < h["y1"] <= y_max:
             out.append((max(a, 0.0), min(b, ln), h["y0"], h["y1"]))
     return sorted(out)
 
@@ -233,6 +235,12 @@ class Builder:
                 return False
         ahead = zone.union(Polygon([(p[0] + u[0] * t + n[0] * o, p[1] + u[1] * t + n[1] * o) for t, o in ((t0, 0.3), (t1, 0.3), (t1, reach + 2.5), (t0, reach + 2.5))]))
         return not any(self.houses.parts[k] is not part and self.houses.parts[k].intersection(ahead).area > 0.02 for k in self.houses.tree.query(ahead))
+
+    def buried(self, part, e, t):
+        """Steckt ein Rohr an dieser Stelle in einem anderen Haus?"""
+        spot = Point(e.p[0] + e.u[0] * t + e.n[0] * 0.12, e.p[1] + e.u[1] * t + e.n[1] * 0.12)
+        ahead = LineString([(spot.x, spot.y), (spot.x + e.n[0] * 0.9, spot.y + e.n[1] * 0.9)])         # einspringende Ecke des eigenen Hauses
+        return part.intersects(ahead) or any(self.houses.parts[k] is not part and self.houses.parts[k].distance(spot) < 0.08 for k in self.houses.tree.query(spot.buffer(0.1)))
 
     def design_all(self, numbers):
         """Entwürfe der Reihe nach: Nachbarn sehen einander."""
@@ -577,7 +585,8 @@ class Builder:
             return
         t = 0.3 if rng.random() < 0.5 else e.ln - 0.3
         if e.par:
-            self.pipe(f, e, t, 0.0, f.eave - 0.05, 0.0)
+            if not self.buried(h.part, e, t):
+                self.pipe(f, e, t, 0.0, f.eave - 0.05, 0.0)
         if rng.random() < 0.3:
             self.put("klima", e, min(e.ln - 0.6, 0.9 + rng.random() * (e.ln - 1.8)), f.gh + rng.randrange(max(f.floors - 1, 1)) * f.fh + 0.02, 0.0)
         if rng.random() < 0.35:
@@ -656,8 +665,11 @@ class Builder:
             e = ch.edges[0] if rng.random() < 0.5 else ch.edges[-1]
             first = e is ch.edges[0] and (len(ch.edges) == 1 and rng.random() < 0.5 or len(ch.edges) > 1)
             t = 0.24 if first else e.ln - 0.24
+            frei = lambda k: abs(k - (getattr(e, "door_t", None) or 99.0)) > 0.95 and not self.buried(h.part, e, k)  # noqa: E731
+            if not frei(t):
+                t = e.ln - t
             under = any(a - 0.2 < t < b + 0.2 for a, b in e.cover)
-            if (h.use_gable or h.mansard is not None) and e.ln > 2.5:
+            if frei(t) and (h.use_gable or h.mansard is not None) and e.ln > 2.5:
                 self.pipe(f, e, t, FASCIA + 0.05 if under else 0.0, f.top - o[1], vor, foot=not under)
         else:
             for e in ch.edges:
@@ -769,7 +781,9 @@ class Builder:
                 at = getattr(e, "zwerch_at", None)
                 t, w = at if at else (e.off + (e.nb // 2 + 0.5) * e.bay if e.nb % 2 else e.off + e.nb / 2 * e.bay, 0.0)
                 w = min(max(w + 0.3, 2.6), e.ln - 1.0, 4.4)
-                if w >= 2.2 and t - w / 2 > 0.45 and t + w / 2 < e.ln - 0.45:
+                # schräg stehende Häuser: Reicht die Wand dort schon über die Traufe, säße der Giebel dahinter
+                steigt = max(h.roof_h((e.p[0] + e.u[0] * k, e.p[1] + e.u[1] * k)) for k in (t - w / 2, t + w / 2)) if h.use_gable else 0.0
+                if w >= 2.2 and t - w / 2 > 0.45 and t + w / 2 < e.ln - 0.45 and steigt < 0.3:
                     self.gable_front(h, f, e, t, w, deep, zier)
                     taken.append((t - w / 2 - 0.9, t + w / 2 + 0.9))
             step = 1 if e.bay > 2.1 else 2
@@ -906,6 +920,9 @@ def main():
     for k in numbers:
         b.build(k)
     print("  " + ", ".join(f"{k} {v}" for k, v in sorted(b.stats.items())))
+    # Fallrohre des Nachbarhauses, die vor einer Haustür stünden
+    doors = STRtree([Point(p[1], p[3]) for p in out.parts if p[0].startswith("t_")])
+    out.parts = [p for p in out.parts if not (p[0].startswith("rohr") or p[0] == "schelle") or not len(doors.query(Point(p[1], p[3]), "dwithin", 0.85))]
     rest = bw.build_buildings(data, skip, without=set(numbers))
     nodes = []
     for key in sorted(out.tiles):

@@ -49,5 +49,9 @@ for t, y, want in ((2.5, 1.0, False), (5.0, 1.0, False), (5.0, 0.2, True), (3.2,
     hit = any(r[0][0] < t < r[1][0] and r[0][1] < y < min(r[2][1], r[3][1]) for r in rects)
     check(f"bei {t} m, Höhe {y} m ist {'Wand' if want else 'nichts'}", hit == want)
 check("Loch an einer anderen Wand zählt nicht", len(run([hole(2, 3, 0, 2.4, 1.0)], (12.0, 14.0))) == 1)
+rects = run([hole(8, 12, 0, 2)], (12.0, 14.0))
+check("Loch über die Naht: diese Hälfte lässt ihren Teil aus", abs(area(rects) - (full - 4.0)) < 1e-6)
+at = [P[0] + U[0] * 5, P[1] + U[1] * 5]
+check("Loch quer zur Wand zählt nicht", len(run([{"von": [at[0] - N[0] * 0.3, at[1] - N[1] * 0.3], "bis": [at[0] + N[0] * 0.3, at[1] + N[1] * 0.3], "y0": 0, "y1": 2}], (12.0, 14.0))) == 1)
 print(f"check_holes: {errors} Fehler")
 sys.exit(1 if errors else 0)
