@@ -19,6 +19,11 @@ const VIEWS := {
 	"alteburger": [Vector3(172.0, 1.7, 140.0), Vector3(206.0, 5.0, 300.0)],
 	"bayen": [Vector3(402.0, 1.7, -350.0), Vector3(470.0, 5.0, -215.0)],
 	"dach": [Vector3(20.0, 45.0, 150.0), Vector3(-130.0, 0.0, 20.0)],
+	"haus": [Vector3(-26.0, 1.7, -56.5), Vector3(-35.0, 6.6, -60.0)],                 # Auftrag 61: ein Haus von gegenüber
+	"severinhoch": [Vector3(-27.5, 1.65, -46.0), Vector3(-37.0, 9.0, -92.0)],
+	"elsassprobe": [Vector3(-88.0, 1.65, 181.5), Vector3(-160.0, 9.5, 137.0)],
+	"elsasshaus": [Vector3(-113.5, 1.7, 171.5), Vector3(-105.0, 6.4, 161.5)],
+	"nah": [Vector3(-103.0, 1.65, 169.6), Vector3(-99.8, 2.2, 166.9)],                # zwei Meter vor der Wand
 	"dachost": [Vector3(420.0, 45.0, 170.0), Vector3(560.0, 0.0, 30.0)],
 }
 const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"], "nachtregen": [22.5, "rain"]}
