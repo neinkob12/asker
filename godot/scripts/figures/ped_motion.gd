@@ -14,6 +14,8 @@ var pace := 1.0                          # Tempo auf der Flucht, Faktor auf Pede
 var clips := {}
 var strides := [1.3, 2.0, 2.9]
 var body_scale := 1.0
+var mocap_speed := 0.0                   # > 0: aufgenommene Bewegungen, Faktor des Stils auf das Gehtempo (`MocapStyle`)
+var slow_gain := 1.0                     # Stile mit kurzen Schritten (alte Leute) sind schon bei kleinem Tempo ganz im Gehen
 var cadence := 0.0                       # Doppelschritte je Sekunde (für Prüfungen)
 var ready := 0.0                         # 0 entspannter Stand .. 1 Kampfstellung (Clip „Idle“ der Bibliothek)
 var panic := 0.0                         # 0 normales Rennen .. 1 Fluchthaltung
@@ -48,6 +50,12 @@ func setup(look: Dictionary) -> void:
 	}
 	var st: Dictionary = LIB.get_meta("stride")
 	strides = [float(st[clips["walk"]]), float(st[clips["jog"]]), float(st[clips["run"]])]
+	if MocapStyle.enabled():                 # Probe `--anim=neu` (Auftrag 59): aufgenommene Bewegungen statt der gebauten
+		var m := MocapStyle.of(look)
+		clips = m["clips"]
+		strides = m["strides"]
+		mocap_speed = m["speed"]
+		slow_gain = maxf(1.0, FiguresBalance.FULL_WALK_SPEED / (float(strides[0]) * 0.75))
 
 
 func bind(nodes: Dictionary) -> void:
@@ -74,7 +82,7 @@ func stride_at(gait: float) -> float:
 
 ## Setzt Mischung und Takt im Baum. Gibt die neue Mischung zurück.
 func drive(tree: AnimationTree, gait: float, speed: float, fighting: bool, delta: float) -> float:
-	gait = move_toward(gait, gait_for(speed), FiguresBalance.GAIT_RATE * delta)
+	gait = move_toward(gait, gait_for(maxf(speed, minf(speed * slow_gain, FiguresBalance.FULL_WALK_SPEED))), FiguresBalance.GAIT_RATE * delta)
 	tree.set(PedAnim.P_GAIT, gait)
 	cadence = clampf(speed / maxf(stride_at(gait), 0.12), FiguresBalance.CADENCE_MIN, FiguresBalance.CADENCE_MAX)
 	tree.set(PedAnim.P_SPEED, lerpf(1.0, cadence, clampf(gait * 4.0, 0.0, 1.0)))

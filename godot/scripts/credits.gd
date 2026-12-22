@@ -1,0 +1,98 @@
+class_name Credits
+extends RefCounted
+## Mitwirkende (Auftrag 59): wessen Arbeit im Spiel steckt, als Daten, dazu die Seite für Hauptmenü und Pausenmenü (`Credits.page()`).
+## Wer fremdes Material ins Spiel holt, trägt es hier UND in `assets/LIZENZ.md` ein. `must`: Die Lizenz verlangt die Nennung (Name,
+## Quelle, Lizenz, bei CC BY auch, dass etwas geändert wurde); diese Einträge prüft `tools/check_mocap.gd` und dürfen nie wegfallen.
+
+const CC_BY := ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]
+const CC0 := ["CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"]
+const OFL := ["SIL Open Font License 1.1", "https://openfontlicense.org/"]
+
+## [Überschrift, Einträge]; Eintrag: what, by, use, src (Quelle), lic [Name, Link], must
+const GROUPS := [
+	["Bewegungen", [
+		{"what": "100STYLE Dataset", "by": "Ian Mason", "use": "Gehen, Joggen, Rennen und Stehen der Leute. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, zu Schleifen geschlossen.",
+			"src": "https://zenodo.org/records/8127870", "lic": CC_BY, "must": true},
+		{"what": "Environment-aware Motion Matching (Datensatz)", "by": "Jose Luis Ponton, Sheldon Andrews, Carlos Andújar, Nuria Pelechano",
+			"use": "Loslaufen, Anhalten und Umdrehen der Leute. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, Füße geheftet.",
+			"src": "https://zenodo.org/records/17220516", "lic": CC_BY, "must": true},
+		{"what": "Universal Animation Library 1 und 2", "by": "Quaternius", "use": "Skelett der Figuren, Handlungen wie Werfen, Zielen, Fallen und Aufstehen",
+			"src": "https://quaternius.com", "lic": CC0, "must": false},
+	]],
+	["Karte", [
+		{"what": "OpenStreetMap", "by": "© OpenStreetMap-Mitwirkende", "use": "Straßen, Häuser und Gleise der Südstadt, für das Spiel umgebaut. Läden und Namen sind erfunden.",
+			"src": "https://www.openstreetmap.org/copyright", "lic": ["Open Database License (ODbL) 1.0", "https://opendatacommons.org/licenses/odbl/1-0/"], "must": true},
+		{"what": "Overture Maps", "by": "Overture Maps Foundation", "use": "Aufbereitung der Kartendaten", "src": "https://overturemaps.org",
+			"lic": ["Quellen und Lizenzen", "https://docs.overturemaps.org/attribution/"], "must": true},
+	]],
+	["Schrift", [
+		{"what": "Barlow", "by": "The Barlow Project Authors", "use": "Schrift aller Anzeigen, unverändert", "src": "https://github.com/jpt/barlow", "lic": OFL, "must": true},
+		{"what": "Oswald, Lora, Lobster, Pacifico, Federant, Baloo 2", "by": "die jeweiligen Project Authors", "use": "Buchstaben auf den Ladenschildern",
+			"src": "https://fonts.google.com", "lic": OFL, "must": false},
+	]],
+	["Oberflächen, Modelle und Töne", [
+		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
+		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
+	]],
+	["Technik", [
+		{"what": "Godot Engine", "by": "Juan Linietsky, Ariel Manzur und die Godot-Mitwirkenden", "use": "das Programm, in dem das Spiel läuft (Lizenztext unten)",
+			"src": "https://godotengine.org", "lic": ["MIT", "https://godotengine.org/license/"], "must": true},
+	]],
+]
+
+
+## Eintrag für `Menus._open_pause_page`.
+static func page() -> Dictionary:
+	return {"label": "Mitwirkende", "build": build, "width": 760.0}
+
+
+static func build() -> Control:
+	var roll := ScrollContainer.new()
+	roll.name = "Mitwirkende"
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var tree := Engine.get_main_loop() as SceneTree
+	roll.custom_minimum_size = Vector2(0, clampf(tree.root.get_visible_rect().size.y - 260.0, 200.0, 900.0))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	roll.add_child(v)
+	v.add_child(_line("Danke an alle, deren Arbeit in diesem Spiel steckt.", 18, UiStyle.DIM))
+	for g in GROUPS:
+		v.add_child(_gap(16))
+		v.add_child(UiStyle.text(String(g[0]).to_upper(), 17, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+		for e in g[1]:
+			v.add_child(_gap(6))
+			v.add_child(_line("%s, %s" % [e["what"], e["by"]], 21, UiStyle.WHITE))
+			v.add_child(_line(String(e["use"]), 16, UiStyle.DIM))
+			var links := HFlowContainer.new()
+			links.add_theme_constant_override("h_separation", 18)
+			links.add_child(_link(String(e["src"]).trim_prefix("https://").trim_prefix("www."), e["src"]))
+			links.add_child(_link(e["lic"][0], e["lic"][1]))
+			v.add_child(links)
+	v.add_child(_gap(20))
+	v.add_child(_line(Engine.get_license_text(), 12, UiStyle.DIM))
+	return roll
+
+
+static func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	return c
+
+
+static func _line(text: String, size: int, color: Color) -> Label:
+	var l := UiStyle.text(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+static func _link(text: String, url: String) -> LinkButton:
+	var b := LinkButton.new()
+	b.text = text
+	b.uri = url
+	b.tooltip_text = url
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_override("font", UiStyle.font(UiStyle.F.NUM_MEDIUM))
+	return b

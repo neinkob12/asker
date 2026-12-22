@@ -8,6 +8,7 @@ extends SceneTree
 ##
 ## Ein Auftrag (JSON): {"name", "titel", "tempo" (m/s; nur Gangarten), "sek", "seed", "links": Spur, "rechts": Spur, "blick": ["seite", "vorn", "ego"]}
 ## Eine Spur ist ein Clip ("mocap/Walk_Old") oder eine Folge [["Clip", von, bis, Tempo, Überblenden], …] (Sekunden; bis 0 = Ende).
+## `ding` "flasche"/"pistole" in der rechten Hand, sichtbar ab `ding_ab`, losgelassen bei `ding_bis` (Sekunden).
 ## Der Boden hat Platten von 50 cm: Ein stehender Fuß muss auf seiner Platte bleiben. `--fps=30`, `--bilder` behält die Einzelbilder.
 ## Mit `--dichte=2` nimmt er jedes zweite Bild auf (schneller, 15 Bilder/s). Braucht ffmpeg.
 
@@ -126,6 +127,9 @@ func _film(j: Dictionary) -> void:
 	var stage := Control.new()
 	root.add_child(stage)
 	var actors := []
+	var alone: bool = j["links"] is String and j["links"] == ""        # gab es bisher nicht: nur das Neue, dafür größer
+	if alone:
+		cell = Vector2i(size.x / views.size(), size.y)
 	for side in 2:
 		var spec: Variant = j["links" if side == 0 else "rechts"]
 		if spec is String and spec == "":
@@ -134,7 +138,7 @@ func _film(j: Dictionary) -> void:
 		var cams := []
 		for v in views.size():
 			var box := SubViewportContainer.new()
-			box.position = Vector2(cell.x * (side * views.size() + v), 0) if views.size() < 3 else Vector2(cell.x * v, cell.y * side)
+			box.position = Vector2(cell.x * ((0 if alone else side) * views.size() + v), 0) if views.size() < 3 or alone else Vector2(cell.x * v, cell.y * side)
 			var vp := SubViewport.new()
 			vp.size = cell
 			vp.msaa_3d = Viewport.MSAA_4X
@@ -165,7 +169,8 @@ func _film(j: Dictionary) -> void:
 			if not ap.has_animation_library(k):
 				ap.add_animation_library(k, libs[k])
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		actors.append({"p": p, "ap": ap, "cams": cams, "track": _track(spec, ap, speed, 1.0), "at": -1, "t": 0.0, "base": Transform3D.IDENTITY, "focus": Vector3.ZERO})
+		var held := _prop(p, String(j.get("ding", "")), stage)
+		actors.append({"held": held, "gone": float(j.get("ding_bis", 0.0)), "from": float(j.get("ding_ab", 0.0)), "time": 0.0, "clock": 0.0, "vel": Vector3.ZERO, "last": Vector3.ZERO, "p": p, "ap": ap, "cams": cams, "track": _track(spec, ap, speed, 1.0), "at": -1, "t": 0.0, "base": Transform3D.IDENTITY, "focus": Vector3.ZERO})
 	var title := Label.new()
 	title.text = String(j.get("titel", ""))
 	title.position = Vector2(10, size.y - 36)
@@ -195,6 +200,55 @@ func _film(j: Dictionary) -> void:
 		for n in DirAccess.get_files_at(dir):
 			DirAccess.remove_absolute(dir.path_join(n))
 		DirAccess.remove_absolute(dir)
+
+
+## Etwas in die rechte Hand: "pistole" (wie bei den Beamten) oder "flasche"
+func _prop(p: Node3D, what: String, _stage: Control) -> Node3D:
+	if what == "":
+		return null
+	var at := BoneAttachment3D.new()
+	at.bone_name = "DEF-hand.R"
+	(p.find_child("Skeleton3D", true, false) as Skeleton3D).add_child(at)
+	var mi := MeshInstance3D.new()
+	if what == "pistole":
+		mi.mesh = (load("res://scripts/pedestrian.gd") as GDScript).call("_gun_mesh")
+		mi.position = Vector3(0, 0.07, 0.02)
+	else:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.014
+		c.bottom_radius = 0.034
+		c.height = 0.24
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.32, 0.17, 0.06)
+		m.roughness = 0.2
+		c.material = m
+		mi.mesh = c
+		mi.rotation.x = PI / 2
+		mi.position = Vector3(0, 0.08, 0.06)
+	at.add_child(mi)
+	return mi
+
+
+## Losgelassenes fliegt mit dem Schwung der Hand weiter
+func _loose(a: Dictionary, dt: float) -> void:
+	var h: Node3D = a["held"]
+	a["time"] += dt
+	if h != null:
+		h.visible = a["time"] >= a["from"]
+	if h == null or float(a["gone"]) <= 0.0 or dt <= 0.0:
+		return
+	a["clock"] += dt
+	if a["clock"] < a["gone"]:
+		a["vel"] = (h.global_position - (a["last"] as Vector3)) / dt
+		a["last"] = h.global_position
+		return
+	if h.get_parent() is BoneAttachment3D:
+		h.reparent((a["p"] as Node3D).get_parent(), true)
+		a["vel"] = Vector3(0, 2.2, maxf((a["vel"] as Vector3).z, 9.0))
+	if h.global_position.y > 0.05:
+		h.global_position += (a["vel"] as Vector3) * dt
+		h.rotate_x(9.0 * dt)
+		a["vel"] += Vector3(0, -9.8, 0) * dt
 
 
 func _place(a: Dictionary, s: Dictionary) -> Transform3D:
@@ -231,6 +285,7 @@ func _step(a: Dictionary, dt: float, views: Array, first: bool) -> void:
 			ap.advance(0.0)
 	p.transform = (a["base"] as Transform3D) * _place(a, tr[a["at"]])
 	(p.find_child("Skeleton3D", true, false) as Skeleton3D).advance(0.0)
+	_loose(a, dt)
 	var at := p.position
 	a["focus"] = at if first else (a["focus"] as Vector3).lerp(at, 1.0 if float(tr[0]["move"]) > 0.0 else 0.12)
 	var o: Vector3 = a["focus"]

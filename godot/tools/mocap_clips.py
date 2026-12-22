@@ -200,6 +200,8 @@ def gait(rig, bvh, cut, spec):
         repose(rig, gl, {"DEF-spine.001": spec["lean"] - pitch_of(rig, gl["DEF-spine.003"], "DEF-spine.003")})
     if "pose" in spec:
         repose(rig, gl, spec["pose"])
+    if "knees" in spec:
+        knees(rig, gl, con_r, *spec["knees"])
     if "elbow" in spec:
         elbows(rig, gl, spec["elbow"])
     if spec.get("gaze") is not None:
@@ -313,6 +315,29 @@ def elbows(rig, g, least, soft=14.0):
         for n in g:
             if n == rig.names[i[1]] or (n.endswith("." + s) and (n.startswith("DEF-hand") or n.startswith("DEF-f_") or n.startswith("DEF-thumb"))):
                 g[n] = qmul(q, g[n])
+
+
+def knees(rig, g, con, thigh, shin):
+    """Schwungbein beim Rennen: Knie `thigh` Grad höher nach vorn, Ferse `shin` Grad weiter zum Gesäß; am Boden bleibt alles, wie es war."""
+    for s in SIDES:
+        c = con[s]
+        n = len(c)
+        ph = np.zeros(n)
+        for a in [i for i in range(n) if c[i - 1] and not c[i]]:
+            m = 0
+            while m < n and not c[(a + m) % n]:
+                m += 1
+            for k in range(m):
+                ph[(a + k) % n] = (k + 0.5) / m
+        up = smooth((np.sin(np.pi * ph ** 1.25) ** 2 * (ph > 0))[:, None], 1.0, True)[:, 0]
+        back = smooth((np.sin(np.pi * ph ** 0.8) ** 2 * (ph > 0))[:, None], 1.0, True)[:, 0]
+        q1 = qaxis([1, 0, 0], np.radians(-thigh * up))
+        q2 = qaxis([1, 0, 0], np.radians(-thigh * up + shin * back))
+        g["DEF-thigh." + s] = qmul(q1, g["DEF-thigh." + s])
+        for b in ("shin", "foot", "toe"):
+            k = "DEF-%s.%s" % (b, s)
+            if k in g:
+                g[k] = qmul(q2, g[k])
 
 
 def repose(rig, g, pose, skip=()):

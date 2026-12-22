@@ -3,8 +3,8 @@
 Angaben: `kind` gait (Schleife, ein Doppelschritt je Sekunde) | stand (Schleife) | once (einmalig, mit Weg), `file` die Aufnahme
 (emm_… = Environment-aware Motion Matching, sonst 100STYLE), `cycles` erlaubte Doppelschritte, `at` genaue Stelle (Bild des linken
 Auftritts), `range` Suchbereich oder Ausschnitt (Bilder, 60 je Sekunde), `way` F/B/L/R, `stretch` Schritt strecken (`reach` Anteil der
-Beine), `amp` Ausschlag je Knochenart verstärken, `lean` Vorlage, `gaze` Blick (Grad nach unten), `pose` feste Zusatzdrehung, `elbow` kleinste
-Beugung im Ellbogen, `fingers`, `mirror` (links und rechts tauschen).
+Beine), `amp` Ausschlag je Knochenart verstärken, `lean` Vorlage, `gaze` Blick (Grad nach unten), `pose` feste Zusatzdrehung, `knees` Schwungbein höher
+(Schenkel, Unterschenkel), `elbow` kleinste Beugung im Ellbogen, `fingers`, `mirror` (links und rechts tauschen).
 """
 
 ABOUT = ("100STYLE (Ian Mason, CC BY 4.0), Environment-aware Motion Matching (Ponton, Andrews, Andujar, Pelechano, CC BY 4.0), "
@@ -18,7 +18,7 @@ def walk(style, **kw):
 def run(style, **kw):
     """Die Aufgenommenen laufen im 4-Meter-Raum höchstens 3 m/s: Schritt strecken und Ausschlag verstärken macht daraus Rennen."""
     return {"kind": "gait", "file": style + "_FR", "gaze": 5, "cycles": (1,), "fingers": "fist", "stretch": 1.35, "reach": 1.0, "lean": 15,
-            "amp": {"thigh": 1.3, "shin": 1.25, "upper_arm": 1.25}, "elbow": 72, **kw}
+            "amp": {"thigh": 1.3, "shin": 1.25, "upper_arm": 1.25}, "elbow": 72, "knees": (28, 22), **kw}
 
 
 def jog(style, **kw):
@@ -39,16 +39,16 @@ CLIPS = {
     # Gehen
     "Walk_Neutral": walk("Neutral"),
     "Walk_Rushed": walk("Rushed"),
-    "Walk_Old": walk("Old", stretch=1.0, gaze=28),
-    "Walk_Depressed": walk("Depressed", **OWN),
+    "Walk_Old": walk("Old", stretch=1.25, gaze=28),
+    "Walk_Depressed": walk("Depressed", gaze=20),
     "Walk_Drunk": walk("Drunk", stretch=1.0, cycles=(2, 3), upright=False, **OWN),
     "Walk_HandsInPockets": walk("HandsInPockets"),
     "Walk_OnPhoneRight": walk("OnPhoneRight", **OWN),
     "Walk_OnPhoneLeft": walk("OnPhoneLeft", **OWN),
-    "Walk_LegsApart": walk("LegsApart"),
+    "Walk_LegsApart": walk("LegsApart", stretch=1.25),
     "Walk_Heavyset": walk("Heavyset"),
-    "Walk_LimpLeft": walk("LimpLeft", stretch=1.0),
-    "Walk_LimpRight": walk("LimpRight", stretch=1.0),
+    "Walk_LimpLeft": walk("LimpLeft", stretch=1.2),
+    "Walk_LimpRight": walk("LimpRight", stretch=1.2),
     "Walk_DragLeftLeg": walk("DragLeftLeg", stretch=1.0),
     "Walk_StickRight": walk("WalkingStickRight", stretch=1.0, **OWN),
     "Walk_Angry": walk("Angry", fingers="fist"),
@@ -58,7 +58,7 @@ CLIPS = {
     "Walk_ArmsBehindBack": walk("ArmsBehindBack"),
     "Walk_ArmsFolded": walk("ArmsFolded"),
     "Walk_ArmsBySide": walk("ArmsBySide"),
-    "Walk_LeanBack": walk("LeanBack", **OWN),
+    "Walk_LeanBack": walk("LeanBack", stretch=1.2, **OWN),
     "Walk_LookUp": walk("LookUp", **OWN),
     "Walk_Elated": walk("Elated"),
     "Walk_BigSteps": walk("BigSteps", stretch=1.0),
@@ -71,14 +71,13 @@ CLIPS = {
     "Walk_Sneak": walk("Crouched", stretch=1.0, **OWN),
     "Walk_Swat": walk("Swat", stretch=1.0, fingers="half"),
     # Joggen und Rennen
-    "Jog_Neutral": jog("Neutral"),
+    "Jog_Neutral": jog("Neutral", stretch=1.1, reach=1.0),
     "Jog_Rushed": jog("Rushed", at=2292, fingers="fist", lean=11, elbow=60),
     "Jog_Old": jog("Old"),
     "Jog_Drunk": jog("Drunk", upright=False),
-    "Jog_Heavyset": jog("Heavyset"),
-    "Jog_LimpLeft": jog("LimpLeft"),
+    "Jog_Heavyset": jog("Heavyset", stretch=1.2, reach=1.0),
     "Jog_Swat": jog("Swat"),
-    "Jog_Proud": jog("Proud"),
+    "Jog_Proud": jog("Proud", stretch=1.25, reach=1.0),
     "Run_Rushed": run("Rushed", at=470, stretch=1.3, lean=17),
     "Run_Angry": run("Angry", at=1282, stretch=1.45, lean=17, amp={"thigh": 1.4, "shin": 1.3, "upper_arm": 1.2}),
     "Run_Angry2": run("Angry", at=2562, stretch=1.4, reach=1.05, lean=17, amp={"thigh": 1.3, "shin": 1.3, "upper_arm": 1.2}),
@@ -88,7 +87,6 @@ CLIPS = {
     # Rückwärts, seitwärts
     "Back_Neutral": {"kind": "gait", "file": "Neutral_BW", "way": "B", "gaze": 4},
     "Back_Swat": {"kind": "gait", "file": "Swat_BW", "way": "B", "gaze": 4},
-    "BackRun_Neutral": {"kind": "gait", "file": "Neutral_BR", "way": "B", "gaze": 4, "cycles": (1,)},
     "Side_L": {"kind": "gait", "file": "Neutral_SW", "way": "L", "gaze": 4, "cycles": (1,), "range": (440, 700)},
     "Side_R": {"kind": "gait", "file": "Neutral_SW", "way": "R", "gaze": 4, "cycles": (1,), "range": (440, 700), "mirror": True},
     "SideRun_L": {"kind": "gait", "file": "Neutral_SR", "way": "L", "gaze": 4, "cycles": (1,), "range": (1345, 1828)},

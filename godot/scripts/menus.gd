@@ -247,6 +247,7 @@ func open_pause() -> void:
 	for pg in pause_pages:
 		var page: Dictionary = pg
 		left.add_child(_entry(String(page["label"]), func() -> void: _open_pause_page(page)))
+	left.add_child(_entry("Mitwirkende", func() -> void: _open_pause_page(Credits.page())))
 	left.add_child(_entry("Neues Spiel", open_confirm_new))
 	left.add_child(_entry("Beenden", func() -> void: quit_requested.emit()))
 	var right := VBoxContainer.new()

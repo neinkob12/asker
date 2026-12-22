@@ -3,8 +3,10 @@ extends SceneTree
 ## Regeln wie bei gaits.res: Gangarten haben je Doppelschritt genau eine Sekunde und beginnen mit dem Auftritt links; die Schrittlänge
 ## steht im Metadatum `stride` der Bibliothek, der Weg einmaliger Bewegungen in `travel` (je Bild x, z, Drehung; 30 Bilder/s).
 
-const TOL_ROT := 0.0022              # rad: so weit darf die Kurve nach dem Ausdünnen danebenliegen
-const TOL_POS := 0.0008              # m
+## So weit darf die Kurve nach dem Ausdünnen danebenliegen: Beine genau (sonst rutschen die Füße), Arme und Kopf gröber
+const TOL_LEG := 0.0012                  # rad
+const TOL_ROT := 0.0045
+const TOL_POS := 0.0008                  # m
 
 
 func _opt(k: String, d: String) -> String:
@@ -52,10 +54,14 @@ func _initialize() -> void:
 			a.track_set_path(k, path)
 			a.track_set_interpolation_loop_wrap(k, bool(c["loop"]))
 			var keep := {0: true, v.size() - 1: true}
-			_split(v, 0, v.size() - 1, keep, pos)
+			var leg := false
+			for part in ["thigh", "shin", "foot", "hips"]:
+				leg = leg or part in bone
+			var tol := TOL_POS if pos else (TOL_LEG if leg else TOL_ROT)
+			_split(v, 0, v.size() - 1, keep, pos, tol)
 			var order := keep.keys()
 			order.sort()
-			if order.size() == 2 and _same(v[0], v[v.size() - 1], pos):
+			if order.size() == 2 and _same(v[0], v[v.size() - 1], pos, tol):
 				order = [0]
 			for i in order:
 				if pos:
@@ -84,8 +90,8 @@ func _initialize() -> void:
 	quit()
 
 
-func _same(a: Variant, b: Variant, pos: bool) -> bool:
-	return (a as Vector3).distance_to(b) < TOL_POS if pos else _angle(a, b) < TOL_ROT
+func _same(a: Variant, b: Variant, pos: bool, tol: float) -> bool:
+	return (a as Vector3).distance_to(b) < tol if pos else _angle(a, b) < tol
 
 
 static func _angle(a: Quaternion, b: Quaternion) -> float:
@@ -93,16 +99,16 @@ static func _angle(a: Quaternion, b: Quaternion) -> float:
 
 
 ## Ausdünnen: Schlüssel nur dort, wo die gerade Mischung zwischen den Nachbarn nicht reicht
-func _split(v: Array, a: int, b: int, keep: Dictionary, pos: bool) -> void:
+func _split(v: Array, a: int, b: int, keep: Dictionary, pos: bool, tol: float) -> void:
 	var worst := 0.0
 	var at := -1
 	for i in range(a + 1, b):
 		var u := float(i - a) / (b - a)
-		var e: float = (v[a] as Vector3).lerp(v[b], u).distance_to(v[i]) / TOL_POS if pos else _angle((v[a] as Quaternion).slerp(v[b], u), v[i]) / TOL_ROT
+		var e: float = (v[a] as Vector3).lerp(v[b], u).distance_to(v[i]) / tol if pos else _angle((v[a] as Quaternion).slerp(v[b], u), v[i]) / tol
 		if e > worst:
 			worst = e
 			at = i
 	if worst > 1.0:
 		keep[at] = true
-		_split(v, a, at, keep, pos)
-		_split(v, at, b, keep, pos)
+		_split(v, a, at, keep, pos, tol)
+		_split(v, at, b, keep, pos, tol)
