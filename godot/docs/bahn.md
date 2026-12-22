@@ -160,6 +160,11 @@ erfundene Sprüche: `WRAP_EVERY`, `WRAP_TEXTS`).
   dazu der Piepton. Wer in der Tür steht, hält sie auf (`hold_doors`, höchstens `DOOR_HOLD_MAX`).
 - **Maße** (`data/transit_layout.json`): Türen, Sitze, Haltestangen, `solids` (Kästen, an denen man anstößt), Gelenke. Das Skript misst
   sie beim Bauen; Modell und Bewegung im Wagen können also nicht auseinanderlaufen. Wer das Modell ändert, ändert nur das Skript.
+- **Netz (22.12.2026 neu gebaut):** `tools/build_transit.py` setzt die Fahrzeuge zusammen, die Bausteine stehen in `tools/transit_kit.py`
+  (Wand mit Fenstern in Gummi, gewölbte Front `Front`, Türöffnung, Türblatt, Sitz, Stange, Dachgerät, Rad), alles auf `car_kit.py`. Maße, Türen,
+  Sitze und Layout sind unverändert. Eine Fläche `transit_body` je Knoten; das Alpha der Eckfarbe sagt dem Shader, was leuchtet. Wer die Front
+  ändert, lässt hinter den Schriften (`_build_signs`) die Fläche knapp dahinter. Erst mit `--ziel=ORDNER` bauen und ansehen, dann ohne.
+  Dreiecke nah: Bahnkopf rund 8800, Mittelteil 2200, Bus 7300 (dazu je Rad 420), je Türblatt 160.
 
 ## Mitfahren (`scripts/life/transit/transit_ride.gd`, System `transit`)
 

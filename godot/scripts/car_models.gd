@@ -4,7 +4,7 @@ extends RefCounted
 ##  - `merged(name)`: Karosserie und Räder in einem Mesh (für geparkte Autos als MultiMesh)
 ##  - `parts(name)`: Karosserie-Mesh, Räder (Mesh + Lage + Radius) und Maße (für fahrbare Autos)
 
-const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen"]
+const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen", "minivan"]
 ## Radradius, Radstand etc. stehen im Modell (`tools/build_cars.py`); hier nur, was die Physik zusätzlich braucht (Auftrag 56: jedes
 ## Modell fährt anders): `power` Zugkraft (6500 = mittel), `top` Höchsttempo (m/s), `lat_g` Kurventempo und `steer` Lenkgeschwindigkeit
 ## (Faktoren), `stiff` Federhärte (Faktor), `tilt` Nicken und Wanken im Bild (Faktor).
@@ -18,6 +18,7 @@ const SPECS := {
 	"kompakt": {"mass": 1250.0, "power": 11200.0, "radius": 0.33, "top": 45.0, "lat_g": 1.18, "steer": 1.3, "stiff": 1.35, "tilt": 0.6},      # tiefergelegter Kompaktsportler
 	"coupe": {"mass": 1400.0, "power": 13800.0, "radius": 0.35, "top": 50.0, "lat_g": 1.24, "steer": 1.25, "stiff": 1.4, "tilt": 0.55},       # Sportcoupé
 	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5, "top": 34.0, "lat_g": 0.62, "steer": 0.62, "stiff": 0.95, "tilt": 1.3},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
+	"minivan": {"mass": 1900.0, "power": 8200.0, "radius": 0.35, "top": 41.0, "lat_g": 0.88, "steer": 0.88, "stiff": 0.95, "tilt": 1.25},      # Familienbus mit Schiebetüren
 	"mannschaftswagen": {"mass": 3100.0, "power": 8200.0, "radius": 0.37, "top": 40.0, "lat_g": 0.74, "steer": 0.76, "stiff": 0.95, "tilt": 1.35},   # Mannschaftswagen der Polizei (tools/build_teamvan.py)
 }
 
@@ -133,7 +134,7 @@ static func parts(name: String) -> Dictionary:
 
 ## Wechselt einzelne geparkte Autos der Karte gegen die seltenen neuen Modelle aus (Auftrag 56), fest aus dem Index: Sie stehen nicht in
 ## `placement.json`. Nur an Plätzen längerer Modelle, damit nichts über die Lücke ragt.
-const PARKED_RARE := {"coupe": 17, "kompakt": 11}       # etwa jedes wievielte lange Auto
+const PARKED_RARE := {"coupe": 17, "kompakt": 11, "minivan": 9}       # etwa jedes wievielte lange Auto
 static func parked_model(model: String, index: int) -> String:
 	if model != "kombi" and model != "limousine":
 		return model
@@ -142,6 +143,8 @@ static func parked_model(model: String, index: int) -> String:
 		return "coupe"
 	if (h >> 8) % int(PARKED_RARE["kompakt"]) == 0:
 		return "kompakt"
+	if (h >> 16) % int(PARKED_RARE["minivan"]) == 0:
+		return "minivan"
 	return model
 
 
@@ -208,6 +211,13 @@ static func nose(name: String, points: Array[Vector2]) -> PackedFloat32Array:
 static func _reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(points.size())
+	if points.is_empty():
+		return out
+	var from := points[0]                               # Hülle aller Punkte: Dreiecke daneben fallen sofort weg
+	var to := points[0]
+	for p in points:
+		from = from.min(p)
+		to = to.max(p)
 	var body: ArrayMesh = parts(name)["body"]
 	for s in body.get_surface_count():
 		var arr := body.surface_get_arrays(s)
@@ -234,6 +244,8 @@ static func _reach(name: String, points: Array[Vector2], way: int) -> PackedFloa
 				continue
 			var lo := pa.min(pb).min(pc)
 			var hi := pa.max(pb).max(pc)
+			if hi.x < from.x or lo.x > to.x or hi.y < from.y or lo.y > to.y:
+				continue
 			for i in points.size():
 				var p := points[i]
 				if p.x < lo.x or p.x > hi.x or p.y < lo.y or p.y > hi.y:

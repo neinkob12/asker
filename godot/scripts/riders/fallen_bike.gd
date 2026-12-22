@@ -38,13 +38,13 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	kind = kind_name
 	two = model
 	side = tumble_side
-	name = "Gestuerztes%s" % ("Rad" if kind == "bike" else "Roller")
+	name = "Gestuerztes%s" % {"bike": "Rad", "motorbike": "Motorrad"}.get(kind, "Roller")
 	add_to_group("physprops")
 	add_to_group("road_obstacles")
 	add_to_group("fallen_bikes")
 	collision_layer = LAYER
 	collision_mask = MASK
-	mass = RidersBalance.BIKE_MASS if kind == "bike" else RidersBalance.SCOOTER_MASS
+	mass = float({"bike": RidersBalance.BIKE_MASS, "motorbike": RidersBalance.MOTORBIKE_MASS}.get(kind, RidersBalance.SCOOTER_MASS))
 	linear_damp = RidersBalance.BIKE_LINEAR_DAMP
 	angular_damp = RidersBalance.BIKE_ANGULAR_DAMP
 	continuous_cd = true
@@ -58,7 +58,7 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	# Rahmen und Räder als dünne hohe Platte (x schmal, y hoch, z lang); Lenker und Sattel als schmale Balken oben
 	var plate := CollisionShape3D.new()
 	var pb := BoxShape3D.new()
-	pb.size = Vector3(0.14, 0.78, 1.5) if kind == "bike" else Vector3(0.14, 0.72, 1.2)
+	pb.size = Vector3(0.14, 0.78, 1.5) if kind == "bike" else (Vector3(0.3, 0.72, 1.9) if kind == "motorbike" else Vector3(0.14, 0.72, 1.2))
 	plate.shape = pb
 	plate.position = Vector3(0, pb.size.y * 0.5, 0)
 	add_child(plate)
@@ -128,7 +128,7 @@ func obstacle_info() -> Dictionary:
 	var d := Vector2(f.x, f.z)
 	if d.length() < 0.01:
 		d = Vector2.RIGHT
-	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized(), "hl": 0.9, "hw": 0.5, "kind": "ped"}
+	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized(), "hl": 1.05 if kind == "motorbike" else 0.9, "hw": 0.5, "kind": "ped"}
 
 
 ## Seite, auf der das Rad liegt: +1, wenn seine rechte Seite oben ist, −1 sonst; 0, wenn es noch aufrecht steht.

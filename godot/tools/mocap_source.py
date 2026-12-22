@@ -10,6 +10,7 @@ import struct
 import threading
 import urllib.request
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -17,6 +18,7 @@ import numpy as np
 STYLE_URL = "https://zenodo.org/records/8127870/files/100STYLE.zip"
 UAL2_URL = "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip"
 EMM_URL = "https://zenodo.org/records/17220516/files/DataEMM.zip"
+RUN_URL = "https://zenodo.org/records/4969580/files/subj%d_r1.zip"
 UAL2_GLB = "Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb"
 AGENT = {"User-Agent": "mocap-build/1"}
 
@@ -84,6 +86,52 @@ def fetch_emm(cache, names):
             for n in want:
                 with open(os.path.join(cache, "emm_%s.bvh" % n), "wb") as f:
                     f.write(z.read(files[n]))
+
+
+def fetch_runners(cache, people):
+    """Messpunkte echter Läufer (Maus u. a. 2014, CC0, https://zenodo.org/records/4969580); behält je Person eine kleine Datei."""
+    os.makedirs(cache, exist_ok=True)
+
+    def one(i):
+        out = os.path.join(cache, "run_%d.npz" % i)
+        if os.path.exists(out):
+            return
+        raw = os.path.join(cache, "run_%d.zip" % i)              # 77 MB am Stück: ein Teilabruf spart hier nichts
+        if not os.path.exists(raw):
+            d = urllib.request.urlopen(urllib.request.Request(RUN_URL % i, headers=AGENT), timeout=300).read()
+            with open(raw, "wb") as f:
+                f.write(d)
+        with zipfile.ZipFile(raw) as z:
+            data = matlab(z.read([n for n in z.namelist() if n.startswith("kin")][0]))
+        pts = {k: v[:15000, [0, 2, 1]] * np.array([-1, 1, 1.0]) for k, v in data.items() if v.ndim == 2 and v.shape[1] == 3}      # eine Minute, Achsen des Spiels
+        np.savez_compressed(out, **{k: v.astype("f4") for k, v in pts.items()})
+
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, people))
+
+
+def matlab(d):
+    """Zahlenfelder aus einer MATLAB-5-Datei (nur was hier vorkommt: gepackte Felder aus double)"""
+    out, i = {}, 128
+    while i + 8 <= len(d):
+        kind, n = struct.unpack_from("<II", d, i)
+        e = d[i + 8:i + 8 + n]
+        i += 8 + n
+        if kind == 15:
+            e = zlib.decompress(e)[8:]
+        parts, j = [], 0
+        while j + 8 <= len(e) and len(parts) < 4:
+            t, m = struct.unpack_from("<II", e, j)
+            if t >> 16:                                      # kurzes Feld: Länge und Art in einem Wort
+                parts.append((t & 0xFFFF, e[j + 4:j + 4 + (t >> 16)]))
+                j += 8
+            else:
+                parts.append((t, e[j + 8:j + 8 + m]))
+                j += 8 + (m + 7) // 8 * 8
+        if len(parts) == 4 and parts[3][0] == 9:
+            shape = np.frombuffer(parts[1][1], "<i4")
+            out[parts[2][1].decode("ascii")] = np.frombuffer(parts[3][1], "<f8").reshape(shape, order="F")
+    return out
 
 
 def fetch_ual2(cache):

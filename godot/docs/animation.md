@@ -1,10 +1,11 @@
 # Animation: aufgenommene Bewegungen (Auftrag 59)
 
-Bewegungen echter Menschen (100STYLE, EMM) und handanimierte Handlungen (Quaternius) auf dem Skelett unserer Figuren. **Stand: Probe.** Im Spiel
-gelten weiter die gebauten Gangarten aus `gaits.res`; die neuen gibt es mit
+Bewegungen echter Menschen (100STYLE, EMM) und handanimierte Handlungen (Quaternius) auf dem Skelett unserer Figuren. **Stand: im Spiel
+eingeschaltet** (Ja des Spielers vom 22.12.2026); die gebauten Gangarten aus `gaits.res` bleiben als Schalter:
 
 ```bash
-godot --path godot -- --anim=neu        # Passanten gehen, joggen, rennen und stehen mit Aufnahmen; ohne Angabe (oder --anim=alt) wie bisher
+godot --path godot                      # Standard: Passanten gehen, joggen, rennen und stehen mit Aufnahmen
+godot --path godot -- --anim=alt        # die alten, gebauten Bewegungen zum Vergleich
 ```
 
 Was umgeschaltet wird: Gehen, Joggen, Rennen und Stehen der Passanten und Beamten, 20 Gangstile fest aus dem Seed der Person (Alter, Körperbau, Tüte
@@ -17,9 +18,10 @@ in der Hand). Nicht umgeschaltet: Kampf, Zielen, Treffer, Flucht geduckt mit Hä
 | `tools/mocap_source.py` | liest BVH und GLB |
 | `tools/mocap_retarget.py` | überträgt auf `DEF-…`, heftet Füße, streckt oder verkürzt Schritte |
 | `tools/mocap_clips.py` | sucht die Auftritte, schließt Schleifen, korrigiert Haltung, Knie, Ellbogen, Blick |
+| `tools/mocap_run.py` | Rennen aus Messpunkten echter Läufer |
 | `tools/mocap_specs.py` | **die Liste der Clips** mit ihren Werten; hier trägt man Neues ein |
 | `tools/build_mocap.py` | ein Befehl für alles, ruft am Ende `tools/pack_mocap.gd` |
-| `assets/characters/people/mocap.res` | Ergebnis, 92 Clips, 1.18 MB (1181107 Bytes) |
+| `assets/characters/people/mocap.res` | Ergebnis, 92 Clips, 1.17 MB (1172703 Bytes) |
 | `scripts/figures/mocap_style.gd` | wählt je Person den Stil; Weichen in `ped_motion.gd`, `ped_anim.gd`, `person_life.gd` |
 | `scripts/credits.gd` | „Mitwirkende“ im Hauptmenü und Pausenmenü |
 
@@ -106,13 +108,13 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 | `Jog_Proud` | 100STYLE, `Proud_FR` | 1,81 m | aufrecht | gut |
 | `Jog_Rushed` | 100STYLE, `Rushed_FR` | 1,93 m | zügiger Lauf | gut |
 | `Jog_Swat` | 100STYLE, `Swat_FR` | 1,30 m | Beamter, geduckt | gut |
-| `Run_Angry` | 100STYLE, `Angry_FR` | 2,46 m | wütend, vorgebeugt | gut |
-| `Run_Angry2` | 100STYLE, `Angry_FR` | 2,38 m | wütend, andere Stelle | gut |
-| `Run_BigSteps` | 100STYLE, `BigSteps_FR` | 2,66 m | lange Sätze | gut |
-| `Run_Rushed` | 100STYLE, `Rushed_FR` | 2,46 m | Rennen, Standard | gut |
-| `Run_SwingShoulders` | 100STYLE, `SwingShoulders_FR` | 2,18 m | schwerer Läufer | gut |
-| `Run_Panic` | 100STYLE, `Rushed_FR`, Arme aus `WildArms_FR` | 2,60 m | Flucht mit rudernden Armen | gut |
-| `Run_WildArms` | 100STYLE, `WildArms_FR` | 1,64 m | Panik, Arme fliegen | gut |
+| `Jog_Easy` | Läufer 2 | 2,14 m | lockeres Laufen | gut |
+| `Jog_Quick` | Läufer 3 | 2,57 m | zügiges Laufen | gut |
+| `Run_Light` | Läufer 2 | 3,21 m | Rennen, leichtfüßig | gut |
+| `Run_Long` | Läufer 7 | 3,42 m | Rennen, lange Schritte | gut |
+| `Run_Quick` | Läufer 1 | 3,44 m | Rennen, flache Schritte | gut |
+| `Run_Strong` | Läufer 3 | 3,38 m | Rennen, Knie und Ferse hoch (im Film) | gut |
+| `Run_Panic` | Läufer 3, Arme aus 100STYLE `WildArms_FR` | 3,38 m | Flucht mit rudernden Armen | gut |
 
 ### Rückwärts und seitwärts
 
@@ -207,21 +209,34 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 - **Finger** sind in den Aufnahmen nicht enthalten, die Hände bleiben halb offen.
 - Im Betrieb rutschen die Füße um 3 bis 7 % des Tempos, weil zwischen den Gangarten gemischt wird; die Clips selbst liegen unter 5 %.
 
+## Rennen aus Messpunkten (nach „zu sehr gebückt, die Beine sind zu sehr geknickt“)
+
+Das erste neue Rennen war gestrecktes Joggen aus dem 4-Meter-Raum von 100STYLE: Hüfte tief, Standbein beim Aufsetzen um rund 50° gebeugt. Es ist weg.
+Jetzt kommt es von echten Läufern auf dem Laufband („Constructing predictive models of human running“, Maus u. a., **CC0**,
+`zenodo.org/records/4969580`, 28 Messpunkte je Person, 250 Bilder/s). `tools/mocap_run.py` rechnet daraus Gelenke, mittelt zehn Doppelschritte und macht
+aus 2,6 bis 3,1 m/s schnelles Rennen: Bodenkontakt kürzer, Flug länger, Knie höher, Arme kräftiger. Das Tempo selbst ist also **nicht** gemessen.
+
+| Beugung im Knie des Standbeins | Aufsetzen | Mitte | Abdruck | Rumpf vor |
+|---|---|---|---|---|
+| alt (`gait/Run`) | 15° | 46° | 16° | 14° |
+| erstes neues Rennen (weg) | 49° | 54° | 15° | 16° |
+| jetzt (vier Läufer) | 21 bis 26° | 40 bis 49° | 12 bis 17° | 11 bis 13° |
+
 ## Hinweis zum alten Rennen (Vermutung des Spielers: „Fehler beim Laufen“)
 
 Gemessen am linken Arm und am Rumpf, alt (`gaits.res`) gegen neu:
 
 | | Rumpf nach vorn | Arm vor und zurück | Ellbogen hinter der Schulter |
 |---|---|---|---|
-| Rennen alt / neu | 1° / 8° | 56 / 49 cm | 25 / 21 cm |
+| Rennen alt / erstes neues (weg) | 1° / 8° | 56 / 49 cm | 25 / 21 cm |
 | Flucht mit rudernden Armen alt / neu | −5° / 5° | **14** / 52 cm | nie / 8 cm |
 | Gehen alt / neu | −8° / −6° | 48 / 41 cm | 11 / 6 cm |
 
 Echte Fehler im alten Stand: Bei `Run_Flail` rudern die Arme gar nicht, und wer geduckt flieht (`Run_Cover`), rutscht um 16 %, weil der Takt mit der
-Schrittlänge von `Run` gerechnet wird. Mit `--anim=neu` ist beides behoben (3 bis 4 %), im Standard steht es noch so.
+Schrittlänge von `Run` gerechnet wird. Mit den Aufnahmen (Standard) ist beides behoben (3 bis 4 %), mit `--anim=alt` steht es noch so.
 
 ## Quellen und Lizenzen
 
 100STYLE (Ian Mason) und EMM („Environment-aware Motion Matching“, Ponton, Andrews, Andújar, Pelechano) stehen unter **CC BY 4.0**: Die Nennung unter
-„Mitwirkende“ und in `assets/LIZENZ.md` ist Pflicht, auch der Hinweis auf die Bearbeitung. Quaternius ist CC0. Nicht erlaubt: Bandai Namco, LAFAN1,
+„Mitwirkende“ und in `assets/LIZENZ.md` ist Pflicht, auch der Hinweis auf die Bearbeitung. Quaternius und die Läufer sind CC0. Nicht erlaubt: Bandai Namco, LAFAN1,
 BONES-SEED, Mixamo (Gründe im Auftragsblatt 59).

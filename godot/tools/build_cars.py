@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Baut alle Pkw und den Transporter (assets/vehicles/<modell>.glb) aus Grundformen, ohne Blender (Auftrag 56, Strang `autos`).
+"""Baut alle Pkw, den Transporter und den Minivan (assets/vehicles/<modell>.glb) aus Flächenfunktionen, ohne Blender.
 
 Aufruf (aus der Repo-Wurzel):  python3 godot/tools/build_cars.py [modell …] [--ziel=<Ordner>]
-
-Bis Auftrag 55 kamen diese Modelle aus dem Browser-Spiel (`export_models.py`); für das Godot-Spiel sind sie jetzt eigene, flachere,
-breitere Autos mit Keilform. Low Poly bleibt, keine echten Marken, keine Schriftzüge.
+Danach im Editor oder mit `--import` neu einlesen. Maße und Form stehen in `car_specs.py`, die Werkzeuge in `car_kit.py`, die Räder in
+`car_wheels.py`. Keine echten Marken, keine Schriftzüge, kein Zufall.
 
 So entsteht ein Auto (vorn ist -Z, y hoch, rechts +X, nur die rechte Hälfte wird gerechnet und gespiegelt):
 
-* **Mantel**: ein Gitter aus Spalten (einmal herum, von der Mitte vorn über die Ecke und die Seite bis zur Mitte hinten) und sieben
-  Reihen (Unterkante, Schwellerkante, Stoßfänger, Sicke, zwei Lichtkanten, Schulter). Über den Rädern folgen die unteren Reihen dem
-  Radausschnitt und stehen als Kotflügel heraus. Grill, Lufteinlass, Leuchten und Kennzeichen sind Felder dieses Gitters.
-* **Deckel**: Haube, Schulterfläche und Heckklappe zwischen den Schulterkanten.
-* **Kabine**: Seitenprofil aus wenigen Punkten, Scheiben als dunkles Glas, Säulen und Rahmen in Wagenfarbe.
+* **Mantel** `shell(s, v)`: eine glatte Fläche einmal herum (s = Weg im Grundriss von der Mitte vorn bis zur Mitte hinten, v = Höhe, verzerrt
+  auf die sieben Reihen aus `rows`). Kotflügel wölben sich nach dem Abstand zum Rad, die Sicke läuft weich aus. Grill,
+  Leuchten, Lufteinlässe, Fugen und Radläufe sind Vielecke darin, angegeben als (q, Reihe): q = 0 Mitte, 1 = Ecke, darüber die Seite.
+* **Deckel** `deck(x, z)`: Haube, Schulter und Heckklappe; die Kante zum Mantel ist gerundet.
+* **Kabine**: Seitenwand `side(z, y)` und Dachfläche `roof(t, x)` (Scheibe, Dach, Heckscheibe in einem Zug), dazwischen eine Rundung.
 * **Räder** einzeln (Knoten `Wheel_fl …`), Nabe im Ursprung.
 
 Knoten: "Body", "Far" (grobe Stufe, Räder eingebacken), "Wheel_fl/fr/rl/rr". Material-Namen wie in `CarModels` erwartet: paint, glass
-(nur echte Scheiben: `CarDamage` liest daran ab, wo die Haube endet), light_front, light_rear, metal, plastic, sign.
+(nur echte Scheiben: `CarDamage` liest daran ab, wo die Haube endet), light_front, light_rear, metal, plastic, gloss (Klavierlack,
+Abdeckung der Leuchten), sign. Die Normalen sind gerechnet, der Lack-Shader benutzt sie.
 """
 from __future__ import annotations
 
@@ -24,49 +24,73 @@ import math
 import sys
 from pathlib import Path
 
-import mapbox_earcut as earcut
 import numpy as np
-from shapely.geometry import LineString, MultiPolygon, Polygon, box
-from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
+from car_kit import (Curve, LineString, Mesh, Patch, Polygon, box, catmull, facing, lerp, loft, pchip_slopes, plain_box, polys, rbox,  # noqa: E402
+                     revolve, rounded, smooth01, tube, unary_union, unit)
+from car_wheels import wheel as build_wheel  # noqa: E402
 from glb import Material, Node, Writer  # noqa: E402
-from meshkit import Soup  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "assets/vehicles"
 
 WHITE = (1.0, 1.0, 1.0)
 DARK = (0.022, 0.024, 0.027)        # Kunststoff: Gitter, Lippen, Schweller (linear)
-BLACK = (0.008, 0.009, 0.010)       # tiefe Öffnungen, Fugen
-RUBBER = (0.012, 0.012, 0.013)
+GREY = (0.05, 0.053, 0.058)
+BLACK = (0.006, 0.007, 0.008)       # tiefe Öffnungen, Fugen
 PIANO = (0.014, 0.015, 0.018)
 SILVER = (0.62, 0.64, 0.67)
 ANTHRA = (0.10, 0.105, 0.115)
 PLATE = (0.80, 0.80, 0.76)
 LENS = (0.80, 0.83, 0.88)           # Linsen
-BROW = (0.50, 0.53, 0.58)           # Tagfahrlicht, die helle Braue
-RED = (0.30, 0.006, 0.006)          # Rückleuchten, oben hell und unten dunkel
-RED_DARK = (0.11, 0.004, 0.004)
+DRL = (0.86, 0.89, 0.94)            # Tagfahrlicht
+AMBER = (0.60, 0.20, 0.02)          # Blinker
+RED = (0.34, 0.006, 0.006)          # Rückleuchten: Grund, helle Bänder, dunkle Felder
+RED_LIT = (0.62, 0.02, 0.016)
+RED_DARK = (0.10, 0.004, 0.004)
+REVERSE = (0.46, 0.47, 0.50)
 PLATE_BLUE = (0.01, 0.05, 0.35)
 
-EMIT = dict(roughness=0.2)
 MATS = {
     "glass": Material("glass", (0.045, 0.06, 0.075, 1.0), metallic=0.0, roughness=0.06),
-    "plastic": Material("plastic", (1, 1, 1, 1.0), metallic=0.0, roughness=0.55),
-    "metal": Material("metal", (1, 1, 1, 1.0), metallic=0.8, roughness=0.32),
-    "light_front": Material("light_front", (1, 1, 1, 1.0), roughness=0.2, emissive=(1.0, 0.95, 0.8)),
-    "light_rear": Material("light_rear", (1, 1, 1, 1.0), roughness=0.3, emissive=(1.0, 0.035, 0.02)),
+    "plastic": Material("plastic", (1, 1, 1, 1.0), metallic=0.0, roughness=0.6),
+    "gloss": Material("gloss", (1, 1, 1, 1.0), metallic=0.0, roughness=0.12),
+    "metal": Material("metal", (1, 1, 1, 1.0), metallic=0.8, roughness=0.3),
+    "light_front": Material("light_front", (1, 1, 1, 1.0), roughness=0.12, emissive=(1.0, 0.95, 0.8)),
+    "light_rear": Material("light_rear", (1, 1, 1, 1.0), roughness=0.15, emissive=(1.0, 0.035, 0.02)),
     "sign": Material("sign", (1.0, 0.86, 0.35, 1.0), roughness=0.6, emissive=(1.0, 0.55, 0.1)),
 }
 
 ROWS = 7                            # Unterkante, Lippe, Stoßfänger, Sicke, Licht unten/oben, Schulter
 R_LOW, R_LIP, R_MID, R_CREASE, R_L1, R_L2, R_TOP = range(ROWS)
-FRONT_X = [0.0, 0.24, 0.47, 0.74, 0.91]      # Spalten der Frontmaske als Anteil der halben Breite
-DECK_K = [0.0, 0.25, 0.5, 0.74, 0.91, 1.0]   # Teilung der Haube quer (gleich viele Punkte wie die Front bis zur Ecke)
+FRONT_X = [0.0, 0.24, 0.47, 0.74, 0.91]      # Stützpunkte der Front als Anteil der halben Breite
+DECK_K = [0.0, 0.25, 0.5, 0.74, 0.91, 1.0]   # Stützpunkte der Haubenwölbung quer
+SEAM = 0.008                       # Breite der Fugen
 
 
-def lerp(a, b, t):
-    return a + (b - a) * t
+class Field:
+    """Eine Fläche, auf der Felder nacheinander Platz nehmen; was übrig bleibt, wird Lack."""
+
+    def __init__(self, patch, domain):
+        self.patch = patch
+        self.rest = domain
+
+    def put(self, region, material, color, off=0.0, walls=None):
+        if region.is_empty:
+            return region
+        r = region.intersection(self.rest)
+        if r.is_empty:
+            return r
+        self.rest = self.rest.difference(r)
+        if material is not None:
+            self.patch.fill(material, r, color, off)
+        if walls:
+            wm, wc, axis = walls
+            self.patch.walls(wm, r, -off, wc, skip=axis)
+        return r
+
+    def finish(self, material, color=None):
+        self.patch.fill(material, self.rest.simplify(0.0012), color)
 
 
 class Car:
@@ -74,7 +98,7 @@ class Car:
         self.name = name
         self.s = spec
         self.detail = detail
-        self.soup = Soup()
+        self.mesh = Mesh()
         self.paint = Material("paint", (*spec.get("color", (0.5, 0.5, 0.5)), 1.0), metallic=0.35, roughness=0.32)
         self.L = spec["length"]
         self.hw = spec["half_width"]
@@ -83,824 +107,1086 @@ class Car:
         self.arch_r = self.r + spec.get("arch_gap", 0.055)
         self.front_z = -self.L / 2
         self.rear_z = self.L / 2
-        self._columns()
+        self._base_curve()
+        self._deck_setup()
 
-    # ------------------------------------------------------------------ Flächen ausgeben (rechts und gespiegelt links)
     def mat(self, m):
-        return self.paint if m == "paint" else MATS[m]
+        return self.paint if m == "paint" else MATS["plastic" if m == "gloss" and not self.detail else m]
 
-    def _shade(self, tris, color):
-        """Farbe je Ecke: Lack bekommt eine leichte Verdunkelung nach unten (Verdeckung), der Rest seine Farbe."""
-        n = len(tris) * 3
+    def shade(self, p):
+        """Lack bekommt eine leichte Verdunkelung nach unten (Verdeckung)."""
+        g = 0.62 + 0.38 * float(smooth01((p[1] - 0.12) / 0.5))
+        return (g, g, g)
+
+    def add(self, m, tris, color=None, angle=42, mirror=True):
         if color is None:
-            y = np.asarray(tris, np.float32).reshape(-1, 3)[:, 1]
-            t = np.clip((y - 0.12) / 0.5, 0, 1)
-            g = 0.62 + 0.38 * t * t * (3 - 2 * t)
-            return np.repeat(g[:, None], 3, axis=1).astype(np.float32)
-        return np.tile(np.asarray(color, np.float32), (n, 1))
+            t = np.asarray(tris, np.float64).reshape(-1, 3)
+            color = np.array([self.shade(p) for p in t]).reshape(-1, 3, 3)
+        self.mesh.tris(self.mat(m), tris, color, angle, mirror)
 
-    def tris(self, m, tris, want=None, color=None, mirror=True):
-        out = []
-        for t in tris:
-            a, b, c = (np.asarray(v, np.float64) for v in t)
-            n = np.cross(b - a, c - a)
-            ln = np.linalg.norm(n)
-            if ln < 1e-7:
-                continue
-            if want is not None and float(np.dot(n, want)) < 0:
-                b, c = c, b
-            out.append([a, b, c])
-        if not out:
-            return
-        if mirror:
-            flip = np.array([-1.0, 1.0, 1.0])
-            out += [[a * flip, c * flip, b * flip] for a, b, c in out]
-        self.soup.tri_list(self.mat(m), out, self._shade(out, color))
-
-    def quad(self, m, a, b, c, d, want, color=None, mirror=True):
-        self.tris(m, [[a, b, c], [a, c, d]], want, color, mirror)
-
-    def hexa(self, m, p, color=None, mirror=True):
-        """Achteck-Körper: p[0..3] unten (umlaufend), p[4..7] oben; Flächen zeigen von der Mitte weg."""
-        p = [np.asarray(v, np.float64) for v in p]
-        mid = sum(p) / 8.0
-        for f in ((0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-            q = [p[i] for i in f]
-            self.quad(m, *q, want=sum(q) / 4.0 - mid, color=color, mirror=mirror)
-
-    def box(self, m, c, size, color=None, mirror=True):
-        x, y, z = (v / 2 for v in size)
-        self.hexa(m, [(c[0] + i * x, c[1] + j * y, c[2] + k * z) for j in (-1, 1) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
-                  color, mirror)
-
-    # ------------------------------------------------------------------ Mantel: Spalten und Reihen
-    def plan_x(self, z):
-        """Halbe Breite in der Draufsicht (an der Sicke), nach vorn und hinten eingezogen, Taille in der Mitte."""
-        pts = self.s["plan"]
-        return self.hw * float(np.interp(z, [self.front_z + p[0] if p[0] >= 0 else self.rear_z + p[0] for p in pts], [p[1] for p in pts]))
-
-    def row_y(self, z):
+    # ------------------------------------------------------------------ Mantel
+    def _base_curve(self):
         s = self.s
+        ctl = [(f * self.hw, self.front_z + d) for f, d in zip(FRONT_X, s["front_curve"])]
+        pl = [(self.front_z + p[0] if p[0] >= 0 else self.rear_z + p[0], p[1] * self.hw) for p in s["plan"]]
+        plan = Curve([p[0] for p in pl], [p[1] for p in pl])
+        self.plan_x = plan
+        z0, z1 = self.front_z + s["corner_f"], self.rear_z - s["corner_r"]
+        n = max(4, int(round((z1 - z0) / 0.35)))
+        ctl += [(plan(z), z) for z in np.linspace(z0, z1, n + 1)]
+        ctl += [(f * self.hw, self.rear_z - d) for f, d in zip(FRONT_X[::-1], s["rear_curve"][::-1])]
+        pts = catmull(ctl, 24)
+        ln = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+        self.S = float(ln[-1])
+        ds = np.linspace(0, self.S, 900)
+        x, z = np.interp(ds, ln, pts[:, 0]), np.interp(ds, ln, pts[:, 1])
+        t = np.stack([np.gradient(x, ds), np.gradient(z, ds)], axis=1)
+        for _ in range(8):                          # Grundriss-Normalen etwas glätten
+            t[1:-1] = (t[:-2] + 2 * t[1:-1] + t[2:]) / 4
+        t[0], t[-1] = (1, 0), (-1, 0)
+        t /= np.linalg.norm(t, axis=1, keepdims=True)
+        self.ds, self.bx, self.bz = ds, x, z
+        self.nx, self.nz = t[:, 1].copy(), -t[:, 0]
+        self.s_front = float(np.interp(z0, z, ds))
+        self.s_rear = float(np.interp(z1, z, ds))
+        # Höhen und Rücksprünge der Reihen an jeder Stelle
+        rw = s["rows"]
         zs = [self.front_z, self.front_z + s.get("nose", 0.45), self.zf + self.arch_r + 0.1, self.zr - self.arch_r - 0.1,
               self.rear_z - s.get("tail", 0.35), self.rear_z]
-        front, cowl, mid_f, mid_r, tail, rear = (s["rows"][k] for k in ("front", "corner", "mid_f", "mid_r", "tail", "rear"))
-        return np.array([np.interp(z, zs, [front[i], cowl[i], mid_f[i], mid_r[i], tail[i], rear[i]]) for i in range(ROWS)])
+        tab = np.array([rw[k] for k in ("front", "corner", "mid_f", "mid_r", "tail", "rear")])
+        self.row_curve = Curve(zs, tab)
+        yr = np.array([self.row_curve(q) for q in z])
+        wz = self.nz ** 2
+        f = x / self.hw
+        for side, key in ((self.nz < 0, "light_slant_f"), (self.nz > 0, "light_slant_r")):
+            sl = s.get(key, 0.0) * f * f * wz * side
+            yr[:, R_CREASE] += sl
+            yr[:, R_L1] += sl * 0.9
+            yr[:, R_L2] += sl * 0.75
+        self.yr = yr
+        front = np.array(s["inset_front"])[None] * ((self.nz < 0) * wz)[:, None] + np.array(s["inset_rear"])[None] * ((self.nz >= 0) * wz)[:, None]
+        self.ir = front + np.array(s["inset_side"])[None] * (1 - wz)[:, None]
+        self.vref = (tab[2] + tab[3]) / 2
+        self.v_top = self.vref[R_TOP] - 0.045
 
-    def _columns(self):
-        s = self.s
-        d = self.detail
-        cols = []                                  # (x, z, nx, nz) am breitesten Punkt
-        depth = s["front_curve"]                   # Rücksprung der Front bei FRONT_X
-        for f, dz in zip(FRONT_X, depth):
-            cols.append([f * self.hw, self.front_z + dz])
-        z_side0 = self.front_z + s["corner_f"]     # ab hier Seite
-        side = [z_side0]
-        seg = 9 if d else 3
+    def _coef(self, i):
+        """Formtreue Kurven des Rücksprungs über die Höhe, an Schweller und Sicke gebrochen."""
+        if not hasattr(self, "_slopes"):
+            self._slopes = {}
+        if i not in self._slopes:
+            y, d = self.yr[i], self.ir[i]
+            self._slopes[i] = [(a, b, pchip_slopes(y[a:b + 1], d[a:b + 1])) for a, b in ((R_LOW, R_LIP), (R_LIP, R_CREASE), (R_CREASE, R_TOP))]
+        return self._slopes[i]
+
+    def _inset(self, i, y):
+        yr, dr = self.yr[i], self.ir[i]
+        seg = self._coef(i)
+        a, b, m = seg[0] if y < yr[R_LIP] else (seg[1] if y < yr[R_CREASE] else seg[2])
+        from car_kit import hermite
+        return hermite(yr[a:b + 1], dr[a:b + 1], m, y)
+
+    def fender(self, z, y):
+        """0..1: wie weit der Kotflügel an dieser Stelle heraussteht."""
+        best = 0.0
         for hub in (self.zf, self.zr):
-            side.append(hub - self.arch_r - 0.03)
-            for k in range(seg + 1):
-                a = math.radians(-8 + 196 * k / seg)
-                side.append(hub - self.arch_r * math.cos(a))
-            side.append(hub + self.arch_r + 0.03)
-        mid = [self.zf + self.arch_r + 0.03, self.zr - self.arch_r - 0.03]
-        if d:
-            side += [lerp(mid[0], mid[1], 0.33), lerp(mid[0], mid[1], 0.66)]
-        side.append(self.rear_z - s["corner_r"])
-        # Bogen: Endspalten knapp außerhalb liegen innen, deshalb nach Lage sortieren und zu enge Paare trennen
-        side = sorted(side)
-        clean = [side[0]]
-        for z in side[1:]:
-            if z - clean[-1] > 0.006:
-                clean.append(z)
-        self.side_z = clean
-        for z in clean:
-            cols.append([self.plan_x(z), z])
-        for f, dz in zip(FRONT_X[::-1], s["rear_curve"][::-1]):
-            cols.append([f * self.hw, self.rear_z - dz])
-        self.n_front = len(FRONT_X)
-        self.i_side0 = self.n_front
-        self.i_side1 = self.n_front + len(clean) - 1
-        self.cols = np.array(cols)
-        n = len(cols)
-        # Normalen im Grundriss
-        nrm = np.zeros((n, 2))
-        for i in range(n):
-            a, b = self.cols[max(i - 1, 0)], self.cols[min(i + 1, n - 1)]
-            t = b - a
-            v = np.array([t[1], -t[0]])
-            nrm[i] = v / max(np.linalg.norm(v), 1e-6)
-        nrm[0] = (0, -1)
-        nrm[-1] = (0, 1)
-        self.nrm = nrm
-        self.grid = np.zeros((ROWS, n, 3))
-        for i in range(n):
-            self.grid[:, i] = self._column_points(i)
+            rr = math.hypot(z - hub, max(y - self.r, 0.0)) - self.arch_r
+            best = max(best, 1.0 - float(smooth01((rr - 0.02) / self.s.get("flare_reach", 0.22))))
+        return best
 
-    def arch_y(self, z):
-        """Höhe des Radausschnitts an der Stelle z, None außerhalb."""
-        for hub in (self.zf, self.zr):
-            u = (z - hub) / self.arch_r
-            if abs(u) < 1.0:
-                return self.r + math.sqrt(1 - u * u) * self.arch_r * self.s.get("arch_flat", 1.0), abs(u), hub
-        return None
+    def shell(self, s, v):
+        g = min(max(s / self.S, 0.0), 1.0) * (len(self.ds) - 1)
+        i = min(int(g), len(self.ds) - 2)
+        t = g - i
+        x, z = lerp(self.bx[i], self.bx[i + 1], t), lerp(self.bz[i], self.bz[i + 1], t)
+        nx, nz = lerp(self.nx[i], self.nx[i + 1], t), lerp(self.nz[i], self.nz[i + 1], t)
+        if s < 0:                                   # knapp über die Mitte hinaus: gespiegelt weiter (für die Ableitung)
+            q = self.shell(-s, v)
+            return np.array([-q[0], q[1], q[2]])
+        if s > self.S:
+            q = self.shell(2 * self.S - s, v)
+            return np.array([-q[0], q[1], q[2]])
+        yr = lerp(self.yr[i], self.yr[i + 1], t)
+        y = float(np.interp(v, self.vref, yr))
+        if v > self.vref[-1]:
+            y = yr[-1] + (v - self.vref[-1])
+        elif v < self.vref[0]:
+            y = yr[0] + (v - self.vref[0])
+        d = lerp(self._inset(i, y), self._inset(i + 1, y), t)
+        w = self.fender(z, y) * nx * nx
+        off = self.s["flare"] * w - lerp(d, min(d, 0.004), w)
+        return np.array([x + nx * off, y, z + nz * off])
 
-    def _column_points(self, i):
+    def s_z(self, z):
+        return float(np.interp(z, self.bz, self.ds))
+
+    def v_y(self, s, y):
+        i = min(int(s / self.S * (len(self.ds) - 1)), len(self.ds) - 1)
+        yr = self.yr[i]
+        if y < yr[0]:
+            return self.vref[0] + (y - yr[0])
+        return float(np.interp(y, yr, self.vref))
+
+    def v_row(self, r):
+        return float(np.interp(r, range(ROWS), self.vref))
+
+    def qr(self, pts, back=False):
+        """(q, Reihe) -> (s, v); q = 0 in der Mitte, 1 an der Ecke, darüber auf der Seite (1 = Ecke, 2 = 0,5 m weiter)."""
+        out = []
+        for q, r in pts:
+            if back:
+                s = self.S - (q * (self.S - self.s_rear) if q <= 1 else (self.S - self.s_rear) + (q - 1) * 0.5)
+            else:
+                s = q * self.s_front if q <= 1 else self.s_front + (q - 1) * 0.5
+            out.append((s, self.v_row(r)))
+        return out
+
+    def zr_pts(self, pts):
+        """(z, Reihe) auf der Seite -> (s, v)."""
+        return [(self.s_z(z), self.v_row(r)) for z, r in pts]
+
+    # ------------------------------------------------------------------ Deckel
+    def _deck_setup(self):
         s = self.s
-        x, z = self.cols[i]
-        nx, nz = self.nrm[i]
-        side = self.i_side0 <= i <= self.i_side1
-        y = self.row_y(z).copy()
-        if not side:
-            f = x / self.hw
-            slant = s.get("light_slant_f" if nz < 0 else "light_slant_r", 0.0)
-            y[R_CREASE] += slant * f * f
-            y[R_L1] += slant * f * f * 0.9
-            y[R_L2] += slant * f * f * 0.75
-        wz = nz * nz
-        wx = 1.0 - wz
-        inset = np.array(s["inset_front" if nz < 0 else "inset_rear"]) * wz + np.array(s["inset_side"]) * wx
-        flare = np.zeros(ROWS)
-        a = self.arch_y(z) if side else None
-        if side:
-            # Kotflügel: über dem Rad stehen die unteren Reihen heraus, nach vorn und hinten läuft das weich aus
-            u = min(abs(z - hub) for hub in (self.zf, self.zr)) / self.arch_r
-            w = float(np.clip((1.32 - u) / 0.42, 0.0, 1.0))
-            w = w * w * (3 - 2 * w)
-            flare = np.array([1.0, 1.0, 0.66, 0.36, 0.16, 0.05, 0.0]) * s["flare"] * w
-            inset = lerp(inset, np.minimum(inset, [0, 0, 0.01, 0.01, 0.02, 0.04, 9]), w)
-        if a is not None:
-            ay, u, _hub = a
-            gap = s.get("lip", 0.045)
-            y[R_LOW] = max(ay, y[R_LOW])
-            y[R_LIP] = max(y[R_LOW] + gap, y[R_LIP] if u > 0.97 else 0)
-            y[R_TOP] = max(y[R_TOP], y[R_LIP] + 0.065)       # der Kotflügel wölbt sich notfalls über die Haubenlinie
-            room = y[R_TOP] - y[R_LIP]
-            for k, share in ((R_MID, 0.18), (R_CREASE, 0.40), (R_L1, 0.62), (R_L2, 0.80)):
-                y[k] = max(y[k], y[R_LIP] + room * share)
-        pts = np.zeros((ROWS, 3))
-        for r in range(ROWS):
-            off = flare[r] - inset[r]
-            pts[r] = (max(x + nx * off, 0.0) if i not in (0, len(self.cols) - 1) else 0.0, y[r], z + nz * off)
-        return pts
+        zc = np.linspace(self.front_z, self.rear_z, 160)
+        z0, z1 = self.front_z + s["corner_f"], self.rear_z - s["corner_r"]
+        self.v_edge = self.vref[R_TOP]
+        ws = [self.shell(self.s_z(min(max(z, z0), z1)), self.v_edge)[0] for z in zc]
+        self.w_curve = Curve(zc, ws)
+        roof = s["roof"]
+        self.z_cowl, self.z_tail = roof[0][0], roof[-1][0]
+        k = [self.front_z, self.front_z + 0.5, max(self.z_cowl, self.front_z + 0.55), min(self.z_tail, self.rear_z - 0.05), self.rear_z]
+        self.crown = Curve(k, [0.0, s["crown"] * 0.8, s["crown"], s["crown"] * 0.7, 0.0])
+        self.hood_k = Curve(DECK_K, s.get("deck_profile", [1.0, 1.0, 0.94, 1.04, 0.46, 0.0]))
+        self.top_edge = lambda z: float(self.row_curve(min(max(z, self.front_z), self.rear_z))[R_TOP])
 
-    def cell(self, r, i):
-        g = self.grid
-        return g[r, i], g[r, i + 1], g[r + 1, i + 1], g[r + 1, i]
+    def deck_y(self, x, z):
+        k = abs(x) / max(self.w_curve(z), 0.05)
+        return self.top_edge(z) + max(float(self.crown(z)), 0.0) * float(self.hood_k(min(k, 1.0)))
 
-    def want(self, i):
-        n = (self.nrm[i] + self.nrm[i + 1]) / 2
-        return np.array([n[0], 0.05, n[1]])
+    def deck(self, x, z):
+        return np.array([x, self.deck_y(x, z), z])
 
-    def region(self, r0, r1, i0, i1, m, color=None, depth=0.0, wall=None):
-        """Feld des Gitters mit eigenem Material, auf Wunsch eingelassen (Wände ringsum)."""
-        for r in range(r0, r1):
-            for i in range(i0, i1):
-                self.taken.add((r, i))
-        g = self.grid.copy()
-        if depth:
-            for i in range(i0, i1 + 1):
-                g[r0:r1 + 1, i, 0] -= self.nrm[i][0] * depth
-                g[r0:r1 + 1, i, 2] -= self.nrm[i][1] * depth
-        for r in range(r0, r1):
-            for i in range(i0, i1):
-                self.quad(m, g[r, i], g[r, i + 1], g[r + 1, i + 1], g[r + 1, i], self.want(i), color)
-        if depth and self.detail:
-            wm, wc = wall or ("plastic", DARK)
-            for i in range(i0, i1):
-                self.quad(wm, self.grid[r0, i], self.grid[r0, i + 1], g[r0, i + 1], g[r0, i], (0, 1, 0), wc)
-                self.quad(wm, self.grid[r1, i], self.grid[r1, i + 1], g[r1, i + 1], g[r1, i], (0, -1, 0), wc)
-            for i, sg in ((i0, 1), (i1, -1)):
-                if self.cols[i][0] < 0.01:
-                    continue
-                t = self.cols[min(i + 1, len(self.cols) - 1)] - self.cols[max(i - 1, 0)]
-                for r in range(r0, r1):
-                    self.quad(wm, self.grid[r, i], self.grid[r + 1, i], g[r + 1, i], g[r, i], (sg * t[0], 0, sg * t[1]), wc)
-        return g
+    def edge(self, s, w):
+        """Runde Kante zwischen Mantel (w = 0) und Deckel (w = 1)."""
+        p1 = self.shell(s, self.v_top)
+        c = self.shell(s, self.v_edge)
+        c[1] = self.deck_y(c[0], c[2])
+        if s < 0 or s > self.S:
+            q = self.edge(-s if s < 0 else 2 * self.S - s, w)
+            return np.array([-q[0], q[1], q[2]])
+        g = min(max(s / self.S, 0.0), 1.0) * (len(self.ds) - 1)
+        i = int(round(g))
+        b = self.s.get("shoulder", 0.055)
+        x2, z2 = max(c[0] - self.nx[i] * b, 0.0) if 0 < s < self.S else 0.0, c[2] - self.nz[i] * b
+        p2 = np.array([x2, self.deck_y(x2, z2), z2])
+        t = min(max(w, 0.0), 1.0)
+        q = (1 - t) ** 2 * p1 + 2 * t * (1 - t) * c + t * t * p2
+        if w != t:                                   # außerhalb gerade weiter (für die Ableitung)
+            q = q + (2 * (c - p1) * w if w < 0 else 2 * (p2 - c) * (w - 1))
+        return q
 
-    def at(self, col, row):
-        """Punkt auf dem Mantel mit gebrochener Spalte und Reihe."""
-        i = int(min(max(col, 0), len(self.cols) - 1.001))
-        r = int(min(max(row, 0), ROWS - 1.001))
-        u, v = col - i, row - r
-        g = self.grid
-        return (g[r, i] * (1 - u) + g[r, i + 1] * u) * (1 - v) + (g[r + 1, i] * (1 - u) + g[r + 1, i + 1] * u) * v
+    # ------------------------------------------------------------------ Aufbau Mantel und Deckel
+    def columns(self):
+        s = self.s
+        if self.detail:
+            f = [0, 0.20, 0.40, 0.58, 0.73, 0.88, 1.0]
+            cols = [q * self.s_front for q in f]
+            cols += [self.S - q * (self.S - self.s_rear) for q in f]
+            na = 7
+        else:
+            cols = [0.0, 0.62 * self.s_front, self.s_front, self.S, self.S - 0.62 * (self.S - self.s_rear), self.s_rear]
+            na = 4
+        for hub in (self.zf, self.zr):
+            for k in range(na + 1):
+                cols.append(self.s_z(hub - (self.arch_r + (0.12 if self.detail else 0.0)) * math.cos(math.pi * k / na)))
+        a, b = self.zf + self.arch_r + 0.12, self.zr - self.arch_r - 0.12
+        n = max(2, int(round((b - a) / 0.5))) if self.detail else 1
+        cols += [self.s_z(z) for z in np.linspace(a, b, n + 1)[1:-1]]
+        z0, z1 = self.zf - self.arch_r - 0.12, self.zr + self.arch_r + 0.12
+        if self.detail:
+            if z0 - (self.front_z + s["corner_f"]) > 0.25:
+                cols.append(self.s_z((z0 + self.front_z + s["corner_f"]) / 2))
+            if self.rear_z - s["corner_r"] - z1 > 0.25:
+                cols.append(self.s_z((z1 + self.rear_z - s["corner_r"]) / 2))
+        out = []
+        for c in sorted(cols):
+            if not out or c - out[-1] > 0.02:
+                out.append(c)
+        out[-1] = self.S
+        return out
 
-    def col_at_z(self, z):
-        zs = self.cols[self.i_side0:self.i_side1 + 1, 1]
-        return self.i_side0 + float(np.interp(z, zs, range(len(zs))))
+    def arch(self, hub, grow=0.0):
+        """Radausschnitt als Vieleck (s, v)."""
+        n = 16 if self.detail else 6
+        r = self.arch_r + grow
+        pts = [(hub - r * math.cos(math.pi * k / n), self.r + r * math.sin(math.pi * k / n)) for k in range(n + 1)]
+        pts = [(hub - r * 0.985, -0.3)] + pts + [(hub + r * 0.985, -0.3)]
+        return Polygon([(self.s_z(z), self.v_y(self.s_z(z), y)) for z, y in pts])
 
-    def seam(self, z0, z1, row0, row1, w=0.012):
-        """Senkrechte Fuge auf der Seite (dunkler Strich, 3 mm vor dem Lack), von (z0, row0) nach (z1, row1)."""
-        n = max(2, int(round((row1 - row0) * 2)))
-        pts = []
-        for k in range(n + 1):
-            t = k / n
-            c = self.col_at_z(lerp(z0, z1, t))
-            pts.append(self.at(c, lerp(row0, row1, t)) + np.array([0.003, 0, 0]))
-        for a, b in zip(pts, pts[1:]):
-            dz = np.array([0, 0, w])
-            self.quad("plastic", a, a + dz, b + dz, b, (1, 0, 0), BLACK)
+    def lines(self, region_lines, w=SEAM):
+        return unary_union([LineString(p).buffer(w / 2, cap_style=2, join_style=2) for p in region_lines])
 
-    def hseam(self, z0, z1, row, h=0.010, m="plastic", color=BLACK, off=0.003):
-        """Waagerechte Linie auf der Seite entlang einer Reihe."""
-        c0, c1 = self.col_at_z(z0), self.col_at_z(z1)
-        stops = [c0] + [float(c) for c in range(int(math.ceil(c0 + 1e-6)), int(math.floor(c1 - 1e-6)) + 1)] + [c1]
-        o = np.array([off, 0, 0])
-        up = np.array([0, h, 0])
-        for a, b in zip(stops, stops[1:]):
-            p, q = self.at(a, row) + o, self.at(b, row) + o
-            self.quad(m, p, q, q + up, p + up, (1, 0, 0), color)
-
-    # ------------------------------------------------------------------ Aufbau
     def build_shell(self):
-        s = self.s
-        self.taken = set()
-        last = len(self.cols) - 1
-        i0, i1 = self.i_side0, self.i_side1
-        low = s.get("low", "plastic")
-        self._front()
-        self._rear()
-        clad = s.get("cladding", False)
-        for i in range(last):
-            for r in range(ROWS - 1):
-                if (r, i) in self.taken:
-                    continue
-                a, b, c, d = self.cell(r, i)
-                za = (self.cols[i][1] + self.cols[i + 1][1]) / 2
-                in_arch = i0 <= i < i1 and self.arch_y(za) is not None
-                m, col = "paint", None
-                if r == R_LOW and (not in_arch or clad):
-                    m, col = ("plastic", DARK) if low == "plastic" else ("paint", None)
-                self.quad(m, a, b, c, d, self.want(i), col)
-        # Radkästen: Laibung und Rückwand
+        s, d = self.s, self.detail
+        us = self.columns()
+        self.us = us
+        v = self.vref
+        vs = [v[0], v[1], lerp(v[1], v[2], 0.55), lerp(v[2], v[3], 0.25), v[3], v[4], self.v_top] if d else [v[0], v[1], v[2], v[3], self.v_top]
+        out = lambda p: np.array([p[0] / self.hw, 0.0, p[2] / (self.L / 2)])  # noqa: E731
+        patch = Patch(self.mesh, self.shell, us, vs, out, creases=(v[R_LIP],), shade=self.shade)          # die Sicke läuft weich aus: harte Kante sähe wie zweifarbiger Lack aus
+        self.shell_patch = patch
+        dom = box(0, v[0], self.S, self.v_top)
         for hub in (self.zf, self.zr):
-            idx = [i for i in range(i0, i1 + 1) if abs(self.cols[i][1] - hub) <= self.arch_r + 0.001]
-            depth = s["tire"] + 0.16
-            ins = [self.grid[R_LOW, i] - np.array([depth, 0, 0]) for i in idx]
-            for k in range(len(idx) - 1):
-                a, b = self.grid[R_LOW, idx[k]], self.grid[R_LOW, idx[k + 1]]
-                mid = (a + b) / 2
-                self.quad("plastic", a, b, ins[k + 1], ins[k], (0, self.r - mid[1], hub - mid[2]), BLACK)
-            if not self.detail:
-                continue
-            for k in range(1, len(idx) - 1):
-                self.tris("plastic", [[ins[0], ins[k], ins[k + 1]]], (1, 0, 0), BLACK)
-        # Unterboden
-        if not self.detail:
-            return
-        ys = [0.19 + s.get("lift", 0.0)] * 2
-        x0 = self.hw - s["tire"] - 0.14
-        for za, zb, xa in ((self.front_z + 0.18, self.zf - self.arch_r, self.hw * 0.86), (self.zf - self.arch_r, self.zf + self.arch_r, x0),
-                           (self.zf + self.arch_r, self.zr - self.arch_r, self.hw * 0.95), (self.zr - self.arch_r, self.zr + self.arch_r, x0),
-                           (self.zr + self.arch_r, self.rear_z - 0.18, self.hw * 0.86)):
-            self.quad("plastic", (0, ys[0], za), (xa, ys[0], za), (xa, ys[1], zb), (0, ys[1], zb), (0, -1, 0), BLACK)
+            dom = dom.difference(self.arch(hub))
+        fld = Field(patch, dom)
+        self.fld = fld
+        axis = lambda a, b: (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6) or (abs(a[0] - self.S) < 1e-6 and abs(b[0] - self.S) < 1e-6)  # noqa: E731
+        self.axis = axis
+        self._front(fld)
+        self._rear(fld)
+        if s.get("cladding"):
+            clad = unary_union([self.arch(h, 0.055) for h in (self.zf, self.zr)])
+            fld.put(clad, self.mat("plastic"), GREY)
+        band = box(0, v[0] - 0.01, self.S, v[1] + (0.02 if s.get("cladding") else 0.0))
+        fld.put(band, self.mat("plastic"), DARK)
+        if s.get("rub") and d:
+            fld.put(Polygon(self.zr_pts([(self.zf + self.arch_r + 0.10, 2.05), (self.zr - self.arch_r - 0.10, 2.05), (self.zr - self.arch_r - 0.10, 2.42),
+                                         (self.zf + self.arch_r + 0.10, 2.42)])), self.mat("plastic"), DARK)
+        if d:
+            fld.put(self.lines(self._side_seams()), self.mat("plastic"), BLACK)
+        for z0, y0, z1, y1, m, c in s.get("bands", ()):               # Folien auf dem Mantel; z1 = None: ums Heck herum bis zur Mitte
+            ss = np.linspace(self.s_z(z0), self.S if z1 is None else self.s_z(z1), 9)
+            fld.put(Polygon([(u, self.v_y(u, y0)) for u in ss] + [(u, self.v_y(u, y1)) for u in ss[::-1]]), m, c)
+        fld.finish(self.paint)
+        self._edge_and_deck()
+        self._wells()
 
-    def _front(self):
+    def _side_seams(self):
         s = self.s
-        d = self.detail
-        n = self.n_front
-        g = s["face"]
-        # unterer Lufteinlass
-        i_in = g.get("intake", 3)
-        self.region(R_LIP, R_MID, 0, i_in, "plastic", BLACK, 0.05 if d else 0)
+        L = []
+        for z0, z1, r0, r1 in s["seams"]:
+            n = 5
+            L.append([(self.s_z(lerp(z0, z1, t)), min(self.v_row(lerp(r0, r1, t)), self.v_top + 0.01)) for t in np.linspace(0, 1, n)])
+        za, zb = s["door_low"]
+        L.append([(self.s_z(z), self.v_row(R_LIP + 0.14)) for z in np.linspace(za, zb, 6)])
+        L += [self.zr_pts(p) for p in s.get("side_lines", ())]
+        L += [self.qr(p) for p in s["face"].get("lines", [[(1.06, 3.3), (1.10, 2.4), (1.0 + (self.zf - self.arch_r - self.front_z - s["corner_f"]) / 0.5 + 0.05, 2.1)]])]
+        L += [self.qr(p, True) for p in s["back"].get("lines", [])]
+        return L
+
+    def _edge_and_deck(self):
+        s, d = self.s, self.detail
+        us = self.us
+        ws = [0.0, 0.5, 1.0] if d else [0.0, 1.0]
+        out = lambda p: np.array([p[0] / self.hw * 0.6, 1.0, p[2] / self.L])  # noqa: E731
+        ep = Patch(self.mesh, self.edge, us, ws, out, shade=self.shade)
+        ef = Field(ep, box(0, 0, self.S, 1))
+        zc, zt = self.z_cowl, self.z_tail
+        marks = []
         if d:
-            for k in range(1, 3):       # zwei Lamellen
-                row = lerp(R_LIP, R_MID, k / 3)
-                self._bar(0, i_in, row, 0.012, 0.03, "plastic", DARK)
-            # Einlass außen (Luftschlitz vor dem Rad)
-            if g.get("side_intake", True):
-                self.region(R_LIP, R_MID, 3, 4, "plastic", BLACK, 0.045)
-                self._bar(3, 4, R_LIP + 0.55, 0.012, 0.02, "paint", None)
-        # Grill
-        gi = g.get("grille", 2)
-        if gi:
-            top = g.get("grille_top", R_L2)
-            self.region(R_CREASE, top, 0, gi, "plastic", BLACK, 0.035 if d else 0)
-            if g.get("grille_low", False):
-                self.region(R_MID, R_CREASE, 0, gi, "plastic", BLACK, 0.035 if d else 0)
+            for z0, z1, _r0, r1 in s["seams"]:
+                if r1 >= 5.9:
+                    m = self.s_z(z1)
+                    ef.put(box(m - SEAM / 2, 0, m + SEAM / 2, 1), self.mat("plastic"), BLACK)
+                    marks.append(z1)
+        self._hood_edge(ef)
+        ef.finish(self.paint)
+        rim = [self.edge(u, 1.0) for u in us]
+        dom = Polygon([(p[0], p[2]) for p in rim] + [(0.0, rim[-1][2]), (0.0, rim[0][2])]).buffer(0)
+        # unter der Kabine bleibt der Deckel offen
+        bf, br = s.get("bow", (0.09, 0.05))
+        zz = np.linspace(zc + 0.16, zt - 0.14, 8)
+        hole = Polygon([(-0.1, zc - bf + 0.10), (0.35, zc - bf * 0.6 + 0.12)] + [(self.base_line(z)[0] - 0.07, z) for z in zz] + [(0.35, zt - 0.12), (-0.1, zt - 0.12)]).buffer(0)
+        dom = dom.difference(hole)
+        xs = [0.0, 0.2, 0.4, 0.58, 0.72, self.hw + 0.1] if d else [0.0, 0.45, self.hw + 0.1]
+        zs = [self.front_z - 0.1]
+        nf = 5 if d else 2
+        zs += list(np.linspace(self.front_z + 0.24, zc, nf)) + list(np.linspace(zc, zt, 6 if d else 2)[1:])
+        if self.rear_z - zt > 0.12:
+            zs += list(np.linspace(zt, self.rear_z - 0.02, max(2, int((self.rear_z - zt) / 0.12)) if d else 2)[1:])
+        zs.append(self.rear_z + 0.1)
+        dp = Patch(self.mesh, self.deck, xs, zs, (0, 1, 0), shade=self.shade)
+        self.deck_patch = dp
+        df = Field(dp, dom)
+        if d:
+            df.put(self.lines(self._deck_seams(marks)), self.mat("plastic"), BLACK)
+            for z, w in s.get("vents", ()):          # Lufthutzen auf der Haube
+                wd = self.w_curve(z)
+                df.put(rounded([(wd * 0.34, z), (wd * 0.60, z + 0.05), (wd * 0.60, z + 0.05 + w), (wd * 0.34, z + w)], 0.012), self.mat("plastic"), BLACK)
+        df.finish(self.paint)
+
+    def _hood_edge(self, ef):
+        """Vordere Haubenfuge läuft auf der Rundung."""
+        f = self.s["face"].get("hood", 0.62)
+        if self.detail and f:
+            s1 = self.s_front * f
+            ef.put(LineString([(0, 0.35), (s1 * 0.6, 0.35), (s1, 0.6), (s1 * 1.06, 1.0)]).buffer(0.0045 * 2, cap_style=2), self.mat("plastic"), BLACK)
+            self._hood_s = s1 * 1.06
+
+    def _deck_seams(self, marks):
+        s = self.s
+        L = []
+        zc, zt = self.z_cowl, self.z_tail
+        f = self.s["face"].get("hood", 0.62)
+        if f:
+            p = self.edge(self._hood_s, 1.0)
+            zs = np.linspace(p[2], zc + 0.02, 8)
+            x1 = self.w_curve(zc) * 0.875
+            L.append([(lerp(p[0], x1, float(smooth01((z - p[2]) / max(zc - p[2], 0.1) * 1.6))), z) for z in zs])
+        if self.rear_z - zt > 0.2 and not s.get("hatch"):
+            zs = np.linspace(zt + 0.03, self.rear_z - 0.09, 6)
+            L.append([(0.0, zt + 0.045), (self.w_curve(zt) * 0.70, zt + 0.035)] + [(self.w_curve(z) * 0.80, z) for z in zs[1:]] + [(self.w_curve(self.rear_z) * 0.78, self.rear_z + 0.05)])
+        for z in marks:
+            if zc < z < zt:
+                x0 = self.base_line(z)[0]
+                L.append([(x0 - 0.01, z), (self.hw + 0.05, z)])
+        return L
+
+    def _wells(self):
+        """Radkästen: umgelegte Kante, Laibung, Rückwand; dazu Unterkante und Boden."""
+        s, d = self.s, self.detail
+        depth = s["tire"] + 0.15
+        n = 16 if d else 6
+        for hub in (self.zf, self.zr):
+            r = self.arch_r
+            prof = [(hub - r * math.cos(math.pi * k / n), self.r + r * math.sin(math.pi * k / n)) for k in range(n + 1)]
+            s0, s1 = self.s_z(hub - r * 0.985), self.s_z(hub + r * 0.985)
+            prof = [(hub - r * 0.985, self.yr[int(s0 / self.S * 899)][0])] + prof + [(hub + r * 0.985, self.yr[int(s1 / self.S * 899)][0])]
+            rim = [self.shell(self.s_z(z), self.v_y(self.s_z(z), y)) for z, y in prof]
+            lip, inner = [], []
+            for p in rim:
+                q = p - np.array([0.022, 0, 0])
+                lip.append(q)
+                inner.append(np.array([p[0] - depth, p[1], p[2]]))
+            c = np.array([0, self.r, hub])
+            t0, t1 = [], []
+            for k in range(len(rim) - 1):
+                want = c - (rim[k] + rim[k + 1]) / 2
+                want[0] = 0
+                if d:
+                    t0 += facing([[rim[k], rim[k + 1], lip[k + 1]], [rim[k], lip[k + 1], lip[k]]], want)
+                a, b = (lip, inner) if d else (rim, inner)
+                t1 += facing([[a[k], a[k + 1], b[k + 1]], [a[k], b[k + 1], b[k]]], want)
             if d:
-                r0 = R_MID if g.get("grille_low", False) else R_CREASE
-                bars = g.get("bars", 3)
-                for k in range(1, bars + 1):
-                    self._bar(0, gi, lerp(r0, top, k / (bars + 1)), 0.010, 0.018, "metal" if g.get("chrome") else "plastic",
-                              SILVER if g.get("chrome") else DARK)
-        # Scheinwerfer: dunkles Gehäuse, helle Braue oben, zwei Linsen
-        li0, li1 = g.get("light", (2, n))
-        lg = self.region(R_CREASE, R_L1, li0, li1, "plastic", PIANO, 0.02 if d else 0)
-        self.region(R_L1, R_L2, li0, li1 + (1 if g.get("wrap", False) else 0), "light_front", BROW, 0.0)
+                self.add("plastic" if s.get("cladding") else "paint", t0, GREY if s.get("cladding") else (0.55, 0.55, 0.55))
+                w = [facing([[inner[0], inner[k], inner[k + 1]]], (1, 0, 0))[0] for k in range(1, len(inner) - 1)]
+                self.add("plastic", w, BLACK, 0)
+            self.add("plastic", t1, BLACK, 60)
+        # Unterkante nach innen und Boden
+        skip = [(self.zf - self.arch_r, self.zf + self.arch_r), (self.zr - self.arch_r, self.zr + self.arch_r)]
+        t = []
+        for a, b in zip(self.us, self.us[1:]):
+            p, q = self.shell(a, self.vref[0]), self.shell(b, self.vref[0])
+            if any(z0 - 0.02 < (p[2] + q[2]) / 2 < z1 + 0.02 for z0, z1 in skip) or not d:
+                continue
+            i, j = (int(round(v / self.S * 899)) for v in (a, b))
+            pi = p - np.array([self.nx[i], 0, self.nz[i]]) * 0.16 + (0, 0.03, 0)
+            qi = q - np.array([self.nx[j], 0, self.nz[j]]) * 0.16 + (0, 0.03, 0)
+            pi[0], qi[0] = max(pi[0], 0), max(qi[0], 0)
+            t += facing([[p, q, qi], [p, qi, pi]], (0, -1, 0))
+        if t:
+            self.add("plastic", t, BLACK, 0)
+        y = self.vref[0] + 0.03 + s.get("lift", 0.0) * 0.4
+        x0 = self.hw - s["tire"] - 0.13
+        t = []
+        for za, zb, xa in ((self.front_z + 0.16, self.zf - self.arch_r, self.hw * 0.86), (self.zf - self.arch_r, self.zf + self.arch_r, x0),
+                           (self.zf + self.arch_r, self.zr - self.arch_r, self.hw * 0.93), (self.zr - self.arch_r, self.zr + self.arch_r, x0),
+                           (self.zr + self.arch_r, self.rear_z - 0.14, self.hw * 0.86)):
+            t += facing([[(0, y, za), (xa, y, za), (xa, y, zb)], [(0, y, za), (xa, y, zb), (0, y, zb)]], (0, -1, 0))
+        self.add("plastic", t, BLACK, 0)
+
+    # ------------------------------------------------------------------ Gesicht
+    def disc(self, patch, s, v, r, seg=10):
+        """Kreis in (s, v), grob auf Meter bezogen (die Reihen sind vorn enger als in `vref`)."""
+        i = min(int(s / self.S * 899), 899)
+        dy = abs(self.shell(s, v + 0.02)[1] - self.shell(s, v - 0.02)[1]) / 0.04
+        k = 1.0 / max(dy, 0.2)
+        del i
+        return Polygon([(s + r * math.cos(2 * math.pi * j / seg), v + r * k * math.sin(2 * math.pi * j / seg)) for j in range(seg)])
+
+    def bowl(self, fld, s, v, r, depth=0.03, lens=LENS, m="light_front"):
+        """Scheinwerfer-Topf: Loch im Gehäuse, heller Kegel, gewölbte Linse."""
+        ring = self.disc(None, s, v, r)
+        got = fld.put(ring, None, None)
+        if got.area < ring.area * 0.7:
+            return
+        pt = fld.patch
+        rim = [pt.lift(a, b) for a, b in np.array(ring.exterior.coords)[:-1]]
+        n = pt.normal(s, v)
+        c = sum(rim) / len(rim)
+        ax = unit(n * np.array([0.35, 0.2, 1.0]))          # der Topf zeigt nach vorn, nicht quer
+        inner = [c - ax * depth + (p - c) * 0.72 for p in rim]
+        t = []
+        for a, b, a1, b1 in zip(rim, rim[1:] + rim[:1], inner, inner[1:] + inner[:1]):
+            t += facing([[a, b, b1], [a, b1, a1]], c + ax * 0.05 - (a + b) / 2)
+        self.add("metal", t, (0.55, 0.57, 0.62), 60)
+        dome = [c - ax * depth * 0.45 + (p - c) * 0.40 for p in rim]
+        tip = c - ax * depth * 0.10
+        t = []
+        for a, b, a1, b1 in zip(inner, inner[1:] + inner[:1], dome, dome[1:] + dome[:1]):
+            t += facing([[a, b, b1], [a, b1, a1]], ax)
+        for a, b in zip(dome, dome[1:] + dome[:1]):
+            t += facing([[a, b, tip]], ax)
+        self.add(m, t, lens, 80)
+
+    def mesh_in(self, region, off, kind, n, color, m="plastic"):
+        """Muster in einer eingelassenen Öffnung: waagerechte Rippen, Gitter oder senkrechte Stäbe, als Leisten auf der Fläche."""
+        pt = self.shell_patch
+        x0, y0, x1, y1 = region.bounds
+        L = []
+        if kind in ("bars", "grid"):
+            L += [LineString([(x0 - 0.1, lerp(y0, y1, k / (n + 1))), (x1 + 0.1, lerp(y0, y1, k / (n + 1)))]) for k in range(1, n + 1)]
+        if kind in ("slats", "grid"):
+            m2 = max(2, int((x1 - x0) / (0.055 if kind == "slats" else 0.10)))
+            L += [LineString([(x0 + (x1 - x0) * (k - 0.5) / m2, y0 - 0.1), (x0 + (x1 - x0) * (k - 0.5) / m2, y1 + 0.1)]) for k in range(1, m2 + 1)]
+        if kind == "mesh":
+            st = (y1 - y0) / n
+            k = -int((y1 - y0) / st) - 1
+            while x0 + k * st * 1.6 < x1:
+                a = x0 + k * st * 1.6
+                L.append(LineString([(a, y0), (a + (y1 - y0) * 1.6, y1)]))
+                L.append(LineString([(a, y1), (a + (y1 - y0) * 1.6, y0)]))
+                k += 1
+        for ln in L:
+            g = ln.intersection(region)
+            for part in (g.geoms if hasattr(g, "geoms") else [g]):
+                if part.is_empty or part.geom_type != "LineString" or part.length < 0.03:
+                    continue
+                c = np.array(part.coords)
+                k = max(1, int(round(part.length / 0.22)))
+                p = [lerp(c[0], c[-1], j / k) for j in range(k + 1)]
+                pt.ribbon(self.mat(m), p, 0.013 if kind != "mesh" else 0.007, color, off)
+
+    def _front(self, fld):
+        s, d = self.s, self.detail
+        g = s["face"]
+        axis = self.axis
+        opening = lambda pts, r: rounded([(-0.2 if a == 0 else a, b) for a, b in self.qr(pts)], r)  # noqa: E731
+        # Leuchten zuerst: Sie schneiden den Grill
+        lamp = rounded(self.qr(g["lamp"]), 0.012 if d else 0)
         if d:
-            for col in g.get("lenses", (2.5, 3.5)):
-                i = int(col)
-                p = [lerp(lerp(lg[R_CREASE, i], lg[R_CREASE, i + 1], u), lerp(lg[R_L1, i], lg[R_L1, i + 1], u), v)
-                     for u, v in ((0.2, 0.18), (0.8, 0.18), (0.8, 0.86), (0.2, 0.86))]
-                o = np.array([self.nrm[i][0], 0, self.nrm[i][1]]) * 0.008
-                self.quad("light_front", *(q + o for q in p), want=self.want(i), color=LENS)
-            # Kennzeichen vorn
-            y = (self.grid[R_MID, 0, 1] + self.grid[R_CREASE, 0, 1]) / 2 if not g.get("grille_low") else self.grid[R_MID, 0, 1]
-            zf = self.grid[R_MID, 0, 2] - 0.012
-            self._plate(y, zf, -1)
+            for q, r, rad in g.get("bowls", ()):
+                (a, b), = self.qr([(q, r)])
+                self.bowl(fld, a, b, rad)
+            for pts, w in g.get("drl", ()):
+                fld.put(LineString(self.qr(pts)).buffer(w / 2, cap_style=2, join_style=2).intersection(lamp.buffer(0.001)), MATS["light_front"], DRL)
+            for pts, w in g.get("blink", ()):
+                fld.put(LineString(self.qr(pts)).buffer(w / 2, cap_style=2, join_style=2).intersection(lamp.buffer(0.001)), self.mat("gloss"), AMBER)
+            fld.put(lamp, self.mat("gloss"), PIANO)
+            fld.put(lamp.buffer(0.004, join_style=2), self.mat("plastic"), BLACK)
+        else:
+            fld.put(lamp, MATS["light_front"], (0.6, 0.62, 0.66))
+        for key, dep in (("grille", 0.04), ("intake", 0.05), ("side_intake", 0.045)):
+            if key not in g:
+                continue
+            reg = opening(g[key], 0.018 if d else 0)
+            if d:
+                fr = g.get(key + "_frame")
+                if fr:
+                    m, c, w = fr
+                    ring = reg.buffer(w, join_style=2).difference(reg)
+                    fld.put(ring, self.mat(m), c)
+                got = fld.put(reg, self.mat("plastic"), BLACK, -dep, (self.mat("plastic"), DARK, axis))
+                kind, n, m, c = g.get(key + "_fill", ("bars", 3, "plastic", GREY))
+                self.mesh_in(got, -dep * 0.35, kind, n, c, m)
+            else:
+                fld.put(reg, self.mat("plastic"), BLACK)
+        if d:
+            for pts, m, c in g.get("inserts", ()):
+                fld.put(opening(pts, 0.008), self.mat(m), c)
+            q, r, rad = g.get("badge", (0, 0, 0))
+            if rad:                                  # Zeichen ohne Marke: schlichter Ring
+                p = self.shell(0, self.v_row(r))
+                n = self.shell_patch.normal(0, self.v_row(r))
+                self.mesh.tris(MATS["metal"], [[p + n * 0.012 + self._z_turn(v, n) for v in t] for t in
+                                               revolve([(0.0, rad), (0.006, rad * 0.88), (0.0, rad * 0.62)], 12, "z", side=-1.0, inward=True)], SILVER, 50)
+            py = self.v_row(g.get("plate", 2.45))
+            p = self.shell(0, py)
+            zmin = min(self.shell(0, py + o)[2] for o in (-0.05, 0.0, 0.05))
+            self._plate(p[1], zmin - 0.008, -1)
+            for q, r in g.get("sensors", ((0.38, 2.2), (0.93, 2.35))):
+                (a, b), = self.qr([(q, r)])
+                self._sensor(a, b)
+
+    def _z_turn(self, v, n):
+        """Dreht einen um die z-Achse gebauten Punkt so, dass +/-z nach n zeigt (nur Neigung um x)."""
+        a = math.atan2(n[1], -n[2])
+        c, sn = math.cos(a), math.sin(a)
+        return np.array([v[0], v[1] * c - v[2] * sn, v[1] * sn + v[2] * c])
+
+    def _sensor(self, a, b):
+        pt = self.shell_patch
+        n = pt.normal(a, b)
+        c = pt.lift(a, b, 0.002)
+        u = unit(np.cross((0, 1, 0), n))
+        v = np.cross(n, u)
+        ring = [c + (u * math.cos(k * math.tau / 6) + v * math.sin(k * math.tau / 6)) * 0.011 for k in range(6)]
+        self.add("plastic", facing([[ring[0], ring[k], ring[k + 1]] for k in range(1, 5)], n), GREY, 0)
 
     def _plate(self, y, z, sg):
+        if self.s.get("no_plate"):
+            return
+        self._plate_at(y, z, sg)
+
+    def _plate_at(self, y, z, sg):
         """Kennzeichen: dunkler Halter, helles Schild, blaues Feld, angedeutete Zeichen (kein lesbarer Text). `sg`: +1 hinten, −1 vorn."""
-        self.box("plastic", (0, y, z), (0.53, 0.125, 0.014), DARK, mirror=False)
-        self.box("plastic", (0, y, z + sg * 0.008), (0.50, 0.105, 0.010), PLATE, mirror=False)
-        zf = z + sg * 0.0145
+        self.add("plastic", rbox((0, y, z), (0.545, 0.128, 0.022), 0.006), DARK, 30, False)
+        zf = z + sg * 0.0125
 
-        def field(x0, x1, h, color):
-            self.quad("plastic", (x0 * sg, y - h, zf), (x1 * sg, y - h, zf), (x1 * sg, y + h, zf), (x0 * sg, y + h, zf), (0, 0, sg), color, mirror=False)
+        def field(x0, x1, h, color, o=0.0, y0=0.0):
+            zz = zf + sg * o
+            self.add("plastic", facing([[(x0 * sg, y + y0 - h, zz), (x1 * sg, y + y0 - h, zz), (x1 * sg, y + y0 + h, zz)],
+                                        [(x0 * sg, y + y0 - h, zz), (x1 * sg, y + y0 + h, zz), (x0 * sg, y + y0 + h, zz)]], (0, 0, sg)), color, 0, False)
 
-        field(-0.25, -0.215, 0.05, PLATE_BLUE)
-        for x in (-0.17, -0.02, 0.06, 0.13, 0.20):
-            field(x - 0.022, x + 0.018, 0.031, BLACK)
+        field(-0.215, 0.255, 0.052, PLATE)
+        field(-0.255, -0.215, 0.052, PLATE_BLUE)
+        for x in (-0.17, -0.02, 0.055, 0.125, 0.195):
+            field(x - 0.022, x + 0.018, 0.031, BLACK, 0.0012)
 
-    def _bar(self, i0, i1, row, h, out, m, color):
-        """Schmale Leiste quer über ein Feld der Maske (steht `out` hinter der Oberfläche)."""
-        for i in range(i0, i1):
-            p, q = self.at(i, row), self.at(i + 0.999, row)
-            for v, k in ((p, i), (q, i + 1)):
-                v[0] -= self.nrm[k][0] * out
-                v[2] -= self.nrm[k][1] * out
-            u = np.array([0, h, 0])
-            self.quad(m, p - u, q - u, q + u, p + u, self.want(i), color)
-
-    def _rear(self):
-        s = self.s
-        d = self.detail
-        t = s["back"]
-        last = len(self.cols) - 1
-        n = self.n_front
-        # Diffusor
-        self.region(R_LOW, R_LIP, last - (n - 1), last, "plastic", DARK, 0.0)
-        if t.get("diffuser", True):
-            self.region(R_LIP, R_MID, last - 3, last, "plastic", DARK, 0.05 if d else 0)
-            if d:
-                for x in t.get("fins", (0.12, 0.34)):
-                    z = self.rear_z - s["inset_rear"][R_LIP]
-                    self.box("plastic", (x, (self.grid[R_LOW, last, 1] + self.grid[R_MID, last, 1]) / 2, z - 0.05),
-                             (0.018, self.grid[R_MID, last, 1] - self.grid[R_LOW, last, 1] - 0.02, 0.12), BLACK)
-        # Rückleuchten: außen Leuchte über zwei Reihen, um die Ecke gezogen; auf Wunsch Lichtband
-        lo = t.get("light", 3)                     # Spalten von der Mitte nach außen, ab der die Leuchte beginnt
-        a, b = last - n - (1 if t.get("wrap", True) else 0), last - lo
-        self.region(R_CREASE, R_L1, a, b, "plastic" if t.get("split", False) else "light_rear", PIANO if t.get("split", False) else RED_DARK)
-        self.region(R_L1, R_L2, a, b, "light_rear", RED)
-        if t.get("tall", False):
-            self.region(R_L2, R_TOP, a, b, "light_rear", RED_DARK)
-        if t.get("band", False):
-            self.region(R_L1, R_L2, b, last, "light_rear", RED)
-            self.region(R_CREASE, R_L1, b, last, "plastic", PIANO)
+    # ------------------------------------------------------------------ Heck
+    def _rear(self, fld):
+        s, d = self.s, self.detail
+        g = s["back"]
+        reg = lambda pts, r=0.0: rounded([(self.S + 0.2 if abs(a - self.S) < 1e-9 else a, b) for a, b in self.qr(pts, True)], r if d else 0)  # noqa: E731
+        lamp = unary_union([reg(p, 0.012) for p in g["lamp"]])
         if d:
-            y = lerp(self.grid[R_MID, last, 1], self.grid[R_CREASE, last, 1], 0.5)
-            zc = max(self.grid[R_MID, last, 2], self.grid[R_CREASE, last, 2]) + 0.008
-            self._plate(y, zc, 1)
-            for x in t.get("exhaust", (0.55,)):
-                y = lerp(self.grid[R_LOW, last, 1], self.grid[R_MID, last, 1], 0.42)
-                z = self.rear_z - s["inset_rear"][R_LIP] * 0.5
-                self._pipe(x, y, z, t.get("pipe_r", 0.042))
+            for pts, c in g.get("cells", ()):
+                m = "gloss" if c == "reverse" or c == "amber" else "light_rear"
+                fld.put(reg(pts, 0.004).intersection(lamp), self.mat(m), {"reverse": REVERSE, "amber": AMBER, "lit": RED_LIT, "dark": RED_DARK}[c])
+            for pts, w in g.get("strips", ()):
+                fld.put(LineString([(self.S + 0.05 if abs(a - self.S) < 1e-9 else a, b) for a, b in self.qr(pts, True)]).buffer(w / 2, cap_style=2, join_style=2)
+                        .intersection(lamp), MATS["light_rear"], RED_LIT)
+            fld.put(lamp, MATS["light_rear"], RED)
+        else:
+            fld.put(lamp, MATS["light_rear"], RED)
+        if "band" in g:
+            fld.put(reg(g["band"], 0.004), self.mat("gloss"), PIANO)
+        if "lower" in g:                             # Diffusor
+            low = fld.put(reg(g["lower"], 0.02), self.mat("plastic"), DARK, -0.03 if d else 0.0, (self.mat("plastic"), DARK, self.axis) if d else None)
+            if d:
+                y0, y1 = self.v_row(0.1), self.v_row(g.get("fin_top", 1.7))
+                for x in g.get("fins", (0.12, 0.34)):
+                    p0, p1 = self.shell(self.S - x, y0), self.shell(self.S - x, y1)
+                    self.add("plastic", plain_box((x, (p0[1] + p1[1]) / 2, min(p0[2], p1[2]) - 0.03), (0.016, p1[1] - p0[1], 0.11)), GREY, 0)
+                del low
+        if not d:
+            return
+        if "plate_field" in g:                       # Mulde für das Kennzeichen
+            fld.put(reg(g["plate_field"], 0.02), self.paint, (0.36, 0.36, 0.36), -0.022, (self.paint, (0.26, 0.26, 0.26), self.axis))
+        r = g.get("plate", 2.6)
+        zc = max(self.shell(self.S, self.v_row(r) + o)[2] for o in (-0.05, 0, 0.05)) + (0.010 if "plate_field" not in g else -0.008)
+        self._plate(self.shell(self.S, self.v_row(r))[1], zc, 1)
+        for q, r in g.get("sensors", ((0.42, 1.75), (0.90, 1.9))):
+            (a, b), = self.qr([(q, r)], True)
+            self._sensor(a, b)
+        for x in g.get("exhaust", (0.55,)):
+            y = float(self.shell(self.S - x, self.v_row(g.get("pipe_row", 0.75)))[1])
+            z = float(self.shell(self.S - x, self.v_row(1.0))[2])
+            self._pipe(x, y, z + 0.024, g.get("pipe_r", 0.042))
+        for x0, x1, r0 in g.get("grip", ()):          # Griffleiste der Klappe
+            pt = self.shell_patch
+            pt.ribbon(self.mat("metal" if s.get("trim") == "chrome" else "gloss"), [(self.S - x0, self.v_row(r0)), (self.S - x1, self.v_row(r0))], 0.022,
+                      SILVER if s.get("trim") == "chrome" else PIANO, 0.012, thick=0.014)
 
-    def _pipe(self, x, y, z, r, seg=8):
-        ring = [(math.cos(2 * math.pi * k / seg), math.sin(2 * math.pi * k / seg)) for k in range(seg)]
-        for k in range(seg):
-            (c0, s0), (c1, s1) = ring[k], ring[(k + 1) % seg]
-            out0 = [(x + c * r, y + s * r) for c, s in ((c0, s0), (c1, s1))]
-            in0 = [(x + c * r * 0.78, y + s * r * 0.78) for c, s in ((c0, s0), (c1, s1))]
-            want = (c0 + c1, s0 + s1, 0)
-            self.quad("metal", (*out0[0], z - 0.16), (*out0[1], z - 0.16), (*out0[1], z), (*out0[0], z), want, SILVER)
-            self.quad("metal", (*out0[0], z), (*out0[1], z), (*in0[1], z), (*in0[0], z), (0, 0, 1), SILVER)
-            self.tris("plastic", [[(x, y, z - 0.03), (*in0[0], z - 0.03), (*in0[1], z - 0.03)]], (0, 0, 1), BLACK)
-
-    # ------------------------------------------------------------------ Deckel (Haube, Schulter, Heck)
-    def deck_y(self, z, k, edge_y):
-        """Höhe der Deckfläche bei Anteil k der Breite: Wölbung, dazu die Haubensicke."""
-        s = self.s
-        c = float(np.interp(z, [self.front_z, self.front_z + 0.5, self.cowl(0)[2], self.tail_base()[2], self.rear_z],
-                            [0.0, s["crown"] * 0.8, s["crown"], s["crown"] * 0.7, 0.0]))
-        prof = float(np.interp(k, DECK_K, s.get("deck_profile", [1.0, 1.0, 0.92, 1.12, 0.42, 0.0])))
-        return edge_y + c * prof
-
-    def cowl(self, _k):
-        z, y = self.s["roof"][0]
-        return np.array([0, y, z])
-
-    def tail_base(self):
-        z, y = self.s["roof"][-1]
-        return np.array([0, y, z])
-
-    def build_deck(self):
-        g = self.grid[R_TOP]
-        i0, i1 = self.i_side0, self.i_side1
-        zc, zt = self.cowl(0)[2], self.tail_base()[2]
-        rows = []
-        keep = list(range(i0, i1 + 1))
-        for i in keep:
-            edge = g[i]
-            rows.append([np.array([k * edge[0], self.deck_y(edge[2], k, edge[1]), edge[2]]) for k in DECK_K])
-        up = np.array([0, 1.0, 0])
-        vent = self.s.get("vents", False)
-
-        def cells(a, b, za, zb):
-            for k in range(len(DECK_K) - 1):
-                inside = k < 3 and za > zc + 0.12 and zb < zt - 0.12
-                if inside:
-                    continue                     # liegt unter der Kabine
-                self.quad("paint", a[k], a[k + 1], b[k + 1], b[k], up)
-
-        n = self.n_front
-        # vorn und hinten: Streifen zwischen Maske und erstem Querschnitt
-        for face, sec in (([g[i] for i in range(n)], rows[0]), ([g[len(self.cols) - 1 - i] for i in range(n)], rows[-1])):
-            for k in range(n - 1):
-                self.quad("paint", face[k], face[k + 1], sec[k + 1], sec[k], up)
-            self.tris("paint", [[face[n - 1], sec[n], sec[n - 1]]], up)
-        for a, b in zip(rows, rows[1:]):
-            cells(a, b, a[0][2], b[0][2])
-        self.deck_rows = rows
-        if self.detail:
-            self._deck_lines(rows, zc, zt, vent)
-
-    def _deck_point(self, z, k):
-        rows = self.deck_rows
-        zs = [r[0][2] for r in rows]
-        j = int(np.clip(np.searchsorted(zs, z) - 1, 0, len(zs) - 2))
-        t = (z - zs[j]) / (zs[j + 1] - zs[j])
-        kk = float(np.interp(k, DECK_K, range(len(DECK_K))))
-        a = int(min(kk, len(DECK_K) - 1.001))
-        u = kk - a
-        p = rows[j][a] * (1 - u) + rows[j][a + 1] * u
-        q = rows[j + 1][a] * (1 - u) + rows[j + 1][a + 1] * u
-        return p * (1 - t) + q * t
-
-    def _deck_strip(self, path, w, across, m="plastic", color=BLACK, off=0.005):
-        """Dunkler Strich auf dem Deckel entlang von (z, k)-Punkten; `across`: Breite quer (x) oder längs (z)."""
-        pts = [self._deck_point(z, k) + np.array([0, off, 0]) for z, k in path]
-        dv = np.array([w, 0, 0]) if across == "x" else np.array([0, 0, w])
-        for a, b in zip(pts, pts[1:]):
-            self.quad(m, a, a + dv, b + dv, b, (0, 1, 0), color)
-
-    def _deck_lines(self, rows, zc, zt, vent):
-        z0, z1 = rows[0][0][2], rows[-1][0][2]
-        # Fuge der Haube, längs
-        zs = [r[0][2] for r in rows if z0 <= r[0][2] < zc]
-        self._deck_strip([(z, 0.91) for z in zs + [zc]], -0.009, "x")
-        if z1 - zt > 0.25 and not self.s.get("hatch", False):
-            zs = [zt + 0.02] + [r[0][2] for r in rows if zt + 0.02 < r[0][2]]
-            self._deck_strip([(z, 0.91) for z in zs], -0.009, "x")
-        if vent:                                 # Lufthutzen auf der Haube
-            for z in (lerp(z0, zc, 0.50), lerp(z0, zc, 0.60)):
-                self._deck_strip([(z, 0.30), (z + 0.03, 0.62)], 0.035, "z", off=0.006)
+    def _pipe(self, x, y, z, r, seg=12):
+        self.add("metal", revolve([(-0.16, r * 0.96), (0.0, r), (0.004, r * 0.9), (-0.05, r * 0.82)], seg, "z", (x, y, z), inward=True), SILVER, 40)
+        self.add("plastic", revolve([(-0.05, r * 0.85), (-0.05, 0.0)], seg, "z", (x, y, z), inward=True), BLACK, 0)
 
     # ------------------------------------------------------------------ Kabine
     def base_line(self, z):
-        """Fußpunkt der Kabinenseite auf dem Deckel (x, y)."""
-        i = self.col_at_z(z)
-        e = self.at(i, R_TOP)
-        k = self.s["cabin_k"]
-        zt = self.tail_base()[2]
-        if z > zt - 0.9 and "cabin_k_rear" in self.s:
-            k = lerp(k, self.s["cabin_k_rear"], np.clip((z - (zt - 0.9)) / 0.9, 0, 1))
-        return e[0] * k, self.deck_y(z, k, e[1])
+        """Fußpunkt der Kabinenseite auf dem Deckel (x, y); ohne die Beulen der Kotflügel."""
+        s = self.s
+        e = float(self.plan_x(z)) - s["inset_side"][R_TOP]
+        k = s["cabin_k"]
+        zt = self.z_tail
+        if "cabin_k_rear" in s:
+            k = lerp(k, s["cabin_k_rear"], float(smooth01((z - (zt - 0.95)) / 0.95)))
+        return e * k, self.deck_y(e * k, z)
 
     def cab_x(self, z, y):
         bx, by = self.base_line(z)
-        tumble = self.s["tumble"]
-        return bx - max(y - by, -0.05) * tumble
+        h = max(y - by, -0.06)
+        full = max(self.y_roof - by, 0.2)
+        u = min(max(h / full, 0.0), 1.0)
+        return bx - h * self.s["tumble"] + self.s.get("bulge", 0.014) * 4 * u * (1 - u)
 
-    def side_pt(self, z, y, off=0.0):
-        return np.array([self.cab_x(z, y) + off, y, z])
+    def side(self, z, y):
+        return np.array([self.cab_x(z, y), y, z])
 
-    def _tri_poly(self, poly):
-        """Dreiecke (z, y) eines shapely-Polygons mit Löchern."""
-        out = []
-        polys = poly.geoms if isinstance(poly, MultiPolygon) else [poly]
-        for p in polys:
-            if p.is_empty or p.geom_type != "Polygon" or p.area < 1e-4:
-                continue
-            rings = [np.array(p.exterior.coords)[:-1]] + [np.array(h.coords)[:-1] for h in p.interiors]
-            verts = np.concatenate(rings)
-            ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
-            idx = earcut.triangulate_float64(verts[:, :2].astype(np.float64), ends)
-            out += [verts[idx[k:k + 3]] for k in range(0, len(idx), 3)]
-        return out
+    def _profile(self):
+        """Seitenprofil mit runden Übergängen als Kurve über die Bogenlänge t."""
+        s = self.s
+        roof = [np.array(p, np.float64) for p in s["roof"]]
+        self.y_roof = max(p[1] for p in roof)
+        roof[0][1] = self.base_line(roof[0][0])[1] - 0.004
+        roof[-1][1] = self.base_line(roof[-1][0])[1] - 0.004
+        rad = s.get("roof_round", 0.20)
+        pts = [roof[0]]
+        marks = [0]
+        for a, b, c in zip(roof, roof[1:], roof[2:]):
+            la, lc = np.linalg.norm(b - a), np.linalg.norm(c - b)
+            k = min(0.48 * la, 0.48 * lc, rad)
+            p, q = b + (a - b) / la * k, b + (c - b) / lc * k
+            for j in range(9):
+                t = j / 8
+                pts.append((1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q)
+            marks.append(len(pts) - 5)
+        pts.append(roof[-1])
+        marks.append(len(pts) - 1)
+        pts = np.array(pts)
+        ln = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+        self.pt, self.pz, self.py = ln, pts[:, 0], pts[:, 1]
+        self.t_node = [float(ln[m]) for m in marks]
+        self.T = float(ln[-1])
+        self.t_flat0 = float(ln[1])                  # bis hier ist die Frontscheibe gerade
+        self.t_flat1 = float(ln[-2])                 # ab hier die Heckscheibe
+        n = len(roof)
+        bf, br = s.get("bow", (0.09, 0.05))
+        cr = s.get("roof_crown", 0.035)
+        tn = self.t_node
+        self.bow = Curve(tn, [-bf, -bf * 0.55] + [0.0] * (n - 4) + [br * 0.5, br])
+        self.arc = Curve(tn, [0.0] + [cr] * (n - 2) + [0.0])
 
-    def side_poly(self, m, poly, color=None, off=0.0):
-        self.tris(m, [[self.side_pt(v[0], v[1], off) for v in t] for t in self._tri_poly(poly)], (1, 0.2, 0), color)
+    def prof(self, t):
+        if t <= 0:
+            return self.pz[0] + t * 0.8, self.py[0] + t * 0.5
+        if t >= self.T:
+            d = t - self.T
+            v = unit((self.pz[-1] - self.pz[-2], self.py[-1] - self.py[-2]))
+            return self.pz[-1] + v[0] * d, self.py[-1] + v[1] * d
+        return float(np.interp(t, self.pt, self.pz)), float(np.interp(t, self.pt, self.py))
+
+    def half(self, t):
+        return self.cab_x(*self.prof(t))
+
+    def roof(self, t, x):
+        z, y = self.prof(t)
+        X = self.half(t)
+        f = min(abs(x) / X, 1.2)
+        c = 1 - f * f
+        zz, yy = z + float(self.bow(t)) * c, y + float(self.arc(t)) * c
+        for tn, t0, sg in ((0.0, self.t_flat0, 1), (self.T, self.t_flat1, -1)):       # Fuß der Scheiben liegt auf dem Deckel
+            u = (t0 - t) * sg / abs(t0 - tn)
+            if u > 0:
+                zf, yf = self.prof(tn)
+                z1 = zf + float(self.bow(tn)) * c
+                fx = f * self.half(tn)
+                yy += (self.deck_y(fx, z1) - 0.008 - yf - float(self.arc(tn)) * c) * min(u, 1.0) ** 2
+        return np.array([x, yy, zz])
+
+    def rail(self, t, w):
+        """Runde Kante zwischen Seitenwand (w = 0) und Dachfläche (w = 1)."""
+        a, b = self.fil
+        z, y = self.prof(t)
+        X = self.cab_x(z, y)
+        c = np.array([X, y, z])
+        p1 = self.side(*self._in(t, a))
+        p2 = self.roof(t, X - b)
+        k = min(max(w, 0.0), 1.0)
+        q = (1 - k) ** 2 * p1 + 2 * k * (1 - k) * c + k * k * p2
+        if w != k:
+            q = q + (2 * (c - p1) * w if w < 0 else 2 * (p2 - c) * (w - 1))
+        return q
+
+    def _in(self, t, a):
+        """Punkt der Profilkurve, um a nach innen gerückt (z, y)."""
+        z0, y0 = self.prof(max(t - 0.02, 0.0))
+        z1, y1 = self.prof(min(t + 0.02, self.T))
+        d = unit((z1 - z0, y1 - y0))
+        z, y = self.prof(t)
+        return z + d[1] * a, y - d[0] * a
 
     def build_cabin(self):
+        s, d = self.s, self.detail
+        self._profile()
+        self.fil = (0.022, 0.034)
+        f0, f1 = self.t_flat0, self.t_flat1
+        if d:
+            ts = list(np.linspace(0, f0, 4)) + list(np.linspace(f0, 2 * self.t_node[1] - f0, 4)[1:])
+            mid0, mid1 = 2 * self.t_node[1] - f0, 2 * self.t_node[-2] - f1
+            ts += list(np.linspace(mid0, mid1, max(3, int(round((mid1 - mid0) / 0.38)) + 1))[1:]) + list(np.linspace(mid1, f1, 4)[1:]) + list(np.linspace(f1, self.T, 4)[1:])
+        else:
+            ts = [0.0, self.t_node[1]] + list(np.linspace(self.t_node[1], self.t_node[-2], 3)[1:]) + [self.T]
+        ts = sorted(set(round(t, 5) for t in ts))
+        ts = [t for k, t in enumerate(ts) if k == 0 or t - ts[k - 1] > 0.004]
+        self.ts = ts
+        roof_m = (self.mat("gloss"), PIANO) if s.get("roof_black") else (self.paint, None)
+        # Dachfläche mit Scheiben
+        b = self.fil[1]
+        xmax = max(self.half(t) for t in ts)
+        xs = [0.0, 0.2, 0.42, xmax * 0.84, xmax + 0.1] if d else [0.0, 0.45, xmax + 0.1]
+        rp = Patch(self.mesh, self.roof, ts, xs, lambda p: np.array([0, 1.0, 0.35 * p[2] / self.L * 4]), shade=self.shade)
+        self.roof_patch = rp
+        dom = Polygon([(ts[0], 0)] + [(t, self.half(t) - b) for t in ts] + [(ts[-1], 0)])
+        rf = Field(rp, dom)
+        t0, t1 = s.get("screen", (0.05, 0.95))
+        L0 = f0
+        q0, q1 = L0 * t0 / 0.95, L0 * min(t1 / 0.95, 1.0) + 0.02
+        rim = 0.035
+
+        def screen(a, c, inset):
+            aa = np.linspace(a, c, 5)
+            return rounded([(a, -0.3)] + [(t, self.half(t) - inset) for t in aa] + [(c, -0.3)], 0.045 if d else 0)
+
+        front = screen(q0, q1, b + rim)
+        if d:
+            rf.put(front.buffer(-0.022), MATS["glass"], WHITE)
+            rf.put(front, self.mat("gloss"), PIANO)               # schwarzer Rand der Scheibe
+        else:
+            rf.put(front, MATS["glass"], WHITE)
+        rf.put(box(-1, -1, q0 + 0.012, 5), self.mat("plastic"), DARK)      # Wasserkasten
+        if not s.get("no_rear_glass"):
+            Lr = self.T - f1
+            r0, r1 = s.get("rear_screen", (0.10, 0.94))
+            a, c = self.T - Lr * r1, self.T - Lr * r0
+            back = screen(a, c, b + s.get("rear_rim", 0.055))
+            if d:
+                rf.put(back.buffer(-0.02), MATS["glass"], WHITE)
+                rf.put(back, self.mat("gloss"), PIANO)
+                ln = LineString([(a - 0.03, -0.1), (a - 0.03, 0.15)]).buffer(0.008, cap_style=2)     # dritte Bremsleuchte
+                rf.put(ln, MATS["light_rear"], RED_LIT)
+            else:
+                rf.put(back, MATS["glass"], WHITE)
+        if d:
+            for tt in s.get("roof_lines", ()):       # Fugen quer (Schiebedach, Klappe): Anteil des Dachs
+                t = lerp(self.t_node[1], self.t_node[-2], tt)
+                rf.put(box(t - SEAM / 2, -1, t + SEAM / 2, 5), self.mat("plastic"), BLACK)
+            pano = s.get("panorama")
+            if pano:
+                a, c = (lerp(self.t_node[1], self.t_node[-2], q) for q in pano)
+                rf.put(rounded([(a, -0.3), (a, self.half(a) - 0.16), (c, self.half(c) - 0.16), (c, -0.3)], 0.05), self.mat("gloss"), PIANO)
+        rf.finish(*roof_m)
+        # Rundung Dachkante und Säulen
+        ws = [0.0, 0.5, 1.0] if d else [0.0, 1.0]
+        ep = Patch(self.mesh, self.rail, ts, ws, lambda p: np.array([0.7, 0.7, 0]), shade=self.shade)
+        ep.fill(self.paint, box(ts[0], 0, ts[-1], 1))
+        self._cabin_side(ts)
+
+    def windows(self):
+        """Fensterflächen (z, y) aus Profil, Rahmenbreite und Säulen."""
         s = self.s
-        d = self.detail
-        roof = [list(p) for p in s["roof"]]                    # (z, y) von der Haube bis zum Heck
-        # Fußpunkte liegen auf dem Deckel
-        for p in (roof[0], roof[-1]):
-            p[1] = self.base_line(p[0])[1] - 0.004
-        prof = roof
-        base = []
-        zs = np.linspace(prof[-1][0], prof[0][0], 7 if d else 3)[1:-1]
-        for z in zs:
-            base.append((z, self.base_line(z)[1] - 0.004))
-        side = Polygon([tuple(p) for p in prof] + base)
+        zz = np.linspace(self.pz[-1], self.pz[0], 9)
+        outline = Polygon([(z, y) for z, y in zip(self.pz, self.py)] + [(z, self.base_line(z)[1] - 0.004) for z in zz[1:-1]]).buffer(0)
         m = s.get("frame", 0.05)
-        # Fenster: Seite ohne Rahmen, unten knapp über der Schulter
-        win = side.buffer(-m, join_style=2)
-        belt = Polygon([(prof[0][0] - 1, 0)] + [(z, self.base_line(z)[1] + s.get("belt", 0.03)) for z in np.linspace(prof[0][0], prof[-1][0], 9)]
-                       + [(prof[-1][0] + 1, 0)])
-        win = side.buffer(-m * 0.9, join_style=2).difference(belt)
+        belt = Polygon([(self.pz[0] - 1, 0)] + [(z, self.base_line(z)[1] + s.get("belt", 0.03)) for z in np.linspace(self.pz[0], self.pz[-1], 9)] + [(self.pz[-1] + 1, 0)])
+        win = outline.buffer(-m, join_style=2).difference(belt)
         blocks = {"paint": [], "plastic": []}
         for zb, zt, w, mat in s["pillars"]:
-            y0, y1 = 0.5, 3.0
+            y0, y1 = 0.3, 3.2
             yb, yt = s["win_y"]
             sl = (zt - zb) / (yt - yb)
             a0, a1 = zb + sl * (y0 - yb), zb + sl * (y1 - yb)
             w2 = 5.0 if w is None else w
             blocks[mat].append(Polygon([(a0, y0), (a0 + w2, y0), (a1 + w2, y1), (a1, y1)]))
-        paint_b = unary_union(blocks["paint"]) if blocks["paint"] else Polygon()
-        win = win.difference(paint_b)
-        if isinstance(win, MultiPolygon):
-            win = unary_union([p for p in win.geoms if p.area > 0.01])
-        win = win.buffer(-0.012, join_style=1, quad_segs=2).buffer(0.012, join_style=1, quad_segs=2).simplify(0.004)
-        dark_b = unary_union(blocks["plastic"]).intersection(win) if blocks["plastic"] else Polygon()
-        self.side_poly("paint", side.difference(win))
-        self.side_poly("glass", win.difference(dark_b), WHITE)
-        if not dark_b.is_empty:
-            self.side_poly("plastic", dark_b, PIANO)
-        if d and s.get("trim", True):
-            # Zierleiste an der Unterkante der Scheiben
-            polys = win.geoms if isinstance(win, MultiPolygon) else [win]
-            for p in polys:
-                z0, _, z1, _ = p.bounds
-                stops = np.linspace(z0 + 0.02, z1 - 0.02, 6)
-                for a, b in zip(stops, stops[1:]):
-                    ya, yb2 = (self.base_line(z)[1] + s.get("belt", 0.03) - 0.008 for z in (a, b))
-                    tm, tc = ("metal", SILVER) if s.get("trim") == "chrome" else ("plastic", PIANO)
-                    self.quad(tm, self.side_pt(a, ya, 0.004), self.side_pt(b, yb2, 0.004), self.side_pt(b, yb2 + 0.016, 0.004),
-                              self.side_pt(a, ya + 0.016, 0.004), (1, 0, 0), tc)
-        # Frontscheibe, Dach, Heckscheibe: Querschnitte an den Profilpunkten
-        fr = [0.0, 0.45, 0.86, 1.0]
-        crown = s.get("roof_crown", 0.035)
-        bow_f, bow_r = s.get("bow", (0.09, 0.05))
-        n = len(prof)
+        if blocks["paint"]:
+            win = win.difference(unary_union(blocks["paint"]))
+        win = unary_union([p for p in polys(win) if p.area > 0.012])
+        r = 0.03 if self.detail else 0.0
+        win = win.buffer(-r, join_style=1, quad_segs=2).buffer(r, join_style=1, quad_segs=2).simplify(0.003) if r else win
+        dark = unary_union(blocks["plastic"]).intersection(win) if blocks["plastic"] else Polygon()
+        return outline, win, dark
 
-        def section(j):
-            z, y = prof[j]
-            x = self.cab_x(z, y)
-            out = []
-            for f in fr:
-                c = 1 - f * f
-                bow = -bow_f * c * (1.0 if j == 0 else 0.55) if j <= 1 else (bow_r * c * (1.0 if j == n - 1 else 0.5) if j >= n - 2 else 0.0)
-                up = crown * c if 0 < j < n - 1 else 0.0
-                zz = z + bow
-                if j in (0, n - 1):              # Fuß der Scheibe liegt auf dem Deckel
-                    yy = self._deck_point(zz, f * s["cabin_k"])[1] - 0.004 if hasattr(self, "deck_rows") else y
-                else:
-                    yy = y + up
-                out.append(np.array([f * x, yy, zz]))
-            return out
-
-        secs = [section(j) for j in range(n)]
-        self.roof_secs = secs
-        roof_m = ("plastic", PIANO) if s.get("roof_black") else ("paint", None)
-        for j in range(n - 1):
-            a, b = secs[j], secs[j + 1]
-            want = np.array([0, 1.0, -0.6 if j == 0 else (0.6 if j == n - 2 else 0.0)])
-            if j in (0, n - 2) and not (j == n - 2 and s.get("no_rear_glass")):
-                lo, hi = (a, b) if j == 0 else (b, a)
-                t0, t1 = s.get("screen", (0.05, 0.95)) if j == 0 else s.get("rear_screen", (0.10, 0.94))
-                w0 = [lerp(p, q, t0) for p, q in zip(lo, hi)]
-                w1 = [lerp(p, q, t1) for p, q in zip(lo, hi)]
-                edge = 0.93
-                eo = [lerp(p[0], p[1], 0) for p in ()]
-                for k in range(3):
-                    self.quad("plastic" if j == 0 else "paint", lo[k], lo[k + 1], w0[k + 1], w0[k], want, DARK if j == 0 else None)
-                    self.quad(roof_m[0], w1[k], w1[k + 1], hi[k + 1], hi[k], want, roof_m[1])
-                e0, e1 = lerp(w0[2], w0[3], edge - 0.35), lerp(w1[2], w1[3], edge - 0.35)
-                for k in range(2):
-                    self.quad("glass", w0[k], w0[k + 1], w1[k + 1], w1[k], want, WHITE)
-                self.quad("glass", w0[2], e0, e1, w1[2], want, WHITE)
-                self.quad("paint", e0, w0[3], w1[3], e1, want)
-                if d and j == 0:                 # Scheibenwischer
-                    for x0, x1 in ((0.08, 0.62),):
-                        p, q = lerp(w0[0], w0[2], x0), lerp(w0[1], w0[2], x1)
-                        o = np.array([0, 0.006, -0.012])
-                        self.quad("plastic", p + o, q + o, q + o + (0, 0.022, 0.018), p + o + (0, 0.022, 0.018), want, BLACK)
-            else:
-                for k in range(3):
-                    self.quad(roof_m[0], a[k], a[k + 1], b[k + 1], b[k], want, roof_m[1])
+    def _cabin_side(self, ts):
+        s, d = self.s, self.detail
+        outline, win, dark = self.windows()
+        a = self.fil[0]
+        inner = [self._in(t, a) for t in ts]
+        zz = np.linspace(self.pz[-1] + 0.02, self.pz[0] - 0.02, 10 if d else 5)
+        base = Polygon([(z, self.base_line(z)[1] - 0.005) for z in zz] + [(self.pz[0] - 0.02, 9), (self.pz[-1] + 0.02, 9)])
+        dom = unary_union(polys(Polygon([(self.pz[0] - 0.0, 0.2)] + inner + [(self.pz[-1], 0.2)]).buffer(0).intersection(base)))
+        y0, y1 = min(self.py) - 0.1, max(self.py) + 0.05
+        z0, z1 = self.pz[0] - 0.1, self.pz[-1] + 0.1
+        gz = np.linspace(z0, z1, max(4, int((z1 - z0) / (0.42 if d else 1.4))))
+        gy = [y0, lerp(y0, y1, 0.42), lerp(y0, y1, 0.7), y1] if d else [y0, y1]
+        sp = Patch(self.mesh, self.side, gz, gy, (1.0, 0.2, 0), shade=self.shade)
+        self.side_patch = sp
+        sf = Field(sp, dom)
+        for z0b, y0b, z1b, y1b, m, c in s.get("side_bands", ()):
+            sf.put(box(z0b, y0b, z1b, y1b), m, c)
+        if d:
+            for z in s.get("cabin_seams", ()):
+                cut = box(z - SEAM / 2, 0, z + SEAM / 2, 5)
+                win_c = cut.difference(win.buffer(0.02))
+                sf.put(win_c, self.mat("plastic"), BLACK)
+            for pts in s.get("cabin_lines", ()):
+                sf.put(LineString(pts).buffer(SEAM / 2, cap_style=2, join_style=2).difference(win.buffer(0.02)), self.mat("plastic"), BLACK)
+        # Glas, dunkle Säulen, Dichtung, Zierleiste unten
+        sf.put(win.difference(dark).buffer(-0.004 if d else 0), MATS["glass"], WHITE)
+        sf.put(dark, self.mat("gloss"), PIANO)
+        if d:
+            seal = win.buffer(0.010, join_style=1, quad_segs=1)
+            trim = s.get("trim", True)
+            if trim == "chrome":
+                sf.put(seal.difference(win).intersection(Polygon([(z0, 0)] + [(z, self.base_line(z)[1] + s.get("belt", 0.03) + 0.004) for z in np.linspace(z0 + 0.1, z1 - 0.1, 9)]
+                                                                 + [(z1, 0)])), self.mat("metal"), SILVER)
+            sf.put(seal, self.mat("plastic"), BLACK)
+        sf.finish(self.paint)
 
     # ------------------------------------------------------------------ Anbauteile
     def build_trim(self):
         s = self.s
-        # Türfugen
-        for z0, z1, r0, r1 in s["seams"]:
-            self.seam(z0, z1, r0, r1)
-        z_a, z_b = s["door_low"]
-        self.hseam(z_a, z_b, R_LIP + 0.12, 0.010)
-        # Fugen in der Kabinenwand (Transporter) und Scheuerleiste
-        for z in s.get("cabin_seams", ()):
-            ya = self.base_line(z)[1]
-            yb = float(np.interp(z, [p[0] for p in s["roof"]], [p[1] for p in s["roof"]])) - 0.03
-            a, b = self.side_pt(z, ya, 0.004), self.side_pt(z, yb, 0.004)
-            w = np.array([0, 0, 0.012])
-            self.quad("plastic", a, a + w, b + w, b, (1, 0, 0), BLACK)
-        if s.get("rear_doors", False):           # Fuge zwischen den Hecktüren
-            zr = self.rear_z + 0.004
-            yb = self.grid[R_TOP, len(self.cols) - 1, 1]
-            top, low = self.roof_secs[-2][0], self.roof_secs[-1][0]
-            o = np.array([0, 0, 0.004])
-            self.quad("plastic", (0, 0.40, zr), (0.008, 0.40, zr), (0.008, yb, zr), (0, yb, zr), (0, 0, 1), BLACK)
-            self.quad("plastic", low + o, low + o + (0.008, 0, 0), top + o + (0.008, 0, 0), top + o, (0, 0, 1), BLACK)
-            self.box("plastic", (0.10, yb - 0.06, zr + 0.008), (0.14, 0.03, 0.02), DARK, mirror=False)
-        if s.get("rub", False):
-            self.hseam(self.zf + self.arch_r + 0.06, self.zr - self.arch_r - 0.06, R_MID + 0.1, 0.075, "plastic", DARK, 0.008)
-        # Griffe
-        for z in s["handles"]:
-            p = self.at(self.col_at_z(z), R_L1 + 0.1)
-            self.hexa("metal" if s.get("trim") == "chrome" else "paint",
-                      [p + v for v in ((-0.01, -0.012, -0.09), (0.028, -0.008, -0.08), (0.028, -0.008, 0.08), (-0.01, -0.012, 0.09),
-                                       (-0.01, 0.018, -0.09), (0.024, 0.014, -0.08), (0.024, 0.014, 0.08), (-0.01, 0.018, 0.09))],
-                      SILVER if s.get("trim") == "chrome" else None)
-        # Spiegel
-        z, y = s["mirror"]
-        bx = self.cab_x(z, y)
-        w, h, l = s.get("mirror_size", (0.17, 0.115, 0.15))
-        x0 = bx + 0.045
-        self.hexa("paint", [(x0, y - h * 0.35, z - l * 0.25), (x0 + w, y - h * 0.4, z + l * 0.05), (x0 + w, y - h * 0.4, z + l * 0.5), (x0, y - h * 0.5, z + l * 0.5),
-                            (x0 + 0.02, y + h * 0.35, z - l * 0.1), (x0 + w * 0.94, y + h * 0.3, z + l * 0.15), (x0 + w * 0.94, y + h * 0.42, z + l * 0.5), (x0, y + h * 0.5, z + l * 0.5)])
-        self.quad("metal", (x0 + 0.015, y - h * 0.38, z + l * 0.51), (x0 + w - 0.015, y - h * 0.3, z + l * 0.51),
-                  (x0 + w * 0.92, y + h * 0.33, z + l * 0.51), (x0 + 0.012, y + h * 0.4, z + l * 0.51), (0, 0, 1), (0.35, 0.4, 0.45))
-        self.hexa("plastic", [(bx - 0.03, y - h * 0.62, z), (x0 + 0.05, y - h * 0.45, z), (x0 + 0.05, y - h * 0.45, z + 0.06), (bx - 0.03, y - h * 0.62, z + 0.06),
-                              (bx - 0.03, y - h * 0.40, z), (x0 + 0.05, y - h * 0.25, z), (x0 + 0.05, y - h * 0.25, z + 0.06), (bx - 0.03, y - h * 0.40, z + 0.06)], DARK)
-        # Frontlippe
-        if s.get("splitter", 0) > 0:
-            o = s["splitter"]
-            for i in range(self.n_front):
-                a, b = self.grid[R_LOW, i], self.grid[R_LOW, i + 1]
-                ao = a + np.array([self.nrm[i][0], 0, self.nrm[i][1]]) * (s["inset_front"][R_LOW] + o)
-                bo = b + np.array([self.nrm[i + 1][0], 0, self.nrm[i + 1][1]]) * ((s["inset_front"][R_LOW] + o) if i + 1 < self.n_front else 0.02)
-                ao[0] = max(ao[0], 0.0) if i else 0.0
-                t = np.array([0, 0.022, 0])
-                self.quad("plastic", a + t, b + t, bo + t, ao + t, (0, 1, 0), DARK)
-                self.quad("plastic", a, b, bo, ao, (0, -1, 0), BLACK)
-                self.quad("plastic", ao, bo, bo + t, ao + t, self.want(i), DARK)
-        # Schwellerleiste
-        if s.get("skirt", 0) > 0:
-            o = s["skirt"]
-            z0, z1 = self.zf + self.arch_r + 0.05, self.zr - self.arch_r - 0.05
-            a, b = self.at(self.col_at_z(z0), R_LOW), self.at(self.col_at_z(z1), R_LOW)
-            self.hexa("plastic", [a + (-0.05, 0, 0), a + (o * 0.6, 0, 0), b + (o, 0, 0), b + (-0.05, 0, 0),
-                                  a + (-0.02, 0.05, 0.04), a + (o * 0.4, 0.03, 0.04), b + (o * 0.8, 0.04, -0.04), b + (-0.02, 0.05, -0.04)], DARK)
+        self._mirror()
+        self._handles()
+        self._wipers()
+        self._lips()
         self._spoiler()
         if s.get("rails"):
-            secs = self.roof_secs
-            for j in range(1, len(secs) - 2):
-                a, b = secs[j][2], secs[j + 1][2]
-                self.hexa("metal", [a + (0.0, 0.0, 0.05 if j == 1 else 0), a + (0.035, 0.0, 0.05 if j == 1 else 0), b + (0.035, 0.0, 0), b + (0, 0.0, 0),
-                                    a + (0.0, 0.035, 0.11 if j == 1 else 0), a + (0.03, 0.035, 0.11 if j == 1 else 0), b + (0.03, 0.035, 0), b + (0, 0.035, 0)], ANTHRA)
+            t0, t1 = self.t_node[1] + 0.10, self.t_node[-2] - 0.06
+            path = []
+            for k, t in enumerate(np.linspace(t0, t1, 6)):
+                p = self.rail(t, 0.8)
+                up = 0.004 if k in (0, 5) else 0.034
+                path.append(p + np.array([-0.012, up, 0]))
+            path.insert(1, lerp(path[0], path[1], 0.35) + np.array([0, 0.016, 0]))
+            path.insert(-1, lerp(path[-1], path[-2], 0.35) + np.array([0, 0.016, 0]))
+            self.add("metal", tube(path, 0.013, 6), s.get("rail_color", ANTHRA), 60)
+        if s.get("fin", True):                       # Flosse der Antenne, nie höher als das Dach
+            t = self.t_node[-2] - 0.10
+            p = self.roof(t, 0)
+            h = min(0.055, max(self.roof(lerp(self.t_node[1], self.t_node[-2], 0.5), 0)[1] + 0.012 - p[1], 0.03))
+            q = self.roof(t + 0.10, 0)
+            self.mesh.tris(self.mat("gloss"), loft([[p + (-0.022, -0.004, -0.09), p + (0.022, -0.004, -0.09), q + (0.022, -0.004, 0), q + (-0.022, -0.004, 0)],
+                                                    [p + (-0.004, h, 0.035), p + (0.004, h, 0.035), p + (0.004, h, 0.085), p + (-0.004, h, 0.085)]], False, True), PIANO, 50)
+        if s.get("fuel", True):                      # Tankklappe rechts hinten
+            zq, rq = s.get("fuel_at", (self.zr + 0.06, 4.75))
+            c = np.array([self.s_z(zq), self.v_row(rq)])
+            w, h = 0.07, 0.045
+            pts = [(-w, -h * 0.6), (-w * 0.7, -h), (w * 0.7, -h), (w, -h * 0.6), (w, h * 0.6), (w * 0.7, h), (-w * 0.7, h), (-w, h * 0.6), (-w, -h * 0.6)]
+            y_top = self.shell(c[0], c[1] + h)[1]
+            if y_top < self.shell(c[0], self.v_top)[1] - 0.005:
+                self.shell_patch.ribbon(self.mat("plastic"), [c + p for p in pts], 0.005, BLACK, 0.0012, mirror=False)
+        for z0, z1, r0 in s.get("slide_rail", ()):   # Laufschiene der Schiebetür
+            self.shell_patch.ribbon(self.mat("plastic"), [(self.s_z(z), self.v_row(r0)) for z in np.linspace(z0, z1, 6)], 0.022, BLACK, 0.003, thick=0.004)
+            self.shell_patch.ribbon(self.mat("metal"), [(self.s_z(z), self.v_row(r0)) for z in np.linspace(z0, z1, 6)], 0.006, SILVER, 0.005)
+        if s.get("rear_doors"):
+            self._rear_doors()
         if s.get("taxi"):
-            j = 1
-            top = max(p[1] for sec in self.roof_secs for p in sec)
-            z = (self.roof_secs[1][0][2] + self.roof_secs[2][0][2]) / 2 + 0.1
-            self.box("plastic", (0, top + 0.012, z), (0.50, 0.04, 0.17), DARK, mirror=False)
-            self.hexa("sign", [(-0.23, top + 0.03, z - 0.075), (0.23, top + 0.03, z - 0.075), (0.23, top + 0.03, z + 0.075), (-0.23, top + 0.03, z + 0.075),
-                               (-0.20, top + 0.15, z - 0.045), (0.20, top + 0.15, z - 0.045), (0.20, top + 0.15, z + 0.045), (-0.20, top + 0.15, z + 0.045)], WHITE, mirror=False)
+            top = self.y_top()
+            z = self.roof(lerp(self.t_node[1], self.t_node[2], 0.62), 0)[2]
+            self.add("plastic", rbox((0, top + 0.012, z), (0.50, 0.04, 0.17), 0.008), DARK, 30, False)
+            sec = lambda y, w, l: [(-w, y, z - l), (w, y, z - l), (w, y, z + l), (-w, y, z + l)]  # noqa: E731
+            self.add("sign", loft([sec(top + 0.03, 0.225, 0.070), sec(top + 0.045, 0.232, 0.077), sec(top + 0.135, 0.205, 0.050), sec(top + 0.15, 0.195, 0.042)], False, True), WHITE, 40, False)
+
+    def y_top(self):
+        return max(self.roof(t, 0)[1] for t in np.linspace(self.t_node[1], self.t_node[-2], 12))
+
+    def _mirror(self):
+        s = self.s
+        z, y = s["mirror"]
+        w, h, l = s.get("mirror_size", (0.18, 0.125, 0.15))
+        bx = self.cab_x(z, y) if y > self.base_line(z)[1] else self.shell(self.s_z(z), self.v_top)[0]
+        x0 = bx + 0.040
+        # Gehäuse: Ringe von vorn (−z) nach hinten, jeder Ring ein gerundetes Rechteck
+        rings = []
+        for f, kx, ky in ((0.0, 0.46, 0.42), (0.25, 0.80, 0.80), (0.62, 0.98, 0.98), (1.0, 1.0, 1.0)):
+            cx, cy = x0 + w * 0.52, y + h * 0.02
+            r = []
+            for ax, ay in ((-1, -0.55), (-0.72, -1), (0.70, -0.92), (1, -0.45), (0.96, 0.50), (0.66, 0.96), (-0.70, 1), (-1, 0.62)):
+                r.append((cx + ax * w / 2 * kx, cy + ay * h / 2 * ky, z - l * 0.35 + l * f + ax * 0.018))
+            rings.append(r)
+        self.add("paint", loft(rings, True, False), None, 55)
+        last = [np.array(p) for p in rings[-1]]
+        c = sum(last) / 8
+        ins = [c + (p - c) * 0.90 + (0, 0, -0.008) for p in last]
+        self.add("plastic", facing([t for k in range(8) for t in ([last[k], last[(k + 1) % 8], ins[(k + 1) % 8]], [last[k], ins[(k + 1) % 8], ins[k]])], (0, 0, 1)), BLACK, 0)
+        self.add("metal", facing([[ins[0], ins[k], ins[k + 1]] for k in range(1, 7)], (0, 0, 1)), (0.42, 0.47, 0.53), 0)
+        # Blinker im Gehäuse, Fuß
+        yh = y - h * 0.06
+
+        def at(ring, yy, o):                       # Außenkante des Gehäuses auf Höhe yy
+            q = [np.array(ring[k]) for k in (2, 3, 4, 5)]
+            for a, b in zip(q, q[1:]):
+                if a[1] <= yy <= b[1]:
+                    return lerp(a, b, (yy - a[1]) / (b[1] - a[1])) + o
+            return q[-1] + o
+        strip = []
+        for yy in (yh - 0.006, yh + 0.006):
+            p = [at(rings[0], yy, (0, 0, -0.0025)), at(rings[1], yy, (0.0025, 0, -0.0025)), at(rings[2], yy, (0.003, 0, 0))]
+            strip.append([np.array([x0 + w * 0.50, yy, rings[0][0][2] * 0.5 + rings[0][3][2] * 0.5 - 0.0025]), *p])
+        self.add("gloss", [t for k in range(3) for t in facing([[strip[0][k], strip[0][k + 1], strip[1][k + 1]], [strip[0][k], strip[1][k + 1], strip[1][k]]], (0.8, 0, -1))], AMBER, 0)
+        yb = y - h * 0.34
+        self.add("plastic", loft([[(bx - 0.03, yb - 0.022, z - 0.03), (bx - 0.03, yb - 0.022, z + 0.05), (bx - 0.03, yb + 0.016, z + 0.05), (bx - 0.03, yb + 0.016, z - 0.03)],
+                                  [(x0 + 0.045, yb - 0.006, z - 0.02), (x0 + 0.045, yb - 0.006, z + 0.04), (x0 + 0.045, yb + 0.030, z + 0.04), (x0 + 0.045, yb + 0.030, z - 0.02)]],
+                                 False, False), DARK, 40)
+
+    def _handles(self):
+        s = self.s
+        pt = self.shell_patch
+        chrome = s.get("trim") == "chrome"
+        row = s.get("handle_row", 4.35)
+        for z in s["handles"]:
+            sv = [np.array([self.s_z(z + dz), self.v_row(row)]) for dz in (-0.075, -0.045, 0.045, 0.075)]
+            # Griffmulde
+            c = (sv[1] + sv[2]) / 2
+            ring = [pt.lift(c[0] + 0.055 * math.cos(k * math.tau / 8), c[1] - 0.004 + 0.026 * math.sin(k * math.tau / 8), 0.0012) for k in range(8)]
+            self.add("plastic", facing([[ring[0], ring[k], ring[k + 1]] for k in range(1, 7)], (1, 0, 0)), BLACK if not s.get("light_cups") else GREY, 0)
+            rings = []
+            for p, o in zip(sv, (0.0, 0.026, 0.026, 0.0)):
+                q = pt.lift(p[0], p[1], 0.0)
+                n = pt.normal(p[0], p[1])
+                rings.append([q + n * (o + 0.004) + (0, -0.010, 0), q + n * (o + 0.012) + (0, 0, 0), q + n * (o + 0.004) + (0, 0.010, 0), q + n * (o - 0.006)])
+            self.add("metal" if chrome else "paint", loft(rings), SILVER if chrome else None, 50)
+
+    def _wipers(self):
+        """Zwei Wischer nebeneinander (nicht gespiegelt), Arm und Blatt."""
+        L0 = self.t_flat0
+        t0 = L0 * self.s.get("screen", (0.05, 0.95))[0] / 0.95
+        rp = self.roof_patch
+        for x0, x1 in ((-0.52, 0.02), (0.06, 0.60)):
+            a, b = (t0 - 0.005, x0 + (x1 - x0) * 0.62), (t0 + 0.075, x0 + (x1 - x0) * 0.36)
+            sgn = lambda t, x: (self.roof(t, x), rp.normal(t, abs(x)) * (1 if x >= 0 else np.array([-1, 1, 1])))  # noqa: E731
+            pa, na = sgn(*a)
+            pb, nb = sgn(*b)
+            self.add("plastic", tube([pa + na * 0.012, pb + nb * 0.018], (0.008, 0.005), 4), DARK, 50, False)
+            blade = []
+            for f in (0.0, 0.5, 1.0):
+                t, x = t0 + lerp(0.055, 0.10, f), lerp(x0, x1, f)
+                p, n = sgn(t, x)
+                blade.append(p + n * 0.007)
+            self.add("plastic", tube(blade, 0.0055, 4), BLACK, 50, False)
+        if self.s.get("hatch") and not self.s.get("rear_doors"):
+            a = self.T - (self.T - self.t_flat1) * self.s.get("rear_screen", (0.1, 0.9))[0]
+            pts = [(a + 0.02, 0.0), (a - 0.045, 0.16), (a - 0.055, 0.30)]
+            self.add("plastic", tube([self.roof(t, x) + rp.normal(t, x) * 0.010 for t, x in pts], (0.011, 0.006, 0.005), 4), BLACK, 50, False)
+
+    def _lips(self):
+        s = self.s
+        o = s.get("splitter", 0)
+        if o > 0:                                    # Frontlippe: Leiste mit gerundeter Vorderkante
+            rings = []
+            for u in [0.0, 0.2, 0.4, 0.6, 0.76, 0.88, 0.97, 1.0]:
+                sv = u * self.s_front
+                p = self.shell(sv, self.vref[0])
+                i = int(sv / self.S * 899)
+                n = np.array([self.nx[i] if u else 0.0, 0, self.nz[i]])
+                out = lerp(s["inset_front"][0] + o, 0.012, float(smooth01((u - 0.72) / 0.28)))
+                rings.append([p - n * 0.05 + (0, 0.024, 0), p + n * (out - 0.008) + (0, 0.022, 0), p + n * out + (0, 0.012, 0), p + n * (out - 0.008), p - n * 0.05])
+                for q in rings[-1]:
+                    q[0] = max(q[0], 0.0) if u else 0.0
+            self.add("plastic", self._sheet(rings, lambda m, c: m - c), DARK, 45)
+        o = s.get("skirt", 0)
+        if o > 0:                                    # Schwellerleiste
+            z0, z1 = self.zf + self.arch_r + 0.04, self.zr - self.arch_r - 0.04
+            rings = []
+            for z, k in ((z0, 0.35), (z0 + 0.08, 0.9), ((z0 + z1) / 2, 1.0), (z1 - 0.08, 0.95), (z1, 0.4)):
+                p = self.shell(self.s_z(z), self.vref[0])
+                q = self.shell(self.s_z(z), lerp(self.vref[0], self.vref[1], 0.75))
+                e = max(p[0], q[0]) + o * 0.55 * k
+                rings.append([(p[0] - 0.06, p[1] - 0.002, z), (e - 0.014, p[1] - 0.004, z), (e, p[1] + 0.012, z), (e - 0.004, p[1] + 0.034, z), (q[0] - 0.004, q[1], z)])
+            self.add("plastic", self._sheet([[np.asarray(p, np.float64) for p in r] for r in rings], lambda m, c: m - c), DARK, 40)
+
+    @staticmethod
+    def _sheet(rings, want):
+        """Offene Haut über gleich lange Punktreihen; Außenrichtung vom Mittelpunkt des Rings weg."""
+        out = []
+        for a, b in zip(rings, rings[1:]):
+            c = (sum(a) + sum(b)) / (2 * len(a))
+            for k in range(len(a) - 1):
+                m = (a[k] + a[k + 1] + b[k] + b[k + 1]) / 4
+                out += facing([[a[k], a[k + 1], b[k + 1]], [a[k], b[k + 1], b[k]]], want(m, c))
+        return out
 
     def _spoiler(self):
         sp = self.s.get("spoiler")
         if not sp:
             return
-        if sp["kind"] == "roof":                 # Dachkantenspoiler
-            sec = self.roof_secs[-2]
-            ln, th = sp["length"], 0.03
-            for k in range(3):
-                a, b = sec[k], sec[k + 1] * (np.array([1.0 if k < 2 else 0.97, 1, 1]))
-                drop = np.array([0, -sp.get("drop", 0.03), ln])
-                self.hexa("paint", [a - (0, th, 0.03), b - (0, th, 0.03), b + drop - (0, 0.012, 0.03 * k), a + drop - (0, 0.012, 0),
-                                    a + (0, 0.008, -0.05), b + (0, 0.008, -0.05), b + drop + (0, 0.012, -0.03 * k), a + drop + (0, 0.012, 0)])
-        else:                                    # Abrisskante auf der Heckklappe
-            g = self.grid[R_TOP]
-            last = len(self.cols) - 1
-            for i in range(last - 3, last):
-                a, b = g[i], g[i + 1]
-                h, ln = sp["height"], sp["length"]
-                self.hexa("paint" if not sp.get("black") else "plastic",
-                          [a + (0, -0.02, -ln), b + (0, -0.02, -ln), b + (0, -0.01, 0.01), a + (0, -0.01, 0.01),
-                           a + (0, 0.0, -ln), b + (0, 0.012, -ln), b + (0, h, 0.03), a + (0, h * 0.85, 0.03)],
-                          DARK if sp.get("black") else None)
+        col = (self.mat("gloss"), PIANO) if sp.get("black") else (self.paint, None)
+        name = "gloss" if sp.get("black") else "paint"
+        del col
+        if sp["kind"] == "roof":                     # Dachkantenspoiler: Flügel, der das Dach verlängert
+            t = 2 * self.t_node[-2] - self.t_flat1
+            X = self.half(t) - self.fil[1] * 0.4
+            ln, dr = sp["length"], sp.get("drop", 0.03)
+            rings = []
+            for f in (0.0, 0.35, 0.7, 0.92, 1.0):
+                p = self.roof(t, f * X)
+                e = ln * (1.0 - 0.35 * max(0.0, (f - 0.7) / 0.3) ** 2)
+                tilt = (self.roof(t, f * X) - self.roof(t - 0.06, f * X)) / 0.06
+                q = p + np.array([0, tilt[1] * e - dr * 0.5, e])
+                rings.append([p + (0, 0.001, -0.03), lerp(p, q, 0.6) + (0, 0.010, 0), q + (0, 0.004, -0.008), q + (0, -0.006, 0), lerp(p, q, 0.55) + (0, -0.026, 0), p + (0, -0.05, 0.02)])
+            self.add(name, self._sheet(rings, lambda m, c: m - c), None if name == "paint" else PIANO, 40)
+            side = [np.asarray(v) for v in rings[-1]]
+            self.add(name, facing([[side[0], side[k], side[k + 1]] for k in range(1, 5)], (1, 0, 0)), None if name == "paint" else PIANO, 0)
+        else:                                        # Abrisskante auf der Heckklappe
+            h, ln = sp["height"], sp["length"]
+            rings = []
+            for q in (0.0, 0.3, 0.55, 0.75, 0.88):
+                sv = self.S - q * (self.S - self.s_rear)
+                p = self.edge(sv, 0.75)
+                i = int(sv / self.S * 899)
+                n = np.array([self.nx[i], 0, self.nz[i]]) if q else np.array([0, 0, 1.0])
+                k = 1.0 if q < 0.8 else 0.35
+                a = p - n * ln
+                a[1] = self.deck_y(max(a[0], 0), a[2]) + 0.001
+                m = p - n * ln * 0.4
+                rings.append([a, m + (0, h * 0.45 * k, 0), p + n * 0.012 + (0, h * k, 0), p + n * 0.018 + (0, h * k - 0.008, 0), p + n * 0.004 + (0, -0.012, 0)])
+                for v in rings[-1]:
+                    v[0] = max(v[0], 0.0) if q else 0.0
+            self.add(name, self._sheet(rings, lambda m, c: np.array([0, m[1] - c[1] + 0.02, m[2] - c[2]])), None if name == "paint" else PIANO, 40)
 
-    # ------------------------------------------------------------------ Räder
+    def _rear_doors(self):
+        """Hecktüren eines Kastenwagens: Fuge in der Mitte, Scharniere, Griff."""
+        pt, rp = self.shell_patch, self.roof_patch
+        pt.ribbon(self.mat("plastic"), [(self.S, v) for v in np.linspace(self.v_row(1.35), self.v_top, 5)], 0.010, BLACK, 0.0015, mirror=False)
+        rp.ribbon(self.mat("plastic"), [(t, 0.0) for t in np.linspace(self.T - 0.005, self.t_flat1, 6)], 0.010, BLACK, 0.0015, mirror=False)
+        self.edge_line = None
+        yb = self.v_row(5.0)
+        self.add("plastic", rbox(self.shell(self.S - 0.10, yb) + (0, 0, 0.012), (0.15, 0.032, 0.026), 0.006), DARK, 30, False)
+        for r in (1.9, 4.6):
+            sv = self.S - 0.80 * (self.S - self.s_rear)
+            self.add("plastic", rbox(pt.lift(sv, self.v_row(r), 0.006), (0.03, 0.055, 0.05), 0.008), DARK, 30)
+
+    # ------------------------------------------------------------------ Räder und Zusammenbau
     def wheel_specs(self):
         x = self.hw + self.s["flare"] - self.s["tire"] / 2 - self.s.get("wheel_in", 0.012)
         return {"fl": (-x, self.zf), "fr": (x, self.zf), "rl": (-x, self.zr), "rr": (x, self.zr)}
 
-    def wheel(self, soup, side, center=(0, 0, 0), detail=1):
-        """Rad mit Nabe in `center`; `side` +1 rechts (außen +X), −1 links."""
-        s = self.s
-        r, w = self.r, s["tire"]
-        rim = r - s.get("sidewall", 0.085)
-        seg = 24 if detail else 8
-        c = np.asarray(center, np.float64)
-
-        def pt(x, rad, a):
-            return c + np.array([side * x, math.sin(a) * rad, math.cos(a) * rad])
-
-        def put(m, tris, want, color):
-            out = []
-            for t in tris:
-                a, b, d = (np.asarray(v, np.float64) for v in t)
-                n = np.cross(b - a, d - a)
-                if np.linalg.norm(n) < 1e-8:
-                    continue
-                if float(np.dot(n, want)) < 0:
-                    b, d = d, b
-                out.append([a, b, d])
-            if out:
-                soup.tri_list(MATS[m], out, np.tile(np.asarray(color, np.float32), (len(out) * 3, 1)))
-
-        ang = [2 * math.pi * k / seg for k in range(seg + 1)]
-        if detail:
-            prof = [(-w * 0.5, rim * 0.9), (-w * 0.5, r * 0.94), (-w * 0.38, r), (w * 0.38, r), (w * 0.5, r * 0.94), (w * 0.5, rim + 0.012), (w * 0.47, rim)]
-        else:
-            prof = [(-w * 0.5, r), (w * 0.5, r)]
-        for k in range(seg):
-            a0, a1 = ang[k], ang[k + 1]
-            am = (a0 + a1) / 2
-            rad = np.array([0, math.sin(am), math.cos(am)])
-            for (x0, r0), (x1, r1) in zip(prof, prof[1:]):
-                nx = -(r1 - r0) * side * np.sign(1)
-                want = rad * abs(x1 - x0) + np.array([side * (1 if x0 + x1 > 0 else -1), 0, 0]) * abs(r1 - r0)
-                if detail and (x0, r0) == prof[-2]:
-                    want = np.array([side, 0, 0]) - rad * 0.2
-                put("plastic", [[pt(x0, r0, a0), pt(x1, r1, a0), pt(x1, r1, a1)], [pt(x0, r0, a0), pt(x1, r1, a1), pt(x0, r0, a1)]], want, RUBBER)
-            if not detail:
-                put("metal", [[pt(w * 0.5, 0, 0), pt(w * 0.505, rim, a0), pt(w * 0.505, rim, a1)]], (side, 0, 0), s.get("rim_color", SILVER))
-                put("plastic", [[pt(w * 0.5, rim, a0), pt(w * 0.5, r, a0), pt(w * 0.5, r, a1)], [pt(w * 0.5, rim, a0), pt(w * 0.5, r, a1), pt(w * 0.5, rim, a1)]], (side, 0, 0), RUBBER)
-                continue
-            # Felgenhorn, Bett (dunkel) und Innenscheibe
-            col = s.get("rim_color", SILVER)
-            put("metal", [[pt(w * 0.47, rim, a0), pt(w * 0.47, rim, a1), pt(w * 0.44, rim * 0.93, a1)], [pt(w * 0.47, rim, a0), pt(w * 0.44, rim * 0.93, a1), pt(w * 0.44, rim * 0.93, a0)]], (side, 0, 0), s.get("lip_color", col))
-            put("plastic", [[pt(w * 0.44, rim * 0.93, a0), pt(w * 0.44, rim * 0.93, a1), pt(0.0, rim * 0.88, a1)], [pt(w * 0.44, rim * 0.93, a0), pt(0.0, rim * 0.88, a1), pt(0.0, rim * 0.88, a0)]], -rad, DARK)
-            put("plastic", [[pt(0.0, 0, 0), pt(0.0, rim * 0.88, a0), pt(0.0, rim * 0.88, a1)]], (side, 0, 0), BLACK)
-            put("metal", [[pt(0.012, 0, 0), pt(0.012, rim * 0.62, a0), pt(0.012, rim * 0.62, a1)]], (side, 0, 0), (0.22, 0.22, 0.23))      # Bremsscheibe
-            put("plastic", [[pt(-w * 0.5, 0, 0), pt(-w * 0.5, rim * 0.9, a0), pt(-w * 0.5, rim * 0.9, a1)]], (-side, 0, 0), BLACK)
-        if not detail:
-            return
-        # Speichen: Keile von der Nabe zum Horn, leicht nach innen gewölbt
-        n = s.get("spokes", 5)
-        twin = s.get("twin", False)
-        col = s.get("rim_color", SILVER)
-        wi, wo = s.get("spoke_w", (0.045, 0.03))
-        for k in range(n):
-            base = 2 * math.pi * k / n
-            offs = (-0.16, 0.16) if twin else (0.0,)
-            for o in offs:
-                a = base + o
-                ai = base + o * 0.45
-                hub_r, out_r = rim * 0.14, rim * 0.95
-                ta = np.array([0, math.cos(a), -math.sin(a)])
-                p0, p1 = pt(w * 0.33, hub_r, ai), pt(w * 0.45, out_r, a)
-                pm = pt(w * 0.36, rim * 0.55, (a + ai) / 2)
-                back = np.array([-side * 0.035, 0, 0])
-                for (q0, w0), (q1, w1) in (((p0, wi), (pm, (wi + wo) / 2)), ((pm, (wi + wo) / 2), (p1, wo))):
-                    f = [q0 - ta * w0, q0 + ta * w0, q1 + ta * w1, q1 - ta * w1]
-                    put("metal", [[f[0], f[1], f[2]], [f[0], f[2], f[3]]], (side, 0, 0), col)
-                    for (u, v, sg) in ((f[0], f[3], -1), (f[1], f[2], 1)):
-                        dark = tuple(c2 * 0.55 for c2 in col)
-                        put("metal", [[u, v, v + back], [u, v + back, u + back]], ta * sg, dark)
-        for k in range(8):
-            a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
-            put("metal", [[pt(w * 0.36, 0, 0), pt(w * 0.34, rim * 0.2, a0), pt(w * 0.34, rim * 0.2, a1)]], (side, 0, 0), col)
-            put("plastic", [[pt(w * 0.37, 0, 0), pt(w * 0.365, rim * 0.09, a0), pt(w * 0.365, rim * 0.09, a1)]], (side, 0, 0), BLACK)
-
-    # ------------------------------------------------------------------ Zusammenbau
     def build(self):
+        self._profile_early()
         self.build_shell()
-        self.build_deck()
         self.build_cabin()
         if self.detail:
             self.build_trim()
+            for fn in self.s.get("extras", ()):
+                fn(self)
         return self
+
+    def _profile_early(self):
+        """Die Dachhöhe braucht schon der Fuß der Kabine."""
+        self.y_roof = max(p[1] for p in self.s["roof"])
 
 
 from car_specs import SPECS  # noqa: E402
+
+
+def assemble(name, near, far, spec, folder, extra=None):
+    """Knoten Body, Far und Räder schreiben; `extra`: weitere Wurzeln der Datei."""
+    for (x, z) in far.wheel_specs().values():
+        build_wheel(far.mesh, MATS, spec, 1 if x > 0 else -1, (x, spec["radius"], z), 0)
+    root = Node(name)
+    root.add(Node("Body", near.mesh.primitives()))
+    root.add(Node("Far", far.mesh.primitives()))
+    wheels = 0
+    for wid, (x, z) in near.wheel_specs().items():
+        wm = Mesh()
+        build_wheel(wm, MATS, spec, 1 if x > 0 else -1)
+        wheels = max(wheels, wm.count())
+        root.add(Node("Wheel_" + wid, wm.primitives(), translation=(x, spec["radius"], z)))
+    size = Writer().write(Path(folder) / f"{name}.glb", [root, *(extra or [])])
+    lo, hi = near.mesh.bounds()
+    ext = hi - lo
+    verts = sum(len(p.position) for p in root.children[0].mesh)
+    n, f = near.mesh.count(), far.mesh.count()
+    note = "".join(f"  ÜBER DEM BUDGET ({k})" for k, v, m in (("Karosserie", n, 7000), ("Rad", wheels, 1100), ("fern", f, 1299)) if v > m)
+    print(f"  {name}: {size / 1024:.0f} KB, Karosserie {n} Dreiecke / {verts} Ecken, Rad {wheels}, fern {f}, Maße {ext[0]:.2f} × {ext[1]:.2f} × {ext[2]:.2f} m, unten {lo[1]:.2f}{note}")
+    return root
 
 
 def build_model(name, folder=OUT):
     spec = SPECS[name]
     near = Car(name, spec, 1).build()
     far = Car(name, spec, 0).build()
-    for _id, (x, z) in far.wheel_specs().items():
-        far.wheel(far.soup, 1 if x > 0 else -1, (x, far.r, z), 0)
-    root = Node(name)
-    root.add(Node("Body", near.soup.primitives()))
-    root.add(Node("Far", far.soup.primitives()))
-    wheels = 0
-    for wid, (x, z) in near.wheel_specs().items():
-        ws = Soup()
-        near.wheel(ws, 1 if x > 0 else -1)
-        prims = ws.primitives()
-        wheels += sum(len(p.index) // 3 for p in prims)
-        root.add(Node("Wheel_" + wid, prims, translation=(x, near.r, z)))
-    size = Writer().write(Path(folder) / f"{name}.glb", [root])
-    t = [sum(len(p.index) // 3 for p in n.mesh) for n in root.children[:2]]
-    pos = np.concatenate([p.position for p in root.children[0].mesh])
-    ext = pos.max(axis=0) - pos.min(axis=0)
-    print(f"  {name}: {size / 1024:.0f} KB, Karosserie {t[0]}, Räder {wheels}, fern {t[1]} Dreiecke, Maße {ext[0]:.2f} × {ext[1]:.2f} × {ext[2]:.2f} m, unten {pos[:, 1].min():.2f}")
+    return assemble(name, near, far, spec, folder)
 
 
 if __name__ == "__main__":

@@ -86,8 +86,14 @@ static func barber_chair(b: RoomBatch, pos: Vector3, yaw: float, col: Color) -> 
 	b.box(Vector3(0.14, 0.1, 0.4), Vector3(-0.34, 0.6, 0.0), col.darkened(0.3))
 	b.box(Vector3(0.14, 0.1, 0.4), Vector3(0.34, 0.6, 0.0), col.darkened(0.3))
 	b.box(Vector3(0.4, 0.04, 0.26), Vector3(0, 0.2, 0.46), STEEL)
-	b.box(Vector3(0.05, 0.22, 0.05), Vector3(0, 0.3, 0.34), STEEL, 0.0, false)
-	b.box(Vector3(0.3, 0.2, 0.1), Vector3(0, 1.28, -0.26), col.lightened(0.05))
+	for s: float in [-1.0, 1.0]:              # Fußstütze, Armstützen und Kopfstütze hängen an Stahlrohr
+		b.rod(Vector3(s * 0.15, 0.38, 0.24), Vector3(s * 0.15, 0.2, 0.36), 0.013, 0.013, STEEL)
+		b.rod(Vector3(s * 0.34, 0.42, 0.14), Vector3(s * 0.34, 0.56, 0.17), 0.014, 0.014, STEEL)
+		b.rod(Vector3(s * 0.34, 0.42, -0.14), Vector3(s * 0.34, 0.56, -0.17), 0.014, 0.014, STEEL)
+		b.rod(Vector3(s * 0.06, 1.12, -0.26), Vector3(s * 0.06, 1.24, -0.26), 0.009, 0.009, STEEL)
+	for k in 3:                               # Steppung der Lehne
+		b.box(Vector3(0.52, 0.2, 0.03), Vector3(0, 0.58 + k * 0.22, -0.195), col.lightened(0.06))
+	b.box(Vector3(0.3, 0.16, 0.1), Vector3(0, 1.3, -0.26), col.lightened(0.05))
 	b.solid(Vector3(0.7, 0.9, 0.9), Vector3(0, 0.45, 0.1))
 	b.pop()
 
@@ -116,14 +122,41 @@ static func bike(b: RoomBatch, pos: Vector3, yaw: float, frame: Color, solid := 
 	b.push(pos, yaw)
 	for x in [-0.45, 0.45]:
 		b.push(Vector3(x, 0.34, 0.0), 0.0, PI / 2.0)
-		b.cyl(0.34, 0.34, 0.035, Vector3(0, -0.0175, 0), Color(0.12, 0.12, 0.13), 0.0, 12)
-		b.cyl(0.29, 0.29, 0.04, Vector3(0, -0.02, 0), Color(0.55, 0.57, 0.6), 0.0, 12, false)
+		var black := Color(0.09, 0.09, 0.1)
+		b.lathe([Vector2(0.318, -0.016), Vector2(0.336, -0.012), Vector2(0.342, 0.0), Vector2(0.336, 0.012), Vector2(0.318, 0.016)], Vector3.ZERO, black, 0.0, 28, false)
+		b.lathe([Vector2(0.318, 0.012), Vector2(0.306, 0.009), Vector2(0.306, -0.009), Vector2(0.318, -0.012)], Vector3.ZERO, STEEL, 0.0, 28, false)
+		b.lathe([Vector2(0.306, -0.009), Vector2(0.318, -0.012), Vector2(0.318, 0.012), Vector2(0.306, 0.009)], Vector3.ZERO, STEEL, 0.0, 28, false)
+		b.cyl(0.02, 0.02, 0.07, Vector3(0, -0.035, 0), STEEL, 0.0, 10)
+		for k in 14:
+			var a := TAU * k / 14.0
+			b.rod(Vector3(0, 0.022 if k % 2 else -0.022, 0), Vector3(cos(a) * 0.31, 0, sin(a) * 0.31), 0.0018, 0.0018, STEEL, 4)
 		b.pop()
-	b.box(Vector3(0.9, 0.035, 0.035), Vector3(0, 0.55, 0.0), frame, 0.0, false)
-	b.box(Vector3(0.04, 0.5, 0.04), Vector3(0.45, 0.55, 0.0), frame, 0.0, false)
-	b.box(Vector3(0.04, 0.42, 0.04), Vector3(-0.35, 0.58, 0.0), frame, 0.0, false)
-	b.box(Vector3(0.16, 0.03, 0.08), Vector3(-0.36, 0.82, 0.0), Color(0.12, 0.12, 0.13), 0.0, false)
-	b.box(Vector3(0.04, 0.04, 0.5), Vector3(0.45, 0.83, 0.0), STEEL, 0.0, false)
+	var head := Vector3(0.36, 0.74, 0)
+	var neck := Vector3(0.385, 0.6, 0)
+	var seat := Vector3(-0.17, 0.78, 0)
+	var crank := Vector3(-0.06, 0.29, 0)
+	b.rod(seat, head, 0.015, 0.015, frame, 8)
+	b.rod(crank, neck, 0.018, 0.018, frame, 8)
+	b.rod(crank, seat + Vector3(-0.012, 0.05, 0), 0.016, 0.014, frame, 8)
+	b.rod(neck + Vector3(0.006, -0.03, 0), head + Vector3(-0.012, 0.05, 0), 0.02, 0.02, frame, 10)
+	for s: float in [-1.0, 1.0]:
+		var hub := Vector3(-0.45, 0.34, s * 0.04)
+		b.rod(crank + Vector3(0, 0, s * 0.025), hub, 0.009, 0.008, frame)
+		b.rod(seat + Vector3(0.01, -0.05, s * 0.012), hub, 0.008, 0.007, frame)
+		b.rod(neck + Vector3(0.006, -0.03, s * 0.03), Vector3(0.45, 0.34, s * 0.04), 0.012, 0.008, frame)
+		b.rod(head + Vector3(0.0, 0.1, 0), head + Vector3(0.03, 0.12, s * 0.2), 0.011, 0.011, STEEL)
+		b.rod(head + Vector3(0.03, 0.12, s * 0.2), head + Vector3(-0.07, 0.11, s * 0.28), 0.011, 0.016, Color(0.12, 0.1, 0.09))
+		b.rod(crank + Vector3(0, 0, s * 0.03), crank + Vector3(s * 0.1, -s * 0.13, s * 0.06), 0.008, 0.007, STEEL)
+		b.box(Vector3(0.09, 0.018, 0.07), crank + Vector3(s * 0.1, -s * 0.13, s * 0.1), Color(0.1, 0.1, 0.11))
+	b.rod(head, head + Vector3(-0.012, 0.11, 0), 0.012, 0.012, STEEL, 8)
+	b.rod(seat, seat + Vector3(-0.025, 0.11, 0), 0.012, 0.012, STEEL, 8)
+	b.sphere(0.07, seat + Vector3(-0.06, 0.12, 0), Color(0.1, 0.09, 0.09), Vector3(1.1, 0.42, 1.0))
+	b.sphere(0.05, seat + Vector3(0.05, 0.125, 0), Color(0.1, 0.09, 0.09), Vector3(1.7, 0.4, 0.5))
+	b.push(crank, 0.0, PI / 2.0)
+	b.cyl(0.085, 0.085, 0.005, Vector3(0, 0.026, 0), STEEL.darkened(0.2), 0.0, 20)
+	b.pop()
+	b.rod(crank + Vector3(0, 0.083, 0.03), Vector3(-0.45, 0.375, 0.03), 0.004, 0.004, Color(0.2, 0.18, 0.16), 4)
+	b.rod(crank + Vector3(0, -0.083, 0.03), Vector3(-0.45, 0.305, 0.03), 0.004, 0.004, Color(0.2, 0.18, 0.16), 4)
 	if solid:
 		b.solid(Vector3(1.8, 0.95, 0.4), Vector3(0, 0.475, 0))
 	b.pop()
@@ -131,15 +164,24 @@ static func bike(b: RoomBatch, pos: Vector3, yaw: float, frame: Color, solid := 
 
 ## Eimer mit Schnittblumen: ein dichter Strauß mit Laub am Rand, jede Blüte etwas anders.
 static func flower_bucket(b: RoomBatch, pos: Vector3, col: Color, rng: RandomNumberGenerator) -> void:
-	b.cyl(0.11, 0.14, 0.3, pos, Color(0.55, 0.57, 0.6), 0.0, 8)
+	b.lathe([Vector2(0.11, 0.0), Vector2(0.138, 0.285), Vector2(0.145, 0.29), Vector2(0.145, 0.302), Vector2(0.133, 0.302), Vector2(0.125, 0.25), Vector2(0.0, 0.25)], pos, Color(0.55, 0.57, 0.6), 0.0, 16, false)
 	for i in 4:                           # Laub
 		var g := TAU * (float(i) + rng.randf() * 0.5) / 4.0
-		b.sphere(0.1, pos + Vector3(cos(g) * 0.09, 0.38, sin(g) * 0.09), Color(0.2, 0.42 + rng.randf() * 0.14, 0.22), Vector3(1.0, 1.1, 1.0), 0.0, 5, 3)
+		var green := Color(0.2, 0.42 + rng.randf() * 0.14, 0.22)
+		b.sphere(0.085, pos + Vector3(cos(g) * 0.06, 0.36, sin(g) * 0.06), green.darkened(0.35), Vector3(1.0, 1.1, 1.0), 0.0, 7, 4)
+		for k in 4:
+			b.leaf(pos + Vector3(cos(g) * 0.05, 0.3 + k * 0.03, sin(g) * 0.05), -g + (k - 1.5) * 0.4 + PI / 2.0, 0.2 - k * 0.012, 0.032, 0.07 + k * 0.035, green.lightened(0.05 * k), true)
 	for i in 11:
 		var a := TAU * float(i) * 0.382 + rng.randf() * 0.4
 		var r := 0.16 * sqrt(float(i) / 11.0)
 		var hgt := 0.62 - r * 0.7 + rng.randf() * 0.08
-		b.sphere(0.055 + rng.randf() * 0.014, pos + Vector3(cos(a) * r, hgt, sin(a) * r), col.lerp(Color(1, 1, 1), rng.randf() * 0.35), Vector3(1, 0.75, 1), 0.0, 6, 3)
+		var big := 0.055 + rng.randf() * 0.014
+		var at := pos + Vector3(cos(a) * r, hgt, sin(a) * r)
+		var tint := col.lerp(Color(1, 1, 1), rng.randf() * 0.35)
+		b.rod(pos + Vector3(cos(a) * r * 0.4, 0.3, sin(a) * r * 0.4), at, 0.004, 0.004, Color(0.25, 0.45, 0.2), 5)
+		for k in 7:                       # sieben Blütenblätter um eine gelbe Mitte
+			b.leaf(at, a + TAU * k / 7.0, big, big * 0.42, big * 0.3, tint.darkened(0.06 * (k % 2)), true)
+		b.sphere(big * 0.28, at + Vector3(0, big * 0.16, 0), Color(0.88, 0.7, 0.25), Vector3(1, 0.6, 1), 0.0, 6, 3)
 
 
 ## Geldautomat an der Wand (Schauseite +Z): Kasten, Bildschirm, Tastatur, Schlitz.

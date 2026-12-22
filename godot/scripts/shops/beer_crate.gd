@@ -13,6 +13,8 @@ const GLASS_LIGHT := Color(0.56, 0.33, 0.13)
 const CAPS := [Color(0.86, 0.72, 0.3), Color(0.8, 0.8, 0.78)]
 const BRAND := "Büdchenbräu"             # erfunden
 
+const SIDES := 9
+
 static var _mesh: ArrayMesh
 
 
@@ -53,8 +55,8 @@ static func mesh() -> ArrayMesh:
 		_label(st, Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3(0, 0.155, s * hz)))
 	_mesh = st.commit()
 	var mat := ShaderMaterial.new()
-	mat.shader = Mats.shader("flat")
-	mat.set_shader_parameter("roughness", 0.7)
+	mat.shader = Mats.shader("prop")
+	mat.set_shader_parameter("roughness", 0.5)
 	_mesh.surface_set_material(0, mat)
 	return _mesh
 
@@ -81,6 +83,7 @@ static func _label(st: SurfaceTool, xf: Transform3D) -> void:
 	var idx: Variant = arr[Mesh.ARRAY_INDEX]
 	var order: PackedInt32Array = idx if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty() else PackedInt32Array(range(v.size()))
 	st.set_color(RED_DARK.srgb_to_linear())
+	st.set_normal(xf.basis.z)
 	for i in order:
 		st.add_vertex(xf * (v[i] * Vector3(k, k, 0.0) + Vector3(0, 0.004, 0.0045)))
 	for s: float in [-1.0, 1.0]:                 # Raute oben und unten
@@ -103,21 +106,28 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, col: Color) -> voi
 
 
 static func _ring(st: SurfaceTool, at: Vector3, y0: float, y1: float, r0: float, r1: float, col: Color) -> void:
-	for k in 6:
-		var a := TAU * k / 6.0
-		var b := TAU * (k + 1) / 6.0
+	for k in SIDES:
+		var a := TAU * k / SIDES
+		var b := TAU * (k + 1) / SIDES
 		var p := Vector3(sin(a), 0, cos(a))
 		var q := Vector3(sin(b), 0, cos(b))
 		var lo := at + Vector3(0, y0, 0)
 		var hi := at + Vector3(0, y1, 0)
-		_tri(st, lo + p * r0, lo + q * r0, hi + q * r1, col)
+		var lean := Vector3(0, (r0 - r1) / maxf(y1 - y0, 0.0001), 0)
+		var np := (p + lean).normalized()          # runde Flächen haben die Normale der Rundung, nicht die des Dreiecks (Auftrag 59)
+		var nq := (q + lean).normalized()
+		_tri(st, lo + p * r0, lo + q * r0, hi + q * r1, col, np, nq, nq)
 		if r1 > 0.0:
-			_tri(st, lo + p * r0, hi + q * r1, hi + p * r1, col)
+			_tri(st, lo + p * r0, hi + q * r1, hi + p * r1, col, np, nq, np)
 
 
 ## Dreieck, von vorn gesehen gegen den Uhrzeigersinn (Godot will es andersherum).
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, na := Vector3.ZERO, nb := Vector3.ZERO, nc := Vector3.ZERO) -> void:
+	var flat_n := (b - a).cross(c - a).normalized()
 	st.set_color(col.srgb_to_linear())
+	st.set_normal(na if na != Vector3.ZERO else flat_n)
 	st.add_vertex(a)
+	st.set_normal(nc if nc != Vector3.ZERO else flat_n)
 	st.add_vertex(c)
+	st.set_normal(nb if nb != Vector3.ZERO else flat_n)
 	st.add_vertex(b)

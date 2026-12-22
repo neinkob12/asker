@@ -1,6 +1,6 @@
 extends SceneTree
 ## Film echter Passanten im Spielbetrieb (Auftrag 59): dieselben Leute links mit den bisherigen, rechts mit den aufgenommenen
-## Bewegungen (`MocapStyle`), auf einer leeren Fläche. Zeigt, was der Schalter `--anim=neu` im Spiel ändert.
+## Bewegungen (`MocapStyle`), auf einer leeren Fläche. Zeigt, was der Schalter `--anim=alt` im Spiel ändert.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --fixed-fps 60 \
 ##     --script tools/film_street.gd -- --out=/ordner [--tempo=0] [--sek=7] [--name=passanten] [--ab=300]
 ## `--tempo=0`: jeder schlendert in seinem eigenen Tempo, sonst laufen alle so schnell (m/s). `--ab`: erste Kennung der Personen. `--flucht=1`: alle fliehen vor einem Schuss.

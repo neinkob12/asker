@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exportiert Fahrrad und E-Roller aus den Daten des Browser-Spiels als GLB mit beweglichen Teilen.
 
+ÜBERHOLT: `build_two_wheelers.py` baut die Datei seitdem neu und feiner. Dieses Skript schreibt nur noch mit `--alt`, sonst überschriebe es sie.
+
 Aufruf (aus der Repo-Wurzel):  python3 godot/tools/export_two_wheelers.py
 Ausgabe: godot/assets/vehicles/two_wheelers.glb mit den Wurzeln `bike` und `escooter`, je mit den Knoten
   Frame      Rahmen (fest); beim E-Roller heißen die Knoten WheelF2, WheelR2, Fork2, Frame2 (Godot macht doppelte Namen eindeutig)
@@ -55,6 +57,8 @@ def build(name, raw, kinds):
 
 
 def main():
+    if "--alt" not in sys.argv:
+        sys.exit("Überholt: tools/build_two_wheelers.py benutzen (oder --alt für die alte Fassung).")
     vehicles = json.load(open(em.DATA / "vehicles.json"))
     kinds = vehicles["kinds"]
     roots, infos = [], {}

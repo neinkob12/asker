@@ -29,7 +29,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 CAR_SIZE = {"klein": (3.9, 1.7), "kombi": (4.65, 1.85), "limousine": (4.7, 1.85), "suv": (4.5, 1.95), "van": (5.4, 2.0),
-            "taxi": (4.7, 1.85)}
+            "taxi": (4.7, 1.85), "minivan": (4.77, 1.95)}
 POLES = {"lantern": 0.2, "bollard": 0.15, "hydrant": 0.2, "mailbox": 0.25, "signal": 0.2, "sign_round": 0.1,
          "stopsign": 0.1, "column": 0.3, "bin240": 0.3, "litter": 0.3, "glasscont": 0.7}
 RADIUS = {"bench": 0.85, "table": 0.45, "chair": 0.25, "planter": 0.45, "planter2": 0.45, "planterbox": 0.5,

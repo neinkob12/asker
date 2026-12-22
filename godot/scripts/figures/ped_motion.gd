@@ -43,15 +43,22 @@ func setup(look: Dictionary) -> void:
 		pace *= FiguresBalance.FLEE_PACE_OLD
 	elif heavy:
 		pace *= FiguresBalance.FLEE_PACE_HEAVY
+	# Standbein links, rechts oder fast gleich verteilt: ein Wurf, fest aus dem Seed
+	var side := 0.0 if old else rng.randf()
+	var stand := "Stand" if side < 0.4 else ("Stand_R" if side < 0.8 else "Stand_Even")
+	if heavy:
+		stand = "Stand_Heavy"
+	if not LIB.has_animation(stand):
+		stand = "Stand"
 	clips = {
-		"stand": "Stand_Old" if old else ("Stand" if rng.randf() < 0.5 else "Stand_R"),
+		"stand": "Stand_Old" if old else stand,
 		"walk": "Walk_Old" if old else "Walk",
 		"jog": "Run_Old" if old else "Jog",
 		"run": "Run_Old" if old else "Run",
 	}
 	var st: Dictionary = LIB.get_meta("stride")
 	strides = [float(st[clips["walk"]]), float(st[clips["jog"]]), float(st[clips["run"]])]
-	if MocapStyle.enabled():                 # Probe `--anim=neu` (Auftrag 59): aufgenommene Bewegungen statt der gebauten
+	if MocapStyle.enabled():                 # Auftrag 59: aufgenommene Bewegungen statt der gebauten (`--anim=alt` schaltet zurück)
 		var m := MocapStyle.of(look)
 		clips = m["clips"]
 		strides = m["strides"]
