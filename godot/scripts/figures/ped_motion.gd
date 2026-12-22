@@ -51,7 +51,7 @@ func setup(look: Dictionary) -> void:
 	}
 	var st: Dictionary = LIB.get_meta("stride")
 	strides = [float(st[clips["walk"]]), float(st[clips["jog"]]), float(st[clips["run"]])]
-	if MocapStyle.enabled():                 # Probe `--anim=neu` (Auftrag 59): aufgenommene Bewegungen statt der gebauten
+	if MocapStyle.enabled():                 # Auftrag 59: aufgenommene Bewegungen statt der gebauten (`--anim=alt` schaltet zurück)
 		var m := MocapStyle.of(look)
 		clips = m["clips"]
 		strides = m["strides"]

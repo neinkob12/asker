@@ -1,5 +1,5 @@
 extends SceneTree
-## Prüfung der aufgenommenen Bewegungen (Auftrag 59, assets/characters/people/mocap.res) und ihres Schalters `--anim=neu`:
+## Prüfung der aufgenommenen Bewegungen (Auftrag 59, assets/characters/people/mocap.res) und ihres Schalters `--anim=alt`:
 ## 1. Gangarten: Standfuß rutscht höchstens 5 % des Tempos, kein Sprung an der Schleife, Füße auf dem Boden, Beginn mit dem Auftritt
 ##    links, ganze Sekunden je Doppelschritt, Knie und Handgelenke in menschlichen Grenzen.
 ## 2. Stände und einmalige Bewegungen: Naht, Füße fest, Weg passt.
@@ -230,7 +230,7 @@ func _ped(seed_value: int, at: Vector3) -> Node:
 
 func _in_game() -> void:
 	print("== Im Betrieb")
-	ok(MocapStyle.enabled() == ("--anim=neu" in OS.get_cmdline_user_args()), "Schalter: ohne --anim=neu bleibt es beim Alten")
+	ok(MocapStyle.enabled() != ("--anim=alt" in OS.get_cmdline_user_args()), "Schalter: neu ist Standard, --anim=alt schaltet zurück")
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()

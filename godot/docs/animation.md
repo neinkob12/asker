@@ -1,10 +1,11 @@
 # Animation: aufgenommene Bewegungen (Auftrag 59)
 
-Bewegungen echter Menschen (100STYLE, EMM) und handanimierte Handlungen (Quaternius) auf dem Skelett unserer Figuren. **Stand: Probe.** Im Spiel
-gelten weiter die gebauten Gangarten aus `gaits.res`; die neuen gibt es mit
+Bewegungen echter Menschen (100STYLE, EMM) und handanimierte Handlungen (Quaternius) auf dem Skelett unserer Figuren. **Stand: im Spiel
+eingeschaltet** (Ja des Spielers vom 22.12.2026); die gebauten Gangarten aus `gaits.res` bleiben als Schalter:
 
 ```bash
-godot --path godot -- --anim=neu        # Passanten gehen, joggen, rennen und stehen mit Aufnahmen; ohne Angabe (oder --anim=alt) wie bisher
+godot --path godot                      # Standard: Passanten gehen, joggen, rennen und stehen mit Aufnahmen
+godot --path godot -- --anim=alt        # die alten, gebauten Bewegungen zum Vergleich
 ```
 
 Was umgeschaltet wird: Gehen, Joggen, Rennen und Stehen der Passanten und Beamten, 20 Gangstile fest aus dem Seed der Person (Alter, Körperbau, Tüte
@@ -229,7 +230,7 @@ Gemessen am linken Arm und am Rumpf, alt (`gaits.res`) gegen neu:
 | Gehen alt / neu | −8° / −6° | 48 / 41 cm | 11 / 6 cm |
 
 Echte Fehler im alten Stand: Bei `Run_Flail` rudern die Arme gar nicht, und wer geduckt flieht (`Run_Cover`), rutscht um 16 %, weil der Takt mit der
-Schrittlänge von `Run` gerechnet wird. Mit `--anim=neu` ist beides behoben (3 bis 4 %), im Standard steht es noch so.
+Schrittlänge von `Run` gerechnet wird. Mit den Aufnahmen (Standard) ist beides behoben (3 bis 4 %), mit `--anim=alt` steht es noch so.
 
 ## Quellen und Lizenzen
 

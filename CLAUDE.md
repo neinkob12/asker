@@ -559,7 +559,7 @@ gebaut mit `tools/build_items.py`, `build_items_more.py` und `build_item_texture
 verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nennen (Hände laufen auch in Prüfskripten). Prüfung `check_items`, Bilder `shot_items.gd`.
 Auftrag 59 (Godot: Animation neu, 22.12.2026, `docs/auftraege/59-godot-animation.md`, `godot/docs/animation.md`): Schritt 0 steht. Aufgenommene
 Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läufer, `tools/mocap_run.py`) liegen in `assets/characters/people/mocap.res`, gebaut mit `tools/build_mocap.py` aus der Liste
-`tools/mocap_specs.py`; im Spiel nur mit `-- --anim=neu` (`MocapStyle`), Standard bleibt alt bis zum Ja des Spielers. Bewegungen immer als Film
+`tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
 ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
 `assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
 

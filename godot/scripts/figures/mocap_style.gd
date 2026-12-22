@@ -2,7 +2,7 @@ class_name MocapStyle
 extends RefCounted
 ## Aufgenommene Bewegungen für Passanten (Auftrag 59, Probe): wählt je Person Gehen, Joggen, Rennen und Stand aus
 ## `assets/characters/people/mocap.res` (gebaut von tools/build_mocap.py, Übersicht in docs/animation.md).
-## Schalter: `-- --anim=neu`. Ohne ihn bleibt alles wie bisher (gaits.res), und mocap.res wird gar nicht erst geladen.
+## Standard seit dem Ja des Spielers. `-- --anim=alt` holt die alten Bewegungen zurück (gaits.res), mocap.res wird dann gar nicht erst geladen.
 ## Gewürfelt wird fest aus dem Seed der Figur mit eigenem Generator: Kein anderer Wurf verschiebt sich.
 
 const PATH := "res://assets/characters/people/mocap.res"
@@ -43,10 +43,7 @@ static var _lib: AnimationLibrary
 
 static func enabled() -> bool:
 	if _on < 0:
-		_on = 0
-		for a in OS.get_cmdline_user_args():
-			if String(a) == "--anim=neu" and ResourceLoader.exists(PATH):
-				_on = 1
+		_on = 0 if "--anim=alt" in OS.get_cmdline_user_args() or not ResourceLoader.exists(PATH) else 1
 	return _on == 1
 
 

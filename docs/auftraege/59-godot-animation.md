@@ -97,13 +97,14 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
 - **Film:** `tools/film_anim.gd` (eine Figur, alt neben neu) und `tools/film_street.gd` (neun Passanten im Betrieb).
 - **Rennen neu** (Rückmeldung des Spielers: zu gebückt, Beine zu geknickt): aus Messpunkten echter Läufer (Maus u. a., CC0), siehe
   `godot/docs/animation.md`, Abschnitt „Rennen aus Messpunkten“.
-- **Probe:** `-- --anim=neu` schaltet Gehen, Joggen, Rennen und Stehen der Leute um, 20 Gangstile. Standard bleibt alt.
+- **Eingeschaltet** (Ja des Spielers, 22.12.2026): Gehen, Joggen, Rennen und Stehen der Leute mit Aufnahmen, 20 Gangstile. `-- --anim=alt` schaltet zurück.
 - **Nennung:** Seite „Mitwirkende“ im Hauptmenü und Pausenmenü (`scripts/credits.gd`).
 - **Prüfung:** `check_mocap` (595 Prüfungen). Beim Bau gefunden: Alte Leute rutschten im langsamen Gehen um 35 %, weil das Spiel dort zur Hälfte
   den Stand einmischte; jetzt 6 %.
 - **Grün:** `check_figures`, `check_body`, `check_anim`, `check_riders`, `check_carjack`, `check_saves`, `check_ui_input`, `check_together`,
-  `check_mocap`, `load_all` (eine alte Warnung in `game/markers.gd`); mit `--anim=neu` auch `check_carjack` und `check_together`. `check_body` meldet mit
-  `--anim=neu` dreimal „Arme nicht locker“: Die geprüfte Person geht mit gebeugten Armen, das ist ihr Stil.
+  `check_mocap`, `load_all` (eine alte Warnung in `game/markers.gd`). `check_body` erlaubt beim Gehen mit Aufnahmen gebeugte
+  Arme (Stil der Person), nur das alte Gehen muss sie hängen lassen.
+- **Mit den neuen 3D-Modellen (PR 175) probiert:** `check_mocap` 605/0, Gehen und Rennen als Film angesehen, passt ohne Änderung.
 - **Schwankt schon auf main:** `check_stream` („nach dem Durchqueren“) fiel in vier Läufen auf main dreimal durch, auf diesem Zweig zweimal.
 - **Leistung** (ohne Grafikkarte, ms je Bild im Mittel, `perf_stress`): ruhig 9,4 alt und 7,9 neu, Menge 16,1 und 12,9, Schüsse 17,8 und 15,4. Der
   Unterschied liegt im Rauschen (vor der Änderung 7,7, 14,4, 15,6); Speicher rund 6 MB mehr. Keine Bildrate auf echter Grafikkarte gemessen.
