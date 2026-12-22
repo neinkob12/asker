@@ -88,3 +88,33 @@ Stand im Projekt geprüft am 21.12.2026: Laden nach Bedarf, MultiMesh und Sichtw
 | 8 | Shader vorher übersetzen | Aufwärmbild beim Laden für alle Materialien, Ladebalken statt Ruckler |
 
 Erst messen, dann in dieser Reihenfolge; jede Maßnahme einzeln mit Zahl vorher und nachher, und das Bild muss gleich gut aussehen.
+
+## Ergebnis (22.12.2026)
+
+Alle Stränge sind zusammengeführt. Beschreibungen liegen je Thema in `godot/docs/`, die Liste der Systeme in `godot/README.md`.
+
+**Leistung** (Rechenzeit des Hauptfadens in der Cloud, Mittel / längstes Bild in ms; Bezug ist der Stand vor dem Ausbau, 2a34c057):
+
+| Lage | Bezug | jetzt |
+| --- | --- | --- |
+| ruhig | 8,3 / 45 | 7,2 / 17 |
+| Menge | 15,4 / 125 | 12,1 / 26 |
+| Schüsse | 15,8 / 55 | 11,1 / 26 |
+| Stau | 14,8 / 43 | 10,1 / 18 |
+| Fahndung Stern 5 | 13,9 / 53 | 12,2 / 30 |
+| Regen | 12,5 / 67 | 12,4 / 41 |
+| Nacht | 10,9 / 28 | 11,3 / 23 |
+| Fahrt | 8,8 / 116 | 10,3 / 25 |
+| Laden des Spiels | 3,8 s | 4,9 bis 5,9 s |
+
+Das Ziel „in keiner Lage langsamer“ ist bei Nacht und Autofahrten nicht erreicht, die langen Bilder sind überall kürzer.
+
+**Offen und ehrlich**
+
+- Niemand hat das Spiel live gespielt: Bildrate, Klang und Bewegung sind nur durch Zahlen und Standbilder belegt.
+- `check_chase`: Streifen kommen in 148 von 163 Fällen an, aber einzelne stehen bis zu 93 s, wenn der Spieler auf der Fahrspur steht (Grenze der Prüfung: 75 s).
+- Alle übrigen Prüfungen sind auf diesem Stand grün, dazu Szenarien, Zufallslauf und Dauerlauf (`check_long`).
+- `check_crossing` schwankt: Je nach Lauf geben 1 bis 19 von etwa 60 Leuten das Warten am Bordstein auf; selten bleibt ein Beamter an einem Hindernis hängen.
+- Je einmal gesehen und nicht wiederholbar: Absturz im Ton-Faden von Godot (Signal 11), Sanitäter unter dem Boden.
+- Die Übergänge liegen dort, wo Fußwege die Straße queren, nicht immer auf den gemalten Zebrastreifen. Kunden erscheinen nur, wo sie ohne Querung hinkommen.
+- Foto-Nachträge (`docs/recherche/chlodwigplatz-fotos.md`), Zinnen am Severinstor und die Kartenlinie zu Fuß sind noch nicht umgesetzt.

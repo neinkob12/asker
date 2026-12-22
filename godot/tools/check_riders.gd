@@ -277,6 +277,9 @@ func _check_punch() -> void:
 
 func _check_shot() -> void:
 	print("Schüsse")
+	for p in get_nodes_in_group("pedestrians"):       # der eben Abgeworfene stünde in der Schusslinie
+		if String(p.name).begins_with("Radfahrer"):
+			p.queue_free()
 	var armory = main.systems["crime"].armory
 	armory.give("pistol")
 	armory.spread_override = 0.0
@@ -296,6 +299,8 @@ func _check_shot() -> void:
 	var dir = (target - from).normalized()
 	var space = pl.get_world_3d().direct_space_state
 	var hit = ShotC.cast(space, from, dir, 40.0, [pl.get_rid()])
+	if hit.is_empty() or hit["collider"] != body:
+		print("     getroffen: ", hit.get("collider"), " bei ", hit.get("position"), ", Fahrer bei ", body.global_position, ", Kamera ", from)
 	ok(not hit.is_empty() and hit["collider"] == body, "der Schuss trifft den Körper des Fahrers")
 	if hit.is_empty() or hit["collider"] != body:
 		return

@@ -350,6 +350,11 @@ func _world_checks(PedC) -> void:
 	ok(curb_ok, "Sitzfläche liegt überall 0,45 m über dem Boden darunter")
 	# Wände für Anlehner
 	var map: RID = main.peds.region.get_world_3d().navigation_map
+	for _i in 600:
+		if NavPoints.ready_for(map):
+			break
+		await physics_frame
+	print("   Wegenetz bereit: ", NavPoints.ready_for(map), ", Karte ", NavigationServer3D.map_get_iteration_id(map), ", Punkt ", NavPoints.closest(map, Vector3(10.0, 0.2, 10.0)))
 	var probe = _ped(PedC, 900, "customer", Vector3(-4, 0.2, 31))
 	await physics_frame
 	var rng := RandomNumberGenerator.new()
@@ -358,10 +363,10 @@ func _world_checks(PedC) -> void:
 	var tested := 0
 	var spots := []
 	for s in SpotsData.SPOTS:
-		spots.append(NavigationServer3D.map_get_closest_point(map, Vector3(s["x"], 0.0, s["z"])))
+		spots.append(NavPoints.closest(map, Vector3(s["x"], 0.0, s["z"])))
 	# Fester Seed (Auftrag 56): Ziehungen im Umkreis des Platzes, auf den nächsten begehbaren Punkt gelegt
 	for i in 160:
-		var pt := NavigationServer3D.map_get_closest_point(map, Vector3(rng.randf_range(-300.0, 300.0), 0.2, rng.randf_range(-300.0, 300.0)))
+		var pt := NavPoints.closest(map, Vector3(rng.randf_range(-300.0, 300.0), 0.2, rng.randf_range(-300.0, 300.0)))
 		probe.global_position = pt
 		var w: Dictionary = probe._find_wall()
 		tested += 1
@@ -384,7 +389,7 @@ func _world_checks(PedC) -> void:
 		if Vector2((s["pos"] as Vector3).x - player_pos.x, (s["pos"] as Vector3).z - player_pos.z).length() < 40.0 and seats_try.size() < 3:
 			seats_try.append(s)
 	for s in seats_try:
-		var start := NavigationServer3D.map_get_closest_point(map, (s["pos"] as Vector3) + Vector3(6, 0, 4))
+		var start := NavPoints.closest(map, (s["pos"] as Vector3) + Vector3(6, 0, 4))
 		start.y += 0.1
 		var pc = _ped(PedC, 910 + tried, "civil", start)
 		await physics_frame

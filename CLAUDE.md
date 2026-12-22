@@ -538,9 +538,13 @@ Kästen, `hud.md`) und `saves` (**immer der letzte Eintrag**; Hauptmenü, Ladese
 `spielstaende.md`). Dazu: Einsatzwagen und Mannschaftswagen, Autobrand und Explosion (`autobrand.md`), Tragen und Werfen von Möbeln, Bahn und Bus zum
 Mitfahren, Figuren mit richtigem Körper, Grafikstufen und Verdeckung (`leistung.md`).
 Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
-`build_map_vector.py`, `--import`, `bake_navmesh.gd`, `build_shops.py`, `--import` (erzeugte Dateien nie von Hand mischen, sondern neu bauen).
+`build_map_vector.py`, `build_street_net.py`, `--import`, `bake_navmesh.gd`, `build_shops.py`, `--import` (erzeugte Dateien nie von Hand mischen, sondern neu bauen).
 Zuhörer in `Events` und Abschnitte in `GameState` hängen an der Kennung ihres Besitzers: **Auf `Callable.is_valid()` ist bei Lambdas mit gelöschtem
 Besitzer kein Verlass** (Absturz mit Signal 11), ebenso stürzt ein Methodenaufruf auf eine freigegebene Figur ab (`check_events`, `check_freed`).
+Lambdas an Zeitgebern merken sich `get_instance_id()` und holen die Figur mit `instance_from_id`, nie die Figur selbst.
+**Straßen queren** (`karte.md`): Das Wegenetz hat vier Regionen, Gehweg auf Ebene 1, Übergang, Fahrbahn und Gleise auf Ebene 2. Mit Ziel, im Kampf und auf der Flucht
+nutzen Leute alles, beim Schlendern nur den Gehweg und die 218 Übergänge (`crossings.gd`). Punkte sucht man nur mit `NavPoints.closest` (Gehweg) oder
+`NavPoints.closest_any` (auch Fahrbahn), nie direkt mit `map_get_closest_point`. **Verdeckung und Grafikstufen** (`leistung.md`, Teil F): `--verdeckung=0` schaltet sie ab.
 Doppelt belegte Tasten nur mit `Controls.add_key(…, shared)`. Hinweise über `HudAlert`, Plätze über `hud.slot_switches`, Rad über das Ereignis
 `wheel_collect`, Testmenü über `cheats_collect`. Eine Figur, die ein System festhält, trägt die Marke `keep_live` (sonst räumt der Streamer sie weg).
 Wer Maße von Türen oder Fronten ändert, zieht `front_models.gd` nach. `check_ui_input` braucht ein Fenster (`xvfb-run`, Vulkan), der Rest läuft headless.

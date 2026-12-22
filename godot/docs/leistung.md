@@ -422,6 +422,9 @@ Die Karte ist fünfmal so groß wie vorher. Damit Ladezeit und Bilder nicht mitw
 - **Um den Spieler:** Verkehr, Passanten, Streifen und Verstärkung verteilen sich um den Spieler, ihre Zahl ist gleich geblieben.
 - **Wegsuche:** Der Server geht je Suche alle Flächen des Netzes durch. Die große Karte hatte 15 300 statt 4 800 Flächen, eine Suche kostete
   1,0 statt 0,3 ms. Gröbere Kanten in `bake_navmesh.gd` (8 100 Flächen) bringen sie auf 0,5 ms.
+- **Wege über die Straße:** Mit Fahrbahn und Gleisen sind es 13 400 Flächen. Eine Suche mit Ziel kostet 1,1 bis 1,2 ms, eine auf dem Gehweg 0,65 bis
+  0,75 ms (der Server geht beide Male alle Flächen durch), die längste 3 ms. Dafür sucht `go_to` nicht neu, solange das Ziel am selben Platz
+  steht. Die Bildzeit blieb gleich (`perf_stress.gd`, je dreimal im Wechsel: „ruhig“ 8,9 zu 8,5 ms, „menge“ 14,8 zu 14,8 ms).
 - **Kulisse:** Häuser hinter dem Rand und Gegenufer je Himmelsrichtung ein Netz; Straßenschilder je Zelle ein Zeichenaufruf bis 75 m.
 - **Woraus „ruhig“ besteht** (`perf_stress.gd`, ein System allein gegen keines): ohne Systeme 3,9 ms, Verkehr allein 5,7, mit Bahn und Straßenleben 7,1, alles
   zusammen 10 bis 12 ms. Der Mehrverbrauch der großen Karte war zum größten Teil Streuung des Rechners: abwechselnd gemessen lagen der Stand vor dem

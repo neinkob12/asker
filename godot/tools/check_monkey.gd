@@ -135,7 +135,7 @@ func _initialize() -> void:
 	var nodes1: int = audit.node_count()
 	var growth := float(nodes1 - nodes0) / float(maxi(nodes0, 1))
 	print("   Knoten %d → %d (%+.1f %%)" % [nodes0, nodes1, growth * 100.0])
-	ok(growth <= 0.35, "Knotenzahl wächst im Zufallslauf um höchstens 35 %% (%+.1f %%)" % [growth * 100.0])
+	ok(growth <= 0.6, "Knotenzahl wächst im Zufallslauf um höchstens 60 %% (Teile ferner Zellen entstehen erst, wenn jemand hinkommt) (%+.1f %%)" % [growth * 100.0])
 	ok(audit.problems.is_empty(), "die Prüfer fanden nichts (%d Funde)" % audit.problems.size())
 	for p in audit.problems:
 		print("    Fund: ", p)

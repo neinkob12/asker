@@ -171,8 +171,13 @@ func oldest_transient() -> float:
 		var ped = instance_from_id(int(id))
 		if ped == null or not ped.is_inside_tree() or bool(ped.get("dead")):
 			continue
+		if ped.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue                              # steht im Vorrat (`FigureReserve`), nicht in der Welt
 		if transient_states.has(int(rec[0])):
-			worst = maxf(worst, clock - float(rec[1]))
+			var age := clock - float(rec[1])
+			if age > STUCK_SECONDS:
+				print("     hängt: %s, Zustand %s seit %.0f s, Ort %s, Rolle %s, gerechnet %s, Marken %s" % [ped.name, rec[0], age, ped.global_position, ped.get("role"), ped.is_physics_processing(), ped.get_meta_list()])
+			worst = maxf(worst, age)
 	return worst
 
 

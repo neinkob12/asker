@@ -381,7 +381,7 @@ func check_doors(doc: Dictionary) -> void:
 	var farthest := 0.0
 	for s in doc["shops"]:
 		var d := Vector3(float(s["door"][0]) + float(s["facing"][0]) * 1.2, 0.1, -float(s["door"][1]) - float(s["facing"][1]) * 1.2)
-		var near := NavigationServer3D.map_get_closest_point(map, d)
+		var near := NavPoints.closest(map, d)
 		var off := Vector2(near.x - d.x, near.z - d.z).length()
 		if off > 1.6:
 			lost += 1

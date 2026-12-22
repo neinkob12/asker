@@ -16,7 +16,7 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 ## Bauen
 
 `python3 tools/build_world.py`, `build_occluders.py` (Verdeckung, siehe `leistung.md`, Teil F), `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
-`tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
+`tools/build_street_net.py`, `tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
 
 - `kiez_data.py`: Quelle und `AREA`. Dieselben Grenzen stehen in `scripts/world_area.gd`; `check_map` vergleicht alle Stellen.
 - `houses.py`: Aussehen der Häuser nach Straße, `HAND` für einzelne Häuser am Platz, der Severinstraße und der Merowingerstraße nach Fotos.
@@ -52,3 +52,30 @@ Wohnung und in der Einfahrt steht kein Baum, Schild oder Möbel. Endet mit Fehle
 
 Schwebende Fensterrahmen in einem Bild heißen meist: Die Kamera steht **in** einem Haus. Wände werden nur von außen gezeichnet, die Rahmen
 von beiden Seiten. `tools/shoot.gd` meldet das mit „ACHTUNG Bild …: Die Kamera steht in einem Haus“.
+
+## Wege für Leute (Auftrag 56, Runde 4)
+
+Früher waren die Gehwege Inseln: Beamte, Schläger und Sanitäter blieben am Bordstein stehen, niemand ging hinüber. Jetzt gibt es ein
+vollständiges Netz auf **einer** Navigationskarte mit vier Regionen (`tools/build_street_net.py` → `data/street_net.json` →
+`bake_navmesh.gd` → `navmesh*.res`), die Kante an Kante aneinandergrenzen:
+
+| Region | Ebene | Kosten je Meter (`ActorBalance`) |
+| --- | --- | --- |
+| `walk` Gehweg | 1 (`Pedestrian.NAV_WALK`) | 1 |
+| `cross` Übergang | 2 (`NAV_STREET`) | `CROSS_COST` 1 |
+| `road` Fahrbahn | 2 | `ROAD_COST` 2,5 |
+| `rail` Gleise | 2 | `RAIL_COST` 4 |
+
+- **Schlendern** sucht nur auf Ebene 1. **Wer ein Ziel hat** (`go_to`, Kampf, Flucht) sucht auf beiden (`NAV_ALL`); alles, was über `go_to` läuft
+  (Beamte, Einsatzzug, Rettungsdienst, Begleiter), kann es von selbst. Bahnsteige und die Lücken zwischen parkenden Autos sind nicht im Netz.
+- `NavPoints.closest` = nächster Punkt auf dem **Gehweg** (Erscheinen, Schlendern), `NavPoints.closest_any` = auch auf der Fahrbahn (Ziele),
+  `NavPoints.on_walk` = liegt der Punkt auf dem Gehweg? `map_get_closest_point` nie direkt: Es kennt keine Ebenen und liefert auch Fahrbahn.
+- **Übergänge** (`data/crossings.json`, `scripts/crossings.gd`): wo Fußwege der Karte Fahrbahn oder Gleise queren, dazu alle 45 m einer. Nach einer
+  Pause geht ein Passant mit `CROSS_SHARE` (30 %) zu einem in der Nähe, schaut nach links und rechts und geht zügig hinüber. `may_go` fragt den
+  Verkehr (`TrafficSystem.can_cross`) und die Bahn (`TramSystem.blocked_in`, sie hat Vorrang) für die ganze Zeit voraus. Nach `CROSS_WISH` Sekunden
+  halten die Autos, die noch bequem können (`wish`); wer schon steht, für den gehen alle Wartenden zusammen. Danach hat der Verkehr `CROSS_REST`
+  Sekunden Ruhe. Nach `CROSS_GIVE_UP` gibt er auf. Die Strecke steht als Hindernis in der Gruppe `road_obstacles`.
+- Gehende mit Ziel schauen auch am Bordstein (bis `STROLL_MAX`), Rennende nicht; vor dem Gleis wartet jeder, wenn binnen `RAIL_AHEAD` Sekunden
+  eine Bahn kommt.
+- Der Verkehr hat keine Ampeln, deshalb gibt es auch für Fußgänger keine.
+- Prüfung: `tools/check_crossing.gd` (Erreichbarkeit, Beamter über die Straße, vier Minuten Querungen); Bild: `tools/shot_crossing.gd`.

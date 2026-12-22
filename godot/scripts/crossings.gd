@@ -24,6 +24,7 @@ var _clock := 0.0
 ## Die freigehaltene Strecke einer Figur, solange sie hinübergeht.
 class Hold extends Node:
 	var info := {}
+	var index := -1
 	func obstacle_info() -> Dictionary:
 		return info
 
@@ -98,7 +99,7 @@ func wish(ped: Pedestrian, from: Vector3, to: Vector3, index: int) -> void:
 	if _claims.has(ped.get_instance_id()) or _clock < float(_free_at.get(index, 0.0)) or _flat(game.call("player_pos"), from) > ActorBalance.YIELD_RANGE - 4.0:
 		return
 	_free_at[index] = _clock + ActorBalance.CROSS_GIVE_UP      # je Übergang bittet nur einer
-	_claim(ped, from, to)
+	_claim(ped, from, to, index)
 	(_claims[ped.get_instance_id()] as Hold).info["wish"] = true
 	stats["wished"] += 1
 
@@ -123,7 +124,7 @@ func may_go(ped: Pedestrian, from: Vector3, to: Vector3, speed: float, index := 
 	if traffic != null:
 		var me: Vector3 = game.call("player_pos")
 		var may_stop := _flat(me, from) < ActorBalance.YIELD_RANGE - 4.0 and _flat(me, to) < ActorBalance.YIELD_RANGE - 4.0 \
-				and (_clock >= float(_free_at.get(index, 0.0)) or _claims.has(ped.get_instance_id()))
+				and (_clock >= float(_free_at.get(index, 0.0)) or _claims.has(ped.get_instance_id()) or _held(index))
 		var got: int = traffic.call("can_cross", Vector2(from.x, from.z), Vector2(to.x, to.z), need, may_stop)
 		if got == 0:
 			stats["no_car"] += 1
@@ -131,11 +132,20 @@ func may_go(ped: Pedestrian, from: Vector3, to: Vector3, speed: float, index := 
 		if got == 1:
 			stats["yielded"] += 1
 			_free_at[index] = _clock + need + ActorBalance.CROSS_REST
-	_claim(ped, from, to)
+	_claim(ped, from, to, index)
 	return true
 
 
-func _claim(ped: Pedestrian, from: Vector3, to: Vector3) -> void:
+## Halten die Autos an diesem Übergang schon für jemanden? Dann gehen die anderen gleich mit.
+func _held(index: int) -> bool:
+	if index >= 0:
+		for h: Hold in _claims.values():
+			if h.index == index:
+				return true
+	return false
+
+
+func _claim(ped: Pedestrian, from: Vector3, to: Vector3, index: int) -> void:
 	var id := ped.get_instance_id()
 	var h: Hold = _claims.get(id)
 	if h == null:
@@ -143,6 +153,7 @@ func _claim(ped: Pedestrian, from: Vector3, to: Vector3) -> void:
 		h.add_to_group("road_obstacles")
 		add_child(h)
 		_claims[id] = h
+	h.index = index
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	h.info = {"pos": (a + b) * 0.5, "dir": (b - a).normalized(), "hl": maxf(a.distance_to(b) * 0.5 - 0.6, 0.4), "hw": HALF_WIDTH, "kind": "ped"}

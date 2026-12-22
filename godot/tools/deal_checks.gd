@@ -483,7 +483,7 @@ func _world_places() -> void:
 		var hits: Array = space.intersect_shape(q, 2)
 		if not hits.is_empty():
 			bad.append("%s steckt in %s" % [k, (hits[0]["collider"] as Node).name])
-		if NavigationServer3D.map_get_closest_point(map, p).distance_to(p) > 1.0:
+		if NavPoints.closest(map, p).distance_to(p) > 1.0:
 			bad.append("%s neben dem Gehweg" % k)
 	ok(bad.is_empty(), "%d Orte liegen auf begehbarem Grund, der Spieler hat dort Platz %s" % [all.size(), str(bad) if not bad.is_empty() else ""])
 

@@ -189,6 +189,11 @@ def crossings(lines, ways, walk, free, rails):
     out = []
     # Kein Übergang auf eine winzige Insel (Streifen neben einem Bahnsteig): wer dort ankommt, käme nicht weiter
     near = unary_union([p for p in polys(walk) if p.area > ISLAND_MIN]).buffer(0.02)
+    # Auf die Insel eines Kreisels geht niemand
+    loops = [q for q in polygonize(unary_union([ln for r, ln in lines if r["class"] in bw.VEHICLE_CLASSES and r["class"] != "service"]))
+             if q.area < 1500 and 4 * math.pi * q.area / q.length ** 2 > 0.8]
+    near = near.difference(unary_union(loops))
+    print(f"  Kreisel: {[(round(q.centroid.x), round(-q.centroid.y), round(q.area)) for q in loops]}")
     shapely.prepare(near)
     room = free.buffer(0.1)
     shapely.prepare(room)

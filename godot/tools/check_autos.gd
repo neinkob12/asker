@@ -363,6 +363,9 @@ func _curbs_in_world(space: PhysicsDirectSpaceState3D) -> void:
 	var spots: Array = []
 	for c in main.world.parked:
 		spots.append((c as Node3D).global_position)
+	main.world.stream.set_streaming(false)              # alle Häuser sind fest, auch die weit weg: sonst sähe die Prüfung unten sie nicht
+	for i in 20:
+		await physics_frame
 	for p0: Vector3 in spots:
 		if tried >= 24:
 			break

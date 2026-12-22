@@ -336,7 +336,7 @@ func _initialize() -> void:
 	ok(StepTypes.names() == ["deliver", "enter_vehicle", "escape", "event", "goto", "hold", "sell", "talk", "wait"], "Register kennt alle Arten: %s" % str(StepTypes.names()))
 	# goto (zu Fuß), Ort über pos
 	var spot: Vector3 = sys.place_pos("ecke")
-	put_player(spot + Vector3(30, 0, 0))
+	put_player(spot + Vector3(-6, 0, 24))
 	ok(test_mission("t_goto", [{"type": "goto", "pos": [spot.x, spot.z], "radius": 3.0, "mode": "foot", "text": "Geh hin"}]), "goto: gestartet")
 	await secs(0.3)
 	ok(sys.active_mission().get("id", "") == "t_goto", "goto: weit weg, noch nicht erledigt")
@@ -360,7 +360,7 @@ func _initialize() -> void:
 	await frames(3)
 	veh.queue_free()
 	# hold: zählt nur im Bereich
-	put_player(spot + Vector3(30, 0, 0))
+	put_player(spot + Vector3(-6, 0, 24))
 	ok(test_mission("t_hold", [{"type": "hold", "pos": [spot.x, spot.z], "radius": 3.0, "seconds": 0.8}]), "hold: gestartet")
 	await secs(0.5)
 	ok(not sys.is_done("t_hold") and float(sys.runner.st.get("t", 0.0)) == 0.0, "hold: außerhalb läuft die Zeit nicht")

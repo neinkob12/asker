@@ -47,11 +47,11 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 - Ragdoll mit `PhysicalBoneSimulator3D`.
 - Stimmung: Abenddämmerung zum Start, Sonne mit Schatten, Dunst, leichtes SSAO und Glow; nachts leuchten Laternen (echte Lichter) und Fenster. Formen flächig und kantig (Low Poly), Farben gedämpft.
 
-Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missionen mit Karte, Pistole und Überfälle (Abschnitt „Systeme“ unten). Nicht dabei: Handy, Zeugen und Fahndungsstufen, Läden kaufen.
+Seit Auftrag 54 dazu: Verkehr, fahrende Stadtbahn, Läden zum Betreten, Missionen mit Karte, Pistole und Überfälle (Abschnitt „Systeme“ unten). Seit Auftrag 55 und 56 außerdem: Fahndung mit Zeugen und Sternen, Handy und Handel, eigene Wohnung, Mitfahren in Bahn und Bus, Spielstände. Nicht dabei: Läden kaufen.
 
 ## Systeme (Auftrag 54)
 
-Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und acht Systemen, die sich andocken. Jedes liegt in
+Das Spiel besteht aus dem Kern (`scripts/main.gd` und die Dateien daneben) und den Systemen, die sich andocken. Jedes liegt in
 einem eigenen Ordner, hat eine Beschreibung und eine eigene Prüfung. `main.gd` lädt sie aus der Liste `SYSTEMS`; fehlt eines,
 läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielstand, Tasten, Anzeige), steht in
 `docs/auftraege/54-godot-leben-und-spiel.md`.
@@ -76,6 +76,10 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
 | `feel` | `scripts/feel/` | Spielgefühl: Mission „Erster Tag“, Sprüche und Filmen, Zufallsereignisse mit Eingriff, Dinge zum Anfassen, Kamerafahrt, Klangbett, Musik bei Fahndung | `docs/gefuehl.md` | `check_feel` |
+| `transit` | `scripts/life/transit/` | In Bahn und Bus einsteigen, mitfahren, sitzen, aussteigen | `docs/bahn.md` | `check_transit`, `check_transit_ride` |
+| `home` | `scripts/home/` | Eigene Wohnung mit Tor, Hof, Lager, Küche, Bad und Bett | `docs/wohnung.md` | `check_home` |
+| `wheel` | `scripts/ui/` | Auswahlrad auf Tab für Waffen, Wurfdinge und Joints | `docs/hud.md` | `check_hud`, `check_ui_input` |
+| `saves` | `scripts/saves/` | Spielstände, Ladeseite, Hauptmenü, Testspielstände; lädt immer zuletzt | `docs/spielstaende.md` | `check_saves` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.
 - **Zusammenspiel prüfen:** `godot --headless --path godot --script tools/check_together.gd` (alle zusammen: Überfall in einem echten
@@ -140,6 +144,7 @@ python3 godot/tools/export_models.py     # Bus, Bahn, Straßenmöbel, Bäume nac
 python3 godot/tools/build_cars.py        # Autos (Auftrag 56), braucht nur numpy
 python3 godot/tools/build_world.py       # Boden, Häuser, begehbare Fläche, data/placement.json
 godot --headless --path godot --import   # Godot neu importieren
+python3 godot/tools/build_street_net.py                         # Wegenetz für Leute: Gehweg, Übergänge, Fahrbahn, Gleise (nach build_world.py)
 godot --headless --path godot --script tools/bake_navmesh.gd   # Navmesh neu berechnen (data/navmesh.res)
 ```
 

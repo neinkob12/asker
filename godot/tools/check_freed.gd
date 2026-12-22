@@ -72,7 +72,7 @@ func _near(r: float) -> Vector3:
 	var a := rng.randf() * TAU
 	var pl: Vector3 = main.player.global_position
 	var map: RID = main.player.get_world_3d().navigation_map
-	return NavigationServer3D.map_get_closest_point(map, pl + Vector3(cos(a), 0, sin(a)) * rng.randf_range(1.5, r)) + Vector3(0, 0.05, 0)
+	return NavPoints.closest(map, pl + Vector3(cos(a), 0, sin(a)) * rng.randf_range(1.5, r)) + Vector3(0, 0.05, 0)
 
 
 func _abuse(_mgr: Node) -> void:

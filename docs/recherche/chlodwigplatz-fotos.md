@@ -104,3 +104,13 @@ dichter), einzelne Autos halb auf dem Plattenstreifen links, Räder an Bügeln. 
 - **Front:** hohe, leicht schräge Scheibe, darüber schwarzes Feld mit gelbgrüner Punktschrift (Linie, Ziel), große Wischer, rote Säulen links und rechts; darunter weiße Maske mit rotem Mittelteil, je drei kleine runde Scheinwerfer in einer Linie, roter Stoßfänger mit Wagennummer; schwarze Spiegelarme.
 - Zweites Modell (Bild 8): älterer kantiger Hochflurwagen, grauweiß mit rotem Kopf. Einzelne Züge tragen Vollwerbung (Bild 1: weinrot mit gelben Streifen).
 - **Bahnsteig:** graue Platten, heller Leitstreifen mit gelbbraunem Streifen, dunkle Kante, silbernes Geländer zwischen den Gleisen, rote Automaten und rote Rahmen der Wartehäuschen aus Glas, Haltestellenschild weiß auf Rot. Gleise im Schotter.
+
+## Nachträge (22.12.2026, noch nicht ins Spiel übernommen)
+
+- **Alter der Bilder:** Bild 1 und 5 sind älter als 2022.
+- **Bild 3, Severinstraße Westseite:** 11 braun; 13 beigerosa mit gelber Ladenzone; 15 schmal, blaulila; 17 bläulich weiß mit magenta Schild. **Ostseite:** 18 blassgelb; 20 bis 22 zwei Geschosse
+  mit Klinkerpfeilern; 24 braun; 26 weiß mit blau-goldenem Schild; 28 orangefarbener Backstein.
+- **Zuordnung:** Bild 4 zeigt Severinstraße 8 bis 13. Das Terrassenbanner in Bild 11 gehört zu Platz Nr. 5. Bild 19 zeigt links 47 und 49, rechts 48a, 50 und 52.
+- **Platz:** Ubierring 4 mit grüner Schrift ist ein Digitaldruck; das türkise Schild gehört zu Platz Nr. 6.
+- **Bonner Straße:** 2 mit kantigem Erker, 4 mit blauer Markise, 6 mit Ausleger. **Merowingerstraße:** 3 weinrot, 5 und 7 cremeweiß mit ovalen Fenstern. **Karolingerring:** 3 mit dunkelroten Brüstungen.
+- **Severinstraße 43:** Uhren und Schmuck.
