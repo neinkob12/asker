@@ -15,18 +15,18 @@ Severinstraße ab der Torburg und Elsaßstraße, 56 Häuser:
 - Putzrisse und Löcher im Backstein zurückgenommen.
 - Schalter „Neue Häuser“ im Pausenmenü, `-- --fassaden=alt|neu`.
 
-## Schritt 2: ganze Karte (vorbereitet, wartet auf die 3D-Modelle auf main)
+## Schritt 2: ganze Karte (22.12.2026, fertig)
 
-In einer Arbeitskopie gebaut: 2326 Häuser, `check_facades` 254 359 Punkte ohne Fehler, die übrigen Prüfungen ebenso. Noch zu tun:
+Alle 2326 Häuser, gebaut auf dem Stand mit den neuen 3D-Modellen (Auftrag 59), Welt in der Reihenfolge aus `CLAUDE.md` neu gebaut.
 
-1. Den Stand der Sitzung „3D-Modelle“ einmischen, Welt in der Reihenfolge aus `CLAUDE.md` neu bauen.
-2. `build_facades.py --alles`, importieren, `check_facades`, alle Prüfungen, `census` und `perf_stress` erneut.
-3. Nach der Abnahme die alten Dateien und den Schalter entfernen.
+- Geprüft, alles ohne Fehler: `check_facades` (254 359 Punkte), `check_world`, `check_fronts`, `check_shops`, `check_shops2`, `check_home`,
+  `check_graphics`, `check_items`, `check_stream`, `check_stream_edge`, `check_together`, `check_traffic`, `check_holes.py`, `check_placement.py` (Kopie).
+- Löcher für die Türen aller 110 betretbaren Läden sind möglich (gerechnet), der Umbau der Läden selbst ist Auftrag 62.
+- Danach: die alten Dateien und den Schalter entfernen, sobald der Spieler die ganze Karte abgenommen hat.
 
 ## Offen und ehrlich
 
 - Nur Standbilder und eine kurze Bildfolge gesehen, keine echte Bildrate (keine Grafikkarte).
-- Nachbargrenzen zwischen neuen und alten Häusern sind bis Schritt 2 sichtbar.
 - Alter Fehler, nicht von den Häusern: Auf Stufe „hoch“ leuchtet aus einer Lage über den Dächern (Blick `hof`) ein weißer Ball auf einem Dach.
   Er ist auch mit `--fassaden=alt` da und fehlt auf Stufe „mittel“, vermutlich ein Bildschirm-Effekt in halber Auflösung.
 - Rückseiten und Brandwände sind schlichter als die Straßenseiten.

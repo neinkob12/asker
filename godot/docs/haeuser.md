@@ -1,8 +1,7 @@
 # Neue Häuser (Auftrag 61)
 
 Häuser mit eigener Höhe, Fenstern mit echter Tiefe, Rahmungen, Gesimsen, Erkern, Balkonen, Gauben und Eingängen in Nischen. **Stand:
-Eingecheckt ist die Probe** an zwei Straßenstücken (Severinstraße ab der Torburg, Elsaßstraße), 56 Häuser. Der Spieler hat am 22.12.2026 Ja
-zur ganzen Karte gesagt. Sie ist gebaut und geprüft (2326 Häuser), wird aber erst eingecheckt, wenn die neuen 3D-Modelle auf main sind.
+ganze Karte**, 2326 Häuser, seit dem Ja des Spielers am 22.12.2026 (vorher eine Probe mit 56 Häusern an Severin- und Elsaßstraße).
 
 Umschalten: Pausenmenü „Neue Häuser“ oder `-- --fassaden=alt|neu` (Standard neu). Die alten Dateien (`buildings.glb`,
 `facade_instances.bin`, `placement.json`) sind unverändert; an den neuen Häusern blendet das Spiel die alten Kacheln und Teile nur aus.
@@ -98,17 +97,19 @@ Gemessen am 22.12.2026 ohne Grafikkarte (`tools/census.gd`, geschätzt für das,
 Textur-Speicher unverändert 215 MB. Rechenzeit je Bild ohne Zeichnen (`tools/perf_stress.gd`): stehend 8,6 / 7,2 ms, Fahrt 7,6 / 7,6 ms, längstes
 Bild 19,3 / 21,8 ms (Schwankung zwischen Läufen in dieser Größe). Eine echte Bildrate hat niemand gemessen.
 
-**Ganze Karte** (2326 Häuser, Probelauf am 22.12.2026, gleiche Messung):
+**Ganze Karte** (2326 Häuser, 22.12.2026, mit den neuen 3D-Modellen aus Auftrag 59, `census` geschätzt ohne Verdeckung):
 
-| Standort | Dreiecke im Blick alt / neu | Zeichenaufrufe alt / neu |
-| --- | --- | --- |
-| Platz am Tor | 0,42 / 0,59 Mio. | 1336 / 1483 |
-| Straße mit Läden | 0,44 / 0,61 Mio. | 1185 / 1303 |
-| Severinstraße | 0,25 / 0,42 Mio. | 519 / 686 |
-| Elsaßstraße | 0,35 / 0,52 Mio. | 779 / 882 |
+| Standort | Dreiecke im Blick alt / neu | Zeichenaufrufe alt / neu | Speicher alt / neu |
+| --- | --- | --- | --- |
+| Platz am Tor | 0,81 / 0,97 Mio. | 1390 / 1533 | 547 / 561 MB |
+| Straße mit Läden | 0,94 / 1,11 Mio. | 1252 / 1368 | 565 / 579 MB |
+| Haltestelle | 0,44 / 0,54 Mio. | 678 / 780 | 573 / 592 MB |
+| Severinstraße | 0,38 / 0,55 Mio. | 551 / 718 | 587 / 609 MB |
+| Elsaßstraße | 0,49 / 0,66 Mio. | 803 / 914 | 591 / 617 MB |
 
-Laden 3,3 / 3,6 s; höchster Arbeitsspeicher nach einer Fahrt durch die ganze Karte 847 / 901 MB; Rechenzeit je Bild auf dieser Fahrt 8,4 / 8,6 ms.
-`houses_neu.glb` ist 42 MB groß (`buildings.glb` 24 MB).
+Laden 3,0 / 3,2 s; höchster Arbeitsspeicher nach einer Fahrt durch die ganze Karte 915 / 974 MB; Rechenzeit je Bild ohne Grafik (`perf_stress`, ein
+Lauf je Fassung, beide gleichzeitig) im Stand 5,1 / 6,2 ms, auf der Fahrt 5,6 / 5,9 ms; frühere Läufe lagen im Stand andersherum (9,8 / 8,7 ms), der
+Unterschied liegt also im Rauschen. `houses_neu.glb` ist 42 MB groß (`buildings.glb` 24 MB). Eine echte Bildrate ist nicht gemessen.
 
 Sichtweiten (Meter): volle Teile bis 42, danach die einfache Fassung; Rohre und Kästen bis 62, Fensterrahmungen bis 85, Balkone, Gauben und
 Schornsteine bis 130. Dahinter trägt der gemalte Rahmen im Shader das Bild. Kleinteile und ferne Rahmungen einer Zelle (32 m) sind zu je
