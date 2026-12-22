@@ -158,7 +158,8 @@ func _look_at(point: Vector3) -> void:
 func _civil() -> Variant:
 	for n in get_nodes_in_group("pedestrians"):
 		var p = n
-		if p != null and p is CharacterBody3D and not p.dead and p.role == "civil" and not p.is_in_group("clerks") and not p.is_protected():
+		if p != null and p is CharacterBody3D and not p.dead and p.role == "civil" and not p.is_in_group("clerks") and not p.is_protected() \
+				and p.collision_layer != 0:              # wer vom vorigen Schritt noch am Boden liegt, ist für Blick und Taste E nicht da
 			return p
 	return null
 
