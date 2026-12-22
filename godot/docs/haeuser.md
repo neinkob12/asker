@@ -1,8 +1,8 @@
 # Neue Häuser (Auftrag 61)
 
 Häuser mit eigener Höhe, Fenstern mit echter Tiefe, Rahmungen, Gesimsen, Erkern, Balkonen, Gauben und Eingängen in Nischen. **Stand:
-Probe** an zwei Straßenstücken (Severinstraße ab der Torburg, Elsaßstraße), 56 Häuser. Der Rest der Karte bleibt, wie er war, bis der
-Spieler die Probe gesehen und Ja gesagt hat.
+Eingecheckt ist die Probe** an zwei Straßenstücken (Severinstraße ab der Torburg, Elsaßstraße), 56 Häuser. Der Spieler hat am 22.12.2026 Ja
+zur ganzen Karte gesagt. Sie ist gebaut und geprüft (2326 Häuser), wird aber erst eingecheckt, wenn die neuen 3D-Modelle auf main sind.
 
 Umschalten: Pausenmenü „Neue Häuser“ oder `-- --fassaden=alt|neu` (Standard neu). Die alten Dateien (`buildings.glb`,
 `facade_instances.bin`, `placement.json`) sind unverändert; an den neuen Häusern blendet das Spiel die alten Kacheln und Teile nur aus.
@@ -11,7 +11,7 @@ Umschalten: Pausenmenü „Neue Häuser“ oder `-- --fassaden=alt|neu` (Standar
 
 ```
 python3 godot/tools/build_facades.py            # die Probe; nach build_world.py (und build_shops.py), etwa 20 s
-python3 godot/tools/build_facades.py --alles    # ganze Karte (Schritt 2, erst nach dem Ja)
+python3 godot/tools/build_facades.py --alles    # ganze Karte, etwa eine Minute
 godot --headless --path godot --import
 ```
 
@@ -35,6 +35,9 @@ Die Wand bleibt eine glatte Fläche aus zwei Dreiecken. Der Shader verfolgt den 
 
 Maße kommen aus der **Wandtafel**: 32 Zahlen je Wand als Textur (`Out.row` in Python, `t0` bis `t7` im Shader, gleiche Reihenfolge).
 Rahmungen setzt `build_facades.py` mit denselben Zahlen; `tools/check_facades.gd` rechnet nach, dass beides zusammenpasst.
+
+Die Nummer der Tafelzeile steht in UV2 als zwei kleine Zahlen (Rest und Vielfaches von 128): Godot rundet UV2 beim Import, eine Nummer
+über etwa 10 000 träfe sonst die Nachbarwand.
 
 Das Erdgeschoss behält sein altes Raster: Klingeln, Hausnummern, Kellerfenster und Ladenfronten aus `placement.json` sitzen danach.
 
@@ -61,6 +64,8 @@ Die Wände sind heute auch hinter den Ladenfronten geschlossen. Wer einen Raum w
 
 `von` und `bis` sind Kartenkoordinaten in Metern (Ost, Nord; in Godot x und −z) auf der Hauswand, höchstens 40 cm davor oder dahinter; `y0`
 und `y1` die Höhe. Mehrere Löcher je Wand gehen (Tür bis zum Boden, Schaufenster ab der Brüstung), das Muster der Wand läuft weiter durch.
+Ein Loch darf über eine Naht in der Wand gehen (unter dem First). Gerechnet für alle 110 betretbaren Läden: Jede Tür trifft eine Wand der
+neuen Häuser (mit `--alles`).
 Gebaut wird das in `build_facades.py` (`HOLES`, `holes_of`, `wall_open`). Die Beispielzahlen sind ausgedacht.
 
 Ein Loch in der Wand allein reicht nicht. Dazu gehören drei Stellen, die noch **nicht** umgebaut sind:
@@ -92,6 +97,18 @@ Gemessen am 22.12.2026 ohne Grafikkarte (`tools/census.gd`, geschätzt für das,
 
 Textur-Speicher unverändert 215 MB. Rechenzeit je Bild ohne Zeichnen (`tools/perf_stress.gd`): stehend 8,6 / 7,2 ms, Fahrt 7,6 / 7,6 ms, längstes
 Bild 19,3 / 21,8 ms (Schwankung zwischen Läufen in dieser Größe). Eine echte Bildrate hat niemand gemessen.
+
+**Ganze Karte** (2326 Häuser, Probelauf am 22.12.2026, gleiche Messung):
+
+| Standort | Dreiecke im Blick alt / neu | Zeichenaufrufe alt / neu |
+| --- | --- | --- |
+| Platz am Tor | 0,42 / 0,59 Mio. | 1336 / 1483 |
+| Straße mit Läden | 0,44 / 0,61 Mio. | 1185 / 1303 |
+| Severinstraße | 0,25 / 0,42 Mio. | 519 / 686 |
+| Elsaßstraße | 0,35 / 0,52 Mio. | 779 / 882 |
+
+Laden 3,3 / 3,6 s; höchster Arbeitsspeicher nach einer Fahrt durch die ganze Karte 847 / 901 MB; Rechenzeit je Bild auf dieser Fahrt 8,4 / 8,6 ms.
+`houses_neu.glb` ist 42 MB groß (`buildings.glb` 24 MB).
 
 Sichtweiten (Meter): volle Teile bis 42, danach die einfache Fassung; Rohre und Kästen bis 62, Fensterrahmungen bis 85, Balkone, Gauben und
 Schornsteine bis 130. Dahinter trägt der gemalte Rahmen im Shader das Bild. Kleinteile und ferne Rahmungen einer Zelle (32 m) sind zu je

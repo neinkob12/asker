@@ -560,7 +560,7 @@ verrutschen die Finger. `ItemLook` darf keine Autoloads und kein `PhysProps` nen
 Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Probe an Severin- und Elsaßstraße (56 Häuser) mit
 Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
 Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
-**Ganze Karte (`--alles`) erst nach dem Ja des Spielers.** Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+**Ganze Karte (`--alles`): Ja des Spielers liegt vor, eingecheckt wird sie erst nach den 3D-Modellen (PR 175).** Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
 `tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze

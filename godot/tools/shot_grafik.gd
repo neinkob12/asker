@@ -25,6 +25,8 @@ const VIEWS := {
 	"elsassprobe": [Vector3(-88.0, 1.65, 181.5), Vector3(-160.0, 9.5, 137.0)],
 	"elsasshaus": [Vector3(-113.5, 1.7, 171.5), Vector3(-105.0, 6.4, 161.5)],
 	"nah": [Vector3(-103.0, 1.65, 169.6), Vector3(-99.8, 2.2, 166.9)],                # zwei Meter vor der Wand
+	"hof": [Vector3(-60.0, 24.0, 150.0), Vector3(-90.0, 4.0, 120.0)],                 # Rückseiten und Brandwände von oben
+	"hofost": [Vector3(225.0, 24.0, 110.0), Vector3(190.0, 4.0, 85.0)],
 	"dachost": [Vector3(420.0, 45.0, 170.0), Vector3(560.0, 0.0, 30.0)],
 }
 const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"], "nachtregen": [22.5, "rain"]}
