@@ -83,6 +83,16 @@ func all() -> Array:
 	return out
 
 
+## Nur die Ziele, die in der Welt stehen (für das Bild, das jedes Mal neu zeichnet): spart das Zusammenstellen aller Laden-Marker.
+func world_targets() -> Array:
+	var out: Array = []
+	for id in _items:
+		var item: Dictionary = _items[id]
+		if GameBalance.WORLD_MARKER_KINDS.has(item["kind"]) and _valid(item):
+			out.append({"id": id, "pos": _pos_of(item), "label": item["label"], "kind": item["kind"], "icon": item["icon"], "follows": item.has("node")})
+	return out
+
+
 func count() -> int:
 	_purge()
 	return _items.size()
@@ -191,9 +201,7 @@ class MarkerOverlay extends Control:
 		var fwd := -cam.global_transform.basis.z
 		var yaw := atan2(-fwd.x, -fwd.z)
 		var rect := get_viewport_rect().size
-		for m in markers.all():
-			if not GameBalance.WORLD_MARKER_KINDS.has(m["kind"]):
-				continue
+		for m in markers.world_targets():
 			var pos: Vector3 = m["pos"]
 			var dist := StepTypes.flat_distance(player_pos, pos)
 			var color := MapDraw.color_of(m["kind"])

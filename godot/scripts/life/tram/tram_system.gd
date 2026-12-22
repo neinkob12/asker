@@ -31,6 +31,10 @@ var _obs := {}                          # Zug-Kennung -> {"s": Strecke, "until":
 var _bell_t := {}                       # Zug-Kennung -> Zeit der letzten Klingel
 var _pred := {}                         # Zug-Kennung -> {"t": Zeit, "s": PackedFloat32Array, "eta": float, "leave": float}
 var _pred_t := 0.0
+var _beat := 0                          # Physikschritte und Bilder, für das seltenere Setzen ferner Züge (`TramView.stride`)
+var _frame := 0
+var _cam_pos := Vector3.ZERO
+var _pred_i := 0                        # welcher Zug als Nächster dran ist
 var _board_t := 0.0
 var _night_t := 99.0
 var _exclude: Array[RID] = []
@@ -215,18 +219,23 @@ func _physics_process(delta: float) -> void:
 	if _night_t > 5.0:
 		_night_t = 0.0
 		sim.night = _is_night_hour()
+	_beat += 1
 	_scan_all(delta)
 	sim.step(delta)
 	_handle_events()
 	for trn in sim.trains:
 		var v = views.get(trn.id)
 		if v != null:
-			v.sync_bodies()
+			if (_beat + trn.id) % v.stride(_cam_pos) == 0:
+				v.sync_bodies()
 	_push_player(delta)
-	_pred_t += delta
-	if _pred_t >= B.PREDICT_EVERY:
-		_pred_t = 0.0
-		_predict_all()
+	# Reihum statt alle Züge im selben Bild (Auftrag 56, Leistung): jeder wird weiter alle PREDICT_EVERY Sekunden neu gerechnet
+	if not sim.trains.is_empty():
+		_pred_t += delta * sim.trains.size() / B.PREDICT_EVERY
+		while _pred_t >= 1.0:
+			_pred_t -= 1.0
+			_pred_i = (_pred_i + 1) % sim.trains.size()
+			_predict(sim.trains[_pred_i])
 	_board_t += delta
 	if _board_t >= B.BOARD_EVERY:
 		_board_t = 0.0
@@ -266,11 +275,16 @@ func _process(delta: float) -> void:
 		cam_pos = cam.global_position
 	var night := _night_amount()
 	Models.set_night(night)
+	_cam_pos = cam_pos
+	_frame += 1
 	for trn in sim.trains:
 		var v = views.get(trn.id)
-		if v != null:
+		if v == null:
+			continue
+		var n: int = v.stride(cam_pos)
+		if (_frame + trn.id) % n == 0:
 			v.place(trn.prev_s, trn.s, frac)
-			v.update_life(cam_pos, night, delta)
+			v.update_life(cam_pos, night, delta * n)
 
 
 func _add_view(trn) -> void:
@@ -488,15 +502,7 @@ func upcoming(track: int, count: int, stop := -1) -> Array:
 		if trn.state == "dwell" and trn.next_stop == k_stop:
 			out.append({"eta": 0.0, "line": trn.line, "here": true})
 		else:
-			var p = _pred.get(trn.id)
-			var eta := -1.0
-			var cached = (p["etas"] as Dictionary).get(k_stop) if p != null else null
-			if cached != null and sim.time - float(cached[1]) < 0.9:
-				eta = maxf(0.0, float(cached[0]) - (sim.time - float(cached[1]))) if float(cached[0]) >= 0.0 else -1.0
-			else:
-				eta = sim.predict_eta(trn, 0.2, 400.0, k_stop)
-				if p != null:
-					p["etas"][k_stop] = [eta, sim.time]
+			var eta: float = sim.quick_eta(trn, k_stop)      # abgelesen, nicht vorausgerechnet (Auftrag 56, Leistung)
 			if eta >= 0.0:
 				# steht ein Zug wegen eines Hindernisses, kommt er später als gerechnet
 				if trn.blocked:

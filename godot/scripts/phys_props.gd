@@ -28,12 +28,12 @@ static var _sound_second := 0
 
 var world: WorldBuilder
 var focus_fn: Callable
+var speed_fn: Callable                # Tempo des Spielers (m/s), gesetzt von `main`; fehlt es, gilt 0
 var entries: Array = []
 var active_count := 0
 var fronts: ShopFronts                # Ladenfronten mit Stühlen, Tischen, Obstkisten (Auftrag 56); null ohne die Datei
 var front_entries: Array = []         # ihre Stühle und Tische einzeln, dieselben Einträge je Tisch in `_front_sets`
 var _front_sets: Array = []
-var _last_focus := Vector3.ZERO
 var _clock := 0.0
 var _shape_cache: Dictionary = {}
 var _phys_mats: Dictionary = {}
@@ -144,6 +144,9 @@ func _tick_front(e: Dictionary, f: Vector3, reach: float) -> bool:
 		var xf: Transform3D = e["xf"]
 		body = make_body(e["kind"], xf, int(p["variant"]))
 		body.sleeping = true
+		body.collision_mask = _front_mask()
+		if e["kind"] == "table" and not bool(p["hidden"]):
+			body.collision_layer = 1 | LAYER         # am alten Platz hält der Tisch Passanten auf wie sein Kasten im festen Bild
 		e["body"] = body
 		if e["still"] != null:
 			(e["still"] as Node).queue_free()
@@ -163,25 +166,47 @@ func _tick_front(e: Dictionary, f: Vector3, reach: float) -> bool:
 		return false
 	var home: Transform3D = p["xf"]
 	var at_home := body.global_position.distance_to(home.origin) < 0.04 and body.global_basis.y.y > 0.995 and body.global_basis.z.dot(home.basis.z) > 0.995
+	if not body.has_node("Wurftreffer"):        # im Flug bestimmt `ThrowHit` die Maske (Passanten zählen dann)
+		body.collision_mask = _front_mask()
+	body.collision_layer = 1 | LAYER if at_home and e["kind"] == "table" else LAYER
+	if at_home and fronts.piece_occupied(p):
+		_front_home(e)                           # jemand hat sich gesetzt, während er schon Körper war: wieder fest
+		return true
 	var far := reach + 1.5 if at_home else maxf(reach + 1.5, Balance.FRONT_KEEP)
 	if _flat_d2(f, body.global_position) < far * far or not (body.sleeping or at_home):
 		return false
 	if at_home:
-		e["xf"] = home
-		fronts.hide_piece(p, false)
-	else:
-		e["xf"] = body.global_transform
-		var still := MeshInstance3D.new()
-		still.mesh = _mesh_for(e["kind"], int(p["variant"]))
-		still.visibility_range_end = 70.0
-		add_child(still)
-		still.global_transform = body.global_transform
-		e["still"] = still
-	body.queue_free()
+		_front_home(e)
+		return true
+	e["xf"] = body.global_transform
+	var still := MeshInstance3D.new()
+	still.mesh = _mesh_for(e["kind"], int(p["variant"]))
+	still.visibility_range_end = 70.0
+	add_child(still)
+	still.global_transform = body.global_transform
+	e["still"] = still
+	_free_front_body(e)
+	return true
+
+
+## Jeder Passant trägt ruhende Knochen-Körper (Ebene 16) mit sich, die jedes Hindernis wegschieben: Ein Vorbeigehender schob so die halbe
+## Terrasse zwei Meter weit. Deshalb zählen sie nur, solange wirklich jemand stürzt.
+static func _front_mask() -> int:
+	return MASK if PhysBudget.ragdolls > 0 else MASK & ~16
+
+
+## Der Körper steht noch an seinem Platz: wieder Teil des festen Bilds.
+func _front_home(e: Dictionary) -> void:
+	e["xf"] = e["front"]["xf"]
+	fronts.hide_piece(e["front"], false)
+	_free_front_body(e)
+
+
+func _free_front_body(e: Dictionary) -> void:
+	(e["body"] as Node).queue_free()
 	e["body"] = null
 	active_count -= 1
 	PhysBudget.props = active_count
-	return true
 
 
 ## Steckt das Möbel in etwas (Schirmständer, Hauswand, Mast)? Dann spränge ein Körper heraus: Steht das andere fest, bleibt das Möbel immer Bild.
@@ -310,8 +335,9 @@ func _physics_process(delta: float) -> void:
 	var act2 := Balance.PROP_ACTIVATE_RADIUS * Balance.PROP_ACTIVATE_RADIUS
 	var deact2 := Balance.PROP_DEACTIVATE_RADIUS * Balance.PROP_DEACTIVATE_RADIUS
 	var started := 0
-	var reach := Balance.FRONT_REACH + minf(sqrt(_flat_d2(f, _last_focus)) / TICK, 25.0) * Balance.FRONT_LOOKAHEAD
-	_last_focus = f
+	# echtes Tempo, nicht aus dem Ort gerechnet: Ein Sprung (Respawn, Testmenü) sah sonst aus wie rasende Fahrt
+	var speed: float = speed_fn.call() if speed_fn.is_valid() else 0.0
+	var reach := Balance.FRONT_REACH + minf(speed, 25.0) * Balance.FRONT_LOOKAHEAD
 	for s in _front_sets:
 		if not bool(s["busy"]) and _flat_d2(f, s["at"]) > (reach + 1.0) * (reach + 1.0):
 			continue                                 # Tisch und Stühle unberührt und weit weg: ein Vergleich für alle drei

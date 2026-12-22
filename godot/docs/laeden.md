@@ -60,7 +60,9 @@ tools/shot_front.gd          Bilder ohne Stadt; tools/shoot.gd Bilder in der Sta
 - **Einzelne Möbel** (greifbar, `ShopFronts.pieces`): Stühle und Tische stecken im Netz ihrer Zelle. Beim ersten Laden sucht der Thread ihre Ecken (rund 4 ms),
   `hide_piece` lässt sie zusammenfallen und schaltet den Kasten des Tischs ab. Den Körper macht `PhysProps` erst ab `Balance.FRONT_REACH` (2,8 m, im Auto weiter)
   mit dem gleichen Modell aus `front_models.gd`; unberührt wird er wieder Bild, verrückt bleibt er als Bild an der neuen Stelle liegen (bis zum Neustart).
-  `guests` trägt `street_people.gd` ein: besetzt = fest. Was in einem Mast oder Kasten steckt, bleibt immer Bild. Obstkisten (`crates_of`, `take_crate`)
+  `guests` trägt `street_people.gd` ein: besetzt = fest. Setzt sich jemand, während das Möbel schon Körper ist, wird es am alten Platz wieder fest. „Im Auto weiter“ rechnet mit dem echten
+  Tempo (`main.player_speed`): Ein Sprung (Respawn) weckt nichts. Am Platz hält der Tisch Passanten auf (Ebene 1), und ihre ruhenden
+  Knochen schieben nichts weg (`PhysProps._front_mask`; nur solange irgendwo jemand als Ragdoll stürzt, stoßen Körper wieder an). Was in einem Mast oder Kasten steckt, bleibt immer Bild. Obstkisten (`crates_of`, `take_crate`)
   kommen einzeln aus der Auslage; ist sie neu aufgebaut, ist sie wieder voll. **Wer in `tools/shop_fronts.py` Maße oder Farben von `chair`, `table_set`,
   `goods_crates` oder `goods_fruit` ändert, zieht `front_models.gd` und die Farben in `shop_fronts.gd` nach** (`check_fronts` vergleicht beides).
 - **Dateiform** (Kopf als JSON, dann Brotli je Netz): Lage 4 × uint16 im Kasten `box` (Godots gepacktes Format), 8 Byte für CUSTOM0 (Farbe, Lichtschein) und CUSTOM1 (Normale,

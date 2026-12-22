@@ -374,17 +374,29 @@ func part_tram() -> void:
 	main.player.global_position = Vector3(0, 0.3, 0)
 	var ped = spawn_ped(Vector3(sp.x, sp.y + 0.1, sp.z))
 	ped.set_physics_process(true)
-	var trn = tram.spawn_test_train(0, s0, 8.0)
-	trn.served = true
+	var trn = null
 	var n0 := hits()
-	var c0: int = EV.count("tram_crash")
+	var c0 := 0
 	var scared0: int = tram.passengers.stats.get("scared_by_hit", 0) if tram.passengers != null else 0
 	var got := false
-	for i in 400:
-		await physics_frame
-		if hits() > n0:
-			got = true
+	for attempt in 4:
+		trn = tram.spawn_test_train(0, s0, 8.0)
+		trn.served = true
+		c0 = EV.count("tram_crash")
+		var early := false
+		for i in 400:
+			await physics_frame
+			if hits() > n0:
+				got = true
+				break
+			if EV.count("tram_crash") > c0:      # ein kreuzendes Auto war zuerst da: Die Bahn bremst zu Recht, neuer Anlauf
+				early = true
+				break
+		if got or not early:
 			break
+		print("         Anlauf %d: Die Bahn hat vorher ein Fahrzeug getroffen (Tempo %.1f m/s)" % [attempt + 1, trn.v])
+		tram.clear_trains()
+		await frames(240)
 	ok(got, "die Bahn erfasst den Passanten im Gleis")
 	if got:
 		var h: Dictionary = sys.last_hit

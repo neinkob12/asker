@@ -52,7 +52,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 | E halten im Rücken einer Figur (höchstens 1 m, ±60° um die Rückenlinie) | Taschen durchsuchen (Balken `PICK_TIME`), keine Waffe nötig |
 | Q im Auto | Pistole, Revolver oder Maschinenpistole ziehen oder wegstecken |
 | Linke Maustaste im Auto | Schuss aus dem Fenster in Blickrichtung (Maschinenpistole: halten), R lädt nach |
-| E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand |
+| E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand; liegen mehrere Dinge da, nimmt E das, worauf man schaut (`aimed`), auch wenn ein anderes näher liegt |
 | Linke Maustaste halten und loslassen mit Ding in der Hand | werfen (Wurfkraft nach Haltedauer) |
 | G | Ding in der Hand vor die Füße legen |
 | Linke Maustaste halten (ohne Ding, ohne Waffe) | schwerer Schlag, Kraft steigt von `HEAVY_MIN_HOLD` bis `HEAVY_MAX_HOLD`; ein Tipp schlägt beim Loslassen wie bisher zu |
@@ -129,7 +129,7 @@ Griffpunkte, ohne Eintrag fassen die Hände die Kollisionsform an den Seiten.
   oder an dem Tisch, geht es nicht; ein weggetragener Stuhl ist für Gäste vergeben.
 * Wer Körper aus der Welt räumt, lässt solche mit `has_meta("carried")` in Ruhe.
 
-Zahlen: `carry_balance.gd`. Prüfung: `tools/check_carry.gd` (Bilder mit `-- --bilder=<Ordner>`, Auswahl über die Umgebungsvariable `NUR`).
+Zahlen: `carry_balance.gd`. Prüfung: `tools/check_terrace.gd` (Gast sitzt, Auto durch die Terrasse) und `tools/check_carry.gd` (Bilder mit `-- --bilder=<Ordner>`, Auswahl über die Umgebungsvariable `NUR`).
 
 ## Ereignisse
 Neu mit Auftrag 56: `carry_started {kind, mass, class, pos}`, `carry_ended {kind, pos, thrown}`, `carry_failed {kind, mass}`,

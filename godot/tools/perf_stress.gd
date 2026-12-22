@@ -12,6 +12,10 @@ extends SceneTree
 ##   stern1 … stern5   Fahndungsstufe: Streifen, Wagen, Sperren, Verstärkung treffen ein (Auftrag 56; `--polizei_frames=1500`)
 ##   rettung   ein Verletzter: Rettungswagen kommt, Sanitäter steigen aus
 ##   regen     Gewitter am Platz (Bild: `--bild`), dazu `trocken` zum Vergleich an derselben Stelle
+##   nacht     23 Uhr am Platz, `tag` wieder 13 Uhr (danach gilt `--stunde`)
+##   fahrt     Betrachter mit 90 km/h quer durch die alte Karte (gleicher Weg in jedem Stand), `fahrtgross` durch die ganze neue
+##   laden     zwölf Läden betreten und verlassen (Größtwert = Bild, in dem der Raum entsteht)
+##   rhein     am Rheinufer stehen (nur große Karte)
 ## Ausgabe: Tabelle mit Mittel, 95-, 99-%-Wert und Größtwert der Bilddauer in ms, dazu Physik-Paare, aktive Körper und Figuren.
 ## Unter Linux zählt die Bilddauer als Rechenzeit des Hauptfadens (`/proc/self/schedstat`), nicht als Uhrzeit: andere Programme auf
 ## demselben Rechner verfälschen die Zahlen dann nicht (`--uhr` misst wieder die Uhrzeit; mit `--bild` gilt immer die Uhrzeit).
@@ -22,6 +26,9 @@ var opts := {}
 var _cpu_clock := false
 var _star := 0                            # laufende Lage „sternN“
 var _gpu_sum := 0.0
+var _path: Array = []                     # Lage „fahrt“: Wegpunkte des Betrachters
+var _path_i := 0
+const RIDE_STEP := 25.0 / 60.0            # 90 km/h bei 60 Bildern je Sekunde
 var _pm                                   # PersonModel (erst zur Laufzeit geladen)
 
 
@@ -40,9 +47,13 @@ func _initialize() -> void:
 			main.args[k] = String(opts[k])
 	root.add_child(main)
 	var guard := 0
+	var t_load := _all_cpu_ms()
+	var w_load := Time.get_ticks_msec()
 	while not main.game_ready and guard < 3000:
 		await process_frame
 		guard += 1
+	print("Laden: %.0f ms Uhr, %.0f ms Rechenzeit, %d Knoten, %.0f MB" % [Time.get_ticks_msec() - w_load, _all_cpu_ms() - t_load,
+			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
 	main.day_night.running = false
 	for i in 120:
 		await process_frame
@@ -82,6 +93,29 @@ func _initialize() -> void:
 				continue
 			"regen", "trocken":
 				await _weather("storm" if lage == "regen" else "clear")
+			"nacht", "tag":
+				_hour(23.0 if lage == "nacht" else 13.0)
+				await _measure(lage, frames)
+				_hour(float(opts.get("stunde", "18.7")))
+				continue
+			"fahrt":
+				await _ride(lage, [Vector3(-4, 0, 31), Vector3(-45, 0, -150), Vector3(-100, 0, 65), Vector3(35, 0, 200), Vector3(150, 0, -20), Vector3(-4, 0, 31)])
+				continue
+			"fahrtgross":
+				await _ride(lage, [Vector3(-4, 0, 31), Vector3(-453, 0, -262), Vector3(-473, 0, 210), Vector3(35, 0, 270), Vector3(521, 0, -205), Vector3(-4, 0, 31)])
+				continue
+			"laden":
+				await _shops(lage)
+				continue
+			"rhein":
+				_player().global_position = Vector3(535.0, 1.0, -190.0)
+				for i in 120:
+					await process_frame
+				await _measure(lage, frames)
+				_player().global_position = main.spawn_point
+				for i in 60:
+					await process_frame
+				continue
 			"beule":
 				_dent_cost()
 				continue
@@ -112,6 +146,74 @@ func _all_cpu_ms() -> float:
 		return 0.0
 	var p := f.get_line().get_slice(") ", 1).split(" ")
 	return (p[11].to_float() + p[12].to_float()) * 10.0
+
+
+func _hour(h: float) -> void:
+	main.day_night.hour = h
+	main.day_night.target_hour = h
+	main.day_night.apply()
+
+
+## Fährt den Betrachter mit 25 m/s die Punkte ab (ohne Physik des Spielers): misst das Nachladen der Zellen, Figuren und Fahrzeuge.
+func _ride(lage: String, path: Array) -> void:
+	var pl := _player()
+	pl.set_physics_process(false)
+	var total := 0.0
+	for i in path.size() - 1:
+		total += (path[i] as Vector3).distance_to(path[i + 1])
+	_path = path
+	_path_i = 0
+	await _measure(lage, int(total / RIDE_STEP))
+	_path = []
+	pl.global_position = main.spawn_point
+	pl.set_physics_process(true)
+	for i in 60:
+		await process_frame
+
+
+func _tick_ride() -> void:
+	if _path_i >= _path.size() - 1:
+		return
+	var pl := _player()
+	var to: Vector3 = _path[_path_i + 1]
+	to.y = 1.0
+	var from := pl.global_position
+	from.y = 1.0
+	var d := from.distance_to(to)
+	if d <= RIDE_STEP:
+		pl.global_position = to
+		_path_i += 1
+		return
+	pl.global_position = from + (to - from) * (RIDE_STEP / d)
+	pl.rotation.y = atan2(-(to.x - from.x), -(to.z - from.z))
+
+
+func _shops(lage: String) -> void:
+	var sys: Node = main.systems.get("shops")
+	var seen := {}
+	var list: Array = []
+	for p in sys.call("all_shops"):
+		var k := String(p.data.get("kind", ""))
+		if not seen.has(k):
+			seen[k] = true
+			list.append(p)
+	var worst: Array = []
+	var back := _player().global_position
+	for p in list:
+		var t0 := _now_us()
+		sys.call("_build_room", p)
+		var ms := (_now_us() - t0) / 1000.0
+		await process_frame
+		sys.call("_free_room", p)
+		await process_frame
+		worst.append([ms, String(p.data.get("kind", ""))])
+	_player().global_position = back
+	worst.sort_custom(func(a, b): return a[0] > b[0])
+	var sum := 0.0
+	for w in worst:
+		sum += w[0]
+	print("%-10s %7.1f %7s %7s %7.1f   (Raum in einem Stück bauen, %d Arten) %s" % [lage, sum / worst.size(), "-", "-", worst[0][0], worst.size(),
+			", ".join(worst.slice(0, 5).map(func(w): return "%s %.0f" % [w[1], w[0]]))])
 
 
 func _player() -> Node3D:
@@ -282,6 +384,8 @@ func _measure(lage: String, frames: int) -> void:
 			last = now
 			notes.append([times[-1], i, txt])
 		_tick_police(i)
+		if not _path.is_empty():
+			_tick_ride()
 		tp = _now_us()
 		scr += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		phy += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0

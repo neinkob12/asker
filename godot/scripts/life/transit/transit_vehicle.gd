@@ -44,6 +44,8 @@ var _wheels: Array = []
 var _signs: Array = []
 var _inner: Array = []
 var _door_shown := false
+var _blink_shown := false
+var _lamp_state := -1                   # zuletzt gesetzte Lampen (Stufe und Bremslicht), damit unveränderte Bilder nichts tun
 var _spin := 0.0
 var _light: OmniLight3D
 var _driver: Node3D
@@ -169,8 +171,10 @@ func set_doors(open: float, side: int, warn: bool) -> void:
 	door_side = side
 	var blink := warn and fmod(Time.get_ticks_msec() * 0.001, 0.6) < 0.36
 	var open_now := open > 0.001 and level == 0
-	for n in _nodes:
-		_param(n["solid"], "door", 1.0 if blink else 0.0)
+	if blink != _blink_shown:
+		_blink_shown = blink
+		for n in _nodes:
+			_param(n["solid"], "door", 1.0 if blink else 0.0)
 	if open_now != _door_shown or (open_now and side != _leaf_side):
 		_door_shown = open_now
 		_leaf_side = side
@@ -326,7 +330,8 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 	var dist := distance_to_point(cam)
 	set_level(1 if force_far or dist > B.NEAR_LOD * (1.08 if level == 0 else 1.0) else 0)
 	var n := _nodes.size()
-	for i in n:
+	var lamps := level * 8 + int(braking) + 2 * int(front_lit) + 4 * int(rear_lit)
+	for i in (n if lamps != _lamp_state else 0):
 		var nd: Dictionary = _nodes[i]
 		var is_front := i == 0 and front_lit
 		var is_rear := i == n - 1 and rear_lit
@@ -334,6 +339,7 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 		_param(mi, "head", 1.0 if is_front else 0.0)
 		_param(mi, "rear", 1.0 if is_rear else 0.0)
 		_param(mi, "brake", 1.0 if (is_rear and braking) else 0.0)
+	_lamp_state = lamps
 	if kind == "bus" and level == 0:
 		_spin = fmod(_spin + speed * delta / float(lay["wheel_r"]), TAU)
 		for w in _wheels:

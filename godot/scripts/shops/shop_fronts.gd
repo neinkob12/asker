@@ -17,6 +17,7 @@ extends Node3D
 const VERTEX_BYTES := 8                  # Lage im Kasten: 4 x uint16
 const ATTR_BYTES := 8                    # CUSTOM0 (Farbe, Lichtschein) und CUSTOM1 (Normale, Leuchten)
 const GROUP := "shop_fronts"
+const IDLE_FRAMES := 12                  # so viele Bilder Ruhe, wenn alles geladen ist (im Auto sind das höchstens 6 m)
 
 var items: Array = []                    # je Front: key, shop, kind, x, z, yaw, w, door_x, gate, goods
 var tables: Array = []                   # Tische draußen: [x, z, [[x, z] je Stuhl]] (Gäste: life/ambient/street_people.gd)
@@ -30,6 +31,7 @@ var worst_build_ms := 0.0
 var _data: PackedByteArray
 var _base := 0
 var _by_key := {}
+var _wait := 0
 static var _quads := PackedByteArray()   # Indizes für Vierecke, für alle Netze dieselben
 
 
@@ -67,11 +69,12 @@ func item(key: String) -> Dictionary:
 
 
 func _process(_delta: float) -> void:
-	if not follow or Engine.get_process_frames() % 2 == 1:
+	_wait -= 1
+	if not follow or _wait > 0:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and absf(cam.global_position.x) < ShopBalance.FRONT_WORLD:      # in den Innenräumen bleibt draußen alles, wie es ist
-		update(cam.global_position)
+		_wait = 2 if update(cam.global_position) else IDLE_FRAMES      # nichts zu laden: seltener nachsehen (Auftrag 56, Leistung)
 
 
 ## Ein Schritt: höchstens ein Netz oder ein Körper. Gibt true zurück, solange noch etwas zu laden ist.
@@ -106,7 +109,7 @@ func update(at: Vector3) -> bool:
 			node.queue_free()
 			c["node"] = null
 			if c["far_node"] != null:
-				(c["far_node"] as Node3D).visible = true
+				(c["far_node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not best.is_empty() and running < ShopBalance.FRONT_THREADS:
 		best["task"] = WorkerThreadPool.add_task(_load_near.bind(best), false, "Ladenfronten")
 	if not fresh.is_empty():
@@ -139,8 +142,9 @@ func _step(c: Dictionary) -> void:
 	_hide_pieces(c)
 	c["ready"] = {}
 	tris += _tris_of(c["near"])
-	if c["far_node"] != null:
-		(c["far_node"] as Node3D).visible = false
+	if c["far_node"] != null:                        # die ferne Stufe wirft weiter den Schatten (Auftrag 56, Leistung): die nahe hat zehnmal so viele Dreiecke
+		(c["far_node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		(c["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Lädt sofort alles in der Nähe (Start des Spiels, hinter dem Ladebild).

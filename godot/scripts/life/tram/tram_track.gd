@@ -20,6 +20,8 @@ var cap := PackedFloat32Array()      # Höchsttempo je speed_step, so dass man v
 var speed_step := 2.0
 var rail_y := 0.045
 var _samples := PackedVector3Array() # dichte Linie (SAMPLE) für die Suche
+var _seg_at := PackedInt32Array()    # Meter -> Segment (`_build_seg_index`)
+var _seg_from := 0.0
 var _grid := {}                      # Zelle (Vector2i, 8 m) -> Array der Indizes in _samples
 
 
@@ -70,7 +72,21 @@ func _init_from(t: Dictionary, ry: float, plan_brake: float) -> void:
 	_build_samples()
 
 
+## Nachschlagen statt halbieren (Auftrag 56, Leistung): je Meter das Segment, in dem dieser Meter beginnt.
+func _build_seg_index() -> void:
+	var last := s_at.size() - 2
+	if last < 0:
+		return
+	var i := 0
+	_seg_from = s_at[0]
+	for m in int(s_at[last + 1] - s_at[0]) + 2:
+		while i < last and s_at[i + 1] <= _seg_from + m:
+			i += 1
+		_seg_at.append(i)
+
+
 func _build_samples() -> void:
+	_build_seg_index()
 	var n := int(length / SAMPLE) + 1
 	for i in n:
 		var p := pos_at(minf(i * SAMPLE, length))
@@ -91,19 +107,15 @@ func next_stop_after(s: float, tolerance := 0.8) -> int:
 
 ## Index i mit s_at[i] <= s < s_at[i+1] (begrenzt auf die Segmente).
 func _seg(s: float) -> int:
-	var lo := 0
 	var hi := s_at.size() - 2
 	if s <= s_at[0]:
 		return 0
 	if s >= s_at[hi + 1]:
 		return hi
-	while lo < hi:
-		var mid := (lo + hi + 1) >> 1
-		if s_at[mid] <= s:
-			lo = mid
-		else:
-			hi = mid - 1
-	return lo
+	var i := _seg_at[int(s - _seg_from)]
+	while i < hi and s_at[i + 1] <= s:
+		i += 1
+	return i
 
 
 ## Ort auf der Mittellinie bei Strecke s (außerhalb gerade verlängert).

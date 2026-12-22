@@ -33,7 +33,8 @@ static func build(parent: Node, anim_player: AnimationPlayer, nodes: Dictionary,
 		anim_player.add_animation_library(&"gait", PedMotion.LIB)
 	var clip := func(k: String, d: String) -> StringName: return StringName("gait/" + String(clips.get(k, d)))
 	for a in LOOPS:
-		if anim_player.has_animation(a):
+		# nur bei Änderung: jedes Setzen wirft den Zwischenspeicher aller Figuren weg (siehe `PersonModel.instance`)
+		if anim_player.has_animation(a) and anim_player.get_animation(a).loop_mode != Animation.LOOP_LINEAR:
 			anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	var tree := AnimationTree.new()
 	tree.name = "AnimationTree"
@@ -136,8 +137,13 @@ static func _tr(xfade: float, mode: AnimationNodeStateMachineTransition.SwitchMo
 	return t
 
 
+static var _upper_paths: Array[NodePath] = []
+
+
 ## Spurpfade der Knochen, die der Oberkörper-Ebene gehören (aus den Spuren von „Idle“).
 static func upper_paths(anim_player: AnimationPlayer) -> Array[NodePath]:
+	if not _upper_paths.is_empty():
+		return _upper_paths               # alle Figuren haben dasselbe Skelett: einmal rechnen genügt
 	var out: Array[NodePath] = []
 	var seen := {}
 	var idle := anim_player.get_animation("Idle")
@@ -153,6 +159,7 @@ static func upper_paths(anim_player: AnimationPlayer) -> Array[NodePath]:
 		if upper:
 			seen[path] = true
 			out.append(path)
+	_upper_paths = out
 	return out
 
 

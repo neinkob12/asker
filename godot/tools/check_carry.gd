@@ -387,6 +387,43 @@ func _terrace(skip := 0) -> Array:
 	return best
 
 
+## Ein Terrassenstuhl trifft auch auf 5 m: Der Takt von `PhysProps` darf dem fliegenden Körper die Passanten nicht aus der Maske nehmen.
+func _hit_with(b) -> void:
+	if b == null:
+		ok(false, "Terrassenstuhl zum Werfen da")
+		return
+	b.global_position = home + Vector3(0, 0.1, -1.0)
+	await _reset()
+	await frames(20)
+	var ped = await _victim(5.0)
+	ok(carry.pick_up(b), "Terrassenstuhl zum Werfen genommen")
+	await frames(80)
+	pl.pitch = 0.0
+	pl.head.rotation.x = 0.0
+	await frames(15)
+	_hold(ped)
+	_make_room(ped)
+	var spot: Vector3 = ped.global_position - pl.global_transform.basis.z * 2.4
+	await frames(1)
+	ped.health = 100.0
+	carry.throw_now(1.2)
+	for i in 70:
+		if ped.health >= 100.0:
+			_hold(ped)
+			ped.global_position = spot
+		await frames(1)
+	ok(ped.health < 100.0, "geworfener Terrassenstuhl trifft auf 5 m (Gesundheit %.0f)" % ped.health)
+
+
+## Wo das Möbel gerade ist und warum (für die Fehlermeldung).
+func _where(e: Dictionary, at: Vector3) -> String:
+	var n: Node3D = e["body"] if e["body"] != null else e["still"]
+	if n == null:
+		return " (weder Körper noch Bild)"
+	var rb := n as RigidBody3D
+	return " (%s, %.2f m vom Liegeplatz%s)" % ["Bild" if rb == null else "Körper", n.global_position.distance_to(at), "" if rb == null else ", schläft %s, %.2f m/s, berührt %s" % [rb.sleeping, rb.linear_velocity.length(), rb.get_colliding_bodies()]]
+
+
 ## Geweckt bleibt alles stehen, wo es im Bild stand (nichts steckt in Wand, Boden oder Schirm und springt heraus).
 func _settle(count: int) -> void:
 	var f = props.fronts
@@ -408,7 +445,14 @@ func _settle(count: int) -> void:
 			if e["body"] != null:
 				e["body"].sleeping = false
 				e["body"].apply_central_impulse(Vector3(0, -0.1, 0))
-		await frames(50)
+		var touched := {}
+		for i in 50:
+			await frames(1)
+			for e in list:
+				if e["body"] != null:
+					for o in e["body"].get_colliding_bodies():
+						if not o is StaticBody3D or String(o.get_path()).contains("ehicle"):
+							touched["%s von %s" % [e["kind"], o.name]] = i
 		for e in list:
 			if e["body"] == null:
 				continue
@@ -417,7 +461,7 @@ func _settle(count: int) -> void:
 			var up: float = e["body"].global_basis.y.y
 			worst = maxf(worst, d)
 			if d > 0.06 or up < 0.99:
-				moved.append("%s Tisch %d: %.2f m, Neigung %.2f, bei %s" % [e["kind"], ti, d, up, tp])
+				moved.append("%s Tisch %d: %.2f m, Neigung %.2f, bei %s, weg %s, berührt %s" % [e["kind"], ti, d, up, tp, e["body"].global_position - e["front"]["xf"].origin, touched])
 	pl.set_physics_process(true)
 	ok(n >= count * 2 and moved.size() <= n / 50, "geweckt bleiben sie stehen: %d von %d verrutscht, %d stecken fest, höchstens %.1f cm %s" % [moved.size(), n, fixed, worst * 100.0, moved.slice(0, 40)])
 
@@ -439,6 +483,13 @@ func _fronts() -> void:
 		if f.piece_ready(table):
 			break
 	ok(f.piece_ready(table) and _front_entry(chair)["body"] == null and not chair["hidden"], "von weitem: nur Bild, kein Körper")
+	var woke := false
+	for i in 40:                                 # 40 Sprünge hin und her, jeder Stand des Takts kommt vor
+		pl.global_position = cp + Vector3(12.0 if i % 2 == 0 else 30.0, 0.2, 0)
+		for k in 7 + i % 16:
+			await frames(1)
+			woke = woke or _front_entry(chair)["body"] != null or _front_entry(table)["body"] != null
+	ok(not woke, "ein Sprung (Respawn) weckt in 12 m Entfernung nichts")
 	# Sitzt jemand da, bleibt alles stehen
 	var seats := [{"taken": true}, {"taken": false}]
 	f.guests = []
@@ -454,6 +505,16 @@ func _fronts() -> void:
 	await _reset(cp + Vector3(12, 0.0, 0))
 	await frames(40)
 	ok(not other["hidden"] and not seats[1]["taken"], "unberührter Stuhl wird wieder Bild")
+	# jemand setzt sich, während der Stuhl schon Körper ist: Er wird wieder fest
+	await _face(cp, side, 1.15, 0.5)
+	await frames(40)
+	ok(_front_entry(chair)["body"] != null, "Stuhl ist Körper")
+	seats[0]["taken"] = true
+	seats[0]["gone"] = false
+	await frames(20)
+	ok(_front_entry(chair)["body"] == null and not chair["hidden"], "besetzt, obwohl er Körper war: wieder fest")
+	seats[0]["taken"] = false
+	await frames(20)
 	# frei: der Stuhl wird zum Körper, sobald man davor steht
 	await _face(cp, side, 1.15, 0.5)
 	await frames(40)
@@ -461,6 +522,27 @@ func _fronts() -> void:
 	ok(b != null and chair["hidden"] and carry.nearest() == b, "frei: Stuhl ist greifbar (Hinweis „%s“)" % th.hint())
 	ok(seats[0]["taken"], "solange er ein Körper ist, setzt sich niemand")
 	ok(b != null and b.global_position.distance_to(cp) < 0.05 and b.sleeping, "Stuhl steht still am alten Platz (%.1f cm)" % (b.global_position.distance_to(cp) * 100.0))
+	# Passanten gehen durch die Terrasse: nichts verrutscht
+	var ped = await _victim(3.0)
+	var line := (cp - tp).normalized()
+	for lap in 2:
+		var mid: Vector3 = [cp, tp][lap]             # quer über den Stuhl, dann quer über den Tisch (der Spieler steht dahinter)
+		var from: Vector3 = mid + line.cross(Vector3.UP) * 1.5
+		var to: Vector3 = mid - line.cross(Vector3.UP) * 1.5
+		ped.global_position = from
+		for i in 150:
+			var step: Vector3 = (to - ped.global_position) * Vector3(1, 0, 1)
+			ped.velocity = step.normalized() * 1.4
+			ped.move_and_slide()
+			await frames(1)
+	var pushed := 0.0
+	for p in set_:
+		var e2 := _front_entry(p)
+		if e2["body"] != null:
+			pushed = maxf(pushed, e2["body"].global_position.distance_to(p["xf"].origin))
+	ok(pushed < 0.05, "ein Passant geht hindurch: nichts verrutscht (%.1f cm)" % (pushed * 100.0))
+	ped.global_position = cp + line * 8.0
+	await frames(5)
 	var node: Node3D = table["cell"]["node"]
 	if _front_entry(table)["body"] != null:
 		ok(node.get_child(0).get_child(int(table["solid"])).disabled, "Tisch: feste Form ist weg, solange er ein Körper ist")
@@ -479,15 +561,25 @@ func _fronts() -> void:
 	pl.global_position = cp + Vector3(300, 60, 0)
 	pl.velocity = Vector3.ZERO
 	pl.set_physics_process(false)
-	await frames(60)
 	var e := _front_entry(chair)
-	ok(e["body"] == null and e["still"] != null and (e["still"] as Node3D).global_position.distance_to(lies) < 0.3 and chair["hidden"], "weit weg: bleibt als Bild liegen, der alte Platz ist leer")
+	var trail := []                              # wer ihn anstößt, falls er nicht liegen bleibt (für die Fehlermeldung)
+	for i in 60:
+		await frames(1)
+		var cb = e["body"]
+		if cb != null and cb.linear_velocity.length() > 0.2 and trail.size() < 5:
+			var near := []
+			for n in get_nodes_in_group("pedestrians") + get_nodes_in_group("vehicles") + get_nodes_in_group("physprops"):
+				if n != cb and n is Node3D and n.global_position.distance_to(cb.global_position) < 3.0:
+					near.append("%s %s" % [n.name, n.get("state")])
+			trail.append("Bild %d: %s, %s m/s, berührt %s, nah %s" % [i, (cb.global_position - lies).snappedf(0.01), cb.linear_velocity.snappedf(0.1), cb.get_colliding_bodies(), near])
+	ok(e["body"] == null and e["still"] != null and (e["still"] as Node3D).global_position.distance_to(lies) < 0.3 and chair["hidden"], "weit weg: bleibt als Bild liegen, der alte Platz ist leer%s" % (_where(e, lies) + ("" if trail.is_empty() else "\n    " + "\n    ".join(trail))))
 	ok(not table["hidden"] and _front_entry(table)["body"] == null, "der Tisch ist wieder Bild")
 	pl.set_physics_process(true)
 	var back: Vector3 = lies
 	await _reset(back + (side - cp).normalized() * 1.2)
 	await frames(40)
 	ok(_front_entry(chair)["body"] != null and _front_entry(chair)["still"] == null, "zurück: wieder greifbar")
+	await _hit_with(_front_entry(chair)["body"])
 	# Tisch
 	var t2 := _terrace(3)
 	tp = t2[0]["xf"].origin
@@ -600,7 +692,12 @@ func _weapons() -> void:
 	var lying := get_nodes_in_group("found_weapons").size()
 	ok(lying >= 4, "%d Fundstücke liegen in der Stadt" % lying)
 	var f = th.put_found("plank", pl.global_position - pl.global_transform.basis.z * 1.0, 0.0, "probe")
-	await frames(2)
+	# ein Ziegel daneben, näher am Fuß: E nimmt trotzdem, worauf man schaut
+	var brick = th.spawn("brick", pl.global_position - pl.global_transform.basis.z * 0.6 + pl.global_transform.basis.x * 0.5 + Vector3(0, 0.05, 0), Vector3.ZERO)
+	await frames(20)
+	_aim(brick.global_position)
+	ok(th.hint().contains("Ziegel"), "Blick auf den Ziegel: %s" % th.hint())
+	_aim(f.global_position)
 	ok(th.nearest_found() == f and th.hint().contains("Holzlatte"), "Hinweis: %s" % th.hint())
 	ok(th.on_interact() and arm.current == "plank" and th.found_taken.has("probe"), "Latte genommen")
 	arm.holster()

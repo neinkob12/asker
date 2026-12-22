@@ -352,7 +352,7 @@ func _fly(at: Vector3, delta: float) -> void:
 		var gust := maxf(0.0, sin(clock * 0.43 + i * 2.1) * sin(clock * 0.17 + i) + 0.15) * (0.4 + wind * 2.6) * (1.0 - 0.8 * wet)
 		var vel: Vector3 = b["vel"]
 		var p := n.global_position
-		var floor_y := ground.height(p.x, p.z)
+		var floor_y := _floor_under(b, p)
 		if floor_y < -1.0:
 			b["placed"] = false
 			continue
@@ -364,7 +364,7 @@ func _fly(at: Vector3, delta: float) -> void:
 		if ground.inside(q.x, q.z) or ground.track_near(q.x, q.z, 1.6) and h < 0.3 and not ground.track_near(p.x, p.z, 1.6):
 			vel = Vector3(-vel.x * 0.4, vel.y, -vel.z * 0.4)
 			q = p
-		var fy := ground.height(q.x, q.z)
+		var fy := _floor_under(b, q)
 		if fy > -1.0 and q.y < fy + 0.01:
 			q.y = fy + 0.01
 			vel.y = maxf(0.0, -vel.y * 0.2)
@@ -373,6 +373,14 @@ func _fly(at: Vector3, delta: float) -> void:
 		var turn := vel.length() * 1.6
 		if turn > 0.05:
 			n.rotate(Vector3(vel.z, 0.6, -vel.x).normalized(), minf(turn, 5.0) * delta)
+
+
+## Bodenhöhe unter einer Tüte: erst neu nachschlagen, wenn sie sich ein Stück bewegt hat (die Suche geht über viele Dreiecke).
+func _floor_under(b: Dictionary, p: Vector3) -> float:
+	if PhysProps._flat_d2(p, b.get("floor_at", Vector3.INF)) > 0.0064:
+		b["floor_at"] = p
+		b["floor"] = ground.height(p.x, p.z)
+	return b["floor"]
 
 
 func _place_bag(b: Dictionary, at: Vector3) -> void:

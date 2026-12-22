@@ -119,9 +119,9 @@ func _check_file(path: String, shops: Dictionary, min_goods: int) -> void:
 	print("  %s: %d Zellen, nah %d Dreiecke, langsamster Schritt %.2f ms" % [path.get_file(), s.cells.size(), s.tris, s.worst_build_ms])
 	for c in s.cells:
 		if c["node"] == null:
-			_t(c["far_node"] == null or (c["far_node"] as Node3D).visible, "ohne nahe Stufe ist die ferne sichtbar")
+			_t(c["far_node"] == null or _shown(c["far_node"]), "ohne nahe Stufe ist die ferne sichtbar")
 			continue
-		_t(c["far_node"] == null or not (c["far_node"] as Node3D).visible, "mit naher Stufe ist die ferne weg")
+		_t(c["far_node"] == null or not _shown(c["far_node"]), "mit naher Stufe ist die ferne weg (sie wirft nur noch den Schatten)")
 		var m: ArrayMesh = (c["node"] as MeshInstance3D).mesh
 		var arr := m.surface_get_arrays(0)
 		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -170,3 +170,8 @@ func _check_file(path: String, shops: Dictionary, min_goods: int) -> void:
 			seen[String(it["shop"])] = true
 		_t(seen.size() == shops.size(), "jeder Laden hat eine Front (%d von %d)" % [seen.size(), shops.size()])
 	s.free()
+
+
+## Sieht man das Netz? Die ferne Stufe bleibt neben der nahen im Baum und wirft deren Schatten (Auftrag 56, Leistung).
+func _shown(n: GeometryInstance3D) -> bool:
+	return n.visible and n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY

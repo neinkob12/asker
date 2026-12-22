@@ -301,7 +301,9 @@ static func instance(look: Dictionary) -> Node3D:
 	if not ap.has_animation_library(&"gait"):
 		ap.add_animation_library(&"gait", GAITS)         # eigene Bewegungen (Auftrag 56, tools/build_gaits.gd)
 	for a in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Sitting_Idle", "Idle_Talking", "Crouch_Idle", "Walk_Formal"]:
-		if ap.has_animation(a):
+		# Nur beim ersten Mal setzen: Die Animationen gehören allen Figuren gemeinsam, und jedes Setzen (auch desselben Werts) wirft den
+		# Zwischenspeicher **aller** Animationsbäume weg. Jede neue Figur kostete so im Bild danach rund 15 ms (Auftrag 56, Leistung).
+		if ap.has_animation(a) and ap.get_animation(a).loop_mode != Animation.LOOP_LINEAR:
 			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	live_count += 1
 	created_total += 1

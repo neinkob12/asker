@@ -115,14 +115,23 @@ func new_game() -> void:
 ## Dictionaries; Vector3 als [x, y, z]), `load_cb(d: Dictionary)` liest sie wieder (fehlende Felder mit Standardwert!),
 ## `reset_cb()` setzt bei "Neues Spiel" zurück. Liegt schon ein geladener Stand vor, wird `load_cb` sofort gerufen.
 func register_section(id: String, save_cb: Callable, load_cb: Callable, reset_cb := Callable()) -> void:
-	_sections[id] = {"save": save_cb, "load": load_cb, "reset": reset_cb}
+	_sections[id] = {"save": save_cb, "load": load_cb, "reset": reset_cb, "owner": save_cb.get_object_id()}
 	if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
 		if save_cb.is_valid():
 			_section_data[id] = SaveStore.fit(_section_data[id], save_cb.call())
 		load_cb.call(_section_data[id])
 
 
+## Abschnitte, deren System mit der alten Szene verschwunden ist, fliegen hier heraus, ohne dass jemand ihre Callables anfasst:
+## Bei einer Lambda mit freigegebenem Besitzer ist auf `is_valid()` kein Verlass (siehe `events.gd`).
+func _drop_dead_sections() -> void:
+	for id: String in _sections.keys():
+		if not is_instance_id_valid(_sections[id]["owner"]):
+			_sections.erase(id)
+
+
 func _sections_to_dict() -> Dictionary:
+	_drop_dead_sections()
 	var out := _section_data.duplicate(true)
 	for id in _sections:
 		var cb: Callable = _sections[id]["save"]
@@ -133,6 +142,7 @@ func _sections_to_dict() -> Dictionary:
 
 func _sections_reset() -> void:
 	_section_data = {}
+	_drop_dead_sections()
 	for id in _sections:
 		var cb: Callable = _sections[id]["reset"]
 		if cb.is_valid():
@@ -449,6 +459,7 @@ func from_dict(raw: Dictionary) -> void:
 	rng.state = int(String(d.get("rng_state", "0")))
 	var sec: Variant = d.get("sections", {})
 	_section_data = (sec as Dictionary).duplicate(true) if typeof(sec) == TYPE_DICTIONARY else {}
+	_drop_dead_sections()
 	for id in _sections:
 		if _section_data.has(id) and typeof(_section_data[id]) == TYPE_DICTIONARY:
 			var cb: Callable = _sections[id]["load"]

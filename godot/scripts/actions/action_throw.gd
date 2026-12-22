@@ -80,27 +80,53 @@ func nearest_pickup() -> Throwable:
 	var cam: Camera3D = sys.player.camera
 	var fwd := -cam.global_transform.basis.z
 	var best: Throwable = null
-	var best_d := ActionsBalance.THROW_PICK_RANGE
+	var best_score := INF
 	for n in sys.get_tree().get_nodes_in_group("throwables"):
 		var t := n as Throwable
 		if t == null or t.broken or t.is_queued_for_deletion() or (t.thrown and t.linear_velocity.length() > 2.0):
 			continue
 		var to := t.global_position + Vector3(0, 0.1, 0) - cam.global_position
 		var d := to.length()
-		if d < best_d and (d < 0.9 or fwd.dot(to.normalized()) > 0.45):
-			best_d = d
+		if d < ActionsBalance.THROW_PICK_RANGE and (d < 0.9 or fwd.dot(to.normalized()) > 0.45) and _score(to, fwd) < best_score:
+			best_score = _score(to, fwd)
 			best = t
 	return best
 
 
-func hint() -> String:
+## Je kleiner, desto eher ist es gemeint: vor allem nah an der Blicklinie (Abstand davon in m), dann nah am Auge.
+static func _score(to: Vector3, fwd: Vector3) -> float:
+	var along := maxf(fwd.dot(to), 0.0)
+	return (to - fwd * along).length() * 1.5 + to.length() * 0.35
+
+
+## Was E gerade nimmt: das Wurfding oder Fundstück, das am ehesten gemeint ist. null = nichts davon, dann ist `carry` dran. Auftrag 56: Vorher
+## ging jedes Wurfding in der Nähe vor, eine Flasche am Rand verdeckte die Latte oder den Stuhl, auf die man schaut.
+func aimed() -> Node3D:
 	var t := nearest_pickup()
-	if t == null:
-		var f := nearest_found()
-		if f != null:
-			return "E  %s nehmen" % String(WeaponDefs.get_def(f.weapon)["name"])
-		return carry.hint() if usable() and sys.player.focus == "" else ""
-	return "E  %s aufheben" % kind_name(t.kind)
+	var f := nearest_found()
+	if t == null and f == null:
+		return null
+	var cam: Camera3D = sys.player.camera
+	var fwd := -cam.global_transform.basis.z
+	var to_t := t.global_position + Vector3(0, 0.1, 0) - cam.global_position if t != null else Vector3.INF
+	var to_f := f.global_position - cam.global_position if f != null else Vector3.INF
+	var best: Node3D = f
+	var to := to_f
+	if f == null or (t != null and _score(to_t, fwd) <= _score(to_f, fwd)):
+		best = t
+		to = to_t
+	if fwd.dot(to.normalized()) < 0.96 and sys.player.focus == "" and carry.looked_at() != null:
+		return null                              # der Blick liegt genau auf etwas Großem
+	return best
+
+
+func hint() -> String:
+	var n := aimed()
+	if n is Throwable:
+		return "E  %s aufheben" % kind_name((n as Throwable).kind)
+	if n is FoundWeapon:
+		return "E  %s nehmen" % String(WeaponDefs.get_def((n as FoundWeapon).weapon)["name"])
+	return carry.hint() if usable() and sys.player.focus == "" else ""
 
 
 static func kind_name(kind: String) -> String:
@@ -117,11 +143,12 @@ static func kind_name(kind: String) -> String:
 
 
 func on_interact() -> bool:
-	var t := nearest_pickup()
-	if t == null:
-		var f := nearest_found()
-		return take_found(f) if f != null else carry.on_interact()
-	pick_up(t)
+	var n := aimed()
+	if n is FoundWeapon:
+		return take_found(n as FoundWeapon)
+	if n == null:
+		return carry.on_interact()
+	pick_up(n as Throwable)
 	return true
 
 
@@ -324,15 +351,15 @@ func nearest_found() -> FoundWeapon:
 	var cam: Camera3D = sys.player.camera
 	var fwd := -cam.global_transform.basis.z
 	var best: FoundWeapon = null
-	var best_d := ActionsBalance.THROW_PICK_RANGE
+	var best_score := INF
 	for n in sys.get_tree().get_nodes_in_group("found_weapons"):
 		var f := n as FoundWeapon
 		if f == null or f.is_queued_for_deletion():
 			continue
 		var to := f.global_position - cam.global_position
 		var d := to.length()
-		if d < best_d and (d < 0.9 or fwd.dot(to.normalized()) > 0.45):
-			best_d = d
+		if d < ActionsBalance.THROW_PICK_RANGE and (d < 0.9 or fwd.dot(to.normalized()) > 0.45) and _score(to, fwd) < best_score:
+			best_score = _score(to, fwd)
 			best = f
 	return best
 

@@ -9,6 +9,7 @@ extends RefCounted
 
 const B = preload("res://scripts/life/tram/tram_balance.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
+const NOMINAL_STEP := 4.0             # so fein (Meter) merkt sich `_calibrate` die einsame Fahrt
 
 
 class Train extends RefCounted:
@@ -79,6 +80,8 @@ var events: Array = []                # [Name, Zug] seit dem letzten `take_event
 var next_spawn: Array = []            # je Gleis
 var nominal_arrive: Array = []        # je Gleis: Sekunden von der Einfahrt bis zum Stehen am Halt (Fahrt ohne Hindernis)
 var nominal_stops: Array = []         # je Gleis: dasselbe für jeden Halt (Array)
+var nominal_time: Array = []          # je Gleis: Sekunden seit der Einfahrt an jeder Stelle (alle NOMINAL_STEP Meter), für `quick_eta`
+var nominal_speed: Array = []         # je Gleis: Tempo an derselben Stelle
 var nominal_leave: Array = []
 var nominal_run: Array = []
 var spawn_enabled := true
@@ -99,6 +102,8 @@ func setup(track_list: Array, train_length: float) -> void:
 		nominal_arrive.append(0.0)
 		nominal_leave.append(0.0)
 		nominal_stops.append([])
+		nominal_time.append(PackedFloat32Array())
+		nominal_speed.append(PackedFloat32Array())
 		nominal_run.append(0.0)
 	_calibrate()
 
@@ -406,6 +411,39 @@ func predict_eta(trn: Train, dt: float, max_eta := 400.0, stop := -1) -> float:
 	return -1.0
 
 
+## Wie `predict_eta`, aber abgelesen statt durchgerechnet (Auftrag 56, Leistung): `_calibrate` merkt sich von der einsamen Fahrt, wann
+## der Zug wo ist. Die Zeit bis zum Halt ist der Unterschied zweier Einträge, dazu die eigene Haltezeit an den Halten dazwischen und
+## die Zeit, die ein gerade langsamerer Zug zum Beschleunigen braucht. Die Tafeln rechneten vorher jede Sekunde 6 000 Schritte in einem Bild.
+func quick_eta(trn: Train, stop := -1) -> float:
+	var track = tracks[trn.track]
+	var k: int = stop if stop >= 0 else track.main_stop
+	if trn.next_stop > k:
+		return -1.0
+	if trn.state == "dwell" and trn.next_stop == k:
+		return 0.0
+	var mean := (B.DWELL_MIN + B.DWELL_MAX) * 0.5
+	var stops: Array = nominal_stops[trn.track]
+	var arrive: float = stops[k]
+	if arrive < 0.0:
+		return -1.0
+	if trn.state == "dwell":
+		return arrive - float(stops[trn.next_stop]) - mean + trn.dwell - trn.dwell_t + (trn.dwell - mean) * (k - trn.next_stop - 1)
+	var times: PackedFloat32Array = nominal_time[trn.track]
+	var x := clampf((trn.s - (track.ext - B.SPAWN_BEHIND)) / NOMINAL_STEP, 0.0, times.size() - 1.001)
+	var i := int(x)
+	var here := lerpf(times[i], times[i + 1], x - i)
+	# Rund um einen Halt springt die Zeit um die Haltezeit: an der richtigen Seite des Sprungs bleiben
+	here = minf(here, float(stops[trn.next_stop]))
+	if trn.next_stop > 0:
+		here = maxf(here, float(stops[trn.next_stop - 1]) + mean)
+	var speeds: PackedFloat32Array = nominal_speed[trn.track]
+	var slower := maxf(0.0, lerpf(speeds[i], speeds[i + 1], x - i) - trn.v)
+	var lost := 0.0
+	if slower > 0.5:
+		lost = slower * slower / (2.0 * B.ACCEL * maxf(speeds[i], 1.0)) + 0.5 * B.ACCEL / B.JERK
+	return maxf(0.0, arrive - here + lost + (trn.dwell - mean) * (k - trn.next_stop))
+
+
 ## Einsame Fahrt eines Zuges über das Gleis: Zeiten von der Einfahrt bis zum Halt und zur Abfahrt (für die Tafel).
 func _calibrate() -> void:
 	for i in tracks.size():
@@ -421,6 +459,9 @@ func _calibrate() -> void:
 		var arrive := -1.0
 		var leave := -1.0
 		var run := -1.0
+		var times := PackedFloat32Array([0.0])
+		var speeds := PackedFloat32Array([trn.v])
+		var s0 := trn.s
 		var per_stop := []
 		per_stop.resize(track.stops.size())
 		per_stop.fill(-1.0)
@@ -428,6 +469,9 @@ func _calibrate() -> void:
 			var was := trn.state
 			_update(trn, dt, null, false)
 			t += dt
+			while trn.s >= s0 + times.size() * NOMINAL_STEP:
+				times.append(t)
+				speeds.append(trn.v)
 			if was == "run" and trn.state == "dwell":
 				per_stop[trn.next_stop] = t
 				if trn.next_stop == track.main_stop:
@@ -437,6 +481,10 @@ func _calibrate() -> void:
 			if trn.s - length > track.length - track.ext + 6.0:
 				run = t
 				break
+		times.append(t)
+		speeds.append(trn.v)
+		nominal_time[i] = times
+		nominal_speed[i] = speeds
 		nominal_arrive[i] = arrive
 		nominal_stops[i] = per_stop
 		nominal_leave[i] = leave

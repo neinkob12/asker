@@ -55,15 +55,23 @@ func straining() -> bool:
 
 # ---------------------------------------------------------------------------------------------------- Suchen
 
+## Das Ding genau im Fadenkreuz, sonst null.
+func looked_at() -> RigidBody3D:
+	if not CarryBalance.ENABLED or body != null:
+		return null
+	var hit: Dictionary = sys.look_ray(1 | 4 | PhysProps.LAYER, CarryBalance.PICK_RANGE + 0.4)
+	return hit["collider"] as RigidBody3D if not hit.is_empty() and _liftable(hit["collider"]) else null
+
+
 ## Das Ding, das man gerade greifen würde: zuerst das im Blick, sonst das nächste vor den Füßen.
 func nearest() -> RigidBody3D:
 	if not CarryBalance.ENABLED or body != null:
 		return null
 	var cam: Camera3D = sys.player.camera
 	var eye := cam.global_position
-	var hit: Dictionary = sys.look_ray(1 | 4 | PhysProps.LAYER, CarryBalance.PICK_RANGE + 0.4)
-	if not hit.is_empty() and _liftable(hit["collider"]):
-		return hit["collider"] as RigidBody3D
+	var straight := looked_at()
+	if straight != null:
+		return straight
 	var fwd := -cam.global_transform.basis.z
 	var best: RigidBody3D = null
 	var best_score := 1.0e9
@@ -79,10 +87,16 @@ func nearest() -> RigidBody3D:
 		if aim < 0.72:
 			continue
 		var score := d - aim * 2.0
-		if score < best_score and sys.los(eye, _center(rb)):
+		if score < best_score and _sees(eye, rb):
 			best_score = score
 			best = rb
 	return best
+
+
+## Sichtlinie bis zur Mitte des Dings; es selbst steht nie im Weg (Tische der Lokale liegen auch auf der Ebene der Welt).
+func _sees(eye: Vector3, rb: RigidBody3D) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(eye, _center(rb), 1, [rb.get_rid()])
+	return sys.game.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _liftable(n: Variant) -> bool:

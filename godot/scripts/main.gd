@@ -125,6 +125,10 @@ func _ready() -> void:
 	menus.name = "Menus"
 	menus.player = player
 	add_child(menus)
+	var graphics := GraphicsLevel.new()          # Auftrag 56 (Leistung): Grafikstufen, automatisch nach gemessener Zeit
+	graphics.name = "Grafik"
+	add_child(graphics)
+	graphics.setup(self)
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
 	safety.player = player
@@ -217,6 +221,7 @@ func _setup_game() -> void:
 	physprops.name = "Gegenstaende"
 	add_child(physprops)
 	physprops.setup(world, kiosk, func() -> Vector3: return _player_world())
+	physprops.speed_fn = player_speed                        # Auftrag 56
 	_lap("Streife, Gegenstände")
 	Events.on("vehicle_exit_request", _on_vehicle_exit_request)       # Auftrag 55: Explosion wirft den Fahrer aus dem Wagen
 	PhysicsCheats.register(self)                                       # Auftrag 55: Testmenü-Gruppe „Physik“
@@ -281,6 +286,16 @@ func player_pos() -> Vector3:
 	if riding != null and riding.mounted != null:
 		return riding.mounted.global_position
 	return player.global_position
+
+
+## Wie schnell der Spieler sich selbst bewegt (m/s, waagerecht): zu Fuß, im Auto, auf Rad und Roller; in Bahn und Bus 0 (Auftrag 56).
+func player_speed() -> float:
+	var v: Vector3 = player.velocity if player.ride == null else Vector3.ZERO
+	if current_vehicle != null:
+		v = (current_vehicle as RigidBody3D).linear_velocity
+	elif riding != null and riding.mounted != null:
+		v = riding.mounted.velocity
+	return Vector2(v.x, v.z).length()
 
 
 ## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller, "ride" in Bahn oder Bus.

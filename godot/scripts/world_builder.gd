@@ -36,6 +36,7 @@ func build() -> void:
 	_add_ground()
 	_add_buildings()
 	_add_building_solids()
+	_add_occluders()
 	_add_outskirts()
 	_add_gate_and_plaza()
 	_add_shore_and_signs()
@@ -97,6 +98,25 @@ func _add_buildings() -> void:
 ## die einzige Kollision der Häuser: Die Netze selbst (24 MB) als Kollision kosteten bei der großen Karte Sekunden beim Laden.
 func _add_building_solids() -> void:
 	add_child(stream.split_body(Solids.prisms(placement["footprints"], 0.0, 14.0, "BuildingSolids")))
+
+
+## Verdeckungskörper (Auftrag 56, Leistung; tools/build_occluders.py): grobe Hauskörper hinter den Fassaden. Was hinter einer Häuserzeile
+## liegt, zeichnet Godot dann nicht. `-- --verdeckung=0` schaltet es ab (Vergleichsbilder).
+func _add_occluders() -> void:
+	if OS.get_cmdline_user_args().has("--verdeckung=0"):
+		return
+	var raw := FileAccess.get_file_as_bytes("res://data/occluders.bin")
+	if raw.size() < 8:
+		return
+	var n := raw.decode_u32(0) * 12
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(raw.slice(8, 8 + n).to_vector3_array(), raw.slice(8 + n).to_int32_array())
+	var node := OccluderInstance3D.new()
+	node.name = "Verdeckung"
+	node.occluder = occ
+	add_child(node)
+	if is_inside_tree():
+		get_viewport().use_occlusion_culling = true
 
 
 ## Was hinter dem Rand liegt (assets/world/far.glb, tools/build_world.py): dunkle Fläche weit außen, damit dort kein Nichts ist, der Rhein
@@ -638,13 +658,18 @@ func _add_parked_cars() -> void:
 		var idxs: Array = groups[key]["idx"]
 		var near := _car_multimesh(CarModels.merged(model), idxs.size(), true)
 		var far := _car_multimesh(CarModels.far(model), idxs.size(), false)
+		# Schatten wirft die grobe Stufe (Auftrag 56, Leistung): Die feine kostete in jeder der vier Schattenlagen alle Dreiecke noch einmal
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := _car_multimesh(CarModels.far(model), idxs.size(), true)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		var aabb := (near.multimesh as MultiMesh).mesh.get_aabb()
 		for k in idxs.size():
 			var c: Dictionary = placement["cars"][idxs[k]]
 			var t := Transform3D(Basis(Vector3.UP, c["yaw"] - PI * 0.5), at(c["x"], c["y"], 0.0))
 			var pc: Array = c["paint"]
 			var lin := Color(pc[0], pc[1], pc[2], 1.0).srgb_to_linear()   # placement: sRGB, Shader: linear
-			for mmi in [near, far]:
+			for mmi in [near, far, shade]:
 				mmi.multimesh.set_instance_transform(k, t)
 				mmi.multimesh.set_instance_custom_data(k, lin)
 			var body := StaticBody3D.new()
@@ -657,16 +682,19 @@ func _add_parked_cars() -> void:
 			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
 			body.add_child(cs)
 			stream.add_shape(cs, t.origin)
-			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far]})
+			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far, shade]})
 			root.add_child(body)
 			parked.append(body)
 		near.name = "%s_nah" % key
 		far.name = "%s_fern" % key
 		root.add_child(near)
+		shade.name = "%s_schatten" % key
 		root.add_child(far)
+		root.add_child(shade)
 		var c0: Dictionary = placement["cars"][idxs[0]]
 		stream.add_visual(near, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
 		stream.add_visual(far, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
+		stream.add_visual(shade, at(c0["x"], c0["y"], 0.0), CAR_CELL * 0.5)
 		stats["cars"] += idxs.size()
 
 
@@ -814,7 +842,7 @@ func _add_stops() -> void:
 		var copy := MeshInstance3D.new()
 		copy.name = node.name
 		copy.mesh = mesh
-		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name == "StopGlass" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if node.name in ["StopGlass", "Platform"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(copy)
 		if node.name != "StopGlass":
 			copy.create_trimesh_collision()

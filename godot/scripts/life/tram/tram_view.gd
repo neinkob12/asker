@@ -219,6 +219,13 @@ func door_side() -> int:
 	return int(track.stops[k]["side"])
 
 
+## So oft wird der Zug gezeichnet und seine Körper gesetzt (Auftrag 56, Leistung): 1 jedes Bild, weit weg seltener. Die Bahn fährt auf der
+## ganzen Karte, sechs Züge kosteten sonst auch hinter drei Häuserblöcken jedes Bild volle Rechnung. Wo niemand hinsieht, reicht grob.
+func stride(cam_pos: Vector3) -> int:
+	var d := global_position.distance_to(cam_pos) - length * 0.5
+	return 1 if d < B.FULL_RATE_DIST else (B.FAR_STRIDE if d < B.SLOW_RATE_DIST else B.SLOW_STRIDE)
+
+
 ## Jedes Bild: Licht, Klänge, grobes Modell weit weg.
 func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
 	_cam_pos = cam_pos

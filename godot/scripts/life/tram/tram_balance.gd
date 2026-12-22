@@ -52,6 +52,10 @@ const PUSH_COOLDOWN := 1.5
 # --- Voraussage (für `blocked_in` und die Tafel)
 const PREDICT_DT := 0.2
 const PREDICT_SECONDS := 14.0
+const FULL_RATE_DIST := 150.0         # bis hierhin (Meter von der Kamera zum Zug) wird der Zug in jedem Bild gesetzt
+const FAR_STRIDE := 2                 # dahinter jedes zweite Bild
+const SLOW_RATE_DIST := 260.0         # und ab hier
+const SLOW_STRIDE := 6                # jedes sechste (10-mal je Sekunde: ein Zug rückt dabei höchstens gut einen Meter weiter)
 const PREDICT_EVERY := 0.5
 
 # --- Zug
