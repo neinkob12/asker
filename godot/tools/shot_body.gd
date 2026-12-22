@@ -4,7 +4,7 @@ extends SceneTree
 ##   --row=12            so viele Figuren nebeneinander (Seeds ab --seed=), ein Bild je Blickwinkel in --yaws=0,45,90,180
 ##   --seeds=1,2,3       bestimmte Seeds;  --builds=m_norm,f_pear  erzwingt Körperbauten;  --set=top:hoodie,layer:jacket  erzwingt Teile
 ##   --strip=Walk,Jog    Bildfolge: eine Figur in --phases=10 Phasen des Clips, von der Seite (--yaws=90)
-##   --anim=Idle --t=0.4 Haltung für --row;  --dist, --cy, --fov  Kamera;  --bones  zeichnet Knochenpunkte
+##   --anim=Idle --t=0.4 Haltung für --row;  --dist, --cy, --fov  Kamera;  --bones  zeichnet Knochenpunkte;  --lod=0|1|2  erzwingt die Detailstufe
 
 
 func _opt(k: String, d: String) -> String:
@@ -90,6 +90,16 @@ func _initialize() -> void:
 			p.position = Vector3((i - (row.size() - 1) * 0.5) * float(_opt("spacing", "0.8")), 0, 0)
 			root.add_child(p)
 			people.append(p)
+		if _opt("lod", "") != "":
+			for f in 40:                      # die groben Stufen entstehen verteilt über mehrere Bilder
+				await process_frame
+			for p in people:
+				for lv in 3:
+					var mi := (p as Node3D).find_child("Body" if lv == 0 else "BodyL%d" % lv, true, false) as MeshInstance3D
+					if mi != null:
+						mi.visibility_range_begin = 0.0
+						mi.visibility_range_end = 0.0
+						mi.visible = lv == int(_opt("lod", "0"))
 		await process_frame
 		for i in row.size():
 			var ap := (people[i] as Node3D).find_child("AnimationPlayer", true, false) as AnimationPlayer
