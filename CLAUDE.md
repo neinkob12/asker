@@ -569,6 +569,11 @@ Bewegungen (100STYLE, EMM, Quaternius UAL 2; Rennen aus Messpunkten echter Läuf
 `tools/mocap_specs.py`; im Spiel Standard seit dem Ja des Spielers (`MocapStyle`), `-- --anim=alt` schaltet zurück. Bewegungen immer als Film
 ansehen (`tools/film_anim.gd`, `film_street.gd`), Prüfung `check_mocap`. **Fremdes Material** gehört in `scripts/credits.gd` („Mitwirkende“) UND
 `assets/LIZENZ.md`; bei CC BY ist die Nennung Pflicht.
+Auftrag 61 (Godot: Häuser, 22.12.2026, `docs/auftraege/61-godot-haeuser.md`, `godot/docs/haeuser.md`): Alle 2326 Häuser der Karte mit
+Fenstern in echter Tiefe (im Shader gerechnet, Maße aus der Wandtafel `data/fassaden.bin`), Rahmungen, Erkern, Balkonen, Gauben und Eingängen in Nischen.
+Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt unverändert daneben (Pausenmenü „Neue Häuser“, `-- --fassaden=alt|neu`).
+**`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
+`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 
 ## Architektur in Kürze
 

@@ -28,8 +28,15 @@ MIN_AREA = 14.0
 FLOOR = -0.5
 
 
+def read_tiles(paths):
+    tiles = {}
+    for p in paths:
+        tiles.update(read_glb(p))
+    return np.concatenate(list(tiles.values()))
+
+
 def read_glb(path):
-    """Dreiecke aller Netze (Weltlage: die Knoten tragen nur Verschiebungen)."""
+    """Dreiecke je Kachel (Weltlage: die Knoten tragen nur Verschiebungen)."""
     raw = path.read_bytes()
     n = struct.unpack_from("<I", raw, 12)[0]
     head = json.loads(raw[20:20 + n])
@@ -44,16 +51,18 @@ def read_glb(path):
         assert v.get("byteStride", t.itemsize * width) == t.itemsize * width
         return np.frombuffer(data, t, a["count"] * width, at).reshape(-1, width)
 
-    out = []
+    tiles = {}
     for node in head["nodes"]:
         if "mesh" not in node:
             continue
         assert "rotation" not in node and "matrix" not in node and "scale" not in node
         shift = np.array(node.get("translation", [0, 0, 0]), np.float64)
+        out = []
         for p in head["meshes"][node["mesh"]]["primitives"]:
             v = access(p["attributes"]["POSITION"], 3).astype(np.float64) + shift
             out.append(v[access(p["indices"], 1).ravel().astype(np.int64)].reshape(-1, 3, 3))
-    return np.concatenate(out)
+        tiles[node["name"]] = np.concatenate(out)
+    return tiles
 
 
 def height_map(tris):
@@ -87,7 +96,12 @@ def polygons(g):
 
 
 def main():
-    top, lo = height_map(read_glb(ROOT / "assets/world/buildings.glb"))
+    build([ROOT / "assets/world/buildings.glb"], ROOT / "data/occluders.bin")
+
+
+def build(paths, out):
+    """`paths`: Häuser; spätere Dateien ersetzen gleichnamige Kacheln der früheren (neue Fassaden, build_facades.py)."""
+    top, lo = height_map(read_tiles(paths))
     place = json.loads((ROOT / "data/placement.json").read_text())
     houses, holes, skipped = [], [], 0
     for f in place["footprints"]:
@@ -142,9 +156,8 @@ def main():
     v = np.round(np.array(verts, np.float32), 2)
     v, back = np.unique(v, axis=0, return_inverse=True)
     i = back.ravel()[np.array(index)].astype(np.uint32)
-    out = ROOT / "data/occluders.bin"
     out.write_bytes(struct.pack("<II", len(v), len(i)) + v.astype("<f4").tobytes() + i.astype("<u4").tobytes())
-    print(f"occluders.bin: {len(houses)} Häuser ({skipped} ausgelassen, {len(holes)} Hofpunkte), {len(i) // 3} Dreiecke, {out.stat().st_size / 1024:.0f} KB")
+    print(f"{out.name}: {len(houses)} Häuser ({skipped} ausgelassen, {len(holes)} Hofpunkte), {len(i) // 3} Dreiecke, {out.stat().st_size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":
