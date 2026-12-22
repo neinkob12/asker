@@ -108,6 +108,14 @@ func part_layout() -> void:
 # --- Werte und Mitteilungen ---
 
 func part_values() -> void:
+	var tight: Array = []
+	for street in ["Rheinufer-Promenade", "Severinstraße", "Kurt-Hackenberg-Platz am Rheinufer", "Ring"]:
+		fx.hud.set_place(street)
+		await frames(2)
+		var l: Label = fx.hud.place_label
+		if l.size.x + 0.5 < UiStyle.text_width(street, l.get_theme_font_size("font_size"), UiStyle.F.BOLD):
+			tight.append(street)
+	ok(tight.is_empty(), "Straßennamen passen ganz über die Karte %s" % [tight])
 	print("Werte und Mitteilungen")
 	var hud = fx.hud
 	fx.clear()

@@ -8,6 +8,7 @@ const REMARKS := true                    # Leute sagen etwas zu dem, was sie seh
 const HAPPENINGS := true                 # Zufallsereignisse auf der Straße
 const TOUCH := true                      # Dinge zum Anfassen
 const CAMERA := true                     # weiche Kamera beim Ein- und Aussteigen, Nähe beim Verhandeln
+const COMPANY := true                    # ferne Passanten kommen um die Ecke, Nachbarschaft im Hof
 const SOUND := true                      # Klangbett je Ort, Glocke, Musik bei Fahndung, Herzschlag
 const RADIO := true                      # Moderationen im Autoradio
 
@@ -64,6 +65,13 @@ const TAXI_KMH := 24.0
 # --- Übergänge ---
 const ENTER_TIME := 0.62
 const EXIT_TIME := 0.5
+const PHONE_FOV := 70.0                  # Handy in der Hand: der Blick geht ein Stück mit
+const DEATH_FOV := 58.0                  # am Boden zieht sich das Bild langsam zusammen …
+const DEATH_TIME := 5.0                  # … über so viele Sekunden
+const ARREST_TIME := 1.1                 # Festnahme: Blick zum Beamten, dann auf die Hände
+const WAKE_TIME := 2.6                   # Aufwachen: Lider, Decke, aufsetzen
+const PUSH_TIME := 3.6                   # so lange schiebt man den Pannenwagen an …
+const PUSH_REACH := 2.4                  # … höchstens so weit (Meter)
 const TRADE_FOV := 60.0                  # beim Verhandeln rückt das Gegenüber näher
 const DEATH_CUTOFF := 520.0              # am Boden klingt alles dumpf (Hz)
 
@@ -82,3 +90,14 @@ const MUSIC_FADE := 2.2
 # --- Radio ---
 const RADIO_FIRST := 3.0
 const RADIO_EVERY := [34.0, 60.0]
+
+# --- Erster Tag ---
+const HELP_BELOW := 30.0                 # so blank (Schwarzgeld in €), dass Hein ohne Ware aushilft
+const HELP_GRAMS := 5
+
+# --- Nie allein ---
+const COMPANY_TICK := 0.5
+const COMPANY_NEAR := 22.0               # so nah muss jemand sein, damit eine Straße nicht leer wirkt (m)
+const COMPANY_ALONE := 2.5               # so lange darf niemand da sein
+const COMPANY_FROM := 34.0               # so weit weg biegt höchstens jemand um die Ecke
+const COMPANY_GREET := 90.0

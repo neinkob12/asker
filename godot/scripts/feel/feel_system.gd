@@ -6,6 +6,7 @@ extends Node3D
 ##   happenings   Zufallsereignisse mit Eingriff (Daten in `HappenDefs`)
 ##   touch        Dinge zum Anfassen (Automat, Bank, Klingel, Tonne, Kölsch, Radio, Taxi)
 ##   camera       weiche Kamera beim Ein- und Aussteigen, Nähe beim Verhandeln
+##   company      nie allein: ferne Passanten kommen um die Ecke, Nachbarschaft im Hof
 ##   sound        Klangbett je Ort, Glocke, Musik bei Fahndung, Herzschlag, Radio-Moderationen
 ## Ereignisse hinaus: `feel_remark {kind, ped, text}`, `feel_filmed {ped, pos}`, `happening_started/ended {id, pos, outcome}`,
 ## `feel_used {what}` (ein Ding benutzt).
@@ -16,6 +17,7 @@ const PARTS := {
 	"happenings": ["res://scripts/feel/happenings.gd", FeelBalance.HAPPENINGS],
 	"touch": ["res://scripts/feel/touch.gd", FeelBalance.TOUCH],
 	"camera": ["res://scripts/feel/feel_camera.gd", FeelBalance.CAMERA],
+	"company": ["res://scripts/feel/company.gd", FeelBalance.COMPANY],
 	"sound": ["res://scripts/feel/soundbed.gd", FeelBalance.SOUND],
 }
 

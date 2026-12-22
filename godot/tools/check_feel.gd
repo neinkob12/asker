@@ -52,12 +52,12 @@ func _run() -> void:
 	await frames(5)
 	sys = main.systems.get("feel")
 	pl = main.player
-	ok(sys != null and sys.parts.size() == 6, "System feel läuft mit sechs Teilen")
+	ok(sys != null and sys.parts.size() == 7, "System feel läuft mit sieben Teilen")
 	if sys == null:
 		quit(1)
 		return
 	sys.parts["happenings"]._wait = 1.0e9              # nur, was die Prüfung selbst startet
-	for part: Array in [["daten", part_data], ["sprueche", part_remarks], ["ereignisse", part_happenings], ["dinge", part_touch],
+	for part: Array in [["daten", part_data], ["sprueche", part_remarks], ["ereignisse", part_happenings], ["momente", part_moments], ["gesellschaft", part_company], ["dinge", part_touch],
 			["kamera", part_camera], ["klang", part_sound], ["mission", part_mission], ["leistung", part_cost], ["stand", part_save]]:
 		if only.is_empty() or only.has(part[0]):
 			print("== ", part[0])
@@ -196,6 +196,7 @@ func part_happenings() -> void:
 	ok(bad.is_empty(), "%d Läufe über alle Ereignisse und Antworten %s" % [ran, bad])
 	h.leaving = h.leaving.filter(func(e: Dictionary) -> bool: return is_instance_valid(e["ped"]) and not e["ped"].is_queued_for_deletion())
 	h.recent.clear()
+	await push_car(h, defs, map)
 	pl.global_position = main.respawn_point
 	main.systems["wanted"].clear("set")
 	GS.set_attention(0.0)
@@ -306,10 +307,148 @@ func part_touch() -> void:
 	ok(pl.global_position.distance_to(target["pos"]) < 8.0 and absf(c - GS.clean - cost) < 0.01 and not main.busy_scene, "Taxi bringt dich hin (%.2f €)" % cost)
 
 
+## Panne: Der Wagen rollt beim Anschieben wirklich (Körper und Bild zusammen) und fährt durch nichts hindurch.
+func push_car(h: Node, defs: Dictionary, map: RID) -> void:
+	var rolled := 0
+	var tried := 0
+	var far := 0.0
+	var odd: Array = []
+	for car: Variant in main.world.parked.duplicate():
+		if tried >= 6 or not is_instance_valid(car):
+			continue
+		var c: Vector3 = car.global_position
+		var stand := NavPoints.closest(map, c)
+		if c.distance_to(main.respawn_point) > 120.0 or stand.distance_to(c) > 2.6 or not h.start("panne", stand):
+			continue
+		tried += 1
+		pl.global_position = stand + (stand - c).normalized() * 0.8 + Vector3(0, 0.2, 0)
+		await secs(0.4)                           # die Form des Autos wird erst in der Nähe geladen
+		calm()
+		if h.now.is_empty():
+			continue
+		h.choose(defs["panne"]["choices"][0])
+		var body: Node3D = h._push["body"] if not h._push.is_empty() else null
+		if body == null:
+			odd.append("kein Wagen")
+			continue
+		var from: Vector3 = body.global_position
+		await secs(FeelBalance.PUSH_TIME + 0.4)
+		var way := body.global_position.distance_to(from)
+		far = maxf(far, way)
+		rolled += 1 if way > 0.3 else 0
+		var info: Dictionary = body.get_meta("parked_car")
+		var mmi: MultiMeshInstance3D = info["mmis"][0]
+		# ohne Bildschirm merkt sich das MultiMesh nichts, dann zählt nur der Körper
+		var seen: Transform3D = mmi.multimesh.get_instance_transform(info["mm_index"])
+		if seen != Transform3D.IDENTITY and (mmi.global_transform * seen).origin.distance_to(body.global_position) > 0.02:
+			odd.append("Bild und Körper auseinander")
+		if not h._push.is_empty():
+			odd.append("hört nicht auf")
+		h.finish("Prüfung")
+	ok(tried >= 3 and rolled >= 2 and far <= FeelBalance.PUSH_REACH + 0.01 and odd.is_empty(), "Panne: %d von %d Wagen rollen beim Anschieben, bis %.1f m %s" % [rolled, tried, far, odd])
+
+
+## Nie allein: Bekannte Figuren rücken nach, im Hof steht jemand (neben dem Weg), und wer im Weg steht, macht Platz.
+func part_company() -> void:
+	var c: Node = sys.parts["company"]
+	var home: Node = main.systems["home"]
+	var before: int = main.peds.peds.size() + main.peds.pool.size()
+	calm()
+	main.systems["wanted"].clear("set")
+	pl.global_position = main.systems["game"].snap(home.to_world(Vector3(-45.0, 0.2, 2.5))) + Vector3(0, 0.2, 0)
+	await secs(1.0)
+	c.reset_state()
+	c.stats["brought"] = 0
+	for ped in main.peds.peds:                  # leere Straße
+		if ped.global_position.distance_to(pl.global_position) < 50.0 and ped.has_meta("pool_rec"):
+			ped.global_position += Vector3(130, 0, 0)
+	var t := 0.0
+	while int(c.stats["brought"]) == 0 and t < 25.0:
+		await secs(0.5)
+		t += 0.5
+	ok(int(c.stats["brought"]) > 0, "Leere Straße: nach %.1f s kommt jemand um die Ecke" % t)
+	pl.global_position = home.to_world(Vector3(-20.0, 0.3, 2.6))
+	pl.rotation.y = home.yaw_to(Vector2(-1.0, 0.0))
+	t = 0.0
+	while c.neighbour == null and t < 12.0:
+		await secs(0.5)
+		t += 0.5
+	var there: Node3D = c.neighbour
+	ok(there != null and there.global_position.distance_to(home.to_world(Vector3(0, 0, 4))) < 9.0, "Im Hof steht jemand aus der Nachbarschaft")
+	ok(main.peds.peds.size() + main.peds.pool.size() == before, "Es sind nicht mehr Figuren geworden (%d)" % before)
+	if there == null:
+		return
+	pl.global_position = there.global_position + home.root.global_basis * Vector3(-1.4, 0.1, 0.0)
+	pl.velocity = Vector3.ZERO
+	await secs(0.2)
+	pl.rotation.y = pl_yaw_to(there.global_position)
+	var from: Vector3 = pl.global_position
+	var ahead: Vector3 = (there.global_position - from).normalized()
+	var gap := StaticBody3D.new()                 # ein Durchgang, so breit wie eine Tür: vorbeirutschen geht nicht
+	for side: float in [-1.0, 1.0]:
+		var cs := CollisionShape3D.new()
+		cs.shape = BoxShape3D.new()
+		(cs.shape as BoxShape3D).size = Vector3(0.2, 2.0, 1.8)
+		cs.position = Vector3(0.55 * side, 1.0, 0.0)
+		gap.add_child(cs)
+	main.add_child(gap)
+	gap.global_transform = Transform3D(Basis.looking_at(ahead), from + ahead * 0.35)
+	Input.action_press("move_forward")
+	await secs(5.0)
+	Input.action_release("move_forward")
+	gap.queue_free()
+	ok(int(c.stats["way"]) > 0 and pl.global_position.distance_to(from) > 1.8, "Wer im Weg steht, macht Platz (%.1f m weiter)" % pl.global_position.distance_to(from))
+	pl.global_position = main.respawn_point
+	await secs(1.2)
+	ok(c.neighbour == null and (not is_instance_valid(there) or not there.has_meta("feel")), "Weit weg gehört er wieder zu den Passanten")
+
+
+func pl_yaw_to(p: Vector3) -> float:
+	return atan2(-(p.x - pl.global_position.x), -(p.z - pl.global_position.z))
+
+
+func part_moments() -> void:
+	var f: Node = sys.parts["camera"]
+	pl.global_position = main.respawn_point
+	GS.health = 100.0
+	calm()
+	var cop: Node = main.patrol.add_officer_at(NavPoints.closest(main.peds.region.get_world_3d().navigation_map, main.respawn_point + Vector3(3, 0, 3)), true)
+	await frames(4)
+	GS.arrest()
+	await secs(FeelBalance.ARREST_TIME * 0.5)
+	for n: Node3D in get_nodes_in_group("officers"):
+		if n.global_position.distance_to(pl.global_position) < cop.global_position.distance_to(pl.global_position):
+			cop = n
+	var to: Vector3 = cop.global_position - pl.global_position
+	ok(absf(angle_difference(pl.rotation.y, atan2(-to.x, -to.z))) < 0.35, "Festnahme: Der Blick geht zum Beamten")
+	await secs(FeelBalance.ARREST_TIME * 0.45)
+	ok(pl.pitch < -0.4 and main.busy_scene, "… und auf die Hände (%.2f)" % pl.pitch)
+	var t := 0.0
+	while f._wake <= 0.0 and t < 9.0:
+		await secs(0.1)
+		t += 0.1
+	ok(f._wake > 0.0 and f._lids[0].visible and pl.down_t > 0.9, "Aufwachen: Lider zu, man liegt (nach %.1f s)" % t)
+	await secs(FeelBalance.WAKE_TIME + 1.6)
+	ok(not f._lids[0].visible and pl.down_t < 0.05 and absf(pl.pitch) < 0.2 and not main.busy_scene and pl.input_enabled, "Danach steht man und hat die Steuerung (pitch %.2f, liegt %.2f)" % [pl.pitch, pl.down_t])
+	GS.hurt(999.0)
+	await secs(FeelBalance.DEATH_TIME * 0.6)
+	ok(GS.down and pl.camera.fov < 74.0, "Am Boden zieht sich das Bild zusammen (%.0f°)" % pl.camera.fov)
+	GS.give_up()
+	await secs(9.5)
+	ok(not GS.down and not main.busy_scene and not f._lids[0].visible and pl.camera.fov > 77.0, "Nach dem Aufgeben ist alles wieder frei (%.0f°)" % pl.camera.fov)
+	var phone: Node = main.systems["deal"].phone
+	phone.open()
+	await secs(0.6)
+	var near: float = pl.camera.fov
+	phone.close()
+	await secs(0.9)
+	ok(near < 72.0 and pl.camera.fov > 77.0, "Mit Handy rückt das Bild näher und wieder zurück (%.0f°)" % near)
+
+
 func part_camera() -> void:
 	var f: Node = sys.parts["camera"]
 	pl.global_position = main.respawn_point
-	await secs(0.3)
+	await secs(1.0)
 	var v: Node = main.world.parked.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.is_inside_tree())[0]
 	pl.global_position = v.global_position + Vector3(0, 0.5, 2.6)
 	await frames(4)
@@ -385,6 +524,10 @@ func part_mission() -> void:
 	ok(at.call() == 5, "5 Kölsch getrunken")
 	EV.send("transit_boarded", {"kind": "bus", "line": "1", "dest": "x"})
 	await frames(3)
+	EV.send("transit_left", {})
+	await frames(3)
+	ok(at.call() == 6, "Nur kurz eingestiegen zählt nicht")
+	pl.global_position = main.respawn_point + Vector3(95, 0, 40)
 	EV.send("transit_left", {})
 	await frames(3)
 	ok(at.call() == 7, "7 Bahn gefahren")

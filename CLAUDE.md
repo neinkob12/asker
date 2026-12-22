@@ -530,6 +530,21 @@ Grafik. Physik läuft mit **Jolt** und höchstens 3 Schritten je Bild; Passanten
 `move_and_slide` selten (`_slide`); Zufallspunkte im Navigationsnetz über `NavPoints` (nie `map_get_random_point` im Spiel); neue
 Figuren bauen grobe LOD-Stufen verteilt; Beulen biegen nur die Enden neu. Messen: `tools/perf_stress.gd`, `tools/gd_profile.py`.
 Unter Jolt übergeht `test_move` einen Körper, den man schon berührt: für „ist es dort frei?“ zusätzlich `intersect_shape` am Ziel.
+Auftrag 56 (Godot: die Südstadt wächst, 21. und 22.12.2026, `docs/auftraege/56-godot-suedstadt.md`): Karte vom Sachsenring bis zum Rhein aus echten
+Straßendaten (`godot/docs/karte.md`), Ladenfronten nach Fotos mit erfundenen Namen (`tools/front_specs.py`, `laeden.md`). Neue Systeme in `SYSTEMS`:
+`finds` (Müll, Münzen, `kleinleben.md`), `deal` (Handy, Verhandeln, Sorten, Lieferanten, Aufträge, `handel.md`), `home` (Wohnung in der Elsaßstraße
+mit Hof und Lager, `wohnung.md`), `feel` (Zufallsereignisse, Dinge zum Benutzen, Mission „Erster Tag“, `gefuehl.md`), `wheel` (Auswahlrad auf Tab, HUD ohne
+Kästen, `hud.md`) und `saves` (**immer der letzte Eintrag**; Hauptmenü, Ladeseite, elf Testspielstände in `data/saves/`, neu mit `tools/build_saves.gd`,
+`spielstaende.md`). Dazu: Einsatzwagen und Mannschaftswagen, Autobrand und Explosion (`autobrand.md`), Tragen und Werfen von Möbeln, Bahn und Bus zum
+Mitfahren, Figuren mit richtigem Körper, Grafikstufen und Verdeckung (`leistung.md`).
+Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
+`build_map_vector.py`, `--import`, `bake_navmesh.gd`, `build_shops.py`, `--import` (erzeugte Dateien nie von Hand mischen, sondern neu bauen).
+Zuhörer in `Events` und Abschnitte in `GameState` hängen an der Kennung ihres Besitzers: **Auf `Callable.is_valid()` ist bei Lambdas mit gelöschtem
+Besitzer kein Verlass** (Absturz mit Signal 11), ebenso stürzt ein Methodenaufruf auf eine freigegebene Figur ab (`check_events`, `check_freed`).
+Doppelt belegte Tasten nur mit `Controls.add_key(…, shared)`. Hinweise über `HudAlert`, Plätze über `hud.slot_switches`, Rad über das Ereignis
+`wheel_collect`, Testmenü über `cheats_collect`. Eine Figur, die ein System festhält, trägt die Marke `keep_live` (sonst räumt der Streamer sie weg).
+Wer Maße von Türen oder Fronten ändert, zieht `front_models.gd` nach. `check_ui_input` braucht ein Fenster (`xvfb-run`, Vulkan), der Rest läuft headless.
+Fotos des Spielers sind nur Vorlage, nie Textur und nie im Repo. Offen und ehrlich: Bildrate, Klang und Bewegung hat niemand live gesehen.
 
 ## Architektur in Kürze
 

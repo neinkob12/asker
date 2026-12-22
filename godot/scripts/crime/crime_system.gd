@@ -139,7 +139,7 @@ func _wire_events() -> void:
 	Events.on("blood_burst", _on_blood_burst)
 	GameState.died.connect(_on_player_down)
 	GameState.gave_up.connect(func(_l: float, _h: float) -> void: _clear_pursuit())
-	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit())
+	GameState.arrested.connect(func(_g: int, _m: float) -> void: _clear_pursuit(true))
 
 
 func _exit_tree() -> void:
@@ -308,12 +308,16 @@ func _on_player_down() -> void:
 		robbery.abort()
 
 
-func _clear_pursuit() -> void:
+## `in_view` (Auftrag 56): Bei der Festnahme steht der Beamte noch vor dir. Er lässt nur ab; zurückgesetzt wird unter der Blende (`main.gd`).
+func _clear_pursuit(in_view := false) -> void:
 	armory.holster()
 	if robbery.active:
 		robbery.abort()
 	if game.patrol != null:
-		game.patrol.reset()
+		if in_view:
+			game.patrol.stand_by()
+		else:
+			game.patrol.reset()
 
 
 # --- Autodiebstahl ---

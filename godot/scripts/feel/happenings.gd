@@ -16,6 +16,7 @@ var _tick := 0.0
 var _map := RID()
 var _rng := RandomNumberGenerator.new()
 var _seed := 5800
+var _push := {}                          # Wagen wird angeschoben: {body, from, way, t, shove, then}
 var _owed := 0                           # so viele Passanten weichen den Figuren des Ereignisses noch
 
 
@@ -46,6 +47,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if not game.game_ready:
 		return
+	if not _push.is_empty():
+		_tick_push(delta)
 	if not now.is_empty():
 		_run(delta)
 	_tick -= delta
@@ -437,9 +440,7 @@ func _do(list: Array) -> void:
 				if _people() != null:
 					_people().call("spawn_now", "busker", now["pos"])
 			"push":
-				game.player.hands.shove()
-				Sfx.play("thud", -4.0)
-				sys.sound_here("car_door_shut")
+				_start_push(a[1])
 			"taxi":
 				if ped != null:
 					sys.voice_at("horn_taxi", ped.global_position)
@@ -491,3 +492,87 @@ func collect(add: Callable) -> void:
 			if at == Vector3.INF:
 				at = NavPoints.closest(_map, game.player_pos() - game.player.global_transform.basis.z * 7.0)
 			return "Es passiert was." if start(id, at) else "Geht gerade nicht.")
+
+
+# ------------------------------------------------------------------------------------------------ Anschieben
+
+## Der Pannenwagen rollt in Schüben ein Stück dorthin, wo mehr Platz ist; am Ende springt der Motor an. Danach läuft `then` weiter.
+func _start_push(then: Array) -> void:
+	var body: StaticBody3D = null
+	for e: Variant in game.world.parked:
+		if is_instance_valid(e) and (body == null or (e as Node3D).global_position.distance_to(now["pos"]) < body.global_position.distance_to(now["pos"])):
+			body = e
+	if body == null or body.global_position.distance_to(now["pos"]) > 4.0:
+		_do(then)
+		return
+	var ahead := _room(body, -body.global_basis.z)
+	var back := _room(body, body.global_basis.z)
+	var way := -body.global_basis.z * ahead if ahead >= back else body.global_basis.z * back
+	_push = {"body": body, "from": body.global_position, "way": way, "t": 0.0, "shove": 0.0, "done": 0.0, "then": then}
+
+
+## So weit kann der Wagen in Richtung `dir` rollen, ohne etwas zu berühren (Autos, Poller, Leute, der Spieler).
+func _room(body: StaticBody3D, dir: Vector3) -> float:
+	var cs := body.get_child(0) as CollisionShape3D
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = (cs.shape as BoxShape3D).size * Vector3(0.94, 0.5, 0.98)
+	q.shape = box
+	q.transform = cs.global_transform.translated(Vector3(0, 0.12, 0))
+	q.motion = dir * (FeelBalance.PUSH_REACH + 0.25)
+	q.collision_mask = 0xFFFFFFFF & ~FeelBalance.TOUCH_LAYER
+	q.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.cast_motion(q)
+	return maxf((hit[0] if hit.size() > 0 else 0.0) * (FeelBalance.PUSH_REACH + 0.25) - 0.25, 0.0)
+
+
+func _tick_push(delta: float) -> void:
+	var v: Variant = _push["body"]
+	if not is_instance_valid(v) or not (v as Node3D).is_inside_tree() or now.is_empty():
+		_push = {}                                # inzwischen geklaut oder die Szene ist vorbei
+		return
+	var body := v as StaticBody3D
+	_push["t"] = float(_push["t"]) + delta
+	_push["shove"] = float(_push["shove"]) - delta
+	var k := clampf(float(_push["t"]) / FeelBalance.PUSH_TIME, 0.0, 1.0)
+	if float(_push["shove"]) <= 0.0 and k < 0.9:
+		_push["shove"] = FeelBalance.PUSH_TIME / 4.0
+		game.player.hands.shove()
+		Sfx.play("thud", -9.0)
+	# vier Schübe: jeder rollt an und wird wieder langsamer
+	var part := k * 4.0
+	var done := (floorf(part) + smoothstep(0.0, 1.0, part - floorf(part))) / 4.0
+	_roll(body, (_push["way"] as Vector3) * (done - float(_push["done"])))
+	_push["done"] = done
+	if k >= 1.0:
+		var then: Array = _push["then"]
+		_push = {}
+		_engine_start(body.global_position + Vector3(0, 0.6, 0))
+		_do(then)
+
+
+## Verschiebt ein geparktes Auto: Körper und beide Stufen im MultiMesh.
+func _roll(body: StaticBody3D, by: Vector3) -> void:
+	body.global_position += by
+	var info: Dictionary = body.get_meta("parked_car")
+	for mmi: MultiMeshInstance3D in info["mmis"]:
+		mmi.multimesh.set_instance_transform(int(info["mm_index"]), mmi.global_transform.affine_inverse() * body.global_transform)
+
+
+func _engine_start(at: Vector3) -> void:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load("res://assets/audio/traffic/engine.wav")
+	p.bus = "Effects"
+	p.unit_size = 5.0
+	p.max_distance = 45.0
+	add_child(p)
+	p.global_position = at
+	p.pitch_scale = 0.4
+	if Sfx.enabled:
+		p.play()
+	var tw := p.create_tween()
+	tw.tween_property(p, "pitch_scale", 1.5, 0.5)
+	tw.tween_property(p, "pitch_scale", 0.8, 0.7)
+	tw.tween_interval(4.0)
+	tw.tween_property(p, "volume_db", -40.0, 2.0)
+	tw.tween_callback(p.queue_free)

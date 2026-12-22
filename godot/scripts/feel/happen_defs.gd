@@ -10,7 +10,7 @@ extends RefCounted
 ##          down: true (liegt verletzt da), run: true (rennt von Anfang an weg; stellen mit E, Schlag oder Schubsen)}
 ## Folgen (Liste aus kleinen Befehlen, `Happenings._do`):
 ##   ["say", Nummer, Text]  ["dirty", €]  ["clean", €]  ["grams", g]  ["rep", n]  ["crime", Art]  ["star"]  ["fight", Nummer]
-##   ["brawl", a, b] (a schlägt b)  ["run", Nummer]  ["go", Nummer]  ["rescue", Nummer]  ["busker"]  ["push"]  ["taxi", Nummer]
+##   ["brawl", a, b] (a schlägt b)  ["run", Nummer]  ["go", Nummer]  ["rescue", Nummer]  ["busker"]  ["push", Liste] (danach)  ["taxi", Nummer]
 ##   ["chance", 0..1, dann, sonst]  ["end"] (vorbei, alle gehen)
 
 const DEFS := {
@@ -56,7 +56,8 @@ const DEFS := {
 		"lines": [[0, "Och nö. Nicht heute. Nicht HIER."], [0, "Hallo? Kann mal wer mit anpacken? Der springt nicht an!"], [0, "Alle gucken, keiner hilft. Dat is Köln."]],
 		"after": [60.0, [["say", 0, "Dann eben mit der Bahn."], ["end"]]],
 		"choices": [
-			{"text": "Anschieben", "do": [["push"], ["say", 0, "Er läuft! Er läuft! Hier, kauf dir wat Schönes."], ["clean", 15.0], ["rep", 2.0], ["end"]]},
+			{"text": "Anschieben", "do": [["say", 0, "Und … hau ruck! Hau ruck!"],
+					["push", [["say", 0, "Er läuft! Er läuft! Hier, kauf dir wat Schönes."], ["clean", 15.0], ["rep", 2.0], ["end"]]]]},
 			{"text": "„Ich guck mal in den Kofferraum“", "do": [["say", 0, "Joh, mach mal. … Hey! Dat is mein Werkzeug!"], ["dirty", 30.0], ["crime", "pickpocket"], ["end"]]},
 		],
 	},
@@ -144,7 +145,7 @@ const DEFS := {
 static func problems() -> Array:
 	var out: Array = []
 	var verbs := {"say": 2, "dirty": 1, "clean": 1, "grams": 1, "rep": 1, "crime": 1, "star": 0, "fight": 1, "brawl": 2, "run": 1, "go": 1, "rescue": 1,
-			"busker": 0, "push": 0, "taxi": 1, "chance": 3, "end": 0}
+			"busker": 0, "push": 1, "taxi": 1, "chance": 3, "end": 0}
 	for id: String in DEFS:
 		var d: Dictionary = DEFS[id]
 		var n: int = (d["cast"] as Array).size()
@@ -160,6 +161,8 @@ static func problems() -> Array:
 				elif a[0] == "chance":
 					lists.append(a[2])
 					lists.append(a[3])
+				elif a[0] == "push":
+					lists.append(a[1])
 		for l: Array in d["lines"]:
 			if int(l[0]) >= n or String(l[1]).length() > 130:
 				out.append("%s: Satz %s" % [id, l])

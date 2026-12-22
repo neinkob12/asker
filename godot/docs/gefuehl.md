@@ -10,7 +10,8 @@ Kindknoten mit eigenem Schalter in `FeelBalance`; `-- --feel=0` schaltet alle ab
 | `remarks` | `remarks.gd` | Passanten kommentieren, filmen, laufen vor Waffen weg |
 | `happenings` | `happenings.gd`, Daten `happen_defs.gd` | Zufallsereignisse, in die man eingreifen kann |
 | `touch` | `touch.gd` | Dinge zum Anfassen |
-| `camera` | `feel_camera.gd` | Kamerafahrt beim Ein- und Aussteigen, Nähe beim Verhandeln |
+| `camera` | `feel_camera.gd` | Kamerafahrt beim Ein- und Aussteigen, Nähe beim Verhandeln und am Handy, Festnahme, Tod, Aufwachen |
+| `company` | `company.gd` | leere Straßen und der Hof bekommen Gesellschaft, wer im Weg steht, macht Platz |
 | `sound` | `soundbed.gd` | Klangbett, Glocke, Musik bei Fahndung, Herzschlag, Radio-Moderationen |
 
 ## Erster Tag
@@ -21,7 +22,26 @@ nur, wenn das Spiel neu ist (Tag 0, kein Verkauf) und zu Hause anfängt. Prüfsk
 geht nicht; abbrechen unter L. Solange sie läuft, schweigen die alten drei Hinweise (`TIPS` in `main.gd`).
 
 Zusätzliches Feld je Schritt: `on_start` = Liste aus `["phone", Text]` (Handynachricht von Hein), `["say", Wer, Text]` (Untertitel) und
-`["alarm"]` (Fahndung knapp unter zwei Sternen). Neuer Schritt-Typ `lose_stars`: erledigt, wenn alle Sterne zwei Sekunden weg sind.
+`["alarm"]` (Fahndung knapp unter zwei Sternen).
+
+**Ohne Sackgassen:** Die Schritte haben den eigenen Typ `story` mit `what` (`leave`, `buy`, `sell`, `drink`, `board`, `ride`, `car`,
+`stars`, `home`). Er wartet auf sein Ereignis und sieht zusätzlich am Zustand nach, ob der Schritt schon erledigt ist; was man vorgezogen hat,
+wird übersprungen (`StepType.skip`). Dazu:
+
+* Wer ohne Ware und fast ohne Geld dasteht (gestorben, verhaftet, alles ausgegeben), bekommt von Hein 5 g, höchstens dreimal (`HELP_*`).
+* Beim Verkaufen wartet immer jemand am nächsten Platz, und die Streife belässt es beim allerersten Deal bei einer Ansage (`patrol.mercy`).
+* „Fahr mit“ zählt erst ab 90 m Strecke; steigt man vorher aus, sagt das Ziel, dass man wieder einsteigen soll.
+* Kein Auto zu klauen ist erlaubt: Wer weit genug heimgelaufen ist, ist mit dem Schritt fertig, die Flucht vor der Polizei fällt dann weg.
+* Der Marker zeigt auf den wartenden Menschen, den nächsten Bahnsteig, den Zapfhahn, das nächste Auto; am Bahnsteig zählt „Bahn in 0:42“.
+
+`tools/play_feel.gd -- --weg=erstertag` spielt alles mit echten Tasten und Klicks durch und nennt die Zeit je Schritt; Fälle:
+`--fall=tot|haft|laden|pleite|vorher|ohneauto`, `--bis=<abschnitt>` hört früher auf.
+
+## Nie allein
+
+Ist 2,5 s niemand in 22 m, übernimmt `company` einen fernen Passanten, den gerade keiner sieht, setzt ihn außer Sicht um die Ecke und
+schickt ihn vorbei. Im Hof der Wohnung steht auf demselben Weg jemand aus der Nachbarschaft und grüßt. Die Zahl der Figuren ändert sich
+nicht. Läuft der Spieler eine Sekunde gegen einen Passanten an (Tor, Haustür, enger Gehweg), geht der zur Seite.
 
 ## Sprüche und Filmen
 
@@ -60,12 +80,20 @@ Ein neues Ereignis ist ein Eintrag mit `hours`, `weight`, `cast`, `lines`, `afte
 | Taxi-Rufsäule (3) | Fahrt für sauberes Geld: Büdchen, Wohnung, Bonner Straße, Alteburger Straße; nicht bei Fahndung |
 | Bahn, Bus, Rad | gab es schon (`bahn.md`, `zweiraeder.md`) |
 
+Die Modelle (Automat, Rufsäule, Radio, Fässchen mit Kranz, Fronten der Automaten an den Haltestellen) baut `feel_models.gd` aus
+Grundformen, je Ding ein Netz im Licht und eins, das leuchtet. Steht jemand zum Reden dichter am Fadenkreuz als ein Ding, geht der Mensch
+vor (`_people_first`).
+
 Fünf Körper aus einem Vorrat wandern alle 0,35 s auf die nächsten Punkte. Sie liegen auf der Ebene `1 << 6`, die nur der Blickstrahl des
 Spielers sieht, und stehen deshalb niemandem im Weg. Ein neues Ding: `add_point(art, ort, kennung)`, Eintrag in `RADII`, `hint_of`, `use`.
 
 ## Übergänge, Klang, Licht
 
 * Die Zwischenkamera übernimmt beim Einsteigen 0,62 s, beim Aussteigen 0,5 s und gibt sofort ab, wenn jemand eine andere Kamera setzt.
+* Festnahme (1,1 s): Der Blick geht zum Beamten, dann auf die Hände, danach blendet der Kern ab. Am Boden zieht sich das Bild über 5 s
+  zusammen. Aufwachen: Lider auf, zu, auf, der Blick kommt von der Decke, man steht auf (2,6 s). Handy: Das Bild rückt etwas näher,
+  das Gerät kommt gekippt aus der Hand. Aufgerufen werden `arrest_shot` und `wake_shot` von `main.gd` (`_feel_shot`).
+* Panne: Beim Anschieben rollt der geparkte Wagen in vier Schüben bis zu 2,4 m dorthin, wo mehr Platz ist, dann springt er an.
 * Klangbett: Stimmen nach Zahl der Leute in 24 m, Kneipe am Ort der nächsten Tür (abends), Vögel am Morgen, Rhein ab 190 m vor dem Ufer,
   Nacht. Was nicht zu hören ist, läuft nicht. Dazu schlägt von 7 bis 22 Uhr eine Glocke.
 * Musik bei Fahndung: drei gleich lange Spuren in einem `AudioStreamSynchronized`, Bass ab Stern 1, Schlagzeug ab 2, Fläche ab 3.

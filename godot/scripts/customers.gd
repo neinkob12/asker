@@ -102,11 +102,16 @@ func _pick_identity(corner := "") -> int:
 
 
 ## Eine neue Kundenfigur. `at_spot`: steht sofort am Spot (Spielstart), sonst läuft sie von weiter weg her.
-func spawn_customer(at_spot := false) -> Pedestrian:
+## `near` (Auftrag 56): nicht irgendein Spot, sondern der freie, der diesem Punkt am nächsten liegt.
+func spawn_customer(at_spot := false, near := Vector3.INF) -> Pedestrian:
 	var free := _free_spots()
 	if free.is_empty():
 		return null
 	var si: int = free[GameState.rng.randi() % free.size()]
+	if near != Vector3.INF:
+		for i: int in free:
+			if _flat(spots[i]["pos"], near) < _flat(spots[si]["pos"], near):
+				si = i
 	var spot: Dictionary = spots[si]
 	var cid := _pick_identity(String(spot["corner"]))
 	if cid < 0:

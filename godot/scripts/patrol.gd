@@ -165,6 +165,18 @@ func move_beat(points: Array) -> bool:
 	return true
 
 
+## Auftrag 56: ablassen, ohne jemanden zu versetzen (Festnahme, solange das Bild noch nicht schwarz ist).
+func stand_by() -> void:
+	end_chase()
+	arrest_pending = false
+	hostile_left = 0.0
+	alarm_left = 0.0
+	search_left = 0.0
+	_reinforce_at = -1.0
+	_fire_cd.clear()
+	_aim_time.clear()
+
+
 func reset() -> void:
 	chasing = false
 	arrest_pending = false
@@ -272,8 +284,14 @@ func nearest_distance(point: Vector3) -> float:
 	return best
 
 
+var mercy := false                       # Auftrag 56: beim allerersten Deal („Erster Tag“) bleibt es bei einer Ansage
+
 ## Verkauf an dieser Stelle: sieht ihn eine Streife, steigt die Aufmerksamkeit.
 func on_sale(where: Vector3) -> bool:
+	if mercy and enabled and seen_by_any(where) != null:
+		GameState.set_attention(maxf(GameState.attention, 20.0))
+		GameState.toast.emit("Streife: „Hab ich gesehen. Beim nächsten Mal kommst du mit.“", "warn")
+		return true
 	return _witness(where, Balance.SALE_SEEN_ATTENTION, true, "Eine Streife hat den Verkauf gesehen.")
 
 

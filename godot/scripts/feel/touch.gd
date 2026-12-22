@@ -20,6 +20,8 @@ const RADII := {"klingel": 0.3, "papierkorb": 0.55, "tonne": 0.68, "hydrant": 0.
 const BODY_BUTTON_KEY := KEY_U
 const RADIO_SOUNDS := ["radio_beat", "radio_talk", "radio_classic"]
 
+const STOP_TOP := 0.28                    # Oberkante der Bahnsteige (tools/stops.py, PLATFORM_TOP)
+
 var sys: Node
 var game: Node
 var points: Array = []                   # [{kind, pos, id, …}]
@@ -108,6 +110,7 @@ func _build_points() -> void:
 		elif int(it[0]) == box:
 			spots.append([pos, float(it[4]), float(it[3])])
 	_build_machines(spots)
+	_build_stop_machines(data["stops"])
 	_build_kiosk()
 	_build_taxi()
 
@@ -151,14 +154,7 @@ func _build_machines(spots: Array) -> void:
 		add_child(node)
 		node.global_position = pos + Vector3(0, float(s[2]) + WorldBuilder.CURB, 0)
 		node.rotation.y = float(s[1])
-		var body := _mat(Color(0.62, 0.12, 0.1))
-		var dark := _mat(Color(0.09, 0.09, 0.1))
-		_box(node, Vector3(0.74, 0.95, 0.29), Vector3(0, 1.25, 0.145), body)
-		_box(node, Vector3(0.62, 0.34, 0.02), Vector3(0, 1.48, 0.295), _glow(Color(1.0, 0.85, 0.55), 0.9))
-		for i in 5:
-			_box(node, Vector3(0.09, 0.15, 0.02), Vector3(-0.24 + 0.12 * i, 1.48, 0.308), _mat([Color(0.85, 0.85, 0.8), Color(0.75, 0.6, 0.2), Color(0.15, 0.3, 0.55), Color(0.2, 0.42, 0.25), Color(0.7, 0.2, 0.2)][i]))
-			_box(node, Vector3(0.09, 0.05, 0.04), Vector3(-0.24 + 0.12 * i, 1.16, 0.3), dark)
-		_box(node, Vector3(0.5, 0.1, 0.03), Vector3(0, 0.9, 0.295), dark)
+		FeelModels.add(node, "zigaretten")
 		add_point("zigaretten", node.global_transform * Vector3(0, 1.3, 0.3), "zigaretten%d" % done.size())
 
 
@@ -169,10 +165,7 @@ func _build_kiosk() -> void:
 	var node := Node3D.new()
 	add_child(node)
 	node.global_transform = k.global_transform * Transform3D(Basis(), Vector3(-0.95, 1.08, -1.32))
-	_box(node, Vector3(0.34, 0.2, 0.12), Vector3(0, 0.1, 0), _mat(Color(0.16, 0.3, 0.33)))
-	_box(node, Vector3(0.1, 0.1, 0.02), Vector3(-0.09, 0.1, -0.065), _mat(Color(0.08, 0.08, 0.08)))
-	_box(node, Vector3(0.12, 0.04, 0.02), Vector3(0.08, 0.13, -0.065), _glow(Color(1.0, 0.7, 0.35), 1.2))
-	_box(node, Vector3(0.008, 0.3, 0.008), Vector3(0.14, 0.33, 0), _mat(Color(0.7, 0.7, 0.7)))
+	FeelModels.add(node, "radio", 45.0)
 	add_point("radio", node.global_position + Vector3(0, 0.1, 0), "radio")
 	_radio = AudioStreamPlayer3D.new()
 	_radio.bus = "Effects"
@@ -184,11 +177,7 @@ func _build_kiosk() -> void:
 	var tap := Node3D.new()
 	add_child(tap)
 	tap.global_transform = k.global_transform * Transform3D(Basis(), Vector3(0.85, 1.08, -1.32))
-	_box(tap, Vector3(0.07, 0.34, 0.07), Vector3(0.16, 0.17, 0), _mat(Color(0.75, 0.62, 0.3)))
-	_box(tap, Vector3(0.05, 0.05, 0.16), Vector3(0.16, 0.3, -0.08), _mat(Color(0.75, 0.62, 0.3)))
-	for i in 3:
-		_box(tap, Vector3(0.055, 0.15, 0.055), Vector3(-0.12 + 0.09 * i, 0.075, -0.03 * (i % 2)), _glow(Color(0.95, 0.72, 0.2), 0.25))
-		_box(tap, Vector3(0.056, 0.03, 0.056), Vector3(-0.12 + 0.09 * i, 0.165, -0.03 * (i % 2)), _mat(Color(0.97, 0.95, 0.9)))
+	FeelModels.add(tap, "zapfhahn", 45.0)
 	add_point("koelsch", tap.global_position + Vector3(0, 0.15, 0), "koelsch")
 	_tune()
 
@@ -204,18 +193,17 @@ func _build_taxi() -> void:
 		var node := Node3D.new()
 		add_child(node)
 		node.global_position = pos
-		_box(node, Vector3(0.16, 2.1, 0.16), Vector3(0, 1.05, 0), _mat(Color(0.86, 0.8, 0.66)))
-		_box(node, Vector3(0.62, 0.26, 0.2), Vector3(0, 2.2, 0), _glow(Color(1.0, 0.82, 0.3), 1.1))
-		_box(node, Vector3(0.22, 0.34, 0.24), Vector3(0, 1.25, 0), _mat(Color(0.12, 0.12, 0.13)))
+		FeelModels.add(node, "taxi")
+		node.rotation.y = _face_street(pos)
 		for back in [0.0, PI]:
 			var l := Label3D.new()
 			l.text = "TAXI"
-			l.font_size = 48
+			l.font_size = 40
 			l.pixel_size = 0.004
 			l.modulate = Color(0.1, 0.09, 0.07)
 			l.outline_size = 0
 			l.rotation.y = back
-			l.position = Vector3(0, 2.2, 0.105 if back == 0.0 else -0.105)
+			l.position = Vector3(0, 2.205, 0.104 if back == 0.0 else -0.104)
 			l.visibility_range_end = 60.0
 			node.add_child(l)
 		var post := StaticBody3D.new()                # durch die Säule läuft man nicht hindurch
@@ -223,9 +211,9 @@ func _build_taxi() -> void:
 		post.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(0.2, 2.2, 0.2)
+		shape.size = Vector3(0.38, 2.3, 0.2)
 		cs.shape = shape
-		cs.position = Vector3(0, 1.1, 0)
+		cs.position = Vector3(0, 1.15, 0)
 		post.add_child(cs)
 		node.add_child(post)
 		add_point("taxi", pos + Vector3(0, 1.3, 0), "taxi%d" % i, {"target": t["id"]})
@@ -242,40 +230,41 @@ func taxi_targets() -> Array:
 	return out
 
 
-static var _mats := {}
 
-func _mat(c: Color) -> StandardMaterial3D:
-	var key := c.to_html()
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 0.75
-		_mats[key] = m
-	return _mats[key]
-
-
-func _glow(c: Color, energy: float) -> StandardMaterial3D:
-	var key := "%s*%.2f" % [c.to_html(), energy]
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = energy
-		_mats[key] = m
-	return _mats[key]
+## Die Bedienseite zeigt dorthin, wo am meisten Platz ist (nicht an die Hauswand).
+func _face_street(p: Vector3) -> float:
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var best := 0.0
+	var most := -1.0
+	for i in 8:
+		var a := TAU * i / 8.0
+		var free := 0.0
+		for off: float in [-0.5, 0.0, 0.5]:
+			var dir := Vector3(sin(a + off), 0, cos(a + off))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p + Vector3(0, 1.2, 0) + dir * 9.0, 1))
+			free += 9.0 if hit.is_empty() else (hit["position"] as Vector3).distance_to(p)
+		if free > most + 0.5:
+			most = free
+			best = a
+	return best
 
 
-func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	m.material_override = mat
-	m.position = at
-	m.visibility_range_end = 90.0
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(m)
+## Fronten für die Automaten an den Haltestellen (Lage aus placement["stops"]["solids"]: je Bahnsteig an dritter und vierter Stelle).
+func _build_stop_machines(stops: Dictionary) -> void:
+	var solids: Array = stops.get("solids", [])
+	for i in solids.size():
+		if i % 4 < 2:
+			continue
+		var r: Array = solids[i]
+		var p0 := Vector3(r[0], 0, -float(r[1]))
+		var p1 := Vector3(r[2], 0, -float(r[3]))
+		var p2 := Vector3(r[4], 0, -float(r[5]))
+		var out := (p1 - p2).normalized()
+		var node := Node3D.new()
+		add_child(node)
+		node.global_position = (p0 + p1) * 0.5 + out * 0.024 + Vector3(0, STOP_TOP, 0)
+		node.rotation.y = atan2(out.x, out.z)
+		FeelModels.add(node, "fahrkarten" if i % 4 == 2 else "snacks", 60.0)
 
 
 # ------------------------------------------------------------------------------------------------ Ablauf
@@ -290,10 +279,8 @@ func _process(delta: float) -> void:
 		return
 	_tick = FeelBalance.TOUCH_TICK
 	var list: Array = [] if sys.indoors() or game.player_mode() != "" or not sitting.is_empty() else near(game.player.camera.global_position, FeelBalance.TOUCH_REACH + 1.0)
-	if not list.is_empty():                      # Kundschaft geht vor: Was hinter oder neben ihr steht, soll E nicht wegschnappen
-		for c in get_tree().get_nodes_in_group("customers"):
-			var at := (c as Node3D).global_position
-			list = list.filter(func(q: Array) -> bool: return Vector2(q[1]["pos"].x - at.x, q[1]["pos"].z - at.z).length() > 1.6)
+	if not list.is_empty():
+		list = _people_first(list)
 	for i in POOL:
 		var e: Dictionary = _pool[i]
 		var h: Handler = e["handler"]
@@ -308,6 +295,27 @@ func _process(delta: float) -> void:
 		elif body.collision_layer != 0:
 			body.collision_layer = 0
 			h.point = {}
+
+
+## Menschen gehen vor Dingen: Steht jemand zum Reden (Kundschaft, Hein) dichter am Fadenkreuz als der Punkt, schnappt der Punkt das E nicht weg.
+func _people_first(list: Array) -> Array:
+	var cam: Transform3D = game.player.camera.global_transform
+	var best := -1.0
+	for group in ["customers", "dealer"]:
+		for c in get_tree().get_nodes_in_group(group):
+			var to := (c as Node3D).global_position - cam.origin
+			to.y = 0.0
+			if to.length_squared() < 9.0:
+				best = maxf(best, _flat_aim(cam, to))
+	if best < 0.6:
+		return list
+	return list.filter(func(q: Array) -> bool: return (q[1]["kind"] == "koelsch" and on_the_house()) or _flat_aim(cam, (q[1]["pos"] as Vector3) - cam.origin) > best)
+
+
+## Wie genau die Blickrichtung (in der Ebene) auf `to` zeigt: 1 = genau.
+func _flat_aim(cam: Transform3D, to: Vector3) -> float:
+	var f := Vector2(-cam.basis.z.x, -cam.basis.z.z).normalized()
+	return f.dot(Vector2(to.x, to.z).normalized())
 
 
 func _input(event: InputEvent) -> void:
@@ -330,7 +338,7 @@ func hint_of(p: Dictionary) -> String:
 		"hydrant":
 			return "E  Hände waschen"
 		"koelsch":
-			return "E  Ein Kölsch (%s)" % price(FeelBalance.KOELSCH_PRICE)
+			return "E  Ein Kölsch (%s)" % ("geht aufs Haus" if on_the_house() else price(FeelBalance.KOELSCH_PRICE))
 		"radio":
 			return "E  Radio: anderer Sender"
 		"taxi":
@@ -503,8 +511,13 @@ func hide_goods(p: Dictionary) -> void:
 
 # --- Büdchen ---
 
+## Das erste gibt Hein aus („Erster Tag“).
+func on_the_house() -> bool:
+	return sys.parts.has("first_day") and sys.parts["first_day"].wants("drink")
+
+
 func drink() -> void:
-	if not pay(FeelBalance.KOELSCH_PRICE):
+	if not on_the_house() and not pay(FeelBalance.KOELSCH_PRICE):
 		return
 	sys.sound_here("bottle_open")
 	get_tree().create_timer(0.7).timeout.connect(func() -> void: sys.sound_here("gulp"))

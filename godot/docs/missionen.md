@@ -218,6 +218,7 @@ eingebauten, oder von einem anderen Teil beim Start). Was man überschreiben kan
 | `events_for(step)` | Namen von `Events`, auf die der Schritt wartet; sie kommen in `on_event(sys, step, st, name, data)` (true = erledigt). |
 | `start(sys, step, st)` / `finish(sys, step, st)` | Beginn und Ende (auch bei Scheitern): Dinge in der Welt anlegen und wieder wegräumen. |
 | `tick(sys, step, st, dt)` | Jedes Bild, solange das Spiel läuft. true = erledigt. |
+| `skip(sys, step)` | true, wenn der Schritt beim Erreichen schon erledigt ist: er wird übersprungen (Standard: false). |
 | `text(sys, step, st)` / `counter(sys, step, st)` | Satz und Zähler oben links („2 von 3“, `StepTypes.clock(sekunden)`). |
 | `target(sys, step, st)` | Wohin der Marker kommt: `Vector3`, `Node3D` (Marker folgt) oder `null`. |
 | `handles_time()` | `true`, wenn die Art die Zeitgrenze `time` selbst verwaltet. |

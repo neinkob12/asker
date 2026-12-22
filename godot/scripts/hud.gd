@@ -9,6 +9,7 @@ extends CanvasLayer
 ## Ware, Joints und `slot_top_right` (FPS); unten rechts Waffe und Tacho; in der Mitte das Band für Ereignisse (`banner`).
 
 const MAP_SIZE := Vector2(300, 186)
+const BOTTOM_WIDTH := 600.0             # Breite der Mitte unten (Untertitel, Ziel)
 const COLUMN := 300.0                 # Breite der Spalten links und rechts
 const BASE := Vector2(1600, 900)      # für dieses Bild sind alle Größen gezeichnet; andere Fenster skalieren
 const SCALE_MIN := 0.7
@@ -82,6 +83,7 @@ var _speed_fade: HudFade
 var _hint_age := 0.0
 var _hint_text := ""
 var _sub_left := 0.0
+var _room := BOTTOM_WIDTH
 var _attention_seen := 0.0
 var _host: Node
 
@@ -226,6 +228,7 @@ func _build_left() -> void:
 	place_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	place_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	place_label.clip_text = true
+	place_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	for l in [clock_label, weekday_label, place_label]:
 		(l as Label).size_flags_vertical = Control.SIZE_SHRINK_END
 		row.add_child(l)
@@ -313,7 +316,7 @@ func _build_center() -> void:
 	add_child(prompt)
 	slot_bottom_center = _column(8)
 	slot_bottom_center.alignment = BoxContainer.ALIGNMENT_END
-	slot_bottom_center.custom_minimum_size = Vector2(600, 0)
+	slot_bottom_center.custom_minimum_size = Vector2(BOTTOM_WIDTH, 0)
 	subtitle = rich(22)
 	subtitle.visible = false
 	slot_bottom_center.add_child(subtitle)
@@ -448,7 +451,9 @@ func refresh() -> void:
 func set_clock(text: String) -> void:
 	if clock_label.text != text:
 		clock_label.text = text
-		weekday_label.text = GameState.weekday_text()
+		if weekday_label.text != GameState.weekday_text():
+			weekday_label.text = GameState.weekday_text()
+			_fit_place()
 
 
 func set_hint(text: String) -> void:
@@ -479,7 +484,23 @@ func set_stamina(frac: float) -> void:
 func set_place(street: String) -> void:
 	if street != "" and street != place_label.text:
 		place_label.text = street
+		_fit_place()
 		_place_fade.poke()
+
+
+## Auftrag 56: Lange Straßennamen passen in die Zeile über der Karte: erst kleiner, dann ohne Wochentag, zur Not mit Auslassung am Ende.
+func _fit_place() -> void:
+	var room := MAP_SIZE.x - UiStyle.text_width(clock_label.text, 23, UiStyle.F.NUM) - 10.0
+	var with_day := room - UiStyle.text_width(weekday_label.text, 16, UiStyle.F.NUM_MEDIUM) - 7.0
+	var px := 19
+	while px > 16 and UiStyle.text_width(place_label.text, px, UiStyle.F.BOLD) > with_day:
+		px -= 1
+	weekday_label.visible = UiStyle.text_width(place_label.text, px, UiStyle.F.BOLD) <= with_day
+	if not weekday_label.visible:
+		px = 19
+		while px > 14 and UiStyle.text_width(place_label.text, px, UiStyle.F.BOLD) > room:
+			px -= 1
+	place_label.add_theme_font_size_override("font_size", px)
 
 
 func vehicle_mode() -> String:
@@ -541,15 +562,20 @@ func _on_phone_closed(_d: Dictionary) -> void:
 
 
 ## Das Handy liegt rechts im Bild: Geld rückt daneben, Waffe und Tacho gehen aus, Ziel und Untertitel stehen in der Mitte des Rests.
+## Stehen die Schalter des Einsatzwagens neben dem Tacho, wird die Mitte schmaler statt darüber zu laufen (Auftrag 56).
 func _slide_side(delta: float) -> void:
-	if is_equal_approx(side, _side_goal):
+	var view := get_viewport().get_visible_rect().size.x
+	var room := BOTTOM_WIDTH
+	if slot_switches.visible:
+		room = clampf((slot_switches.global_position.x - view * 0.5 - 18.0) * 2.0, 280.0, BOTTOM_WIDTH)
+	if is_equal_approx(side, _side_goal) and absf(room - _room) < 1.0:
 		return
+	_room = room
 	side = move_toward(side, _side_goal, delta * 2600.0)
 	right_column.offset_right = -UiStyle.MARGIN - side
 	right_column.offset_left = right_column.offset_right - COLUMN
-	var view := get_viewport().get_visible_rect().size.x
 	var from := UiStyle.MARGIN + maxf(slot_minimap.size.x, COLUMN) + 24.0
-	var width := minf(600.0, view - side - 20.0 - from) if side > 0.0 else 600.0
+	var width := minf(room, view - side - 20.0 - from) if side > 0.0 else room
 	var mid := maxf((view - side) * 0.5, from + width * 0.5) if side > 0.0 else view * 0.5
 	slot_bottom_center.custom_minimum_size.x = width
 	slot_bottom_center.offset_left = mid - view * 0.5 - width * 0.5

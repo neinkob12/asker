@@ -45,11 +45,12 @@ func build() -> void:
 	_box(Vector3(3.0, 2.5, 2.0), Vector3(0, 1.25, 0), wall, true)
 	# Schaufenster (leuchtet) und Tresen vorne
 	win_mat = StandardMaterial3D.new()
-	win_mat.albedo_color = Color(0.95, 0.8, 0.5)
+	win_mat.albedo_color = Color(0.5, 0.36, 0.2)        # dunkel: Sonst überstrahlt das eigene Licht davor das Fenster
 	win_mat.emission_enabled = true
 	win_mat.emission = Color(1.0, 0.78, 0.42)
-	win_mat.emission_energy_multiplier = 0.6
+	win_mat.emission_energy_multiplier = 0.3
 	_box(Vector3(2.0, 0.9, 0.06), Vector3(0, 1.55, -1.02), win_mat)
+	_goods()
 	_box(Vector3(2.4, 0.12, 0.55), Vector3(0, 1.02, -1.25), trim)
 	_box(Vector3(2.4, 1.0, 0.1), Vector3(0, 0.5, -1.06), dark)
 	# Vordach
@@ -81,7 +82,44 @@ func build() -> void:
 	add_child(light)
 
 
+## Ware im Schaufenster: zwei Regalbretter mit bunten Schachteln, Dosen und Flaschen, ein Zeichenaufruf.
+func _goods() -> void:
+	const COLORS := [Color(0.75, 0.16, 0.14), Color(0.92, 0.86, 0.72), Color(0.16, 0.36, 0.6), Color(0.2, 0.48, 0.26), Color(0.85, 0.55, 0.12), Color(0.35, 0.2, 0.12)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4711
+	var items := []                       # [Größe, Mitte, Farbe]
+	for y: float in [1.12, 1.52]:
+		items.append([Vector3(1.94, 0.03, 0.09), Vector3(0, y, -1.09), Color(0.3, 0.2, 0.12)])
+		var x := -0.94
+		while x < 0.9:
+			var w := rng.randf_range(0.07, 0.15)
+			var h := rng.randf_range(0.14, 0.31)
+			if rng.randf() < 0.85:
+				items.append([Vector3(w, h, 0.06), Vector3(x + w * 0.5, y + 0.015 + h * 0.5, -1.085), COLORS[rng.randi() % COLORS.size()]])
+			x += w + rng.randf_range(0.012, 0.05)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3.ONE
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.7
+	mesh.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i in items.size():
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(items[i][0]), items[i][1]))
+		mm.set_instance_color(i, items[i][2])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 45.0
+	add_child(mi)
+
+
 func set_night(amount: float) -> void:
 	if light:
-		light.light_energy = amount * 3.0
-		win_mat.emission_energy_multiplier = lerpf(0.4, 1.2, amount)
+		light.light_energy = amount * 1.5
+		win_mat.emission_energy_multiplier = lerpf(0.25, 0.6, amount)

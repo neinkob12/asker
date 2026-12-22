@@ -152,6 +152,10 @@ func _process(delta: float) -> void:
 	panel.size = Vector2(WIDTH, h)
 	var ease_ := 1.0 - pow(1.0 - _slide, 3.0)
 	panel.position = Vector2(vp.x - (WIDTH + 24.0) * ease_ + 10.0 * (1.0 - ease_), vp.y - h - 12.0 + (1.0 - ease_) * 60.0)
+	# Auftrag 56: Das Handy kommt leicht gekippt aus der Hand und richtet sich auf
+	panel.pivot_offset = Vector2(WIDTH * 0.8, h)
+	panel.rotation = 0.16 * (1.0 - ease_)
+	panel.scale = Vector2.ONE * lerpf(0.9, 1.0, ease_)
 	panel.clock = GameState.clock_text()
 	panel.battery = sys.battery if sys.has_charger else -1.0
 	_tick -= delta

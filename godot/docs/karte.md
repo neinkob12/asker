@@ -15,7 +15,7 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 
 ## Bauen
 
-`python3 tools/build_world.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
+`python3 tools/build_world.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
 `tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
 
 - `kiez_data.py`: Quelle und `AREA`. Dieselben Grenzen stehen in `scripts/world_area.gd`; `check_map` vergleicht alle Stellen.

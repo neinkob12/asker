@@ -550,6 +550,7 @@ func _on_gave_up(loss: float, _hours: float) -> void:
 	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(3.2).timeout
+	_feel_shot("wake_shot")
 	hud.fade_to(0.0, 1.0, "")
 	player.input_enabled = true
 	busy_scene = false
@@ -565,6 +566,13 @@ func _wake_up() -> void:
 	player.velocity = Vector3.ZERO
 
 
+## Auftrag 56: kurzer Kameramoment aus `feel/feel_camera.gd` (Festnahme, Aufwachen); ohne das System passiert nichts.
+func _feel_shot(shot: String) -> void:
+	var cam: Variant = systems["feel"].parts.get("camera") if systems.has("feel") else null
+	if cam != null:
+		await cam.call(shot)
+
+
 func _on_arrested(lost_grams: int, lost_money: float) -> void:
 	if busy_scene:
 		return
@@ -575,12 +583,14 @@ func _on_arrested(lost_grams: int, lost_money: float) -> void:
 	if riding != null:
 		riding.force_dismount()
 	Sfx.play("alert", -4.0)
+	await _feel_shot("arrest_shot")
 	var text := "Festgenommen.\nWare beschlagnahmt: %d g\nSchwarzgeld eingezogen: %s" % [lost_grams, Glass.euro(lost_money)]
 	await hud.fade_to(1.0, 0.7, text).finished
 	_wake_up()
 	GameState.position = player.global_position
 	patrol.reset()
 	await get_tree().create_timer(Balance.ARREST_FADE).timeout
+	_feel_shot("wake_shot")
 	hud.fade_to(0.0, 1.0, "")
 	player.input_enabled = true
 	busy_scene = false

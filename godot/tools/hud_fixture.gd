@@ -370,6 +370,7 @@ func apply(name: String) -> void:
 			if name == "auto_fahndung":
 				car.damage = 45.0
 				hud.slot_switches.set_items([["L", "Blaulicht", true], ["K", "Sirene", false]])
+				hud.show_subtitle("Radio Südstrom", "Eilmeldung: In der Südstadt ist die Hölle los. Wenn ihr Blaulicht seht: winken und weiterfahren. Es sei denn, ihr seid gemeint.")
 				hud.set_speed("112 km/h")
 				_weapon("smg")
 				_set_wanted(4)

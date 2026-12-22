@@ -59,7 +59,7 @@ M = {
     "green": Material("green", (0.06, 0.4, 0.2, 1), roughness=0.6),
     "ad": Material("ad", (0.80, 0.72, 0.58, 1), roughness=0.5, emissive=(0.5, 0.45, 0.36)),
     "screen": Material("screen", (0.03, 0.03, 0.03, 1), roughness=0.4, emissive=(0.22, 0.14, 0.03)),
-    "ticket": Material("ticket", (0.62, 0.05, 0.05, 1), roughness=0.45),
+    "ticket": Material("ticket", (0.36, 0.05, 0.045, 1), roughness=0.7),
     "dark": Material("dark", (0.05, 0.055, 0.06, 1), roughness=0.35),
     "guide": Material("guide", (0.86, 0.85, 0.81, 1), roughness=0.85),
     "slab": Material("slab", (0.52, 0.30, 0.22, 1), roughness=0.92),

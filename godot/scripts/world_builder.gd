@@ -176,6 +176,8 @@ func _add_shore_and_signs() -> void:
 		if mi.name != "schiff":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_set_range(mi, StreamBalance.PROP_RANGE)
+		else:
+			_light_ship(mi.mesh as ArrayMesh)
 	var signs := (load("res://assets/world/street_signs.glb") as PackedScene).instantiate() as Node3D
 	signs.name = "Strassenschilder"
 	add_child(signs)
@@ -190,6 +192,18 @@ func _add_shore_and_signs() -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_set_range(mi, StreamBalance.STREET_SIGN_RANGE)
+
+
+## Auftrag 56: Abends brennt im Ausflugsschiff Licht. Die Fenster stecken alle im Material "glass"; es wird nur für das Schiff kopiert.
+func _light_ship(mesh: ArrayMesh) -> void:
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null or m.resource_name != "glass":
+			continue
+		var lit := m.duplicate() as StandardMaterial3D
+		lit.emission = Color(1.0, 0.72, 0.38)
+		Mats.register_emissive(lit, 0.0, 1.1)
+		mesh.surface_set_material(s, lit)
 
 
 func _add_bounds() -> void:
@@ -831,6 +845,9 @@ func _add_stops() -> void:
 			var m := mesh.surface_get_material(s) as StandardMaterial3D
 			if m == null:
 				continue
+			if m.resource_name == "ticket":      # Auftrag 56: das Rot der Automaten blendete in der Sonne
+				m.albedo_color = Color(0.36, 0.05, 0.045)
+				m.roughness = 0.7
 			if m.emission_enabled:
 				# Abends gedämpft (Tafel und Anzeige blendeten mit Energie 2,2 weiß über, mit Glow noch stärker)
 				match m.resource_name:

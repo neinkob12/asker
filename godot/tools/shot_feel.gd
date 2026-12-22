@@ -21,6 +21,8 @@ const STATIONS := {
 	"ding_zigaretten": {"ding": "zigaretten", "hour": 14.0},
 	"ding_taxi": {"ding": "taxi", "hour": 14.0},
 	"ding_koelsch": {"ding": "koelsch", "hour": 20.0},
+	"schiff_nacht": {"at": [626.0, -14.0], "look": [630.0, 1.0, -52.0], "hour": 21.5},
+	"fahrkarten": {"at": [65.1, 68.7], "look": [64.7, 1.35, 66.4], "hour": 14.0, "exact": true},
 	"ding_bank": {"ding": "bank", "hour": 14.0},
 	"ereignis_streit": {"ereignis": "streit", "hour": 14.0},
 	"ereignis_razzia": {"ereignis": "razzia", "hour": 14.0},
@@ -90,7 +92,9 @@ func _run() -> void:
 			h.finish("Bild")
 			h.start(s["ereignis"], look - Vector3(0, 1.1, 0))
 		else:
-			var at: Vector3 = main.systems["game"].snap(Vector3(s["at"][0], 0.2, s["at"][1]))
+			var at := Vector3(s["at"][0], 0.35, s["at"][1])
+			if not s.has("exact"):
+				at = main.systems["game"].snap(at)
 			pl.global_position = at + Vector3(0, 0.2, 0)
 			look = Vector3(s["look"][0], s["look"][1], s["look"][2])
 		main.day_night.hour = float(s["hour"])

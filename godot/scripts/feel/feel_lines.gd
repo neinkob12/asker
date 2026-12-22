@@ -87,3 +87,13 @@ const RADIO_CASE := {
 	"crash": {1: "Verkehrsmeldung: Unfall in der Südstadt. Der Verursacher soll „kurz aufs Radio geguckt“ haben."},
 	"famous": {0: "Man munkelt, in der Südstadt gibt es ein neues Gesicht mit sehr gutem… Gemüse. Mehr sag ich nicht."},
 }
+
+## Wer im Hof der Wohnung steht.
+const NEIGHBOUR := [
+	"Morjen. Du bist der Neue von oben, oder?",
+	"Machst du nachts das Tor leise zu? Danke.",
+	"Die Tonne ist schon wieder voll. Ich sag's nur.",
+	"Schön hier, ne? Wenn man die Augen zumacht.",
+	"Paket für dich? Hab ich nicht. Ehrlich nicht.",
+	"Bisschen Luft schnappen. Drinnen wird man bekloppt.",
+]
