@@ -23,8 +23,8 @@ immer kantig aus, egal wie fein sie gebaut waren. Jetzt bringen die Modelle ihre
 
 - Neu modelliert aus `tools/build_people.py` mit `people_head.py`, `people_hair.py`, `people_hand.py`, `people_sculpt.py`, `people_refine.py`:
   Köpfe mit Lidern, Lippen und Ohren, Frisuren mit Strähnen, Kleidung mit Falten, Bünden und Taschen, Schuhe mit Sohle und Schnürung.
-- Haltung (`tools/build_gaits.gd` → `gaits.res`): hüftbreiter Stand auf einem Standbein statt Kampfstellung, je Figur links, rechts, gerade,
-  schwer oder alt. Die Hände hängen locker (`LOOSE`, `THUMB_GAP`), vorher berührten sich Daumen und Zeigefinger.
+- Haltung (`tools/build_gaits.gd` → `gaits.res`): den entspannten Stand gab es schon, neu sind Fassungen je Figur (links, rechts, gerade, schwer, alt) und Fahrgäste, die
+  nicht mehr in Kampfstellung warten. Die Hände hängen locker (`LOOSE`, `THUMB_GAP`), vorher berührten sich Daumen und Zeigefinger.
 - **Reihenfolge beim Bauen:** `build_people.py` (rund 5 Minuten), `--import`, `build_gaits.gd`. Bilder mit `tools/shot_people.gd`.
 
 ## Straßenmöbel und Gegenstände

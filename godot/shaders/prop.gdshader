@@ -39,7 +39,7 @@ void fragment() {
 		q = q.yx;
 	}
 	float rough = roughness;
-	float probe = stoff > -0.5 ? probe_maske(v_world.xz) : 0.0;
+	float probe = stoff > -0.5 ? probe_maske() : 0.0;
 	float near = 1.0 - smoothstep(6.0, 22.0, -VERTEX.z);       // Feinheiten nur aus der Nähe, sonst flimmern sie
 	if (near > 0.0) {
 		if (grain > 0.5 && probe < 0.5) {
