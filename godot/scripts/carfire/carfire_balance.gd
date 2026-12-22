@@ -6,7 +6,7 @@ const ENABLED := true
 
 # --- Motor ---
 ## Haltbarkeit des Motors je Karosserie (100 = normales Auto).
-const HEALTH := {"van": 125.0, "suv": 120.0, "firetruck": 260.0, "bus_solo": 420.0, "coupe": 95.0, "klein": 92.0}
+const HEALTH := {"van": 125.0, "suv": 120.0, "minivan": 115.0, "firetruck": 260.0, "bus_solo": 420.0, "coupe": 95.0, "klein": 92.0}
 const HEALTH_DEFAULT := 100.0
 ## Schaden am Motor je Treffer, Schlüssel = Kurzname der Waffe (`WeaponDefs`, Feld "short"). Schrot: je Kugel, neun je Schuss.
 ## Mitte des Wagens: Pistole etwa 38 Treffer, Revolver 20, MP 63, Schrot 11 Patronen; vorn am Motor knapp die Hälfte.

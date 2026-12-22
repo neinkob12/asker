@@ -193,7 +193,11 @@ def vehicle_prop_node(name, raw, kinds):
     prims = [part_primitive(p, kinds, name) for p in raw["lods"]["near"]]
     for key in ("forkParts", "crankParts"):
         for p in raw.get(key, {}).get("near", []):
-            prims.append(part_primitive(p, kinds, name))
+            prim = part_primitive(p, kinds, name)
+            if key == "crankParts":                # liegen wie die Räder relativ zu ihrer Achse
+                c = raw["crank"]
+                prim.position = prim.position + to_godot([[c["x"], c["y"], c["z"]]])[0]
+            prims.append(prim)
     for wheel in raw.get("wheels", []):
         shift = to_godot([[wheel["x"], wheel["y"], wheel["z"]]])[0]
         for p in raw.get("wheelParts", {}).get("near", {}).get(wheel["id"], []):
@@ -206,7 +210,10 @@ def vehicle_prop_node(name, raw, kinds):
 def export_furniture():
     OUT.joinpath("props").mkdir(parents=True, exist_ok=True)
     data = json.load(open(DATA / "furniture.json"))["models"]
-    roots = [furniture_node(n, data[n]) for n in FURNITURE]
+    from build_props import nodes as new_props          # Auftrag 58: neu gezeichnete Möbel ersetzen die gleichnamigen
+    fresh = new_props()
+    roots = [fresh.pop(n).node() if n in fresh else furniture_node(n, data[n]) for n in FURNITURE]
+    roots += [p.node() for p in fresh.values()]
     # Zweiräder aus den Fahrzeugdaten, als Möbel (Namen mit Präfix, damit sie nicht mit den Möbeln "bike" kollidieren).
     vehicles = json.load(open(DATA / "vehicles.json"))
     for name in ("bike", "escooter"):

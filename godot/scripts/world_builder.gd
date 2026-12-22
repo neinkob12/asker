@@ -288,13 +288,16 @@ func _furniture_nodes() -> Node3D:
 	return props_scene
 
 
-func _fix_prop_materials(mesh: ArrayMesh) -> ArrayMesh:
+## `smooth`: Möbel aus tools/build_props.py bringen weiche Normalen mit (Auftrag 58), alles andere bleibt flach geschattet.
+func _fix_prop_materials(mesh: ArrayMesh, smooth := false) -> ArrayMesh:
 	for s in mesh.get_surface_count():
 		var m := mesh.surface_get_material(s) as StandardMaterial3D
 		if m == null:
 			continue
 		if m.resource_name == "light":
 			Mats.register_emissive(m, 0.05, 3.0)
+		elif smooth and m.resource_name != "glass":
+			mesh.surface_set_material(s, Mats.prop_from(m))
 		elif m.resource_name == "glass":
 			m.metallic_specular = 0.9
 		elif m.resource_name == "pane":            # getönte Scheibe: durchsichtig, spiegelt den Himmel (Treppen und Pavillon der U-Bahn)
@@ -325,8 +328,10 @@ func _add_props() -> void:
 			push_warning("Möbel fehlt: %s" % model)
 			continue
 		# Laternen sind Bogenlampen (Auftrag 56, square.py): der Schirm hängt LAMP_HEAD vor dem Mast zur Straße hin
-		var arc: bool = model == "lantern" and _arc_lamp != null
-		var mesh := _fix_prop_materials(_arc_lamp if arc else node.mesh as ArrayMesh)
+		# (tools/build_props.py, `lantern_arc`; die aus square.glb ist nur die Reserve)
+		var fine := furn.get_node_or_null("lantern_arc") as MeshInstance3D if model == "lantern" else null
+		var arc: bool = fine != null or (model == "lantern" and _arc_lamp != null)
+		var mesh := _fix_prop_materials(fine.mesh as ArrayMesh, true) if fine != null else _fix_prop_materials(_arc_lamp if arc else node.mesh as ArrayMesh, not arc)
 		var list: Array = groups[model]
 		var aabb := mesh.get_aabb()
 		var is_phys := PhysProps.is_physical(model)
@@ -651,7 +656,8 @@ func _add_trees() -> void:
 			for si in mi.mesh.get_surface_count():
 				var tm := mi.mesh.surface_get_material(si) as StandardMaterial3D
 				if tm:
-					mi.mesh.surface_set_material(si, Mats.flat_from(tm))
+					mi.mesh.surface_set_material(si, Mats.leaves(not String(mi.name).begins_with("Tufts")) if tm.resource_name == "leaves" else Mats.prop_from(tm))
+			var fine := String(mi.name).begins_with("Tufts")          # einzelne Blätter nur in der Nähe, ohne eigenen Schatten
 			for ck in by_cell:
 				var cell_trees: Array = by_cell[ck]
 				var first := at(cell_trees[0]["x"], cell_trees[0]["y"], 0.0)
@@ -662,7 +668,9 @@ func _add_trees() -> void:
 						var sv: float = t["height"] / model_top
 						return Transform3D(Basis(Vector3.UP, t["yaw"]).scaled(Vector3(sv, sv, sv)), at(t["x"], t["y"], CURB)))
 					var mmi := multimesh_node(node_name, mesh, xfs)
-					_set_range(mmi, StreamBalance.TREE_RANGE)
+					_set_range(mmi, StreamBalance.TUFTS_RANGE if fine else StreamBalance.TREE_RANGE)
+					if fine:
+						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					root.add_child(mmi)
 					stream.add_visual(mmi, first))
 		for t in list:

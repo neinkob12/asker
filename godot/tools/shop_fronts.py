@@ -69,15 +69,17 @@ class Mesh:
 
     def __init__(self):
         self.v, self.c, self.e, self.i, self.n = [], [], [], [], 0
+        self.front_only = False            # Auslage hinter der Scheibe: runde Formen ohne ihre Rückseite
         self.solid = []                    # Kästen mit Kollision: [x, y, z, sx, sy, sz, yaw]
 
     def poly(self, pts, col, glow=0.0, spill=0.25):
-        a, b, c = (np.asarray(p, float) for p in pts[:3])
-        nn = np.cross(b - a, c - a)
-        ln = np.linalg.norm(nn)
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = pts[:3]          # von Hand statt np.cross: halbiert die Bauzeit der Stadt
+        ux, uy, uz, wx, wy, wz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+        nn = (uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx)
+        ln = math.sqrt(nn[0] ** 2 + nn[1] ** 2 + nn[2] ** 2)
         if ln < 1e-9:
             return
-        nn = nn / ln
+        nn = (nn[0] / ln, nn[1] / ln, nn[2] / ln)
         col = (*col, int(spill * 255))
         ex = (*(int(round(k * 127 + 128)) for k in nn), int(min(glow, 1.0) * 255))
         for p in pts:
@@ -87,6 +89,88 @@ class Mesh:
         for k in range(1, len(pts) - 1):
             self.i += [self.n, self.n + k, self.n + k + 1]
         self.n += len(pts)
+
+    def smooth(self, pts, nrm, col, glow=0.0, spill=0.25):
+        """Vieleck mit eigener Normale je Ecke: runde Formen (Auftrag 58)."""
+        nrm = [(q[0] / ln, q[1] / ln, q[2] / ln) for q, ln in ((q, max(math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2), 1e-9)) for q in nrm)]
+        if self.front_only and all(q[2] < -0.05 for q in nrm):
+            return
+        c4, g = (*col, 1 if self.front_only else int(spill * 255)), int(min(glow, 1.0) * 255)
+        for p, q in zip(pts, nrm):
+            self.v.append(tuple(p))
+            self.c.append(c4)
+            self.e.append((*(int(round(k * 127 + 128)) for k in q), g))
+        for k in range(1, len(pts) - 1):
+            self.i += [self.n, self.n + k, self.n + k + 1]
+        self.n += len(pts)
+
+    def oval(self, a, b, r0, r1, flat, col, glow=0.0, sides=10, spill=0.25):
+        """Senkrechtes Rohrstück mit ovalem Querschnitt (halbe Breite r, Tiefe r * flat): Rümpfe."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        h = b[1] - a[1]
+        for k in range(sides):
+            d = [(math.sin(math.tau * q / sides), math.cos(math.tau * q / sides)) for q in (k, k + 1)]
+            p = [c + np.array([s * r, 0, t * r * flat]) for c, r, (s, t) in ((a, r0, d[0]), (a, r0, d[1]), (b, r1, d[1]), (b, r1, d[0]))]
+            n = [(s * flat, (r0 - r1) * flat / max(h, 1e-6), t) for s, t in (d[0], d[1], d[1], d[0])]
+            self.smooth(p, n, col, glow, spill)
+
+    def fan(self, pts, col, glow=0.0, spill=0.25):
+        """Ebenes Vieleck aus lauter Vierecken: Nur so bleiben die Ecken eines Stücks in der Datei beieinander (shop_fronts.gd, `pieces`)."""
+        pts = list(pts) + [pts[0]] * (len(pts) % 2)
+        for k in range(1, len(pts) - 2, 2):
+            self.poly([pts[0], pts[k], pts[k + 1], pts[k + 2]], col, glow, spill)
+
+    def folded(self, pts, col, glow=0.0, spill=0.25):
+        """Geknicktes Vieleck (Blatt, Blüte): jedes Dreieck mit eigener Normale."""
+        for k in range(1, len(pts) - 1):
+            self.poly([pts[0], pts[k], pts[k + 1], pts[k + 1]], col, glow, spill)
+
+    def dome(self, c, rx, ry, h, col, n=10, glow=0.0):
+        """Flache Wölbung, die nach vorn (z) zeigt: Teller, Gericht."""
+        rim = [(math.cos(math.tau * k / n), math.sin(math.tau * k / n)) for k in range(n)]
+        for k in range(n):
+            a, b = rim[k], rim[(k + 1) % n]
+            pts = [c[:2] + (c[2] + h,), (c[0] + a[0] * rx, c[1] + a[1] * ry, c[2]), (c[0] + b[0] * rx, c[1] + b[1] * ry, c[2])]
+            nn = [(0, 0, 1), (a[0] * 0.5, a[1] * 0.5, 1), (b[0] * 0.5, b[1] * 0.5, 1)]
+            self.smooth(pts + pts[-1:], nn + nn[-1:], col, glow, 0)
+
+    def ball(self, c, r, col, seg=6, rings=3, yaw=0.0, glow=0.0, spill=0.25, low=1.0):
+        """Kugel oder Ei mit den Halbmessern r, weich schattiert. low < 1 lässt den unteren Teil weg (liegt auf)."""
+        g = []
+        for i in range(rings + 1):
+            t = math.pi * low * i / rings
+            g.append([(math.sin(t) * math.sin(yaw + math.tau * k / seg), math.cos(t), math.sin(t) * math.cos(yaw + math.tau * k / seg)) for k in range(seg)])
+        for i in range(rings):
+            for k in range(seg):
+                j = (k + 1) % seg
+                q = [g[i + 1][k], g[i + 1][j], g[i][j], g[i][k]]
+                if i == rings - 1 and low >= 1.0:
+                    q = [q[2], q[3], q[0], q[0]]       # Pole: Viereck mit doppelter Ecke (siehe `fan`)
+                self.smooth([[c[a] + p[a] * r[a] for a in range(3)] for p in q], [[p[a] / r[a] for a in range(3)] for p in q], col, glow, spill)
+
+    def slab(self, c, size, r, col, yaw=0.0, corner=2, edge=0.006, under=None):
+        """Liegende Platte mit runden Ecken (Halbmesser r) und Fase oben: Sitzflächen, Deckel."""
+        hx, hz, y0, y1 = size[0] / 2, size[2] / 2, c[1] - size[1] / 2, c[1] + size[1] / 2
+        dirs = []
+        for qx, qz, a0 in ((1, 1, 0.0), (1, -1, 0.5), (-1, -1, 1.0), (-1, 1, 1.5)):
+            for k in range(corner + 1):
+                a = math.pi * (a0 + 0.5 * k / corner)
+                dirs.append((qx * (hx - r), qz * (hz - r), math.sin(a), math.cos(a)))
+        cy, sy = math.cos(yaw), math.sin(yaw)
+
+        def ring(y, d):
+            return [(c[0] + (x + dx * (r - d)) * cy + (z + dz * (r - d)) * sy, y, c[2] - (x + dx * (r - d)) * sy + (z + dz * (r - d)) * cy) for x, z, dx, dz in dirs]
+
+        nn = [(dx * cy + dz * sy, 0.0, -dx * sy + dz * cy) for _, _, dx, dz in dirs]
+        lo, mid, top, n = ring(y0, 0), ring(y1 - edge, 0), ring(y1, edge), len(dirs)
+        for k in range(n):
+            j = (k + 1) % n
+            self.smooth([lo[k], lo[j], mid[j], mid[k]], [nn[k], nn[j], nn[j], nn[k]], col)
+            up = [(q[0], 1.0, q[2]) for q in (nn[k], nn[j], nn[j], nn[k])]
+            self.smooth([mid[k], mid[j], top[j], top[k]], up, col)
+        self.fan(top, col)
+        if under:
+            self.fan(lo[::-1], under)
 
     def box(self, c, s, col, yaw=0.0, glow=0.0, spill=0.25, skip="", tilt=0.0):
         """Quader (Mitte, Maße). skip: Buchstaben der Seiten, die fehlen (l r u d f b). tilt: Neigung um x."""
@@ -116,9 +200,13 @@ class Mesh:
         hi = [b + r2 * (cc * u + s * w) for cc, s in ring]
         for k in range(sides):
             j = (k + 1) % sides
+            if sides >= 6 and r2 > 1e-4:
+                n0, n1 = ((ring[q][0] * u + ring[q][1] * w) * np.linalg.norm(b - a) + ax * (r - r2) for q in (k, j))
+                self.smooth([lo[k], lo[j], hi[j], hi[k]], [n0, n1, n1, n0], col, glow, spill)
+                continue
             self.poly([lo[k], lo[j], hi[j], hi[k]] if r2 > 1e-4 else [lo[k], lo[j], b], col, glow, spill)
         if cap and r2 > 1e-4:
-            self.poly(hi, col, glow, spill)
+            (self.fan if sides >= 6 else self.poly)(hi, col, glow, spill)
 
     def add(self, other, at=(0, 0, 0), yaw=0.0):
         cy, sy = math.cos(yaw), math.sin(yaw)
@@ -131,7 +219,7 @@ class Mesh:
         self.c += other.c
         for nx, ny, nz, g in other.e:
             rx, rz = rot((nx - 128) / 127, (nz - 128) / 127)
-            self.e.append((int(round(rx * 127 + 128)), ny, int(round(rz * 127 + 128)), g))
+            self.e.append((min(255, int(round(rx * 127 + 128))), ny, min(255, int(round(rz * 127 + 128))), g))
         self.i += [k + self.n for k in other.i]
         self.n += other.n
         for x, y, z, a, b, c, w in other.solid:
@@ -310,9 +398,33 @@ DISPLAY = {     # Art -> (Bild im Schaufenster, Farbe der Rückwand)
 POP = [(196, 62, 54), (232, 170, 56), (70, 128, 84), (64, 104, 158), (232, 226, 212), (142, 74, 120), (224, 120, 60), (90, 164, 176)]
 
 
+BOTTLE = [(0.04, 0.0), (0.04, 0.19), (0.015, 0.25), (0.015, 0.31)]
+GUEST = [(0.13, 0.1), (0.12, 0.4), (0.15, 0.68), (0.13, 0.75), (0.045, 0.79), (0.045, 0.84)]          # sitzender Gast: (halbe Breite, Höhe)
+
+
+def dummy(m, x, y, z, top, legs, skin):
+    """Schaufensterpuppe ohne Gesicht: Beine, Oberteil mit Taille, Arme, Hals und Kopf; auf einer Platte."""
+    m.tube((x, y - 0.03, z), (x, y - 0.005, z), 0.1, (150, 150, 154), 10, glow=0.3)
+    for s in (-1, 1):
+        m.tube((x + s * 0.062, y, z), (x + s * 0.062, y + 0.09, z), 0.026, skin, 6, 0.028, glow=0.4, cap=False)
+        m.tube((x + s * 0.062, y + 0.07, z), (x + s * 0.066, y + 0.4, z), 0.042, legs, 7, 0.052, glow=0.35, cap=False)
+        m.tube((x + s * 0.066, y + 0.4, z), (x + s * 0.062, y + 0.72, z), 0.052, legs, 7, 0.066, glow=0.35, cap=False)
+        bend = 0.04 if s > 0 else 0.0
+        m.tube((x + s * 0.165, y + 1.16, z), (x + s * 0.205, y + 0.93, z + 0.005), 0.04, top, 7, 0.034, glow=0.45, cap=False)
+        m.tube((x + s * 0.205, y + 0.93, z + 0.005), (x + s * (0.19 - bend), y + 0.72, z + 0.025), 0.027, skin, 6, 0.018, glow=0.4)
+    for (r0, h0), (r1, h1) in zip(TORSO, TORSO[1:]):
+        m.oval((x, y + h0, z), (x, y + h1, z), r0, r1, 0.48, top, 0.45)
+    m.tube((x, y + 1.18, z), (x, y + 1.29, z), 0.036, skin, 7, 0.032, glow=0.4, cap=False)
+    m.ball((x, y + 1.37, z), (0.07, 0.095, 0.065), skin, 9, 6, glow=0.4)
+
+
+TORSO = [(0.142, 0.62), (0.14, 0.74), (0.118, 0.88), (0.155, 1.08), (0.17, 1.16), (0.12, 1.205), (0.04, 1.225)]
+
+
 def display(m, kind, x0, x1, y0, y1, rng):
     """Was hinter der Scheibe zu sehen ist: Rückwand (leuchtet nachts) und flache Auslage davor."""
     pic, wall = DISPLAY.get(kind, ("home", (226, 216, 196)))
+    m.front_only = True
     w = x1 - x0
     cx = (x0 + x1) / 2
     g = 0.3 if pic == "pub" else 0.62 * min(1.0, 165 / (sum(wall) / 3))
@@ -331,12 +443,16 @@ def display(m, kind, x0, x1, y0, y1, rng):
             while x < x1 - 0.16:
                 if pic == "bread":
                     bw = rng.uniform(0.16, 0.3)
-                    m.box((x + bw / 2, y + 0.06, BACK + 0.07), (bw * 0.9, 0.12, 0.1), rng.choice(BREAD), glow=0.45, skip="bd")
+                    c = rng.choice(BREAD)
+                    m.ball((x + bw / 2, y + 0.045, BACK + 0.07), (bw * 0.46, 0.065, 0.052), c, 7, 3, glow=0.45, low=0.7)
+                    for t in (-0.2, 0.05, 0.3):             # Schnitte in der Kruste
+                        m.box((x + bw * (0.5 + t * 0.7), y + 0.106 - abs(t) * 0.03, BACK + 0.076), (0.012, 0.006, 0.05), mix(c, (250, 232, 190), 0.55), yaw=0.5, glow=0.5, skip="bdlr")
                 elif pic == "bottles":
                     bw = 0.13
                     c = rng.choice([(50, 84, 48), (86, 34, 40), (190, 160, 90), (60, 60, 54)])
-                    m.box((x + 0.05, y + 0.11, BACK + 0.06), (0.085, 0.22, 0.08), c, glow=0.3, skip="bd")
-                    m.box((x + 0.05, y + 0.27, BACK + 0.06), (0.03, 0.1, 0.03), c, glow=0.3, skip="bd")
+                    for (r0, h0), (r1, h1) in zip(BOTTLE, BOTTLE[1:]):
+                        m.tube((x + 0.05, y + h0, BACK + 0.06), (x + 0.05, y + h1, BACK + 0.06), r0, c, 6, r1, glow=0.3, cap=False)
+                    m.tube((x + 0.05, y + 0.06, BACK + 0.06), (x + 0.05, y + 0.14, BACK + 0.06), 0.0418, (232, 224, 200), 6, glow=0.4, cap=False)
                 elif pic == "books":
                     bw = rng.uniform(0.05, 0.22)
                     m.box((x + bw / 2, y + 0.14, BACK + 0.06), (bw * 0.9, rng.uniform(0.22, 0.32), 0.08), rng.choice(POP), glow=0.4, skip="bd")
@@ -349,9 +465,7 @@ def display(m, kind, x0, x1, y0, y1, rng):
         for k in range(n):
             x, c = x0 + w * (k + 0.5) / n, rng.choice(POP)
             skin = (214, 206, 194)
-            m.box((x, y0 + 0.34, BACK + 0.07), (0.24, 0.62, 0.08), rng.choice([(52, 56, 70), (90, 78, 66), c]), glow=0.35, skip="bd")
-            m.box((x, y0 + 0.94, BACK + 0.08), (0.36, 0.6, 0.12), c, glow=0.45, skip="bd")
-            m.box((x, y0 + 1.38, BACK + 0.08), (0.14, 0.2, 0.1), skin, glow=0.4, skip="bd")
+            dummy(m, x, y0 + 0.04, BACK + 0.08, c, rng.choice([(52, 56, 70), (90, 78, 66), c]), skin)
     elif pic == "shoes":
         for r in range(3):
             y = y0 + 0.25 + r * 0.55
@@ -365,19 +479,33 @@ def display(m, kind, x0, x1, y0, y1, rng):
         for k in range(n):
             x, h = x0 + w * (k + 0.5) / n, rng.uniform(0.2, 0.9)
             m.box((x, y0 + 0.04 + h / 2, BACK + 0.06), (0.24, h, 0.1), shade(wall, 0.86), glow=0.4, skip="bd")
-            m.tube((x, y0 + 0.04 + h, BACK + 0.08), (x, y0 + 0.2 + h, BACK + 0.08), rng.uniform(0.05, 0.08), rng.choice(POP), 6, rng.uniform(0.05, 0.1), glow=0.45)
+            m.tube((x, y0 + 0.04 + h, BACK + 0.08), (x, y0 + 0.2 + h, BACK + 0.08), rng.uniform(0.05, 0.08), rng.choice(POP), 10, rng.uniform(0.05, 0.1), glow=0.45)
         for k in range(max(1, int(w / 0.7))):       # Lampen hängen von oben
             x, y = x0 + w * (k + 0.5) / max(1, int(w / 0.7)), y1 - rng.uniform(0.35, 0.6)
             m.box((x, (y + y1) / 2, BACK + 0.07), (0.012, y1 - y, 0.012), (40, 40, 44), skip="bud")
-            m.tube((x, y - 0.14, BACK + 0.09), (x, y, BACK + 0.09), 0.09, (250, 226, 170), 6, 0.04, glow=0.9)
+            m.tube((x, y - 0.14, BACK + 0.09), (x, y, BACK + 0.09), 0.09, (250, 226, 170), 10, 0.04, glow=0.9)
     elif pic == "plants":
         n = max(2, int(w / 0.22))
         for k in range(n):
             x, h = x0 + w * (k + 0.5) / n, rng.uniform(0.5, 1.5)
             green = rng.choice([(58, 108, 52), (86, 138, 60), (44, 86, 56)])
-            m.tube((x, y0 + 0.04, BACK + 0.08), (x, y0 + 0.22, BACK + 0.08), 0.07, rng.choice([(168, 96, 62), (214, 210, 200)]), 5, 0.08, glow=0.3)
-            m.box((x, y0 + 0.2 + h / 2, BACK + 0.08), (0.05, h, 0.03), green, glow=0.3, skip="bd")
-            m.box((x + rng.uniform(-0.03, 0.03), y0 + 0.2 + h, BACK + 0.09), (0.17, 0.17, 0.1), rng.choice([*POP[:2], (236, 214, 226), green]), glow=0.45, skip="b")
+            m.tube((x, y0 + 0.04, BACK + 0.08), (x, y0 + 0.22, BACK + 0.08), 0.07, rng.choice([(168, 96, 62), (214, 210, 200)]), 8, 0.08, glow=0.3)
+            dx = rng.uniform(-0.03, 0.03)
+            c = rng.choice([*POP[:2], (236, 214, 226), green])
+            m.tube((x, y0 + 0.2, BACK + 0.08), (x + dx, y0 + 0.2 + h, BACK + 0.08), 0.008, green, 6, 0.006, glow=0.3, cap=False)
+            for q in range(max(3, int(h / 0.16))):          # Blätter den Stiel hinauf
+                yy, sd = y0 + 0.24 + q * 0.13, 1 if q % 2 else -1
+                if yy > y0 + 0.14 + h:
+                    break
+                lx = x + dx * (yy - y0 - 0.2) / h
+                m.folded([(lx, yy, BACK + 0.085), (lx + sd * 0.05, yy + 0.035, BACK + 0.105), (lx + sd * 0.1, yy + 0.09, BACK + 0.095), (lx + sd * 0.03, yy + 0.065, BACK + 0.085)][::sd],
+                       shade(green, 0.9 + 0.1 * (q % 3)), 0.35)
+            at = (x + dx, y0 + 0.2 + h, BACK + 0.09)
+            for q in range(8):                              # Blüte: acht Blätter, der Straße zugewandt
+                a = math.tau * q / 8
+                tip = [(at[0] + math.cos(a + t) * r, at[1] + math.sin(a + t) * r, at[2] + 0.012 + f) for t, r, f in ((-0.36, 0.062, 0.012), (0, 0.088, 0.0), (0.36, 0.062, 0.012))]
+                m.folded([at, *tip], shade(c, 1.0 if q % 2 else 0.88), 0.45)
+            m.ball((at[0], at[1], at[2] + 0.012), (0.024, 0.024, 0.014), (232, 190, 70) if c != green else shade(c, 1.2), 6, 3, glow=0.45)
     elif pic == "poster":
         n = max(1, int(w / 0.95))
         for k in range(n):
@@ -391,7 +519,12 @@ def display(m, kind, x0, x1, y0, y1, rng):
         for k in range(n):       # Leuchttafeln mit Gerichten über der Theke
             x = x0 + w * (k + 0.5) / n
             m.box((x, y1 - 0.34, BACK + 0.05), (w / n - 0.05, 0.42, 0.04), (244, 226, 176), glow=0.9, skip="b")
-            m.box((x, y1 - 0.32, BACK + 0.075), (0.2, 0.18, 0.02), rng.choice([(176, 82, 40), (206, 134, 54), (120, 140, 60)]), glow=0.8, skip="b")
+            c = rng.choice([(176, 82, 40), (206, 134, 54), (120, 140, 60)])
+            m.dome((x, y1 - 0.31, BACK + 0.073), 0.115, 0.095, 0.002, (250, 248, 240), 14, 0.9)      # Teller mit Gericht, zwei Zeilen Preise
+            m.dome((x, y1 - 0.31, BACK + 0.077), 0.08, 0.062, 0.014, c, 9, 0.8)
+            m.dome((x + 0.035, y1 - 0.29, BACK + 0.09), 0.024, 0.02, 0.006, (92, 140, 56), 6, 0.8)
+            for q in range(2):
+                m.box((x, y1 - 0.445 - q * 0.035, BACK + 0.073), (0.26 - q * 0.08, 0.016, 0.006), (110, 44, 32), glow=0.5, skip="b")
         m.box((cx, y0 + 0.3, BACK + 0.08), (w - 0.02, 0.56, 0.12), (176, 180, 184), glow=0.25, skip="bdlr")
         m.box((cx, y0 + 0.68, BACK + 0.07), (w - 0.02, 0.2, 0.08), (206, 150, 84), glow=0.6, skip="bdlr")
         m.box((cx, y0 + 0.8, BACK + 0.09), (w - 0.02, 0.03, 0.14), (214, 216, 218), glow=0.4, skip="bdlr")
@@ -404,10 +537,13 @@ def display(m, kind, x0, x1, y0, y1, rng):
             for s in (-1, 1):
                 if rng.random() < 0.6:
                     c = rng.choice([(78, 62, 58), (58, 70, 84), (112, 66, 54), (84, 88, 66)])
-                    m.box((x + s * 0.36, y0 + 0.42, BACK + 0.07), (0.24, 0.62, 0.08), c, glow=0.3, skip="bd")
-                    m.box((x + s * 0.35, y0 + 0.86, BACK + 0.07), (0.14, 0.18, 0.08), (196, 152, 122), glow=0.35, skip="bd")
+                    for (r0, h0), (r1, h1) in zip(GUEST, GUEST[1:]):
+                        m.oval((x + s * (0.38 - h0 * 0.05), y0 + h0, BACK + 0.07), (x + s * (0.38 - h1 * 0.05), y0 + h1, BACK + 0.07), r0, r1, 0.42, c, 0.3)
+                    m.tube((x + s * 0.31, y0 + 0.62, BACK + 0.09), (x + s * 0.19, y0 + 0.42, BACK + 0.12), 0.034, c, 6, 0.026, glow=0.3)
+                    m.ball((x + s * 0.34, y0 + 0.88, BACK + 0.07), (0.066, 0.086, 0.05), (196, 152, 122), 8, 5, glow=0.35)
+                    m.ball((x + s * 0.348, y0 + 0.905, BACK + 0.064), (0.074, 0.08, 0.052), shade(c, 0.5), 8, 4, glow=0.2, low=0.5)
             m.box((x, y1 - 0.22, BACK + 0.08), (0.012, 0.44, 0.012), (40, 34, 30), skip="bud")
-            m.tube((x, y1 - 0.56, BACK + 0.09), (x, y1 - 0.42, BACK + 0.09), 0.1, (250, 214, 140), 6, 0.04, glow=1.0)
+            m.tube((x, y1 - 0.56, BACK + 0.09), (x, y1 - 0.42, BACK + 0.09), 0.1, (250, 214, 140), 10, 0.04, glow=1.0)
     else:       # Kneipe: halbhohe Gardine, dunkler Raum, kleine Lampen
         m.box((cx, y0 + 0.42, BACK + 0.12), (w, 0.8, 0.02), (196, 180, 150), glow=0.3, skip="b")
         for k in range(max(2, int(w / 0.3))):
@@ -416,12 +552,13 @@ def display(m, kind, x0, x1, y0, y1, rng):
         m.box((cx, y0 + 0.84, BACK + 0.13), (w, 0.03, 0.04), (150, 118, 62), glow=0.3, skip="bd")
         for k in range(max(1, int(w / 0.8))):
             x = x0 + w * (k + 0.5) / max(1, int(w / 0.8))
-            m.tube((x, y1 - 0.4, BACK + 0.09), (x, y1 - 0.26, BACK + 0.09), 0.08, (246, 190, 100), 6, 0.04, glow=0.9)
+            m.tube((x, y1 - 0.4, BACK + 0.09), (x, y1 - 0.26, BACK + 0.09), 0.08, (246, 190, 100), 10, 0.04, glow=0.9)
 
 
 def behind_glass(m, start):
     """Lichtschein 0 heißt im Shader „hinter der Scheibe“: am Tag dunkler als draußen, mit Spiegelung."""
-    m.c[start:] = [(c[0], c[1], c[2], 0) for c in m.c[start:]]
+    m.front_only = False
+    m.c[start:] = [(c[0], c[1], c[2], 1 if c[3] == 1 else 0) for c in m.c[start:]]       # 1: runde Ware, spiegelt nicht selbst
 
 
 def window(m, kind, x0, x1, y0, y1, fr, rng):
@@ -640,29 +777,53 @@ def awning(m, f, w, y_top, rng):
 # --- Draußen ---------------------------------------------------------------------------------------------------------
 
 def chair(m, x, z, yaw, col):
+    """Bistrostuhl: runde Beine, leicht gestellt, gerundeter Sitz, Lehne aus drei gebogenen Leisten. Gleich in front_models.gd."""
     c = Mesh()
     leg = shade(col, 0.6)
-    c.box((0, 0.45, 0), (0.4, 0.035, 0.4), col, skip="")
-    c.box((0, 0.76, -0.19), (0.4, 0.28, 0.03), col)
+    c.slab((0, 0.45, 0), (0.4, 0.035, 0.4), 0.06, col, under=leg)
+    c.box((0, 0.415, 0.165), (0.32, 0.035, 0.016), leg, skip="u")
     for s in (-1, 1):
-        c.box((s * 0.18, 0.44, -0.19), (0.03, 0.88, 0.03), leg, skip="d")
-        c.box((s * 0.18, 0.22, 0.17), (0.03, 0.44, 0.03), leg, skip="ud")
+        c.tube((s * 0.178, 0, -0.205), (s * 0.172, 0.45, -0.18), 0.012, leg, 6, 0.0165, cap=False)
+        c.tube((s * 0.172, 0.45, -0.18), (s * 0.178, 0.895, -0.215), 0.0165, leg, 6, 0.0125)
+        c.tube((s * 0.182, 0, 0.182), (s * 0.165, 0.435, 0.165), 0.0115, leg, 6, 0.0165, cap=False)
+        c.tube((s * 0.176, 0.2, -0.193), (s * 0.174, 0.2, 0.173), 0.0085, leg, 6, cap=False)
+    c.tube((-0.174, 0.2, -0.01), (0.174, 0.2, -0.01), 0.0085, leg, 6, cap=False)
+    for y, h in ((0.655, 0.05), (0.745, 0.05), (0.845, 0.075)):
+        zb = -0.18 - (y - 0.45) * 0.079
+        for k in range(4):           # vier Stücke folgen dem Rücken
+            x0, x1 = -0.18 + k * 0.09, -0.09 + k * 0.09
+            z0, z1 = (zb - 0.034 * (1 - (q / 0.18) ** 2) for q in (x0, x1))
+            c.box(((x0 + x1) / 2, y, (z0 + z1) / 2), (math.hypot(x1 - x0, z1 - z0) + 0.001, h, 0.013), col, yaw=-math.atan2(z1 - z0, x1 - x0), skip="lr")
     m.add(c, (x, WALK, z), yaw)
 
 
 def table_set(m, x, z, col, rng):
     top = (222, 218, 206) if sum(col) < 300 else (120, 92, 66)
-    m.tube((x, WALK + 0.71, z), (x, WALK + 0.74, z), 0.34, top, 8)
-    m.tube((x, WALK, z), (x, WALK + 0.71, z), 0.03, (60, 60, 64), 4, cap=False)
-    m.box((x, WALK + 0.015, z), (0.4, 0.03, 0.4), (60, 60, 64), skip="d")
+    dark = (60, 60, 64)
+    m.tube((x, WALK + 0.712, z), (x, WALK + 0.734, z), 0.34, top, 20, cap=False)
+    m.tube((x, WALK + 0.734, z), (x, WALK + 0.74, z), 0.34, top, 20, 0.334)
+    m.tube((x, WALK + 0.706, z), (x, WALK + 0.722, z), 0.3415, shade(top, 0.55), 20, cap=False)
+    m.tube((x, WALK + 0.03, z), (x, WALK + 0.71, z), 0.028, dark, 8, cap=False)
+    m.tube((x, WALK + 0.64, z), (x, WALK + 0.706, z), 0.03, dark, 8, 0.1, cap=False)
+    m.tube((x, WALK, z), (x, WALK + 0.014, z), 0.215, dark, 14, cap=False)
+    m.tube((x, WALK + 0.014, z), (x, WALK + 0.05, z), 0.215, dark, 14, 0.03, cap=False)
     a = rng.uniform(-0.25, 0.25)
     for k in range(2):
         t = a + math.pi * k + math.pi / 2
         chair(m, x + math.sin(t) * 0.62, z + math.cos(t) * 0.62, t + math.pi, col)
     if rng.random() < 0.7:
-        m.box((x + 0.08, WALK + 0.78, z), (0.07, 0.09, 0.07), (240, 238, 230), skip="d")
+        cup(m, x + 0.08, WALK + 0.74, z)
     m.solid.append([x, WALK + 0.45, z, 0.7, 0.9, 0.7, 0.0])
     m.seats = [(x + math.sin(a + s) * 0.62, z + math.cos(a + s) * 0.62) for s in (math.pi / 2, math.pi * 1.5)]      # für die Gäste (shop_city.py)
+
+
+def cup(m, x, y, z):
+    """Tasse mit Kaffee auf dem Unterteller."""
+    white, coffee = (240, 238, 230), (58, 34, 22)
+    m.tube((x, y, z), (x, y + 0.012, z), 0.045, white, 12, 0.07)
+    m.tube((x, y + 0.012, z), (x, y + 0.075, z), 0.026, white, 10, 0.04, cap=False)
+    m.tube((x, y + 0.066, z), (x, y + 0.0665, z), 0.037, coffee, 10)
+    m.box((x + 0.046, y + 0.046, z), (0.02, 0.026, 0.008), white, skip="l")
 
 
 def umbrella(m, x, z, col, open_, rng):
@@ -690,6 +851,24 @@ def umbrella(m, x, z, col, open_, rng):
     m.solid.append([x, y + 1.0, z, 0.3, 2.0, 0.3, 0.0])
 
 
+def crate_frame(m, c, size, wood, tilt):
+    """Obststeige: zwei Bretter je Seite mit Fuge, Eckpfosten; innen dunkel. Das Obst liegt obenauf."""
+    w, h, d = size
+    ct, st = math.cos(tilt), math.sin(tilt)
+
+    def at(x, y, z):
+        return (c[0] + x, c[1] + y * ct - z * st, c[2] + y * st + z * ct)
+    m.box(c, (w - 0.02, h - 0.012, d - 0.02), shade(wood, 0.42), tilt=tilt, skip="du")       # zuerst: daran erkennt das Spiel die Kiste
+    for k, y in enumerate((-h * 0.26, h * 0.25)):
+        tone = shade(wood, 1.0 if k else 0.92)
+        for s in (-1, 1):
+            m.box(at(0, y, s * (d / 2 - 0.005)), (w, h * 0.42, 0.01), tone, tilt=tilt, skip="d")
+            m.box(at(s * (w / 2 - 0.005), y, 0), (0.01, h * 0.42, d - 0.02), shade(tone, 0.94), tilt=tilt, skip="d")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box(at(sx * (w / 2 - 0.022), 0.008, sz * (d / 2 - 0.022)), (0.024, h + 0.016, 0.024), shade(wood, 0.82), tilt=tilt, skip="d")
+
+
 def goods_fruit(rng):
     m = Mesh()
     wood, rim = (150, 112, 66), (118, 86, 48)
@@ -697,15 +876,44 @@ def goods_fruit(rng):
     for r in range(2):
         for k in range(3):
             x, y, z = (k - 1) * 0.6, 0.42 + r * 0.24, 0.72 - r * 0.42
-            m.box((x, y, z), (0.56, 0.16, 0.38), wood, tilt=0.18, skip="d")
+            crate_frame(m, (x, y, z), (0.56, 0.16, 0.38), wood, 0.18)
             c = fruit[(k + r * 3 + rng.randrange(2)) % 6]
             m.box((x, y + 0.09, z), (0.5, 0.03, 0.32), shade(c, 0.7), tilt=0.18, skip="dlrb")
             for _ in range(9):
-                m.box((x + rng.uniform(-0.2, 0.2), y + 0.13 + 0.0 * r, z + rng.uniform(-0.12, 0.12)), (0.09, 0.08, 0.09), shade(c, rng.uniform(0.85, 1.12)), yaw=rng.uniform(0, 3), skip="d")
+                m.ball((x + rng.uniform(-0.2, 0.2), y + 0.125, z + rng.uniform(-0.12, 0.12)), (0.05, 0.045, 0.05), shade(c, rng.uniform(0.85, 1.12)), 7, 3, yaw=rng.uniform(0, 3), low=0.7)
     for x in (-0.88, 0.88):
         m.box((x, 0.28, 0.5), (0.04, 0.56, 0.8), rim, skip="d")
     m.solid.append([0, 0.4, 0.5, 1.8, 0.8, 0.85, 0.0])
     return m, 1.9
+
+
+def leaves(m, x, y, z, col, yaw):
+    """Blattwerk eines Topfes: dunkler Kern, darüber zwei Kränze spitzer Blätter."""
+    m.ball((x, y + 0.045, z), (0.082, 0.06, 0.082), shade(col, 0.6), 7, 3, yaw=yaw, low=0.6)
+    for ring, (n, r, up, k) in enumerate(((7, 0.125, 0.055, 0.9), (6, 0.085, 0.145, 1.12))):
+        for i in range(n):
+            a = yaw + ring * 0.5 + math.tau * i / n
+            dx, dz = math.sin(a), math.cos(a)
+            mid = (x + dx * r * 0.62, y + up * 0.8 + 0.035, z + dz * r * 0.62)
+            tip = (x + dx * r, y + up, z + dz * r)
+            foot = (x + dx * 0.015, y + 0.02, z + dz * 0.015)
+            s = 0.027
+            le, ri = (mid[0] + dz * s, mid[1], mid[2] - dx * s), (mid[0] - dz * s, mid[1], mid[2] + dx * s)
+            for q in ([foot, le, ri], [le, tip, ri]):
+                m.poly(q, shade(col, k), spill=0.2)
+                m.poly(q[::-1], shade(col, k * 0.75), spill=0.2)
+
+
+def blossom(m, c, col, yaw):
+    """Blüte aus fünf Blättern um eine gelbe Mitte."""
+    for i in range(5):
+        a = yaw + math.tau * i / 5
+        p = []
+        for t, r, h in ((a - 0.42, 0.036, 0.012), (a, 0.046, 0.004), (a + 0.42, 0.036, 0.012)):
+            p.append((c[0] + math.sin(t) * r, c[1] + h, c[2] + math.cos(t) * r))
+        for q in (p[:2], p[1:]):
+            m.poly([c, *q], shade(col, 1.0 - 0.05 * (i % 2)), spill=0.2)
+    m.ball((c[0], c[1] + 0.004, c[2]), (0.011, 0.009, 0.011), (226, 180, 60), 5, 2, low=0.5)
 
 
 def goods_flowers(rng):
@@ -718,18 +926,35 @@ def goods_flowers(rng):
         for k in range(7):
             x = -0.69 + k * 0.23
             pot = rng.choice([(166, 94, 60), (92, 96, 98), (212, 206, 194)])
-            m.box((x, y + 0.09, z), (0.15, 0.15, 0.15), pot, skip="d")
+            m.tube((x, y + 0.015, z), (x, y + 0.14, z), 0.058, pot, 10, 0.076, cap=False)
+            m.tube((x, y + 0.135, z), (x, y + 0.165, z), 0.084, pot, 10, 0.086, cap=False)
             g = rng.choice([(62, 112, 54), (88, 140, 62), (50, 92, 58)])
-            m.box((x, y + 0.23, z), (0.2, 0.15, 0.19), g, yaw=rng.uniform(-0.4, 0.4), skip="d")
+            leaves(m, x, y + 0.15, z, g, rng.uniform(-0.4, 0.4))
             if rng.random() < 0.75:
                 c = rng.choice(blooms)
                 for _ in range(3):
-                    m.box((x + rng.uniform(-0.07, 0.07), y + 0.33 + rng.uniform(-0.02, 0.05), z + rng.uniform(-0.06, 0.06)), (0.08, 0.07, 0.08), c, yaw=rng.uniform(0, 3), skip="d")
+                    blossom(m, (x + rng.uniform(-0.07, 0.07), y + 0.33 + rng.uniform(-0.02, 0.05), z + rng.uniform(-0.06, 0.06)), c, rng.uniform(0, 3))
     for x in (-0.8, 0.8):
         m.box((x, 0.5, 0.82), (0.03, 1.0, 0.03), steel, skip="d")
         m.box((x, 0.55, 0.12), (0.03, 1.1, 0.03), steel, skip="d")
     m.solid.append([0, 0.5, 0.5, 1.65, 1.0, 0.75, 0.0])
     return m, 1.8
+
+
+def shirt(m, x, y, z, h, col):
+    """Kleidungsstück auf dem Bügel: Schultern, Ärmel, Saum; hängt quer zur Stange."""
+    half = [(0.055, 0.0), (0.2, -0.055), (0.235, -0.3), (0.175, -0.31), (0.165, -0.14), (0.175, -h), (0.06, -h - 0.012)]
+    line = half + [(-a, b) for a, b in reversed(half)]
+    core = [half[k] for k in (0, 1, 4, 5, 6)]
+    core += [(-a, b) for a, b in reversed(core)]
+    for s in (-1, 1):
+        t = 0.024 * s
+        for part, tone in ((core, 1.0), (half[1:5], 0.9), ([(-a, b) for a, b in reversed(half[1:5])], 0.9)):
+            pts = [(x + t, y + b, z + a) for a, b in part]
+            m.poly(pts if s < 0 else pts[::-1], shade(col, tone))
+    for (a0, b0), (a1, b1) in zip(line, line[1:] + line[:1]):
+        m.poly([(x + 0.024, y + b0, z + a0), (x + 0.024, y + b1, z + a1), (x - 0.024, y + b1, z + a1), (x - 0.024, y + b0, z + a0)], shade(col, 0.82))
+    m.tube((x, y - 0.005, z), (x, y + 0.055, z), 0.004, (150, 152, 156), 4, cap=False)
 
 
 def goods_clothes(rng):
@@ -741,7 +966,7 @@ def goods_clothes(rng):
     m.box((0, 1.5, 0.45), (1.14, 0.03, 0.03), steel)
     for k in range(9):
         h = rng.uniform(0.62, 0.92)
-        m.box((-0.48 + k * 0.12, 1.45 - h / 2, 0.45), (0.05, h, 0.4), rng.choice([*POP, (52, 54, 60), (206, 196, 178)]))
+        shirt(m, -0.48 + k * 0.12, 1.45, 0.45, h, rng.choice([*POP, (52, 54, 60), (206, 196, 178)]))
     m.solid.append([0, 0.75, 0.45, 1.2, 1.5, 0.5, 0.0])
     return m, 1.4
 
@@ -803,13 +1028,13 @@ def goods_crates(rng):
             for y in (h * 0.35, h * 0.7):
                 m.box((x, y, z + 0.215), (0.5, 0.05, 0.012), dark, skip="b")
             y = h + 0.09
-            m.box((x, y, z), (0.6, 0.15, 0.42), wood, tilt=0.2, skip="d")
+            crate_frame(m, (x, y, z), (0.6, 0.15, 0.42), wood, 0.2)
             c = rng.choice(fruit)
             m.box((x, y + 0.08, z), (0.54, 0.03, 0.36), shade(c, 0.62), tilt=0.2, skip="dlrb")
             for i in range(4):
                 for j in range(3):
                     dz = (j - 1) * 0.11
-                    m.box((x + (i - 1.5) * 0.125 + rng.uniform(-0.02, 0.02), y + 0.115 - dz * 0.2, z + dz), (0.1, 0.085, 0.095), shade(c, rng.uniform(0.86, 1.14)), yaw=rng.uniform(0, 1.5), skip="d")
+                    m.ball((x + (i - 1.5) * 0.125 + rng.uniform(-0.02, 0.02), y + 0.11 - dz * 0.2, z + dz), (0.056, 0.05, 0.053), shade(c, rng.uniform(0.86, 1.14)), 7, 3, yaw=rng.uniform(0, 1.5), low=0.7)
         m.box((x + 0.12, 0.92, 0.42), (0.18, 0.12, 0.01), (244, 240, 226), skip="b")       # Preisschild
         m.box((x + 0.12, 0.92, 0.427), (0.1, 0.05, 0.004), (190, 40, 34), skip="b")
     m.solid.append([0, 0.4, 0.62, 1.86, 0.8, 0.9, 0.0])
@@ -1174,10 +1399,11 @@ def main():
         m, info = front(f, w)
         x += w / 2
         z = row * ROW_STEP
-        placed.append((m, x, z, 0.0))
+        cell = (int(x // CELL), row)           # je Reihe eine Zelle, sonst wären es zu viele Ecken
+        placed.append((m, x, z, 0.0, cell))
         goods, tables = outside(f, w)
         for part, _, _, _ in tables:
-            placed.append((part, x, z, 0.0))
+            placed.append((part, x, z, 0.0, cell))
         items.append({"key": f["key"], "name": f["name"], "kind": f["kind"], "x": round(x, 2), "z": z, "yaw": 0.0, "w": round(w, 2),
                       "door_x": info["door_x"], "gate": gate(f, w), "goods": joined(goods)})
         tris.append(len(m.i) // 3)
@@ -1186,7 +1412,7 @@ def main():
     row += 1
     for part, yaw, at in (("r", 0.0, (6.0, row * ROW_STEP + 6.5)), ("l", math.pi / 2, (12.0, row * ROW_STEP + 0.5))):
         f = {**corner, "key": f"ecke-{part}", "corner": part, "blade": None}
-        placed.append((front(f, 12.0)[0], at[0], at[1], yaw))
+        placed.append((front(f, 12.0)[0], at[0], at[1], yaw, (0, row)))
         items.append({"key": f["key"], "name": f["name"], "kind": f["kind"], "x": at[0], "z": at[1], "yaw": round(yaw, 4), "w": 12.0, "door_x": 0.0,
                       "gate": gate(f, 12.0), "goods": joined(outside(f, 12.0)[0])})
     print(write(DATA / "shop_fronts_demo.bin", placed, items), f"{len(items)} Fronten in {row + 1} Reihen, Dreiecke je Front: Mittel {sum(tris) / len(tris):.0f}, größte {max(tris)}")

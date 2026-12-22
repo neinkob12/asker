@@ -18,6 +18,15 @@ als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad triff
 Testmenü (F2), Gruppe „Zweiräder“: „Radfahrer vor dir erzeugen“, „Roller-Fahrer vor dir erzeugen“, „Nächsten Fahrer vom Rad werfen“
 und der Ort „Zum nächsten Radfahrer“. Start ohne das System: `-- --riders=0` oder `-- --systems=…` ohne `riders`.
 
+## Motorrad und neue Modelle (22.12.2026)
+
+* **Motorrad** (`TwoWheeler`, Art `motorbike`): bis 115 km/h, Umschalt zieht stärker, legt sich tief in die Kurve, kein Treten, keine Gänge zum Schalten. Bis zu drei stehen
+  nahe den Rädern am Start (`Riding.MOTORBIKES`, nur wo Platz ist), im Verkehr fahren einige mit (`TrafficBalance.MOTORBIKE_SHARE`), dort wie Rad und Roller abzuwerfen.
+  Ton: die Motorschleife der Autos mit gedachten Gängen (`Riding._motor_loop`). Testmenü, „Zweiräder“: „Motorrad vor dich stellen“, „Motorradfahrer vor dir erzeugen“.
+* **Modelle:** `python3 tools/build_motorbike.py` und `python3 tools/build_two_wheelers.py` (Fahrrad, E-Roller), gemeinsame Teile in `tools/bike_kit.py`; danach `--import`.
+  Achsen, Lenkachse, Griffe, Rasten und Sitz stehen auch in `TwoWheeler.SPECS`: beides zusammen ändern. `export_two_wheelers.py` ist überholt.
+* **Lack:** Material `paint`, Farbe über `setup(kind, color)`; der Spielstand merkt sie sich (`paint`). Ältere Stände ohne Lackfarbe behalten die Motorräder am Start.
+
 ## Aufbau
 
 ```

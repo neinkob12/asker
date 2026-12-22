@@ -1,5 +1,5 @@
 // Kleinleben (Auftrag 56): alle Dinge am Straßenrand mit einem Material. Bild aus dem Bogen mal Ecken-Farbe, Kanten ausgestanzt,
-// COLOR.a = Glanz. Die Normale kommt aus den Ableitungen und zeigt immer zum Blick (wie flat.gdshader, nie über FRONT_FACING).
+// COLOR.a = Glanz. Die Seite kommt aus den Ableitungen (nie über FRONT_FACING), die Rundung aus dem Modell.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -11,7 +11,10 @@ void fragment() {
 	vec3 c = cross(dFdx(VERTEX), dFdy(VERTEX)) * 1000.0;
 	float len2 = dot(c, c);
 	vec3 flat_n = len2 > 1e-16 && len2 < 1e16 ? c / sqrt(len2) : VIEW;
-	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
+	// Auftrag 58: weiche Normalen aus dem Modell, zur sichtbaren Seite gedreht (beidseitige Blätter); ohne brauchbare Normale die der Fläche
+	vec3 soft = dot(NORMAL, flat_n) < 0.0 ? -NORMAL : NORMAL;
+	NORMAL = normalize(mix(flat_n, soft, step(0.2, dot(soft, flat_n))));
 	vec4 t = texture(atlas, UV);
 	if (t.a < 0.45) {
 		discard;

@@ -94,9 +94,43 @@ static func flat_from(src: StandardMaterial3D) -> ShaderMaterial:
 	return m
 
 
+## Gegenstände mit weichen Normalen aus dem Modell (Auftrag 58, `prop.gdshader`): Straßenmöbel aus `tools/build_props.py`.
+static var _prop_cache := {}
+static func prop_from(src: StandardMaterial3D) -> ShaderMaterial:
+	var stoff: Array = STOFFE.get(src.resource_name, [-1.0, 1.0])
+	var key := "%s|%s|%s|%s|%s" % [src.resource_name, src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness, src.metallic]
+	if _prop_cache.has(key):
+		return _prop_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader("prop")
+	m.set_shader_parameter("albedo", src.albedo_color)
+	m.set_shader_parameter("use_vertex_color", 1.0 if src.vertex_color_use_as_albedo else 0.0)
+	m.set_shader_parameter("roughness", src.roughness)
+	m.set_shader_parameter("metallic", src.metallic)
+	m.set_shader_parameter("dirt", 0.35 if src.resource_name in ["print", "fabric"] else (0.45 if src.metallic > 0.5 else 0.7))
+	m.set_shader_parameter("grain", 1.0 if src.resource_name.begins_with("wood") else 0.0)
+	m.set_shader_parameter("upright", 1.0 if src.resource_name == "wood_up" else 0.0)
+	m.set_shader_parameter("stoff", stoff[0])
+	m.set_shader_parameter("stoff_size", stoff[1])
+	_prop_cache[key] = m
+	return m
+
+
+## Laub der Bäume und Büsche (Auftrag 58): weiche Normalen, von beiden Seiten sichtbar, leicht durchscheinend, wiegt sich im Wind.
+## `core` = Kern der Krone mit gemaltem Laub, sonst nur einzelne Blätter.
+static var _leaves: Array[ShaderMaterial] = [null, null]
+static func leaves(core := true) -> ShaderMaterial:
+	var i := 1 if core else 0
+	if _leaves[i] == null:
+		_leaves[i] = ShaderMaterial.new()
+		_leaves[i].shader = shader("leaf")
+		_leaves[i].set_shader_parameter("core", float(i))
+	return _leaves[i]
+
+
 ## Oberfläche je Materialname der GLB-Dateien (Auftrag 57): Feld der Materialkarte (M_* in material.gdshaderinc), Größe in Metern.
 const STOFFE := {
-	"wood": [14.0, 1.3], "bark": [2.0, 1.1], "concrete": [2.0, 1.8], "slab": [1.0, 1.0], "stone": [1.0, 1.4], "sill": [1.0, 0.9], "roofing": [12.0, 1.7],
+	"wood": [14.0, 1.3], "wood_up": [14.0, 1.3], "bark": [2.0, 1.1], "concrete": [2.0, 1.8], "slab": [1.0, 1.0], "stone": [1.0, 1.4], "sill": [1.0, 0.9], "roofing": [12.0, 1.7],
 }
 
 

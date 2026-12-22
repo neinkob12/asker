@@ -561,7 +561,7 @@ func _check_rams(cv: Node3D) -> void:
 		if rel.length() < RAM_SPEED:
 			continue
 		# Rad und Roller: `riders` wirft den Fahrer ab und nimmt das Rad aus dem Verkehr (Auftrag 55)
-		if (v.kind == "bike" or v.kind == "scooter") and bodies.has(v.id):
+		if v.kind in B.TWO_WHEELERS and bodies.has(v.id):
 			var ram := {"body": bodies[v.id], "velocity": vel, "speed": rel.length(), "handled": false}
 			Events.send("rider_rammed", ram)
 			if bool(ram["handled"]):

@@ -242,7 +242,7 @@ Das Rad tritt man mit W (bis etwa 25 km/h, rollt aus, lehnt sich in Kurven, S br
 20 cm werden überfahren. Wände, Autos und Leute sind Hindernisse; ein harter Aufprall wirft den Fahrer kurz ab, ohne Schaden. Der Fahrer
 sitzt in einer festen Haltung (`scripts/ride_pose.gd`, IK: Hände am Lenker, Füße auf Pedalen oder Trittbrett); Räder, Lenker und Pedale
 bewegen sich. Abgestellte Fahrzeuge bleiben stehen (`scripts/riding.gd`: ersetzt die sechs Rad-Kulissen am nächsten zum Start und
-stellt bis zu vier Roller daneben). Modelle: `tools/export_two_wheelers.py` schreibt `assets/vehicles/two_wheelers.glb`.
+stellt bis zu vier Roller daneben). Modelle: `tools/build_two_wheelers.py` schreibt `assets/vehicles/two_wheelers.glb`, `tools/build_motorbike.py` das Motorrad (`docs/zweiraeder.md`).
 Bilder: `tools/shot_ride.gd` (`--kind=bike|scooter`). Prüfungen in `tools/check_extra.gd` (von `check_game.gd` geladen): Aufsteigen,
 Haltung, Strecke und Tempo, Ausrollen, Neigung, Wandfahrt, Absteigen.
 

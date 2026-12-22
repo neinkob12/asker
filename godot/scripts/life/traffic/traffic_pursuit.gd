@@ -678,7 +678,7 @@ func reverse_step(v: TrafficVeh, dt: float) -> void:
 
 ## Ein ziviles Fahrzeug steht lange: erst vorbei (das macht `steer_civil`), dann wenden.
 func watch_civil(v: TrafficVeh) -> void:
-	if v.stuck > B.CIVIL_TURN_AFTER and v.jam_stage == 0 and v.kind != "bus" and v.kind != "bike" and v.kind != "scooter":
+	if v.stuck > B.CIVIL_TURN_AFTER and v.jam_stage == 0 and v.kind != "bus" and v.kind not in B.TWO_WHEELERS:
 		v.jam_stage = 1
 		begin_turn(v)
 	elif v.stuck <= 0.0:

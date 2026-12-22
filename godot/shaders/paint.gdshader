@@ -1,4 +1,6 @@
 // Autolack: Farbe je Auto (Uniform) oder je Instanz (MultiMesh, INSTANCE_CUSTOM.rgb), Verdeckung kommt aus der Vertex-Farbe.
+// Die Normalen stehen im Modell (`tools/build_cars.py` rechnet sie aus der Fläche). Das Alpha der Vertex-Farbe sagt, wie heil das Blech
+// ist: 1 = glatt, 0 = zerbeult (`CarDamage`); dort gilt die Normale der Dreiecksfläche, das knittert von selbst und stimmt mit jeder Beule.
 shader_type spatial;
 render_mode cull_back;
 
@@ -20,7 +22,15 @@ void vertex() {
 void fragment() {
 	// Normale zur Kamera ausrichten (Begründung in flat.gdshader)
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
-	NORMAL = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
+	flat_n = dot(flat_n, VIEW) < 0.0 ? -flat_n : flat_n;
+	vec3 smooth_n = dot(NORMAL, NORMAL) > 0.01 ? normalize(NORMAL) : flat_n;
+	smooth_n = dot(smooth_n, flat_n) < 0.0 ? -smooth_n : smooth_n;
+	vec3 n = normalize(mix(smooth_n, flat_n, clamp(1.0 - COLOR.a, 0.0, 1.0)));
+	float facing = dot(n, VIEW);
+	if (facing < 0.02) {                     // weiche Normale am Umriss, die schon wegzeigt: bis zur Kante zurückdrehen
+		n = normalize(n + VIEW * (0.02 - facing));
+	}
+	NORMAL = n;
 	ALBEDO = v_tint * COLOR.rgb;
 	METALLIC = 0.25;
 	ROUGHNESS = 0.3;

@@ -73,6 +73,7 @@ RESAMPLE = 1.0
 PARKER = {
     "klein": (1.965, 0.95), "kombi": (2.34, 0.97), "limousine": (2.365, 0.98),
     "suv": (2.265, 1.0), "van": (2.74, 1.1), "taxi": (2.365, 0.98),
+    "minivan": (2.375, 1.0),          # nur Tabelle: der Minivan ersetzt geparkte Kombis und Limousinen erst im Spiel (`CarModels.parked_model`)
 }
 
 

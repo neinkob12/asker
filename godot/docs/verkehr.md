@@ -220,7 +220,7 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
 
 ## Löschfahrzeug (19.12.2026)
 
-Das Löschfahrzeug (`TrafficBalance.EM_MODEL["fire"] = "firetruck"`) hat ein eigenes Modell statt des roten Kastenwagens: `tools/build_firetruck.py` baut es aus Grundformen
+Das Löschfahrzeug (`TrafficBalance.EM_MODEL["fire"] = "firetruck"`) hat ein eigenes Modell statt des roten Kastenwagens: `tools/build_firetruck.py` baut es (seit Runde 2 mit den Bausteinen aus `car_kit.py`)
 (hohes Fahrerhaus mit schräger Scheibe, Rollläden, Radkästen, Dachleiter, Dachkästen) nach `assets/vehicles/firetruck.glb` (Knoten `Body`, `Far`, `Wheel_*` wie bei den
 anderen Fahrzeugen). `TrafficEmergency` setzt für dieses Modell keinen Seitenstreifen (`MODEL_HAS_STRIPE`) und hängt die Aufschrift höher (`LABEL_HEIGHT`); das Lichtbalken-Maß
 kommt wie sonst aus `roof_of` (das Fahrerhaus ist der höchste Punkt). Maße: 7,5 m lang, 2,5 m breit, Fahrerhaus 3,0 m hoch; `DIMS` 3,95 × 1,26. Als Spielerauto 7,5 t, `power` 5400.
@@ -230,6 +230,14 @@ Bild: `tools/shot_firetruck.gd`.
 
 * Alle Modelle sind neu (`tools/build_cars.py`, Maße und Linien in `tools/car_specs.py`), dazu `kompakt` (tiefergelegter Kompaktsportler, 4,28 × 1,94 m)
   und `coupe` (Sportcoupé, 4,54 × 2,04 m). Maße für den Verkehr in `DIMS`, Häufigkeit in `CAR_WEIGHTS` (`traffic_balance.gd`).
+* **Runde 2 (22.12.2026), alle Autos neu gezeichnet:** Blech ist eine glatte Flächenfunktion, Leuchten, Grill, Fugen und Radläufe sind Vielecke darin; die
+  Normalen werden aus der Funktion gerechnet und stehen im Modell (`tools/car_kit.py`, `build_cars.py`, Räder `car_wheels.py`, Maße und Gesichter `car_specs.py`,
+  Mannschaftswagen `build_teamvan.py`). Neu bauen: `python3 tools/build_cars.py [modell …] [--ziel=Ordner]`, danach `--import`. Knoten und Materialnamen sind geblieben.
+  `paint.gdshader` nimmt die Normale des Modells; das Alpha der Vertex-Farbe sagt, wie heil das Blech ist (`CarDamage` senkt es an Beulen, dort gilt die
+  Dreiecksfläche).
+* **`minivan`** (Familien-Van, 4,80 m, Schiebetür mit Laufschiene, drei Sitzreihen, Dachreling): im Verkehr (`CAR_WEIGHTS`) und geparkt anstelle mancher
+  Kombis und Limousinen (`CarModels.PARKED_RARE`). `van` ist weiter der Lieferwagen.
+* **Motorrad** im Verkehr: `kind = "motorbike"`, `MOTORBIKE_SHARE` von 100 Zweirädern, fährt mittig im Tempo der Autos. `B.TWO_WHEELERS` nennt alle drei Arten.
 * `burn_out(body)` nimmt ein Auto aus dem Verkehr und gibt seine Lage, Farbe und sein Tempo zurück; `evacuate(body, count, from)` lässt Fahrer und Fahrgäste
   aussteigen und von `from` weglaufen. Beides ruft nur `carfire` (`autobrand.md`). Wracks stehen in der Gruppe `road_obstacles`.
 
