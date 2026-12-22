@@ -11,6 +11,8 @@ var main: Node
 var ride
 var player
 var worst_gap := 0.0                   # größter Abstand Spieler ↔ Platz im Wagen (m)
+var worst_step := 0.0                  # dasselbe je Physikschritt (für Prüfungen, in denen der Spieler geht)
+var _last_tick := 0
 var worst_jump := 0.0                  # größte Änderung der Lage im Wagen von Bild zu Bild, abzüglich erlaubter Schritt
 var watch := false
 var frames := 0
@@ -104,12 +106,17 @@ func _measure() -> void:
 	max_y = maxf(max_y, q.y)
 	if _last_lp != Vector3.INF and i == _last_part:
 		worst_jump = maxf(worst_jump, q.distance_to(_last_lp))
+		# Weg je Physikschritt: Bei wenigen Bildern je Sekunde liegen bis zu drei Schritte zwischen zwei Bildern, ein gehender Spieler
+		# ist dann je Bild 0,19 m weiter, ohne dass etwas springt (Fehlalarm auf der großen Karte)
+		worst_step = maxf(worst_step, q.distance_to(_last_lp) / maxf(1.0, float(Engine.get_physics_frames() - _last_tick)))
 	_last_lp = q
+	_last_tick = Engine.get_physics_frames()
 	_last_part = i
 	frames += 1
 
 
 func _reset_measure() -> void:
+	worst_step = 0.0
 	worst_gap = 0.0
 	worst_jump = 0.0
 	min_y = INF
@@ -190,7 +197,7 @@ func walk_in(v, k: int) -> bool:
 	await wait(0.2)
 	face(v.to_world(Vector3(0, 0, d), v.phys))
 	press("move_forward")
-	var got := await until(func(): return ride.vehicle != null, 4.0)
+	var got := await until(func(): return ride.vehicle != null, 9.0)      # ein Fahrgast kann im Weg stehen, die Tür bleibt so lange auf
 	await until(func(): return ride.vehicle == null or absf(ride.lp.x) < 0.3, 3.0)
 	press("move_forward", false)
 	if not got:
@@ -246,7 +253,7 @@ func _part_tram() -> void:
 	_reset_measure()
 	var there := await walk_lane([Vector3(0, 0, 9.62), Vector3(0, 0, 14.5), Vector3(0, 0, 19.38), Vector3(0, 0, 25.0)], 6.0)
 	ok(there and trn.v > 2.0, "läuft im fahrenden Zug (%.1f m/s) durch beide Gelenke nach hinten (d = %.1f)" % [trn.v, ride.lp.z if ride.vehicle != null else -1.0])
-	ok(worst_gap < 0.001 and worst_jump < 0.12, "dabei Abweichung vom Boden höchstens %.4f m, größter Schritt je Bild %.3f m" % [worst_gap, worst_jump])
+	ok(worst_gap < 0.001 and worst_step < 0.12, "dabei Abweichung vom Boden höchstens %.4f m, größter Schritt %.3f m je Physikschritt (%.3f m je Bild)" % [worst_gap, worst_step, worst_jump])
 	ok(min_y > 0.25 and max_y < 0.36, "nie durch den Boden (Höhe %.3f bis %.3f m)" % [min_y, max_y])
 	# gegen Wand und Sitze laufen
 	player.rotation.y = v.yaw_at(ride.lp.z, v.phys) - PI * 0.5
@@ -436,6 +443,7 @@ func _part_bus() -> void:
 	# Spalt zum Bordstein
 	var gap: float = _kerb_gap(v)
 	ok(gap < 0.75, "Tür liegt am Gehweg: Bordstein %.2f m neben der Wagenwand" % gap)
+	bus.dwell_total += 16.0 - bus.dwell          # beide Werte (siehe unten beim Aussteigen)
 	bus.dwell = 16.0
 	watch = true
 	_reset_measure()
@@ -449,7 +457,7 @@ func _part_bus() -> void:
 	var fwd := await walk_lane([Vector3(0, 0, 4.3), Vector3(0, 0, 2.9)], 5.0)
 	var back := await walk_lane([Vector3(0, 0, 5.9), Vector3(0, 0, 8.6), Vector3(0, 0, 10.2)], 5.0)
 	ok(fwd and back, "geht im fahrenden Bus von vorn nach hinten durch den Gang (d = %.1f)" % (ride.lp.z if ride.vehicle != null else -1.0))
-	ok(worst_gap < 0.001 and worst_jump < 0.12 and min_y > 0.28, "Höhe ± %.4f m, je Bild %.3f m, Höhe ab %.2f m" % [worst_gap, worst_jump, min_y])
+	ok(worst_gap < 0.001 and worst_step < 0.12 and min_y > 0.28, "Höhe ± %.4f m, größter Schritt %.3f m je Physikschritt, Höhe ab %.2f m" % [worst_gap, worst_step, min_y])
 	_reset_measure()
 	var line0: String = bus.line_id
 	var turns0: int = ride.stats["turns"]
@@ -460,14 +468,17 @@ func _part_bus() -> void:
 	var stop_ok := await until(func(): return bus.state == "dwell" and v.door > 0.9, 150.0)
 	ok(stop_ok, "er hält an der nächsten Haltestelle")
 	ok(worst_gap < 0.001 and worst_jump < 0.002, "Kurven und Bremsen: Höhe ± %.4f m, je Bild %.4f m (%d Bilder)" % [worst_gap, worst_jump, frames])
-	bus.dwell = maxf(bus.dwell, 14.0)
+	# Standzeit verlängern: beide Werte, sonst hält `door_target` den Bus für gerade angekommen und schließt die Türen wieder
+	var more := maxf(0.0, 14.0 - bus.dwell)
+	bus.dwell += more
+	bus.dwell_total += more
 	await walk_lane([Vector3(0, 0, 9.98)], 4.0)
 	face(v.to_world(Vector3(6.0, 0, 9.98), v.phys))
 	press("move_forward")
 	var out := await until(func(): return ride.vehicle == null, 4.0)
 	await wait(0.4)
 	press("move_forward", false)
-	ok(out and main.player_mode() == "" and player.global_position.y < 0.6, "steigt hinten aus (Höhe %.2f)" % player.global_position.y)
+	ok(out and main.player_mode() == "" and player.global_position.y < 0.6, "steigt hinten aus (Höhe %.2f, draußen %s, Modus „%s“, Gang %s)" % [player.global_position.y, out, main.player_mode(), str(v.to_lane(player.global_position, v.phys))])
 	ok(await until(func(): return bus.state == "drive", 60.0), "Bus fährt ohne den Spieler weiter")
 
 

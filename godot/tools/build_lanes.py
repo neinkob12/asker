@@ -1049,6 +1049,37 @@ def write_edge_gaps(out):
     print(f"Lücken im Zaun: {len(gaps)}")
 
 
+BUS_BAY = (-36.0, 20.0, 6.5)            # längs vor und hinter dem Haltepunkt (Bug des Busses), Tiefe nach rechts
+
+
+def clear_bus_bays(lanes, buses, placement):
+    """An einer Bushaltestelle parkt niemand (Auftrag 56): Parker neben Anfahrt und Halt verschwinden, damit der Bus an den Bordstein
+    ziehen kann und die Türen am Gehweg stehen."""
+    keep = []
+    spots = []
+    for bus in buses:
+        for stop in bus["stops"]:
+            s = stop
+            for k in bus["lanes"]:
+                if s < lanes[k].poly.length:
+                    break
+                s -= lanes[k].poly.length
+            spots.append(lanes[k].poly.at(s))
+    for c in placement["cars"]:
+        for x, y, dx, dy in spots:
+            along = (c["x"] - x) * dx + (c["y"] - y) * dy
+            right = (c["x"] - x) * dy - (c["y"] - y) * dx
+            if BUS_BAY[0] < along < BUS_BAY[1] and 0.0 < right < BUS_BAY[2]:
+                break
+        else:
+            keep.append(c)
+    gone = len(placement["cars"]) - len(keep)
+    if gone:
+        placement["cars"] = keep
+        PLACEMENT.write_text(json.dumps(placement, separators=(",", ":")))
+        print(f"Parker an Bushaltestellen entfernt: {gone}")
+
+
 def drop_grazed(lanes, placement):
     """Parker, die ein fahrendes Auto streifen würde, verschwinden aus data/placement.json (Kurven enger Straßen)."""
     gone = 0
@@ -1130,6 +1161,7 @@ def main():
     print(f"Gleiszonen auf {len(zones)} Spuren; Konflikte je Bogen im Mittel "
           f"{sum(len(v) for v in conflicts.values()) / max(1, len(conflicts)):.1f} (mit Bus {sum(len(v) for v in big.values()) / max(1, len(big)):.1f}); "
           f"Datei {OUT.stat().st_size // 1024} KB")
+    clear_bus_bays(lanes, buses, placement)
     drop_grazed(lanes, placement)
     bad = audit_parkers(lanes, placement)
     print(f"Prüfung gegen {len(placement['cars'])} parkende Autos: {len(bad)} Spuren mit Streifen")

@@ -1572,7 +1572,20 @@ func _zone_closed(v: TrafficVeh, lane: int, zi: int, z: Dictionary, _base: float
 	# 2. Hinter der Zone muss das ganze Fahrzeug Platz haben (nie im Gleis stehen)
 	var need := 2.0 * v.hl + B.STORAGE_EXTRA
 	var room := _room_from(v, zs1)
-	return room < need
+	if room < need:
+		return true
+	# 3. Liegt gleich hinter der Zone eine Haltelinie, muss die Kreuzung schon frei gegeben sein: Sonst wartet das Fahrzeug an der
+	# Linie und steht mit dem Heck im Gleis (Auftrag 56: bis 14,7 s an zwei Kreuzungen der großen Karte)
+	for k in range(v.ri + 1, v.route.size()):
+		if v.rstart[k] > pos + need:
+			break
+		if net.is_arc[v.route[k]] and v.rstart[k] > pos - 0.6 and not v.granted.has(k):
+			if v.speed < 0.5:
+				v.wait = maxf(v.wait, v.still)        # die Geduld an der Kreuzung zählt schon hier
+			if not _try_grant(v, k):
+				return true
+			break
+	return false
 
 
 func _tram_blocks(v: TrafficVeh, lane: int, zi: int, z: Dictionary) -> bool:
@@ -1642,6 +1655,8 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	if near.is_empty():
 		return Vector2(99.0, 0.0)
 	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
+	if v.kind == "bus" and v.lat > 0.5:
+		margin = B.BUS_KERB_MARGIN                 # am Bordstein: wer auf dem Gehweg wartet, steht nicht im Weg (Auftrag 56)
 	var best_d := INF
 	var best_player := 0.0
 	var d := B.OBSTACLE_SAMPLE

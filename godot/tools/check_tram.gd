@@ -140,9 +140,14 @@ func part_data() -> void:
 	ok(stop != null and stop.get_child_count() >= 6, "die Haltestelle ist noch da (%d Teile)" % (stop.get_child_count() if stop else 0))
 	ok(stop != null and stop.get_node_or_null("Fahrdraht") != null, "Fahrdraht steht noch")
 	ok(main.world.get_node_or_null("Bus") != null, "der abgestellte Bus steht noch (nicht mein Teil)")
-	ok(sys.boards.size() == 4, "vier Tafelseiten der Abfahrtsanzeige gefunden (%d)" % sys.boards.size())
-	ok(sys.boards.size() == 4 and sys.boards[0]["track"] != sys.boards[2]["track"] or sys.boards.size() == 4 and sys.boards[0]["track"] != sys.boards[1]["track"],
-			"die Tafeln gehören zu beiden Gleisen")
+	var halts: int = sys.rails[0].stops.size() + sys.rails[1].stops.size()
+	ok(halts >= 8, "vier Halte je Gleis (%d Bahnsteige)" % halts)
+	var sides_of := {}
+	for bd in sys.boards:
+		var key := "%d:%d" % [int(bd["track"]), int(bd["stop"])]
+		sides_of[key] = int(sides_of.get(key, 0)) + 1
+	ok(sys.boards.size() == halts * 2 and sides_of.size() == halts and sides_of.values().min() == 2,
+			"je Bahnsteig zwei Tafelseiten, jede bei ihrem Halt (%d Seiten an %d Bahnsteigen)" % [sys.boards.size(), sides_of.size()])
 	var got_trains: Array = get_nodes_in_group("trams")
 	ok(got_trains.size() >= 1, "Züge in der Gruppe trams (%d)" % got_trains.size())
 	ok(got_trains.size() > 0 and "speed" in got_trains[0], "jeder Zug hat speed")
@@ -165,13 +170,21 @@ func part_run() -> void:
 	var arrivals := {0: [], 1: []}             # Gleis -> Liste [Zeit, Fehler zur Haltestelle]
 	var departs := {0: 0, 1: 0}
 	var last_depart := {0: -99.0, 1: -99.0}
+	var stop_err := {0: 0.0, 1: 0.0}           # Gleis -> größter Fehler an allen Halten
 	var cb_a := func(d: Dictionary) -> void:
 		var t = sys.rails[int(d["track"])]
 		var pr: Vector3 = t.project(d["pos"], 6.0)
-		arrivals[int(d["track"])].append([sim.time, pr.x - t.stop_s])
+		var near := 0                          # welcher Halt des Gleises?
+		for k in t.stops.size():
+			if absf(pr.x - float(t.stops[k]["s"])) < absf(pr.x - float(t.stops[near]["s"])):
+				near = k
+		stop_err[int(d["track"])] = maxf(stop_err[int(d["track"])], absf(pr.x - float(t.stops[near]["s"])))
+		if near == t.main_stop:
+			arrivals[int(d["track"])].append([sim.time, pr.x - t.stop_s])
 	var cb_d := func(d: Dictionary) -> void:
 		departs[int(d["track"])] += 1
-		last_depart[int(d["track"])] = sim.time
+		if absf(sys.rails[int(d["track"])].project(d["pos"], 6.0).x - sys.rails[int(d["track"])].stop_s) < 20.0:
+			last_depart[int(d["track"])] = sim.time
 	EV.on("tram_arrived", cb_a)
 	EV.on("tram_departed", cb_d)
 	EV.clear_history()
@@ -213,11 +226,13 @@ func part_run() -> void:
 			# Tafel: erste Zeile jeder Tafelseite mit der echten nächsten Ankunft vergleichen (später ausgewertet)
 			var rows := []
 			for bd in sys.boards:
+				if int(bd["stop"]) != sys.rails[int(bd["track"])].main_stop:
+					continue                        # verglichen wird am Haupthalt
 				var txt: String = (bd["label"] as Label3D).text
 				rows.append([int(bd["track"]), txt.split("\n")[0]])
 			var dwelling := [false, false]
 			for trn in sim.trains:
-				if trn.state == "dwell":
+				if trn.state == "dwell" and trn.next_stop == sys.rails[trn.track].main_stop:
 					dwelling[trn.track] = true
 			samples.append({"t": sim.time, "rows": rows, "dwelling": dwelling, "departed": last_depart.duplicate()})
 		if step % 7000 == 6999:
@@ -229,9 +244,7 @@ func part_run() -> void:
 	for k in 2:
 		var arr: Array = arrivals[k]
 		ok(arr.size() >= 6, "Gleis %d: %d Halte in 15 Minuten (mindestens 6)" % [k, arr.size()])
-		var worst_err := 0.0
-		for a in arr:
-			worst_err = maxf(worst_err, absf(float(a[1])))
+		var worst_err: float = stop_err[k]
 		ok(worst_err <= B.STOP_TOLERANCE, "Gleis %d: Zugspitze hält höchstens %.2f m neben dem Haltepunkt (Soll 0,5)" % [k, worst_err])
 		if arr.size() >= 3:
 			var sum := 0.0
@@ -348,6 +361,7 @@ func part_density() -> void:
 	var max_on_track := 0
 	var emerg := 0.0
 	var rested := 0
+	var at_release := {}                       # Zug-Kennung -> Strecke beim Freigeben
 	for step in int(420.0 / dt):
 		if sim.time >= spawned * 15.0 and spawned < 9:
 			if sim._try_spawn(0):
@@ -359,6 +373,9 @@ func part_density() -> void:
 				trn.obs_s = 150.0
 			elif trn.id == leader_id:
 				trn.obs_s = INF
+		if at_release.is_empty() and sim.time >= hold_until:
+			for trn in sim.trains:
+				at_release[trn.id] = trn.s
 		sim.step(dt)
 		sim.take_events()
 		var list: Array = sim.trains_on(0)
@@ -372,11 +389,15 @@ func part_density() -> void:
 		emerg += trn.emergency_time
 	ok(max_on_track >= 3, "bis zu %d Züge gleichzeitig auf einem Gleis" % max_on_track)
 	ok(overlaps == 0 and min_gap >= B.FOLLOW_GAP - 1.0, "kein Überlappen, kleinster Abstand %.1f m (Soll mindestens %.0f m)" % [min_gap, B.FOLLOW_GAP])
+	# Am Ende stehen auf der langen Strecke immer einige am Halt oder dahinter an: gezählt wird, wer seit dem Freigeben vorankam
 	var moving := 0
+	var waited := 0
 	for trn in sim.trains:
-		if trn.v > 1.0 or trn.s > sys.rails[0].stop_s + 5.0:
-			moving += 1
-	ok(moving >= sim.trains.size() - 1 or sim.trains.size() <= 1, "nach dem Freigeben fahren die Züge wieder (%d von %d)" % [moving, sim.trains.size()])
+		if at_release.has(trn.id):
+			waited += 1
+			if trn.s > float(at_release[trn.id]) + 60.0:
+				moving += 1
+	ok(moving == waited, "nach dem Freigeben fahren alle Züge wieder (%d von %d)" % [moving, waited])
 	ok(emerg == 0.0, "Auflaufen ohne Notbremsung (%.1f s)" % emerg)
 	sys.clear_trains()
 	sim.spawn_enabled = true
@@ -423,6 +444,9 @@ func _wait_for_move(trn, max_frames: int) -> bool:
 func part_obstacles() -> void:
 	print("Hindernisse im Gleis")
 	park_peds()
+	# Die Verwaltung räumt weit entfernte Passanten ab (große Karte): sie ruht, solange hier einer von Hand gesetzt wird
+	main.peds.set_process(false)
+	main.peds.set_physics_process(false)
 	var sim = sys.sim
 	sim.spawn_enabled = false
 	var track = sys.rails[0]
@@ -471,6 +495,8 @@ func part_obstacles() -> void:
 	ped.global_position = Vector3(900, 0, 900)
 	moved = await _wait_for_move(tr3, 60 * 20)
 	ok(moved, "Passant weg, Zug fährt weiter")
+	main.peds.set_process(true)
+	main.peds.set_physics_process(true)
 	# --- Auto auf dem anderen Gleis (Gleis 1) behindert Gleis 0 nicht
 	sys.clear_trains()
 	var track1 = sys.rails[1]
@@ -569,6 +595,8 @@ func _pax_axis_min(pax) -> float:
 
 func part_passengers() -> void:
 	print("Fahrgäste am Bahnsteig")
+	# Fahrgäste gibt es nur an Halten nahe beim Spieler, und ein neues Spiel beginnt weit weg vom Südtor
+	main.player.global_position = Vector3(20, 0.3, 40)
 	var pax = sys.passengers
 	ok(pax != null, "das System hat Fahrgäste (passengers)")
 	if pax == null:

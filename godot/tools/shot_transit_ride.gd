@@ -75,9 +75,12 @@ func _run() -> void:
 	ride = main.systems["transit"]
 	main.day_night.running = false
 	var only := _arg("nur")
-	if only != "bus":
+	if only == "halt":
+		for k in _arg("halte", "0,3").split(","):
+			await _halt(int(k))
+	elif only != "bus":
 		await _tram()
-	if only != "bahn":
+	if only != "bahn" and only != "halt":
 		await _bus()
 	print("fertig")
 	quit(0)
@@ -133,6 +136,43 @@ func _tram() -> void:
 	await shot("6_aussen_fahrt")
 	tram.clear_trains()
 	await wait(5)
+
+
+## Ein Halt auf Gleis 0 (Auftrag 56): leer vom Bahnsteig aus, mit haltendem Zug, und schräg von der Seite.
+func _halt(k: int) -> void:
+	var tram = main.systems["tram"]
+	tram.sim.spawn_enabled = false
+	tram.clear_trains()
+	var rail = tram.rails[0]
+	var st: Dictionary = rail.stops[k]
+	var side := float(st["side"])
+	var at := func(s: float, off: float) -> Vector3:
+		var p: Vector3 = rail.pos_at(s)
+		var d: Vector3 = rail.dir_at(s)
+		return Vector3(p.x, 0.0, p.z) + Vector3(-d.z, 0.0, d.x) * side * off
+	var a := float(st["a"])
+	var b := float(st["b"])
+	var mid := (a + b) * 0.5
+	var stand := func(p: Vector3, look: Vector3, pitch: float) -> void:
+		player.global_position = p
+		player.velocity = Vector3.ZERO
+		var d := look - p
+		player.rotation.y = atan2(-d.x, -d.z)
+		player.pitch = pitch
+		player.head.rotation.x = pitch
+	stand.call(at.call(mid - 9.0, 2.3) + Vector3(0, 0.35, 0), at.call(mid + 14.0, 2.4), -0.08)
+	await wait(240)                                  # Umgebung und Wartende laden
+	stand.call(at.call(mid - 9.0, 2.3) + Vector3(0, 0.35, 0), at.call(mid + 14.0, 2.4), -0.08)
+	await wait(3)
+	await shot("halt%d_1_bahnsteig" % k)
+	tram.sim.spawn_at_stop(0, 2.5, k)
+	await wait(110)
+	stand.call(at.call(b + 9.0, -6.5) + Vector3(0, 0.35, 0), at.call(mid + 8.0, 0.5), 0.0)
+	await wait(5)
+	await shot("halt%d_2_zug" % k)
+	stand.call(at.call(mid - 16.0, 2.7) + Vector3(0, 0.35, 0), at.call(mid + 6.0, 1.9), -0.03)
+	await wait(5)
+	await shot("halt%d_3_tuer" % k)
 
 
 func _bus() -> void:

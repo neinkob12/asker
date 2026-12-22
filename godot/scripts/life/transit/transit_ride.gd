@@ -81,17 +81,20 @@ func _physics_process(_delta: float) -> void:
 	var wish := _wish()
 	var near: Object = null
 	for v in get_tree().get_nodes_in_group("transit_vehicles"):
-		if not _is_open(v) or v.distance_to_point(player.global_position) > 1.2:
+		if not _is_open(v) or v.distance_to_point(player.global_position) > B.RIDE_HOLD_REACH:
 			continue
 		var q: Vector3 = v.to_lane(player.global_position, v.phys)
 		if signf(q.x) != float(v.door_side) or v.door_at(q.z, -0.25) < 0:
+			continue
+		# In der Tür hält man sie immer auf, ein Stück davor nur, wenn man darauf zugeht (Fahrgäste drängeln vor)
+		var inward: Vector3 = v.frame_at(q.z, v.phys).basis.x * -float(v.door_side)
+		if absf(q.x) > float(v.lay["hw"]) + 1.2 and wish.dot(inward) <= 0.25:
 			continue
 		near = v
 		if v.door_at(q.z, B.RIDE_DOOR_EDGE) < 0 or absf(q.x) > float(v.lay["hw"]) + B.RIDE_IN:
 			continue
 		if q.y < -0.6 or q.y > 1.2:
 			continue
-		var inward: Vector3 = v.frame_at(q.z, v.phys).basis.x * -float(v.door_side)
 		if wish.dot(inward) > 0.25:
 			_enter(v, q)
 			break

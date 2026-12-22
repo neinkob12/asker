@@ -85,11 +85,12 @@ const HORN_EVERY := 4.0
 # --- Bus ---
 const BUS_DWELL_MIN := 10.0
 const BUS_DWELL_MAX := 18.0
-const BUS_KERB_RAMP := 26.0              # so weit vor dem Halt beginnt der Bus, an den Bordstein zu ziehen (m), Auftrag 56
-const BUS_KERB_OUT := 20.0               # und so weit danach ist er wieder in der Spurmitte
-const BUS_KERB_SLOPE := 0.115            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
+const BUS_KERB_RAMP := 36.0              # so weit vor dem Halt beginnt der Bus, an den Bordstein zu ziehen (m), Auftrag 56
+const BUS_KERB_OUT := 32.0               # und so weit danach ist er wieder in der Spurmitte
+const BUS_KERB_SLOPE := 0.125            # höchstens so viel Seitenversatz je Meter Anfahrt (kurze Anfahrt = weniger Versatz)
 const BUS_KERB_GAP := 0.14               # Spalt zwischen Bus und Bordstein (m)
-const BUS_KERB_MAX := 2.4
+const BUS_KERB_MARGIN := 0.08            # seitlicher Zuschlag im Hindernis-Korridor, solange der Bus am Bordstein entlangfährt (m)
+const BUS_KERB_MAX := 4.2                # am Karolingerring liegt ein Parkstreifen zwischen Spur und Bordstein: rund 3,9 m
 const BUS_TURN_IN := 22.0                 # nach dem Wenden am Kartenrand steht die Mitte des Busses so weit auf seiner neuen Linie (m)
 const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
 const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)

@@ -761,6 +761,7 @@ const STOP_NAME := "Südtor"
 const BOARD_TEXT := {
 	"ad": {"text": "KAISER\nKühl & frisch\nseit 1893", "size": 44, "color": Color(0.42, 0.08, 0.06), "w": 0.95, "emit": 0.0},
 	"stopname": {"text": STOP_NAME, "size": 30, "color": Color(0.06, 0.32, 0.16), "w": 0.5, "emit": 0.0},
+	"shelter": {"text": STOP_NAME, "size": 60, "color": Color(0.95, 0.95, 0.92), "w": 2.5, "emit": 0.5},
 	"screen": {"text": "5  Südtor      2 min\n11 Markt      6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
 }
 
@@ -771,7 +772,7 @@ func _add_stop_boards(root: Node3D) -> void:
 		if spec.is_empty():
 			continue
 		var lbl := Label3D.new()
-		lbl.text = String(spec["text"])
+		lbl.text = String(b[6]) if b.size() > 6 else String(spec["text"])      # Name des Halts aus den Daten (Auftrag 56)
 		lbl.font_size = int(spec["size"])
 		lbl.pixel_size = 0.0016 if b[0] == "screen" else 0.0032 if b[0] == "ad" else 0.0022
 		lbl.modulate = spec["color"]

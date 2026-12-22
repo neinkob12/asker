@@ -43,3 +43,12 @@ führt weiter, an jeder Straße liegt begehbarer Gehweg, an elf neuen Orten fahr
 
 Passanten queren keine Fahrbahnen, das Netz besteht aus Häuserblöcken. Dinge, die ein System erst im Spiel aufstellt (Container und Räder von
 `finds`), sind im gebackenen Netz nicht ausgespart. Treppen und Schiff am Rhein sind Kulisse, das Geländer hält den Spieler an Land.
+
+## Prüfung: Fassadenteile und Hof (`tools/check_world.gd`)
+
+Jedes Fenster, jede Tür, Gaube, jeder Balkon, Schornstein, jedes Fallrohr, jede Klingel und Hausnummer muss an einem gezeichneten Haus
+sitzen: Ein Strahl von draußen (bei Gauben und Schornsteinen von oben) muss dort die Vorderseite einer Hausfläche treffen. Dazu: im Hof der
+Wohnung und in der Einfahrt steht kein Baum, Schild oder Möbel. Endet mit Fehlercode, wenn etwas schwebt.
+
+Schwebende Fensterrahmen in einem Bild heißen meist: Die Kamera steht **in** einem Haus. Wände werden nur von außen gezeichnet, die Rahmen
+von beiden Seiten. `tools/shoot.gd` meldet das mit „ACHTUNG Bild …: Die Kamera steht in einem Haus“.

@@ -68,7 +68,8 @@ func setup(g: Node) -> void:
 	# Fahrplan: das zweite Gleis versetzt um den halben Takt, beide Gleise fahren ab Beginn
 	for i in rails.size():
 		sim.next_spawn[i] = i * sim.headway() * 0.5
-	sim.pre_roll(130.0)
+	# So lange trocken laufen, wie ein Zug über die ganze Strecke braucht (rund sechs Minuten): Von Beginn an sind alle Halte bedient
+	sim.pre_roll(maxf(130.0, float(sim.nominal_run.max())))
 	if String(args.get("tram_now", "0")) == "1":
 		for trn in sim.trains.duplicate():
 			sim.trains.erase(trn)

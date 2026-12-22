@@ -48,6 +48,13 @@ func _initialize() -> void:
 		var v := s.substr(colon + 1).split(",")
 		cam.global_position = Vector3(float(v[0]), float(v[1]), float(v[2]))
 		cam.rotation = Vector3(deg_to_rad(float(v[4])), deg_to_rad(float(v[3])), 0.0)
+		for ring: Array in main.world.placement.get("footprints", []):
+			var poly := PackedVector2Array()
+			for i in range(0, ring.size() - 1, 2):
+				poly.append(Vector2(ring[i], -float(ring[i + 1])))
+			if poly.size() > 2 and cam.global_position.y < 12.0 and Geometry2D.is_point_in_polygon(Vector2(cam.global_position.x, cam.global_position.z), poly):
+				# Wände sieht man nur von außen: von drinnen bleiben bloß die Fensterrahmen stehen
+				print("ACHTUNG Bild %s: Die Kamera steht in einem Haus" % name)
 		cam.fov = float(v[5]) if v.size() > 5 else 75.0
 		# Der Spieler steht unter der Kamera: Ladenfronten, Rollgitter und Auslagen richten sich nach ihm (Auftrag 56).
 		main.player.global_position = cam.global_position - Vector3(0.0, 1.6, 0.0)

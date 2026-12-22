@@ -30,6 +30,7 @@ const RIDER_ALIGHT_REACH := 9.0        # nur wer so nah an der Tür sitzt, steig
 const COUPLER := 0.5                   # Lücke zwischen den Wagen eines Zuges (wie tram_balance.gd COUPLER_GAP)
 const RIDE_DOOR_MIN := 0.6             # ab dieser Öffnung kommt man hinein
 const RIDE_DOOR_EDGE := 0.12           # so weit innerhalb des Türrahmens muss die Körpermitte sein
+const RIDE_HOLD_REACH := 2.4           # wer so nah vor der offenen Tür steht und darauf zugeht, für den bleibt sie auf (m)
 const RIDE_IN := 0.44                  # Einstieg, sobald die Mitte so nah an der Außenhaut ist (Kollisionsradius 0,34 plus Spiel)
 const RIDE_OUT := 0.47                 # Ausstieg, sobald sie so weit draußen ist (größer als RIDE_IN: kein Hin und Her)
 const RIDE_E_REACH := 2.2              # E „Einsteigen“: so nah an einer Tür, längs gemessen

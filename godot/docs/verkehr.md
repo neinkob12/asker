@@ -196,6 +196,11 @@ und die Zähler in `sim.stats` (`removed_stuck`, `blocked_by_check`, `refused`, 
   0,51 m neben dem Gehweg.
 * **Mitfahren:** wie in der Bahn (`bahn.md`). Am Ende der Linie wendet der Bus mit dem Spieler auf die Linie, die dort am nächsten
   beginnt. Ziele und Haltnamen auf den Anzeigen stehen erfunden in `transit_balance.gd` (`BUS_DESTS`), nicht in `lanes.json`.
+* **Haltebucht.** `build_lanes.py` (`clear_bus_bays`, `BUS_BAY`) nimmt Parker neben Anfahrt und Halt weg; der Bus zieht bis 4,2 m
+  (`BUS_KERB_MAX`) nach rechts. Am Bordstein zählt im Hindernis-Korridor nur `BUS_KERB_MARGIN`: Wer auf dem Gehweg wartet, hält ihn
+  nicht auf.
+* **Gleis und Haltelinie.** Liegt hinter einer Gleiszone gleich eine Haltelinie, fährt niemand ins Gleis, bevor die Kreuzung für ihn frei
+  gegeben ist (`_zone_closed`, Schritt 3). Messhilfe: `tools/probe_rail.gd` (`-- --seed=3 --s=600 --hour=8.5`).
 * **Fahrgäste** (`traffic_bus_pax.gd`, `System_traffic.bus_pax`): Kommt ein Bus an eine Haltestelle (`APPROACH` Meter davor),
   stellen sich 0 bis 3 Wartende an den Bordstein (nur nahe am Betrachter, `NEAR`). Bei offenen Türen steigen 0 bis 3
   Fahrgäste aus (erscheinen an der Tür, gehen als Passanten weiter) und die Wartenden gehen zur vorderen Tür und steigen ein (Aussteigende nehmen die vordere und die mittlere Tür)

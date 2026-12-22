@@ -1,6 +1,6 @@
 # Stadtbahn (Auftrag 54, Teil „Bahn“)
 
-Züge fahren nach Takt auf beiden Gleisen der Haltestelle „Südtor“, halten genau am Bahnsteig, bremsen vor allem, was im Gleis
+Züge fahren nach Takt auf beiden Gleisen quer über die Karte (je 1750 m, vier Halte: „Alter Hafen“, „Hafenring“, „Südtor“, „Torwall“), halten genau am Bahnsteig, bremsen vor allem, was im Gleis
 steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tram` (`scripts/life/tram/tram_system.gd`, wird von
 `main.gd` geladen). Linien und Ziele sind erfunden (keine Logos, keine echten Linienbezeichnungen).
 
@@ -28,9 +28,15 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
 
 ## Gleisdaten (`build_tram.py`)
 
-- Die Linien sind **dieselben wie beim Bau der Welt**: `straighten_stop` zieht die Gleise am Halt gerade, `long_rails` nimmt die
-  beiden langen Gleise (Kartendaten `class == "rail"`). Die Schienen der Welt und der Fahrdraht liegen auf denselben Linien; das
-  Skript misst die Abweichung des Fahrdrahts (Sehnen alle 6 m) und gibt sie aus (bis 23 cm in den Kurven, die Linie selbst 0).
+- Die Linien sind **dieselben wie beim Bau der Welt**: `straighten_stop` (darin `prepare_rails` in `tools/stops.py`) richtet die beiden
+  Durchgangsgleise aus, bevor irgendein Werkzeug sie benutzt: gemeinsame Mittellinie, Knicke der Kartendaten geglättet (`SMOOTH`), an
+  jedem Halt gerade, Achsabstand mindestens 2 × `TRACK_HALF` = 3,2 m und in Bögen mehr (vorher bis 2,7 m: zwei Bahnen wären
+  ineinander gefahren). Kleinster Radius 45 m (vorher 34 m). Der Fahrdraht nimmt genau die Stützpunkte des Gleises (Abweichung 0).
+- **Neuer Halt:** Eintrag in `STOPS` (`tools/stops.py`: erfundener Name, Lage, gerade Länge, Geländer), dann die Bau-Reihenfolge aus
+  `karte.md`. Nötig sind rund 64 m, auf denen das Gleis fast gerade ist und auf beiden Seiten 3,5 m Platz bis Fahrbahn und Haus bleiben;
+  der stehende Zug darf keine Kreuzung zustellen (Gleiszonen in `lanes.json`). `build_world.py` muss 0 Verstöße melden.
+- **Bahnsteig nach den Fotos:** weiße Kante, rötliches Plattenband, heller Leitstreifen aus vier Rippen, Wartehäuschen mit Glas an Rücken
+  und Seiten und dem Namen des Halts, zwei rote Automaten, Geländer zur Straße (nicht am Südtor, dort geht man vom Gehweg direkt hinauf).
 - Je Gleis 75 m Auslauf hinter dem Kartenrand an beiden Enden (gerade verlängert): Hier erscheinen und verschwinden Züge. `s` zählt
   vom Anfang des Auslaufs; die Karte liegt zwischen `s = ext` und `s = länge − ext`.
 - Haltepunkt `stop_s` = Strecke der **Zugspitze**, wenn der Zug am Bahnsteig steht: 1 m vor dem Ende des Bahnsteigs (wie
@@ -62,6 +68,8 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
 
 - `HEADWAY_DAY` / `HEADWAY_NIGHT` (Sekunden zwischen zwei Zügen je Richtung), `HEADWAY_JITTER`, `HEADWAY_MIN`; Nachttakt zwischen
   `NIGHT_FROM_HOUR` und `NIGHT_TO_HOUR` (Stunde der Spieluhr, `GameState.hour`). Gleis 1 fährt um den halben Takt versetzt.
+  Beim Start läuft der Fahrplan so lange trocken, wie ein Zug über die ganze Strecke braucht: Von Beginn an sind drei bis vier Züge je
+  Richtung unterwegs und alle Halte bedient.
 - `LINES`: je Linie `[Nummer, Ziel Richtung Gleis 0, Ziel Richtung Gleis 1]`. Die Linien wechseln sich ab. Die Tafel liest diese
   Liste; das Gleis 0 läuft nach Westen, das Gleis 1 nach Osten.
 - `VMAX`, `ACCEL`, `BRAKE`, `JERK`: Fahrverhalten. `DWELL_MIN/MAX`, `DOOR_*`: Halt und Türen.
