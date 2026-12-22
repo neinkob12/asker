@@ -11,6 +11,7 @@ extends RefCounted
 ## Stärke der Kamerabewegung beim Gehen, Landen, Schießen und bei Treffern (Pausenmenü „Kamerabewegung“): aus, wenig, normal
 const COMFORT := [0.0, 0.45, 1.0]
 static var comfort := 2
+static var _on := -1
 const PATH := "user://bewegung.cfg"
 
 ## Je Waffe: `lag` Grad Nachlauf je rad/s Drehung, `freq` Tempo der Feder (kleiner = schwerer), `kick` Stoß je Schuss (Ort m/s, Winkel Grad/s),
@@ -89,9 +90,21 @@ func _init(owner = null) -> void:
 		_s[k] = [Vector3.ZERO, Vector3.ZERO]
 
 
+## Eigener Schalter, nicht `MocapStyle`: Dessen Ja des Spielers gilt den Leuten. Diese Probe läuft nur mit ausdrücklichem `-- --anim=neu`.
+static func enabled() -> bool:
+	if _on < 0:
+		_on = 1 if "--anim=neu" in OS.get_cmdline_user_args() else 0
+	return _on == 1
+
+
+## Für Prüfungen und Filme (gilt für Hände, die danach entstehen)
+static func force(on: bool) -> void:
+	_on = 1 if on else 0
+
+
 ## Pausenmenü „Kamerabewegung“ (nur mit der neuen Bewegung); die Wahl bleibt über das Spiel hinaus gemerkt. Prüfläufe lassen die Datei in Ruhe.
 static func setup(main: Node) -> void:
-	if not MocapStyle.enabled():
+	if not enabled():
 		return
 	var tool_run := main.get_tree().get_script() != null
 	var cfg := ConfigFile.new()

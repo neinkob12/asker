@@ -38,7 +38,7 @@ func _fresh() -> void:
 
 
 func _initialize() -> void:
-	MocapStyle.force(true)
+	HandMotion.force(true)
 	cam = Camera3D.new()
 	root.add_child(cam)
 	hands = Hands.new()

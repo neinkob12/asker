@@ -120,7 +120,15 @@ Drei Filme alt gegen neu: Pistole, Flasche werfen, Faustschläge. Nur mit `-- --
 - **Fäuste:** mehr Weg aus Schulter und Kopf, die andere Faust geht im Gegenzug zurück. Schaden, Trefferzeit und Schub sind gleich.
 - **Kamera:** Schritte, Landung, Schuss und Treffer; Pausenmenü „Kamerabewegung“ (aus, wenig, normal).
 - **Offen (Schritt 2, erst nach dem Ja):** alle anderen Waffen, Messer und Schläger, schwere Dinge, der schwere Schlag, Handy, Geld, Tür, Lenkrad.
-- **Fund für andere:** `scripts/feel/company.gd:39` greift in `check_actions_edge` auf eine freigegebene Figur zu (Skriptfehler, auch mit altem Stil).
+- **Schalter:** Die Hände haben einen eigenen (`HandMotion.enabled()`) und laufen nur mit ausdrücklichem `--anim=neu`. Auf dem Zweig von PR 176 sind die
+  neuen Bewegungen der Leute schon Standard; dieses Ja gilt nicht für die Probe hier. Nach dem Ja des Spielers den Standard dort umstellen.
+- **Grün:** `load_all -d`, `check_items`, `check_mocap`, `check_graphics`, `check_systems`, `check_riders`, `check_carjack`, `check_hud` (mit Auswahlrad, ein
+  `check_wheel` gibt es nicht); in beiden Stilen `check_hands`, `check_melee_feel`, `check_melee_game`, `check_actions`, `check_actions_edge`,
+  `check_carry`, `check_crime`, `check_together`; neu `check_ego`. Angepasst: `check_actions` und `check_carry` warten im neuen Stil auf das
+  Loslassen (0,14 s), `check_hands` misst Zittern und Landung ohne den gewollten Atem.
+- **Skriptfehler, der schon da war:** `check_actions_edge` meldet Zugriffe auf freigegebene Figuren in `feel/company.gd`, in beiden Stilen.
+- **Leistung** (`perf_stress`, ohne Grafikkarte, ms je Bild im Mittel; vorher, danach alt, danach neu): ruhig 7,0 / 7,6 / 8,4, Menge 17,1 / 14,3 / 15,2,
+  Schüsse 17,3 / 15,3 / 15,3. Je ein Lauf, die Läufe schwanken um mehr als diese Unterschiede. Keine Bildrate gemessen.
 
 ## Regeln
 

@@ -174,6 +174,7 @@ func _build_bag() -> void:
 
 func _setup(style: String) -> void:
 	(load("res://scripts/figures/mocap_style.gd") as GDScript).call("force", style == "neu")
+	(load("res://scripts/hand_motion.gd") as GDScript).call("force", style == "neu")
 	stage = Stage.new()
 	root.add_child(stage)
 	_room(_opt("licht", "tag") == "nacht")

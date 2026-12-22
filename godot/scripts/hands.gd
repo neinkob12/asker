@@ -175,7 +175,7 @@ func _ready() -> void:
 	_rng.seed = HandsBalance.SHELL_SEED
 	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
-	if MocapStyle.enabled():
+	if HandMotion.enabled():
 		motion = HandMotion.new(self)
 	HandFight.neu = motion != null
 	# Größe im Bild: quer und hoch strecken, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur für die Hände

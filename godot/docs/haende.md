@@ -121,6 +121,7 @@ liefert; die Finger rechnet derselbe Griff-Rechner wie bei den Waffen aus `raw`.
 
 ## Neue Bewegung (Auftrag 59, `-- --anim=neu`)
 
+Eigener Schalter `HandMotion.enabled()`: nur mit ausdrücklichem `--anim=neu`, auch wenn die Bewegungen der Leute (`MocapStyle`) schon Standard sind.
 Rechnung in `scripts/hand_motion.gd` (`HandMotion`), `Hands` fragt sie nur, wenn der Schalter an ist (`hands.motion`, sonst `null`).
 Zwei Bausteine statt Sinus und gleichmäßiger Rampen: **Haltungen**, zwischen denen Federn überblenden, und **Stöße** auf Federn (Schritt, Schuss,
 Landung, Drehung), die nach dem Gewicht ausschwingen.
