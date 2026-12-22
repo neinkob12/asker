@@ -1,6 +1,6 @@
 class_name Greenery
 extends RefCounted
-## Grün im Kiez, im Code erzeugt (Low Poly, flächige Facetten): Grasbüschel, Büsche, Hecken und Efeu aus
+## Grün im Kiez, im Code erzeugt (seit Auftrag 59 mit einzelnen Blättern und weichen Normalen): Grasbüschel, Büsche, Hecken und Efeu aus
 ## data/placement.json (Listen `tufts` und `bushes`), dazu Baumscheiben mit Einfassung für die Straßenbäume.
 ## Je Form und Ton ein MultiMesh, so bleiben es wenige Draw Calls.
 
@@ -48,7 +48,7 @@ static func _material(color_tint: float = 1.0) -> StandardMaterial3D:
 	return m
 
 
-static func _add(root: Node3D, node_name: String, mm: MultiMesh, mat: StandardMaterial3D, shadows: bool, range_end := 0.0, at_pos := Vector3.ZERO) -> void:
+static func _add(root: Node3D, node_name: String, mm: MultiMesh, mat: Material, shadows: bool, range_end := 0.0, at_pos := Vector3.ZERO) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
@@ -90,7 +90,7 @@ static func _bushes(root: Node3D, items: Array) -> void:
 	for tone in TONES.size():
 		var list: Array = items.filter(func(it): return int(it[6]) == tone)
 		var mesh := _bush_mesh(tone)
-		var mat := _material()
+		var mat := Mats.leaves()
 		var cells := _by_cell(list, func(it): return Vector2(it[0], it[1]))
 		for ck in cells:
 			var cl: Array = cells[ck]
@@ -150,38 +150,37 @@ static func _tuft_mesh(tone: int) -> ArrayMesh:
 	var base: Color = TONES[tone]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for _b in 5:
+	for _b in 11:
 		var ang := rng.randf() * TAU
-		var r := rng.randf_range(0.0, 0.07)
+		var r := rng.randf_range(0.0, 0.09)
 		var root_p := Vector3(cos(ang) * r, 0.0, sin(ang) * r)
-		var h := rng.randf_range(0.18, 0.4)
-		var lean := Vector3(cos(ang + 1.0) * 0.1, 0.0, sin(ang + 1.0) * 0.1)
-		var side := Vector3(-sin(ang), 0.0, cos(ang)) * 0.025
+		var h := rng.randf_range(0.16, 0.4)
+		var lean := Vector3(cos(ang + 0.6), 0.0, sin(ang + 0.6)) * rng.randf_range(0.05, 0.16)
+		var side := Vector3(-sin(ang), 0.0, cos(ang)) * 0.012
+		var mid := root_p + Vector3(0.0, h * 0.6, 0.0) + lean * 0.35         # Knick: der Halm biegt sich
 		var tip := root_p + Vector3(0.0, h, 0.0) + lean
 		var dark := base * 0.6
-		var light := base * 1.2
-		st.set_color(dark)
-		st.add_vertex(root_p - side)
-		st.set_color(dark)
-		st.add_vertex(root_p + side)
-		st.set_color(light)
-		st.add_vertex(tip)
+		var half := base * rng.randf_range(0.85, 1.05)
+		for v: Array in [[root_p - side, dark], [root_p + side, dark], [mid + side * 0.8, half], [root_p - side, dark], [mid + side * 0.8, half], [mid - side * 0.8, half],
+				[mid - side * 0.8, half], [mid + side * 0.8, half], [tip, base * 1.2]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
 	st.generate_normals()
 	return st.commit()
 
 
-## Ein Busch: gestauchte Kugel aus Facetten, Ränder leicht verwürfelt, oben heller.
+## Ein Busch: dunkler, weich schattierter Kern und darüber einzelne Blätter, oben heller. Die Normalen zeigen von der Mitte weg.
 static func _bush_mesh(tone: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 200 + tone
-	var base: Color = TONES[tone]
-	var rings := 4
-	var segs := 7
+	var base := (TONES[tone] as Color).srgb_to_linear()
+	var rings := 7
+	var segs := 12
 	var jitter: Array = []
 	for r in rings + 1:
 		var row: Array = []
 		for s in segs:
-			row.append(rng.randf_range(0.84, 1.12))
+			row.append(rng.randf_range(0.86, 1.06))
 		jitter.append(row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -191,31 +190,35 @@ static func _bush_mesh(tone: int) -> ArrayMesh:
 			var b := _sphere_point(r, s + 1, rings, segs, jitter)
 			var c := _sphere_point(r + 1, s, rings, segs, jitter)
 			var d := _sphere_point(r + 1, s + 1, rings, segs, jitter)
-			_facet(st, a, c, b, base, rng)
-			_facet(st, b, c, d, base, rng)
-	st.generate_normals()
+			for v: Vector3 in [a, c, b, b, c, d]:
+				_leaf_vertex(st, v, v.normalized(), base * (0.8 + 0.5 * clampf(v.y + 0.5, 0.0, 1.0)))
+	for k in 420:
+		var n := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var p := n * rng.randf_range(0.42, 0.53)
+		var side := n.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
+		var along := (n.cross(side) * 0.8 + n * rng.randf_range(0.2, 0.9)).normalized()
+		var size := rng.randf_range(0.07, 0.13)
+		var tint := base * (0.9 + 0.8 * clampf(p.y + 0.5, 0.0, 1.0)) * rng.randf_range(0.75, 1.3)
+		tint.a = 0.0                      # einzelnes Blatt, ohne gemaltes Laub (leaf.gdshader)
+		var from := p - along * size * 0.5
+		var tip := p + along * size * 0.7
+		var mid := p + n * size * 0.12
+		for v: Vector3 in [from, mid + side * size * 0.36, tip, from, tip, mid - side * size * 0.36]:
+			_leaf_vertex(st, v, n, tint)
 	return st.commit()
+
+
+static func _leaf_vertex(st: SurfaceTool, at: Vector3, n: Vector3, c: Color) -> void:
+	st.set_color(c)
+	st.set_normal(n)
+	st.add_vertex(at)
 
 
 static func _sphere_point(r: int, s: int, rings: int, segs: int, jitter: Array) -> Vector3:
 	var phi := PI * float(r) / float(rings)
-	var th := TAU * float(s) / float(segs) + (0.2 if r % 2 == 1 else 0.0)
-	var p := Vector3(sin(phi) * cos(th), cos(phi), sin(phi) * sin(th)) * 0.5
-	return p * jitter[r][s % segs]
-
-
-## Ein Dreieck, dessen Normale nach außen zeigt (von der Mitte des Busches weg), mit Farbe nach Höhe.
-static func _facet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, base: Color, rng: RandomNumberGenerator) -> void:
-	var centroid := (a + b + c) / 3.0
-	if (b - a).cross(c - a).dot(centroid) < 0.0:
-		var t := b
-		b = c
-		c = t
-	var lift := clampf((centroid.y + 0.5) / 1.0, 0.0, 1.0)
-	var col := base * (0.7 + 0.5 * lift) * rng.randf_range(0.9, 1.1)
-	for v in [a, b, c]:
-		st.set_color(col)
-		st.add_vertex(v)
+	var th := TAU * float(s % segs) / float(segs)
+	var p := Vector3(sin(phi) * cos(th), cos(phi), sin(phi) * sin(th)) * 0.45
+	return p * float(jitter[r][0 if r == 0 or r == rings else s % segs])
 
 
 ## Kreisscheibe in der Ebene (flach), für Erde unter dem Baum.

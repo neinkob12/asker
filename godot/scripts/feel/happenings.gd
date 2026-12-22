@@ -316,8 +316,11 @@ func _tick_leaving(dt: float) -> void:
 func _swap_out() -> void:
 	if _owed <= 0 or game.peds.lod == null or not game.peds.lod.pooling:
 		return
-	for ped: Pedestrian in game.peds.peds:
-		if not is_instance_valid(ped) or ped.state != Pedestrian.State.WANDER or not sys.can_take(ped):
+	for ped_v in game.peds.peds:             # erst prüfen, dann als Pedestrian lesen (freigegebene Figuren)
+		if not is_instance_valid(ped_v):
+			continue
+		var ped: Pedestrian = ped_v
+		if ped.state != Pedestrian.State.WANDER or not sys.can_take(ped):
 			continue
 		if ped.global_position.distance_to(game.player_pos()) < 45.0 and (ped.global_position.distance_to(game.player_pos()) < 22.0 or sys.in_view(ped.global_position + Vector3(0, 1, 0))):
 			continue

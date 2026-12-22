@@ -36,8 +36,8 @@ func _process(delta: float) -> void:
 		_alone = 0.0
 		return
 	var r2 := FeelBalance.COMPANY_NEAR * FeelBalance.COMPANY_NEAR
-	for ped: Pedestrian in game.peds.peds:
-		if is_instance_valid(ped) and ped.global_position.distance_squared_to(here) < r2:
+	for ped in game.peds.peds:             # ohne Typ: Schon das Zuweisen einer freigegebenen Figur an `Pedestrian` wäre ein Skriptfehler
+		if is_instance_valid(ped) and (ped as Pedestrian).global_position.distance_squared_to(here) < r2:
 			_alone = 0.0
 			return
 	_alone += FeelBalance.COMPANY_TICK
@@ -94,8 +94,11 @@ func _hidden(p: Vector3) -> bool:
 
 
 func _someone_far(here: Vector3) -> Pedestrian:
-	for ped: Pedestrian in game.peds.peds:
-		if not is_instance_valid(ped) or ped.state not in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE] or ped.role != "civil" or ped.dead \
+	for ped_v in game.peds.peds:             # erst prüfen, dann als Pedestrian lesen (freigegebene Figuren)
+		if not is_instance_valid(ped_v):
+			continue
+		var ped: Pedestrian = ped_v
+		if ped.state not in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE] or ped.role != "civil" or ped.dead \
 				or ped.is_protected() or ped.has_meta("feel") or ped.has_meta("crew") or ped.has_meta("interactable") \
 				or ped.is_in_group("customers") or ped.is_in_group("life_people") or not ped.has_meta("pool_rec"):
 			continue

@@ -12,6 +12,7 @@ var foot_l: Node3D
 var foot_r: Node3D
 var lean_deg := 18.0          # Oberkörper nach vorn
 var hip_lift := 0.0           # Hüfte zusätzlich anheben (Stehen auf dem Roller)
+var knee_out := 0.12          # Knie nach außen (Motorrad: um den Tank)
 var amount := 1.0
 var _idx: Dictionary = {}
 
@@ -56,7 +57,7 @@ func _process_modification() -> void:
 		var foot_node: Node3D = foot_l if side == "L" else foot_r
 		if foot_node != null:
 			var target := inv * foot_node.global_position + Vector3(0, ANKLE_HEIGHT, 0)
-			_ik(sk, "DEF-thigh." + side, "DEF-shin." + side, "DEF-foot." + side, target, Vector3(0.12 if side == "L" else -0.12, 0.1, 1.0))
+			_ik(sk, "DEF-thigh." + side, "DEF-shin." + side, "DEF-foot." + side, target, Vector3(knee_out if side == "L" else -knee_out, 0.1, 1.0))
 			var fi := _bone(sk, "DEF-foot." + side)
 			var gf := sk.get_bone_global_pose(fi)
 			gf.basis = sk.get_bone_global_rest(fi).basis

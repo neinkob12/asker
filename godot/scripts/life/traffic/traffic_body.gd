@@ -14,7 +14,7 @@ const TransitB := preload("res://scripts/life/transit/transit_balance.gd")
 const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
 const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7,
-	"bike": 1.75, "scooter": 1.75}
+	"minivan": 1.78, "bike": 1.75, "scooter": 1.75, "motorbike": 1.7}
 
 static var _paint_cache: Dictionary = {}
 static var _brake_mat: StandardMaterial3D
@@ -99,14 +99,14 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 	cs.position.y = height * 0.5
 	add_child(cs)
 	match v.kind:
-		"bike", "scooter":
+		"bike", "scooter", "motorbike":
 			_build_two_wheeler()
 		"bus":
 			_build_bus()
 		_:
 			_build_car()
 	_signal_materials()
-	if v.kind != "bike" and v.kind != "scooter":
+	if v.kind not in B.TWO_WHEELERS:
 		_build_signals()
 	if v.is_emergency():
 		_emergency = TrafficEmergency.new()
@@ -119,7 +119,7 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 func _build_two_wheeler() -> void:
 	_two = TwoWheeler.new()
 	add_child(_two)
-	_two.setup(veh.kind)
+	_two.setup(veh.kind, Color(0, 0, 0, 0) if veh.kind == "scooter" else veh.paint)
 	# Nur als Darstellung: keine Kollision, nicht zum Aufsteigen anbieten
 	_two.collision_layer = 0
 	_two.collision_mask = 0
@@ -252,7 +252,7 @@ func set_lod(l: int) -> void:
 # `riders` (es steht in der Gruppe `riders_handler`); ohne es bleibt alles beim Alten: kein Hinweis, die Schläge gehen durch.
 
 func has_rider() -> bool:
-	return _two != null and not rider_gone and veh != null and (veh.kind == "bike" or veh.kind == "scooter")
+	return _two != null and not rider_gone and veh != null and veh.kind in B.TWO_WHEELERS
 
 
 ## Das Zweirad als Modell samt Fahrer (für Prüfungen und für `riders`).

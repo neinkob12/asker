@@ -58,7 +58,7 @@ static func kind_of(node: Node) -> String:
 		return "parked"
 	if node.is_in_group("traffic_vehicles"):
 		var veh: Variant = node.get("veh")
-		if veh == null or String(veh.kind) in ["bike", "scooter"]:
+		if veh == null or String(veh.kind) in ["bike", "scooter", "motorbike"]:
 			return ""
 		return "bus" if String(veh.kind) == "bus" else "traffic"
 	return ""
