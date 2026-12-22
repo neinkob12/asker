@@ -77,6 +77,7 @@ var _step_dt := 1.0 / 60.0              # Länge des laufenden Schritts (ferne F
 var lod_timer := 0.0
 var _still_ticks := 0
 const FALL_LOST := -6.0                 # m/s: so schnell fällt niemand vom Bordstein oder einer Treppe
+const FALL_EVERY := 20                  # Schritte: die Suche nach der Straße ist weit draußen teuer
 const FALL_DEEP := -1.5                 # m: darunter liegt keine Straße
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
 var _vis_frame := -1
@@ -529,7 +530,7 @@ func _slide() -> void:
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-		if velocity.y < FALL_LOST and global_position.y < FALL_DEEP:
+		if velocity.y < FALL_LOST and global_position.y < FALL_DEEP and (Engine.get_physics_frames() + int(get_instance_id() % FALL_EVERY)) % FALL_EVERY == 0:
 			_catch_fall()
 	else:
 		velocity.y = -0.5

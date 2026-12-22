@@ -61,7 +61,7 @@ Anteil des Weges, um den der tragende Fuß rutscht (`film_street.gd`, ohne Bild 
 
 | Bilder je Sekunde | Losgehen, Anhalten, Umdrehen alt / neu | Schreck und Flucht alt / neu |
 |---|---|---|
-| 60 | 25 % / 1,3 % | 13 % / 3,6 % |
+| 60 | 25 % / 1,3 % | 13 % / 4 % |
 | 45 | 69 % / 7,3 % | 46 % / 3,9 % |
 | 30 | 26 % / 2,4 % | 9 % / 3,1 % |
 | 25 | 40 % / 3,4 % | 30 % / 3,9 % |
@@ -230,8 +230,8 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 ## Was noch unecht aussieht
 
 - **Alte Leute** gehen sehr gebückt; für normales Alter fehlt eine Aufnahme dazwischen.
-- **Losrennen mit Kehrtwende:** Die Aufnahme stammt aus vollem Lauf. Der Körper wird im Spiel aufgerichtet, legt sich aber noch deutlich zur Seite,
-  und die Füße rutschen dort am meisten (bis etwa 7 %).
+- **Losrennen mit Kehrtwende:** Die Aufnahme stammt aus vollem Lauf. `PedFeet._upright` richtet den Körper auf (`LEAN_MOST`), legt sich aber noch sichtbar zur Seite,
+  und die Füße rutschen dort am meisten (bis etwa 8 %).
 - **Treppen und Bordstein:** Die Füße kennen nur ebenen Boden.
 - **Kampf, Zielen, Treffer:** noch die alten Bewegungen, ohne feste Füße.
 - **Mehrfach dieselbe Person:** Wer denselben Stil hat, bewegt sich gleich; nur Takt und Größe unterscheiden sich.

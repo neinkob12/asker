@@ -119,7 +119,9 @@ Beschreibung und Übersicht aller 92 Clips: `godot/docs/animation.md`.
   Straßenboden gedrückt werden (Meldung aus `check_scenarios`, schon vorher da); `_catch_fall` holt solche Leute zurück. Der Passant unter dem
   Boden war vom Rand der künstlichen Testfläche gelaufen.
 - **`check_mocap`** las die Haltung vor der Fußschicht und zählte ohne Bild viel zu viele Bilder; jetzt misst es das, was man sieht.
-- **Neue Prüfung** `check_steps`: 89 Prüfungen.
+- **Neue Prüfung** `check_steps`: 89 Prüfungen. Die Testplatte in `check_scenarios` ist größer, dort lief sonst jemand über den Rand.
+- **Schwankt schon vorher:** `check_carjack` (Zeugen; alt 1 von 3 Läufen rot, neu 3 von 3 grün), `check_body` unter Last (zwei Physikschritte je Bild).
+- **Leistung** (ohne Grafikkarte, `perf_stress`, ms je Bild im Mittel, vorher / nachher): ruhig 12,8 / 13,1, Menge 20,8 / 21,5.
 - **Offen:** siehe „Was noch unecht aussieht“. Alles nur als Film auf leerer Fläche gesehen, keine Bildrate auf echter Grafikkarte gemessen.
 
 ## Regeln
