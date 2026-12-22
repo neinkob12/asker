@@ -149,7 +149,8 @@ Weiter nur mit `-- --anim=neu`. Beschreibung: `godot/docs/haende.md`, „Neue Be
 - **Kein Umbau:** Lenken (Fahrzeuge sind in der dritten Person, die Hände sind nicht im Bild). Der Taschendiebstahl hat keine eigene Geste.
 - **Gefunden:** Nach der letzten Schrotpatrone sprang die Linke in einem Bild 23 cm an den Vorderschaft; `check_ego` misst das jetzt.
 - **Noch unecht:** Ärmel faltet sich beim Stich ein bis zwei Bilder, Griff nach vorn zielt in die Bildmitte statt auf die Klinke, Hände verdecken
-  Schnelllader, Magazin und Schlitten oft. Nur an Bildern aus dem Testraum beurteilt, Töne nicht angehört, nicht im Spiel gespielt.
+  Schnelllader, Magazin und Schlitten oft. Beurteilt an Filmen aus dem Testraum und Standbildern aus der Severinstraße (Tag, Regennacht), Töne nicht angehört,
+  nicht im Spiel gespielt.
 - **Grün** (nach dem Zusammenführen mit main): `load_all`, `check_hands`, `check_melee_feel`, `check_together` in beiden Stilen; `check_ego`, `check_items`,
   `check_mocap`, `check_graphics`, `check_systems`, `check_melee_game`, `check_actions`, `check_actions_edge`, `check_carry`, `check_crime`, `check_arms` im
   neuen; `check_hud`, `check_riders`, `check_carjack` im alten. Angepasst: `check_hands` wartet, bis die Hand das Ding wirklich hält.

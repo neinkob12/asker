@@ -55,8 +55,8 @@ func start(what: String, dur: float) -> void:
 			var a := minf(dur * 0.24, 0.5)
 			var low := Vector3(0.07, -0.1, -0.07)
 			_keys = _raise(a, low)
-			_keys.append([a + 0.22 * minf(dur, 1.0), Vector3(-0.008, 0.012, 0.035), Vector3(4, 0, 0)])
-			_keys.append([dur - 0.3 * minf(dur, 1.0), Vector3(-0.004, 0.008, 0.03), Vector3(2, 0, 0)])
+			_keys.append([a + 0.22 * minf(dur, 1.0), Vector3(-0.008, 0.008, -0.02), Vector3(4, 0, 0)])
+			_keys.append([dur - 0.3 * minf(dur, 1.0), Vector3(-0.004, 0.004, -0.025), Vector3(2, 0, 0)])
 			_keys.append([dur, low, Vector3(-8, 6, -6)])
 			_show = [[SEEN, INF, what]]
 		"goods":

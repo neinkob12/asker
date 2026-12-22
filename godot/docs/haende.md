@@ -166,7 +166,8 @@ Die Hände eilen voraus, die Spitze schnellt erst kurz vor dem Treffer durch. Tr
   die Linke, mit zwei Händen an der Waffe niemand.
 - **Tragen und Werfen:** Schweres hängt tiefer, sackt bei jedem Schritt durch und kostet beim Heben und Werfen einen Ruck der Kamera (`effort`).
 - **Lenken:** nichts zu tun, Auto und Zweirad fahren in der dritten Person, die Hände sind dort nicht im Bild.
-- **Ansehen:** Szenen `revolver`, `mp`, `schrot`, `schlaeger`, `messer`, `eisen`, `latte`, `scherbe`, `alltag` in `film_ego.gd`.
+- **Ansehen:** Szenen `revolver`, `mp`, `schrot`, `schlaeger`, `messer`, `eisen`, `latte`, `scherbe`, `alltag`, `ziegel` in `film_ego.gd`;
+  in der echten Straße mit Licht und Regen des Spiels `tools/shot_ego_street.gd`.
 - **Noch unecht:** Beim Stich mit Messer und Flasche faltet sich der Ärmel am Ellbogen für ein bis zwei Bilder sichtbar. Der Griff nach vorn zielt
   in die Bildmitte, nicht auf die Klinke. Beim Laden des Revolvers verdeckt die Hand den Schnelllader fast ganz.
 
