@@ -70,7 +70,7 @@ func way() -> PackedVector3Array:
 	var d := p(s["dir"])
 	var out := PackedVector3Array([top - d * 7.0, top - d * 3.0, top, p(s["end"]), p(n["passA"]), p(n["inA"]), p(n["east"]), p(n["midE"])])
 	for e: Dictionary in st.data["escalators"]:
-		if bool(e["down"]) and p(e["top"]).distance_to(p(b["top"])) < 6.0:
+		if bool(e["down"]) and p(e["dir"]).dot(p(b["foot"]) - p(b["top"])) > 0.0:
 			var ed := p(e["dir"])
 			out.append_array([p(e["top"]) - ed * 1.8, p(e["top"]), p(e["bottom"]), p(e["bottom"]) + ed * 1.5])
 	out.append_array([st.at(-2.6, st.data["levels"]["platform"], -3.4), st.at(22.0, st.data["levels"]["platform"], -3.4)])
@@ -136,6 +136,7 @@ func _stills(dir: String) -> void:
 		"01_strasse": [top - d * 5.2 + d.cross(Vector3.UP) * 0.5 + up, foot + Vector3(0, 2.6, 0)],
 		"02_oben": [top - d * 1.2 + up, foot + Vector3(0, 0.6, 0)],
 		"03_mitte": [p(s["mid"]) - d * 0.5 + up, foot + d * 8.0 + Vector3(0, 1.4, 0)],
+		"03b_stufen": [p(s["mid"]) + up, p(s["mid"]) + d * 2.0 + Vector3(0, -1.0, 0)],
 		"04_hoch": [foot + d * 1.6 + up, top - d * 3.0 + Vector3(0, 1.6, 0)],
 		"05_gang": [p(n["passA"]) + up, p(n["east"]) + Vector3(0, 1.4, 0)],
 		"06_halle": [st.at(-46.0, hall, -3.6) + up, st.at(-10.0, hall, 1.0) + Vector3(0, 1.3, 0)],

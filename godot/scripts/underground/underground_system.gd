@@ -9,7 +9,7 @@ const SHOW_DIST := 46.0                   # so nah an einem Eingang ist die Stat
 const STAIR_DIST := 130.0                 # so weit sieht man die obersten Stufen
 const CITY_UP := -2.3                     # höher als das (Auge) kann man die Stadt sehen
 const PASS_VIEW := 7.0                    # so weit hinter dem Fuß der Treppe sieht man noch hinaus
-const PEOPLE_DIST := 60.0
+const PEOPLE_DIST := 35.0
 const LINK_COST := 14.0                   # Umweg unter der Erde lohnt nur, wer auch dorthin will
 
 var game: Node

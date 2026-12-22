@@ -244,6 +244,7 @@ func _part_leute() -> void:
 				done[1] = true
 	ok(done[0] and done[1] and p.stats["down"] > 0 and p.stats["up"] > 0, "beide kommen an (%.0f s; %s)" % [t, p.stats])
 	ok(low > float(st.data["levels"]["platform"]) - 0.3, "niemand sinkt ein (%.2f)" % low)
+	ok(p.stats["freed"] <= 1, "niemand kommt vom Weg ab (%d)" % p.stats["freed"])
 	ok(p.recs.size() >= 4, "%d Leute in der Station" % p.recs.size())
 
 

@@ -206,9 +206,9 @@ def flight(f, half, s0, y0, n, color_a, color_b, out=1.0):
         a, b = f.p3(s, y, -half * out), f.p3(s, y, half * out)
         c, d = f.p3(s, y + RISE, half * out), f.p3(s, y + RISE, -half * out)
         k.quad(a, b, c, d, GRANITE, color_b, res=0.2)
+        r0, r1 = sorted((s, e))
+        k.flat(box(r0, -half, r1, half), f, y, True, GRANITE, color_a, res=0.2)          # auch vor der letzten Stufe, sonst klafft dort ein Spalt
         if i < n - 1:
-            r0, r1 = sorted((s, e))
-            k.flat(box(r0, -half, r1, half), f, y, True, GRANITE, color_a, res=0.2)
             # helle Kante vorn
             t0, t1 = sorted((e - out * 0.05, e))
             k.flat(box(t0, -half, t1, half), f, y + 0.004, True, PAINT, PALE, res=0.4)

@@ -19,6 +19,7 @@ void vertex() {
 
 void fragment() {
 	float rille = smoothstep(0.25, 0.6, abs(fract(loc.z * 55.0) - 0.5) * 2.0);
+	rille = mix(rille, 0.56, smoothstep(0.25, 0.7, fwidth(loc.z * 55.0)));      // in der Ferne ruhige Fläche statt Flimmern
 	vec3 col = mix(vec3(0.05), vec3(0.3, 0.31, 0.32), rille);
 	float rand = step(0.17, abs(loc.x)) * step(0.5, nn.y);
 	col = mix(col, vec3(0.62, 0.44, 0.06), rand * 0.8);

@@ -7,6 +7,7 @@ extends Node
 const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 const MAX := 11
 const BY_HOUR := [[0.0, 4], [5.0, 6], [7.0, 11], [10.0, 8], [16.0, 11], [20.0, 7], [23.0, 5]]
+const ABOVE := 3                          # so viele sind unten, solange der Spieler oben ist
 const WAIT := Vector2(35.0, 130.0)
 const LANE := 3.42                        # Gehlinie neben den Treppenblöcken
 const LEG := 22.0                         # so lang ist ein Wegstück höchstens (ein Auftrag der Figur endet nach 30 s)
@@ -228,7 +229,7 @@ func tick(delta: float, active: bool) -> void:
 				ped.queue_free()
 				recs.remove_at(i)
 			continue
-		if not (ped.state in [Pedestrian.State.ORDER, Pedestrian.State.STAND, Pedestrian.State.PAUSE]):
+		if not (ped.state in [Pedestrian.State.ORDER, Pedestrian.State.STAND, Pedestrian.State.PAUSE, Pedestrian.State.WANDER]):
 			r["mode"] = "gone"                     # Schreck, Treffer, Flucht: ab jetzt frei; weg, wenn niemand hinsieht
 			r["t"] = 0.0
 			_release(r)
@@ -238,6 +239,10 @@ func tick(delta: float, active: bool) -> void:
 				r["mode"] = "up"
 				r["legs"] = legs_of(route(_rng.randi_range(0, 1), r["spot"], r["side"], true))
 				_start_leg(r)
+			elif ped.state == Pedestrian.State.WANDER:      # Weg oder Handgriff zu Ende: nicht losschlendern, weiter warten
+				var waited := float(r["t"])
+				_wait(r)
+				r["t"] = waited
 			continue
 		if ped.state != Pedestrian.State.ORDER:
 			if (r["legs"] as Array).is_empty():
@@ -284,7 +289,8 @@ func tick(delta: float, active: bool) -> void:
 	for r: Dictionary in recs:
 		if r["mode"] != "gone":
 			here += 1
-	if here < mini(_want(), MAX) and recs.size() < MAX + 4:
-		var cam := get_viewport().get_camera_3d()
-		var below := cam != null and WorldDepth.is_below(cam.global_position)
+	var cam := get_viewport().get_camera_3d()
+	var below := cam != null and WorldDepth.is_below(cam.global_position)
+	# Solange der Spieler oben ist, reichen ein paar: Sie kosten Rechenzeit, und unten füllt es sich, bevor er am Bahnsteig ist
+	if here < (mini(_want(), MAX) if below else ABOVE) and recs.size() < MAX + 4:
 		add("wait" if not below or _rng.randf() < 0.35 else ("down" if _rng.randf() < 0.7 else "up"))
