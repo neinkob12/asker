@@ -299,14 +299,26 @@ func _run() -> void:
 		pl.head.rotation.x = 0.0
 		await frames(15)
 		_hold(ped)
+		_make_room(ped)
+		await frames(1)
 		EV.clear_history()
 		ped.health = 100.0
 		carry.throw_now(1.2)
 		var fell := false
+		var on_ped := 0
+		var others := 0
 		for i in 60:
+			if ped.health >= 100.0:
+				_hold(ped)                       # bis zum Treffer bleibt sie stehen, auch wenn ein anderes System sie losschickt
 			await frames(1)
 			fell = fell or ped.state == PedClass.State.RAGDOLL
-		ok(ped.health < 100.0 and EV.count("throwable_hit") == 1 and EV.count("crime") >= 1, "%s trifft: Gesundheit %.0f, Zeugen erfahren davon" % [spec[0], ped.health])
+		for e in EV.history:
+			if e[0] == "throwable_hit":
+				if e[1].get("ped") == ped:
+					on_ped += 1
+				else:
+					others += 1
+		ok(ped.health < 100.0 and on_ped == 1 and EV.count("crime") >= 1, "%s trifft: Gesundheit %.0f, Zeugen erfahren davon (Treffer an ihr %d, an anderen %d)" % [spec[0], ped.health, on_ped, others])
 		ok(fell == bool(spec[1]), "%s: %s" % [spec[0], "wirft um" if spec[1] else "wirft nicht um"])
 		b.queue_free()
 	await _reset()
@@ -404,11 +416,22 @@ func _weapons() -> void:
 func _victim(dist: float):
 	var fwd: Vector3 = -pl.global_transform.basis.z
 	for n in get_nodes_in_group("pedestrians"):
-		if n is CharacterBody3D and not n.dead and n.role == "civil" and not n.is_in_group("clerks") and not n.is_protected() and n.state != PedClass.State.RAGDOLL and n.state != PedClass.State.KO:
+		if n is CharacterBody3D and not n.dead and n.role == "civil" and not n.is_in_group("clerks") and not n.is_protected() and n.state in [PedClass.State.WANDER, PedClass.State.PAUSE, PedClass.State.STAND]:
 			n.global_position = pl.global_position + fwd * dist
 			_hold(n)
 			return n
 	return null
+
+
+## Freie Bahn: Umstehende (auch das Opfer des vorigen Wurfs) stellen sich zehn Meter hinter den Spieler, sonst fängt eine andere
+## Figur den Wurf ab oder bekommt den Abpraller mit.
+func _make_room(ped) -> void:
+	var back: Vector3 = pl.global_transform.basis.z
+	var i := 0
+	for n in get_nodes_in_group("pedestrians"):
+		if n is CharacterBody3D and n != ped and not n.dead and n.global_position.distance_to(ped.global_position) < 7.0:
+			n.global_position = pl.global_position + back * 10.0 + pl.global_transform.basis.x * (0.9 * i - 4.0)
+			i += 1
 
 
 func _hold(p) -> void:
