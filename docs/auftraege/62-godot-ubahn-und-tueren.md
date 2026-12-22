@@ -65,7 +65,18 @@ und Licht richten sich danach (Pilzstützen mit Leuchtring, Lochdecke, Milchglas
 - **Eingänge:** beide Treppen und der Aufzug im Glaspavillon. Weitere Treppen gibt es nicht, oben ist dafür kein Platz ohne Umbau des Kreisels.
 - **Beim Einhängen gefunden:** Autos „überfuhren“ Leute zehn Meter unter der Straße, Schreck und Zeugen reichten durch die Decke. Jetzt getrennt.
 
-{{ZAHLEN}}
+**Leistung** (Rechner ohne Grafikkarte, also keine Bildrate; `census.gd` und `perf_stress.gd`, vorher `48033b1`):
+
+| Standort | Dreiecke im Bild vorher → nachher | Zeichenaufrufe vorher → nachher |
+|---|---|---|
+| Platz am Tor | 0,43 → 0,45 Mio. | 1373 → 1383 |
+| Straße mit Läden | 0,51 → 0,54 Mio. | 1251 → 1277 |
+| Haltestelle | 0,39 → 0,33 Mio. (schwankt mit den Leuten) | 736 → 697 |
+| U-Bahn Halle | neu: 0,11 Mio. | 133 |
+| U-Bahn Bahnsteig | neu: 0,08 Mio. | 120 |
+
+Rechenzeit je Bild (Mittel): ruhig 8,2 → 7,5 ms, Menge 15,8 → 12,3 ms, Stau 17,7 → 13,7 ms. Das ist Messstreuung, keine Verbesserung: Es ist nur nichts
+langsamer geworden. Speicher 487 → 550 MB.
 
 **Offen und ehrlich:** nur Standbilder und ein gerechneter Film gesehen, keine Bildrate, Klang nur gemessen, nicht gehört. Die Straßentreppen haben
 keine Rolltreppe daneben (in echt schon), sie sind dafür mit 2,6 m zu schmal.
