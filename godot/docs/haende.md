@@ -321,7 +321,10 @@ Bilder in `docs/bilder/haende-griffe/`: `griffe.png` (Ego-Sicht), `griffe-hilfsl
 
 Offen und ehrlich: Alles ist an Standbildern über Software-Vulkan beurteilt, nichts im laufenden Spiel. Der Daumen liegt an den
 dicken Griffen 1 bis 1,5 cm neben seinem Ziel. Die linke Hand am Revolver streckt den Zeigefinger nach vorn unter den Bügel, statt
-ihn mit herumzulegen. Am Schläger liegen drei von fünf Kuppen an, die anderen beiden halten 1 cm Abstand. Der Stil `klassik` nutzt
+ihn mit herumzulegen. **Revolver neu gegriffen (22.12.2026, Rückmeldung des Spielers aus dem Spiel):** Der rechte Daumen lag gestreckt wie
+ein Brett bis vor die Trommel, und in der Lücke hinter dem Griff sah man die Finger der Linken als Leiter. Jetzt sitzt die Rechte hinter dem
+Griff, ihr Daumen ist gebeugt, der Ballen der Linken schließt die linke Seite, und beim Zielen steht die Waffe 7 cm weiter vorn. Gilt in beiden
+Stilen (alt und neu). Ansehen: `shot_ego_street.gd -- --nur=revolver`. Am Schläger liegen drei von fünf Kuppen an, die anderen beiden halten 1 cm Abstand. Der Stil `klassik` nutzt
 dieselben Griffe, ist aber nicht darauf abgestimmt (`check_hands -- --haende=klassik` lässt den Abschnitt „Griffe“ aus und sagt das).
 Im Visier der Schrotflinte sieht man von hinten auf den Schaft; näher heran sprengt das Handgelenk seinen Kegel um 17 bis 26°.
 

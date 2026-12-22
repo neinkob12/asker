@@ -8,6 +8,7 @@ const TO := Vector3(-34.5, 1.5, -104.0)
 const DT := 1.0 / 60.0
 ## Name -> [Waffe, Handlung, Sekunden danach]
 const SHOTS := {
+	"revolver": ["revolver", "", 0.0], "revolver_ziel": ["revolver", "ziel", 1.0], "revolver_schuss": ["revolver", "schuss", 0.1],
 	"pistole": ["pistol", "", 0.0], "pistole_laden": ["pistol", "laden:1.6", 0.72], "revolver_laden": ["revolver", "laden:3.1", 1.2], "mp_laden": ["smg", "laden:2.1", 0.8],
 	"schrot": ["shotgun", "", 0.0], "schrot_laden": ["shotgun", "laden:0.55", 0.3], "schlaeger": ["bat", "", 0.0], "schlaeger_hieb": ["bat", "hieb", 0.24],
 	"messer_hieb": ["knife", "hieb", 0.14], "faust": ["", "schlag", 0.12], "handy": ["", "handy", 0.8], "joint": ["", "joint", 1.5], "handel": ["", "geben", 0.55], "greifen": ["", "greifen", 0.2],
@@ -59,7 +60,10 @@ func _run() -> void:
 		await process_frame
 	var h: Node3D = pl.hands
 	h.variation = false
+	var fov: float = pl.camera.fov
 	for id: String in SHOTS:
+		if opts.has("nur") and not id.begins_with(String(opts["nur"])):
+			continue
 		var s: Array = SHOTS[id]
 		h.set_weapon(s[0])
 		for i in 420 if s[0] == "" else 90:
@@ -67,6 +71,10 @@ func _run() -> void:
 		var act := String(s[1])
 		match act.get_slice(":", 0):
 			"hieb": h.swing("")
+			"schuss": h.fire_kick(0.055)
+			"ziel":
+				h.aim_amount = 1.0
+				pl.camera.fov = 56.0
 			"schlag": h.punch(1)
 			"handy": h.start_phone()
 			"joint": h.start_joint(3.2)
@@ -83,6 +91,8 @@ func _run() -> void:
 		root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, id])
 		root.get_viewport().disable_3d = true
 		h.reload_progress = -1.0
+		h.aim_amount = 0.0
+		pl.camera.fov = fov
 		if act == "handy":
 			h.stop_phone()
 		print("Bild ", id)
