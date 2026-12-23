@@ -94,7 +94,8 @@ springt heraus), holt Bündel für Bündel heraus und legt sie vor dich auf die 
 * Drehen nur mit `_turn` (einmal je Bild), sonst rutschen die Füße unter 60 Bildern je Sekunde.
 
 Prüfung: `check_robbery.gd` (`--nur=raeume|ablauf|weite|strasse`, `--teil=1/3`, mit `--fixed-fps 30`, `45` und `60`): Hand höchstens 30 mm neben Lade, Geld und Theke
-(verschiedene Körpergrößen 40 mm), Füße, Zeit, Abbruch zu jedem Zeitpunkt. Filme ohne Stadt: `film_robbery.gd` (`--laden=`, `--blick=`, `--hand=pistol`).
+(verschiedene Körpergrößen 40 mm), Füße, Zeit, Abbruch zu jedem Zeitpunkt. Filme ohne Stadt: `film_robbery.gd` (`--laden=`, `--blick=`, `--hand=pistol`),
+im laufenden Spiel `film_robbery_live.gd`.
 
 ## Die Pistole in der Hand (`hands.gd`)
 

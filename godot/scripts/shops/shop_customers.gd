@@ -400,7 +400,7 @@ func _wander(rec: Dictionary) -> void:
 func _route(ped: Node3D, world: Vector3) -> PackedVector3Array:
 	var pts := PackedVector3Array()
 	if grid != null:
-		pts = grid.path(ped.get_world_3d().direct_space_state, to_room(ped.global_position), to_room(world), world.y)
+		pts = grid.path(ped.get_world_3d().direct_space_state, to_room(ped.global_position), to_room(world), world.y, to_room(_player_pos()))
 	if pts.is_empty():
 		pts = PackedVector3Array([world])
 	return pts

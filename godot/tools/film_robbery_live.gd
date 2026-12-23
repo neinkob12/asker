@@ -18,7 +18,6 @@ func _aim(pl: Node3D, at: Vector3) -> void:
 
 
 func _initialize() -> void:
-	RenderingServer.render_loop_enabled = false
 	var gs := root.get_node("GameState")
 	gs.save_path = "user://film_robbery_%d.json" % OS.get_process_id()
 	gs.autosave_enabled = false
@@ -34,13 +33,18 @@ func _initialize() -> void:
 	var shops: Node = main.systems["shops"]
 	var crime: Node = main.systems["crime"]
 	var r = shops.rooms[_arg("laden", "chlodwigplatz-9-kiosk")]
-	pl.global_position = r.door_at(-1.0) + Vector3(0, 0.1, 0)
+	pl.global_position = r.door_at(2.5) + Vector3(0, 0.1, 0)      # von der Straße, bis der Raum steht, dann hinein
 	pl.rotation.y = r.global_rotation.y
 	var n := 0
-	while (not r.is_up() or shops.current_shop() == null or shops.current_shop().clerk == null) and n < 900:
+	while not r.is_up() and n < 900:
 		await process_frame
 		n += 1
-	var clerk: Node3D = shops.current_shop().clerk
+	pl.global_position = r.door_at(-1.0) + Vector3(0, 0.1, 0)
+	while (shops.current_shop() == null or not is_instance_valid(r.place.clerk)) and n < 1200:
+		await process_frame
+		n += 1
+	print("Raum steht: ", r.is_up(), ", im Laden: ", shops.current_shop() != null)
+	var clerk: Node3D = r.place.clerk
 	var spot: Dictionary = clerk.get_meta("till", {})
 	var room := clerk.get_parent() as Node3D
 	var pad: Vector3 = room.global_transform * ((spot["pads"][0] as Array)[0] as Vector3)
@@ -50,6 +54,7 @@ func _initialize() -> void:
 		await process_frame
 	crime.armory.give("pistol")
 	crime.armory.draw("pistol")
+	RenderingServer.render_loop_enabled = false      # ab hier nur die Bilder, die gespeichert werden
 	var dir := _arg("out", "/tmp")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var every := int(_arg("dichte", "36"))
@@ -60,7 +65,7 @@ func _initialize() -> void:
 		if began < 0 and crime.robbery.active:
 			began = f
 			print("Überfall läuft ab ", f / 60.0, " s, Kasse: ", crime.robbery.act.has_till, ", Charakter ", crime.robbery.act.temper)
-		if f % every == 0:
+		if f % every == 0 and DisplayServer.get_name() != "headless":
 			RenderingServer.render_loop_enabled = true
 			await process_frame
 			await RenderingServer.frame_post_draw
