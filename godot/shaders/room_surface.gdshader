@@ -177,7 +177,7 @@ void fragment() {
 			float k = abs(vnoise(uv * vec2(2.0, 1.3) + 40.0) - 0.5);
 			float kratz = (1.0 - smoothstep(0.0, 0.012, k)) * step(0.62, vnoise(uv * 1.7 + 60.0)) * f_grain;
 			if (pattern == 7) {
-				float alt = smoothstep(0.70, 0.9, vnoise(uv * 0.8 + 9.0));       // Wasserfleck in der Deckenplatte
+				float alt = 0.45 * smoothstep(0.80, 0.95, vnoise(uv * 0.8 + 9.0));       // Wasserfleck in der Deckenplatte
 				col *= mix(vec3(1.0), vec3(0.93, 0.87, 0.76), alt);
 			} else {
 				col *= (1.0 - 0.13 * weg) * (1.0 - 0.30 * fleck) * (1.0 + 0.16 * kratz);
@@ -188,7 +188,7 @@ void fragment() {
 			float tritt = smoothstep(0.30, 0.0, v_world.y) * smoothstep(0.45, 0.8, vnoise(uv * vec2(3.0, 6.0)));
 			float gilb = smoothstep(1.6, 2.9, v_world.y) * (0.4 + 0.6 * vnoise(uv * 0.9 + 30.0));
 			float lauf = smoothstep(0.74, 0.92, vnoise(vec2(uv.x * 5.0, uv.y * 0.35) + 70.0));
-			col *= (1.0 - 0.32 * tritt) * mix(vec3(1.0), vec3(0.95, 0.90, 0.79), gilb) * (1.0 - 0.07 * lauf);
+			col *= (1.0 - 0.26 * tritt) * mix(vec3(1.0), vec3(0.97, 0.94, 0.87), gilb) * (1.0 - 0.07 * lauf);
 			float stoss = smoothstep(0.87, 0.93, vnoise(uv * vec2(4.0, 7.0) + 90.0)) * smoothstep(1.3, 0.5, v_world.y) * f_grain;
 			col = mix(col, col * 1.25 + 0.04, stoss * 0.6);
 		}
