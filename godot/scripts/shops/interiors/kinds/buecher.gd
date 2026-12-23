@@ -33,7 +33,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.register(reg)
 	m.put("lesezeichen", Vector3(-0.55, 1.0, cz + 0.16), 0.12)
 	m.put("buchstapel_%d" % (rng.randi() % 6), Vector3(-0.42, 1.0, cz - 0.14), 0.3)
-	m.put("buch_offen", Vector3(0.12, 1.0, cz - 0.12), PI + 0.15)
 	m.put("buchtuete", Vector3(1.05, 1.0, cz - 0.18), 0.5, {"scale": 0.9})
 
 	# Regale: linke Wand durchgehend, Rückwand links
