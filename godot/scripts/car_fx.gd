@@ -569,6 +569,7 @@ static var _haze_mat: ShaderMaterial
 static func haze_material() -> ShaderMaterial:
 	if _haze_mat == null:
 		_haze_mat = _shader_mat("fire_haze")
+		_haze_mat.render_priority = -20           # vor Rauch und Flammen: Das Flimmern zeigt nur, was dahinter fest steht, und stanzte sonst ein Loch in den Rauch
 	return _haze_mat
 
 

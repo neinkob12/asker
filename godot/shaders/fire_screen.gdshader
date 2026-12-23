@@ -1,18 +1,35 @@
-// Flammen am Bildrand (Auftrag 66): der Spieler steht im Feuer oder seine Kleidung brennt.
+// Flammen am Bildrand (Auftrag 66): der Spieler steht im Feuer oder seine Kleidung brennt. Dieselbe Gassimulation wie bei allen Flammen
+// (`tools/sim_fire.py`), ein paar Karten groß und unscharf am unteren Rand und an den Seiten, die Mitte bleibt frei.
 shader_type canvas_item;
+render_mode blend_premul_alpha;
 
-uniform sampler2D noise : filter_linear, repeat_enable;
+uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
 uniform float amount = 0.0;
 
+vec4 card(vec2 p, float mid, float width, float height, float seed) {
+	vec2 uv = vec2((p.x - mid) / width + 0.5, (p.y - 1.04) / height + 1.0);
+	if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) {
+		return vec4(0.0);
+	}
+	float f = mod(TIME * 34.0 + seed * 64.0, 64.0);
+	float i = floor(f);
+	float j = mod(i + 1.0, 64.0);
+	uv = clamp(uv, 0.004, 0.996);
+	vec4 a = textureLod(sheet, (vec2(mod(i, 8.0), floor(i / 8.0)) + uv) / 8.0, 1.0);
+	vec4 b = textureLod(sheet, (vec2(mod(j, 8.0), floor(j / 8.0)) + uv) / 8.0, 1.0);
+	return mix(a, b, fract(f)) * smoothstep(0.0, 0.25, uv.x) * smoothstep(1.0, 0.75, uv.x) * smoothstep(0.0, 0.55, uv.y);
+}
+
 void fragment() {
-	vec2 p = UV;
-	float n = texture(noise, vec2(p.x * 1.3, p.y * 0.8 + TIME * 0.75)).r * 0.6 + texture(noise, vec2(p.x * 2.9 + 0.4, p.y * 1.7 + TIME * 1.35)).r * 0.4;
-	float edge = max(1.0 - p.y, 0.0);
-	float side = abs(p.x - 0.5) * 2.0;
-	float low = smoothstep(0.30, 0.0, edge + (1.0 - side) * 0.10);           // unten am meisten, an den Seiten hoch
-	float rim = smoothstep(0.80, 1.05, side) * smoothstep(1.0, 0.25, edge);
-	float f = smoothstep(0.72, 1.25, n + (low * 0.62 + rim * 0.5) * amount) * smoothstep(0.0, 0.25, low + rim);
-	vec3 c = mix(vec3(0.75, 0.13, 0.01), vec3(1.0, 0.62, 0.18), smoothstep(0.25, 0.9, f));
-	float red = (0.05 + 0.10 * low) * amount;
-	COLOR = vec4(mix(vec3(0.9, 0.22, 0.03), c, clamp(f * 2.0, 0.0, 1.0)), clamp(f * 0.75 + red, 0.0, 0.7));
+	vec4 sum = vec4(0.0);
+	for (int k = 0; k < 6; k++) {
+		float s = float(k);
+		float mid = -0.02 + s * 0.208;
+		float tall = mix(0.34, 1.0, pow(abs(mid - 0.5) * 2.0, 1.6)) * amount;       // an den Seiten hoch, in der Mitte niedrig
+		vec4 c = card(UV, mid, 0.44, max(tall, 0.01) * 1.25, fract(s * 0.37 + 0.11));
+		sum = c + sum * (1.0 - c.a * 0.6);
+	}
+	vec3 light = sum.rgb * sum.rgb * 2.4;
+	float low = smoothstep(0.55, 0.0, 1.0 - UV.y) * amount;
+	COLOR = vec4(min(light, vec3(1.0)) * 0.85 + vec3(0.16, 0.045, 0.008) * low, min(sum.a * sum.a * 0.5, 0.6) * step(0.001, amount));
 }

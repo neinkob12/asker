@@ -132,7 +132,7 @@ func begin_flee(shots: bool) -> void:
 		if mocap_speed > 0.0:
 			var flail := kind == "Run_Flail"
 			panic_stride = float(((MocapStyle.library() if flail else LIB).get_meta("stride") as Dictionary)["Run_Panic" if flail else kind])
-			if wild:
+			if flail:
 				(_nodes["panic"] as AnimationNodeAnimation).animation = &"mocap/Run_Panic"
 	panic_want = 1.0
 	panic_left = rng.randf_range(FiguresBalance.PANIC_MIN, FiguresBalance.PANIC_MAX)

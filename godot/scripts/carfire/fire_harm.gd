@@ -40,7 +40,7 @@ func setup(g: Node) -> void:
 	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://shaders/fire_screen.gdshader")
-	_mat.set_shader_parameter("noise", CarFx.fire_noise())
+	_mat.set_shader_parameter("sheet", preload("res://assets/fire/flamme.png"))
 	_rect.material = _mat
 	_rect.visible = false
 	layer.add_child(_rect)

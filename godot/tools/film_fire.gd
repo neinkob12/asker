@@ -34,6 +34,8 @@ func _initialize() -> void:
 			await _flammen()
 		"knall":
 			await _knall()
+		"bus":
+			await _bus()
 		"wrack":
 			await _wrack()
 		"person":
@@ -157,6 +159,24 @@ func _flammen() -> void:
 	_view(Vector3(-4.6, 1.75, -5.6), Vector3(0.2, 1.0, 0))
 	await _snap()
 	await _go(60 * 10)
+	await _snap()
+
+
+func _bus() -> void:
+	var bus = load("res://scripts/carfire/burning_bus.gd").new()
+	bus.setup({"hl": 6.0, "hw": 1.28, "model": "bus_solo", "paint": Color(0.75, 0.74, 0.7)})
+	root.add_child(bus)
+	_view(Vector3(-8.5, 2.6, 10.5), Vector3(0, 1.8, 1.5), 60.0)
+	bus.ignite()
+	for s: int in [120, 200, 200]:
+		await _go(s)
+		await _snap()
+	while not bus.has_exploded:
+		await _go(1)
+	for s: int in [6, 14, 24, 14, 20, 40, 90, 120]:
+		await _go(s)
+		await _snap()
+	_view(Vector3(-6.0, 2.2, 6.5), Vector3(0, 1.4, 1.0), 65.0)
 	await _snap()
 
 

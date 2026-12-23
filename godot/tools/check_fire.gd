@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Feuer und Explosionen (Auftrag 66, docs/autobrand.md), ohne die Stadt:
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_fire.gd [-- --nur=hitze|deckung|zerfall|brand|personen|loeschen|regeln]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_fire.gd [-- --nur=hitze|deckung|zerfall|brand|personen|loeschen|bus|regeln]
 ## Schaden nach Abstand, Wand als Deckung, das Auto brennt sichtbar ab und zerfällt in mehreren Knallen, jedes Modell explodiert, Leute fangen
 ## Feuer, rennen und wälzen sich, Löschen hält die Zündschnur an, jedes Automodell lässt sich zerlegen.
 
@@ -41,7 +41,7 @@ func _run() -> void:
 	harm = load("res://scripts/carfire/fire_harm.gd").new()
 	lab.game.add_child(harm)
 	harm.setup(lab.game)
-	for t: Array in [["regeln", _rules], ["hitze", _heat], ["deckung", _cover], ["brand", _burns], ["zerfall", _falls_apart], ["personen", _people], ["loeschen", _douse]]:
+	for t: Array in [["regeln", _rules], ["hitze", _heat], ["deckung", _cover], ["brand", _burns], ["zerfall", _falls_apart], ["personen", _people], ["loeschen", _douse], ["bus", _bus]]:
 		if only == "" or only == t[0]:
 			print("— ", t[0])
 			await (t[1] as Callable).call()
@@ -167,8 +167,10 @@ func _cover() -> void:
 ## Am brennenden Auto passiert etwas, lange vor dem Knall, und zwar von vorn nach hinten.
 func _burns() -> void:
 	var v = _car(Vector3.ZERO)
+	var crashed = _car(Vector3(30, 0, 0), "kombi")
 	await _wait(0.4)
 	v.ignite(true)
+	crashed.ignite(false)                      # so zündet ein Unfall: früher blieb es dann manchmal beim Rauch
 	var reach: Array = []
 	var tires: Array = []
 	var panes := -1.0
@@ -188,6 +190,8 @@ func _burns() -> void:
 	for i in range(1, reach.size()):
 		grows = grows and reach[i] >= reach[i - 1]
 	ok(grows and reach[1] > 0.5 and reach[1] < v.size.z * 0.5 and reach[-1] > v.size.z * 0.8, "der Lack verbrennt nach und nach (%s m)" % [reach.map(func(r: float) -> float: return snappedf(r, 0.1))])
+	await _wait(0.3)
+	ok(crashed.has_exploded, "auch nach einem Unfall")
 	ok(panes > 1.0 and panes < 7.0, "die erste Scheibe platzt nach %.1f s" % panes)
 	ok(tires.size() >= 2 and v.wheel_specs[tires[0]]["steer"], "%d Reifen platzen vor dem Knall, vorn zuerst" % tires.size())
 
@@ -241,12 +245,16 @@ func _people() -> void:
 	await _clean()
 	var near = await _ped(Vector3(3.0, 0, 0))
 	var q = await _ped(Vector3(5.2, 0, 40))
+	var cop = await _ped(Vector3(-3.5, 0, 0))
+	cop.role = "officer"                       # gehorcht sonst nur der Streife
 	var v = _car(Vector3.ZERO)
 	await _wait(0.4)
 	v.ignite(true)
 	await _wait(5.0)
+	var stood: float = cop.global_position.length()
+	await _wait(2.6)
+	ok(cop.global_position.length() > stood + 3.0 and cop.global_position.length() > F.BLAST_HURT, "Beamte treten vor dem Knall zurück (%.1f m → %.1f m)" % [stood, cop.global_position.length()])
 	ok(near.global_position.distance_to(v.global_position) > 5.0, "wer daneben stand, hält Abstand (%.1f m)" % near.global_position.distance_to(v.global_position))
-	print("    Person bei %s, Auto bei %s" % [near.global_position, v.global_position])
 	q.global_position = Vector3(5.2, 0, 0)
 	var h: float = q.health
 	v._explode()
@@ -281,3 +289,24 @@ func _douse() -> void:
 		w.fire.douse(1.0)
 	await _wait(F.RELIGHT_AFTER + 1.0)
 	ok(is_instance_valid(w.fire) and w.fire.state == "burning", "zu früh aufgehört: die Glut entzündet sich wieder")
+
+
+func _bus() -> void:
+	for kinds: Array in W.BUS_BLASTS:
+		ok(not kinds.is_empty(), "Bus: zu diesem Knall lösen sich %s" % ", ".join(kinds))
+	var bus = load("res://scripts/carfire/burning_bus.gd").new()
+	bus.setup({"hl": 6.0, "hw": 1.28, "model": "bus_solo", "paint": Color(0.75, 0.74, 0.7)})
+	root.add_child(bus)
+	bus.ignite()
+	var t := 0.0
+	while not bus.has_exploded and t < 16.0:
+		await physics_frame
+		t += 1.0 / fps
+	ok(absf(t - PhysicsBalance.EXPLODE_DELAY * 1.4) < 0.5, "der Bus explodiert nach %.1f s" % t)
+	await _wait(5.0)
+	var want := 0
+	for kinds: Array in W.BUS_BLASTS:
+		want += kinds.size()
+	var n := get_node_count_in_group("car_parts")
+	ok(n >= want - 1, "%d Bleche sind abgerissen (Regeln: %d)" % [n, want])
+	bus.queue_free()

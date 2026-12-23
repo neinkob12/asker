@@ -20,6 +20,8 @@ var _mesh: MeshInstance3D
 var _skin: ShaderMaterial
 var _blast := 0                         # die Knalle nacheinander (Ablauf wie beim Auto, `WreckBalance.BLASTS`)
 var _since := 0.0
+var _wreck: BusWreck
+var _paint := Color(0.5, 0.5, 0.5)
 
 
 func setup(info: Dictionary) -> void:
@@ -43,6 +45,8 @@ func setup(info: Dictionary) -> void:
 	_mesh.mesh = mesh
 	TrafficBody._paint_surfaces(_mesh, info["paint"])
 	add_child(_mesh)
+	if info["paint"] is Color:
+		_paint = info["paint"]
 
 
 ## Der Motor eines Busses sitzt hinten.
@@ -66,7 +70,9 @@ func _physics_process(delta: float) -> void:
 		while _blast < W.BLASTS.size() and _since >= float(W.BLASTS[_blast]["after"]):
 			if _blast > 0:                          # der erste ist `_explode`
 				var b: Dictionary = W.BLASTS[_blast]
-				CarFx.boom(get_parent(), global_transform * Vector3(0, 1.4, -hl * 0.7 * float(b["z"])), float(b["size"]) * B.BUS_SCALE)
+				var at := global_transform * Vector3(0, 1.4, -hl * 0.7 * float(b["z"]))
+				CarFx.boom(get_parent(), at, float(b["size"]) * B.BUS_SCALE)
+				_wreck.burst(self, _blast, at, float(b["kick"]))
 			_blast += 1
 	if not burning:
 		return
@@ -80,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		_skin.set_shader_parameter("reach", CarBurn.reach_at(_t / (PhysicsBalance.EXPLODE_DELAY * 1.4)) * hl * 2.0)
 	if fire_left() < PhysicsBalance.EXPLODE_WARN and not _warned:
 		_warned = true
+		_wreck = BusWreck.new(_mesh.mesh, hl, hw)
 		fire.flare()
 		CarFx.hiss(self, Vector3(0, 1.5, hl * 0.8))
 		Events.send("vehicle_fire_warning", {"vehicle": self, "pos": global_position, "left": fire_left()})
@@ -92,8 +99,10 @@ func _explode() -> void:
 	_t = maxf(_t, PhysicsBalance.EXPLODE_DELAY * 1.4)
 	var pos := global_transform * Vector3(0, 1.4, hl * 0.35)
 	CarFx.boom(get_parent(), pos, B.BUS_SCALE)
-	_mesh.material_override = CarFx.char_material()
-	_mesh.material_overlay = null
+	if _wreck == null:
+		_wreck = BusWreck.new(_mesh.mesh, hl, hw)
+	_wreck.strip(_mesh, _paint)
+	_wreck.burst(self, 0, pos, 1.1)
 	_mesh.rotation.z = 0.02
 	_mesh.position.y = -0.14                     # Reifen sind weg
 	var box := AABB(Vector3(-hw, 0.0, -hl), Vector3(hw * 2.0, 2.9, hl * 2.0))

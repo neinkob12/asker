@@ -26,9 +26,17 @@ const PART_KICK := Vector2(2.6, 5.5)     # m/s vom Auto weg
 const PART_UP := Vector2(3.5, 7.5)
 const PART_SPIN := 9.0                   # rad/s
 const PART_LIFE := 50.0                  # s, dann verschwindet ein Teil
-const PART_FIRE := ["hood", "engine", "roof", "wheel", "trunk", "seat"]      # diese brennen am Boden weiter …
+const PART_FIRE := ["hood", "engine", "roof", "wheel", "trunk", "seat", "roof_2", "rear", "left_2", "right_1"]      # diese brennen am Boden weiter …
 const PART_FIRE_TIME := Vector2(5.0, 11.0)
 const PART_FIRES_MAX := 6                # … aber nie mehr als so viele gleichzeitig
 const COOL_TIME := 16.0                  # s, bis das Blech nicht mehr glüht
-const MASS := {"hood": 18.0, "trunk": 16.0, "roof": 24.0, "engine": 120.0, "wheel": 18.0, "seat": 12.0, "bumper_f": 9.0, "bumper_r": 9.0}
+const MASS := {"hood": 18.0, "trunk": 16.0, "roof": 24.0, "engine": 120.0, "wheel": 18.0, "seat": 12.0, "bumper_f": 9.0, "bumper_r": 9.0, "roof_1": 55.0, "roof_2": 55.0, "roof_3": 55.0, "front": 40.0, "rear": 60.0}
+# --- Bus: Bleche in Feldern, zu jedem Knall lösen sich welche (der Rest bleibt am Gerippe hängen). Heckmotor, also zuerst hinten ---
+const BUS_FIELDS := 4                    # so viele Felder von vorn (0) nach hinten je Seite und Dach
+const BUS_BLASTS := [
+	["rear", "left_3", "right_3", "roof_3"],
+	["roof_2", "left_2", "right_1", "roof_1"],
+	["right_2", "front"],
+	["left_0"],
+]
 const MASS_DOOR := 22.0

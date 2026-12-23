@@ -786,7 +786,8 @@ func _on_night(amount: float) -> void:
 	if kiosk != null:
 		kiosk.set_night(amount)
 	for v in vehicles.get_children():
-		(v as Vehicle).set_night(amount)
+		if v is Vehicle:                          # abgerissene Teile liegen im selben Knoten (Auftrag 66)
+			(v as Vehicle).set_night(amount)
 
 
 func _on_request_enter(collider: Node) -> void:

@@ -115,10 +115,10 @@ func _cut() -> void:
 		var verts: PackedVector3Array = b[0]
 		if verts.is_empty():
 			continue
-		var box := AABB(verts[0], Vector3.ZERO)
+		var hull := AABB(verts[0], Vector3.ZERO)
 		for p in verts:
-			box = box.expand(p)
-		var mid := Vector3.ZERO if kind == "" else box.get_center()
+			hull = hull.expand(p)
+		var mid := Vector3.ZERO if kind == "" else hull.get_center()
 		if kind != "":
 			for i in verts.size():
 				verts[i] -= mid
@@ -128,7 +128,7 @@ func _cut() -> void:
 		a[Mesh.ARRAY_NORMAL] = b[1]
 		a[Mesh.ARRAY_COLOR] = b[2]
 		a[Mesh.ARRAY_INDEX] = b[3]
-		_out["shell" if kind == "" else kind] = {"arrays": a, "mid": mid, "size": box.size}
+		_out["shell" if kind == "" else kind] = {"arrays": a, "mid": mid, "size": hull.size}
 
 
 ## Der Druck von innen: Seiten beulen nach außen, Dach und Haube wölben sich, dazu Knitterfalten.
@@ -153,7 +153,7 @@ func _seat_z() -> float:
 	return lerpf(float(_in["hood_z"]), float(_in["trunk_z"]), 0.42)
 
 
-static func _box(b: Array, at: Vector3, s: Vector3, basis := Basis.IDENTITY, col := Color(0, 0, 0)) -> void:
+static func box(b: Array, at: Vector3, s: Vector3, basis := Basis.IDENTITY, col := Color(0, 0, 0)) -> void:
 	for axis in 3:
 		for sg: float in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -170,11 +170,11 @@ static func _box(b: Array, at: Vector3, s: Vector3, basis := Basis.IDENTITY, col
 				b[3].append(o + i)
 
 
-static func _bar(b: Array, from: Vector3, to: Vector3, thick := 0.035) -> void:
+static func bar(b: Array, from: Vector3, to: Vector3, thick := 0.035) -> void:
 	var d := to - from
 	var y := d.normalized()
 	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	_box(b, (from + to) * 0.5, Vector3(thick, d.length(), thick), Basis(x, y, x.cross(y)))
+	box(b, (from + to) * 0.5, Vector3(thick, d.length(), thick), Basis(x, y, x.cross(y)))
 
 
 func _frame(b: Array, size: Vector3) -> void:
@@ -185,28 +185,28 @@ func _frame(b: Array, size: Vector3) -> void:
 	var fz := -size.z * 0.5
 	var rz := size.z * 0.5
 	var top: float = float(_in["hood_y"]) + 0.16
-	_box(b, Vector3(0, y, (hz + rz - 0.35) * 0.5), Vector3(w * 1.62, 0.04, rz - 0.35 - hz))
-	_box(b, Vector3(0, y + 0.10, (hz + tz) * 0.5), Vector3(0.24, 0.18, tz - hz))                       # Mitteltunnel
+	box(b, Vector3(0, y, (hz + rz - 0.35) * 0.5), Vector3(w * 1.62, 0.04, rz - 0.35 - hz))
+	box(b, Vector3(0, y + 0.10, (hz + tz) * 0.5), Vector3(0.24, 0.18, tz - hz))                       # Mitteltunnel
 	for sx: float in [-1.0, 1.0]:
-		_box(b, Vector3(sx * w * 0.80, y + 0.05, (hz + tz) * 0.5), Vector3(0.10, 0.14, tz - hz + 0.5))    # Schweller
-		_box(b, Vector3(sx * w * 0.52, y + 0.12, (fz + hz) * 0.5 + 0.1), Vector3(0.09, 0.12, hz - fz - 0.3))   # Längsträger vorn
-		_box(b, Vector3(sx * w * 0.62, top - 0.22, (fz + hz) * 0.5 + 0.2), Vector3(0.20, 0.30, 0.34))       # Federdom
-	_box(b, Vector3(0, (y + top) * 0.5, hz + 0.10), Vector3(w * 1.6, top - y, 0.03))                    # Spritzwand
-	_box(b, Vector3(0, y + 0.28, tz - 0.1), Vector3(w * 1.55, 0.5, 0.03))                              # Wand zum Kofferraum
-	_bar(b, Vector3(-w * 0.78, top - 0.04, hz + 0.42), Vector3(w * 0.78, top - 0.04, hz + 0.42), 0.05)       # Träger des Armaturenbretts
-	_bar(b, Vector3(-w * 0.6, y + 0.22, fz + 0.36), Vector3(w * 0.6, y + 0.22, fz + 0.36), 0.08)            # Querträger vorn
-	_bar(b, Vector3(-w * 0.6, y + 0.52, fz + 0.36), Vector3(w * 0.6, y + 0.52, fz + 0.36), 0.05)
+		box(b, Vector3(sx * w * 0.80, y + 0.05, (hz + tz) * 0.5), Vector3(0.10, 0.14, tz - hz + 0.5))    # Schweller
+		box(b, Vector3(sx * w * 0.52, y + 0.12, (fz + hz) * 0.5 + 0.1), Vector3(0.09, 0.12, hz - fz - 0.3))   # Längsträger vorn
+		box(b, Vector3(sx * w * 0.62, top - 0.22, (fz + hz) * 0.5 + 0.2), Vector3(0.20, 0.30, 0.34))       # Federdom
+	box(b, Vector3(0, (y + top) * 0.5, hz + 0.10), Vector3(w * 1.6, top - y, 0.03))                    # Spritzwand
+	box(b, Vector3(0, y + 0.28, tz - 0.1), Vector3(w * 1.55, 0.5, 0.03))                              # Wand zum Kofferraum
+	bar(b, Vector3(-w * 0.78, top - 0.04, hz + 0.42), Vector3(w * 0.78, top - 0.04, hz + 0.42), 0.05)       # Träger des Armaturenbretts
+	bar(b, Vector3(-w * 0.6, y + 0.22, fz + 0.36), Vector3(w * 0.6, y + 0.22, fz + 0.36), 0.08)            # Querträger vorn
+	bar(b, Vector3(-w * 0.6, y + 0.52, fz + 0.36), Vector3(w * 0.6, y + 0.52, fz + 0.36), 0.05)
 	for z: float in [fz * 0.62, rz * 0.6]:
-		_bar(b, Vector3(-w * 0.86, 0.30, z), Vector3(w * 0.86, 0.30, z), 0.07)                             # Achsen
+		bar(b, Vector3(-w * 0.86, 0.30, z), Vector3(w * 0.86, 0.30, z), 0.07)                             # Achsen
 	# Lenksäule und der Ring des Lenkrads
 	var hub := Vector3(-size.x * 0.21, top + 0.04, hz + 0.68)
-	_bar(b, Vector3(hub.x, top - 0.12, hz + 0.40), hub, 0.035)
+	bar(b, Vector3(hub.x, top - 0.12, hz + 0.40), hub, 0.035)
 	var tilt := Basis(Vector3.RIGHT, 1.15)
 	for i in 10:
 		var a := TAU * i / 10.0
 		var c := TAU * (i + 1) / 10.0
-		_bar(b, hub + tilt * (Vector3(cos(a), 0, sin(a)) * 0.18), hub + tilt * (Vector3(cos(c), 0, sin(c)) * 0.18), 0.022)
-	_bar(b, hub + tilt * Vector3(-0.18, 0, 0), hub + tilt * Vector3(0.18, 0, 0), 0.02)
+		bar(b, hub + tilt * (Vector3(cos(a), 0, sin(a)) * 0.18), hub + tilt * (Vector3(cos(c), 0, sin(c)) * 0.18), 0.022)
+	bar(b, hub + tilt * Vector3(-0.18, 0, 0), hub + tilt * Vector3(0.18, 0, 0), 0.02)
 	_seat(b, Vector3(-size.x * 0.21, y, _seat_z()), size)
 	for sx: float in [-0.23, 0.23]:
 		if tz - _seat_z() > 0.9:
@@ -218,27 +218,27 @@ func _seat(b: Array, at: Vector3, _size: Vector3) -> void:
 	var r := 0.22
 	var h := 0.24
 	for sx: float in [-r, r]:
-		_bar(b, at + Vector3(sx, 0.02, -0.22), at + Vector3(sx, h, -0.24), 0.03)
-		_bar(b, at + Vector3(sx, 0.02, 0.2), at + Vector3(sx, h, 0.2), 0.03)
-		_bar(b, at + Vector3(sx, h, -0.26), at + Vector3(sx, h, 0.24), 0.032)
-		_bar(b, at + Vector3(sx, h, 0.22), at + Vector3(sx * 0.85, h + 0.56, 0.38), 0.032)
+		bar(b, at + Vector3(sx, 0.02, -0.22), at + Vector3(sx, h, -0.24), 0.03)
+		bar(b, at + Vector3(sx, 0.02, 0.2), at + Vector3(sx, h, 0.2), 0.03)
+		bar(b, at + Vector3(sx, h, -0.26), at + Vector3(sx, h, 0.24), 0.032)
+		bar(b, at + Vector3(sx, h, 0.22), at + Vector3(sx * 0.85, h + 0.56, 0.38), 0.032)
 	for i in 5:
-		_bar(b, at + Vector3(-r, h - 0.02, -0.22 + i * 0.1), at + Vector3(r, h - 0.02, -0.22 + i * 0.1), 0.014)
+		bar(b, at + Vector3(-r, h - 0.02, -0.22 + i * 0.1), at + Vector3(r, h - 0.02, -0.22 + i * 0.1), 0.014)
 	for i in 5:
 		var k := 0.12 + i * 0.2
 		var p := Vector3(0, h + 0.56 * k, lerpf(0.22, 0.38, k))
-		_bar(b, at + p + Vector3(-r * 0.92, 0, 0), at + p + Vector3(r * 0.92, 0, 0), 0.016 if i < 4 else 0.035)
+		bar(b, at + p + Vector3(-r * 0.92, 0, 0), at + p + Vector3(r * 0.92, 0, 0), 0.016 if i < 4 else 0.035)
 
 
 func _engine(b: Array, size: Vector3) -> void:
 	var at := Vector3(0.04, _floor() + 0.26, -size.z * 0.33)
-	_box(b, at, Vector3(0.52, 0.34, 0.44))
-	_box(b, at + Vector3(0, 0.21, 0.02), Vector3(0.40, 0.10, 0.30))
-	_box(b, at + Vector3(0.36, -0.05, 0.02), Vector3(0.24, 0.24, 0.28))                                # Getriebe
+	box(b, at, Vector3(0.52, 0.34, 0.44))
+	box(b, at + Vector3(0, 0.21, 0.02), Vector3(0.40, 0.10, 0.30))
+	box(b, at + Vector3(0.36, -0.05, 0.02), Vector3(0.24, 0.24, 0.28))                                # Getriebe
 	for i in 4:
-		_bar(b, at + Vector3(-0.17 + i * 0.11, 0.20, -0.12), at + Vector3(-0.17 + i * 0.11, 0.06, -0.31), 0.045)       # Krümmer
-	_bar(b, at + Vector3(-0.24, 0.05, -0.31), at + Vector3(0.24, 0.05, -0.31), 0.06)
-	_box(b, at + Vector3(-0.30, 0.05, 0.0), Vector3(0.06, 0.26, 0.26))                                 # Riemenscheiben
+		bar(b, at + Vector3(-0.17 + i * 0.11, 0.20, -0.12), at + Vector3(-0.17 + i * 0.11, 0.06, -0.31), 0.045)       # Krümmer
+	bar(b, at + Vector3(-0.24, 0.05, -0.31), at + Vector3(0.24, 0.05, -0.31), 0.06)
+	box(b, at + Vector3(-0.30, 0.05, 0.0), Vector3(0.06, 0.26, 0.26))                                 # Riemenscheiben
 
 
 # ------------------------------------------------------------------------------------------------------ Zerlegen
@@ -258,13 +258,13 @@ func _view(kind: String, v: Vehicle) -> MeshInstance3D:
 	mi.name = kind
 	mi.mesh = mesh
 	mi.position = e["mid"]
-	_dress(mi, e["mid"], v)
+	dress(mi, e["mid"], v.paint_color)
 	return mi
 
 
-static func _dress(mi: MeshInstance3D, mid: Vector3, v: Vehicle) -> void:
+static func dress(mi: MeshInstance3D, mid: Vector3, paint: Color) -> void:
 	mi.set_instance_shader_parameter("shift", mid)
-	mi.set_instance_shader_parameter("tint", v.paint_color)
+	mi.set_instance_shader_parameter("tint", paint)
 	mi.set_instance_shader_parameter("heat", 1.0)
 
 
@@ -277,7 +277,7 @@ func strip(v: Vehicle) -> void:
 	v.body_mi.material_overlay = null
 	v.car_damage.shell = _shell_mesh()
 	v.body_mi.mesh = v.car_damage.shell
-	_dress(v.body_mi, Vector3.ZERO, v)
+	dress(v.body_mi, Vector3.ZERO, v.paint_color)
 	for kind: String in _out:
 		if kind == "shell":
 			continue
@@ -311,7 +311,7 @@ func _burst(v: Vehicle, b: Dictionary) -> void:
 	CarFx.boom(CarFx.holder(v), pos, float(b["size"]))
 	for kind: String in b["parts"]:
 		if _held.has(kind):
-			_fling(v, kind, _held[kind], pos, float(b["kick"]))
+			fling(v, kind, _held[kind], pos, float(b["kick"]), v._rng, v.linear_velocity)
 			_held.erase(kind)
 			v.lost_parts[kind] = true
 	for i in int(b["wheels"]):
@@ -320,10 +320,10 @@ func _burst(v: Vehicle, b: Dictionary) -> void:
 	v.apply_central_impulse(Vector3.UP * v.mass * 3.4 * push)
 	v.apply_torque_impulse(Vector3(v._rng.randf_range(-1.0, 1.0), v._rng.randf_range(-0.4, 0.4), v._rng.randf_range(-1.0, 1.0)) * v.mass * 1.1 * push)
 	if float(b["blast"]) > 0.0:
-		var box := AABB(Vector3(-v.size.x * 0.5, 0.0, -v.size.z * 0.5), v.size)
-		Blast.run(v, pos, box, float(b["blast"]))
+		var zone := AABB(Vector3(-v.size.x * 0.5, 0.0, -v.size.z * 0.5), v.size)
+		Blast.run(v, pos, zone, float(b["blast"]))
 		if not first:                                 # der erste Knall ist das Ereignis `vehicle_exploded` (zählt, ruft Hilfe); dies ist nur die Welle
-			Events.send("vehicle_blast", {"vehicle": v, "pos": pos, "blast": float(b["blast"]), "box": box})
+			Events.send("vehicle_blast", {"vehicle": v, "pos": pos, "blast": float(b["blast"]), "box": zone})
 
 
 func _throw_wheel(v: Vehicle, from: Vector3, kick: float) -> void:
@@ -341,12 +341,12 @@ func _throw_wheel(v: Vehicle, from: Vector3, kick: float) -> void:
 	mi.material_override = material()
 	mi.position = v.body_mi.global_transform.affine_inverse() * v.wheel_views[i].global_position
 	v.body_mi.add_child(mi)
-	_dress(mi, mi.position, v)
-	_fling(v, "wheel", mi, from, kick)
+	dress(mi, mi.position, v.paint_color)
+	fling(v, "wheel", mi, from, kick, v._rng, v.linear_velocity)
 
 
 ## Ein Teil löst sich: Körper mit passender Hülle, fliegt von `from` weg, trudelt und brennt am Boden weiter.
-func _fling(v: Vehicle, kind: String, mi: MeshInstance3D, from: Vector3, kick: float) -> void:
+static func fling(v: CollisionObject3D, kind: String, mi: MeshInstance3D, from: Vector3, kick: float, r: RandomNumberGenerator, drift := Vector3.ZERO) -> void:
 	var xf := mi.global_transform
 	mi.get_parent().remove_child(mi)
 	var body := RigidBody3D.new()
@@ -361,33 +361,32 @@ func _fling(v: Vehicle, kind: String, mi: MeshInstance3D, from: Vector3, kick: f
 	body.angular_damp = 1.1
 	body.linear_damp = 0.25
 	var cs := CollisionShape3D.new()
-	var box := mi.mesh.get_aabb()
+	var hull := mi.mesh.get_aabb()
 	if kind == "wheel":
 		var cyl := CylinderShape3D.new()
-		cyl.radius = maxf(box.size.y, box.size.z) * 0.5
-		cyl.height = maxf(box.size.x, 0.12)
+		cyl.radius = maxf(hull.size.y, hull.size.z) * 0.5
+		cyl.height = maxf(hull.size.x, 0.12)
 		cs.shape = cyl
 		cs.rotation.z = PI * 0.5
 	else:
 		var bs := BoxShape3D.new()
-		bs.size = (box.size * 0.9).max(Vector3.ONE * 0.08)
+		bs.size = (hull.size * 0.9).max(Vector3.ONE * 0.08)
 		cs.shape = bs
-	cs.position = box.get_center()
+	cs.position = hull.get_center()
 	body.add_child(cs)
 	mi.transform = Transform3D.IDENTITY
 	body.add_child(mi)
 	body.add_to_group("car_parts")
-	CarFx.holder(v).add_child(body)
+	v.get_parent().add_child(body)
 	body.global_transform = xf.orthonormalized()
 	body.add_collision_exception_with(v)                  # entsteht mitten im Wagenkasten
-	var r := v._rng
 	var away := body.global_position - from
 	away.y = 0.0
 	var outward := body.global_position - v.global_position
 	outward.y = 0.0
 	away = (away.normalized() * 0.5 + outward.normalized() + Vector3(r.randf_range(-0.4, 0.4), 0, r.randf_range(-0.4, 0.4))).normalized()
 	var heavy := clampf(sqrt(20.0 / body.mass), 0.35, 1.2)
-	body.linear_velocity = v.linear_velocity * 0.7 + (away * r.randf_range(W.PART_KICK.x, W.PART_KICK.y) + Vector3.UP * r.randf_range(W.PART_UP.x, W.PART_UP.y)) * kick * heavy
+	body.linear_velocity = drift * 0.7 + (away * r.randf_range(W.PART_KICK.x, W.PART_KICK.y) + Vector3.UP * r.randf_range(W.PART_UP.x, W.PART_UP.y)) * kick * heavy
 	body.angular_velocity = Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * W.PART_SPIN * heavy
 	var tw := body.create_tween()
 	tw.tween_method(func(k: float) -> void: mi.set_instance_shader_parameter("heat", k), 1.0, 0.0, W.COOL_TIME)
@@ -397,13 +396,17 @@ func _fling(v: Vehicle, kind: String, mi: MeshInstance3D, from: Vector3, kick: f
 	Events.send("car_part_lost", {"vehicle": v, "kind": kind, "pos": body.global_position})
 
 
-static func _light_up(body: RigidBody3D, box: AABB, seconds: float) -> void:
+static func _light_up(body: RigidBody3D, hull: AABB, seconds: float) -> void:
 	_fires = _fires.filter(func(p: Variant) -> bool: return is_instance_valid(p) and (p as CPUParticles3D).emitting)
 	if _fires.size() >= W.PART_FIRES_MAX:
 		return
-	var f := CarFx.make_flames(body, Vector3.ZERO, (box.size * 0.3).min(Vector3.ONE * 0.4), 0.42)
+	var f := CarFx.make_flames(body, Vector3.ZERO, (hull.size * 0.3).min(Vector3.ONE * 0.4), 0.42)
 	f.amount = 4
 	f.lifetime = 0.9
+	f.local_coords = true                                # die Flamme fliegt mit dem Teil, statt in der Luft stehen zu bleiben
+	f.gravity = Vector3.ZERO
+	f.initial_velocity_max = 0.0
+	f.initial_velocity_min = 0.0
 	_fires.append(f)
 	var tw := f.create_tween()
 	tw.tween_interval(seconds * 0.6)
