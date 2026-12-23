@@ -12,110 +12,62 @@ const FILES := {
 	F.NUM_MEDIUM: "BarlowCondensed-SemiBold.ttf", F.TITLE: "BarlowCondensed-ExtraBoldItalic.ttf",
 }
 
-# Farben: Die Werte stehen als Farbwelten in `UiPalettes`, hier liegt die gewählte. Nie einen Farbwert in eine Anzeige schreiben, immer eine
-# dieser Rollen nehmen (Bedeutung der Rollen: scripts/ui/ui_palettes.gd). Gewechselt wird nur über `UiLook`.
-static var palette := ""
-static var WHITE: Color
-static var DIM: Color
-static var INK: Color                                    # Dunkelton
-static var SHADE: Color                                  # Rand und Schatten hinter Schrift und Symbolen
-static var ACCENT: Color
-static var SECOND: Color                                 # Zweitton für Schrift
-static var INFO: Color
-static var FILL: Color                                   # Hauptknopf, Zähler
-static var ROUTE: Color                                  # Weg und Wegpunkt
-static var CLEAN: Color                                  # sauberes Geld
-static var DIRTY: Color                                  # Schwarzgeld
-static var GOODS: Color
-static var JOINT: Color
-static var DANGER: Color
-static var LAW: Color                                    # Polizei
-static var MISSION: Color
-static var HEALTH: Color
-static var ARMOR: Color
-static var STAMINA: Color
-static var FIRE: Color                                   # Brand und Restzeit
-static var NOTE: Color                                   # freundlicher Hinweis im Text
-static var LOSS: Color                                   # Schrift einer schlechten Mitteilung
-static var BUBBLE: Color                                 # eigene Sprechblase im Handy
-static var BUBBLE_IN: Color
-static var SPOT: Color                                   # Scheibe hinter einem Symbol
-static var GLASS: Color                                  # Glas des Handys
-static var GLOW: Color                                   # Schein oben im Glas
-static var CASE: Color
-static var CASE_EDGE: Color
-static var TRACK: Color                                  # leerer Teil eines Balkens
-static var RAMP: Array
-static var MAP: Dictionary                               # Ebenen der Karte
-static var APPS: Dictionary                              # App im Handy -> Farbe
-const LIGHT_BLUE := Color(0.15, 0.4, 1.0)               # Blaulicht um die Minikarte: Lichtfarben, in jeder Farbwelt gleich
+# Farben des Spiels: Petrol wie der Rhein und die Kacheln der Kneipe, dazu das Messing vom Zapfhahn. Die einzige Quelle für alle Anzeigen,
+# nie einen Farbwert in eine Anzeige schreiben, immer eine Rolle nehmen (Regeln: godot/docs/hud.md, „Farben“; Abstände misst `check_look`).
+const WHITE := Color(1.0, 0.985, 0.96)
+const DIM := Color(0.93, 0.92, 0.9, 0.86)
+const INK := Color("071416")                             # Dunkelton: Fenster, Schatten hinter Text
+const SHADE := Color(0.02, 0.022, 0.028)                 # Rand und Schatten hinter Schrift und Symbolen
+const ACCENT := Color("127f7c")                          # Petrol: gewähltes Fach, Linie am Fensterrand, gedrückter Knopf
+const SECOND := Color("c79f6e")                          # Messing: Uhrzeit, Namen, Überschriften
+const INFO := Color("9dbab6")                            # ruhiger Ton für Regler, Reiter und Rubriken
+const FILL := SECOND                                     # Hauptknopf und Zähler; die Schrift darauf wählt `on(farbe)`
+const ROUTE := Color("1aa39f")                           # Weg und Wegpunkt
+const RAMP: Array[Color] = [Color("16787a"), Color("1fa39d"), SECOND]        # Verlauf von links nach rechts (Tacho, Linien am Band)
+# Bedeutung
+const CLEAN := Color(0.56, 0.93, 0.62)                   # sauberes Geld
+const DIRTY := Color(1.0, 0.77, 0.32)                    # Schwarzgeld
+const GOODS := Color(0.74, 0.92, 0.42)
+const JOINT := Color(0.98, 0.76, 0.56)
+const DANGER := Color(1.0, 0.27, 0.24)
+const LAW := Color(0.36, 0.64, 1.0)                      # Polizei
+const MISSION := Color(1.0, 0.83, 0.3)
+const HEALTH := Color(0.5, 0.86, 0.5)
+const ARMOR := Color(0.45, 0.72, 1.0)
+const STAMINA := Color(1.0, 0.86, 0.5)
+const FIRE := Color(1.0, 0.56, 0.24)                     # Brand und Restzeit
+const NOTE := Color(1.0, 0.68, 0.42)                     # freundlicher Hinweis im Text
+const LOSS := Color(1.0, 0.72, 0.68)                     # Schrift einer schlechten Mitteilung
+const LOW_PRICE := Color(0.95, 0.5, 0.36)                # Ecke zahlt schlecht (Handy)
+const LIGHT_BLUE := Color(0.15, 0.4, 1.0)                # Blaulicht um die Minikarte
 const LIGHT_RED := Color(1.0, 0.12, 0.16)
-const LOW_PRICE := Color(0.95, 0.5, 0.36)               # Ecke zahlt schlecht (Handy)
-static var MOOD_BACK: Array
-static var MARKERS: Dictionary                           # Art des Markers -> Farbe
-static var KIND_COLORS: Dictionary                       # Art der Mitteilung -> Farbe
+# Handy
+const BUBBLE := Color("0f6a69")                          # eigene Sprechblase
+const BUBBLE_IN := Color("1f3032")
+const SPOT := Color("24494a")                            # Scheibe hinter einem Symbol
+const GLASS := Color("08161a")
+const GLOW := Color("10393b")                            # Schein oben im Glas
+const CASE := Color("2f3236")
+const CASE_EDGE := Color("8b8f94")
+const APPS := {"messages": Color("2bb3ac"), "contacts": SECOND, "suppliers": GOODS, "jobs": MISSION, "map": INFO}
+## Ebenen der Karte, in der Reihenfolge der Datei
+const MAP := {
+	"land": Color("17292b"), "green": Color("2c4f3b"), "water": Color("24597a"), "foot": Color("283d3e"), "casing": Color("0a1718"),
+	"small": Color("4c6261"), "minor": Color("b0b0a6"), "major": Color("ece6d6"), "rail": Color("8a7750"), "houses": Color("2e4647"), "gate": SECOND,
+}
+const MARKERS := {"mission": MISSION, "shop": Color(0.95, 0.94, 0.9), "police": LAW, "info": Color("b9cfca"), "waypoint": ROUTE, "customer": Color("e8926a"),
+		"supplier": Color("b9cfca"), "drop": Color("d3e3df"), "home": Color(1.0, 0.98, 0.92)}
+const KIND_COLORS := {"gain": CLEAN, "loss": DANGER, "warn": DIRTY, "info": WHITE}
+## Hintergrund der Brustbilder je Stimmung, sauer bis bestens (oben, unten)
+const MOOD_BACK := [[Color("97302d"), Color("391e1e")], [Color("98493b"), Color("1e2521")], [Color("544c39"), Color("222722")],
+		[Color("327369"), Color("0e3f3e")], [Color("5aa28d"), Color("136466")]]
+const TRACK := Color(Color("061012"), 0.62)                    # leerer Teil eines Balkens
 const FAINT := Color(1, 1, 1, 0.28)
 
 const MARGIN := 38.0                                     # Abstand aller Anzeigen vom Bildrand
 
 static var _fonts := {}
 static var _scrims := {}
-
-
-static func _static_init() -> void:
-	apply_palette(UiPalettes.DEFAULT)
-
-
-## Legt eine Farbwelt an. Schon gebaute Anzeigen färbt `UiLook.repaint` um.
-static func apply_palette(id: String) -> void:
-	var p := UiPalettes.full(id)
-	palette = id
-	WHITE = p["WHITE"]
-	DIM = p["DIM"]
-	INK = p["INK"]
-	SHADE = p["SHADE"]
-	ACCENT = p["ACCENT"]
-	SECOND = p["SECOND"]
-	INFO = p["INFO"]
-	FILL = p["FILL"]
-	ROUTE = p["ROUTE"]
-	CLEAN = p["CLEAN"]
-	DIRTY = p["DIRTY"]
-	GOODS = p["GOODS"]
-	JOINT = p["JOINT"]
-	DANGER = p["DANGER"]
-	LAW = p["LAW"]
-	MISSION = p["MISSION"]
-	HEALTH = p["HEALTH"]
-	ARMOR = p["ARMOR"]
-	STAMINA = p["STAMINA"]
-	FIRE = p["FIRE"]
-	NOTE = p["NOTE"]
-	LOSS = p["LOSS"]
-	BUBBLE = p["BUBBLE"]
-	BUBBLE_IN = p["BUBBLE_IN"]
-	SPOT = p["SPOT"]
-	GLASS = p["GLASS"]
-	GLOW = p["GLOW"]
-	CASE = p["CASE"]
-	CASE_EDGE = p["CASE_EDGE"]
-	TRACK = Color(INK.darkened(0.2), 0.62) if id != UiPalettes.DEFAULT else Color(0.04, 0.02, 0.07, 0.62)
-	RAMP = p["RAMP"]
-	MAP = p["MAP"]
-	APPS = p["APPS"]
-	MARKERS = {"mission": MISSION, "shop": p["SHOP"], "police": LAW, "info": p["PEOPLE"], "waypoint": ROUTE, "customer": p["CUSTOMER"],
-			"supplier": p["SUPPLIER"], "drop": p["DROP"], "home": p["HOME"]}
-	KIND_COLORS = {"gain": CLEAN, "loss": DANGER, "warn": DIRTY, "info": WHITE}
-	# Hintergrund der Brustbilder je Stimmung (sauer bis bestens: oben, unten)
-	if id == UiPalettes.DEFAULT:
-		MOOD_BACK = [[Color(0.62, 0.1, 0.2), Color(0.24, 0.05, 0.16)], [Color(0.72, 0.3, 0.24), Color(0.28, 0.1, 0.24)],
-				[Color(0.45, 0.3, 0.62), Color(0.18, 0.11, 0.32)], [Color(0.95, 0.47, 0.42), Color(0.42, 0.18, 0.48)], [Color(1.0, 0.62, 0.36), Color(0.78, 0.25, 0.5)]]
-	else:
-		var calm := INK.lerp(SECOND, 0.4)
-		var warm: Color = (RAMP[1] as Color).lerp(INK, 0.15)
-		MOOD_BACK = [[DANGER.lerp(INK, 0.42), DANGER.lerp(INK, 0.8)], [DANGER.lerp(calm, 0.6), INK.lerp(calm, 0.3)], [calm, INK.lerp(calm, 0.35)],
-				[calm.lerp(warm, 0.6), INK.lerp(warm, 0.35)], [(RAMP[1] as Color).lerp(RAMP[2], 0.35), (RAMP[0] as Color).lerp(INK, 0.2)]]
-	_scrims.clear()
 
 
 ## Schriftfarbe, die auf der Fläche `fill` besser lesbar ist: der Dunkelton oder Weiß.
@@ -189,7 +141,6 @@ static func text_width(content: String, size: int, which: F = F.TEXT) -> float:
 static func scrim(kind := "left", strength := 0.55) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
 	s.texture = scrim_texture(kind, strength)
-	s.set_meta("scrim", [kind, strength])                 # zum Umfärben beim Wechsel der Farbwelt
 	return s
 
 
@@ -218,7 +169,7 @@ static func scrim_texture(kind: String, strength: float) -> Texture2D:
 	return _scrims[key]
 
 
-## Verlauf der Farbwelt von links (0) nach rechts (1): Tacho, Linien am Band.
+## Verlauf von links (0) nach rechts (1): Tacho, Linien am Band.
 static func ramp(t: float) -> Color:
 	var a: Color = RAMP[0]
 	var b: Color = RAMP[1]

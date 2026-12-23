@@ -25,7 +25,6 @@ static var _ring_mesh: TorusMesh
 
 func setup(system: Node, layer: CanvasLayer) -> void:
 	sys = system
-	add_to_group("ui_look")
 	Events.on("marker_add", _on_add)
 	Events.on("marker_remove", _on_remove)
 	overlay = MarkerOverlay.new()
@@ -125,12 +124,6 @@ func _purge() -> void:
 
 
 # --- Ring am Boden ---
-
-## Nach dem Wechsel der Farbwelt.
-func look_changed() -> void:
-	for id in _rings.keys():
-		_sync_ring(String(id))
-
 
 func _sync_ring(id: String) -> void:
 	_drop_ring(id)

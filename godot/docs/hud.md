@@ -7,7 +7,7 @@ Alles, was über dem Spielbild liegt. Drei Regeln:
 2. **Wenig dauerhaft.** Immer zu sehen sind nur Karte, Gesundheit, Ausdauer und Uhr. Alles andere kommt bei einer Änderung und blendet aus.
    **Z halten** zeigt alles.
 3. **Farbe hat Bedeutung.** Grün ist sauberes Geld und Gesundheit, Gelb Schwarzgeld und Auftrag, Blau die Polizei, Rot Gefahr. Der
-   Akzent der Farbwelt (Abschnitt „Farbwelten“) ist nur Schmuck und Auswahl: gewählte Waffe, Tacho, Rad, Wegpunkt, Linie am Fensterrand.
+   Akzent, Petrol und Messing (Abschnitt „Farben“), ist nur Schmuck und Auswahl: gewählte Waffe, Tacho, Rad, Wegpunkt, Linie am Fensterrand.
 
 Grafik, Symbole und Formen sind eigene Arbeit, die Schrift ist Barlow (OFL, `assets/LIZENZ.md`). Vorbild war die Aufteilung großer
 Gangsterspiele (Karte mit Balken unten links, Sterne und Geld oben rechts, Waffe rechts, Auftragszeile unten), keine ihrer Grafiken. Über
@@ -62,36 +62,29 @@ rechts. Knöpfe (`Glass.button`) sind Schrift mit einer feinen Linie und werden 
 - Ein Marker nimmt mit `icon` ein eigenes Symbol (Namen in `data/hud_icons.json`):
   `Events.send("marker_add", {"id": …, "pos": …, "label": …, "kind": "shop", "icon": "coffee"})`.
 
-## Farbwelten
+## Farben
 
-**Probe, der Spieler entscheidet:** Standard ist bis dahin das bisherige Aussehen. Umschalten im laufenden Spiel im Pausenmenü mit „Farbe“
-und „Rad-Form“ (gemerkt je Gerät in `user://aussehen.cfg`) oder beim Start mit `-- --farbe=B --form=2`.
+**Petrol und Messing** (vom Spieler am 23.12.2026 gewählt, statt Pink und Lila): dunkles Blaugrün wie der Rhein und die Kacheln der Kneipe, dazu
+das Messing vom Zapfhahn.
 
-| | Name | Akzent | Zweitton | Dunkelton | Warum |
-|---|---|---|---|---|---|
-| 0 | bisher | Pink | Orange | Violett | der Stand seit Auftrag 56 |
-| A | Laterne | Orange `ff8420` | helles Pfirsich `ffcdb0` | Blaugrau `0c1016` | Natriumlicht auf nassem Asphalt |
-| B | Rhein | Petrol `127f7c` | Messing `cfb285` | Tiefgrün `071416` | der Fluss, die Kacheln der Kneipe, der Zapfhahn |
-| C | Kupferdach | Kupfer `d8976a` | Patina `a3cfc6` | Schiefer `0c1312` | die alten Dächer |
-| D | Ziegel | Backstein `a94431` | Kreide `eadccb` | Ruß `130d0b` | Altbau und Kneipentafel |
-| E | Emaille | Creme `f1e9da` | Stahl `a9b8c2` | Schwarz `0d0f12` | altes Schild an der Hauswand; bunt ist nur, was etwas bedeutet |
+| Rolle | Farbe | Wo |
+|---|---|---|
+| `ACCENT` | Petrol `127f7c` | gewähltes Fach, Linie am Fensterrand, gedrückter Knopf |
+| `ROUTE` | helles Petrol `1aa39f` | Weg und Wegpunkt |
+| `SECOND`, `FILL` | Messing `c79f6e` | Uhrzeit, Namen, Überschriften, Hauptknopf |
+| `INFO` | Graugrün `9dbab6` | Regler, Reiter, Rubriken |
+| `INK` | Tiefgrün `071416` | Fenster, Schatten |
 
-- **Eine Quelle:** `scripts/ui/ui_palettes.gd` (`UiPalettes`, reine Daten). `UiStyle.apply_palette(id)` legt eine Farbwelt an; alle Anzeigen,
-  `Glass`, Karten, Handy und Menüs lesen aus `UiStyle`. **Nie eine neue Farbe in eine Anzeige schreiben**, sondern eine Rolle nehmen
-  (`ACCENT`, `SECOND`, `INFO`, `INK`, `FILL`, `ROUTE`, `RAMP`, `MAP`, `APPS`, `MARKERS` und die Bedeutungsfarben). Schrift auf einer Fläche
-  wählt `UiStyle.on(flaeche)`.
-- **Bedeutung geht vor:** Kommt ein Akzent einer Bedeutungsfarbe zu nahe, weicht die Farbwelt aus. Bei A ist Gelb heller und Rot kühler, bei
-  C das Kupfer heller und Rot reiner, bei D ist das Rot der Gefahr heller als der Ziegel, bei E sind die Grüntöne satter.
-- **Live umschalten:** `UiLook.switch_palette` geht durch alle Anzeigen und tauscht alte Farben gegen neue. Wer in `_draw` aus `UiStyle` liest,
-  muss nichts tun; wer Farben beim Bauen mischt oder Bilder behält, bekommt eine Funktion `look_changed()` (in einer 3D-Szene dazu die
-  Gruppe `ui_look`).
+- **Eine Quelle:** `scripts/ui/ui_style.gd`. Alle Anzeigen, `Glass`, Karten, Handy und Menüs lesen daraus. **Nie einen Farbwert in eine Anzeige
+  schreiben**, sondern eine Rolle nehmen (`ACCENT`, `SECOND`, `INFO`, `INK`, `FILL`, `ROUTE`, `RAMP`, `MAP`, `APPS`, `MARKERS` und die
+  Bedeutungsfarben). Schrift auf einer Fläche wählt `UiStyle.on(flaeche)`.
+- **Bedeutung geht vor:** Petrol ist dunkler und blauer als das Grün des Geldes und grüner als das Polizeiblau; Messing ist brauner als das Gelb
+  von Schwarzgeld und Auftrag. Die Abstände misst `check_look`, auch für Farbfehlsichtige.
 
 ## Auswahlrad
 
 **Tab halten** öffnet das Rad, das Spiel läuft mit 15 % Tempo. Die Maus wählt das Fach, das Mausrad blättert, Loslassen nimmt. **Tab kurz**
-wechselt zur letzten Waffe. Drei Formen stehen zur Wahl: **1 Torturm** (von oben, mit
-Zinnen; Standard), **2 Kölschkranz** (rundes Tablett, jedes Fach eine Mulde mit Glas) und **3 Gullydeckel** (Rahmen und Noppenreihen am
-Rand). Eine Form ist eine Datei in `scripts/ui/wheel_forms/` und liefert nur Umrisse und Zierlinien, bedient wird überall gleich. Sieben Fächer: Pistolen, Schrotflinte, Maschinenpistole,
+wechselt zur letzten Waffe. Die Form ist ein Kölner Torturm von oben, mit Zinnen. Sieben Fächer: Pistolen, Schrotflinte, Maschinenpistole,
 Verbrauch, Hände, Werfen, Nahkampf. Im Auto gehen nur die Waffen, die man aus dem Fenster schießen kann, auf Rad und Roller bleibt es zu.
 
 Waffen kommen von selbst aus `WeaponDefs` (Fach aus `pellets`, `auto`, `melee`), die Silhouette aus dem 3D-Modell. Alles andere hängt ein
@@ -124,8 +117,6 @@ Statuszeile (`PhoneDevice`), seine Karte dieselbe wie unten links. `Hud.message(
 
 | Klasse | Wofür |
 |---|---|
-| `UiPalettes`, `UiLook` | Farbwelten als Daten; Umschalten und Merken |
-| `WheelForm` | Form des Auswahlrads (Umriss, Zier, Rahmen) |
 | `UiStyle` | Farben (Rollen), Schriften, `text()`, `draw_text()`, `draw_bar()`, `colorize()` |
 | `HudIcons` | Symbole und Silhouetten: `draw(self, "leaf", mitte, 32, farbe)` |
 | `HudFade` | einblenden mit `poke()`, von selbst ausblenden |
@@ -148,13 +139,13 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
 
 - `tools/check_hud.gd`: in 35 Zuständen und sieben Auflösungen (960 × 540 bis 3840 × 2160, auch 21:9) überlappt nichts und nichts ragt aus
   dem Bild; dazu Wege, Wegpunkt, Mitteilungen, Geldzähler und Rad. Dauert Sekunden, ohne die Stadt.
-- `tools/check_look.gd`: Farbwelten (Kontrast, Abstand des Akzents zu den Bedeutungsfarben, auch farbfehlsichtig), Rad-Formen (Fläche je Fach,
-  Symbol frei im Fach, passt ins Fenster) und ob nach dem Umschalten im Spiel keine alte Farbe stehen bleibt. Dauert Sekunden.
+- `tools/check_look.gd`: Farben (Kontrast, Abstand von Petrol und Messing zu den Bedeutungsfarben, auch farbfehlsichtig, kein Pink oder Lila mehr) und
+  das Rad (Fläche je Fach, Symbol frei im Fach, passt ins Fenster). Dauert Sekunden.
 - `tools/check_ui_input.gd`: drückt im laufenden Spiel echte Tasten und Maustasten (Rad, Handy, Karte, Menüs, Handel, im Auto, im
   Einsatzwagen, beim Sterben) und prüft danach Mausfang, Zeit und Blick. Braucht ein Fenster (`xvfb-run`), rund acht Minuten auf
   Software-Grafik; mit `--out=` entstehen dabei die Bilder `spiel_*.jpg`.
 - `tools/shot_hud.gd`: dieselben Zustände als Bilder über einem Spielbild (`--bg`). Ein neuer Zustand kommt in `tools/hud_fixture.gd`.
-- `tools/shot_look.gd`: dieselbe Szene aus dem Spiel in jeder Farbwelt und Form, bei Tag, Nacht und Regen.
+- `tools/shot_look.gd`: dieselbe Szene aus dem Spiel bei Tag, Nacht und Regen (auch Hauptmenü).
 - `tools/perf_hud.gd`: Zeichenaufrufe und Zeit. Vorher und nachher auf demselben Rechner (Software-Grafik, 1080p):
 
   | Lage | Zeichenaufrufe | Dreiecke | Zeichnen auf der CPU |
@@ -163,7 +154,6 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
   | läuft | 42 → 40 | 2412 → 867 | 0,31 → 0,25 ms |
   | alles eingeblendet | 98 → 100 | 6843 → 942 | 0,37 → 0,33 ms |
 
-  Offenes Rad (1600 × 900, `auswahl`): 158 Zeichenaufrufe vor den Formen, danach Torturm 144, Kölschkranz 120, Gullydeckel 116; die beiden neuen
-  haben dafür mehr kleine Dreiecke (rund 11.000 statt 4.400), nur solange das Rad offen ist.
+  Offenes Rad (1600 × 900): 158 → 144 Zeichenaufrufe, gleich viele Dreiecke (Ränder als ein Netz).
   Dazu die Karte, 31 Zeichenaufrufe je Neuzeichnung, nur wenn sie sich bewegt. Auf einer echten Grafikkarte nicht gemessen.
 - Bilder: `docs/bilder/hud/`; `spiel_*.jpg` sind aus dem laufenden Spiel, die übrigen aus `shot_hud.gd` und `shot_deal.gd`.

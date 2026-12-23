@@ -120,7 +120,6 @@ func _ready() -> void:
 	player.rotation.y = atan2(-(target.x - player.position.x), -(target.z - player.position.z))
 	respawn_yaw = player.rotation.y
 
-	UiLook.start(self)                           # Farbwelt und Rad-Form vor der ersten Anzeige
 	hud = Hud.new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -134,7 +133,6 @@ func _ready() -> void:
 	graphics.name = "Grafik"
 	add_child(graphics)
 	graphics.setup(self)
-	UiLook.setup(self)                           # Schalter „Farbe“ und „Rad-Form“
 	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
 	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“

@@ -61,12 +61,6 @@ func _process(delta: float) -> void:
 		update_view()
 
 
-## Nach dem Wechsel der Farbwelt.
-func look_changed() -> void:
-	if sys != null:
-		update_view(true)
-
-
 func px_per_meter() -> float:
 	return size.x / view_meters
 

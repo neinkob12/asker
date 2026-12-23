@@ -1,11 +1,16 @@
 class_name WheelView
 extends Control
-## Zeichnet das Auswahlrad (Auftrag 56, Strang hud). Umriss und Zier liefert die gewählte Form (`WheelForm`, Ordner wheel_forms/), die Farbe
-## die Farbwelt (`UiStyle`). Das gewählte Fach rückt heraus und bekommt die Akzentfarbe; in der Mitte stehen Name, Munition und Werte.
+## Zeichnet das Auswahlrad (Auftrag 56, Strang hud). Die Form ist der Grundriss eines Kölner Torturms von oben: ein Ring aus Mauerstücken
+## mit Zinnen am äußeren Rand. Das gewählte Stück rückt heraus und wird petrol; in der Mitte stehen Name, Munition und Werte.
 
+const INNER := 146.0
+const OUTER := 262.0
+const TOOTH := 11.0                      # Höhe der Zinnen
+const GAP := 0.022                       # halber Spalt zwischen den Fächern (Bogenmaß)
+const STEPS := 28
 const PUSH := 9.0                        # so weit rückt das gewählte Fach heraus
 
-static var form_id := WheelForm.DEFAULT
+static var _blocks := {}                 # Fächerzahl -> [{mid, points, edge}], einmal gerechnet
 
 var sys: Node
 var shown := 0.0                         # 0 zu, 1 offen
@@ -40,12 +45,8 @@ func tick(real: float) -> void:
 	queue_redraw()
 
 
-func form() -> WheelForm:
-	return WheelForm.get_form(form_id)
-
-
 func radius() -> float:
-	return form().tip + PUSH + 3.0
+	return OUTER + TOOTH + PUSH + 3.0
 
 
 ## Belegte Fläche (für die Prüfung).
@@ -53,24 +54,80 @@ func area() -> Rect2:
 	return Rect2(size * 0.5 - Vector2.ONE * radius(), Vector2.ONE * radius() * 2.0)
 
 
+## Die Fächer bei `n` Stück: Richtung, Umriss um den Ursprung und die Randlinie als Netz.
+static func blocks(n: int) -> Array:
+	if not _blocks.has(n):
+		var all := []
+		for i in n:
+			var mid := -PI * 0.5 + TAU * i / n
+			var pts := block(mid, PI / n - GAP)
+			all.append({"mid": mid, "points": pts, "edge": stroke(pts)})
+		_blocks[n] = all
+	return _blocks[n]
+
+
+## Umriss eines Fachs: innen ein glatter Bogen, außen Zinnen.
+static func block(mid: float, half: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in STEPS + 1:
+		var a := mid - half + 2.0 * half * i / STEPS
+		var k := floori(float(i) / STEPS * 6.999)          # sieben Abschnitte: Zinne, Lücke, Zinne …
+		if i > 0:
+			var before := floori(float(i - 1) / STEPS * 6.999)
+			if before != k:
+				out.append(Vector2.from_angle(a) * (OUTER + (TOOTH if before % 2 == 0 else 0.0)))
+		out.append(Vector2.from_angle(a) * (OUTER + (TOOTH if k % 2 == 0 else 0.0)))
+	for i in range(STEPS >> 1, -1, -1):
+		out.append(Vector2.from_angle(mid - half + 2.0 * half * i / (STEPS / 2.0)) * INNER)
+	return out
+
+
+## Geschlossener Umriss als flaches Netz mit weichem Rand: ein Zeichenaufruf, ohne Perlen an den Stößen (die entstehen, wenn sich
+## durchscheinende Stücke überlappen).
+static func stroke(path: PackedVector2Array, core := 0.45, soft := 0.9) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var n := path.size()
+	for i in n + 1:
+		var at := path[i % n]
+		var d0 := (at - path[(i + n - 1) % n]).normalized()
+		var d1 := (path[(i + 1) % n] - at).normalized()
+		var nrm := (d0 + d1).orthogonal().normalized()
+		nrm *= 1.0 / maxf(nrm.dot(d1.orthogonal()), 0.5)          # Gehrung, an spitzen Ecken begrenzt
+		for e: Array in [[-core - soft, 0.0], [-core, 1.0], [core, 1.0], [core + soft, 0.0]]:
+			var v := at + nrm * float(e[0])
+			verts.append(Vector3(v.x, v.y, 0.0))
+			cols.append(Color(1, 1, 1, e[1]))
+		if i > 0:
+			var a := (i - 1) * 4
+			for k in 3:
+				idx.append_array([a + k, a + k + 1, a + k + 4, a + k + 1, a + k + 5, a + k + 4])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
 func _draw() -> void:
 	if sys == null or sys.groups.is_empty():
 		return
-	var f := form()
 	var ease_in := 1.0 - pow(1.0 - shown, 3.0)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(UiStyle.INK, 0.5 * ease_in))
 	var c := size * 0.5
 	var k := lerpf(0.86, 1.0, ease_in)
-	draw_circle(c, (f.inner - 5.0) * k, Color(UiStyle.INK, 0.62 * ease_in), true, -1.0, true)
-	if f.frame_mesh() != null:
-		draw_mesh(f.frame_mesh(), null, Transform2D(0.0, Vector2(k, k), 0.0, c), Color(1, 1, 1, 0.22 * ease_in))
+	draw_circle(c, (INNER - 5.0) * k, Color(UiStyle.INK, 0.62 * ease_in), true, -1.0, true)
 	var n: int = sys.groups.size()
-	var on_fill := UiStyle.WHITE if UiStyle.palette == UiPalettes.DEFAULT else UiStyle.on(UiStyle.ACCENT)
+	var on_fill := UiStyle.on(UiStyle.ACCENT)
 	for i in n:
 		var g: Dictionary = sys.groups[i]
 		var items: Array = g["items"]
 		var sel: bool = i == sys.picked
-		var seg := f.segment(i, n)
+		var seg: Dictionary = blocks(n)[i]
 		var mid: float = seg["mid"]
 		var cc := c + Vector2.from_angle(mid) * float(_push[i]) * PUSH
 		var empty := items.is_empty()
@@ -79,14 +136,9 @@ func _draw() -> void:
 			draw_polygon(seg["points"], _fill(seg["points"], ease_in))
 		else:
 			draw_colored_polygon(seg["points"], Color(UiStyle.INK, (0.45 if empty else 0.78) * ease_in))
-		if sel:
-			if seg["zier"] != null:
-				draw_mesh(seg["zier"], null, Transform2D.IDENTITY, Color(on_fill, 0.4 * ease_in) if not empty else Color(1, 1, 1, 0.12 * ease_in))
-			draw_mesh(seg["edge"], null, Transform2D.IDENTITY, Color(1, 1, 1, 0.8 * ease_in))
-		else:
-			draw_mesh(seg["all"], null, Transform2D.IDENTITY, Color(1, 1, 1, (0.1 if empty else 0.19) * ease_in))
+		draw_mesh(seg["edge"], null, Transform2D.IDENTITY, Color(1, 1, 1, (0.8 if sel else (0.1 if empty else 0.19)) * ease_in))
 		draw_set_transform(Vector2.ZERO)
-		var at := cc + Vector2.from_angle(mid) * f.item_r * k
+		var at := cc + Vector2.from_angle(mid) * (INNER + OUTER) * 0.5 * k
 		if empty:
 			HudIcons.draw(self, String(g["icon"]), at, 38.0, Color(1, 1, 1, 0.16 * ease_in), 0.0)
 			continue
@@ -100,15 +152,11 @@ func _draw() -> void:
 	_draw_center(c, ease_in)
 
 
-## Füllung des gewählten Fachs: im alten Look der Verlauf über das ganze Rad, sonst die Akzentfarbe, zur Mitte hin etwas dunkler.
+## Füllung des gewählten Fachs: Petrol, zur Mitte hin etwas dunkler.
 func _fill(pts: PackedVector2Array, alpha: float) -> PackedColorArray:
-	var f := form()
 	var cols := PackedColorArray()
 	for p in pts:
-		if UiStyle.palette == UiPalettes.DEFAULT:
-			cols.append(Color(UiStyle.ramp(0.25 + 0.75 * clampf((p.x + f.outer) / (f.outer * 2.0), 0.0, 1.0)).lerp(UiStyle.INK, 0.12), 0.96 * alpha))
-		else:
-			cols.append(Color(UiStyle.ACCENT.darkened(0.16 * (1.0 - smoothstep(f.inner, f.tip, p.length()))), 0.97 * alpha))
+		cols.append(Color(UiStyle.ACCENT.darkened(0.16 * (1.0 - smoothstep(INNER, OUTER + TOOTH, p.length()))), 0.97 * alpha))
 	return cols
 
 
@@ -134,7 +182,7 @@ func _pips(at: Vector2, count: int, index: int, tone: Color) -> void:
 
 func _draw_center(c: Vector2, alpha: float) -> void:
 	var it: Dictionary = sys.selected()
-	var inner := form().inner
+	var inner := INNER
 	var white := Color(UiStyle.WHITE, alpha)
 	if it.is_empty():
 		var g: Dictionary = sys.groups[sys.picked]

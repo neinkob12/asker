@@ -7,17 +7,13 @@ const ROAD := [Vector3(30.0, 0.2, 69.6), Vector3(-30.0, 1.6, 74.5)]
 
 var _time := "tag"
 var _back: TextureRect
-var _colors := PackedStringArray()
-var _forms := PackedStringArray()
 
 
 func run() -> int:
 	out = arg("out", "/tmp/look")
 	DirAccess.make_dir_recursive_absolute(out)
 	_time = arg("zeit", "tag")
-	only = arg("nur", "spiel,rad,pause,handy,karte,auto").split(",", false)
-	_colors = arg("farben", "0,A,B,C,D,E").split(",", false)
-	_forms = arg("formen", "1,2,3").split(",", false)
+	only = arg("nur", "spiel,rad,pause,handy,karte,auto,menue").split(",", false)
 	GameState.save_path = "user://shot_look.json"
 	GameState.autosave_enabled = false
 	GameState.delete_save()
@@ -70,40 +66,34 @@ func run() -> int:
 	await wait(6.0)                          # Mitteilungen dazu ausblenden lassen
 	main.hud.show_all = true                 # wie Z gehalten: Geld, Ware und Waffe sind mit im Bild
 	if only.has("spiel"):
-		await _all("spiel")
+		await _save_shot("spiel")
 	if only.has("rad"):
 		await hold_tab()
 		for i in 6:
 			move(Vector2(0, -25))
 			await frames(1)
-		for f in _forms:
-			WheelView.form_id = WheelForm.find(f)
-			await _all("rad%s" % f)
-		WheelView.form_id = WheelForm.DEFAULT
+		await _save_shot("rad")
 		await tap(KEY_ESCAPE)
 		key(KEY_TAB, false)
 		await wait(0.5)
 	if only.has("handy"):
 		await tap(KEY_P)
 		await wait(0.6)
-		await _all("handy")
+		await _save_shot("handy")
 		deal.phone.show_app("map")
-		await _all("handykarte")
+		await _save_shot("handykarte")
 		await tap(KEY_ESCAPE)
 		await wait(0.4)
 	if only.has("pause"):
-		for f in _colors:                    # je Farbe neu geöffnet, dann steht auch ihr Name am Schalter
-			UiLook.switch_palette(get_tree(), UiPalettes.find(f))
-			await tap(KEY_ESCAPE)
-			await wait(0.3)
-			await _save_shot("pause", f)
-			await tap(KEY_ESCAPE)
-			await wait(0.2)
-		print("Bilder pause")
+		await tap(KEY_ESCAPE)
+		await wait(0.3)
+		await _save_shot("pause")
+		await tap(KEY_ESCAPE)
+		await wait(0.2)
 	if only.has("karte"):
 		await tap(KEY_M)
 		await wait(0.4)
-		await _all("karte")
+		await _save_shot("karte")
 		await tap(KEY_M)
 	if only.has("auto"):
 		a.holster()
@@ -112,7 +102,16 @@ func run() -> int:
 		await _scene("auto", [])
 		v.set_physics_process(false)
 		v.linear_velocity = -v.global_basis.z * 15.0
-		await _all("auto")
+		await _save_shot("auto")
+	if only.has("menue"):
+		var saves: Node = main.systems["saves"]
+		saves.main_menu = MainMenu.new(saves)
+		saves.add_child(saves.main_menu)
+		main.hud.show_all = false
+		saves.main_menu.open()
+		await wait(1.0)
+		await _scene("menue", [])
+		await _save_shot("menue")
 	print("fertig")
 	return 0
 
@@ -144,16 +143,8 @@ func _scene(name: String, view: Array) -> void:
 	await frames(4)
 
 
-func _all(state: String) -> void:
-	for f in _colors:
-		UiLook.switch_palette(get_tree(), UiPalettes.find(f))
-		await _save_shot(state, f)
-	print("Bilder ", state)
-	UiLook.switch_palette(get_tree(), UiPalettes.DEFAULT)
-	await frames(2)
-
-
-func _save_shot(state: String, color: String) -> void:
+func _save_shot(state: String) -> void:
 	await frames(4)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, _time, state, color])
+	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, _time, state])
+	print("Bild ", state)

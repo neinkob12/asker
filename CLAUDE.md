@@ -594,10 +594,10 @@ Session D „Verkehr“ (`godot/docs/verkehr.md`): Bögen aus `tools/lane_curves
 dreht, lässt `check_driving`, `check_traffic`, `check_buses` und `check_horn` laufen. Hupen ist das Ereignis `horn` (B im Auto, auch Verkehr und Bus).
 Session E davon (Polizei und Leute): Sitzt der Spieler in Bus oder Bahn, führt `scripts/wanted/ride_stop.gd` (`patrol.cabin`) die Beamten (einsteigen und herausholen, oder draußen suchen und Platz machen;
 `godot/docs/fahndung.md`). Schlägereien: System `brawl`, Werte `FIGHT_*` in `balance.gd` (`godot/docs/schlaegerei.md`). Eigene Optionen für Film- und Prüfskripte nie `--pause` nennen: Das hält das Spiel an.
-Eigener Look (Godot, 23.12.2026, `godot/docs/hud.md`, „Farbwelten“): **Probe, wartet auf die Wahl des Spielers**, Standard ist das bisherige Pink-Violett. Fünf Farbwelten
-A bis E als Daten (`scripts/ui/ui_palettes.gd`) und drei Rad-Formen (`scripts/ui/wheel_forms/`), umschaltbar im Pausenmenü oder mit `-- --farbe=B --form=2`. **Keine Farbe mehr
-direkt in eine Anzeige schreiben**, immer eine Rolle aus `UiStyle` nehmen, Schrift auf Flächen mit `UiStyle.on(…)`; wer Farben beim Bauen mischt, bekommt `look_changed()`. Prüfung
-`check_look`, Bilder `shot_look.gd` (höchstens zwei Läufe zugleich, je rund 5 GB Speicher).
+Eigener Look (Godot, 23.12.2026, `godot/docs/hud.md`, „Farben“): Statt Pink und Lila gilt überall **Petrol mit Messing** (Wahl des Spielers), das Auswahlrad bleibt der
+Torturm. Einzige Quelle ist `scripts/ui/ui_style.gd`: **Keine Farbe direkt in eine Anzeige schreiben**, immer eine Rolle nehmen (`ACCENT`, `SECOND`, `INFO`, `ROUTE`,
+`MARKERS` …; `PINK`, `ORANGE`, `VIOLET`, `sunset` und `GameBalance.COLORS` gibt es nicht mehr), Schrift auf Flächen mit `UiStyle.on(…)`. Prüfung `check_look`, Bilder
+`shot_look.gd` (höchstens zwei Läufe zugleich, je rund 5 GB Speicher).
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt

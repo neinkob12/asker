@@ -1,14 +1,17 @@
 extends Node
 ## Rumpf von `check_look.gd`:
-##   Farben   Lesbarkeit (Kontrast nach WCAG) und Abstand der Akzentfarbe zu den Bedeutungsfarben, auch bei drei Arten von Farbfehlsichtigkeit
-##   Formen   Fläche je Fach mindestens wie bisher, Symbol und Zahl liegen frei im Fach, das Rad passt ins kleinste Fenster
-##   Wechsel  live umgeschaltet sieht jede Anzeige genauso aus wie neu gebaut, und zurück ist zurück
+##   Farben   Lesbarkeit (Kontrast nach WCAG) und Abstand von Petrol und Messing zu den Bedeutungsfarben, auch bei drei Arten von
+##            Farbfehlsichtigkeit; dazu die Suche nach Pink und Lila in allen Anzeigen
+##   Rad      Fläche je Fach, Symbol und Zahl liegen frei im Fach, das Rad passt ins kleinste Fenster
 
-## Bedeutung -> kleinster Abstand der Akzentfarbe (OKLab × 100: normal, schlechteste Farbfehlsichtigkeit). Ab etwa 2 sieht man einen
+## Bedeutung -> kleinster Abstand einer Schmuckfarbe (OKLab × 100: normal, schlechteste Farbfehlsichtigkeit). Ab etwa 2 sieht man einen
 ## Unterschied nebeneinander, ab 10 hält man zwei Farben auch getrennt nicht für dieselbe.
 const MIN_NORMAL := 12.0
 const MIN_CVD := 7.0
-const MEANING := ["CLEAN", "DIRTY", "MISSION", "LAW", "DANGER", "HEALTH"]
+const MEANING := {"sauberes Geld": UiStyle.CLEAN, "Schwarzgeld": UiStyle.DIRTY, "Auftrag": UiStyle.MISSION, "Polizei": UiStyle.LAW, "Gefahr": UiStyle.DANGER,
+	"Gesundheit": UiStyle.HEALTH}
+## Farben in Personenbildern und Waren sind keine Farben der Oberfläche.
+const PICTURES := ["portrait_paint.gd", "person_look.gd", "sorts.gd", "day_night.gd", "interiors"]
 ## Simulation nach Machado 2009 (volle Ausprägung), Zeilen der Matrix für lineares Licht
 const CVD := {
 	"normal": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
@@ -31,10 +34,10 @@ func ok(cond: bool, what: String) -> void:
 func run() -> int:
 	print("Farben")
 	_colors()
-	print("Formen")
-	_forms()
-	print("Wechsel im laufenden Spiel")
-	await _switching()
+	print("Rad")
+	_wheel()
+	print("Anzeigen")
+	await _screens()
 	print("%d Prüfungen, %d Fehler" % [checks, bad])
 	return bad
 
@@ -57,190 +60,150 @@ static func _dist(a: Color, b: Color, kind: String) -> float:
 	return 100.0 * _lab(a, CVD[kind]).distance_to(_lab(b, CVD[kind]))
 
 
-func _nearest(c: Color, p: Dictionary) -> Dictionary:
+## Abstände einer Schmuckfarbe zu den Bedeutungsfarben. Farbfehlsichtig liegt die Grenze niedriger: Geld, Gefahr und Polizei stehen immer mit
+## eigenem Symbol da, die Farbe ist dort nie das einzige Zeichen.
+func _apart(name: String, c: Color, min_normal: float, min_cvd: float) -> void:
 	var out := {"normal": INF, "cvd": INF, "a": "", "b": ""}
 	for m: String in MEANING:
-		var d := _dist(c, p[m], "normal")
-		if d < out["normal"]:
-			out["normal"] = d
-			out["a"] = m
 		for k: String in CVD:
-			d = _dist(c, p[m], k)
-			if k != "normal" and d < out["cvd"]:
-				out["cvd"] = d
-				out["b"] = "%s, %s" % [m, k]
-	return out
+			var d := _dist(c, MEANING[m], k)
+			var slot := "normal" if k == "normal" else "cvd"
+			if d < out[slot]:
+				out[slot] = d
+				out["a" if k == "normal" else "b"] = m if k == "normal" else "%s, %s" % [m, k]
+	ok(out["normal"] >= min_normal and out["cvd"] >= min_cvd, "%s: am nächsten an %s %.0f, farbfehlsichtig %.0f (%s)" % [name, out["a"], out["normal"], out["cvd"], out["b"]])
 
 
 func _colors() -> void:
-	ok(UiPalettes.DEFAULT == "bisher" and UiStyle.palette == "bisher" and WheelForm.DEFAULT == "turm", "Standard ist das bisherige Aussehen")
-	ok(UiPalettes.find("b") == "rhein" and UiPalettes.find("Ziegel") == "ziegel" and UiPalettes.find("0") == "bisher" and WheelForm.find("2") == "kranz",
-			"Auswahl nach Buchstabe, Name und Nummer")
-	var roles := UiPalettes.full(UiPalettes.DEFAULT).keys()
-	roles.sort()
-	for id: String in UiPalettes.ORDER:
-		var p := UiPalettes.full(id)
-		var name := "%s %s" % [UiPalettes.DATA[id]["tag"], UiPalettes.DATA[id]["name"]]
-		var near := _nearest(p["ACCENT"], p)
-		var line := "%s: Akzent am nächsten an %s %.0f, farbfehlsichtig %.0f (%s)" % [name, near["a"], near["normal"], near["cvd"], near["b"]]
-		if id == UiPalettes.DEFAULT:
-			print("         zum Vergleich ", line)
+	_apart("Petrol (gewählt)", UiStyle.ACCENT, MIN_NORMAL, MIN_CVD)
+	_apart("Weg und Wegpunkt", UiStyle.ROUTE, MIN_NORMAL, 6.0)
+	_apart("Messing", UiStyle.SECOND, MIN_NORMAL, 6.0)
+	var low := INF
+	var which := ""
+	var texts := {"Messing": UiStyle.SECOND, "Info": UiStyle.INFO, "Weiß": UiStyle.WHITE, "Ware": UiStyle.GOODS, "Joint": UiStyle.JOINT, "Weste": UiStyle.ARMOR,
+			"Hinweis": UiStyle.NOTE, "Verlust": UiStyle.LOSS, "Brand": UiStyle.FIRE, "Weg": UiStyle.ROUTE}
+	texts.merge(MEANING)
+	for m: String in texts:
+		var k := UiStyle.contrast(texts[m], UiStyle.INK)
+		if k < low:
+			low = k
+			which = m
+	ok(low >= 5.0, "Schriftfarben auf dem Dunkelton, kleinster Kontrast %.1f (%s)" % [low, which])
+	var on_a := UiStyle.contrast(UiStyle.ACCENT, UiStyle.on(UiStyle.ACCENT))
+	var on_f := UiStyle.contrast(UiStyle.FILL, UiStyle.on(UiStyle.FILL))
+	ok(on_a >= 4.5 and on_f >= 4.5, "Schrift auf dem gewählten Fach %.1f, auf dem Hauptknopf %.1f" % [on_a, on_f])
+	# bei Tag liegt der Dunkelton durchscheinend über hellem Himmel, die Fächer müssen trotzdem dunkler bleiben als das gewählte
+	var seg := Color(0.86, 0.9, 0.94).lerp(UiStyle.INK, 0.5).lerp(UiStyle.INK, 0.78)
+	ok(UiStyle.contrast(seg, UiStyle.WHITE) >= 7.0, "weiße Symbole vor hellem Himmel, Kontrast %.1f" % UiStyle.contrast(seg, UiStyle.WHITE))
+	ok(_dist(UiStyle.ACCENT, seg, "normal") >= 18.0, "gewähltes Fach hebt sich von den anderen ab (%.0f)" % _dist(UiStyle.ACCENT, seg, "normal"))
+	for ground: String in ["land", "houses", "water", "major", "minor"]:
+		ok(_dist(UiStyle.ROUTE, UiStyle.MAP[ground], "normal") >= 15.0, "Weg auf der Karte über „%s“: Abstand %.0f" % [ground, _dist(UiStyle.ROUTE, UiStyle.MAP[ground], "normal")])
+	ok(_dist(UiStyle.CLEAN, UiStyle.DIRTY, "normal") >= 12.0 and _dist(UiStyle.DANGER, UiStyle.LAW, "normal") >= 30.0, "sauberes und schwarzes Geld, Gefahr und Polizei bleiben auseinander")
+	_no_pink_in_code()
+
+
+static func _is_pink(c: Color) -> bool:
+	return c.h * 360.0 > 250.0 and c.h * 360.0 < 345.0 and maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) > 0.04
+
+
+## Sucht in jedem Skript, das Anzeigen zeichnet, nach festen Farben in Pink oder Lila.
+func _no_pink_in_code() -> void:
+	var find := RegEx.create_from_string("Color\\(\\s*\"#?([0-9a-fA-F]{6})|Color\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)|color=#([0-9a-fA-F]{6})")
+	var files := _scripts("res://scripts")
+	var seen := 0
+	var hits := []
+	for path: String in files:
+		var text := FileAccess.get_file_as_string(path)
+		if not (text.contains("UiStyle") or text.contains("Glass.")) or PICTURES.any(func(p: String) -> bool: return path.contains(p)):
 			continue
-		var keys := p.keys()
-		keys.sort()
-		ok(keys == roles and (p["MAP"] as Dictionary).size() == 11 and (p["APPS"] as Dictionary).size() == 5, "%s: alle Rollen belegt" % name)
-		var flat := UiPalettes.flat(id)
-		var seen := {}
-		for k: String in flat:
-			seen[(flat[k] as Color).to_html(false)] = true
-		ok(seen.size() == flat.size(), "%s: jede der %d Rollen hat eine eigene Zahl (sonst färbt das Umschalten falsch um)" % [name, flat.size()])
-		ok(near["normal"] >= MIN_NORMAL and near["cvd"] >= MIN_CVD, line)
-		var low := INF
-		var which := ""
-		for m: String in MEANING + ["SECOND", "INFO", "WHITE", "GOODS", "JOINT", "ARMOR", "NOTE", "LOSS", "FIRE", "ROUTE"]:
-			var k := UiStyle.contrast(p[m], p["INK"])
-			if k < low:
-				low = k
-				which = m
-		ok(low >= 5.0, "%s: Schriftfarben auf dem Dunkelton, kleinster Kontrast %.1f (%s)" % [name, low, which])
-		UiStyle.apply_palette(id)
-		var on_a := UiStyle.contrast(p["ACCENT"], UiStyle.on(p["ACCENT"]))
-		var on_f := UiStyle.contrast(p["FILL"], UiStyle.on(p["FILL"]))
-		ok(on_a >= 4.5 and on_f >= 4.5, "%s: Schrift auf dem gewählten Fach %.1f, auf dem Hauptknopf %.1f" % [name, on_a, on_f])
-		# bei Tag liegt der Dunkelton durchscheinend über hellem Himmel, die Fächer daneben müssen trotzdem dunkler bleiben als das gewählte
-		var sky := Color(0.86, 0.9, 0.94)
-		var seg := sky.lerp(p["INK"], 0.5).lerp(p["INK"], 0.78)
-		ok(UiStyle.contrast(seg, UiStyle.WHITE) >= 7.0, "%s: weiße Symbole vor hellem Himmel, Kontrast %.1f" % [name, UiStyle.contrast(seg, UiStyle.WHITE)])
-		ok(_dist(p["ACCENT"], seg, "normal") >= 18.0, "%s: gewähltes Fach hebt sich von den anderen ab (%.0f)" % [name, _dist(p["ACCENT"], seg, "normal")])
-		var hue := (p["ACCENT"] as Color).h * 360.0
-		ok((p["ACCENT"] as Color).s < 0.2 or hue < 250.0, "%s: kein Pink oder Lila (Farbton %.0f°)" % [name, hue])
-		var money := INF
-		for k: String in CVD:
-			money = minf(money, _dist(p["CLEAN"], p["DIRTY"], k))
-		ok(_dist(p["CLEAN"], p["DIRTY"], "normal") >= 12.0 and _dist(p["DANGER"], p["LAW"], "normal") >= 30.0,
-				"%s: sauberes und schwarzes Geld %.0f auseinander (farbfehlsichtig %.0f), Gefahr und Polizei %.0f" % [name, _dist(p["CLEAN"], p["DIRTY"], "normal"), money, _dist(p["DANGER"], p["LAW"], "normal")])
-	UiStyle.apply_palette(UiPalettes.DEFAULT)
+		seen += 1
+		for m in find.search_all(text):
+			var hex := m.get_string(1) + m.get_string(5)
+			var c := Color(hex) if hex != "" else Color(float(m.get_string(2)), float(m.get_string(3)), float(m.get_string(4)))
+			if _is_pink(c):
+				hits.append("%s: %s" % [path.get_file(), m.get_string()])
+	ok(seen > 30 and hits.is_empty(), "kein Pink oder Lila in %d Skripten mit Anzeigen %s" % [seen, hits])
+	ok(_is_pink(Color(1.0, 0.27, 0.53)) and _is_pink(Color("6a3fc4")) and not _is_pink(UiStyle.ACCENT), "die Suche erkennt das alte Pink und Lila")
 
 
-# --- Formen ---
+static func _scripts(dir: String) -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir + "/" + f)
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_scripts(dir + "/" + d))
+	return out
 
-static func _area(pts: PackedVector2Array) -> float:
+
+# --- Rad ---
+
+func _area(pts: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in pts.size():
 		a += pts[i].cross(pts[(i + 1) % pts.size()])
 	return absf(a) * 0.5
 
 
-func _forms() -> void:
-	var ref := WheelForm.get_form("turm")
-	for which: String in WheelForm.ALL:
-		var f := WheelForm.get_form(which)
-		var name := String(WheelForm.ALL[which][1])
-		for n: int in [3, 4, 5, 7]:                      # zu Fuß sieben Fächer, im Auto weniger
-			var least := INF
-			var most_out := 0.0
-			var hits := 0
-			var free := 0
-			var polys := []
-			for i in n:
-				var seg := f.segment(i, n)
-				var pts: PackedVector2Array = seg["points"]
-				polys.append(pts)
-				least = minf(least, _area(pts))
-				for p in pts:
-					most_out = maxf(most_out, p.length())
-				var at := Vector2.from_angle(seg["mid"]) * f.item_r
-				if Geometry2D.is_point_in_polygon(at, pts):
-					hits += 1
-				# Feld für Symbol und Zahl: breit wie eine Langwaffe, hoch bis unter die Munition
-				var box := PackedVector2Array([at + Vector2(-40, -30), at + Vector2(40, -30), at + Vector2(24, 38), at + Vector2(-24, 38)])
-				var clear := true
-				for corner in box:
-					clear = clear and Geometry2D.is_point_in_polygon(corner, pts)
-				free += int(clear)
-			var today := _area(ref.segment(0, n)["points"])
-			ok(least >= today * 0.98, "%s, %d Fächer: kleinstes Fach %.0f px² (Torturm %.0f)" % [name, n, least, today])
-			ok(hits == n and free == n, "%s, %d Fächer: Symbol und Zahl liegen im Fach (%d von %d)" % [name, n, free, n])
-			ok(most_out <= f.tip + 0.5 and f.item_r > f.inner + 30.0, "%s, %d Fächer: weitester Punkt %.0f, angegeben %.0f" % [name, n, most_out, f.tip])
-			var cut := 0
-			for i in n:
-				cut += Geometry2D.intersect_polygons(polys[i], polys[(i + 1) % n]).size()
-			ok(cut == 0, "%s, %d Fächer: kein Fach liegt auf dem nächsten" % [name, n])
-		var r := (f.tip + WheelView.PUSH + 3.0) * 0.7                # Maßstab im kleinsten Fenster
-		ok(r * 2.0 <= 540.0, "%s: passt in 960 × 540 (%.0f Bildpunkte hoch)" % [name, r * 2.0])
+func _wheel() -> void:
+	for n: int in [3, 4, 5, 7]:                      # zu Fuß sieben Fächer, im Auto weniger
+		var least := INF
+		var most_out := 0.0
+		var free := 0
+		var cut := 0
+		var all := WheelView.blocks(n)
+		for i in n:
+			var pts: PackedVector2Array = all[i]["points"]
+			least = minf(least, _area(pts))
+			for p in pts:
+				most_out = maxf(most_out, p.length())
+			var at := Vector2.from_angle(all[i]["mid"]) * (WheelView.INNER + WheelView.OUTER) * 0.5
+			# Feld für Symbol und Zahl: breit wie eine Langwaffe, hoch bis unter die Munition
+			var clear := true
+			for corner: Vector2 in [Vector2(-40, -30), Vector2(40, -30), Vector2(24, 38), Vector2(-24, 38)]:
+				clear = clear and Geometry2D.is_point_in_polygon(at + corner, pts)
+			free += int(clear)
+			cut += Geometry2D.intersect_polygons(pts, all[(i + 1) % n]["points"]).size()
+		var ring := (WheelView.OUTER ** 2 - WheelView.INNER ** 2) * PI / n
+		ok(least >= ring * 0.95 and free == n and cut == 0, "%d Fächer: kleinstes %.0f px², Symbol und Zahl frei in %d, Überschneidungen %d" % [n, least, free, cut])
+		ok(most_out <= WheelView.OUTER + WheelView.TOOTH + 0.5, "%d Fächer: weitester Punkt %.0f" % [n, most_out])
+	var r := (WheelView.OUTER + WheelView.TOOTH + WheelView.PUSH + 3.0) * 0.7                # Maßstab im kleinsten Fenster
+	ok(r * 2.0 <= 540.0, "passt in 960 × 540 (%.0f Bildpunkte hoch)" % (r * 2.0))
 
 
-# --- Wechsel ---
+# --- Anzeigen ---
 
-## Alles, was man an Farben sieht, in fester Reihenfolge.
-static func _seen(n: Node, out: Array, path := "") -> void:
+## Baut die Anzeigen wirklich auf und sieht nach, ob irgendwo noch Pink oder Lila eingestellt ist.
+func _screens() -> void:
+	var fx: Node = (load("res://tools/hud_fixture.gd") as GDScript).new()
+	add_child(fx)
+	fx.build()
+	for state: String in ["alles", "pause", "handy", "auftrag", "tasten", "fahndung3", "karte", "untertitel"]:
+		await fx.apply(state)
+		var got := [0, []]
+		_look(fx, got)
+		ok(got[0] > 20 and (got[1] as Array).is_empty(), "%s: %d Farben, kein Pink oder Lila %s" % [state, got[0], got[1]])
+	fx.queue_free()
+	await get_tree().process_frame
+
+
+func _look(n: Node, got: Array) -> void:
+	var cols := []
 	if n is Control:
-		for k: String in UiLook.FONT_COLORS:
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_shadow_color", "font_outline_color", "default_color"]:
 			if n.has_theme_color_override(k):
-				out.append("%s %s %s" % [path, k, n.get_theme_color(k).to_html()])
-		for k: String in UiLook.BOXES:
+				cols.append(n.get_theme_color(k))
+		for k in ["normal", "hover", "pressed", "panel", "focus", "disabled"]:
 			if n.has_theme_stylebox_override(k) and n.get_theme_stylebox(k) is StyleBoxFlat:
 				var b := n.get_theme_stylebox(k) as StyleBoxFlat
-				out.append("%s %s %s %s" % [path, k, b.bg_color.to_html(), b.border_color.to_html()])
+				cols.append_array([b.bg_color, b.border_color])
+	if n is ColorRect:
+		cols.append((n as ColorRect).color)
 	if n is CanvasItem:
-		for k: String in UiLook.OWN:
-			if n.get(k) is Color:
-				out.append("%s .%s %s" % [path, k, (n.get(k) as Color).to_html()])
-	if n is RichTextLabel and (n as RichTextLabel).text.contains("[color="):
-		out.append("%s text %s" % [path, (n as RichTextLabel).text])
-	if n is MapView:
-		out.append("%s .route_color %s" % [path, (n as MapView).route_color.to_html()])
+		cols.append((n as CanvasItem).modulate)
+	for c: Color in cols:
+		got[0] += 1
+		if c.a > 0.0 and _is_pink(c):
+			(got[1] as Array).append("%s %s" % [n.get_class(), c.to_html()])
 	for c in n.get_children(true):
-		_seen(c, out, "%s/%s" % [path, c.get_class()])
-
-
-## Das Pausenmenü mit allen Schaltern des Spiels passt ins kleinste Fenster (960 × 540 im Maßstab 0,7).
-func _pause_fits() -> void:
-	var fx: Node = (load("res://tools/hud_fixture.gd") as GDScript).new()
-	add_child(fx)
-	fx.build()
-	while fx.menus.pause_toggles.size() < 9:                  # im Spiel sind es neun zu den vier festen
-		fx.menus.add_pause_toggle("Schalter", func() -> bool: return true, func(_v: bool) -> void: pass)
-	fx.menus.build_stamp = "0000000"
-	fx.menus.open_pause()
-	await fx.frames(3)
-	var tall := 0.0                                           # headless ist das Fenster winzig, deshalb zählt die Höhe des Inhalts; je 16 Rand oben und unten (vor den zwei neuen Schaltern waren es 10)
-	for v: VBoxContainer in fx.menus.root.find_children("*", "VBoxContainer", true, false):
-		tall = maxf(tall, v.get_combined_minimum_size().y)
-	ok(tall > 500.0 and tall <= 540.0 / 0.7 - 32.0, "Pausenmenü mit %d Schaltern ist %.0f hoch, Platz ist %.0f" % [fx.menus.pause_toggles.size() + 4, tall, 540.0 / 0.7])
-	fx.menus.close()
-	fx.queue_free()
-	await get_tree().process_frame
-
-
-func _picture(state: String, start: String, end: String) -> Array:
-	UiStyle.apply_palette(start)
-	var fx: Node = (load("res://tools/hud_fixture.gd") as GDScript).new()
-	add_child(fx)
-	fx.build()
-	await fx.apply(state)
-	if end != start:
-		UiLook.switch_palette(get_tree(), end)
-	await fx.frames(2)
-	var out := []
-	_seen(fx, out)
-	fx.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	return out
-
-
-func _switching() -> void:
-	await _pause_fits()
-	for pair: Array in [["alles", "rhein"], ["pause", "laterne"], ["handy", "ziegel"], ["auftrag", "emaille"], ["tasten", "kupfer"], ["fahndung3", "rhein"], ["karte", "laterne"], ["untertitel", "kupfer"]]:
-		for dir: Array in [[UiPalettes.DEFAULT, pair[1]], [pair[1], UiPalettes.DEFAULT]]:
-			var live: Array = await _picture(pair[0], dir[0], dir[1])
-			var fresh: Array = await _picture(pair[0], dir[1], dir[1])
-			var wrong := []
-			for i in mini(live.size(), fresh.size()):
-				if live[i] != fresh[i]:
-					wrong.append("%s statt %s" % [live[i], String(fresh[i]).get_slice(" ", 2) if not String(fresh[i]).contains(" text ") else fresh[i]])
-			ok(live.size() == fresh.size() and live.size() > 20 and wrong.is_empty(), "%s, %s auf %s: %d Farben wie neu gebaut" % [pair[0], dir[0], dir[1], live.size()])
-			for w: String in wrong.slice(0, 6):
-				print("         ", w)
-	UiStyle.apply_palette(UiPalettes.DEFAULT)
+		_look(c, got)

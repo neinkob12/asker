@@ -18,7 +18,7 @@ const EDGE_MARGIN := 46.0                  # Abstand der Pfeile vom Bildrand
 const MARKER_MIN_DISTANCE := 5.0           # näher als das blendet die Entfernung aus
 const WORLD_MARKER_KINDS := ["mission", "customer", "drop"]    # nur diese Arten bekommen Zeichen in der Welt und Bildrand-Pfeil
 
-# Farben der Marker stehen in `UiStyle.MARKERS` (Farbwelten, scripts/ui/ui_palettes.gd)
+# Farben der Marker stehen in `UiStyle.MARKERS`
 const PLAYER_COLOR := Color(1, 1, 1)
 
 # Ziele

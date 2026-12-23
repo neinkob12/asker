@@ -8,7 +8,6 @@ const PATH := "res://data/map_view.bin"
 static var _layers: Array = []             # [{name, mesh}]
 
 var world: Node2D
-var _ground: ColorRect
 var route_node: Node2D
 var route := PackedVector2Array()
 var route_width := 5.0
@@ -30,7 +29,6 @@ func _init() -> void:
 	bg.color = UiStyle.MAP["land"]
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	_ground = bg
 	world = Node2D.new()
 	world.draw.connect(_draw_world)
 	add_child(world)
@@ -104,11 +102,3 @@ func set_view(at: Vector2, px_per_m: float, rot: float, anchor_px: Vector2) -> v
 	world.transform = Transform2D(rot, Vector2(px_per_m, px_per_m), 0.0, anchor_px).translated_local(-at)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	redraws += 1
-
-
-## Nach dem Wechsel der Farbwelt (`UiLook.repaint`): Ebenen neu malen, der Ausschnitt bleibt.
-func look_changed() -> void:
-	_ground.color = UiStyle.MAP["land"]
-	world.queue_redraw()
-	route_node.queue_redraw()
-	render_target_update_mode = SubViewport.UPDATE_ONCE

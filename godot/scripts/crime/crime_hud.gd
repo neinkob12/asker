@@ -401,7 +401,7 @@ class AmmoView extends Control:
 		HudIcons.draw_weapon(self, weapon, Rect2(size.x - w, 0, w, size.y - 4), UiStyle.WHITE)
 
 
-## Ein Platz der Leiste: Ziffer und Silhouette, der gewählte hell mit einem Strich im Verlauf der Farbwelt.
+## Ein Platz der Leiste: Ziffer und Silhouette, der gewählte hell mit einem Strich im Verlauf von Petrol zu Messing.
 class WeaponSlot extends Control:
 	var id := ""
 	var number := 0

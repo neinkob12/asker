@@ -57,7 +57,7 @@ func _draw() -> void:
 		draw_rect(Rect2(b[0], b[1], 4.0, b[2]), UiStyle.CASE.darkened(0.35))
 		draw_rect(Rect2(b[0] + (0.0 if float(b[0]) < 0.0 else 3.0), b[1], 1.0, b[2]), UiStyle.CASE_EDGE.darkened(0.15))
 	draw_style_box(_body, r)
-	# Glas: dunkel, oben ein Schein in der Farbwelt
+	# Glas: dunkel, oben ein Schein in Petrol
 	var glass := r.grow(-BEZEL + 2.0)
 	var rad := RADIUS - BEZEL + 2.0
 	var pts := PackedVector2Array()

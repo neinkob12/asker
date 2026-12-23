@@ -119,7 +119,7 @@ static func fill(color: Color, line := Color(0, 0, 0, 0), width := 1, margin := 
 	return s
 
 
-## Hauptknopf eines Fensters: Fläche in der Farbe der Farbwelt, Schrift dunkel oder hell nach Kontrast.
+## Hauptknopf eines Fensters: Fläche in Messing, Schrift dunkel oder hell nach Kontrast.
 static func primary(b: Button) -> Button:
 	b.add_theme_color_override("font_color", UiStyle.on(UiStyle.FILL))
 	b.add_theme_color_override("font_hover_color", UiStyle.INK)

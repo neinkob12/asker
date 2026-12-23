@@ -5,27 +5,17 @@ extends RefCounted
 ## geblieben, weil viele Teile ihn nutzen. Farben und Schriften kommen aus `UiStyle` (scripts/ui/ui_style.gd).
 
 const EDGE := Color(1, 1, 1, 0.12)
-# Alles aus der gewählten Farbwelt (`UiStyle`), hier nur unter den alten Namen
-static var BG: Color:
-	get: return Color(UiStyle.INK, 0.66)
-static var BG_STRONG: Color:
-	get: return Color(UiStyle.INK, 0.94)
-static var TEXT: Color:
-	get: return UiStyle.WHITE
-static var DIM: Color:
-	get: return UiStyle.DIM
-static var MONEY_DIRTY: Color:
-	get: return UiStyle.DIRTY
-static var MONEY_CLEAN: Color:
-	get: return UiStyle.CLEAN
-static var GOODS: Color:
-	get: return UiStyle.GOODS
-static var JOINT: Color:
-	get: return UiStyle.JOINT
-static var DANGER: Color:
-	get: return UiStyle.DANGER
-static var ACCENT: Color:
-	get: return UiStyle.INFO
+# Alles aus `UiStyle`, hier nur unter den alten Namen
+const BG := Color(UiStyle.INK, 0.66)
+const BG_STRONG := Color(UiStyle.INK, 0.94)
+const TEXT := UiStyle.WHITE
+const DIM := UiStyle.DIM
+const MONEY_DIRTY := UiStyle.DIRTY
+const MONEY_CLEAN := UiStyle.CLEAN
+const GOODS := UiStyle.GOODS
+const JOINT := UiStyle.JOINT
+const DANGER := UiStyle.DANGER
+const ACCENT := UiStyle.INFO
 
 
 ## Fläche ohne Rundung (`radius` bleibt als Angabe erhalten, zählt aber nicht mehr); starke Flächen (Fenster) tragen oben eine Linie.

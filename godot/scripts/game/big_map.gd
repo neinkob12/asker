@@ -101,10 +101,6 @@ func refresh() -> void:
 	queue_redraw()
 
 
-func look_changed() -> void:
-	refresh()
-
-
 func to_map(p: Vector2) -> Vector2:
 	return (p - center) * zoom + size * 0.5
 

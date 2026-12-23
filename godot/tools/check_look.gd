@@ -1,5 +1,5 @@
 extends SceneTree
-## Prüft Farbwelten und Rad-Formen ohne die Stadt; was genau, steht in `look_checks.gd`. Dauert unter einer Minute.
+## Prüft die Farben der Oberfläche und das Auswahlrad ohne die Stadt; was genau, steht in `look_checks.gd`. Dauert unter einer Minute.
 ##   godot --headless --path godot --script res://tools/check_look.gd
 
 

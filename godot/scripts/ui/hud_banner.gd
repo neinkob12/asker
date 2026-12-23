@@ -1,7 +1,7 @@
 class_name HudBanner
 extends Control
 ## Ereignis-Band über die ganze Breite (Auftrag 56, Strang hud): Auftrag beginnt, Auftrag erledigt, verhaftet, gestorben. Ein dunkler,
-## seitlich auslaufender Streifen mit dünnen Linien im Verlauf der Farbwelt, darauf ein großer kursiver Titel, darunter eine Zeile.
+## seitlich auslaufender Streifen mit dünnen Linien im Verlauf von Petrol zu Messing, darauf ein großer kursiver Titel, darunter eine Zeile.
 ## Nacheinander gemeldete Ereignisse warten.
 
 const HEIGHT := 168.0
@@ -93,7 +93,7 @@ func _draw() -> void:
 		var x1 := w * 0.34 if side == 0 else w * 0.66
 		draw_polygon(PackedVector2Array([Vector2(x0, top), Vector2(x1, top), Vector2(x1, top + h), Vector2(x0, top + h)]), PackedColorArray([none, dark, dark, none]))
 	draw_rect(Rect2(w * 0.34, top, w * 0.32, h), dark)
-	# Linien oben und unten: Verlauf der Farbwelt, bei Gefahr und Polizei die Farbe des Ereignisses
+	# Linien oben und unten: Verlauf von Petrol zu Messing, bei Gefahr und Polizei die Farbe des Ereignisses
 	var span := w * 0.36 * progress
 	for y in [top, top + h - 2.0]:
 		for i in 24:
