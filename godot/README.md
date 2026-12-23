@@ -60,7 +60,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | System | Ordner | Was es tut | Beschreibung | Prüfung |
 |---|---|---|---|---|
 | `game` | `scripts/game/` | Missionen aus Daten, Kontakte mit Beziehung, Marker, Minikarte, große Karte | `docs/missionen.md` | `check_missions` |
-| `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen | `docs/verkehr.md` | `check_traffic`, `check_driving`, `check_horn` |
+| `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen; Fahrdienste mit Fahrgästen | `docs/verkehr.md`, `docs/fahrdienste.md` | `check_traffic`, `check_driving`, `check_horn`, `check_ride_hail` |
 | `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram`, `check_stops` |
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
 | `crime` | `scripts/crime/`, `scripts/weapons/` | sechs Waffen (Pistole, Revolver, Schrot, MP, Schläger, Messer), Treffer, Blut in drei Stufen (aus/wenig/viel, `docs/blut.md`), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md`, `docs/waffen.md` | `check_crime`, `check_arms` |

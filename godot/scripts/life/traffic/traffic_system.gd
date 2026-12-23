@@ -30,6 +30,7 @@ var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
 var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
+var hail: RideHail                        # Fahrdienste mit Fahrgästen (Auftrag 66)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
 var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
@@ -99,6 +100,10 @@ func setup(g: Node) -> void:
 	bus_pax.name = "Busgaeste"
 	add_child(bus_pax)
 	bus_pax.setup(self)
+	hail = RideHail.new()
+	hail.name = "Fahrdienste"
+	add_child(hail)
+	hail.setup(self)
 	sim.seen_fn = _in_view
 	sirens = TrafficSirens.new()
 	add_child(sirens)
@@ -646,7 +651,7 @@ func take_over(body: TrafficBody) -> Dictionary:
 	var xf := body.global_transform
 	var info := {
 		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
-		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew,
+		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew, "hail": v.hail,
 	}
 	if v.is_emergency():
 		_crew_out(v, "theft", xf)
@@ -674,7 +679,7 @@ func burn_out(body: TrafficBody) -> Dictionary:
 	if v == null or not sim.vehicles.has(v):
 		return {}
 	var info := {
-		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw,
+		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw, "hail": v.hail,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
 	held_drivers.erase(v.id)

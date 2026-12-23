@@ -86,6 +86,9 @@ func _tiles(path: String, shadows: bool) -> Node3D:
 func _add_ground() -> void:
 	var g := _tiles("res://assets/world/ground.glb", false)
 	g.name = "Ground"
+	var stones := CurbStones.new()         # einzelne Bordsteine in der Nähe (Auftrag 66)
+	stones.name = "Bordsteine"
+	add_child(stones)
 
 
 func _add_buildings() -> void:
