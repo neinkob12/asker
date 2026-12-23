@@ -14,6 +14,7 @@ const MASSE := {
 	"brillenwand_0": ["y", 2.0, 2.1], "geldautomat": ["y", 1.4, 2.0], "tresortuer": ["x", 1.6, 2.0], "schuhreihe_0": ["x", 0.85, 0.95], "puppe_0": ["y", 1.75, 1.9],
 	"kleiderstange_0": ["y", 1.3, 1.6], "umkleide": ["y", 2.0, 2.2], "blumeneimer_0": ["y", 0.5, 0.8], "strauss_0": ["y", 0.38, 0.5], "giesskanne": ["y", 0.25, 0.4],
 }
+const HAELT := {"rad_diamant": "montagestaender"}       # hängt seitlich in einer Klemme: Die beiden müssen sich berühren
 const BAUZEIT := 80.0
 
 
@@ -94,6 +95,10 @@ func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: fl
 	var key: String = puts[i][0]
 	if super(i, puts, boxes, w, d, h) == 0.0:
 		return 0.0
+	if HAELT.has(key):
+		for j in puts.size():
+			if puts[j][0] == HAELT[key] and boxes[j].intersects(boxes[i]):
+				return 0.0
 	if not (key.begins_with("schild_") or key.begins_with("schiene_") or key.begins_with("plakat_") or key.begins_with("zettel_")):
 		return 1.0
 	var size := ShopModels.size_of(key)

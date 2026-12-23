@@ -7,7 +7,8 @@ extends RefCounted
 static func title(root: Node3D, m: ShopModels, text: String, pos: Vector3, face: Color, ink := Color(0.96, 0.9, 0.74), style := "holz", yaw := 0.0, width := 2.2) -> void:
 	m.put("ladenschild_" + style, pos, yaw, {"tint": face, "scale": Vector3(width / 2.2, 1, 1)})
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
-	var size := clampf(0.0065 * minf(1.0, 13.5 * width / 2.2 / maxf(text.length(), 1.0)), 0.003, 0.0065)
+	var wide := ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x      # gemessen: lange Namen bleiben auf dem Schild
+	var size := minf(0.0065, (width - 0.24) / maxf(wide, 1.0))
 	RoomKit.text(root, text, pos + fwd * (0.026 if style == "holz" else 0.052), yaw, size, ink, 54)
 
 

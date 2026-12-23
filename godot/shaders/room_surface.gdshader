@@ -179,6 +179,10 @@ void fragment() {
 			if (pattern == 7) {
 				float alt = 0.45 * smoothstep(0.80, 0.95, vnoise(uv * 0.8 + 9.0));       // Wasserfleck in der Deckenplatte
 				col *= mix(vec3(1.0), vec3(0.93, 0.87, 0.76), alt);
+			} else if (v_world.y > 1.8) {                    // Decke aus Putz: niemand läuft darauf, nur ein Hauch vergilbt
+				vec2 w = uv * 0.55;
+				col *= mix(vec3(1.0), clamp(mat_farbe(w, M_PUTZ), 0.6, 1.4), 0.2) * mix(vec3(1.0), vec3(0.97, 0.94, 0.88), weg * 0.5);
+				rough = 0.9;
 			} else {
 				col *= (1.0 - 0.13 * weg) * (1.0 - 0.30 * fleck) * (1.0 + 0.16 * kratz);
 				rough = clamp(rough + 0.16 * weg + 0.2 * kratz - 0.05, 0.2, 1.0);
