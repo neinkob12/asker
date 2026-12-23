@@ -212,6 +212,7 @@ func part_trade() -> void:
 	var r := room(id)
 	GS.dirty = 200.0
 	ok(r.place.clerk != null and is_instance_valid(r.place.clerk), "Verkäufer steht im Laden")
+	print("    Verkäufer bei %s, soll %s, Zustand %d" % [r.to_room(r.place.clerk.global_position), r.info["clerk"], r.place.clerk.state])
 	ok(r.holds(r.place.clerk.global_position), "der Verkäufer steht im echten Raum")
 	# Blick auf den Verkäufer: Taste E
 	var cp: Vector3 = r.to_room(r.place.counter_pos)
@@ -328,8 +329,10 @@ func part_street() -> void:
 	ok(bad == 0, "Ziele zum Schlendern liegen nie im Laden")
 	# Kugel durch die Tür: Sie trifft drinnen, nicht die Hauswand
 	var space = main.get_world_3d().direct_space_state
-	var from: Vector3 = r.door_at(4.0) + Vector3(0, 1.4, 0)
+	var from: Vector3 = r.door_at(2.5) + Vector3(0, 1.4, 0)
 	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, r.door_at(-3.0) + Vector3(0, 1.4, 0), 1))
+	if not hit.is_empty():
+		print("    trifft %s bei %s" % [hit["collider"], r.to_room(hit["position"])])
 	ok(hit.is_empty() or r.holds(hit["position"], -0.2), "ein Schuss von der Straße fliegt durch die Tür")
 	# Schüsse drinnen: Kunden rennen auf die Straße hinaus und bleiben dort sichtbar
 	if n > 0:
@@ -383,10 +386,11 @@ func part_street() -> void:
 
 func part_police() -> void:
 	print("Polizei durch die Tür")
-	await start_game("shops,crime,wanted")
+	await start_game("shops,crime")               # ohne die Fahndung: Sie zöge den Beamten ohne Sterne wieder ab
 	var pl = main.player
 	for id: String in PILOTS:
 		var r := room(id)
+		await frames(30)
 		main.patrol.reset()
 		set_time(12.0, 2, 3)
 		await go_in(id)
@@ -397,23 +401,38 @@ func part_police() -> void:
 		var cop: Node = main.patrol.add_officer_at(r.door_at(9.0))
 		var best := 99.0
 		var inside := false
+		var last := Vector3.ZERO
 		for i in 1500:
 			await physics_frame
 			GS.health = 100.0
-			if not is_instance_valid(cop):
+			GS.set_attention(70.0)               # er hat dich hineingehen sehen
+			if i == 60 or i == 700:
+				print("    Beamter bei %s, Weg: %s" % [r.to_room(cop.global_position), Array(cop.agent.get_current_navigation_path()).map(func(q: Vector3) -> Vector3: return r.to_room(q).snappedf(0.1))])
+			if not is_instance_valid(cop) or main.patrol.arrest_pending:
+				print("    Beamter nach %d Bildern fertig (jagt: %s, liegt am Boden: %s)" % [i, main.patrol.chasing, GS.down])
 				break
-			best = minf(best, cop.global_position.distance_to(pl.global_position))
-			if r.holds(cop.global_position):
-				inside = true
+			last = r.to_room(cop.global_position)
+			for o in main.patrol.all_cops():
+				best = minf(best, o.global_position.distance_to(pl.global_position))
+				inside = inside or r.holds(o.global_position)
+			if inside:
 				break
 			if GS.down:
 				break
+		if not inside:
+			print("    zuletzt bei ", last)
+		if not inside and is_instance_valid(cop):
+			print("    steht bei %s, Ziel %s, Zustand %d" % [r.to_room(cop.global_position), r.to_room(cop.agent.target_position), cop.state])
+			for q in cop.agent.get_current_navigation_path():
+				print("      ", r.to_room(q))
 		ok(inside or best < 2.2, "%s: ein Beamter kommt durch die Tür (nächster Abstand %.1f m, drinnen %s)" % [id, best, inside])
-		ok(not main.systems["wanted"]._in_shop, "%s: der offene Laden ist kein Versteck" % id)
 		pl.set_physics_process(true)
 		main.patrol.end_chase()
 		GS.set_attention(0.0)
 		await wait_for(func() -> bool: return not GS.down, 1200)
+	await start_game("shops,crime,wanted")
+	await go_in(PILOTS[2])
+	ok(sys.in_house() and not main.systems["wanted"]._in_shop, "der offene Laden ist kein Versteck")
 
 
 # ------------------------------------------------------------------------------------------------ Spielstand

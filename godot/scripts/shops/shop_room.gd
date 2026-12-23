@@ -107,6 +107,7 @@ func advance() -> bool:
 			step = Step.BODY
 		Step.BODY:
 			_mount_bodies()
+			_plug.process_mode = Node.PROCESS_MODE_DISABLED      # vor den Leuten: Er drückte sie sonst durch die Rückwand
 			grid = ShopGrid.new(float(info["w"]), float(info["d"]), transform)
 			step = Step.CLERK
 		Step.CLERK:
@@ -120,7 +121,6 @@ func advance() -> bool:
 			var made: Array = system.call("make_life", place, root, info, grid)
 			customers = made[0]
 			theft = made[1]
-			_plug.process_mode = Node.PROCESS_MODE_DISABLED
 			_visit_in = _rng.randf_range(ShopBalance.VISITOR_EVERY.x, ShopBalance.VISITOR_EVERY.y) * 0.5
 			step = Step.READY
 	build_ms = maxf(build_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
