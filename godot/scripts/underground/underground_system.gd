@@ -1,6 +1,6 @@
 class_name UndergroundSystem
 extends Node3D
-## U-Bahn (Auftrag 62): die Station „Südtor“ unter dem Chlodwigplatz. Man geht die Treppen hinunter, ohne Taste und ohne Ladebild.
+## U-Bahn (Auftrag 62): die Station „Chlodwigplatz“. Man geht die Treppen hinunter, ohne Taste und ohne Ladebild.
 ## Dieses System hängt die Station ein und regelt den Übergang: Licht, Klang, was gezeichnet wird, das Wegenetz unten und „unten“ als Ort
 ## für alle anderen (`WorldDepth`). Beschreibung: docs/ubahn.md. Startangabe `--unten=halle|bahnsteig|treppe` stellt den Spieler hinein.
 
