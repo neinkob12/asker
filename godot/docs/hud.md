@@ -163,5 +163,7 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
   | läuft | 42 → 40 | 2412 → 867 | 0,31 → 0,25 ms |
   | alles eingeblendet | 98 → 100 | 6843 → 942 | 0,37 → 0,33 ms |
 
+  Offenes Rad (1600 × 900, `auswahl`): 158 Zeichenaufrufe vor den Formen, danach Torturm 144, Kölschkranz 120, Gullydeckel 116; die beiden neuen
+  haben dafür mehr kleine Dreiecke (rund 11.000 statt 4.400), nur solange das Rad offen ist.
   Dazu die Karte, 31 Zeichenaufrufe je Neuzeichnung, nur wenn sie sich bewegt. Auf einer echten Grafikkarte nicht gemessen.
 - Bilder: `docs/bilder/hud/`; `spiel_*.jpg` sind aus dem laufenden Spiel, die übrigen aus `shot_hud.gd` und `shot_deal.gd`.
