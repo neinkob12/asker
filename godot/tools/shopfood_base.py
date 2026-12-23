@@ -56,8 +56,10 @@ def kasse():
     p.box("stahl", (0, 0.055, 0), (0.41, 0.10, 0.42), "#54585e", bevel=0.008, n=2)
     p.box("stahl", (0, 0.055, -0.213), (0.385, 0.078, 0.012), "#73787f", bevel=0.004)
     p.box("chrom", (0, 0.028, -0.222), (0.12, 0.008, 0.012), "#b8bcc0", bevel=0.002)
-    p.lathe("chrom", [(0.011, 0), (0.011, 0.006), (0.008, 0.008), (0, 0.008)], "#c5c9cc", seg=12, axis="z", center=(0, 0.066, -0.2275))
-    p.box("matt", (0, 0.066, -0.2285), (0.002, 0.009, 0.002), "#111111", n=0)
+    p.place((0, 0.066, -0.2185), rot(180))
+    p.lathe("chrom", [(0.011, 0), (0.011, 0.006), (0.008, 0.008), (0, 0.008)], "#c5c9cc", seg=12, axis="z")
+    p.place()
+    p.box("matt", (0, 0.066, -0.2265), (0.002, 0.009, 0.002), "#111111", n=0)
     for x in (-0.17, 0.17):
         for z in (-0.17, 0.17):
             p.lathe("gummi", [(0.012, 0), (0.012, 0.006)], "#111111", seg=8, center=(x, 0, z))
@@ -72,9 +74,9 @@ def kasse():
     p.glow = 1.1
     p.label("kasse_schirm", (0, 0.004, 0.0095), (0.335, 0.21))
     p.glow = 0.0
-    p.place()
     for k in range(5):                                      # Lüftungsschlitze hinten
-        p.box("matt", (-0.03, 0.27 + k * 0.012, 0.0455 - k * 0.005), (0.12, 0.004, 0.003), "#0c0d0e", n=0, turn=rot(0, -22))
+        p.box("matt", (0, 0.03 + k * 0.009, -0.0295), (0.12, 0.004, 0.003), "#0c0d0e", n=0)
+    p.place()
     p.tube("gummi", [(-0.03, 0.2, 0.06), (-0.05, 0.15, 0.1), (-0.11, 0.112, 0.14), (-0.16, 0.107, 0.2)], 0.003, "#0e0f10", sides=6)
     # Kundenanzeige auf eigener Stange
     p.rod("chrom", (0.15, 0.105, 0.16), (0.15, 0.30, 0.16), 0.009, "#24272b", sides=10)
@@ -104,7 +106,9 @@ def kasse_alt():
     p.fett = 0.67
     p.box("stahl", (0, 0.055, 0), (0.40, 0.10, 0.42), "#45464a", bevel=0.008, n=2)
     p.box("stahl", (0, 0.055, -0.213), (0.375, 0.078, 0.012), "#7d7e80", bevel=0.004)
-    p.lathe("chrom", [(0.011, 0), (0.011, 0.006), (0, 0.007)], "#c5c9cc", seg=12, axis="z", center=(0, 0.066, -0.2265))
+    p.place((0, 0.066, -0.2185), rot(180))
+    p.lathe("chrom", [(0.011, 0), (0.011, 0.006), (0, 0.007)], "#c5c9cc", seg=12, axis="z")
+    p.place()
     prof = rrect(0.36, 0.13, 0.02)
     # Gehäuse als Keil: hinten hoch, zur Bedienung schräg
     from shapely.geometry import Polygon
@@ -138,7 +142,7 @@ def kartengeraet():
     """Kartenlesegerät auf schrägem Halter, Anzeige zur Kundschaft (+z)."""
     p = Shop("kartengeraet", ao=0.06)
     p.lathe("lack", [(0.05, 0), (0.05, 0.006), (0.044, 0.01), (0.012, 0.013)], DARK, seg=20)
-    p.rod("lack", (0, 0.01, 0), (0, 0.075, -0.008), 0.008, DARK)
+    p.rod("lack", (0, 0.008, 0), (0, 0.098, -0.006), 0.009, DARK)                 # reicht bis in den Rücken des Geräts
     p.place((0, 0.105, 0.0), rot(0, -52))
     p.box("plastik", (0, 0, 0), (0.078, 0.165, 0.026), "#3a3e44", bevel=0.010, n=2)
     p.box("plastik", (0, 0.055, 0.004), (0.082, 0.062, 0.03), "#2b2e33", bevel=0.010, n=2)
@@ -152,7 +156,7 @@ def kartengeraet():
         p.box("plastik", (-0.02 + c * 0.02, -0.061, 0.0145), (0.015, 0.0105, 0.005), col, bevel=0.002)
     p.box("matt", (0, -0.0835, 0.0), (0.056, 0.003, 0.004), "#050505", n=0)
     p.place()
-    p.tube("gummi", [(0, 0.09, -0.05), (0.01, 0.04, -0.09), (0.03, 0.006, -0.12), (0.05, 0.004, -0.2)], 0.0025, "#0e0f10", sides=5)
+    p.tube("gummi", [(0, 0.148, -0.055), (0, 0.164, -0.076), (0.003, 0.15, -0.105), (0.01, 0.06, -0.125), (0.022, 0.006, -0.145), (0.05, 0.0035, -0.2)], 0.0025, "#0e0f10", sides=5)
     return p
 
 
@@ -165,7 +169,7 @@ def _body(p, front=0.0):
     """Korpus: Seiten offen, Rückseite mit Fachböden, Sockel zurückgesetzt."""
     p.tint = False
     p.box("matt", (0, 0.045, -0.02), (1.0, 0.09, D - 0.12), "#15161a", n=0)
-    p.box("matt", (0, H / 2 + 0.045, 0.0), (1.0, H - 0.09, D - 0.05), "#2c2a28", n=0)
+    p.box("matt", (0, H / 2 + 0.045, 0.0075), (1.0, H - 0.09, D - 0.035), "#2c2a28", n=0)
     for y in (0.36, 0.64):                                      # Fächer zur Bedienseite
         p.box("eiche", (0, y, -D / 2 + 0.012), (1.0, 0.018, 0.026), "#8d7a63", n=0)
     p.box("matt", (0, 0.5, -D / 2 + 0.024), (0.96, 0.72, 0.004), "#0d0d0e", n=0)
@@ -281,7 +285,7 @@ def platten():
 
 # --------------------------------------------------------------------------------------------------- Lampen (Ursprung an der Decke, Punkt „licht“)
 def _cord(p, length, r=0.05):
-    p.lathe("lack", [(0, 0), (0.02, -0.03), (r, -0.022), (r, 0)][::-1], "#26262a", seg=18)
+    p.lathe("lack", [(r, 0), (r, -0.022), (0.02, -0.03), (0, -0.031)], "#26262a", seg=18)
     p.rod("gummi", (0, -0.02, 0), (0, -length, 0), 0.0035, "#151515", sides=6)
 
 
@@ -290,7 +294,7 @@ def lampe_schirm():
     p = Shop("lampe_schirm", ground=False, ao=0.0)
     L = 0.75
     _cord(p, L)
-    p.lathe("chrom", [(0, -L - 0.05), (0.022, -L - 0.05), (0.024, -L), (0.012, -L + 0.02), (0, -L + 0.02)], "#c0b28a", seg=14)
+    p.lathe("chrom", [(0, -L - 0.09), (0.022, -L - 0.09), (0.024, -L), (0.012, -L + 0.02), (0, -L + 0.02)], "#c0b28a", seg=14)
     prof = [(0.185, -L - 0.215), (0.183, -L - 0.19), (0.165, -L - 0.14), (0.12, -L - 0.09), (0.065, -L - 0.055), (0.03, -L - 0.035), (0.024, -L - 0.02)]
     p.tint = True
     p.lathe("lack", prof, "#ffffff", seg=28)
@@ -342,6 +346,7 @@ def lampe_korb():
     _cord(p, L)
     prof = [(0.17, -L - 0.30), (0.215, -L - 0.23), (0.225, -L - 0.16), (0.19, -L - 0.08), (0.11, -L - 0.02), (0.035, -L)]
     p.lathe("geflecht", prof, "#c99a5c", seg=28, crease=60)
+    p.lathe("messing", [(0, -L - 0.11), (0.02, -L - 0.11), (0.022, -L - 0.01), (0.037, -L - 0.002), (0.037, -L + 0.004), (0, -L + 0.012)], "#a8834a", seg=18)
     p.glow = 0.5
     p.lathe("geflecht", [(r - 0.004, y) for r, y in reversed(prof)], "#ffd08a", seg=28, crease=60)
     p.glow = 3.4

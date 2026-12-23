@@ -161,6 +161,10 @@ func pop() -> void:
 	_xf = _stack.pop_back()
 
 
+## Prüfungen legen hier ein Feld ab und bekommen von `commit` alle Lagen: [Modell, Transform3D]. Im Spiel immer null.
+static var protocol: Variant = null
+
+
 ## Stellt ein Modell auf. `opt`: tint (Color), scale (float oder Vector3), solid (bool, Kollision aus dem Modell), shadow (false = keiner),
 ## spin (Umdrehungen je Sekunde), tilt (Neigung um die eigene x-Achse), roll (um z).
 func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
@@ -255,6 +259,12 @@ func _strip(edge: Vector3, along: Vector3, inward: Vector3, length: float, reach
 
 ## Hängt alles in den Raum. Muss vor `RoomBatch.commit` kommen (die Körper stehen im Batch).
 func commit(parent: Node3D) -> void:
+	if protocol != null:                              # nur Prüfung: wo steht welches Modell?
+		for key: String in _puts:
+			for x: Transform3D in _puts[key][0]:
+				protocol.append([key, x])
+		for q: Array in _spins:
+			protocol.append([q[0], q[1]])
 	var near := {}                                   # Quelle|Glas -> Weld
 	var far := {}
 	for key: String in _puts:

@@ -67,12 +67,12 @@ def cells(s):
 # --------------------------------------------------------------------------------------------------- Gläser
 def _stange(p, c, full=True, seg=14):
     x, y, z = c
-    p.alpha = 0.20
+    p.alpha = 0.07 if full else 0.2
     p.lathe("glas", [(0.0, y + 0.001), (0.024, y + 0.001), (0.0255, y + 0.15)], "#e3ecec", seg=seg, center=(x, 0, z))
     p.lathe("glas", [(0.0255, y + 0.15), (0.0240, y + 0.15)], "#f2f6f6", seg=seg, center=(x, 0, z))
     if full:
-        p.glow = 0.14
-        p.lathe("lack", [(0.0215, y + 0.012), (0.0238, y + 0.128)], "#e2a21c", seg=seg, center=(x, 0, z))
+        p.glow = 0.05
+        p.lathe("lack", [(0, y + 0.006), (0.0222, y + 0.007), (0.0238, y + 0.128)], "#c97c00", seg=seg, center=(x, 0, z))
         p.glow = 0.0
         p.lathe("matt", [(0.0238, y + 0.128), (0.0241, y + 0.146), (0.018, y + 0.153), (0, y + 0.155)], "#f8f3e4", seg=seg, center=(x, 0, z))
     else:
@@ -101,7 +101,7 @@ def kranz():
     ring = Polygon([(0.152 * math.cos(a), 0.152 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 28)[:-1]])
     for k in range(11):
         a = 2 * math.pi * k / 11
-        _stange(p, (0.115 * math.sin(a), 0.009, 0.115 * math.cos(a)), k not in (3, 8), seg=11)
+        _stange(p, (0.115 * math.sin(a), 0.0075, 0.115 * math.cos(a)), k not in (3, 8), seg=11)
         c = (0.115 * math.cos(-a + math.pi / 2), 0.115 * math.sin(-a + math.pi / 2))
         ring = ring.difference(Polygon([(c[0] + 0.029 * math.cos(b), c[1] + 0.029 * math.sin(b)) for b in np.linspace(0, 2 * math.pi, 11)[:-1]]))
     p.place((0, 0.075, 0), rot(0, 90))
@@ -161,7 +161,7 @@ def zapfanlage():
         p.rod("chrom", (x, 0.40, 0.03), (x, 0.40, -0.045), 0.013, "#cfd3d6", sides=10)
         p.tube("chrom", [(x, 0.40, -0.035), (x, 0.375, -0.05), (x, 0.30, -0.06)], 0.009, "#cfd3d6", sides=8)
         p.rod("chrom", (x, 0.41, -0.04), (x, 0.455, -0.045), 0.005, "#cfd3d6", sides=6)
-        p.lathe("nussbaum", [(0.009, 0.45), (0.014, 0.47), (0.017, 0.52), (0.011, 0.545), (0, 0.55)], "#3a2114", seg=12, center=(x, 0, -0.045))
+        p.lathe("nussbaum", [(0, 0.45), (0.009, 0.45), (0.014, 0.47), (0.017, 0.52), (0.011, 0.545), (0, 0.55)], "#3a2114", seg=12, center=(x, 0, -0.045))
         p.lathe("messing", [(0.052, 0), (0.052, 0.008), (0.046, 0.010), (0, 0.010)], brass, seg=24, axis="z", center=(x, 0.405, 0.102))
         _round_label(p, "zapfschild", (x, 0.405, 0.1126), 0.045, turn=np.eye(3))
     p.solid((0, 0.22, 0.0), (0.64, 0.44, 0.28))
@@ -295,7 +295,8 @@ def fussstange():
     p = Shop("fussstange", ao=0.03)
     p.wear = 1.0
     p.rod("messing", (-0.5, 0.17, 0), (0.5, 0.17, 0), 0.019, "#b98f3c", sides=12, cap=False)
-    p.tube("messing", [(0, 0.17, 0), (0, 0.1, -0.03), (0, 0.06, -0.1)], 0.012, "#b98f3c", sides=8)
+    p.rod("messing", (0, 0.004, 0), (0, 0.17, 0), 0.012, "#b98f3c", sides=8)               # steht auf eigenen Füßen
+    p.lathe("messing", [(0.04, 0), (0.04, 0.006), (0.016, 0.016)], "#b98f3c", seg=16)
     p.lathe("messing", [(0.025, -0.012), (0.025, 0.012)], "#b98f3c", seg=14, axis="x", center=(0, 0.17, 0))
     return p
 
@@ -310,6 +311,8 @@ def dartscheibe():
     _round_label(p, "dart", (0, 0, 0.0785), 0.222, turn=np.eye(3))
     p.lathe("stahl", [(0.176, 0.079), (0.178, 0.081), (0.180, 0.079)], "#c9cdd0", seg=36, axis="z")
     for s in (-1, 1):
+        for y in (-0.2, 0.2):
+            p.rod("messing", (s * 0.28, y - 0.03, 0.043), (s * 0.28, y + 0.03, 0.043), 0.009, "#b98f3c", sides=8)
         p.place((s * 0.28, 0, 0.04), rot(-s * 62 if s > 0 else 62))
         p.box("nussbaum", (s * 0.14, 0, 0.0), (0.28, 0.62, 0.022), "#54321d", bevel=0.005)
         p.box("matt", (s * 0.14, 0, 0.0115), (0.22, 0.54, 0.002), "#1b211e", n=0)
@@ -320,7 +323,7 @@ def dartscheibe():
         p.rod("chrom", (x, y, 0.078), (x + 0.004, y + 0.012, 0.13), 0.0026, "#c9cdd0", sides=6)
         p.rod("plastik", (x + 0.004, y + 0.012, 0.13), (x + 0.007, y + 0.02, 0.165), 0.002, "#1a1a1b", sides=5)
         for a in (0, 90):
-            p.rbox("plastik", (x + 0.009, y + 0.025, 0.185), (0.032, 0.0008, 0.034), ("#c5281c", "#2f6aa0", "#d9a52a")[k], n=0, turn=rot(0, -14, a))
+            p.rbox("plastik", (x + 0.0075, y + 0.0215, 0.176), (0.032, 0.0008, 0.034), ("#c5281c", "#2f6aa0", "#d9a52a")[k], n=0, turn=rot(0, -14, a))
     return p
 
 
@@ -330,7 +333,7 @@ def spielautomat():
     p.wear = 0.67
     p.box("nussbaum", (0, 0.36, -0.02), (0.52, 0.72, 0.36), "#3b2214", bevel=0.008)
     p.box("lack", (0, 1.24, -0.02), (0.56, 1.02, 0.32), "#1a1622", bevel=0.014, n=2)
-    p.glow = 1.5
+    p.glow = 0.75
     p.label("automat_kopf", (0, 1.60, 0.1405), (0.50, 0.25))
     p.label("automat_walzen", (0, 1.30, 0.1405), (0.48, 0.262))
     p.glow = 0.0
@@ -372,9 +375,11 @@ def musikbox():
         p.glow = 1.7
         p.tube("licht", path, 0.017, col, sides=8)
         p.glow = 0.0
-        p.tube("chrom", [(x * 0.935, y, 0.21) if y <= 1.0 else (x * 0.935, 1 + (y - 1) * 0.935, 0.21) for x, y, z in path], 0.006, "#c9cdd0", sides=6)
-    p.glow = 0.9
+        p.tube("chrom", [(x * 0.935, y, 0.203) if y <= 1.0 else (x * 0.935, 1 + (y - 1) * 0.935, 0.203) for x, y, z in path], 0.006, "#c9cdd0", sides=6)
+    p.box("chrom", (0, 0.79, 0.206), (0.46, 0.05, 0.022), "#8a8f94", bevel=0.004)
     p.place((0, 0.98, 0.21), rot(0, -18))
+    p.box("nussbaum", (0, 0.04, -0.03), (0.46, 0.35, 0.08), "#3b2214", bevel=0.004)
+    p.glow = 0.9
     p.label("musikbox", (0, 0.05, 0.012), (0.44, 0.33))
     p.glow = 0.0
     p.box("chrom", (0, -0.125, 0.012), (0.46, 0.014, 0.02), "#c9cdd0", bevel=0.004)
@@ -413,8 +418,8 @@ def fass():
         uv = [((y) * 0.9 + k * 0.37, (r * a) * 0.9) for y, r in zip(ys, rs) for a in (a0, a1)]
         p.add("eiche", pos, nrm, tri, mix("#7a5230", "#9a6c42", rng.random()), uv=uv)
     p.lathe("matt", [(0.268, 0.0), (0.322, 0.2), (0.342, 0.43), (0.322, 0.66), (0.268, 0.86)], "#1d120a", seg=n)
-    p.lathe("eiche", [(0.262, 0.835), (0, 0.835)], "#8a6038", seg=n)
-    for y, r in ((0.05, 0.288), (0.2, 0.327), (0.62, 0.331), (0.78, 0.293)):
+    p.lathe("eiche", [(0.2735, 0.835), (0, 0.835)], "#8a6038", seg=n)
+    for y, r in ((0.05, 0.283), (0.2, 0.3225), (0.62, 0.327), (0.78, 0.289)):
         s = 0.012 * (1 if y < 0.43 else -1)
         p.lathe("eisen", [(r - s * 0.3, y - 0.02), (r + 0.003, y - 0.02), (r + s * 0.6 + 0.003, y + 0.02), (r + s * 0.6, y + 0.02)], "#4a4642", seg=28)
     p.solid((0, 0.43, 0), (0.62, 0.86, 0.62))
@@ -466,10 +471,11 @@ def pokal():
 def erdnuesse():
     p = Shop("erdnuesse", ao=0.03)
     p.lathe("keramik", [(0, 0), (0.04, 0), (0.07, 0.04), (0.066, 0.042), (0.038, 0.008), (0, 0.008)], "#6a3a24", seg=20)
+    p.lathe("essen", [(0.061, 0.028), (0.03, 0.036), (0, 0.037)], "#a87438", seg=16)
     rng = seed("nuss")
     for k in range(34):
         a, r = k * 2.4, 0.052 * math.sqrt((k + 0.5) / 34)
-        p.blob("essen", (r * math.sin(a), 0.032 + 0.012 * (1 - r / 0.055) + rng.uniform(0, 0.004), r * math.cos(a)), (0.010, 0.006, 0.006), mix("#d9a860", "#b9803c", rng.random()), seg=6, rings=4, turn=rot(rng.uniform(0, 360)))
+        p.blob("essen", (r * math.sin(a), 0.033 + 0.008 * (1 - r / 0.055) + rng.uniform(0, 0.004), r * math.cos(a)), (0.010, 0.006, 0.006), mix("#d9a860", "#b9803c", rng.random()), seg=6, rings=4, turn=rot(rng.uniform(0, 360)))
     return p
 
 
@@ -478,6 +484,8 @@ def kerze():
     p.lathe("messing", [(0, 0), (0.045, 0), (0.048, 0.008), (0.018, 0.014), (0.014, 0.04), (0.016, 0.05), (0, 0.05)], "#b98f3c", seg=16)
     p.glow = 0.25
     p.lathe("matt", [(0.011, 0.045), (0.0105, 0.11), (0.006, 0.108), (0, 0.106)], "#f3e6c4", seg=12)
+    p.glow = 0.0
+    p.rod("lack", (0, 0.10, 0), (0, 0.118, 0), 0.0012, "#1a1410", sides=4)
     p.glow = 4.0
     p.blob("licht", (0, 0.127, 0), (0.0055, 0.015, 0.0055), "#ffc45a", seg=7, rings=6)
     p.glow = 0.0
@@ -494,10 +502,10 @@ def lampe_billard():
     p.rod("messing", (-0.55, -0.5, 0), (0.55, -0.5, 0), 0.012, b, sides=10)
     for x in (-0.33, 0.33):
         p.lathe("messing", [(0.03, -0.58), (0.03, -0.52), (0, -0.505)], b, seg=14, center=(x, 0, 0))
-        p.glow = 0.5
-        p.lathe("lack", [(0.03, -0.57), (0.08, -0.59), (0.145, -0.65), (0.17, -0.73)], "#1f7a45", seg=26, center=(x, 0, 0))
-        p.glow = 1.2
-        p.lathe("licht", [(0.168, -0.73), (0.142, -0.652), (0.078, -0.594), (0, -0.585)], "#fff0cf", seg=26, center=(x, 0, 0))
+        p.glow = 0.12
+        p.lathe("lack", [(0.17, -0.73), (0.145, -0.65), (0.08, -0.59), (0.03, -0.57)], "#1f7a45", seg=26, center=(x, 0, 0))
+        p.glow = 0.9
+        p.lathe("licht", [(0, -0.587), (0.078, -0.596), (0.141, -0.654), (0.167, -0.73)], "#fff0cf", seg=26, center=(x, 0, 0))
         p.glow = 3.6
         p.blob("licht", (x, -0.66, 0), (0.035, 0.045, 0.035), "#ffd79a", seg=12, rings=8)
         p.glow = 0.0
