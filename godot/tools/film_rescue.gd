@@ -77,7 +77,7 @@ func _film(j, plan: String) -> void:
 	if j.fire != null:
 		print("Gelöscht mit %.0f Punkten, Strahl im Ziel %.1f s, aus: %s" % [j.fire.sprayed, j.fire.landed, j.fire.target.is_out()])
 	for a in j.crew:
-		for l in a.log:
+		for l in a.record:
 			if l[1] > 4.0:
 				print("  lang: ", a.role, " ", l[0], " %.1f" % l[1])
 

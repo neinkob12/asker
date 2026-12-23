@@ -216,11 +216,11 @@ func _play(sk: Skeleton3D, dt: float) -> void:
 		_cur.resize(n)
 	for i in n:
 		_cur[i] = null
-	for tr: Array in _tracks[id]:
-		if int(tr[2]) == Animation.TYPE_ROTATION_3D:
-			_cur[tr[1]] = _anim.rotation_track_interpolate(tr[0], clip_t)
-		elif sk.get_bone_name(tr[1]) == "DEF-hips":
-			_cur_hip = _anim.position_track_interpolate(tr[0], clip_t)
+	for row: Array in _tracks[id]:
+		if int(row[2]) == Animation.TYPE_ROTATION_3D:
+			_cur[row[1]] = _anim.rotation_track_interpolate(row[0], clip_t)
+		elif sk.get_bone_name(row[1]) == "DEF-hips":
+			_cur_hip = _anim.position_track_interpolate(row[0], clip_t)
 	if _fade < 1.0:
 		_fade = minf(_fade + dt / B.FADE, 1.0)
 		var k := PoseLib.smooth01(_fade)

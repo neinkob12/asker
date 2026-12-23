@@ -16,7 +16,7 @@ var phase := 0                            # im Schritt: 0 Haltung wechseln, 1 ar
 var stance := "stand"
 var goal := {}                            # {"at", "yaw"} oder leer
 var pace := B.PACE_WALK
-var log: Array = []                       # für Prüfungen: [Schritt, Dauer, Rest]
+var record: Array = []                       # für Prüfungen: [Schritt, Dauer, Rest]
 var stuck := 0.0
 var slip := 0.0                           # größter Abstand Hand zu Griff, während sie fest zugriff (Prüfung)
 var _way := PackedVector3Array()
@@ -88,7 +88,7 @@ func step() -> Dictionary:
 
 func _next() -> void:
 	if i >= 0 and i < steps.size():
-		log.append([steps[i], t])
+		record.append([steps[i], t])
 	i += 1
 	t = 0.0
 	phase = 0
@@ -134,6 +134,9 @@ func drive(o: Object, delta: float) -> bool:
 		_lost = _lost or o == ped
 		return false
 	pose.time += delta
+	for which: String in ["main", "off"]:                         # aus dem Vorrat kommt mancher mit angefangener Geste (kratzen, telefonieren), und Schreck höbe die Arme
+		if String(ped.layers.arm_want[which]) != "":
+			ped.layers.set_arm(which, "")
 	if ped.foot_lock != null:
 		ped.foot_lock.set("_still", 0.0)                       # die Füße bleiben bewacht, auch wenn sonst nichts läuft
 	t += delta
@@ -368,13 +371,13 @@ func _carry(s: Dictionary) -> void:
 		_next()
 		return
 	var place: Transform3D = job.place(String(s["at"]))
-	var hand := slot if slot != "back" else "R"
-	_grip_prop(hand, place * job.prop_grip(String(s["prop"])))
+	var with := slot if slot != "back" else "R"
+	_grip_prop(with, place * job.prop_grip(String(s["prop"])))
 	_clip(s)
-	if pose.touching(hand) or t > 1.8:
+	if pose.touching(with) or t > 1.8:
 		pose.detach(slot)
 		job.settle_prop(String(s["prop"]), place)
-		pose.free_hand(hand)
+		pose.free_hand(with)
 		_next()
 
 
@@ -436,13 +439,12 @@ func _move(delta: float, follow: bool) -> bool:
 			lead = (at - _last_goal) / maxf(delta, 0.001)
 		_last_goal = at
 		lead.y = 0.0
-		var v := (lead + to * 5.0).limit_length(B.PACE_FOLLOW)
+		var after := (lead + to * 5.0).limit_length(B.PACE_FOLLOW)
 		if d < 0.03 and lead.length() < 0.05:
-			v = Vector3.ZERO
-		var cur := Vector3(ped.velocity.x, 0, ped.velocity.z).move_toward(v, 12.0 * delta)
+			after = Vector3.ZERO
 		ped._turn_to(yaw, delta, B.TURN)
-		_watch(delta, v.length())
-		_slide(delta, cur)
+		_watch(delta, after.length())
+		_slide(delta, Vector3(ped.velocity.x, 0, ped.velocity.z).move_toward(after, 12.0 * delta))
 		return d < 0.12
 	_last_goal = Vector3.INF
 	var err := absf(wrapf(yaw - ped.look_yaw, -PI, PI))

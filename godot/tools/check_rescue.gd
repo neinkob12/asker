@@ -342,7 +342,7 @@ func _narrow() -> void:
 			continue
 		ok(j.done and j.time < 130.0 and j.aborted == "" and j.pushed < 2.0, "%.1f m Platz, Verletzter dahinter: %s geht zu Ende" % [wide * 2.0 - 0.4, plan], "%.0f s, Abbruch '%s'" % [j.time, j.aborted])
 		for a in j.crew:
-			for l in a.log:
+			for l in a.record:
 				if l[1] > 5.0:
 					print("       lang: ", a.role, " ", l[0], " %.1f" % l[1], " Versuche geschoben %.1f" % j.pushed)
 		await _clear([car["node"], pat] + walls, people)
@@ -414,7 +414,7 @@ func _city(what: String) -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,crime,wanted,carfire", "nocustomers": "1", "hour": "8.5"}
+	main.args = {"systems": "traffic,crime,wanted,carfire,figures,shops,obstacles", "nocustomers": "1", "hour": "8.5"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
@@ -425,6 +425,15 @@ func _city(what: String) -> void:
 	ok(w != null and tr != null, "Spiel ist bereit")
 	# Ort: am Gehweg, gut zehn Meter von der Stelle, an der ein Wagen für den Startplatz hielte
 	var pp: Vector3 = main.player.global_position
+	if opts.has("ort"):                                        # irgendwo in der Stadt, mit dem Spieler daneben
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 660 + int(opts["ort"])
+		var spots: Array = get_nodes_in_group("pedestrians").filter(func(p: Node3D) -> bool: return p.role == "civil" and absf(p.global_position.y) < 0.4)
+		pp = (spots[rng.randi() % spots.size()] as Node3D).global_position
+		main.player.global_position = pp + Vector3(0, 0.2, 0)
+		for k in 90:
+			await physics_frame
+		print("  Ort %.0v" % pp)
 	var lane: Array = tr.sim.pursuit.place_near(Vector2(pp.x, pp.z))
 	var road: Vector2 = tr.sim.net.pos_at(lane[0], lane[1])
 	var here := Vector3(road.x, 0, road.y)
@@ -504,6 +513,9 @@ func _city(what: String) -> void:
 	phases = j.history.map(func(h: Array) -> String: return h[0])
 	ok(j.aborted == "", "läuft bis zum Abfahren", "%s nach %.0f s in %s, %s" % [j.plan, j.time, phases[-1] if not phases.is_empty() else "-", j.aborted])
 	ok(j.misses <= 3, "die Schritte gehen auf", "%d Aussetzer, %.1f s geschoben %s" % [j.misses, j.pushed, ", ".join(j.missed_steps)])
+	for a in j.crew:
+		if a.blocker != "":
+			print("       %s hing an %s" % [a.role, a.blocker])
 	ok(w.units.is_empty(), "der Wagen ist abgefahren", "%d Bilder" % step)
 	var left := get_nodes_in_group("pedestrians").filter(func(p: Node) -> bool: return p.has_meta("crew"))
 	ok(left.is_empty(), "keine Einsatzkraft bleibt zurück")

@@ -19,7 +19,6 @@ var full := 0.0                            # Länge des Schlauchs beim Einrollen
 var sprayed := 0.0
 var landed := 0.0                          # s, in denen der Strahl das Feuer wirklich traf (Prüfung)
 var empty := false
-var _lock := false
 var _t := 0.0
 var _spraying := {}                        # wer in diesem Schritt am Rohr ist
 var _held := false
