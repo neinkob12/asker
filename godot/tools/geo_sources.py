@@ -17,6 +17,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -246,15 +247,16 @@ def addresses(frame, area, cache=CACHE, fresh=False):
     return sorted(out.values(), key=lambda a: (a["key"], a["nr"]))
 
 
-def _commons(cache, fresh, **q):
+def _commons(cache, fresh, tries=6, **q):
+    """Eine Seite der Antwort nach der anderen; Geladenes bleibt im Zwischenspeicher, ein neuer Lauf macht dort weiter."""
     q = {**q, "action": "query", "format": "json", "formatversion": 2}
-    out, cont = [], {}
+    cont = {}
     while True:
-        d = json.loads(get(COMMONS + "?" + urllib.parse.urlencode(sorted({**q, **cont}.items())), cache, fresh, tries=12))
-        out.append(d.get("query", {}))
+        d = json.loads(get(COMMONS + "?" + urllib.parse.urlencode(sorted({**q, **cont}.items())), cache, fresh, tries=tries))
+        yield d.get("query", {})
         cont = d.get("continue")
         if not cont:
-            return out
+            return
         if not (Path(cache) / (hashlib.sha1((COMMONS + "?" + urllib.parse.urlencode(sorted({**q, **cont}.items()))).encode()).hexdigest() + ".bin")).exists():
             time.sleep(PAUSE)
 
@@ -263,24 +265,27 @@ ADDRESS = re.compile(r"^(?:Köln[- ,]+)?(?:Stolpersteine Köln, (?:Wohnhaus|Verl
 NOT_A_HOUSE = re.compile(r"stolperstein|nubbel|umzug|portrait|porträt|gedenktafel|hausnummer|klingel|verlegestelle", re.I)
 
 
-def commons(districts, addr, cache=CACHE, fresh=False, town="Köln"):
+def commons(districts, addr, cache=CACHE, fresh=False, town="Köln", tries=6):
     """Hausfotos eines Stadtteils (Ortsname in Wikimedia Commons, z.B. „Neustadt-Süd“). Zugeordnet wird über Straße und Hausnummer im
     Dateinamen; der Name selbst kommt nicht in die Ausgabe. Wenige große Abfragen mit Pause dazwischen, wie Wikimedia es verlangt."""
     at = {(a["key"], a["nr"]): a for a in addr}
     files = {}
     for part in districts:
-        for d in _commons(cache, fresh, generator="search", gsrsearch=f'intitle:"{part}" intitle:"{town}"', gsrnamespace=6, gsrlimit=50, prop="imageinfo",
-                          iiprop="url|size|user|extmetadata", iiextmetadatafilter="LicenseShortName|DateTimeOriginal"):
-            for p in d.get("pages", []):
-                title = p["title"].split(":", 1)[-1].replace("_", " ").rsplit(".", 1)[0]
-                m = ADDRESS.match(re.sub(r"^.*Denkmal[- ]\d*[- ]?", "", title).replace("strasse-", "straße "))
-                info = (p.get("imageinfo") or [None])[0]
-                if not m or not info or (NOT_A_HOUSE.search(title) and "Wohnhaus" not in title):
-                    continue
-                a = at.get((plain_street(m[1]), m[2] + (m[3] or "").lower())) or at.get((plain_street(m[1]), m[2]))
-                if a:
-                    meta = info.get("extmetadata", {})
-                    found = re.search(r"(?:19|20)\d\d-\d\d-\d\d", meta.get("DateTimeOriginal", {}).get("value", ""))
-                    files[p["title"]] = {"street": a["street"], "nr": a["nr"], "x": a["x"], "y": a["y"], "url": info["url"].split("?")[0],
-                                         "license": meta.get("LicenseShortName", {}).get("value"), "by": info.get("user") or "", "date": found[0] if found else None}
+        try:
+            for d in _commons(cache, fresh, tries, generator="search", gsrsearch=f'intitle:"{part}" intitle:"{town}"', gsrnamespace=6, gsrlimit=50, prop="imageinfo",
+                              iiprop="url|size|user|extmetadata", iiextmetadatafilter="LicenseShortName|DateTimeOriginal"):
+                for p in d.get("pages", []):
+                    title = p["title"].split(":", 1)[-1].replace("_", " ").rsplit(".", 1)[0]
+                    m = ADDRESS.match(re.sub(r"^.*Denkmal[- ]\d*[- ]?", "", title).replace("strasse-", "straße "))
+                    info = (p.get("imageinfo") or [None])[0]
+                    if not m or not info or (NOT_A_HOUSE.search(title) and "Wohnhaus" not in title):
+                        continue
+                    a = at.get((plain_street(m[1]), m[2] + (m[3] or "").lower())) or at.get((plain_street(m[1]), m[2]))
+                    if a:
+                        meta = info.get("extmetadata", {})
+                        found = re.search(r"(?:19|20)\d\d-\d\d-\d\d", meta.get("DateTimeOriginal", {}).get("value", ""))
+                        files[p["title"]] = {"street": a["street"], "nr": a["nr"], "x": a["x"], "y": a["y"], "url": info["url"].split("?")[0],
+                                             "license": meta.get("LicenseShortName", {}).get("value"), "by": info.get("user") or "", "date": found[0] if found else None}
+        except urllib.error.HTTPError as e:              # Wikimedia drosselt: mit dem weiterarbeiten, was da ist
+            print(f"  Wikimedia Commons, {part}: unvollständig ({e.code}), später noch einmal starten", file=sys.stderr)
     return [f for _, f in sorted(files.items())]

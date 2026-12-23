@@ -50,7 +50,7 @@ Balkon), gibt es nicht. Widerspricht ein Foto der Messung, gewinnt das Foto (Mer
 
 **Felder zum Eintragen** (`suedstadt-gesehen.json`): `farbe`, `schmuck`, `sockel`, `dachfarbe` als `#rrggbb` ohne Licht und Schatten; `fenster` oberlicht, zwei, ungleich, eine, sprossen;
 `sturz` gerade, bogen, rund; `rahmen` weiss, gruen, braun, grau, rot, anthrazit; `gurt` 0 bis 2; `unten` [Farbe Erdgeschoss, Zahl der so gestrichenen Geschosse, Farbe der oberen davon];
-`gaube` rund, giebel, schlepp, keine; dazu immer `quelle` mit Urheber und Datum. Vorne stehende Farben dämpft `_calm` in `facade_plan.py`, weil Sonne und Farbstimmung sie im Spiel satter machen.
+`gaube` rund, giebel, schlepp, keine; dazu immer `quelle` mit Urheber und Datum. Farben von Fotos dämpft `_calm` in `facade_plan.py`, weil Sonne und Farbstimmung sie im Spiel satter machen.
 
 ## Einbau
 
@@ -60,3 +60,17 @@ gemessen, dahinter wird ein Anbau flach gedeckt. Eckhäuser bekommen eine Mansar
 
 **Noch nicht umgesetzt:** Die Steckbriefe der Straßen (Parken, Radstreifen, Bügel, Bäume) liegen vor, aber `street_dress.py` liest sie noch nicht: Das ändert den Boden und die Möbel und
 verlangt einen vollen Weltbau. Er lohnt sich einmal, zusammen mit der ganzen Karte.
+
+## Geprüft und gemessen (23.12.2026)
+
+| Rechenzeit je Bild ohne Grafikkarte (ms, `perf_stress.gd`, je zwei Läufe) | vorher Mittel / 95 % | nachher Mittel / 95 % |
+| --- | --- | --- |
+| ruhig | 11,3 und 13,2 / 15,2 und 19,0 | 10,8 und 10,0 / 15,1 und 14,3 |
+| menge | 18,5 und 20,8 / 25,3 und 26,0 | 18,7 und 20,7 / 26,9 und 27,8 |
+| fahrt | 12,6 und 12,6 / 18,8 und 19,2 | 11,9 und 11,7 / 18,2 und 18,3 |
+
+Unterschiede liegen in der Schwankung. `census.gd` schätzt am Standort Merowingerstraße 0,84 Mio. Dreiecke (vorher 0,84) bei 942 Zeichenaufrufen (vorher 919), an der Bonner Straße 0,90 Mio. (vorher 0,81)
+bei 864 (vorher 818): mehr Gauben und Rahmungen. Eine Bildrate hat niemand gemessen, gesehen sind nur Standbilder aus dem Software-Renderer.
+
+**Bekannte Abweichungen der Probe:** Rote und rosa Putzhäuser wirken im Spiel kräftiger als auf dem Foto; Zwillingsfenster in nur einer Achse (Nr. 29, 48, 50) und Lisenen kennt der Baukasten nicht;
+Bäume und Parkbuchten stehen noch nach den alten Regeln.
