@@ -18,7 +18,7 @@ var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 var phys_sources: Array = []
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
-		"sign_triangle", "sign_square", "sign_wide", "stopsign", "column", "glasscont"]
+		"sign_triangle", "sign_square", "sign_wide", "stopsign", "glasscont"]
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
 const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
 var _arc_lamp: ArrayMesh = null
@@ -470,7 +470,7 @@ static func multimesh_node(node_name: String, mesh: Mesh, xfs: Array) -> MultiMe
 func _prop_range(model: String) -> float:
 	if model == "lantern" or model == "mast" or model == "signal":
 		return StreamBalance.PROP_RANGE_LANTERN
-	if ["hydrant", "bollard", "mailbox", "litter", "manhole", "drain", "bikestand", "glasscont"].has(model):
+	if ["hydrant", "bollard", "mailbox", "litter", "manhole", "drain", "bikestand", "glasscont", "ticket", "sign_round", "sign_square", "sign_triangle"].has(model):
 		return StreamBalance.PROP_RANGE_SMALL
 	return StreamBalance.PROP_RANGE
 

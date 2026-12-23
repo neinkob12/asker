@@ -33,7 +33,7 @@ CROSS_GAP = 9.0            # näher beieinander liegt kein zweiter Übergang
 ISLAND_MIN = 60.0
 FILL_EVERY = 45.0          # an Straßen ohne Übergang in der Nähe kommt alle so viele Meter einer dazu
 BIG_PROPS = {"glasscont": 1.0, "cabinet": 0.5, "bollard": 0.12, "lantern": 0.12, "bin240": 0.4, "mailbox": 0.3, "planter": 0.6,
-             "planter2": 0.6, "hydrant": 0.2}
+             "planter2": 0.6, "hydrant": 0.2, "planterbox": 0.55, "ticket": 0.3, "column": 0.75, "bench": 0.6}
 
 
 def ring(r):

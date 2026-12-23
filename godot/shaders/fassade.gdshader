@@ -278,8 +278,8 @@ void fragment() {
 		vec2 s = lauf_s;
 		// Auftrag 65: Schräg gesehen verdeckt die Laibung die Scheibe ganz. Dort bleibt die Tiefe auch fern, sonst spiegelt die Scheibe in der
 		// Seitenwand eines Erkers nur Himmel und sieht aus wie ein Spalt
-		float zu = max(abs(s.x) * tief / (2.0 * hw), abs(s.y) * tief / max(y1 - y0, 0.1));
-		fern *= 1.0 - smoothstep(0.55, 1.0, zu);
+		float verdeckt = max(abs(s.x) * tief / max(2.0 * hw, 0.1), abs(s.y) * tief / max(y1 - y0, 0.1));
+		fern *= 1.0 - smoothstep(0.55, 1.0, verdeckt);
 		float D = max(tief * (1.0 - fern), 0.001);
 		vec2 q = clamp(p, vec2(-hw + 0.0005, y0 + 0.0005), vec2(hw - 0.0005, y1));
 		float tx = abs(s.x) > 1e-4 ? (sign(s.x) * hw - q.x) / s.x : 1e3;

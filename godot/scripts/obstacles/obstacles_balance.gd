@@ -19,6 +19,9 @@ const BREAK := {
 	"litter": {"speed": 5.5, "mass": 14.0, "keep": 0.93, "r": 0.24, "hurt": 0.3},
 	"mailbox": {"speed": 8.0, "mass": 45.0, "keep": 0.82, "r": 0.3, "hurt": 0.5},
 	"sign": {"speed": 5.0, "mass": 12.0, "keep": 0.94, "r": 0.08, "hurt": 0.3},
+	"sign_round": {"speed": 5.0, "mass": 11.0, "keep": 0.94, "r": 0.08, "hurt": 0.3},      # Auftrag 65: Verkehrsschilder
+	"sign_square": {"speed": 5.0, "mass": 11.0, "keep": 0.94, "r": 0.08, "hurt": 0.3},
+	"sign_triangle": {"speed": 5.0, "mass": 11.0, "keep": 0.94, "r": 0.08, "hurt": 0.3},
 }
 ## Hält immer: Poller, Hydrant, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Baum.
 const BREAK_FRAMES := 2.6                # so viele Physikschritte vor der Berührung bricht er (sonst stünde das Auto schon)
