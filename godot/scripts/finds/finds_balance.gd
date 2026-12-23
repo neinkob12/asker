@@ -35,6 +35,7 @@ const PICKUP_ZONE := 96.0                # Kantenlänge eines Abfuhr-Bezirks (m)
 const SACKS_BESIDE := 0.45               # Auftrag 65: Säcke stecken in Tonnen; so oft lehnt am Abfuhrtag einer daneben
 const BINS_CURB := [0.0, 0.035, 0.07]    # Tonnen am Bordstein je Meter: sonst, am Tag vor der Abfuhr, am Abfuhrtag
 const BIKES_RACK := 0.55                 # Auftrag 65: so oft steht an einem Fahrradbügel ein Rad
+const BIKES_RACK_GAP := 1.6              # nie an zwei Bügeln nebeneinander, sonst ist die Reihe eine Wand, an der Leute hängen bleiben
 const BINS_GAP := 11.0                   # Abstand zwischen zwei Gruppen (m), damit man dazwischen durchkommt
 const BINS_WALL := 0.005                 # Tonnen am Hauseingang je Meter Hauswand, das ganze Jahr
 const BULKY := 0.0014                    # Sperrmüll-Haufen je Meter Hauswand
