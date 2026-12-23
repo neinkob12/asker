@@ -617,6 +617,9 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 65, Session „Körper“ (23.12.2026, `godot/docs/impact.md` „Anfahren“, `blut.md` „Liegende und Tote“, `waffen.md` „Trefferflächen“): Schüsse, Stiche und Schläge fragen `BodyHit` (Hüllen um das gezeichnete Netz, in
+jeder Haltung), nie eine Kapsel oder feste Höhe; **nach neuen Personen-Netzen `tools/build_hit_hulls.gd` laufen lassen**. Liegende weckt `Pedestrian.wake_body`/`stir`. Anfahren rechnet ein unsichtbarer Stoßkörper in Wagenform
+(`impact_plate.gd`, Ebene 64), nicht ein fester Schubs. Prüfungen `check_body_hits`, `check_koerper` (`--fixed-fps 60`, `--nur=wurf|liegen`), Filme `film_koerper.gd` (`--mode=auto|rollen|schuss|treppe|flaechen`). Offen: nur Bildfolgen gesehen.
 
 ## Architektur in Kürze
 

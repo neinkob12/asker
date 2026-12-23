@@ -88,3 +88,12 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 ## Berichte
 
 (Jede Session trägt hier einen kurzen Absatz ein.)
+
+**A „Körper“ (23.12.2026).** Themen 1 bis 3 sind gebaut.
+- *Tote reagieren:* Schuss, Stich, Hieb, Tritt und Wurf bewegen den getroffenen Körperteil in Trefferrichtung, Wunde und Blut sitzen dort, danach ruht der Körper wieder. Überfahren zieht und dreht ihn. Kein zweiter Kill. Tote bleiben so liegen, wie sie fallen (24 von 24 statt 21), Schuhe stecken nicht mehr im Boden.
+- *Anfahren:* Der Körper prallt vom Wagen in dessen echter Form ab. Mit Vollbremsung: 30 km/h 4,7 bis 7,0 m, 50 km/h SUV und Van 14,7 bis 16,2 m, Kleinwagen 11,7 bis 12,5 m (etwas unter dem Ziel von 13 m, er fährt länger auf der Haube mit).
+- *Trefferflächen:* Treffer neben der Haut 55,4 % → 13,2 % (höchstens 6 cm daneben), Schüsse durch sichtbare Haut 42,3 % → 0,4 %.
+- *Leistung* (`perf_stress`, je dreimal im Wechsel, Rechenzeit des Hauptfadens im Mittel): ruhig 15,1 → 13,8 ms, Menge 24,7 → 23,3, Schüsse 26,1 → 23,0, Unfall 22,8 → 20,3. Das ist keine Bildrate, Unterschiede dieser Größe können Schwankung sein; langsamer wurde nichts.
+- *Gesehen* (Bildfolgen): 30 km/h seitlich, 50 km/h Van und Kleinwagen, 60 km/h übers Dach, Überrollen, Treppe, Schüsse auf Tote mit und ohne Blut, Trefferflächen in vier Haltungen. *Nur gemessen:* Bus, Bahn, Verkehr, Stich, Tritt, Wurf, Ton.
+- *Offen:* In Autos sitzt keine gezeichnete Figur, also auch keine Trefferfläche hinter der Scheibe. Einmal stürzte ein Prüflauf mit Signal 11 ab, in allen späteren Läufen nicht wieder; Ursache unbekannt.
+- *Kleine Eingriffe in fremde Dateien:* `weapons/shot.gd` und `weapons/armory.gd`, `player.gd` (nur Faustschlag), `main.gd`, `riders_system.gd`.

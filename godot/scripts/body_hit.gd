@@ -159,7 +159,7 @@ static func ray_posed(h: Array, p: Array[Transform3D], sk: Transform3D, from: Ve
 	for g in h.size():
 		if h[g] == null:
 			continue
-		var xf: Transform3D = sk * p[g / SLICES]
+		var xf: Transform3D = sk * p[floori(float(g) / SLICES)]
 		var inv := xf.affine_inverse()
 		var a := inv * from
 		var b := inv * to
@@ -185,7 +185,7 @@ static func ray_posed(h: Array, p: Array[Transform3D], sk: Transform3D, from: Ve
 		var t := from.distance_to(at)
 		if t < best_t:
 			best_t = t
-			best = {"t": t, "position": at, "normal": (xf.basis * r[1]).normalized(), "group": g / SLICES}
+			best = {"t": t, "position": at, "normal": (xf.basis * r[1]).normalized(), "group": floori(float(g) / SLICES)}
 	if not best.is_empty():
 		_name(best)
 	return best
@@ -211,7 +211,7 @@ static func nearest(skeleton: Skeleton3D, look: Dictionary, at: Vector3, sim: Ph
 	for g in h.size():
 		if h[g] == null:
 			continue
-		var l := (sk * p[g / SLICES]).affine_inverse() * at
+		var l := (sk * p[floori(float(g) / SLICES)]).affine_inverse() * at
 		var far := -INF
 		var n := Vector3.UP
 		for pl: Plane in h[g]["planes"]:
@@ -235,7 +235,7 @@ static func nearest(skeleton: Skeleton3D, look: Dictionary, at: Vector3, sim: Ph
 			far = l.distance_to(skin)
 		if far < best_d:
 			best_d = far
-			best = {"group": g / SLICES, "dist": far, "lpos": skin, "lnormal": n}
+			best = {"group": floori(float(g) / SLICES), "dist": far, "lpos": skin, "lnormal": n}
 	if not best.is_empty():
 		_name(best)
 	return best

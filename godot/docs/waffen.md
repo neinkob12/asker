@@ -192,3 +192,17 @@ Bild der Anzeige (Leiste, Munition, Fadenkreuz; ohne die Stadt, Sekunden): `xvfb
 * Kein Waffenwechsel im Auto, kein Schießen aus dem Auto, keine Aufsätze, kein Waffenfund in der Welt (Kauf oder Testmenü).
 * Der Schläger wirft keine Figuren über große Strecken: Stoß und Ragdoll sind bewusst moderat (`impulse` 5,5 m/s).
 * Gehört wurde nichts: Die Klänge sind nach Zahlen geprüft (Spitze, Anfang, Ende), nicht nach Gehör.
+
+## Trefferflächen (Auftrag 65)
+
+`scripts/body_hit.gd` (`BodyHit`) fragt nicht mehr eine Kapsel, sondern Hüllen um das gezeichnete Netz: 17 Knochengruppen, längs in Scheiben
+geteilt, je Kleidungsstück vorberechnet (`tools/build_hit_hulls.gd` nach `assets/characters/people/hit_hulls.bin`). Sie folgen jeder Haltung,
+auch im Liegen, im Fallen und auf dem Rad. **Wer Personen-Netze neu baut, baut danach die Hüllen neu.**
+
+- `BodyHit.ray(…)` liefert Punkt, Knochen, Teil (`head`, `chest`, `belly`, `arm`, `leg`) und Zone für den Schaden. Ein Arm vor der Brust dämpft nur,
+  wenn dahinter kein Rumpf ist (`torso_behind`).
+- Die Zone geht als Meta `shot_zone` am Körper an `take_shot`.
+- Gemessen gegen das Netz (`tools/check_body_hits.gd`, Mittel über alle Haltungen): Treffer neben der Haut 55,4 % → 13,2 % (höchstens 6 cm daneben),
+  Schüsse durch sichtbare Haut 42,3 % → 0,4 %. Bei Liegenden und Radfahrern ging vorher alles durch.
+- Ansehen: `tools/film_koerper.gd -- --mode=flaechen` (rot Kopf, gelb Rumpf, grün Arme, blau Beine).
+- Offen: In Autos sitzt keine gezeichnete Figur, also gibt es dort auch keine Trefferfläche hinter der Scheibe.

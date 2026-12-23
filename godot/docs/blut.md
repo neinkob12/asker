@@ -71,6 +71,16 @@ bleibt für Schüsse. Dazu spielt `CryVoice` (`cry_voice.gd`) einen **kurzen Lau
 Sägezahn durch zwei Formanten, fallende Tonhöhe, drei Stimmen tief/mittel/hoch, reihum; keine Datei). Abschaltbar mit
 `GoreBalance.CRY_SOUND = false`, Lautstärke `CRY_VOLUME_DB`.
 
+## Liegende und Tote (Auftrag 65)
+
+- Schuss, Stich, Hieb, Tritt und Wurf treffen auch Liegende (`Pedestrian._hit_lying`): Der Körper wacht auf (`wake_body`), bekommt den Stoß
+  am getroffenen Teil in Trefferrichtung (`Ragdoll.nudge`), Wunde und Blut sitzen dort. Danach schläft er wieder ein und kostet nichts.
+- Tote sterben kein zweites Mal: keine zweite Meldung, kein zweiter Eintrag.
+- Wecken ist unsichtbar (kein Sprung): Dafür rechnet `_bake` ohne die Größe der Figur; vorher schrumpften kleine Leute beim Hinlegen um 6 cm.
+- Jeder bleibt so liegen, wie er gefallen ist. Nur wer lehnt, im Boden steckt oder zusammengeklappt ist (`LyingCheck.is_natural`), wird in eine
+  gelegte Haltung geblendet. Die Knöchel geben nach (`_lay_feet`), damit die Schuhspitzen nicht im Boden stecken.
+- Mit Blut „aus“ bleibt die Bewegung, nur das Rot fehlt.
+
 ## Ereignisse (Hänge für andere Systeme)
 
 | Ereignis | Daten | von | Wozu |
