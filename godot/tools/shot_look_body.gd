@@ -107,7 +107,9 @@ func run() -> int:
 		var saves: Node = main.systems["saves"]
 		saves.main_menu = MainMenu.new(saves)
 		saves.add_child(saves.main_menu)
+		a.holster()
 		main.hud.show_all = false
+		await wait(7.0)                      # Waffe und Hinweise ausblenden lassen, im Spiel kommt das Menü vor allem anderen
 		saves.main_menu.open()
 		await wait(1.0)
 		await _scene("menue", [])
