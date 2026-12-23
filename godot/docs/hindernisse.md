@@ -57,3 +57,16 @@ godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -
 … --art=lantern,moped --spur=1     einzelne Arten mit Verlauf
 xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 640x360 --script tools/shot_obstacles.gd -- --out=<Ordner> --was=laterne
 ```
+
+## Durch Laternen fahren (Nacharbeit, 23.12.2026)
+
+Der Spieler war sich sicher, durch Laternen fahren zu können, und hatte recht. Jede der 520 Laternen und jeder der 90 Masten der Oberleitung hatte einen Körper am richtigen Ort,
+und mittig hielten sie jedes Auto auf. Mit der **Ecke** nicht: Bei 100 km/h springt ein Auto 46 cm je Physikschritt. Der Pfosten steckte dann schon halb in der Ecke, wurde zur Seite
+hinausgeschoben, und der Wagen fuhr mit 87 bis 93 km/h weiter.
+
+- `Vehicle.continuous_cd = true`: Jolt sucht die Berührung auf dem ganzen Weg eines Schritts, nicht nur an seinem Ende.
+- Masten der Oberleitung waren nur eine dünne Haut aus Dreiecken. Sie haben jetzt einen festen Kern (`MastKerne` in `world_builder.gd`). Sie tragen den Fahrdraht und brechen nie.
+- Verkehr und Streifen haben keine eigene Physik. Gemessen über zwei Minuten an drei Orten: Kein Fahrzeug fährt durch einen Pfosten, ein Rad oder einen Container; Streifen im Einsatz
+  streifen selten einen Pfosten (12 bis 22 cm). Deshalb wirft der Verkehr auf dem Gehweg nichts um: Er kommt dort nicht hin.
+
+Prüfung `tools/check_poles.gd`: `--teil=1/2`, `--teil=2/2` (sechs Modelle, 30/60/100/140 km/h, mittig und Ecke), `--teil=verkehr`.

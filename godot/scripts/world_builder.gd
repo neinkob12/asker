@@ -850,6 +850,20 @@ func _add_stops() -> void:
 		if node.name != "StopGlass":
 			copy.create_trimesh_collision()
 	scene.free()
+	# Masten der Oberleitung (Auftrag 63): Das Netz ist nur eine dünne Haut, dazu bekommt jeder einen festen Kern wie die Laternen
+	var cores := Node3D.new()
+	cores.name = "MastKerne"
+	for q in placement["stops"].get("masts", []):
+		var foot := at(q[0], q[1], 0.0)
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.1
+		cyl.height = 6.4
+		var cs := CollisionShape3D.new()
+		cs.shape = cyl
+		cs.position = foot + Vector3(0, 3.2, 0)
+		StreamCells.cell_body(cores, foot).add_child(cs)
+		stream.add_shape(cs, foot)
+	root.add_child(cores)
 	# Fahrdraht: dünne Linien in 5,5 m Höhe, ein Mesh für beide Gleise
 	var verts := PackedVector3Array()
 	for wire in placement["stops"]["wires"]:

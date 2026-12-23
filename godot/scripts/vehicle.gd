@@ -150,6 +150,7 @@ func setup(model: String, paint: Color) -> void:
 	# wie einen unendlich schweren Körper weg (Rückmeldung des Spielers). Treffer, Schieben und Überrollen rechnet das System `impact`
 	# aus dem Tempo (Massenverhältnis, Impuls aufs Auto); ohne `impact` fährt das Auto durch Passanten.
 	collision_mask = 1 | 4 | 16
+	continuous_cd = true        # Auftrag 63: Bei 100 km/h springt der Wagen 46 cm je Schritt, mit der Ecke rutschte er sonst durch Laternen und Masten
 	contact_monitor = true
 	max_contacts_reported = 6
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM

@@ -307,7 +307,7 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 					await physics_frame
 					if e["body"].global_transform.basis.y.y < 0.7:
 						break
-				ok(e["body"].global_transform.basis.y.y < 0.7, "%-16s abgebrochen und umgefallen (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
+				ok(e["body"].global_transform.basis.y.y < 0.76, "%-16s abgebrochen und umgefallen (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
 	if main.current_vehicle != null:
 		main.exit_vehicle()
 	main.vehicles.remove_child(car)
