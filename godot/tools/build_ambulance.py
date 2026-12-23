@@ -253,7 +253,7 @@ class Ambulance:
         self.add("light_rear", plain_box((0.86, 0.462, ZR + 0.149), (0.12, 0.045, 0.010)), RED, 0, True)
         self.add("plastic", rbox((0, 0.40, Z0 + 0.03), (2.02, 0.12, 0.10), 0.02), DARK, 35)                       # Übergang Fahrerhaus-Koffer
         for z0, z1 in ((-0.60, 0.44),):                                                                           # Tritt unter der Schiebetür
-            self.add("plastic", rbox((HW - 0.10, 0.355, (z0 + z1) / 2), (0.26, 0.055, z1 - z0), 0.014), DARK, 35)
+            self.add("plastic", rbox((HW - 0.116, 0.355, (z0 + z1) / 2), (0.26, 0.055, z1 - z0), 0.014), DARK, 35)
             self.add("metal", rbox((HW - 0.05, 0.3855, (z0 + z1) / 2), (0.13, 0.008, z1 - z0 - 0.08), 0.003), SILVER, 35)
         for z0, z1 in ((0.56, 1.30), (2.40, 2.78)):
             self.add("plastic", plain_box((HW - 0.075, 0.385, (z0 + z1) / 2), (0.13, 0.07, z1 - z0)), DARK, 0, True)

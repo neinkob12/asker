@@ -12,7 +12,7 @@ Wann ein Wagen losfährt und wie viele zugleich, bestimmt weiter `wanted` (`fahn
 | `revive` | wer sonst sterben würde | Elektroden, Druckmassage und Beatmung im Wechsel, danach wie `transport` |
 | `cover` | tot | untersuchen, Tuch zu zweit ausbreiten, abfahren |
 | `collect` | zugedeckter Toter, nach `EMS_REMOVE_AFTER` ab der Abfahrt | ein zweiter Wagen holt ihn mit der Trage (nur in der Nähe des Spielers, sonst verschwindet er wie bisher) |
-| `hose` | Brand ab Größe `SMALL_FIRE` | Rollläden auf, Schlauch vom Pumpenabgang ziehen, Absperrkegel, zu zweit löschen, Schlauch einrollen, Rollläden zu |
+| `hose` | Brand über halber Größe (`FireTarget.size()`) | Rollläden auf, Schlauch vom Pumpenabgang ziehen, Absperrkegel, zu zweit löschen, Schlauch einrollen, Rollläden zu |
 | `extinguisher` | kleiner Brand | Rollladen auf, Feuerlöscher, Pulver, Kegel, einräumen |
 
 **Alles sind Daten** in `scripts/rescue/rescue_tasks.gd`: `PLANS` (Aufgabe → Phasen), `PHASES` (Phase → Schritte je Rolle), `SPOTS` (Plätze), `GRIPS`
@@ -41,6 +41,9 @@ Modelle: `tools/build_rescue.py` (Gerät), `build_ambulance.py` (Wagen `rettungs
   Netz kennt den Wagen nicht, und wer auf so einen Punkt zugeht, steht für immer vor der Karosserie.
 - **Passt es?** Vor dem Start prüfen `_can_pass()` und `_reachable()`. Reicht der Platz nicht, wird aus der Trage ein `patch`, sonst übernimmt der
   kurze Ablauf aus Auftrag 55 (hinlaufen, behandeln, fertig). Der gilt auch weiter als 80 m vom Wagen und weit weg vom Spieler.
+- **Volle Terrassen:** Um Tische und Stühle lenkt `WalkBlocks.steer`. Kommt jemand trotzdem 2,5 s nicht näher (`NO_PROGRESS`), geht er geradeaus durch;
+  abgebrochen wird erst nach `STUCK_FAR`. Der Bordsteinhilfe immer das gewollte Tempo geben: Nach einem Anstoß ist das echte null, und dann hilft sie nie.
+- **Gesten aus dem Figurenvorrat** (kratzen, telefonieren) räumt `RescueActor.drive` ab, sonst hebt der Sanitäter beim Tragen den Arm ans Ohr.
 - **Der Verletzte gehört dem Einsatz** (`RescuePatient`, `ped.climber`), solange er läuft. Am Ende muss `release()` laufen, auch bei `finish()`:
   Sonst hält ihn niemand mehr für frei, und das Abholen fällt aus.
 - **Feuer** nur über die Schnittstelle in `autobrand.md` (Gruppe `fires`, Ereignis `fire_douse`). Steht der Wagen im Bereich eines Knalls, der noch
