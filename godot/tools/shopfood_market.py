@@ -18,7 +18,7 @@ STEEL = "#b9bec2"
 HAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop_fonts", "hand.ttf")
 CARDS = [("Boskop", "1,99", "kg"), ("Zitronen", "0,45", "Stück"), ("Orangen", "2,49", "kg"), ("Tomaten", "2,99", "kg"), ("Gurken", "0,79", "Stück"), ("Paprika", "3,49", "kg"),
          ("Kopfsalat", "1,19", "Stück"), ("Bananen", "1,49", "kg"), ("Zwiebeln", "0,99", "kg"), ("Kartoffeln", "1,29", "kg"), ("Granny", "2,29", "kg")]
-PACKS = [("#a3241f", "#f3e6c8", "Dampfer"), ("#20406e", "#e8edf2", "Kontor"), ("#e9e4d6", "#8c2a20", "Lord Ley"), ("#23574a", "#e2c36a", "Nordwest"), ("#d9a72c", "#2a2118", "Kamel 9"),
+PACKS = [("#a3241f", "#f3e6c8", "Dampfer"), ("#20406e", "#e8edf2", "Kontor"), ("#e9e4d6", "#8c2a20", "Leyhof"), ("#23574a", "#e2c36a", "Nordwest"), ("#d9a72c", "#2a2118", "Wüstwind"),
          ("#1b1c1f", "#c9ccd0", "Schwarz"), ("#7b2d58", "#f0d6e4", "Rosalie"), ("#d8dde0", "#2c5fa0", "Polar")]
 
 
@@ -189,7 +189,7 @@ def card(p, k, at, turn=None, s=1.0):
 
 # --------------------------------------------------------------------------------------------------- Obst und Gemüse
 def kartoffel(p, l, at, turn, rng):
-    p.blob("leder", at, (0.046, 0.028, 0.034), mix("#b08a4e", "#8f6a38", rng.random()), rough=0.10, name=str(at), seg=8, rings=5, turn=turn)
+    p.blob("leder", at, (0.046, 0.028, 0.034), mix("#b08a4e", "#8f6a38", rng.random()), rough=0.10, name=str(at), seg=7, rings=4, turn=turn)
 
 
 def fill(p, kind, rng, front):
@@ -198,8 +198,8 @@ def fill(p, kind, rng, front):
             "salat": "#2f5320", "banane": "#8a6b12", "zwiebel": "#7a4a1c", "kartoffel": "#4d3820"}[kind]
     p.box("matt", (0, 0.036, 0), (0.488, 0.060, 0.308), base, n=0)
     y = 0.040
-    grid = {"apfel": (6, 4), "granny": (6, 4), "orange": (6, 4), "zitrone": (7, 3), "tomate": (7, 5), "gurke": (2, 6), "paprika": (5, 4), "paprika_gelb": (5, 4), "salat": (3, 2), "banane": (3, 2),
-            "zwiebel": (7, 4), "kartoffel": (6, 5)}[kind]
+    grid = {"apfel": (6, 4), "granny": (6, 4), "orange": (6, 4), "zitrone": (7, 3), "tomate": (6, 4), "gurke": (2, 6), "paprika": (5, 4), "paprika_gelb": (5, 4), "salat": (3, 2), "banane": (3, 2),
+            "zwiebel": (6, 4), "kartoffel": (6, 4)}[kind]
     nx, nz = grid
     for i in range(nx):
         for j in range(nz):
@@ -207,7 +207,7 @@ def fill(p, kind, rng, front):
             z = -0.146 + 0.292 * (j + 0.5) / nz + float(rng.uniform(-0.005, 0.005))
             h = y + float(rng.uniform(-0.010, 0.003))
             yaw = float(rng.uniform(0, 360))
-            l = 1 if front and j >= nz - 2 else 0
+            l = 1 if front and j >= nz - 2 or kind == "zwiebel" and j == nz - 1 else 0
             if kind == "apfel":
                 G.apfel(p, l, at=(x, h, z), turn=rot(yaw, float(rng.uniform(-25, 25))))
             elif kind == "granny":
@@ -221,9 +221,9 @@ def fill(p, kind, rng, front):
             elif kind == "gurke":
                 G.gurke(p, 0, at=(x * 0.86, h + 0.004, z), turn=rot(float(rng.uniform(-4, 4))))
             elif kind in ("paprika", "paprika_gelb"):
-                G.paprika(p, 1, at=(x, h + 0.030, z - 0.03), turn=rot(yaw % 100 - 50, 62), a="#c4201a" if kind == "paprika" else "#eaa512")
+                G.paprika(p, 1 if j == nz - 1 else 0, at=(x, h + 0.030, z - 0.03), turn=rot(yaw % 100 - 50, 62), a="#c4201a" if kind == "paprika" else "#eaa512")
             elif kind == "zwiebel":
-                G.zwiebel(p, 1, at=(x, h + 0.004, z), turn=rot(yaw, float(rng.uniform(-16, 16))))
+                G.zwiebel(p, l, at=(x, h + 0.004, z), turn=rot(yaw, float(rng.uniform(-16, 16))))
             elif kind == "kartoffel":
                 kartoffel(p, l, (x, h + 0.022, z), rot(yaw), rng)
             elif kind == "salat":
@@ -259,7 +259,7 @@ def obststand(name, kinds, cards):
             at = np.array([-0.2385 + 0.477 * s, yc - 0.0125, zc]) + t @ np.array([0, 0.0082, -0.002])
             p.place(at, t @ rot(float(rng.uniform(-0.6, 0.6))))
             q = Shop("kiste" + str(k) + name, ao=0.0)
-            G.steige(q, 0.468, 0.085, 0.318, label=row == 0)
+            G.steige(q, 0.468, 0.085, 0.318, label=row == 0, fine=False)
             p.include(q)
             p.place(at + t @ np.array([0, 0, 0]), t)
             f = Shop(name + kinds[k], ao=0.0)

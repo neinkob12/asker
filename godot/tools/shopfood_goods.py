@@ -1029,7 +1029,7 @@ def banane(p, l):
             pts.append((side + z * math.sin(a) * 0.4, 0.018 + 0.075 * (math.cos(w * 0.95) - math.cos(1.15 * 0.95)) + 0.004 * abs(k - 2), z))
             rr.append(float(np.interp(t * 7, range(8), radius)))
         before = len(p.parts.get("fest", []))
-        p.tube("lack", pts, rr, mix("#e8bd22", "#f2d248", 0.5 + 0.5 * math.sin(k * 2)), sides=6 if l == 2 else 5)
+        p.tube("lack", pts, rr, mix("#e8bd22", "#f2d248", 0.5 + 0.5 * math.sin(k * 2)), sides=6 if l == 2 else 4)
         for q in p.parts["fest"][before:]:                         # Spitze dunkel, Stiel grünlich
             z = q[0][:, 2:3]
             q[3][:, :3] = np.where(z > 0.080, q[3][:, :3] * (0.35, 0.28, 0.2), np.where(z < -0.072, q[3][:, :3] * (0.72, 0.8, 0.5), q[3][:, :3]))
@@ -1141,20 +1141,20 @@ def item(name, lvl):
 
 
 # ---- Kästen
-def kasten_koerper(p, w, h, d, color, label=None):
+def kasten_koerper(p, w, h, d, color, label=None, fine=True):
     """Getränkekasten: Wände mit Griffloch, Rippen und Rand. Farbe kommt beim Platzieren (`tint`)."""
     from shapely.geometry import box as sbox
     p.tint = True
     dark = mix(color, "#000000", 0.3)
     for yaw, ln, off in ((0, w, d / 2), (180, w, d / 2), (90, d - 0.018, w / 2), (-90, d - 0.018, w / 2)):
-        hole = rrect(0.11 if ln < 0.35 else 0.13, 0.034, 0.015, c=(0, h - 0.045))
+        hole = rrect(0.11 if ln < 0.35 else 0.13, 0.034, 0.015, c=(0, h - 0.045), q=3 if fine else 1)
         t = rot(yaw)
         p.place(t @ np.array([0, 0, off - 0.008]), t)
         p.plate("plastik", sbox(-ln / 2, 0.0, ln / 2, h).difference(hole), 0, 0.007, color, side=dark)
-        p.box("plastik", (0, h - 0.006, 0.0055), (ln, 0.012, 0.011), color, bevel=0.003)
-        p.box("plastik", (0, 0.012, 0.0055), (ln, 0.024, 0.011), color, bevel=0.003)
+        p.box("plastik", (0, h - 0.006, 0.0055), (ln, 0.012, 0.011), color, bevel=0.003 if fine else 0, n=1 if fine else 0)
+        p.box("plastik", (0, 0.012, 0.0055), (ln, 0.024, 0.011), color, bevel=0.003 if fine else 0, n=1 if fine else 0)
         for x in (-ln / 2 + 0.03, ln / 2 - 0.03):
-            p.box("plastik", (x, h * 0.45, 0.009), (0.012, h * 0.7, 0.005), color, bevel=0.002)
+            p.box("plastik", (x, h * 0.45, 0.009), (0.012, h * 0.7, 0.005), color, bevel=0.002 if fine else 0, n=1 if fine else 0)
     p.place()
     p.box("plastik", (0, 0.012, 0), (w - 0.018, 0.008, d - 0.018), dark, n=0)
     p.tint = False
@@ -1180,7 +1180,7 @@ def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten", lvl=1):
     p = Shop(name, ao=0.15)
     p.wear = 0.67
     w, h, d = 0.40, 0.225, 0.30
-    kasten_koerper(p, w, h, d, color, label)
+    kasten_koerper(p, w, h, d, color, label, lvl > 0)
     p.tint = True
     p.wear = 0.33
     dark = mix(color, "#000000", 0.25)
@@ -1203,13 +1203,13 @@ def kiste_bier():
     return kasten("kiste_bier", ["flasche_bier_a"])
 
 
-def steige(p, w=0.5, h=0.11, d=0.32, label=True):
+def steige(p, w=0.5, h=0.11, d=0.32, label=True, fine=True):
     """Holzsteige: Eckpfosten, Latten, Boden mit Spalten. Vorn +z, mit Aufdruck."""
     c = ["#c9a26a", "#d2ad78", "#bd9258", "#dab985"]
     k = 0
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p.box("kiefer", (sx * (w / 2 - 0.0155), h / 2 + 0.008, sz * (d / 2 - 0.0155)), (0.022, h + 0.016, 0.022), c[k % 4], bevel=0.002)
+            p.box("kiefer", (sx * (w / 2 - 0.0155), h / 2 + 0.008, sz * (d / 2 - 0.0155)), (0.022, h + 0.016, 0.022), c[k % 4], bevel=0.002 if fine else 0, n=1 if fine else 0)
             k += 1
     for sz in (-1, 1):
         for i, y in enumerate((0.028, h - 0.026)):
