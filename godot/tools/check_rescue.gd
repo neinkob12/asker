@@ -18,6 +18,7 @@ var bad := 0
 var opts := {}
 var dt := 1.0 / 60.0
 var _runs: Array = []                      # läuft im Takt der Physik, wie im Spiel (auch wenn weniger Bilder gezeichnet werden)
+var _cam: Camera3D
 var _feet: Array = []
 
 
@@ -197,7 +198,23 @@ func _watch(j) -> void:
 		_feet.append({"who": a.role, "actor": a, "probes": probes, "last": [], "slip": 0.0, "way": 0.0, "by": {}, "work": 0.0, "work_t": 0.0, "pos": a.ped.global_position})
 
 
+## Die Kamera bleibt bei den Leuten: Ab 30 m gilt eine Figur als fern, und wer nicht im Bild ist, wird seltener animiert.
+func _follow(j) -> void:
+	if not is_instance_valid(j.crew[0].ped):
+		return
+	if not is_instance_valid(_cam):
+		_cam = Camera3D.new()
+		root.add_child(_cam)
+	_cam.make_current()
+	var mid: Vector3 = j.crew[0].ped.global_position
+	if is_instance_valid(j.crew[1].ped):
+		mid = (mid + j.crew[1].ped.global_position) * 0.5
+	_cam.global_position = mid + Vector3(7, 4, 7)
+	_cam.look_at(mid)
+
+
 func _look(j, dt: float) -> void:
+	_follow(j)
 	for f: Dictionary in _feet:
 		var a = f["actor"]
 		if j.done or not is_instance_valid(a.ped):
