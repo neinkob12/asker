@@ -22,6 +22,7 @@ const SCENES := {
 	"revolver": {"titel": "Revolver", "sek": 10.6, "do": [[0.2, "waffe", "revolver"], [1.2, "schuss"], [2.0, "schuss"], [2.8, "nachladen", 3.1], [6.2, "taste", "move_forward"], [6.2, "taste", "sprint"], [8.0, "los", "sprint"], [8.0, "los", "move_forward"], [8.4, "ziel", 1.0], [9.0, "schuss"], [9.8, "ziel", 0.0]]},
 	"mp": {"titel": "Maschinenpistole", "sek": 10.0, "do": [[0.2, "waffe", "smg"], [1.0, "salve", 12], [2.4, "nachladen", 2.1], [4.9, "taste", "move_forward"], [4.9, "taste", "sprint"], [6.8, "los", "sprint"], [6.8, "los", "move_forward"], [7.2, "ziel", 1.0], [7.8, "salve", 8], [8.8, "ziel", 0.0]]},
 	"schrot": {"titel": "Schrotflinte", "sek": 11.0, "do": [[0.2, "waffe", "shotgun"], [1.0, "schuss"], [2.0, "schuss"], [3.2, "patronen", 3], [5.5, "taste", "move_forward"], [5.5, "taste", "sprint"], [7.4, "los", "sprint"], [7.4, "los", "move_forward"], [8.0, "ziel", 1.0], [8.6, "schuss"], [10.0, "ziel", 0.0]]},
+	"wand": {"titel": "Einschläge", "sek": 2.2, "do": [[0.0, "waffe", "smg"], [0.3, "blick", 72.0, 0.0, 0.5], [1.0, "salve", 8]]},
 	"schlaeger": {"titel": "Schläger", "sek": 8.0, "do": [[0.2, "waffe", "bat"], [1.00, "hieb"], [1.72, "hieb"], [2.44, "hieb"], [3.76, "sack", 1.15], [3.86, "hieb"], [4.58, "hieb"], [5.56, "sack", 0.0], [5.66, "taste", "move_forward"], [5.66, "taste", "sprint"], [7.36, "los", "sprint"], [7.36, "los", "move_forward"]]},
 	"messer": {"titel": "Messer", "sek": 7.0, "do": [[0.2, "waffe", "knife"], [1.00, "hieb"], [1.40, "hieb"], [1.80, "hieb"], [2.80, "sack", 1.15], [2.90, "hieb"], [3.30, "hieb"], [4.60, "sack", 0.0], [4.70, "taste", "move_forward"], [4.70, "taste", "sprint"], [6.40, "los", "sprint"], [6.40, "los", "move_forward"]]},
 	"eisen": {"titel": "Brechstange", "sek": 7.0, "do": [[0.2, "waffe", "crowbar"], [1.00, "hieb"], [1.58, "hieb"], [2.76, "sack", 1.15], [2.86, "hieb"], [3.44, "hieb"], [4.56, "sack", 0.0], [4.66, "taste", "move_forward"], [4.66, "taste", "sprint"], [6.36, "los", "sprint"], [6.36, "los", "move_forward"]]},
@@ -60,6 +61,7 @@ class Stage:
 var stage: Stage
 var pl                                  # Player (erst zur Laufzeit geladen: braucht Autoloads)
 var act
+var fx                                  # `GunFx`: Rauch, Staub, Hülsen
 var bag: Node3D
 var bag_v := 0.0
 var bag_a := 0.0
@@ -195,6 +197,8 @@ func _setup(style: String) -> void:
 	root.add_child(stage)
 	_room(_opt("licht", "tag") == "nacht")
 	_build_bag()
+	fx = (load("res://scripts/weapons/gun_fx.gd") as GDScript).new()
+	stage.add_child(fx)
 	pl = (load("res://scripts/player.gd") as GDScript).new()
 	stage.player = pl
 	pl.position = Vector3(0, 0.05, 0)
@@ -226,7 +230,16 @@ func _setup(style: String) -> void:
 func _fire() -> void:
 	var d: Dictionary = (load("res://scripts/weapons/weapon_defs.gd") as GDScript).call("get_def", pl.hands.weapon_id)
 	pl.hands.fire_kick(float(d.get("recoil_kick", 0.055)))
-	pl.kick_recoil(float(d.get("recoil_pitch_deg", 1.7)) * (0.7 if pl.aiming else 1.0))
+	# Einschlag wie im Spiel; `--material=metal` zeigt ein anderes Material als Putz
+	var cam: Camera3D = pl.camera
+	var dir := -cam.global_basis.z
+	var kind := _opt("material", "stone")
+	for i in int(d.get("pellets", 1)):
+		var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * tan(deg_to_rad(float(d.get("pellet_spread_deg", 1.0))))
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + (dir + off * 0.6) * 70.0, 1))
+		if not hit.is_empty() and i % 3 == 0:
+			fx.call("impact", kind, hit["position"], hit["normal"], dir)
+	pl.gun_recoil.fire(pl.hands.weapon_id, pl.aiming)
 
 
 func _do(e: Array) -> void:
@@ -303,7 +316,7 @@ func _record(name: String, style: String, out: String) -> String:
 		await process_frame
 	var todo: Array = (sc["do"] as Array).duplicate()
 	var sheet := _opt("bogen", "")
-	var span := PackedFloat32Array([0.0, float(sc["sek"]), 1.0 / 60.0])
+	var span := PackedFloat32Array([0.0, float(_opt("sek", str(sc["sek"]))), 1.0 / 60.0])   # `--sek=2.6` kürzt den Film
 	if sheet != "":
 		var p := sheet.split(",")
 		span = PackedFloat32Array([float(p[0]), float(p[1]), float(p[2])])

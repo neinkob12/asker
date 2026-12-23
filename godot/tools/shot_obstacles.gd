@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bilder zu „nichts ist mehr Luft“ (Auftrag 63, docs/hindernisse.md):
-##   xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 960x540 --script tools/shot_obstacles.gd -- --out=<Ordner> [--was=klauen,moped,rad,laterne,poller,leute] [--hour=14]
+##   xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 960x540 --script tools/shot_obstacles.gd -- --out=<Ordner> [--was=klauen,moped,rad,laterne,poller,leute,masten,roller] [--hour=14]
+##   masten: --art=lantern,sign,litter,mailbox --kmh=15,40,80; roller (mit --systems=traffic,riders,impact,finds,obstacles): --kmh=50
 
 var opts := {}
 var main: Node
@@ -13,12 +14,15 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "finds,riders,obstacles"}
+	main.args = {"systems": String(opts.get("systems", "finds,riders,obstacles")), "grafik": String(opts.get("grafik", "hoch")), "nocustomers": "1", "nopatrol": "1", "new": "1", "stern": "0"}
 	root.add_child(main)
 	var guard := 0
+	RenderingServer.render_loop_enabled = false
 	while not main.game_ready and guard < 3000:
 		await process_frame
 		guard += 1
+	RenderingServer.render_loop_enabled = true
+	print("bereit ", Time.get_ticks_msec())
 	main.day_night.running = false
 	main.day_night.hour = float(opts.get("hour", "14"))
 	main.day_night.target_hour = main.day_night.hour
@@ -41,8 +45,10 @@ func _save(n: String) -> void:
 
 
 func _frames(n: int) -> void:
+	RenderingServer.render_loop_enabled = false          # nur zeichnen, was auch gespeichert wird
 	for i in n:
 		await physics_frame
+	RenderingServer.render_loop_enabled = true
 
 
 func _look(from: Vector3, to: Vector3) -> void:
@@ -199,3 +205,89 @@ func _leute() -> void:
 			await _frames([50, 40, 35, 40][n])
 			await _save("leute_%d" % (n + 1))
 		return
+
+
+## Demolierte Masten (Auftrag 65): Bildfolge je Art und Tempo, danach der Stumpf aus der Nähe.
+func _masten() -> void:
+	for art: String in String(opts.get("art", "lantern,sign,litter,mailbox")).split(","):
+		for kmh: String in String(opts.get("kmh", "15,40,80")).split(","):
+			var done := false
+			for c in main.systems["obstacles"].masts.cells.values():
+				for p: Dictionary in c:
+					if done or p["kind"] != art or p.has("shot") or (p["pos"] as Vector3).length() > 260.0:
+						continue
+					var at: Vector3 = p["pos"]
+					var d := _free_way(at)
+					if d == Vector3.ZERO:
+						continue
+					p["shot"] = true
+					main.player.global_position = at - d * 14.0 + Vector3(0, 0.3, 0)
+					await _frames(30)
+					print("Ort ", at, " ", Time.get_ticks_msec())
+					if _free_way(at) == Vector3.ZERO:
+						continue
+					done = true
+					await _film(at, d, float(kmh) / 3.6, "%s_%s" % [art, kmh])
+					var s := d.cross(Vector3.UP)
+					_look(at + s * 1.3 - d * 1.1 + Vector3(0, 1.1, 0), at + Vector3(0, 0.25, 0))
+					await _save("%s_%s_stumpf" % [art, kmh])
+
+
+func _film(at: Vector3, d: Vector3, speed: float, label: String, car = null) -> void:
+	if car == null:
+		car = await _car(at - d * maxf(6.0, speed * 0.55) + Vector3(0, 0.1, 0), d, speed)
+	var s := d.cross(Vector3.UP)
+	_look(at + s * 8.0 - d * 4.0 + Vector3(0, 2.8, 0), at + d * 2.5 + Vector3(0, 1.5, 0))
+	var step := int(opts.get("schritt", "9"))
+	var size := root.size
+	var strip := Image.create(size.x * 3, size.y * 3, false, Image.FORMAT_RGB8)
+	var start := false
+	RenderingServer.render_loop_enabled = false
+	var k := 0
+	for i in 400:
+		car.test_input = Vector2(1.0 if car.forward_speed() < speed else 0.0, 0.0)
+		await physics_frame
+		var gap: float = (at - car.global_position).dot(d) - car.size.z * 0.5
+		if gap < 1.2:
+			start = true
+		if start and i % step == 0:
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			RenderingServer.render_loop_enabled = false
+			print("  ", k, " ", Time.get_ticks_msec())
+			var img := root.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(size.x, size.y)
+			strip.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(size.x * (k % 3), size.y * (k / 3)))
+			k += 1
+			if k == 9:
+				break
+	RenderingServer.render_loop_enabled = true
+	strip.save_png("%s/%s.png" % [out, label])
+	print("Film ", label)
+	await _gone(car)
+
+
+## E-Roller mit Fahrer auf der Straße, von hinten angefahren.
+func _roller() -> void:
+	for kmh: String in String(opts.get("kmh", "50")).split(","):
+		main.player.global_position = Vector3(12, 0.3, 100)
+		await _frames(60)
+		var body = main.systems["riders"].spawn_rider(String(opts.get("art", "scooter")), Vector3(12, 0, 100), Vector3.ZERO, 0.0)
+		if body == null:
+			print("kein Fahrer")
+			continue
+		await _frames(5)
+		main.systems["traffic"].set_physics_process(false)
+		var d := Vector3(body.veh.dir.x, 0, body.veh.dir.y)
+		var at: Vector3 = body.global_position
+		var speed := float(kmh) / 3.6
+		var car = await _car(at - d * maxf(6.0, speed * 0.55) + Vector3(0, 0.1, 0), d, speed)
+		main.systems["traffic"].set_physics_process(true)
+		await _film(at, d, speed, "roller_%s" % kmh, car)
+		for b in main.systems["obstacles"].run_over.wrecks:
+			if is_instance_valid(b["body"]):
+				var w: Vector3 = b["body"].global_position
+				_look(w + Vector3(1.6, 1.4, 1.2), w)
+				await _save("roller_%s_wrack" % kmh)
+				break

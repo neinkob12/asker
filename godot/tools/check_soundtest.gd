@@ -80,8 +80,8 @@ func part_page(sys) -> void:
 	ok(sys._row_title(punch).contains("Variante 1 von 6"), "die Zeile sagt „Variante 1 von 6“ (%s)" % sys._row_title(punch))
 	# Zahlen aus den Daten (die Hintergrundrechnung läuft, ein Ton pro Bild)
 	var st: Dictionary = sys.measure("res://assets/audio/crime/pistol_0.wav")
-	ok(bool(st["has_data"]) and float(st["len"]) > 0.6 and float(st["len"]) < 0.8, "Länge des Pistolenschusses stimmt (%.2f s)" % float(st["len"]))
-	ok(float(st["peak_db"]) < -2.0 and float(st["peak_db"]) > -4.0, "Spitze des Pistolenschusses etwa -3 dBFS (%.1f)" % float(st["peak_db"]))
+	ok(bool(st["has_data"]) and absf(float(st["len"]) - 0.42) < 0.02, "Länge des Pistolenschusses stimmt (%.2f s)" % float(st["len"]))
+	ok(absf(float(st["peak_db"]) + 1.6) < 0.2, "Spitze des Pistolenschusses -1,6 dBFS (%.1f)" % float(st["peak_db"]))
 	var ogg: Dictionary = sys.measure("res://assets/audio/handleCoins.ogg")
 	ok(bool(ogg["ok"]) and not bool(ogg["has_data"]) and float(ogg["len"]) > 0.0, "OGG hat nur die Länge (%.2f s)" % float(ogg["len"]))
 	# Die Rechnung läuft je gezeichnetem Bild, nicht je Physikschritt: Unter Last kommen mehrere Physikschritte auf ein Bild,

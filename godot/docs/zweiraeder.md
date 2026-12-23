@@ -29,6 +29,25 @@ Abgestellte Räder, E-Roller, Mopeds und Motorräder klauen („E  … klauen“
   Achsen, Lenkachse, Griffe, Rasten und Sitz stehen auch in `TwoWheeler.SPECS`: beides zusammen ändern. `export_two_wheelers.py` ist überholt.
 * **Lack:** Material `paint`, Farbe über `setup(kind, color)`; der Spielstand merkt sie sich (`paint`). Ältere Stände ohne Lackfarbe behalten die Motorräder am Start.
 
+## Handbremse: Drift und Burnout (Auftrag 65)
+
+**Leertaste** auf dem Zweirad blockiert das Hinterrad (im Auto die Handbremse, zu Fuß springen und klettern; die drei schließen sich aus).
+
+| Art | Was passiert |
+| --- | --- |
+| Motorrad | Das Heck bricht aus: bis 46° bei vollem Lenker, 57° mit Gas. Gas hält den Drift am Leben, ohne Gas bremst er stark. Gegenlenken schwenkt das Heck um, Loslassen fängt es in 0,8 s (mit Gas in rund 1,2 s). Im Stand mit W: Burnout, mit A oder D dreht es sich im Kreis |
+| Moped | dasselbe schwächer (rund 28°) |
+| Fahrrad | das Hinterrad blockiert, kurze Bremsspur, das Heck kommt nur leicht |
+| E-Roller | bremst nur |
+
+* **Rechnung:** `scripts/riders/bike_drift.gd` (`BikeDrift`, Werte je Art in `KINDS`). Der Winkel zwischen Nase und Weg ist eine gedämpfte Feder, der Lenker gibt ihr Ziel vor; der
+  Weg biegt sich zur Nase hin. `TwoWheeler.travel_dir()` ist die Fahrtrichtung (im Drift nicht die Nase). Bei 30, 60 und 144 Schritten je Sekunde gleich.
+* **Sturz** nur bei Übertreibung: voller Lenker **und** Vollgas länger als `GREED_AFTER`; der Winkel wächst dann sichtbar weiter, nach rund 2,7 s liegt man (`fall`). Lenker auf rettet.
+* **Bild:** Vorderrad zeigt in Fahrtrichtung (Lenker gegen die Kurve), der innere Fuß geht von der Raste zum Boden (`_animate_foot`), beim Burnout stehen beide Füße.
+* **Spur, Rauch, Quietschen:** `scripts/skid_fx.gd` (`SkidFx`, liegt an `Riding`). `mark(Ort, Breite, Stärke)` nimmt jeden Reifen, das Auto nutzt es noch nicht. Ton aus `build_wreck_audio.py` (`skid_loop`).
+* KI-Fahrer setzen `input_hand` nie und fahren wie vorher.
+* **Prüfen:** `tools/check_drift.gd` (ohne Stadt, gut eine Minute; `-- --spiel=1` im ganzen Spiel mit echten Tasten), ansehen mit `tools/film_drift.gd`.
+
 ## Aufbau
 
 ```

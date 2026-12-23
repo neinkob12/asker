@@ -59,7 +59,11 @@ func _on_body(other: Node) -> void:
 	var speed := maxf(_speed, body.linear_velocity.length())
 	var power := body.mass * speed
 	var ped := ActionRules.ped_of(other)
-	if ped != null and not ped.dead and not _done.has(ped):
+	if ped != null and ped.dead and not _done.has(ped):
+		_done.append(ped)                              # ein Toter gibt nach, mehr nicht (Auftrag 65)
+		ped.touch_point = body.global_position
+		ped.take_hit(_vel.normalized(), clampf(power * 2.0, 4.0, 40.0), from)
+	elif ped != null and not _done.has(ped):
 		_done.append(ped)
 		hit_ped(ped, kind, power, CarryBalance.hit_damage(power), _vel, body.global_position, from, speed)
 	elif other.is_in_group("vehicles") and not _done.has(other) and power > 3.0:
@@ -82,7 +86,9 @@ static func hit_ped(ped: Pedestrian, item: String, power: float, damage: float, 
 	var dir := vel if vel.length() > 0.5 else pos - thrower
 	dir.y = 0.0
 	dir = (dir.normalized() + Vector3(0, 0.15, 0)).normalized()
+	ped.touch_point = pos
 	ped.take_hit(dir, damage, thrower)
+	ped.touch_point = Vector3.INF
 	var fell := false
 	if power >= CarryBalance.HIT_FALL and not ped.dead and not (ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP]):
 		fell = true

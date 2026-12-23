@@ -182,4 +182,16 @@ func _blocker(v) -> String:
 		if not res.is_empty():
 			var c: Node = res["collider"]
 			names.append("%s (%s, Höhe %.2f, bei %.1f/%.1f/%.1f)" % [c.name, c.get_parent().name if c.get_parent() else "", h, res["position"].x, res["position"].y, res["position"].z])
+	if names.is_empty():
+		# nichts vor der Mitte: was berührt den Wagen ringsum (Ecke an Ecke mit einem geparkten Auto)?
+		var box := BoxShape3D.new()
+		box.size = Vector3(v.size.x + 0.3, 1.0, v.size.z + 0.5)
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = box
+		sq.transform = (v.global_transform as Transform3D).translated_local(Vector3(0, 0.85, 0))
+		sq.collision_mask = 0xFFFF
+		sq.exclude = [v.get_rid()]
+		for r in space.intersect_shape(sq, 8):
+			var c: Node = r["collider"]
+			names.append("neben %s/%s" % [c.get_parent().name if c.get_parent() else "", c.name])
 	return ", ".join(names) if not names.is_empty() else "nichts erkannt"

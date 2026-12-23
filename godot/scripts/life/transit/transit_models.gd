@@ -4,13 +4,17 @@ extends RefCounted
 ## `data/transit_layout.json` (dieselbe Quelle wie die Modelle).
 
 const SHADER := preload("res://scripts/life/transit/transit_body.gdshader")
+const INSIDE := preload("res://scripts/life/transit/transit_inside.gdshader")
 const DIR := "res://assets/vehicles/"
+const SHOPS := "res://assets/shops/"    # die gemeinsamen Oberflächen und Spuren der Läden
 
 static var _parts := {}                 # "name/Knoten" -> {"solid": ArrayMesh, "glass": ArrayMesh}
 static var _layout := {}
 static var _mat: ShaderMaterial
 static var _bellow_mat: ShaderMaterial
 static var _glass: StandardMaterial3D
+static var _inside := {}                # Material des genauen Innenraums je Knoten von transit_innen.glb
+static var _night := 0.0
 
 
 static func layout(kind: String) -> Dictionary:
@@ -35,6 +39,29 @@ static func bellow_material() -> ShaderMaterial:
 	return _bellow_mat
 
 
+## Material des genauen Innenraums (Knoten `name` in transit_innen.glb).
+static func inside_material(name: String) -> ShaderMaterial:
+	if not _inside.has(name):
+		var m := ShaderMaterial.new()
+		m.shader = INSIDE
+		m.set_shader_parameter("oberflaechen", load(SHOPS + "oberflaechen.jpg"))
+		m.set_shader_parameter("relief", load(SHOPS + "oberflaechen_relief.jpg"))
+		m.set_shader_parameter("spuren_bild", load(SHOPS + "spuren.png"))
+		m.set_shader_parameter("bilder", load(DIR + "transit_innen.jpg"))
+		m.set_shader_parameter("night", _night)
+		if name == "transit_bellows":
+			m.set_shader_parameter("bend_half", float(layout("tram")["bellow"]) + 0.01)
+		var bus := name.begins_with("bus")
+		m.set_shader_parameter("licht_y", float(layout("bus" if bus else "tram")["ceil"]))
+		_inside[name] = m
+	return _inside[name]
+
+
+## Der genaue Innenraum eines Teils (nur in der Nähe gezeichnet, siehe `B.INNER_RANGE`).
+static func inside(name: String) -> ArrayMesh:
+	return part("transit_innen", name)["solid"]
+
+
 static func glass() -> StandardMaterial3D:
 	if _glass == null:
 		_glass = StandardMaterial3D.new()
@@ -51,6 +78,9 @@ static func glass() -> StandardMaterial3D:
 static func set_night(v: float) -> void:
 	material().set_shader_parameter("night", v)
 	bellow_material().set_shader_parameter("night", v)
+	_night = v
+	for k in _inside:
+		(_inside[k] as ShaderMaterial).set_shader_parameter("night", v)
 
 
 ## Knoten `node` der Datei `name` als {"solid", "glass"} (je ein Mesh mit einer Fläche, oder null).
@@ -69,7 +99,9 @@ static func part(name: String, node := "Body") -> Dictionary:
 			var mat: Material = glass()
 			if not is_glass:
 				mat = bellow_material()
-				if name != "transit_bellows":
+				if name == "transit_innen":
+					mat = inside_material(node)
+				elif name != "transit_bellows":
 					mat = material()
 			m.surface_set_material(0, mat)
 			out["glass" if is_glass else "solid"] = m
@@ -78,14 +110,32 @@ static func part(name: String, node := "Body") -> Dictionary:
 	return out
 
 
+## Kasten und einfacher Innenraum als ein Netz (Knoten „Body“ und „Mitte“): So kostet die mittlere Entfernung keinen zweiten Aufruf.
+static func whole(name: String) -> ArrayMesh:
+	var key := name + "/ganz"
+	if not _parts.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for node in ["Body", "Mitte"]:
+			var m: ArrayMesh = part(name, node)["solid"]
+			if m != null:
+				st.append_from(m, 0, Transform3D.IDENTITY)
+		var out := st.commit()
+		out.surface_set_material(0, material())
+		_parts[key] = {"solid": out, "glass": null}
+	return _parts[key]["solid"]
+
+
 ## Alle Netze einmal laden (für das Aufwärmen der Shader und gegen einen Ruckler beim ersten Fahrzeug).
 static func warm() -> Array:
 	var out := []
-	for e in [["tram_nf_cab", ["Body", "ShutL", "ShutR", "Far"]], ["tram_nf_mid", ["Body", "ShutL", "ShutR", "Far"]], ["bus_solo", ["Body", "ShutR", "Far"]],
-			["transit_leaf_tram", ["Body"]], ["transit_leaf_bus", ["Body"]], ["transit_bellows", ["Body"]], ["transit_wheel", ["Body"]]]:
+	for e in [["tram_nf_cab", ["Body", "Mitte", "ShutL", "ShutR", "Far"]], ["tram_nf_mid", ["Body", "Mitte", "ShutL", "ShutR", "Far"]], ["bus_solo", ["Body", "Mitte", "ShutR", "Far"]],
+			["transit_innen", ["tram_nf_cab", "tram_nf_mid", "bus_solo", "transit_bellows"]], ["transit_leaf_tram", ["Body"]], ["transit_leaf_bus", ["Body"]], ["transit_bellows", ["Body"]], ["transit_wheel", ["Body"]]]:
 		for n in e[1]:
 			var p := part(e[0], n)
 			for k in p:
 				if p[k] != null:
 					out.append(p[k])
+	for n in ["tram_nf_cab", "tram_nf_mid", "bus_solo"]:
+		out.append(whole(n))
 	return out

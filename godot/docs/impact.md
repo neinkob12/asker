@@ -11,9 +11,9 @@ Das **Annäherungstempo** (m/s, Bus mal 1,35, Bahn mal 2,4, weil schwerer) besti
 
 | Stufe | Tempo | Wirkung auf den Passanten | Wirkung auf das Fahrzeug |
 |---|---|---|---|
-| `shove` schieben | unter 1,5 | nichts, er erschrickt und weicht aus | keine |
-| `stumble` Stoß | 1,5 bis 4 | wenig Schaden (5 je m/s), taumelt kurz und fällt (steht meist wieder auf) | Tempo sinkt etwas |
-| `hard` Wurf | 4 bis 9 | schwerer Schaden (20 + 8 je m/s über 4), Ragdoll mit Wurf nach vorn und oben, rutscht 0,28 s auf der Haube mit; ab 50 % Schaden bleibt er liegen | Tempo sinkt nach Massenverhältnis (80 kg × 1,6), Delle vorn ab 4 m/s, Kamerawackeln |
+| `shove` schieben | unter 2,2 | nichts, er erschrickt und weicht aus | keine |
+| `stumble` Stoß | 2,2 bis 4 | wenig Schaden (5 je m/s), taumelt kurz und fällt (steht meist wieder auf) | Tempo sinkt etwas |
+| `hard` Wurf | 4 bis 9 | schwerer Schaden (20 + 8 je m/s über 4), Beine weg, Aufschlag auf Haube oder Front (siehe „Anfahren“); ab 50 % Schaden bleibt er liegen | Tempo sinkt nach Massenverhältnis (80 kg), Delle vorn ab 4 m/s, Kamerawackeln |
 | `lethal` tödlich | ab 9 | Schaden 120, immer tot (Gesundheit eines Passanten: 55) | wie Wurf |
 
 Der Schaden streut um ±15 % (fester Samen, `SEED`); bei 9 m/s liegt er bei etwa 60 von 55, also meist tödlich. Die Kapsel des
@@ -21,7 +21,7 @@ Getroffenen verschwindet sofort (`collision_layer = 0`), damit das Auto nicht an
 
 **Überrollen:** Wer liegt (Ragdoll, K.O., tot) und im Fußabdruck des Autos ist, wird von **Vorder- und Hinterachse nacheinander**
 überrollt (Achsen bei ± 0,3 Autolängen von der Mitte, Vorzeichenwechsel des Abstands). Je Achse: Schaden (14 + 2,5 je m/s), ein
-`blood_burst`, ein Stoß nach unten (Ragdoll) bzw. Rutschen um 0,35 m (K.O. und Tote), ein Stoß nach oben auf das Auto an der Achse
+`blood_burst`, ein Stoß nach unten (Ragdoll) bzw. die Leiche wird geweckt, ein Stück mitgezogen und gedreht (`OVERRUN_DRAG`), ein Stoß nach oben auf das Auto an der Achse
 (`apply_impulse`, das Auto holpert), Kamerawackeln. **Tote werden auch überrollt** (ohne weiteren Schaden, aber mit Blut und
 Rutschen); es gibt keine abgetrennten Teile. Damit das Auto nicht an den (stehengebliebenen) Knochenkörpern anstößt, nimmt das
 System beim ersten Gebrauch die Ebene 16 aus der Kollisionsmaske des Spielerautos (`_let_car_pass_bodies`); die Wirkung rechnet es
@@ -46,6 +46,33 @@ Wurf zur Seite und nach vorn (Faktor 2,4, also meist tödlich). `impact` sendet 
 Bahnsteig laufen weg (`tram_hit`, `tram_passengers.gd`). Eine Leiche unter dem Zug hält die Bahn nicht noch einmal an. **Der Spieler
 zu Fuß im Gleis:** Schaden 10 + 9 je m/s (bei 2 m/s etwa 30, bei 8 m/s etwa 80, kein Sofort-Tod bei kleinem Tempo), Wurf zur Seite
 (7 m/s) und nach oben; der alte Stoß in `tram_system._push_player` ruht, solange `impact` läuft (Gruppe `impact_tram_player`).
+
+## Anfahren (Auftrag 65)
+
+Früher bekam jeder Getroffene einen festen Schubs nach vorn und oben („die fliegen einfach so weg“). Jetzt entscheidet die Form des Wagens:
+
+1. **Kontakt:** Getroffen ist erst, wen das Blech berührt (Kasten mit runder Ecke, vorausgerechnet um einen Physikschritt).
+2. **Stoß (`_fling`):** Was unter der Stoßkante liegt, bekommt fast das Tempo des Wagens (`LEG_FOLLOW`), der Rumpf darüber nur die Hälfte
+   (`TORSO_FOLLOW`). Darum zieht es die Beine weg und der Oberkörper kippt auf die Haube. Eine hohe Front (Bus, Bahn, `FLAT_FOLLOW`) trifft den
+   ganzen Körper: Er wird umgestoßen, nicht aufgeladen. Kein Körperteil wird schneller als `CAP_FACTOR` mal das Tempo des Wagens.
+3. **Blech (`impact_plate.gd`):** Für höchstens 3 s fährt ein unsichtbarer Stoßkörper in der echten Form mit (Rumpf, Haube, Scheibe, Dach aus
+   `CarProfile`). Nur Ragdolls sehen ihn (Ebene 64), er wirkt auf niemanden zurück. Auf ihm rollt und rutscht der Körper ab: beim Bremsen vorn
+   herunter, bei hohem Tempo übers Dach. Nach 0,45 s auf dem Wagen rutscht er zur Seite.
+4. **Ausrollen:** Der Körper ist schlaff (`mode` = `flung`) und rutscht mit Reibung aus. Er friert erst ein, wenn er wirklich liegt.
+
+Streifschüsse mit der Ecke drehen (`GRAZE_SPIN`). Unter `NUDGE_MAX` wird man nur zur Seite geschoben. Die Scheibe reißt nur, wo jemand
+aufschlägt, die Delle sitzt an der Trefferstelle.
+
+Gemessen mit Vollbremsung ab dem Treffer (`check_koerper.gd`, drei Zufallsfolgen, 0,0 und 0,7 neben der Mitte):
+
+| Wagen | 30 km/h | 50 km/h | höchste Hüfte bei 50 |
+|---|---|---|---|
+| Kleinwagen | 4,7 bis 5,1 m | 11,7 bis 12,5 m | 1,3 m |
+| SUV | 5,9 bis 6,8 m | 14,9 bis 16,2 m | 1,5 m |
+| Van | 5,9 bis 7,0 m | 14,7 bis 15,8 m | 1,6 m |
+| Bus (hält sofort) | 2,6 m bei 20 km/h | 7,5 m bei 40 km/h | 0,8 m |
+
+Zum Vergleich: Ein einfaches Rechenmodell (arXiv 0803.2402) ergibt bei 50 km/h rund 16 m und bei 30 km/h 5 bis 6 m.
 
 ## Folgen
 
@@ -75,23 +102,25 @@ wie `CrimeAudio`); die Klangprobe im Pausenmenü findet den Ordner von selbst. L
 
 ## Stellwerte (Auswahl, alle in `impact_balance.gd`)
 
-`SHOVE_MAX` 1,5 · `STUMBLE_MAX` 4 · `HARD_MAX` 9 (Stufen) · `KIND_FACTOR` (Bus 1,35, Bahn 2,4) · `HARD_DAMAGE_BASE/PER_MS` ·
-`LAUNCH_*` (Wurf; die Ragdoll-Physik begrenzt Knochen auf 7 m/s) · `CARRY_TIME` (Mitrutschen) · `CAR_DRAG_FACTOR` (wie stark ein Aufprall
+`NUDGE_MAX` 2,2 · `STUMBLE_MAX` 4 · `HARD_MAX` 9 (Stufen) · `KIND_FACTOR` (Bus 1,35, Bahn 2,4) · `HARD_DAMAGE_BASE/PER_MS` ·
+`LEG_FOLLOW`, `TORSO_FOLLOW`, `FLAT_FOLLOW`, `HIP_LIFT`, `CAP_FACTOR` (Stoß) · `SLIDE_OFF`, `PLATE_TIME` (auf dem Wagen) · `CAR_DRAG_FACTOR` (wie stark ein Aufprall
 bremst) · `AXLE_FRAC`, `OVERRUN_*` (Überrollen) · `TRAFFIC_HOLD`, `TRAM_HOLD`, `TRAM_BRAKE` · `TRAM_PLAYER_*`.
 
 ## Grenzen und bekannte Mängel
 
-- Die Ragdoll begrenzt Knochen auf 7 m/s; der Wurf bei hohem Tempo wirkt deshalb schwächer als in Wirklichkeit (`Ragdoll.MAX_LIN`
-  gehört dem Strang `physics`). Das Mitrutschen überbrückt die ersten 0,28 s.
-- Liegende Körper liegen beim Überrollen unter dem Auto, ohne sich zu verformen (keine Scheibenrisse, kein Einknicken).
+- Kleinwagen werfen bei 50 km/h etwas kürzer (rund 12 m) als das Rechenmodell, weil der Körper erst auf der Haube mitfährt.
+- Räder rollen nicht über den Körper hinweg: Sie ziehen und drehen ihn, das Auto holpert. Er wird nicht eingedrückt.
 - Verkehrsautos überrollen niemanden; nach dem Treffer stehen sie. Zweiradfahrer: Strang `riders`.
-- Gefühl (Stärke des Wurfs, Dauer des Haltens) ist nur durch Zahlen geprüft, nicht gesehen.
+- Das Anfahren ist als Bildfolge angesehen (30, 50, 60 km/h; Kleinwagen, Van), nicht live gespielt. Bus und Bahn sind nur gemessen.
 - Wer gerade taumelt oder aufsteht (`STAGGER`, `GETUP`), wird von Bahn und Verkehr nicht noch einmal getroffen (er ist für die Rechnung
   „beschäftigt“); die Bahn fährt dann ohne Wirkung durch ihn. Das Spielerauto schiebt ihn nicht an, er ist durchlässig (siehe oben).
 - Eine Wand zwischen Auto und Passant wird nicht geprüft (nur der Kasten in der Draufsicht): wer unmittelbar hinter einer dünnen
   Wand an der Flanke des Autos steht, könnte getroffen werden. In der Stadt sind die Wände dafür zu weit von der Fahrbahn.
 
 ## Prüfen
+
+`godot --headless --path godot --fixed-fps 60 --script tools/check_koerper.gd` (Auftrag 65): Wurf-Tabelle je Wagen, Tempo und Trefferpunkt,
+Bus, Schüsse, Tritte, Hiebe und Überrollen an Liegenden; `-- --nur=wurf|liegen`. Als Film: `tools/film_koerper.gd`.
 
 `godot --headless --path godot --script tools/check_impact_edge.gd` (Randfälle, 29 Prüfungen, gut drei Minuten): Wurf über die
 Haube zählt nicht als Überrollen, das Auto springt nicht hoch, wenn jemand darunter aufsteht, Passanten, die mitten im Mitnehmen

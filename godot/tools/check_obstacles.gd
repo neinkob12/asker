@@ -276,7 +276,17 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 			v_min = minf(v_min, car.forward_speed())
 		if (car.global_position - home).dot(d) > 6.0:
 			break
-	var through := deep > 0.75 and moved < 0.3
+	# Steht das Ding an einer Hauswand, hält die Wand den Wagen, und das platte Wrack liegt zwischen Wand und Stoßstange
+	var gap := 99.0
+	for y in [0.45, 0.8]:
+		for off in [-0.7, 0.0, 0.7]:
+			var eye: Vector3 = home - d * 2.5 + d.cross(Vector3.UP) * off + Vector3.UP * y
+			var hit: Dictionary = root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + d * 6.0, 1))
+			if not hit.is_empty() and String(hit["collider"].get_parent().name) == "BuildingSolids":
+				gap = minf(gap, eye.distance_to(hit["position"]) - 2.5)
+	if gap < 3.0:
+		print("         Hauswand %.2f m hinter dem Ding" % gap)
+	var through := deep > 0.75 and moved < (0.3 if gap > 1.0 else 0.3 * maxf(gap, 0.0))       # so viel Platz hat es noch
 	if side_off > 0.25:
 		reach = 9.0                              # seitlich vorbei
 	if reach > 0.6:

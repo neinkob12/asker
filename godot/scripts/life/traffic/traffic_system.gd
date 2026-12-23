@@ -17,6 +17,8 @@ const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers
 const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
 const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
 const HIT_COOLDOWN := 1.2
+const RAM_LIGHT := 0.8                    # dasselbe für Räder und Roller: Sie halten nie ein Auto auf (Auftrag 65)
+const RAM_LOOK := 2.6                     # so viele Physikschritte vor der Berührung fallen sie
 const RAM_SPEED := 4.5                    # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
 const DRIVER_ATTACK_SHARE := 0.62         # so viele Fahrer gehen auf den Dieb los, der Rest flucht und rennt
 const SEEN_RANGE := 130.0                  # m
@@ -548,8 +550,9 @@ func _check_contacts() -> void:
 ## Das Spielerauto rammt Verkehr: wer hart getroffen wird, bleibt mit Warnblinker stehen, der Fahrer steigt aus.
 func _check_rams(cv: Node3D) -> void:
 	var vel: Vector3 = cv.get("linear_velocity") if cv.get("linear_velocity") != null else Vector3.ZERO
-	if vel.length() < RAM_SPEED:
+	if vel.length() < RAM_LIGHT:
 		return
+	var look := vel.length() * get_physics_process_delta_time() * RAM_LOOK
 	var size: Vector3 = cv.get("size") if cv.get("size") != null else Vector3(1.9, 1.4, 4.4)
 	var pd := Vector2((-cv.global_transform.basis.z).x, (-cv.global_transform.basis.z).z)
 	if pd.length() < 0.01:
@@ -559,11 +562,15 @@ func _check_rams(cv: Node3D) -> void:
 	for v: TrafficVeh in sim.vehicles:
 		if v.state == "wreck" or v.pos.distance_squared_to(pp) > 100.0:
 			continue
-		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, pp, pd, size.z * 0.5, size.x * 0.5) > 0.15:
+		# Räder und Roller schon kurz vor der Berührung und auch im Schritttempo (Auftrag 65): Ihr Kasten hielte das Auto sonst fest
+		var light: bool = v.kind in B.TWO_WHEELERS
+		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, pp, pd, size.z * 0.5, size.x * 0.5) > (maxf(0.15, look) if light else 0.15):
 			continue
 		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
-		if rel.length() < RAM_SPEED:
+		if rel.length() < (RAM_LIGHT if light else RAM_SPEED):
 			continue
+		if light and vel.dot(Vector3(v.pos.x - pp.x, 0.0, v.pos.y - pp.y)) <= 0.0:
+			continue                             # er fährt hinter oder neben uns, wir entfernen uns
 		# Rad und Roller: `riders` wirft den Fahrer ab und nimmt das Rad aus dem Verkehr (Auftrag 55)
 		if v.kind in B.TWO_WHEELERS and bodies.has(v.id):
 			var ram := {"body": bodies[v.id], "velocity": vel, "speed": rel.length(), "handled": false}

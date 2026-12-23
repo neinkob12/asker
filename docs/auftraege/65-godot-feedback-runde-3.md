@@ -91,3 +91,59 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 ## Berichte
 
 (Jede Session trägt hier einen kurzen Absatz ein.)
+
+### B „Waffen“ (Themen 4 und 5)
+
+**Stand:** Schießen drückt jetzt. MP, Pistole, Revolver und Schrotflinte haben eigenen Rückstoß in Hand, Arm und Blick (Pausenmenü „Rückstoß“: sanft,
+normal, stark), ein Mündungsfeuer, das jedes Mal anders aussieht, Rauch, fallende und liegende Hülsen, Einschläge je Material mit Staub, Splittern oder Funken,
+neue Knalle (fünf bis sechs Fassungen) mit Hall für Straße, Gasse, Raum und Station, ein stoßendes Fadenkreuz und ein klares Trefferzeichen; auch aus dem Auto.
+Das Handy-Bild ist Petrol mit Messing. Beschreibung: `godot/docs/waffen.md`, „Schussgefühl“.
+
+**Beim Prüfen gefunden und behoben:** Der erste Entwurf der MP wanderte bis 10° hoch und schoss im Dauerfeuer über alle Köpfe (`check_arms_all`), jetzt höchstens 4,4°.
+Das Mündungslicht ließ bei Tag ganze Fassaden flackern, jetzt weniger als halb so stark.
+
+**Prüfungen:** neu `check_gunfeel` (42/0: gleich bei 30, 60 und 144 Bildern, Gegenhalten, Feuer, Hülsen, Materialien, Hall, Klänge). In `check_soundtest` stehen die Maße des neuen
+Pistolenknalls (0,42 s, −1,6 dB, enger gefasst als vorher). `check_climb` braucht `--fixed-fps 60`, sonst meldet es 23 Fehler, auch im alten Stand.
+Ohne Fehler: `load_all` (356 Skripte), `hands` 449, `ego` 158, `arms` 192, `arms_edge` 75, `arms_all` 15, `crime` 72, `gore` 103, `carfire` 31, `items`, `actions` 133, `actions_edge` 44, `systems` 24,
+`together` 60, `figures` 76, `impact` 81, `wanted` 79, `police2` 52, `cheats` 49, `hud` 72, `look` 32, `graphics` 24, `feel` 73, `saves` 126, `soundtest` 28, `events` 5, `freed`, `climb` 149, `brawl` in vier Teilen (20).
+Tonmessung: 71 Waffenklänge ohne Mangel. `check_hands` misst auch Zeit und riss unter voller Last einmal 1 ms, allein ist es sauber.
+
+**Last (alt gegen neu, Rechenzeit je Bild ohne Grafikkarte):** ruhig 13,0 / 12,6 ms, Schüsse in die Menge 20,4 / 20,3 ms; Zeichenaufrufe am Platz geschätzt 1592 / 1591. Alle Teilchen zugleich kosten 0,3 ms.
+
+**Zweite Runde (Rückmeldung des Spielers: „zu sehr Game-artig“, „deutlich weniger“):** Freie Animationen gesucht und eine ausgemessen (DJMaesen, CC BY 4.0):
+13° nach unten, federt über eine Sekunde nach, Schlitten 130 ms; nicht übernommen. Stattdessen nach echten Verhältnissen gebaut: Stoß in 30 ms, ruhig zurück, Feuer ein
+Bild lang als kleiner Gasblitz statt Stern, Kamera fast ruhig, kein Zoom, weniger Rauch, Staub und Funken. Die Grenzen in `check_gunfeel` sind dafür neu gesetzt
+(früher Mindestwege, jetzt Unter- und Obergrenzen).
+
+**Fremde Dateien, klein:** `scripts/main.gd` (eine Zeile für das Pausenmenü), `scripts/actions/action_driveby.gd` und `actions_balance.gd` (Schießen aus dem Auto).
+
+**Offen, nur gemessen:** Aus dem Auto verdeckt beim Blick nach vorn die Karosserie einen Teil des Feuers. Die Klänge hat niemand gehört (nur Lautstärke, Höhen und Bass, Unterschied der Fassungen). Bewegung nur als Bildfolge gesehen, keine Bildrate gemessen.
+Die Körper der Getroffenen gehören Session A.
+**A „Körper“ (23.12.2026).** Themen 1 bis 3 sind gebaut.
+- *Tote reagieren:* Schuss, Stich, Hieb, Tritt und Wurf bewegen den getroffenen Körperteil in Trefferrichtung, Wunde und Blut sitzen dort, danach ruht der Körper wieder. Überfahren zieht und dreht ihn. Kein zweiter Kill. Tote bleiben so liegen, wie sie fallen (24 von 24 statt 21), Schuhe stecken nicht mehr im Boden.
+- *Anfahren:* Der Körper prallt vom Wagen in dessen echter Form ab. Mit Vollbremsung: 30 km/h 4,7 bis 7,0 m, 50 km/h SUV und Van 14,7 bis 16,2 m, Kleinwagen 11,7 bis 12,5 m (etwas unter dem Ziel von 13 m, er fährt länger auf der Haube mit).
+- *Trefferflächen:* Treffer neben der Haut 55,4 % → 13,2 % (höchstens 6 cm daneben), Schüsse durch sichtbare Haut 42,3 % → 0,4 %.
+- *Leistung* (`perf_stress`, je dreimal im Wechsel, Rechenzeit des Hauptfadens im Mittel): ruhig 15,1 → 13,8 ms, Menge 24,7 → 23,3, Schüsse 26,1 → 23,0, Unfall 22,8 → 20,3. Das ist keine Bildrate, Unterschiede dieser Größe können Schwankung sein; langsamer wurde nichts.
+- *Gesehen* (Bildfolgen): 30 km/h seitlich, 50 km/h Van und Kleinwagen, 60 km/h übers Dach, Überrollen, Treppe, Schüsse auf Tote mit und ohne Blut, Trefferflächen in vier Haltungen. *Nur gemessen:* Bus, Bahn, Verkehr, Stich, Tritt, Wurf, Ton.
+- *Offen:* In Autos sitzt keine gezeichnete Figur, also auch keine Trefferfläche hinter der Scheibe. Einmal stürzte ein Prüflauf mit Signal 11 ab, in allen späteren Läufen nicht wieder; Ursache unbekannt.
+- *Kleine Eingriffe in fremde Dateien:* `weapons/shot.gd` und `weapons/armory.gd`, `player.gd` (nur Faustschlag), `main.gd`, `riders_system.gd`.
+**Session C „Polizei“ (23.12.2026, Themen 6 bis 8):** Fertig. Ursache der Wagen bei 2 Sternen: Sie fuhren erst ab, wenn die neue Stufe gar keine Wagen mehr
+kannte. Jetzt 14 Lagestufen als Tabelle, eine Obergrenze für alle Einsatzwagen, Abfahren bei sinkender Lage, Ersatz in Wellen, Tote und Wracks sofort von beiden
+Karten. Werte vorher und nachher in `godot/docs/fahndung.md`, „Lagestufen“. Neu: `check_wanted_stages`, `measure_wanted`, `film_wanted`. Fremde Dateien,
+klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/markers.gd` und `game/big_map.gd` (Tote). Gesehen nur als Standbilder.
+### Session E: Bahn und Straßendinge (Themen 12 bis 15), 23.12.2026
+
+- **E-Roller und Leichtes (13):** Räder, Roller, Mopeds, Stühle, Tonnen halten kein Auto mehr auf: Sie klappen um, werden zum Wrack und überrollt (`obstacles/run_over.gd`). Ursache des Hängens: Unter Jolt reicht
+  eine passende Maske, der Roller stieß das Auto. Auch der Verkehr wartet nur 5 s vor einem liegenden Rad und fährt dann darüber.
+- **Laternen, Schilder, Eimer, Briefkästen (14):** Delle, Knick oder Abriss je Tempo, immer mit Stumpf (Laterne: Kabel, Funken, Licht flackert aus), Inhalt fällt heraus, Delle am Auto (`poles.gd`, `wreck_mesh.gd`, `wreck_fx.gd`).
+- **Handbremse am Motorrad (15, Nachtrag des Spielers):** Leertaste = Drift, Gegenlenken, Burnout, Spur, Rauch, Quietschen (`riders/bike_drift.gd`, `skid_fx.gd`). Moped schwächer, Fahrrad kurze Spur, E-Roller bremst nur.
+- **Bahn und Bus innen (12):** neuer Innenraum aus gemeinsamen Teilen in drei Stufen nach Abstand (`tools/transit_inside.py`, `godot/docs/bahn.md`).
+- **Für D:** neue Arten (Tonnen, Rollcontainer) nur in `BREAK`, `FLAT`, `SPILL` (`obstacles_balance.gd`) eintragen.
+- **Neue Prüfungen:** `check_run_over`, `check_drift` (auch `--spiel=1`), `check_transit_inside`; `check_sit` nur mit `--fixed-fps 60`. `check_traffic` überschreitet die Zeitgrenze von 1,5 ms hier auch im alten Stand
+  (1,9 ms neu, 2,1 ms alt). Im Verkehrsteil von `check_poles` stand in einem von zwei Läufen ein Streifenwagen in einem E-Roller, in zwei Läufen des alten Stands nicht.
+- `check_obstacles`: Das Rad `veh_bike` lehnt 0,5 m vor einer Hauswand, die den Wagen hält; die Grenze „Ding hat sich bewegt“ richtet sich dort jetzt nach dem Platz bis zur Wand (sonst unverändert 0,3 m).
+- `check_drive`: 190 Strecken, 0 Fehler. An 61 Stellen bleibt das Testauto stehen, im alten Stand an denselben: meist geparkte Autos am Fahrbahnrand, sonst Hauswände und Kartenrand (die Prüfung nennt sie jetzt).
+- **Leistung** (`census`, `perf_stress`, ohne Grafikkarte): Dreiecke und Zeichenaufrufe an den Standorten gleich (Elsaßstraße 0,74 statt 0,75 Mio., 1042 statt 1045), Rechenzeit je Bild im Rahmen der Schwankung
+  (ruhig 17,1 statt 17,7 ms, Stau 16,4 statt 18,0), rund 12 MB mehr Speicher. An Bord der Bahn mehr: im Gang 161 000 statt 47 000 Dreiecke, 43 statt 38 Aufrufe.
+- **Nur gemessen, nicht gesehen:** alles im laufenden Spiel und in der Stadt, Bildrate, Klang (Quietschen, Bruch), der Wechsel der Innenraum-Stufen in Bewegung.
+- **Offen:** Stehende Fahrgäste greifen nicht an die Stange. Das Auto hat selbst noch keine Bremsspur (`SkidFx.mark` ginge).
