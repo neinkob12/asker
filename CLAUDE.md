@@ -642,6 +642,9 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
+`tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
+(`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
 
 ## Architektur in Kürze
 

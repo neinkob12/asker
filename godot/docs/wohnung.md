@@ -31,6 +31,9 @@ Die Lage schreibt `home_yard.clear` als `placement["home"]`. Das Tor liegt bei x
 x 21, die Haustür liegt bei x 19,25; vom Tor läuft man rund 36 m. Räume stehen in `home_balance.gd`, Öffnungen in `home_yard.OPENINGS`, beides muss
 zueinander passen.
 
+**Alles im Hof trägt** (Auftrag 66): Das weiße Haus hinter den Tonnen hatte nur einen 35 cm tiefen Körper, vom Dach fiel man hindurch. Körper stehen in `HomeBuilder._solids`; wer am Hof baut,
+lässt `tools/check_yard_solid.gd` laufen (sucht gezeichnete Flächen ohne Körper).
+
 **Grundriss der Wohnung** (Angabe des Spielers nach seinem Video, im Uhrzeigersinn, wenn man zur Wohnungstür hereinkommt): gegenüber die
 Schrankwand mit Spiegel und Kommode, rechts daneben die **Küchentür**, dann eine **Schräge mit dem Fenster zum Hof**, dann die Wand mit der
 **Wohnungstür**, links neben ihr der **Schreibtisch**, dahinter in der Ecke das **Bett**, neben dem Bett wieder der Schrank. Küchentür und

@@ -56,7 +56,6 @@ const STAGES := {
 		[18.0, "in_zwei_teilen_hinten", {"riss": 1.0, "falte": 0.4, "falt_h": 1.0, "ab": ["sattel", "kette", "klingel"]}],
 	],
 }
-const FALLBACK := {"mitte|laengs": "mitte|quer"}
 
 ## Wo sich ein Teil biegt, je Art, im Raum des Teils (m): `cut` Riss im Rahmen (z), `bow` Mitte der Biegung (z), `kink` Knick der Gabel (y),
 ## `bar` ab dieser Höhe der Gabel dreht sich der Lenker, `seat` ab dieser Höhe des Rahmens gehört es zum Sattel (0 = bleibt dran).
@@ -318,7 +317,9 @@ static func bend_soup(base: Array, ops: Array) -> Array:
 					"beule":
 						v[i] = p + Vector3(sin(p.z * 9.0 + float(op["phase"])), 0.6 * sin(p.x * 13.0 + p.z * 7.0 + float(op["phase"])), 0.5 * sin(p.y * 11.0)) * float(op["amp"])
 			o["v"] = v
-			o["n"] = n if not n.is_empty() else null
+			o["n"] = null
+			if not n.is_empty():
+				o["n"] = n
 			out.append(o)
 		s = out
 	return s
