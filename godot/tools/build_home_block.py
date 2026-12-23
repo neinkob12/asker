@@ -712,7 +712,7 @@ def yard(m, rng):
     d0, d1 = H.OPENINGS["house_door"][:2]
     entry = arc_top(d0, d1, 0.05, H.OPENINGS["house_door"][3], 0.16)
     axes = [1.5, 3.95, 6.4, 8.85, 11.3, 13.75, 16.2, 19.5]
-    p = brick_side(m, (0, 0, 0), (1, 0, 0), (0, 0, 1), X, eave, axes, ROT, holes=[entry], blind=[(7, 0)], seed=0.1)
+    p = brick_side(m, (0, 0, 0), (1, 0, 0), (0, 0, 1), H.WING[0][0], eave, axes, ROT, holes=[entry], blind=[(7, 0)], seed=0.1)
     p.sides(entry, 0.0, -0.36, ZIEGEL, tuple(c * 0.9 for c in ROT), inward=True)
     bogen = arc_top(d0 - 0.14, d1 + 0.14, 2.45, H.OPENINGS["house_door"][3] + 0.25, 0.19).difference(entry).intersection(box(0, 2.62, 99, 9))
     p.slab(bogen, 0.0, 0.012, ZIEGEL, tuple(c * 0.85 for c in ROT), 1.0)
@@ -721,7 +721,7 @@ def yard(m, rng):
         m.cyl((x, GROUND, 0.09), (x, eave, 0.09), 0.045, LACK, (0.35, 0.27, 0.23), 8)
     m.cyl((20.72, GROUND, 0.07), (20.72, eave, 0.07), 0.035, LACK, (0.35, 0.27, 0.23), 8)
     m.box((20.55, 3.0, 0.02), (20.68, 3.2, 0.08), LACK, (0.8, 0.8, 0.78))
-    gutter(m, (0, eave, 0.2), (X, eave, 0.2))
+    gutter(m, (0, eave, 0.2), (21.2, eave, 0.2))
     # Rückseite und linker Giebel
     brick_side(m, (21.4, 0, -11.35), (-1, 0, 0), (0, 0, -1), 16.4, eave, [1.6, 4.1, 6.6, 9.1, 11.6, 14.1], BRAUN, ZIEGEL_ALT, base=False, seed=0.3)
     brick_side(m, (5.0, 0, -11.35), (0, 0, 1), (-1, 0, 0), 6.35, eave, [2.0, 4.6], BRAUN, ZIEGEL_ALT, base=False, seed=0.5)
@@ -730,30 +730,34 @@ def yard(m, rng):
     roof_x(m, 5.0, 21.4, -11.35, 0.0, eave, 2.3)
     m.quad((0, eave, -5), (5, eave, -5), (5, eave + 1.0, 0), (0, eave + 1.0, 0), (0, 1, -0.2), SCHIEFER, (0.24, 0.24, 0.25))
 
-    # --- hinten: Querhaus, unten zwei Fenster der Wohnung
-    wa, wb = H.OPENINGS["window_a"], H.OPENINGS["window_b"]
-    q = brick_side(m, (X, 0, 0), (0, 0, 1), (-1, 0, 0), 5.5, eave, [(wa[0] + wa[1]) / 2, (wb[0] + wb[1]) / 2], ROT, open_ground=(0, 1), seed=0.2)
-    m.cyl((X - 0.06, GROUND, 0.12), (X - 0.06, eave, 0.12), 0.03, LACK, (0.4, 0.32, 0.28), 6)
-    n = brick_side(m, (X, 0, 5.5), (1, 0, 0), (0, 0, 1), 4.35, eave, [2.2], BRAUN, ZIEGEL_ALT, base=False, blind=[(0, 0)], seed=0.7)
-    del q, n
-    # Lichthof hinter dem Querhaus: die Küche schaut von der Seite hinein
-    k0, k1 = H.OPENINGS["kitchen"][:2]
-    brick_side(m, (25.4, 0, 5.5), (0, 0, -1), (1, 0, 0), 5.22, eave, [1.6, 3.9], ROT, base=False, blind=[(0, 0), (1, 0)], seed=0.8)
-    brick_side(m, (25.4, 0, 0.28), (1, 0, 0), (0, 0, 1), 6.0, eave, [(k0 + k1) / 2 - 25.4, 4.6], ROT, base=False, open_ground=(0,), wide=1.4, blind=[(1, 0)], seed=0.45)
+    # --- hinten: Querhaus. Neben dem Eingang eine Schräge mit dem Fenster des Zimmers, dann die Wand der Küche
+    (ax, az), (bx, bz) = H.WING
+    W = H.WING_X
+    ln = math.hypot(bx - ax, bz - az)
+    brick_side(m, (ax, 0, az), (1, 0, 1), (-1, 0, 1), ln, eave, [0.902], ROT, open_ground=(0,), seed=0.2)
+    brick_side(m, (W, 0, bz), (0, 0, 1), (-1, 0, 0), 5.5 - bz, eave, [(3.35 - bz, 1.4)], ROT, open_ground=(0,), seed=0.45)
+    m.cyl((W - 0.05, GROUND, bz + 0.1), (W - 0.05, eave, bz + 0.1), 0.03, LACK, (0.4, 0.32, 0.28), 6)
+    brick_side(m, (W, 0, 5.5), (1, 0, 0), (0, 0, 1), 26.4 - W, eave, [1.8], BRAUN, ZIEGEL_ALT, base=False, blind=[(0, 0)], seed=0.7)
+    # Rückseite zum Lichthof (dort kommt niemand hin)
+    brick_side(m, (26.4, 0, 5.5), (0, 0, -1), (1, 0, 0), 5.22, eave, [1.6, 3.9], ROT, base=False, seed=0.8)
+    brick_side(m, (26.4, 0, 0.28), (1, 0, 0), (0, 0, 1), 5.0, eave, [2.5], ROT, base=False, seed=0.45)
     brick_side(m, (31.4, 0, 0.28), (0, 0, -1), (1, 0, 0), 15.5, eave, [2.0, 4.8, 8.8, 13.0], BRAUN, ZIEGEL_ALT, base=False, seed=0.9)
-    m.quad((25.4, GROUND + 0.004, 0.28), (31.4, GROUND + 0.004, 0.28), (31.4, GROUND + 0.004, 5.9), (25.4, GROUND + 0.004, 5.9), (0, 1, 0), BETON, (0.42, 0.41, 0.39), 0.3)
+    m.quad((26.4, GROUND + 0.004, 0.28), (31.4, GROUND + 0.004, 0.28), (31.4, GROUND + 0.004, 5.9), (26.4, GROUND + 0.004, 5.9), (0, 1, 0), BETON, (0.42, 0.41, 0.39), 0.3)
     # Mansarde aus Schiefer mit Kupferkante (türkis angelaufen)
     kup = (0.36, 0.55, 0.50)
     top = eave + 1.5
     d = (0.27, 0.29, 0.31)
-    m.quad((X - 0.15, eave, -0.0), (X - 0.15, eave, 5.65), (X + 0.9, top, 4.8), (X + 0.9, top, 0), (-1.5, 1.05, 0), SCHIEFER, d)
-    m.quad((X - 0.15, eave, 5.65), (25.5, eave, 5.65), (24.5, top, 4.8), (X + 0.9, top, 4.8), (0, 0.85, 1.5), SCHIEFER, d)
-    m.quad((25.5, eave, 5.65), (25.5, eave, 0.3), (24.5, top, 0.3), (24.5, top, 4.8), (1.5, 1.0, 0), SCHIEFER, d)
-    m.quad((X + 0.9, top, 4.8), (24.5, top, 4.8), (24.5, top, 0.3), (X + 0.9, top, 0.3), (0, 1, 0), BETON, (0.3, 0.3, 0.3))
-    m.box((21.4, eave, -15.3), (31.4, top - 0.4, 0.28), SCHIEFER, d, skip="y")
-    m.box((X - 0.18, eave - 0.05, 0.0), (X - 0.02, eave + 0.1, 5.7), LACK, kup)
-    m.box((X - 0.18, eave - 0.05, 5.55), (25.5, eave + 0.1, 5.7), LACK, kup)
-    m.box((X - 0.2, eave, 5.45), (X + 0.1, eave + 0.22, 5.75), LACK, kup)
+    fuss = [(ax - 0.11, -0.15), (W - 0.15, bz - 0.04), (W - 0.15, 5.65), (26.5, 5.65), (26.5, 0.3)]          # Traufe und Kante oben, am Hof entlang
+    kante = [(ax + 0.6, -0.9), (W + 0.9, bz - 0.55), (W + 0.9, 4.8), (25.5, 4.8), (25.5, 0.3)]
+    for (p0, p1, q0, q1) in zip(fuss, fuss[1:], kante, kante[1:]):
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        w = math.hypot(dx, dz)
+        m.quad((p0[0], eave, p0[1]), (p1[0], eave, p1[1]), (q1[0], top, q1[1]), (q0[0], top, q0[1]), (-dz / w * 1.5, 1.0, dx / w * 1.5), SCHIEFER, d)
+    m.quad((W + 0.9, top, 4.8), (25.5, top, 4.8), (25.5, top, -0.9), (W + 0.9, top, -0.9), (0, 1, 0), BETON, (0.3, 0.3, 0.3))
+    m.add([(kante[0][0], top, kante[0][1]), (W + 0.9, top, bz - 0.55), (W + 0.9, top, -0.9)], (0, 1, 0), [(0, 1, 2)], BETON, (0.3, 0.3, 0.3), [(0, 0), (1, 1), (1, 0)])
+    m.box((21.4, eave, -15.3), (31.4, top - 0.4, 0.28), SCHIEFER, d, skip="yZ")
+    for a, b in zip([(ax - 0.1, 0.05), (W - 0.1, bz), (W - 0.1, 5.62)], [(W - 0.1, bz), (W - 0.1, 5.62), (26.5, 5.62)]):
+        m.cyl((a[0], eave + 0.02, a[1]), (b[0], eave + 0.02, b[1]), 0.085, LACK, kup, 8)
     m.box((23.0, top, 1.0), (24.0, top + 1.3, 1.6), ZIEGEL_ALT, BRAUN)
 
     # --- Garage am Ende: weißes Rolltor, offene Bucht, Brüstung mit dunklem Blech
@@ -773,6 +777,7 @@ def yard(m, rng):
     g.sides(tor, 0.0, -0.18, PUTZ, (0.7, 0.67, 0.6), inward=True)
     g.face(tor, -0.18, ROLLTOR, (0.80, 0.82, 0.83))
     g.sides(bucht, 0.0, -0.3, PUTZ, (0.7, 0.67, 0.6), inward=True)
+    m.quad((X, 0.0, 5.5), (W, 0.0, 5.5), (W, gh, 5.5), (X, gh, 5.5), (0, 0, -1), ZIEGEL_ALT, alt, 0, [(X, 0), (W, 0), (W, gh), (X, gh)])          # Seite zur Nische
     # Bucht innen: 5,6 m tief, roher Putz, Betonboden
     x2 = H.GARAGE[1] - 0.4
     bi0, bi1 = b0 - 0.2, b1 + 0.6
@@ -862,7 +867,7 @@ def yard(m, rng):
     n.slab(box(-0.05, 4.1, 5.62, 4.22), -0.1, 0.06, STEIN, (0.45, 0.43, 0.4))
     n.slab(box(0, 0.03, 5.62, 0.55), 0.0, 0.03, PUTZ, WEISS)
     # Kabel an den Wänden
-    for pts in ([(13.0, 3.3, 0.03), (16.0, 3.36, 0.03), (18.6, 3.3, 0.03), (20.6, 3.4, 0.03)], [(X - 0.03, 3.45, 0.4), (X - 0.03, 3.5, 2.6), (X - 0.03, 3.42, 5.3)]):
+    for pts in ([(13.0, 3.3, 0.03), (16.0, 3.36, 0.03), (18.6, 3.3, 0.03), (20.6, 3.4, 0.03)], [(W - 0.03, 3.45, 1.8), (W - 0.03, 3.5, 3.3), (W - 0.03, 3.42, 5.3)]):
         for a, b in zip(pts, pts[1:]):
             m.cyl(a, b, 0.008, LACK, (0.7, 0.68, 0.62), 4, cap=False)
     # Rinne im Asphalt, heller Betonplatz der Tonnen, Gullydeckel
@@ -975,8 +980,8 @@ def yard_things(m, rng):
     for k in range(17):
         bike(m, 1.2 + k * 0.62 + rng.uniform(-0.08, 0.08), 0.98 + rng.uniform(-0.08, 0.08), -math.pi / 2 + rng.uniform(0.18, 0.42), farben[(k * 5 + k // 4) % 9], k % 4 == 1,
              rng.uniform(0.94, 1.03), rng.uniform(-0.14, 0.14))
-    for x, z, yaw, col, b in ((20.0, 2.55, 0.25, (0.78, 0.07, 0.13), False), (20.0, 3.15, -0.15, (0.82, 0.1, 0.2), True), (20.05, 4.25, 0.1, (0.72, 0.1, 0.28), False),
-                              (20.0, 4.95, -0.3, (0.8, 0.8, 0.79), True), (17.0, 0.95, -1.25, (0.38, 0.55, 0.72), True)):
+    for x, z, yaw, col, b in ((21.8, 2.55, 0.25, (0.78, 0.07, 0.13), False), (21.8, 3.15, -0.15, (0.82, 0.1, 0.2), True), (21.85, 4.25, 0.1, (0.72, 0.1, 0.28), False),
+                              (21.8, 4.95, -0.3, (0.8, 0.8, 0.79), True), (17.0, 0.95, -1.25, (0.38, 0.55, 0.72), True)):
         bike(m, x, z, math.pi + yaw, col, b)
     gelb, blau = (0.93, 0.80, 0.10), (0.07, 0.25, 0.60)
     for x, z, lid in ((-4.95, 0.75, blau), (-4.3, 0.72, blau), (-3.6, 0.7, gelb), (-2.95, 0.72, gelb)):

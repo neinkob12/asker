@@ -117,7 +117,7 @@ func to_local(p: Vector3) -> Vector3:
 
 
 func spot_pos(id: String) -> Vector3:
-	return to_world(HomeRooms.SPOTS[id][1])
+	return to_world(HomeRooms.spot(id)[1])
 
 
 ## Drehung des Spielers, damit er lokal in Richtung `dir` schaut (x, z).
@@ -136,13 +136,18 @@ func foot_z() -> float:
 
 
 static func in_flat(p: Vector3) -> bool:
-	return p.x > B.FLAT_X0 - 0.1 and p.x < B.END_X + 0.2 and p.z > B.KITCHEN_Z0 - 0.1 and p.z < B.ROOM_Z1 + 0.1 and p.y > -0.5 and p.y < B.FLAT_H
+	var q := B.FLAT.affine_inverse() * p
+	if p.y < -0.5 or p.y > B.FLAT_H or q.x < B.ROOM_X0 - 0.1 or q.x > B.END_X + 0.2 or q.z < B.ROOM_Z0 - 0.1:
+		return false
+	return q.z < B.KITCHEN_Z1 + 0.1 if q.x > B.SPLIT_X else q.z < B.ROOM_Z1 + 0.1 and q.x + q.z < B.SLANT.x + B.SLANT.y + 0.15
 
 
 ## Durchfahrt, Hof oder offene Garage.
 func in_lot(p: Vector3) -> bool:
 	if p.x < float(home["gate_x"]) or p.y < -1.0 or p.y > 4.0:
 		return false
+	if p.x > B.YARD_END and p.x < B.WING_X and p.z < 5.5:          # Nische vor der Küche
+		return p.z > p.x - 21.225
 	if p.x > B.YARD_END:
 		return p.x < B.PARK_X.y and p.z > B.GARAGE_Z.x and p.z < B.GARAGE_Z.y
 	return p.z > 0.0 and p.z < float(home["lot"][1])
@@ -150,11 +155,11 @@ func in_lot(p: Vector3) -> bool:
 
 ## Aufwachen: neben dem Bett, Blick ins Zimmer.
 func wake_place() -> Vector3:
-	return to_world(Vector3(22.95, B.FLOOR_Y + 0.02, 3.2))
+	return to_world(Vector3(23.6, B.FLOOR_Y + 0.02, -1.75))
 
 
 func wake_yaw() -> float:
-	return yaw_to(Vector2(0.12, -1.0))
+	return yaw_to(Vector2(-1.0, 0.25))
 
 
 ## Beginnt das Spiel hier? Prüfskripte (die Hauptszene hängt dort nicht als `current_scene`) und Bilder starten weiter am Platz.
@@ -325,7 +330,7 @@ func _make_spots() -> void:
 		"light_bath": [func() -> String: return "E  Licht", func(_p: Node) -> void: switch_light("bath")],
 	}
 	for id: String in table:
-		var e: Array = HomeRooms.SPOTS[id]
+		var e: Array = HomeRooms.spot(id)
 		HomeSpot.make(rooms, "Spot_" + id, e[0], e[1], table[id][0], table[id][1])
 
 
@@ -706,7 +711,7 @@ func _water(on: bool) -> void:
 		return
 	if _drops == null:
 		_drops = CPUParticles3D.new()
-		_drops.position = HomeRooms.at_kitchen(Vector3(25.5, B.FLOOR_Y + 1.94, -4.75))
+		_drops.position = B.FLAT * HomeRooms.at_kitchen(Vector3(25.5, B.FLOOR_Y + 1.94, -4.75))
 		_drops.amount = 70
 		_drops.lifetime = 0.55
 		_drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -757,7 +762,7 @@ func _make_bottles() -> void:
 	for i in HomeRooms.BOTTLES.size():
 		var s: HomeSpot = null
 		if not bottles_taken.has(i):
-			var pos: Vector3 = HomeRooms.BOTTLES[i]
+			var pos: Vector3 = HomeRooms.bottle(i)
 			s = HomeSpot.make(rooms, "Flasche%d" % i, Vector3(0.09, 0.28, 0.09), pos + Vector3(0, 0.14, 0),
 					func() -> String: return "E  Pfandflasche mitnehmen", func(_p: Node) -> void: take_bottle(i))
 			var mi := HomeBuilder.litter(s, "home_b_" + String(HomeRooms.BOTTLE_MODELS[i]), [[HomeRooms.BOTTLE_MODELS[i], Vector3.ZERO, 0.0, 1.0]], 18.0)
@@ -796,7 +801,7 @@ func set_music(n: int) -> void:
 		return
 	if _music == null:
 		_music = AudioStreamPlayer3D.new()
-		_music.position = Vector3(24.9, 1.1, 2.15)
+		_music.position = B.FLAT * Vector3(20.87, 1.1, 1.8)
 		_music.unit_size = 3.0
 		_music.max_distance = 18.0
 		_music.volume_db = -9.0
@@ -986,4 +991,4 @@ func put_player(local: Vector3, dir: Vector2) -> void:
 
 func go_inside() -> void:
 	build_now()
-	put_player(Vector3(22.6, B.FLOOR_Y + 0.02, -1.0), Vector2(0.45, 1))
+	put_player(Vector3(22.7, B.FLOOR_Y + 0.02, -1.5), Vector2(1, 0.1))

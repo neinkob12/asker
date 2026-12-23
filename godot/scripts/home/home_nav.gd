@@ -17,9 +17,10 @@ static func rects(home: Dictionary) -> Array:
 		[16.0, 19.0, 2.0, 5.9],                  # vor der Haustür
 		[17.7, 19.5, 1.0, 2.0],
 		[19.0, 19.5, -4.9, 1.0],                 # Haustür und Treppenhaus
-		[19.0, 25.7, -1.8, -1.35],               # Wohnungstür, Zimmer, Küchentür
-		[21.9, 23.5, -1.35, 3.4],                # Zimmer
-		[25.7, 29.4, -1.8, -1.35],               # Küche: zwischen Zeile und Tisch geradeaus ins Bad
+		[19.0, 22.6, -1.6, -1.15],               # Wohnungstür
+		[22.6, 24.0, -2.4, -0.4],                # Zimmer
+		[24.0, 24.9, -1.6, -1.15],
+		[24.45, 24.9, -1.6, 5.4],                # Küchentür, Küche zwischen Zeile und Tisch, geradeaus ins Bad
 	]
 
 

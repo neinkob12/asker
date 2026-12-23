@@ -40,16 +40,17 @@ BLOCK = {
 FRONT_X = -17.0                         # Straßenflucht des Vorderhauses
 BACK_X = -5.6                           # seine Rückwand am Hof
 YARD_X = 21.05                          # Wand am Ende des Hofs (Querhaus und Garage)
+WING_X = 22.84                          # ... und die der Küche: dazwischen die Schräge mit dem Fenster des Zimmers
+WING = ((21.225, 0.0), (22.84, 1.615))  # diese Schräge (x, z) von der Hausecke bis zur Küchenwand
 YARD_Z = 13.9                           # rechte Hofwand
 PASSAGE = (5.35, 8.25)                  # Durchfahrt (z von, z bis)
 HALL = (17.35, 20.95, -6.0)             # Treppenhaus: x von, x bis, Rückwand z
-FLAT = (21.05, 30.6, -3.1, 5.5)         # Wohnung im Erdgeschoss: x von, x bis, z von, z bis
+FLAT = (21.05, 26.3, -4.2, 6.6)         # Wohnung im Erdgeschoss: x von, x bis, z von, z bis
 GARAGE = (21.05, 27.0, 5.5, 13.9)       # Garage am Ende: offene Bucht rechts
 OPENINGS = {                            # x bzw. z von, bis, unten, oben (das Spiel liest sie aus placement["home"]["openings"])
     "house_door": (18.75, 20.25, 0.14, 2.85),     # Hofwand z = 0
-    "window_a": (0.95, 2.05, 1.0, 3.0),           # Wand am Ende des Hofs, x = YARD_X
-    "window_b": (3.3, 4.4, 1.0, 3.0),
-    "kitchen": (26.65, 28.05, 1.05, 2.95),        # Wand zum hinteren Lichthof, z = 0,28 (hier x von, bis)
+    "room": (0.454, 1.554, 1.0, 3.0),             # Schräge des Zimmers, entlang ihrer Innenseite (HomeBuilder.slant_frame)
+    "kitchen": (26.65, 28.05, 1.05, 2.95),        # Küche, in den Maßen der Wohnung (HomeBalance.FLAT): im Hof z 2,65 bis 4,05 an x = WING_X
 }
 GATE_X = -16.85                                    # Achse des Tors (x), kurz hinter der Straßenflucht
 GATE = (5.4, 8.2)                                  # lichte Öffnung des Tors (z von, z bis)

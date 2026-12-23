@@ -159,24 +159,24 @@ func part_walk() -> void:
 	ok(h.contains("Haustür"), "Hinweis an der Haustür: „%s“" % h)
 	await wait_door(sys.house_door)
 	ok(await walk(Vector2(19.25, -1.4)), "Ins Treppenhaus gelaufen")
-	ok(await walk(Vector2(20.3, -1.58)), "Bis zur Wohnungstür rechts")
+	ok(await walk(Vector2(20.3, -1.42)), "Bis zur Wohnungstür rechts")
 	h = await use(sys.B.FLAT_DOOR_AT)
 	ok(h.contains("Wohnungstür"), "Hinweis an der Wohnungstür: „%s“" % h)
 	await wait_door(sys.flat_door)
-	ok(await walk(Vector2(22.4, -1.5)), "In der Wohnung")
+	ok(await walk(Vector2(22.4, -1.4)), "In der Wohnung")
 	await secs(0.3)
 	ok(sys.inside and EV.count("home_entered") > 0, "Die Wohnung ist betreten (Ereignis home_entered)")
-	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(22.95, 3.2)), "Durchs Zimmer bis vor Bett und Schreibtisch")
-	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(24.3, -1.55)), "Vor die Küchentür")
+	ok(await walk(Vector2(23.5, -1.6)) and await walk(Vector2(22.75, -1.9)), "Durchs Zimmer bis vor Bett und Schreibtisch")
+	ok(await walk(Vector2(23.9, -1.4)) and await walk(Vector2(24.65, 0.3)), "Vor die Küchentür: rechts neben dem Schrank")
 	ok(sys.kitchen_door.is_open, "Sie steht offen wie im Alltag")
-	ok(await walk(Vector2(25.9, -1.55)) and await walk(Vector2(26.6, -1.6)), "Küche: durch die Tür, links die Zeile, rechts das Fenster")
-	ok(await walk(Vector2(27.9, -1.5)), "Geradeaus bis vor die Badtür gegenüber")
-	h = await use(Vector3(28.6, 1.2, -1.1))
+	ok(await walk(Vector2(24.65, 1.9)) and await walk(Vector2(24.7, 2.6)), "Küche: durch die Tür, links die Zeile, rechts das Fenster")
+	ok(await walk(Vector2(24.6, 3.9)), "Geradeaus bis vor die Badtür gegenüber")
+	h = await use(Vector3(24.2, 1.2, 4.6))
 	ok(h.contains("Badtür"), "Hinweis an der Badtür: „%s“" % h)
 	await wait_door(sys.bath_door)
-	ok(await walk(Vector2(29.3, -1.2)), "Im Bad, geradeaus das Waschbecken")
-	ok(await walk(Vector2(27.9, -1.5)) and await walk(Vector2(26.6, -1.6)) and await walk(Vector2(25.9, -1.55)) and await walk(Vector2(24.3, -1.55)), "Zurück durch die Küche")
-	ok(await walk(Vector2(22.4, -1.58)) and await walk(Vector2(20.3, -1.58)) and await walk(Vector2(19.25, -1.2)) and await walk(Vector2(19.25, 1.3)) and await walk(Vector2(18.3, 2.8))
+	ok(await walk(Vector2(24.3, 5.3)), "Im Bad, geradeaus das Waschbecken")
+	ok(await walk(Vector2(24.6, 3.9)) and await walk(Vector2(24.7, 2.6)) and await walk(Vector2(24.65, 1.9)) and await walk(Vector2(24.65, 0.3)), "Zurück durch die Küche")
+	ok(await walk(Vector2(22.5, -1.4)) and await walk(Vector2(20.3, -1.42)) and await walk(Vector2(19.25, -1.2)) and await walk(Vector2(19.25, 1.3)) and await walk(Vector2(18.3, 2.8))
 			and await walk(Vector2(10.0, 6.0), 0.3, 12.0) and await walk(Vector2(-4.0, 6.4), 0.3, 12.0) and await walk(Vector2(gx + 2.0, fz + 0.2), 0.3, 12.0) and await walk(Vector2(gx - 1.5, fz)), "Den ganzen Weg zurück auf die Straße")
 	await secs(0.3)
 	ok(not sys.inside and EV.count("home_left") > 0, "Die Wohnung ist verlassen (Ereignis home_left)")
@@ -186,7 +186,7 @@ func part_doors() -> void:
 	sys.build_now()
 	var gx: float = sys.home["gate_x"]
 	for e: Array in [[sys.foot, Vector2(gx, sys.foot_z()), Vector2(1, 0)], [sys.wide, Vector2(gx, 7.45), Vector2(1, 0)], [sys.house_door, Vector2(19.25, -0.4), Vector2(0, 1)],
-			[sys.flat_door, Vector2(21.36, -1.58), Vector2(1, 0)], [sys.kitchen_door, Vector2(25.18, -1.55), Vector2(1, 0)], [sys.bath_door, Vector2(28.62, -1.24), Vector2(1, 0)]]:
+			[sys.flat_door, Vector2(21.36, -1.42), Vector2(1, 0)], [sys.kitchen_door, Vector2(24.65, 1.18), Vector2(0, 1)], [sys.bath_door, Vector2(24.34, 4.62), Vector2(0, 1)]]:
 		var door: Node = e[0]
 		var stuck := 0
 		# An neun Stellen rund um die Tür stehen, sie auf- und zuwerfen, danach wegkommen
@@ -308,7 +308,7 @@ func part_nav() -> void:
 		await physics_frame
 		n += 1
 	print("         Hof steht nach %d Bildern in der Karte" % n)
-	for e: Array in [["Hof", Vector3(8.0, 0.16, 6.0)], ["Treppenhaus", Vector3(19.25, 0.16, -2.0)], ["Zimmer", Vector3(22.7, 0.16, 1.5)], ["Küche", Vector3(27.0, 0.16, -1.6)], ["Bad", Vector3(29.2, 0.16, -1.4)]]:
+	for e: Array in [["Hof", Vector3(8.0, 0.16, 6.0)], ["Treppenhaus", Vector3(19.25, 0.16, -2.0)], ["Zimmer", Vector3(23.2, 0.16, -1.2)], ["Küche", Vector3(24.7, 0.16, 3.0)], ["Bad", Vector3(24.65, 0.16, 5.2)]]:
 		var goal: Vector3 = sys.to_world(e[1])
 		var path := NavigationServer3D.map_get_path(map, street, goal, true)
 		var d := path[path.size() - 1].distance_to(goal) if path.size() > 0 else 99.0
@@ -325,17 +325,19 @@ func part_things() -> void:
 	ok(deal.stashes.has("home"), "Das Versteck ist angemeldet")
 	ok(deal.stash_put("home", sort, 30) == 30 and GS.grams_of(sort) == 10, "30 g ins Versteck gelegt")
 	ok(deal.stash_take("home", sort, 10) == 10, "10 g wieder herausgenommen")
-	sys.put_player(Vector3(23.2, 0.2, -1.3), Vector2(0, -1))
+	sys.put_player(Vector3(24.7, 0.2, -0.8), Vector2(1, 0))
 	await frames(4)
-	var h := await use(Vector3(23.2, 1.2, -2.1))
+	var h := await use(Vector3(25.5, 1.2, -0.8))
 	ok(h.contains("Versteck") and main.menus.is_open(), "Am Schrank öffnet E das Lager („%s“)" % h)
 	main.menus.close()
-	for e: Array in [["Bett", Vector2(23.2, 3.0), Vector3(24.0, 0.6, 4.3)], ["Computer", Vector2(23.4, 1.9), Vector3(24.7, 0.95, 2.15)], ["Klamotten", Vector2(22.9, 2.2), Vector3(21.95, 0.25, 2.7)],
-			["Waffenkiste", Vector2(22.4, 3.9), Vector3(21.95, 0.45, 4.95)]]:
+	for e: Array in [["Bett", Vector2(24.0, -2.0), Vector3(24.7, 0.6, -3.2)], ["Computer", Vector2(22.9, -2.5), Vector3(21.75, 0.95, -3.1)], ["Klamotten", Vector2(23.9, -1.6), Vector3(24.7, 0.25, -2.05)],
+			["Waffenkiste", Vector2(23.3, -2.75), Vector3(23.2, 0.45, -3.75)]]:
 		sys.put_player(Vector3(e[1].x, 0.2, e[1].y), Vector2(1, 0))
 		await frames(4)
 		h = await use(e[2])
 		await process_frame
+		if h == "":
+			print("         Blick trifft: ", pl.ray.get_collider(), " von ", sys.to_local(pl.global_position), " an ", touching())
 		ok(h.contains(e[0]) and main.menus.is_open(), "%s öffnet sein Fenster („%s“)" % [e[0], h])
 		main.menus.close()
 	var pc: Node = load("res://scripts/home/home_pc.gd").new(sys)
@@ -349,9 +351,9 @@ func part_things() -> void:
 	sys.set_music(-1)
 	# Kühlschrank, Pfand, Licht, Waschbecken
 	GS.health = 40.0
-	sys.put_player(Vector3(25.95, 0.2, -1.4), Vector2(0, 1))
+	sys.put_player(Vector3(24.5, 0.2, 1.95), Vector2(-1, 0))
 	await frames(4)
-	h = await use(Vector3(25.65, 1.0, -0.65))
+	h = await use(Vector3(23.75, 1.0, 1.65))
 	ok(h.contains("Kühlschrank") and GS.health > 60.0, "Kühlschrank gibt Gesundheit (%d)" % int(GS.health))
 	sys.eat()
 	sys.eat()
@@ -360,14 +362,14 @@ func part_things() -> void:
 	ok(sys.meals_left() == 3, "Am nächsten Tag ist wieder etwas da")
 	var finds: Node = main.systems.get("finds")
 	var n: int = finds.pfand.size()
-	sys.put_player(Vector3(22.7, 0.2, 0.9), Vector2(-1, 0))
+	sys.put_player(Vector3(22.9, 0.2, -0.9), Vector2(-1, 1))
 	await frames(4)
-	h = await use(Vector3(21.6, 0.3, 0.62))
+	h = await use(Vector3(21.95, 0.3, -0.05))
 	ok(h.contains("Pfandflasche") and finds.pfand.size() == n + 1, "Pfandflasche eingesammelt („%s“)" % h)
 	ok(not sys.take_bottle(sys.bottles_taken[0]), "Dieselbe Flasche gibt es nicht zweimal")
-	sys.put_player(Vector3(22.4, 0.2, -0.6), Vector2(-1, 0))
+	sys.put_player(Vector3(22.5, 0.2, -1.9), Vector2(-1, 0))
 	await frames(4)
-	h = await use(Vector3(21.42, 1.3, -0.85))
+	h = await use(Vector3(21.42, 1.3, -2.15))
 	if h == "":
 		print("         Blick trifft: ", pl.ray.get_collider(), " von ", sys.to_local(pl.global_position), " Menü: ", main.menus.kind, " Eingabe: ", pl.input_enabled)
 	ok(h.contains("Licht") and not sys.lights_on["room"] and not sys._lights["room"][0].visible, "Lichtschalter macht das Zimmer dunkel („%s“)" % h)
@@ -387,9 +389,9 @@ func part_things() -> void:
 	# Dusche und Kleidung
 	EV.send("player_bloody", {"amount": 1.0})
 	ok(sys.bloody, "Blut an den Klamotten gemerkt")
-	sys.put_player(Vector3(29.4, 0.2, -1.35), Vector2(0, -1))
+	sys.put_player(Vector3(24.45, 0.2, 5.4), Vector2(1, 0))
 	await frames(4)
-	h = await use(Vector3(29.45, 1.35, -2.8))
+	h = await use(Vector3(25.9, 1.35, 5.45))
 	ok(h.contains("Duschen"), "Dusche vom Waschbecken aus erreichbar („%s“)" % h)
 	await secs(3.4)
 	ok(not sys.bloody and pl.input_enabled and not sys.busy, "Nach der Dusche ist das Blut ab")
@@ -410,7 +412,7 @@ func part_sleep() -> void:
 	ok(GS.has_save() and pl.input_enabled, "Gespeichert, die Steuerung ist zurück")
 	await secs(2.8)
 	ok(sys.in_flat(sys.to_local(pl.global_position)) and pl.down_t < 0.05, "Steht neben dem Bett")
-	ok(await walk(Vector2(22.8, 1.4)), "und kann loslaufen")
+	ok(await walk(Vector2(22.7, -1.4)), "und kann loslaufen")
 
 
 func part_wanted() -> void:
@@ -488,7 +490,7 @@ func part_start() -> void:
 	ok(absf(GS.hour - 8.0) < 0.2 and pl.down_t > 0.4, "morgens, liegend (%s)" % GS.clock_text())
 	await secs(4.6)
 	ok(pl.input_enabled and pl.down_t < 0.05 and main.hud.fade_rect.color.a < 0.05, "Aufgestanden, Blende weg, Steuerung da")
-	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(22.7, -1.0)) and await walk(Vector2(22.3, -1.58)), "Vom Bett bis zur Wohnungstür")
+	ok(await walk(Vector2(22.7, -1.4)) and await walk(Vector2(22.2, -1.42)), "Vom Bett bis zur Wohnungstür")
 	# Aufgeben und Festnahme
 	sys.put_player(Vector3(-30.0, 0.3, 6.0), Vector2(1, 0))
 	pl.global_position = main.spawn_point

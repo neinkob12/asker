@@ -7,6 +7,7 @@ enum P { PLASTER, CHECKER, PLANKS, TILES, STONE, SOCKEL, PAVING, CONCRETE, TERRA
 
 static var _mat: ShaderMaterial
 
+var xf := Transform3D.IDENTITY          # Lage der nächsten Teile (die Wohnung steht gedreht im Haus)
 var _pos := PackedVector3Array()
 var _nor := PackedVector3Array()
 var _col := PackedColorArray()
@@ -38,8 +39,8 @@ func box(a: Vector3, b: Vector3, pattern: int, color: Color, trim := 0.0) -> voi
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, pattern: int, color: Color, trim: float) -> void:
 	var i := _pos.size()
 	for p: Vector3 in [a, b, c, d]:
-		_pos.append(p)
-		_nor.append(n)
+		_pos.append(xf * p)
+		_nor.append(xf.basis * n)
 		_col.append(color)
 		_uv.append(Vector2(float(pattern), 0.0))
 		_uv2.append(Vector2(0.0, trim))
@@ -75,12 +76,21 @@ static func wall_boxes(lo: Vector3, hi: Vector3, along: int, openings: Array) ->
 	return out
 
 
-static func solid(body: StaticBody3D, a: Vector3, b: Vector3) -> CollisionShape3D:
+## Dreieck mit waagerechter Ober- und Unterseite (Boden oder Decke in der Ecke an der Schräge).
+func wedge(a: Vector2, b: Vector2, c: Vector2, y0: float, y1: float, pattern: int, color: Color) -> void:
+	for e: Array in [[y1, Vector3.UP], [y0, Vector3.DOWN]]:
+		var p: Array[Vector3] = []
+		for v: Vector2 in [a, b, c]:
+			p.append(Vector3(v.x, e[0], v.y))
+		_quad(p[0], p[1], p[2], p[2], e[1], pattern, color, 0.0)
+
+
+static func solid(body: StaticBody3D, a: Vector3, b: Vector3, at := Transform3D.IDENTITY) -> CollisionShape3D:
 	var sh := BoxShape3D.new()
 	sh.size = (b - a).abs()
 	var cs := CollisionShape3D.new()
 	cs.shape = sh
-	cs.position = (a + b) * 0.5
+	cs.transform = at * Transform3D(Basis.IDENTITY, (a + b) * 0.5)
 	body.add_child(cs)
 	return cs
 

@@ -101,6 +101,13 @@ static func outside(root: Node3D, home: Dictionary) -> Dictionary:
 	ground.position = Vector3(7.72, GROUND + 0.005, 7.06)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(ground)
+	var nook := ground.duplicate() as MeshInstance3D          # der Hof springt vor der Küche ein Stück zurück
+	nook.name = "Hofecke"
+	var nm := PlaneMesh.new()
+	nm.size = Vector2(1.83, 5.55)
+	nook.mesh = nm
+	nook.position = Vector3(21.985, GROUND + 0.005, 2.735)
+	root.add_child(nook)
 	_solids(fixed, home)
 
 	# Tor: links der Flügel für Fußgänger, rechts der zweite dazu fürs Auto; beide schwingen in die Durchfahrt
@@ -227,29 +234,30 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 			[Vector3(-11.4, 0, 5.3), Vector3(-11.05, 3.4, 5.51)], [Vector3(-11.4, 0, 8.09), Vector3(-11.05, 3.4, 8.3)], [Vector3(-11.4, 3.0, 5.35), Vector3(-11.05, 3.4, 8.25)],
 			[Vector3(back - 0.38, 0, 5.3), Vector3(back, 3.4, 5.47)], [Vector3(back - 0.38, 0, 8.13), Vector3(back, 3.4, 8.3)],
 			# Garage am Ende: zugemauerte Teile um die offene Bucht
-			[Vector3(21.05, 0, 5.45), Vector3(27.0, 3.75, 8.3)], [Vector3(21.05, 0, 11.3), Vector3(27.0, 3.75, 13.95)], [Vector3(21.05, 0, 10.7), Vector3(21.35, 3.75, 11.3)],
+			[Vector3(21.05, 0, 5.5), Vector3(22.8, 3.75, 6.6)], [Vector3(21.05, 0, 6.55), Vector3(27.0, 3.75, 8.3)], [Vector3(21.05, 0, 11.3), Vector3(27.0, 3.75, 13.95)], [Vector3(21.05, 0, 10.7), Vector3(21.35, 3.75, 11.3)],
 			[Vector3(21.05, 0, 8.3), Vector3(21.35, 3.75, 8.5)], [Vector3(26.6, 0, 8.3), Vector3(27.0, 3.75, 11.3)], [Vector3(21.35, 2.7, 8.3), Vector3(26.6, 3.75, 11.3)],
 			[Vector3(21.05, 2.45, 8.5), Vector3(21.35, 3.75, 10.7)],
 			# Wand und weißer Bau hinter den Containern
 			[Vector3(-5.6, 0, 14.15), Vector3(-1.4, 3.2, 14.5)],
 			# Räder, Tonnen, Container
-			[Vector3(0.9, 0, 0.3), Vector3(11.6, 1.0, 1.55)], [Vector3(19.3, 0, 2.3), Vector3(20.85, 1.0, 5.25)], [Vector3(16.7, 0, 0.3), Vector3(17.35, 1.0, 1.7)],
+			[Vector3(0.9, 0, 0.3), Vector3(11.6, 1.0, 1.55)], [Vector3(21.1, 0, 2.3), Vector3(22.65, 1.0, 5.25)], [Vector3(16.7, 0, 0.3), Vector3(17.35, 1.0, 1.7)],
 			[Vector3(-5.3, 0, 0.35), Vector3(-2.6, 1.2, 1.08)], [Vector3(-5.4, 0, 12.8), Vector3(-0.85, 1.5, 13.9)], [Vector3(-1.45, 0, 10.05), Vector3(-0.6, 1.2, 11.95)],
 			# Boden, Decken
-			[Vector3(17.2, -0.1, -6.1), Vector3(21.4, Y, -0.03)], [Vector3(20.95, -0.1, -3.1), Vector3(30.6, Y, 5.5)],
-			[Vector3(17.2, B.HALL_H, -6.1), Vector3(21.4, 14.2, -0.03)], [Vector3(21.05, B.FLAT_H, -3.1), Vector3(25.4, 14.2, 5.5)], [Vector3(25.25, B.FLAT_H, -3.1), Vector3(31.4, 14.2, 0.28)],
-			[Vector3(B.BATH_X0, B.BATH_H, B.KITCHEN_Z0), Vector3(B.END_X, B.FLAT_H, B.KITCHEN_Z1)],
+			[Vector3(17.2, -0.1, -6.1), Vector3(21.4, Y, -0.03)], [Vector3(20.95, -0.1, -4.2), Vector3(26.3, Y, -0.4)], [Vector3(22.8, -0.1, -0.5), Vector3(26.3, Y, 6.6)],
+			[Vector3(17.2, B.HALL_H, -6.1), Vector3(21.4, 14.2, -0.03)], [Vector3(21.05, B.FLAT_H, -4.2), Vector3(26.4, 14.2, -0.17)], [Vector3(B.WING_X, B.FLAT_H, -0.2), Vector3(26.4, 14.2, 5.5)],
 			# Nachbarräume
-			[Vector3(21.4, 0, -3.3), Vector3(25.1, 14.2, -2.75)]]:
+			[Vector3(21.4, 0, -6.0), Vector3(26.4, 14.2, -4.2)]]:
 		HomeShell.solid(fixed, s[0], s[1])
+	HomeShell.solid(fixed, Vector3(B.BATH_X0, B.BATH_H, B.KITCHEN_Z0), Vector3(B.END_X, B.FLAT_H, B.KITCHEN_Z1), B.FLAT)
+	var slant := slant_frame()          # Ecke an der Schräge: Boden, Decke und die Wand darüber
+	HomeShell.solid(fixed, Vector3(0, -0.1, -1.1), Vector3(B.SLANT_LEN, Y, 0.3), slant)
+	HomeShell.solid(fixed, Vector3(-0.1, B.FLAT_H, -1.6), Vector3(B.SLANT_LEN + 0.1, 14.2, 0.35), slant)
 	for w: Array in walls(home):
 		for part: Array in HomeShell.wall_boxes(w[0], w[1], int(w[2]), w[3]):
-			HomeShell.solid(fixed, part[0], part[1])
-	for k: String in ["window_a", "window_b"]:
-		var o: Array = home["openings"][k]
-		HomeShell.solid(fixed, Vector3(21.15, float(o[2]), float(o[0])), Vector3(21.25, float(o[3]), float(o[1])))
-	var kw: Array = home["openings"]["kitchen"]
-	HomeShell.solid(fixed, Vector3(float(kw[0]), float(kw[2]), 0.1), Vector3(float(kw[1]), float(kw[3]), 0.2))
+			HomeShell.solid(fixed, part[0], part[1], w[7])
+	for e: Array in [["room", slant, 0.0], ["kitchen", B.FLAT, B.KITCHEN_Z1]]:
+		var o: Array = home["openings"][e[0]]
+		HomeShell.solid(fixed, Vector3(float(o[0]), float(o[2]), float(e[2]) + 0.17), Vector3(float(o[1]), float(o[3]), float(e[2]) + 0.27), e[1])
 	for st: Array in stairs():
 		HomeShell.solid(fixed, st[0], st[1])
 	HomeShell.solid(fixed, Vector3(STAIR_X, Y + 1.8, B.HALL_Z0), Vector3(STAIR_X + 0.05, Y + 2.8, -4.4))      # Geländer am Podest
@@ -308,13 +316,13 @@ static func _glass_leaf(b: RoomBatch, w: float, h: float, s: float) -> void:
 		b.box(Vector3(0.15, 0.1, 0.003), Vector3(s * w * 0.45, 1.8, -0.013), Color(0.55, 0.55, 0.55))
 
 
-## Türen in der Wohnung: Wohnungstür (ins Zimmer), Küchentür (in die Küche, vor das Ende der Zeile), Badtür (ins Bad).
+## Türen in der Wohnung: Wohnungstür (ins Zimmer, Angel rechts wie im Video), Küchentür (in die Küche, vor das Ende der Zeile), Badtür (ins Bad).
 static func inner_doors(rooms: Node3D) -> Dictionary:
 	var out := {}
 	for e: Array in [
-			["flat", "Wohnungstuer", "Wohnungstür", Vector3(B.FLAT_X0 - 0.035, Y + 0.01, B.FLAT_DOOR.x + 0.022), -PI * 0.5, B.FLAT_DOOR.y - B.FLAT_DOOR.x - 0.044, 2.09, 1.0, 88.0, HALL_DOOR.lightened(0.1)],
-			["kitchen", "Kuechentuer", "Küchentür", Vector3(B.KITCHEN_X0 - 0.025, Y + 0.01, B.KITCHEN_DOOR.x + 0.022), -PI * 0.5, B.KITCHEN_DOOR.y - B.KITCHEN_DOOR.x - 0.044, 2.07, 1.0, 88.0, Color(0.93, 0.92, 0.88)],
-			["bath", "Badtuer", "Badtür", Vector3(B.BATH_X0 - 0.025, Y + 0.01, B.BATH_DOOR.x + 0.022), -PI * 0.5, B.BATH_DOOR.y - B.BATH_DOOR.x - 0.044, 2.045, 1.0, 96.0, Color(0.95, 0.86, 0.68)]]:
+			["flat", "Wohnungstuer", "Wohnungstür", Vector3(B.WALL_X - 0.035, Y + 0.01, B.FLAT_DOOR.y - 0.022), -PI * 0.5, B.FLAT_DOOR.y - B.FLAT_DOOR.x - 0.044, 2.09, -1.0, -88.0, HALL_DOOR.lightened(0.1)],
+			["kitchen", "Kuechentuer", "Küchentür", B.FLAT * Vector3(B.KITCHEN_X0 - 0.025, Y + 0.01, B.KITCHEN_DOOR.x + 0.022), -PI, B.KITCHEN_DOOR.y - B.KITCHEN_DOOR.x - 0.044, 2.07, 1.0, 88.0, Color(0.93, 0.92, 0.88)],
+			["bath", "Badtuer", "Badtür", B.FLAT * Vector3(B.BATH_X0 - 0.025, Y + 0.01, B.BATH_DOOR.x + 0.022), -PI, B.BATH_DOOR.y - B.BATH_DOOR.x - 0.044, 2.045, 1.0, 96.0, Color(0.95, 0.86, 0.68)]]:
 		var d := HomeDoor.new()
 		d.name = e[1]
 		d.title = e[2]
@@ -354,7 +362,12 @@ static func _wide(o: Array, by := 0.02) -> Array:
 	return [float(o[0]) - by, float(o[1]) + by, float(o[2]) - by, float(o[3]) + by]
 
 
-## Wände: [Ecke unten, Ecke oben, Laufrichtung (0 x, 2 z), Öffnungen, Farbe, Muster, Sockelhöhe]
+## Eigene Maße der Schräge mit dem Fenster: x an der Wand entlang (von der Wohnungstür zur Küchenwand), z nach außen in den Hof.
+static func slant_frame() -> Transform3D:
+	return B.FLAT * Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(B.SLANT.x, 0, B.SLANT.y))
+
+
+## Wände: [Ecke unten, Ecke oben, Laufrichtung (0 x, 2 z), Öffnungen, Farbe, Muster, Sockelhöhe, Lage]
 static func walls(home: Dictionary) -> Array:
 	var o: Dictionary = home["openings"]
 	var pl := HomeShell.P.PLASTER
@@ -363,19 +376,22 @@ static func walls(home: Dictionary) -> Array:
 	var fd := [B.FLAT_DOOR.x, B.FLAT_DOOR.y, 0.0, Y + 2.12]
 	var kd := [B.KITCHEN_DOOR.x, B.KITCHEN_DOOR.y, 0.0, Y + 2.1]
 	var bd := [B.BATH_DOOR.x, B.BATH_DOOR.y, 0.0, Y + 2.05]
+	var here := Transform3D.IDENTITY
+	var out := B.KITCHEN_Z1 + 0.33          # Außenseite der Küchenwand
 	return [
-		[Vector3(17.2, 0, B.HALL_Z1), Vector3(21.06, B.HALL_H, -0.03), 0, [[float(hd[0]) - 0.02, float(hd[1]) + 0.02, 0.0, float(hd[3]) + 0.02]], HALL, pl, 0.0],
-		[Vector3(17.2, 0, B.HALL_Z0), Vector3(B.HALL_X0, B.HALL_H, B.HALL_Z1), 2, [], HALL, pl, 0.0],
-		[Vector3(17.2, 0, B.HALL_Z0 - 0.15), Vector3(B.FLAT_X0, B.HALL_H, B.HALL_Z0), 0, [], HALL, pl, 0.0],
-		[Vector3(B.HALL_X1, 0, B.HALL_Z0), Vector3(B.FLAT_X0, B.HALL_H, -0.03), 2, [fd], HALL, pl, 0.0],
-		[Vector3(21.08, 0, -0.03), Vector3(B.FLAT_X0, B.FLAT_H, B.ROOM_Z1), 2, [_wide(o["window_a"]), _wide(o["window_b"])], WALL, pl, 0.0],
-		[Vector3(21.08, 0, B.ROOM_Z1), Vector3(25.38, B.FLAT_H, B.ROOM_Z1 + 0.2), 0, [], WALL, pl, 0.0],
-		[Vector3(B.FLAT_X0, 0, B.ROOM_Z0 - 0.15), Vector3(B.KITCHEN_X0, B.FLAT_H, B.ROOM_Z0), 0, [], WALL, pl, 0.0],
-		[Vector3(B.SPLIT_X, 0, B.KITCHEN_Z0), Vector3(B.KITCHEN_X0, B.FLAT_H, B.ROOM_Z1), 2, [kd], WALL, pl, 0.0],
-		[Vector3(B.SPLIT_X, 0, B.KITCHEN_Z0 - 0.15), Vector3(B.END_X + 0.2, B.FLAT_H, B.KITCHEN_Z0), 0, [], KITCHEN, pl, 0.0],
-		[Vector3(B.KITCHEN_X0, 0, B.KITCHEN_Z1), Vector3(B.END_X + 0.2, B.FLAT_H, 0.26), 0, [_wide(o["kitchen"])], KITCHEN, pl, 0.0],
-		[Vector3(B.KITCHEN_X1, 0, B.KITCHEN_Z0), Vector3(B.BATH_X0, B.FLAT_H, B.KITCHEN_Z1), 2, [bd], KITCHEN, pl, 0.0],
-		[Vector3(B.END_X, 0, B.KITCHEN_Z0), Vector3(B.END_X + 0.2, B.BATH_H, B.KITCHEN_Z1), 2, [], WHITE, ti, 3.0],
+		[Vector3(17.2, 0, B.HALL_Z1), Vector3(21.06, B.HALL_H, -0.03), 0, [[float(hd[0]) - 0.02, float(hd[1]) + 0.02, 0.0, float(hd[3]) + 0.02]], HALL, pl, 0.0, here],
+		[Vector3(17.2, 0, B.HALL_Z0), Vector3(B.HALL_X0, B.HALL_H, B.HALL_Z1), 2, [], HALL, pl, 0.0, here],
+		[Vector3(17.2, 0, B.HALL_Z0 - 0.15), Vector3(B.WALL_X, B.HALL_H, B.HALL_Z0), 0, [], HALL, pl, 0.0, here],
+		[Vector3(B.HALL_X1, 0, B.HALL_Z0), Vector3(B.WALL_X, B.HALL_H, -0.03), 2, [fd], HALL, pl, 0.0, here],
+		# ab hier in den Maßen der Wohnung
+		[Vector3(-0.2, 0, 0), Vector3(B.SLANT_LEN + 0.2, B.FLAT_H, 0.32), 0, [_wide(o["room"])], WALL, pl, 0.0, slant_frame()],
+		[Vector3(B.ROOM_X0 - 0.15, 0, B.ROOM_Z0 - 0.15), Vector3(B.KITCHEN_X0, B.FLAT_H, B.ROOM_Z0), 0, [], WALL, pl, 0.0, B.FLAT],
+		[Vector3(B.ROOM_X0 - 0.15, 0, B.ROOM_Z0), Vector3(B.ROOM_X0, B.FLAT_H, B.ROOM_Z1 + 0.3), 2, [], WALL, pl, 0.0, B.FLAT],
+		[Vector3(B.SPLIT_X, 0, B.ROOM_Z0), Vector3(B.KITCHEN_X0, B.FLAT_H, out), 2, [kd], WALL, pl, 0.0, B.FLAT],
+		[Vector3(B.KITCHEN_X0, 0, B.KITCHEN_Z0 - 0.15), Vector3(B.END_X + 0.2, B.FLAT_H, B.KITCHEN_Z0), 0, [], KITCHEN, pl, 0.0, B.FLAT],
+		[Vector3(B.KITCHEN_X0, 0, B.KITCHEN_Z1), Vector3(B.END_X + 0.2, B.FLAT_H, out - 0.02), 0, [_wide(o["kitchen"])], KITCHEN, pl, 0.0, B.FLAT],
+		[Vector3(B.KITCHEN_X1, 0, B.KITCHEN_Z0), Vector3(B.BATH_X0, B.FLAT_H, B.KITCHEN_Z1), 2, [bd], KITCHEN, pl, 0.0, B.FLAT],
+		[Vector3(B.END_X, 0, B.KITCHEN_Z0), Vector3(B.END_X + 0.2, B.BATH_H, B.KITCHEN_Z1), 2, [], WHITE, ti, 3.0, B.FLAT],
 	]
 
 
@@ -391,14 +407,18 @@ static func stairs() -> Array:
 static func shell(sh: HomeShell, home: Dictionary) -> void:
 	var P := HomeShell.P
 	for w: Array in walls(home):
+		sh.xf = w[7]
 		for part: Array in HomeShell.wall_boxes(w[0], w[1], int(w[2]), w[3]):
 			sh.box(part[0], part[1], int(w[5]), w[4], float(w[6]))
 	# Dünne Schichten, wo eine Wand auf der anderen Seite anders aussieht: Zimmer, Küche, Fliesen im Bad
 	var fd := [B.FLAT_DOOR.x, B.FLAT_DOOR.y, 0.0, Y + 2.12]
 	var kd := [B.KITCHEN_DOOR.x, B.KITCHEN_DOOR.y, 0.0, Y + 2.1]
 	var bd := [B.BATH_DOOR.x, B.BATH_DOOR.y, 0.0, Y + 2.05]
+	sh.xf = Transform3D.IDENTITY
+	for part: Array in HomeShell.wall_boxes(Vector3(B.WALL_X, Y, B.FLAT.origin.z + B.ROOM_X0), Vector3(B.WALL_X + 0.01, B.FLAT_H, B.FLAT.origin.z + B.SLANT.x + 0.01), 2, [fd]):
+		sh.box(part[0], part[1], P.PLASTER, WALL)
+	sh.xf = B.FLAT
 	for l: Array in [
-			[Vector3(B.FLAT_X0, Y, B.ROOM_Z0), Vector3(B.FLAT_X0 + 0.01, B.FLAT_H, 0.0), 2, [fd], WALL, P.PLASTER],
 			[Vector3(B.KITCHEN_X0, Y, B.KITCHEN_Z0), Vector3(B.KITCHEN_X0 + 0.01, B.FLAT_H, B.KITCHEN_Z1), 2, [kd], KITCHEN, P.PLASTER],
 			[Vector3(B.BATH_X0, Y, B.KITCHEN_Z0), Vector3(B.BATH_X0 + 0.01, B.BATH_H, B.KITCHEN_Z1), 2, [bd], WHITE, P.TILES],
 			[Vector3(B.BATH_X0, Y, B.KITCHEN_Z0), Vector3(B.END_X, B.BATH_H, B.KITCHEN_Z0 + 0.01), 0, [], WHITE, P.TILES],
@@ -407,20 +427,35 @@ static func shell(sh: HomeShell, home: Dictionary) -> void:
 			[Vector3(B.KITCHEN_X0 + 0.01, Y + 0.85, B.KITCHEN_Z0), Vector3(B.KITCHEN_X0 + 0.02, Y + 1.62, B.KITCHEN_Z0 + 0.64), 2, [], WHITE, P.TILES]]:
 		for part: Array in HomeShell.wall_boxes(l[0], l[1], int(l[2]), l[3]):
 			sh.box(part[0], part[1], int(l[5]), l[4], 3.0)
-	# Böden
-	sh.box(Vector3(17.2, 0.02, B.HALL_Z0), Vector3(21.2, Y, -0.04), P.TERRAZZO, Color(0.62, 0.58, 0.52))
-	sh.box(Vector3(21.2, 0.02, B.ROOM_Z0), Vector3(25.18, Y, B.ROOM_Z1), P.PLANKS, Color(0.55, 0.33, 0.23))
+	# Böden und Decken der Wohnung (Decken dick, damit keine Sonne durchkommt); die Ecke an der Schräge als Dreieck
+	var white := Color(0.93, 0.92, 0.89)
+	var s0 := B.SLANT
+	var s1 := Vector2(B.SPLIT_X, B.SLANT.y - (B.SPLIT_X - B.SLANT.x))
+	for e: Array in [[0.02, Y, P.PLANKS, Color(0.55, 0.33, 0.23)], [B.FLAT_H, B.FLAT_H + 0.15, P.PLASTER, white]]:
+		sh.box(Vector3(B.ROOM_X0 - 0.1, e[0], B.ROOM_Z0 - 0.1), Vector3(s0.x, e[1], B.ROOM_Z1 + 0.2), e[2], e[3])
+		sh.box(Vector3(s0.x, e[0], B.ROOM_Z0 - 0.1), Vector3(25.18, e[1], s1.y), e[2], e[3])
+		sh.wedge(s0, s1, Vector2(s0.x, s1.y), e[0], e[1], e[2], e[3])
 	sh.box(Vector3(25.18, 0.02, B.KITCHEN_Z0), Vector3(B.KITCHEN_X1 + 0.08, Y, B.KITCHEN_Z1), P.CHECKER, Color.WHITE)
 	sh.box(Vector3(B.KITCHEN_X1 + 0.08, 0.02, B.KITCHEN_Z0), Vector3(B.END_X, Y, B.KITCHEN_Z1), P.TILES, WHITE.darkened(0.06), 3.0)
-	# Decken (dick, damit keine Sonne durchkommt)
-	sh.box(Vector3(17.2, B.HALL_H, -6.15), Vector3(B.FLAT_X0, B.HALL_H + 0.15, -0.03), P.PLASTER, HALL.lightened(0.3))
-	sh.box(Vector3(21.08, B.FLAT_H, -3.02), Vector3(25.36, B.FLAT_H + 0.15, 5.45), P.PLASTER, Color(0.93, 0.92, 0.89))
-	sh.box(Vector3(25.36, B.FLAT_H, -3.02), Vector3(B.END_X + 0.2, B.FLAT_H + 0.15, 0.26), P.PLASTER, Color(0.93, 0.92, 0.89))
+	sh.box(Vector3(25.18, B.FLAT_H, B.KITCHEN_Z0 - 0.15), Vector3(B.END_X + 0.2, B.FLAT_H + 0.15, B.KITCHEN_Z1 + 0.3), P.PLASTER, white)
 	sh.box(Vector3(B.KITCHEN_X1 + 0.1, B.BATH_H, B.KITCHEN_Z0 - 0.05), Vector3(B.END_X + 0.1, B.BATH_H + 0.12, B.KITCHEN_Z1 + 0.05), P.PLASTER, Color(0.93, 0.93, 0.91))
+	# Treppenhaus
+	sh.xf = Transform3D.IDENTITY
+	sh.box(Vector3(17.2, 0.02, B.HALL_Z0), Vector3(21.3, Y, -0.04), P.TERRAZZO, Color(0.62, 0.58, 0.52))
+	sh.box(Vector3(17.2, B.HALL_H, -6.15), Vector3(B.WALL_X, B.HALL_H + 0.15, -0.03), P.PLASTER, HALL.lightened(0.3))
 	for st: Array in stairs():
 		sh.box(st[0], st[1], P.TERRAZZO, Color(0.5, 0.46, 0.4))
 	# Schwelle im Bogen
 	sh.box(Vector3(18.75, 0.1, -0.4), Vector3(20.25, Y - 0.004, 0.02), P.TERRAZZO, Color(0.66, 0.63, 0.57))
+
+
+## Ab hier in den Maßen der Wohnung bzw. (danach) der Schräge zeichnen; mit `b.pop()` zurück.
+static func flat_push(b: RoomBatch) -> void:
+	b.push(B.FLAT.origin, -PI * 0.5)
+
+
+static func slant_push(b: RoomBatch) -> void:
+	b.push(Vector3(B.SLANT.x, 0, B.SLANT.y), PI * 0.25)
 
 
 ## Fußleisten, Türrahmen, Geländer, Briefkästen.
@@ -428,22 +463,32 @@ static func trim(b: RoomBatch, home: Dictionary) -> void:
 	var sk := Color(0.92, 0.91, 0.87)
 	var y1 := Y + 0.12
 	var t := 0.018
+	flat_push(b)
 	for e: Array in [
-			[Vector3(B.FLAT_X0, Y, B.ROOM_Z0), Vector3(B.SPLIT_X, y1, B.ROOM_Z0 + t)], [Vector3(B.FLAT_X0, Y, B.ROOM_Z1 - t), Vector3(B.SPLIT_X, y1, B.ROOM_Z1)],
-			[Vector3(B.FLAT_X0, Y, -1.0), Vector3(B.FLAT_X0 + t, y1, B.ROOM_Z1)], [Vector3(B.SPLIT_X - t, Y, -1.1), Vector3(B.SPLIT_X, y1, B.ROOM_Z1)],
+			[Vector3(B.ROOM_X0, Y, B.ROOM_Z0), Vector3(B.SPLIT_X, y1, B.ROOM_Z0 + t)], [Vector3(B.ROOM_X0, Y, B.ROOM_Z0), Vector3(B.ROOM_X0 + t, y1, B.ROOM_Z1)],
+			[Vector3(B.ROOM_X0, Y, B.ROOM_Z1 - t), Vector3(B.FLAT_DOOR.x - B.FLAT.origin.z - 0.1, y1, B.ROOM_Z1)],
+			[Vector3(B.FLAT_DOOR.y - B.FLAT.origin.z + 0.1, Y, B.ROOM_Z1 - t), Vector3(B.SLANT.x, y1, B.ROOM_Z1)],
+			[Vector3(B.SPLIT_X - t, Y, B.ROOM_Z0), Vector3(B.SPLIT_X, y1, B.KITCHEN_DOOR.x - 0.1)], [Vector3(B.SPLIT_X - t, Y, B.KITCHEN_DOOR.y + 0.1), Vector3(B.SPLIT_X, y1, 0.58)],
 			[Vector3(B.KITCHEN_X1 - t, Y, B.KITCHEN_Z0), Vector3(B.KITCHEN_X1, y1, B.BATH_DOOR.x - 0.1)], [Vector3(B.KITCHEN_X1 - t, Y, B.BATH_DOOR.y + 0.1), Vector3(B.KITCHEN_X1, y1, B.KITCHEN_Z1)],
 			[Vector3(B.KITCHEN_X0, Y, B.KITCHEN_Z1 - t), Vector3(B.KITCHEN_X1, y1, B.KITCHEN_Z1)], [Vector3(B.KITCHEN_X0, Y, B.KITCHEN_DOOR.y + 0.1), Vector3(B.KITCHEN_X0 + t, y1, B.KITCHEN_Z1)]]:
 		var a: Vector3 = e[0]
 		var c: Vector3 = e[1]
 		b.box((c - a).abs(), (a + c) * 0.5, sk)
-	# Türrahmen: [Mitte x, Mitte z, lichte Breite, Höhe, läuft in x?, Wanddicke, Farbe]
+	slant_push(b)
+	b.box(Vector3(B.SLANT_LEN, 0.12, t), Vector3(B.SLANT_LEN * 0.5, Y + 0.06, -t * 0.5), sk)
+	b.pop()
+	b.pop()
+	# Türrahmen: [Mitte x, Mitte z, lichte Breite, Höhe, in den Maßen des Hauses?, Wanddicke, Farbe]
 	var fr := Color(0.92, 0.91, 0.87)
 	var f0 := (B.FLAT_DOOR.x + B.FLAT_DOOR.y) * 0.5
 	var k0 := (B.KITCHEN_DOOR.x + B.KITCHEN_DOOR.y) * 0.5
 	var b0 := (B.BATH_DOOR.x + B.BATH_DOOR.y) * 0.5
 	for f: Array in [[(B.KITCHEN_X1 + B.BATH_X0) * 0.5, b0, B.BATH_DOOR.y - B.BATH_DOOR.x, 2.05, false, 0.17, Color(0.93, 0.84, 0.66)], [(B.SPLIT_X + B.KITCHEN_X0) * 0.5, k0, B.KITCHEN_DOOR.y - B.KITCHEN_DOOR.x, 2.1, false, 0.17, fr],
-			[(B.HALL_X1 + B.FLAT_X0) * 0.5, f0, B.FLAT_DOOR.y - B.FLAT_DOOR.x, 2.12, false, 0.47, HALL_DOOR]]:
-		b.push(Vector3(f[0], Y, f[1]), 0.0 if f[4] else PI * 0.5)
+			[(B.HALL_X1 + B.WALL_X) * 0.5, f0, B.FLAT_DOOR.y - B.FLAT_DOOR.x, 2.12, true, 0.47, HALL_DOOR]]:
+		if f[4]:                         # Wohnungstür: Maße des Hauses
+			b.push(Vector3(f[0], Y, f[1]), PI * 0.5)
+		else:
+			b.push(B.FLAT * Vector3(f[0], Y, f[1]), 0.0)
 		var w: float = f[2]
 		var h: float = f[3]
 		var d: float = float(f[5]) + 0.02
@@ -502,26 +547,29 @@ static func windows(root: Node3D, b: RoomBatch, home: Dictionary) -> void:
 	var milk := glass.duplicate() as StandardMaterial3D
 	milk.albedo_color = Color(0.8, 0.88, 0.93, 0.8)
 	milk.roughness = 0.5
-	for k: String in ["window_a", "window_b", "kitchen"]:
-		var o: Array = home["openings"][k]
+	# [Öffnung, Lage, Innenseite der Wand (z)]: das Fenster in der Schräge des Zimmers und das der Küche, unten Milchglas
+	for e: Array in [["room", slant_frame(), 0.0], ["kitchen", B.FLAT, B.KITCHEN_Z1]]:
+		var o: Array = home["openings"][e[0]]
 		var w := float(o[1]) - float(o[0])
 		var h := float(o[3]) - float(o[2])
 		var mid := (float(o[0]) + float(o[1])) * 0.5
-		var yard := k != "kitchen"
-		# Rahmen: x (oder z beim Küchenfenster, das zum Lichthof schaut)
-		b.push(Vector3(21.40, 0, mid) if yard else Vector3(mid, 0, B.KITCHEN_Z1), 0.0 if yard else PI * 0.5)        # nach innen: +x'
+		var z: float = e[2]
+		flat_push(b)
+		if e[0] == "room":
+			slant_push(b)
+		b.push(Vector3(mid, 0, z), PI * 0.5)        # nach innen: +x'
 		b.box(Vector3(0.24, 0.035, w + 0.12), Vector3(-0.04, float(o[2]) - 0.01, 0), white)
 		b.box(Vector3(0.03, 0.11, 0.022), Vector3(-0.17, float(o[2]) + h * 0.36, 0.02), Color(0.75, 0.75, 0.77))
 		b.pop()
-		for part: Array in ([[0.5, 0.5, milk], [0.75, 0.25, glass]] if not yard else [[0.5, 1.0, glass]]):
+		if e[0] == "room":
+			b.pop()
+		b.pop()
+		for part: Array in ([[0.7, 0.0, milk], [0.3, 0.7, glass]] if e[0] == "kitchen" else [[1.0, 0.0, glass]]):
 			var pane := MeshInstance3D.new()
 			var q := QuadMesh.new()
-			var ph := h * (0.7 if not yard and part[2] == milk else (0.3 if not yard else 1.0)) - 0.06
-			q.size = Vector2(w - 0.06, ph)
+			q.size = Vector2(w - 0.06, h * float(part[0]) - 0.06)
 			pane.mesh = q
 			pane.material_override = part[2]
-			pane.rotation.y = PI * 0.5 if yard else 0.0
-			var py := float(o[2]) + (0.03 + ph * 0.5 if yard or part[2] == milk else h * 0.7 + ph * 0.5)
-			pane.position = Vector3(21.18, py, mid) if yard else Vector3(mid, py, 0.15)
+			pane.transform = (e[1] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(mid, float(o[2]) + h * float(part[1]) + 0.03 + q.size.y * 0.5, z + 0.22))
 			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(pane)

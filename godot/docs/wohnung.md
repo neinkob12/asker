@@ -31,9 +31,14 @@ Die Lage schreibt `home_yard.clear` als `placement["home"]`. Das Tor liegt bei x
 x 21, die Haustür liegt bei x 19,25; vom Tor läuft man rund 36 m. Räume stehen in `home_balance.gd`, Öffnungen in `home_yard.OPENINGS`, beides muss
 zueinander passen.
 
-**Grundriss der Wohnung:** Wohnungstür → Zimmer (Fenster zum Hof), in der Wand gegenüber den Fenstern die Tür zur Küche. Küchentür und
-Badtür liegen sich **parallel gegenüber** (Angabe des Spielers): links die Zeile, rechts Kühlschrank, Fenster und Tisch, geradeaus das Bad.
-Küche und Bad sind in eigenen Maßen gezeichnet und um 90° gedreht eingesetzt (`HomeRooms.at_kitchen`). Zwischen offener Tür, Tisch und
+**Grundriss der Wohnung** (Angabe des Spielers nach seinem Video, im Uhrzeigersinn, wenn man zur Wohnungstür hereinkommt): gegenüber die
+Schrankwand mit Spiegel und Kommode, rechts daneben die **Küchentür**, dann eine **Schräge mit dem Fenster zum Hof**, dann die Wand mit der
+**Wohnungstür**, links neben ihr der **Schreibtisch**, dahinter in der Ecke das **Bett**, neben dem Bett wieder der Schrank. Küchentür und
+Badtür liegen sich parallel gegenüber: in der Küche links die Zeile, rechts Kühlschrank, Fenster und Tisch, geradeaus das Bad. Von außen sind
+Schräge und Küche ein Rücksprung in der Ecke des Hofs (`home_yard.WING`).
+
+Die Wohnung ist in eigenen Maßen gezeichnet und steht um 90° gedreht im Haus: `HomeBalance.FLAT * punkt` rechnet um (auch für `SPOTS` und
+`BOTTLES`), die Schräge hat ihre eigene Lage (`HomeBuilder.slant_frame`), die Küche innerhalb der Wohnung `HomeRooms.at_kitchen`. Zwischen offener Tür, Tisch und
 Zeile bleiben überall mindestens 80 cm frei, sonst bleibt der Spieler (68 cm breit) hängen; `check_home --nur=weg` läuft alles ab.
 
 ## Weltbau

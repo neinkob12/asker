@@ -618,7 +618,7 @@ Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; 
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
 Startzuhause neu (Godot, 23.12.2026, `godot/docs/wohnung.md`): Der ganze Häuserblock mit Vorderhaus, Durchfahrt, Hof, Treppenhaus und Wohnung ist nach einem Video des Spielers gebaut
-(`tools/build_home_block.py` → `data/home_block.bin`, Einrichtung `home_rooms.gd`, Grundriss `home_balance.gd`; Küchentür und Badtür liegen sich parallel gegenüber). Hausnummer und Laden sind erfunden,
+(`tools/build_home_block.py` → `data/home_block.bin`, Einrichtung `home_rooms.gd`, Grundriss `home_balance.gd`; Küchentür und Badtür liegen sich parallel gegenüber; im Zimmer im Uhrzeigersinn Schrank, Küchentür, Schräge mit Fenster, Wohnungstür, PC, Bett; die Wohnung steht gedreht im Haus, umrechnen mit `HomeBalance.FLAT`). Hausnummer und Laden sind erfunden,
 aus dem Video steht nichts Persönliches im Repo. Hausteile des Blocks stehen in `home_yard.BLOCK`: Fehlt dort einer, steht im Hof eine unsichtbare Wand. Schnelle Bilder ohne Stadt mit `shot_block.gd`.
 Auftrag 65, Session B „Waffen“ (23.12.2026, `godot/docs/waffen.md`, „Schussgefühl“): Rückstoß im Blick in `GunRecoil` (Werte je Waffe in `DATA`, Pausenmenü „Rückstoß“), Mündungsfeuer `MuzzleFx`,
 Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null sein), Material eines Treffers `ShotSurface.of(hit)`, Hall je Ort `GunPlace`. Der Blick wandert wirklich, also auch die Kugeln: **Wer den

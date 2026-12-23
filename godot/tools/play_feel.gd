@@ -810,7 +810,7 @@ func go_home() -> void:
 	await follow(flat_way([home.B.WAY_HALL[1], home.B.WAY_HALL[0]]), 0.35, 15.0, false)
 	await use(home.to_world(home.B.FLAT_DOOR_AT))
 	await hold(1.2)
-	await follow(flat_way([Vector2(22.2, -1.4)]), 0.4, 15.0, false)
+	await follow(flat_way([Vector2(22.4, -1.42)]), 0.4, 15.0, false)
 	await hold(1.0)
 	want(10, "in der Wohnung")
 
