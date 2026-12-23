@@ -32,7 +32,7 @@ bevor sie selbst zum Schlagen kamen, und jede gezogene Waffe, auch ein Baseballs
 |---|---|---|---|---|
 | ein Faustschlag | 36 | 36 | 27 | 1 |
 | drei Faustschläge | 36 | 0 | 0 | 64 |
-| Schusswaffe | 3 bis 6 | 94 bis 97 | 0 | 0 |
+| gezogene Schusswaffe | höchstens 3 bis 6 | 94 bis 97 | | |
 
 Ein Zweikampf von 12 s kostet ohne Deckung rund 80 von 100 Lebenspunkten, mit Block rund ein Viertel davon, mit Ausweichen nichts.
 

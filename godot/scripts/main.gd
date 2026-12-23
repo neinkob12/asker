@@ -853,7 +853,7 @@ func exit_vehicle() -> void:
 		pos = v.global_transform * right
 	pos += Vector3(0, 0.3, 0)
 	# Auftrag 63: gleich auf den Boden. Vorher fiel er einen halben Meter, und die Kamera sackte beim Aufkommen ein
-	var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos + Vector3(0, -1.2, 0), 1)
+	var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos + Vector3(0, -2.6, 0), 1)
 	down.exclude = [v.get_rid()]
 	var ground := space.intersect_ray(down)
 	if not ground.is_empty():

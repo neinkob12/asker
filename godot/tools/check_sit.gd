@@ -52,14 +52,14 @@ func _run() -> void:
 	ride = main.systems.get("transit")
 	main.day_night.running = false
 	var only := _arg("nur")
+	if only in ["", "auto"]:
+		await _car()                                 # zuerst: am Startplatz ist es frei
 	if only in ["", "bahn"]:
 		await _tram()
 	if only in ["", "bus"]:
 		await _bus()
 	if only in ["", "bank"]:
 		await _bench()
-	if only in ["", "auto"]:
-		await _car()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	gs.delete_save()
 	quit(1 if failures > 0 else 0)
