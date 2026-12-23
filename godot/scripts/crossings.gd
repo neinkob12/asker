@@ -75,6 +75,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Ein Übergang in der Nähe von `pos`: {"i", "from", "to", "road", "rail"} oder leer. `last` (Nummer) kommt nicht gleich wieder dran.
+## Er muss auf dem Gehweg erreichbar sein: Sonst liefe man bis an die letzte Ecke der eigenen Insel (am Gleis) und bliebe dort stehen.
 func near(pos: Vector3, last: int, rng: RandomNumberGenerator) -> Dictionary:
 	if WorldDepth.is_below(pos):
 		return {}
@@ -89,11 +90,15 @@ func near(pos: Vector3, last: int, rng: RandomNumberGenerator) -> Dictionary:
 				var db := _flat(pos, list[i]["b"])
 				if minf(da, db) < r:
 					found.append([i, da < db])
-	if found.is_empty():
-		return {}
-	var pick: Array = found[rng.randi() % found.size()]
-	var c: Dictionary = list[pick[0]]
-	return {"i": pick[0], "from": c["a"] if pick[1] else c["b"], "to": c["b"] if pick[1] else c["a"], "road": c["road"], "rail": c["rail"], "phase": "go", "t": 0.0}
+	var map := get_world_3d().navigation_map
+	while not found.is_empty():
+		var pick: Array = found.pop_at(rng.randi() % found.size())
+		var c: Dictionary = list[pick[0]]
+		var from: Vector3 = c["a"] if pick[1] else c["b"]
+		var path := NavigationServer3D.map_get_path(map, pos, from, true, Pedestrian.NAV_WALK)
+		if path.is_empty() or _flat(path[path.size() - 1], from) < 1.0:
+			return {"i": pick[0], "from": from, "to": c["b"] if pick[1] else c["a"], "road": c["road"], "rail": c["rail"], "phase": "go", "t": 0.0}
+	return {}
 
 
 ## Wer eine Weile am Rand gestanden hat, dem machen die Autos Platz (wer noch bequem halten kann). `ped` geht erst, wenn `may_go` es erlaubt.
@@ -163,6 +168,14 @@ func _claim(ped: Pedestrian, from: Vector3, to: Vector3, index: int) -> void:
 
 func claims() -> int:
 	return _claims.size()
+
+
+## Steht jemand hier so nah am Gleis, dass die Bahn für ihn hielte?
+func in_clearance(p: Vector3) -> bool:
+	if not near_rail(p):
+		return false
+	var tram := _system("tram", "in_clearance")
+	return tram != null and bool(tram.call("in_clearance", p))
 
 
 func near_rail(p: Vector3) -> bool:

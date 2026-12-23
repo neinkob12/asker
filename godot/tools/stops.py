@@ -39,14 +39,14 @@ WIRE_H = 5.5
 MAST_STEP = 34.0
 TRAIN_LENGTH = 9.4 + 0.55 + 8.6 + 0.55 + 9.4 + 0.5 + 9.4 + 0.55 + 8.6 + 0.55 + 9.4   # zwei gekuppelte Wagen, transit.ts
 STOP = (62.0, -73.0)         # der Haupthalt (hier steht die Kulisse, hier beginnt die Geschichte)
-# Alle Halte (Auftrag 56), Daten-Koordinaten. Namen erfunden. `half`: so weit wird das Gleis vor und hinter dem Punkt gerade
+# Alle Halte (Auftrag 56), Daten-Koordinaten. Echte Namen auf Wunsch des Spielers (OpenStreetMap; „Schönhauser Straße“ liegt in echt weiter südlich). `half`: so weit wird das Gleis vor und hinter dem Punkt gerade
 # gezogen. Gewählt sind Stücke, die von selbst fast gerade sind und auf beiden Seiten Platz bis zur Fahrbahn haben.
-# `rail`: Geländer an der Rückseite (Südtor bleibt offen, dort geht man vom Gehweg direkt auf den Bahnsteig).
+# `rail`: Geländer an der Rückseite (Chlodwigplatz bleibt offen, dort geht man vom Gehweg direkt auf den Bahnsteig).
 STOPS = [
-    {"name": "Südtor", "at": STOP, "half": STRAIGHT_HALF, "rail": False},
-    {"name": "Torwall", "at": (-542.0, 243.5), "half": 42.0, "rail": True},
-    {"name": "Hafenring", "at": (400.0, 49.0), "half": 42.0, "rail": True},
-    {"name": "Alter Hafen", "at": (570.5, 17.0), "half": 40.0, "rail": True},
+    {"name": "Chlodwigplatz", "at": STOP, "half": STRAIGHT_HALF, "rail": False},
+    {"name": "Ulrepforte", "at": (-542.0, 243.5), "half": 42.0, "rail": True},
+    {"name": "Ubierring", "at": (400.0, 49.0), "half": 42.0, "rail": True},
+    {"name": "Schönhauser Straße", "at": (570.5, 17.0), "half": 40.0, "rail": True},
 ]
 SMOOTH = 6.0                 # Glättung der Gleise: Standardabweichung in Metern (Knicke der Kartendaten verschwinden)
 TRACK_HALF = 1.6             # kleinster halber Abstand der Gleisachsen (zwei Bahnen, 3,07 m breit, kommen vorbei)

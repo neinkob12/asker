@@ -647,6 +647,9 @@ Auftrag 66, Session A (Godot: Überfall, 23.12.2026, `docs/auftraege/66-godot-ue
 **nach Änderungen an Theke, Kasse oder Verkäufer `check_robbery` laufen lassen** (`--nur=raeume --teil=1/3`, `ablauf`, `weite`, `strasse`, auch mit 30 und 45 Bildern). Drehen in solchen Abläufen einmal je Bild (`_turn`), sonst rutschen die Füße.
 **Ein Figurenmodell dreht man nur mit `Pedestrian.face(yaw)`** (Weltwinkel), nie über `model.rotation.y`: Im Ladenraum ist schon der Elternknoten gedreht.
 Bilder ohne Stadt: `film_robbery.gd`, im Spiel: `film_robbery_live.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
+einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
+(`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
 
 ## Architektur in Kürze
 
