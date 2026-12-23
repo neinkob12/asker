@@ -141,7 +141,7 @@ func _cop() -> void:
 		var start := flat(cop.global_position, main.player.global_position)
 		var near := start
 		var t := 0.0
-		while t < 25.0 and near > 2.2:
+		while t < 32.0 and near > 2.2:           # am Haupthalt führt der Weg um beide Bahnsteige herum (Auftrag 63: Start hinter den Stufen)
 			if int(t * 60.0) % 30 == 0:
 				cop.go_to(NavPoints.closest_any(main.patrol.nav_map, main.player.global_position), 6.6)
 			await physics_frame
@@ -149,7 +149,7 @@ func _cop() -> void:
 			gs.health = 100.0
 			if not is_instance_valid(cop):
 				break
-			if t > 24.98:
+			if t > 31.98:
 				print("     Zustand %s, Ort %s, Ziel %s, nächster Punkt %s, wartet %s, Meta %s" % [cop.state, cop.global_position, cop.order_target, cop.agent.get_next_path_position(), cop._road_hold, cop.get_meta_list()])
 			near = minf(near, flat(cop.global_position, main.player.global_position))
 		ok(near <= 2.2, "bei (%d, %d): von %.0f m auf %.1f m in %.1f s" % [c["a"].x, c["a"].z, start, near, t])

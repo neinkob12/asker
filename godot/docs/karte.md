@@ -67,7 +67,8 @@ vollständiges Netz auf **einer** Navigationskarte mit vier Regionen (`tools/bui
 | `rail` Gleise | 2 | `RAIL_COST` 4 |
 
 - **Schlendern** sucht nur auf Ebene 1. **Wer ein Ziel hat** (`go_to`, Kampf, Flucht) sucht auf beiden (`NAV_ALL`); alles, was über `go_to` läuft
-  (Beamte, Einsatzzug, Rettungsdienst, Begleiter), kann es von selbst. Bahnsteige und die Lücken zwischen parkenden Autos sind nicht im Netz.
+  (Beamte, Einsatzzug, Rettungsdienst, Begleiter), kann es von selbst. Bahnsteige gehören seit Auftrag 63 zur Region `cross`
+  (mit Rampen und Stufen, nie über die Kante, `docs/bahn.md`); die Lücken zwischen parkenden Autos sind nicht im Netz.
 - `NavPoints.closest` = nächster Punkt auf dem **Gehweg** (Erscheinen, Schlendern), `NavPoints.closest_any` = auch auf der Fahrbahn (Ziele),
   `NavPoints.on_walk` = liegt der Punkt auf dem Gehweg? `map_get_closest_point` nie direkt: Es kennt keine Ebenen und liefert auch Fahrbahn.
 - **Übergänge** (`data/crossings.json`, `scripts/crossings.gd`): wo Fußwege der Karte Fahrbahn oder Gleise queren, dazu alle 45 m einer. Nach einer

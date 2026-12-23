@@ -235,7 +235,7 @@ func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
 	var near_cam := nose_pos.distance_to(cam_pos) < B.LIGHT_RANGE
 	light.visible = night > B.LIGHTS_ON_NIGHT and near_cam
 	if light.visible:
-		var from := nose_pos + nose_dir * 0.4 + Vector3(0, 1.0, 0)
+		var from := nose_pos + nose_dir * 0.4 + Vector3(0, 1.3, 0)
 		light.global_position = from
 		light.look_at(from + nose_dir * 10.0 + Vector3(0, -0.35, 0), Vector3.UP)
 	var mid_pos: Vector3 = track.pos_at(train.s - length * 0.5)

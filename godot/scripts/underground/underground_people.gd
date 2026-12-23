@@ -79,8 +79,10 @@ func route(entry: int, spot: Vector3, side: float, up: bool) -> PackedVector3Arr
 	if _rng.randf() < 0.75:
 		for e: Dictionary in station.data["escalators"]:
 			var et := UndergroundStation.vec(e["top"])
-			if bool(e["down"]) == (not up) and absf(station.local(et).x - btop.x) < 4.0:
-				var eb := UndergroundStation.vec(e["bottom"])
+			var eb := UndergroundStation.vec(e["bottom"])
+			# Zu diesem Block gehört, was in dieselbe Richtung hinunterführt. Oben liegen beide Blöcke nur vier Meter auseinander: Nach dem
+			# Abstand allein nahm jeder Dritte die Rolltreppe des anderen Blocks und wollte dann durch die Wand (Auftrag 63).
+			if bool(e["down"]) == (not up) and signf(station.local(eb).x - station.local(et).x) == signf(bfoot.x - btop.x):
 				var d := UndergroundStation.vec(e["dir"])
 				pts.append(et - d * 1.5)
 				pts.append(et - d * 0.2)
@@ -165,8 +167,21 @@ func _start_leg(r: Dictionary) -> void:
 	var legs: Array = r["legs"]
 	if legs.is_empty():
 		return
-	(r["ped"] as Pedestrian).walk_path(legs.pop_front(), float(r["speed"]))
+	r["leg"] = legs.pop_front()
+	(r["ped"] as Pedestrian).walk_path(r["leg"], float(r["speed"]))
 	r["t"] = 0.0
+
+
+## Ein Auftrag endet nach 30 Sekunden von selbst, auch mitten auf der Treppe (wenn unten jemand im Weg stand). Dann geht es auf demselben
+## Stück weiter; vorher galt die Person als angekommen und wartete auf der Treppe (Auftrag 63).
+func _resume_leg(r: Dictionary) -> bool:
+	var ped: Pedestrian = r["ped"]
+	var leg: PackedVector3Array = r.get("leg", PackedVector3Array())
+	if ped.path_i >= leg.size() or leg[leg.size() - 1].distance_to(ped.global_position) < 1.0:
+		return false
+	r["leg"] = leg.slice(ped.path_i)
+	ped.walk_path(r["leg"], float(r["speed"]))
+	return true
 
 
 ## Jemanden losschicken. `how`: "wait" steht schon da, "down" kommt von der Straße, "up" war gerade am Bahnsteig.
@@ -245,7 +260,9 @@ func tick(delta: float, active: bool) -> void:
 				r["t"] = waited
 			continue
 		if ped.state != Pedestrian.State.ORDER:
-			if (r["legs"] as Array).is_empty():
+			if _resume_leg(r):
+				pass
+			elif (r["legs"] as Array).is_empty():
 				if r["mode"] == "down":
 					stats["down"] += 1
 					_wait(r)

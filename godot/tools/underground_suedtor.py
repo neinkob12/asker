@@ -30,7 +30,7 @@ FAST = "--schnell" in sys.argv
 STREET = square.CURB
 HALL, HALL_TOP = -5.2, -1.0               # Boden und Decke der Zwischenebene
 PLAT = -14.6                              # Bahnsteig: tief, damit die Rolltreppen lang durch einen Schacht führen
-RAIL, PIT = PLAT - 0.3, PLAT - 1.2        # Schienenkopf (30 cm tiefer: Türhöhe der Bahn, data/transit_layout.json), Wanne
+RAIL, PIT = PLAT - 0.555, PLAT - 1.2      # Schienenkopf (wie oben an der Haltestelle: Türhöhe der Bahn, docs/bahn.md), Wanne
 SLAB = PLAT + 5.05                        # Decke über dem niedrigen Teil des Bahnsteigs; darüber ist alles massiv bis zur Halle
 VAULT = -1.6                              # Decke über dem offenen Nordteil des Bahnsteigs
 PASS = 2.6                                # lichte Höhe der Gänge; niedrig, damit man die Stadt nur von der Treppe aus sieht
@@ -580,6 +580,8 @@ for s in (-1, 1):
         k.bar(S.p3(B0, (PIT + RAIL - 0.16) / 2, v), S.p3(B1, (PIT + RAIL - 0.16) / 2, v), 0.52, RAIL - 0.16 - PIT, TRACK, CONC_D, res=0.25)
         k.bar(S.p3(B0, RAIL - 0.08, v), S.p3(B1, RAIL - 0.08, v), 0.07, 0.16, METAL, lin(120, 112, 104), res=0.4)
         k.hull([S.p3(u, y, v + w) for u in (B0, B1) for y in (PIT - 0.1, RAIL - 0.05) for w in (-0.26, 0.26)])
+    # Rinne zwischen Bahnsteig und Schiene: 65 cm, schmaler als der Spieler. Er verkeilte sich darin und kam nicht mehr heraus.
+    k.hull([S.p3(u, y, s * v) for u in (P0, P1) for y in (PIT - 0.1, RAIL - 0.05) for v in (EDGE - 0.02, TRACK_V - 0.7)])
     # Wand gegenüber
     p, q = ((B0, -SIDE), (B1, -SIDE)) if s < 0 else ((B1, SIDE), (B0, SIDE))
     for a, b, top in ((B0, NORTH, SLAB), (NORTH, B1, VAULT)):

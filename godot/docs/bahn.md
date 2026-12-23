@@ -18,7 +18,11 @@ steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tr
 | `tools/build_transit.py` | baut Bahn, Bus, Türblätter, Balg, Rad aus Grundformen → `assets/vehicles/*.glb` und `data/transit_layout.json` |
 | `scripts/life/tram/tram_system.gd` | verbindet alles mit dem Spiel: Hindernis-Abfragen, Tafel, Ereignisse, Dienste |
 | `scripts/life/tram/tram_passengers.gd` | Fahrgäste am Bahnsteig: Wartende, Aussteigen, Einsteigen, Flucht (Abschnitt „Fahrgäste“) |
-| `tools/check_tram.gd` | Prüfung ohne Bild (99 Prüfungen) |
+| `scripts/life/tram/tram_boards.gd` | Abfahrtstafeln an den Bahnsteigen, dazu die unsichtbare Schräge über den Stufen (Abschnitt „Bahnsteige und Tafeln“) |
+| `tools/stops.py` | baut die Haltestellen: Bahnsteig, Rampen, Stufen, Geländer, Wartehäuschen (läuft in `build_world.py`) |
+| `tools/check_tram.gd` | Prüfung ohne Bild |
+| `tools/check_stops.gd` | Prüfung der Bahnsteige und Tafeln (`--nur=masse,wege,leute,tafeln`) |
+| `tools/shot_stops.gd` | Bilder von Haltestelle, Bahn und Tafel ohne die Stadt, in Sekunden (`--halte=1 --blicke=kante,tafel,… [--nacht=1]`) |
 | `tools/check_transit_ride.gd` | Prüfung Einsteigen und Mitfahren, Bahn und Bus (`--nur=bahn\|bus\|rand\|faelle\|halte\|bord`) |
 | `tools/shot_transit_ride.gd` | Bilder vom Mitfahren im echten Spiel |
 | `tools/shot_transit.gd` | Bilder von Bahn und Bus ohne die Stadt (Türen, innen, Nacht, Vollwerbung) |
@@ -73,8 +77,6 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
 - `LINES`: je Linie `[Nummer, Ziel Richtung Gleis 0, Ziel Richtung Gleis 1]`. Die Linien wechseln sich ab. Die Tafel liest diese
   Liste; das Gleis 0 läuft nach Westen, das Gleis 1 nach Osten.
 - `VMAX`, `ACCEL`, `BRAKE`, `JERK`: Fahrverhalten. `DWELL_MIN/MAX`, `DOOR_*`: Halt und Türen.
-- `STOP_NAME` und `BOARD_PREFIX` gehören zur Welt (`world_builder.gd`, Text der Tafel „5  Südtor …“); ändert sich der Text dort, hier
-  nachziehen, sonst findet das System die Tafeln nicht.
 - Wagen: `WAGONS` (zwei Wagen = 58,5 m; ein Wagen hat 29 m und passt auch an den Bahnsteig, dann `train_length` in `build_tram.py`
   anpassen), `COUPLER_GAP`.
 
@@ -131,11 +133,24 @@ keine Fahrgäste, `--passengers=0` schaltet nur sie ab; `system.passengers_count
 
 ## Welt
 
-Beim Start nimmt das System den Knoten `Stadtbahn` der Welt (nur die drei Wagenteile) heraus; Haltestelle, Bahnsteige, Fahrdraht und
-Tafeln bleiben. Die Abfahrtstafel (`Label3D` mit Text „5  Südtor …“) bekommt jede Sekunde den neuen Text: je Tafelseite die nächsten
-zwei Halte ihres Gleises. „sofort“ unter 30 s oder wenn ein Zug am Bahnsteig steht, sonst aufgerundete Minuten. Die Zeiten kommen
-aus einer Voraussage für Züge unterwegs und aus dem Fahrplan für Züge, die noch nicht eingefahren sind (Fahrzeit aus einer
-Probefahrt beim Start).
+Beim Start nimmt das System den Knoten `Stadtbahn` der Welt (nur die drei Wagenteile) heraus; Haltestelle, Bahnsteige und Fahrdraht bleiben.
+
+## Bahnsteige und Tafeln (Auftrag 63)
+
+- **Höhe:** Der Bahnsteig liegt 0,60 m über der Straße (`PLATFORM_TOP` in `tools/stops.py`), das sind gemessen 0,61 bis 0,62 m über dem Boden im
+  Gleis und 0,555 m über der Schiene. Das Gleis selbst bleibt auf Straßenhöhe, damit Kreisel und Übergänge eben sind. Vorher waren es 0,28 m.
+- **Hinauf:** Rampe an beiden Enden (4,6 m, wo der Gehweg kürzer ist, weniger, mindestens 2,4 m), hinten zwei Stufen, überall wo Platz ist, sonst
+  Geländer. Über den Stufen liegt eine unsichtbare Schräge (`Boards.build_stair_ramps`): An den echten Kanten blieben Leute hängen. Aus dem
+  Gleis kommt man mit einem Sprung (Leertaste) oder über die Rampe.
+- **Bahn:** Der Wagenkasten sitzt 0,30 m höher als zuvor (`LIFT` in `build_transit.py`), Fahrgestelle und Stromabnehmer bleiben. Boden und Bahnsteig
+  liegen 5 mm auseinander. **Wer `PLATFORM_TOP` ändert, ändert `LIFT` mit**, dazu `STOP_TOP` in `scripts/feel/touch.gd`.
+- **Wegenetz:** Bahnsteige, Rampen und Stufen gehören zur Region `cross` (`decks()` in `build_street_net.py`): Wer ein Ziel hat, kommt hinauf,
+  Spaziergänger nicht. Verbunden ist nur an Rampenfuß und Stufen, nie über die Kante.
+- **Tafeln:** eine je Bahnsteig, quer darüber an einem Mast, von beiden Enden lesbar, gelb auf Schwarz: Linie, Ziel, Minuten der nächsten
+  `BOARD_ROWS` (3) Bahnen. „Sofort“ steht da unter `BOARD_NOW` Sekunden oder wenn eine Bahn hält, sonst aufgerundete Minuten. Die Zeiten kommen aus
+  der Voraussage für fahrende Züge und aus dem Fahrplan für die übrigen. Den Platz hält `placement["stops"]["displays"]` frei, die Höhe misst ein
+  Strahl. Nachts leuchtet die Schrift heller (`BOARD_NIGHT_GAIN`). Weiter als `BOARD_RANGE` rechnet und schreibt keine Tafel, gezeichnet wird
+  nur die Seite, die man sieht.
 
 ## Bild und Ton
 
@@ -195,6 +210,9 @@ hinaus und geht am nächsten Halt wieder hinaus. Das gilt für Bahn und Bus glei
 Prüft Gleisdaten, 15 Minuten Betrieb im Zeitraffer (54 000 Schritte in unter 10 s), Tafel gegen echte Ankünfte, dichten Verkehr,
 Hindernisse (Auto, Spieler, Passant, Sprung vor den Zug), `blocked_in`, `tracks`, `--tram=0`.
 
+`tools/check_stops.gd` (Auftrag 63) misst alle acht Bahnsteige: Höhe der Kante, Wagenboden, ebene Übergänge, Stufen und Rampen mit den echten
+Tasten, Sprung aus dem Gleis, Wegenetz und eine Person mit Ziel, Tafeln gegen die Simulation. Die vier Teile (`--nur=`) laufen auch nebeneinander.
+
 ## Bekannte Grenzen
 
 - Der Takt läuft in Echtzeit-Sekunden, unabhängig von der Spieluhr (die Uhr beeinflusst nur Tag- und Nachttakt und das Licht).
@@ -202,7 +220,8 @@ Hindernisse (Auto, Spieler, Passant, Sprung vor den Zug), `blocked_in`, `tracks`
 - Fährt der Spieler nicht mit, verschwinden Züge im Auslauf hinter dem Kartenrand.
 - Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch, Schüsse und Schläge treffen sie nicht. Die Waffe steckt an Bord weg.
 - Es gibt keine Fahrkarten und keine Kontrolle.
-- Die Bahnsteige liegen **nicht im Navigationsnetz** (Gehende dort wären zur Straße abgebogen). Die Fahrgäste gehen deshalb eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Die Rampen selbst und was hinter den zwei Ausgängen je Bahnsteig liegt, sind nicht nachgemessen.
+- Auf den Bahnsteig führt das Navigationsnetz nur Leute mit Ziel (Ebene 2, seit Auftrag 63). Die Fahrgäste gehen weiter eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Was hinter den zwei Ausgängen je Bahnsteig liegt, ist nicht nachgemessen.
+- Am Alten Hafen (Gleis 0) ragt eine Hausecke rund 10 cm über den hinteren Rand des Bahnsteigs; das war schon vorher so, die Rampe ist dort kürzer.
 - Aussteigende, die am Ausgang noch im Bild sind, bleiben als Passanten, bis sie außer Sicht oder weit weg sind; wer den Bahnsteig nie verlässt, weil der Spieler zusieht, bleibt also stehen oder spaziert.
 - Hindernisse unter 1,45 m Abstand zur Gleisachse zählen; wer genau an der Bahnsteigkante steht (ab 1,62 m), wird nicht erkannt.
 - Der Spielstand speichert keine Züge: nach dem Laden läuft der Fahrplan neu an.

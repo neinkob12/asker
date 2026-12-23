@@ -1542,7 +1542,8 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     placement["water"] = [[round(v, 2) for xy in list(p.exterior.coords)[:-1] for v in xy]
                           for p in (to_poly(w) for w in data["water"])]
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
-                          "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"], "names": stops["names"]}
+                          "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"], "names": stops["names"],
+                          "aprons": stops["aprons"], "stairs": stops["stairs"], "displays": stops["displays"]}
     return placement
 
 
@@ -1560,7 +1561,9 @@ def main():
     data["green"] += riverside.lawns(data, AREA, to_poly)          # Wiesenstreifen am Rhein
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
-    stop_nodes, stops = build_stops(data["roads"], walk, bounds)
+    # Rampen und Stufen der Bahnsteige reichen auf den Gehweg, aber nie in ein Haus
+    houses = unary_union([to_poly(b).buffer(0.3) for b in data["buildings"]])
+    stop_nodes, stops = build_stops(data["roads"], walk.difference(houses), bounds)
     size = Writer().write(OUT_ASSETS / "stops.glb", stop_nodes, separate="all")
     print(f"  stops.glb {size / 1024:.0f} KB, Bahnsteige {len(stops['platforms'])}, Masten {len(stops['masts'])}")
     print("Haeuser")
@@ -1569,7 +1572,7 @@ def main():
     building_polys = [p for p in building_polys if not p.is_empty and p.area >= 4]
     build_far(data, building_polys)
     print("Begehbare Flaeche")
-    blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"]]
+    blocked = unary_union([Polygon(list(zip(p[0::2], p[1::2]))).buffer(0.25) for p in stops["platforms"] + stops["aprons"]]
                           + [Point(x, y).buffer(r + 0.1) for x, y, r in stops["taken"]])
     # Platz und Wahrzeichen (square.py): eigene Modelle mit festen Körpern
     solids = []
@@ -1620,7 +1623,7 @@ def main():
     streets = unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(r["width"] / 2 + 7.5)
                            for r in data["roads"] if r["class"] != "rail"]
                           + [to_poly(g).buffer(1.0) for g in data["green"]]
-                          + [Polygon(list(zip(p[0::2], p[1::2]))).buffer(12) for p in stops["platforms"]]
+                          + [Polygon(list(zip(p[0::2], p[1::2]))).buffer(12) for p in stops["platforms"] + stops["aprons"]]
                           + [box(-60.0, -100.0, 50.0, 60.0), box(*CHURCH_SQUARE)])
     build_walkable(walk.intersection(streets), unary_union(building_polys + [solid_burg]), unary_union([blocked] + trunks), 20.0)
     print("Pruefung")

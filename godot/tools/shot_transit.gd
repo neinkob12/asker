@@ -77,9 +77,9 @@ func _run() -> void:
 		_slab(Vector3(3.2, 0.02, 160), Vector3(0, 0.0, 20), Color(0.36, 0.33, 0.30))
 		for sx in [-0.72, 0.72]:
 			_slab(Vector3(0.07, 0.05, 160), Vector3(sx, 0.02, 20), Color(0.5, 0.5, 0.52))
-		_slab(Vector3(2.6, 0.28, 64), Vector3(1.62 + 1.3, 0.14, 30), Color(0.55, 0.55, 0.55))
-		_slab(Vector3(0.1, 0.02, 64), Vector3(1.75, 0.29, 30), Color(0.25, 0.26, 0.28))
-		_slab(Vector3(0.3, 0.01, 64), Vector3(2.35, 0.285, 30), Color(0.62, 0.48, 0.25))
+		_slab(Vector3(2.6, 0.60, 64), Vector3(1.62 + 1.3, 0.30, 30), Color(0.55, 0.55, 0.55))
+		_slab(Vector3(0.1, 0.02, 64), Vector3(1.75, 0.61, 30), Color(0.25, 0.26, 0.28))
+		_slab(Vector3(0.3, 0.01, 64), Vector3(2.35, 0.605, 30), Color(0.62, 0.48, 0.25))
 		_slab(Vector3(0.03, 0.03, 160), Vector3(0, 5.51, 20), Color(0.05, 0.05, 0.05))
 	else:
 		_slab(Vector3(6, 0.14, 80), Vector3(1.45 + 3.0, 0.07, 10), Color(0.6, 0.58, 0.55))
