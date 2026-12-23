@@ -15,6 +15,16 @@ const SPECS := {
 	"light": {"mass": 0.4, "friction": 0.6, "bounce": 0.05, "shrink": 0.95, "damp": 1.2},
 	"can": {"mass": 0.12, "friction": 0.4, "bounce": 0.35, "shrink": 0.95, "damp": 0.35},
 	"bottle": {"mass": 0.45, "friction": 0.35, "bounce": 0.25, "shrink": 0.95, "damp": 0.3},
+	# Auftrag 63: was ein Auto vor sich herschiebt (`FindsChunks.KNOCK`); Körper werden sie nur kurz vor dem Wagen (`ObstaclesSystem`)
+	"container": {"mass": 120.0, "friction": 0.5, "bounce": 0.02, "shrink": 0.96, "damp": 0.5},
+	"barrier": {"mass": 16.0, "friction": 0.6, "bounce": 0.1, "shrink": 0.96, "damp": 0.4},
+	"sofa": {"mass": 45.0, "friction": 0.8, "bounce": 0.02, "shrink": 0.95, "damp": 0.8},
+	"mattress": {"mass": 15.0, "friction": 0.8, "bounce": 0.02, "shrink": 0.9, "damp": 1.0},
+	"shelf": {"mass": 25.0, "friction": 0.6, "bounce": 0.05, "shrink": 0.92, "damp": 0.5},
+	"cart": {"mass": 18.0, "friction": 0.25, "bounce": 0.1, "shrink": 0.9, "damp": 0.3},
+	"chairs": {"mass": 14.0, "friction": 0.6, "bounce": 0.05, "shrink": 0.92, "damp": 0.6},
+	"board": {"mass": 9.0, "friction": 0.6, "bounce": 0.05, "shrink": 0.92, "damp": 0.6},
+	"parasol": {"mass": 22.0, "friction": 0.6, "bounce": 0.02, "shrink": 0.9, "damp": 0.5},
 }
 
 var chunks: FindsChunks
@@ -167,7 +177,7 @@ func _shape(key: String, kind: String) -> Array:
 ## Aus der Instanz im Netz wird ein schlafender Körper an genau derselben Stelle.
 func spawn(c: Vector2i, m: Dictionary) -> PhysProps.PropBody:
 	var key: String = m["key"]
-	var kind: String = FindsChunks.REACTIVE[key]
+	var kind: String = FindsChunks.REACTIVE.get(key, FindsChunks.KNOCK.get(key, "light"))
 	var spec: Dictionary = SPECS[kind]
 	var info := _shape(key, kind)
 	var b := PhysProps.PropBody.new()
@@ -203,7 +213,7 @@ func spawn(c: Vector2i, m: Dictionary) -> PhysProps.PropBody:
 	var xf: Transform3D = m["xf"]
 	var sc := xf.basis.get_scale()
 	mi.scale = sc
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind in ["sack", "carton"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind in ["sack", "carton"] or FindsChunks.KNOCK.has(key) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(mi)
 	b.add_to_group("physprops")
 	add_child(b)

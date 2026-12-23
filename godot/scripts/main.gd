@@ -61,6 +61,7 @@ const SYSTEMS := [
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
 	["underground", "res://scripts/underground/underground_system.gd"],   # U-Bahn-Station unter dem Platz (Auftrag 62)
+	["obstacles", "res://scripts/obstacles/obstacles_system.gd"],  # Nichts ist Luft: Räder klauen und umfahren, Masten brechen, Leute gehen außen herum (Auftrag 63)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]
 const TIPS := [

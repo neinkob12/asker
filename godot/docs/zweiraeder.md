@@ -8,7 +8,7 @@ als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad triff
 
 | Was | Wie | Folge |
 | --- | --- | --- |
-| Vom Rad holen | Fahrer ansehen (bis 3,4 m), **E** („E  Runterziehen“) | Fahrer fällt, Rad rutscht und kippt; Verbrechen `assault` |
+| Vom Rad holen | in seine Richtung stehen (bis 3,8 m), **E** („E  Runterziehen“) | Fahrer fällt, Rad rutscht und kippt; Verbrechen `assault` |
 | Schlagen | linke Maustaste auf den Fahrer | 70 % werfen ihn ab (`PUNCH_KNOCKDOWN_CHANCE`), sonst wackelt er und wird langsamer |
 | Erschießen | Pistole auf den Fahrer | Kopf ×2,6, Rumpf ×1, Rad unten: fällt zu 80 %, kaum Schaden; Blut wie bei Passanten; Tod = Verbrechen `kill` |
 | Rammen | Spielerauto trifft ein Zweirad (ab `RAM_SPEED` des Verkehrs) | Fahrer fliegt mit dem Schwung des Autos; ab 16 m/s Annäherung tot |
@@ -17,6 +17,8 @@ als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad triff
 
 Testmenü (F2), Gruppe „Zweiräder“: „Radfahrer vor dir erzeugen“, „Roller-Fahrer vor dir erzeugen“, „Nächsten Fahrer vom Rad werfen“
 und der Ort „Zum nächsten Radfahrer“. Start ohne das System: `-- --riders=0` oder `-- --systems=…` ohne `riders`.
+
+Abgestellte Räder, E-Roller, Mopeds und Motorräder klauen („E  … klauen“, Auftrag 63): `docs/hindernisse.md`.
 
 ## Motorrad und neue Modelle (22.12.2026)
 

@@ -26,6 +26,8 @@ var age := 0.0
 var spin := 0.0                         # Raddrehung (rad/s), klingt ab
 var side := 1.0                         # Seite, auf die es gekippt ist (+1: rechte Seite oben)
 var is_settled := false
+var tips := false                       # ein angestoßenes Rad: kippt von selbst um
+var parked := false                     # steht noch schlafend an seinem Platz und wartet auf den Stoß eines Autos (`stand`)
 var rest_time := 0.0
 var _wheel_r := 0.34
 var _last_impact_ms := 0
@@ -38,13 +40,13 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	kind = kind_name
 	two = model
 	side = tumble_side
-	name = "Gestuerztes%s" % {"bike": "Rad", "motorbike": "Motorrad"}.get(kind, "Roller")
+	name = "Gestuerztes%s" % {"bike": "Rad", "motorbike": "Motorrad", "moped": "Moped"}.get(kind, "Roller")
 	add_to_group("physprops")
 	add_to_group("road_obstacles")
 	add_to_group("fallen_bikes")
 	collision_layer = LAYER
 	collision_mask = MASK
-	mass = float({"bike": RidersBalance.BIKE_MASS, "motorbike": RidersBalance.MOTORBIKE_MASS}.get(kind, RidersBalance.SCOOTER_MASS))
+	mass = float({"bike": RidersBalance.BIKE_MASS, "motorbike": RidersBalance.MOTORBIKE_MASS, "moped": RidersBalance.MOPED_MASS}.get(kind, RidersBalance.SCOOTER_MASS))
 	linear_damp = RidersBalance.BIKE_LINEAR_DAMP
 	angular_damp = RidersBalance.BIKE_ANGULAR_DAMP
 	continuous_cd = true
@@ -58,7 +60,7 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	# Rahmen und Räder als dünne hohe Platte (x schmal, y hoch, z lang); Lenker und Sattel als schmale Balken oben
 	var plate := CollisionShape3D.new()
 	var pb := BoxShape3D.new()
-	pb.size = Vector3(0.14, 0.78, 1.5) if kind == "bike" else (Vector3(0.3, 0.72, 1.9) if kind == "motorbike" else Vector3(0.14, 0.72, 1.2))
+	pb.size = Vector3(0.14, 0.78, 1.5) if kind == "bike" else (Vector3(0.3, 0.72, 1.9 if kind == "motorbike" else 1.6) if kind in ["motorbike", "moped"] else Vector3(0.14, 0.72, 1.2))
 	plate.shape = pb
 	plate.position = Vector3(0, pb.size.y * 0.5, 0)
 	add_child(plate)
@@ -87,6 +89,17 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 	_prev_v = linear_velocity
 
 
+## Als stehendes (oder liegendes) Rad ohne Fahrer, das schläft, bis ein Fahrzeug es trifft (Auftrag 63, `ObstaclesSystem`): Anders als nach
+## einem Abwurf sieht es Fahrzeuge und andere Gegenstände.
+func stand(model: TwoWheeler, kind_name: String, xf: Transform3D) -> void:
+	setup(model, kind_name, xf, Vector3.ZERO, 0.0)
+	collision_mask = 1 | 4 | LAYER
+	parked = true
+	remove_from_group("road_obstacles")
+	global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, 0.012, 0))
+	sleeping = true
+
+
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.linear_velocity.length() > MAX_SPEED:
 		state.linear_velocity = state.linear_velocity.normalized() * MAX_SPEED
@@ -97,6 +110,22 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func _physics_process(delta: float) -> void:
 	if is_settled:
 		return
+	if parked:
+		if sleeping or (linear_velocity.length() < 0.25 and angular_velocity.length() < 0.4):
+			return
+		parked = false
+		side = 1.0 if linear_velocity.dot(global_transform.basis.x) < 0.0 else -1.0
+		add_to_group("road_obstacles")
+		tips = true
+	if tips and age < 8.0 and global_transform.basis.y.y > 0.45:
+		# niemand hält es mehr: Es kippt dorthin, wohin es schon neigt, statt auf seiner schmalen Kante weiterzurollen
+		var ax := -global_transform.basis.z
+		var lean := global_transform.basis.x.y
+		var to := signf(lean) if absf(lean) > 0.05 else side        # +1: die rechte Seite steigt, es fällt nach links
+		var turning := angular_velocity.dot(ax) * -to
+		if turning < 3.0:
+			sleeping = false
+			angular_velocity -= ax * to * (3.0 - turning)        # auf einmal: Kleine Schritte schluckt der Kontakt am Boden
 	age += delta
 	var v := linear_velocity
 	var still := v.length() < RidersBalance.BIKE_SETTLE_SPEED and angular_velocity.length() < 0.35

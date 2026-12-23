@@ -100,3 +100,11 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 ## Berichte
 
 (je Session ein Absatz)
+
+**B „Zweiräder und Hindernisse“** (`godot/docs/hindernisse.md`, Prüfung `check_obstacles`): Neues System `obstacles`.
+*Klauen:* Alle abgestellten Räder, E-Roller und Mopeds am Straßenrand waren nur feste Bilder. Jetzt steht „E … klauen“ da, E steigt auf, Zeugen melden den Diebstahl; das Moped ist als neue Art
+fahrbar (45 km/h). Fahrer im Verkehr holt E herunter, ohne genaues Zielen. *Nichts ist Luft:* Räder und Mopeds fallen vor dem Auto um und fliegen weg, Container und Gitter werden
+weggestoßen, Straßenschilder hatten gar keinen Körper und haben jetzt einen. Laternen, Eimer, Briefkästen und Schilder halten ein langsames Auto auf und brechen bei hohem Tempo ab. Leute gehen um alles herum.
+*Poller vor dem Tor:* Die Reihe fehlte in den Daten und steht jetzt. *Nicht nachgestellt:* dass ein Auto durch eine Laterne fährt; im alten Stand hatten alle 520 Laternen einen Körper.
+*Offen:* Im Kampf weichen Leute den Dingen nicht aus; Verkehrsautos stoßen nichts auf dem Gehweg um; abgebrochene Masten stehen nach dem Laden wieder.
+Gesehen nur als Standbilder, Klang und Fahrgefühl des Mopeds hat niemand gehört oder gefahren.

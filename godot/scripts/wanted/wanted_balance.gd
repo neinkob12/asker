@@ -34,6 +34,7 @@ const CRIMES := {
 	"run_over": {"points": 22.0, "attention": 55.0, "text": "Jemand wurde überfahren"},
 	"robbery": {"points": 40.0, "attention": 85.0, "text": "Überfall"},
 	"car_theft": {"points": 12.0, "attention": 35.0, "text": "Autodiebstahl"},
+	"bike_theft": {"points": 7.0, "attention": 18.0, "text": "Fahrraddiebstahl"},      # Auftrag 63: Rad, Roller, Moped
 	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
 	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
 	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},

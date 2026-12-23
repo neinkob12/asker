@@ -10,10 +10,11 @@ extends Node
 
 signal mounted_changed(wheeler: TwoWheeler)
 
-const BIKES_NEAR_SPAWN := 6          # so viele feste Fahrräder nahe dem Start werden fahrbar
+const BIKES_NEAR_SPAWN := 10         # so viele feste Fahrräder werden fahrbar, die nächsten zuerst (Auftrag 63: alle zehn der Karte)
 const SCOOTERS := 4                  # Roller daneben
 const MOTORBIKES := 3                # und Motorräder
 const MOTOR_PAINTS := [Color(0.55, 0.07, 0.05), Color(0.09, 0.1, 0.12), Color(0.16, 0.3, 0.24)]
+const GRAB_SPEED := 2.5               # m/s: langsamer rutscht ein umgefallenes Rad schon zum Aufheben
 const MOTOR_GEARS := [11.0, 17.5, 24.0, 32.0]      # m/s, bis zu denen ein Gang reicht (nur Klang)
 const MOUNT_RANGE := 2.3
 const MOUNT_CONE := 0.3              # cos des halben Winkels, in dem man hinsehen muss (nah dran geht es immer)
@@ -28,6 +29,7 @@ var hud: Node
 var wheelers: Array[TwoWheeler] = []
 var mounted: TwoWheeler = null
 var hint := ""
+var parked: Object                       # abgestellte Räder am Straßenrand (`nearest`, `take`), gesetzt vom System `obstacles`
 var rider_look: Dictionary = {}
 var cam: Camera3D
 var _rig: Node3D
@@ -142,7 +144,7 @@ func adopt(w: TwoWheeler, t: Transform3D, side: float) -> void:
 	w.global_transform = t
 	w.clear_rider()
 	w.collision_layer = 4
-	w.collision_mask = 1 | 4 | 8
+	w.collision_mask = TwoWheeler.MASK
 	w.add_to_group("twowheelers")
 	w.process_mode = Node.PROCESS_MODE_INHERIT
 	w.set_physics_process(true)
@@ -200,7 +202,7 @@ func _free_for(t: Transform3D, size: Vector3) -> bool:
 	box.size = size
 	q.shape = box
 	q.transform = Transform3D(t.basis, t.origin + Vector3(0, 0.6, 0.1))
-	q.collision_mask = 1 | 4 | 8
+	q.collision_mask = TwoWheeler.MASK
 	if not space.intersect_shape(q, 1).is_empty():
 		return false
 	# fester Boden darunter (Bordstein, Gehweg), kein Loch und keine Gleise
@@ -237,9 +239,84 @@ func _unhandled_input(event: InputEvent) -> void:
 				shift_gear(d)
 		return
 	if event.is_action_pressed("interact") and hint != "" and player.active and player.can_act():
-		var w := nearest_mountable()
-		if w != null:
-			mount(w)
+		use(reachable())
+
+
+## Was E zu Fuß gerade nehmen würde (Auftrag 63): ein fahrbares Rad, ein abgestelltes am Straßenrand (`parked`, System `obstacles`), ein
+## gerade umgefallenes oder ein Fahrer, der vorbeifährt. {"what", "node" oder "parked", "hint"}, leer = nichts in Reichweite.
+func reachable() -> Dictionary:
+	if player == null or not player.active:
+		return {}
+	var out := {}
+	var best := INF
+	var w := nearest_mountable()
+	if w != null:
+		best = _flat_dist(w.global_position)
+		out = {"what": "wheeler", "node": w, "hint": "E  Aufsteigen" if w.has_meta("own") else "E  %s klauen" % w.spec["title"]}
+	if parked != null and is_instance_valid(parked):
+		var p: Dictionary = parked.nearest(player, MOUNT_RANGE, MOUNT_CONE)
+		if not p.is_empty() and float(p["d"]) < best:
+			best = float(p["d"])
+			out = {"what": "parked", "parked": p, "hint": "E  %s klauen" % TwoWheeler.SPECS[p["kind"]]["title"]}
+	for n in get_tree().get_nodes_in_group("fallen_bikes"):
+		var b := n as FallenBike
+		if b == null or b.is_settled or b.parked or b.linear_velocity.length() > GRAB_SPEED or b.age < 0.35 or not in_reach(b.global_position):
+			continue
+		if _flat_dist(b.global_position) < best:
+			best = _flat_dist(b.global_position)
+			out = {"what": "fallen", "node": b, "hint": "E  Aufsteigen"}
+	if out.is_empty():
+		var h := get_tree().get_first_node_in_group("riders_handler")
+		if h != null and h.has_method("rider_in_reach"):
+			var body: Node = h.call("rider_in_reach", player)
+			if body != null:
+				return {"what": "rider", "node": body, "handler": h, "hint": String(h.call("hint_for", body, player))}
+	return out
+
+
+func _flat_dist(p: Vector3) -> float:
+	return Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length()
+
+
+func in_reach(p: Vector3) -> bool:
+	var to := p - player.global_position
+	if absf(to.y) > 1.5:
+		return false
+	to.y = 0.0
+	var d := to.length()
+	var fwd := -player.global_transform.basis.z
+	return d <= MOUNT_RANGE and (d <= 1.1 or Vector3(fwd.x, 0, fwd.z).normalized().dot(to / d) >= MOUNT_CONE)
+
+
+func use(t: Dictionary) -> void:
+	match String(t.get("what", "")):
+		"wheeler":
+			_take(t["node"])
+		"parked":
+			var w: TwoWheeler = parked.take(t["parked"])
+			if w != null:
+				_take(w)
+		"fallen":
+			var b: FallenBike = t["node"]
+			var two := b.two
+			b.is_settled = true
+			b.settled.emit(b)
+			if two != null and wheelers.has(two):
+				_take(two)
+		"rider":
+			(t["handler"] as Node).call("pull_rider", t["node"], player)
+
+
+## Aufsteigen. Ein fremdes Rad ist Diebstahl: Wer es sieht, meldet es (Ereignis `crime` `bike_theft`), danach gehört es dir.
+func _take(w: TwoWheeler) -> void:
+	var stolen := not w.has_meta("own")
+	mount(w)
+	if mounted != w:
+		return
+	w.set_meta("own", true)
+	if stolen:
+		Events.send("bike_stolen", {"bike": w, "kind": w.kind, "pos": w.global_position})
+		Events.send("crime", {"kind": "bike_theft", "pos": w.global_position, "severity": 20})
 
 
 func nearest_mountable() -> TwoWheeler:
@@ -336,7 +413,7 @@ func find_free_spot(w: TwoWheeler) -> Vector3:
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = cap
 		q.transform = Transform3D(Basis.IDENTITY, ground + Vector3(0, 0.95, 0))
-		q.collision_mask = 1 | 4 | 8
+		q.collision_mask = TwoWheeler.MASK
 		q.exclude = [w.get_rid(), player.get_rid()]
 		if space.intersect_shape(q, 1).is_empty():
 			return ground
@@ -416,9 +493,7 @@ func _physics_process(delta: float) -> void:
 	# zu Fuß: in der Nähe eines Zweirads den Hinweis zeigen (nur, wenn nichts anderes anvisiert ist)
 	hint = ""
 	if player != null and player.active and player.can_act() and player.focus_target == null and not main.menus.is_open():
-		var w := nearest_mountable()
-		if w != null:
-			hint = "E  Aufsteigen"
+		hint = String(reachable().get("hint", ""))
 
 
 ## Schaltet das Rad des Spielers um d Gänge (±1). Gibt den neuen Gang zurück, 0 ohne Fahrrad.
@@ -600,7 +675,7 @@ func _place_camera(delta: float) -> void:
 func _start_hum(w: TwoWheeler) -> void:
 	_stop_hum()
 	_hum = AudioStreamPlayer.new()
-	_hum.stream = _motor_loop() if w.kind == "motorbike" else _make_loop(w.kind)
+	_hum.stream = _motor_loop() if w.kind in ["motorbike", "moped"] else _make_loop(w.kind)
 	_hum.volume_db = -60.0
 	_hum.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
 	add_child(_hum)
@@ -621,7 +696,11 @@ func _update_hum(w: TwoWheeler) -> void:
 	if not Sfx.enabled:
 		_hum.volume_db = -80.0
 		return
-	if w.kind == "motorbike":
+	if w.kind == "moped":
+		# Automatik: gleich hoch, dann fast gleichbleibend, dünner und höher als das Motorrad
+		_hum.pitch_scale = lerpf(_hum.pitch_scale, 1.35 + 0.75 * maxf(w.input_throttle, 0.0) * minf(w.speed / 3.0, 1.0) + 0.45 * k, 0.12)
+		_hum.volume_db = lerpf(_hum.volume_db, -24.0 + 5.0 * maxf(w.input_throttle, 0.0), 0.25)
+	elif w.kind == "motorbike":
 		# Drehzahl aus gedachten Gängen: steigt im Gang, fällt beim Hochschalten
 		var low := 0.0
 		var rpm := 1.0

@@ -582,6 +582,9 @@ Gebaut mit `tools/build_facades.py` nach `build_world.py`, der alte Stand liegt 
 **`build_facades.py --alles` läuft nach `build_shops.py`, danach noch einmal `--import`** (ohne `--alles` nur die Probe an zwei Straßen). Reihenfolge der Tafelwerte in Python und Shader gleich halten, Prüfung `check_facades`.
 Auftrag 63 (Godot: fünf Sessions nach dem Probespielen, 23.12.2026): Plan, Zweige und wem welche Datei gehört in `docs/auftraege/63-godot-feedback-probespielen.md`.
 `tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
+Session B daraus (`godot/docs/hindernisse.md`): System `obstacles`: Räder, E-Roller und Mopeds am Straßenrand sind mit E zu klauen (Art `moped` in `TwoWheeler`), fallen vor dem Auto um,
+Laternen, Eimer, Briefkästen und Schilder brechen ab einem Tempo (`BREAK`), Leute gehen über `WalkBlocks.steer` um alles herum. **Wer etwas Neues auf den Gehweg stellt, trägt es dort ein**
+(Weltmöbel und Kleinleben kommen von selbst hinein) und lässt `check_obstacles` laufen.
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt

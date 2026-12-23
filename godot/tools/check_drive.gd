@@ -40,10 +40,16 @@ func _initialize() -> void:
 	routes.append({"name": "Tor (Severinstor)", "class": "gate", "width": 4.0, "pts": GATE_ROUTE})
 	routes.append({"name": "Poller vor dem Tor", "class": "gate", "width": 4.0, "pts": BOLLARD_ROUTE, "blocked": true})
 	var only := ""
+	var part := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--nur="):
 			only = String(a).substr(6)
-	for r in routes:
+		if String(a).begins_with("--teil="):            # `--teil=2/3`: nur ein Drittel, zum Verteilen auf mehrere Läufe
+			part = String(a).substr(7).split("/")
+	for k in routes.size():
+		var r: Dictionary = routes[k]
+		if part.size() == 2 and k % int(part[1]) != int(part[0]) - 1:
+			continue
 		if only != "" and not String(r["name"]).contains(only):
 			continue
 		await _drive(r)

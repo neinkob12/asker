@@ -34,6 +34,16 @@ const SPECS := {
 		"foot_l": Vector3(-0.2, 0.348, 0.2), "foot_r": Vector3(0.2, 0.348, 0.2),
 		"length": 2.0, "tilt": 0.9, "tilt_max": 0.7, "half_length": 1.05,
 	},
+	# Der Motorroller vom Straßenrand (Auftrag 63): Teile aus `MopedModel`, 45 km/h
+	"moped": {
+		"title": "Moped", "node": "", "finds": true,
+		"max_speed": 45.0 / 3.6, "accel": 3.4, "boost_accel": 3.4, "coast": 1.0, "drag": 0.02,
+		"brake": 7.0, "wheelbase": 1.18, "wheel_r": 0.22, "max_steer": 0.5, "cadence": 0.0,
+		"seat": Vector3(0, 0.9, 0.26), "lean_deg": 12.0, "hip_lift": 0.0, "knee_out": 0.2,
+		"grip": Vector3(0.27, 1.01, -0.36), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.76, 0.22),
+		"foot_l": Vector3(-0.1, 0.335, -0.12), "foot_r": Vector3(0.1, 0.335, -0.12),
+		"length": 1.7, "tilt": 0.9, "tilt_max": 0.6, "half_length": 0.9,
+	},
 }
 ## Gänge des Fahrrads (Auftrag 55, riders2): `dev` = Weg je Kurbelumdrehung in m (Übersetzung), `kmh` = Höchsttempo, `accel` = Faktor auf die
 ## Beschleunigung. Ein höherer Gang tritt sich langsamer (weniger Tritte je Meter), fährt schneller, zieht aber träge an.
@@ -49,9 +59,10 @@ const DEFAULT_GEAR := 2              # Zählung ab 1
 const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Passant stürzt der Fahrer
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
+const MASK := 1 | 4 | 8 | 128        # Welt, Fahrzeuge, Leute, Festes am Straßenrand (`FindsChunks.STREET_LAYER`)
 const SCENE_PATH := "res://assets/vehicles/two_wheelers.glb"
 ## Lack ohne eigene Angabe (Material „paint“ des Modells; im Verkehr und im Spielstand steht die Farbe am Fahrzeug)
-const PAINT := {"bike": Color(0.16, 0.38, 0.54), "scooter": Color(0.86, 0.86, 0.84), "motorbike": Color(0.55, 0.07, 0.05)}
+const PAINT := {"bike": Color(0.16, 0.38, 0.54), "scooter": Color(0.86, 0.86, 0.84), "motorbike": Color(0.55, 0.07, 0.05), "moped": Color(0.38, 0.54, 0.59)}
 const LAY_ANGLE := 1.35              # Neigung des liegenden Fahrzeugs (rad)
 
 static var _scenes: Dictionary = {}
@@ -107,7 +118,7 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	name = "%s" % spec["title"]
 	add_to_group("twowheelers")
 	collision_layer = 4
-	collision_mask = 1 | 4 | 8
+	collision_mask = MASK
 	floor_snap_length = 0.3
 	floor_max_angle = deg_to_rad(50.0)
 	# Kollision: liegende Kapsel (rundet Bordsteine ab) und der Fahrer als stehende Kapsel darüber
@@ -131,24 +142,28 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	model = Node3D.new()
 	model.name = "Modell"
 	add_child(model)
-	var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
-	var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
-	var suffix: String = spec["node"]
-	for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank"]:
-		var n := src.get_node_or_null(part + suffix) as MeshInstance3D
-		if n == null:
-			continue
-		src.remove_child(n)
-		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
-		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
-		_apply_paint(n)
-		model.add_child(n)
-		match part:
-			"WheelF": wheel_f = n
-			"WheelR": wheel_r = n
-			"Fork": fork = n
-			"Crank": crank = n
-	scene.free()
+	if spec.has("finds"):
+		var made := MopedModel.parts()
+		for part: String in made:
+			var n := MeshInstance3D.new()
+			n.name = part
+			n.mesh = made[part][0]
+			n.position = made[part][1]
+			_take_part(part, n)
+	else:
+		var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
+		var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
+		var suffix: String = spec["node"]
+		for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank"]:
+			var n := src.get_node_or_null(part + suffix) as MeshInstance3D
+			if n == null:
+				continue
+			src.remove_child(n)
+			n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
+			n.mesh = _fix_mesh(n.mesh as ArrayMesh)
+			_apply_paint(n)
+			_take_part(part, n)
+		scene.free()
 	# Das Vorderrad hängt an der Gabel (lenkt mit), seine Lage bleibt dieselbe
 	if fork != null and wheel_f != null:
 		var wf_xf := wheel_f.transform
@@ -157,6 +172,15 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 		wheel_f.transform = fork.transform.affine_inverse() * wf_xf
 	_axis = (spec["axis"] as Vector3).normalized()
 	_make_markers()
+
+
+func _take_part(part: String, n: MeshInstance3D) -> void:
+	model.add_child(n)
+	match part:
+		"WheelF": wheel_f = n
+		"WheelR": wheel_r = n
+		"Fork": fork = n
+		"Crank": crank = n
 
 
 func _fix_mesh(mesh: ArrayMesh) -> ArrayMesh:

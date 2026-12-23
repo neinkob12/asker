@@ -401,7 +401,7 @@ func show_collection_day() -> void:
 
 func _save() -> Dictionary:
 	var ids: Array = pickups.taken.keys().filter(func(k: String) -> bool: return not k.begins_with("x"))
-	return {"day": GameState.day, "taken": ids, "pfand": pfand.duplicate(), "stubs": stubs, "lighter": lighter, "wallet": wallet, "cent": found_cent, "count": found_count}
+	return {"day": GameState.day, "taken": ids, "pfand": pfand.duplicate(), "stubs": stubs, "lighter": lighter, "wallet": wallet, "cent": found_cent, "count": found_count, "ridden": chunks.ridden.keys()}
 
 
 func _load(d: Dictionary) -> void:
@@ -414,6 +414,10 @@ func _load(d: Dictionary) -> void:
 		for k in d["taken"]:
 			pickups.taken[String(k)] = true
 	chunks.set_day(int(d.get("day", GameState.day)), GameState.weekday)       # weicht der Tag ab, räumt `_process` auf
+	chunks.ridden.clear()
+	for k in (d["ridden"] if d.get("ridden") is Array else []):
+		chunks.ridden[String(k)] = true
+		chunks.moved[String(k)] = null                                      # geklaut: Der Platz bleibt heute leer
 	pfand = []
 	for c in (d["pfand"] if d.get("pfand") is Array else []):
 		if pfand.size() < B.PFAND_MAX:
