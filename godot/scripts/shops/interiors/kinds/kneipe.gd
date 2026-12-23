@@ -58,20 +58,21 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("kreide_kneipe", Vector3(w * 0.5 - 0.5, 1.75, back + 0.01))
 	for i in int((w * 0.5 - 0.55 - 0.8) / 0.72) + 1:             # vor der Kasse bleibt es frei
 		m.put("barhocker_holz", Vector3(-w * 0.5 + 0.55 + i * 0.72, 0, cz + 0.9), rng.randf(), {"solid": true})
-	m.lamp(root, "lampe_billard", Vector3(cx - 1.1, h, cz + 0.15), Color(1.0, 0.8, 0.5), 1.0, 4.6)
-	m.lamp(root, "lampe_billard", Vector3(cx + 1.0, h, cz + 0.15), Color(1.0, 0.8, 0.5), 1.0, 4.6)
+	m.lamp(root, "lampe_billard", Vector3(cx - 1.1, h, cz + 0.15), Color(1.0, 0.8, 0.5), 0.0)
+	RoomKit.lamp(root, Vector3(cx + 0.4, 2.1, cz + 0.35), Color(1.0, 0.8, 0.5), 1.3, 5.6)
+	m.lamp(root, "lampe_billard", Vector3(cx + 1.0, h, cz + 0.15), Color(1.0, 0.8, 0.5), 0.0)
 	# Tische links und rechts, die Mitte bleibt frei
 	for i in 4:
-		var at := Vector3((-w * 0.5 + 1.0) if i < 2 else (w * 0.5 - 1.0), 0, 1.25 + (i % 2) * 2.05)
+		var at := Vector3((-w * 0.5 + 1.0) if i < 2 else (w * 0.5 - 1.0), 0, 1.0 + (i % 2) * 2.3)
 		m.put("tisch_holz", at, PI * 0.5, {"solid": true})
 		for s: float in [-1.0, 1.0]:
-			m.put("stuhl_holz", at + Vector3(rng.randf_range(-0.05, 0.05), 0, s * 0.82), (PI if s > 0.0 else 0.0) + rng.randf_range(-0.2, 0.2), {"solid": true})
+			m.put("stuhl_holz", at + Vector3(rng.randf_range(-0.05, 0.05), 0, s * 0.74), (PI if s > 0.0 else 0.0) + rng.randf_range(-0.2, 0.2), {"solid": true})
 		m.put("kerze", at + Vector3(0.02, 0.75, 0.0))
 		_beer(m, at + Vector3(0.16, 0.75, 0.3), rng, i != 2)
 		_beer(m, at + Vector3(-0.14, 0.75, -0.32), rng, i == 1)
 		m.put("deckel_stapel", at + Vector3(-0.2, 0.75, 0.05), 0.5)
 		m.lamp(root, "lampe_schirm", at + Vector3(0, h, 0), Color(1.0, 0.68, 0.38), 1.05, 4.4, {"tint": Color("#2f5a3a")})
-	m.lamp(root, "lampe_schirm", Vector3(0, h, 0.2), Color(1.0, 0.7, 0.4), 0.95, 5.0, {"tint": Color("#2f5a3a")})
+	m.lamp(root, "lampe_schirm", Vector3(0, h, -0.1), Color(1.0, 0.7, 0.4), 0.95, 5.0, {"tint": Color("#2f5a3a")})
 	# Wände
 	m.put("musikbox", Vector3(-w * 0.5 + 0.3, 0, -0.55), PI * 0.5, {"solid": true})
 	RoomKit.lamp(root, Vector3(-w * 0.5 + 1.1, 1.1, -0.55), Color(1.0, 0.5, 0.35), 0.45, 2.2)
