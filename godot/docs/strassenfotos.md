@@ -14,13 +14,12 @@ abgelesen, 386 Hausteile stehen in der Denkmalliste. Alle übrigen Farben und Fa
 | Geobasis NRW, Gebäudereferenzen (`ogc-api.nrw.de`) | amtliche Hausnummern mit Lage | dl-de/zero-2-0 | offen |
 | OpenStreetMap (`api.openstreetmap.org`) | Geschosse, Parken, Radwege, Beläge, Bäume, Bügel, Laternen | ODbL 1.0 | offen |
 | Panoramax (`api.panoramax.xyz`) | Straßenfotos mit Ort, Blickrichtung, Datum | CC BY-SA 4.0 | offen; höchstens 1000 Fotos je Abfrage, darum kleinere Kacheln |
+| **Mapillary** (`graph.mapillary.com`) | 9.532 Straßenfotos auf unserer Karte, davon 2.813 als 360°-Bild (7680 × 3840, Mai bis September 2026), mit Lage und Drehung der Kamera | CC BY-SA 4.0 | kostenloser Schlüssel als Netzwerk-Geheimnis der Umgebung, nie im Chat oder Repo; Bilder kommen von `scontent-iad3-1.xx.fbcdn.net` |
 | Listen der Baudenkmäler (Wikipedia) | Denkmal ja/nein, Baujahr | CC BY-SA 4.0 | offen |
 | Wikimedia Commons | Hausfotos mit Straße und Hausnummer im Namen | meist CC BY-SA 4.0 | offen, stark gedrosselt |
 
 Gesucht und nicht benutzbar (23.12.2026):
 
-- **Mapillary**: enthält Fahrten durch die Südstadt (belegt über den Datensatz StreetSurfaceVis auf Zenodo, elf Fotos auf unserer Karte, Lage zu ungenau für einzelne Häuser). Braucht einen kostenlosen Schlüssel; der gehört in
-  die Netzwerk-Geheimnisse der Umgebung für `graph.mapillary.com`, nie in den Chat oder ins Repo. Vermutlich die ergiebigste freie Quelle, die noch fehlt.
 - **Kameraauto der Stadt Köln** (Cyclomedia): nur für die Verwaltung, keine freie Lizenz gefunden. **Cityscapes**: nur für Forschung. **Global Streetscapes**: besteht nur aus Mapillary und KartaView.
 - **3D-Mesh NRW** (Luftbilder als texturiertes Modell, ganzes Land): von hier nicht erreichbar, Lizenz nicht geprüft. Ebenso Luftbilder und Laserscan (`opengeodata.nrw.de`, `wms.nrw.de`) und das Geoportal der Stadt.
 - **KartaView**: falsches Zertifikat, die Prüfung wird nicht umgangen. **Mapilio**: Schnittstelle meldet Fehler.
@@ -36,6 +35,7 @@ erfunden, auch wenn sie auf dem Foto stehen. Quellen stehen in `scripts/credits.
 ```
 python3 tools/photo_index.py         Schritt 1: Wo gibt es Fotos? → tools/kiez/<name>-fotos.json, docs/fotos-<name>.md, docs/bilder/fotos-<name>.png
                                      tools/kiez/<name>-gesehen.json: von Hand nach dem Ansehen eintragen (eine Zeile je Haus)
+python3 tools/photo_fronts.py laden | lage | boegen     Hausfronten aus den 360°-Bildern gerade herausrechnen, beschriftet mit der amtlichen Adresse (zum Ablesen)
 python3 tools/house_facts.py         Schritt 2: Steckbrief je Haus   → tools/kiez/<name>-haeuser.json
 python3 tools/street_facts.py        Schritt 2: Steckbrief je Straße → tools/kiez/<name>-strassen.json
 python3 tools/build_facades.py --alles        Schritt 3: baut die Häuser danach (tools/house_known.py), dann godot --import

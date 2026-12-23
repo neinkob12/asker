@@ -61,7 +61,7 @@ def _roll(h, rng, own_color):
     f.achsen, f.front_ln, f.unten, f.gauben_da, f.gaube_rgb = None, 0.0, None, None, None
     f.floors = h.floors
     bands = h.style in (BANDS, BANDS_RUST, BANDS_BLUE)
-    f.bands = bands and rng.random() < 0.6 and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
+    f.bands = bands and rng.random() < 0.6 and k == NK or getattr(h, "known", {}).get("fenster") == "band" and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
     # Höhen: Altbauten haben hohe Geschosse, der Nachkrieg niedrige. Das Erdgeschoss trägt die Ladenfront (3,72 m).
     f.gh = {GZ: rng.uniform(4.05, 4.45), NS: rng.uniform(4.05, 4.4), AB: rng.uniform(3.9, 4.15), BS: rng.uniform(3.9, 4.3), NK: rng.uniform(3.82, 3.95)}[k]
     f.fh = {GZ: rng.uniform(3.3, 3.62), NS: rng.uniform(3.25, 3.5), AB: rng.uniform(3.0, 3.25), BS: rng.uniform(3.0, 3.35), NK: rng.uniform(2.78, 2.95)}[k]
@@ -150,7 +150,8 @@ def _roll(h, rng, own_color):
     return f
 
 
-FENSTER = {"oberlicht": 0, "zwei": 1, "ungleich": 2, "eine": 3, "sprossen": 4}
+FENSTER = {"oberlicht": 0, "zwei": 1, "ungleich": 2, "eine": 3, "sprossen": 4, "band": 5}
+BAU = {"altbau": GZ, "nachkrieg": NK, "klinker": BS, "naturstein": NS, "schlicht": AB}
 STURZ = {"gerade": 0, "bogen": 1, "rund": 2}
 GAUBE = {"rund": "g_rund", "giebel": "g_giebel", "schlepp": "g_schlepp"}
 
@@ -158,6 +159,8 @@ GAUBE = {"rund": "g_rund", "giebel": "g_giebel", "schlepp": "g_schlepp"}
 def _known_kind(h, rng):
     """Haustyp aus dem, was bekannt ist: Material vom Foto, sonst die gemessene Geschosshöhe (hoch = Altbau, niedrig = Nachkrieg)."""
     v = h.known
+    if v.get("bau") in BAU:                                       # auf dem Foto erkannt
+        return BAU[v["bau"]]
     if v.get("material") == "klinker":
         return BS
     if v.get("material") == "stuck":
@@ -201,7 +204,7 @@ def _apply_known(f, h):
     if "rahmen" in v:
         f.rahmen = srgb(RAHMEN[v["rahmen"]])
     if "fenster" in v:
-        f.teilung = FENSTER[v["fenster"]]
+        f.teilung = FENSTER[v["fenster"]] if v["fenster"] != "band" or f.bands else 3
     if "sturz" in v:
         f.sturz = STURZ[v["sturz"]]
         if f.kind == BS:
