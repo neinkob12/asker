@@ -447,13 +447,15 @@ func _parked(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
 			if not best.is_empty():
 				_bikes(s, r, best[0], best[1], r.randi_range(2, 5))
 	var racks := _rng(c, -11, 5)
+	var last := Vector3.INF
 	for a in anchors.get(c, []):
-		if a[0] == "bikestand" and racks.randf() < B.BIKES_RACK:       # wie das Wrack am Bügel, nur heil: dicht daneben, längs dazu
+		if a[0] == "bikestand" and racks.randf() < B.BIKES_RACK and (a[1] as Vector3).distance_to(last) > B.BIKES_RACK_GAP:       # wie das Wrack am Bügel, nur heil: dicht daneben, längs dazu
 			var p: Vector3 = a[1]
 			var dir: Vector3 = a[2]
 			var x := p.x + dir.x * 0.3
 			var z := p.z + dir.z * 0.3
 			# ohne `put`: Der Platz am Bügel gilt sonst als belegt (vom Bügel selbst)
+			last = p
 			s.items.append([_bike_name(racks), Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z) + (PI if racks.randf() < 0.5 else 0.0)), Vector3(x, ground.height(x, z), z)), 1.0])
 			_use(s, x, z, 0.5)
 	for q in ground.curbs.get(c, []):
