@@ -24,7 +24,15 @@ const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "
 		"moped": Vector3(0.95, 0.9, 0.6), "chairs_red": Vector3(0.95, 1, 0.9), "parasol_shut": Vector3(0.3, 1, 0.3), "barrier": Vector3(1, 1, 0.4),
 		"sofa": Vector3(1, 0.9, 1), "mattress": Vector3(1, 1, 0.8), "shelf": Vector3(0.9, 1, 0.8), "cart": Vector3(0.9, 1, 0.9), "chalkboard": Vector3(0.9, 1, 0.7),
 		"bike_black": Vector3(0.9, 0.95, 0.35), "bike_blue": Vector3(0.9, 0.95, 0.35), "bike_green": Vector3(0.9, 0.95, 0.35), "bike_ochre": Vector3(0.9, 0.95, 0.35),
-		"bike_rent": Vector3(0.9, 0.95, 0.35)}
+		"bike_rent": Vector3(0.9, 0.95, 0.35), "escooter": Vector3(0.95, 0.95, 0.4)}
+## Abgestellte Zweiräder (Auftrag 63): `ObstaclesSystem` macht daraus fahrbare Räder und lässt sie vor einem Auto umfallen. Art und Lack.
+const TWO := {"bike_black": ["bike", Color(0.15, 0.157, 0.172)], "bike_blue": ["bike", Color(0.21, 0.345, 0.47)], "bike_green": ["bike", Color(0.28, 0.385, 0.26)],
+		"bike_ochre": ["bike", Color(0.77, 0.57, 0.2)], "bike_rent": ["bike", Color(0.91, 0.91, 0.9)], "escooter": ["scooter", Color(0, 0, 0, 0)], "moped": ["moped", Color(0, 0, 0, 0)]}
+## Was ein Auto wegschiebt oder umwirft; der Schaltkasten ist angeschraubt
+const KNOCK := {"container_blue": "container", "container_black": "container", "container_green": "container", "barrier": "barrier", "sofa": "sofa",
+		"mattress": "mattress", "shelf": "shelf", "cart": "cart", "chairs_red": "chairs", "chalkboard": "board", "parasol_shut": "parasol"}
+## Ebene der festen Dinge am Straßenrand (zusätzlich zu 32): Fahrräder des Spielers sehen sie, Dosen und Säcke (nur 32) nicht
+const STREET_LAYER := 128
 
 var plan: FindsPlan
 var _beat := 0
@@ -34,6 +42,7 @@ var cells := {}                          # Vector2i -> {day, nodes, items, loot,
 var pending := {}                        # Vector2i -> {task, out}
 var day := 0
 var weekday := 0
+var ridden := {}                         # Kennungen der Räder, die heute jemand genommen oder umgefahren hat (Auftrag 63, steht im Spielstand)
 var moved := {}                          # "tag:x:z:i" -> Transform3D (heute verschoben) oder null (gerade ein Körper bzw. weg)
 var view := Vector3.ZERO
 var stats := {"cells": 0, "items": 0, "tris": 0, "built": 0, "upload_us": 0, "upload_max_us": 0}
@@ -133,6 +142,7 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 	var uv: Array = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
 	var col: Array = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
 	var movable: Array = []
+	var standing: Array = []
 	var items: Array = res["items"]
 	for i in items.size():
 		var it: Array = items[i]
@@ -149,6 +159,8 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 				xf = changes[id]
 		if REACTIVE.has(key):
 			movable.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone})
+		elif SOLID.has(key):
+			standing.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone, "shape": null})
 		var v: PackedVector3Array = back * xf * (part["pos"] as PackedVector3Array)
 		if gone:
 			v.fill(Vector3.ZERO)
@@ -161,7 +173,7 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 			col[layer].append_array(tint)
 		else:
 			col[layer].append_array(part["col"])
-	return {"pos": pos, "uv": uv, "col": col, "movable": movable, "loot": res["loot"], "items": items, "origin": origin, "day": for_day}
+	return {"pos": pos, "uv": uv, "col": col, "movable": movable, "standing": standing, "loot": res["loot"], "items": items, "origin": origin, "day": for_day}
 
 
 ## `slow`: die drei Netze kommen in drei Bildern nacheinander, damit keine Zelle ein Bild lang aufhält.
@@ -177,10 +189,10 @@ func _install(c: Vector2i, d: Dictionary, slow := false) -> void:
 			staged.append([c, layer, d, nodes])
 		else:
 			nodes[layer] = _mesh_node(d, layer)
-	var solid := _solid_body(d["items"], d["origin"])
+	var solid := _solid_body(d["standing"], d["origin"])
 	if solid != null:
 		add_child(solid)
-	cells[c] = {"day": d["day"], "solid": solid, "nodes": nodes, "movable": d["movable"], "loot": d["loot"], "items": d["items"], "origin": d["origin"]}
+	cells[c] = {"day": d["day"], "solid": solid, "nodes": nodes, "movable": d["movable"], "standing": d["standing"], "loot": d["loot"], "items": d["items"], "origin": d["origin"]}
 	stats["cells"] = cells.size()
 	stats["items"] += (d["items"] as Array).size()
 	stats["built"] += 1
@@ -222,27 +234,28 @@ func _mesh_node(d: Dictionary, layer: int) -> MeshInstance3D:
 	return mi
 
 
-## Was im Weg steht, ist fest: ein Körper je Zelle mit je einem Quader. Ebene der Gegenstände (32), damit nur der Spieler und
-## bewegliche Dinge daran hängen bleiben; Passanten und Fahrzeuge sehen sie nicht (die Dinge stehen am Rand, nicht auf ihren Wegen).
-func _solid_body(items: Array, origin: Vector3) -> StaticBody3D:
+## Was im Weg steht, ist fest: ein Körper je Zelle mit je einem Quader. Ebene 32 hält den Spieler und bewegliche Dinge auf, `STREET_LAYER` das
+## Rad des Spielers. Fahrzeuge sehen 32 nicht, deshalb sieht dieser Körper sie (Maske 4): Bei Jolt genügt eine Seite. Leute gehen über
+## `WalkBlocks` außen herum.
+func _solid_body(standing: Array, origin: Vector3) -> StaticBody3D:
 	var body: StaticBody3D = null
-	for it in items:
-		if not SOLID.has(it[0]):
-			continue
+	for m in standing:
 		if body == null:
 			body = StaticBody3D.new()
-			body.collision_layer = PhysProps.LAYER
-			body.collision_mask = 0
+			body.collision_layer = PhysProps.LAYER | STREET_LAYER
+			body.collision_mask = 4
 			body.position = origin
-		var box: AABB = M.parts[it[0]]["aabb"]
-		var shrink: Vector3 = SOLID[it[0]]
+		var box: AABB = M.parts[m["key"]]["aabb"]
+		var shrink: Vector3 = SOLID[m["key"]]
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
-		var xf: Transform3D = it[1]
+		var xf: Transform3D = m["xf"]
 		var sc := xf.basis.get_scale()
 		sh.size = box.size * shrink * sc
 		cs.shape = sh
+		cs.disabled = m["gone"]
 		cs.transform = Transform3D(xf.basis.orthonormalized(), xf * box.get_center() - origin)
+		m["shape"] = cs
 		body.add_child(cs)
 	return body
 
@@ -275,6 +288,8 @@ func _write(c: Vector2i, m: Dictionary, v: PackedVector3Array) -> void:
 func hide_item(c: Vector2i, m: Dictionary) -> void:
 	m["gone"] = true
 	moved[m["id"]] = null
+	if m.get("shape") != null:
+		(m["shape"] as CollisionShape3D).disabled = true
 	var v := PackedVector3Array()
 	v.resize((M.parts[m["key"]]["pos"] as PackedVector3Array).size())
 	_write(c, m, v)
@@ -285,10 +300,14 @@ func move_item(c: Vector2i, id: String, xf: Transform3D) -> void:
 	moved[id] = xf
 	if not cells.has(c):
 		return
-	for m in cells[c]["movable"]:
+	for m in (cells[c]["movable"] as Array) + (cells[c]["standing"] as Array):
 		if m["id"] == id:
 			m["gone"] = false
 			m["xf"] = xf
+			if m.get("shape") != null:
+				var cs: CollisionShape3D = m["shape"]
+				cs.transform = Transform3D(xf.basis.orthonormalized(), xf * (M.parts[m["key"]]["aabb"] as AABB).get_center() - (cells[c]["origin"] as Vector3))
+				cs.disabled = false
 			_write(c, m, Transform3D(Basis.IDENTITY, -(cells[c]["origin"] as Vector3)) * xf * (M.parts[m["key"]]["pos"] as PackedVector3Array))
 			return
 
@@ -299,6 +318,7 @@ func set_day(new_day: int, new_weekday: int) -> void:
 	day = new_day
 	weekday = new_weekday
 	moved.clear()
+	ridden.clear()
 
 
 ## Alles weg und neu (Neues Spiel, Laden eines Spielstands, Prüfungen).

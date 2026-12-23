@@ -280,7 +280,7 @@ Stück bis zu 105 s (vorher bis 120 s, erlaubt sind 75), diese eine Prüfung war
 
 ## Hupe (Auftrag 63)
 
-**B** hupt im eigenen Auto und auf dem Motorrad (auf dem Fahrrad klingelt dieselbe Taste), gehalten wiederholt es sich. `TrafficHorn`
+**B** hupt im eigenen Auto, auf dem Motorrad und dem Moped (auf dem Fahrrad klingelt dieselbe Taste), gehalten wiederholt es sich. `TrafficHorn`
 (`traffic_horn.gd`) hört auf das Ereignis `horn` und wirkt bei Spieler, Verkehr und Bus gleich:
 
 * Leute im Weg des Wagens zucken zusammen und gehen nach 0,1 bis 0,5 s zur näheren freien Seite, möglichst auf den Gehweg und nicht gegen

@@ -78,6 +78,7 @@ const CRIMES := {
 	"run_over": {"seen": 60.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat gesehen, wie du jemanden angefahren hast."},
 	"robbery": {"seen": 100.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Überfall!"},
 	"car_theft": {"seen": 45.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat den Autodiebstahl gesehen."},
+	"bike_theft": {"seen": 28.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat gesehen, wie du ein Rad klaust."},
 	"assault": {"seen": 35.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat die Schlägerei gesehen."},
 	"robbery_ped": {"seen": 55.0, "heard": 0.0, "radius": 0.0, "hostile": true, "text": "Jemand wird auf der Straße überfallen!"},    # Auftrag 55 (`actions`): Passant ausgeraubt
 	"pickpocket": {"seen": 20.0, "heard": 0.0, "radius": 0.0, "hostile": false, "text": "Eine Streife hat einen Taschendiebstahl gesehen."},

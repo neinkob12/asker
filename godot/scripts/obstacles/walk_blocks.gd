@@ -1,0 +1,172 @@
+class_name WalkBlocks
+extends RefCounted
+## Was Leuten zu Fuß im Weg steht (Auftrag 63): ein Raster aus Strecken mit Radius (Tonne = Punkt, Container oder Fahrrad = Strecke). `Pedestrian`
+## fragt vor jedem Schritt `steer`: Liegt etwas auf den nächsten anderthalb Metern, geht die Figur auf der freien Seite daran vorbei.
+## Das Netz der Wege bleibt, wie es ist. Zwei Lagen: Festes und Kleinleben (`put`/`drop` je Besitzer) und Bewegtes (`set_moving`, alle 0,2 s neu).
+## Keine Autoloads und keine fremden Klassen: Passanten laufen auch in Prüfskripten.
+
+const CELL := 4.0
+const LOOK := 1.5                        # so weit voraus wird geschaut (m)
+const BODY := 0.3                        # halbe Breite einer Figur plus etwas Luft
+const REACH := LOOK + BODY + 0.1         # so weit um ein Ding herum gehört eine Zelle zu ihm
+const TURNS: Array[float] = [0.3, 0.6, 0.9, 1.2, 1.5, 1.9, 2.3, 2.7]
+const SIDE_HOLD := 900                   # ms: so lange bleibt eine Figur bei ihrer Seite
+const STUCK_TIME := 500                  # ms ohne Fortschritt (auf dieser Seite steht eine Wand): dann andersherum …
+const STUCK_STEP := 0.25                 # … gemessen an so vielen Metern
+const FLIP_HOLD := 3000                  # ms: so lange gilt die andere Seite mindestens
+
+static var enabled := true
+static var _fixed := {}                  # Vector2i -> Array[PackedFloat32Array [ax, az, bx, bz, r]]
+static var _moving := {}
+static var _owners := {}                 # Besitzer -> Array[[Zelle, Eintrag]]
+
+
+static func clear() -> void:
+	_fixed.clear()
+	_moving.clear()
+	_owners.clear()
+
+
+## Eine Hülle (Quader im Raum des Dings) als Strecke mit Radius.
+static func from_box(xf: Transform3D, box: AABB, shrink := Vector3.ONE) -> PackedFloat32Array:
+	var c := xf * box.get_center()
+	var ax := xf.basis.x * (box.size.x * 0.5 * shrink.x)
+	var az := xf.basis.z * (box.size.z * 0.5 * shrink.z)
+	var ay := xf.basis.y * (box.size.y * 0.5 * shrink.y)
+	# die zwei längsten Achsen am Boden (ein umgefallenes Ding liegt auf seiner Höhe)
+	var ax2: Array[Vector2] = [Vector2(ax.x, ax.z), Vector2(az.x, az.z), Vector2(ay.x, ay.z)]
+	ax2.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.length_squared() > q.length_squared())
+	var r := maxf(ax2[1].length(), 0.05)
+	var half := maxf(ax2[0].length() - r, 0.0)
+	r += maxf(r - 0.25, 0.0) * 0.35         # die Ecken eines Kastens stehen über die runde Hülle hinaus
+	var d := ax2[0].normalized() * half
+	return PackedFloat32Array([c.x - d.x, c.z - d.y, c.x + d.x, c.z + d.y, r])
+
+
+static func _spread(grid: Dictionary, e: PackedFloat32Array, note: Array) -> void:
+	var m := REACH + e[4]
+	for x in range(floori((minf(e[0], e[2]) - m) / CELL), floori((maxf(e[0], e[2]) + m) / CELL) + 1):
+		for z in range(floori((minf(e[1], e[3]) - m) / CELL), floori((maxf(e[1], e[3]) + m) / CELL) + 1):
+			var k := Vector2i(x, z)
+			if not grid.has(k):
+				grid[k] = []
+			(grid[k] as Array).append(e)
+			note.append([k, e])
+
+
+## Feste Dinge eines Besitzers (die Welt, eine Zelle des Kleinlebens); ersetzt, was er vorher hatte.
+static func put(owner: Variant, list: Array) -> void:
+	drop(owner)
+	var note: Array = []
+	for e: PackedFloat32Array in list:
+		_spread(_fixed, e, note)
+	_owners[owner] = note
+
+
+static func drop(owner: Variant) -> void:
+	for n in _owners.get(owner, []):
+		var list: Array = _fixed.get(n[0], [])
+		for i in range(list.size() - 1, -1, -1):
+			if is_same(list[i], n[1]) or list[i] == n[1]:
+				list.remove_at(i)
+				break
+	_owners.erase(owner)
+
+
+static func set_moving(list: Array) -> void:
+	_moving.clear()
+	var note: Array = []
+	for e: PackedFloat32Array in list:
+		_spread(_moving, e, note)
+
+
+## Kürzester Abstand der Strecke p→q zur Strecke des Dings (waagerecht), ohne dessen Radius.
+static func _gap(p: Vector2, q: Vector2, e: PackedFloat32Array) -> float:
+	var a := Vector2(e[0], e[1])
+	var b := Vector2(e[2], e[3])
+	if a.is_equal_approx(b):
+		return Geometry2D.get_closest_point_to_segment(a, p, q).distance_to(a)
+	var c := Geometry2D.get_closest_points_between_segments(p, q, a, b)
+	return c[0].distance_to(c[1])
+
+
+## Die Richtung, in die `who` gehen soll, um nach `dir` (waagerecht, Länge 1) zu kommen. `goal`: der nächste Wegpunkt; was ihn selbst
+## umgibt, ist kein Hindernis (sich setzen, eine Tonne durchsuchen, ins Auto steigen).
+static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
+	if not enabled or dir == Vector3.ZERO:
+		return dir
+	var pos := who.global_position
+	var k := Vector2i(floori(pos.x / CELL), floori(pos.z / CELL))
+	var a: Array = _fixed.get(k, [])
+	var b: Array = _moving.get(k, [])
+	if a.is_empty() and b.is_empty():
+		return dir
+	if pos.y < -2.0 or pos.y > 3.0:
+		return dir                          # U-Bahn oder oben im Haus
+	var p := Vector2(pos.x, pos.z)
+	var d := Vector2(dir.x, dir.z)
+	var g := Vector2(goal.x, goal.z)
+	var reach := minf(LOOK, p.distance_to(g))
+	var near: Array = []
+	var out := Vector2.ZERO                 # steckt schon in etwas: zuerst hinaus
+	for list: Array in [a, b]:
+		for e: PackedFloat32Array in list:
+			var hit := e[4] + BODY
+			var now := _gap(p, p, e)
+			if now > hit + LOOK or _gap(g, g, e) < hit - 0.05:
+				continue
+			if now < hit - 0.06:
+				var at := Geometry2D.get_closest_point_to_segment(p, Vector2(e[0], e[1]), Vector2(e[2], e[3]))
+				var off := p - at
+				out += off.normalized() if off.length() > 0.01 else Vector2(-d.y, d.x)
+			near.append([e, minf(hit, now - 0.01)])
+	if near.is_empty():
+		return dir
+	if _free(p, d, reach, near):
+		return dir if out == Vector2.ZERO else _flat((d + out * 0.8).normalized())
+	var now_ms := floori(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second)      # Spielzeit, nicht Wanduhr
+	var side: int = who.get_meta("walk_side", 0)
+	if side != 0 and now_ms > int(who.get_meta("walk_side_until", 0)):
+		side = 0
+		who.remove_meta("walk_from")
+	if side != 0:
+		var from: Vector3 = who.get_meta("walk_from", Vector3.INF)
+		if from == Vector3.INF or from.distance_to(pos) > STUCK_STEP:
+			who.set_meta("walk_from", pos)
+			who.set_meta("walk_from_at", maxi(int(who.get_meta("walk_from_at", 0)), now_ms))      # nach dem Umkehren zählt es erst später wieder
+		elif now_ms - int(who.get_meta("walk_from_at", 0)) > STUCK_TIME:
+			side = -side
+			who.set_meta("walk_from_at", now_ms + FLIP_HOLD)
+			who.set_meta("walk_side_until", now_ms + FLIP_HOLD)
+			who.set_meta("walk_side", side)
+	var best := Vector2.ZERO
+	for t in TURNS:
+		for s: int in ([side] if side != 0 else [1, -1]):
+			var v := d.rotated(t * s)
+			if _free(p, v, LOOK, near):
+				best = v
+				# beide Seiten frei: die behalten, auf der die Figur schon geht
+				who.set_meta("walk_side", s)
+				who.set_meta("walk_side_until", maxi(int(who.get_meta("walk_side_until", 0)), now_ms + SIDE_HOLD))
+				break
+		if best != Vector2.ZERO:
+			break
+	if best == Vector2.ZERO and side != 0:
+		who.set_meta("walk_side", -side)         # auf dieser Seite ist alles zu
+	if best == Vector2.ZERO:
+		best = out.normalized() if out != Vector2.ZERO else d      # ringsum zu: lieber hindurch als für immer stehen
+	elif out != Vector2.ZERO:
+		best = (best + out * 0.8).normalized()
+	return _flat(best)
+
+
+static func _flat(v: Vector2) -> Vector3:
+	return Vector3(v.x, 0.0, v.y)
+
+
+static func _free(p: Vector2, d: Vector2, reach: float, near: Array) -> bool:
+	var q := p + d * reach
+	for n in near:
+		if _gap(p, q, n[0]) < n[1]:
+			return false
+	return true

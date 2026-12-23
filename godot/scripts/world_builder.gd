@@ -273,12 +273,31 @@ func _add_square() -> void:
 	var body := StaticBody3D.new()
 	body.name = "SquareSolids"
 	for e: Array in placement.get("solids", []):
+		var post := sign_post(e)
+		if post != Vector3.INF:
+			# Pfosten der Straßenschilder (Auftrag 63): 10 cm dünn, `Solids.prisms` verwirft so kleine Flächen, das Auto fuhr hindurch
+			var pole := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.08
+			cyl.height = float(e[2])
+			pole.shape = cyl
+			pole.position = post + Vector3(0, float(e[2]) * 0.5, 0)
+			body.add_child(pole)
+			continue
 		var part := Solids.prisms([e[0]], e[1], e[2], "Teil")
 		for cs in part.get_children():
 			part.remove_child(cs)
 			body.add_child(cs)
 		part.free()
 	add_child(stream.split_body(body))
+
+
+## Fußpunkt eines Schilderpfostens aus placement["solids"], sonst Vector3.INF.
+static func sign_post(e: Array) -> Vector3:
+	var q: Array = e[0]
+	if q.size() != 8 or absf(float(q[2]) - float(q[0])) > 0.12 or absf(float(q[5]) - float(q[1])) > 0.12:
+		return Vector3.INF
+	return at((float(q[0]) + float(q[2])) * 0.5, (float(q[1]) + float(q[5])) * 0.5, float(e[1]))
 
 
 func _furniture_nodes() -> Node3D:
@@ -307,7 +326,20 @@ func _fix_prop_materials(mesh: ArrayMesh, smooth := false) -> ArrayMesh:
 	return mesh
 
 
+## Poller quer über den Platz vor dem Severinstor (Auftrag 63): Das Tor ist für Autos gesperrt. In den Daten der Welt fehlte die Reihe, das
+## Testauto (tools/check_drive.gd) fuhr einfach durch. Von Hauswand zu Hauswand, enger als das schmalste Auto; zu Fuß und mit dem Rad kommt man durch.
+const GATE_ROW := {"z": 15.0, "from": -32.0, "to": 4.0, "step": 1.5}
+
+
+func _add_gate_bollards() -> void:
+	var x: float = GATE_ROW["from"]
+	while x <= float(GATE_ROW["to"]):
+		placement["props"].append({"model": "bollard", "x": x, "y": -float(GATE_ROW["z"]), "yaw": 0.0})
+		x += float(GATE_ROW["step"])
+
+
 func _add_props() -> void:
+	_add_gate_bollards()
 	var root := Node3D.new()
 	root.name = "Props"
 	add_child(root)
@@ -818,6 +850,20 @@ func _add_stops() -> void:
 		if node.name != "StopGlass":
 			copy.create_trimesh_collision()
 	scene.free()
+	# Masten der Oberleitung (Auftrag 63): Das Netz ist nur eine dünne Haut, dazu bekommt jeder einen festen Kern wie die Laternen
+	var cores := Node3D.new()
+	cores.name = "MastKerne"
+	for q in placement["stops"].get("masts", []):
+		var foot := at(q[0], q[1], 0.0)
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.1
+		cyl.height = 6.4
+		var cs := CollisionShape3D.new()
+		cs.shape = cyl
+		cs.position = foot + Vector3(0, 3.2, 0)
+		StreamCells.cell_body(cores, foot).add_child(cs)
+		stream.add_shape(cs, foot)
+	root.add_child(cores)
 	# Fahrdraht: dünne Linien in 5,5 m Höhe, ein Mesh für beide Gleise
 	var verts := PackedVector3Array()
 	for wire in placement["stops"]["wires"]:
