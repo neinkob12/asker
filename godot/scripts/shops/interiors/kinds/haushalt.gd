@@ -85,8 +85,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("pfannenwand", Vector3(-0.72, 2.2, back))
 	m.put("kreide_haushalt", Vector3(0.75, 1.86, back))
 	RetailProps.title(root, m, title, Vector3(0.0, 2.74, back + 0.02), Color(0.3, 0.17, 0.12), Color(0.96, 0.88, 0.68), "holz", 0.0, 2.6)
-	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
-	name_label.pixel_size = minf(name_label.pixel_size, 2.3 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
 	# Vorn: Grabbelkorb und die großen Sachen
 	var side := -1.0 if rng.randf() < 0.5 else 1.0

@@ -95,8 +95,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("feuerloescher", Vector3(right, 1.2, -1.95), -PI / 2.0)
 	m.put("muelleimer", Vector3(0.62, 0.0, back + 0.28), 0.0, {"solid": true})
 	RetailProps.title(root, m, title, Vector3(-1.2, 2.62, back + 0.02), acc.darkened(0.25), Color(0.94, 0.9, 0.78), "blech", 0.0, 2.2)
-	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
-	name_label.pixel_size = minf(name_label.pixel_size, 1.95 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
 	for i in 3:
 		m.lamp(root, "lampe_roehre", Vector3(0.0, h, -d / 3.0 + i * d / 3.0), Color(1.0, 0.95, 0.86), 1.5, 6.5, {}, 0.0)
