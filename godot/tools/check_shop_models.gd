@@ -10,7 +10,8 @@ extends SceneTree
 
 const RoomsScript = preload("res://scripts/shops/interiors/rooms.gd")
 const RAEUME := ["doener", "imbiss", "nudel", "baeckerei", "baeckerei_cafe", "cafe", "kneipe", "kiosk", "spaeti", "supermarkt"]
-const TRIS_MODEL := 8000
+const TRIS_MODEL := 8000                              # Einzelstück
+const TRIS_WIDE := 13000                              # ganze Möbel ab 0,9 m samt Ware (Obststand, Brillenwand, Kleiderstange)
 const TRIS_ROOM := 260000
 const LAMPS := 14
 const SLACK := 0.012                                  # so viel Luft fällt nicht auf
@@ -68,7 +69,9 @@ func _models() -> void:
 		ok(m >= v[1] and m <= v[2], "%s: Maß %s = %.3f m, erwartet %.2f bis %.2f" % [key, v[0], m, v[1], v[2]])
 	for key: String in all:
 		var tris: int = ShopModels.triangles_of(key)
-		ok(tris > 0 and tris <= TRIS_MODEL, "%s: %d Dreiecke (höchstens %d)" % [key, tris, TRIS_MODEL])
+		var size := ShopModels.size_of(key).size
+		var most := TRIS_WIDE if maxf(size.x, maxf(size.y, size.z)) >= 0.9 else TRIS_MODEL
+		ok(tris > 0 and tris <= most, "%s: %d Dreiecke (höchstens %d)" % [key, tris, most])
 		var i := ShopModels.info(key)
 		if tris > 1500:
 			ok(int(i.get("far", tris)) * 3 <= tris, "%s: ferne Stufe hat %s von %d Dreiecken" % [key, i.get("far", "keine"), tris])
