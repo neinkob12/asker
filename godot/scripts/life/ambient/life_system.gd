@@ -194,6 +194,12 @@ func _on_shop_changed(_d: Dictionary) -> void:
 	indoor = _inside_shop()
 
 
+## Laden im Haus (Auftrag 62, Teil B): Draußen vor dem Fenster regnet es weiter, im Raum nicht (das macht der Shader).
+func _in_house() -> bool:
+	var shops: Node = game.systems.get("shops") if game != null and game.get("systems") != null else null
+	return shops != null and shops.has_method("in_house") and bool(shops.call("in_house"))
+
+
 func _inside_shop() -> bool:
 	var shops: Node = game.systems.get("shops") if game != null and game.get("systems") != null else null
 	if shops != null and shops.has_method("current_shop"):
@@ -222,7 +228,7 @@ func _process(delta: float) -> void:
 			dn.weather = model.sky_values()
 		var rain := float(model.values["rain"])
 		if rain_fx != null:
-			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor or under, float(dn.night) if dn != null else 0.0,
+			rain_fx.update(rain, model.wind_gust, _cam_pos(), (indoor and not _in_house()) or under, float(dn.night) if dn != null else 0.0,
 					dn.lamp_lights if dn != null else [], delta)
 		if sound != null:
 			var muffle := B.MUFFLE_INDOOR_DB if indoor or under else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)

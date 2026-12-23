@@ -561,11 +561,14 @@ def behind_glass(m, start):
     m.c[start:] = [(c[0], c[1], c[2], 1 if c[3] == 1 else 0) for c in m.c[start:]]       # 1: runde Ware, spiegelt nicht selbst
 
 
-def window(m, kind, x0, x1, y0, y1, fr, rng):
-    """Schaufenster: Auslage, Rahmen mit Pfosten, schräger Lichtstreif als Andeutung der Scheibe."""
-    start = m.n
-    display(m, kind, x0, x1, y0, y1, rng)
-    behind_glass(m, start)
+def window(m, kind, x0, x1, y0, y1, fr, rng, inner=None):
+    """Schaufenster: Auslage, Rahmen mit Pfosten, schräger Lichtstreif als Andeutung der Scheibe. `inner`: eigenes Netz für die Auslage
+    (Läden mit echtem Raum dahinter, Auftrag 62), dann reicht die Laibung bis zur Hauswand."""
+    shown = m if inner is None else inner
+    back = BACK if inner is None else 0.0
+    start = shown.n
+    display(shown, kind, x0, x1, y0, y1, rng)
+    behind_glass(shown, start)
     t = 0.06
     z = DEPTH - 0.035
     for a, b, c, d in ((x0, x1, y0, y0 + t), (x0, x1, y1 - t, y1), (x0, x0 + t, y0, y1), (x1 - t, x1, y0, y1)):
@@ -577,35 +580,38 @@ def window(m, kind, x0, x1, y0, y1, fr, rng):
         m.box(((x0 + x1) / 2, y1 - 0.5, z), (x1 - x0 - 0.1, 0.045, 0.05), fr, skip="blr")
     # Laibung
     for x, s in ((x0, 1), (x1, -1)):
-        q = [(x, y0, BACK), (x, y0, DEPTH), (x, y1, DEPTH), (x, y1, BACK)]
+        q = [(x, y0, back), (x, y0, DEPTH), (x, y1, DEPTH), (x, y1, back)]
         m.poly(q if s > 0 else q[::-1], shade(fr, 0.8))
-    m.poly([(x0, y1, DEPTH), (x1, y1, DEPTH), (x1, y1, BACK), (x0, y1, BACK)][::-1], shade(fr, 0.7))
+    m.poly([(x0, y1, DEPTH), (x1, y1, DEPTH), (x1, y1, back), (x0, y1, back)][::-1], shade(fr, 0.7))
 
 
-def door(m, kind, x, width, fr, rng):
+def door(m, kind, x, width, fr, rng, inner=None):
+    """`inner`: eigenes Netz für Türblatt und Rückwand (sie weichen, sobald der echte Raum dahinter steht)."""
+    shown = m if inner is None else inner
+    back = BACK if inner is None else 0.0
     y0, y1 = WALK, DOOR_H + WALK
     x0, x1 = x - width / 2, x + width / 2
     _, wall = DISPLAY.get(kind, ("home", (226, 216, 196)))
     g = 0.3 if DISPLAY.get(kind, ("",))[0] == "pub" else 0.55
-    m.poly([(x0, y0, BACK), (x1, y0, BACK), (x1, y1, BACK), (x0, y1, BACK)], shade(wall, 0.62), g, 0)
+    shown.poly([(x0, y0, BACK), (x1, y0, BACK), (x1, y1, BACK), (x0, y1, BACK)], shade(wall, 0.62), g, 0)
     m.box((x, y0 + 0.01, DEPTH / 2), (width, 0.02, DEPTH), (96, 94, 90), skip="blrd")
     leaves = 2 if width > 1.4 else 1
     z = 0.12
     for k in range(leaves):
         a, b = x0 + width * k / leaves, x0 + width * (k + 1) / leaves
         for p, q, c, d in ((a, b, y0 + 0.02, y0 + 0.24), (a, b, y1 - 0.1, y1), (a, a + 0.09, y0, y1), (b - 0.09, b, y0, y1)):
-            m.box(((p + q) / 2, (c + d) / 2, z), (q - p, d - c, 0.05), fr, skip="b")
+            shown.box(((p + q) / 2, (c + d) / 2, z), (q - p, d - c, 0.05), fr, skip="b")
         hx = b - 0.16 if k == 0 else a + 0.16
-        m.box((hx, y0 + 1.05, z + 0.06), (0.03, 0.5, 0.03), (186, 188, 192), skip="b")
+        shown.box((hx, y0 + 1.05, z + 0.06), (0.03, 0.5, 0.03), (186, 188, 192), skip="b")
         # Raum hinter der Scheibe: heller Boden und Theke
-        m.box(((a + b) / 2, y0 + 0.62, BACK + 0.03), (b - a - 0.2, 0.74, 0.03), shade(wall, 0.42), glow=0.3, skip="b", spill=0.0)
-        m.box((a + 0.2, y0 + 1.55, z + 0.032), (0.13, 0.18, 0.006), (238, 236, 228), glow=0.1, skip="b")   # Öffnungszeiten
+        shown.box(((a + b) / 2, y0 + 0.62, BACK + 0.03), (b - a - 0.2, 0.74, 0.03), shade(wall, 0.42), glow=0.3, skip="b", spill=0.0)
+        shown.box((a + 0.2, y0 + 1.55, z + 0.032), (0.13, 0.18, 0.006), (238, 236, 228), glow=0.1, skip="b")   # Öffnungszeiten
     for xx, s in ((x0, 1), (x1, -1)):
-        q = [(xx, y0, BACK), (xx, y0, DEPTH), (xx, HEAD, DEPTH), (xx, HEAD, BACK)]
+        q = [(xx, y0, back), (xx, y0, DEPTH), (xx, HEAD, DEPTH), (xx, HEAD, back)]
         m.poly(q if s > 0 else q[::-1], shade(fr, 0.8))
     # Oberlicht über der Tür
-    m.poly([(x0, y1, BACK + 0.05), (x1, y1, BACK + 0.05), (x1, HEAD, BACK + 0.05), (x0, HEAD, BACK + 0.05)], wall, g, 0)
-    m.poly([(x0, HEAD, DEPTH), (x1, HEAD, DEPTH), (x1, HEAD, BACK), (x0, HEAD, BACK)][::-1], shade(fr, 0.7))
+    shown.poly([(x0, y1, BACK + 0.05), (x1, y1, BACK + 0.05), (x1, HEAD, BACK + 0.05), (x0, HEAD, BACK + 0.05)], wall, g, 0)
+    m.poly([(x0, HEAD, DEPTH), (x1, HEAD, DEPTH), (x1, HEAD, back), (x0, HEAD, back)][::-1], shade(fr, 0.7))
 
 
 RAINBOW = [(238, 92, 72), (250, 190, 58), (110, 190, 92), (72, 160, 216), (232, 120, 176), (240, 240, 232)]
@@ -1186,8 +1192,8 @@ def layout(f, w=None, door_x=None):
     return w, pil, door_x, dw, spans
 
 
-def front(f, w=None, door_x=None) -> tuple[Mesh, dict]:
-    """Die feste Front eines Ladens. Gibt (Netz, {door_x, w}) zurück."""
+def front(f, w=None, door_x=None, inner=None) -> tuple[Mesh, dict]:
+    """Die feste Front eines Ladens. Gibt (Netz, {door_x, w}) zurück. `inner`: Netz für alles, was dem echten Raum im Weg wäre (Auftrag 62)."""
     rng = random.Random("front|" + f["key"])
     m = Mesh()
     w, pil, dx, dw, spans = layout(f, w, door_x)
@@ -1201,9 +1207,9 @@ def front(f, w=None, door_x=None) -> tuple[Mesh, dict]:
     for a, b in spans:
         clad(m, a, b, 0.0, SILL, DEPTH, kind, col, rng)
         m.box(((a + b) / 2, SILL + 0.015, DEPTH + 0.02), (b - a, 0.03, 0.1), shade(fr, 1.1), skip="bd")
-        window(m, f["kind"], a, b, SILL + 0.03, HEAD, fr, rng)
+        window(m, f["kind"], a, b, SILL + 0.03, HEAD, fr, rng, inner)
     if dw:
-        door(m, f["kind"], dx, dw, fr, rng)
+        door(m, f["kind"], dx, dw, fr, rng, inner)
     side = shade(col, 0.8)
     for s in (-1, 1):       # Seiten der Front bis zur Hauswand
         q = [(s * w / 2, 0, 0), (s * w / 2, 0, DEPTH), (s * w / 2, FASCIA, DEPTH), (s * w / 2, FASCIA, 0)]
@@ -1380,7 +1386,7 @@ def write(path: Path, placed: list, items=None, far=(), tables=()) -> dict:
         head["cells"].append({"x": cx, "z": cz, "near": pack(m, cx, cz), "far": pack(f, cx, cz) if f.n else None,
                               "solid": [[round(v, 2) for v in q] for q in m.solid]})
     for it in head["items"]:
-        for key in ("gate", "goods"):
+        for key in ("gate", "goods", "inner"):
             if isinstance(it.get(key), Mesh):
                 m = it[key]
                 it[key] = {**pack(m), "solid": [[round(v, 2) for v in q] for q in m.solid]} if m.n else None

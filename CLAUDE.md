@@ -598,10 +598,17 @@ Eigener Look (Godot, 23.12.2026, `godot/docs/hud.md`, „Farben“): Statt Pink 
 Torturm. Einzige Quelle ist `scripts/ui/ui_style.gd`: **Keine Farbe direkt in eine Anzeige schreiben**, immer eine Rolle nehmen (`ACCENT`, `SECOND`, `INFO`, `ROUTE`,
 `MARKERS` …; `PINK`, `ORANGE`, `VIOLET`, `sunset` und `GameBalance.COLORS` gibt es nicht mehr), Schrift auf Flächen mit `UiStyle.on(…)`. Prüfung `check_look`, Bilder
 `shot_look.gd` (höchstens zwei Läufe zugleich, je rund 5 GB Speicher).
+Klettern (23.12.2026, `godot/docs/klettern.md`): System `climb`, Leertaste vor einem Hindernis (drüberschwingen, hochdrücken, hochziehen); Beamte, Schläger und Fliehende
+steigen über alles bis 1,5 m hinterher (`climb_people.gd`, Haltung `climb_pose.gd` aus der gemessenen Kante, keine Aufnahme). Hände heftet man mit `Hands.pin` an die Welt.
+Wer eine Figur kurz selbst führen will, setzt `Pedestrian.climber`. Prüfungen `check_climb` und `check_climb_people` (auch bei 30 und 45 Bildern), Filme `film_climb.gd`, `film_climb_people.gd`.
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt
 `WorldDepth.apart(a, b)`**, sonst trifft er durch die Decke; tiefer als −3 m darf man nur in der Station sein. Prüfung `check_underground`.
+Teil B (Läden ohne Ladebild, 23.12.2026, `godot/docs/laeden.md`): Probe mit drei Läden am Platz (`tools/build_shop_rooms.py`, `RoomPlan`, `ShopRoom`): Der Raum steht im Haus, man läuft
+durch die Tür hinein; alle anderen gehen wie bisher mit E, `-- --laeden=alt` schaltet zurück. Wer im Laden etwas rechnet, nimmt die Lage des Raums (`room.global_transform`), nie `ROOM_ORIGIN`.
+**In einem Thread nie einen Shader mit `load` holen** (hängt nur mit echtem Bild, headless nicht), sondern `preload`. `build_shop_rooms.py` läuft nach `build_shops.py` und vor
+`shop_city.py` und `build_facades.py --alles`. Prüfung `check_shop_doors`.
 
 ## Architektur in Kürze
 

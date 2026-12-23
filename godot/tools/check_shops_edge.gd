@@ -140,7 +140,10 @@ func _initialize() -> void:
 	ok(sys.current_shop() == null and sys._room == null, "Neues Spiel im Laden: Raum ist weg, draußen")
 	ok(sys.basket_count() == 0 and not sys._basket_layer.visible, "Neues Spiel: Korb leer und Anzeige aus")
 	ok(sys._light_masks.is_empty(), "Neues Spiel: Sonne und Mond wieder an")
-	ok(get_nodes_in_group("shoppers").size() == 0 and get_nodes_in_group("clerks").size() == 0, "Neues Spiel: keine Kunden und kein Verkäufer übrig")
+	# Am Startpunkt entstehen gleich die Räume der Läden im Haus (Auftrag 62): Deren Leute sind neu und zählen nicht
+	var left := (get_nodes_in_group("shoppers") + get_nodes_in_group("clerks")).filter(func(q: Node) -> bool:
+		return not sys.rooms.values().any(func(r: Node) -> bool: return r.is_ancestor_of(q)))
+	ok(left.is_empty(), "Neues Spiel: keine Kunden und kein Verkäufer übrig")
 	ok(not sys._busy, "Neues Spiel: System nicht in einer Blende hängengeblieben")
 	set_time(12.0, 2, 3)
 	main.busy_scene = false

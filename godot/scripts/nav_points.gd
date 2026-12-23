@@ -158,6 +158,29 @@ static func _is_under(p: Vector3) -> bool:
 	return p.y < WorldDepth.BELOW and not _under_tris.is_empty() and WorldDepth.over_station(p)
 
 
+## Läden mit echtem Raum im Haus (Auftrag 62, Teil B): Wer dort drin ist, sucht dort. Je Raum {"xf", "inv", "rects", "hx", "z0", "z1"},
+## meldet `ShopSystem` an. Ohne Raum im Haus (`RoomPlan.on()` falsch) steht dort niemand.
+static var rooms: Array = []
+static var rooms_owner := 0
+
+
+static func room_point(p: Vector3) -> Vector3:
+	for r: Dictionary in rooms:
+		var o := (r["xf"] as Transform3D).origin
+		if absf(p.x - o.x) > 10.0 or absf(p.z - o.z) > 10.0 or absf(p.y - o.y) > 2.5:
+			continue
+		var q := (r["inv"] as Transform3D) * p
+		if absf(q.x) > float(r["hx"]) or q.z < float(r["z0"]) or q.z > float(r["z1"]):
+			continue
+		var best := Vector2.INF
+		for rect: Rect2 in r["rects"]:
+			var c := Vector2(clampf(q.x, rect.position.x, rect.end.x), clampf(q.z, rect.position.y, rect.end.y))
+			if c.distance_squared_to(Vector2(q.x, q.z)) < best.distance_squared_to(Vector2(q.x, q.z)):
+				best = c
+		return (r["xf"] as Transform3D) * Vector3(best.x, 0.0, best.y)
+	return Vector3.INF
+
+
 ## Nächster Punkt eines Dreiecks in der Ebene, mit der Höhe des Dreiecks dort.
 class Triangle:
 	static func closest(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
@@ -229,6 +252,10 @@ static func random_point_near(map: RID, centre: Vector3, r0: float, r1: float) -
 static func closest(map: RID, p: Vector3) -> Vector3:
 	if _is_under(p):
 		return under_point(p)
+	if not rooms.is_empty():
+		var in_shop := room_point(p)
+		if in_shop != Vector3.INF:
+			return in_shop
 	if not ready_for(map):
 		return NavigationServer3D.map_get_closest_point(map, p)
 	var q := _near(_tris, _fine, p)
@@ -239,6 +266,10 @@ static func closest(map: RID, p: Vector3) -> Vector3:
 static func closest_any(map: RID, p: Vector3) -> Vector3:
 	if _is_under(p):
 		return under_point(p)
+	if not rooms.is_empty():
+		var in_shop := room_point(p)
+		if in_shop != Vector3.INF:
+			return in_shop
 	if not ready_for(map) or _any_fine.is_empty():
 		return NavigationServer3D.map_get_closest_point(map, p)
 	var q := _near(_any_tris, _any_fine, p)

@@ -46,6 +46,7 @@ static func build(w: WorldBuilder) -> Fassaden:
 	f.world = w
 	current = f
 	on = wanted() and FileAccess.file_exists("res://data/fassaden.json") and ResourceLoader.exists("res://assets/world/houses_neu.glb")
+	RoomPlan.holes = on
 	w.add_child(f)
 	for neu: bool in [true, false]:
 		var root := Node3D.new()
@@ -75,6 +76,7 @@ func switch(v: bool) -> void:
 	if v == on or info.is_empty():
 		return
 	on = v
+	RoomPlan.holes = v
 	for neu: bool in _roots:
 		(_roots[neu] as Node3D).visible = neu == on
 		for t: Node3D in _tiles[neu]:

@@ -19,6 +19,7 @@ var _poll := 0.0
 var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 var _bat_t := -1.0
+var _back_in := -1.0                    # so lange bleibt er nach einem Diebstahl noch in der Tür stehen
 var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
 var _rng := RandomNumberGenerator.new()
 
@@ -33,7 +34,7 @@ func setup(sys: Node, g: Node, p: ShopPlace, c: ShopCustomers) -> void:
 
 
 func _door_pos() -> Vector3:
-	return ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.0, float(system.get("_room_info")["d"]) / 2.0)
+	return customers.door_at()
 
 
 func _physics_process(delta: float) -> void:
@@ -50,6 +51,12 @@ func _physics_process(delta: float) -> void:
 		if _bat_t < 0.0:
 			_bat_t = -1.0
 			_hit(ShopBalance.THEFT_BAT_DAMAGE, "Der Verkäufer schlägt mit dem Schläger zu!")
+	if _back_in >= 0.0:
+		_back_in -= delta
+		if _back_in < 0.0:
+			_calm()
+	if system.call("current_shop") != shop:
+		return                               # im Haus steht der Verkäufer auch da, wenn du draußen vorbeigehst
 	var unpaid: bool = system.call("basket_count") > 0
 	if not unpaid:
 		if alerted:
@@ -61,8 +68,10 @@ func _physics_process(delta: float) -> void:
 		if _poll > 0.0:
 			return
 		_poll = 0.12
-		var to_door := absf(_door_pos().z - ppos.z)
-		var v: Vector3 = game.player.velocity
+		var to_door := float(customers.info["d"]) / 2.0 - customers.to_room(ppos).z
+		if to_door < -0.5:
+			return                               # schon draußen: `on_leave` rechnet ab
+		var v: Vector3 = customers.xf.basis.inverse() * (game.player.velocity as Vector3)
 		var heading := v.z > 0.5                     # läuft zur Tür (der Raum öffnet nach +z)
 		if (to_door <= ShopBalance.THEFT_WATCH_NEAR or (heading and to_door <= ShopBalance.THEFT_WATCH_DOOR)) and customers.clerk_sees(ppos):
 			_alert()
@@ -93,7 +102,7 @@ func _go(world: Vector3, speed: float) -> void:
 	var y := clerk.global_position.y
 	var pts := PackedVector3Array()
 	if grid != null:
-		pts = grid.path(clerk.get_world_3d().direct_space_state, clerk.global_position - ShopBalance.ROOM_ORIGIN, world - ShopBalance.ROOM_ORIGIN, y)
+		pts = grid.path(clerk.get_world_3d().direct_space_state, customers.to_room(clerk.global_position), customers.to_room(world), y)
 	if pts.is_empty():
 		pts = PackedVector3Array([Vector3(world.x, y, world.z)])
 	clerk.walk_path(pts, speed)
@@ -126,7 +135,7 @@ func _alert() -> void:
 func _calm() -> void:
 	alerted = false
 	if is_instance_valid(clerk) and not clerk.dead:
-		_go(ShopBalance.ROOM_ORIGIN + (system.get("_room_info")["clerk"] as Vector3), 2.0)
+		_go(customers.xf * (customers.info["clerk"] as Vector3), 2.0)
 
 
 func _hit(dmg: float, text: String) -> void:
@@ -163,3 +172,6 @@ func on_leave(_items: Array, value: float) -> void:
 	Events.send("shop_theft", {"shop": shop, "value": value, "seen": seen})
 	GameState.toast.emit("Geklaut (%s)%s" % [ShopWare.euro(value), " – der Verkäufer hat es gesehen!" if seen else ""], "warn" if seen else "gain")
 	alerted = false
+	if seen and customers.in_house and is_instance_valid(clerk) and not clerk.dead:
+		_go(customers.door_at(-0.8), ShopBalance.THEFT_CHASE_SPEED)      # bis zur Tür hinterher, dann zurück an die Kasse
+		_back_in = 5.0

@@ -192,6 +192,41 @@ Nahe der Tür (`FLEE_EXIT_DIST`) gilt er als hinaus; hängt er an einer Möbelka
 - Wacht ein Raum nach Aufgeben oder Festnahme auf, obwohl der Spieler draußen ist (mehr als 80 m vom Raum), räumt `_process` auf
   und sendet `shop_left`.
 
+## Läden ohne Ladebild (Auftrag 62, Teil B)
+
+Bei diesen Läden steht der Raum wirklich im Haus, hinter der eigenen Front: Man läuft durch die Tür, ohne Taste und ohne Schwarzbild, sieht
+durchs Fenster den echten Raum und von innen die Straße. **Zurzeit die Probe mit drei Läden am Platz** (Kiosk Nr. 9, Bäckerei Nr. 14, Café
+Nr. 26), alle anderen gehen wie bisher mit E. `-- --laeden=alt` bringt überall die alte Art zurück; mit den alten Häusern gilt sie auch.
+
+| Datei | Aufgabe |
+|---|---|
+| `tools/build_shop_rooms.py` | Liste `ROOMS` (Maße, Tür, Laufweg), prüft den Grundriss, schreibt `data/shop_rooms.json` und `data/fassaden_loecher.json` |
+| `scripts/shops/room_plan.gd` | liest die Pläne: Lage, Umriss, Tür, Laufweg; nennt absichtlich weder `Fassaden` noch Autoloads |
+| `scripts/shops/shop_room.gd` | ein Raum: Aufbau in Schritten, Tür, Licht der Figuren, Passanten als Besucher |
+| `scripts/shops/shop_system.gd` | wann welcher Raum entsteht, Schwelle (`_come_in`, `_leave_house`), Wege, Ladenschluss, Kunden auf der Straße |
+| `tools/check_shop_doors.gd` | Prüfung, in Teilen mit `--nur=laufen,handel,strasse,polizei,stand` und `--nur=alt --laeden=alt` |
+
+**Bauen:** `build_shops.py`, `build_shop_rooms.py`, `shop_city.py`, `build_facades.py --alles`, `build_occluders.py`, `--import`.
+
+**Ablauf:** Unter 24 m (`HOUSE_BUILD`) baut ein Thread den Raum, danach kommt je Bild ein Schritt (Netze, Körper, Verkäufer, Regale, Leben).
+Über 34 m verschwindet er wieder, höchstens drei zugleich. Solange er fehlt oder der Laden zu hat, steht ein unsichtbarer Stopfen in der Öffnung,
+und die Front zeigt ihre gemalte Auslage (Teil `inner`).
+
+Regeln, die Zeit gekostet haben:
+- **Im Thread nie `load` eines Shaders.** Er wartet dort auf den Hauptthread; wartet der seinerseits auf den Thread, steht das Spiel. Headless
+  fällt das nicht auf, nur mit echtem Bild. Shader der Räume deshalb mit `preload`.
+- Der Stopfen muss weg sein, bevor Leute in den Raum kommen, sonst drückt ihn die Physik durch die Rückwand.
+- Das Pflaster des Gehwegs läuft unter den Häusern weiter: Der Boden ist 3 cm höher gezeichnet, als man auf ihm geht.
+- Sonne, Mond und Laternen lassen die Ebene der Räume (20) aus, die Lampen der Räume die Straße. Figuren wechseln die Ebene an der Tür.
+- Wege: Der Laufweg im Raum hat nur `NAV_STREET`. Wer ein Ziel hat (Polizei, Flucht), kommt hinein, wer schlendert, bleibt draußen.
+- Für die Fahndung ist so ein Laden kein Versteck, und von der Straße aus gezielt beginnt kein Überfall.
+- Regen: Der Shader lässt Tropfen in den drei nächsten Räumen weg (`room_a`, `room_b`).
+
+Gemessen (headless, ohne Grafikkarte): Beim Herankommen dauert der längste Schritt auf dem Hauptthread 4 bis 11 ms (vorher bis 25 ms, seit der
+Körper des Verkäufers in Stufen entsteht). `perf_stress --lagen=ruhig` alt 10,9 und 9,2 ms, neu 10,6 und 9,0 ms; `census` rund 300 Knoten mehr.
+
+Grenzen: Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`).
+
 ## Schnittstelle für andere Systeme
 
 Gruppe `shops` (je Laden: `shop_id`, `kind`, `title`, `door_pos`, `counter_pos`, `clerk`, `is_open()`), Gruppe `clerks`,

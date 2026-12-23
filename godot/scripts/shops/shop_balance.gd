@@ -117,9 +117,26 @@ const FRONT_QUADS := 16384               # so viele Vierecke hat ein Netz höchs
 const FRONT_WORLD := 2000.0              # |x| der Kamera darüber: Innenraum, draußen wird nichts umgeladen
 const FRONT_PART_STEPS := 1               # so viele davon entstehen höchstens je Bild
 const FRONT_PART_RANGE := 45.0           # Rollgitter und Auslagen so nah am Spieler (m)
+const FRONT_INNER_RANGE := 120.0         # gemalte Auslage der Läden mit echtem Raum: so weit reicht die nahe Stufe der Front höchstens
 const FRONT_LIGHT_MAX := 6                  # höchstens so viele Eingangslichter gleichzeitig (die nächsten)
 
 # Wege im Raum (kein Navigationsnetz): Raster für den Verkäufer und die Kunden
 const GRID_CELL := 0.3                      # Zellgröße (m)
 const GRID_BODY := 0.5                      # so breit ist ein Körper beim Test auf Möbel (m)
 const SPOT_PATH_CLEAR := 0.95                 # Kunden stehen nie näher als so viel am freien Weg zur Kasse (m)
+
+# Läden ohne Ladebild (Auftrag 62, Teil B)
+const HOUSE_BUILD := 24.0                   # so nah an der Tür beginnt der Raum zu entstehen (m)
+const HOUSE_FREE := 34.0                    # so weit weg wird er wieder weggeräumt
+const HOUSE_MAX := 3                        # höchstens so viele Räume zugleich
+const HOUSE_OUT := 1.3                      # so weit vor der Innenseite der Vorderwand endet der Weg hinaus (m)
+const HOUSE_SHOT_RANGE := 14.0              # Schüsse so nah an der Raummitte erschrecken die Kunden (m)
+const DOOR_OPEN_AT := 2.0                   # so nah an der Tür geht sie auf (m)
+const DOOR_SPEED := 2.6                     # so schnell (Anteil je Sekunde)
+const VISITOR_EVERY := Vector2(7.0, 16.0)   # alle so viele Sekunden geht ein Passant hinein
+const VISITOR_STAY := Vector2(8.0, 22.0)    # so lange sieht er sich um
+const VISITOR_RANGE := 16.0                 # so nah an der Tür muss er gerade sein
+const VISITOR_MAX := 2
+const STROLLER_FAR := 45.0                  # Kunden, die hinausgegangen sind, verschwinden ungesehen oder so weit weg (m)
+const CLOSING_LAST := 30.0                  # so lange redet der Verkäufer nach Ladenschluss auf dich ein, dann stehst du draußen
+const HOUSE_LIGHT_NIGHT := 2.4              # abends heller als die alten Räume: Man sieht hinein, daneben leuchten die Nachbarn

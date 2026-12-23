@@ -26,7 +26,8 @@ func setup(sys: Node, g: Node) -> void:
 		defs[String(s["id"])] = ShopKinds.def_of(s)
 	for it in fronts.items:
 		if defs.has(String(it["shop"])):
-			_list.append({"key": String(it["key"]), "pos": Vector3(float(it["x"]), 0.0, float(it["z"])), "kind_def": defs[String(it["shop"])], "nodes": {}})
+			_list.append({"key": String(it["key"]), "pos": Vector3(float(it["x"]), 0.0, float(it["z"])), "kind_def": defs[String(it["shop"])], "nodes": {},
+					"inner": it.get("inner") is Dictionary, "shop": String(it["shop"])})
 
 
 func _process(delta: float) -> void:
@@ -48,7 +49,7 @@ func finish() -> void:
 
 
 func update_all() -> void:
-	if system.call("current_shop") != null:
+	if system.call("current_shop") != null and not system.call("in_house"):
 		return                           # drinnen bleibt draußen alles, wie es war
 	var at: Vector3 = game.player.global_position
 	_parts(at)
@@ -81,7 +82,11 @@ func _parts(at: Vector3) -> void:
 	for e in _list:
 		var nodes: Dictionary = e["nodes"]
 		var d := Vector2((e["pos"] as Vector3).x - at.x, (e["pos"] as Vector3).z - at.z).length()
+		if e["inner"]:
+			_inner(e, d)
 		if d > ShopBalance.FRONT_PART_RANGE:
+			if e["inner"]:
+				continue
 			if d > ShopBalance.FRONT_PART_RANGE + 15.0 and not nodes.is_empty():
 				for n in nodes.values():
 					if n != null:
@@ -98,6 +103,17 @@ func _parts(at: Vector3) -> void:
 			elif want:
 				_todo.append([e, what, d])
 	_todo.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) < float(b[2]))
+
+
+## Gemalte Auslage, Tür und Rückwand eines Ladens, dessen Raum im Haus steht: zu sehen, solange der Raum fehlt (Auftrag 62). Sie gehört
+## zur Ladenfront, deshalb kommt und geht sie mit deren naher Stufe, nicht erst mit den Auslagen.
+func _inner(e: Dictionary, d: float) -> void:
+	var nodes: Dictionary = e["nodes"]
+	var want := d < ShopBalance.FRONT_INNER_RANGE and not bool(system.call("room_ready", e["shop"]))
+	if nodes.get("inner") != null:
+		_show(nodes["inner"], want)
+	elif want:
+		_todo.append([e, "inner", d * 0.1])
 
 
 func _build_part(job: Array) -> void:

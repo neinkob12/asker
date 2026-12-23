@@ -235,19 +235,19 @@ class MarkerOverlay extends Control:
 		var a := clampf((dist - 1.6) / 2.4, 0.0, 1.0)          # in Armlänge weg, dort steht der Tastenhinweis
 		if a <= 0.0:
 			return
-		var size := lerpf(17.0, 27.0, clampf((dist - 6.0) / 60.0, 0.0, 1.0))
-		var at := sp - Vector2(0, size * 0.7 + 12.0)
+		var mark := lerpf(17.0, 27.0, clampf((dist - 6.0) / 60.0, 0.0, 1.0))
+		var at := sp - Vector2(0, mark * 0.7 + 12.0)
 		# feiner Strich vom Zeichen zum Ziel: bei Orten bis zum Boden, bei Leuten nur bis über den Kopf
 		var foot := sp
 		if not m["follows"] and not cam.is_position_behind(pos):
 			foot = cam.unproject_position(pos)
-		var from := at + Vector2(0, size * 0.62)
+		var from := at + Vector2(0, mark * 0.62)
 		if foot.y > from.y + 2.0:
 			draw_polyline_colors(PackedVector2Array([from, foot]), PackedColorArray([Color(color, 0.85 * a), Color(color, 0.1 * a)]), 1.5, true)
-		HudIcons.draw(self, MapDraw.icon_of(m), at, size, Color(color, a), 0.8 * a)
+		HudIcons.draw(self, MapDraw.icon_of(m), at, mark, Color(color, a), 0.8 * a)
 		if dist <= GameBalance.MARKER_MIN_DISTANCE:
 			return
-		var y := at.y - size * 0.5 - 7.0
+		var y := at.y - mark * 0.5 - 7.0
 		MapDraw.text(self, Vector2(at.x, y), _floor_text(pos) + MapMath.distance_text(dist), 16, Color(1, 1, 1, 0.92 * a), HORIZONTAL_ALIGNMENT_CENTER)
 		if String(m["label"]) != "" and at.distance_to(rect * 0.5) < rect.y * NAME_CONE:
 			MapDraw.text(self, Vector2(at.x, y - 19.0), String(m["label"]), 18, Color(color, a), HORIZONTAL_ALIGNMENT_CENTER)

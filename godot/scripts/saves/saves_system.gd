@@ -345,6 +345,8 @@ func put_state(data: Dictionary) -> void:
 	var shops: Node = game.systems.get("shops")
 	if shops != null and (absf(player.global_position.x) > ShopBalance.OUTSIDE_LIMIT or absf(player.global_position.z) > ShopBalance.OUTSIDE_LIMIT):
 		await shops._on_game_ready({})                # im Laden gespeichert: vor die Ladentür
+	elif shops != null:
+		await shops.settle_position()                 # im Laden im Haus gespeichert: Der Raum steht gleich wieder (Auftrag 62)
 	game.customers.reset()
 	game.customers.spawn_customer(true)
 	game.customers.spawn_customer(true)

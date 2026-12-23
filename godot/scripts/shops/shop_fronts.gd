@@ -227,7 +227,7 @@ func part(key: String, what: String) -> MeshInstance3D:
 		return null
 	var h: Dictionary = it[what]
 	var inst := _mesh_node(_mesh(_unpack(h)))
-	inst.name = "Rollgitter" if what == "gate" else "Auslage"
+	inst.name = {"gate": "Rollgitter", "inner": "Schaufenster"}.get(what, "Auslage")
 	inst.position = Vector3(float(it["x"]), 0.0, float(it["z"]))
 	inst.rotation.y = float(it["yaw"])
 	_solids(inst, h["solid"], Vector3.ZERO)

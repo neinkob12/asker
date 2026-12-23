@@ -440,6 +440,17 @@ func _walk_to_door(c: Dictionary, o: Pedestrian, i: int, delta: float) -> void:
 	var free: bool = i == 0 or _cops[0]["mode"] != "walk" or d > 2.2
 	# hinter dem Bahnsteig auf der Straße: die Kante hoch (0,60 m), statt außen herum zur Rampe
 	var below: bool = _v.kind == "tram" and d < 3.6 and _ground(at) - o.global_position.y > 0.25 and _v.to_lane(o.global_position, _v.phys).x * side > 0.0
+	if below:
+		# Auftrag „Klettern“: Er drückt sich an der Kante hoch und geht dann oben zur Tür. Ohne das System (oder wenn er festhängt) wie bisher
+		var climbers := o.get_tree().get_first_node_in_group("climb_people")
+		if climbers != null and (climbers.climbing(o) or climbers.request(o, at)):
+			return
+		below = climbers == null or float(c["still"]) > 1.0
+		if not below and d > 0.8:
+			if _clock >= float(c["go"]):
+				c["go"] = _clock + 0.6
+				o.walk_path(PackedVector3Array([at]), Balance.COP_CHASE_SPEED * 0.8)
+			return
 	if (d < 0.8 or below or (d < 2.6 and float(c["still"]) > 1.5)) and free and _held():
 		_go_in(c, o)
 		return

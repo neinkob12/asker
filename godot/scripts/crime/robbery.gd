@@ -124,6 +124,8 @@ func begin(ped: Pedestrian) -> bool:
 		return false
 	var s := shop_of(ped)
 	last_reason = why_not(s, ped)
+	if last_reason == "" and shop_from_outside(s):
+		last_reason = "outside"
 	if last_reason != "":
 		return false
 	clerk = ped
@@ -181,6 +183,12 @@ func _still_aiming() -> bool:
 	# Seit die Kassenkraft zur Kasse geht, wandert ihr Kopf mit dem Blick: etwas mehr Spielraum
 	var angle_max := CrimeBalance.ROBBERY_AIM_ANGLE + (CrimeBalance.ROBBERY_AIM_MOVING if (_walking or _open_t > 0.0 or _till_open) else 0.0)
 	return ang <= angle_max
+
+
+## Durch Tür oder Fenster gezielt (Auftrag 62): Ein Überfall beginnt erst drinnen.
+func shop_from_outside(s: Node) -> bool:
+	var sys: Variant = game.systems.get("shops") if game != null else null
+	return sys != null and (sys as Object).has_method("has_house") and bool(sys.call("has_house", s)) and sys.call("current_shop") != s
 
 
 func _left_shop() -> bool:
