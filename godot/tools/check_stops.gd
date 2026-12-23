@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüft Bahnsteige und Abfahrtstafeln (Auftrag 63):
-##   godot --headless --path godot --script tools/check_stops.gd [-- --nur=masse,wege,leute,tafeln]
+##   godot --headless --path godot --script tools/check_stops.gd [-- --nur=masse,wege,leute,tafeln,schilder]
 ## masse: Kante 0,5 bis 0,75 m über dem Gleisbett, Wagenboden auf gleicher Höhe, Übergänge ebenerdig.  wege: Der Spieler kommt mit den
 ## echten Tasten über Stufen und Rampen hinauf und aus dem Gleisbett wieder heraus.  leute: Wer ein Ziel hat, findet auf den Bahnsteig.
 ## tafeln: je Bahnsteig eine, zwei Seiten, echte Zeiten, „Sofort“, ferne Tafeln rechnen nicht.
@@ -50,7 +50,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--nur="):
 			only = a.substr(6)
-	for part: String in ["masse", "wege", "leute", "tafeln"]:
+	for part: String in ["masse", "wege", "leute", "tafeln", "schilder"]:
 		if only == "" or part in only.split(","):
 			print("--- " + part)
 			await call("_part_" + part)
@@ -224,6 +224,21 @@ func _part_leute() -> void:
 
 func _text(b: Dictionary, side: int, col: String) -> PackedStringArray:
 	return ((b["faces"][side] as Node3D).get_meta(col) as Label3D).text.split("\n")
+
+
+## Stationsschilder: je Bahnsteig eines, mit dem echten Namen, abseits von Gleis und allem, was dort steht.
+func _part_schilder() -> void:
+	var list: Array = tram.sign_view.signs
+	ok(list.size() == tram.boards.size(), "je Bahnsteig ein Stationsschild (%d)" % list.size())
+	var solids: Array = main.world.placement["stops"]["masts"]
+	for e in list:
+		var node: Node3D = e["node"]
+		var off := absf((tram.rails[int(e["track"])].project(node.global_position, 40.0) as Vector3).y)
+		var room := off - 0.04 - 1.62
+		var mast := INF
+		for m in solids:
+			mast = minf(mast, Vector2(float(m[0]) - node.global_position.x, -float(m[1]) - node.global_position.z).length())
+		ok(room > 1.4 and mast > 0.9 and String(e["name"]) != "", "Schild %s: %.2f m Platz davor, nächster Mast %.1f m" % [e["name"], room, mast])
 
 
 func _part_tafeln() -> void:

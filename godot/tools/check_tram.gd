@@ -600,7 +600,7 @@ func _pax_axis_min(pax) -> float:
 
 func part_passengers() -> void:
 	print("Fahrgäste am Bahnsteig")
-	# Fahrgäste gibt es nur an Halten nahe beim Spieler, und ein neues Spiel beginnt weit weg vom Südtor
+	# Fahrgäste gibt es nur an Halten nahe beim Spieler, und ein neues Spiel beginnt weit weg vom Chlodwigplatz
 	main.player.global_position = Vector3(20, 0.3, 40)
 	var pax = sys.passengers
 	ok(pax != null, "das System hat Fahrgäste (passengers)")

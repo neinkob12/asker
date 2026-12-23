@@ -70,6 +70,9 @@ func _run() -> void:
 	var displays: Array = pj["stops"].get("displays", [])
 	if not before:
 		boards.setup(displays, rails)
+		var signs = preload("res://scripts/life/tram/tram_signs.gd").new()
+		root.add_child(signs)
+		signs.setup(boards.boards, func(t: int, k: int) -> String: return String(rails[t].stops[k]["name"]))
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.near = 0.05
@@ -102,7 +105,7 @@ func _run() -> void:
 					var c := front - float(p["front"]) - float(p["len"]) * 0.5
 					xfs.append(Transform3D(Basis.looking_at(track.dir_at(c)), (track.pos_at(c) as Vector3) + Vector3(0, -B.RIDE_DROP, 0)))
 				v.snap(xfs)
-				v.set_texts("5", B.LINES[0][1 + h % 2], "Nächster Halt: Südtor")
+				v.set_texts("15", B.LINES[0][1 + h % 2], "Nächster Halt: Chlodwigplatz")
 				wagons.append(v)
 		var eye := Vector3(0, 1.65, 0)
 		var c0 := pos + to_track * 0.5
@@ -110,6 +113,8 @@ func _run() -> void:
 			"laengs": [c0 - dir * 13.0 + eye, c0 + Vector3(0, 1.9, 0)],
 			"zurueck": [c0 + dir * 13.0 + eye, c0 + Vector3(0, 1.9, 0)],
 			"tafel": [c0 - dir * 5.0 + eye, c0 + Vector3(0, 2.7, 0)],
+			"nah": [c0 - dir * 2.2 + eye + Vector3(0, 0.6, 0), c0 + Vector3(0, 2.95, 0)],
+			"schild": [c0 - dir * (B.SIGN_BACK + 1.6) + to_track * 1.7 + eye, c0 - dir * B.SIGN_BACK + Vector3(0, 1.8, 0)],
 			"gleis": [c0 + to_track * 2.6 + dir * 8.0 + Vector3(0, 1.1, 0), c0 - dir * 10.0 + Vector3(0, -0.4, 0)],
 			"kante": [c0 + to_track * 2.9 - dir * 1.0 + Vector3(0, 0.6, 0), c0 - to_track * 0.6 - dir * 5.0 + Vector3(0, -0.2, 0)],
 			"hinten": [c0 - to_track * 5.5 + dir * 9.0 + Vector3(0, 1.2, 0), c0 + dir * 3.0 + Vector3(0, 0.2, 0)],
@@ -123,7 +128,7 @@ func _run() -> void:
 				await process_frame
 				if not before:
 					boards.refresh(cam.global_position, func(t: int, _s: int) -> Array:
-						return [["5", B.LINES[0][1 + t], 0.0], ["11", B.LINES[1][1 + t], 290.0], ["5", B.LINES[0][1 + t], 700.0]], 1.0 if night else 0.0)
+						return [["15", B.LINES[0][1 + t], 0.0], ["16", B.LINES[1][1 + t], 290.0], ["15", B.LINES[0][1 + t], 700.0], ["16", B.LINES[1][1 + t], 990.0]], 1.0 if night else 0.0, "Mittwoch   17:26 Uhr")
 				for v in wagons:
 					v.update_visual(cam.global_position, 1.0 if night else 0.0, false, 0.016)
 			await RenderingServer.frame_post_draw
