@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## Fahrrad, E-Roller und Motorrad: eigenes Fahrmodell ohne VehicleBody3D (Fahrradmodell: Lenkwinkel, Gierrate aus Tempo und Radstand, Neigung in
 ## Kurven). Das Rad beschleunigt durch Treten (W), rollt aus und bremst mit S; der Roller hat einen Motor und rollt weniger aus.
 ## Das Motorrad hat einen starken Motor, legt sich tief in die Kurve und tritt nicht.
-## Die Modelle (assets/vehicles/two_wheelers.glb aus tools/build_two_wheelers.py, motorbike.glb aus tools/build_motorbike.py) haben Rahmen, Räder, Gabel (lenkt) und Kurbel;
+## Die Modelle (assets/vehicles/two_wheelers.glb aus tools/build_two_wheelers.py, motorbike.glb aus tools/build_motorbike.py,
+## moped.glb aus tools/build_moped.py) haben Rahmen, Räder, Gabel (lenkt) und Kurbel;
 ## die Teile drehen und lenken sichtbar. Der Fahrer ist eine Person aus PersonModel mit der Haltung aus `RidePose`.
 ## Gefahren wird über `Riding` (Eingabe, Kamera, Auf- und Absteigen); hier steht nur das Fahrzeug.
 
@@ -34,14 +35,14 @@ const SPECS := {
 		"foot_l": Vector3(-0.2, 0.348, 0.2), "foot_r": Vector3(0.2, 0.348, 0.2),
 		"length": 2.0, "tilt": 0.9, "tilt_max": 0.7, "half_length": 1.05,
 	},
-	# Der Motorroller vom Straßenrand (Auftrag 63): Teile aus `MopedModel`, 45 km/h
+	# Der Motorroller vom Straßenrand, 45 km/h; Maße aus tools/build_moped.py: dort ändern heißt hier mit ändern
 	"moped": {
-		"title": "Moped", "node": "", "finds": true,
+		"title": "Moped", "node": "", "scene": "res://assets/vehicles/moped.glb", "root": "moped",
 		"max_speed": 45.0 / 3.6, "accel": 3.4, "boost_accel": 3.4, "coast": 1.0, "drag": 0.02,
-		"brake": 7.0, "wheelbase": 1.18, "wheel_r": 0.22, "max_steer": 0.5, "cadence": 0.0,
-		"seat": Vector3(0, 0.9, 0.26), "lean_deg": 12.0, "hip_lift": 0.0, "knee_out": 0.2,
-		"grip": Vector3(0.27, 1.01, -0.36), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.76, 0.22),
-		"foot_l": Vector3(-0.1, 0.335, -0.12), "foot_r": Vector3(0.1, 0.335, -0.12),
+		"brake": 7.0, "wheelbase": 1.13, "wheel_r": 0.22, "max_steer": 0.5, "cadence": 0.0,
+		"seat": Vector3(0, 0.895, 0.3), "lean_deg": 27.0, "hip_lift": 0.0, "knee_out": 0.2,
+		"grip": Vector3(0.255, 1.01, -0.293), "pedal": 0.0, "pedal_y": 0.0, "axis": Vector3(0, 0.76, 0.22),
+		"foot_l": Vector3(-0.1, 0.328, -0.05), "foot_r": Vector3(0.1, 0.328, -0.05),
 		"length": 1.7, "tilt": 0.9, "tilt_max": 0.6, "half_length": 0.9,
 	},
 }
@@ -76,6 +77,7 @@ var wheel_f: Node3D
 var wheel_r: Node3D
 var fork: Node3D
 var crank: Node3D
+var stand: Node3D                       # Mittelständer (nur Moped), ausgeklappt nur im Stand
 var seat: Marker3D
 var grip_l: Marker3D
 var grip_r: Marker3D
@@ -142,28 +144,19 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	model = Node3D.new()
 	model.name = "Modell"
 	add_child(model)
-	if spec.has("finds"):
-		var made := MopedModel.parts()
-		for part: String in made:
-			var n := MeshInstance3D.new()
-			n.name = part
-			n.mesh = made[part][0]
-			n.position = made[part][1]
-			_take_part(part, n)
-	else:
-		var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
-		var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
-		var suffix: String = spec["node"]
-		for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank"]:
-			var n := src.get_node_or_null(part + suffix) as MeshInstance3D
-			if n == null:
-				continue
-			src.remove_child(n)
-			n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
-			n.mesh = _fix_mesh(n.mesh as ArrayMesh)
-			_apply_paint(n)
-			_take_part(part, n)
-		scene.free()
+	var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
+	var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
+	var suffix: String = spec["node"]
+	for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank", "Stand"]:
+		var n := src.get_node_or_null(part + suffix) as MeshInstance3D
+		if n == null:
+			continue
+		src.remove_child(n)
+		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
+		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
+		_apply_paint(n)
+		_take_part(part, n)
+	scene.free()
 	# Das Vorderrad hängt an der Gabel (lenkt mit), seine Lage bleibt dieselbe
 	if fork != null and wheel_f != null:
 		var wf_xf := wheel_f.transform
@@ -181,6 +174,7 @@ func _take_part(part: String, n: MeshInstance3D) -> void:
 		"WheelR": wheel_r = n
 		"Fork": fork = n
 		"Crank": crank = n
+		"Stand": stand = n
 
 
 func _fix_mesh(mesh: ArrayMesh) -> ArrayMesh:
@@ -297,6 +291,8 @@ func cadence_at(v: float) -> float:
 
 func set_mounted(on: bool) -> void:
 	mounted = on
+	if stand != null:
+		stand.visible = not on
 	back = 0.0
 	stuck_time = 0.0
 	if rider != null:

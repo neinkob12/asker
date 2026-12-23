@@ -222,6 +222,9 @@ Regeln, die Zeit gekostet haben:
 - Für die Fahndung ist so ein Laden kein Versteck, und von der Straße aus gezielt beginnt kein Überfall.
 - Regen: Der Shader lässt Tropfen in den drei nächsten Räumen weg (`room_a`, `room_b`).
 
+Gemessen (headless, ohne Grafikkarte): Beim Herankommen dauert der längste Schritt auf dem Hauptthread 4 bis 11 ms (vorher bis 25 ms, seit der
+Körper des Verkäufers in Stufen entsteht). `perf_stress --lagen=ruhig` alt 10,9 und 9,2 ms, neu 10,6 und 9,0 ms; `census` rund 300 Knoten mehr.
+
 Grenzen: Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`).
 
 ## Schnittstelle für andere Systeme
