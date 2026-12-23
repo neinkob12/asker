@@ -184,6 +184,8 @@ def fuse(photos):
     """Aufnahmen kurz hintereinander gemeinsam ausrichten: {Foto: [dx, dy, halbe Grad, Schärfe]}"""
     maps, by, out = {}, collections.defaultdict(list), {}
     for path in (WORK / "karten").glob("*.npz"):
+        if path.stem not in photos:
+            continue
         z = np.load(path)
         maps[path.stem] = (z["m"], int(z["n"]), float(z["sharp"]))
         by[photos[path.stem]["seq"]].append(path.stem)
