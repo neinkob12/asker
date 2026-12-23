@@ -109,12 +109,23 @@ static func full(id: String) -> Dictionary:
 	var used := {Color.WHITE.to_rgba32(): true, Color.BLACK.to_rgba32(): true}
 	for k: String in out:
 		if out[k] is Color:
-			var c: Color = out[k]
-			while used.has(Color(c, 1.0).to_rgba32()):
-				c.b += -1.0 / 255.0 if c.b > 0.5 else 1.0 / 255.0
-			used[Color(c, 1.0).to_rgba32()] = true
-			out[k] = c
+			out[k] = _own(out[k], used)
+	for k: String in out:                    # Karten und App-Symbole danach, damit die Hauptrollen ihre genauen Werte behalten
+		var v: Variant = out[k]
+		if v is Dictionary:
+			out[k] = (v as Dictionary).duplicate()
+			for sub: String in v:
+				out[k][sub] = _own(v[sub], used)
+		elif v is Array:
+			out[k] = (v as Array).map(func(c: Color) -> Color: return _own(c, used))
 	return out
+
+
+static func _own(c: Color, used: Dictionary) -> Color:
+	while used.has(Color(c, 1.0).to_rgba32()):
+		c.b += -1.0 / 255.0 if c.b > 0.5 else 1.0 / 255.0
+	used[Color(c, 1.0).to_rgba32()] = true
+	return c
 
 
 ## Findet eine Farbwelt nach Kennung, Name oder Buchstabe („B“); "" wenn es sie nicht gibt.

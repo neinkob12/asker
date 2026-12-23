@@ -59,7 +59,16 @@ func run() -> int:
 		a.give(id)
 	a.draw("pistol")
 	main.systems["game"].nav.set_waypoint(Vector2(-60.0, -230.0))
+	var deal: Node = main.systems["deal"]
+	GameState.stock = {"Gras": 34, "Hopfengold": 18, "Rosenmontag": 6}
+	deal.orders.new_order(1)
+	var agreed: Dictionary = deal.orders.new_order(6)
+	deal.orders.accept(int(agreed["id"]))
+	deal.orders.new_order(8)
+	deal.orders.say("n:info", deal.market.rumor_text())
 	await _scene("fuss", WALK)
+	await wait(6.0)                          # Mitteilungen dazu ausblenden lassen
+	main.hud.show_all = true                 # wie Z gehalten: Geld, Ware und Waffe sind mit im Bild
 	if only.has("spiel"):
 		await _all("spiel")
 	if only.has("rad"):
@@ -78,13 +87,19 @@ func run() -> int:
 		await tap(KEY_P)
 		await wait(0.6)
 		await _all("handy")
+		deal.phone.show_app("map")
+		await _all("handykarte")
 		await tap(KEY_ESCAPE)
 		await wait(0.4)
 	if only.has("pause"):
-		await tap(KEY_ESCAPE)
-		await wait(0.3)
-		await _all("pause")
-		await tap(KEY_ESCAPE)
+		for f in _colors:                    # je Farbe neu geöffnet, dann steht auch ihr Name am Schalter
+			UiLook.switch_palette(get_tree(), UiPalettes.find(f))
+			await tap(KEY_ESCAPE)
+			await wait(0.3)
+			await _save_shot("pause", f)
+			await tap(KEY_ESCAPE)
+			await wait(0.2)
+		print("Bilder pause")
 	if only.has("karte"):
 		await tap(KEY_M)
 		await wait(0.4)
@@ -132,9 +147,13 @@ func _scene(name: String, view: Array) -> void:
 func _all(state: String) -> void:
 	for f in _colors:
 		UiLook.switch_palette(get_tree(), UiPalettes.find(f))
-		await frames(4)
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, _time, state, f])
+		await _save_shot(state, f)
 	print("Bilder ", state)
 	UiLook.switch_palette(get_tree(), UiPalettes.DEFAULT)
 	await frames(2)
+
+
+func _save_shot(state: String, color: String) -> void:
+	await frames(4)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, _time, state, color])

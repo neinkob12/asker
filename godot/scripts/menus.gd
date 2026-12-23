@@ -255,9 +255,16 @@ func open_pause() -> void:
 	right.add_theme_constant_override("separation", 2)
 	columns.add_child(right)
 	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
-	for sw in _make_switches():
-		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
-		right.add_child(sw as Button)
+	var switches := _make_switches()
+	for sw in switches:
+		var b := sw as Button
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if switches.size() > 11:                       # viele Schalter rücken enger, sonst ragt die Spalte im kleinsten Fenster aus dem Bild
+			for box: String in ["normal", "hover", "pressed"]:
+				var style := b.get_theme_stylebox(box) as StyleBoxFlat
+				style.content_margin_top = 5.0
+				style.content_margin_bottom = 5.0
+		right.add_child(b)
 	if build_stamp != "":
 		v.add_child(gap.duplicate())
 		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))

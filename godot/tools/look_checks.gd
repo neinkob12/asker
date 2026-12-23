@@ -89,6 +89,11 @@ func _colors() -> void:
 		var keys := p.keys()
 		keys.sort()
 		ok(keys == roles and (p["MAP"] as Dictionary).size() == 11 and (p["APPS"] as Dictionary).size() == 5, "%s: alle Rollen belegt" % name)
+		var flat := UiPalettes.flat(id)
+		var seen := {}
+		for k: String in flat:
+			seen[(flat[k] as Color).to_html(false)] = true
+		ok(seen.size() == flat.size(), "%s: jede der %d Rollen hat eine eigene Zahl (sonst färbt das Umschalten falsch um)" % [name, flat.size()])
 		ok(near["normal"] >= MIN_NORMAL and near["cvd"] >= MIN_CVD, line)
 		var low := INF
 		var which := ""
@@ -181,8 +186,29 @@ static func _seen(n: Node, out: Array, path := "") -> void:
 		for k: String in UiLook.OWN:
 			if n.get(k) is Color:
 				out.append("%s .%s %s" % [path, k, (n.get(k) as Color).to_html()])
+	if n is MapView:
+		out.append("%s .route_color %s" % [path, (n as MapView).route_color.to_html()])
 	for c in n.get_children(true):
 		_seen(c, out, "%s/%s" % [path, c.get_class()])
+
+
+## Das Pausenmenü mit allen Schaltern des Spiels passt ins kleinste Fenster (960 × 540 im Maßstab 0,7).
+func _pause_fits() -> void:
+	var fx: Node = (load("res://tools/hud_fixture.gd") as GDScript).new()
+	add_child(fx)
+	fx.build()
+	while fx.menus.pause_toggles.size() < 9:                  # im Spiel sind es neun zu den vier festen
+		fx.menus.add_pause_toggle("Schalter", func() -> bool: return true, func(_v: bool) -> void: pass)
+	fx.menus.build_stamp = "0000000"
+	fx.menus.open_pause()
+	await fx.frames(3)
+	var tall := 0.0                                           # headless ist das Fenster winzig, deshalb zählt die Höhe des Inhalts; je 16 Rand oben und unten (vor den zwei neuen Schaltern waren es 10)
+	for v: VBoxContainer in fx.menus.root.find_children("*", "VBoxContainer", true, false):
+		tall = maxf(tall, v.get_combined_minimum_size().y)
+	ok(tall > 500.0 and tall <= 540.0 / 0.7 - 32.0, "Pausenmenü mit %d Schaltern ist %.0f hoch, Platz ist %.0f" % [fx.menus.pause_toggles.size() + 4, tall, 540.0 / 0.7])
+	fx.menus.close()
+	fx.queue_free()
+	await get_tree().process_frame
 
 
 func _picture(state: String, start: String, end: String) -> Array:
@@ -203,7 +229,8 @@ func _picture(state: String, start: String, end: String) -> Array:
 
 
 func _switching() -> void:
-	for pair: Array in [["alles", "rhein"], ["pause", "laterne"], ["handy", "ziegel"], ["auftrag", "emaille"], ["tasten", "kupfer"], ["fahndung3", "rhein"]]:
+	await _pause_fits()
+	for pair: Array in [["alles", "rhein"], ["pause", "laterne"], ["handy", "ziegel"], ["auftrag", "emaille"], ["tasten", "kupfer"], ["fahndung3", "rhein"], ["karte", "laterne"]]:
 		for dir: Array in [[UiPalettes.DEFAULT, pair[1]], [pair[1], UiPalettes.DEFAULT]]:
 			var live: Array = await _picture(pair[0], dir[0], dir[1])
 			var fresh: Array = await _picture(pair[0], dir[1], dir[1])
