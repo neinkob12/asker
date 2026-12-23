@@ -130,12 +130,25 @@ func begin_flee(shots: bool) -> void:
 		panic_kind = kind
 		(_nodes["panic"] as AnimationNodeAnimation).animation = StringName("gait/" + kind)
 		if mocap_speed > 0.0:
-			var wild := kind == "Run_Flail"
-			panic_stride = float(((MocapStyle.library() if wild else LIB).get_meta("stride") as Dictionary)["Run_Panic" if wild else kind])
-			if wild:
+			var flail := kind == "Run_Flail"
+			panic_stride = float(((MocapStyle.library() if flail else LIB).get_meta("stride") as Dictionary)["Run_Panic" if flail else kind])
+			if flail:
 				(_nodes["panic"] as AnimationNodeAnimation).animation = &"mocap/Run_Panic"
 	panic_want = 1.0
 	panic_left = rng.randf_range(FiguresBalance.PANIC_MIN, FiguresBalance.PANIC_MAX)
+
+
+## Brennende Kleidung (Auftrag 66): die Arme schlagen, bis die Person fällt.
+func wild() -> void:
+	if not _nodes.has("panic"):
+		return
+	panic_kind = "Run_Flail"
+	var new_style := mocap_speed > 0.0
+	(_nodes["panic"] as AnimationNodeAnimation).animation = &"mocap/Run_Panic" if new_style else &"gait/Run_Flail"
+	if new_style:
+		panic_stride = float((MocapStyle.library().get_meta("stride") as Dictionary)["Run_Panic"])
+	panic_want = 1.0
+	panic_left = 30.0
 
 
 ## Jeder Schritt auf der Flucht: Blick zurück, Stolpern. Gibt den Faktor auf das Tempo zurück; `trip` in `out` heißt: hinfallen.
