@@ -29,6 +29,9 @@ Autos bleibt ausdrücklich, wie sie ist (*„Beschleunigen ist gut“*).
 | D „Stadt“ | 9 Müll, 10 ganze Karte wie der Platz, 11 zwei Bildfehler | `claude/f65-stadt` | Welt-Werkzeuge in `tools/`, `clutter.py`, `scripts/finds/`, `data/`, `assets/world/` |
 | E „Bahn und Straßendinge“ | 12 Bahn innen, 13 E-Roller, 14 Laternen | `claude/f65-bahn-dinge` | `tools/build_transit.py`, `transit_kit.py`, `scripts/life/transit/`, `scripts/obstacles/`, `two_wheeler.gd` |
 
+Nachtrag am selben Tag: Session F „Läden ohne Ladebild“ (die Session aus Auftrag 62 B) baut alle betretbaren Läden um den Platz so um wie Kiosk, Bäckerei und Café
+(*„Bitte macht das schon mal für alle Läden in der Umgebung vom Chlodwigplatz“*): zuerst 33 bis 100 m, dann die übrigen (110 insgesamt). Ihr Zweig kommt nach D auf `main` und baut die Welt dann einmal neu.
+
 ## A „Körper“
 
 **1 Tote reagieren.** *„Sobald die einmal tot sind, kann man nicht mehr wirklich auf die einschießen oder einstechen. Die liegen da ein bisschen dumm rum.“* Ein liegender Körper (tot,
