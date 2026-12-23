@@ -89,8 +89,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for s: float in [-1.0, 1.0]:
 		m.put("stuhl_holz", table + Vector3(0, 0, s * rng.randf_range(0.5, 0.58)), (0.0 if s < 0.0 else PI) + rng.randf_range(-0.2, 0.2), {"solid": true})
 	sp.append({"pos": table + Vector3(0, 0, -0.55), "yaw": 0.0, "act": "sit"})
-	# Leder je Laden: Cognac, Flaschengrün oder Rostrot (hell angegeben, das Modell dunkelt die Farbe mit seinem eigenen Ton ab)
-	var leather: Color = [Color("#f0a05c"), Color("#7fc492"), Color("#f07a5a")][rng.randi() % 3]
+	# Leder je Laden: Cognac, Flaschengrün oder Rostrot (über 1 angegeben, das Modell dunkelt die Farbe mit seinem eigenen Ton ab)
+	var leather: Color = [Color(2.2, 1.25, 0.6), Color(0.72, 1.3, 0.86), Color(2.05, 0.82, 0.55)][rng.randi() % 3]
 	# Sesselecke mit Teppich, Wandbord voller Bücher und Pflanzen
 	var corner := Vector3(side * (w * 0.5 - 0.72), 0, 1.5)
 	m.put("teppich", corner + Vector3(0, 0.001, 0), PI * 0.5, {"shadow": false, "scale": 1.1})
