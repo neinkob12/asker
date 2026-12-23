@@ -81,6 +81,7 @@ func _kind(what: String) -> void:
 	var flat := 0
 	var total := 0
 	var bad_mesh := 0
+	var deep := 0.0
 	for z: float in [-0.6, 0.0, 0.6]:
 		for along: bool in [false, true]:
 			for kmh: float in [5.0, 9.0, 18.0, 32.0, 55.0, 90.0]:
@@ -92,6 +93,7 @@ func _kind(what: String) -> void:
 				rolled = maxf(rolled, r["rolled"])
 				flat += int(r["flat"])
 				bad_mesh += int(r["bad"])
+				deep = minf(deep, r["low"])
 				if kmh == 5.0 and (r["wrecked"] or int(r["parts"]) > 0):
 					_ok(false, "Schritttempo: Es fällt nur um (%s)" % r["name"])
 				if kmh >= 18.0 and what == "bike" and not r["wrecked"]:
@@ -103,11 +105,12 @@ func _kind(what: String) -> void:
 				if is_new:
 					prints.append(r["print"])
 				if opts.has("liste"):
-					print("    %-6s %-6s %3d km/h  %-34s %s" % [["vorn", "mitte", "hinten"][roundi(z / 0.6) + 1], "längs" if along else "quer", kmh, r["name"], r["print"]])
+					print("    %-6s %-6s %3d km/h  %-34s %s  %.2f" % [["vorn", "mitte", "hinten"][roundi(z / 0.6) + 1], "längs" if along else "quer", kmh, r["name"], r["print"], r["low"]] + ("" if r["flat"] else "  STEHT %.2f" % r["up"]))
 	var need := 8 if what in ["bike", "scooter"] else 6
 	_ok(prints.size() >= need, "%d deutlich verschiedene Ergebnisse aus %d Treffern (mindestens %d)" % [prints.size(), total, need])
 	_ok(names.size() >= need, "%d verschiedene Schadensarten" % names.size())
 	_ok(flat == total, "%d von %d liegen am Ende" % [flat, total])
+	_ok(deep > -0.14, "nichts versinkt im Boden (tiefste Stelle %.0f cm)" % (deep * 100.0))
 	_ok(bad_mesh == 0, "kein Netz ist zerrissen oder riesig (%d)" % bad_mesh)
 	if what != "motorbike" and what != "moped":
 		_ok(rolled > 4.0, "ein gelöstes Laufrad rollt davon (bis %.1f m vom Rad)" % rolled)
@@ -155,6 +158,8 @@ func _hit(what: String, z: float, along: bool, kmh: float) -> Dictionary:
 			wheel = e["body"]
 	for i in 260:
 		sys.run_over.tick(null, 1.0 / 60.0)
+		if sys.run_over.wrecker.busy():
+			OS.delay_msec(16)                 # die Helfer verbiegen in echter Zeit, ohne Bild liefen die Schritte ihnen davon
 		await physics_frame
 	var after := _measure(w)
 	var rolled := wheel.global_position.distance_to(thing.global_position) if wheel != null else 0.0
@@ -169,6 +174,15 @@ func _hit(what: String, z: float, along: bool, kmh: float) -> Dictionary:
 		if after.has(k) and before.has(k):
 			d = ((after[k]["box"] as AABB).size - (before[k]["box"] as AABB).size).abs().length() + (after[k]["mid"] as Vector3).distance_to(before[k]["mid"])
 		fp.append(roundi(d / 0.05))
+	var top := 0.0
+	var low := 0.0                                                # so tief steckt etwas Gezeichnetes im Boden
+	for mi: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					var h: float = (mi.global_transform * v).y
+					low = minf(low, h)
+					top = maxf(top, h)
 	var bad := false
 	var shape := ""
 	for k: String in after:
@@ -177,7 +191,7 @@ func _hit(what: String, z: float, along: bool, kmh: float) -> Dictionary:
 		if not box.size.is_finite() or box.size.length() > 2.6:
 			bad = true
 	var up := absf(thing.global_transform.basis.y.y)
-	var out := {"name": got.get("damage", "nichts"), "wrecked": thing.wrecked, "parts": parts, "print": fp, "rolled": rolled, "flat": up < 0.75, "bad": bad, "shape": shape}
+	var out := {"name": got.get("damage", "nichts"), "wrecked": thing.wrecked, "parts": parts, "print": fp, "rolled": rolled, "flat": up < 0.75 or top < 0.45, "low": low, "up": up, "bad": bad, "shape": shape}
 	sys.run_over.clear()
 	if is_instance_valid(thing):
 		thing.queue_free()

@@ -205,6 +205,7 @@ func _under(b: RigidBody3D, vel: Vector3, delta: float) -> void:
 		if f.wrecked and f.global_transform.basis.y.y < 0.5:
 			b.set_meta("flat", true)
 			f.two.model.scale = Vector3(0.6, 0.94, 1.03)        # liegt auf der Seite: flach heißt schmal
+			wrecker.refit(f)
 			stats["flattened"] += 1
 	elif B.FLAT.has(b.get("kind")):
 		b.set_meta("flat", true)

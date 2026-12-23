@@ -114,6 +114,7 @@ static func plan(kind: String, at: Transform3D, speed: float, point: Vector3, di
 
 # ====================================================================================================== Netze
 
+static var _corners := {}               # Netz -> seine äußersten Punkte
 static var _prep := {}                  # Netz -> laufende Vorarbeit {task, box}
 
 
@@ -130,13 +131,14 @@ static func warm(two: TwoWheeler) -> void:
 		var box: Array = []
 		var part := String(mi.name).substr(0, 4)
 		var kind := two.kind
-		_prep[mesh] = {"box": box, "task": WorkerThreadPool.add_task(func() -> void: box.append(_cut(s, part, PARTS[kind])), false, "Zweirad zerschneiden")}
+		_prep[mesh] = {"box": box, "task": WorkerThreadPool.add_task(func() -> void: box.append(_cut(s, part, PARTS[kind])); box.append(corners(box[0])), false, "Zweirad zerschneiden")}
 
 
 static func soup_of(mesh: Mesh) -> Array:
 	if _prep.has(mesh):
 		WorkerThreadPool.wait_for_task_completion(_prep[mesh]["task"])
 		_soups[mesh] = _prep[mesh]["box"][0]
+		_corners[mesh] = _prep[mesh]["box"][1]
 		_prep.erase(mesh)
 	return _soups[mesh]
 
@@ -146,6 +148,43 @@ static func settle(wait := false) -> void:
 	for mesh: Mesh in _prep.keys():
 		if wait or WorkerThreadPool.is_task_completed(_prep[mesh]["task"]):
 			soup_of(mesh)
+
+
+## Die äußersten Punkte in 26 Richtungen: der Körper, auf dem ein verbogenes Teil liegt.
+static func corners(s: Array) -> PackedVector3Array:
+	var dirs: Array[Vector3] = []
+	for x in [-1, 0, 1]:
+		for y in [-1, 0, 1]:
+			for z in [-1, 0, 1]:
+				if x != 0 or y != 0 or z != 0:
+					dirs.append(Vector3(x, y, z))
+	var best: Array[Vector3] = []
+	var far := PackedFloat32Array()
+	for d in dirs:
+		best.append(Vector3.ZERO)
+		far.append(-INF)
+	for e: Dictionary in s:
+		var v: PackedVector3Array = e["v"]
+		for i in range(0, v.size(), 2 if v.size() > 3000 else 1):
+			for k in dirs.size():
+				var h := v[i].dot(dirs[k])
+				if h > far[k]:
+					far[k] = h
+					best[k] = v[i]
+	var out := PackedVector3Array()
+	for k in dirs.size():
+		if far[k] > -INF and not out.has(best[k]):
+			out.append(best[k])
+	return out
+
+
+static func corners_of(mi: MeshInstance3D) -> PackedVector3Array:
+	if mi.has_meta("ecken"):
+		return mi.get_meta("ecken")
+	var mesh: Mesh = mi.get_meta("heil", mi.mesh)
+	if _prep.has(mesh):
+		soup_of(mesh)
+	return _corners.get(mesh, PackedVector3Array())
 
 
 static func _cut(s: Array, part: String, p: Dictionary) -> Array:
@@ -292,10 +331,13 @@ class Job:
 	var ops: Array
 	var soup: Array = []
 	var paint: Array = []                # Lack je alter Fläche
+	var ends := PackedVector3Array()
 	var task := -1
 
 	func start() -> void:
-		task = WorkerThreadPool.add_task(func() -> void: soup = BikeDamage.bend_soup(base, ops), true, "Zweirad verbiegen")
+		task = WorkerThreadPool.add_task(func() -> void:
+			soup = BikeDamage.bend_soup(base, ops)
+			ends = BikeDamage.corners(soup), true, "Zweirad verbiegen")
 
 	func ready() -> bool:
 		return WorkerThreadPool.is_task_completed(task)
@@ -307,6 +349,7 @@ class Job:
 		for i in mi.get_surface_override_material_count():
 			mi.set_surface_override_material(i, null)
 		mi.mesh = WreckMesh.build(soup)
+		mi.set_meta("ecken", ends)
 		var k := 0
 		for e: Dictionary in soup:
 			if (e["v"] as PackedVector3Array).is_empty():

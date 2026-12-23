@@ -7,6 +7,7 @@ var host: Node3D                         # hier hängen die losen Teile
 var bodies: Array = []                   # neue Körper, von `RunOver` abgeholt
 var _jobs: Array = []
 var _rolling: Array = []                 # {body, t, r}
+var _refits: Array = []                  # Körper, die nach dem Verbiegen ihre neue Form bekommen
 var _rng := RandomNumberGenerator.new()
 
 
@@ -46,6 +47,11 @@ func tick(delta: float) -> void:
 		if j.ready():
 			j.finish()
 			_jobs.remove_at(i)
+	if _jobs.is_empty() and not _refits.is_empty():
+		for raw: Variant in _refits:
+			if is_instance_valid(raw):
+				refit(raw)
+		_refits.clear()
 	if Engine.get_physics_frames() % 30 == 0:
 		BikeDamage.settle()
 	for i in range(_rolling.size() - 1, -1, -1):
@@ -149,6 +155,7 @@ func apply(f: FallenBike, d: Dictionary, vel: Vector3) -> void:
 		var c := MeshInstance3D.new()
 		c.name = "LoseKette"
 		c.mesh = BikeDamage.chain()
+		c.set_meta("ecken", BikeDamage.corners([{"v": c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]}]))        # sie trägt mit, sonst hinge sie im Boden
 		two.model.add_child(c)
 	for what: String in ["klingel", "spiegel"]:
 		if off.has(what) and not f.has_meta(what):
@@ -160,6 +167,41 @@ func apply(f: FallenBike, d: Dictionary, vel: Vector3) -> void:
 			b.add_child(mi)
 	if torn:
 		_tear(f, nose_mi, vel, p)
+	if d["wreck"]:
+		_refits.append(f)
+
+
+## Der Körper bekommt die Form seiner verbogenen Teile, je Teil eine gewölbte Hülle. Mit der alten geraden Platte versank das Krumme im Boden.
+func refit(b: RigidBody3D) -> void:
+	var fresh: Array = []
+	var low := INF
+	var top := -INF
+	var back := b.global_transform.affine_inverse()
+	for mi: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+		var pts := BikeDamage.corners_of(mi) if mi.mesh != null else PackedVector3Array()
+		if pts.size() < 5:
+			continue
+		var cs := CollisionShape3D.new()
+		var sh := ConvexPolygonShape3D.new()
+		sh.points = (back * mi.global_transform) * pts
+		cs.shape = sh
+		fresh.append(cs)
+		for q in sh.points:
+			low = minf(low, (b.global_transform * q).y)
+			top = maxf(top, (b.global_transform * q).y)
+	if fresh.is_empty():
+		return
+	if b is FallenBike and top - low < 0.45:
+		(b as FallenBike).tips = false        # nur noch ein Trittbrett: liegt schon, wie es ist
+	for ch in b.get_children():
+		if ch is CollisionShape3D:
+			ch.queue_free()
+			(ch as CollisionShape3D).disabled = true
+	for cs: CollisionShape3D in fresh:
+		b.add_child(cs)
+	# Liegt es schon, ragt das frisch Verbogene in den Boden: anheben, sonst drückt die Physik es nach unten durch
+	FallenBike.raise(b)
+	b.sleeping = false
 
 
 func _spray(wide: float, up: float) -> Vector3:
@@ -243,6 +285,7 @@ func _tear(f: FallenBike, nose: MeshInstance3D, vel: Vector3, p: Dictionary) -> 
 	fork.transform = Transform3D(Basis.IDENTITY, -mid) * at
 	two.fork = null
 	two.wheel_f = null
+	_refits.append(b)
 	# der Körper des Rests ist kürzer und hat keinen Lenker mehr
 	var shapes := f.get_children().filter(func(n: Node) -> bool: return n is CollisionShape3D)
 	var plate := shapes[0] as CollisionShape3D
