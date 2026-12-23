@@ -86,8 +86,23 @@ const PED_PUNCH_DAMAGE := 9.0
 const PED_PUNCH_REACH := 1.5
 const PED_PUNCH_COOLDOWN := 1.5
 const BLOCK_REDUCTION := 0.75        # Deckung fängt so viel Schaden ab (Blick auf den Angreifer)
-const TEMPER_FIGHT := 0.25           # Anteil der Passanten, die zurückschlagen
-const TEMPER_FLEE := 0.40            # Anteil, der flieht; der Rest gafft
+const TEMPER_FIGHT := 0.34           # Anteil der Passanten, die zurückschlagen (Auftrag 63: jeder Dritte)
+const TEMPER_FLEE := 0.38            # Anteil, der flieht; der Rest gafft (und geht nach dem zweiten Schlag auch)
+# Wer sich wehrt (Auftrag 63, docs/schlaegerei.md)
+const FIGHTER_TOUGH := 0.5           # so viel Schaden eines Faustschlags kommt bei ihm an: fünf Schläge statt drei
+const FIGHT_FIRST := 0.3             # s bis zum ersten Gegenschlag (er kommt erst näher)
+const FIGHT_AGAIN := [0.75, 1.35]    # s zwischen zwei Schlägen
+const FIGHT_WINDUP := 0.27           # s Ausholen (Schulter zurück), sichtbar, bevor der Arm losgeht
+const FIGHT_IMPACT := 0.32           # s vom Losgehen des Arms bis zum Treffer
+const FIGHT_FLINCH := 2.2            # s: ein Treffer unterbricht das Ausholen höchstens einmal in dieser Zeit
+const FIGHT_CROSS := 0.4             # Anteil harter Schläge …
+const FIGHT_CROSS_MULT := 1.35       # … und ihr Schaden
+const FIGHT_LEAVE := 15.0            # m: so weit läuft er hinterher, dann ist es gut
+const FIGHT_GIVE_UP := 0.32          # Anteil der Gesundheit: darunter gibt er auf (Hände hoch) oder läuft weg
+const FIGHT_STUBBORN := 0.25         # Anteil, der bis zum Umfallen weitermacht
+const FIGHT_VS_GUN := 0.05           # Anteil, der auch vor einer gezogenen Schusswaffe nicht wegläuft
+const FIGHT_VS_BLADE := 0.45         # dasselbe bei Messer, Schläger und Flasche
+const FIGHT_TURNS := 0.45            # s zwischen den Schlägen zweier Leute: nie treffen zwei im selben Augenblick
 const FLEE_TIME := 10.0
 const GAWK_TIME := 9.0
 

@@ -337,6 +337,9 @@ func _run() -> void:
 	ok(gawk.state == Ped.State.STAND and gawk.watch_player, "Ein dritter gafft nur")
 	for i in 3:
 		main._on_punch_hit(victim, Vector3(0, 0.2, -1))
+	ok(victim.beaten or victim.state == Ped.State.FIGHT, "Wer sich wehrt, hält vier Schläge aus und gibt dann auf oder macht weiter")
+	for i in 2:
+		main._on_punch_hit(victim, Vector3(0, 0.2, -1))
 	await wait(0.5)
 	ok(victim.state == Ped.State.RAGDOLL or victim.state == Ped.State.KO or victim.state == Ped.State.STAGGER, "Mehrere Schläge werfen um")
 	GS.health = 100.0

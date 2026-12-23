@@ -97,6 +97,7 @@ const BUS_KERB_MAX := 4.2                # am Karolingerring liegt ein Parkstrei
 const BUS_TURN_IN := 22.0                 # nach dem Wenden am Kartenrand steht die Mitte des Busses so weit auf seiner neuen Linie (m)
 const BUS_HOLD_AT := 4.0                  # ab dieser Restzeit wartet der Bus, solange jemand zur Tür geht (s)
 const BUS_HOLD_MAX := 32.0                # höchstens so lange zusätzlich (zusammen mit der Standzeit rund 50 s)
+const BUS_ORDER_DWELL := 8.0           # Polizeikontrolle: so lange steht der Bus mindestens (Auftrag 63, `ride_stop.gd` verlängert)
 
 # --- Festgefahren ---
 const STUCK_SPEED := 0.3                  # langsamer gilt als stehend

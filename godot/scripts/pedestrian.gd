@@ -108,6 +108,16 @@ var knocked_out := false
 var role := "civil"                 # civil, customer, officer, dealer
 var health := Balance.PED_HEALTH
 var temper := "flee"                # fight, flee, gawk (fest aus dem Seed)
+var fight_windup := -1.0            # >= 0: holt gerade aus (Auftrag 63)
+var fight_cross := false            # der nächste Schlag ist der harte
+var fight_flinch := -99.0           # wann ihn zuletzt ein Treffer aus dem Ausholen gebracht hat (in `fight_time`)
+var fight_struck := -99.0           # Zeit des letzten Schlags (in `fight_time`): so lange schwingt der Arm noch aus
+var fight_posed := false            # die Fäuste sind oben (Handschicht)
+var fight_landed := 0               # Treffer beim Spieler (Prüfung)
+var beaten := false                 # hat diesen Kampf verloren: wehrt sich nicht mehr
+var stunned := 0                    # Schläge, die er nur fassungslos eingesteckt hat
+var brawl_mates: Array = []         # wer mit ihm kämpft (setzt `brawl`), damit sie nicht ineinander stehen
+static var _last_blow := -1000      # Physikschritt des letzten Schlags irgendeines Passanten
 var act_node: AnimationNodeAnimation
 var phone: PhonePose
 var phone_prop: BoneAttachment3D
@@ -909,6 +919,9 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP or state == State.DEAD:
 		return
 	_stop_all()
+	var was_fighting := state == State.FIGHT
+	if damage < 900.0:
+		damage *= fist_share()
 	health -= damage
 	Sfx.play_at("hit", global_position + Vector3(0, 1.2, 0), -3.0)
 	provoked.emit(attacker_pos)
@@ -928,16 +941,83 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 		"customer":
 			_begin_flee()
 		_:
-			match temper:
-				"fight":
-					state = State.FIGHT
-					state_time = 0.0
-					fight_time = 0.0
-					fight_cd = 0.6
-				"flee":
-					_begin_flee()
-				_:
-					_begin_gawk()
+			if temper == "fight" or was_fighting:
+				_hit_in_fight(was_fighting)
+			elif temper == "flee" or stunned > 0:
+				_begin_flee()
+			else:
+				stunned += 1                 # steht erst mal da und kann es nicht fassen; beim nächsten Schlag läuft er
+				_begin_gawk()
+
+
+## Wer sich wehrt, steckt einen Schlag weg und macht weiter: Ein Treffer bringt ihn höchstens alle `FIGHT_FLINCH` s aus dem Ausholen
+## (sonst käme gegen schnelles Klicken nie einer zum Zug). Unter `FIGHT_GIVE_UP` gibt er auf.
+func _hit_in_fight(was_fighting: bool) -> void:
+	if beaten or _scared_of_weapon():
+		_begin_flee()
+		return
+	if health < Balance.PED_HEALTH * Balance.FIGHT_GIVE_UP and not _fight_roll("stur", Balance.FIGHT_STUBBORN):
+		lose_fight()
+		return
+	if not was_fighting:
+		_begin_fight(Balance.FIGHT_FIRST)
+		return
+	state = State.FIGHT
+	if fight_time - fight_flinch > Balance.FIGHT_FLINCH:
+		fight_flinch = fight_time
+		fight_windup = -1.0
+		fight_hit_pending = -1.0
+		fight_cd = maxf(fight_cd, 0.35)
+
+
+## So viel eines Faustschlags kommt bei dieser Figur an (auch der Zuschlag aus `ActionMelee` rechnet damit).
+func fist_share() -> float:
+	return Balance.FIGHTER_TOUGH if role == "civil" and (temper == "fight" or state == State.FIGHT) and not beaten else 1.0
+
+
+func _begin_fight(first: float) -> void:
+	state = State.FIGHT
+	state_time = 0.0
+	fight_time = 0.0
+	fight_flinch = -99.0
+	fight_struck = -99.0
+	fight_cd = first
+	fight_windup = -1.0
+	fight_hit_pending = -1.0
+
+
+## Verloren: die einen heben die Hände („ist ja gut“) und gehen dann, die anderen laufen gleich.
+func lose_fight() -> void:
+	beaten = true
+	fight_windup = -1.0
+	fight_hit_pending = -1.0
+	Events.send("fight_lost", {"ped": self, "pos": global_position})
+	if _fight_roll("haende", 0.5):
+		_stop_all()
+		threat_from = flee_from
+		threat_mode = "up"
+		threat_left = rng.randf_range(2.2, 3.4)
+		state = State.THREAT
+		state_time = 0.0
+	else:
+		_begin_flee()
+
+
+## Fester Wurf dieser Figur (gleicher Seed, gleiche Antwort), ohne die Würfelfolge ihres Alltags zu verschieben.
+func _fight_roll(key: String, share: float) -> bool:
+	return float(absi(hash("%s:%d" % [key, int(look.get("seed", 1))])) % 1000) < share * 1000.0
+
+
+## Hat der Spieler etwas gezogen, das ihm Angst macht? Vor einer Schusswaffe laufen fast alle, vor Messer und Schläger etwa jeder Zweite.
+func _scared_of_weapon() -> bool:
+	var pl := _player()
+	if pl == null:
+		return false
+	if bool(pl.get("weapon_drawn")):
+		return not _fight_roll("waffe", Balance.FIGHT_VS_GUN)
+	if bool(pl.get("melee_drawn")):
+		return not _fight_roll("klinge", Balance.FIGHT_VS_BLADE)
+	return false
 
 
 ## Auftrag 56: Der Kopf geht mit dem Schlag (Haken zur Seite, Aufwärtshaken nach oben, Überhand nach unten), `direction` in der Welt.
@@ -1165,15 +1245,22 @@ func _do_fight(delta: float) -> void:
 	var pl := _player()
 	fight_time += delta
 	fight_cd -= delta
-	if pl == null or fight_time > 22.0 or GameState.down:
-		state = State.PAUSE
-		pause_time = 2.0
+	if pl == null or fight_time > 22.0 or GameState.down or pl.get("ride") != null:
+		_end_fight()
 		return
 	var was := global_position
 	var to := pl.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
+	if dist > Balance.FIGHT_LEAVE and fight_time > 1.0:
+		_end_fight()
+		return
+	if fight_time > 0.35 and fight_windup < 0.0 and fight_hit_pending < 0.0 and role == "civil" and _scared_of_weapon():
+		flee_from = pl.global_position
+		_begin_flee(true)
+		return
 	path_timer -= delta
+	var busy := fight_windup >= 0.0 or fight_hit_pending >= 0.0
 	var moving := dist > Balance.PED_PUNCH_REACH * 0.8
 	if moving:
 		if path_timer <= 0.0:
@@ -1183,12 +1270,16 @@ func _do_fight(delta: float) -> void:
 		var next := agent.get_next_path_position()
 		var d2 := next - global_position
 		d2.y = 0
-		var tv := d2.normalized() * 3.9 if d2.length() > 0.05 else Vector3.ZERO
-		velocity.x = move_toward(velocity.x, tv.x, 8.0 * delta)
-		velocity.z = move_toward(velocity.z, tv.z, 8.0 * delta)
+		# von weitem rennt er, die letzten Meter kommt er mit erhobenen Fäusten näher
+		var pace := lerpf(1.9, 3.9, clampf((dist - 2.2) / 2.5, 0.0, 1.0))
+		var tv := d2.normalized() * pace if d2.length() > 0.05 else Vector3.ZERO
+		tv = _keep_apart(tv)
+		velocity.x = move_toward(velocity.x, tv.x, 9.0 * delta)
+		velocity.z = move_toward(velocity.z, tv.z, 9.0 * delta)
 	else:
-		velocity.x = move_toward(velocity.x, 0, 12 * delta)
-		velocity.z = move_toward(velocity.z, 0, 12 * delta)
+		var side := _keep_apart(Vector3.ZERO)
+		velocity.x = move_toward(velocity.x, side.x, 12 * delta)
+		velocity.z = move_toward(velocity.z, side.z, 12 * delta)
 	_apply_gravity(delta)
 	_slide()
 	if moving:
@@ -1196,17 +1287,74 @@ func _do_fight(delta: float) -> void:
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	_face(yaw_to(pl.global_position), delta, 10.0)
 	_set_move_anim(speed_now)
-	if fight_hit_pending >= 0.0:
+	if fight_windup >= 0.0:
+		fight_windup -= delta
+		if fight_windup < 0.0:
+			play_action(&"Punch_Cross" if fight_cross else &"Punch_Jab")
+			Sfx.play_at("punch", global_position + Vector3(0, 1.3, 0), -6.0)
+			fight_hit_pending = Balance.FIGHT_IMPACT
+	elif fight_hit_pending >= 0.0:
 		fight_hit_pending -= delta
 		if fight_hit_pending < 0.0:
 			if dist < Balance.PED_PUNCH_REACH + 0.4 and pl.has_method("take_damage"):
-				pl.take_damage(Balance.PED_PUNCH_DAMAGE, global_position)
+				pl.take_damage(Balance.PED_PUNCH_DAMAGE * (Balance.FIGHT_CROSS_MULT if fight_cross else 1.0), global_position)
+				fight_landed += 1
 			fight_hit_pending = -1.0
-	elif not moving and fight_cd <= 0.0:
-		fight_cd = Balance.PED_PUNCH_COOLDOWN
-		play_action(&"Punch_Jab")
-		Sfx.play_at("punch", global_position + Vector3(0, 1.3, 0), -6.0)
-		fight_hit_pending = 0.32
+			fight_struck = fight_time
+	elif not busy and dist < Balance.PED_PUNCH_REACH and fight_cd <= 0.0 and _my_turn():
+		fight_cd = Balance.FIGHT_WINDUP + Balance.FIGHT_IMPACT + rng.randf_range(Balance.FIGHT_AGAIN[0], Balance.FIGHT_AGAIN[1])
+		fight_cross = rng.randf() < Balance.FIGHT_CROSS
+		fight_windup = Balance.FIGHT_WINDUP
+
+
+## Haltung im Kampf: Fäuste oben, beim Ausholen geht eine Faust samt Schulter zurück, beim Schlag gehört der Arm der Animation.
+## Der gerade Schlag kommt mit links, der harte mit rechts (so sind `Punch_Jab` und `Punch_Cross` gebaut).
+func _fight_pose() -> void:
+	fight_posed = true
+	var hitter := "main" if fight_cross == main_right else "off"
+	var arms := {"main": "guard_main", "off": "guard_off"}
+	if fight_windup >= 0.0:
+		arms[hitter] = "windup"
+		layers.want_twist = -0.65 if fight_cross else 0.5
+	elif fight_hit_pending >= 0.0 or fight_time - fight_struck < 0.22:
+		arms[hitter] = ""
+		layers.want_twist = 0.25 if fight_cross else -0.2
+	layers.set_arm("main", arms["main"])
+	layers.set_arm("off", arms["off"])
+
+
+## Genug: der Kampf ist aus, ohne dass jemand verloren hat (Spieler weg, am Boden oder in der Bahn).
+func _end_fight() -> void:
+	fight_windup = -1.0
+	fight_hit_pending = -1.0
+	state = State.PAUSE
+	state_time = 0.0
+	pause_time = 2.0
+	Events.send("fight_over", {"ped": self})
+
+
+## Mehrere gegen einen schlagen abwechselnd, nie im selben Augenblick.
+func _my_turn() -> bool:
+	var now := Engine.get_physics_frames()
+	if now - _last_blow < int(Balance.FIGHT_TURNS * Engine.physics_ticks_per_second) and now >= _last_blow:
+		return false
+	_last_blow = now
+	return true
+
+
+## Kämpfer stehen nicht ineinander: wer einem anderen näher als 0,95 m kommt, weicht zur Seite.
+func _keep_apart(tv: Vector3) -> Vector3:
+	if brawl_mates.is_empty():
+		return tv
+	for m: Variant in brawl_mates:
+		if not is_instance_valid(m) or m == self or not (m as Node3D).is_inside_tree():
+			continue
+		var away := global_position - (m as Node3D).global_position
+		away.y = 0.0
+		var d := away.length()
+		if d < 0.95:
+			tv += (away / d if d > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, look_yaw)) * (0.95 - d) * 3.5
+	return tv.limit_length(3.9)
 
 
 ## Blick: der Spieler, wenn er nah ist und vorn; sonst gelegentlich ein Blick umher. Dazu die Idle-Variante.
@@ -1620,6 +1768,7 @@ func _do_getup(delta: float) -> void:
 			return
 		# Verärgert weglaufen
 		health = Balance.PED_HEALTH * 0.6
+		beaten = true                  # wer am Boden lag, fängt nicht noch mal an
 		state = State.PAUSE
 		pause_time = rng.randf_range(0.5, 1.5)
 		if role == "customer" or temper == "flee":
@@ -1640,6 +1789,9 @@ func _fade_and_respawn() -> void:
 		queue_free()
 		return
 	health = Balance.PED_HEALTH
+	beaten = false
+	stunned = 0
+	brawl_mates = []
 	# Wer liegen bleibt, ist nach einer Weile weg: an anderer Stelle steht eine neue Person
 	Ragdoll.stop(ragdoll)
 	blend.snapshot.clear()
@@ -1799,6 +1951,12 @@ func _update_layers(delta: float) -> void:
 	if not live:
 		return
 	layers.want_twist = twist_want if state == State.STAND or state == State.FLEE else 0.0
+	if state == State.FIGHT:
+		_fight_pose()
+	elif fight_posed:
+		fight_posed = false
+		layers.set_arm("main", "")
+		layers.set_arm("off", "")
 	layers.step(delta)
 	# Anlehnen: weich hinein und wieder heraus
 	if act != "lean":
@@ -2321,11 +2479,7 @@ func confront(target_pos: Vector3, fight: bool) -> void:
 	phone_mode = false
 	flee_from = target_pos
 	if fight:
-		state = State.FIGHT
-		state_time = 0.0
-		fight_time = 0.0
-		fight_cd = 0.6
-		fight_hit_pending = -1.0
+		_begin_fight(Balance.FIGHT_FIRST)
 	else:
 		_begin_flee()
 

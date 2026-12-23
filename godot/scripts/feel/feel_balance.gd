@@ -51,6 +51,7 @@ const CIG_PACK := 20
 const CIG_CALM := 6.0                    # so viel Aufmerksamkeit der Streife nimmt eine Zigarette (nur ohne Fahndung)
 const SIT_TIME := 9.0                    # auf der Bank läuft die Uhr so viel schneller
 const SIT_HEAL := 1.2                    # Gesundheit je Sekunde
+const RISE_TIME := 0.6                   # so lange dauert das Aufstehen (Auftrag 63)
 const SIT_DROP := 0.62
 const PFAND_CHANCE := 0.45               # so oft liegt eine Pfandflasche im Papierkorb
 const PFAND := [0.25, 0.25, 0.5, 0.75]

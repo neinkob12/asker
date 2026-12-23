@@ -60,6 +60,7 @@ const SYSTEMS := [
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
+	["brawl", "res://scripts/brawl/brawl_system.gd"],              # Schlägereien: Umstehende mischen sich ein, Streit wird gesucht (Auftrag 63)
 	["underground", "res://scripts/underground/underground_system.gd"],   # U-Bahn-Station unter dem Platz (Auftrag 62)
 	["obstacles", "res://scripts/obstacles/obstacles_system.gd"],  # Nichts ist Luft: Räder klauen und umfahren, Masten brechen, Leute gehen außen herum (Auftrag 63)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
@@ -526,7 +527,7 @@ func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
 func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	var ped := target as Pedestrian
 	ped.take_hit(dir, Balance.PUNCH_DAMAGE * player.fist_mult, player.global_position)
-	if patrol != null:
+	if patrol != null and not ped.has_meta("started_it"):         # wer angegriffen wird, darf sich wehren (Auftrag 63)
 		patrol.on_fight(player.global_position)
 	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})
 

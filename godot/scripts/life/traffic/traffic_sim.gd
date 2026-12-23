@@ -1024,7 +1024,10 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.dwell -= dt
 		if v.dwell <= 0.0:
 			v.state = "drive"
-			v.next_stop += 1
+			if v.extra_stop:
+				v.extra_stop = false             # Polizeikontrolle (Auftrag 63): die Haltestelle kommt erst noch
+			else:
+				v.next_stop += 1
 		return
 	if v.turn_t >= 0.0:
 		pursuit.tick_turn(v, dt)
@@ -1185,6 +1188,19 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		if vi < vt:
 			vt = vi
 			limit_kind = "vehicle"
+	# --- Die Polizei hält den Bus an (Auftrag 63): auf gerader Spur, nicht in einer Kreuzung
+	if v.stop_order and v.kind == "bus" and not net.is_arc[v.lane] and v.s > v.hl + 1.0:
+		vt = 0.0
+		limit_kind = "stop"
+		if v.speed < 0.3:
+			v.stop_order = false
+			v.extra_stop = true
+			v.state = "dwell"
+			v.dwell = B.BUS_ORDER_DWELL
+			v.dwell_total = v.dwell
+			v.pax_extra = 0.0
+			v.speed = 0.0
+			return
 	# --- Haltestelle des Busses
 	if v.kind == "bus" and v.next_stop < v.stops.size():
 		var sd: float = float(v.stops[v.next_stop]) - fr

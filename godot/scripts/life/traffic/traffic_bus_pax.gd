@@ -313,7 +313,7 @@ func _watch_bus(v: TrafficVeh, viewer: Vector2) -> void:
 			if had == 0 and _near(v, viewer):
 				_spawn_waiting(v, sd)
 		return
-	if v.state != "dwell" or v.dwell_total <= 0.0:
+	if v.state != "dwell" or v.dwell_total <= 0.0 or v.extra_stop:
 		return
 	# Türen offen: aussteigen, dann einsteigen
 	if v.pax_done or v.door_target() < 0.5 or v.dwell_total - v.dwell < 1.6:
