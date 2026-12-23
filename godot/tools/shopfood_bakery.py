@@ -1290,13 +1290,13 @@ def loeffel(p, a, b, col="#cfd2d4"):
 
 def geschirr():
     out = []
-    for n, r, h, cell, seg in (("tasse", 0.040, 0.062, "crema", 18), ("tasse_latte", 0.055, 0.066, "milchschaum", 22)):
+    for n, r, h, cell, seg in (("cafe_tasse", 0.040, 0.062, "crema", 18), ("tasse_latte", 0.055, 0.066, "milchschaum", 22)):
         p = Shop(n, ao=0.03)
         p.wear = 0.33
-        saucer(p, (0, 0, 0), 0.074 if n == "tasse" else 0.086, seg=24)
+        saucer(p, (0, 0, 0), 0.074 if n == "cafe_tasse" else 0.086, seg=24)
         cup(p, (0, 0.006, 0), r, h, seg=seg, fill=cell, yaw=-35)
         loeffel(p, (-0.030, 0.014, 0.075), (-0.048, 0.0125, -0.005))
-        if n == "tasse":                                        # Keks am Rand
+        if n == "cafe_tasse":                                        # Keks am Rand
             p.wear = 0.0
             p.box("essen", (0.052, 0.0165, 0.032), (0.030, 0.007, 0.018), "#c08a45", bevel=0.002, turn=rot(40, 0, 8))
         out.append(p)

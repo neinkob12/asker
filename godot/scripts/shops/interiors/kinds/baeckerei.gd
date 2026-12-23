@@ -133,10 +133,10 @@ static func table_top(m: ShopModels, at: Vector3, top: float, model: String, rng
 	m.put(model, at, rng.randf_range(-0.1, 0.1), {"solid": true})
 	var y := Vector3(0, top, 0)
 	var a := rng.randf() * TAU
-	m.put(["tasse", "tasse_latte", "tasse_leer"][rng.randi() % 3], at + y + Vector3(cos(a), 0, sin(a)) * 0.17, rng.randf() * TAU)
+	m.put(["cafe_tasse", "tasse_latte", "tasse_leer"][rng.randi() % 3], at + y + Vector3(cos(a), 0, sin(a)) * 0.17, rng.randf() * TAU)
 	if rng.randf() < 0.65:
 		a += PI * rng.randf_range(0.8, 1.2)
-		m.put(["kuchenstueck", "kuchenstueck_b", "tasse", "tasse_leer"][rng.randi() % 4], at + y + Vector3(cos(a), 0, sin(a)) * 0.18, rng.randf() * TAU)
+		m.put(["kuchenstueck", "kuchenstueck_b", "cafe_tasse", "tasse_leer"][rng.randi() % 4], at + y + Vector3(cos(a), 0, sin(a)) * 0.18, rng.randf() * TAU)
 	a += PI * 0.5
 	m.put("zuckerstreuer" if rng.randf() < 0.6 else "serviettenhalter", at + y + Vector3(cos(a), 0, sin(a)) * 0.13, rng.randf() * TAU)
 	return at + y - Vector3(cos(a), 0, sin(a)) * 0.15

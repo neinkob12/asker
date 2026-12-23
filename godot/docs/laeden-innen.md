@@ -87,3 +87,41 @@ Rückmeldung des Spielers vom 23.12.2026: Ständer ohne Kontakt, Kabel, die nich
   und für jedes aufgestellte Stück: Steht es auf dem Boden, liegt es auf etwas, hängt es an Wand oder Decke?
 
 Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite). Neue Modelle deshalb immer auch von der Seite und von unten ansehen (`shot_shops.gd --modelle=… --x=1.4 --y=-0.3`).
+
+## Die zehn Räume „Essen und Trinken“
+
+| Raum | Was man sofort sieht |
+|---|---|
+| `doener` | drehender Spieß vor glühendem Grill, Salattheke mit Schalen, Fladenbrot, Fritteuse, Menütafel |
+| `imbiss` | Pizzaofen mit Glut, Wurstrost, Salattheke, Schachbrettboden, Stehtische |
+| `nudel` | Wokherd und Suppentopf, Dampfkörbe, Tresen mit Hockern, rote Laternen |
+| `kneipe` | Zapfanlage, Flaschenwand, Fußstange, Musikbox, Dartscheibe, Spielautomaten |
+| `baeckerei`, `baeckerei_cafe` | Brotwand, Backofen, Kuchenvitrine, Körbe; im Café-Teil Tische, Siebträger und Tortentisch |
+| `cafe` | Siebträgermaschine, Kuchenvitrine, Kugellampen, Ledersessel |
+| `kiosk`, `spaeti` | Tabakwand, Flaschen, Süßes, Zeitungen, Eistruhe; im Späti Kühlschrankreihe, Lichterkette, Leuchtschild |
+| `supermarkt` | Obststände, Kassenband, Kühlwand, Gondeln, Pfandautomat, Einkaufswagen |
+
+Eigene erfundene Marken: Klüngel (Brause), Frostfritz (Eis), Siebenquell (Wasser). Jeder Laden würfelt Wand, Boden, Fliesen, Lampen und Wandschmuck aus seiner Kennung.
+Vor dem Platz `clerk` bleiben auf der Theke rund 40 cm frei: Dort laufen die Handgriffe aus `laeden-mitarbeiter.md`. Namen an der Wand mit `RetailProps.title`; keine Lampe davor hängen.
+
+### Gemessen, vorher → nachher
+
+Netze und Dreiecke aus `check_shop_models` (Zufallswert 7), Bauzeit ohne Bild auf vier CPU-Kernen (schwankt mit der Last; der erste Raum eines Laufs lädt die Modelle mit). Keine Bildrate: Hier gibt es keine Grafikkarte.
+
+| Raum | Netze | Dreiecke | Lampen | Bauzeit ms |
+|---|---|---|---|---|
+| doener | 12 → 17 | 9.922 → 84.000 | 4 → 7 | 11 → 38 |
+| imbiss | 14 → 17 | 19.406 → 90.700 | 8 → 8 | 7 → 39 |
+| nudel | 12 → 21 | 12.502 → 95.500 | 10 → 8 | 33 → 31 |
+| kneipe | 13 → 23 | 40.026 → 122.000 | 9 → 11 | 19 → 60 |
+| baeckerei | 12 → 16 | 14.182 → 82.300 | 6 → 7 | 9 → 56 |
+| baeckerei_cafe | 12 → 18 | 25.052 → 131.200 | 6 → 7 | 11 → 57 |
+| cafe | 12 → 17 | 12.896 → 107.600 | 7 → 7 | 25 → 66 |
+| kiosk | 13 → 17 | 18.006 → 78.400 | 4 → 6 | 12 → 40 |
+| spaeti | 12 → 18 | 33.080 → 92.200 | 4 → 7 | 13 → 48 |
+| supermarkt | 21 → 29 | 102.282 → 188.200 | 9 → 7 | 45 → 67 |
+
+### Ansehen
+
+- `tools/shot_shops.gd`: Räume und Einzelmodelle ohne Stadt, in Sekunden. `tools/shot_shop_live.gd`: die Läden, die im Haus stehen, im laufenden Spiel von der Straße und von innen (Minuten).
+- In der Cloud-Umgebung zeichnet der vorinstallierte Vulkan-Treiber viel zu harte Kontraste (Wände ausgebrannt, Metall schwarz). Für Bilder `VK_ICD_FILENAMES` auf das neuere Lavapipe setzen; das Spiel selbst ist nicht betroffen.

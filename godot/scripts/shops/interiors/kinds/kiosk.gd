@@ -89,8 +89,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(left + 0.025, 1.07, 0), lead.lightened(0.1))
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(right - 0.025, 1.07, 0), lead.lightened(0.1))
 	# Licht: warm über der Theke, eine Röhre im Kundenraum
-	m.lamp(root, "lampe_schirm", Vector3(-0.75, h, cz + 0.05), Color(1.0, 0.74, 0.42), 1.1, 4.0, {"tint": lead})
-	m.lamp(root, "lampe_schirm", Vector3(0.45, h, cz + 0.05), Color(1.0, 0.74, 0.42), 0.0, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_schirm", Vector3(tx - 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 1.1, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_schirm", Vector3(tx + 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 0.0, 4.0, {"tint": lead})
 	m.lamp(root, "lampe_roehre", Vector3(0.0, h - 0.01, 1.0), Color(0.95, 0.93, 0.82), 0.95, 5.0)
 	RoomKit.lamp(root, Vector3(right - 1.0, 1.4, -1.1), Color(0.7, 0.88, 1.0), 0.45, 2.2)
 	m.commit(root)
