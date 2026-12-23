@@ -100,7 +100,7 @@ func setup(g: Node) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 	for e: Array in [["game_ready", _on_game_ready], ["player_bloody", _on_bloody], ["wanted_level", _on_level], ["cheats_collect", _on_cheats]]:
 		Events.off(e[0], e[1])
@@ -241,7 +241,7 @@ func _step_build() -> void:
 	if state == "thread":
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 		_plan_steps()
 		state = "parts"
@@ -257,7 +257,7 @@ func build_now() -> void:
 	if state == "none":
 		_begin()
 	if state == "thread":
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 		_plan_steps()
 		state = "parts"
@@ -838,7 +838,8 @@ func _cars_out() -> Array:
 	for car: Vehicle in yard_vehicles():
 		var p := to_local(car.global_position)
 		var f := root.global_transform.basis.inverse() * (-car.global_transform.basis.z)
-		out.append({"model": car.model_name, "paint": car.paint_color.to_html(false), "pos": [p.x, p.y, p.z], "yaw": atan2(-f.x, -f.z), "damage": car.damage})
+		out.append({"model": car.model_name, "paint": car.paint_color.to_html(false), "pos": [p.x, p.y, p.z], "yaw": atan2(-f.x, -f.z), "damage": car.damage,
+				"hail": String(car.get_meta("hail", ""))})
 	return out
 
 
@@ -846,6 +847,15 @@ func _clear_yard_cars() -> void:
 	for car: Vehicle in yard_vehicles():
 		if car != game.current_vehicle:
 			car.queue_free()
+
+
+## Stellplätze im Hof für ein Auto, das auf dem Grundstück gespeichert war und dort nicht mehr stehen kann (`CarSpot`); für andere leer.
+func yard_spots(v: Vehicle) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if root != null and in_lot(to_local(v.global_position)):
+		for s: Vector2 in B.YARD_CARS:
+			out.append(root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s.x, HomeBuilder.GROUND, s.y)))
+	return out
 
 
 func _place_cars() -> void:
@@ -860,6 +870,8 @@ func _place_cars() -> void:
 			continue
 		var xf := root.global_transform * Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p)
 		var v: Vehicle = game.spawn_vehicle(String(e["model"]), Color.from_string(String(e.get("paint", "888888")), Color.GRAY), xf)
+		HailBrand.apply_to(v, String(e.get("hail", "")))
+		CarSpot.settle(v, yard_spots(v))
 		v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 95.0)
 		v.set_meta("stolen_from", "own")
 

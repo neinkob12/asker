@@ -28,8 +28,8 @@ const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "
 		"bike_black": Vector3(0.9, 0.95, 0.35), "bike_blue": Vector3(0.9, 0.95, 0.35), "bike_green": Vector3(0.9, 0.95, 0.35), "bike_ochre": Vector3(0.9, 0.95, 0.35),
 		"bike_rent": Vector3(0.9, 0.95, 0.35), "escooter": Vector3(0.95, 0.95, 0.4)}
 ## Abgestellte Zweiräder (Auftrag 63): `ObstaclesSystem` macht daraus fahrbare Räder und lässt sie vor einem Auto umfallen. Art und Lack.
-const TWO := {"bike_black": ["bike", Color(0.15, 0.157, 0.172)], "bike_blue": ["bike", Color(0.21, 0.345, 0.47)], "bike_green": ["bike", Color(0.28, 0.385, 0.26)],
-		"bike_ochre": ["bike", Color(0.77, 0.57, 0.2)], "bike_rent": ["bike", Color(0.91, 0.91, 0.9)], "escooter": ["scooter", Color(0, 0, 0, 0)], "moped": ["moped", Color(0, 0, 0, 0)]}
+const TWO := {"bike_black": ["bike", Color(0.15, 0.157, 0.172), "korb"], "bike_blue": ["bike", Color(0.21, 0.345, 0.47), "sport"], "bike_green": ["bike", Color(0.28, 0.385, 0.26), "weide"],
+		"bike_ochre": ["bike", Color(0.77, 0.57, 0.2), "sport"], "bike_rent": ["bike", Color(0.91, 0.91, 0.9), "miet"], "escooter": ["scooter", Color(0, 0, 0, 0)], "moped": ["moped", Color(0, 0, 0, 0)]}
 ## Was ein Auto wegschiebt oder umwirft; der Schaltkasten ist angeschraubt
 const KNOCK := {"container_blue": "container", "container_black": "container", "container_green": "container", "container_full0": "container", "container_full1": "container",
 		"bin_shut0": "bin", "bin_shut1": "bin", "bin_shut2": "bin", "bin_full0": "bin", "bin_full1": "bin", "bin_full2": "bin", "barrier": "barrier", "sofa": "sofa",
@@ -114,7 +114,7 @@ func _collect_done() -> void:
 		var box: Dictionary = pending[c]
 		if not WorkerThreadPool.is_task_completed(box["task"]):
 			continue
-		WorkerThreadPool.wait_for_task_completion(box["task"])
+		PoolWait.done(box["task"])
 		pending.erase(c)
 		if int(box["day"]) == day:
 			_install(c, box["out"], true)
@@ -126,7 +126,7 @@ func flush(radius := B.LOAD_RADIUS) -> void:
 	while not staged.is_empty():
 		_stage()
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		PoolWait.done(pending[c]["task"])
 		if int(pending[c]["day"]) == day:
 			_install(c, pending[c]["out"])
 	pending.clear()
@@ -351,7 +351,7 @@ func set_day(new_day: int, new_weekday: int) -> void:
 ## Alles weg und neu (Neues Spiel, Laden eines Spielstands, Prüfungen).
 func rebuild() -> void:
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		PoolWait.done(pending[c]["task"])
 	pending.clear()
 	for c in cells.keys():
 		_free_cell(c)
@@ -359,5 +359,5 @@ func rebuild() -> void:
 
 func _exit_tree() -> void:
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		PoolWait.done(pending[c]["task"])
 	pending.clear()

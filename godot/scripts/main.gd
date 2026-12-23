@@ -137,6 +137,7 @@ func _ready() -> void:
 	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
 	GunRecoil.setup(self)                        # Auftrag 65: „Rückstoß“
+	SmokeHaze.setup(self)                        # Auftrag 66: „Rausch im Bild“
 	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
@@ -553,8 +554,7 @@ func _do_joint() -> void:
 		hud.toast("Kein Joint mehr.", "warn")
 		return
 	GameState.revive_with_joint()
-	player.begin_stand_up(2.2)
-	player.hands.start_joint(1.9)
+	player.begin_stand_up(player.hands.start_smoke("down"))          # Auftrag 66: anzünden, ein Zug, dann ist man wieder da
 	hud.show_down(false, false, 0, 0.0)
 
 
@@ -786,7 +786,8 @@ func _on_night(amount: float) -> void:
 	if kiosk != null:
 		kiosk.set_night(amount)
 	for v in vehicles.get_children():
-		(v as Vehicle).set_night(amount)
+		if v is Vehicle:                          # abgerissene Teile liegen im selben Knoten (Auftrag 66)
+			(v as Vehicle).set_night(amount)
 
 
 func _on_request_enter(collider: Node) -> void:
@@ -796,7 +797,7 @@ func _on_request_enter(collider: Node) -> void:
 	var gone: Array[RID] = []          # Auftrag 56: die Kulisse, die gerade verschwindet, zählt nicht als Boden unter dem neuen Auto
 	if collider is CollisionObject3D and not collider is Vehicle:
 		gone.append((collider as CollisionObject3D).get_rid())
-	if collider is Vehicle and (collider as Vehicle).has_exploded:      # Auftrag 56: ausgebranntes Wrack
+	if collider is Vehicle and not (collider as Vehicle).enterable():      # Auftrag 66: brennt oder ist ein Wrack
 		hud.toast("Da fährt nichts mehr.", "info")
 		return
 	if collider.has_meta("parked_car"):
@@ -809,6 +810,7 @@ func _on_request_enter(collider: Node) -> void:
 		if info.is_empty():
 			return
 		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
+		HailBrand.apply_to(v, String(info.get("hail", "")))       # ein geklauter Fahrdienst bleibt einer (Auftrag 66)
 		source = "traffic"
 	else:
 		v = collider as Vehicle

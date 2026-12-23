@@ -3,15 +3,17 @@ extends SkeletonModifier3D
 ## Zusatzhaltungen für bedrohte und bewaffnete Figuren (Auftrag 54): Hände hoch, Ducken mit den Händen über dem Kopf und
 ## Zielen mit gestreckten Armen (Polizei). Wie `ActLayers` arbeitet es im Skelettraum (Y oben, Figur schaut nach +Z, ihre
 ## rechte Seite liegt bei −X) und bringt die Hände mit `LimbIK` an Zielpunkte; das Gewicht läuft weich auf den Wunsch zu.
+## Bedrohte ("up", "duck") bewegen sich nach echten Aufnahmen (`PanicPose`, zweite Runde Auftrag 66).
 ## Gewicht 0 = ohne Wirkung (der Aufrufer schaltet `active` dann aus).
 
 const RATE := 4.0                       # 1/s: Gewicht (etwa 0,25 s bis voll)
 const DUCK_DROP := 0.34                 # m: so tief geht die Hüfte beim Ducken
 
+const PANIC := ["up", "duck"]
+const PANIC_RATE := 7.0                 # 1/s: Schreck geht schneller
+
 ## Handziele je Haltung: anchor = Knochen, at = (außen, oben, vorn), pole = Knickrichtung des Ellbogens (gleiche Achsen)
 const POSES := {
-	"up": {"anchor": "DEF-head", "main": Vector3(0.26, 0.30, 0.08), "off": Vector3(0.26, 0.31, 0.08), "pole": Vector3(1.0, -0.5, -0.4)},
-	"duck": {"anchor": "DEF-head", "main": Vector3(0.10, 0.12, 0.17), "off": Vector3(0.10, 0.11, 0.17), "pole": Vector3(1.0, 0.2, 0.0)},
 	"aim": {"anchor": "DEF-spine.002", "main": Vector3(0.025, 0.09, 0.62), "off": Vector3(-0.045, 0.07, 0.52), "pole": Vector3(0.5, -1.0, -0.2)},
 }
 
@@ -30,6 +32,8 @@ var hold_side := "R"
 var want := ""                          # gewünschte Haltung ("" = keine)
 var weight := 0.0
 var main_right := true
+var panic := PanicPose.new()
+var seed_value := 0                      # steht je Person fest: welche Art Angst
 var _ids := {}
 var _cur := {"main": Vector3.ZERO, "off": Vector3.ZERO, "hold": Vector3.ZERO}
 var _snap := true
@@ -40,10 +44,14 @@ func set_want(new_want: String) -> void:
 	if want != "" and want != mode:
 		_snap = weight < 0.05
 		mode = want
+		if mode in PANIC:
+			panic.start(mode, seed_value, _snap)
 
 
 func step(delta: float) -> void:
-	weight = move_toward(weight, 1.0 if want != "" else 0.0, delta * RATE)
+	if weight <= 0.0 and want in PANIC:                 # neu bedroht: der Schreck beginnt von vorn
+		panic.start(want, seed_value, true)
+	weight = move_toward(weight, 1.0 if want != "" else 0.0, delta * (PANIC_RATE if want in PANIC else RATE))
 
 
 func _bone(sk: Skeleton3D, n: String) -> int:
@@ -52,8 +60,8 @@ func _bone(sk: Skeleton3D, n: String) -> int:
 	return _ids[n]
 
 
-func _process_modification() -> void:
-	if weight <= 0.002 or not (POSES.has(mode) or mode.begins_with("hold_")):
+func _process_modification_with_delta(delta: float) -> void:
+	if weight <= 0.002 or not (POSES.has(mode) or mode in PANIC or mode.begins_with("hold_")):
 		return
 	var sk := get_skeleton()
 	if sk == null:
@@ -62,9 +70,10 @@ func _process_modification() -> void:
 	if mode.begins_with("hold_"):
 		_hold(sk, w)
 		return
+	if mode in PANIC:
+		panic.apply(sk, w, delta, _crouch)
+		return
 	var spec: Dictionary = POSES[mode]
-	if mode == "duck":
-		_crouch(sk, w)
 	var anchor := sk.get_bone_global_pose(_bone(sk, spec["anchor"])).origin
 	var pl: Vector3 = spec["pole"]
 	for which in ["main", "off"]:

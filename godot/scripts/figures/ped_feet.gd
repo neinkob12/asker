@@ -11,6 +11,7 @@ const SIDES := ["L", "R"]
 var ped: Pedestrian
 var weight := 0.0
 var flinch := 0.0                        # 0 .. 1, gesetzt von `PersonLife`
+var hurry := 1.0                         # > 1: setzt schneller und in größeren Schritten nach (hastige Seitschritte beim Überfall)
 var time := 0.0                          # läuft in `Pedestrian._physics_process` mit
 var locks := 0                           # Zähler für Prüfskripte
 var resteps := 0
@@ -199,7 +200,7 @@ func _plan(sk: Skeleton3D, xf: Transform3D, s: String, dt: float, body: float) -
 		off.y = 0.0
 		var turn := wrapf(float(f["yaw"]) - yaw, -PI, PI)
 		if float(f["step"]) >= 0.0:                                    # setzt gerade nach
-			f["step"] = float(f["step"]) + dt / FiguresBalance.FOOT_STEP_TIME
+			f["step"] = float(f["step"]) + dt * hurry / FiguresBalance.FOOT_STEP_TIME
 			var k := PoseLib.smooth01(minf(float(f["step"]), 1.0))
 			f["off"] = (f["from"] as Vector3).lerp(Vector3.ZERO, k) + Vector3.UP * FiguresBalance.FOOT_STEP_LIFT * sin(PI * k)
 			f["turn"] = lerpf(float(f["from_turn"]), 0.0, k)
@@ -213,7 +214,7 @@ func _plan(sk: Skeleton3D, xf: Transform3D, s: String, dt: float, body: float) -
 			f["off"] = off
 			f["turn"] = turn
 			var other: Dictionary = _foot["R" if s == "L" else "L"]
-			var far := off.length() / FiguresBalance.FOOT_DRIFT + absf(turn) / FiguresBalance.FOOT_TWIST
+			var far := off.length() / (FiguresBalance.FOOT_DRIFT * sqrt(hurry)) + absf(turn) / FiguresBalance.FOOT_TWIST
 			if body > FiguresBalance.JOG_FROM:                                          # in Bewegung wird nicht nachgesetzt: er lässt los und läuft mit
 				if far > 1.9:
 					f["held"] = false

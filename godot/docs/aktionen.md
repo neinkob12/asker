@@ -54,6 +54,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 | Linke Maustaste im Auto | Schuss aus dem Fenster in Blickrichtung (Maschinenpistole: halten), R lädt nach |
 | E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand; liegen mehrere Dinge da, nimmt E das, worauf man schaut (`aimed`), auch wenn ein anderes näher liegt |
 | Linke Maustaste halten und loslassen mit Ding in der Hand | werfen (Wurfkraft nach Haltedauer) |
+| Rechte Maustaste halten, dann links, mit gezogenem Messer | Messer werfen; E hebt es wieder auf (`waffen.md`, „Messer“) |
 | G | Ding in der Hand vor die Füße legen |
 | Linke Maustaste halten (ohne Ding, ohne Waffe) | schwerer Schlag, Kraft steigt von `HEAVY_MIN_HOLD` bis `HEAVY_MAX_HOLD`; ein Tipp schlägt beim Loslassen wie bisher zu |
 | A oder D zweimal tippen, oder Alt + Richtung | Ausweichschritt (`DODGE_DISTANCE`), unverwundbar `DODGE_INVULN` |
@@ -62,9 +63,11 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 ## Was passiert
 
 **Ausrauben.** Die Bedrohung kommt aus `crime` (Fernwaffe auf eine Figur, sie hebt die Hände). Dann zeigt der Hinweis „E  Ausrauben“.
-Beim Ausrauben greift die Figur in die Jacke (Pose `pocket`) und hält eine Geldbörse (kleiner Lederquader, `Pedestrian.begin_wallet`
-und `end_wallet`, Zeit `WALLET_REACH_TIME` 0,8 s) hin, bis der Balken endet. Das Requisit ist nur ein Quader in der Hand-Nähe der Brust.
-Offen: die Armhaltung ist ungeprüft im Bild; der Balken (`ROB_TIME` 1,1 s) ist kürzer als die gewünschten 1,2 bis 2 s.
+Danach führt `PurseAct` (`purse_act.gd`, erbt von `HoldupAct`, siehe `ueberfaelle.md`) die Figur: Die Person ist in Panik (aufgenommene Angst, `PanicPose`), fährt mit einer Hand in
+Hose, Jacke oder Umhängetasche, rutscht ab und reißt die Geldbörse heraus. Wie es weitergeht, steht je Person fest (`plan_of`): alle Scheine auf einmal herausreißen und dir mit abgewandtem Gesicht hinstrecken, die ganze Börse reichen, sie dir vor die Füße
+werfen (18 %) oder losschlagen. Was hingehalten wird, nimmt deine freie Hand (`Hands.take_thing`). Die leere Börse steckt sie ein oder lässt sie fallen.
+Das dauert `ROB_TIME` 1,9 s; schaust du weg, zögert sie (`ROB_HESITATE`), ein Schuss macht sie schneller. Bei einem Abbruch fällt zu Boden, was sie in der Hand hat.
+Prüfung `check_robbery.gd --nur=strasse`, Film `film_robbery.gd --szene=strasse --art=notes|whole|throw|fight`.
 Beute: 5 bis 120 € Schwarzgeld, schief verteilt (viele kleine Beträge, `ROB_SKEW`), fest aus dem Samen der Figur. Ein Anteil wehrt sich
 (`ROB_RESIST_BASE` 7 %, Figuren mit Charakter „fight“ zusätzlich 38 %, im Mittel etwa 16 %): keine Beute, die Figur geht auf den Spieler
 los. Sonst rennt sie weg und ruft um Hilfe (`ped_cry`, Ton), Passanten mit Sichtlinie im Umkreis von `ROB_WITNESS_RADIUS` rennen mit. Das

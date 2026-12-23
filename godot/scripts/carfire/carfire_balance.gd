@@ -30,12 +30,12 @@ const CHAIN_RADIUS := 9.0                # so weit trifft die Explosion andere M
 const CHAIN_DAMAGE := 160.0              # am Ort der Explosion, fällt nach außen auf 0 (2,5 m daneben fängt ein heiles Auto Feuer)
 const CHAIN_DELAY := 0.5                 # Sekunden bis das nächste Auto reagiert ...
 const CHAIN_DELAY_PER_M := 0.15          # ... und je Meter Abstand
-const BURNING_MAX := 4                   # brennen schon so viele, raucht das nächste nur noch
+const BURNING_MAX := 4                   # brennen schon so viele, wartet das nächste, bis eines explodiert ist
 
 # --- Bus ---
 const BUS_PASSENGERS := 4                # so viele rennen aus den Türen
 const BUS_SCALE := 1.6                   # Größe von Feuerball und Druckwelle
-const BUS_RADIUS := 10.0
+const BUS_BLAST := 1.35                  # Reichweite der Druckwelle gegenüber einem Auto
 
 # --- Wrack ---
 const WRECK_LIFE := 45.0                 # Sekunden nach dem Knall, ab denen das Wrack verschwindet, sobald niemand hinsieht

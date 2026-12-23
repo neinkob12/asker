@@ -42,6 +42,11 @@ jederzeit aufrufbar sein und Felder in ihrem üblichen Typ liefern.
 
 Outfit, Lager, Bestellungen, Aufträge, Waffen und Kleiderschrank standen schon in den Abschnitten `home`, `deal` und `crime`.
 
+**Platz nicht mehr frei:** Nach einem Umbau der Karte kann ein gespeicherter Platz in einer Mauer liegen. Die Physik drückte das Auto dann nach unten
+durch den Boden (so geschehen mit dem Vorderhaus der Wohnung). `CarSpot.settle` (`scripts/car_spot.gd`) prüft jedes geladene Auto vor dem ersten Schritt
+und stellt es um: vom Grundstück der Wohnung auf einen Stellplatz im Hof (`HomeBalance.YARD_CARS`), sonst auf den nächsten freien Platz an Straße oder
+Gehweg, höchstens 30 m weit. Wer selbst Autos aus Daten aufstellt, ruft es ebenfalls auf. Was frei steht, bleibt genau am Platz.
+
 **Nicht gespeichert:** Beamte und Streifenwagen (sie kommen nach dem Laden neu), Passanten, Verkehr, Leichen und Blut, brennende und
 ausgebrannte Wracks, Pfützen nach dem Regen. Wer in einem Laden speichert, steht danach vor der Tür, wer in Bahn oder Bus speichert, an der
 Haltestelle. Beulen sitzen an derselben Seite, aber nicht Punkt für Punkt gleich. Lädt man mitten im Spiel, fehlen auch die Autos vom Straßenrand,
@@ -97,6 +102,7 @@ in der Welt auf und speichert ihn auf dem normalen Weg. Ein neuer Stand: Zeile i
 
 ```bash
 godot --headless --path godot --fixed-fps 60 --script res://tools/check_saves.gd      # vier Teile, --only=dateien,laeufe,stande,seite
+godot --headless --path godot --fixed-fps 60 --script res://tools/check_car_spot.gd   # geladene Autos, deren Platz zugebaut ist
 ```
 
 Kaputte und alte Dateien, verdrehte Abschnitte, Testlauf gegen eigenen Lauf, sichere Stellen; je Stand Moment, Rundlauf, 20 Sekunden ohne Fehler.

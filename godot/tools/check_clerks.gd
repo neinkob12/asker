@@ -289,6 +289,7 @@ func _danger() -> void:
 	var w = c["work"]
 	await _steps(4.0)
 	ok(w.weight >= 1.0 and w.tools() == ["cloth", "glass"], "poliert ein Glas", str(w.tools()))
+	ped.add_to_group("clerks")                  # wie im Spiel: Mitarbeiter ducken sich nicht weg
 	ped.threaten(Vector3(0, 0, 3))
 	await _steps(0.25)
 	ok(w.weight <= 0.0 and w.tools().is_empty(), "Hände frei nach 0,25 s Bedrohung", "(Gewicht %.2f)" % w.weight)

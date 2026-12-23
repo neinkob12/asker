@@ -10,6 +10,7 @@ Beulen) bleiben in `Balance.CAR_*`.
 | Datei | Was |
 | --- | --- |
 | `scripts/vehicle.gd` | Fahrmodell, Getriebe, Haftung, Stabilisator, Unfall (`take_hit`), Brand und Explosion (Zustand des Autos) |
+| `scripts/contact/car_outline.gd` | Körper der Karosserie aus dem gezeichneten Umriss, ohne Spiegel (`docs/kontakt.md`); nach neuen Modellen `tools/build_outlines.gd` |
 | `scripts/car_fx.gd` | Unfallfolgen als statische Helfer: Teile (Pool), Glas, Reifen, Feuer, Druckwelle, Tunnelblick |
 | `scripts/car_damage.gd` | Karosserie: Beulen, Haube, Kennzeichen, Lücken für Teile (`lose_part`), Verkohlen (`char_all`) |
 | `scripts/car_glass.gd`, `shaders/autoglas.gdshader` | Scheiben eines Autos, jede für sich: Risse, Löcher, Bröckeln, Splitter im Rahmen, Innenraum |

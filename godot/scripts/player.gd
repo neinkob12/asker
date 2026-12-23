@@ -69,11 +69,13 @@ var load_look := 1.0
 var load_sprint := true
 var load_guard := 0.0
 var load_guard_hit := Callable()
+var throw_drawn := false     # Auftrag 66: Messer in der Hand, die rechte Maustaste zielt zum Werfen statt zu decken
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var ride: Object = null       # Auftrag 56: `TransitRide`, solange der Spieler in Bahn oder Bus mitfährt
 var climb: Object = null           # Haken des Systems `climb`: entscheidet bei der Leertaste zuerst und führt den Spieler, solange `climbing` gilt
 var climbing := false
+var lifting: Object = null         # `BikeLift`, solange er ein liegendes Zweirad aufhebt: führt Füße, Blick und Hände (Auftrag 66)
 var sit_drop := 0.0           # so viel tiefer liegen die Augen im Sitzen (setzt `TransitRide`)
 var gun_recoil := GunRecoil.new()       # Rückstoß im Blick (Auftrag 65)
 var _punch_shown := 0.0
@@ -125,6 +127,8 @@ func set_active(on: bool) -> void:
 	_lunge_left = 0.0
 	_slides.clear()
 	set_physics_process(on)
+	if not on and lifting != null:
+		lifting.stop("weg")
 	if on:
 		camera.make_current()
 
@@ -141,7 +145,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func can_act() -> bool:
-	return active and input_enabled and not GameState.down and standing_up <= 0.0 and not climbing
+	return active and input_enabled and not GameState.down and standing_up <= 0.0 and not climbing and lifting == null
 
 
 func _physics_process(delta: float) -> void:
@@ -162,11 +166,13 @@ func _physics_process(delta: float) -> void:
 		speed *= Balance.DIZZY_SPEED
 	if climb != null and climb.step(delta, wish):
 		pass                                             # klettert (System `climb`): Es setzt Füße, Augen und Hände selbst
+	elif lifting != null:
+		lifting.move(delta)
 	elif ride != null:
 		ride.move(self, delta, wish, speed, acting)      # Auftrag 56: an Bord von Bahn oder Bus rechnet `TransitRide` im Gang des Wagens
 	else:
 		_walk(delta, wish, speed, acting)
-	var grounded := false if climbing else is_on_floor() if ride == null else bool(ride.grounded())
+	var grounded := false if climbing else (is_on_floor() or lifting != null) if ride == null else bool(ride.grounded())
 	if grounded and not was_on_floor:
 		landing_vel = minf(landing_vel, clampf(last_fall_speed * 0.45, -4.5, 0.0))      # nach dem Klettern federt `ClimbSystem` schon
 		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
@@ -216,8 +222,8 @@ func _physics_process(delta: float) -> void:
 	# Fäuste (mit gezogener Waffe: rechte Maustaste zielt, linke schießt `Armory`)
 	punch_cooldown -= delta
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	blocking = block_held and not weapon_drawn
-	aiming = block_held and weapon_drawn
+	blocking = block_held and not weapon_drawn and not throw_drawn
+	aiming = block_held and (weapon_drawn or throw_drawn)
 	if acting and not weapon_drawn and not melee_drawn and not attack_hooked and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
@@ -426,6 +432,7 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 func take_damage(amount: float, from_pos: Vector3) -> void:
 	if GameState.down or invuln_left > 0.0:
 		return
+	hands.stop_smoke()                       # Auftrag 66: Ein Treffer schlägt ihm den Joint aus der Hand
 	var a := amount
 	if blocking or load_guard > 0.0:
 		var to_att := from_pos - global_position
@@ -474,8 +481,9 @@ func _update_focus() -> void:
 			focus = "E  Auto nehmen"
 			focus_target = c
 		elif c is Node and (c as Node).is_in_group("vehicles"):
-			focus = "E  Einsteigen"
-			focus_target = c
+			if not c.has_method("enterable") or c.call("enterable"):      # Auftrag 66: weder brennend noch Wrack
+				focus = "E  Einsteigen"
+				focus_target = c
 		elif c is Node and (c as Node).is_in_group("customers") and c.has_method("can_talk") and c.can_talk():
 			focus = "E  Ansprechen"
 			focus_target = c

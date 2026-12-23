@@ -213,7 +213,7 @@ func _wheeler_from(c: Vector2i, m: Dictionary) -> TwoWheeler:
 	chunks.hide_item(c, m)
 	chunks.ridden[m["id"]] = true
 	_on_cell_ready(c)
-	var w: TwoWheeler = riding.call("_make_wheeler", two[0], t, m.get("color", two[1]))
+	var w: TwoWheeler = riding.call("_make_wheeler", two[0], t, m.get("color", two[1]), two[2] if two.size() > 2 else "")
 	if pose[1] != 0.0:
 		w.lay_down(pose[1])
 	return w

@@ -53,6 +53,7 @@ var spilled := 0
 var _shapes := {}
 var _mats := {}
 var _t := 0.0
+var _blow := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,13 +65,9 @@ func setup(g: Node, c: FindsChunks, gr: FindsGround, a: Node) -> void:
 	_rng.seed = 56
 	chunks.cell_freed.connect(_on_cell_freed)
 	for i in B.BAGS:
-		var mi := MeshInstance3D.new()
-		mi.mesh = M.mesh_of("bag_fly")
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = 45.0
-		mi.visible = false
+		var mi := WindBag.new()
 		add_child(mi)
-		bags.append({"node": mi, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "rest": 0.0, "placed": false})
+		bags.append({"node": mi, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "rest": 0.0, "placed": false, "turn": WindBag.Turn.new()})
 	draft = CPUParticles3D.new()
 	draft.amount = 14
 	draft.lifetime = 1.6
@@ -393,15 +390,27 @@ func _gust(at: Vector3, push: Vector3) -> void:
 
 
 func _fly(at: Vector3, delta: float) -> void:
-	var clock := Time.get_ticks_msec() * 0.001
+	_blow += delta                                                       # eigene Uhr: steht in der Pause still
+	var clock := _blow
 	var a := GameState.hour / 24.0 * PI + float(GameState.day) * 1.3      # dieselbe Windrichtung wie das Papier im System `life`
 	var blow := Vector3(cos(a), 0, sin(a))
 	for i in bags.size():
 		var b: Dictionary = bags[i]
-		var n: MeshInstance3D = b["node"]
-		if not b["placed"] or PhysProps._flat_d2(at, n.global_position) > B.BAG_RANGE * B.BAG_RANGE:
+		var n: WindBag = b["node"]
+		var turn: WindBag.Turn = b["turn"]
+		turn.step(delta, wind, wet, _rng)
+		if not turn.active:
+			continue
+		if not b["placed"]:
 			_place_bag(b, at)
 			continue
+		if turn.left <= 0.0 or PhysProps._flat_d2(at, n.global_position) > B.BAG_RANGE * B.BAG_RANGE * 2.0:
+			var cam := get_viewport().get_camera_3d()
+			if cam == null or not cam.is_position_in_frustum(n.global_position) or PhysProps._flat_d2(at, n.global_position) > 1600.0:
+				b["placed"] = false                # ausgeweht, und niemand sieht hin
+				n.visible = false
+				turn.finish(_rng)
+				continue
 		var gust := maxf(0.0, sin(clock * 0.43 + i * 2.1) * sin(clock * 0.17 + i) + 0.15) * (0.4 + wind * 2.6) * (1.0 - 0.8 * wet)
 		var vel: Vector3 = b["vel"]
 		var p := n.global_position
@@ -419,13 +428,11 @@ func _fly(at: Vector3, delta: float) -> void:
 			q = p
 		var fy := _floor_under(b, q)
 		if fy > -1.0 and q.y < fy + 0.01:
-			q.y = fy + 0.01
+			q.y = fy + 0.012
 			vel.y = maxf(0.0, -vel.y * 0.2)
 		b["vel"] = vel
 		n.global_position = q
-		var turn := vel.length() * 1.6
-		if turn > 0.05:
-			n.rotate(Vector3(vel.z, 0.6, -vel.x).normalized(), minf(turn, 5.0) * delta)
+		n.flutter(delta, gust * 1.4 + vel.length() * 0.5, q.y - fy, vel)
 
 
 ## Bodenhöhe unter einer Tüte: erst neu nachschlagen, wenn sie sich ein Stück bewegt hat (die Suche geht über viele Dreiecke).
@@ -438,6 +445,7 @@ func _floor_under(b: Dictionary, p: Vector3) -> float:
 
 func _place_bag(b: Dictionary, at: Vector3) -> void:
 	b["placed"] = false
+	b["floor_at"] = Vector3.INF
 	(b["node"] as Node3D).visible = false
 	for k in 4:
 		var a := _rng.randf() * TAU

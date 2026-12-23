@@ -18,6 +18,7 @@ var count_resisted := 0
 var count_aborted := 0
 var last_loot := 0
 var last_reason := ""
+var purse: PurseAct = null       # was das Opfer gerade tut (Geldbörse heraus, hinhalten)
 var _grace := 0.0
 
 
@@ -96,7 +97,10 @@ func begin(p: Pedestrian) -> bool:
 	t = 0.0
 	_grace = 0.0
 	active = true
-	p.begin_wallet()                 # Geldbörse: greifen, herausziehen, hinhalten (Requisit am Pedestrian)
+	var s := ActionRules.seed_of(p)
+	purse = PurseAct.new()           # Geldbörse herausholen, öffnen, hinhalten
+	purse.begin(p, ActionRules.rob_resists(s, p.temper == "fight", int(attempts.get(s, 0))), ActionsBalance.ROB_TIME)
+	purse.pulled.connect(func(_what: String) -> void: Sfx.play("cloth", -8.0))
 	Sfx.play("cloth", -4.0)
 	return true
 
@@ -113,9 +117,44 @@ func tick(delta: float) -> void:
 	else:
 		_grace = 0.0
 	t += delta
-	sys.hud_ui.set_bar(true, "Ausrauben …", t / ActionsBalance.ROB_TIME, "Zielen halten · bleib nah dran", Glass.MONEY_DIRTY)
-	if t >= ActionsBalance.ROB_TIME:
+	if not is_instance_valid(purse) or not purse.on:
+		abort()
+		return
+	purse.set_rate(1.0 if _watching() else ActionsBalance.ROB_HESITATE)
+	sys.hud_ui.set_bar(true, "Ausrauben …", purse.progress(), "Zielen halten · bleib nah dran", Glass.MONEY_DIRTY)
+	if purse.done:
 		finish()
+
+
+## Siehst du ihn an? Sonst zögert er.
+func _watching() -> bool:
+	var cam: Camera3D = sys.player.camera
+	var to := ped.global_position + Vector3(0, 1.2, 0) - cam.global_position
+	return rad_to_deg((-cam.global_transform.basis.z).angle_to(to)) < ActionsBalance.ROB_LOOK_ANGLE
+
+
+## Schuss in der Nähe: Wer gerade ausgeraubt wird, beeilt sich.
+func on_shot(d: Dictionary) -> void:
+	if active and is_instance_valid(purse) and String(d.get("by", "")) == "player":
+		purse.warn_shot()
+
+
+## Die freie Hand nimmt, was hingehalten wird; eine hingeworfene Börse hebst du auf, sobald sie liegt.
+func _take_it() -> void:
+	if not is_instance_valid(purse):
+		return
+	var v := purse.hand_over()
+	purse = null
+	if v == null:
+		return
+	if not v is RigidBody3D:
+		sys.player.hands.take_thing(v)
+		return
+	var vid := v.get_instance_id()
+	sys.get_tree().create_timer(0.75).timeout.connect(func() -> void:
+		var q := instance_from_id(vid) as Node3D
+		if q != null and q.is_inside_tree() and sys.flat_dist(q.global_position, sys.player.global_position) < 2.6:
+			sys.player.hands.take_thing(q))
 
 
 func abort() -> void:
@@ -124,8 +163,9 @@ func abort() -> void:
 	active = false
 	count_aborted += 1
 	sys.hud_ui.set_bar(false)
-	if is_instance_valid(ped):
-		ped.end_wallet()
+	if is_instance_valid(purse):
+		purse.cancel()
+	purse = null
 	ped = null
 	GameState.toast.emit("Ausrauben abgebrochen.", "warn")
 
@@ -145,7 +185,7 @@ func finish() -> void:
 	attempts[s] = n + 1
 	locks[s] = now_hours() + ActionsBalance.ROB_LOCK_HOURS
 	var pl: Vector3 = sys.player.global_position
-	p.end_wallet()
+	_take_it()
 	p.set_meta("rob_free_until", Time.get_ticks_msec() * 0.001 + ActionsBalance.ROB_FREE_SECONDS)     # `crime` bedroht die Figur nicht gleich wieder
 	var resists := ActionRules.rob_resists(s, p.temper == "fight", n)
 	Events.send("crime", {"kind": "robbery_ped", "pos": p.global_position, "severity": ActionsBalance.ROB_SEVERITY})

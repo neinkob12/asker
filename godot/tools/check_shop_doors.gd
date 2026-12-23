@@ -220,6 +220,8 @@ func part_trade() -> void:
 	ok(r.place.clerk != null and is_instance_valid(r.place.clerk), "Verkäufer steht im Laden")
 	print("    Verkäufer bei %s, soll %s, Zustand %d" % [r.to_room(r.place.clerk.global_position), r.info["clerk"], r.place.clerk.state])
 	ok(r.holds(r.place.clerk.global_position), "der Verkäufer steht im echten Raum")
+	var off: float = absf(wrapf(r.place.clerk.model.global_rotation.y - r.place.clerk.look_yaw, -PI, PI))
+	ok(off < 0.05 and absf(r.global_rotation.y) > 0.3, "sein Modell schaut dorthin, wohin er schaut, auch im schräg stehenden Haus (%.0f° daneben, Haus %.0f°)" % [rad_to_deg(off), rad_to_deg(r.global_rotation.y)])
 	# Blick auf den Verkäufer: Taste E
 	var cp: Vector3 = r.to_room(r.place.counter_pos)
 	pl.global_position = r.global_transform * Vector3(cp.x - 0.6, 0.1, cp.z + 1.05)
