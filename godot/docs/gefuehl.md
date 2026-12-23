@@ -70,7 +70,7 @@ Ein neues Ereignis ist ein Eintrag mit `hours`, `weight`, `cast`, `lines`, `afte
 | Ding | Wirkung |
 |---|---|
 | Zigarettenautomat (9) | Schachtel für 8,50 €; **U** raucht eine: die Streife achtet weniger auf dich |
-| Bank | Hinsetzen: Uhr neunmal so schnell, Gesundheit steigt, eine Bewegungstaste steht auf |
+| Bank | Hinsetzen: Uhr neunmal so schnell, Gesundheit steigt, eine Bewegungstaste steht auf (Aufstehen auf einer Kurve, `RISE_TIME`, Auftrag 63) |
 | Klingel (1331) | Gegensprechanlage antwortet, nachts anders; manchmal wird eine Bestellung daraus |
 | Papierkorb | einmal am Tag je Korb nach Pfand suchen; die Flasche kommt in die Pfandtüte von `finds` |
 | Mülltonne (30) | Versteck für 60 g, dasselbe Fenster wie der Schrank zu Hause |

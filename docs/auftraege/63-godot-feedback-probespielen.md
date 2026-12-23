@@ -110,6 +110,14 @@ zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `
 Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
 Spielgefühl hat niemand live erlebt.
 
+**Session E, Polizei und Leute (23.12.2026).** *Bus und Bahn:* nachgestellt (Bus stand 87 s vor 14 zielenden Beamten, dazu Festnahmen durch die Wagenwand). Wissen sie, wo du sitzt,
+hält der Wagen, zwei Beamte steigen ein und führen dich hinaus, durch eine andere Tür kannst du fliehen; wissen sie es nicht, suchen sie draußen und machen Platz. Längster Stillstand in der
+Prüfung jetzt 12 s (`check_police_bus`, 49 Prüfungen). *Kamera:* Nach dem Aufstehen in Bahn und Bus blieben die Augen 47 cm zu tief, an der Bank sprang das Bild, beim Aussteigen aus dem Auto
+fiel man 55 cm; alles behoben (`check_sit`). Zu Hause gibt es kein Sitzen. „Kamera im Fahrerpult“ ließ sich im Spiel nicht nachstellen (dort kommt man nicht hin). *Schlägerei:* 36 von 100 wehren
+sich, vor einer Schusswaffe fliehen 94 bis 97, Freunde helfen, ein paar suchen Streit (`godot/docs/schlaegerei.md`). *Linie:* Ein Passant oder eine Ladenauslage versperrte den Platz; die Linie
+weicht jetzt aus. Offen: Bewegung nur an Standbildern beurteilt, Klang und Spielgefühl nicht. Auf main schlagen ohne diese Änderungen ebenfalls fehl: `check_emergency` („K: Sirene“), `check_life`
+(Knoten nach Wetterwechseln), `check_obstacles` (Räder fallen nicht immer um), `check_chase` (eine Streife steht 120 s), `check_underground` und die Zeitgrenze in `check_traffic`.
+
 **B „Zweiräder und Hindernisse“** (`godot/docs/hindernisse.md`, Prüfung `check_obstacles`): Neues System `obstacles`.
 *Klauen:* Alle abgestellten Räder, E-Roller und Mopeds am Straßenrand waren nur feste Bilder. Jetzt steht „E … klauen“ da, E steigt auf, Zeugen melden den Diebstahl; das Moped ist als neue Art
 fahrbar (45 km/h). Fahrer im Verkehr holt E herunter, ohne genaues Zielen. *Nichts ist Luft:* Räder und Mopeds fallen vor dem Auto um und fliegen weg, Container und Gitter werden

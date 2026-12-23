@@ -204,6 +204,10 @@ hinaus und geht am nächsten Halt wieder hinaus. Das gilt für Bahn und Bus glei
   `RIDER_MAX` je Wagen. Wer einsteigt, geht vom Bahnsteig durch die Tür an seinen Platz; wer aussteigt, geht vom Platz durch die Tür
   hinaus und wird draußen ein gewöhnlicher Passant mit demselben Aussehen (dafür frisch gebaut; alle anderen kommen aus dem Vorrat).
 
+Aufstehen (Auftrag 63): `player.sit_drop` blieb nach dem Aufstehen stehen, die Augen waren bis zum Aussteigen 47 cm zu tief. Jetzt gehen Hinsetzen und Aufstehen
+über dieselbe Kurve (`RIDE_SIT_TIME`, 0,7 s), auch auf der erhöhten Rückbank. Fahrgäste neben dir sitzen etwas weiter vorn (`SEAT_FORWARD`), damit kein Ärmel im
+Bild hängt. Die Polizei holt dich mit `escort(tür)` heraus (docs/fahndung.md, „Im Bus und in der Bahn“). Prüfung `tools/check_sit.gd` (Bahn, Bus, Bank, Auto).
+
 ## Prüfung
 
 `timeout 280 godot --headless --path godot --script tools/check_tram.gd` (immer mit `export XDG_DATA_HOME=/tmp/godot-xdg-<name>`).

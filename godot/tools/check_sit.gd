@@ -1,7 +1,7 @@
 extends SceneTree
 ## Misst die Augenhöhe beim Hinsetzen und Aufstehen (Auftrag 63, Thema 7) je Bild: in der Bahn, im Bus (auch auf der erhöhten Rückbank) und
 ## auf einer Bank. Verlangt: Wer wieder steht, ist so groß wie vorher; keine Stufe, kein Unterschwinger.
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_sit.gd [-- --nur=bahn|bus|bank] [--kurve]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_sit.gd [-- --nur=bahn|bus|bank|auto] [--kurve]
 
 var failures := 0
 var checks := 0
@@ -52,6 +52,8 @@ func _run() -> void:
 	ride = main.systems.get("transit")
 	main.day_night.running = false
 	var only := _arg("nur")
+	if only in ["", "auto"]:
+		await _car()                                 # zuerst: am Startplatz ist es frei
 	if only in ["", "bahn"]:
 		await _tram()
 	if only in ["", "bus"]:
@@ -61,6 +63,37 @@ func _run() -> void:
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	gs.delete_save()
 	quit(1 if failures > 0 else 0)
+
+
+## Aussteigen aus dem Auto: Der Spieler wird neben die Tür gesetzt, die Augen dürfen dabei weder fallen noch einsinken.
+func _car() -> void:
+	print("== Auto")
+	var at: Vector3 = main.player_pos()
+	await until(func() -> bool: return player.is_on_floor(), 3.0)
+	await until(func() -> bool: return false, 1.0)
+	var stand: float = player.camera.global_position.y - player.global_position.y
+	main.enter_vehicle(main.spawn_vehicle("limousine", Color(0.3, 0.3, 0.35), Transform3D(Basis.IDENTITY, at + Vector3(0, 0.3, 0))))
+	await until(func() -> bool: return false, 1.0)
+	main.exit_vehicle()
+	var low := INF
+	var high := -INF
+	var curve: Array = []
+	var ys: Array = []
+	for i in 60:
+		await physics_frame
+		await process_frame
+		ys.append(player.camera.global_position.y)
+	var floor_y: float = player.global_position.y
+	for y in ys:
+		var e: float = y - floor_y
+		low = minf(low, e)
+		high = maxf(high, e)
+		curve.append(snappedf(e, 0.01))
+	print("    Stehhöhe %.2f, nach dem Aussteigen zwischen %.2f und %.2f" % [stand, low, high])
+	if _arg("kurve") != "":
+		print("    ", curve)
+	ok(low > stand - 0.04, "die Augen sinken beim Aussteigen nicht ein (%.2f m)" % (stand - low))
+	ok(high < stand + 0.12, "und fallen nicht herunter (%.2f m darüber)" % (high - stand))
 
 
 ## Augen über dem Boden, auf dem der Spieler steht (im Fahrzeug: über dem Wagenboden).

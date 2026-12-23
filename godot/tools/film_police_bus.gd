@@ -1,6 +1,6 @@
 extends SceneTree
 ## Kontaktbogen „Polizei holt den Fahrgast aus dem Bus“ (Auftrag 63): oben aus den Augen des Spielers, unten von außen auf die Türen.
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --fixed-fps 60 --script tools/film_police_bus.gd -- --out=/ordner [--was=bus|unwissend] [--n=6] [--pause=1.2]
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan --fixed-fps 60 --script tools/film_police_bus.gd -- --out=/ordner [--was=bus|unwissend] [--n=6] [--abstand=1.2] [--ansichten=2]
 ## Schreibt police_<was>.png; je Spalte ein Zeitpunkt.
 
 func _opt(k: String, d: String) -> String:
@@ -23,11 +23,12 @@ func _run() -> void:
 	gs.delete_save()
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.args = {"systems": "traffic,tram,transit,crime,wanted", "nocustomers": "1", "hour": "13", "new": "1"}
+	root.disable_3d = true                  # erst rechnen, dann zeichnen: jedes Bild kostet in Software Sekunden
 	root.add_child(main)
 	while not main.game_ready:
 		await physics_frame
-	# erst rechnen, dann zeichnen: das Bild kostet in Software Minuten
 	root.disable_3d = true
+	print("Bild: bereit")
 	var tr = main.systems.get("traffic")
 	var w = main.systems.get("wanted")
 	var ride = main.systems.get("transit")
@@ -47,6 +48,8 @@ func _run() -> void:
 	sim._pose(bus)
 	main.player.global_position = Vector3(bus.pos.x, 0.5, bus.pos.y)
 	while bus.node == null or bus.node.transit == null:
+		main.player.global_position = Vector3(bus.pos.x, 9.0, bus.pos.y)      # über dem Bus, nicht davor: sonst wird er angefahren
+		main.player.velocity = Vector3.ZERO
 		await physics_frame
 	for i in 3:
 		await physics_frame
@@ -77,7 +80,7 @@ func _run() -> void:
 		if (knows and w.ride_stop.phase == "board") or (not knows and i > 90):
 			break
 	for k in n:
-		for i in int(float(_opt("pause", "1.2")) * 60.0):
+		for i in int(float(_opt("abstand", "1.2")) * 60.0):
 			await physics_frame
 			if w.level < 3 and not main.busy_scene:
 				w.set_level(3)
