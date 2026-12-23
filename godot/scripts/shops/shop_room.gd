@@ -123,7 +123,7 @@ func advance() -> bool:
 			step = Step.CLERK_BODY
 			_body_stage = 0
 		Step.CLERK_BODY:
-			PersonModel.prepare(PersonLook.roll(system.call("clerk_seed", place), "clerk"), _body_stage)      # der Körper in drei Stufen, je Bild eine
+			PersonModel.prepare((system.call("clerk_outfit", place) as Dictionary)["look"], _body_stage)      # der Körper in drei Stufen, je Bild eine
 			_body_stage += 1
 			if _body_stage == 3:
 				step = Step.CLERK
