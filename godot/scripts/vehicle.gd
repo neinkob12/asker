@@ -149,7 +149,8 @@ func setup(model: String, paint: Color) -> void:
 	# Ebene 8 (Passanten, bewegte Kapseln) ist bewusst NICHT in der Maske: Eine Kapsel, die in das stehende Auto läuft, schob es sonst
 	# wie einen unendlich schweren Körper weg (Rückmeldung des Spielers). Treffer, Schieben und Überrollen rechnet das System `impact`
 	# aus dem Tempo (Massenverhältnis, Impuls aufs Auto); ohne `impact` fährt das Auto durch Passanten.
-	collision_mask = 1 | 4 | 16
+	# 128: Festes am Straßenrand (`FindsChunks.STREET_LAYER`, Schaltkasten). Dass nur der Kasten das Auto kennt, reicht unter Jolt nicht immer.
+	collision_mask = 1 | 4 | 16 | 128
 	continuous_cd = true        # Auftrag 63: Bei 100 km/h springt der Wagen 46 cm je Schritt, mit der Ecke rutschte er sonst durch Laternen und Masten
 	contact_monitor = true
 	max_contacts_reported = 6
