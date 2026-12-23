@@ -34,7 +34,7 @@ const GROUPS := [
 			"src": "https://fonts.google.com", "lic": OFL, "must": false},
 	]],
 	["Oberflächen, Modelle und Töne", [
-		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder, Möbel und Theken in den Läden", "src": "https://polyhaven.com", "lic": CC0, "must": false},
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
 		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
 	]],

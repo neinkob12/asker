@@ -1,0 +1,71 @@
+# Läden von innen (Auftrag 64)
+
+Alle 3D-Modelle in den Läden neu: Formen aus Python (`tools/`), ein Material je Sammelbild, wenige Draw Calls.
+
+## Aufbau
+
+```
+tools/shopkit.py             Baukasten: Klasse Shop (Formen, Materialien, Etiketten), Sheet (Sammelbild), write_all (glb, json, jpg)
+tools/build_shop_food.py     Modelle „essen“ (Teile shopfood_*.py)  -> assets/shops/essen.glb, essen.json, essen.jpg
+tools/build_shop_retail.py   Modelle „handel“ (zweite Session)      -> assets/shops/handel.*
+assets/shops/oberflaechen.jpg, oberflaechen_relief.jpg, spuren.png   gemeinsame Materialien und Spuren (schreibt shopkit, wenn sie fehlen)
+scripts/shops/interiors/shop_models.gd   ShopModels: Dinge in den Raum stellen und packen
+shaders/shop_model*.gdshader, shop_shadow.gdshader
+tools/shot_shops.gd          Bilder und Messwerte, ganze Räume oder einzelne Modelle
+```
+
+Nach dem Bauen immer `godot --headless --path godot --import`. Gleiche Eingabe ergibt dieselbe Datei (Zufall nur über `seed(name)`).
+
+## Ein Modell bauen
+
+```python
+from shopkit import Shop, Sheet, rot, fit_text, write_all
+
+def cells(s):                                             # Bilder malen (Pillow), Größe in Bildpunkten
+    im, d = s.cell("etikett_beispiel", 200, 120, "#ffffff")
+    fit_text(d, (10, 10, 190, 60), "Beispiel", "sans", "#222222")      # Schriften: sans condensed round serif brush script jugend
+
+def hocker():
+    p = Shop("hocker", split=0.0, ao=0.35)                # split: große Flächen so fein teilen (m), sonst zeigt die Verdeckung keine Verläufe
+    p.lathe("chrom", [(0.2, 0), (0.2, 0.01), (0.03, 0.03)], "#c8ccd0", seg=24)
+    p.tint = True                                         # ab hier: Farbe kommt beim Platzieren (Farbe hier möglichst weiß)
+    p.box("leder", (0, 0.6, 0), (0.34, 0.06, 0.34), "#ffffff", bevel=0.02, n=3)
+    p.tint = False
+    p.glow = 2.0                                          # ab hier leuchtend (0 bis 4), danach wieder auf 0 setzen
+    p.label("etikett_beispiel", (0, 0.4, 0.05), (0.1, 0.06))
+    p.solid((0, 0.32, 0), (0.36, 0.64, 0.36))             # Körper für die Kollision
+    return p
+
+write_all("handel", [hocker], sheet)
+```
+
+- Maße in Metern, y hoch, vorn ist +z, das Ding steht auf y = 0 (Hängendes: Ursprung an der Decke, `ground=False`; an der Wand: Ursprung an der Wand).
+- Formen: `box` (Fase, `n` Stufen), `lathe` (Drehkörper), `tube`, `rod`, `plate`/`sheet` (Umriss aus shapely), `blob` (unregelmäßige Kugel), `leaf`, `label`, `wrap`
+  (Etikett um eine Flasche), `pack_box` (bedruckte Schachtel), `screw`, `include` (anderes Modell hineinnehmen). `place(at, turn)` setzt die Lage für alles Folgende.
+- Materialien (`MATS` in `shopkit.py`, erster Parameter jeder Form): lack matt plastik plastik_alt gummi keramik emaille papier karton eiche nussbaum altholz kiefer
+  lackholz stahl chrom messing alu eisen blech marmor terrazzo granit terrakotta stoff stoff_fein strick jeans leder geflecht blatt essen feucht licht bild glas.
+  Farbe ist immer sRGB und steht in der Ecke; das Material bringt Struktur, Relief, Rauheit und Metall mit.
+- **Gebrauchsspuren:** `p.wear` (0 bis 1: Kratzer, blanke oder abgeplatzte Kanten) und `p.fett` (0 bis 1: Fett, Ruß, Finger) gelten für alles danach, in vier
+  Stufen (0, 0,33, 0,67, 1). Freie Kanten findet `_edges` selbst. Der Shader legt die Spuren aus `spuren.png` nach der Lage im Raum darüber: Zwei gleiche Stühle
+  sind verschieden zerkratzt. Wie stark, sagt der Raum mit `m.worn` (0,3 gepflegt, 0,6 üblich, 1 abgerockt).
+- `p.marks["licht"] = (x, y, z)`: benannter Punkt (Lampen).
+- Verdeckung, Schattenfleck und ferne Stufe (`<name>~fern`) entstehen von selbst.
+
+## Im Raum
+
+```gdscript
+var m := ShopModels.new(b)                                   # b = RoomBatch
+m.worn = 0.8                                                 # Gebrauchsspuren des ganzen Ladens
+m.corners(w, d, h)                                           # weiche dunkle Ecken des Raums
+var reg := m.counter(Vector3(0, 0, -1), 3.0, "kachel", Color("#7a2f24"), "stein")    # holz kachel stahl lack latten | stein dunkel marmor holz nuss stahl
+m.register(reg)                                              # Kasse mit Kartengerät; Bedienung bei −z. Ältere Bauart: m.put("kasse_alt", reg)
+m.put("hocker", Vector3(1, 0, 1), PI / 2, {"tint": Color.RED, "solid": true})
+m.line(["dose_a", "dose_b"], von, bis, 0.07, 0.0, {}, rng, 0.2)
+m.lamp(root, "lampe_schirm", Vector3(0, h, 0), Color(1, 0.84, 0.62), 1.3, 6.0, {"tint": Color.DARK_GREEN})
+m.commit(root)                                               # vor b.commit(root)
+return {…, "counter": reg, …}
+```
+
+Die Platte der Theke liegt auf 1,0 m (`ShopModels.TOP`).
+
+Ansehen: `tools/shot_shops.gd -- --aus=<Ordner> --modelle=kasse,hocker` (Einzelteile) oder `--raeume=doener --blicke=tuer,links,kasse` (Aufruf im Kopf der Datei).
