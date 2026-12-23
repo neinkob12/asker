@@ -162,6 +162,17 @@ func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: fl
 			if p.y < b.position.y + 0.006:
 				pts.append(p)
 	var step := maxi(pts.size() / 24, 1)
+	# Was nicht zum Hinstellen gebaut ist (Preisschiene, Schild), darf auch mit dem Rücken (−z) an einem Möbel klemmen
+	var clamps := not ShopModels.info(puts[i][0]).has("ground")
+	var back := -xf.basis.z.normalized()
+	var rear := PackedVector3Array()
+	if clamps:
+		var bz := ShopModels.size_of(puts[i][0]).position.z
+		for k in range(0, vs.size() - 2, 3):
+			for q: Vector3 in [vs[k], (vs[k] + vs[k + 1] + vs[k + 2]) / 3.0]:
+				if q.z < bz + 0.004:
+					rear.append(xf * q)
+	var rstep := maxi(rear.size() / 24, 1)
 	for j in puts.size():
 		if j == i or not boxes[j].grow(SLACK).intersects(b):
 			continue
@@ -171,6 +182,9 @@ func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: fl
 			var a := inv * (pts[k] + Vector3(0, 0.03, 0))
 			var z := inv * (pts[k] - Vector3(0, SLACK, 0))
 			if not tm.intersect_segment(a, z).is_empty():
+				return 0.0
+		for k in range(0, rear.size(), rstep):
+			if not tm.intersect_segment(inv * (rear[k] - back * 0.02), inv * (rear[k] + back * SLACK)).is_empty():
 				return 0.0
 	return 1.0
 
