@@ -99,6 +99,7 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 - **Für D:** neue Arten (Tonnen, Rollcontainer) nur in `BREAK`, `FLAT`, `SPILL` (`obstacles_balance.gd`) eintragen.
 - **Neue Prüfungen:** `check_run_over`, `check_drift` (auch `--spiel=1`), `check_transit_inside`; `check_sit` nur mit `--fixed-fps 60`. `check_traffic` überschreitet die Zeitgrenze von 1,5 ms hier auch im alten Stand
   (1,9 ms neu, 2,1 ms alt). Im Verkehrsteil von `check_poles` stand in einem von zwei Läufen ein Streifenwagen in einem E-Roller, in zwei Läufen des alten Stands nicht.
+- `check_obstacles`: Das Rad `veh_bike` lehnt 0,5 m vor einer Hauswand, die den Wagen hält; die Grenze „Ding hat sich bewegt“ richtet sich dort jetzt nach dem Platz bis zur Wand (sonst unverändert 0,3 m).
 - **Leistung** (`census`, `perf_stress`, ohne Grafikkarte): Dreiecke und Zeichenaufrufe an den Standorten gleich (Elsaßstraße 0,74 statt 0,75 Mio., 1042 statt 1045), Rechenzeit je Bild im Rahmen der Schwankung
   (ruhig 17,1 statt 17,7 ms, Stau 16,4 statt 18,0), rund 12 MB mehr Speicher. An Bord der Bahn mehr: im Gang 161 000 statt 47 000 Dreiecke, 43 statt 38 Aufrufe.
 - **Nur gemessen, nicht gesehen:** alles im laufenden Spiel und in der Stadt, Bildrate, Klang (Quietschen, Bruch), der Wechsel der Innenraum-Stufen in Bewegung.
