@@ -6,6 +6,7 @@ Lädt nur Metadaten, keine Bilder. Läuft für jeden Ausschnitt:
   python3 tools/photo_index.py --name=ehrenfeld --grad=6.905,50.945,6.925,50.955       Westen,Süden,Osten,Norden in Grad
   python3 tools/photo_index.py --strasse="Bonner Straße"             zeigt die Fotos einer Straße, Haus für Haus
   --stadtteile=Neustadt-Süd,Altstadt-Süd                             dazu Hausfotos von Wikimedia Commons aus diesen Stadtteilen (langsam: Wikimedia drosselt)
+  --geduld=2                                                         so viele Versuche je Abfrage, wenn Wikimedia drosselt (sonst 6)
   Weiter: --cache=ordner  --neu (Zwischenspeicher übergehen)  --aus=ordner
 
 Ausgabe: tools/kiez/<name>-fotos.json (Fotos, Abschnitte, Fronten), docs/bilder/fotos-<name>.png und docs/fotos-<name>.md
@@ -138,9 +139,9 @@ def sees(p, x, y, nx, ny):
     return round(flat * min(1.0, 14.0 / d) ** 0.5 * (1.0 if off < p["fov"] / 2 - 6 else 0.6) * (0.75 + 0.05 * min(5, max(0, year - 2019))), 3)
 
 
-def house_photos(town, fronts, frame, area, cache, fresh, districts):
+def house_photos(town, fronts, frame, area, cache, fresh, districts, tries=6):
     """Hausfotos von Wikimedia Commons an die Fronten hängen (über die amtliche Hausnummer). Nur Metadaten."""
-    files = geo.commons(districts, geo.addresses(frame, area, cache, fresh), cache, fresh)
+    files = geo.commons(districts, geo.addresses(frame, area, cache, fresh), cache, fresh, tries=tries)
     by = collections.defaultdict(list)
     for f in fronts:
         by[f["house"]].append(f)
@@ -155,7 +156,7 @@ def house_photos(town, fronts, frame, area, cache, fresh, districts):
     return files
 
 
-def build(frame, area, cache, fresh, districts=()):
+def build(frame, area, cache, fresh, districts=(), tries=6):
     photos = geo.photos(frame, area, cache, fresh)
     osm = geo.osm(frame, area, cache, fresh)
     town = Town(geo.buildings(frame, area, cache, fresh), osm)
@@ -173,7 +174,7 @@ def build(frame, area, cache, fresh, districts=()):
         f["photos"] = [i for _, i in hits[:6]]
         f["best"] = hits[0][0] if hits else 0.0
         del f["k"]
-    files = house_photos(town, fronts, frame, area, cache, fresh, districts) if districts else []
+    files = house_photos(town, fronts, frame, area, cache, fresh, districts, tries) if districts else []
     when = {p["id"]: p["date"] for p in photos}
     box = shapely.box(*area)
     sections = []
@@ -213,6 +214,7 @@ def table(name, photos, fronts, sections, files=()):
         r[5] = max(r[5], s["last"] or "")
     houses = collections.Counter(f["street"] for f in fronts)
     good = collections.Counter(f["street"] for f in fronts if f["n"] or f.get("commons"))
+    own = collections.Counter(f["street"] for f in fronts if f.get("commons"))
     total, seen = len({f["house"] for f in fronts}), len({f["house"] for f in fronts if f["n"] or f.get("commons")})
     years = collections.Counter(p["date"][:4] for p in photos)
     text = [f"# Straßenfotos: {name}", "", "Erzeugt mit `tools/photo_index.py`, nicht von Hand ändern. Quellen: Panoramax und Wikimedia Commons (nur Metadaten), "
@@ -220,9 +222,9 @@ def table(name, photos, fronts, sections, files=()):
             f"{len(files)} Hausfotos von Wikimedia Commons (zugeordnet über die Hausnummer) und {len(photos)} Straßenfotos von Panoramax ({', '.join('%s: %d' % kv for kv in sorted(years.items()))}). Von {total} Häusern an einer Straße zeigt mindestens ein Foto "
             f"die Front von {seen}. Für alle übrigen gibt es amtliche Höhe und Dachform, aber kein Bild.", "",
             f"Karte: `bilder/fotos-{name}.png`. „Zu sehen“ ist gerechnet (Abstand, Blickrichtung, freie Sicht), Bäume und Wagen zählen dabei nicht.", "",
-            "| Straße | Länge (m) | Abschnitte mit Foto | Fotos auf der Straße | Fronten zu sehen | neuestes Foto |", "| --- | --- | --- | --- | --- | --- |"]
+            "| Straße | Länge (m) | Abschnitte mit Foto | Fotos auf der Straße | Fronten zu sehen | davon mit Hausfoto | neuestes Straßenfoto |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for s, r in sorted(rows.items(), key=lambda kv: -kv[1][0]):
-        text.append(f"| {s} | {r[0]:.0f} | {r[2]} von {r[1]} | {r[3]} | {good[s]} von {houses[s]} | {r[5][:7] or '–'} |")
+        text.append(f"| {s} | {r[0]:.0f} | {r[2]} von {r[1]} | {r[3]} | {good[s]} von {houses[s]} | {own[s]} | {r[5][:7] or '–'} |")
     return "\n".join(text) + "\n"
 
 
@@ -285,7 +287,7 @@ def main():
     else:
         frame, area = geo.Frame(), AREA
     districts = [d for d in opts.get("stadtteile", "" if "grad" in opts else ",".join(DISTRICTS)).split(",") if d]
-    photos, fronts, sections, town, files = build(frame, area, opts.get("cache", geo.CACHE), "neu" in opts, districts)
+    photos, fronts, sections, town, files = build(frame, area, opts.get("cache", geo.CACHE), "neu" in opts, districts, int(opts.get("geduld", 6)))
     out = Path(opts["aus"]) if "aus" in opts else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
