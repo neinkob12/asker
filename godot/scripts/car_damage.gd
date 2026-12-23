@@ -382,6 +382,11 @@ func has_lost(kind: String) -> bool:
 	return _lost.has(kind)
 
 
+## Der Lack dieses einen Autos (Auftrag 66: die Folie der Fahrdienste liegt im Lack, `HailBrand.dress`).
+func paints() -> Array:
+	return _paints
+
+
 ## Ausgebrannt: jede Fläche bekommt Ruß statt Lack, Lampen und Glas; wo Scheiben waren, sind dunkle Löcher.
 func char_all(soot: Material, hole: Material) -> void:
 	_charred = true

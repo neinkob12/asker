@@ -809,6 +809,7 @@ func _on_request_enter(collider: Node) -> void:
 		if info.is_empty():
 			return
 		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
+		HailBrand.apply_to(v, String(info.get("hail", "")))       # ein geklauter Fahrdienst bleibt einer (Auftrag 66)
 		source = "traffic"
 	else:
 		v = collider as Vehicle

@@ -168,13 +168,23 @@ func door_open() -> float:
 	return smoothstep(0.0, 1.0, _door_t)
 
 
+## Lack des Verkehrsautos; ein Fahrdienst (Auftrag 66) trägt seine Folie darin.
+func _paint_car(mi: MeshInstance3D) -> void:
+	if veh.hail == "":
+		_paint_surfaces(mi, veh.paint)
+		return
+	for s in mi.mesh.get_surface_count():
+		if mi.mesh.surface_get_material(s) is ShaderMaterial:
+			mi.set_surface_override_material(s, HailBrand.material(veh.hail, veh.model))
+
+
 func _build_car() -> void:
 	var info := CarModels.parts(veh.model)
 	_near = Node3D.new()
 	add_child(_near)
 	var body := MeshInstance3D.new()
 	body.mesh = info["body"]
-	_paint_surfaces(body, veh.paint)
+	_paint_car(body)
 	_near.add_child(body)
 	for w in info["wheels"]:
 		var wheel := CarWheel.new()
@@ -184,12 +194,14 @@ func _build_car() -> void:
 		_wheels.append({"node": wheel, "steer": bool(w["steer"])})
 	_mid = MeshInstance3D.new()
 	_mid.mesh = CarModels.merged(veh.model)
-	_paint_surfaces(_mid, veh.paint)
+	_paint_car(_mid)
 	add_child(_mid)
 	_far = MeshInstance3D.new()
 	_far.mesh = CarModels.far(veh.model)
-	_paint_surfaces(_far, veh.paint)
+	_paint_car(_far)
 	add_child(_far)
+	if veh.hail != "":
+		add_child(HailBrand.sign_node(veh.hail, veh.model))
 
 
 func _build_signals() -> void:

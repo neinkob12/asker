@@ -3,6 +3,7 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
 ##     --resolution 1280x720 --script tools/shot_cars.gd -- --out=<Ordner> [--modell=klein,coupe] [--glb=<Ordner>] [--nacht=1] [--blick=vorn,seite,hinten]
 ## `--glb` lädt die Dateien direkt aus einem Ordner (ohne Import, zum Bauen), sonst kommen die Modelle über `CarModels`.
+## `--marke=rueber|flitz` klebt die Folie eines Fahrdienstes darauf, `--tuer=1` öffnet die hintere rechte Tür (Auftrag 66), Blick `rechts`, `schild`.
 ## `--reihe=1` stellt alle Modelle nebeneinander, `--fern=1` zeigt die grobe Stufe.
 
 const PAINT := {"klein": Color(0.72, 0.12, 0.1), "kompakt": Color(0.06, 0.24, 0.58), "coupe": Color(0.75, 0.32, 0.03), "kombi": Color(0.14, 0.26, 0.42),
@@ -51,6 +52,10 @@ func _initialize() -> void:
 					await _shoot(Vector3(0, 0.9, -7.5) * s, Vector3(0, 0.62 * s, 0), 28.0, "%s/%s_front.png" % [out, n])
 				"heck":
 					await _shoot(Vector3(0, 0.9, 7.5) * s, Vector3(0, 0.62 * s, 0), 28.0, "%s/%s_heck.png" % [out, n])
+				"rechts":
+					await _shoot(Vector3(4.6, 1.6, 3.2) * s, Vector3(0.2, 0.6 * s, 0.2), 32.0, "%s/%s_rechts.png" % [out, n])
+				"schild":
+					await _shoot(Vector3(1.3, 1.7, -4.0), Vector3(0.25, 0.95, -0.7), 30.0, "%s/%s_schild.png" % [out, n])
 				"rad":
 					await _shoot(Vector3(-2.6, 0.7, -2.4), Vector3(-0.8, 0.4, -1.3), 36.0, "%s/%s_rad.png" % [out, n])
 		c.free()
@@ -126,7 +131,18 @@ func _car(n: String, models_c, mats_c) -> Node3D:
 		for s in mi.mesh.get_surface_count():
 			if mi.mesh.surface_get_material(s) is ShaderMaterial:
 				mi.set_surface_override_material(s, mats_c.paint(paint))
+				if opts.has("marke"):
+					mi.set_surface_override_material(s, HailBrand.material(String(opts["marke"]), n))
 		holder.add_child(mi)
+		if opts.has("marke"):
+			holder.add_child(HailBrand.sign_node(String(opts["marke"]), n))
+			if opts.has("tuer"):
+				var door := CarDoor.new()
+				holder.add_child(door)
+				door.setup(n, HailBrand.material(String(opts["marke"]), n))
+				door.open = 1.0
+				door.target = 1.0
+				door._pose()
 	mats_c.set_night(1.0 if opts.has("nacht") else 0.0)
 	return holder
 
