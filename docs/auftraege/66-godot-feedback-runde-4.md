@@ -78,7 +78,7 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 **Fertig: Messer.** Nah dran sticht die linke Maustaste in den Körperteil im Blick (Klinge dringt ein, bleibt kurz, kommt heraus, Opfer reagiert dort), mehrere Stiche hintereinander, von hinten leise. Rechts halten zielt mit Bogen, links wirft: Drehung im Flug,
 steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt es auf. Fahndung und Zeugen laufen wie bei anderen Waffen.
 
-**Wartet auf den Spieler: Arme.** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
+**Arme, erster Anlauf (dem Spieler gefiel keiner, siehe Nachtrag unten).** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
 
 **Gesehen:** Bildfolgen von Stich (Tag, Nacht, Bauch, von hinten) und Wurf auf Person, Holz, Stein und Reifen, ohne die Stadt; Standbilder der Arme. **Nur gemessen:** Verhalten bei 30, 45 und 60 Bildern, Fahndung, Zeugen, Spielstand, Blutstufe „aus“.
 **Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
@@ -91,3 +91,8 @@ kürzer. Im Stehen 7,35 s, am Boden 3,4 s mit einem Zug. Gehen geht dabei, Waffe
 Freie Aufnahmen: Aus der Ego-Sicht fand sich nichts unter CC0 oder CC BY, die Bewegung ist selbst gebaut. **Passanten sind unverändert**, sie rauchen schon mit eigenen Haltungen, Glut und Wölkchen.
 **Gesehen:** Bildfolgen ohne die Stadt bei Tag und Nacht, dazu Standbilder am Platz im Stehen, mit Rausch im Bild und vom Boden aus. **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate.
 Beobachtet, nicht geändert: `tools/check_extra.gd` lässt sich schon länger nicht mehr übersetzen (`GameState` in `safety_net.gd` fehlt dort); beim Aufstehen bläst die Unschärfe helle Lampen zu weißen Bällen auf.
+
+**Wartet auf das Ja des Spielers: echte Hände** (Nachtrag, Rückmeldung *„Weil die sind mir noch zu abstrakt, die sehen irgendwie nicht aus wie Hände.“*). Neuer Stil `echt` (`-- --haende=echt`): Hand und Unterarm in einem Stück aus einem von Hand geformten Körper (Blender Studio, CC0),
+eigenes Skelett in echten Maßen, gemalte Haut mit Falten, Adern und Nägeln, Jacke mit Gewebe und Strickbündchen, Uhr mit Zeigern. Alle Griffe neu gesucht. Bild: `godot/docs/bilder/haende-echt.jpg`. Standard bleibt `modell`, bis der Spieler zustimmt; umgestellt wird mit einer Zeile
+(`HandStyle.id`). Preis: 31.478 statt rund 1.000 Dreiecke je Arm und drei Texturen. **Gesehen:** Standbilder aller Haltungen, Bildfolgen von Nachladen, Joint und Stich, Pistole bei Tag am Platz. **Nicht geprüft:** Bildrate, Gefühl im laufenden Spiel.
+In `check_hands` neu und nur für diesen Stil: höheres Dreiecks-Budget, 21 statt 18 mm für die Hautfalte am Griffrücken von Pistole und MP.
