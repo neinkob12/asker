@@ -72,3 +72,17 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 *„Hier fliegt so eine rote Tüte rum, was ist das?“* Das ist die rot-weiß gestreifte Kiosktüte im Wind (`finds`, `BAGS`): Sie soll als dünne, flatternde Tüte erkennbar sein und nur selten bei Wind auftauchen.
 
 ## Berichte
+
+### Session H „Bordsteine, Straßen, Fahrdienste“ (23.12.2026)
+
+**Gemacht:** Bordsteine in der Nähe aus einzelnen Steinen mit Fugen, Rundung, Höhenunterschieden, Abplatzern, Rissen, Moos, Gras und Laub, dazu eine zweireihige Rinne mit Teernaht; Ecken und Inseln haben einen Radius, kleine Inseln keine
+Rinne mehr; Asphaltrisse feiner und seltener (`godot/docs/bordsteine.md`). Fahrdienste „Rüber“ und „Flitz“ mit Folie, Leuchtschild, Halt am Rand und Fahrgästen, die durch die aufschwingende Tür ein- und aussteigen
+(`godot/docs/fahrdienste.md`). Tüte im Wind als dünne Folie, höchstens eine, nur bei trockenem Wind (`godot/docs/kleinleben.md`).
+
+**Meinung des Spielers zu den ersten Bildern:** „schon besser, aber denen fehlt noch ein bisschen das Detail.“ Daraufhin Körnung, Dellen, Haarrisse, Gummiabrieb, Flechten, Kaugummi, Gras und Laub ergänzt. Eine Zustimmung für die ganze Karte
+steht noch aus.
+
+**Für Session B (Welt bauen):** `tools/build_world.py` rundet jetzt selbst. Danach, vor dem `--import`: `python3 godot/tools/curbs.py` (braucht scipy) und `data/curbs.bin` mit `ground.glb` zusammen einchecken. Ohne die Datei sieht alles aus wie bisher.
+
+**Offen:** Die 130 Absenkungen aus `build_world.py` liegen fast alle unsichtbar im Gehweg, die wenigen sichtbaren wirken aufgesetzt; richtig abgesenkte Stellen ändern Kollision und Wegenetz und sind deshalb nicht gebaut. Der Grundriss an Ecken
+ändert sich durch die Rundung um wenige Zentimeter bis Dezimeter (Höhe und Machart der Kollision bleiben). Gesehen wurden nur Standbilder, Klang und Bildrate hat niemand geprüft.
