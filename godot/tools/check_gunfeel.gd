@@ -18,7 +18,7 @@ func ok(good: bool, text: String) -> void:
 func _initialize() -> void:
 	await process_frame
 	recoil()
-	flash()
+	await flash()
 	await hand()
 	await world()
 	sounds()
@@ -92,12 +92,14 @@ func flash() -> void:
 			var first := true
 			var steps := roundi(0.075 * fps)
 			for k in steps:
-				f.call("step", 1.0 / fps)
+				for part in (2 if fps == 30 else 1):       # wie im Spiel: Bei 30 Bildern rechnet die Hand zweimal je Bild
+					f.call("step", 1.0 / maxi(fps, 60))
 				if first and not bool(f.call("lit")):
 					ok(false, "%d Bilder: Feuer war nie zu sehen" % fps)
 				first = false
 				on += 1 if bool(f.call("lit")) else 0
 				n += 1
+				await process_frame
 		ok(looks.size() == 12, "%d Bilder: jeder Schuss sieht anders aus" % fps)
 		ok(on < n * 0.72, "%d Bilder: das Feuer flackert, es steht nicht (%d von %d Bildern)" % [fps, on, n])
 		f.free()

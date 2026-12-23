@@ -17,7 +17,6 @@ const WISP := 0.055                      # Abstand (s) der Ballen beim Nachrauch
 var heat := 0.0
 var _d: Dictionary
 var _left := 0.0
-var _fresh := false
 var _frame := 0                          # Bild, in dem geschossen wurde
 var _cool := 0.0
 var _wisp := 0.0
@@ -102,7 +101,6 @@ func fire() -> void:
 	if _light != null:
 		_light.light_energy = float(_d["light"]) * power
 	_left = _d["time"]
-	_fresh = true
 	_frame = Engine.get_process_frames()
 	visible = true
 	heat = minf(heat + float(_d["heat"]), 1.6)
@@ -123,9 +121,8 @@ func lit() -> bool:
 func step(delta: float) -> void:
 	if visible:
 		_left -= delta
-		if _left <= 0.0 and (not _fresh or Engine.get_process_frames() != _frame):      # ein Bild war es zu sehen, das reicht
+		if _left < -0.08 or (_left <= 0.0 and Engine.get_process_frames() != _frame):      # erst gehen, wenn es gezeichnet ist: Bei 30 Bildern läuft `step` mehrmals je Bild
 			visible = false
-		_fresh = false
 	if heat <= 0.0:
 		return
 	_cool += delta

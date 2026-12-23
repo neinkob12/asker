@@ -67,7 +67,7 @@ func _initialize() -> void:
 				var r: Dictionary = crime.armory.try_fire()
 				if f == 0:
 					print(kind, " → ", r.get("surface", "?"), " ", r.get("result", r.get("kind", "")))
-			if f in [1, 4, 11, 16, 23, 31, 38, 43]:
+			if f in [0, 2, 5, 10, 15, 25, 35, 43]:      # 0, 5, 10 … sind die Schüsse selbst: Das Feuer steht nur ein Bild
 				await _shot("%s_%d" % [kind, n])
 				n += 1
 			else:
@@ -117,7 +117,7 @@ func _car(crime: Node) -> void:
 			var r: Dictionary = act.driveby.fire()
 			if f == 0:
 				print("aus dem Auto: ", r.keys())
-		if f in [1, 5, 13, 19, 26, 33]:
+		if f in [0, 6, 12, 18, 24, 33]:
 			await _shot("auto_%d" % n)
 			n += 1
 		else:
