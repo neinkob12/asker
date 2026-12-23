@@ -72,14 +72,14 @@ def _pizza(p, c, r, kind, name):
 
 def pizza_salami():
     p = Shop("pizza_salami", ao=0.02)
-    _pizza(p, (0, 0.004, 0), 0.15, "salami", "a")
+    _pizza(p, (0, 0, 0), 0.15, "salami", "a")
     p.lathe("alu", [(0, 0), (0.158, 0), (0.165, 0.008), (0.163, 0.009), (0.155, 0.003), (0, 0.003)], "#9a9d9f", seg=26)
     return p
 
 
 def pizza_margherita():
     p = Shop("pizza_margherita", ao=0.02)
-    _pizza(p, (0, 0.004, 0), 0.15, "marg", "b")
+    _pizza(p, (0, 0, 0), 0.15, "marg", "b")
     p.lathe("alu", [(0, 0), (0.158, 0), (0.165, 0.008), (0.163, 0.009), (0.155, 0.003), (0, 0.003)], "#9a9d9f", seg=26)
     return p
 
@@ -89,9 +89,9 @@ def pizzakartons():
     rng = seed("kartons")
     for k in range(9):
         t = rot(rng.normal(0, 3))
-        p.place((rng.normal(0, 0.006), k * 0.042 + 0.02, rng.normal(0, 0.006)), t)
+        p.place((rng.normal(0, 0.006), k * 0.039 + 0.02, rng.normal(0, 0.006)), t)
         p.box("karton", (0, 0, 0), (0.33, 0.039, 0.33), mix("#c9a274", "#b38b5c", rng.random()), bevel=0.003)
-    p.label("pizzakarton", (0, 0.0202, 0), (0.32, 0.32), turn=rot(0, -90))
+    p.label("pizzakarton", (0, 0.0198, 0), (0.32, 0.32), turn=rot(0, -90))
     p.place()
     return p
 
@@ -105,17 +105,19 @@ def pizzaofen():
         for z in (-0.34, 0.34):
             p.box("stahl", (x, 0.4, z), (0.045, 0.8, 0.045), STEEL, bevel=0.004)
     p.box("stahl", (0, 0.22, 0), (W - 0.06, 0.02, D - 0.1), STEEL_DARK, bevel=0.003)
+    p.box("stahl", (0, 0.81, 0), (W, 0.034, D - 0.03), STEEL_DARK, bevel=0.003)
     for k in range(2):
-        y = 0.82 + k * 0.44
+        y = 0.82 + k * 0.42
         fr = rrect(W, 0.42, 0.006, (0, 0.21)).difference(rrect(0.78, 0.2, 0.004, (-0.08, 0.2)))
         p.place((0, y, D / 2 - 0.02), None)
         p.plate("stahl", fr, 0, 0.02, "#b9bec2", bevel=0.003)
         p.place()
         for s in (-1, 1):
-            p.box("stahl", (s * (W / 2 - 0.006), y + 0.21, -0.01), (0.012, 0.42, D - 0.02), "#a9aeb3", n=0)
-        p.box("stahl", (0, y + 0.414, -0.01), (W, 0.012, D - 0.02), "#a9aeb3", n=0)
+            p.box("stahl", (s * (W / 2 - 0.006), y + 0.21, -0.005), (0.012, 0.42, D - 0.01), "#a9aeb3", n=0)
+        p.box("stahl", (0, y + 0.414, -0.005), (W, 0.012, D - 0.01), "#a9aeb3", n=0)
         p.box("stahl", (0, y + 0.21, -D / 2 + 0.006), (W, 0.42, 0.012), "#8a8f94", n=0)
         # Kammer
+        p.box("eisen", (0, y + 0.075, -0.005), (W - 0.012, 0.012, D - 0.02), "#2a1a12", n=0)
         p.box("terrakotta", (-0.08, y + 0.09, 0), (0.80, 0.02, D - 0.06), "#8a6a50", n=0)
         p.box("eisen", (-0.08, y + 0.31, 0), (0.80, 0.014, D - 0.06), "#1b1512", n=0)
         p.box("eisen", (-0.08, y + 0.2, -D / 2 + 0.03), (0.80, 0.22, 0.012), "#2a1a12", n=0)
@@ -123,10 +125,10 @@ def pizzaofen():
             p.box("eisen", (-0.08 + s * 0.396, y + 0.2, 0), (0.008, 0.22, D - 0.06), "#2a1a12", n=0)
         p.glow = 3.0
         for j in range(4):
-            p.rod("licht", (-0.45, y + 0.296, -0.26 + j * 0.15), (0.29, y + 0.296, -0.26 + j * 0.15), 0.006, "#ff6a1e", sides=6)
+            p.rod("licht", (-0.45, y + 0.299, -0.26 + j * 0.15), (0.29, y + 0.299, -0.26 + j * 0.15), 0.006, "#ff6a1e", sides=6)
         p.glow = 0.0
         # Klappe: oben offen nach unten geklappt, unten zu mit Fenster
-        p.place((-0.08, y + 0.10, D / 2 + 0.004), rot(0, 78 if k else 0))
+        p.place((-0.08, y + 0.10, D / 2 + 0.0005), rot(0, 78 if k else 0))
         p.box("stahl", (0, 0.10, 0.01), (0.80, 0.205, 0.024), "#c3c8cc", bevel=0.006)
         if not k:
             p.glow = 0.9
@@ -140,14 +142,14 @@ def pizzaofen():
         p.box("matt", (0.44, y + 0.21, D / 2 + 0.001), (0.16, 0.34, 0.006), "#1d1f22", bevel=0.002)
         for j in range(3):
             p.lathe("plastik", [(0.024, 0), (0.024, 0.012), (0.017, 0.02), (0, 0.022)], "#c9cdd0", seg=14, axis="z", center=(0.44, y + 0.31 - j * 0.085, D / 2 + 0.004))
-            p.box("lack", (0.44, y + 0.32 - j * 0.085, D / 2 + 0.0265), (0.003, 0.018, 0.001), "#b3261b", n=0)
+            p.box("lack", (0.44, y + 0.32 - j * 0.085, D / 2 + 0.0258), (0.003, 0.018, 0.001), "#b3261b", n=0)
         p.glow = 2.6
         p.lathe("licht", [(0.007, 0), (0, 0.004)], "#ff8a2a", seg=8, axis="z", center=(0.44, y + 0.06, D / 2 + 0.005))
         p.glow = 0.0
-    _pizza(p, (-0.24, 1.36, 0.14), 0.15, "salami", "c")
-    _pizza(p, (0.1, 1.36, 0.1), 0.15, "marg", "d")
-    p.marks["licht"] = (-0.08, 1.4, 0.5)
-    p.marks["oben"] = (0, 1.70, 0)
+    _pizza(p, (-0.24, 1.337, 0.14), 0.15, "salami", "c")
+    _pizza(p, (0.1, 1.337, 0.1), 0.15, "marg", "d")
+    p.marks["licht"] = (-0.08, 1.38, 0.5)
+    p.marks["oben"] = (0, 1.66, 0)
     p.solid((0, 0.85, 0), (W, 1.7, D))
     return p
 
@@ -174,7 +176,8 @@ def currywurst():
         p.blob("feucht", (0.02 * (-1) ** k, 0.022, -0.068 + k * 0.017), (0.02, 0.015, 0.012), "#9a4a22", seg=9, rings=5, turn=rot(rng.uniform(-30, 30)))
     p.blob("feucht", (0, 0.032, 0), (0.042, 0.013, 0.074), "#a3200f", rough=0.1, seg=14, rings=6)
     for k in range(20):
-        p.rbox("essen", (rng.normal(0, 0.016), 0.045, rng.normal(0, 0.03)), (0.003, 0.001, 0.003), "#d9a02a", n=0)
+        cx, cz = float(np.clip(rng.normal(0, 0.014), -0.028, 0.028)), float(np.clip(rng.normal(0, 0.026), -0.05, 0.05))
+        p.rbox("essen", (cx, 0.0315 + 0.013 * math.sqrt(1 - (cx / 0.042) ** 2 - (cz / 0.074) ** 2), cz), (0.003, 0.001, 0.003), "#d9a02a", n=0)
     p.rod("kiefer", (0.02, 0.04, 0.03), (0.06, 0.075, 0.1), 0.0025, "#e0c48c", sides=5)
     return p
 
@@ -217,7 +220,8 @@ def wokherd():
     p.box("stahl", (0, 0.835, 0), (W, 0.03, D), "#b9bec2", bevel=0.005)
     p.box("stahl", (0, 1.1, -D / 2 + 0.01), (W, 0.5, 0.016), "#b9bec2", bevel=0.003)
     for k, x in enumerate((-0.36, 0.36)):
-        p.lathe("eisen", [(0.2, 0.85), (0.2, 0.93), (0.175, 0.94), (0.165, 0.85)], "#24211f", seg=26, center=(x, 0, 0.02))
+        p.lathe("eisen", [(0.2, 0.848), (0.2, 0.93), (0.175, 0.94 if k else 0.954), (0.165, 0.848)], "#24211f", seg=26, center=(x, 0, 0.02))
+        p.lathe("eisen", [(0.16, 0.848), (0.16, 0.866), (0, 0.868)], "#24211f", seg=20, center=(x, 0, 0.02))
         p.glow = 3.2
         for j in range(14):
             a = 2 * math.pi * j / 14
@@ -233,8 +237,11 @@ def wokherd():
     p.rod("eisen", (x, 1.02, 0.235), (x, 1.05, 0.30), 0.009, "#2a2826")
     p.rod("kiefer", (x, 1.045, 0.29), (x, 1.10, 0.46), 0.015, "#8a6238", sides=8)
     heap(p, (x, 0.955, 0.02), (0.26, 0.26), "#b98a4a", ["#e6c27a", "#d9a85a", "#5f8f34", "#c9421f", "#e88436", "#f0d9a0", "#7a4322"], "wok", h=0.05, count=90, bit=(0.05, 0.004, 0.007), curl=0.35)
-    # Topf
+    # Topf auf vier Stegen
     x = 0.36
+    for a in range(4):
+        s, c = math.sin(a * math.pi / 2 + 0.78), math.cos(a * math.pi / 2 + 0.78)
+        p.rod("eisen", (x + 0.05 * s, 0.9385, 0.02 + 0.05 * c), (x + 0.185 * s, 0.9385, 0.02 + 0.185 * c), 0.0065, "#24211f", sides=6)
     p.lathe("stahl", [(0, 0.945), (0.17, 0.945), (0.175, 0.955), (0.175, 1.25), (0.182, 1.255), (0.182, 1.262), (0.168, 1.262), (0.166, 1.19)], "#c3c8cc", seg=28, center=(x, 0, 0.02))
     p.lathe("feucht", [(0.166, 1.205), (0, 1.207)], "#b9803a", seg=22, center=(x, 0, 0.02))
     rng = seed("suppe")
@@ -242,7 +249,7 @@ def wokherd():
         a, q = rng.uniform(0, 6.28), rng.uniform(0, 0.13)
         p.lathe("feucht", [(0.006, 0), (0.0075, 0.001), (0.004, 0.002)], "#6d9a3a", seg=7, center=(x + q * math.sin(a), 1.206, 0.02 + q * math.cos(a)))
     for s in (-1, 1):
-        p.tube("chrom", [(x + s * 0.176, 1.2, -0.02), (x + s * 0.205, 1.2, -0.015), (x + s * 0.205, 1.2, 0.055), (x + s * 0.176, 1.2, 0.06)], 0.006, "#c9cdd0", sides=6)
+        p.tube("chrom", [(x + s * 0.163, 1.2, -0.02), (x + s * 0.205, 1.2, -0.015), (x + s * 0.205, 1.2, 0.055), (x + s * 0.163, 1.2, 0.06)], 0.006, "#c9cdd0", sides=6)
     p.rod("chrom", (x + 0.03, 1.15, 0.0), (x + 0.14, 1.46, -0.09), 0.006, "#c9cdd0", sides=6)
     # Hahn über dem Herd
     p.tube("chrom", [(0, 1.18, -D / 2 + 0.02), (0, 1.36, -D / 2 + 0.03), (0, 1.42, -D / 2 + 0.09), (-0.05, 1.42, -0.12), (-0.05, 1.36, -0.1)], 0.010, "#cfd3d6", sides=8)
@@ -256,12 +263,12 @@ def dampfkoerbe():
     p = Shop("dampfkoerbe", ao=0.05)
     p.fett = 0.33
     for k in range(3):
-        y = k * 0.062
+        y = k * 0.0575
         p.lathe("geflecht", [(0.13, y), (0.133, y + 0.003), (0.133, y + 0.056), (0.127, y + 0.058)], "#c9a263", seg=26)
         for yy in (0.008, 0.046):
             p.lathe("kiefer", [(0.1335, y + yy), (0.136, y + yy + 0.004), (0.1335, y + yy + 0.008)], "#a87a3c", seg=26)
-    y = 0.186
-    p.lathe("geflecht", [(0.138, y), (0.138, y + 0.02), (0.11, y + 0.038), (0, y + 0.046)], "#d0aa6c", seg=26)
+    y = 0.172
+    p.lathe("geflecht", [(0.126, y), (0.138, y), (0.138, y + 0.02), (0.11, y + 0.038), (0, y + 0.046)], "#d0aa6c", seg=26)
     p.tube("geflecht", [(-0.03, y + 0.044, 0), (-0.02, y + 0.07, 0), (0.02, y + 0.07, 0), (0.03, y + 0.044, 0)], 0.005, "#a87a3c", sides=6)
     return p
 
@@ -282,7 +289,7 @@ def _schale(p, c, full, k=0):
         for j in range(3):
             p.rbox("feucht", (x - 0.03 + j * 0.013, y + 0.076, z + 0.025), (0.03, 0.004, 0.022), "#8a4a2c", bevel=0.001, turn=rot(30 + j * 8, 14))
         for j in range(9):
-            p.lathe("feucht", [(0.003, 0), (0.0042, 0.001), (0.002, 0.002)], "#5f9a34", seg=6, center=(x + rng.normal(0, 0.03), y + 0.072, z + rng.normal(0, 0.03)))
+            p.lathe("feucht", [(0.003, 0), (0.0042, 0.001), (0.002, 0.002)], "#5f9a34", seg=6, center=(x + rng.normal(0, 0.03), y + 0.0665, z + rng.normal(0, 0.026)))
 
 
 def nudelschale():
@@ -345,7 +352,7 @@ def winkekatze():
         p.blob("lack", (s * 0.025, 0.192, 0.053), (0.009, 0.005, 0.003), "#15120f", seg=8, rings=4)
         p.blob("keramik", (s * 0.035, 0.018, 0.045), (0.024, 0.018, 0.03), g, seg=12, rings=6)
         for k in range(3):
-            p.rod("lack", (s * 0.03, 0.176 - k * 0.006, 0.0525), (s * 0.062, 0.181 - k * 0.010, 0.036), 0.0009, "#15120f", sides=3)
+            p.rod("lack", (s * 0.03, 0.176 - k * 0.006, 0.050 - k * 0.0014), (s * 0.062, 0.181 - k * 0.010, 0.036), 0.0009, "#15120f", sides=3)
     p.blob("lack", (0, 0.179, 0.057), (0.005, 0.003, 0.003), r, seg=8, rings=4)
     p.tube("keramik", [(0.055, 0.12, 0.012), (0.082, 0.15, 0.02), (0.084, 0.21, 0.024)], 0.0165, g, sides=10)
     p.blob("keramik", (0.084, 0.222, 0.026), (0.021, 0.023, 0.019), g, seg=12, rings=8)
@@ -383,7 +390,8 @@ def lampe_laterne():
 def nudelsieb():
     p = Shop("nudelsieb", ground=False, ao=0.03)               # hängt am Haken, Ursprung oben, Wand −z
     p.rod("kiefer", (0, -0.01, 0.02), (0, -0.2, 0.02), 0.011, "#8a6238", sides=8)
-    p.rod("chrom", (0, -0.19, 0.02), (0, -0.28, 0.024), 0.004, "#c9cdd0", sides=6)
+    p.tube("chrom", [(0, -0.19, 0.02), (0, -0.262, 0.022), (0, -0.285, 0.013)], 0.004, "#c9cdd0", sides=6)
+    p.tube("chrom", [(0, -0.19, 0.02), (0, -0.262, 0.022), (0, -0.285, 0.036)], 0.004, "#c9cdd0", sides=6)
     p.place((0, -0.352, 0.024), rot(0, 80))
     for k in range(5):
         r = 0.075 - 0.011 * k * 0.6
@@ -391,6 +399,9 @@ def nudelsieb():
     for k in range(12):
         a = 2 * math.pi * k / 12
         p.rod("chrom", (0.075 * math.sin(a), 0, 0.075 * math.cos(a)), (0.048 * math.sin(a), -0.09, 0.048 * math.cos(a)), 0.0014, "#b4b9bd", sides=4, cap=False)
+    for k in range(3):                                                  # Boden aus Draht
+        a = math.pi * k / 3
+        p.rod("chrom", (0.048 * math.sin(a), -0.09, 0.048 * math.cos(a)), (-0.048 * math.sin(a), -0.09, -0.048 * math.cos(a)), 0.0014, "#b4b9bd", sides=4, cap=False)
     p.place()
     return p
 
