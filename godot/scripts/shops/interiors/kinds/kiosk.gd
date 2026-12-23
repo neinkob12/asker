@@ -84,7 +84,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.6, -0.42), PI * 0.5, {"roll": 0.07})
 		m.put("kalender", Vector3(left + 0.004, 1.9, -0.95), PI * 0.5)
 	for i in 2:
-		m.put("aufkleber_%d" % ((i * 2 + v) % 6), Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})
+		m.put("aufkleber_%d" % [2, 5, 0, 3][(i + v) % 4], Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})
 	b.box(Vector3(w - 0.1, 0.035, 0.05), Vector3(0, 1.07, back + 0.025), lead.lightened(0.1))      # Abschluss der Vertäfelung, je Laden andersfarbig
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(left + 0.025, 1.07, 0), lead.lightened(0.1))
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(right - 0.025, 1.07, 0), lead.lightened(0.1))
