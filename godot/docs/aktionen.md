@@ -62,9 +62,11 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 ## Was passiert
 
 **Ausrauben.** Die Bedrohung kommt aus `crime` (Fernwaffe auf eine Figur, sie hebt die Hände). Dann zeigt der Hinweis „E  Ausrauben“.
-Beim Ausrauben greift die Figur in die Jacke (Pose `pocket`) und hält eine Geldbörse (kleiner Lederquader, `Pedestrian.begin_wallet`
-und `end_wallet`, Zeit `WALLET_REACH_TIME` 0,8 s) hin, bis der Balken endet. Das Requisit ist nur ein Quader in der Hand-Nähe der Brust.
-Offen: die Armhaltung ist ungeprüft im Bild; der Balken (`ROB_TIME` 1,1 s) ist kürzer als die gewünschten 1,2 bis 2 s.
+Danach führt `PurseAct` (`purse_act.gd`, erbt von `HoldupAct`, siehe `ueberfaelle.md`) die Figur: Eine Hand geht langsam zur Hose, Jacke oder Umhängetasche und
+holt die Geldbörse heraus. Wie es weitergeht, steht je Person fest (`plan_of`): Scheine herausziehen und hinhalten, die ganze Börse reichen, sie dir vor die Füße
+werfen (18 %) oder losschlagen. Was hingehalten wird, nimmt deine freie Hand (`Hands.take_thing`). Die leere Börse steckt sie ein oder lässt sie fallen.
+Das dauert `ROB_TIME` 3,4 s; schaust du weg, zögert sie (`ROB_HESITATE`), ein Schuss macht sie schneller. Bei einem Abbruch fällt zu Boden, was sie in der Hand hat.
+Prüfung `check_robbery.gd --nur=strasse`, Film `film_robbery.gd --szene=strasse --art=notes|whole|throw|fight`.
 Beute: 5 bis 120 € Schwarzgeld, schief verteilt (viele kleine Beträge, `ROB_SKEW`), fest aus dem Samen der Figur. Ein Anteil wehrt sich
 (`ROB_RESIST_BASE` 7 %, Figuren mit Charakter „fight“ zusätzlich 38 %, im Mittel etwa 16 %): keine Beute, die Figur geht auf den Spieler
 los. Sonst rennt sie weg und ruft um Hilfe (`ped_cry`, Ton), Passanten mit Sichtlinie im Umkreis von `ROB_WITNESS_RADIUS` rennen mit. Das

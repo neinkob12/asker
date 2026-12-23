@@ -6,8 +6,13 @@ var shop: ShopPlace
 var system: Node
 
 
+## Mit erhobenen Händen verkauft er nichts.
+func _held_up() -> bool:
+	return shop != null and is_instance_valid(shop.clerk) and (shop.clerk as Pedestrian).state == Pedestrian.State.THREAT
+
+
 func interact_hint(_player: Node) -> String:
-	if system == null or system.call("current_shop") != shop:
+	if system == null or system.call("current_shop") != shop or _held_up():
 		return ""
 	var n := int(system.call("basket_count"))
 	if n > 0:
