@@ -1,0 +1,50 @@
+class_name ClimbBalance
+extends RefCounted
+## Werte des Kletterns (docs/klettern.md). Längen in Metern, Zeiten in Sekunden, Winkel in Grad. Höhen zählen ab den Füßen.
+
+static var enabled := true                # `-- --climb=0` schaltet das System ab
+
+const MASK := 1 | 4 | 32                  # Welt, Fahrzeuge, bewegliche Dinge (`PhysProps.LAYER`)
+
+# Was als Hindernis zählt
+const MIN_HEIGHT := 0.52                  # darunter reicht der normale Sprung (Fensterbänke der Läden liegen auf 0,47)
+const MIN_HEIGHT_AIR := 0.3               # im Sprung: so weit über den Füßen darf die Kante schon liegen
+const VAULT_MAX := 1.18                   # bis hier: mit einer Hand abstützen und drüber
+const VAULT_DEPTH := 0.72                 # so tief darf das Ding dabei sein …
+const VAULT_DEPTH_RUN := 1.0              # … und so tief aus dem Rennen
+const MANTLE_MAX := 1.5                   # bis hier: hochdrücken; darüber: anspringen, greifen, hochziehen
+const HIGH_MAX := 2.25                    # höher kommt man nicht (Füße am Boden)
+const AIR_MAX := 2.55                     # im Sprung gegriffen: höchstens so hoch über dem Boden, von dem man abgesprungen ist
+const STAND_DEPTH := 0.3                  # so tief muss die Fläche sein, um darauf zu stehen; schmaler geht es gleich drüber
+const TOP_FLAT := 0.74                    # Neigung der Oberseite (Normale.y), steiler hält keine Hand
+const REACH := 0.62                       # so weit vor dem Körper (Rand der Kapsel) darf es anfangen
+const REACH_RUN := 0.13                   # Zuschlag je m/s Lauftempo
+const FACING := 0.6                       # Kosinus: so schräg darf man davorstehen
+const DROP_VAULT := 1.3                   # so tief darf es hinter dem Geländer hinuntergehen
+const DROP_OVER := 2.7                    # … und hinter einer schmalen hohen Mauer
+const PROP_MASS := 35.0                   # leichtere bewegliche Dinge rutschen weg, darauf klettert niemand
+const NAV_REACH := 1.7                    # so nah muss hinter dem Hindernis begehbarer Boden sein (nicht in geschlossene Höfe)
+
+# Tempo
+const VAULT_MIN_SPEED := 3.3              # drüberschwingen aus dem Stand
+const MANTLE_TIME := 0.95                 # bei 1 m Höhe
+const MANTLE_TIME_PER_M := 0.35
+const HIGH_TIME := 1.5                    # bei 1,8 m
+const HIGH_TIME_PER_M := 0.45
+const TIRED := 1.3                        # ohne Ausdauer dauert Hochziehen so viel länger
+const STAMINA := {"vault": 4.0, "mantle": 8.0, "high": 20.0}
+
+# Abbruch
+const MOVED := 0.06                       # so weit darf sich das Hindernis rühren
+const SPEED_MAX := 0.25                   # schneller als das ist es kein Hindernis zum Klettern
+const PUSHED := 0.5                       # so weit daneben: Jemand hat den Spieler versetzt
+const LOOK_YAW := 55.0                    # weiter dreht sich der Kopf beim Klettern nicht weg
+
+# Kamera
+const NOD_UP := 11.0                      # beim Hängen schaut man zur Kante hinauf
+const NOD_VAULT := 25.0                   # beim Drüberschwingen kürzer, dafür mehr
+const NOD := 19.0                         # höchstens so weit nickt der Blick zu den Händen
+const LOOK_DOWN := {"vault": 34.0, "mantle": 32.0, "high": 26.0}      # dorthin geht der Blick (wer schon hinunterschaut, nickt weniger)
+const ROLL := {"vault": 5.5, "mantle": 2.2, "high": 2.6}
+const HINT := "Leertaste vor Mauern, Autos und Geländern: klettern"
+const HELP := "Leertaste   vor einem Hindernis: drüberschwingen, hochdrücken, hochziehen (auch im Sprung)"
