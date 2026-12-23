@@ -123,7 +123,7 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
 - *Schirme vor den Läden* (Nachtrag): Alle 33 Sonnenschirme sind jetzt umfahrbar. Sie wackeln beim Anrempeln, kippen, knicken, reißen vom Fuß ab oder verlieren das Dach, je nach Tempo; auch bei einer Explosion und mit dem Zweirad.
   Dazu alle Auslagen (Tafeln, Kleider, Blumen, Obst, Zeitungen, Grabbelkisten), Müllsäcke und Kartons, die bisher feste Mauern waren. `check_contacts` meldet jetzt jedes Ding vor einem Laden ohne Körper und ohne Grund.
 - *Tische als Mauer:* Kam ein Wagen sehr plötzlich oder war das Körper-Budget voll, blieb der erste Tisch fest (`check_terrace` war deshalb auch auf dem alten Stand rot). Behoben.
-- *Einfrieren beim Warten auf Threads* (beim Prüfen gefunden): Der Hauptthread konnte beim Beenden oder Neuladen ewig warten. Behoben über `scripts/threads.gd`.
+- *Einfrieren beim Warten auf Threads* (beim Prüfen gefunden): Der Hauptthread konnte beim Beenden oder Neuladen ewig warten. Die Haupt-Session hat es gleichzeitig behoben (`PoolWait`), deren Fassung gilt.
 - Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
 
 **Offen**
@@ -135,3 +135,23 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
 
 **Gesehen:** Schäden an Rad, E-Roller und Motorrad als Standbilder, der Aufprall bei 45 km/h als Bildfolge, beides auf leerer Fläche. **Nur gemessen:** Vorbeifahrten, Mofa, Hof, Verkehr. Niemand hat es live gespielt, keine Bildrate, Klang nicht gehört.
 Rechenzeit vorher und nachher gleich (`perf_stress`, ruhig 9,2 und 10,2 ms vorher, 9,9 und 9,6 ms nachher).
+### D. Feuer und Explosionen (Zweig `claude/f66-feuer`)
+
+**Behoben**
+- Feuer ist jetzt eine eigene Gefahr mit Ort und Größe: Spieler und Leute nehmen Schaden nach Abstand (mitten drin 24 je Sekunde, ab 1,9 m neben dem Rand nichts). Kleidung fängt Feuer, Leute rennen brennend los und wälzen sich.
+- Jedes brennende Auto explodiert, ob geparkt, im Verkehr, nach einem Unfall oder im Einsatz. Vorher rauchten Unfallwagen manchmal nur, und ab vier Bränden zündete das nächste nie.
+- Direkt daneben ist der Knall tödlich, weiter weg wirft er um und verletzt, eine Wand hält neun Zehntel ab. Ins brennende Auto und ins Wrack kann niemand einsteigen. Beamte treten vorher zurück.
+- Das Auto brennt sichtbar ab: Der Lack verkohlt vom Motorraum nach hinten, Scheiben und Reifen platzen nacheinander, die Haube springt auf, das Dach sackt ein.
+- Es kracht viermal in rund vier Sekunden, und das Modell zerfällt dabei in Haube, Türen, Dach, Klappe, Stoßstangen, Räder, Motor und Sitz. Übrig bleibt ein Gerippe. Beim Bus reißen Dach- und Seitenfelder ab.
+- Flammen, Feuerball und Qualm kommen aus einer eigenen Gassimulation statt aus leuchtenden Kugeln.
+- Nebenbei: abgerissene Teile lösten beim Wechsel von Tag und Nacht Skriptfehler aus (`main.gd`).
+
+**Gesehen** (nur Bildfolgen, keine laufende Bewegung, keine Bildrate): Brand bei Tag und Nacht, von nah und oben, Knall mit Leuten und Wand, Zerfall, Gerippe von allen Seiten, Bus, brennende Person, Bildrand, Brand in der Stadt.
+**Nur gemessen:** Schaden, Deckung, Löschen, Abstand der Beamten, alle Automodelle zerlegt (`check_fire`), Rechenzeit (drei Brände mit Knall: rund 1,5 ms je Bild mehr als die ruhige Lage, vorher rund 1 ms; längstes Bild beim Knall 72 ms, vorher 98 ms). Klänge hat niemand gehört.
+
+**Prüfungen:** `check_fire` (neu), `check_carfire`, `check_physics_plus`, `check_riders`, `check_carjack`, `check_koerper`, `check_car_looks`, `check_body_hits`, `check_mocap`, `check_steps`, `check_saves`, `check_systems`, `check_together` ohne Fehler.
+Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m daneben), `check_wanted` (Streife sucht am letzten Ort), zeitweise `check_impact` („er ist tot“) und `check_emergency` (Sirene, Linie der Beamten je nach Standort).
+
+**Offen:** Schaufenster und Hausfenster halten der Druckwelle stand, Autos des fahrenden Verkehrs bekommen keine kaputten Scheiben. Zweiräder brennen nicht. Echte Fotos brennender Autos konnte ich nicht ansehen (Bildseiten gesperrt), das Aussehen kommt aus der Simulation.
+
+**Für andere Sessions:** Löschen nur über `fire_douse` (Beschreibung in `godot/docs/autobrand.md`), weitere Druckwellen eines Autos heißen `vehicle_blast`. Kinder von `main.vehicles` sind nicht nur `Vehicle`.

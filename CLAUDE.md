@@ -673,7 +673,13 @@ Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`)
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
 Vor den Läden (Nachtrag): Schirme, Auslagen, Säcke und Kartons sind Bild im Netz und werden in der Nähe zu Körpern (`obstacles/front_things.gd`, Schirm `parasol.gd`). **Eine neue Auslage braucht eine Zeile in `STANDS` und `FLAT`** (`obstacles_balance.gd`), sonst wird
 `check_contacts` rot. Prüfung `check_front_things`, Bilder `shot_wreck.gd --was=parasol,…` und in der Stadt `shot_terrace_hit.gd`.
-**Auf einen Thread wartet der Hauptthread nur mit `Threads.join(task)`** (`scripts/threads.gd`), nie mit `wait_for_task_completion`: Sonst friert das Spiel ein, sobald in der Schlange davor ein Laden gebaut wird.
+**Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
+Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
+Auftrag 66, Session D „Feuer“ (23.12.2026, `godot/docs/autobrand.md`): Feuer ist ein eigener Knoten `Blaze` (Gruppe `fires`) mit Schaden nach Abstand; gelöscht wird nur über das Ereignis `fire_douse`. Autos brennen in 8 s
+sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein Gerippe (`CarWreck`, Bus `BusWreck`). **Ablauf und Teile sind Daten in `wreck_balance.gd`**, Schaden in `fire_balance.gd`; nach einem neuen Automodell
+`check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
+Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
+ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
 
 ## Architektur in Kürze
 

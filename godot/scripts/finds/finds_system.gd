@@ -71,7 +71,7 @@ func setup(g: Node) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		Threads.join(_task)
+		PoolWait.done(_task)
 		_task = -1
 	Events.off("weather_changed", _on_weather)
 	Events.off("cheats_collect", _on_cheats)
@@ -95,7 +95,7 @@ func _dress_shopfront() -> void:
 ## Wartet auf die Bodenkunde (Prüfungen).
 func finish_setup() -> void:
 	if _task >= 0:
-		Threads.join(_task)
+		PoolWait.done(_task)
 		_task = -1
 		chunks.set_day(GameState.day, GameState.weekday)
 		chunks.plan = plan

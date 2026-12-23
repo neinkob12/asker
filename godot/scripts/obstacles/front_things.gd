@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	_tidy(me, B.STAND_REACH + minf(speed, 28.0) * B.STAND_LOOKAHEAD + 1.5)
 
 
-## Eine Explosion (`CarFx.blast`, über die Gruppe `front_things`).
+## Eine Explosion (`Blast.run`, `CarFx.blast`, über die Gruppe `front_things`).
 func wake_near(at: Vector3, r: float) -> void:
 	wake(at, r, true, true)
 

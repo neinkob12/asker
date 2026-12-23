@@ -117,10 +117,17 @@ var glass_level := 0                # 0 heil, 1 gesprungen, 2 heraus
 var paint_color := Color.WHITE
 var _fire_t := 0.0
 var _burn_t := 0.0
-var _flames: CPUParticles3D
-var _fire_light: OmniLight3D
-var _fire_sound: AudioStreamPlayer3D
-var _sure_blast := false             # explodiert auf jeden Fall (zerschossen), sonst entscheidet `EXPLODE_CHANCE`
+var fire: Blaze                      # das Feuer (Auftrag 66): Flammen, Hitze, Löschen
+@warning_ignore("unused_private_class_variable")
+var _flames: CPUParticles3D:
+	get:
+		return fire.flames() if fire != null and is_instance_valid(fire) else null
+@warning_ignore("unused_private_class_variable")
+var _fire_light: OmniLight3D:
+	get:
+		return fire.light if fire != null and is_instance_valid(fire) else null
+var burn: CarBurn                    # so brennt die Karosserie ab (Auftrag 66)
+var wreck: CarWreck                  # Gerippe und lose Teile nach dem Knall
 var _warned := false
 var _doused := false                 # gelöscht oder ausgebrannt: fängt nicht von selbst wieder an
 var engine_stage := 0                # Zustand des Motors aus dem System `carfire`: 0 heil, 1 heller, 2 dunkler Rauch
@@ -962,15 +969,15 @@ func repair() -> void:
 	_doused = false
 	engine_stage = 0
 	remove_from_group("road_obstacles")
-	if _fire_sound != null:
-		_fire_sound.queue_free()
-		_fire_sound = null
-	if _flames != null:
-		_flames.queue_free()
-		_flames = null
-	if _fire_light != null:
-		_fire_light.queue_free()
-		_fire_light = null
+	if fire != null and is_instance_valid(fire):
+		fire.kill()
+		fire.queue_free()
+	fire = null
+	body_mi.material_overlay = null
+	if wreck != null:
+		wreck.undo(self)
+	wreck = null
+	burn = null
 	for i in wheels.size():
 		if wheel_flat[i]:
 			wheel_flat[i] = false
@@ -988,6 +995,8 @@ func _become_wreck() -> void:
 
 
 func _update_fire(delta: float) -> void:
+	if has_exploded and wreck != null:
+		wreck.advance(self, delta)
 	if not PhysicsBalance.FIRE_ENABLED or not (wrecked or burning):
 		return
 	if not burning:
@@ -997,25 +1006,20 @@ func _update_fire(delta: float) -> void:
 		if _fire_t <= 0.0:
 			_ignite()
 		return
-	_burn_t += delta
-	var left := fire_left()
-	if _fire_light != null:
-		var near := 1.0 + 0.6 * smoothstep(PhysicsBalance.EXPLODE_WARN, 0.0, left)
-		_fire_light.light_energy = (2.2 + sin(_clock * 17.0) * 0.5 + sin(_clock * 9.3) * 0.4) * (0.55 if has_exploded else near)
-	if driven and not has_exploded:
-		GameState.hurt(PhysicsBalance.FIRE_DRIVER_DAMAGE_PER_S * delta)
-	if not has_exploded:
-		if left < PhysicsBalance.EXPLODE_WARN and not _warned:
-			_warn()
-		if left <= 0.0:
-			if _sure_blast or _rng.randf() < PhysicsBalance.EXPLODE_CHANCE:
-				_explode()
-			else:
-				has_exploded = true      # kein Knall, das Wrack brennt nur aus
-				wrecked = true
-				CarFx.char_car(self)
-	elif _burn_t > PhysicsBalance.EXPLODE_DELAY + PhysicsBalance.FIRE_BURN_TIME:
+	if fire == null or not is_instance_valid(fire) or fire.state == "out":      # gelöscht oder ausgebrannt
 		_extinguish()
+		return
+	if has_exploded:
+		return
+	if fire.fuse_runs():
+		_burn_t += delta
+		burn.advance(self, _burn_t)
+	if driven and fire.state == "burning":
+		GameState.hurt(PhysicsBalance.FIRE_DRIVER_DAMAGE_PER_S * delta)
+	if fire_left() < PhysicsBalance.EXPLODE_WARN and not _warned:
+		_warn()
+	if fire_left() <= 0.0:
+		_explode()
 
 
 ## Sekunden bis zum Knall (INF, wenn es nicht brennt oder schon geknallt hat).
@@ -1023,11 +1027,15 @@ func fire_left() -> float:
 	return PhysicsBalance.EXPLODE_DELAY - _burn_t if burning and not has_exploded else INF
 
 
-## Von außen anzünden (System `carfire`: zerschossener Motor, Kettenreaktion). `sure`: explodiert auf jeden Fall.
-func ignite(sure := true) -> void:
+## Lässt sich einsteigen? Nicht in ein brennendes Auto und in kein Wrack (Auftrag 66).
+func enterable() -> bool:
+	return not (burning or wrecked or has_exploded)
+
+
+## Von außen anzünden (System `carfire`: zerschossener Motor, Kettenreaktion). Jedes brennende Auto explodiert, wenn niemand löscht.
+func ignite(_sure := true) -> void:
 	if burning or has_exploded:
 		return
-	_sure_blast = sure
 	_ignite()
 
 
@@ -1035,10 +1043,9 @@ func _ignite() -> void:
 	burning = true
 	_warned = false
 	_burn_t = 0.0
-	var fx := CarFx.make_fire(self)
-	_flames = fx["flames"]
-	_fire_light = fx["light"]
-	_fire_sound = fx["sound"]
+	fire = CarFx.make_fire(self)
+	fire.fuse = fire_left
+	burn = CarBurn.new(self)
 	add_to_group("road_obstacles")          # der Verkehr hält vor dem brennenden Auto (siehe `obstacle_info`)
 	Events.send("vehicle_burning", {"vehicle": self, "pos": global_position})
 	burning_started.emit(self)
@@ -1047,9 +1054,7 @@ func _ignite() -> void:
 ## Kurz vor dem Knall: die Flammen schlagen hoch, es zischt.
 func _warn() -> void:
 	_warned = true
-	if _flames != null:
-		_flames.scale_amount_max *= 1.7
-		_flames.initial_velocity_max *= 1.5
+	fire.flare()
 	CarFx.hiss(self, Vector3(0, 0.8, -size.z * 0.3))
 	Events.send("vehicle_fire_warning", {"vehicle": self, "pos": global_position, "left": fire_left()})
 
@@ -1058,16 +1063,10 @@ func _extinguish() -> void:
 	burning = false
 	_doused = true
 	wrecked = true
-	if _flames != null:
-		_flames.emitting = false
-	if smoke != null:
-		CarFx.smoke_stage(smoke, 2)
-	if _fire_sound != null:
-		_fire_sound.queue_free()
-		_fire_sound = null
-	if _fire_light != null:
-		_fire_light.light_energy = 0.0
-		_fire_light.visible = false        # ein Licht mit Energie 0 zählt in manchen Renderern trotzdem zur Grenze je Objekt
+	if burn != null:
+		burn.cool()
+	if fire != null and is_instance_valid(fire):
+		fire.kill()
 
 
 func _explode() -> void:
@@ -1076,9 +1075,14 @@ func _explode() -> void:
 	damage = 100.0
 	engine_force = 0.0
 	_burn_t = maxf(_burn_t, PhysicsBalance.EXPLODE_DELAY)
+	burning = true
 	CarFx.explode(self)
+	if fire == null or not is_instance_valid(fire) or fire.state == "out":
+		fire = CarFx.make_fire(self)             # gesprengt, ohne vorher zu brennen
+	fire.after_blast(PhysicsBalance.FIRE_BURN_TIME)
 	exploded.emit(self)
-	Events.send("vehicle_exploded", {"vehicle": self, "pos": global_position, "scale": 1.0})
+	Events.send("vehicle_exploded", {"vehicle": self, "pos": global_position + Vector3(0, 0.8, 0), "scale": 1.0, "blast": 1.0,
+			"box": AABB(Vector3(-size.x * 0.5, 0.0, -size.z * 0.5), size)})
 	if driven:
 		GameState.hurt(PhysicsBalance.EXPLODE_DRIVER_DAMAGE)
 		Events.send("vehicle_exit_request", {"vehicle": self})

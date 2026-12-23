@@ -484,8 +484,3 @@ Bezug und Stand. **Eine Bildrate steht hier nirgends:** Es gibt auf dem Messrech
 | Fahrt | 8,8 / 23,2 / 116,2 | 10,3 / 18,6 / 25,2 |
 
 Laden: 3,8 s, 9 300 Knoten, 267 MB im Bezug; 4,9 bis 5,9 s, 15 800 Knoten, 457 MB im Stand.
-
-## Auf Threads warten (Auftrag 66)
-
-Der Hauptthread wartet nur über `Threads.join(task)` (`scripts/threads.gd`), nie direkt mit `WorkerThreadPool.wait_for_task_completion`. Aufgaben mit niedriger Priorität laufen nacheinander, und der Raumbau der Läden
-braucht den Hauptthread: Wartet der auf eine Aufgabe dahinter, friert das Spiel ein. So blieb vorher etwa jedes dritte Beenden in `check_front_things` stehen; danach keiner von 15 Läufen.

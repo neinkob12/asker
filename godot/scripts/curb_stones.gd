@@ -62,7 +62,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	for k: Vector2i in _cells:
 		if int(_cells[k]["task"]) >= 0:
-			Threads.join(int(_cells[k]["task"]))
+			PoolWait.done(int(_cells[k]["task"]))
 	_cells.clear()
 
 
@@ -105,7 +105,7 @@ func _update(p: Vector2, height: float) -> void:
 		var c: Dictionary = _cells[k]
 		if int(c["task"]) >= 0:
 			if WorkerThreadPool.is_task_completed(int(c["task"])):
-				Threads.join(int(c["task"]))
+				PoolWait.done(int(c["task"]))
 				c["task"] = -1
 				_show(c)
 			else:
