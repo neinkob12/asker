@@ -49,7 +49,7 @@ func shut() -> void:
 ## Platz des Scheins `i` in der Lade (liegend, lange Seite nach hinten), im Raum der Lade.
 static func slot(i: int) -> Transform3D:
 	var lane := [1, 2, 0, 3][i % 4] as int
-	return Transform3D(Basis.IDENTITY, Vector3(LANES[lane], FLOOR + 0.006 + 0.0035 * float(i / 4), FRONT + 0.090))
+	return Transform3D(Basis.IDENTITY, Vector3(LANES[lane], FLOOR + 0.006 + 0.0035 * floorf(i / 4.0), FRONT + 0.090))
 
 
 func _process(delta: float) -> void:

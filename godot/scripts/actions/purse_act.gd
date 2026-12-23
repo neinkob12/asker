@@ -106,11 +106,11 @@ func _write() -> void:
 			crouch_want = 0.3)
 		beat(0.0, _finish)
 		return
-	var show := Vector3(0.07, 1.20, 0.31)
+	var spread := Vector3(0.07, 1.20, 0.31)
 	beat(0.24, func() -> void:
 		_wallet = _give(_t_hand, _make_wallet(), _wallet_in_hand(_t_hand))
 		pulled.emit("wallet")
-		reach(_t_hand, _body(show, Vector3(-0.30, 0.45, 0.85), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.23, 0.03))
+		reach(_t_hand, _body(spread, Vector3(-0.30, 0.45, 0.85), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.23, 0.03))
 	match plan:
 		"throw":
 			beat(0.22, func() -> void: reach(_t_hand, _body(Vector3(0.17, 1.25, 0.20), Vector3(-0.1, 0.6, 0.8), Vector3(-0.9, 0.2, -0.2), "pinch", "tips"), 0.20))
@@ -122,7 +122,7 @@ func _write() -> void:
 		_:
 			beat(0.17, func() -> void:
 				nod_want = 0.28
-				reach(_o_hand, _body(show * Vector3(g * o, 1, 1) + Vector3(0, 0.055, 0.045), Vector3(-0.72, -0.40, 0.45), Vector3(-0.35, -0.85, -0.25), "claw", "tips"), 0.165))
+				reach(_o_hand, _body(spread * Vector3(g * o, 1, 1) + Vector3(0, 0.055, 0.045), Vector3(-0.72, -0.40, 0.45), Vector3(-0.35, -0.85, -0.25), "claw", "tips"), 0.165))
 			beat(0.07, func() -> void:
 				_open_wallet()
 				fingers(_o_hand, "pinch"))
