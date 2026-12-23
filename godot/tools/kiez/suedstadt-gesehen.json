@@ -1,0 +1,2430 @@
+{
+ "was": "Von Hand nach frei lizenzierten Fotos eingetragen (nur angesehen). Farben sind geschätzte Wandfarben ohne Licht und Schatten.",
+ "haeuser": {
+  "Merowingerstr. 26": {
+   "geschosse": 5,
+   "farbe": "#b08a48",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#e4e0d2",
+   "rahmen": "braun",
+   "gurt": 2,
+   "unten": [
+    "#8d857a",
+    2,
+    "#d8d0bc"
+   ],
+   "gaube": "rund",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "dach": "mansard",
+   "dachfarbe": "#3c3d42"
+  },
+  "Merowingerstr. 24": {
+   "geschosse": 5,
+   "farbe": "#8a3a2f",
+   "material": "klinker",
+   "achsen": 4,
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#c8984a",
+   "rahmen": "anthrazit",
+   "gurt": 2,
+   "unten": [
+    "#6b6967",
+    2,
+    "#c49a55"
+   ],
+   "gaube": "rund",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "dach": "mansard",
+   "dachfarbe": "#3c3d42"
+  },
+  "Merowingerstr. 22": {
+   "geschosse": 5,
+   "farbe": "#e3e1dc",
+   "material": "stuck",
+   "achsen": 4,
+   "fenster": "oberlicht",
+   "schmuck": "#eceae6",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#8c8a86",
+    1
+   ],
+   "sockel": "#84827e",
+   "gaube": "rund",
+   "rahmung": "f_gz_bogen",
+   "rahmung_oben": "f_gz_gerade",
+   "ecke": "lisene",
+   "bossen": 1,
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "dach": "mansard",
+   "dachfarbe": "#3c3d42"
+  },
+  "Merowingerstr. 20": {
+   "geschosse": 4,
+   "farbe": "#d3b06c",
+   "material": "klinker",
+   "achsen": 3,
+   "sturz": "bogen",
+   "fenster": "eine",
+   "schmuck": "#74303a",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#5e2a2c",
+    1
+   ],
+   "gaube": "giebel",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "dachfarbe": "#6a3a30"
+  },
+  "Merowingerstr. 18": {
+   "geschosse": 4,
+   "farbe": "#d6b67c",
+   "material": "klinker",
+   "achsen": 3,
+   "sturz": "bogen",
+   "fenster": "eine",
+   "schmuck": "#c08a3e",
+   "rahmen": "weiss",
+   "gurt": 1,
+   "unten": [
+    "#c8c5be",
+    1
+   ],
+   "gaube": "schlepp",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "dachfarbe": "#6a3a30"
+  },
+  "Merowingerstr. 16": {
+   "geschosse": 4,
+   "farbe": "#ab6646",
+   "material": "klinker",
+   "achsen": 3,
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#8c4a36",
+   "rahmen": "braun",
+   "gurt": 1,
+   "unten": [
+    "#cfcac0",
+    1
+   ],
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 28": {
+   "geschosse": 5,
+   "farbe": "#4e4d4c",
+   "material": "putz",
+   "achsen": 2,
+   "fenster": "ungleich",
+   "schmuck": "#c9c3b4",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "unten": [
+    "#5c6470",
+    1
+   ],
+   "gaube": "keine",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 33": {
+   "geschosse": 4,
+   "farbe": "#7da353",
+   "material": "stuck",
+   "fenster": "zwei",
+   "sturz": "bogen",
+   "schmuck": "#8fb466",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "gaube": "schlepp",
+   "ecke": "",
+   "bossen": 0,
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 46": {
+   "geschosse": 5,
+   "farbe": "#dfdeda",
+   "material": "putz",
+   "achsen": 4,
+   "fenster": "eine",
+   "schmuck": "#c4bfb4",
+   "rahmen": "braun",
+   "gurt": 0,
+   "unten": [
+    "#6d4238",
+    1
+   ],
+   "gaube": "giebel",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 48": {
+   "geschosse": 4,
+   "farbe": "#dedbd0",
+   "material": "stuck",
+   "achsen": 3,
+   "fenster": "oberlicht",
+   "schmuck": "#cfc9ae",
+   "rahmen": "anthrazit",
+   "gurt": 2,
+   "traufe": 16.8,
+   "first": 20.4,
+   "dach": "mansard",
+   "dachfarbe": "#8a4630",
+   "gaube": "giebel",
+   "rahmung": "f_gz_bogen",
+   "rahmung_oben": "f_gz_rahmen",
+   "ecke": "",
+   "bossen": 0,
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 50": {
+   "geschosse": 4,
+   "farbe": "#d6cbb8",
+   "material": "stuck",
+   "achsen": 3,
+   "fenster": "sprossen",
+   "schmuck": "#c9bda6",
+   "rahmen": "anthrazit",
+   "gurt": 2,
+   "dach": "mansard",
+   "dachfarbe": "#8a4630",
+   "gaube": "giebel",
+   "rahmung": "f_gz_bogen",
+   "rahmung_oben": "f_gz_rahmen",
+   "ecke": "",
+   "bossen": 0,
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 50a": {
+   "geschosse": 5,
+   "farbe": "#dccdae",
+   "material": "stuck",
+   "fenster": "zwei",
+   "schmuck": "#c8b795",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#33383f",
+    1
+   ],
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_gerade",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 35": {
+   "geschosse": 5,
+   "farbe": "#d3b06e",
+   "material": "putz",
+   "fenster": "ungleich",
+   "schmuck": "#d9d4c8",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "gaube": "keine",
+   "ecke": "",
+   "quelle": "commons:GeorgDerReisende 2025-07-21"
+  },
+  "Merowingerstr. 10": {
+   "geschosse": 5,
+   "farbe": "#9a4a52",
+   "material": "putz",
+   "fenster": "oberlicht",
+   "schmuck": "#8a4048",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "unten": [
+    "#4c4f55",
+    1
+   ],
+   "gaube": "schlepp",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Merowingerstr. 12": {
+   "geschosse": 4,
+   "farbe": "#cfcdcc",
+   "material": "stuck",
+   "achsen": 3,
+   "fenster": "oberlicht",
+   "schmuck": "#b9b7b8",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "gaube": "schlepp",
+   "rahmung": "f_gz_bogen",
+   "rahmung_oben": "f_gz_dreieck",
+   "bossen": 0,
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Merowingerstr. 14": {
+   "geschosse": 5,
+   "farbe": "#d9dad8",
+   "material": "putz",
+   "fenster": "eine",
+   "schmuck": "#b9bab8",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "gaube": "keine",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Merowingerstr. 27": {
+   "geschosse": 5,
+   "farbe": "#b5636a",
+   "material": "putz",
+   "fenster": "ungleich",
+   "schmuck": "#a9a7a0",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "gaube": "schlepp",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Merowingerstr. 29": {
+   "geschosse": 4,
+   "farbe": "#e2d3a4",
+   "material": "stuck",
+   "achsen": 3,
+   "fenster": "sprossen",
+   "schmuck": "#e6dab4",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "dach": "mansard",
+   "dachfarbe": "#4a4c55",
+   "gaube": "giebel",
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_rahmen",
+   "bossen": 1,
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Merowingerstr. 31": {
+   "geschosse": 5,
+   "farbe": "#a9a49e",
+   "material": "putz",
+   "fenster": "eine",
+   "schmuck": "#97928c",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "dachfarbe": "#6e3a30",
+   "gaube": "schlepp",
+   "quelle": "commons:GeorgDerReisende 2025-07-21",
+   "ecke": ""
+  },
+  "Kartäuserwall 27": {
+   "farbe": "#a3b896",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 29": {
+   "farbe": "#b09a78",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "zwei",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 31": {
+   "farbe": "#8b8d82",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "gruen",
+   "unten": [
+    "#cfcdbf",
+    1
+   ],
+   "schmuck": "#a5a598",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 33": {
+   "farbe": "#7d7060",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "unten": [
+    "#a39684",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 35": {
+   "farbe": "#b39c7c",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 37": {
+   "farbe": "#b39c7c",
+   "material": "stuck",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 6": {
+   "farbe": "#e6e3dc",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "unten": [
+    "#3b3f44",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 26": {
+   "farbe": "#dcb283",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 30": {
+   "farbe": "#c9a56c",
+   "material": "klinker",
+   "schmuck": "#d9cbaa",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Elisabeth-Treskow-Platz 1": {
+   "farbe": "#c9c2b2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "balkon": true,
+   "sockel": "#54302a",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Maternusstr. 18": {
+   "farbe": "#e4ddd2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "erker": true,
+   "sockel": "#6d757b",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 42": {
+   "farbe": "#c6ab7c",
+   "material": "stuck",
+   "rahmen": "weiss",
+   "erker": true,
+   "fenster": "oberlicht",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 10": {
+   "geschosse": 3,
+   "farbe": "#e6e1d2",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 12": {
+   "farbe": "#e6e1d2",
+   "material": "putz",
+   "sturz": "gerade",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 20": {
+   "geschosse": 3,
+   "farbe": "#c49c80",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "zwei",
+   "rahmen": "weiss",
+   "erker": false,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 32": {
+   "geschosse": 3,
+   "farbe": "#e4dbbd",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "gurt": 0,
+   "erker": false,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 34": {
+   "geschosse": 3,
+   "farbe": "#e0d5b2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "balkon": true,
+   "sockel": "#8f8d86",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 36": {
+   "farbe": "#c79a5c",
+   "material": "klinker",
+   "schmuck": "#9a4a3a",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 38": {
+   "geschosse": 3,
+   "farbe": "#66605a",
+   "material": "putz",
+   "sturz": "gerade",
+   "balkon": false,
+   "erker": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 28": {
+   "geschosse": 3,
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 11": {
+   "farbe": "#b5a684",
+   "material": "stuck",
+   "sturz": "bogen",
+   "rahmen": "braun",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 13": {
+   "farbe": "#c2c0ba",
+   "material": "klinker",
+   "sturz": "gerade",
+   "unten": [
+    "#2b2a28",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 15": {
+   "farbe": "#d9d4c6",
+   "material": "putz",
+   "rahmen": "anthrazit",
+   "erker": true,
+   "balkon": false,
+   "gurt": 0,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 16": {
+   "farbe": "#c8ab6a",
+   "material": "putz",
+   "sturz": "gerade",
+   "gurt": 0,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 19": {
+   "farbe": "#c8c3b6",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 21": {
+   "farbe": "#454a4e",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 23": {
+   "farbe": "#c2a57a",
+   "material": "klinker",
+   "schmuck": "#cfc6b2",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 25": {
+   "farbe": "#b88f66",
+   "material": "klinker",
+   "schmuck": "#cabfa8",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 27": {
+   "farbe": "#b88f66",
+   "material": "klinker",
+   "schmuck": "#cabfa8",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 1": {
+   "farbe": "#c0905c",
+   "material": "klinker",
+   "schmuck": "#d6d0c4",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#7a4c30",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 3": {
+   "farbe": "#c69a58",
+   "material": "klinker",
+   "schmuck": "#d8d2c4",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "rahmen": "weiss",
+   "unten": [
+    "#3c4a42",
+    1
+   ],
+   "erker": false,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 33": {
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 37": {
+   "farbe": "#8c2f2a",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 38": {
+   "farbe": "#7a4b3a",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 40": {
+   "farbe": "#8a7763",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 42": {
+   "farbe": "#cc954e",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "gurt": 0,
+   "sockel": "#3f3a36",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 45": {
+   "farbe": "#b89a68",
+   "material": "klinker",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 46": {
+   "farbe": "#8c765c",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "eine",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 47": {
+   "farbe": "#c4a874",
+   "material": "klinker",
+   "schmuck": "#d6c49c",
+   "sturz": "gerade",
+   "unten": [
+    "#2a2826",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 49": {
+   "farbe": "#a5785a",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "unten": [
+    "#2e2a27",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 5": {
+   "farbe": "#dcc98f",
+   "material": "stuck",
+   "schmuck": "#8e3a34",
+   "achsen": 3,
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "unten": [
+    "#8e3a34",
+    1
+   ],
+   "rahmung": "f_gz_dreieck",
+   "erker": false,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 55": {
+   "farbe": "#b9a67c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "unten": [
+    "#2a2c2a",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 57": {
+   "farbe": "#b9a67c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "unten": [
+    "#2f302e",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 65": {
+   "farbe": "#cfc3a4",
+   "material": "putz",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 66": {
+   "farbe": "#c6b083",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 67": {
+   "farbe": "#cfc3a4",
+   "material": "putz",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 7": {
+   "farbe": "#77746e",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "eine",
+   "rahmen": "weiss",
+   "erker": false,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 71": {
+   "farbe": "#93836c",
+   "material": "putz",
+   "sturz": "gerade",
+   "gurt": 0,
+   "erker": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 81": {
+   "farbe": "#a48d6c",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 9": {
+   "farbe": "#cfc9ba",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "rahmen": "weiss",
+   "unten": [
+    "#b8975a",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 7": {
+   "farbe": "#a8906e",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 9": {
+   "farbe": "#a8906e",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 11": {
+   "farbe": "#cfc08a",
+   "material": "putz",
+   "sturz": "gerade",
+   "erker": true,
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 13": {
+   "farbe": "#b0623e",
+   "material": "klinker",
+   "schmuck": "#d6d3cb",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 15": {
+   "farbe": "#7e7e7a",
+   "material": "putz",
+   "schmuck": "#dcdcd8",
+   "sturz": "gerade",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 37": {
+   "farbe": "#d8cba6",
+   "material": "stuck",
+   "schmuck": "#86a3b5",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 39": {
+   "farbe": "#e4e2dc",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 45": {
+   "farbe": "#b9a383",
+   "material": "stuck",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "balkon": true,
+   "erker": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 49": {
+   "farbe": "#d3bfa4",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 55": {
+   "farbe": "#b8a684",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "sockel": "#9c948a",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 57": {
+   "farbe": "#c4ab78",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "sockel": "#9c948a",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 22": {
+   "farbe": "#bfae85",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#2f3a4c",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 24": {
+   "farbe": "#d6b562",
+   "material": "stuck",
+   "sturz": "gerade",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 26": {
+   "farbe": "#d5d5d2",
+   "material": "stuck",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "erker": true,
+   "sockel": "#7b9288",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 40": {
+   "farbe": "#989084",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "eine",
+   "rahmen": "weiss",
+   "erker": false,
+   "balkon": false,
+   "unten": [
+    "#3d4a5c",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Elsaßstr. 1": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "geschosse": 4,
+   "farbe": "#e6e5e3",
+   "achsen": 4,
+   "fenster": "oberlicht",
+   "schmuck": "#ecebe9",
+   "rahmen": "weiss",
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_gerade",
+   "gaube": "giebel",
+   "ecke": "",
+   "bossen": 1,
+   "sockel": "#c9c8c5",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 3": {
+   "geschosse": 4,
+   "farbe": "#c08a3c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "achsen": 3,
+   "fenster": "sprossen",
+   "schmuck": "#8f8b80",
+   "rahmen": "gruen",
+   "gurt": 2,
+   "unten": [
+    "#a39b88",
+    1
+   ],
+   "gaube": "giebel",
+   "ecke": "",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 5": {
+   "geschosse": 5,
+   "farbe": "#7c3634",
+   "material": "klinker",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#dcc9a2",
+   "rahmen": "braun",
+   "gurt": 2,
+   "unten": [
+    "#d9c49a",
+    2
+   ],
+   "ecke": "lisene",
+   "sockel": "#7f8794",
+   "quelle": "commons:Hausfotos Neustadt-Süd",
+   "achsen": 3,
+   "gaube": "giebel"
+  },
+  "Elsaßstr. 15": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "geschosse": 4,
+   "farbe": "#a9484a",
+   "achsen": 3,
+   "fenster": "oberlicht",
+   "schmuck": "#ad4f50",
+   "rahmen": "braun",
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_dreieck",
+   "gaube": "giebel",
+   "ecke": "lisene",
+   "bossen": 1,
+   "balkon": true,
+   "zwerch": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 17": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "geschosse": 4,
+   "farbe": "#dedbd0",
+   "achsen": 3,
+   "fenster": "eine",
+   "schmuck": "#e4e1d7",
+   "rahmen": "weiss",
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_gerade",
+   "gaube": "schlepp",
+   "ecke": "lisene",
+   "unten": [
+    "#cfcab4",
+    1
+   ],
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 19": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "geschosse": 4,
+   "farbe": "#a98a55",
+   "achsen": 3,
+   "fenster": "oberlicht",
+   "schmuck": "#b3955f",
+   "rahmen": "braun",
+   "rahmung": "f_gz_gerade",
+   "rahmung_oben": "f_gz_gerade",
+   "gaube": "schlepp",
+   "ecke": "lisene",
+   "unten": [
+    "#cda84e",
+    1
+   ],
+   "bossen": 1,
+   "sockel": "#85868a",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 21": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "farbe": "#dcd9ae",
+   "fenster": "eine",
+   "schmuck": "#e6e3c6",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 2": {
+   "geschosse": 4,
+   "farbe": "#b88a4e",
+   "material": "klinker",
+   "sturz": "gerade",
+   "achsen": 4,
+   "fenster": "oberlicht",
+   "schmuck": "#8e8a82",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#c3bfb2",
+    1
+   ],
+   "gaube": "giebel",
+   "ecke": "",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 34": {
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "geschosse": 4,
+   "farbe": "#cfceb4",
+   "achsen": 4,
+   "fenster": "oberlicht",
+   "schmuck": "#d6d5bf",
+   "rahmen": "weiss",
+   "rahmung": "f_gz_gerade",
+   "rahmung_oben": "f_gz_rahmen",
+   "gaube": "giebel",
+   "zwerch": true,
+   "ecke": "quader",
+   "bossen": 1,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 36": {
+   "geschosse": 4,
+   "farbe": "#c1922e",
+   "material": "klinker",
+   "sturz": "gerade",
+   "achsen": 4,
+   "fenster": "oberlicht",
+   "schmuck": "#d8cda9",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#d3cbae",
+    1
+   ],
+   "gaube": "giebel",
+   "ecke": "lisene",
+   "dachfarbe": "#4a4c52",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 35": {
+   "geschosse": 4,
+   "farbe": "#96605a",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#b8a583",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 37": {
+   "geschosse": 4,
+   "farbe": "#96605a",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#b8a583",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Dreikönigenstr. 54": {
+   "farbe": "#d2c8ac",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "sockel": "#c08a82",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 61": {
+   "geschosse": 3,
+   "farbe": "#5e3d37",
+   "material": "klinker",
+   "sturz": "gerade",
+   "fenster": "zwei",
+   "rahmen": "weiss",
+   "gaube": "schlepp",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Agrippinaufer 2": {
+   "farbe": "#b5a486",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "rahmen": "weiss",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 17": {
+   "farbe": "#5f625f",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#e0dfdb",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Am Bayenturm 5": {
+   "farbe": "#d6d1bb",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#9c5a4c",
+   "sockel": "#4a4c4f",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Am Bayenturm 9": {
+   "farbe": "#d6d1bb",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "sockel": "#4a4c4f",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 35": {
+   "farbe": "#cdbd98",
+   "material": "stuck",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Anna-Schneider-Steig 11": {
+   "farbe": "#d9d8d2",
+   "material": "putz",
+   "sturz": "gerade",
+   "loggia": true,
+   "unten": [
+    "#565d62",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Anna-Schneider-Steig 3": {
+   "farbe": "#d9d8d2",
+   "material": "putz",
+   "sturz": "gerade",
+   "loggia": true,
+   "unten": [
+    "#565d62",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 74": {
+   "farbe": "#aaa39d",
+   "material": "putz",
+   "sturz": "gerade",
+   "unten": [
+    "#57585c",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 76": {
+   "farbe": "#d0a95e",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#e0dcd2",
+   "sockel": "#68655f",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 78": {
+   "farbe": "#7d3a38",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#d8d7d4",
+   "gurt": 2,
+   "unten": [
+    "#d5d4d2",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 80": {
+   "farbe": "#c9bfae",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "gurt": 2,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 82": {
+   "farbe": "#a8a29e",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 84": {
+   "farbe": "#cfcbc6",
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 84a": {
+   "farbe": "#d0cecb",
+   "material": "stuck",
+   "sturz": "gerade",
+   "gurt": 2,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 86": {
+   "farbe": "#8a5343",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "schmuck": "#d0cfcc",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 88": {
+   "farbe": "#c78f84",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#d8cfc4",
+   "unten": [
+    "#7b7063",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 92": {
+   "farbe": "#8a5f4c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 24": {
+   "farbe": "#d6c698",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "rahmen": "braun",
+   "sockel": "#b99a86",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 24a": {
+   "farbe": "#c48275",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "schmuck": "#cbb996",
+   "unten": [
+    "#4a2e28",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 22": {
+   "farbe": "#c48275",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "schmuck": "#cbb996",
+   "unten": [
+    "#4a2e28",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Bayenstr. 5": {
+   "farbe": "#cfcfc7",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#b87a7a",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Brunostr. 17": {
+   "farbe": "#93989e",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#a89d8e",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Brunostr. 24": {
+   "geschosse": 4,
+   "farbe": "#bbb6b0",
+   "material": "putz",
+   "sturz": "gerade",
+   "unten": [
+    "#35373c",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserhof 2": {
+   "farbe": "#d8cca8",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmung": "f_gz_dreieck",
+   "erker": true,
+   "gurt": 2,
+   "unten": [
+    "#c2bdac",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 2": {
+   "farbe": "#c9c5c0",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#8d8a8c",
+   "unten": [
+    "#8c8783",
+    1
+   ],
+   "sockel": "#3d3e42",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 18": {
+   "geschosse": 4,
+   "farbe": "#cdbfa8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "gurt": 2,
+   "unten": [
+    "#2a2829",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 11": {
+   "farbe": "#c4b8a8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "balkon": true,
+   "erker": true,
+   "gaube": "schlepp",
+   "unten": [
+    "#4e4038",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 17": {
+   "farbe": "#ddd4b6",
+   "material": "stuck",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 19": {
+   "farbe": "#aaa6a2",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 26": {
+   "farbe": "#93352c",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#bfc4c6",
+   "sockel": "#7f8186",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 38": {
+   "farbe": "#d6d2c6",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "gaube": "rund",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Dreikönigenstr. 40": {
+   "farbe": "#d3cdbf",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 83": {
+   "farbe": "#8f8271",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#4a4a48",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserhof 3": {
+   "farbe": "#c2a67c",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "sockel": "#77736c",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Sachsenring 6": {
+   "farbe": "#bfa37a",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "sockel": "#5e5d5b",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 61": {
+   "farbe": "#8e3a35",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 63": {
+   "farbe": "#cfc49c",
+   "material": "putz",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 16": {
+   "farbe": "#a59c90",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "erker": true,
+   "unten": [
+    "#6b6a68",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 18": {
+   "farbe": "#c4b8a6",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 19": {
+   "farbe": "#b9b5b0",
+   "material": "klinker",
+   "sturz": "gerade",
+   "erker": true,
+   "unten": [
+    "#5b3730",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Kartäuserwall 23": {
+   "farbe": "#cfc0b6",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#6a625a",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 1": {
+   "farbe": "#d8cda2",
+   "material": "putz",
+   "sturz": "gerade",
+   "unten": [
+    "#7c6156",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 3": {
+   "farbe": "#7a2d2e",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "schmuck": "#e0ddd6",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 5": {
+   "farbe": "#dccfa8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#cc9d50",
+   "erker": true,
+   "unten": [
+    "#4a4b4e",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 7": {
+   "farbe": "#8a6250",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 9": {
+   "farbe": "#a59c8c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "anthrazit",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 11": {
+   "farbe": "#a89f8d",
+   "material": "klinker",
+   "sturz": "gerade",
+   "fenster": "ungleich",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 17": {
+   "farbe": "#d6c280",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#b5ad98",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 19": {
+   "farbe": "#c9c3b2",
+   "material": "putz",
+   "sturz": "gerade",
+   "schmuck": "#333d52",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 21": {
+   "farbe": "#b2532f",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 23": {
+   "farbe": "#3c3d41",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 25": {
+   "farbe": "#cdc1a4",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 27": {
+   "farbe": "#c9bb95",
+   "material": "stuck",
+   "sturz": "rund",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 2": {
+   "geschosse": 4,
+   "farbe": "#dccb9e",
+   "material": "stuck",
+   "rahmen": "braun",
+   "rahmung": "f_gz_dreieck",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 4": {
+   "farbe": "#9a9da3",
+   "material": "putz",
+   "sturz": "gerade",
+   "schmuck": "#e0e0de",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 8": {
+   "farbe": "#dadad8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#85838a",
+   "unten": [
+    "#8f8f8c",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 10": {
+   "farbe": "#d9d9d8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 12": {
+   "farbe": "#c3c0b0",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 14": {
+   "farbe": "#b1553a",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 18": {
+   "farbe": "#d6c680",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 20": {
+   "farbe": "#c9b9b3",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#b5553a",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 22": {
+   "farbe": "#d4d1c8",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "loggia": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 24": {
+   "farbe": "#cdbd96",
+   "material": "stuck",
+   "rahmen": "weiss",
+   "schmuck": "#a8743f",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 26": {
+   "farbe": "#c9b35e",
+   "material": "stuck",
+   "sturz": "rund",
+   "achsen": 3,
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 28": {
+   "farbe": "#a89a96",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "eine",
+   "rahmen": "anthrazit",
+   "schmuck": "#dcd8d2",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 30": {
+   "farbe": "#c6c4c2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#5a5b5e",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 32": {
+   "farbe": "#b08f52",
+   "material": "stuck",
+   "rahmen": "braun",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 34": {
+   "farbe": "#a98a5c",
+   "material": "stuck",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 36": {
+   "farbe": "#7d6247",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#d8d6d0",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 38": {
+   "farbe": "#c3bfae",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Karolingerring 40": {
+   "farbe": "#c3bfae",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 5": {
+   "farbe": "#b8a896",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "unten": [
+    "#8fa183",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 2": {
+   "geschosse": 5,
+   "farbe": "#c6c3b2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "dachfarbe": "#a8553f",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 4": {
+   "geschosse": 5,
+   "farbe": "#b39a72",
+   "material": "stuck",
+   "rahmen": "weiss",
+   "unten": [
+    "#3a2d2a",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 6": {
+   "farbe": "#d8c07a",
+   "material": "stuck",
+   "schmuck": "#e6ddc0",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Merowingerstr. 3": {
+   "farbe": "#8d3048",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 2": {
+   "farbe": "#b59b72",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "rahmung": "f_gz_dreieck",
+   "unten": [
+    "#2f2e31",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 3": {
+   "farbe": "#d6d1c2",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 5": {
+   "farbe": "#a5543f",
+   "material": "klinker",
+   "rahmen": "weiss",
+   "schmuck": "#d9c79a",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 10": {
+   "farbe": "#ded6c8",
+   "material": "stuck",
+   "sturz": "rund",
+   "rahmen": "braun",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 12": {
+   "farbe": "#dcc27e",
+   "material": "stuck",
+   "rahmen": "weiss",
+   "erker": true,
+   "balkon": true,
+   "unten": [
+    "#bfae8e",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 14": {
+   "farbe": "#958c80",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 18": {
+   "farbe": "#b58f4a",
+   "material": "klinker",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#3b3c3e",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 20": {
+   "farbe": "#8f9295",
+   "material": "putz",
+   "sturz": "gerade",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Annostr. 90": {
+   "farbe": "#c99a4a",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "schmuck": "#77757d",
+   "unten": [
+    "#b5b2ad",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Im Ferkulum 4": {
+   "farbe": "#c0b090",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "loggia": true,
+   "schmuck": "#55585e",
+   "unten": [
+    "#6f6a68",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Severinstr. 2": {
+   "geschosse": 4,
+   "farbe": "#d8cfae",
+   "material": "putz",
+   "sturz": "gerade",
+   "rahmen": "weiss",
+   "dachfarbe": "#6b4a3c",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Chlodwigplatz 3": {
+   "geschosse": 5,
+   "farbe": "#c2a983",
+   "material": "stuck",
+   "rahmen": "braun",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Elsaßstr. 38": {
+   "geschosse": 4,
+   "farbe": "#d6cdaf",
+   "material": "stuck",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#dcd4ba",
+   "rahmen": "weiss",
+   "gurt": 1,
+   "rahmung": "f_bogen",
+   "rahmung_oben": "f_gz_rahmen",
+   "ecke": "",
+   "gaube": "schlepp",
+   "zwerch": true,
+   "dachfarbe": "#6f848c",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 40": {
+   "geschosse": 4,
+   "farbe": "#e4e3e4",
+   "material": "stuck",
+   "achsen": 4,
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "schmuck": "#e9e8e9",
+   "rahmen": "weiss",
+   "gurt": 1,
+   "rahmung": "f_einfach",
+   "rahmung_oben": "f_einfach",
+   "ecke": "",
+   "gaube": "schlepp",
+   "zwerch": true,
+   "dachfarbe": "#6f848c",
+   "unten": [
+    "#d3cfcc",
+    1
+   ],
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 4": {
+   "geschosse": 4,
+   "farbe": "#ad8038",
+   "material": "klinker",
+   "achsen": 3,
+   "sturz": "bogen",
+   "fenster": "eine",
+   "schmuck": "#b98d47",
+   "rahmen": "weiss",
+   "gurt": 0,
+   "unten": [
+    "#2f3231",
+    1
+   ],
+   "gaube": "schlepp",
+   "ecke": "",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 6": {
+   "geschosse": 3,
+   "farbe": "#b46a48",
+   "material": "klinker",
+   "achsen": 6,
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#8f4a42",
+   "rahmen": "weiss",
+   "gurt": 1,
+   "ecke": "",
+   "gaube": "schlepp",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 39": {
+   "geschosse": 4,
+   "farbe": "#96605a",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#b8a583",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 41": {
+   "geschosse": 4,
+   "farbe": "#8a5348",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "zwei",
+   "schmuck": "#ab9b78",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 43": {
+   "geschosse": 4,
+   "farbe": "#8a5348",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "sprossen",
+   "schmuck": "#ab9b78",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 45": {
+   "geschosse": 4,
+   "farbe": "#8a5348",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "sprossen",
+   "schmuck": "#ab9b78",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 47": {
+   "geschosse": 4,
+   "farbe": "#8a5348",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "sprossen",
+   "schmuck": "#ab9b78",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 48": {
+   "geschosse": 4,
+   "farbe": "#a8683c",
+   "material": "klinker",
+   "sturz": "gerade",
+   "achsen": 6,
+   "fenster": "eine",
+   "schmuck": "#7c4c38",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "unten": [
+    "#6f7a87",
+    1
+   ],
+   "gaube": "schlepp",
+   "ecke": "",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 50": {
+   "farbe": "#dfe1e4",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#e6e7e9",
+   "rahmen": "weiss",
+   "quelle": "commons:Hausfotos Neustadt-Süd",
+   "achsen": 3,
+   "geschosse": 4,
+   "gurt": 1,
+   "rahmung": "f_bogen",
+   "rahmung_oben": "f_einfach",
+   "gaube": "giebel",
+   "ecke": "lisene"
+  },
+  "Elsaßstr. 7": {
+   "geschosse": 4,
+   "farbe": "#9f9678",
+   "material": "stuck",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#a79e82",
+   "rahmen": "rot",
+   "gurt": 2,
+   "rahmung": "f_gz_bogen",
+   "rahmung_oben": "f_gz_gerade",
+   "unten": [
+    "#5f594e",
+    1
+   ],
+   "gaube": "schlepp",
+   "ecke": "lisene",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 57": {
+   "farbe": "#d9cba4",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "oberlicht",
+   "schmuck": "#a8584a",
+   "rahmen": "weiss",
+   "gurt": 1,
+   "teil": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 59": {
+   "geschosse": 4,
+   "farbe": "#b59a58",
+   "material": "klinker",
+   "achsen": 4,
+   "sturz": "bogen",
+   "fenster": "oberlicht",
+   "schmuck": "#8a4236",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 61": {
+   "geschosse": 4,
+   "farbe": "#5d5f6d",
+   "material": "klinker",
+   "sturz": "gerade",
+   "fenster": "eine",
+   "rahmen": "anthrazit",
+   "gurt": 0,
+   "ecke": "",
+   "teil": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 63": {
+   "geschosse": 4,
+   "farbe": "#5e5350",
+   "material": "klinker",
+   "sturz": "bogen",
+   "fenster": "oberlicht",
+   "schmuck": "#6d605a",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 65": {
+   "farbe": "#bda2ad",
+   "material": "stuck",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#c7afb8",
+   "rahmen": "weiss",
+   "teil": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Ubierring 21": {
+   "farbe": "#b7b9b6",
+   "material": "putz",
+   "schmuck": "#7f9c82",
+   "sturz": "gerade",
+   "balkon": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 23": {
+   "geschosse": 5,
+   "farbe": "#cfccc6",
+   "material": "stuck",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "schmuck": "#d8d5cf",
+   "rahmen": "weiss",
+   "gurt": 2,
+   "rahmung": "f_bogen",
+   "rahmung_oben": "f_gz_gerade",
+   "erker": true,
+   "ecke": "",
+   "gaube": "schlepp",
+   "unten": [
+    "#55524f",
+    1
+   ],
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Ubierring 25": {
+   "geschosse": 5,
+   "farbe": "#d2cdc2",
+   "material": "stuck",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "sprossen",
+   "schmuck": "#dad5ca",
+   "rahmen": "rot",
+   "gurt": 2,
+   "rahmung": "f_bogen",
+   "rahmung_oben": "f_einfach",
+   "erker": true,
+   "zwerch": true,
+   "ecke": "",
+   "gaube": "schlepp",
+   "unten": [
+    "#55524f",
+    1
+   ],
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Ubierring 27": {
+   "farbe": "#d4b062",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "rahmen": "weiss",
+   "balkon": false,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 29": {
+   "farbe": "#a9acac",
+   "material": "putz",
+   "sturz": "gerade",
+   "fenster": "zwei",
+   "rahmen": "weiss",
+   "balkon": true,
+   "unten": [
+    "#7fa6b0",
+    1
+   ],
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 31": {
+   "farbe": "#bdb8ac",
+   "material": "putz",
+   "schmuck": "#7d929e",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Ubierring 33": {
+   "farbe": "#c9ab6e",
+   "material": "stuck",
+   "sturz": "gerade",
+   "rahmen": "braun",
+   "erker": true,
+   "teil": true,
+   "quelle": "panoramax"
+  },
+  "Elsaßstr. 9": {
+   "geschosse": 4,
+   "farbe": "#c3b794",
+   "material": "stuck",
+   "achsen": 3,
+   "sturz": "gerade",
+   "fenster": "oberlicht",
+   "schmuck": "#cbc09e",
+   "rahmen": "braun",
+   "gurt": 2,
+   "rahmung": "f_gz_dreieck",
+   "rahmung_oben": "f_gz_rahmen",
+   "gaube": "schlepp",
+   "ecke": "lisene",
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  },
+  "Elsaßstr. 67": {
+   "geschosse": 3,
+   "farbe": "#7a5a4e",
+   "material": "klinker",
+   "achsen": 3,
+   "sturz": "bogen",
+   "fenster": "oberlicht",
+   "schmuck": "#b08a55",
+   "rahmen": "braun",
+   "gurt": 2,
+   "ecke": "",
+   "gaube": "keine",
+   "zwerch": true,
+   "quelle": "commons:Hausfotos Neustadt-Süd"
+  }
+ }
+}

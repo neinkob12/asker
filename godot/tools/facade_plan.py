@@ -56,10 +56,12 @@ def kind_of(h, rng) -> int:
 
 def _roll(h, rng, own_color):
     f = SimpleNamespace()
-    f.kind = k = kind_of(h, rng)
+    known = _known_kind(h, rng) if hasattr(h, "known") else None
+    f.kind = k = kind_of(h, rng) if known is None else known
+    f.achsen, f.front_ln, f.unten, f.gauben_da, f.gaube_rgb = None, 0.0, None, None, None
     f.floors = h.floors
     bands = h.style in (BANDS, BANDS_RUST, BANDS_BLUE)
-    f.bands = bands and rng.random() < 0.6
+    f.bands = bands and rng.random() < 0.6 and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
     # Höhen: Altbauten haben hohe Geschosse, der Nachkrieg niedrige. Das Erdgeschoss trägt die Ladenfront (3,72 m).
     f.gh = {GZ: rng.uniform(4.05, 4.45), NS: rng.uniform(4.05, 4.4), AB: rng.uniform(3.9, 4.15), BS: rng.uniform(3.9, 4.3), NK: rng.uniform(3.82, 3.95)}[k]
     f.fh = {GZ: rng.uniform(3.3, 3.62), NS: rng.uniform(3.25, 3.5), AB: rng.uniform(3.0, 3.25), BS: rng.uniform(3.0, 3.35), NK: rng.uniform(2.78, 2.95)}[k]
@@ -105,6 +107,8 @@ def _roll(h, rng, own_color):
     # Farben
     if own_color is not None:
         f.wall = np.asarray(own_color, np.float64)
+        if hasattr(h, "known"):
+            f.wall = _brick(f.wall) if k == BS else _calm(f.wall)
     elif k == BS:
         f.wall = srgb(rng.choice(KLINKER)) * rng.uniform(0.92, 1.08)
     elif k == NS:
@@ -141,7 +145,113 @@ def _roll(h, rng, own_color):
     f.gaube = {GZ: rng.choice(["g_giebel", "g_rund"]), NS: "g_rund", BS: "g_giebel", AB: rng.choice(["g_giebel", "g_schlepp"]), NK: "g_schlepp"}[k]
     f.seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0
     f.rng = rng
+    if hasattr(h, "known"):
+        _apply_known(f, h)
     return f
+
+
+FENSTER = {"oberlicht": 0, "zwei": 1, "ungleich": 2, "eine": 3, "sprossen": 4}
+STURZ = {"gerade": 0, "bogen": 1, "rund": 2}
+GAUBE = {"rund": "g_rund", "giebel": "g_giebel", "schlepp": "g_schlepp"}
+
+
+def _known_kind(h, rng):
+    """Haustyp aus dem, was bekannt ist: Material vom Foto, sonst die gemessene Geschosshöhe (hoch = Altbau, niedrig = Nachkrieg)."""
+    v = h.known
+    if v.get("material") == "klinker":
+        return BS
+    if v.get("material") == "stuck":
+        return GZ
+    if "denkmal" in v and v.get("material") != "putz":            # Baujahr aus der Denkmalliste; 0 = eingetragen ohne Jahr, dann Altbau
+        year = v["denkmal"]
+        if year > 1945:
+            return NK
+        if year > 1918:
+            return BS if h.style == BRICK else AB
+        return BS if h.style == BRICK and "farbe" not in v else GZ
+    if h.floors < 3 or not hasattr(h, "known_eave"):
+        return None
+    fh = (h.known_eave - 4.4) / (h.floors - 1)
+    if v.get("material") == "putz" or ("farbe" in v and h.style not in (BRICK, STUCCO, STONE)):
+        return AB if fh > 3.0 else NK
+    if "farbe" in v:
+        return kind_of(h, rng)                          # Stil von den Fotos des Spielers
+    if fh > 3.3:
+        return GZ if h.style == STUCCO else BS if h.style == BRICK else rng.choice([GZ, GZ, AB, BS])
+    if fh < 2.98:
+        return NK
+    return None
+
+
+def _apply_known(f, h):
+    """Gemessene Höhen und gesehene Einzelheiten ersetzen die gewürfelten."""
+    v = h.known
+    if hasattr(h, "known_eave"):
+        f.eave = h.known_eave
+        if f.floors > 1:
+            f.drempel = min(f.drempel, 0.6)
+            f.fh = (f.eave - f.gh - f.drempel) / (f.floors - 1)
+            if not 2.62 <= f.fh <= 4.0:
+                f.drempel = 0.1 if f.fh < 2.62 else 0.7
+                f.gh = (3.86 if f.kind == NK else 3.98) if f.fh < 2.62 else 4.45      # Balkone des Altbaus hängen tiefer und brauchen Platz über dem Laden
+                f.fh = (f.eave - f.gh - f.drempel) / (f.floors - 1)
+            f.y1 = min(f.y1 + max(0.0, f.fh - 3.4) * 0.5, f.fh - 0.34)
+    if "schmuck" in v:
+        f.schmuck = _calm(srgb(_hex(v["schmuck"])))
+    if "rahmen" in v:
+        f.rahmen = srgb(RAHMEN[v["rahmen"]])
+    if "fenster" in v:
+        f.teilung = FENSTER[v["fenster"]]
+    if "sturz" in v:
+        f.sturz = STURZ[v["sturz"]]
+        if f.kind == BS:
+            f.teil = f.teil_oben = "f_bs_bogen" if f.sturz else "f_bs_gerade"
+        elif f.kind == GZ and f.sturz:
+            f.teil = f.teil_oben = "f_bogen"
+    if "rahmung" in v:
+        f.teil, f.teil_oben, f.sturz = v["rahmung"], v.get("rahmung_oben", v["rahmung"]), 0
+    if "gurt" in v:
+        f.gurt = v["gurt"]
+    if "ecke" in v:
+        f.ecke = v["ecke"]
+    if "gaube" in v:
+        f.gaube = GAUBE.get(v["gaube"], f.gaube)
+        f.gauben_da = v["gaube"] != "keine"
+    if v.get("teil"):                                   # nur ein Teil der Front war zu sehen: übernehmen, was dasteht, den Rest weiter würfeln
+        for k in ("erker", "balkon", "loggia", "zwerch"):
+            if k in v:
+                setattr(f, k, bool(v[k]))
+        if v.get("erker"):
+            f.balkon = bool(v.get("balkon"))
+    elif any(k in v for k in ("erker", "balkon", "zwerch", "loggia")) or "material" in v:      # auf dem Foto: was nicht genannt ist, gibt es nicht
+        f.erker, f.balkon, f.loggia, f.zwerch = (bool(v.get(k)) for k in ("erker", "balkon", "loggia", "zwerch"))
+    f.achsen = v.get("achsen")
+    if "unten" in v:
+        eg, floors, *up = v["unten"]
+        f.unten = (_calm(srgb(_hex(eg))), floors, _calm(srgb(_hex(up[0] if up else eg))))
+    if "dachfarbe" in v:
+        f.gaube_rgb = _calm(srgb(_hex(v["dachfarbe"])), 0.6, 1.5)       # Gauben sind verschiefert wie das Dach
+    if "sockel" in v:
+        f.sockel = srgb(_hex(v["sockel"]))
+    if "bossen" in v:
+        f.bossen = bool(v["bossen"])
+
+
+def _calm(c, keep=0.7, light=0.92):
+    """Farbe vom Foto, etwas gedämpft: Sonne und Farbstimmung im Spiel machen sie wieder satter."""
+    c = np.asarray(c, np.float64)
+    red = min(max((float(c[0] - max(c[1], c[2])) / max(float(c[0]), 1e-3) - 0.5) / 0.35, 0.0), 1.0)      # Rot und Rosa kippen am stärksten
+    keep, light = keep - 0.34 * red, light * (1.0 + 0.22 * red)
+    return (c * keep + float(c @ (0.2126, 0.7152, 0.0722)) * (1.0 - keep)) * light
+
+
+def _brick(c):
+    """Eine auf dem Foto gesehene Ziegelfarbe als Grundfarbe der Wand: Die Ziegelkarte im Shader macht sie wieder heller und satter."""
+    return _calm(c, 0.68, 0.72)
+
+
+def _hex(c):
+    return tuple(int(c[k:k + 2], 16) for k in (1, 3, 5))
 
 
 def design(h, own_color, neighbours):
@@ -151,10 +261,12 @@ def design(h, own_color, neighbours):
     for attempt in range(8):
         f = _roll(h, random.Random(f"{base}|{attempt}"), own_color)
         same = False
+        seen = hasattr(h, "known") and "material" in h.known
         for o in neighbours:
             shape = f.kind == o.kind and f.teil == o.teil and f.teilung == o.teilung
             tone = own_color is None and _far(f.wall, o.wall) < 0.22
-            level = abs(f.eave - o.eave) < 0.12
+            level = abs(f.eave - o.eave) < 0.12 and not hasattr(h, "known_eave")
+            shape = shape and not seen
             same = same or shape or tone or level
         if not same:
             break

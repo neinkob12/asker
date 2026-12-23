@@ -31,9 +31,10 @@ import build_occluders  # noqa: E402
 import build_world as bw  # noqa: E402
 import facade_geo as fg  # noqa: E402
 import facade_kit as kit  # noqa: E402
-import home_yard  # noqa: E402
+import home_yard
+import house_known  # noqa: E402
 import shop_walls  # noqa: E402
-from facade_plan import AB, BS, GZ, NK, NS, design  # noqa: E402
+from facade_plan import AB, BS, GZ, NK, NS, _hex, design, srgb  # noqa: E402
 from glb import Material, Node, Writer  # noqa: E402
 from houses import CHURCH, wall_seed  # noqa: E402
 from meshkit import Soup, quad_facing  # noqa: E402
@@ -201,6 +202,9 @@ def grids(f, seed_old, ln, eave_old, covered, has_door, typ):
     off = edge
     if f.kind == NK and nb >= 1 and bay - 2 * f.hw > 1.35 and not f.bands:
         pass
+    axes = f.achsen if typ == STREET and ln > 0.7 * f.front_ln else None
+    if axes:                                                        # gezählt auf einem Foto
+        return ((ln - 2 * edge) / axes, axes, edge), (g_bay, g_nb, g_off), 0.0
     free = covered > 0.55 or typ != STREET or g_nb == 0
     paar = 0.0
     if not free:
@@ -218,6 +222,7 @@ def grids(f, seed_old, ln, eave_old, covered, has_door, typ):
 class Builder:
     def __init__(self, houses, plans, cover, exposed, placement, out):
         self.houses, self.plans, self.cover, self.exposed, self.out = houses, plans, cover, exposed, out
+        self.slots = placement["shop_slots"]
         spots = [(Point(e["x"], e["y"]), OBSTACLES[e["model"]]) for e in placement["props"] if e["model"] in OBSTACLES]
         spots += [(Point(e["x"], e["y"]), 0.3 * float(e.get("height", 8.0)) * 0.8) for e in placement["trees"]]
         spots += [(Point(e[0][0], e[0][1]), 0.6) for e in placement["solids"] if len(e[0]) == 8 and e[2] > 2.5]
@@ -247,7 +252,11 @@ class Builder:
         for k in numbers:
             h = self.plans[k]
             near = [self.designs[o] for o in map(int, self.houses.tree.query(h.part.buffer(1.0))) if o in self.designs and o != k]
-            self.designs[k] = design(h, self.houses.special.get(k, {}).get("rgb") and h.wall_rgb, near)
+            own = self.houses.special.get(k, {}).get("rgb") and h.wall_rgb
+            if hasattr(h, "known"):                                 # Steckbrief: nur Farben, die jemand gesehen hat
+                own = srgb(_hex(h.known["farbe"])) if "farbe" in h.known else None
+            f = self.designs[k] = design(h, own, near)
+            f.front_ln = float(np.linalg.norm(h.long_e)) if hasattr(h, "folds") and h.use_gable else 0.0
 
     # ..................................................................................................................
     def build(self, number):
@@ -261,8 +270,7 @@ class Builder:
         rings = [list(part.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in part.interiors]
         edges = []
         for ri, pts in enumerate(rings):
-            if h.use_gable:
-                pts = bw.insert_crossings(pts, h.tval)
+            pts = house_known.ring_with(pts, h)
             ccw = part.exterior.is_ccw if ri == 0 else part.interiors[ri - 1].is_ccw
             for k in range(len(pts)):
                 p, q = pts[k], pts[(k + 1) % len(pts)]
@@ -351,21 +359,36 @@ class Builder:
         blocked = lambda t, pad=0.75: any(a - pad < t < b + pad for a, b in e.cover)  # noqa: E731
         if door >= 0 and blocked(g_off + (door + 0.5) * g_bay):
             door = -1
+        if door >= 0:                                   # eine Front kann über die Ecke auf die nächste, fast gerade Wand reichen
+            t = g_off + (door + 0.5) * g_bay
+            x, y = p[0] + e.u[0] * t, p[1] + e.u[1] * t
+            for c in self.slots:
+                dx, dy = x - c["c"][0], y - c["c"][1]
+                if abs(dx) < 8 and abs(dy) < 8 and abs(dx * c["n"][0] + dy * c["n"][1]) < 0.6 and abs(dy * c["n"][0] - dx * c["n"][1]) < c["w"] / 2 + 1.0:
+                    door = -1
+                    break
         e.door_t = g_off + (door + 0.5) * g_bay if door >= 0 else None
         erker_cols, loggia, balk = set(), 0, 0
         if e.typ == STREET:
             erker_cols, loggia, balk = self.features(h, f, e, wand, zier, base, rows)
         vor = f.vor if e.typ == STREET else 0.0
         g_hw = min(f.g_hw, g_bay / 2 - 0.35)
-        r = self.out.row(**{**base, "typ": e.typ, "bay": bay, "nb": nb, "off": off, "hw": hw, "paar": paar, "g_bay": g_bay,
+        table = dict(**{**base, "typ": e.typ, "bay": bay, "nb": nb, "off": off, "hw": hw, "paar": paar, "g_bay": g_bay,
                             "g_nb": 0 if covered > 0.97 or e.typ == PARTY else g_nb, "g_off": g_off, "g_tuer": door, "g_hw": g_hw, "g_y0": f.g_y0, "g_y1": f.g_y1,
                             "g_sturz": f.g_sturz, "tuer_h": f.tuer_h,
                             "masken": loggia + balk * 256 + ((1 << getattr(f, "balk_rows", 0)) - 1) * 65536 * (balk > 0)})
+        r = self.out.row(**table)
+        low = f.unten if f.unten is not None and e.typ == STREET else None      # Erdgeschoss (und erstes Obergeschoss) verputzt, in eigener Farbe
+        r_low = self.out.row(**{**table, "kind": AB}) if low is not None and f.kind == BS else r
         if vor > 0:
-            wall_open(wand, p, q, n, e.sign, (0, f.gh), ln, r, rgb)
+            wall_open(wand, p, q, n, e.sign, (0, f.gh), ln, r_low, rgb if low is None else low[0])
             p2 = (p[0] + e.m0[0] * vor, p[1] + e.m0[1] * vor)
             q2 = (q[0] + e.m1[0] * vor, q[1] + e.m1[1] * vor)
-            wall(wand, p2, q2, n, e.sign, (f.gh, 0), (-e.ext0, ln + e.ext1), r, rgb, (tp, tq))
+            start = f.gh
+            if low is not None and low[1] > 1 and min(tp, tq) > f.gh + f.fh + 1.0:
+                start = f.gh + (low[1] - 1) * f.fh
+                wall(wand, p2, q2, n, e.sign, (f.gh, start), (-e.ext0, ln + e.ext1), r_low, low[2])
+            wall(wand, p2, q2, n, e.sign, (start, 0), (-e.ext0, ln + e.ext1), r, rgb, (tp, tq))
             blank = None
             for end, a, b, nn in ((e.first, p, p2, (-u[0], -u[1])), (e.last, q2, q, u)):       # schmale Seiten des Vorsprungs
                 if end:
@@ -442,9 +465,10 @@ class Builder:
                     e.balcony.append((k, r))
                     y = f.gh + r * f.fh + 0.02
                     self.put(f.balkon_art, e, t, y, f.vor, sx=w_ / 1.9, rgb=f.schmuck)
-                    if f.balkon_art != "b_beton":
+                    room = (y - 0.19 - FASCIA) / 0.62              # Platz über dem Ladenschild, sonst keine Konsolen
+                    if f.balkon_art != "b_beton" and room > 0.2:
                         for sx in (-1, 1):
-                            self.put("b_konsole", e, t + sx * (w_ / 2 - 0.28), y - 0.17, f.vor, sy=min(1.0, max(0.2, (y - 0.19 - FASCIA) / 0.62)), rgb=f.schmuck)
+                            self.put("b_konsole", e, t + sx * (w_ / 2 - 0.28), y - 0.17, f.vor, sy=min(1.0, room), rgb=f.schmuck)
                     if rng.random() < 0.35:
                         self.put("blumen_balkon", e, t, y, f.vor, sx=w_ / 1.9 * 0.95)
                     if f.kind == NK and rng.random() < 0.3:
@@ -736,13 +760,22 @@ class Builder:
             quad_facing(zier, ZIER, p[3], p[2], r[2] - n * 0.3, r[3] - n * 0.3, (0, 1, 0), col(h.roof_rgb))
 
     # Dach ...............................................................................................................
+    def flat_roof(self, dach, piece, y, rgb):
+        verts, idx = bw.triangulate(piece)
+        pos = np.array([bw.world(a, b, y) for a, b in verts], np.float32)
+        tri = idx.reshape(-1, 3)
+        flip = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])[:, 1] < 0
+        tri[flip] = tri[flip][:, [0, 2, 1]]
+        dach.add(pos, tri, (0, 1, 0), col=np.array([*(rgb * 0.8), 0.0], np.float32), uv=[(a, b) for a, b in verts])
+
     def roof(self, h, f, edges, dach, zier):
         part, rng = h.part, f.rng
         streets = sorted((e for e in edges if e.typ == STREET and e.ln > 3.4), key=lambda e: -e.ln)
         if h.use_gable:
+            far = h.half_w if hasattr(h, "folds") else 400.0      # Steckbrief: Hinter der Dachfläche liegt ein flacher Anbau
             for sgn in (1, -1):
                 big, along = 400.0, np.array(h.d)
-                quad = [h.centre + along * big, h.centre - along * big, h.centre - along * big + h.nrm * sgn * big, h.centre + along * big + h.nrm * sgn * big]
+                quad = [h.centre + along * big, h.centre - along * big, h.centre - along * big + h.nrm * sgn * far, h.centre + along * big + h.nrm * sgn * far]
                 for piece in bw.polygons(part.intersection(Polygon([tuple(q) for q in quad]))):
                     verts, idx = bw.triangulate(piece)
                     pos = np.array([bw.world(x, y, f.eave + h.roof_h((x, y)) + 0.02) for x, y in verts], np.float32)
@@ -754,18 +787,19 @@ class Builder:
                     sn = np.array([h.nrm[0] * sgn * h.rise, h.half_w, -h.nrm[1] * sgn * h.rise], np.float32)
                     uvs = [((x - h.centre[0]) * h.d[0] + (y - h.centre[1]) * h.d[1], abs(h.tval((x, y))) / cos_s) for x, y in verts]
                     dach.add(pos, tri, sn / np.linalg.norm(sn), col=np.array([*h.roof_rgb, 1.0], np.float32), uv=uvs)
+                if hasattr(h, "folds"):
+                    a = h.centre + h.nrm * sgn * far
+                    rest = part.intersection(Polygon([tuple(q) for q in (a + along * big, a - along * big, a - along * big + h.nrm * sgn * big, a + along * big + h.nrm * sgn * big)]))
+                    for piece in bw.polygons(rest):
+                        if piece.area > 0.05:
+                            self.flat_roof(dach, piece, f.eave + 0.02, h.roof_rgb)
         else:
             top, piece_of = f.top - 0.02, part
             if h.mansard is not None:
                 h2 = SimpleNamespace(**{**h.__dict__, "eave": f.eave, "fronts": {}})
                 top, piece_of = bw.add_mansard(dach, h2, []), h.mansard
             for piece in bw.polygons(piece_of):
-                verts, idx = bw.triangulate(piece)
-                pos = np.array([bw.world(x, y, top - (0.25 if h.mansard is None else 0.0)) for x, y in verts], np.float32)
-                tri = idx.reshape(-1, 3)
-                flip = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])[:, 1] < 0
-                tri[flip] = tri[flip][:, [0, 2, 1]]
-                dach.add(pos, tri, (0, 1, 0), col=np.array([*(h.roof_rgb * 0.8), 0.0], np.float32), uv=[(x, y) for x, y in verts])
+                self.flat_roof(dach, piece, top - (0.25 if h.mansard is None else 0.0), h.roof_rgb)
         if f.floors < 3 or h.kiosk:
             return
         roofed = h.use_gable or h.mansard is not None
@@ -786,10 +820,11 @@ class Builder:
                     taken.append((t - w / 2 - 0.9, t + w / 2 + 0.9))
             step = 1 if e.bay > 2.1 else 2
             slope_ok = h.mansard is not None or h.half_w >= 3.4
-            if not slope_ok or rng.random() < 0.18:
+            if not slope_ok or (rng.random() < 0.18 if f.gauben_da is None else not f.gauben_da):
                 continue
             start = (e.nb - 1) % step // 2 if step == 2 else 0
             wide = 1.25 if f.gaube == "g_schlepp" else 0.95
+            tint = f.schmuck if f.gaube_rgb is None else f.gaube_rgb
             for k in range(start, e.nb, step):
                 t = e.off + (k + 0.5) * e.bay
                 if t < wide + 0.2 or t > e.ln - wide - 0.2 or any(a < t < b for a, b in taken):
@@ -798,10 +833,10 @@ class Builder:
                     continue
                 e.gauben = [*getattr(e, "gauben", []), t]
                 if h.mansard is not None:
-                    self.put(f.gaube, e, t, f.eave + 0.75, -0.3, rgb=f.schmuck)
+                    self.put(f.gaube, e, t, f.eave + 0.75, -0.3, rgb=tint)
                 else:
                     back = 0.85
-                    self.put(f.gaube, e, t, f.eave + h.rise * back / h.half_w + 0.02, -back, rgb=f.schmuck)
+                    self.put(f.gaube, e, t, f.eave + h.rise * back / h.half_w + 0.02, -back, rgb=tint)
                 self.count("Gaube")
         # Schornsteine an den Brandwänden, Antennen
         inner = part.buffer(-1.0)
@@ -817,12 +852,12 @@ class Builder:
                 continue
             z = f.eave + h.roof_h((x, y)) if h.use_gable else f.top
             if h.mansard is not None:
-                z = f.eave + bw.MANSARD_RISE * 0.7
+                z = f.eave + getattr(h, "mansard_rise", bw.MANSARD_RISE) * 0.7
             self.out.part(rng.choice(["kamin_a", "kamin_b"]), x, z + 0.1, -y, self.yaw(e), 1.0, 1.0 + (0.6 if h.use_gable else 0.2) * rng.random(), (1, 1, 1), rng.random())
             self.count("Schornstein")
         if rng.random() < 0.3:
             c = part.representative_point()
-            z = f.eave + h.roof_h((c.x, c.y)) if h.use_gable else (f.top if h.mansard is None else f.eave + bw.MANSARD_RISE)
+            z = f.eave + h.roof_h((c.x, c.y)) if h.use_gable else (f.top if h.mansard is None else f.eave + getattr(h, "mansard_rise", bw.MANSARD_RISE))
             self.out.part("antenne", c.x, z, -c.y, rng.random() * 3.0, 1.0, 1.0, (1, 1, 1), rng.random())
 
     def gable_front(self, h, f, e, t, w, deep, zier):
@@ -913,6 +948,8 @@ def main():
     print(f"{len(numbers)} Häuser bekommen neue Fassaden")
     placement = json.loads((DATA / "placement.json").read_text(encoding="utf-8"))
     out = Out()
+    known = house_known.apply(houses, plans, cover, numbers)
+    print(f"  {len(known)} davon nach Steckbrief (Fotos und amtliche Maße)")
     b = Builder(houses, plans, cover, exposed, placement, out)
     b.design_all(numbers)
     for k in numbers:

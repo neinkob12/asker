@@ -31,7 +31,7 @@ func _init(v: Vehicle) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
-		PoolWait.done(_task)
+		PoolWait.on_delete(_task)
 
 
 static func material() -> ShaderMaterial:
