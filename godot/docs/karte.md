@@ -39,7 +39,8 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 Der Platz und die Severinstraße waren voll eingerichtet, die anderen Straßen fast leer: kaum Bügel, Bänke und Schilder, auf den Ringen und in
 der Merowingerstraße kein geparktes Auto. Jetzt richtet ein Regelwerk alle benannten Straßen ein. **Das ist kein Abbild der Wirklichkeit:** Lage und
 Breite der Straßen sind echt (Overture), was darauf steht, folgt Regeln. Werte je Straßentyp stehen in `PROFILES` (`laden`, `ring`, `wohn`, `ufer`,
-`gasse`), welche Straße welches Profil hat, in `PROFILE_OF`. Severinstraße und Platz bleiben, wie sie sind.
+`gasse`), welche Straße welches Profil hat, in `PROFILE_OF`. Severinstraße, Platz und Kreisel bleiben, wie sie sind
+  (`at_plaza`): Am engen Kreisel wichen Leute neuen Möbeln bis an die Bordsteinkante aus und wurden angefahren.
 
 - **Parkbuchten** (`parking_bays`): Wo am Fahrbahnrand niemand parkt und der Gehweg breit genug ist, schneidet das Skript 2,1 m tiefe Buchten in
   Großpflaster hinein (zwei bis drei Autos, dann eine Insel mit Baum oder Laterne). Dahinter bleiben 2,9 m Gehweg. Frei bleiben Einmündungen,

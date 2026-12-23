@@ -88,3 +88,10 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 ## Berichte
 
 (Jede Session trägt hier einen kurzen Absatz ein.)
+
+**D „Stadt“ (Themen 9 bis 11, 23.12.2026).** *Müll:* loser Müll auf rund ein Viertel, dafür Tonnen und Container mit Säcken, die sich umfahren lassen; Müllhaufen an Hauswänden von 259 auf 57.
+*Bildfehler:* Spiegelschrift auf Aufstelltafeln und Spalt am Erker behoben. *Ganze Karte:* Straße für Straße vermessen (`measure_streets.py`), danach nach Regeln eingerichtet (`street_dress.py`,
+`verges.py`): Parkbuchten, Bügel, Bänke, Pflanzkästen, Schilder, Markierungen, Bäume, Allee und Grünstreifen am Rheinufer. *Quellen:* Overture und OpenStreetMap für Lage und Breite; neun Fotos von
+Panoramax (CC BY-SA 4.0), nur für das Ufer angesehen, nichts übernommen. Was auf den Straßen steht, ist erfunden nach Regeln, kein Abbild.
+*Offen:* nur Standbilder gesehen, keine Bildrate (Rechenzeit je Bild liegt im Rauschen des alten Stands, Speicher rund 3 % mehr). Kartäuserwall wirkt an der großen Hoffläche weiter kahl. Echte Fotos
+brächten am meisten für Bonner Straße und Karolingerring (dort gab es keine) sowie Kartäuserwall und Merowingerstraße. Begrünte Fassaden und die grüne Mittelpromenade südlich der Mainzer Straße (am Kartenrand) fehlen noch.
