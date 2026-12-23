@@ -33,6 +33,10 @@ from transit_kit import (BELLOW_D, BELLOW_L, BLACK, BODY, BRAKE, DARK, G, GLASS,
                          UNIT, UNIT2, WHITE, Fit, Front, Skin, Spec, bus_wheel, col, door_frame, pole, rail, rail_wheel, roof_unit, row, screen,
                          seat, shell, shut_doors, side_wall, single_leaf)
 
+import shopkit
+import transit_bilder
+import transit_inside
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets" / "vehicles"
 LAYOUT = HERE.parent / "data" / "transit_layout.json"
@@ -59,6 +63,8 @@ def raised(m, under=None):
         for k, p in enumerate(s["pos"]):
             up = np.interp(p[..., 1], (TRAM.skirt, TRAM.floor, LIFT_FROM, WIRE_TOP), (0.0, LIFT, LIFT, 0.0))
             s["pos"][k] = np.stack([p[..., 0], p[..., 1] + up, p[..., 2]], axis=-1)      # neue Felder: manche teilen sich mehrere Netze
+    if m.room is not None:
+        raised(m.room)
     for s in under.mats.values() if under is not None else ():
         for p, n, c in zip(s["pos"], s["nrm"], s["col"]):
             m.raw(s["m"], p, n, c)
@@ -178,7 +184,7 @@ def seams(m, sp, side, z0, z1, ys, zs, color=SEAM):
 
 
 def tram_cab(far=False):
-    m, fit = Skin(), Fit()
+    m, fit = Skin(not far), Fit()
     sp = TRAM
     z0 = -CAB_LEN / 2
     ze = CAB_LEN / 2 - BELLOW
@@ -228,10 +234,12 @@ def tram_cab(far=False):
     for k, z in enumerate((10.98, 11.78)):
         row(m, fit, sp, 1, z0 + z, 1, I_CUSH if k else I_CUSH2)
     # Mehrzweckfläche: Lehne und Stange
+    m.note("lean", -1, z0 + 10.5, z0 + 12.0)
     m.soft(-sp.inner - 0.01, -sp.inner + 0.10, sp.floor + 0.72, sp.floor + 0.92, z0 + 10.55, z0 + 11.95, I_CUSH2, 0.03, 2)
     m.tube([(-sp.inner, sp.floor + 1.05, z0 + 10.5), (-sp.inner + 0.07, sp.floor + 1.05, z0 + 10.55), (-sp.inner + 0.07, sp.floor + 1.05, z0 + 11.95),
             (-sp.inner, sp.floor + 1.05, z0 + 12.0)], 0.018, I_POLE, 6, False)
     # Entwerter an der Stange der zweiten Tür
+    m.note("validator", 0.66, d2 + w + 0.05, -1)
     m.soft(0.60, 0.72, sp.floor + 0.95, sp.floor + 1.17, d2 + w - 0.02, d2 + w + 0.03, I_YEL, 0.02, 2)
     for x, d in ((-0.95, 10.8), (-0.95, 11.5), (0.0, 11.2), (0.0, 7.1), (0.0, 8.6), (-0.4, 5.3), (0.5, 5.6), (0.0, 3.4), (-0.5, 9.6), (0.4, 9.9)):
         fit.stands.append((x, z0 + d))
@@ -243,11 +251,14 @@ def end_ring(m, sp, z, side):
     arc = [sp.arc(k / 4)[:2] for k in range(5)]
     outer = [(sp.hw, sp.skirt)] + arc + [(-x, y) for x, y in arc[::-1]] + [(-sp.hw, sp.skirt)]
     hole = rounded([(-0.98, 0.0), (0.98, 0.0), (0.98, 2.30), (-0.98, 2.30)], 0.12)
+    m.note("ring", z, side)
     m.panel(Polygon(outer).difference(hole), lambda x, y: (x, y, z), (0, 0, side), RUBBER, BODY, I_WALL)
 
 
 def cabin(m, fit, sp, zp, zseat, z0):
     """Fahrerraum der Bahn: Trennwand bei zp mit Tür, Pult mit drei Bildschirmen vor zseat, Sitz, Fahrhebel."""
+    m.note("cabin", zp, zseat, z0)
+    m.indoor = True
     x, f = sp.inner, sp.floor
     k = lambda u, v: (u, v, zp)                                # noqa: E731
     door = rounded([(-0.33, f + 0.98), (0.37, f + 0.98), (0.37, f + 1.72), (-0.33, f + 1.72)], 0.05)
@@ -274,12 +285,13 @@ def cabin(m, fit, sp, zp, zseat, z0):
     m.soft(-0.25, 0.25, f + 0.37, f + 0.48, zseat - 0.05, zseat + 0.40, I_DARK, 0.04, 0)
     m.soft(-0.24, 0.24, f + 0.46, f + 1.15, zseat + 0.385, zseat + 0.47, I_DARK, 0.035, 0)
     m.tube([(0, f, zseat + 0.18), (0, f + 0.38, zseat + 0.18)], 0.06, STEEL, 8, False)
+    m.indoor = False
     fit.solids.append((-x, x, z0 - 1.0, zp + 0.05))
 
 
 def tram_mid(far=False):
     """Kurzes Mittelteil zwischen den Faltenbälgen: ein schmales hohes Fenster je Seite, Drehgestell, Stromabnehmer."""
-    m, fit = Skin(), Fit()
+    m, fit = Skin(not far), Fit()
     sp = TRAM
     ze = MID_LEN / 2 - BELLOW
     for side in (-1, 1):
@@ -476,7 +488,7 @@ def _louvre(x0, x1, y, z):
 
 
 def bus(far=False):
-    m, fit = Skin(), Fit()
+    m, fit = Skin(not far), Fit()
     sp = BUS
     z0, ze = -BUS_LEN / 2, BUS_LEN / 2
     bus_front(m, z0, far)
@@ -547,6 +559,8 @@ def far_wheel(m, x, z, side):
 def bus_inside(m, fit, sp, z0, ze, zn, doors, axles):
     d1, d2, d3 = doors
     w = sp.door_w / 2
+    m.note("bus", z0, ze, zn, doors, axles)
+    m.indoor = True
     # Heckwand mit hoher Rückbank, Motorpodest
     pz, pb, zi = z0 + 10.75, 0.42, ze - 0.34
     fl = sp.floor
@@ -604,6 +618,7 @@ def bus_inside(m, fit, sp, z0, ze, zn, doors, axles):
     row(m, fit, sp, 1, z0 + 3.95, 1, I_CUSH)
     row(m, fit, sp, 1, z0 + 4.77, 1, I_CUSH2)
     # Mehrzweckfläche gegenüber der Mitteltür: Lehne und Stange
+    m.note("lean", -1, z0 + 5.3, z0 + 6.8)
     m.soft(-sp.inner - 0.01, -sp.inner + 0.10, fl + 0.72, fl + 0.92, z0 + 5.35, z0 + 6.65, I_CUSH2, 0.03, 2)
     m.tube([(-sp.inner, fl + 1.05, z0 + 5.3), (-sp.inner + 0.07, fl + 1.05, z0 + 5.35), (-sp.inner + 0.07, fl + 1.05, z0 + 6.75), (-sp.inner, fl + 1.05, z0 + 6.8)],
            0.018, I_POLE, 6, False)
@@ -620,6 +635,7 @@ def bus_inside(m, fit, sp, z0, ze, zn, doors, axles):
         pole(m, sp, x, z, True)
     for x, d in ((0.0, 2.6), (0.25, 3.4), (-0.85, 5.6), (-0.85, 6.3), (0.0, 6.9), (0.2, 7.9), (0.0, 9.0), (-0.1, 10.3)):
         fit.stands.append((x, z0 + d))
+    m.indoor = False
 
 
 # ----------------------------------------------------------------------------------------------- Ausgabe
@@ -662,6 +678,8 @@ def base(sp, up=0.0):
 def write(name, near, far=None, shut=None, node="Body"):
     root = Node(name)
     root.add(Node(node, near.primitives()))
+    if near.room is not None:
+        root.add(Node("Mitte", near.room.primitives()))
     if shut is not None:
         root.add(Node("ShutL", shut[0].primitives()) if shut[0].mats else Node("ShutL"))
         root.add(Node("ShutR", shut[1].primitives()))
@@ -673,7 +691,28 @@ def write(name, near, far=None, shut=None, node="Body"):
     print(f"{path.name}: {size / 1024:.0f} KB, Dreiecke {dict(zip([n.name for n in root.children], tris))}")
 
 
+def write_inside(models):
+    """transit_innen.glb: je Teil ein Knoten mit dem genauen Innenraum, dazu das Sammelbild. Eigene Datei, weil sie Bilder und Verdeckung trägt."""
+    nodes = []
+    for name, p in models:
+        n = Node(name, transit_inside.primitives(p))
+        n.layered = True
+        nodes.append(n)
+        print(f"  innen {name}: {len(n.mesh[0].index) // 3} Dreiecke")
+    w = Writer()
+    w.compact = True
+    size = w.write(OUT / "transit_innen.glb", nodes)
+    rows = shopkit.SHEET.save(str(OUT / "transit_innen.jpg"))
+    imp = OUT / "transit_innen.glb.import"
+    if not imp.exists():                                      # ohne Verdichten: UV2.x trägt eine gepackte Zahl
+        imp.write_text("[remap]\n\nimporter=\"scene\"\ntype=\"PackedScene\"\n\n[params]\n\nmeshes/ensure_tangents=false\nmeshes/generate_lods=false\n"
+                       "meshes/create_shadow_meshes=false\nmeshes/light_baking=0\nmeshes/force_disable_compression=true\nanimation/import=false\n")
+    print(f"transit_innen.glb: {size / 1024:.0f} KB, Sammelbild {rows} Reihe(n)")
+
+
 def main():
+    shopkit.use_sheet(transit_bilder.sheet())
+    shopkit.SHEET.pack()
     cab, cab_fit = tram_cab()
     mid, mid_fit = tram_mid()
     b, bus_fit = bus()
@@ -684,6 +723,8 @@ def main():
     write("transit_leaf_bus", single_leaf(BUS))
     write("transit_bellows", bellows())
     write("transit_wheel", bus_wheel(WHEEL_R))
+    write_inside([("tram_nf_cab", transit_inside.build("tram_nf_cab", TRAM, cab.log, LIFT)), ("tram_nf_mid", transit_inside.build("tram_nf_mid", TRAM, mid.log, LIFT)),
+                  ("bus_solo", transit_inside.build("bus_solo", BUS, b.log, 0.0, True)), ("transit_bellows", transit_inside.bellows(TRAM, LIFT, BELLOW + 0.01))])
     t = base(TRAM, LIFT)
     t["len"] = round(2 * CAB_LEN + MID_LEN, 3)
     t["parts"] = [{"model": "tram_nf_cab", "front": 0.0, "len": CAB_LEN, "flip": False},

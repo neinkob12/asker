@@ -49,9 +49,27 @@ G = (1.0, 1.0, 1.0, 1.0)
 # ------------------------------------------------------------------------------------------------ Netz
 
 class Skin(Mesh):
-    """Wie `Mesh`, nur mit vier Farbwerten je Ecke (Alpha = Leuchtkennung) und ein paar Kurzformen."""
+    """Wie `Mesh`, nur mit vier Farbwerten je Ecke (Alpha = Leuchtkennung) und ein paar Kurzformen.
+
+    `Skin(True)` trennt innen und außen: Alles mit Innenkennung und alles, was gezeichnet wird, solange `indoor` gilt, landet in `room` (Knoten
+    „Mitte“, die einfache Innenausstattung für mittlere Entfernung). `log` merkt sich, was wo steht; daraus baut `transit_inside.py` den genauen
+    Innenraum für die Nähe. So stehen beide immer an derselben Stelle."""
+
+    def __init__(self, room=False):
+        super().__init__()
+        self.room = Skin() if room else None
+        self.indoor = False
+        self.log = []
+
+    def note(self, what, *data):
+        self.log.append((what, *data))
 
     def raw(self, material, pos, nrm, color, mirror=False):
+        if self.room is not None and material is BODY:
+            a = float(np.asarray(color, np.float64).reshape(-1, 4)[0, 3])
+            if self.indoor or abs(a - A_IN) < 0.02 or abs(a - A_LAMP) < 0.02:
+                self.room.raw(material, pos, nrm, color, mirror)
+                return
         pos = np.asarray(pos, np.float64).reshape(-1, 3, 3)
         if len(pos) == 0:
             return
@@ -256,6 +274,7 @@ def side_wall(m, sp, side, z0, z1, wins=(), low=WHITE, band=WHITE, skirt=WHITE, 
         _arch(m, sp, side, pts, arch, low, far)
     if far:
         return
+    m.note("wall", side, z0, z1, list(wins), arch)
     for h, (a, b) in zip(holes, wins):
         window(m, sp, side, a, b)
     # Innenhaut
@@ -321,6 +340,7 @@ def door_frame(m, sp, side, z0, z1, skirt, far=False):
     out, inn = (side, 0, 0), (-side, 0, 0)
     zc = (z0 + z1) / 2
     xs = side * (sp.hw - 0.05)
+    m.note("door", side, z0, z1)
     if far:
         m.panel(rect(z0, sp.skirt, z1, sp.shoulder), lambda z, y: (x, y, z), out, WHITE)
         for a, b in ((z0 + 0.03, zc - 0.03), (zc + 0.03, z1 - 0.03)):
@@ -348,7 +368,9 @@ def door_frame(m, sp, side, z0, z1, skirt, far=False):
     bead(m, side, sp.hw, 0.018, sp.door_top + 0.110, sp.door_top + 0.230, zc - 0.19, zc + 0.19, DARK)
     bead(m, side, sp.hw + 0.016, 0.024, sp.door_top + 0.135, sp.door_top + 0.205, zc - 0.16, zc + 0.16, DOORLAMP)
     bead(m, -side, -sp.inner, 0.09, sp.door_top + 0.02, sp.door_top + 0.17, z0 + 0.05, z1 - 0.05, I_SHELL)
+    m.indoor = True
     bead(m, -side, -sp.inner + 0.085, 0.03, sp.door_top + 0.065, sp.door_top + 0.125, zc - 0.14, zc + 0.14, DOORLAMP)
+    m.indoor = False
 
 
 # ------------------------------------------------------------------------------------------------ Dach, Decke, Boden
@@ -390,6 +412,7 @@ def shell(m, sp, z0, z1, far=False, z_in=None, gaps=()):
     m.panel(rect(-b, z0, b, z1), lambda u, v: (u, sp.skirt, v), (0, -1, 0), BLACK)
     if far:
         return
+    m.note("shell", z0, z1)
     c = sp.inner - 0.31
     m.panel(rect(-c, z0, c, z1), lambda u, v: (u, sp.ceil + 0.02, v), (0, -1, 0), I_CEIL)
     m.panel(rect(-sp.inner, z0, sp.inner, z1), lambda u, v: (u, sp.floor, v), (0, 1, 0), I_FLOOR)
@@ -452,6 +475,7 @@ class Front:
         p = Patch(t, self.at, us, vs, self.patch.out)
         p.fill(BODY, region, I_DARK, -depth)
         self.mesh.take_back(t, I_DARK)
+        self.mesh.note("skin", t)
 
     def glass(self, region, off=-0.010):
         t = Skin()
@@ -553,6 +577,7 @@ def seat(m, fit, sp, x, z, facing_=1, tint=I_CUSH, base=0.0):
     """Ein Sitz: Schale in einem Stück, zwei Polster, Kragarm. `facing_` +1 schaut nach vorn (−z); (x, z) ist die Mitte der Sitzfläche."""
     f = sp.floor + base
     w = 0.43
+    m.note("seat", x, z, facing_, tint is I_CUSH, base)
     m.add(slab([(z + facing_ * a, f + b) for a, b in SEAT], x - w / 2, x + w / 2, 0.0), I_SHELL, 50)
     x0, x1 = x - w / 2 + 0.03, x + w / 2 - 0.03
     pad(m, x0, x1, [(z + facing_ * a, f + b) for a, b in ((-0.205, 0.41), (-0.20, 0.445), (-0.175, 0.46), (0.18, 0.46))], tint)
@@ -567,6 +592,7 @@ def row(m, fit, sp, side, z, facing_=1, tint=I_CUSH, n=2, base=0.0):
     for k in range(n):
         seat(m, fit, sp, x_wall - side * (0.225 + 0.44 * k), z, facing_, tint, base)
     x_edge = x_wall - side * 0.44 * n
+    m.note("row", side, x_wall, x_edge, z, facing_, base)
     zb = z + facing_ * 0.24
     y = sp.floor + base
     m.tube([(x_edge + side * 0.035, y + 1.06, zb), (x_edge + side * 0.035, y + 1.145, zb), (x_edge + side * 0.20, y + 1.145, zb), (x_edge + side * 0.20, y + 1.06, zb)],
@@ -578,6 +604,7 @@ def row(m, fit, sp, side, z, facing_=1, tint=I_CUSH, n=2, base=0.0):
 def pole(m, sp, x, z, button=False):
     """Haltestange mit Rosette am Boden, auf Wunsch mit Haltewunschtaste (rot in Gelb, vorn und hinten)."""
     y0 = sp.floor
+    m.note("pole", x, z, button)
     m.tube([(x, y0, z), (x, sp.ceil + 0.02, z)], 0.02, I_POLE, 6, False)
     m.add(turned([(0.0, 0.045), (0.028, 0.021)], (x, y0 + 0.002, z), (0, 1, 0), 6), I_SHELL, 40)
     if button:
@@ -590,6 +617,7 @@ def pole(m, sp, x, z, button=False):
 def rail(m, sp, x, z0, z1, straps=True):
     """Haltestange unter der Decke mit Trägern und Schlaufen."""
     y = sp.floor + 1.88
+    m.note("rail", x, z0, z1, straps)
     m.tube([(x, y, z0), (x, y, z1)], 0.018, I_POLE, 6)
     n = max(2, int((z1 - z0) / 1.6))
     for k in range(n + 1):
@@ -610,6 +638,7 @@ def screen(m, fit, sp, side, z, reach=0.62):
     x0, x1 = side * sp.inner, side * (sp.inner - reach)
     y0, y1 = sp.floor + 0.35, sp.floor + 1.45
     a, b = min(x0, x1), max(x0, x1)
+    m.note("screen", side, z, reach)
     m.panel(rect(a, y0, b, y1), lambda u, v: (u, v, z), (0, 0, 1), G, GLASS, G)
     m.box(a, b, sp.floor + 0.02, y0, z - 0.015, z + 0.015, I_SHELL)
     m.tube([(x0, y1, z), (x1, y1, z)], 0.014, I_POLE, 5, False)
