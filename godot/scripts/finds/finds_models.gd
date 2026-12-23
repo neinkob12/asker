@@ -5,6 +5,9 @@ extends RefCounted
 
 const PATH := "res://assets/finds/finds.glb"
 const ATLAS := "res://assets/finds/atlas.png"
+const MOPED := "res://assets/vehicles/moped.glb"
+const MOPED_TURN := Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)), Vector3.ZERO)      # vorn −Z wird vorn +X
+const MOPED_PAINTS := [Color(0.30, 0.47, 0.50), Color(0.52, 0.06, 0.05), Color(0.80, 0.76, 0.64), Color(0.10, 0.11, 0.12), Color(0.42, 0.56, 0.42), Color(0.10, 0.20, 0.36)]
 ## Dinge, die aus der Ferne zählen (eigenes Netz mit Schatten); alles andere ist Kleinkram oder Auflage (`d_…`, `w_…`).
 const BIG := ["sack_black0", "sack_black1", "sack_blue", "sack_yellow0", "sack_yellow1", "sack_small", "sack_torn", "carton", "carton_open",
 		"carton_flat", "free_box", "mattress", "sofa", "old_tv", "shelf", "chair_broken", "cart", "umbrella", "crate_empty", "bikewreck",
@@ -14,6 +17,9 @@ enum { LAYER_BIG, LAYER_SMALL, LAYER_DECAL }
 
 static var parts := {}                   # Name -> {pos, uv, col, aabb}
 static var _meshes := {}
+static var moped_mesh: ArrayMesh
+static var moped_paint := 0
+static var _paints := {}
 static var _solid: ShaderMaterial
 static var _decal: ShaderMaterial
 static var _glint: ShaderMaterial
@@ -48,6 +54,7 @@ static func load_all() -> bool:
 		_put(String(mi.name), pos, uv, col)
 	root.free()
 	_bake_bike()
+	_load_moped()
 	return not parts.is_empty()
 
 
@@ -82,6 +89,38 @@ static func _bake_bike() -> void:
 				col.append(c)
 		_put("bikewreck", pos, uv, col)
 	root.free()
+
+
+## Der Motorroller hat eigene Materialien (Lack, Chrom) und bleibt ein eigenes Netz: Im gemeinsamen Netz der Zelle steht für ihn nur ein leeres
+## Dreieck, die Zelle stellt `moped_mesh` daneben. Im Fund zeigt er wie alles nach +X, das Modell nach −Z.
+static func _load_moped() -> void:
+	if not ResourceLoader.exists(MOPED):
+		return
+	var root := (load(MOPED) as PackedScene).instantiate()
+	var mi := root.get_node_or_null("parked") as MeshInstance3D
+	if mi != null:
+		moped_mesh = mi.mesh as ArrayMesh
+		for s in moped_mesh.get_surface_count():
+			if moped_mesh.surface_get_material(s).resource_name == "paint":
+				moped_paint = s
+		_put("moped", PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]), PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]),
+				PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK]))
+		parts["moped"]["aabb"] = MOPED_TURN * moped_mesh.get_aabb()
+	root.free()
+
+
+## Lack eines abgestellten Rollers: fest aus seinem Ort, damit er beim Aufsteigen und an jedem Tag derselbe bleibt.
+static func moped_color(at: Vector3) -> Color:
+	return MOPED_PAINTS[absi(roundi(at.x * 7.0) * 31 + roundi(at.z * 7.0) * 17) % MOPED_PAINTS.size()]
+
+
+static func moped_node(color: Color) -> MeshInstance3D:
+	if not _paints.has(color):
+		_paints[color] = Mats.paint(color)
+	var mi := MeshInstance3D.new()
+	mi.mesh = moped_mesh
+	mi.set_surface_override_material(moped_paint, _paints[color])
+	return mi
 
 
 static func layer_of(key: String) -> int:
