@@ -280,3 +280,16 @@ Tasten, Sprung aus dem Gleis, Wegenetz und eine Person mit Ziel, Tafeln gegen di
 - Der Spielstand speichert keine Züge: nach dem Laden läuft der Fahrplan neu an.
 - `blocked_in` sagt nur, was die Voraussage ohne Hindernisse erwartet; ein Zug, der gerade vor einem Hindernis steht, gilt als
   „fährt gleich weiter“ (vorsichtig, nie zu wenig).
+
+## Tafeln und Schilder nach Fotos (23.12.2026)
+
+Die Abfahrtstafeln (`tram_boards.gd`) sind blau mit weißer Schrift: Wochentag und Uhr, vier Bahnen, Laufzeile. Zahlen in `tram_balance.gd` (`BOARD_*`).
+Daneben steht an jedem Bahnsteig ein rotes Stationsschild (`tram_signs.gd`, `SIGN_*`) mit Name, Linie und Weg; die Wege stammen aus dem Netzplan
+(`SIGN_WAY`). Es wird beim Start gebaut, die Welt muss dafür nicht neu gebaut werden. Prüfung: `check_stops --nur=tafeln,schilder`, Bilder:
+`shot_stops.gd --blicke=nah,schild`. Logos, Fahrplantexte und Werbung von den Fotos bleiben draußen.
+
+## Stau am Platz (23.12.2026)
+
+Wartet eine Bahn vor Leuten, klingelt sie und schickt das Ereignis `horn` (`who = "tram"`), dann gehen sie zur Seite. Wer am Übergang wartet und dabei
+im Lichtraum steht (`in_clearance`, `WAIT_CLEAR`), geht einen Schritt zurück: Sonst hielt die Bahn für ihn, er wartete auf die Bahn, und dahinter
+stand der ganze Platz (bis zu 33 % der Autos, jetzt unter 1 %).

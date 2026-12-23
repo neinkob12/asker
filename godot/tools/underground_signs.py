@@ -94,7 +94,7 @@ def net_plan(d, w, h, _):
     d.rectangle((0, 0, w, h * 0.1), fill=BLUE)
     text(d, (w / 2, h * 0.05), "Liniennetz", font("sans", int(h * 0.055)), WHITE)
     lines = [((222, 150, 30), [(0.84, 0.5), (0.84, 0.86)], ["", "Schönhauser Straße"]),
-             ((40, 120, 62), [(0.08, 0.26), (0.28, 0.38), (0.5, 0.5), (0.84, 0.5)], ["Eifelplatz", "Ulrepforte", "", "Ubierring"]),
+             ((40, 120, 62), [(0.08, 0.26), (0.28, 0.38), (0.5, 0.5), (0.84, 0.5)], ["Eifelstraße", "Ulrepforte", "", "Ubierring"]),
              ((196, 44, 40), [(0.5, 0.2), (0.5, 0.35), (0.5, 0.5), (0.5, 0.7)], ["Severinstraße", "Kartäuserhof", "Chlodwigplatz", "Bonner Wall"])]
     for c, pts, names in lines:
         q = [(x * w, y * h) for x, y in pts]

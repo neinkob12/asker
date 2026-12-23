@@ -76,23 +76,39 @@ const LINES := [
 	["16", "Niehl", "Bad Godesberg"],
 ]
 const STOP_NAME := "Chlodwigplatz"
-const STOP_NAMES := ["Chlodwigplatz", "Ulrepforte", "Eifelplatz", "Barbarossaplatz", "Heinrich-Lübke-Ufer", "Schönhauser Straße", "Ubierring"]   # weitere Halte, falls die Welt keine Namen liefert
+const STOP_NAMES := ["Chlodwigplatz", "Ulrepforte", "Eifelstraße", "Barbarossaplatz", "Heinrich-Lübke-Ufer", "Schönhauser Straße", "Ubierring"]   # weitere Halte, falls die Welt keine Namen liefert
 const BOARD_EVERY := 1.0
 const STAIR_NOSE := 0.3               # so weit vor der untersten Stufe beginnt die Schräge über den Stufen (Tiefe einer Stufe)
-const BOARD_ROWS := 3
+const BOARD_ROWS := 4
 # --- Abfahrtstafeln (tram_boards.gd). Maße in Metern, gemessen ab der Oberkante des Bahnsteigs
-const BOARD_SIZE := Vector3(2.2, 0.8, 0.22)      # Gehäuse: quer zum Gleis, hoch, dick
+const BOARD_SIZE := Vector3(2.2, 1.04, 0.18)      # Gehäuse: quer zum Gleis, hoch, dick
 const BOARD_HEIGHT := 2.95            # Mitte des Gehäuses: darunter bleiben 2,5 m frei
 const BOARD_SHIFT := 0.15             # Mitte des Gehäuses vom Mast aus zum Gleis hin (Rand bleibt 40 cm neben der Bahn)
 const BOARD_FONT := "res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf"
 const BOARD_FONT_SIZE := 72
-const BOARD_LETTER := 0.205           # Schriftgröße: Großbuchstaben 14 cm hoch
-const BOARD_LINE_SPACING := -8.0
-const BOARD_DEST_AT := 0.28           # hier beginnt das Ziel (hinter der Liniennummer)
-const BOARD_COLOR := Color(1.0, 0.82, 0.08)
+const BOARD_LETTER := 0.165           # Schriftgröße: Großbuchstaben 11 cm hoch
+const BOARD_HEAD := 0.14              # Kopfzeile (Tag, Uhr), Zeile einer Bahn und Laufzeile (m)
+const BOARD_ROW := 0.168
+const BOARD_FOOT := 0.14
+const BOARD_BAND := [Color(0.012, 0.03, 0.30), Color(0.05, 0.13, 0.62)]      # Streifen der Zeilen im Wechsel, Kopf und Fuß dunkel
+const BOARD_CHIP := 0.24              # weißes Feld der Liniennummer
+const BOARD_LINE_COLOR := Color(0.02, 0.03, 0.10)
+const BOARD_NEWS := "Bitte beim Einsteigen auf den Spalt achten  +++  Nachts fahren die Bahnen seltener  +++  Tickets am roten Automaten  +++  "
+const BOARD_NEWS_WIDTH := 46          # so viele Zeichen der Laufzeile sind zu sehen
+const BOARD_DEST_AT := 0.29           # hier beginnt das Ziel (hinter der Liniennummer)
+const BOARD_COLOR := Color(0.96, 0.97, 1.0)
 const BOARD_NIGHT_GAIN := 1.5         # nachts so viel heller
 const BOARD_RANGE := 70.0             # weiter weg: keine Schrift, keine Rechnung
 const BOARD_CASE_RANGE := 220.0
+# Stationsschild am Bahnsteig (tram_signs.gd): rot mit weißem Rand, darunter die Linie und ihr Weg
+const SIGN_BACK := 14.1               # so weit hinter dem Mast der Abfahrtstafel
+const SIGN_SIZE := Vector2(1.6, 0.42)
+const SIGN_TOP := 2.35                # Oberkante über dem Bahnsteig
+const SIGN_STRIP := 0.2
+const SIGN_RED := Color(0.66, 0.05, 0.06)
+const SIGN_RANGE := 60.0
+## Weg der ersten Linie je Richtung (Gleis 0 und 1); der Halt selbst fällt weg.
+const SIGN_WAY := [["Eifelstraße", "Barbarossaplatz", "Rudolfplatz", "Friesenplatz", "Ebertplatz", "Nippes", "Chorweiler"], ["Chlodwigplatz", "Ubierring", "Schönhauser Straße", "Rodenkirchen", "Wesseling", "Bad Godesberg"]]
 const BOARD_NOW := 30.0               # Sekunden: ab hier steht „Sofort“
 
 # --- Klänge (tools/build_tram_audio.py → assets/audio/tram/)

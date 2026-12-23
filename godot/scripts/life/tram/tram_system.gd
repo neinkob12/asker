@@ -16,6 +16,7 @@ const Track = preload("res://scripts/life/tram/tram_track.gd")
 const View = preload("res://scripts/life/tram/tram_view.gd")
 const Passengers = preload("res://scripts/life/tram/tram_passengers.gd")
 const Boards = preload("res://scripts/life/tram/tram_boards.gd")
+const Signs = preload("res://scripts/life/tram/tram_signs.gd")
 const TB = preload("res://scripts/life/transit/transit_balance.gd")
 const Models = preload("res://scripts/life/transit/transit_models.gd")
 
@@ -25,6 +26,7 @@ var scan_enabled := true                # Hindernis-Abfragen (Prüfskripte schal
 var sim
 var rails: Array = []                   # Gleise (tram_track.gd)
 var views := {}                         # Zug-Kennung -> View
+var sign_view: Node3D                   # rote Stationsschilder (tram_signs.gd)
 var boards: Array = []                  # Tafeln je Bahnsteig: {node, faces, track, stop, …} (tram_boards.gd)
 var board_view
 var stats := {"steps": 0, "cost_us": 0, "cost_max_us": 0, "scans": 0, "scan_cost_us": 0, "pushes": 0, "bells": 0}
@@ -133,6 +135,10 @@ func _build_boards() -> void:
 	var stops: Dictionary = game.world.placement.get("stops", {})
 	board_view.setup(stops.get("displays", []), rails)
 	boards = board_view.boards
+	sign_view = Signs.new()
+	sign_view.name = "Stationsschilder"
+	add_child(sign_view)
+	sign_view.setup(boards, stop_name)
 	if not (stops.get("displays", []) as Array).is_empty():
 		Boards.build_stair_ramps(self, stops.get("stairs", []), WorldBuilder.CURB, float(stops["displays"][0][4]))
 
@@ -537,7 +543,12 @@ func _update_boards() -> void:
 	for i in rails.size():
 		last_board_rows[i] = _board_rows(i, rails[i].main_stop)
 	var cam := get_viewport().get_camera_3d()
-	board_view.refresh(cam.global_position if cam != null else game.player.global_position, _board_rows, _night_amount())
+	board_view.refresh(cam.global_position if cam != null else game.player.global_position, _board_rows, _night_amount(), _clock_text())
+
+
+func _clock_text() -> String:
+	var m := floori(GameState.hour * 60.0)
+	return "%s   %02d:%02d Uhr" % [GameState.weekday_text(), floori(m / 60.0) % 24, m % 60]
 
 
 ## Wenden am Kartenrand (Auftrag 56, nur unter der Abblende von `TransitRide`): Der Zug kommt auf dem Gleis zurück, dessen Anfang seinem
