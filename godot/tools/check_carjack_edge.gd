@@ -289,10 +289,11 @@ func _full() -> void:
 	cj.forced_type = ""
 	EV.send("vehicle_entered", {"vehicle": fake, "source": "parked", "first_time": true, "info": {}})
 	await frames(2)
-	var n_after_first: int = cj.cases.size()
+	var mine := func() -> int: return cj.cases.filter(func(c) -> bool: return c.driver == witness).size()      # andere Leute in der Nähe dürfen auch Zeugen sein
+	var n_after_first: int = mine.call()
 	EV.send("vehicle_entered", {"vehicle": fake, "source": "parked", "first_time": true, "info": {}})
 	await frames(2)
-	ok(n_after_first <= 1 and cj.cases.size() == n_after_first, "derselbe Zeuge bekommt keinen zweiten Fall (%d)" % cj.cases.size())
+	ok(n_after_first <= 1 and mine.call() == n_after_first, "derselbe Zeuge bekommt keinen zweiten Fall (%d)" % mine.call())
 	cj._abort_all()
 	ok(not _stuck(witness), "nach dem Abbruch ist der Zeuge nicht im Zielen oder Bedrohen hängen geblieben")
 	fake.queue_free()

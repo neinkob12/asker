@@ -62,7 +62,7 @@ const PREDICT_EVERY := 0.5
 const COUPLER_GAP := 0.5              # Lücke zwischen den beiden gekuppelten Wagen
 const WAGONS := 2                     # Wagen je Zug (Führerstand, Mittelteil, Führerstand)
 const BOGIE_FRAC := 0.30              # Drehgestell-Abstand von der Mitte eines Teils, Anteil seiner Länge
-const BODY_HEIGHT := 3.4              # Höhe des Kollisionskastens
+const BODY_HEIGHT := 3.7              # Höhe des Kollisionskastens
 const RIDE_DROP := 0.025              # Modell-Unterkante liegt so viel unter dem Schienenkopf (Spurkranz, wie die stehende Bahn)
 const NEAR_LOD := 45.0                # weiter weg vom Spieler: grobes Modell
 const LIGHT_RANGE := 160.0            # Scheinwerfer nur so nah am Spieler
@@ -74,9 +74,23 @@ const LINES := [
 ]
 const STOP_NAME := "Südtor"
 const STOP_NAMES := ["Südtor", "Torwall", "Brückenplatz", "Alter Hafen", "Rheinpark", "Ziegelei", "Volksgartenring"]   # weitere Halte, falls die Welt keine Namen liefert (erfunden)
-const BOARD_PREFIX := "5  Südtor"     # so beginnt der Text der Abfahrtstafel der Welt (world_builder.gd, BOARD_TEXT["screen"])
 const BOARD_EVERY := 1.0
-const BOARD_ROWS := 2
+const STAIR_NOSE := 0.3               # so weit vor der untersten Stufe beginnt die Schräge über den Stufen (Tiefe einer Stufe)
+const BOARD_ROWS := 3
+# --- Abfahrtstafeln (tram_boards.gd). Maße in Metern, gemessen ab der Oberkante des Bahnsteigs
+const BOARD_SIZE := Vector3(2.2, 0.8, 0.22)      # Gehäuse: quer zum Gleis, hoch, dick
+const BOARD_HEIGHT := 2.95            # Mitte des Gehäuses: darunter bleiben 2,5 m frei
+const BOARD_SHIFT := 0.15             # Mitte des Gehäuses vom Mast aus zum Gleis hin (Rand bleibt 40 cm neben der Bahn)
+const BOARD_FONT := "res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf"
+const BOARD_FONT_SIZE := 72
+const BOARD_LETTER := 0.205           # Schriftgröße: Großbuchstaben 14 cm hoch
+const BOARD_LINE_SPACING := -8.0
+const BOARD_DEST_AT := 0.28           # hier beginnt das Ziel (hinter der Liniennummer)
+const BOARD_COLOR := Color(1.0, 0.82, 0.08)
+const BOARD_NIGHT_GAIN := 1.5         # nachts so viel heller
+const BOARD_RANGE := 70.0             # weiter weg: keine Schrift, keine Rechnung
+const BOARD_CASE_RANGE := 220.0
+const BOARD_NOW := 30.0               # Sekunden: ab hier steht „Sofort“
 
 # --- Klänge (tools/build_tram_audio.py → assets/audio/tram/)
 const AUDIO_DIR := "res://assets/audio/tram/"

@@ -60,6 +60,7 @@ var _team_serial := 0
 var reserve: FigureReserve                 # Auftrag 56: fertig gebaute Beamte (auch die Fahndung holt ihre Sanitäter hier)
 var _order_turn := 0.0                     # Verfolgung: Beamte bekommen ihre Aufträge reihum
 var _order_i := 0
+var cabin: Node = null                     # `ride_stop.gd` (Fahndung, Auftrag 63): der Spieler sitzt in Bus oder Bahn
 static var sight_rays := 0                 # Sichtstrahlen insgesamt (Prüfung `check_perf_police`)
 var _follow_last := {}                     # Begleiter (Instanz-ID) -> Lage beim letzten Takt (Fortschritt beim Folgen)
 var _follow_stuck := {}                    # Begleiter -> Sekunden ohne Fortschritt
@@ -349,6 +350,8 @@ func end_chase() -> void:
 ## läuft ein Alarm, zur Ladentür.
 func _chase_point() -> Vector3:
 	var p := _player_pos()
+	if cabin != null and cabin.active():
+		return cabin.chase_point()
 	if alarm_left > 0.0:
 		var near := NavPoints.closest_any(nav_map, p)
 		if near.distance_to(p) > 25.0:
@@ -384,6 +387,10 @@ func _chase_orders_by_turn(delta: float) -> void:
 func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 	if not _active(o):
 		return
+	if cabin != null and cabin.active():
+		if not o.has_meta("block"):
+			cabin.order(o)                    # Auftrag 63: Er sitzt in Bus oder Bahn, niemand stellt sich davor
+		return
 	if o.has_meta("line"):
 		_hold_line(o, p, hostile)
 		return
@@ -411,9 +418,11 @@ func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 func _hold_line(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 	var at: Vector3 = o.get_meta("line")
 	var off := Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length()
-	if off > 0.7 and not (o.state == Pedestrian.State.STAND and off < 1.4):
+	if off > 0.7 and not (o.state == Pedestrian.State.STAND and off < 1.0):
 		if o.state != Pedestrian.State.ORDER or o.order_target.distance_to(at) > 0.5:
 			o.go_to(at, 2.6)
+		if off < 3.0 and o.speed_now < 0.2:
+			_clear_place(o, at)
 		return
 	if hostile and not o.has_meta("shield") and _can_shoot(o, p):
 		o.aim_at(p)
@@ -422,6 +431,27 @@ func _hold_line(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 		o.stand_still(false)
 	o.look_yaw = o.yaw_to(p)
 	o.stand_yaw = o.look_yaw
+
+
+## Auftrag 63: Auf seinem Platz steht jemand (Passant, der gaffte oder sich duckte), der Beamte wartete daneben und die Linie blieb
+## krumm. Er schickt ihn weg und drückt sich an ihm vorbei.
+func _clear_place(o: Pedestrian, at: Vector3) -> void:
+	var tries := int(o.get_meta("line_tries", 0)) + 1
+	o.set_meta("line_tries", tries)
+	if tries > 5 and Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length() < 2.5:
+		o.set_meta("line", o.global_position)       # etwas Festes steht im Weg (Auslage, Tisch): dann hält er dort, wo er steht
+		return
+	o.no_avoid_left = 1.0
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var q := n as Pedestrian
+		if q == null or q == o or q.role == "officer" or q.role == "customer" or q.has_meta("keep_live") or not q.on_feet():
+			continue
+		if Vector2(q.global_position.x - at.x, q.global_position.z - at.z).length() > 1.0 or q.state == Pedestrian.State.ORDER:
+			continue
+		var away := at - o.global_position
+		away.y = 0.0
+		away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
+		q.go_to(NavPoints.closest_any(nav_map, at + away.rotated(Vector3.UP, 0.7) * 5.0), 2.4)
 
 
 ## Der nächste Punkt im Abstand `KEEP_DISTANCE` vom Spieler, auf der Seite, auf der der Beamte steht (flach gemessen). Gibt
@@ -611,6 +641,8 @@ func _tick_chase(delta: float) -> void:
 	_chase_orders_by_turn(delta)
 	# Festnahme: nah genug, flach gemessen
 	var p := _player_pos()
+	if cabin != null and cabin.active():
+		return                                # durch die Wagenwand wird niemand festgenommen und nicht geschossen (Auftrag 63)
 	if is_hostile():
 		_tick_fire(delta, p)
 	for o in all_cops():
@@ -628,7 +660,7 @@ func _tick_chase(delta: float) -> void:
 
 func _evaluate(dt: float) -> void:
 	var p := _player_pos()
-	var seen := seen_by_any(p) != null
+	var seen: bool = cabin.seen() if cabin != null and cabin.active() else seen_by_any(p) != null
 	last_seen = seen
 	var armed := player_armed()
 	if chasing and armed:
@@ -810,7 +842,7 @@ func add_officer_at(pos: Vector3, hold := false, limit := 99, kind := "beamter")
 ## Fahndung (Auftrag 56): Dieser Beamte steigt wieder in seinen Wagen; ab hier gibt ihm die Streife keine Aufträge mehr.
 func let_go(o: Pedestrian) -> void:
 	reinforcements.erase(o)
-	for m in ["block", "line"]:
+	for m in ["block", "line", "line_tries"]:
 		if o.has_meta(m):
 			o.remove_meta(m)
 

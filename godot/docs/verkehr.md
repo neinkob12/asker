@@ -33,7 +33,7 @@ Portiert aus dem Browser-Ableger (`src/game3d/life/lanes.ts`, `curves.ts`, `road
 
 * Jede Straße wird in Fahrspuren zerlegt, die mittig in der **freien** Fahrbahn liegen (Breite minus Parkstreifen). Geprüft
   wird gegen die echten parkenden Autos (`placement["cars"]`); die Ausgabe nennt die Zahl der Verstöße (soll 0 sein).
-* Kreuzungen sind **Bögen** (`kind: "junction"`) mit stetiger Krümmung. Jeder Bogen kennt `conflicts` (Bögen, die sich
+* Kreuzungen sind **Bögen** (`kind: "junction"`) mit weicher Krümmung (Auftrag 63, `tools/lane_curves.py`, siehe unten „Fahrweise“). Jeder Bogen kennt `conflicts` (Bögen, die sich
   kreuzen, im Maß eines Pkw), `conflicts_big` (dasselbe mit der Standfläche eines Busses, 12 m × 2,9 m), `yield_to`
   (wer Vorfahrt hat) und `prio` (Kreisel 10, Einfahrt in den Kreisel 1, sonst nach Straßenklasse).
 * Vorrang: Kreisel vor Einfahrt, Hauptstraße vor Nebenstraße, sonst rechts vor links; Linksabbieger weicht dem Gegenverkehr.
@@ -97,7 +97,8 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
 | `traffic_driver_out` | Fahrer ist ausgestiegen: `{driver, pos, model, vehicle_id, seed, rammed, held, claimed, xf}`; setzt ein Zuhörer `claimed`, entscheidet er über das Verhalten (System `carjack`, `autoraub.md`) |
 | `traffic_rammed` | Spielerauto hat Verkehr gerammt: `{vehicle_kind, speed}` |
 | `traffic_hit_player` | Fahrzeug hat den Spieler getroffen: `{vehicle_kind, speed, damage}` |
-| `traffic_honk` | ein Fahrzeug hupt: `{vehicle_kind}` |
+| `traffic_honk` | ein Fahrzeug im Verkehr hupt: `{vehicle_kind}` |
+| `horn` | irgendjemand hupt, auch der Spieler: `{pos, dir, hl, hw, speed, who: "player"/"traffic"/"bus", id}`; wer es selbst sendet, bekommt dieselbe Wirkung (Auftrag 63) |
 | Gruppe `traffic_vehicles` | alle Körper (Ebene 4), Eigenschaft `speed` |
 | Abschnitt `traffic` | nur Zähler (`driver_out`, `rammed`, `run_over`, `honks`); der Verkehr selbst ergibt sich neu |
 
@@ -250,3 +251,44 @@ Bild: `tools/shot_firetruck.gd`.
 - **Seitenlage:** `home_lat(v)` ist die Ruhelage in der Spur (Räder rechts, Busse nach `_kerb` an den Bordstein), `_lat_aim(v)` das Ziel mit Ausweichen.
 - **Stehen gelassene Autos** des Spielers sind Hindernisse (`CAR_RANGE`), der Verkehr fährt vorbei.
 - **Kreuzungen:** `EM_PATIENCE` und `EM_DEFER_STILL` verhindern, dass Streife und Querverkehr aufeinander warten.
+
+## Fahrweise (Auftrag 63)
+
+Rückmeldung nach dem Probespielen: eckige Kurven, Autos springen rechts auf die Spur, zu langsam in Kurven. Nachgestellt mit
+`tools/check_driving.gd`, das jede Lage im Bild misst (`--seed=7`, `--messen` nur Zahlen, `--top=5` die schlimmsten Stellen):
+
+| Pkw, 99,9 % aller Schritte | vorher | jetzt |
+|---|---|---|
+| Gierruck (Änderung der Drehgeschwindigkeit, rad/s²) | rund 32 | 4,3 bis 4,6 |
+| Querbeschleunigung (m/s²) | rund 5,2 | rund 2,7 |
+| Hinterachse rutscht seitlich weg (Schräglauf, 99 %) | 21 bis 23° | 0,9° |
+| seitliche Sprünge über 4 cm je Schritt (drei Läufe) | 8, 0, 0 | 0, 0, 0 |
+| Tempo beim Abbiegen (Mitte) | 12 km/h | 16 km/h |
+
+* **Bögen** (`lane_curves.py`): Ausgleichsrechnung mit möglichst gleichmäßiger Krümmung, die Karosserie bleibt von Bordstein und parkenden
+  Autos weg. Mehr als 3 bis 5 m Radius gibt es an vielen Ecken nicht, dafür sind die Straßen zu schmal. Fünf spitze Abzweige, an deren
+  Ende ein Lieferwagen in einem Parker gestanden hätte, fallen weg (`drop_tight`).
+* **Hinterachse** (`TrafficSim._roll`): Die Mitte folgt der Spur, die Hinterachse läuft nach. Im Stand dreht sich nichts mehr.
+* **Seitlich** (`_shift`): Der Versatz zur Spurmitte hat eine eigene Geschwindigkeit mit Grenze (`LAT_SLOPE`, `LAT_ACCEL`). Der Sprung
+  nach rechts kam vom Entklemmen, das Wagen um 15 cm auf einmal versetzte; jetzt sind es 1,2 cm je Schritt (`EASE_OFF`).
+* **Tempo** (`TrafficNet.profile_at`): Aus der Querbeschleunigung (`LATERAL_ACCEL` 2,5) und dem Bremsweg ist je Spur ein Tempoprofil
+  vorgerechnet (Bus, Auto, Einsatzwagen). Die Wagen bremsen spät und gleichmäßig und beschleunigen im Bogen schon wieder.
+* **Reihum** (`_someone_waits_longer`): Wer an einer kreuzenden Linie länger als `TURN_PATIENCE` steht, kommt zuerst dran.
+
+Grenzen: Klemmen sich mehrere Busse, löst das wie bisher erst das Aufräumen außer Sicht. In `check_chase` (`--only=stand`) steht eine Streife am
+Stück bis zu 105 s (vorher bis 120 s, erlaubt sind 75), diese eine Prüfung war schon vorher rot.
+
+## Hupe (Auftrag 63)
+
+**B** hupt im eigenen Auto, auf dem Motorrad und dem Moped (auf dem Fahrrad klingelt dieselbe Taste), gehalten wiederholt es sich. `TrafficHorn`
+(`traffic_horn.gd`) hört auf das Ereignis `horn` und wirkt bei Spieler, Verkehr und Bus gleich:
+
+* Leute im Weg des Wagens zucken zusammen und gehen nach 0,1 bis 0,5 s zur näheren freien Seite, möglichst auf den Gehweg und nicht gegen
+  ein parkendes Auto (`Pedestrian.make_way`), danach gehen sie weiter. Wer schon quert oder ein Ziel hat, geht schneller. Wer daneben
+  steht, erschrickt nur; Beamte, Händler und Verkäufer bleiben stehen.
+* Autos davor (`TrafficSim.hear_horn`) reagieren nach 0,3 bis 0,9 s: aufrücken, rechts halten, etwas schneller, früher in die Lücke,
+  nach einem Schreck wieder losfahren. Wer dem Hupenden entgegen steht, setzt bis zu 3,5 m zurück. An einem Bus an der Haltestelle ändert es nichts.
+* Beim Spieler schimpft manchmal jemand (`FeelLines.REMARKS["horn"]`, `FeelBalance.HORN_SCOLD`).
+
+Prüfung `check_horn` (mit `-- --stumm` dieselben Szenen ohne Hupe: alle bleiben stehen). Bilder: `tools/film_traffic.gd`
+(`--szene=kurve`, `--szene=hupe`).

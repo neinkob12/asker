@@ -192,10 +192,14 @@ func part_real_traffic() -> void:
 		return
 	await frames(120)
 	var v = null
-	for c in traffic.sim.vehicles:
-		if c.kind == "car" and c.state == "drive" and c.speed > 2.0 and c.pos.distance_to(Vector2(main.player_pos().x, main.player_pos().z)) < 70.0:
-			v = c
+	for k in 40:                                  # an der Ampel steht gerade vielleicht alles: bis zu 20 s warten
+		for c in traffic.sim.vehicles:
+			if c.kind == "car" and c.state == "drive" and c.speed > 2.0 and c.pos.distance_to(Vector2(main.player_pos().x, main.player_pos().z)) < 70.0:
+				v = c
+				break
+		if v != null:
 			break
+		await frames(30)
 	ok(v != null, "ein fahrendes Auto im Verkehr gefunden")
 	if v == null:
 		return

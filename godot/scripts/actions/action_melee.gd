@@ -138,6 +138,7 @@ func _on_punch_hit(d: Dictionary) -> void:
 	var mult := ActionRules.punch_damage(1.0, pending_power, pending_third)
 	var extra := Balance.PUNCH_DAMAGE * sys.player.fist_mult * (mult - 1.0)
 	if extra > 0.0 and not ped.is_protected():
+		extra *= ped.fist_share()                    # wer sich wehrt, steckt mehr weg (Auftrag 63)
 		counts["bonus_damage"] = float(counts["bonus_damage"]) + extra
 		ped.health -= extra
 		if ped.health <= 0.0 and ped.state != Pedestrian.State.RAGDOLL and ped.state != Pedestrian.State.STAGGER:

@@ -10,6 +10,7 @@ extends Node
 ## `emergency_dispatched {kind, pos}`, `emergency_arrived {kind, pos}`, `ped_revived {ped}`.
 
 const B := preload("res://scripts/wanted/wanted_balance.gd")
+const RideStop := preload("res://scripts/wanted/ride_stop.gd")
 const TeamKit := preload("res://scripts/wanted/team_kit.gd")
 const SAVE_ID := "wanted"
 const DOWNED := [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
@@ -17,6 +18,7 @@ const DOWNED := [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State
 var game: Node
 var enabled := false
 var hud: WantedHud
+var ride_stop: Node = null                 # Polizei gegen Fahrgast in Bus und Bahn (Auftrag 63)
 var heat := 0.0                           # Fahndungswert (0 bis HEAT_MAX); die Stufe ergibt sich aus `STAR_AT`
 var level := 0
 var last_known := Vector3.ZERO            # wo der Täter zuletzt gesehen oder gemeldet wurde
@@ -66,6 +68,12 @@ func setup(g: Node) -> void:
 	if game.get("patrol") != null:
 		game.patrol.keep_fn = func() -> bool: return level > 0
 		_setup_reserve(game.patrol.reserve)
+		if B.RIDE_STOP_ENABLED:
+			ride_stop = RideStop.new()
+			ride_stop.name = "Fahrgast"
+			add_child(ride_stop)
+			ride_stop.setup(self)
+			game.patrol.cabin = ride_stop
 	Events.on("crime", _on_crime)
 	Events.on("carjack_police_called", _on_carjack_call)
 	Events.on("vehicle_entered", _on_vehicle_entered)
@@ -1117,12 +1125,62 @@ func _slide_door(v: TrafficVeh) -> Vector3:
 ## Platz Nummer `k` in der Linie des Einsatzzugs: quer zur Richtung auf den Täter, ein paar Meter vor dem Wagen. Steht er näher, rückt
 ## sie an den Wagen heran.
 func _line_point(u: Dictionary, v: TrafficVeh, k: int) -> Vector3:
+	if not B.TEAM_LINE_FREE:
+		return _line_raw(u, v, k, 0.0, 0.0)
+	if not u.has("line_pts"):
+		u["line_pts"] = _free_line(u, v)
+	return u["line_pts"][k]
+
+
+## Auftrag 63: Die Linie weicht aus, wenn Plätze in einem geparkten Auto, an einer Wand oder im Nichts liegen: erst seitlich, dann näher
+## zum Wagen hin. Es gewinnt die Lage mit den wenigsten versperrten Plätzen, bei Gleichstand die nächste an der gewünschten.
+func _free_line(u: Dictionary, v: TrafficVeh) -> Array:
+	var best: Array = []
+	var best_cost := INF
+	for back: float in [0.0, -1.5]:
+		for side: float in [0.0, 1.25, -1.25, 2.5, -2.5]:
+			var pts: Array = []
+			var cost := absf(side) * 0.1 + absf(back) * 0.12
+			for k in B.TEAM_SIZE:
+				var at := _line_raw(u, v, k, side, back)
+				if not _stand_free(at) or (k > 0 and (_flat(at, pts[k - 1]) < 0.8 or not _stand_free(pts[k - 1], at))):
+					cost += 10.0
+				pts.append(at)
+			if cost < best_cost:
+				best_cost = cost
+				best = pts
+			if best_cost < 10.0:
+				break                            # die nächste Lage ohne versperrten Platz reicht
+		if best_cost < 10.0:
+			break
+	# Wer zuerst aussteigt, geht auf den hintersten Platz: So muss niemand an einem vorbei, der schon steht
+	var door := _slide_door(v)
+	best.sort_custom(func(p: Vector3, q: Vector3) -> bool: return _flat(p, door) > _flat(q, door))
+	return best
+
+
+## Passt dort ein stehender Mensch hin, und mit `to` auch auf dem Weg dorthin? Auslagen und Tische vor den Läden stehen nicht im Wegenetz.
+func _stand_free(at: Vector3, to := Vector3.INF) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32
+	cap.height = 1.3
+	q.shape = cap
+	q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 1.0, 0.0))
+	q.collision_mask = 1 | 4
+	if to != Vector3.INF:
+		q.motion = to - at
+		return _patrol().get_world_3d().direct_space_state.cast_motion(q)[0] > 0.99
+	return _patrol().get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _line_raw(u: Dictionary, v: TrafficVeh, k: int, side: float, back: float) -> Vector3:
 	var to: Vector3 = u["line_to"]
 	var d := Vector2(to.x - v.pos.x, to.z - v.pos.y)
 	var dir := d.normalized() if d.length() > 0.5 else v.dir
 	var reach := absf(dir.dot(v.dir)) * v.hl + absf(dir.dot(TrafficNet.right_of(v.dir))) * v.hw
-	var p := v.pos + dir * clampf(d.length() - 4.0, reach + 1.2, reach + B.TEAM_LINE_AHEAD)
-	p += Vector2(-dir.y, dir.x) * (float(k) - float(B.TEAM_SIZE - 1) * 0.5) * B.TEAM_LINE_STEP
+	var p := v.pos + dir * clampf(d.length() - 4.0, reach + 1.2, maxf(reach + B.TEAM_LINE_AHEAD + back, reach + 1.2))
+	p += Vector2(-dir.y, dir.x) * ((float(k) - float(B.TEAM_SIZE - 1) * 0.5) * B.TEAM_LINE_STEP + side)
 	return _nav_point(Vector3(p.x, 0.0, p.y))
 
 
@@ -1556,6 +1614,8 @@ func _load(d: Dictionary) -> void:
 
 
 func _reset() -> void:
+	if ride_stop != null:
+		ride_stop.stop()
 	heat = 0.0
 	level = 0
 	description = {}

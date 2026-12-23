@@ -3,8 +3,10 @@
 Die zwei langen Gleise (Linien über 200 m) werden zuerst geglättet und gegeneinander ausgerichtet (`prepare_rails`): weiche Bögen
 statt Knicke, ein Gleisabstand, bei dem zwei Bahnen aneinander vorbeikommen, und Geraden an den Halten.
 An jedem Halt aus `STOPS` (Auftrag 56) bekommt jedes Gleis einen Bahnsteig rechts in Fahrtrichtung: 1,62 bis 3,42 m von der Achse,
-so lang wie der Zug (zwei gekuppelte Wagen) plus Auslauf, mit Rampen, weißer Kante und Leitstreifen am Gleis, Wartehäuschen aus
-Glas mit dem Rücken vom Gleis weg, Haltestellenschild, Abfahrtstafel, zwei roten Automaten und einem Geländer zur Straße.
+so lang wie der Zug (zwei gekuppelte Wagen) plus Auslauf, mit weißer Kante und Leitstreifen am Gleis, Wartehäuschen aus Glas mit
+dem Rücken vom Gleis weg, Haltestellenschild und zwei roten Automaten. Seit Auftrag 63 liegt die Kante gut einen halben Meter über dem
+Gleisbett: An den Enden führen flache Rampen hinauf, von hinten zwei Stufen, wo der Gehweg Platz lässt, sonst steht ein Geländer.
+Die Abfahrtstafel baut das Spiel selbst (scripts/life/tram/tram_boards.gd), hier wird nur ihr Platz frei gehalten (`displays`).
 Dazu Fahrdraht in 5,5 m (Stützpunkte der Gleislinie) und Masten alle 34 m rechts vom Gleis.
 
 Koordinaten hier: Daten (x nach Osten, y nach Norden); die Geometrie wird direkt in Godot-Koordinaten (x, hoch, z = -y) gebaut.
@@ -25,8 +27,14 @@ GAP = 0.085                  # Spalt zwischen Bahn und Bahnsteigkante (Soll 5 bi
 PLATFORM_FROM = round(TRAM_HALF + GAP, 3)   # Kante des Bahnsteigs von der Gleisachse: 1,62 m
 PLATFORM_TO = PLATFORM_FROM + 1.8           # Breite 1,8 m
 STRAIGHT_HALF = 46.0         # das Gleis wird 46 m vor und hinter dem Haltepunkt gerade gezogen (Zug 29 m, Bahnsteig 60 m)
-PLATFORM_TOP = 0.28          # Oberkante des Bahnsteigs über der Fahrbahn (Gehweg liegt bei 0,14)
-RAMP = 1.9
+PLATFORM_TOP = 0.60          # Oberkante des Bahnsteigs über der Fahrbahn (Gehweg 0,14): 0,585 m über dem Gleisbett (Auftrag 63);
+                             # die Bahn hat ihren Boden auf derselben Höhe (build_transit.py, LIFT)
+RAMP_MAX, RAMP_MIN = 4.6, 2.4               # Rampe an jedem Ende: 10 % Steigung, kürzer nur, wo der Gehweg endet
+STEPS, STEP_DEPTH = 2, 0.3                  # Stufen an der Rückseite (Steigung 15 cm)
+STEPS_ROOM = 0.3             # so viel Gehweg muss hinter der untersten Stufe frei bleiben
+SHELTER_SPAN = (-5.3, 3.2)   # von der Mitte des Bahnsteigs: hier stehen Automaten, Wartehäuschen und Plakat, also keine Stufen
+OPENINGS = (-21.0, -10.0, 10.0, 21.0)       # Bahnsteige mit Geländer: hier führen 3 m breite Stufen hindurch
+DISPLAY_AT, DISPLAY_OFF = 6.4, PLATFORM_TO - 0.22   # Mast der Abfahrtstafel: längs von der Mitte, quer von der Gleisachse
 WIRE_H = 5.5
 MAST_STEP = 34.0
 TRAIN_LENGTH = 9.4 + 0.55 + 8.6 + 0.55 + 9.4 + 0.5 + 9.4 + 0.55 + 8.6 + 0.55 + 9.4   # zwei gekuppelte Wagen, transit.ts
@@ -58,7 +66,6 @@ M = {
     "yellow": Material("yellow", (0.95, 0.74, 0.14, 1), roughness=0.5),
     "green": Material("green", (0.06, 0.4, 0.2, 1), roughness=0.6),
     "ad": Material("ad", (0.80, 0.72, 0.58, 1), roughness=0.5, emissive=(0.5, 0.45, 0.36)),
-    "screen": Material("screen", (0.03, 0.03, 0.03, 1), roughness=0.4, emissive=(0.22, 0.14, 0.03)),
     "ticket": Material("ticket", (0.36, 0.05, 0.045, 1), roughness=0.7),
     "dark": Material("dark", (0.05, 0.055, 0.06, 1), roughness=0.35),
     "guide": Material("guide", (0.86, 0.85, 0.81, 1), roughness=0.85),
@@ -216,7 +223,7 @@ def straighten_stop(roads):
     return out
 
 
-def build_platform(line, stop, plat, furn, glass, info):
+def build_platform(line, stop, walk, plat, furn, glass, info):
     """Ein Bahnsteig mit Ausstattung am Gleis `line` beim Halt `stop` (Eintrag aus STOPS)."""
     frm, to, mid_s = stop_span(line, stop["at"])
     info["names"].append(stop["name"])
@@ -257,37 +264,109 @@ def build_platform(line, stop, plat, furn, glass, info):
     band("slab", PLATFORM_FROM + 0.22, PLATFORM_FROM + 0.56, PLATFORM_TOP + 0.006)
     for k in range(4):
         band("guide", PLATFORM_FROM + 0.58 + k * 0.075, PLATFORM_FROM + 0.62 + k * 0.075, PLATFORM_TOP + 0.012)
-    # Geländer zur Straße: Pfosten alle 2 m, Handlauf und Knieleiste
-    if stop["rail"]:
-        off = PLATFORM_TO - 0.05
-        posts = max(2, int(round((to - frm) / 2.0)))
-        for k in range(posts + 1):
-            px_, py_ = side(frm + (to - frm) * k / posts, off)
-            furn.tube(M["steel"], g(px_, py_, PLATFORM_TOP), g(px_, py_, PLATFORM_TOP + 1.05), 0.025, 5)
-        for h in (0.5, 1.05):
-            furn.tube(M["steel"], g(*side(frm, off), PLATFORM_TOP + h), g(*side(to, off), PLATFORM_TOP + h), 0.025, 5)
-    # Rampen: Länge RAMP, von der Platte auf die Fahrbahn
+    # Sichtkante: heller Streifen oben an der Gleiswand, darunter liegt das Gleisbett gut einen halben Meter tiefer
+    for k in range(len(ss) - 1):
+        x, y, dx, dy = at(line, ss[k])
+        e0, e1 = side(ss[k], PLATFORM_FROM - 0.004), side(ss[k + 1], PLATFORM_FROM - 0.004)
+        quad_facing(plat, M["edge"], g(*e0, PLATFORM_TOP - 0.1), g(*e1, PLATFORM_TOP - 0.1), g(*e1, PLATFORM_TOP + 0.008),
+                    g(*e0, PLATFORM_TOP + 0.008), (-dy, 0, -dx))
+
+    def quad_poly(s0, s1, o0, o1):
+        return Polygon([side(s0, o0), side(s1, o0), side(s1, o1), side(s0, o1)])
+
+    def strip_poly(s0, s1, o0, o1):
+        n = max(2, int(abs(s1 - s0)) + 1)
+        return Polygon([side(q, o0) for q in np.linspace(s0, s1, n)] + [side(q, o1) for q in np.linspace(s1, s0, n)]).buffer(0)
+    ground = walk.buffer(0.03)
+    flat = lambda poly: [round(v, 2) for p in poly.exterior.coords for v in p]
+    info["platforms"].append(flat(strip_poly(frm, to, PLATFORM_FROM, PLATFORM_TO)))
+    # --- Rückseite: Stufen, wo der Gehweg breit genug ist, sonst Geländer
+    deep = PLATFORM_TO + STEPS * STEP_DEPTH
+    room = [ground.contains(quad_poly(ss[k], ss[k + 1], PLATFORM_TO + 0.05, deep + STEPS_ROOM)) for k in range(len(ss) - 1)]
+    keep = [not (ss[k + 1] > mid_s + SHELTER_SPAN[0] and ss[k] < mid_s + SHELTER_SPAN[1]) for k in range(len(ss) - 1)]
+    open_ = [r_ and k_ for r_, k_ in zip(room, keep)]
+    if stop["rail"]:                                   # nur Durchlässe von drei Metern, verschoben bis zu einem freien Stück
+        want = [False] * len(open_)
+        for o in OPENINGS:
+            c = int(round(mid_s + o - frm)) - 1
+            for d in (0, 1, -1, 2, -2, 3, -3, 4, -4):
+                if 0 <= c + d and c + d + 3 <= len(open_) and all(open_[c + d:c + d + 3]):
+                    want[c + d:c + d + 3] = [True] * 3
+                    break
+        open_ = want
+    runs, k = [], 0
+    while k < len(open_):
+        j = k
+        while j < len(open_) and open_[j] == open_[k]:
+            j += 1
+        runs.append([open_[k] and j - k >= 2, k, j])
+        k = j
+    rise = (PLATFORM_TOP - CURB) / (STEPS + 1)
+    for stairs, i, j in runs:
+        s0, s1 = ss[i], ss[j]
+        if stairs:
+            for n_s in range(STEPS):
+                h = PLATFORM_TOP - rise * (n_s + 1)
+                o0, o1 = PLATFORM_TO + STEP_DEPTH * n_s, PLATFORM_TO + STEP_DEPTH * (n_s + 1)
+                for q in range(i, j):
+                    x, y, dx, dy = at(line, ss[q])
+                    a0, a1, b0, b1 = side(ss[q], o0), side(ss[q + 1], o0), side(ss[q], o1), side(ss[q + 1], o1)
+                    quad_facing(plat, M["concrete"], g(*a0, h), g(*a1, h), g(*b1, h), g(*b0, h), (0, 1, 0))
+                    quad_facing(plat, M["concrete"], g(*b0, 0.0), g(*b1, 0.0), g(*b1, h), g(*b0, h), (dy, 0, dx))
+                    c0, c1 = side(ss[q], o1 - 0.05), side(ss[q + 1], o1 - 0.05)      # helle Stufenkante
+                    quad_facing(plat, M["edge"], g(*c0, h + 0.006), g(*c1, h + 0.006), g(*b1, h + 0.006), g(*b0, h + 0.006), (0, 1, 0))
+                for q, sg in ((i, -1), (j, 1)):        # Wangen
+                    x, y, dx, dy = at(line, ss[q])
+                    p0, p1 = side(ss[q], o0), side(ss[q], o1)
+                    quad_facing(plat, M["concrete"], g(*p0, 0.0), g(*p1, 0.0), g(*p1, h), g(*p0, h), (dx * sg, 0, -dy * sg))
+            for q in range(i, j):                      # obere Kante des Bahnsteigs an den Stufen
+                c0, c1, b0, b1 = side(ss[q], PLATFORM_TO - 0.05), side(ss[q + 1], PLATFORM_TO - 0.05), side(ss[q], PLATFORM_TO), side(ss[q + 1], PLATFORM_TO)
+                quad_facing(plat, M["edge"], g(*c0, PLATFORM_TOP + 0.006), g(*c1, PLATFORM_TOP + 0.006), g(*b1, PLATFORM_TOP + 0.006), g(*b0, PLATFORM_TOP + 0.006), (0, 1, 0))
+            info["aprons"].append(flat(strip_poly(s0, s1, PLATFORM_TO, deep)))
+            info["stairs"].append([round(v, 2) for v in (*side((s0 + s1) / 2, PLATFORM_TO), *side((s0 + s1) / 2, deep), s1 - s0)])
+        else:                                          # Geländer: Pfosten höchstens alle 2 m, Handlauf und Knieleiste
+            off = PLATFORM_TO - 0.05
+            posts = max(1, math.ceil((s1 - s0) / 2.0))
+            for q in range(posts + 1):
+                px_, py_ = side(s0 + (s1 - s0) * q / posts, off)
+                furn.tube(M["steel"], g(px_, py_, PLATFORM_TOP), g(px_, py_, PLATFORM_TOP + 1.05), 0.025, 5)
+            for h in (0.5, 1.05):
+                furn.tube(M["steel"], g(*side(s0, off), PLATFORM_TOP + h), g(*side(s1, off), PLATFORM_TOP + h), 0.025, 5)
+    # --- Rampen: so lang, wie der Gehweg reicht, von der Platte auf den Gehweg
+    ramps = []
     for end_s, direction in ((frm, -1), (to, 1)):
+        reach = RAMP_MAX
+        while reach > RAMP_MIN and not ground.contains(strip_poly(end_s, end_s + direction * (reach + 0.4), PLATFORM_FROM + 0.05, PLATFORM_TO - 0.05)):
+            reach -= 0.2
+        foot = Point(*side(end_s + direction * (reach + 0.1), (PLATFORM_FROM + PLATFORM_TO) / 2))
+        low = CURB if ground.contains(foot) else 0.0
+        ramps.append((round(reach, 1), low))
         n_r = 6
         for k in range(n_r):
             f0, f1 = k / n_r, (k + 1) / n_r
-            h0 = PLATFORM_TOP * (1 - f0)
-            h1 = PLATFORM_TOP * (1 - f1)
-            s0 = end_s + direction * RAMP * f0
-            s1 = end_s + direction * RAMP * f1
+            h0, h1 = PLATFORM_TOP + (low - PLATFORM_TOP) * f0, PLATFORM_TOP + (low - PLATFORM_TOP) * f1
+            s0, s1 = end_s + direction * reach * f0, end_s + direction * reach * f1
             a0, a1 = side(s0, PLATFORM_FROM), side(s1, PLATFORM_FROM)
             b0, b1 = side(s0, PLATFORM_TO), side(s1, PLATFORM_TO)
             quad_facing(plat, M["concrete"], g(*a0, h0), g(*a1, h1), g(*b1, h1), g(*b0, h0), (0, 1, 0))
             for p0, p1, sgn in ((a0, a1, -1), (b0, b1, 1)):
                 x, y, dx, dy = at(line, s0)
-                quad_facing(plat, M["concrete"], g(*p0, 0.0), g(*p1, 0.0), g(*p1, h1), g(*p0, h0),
-                            (dy * sgn, 0, dx * sgn))
-        # Stirnseite am Ende der Platte (nur bei Rampe sichtbar von unten: weglassen)
-    s_lo, s_hi = frm - RAMP, to + RAMP
-    poly_pts = [side(s, PLATFORM_FROM) for s in np.linspace(s_lo, s_hi, steps + 8)] + \
-               [side(s, PLATFORM_TO) for s in np.linspace(s_hi, s_lo, steps + 8)]
-    poly = Polygon(poly_pts).buffer(0)
-    info["platforms"].append([round(v, 2) for p in poly.exterior.coords for v in p])
+                quad_facing(plat, M["concrete"], g(*p0, 0.0), g(*p1, 0.0), g(*p1, h1), g(*p0, h0), (dy * sgn, 0, dx * sgn))
+            e0, e1 = side(s0, PLATFORM_FROM + 0.02), side(s1, PLATFORM_FROM + 0.02)
+            f0_, f1_ = side(s0, PLATFORM_FROM + 0.12), side(s1, PLATFORM_FROM + 0.12)
+            quad_facing(plat, M["edge"], g(*e0, h0 + 0.008), g(*e1, h1 + 0.008), g(*f1_, h1 + 0.008), g(*f0_, h0 + 0.008), (0, 1, 0))
+        # Handlauf an der Außenseite der Rampe
+        off = PLATFORM_TO - 0.05
+        rail_to = 0.75
+        for h in (0.5, 1.05):
+            furn.tube(M["steel"], g(*side(end_s, off), PLATFORM_TOP + h),
+                      g(*side(end_s + direction * reach * rail_to, off), PLATFORM_TOP + (low - PLATFORM_TOP) * rail_to + h), 0.025, 5)
+        for f in (0.0, rail_to / 2, rail_to):
+            q = side(end_s + direction * reach * f, off)
+            h = PLATFORM_TOP + (low - PLATFORM_TOP) * f
+            furn.tube(M["steel"], g(*q, h - 0.02), g(*q, h + 1.05), 0.025, 5)
+        info["aprons"].append(flat(strip_poly(end_s, end_s + direction * reach, PLATFORM_FROM, PLATFORM_TO)))
+    print(f"  Bahnsteig {stop['name']}: Rampen {ramps}, Stufen " + ", ".join(f"{ss[i] - mid_s:.0f}..{ss[j] - mid_s:.0f}" for st, i, j in runs if st))
 
     # --- Wartehäuschen in der Mitte, Rücken vom Gleis weg
     mx, my, dx, dy = at(line, mid_s)
@@ -342,15 +421,14 @@ def build_platform(line, stop, plat, furn, glass, info):
     info["boards"][-2].append(stop["name"])
     info["taken"].append((round(px, 2), round(py, 2), 0.5))
 
-    # --- Abfahrtstafel: Mast mit Gehäuse und leuchtender Anzeige
-    bx, by, bdx, bdy = at(line, mid_s + 3.9)
-    qx, qy = bx + bdy * (PLATFORM_FROM + 1.35), by - bdx * (PLATFORM_FROM + 1.35)
-    byaw = math.atan2(bdy, bdx)
-    furn.tube(M["steel"], g(qx, qy, top), g(qx, qy, top + 2.55), 0.045, 6)
-    furn.box(M["steel"], g(qx, qy, top + 2.3), (0.92, 0.42, 0.12), byaw)
-    furn.box(M["screen"], g(qx, qy, top + 2.3), (0.84, 0.31, 0.135), byaw)
-    board(info, "screen", qx, qy, top + 2.3, bdx, bdy, 0.0685)
-    info["solids"].append(rect(qx, qy, bdx, bdy, 0.92, 0.42))
+    # --- Platz für die Abfahrtstafel: Der Mast steht hinten, das Gehäuse hängt quer über dem Bahnsteig (baut tram_boards.gd)
+    qs = mid_s + DISPLAY_AT
+    while abs((qs - 12.0 + MAST_STEP / 2) % MAST_STEP - MAST_STEP / 2) < 1.6:      # nicht neben einem Fahrdrahtmast
+        qs += 0.4
+    bx, by, bdx, bdy = at(line, qs)
+    qx, qy = bx + bdy * DISPLAY_OFF, by - bdx * DISPLAY_OFF
+    info["displays"].append([round(v, 3) for v in (qx, -qy, bdx, -bdy, PLATFORM_TOP)])
+    info["solids"].append(rect(qx, qy, bdx, bdy, 0.16, 0.16))
     info["taken"].append((round(qx, 2), round(qy, 2), 0.5))
 
     # --- zwei rote Automaten (Fahrkarten, daneben Snacks) mit dunkler Front zum Gleis
@@ -372,11 +450,12 @@ def build_stops(roads, walk, bounds):
     plat = Soup()
     furn = Soup()
     glass = Soup()
-    info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": [], "boards": [], "names": []}
+    info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": [], "boards": [], "names": [],
+            "aprons": [], "stairs": [], "displays": []}
     lines = long_rails(roads)
     for stop in STOPS:
         for line in lines:
-            build_platform(line, stop, plat, furn, glass, info)
+            build_platform(line, stop, walk, plat, furn, glass, info)
     for line in lines:
         # --- Fahrdraht und Masten
         wire = []
@@ -388,8 +467,9 @@ def build_stops(roads, walk, bounds):
             x, y, ddx, ddy = at(line, s)
             mx2, my2 = x + ddy * 2.2, y - ddx * 2.2
             on_platform = any(Polygon(list(zip(p[0::2], p[1::2]))).contains(Point(mx2, my2)) for p in info["platforms"])
-            if (walk.contains(Point(mx2, my2)) or on_platform) and bounds.contains(Point(mx2, my2)):
-                base = PLATFORM_TOP if on_platform else CURB
+            on_ramp = any(Polygon(list(zip(p[0::2], p[1::2]))).contains(Point(mx2, my2)) for p in info["aprons"])
+            if (walk.contains(Point(mx2, my2)) or on_platform or on_ramp) and bounds.contains(Point(mx2, my2)):
+                base = PLATFORM_TOP if on_platform else CURB            # auf einer Rampe steckt der Fuß im Beton
                 furn.tube(M["steel"], g(mx2, my2, base), g(mx2, my2, base + 6.3), 0.09, 8)
                 arm_y = WIRE_H + 0.2
                 furn.tube(M["steel"], g(mx2, my2, arm_y), g(x - ddy * 0.3, y + ddx * 0.3, arm_y), 0.035, 5)

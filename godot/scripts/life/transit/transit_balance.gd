@@ -40,6 +40,7 @@ const RIDE_SPEED_MAX := 3.6            # im Wagen läuft niemand Sprint
 const RIDE_JUMP := 3.4
 const RIDE_GLIDE := 1.9                # Tempo beim Gehen von selbst (E-Einstieg, Aufstehen)
 const RIDE_SIT_DROP := 0.47            # so viel tiefer liegen die Augen im Sitzen
+const RIDE_SIT_TIME := 0.7             # so lange dauert Hinsetzen und Aufstehen (Auftrag 63)
 const RIDE_SEAT_REACH := 1.9
 const RIDE_MOVED := 1.6                # weiter von der letzten Lage: jemand hat den Spieler versetzt (Festnahme, Respawn)
 const RIDE_FORCE_AFTER := 20.0         # steht der Wagen so lange auf der Strecke, geht die Notöffnung

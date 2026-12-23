@@ -66,7 +66,7 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 		Controls.add_key("gear_up", KEY_C, "C / Bild hoch / Mausrad  Gang höher (Fahrrad)")
 		Controls.add_key("gear_down", KEY_X, "X / Bild runter / Mausrad  Gang tiefer (Fahrrad)")
 	if RidersBalance.BELL_ON:
-		Controls.add_key("bike_bell", KEY_B, "B  Klingeln (Fahrrad)")
+		Controls.add_key("bike_bell", KEY_B, "B  Klingeln (Fahrrad)", true)
 
 
 # --- Aufstellen ---

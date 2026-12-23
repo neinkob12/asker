@@ -142,12 +142,11 @@ func part_data() -> void:
 	ok(main.world.get_node_or_null("Bus") != null, "der abgestellte Bus steht noch (nicht mein Teil)")
 	var halts: int = sys.rails[0].stops.size() + sys.rails[1].stops.size()
 	ok(halts >= 8, "vier Halte je Gleis (%d Bahnsteige)" % halts)
-	var sides_of := {}
+	var at_stop := {}
 	for bd in sys.boards:
-		var key := "%d:%d" % [int(bd["track"]), int(bd["stop"])]
-		sides_of[key] = int(sides_of.get(key, 0)) + 1
-	ok(sys.boards.size() == halts * 2 and sides_of.size() == halts and sides_of.values().min() == 2,
-			"je Bahnsteig zwei Tafelseiten, jede bei ihrem Halt (%d Seiten an %d Bahnsteigen)" % [sys.boards.size(), sides_of.size()])
+		at_stop["%d:%d" % [int(bd["track"]), int(bd["stop"])]] = (bd["faces"] as Array).size()
+	ok(sys.boards.size() == halts and at_stop.size() == halts and at_stop.values().min() == 2,
+			"je Bahnsteig eine Tafel mit zwei Seiten, jede bei ihrem Halt (%d Tafeln an %d Bahnsteigen)" % [sys.boards.size(), at_stop.size()])
 	var got_trains: Array = get_nodes_in_group("trams")
 	ok(got_trains.size() >= 1, "Züge in der Gruppe trams (%d)" % got_trains.size())
 	ok(got_trains.size() > 0 and "speed" in got_trains[0], "jeder Zug hat speed")
@@ -185,6 +184,10 @@ func part_run() -> void:
 		departs[int(d["track"])] += 1
 		if absf(sys.rails[int(d["track"])].project(d["pos"], 6.0).x - sys.rails[int(d["track"])].stop_s) < 20.0:
 			last_depart[int(d["track"])] = sim.time
+	# Ferne Tafeln rechnen nicht (Auftrag 63): der Spieler steht am Haupthalt, neben der Tafel von Gleis 1
+	for bd in sys.boards:
+		if int(bd["track"]) == 1 and int(bd["stop"]) == sys.rails[1].main_stop:
+			main.player.global_position = (bd["pos"] as Vector3) + Vector3(0, 0.1, 0) - (bd["node"] as Node3D).global_basis.z * 1.5
 	EV.on("tram_arrived", cb_a)
 	EV.on("tram_departed", cb_d)
 	EV.clear_history()
@@ -228,8 +231,9 @@ func part_run() -> void:
 			for bd in sys.boards:
 				if int(bd["stop"]) != sys.rails[int(bd["track"])].main_stop:
 					continue                        # verglichen wird am Haupthalt
-				var txt: String = (bd["label"] as Label3D).text
-				rows.append([int(bd["track"]), txt.split("\n")[0]])
+				var face: Node3D = bd["faces"][0]
+				var txt: String = (face.get_meta("line") as Label3D).text.split("\n")[0] + " " + (face.get_meta("time") as Label3D).text.split("\n")[0]
+				rows.append([int(bd["track"]), txt])
 			var dwelling := [false, false]
 			for trn in sim.trains:
 				if trn.state == "dwell" and trn.next_stop == sys.rails[trn.track].main_stop:
@@ -284,7 +288,7 @@ func part_run() -> void:
 					break
 			if actual < 0.0:
 				continue
-			if txt.ends_with("sofort"):
+			if txt.ends_with("Sofort"):
 				if smp["dwelling"][track] or actual < 30.0 or float(smp["t"]) - float(smp["departed"][track]) < 1.6:
 					board_ok += 1
 				else:

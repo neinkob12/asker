@@ -20,7 +20,7 @@ const RADII := {"klingel": 0.3, "papierkorb": 0.55, "tonne": 0.68, "hydrant": 0.
 const BODY_BUTTON_KEY := KEY_U
 const RADIO_SOUNDS := ["radio_beat", "radio_talk", "radio_classic"]
 
-const STOP_TOP := 0.28                    # Oberkante der Bahnsteige (tools/stops.py, PLATFORM_TOP)
+const STOP_TOP := 0.60                    # Oberkante der Bahnsteige (tools/stops.py, PLATFORM_TOP)
 
 var sys: Node
 var game: Node
@@ -29,6 +29,7 @@ var cigs := 0
 var koelsch: Array = []                  # Spielstunden der letzten Gläser
 var emptied := {}                        # Papierkorb -> Tag
 var sitting := {}                        # {pos, face} oder leer
+var rising := {}                         # steht gerade von der Bank auf: {t, from, to, drop} (Auftrag 63)
 var kiosk_radio := 1                     # Sender am Büdchen, 3 = aus
 var _grid := {}
 var _pool: Array = []
@@ -274,6 +275,8 @@ func _process(delta: float) -> void:
 		return
 	if not sitting.is_empty():
 		_sit(delta)
+	elif not rising.is_empty():
+		_rise(delta)
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -415,7 +418,7 @@ func smoke() -> bool:
 # --- Bank ---
 
 func sit(seat: Dictionary) -> void:
-	if bool(seat["taken"]) or not sitting.is_empty() or sys.stars() > 0:
+	if bool(seat["taken"]) or not sitting.is_empty() or not rising.is_empty() or sys.stars() > 0:
 		if sys.stars() > 0:
 			game.hud.toast("Jetzt nicht. Die suchen dich.", "warn")
 		return
@@ -431,11 +434,32 @@ func stand_up() -> void:
 	var s := sitting
 	sitting = {}
 	s["seat"]["taken"] = false
-	game.player.sit_drop = 0.0
 	var front: Vector3 = s["seat"]["front"]
 	var spot: Vector3 = (s["seat"]["pos"] as Vector3) + front * 0.75
-	game.player.global_position = Vector3(spot.x, (s["from"] as Vector3).y + 0.05, spot.z)
-	game.player.velocity = Vector3.ZERO
+	# von der gesetzten Lage aus, nicht von `global_position`: dort hat die Physik den Körper schon 2 cm aus der Bank geschoben
+	var at := (s["from"] as Vector3).lerp(s["seat"]["pos"], smoothstep(0.0, 0.7, float(s["t"])))
+	at.y = (s["from"] as Vector3).y
+	rising = {"t": 0.0, "from": at, "to": Vector3(spot.x, (s["from"] as Vector3).y + 0.01, spot.z), "drop": game.player.sit_drop}
+	if GameState.down or game.busy_scene or game.player_mode() != "":
+		_rise(FeelBalance.RISE_TIME)                 # keine Zeit für eine Bewegung
+
+
+## Aufstehen von der Bank: Augen und Körper kommen auf einer Kurve hoch und nach vorn (vorher sprang das Bild um 61 cm).
+func _rise(delta: float) -> void:
+	var pl: Player = game.player
+	var t := float(rising["t"]) + delta
+	rising["t"] = t
+	if GameState.down or game.busy_scene or game.player_mode() != "":
+		pl.sit_drop = 0.0                            # jemand anders hat jetzt das Wort: nicht mehr verschieben
+		rising = {}
+		return
+	var k := smoothstep(0.0, FeelBalance.RISE_TIME, t)
+	pl.sit_drop = float(rising["drop"]) * (1.0 - k)
+	pl.global_position = (rising["from"] as Vector3).lerp(rising["to"], k)
+	pl.velocity = Vector3.ZERO
+	if t >= FeelBalance.RISE_TIME:
+		pl.sit_drop = 0.0
+		rising = {}
 
 
 func _sit(delta: float) -> void:

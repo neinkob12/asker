@@ -9,7 +9,7 @@ extends Node3D
 const B := preload("res://scripts/life/transit/transit_balance.gd")
 const TransitVehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
 
-const SEAT_FORWARD := 0.13             # so weit vorn sitzen die Figuren, damit der Rücken nicht in der Lehne steckt
+const SEAT_FORWARD := 0.22             # so weit vorn sitzen die Figuren, damit der Rücken nicht in der Lehne steckt
 
 var v: Node3D                          # transit_vehicle.gd
 var recs: Array = []                   # {seed, spot, mode (sit|stand|in|out), fig, ap, lp, yaw, path, done, door, lean}

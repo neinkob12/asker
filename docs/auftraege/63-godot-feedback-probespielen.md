@@ -101,6 +101,23 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 
 (je Session ein Absatz)
 
+
+**D „Verkehr“ (23.12.2026, Themen 9 und 5):** Autos fahren weiche Bögen, die Hinterachse läuft nach, statt dass sich der Wagen auf der Stelle
+dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
+Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
+Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen:
+Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
+Spielgefühl hat niemand live erlebt.
+
+**Session E, Polizei und Leute (23.12.2026).** *Bus und Bahn:* nachgestellt (Bus stand 87 s vor 14 zielenden Beamten, dazu Festnahmen durch die Wagenwand). Wissen sie, wo du sitzt,
+hält der Wagen, zwei Beamte steigen ein und führen dich hinaus, durch eine andere Tür kannst du fliehen; wissen sie es nicht, suchen sie draußen und machen Platz. Längster Stillstand in der
+Prüfung jetzt 12 s (`check_police_bus`, 49 Prüfungen). *Kamera:* Nach dem Aufstehen in Bahn und Bus blieben die Augen 47 cm zu tief, an der Bank sprang das Bild, beim Aussteigen aus dem Auto
+fiel man 55 cm; alles behoben (`check_sit`). Zu Hause gibt es kein Sitzen. „Kamera im Fahrerpult“ ließ sich im Spiel nicht nachstellen (dort kommt man nicht hin). *Schlägerei:* 36 von 100 wehren
+sich, vor einer Schusswaffe fliehen 94 bis 97, Freunde helfen, ein paar suchen Streit (`godot/docs/schlaegerei.md`). *Linie:* Ein Passant oder eine Ladenauslage versperrte den Platz; die Linie
+weicht jetzt aus. Offen: Bewegung nur an Standbildern beurteilt, Klang und Spielgefühl nicht. Auf main schlagen ohne diese Änderungen ebenfalls fehl: `check_emergency` („K: Sirene“), `check_life`
+(Knoten nach Wetterwechseln), `check_obstacles` (Räder fallen nicht immer um), `check_chase` (eine Streife steht 120 s), `check_underground` und die Zeitgrenze in `check_traffic`.
+
 **B „Zweiräder und Hindernisse“** (`godot/docs/hindernisse.md`, Prüfung `check_obstacles`): Neues System `obstacles`.
 *Klauen:* Alle abgestellten Räder, E-Roller und Mopeds am Straßenrand waren nur feste Bilder. Jetzt steht „E … klauen“ da, E steigt auf, Zeugen melden den Diebstahl; das Moped ist als neue Art
 fahrbar (45 km/h). Fahrer im Verkehr holt E herunter, ohne genaues Zielen. *Nichts ist Luft:* Räder und Mopeds fallen vor dem Auto um und fliegen weg, Container und Gitter werden
@@ -110,9 +127,39 @@ rutschte das Auto bei 100 km/h wirklich hindurch (mittig nie); jetzt rechnet die
 *Offen:* Im Kampf weichen Leute den Dingen nicht aus; Verkehrsautos werfen nichts um (sie kommen gemessen nicht auf den Gehweg); abgebrochene Masten stehen nach dem Laden wieder.
 Gesehen nur als Standbilder, Klang und Fahrgefühl des Mopeds hat niemand gehört oder gefahren.
 
+**A „Haltestellen“ (23.12.2026).** *Gleisbett:* Der Bahnsteig liegt jetzt 0,60 m über der Straße, die Kante gemessen 0,61 bis 0,62 m über dem Boden im
+Gleis (vorher 0,28 m). Das Gleis blieb auf Straßenhöhe, Kreisel und Übergänge sind eben. An den Enden Rampen, hinten Stufen, sonst Geländer; der
+Wagenkasten der Bahn sitzt 0,30 m höher, der Einstieg ist eben (5 mm). Aus dem Gleis kommt man mit einem Sprung oder über die Rampe, Leute mit Ziel
+finden über Rampe und Stufen hinauf. *Tafeln:* je Bahnsteig eine, von beiden Seiten lesbar, gelb auf Schwarz, drei Bahnen aus der laufenden
+Simulation, „Sofort“ bei der Einfahrt, nachts heller; ferne Tafeln rechnen nicht. *U-Bahn:* Leute blieben aus zwei Gründen hängen. Oben liegen die
+zwei Rolltreppenblöcke nur vier Meter auseinander, jeder Dritte nahm die Rolltreppe des falschen Blocks und wollte durch die Wand; und Wartende
+suchten sich eine Bank, auch die auf dem Platz 14 m über ihnen. In drei Läufen zu je 170 Sekunden (je rund 25 Leute) wurde danach niemand mehr
+befreit, vorher 7 bis 13. Dazu verkeilte sich der Spieler dort in der Rinne zwischen Bahnsteig und Schiene. *Fremde Dateien, klein:* `player.gd`
+(`_try_step`: An einer zu hohen Kante wippte man auf und ab und der Sprung ging verloren), `seats.gd`, `touch.gd`, `first_day.gd`.
+*Offen:* An Standbildern ohne die Stadt beurteilt, nicht im laufenden Spiel; wer am Haupthalt quer über beide Gleise will, läuft außen herum
+(wie vorher). Neue Prüfung `check_stops`, Beschreibung `godot/docs/bahn.md`, Abschnitt „Bahnsteige und Tafeln“.
+
+**D „Verkehr“ (23.12.2026, Themen 9 und 5):** Autos fahren weiche Bögen, die Hinterachse läuft nach, statt dass sich der Wagen auf der Stelle
+dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
+Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
+Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen:
+Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
+Spielgefühl hat niemand live erlebt.
+
+
 **Session C „Autos“ (Themen 4 und 8, 23.12.2026).** *Räder:* Das gezeichnete Rad hing am drehenden Physikrad und war um den Federweg verschoben, die Verschiebung drehte sich mit
 (34 bis 56 mm bei allen elf Modellen). Jetzt hängt es am Auto (`car_wheel.gd`), die Nabe wandert noch 0,1 bis 0,4 mm; bei Tempo verwischt die Felge, die Wagen des Verkehrs lenken vorn mit.
 Busse und Zweiräder saßen schon mittig, sie haben keine verwischte Felge. *Scheiben:* jede für sich (`car_glass.gd`, `autoglas.gdshader`): Spinnennetz, Schussloch, Bröckeln, Splitter im Rahmen,
 Krümel auf der Straße, dahinter ein gerechneter Innenraum; die Fläche bleibt immer deckend. *Schwarze Rechtecke:* Die Haube riss beim Hochbiegen die obere Hälfte von Grill und Scheinwerfern mit,
 sie knickt jetzt nur noch selbst; Kennzeichen bleiben in einem Stück. Prüfung `check_car_looks`, Bilder `film_car.gd`. Offen: Parkende Autos und der Verkehr zeigen bei Schüssen keine Risse, Räder des
 Verkehrs stehen ab 30 m, nachts ist der Innenraum sehr dunkel, Splitter wirken aus der Nähe etwas regelmäßig. Gesehen nur auf Einzelbildern und Bildfolgen, nicht im laufenden Spiel.
+
+**D „Verkehr“ (23.12.2026, Themen 9 und 5):** Autos fahren weiche Bögen, die Hinterachse läuft nach, statt dass sich der Wagen auf der Stelle
+dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
+Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
+Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen: Die
+Vorderräder im Verkehr lenken im Bild nicht (`traffic_body.gd`, Session C); mehrere Busse können sich weiter verklemmen. Klang und
+Spielgefühl hat niemand live erlebt.
+

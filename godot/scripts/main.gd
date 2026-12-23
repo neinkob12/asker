@@ -60,6 +60,7 @@ const SYSTEMS := [
 	["finds", "res://scripts/finds/finds_system.gd"],              # Kleinleben: Müll, Graffiti, Laub, Münzen, Scheine, Pfand (Auftrag 56)
 	["wheel", "res://scripts/ui/wheel_system.gd"],                 # Auswahlrad: Tab halten (Auftrag 56, Strang hud)
 	["feel", "res://scripts/feel/feel_system.gd"],                 # Spielgefühl: erster Tag, Sprüche, Ereignisse, Dinge zum Anfassen, Klang (Auftrag 56)
+	["brawl", "res://scripts/brawl/brawl_system.gd"],              # Schlägereien: Umstehende mischen sich ein, Streit wird gesucht (Auftrag 63)
 	["underground", "res://scripts/underground/underground_system.gd"],   # U-Bahn-Station unter dem Platz (Auftrag 62)
 	["obstacles", "res://scripts/obstacles/obstacles_system.gd"],  # Nichts ist Luft: Räder klauen und umfahren, Masten brechen, Leute gehen außen herum (Auftrag 63)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
@@ -526,7 +527,7 @@ func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
 func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	var ped := target as Pedestrian
 	ped.take_hit(dir, Balance.PUNCH_DAMAGE * player.fist_mult, player.global_position)
-	if patrol != null:
+	if patrol != null and not ped.has_meta("started_it"):         # wer angegriffen wird, darf sich wehren (Auftrag 63)
 		patrol.on_fight(player.global_position)
 	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})
 
@@ -850,7 +851,17 @@ func exit_vehicle() -> void:
 	var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0, 1, 0), pos + Vector3(0, 1, 0), 1)
 	if not space.intersect_ray(q).is_empty():
 		pos = v.global_transform * right
-	player.global_position = pos + Vector3(0, 0.3, 0)
+	pos += Vector3(0, 0.3, 0)
+	# Auftrag 63: gleich auf den Boden. Vorher fiel er einen halben Meter, und die Kamera sackte beim Aufkommen ein
+	var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos + Vector3(0, -2.6, 0), 1)
+	down.exclude = [v.get_rid()]
+	var ground := space.intersect_ray(down)
+	if not ground.is_empty():
+		pos.y = float(ground["position"].y) + 0.02
+		player.was_on_floor = true
+		player.landing_dip = 0.0
+		player.landing_vel = 0.0
+	player.global_position = pos
 	player.rotation.y = v.rotation.y
 	player.set_active(true)
 	Events.send("vehicle_exited", {"vehicle": v, "pos": player.global_position})

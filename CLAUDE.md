@@ -585,8 +585,15 @@ Auftrag 63 (Godot: fünf Sessions nach dem Probespielen, 23.12.2026): Plan, Zwei
 Session B daraus (`godot/docs/hindernisse.md`): System `obstacles`: Räder, E-Roller und Mopeds am Straßenrand sind mit E zu klauen (Art `moped` in `TwoWheeler`), fallen vor dem Auto um,
 Laternen, Eimer, Briefkästen und Schilder brechen ab einem Tempo (`BREAK`), Leute gehen über `WalkBlocks.steer` um alles herum. **Wer etwas Neues auf den Gehweg stellt, trägt es dort ein**
 (Weltmöbel und Kleinleben kommen von selbst hinein) und lässt `check_obstacles` laufen. Autos brauchen `continuous_cd`, sonst rutscht die Ecke bei 100 km/h durch Pfosten (`check_poles`).
+Session A „Haltestellen“ (`godot/docs/bahn.md`, „Bahnsteige und Tafeln“): Bahnsteige 0,60 m hoch mit Rampen und Stufen, das Gleis bleibt auf Straßenhöhe.
+**`PLATFORM_TOP` (`stops.py`), `LIFT` (`build_transit.py`) und `STOP_TOP` (`touch.gd`) immer zusammen ändern.** Abfahrtstafeln in `tram_boards.gd`, Prüfung `check_stops`
+(`--nur=masse,wege,leute,tafeln`), Bilder ohne Stadt `shot_stops.gd`. `underground_suedtor.py` braucht `trimesh` und `embreex`.
 Session C „Autos“ (`godot/docs/fahrphysik.md`, „Räder“ und „Glas“): Gezeichnete Räder sind `CarWheel` und hängen am Auto, nie am drehenden `VehicleWheel3D`. Scheiben haben je einen Stand (`CarGlass`);
 kaputtes Glas bleibt eine deckende Fläche, der Shader zeichnet den Innenraum. Nach einer Änderung an `car_damage.glass` immer `rebuild` und `body_mi.mesh` setzen (`CarFx.show_glass`). Prüfung `check_car_looks`, Film `film_car.gd`.
+Session D „Verkehr“ (`godot/docs/verkehr.md`): Bögen aus `tools/lane_curves.py`, Tempo aus einem Bremsprofil, Hinterachse läuft nach. Wer an Spuren oder Fahren
+dreht, lässt `check_driving`, `check_traffic`, `check_buses` und `check_horn` laufen. Hupen ist das Ereignis `horn` (B im Auto, auch Verkehr und Bus).
+Session E davon (Polizei und Leute): Sitzt der Spieler in Bus oder Bahn, führt `scripts/wanted/ride_stop.gd` (`patrol.cabin`) die Beamten (einsteigen und herausholen, oder draußen suchen und Platz machen;
+`godot/docs/fahndung.md`). Schlägereien: System `brawl`, Werte `FIGHT_*` in `balance.gd` (`godot/docs/schlaegerei.md`). Eigene Optionen für Film- und Prüfskripte nie `--pause` nennen: Das hält das Spiel an.
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt
