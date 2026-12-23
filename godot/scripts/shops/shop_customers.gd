@@ -30,6 +30,7 @@ var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
 var xf := Transform3D(Basis.IDENTITY, ShopBalance.ROOM_ORIGIN)      # Raum → Welt
 var yaw := 0.0                        # Drehung des Raums
 var in_house := false                 # Auftrag 62: der Raum liegt wirklich im Haus, hinter der Tür ist die Straße
+var _body_stage := 0
 var _spawn_todo: Array = []           # [Nummer, Platz]: noch aufzustellende Kunden (im Haus einer je Bild)
 var fled_total := 0                   # wie viele Kunden seit dem Aufbau geflohen sind (Prüfskripte)
 
@@ -199,6 +200,11 @@ func _populate() -> void:
 
 func _spawn_next() -> void:
 	var id := String(shop.get("shop_id"))
+	if in_house and _body_stage < 3:            # erst der Körper in drei Stufen, je Bild eine (wie `FigureReserve`), sonst ruckelt es
+		PersonModel.prepare(PersonLook.roll(8000 + ((hash(id) + int(_spawn_todo[0][0]) * 977) & 0xFFFF), "customer"), _body_stage)
+		_body_stage += 1
+		return
+	_body_stage = 0
 	var job: Array = _spawn_todo.pop_front()
 	var i := int(job[0])
 	var s: Dictionary = job[1]

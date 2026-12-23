@@ -302,13 +302,13 @@ def _schnaps_c(p):
 
 
 def _dose_a(p):
-    p.grad("#b3121d", "#7d0a14")
+    p.grad("#12907f", "#0a4a52")
     for k in range(-2, 9):
-        p.poly([(k * 34, 0), (k * 34 + 12, 0), (k * 34 + 52, p.h), (k * 34 + 40, p.h)], "#c4202b")
+        p.poly([(k * 34, 0), (k * 34 + 12, 0), (k * 34 + 52, p.h), (k * 34 + 40, p.h)], "#1ba38d")
     for x in (p.w * 0.25, p.w * 0.75):
         p.ell(x, 60, 48, 34, "#fdf4e3")
-        p.text(x - 42, 36, x + 42, 72, "Kolaro", "script", "#5a0a10")
-        p.text(x - 24, 74, x + 24, 86, "COLA", "round", "#b3121d")
+        p.text(x - 42, 36, x + 42, 72, "Klüngel", "round", "#083338")
+        p.text(x - 28, 74, x + 28, 86, "BRAUSE", "round", "#c0561a")
         p.text(x - 20, 108, x + 20, 120, "0,33 l", "sans", "#fdf4e3")
 
 
@@ -1176,7 +1176,7 @@ def _upper(q, y):
     return out
 
 
-def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten", lvl=1):
+def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten"):
     p = Shop(name, ao=0.15)
     p.wear = 0.67
     w, h, d = 0.40, 0.225, 0.30
@@ -1193,7 +1193,7 @@ def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten", lvl=1):
     for x in range(5):
         for z in range(4):
             if (x, z) not in gaps:
-                q = _upper(item(goods[(x * 3 + z) % len(goods)], lvl), 0.15)
+                q = _upper(item(goods[(x * 3 + z) % len(goods)], 1), 0.15)
                 p.include(q, (-0.182 + 0.364 * (x + 0.5) / 5, 0.016, -0.132 + 0.264 * (z + 0.5) / 4), rot(float(rng.uniform(0, 360))))
     p.solid((0, 0.14, 0), (w, 0.28, d))
     return p
@@ -1311,7 +1311,7 @@ def reihe_riegel():
         p.label("w_" + cell, (x, 0.076, -0.0825), (0.120, 0.037))
         for z in range(4):
             for y in range(2 if (k, z) != (1, 3) else 1):
-                p.include(item(cell, 1), (x + float(rng.uniform(-0.002, 0.002)), 0.006 + y * 0.0175, -0.060 + z * 0.040), rot(float(rng.uniform(-3, 3))))
+                p.include(item(cell, 1), (x + float(rng.uniform(-0.002, 0.002)), 0.006 + y * 0.018, -0.060 + z * 0.040), rot(float(rng.uniform(-3, 3))))
     return p
 
 

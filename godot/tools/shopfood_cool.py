@@ -16,10 +16,10 @@ STEEL = "#c9ced2"
 
 def cells(s):
     with Pen(s, "k_kopf_a", 420, 120) as p:
-        p.grad("#c81f2a", "#7d0a14")
-        p.burst(210, 150, 330, 44, "#d6323c", 30)
-        p.text(70, 8, 350, 92, "Kolaro", "script", "#fff6e2", 2, "#5a0a10")
-        p.text(120, 92, 300, 112, "EISKALT GENIESSEN", "condensed", "#ffd9a0")
+        p.grad("#12907f", "#0a4a52")
+        p.burst(210, 150, 330, 44, "#1ba38d", 30)
+        p.text(70, 8, 350, 92, "Klüngel", "round", "#ffe27a", 2, "#083338")
+        p.text(120, 92, 300, 112, "DIE BRAUSE VON HIER", "condensed", "#ffd9a0")
     with Pen(s, "k_kopf_b", 420, 120) as p:
         p.grad("#dff3fb", "#5fb4dc")
         for a, c in ((0, "#4f9cc4"), (60, "#2f7aa8"), (150, "#1f5d8a")):
@@ -27,12 +27,12 @@ def cells(s):
         p.text(60, 10, 360, 78, "Siebenquell", "serif", "#123f63", 2, "#ffffff")
         p.text(130, 86, 290, 110, "Quellfrisch gekühlt", "round", "#ffffff")
     with Pen(s, "k_seite", 150, 300) as p:                          # Aufkleber auf der Seitenwand
-        p.grad("#c81f2a", "#7d0a14")
+        p.grad("#12907f", "#0a4a52")
         for k in range(-3, 6):
-            p.poly([(k * 60, 300), (k * 60 + 24, 300), (k * 60 + 130, 0), (k * 60 + 106, 0)], "#d6323c")
-        p.text(12, 96, 138, 176, "Kolaro", "script", "#fff6e2", 1.5, "#5a0a10")
+            p.poly([(k * 60, 300), (k * 60 + 24, 300), (k * 60 + 130, 0), (k * 60 + 106, 0)], "#1ba38d")
+        p.text(12, 96, 138, 176, "Klüngel", "round", "#ffe27a", 1.5, "#083338")
         for x, y, r in ((30, 40, 5), (110, 60, 7), (60, 230, 6), (120, 250, 4), (24, 270, 7), (90, 30, 3)):
-            p.ell(x, y, r, r * 1.2, "#f5c9c9")
+            p.ell(x, y, r, r * 1.2, "#bfeee2")
             p.ell(x - r * 0.3, y - r * 0.3, r * 0.3, r * 0.4, "#ffffff")
     with Pen(s, "k_preise", 700, 30, "#d9dde0") as p:
         rng = seed("preise")

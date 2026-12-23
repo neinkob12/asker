@@ -418,12 +418,16 @@ func _build_room(p: ShopPlace) -> void:
 	_refresh_basket_hud()
 
 
+func clerk_seed(p: ShopPlace) -> int:
+	return 7000 + (hash(p.shop_id) & 0xFFFF)
+
+
 func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	p.counter_pos = room.global_transform * (info["counter"] as Vector3)
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	room.add_child(clerk)
-	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
+	clerk.setup(clerk_seed(p), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)

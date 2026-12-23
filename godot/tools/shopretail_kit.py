@@ -44,31 +44,31 @@ def tile(name):
     if name == "altlack":
         base = 0.93 + (tile_noise(CELL, (3, 60), rng, 4) - 0.5)[..., None] * 0.07
         n = tile_noise(CELL, 9, rng, 6) * 0.65 + tile_noise(CELL, 60, rng, 3) * 0.35
-        t = np.quantile(n, 0.965)
+        t = np.quantile(n, 0.9955)
         chip = np.clip((n - t) * 60, 0, 1)[..., None]
         rim = np.clip(1 - np.abs(n - t) * 90, 0, 1)[..., None]
         wood = np.array([0.72, 0.56, 0.40]) * (0.85 + 0.3 * tile_noise(CELL, (6, 160), rng, 3))[..., None]
         f = base * (1 - 0.18 * rim)
         f = f * (1 - chip) + wood * chip
-        f = f * (1 - 0.22 * _scratches(rng, 90, 120))
+        f = f * (1 - 0.22 * _scratches(rng, 50, 90) * 0.6)
     elif name == "altblech":
         base = 0.92 + (tile_noise(CELL, 70, rng, 2) - 0.5)[..., None] * 0.05 + (tile_noise(CELL, 4, rng, 4) - 0.5)[..., None] * 0.10
         n = tile_noise(CELL, 16, rng, 6) * 0.6 + tile_noise(CELL, 70, rng, 3) * 0.4
-        r = np.clip((n - np.quantile(n, 0.991)) * 40, 0, 1)[..., None]
-        halo = np.clip((n - np.quantile(n, 0.96)) * 18, 0, 1)[..., None]
+        r = np.clip((n - np.quantile(n, 0.9985)) * 40, 0, 1)[..., None]
+        halo = np.clip((n - np.quantile(n, 0.985)) * 14, 0, 1)[..., None]
         rust = np.array([0.56, 0.31, 0.16]) * (0.6 + 0.8 * tile_noise(CELL, 90, rng, 3))[..., None]
-        f = base * (1 - 0.14 * halo * np.array([0.4, 0.8, 1.0]))
+        f = base * (1 - 0.09 * halo * np.array([0.4, 0.8, 1.0]))
         f = f * (1 - r) + rust * r
-        s = _scratches(rng, 160, 90)
-        f = f * (1 - 0.30 * s)
+        s = _scratches(rng, 90, 80)
+        f = f * (1 - 0.18 * s)
     elif name == "altleder":
         g = np.abs(tile_noise(CELL, 40, rng, 3) - 0.5) * 2
         crack = np.clip(1 - g * 22, 0, 1)
         big = np.abs(tile_noise(CELL, 9, rng, 5) - 0.5) * 2
-        deep = np.clip(1 - big * 26, 0, 1) * np.clip((tile_noise(CELL, 3, rng, 3) - 0.45) * 5, 0, 1)
+        deep = np.clip(1 - big * 26, 0, 1) * np.clip((tile_noise(CELL, 3, rng, 3) - 0.55) * 5, 0, 1)
         rub = tile_noise(CELL, 4, rng, 4)
         f = (0.80 + 0.24 * (rub - 0.3) + (tile_noise(CELL, 120, rng, 2) - 0.5) * 0.10 - 0.10 * crack)[..., None] * np.ones(3)
-        f = f * (1 - deep[..., None]) + np.array([0.98, 0.86, 0.70]) * deep[..., None]
+        f = f * (1 - deep[..., None]) + np.array([0.90, 0.76, 0.60]) * deep[..., None]
     else:                                                # Kork
         n = tile_noise(CELL, 90, rng, 2)
         m = tile_noise(CELL, 45, rng, 2)
@@ -115,7 +115,7 @@ class RetailSheet(Sheet):
         self.pages = [Image.fromarray(tile(t)) for t in TILES] + pages
 
 
-for _i, (_n, _r, _s) in enumerate([("altlack", 0.42, 1.3), ("altblech", 0.45, 1.1), ("altleder", 0.42, 0.55), ("kork", 0.95, 0.6)]):
+for _i, (_n, _r, _s) in enumerate([("altlack", 0.42, 1.3), ("altblech", 0.5, 1.7), ("altleder", 0.68, 0.55), ("kork", 0.95, 0.6)]):
     MATS[_n] = (SURFACES + _i, _r, 0, _s, 0)
 
 
@@ -133,6 +133,11 @@ def _noise(p, f, key):
             v = r.normal(size=3)
             out += a * np.sin(p @ (v / np.linalg.norm(v)) * f * 6.28 / a + r.uniform(0, 6.28))
     return np.clip(0.5 + out / 7.5, 0, 1)
+
+
+def dreh(x=0.0, y=0.0, z=0.0):
+    """Drehung in Bogenmaß um x (neigen), y (gieren), z (rollen)."""
+    return rot(math.degrees(y), math.degrees(x), math.degrees(z))
 
 
 class R(Shop):
@@ -154,6 +159,14 @@ class R(Shop):
             self.count += 1
             uv = self._project(pos, nrm, MATS[mat][3], MATS[mat][4]) + k
         super().add(mat, pos, nrm, tri, col, uv=uv, layer=layer)
+
+    def lathe(self, *a, at=None, turn=None, **kw):
+        """Wie im Baukasten, dazu Lage und Drehung für dieses eine Teil."""
+        keep = (np.array(self.at, float), np.array(self.turn, float))
+        if at is not None or turn is not None:
+            self.place(keep[0] + keep[1] @ np.asarray((0, 0, 0) if at is None else at, float), keep[1] if turn is None else keep[1] @ turn)
+        super().lathe(*a, **kw)
+        self.place(*keep)
 
     def b(self, mat, x, y, z, sx, sy, sz, color, bevel=0.004, n=1, **kw):
         """Quader über seine UNTERkante: Mitte x/z, unten y."""
@@ -232,16 +245,21 @@ shopkit._occlude = _occlude_ohne_bilder
 def make_sheet():
     """Das gepackte Sammelbild; die Bilder zu malen dauert rund 20 s, deshalb liegt es bis zur nächsten Änderung im Zwischenspeicher."""
     import hashlib
+    import importlib
     import os
     import pickle
     here = os.path.dirname(os.path.abspath(__file__))
-    key = hashlib.sha1(b"".join(open(os.path.join(here, f), "rb").read() for f in ("shop_art.py", "build_shop_retail_images.py", "shopretail_kit.py", "shopkit.py"))).hexdigest()
+    parts = ["build_shop_retail_images.py"] + sorted(f for f in os.listdir(here) if f.startswith("shopretail_bilder_") and f.endswith(".py"))
+    key = hashlib.sha1(b"".join(open(os.path.join(here, f), "rb").read() for f in ["shop_art.py", "shopretail_kit.py", "shopkit.py"] + parts)).hexdigest()
     path = f"/tmp/handel_{key}.pickle"
     if os.path.exists(path):
         with open(path, "rb") as f:
             return pickle.load(f)
     import build_shop_retail_images as img
-    for fn in img.ALL:
+    fns = list(img.ALL)
+    for f in parts[1:]:                                  # weitere Bilder je Räumegruppe: shopretail_bilder_*.py mit eigener Liste ALL, malen mit img.put
+        fns += importlib.import_module(f[:-3]).ALL
+    for fn in fns:
         fn()
     s = RetailSheet()
     for k, im in img.ITEMS.items():
