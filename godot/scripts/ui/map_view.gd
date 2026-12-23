@@ -5,20 +5,13 @@ extends SubViewport
 ## Ausschnitt ändert (`set_view`). Minikarte und große Karte nehmen `get_texture()`. Zehn Zeichenaufrufe je Bild der Karte.
 
 const PATH := "res://data/map_view.bin"
-const LAND := Color("2a2536")
-## Farben der Ebenen in Zeichenreihenfolge: Nacht über Köln, die Hauptstraßen warm und hell
-const COLORS := {
-	"green": Color("33513f"), "water": Color("2f5688"), "foot": Color("423c54"), "casing": Color("17121f"), "small": Color("655e79"),
-	"minor": Color("9a93a8"), "major": Color("ece4da"), "rail": Color("7a4f8f"), "houses": Color("463f5a"), "gate": Color("e0b071"),
-}
-
 static var _layers: Array = []             # [{name, mesh}]
 
 var world: Node2D
 var route_node: Node2D
 var route := PackedVector2Array()
 var route_width := 5.0
-var route_color := UiStyle.PINK
+var route_color := UiStyle.ROUTE
 var center := Vector2.ZERO                 # Welt (x, z), die auf `anchor` liegt
 var zoom := 2.0                            # Bildpunkte je Meter
 var angle := 0.0
@@ -32,8 +25,8 @@ func _init() -> void:
 	msaa_2d = Viewport.MSAA_4X
 	gui_disable_input = true
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var bg := ColorRect.new()
-	bg.color = LAND
+	var bg := ColorRect.new()                 # Grund; die Farben der Ebenen stehen in `UiStyle.MAP`, in der Reihenfolge der Datei
+	bg.color = UiStyle.MAP["land"]
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	world = Node2D.new()
@@ -78,7 +71,7 @@ static func layers() -> Array:
 
 func _draw_world() -> void:
 	for l in layers():
-		world.draw_mesh(l["mesh"], null, Transform2D.IDENTITY, COLORS.get(l["name"], Color.WHITE))
+		world.draw_mesh(l["mesh"], null, Transform2D.IDENTITY, UiStyle.MAP.get(l["name"], Color.WHITE))
 
 
 func _draw_route() -> void:

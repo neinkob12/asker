@@ -57,7 +57,7 @@ func show_root() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.add_child(UiStyle.text("KÖLN TYCOON", 84, UiStyle.WHITE, UiStyle.F.TITLE))
-	v.add_child(UiStyle.text("Südstadt", 24, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+	v.add_child(UiStyle.text("Südstadt", 24, UiStyle.SECOND, UiStyle.F.NUM_MEDIUM))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 30)
 	v.add_child(gap)
@@ -153,4 +153,4 @@ func _place() -> void:
 		layer.layer = 15
 		add_child(layer)
 		layer.add_child(_shade)
-	_shade.color = Color(0.02, 0.012, 0.03, clampf(dark, 0.0, 1.0))
+	_shade.color = Color(UiStyle.SHADE, clampf(dark, 0.0, 1.0))

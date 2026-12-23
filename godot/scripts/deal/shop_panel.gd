@@ -46,7 +46,7 @@ func _ready() -> void:
 		var names := DealUi.vbox(0)
 		names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		names.add_child(UiStyle.text(String(d["name"]), 34 if tight else 44, UiStyle.WHITE, UiStyle.F.TITLE))
-		names.add_child(UiStyle.text(String(d["role"]), 17, UiStyle.ORANGE, UiStyle.F.BOLD))
+		names.add_child(UiStyle.text(String(d["role"]), 17, UiStyle.SECOND, UiStyle.F.BOLD))
 		head.add_child(names)
 		head.add_child(DealUi.spacer())
 		var t := DealUi.vbox(2)
@@ -190,7 +190,7 @@ func refresh() -> void:
 			continue
 		var r: Dictionary = _rows[sort]
 		(r["price"] as Label).text = "%s €/g" % TradeSession.eur(snappedf(float(o["price"]), 0.05))
-		(r["price"] as Label).add_theme_color_override("font_color", [Glass.MONEY_CLEAN, Glass.TEXT, Color(1.0, 0.62, 0.4)][int(o["trend"]) + 1])
+		(r["price"] as Label).add_theme_color_override("font_color", [Glass.MONEY_CLEAN, Glass.TEXT, UiStyle.NOTE][int(o["trend"]) + 1])
 		(r["info"] as Label).text = "%s  %d g" % [Sorts.stars(sort), int(o["left"])] if phone else "%s   noch %d g   Straße %s €" % [Sorts.stars(sort), int(o["left"]), TradeSession.eur(snappedf(GameState.street_price() * Sorts.factor(sort), 0.5))]
 		var n := int(cart.get(sort, 0))
 		(r["grams"] as Label).text = "%d g" % n

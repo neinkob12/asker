@@ -406,7 +406,7 @@ func apply(name: String) -> void:
 		"wurf":                                          # ein Ding in der Hand, zielen, ein Auto daneben
 			hud.set_hint("E  Einsteigen")
 			actions_hud.set_hint("E  Hochheben: Mülltonne, 14 kg")
-			actions_hud.set_bar(true, "Wurf: Blumenkübel", 0.7, "Loslassen wirft · G ablegen", UiStyle.ORANGE)
+			actions_hud.set_bar(true, "Wurf: Blumenkübel", 0.7, "Loslassen wirft · G ablegen", UiStyle.FIRE)
 			actions_hud.set_held("Blumenkübel · Linke Maustaste: werfen · Rechte: Deckung · G: abstellen")
 		"tragen":
 			_mission()

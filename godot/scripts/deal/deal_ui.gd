@@ -1,7 +1,7 @@
 class_name DealUi
 extends RefCounted
 ## Bausteine der Fenster des Handels (Auftrag 56): Regler, Umbruch-Text, Knöpfe mit Tastenkappe, Trennlinien. Aussehen aus `UiStyle` und
-## `Glass` (Strang hud): keine Kästen, Zeilen trennt eine feine Linie, die wichtigste Taste ist orange.
+## `Glass` (Strang hud): keine Kästen, Zeilen trennt eine feine Linie, die wichtigste Taste ist eine farbige Fläche.
 
 const LINE := Color(1, 1, 1, 0.13)
 
@@ -96,8 +96,8 @@ static func _dress(b: Button, text_: String, size: int, height: float) -> void:
 	b.add_theme_font_size_override("font_size", size + 1)
 	b.add_theme_color_override("font_color", UiStyle.WHITE)
 	b.add_theme_color_override("font_hover_color", UiStyle.WHITE)
-	b.add_theme_color_override("font_pressed_color", UiStyle.ORANGE)
-	b.add_theme_color_override("font_hover_pressed_color", UiStyle.ORANGE)
+	b.add_theme_color_override("font_pressed_color", UiStyle.SECOND)
+	b.add_theme_color_override("font_hover_pressed_color", UiStyle.SECOND)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
 	b.add_theme_stylebox_override("normal", fill(Color(0, 0, 0, 0)))
 	b.add_theme_stylebox_override("hover", fill(Color(1, 1, 1, 0.12)))
@@ -119,13 +119,14 @@ static func fill(color: Color, line := Color(0, 0, 0, 0), width := 1, margin := 
 	return s
 
 
-## Hauptknopf eines Fensters: orange mit dunkler Schrift.
+## Hauptknopf eines Fensters: Fläche in Messing, Schrift dunkel oder hell nach Kontrast.
 static func primary(b: Button) -> Button:
-	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(c, UiStyle.INK)
-	b.add_theme_stylebox_override("normal", fill(UiStyle.ORANGE, Color(0, 0, 0, 0), 0, 14))
+	b.add_theme_color_override("font_color", UiStyle.on(UiStyle.FILL))
+	b.add_theme_color_override("font_hover_color", UiStyle.INK)
+	b.add_theme_color_override("font_pressed_color", UiStyle.on(UiStyle.FILL))
+	b.add_theme_stylebox_override("normal", fill(UiStyle.FILL, Color(0, 0, 0, 0), 0, 14))
 	b.add_theme_stylebox_override("hover", fill(UiStyle.WHITE, Color(0, 0, 0, 0), 0, 14))
-	b.add_theme_stylebox_override("pressed", fill(UiStyle.ORANGE.darkened(0.15), Color(0, 0, 0, 0), 0, 14))
+	b.add_theme_stylebox_override("pressed", fill(UiStyle.FILL.darkened(0.15), Color(0, 0, 0, 0), 0, 14))
 	return b
 
 

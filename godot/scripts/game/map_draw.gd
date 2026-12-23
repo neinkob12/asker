@@ -3,13 +3,12 @@ extends RefCounted
 ## Gemeinsame Zeichenhilfen für Minikarte, große Karte und Bildrand (Auftrag 54, Symbole seit 56): Symbol und Farbe je Art von Marker.
 ## Ein Marker kann mit `icon` ein eigenes Symbol aus `HudIcons` mitbringen (Läden: nach ihrer Art).
 
-const OUTLINE := Color(0.055, 0.035, 0.085, 0.92)
 const ICONS := {"mission": "mission", "shop": "shop", "police": "cop", "info": "person", "waypoint": "waypoint",
 	"customer": "phone", "supplier": "leaf", "drop": "box", "home": "home"}
 
 
 static func color_of(kind: String) -> Color:
-	return GameBalance.COLORS.get(kind, GameBalance.COLORS["info"])
+	return UiStyle.MARKERS.get(kind, UiStyle.MARKERS["info"])
 
 
 static func icon_of(m: Dictionary) -> String:
@@ -44,7 +43,7 @@ static func arrow(ci: CanvasItem, p: Vector2, dir: Vector2, size: float, color: 
 	var d := dir.normalized() if dir.length() > 0.001 else Vector2.UP
 	var n := Vector2(-d.y, d.x)
 	var pts := PackedVector2Array([p + d * size, p - d * size * 0.45 + n * size * 0.8, p - d * size * 0.1, p - d * size * 0.45 - n * size * 0.8])
-	ci.draw_colored_polygon(_grow(pts, p, 1.3), OUTLINE)
+	ci.draw_colored_polygon(_grow(pts, p, 1.3), Color(UiStyle.INK, 0.92))
 	ci.draw_colored_polygon(pts, color)
 
 
@@ -53,7 +52,7 @@ static func player(ci: CanvasItem, p: Vector2, angle: float, size: float) -> voi
 	var d := Vector2.UP.rotated(angle)
 	var n := Vector2(-d.y, d.x)
 	var pts := PackedVector2Array([p + d * size * 1.25, p - d * size * 0.95 + n * size * 0.9, p - d * size * 0.5, p - d * size * 0.95 - n * size * 0.9])
-	ci.draw_colored_polygon(_grow(pts, p, 1.38), OUTLINE)
+	ci.draw_colored_polygon(_grow(pts, p, 1.38), Color(UiStyle.INK, 0.92))
 	ci.draw_colored_polygon(pts, GameBalance.PLAYER_COLOR)
 
 
