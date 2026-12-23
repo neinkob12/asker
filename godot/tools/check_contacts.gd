@@ -135,6 +135,7 @@ func _table() -> void:
 		if not known.has(k) and not k in R.FIXED_PROPS and not k in R.SOFT_PROPS:
 			none.append(k)
 	ok(none.is_empty(), "jedes Ding der Stadt hat eine Art (ohne: %s)" % str(none))
+	_fronts(R, OB, pl)
 	for kind: String in load("res://scripts/two_wheeler.gd").SPECS:
 		ok(load("res://scripts/contact/bike_damage.gd").PARTS.has(kind) and load("res://scripts/contact/bike_damage.gd").FRAIL.has(kind), "Zweirad %s hat einen Schaden" % kind)
 	var stale: Array = []
@@ -142,6 +143,84 @@ func _table() -> void:
 		if CO.bands(model).is_empty() or not CO.baked(model) or CO.baked_key(model) != CO.key_of(CO.mesh_of(model)):
 			stale.append(model)
 	ok(stale.is_empty(), "jedes Modell hat seinen Umriss, sonst tools/build_outlines.gd (%s)" % str(stale))
+
+
+## Was der Weltbau ohne Körper aufstellt und warum das so bleiben darf. Alles andere aus `NO_COLLIDER` ist ein Fehler.
+const BODYLESS := {"manhole": "Gullydeckel, liegt bündig", "drain": "Rinne, liegt bündig", "bikewreck": "liegt als Wrack flach am Bügel"}
+## Dinge von `Shopfront`, die an der Wand hängen oder flach liegen: nichts zum Dagegenfahren
+const WALL_KINDS := ["wallbox", "mat", "bell", "number_a", "number_b", "number_c", "cellar", "vent", "poster_a", "poster_b", "poster_c", "sign_a", "sign_b", "sign_c"]
+const SEEN_TALL := 0.35              # m über dem Gehweg: Was höher ragt, muss eine Art haben …
+const SEEN_OUT := 0.75               # … und so weit vor der Wand steht es auf dem Gehweg
+
+
+## Vor den Läden: Jede Auslage, jeder Schirm und jedes Möbel ist beweglich, und im Netz steht nichts, was keiner kennt.
+func _fronts(R: GDScript, OB: GDScript, pl: Dictionary) -> void:
+	var FT = load("res://scripts/obstacles/front_things.gd")
+	var odd: Array = []
+	for k: String in load("res://scripts/world_builder.gd").NO_COLLIDER:
+		if not BODYLESS.has(k):
+			odd.append(k)
+	for k: String in R.SOFT_PROPS:
+		if not BODYLESS.has(k):
+			odd.append(k)
+	ok(odd.is_empty(), "wer keinen Körper hat, hat einen Grund (ohne: %s)" % str(odd))
+	var sf: Dictionary = pl["shopfront"]
+	var loose: Array = []
+	for it: Array in sf["items"]:
+		var k: String = sf["kinds"][int(it[0])]
+		if not k in WALL_KINDS and not sf["movable"].has(k) and not k in loose:
+			loose.append(k)
+	ok(loose.is_empty(), "Säcke, Kartons und Kisten der Erdgeschosse sind beweglich (nicht: %s)" % str(loose))
+	var fronts: Node3D = load("res://scripts/shops/shop_fronts.gd").new()
+	root.add_child(fronts)
+	fronts.open("res://data/shop_fronts.bin")
+	fronts.load_all()
+	var none := {}
+	for it: Dictionary in fronts.items:
+		if it.get("goods") is Dictionary:
+			for s: Array in it["goods"]["solid"]:
+				var k: String = FT.stand_kind(Vector3(s[3], s[4], s[5]))
+				if k == "" or not OB.FLAT.has(k):
+					none["Auslage %s %s" % [k, str(s.slice(3, 6))]] = true
+	for c: Dictionary in fronts.cells:
+		for s: Array in c["solid"]:
+			var size := Vector3(s[3], s[4], s[5])
+			if not size.is_equal_approx(fronts.PARASOL_BOX) and not size.is_equal_approx(fronts.TABLE_BOX):
+				none["Kasten %s" % str(size)] = true
+	ok(none.is_empty(), "jeder Kasten vor den Läden hat eine Art (ohne: %s)" % str(none.keys()))
+	# Umgekehrt: Steht im Netz der Straße etwas auf dem Gehweg, das zu keinem bekannten Stück gehört?
+	var known := {}
+	for p: Dictionary in fronts.pieces:
+		_mark(known, (p["xf"] as Transform3D).origin)
+	for p: Dictionary in fronts.parasols:
+		_mark(known, (p["xf"] as Transform3D).origin)
+	var strange := {}
+	var seen := 0
+	for c: Dictionary in fronts.cells:
+		var node: MeshInstance3D = c["node"]
+		var near: Array = fronts.items.filter(func(i: Dictionary) -> bool: return absf(i["x"] - c["x"]) < 45.0 and absf(i["z"] - c["z"]) < 45.0)
+		var verts: PackedVector3Array = (node.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v in range(0, verts.size(), 4):
+			var q := verts[v] + node.position
+			if q.y < 0.14 + SEEN_TALL or q.y > 1.9 or known.has(Vector2i(floori(q.x * 2.0), floori(q.z * 2.0))):
+				continue
+			var out := INF
+			for i: Dictionary in near:
+				var l := Transform3D(Basis(Vector3.UP, i["yaw"]), Vector3(i["x"], 0, i["z"])).affine_inverse() * q
+				if absf(l.x) < float(i["w"]) * 0.5 + 0.3 and l.z > -1.0:
+					out = minf(out, l.z)
+			if out < INF:
+				seen += 1
+				if out > SEEN_OUT:
+					strange[Vector2i(roundi(q.x), roundi(q.z))] = snappedf(out, 0.1)
+	ok(strange.is_empty() and seen > 1000, "im Netz steht nichts Unbekanntes auf dem Gehweg (%d Ecken angesehen, unbekannt bei %s)" % [seen, str(strange).left(300)])
+	fronts.queue_free()
+
+
+static func _mark(known: Dictionary, at: Vector3) -> void:
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			known[Vector2i(floori(at.x * 2.0) + x, floori(at.z * 2.0) + z)] = true
 
 
 # ====================================================================================================== Knapp vorbei

@@ -54,6 +54,7 @@ tools/shot_front.gd          Bilder ohne Stadt; tools/shoot.gd Bilder in der Sta
 - **Rollgitter** (`shutter`: Bauart, Farbe, `night` oder `half`) und Auslage sind eigene Netze je Laden: `ShopFronts.part(key, "gate")` und
   `part(key, "goods")`. Das System `shops` zeigt sie für **alle** Läden in `FRONT_PART_RANGE` (45 m), höchstens ein neues Teil je Bild. Leer stehende Läden haben
   die Art `leer`.
+- **Umfahren:** Schirme, Auslagen, Säcke und Kartons werden in der Nähe zu beweglichen Körpern und dabei aus dem Netz geschnitten (`kontakt.md`, „Vor den Läden“).
 - **Zwei Stufen:** Zellen von 48 m. Die ferne Stufe (rund 25 Dreiecke je Laden: Wand, Scheiben, Schildband, Markise, Schirme) liegt immer im Speicher; die nahe kommt ab
   `FRONT_LOAD` (55 m bis zum Rand der Zelle) dazu und ersetzt sie. Ein Thread entpackt und legt das Netz an, das Bild danach hängt nur noch ein: höchstens ein Netz oder ein Körper je
   Bild, gemessen rund 0,1 ms (alle zwei Bilder ein Durchgang über die Zellen, rund 0,15 bis 0,3 ms). Am Platz kommen 70 bis 145 Draw Calls und 235.000 bis 360.000 Dreiecke dazu. Beim Start lädt `load_near` die Umgebung hinter dem Ladebild.
