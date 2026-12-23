@@ -219,8 +219,8 @@ static func _cables(e: Dictionary, at: Vector3, r: float, up: float, count: int)
 		var steps := 7
 		for i in steps + 1:
 			var t := float(i) / steps
-			var len := 0.20 + 0.05 * (k % 3)
-			var p := at + out * (r * 0.3 + (r * 1.3 + 0.05) * t * t) + Vector3(0, up * (-0.10 + len * (t * 1.7 - t * t * (0.85 + 0.12 * k))), 0)
+			var high := 0.20 + 0.05 * (k % 3)
+			var p := at + out * (r * 0.3 + (r * 1.3 + 0.05) * t * t) + Vector3(0, up * (-0.10 + high * (t * 1.7 - t * t * (0.85 + 0.12 * k))), 0)
 			var side := out.cross(Vector3.UP)
 			var ring := PackedVector3Array()
 			for j in 5:

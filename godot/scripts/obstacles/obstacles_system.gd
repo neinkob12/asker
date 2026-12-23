@@ -247,10 +247,10 @@ func _before_car(car: RigidBody3D, delta: float) -> void:
 	var dir := v / speed
 	var at := car.global_position
 	# halbe Ausdehnung des Wagens in Fahrtrichtung und quer dazu (er kann auch rutschen)
-	var fx := absf(dir.dot(car.global_transform.basis.x))
-	var fz := absf(dir.dot(car.global_transform.basis.z))
-	var along := fz * size.z * 0.5 + fx * size.x * 0.5
-	var across := fz * size.x * 0.5 + fx * size.z * 0.5
+	var part_x := absf(dir.dot(car.global_transform.basis.x))
+	var part_z := absf(dir.dot(car.global_transform.basis.z))
+	var along := part_z * size.z * 0.5 + part_x * size.x * 0.5
+	var across := part_z * size.x * 0.5 + part_x * size.z * 0.5
 	_loosen(at, dir, along + maxf(B.LOOSE_NEAR, speed * B.LOOSE_LEAD), along + B.LOOSE_NEAR, across + B.LOOSE_SIDE)
 	masts.before_car(car, at, dir, speed, along, across, delta)
 

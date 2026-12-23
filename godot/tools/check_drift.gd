@@ -226,18 +226,18 @@ func _special() -> void:
 	root.add_child(fx)
 	w = await _bike("bike", 25.0)
 	w.input_hand = true
-	var len := {"m": 0.0}
+	var mark := {"m": 0.0}
 	await _run(w, 2.0, func() -> void:
 		fx.follow(w, 1.0 / 60.0, false)
-		len["m"] = fx.length)
-	ok(len["m"] > 1.5 and len["m"] < 8.0, "Fahrrad: kurze Bremsspur (%.1f m)" % len["m"])
+		mark["m"] = fx.length)
+	ok(mark["m"] > 1.5 and mark["m"] < 8.0, "Fahrrad: kurze Bremsspur (%.1f m)" % mark["m"])
 	w.free()
 	w = await _bike("motorbike", 90.0)
 	w.input_hand = true
 	w.input_steer = 0.8
 	w.input_throttle = 1.0
 	await _run(w, 2.2, func() -> void: fx.follow(w, 1.0 / 60.0, false))
-	ok(fx.length - len["m"] > 20.0 and fx._smoke.emitting, "Motorrad: lange Spur (%.0f m) und Rauch" % (fx.length - len["m"]))
+	ok(fx.length - mark["m"] > 20.0 and fx._smoke.emitting, "Motorrad: lange Spur (%.0f m) und Rauch" % (fx.length - mark["m"]))
 	ok(fx.chunks.size() <= 30, "Spur bleibt begrenzt (%d Stücke)" % fx.chunks.size())
 	w.input_hand = false
 	w.input_steer = 0.0
