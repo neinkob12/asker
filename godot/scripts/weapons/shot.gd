@@ -2,22 +2,51 @@ class_name Shot
 extends RefCounted
 ## Schuss als Strahl und Verteilung des Treffers (Auftrag 54). Der Strahl läuft über die Ebenen 1 (Welt), 4 (Fahrzeuge),
 ## 8 (Passanten), 16 (Ragdoll-Knochen) und 32 (Gegenstände). Treffer gehen an:
-##   Passanten und Verkäufer (auch liegende Körper)  `Pedestrian.take_shot`, dazu Blutspritzer und -fleck
+##   Passanten und Verkäufer (auch liegende Körper, tote)  `Pedestrian.take_shot`, dazu Blutspritzer und -fleck
 ##   fahrbare Autos (`Vehicle`)                      `apply_damage`, Funken
 ##   Autos des Verkehrs, Bahn, parkende Autos        nur Funken
 ##   leichte Gegenstände (Gruppe physprops)          `PhysProps.kick` plus Stoß, Staub
 ##   Welt                                            Einschussloch und Staub
 ## Dazu (Auftrag 55): Schrot (mehrere Strahlen, `scale` nach Entfernung) und Nahkampf (`melee_target`: Kegel vor der Kamera).
 
-const MASK := 1 | 4 | 8 | 16 | 32
+const MASK := 1 | 4 | 8 | 32
+const BIKE_FRAME := 0.8                  # so hoch (m) reicht das Rad selbst; darüber ist es nur noch der Mensch
+const LYING_REACH := 0.65                # so viel weiter (m) reicht ein Schlag nach unten: man geht in die Knie oder tritt
 
 
-## Strahl von `from` in Richtung `dir` über die Länge `length`. Leer, wenn nichts getroffen wird.
+## Strahl von `from` in Richtung `dir` über die Länge `length`. Leer, wenn nichts getroffen wird. Leute trifft er dort, wo sie gezeichnet
+## sind (Auftrag 65, `BodyHit`): Das Ergebnis trägt dann zusätzlich `zone`, `part`, `side` und `bone`. Ihre Kapseln und die Kästen der
+## Räder über dem Rahmen lassen Schüsse durch.
 static func cast(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, length: float, exclude: Array = []) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * length, MASK)
-	q.collide_with_areas = false
-	q.exclude = exclude
-	return space.intersect_ray(q)
+	var to := from + dir.normalized() * length
+	var skip: Array[RID] = []
+	for e in exclude:
+		skip.append(e)
+	var hit := {}
+	var bike := {}
+	for i in 24:
+		var q := PhysicsRayQueryParameters3D.create(from, to, MASK)
+		q.collide_with_areas = false
+		q.exclude = skip
+		hit = space.intersect_ray(q)
+		if hit.is_empty():
+			break
+		var col := hit["collider"] as Node
+		if col.has_method("has_rider") and col.has_rider():
+			if bike.is_empty():
+				bike = hit
+		elif not col is Pedestrian:
+			break
+		skip.append(hit["rid"])
+		hit = {}
+	var body := BodyHit.cast(Engine.get_main_loop() as SceneTree, from, to if hit.is_empty() else hit["position"], exclude)
+	if not bike.is_empty():
+		var bt := from.distance_to(bike["position"])
+		if not body.is_empty() and (body["collider"] == bike["collider"] or float(body["t"]) < bt):
+			return body
+		if (bike["position"] as Vector3).y - (bike["collider"] as Node3D).global_position.y < BIKE_FRAME:
+			return bike
+	return hit if body.is_empty() else body
 
 
 ## Der Passant, zu dem ein getroffener Körper gehört (Körper selbst oder ein Ragdoll-Knochen), sonst null.
@@ -53,12 +82,13 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 		out["zone"] = r["zone"]
 		out["damage"] = r["damage"]
 		out["killed"] = bool(r["killed"]) and alive_before
-		if gore != null and float(r["damage"]) > 0.0:
+		if gore != null and (float(r["damage"]) > 0.0 or bool(r.get("lying", false))):
 			bleed_on_hit(gore, ped, pos, dir, normal, float(r["damage"]), bool(out["killed"]))
 		return out
 	# Fahrer auf Rad oder Roller im Verkehr (Strang `riders`): der Körper meldet Zone, Schaden und Tod selbst (leer, wenn niemand
 	# darauf sitzt oder das System fehlt)
 	if col.has_method("take_shot"):
+		col.set_meta("shot_zone", String(hit.get("zone", "")))
 		var rr: Dictionary = col.call("take_shot", dir, float(def.get("damage", 10.0)) * scale, shooter_pos, pos, def.get("zones", {}))
 		if bool(rr.get("rider_hit", false)):
 			var rider := rr.get("ped") as Node3D
@@ -131,7 +161,26 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 	return {"kind": "world"}
 
 
-## Zustände, in denen ein Passant schon am Boden ist: ihn schlägt man nicht noch einmal (kein Nachtreten).
+## Der Liegende, auf den `dir` zeigt (Tritt, Hieb, Stich nach unten): {ped, pos, dist, zone, bone …} oder leer (Auftrag 65).
+static func lying_target(tree: SceneTree, from: Vector3, dir: Vector3, reach: float, max_dist := INF) -> Dictionary:
+	var best := {}
+	var best_t := minf(reach + LYING_REACH, max_dist)
+	for group in ["pedestrians", "clerks"]:
+		for n in tree.get_nodes_in_group(group):
+			var p := n as Pedestrian
+			if p == null or not is_downed(p) or p.state == Pedestrian.State.STAGGER or p.is_protected() or p.global_position.distance_to(from) > 4.5:
+				continue
+			var r := BodyHit.of_ped(p, from, from + dir.normalized() * best_t, 0.12)
+			if not r.is_empty() and float(r["t"]) < best_t:
+				best_t = r["t"]
+				best = r
+				best["ped"] = p
+				best["pos"] = r["position"]
+				best["dist"] = r["t"]
+	return best
+
+
+## Zustände, in denen ein Passant schon am Boden ist (`lying_target` trifft ihn trotzdem).
 static func is_downed(ped: Pedestrian) -> bool:
 	return ped.dead or ped.state in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
 
@@ -151,6 +200,9 @@ static func melee_target(tree: SceneTree, space: PhysicsDirectSpaceState3D, from
 			out["hit"] = ray
 			out["pos"] = ray["position"]
 			out["dist"] = env_dist
+	var exact := {}
+	if not ray.is_empty() and ray.has("zone") and ray["collider"] is Pedestrian and not is_downed(ray["collider"]):
+		exact = ray                                     # der Hieb zeigt genau auf einen Körper
 	var best: Pedestrian = null
 	var best_score := INF
 	var best_pos := Vector3.ZERO
@@ -186,9 +238,19 @@ static func melee_target(tree: SceneTree, space: PhysicsDirectSpaceState3D, from
 				var flat := Vector2(v.x, v.z).length()
 				var y := clampf(from.y + dir.y * flat / maxf(Vector2(dir.x, dir.z).length(), 0.2), p.global_position.y + 0.12, p.global_position.y + 1.72 * s)
 				best_pos = Vector3(p.global_position.x, y, p.global_position.z)
-	if best != null:
+	if best == null:
+		var low := lying_target(tree, from, dir, reach, env_dist + 0.25)
+		if not low.is_empty():
+			out["kind"] = "ped"
+			out["ped"] = low["ped"]
+			out["pos"] = low["pos"]
+			out["dist"] = low["dist"]
+		return out
+	else:
 		out["kind"] = "ped"
 		out["ped"] = best
+		if not exact.is_empty() and exact["collider"] == best:
+			best_pos = exact["position"]
 		out["pos"] = best_pos
 		out["dist"] = from.distance_to(best_pos)
 	return out

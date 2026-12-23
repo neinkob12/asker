@@ -171,6 +171,11 @@ const RAGDOLL_IMPACT_CAP_TIME := 0.7   # so lange gilt die erhöhte Geschwindigk
 const RAGDOLL_IMPACT_SPREAD := 0.9     # Radius (m), in dem Körperteile den vollen Stoß bekommen
 const RAGDOLL_REST_LIN := 0.06         # unter dieser Geschwindigkeit (m/s) wird ein Körperteil ganz still gestellt
 const RAGDOLL_GROUND_PUSH := 1.8       # Auftrieb (m/s), wenn ein Körperteil im Boden steckt
+const FLUNG_SLOW := 0.7                # vom Auto Geworfene (Auftrag 65): unter diesem Tempo der Hüfte (m/s) kommen sie zur Ruhe
+const FLUNG_SPIN := 20.0               # …und so schnell (rad/s) darf sich ein Körperteil dabei drehen
+const FLUNG_BRACE := 0.25              # …so lange (s) ist der Körper beim Aufprall noch angespannt
+const FLUNG_FRICTION := 0.6            # Reibung Kleidung auf Asphalt (Wurfmodelle rechnen mit 0,5 bis 0,7)
+const FLUNG_MAX_TIME := 8.0            # spätestens dann liegt er
 const RAGDOLL_GROUND_CHECK := 0.12     # Sekunden zwischen den Boden-Proben
 
 const FALL_ENABLED := true             # Sturzschaden des Spielers

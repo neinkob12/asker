@@ -1,0 +1,94 @@
+extends SceneTree
+## Baut `assets/characters/people/hit_hulls.bin`: je Teil (Körper, Jacke, Hose, Haare …) und Körpergruppe die Ausdehnung in 26 Richtungen, im
+## Raum des Knochens. Nach jeder Änderung an `parts.bin` neu:  godot --headless --path godot --script tools/build_hit_hulls.gd
+
+const MIN_WEIGHT := 0.35        # so viel eines Netzpunkts muss an der Gruppe hängen
+
+
+func _initialize() -> void:
+	PersonModel._load_lib()
+	var root_n := PersonModel._scene.instantiate()
+	var sk := root_n.find_child("Skeleton3D", true, false) as Skeleton3D
+	var group := PackedInt32Array()
+	for b: String in PersonModel._bones:
+		group.append(BodyHit.group_of(b))
+	var inv: Array[Transform3D] = []
+	for g in BodyHit.GROUPS:
+		inv.append(sk.get_bone_global_rest(sk.find_bone(g[0])).affine_inverse())
+	var axes: Array[Vector3] = []
+	for a: Vector3 in BodyHit.AXES:
+		axes.append(a.normalized())
+	var out := {}
+	for part: String in PersonModel._index:
+		if "@" in part:
+			continue
+		var arr := PersonModel._part(part)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var tri: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var mine: Array = []                       # je Punkt: welche Gruppen ihn tragen
+		for i in v.size():
+			var sum := {}
+			for k in 4:
+				var g := group[bi[i * 4 + k]] if w[i * 4 + k] > 0.0 else -1
+				if g >= 0:
+					sum[g] = float(sum.get(g, 0.0)) + w[i * 4 + k]
+			var gs := {}
+			for g: int in sum:
+				if sum[g] >= MIN_WEIGHT:
+					gs[g] = inv[g] * v[i]
+			mine.append(gs)
+		var pts := {}
+		for i in v.size():
+			for g: int in mine[i]:
+				_put(pts, g, mine[i][g])
+		for t in range(0, tri.size(), 3):          # Kanten, die über eine Grenze laufen, zählen mit ihrem Schnittpunkt auf beiden Seiten
+			for e in 3:
+				var i := tri[t + e]
+				var j := tri[t + (e + 1) % 3]
+				for g: int in mine[i]:
+					if not mine[j].has(g):
+						continue
+					var cut: Array = BodyHit.CUTS[g]
+					var a: Vector3 = mine[i][g]
+					var b: Vector3 = mine[j][g]
+					for c in range(1, cut.size()):
+						var da: float = a[cut[0]] - cut[c]
+						var db: float = b[cut[0]] - cut[c]
+						if da * db < 0.0:
+							var m := a.lerp(b, da / (da - db))
+							_add(pts, g * BodyHit.SLICES + c - 1, m)
+							_add(pts, g * BodyHit.SLICES + c, m)
+		var d := {}
+		for g: int in pts:
+			var e := PackedFloat32Array()
+			e.resize(26)
+			e.fill(-INF)
+			for p: Vector3 in pts[g]:
+				for k in 13:
+					var s := p.dot(axes[k])
+					e[k * 2] = maxf(e[k * 2], s)
+					e[k * 2 + 1] = maxf(e[k * 2 + 1], -s)
+			d[g] = e
+		out[part] = d
+	var f := FileAccess.open(BodyHit.FILE, FileAccess.WRITE)
+	f.store_var(out)
+	f.close()
+	print("%d Teile, %d Byte" % [out.size(), FileAccess.get_file_as_bytes(BodyHit.FILE).size()])
+	root_n.free()
+	quit()
+
+
+static func _put(pts: Dictionary, g: int, p: Vector3) -> void:
+	var cut: Array = BodyHit.CUTS[g]
+	var s := 0
+	while s + 1 < cut.size() and p[cut[0]] > cut[s + 1]:
+		s += 1
+	_add(pts, g * BodyHit.SLICES + s, p)
+
+
+static func _add(pts: Dictionary, key: int, p: Vector3) -> void:
+	if not pts.has(key):
+		pts[key] = PackedVector3Array()
+	pts[key].append(p)

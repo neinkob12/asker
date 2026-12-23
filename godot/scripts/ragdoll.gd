@@ -10,6 +10,8 @@ const LAYER_BODY := 16
 const MASK_BODY := 1 | 16
 const MAX_LIN := 7.0
 const MAX_ANG := 14.0
+const STIR_MAX := 5.0               # so schnell (m/s) wird das getroffene Körperteil eines Liegenden höchstens
+const STIR_SPIN := 14.0             # Drehung je Hebel (1/m²)
 const TENSION_TIME := 0.8
 const START_OVERLAP_TIME := 0.5     # so lange stoßen sich Teile nicht ab, die beim Start schon ineinander stecken
 
@@ -224,6 +226,7 @@ static func flexion(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, pb_bone:
 ## Startet die Simulation. `prev` sind die Weltlagen der Knochen vor `dt` Sekunden (aus `pose_of`), daraus kommen
 ## die Geschwindigkeiten der Körper. `base` kommt auf alle dazu.
 static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dictionary, dt: float, base: Vector3) -> void:
+	sim.set_meta(&"mode", "")
 	var now := pose_of(sim, skeleton)
 	# Scharnier: Grenzen um die Beugung der Startpose verschieben (Winkel zählen ab Start)
 	for pb in bodies(sim):
@@ -268,6 +271,23 @@ static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dict
 		pb.angular_damp = 14.0
 		pb.linear_damp = 0.15
 	_start_exceptions(sim, now)
+
+
+## Ein Liegender wird angestoßen (Auftrag 65: Schuss, Stich, Tritt, Wurf): Der Körper zum Knochen `bone` bekommt den Impuls (N·s) am Punkt
+## `at`, die Gelenke geben ihn weiter. Ein leichtes Glied wird höchstens `STIR_MAX` m/s schnell (es reißt nichts ab).
+static func nudge(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone: String, impulse: Vector3, at: Vector3) -> void:
+	var j := skeleton.find_bone(bone)
+	var pb: PhysicalBone3D = null
+	while j >= 0 and pb == null:
+		pb = body(sim, skeleton.get_bone_name(j))
+		j = skeleton.get_bone_parent(j)
+	if pb == null or not impulse.is_finite() or not at.is_finite():
+		return
+	var v := (impulse / minf(pb.mass, 12.0)).limit_length(STIR_MAX)
+	pb.linear_velocity = (pb.linear_velocity + v).limit_length(MAX_LIN)
+	pb.angular_velocity = (pb.angular_velocity + (at - pb.global_position).limit_length(0.3).cross(v) * STIR_SPIN).limit_length(MAX_ANG)
+	if String(sim.get_meta(&"mode", "")) == "stir":
+		sim.set_meta("age", 0.0)
 
 
 ## Ein Treffer an einer Stelle: bewegt vor allem den Oberkörper, Kopf und Hüfte folgen etwas.
@@ -385,11 +405,58 @@ static func _segment_distance(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3
 	return (p1 + d1 * s).distance_to(p2 + d2 * t)
 
 
+## Schlaffe Körper (Auftrag 65). `stir`: ein Liegender wurde angestoßen, kaum Spannung, nach einer halben Sekunde kommt er zur Ruhe.
+## `flung`: vom Auto geworfen, die Luft bremst ihn nicht, am Boden bremst die Reibung; erst wenn er langsam ist, kommt er zur Ruhe.
+static func _update_loose(sim: PhysicalBoneSimulator3D, delta: float, age: float, mode: String) -> void:
+	var calm := age - 0.45
+	var cap := MAX_LIN
+	var spin := MAX_ANG
+	var hold := 0.0                                  # 1 = noch ganz in Fahrt
+	if mode == "flung":
+		var hips := body(sim, "DEF-hips")
+		var slow := float(sim.get_meta(&"slow", 0.0))
+		slow = slow + delta if hips.linear_velocity.length() < PhysicsBalance.FLUNG_SLOW else maxf(0.0, slow - delta * 2.0)
+		sim.set_meta(&"slow", slow)
+		calm = slow - 0.1
+		cap = float(sim.get_meta(&"cap", MAX_LIN))
+		spin = PhysicsBalance.FLUNG_SPIN
+		hold = 1.0 - clampf(age / PhysicsBalance.FLUNG_BRACE, 0.0, 1.0)
+	var c := clampf(calm / 0.7, 0.0, 1.0)
+	for pb in bodies(sim):
+		pb.angular_damp = lerpf(lerpf(2.2, 9.0, hold), 14.0, c)
+		pb.linear_damp = lerpf(0.05, 4.0, c)
+		if pb.linear_velocity.length() > cap:
+			pb.linear_velocity = pb.linear_velocity.limit_length(cap)
+		if pb.angular_velocity.length() > spin:
+			pb.angular_velocity = pb.angular_velocity.limit_length(spin)
+		if c >= 1.0 and pb.linear_velocity.length() < PhysicsBalance.RAGDOLL_REST_LIN and pb.angular_velocity.length() < 0.5:
+			pb.linear_velocity = Vector3.ZERO
+			pb.angular_velocity = Vector3.ZERO
+	_keep_above_ground(sim, delta)
+	if age > START_OVERLAP_TIME:
+		_end_overlap(sim)
+
+
+static func _end_overlap(sim: PhysicalBoneSimulator3D) -> void:
+	if not sim.has_meta("temp_exceptions"):
+		return
+	for pair in sim.get_meta("temp_exceptions"):
+		var a: PhysicalBone3D = pair[0]
+		var b: PhysicalBone3D = pair[1]
+		a.remove_collision_exception_with(b)
+		b.remove_collision_exception_with(a)
+	sim.remove_meta("temp_exceptions")
+
+
 ## Jede Physik-Runde aufrufen: Spannung lässt nach, Geschwindigkeiten werden begrenzt, Überlappungs-Ausnahmen fallen weg.
 static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 	var age: float = float(sim.get_meta("age", 0.0)) + delta
 	sim.set_meta("age", age)
 	var k := clampf(age / TENSION_TIME, 0.0, 1.0)
+	var mode := String(sim.get_meta(&"mode", ""))
+	if mode != "":
+		_update_loose(sim, delta, age, mode)
+		return
 	for pb in bodies(sim):
 		var kind := _kind(pb)
 		var strong := kind == "leg" or kind == "torso"     # Beine und Rumpf halten länger gegen
@@ -410,13 +477,8 @@ static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 			pb.linear_velocity = Vector3.ZERO
 			pb.angular_velocity = Vector3.ZERO
 	_keep_above_ground(sim, delta)
-	if age > START_OVERLAP_TIME and sim.has_meta("temp_exceptions"):
-		for pair in sim.get_meta("temp_exceptions"):
-			var a: PhysicalBone3D = pair[0]
-			var b: PhysicalBone3D = pair[1]
-			a.remove_collision_exception_with(b)
-			b.remove_collision_exception_with(a)
-		sim.remove_meta("temp_exceptions")
+	if age > START_OVERLAP_TIME:
+		_end_overlap(sim)
 
 
 ## Ruhe: alle Körper langsam.
@@ -473,10 +535,10 @@ static func apply_impact(ped: Variant, impulse: Vector3, point: Vector3) -> bool
 	if sim == null or not ped.has_method("start_ragdoll"):
 		return false
 	var v := impulse.limit_length(PhysicsBalance.RAGDOLL_IMPACT_MAX)
+	if ped.has_method("wake_body"):
+		ped.call("wake_body")                           # Liegende und Tote (Auftrag 65): nimmt den Stoß an, sonst nichts
 	var running := int(ped.get("state")) == 2          # Pedestrian.State.RAGDOLL
 	if not running:
-		if bool(ped.get("dead")) and int(ped.get("state")) == 12:
-			return false                                # DEAD (kein zweites Mal)
 		ped.call("start_ragdoll", v * 0.6)
 	var age: float = float(sim.get_meta("age", 0.0))
 	sim.set_meta("impact_cap", v.length() * 1.15)

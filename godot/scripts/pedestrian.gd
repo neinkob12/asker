@@ -152,6 +152,8 @@ var _repick_cd := 0.0
 var no_avoid_left := 0.0          # solange > 0 ohne Ausweichen gehen (festgefahrene Flucht)
 var can_get_up_always := false
 var hit_dir := Vector3.BACK
+var hit_bone := ""                      # Körperteil des letzten Treffers, bis der Sturz beginnt
+var hit_at := Vector3.ZERO
 var stagger_vel := Vector3.ZERO
 var prev_pose := {}
 var prev_dt := 0.016
@@ -230,6 +232,10 @@ var limp := 0.0                         # 0 bis 1: Bein getroffen, humpelt (lang
 var limp_side := "R"
 var limp_phase := 0.0
 var limp_now := 0.0                     # gerade sichtbares Schaukeln (weich)
+var frozen := false                     # Pose steht fest in den Knochen (`_freeze_pose`), das Skelett ruht
+var lay_since := -1.0                   # so lange lag er schon, als er angestoßen wurde (`wake_body`), −1 = lag nicht
+var lay_ko := false
+var touch_point := Vector3.INF          # Stelle des nächsten Schlags oder Wurfs auf einen Liegenden (`take_hit` kennt nur die Richtung)
 var crawling := false                   # liegt (State.KO) und kriecht weg
 var crawl_pending := false              # soll nach dem Fallen kriechen
 var crawl_t := 0.0
@@ -923,7 +929,10 @@ func hit(direction: Vector3) -> void:
 ## Schlag vom Spieler: Schaden, kurzes Zucken, dann je nach Charakter zurückschlagen, fliehen oder gaffen.
 ## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
 func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
-	if state == State.RAGDOLL or state == State.KO or state == State.STAGGER or state == State.GETUP or state == State.DEAD:
+	if state == State.STAGGER:
+		return
+	if state in [State.RAGDOLL, State.KO, State.GETUP, State.DEAD]:
+		_hit_lying(direction, damage)
 		return
 	_stop_all()
 	var was_fighting := state == State.FIGHT
@@ -955,6 +964,28 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 			else:
 				stunned += 1                 # steht erst mal da und kann es nicht fassen; beim nächsten Schlag läuft er
 				_begin_gawk()
+
+
+## Tritt, Hieb oder Wurf auf einen Liegenden (Auftrag 65): der Körper gibt nach, es klatscht; daran stirbt niemand.
+func _hit_lying(direction: Vector3, damage: float) -> void:
+	var at := touch_point
+	touch_point = Vector3.INF
+	if is_protected() or damage >= 900.0:
+		return
+	var bone := "DEF-spine.002"
+	if at.is_finite():
+		var near := BodyHit.nearest(skeleton, look, at, ragdoll if state == State.RAGDOLL else null)
+		if not near.is_empty():
+			bone = near["bone"]
+	else:
+		at = _hips_world()
+	stir(bone, _lying_push(direction) * clampf(damage * 0.8, 14.0, 34.0), at)
+	Sfx.play_at("hit", at, -5.0)
+
+
+## Richtung eines Stoßes auf einen Liegenden: Von oben federt der Körper vom Boden zurück, statt nur hineingedrückt zu werden.
+static func _lying_push(d: Vector3) -> Vector3:
+	return Vector3(d.x, maxf(absf(d.y) * 0.6, 0.35), d.z).normalized()
 
 
 ## Wer sich wehrt, steckt einen Schlag weg und macht weiter: Ein Treffer bringt ihn höchstens alle `FIGHT_FLINCH` s aus dem Ausholen
@@ -1544,7 +1575,7 @@ func _thaw_far() -> void:
 ## Ferne Figuren rechnen ihre Animation seltener (Abstand zur Kamera).
 func _update_lod(delta: float) -> void:
 	if anim_tree == null or not anim_tree.active:
-		_skeleton_manual(false)
+		_skeleton_manual(frozen and (state == State.KO or state == State.DEAD))      # liegt still: kostet nichts
 		return
 	_skeleton_manual(true)
 	lod_timer -= delta
@@ -1638,6 +1669,11 @@ func start_ragdoll(impulse_velocity: Vector3, from_stagger := false) -> void:
 	Ragdoll.start(ragdoll, skeleton, prev, dt, base)
 	if from_stagger:
 		Ragdoll.push(ragdoll, impulse_velocity, 1.0)
+		if hit_bone != "":                    # der Treffer zeigt sich dort, wo er saß
+			Ragdoll.nudge(ragdoll, skeleton, hit_bone, hit_dir * 9.0, to_global(hit_at))
+	hit_bone = ""
+	frozen = false
+	lay_since = -1.0
 
 
 func _pb(bone: String) -> PhysicalBone3D:
@@ -1651,28 +1687,92 @@ func _hips_world() -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin
 
 
+## Weckt einen Liegenden (K.O., tot) oder Aufstehenden: Aus der gezeichneten Lage wird wieder ein beweglicher Körper, ohne Ruck. Danach
+## nimmt er Stöße an (`stir`) und legt sich von selbst wieder hin; wie lange er schon lag, bleibt gemerkt. Gibt false, wenn er nicht liegt.
+func wake_body() -> bool:
+	if state == State.RAGDOLL:
+		return true
+	if not (state in [State.KO, State.DEAD, State.GETUP]) or skeleton == null or not is_inside_tree():
+		return false
+	var pose: Array[Transform3D] = []
+	BodyHit.drawn(skeleton, func() -> void:
+		for i in skeleton.get_bone_count():
+			pose.append(skeleton.get_bone_global_pose(i)))
+	if state != State.GETUP:
+		lay_since = state_time
+		lay_ko = not dead
+	settling = false
+	crawling = false
+	frozen = false
+	blend.amount = 0.0
+	blend.snapshot.clear()
+	blend.seq = []
+	blend.seq_time = -1.0
+	anim_tree.active = false
+	_bake(pose)
+	_skeleton_manual(false)
+	BodyHit.drawn(skeleton, func() -> void: pass)          # der Simulator übernimmt die Lage der Knochen beim Zeichnen
+	state = State.RAGDOLL
+	state_time = 0.0
+	ragdoll_rest_time = 0.0
+	collision_layer = 0
+	speed_now = 0.0
+	velocity = Vector3.ZERO
+	Ragdoll.start(ragdoll, skeleton, {}, 0.0, Vector3.ZERO)
+	ragdoll.set_meta(&"mode", "stir")
+	return true
+
+
+## Ein Liegender bekommt etwas ab: Stoß (N·s) am Körperteil `bone` an der Stelle `at`.
+func stir(bone: String, impulse: Vector3, at: Vector3) -> void:
+	if wake_body():
+		Ragdoll.nudge(ragdoll, skeleton, bone, impulse, at)
+		state_time = minf(state_time, 0.4)
+
+
+## Knochen fest in diese Lage setzen (Skelettraum).
+func _bake(pose: Array[Transform3D]) -> void:
+	for i in pose.size():
+		var up := skeleton.get_bone_parent(i)
+		var l := pose[i] if up < 0 else pose[up].affine_inverse() * pose[i]
+		skeleton.set_bone_pose_position(i, l.origin)
+		skeleton.set_bone_pose_rotation(i, l.basis.get_rotation_quaternion())
+
+
 func _do_ragdoll(delta: float) -> void:
 	Ragdoll.update(ragdoll, delta)
-	var blown := Ragdoll.max_speed(ragdoll) > BLOWN_SPEED     # Physik ist ausgerastet: sofort sauber hinlegen
-	if state_time > 0.6 and Ragdoll.at_rest(ragdoll):
+	var mode := String(ragdoll.get_meta(&"mode", ""))
+	var blown_from := BLOWN_SPEED
+	var max_time := RAGDOLL_MAX_TIME
+	var rest_from := 0.6
+	if mode == "flung":
+		blown_from = maxf(BLOWN_SPEED, float(ragdoll.get_meta(&"cap", 0.0)) * 1.3)
+		max_time = PhysicsBalance.FLUNG_MAX_TIME
+	elif mode == "stir":
+		rest_from = 0.3
+	var blown := Ragdoll.max_speed(ragdoll) > blown_from     # Physik ist ausgerastet: sofort sauber hinlegen
+	if state_time > rest_from and Ragdoll.at_rest(ragdoll):
 		ragdoll_rest_time += delta
 	else:
 		ragdoll_rest_time = 0.0
-	if not blown and ragdoll_rest_time < 0.25 and state_time < RAGDOLL_MAX_TIME:
+	if not blown and ragdoll_rest_time < 0.25 and state_time < max_time:
 		return
-	var clean := not blown and LyingCheck.is_clean(ragdoll, skeleton, global_position.y)
+	var clean := not blown and (LyingCheck.is_natural(ragdoll, skeleton) if mode != "" else LyingCheck.is_clean(ragdoll, skeleton, global_position.y) \
+			or (not LyingCheck.is_level(ragdoll, skeleton) and LyingCheck.is_natural(ragdoll, skeleton)))
+	var lain := lay_since
+	lay_since = -1.0
 	if crawl_pending and not dead and not blown:
 		crawl_pending = false
 		_begin_crawl()
 		return
-	if dead or stay_down:
+	if dead or stay_down or (lain >= 0.0 and lay_ko):
 		# Erschossen oder schwer verletzt: bleibt liegen (die Würfel unten werden dafür nicht gebraucht)
 		if clean:
 			_freeze_pose()
 		else:
 			_settle_clean()
 		state = State.DEAD if dead else State.KO
-		state_time = 0.0
+		state_time = maxf(lain, 0.0)
 		knocked_out = true
 		return
 	# 65 % stehen wieder auf, die anderen bleiben liegen (K.O.); Polizisten stehen immer auf
@@ -1693,7 +1793,9 @@ func _freeze_pose() -> void:
 	var world_pose: Array[Transform3D] = []
 	for i in skeleton.get_bone_count():
 		world_pose.append(Ragdoll.bone_world(ragdoll, skeleton, skeleton.get_bone_name(i)))
+	var hips := world_pose[hips_bone].origin
 	Ragdoll.stop(ragdoll)
+	global_position = Vector3(hips.x, _ground_y(hips), hips.z)       # die Figur gehört dorthin, wo sie liegt (Lache, Helfer, Überrollen)
 	var inv := skeleton.global_transform.affine_inverse()
 	blend.snapshot.clear()
 	for i in world_pose.size():
@@ -1702,6 +1804,8 @@ func _freeze_pose() -> void:
 	blend.seq_time = -1.0
 	blend.amount = 1.0
 	settling = false
+	_bake(blend.snapshot)          # die Lage steht jetzt in den Knochen selbst: das Skelett rechnet nicht mehr (`_update_lod`)
+	frozen = true
 
 
 func _ensure_keys() -> void:
@@ -2293,8 +2397,12 @@ func _tick_settle(delta: float) -> void:
 			settling = false
 
 
-## Trefferzone aus der Höhe: "head", "torso" oder "legs" (auf Körpergröße 1 umgerechnet).
+## Trefferzone: "head", "torso" (auch die Arme) oder "legs", aus dem Körperteil, das der Stelle am nächsten ist (Auftrag 65). Ohne Skelett
+## wie früher aus der Höhe.
 func zone_of(hit_pos: Vector3) -> String:
+	var near := part_at(hit_pos)
+	if not near.is_empty():
+		return near["zone"]
 	var s: float = model.scale.y if model != null else 1.0
 	var rel := (hit_pos.y - global_position.y) / maxf(s, 0.5)
 	if rel >= CrimeBalance.ZONE_HEAD_FROM:
@@ -2302,6 +2410,11 @@ func zone_of(hit_pos: Vector3) -> String:
 	if rel < CrimeBalance.ZONE_LEGS_BELOW:
 		return "legs"
 	return "torso"
+
+
+## Körperteil an einer Stelle: {zone, part, side, bone, lpos, lnormal, dist} (`BodyHit.nearest`), leer ohne Skelett.
+func part_at(at: Vector3) -> Dictionary:
+	return BodyHit.nearest(skeleton, look, at, ragdoll if state == State.RAGDOLL else null) if skeleton != null else {}
 
 
 ## Figuren, die das Spiel braucht, nehmen keinen Schaden und lassen sich nicht bedrohen: Hein (Gruppe `dealer`), der
@@ -2320,20 +2433,29 @@ func is_protected() -> bool:
 ## Wer genug abbekommt, stirbt (`dead`, bleibt liegen); Beintreffer und schwere Verletzungen werfen um, sonst flieht der
 ## Getroffene humpelnd (Verkäufer heben die Hände, Polizisten bleiben stehen). Hein und der Waffenhändler nehmen keinen Schaden.
 func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos: Vector3, zone_mults := {}) -> Dictionary:
-	var zone := zone_of(hit_pos)
-	var result := {"zone": zone, "damage": 0.0, "killed": false, "ped": self, "part": ""}
+	var site := part_at(hit_pos)               # wo genau? Körperteil, Seite, Stelle auf der Haut
+	var zone := String(site.get("zone", "torso"))
+	var bone := String(site.get("bone", "DEF-spine.002"))
+	var result := {"zone": zone, "damage": 0.0, "killed": false, "ped": self, "part": String(site.get("part", "")), "lying": false}
+	var push := _lying_push(direction) * clampf(damage * CrimeBalance.LYING_PUSH, CrimeBalance.LYING_PUSH_MIN, CrimeBalance.LYING_PUSH_MAX)
 	if dead or state == State.DEAD:
-		if state == State.RAGDOLL:
-			Ragdoll.push(ragdoll, direction, 0.3)
+		# Ein Toter nimmt den Treffer an (Stoß, Wunde, Blut, Ton), stirbt aber kein zweites Mal und meldet nichts
+		if is_protected():
+			return result
+		if state != State.STAGGER:
+			stir(bone, push, hit_pos)
+		result["lying"] = true
+		_register_wound(site, String(result["part"]), String(site.get("side", "")), damage * 0.6, direction, hit_pos, true)
+		Sfx.play_at("hit", hit_pos, -5.0)
 		return result
 	if is_protected():
 		return result
 	var mult: float = float(zone_mults.get(zone, CrimeBalance.ZONE_MULT[zone]))
-	var dealt := damage * mult
+	# Nur in den Arm: weniger. Liegt dahinter der Rumpf (Arm hängt vor der Brust), geht der Schuss durch und zählt voll
+	var grazed := String(site.get("part", "")) == "arm" and not BodyHit.torso_behind(skeleton, look, hit_pos, direction, ragdoll if state == State.RAGDOLL else null)
+	var dealt := damage * mult * (CrimeBalance.ARM_MULT if grazed else 1.0)
 	result["damage"] = dealt
 	last_zone = zone
-	# Wo genau? Der nächste Körperabschnitt des Skeletts (Kopf, Brust, Bauch, Arm, Bein; links/rechts)
-	var site: Dictionary = WoundSite.find(self, hit_pos, direction, zone) if GoreBalance.ENABLED else {}
 	var part := String(site.get("part", ""))
 	if part == "":
 		part = "head" if zone == "head" else ("leg" if zone == "legs" else "chest")
@@ -2348,8 +2470,13 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 	phone_mode = false
 	var fatal := health <= 0.0
 	_register_wound(site, part, side, dealt, direction, hit_pos, fatal)
+	hit_bone = bone
+	hit_at = to_local(hit_pos)
 	if fatal:
+		var lay := state in [State.RAGDOLL, State.KO, State.GETUP]
 		die(direction)
+		if lay:
+			stir(bone, push, hit_pos)
 		result["killed"] = true
 		return result
 	flee_from = shooter_pos
@@ -2357,6 +2484,10 @@ func take_shot(direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos:
 	var down_now := state in [State.RAGDOLL, State.KO, State.STAGGER, State.GETUP]
 	if down_now:
 		wounded = true
+		result["lying"] = state != State.STAGGER
+		if state != State.STAGGER:
+			stay_down = true
+			stir(bone, push, hit_pos)
 		return result
 	_stop_all()
 	wounded = true
@@ -2400,30 +2531,20 @@ func die(direction: Vector3) -> void:
 	bleeding = false
 	crawl_pending = false
 	if crawling:
-		# Beim Kriechen gestorben: bleibt in der Bauchlage liegen
-		crawling = false
-		_ensure_keys()
-		blend.seq = [[0.0, pose_keys["belly"]]]
-		blend.seq_time = 0.0
-		settling = false
-		blend.amount = 0.0
-		state = State.DEAD
-		state_time = 0.0
+		# Beim Kriechen gestorben: sackt aus der Bewegung zusammen
+		wake_body()
+		lay_since = -1.0
 		return
 	match state:
 		State.RAGDOLL:
-			Ragdoll.push(ragdoll, direction, 0.6)
+			lay_since = -1.0
 		State.STAGGER:
 			pass                        # fällt gleich als Ragdoll, `_do_ragdoll` lässt ihn dann liegen
 		State.KO:
 			state = State.DEAD
 			state_time = 0.0
 		State.GETUP:
-			blend.amount = 0.0
-			blend.seq_time = -1.0
-			blend.seq = []
-			blend.snapshot.clear()
-			start_ragdoll(Vector3(direction.x, 0.2, direction.z).normalized() * 1.6)
+			wake_body()
 		_:
 			_begin_stagger(direction)
 

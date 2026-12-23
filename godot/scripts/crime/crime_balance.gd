@@ -8,6 +8,10 @@ const AMMO_RESERVE_START := 48           # Schuss in Reserve, wenn `--pistol` od
 const WEAPON_SEED := 8815                # fester Samen für die Streuung (Prüfskripte stellen Schüsse nach)
 
 # --- Trefferzonen ---
+const ARM_MULT := 0.65                 # Treffer in den Arm: Anteil des Rumpfschadens (Auftrag 65)
+const LYING_PUSH := 0.8               # Stoß auf einen Liegenden (N·s) je Schadenspunkt der Waffe, zwischen MIN und MAX
+const LYING_PUSH_MIN := 16.0
+const LYING_PUSH_MAX := 45.0
 const ZONE_MULT := {"head": 2.6, "torso": 1.0, "legs": 0.6}
 const ZONE_HEAD_FROM := 1.46             # Trefferhöhe (m, auf Körpergröße 1 umgerechnet) ab der es der Kopf ist
 const ZONE_LEGS_BELOW := 0.86
