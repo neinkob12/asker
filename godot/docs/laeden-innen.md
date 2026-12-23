@@ -87,3 +87,59 @@ Rückmeldung des Spielers vom 23.12.2026: Ständer ohne Kontakt, Kabel, die nich
   und für jedes aufgestellte Stück: Steht es auf dem Boden, liegt es auf etwas, hängt es an Wand oder Decke?
 
 Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite). Neue Modelle deshalb immer auch von der Seite und von unten ansehen (`shot_shops.gd --modelle=… --x=1.4 --y=-0.3`).
+
+## Handel und Dienste
+
+Zwölf Räume sind neu eingerichtet: apotheke, bank, blumen, buecher, drogerie, elektro, fahrrad, friseur, haushalt, kleidung, optiker, waschsalon. Dazu kommt von hier für
+**alle** Läden: Tafeln, Schilder, Uhren, Plakate, Aushänge, Bilder, Stühle, Hocker, Tische, Bänke, Regale, Pflanzen und die Mitarbeiter (`laeden-mitarbeiter.md`).
+
+Gebaut wird mit `tools/build_shop_retail.py` nach `assets/shops/handel.glb` (Maße in `handel.json`, Bilder in `handel.jpg`), danach `--import`. Der Aufruf liefert immer dieselbe Datei:
+
+| Datei | Inhalt |
+| --- | --- |
+| `shopretail_base.py` | Gemeinsames: Möbel, Regale, Tafeln, Schilder, Pflanzen, Uhr, Heizung |
+| `shopretail_buch.py` | Bücher, Büchertisch, Leiter, Leseecke |
+| `shopretail_pflege.py` | Apotheke und Drogerie |
+| `shopretail_amt.py` | Optiker und Bank |
+| `shopretail_mode.py` | Kleidung, Schuhe, Puppen, Umkleide |
+| `shopretail_garten.py` | Blumen, Töpfe, Sträuße |
+| `shopretail_dienst.py`, `shopretail_bilder_dienst.py` | Waschsalon, Friseur, Fahrrad |
+| `shopretail_technik.py` | Elektro und Haushaltswaren |
+
+Alle Titel, Marken und Etiketten sind erfunden und werden im Skript gezeichnet; fremdes Material ist in dieser Datei keines.
+
+**Baukasten im Raum** (`scripts/shops/interiors/retail.gd`): `RetailProps.title` (Namensschild), `rack` (Regal samt Ware je Fach), `facing` (Einzelstücke in Blöcken mit Preisschild),
+`board` und `mark` (Oberkante eines Fachs). Auf halbhohe Regale stellt man mit `mark(key, "boden3")`, nicht mit `size_of(key).end.y`: Die Kranzleiste steht höher als der Boden.
+
+**Wie stark benutzt?** Der Maßstab kommt vom Spieler: benutzt, aber geputzt. Kanten dürfen blank sein, Flächen haben ein paar Spuren, nie viele Flecken. Weißer Lack und die
+Heizung bekommen deshalb eigene, kleine Werte (`p.wear`, `p.fett`), den Rest stellt der Raum mit `m.worn` ein (Apotheke, Bank und Optiker niedrig, Waschsalon und Fahrradladen hoch).
+
+**Regeln für einen neuen Raum:** Kunden stehen neben der Mitte eines Fachs, sonst verdecken sie es dem Spieler. Auf der Theke bleiben vor dem Mitarbeiter 40 cm frei, dort liegt seine
+Arbeit. Der Raum nennt seine Deckenhöhe als `"h"`.
+
+**Prüfungen:** `check_shop_retail.gd` (Maße, nichts schwebt, Budget, Warenfächer vor einem Möbel, Bauzeit; `-- --raeume=bank`), `check_shop_joints.py handel` (lose Teile in einem Modell).
+
+### Vorher und nachher
+
+Draw Calls und Dreiecke aus `tools/shot_shops.gd … --nur=messen`. Bauzeit vorher aus demselben Skript, nachher der beste von drei Läufen in `check_shop_retail.gd`: Die beiden Zeiten sind
+nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zusätzlich, um die Modelle zu lesen (im Thread der Räume). Eine Bildrate wurde nicht gemessen (kein Rechner mit Grafikkarte).
+
+| Raum | Draw Calls | Dreiecke | Bauzeit (ms) |
+| --- | --- | --- | --- |
+| apotheke | 11 → 15 | 13.896 → 61.020 | 17,9 → 18,8 |
+| bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 18,4 |
+| blumen | 12 → 17 | 77.534 → 185.610 | 89,7 → 33,4 |
+| buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 18,5 |
+| drogerie | 18 → 25 | 67.988 → 225.593 | 95,2 → 18,2 |
+| elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 16,1 |
+| fahrrad | 11 → 16 | 16.968 → 115.828 | 21,9 → 25,4 |
+| friseur | 12 → 16 | 16.616 → 121.830 | 15,5 → 25,6 |
+| haushalt | 11 → 19 | 42.324 → 130.586 | 52,7 → 25,9 |
+| kleidung | 11 → 15 | 8.598 → 108.652 | 24,8 → 22,2 |
+| optiker | 12 → 15 | 5.608 → 77.498 | 17,4 → 19,5 |
+| waschsalon | 12 → 21 | 12.644 → 125.113 | 22,2 → 30,8 |
+
+Die Dreiecke steigen deutlich, die Draw Calls kaum: Gleiche Teile liegen in einem Netz, aus der Ferne nimmt der Lader die einfache Stufe.
+
+**Offen:** Alles ist nur an Standbildern beurteilt. Die Spiegel beim Friseur zeigen ein festes, unscharfes Bild statt einer echten Spiegelung. Einzelne Blätter und Blüten in Sträußen und
+Töpfen haben ein paar Millimeter Luft zum Stiel (`check_shop_joints.py` nennt sie), das sieht man im Raum nicht.
