@@ -605,9 +605,9 @@ def pommes_schale():
     return p
 
 
-def wandbord():
+def bord_stahl():
     """Edelstahl-Wandbord 1 m (Ursprung: Oberkante hinten an der Wand)."""
-    p = Shop("wandbord", ground=False, ao=0.12)
+    p = Shop("bord_stahl", ground=False, ao=0.12)
     p.wear, p.fett = 0.67, 0.67
     p.box("stahl", (0, -0.012, 0.15), (1.0, 0.024, 0.30), "#b9bec2", bevel=0.005)
     for x in (-0.4, 0.4):
@@ -658,16 +658,6 @@ def papierhandtuch():
     return p
 
 
-def muelleimer():
-    p = Shop("muelleimer", ao=0.12)
-    p.wear, p.fett = 0.67, 0.67
-    p.lathe("stahl", [(0, 0), (0.16, 0), (0.165, 0.02), (0.165, 0.56), (0.17, 0.57), (0.17, 0.6), (0.15, 0.66), (0.09, 0.70), (0.088, 0.695)], STEEL_DARK, seg=26)
-    p.lathe("gummi", [(0.169, 0.0), (0.171, 0.03), (0.166, 0.035)], "#17181a", seg=26)
-    p.lathe("matt", [(0.09, 0.692), (0, 0.69)], "#0a0a0a", seg=16)
-    p.solid((0, 0.35, 0), (0.32, 0.7, 0.32))
-    return p
-
-
 def fussmatte():
     p = Shop("fussmatte", ao=0.0)
     p.wear, p.fett = 1.0, 0.67
@@ -697,4 +687,4 @@ def karte_hand():
 
 
 BUILD = [doener_fleisch, doener_grill, doener_messer, fleischschale, salattheke, sossen, fladenbrot, fladen_stapel, doener_fertig, kontaktgrill, folie_spender, gewuerze,
-         trinkgeldglas, arbeitstisch, unterschrank, dunsthaube, fritteuse, pommes_schale, wandbord, spuelbecken, kanister, papierhandtuch, muelleimer, fussmatte, servietten, karte_hand]
+         trinkgeldglas, arbeitstisch, unterschrank, dunsthaube, fritteuse, pommes_schale, bord_stahl, spuelbecken, kanister, papierhandtuch, fussmatte, servietten, karte_hand]
