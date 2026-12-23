@@ -54,7 +54,25 @@ class Node:
         return child
 
 
+def weld(p):
+    """Ecken, die in allem gleich sind, nur einmal: gibt ein neues Primitive zurück (Farben schon als 8-Bit-Werte)."""
+    col = None if p.color is None else np.round(np.clip(p.color, 0, 1) * 255).astype(np.uint8)
+    if col is not None and col.shape[1] == 3:
+        col = np.column_stack([col, np.full(len(col), 255, np.uint8)])       # vier Byte: Ecken liegen auf Viererschritten
+    rows = [a for a in (p.position, p.normal, col, p.uv, p.uv2) if a is not None]
+    raw = np.concatenate([(a + 0.0 if a.dtype == np.float32 else a).view(np.uint8).reshape(len(a), -1) for a in rows], axis=1)      # + 0.0: keine −0
+    _, first, inv = np.unique(np.ascontiguousarray(raw).view(f"V{raw.shape[1]}").reshape(-1), return_index=True, return_inverse=True)
+    keep = np.sort(first)                                                    # Reihenfolge der Ecken bleibt
+    new = np.searchsorted(keep, first)[inv.reshape(-1)]
+    take = lambda a: None if a is None else a[keep]
+    out = Primitive(p.material, p.position[keep], new[p.index], take(p.normal), None, take(p.uv), take(p.uv2))
+    out.color = take(col)
+    return out
+
+
 class Writer:
+    compact = False         # True: gleiche Ecken zusammenlegen, Farben mit 8 Bit, Indizes mit 16 Bit (Godot rechnet Farben ohnehin mit 8 Bit)
+
     def __init__(self):
         self.buffer = bytearray()
         self.views = []
@@ -116,17 +134,21 @@ class Writer:
         for p in prims:
             if len(p.index) == 0:
                 continue
+            if self.compact:
+                p = weld(p)
             attrs = {"POSITION": self._accessor(p.position, 5126, "VEC3", 34962, True)}
             if p.normal is not None:
                 attrs["NORMAL"] = self._accessor(p.normal, 5126, "VEC3", 34962)
             if p.color is not None:
                 kind = "VEC4" if p.color.shape[1] == 4 else "VEC3"
-                attrs["COLOR_0"] = self._accessor(p.color, 5126, kind, 34962)
+                byte = p.color.dtype == np.uint8
+                attrs["COLOR_0"] = self._accessor(p.color, 5121 if byte else 5126, kind, 34962, normalized=byte)
             if p.uv is not None:
                 attrs["TEXCOORD_0"] = self._accessor(p.uv, 5126, "VEC2", 34962)
             if p.uv2 is not None:
                 attrs["TEXCOORD_1"] = self._accessor(p.uv2, 5126, "VEC2", 34962)
-            idx = self._accessor(p.index.astype(np.uint32), 5125, "SCALAR", 34963)
+            short = self.compact and len(p.position) < 65535
+            idx = self._accessor(p.index.astype(np.uint16 if short else np.uint32), 5123 if short else 5125, "SCALAR", 34963)
             out.append({"attributes": attrs, "indices": idx, "material": self._material(p.material), "mode": 4})
         self.meshes.append({"name": name, "primitives": out})
         return len(self.meshes) - 1

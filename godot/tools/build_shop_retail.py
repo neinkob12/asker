@@ -28,17 +28,6 @@ class Job:
         return BUILDERS[self.k]()
 
 
-def sparsam():
-    """Farben, Normalen, Bildlagen und Punkte auf sinnvolle Stufen runden: Das Modell sieht gleich aus, die Datei packt git viel kleiner."""
-    voll = shopkit.Primitive
-
-    def rund(mat, pos, idx, nrm, col, uv, uv2):
-        r = lambda a, n: np.round(np.asarray(a, np.float64) * n) / n
-        return voll(mat, r(pos, 8192), idx, r(nrm, 64), r(col, 256), r(uv, 8192), uv2)
-
-    shopkit.Primitive = rund
-
-
 # Was man nie sieht, wird nicht gebaut: Regalware nur von vorn und von oben (Klettern), nie die Rückseite am Regal, Blumeneimer von allen Seiten, aber nie von unten.
 VORN = ("reihe_", "flakonreihe_", "gondel")
 RUNDUM = ("blumeneimer_", "topfreihe_", "strauss_")
@@ -91,7 +80,6 @@ def verdecktes_weg():
 
 
 def main():
-    sparsam()
     verdecktes_weg()
     builders = BUILDERS
     for m in MODULES:

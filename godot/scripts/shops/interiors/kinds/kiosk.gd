@@ -44,9 +44,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	# Rückwand: Tabak in der Mitte, links und rechts Holzregale
 	var tx := -0.35
 	m.put("tabakregal", Vector3(tx, 1.0, back))
+	var dreh := 0.0
 	for q in 2:
-		m.put("kiste_bier" if q == 0 else "kiste_mate", Vector3(tx - 0.24 + q * 0.46, 0.0, back + 0.19), rng.randf_range(-0.06, 0.06), {"solid": true})
-	m.put("kiste_bier", Vector3(tx + 0.22, 0.2262, back + 0.19), 0.05)                 # im Rand der unteren Kiste
+		dreh = rng.randf_range(-0.06, 0.06)
+		m.put("kiste_bier" if q == 0 else "kiste_mate", Vector3(tx - 0.24 + q * 0.46, 0.0, back + 0.19), dreh, {"solid": true})
+	m.put("kiste_bier", Vector3(tx + 0.22, 0.2262, back + 0.19), dreh)                 # im Rand der unteren Kiste
 	var spirits: Array = [["reihe_schnaps", "reihe_schnaps_b", "reihe_wein"], ["reihe_wein_b", "reihe_wein", "reihe_schnaps"], ["reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
 		["reihe_keks", "reihe_packungen", "reihe_suppe"], ["reihe_wasser", "reihe_mate", "reihe_limo"]]
 	for s: float in [-1.0, 1.0]:
@@ -84,13 +86,13 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.6, -0.42), PI * 0.5, {"roll": 0.07})
 		m.put("kalender", Vector3(left + 0.004, 1.9, -0.95), PI * 0.5)
 	for i in 2:
-		m.put("aufkleber_%d" % ((i * 2 + v) % 6), Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})
+		m.put("aufkleber_%d" % [2, 5, 0, 3][(i + v) % 4], Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})
 	b.box(Vector3(w - 0.1, 0.035, 0.05), Vector3(0, 1.07, back + 0.025), lead.lightened(0.1))      # Abschluss der Vertäfelung, je Laden andersfarbig
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(left + 0.025, 1.07, 0), lead.lightened(0.1))
 	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(right - 0.025, 1.07, 0), lead.lightened(0.1))
 	# Licht: warm über der Theke, eine Röhre im Kundenraum
-	m.lamp(root, "lampe_schirm", Vector3(-0.75, h, cz + 0.05), Color(1.0, 0.74, 0.42), 1.1, 4.0, {"tint": lead})
-	m.lamp(root, "lampe_schirm", Vector3(0.45, h, cz + 0.05), Color(1.0, 0.74, 0.42), 0.0, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_schirm", Vector3(tx - 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 1.1, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_schirm", Vector3(tx + 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 0.0, 4.0, {"tint": lead})
 	m.lamp(root, "lampe_roehre", Vector3(0.0, h - 0.01, 1.0), Color(0.95, 0.93, 0.82), 0.95, 5.0)
 	RoomKit.lamp(root, Vector3(right - 1.0, 1.4, -1.1), Color(0.7, 0.88, 1.0), 0.45, 2.2)
 	m.commit(root)

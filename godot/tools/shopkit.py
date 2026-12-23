@@ -586,7 +586,7 @@ class Shop(Prop):
         for m, items in other.parts.items():
             for p, n, tri, col, uv, uv2 in items:
                 q = (p * scale) @ t.T + np.asarray(at, float)
-                self.parts.setdefault(m, []).append((q @ self.turn.T + self.at, n @ t.T @ self.turn.T, tri, col, uv, uv2))
+                self.parts.setdefault(m, []).append((q @ self.turn.T + self.at, n @ t.T @ self.turn.T, tri, col.copy(), uv, uv2))      # Farbe kopieren: `lit` ändert sie
 
     def solid(self, c, size):
         """Kollisionskasten (Mitte, Maße)."""
@@ -762,6 +762,12 @@ def _far(p, meshes):
     return [pp[used], nn[used], re[t], cc[used], np.zeros((len(used), 2)), np.column_stack([code[used], np.zeros(len(used))])]
 
 
+def _rund(mat, pos, idx, nrm, col, uv, uv2):
+    """Punkte (0,12 mm), Normalen und Bildlagen auf sinnvolle Stufen: sieht gleich aus, mehr Ecken fallen zusammen, git packt kleiner."""
+    r = lambda a, n: np.round(np.asarray(a, np.float64) * n) / n
+    return Primitive(mat, r(pos, 8192), idx, r(nrm, 64), np.clip(col, 0, 1), r(uv, 8192), uv2)
+
+
 def finish(p):
     """Verdeckung und ferne Stufe eines Modells; gibt (Knoten, Angaben) zurück."""
     meshes = p.merged()
@@ -772,7 +778,7 @@ def finish(p):
     nodes = []
     far = _far(p, meshes)
     for name, group in ((p.name, meshes), (p.name + "~fern", {"fest": far} if far else {})):
-        prims = [Primitive(Material(m, (1, 1, 1, 1), blend=m == "glas"), v[0], v[2], v[1], np.clip(v[3], 0, 1), v[4], v[5]) for m, v in sorted(group.items())]
+        prims = [_rund(Material(m, (1, 1, 1, 1), blend=m == "glas"), v[0], v[2], v[1], v[3], v[4], v[5]) for m, v in sorted(group.items())]
         if prims:
             n = Node(name, prims)
             n.layered = True
@@ -814,7 +820,9 @@ def write_all(name, builders, sheet=None, only=None):
             raise SystemExit(f"Modell doppelt: {key}")
         nodes += ns
         info[key] = i
-    size = Writer().write(os.path.join(OUT, f"{name}.glb"), nodes)
+    w = Writer()
+    w.compact = True
+    size = w.write(os.path.join(OUT, f"{name}.glb"), nodes)
     with open(os.path.join(OUT, f"{name}.json"), "w") as f:
         json.dump(info, f, indent=0, sort_keys=True)
     imp = os.path.join(OUT, f"{name}.glb.import")

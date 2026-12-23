@@ -31,7 +31,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.counter(Vector3(cx, 0, cz), long, "latten", Color("#6b4228"), "holz")
 	var reg := Vector3(cx + long * 0.5 - 0.65, ShopModels.TOP, cz)
 	m.register(reg, 0.0, 1.0)
-	m.put("winkekatze", reg + Vector3(-0.42, 0, 0.12), 0.2)
+	m.put("winkekatze", reg + Vector3(-1.05, 0, 0.12), 0.2)
 	# Küche
 	var kz := back + 0.36
 	var x := -w * 0.5 + 0.8

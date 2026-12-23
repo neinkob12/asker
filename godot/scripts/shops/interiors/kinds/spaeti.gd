@@ -76,7 +76,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 2:
 		var z: float = 0.05 + i * 1.02
 		var chips := (i == 0) != swap
-		var rows: Array = [["reihe_chips", "reihe_chips_b"], ["reihe_chips_b", "reihe_keks"], ["reihe_keks", "riegel_reihe"]] if chips \
+		var rows: Array = [["reihe_chips", "reihe_chips_b", "reihe_brot"], ["reihe_keks", "reihe_packungen", "riegel_reihe"], ["reihe_brot", "reihe_keks", "reihe_muesli"]] if chips \
 			else [["reihe_dosen_b", "reihe_dosen", "reihe_dosen_c"], ["reihe_packungen", "reihe_suppe"], ["reihe_konserven", "reihe_konserven_b", "reihe_glaeser"]]
 		RoomSupermarkt.stocked(m, "gondel_hoch", Vector3(left + 0.002, 0, z), PI * 0.5, rows, rng)
 		RoomProps2.station(st, Vector3(left + 0.1, 0.0, z), PI * 0.5, 0.35, 0.95, 1.6, 2 if chips else 4, 1.05)
@@ -98,7 +98,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.95, 1.95), PI * 0.5, {"roll": 0.04})
 	m.put("plakat_08", Vector3(right - 0.004, 1.95, 1.94), -PI * 0.5, {"roll": 0.03})
 	for i in 5:                                             # Aufkleber wild auf der Thekenfront
-		m.put("aufkleber_%d" % ((i + v) % 6), Vector3(-1.2 + i * 0.42 + rng.randf_range(-0.08, 0.08), rng.randf_range(0.42, 0.78), cz + ShopModels.size_of("theke_lack").end.z + 0.002), 0.0,
+		m.put("aufkleber_%d" % [0, 2, 3, 4, 5][(i + v) % 5], Vector3(-1.2 + i * 0.42 + rng.randf_range(-0.08, 0.08), rng.randf_range(0.42, 0.78), cz + ShopModels.size_of("theke_lack").end.z + 0.002), 0.0,
 			{"roll": rng.randf_range(-0.5, 0.5), "shadow": false, "scale": 1.5})
 	# Licht: warme Birne an der Theke, rosa Schein der Leuchtschrift, kühles Licht der Kühlschränke, eine müde Röhre
 	m.lamp(root, "lampe_birne", Vector3(-0.8, h, cz + 0.1), Color(1.0, 0.68, 0.36), 1.0, 3.6)
