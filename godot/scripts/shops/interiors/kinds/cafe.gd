@@ -68,7 +68,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("bohnensack", Vector3(minf(bx + units + 0.36, right - 0.3), 0, back + 0.32), -0.2, {"solid": true})
 	# Wand dahinter: Bretter und beleuchtete Tafel
 	m.put("rueckwand_cafe", Vector3(bx + 0.68, 1.52, back + 0.002))
-	m.put("tafel_cafe", Vector3(bx + 1.92, 1.95, back + 0.005))
+	RoomBaeckerei.menu_board(m, b, "tafel_cafe", Vector3(bx + 1.92, 1.95, back + 0.005))
 	m.put("rueckwand_cafe", Vector3(bx + 3.1, 1.52, back + 0.002))
 	RoomProps.title_sign(root, b, title, Vector3(bx + 1.92, 2.83, back + 0.05), accent, 2.6)
 	# Kaffee zum Selberzapfen an der Wand gegenüber der Sesselecke

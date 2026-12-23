@@ -61,7 +61,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("cafe_buffet", Vector3(desk, 0, back + 0.01), 0.0, {"tint": wood, "solid": true})
 	m.put("brotschneidemaschine", Vector3(desk - 0.12, 0.91, back + 0.31), 0.0, {"scale": 0.86})
 	m.put("brotpapier", Vector3(desk + 0.32, 0.91, back + 0.22), -0.5, {"scale": 0.72})
-	m.put("tafel_baecker", Vector3(desk, 1.86, back + 0.005))
+	menu_board(m, b, "tafel_baecker", Vector3(desk, 1.86, back + 0.005))
 	var racks := int((desk - 0.5 - left) / 1.0)
 	var gap := desk - 0.5 - left - racks
 	for i in racks:
@@ -119,6 +119,13 @@ static func vitrine(m: ShopModels, at: Vector3, kind: int, front: Color, rng: Ra
 	for i in 5:
 		if rng.randf() < 0.75:
 			m.put(["kuchenstueck", "kuchenstueck_c", "muffin", "berliner"][rng.randi() % 4], at + Vector3(-0.38 + 0.19 * i, 1.029, -0.01), rng.randf_range(-0.3, 0.3), {"shadow": false})
+
+
+## Leuchttafel an der Wand: Das Kabel endet in einer Dose statt frei an der Wand.
+static func menu_board(m: ShopModels, b: RoomBatch, model: String, at: Vector3) -> void:
+	m.put(model, at)
+	var top := ShopModels.size_of(model).end.y
+	b.box(Vector3(0.085, 0.085, 0.034), at + Vector3(0.392, top + 0.03, 0.012), Color(0.86, 0.84, 0.78), 0.0, false)
 
 
 ## Tisch mit dem, was Gäste stehen lassen: Tasse (voll oder leer), Teller, Zucker, Servietten. Gibt eine freie Stelle der Platte zurück.

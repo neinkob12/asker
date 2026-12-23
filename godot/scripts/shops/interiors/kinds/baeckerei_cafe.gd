@@ -83,7 +83,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("siebtraeger", Vector3(flip * -0.55, 0.91, back + 0.27), 0.0, {"scale": 0.95})
 	m.put("kaffeemuehle", Vector3(flip * -1.11, 0.91, back + 0.2), 0.1)
 	m.put("milchkaennchen", Vector3(flip * -1.31, 0.91, back + 0.34), 0.7)
-	m.put("tafel_cafe", Vector3(flip * -0.6, 1.95, back + 0.005))
+	RoomBaeckerei.menu_board(m, b, "tafel_cafe", Vector3(flip * -0.6, 1.95, back + 0.005))
 	m.put("rueckwand_cafe", Vector3(flip * -1.85, 1.56, back + 0.002))
 	m.put("bohnensack", Vector3(flip * -3.3, 0, back + 0.32), 0.25, {"solid": true})
 	m.put("pflanze_gummibaum", Vector3(flip * -4.12, 0, back + 0.95), rng.randf() * TAU, {"solid": true})
