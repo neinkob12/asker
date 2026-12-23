@@ -18,15 +18,19 @@ from __future__ import annotations
 
 import json
 import math
+import multiprocessing
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_curves as lc  # noqa: E402
+import numpy as np  # noqa: E402
 from kiez_data import AREA, in_area, load_kiez  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "lanes.json"
 PLACEMENT = ROOT / "data" / "placement.json"
+GROUND = ROOT / "assets" / "world" / "ground.glb"
 
 DRIVE_CLASSES = {"primary", "secondary", "tertiary", "residential"}
 PARKING_CLASSES = {"secondary", "tertiary", "residential", "living_street"}
@@ -48,16 +52,18 @@ BIKE_DOOR_GAP = 0.9
 # lanes.ts
 SNAP = 2.5
 CORNER_RADIUS = 10.0
-TRIM = 7.0
-TRIM_SMALL = 3.5
-TRIM_SHARE = 0.4
+CORNER_CUT = 0.25
+TRIM_MIN = 5.0            # so weit vor dem Knoten endet eine Spur mindestens (geradeaus) ...
+TRIM_MAX = 9.0            # ... und höchstens
+TRIM_RADIUS = 9.0         # dazwischen so weit, dass ein Kreis mit diesem Radius in die Kurve passt
+TRIM_SHARE = 0.40         # von einer kurzen Straße bleibt wenigstens ein kleines Stück Spur übrig
 MIN_HOLD = 0.6
 HOLD_CLEAR = 3.0
 HOLD_MAX = 12.0
 STOP_BACK = 2.0
-RING_MAX = 160.0
-LATERAL_ACCEL = 2.2
-CURVE_STEP = 0.9
+RING_MAX = 150.0
+LATERAL_ACCEL = 2.5
+CURVE_STEP = 0.5
 PATH_WIDTH = 3.4
 LEAVE_CLEAR = 2.0
 
@@ -251,10 +257,11 @@ def fillet_line(line, radius):
         ox, oy = dirs[i]
         turn = abs(angle_delta(math.atan2(iy, ix), math.atan2(oy, ox)))
         px, py = line[i * 2], line[i * 2 + 1]
-        if turn < 0.04 or turn > 2.6:
+        if turn < 0.004 or turn > 2.6:
             out += [px, py]
             continue
-        want = radius * math.tan(turn / 2)
+        wide = CORNER_CUT / (1 / math.cos(turn / 2) - 1)              # flache Ecken dürfen weiter werden: Es fallen höchstens 25 cm weg
+        want = max(radius, min(wide, 90.0)) * math.tan(turn / 2)
         reach_in = ln[i - 1] * (0.9 if i == 1 else 0.45)
         reach_out = ln[i] * (0.9 if i == n - 2 else 0.45)
         t = min(want, reach_in, reach_out)
@@ -295,122 +302,18 @@ def resample(line, step=RESAMPLE):
 
 
 # ------------------------------------------------------------------------------------------------------ clearance.ts
-class Roadway:
-    CELL = 16
-
-    def __init__(self, roads):
-        self.cells = {}
-        self.reach = 0.0
-        for r in roads:
-            if r["class"] not in CARRIAGEWAY:
-                continue
-            half = r["width"] / 2
-            self.reach = max(self.reach, half)
-            ln = r["line"]
-            for i in range(0, len(ln) - 3, 2):
-                seg = (ln[i], ln[i + 1], ln[i + 2], ln[i + 3], half)
-                x0 = math.floor((min(seg[0], seg[2]) - half) / self.CELL)
-                x1 = math.floor((max(seg[0], seg[2]) + half) / self.CELL)
-                y0 = math.floor((min(seg[1], seg[3]) - half) / self.CELL)
-                y1 = math.floor((max(seg[1], seg[3]) + half) / self.CELL)
-                for cy in range(y0, y1 + 1):
-                    for cx in range(x0, x1 + 1):
-                        self.cells.setdefault((cx, cy), []).append(seg)
-
-    def depth(self, x, y):
-        lst = self.cells.get((math.floor(x / self.CELL), math.floor(y / self.CELL)))
-        if not lst:
-            return -self.reach
-        best = -self.reach
-        for ax, ay, bx, by, half in lst:
-            d, _ = seg_dist(x, y, ax, ay, bx, by)
-            best = max(best, half - d)
-        return best
-
-
 CORNERS = [(1, 1), (1, -1), (-1, 1), (-1, -1), (0, 1), (0, -1)]
 
 
-def relax_bend(curve, roadway, hl=CAR_HL, hw=CAR_HW):
-    n = len(curve) // 2
-    p = list(curve)
-    if n < 5:
-        return p
-    eps = 0.15
-    for _ in range(80):
-        violated = False
-        push = [0.0] * (n * 2)
-        for i in range(2, n - 2):
-            hx = p[(i + 1) * 2] - p[(i - 1) * 2]
-            hy = p[(i + 1) * 2 + 1] - p[(i - 1) * 2 + 1]
-            ln = hyp(hx, hy) or 1.0
-            hx, hy = hx / ln, hy / ln
-            worst, wx, wy = 0.0, 0.0, 0.0
-            for sx, sy in CORNERS:
-                x = p[i * 2] + hx * hl * sx + hy * (hw + CURB_MARGIN) * sy
-                y = p[i * 2 + 1] + hy * hl * sx - hx * (hw + CURB_MARGIN) * sy
-                depth = roadway.depth(x, y)
-                if depth < worst:
-                    gx = (roadway.depth(x + eps, y) - roadway.depth(x - eps, y)) / (2 * eps)
-                    gy = (roadway.depth(x, y + eps) - roadway.depth(x, y - eps)) / (2 * eps)
-                    g = hyp(gx, gy)
-                    if g > 1e-6:
-                        worst, wx, wy = depth, gx / g, gy / g
-            if worst < 0:
-                violated = True
-                push[i * 2], push[i * 2 + 1] = wx * -worst, wy * -worst
-        if not violated:
-            break
-        moved = [0.0] * (n * 2)
-        for i in range(2, n - 2):
-            if push[i * 2] == 0 and push[i * 2 + 1] == 0:
-                continue
-            for k in range(-3, 4):
-                j = i + k
-                if j < 2 or j > n - 3:
-                    continue
-                w = (4 - abs(k)) / 4
-                if abs(push[i * 2] * w) > abs(moved[j * 2]):
-                    moved[j * 2] = push[i * 2] * w
-                if abs(push[i * 2 + 1] * w) > abs(moved[j * 2 + 1]):
-                    moved[j * 2 + 1] = push[i * 2 + 1] * w
-        for i in range(2, n - 2):
-            fade = min(1.0, min(i - 1, n - 2 - i) / 3)
-            p[i * 2] += moved[i * 2] * fade * 1.1
-            p[i * 2 + 1] += moved[i * 2 + 1] * fade * 1.1
-    return p
+def soft_bend(job):
+    """Bogen über eine Kreuzung (Auftrag 63): weiche Krümmung, so weit, wie Bordsteine und parkende Autos es zulassen."""
+    ax, ay, adx, ady, bx, by, bdx, bdy = job
+    seed = smooth_bend(ax, ay, adx, ady, bx, by, bdx, bdy)
+    bend = lc.best_bend((ax, ay), (adx, ady), (bx, by), (bdx, bdy), WALLS, seed)
+    return dedupe([float(v) for v in lc.rounded(bend).reshape(-1)])
 
 
-def bend_room(curve, roadway, hl=CAR_HL, hw=CAR_HW):
-    n = len(curve) // 2
-    room = 1e18
-    for i in range(1, n - 1):
-        hx = curve[(i + 1) * 2] - curve[(i - 1) * 2]
-        hy = curve[(i + 1) * 2 + 1] - curve[(i - 1) * 2 + 1]
-        ln = hyp(hx, hy) or 1.0
-        hx, hy = hx / ln, hy / ln
-        for sx, sy in CORNERS:
-            x = curve[i * 2] + hx * hl * sx + hy * hw * sy
-            y = curve[i * 2 + 1] + hy * hl * sx - hx * hw * sy
-            room = min(room, roadway.depth(x, y))
-    return room
-
-
-def bend_with_room(ax, ay, adx, ady, bx, by, bdx, bdy, roadway, minimum=3.0):
-    best = smooth_bend(ax, ay, adx, ady, bx, by, bdx, bdy, minimum)
-    best_room = bend_room(best, roadway)
-    if best_room >= CURB_MARGIN:
-        return best
-    for k in (1.3, 1.6, 0.85, 0.7, 0.55):
-        line = quintic_bend(ax, ay, adx, ady, bx, by, bdx, bdy, k)
-        if min_radius(line) < minimum:
-            continue
-        room = bend_room(line, roadway)
-        if room > best_room:
-            best, best_room = line, room
-            if room >= CURB_MARGIN:
-                break
-    return relax_bend(best, roadway)
+WALLS = None            # Kanten für `soft_bend` (in jedem Prozess einmal)
 
 
 # ------------------------------------------------------------------------------------------------------ roadSpace.ts
@@ -537,16 +440,32 @@ def build(data, placement):
         targets.append(others if others else (allr if in_area(ex, ey, 1.0) else []))
         for j in targets[-1]:
             has_pred.add(j)
+    # Je schärfer die Kurve, desto früher beginnt der Bogen (Auftrag 63: vorher fest 7 m bzw. 3,5 m, das ergab Radien um 3 m)
+    trim_end, trim_start = {}, {}
+    for i in range(road_count):
+        _, _, ax, ay = lanes[i].poly.at(lanes[i].poly.length - 6.0)
+        for j in targets[i]:
+            _, _, bx, by = lanes[j].poly.at(6.0)
+            turn = min(abs(angle_delta(math.atan2(ay, ax), math.atan2(by, bx))), math.radians(110))
+            want = max(TRIM_MIN, min(TRIM_MAX, TRIM_RADIUS * math.tan(turn / 2) + 1.5))
+            trim_end[i] = max(trim_end.get(i, 0.0), want)
+            trim_start[j] = max(trim_start.get(j, 0.0), want)
     for i in range(road_count):
         lane = lanes[i]
         room = lane.poly.length * TRIM_SHARE
-        cut_end = min(room, TRIM if len(nodes[lane.to][2]) >= 3 else TRIM_SMALL) if targets[i] else 0.0
-        cut_start = min(room, TRIM if len(nodes[lane.frm][2]) >= 3 else TRIM_SMALL) if i in has_pred else 0.0
+        cut_end = min(room, trim_end.get(i, 0.0))
+        cut_start = min(room, trim_start.get(i, 0.0))
+        if cut_end + cut_start > lane.poly.length - 1.5:
+            cut_end = cut_start = max(0.0, lane.poly.length / 2 - 0.75)
         if cut_start + cut_end > 0:
             lane.poly = Poly(cut_line(lane.poly, cut_start, cut_end))
         lane.hold = max(MIN_HOLD, lane.hold - cut_end)
 
-    roadway = Roadway(roads)
+    global WALLS
+    WALLS = lc.Walls(lc.kerb_segments(GROUND), lc.car_segments(placement["cars"], PARKER))
+    jobs = {(i, j): lanes[i].poly.at(lanes[i].poly.length) + lanes[j].poly.at(0) for i in range(road_count) for j in targets[i]}
+    with multiprocessing.get_context("fork").Pool() as pool:                # die Bögen hängen nicht voneinander ab
+        curves = dict(zip(jobs, pool.map(soft_bend, jobs.values(), 8)))
     for i in range(road_count):
         lane = lanes[i]
         ex, ey, edx, edy = lane.poly.at(lane.poly.length)
@@ -556,7 +475,7 @@ def build(data, placement):
         for j in targets[i]:
             tgt = lanes[j]
             sx, sy, sdx, sdy = tgt.poly.at(0)
-            curve = bend_with_room(ex, ey, edx, edy, sx, sy, sdx, sdy, roadway)
+            curve = curves[(i, j)]
             entry = bool(roads[tgt.road].get("oneway")) and (roads[tgt.road].get("name", tgt.road) != roads[lane.road].get("name", lane.road))
             jl = Lane(id=len(lanes), poly=Poly(curve), road=-1, frm=-1, to=-1, next=[j], speed=min(lane.speed, tgt.speed),
                       width=min(lane.width, tgt.width), strip=min(lane.strip, tgt.strip), bike_side=0.0, evade=0.0, exit=False,
@@ -644,20 +563,23 @@ def sweep(lanes, jl, back=14.0, ahead=14.0, step=1.5):
     """Haltungen (x, y, dx, dy) eines langen Wagens, der den Bogen durchfährt: ein Stück davor, der Bogen, ein Stück dahinter."""
     out = []
     src, tgt = lanes[jl.source], lanes[jl.next[0]]
+    fine = step / 3
     s = max(0.0, src.poly.length - back)
     while s < src.poly.length:
         out.append(src.poly.at(s))
-        s += step
+        s += fine
     s = 0.0
     while s < jl.poly.length:
         out.append(jl.poly.at(s))
-        s += step
+        s += fine
     out.append(jl.poly.at(jl.poly.length))
     s = 0.0
     while s < min(ahead, tgt.poly.length):
         out.append(tgt.poly.at(s))
-        s += step
-    return out
+        s += fine
+    # Die Hinterachse läuft der Mitte nach (Auftrag 63, wie `TrafficSim._roll`): So steht der Wagen im Spiel wirklich in der Kurve
+    dirs = lc.headings(np.array([o[:2] for o in out]), out[0][2:4], BUS_HL * lc.AXLE)
+    return [(o[0], o[1], float(d[0]), float(d[1])) for o, d in zip(out, dirs)][::3]
 
 
 def big_conflicts(lanes, juncs, conflicts):
@@ -966,17 +888,38 @@ def obb_gap(ax, ay, adx, ady, ahl, ahw, bx, by, bdx, bdy, bhl, bhw):
     return best
 
 
+def clear_bus_way(lanes, buses, gap=0.2, most=7.0):
+    """Autos warten so weit vor der Kreuzung, dass ein Linienbus auf seinem Weg an ihnen vorbeikommt (er holt weit aus). Ändert `hold`."""
+    moved = {}
+    for b in buses:
+        path = [int(k) for k in b["lanes"]]
+        for a in (lanes[k] for k in path if lanes[k].road < 0):
+            way = sweep(lanes, a)
+            mid = a.poly.at(a.poly.length / 2)
+            for l in lanes:
+                if l.road < 0 or not l.next or l.id in path:
+                    continue
+                ex, ey, _, _ = l.poly.at(l.poly.length)
+                if hyp(ex - mid[0], ey - mid[1]) > 30:
+                    continue
+                more = 0.0
+                while more <= most and l.hold + more < l.poly.length - 1.0:
+                    x, y, dx, dy = l.poly.at(max(0.0, l.poly.length - l.hold - more - CAR_HL))
+                    if all(hyp(p[0] - x, p[1] - y) > 11 or obb_gap(x, y, dx, dy, CAR_HL, CAR_HW, *p, BUS_HL, 1.30) > gap for p in way):
+                        break
+                    more += 0.5
+                else:
+                    continue                                  # ganz frei wird es nicht: dann bleibt die Linie, wo sie ist
+                if more > 0.0:
+                    l.hold += more
+                    moved[l.id] = round(moved.get(l.id, 0.0) + more, 1)
+    return moved
+
+
 def bus_hold_extras(lanes):
     """Wie viel weiter vor der Haltelinie ein Bus warten muss, damit sein langer Körper keinen fremden Bogen streift."""
     arcs = [l for l in lanes if l.road < 0]
-    pts = {}
-    for a in arcs:
-        out = []
-        s = 0.0
-        while s <= a.poly.length:
-            out.append(a.poly.at(s))
-            s += 1.5
-        pts[a.id] = out
+    pts = {a.id: sweep(lanes, a, back=0.0, ahead=4.0) for a in arcs}
     res = {}
     for l in lanes:
         if l.road < 0 or not l.next:
@@ -1006,19 +949,19 @@ def bus_hold_extras(lanes):
 
 # ------------------------------------------------------------------------------------------------------ Ausgabe
 def limits(poly: Poly):
+    """Tempogrenze je Meter aus der Querbeschleunigung. Gezählt wird, wie schnell sich ein Auto dreht, dessen Hinterräder der Spur nachlaufen
+    (Auftrag 63): Ein kurzer Knick der Linie bremst dann nicht mehr, als er am Lenkrad ausmacht."""
+    fine = max(2, math.ceil(poly.length / 0.25))
+    step = poly.length / fine
+    pts = np.array([poly.at(step * k)[:2] for k in range(fine + 1)])
+    yaw = np.unwrap(np.arctan2(*lc.headings(pts, poly.at(0.0)[2:4]).T[::-1]))
+    rate = np.abs(np.diff(yaw)) / max(step, 1e-6)
+    reach = max(1, round(0.75 / max(step, 1e-6)))
     count = max(2, math.ceil(poly.length) + 1)
-    kappa = [0.0] * count
-    for i in range(count):
-        s = min(poly.length, float(i))
-        s0, s1 = max(0.0, s - 0.75), min(poly.length, s + 0.75)
-        if s1 - s0 < 1e-6:
-            continue
-        _, _, ax, ay = poly.at(s0)
-        _, _, bx, by = poly.at(s1)
-        kappa[i] = angle_delta(math.atan2(ay, ax), math.atan2(by, bx)) / (s1 - s0)
     lim = []
     for i in range(count):
-        worst = max(abs(kappa[j]) for j in range(max(0, i - 2), min(count - 1, i + 2) + 1))
+        k = round(min(poly.length, float(i)) / max(step, 1e-6))
+        worst = float(rate[max(0, k - reach):k + reach + 1].max(initial=0.0))
         lim.append(99.0 if worst < 0.004 else min(99.0, math.sqrt(LATERAL_ACCEL / worst)))
     return [round(v, 1) for v in lim]
 
@@ -1124,6 +1067,7 @@ def main():
         if l.exit:
             sinks.append(l.id)
 
+    print(f"Haltelinien zurückgesetzt, damit die Busse vorbeikommen: {clear_bus_way(lanes, buses)}")
     extras = bus_hold_extras(lanes)
     print(f"Bus hält weiter zurück vor {len(extras)} Haltelinien: {extras}")
     out_lanes = []

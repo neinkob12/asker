@@ -210,6 +210,7 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 	var dims: Array = B.DIMS[v.model]
 	v.hl = float(dims[0])
 	v.hw = float(dims[1])
+	v.arm = v.hl * B.REAR_AXLE
 	return v
 
 
@@ -219,6 +220,7 @@ func _make_team(v: TrafficVeh) -> void:
 	v.crew = B.TEAM_CREW
 	v.accel = B.EM_ACCEL * 0.75
 	v.hl = float(B.DIMS[v.model][0])
+	v.arm = v.hl * B.REAR_AXLE
 	v.hw = float(B.DIMS[v.model][1])
 
 
@@ -630,15 +632,43 @@ func _locate(v: TrafficVeh) -> void:
 	v.s = v.rs - v.rstart[v.ri]
 
 
+## Hingestellt (nicht gefahren): Mitte auf der Spur, Blick entlang der Spur. Im Fahren rechnet `_roll` die Richtung.
 func _pose(v: TrafficVeh) -> void:
-	v.pos = net.pos_at(v.lane, v.s)
-	v.dir = net.dir_at(v.lane, v.s)
-	if absf(v.lat) > 0.001:
-		v.pos += TrafficNet.right_of(v.dir) * v.lat
+	v.dir = _center(v)
 	if not v.kerbs.is_empty():
 		var slope := _kerb(v).y
 		if absf(slope) > 0.0005:
 			v.dir = v.dir.rotated(atan(slope))              # der Bus lenkt zum Bordstein und zurück, statt zu rutschen
+
+
+## Mitte des Fahrzeugs auf seinem Weg samt Seitenversatz; gibt die Richtung des Weges dort zurück. An der Naht zweier Wegstücke zählen
+## beide, sonst spränge ein versetztes Fahrzeug dort zur Seite.
+func _center(v: TrafficVeh) -> Vector2:
+	v.pos = net.pos_at(v.lane, v.s)
+	var t := net.dir_at(v.lane, v.s)
+	if v.s < 0.7 and v.ri > 0:
+		var pl: int = v.route[v.ri - 1]
+		t = (net.pos_at(v.lane, v.s + 0.7) - net.pos_at(pl, net.length[pl] + v.s - 0.7)).normalized()
+	elif v.s > net.length[v.lane] - 0.7 and v.ri < v.route.size() - 1:
+		t = (net.pos_at(v.route[v.ri + 1], v.s + 0.7 - net.length[v.lane]) - net.pos_at(v.lane, v.s - 0.7)).normalized()
+	if absf(v.lat) > 0.001:
+		v.pos += TrafficNet.right_of(t) * v.lat
+	return t
+
+
+## Gefahren (Auftrag 63): Die Mitte folgt der Spur, die Hinterachse rollt ihr nach. Daraus ergibt sich die Richtung, auch beim Rücken zur
+## Seite: Der Wagen lenkt hinüber, statt zu rutschen, und dreht sich nie auf der Stelle.
+func _roll(v: TrafficVeh, from: Vector2, was: Vector2) -> void:
+	var t := _center(v)
+	var way := v.pos.distance_to(from)
+	if way < 0.0001:
+		v.dir = was
+	elif v.speed < 0.0:
+		var turn := was.angle_to(t)                       # rückwärts läuft die Hinterachse voraus: langsam zur Spur hin gerade stellen
+		v.dir = was.rotated(clampf(turn, -way * 0.25, way * 0.25))
+	else:
+		v.dir = (v.pos - from + was * v.arm).normalized()
+	v.steer = lerpf(v.steer, clampf(atan(was.angle_to(v.dir) / maxf(way, 0.01) * v.arm * 1.8), -0.6, 0.6) if way > 0.004 else v.steer, 0.35)
 
 
 ## Seitenversatz des Busses zum Bordstein an der jetzigen Stelle: (Versatz nach rechts, Steigung je Meter). Auftrag 56.
@@ -1012,6 +1042,8 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	v.age += dt
 	v.honk_cd = maxf(0.0, v.honk_cd - dt)
 	v.side_hold = false
+	if v.horn_left > 0.0 or v.horn_wait >= 0.0:
+		_react_to_horn(v, dt)
 	if v.state == "wreck":
 		v.speed = 0.0
 		v.wreck_age += dt
@@ -1032,7 +1064,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	if v.rev_left > 0.0:
 		pursuit.reverse_step(v, dt)
 		return
-	var vt := _cruise(v)
+	var vt := _cruise(v) * (B.HORN_HASTE if v.horn_left > 0.0 else 1.0)
 	var limit_kind := ""
 	if v.siren:
 		pursuit.steer_emergency(v, dt)
@@ -1060,11 +1092,11 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				continue
 			var gap := po - v.rs - v.hl - o.hl
 			# Wer seitlich neben dem Weg steht oder fährt, ist kein Vordermann (Rettungsgasse, Vorbeifahren, Räder am Rand)
-			var side := absf(o.lat - v.lat)
+			var side := absf(o.lat - v.lat) - (B.BUS_SIDE if v.kind == "bus" else 0.0)      # der lange Bus schwenkt aus
 			if (v.siren or v.passing) and gap > -1.0 and absf(o.speed) < 0.3 and absf(o.lat - aim) > v.hw + o.hw + 0.04:
 				continue                     # steht: wie nah er heran darf, weiß der Seitenplan (`plan_free`)
 			if side > v.hw + o.hw + 0.02:
-				if absf(o.lat - aim) > v.hw + o.hw + 0.08:
+				if absf(o.lat - aim) - (B.BUS_SIDE if v.kind == "bus" else 0.0) > v.hw + o.hw + 0.08:
 					if v.siren and gap < 30.0:
 						v.em_pass = true
 					continue
@@ -1079,17 +1111,15 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				if (o.arrived or o.state == "wreck") and not v.siren:
 					lead_gap -= B.PASS_ROOM            # Platz lassen, um daran vorbeizuziehen
 		if net.is_arc[lane]:
-			if j > v.ri:
-				var src := net.source[lane]
-				for a2 in net.next[src]:
-					if a2 == lane:
-						continue
-					for o: TrafficVeh in lane_veh[a2]:
-						if o.s - o.hl < 4.0:
-							var gap2 := base + o.s - v.rs - v.hl - o.hl
-							if gap2 < lead_gap:
-								lead_gap = gap2
-								lead_speed = o.speed
+			for a2 in net.next[net.source[lane]]:
+				if a2 == lane:
+					continue
+				for o: TrafficVeh in lane_veh[a2]:
+					if base + o.s > v.rs and _tail_in_way(v, lane, o):
+						var gap2 := base + o.s - v.rs - v.hl - o.hl
+						if gap2 < lead_gap:
+							lead_gap = gap2
+							lead_speed = o.speed
 			if not v.granted.has(j):
 				var prev_lane: int = v.route[j - 1] if j > 0 else lane
 				var line_pos: float = base - (_hold_of(v, prev_lane) if j > 0 else 0.0)
@@ -1147,7 +1177,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			vt = minf(vt, side_speed * 0.5)
 			limit_kind = "vehicle"
 	if lead_gap < INF:
-		var vk := _krauss(lead_gap, lead_speed, v.comfort)
+		var vk := _krauss(lead_gap + (B.HORN_CLOSE_UP if v.horn_left > 0.0 else 0.0), lead_speed, v.comfort)
 		if vk < vt:
 			vt = vk
 			limit_kind = "vehicle"
@@ -1295,6 +1325,51 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		stats["blocked_by_check"] += 1
 
 
+## Jemand hupt (Auftrag 63): `p`, `d` Mitte und Richtung des Hupenden, `id` seine Kennung im Verkehr. Autos vor ihm in seiner Richtung
+## beeilen sich, rücken auf und halten sich rechts; wer ihm entgegen steht, setzt zurück. Gibt zurück, wie viele es betrifft.
+func hear_horn(p: Vector2, d: Vector2, hl: float, hw: float, id := 0) -> int:
+	var n := 0
+	for o in vehicles:
+		if o.id == id or o.siren or o.arrived or o.state == "wreck" or o.horn_wait >= 0.0:
+			continue
+		var rel := o.pos - p
+		var gap := rel.dot(d) - hl - o.hl
+		if gap < -1.0 or gap > B.HORN_CARS or absf(rel.cross(d)) > hw + o.hw + 0.5:
+			continue
+		var facing := o.dir.dot(d)
+		if facing < -0.5:
+			if o.speed > 0.4 or gap > 9.0 or o.kind == "bus" or o.state != "drive":
+				continue
+			o.horn_back = B.HORN_BACK
+		elif facing < 0.3:
+			continue
+		o.horn_wait = 0.3 + 0.6 * fmod(absf(float(o.seed_value % 977)) * 0.137, 1.0)      # jeder Fahrer hat seine Reaktionszeit
+		n += 1
+	return n
+
+
+func _react_to_horn(v: TrafficVeh, dt: float) -> void:
+	v.horn_left = maxf(0.0, v.horn_left - dt)
+	if v.horn_wait < 0.0:
+		return
+	v.horn_wait -= dt
+	if v.horn_wait >= 0.0:
+		return
+	v.horn_wait = -1.0
+	if v.horn_back > 0.0:
+		if v.state == "drive" and v.turn_t < 0.0 and v.speed < 0.4 and not net.is_arc[v.lane]:
+			v.rev_left = v.horn_back
+		v.horn_back = 0.0
+		return
+	v.horn_left = B.HORN_ACTIVE
+	if v.wait > 0.0:
+		v.wait += B.YIELD_PATIENCE                # wartet an der Kreuzung: er traut sich früher
+	if v.held_up > 0.0:
+		v.held_up = maxf(v.held_up, B.PASS_WAIT)  # steht hinter etwas: gleich daran vorbei
+	if v.state == "dwell" and v.dwell_total <= 0.0:
+		v.dwell = minf(v.dwell, 0.5)              # steht nach einem Schreck (`hit_stop`), nicht an der Haltestelle
+
+
 ## Käme `v` mit der neuen Lage einem anderen näher, als es darf? (`old`: Lage vor dem Schritt; wer sich löst, darf immer)
 func _hits(v: TrafficVeh, old: Dictionary) -> bool:
 	_hit = null
@@ -1313,7 +1388,7 @@ func _hits(v: TrafficVeh, old: Dictionary) -> bool:
 func home_lat(v: TrafficVeh) -> float:
 	if not v.kerbs.is_empty():
 		return _kerb(v).x                                     # Bus an der Haltestelle: heran an den Bordstein
-	return net.bike_side[v.lane] if (v.kind == "bike" or v.kind == "scooter") and not net.is_arc[v.lane] else 0.0
+	return net.bike_side[v.lane] if v.kind == "bike" or v.kind == "scooter" else 0.0
 
 
 ## Gewünschter Versatz quer zur Spur: Seitenplan, Rettungsgasse, Räder rechts, sonst die Spurmitte.
@@ -1324,7 +1399,7 @@ func _lat_aim(v: TrafficVeh) -> float:
 		return v.lat
 	var arc := net.is_arc[v.lane]
 	var g := home_lat(v)
-	if v.em_yield and not arc:
+	if (v.em_yield or v.horn_left > 0.0 and v.kerbs.is_empty()) and not arc:
 		g = maxf(g, pursuit.lat_range(v, v.lane, B.YIELD_KERB, false).y)      # Platz machen (nur auf geraden Spuren)
 	return g
 
@@ -1346,19 +1421,9 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 	v.rs = new_rs
 	_locate_light(v)
 	var lat_goal := v.lat if v.side_hold else _lat_aim(v)
-	var lat_rate := 0.7
-	if v.siren or v.passing or v.rev_left > 0.0:
-		lat_rate = minf(0.35 + absf(v.speed) * TrafficPursuit.slope(v), B.LAT_RATE_EM if v.siren else B.LAT_RATE * 1.6)
-	elif v.em_yield:
-		lat_rate = B.LAT_RATE
-	if v.speed < 0.05 and v.speed > -0.05 and not v.em_yield:
-		lat_rate = 0.0                                         # im Stand rückt niemand zur Seite
-	if not v.kerbs.is_empty() and v.speed > 0.05:
-		lat_rate = maxf(lat_rate, 0.3 + absf(_kerb(v).y) * v.speed)      # der Bus folgt der Linie an den Bordstein
 	var lat_was := v.lat
-	v.lat = move_toward(v.lat, lat_goal, lat_rate * dt)
-	v.lat_vel = (v.lat - lat_was) / dt
-	_pose(v)
+	_shift(v, lat_goal, dt)
+	_roll(v, old["pos"], old["dir"])
 	# Gleiszone?
 	v.in_zone = false
 	for z in net.zones[v.lane]:
@@ -1369,14 +1434,7 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 	if blocked and absf(v.lat - lat_was) > 0.0001:
 		v.lat = lat_was
 		v.lat_vel = 0.0
-		_pose(v)
-		blocked = _hits(v, old)
-	if blocked and v.still > 0.6 and v.speed > 0.0 and _hit != null:
-		# Seite an Seite verhakt (zwei in derselben Kurve): im Anfahren ein paar Zentimeter vom anderen weg (je länger, desto mehr)
-		var away := -signf((_hit.pos - v.pos).dot(TrafficNet.right_of(v.dir)))
-		var rg := pursuit.lat_range(v, v.lane, B.EM_KERB, false)
-		v.lat = clampf(lat_was + away * minf(0.02 + (v.still - 0.6) * 0.03, 0.15), minf(rg.x, lat_was), maxf(rg.y, lat_was))
-		_pose(v)
+		_roll(v, old["pos"], old["dir"])
 		blocked = _hits(v, old)
 	if not blocked:
 		v.blocked_by = 0
@@ -1387,6 +1445,9 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 		_locate_light(v)
 		v.pos = old["pos"]
 		v.dir = old["dir"]
+		v.lat_vel = 0.0
+		if v.still > 0.6 and v.speed > 0.0 and _hit != null:
+			_ease_off(v, old)
 		v.speed = 0.0
 		return false
 	v.distance += v.speed * dt
@@ -1395,6 +1456,42 @@ func _move(v: TrafficVeh, dt: float) -> bool:
 		if v.leave_run <= 0.0:
 			v.siren = false
 	return true
+
+
+## Seite an Seite verhakt (zwei in derselben Kurve): Zentimeter um Zentimeter vom anderen weg, bis es nach vorn wieder geht.
+func _ease_off(v: TrafficVeh, old: Dictionary) -> void:
+	var side := TrafficNet.right_of(v.dir)
+	var away := -signf((_hit.pos - v.pos).dot(side))
+	var rg := pursuit.lat_range(v, v.lane, B.EM_KERB, false)
+	for way: float in [away, -away]:                              # über Kreuz kann auch die andere Seite die freie sein
+		var to := clampf(v.lat + way * B.EASE_OFF, minf(rg.x, v.lat), maxf(rg.y, v.lat))
+		v.pos = (old["pos"] as Vector2) + side * (to - v.lat)
+		if to != v.lat and not _hits(v, old):
+			v.lat = to
+			return
+	v.pos = old["pos"]
+
+
+## Zur Seite rücken mit begrenzter Querbeschleunigung: weich an, weich aus, und nie schneller, als der Wagen dabei vorwärts kommt.
+func _shift(v: TrafficVeh, goal: float, dt: float) -> void:
+	var was := v.lat
+	var going := absf(v.speed)
+	if not v.kerbs.is_empty() and not v.em_yield and not v.passing and absf(goal - was) < 0.05 + going * dt * 0.3:
+		v.lat = goal if going > 0.05 else was                  # Bus: Die Anfahrt an den Bordstein ist schon eine weiche Linie
+		v.lat_vel = (v.lat - was) / dt
+		return
+	var hurry := v.siren or v.passing or v.rev_left > 0.0
+	var rate := minf(going * TrafficPursuit.slope(v), B.LAT_RATE_EM if v.siren else B.LAT_RATE * 1.6) if hurry \
+			else minf(going * B.LAT_SLOPE, B.LAT_RATE)
+	var acc := B.LAT_ACCEL_EM if v.siren else (B.LAT_ACCEL * 1.6 if hurry else B.LAT_ACCEL)
+	var left := goal - was
+	var want := signf(left) * minf(rate, sqrt(2.0 * acc * 0.8 * absf(left)))
+	v.lat_vel = clampf(move_toward(v.lat_vel, want, acc * dt), -rate, rate)
+	if absf(left) <= absf(v.lat_vel) * dt + 0.001 and going > 0.05:
+		v.lat = goal
+		v.lat_vel = 0.0
+	else:
+		v.lat = was + v.lat_vel * dt
 
 
 ## Wie `_locate`, aber mit weniger Listenarbeit im Normalfall.
@@ -1413,20 +1510,19 @@ func _locate_light(v: TrafficVeh) -> void:
 		v.lane = lane
 
 
+## Tempo, mit dem alle Kurven voraus noch zu schaffen sind: Es bremst rechtzeitig, aber nicht früher als nötig (Auftrag 63).
 func _curve_limit(v: TrafficVeh) -> float:
-	var best := 99.0
-	var d := 0.0
-	for step_d in [0.0, 4.0, 9.0, 15.0, 23.0]:
-		d = step_d
-		var p: float = v.rs + d
-		var j := v.ri
-		var last := v.route.size() - 1
-		while j < last and p >= v.rstart[j + 1]:
-			j += 1
-		var lim := net.limit_at(v.route[j], p - v.rstart[j])
-		if lim < 90.0:
-			best = minf(best, sqrt(lim * lim + 2.0 * v.comfort * d))
-	return best
+	var kind := 2 if v.siren else (0 if v.kind == "bus" else 1)
+	var brake: float = TrafficNet.PROFILE_BRAKE[kind]
+	var best := net.profile_at(kind, v.lane, v.s)
+	var reach := v.speed * v.speed / (2.0 * brake) + 4.0
+	for j in range(v.ri + 1, v.route.size()):
+		var d: float = v.rstart[j] - v.rs
+		if d > reach:
+			break
+		var lim := net.profile_at(kind, v.route[j], 0.0)
+		best = minf(best, sqrt(lim * lim + 2.0 * brake * d))
+	return best * (0.8 if v.kind == "bike" or v.kind == "scooter" else 1.0)         # am Rand ist ihr Bogen enger als die Spurmitte
 
 
 # ====================================================================================================== Kreuzungen
@@ -1495,6 +1591,11 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 					stats["refused"] += 1
 					v.refuse = "yield %d" % u.id
 					return false
+	# Reihum (Auftrag 63): Wer an einer kreuzenden Haltelinie schon lange steht, kommt vor denen dran, die gerade erst ankommen
+	if not v.siren and _someone_waits_longer(v, arc):
+		stats["refused"] += 1
+		v.refuse = "turn"
+		return false
 	# hinter der Kreuzung muss das ganze Fahrzeug Platz haben
 	var room := _room_after(v, j)
 	# im Kreisel genügt die halbe Wagenlänge (der Ring fließt weiter), sonst müsste jeder Wagen eine ganze Lücke finden
@@ -1517,6 +1618,31 @@ func _try_grant(v: TrafficVeh, j: int, chained := false) -> bool:
 	v.wait = 0.0
 	stats["grants"] += 1
 	return true
+
+
+## Ist das Heck von `o` (auf einem Schwesterbogen, der am selben Punkt beginnt) noch dort, wo `v` auf seinem Bogen `lane` durchwill?
+func _tail_in_way(v: TrafficVeh, lane: int, o: TrafficVeh) -> bool:
+	var s := o.s - o.hl
+	if s < 2.0:
+		return true
+	if s > net.length[lane]:
+		return false
+	var mine := net.pos_at(lane, s)
+	if absf(v.lat) > 0.1:
+		mine += TrafficNet.right_of(net.dir_at(lane, s)) * v.lat
+	return mine.distance_to(o.pos - o.dir * o.hl) < v.hw + o.hw + 0.35
+
+
+func _someone_waits_longer(v: TrafficVeh, arc: int) -> bool:
+	var after := B.TURN_PATIENCE * (1.7 if net.prio[arc] == 10 else 1.0)          # der Kreisel selbst lässt erst später jemanden vor
+	for c in net.conflicts_big[arc]:
+		if not waiting.has(c):
+			continue
+		for u: TrafficVeh in waiting[c]:
+			if u != v and u.wait > after and u.wait < after + 12.0 and u.wait > v.wait + 2.0 and u.state == "drive" \
+					and u.refuse.begins_with("conflict") and (u.kind == "bus" or v.kind == "bus" or net.conflicts[arc].has(c)):
+				return true
+	return false
 
 
 ## Stehen alle in `list`? Ohne `any` zählen nur die, die `v` selbst im Weg stehen (sie warten auf ihn: dann muss er fahren).

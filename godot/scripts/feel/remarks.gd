@@ -28,6 +28,9 @@ func setup(s: Node) -> void:
 		"melee_hit": func(d: Dictionary) -> void: _occasion("fight", d.get("pos", game.player_pos()), true),
 		"vehicle_hit_ped": func(_d: Dictionary) -> void: _occasion("run_over", game.player_pos(), true),
 		"vehicle_crashed": func(_d: Dictionary) -> void: _occasion("crash", game.player_pos(), true),
+		"horn": func(d: Dictionary) -> void:            # manche schimpfen (Auftrag 63)
+			if String(d.get("who", "")) == "player" and _rng.randf() < FeelBalance.HORN_SCOLD:
+				_occasion("horn", d.get("pos", Vector3.ZERO), false),
 		"player_bloody": func(d: Dictionary) -> void: _blood += float(d.get("amount", 0.2)),
 		"player_washed": func(_d: Dictionary) -> void: _blood = 0.0,
 		"vehicle_entered": func(d: Dictionary) -> void:

@@ -59,7 +59,7 @@ func _brake(net: TrafficNet, kind: String, hard: float) -> void:
 	for i in int(30.0 / B.STEP):
 		sim.step(B.STEP)
 		sim.events.clear()
-		if v.speed >= 9.5 and v.s > 30.0 and v.s < 110.0 and sim._curve_limit(v) > 90.0:
+		if v.speed >= 9.5 and v.s > 30.0 and v.s < 110.0 and sim._curve_limit(v) > 14.0:
 			break
 	var v0 := v.speed
 	ok(v0 >= 9.0, "%s fährt mit Tempo (%.1f m/s)" % [kind, v0])
@@ -113,7 +113,7 @@ func _sudden(net: TrafficNet) -> void:
 	for i in int(30.0 / B.STEP):
 		sim.step(B.STEP)
 		sim.events.clear()
-		if v.speed >= 9.5 and v.s > 30.0 and v.s < 110.0 and sim._curve_limit(v) > 90.0:
+		if v.speed >= 9.5 and v.s > 30.0 and v.s < 110.0 and sim._curve_limit(v) > 14.0:
 			break
 	var at := v.s + v.hl + 14.0
 	var op := net.pos_at(lane, at)

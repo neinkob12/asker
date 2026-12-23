@@ -9,6 +9,7 @@ const REMARKS := {
 	"fight": ["Ey! Hört auf, ihr Bekloppten!", "Dat jibt Ärger, sag ich dir.", "Lass gut sein, der hat genug!", "So wat am hellen Tag.", "Immer feste druff, wa?"],
 	"run_over": ["Bist du wahnsinnig?!", "Führerschein im Lotto gewonnen, oder wat?", "Ruf einer nen Krankenwagen!"],
 	"crash": ["Dat wird teuer.", "Parken nach Gehör, ne?", "Dä schöne Lack!", "Bremse is die in der Mitte!"],
+	"horn": ["Ja, ja, ich geh ja schon!", "Hup nit so, ich bin nit taub!", "Hupen macht dich auch nit schneller.", "Is ja jut, fahr doch!", "Wat hupst du denn so?", "Drängler!"],
 	"theft": ["Moment mal, dat is doch gar nicht dein Auto!", "Hey! Dat hab ich gesehen!", "Schon wieder einer. Jede Woche einer."],
 	"blood": ["Du blutest da. Ne, ich will gar nix wissen.", "Um Himmels willen, wie siehst du denn aus?", "Wasch dir mal dat Gesicht, bevor dich einer anhält."],
 	"wanted": ["Dich suchen die doch! Ich hab nix gesehen, ne?", "Da vorne steht Polizei, nur so als Tipp.", "Blaulicht die ganze Zeit. Wat is denn los heut?"],
