@@ -181,13 +181,13 @@ def schubladenwand():
             raus = 0.05 if (r, c) in ((3, 1), (7, 3)) else 0.0                      # zwei stehen einen Spalt offen
             z = d - 0.010 + raus
             p.tint = True
-            p.b("lackholz", x, y, z - raus / 2, cw - 0.010, rh - 0.010, 0.020 + raus, "#fbfbfb", bevel=0.004)
+            p.b("lackholz", x, y, z - raus / 2, cw - 0.010, rh - 0.010, 0.020 + raus, "#fbfbfb", bevel=0)
             p.tint = False
-            p.b("emaille", x, y + rh * 0.56, z + 0.0095, 0.088, 0.034, 0.003, "#f4f1e6", bevel=0.001, n=0)
+            p.b("emaille", x, y + rh * 0.56, z + 0.0095, 0.088, 0.034, 0.003, "#f4f1e6", bevel=0, n=0)
             p.b("matt", x, y + rh * 0.56 + 0.013, z + 0.0126, float(rng.uniform(0.04, 0.070)), 0.0055, 0.0003, "#3b4046", n=0)
             p.b("matt", x, y + rh * 0.56 + 0.022, z + 0.0126, float(rng.uniform(0.025, 0.055)), 0.0025, 0.0003, "#7a7f86", n=0)
             prof = [(0.0, 0.017), (0.015, 0.013), (0.021, 0.0)]                    # Muschelgriff: halbe Schale
-            p.lathe("messing", [(0.022, 0.0), (0.0205, 0.007), (0.014, 0.0135), (0, 0.016)], "#c49a4e", at=(x, y + rh * 0.36, z + 0.010), turn=rot(0, 90, 0), seg=10, arc=(180, 360))
+            p.lathe("messing", [(0.022, 0.0), (0.0205, 0.007), (0.014, 0.0135), (0, 0.016)], "#c49a4e", at=(x, y + rh * 0.36, z + 0.010), turn=rot(0, 90, 0), seg=5, arc=(180, 360))
     p.solid((0, h / 2, d / 2), (w, h, d))
     return p
 
@@ -245,8 +245,8 @@ def geraete():
     out.append(p)
     p = R("moerser", worn=0.7, ao=0.05)
     p.lathe("messing", [(0.045, 0), (0.048, 0.008), (0.034, 0.020), (0.046, 0.045), (0.056, 0.095), (0.062, 0.100), (0.060, 0.106), (0.050, 0.100), (0.040, 0.05), (0, 0.035)], "#a5823f", seg=24)
-    p.rod("messing", (0.0, 0.05, 0.0), (0.062, 0.175, 0.01), 0.008, "#b08c48", sides=10)
-    p.lathe("messing", [(0, -0.014), (0.012, -0.010), (0.014, 0), (0.011, 0.010), (0, 0.013)], "#b08c48", seg=10, at=(0.064, 0.180, 0.0104))
+    p.rod("messing", (0.0, 0.032, 0.0), (0.066, 0.175, 0.01), 0.008, "#b08c48", sides=10)
+    p.lathe("messing", [(0, -0.014), (0.012, -0.010), (0.014, 0), (0.011, 0.010), (0, 0.013)], "#b08c48", seg=10, at=(0.066, 0.178, 0.0104))
     out.append(p)
     for i, (c, f) in enumerate((("#e9e2d0", "#2f5a48"), ("#dfe4e2", "#274a78"), ("#8a5a2a", "#efe4c8"))):     # Standgefäße mit Schild
         p = R("apothekerglas_%d" % i, worn=0.4, ao=0.05)
@@ -345,6 +345,8 @@ def drogerie():
             p.b("lackholz", x, 0.11 + r * 0.35, 0.462, 0.345, 0.335, 0.016, "#ffffff", bevel=0.004)
             p.tint = False
             p.rod("messing", (x - 0.05, 0.34 + r * 0.35, 0.486), (x + 0.05, 0.34 + r * 0.35, 0.486), 0.005, "#c9a052", sides=6)
+            for q in (-1, 1):
+                p.b("messing", x + q * 0.04, 0.337 + r * 0.35, 0.477, 0.006, 0.006, 0.018, "#c9a052", n=0)
     p.b("marmor", 0, 0.82, 0.25, w, 0.028, 0.50, "#efeae4", bevel=0.006, n=2)
     p.b("lackholz", 0, 0.848, 0.030, w - 0.04, 1.02, 0.045, "#f1ede6", bevel=0.008, n=2)
     q = 0.0535

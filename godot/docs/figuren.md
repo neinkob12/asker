@@ -136,14 +136,17 @@ python3 godot/tools/build_people.py
 godot --headless --path godot --import
 ```
 
+**Nur die Arbeitskleidung der Mitarbeiter** baut `build_people.py --arbeit` neu (rund 40 s, `people_work.py`, siehe `laeden-mitarbeiter.md`); alle anderen
+Teile bleiben dabei Byte für Byte gleich.
+
 Neue Teile stehen nach `parts.json`, die Palette (`SLOTS`) in `PersonLook.SLOTS` muss mit `parts.json["slots"]` übereinstimmen
 (die Prüfung vergleicht beide). **Neue Farbplätze nur hinten anhängen**, damit alte Teile gültig bleiben. Die Datei `parts.bin`
-ist rund 28 MB groß (1082 Teile, gepackt etwa 7 MB). Reihenfolge je Teil (`pack`, `PersonModel._part`): Ort, Normale, Gewichte, Knochen, Farbe,
+ist ausgepackt rund 37 MB groß (1371 Teile, gepackt etwa 9 MB). Reihenfolge je Teil (`pack`, `PersonModel._part`): Ort, Normale, Gewichte, Knochen, Farbe,
 UV, UV2, Dreiecke.
 
 ## Haut und Stoff (Shader `person.gdshader`)
 
-Pro Figur ein `ShaderMaterial` mit einer Palettentextur (`pal`, Breite = Zahl der Farbplätze, aktuell 23). Der Farbplatz steckt
+Pro Figur ein `ShaderMaterial` mit einer Palettentextur (`pal`, Breite = Zahl der Farbplätze, aktuell 25). Der Farbplatz steckt
 im Rot-Kanal der Scheitelpunktfarbe (`r = Platz/255`), die Schattierung im Grün-Kanal. Die Ruhelage-Position der Scheitelpunkte
 liegt in UV und UV2, weil der Scheitelpunkt nach dem Skinning schon bewegt ist.
 
