@@ -209,9 +209,18 @@ Feuerlöscher und Mülleimer, Wellenbalg mit Riffelblech, Fahrerraum mit Pult, B
   Südtor, Torwall.
 - **Shader:** wie `shop_model.gdshader`, aber die Spuren hängen am Fahrzeug (sonst schwämmen sie beim Fahren), das Licht der zwei Lichtbänder ist
   gerechnet (`baender`, nachts stärker), der Gelenkboden knickt mit (`kink`). Kennzeichen 128 in UV2.x: an Leuchtendem Türlicht (`door`), sonst Fahrerraum.
-- **Kosten** (`shot_transit.gd`, ganzes Bild mit zwei Wagen): siehe Tabelle; auf mittlere Entfernung und weit weg unverändert.
+- **Kosten** (`shot_transit.gd`, ganzes Bild samt Schattenlauf). Auf mittlere Entfernung und weit weg bleibt es bei den alten Aufrufen.
 
-@@TABELLE@@
+| Blick | Dreiecke vorher → nachher | Zeichenaufrufe |
+| --- | --- | --- |
+| Bahn, im Gang nach hinten (ganzer Zug mit zwei Gelenken im Bild) | 46 600 → 161 300 | 38 → 43 |
+| Bahn, im Gang nach vorn | 19 700 → 69 400 | 23 → 24 |
+| Bahn, im Mittelteil | 44 900 → 106 200 | 39 → 44 |
+| Bus, im Gang | 18 600 → 61 600 | 13 → 14 |
+| Bahn von draußen, ganz im Bild | 32 800 → 35 100 | 30 → 30 |
+| Bus von draußen, ganz im Bild | 19 500 → 20 400 | 16 → 16 |
+
+  Der genaue Innenraum allein: Bahnkopf 52 200, Mittelteil 11 600, Bus 45 400, Balg 1 000 Dreiecke, je eine Fläche und ein Material für alles.
 
 - **Prüfen:** `tools/check_transit_inside.gd` misst am fertigen Netz: Polster auf 0,46 m und Lehne an jedem Sitz des Layouts, Stange in Reichweite
   jedes Stehplatzes, Türen und Gang frei, jedes Hindernis sichtbar, nichts schwebt (jedes Stück berührt ein anderes), Budget, Umschalten der Stufen.
