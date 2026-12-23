@@ -520,7 +520,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 			ItemLook.dress(paper, "joint", true)
 			var pm := (paper.material_override as ShaderMaterial).duplicate() as ShaderMaterial      # so nah am Auge wäre das helle Papier überstrahlt
 			pm.set_shader_parameter("lift", 0.03)
-			pm.set_shader_parameter("daempfen", 0.5)
+			pm.set_shader_parameter("daempfen", 0.34)
 			paper.material_override = pm
 		joint_glow = _cyl(joint_body, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05 - HandSmoke.HALF), Color(1.0, 0.5, 0.15), 6)
 		if ItemLook.on:                              # Glut an der Spitze statt eines Rings davor

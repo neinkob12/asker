@@ -103,3 +103,5 @@ steht noch aus.
 
 **Offen:** Die 130 Absenkungen aus `build_world.py` liegen fast alle unsichtbar im Gehweg, die wenigen sichtbaren wirken aufgesetzt; richtig abgesenkte Stellen ändern Kollision und Wegenetz und sind deshalb nicht gebaut. Der Grundriss an Ecken
 ändert sich durch die Rundung um wenige Zentimeter bis Dezimeter (Höhe und Machart der Kollision bleiben). Gesehen wurden nur Standbilder, Klang und Bildrate hat niemand geprüft.
+**Gesehen:** Bildfolgen ohne die Stadt bei Tag und Nacht, dazu Standbilder am Platz im Stehen, mit Rausch im Bild und vom Boden aus. **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate.
+Beobachtet, nicht geändert: `tools/check_extra.gd` lässt sich schon länger nicht mehr übersetzen (`GameState` in `safety_net.gd` fehlt dort); beim Aufstehen bläst die Unschärfe helle Lampen zu weißen Bällen auf.
