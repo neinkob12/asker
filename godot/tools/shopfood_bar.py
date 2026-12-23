@@ -67,7 +67,7 @@ def cells(s):
 # --------------------------------------------------------------------------------------------------- Gläser
 def _stange(p, c, full=True, seg=14):
     x, y, z = c
-    p.alpha = 0.07 if full else 0.2
+    p.alpha = 0.07 if full else 0.1
     p.lathe("glas", [(0.0, y + 0.001), (0.024, y + 0.001), (0.0255, y + 0.15)], "#e3ecec", seg=seg, center=(x, 0, z))
     p.lathe("glas", [(0.0255, y + 0.15), (0.0240, y + 0.15)], "#f2f6f6", seg=seg, center=(x, 0, z))
     if full:
@@ -75,8 +75,10 @@ def _stange(p, c, full=True, seg=14):
         p.lathe("lack", [(0, y + 0.006), (0.0222, y + 0.007), (0.0238, y + 0.128)], "#c97c00", seg=seg, center=(x, 0, z))
         p.glow = 0.0
         p.lathe("matt", [(0.0238, y + 0.128), (0.0241, y + 0.146), (0.018, y + 0.153), (0, y + 0.155)], "#f8f3e4", seg=seg, center=(x, 0, z))
-    else:
-        p.lathe("matt", [(0.0236, y + 0.10), (0.0238, y + 0.125)], "#e9e4d4", seg=seg, center=(x, 0, z)) if False else None
+    else:                                                    # ausgetrunken: dicker Boden, Rest und Schaumränder
+        p.lathe("lack", [(0, y + 0.004), (0.0224, y + 0.005), (0.0225, y + 0.011), (0, y + 0.0115)], "#c98a22", seg=seg, center=(x, 0, z))
+        for r, q in ((0.0246, 0.034), (0.0250, 0.071), (0.0252, 0.108)):
+            p.lathe("matt", [(r - 0.0003, y + q), (r - 0.0002, y + q + 0.0035)], "#efe9da", seg=seg, center=(x, 0, z))
 
 
 def koelsch():
