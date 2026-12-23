@@ -2,7 +2,7 @@ extends SceneTree
 ## Einzelbilder vom Verkehr in Bewegung (Auftrag 63), alle 0,2 s eines: `--szene=kurve` ein Auto biegt rechts ab, von oben;
 ## `--szene=hupe` vier Leute stehen vor dem eigenen Wagen, nach 0,6 s wird gehupt.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulkan \
-##     --resolution 960x540 --fixed-fps 30 --script tools/film_traffic.gd -- --out=/ordner --szene=kurve [--modell=combi] [--bilder=30]
+##     --resolution 960x540 --fixed-fps 30 --script tools/film_traffic.gd -- --out=/ordner --szene=kurve [--bei=158,116] [--bilder=30]
 
 var main: Node
 var tr: Node
@@ -71,8 +71,12 @@ func _curve(cam: Camera3D) -> void:
 		var p: Vector2 = net.pos_at(l, net.length[l] * 0.5)
 		if turn < 1.35 or turn > 1.8 or net.length[int(net.source[l])] < 22.0 or p.length() > 260.0:
 			continue
-		if net.length[l] < best:
-			best = net.length[l]
+		var note: float = net.length[l]
+		if _opt("bei", "") != "":                 # dieselbe Ecke wie in einem anderen Stand: --bei=158,116
+			var at := _opt("bei", "").split(",")
+			note = p.distance_to(Vector2(float(at[0]), float(at[1])))
+		if note < best:
+			best = note
 			arc = l
 	var src := int(net.source[arc])
 	var target: int = net.next[arc][0]

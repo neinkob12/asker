@@ -100,3 +100,11 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 ## Berichte
 
 (je Session ein Absatz)
+
+**D „Verkehr“ (23.12.2026, Themen 9 und 5):** Autos fahren weiche Bögen, die Hinterachse läuft nach, statt dass sich der Wagen auf der Stelle
+dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
+Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
+Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen: Die
+Vorderräder im Verkehr lenken im Bild nicht (`traffic_body.gd`, Session C); mehrere Busse können sich weiter verklemmen. Klang und
+Spielgefühl hat niemand live erlebt.

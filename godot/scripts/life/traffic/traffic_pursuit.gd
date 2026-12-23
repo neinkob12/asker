@@ -268,7 +268,9 @@ func collect_intruders() -> void:
 		if v.turn_t >= 0.0:
 			intruders.append({"pos": v.pos, "dir": v.dir, "hl": v.hl + 1.0, "hw": v.hw, "id": v.id, "any": true})
 		elif (v.passing or v.siren) and v.state == "drive" and v.lat < -(net.strip[v.lane] * 0.5):
-			intruders.append({"pos": v.pos + v.dir * 5.0, "dir": v.dir, "hl": v.hl + 5.0, "hw": v.hw, "id": v.id, "any": false})
+			# Steht er selbst schon, zählt nur noch sein Körper: Sonst wartet ein Abbieger vor ihm und er auf den Abbieger (Auftrag 63)
+			var need := 5.0 if v.still < 3.0 else 0.3
+			intruders.append({"pos": v.pos + v.dir * need, "dir": v.dir, "hl": v.hl + need, "hw": v.hw, "id": v.id, "any": false})
 
 
 ## Bremst den Gegenverkehr vor einem, der auf seiner Spur entgegenkommt oder wendet: freies Tempo oder weniger.
