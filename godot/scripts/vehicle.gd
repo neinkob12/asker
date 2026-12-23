@@ -766,6 +766,13 @@ func _update_body_motion(delta: float) -> void:
 	body_mi.transform = Transform3D(rot, pivot - rot * pivot + Vector3(0, _vis.y, 0))
 
 
+## Etwas rumpelt unter dem Wagen durch: Der Aufbau federt kurz (m/s Heben, rad/s Nicken und Wanken). Nur Bild, die Fahrt bleibt ruhig.
+func jolt(heave: float, pitch := 0.0, roll := 0.0) -> void:
+	_vis_v += Vector3(pitch, heave, roll)
+	if driven:
+		_cam_kick = maxf(_cam_kick, absf(heave) * 0.03)
+
+
 ## Nicken des Aufbaus in Grad (Prüfskripte).
 func body_pitch_deg() -> float:
 	return rad_to_deg(_vis.x)

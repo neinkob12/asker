@@ -60,7 +60,7 @@ hat eigene Patronen (bis 48, Packung 6 für 60 €), Schrot (bis 40, Packung 8 f
 
 ## Schießen
 
-* **Streuung:** Kegel um die Zielrichtung aus Hüfte, Zielen, Bewegung und „Bloom“ (nur MP, `spread_gain` je Schuss bis
+* **Streuung:** Kegel um die Zielrichtung aus Hüfte, Zielen, Bewegung und „Bloom“ (Pistole, Revolver, MP, `spread_gain` je Schuss bis
   `spread_gain_max`; klingt erst ab, wenn eine Weile (`BLOOM_HOLD_FACTOR` Schussabstände) nichts fiel, mit `spread_recover`
   Grad je Sekunde).
 * **Schrot** schießt `pellets` Strahlen in einem Kegel (`pellet_spread_deg`); der Schaden fällt mit der Entfernung
@@ -71,6 +71,41 @@ hat eigene Patronen (bis 48, Packung 6 für 60 €), Schrot (bis 40, Packung 8 f
 * **Dauerfeuer** meldet `weapon_fired` und `crime` nur alle 0,3 s (`AUTO_EVENT_INTERVAL`), der erste Schuss nach einem Waffenwechsel
   sofort; Tote melden sich immer.
 * Pause zwischen Schüssen trägt den Überhang des Bildschritts mit (`cooldown`), damit die MP echte 13 Schuss je Sekunde schafft.
+
+## Schussgefühl (Auftrag 65)
+
+Jeder Schuss drückt: in die Hand, in den Blick, ins Ohr und in die Wand. Alles rechnet mit echter Zeit (geschlossene Federn oder feste
+Teilschritte von 1/240 s) und ist damit bei 30, 60 und 144 Bildern je Sekunde gleich (`check_gunfeel`).
+
+| Datei | Aufgabe |
+|---|---|
+| `scripts/weapons/gun_recoil.gd` (`GunRecoil`) | Rückstoß im Blick: `DATA` je Waffe (Stoß je Schuss, erster Schuss, Obergrenze, Seite, Wandern, Halten, Rückweg). Der Blick wandert wirklich, also wandern auch die Kugeln |
+| `scripts/hand_motion_data.gd` (`SHOT`) | Stoß in Hand und Arm, Verschluss, kleiner Stoß am Kopf (`haende.md`) |
+| `scripts/weapons/muzzle_fx.gd` (`MuzzleFx`) | Mündungsfeuer: kleiner Gasball und kurzer Strahl, ein Bild lang, jedes Mal anders hell, wird addiert (am Tag fast unsichtbar, nachts deutlich); dünner Rauch, ein heißer Lauf raucht nach |
+| `scripts/weapons/gun_fx.gd` (`GunFx`) | Rauch, Staub, Splitter, Funken, Löcher und liegende Hülsen in sechs `MultiMesh` (höchstens sechs Zeichenaufrufe, beim Schießen entsteht kein Knoten) |
+| `scripts/weapons/shot_surface.gd` (`ShotSurface.of(hit)`) | Material eines Treffers: `stone`, `asphalt`, `metal`, `glass`, `wood`, `earth`, `plastic`; Fenster der Häuser aus der Wandtafel |
+| `scripts/weapons/gun_place.gd` (`GunPlace.at`) | Ort des Halls: Straße, Gasse, Raum, Station (sieben Strahlen, das Ergebnis wird gemerkt) |
+
+* **Maßstab ist die echte Waffe** (Wunsch des Spielers vom 23.12.2026: „deutlich weniger“, „keine Pistole sprengt sich vorne weg“):
+  * Das Feuer dauert in Wirklichkeit ein bis zwei Tausendstel Sekunden, also steht es höchstens ein Bild. **Kein Stern, keine langen Zungen.**
+  * Die Mündung ist nach rund 30 ms ganz oben und geht in etwa einer Viertelsekunde ohne Nachfedern zurück. Weitester Weg je Schuss: Pistole 6° und
+    2 cm, Revolver 12° und 3,5 cm, Schrotflinte 6,5° und 5,5 cm (Schulter), MP 1° und 1 cm. `check_gunfeel` hält Unter- und Obergrenzen.
+  * Der Schlitten ist nach 50 ms wieder vorn. Der Blick selbst wackelt kaum, das Bild zoomt nicht.
+  * Kupfergeschosse schlagen aus Blech fast keine Funken, Putz gibt eine handgroße Staubwolke.
+  * Winkel und Wege sind geschätzt (leichte Waffe, schwerer Arm), gemessene Winkel waren nicht zu finden; belegt sind Dauer des Feuers und Zeitfolge:
+    stärkster Druck nach etwa 14 ms, Hub nach etwa 18 ms, das Handgelenk selbst steigt kaum (Loeffler 2014, PLOS ONE, Sensoren am Handgelenk).
+* **Fertige Animationen** aus dem Netz geprüft: Die Pistole von DJMaesen (OpenGameArt, CC BY 4.0) kippt 13° nach unten, federt über eine Sekunde nach, ihr
+  Schlitten braucht 130 ms. Nichts davon ist übernommen. Pakete auf itch.io
+  ließen sich nicht laden (Sperre gegen automatische Abrufe).
+* **Gegenhalten:** Zieht der Spieler die Maus gegen den Rückstoß, verbraucht das zuerst den Weg des Rückstoßes (`counter`). Danach sinkt der Blick nicht unter das Ziel.
+* **Pausenmenü „Rückstoß“:** sanft, normal, stark (`user://rueckstoss.cfg`). Die Kamerabewegung der Hände folgt mit.
+* **Hülsen** fliegen in der Welt, nicht an der Kamera, schlagen hörbar auf und bleiben liegen (die letzten 48).
+* **Neues Material:** Eintrag in `GunFx.LOOK`, Klang `impact_<sound>` in `CrimeAudio.FILES`, Erkennung in `ShotSurface`.
+* **Trefferzeichen** am Fadenkreuz springt kurz auf, bei einem Tod größer und in Warnfarbe (`crime_hud.gd`). Das Fadenkreuz stößt bei jedem Schuss auf.
+* Aus dem Auto: Feuer am Fenster, der Wagen ruckt (`DRIVEBY_JOLT`), Hülsen fallen nach draußen.
+* Bilder: `tools/build_gun_fx.py` (`assets/fx/`, danach `--import`). Ansehen: `tools/film_ego.gd -- --nur=mp,schiessen,revolver,schrot,wand`
+  (`--sek=1.6` kürzt, `--material=metal` wählt die Wand), im Spiel `tools/shot_gunfeel.gd`.
+* Offen: nur an Bildfolgen beurteilt, die Klänge hat niemand gehört.
 
 ## Nahkampf
 
@@ -137,7 +172,9 @@ dauert höchstens 7 s).
 
 23 neue WAV aus `tools/build_crime_audio.py` (numpy, feste Samen; die alten Klänge sind byte-gleich geblieben): `revolver`, `shotgun`,
 `smg` (je mit Varianten), `pump`, `hammer`, `shell`, `reload_revolver`, `reload_smg`, `swing_bat`, `swing_knife`, `thud_body`, `stab`.
-Messung: `python3 tools/audit_audio.py --only crime` (34 Dateien, 0 Mängel; Tabelle in `klangprobe.md`).
+Seit Auftrag 65 sind die Schüsse neu: `gun()` schichtet Schlag, Körper und Bass, je fünf Fassungen (MP sechs), nie zweimal dieselbe hintereinander.
+Der Hall ist eine eigene Datei je Ort (`tail_street`, `_alley`, `_room`, `_station`) und läuft höchstens alle 0,22 s an. Dazu Einschläge je
+Material (`impact_*`) und Hülsen (`casing_*`, `casing_shot_*`). Messung: `python3 tools/audit_audio.py --only crime` (71 Dateien, 0 Mängel; Tabelle in `klangprobe.md`).
 
 ## Neue Gegenstände (Auftrag 58)
 
@@ -173,6 +210,7 @@ Schalter: Pausenmenü „Neue Gegenstände“, Start mit den alten: `-- --gegens
 
 ## Prüfen
 
+`tools/check_gunfeel.gd` (Sekunden): Rückstoß bei 30, 60 und 144 Bildern, Gegenhalten, Feuer, Hülsen, Materialien, Hall, Klänge.
 `godot --headless --path godot --script tools/check_arms.gd` (190 Prüfungen, 45 bis 110 s je nach Last): Daten, Auswahl, Munition je Art, jede Fernwaffe
 (Ereignis, Verbrechen, Lautstärke, Schussabstand), Schadenszonen und Schüsse bis zum Tod, Schrot (Kugeln, Abfall, ein Knall),
 Dauerfeuer (Rate, Streuung, Meldungen), Nachladen (auch einzeln), Nahkampf (Kraft, Ausholen, K.O., Stoß, Liegende, Welt), Blutung,
@@ -189,6 +227,20 @@ Bild der Anzeige (Leiste, Munition, Fadenkreuz; ohne die Stadt, Sekunden): `xvfb
 
 * Waffenmodelle und Schwung kommen aus dem Strang `hands`; ohne ihn zeigt der Schläger die Fäuste (Fallback `punch`) und alle
   Fernwaffen die Pistole (`set_gun`).
-* Kein Waffenwechsel im Auto, kein Schießen aus dem Auto, keine Aufsätze, kein Waffenfund in der Welt (Kauf oder Testmenü).
+* Kein Waffenwechsel im Auto, keine Aufsätze, kein Waffenfund in der Welt (Kauf oder Testmenü).
 * Der Schläger wirft keine Figuren über große Strecken: Stoß und Ragdoll sind bewusst moderat (`impulse` 5,5 m/s).
 * Gehört wurde nichts: Die Klänge sind nach Zahlen geprüft (Spitze, Anfang, Ende), nicht nach Gehör.
+
+## Trefferflächen (Auftrag 65)
+
+`scripts/body_hit.gd` (`BodyHit`) fragt nicht mehr eine Kapsel, sondern Hüllen um das gezeichnete Netz: 17 Knochengruppen, längs in Scheiben
+geteilt, je Kleidungsstück vorberechnet (`tools/build_hit_hulls.gd` nach `assets/characters/people/hit_hulls.bin`). Sie folgen jeder Haltung,
+auch im Liegen, im Fallen und auf dem Rad. **Wer Personen-Netze neu baut, baut danach die Hüllen neu.**
+
+- `BodyHit.ray(…)` liefert Punkt, Knochen, Teil (`head`, `chest`, `belly`, `arm`, `leg`) und Zone für den Schaden. Ein Arm vor der Brust dämpft nur,
+  wenn dahinter kein Rumpf ist (`torso_behind`).
+- Die Zone geht als Meta `shot_zone` am Körper an `take_shot`.
+- Gemessen gegen das Netz (`tools/check_body_hits.gd`, Mittel über alle Haltungen): Treffer neben der Haut 55,4 % → 13,2 % (höchstens 6 cm daneben),
+  Schüsse durch sichtbare Haut 42,3 % → 0,4 %. Bei Liegenden und Radfahrern ging vorher alles durch.
+- Ansehen: `tools/film_koerper.gd -- --mode=flaechen` (rot Kopf, gelb Rumpf, grün Arme, blau Beine).
+- Offen: In Autos sitzt keine gezeichnete Figur, also gibt es dort auch keine Trefferfläche hinter der Scheibe.

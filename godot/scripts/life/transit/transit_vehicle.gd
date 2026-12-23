@@ -37,6 +37,7 @@ var riders: Node3D = null              # Fahrgäste an Bord (transit_riders.gd),
 var _c: Array = []                      # Mitte je Teil in d
 var _nodes: Array = []                  # je Teil {root, holder, solid, glass, shut{-1,1}, far}
 var _bellows: Array = []
+var _folds: Array = []                  # je Gelenk der Balg von innen (null, bis man nah war)
 var _leaves: Array = []                 # {node, sign}
 var _leaf_root: Array = []              # je Tür {root, z}
 var _leaf_side := 0
@@ -71,7 +72,7 @@ func build(k: String, seed_value := 0) -> void:
 			holder.rotation.y = PI
 		root.add_child(holder)
 		var body := Models.part(p["model"], "Body")
-		var solid := _mi(holder, body["solid"])
+		var solid := _mi(holder, Models.whole(p["model"]))
 		var glass := _mi(holder, body["glass"], false)
 		var shut := {}
 		for side in [-1, 1]:
@@ -79,12 +80,13 @@ func build(k: String, seed_value := 0) -> void:
 			shut[side] = [_mi(holder, m["solid"], false), _mi(holder, m["glass"], false)]
 		var far := _mi(holder, Models.part(p["model"], "Far")["solid"])
 		far.visible = false
-		_nodes.append({"root": root, "holder": holder, "solid": solid, "glass": glass, "shut": shut, "far": far})
+		_nodes.append({"root": root, "holder": holder, "solid": solid, "glass": glass, "shut": shut, "far": far, "model": String(p["model"]), "fine": null, "plain": null})
 		phys.append(Transform3D.IDENTITY)
 		phys_prev.append(Transform3D.IDENTITY)
 		draw.append(Transform3D.IDENTITY)
 	for j in lay["joints"].size():
 		_bellows.append(_mi(self, Models.part("transit_bellows")["solid"]))
+		_folds.append(null)
 	_build_leaves()
 	if k == "bus":
 		for a in lay["axles"]:
@@ -127,6 +129,39 @@ func set_wrap(text: String) -> void:
 ## Das Bild der Karosserie eines Teils (Prüfungen).
 func mesh_of(i: int) -> MeshInstance3D:
 	return _nodes[i]["solid"]
+
+
+## Genauer Innenraum eines Teils: Kasten allein, darin die Ausstattung (transit_innen.glb). Der einfache Innenraum wirft dann nur noch
+## den Schatten, damit die genaue Ausstattung keinen eigenen Durchgang je Lampe kostet.
+func _set_fine(i: int, on: bool) -> void:
+	var nd: Dictionary = _nodes[i]
+	var is_on: bool = nd["fine"] != null and (nd["fine"] as Node3D).visible
+	if on == is_on:
+		return
+	if nd["fine"] == null:
+		nd["fine"] = _mi(nd["holder"], Models.inside(nd["model"]), false)
+		nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
+		(nd["plain"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_param(nd["fine"], "door", 1.0 if _blink_shown else 0.0)
+	(nd["fine"] as Node3D).visible = on
+	(nd["plain"] as Node3D).visible = on
+	(nd["solid"] as MeshInstance3D).mesh = Models.part(nd["model"], "Body")["solid"] if on else Models.whole(nd["model"])
+	for j in _bellows.size():                 # am Gelenk neben einem genauen Teil auch der Balg
+		var want := level == 0 and (_is_fine(j) or _is_fine(j + 1))
+		if want and _folds[j] == null:
+			_folds[j] = _mi(_bellows[j], Models.inside("transit_bellows"), false)
+		if _folds[j] != null:
+			(_folds[j] as Node3D).visible = want
+
+
+func _is_fine(i: int) -> bool:
+	return _nodes[i]["fine"] != null and (_nodes[i]["fine"] as Node3D).visible
+
+
+## Abstand der Kamera zu Teil `i` (0 darin).
+func _part_distance(i: int, p: Vector3) -> float:
+	var q: Vector3 = (draw[i] as Transform3D).affine_inverse() * p
+	return Vector2(maxf(0.0, absf(q.x) - float(lay["hw"])), maxf(0.0, absf(q.z) - _half(i))).length()
 
 
 func _half(i: int) -> float:
@@ -175,6 +210,8 @@ func set_doors(open: float, side: int, warn: bool) -> void:
 		_blink_shown = blink
 		for n in _nodes:
 			_param(n["solid"], "door", 1.0 if blink else 0.0)
+			if n["fine"] != null:
+				_param(n["fine"], "door", 1.0 if blink else 0.0)
 	if open_now != _door_shown or (open_now and side != _leaf_side):
 		_door_shown = open_now
 		_leaf_side = side
@@ -252,6 +289,8 @@ func set_render(xfs: Array) -> void:
 		var mi: MeshInstance3D = _bellows[j]
 		mi.global_transform = Transform3D(Basis(Vector3.UP, ya + dy * 0.5), pos)
 		mi.set_instance_shader_parameter("kink", dy)
+		if _folds[j] != null:
+			(_folds[j] as MeshInstance3D).set_instance_shader_parameter("kink", dy)
 
 
 ## Gang → Welt mit den Lagen `xfs` (`draw` oder `phys`).
@@ -330,6 +369,9 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 	var dist := distance_to_point(cam)
 	set_level(1 if force_far or dist > B.NEAR_LOD * (1.08 if level == 0 else 1.0) else 0)
 	var n := _nodes.size()
+	var reach := B.INNER_RANGE if dist == 0.0 else B.INNER_RANGE_OUT
+	for i in n:
+		_set_fine(i, level == 0 and dist < reach * 1.12 and _part_distance(i, cam) < reach * (1.12 if _is_fine(i) else 1.0))
 	var lamps := level * 8 + int(braking) + 2 * int(front_lit) + 4 * int(rear_lit)
 	for i in (n if lamps != _lamp_state else 0):
 		var nd: Dictionary = _nodes[i]

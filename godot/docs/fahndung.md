@@ -18,8 +18,8 @@ Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spi
    nach 3 s Sicht wieder.
 3. **Täterbeschreibung.** Eine Meldung nennt, ob du zu Fuß, im Auto oder auf dem Rad bist, und die Farbe (`signature()`,
    `color_name`). Sie ändert sich mit dem Fahrzeug.
-4. **Reaktion.** Ab Stufe 1 geht die Streife zum letzten bekannten Ort und sucht 40 s (`Patrol.begin_search`). Ab Stufe 3 fahren
-   **Streifenwagen** als echte Fahrzeuge im Verkehr (`kind police`) mit Blaulicht und Sirene von einer Einfahrt am Kartenrand zum
+4. **Reaktion.** Ab Stufe 1 geht die Streife zum letzten bekannten Ort und sucht 40 s (`Patrol.begin_search`). Ab der Lagestufe 2 (oben in
+   1 Stern, siehe „Lagestufen“) fahren **Streifenwagen** als echte Fahrzeuge im Verkehr (`kind police`) mit Blaulicht und Sirene von einer Einfahrt am Kartenrand zum
    Ort, die Beamten steigen aus und gehören zur Streife (Gruppe `officers`). Ab Stufe 4 gibt es **Straßensperren** an den Ausfahrten
    (Wagen steht quer, Beamte bleiben dabei). Stufe 5: die Beamten schießen sofort (`hostile_left`).
 5. **Sonderrecht im Verkehr.** Einsatzfahrzeuge (`police`, `ambulance`, `fire`) fahren schneller (Faktor 1,3), nehmen Kreuzungen
@@ -71,11 +71,12 @@ Marker: der Streifenwagen meldet sich mit `marker_add` (kind `police`) an, die K
 | `WITNESS_CALL_MIN/MAX` | 3 bis 8 s | Dauer bis zur Meldung |
 | `WITNESS_MAX`, `WITNESS_PER_CRIME` | 4, 2 | wie viele rufen an |
 | `STAR_AT` | 24, 46, 68, 92, 118 | ab diesem Wert gilt Stufe 1 bis 5 |
-| `DECAY` | 1,1 / 0,9 / 0,75 / 0,6 / 0,45 je s | wie schnell der Wert ungesehen fällt (Stufe 1 bis 5) |
+| `DECAY` | 0,95 / 0,72 / 0,55 / 0,5 / 0,55 je s | wie schnell der Wert ungesehen fällt (Stufe 1 bis 5) |
 | `SHOP_DECAY`, `SWAP_DECAY`, `HIDDEN_DECAY` | 4, 2,5, 1,4 | Verstecken (Laden, Fahrzeugwechsel, weit weg) |
 | `RECOGNIZE_TIME` | 3 s | Wiedererkennen im neuen Fahrzeug |
-| `CARS_BY_LEVEL`, `CARS_MAX` | 0,0,0,2,3,4 | Streifenwagen gleichzeitig je Stufe |
-| `BLOCKS_BY_LEVEL` | 0,0,0,0,2,4 | Straßensperren je Stufe |
+| `STAGES` | 15 Zeilen (0 bis 14) | Lagestufen: Obergrenze der Wagen, Sperren, Mannschaftswagen, Beamte, Abstand, Atempause (Abschnitt „Lagestufen“) |
+| `CARS_BY_LEVEL`, `CARS_MAX` | 0,1,2,3,4,7 / 9 | nur noch Größtwerte je Stern für Prüfungen, gesteuert wird über `STAGES` |
+| `BLOCKS_BY_LEVEL` | 0,0,0,1,2,4 | Größtwerte der Straßensperren je Stern |
 | `FIRST_CAR_DELAY`, `CAR_INTERVAL` | 3,5 s, 6 s | Takt der Wagen |
 | `OFFICERS_PER_CAR`, `OFFICERS_MAX` | 2, 8 | Beamte (nie mehr als 8 auf der Karte) |
 | `CAR_STAY`, `BLOCK_STAY` | 70 s, 180 s | wie lange Wagen und Sperren bleiben |
@@ -97,8 +98,7 @@ Teile mit `-- --only=lonely|witness|level|cars|ems`. Zusammen mit den anderen: `
 ## Bekannte Grenzen
 
 - Der Rettungsdienst belebt nur „stay_down“-Passanten, Tote kommen nicht zurück, nur Decke und Abräumen.
-- Ein Beamter, der niedergeschossen wird, hebt die Stufe noch nicht eigens (es gibt kein Ereignis dafür); die Aufmerksamkeit der Streife
-  und das Verbrechen selbst (`kill`) tun das.
+- (Auftrag 65 erledigt: Gefallene Beamte heben die Lage über das Signal `Patrol.officer_down`.)
 - Sperren stehen nur an Ausfahrten des Spurnetzes (am Kartenrand), nicht mitten in der Stadt.
 - Hubschrauber, Verhör und Gefängnis gibt es hier nicht (Festnahme bleibt im Kern, `GameState.arrest`).
 
@@ -213,6 +213,55 @@ steht, wartet niemand mehr. Rettungsgasse, Gegenspur, Gleise, Zurücksetzen und 
 
 Grenzen: In engen Straßen mit Gegenverkehr und auf der Bonner Straße stehen Streifen weiter oft (um 50 % bei Stern 3 und 5); sperrt das Auto des
 Spielers eine schmale Straße, ist sie wirklich zu. Wie die Sirenen klingen, hat niemand gehört, nur gemessen.
+
+## Lagestufen (Auftrag 65, Themen 6 bis 8)
+
+Der Spieler sieht 1 bis 5 Sterne, dahinter liegen 14 Lagestufen (`WantedBalance.STAGES`, `stage`, `stage_for`). Aus der Stufe folgt alles:
+
+| Sterne | Einsatzwagen höchstens (mit Sperren, Mannschaftswagen und Rettung) | davon Sperren | davon Mannschaftswagen |
+|---|---|---|---|
+| 1 | 0 bis 1 | 0 | 0 |
+| 2 | 1 bis 2 | 0 | 0 |
+| 3 | 3 bis 4 | 0 bis 1 | 0 |
+| 4 | 5 bis 6 | 2 | 1 |
+| 5 | 7 bis 9 | 2 bis 4 | 2 bis 3 |
+
+**Was vorher schieflief (gemessen):** Wagen einer höheren Stufe fuhren erst ab, wenn die neue Stufe gar keine Wagen mehr kannte. Fiel die Lage
+von 5 auf 2 Sterne, standen weiter 11 Polizeiwagen da, sogar bei 0 Sternen. Dazu hob die Aufmerksamkeit der Streife jeden gesehenen Schuss sofort auf
+3 Sterne, und Sperren, Funkruf und Heimkehrer kamen oben drauf. Umgekehrt belegten tote Beamte die Plätze der Verstärkung und Wagen ohne lebende
+Besatzung zählten weiter: Der Nachschub hörte im langen Kampf auf (14 ausgestiegene Beamte in fünf Minuten).
+
+**Wie es jetzt geht**
+- **Eine Obergrenze** (`police_budget`): Rettung und Feuerwehr in der Nähe zählen mit, Sperren bekommen höchstens `BLOCK_SHARE` der Plätze. Bis
+  4 Sterne kommt nur ein Rettungswagen auf einmal.
+- **Sinkt die Lage**, fahren überzählige Wagen einer nach dem anderen ab (`_send_home_surplus`); wer außer Sicht heimfährt, verschwindet (`_vanish_home`).
+- **Ersatz in Wellen** (`_tick_waves`): Fehlen Wagen, kommt nach der Atempause der Stufe (`pause`) eine neue Welle, aber nur, wenn sie dich in den letzten
+  `WAVE_SEEN` Sekunden gesehen haben. Leere und zerstörte Wagen zählen nicht. Wer entkommt, bekommt keine Welle.
+- **Schlimmer wird es** durch Taten (`points`, dazu `floor`: danach mindestens dieser Wert), durch gefallene Beamte (`COP_DOWN_*`), zerstörte Wagen und
+  langsam durch die Dauer (`DURATION_RISE`, nie über den eigenen Stern hinaus). Zwei Zeugen derselben Tat machen daraus nicht zwei Taten; wer schon
+  anruft und dann den Toten sieht, meldet den Toten.
+- **Anfahrt:** Der nächste Wagen nimmt bis zu `DIRECTION_COST` Meter Umweg in Kauf, um nicht aus derselben Richtung zu kommen (`avoid` in `spawn_emergency`).
+- **Aufräumen:** höchstens 8 Gefallene und 3 leere Wagen bleiben liegen, die ältesten verschwinden zuerst, nur weit weg und außer Sicht.
+- **Karten:** Gefallene Beamte (tot, bewusstlos, niedergeschossen), leere und zerstörte Wagen sind sofort von Minikarte und großer Karte weg, ebenso die
+  Marker toter Kunden und Kontakte (`Minimap.shown_officers`, `MapMarkers._is_dead`).
+- **Spielstände:** Gespeichert wird weiter nur der Wert, Sterne und Lagestufe folgen daraus. Alte Stände laden mit denselben Sternen.
+
+**Vorher und nachher** (`tools/measure_wanted.gd`, fester Seed, Einsatzwagen bis 120 m mit Rettung):
+
+| Verlauf | vorher | nachher |
+|---|---|---|
+| Ladendiebstahl | 0 Sterne, 0 Wagen | 1 Stern, 0 Wagen, die Fußstreife sucht |
+| ein gesehener Schuss | 3 Sterne, 5 Polizeiwagen | 2 Sterne, 1 bis 2 Polizeiwagen, kurz 3 mit Rettung |
+| ein Toter | 5 Sterne, 17 | 3 Sterne, kurz 5 (Polizei 4) |
+| ein toter Beamter | 5 Sterne, 16 | 4 Sterne, kurz 7 (Polizei 5) |
+| fünf Minuten Kampf | 5 Sterne, 20; 14 Beamte steigen aus | 5 Sterne, 9, für Sekunden 10; 59 steigen aus, 8 Wellen |
+| Flucht vor 5 Sternen | 13 | 9, für Sekunden 10; nach gut drei Minuten vorbei |
+| Lage sinkt auf 2 Sterne | 13 | 2, kurz 3 mit Rettung |
+
+Prüfung: `check_wanted_stages` (rund eine Minute, mit `--fixed-fps 60`). Bilder: `tools/film_wanted.gd`.
+**Grenzen:** Kommt ein Rettungswagen dazu, ist für einige Sekunden ein Wagen mehr da, als die Stufe erlaubt, bis der Überzählige abfährt. In engen Straßen
+stehen Streifen weiter lange im Stau (`check_chase` fällt an drei von sechs Orten durch, an denselben auch vor Auftrag 65). Spielgefühl und Klang hat niemand im
+laufenden Spiel erlebt.
 
 ## Im Bus und in der Bahn (Auftrag 63, Thema 6)
 

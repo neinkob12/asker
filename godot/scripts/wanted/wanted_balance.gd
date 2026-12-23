@@ -27,18 +27,28 @@ const WITNESS_SEED := 55011              # fester Samen der Würfe (Dauer des An
 const REPORT_BONUS := 0.15               # jede weitere Meldung in den letzten 20 s zählt so viel mehr
 
 ## Verbrechen: `points` (Fahndungswert, wenn es einer sieht und meldet), `attention` (kommt an die Streife, wenn gemeldet).
+## `floor` (Auftrag 65): Danach steht der Wert mindestens so hoch. `repeat`: Punkte statt `points`, wenn dieselbe Art in den letzten
+## `REPEAT_WINDOW` Sekunden schon gezählt hat (ein ganzes Magazin ist nicht zwölfmal ein Schuss). `severity`: erst ab dieser Schwere.
 const CRIMES := {
-	"shot": {"points": 14.0, "attention": 40.0, "text": "Schüsse"},
-	"kill": {"points": 38.0, "attention": 80.0, "text": "Ein Toter"},
-	"explosion": {"points": 45.0, "attention": 90.0, "text": "Ein Auto ist explodiert"},       # Auftrag 56 (`carfire`)
+	"shot": {"points": 14.0, "attention": 40.0, "floor": 48.0, "repeat": 3.0, "text": "Schüsse"},
+	"shot_loud": {"points": 18.0, "attention": 50.0, "floor": 50.0, "repeat": 4.0, "text": "Schüsse"},      # Revolver, Schrotflinte: fehlte bis Auftrag 65
+	"kill": {"points": 26.0, "attention": 80.0, "floor": 70.0, "text": "Ein Toter"},
+	"theft": {"points": 14.0, "attention": 15.0, "floor": 26.0, "severity": 20.0, "text": "Ladendiebstahl"},     # nur, wenn ihn der Verkäufer bemerkt hat
+	"explosion": {"points": 45.0, "attention": 90.0, "floor": 70.0, "text": "Ein Auto ist explodiert"},       # Auftrag 56 (`carfire`)
 	"run_over": {"points": 22.0, "attention": 55.0, "text": "Jemand wurde überfahren"},
-	"robbery": {"points": 40.0, "attention": 85.0, "text": "Überfall"},
+	"robbery": {"points": 40.0, "attention": 85.0, "floor": 58.0, "text": "Überfall"},
 	"car_theft": {"points": 12.0, "attention": 35.0, "text": "Autodiebstahl"},
 	"bike_theft": {"points": 7.0, "attention": 18.0, "text": "Fahrraddiebstahl"},      # Auftrag 63: Rad, Roller, Moped
 	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
 	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
 	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},
 }
+const REPEAT_WINDOW := 8.0               # s, siehe `repeat`
+const ROBBERY_ALARM_FLOOR := 69.0        # der stille Alarm eines Überfalls (nicht der eines Ladendiebs) hebt den Wert mindestens darauf
+const COP_DOWN_POINTS := 14.0            # jeder gefallene Beamte zusätzlich zur Tat selbst; größer = die Lage kippt schneller
+const COP_DOWN_FLOOR := 94.0             # danach mindestens (Mannschaftswagen, Lagestufe 8)
+const CAR_DOWN_POINTS := 8.0             # ein zerstörter Einsatzwagen
+const DURATION_RISE := 0.12              # Wert je Sekunde, solange sie dich sehen: Die Lage wächst innerhalb deines Sterns, nie darüber
 const DEFAULT_POINTS := 8.0              # unbekannte Verbrechen
 const SEEN_BY_COP_FACTOR := 1.0          # sieht die Streife selbst zu, zählt der volle Wert
 const CARJACK_CALL_POINTS := 8.0         # Wert einer Meldung aus dem System Autoraub (`carjack_police_called`)
@@ -47,10 +57,11 @@ const POLICE_THEFT_LEVEL := 3             # einen besetzten Streifenwagen nehmen
 const EMERGENCY_THEFT_POINTS := 40.0      # wer einen Einsatzwagen nimmt, fällt sofort auf: so viel Fahndungswert
 
 # --- Fahndungsstufen ---
-const HEAT_MAX := 160.0                  # der Fahndungswert hat eine Obergrenze
+const HEAT_MAX := 200.0                  # der Fahndungswert hat eine Obergrenze
 const STAR_AT := [24.0, 46.0, 68.0, 92.0, 118.0]   # ab diesem Wert gilt Stufe 1 bis 5
+const ATTENTION_HEAT_MAX := 50.0         # ... aber höchstens bis hier (2 Sterne): Vorher machte jeder Schuss vor einer Streife sofort 3 Sterne
 const ATTENTION_TO_HEAT := 0.9           # die Aufmerksamkeit der Streife (0 bis 100) hebt den Wert mindestens auf dieses Vielfache
-const DECAY := [0.0, 0.95, 0.72, 0.55, 0.42, 0.32]    # Wert je Sekunde, der außer Sicht abfällt, je Stufe (höher = schneller ruhig)
+const DECAY := [0.0, 0.95, 0.72, 0.55, 0.5, 0.55]    # Wert je Sekunde, der außer Sicht abfällt, je Stufe (höher = schneller ruhig)
 const LOST_SIGHT_GRACE := 4.0            # so lange nach der letzten Sichtung fällt der Wert noch nicht
 const SHOP_DECAY := 4.0                  # im Laden fällt er so viel schneller (Verstecken)
 const SWAP_DECAY := 2.5                  # nach einem Fahrzeugwechsel (Täterbeschreibung passt nicht mehr) so viel schneller
@@ -66,14 +77,51 @@ const SEARCH_SECONDS := 40.0             # so lange sucht die Streife am letzten
 const SEARCH_FROM_LEVEL := 1             # ab dieser Stufe geht die Streife zum letzten bekannten Ort
 
 # --- Streifenwagen und Sperren ---
-const CARS_BY_LEVEL := [0, 0, 1, 3, 4, 6]    # so viele Streifenwagen gleichzeitig im Einsatz je Stufe
-const CARS_MAX := 6                      # nie mehr als so viele Streifenwagen
-const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 3, 5]  # so viele Straßensperren an Ausfahrten je Stufe
+## Lagestufen (Auftrag 65): Der Spieler sieht 1 bis 5 Sterne, dahinter liegen 14 Stufen. Aus der Stufe folgt alles, was kommt.
+##   from      ab diesem Fahndungswert        star      so viele Sterne sieht der Spieler (Schwellen wie `STAR_AT`)
+##   cars      die eine Obergrenze: Streifen, Mannschaftswagen, Sperren und Rettung zusammen
+##   blocks    davon höchstens so viele Straßensperren          teams     davon höchstens so viele Mannschaftswagen
+##   officers  so viele Beamte sind höchstens auf den Beinen (Fußstreife und Verstärkung zu Fuß eingeschlossen)
+##   every     Abstand zwischen zwei Wagen einer Welle (s)      pause     Atempause, bis Ersatz für Ausfälle losfährt (s)
+const STAGES := [
+	{"from": 0.0, "star": 0, "cars": 0, "blocks": 0, "teams": 0, "officers": 14, "every": 8.0, "pause": 30.0},
+	{"from": 24.0, "star": 1, "cars": 0, "blocks": 0, "teams": 0, "officers": 4, "every": 8.0, "pause": 30.0},
+	{"from": 35.0, "star": 1, "cars": 1, "blocks": 0, "teams": 0, "officers": 5, "every": 8.0, "pause": 30.0},
+	{"from": 46.0, "star": 2, "cars": 1, "blocks": 0, "teams": 0, "officers": 6, "every": 8.0, "pause": 30.0},
+	{"from": 51.0, "star": 2, "cars": 2, "blocks": 0, "teams": 0, "officers": 8, "every": 7.0, "pause": 28.0},
+	{"from": 68.0, "star": 3, "cars": 3, "blocks": 0, "teams": 0, "officers": 11, "every": 6.0, "pause": 25.0},
+	{"from": 76.0, "star": 3, "cars": 4, "blocks": 1, "teams": 0, "officers": 12, "every": 5.0, "pause": 23.0},
+	{"from": 84.0, "star": 3, "cars": 4, "blocks": 1, "teams": 0, "officers": 14, "every": 4.5, "pause": 21.0},
+	{"from": 92.0, "star": 4, "cars": 5, "blocks": 2, "teams": 1, "officers": 16, "every": 4.0, "pause": 20.0},
+	{"from": 105.0, "star": 4, "cars": 6, "blocks": 2, "teams": 1, "officers": 17, "every": 4.0, "pause": 18.0},
+	{"from": 118.0, "star": 5, "cars": 7, "blocks": 3, "teams": 2, "officers": 19, "every": 3.5, "pause": 16.0},
+	{"from": 134.0, "star": 5, "cars": 8, "blocks": 3, "teams": 2, "officers": 19, "every": 3.5, "pause": 15.0},
+	{"from": 150.0, "star": 5, "cars": 9, "blocks": 4, "teams": 2, "officers": 19, "every": 3.5, "pause": 14.0},
+	{"from": 166.0, "star": 5, "cars": 9, "blocks": 3, "teams": 3, "officers": 19, "every": 3.0, "pause": 12.0},
+	{"from": 184.0, "star": 5, "cars": 9, "blocks": 2, "teams": 3, "officers": 19, "every": 3.0, "pause": 10.0},
+]
+const BLOCK_SHARE := 0.5                 # höchstens dieser Anteil der Plätze sind Sperren (auch wenn Rettungswagen Plätze belegen)
+const SURPLUS_DELAY := 4.0               # sinkt die Lage, fahren überzählige Wagen nach so langer Zeit ab, einer nach dem anderen
+const SURPLUS_EVERY := 2.0
+const WAVE_SEEN := 20.0                  # Ersatz kommt nur, wenn sie dich in den letzten so vielen Sekunden gesehen haben (sonst kannst du entkommen)
+const HOME_UNSEEN := 10.0                # Heimkehrer hinter deinem Rücken sind nach so langer Zeit weg (nur ab `HOME_FAR` und außer Sicht)
+const HOME_FAR := 45.0
+const HOME_NEAR := 120.0                 # Heimkehrer bis hierher halten neue Wagen auf (kein Stau vor Ort), aber höchstens `HOME_WAIT` lang
+const HOME_WAIT := 25.0
+const EMPTY_MAX := 3                     # mehr leere Wagen und Wracks räumt jemand ab, sobald du nicht hinsiehst
+const EMPTY_FAR := 28.0
+const FALLEN_MAX := 8                    # mehr gefallene Beamte bleiben nicht liegen (die ältesten zuerst, weg vom Spieler und außer Sicht)
+const FALLEN_FAR := 25.0
+const DIRECTION_COST := 220.0            # so viel längeren Weg nimmt ein Wagen in Kauf, um nicht aus derselben Richtung zu kommen wie die letzten (m)
+# Größtwerte je Stern aus der Tabelle (für Prüfungen und die reine Verkehrsprobe `check_chase`; `check_wanted_stages` vergleicht sie)
+const CARS_BY_LEVEL := [0, 1, 2, 3, 4, 7]    # Streifen und Mannschaftswagen ohne Sperren
+const CARS_MAX := 9                      # nie mehr als so viele Einsatzwagen
+const BLOCKS_BY_LEVEL := [0, 0, 0, 1, 2, 4]  # so viele Straßensperren an Ausfahrten je Stufe
 const FIRST_CAR_DELAY := 2.0             # so lange nach Erreichen der Stufe fährt der erste Wagen los
-const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Wagen
+const CAR_INTERVAL := 3.5                # Abstand zwischen zwei Sperren (Wagen: `every` in STAGES)
 const OFFICERS_PER_CAR := 3              # so viele Beamte steigen aus
 # Mannschaftswagen (Auftrag 56): Kastenwagen mit Einsatzzug, der eine Linie bildet
-const TEAMS_BY_LEVEL := [0, 0, 0, 0, 1, 2]    # so viele der Wagen aus CARS_BY_LEVEL sind Mannschaftswagen
+const TEAMS_BY_LEVEL := [0, 0, 0, 0, 1, 3]    # so viele der Wagen aus CARS_BY_LEVEL sind höchstens Mannschaftswagen
 const TEAM_SIZE := 5                     # so viele steigen aus (Schiebetür rechts), jeder zweite mit Schild
 const TEAM_LIMIT := 19                   # Obergrenze aller Beamten, solange ein Einsatzzug aussteigt (sonst OFFICERS_MAX)
 const TEAM_HEALTH := 1.35                # Helm, Weste und Schild: so viel mehr als ein Beamter
@@ -100,7 +148,6 @@ const EXIT_STAGGER := 0.45               # jeder weitere Beamte so viel später 
 const EXIT_WALK := 1.2                   # Gehtempo beim Aussteigen (Meter je Sekunde)
 const OFFICERS_MAX := 14                 # nie mehr als so viele Beamte auf der Karte (Streife, Verstärkung, Wagen)
 const CAR_STAY := 110.0                  # so lange bleibt ein Wagen am Ort, dann fährt er weiter (Sekunden)
-const CAR_LEAVE_AFTER := 10.0            # sinkt die Stufe unter 3, fährt er nach so langer Zeit ab
 const CAR_RELEASE_DISTANCE := 6.0        # Beamte steigen so weit neben dem Wagen aus
 const BLOCK_MIN_PLAYER := 38.0           # Sperren stehen nie näher als das am Spieler
 const BLOCK_BACK := 18.0                 # Abstand der Sperre vor dem Ende der Ausfahrtsspur (Meter)
@@ -126,8 +173,8 @@ const COVER_RAIL_CLEAR := 3.5            # Deckung liegt mindestens so weit von 
 const RADIO_ENABLED := true              # ein Schuss in Sichtweite einer Streife ruft Verstärkung früher (false: wie vorher)
 const RADIO_RANGE := 55.0                # so weit darf der Beamte vom Schuss weg sein
 const RADIO_DELAY := 0.5                 # der nächste Wagen fährt nach so langer Zeit los (statt nach dem normalen Abstand)
-const RADIO_EXTRA_CARS := 1              # so viele Wagen zusätzlich, solange der Funkruf gilt
-const RADIO_STAY := 45.0                 # so lange gilt der Funkruf (Sekunden)
+const RADIO_EXTRA_CARS := 1              # so viele Wagen fahren sofort statt erst mit der nächsten Welle (Auftrag 65: nie über `cars` der Lagestufe)
+const RADIO_STAY := 45.0                 # frühestens so lange danach wirkt der nächste Funkruf (Sekunden)
 
 # --- Strang police5: Verhalten der Beamten zu Fuß (jeder Teil einzeln abschaltbar) ---
 const KEEP_DISTANCE_ENABLED := true      # feindliche Beamte halten Abstand statt auf die Füße des Spielers zu laufen (false: wie vorher)

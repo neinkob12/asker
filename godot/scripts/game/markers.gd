@@ -84,6 +84,8 @@ func all() -> Array:
 	var out: Array = []
 	for id in _items:
 		var item: Dictionary = _items[id]
+		if _is_dead(item):
+			continue
 		var p := _pos_of(item)
 		out.append({"id": id, "pos": p, "label": item["label"], "kind": item["kind"], "icon": item["icon"], "follows": item.has("node")})
 	return out
@@ -94,7 +96,7 @@ func world_targets() -> Array:
 	var out: Array = []
 	for id in _world:
 		var item: Dictionary = _world[id]
-		if _valid(item):
+		if _valid(item) and not _is_dead(item):
 			out.append({"id": id, "pos": _pos_of(item), "label": item["label"], "kind": item["kind"], "icon": item["icon"], "follows": item.has("node")})
 	return out
 
@@ -115,6 +117,11 @@ func _valid(item: Dictionary) -> bool:
 		return true
 	var n: Variant = item["node"]
 	return n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and not (n as Node).is_queued_for_deletion()
+
+
+## Tote stehen nicht mehr auf der Karte, egal wer sie angemeldet hat (Kunde, Kontakt, Lieferant; Auftrag 65).
+func _is_dead(item: Dictionary) -> bool:
+	return item.has("node") and item["node"] is Pedestrian and (item["node"] as Pedestrian).dead
 
 
 func _purge() -> void:
@@ -171,7 +178,7 @@ func _process(_delta: float) -> void:
 		var ring := _rings[id] as MeshInstance3D
 		var at := _pos_of(item)
 		var d := StepTypes.flat_distance(sys.player_pos(), at)
-		ring.visible = d > RING_NEAR and d < RING_FAR
+		ring.visible = d > RING_NEAR and d < RING_FAR and not _is_dead(item)
 		if ring.visible:
 			ring.global_position = at + Vector3(0, 0.05, 0)
 			(ring.material_override as StandardMaterial3D).albedo_color.a = 0.8 * clampf((RING_FAR - d) / 12.0, 0.0, 1.0) * clampf((d - RING_NEAR) / 1.5, 0.0, 1.0)

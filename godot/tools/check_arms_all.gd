@@ -185,6 +185,9 @@ func part_crowd_burst() -> void:
 	for i in 12:
 		spawn("civil", ahead(5.0 + float(i % 4) * 1.4, -3.0 + float(i / 4) * 3.0), 9700 + i)
 	await frames(10)
+	# Auf die Brust, nicht waagerecht auf Augenhöhe: Seit die Trefferflächen eng am Körper liegen, streift das nur noch den Scheitel
+	var pitch_before: float = main.player.pitch
+	main.player.pitch = -0.07
 	armory.draw("smg")
 	armory.cooldown = 0.0
 	armory.trigger_override = true
@@ -196,6 +199,7 @@ func part_crowd_burst() -> void:
 	for p in spawned:
 		if is_instance_valid(p) and (p.dead or p.stay_down or p.shot_down):
 			kills += 1
+	main.player.pitch = pitch_before
 	ok(kills >= 1, "mindestens ein Getroffener liegt (%d)" % kills)
 	ok(EV.count("weapon_fired") <= 20, "Dauerfeuer überflutet die Ereignisse nicht (%d weapon_fired)" % EV.count("weapon_fired"))
 	print("  (Aufmerksamkeit nach dem Feuer: %.0f)" % GS.attention)

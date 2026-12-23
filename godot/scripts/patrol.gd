@@ -18,6 +18,7 @@ signal chase_ended
 signal spotted(reason: String)
 signal shot_at_player(damage: float, hit: bool, from_pos: Vector3)   # ein Beamter hat geschossen (Treffer: damage > 0)
 signal reinforced(count: int)
+signal officer_down(officer: Pedestrian)   # tot, bewusstlos oder schwer verletzt (Auftrag 65, einmal je Beamtem)
 
 var officers: Array[Pedestrian] = []
 var route: Array[Vector3] = []
@@ -55,6 +56,9 @@ var search_pos := Vector3.ZERO             # Auftrag 55 (System `wanted`): letzt
 var search_left := 0.0
 var _searching := false
 var keep_fn := Callable()                  # Auftrag 55: liefert true, solange die Fahndung läuft (Verstärkung bleibt dann)
+var rule_fn := Callable()                  # Auftrag 65: Lagestufe der Fahndung {limit, pause}, leer ohne Fahndung
+var fallen: Array = []                     # gefallene Beamte in der Reihenfolge ihres Falls; sie zählen nirgends mehr mit
+var _fallen_at := 0.0
 var _wanted_serial := 0
 var _team_serial := 0
 var reserve: FigureReserve                 # Auftrag 56: fertig gebaute Beamte (auch die Fahndung holt ihre Sanitäter hier)
@@ -195,6 +199,10 @@ func reset() -> void:
 	for r in reinforcements:
 		reserve.give(r)
 	reinforcements.clear()
+	for f in fallen:
+		if is_instance_valid(f) and not officers.has(f):
+			reserve.give(f)
+	fallen.clear()
 	for i in officers.size():
 		var o := officers[i]
 		var home := route[(i * 2) % route.size()]
@@ -229,14 +237,20 @@ func _active(o: Pedestrian) -> bool:
 	return is_instance_valid(o) and not o.dead and o.state not in [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.GETUP, Pedestrian.State.STAGGER, Pedestrian.State.DEAD]
 
 
-## Alle Beamten (Streife und Verstärkung), die es noch gibt.
+## Gefallen: tot, bewusstlos oder so schwer verletzt, dass er liegen bleibt. Wer nur stolpert, zählt weiter.
+static func is_fallen(o: Pedestrian) -> bool:
+	return o.dead or o.stay_down or o.shot_down or o.knocked_out or o.state == Pedestrian.State.DEAD
+
+
+## Alle Beamten (Streife und Verstärkung) im Dienst. Gefallene gehören seit Auftrag 65 nicht mehr dazu: Sie belegten vorher die Plätze
+## der Verstärkung, deshalb hörte der Nachschub nach einem Dutzend Toten auf.
 func all_cops() -> Array[Pedestrian]:
 	var out: Array[Pedestrian] = []
 	for o in officers:
-		if is_instance_valid(o):
+		if is_instance_valid(o) and not is_fallen(o):
 			out.append(o)
 	for o in reinforcements:
-		if is_instance_valid(o):
+		if is_instance_valid(o) and not is_fallen(o):
 			out.append(o)
 	return out
 
@@ -737,14 +751,46 @@ func on_alarm(door_pos: Vector3) -> void:
 
 ## Beamte, die durch einen Schuss gefallen sind, rufen Verstärkung (einmal je Beamtem).
 func _check_fallen() -> void:
-	for o in all_cops():
-		if o.shot_down and not o.has_meta("reported"):
-			o.set_meta("reported", true)
-			GameState.set_attention(100.0)
-			hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
-			request_reinforcements()
-			if not chasing:
-				start_chase()
+	for o: Variant in Array(officers) + Array(reinforcements):
+		if not is_instance_valid(o) or not is_fallen(o) or o.has_meta("reported"):
+			continue
+		o.set_meta("reported", true)
+		reinforcements.erase(o)
+		fallen.append(o)
+		officer_down.emit(o)
+		if not o.shot_down:
+			continue
+		GameState.set_attention(100.0)
+		hostile_left = maxf(hostile_left, CrimeBalance.HOSTILE_HOLD)
+		request_reinforcements()
+		if not chasing:
+			start_chase()
+	if _clock >= _fallen_at:
+		_fallen_at = _clock + 1.0
+		_tick_fallen()
+
+
+## Wer wieder aufsteht (Rettungsdienst, nur bewusstlos), ist wieder im Dienst. Mehr als `FALLEN_MAX` bleiben nicht liegen: Die ältesten
+## verschwinden, wenn sie weit genug weg und außer Sicht sind.
+func _tick_fallen() -> void:
+	fallen = fallen.filter(func(f: Variant) -> bool: return is_instance_valid(f) and not (f as Node).is_queued_for_deletion())
+	for f: Pedestrian in fallen.duplicate():
+		if not is_fallen(f):
+			fallen.erase(f)
+			f.remove_meta("reported")
+			if not officers.has(f):
+				reinforcements.append(f)
+	var over := fallen.size() - WantedBalance.FALLEN_MAX
+	var cam := get_viewport().get_camera_3d()
+	for f: Pedestrian in fallen.duplicate():
+		if over <= 0:
+			return
+		var at := f.global_position + Vector3(0, 0.4, 0)
+		if at.distance_to(_player_pos()) < WantedBalance.FALLEN_FAR or (cam != null and cam.is_position_in_frustum(at)):
+			continue
+		over -= 1
+		fallen.erase(f)
+		f._fade_and_respawn()
 
 
 ## Verstärkung anfordern: nach `REINFORCE_DELAY` kommen bis zu `REINFORCE_BATCH` Beamte vom Kartenrand, insgesamt aber nie
@@ -769,7 +815,7 @@ func _tick_reinforcements() -> void:
 				officers[i] = n
 	if _reinforce_at >= 0.0 and _clock >= _reinforce_at:
 		_reinforce_at = -1.0
-		_reinforce_cool = _clock + CrimeBalance.REINFORCE_COOLDOWN
+		_reinforce_cool = _clock + maxf(CrimeBalance.REINFORCE_COOLDOWN, float(_rule().get("pause", 0.0)))
 		spawn_reinforcements()
 	# Ist es vorbei, gehen sie zurück an den Rand und verschwinden
 	if not reinforcements.is_empty() and not chasing and not is_hostile() and not (keep_fn.is_valid() and bool(keep_fn.call())):
@@ -777,9 +823,13 @@ func _tick_reinforcements() -> void:
 			dismiss_reinforcements()
 
 
+func _rule() -> Dictionary:
+	return rule_fn.call() if rule_fn.is_valid() else {}
+
+
 ## Setzt jetzt Verstärkung an den Kartenrand und schickt sie los. Gibt zurück, wie viele gekommen sind.
 func spawn_reinforcements() -> int:
-	var room := CrimeBalance.REINFORCE_MAX - active_count()
+	var room := mini(CrimeBalance.REINFORCE_MAX, int(_rule().get("limit", 99))) - all_cops().size()
 	var count := mini(CrimeBalance.REINFORCE_BATCH, room)
 	var made := 0
 	for k in count:

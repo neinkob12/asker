@@ -124,19 +124,20 @@ func punch_rider(body: Node, direction: Vector3, damage: float, from_pos: Vector
 func shoot_rider(body: Node, direction: Vector3, damage: float, shooter_pos: Vector3, hit_pos: Vector3, zones := {}) -> Dictionary:
 	if not enabled or not B.SHOT_ON or body == null or not body.has_method("has_rider") or not body.has_rider():
 		return {}
+	var part_zone := String(body.get_meta("shot_zone", ""))      # von `Shot.apply`: Körperteil, das der Strahl getroffen hat
 	var ground_y := (body as Node3D).global_position.y
 	var rel := hit_pos.y - ground_y
 	var d := Vector3(direction.x, 0.0, direction.z)
 	d = d.normalized() if d.length() > 0.05 else Vector3.FORWARD
 	stats["shot"] += 1
-	if rel < B.BIKE_ZONE_BELOW:
+	if part_zone == "" and rel < B.BIKE_ZONE_BELOW:            # `part_zone`: der Schuss traf nachweislich den Menschen (`BodyHit`)
 		# Rad oder Roller getroffen: meistens fällt der Fahrer, ohne ernsthaft verletzt zu sein
 		if _rng.randf() < B.BIKE_HIT_FALL:
 			var r := knock_off(body, {"impulse": d * B.SHOT_PUSH * 0.5, "cause": "shot", "damage": B.BIKE_SHOT_DAMAGE,
 					"from": shooter_pos, "zone": "legs"})
 			return {"zone": "legs", "damage": B.BIKE_SHOT_DAMAGE, "killed": false, "ped": r.get("ped"), "rider_hit": bool(r["ok"])}
 		return {"zone": "bike", "damage": 0.0, "killed": false, "ped": null, "rider_hit": false}
-	var zone := "head" if rel >= B.HEAD_ZONE_FROM else "torso"
+	var zone := part_zone if part_zone != "" else ("head" if rel >= B.HEAD_ZONE_FROM else "torso")
 	var mult: float = float(zones.get(zone, B.ZONE_MULT[zone]))
 	var dealt := damage * mult
 	var veh = body.get("veh")

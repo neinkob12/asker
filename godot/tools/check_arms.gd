@@ -42,6 +42,12 @@ func ahead(dist: float, side := 0.0) -> Vector3:
 	return pl.global_position + pl.global_transform.basis * Vector3(side, 0, -dist)
 
 
+## Gezeichnete Mitte eines Körperteils: Seit Auftrag 65 trifft man, was man sieht; eine feste Höhe geht bei kleinen Leuten über den Kopf.
+func part_pos(p, group: int) -> Vector3:
+	var h: Dictionary = BodyHit.hulls(p.look)[group * BodyHit.SLICES + 1]
+	return p.skeleton.global_transform * BodyHit.pose(p.skeleton)[group] * (h["mid"] as Vector3)
+
+
 func aim_dir(target: Vector3) -> Vector3:
 	return (target - main.player.camera.global_position).normalized()
 
@@ -276,7 +282,7 @@ func part_ranged() -> void:
 		var n := 0
 		while not p.dead and n < 12 and p.health > 0.0:
 			armory.cooldown = 0.0
-			armory.try_fire(aim_dir(p.global_position + Vector3(0, y, 0)))
+			armory.try_fire(aim_dir(part_pos(p, 4 if pair[1] == "head" else 2) if pair[1] != "legs" else p.global_position + Vector3(0, y, 0)))
 			n += 1
 			await frames(1)
 		shots_needed["%s/%s" % [id, pair[1]]] = n

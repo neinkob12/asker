@@ -617,6 +617,22 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 65, Session B „Waffen“ (23.12.2026, `godot/docs/waffen.md`, „Schussgefühl“): Rückstoß im Blick in `GunRecoil` (Werte je Waffe in `DATA`, Pausenmenü „Rückstoß“), Mündungsfeuer `MuzzleFx`,
+Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null sein), Material eines Treffers `ShotSurface.of(hit)`, Hall je Ort `GunPlace`. Der Blick wandert wirklich, also auch die Kugeln: **Wer den
+Rückstoß erhöht, lässt `check_arms_all` laufen** (sonst schießt Dauerfeuer über alle Köpfe). Prüfung `check_gunfeel`, Filme `film_ego.gd` (`--sek=`, `--material=`), im Spiel `shot_gunfeel.gd`. Ein Feld des
+Sammelbilds der Gegenstände einzeln neu malen: `build_item_textures.py --nur=bildschirm`. Offen: Klänge hat niemand gehört, Bewegung nur als Bildfolge gesehen.
+Zweite Runde (Wunsch des Spielers: echt statt Spielhalle): Stoß je Waffe in `HandMotionData.SHOT` (steil hoch, ohne Nachfedern zurück), Feuer nur ein Bild lang und addiert, kein Stern, kein Zoom, wenig Kamera. **Nicht wieder aufdrehen**, `check_gunfeel` hat Obergrenzen.
+Auftrag 65, Session „Körper“ (23.12.2026, `godot/docs/impact.md` „Anfahren“, `blut.md` „Liegende und Tote“, `waffen.md` „Trefferflächen“): Schüsse, Stiche und Schläge fragen `BodyHit` (Hüllen um das gezeichnete Netz, in
+jeder Haltung), nie eine Kapsel oder feste Höhe; **nach neuen Personen-Netzen `tools/build_hit_hulls.gd` laufen lassen**. Liegende weckt `Pedestrian.wake_body`/`stir`. Anfahren rechnet ein unsichtbarer Stoßkörper in Wagenform
+(`impact_plate.gd`, Ebene 64), nicht ein fester Schubs. Prüfungen `check_body_hits`, `check_koerper` (`--fixed-fps 60`, `--nur=wurf|liegen`), Filme `film_koerper.gd` (`--mode=auto|rollen|schuss|treppe|flaechen`). Offen: nur Bildfolgen gesehen.
+Auftrag 65, Session C „Polizei“ (Godot, 23.12.2026, `godot/docs/fahndung.md`, „Lagestufen“): Hinter den fünf Sternen liegen 14 Lagestufen (`WantedBalance.STAGES`), nur daraus folgt, was kommt:
+`cars` ist die eine Obergrenze für Streifen, Mannschaftswagen, Sperren und Rettung zusammen. **Wer Einsatzwagen losschickt, fragt `police_budget()`** und legt nichts oben drauf. `Patrol.all_cops()` enthält keine Gefallenen
+(`Patrol.is_fallen`, eigene Liste `fallen`, Signal `officer_down`). Nach Änderungen `check_wanted_stages` (mit `--fixed-fps 60`), `check_wanted`, `check_emergency`; den Verlauf je Sekunde zeigt `measure_wanted.gd`.
+Auftrag 65, Session E „Bahn und Straßendinge“ (23.12.2026, `godot/docs/hindernisse.md` „Kaputt“, `zweiraeder.md` „Handbremse“, `bahn.md`): Leichte Dinge halten nie ein Auto auf, sie werden zu Wracks und
+überrollt (`scripts/obstacles/run_over.gd`), Masten bekommen Delle, Knick oder Abriss mit Stumpf und Kabeln (`poles.gd`). **Neue Arten sind nur Daten** (`BREAK`, `FLAT`, `SPILL` in `obstacles_balance.gd`), danach
+`check_run_over`. Unter Jolt reicht eine passende Maske: Ein leichter Körper mit Maske 4 stößt das Auto, auch wenn dessen Maske ihn nicht kennt. Leertaste auf dem Zweirad = Hinterradbremse mit Drift und Burnout (`riders/bike_drift.gd`,
+`skid_fx.gd`, Prüfung `check_drift`); die Fahrtrichtung ist `TwoWheeler.travel_dir()`, nicht die Nase. Innenraum von Bahn und Bus aus gemeinsamen Teilen, Prüfung `check_transit_inside`.
+Bilder ohne Stadt: `shot_wreck.gd`, `film_drift.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 

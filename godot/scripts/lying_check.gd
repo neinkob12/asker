@@ -66,3 +66,25 @@ static func problems(m: Dictionary) -> Array:
 
 static func is_clean(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, ground: float) -> bool:
 	return problems(measure(sim, skeleton, ground)).is_empty()
+
+
+## Boden unter einem Punkt (Ebene Welt), INF wenn da keiner ist.
+static func _floor(sim: Node3D, p: Vector3) -> float:
+	var hit := sim.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.45, 0), p - Vector3(0, 2, 0), 1))
+	return INF if hit.is_empty() else (hit["position"] as Vector3).y
+
+
+## Natürlich liegen geblieben (Auftrag 65): Er lehnt nicht aufrecht und steckt nicht im Boden; gemessen am Boden unter jedem Körperteil,
+## gekrümmte Beine und verdrehte Arme sind erlaubt. Nur wer das verfehlt, wird in eine gelegte Pose gezogen.
+static func is_natural(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bool:
+	_sim = sim
+	for b in ["DEF-hips", "DEF-head", "DEF-spine.002", "DEF-foot.L", "DEF-foot.R"]:
+		var p := _w(skeleton, b)
+		var y := _floor(sim, p)
+		if y == INF:
+			continue
+		if p.y - y > 0.55 or p.y - y < -0.12:
+			return false
+	# Zusammengeklappt (Kopf auf den Knien) liegt niemand natürlich da
+	var feet := (_w(skeleton, "DEF-foot.L") + _w(skeleton, "DEF-foot.R")) * 0.5
+	return _w(skeleton, "DEF-head").distance_to(feet) > 0.85

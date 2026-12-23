@@ -1019,7 +1019,7 @@ func _tick_victims(dt: float) -> void:
 		if ped == null or ped.wound_parts.is_empty():
 			_victims.erase(id)
 			continue
-		var pos := ped.global_position
+		var pos := _lies_at(ped)
 		var moved := Vector2(pos.x - (v["last"] as Vector3).x, pos.z - (v["last"] as Vector3).z).length()
 		v["last"] = pos
 		var lying := ped.state in [Pedestrian.State.KO, Pedestrian.State.DEAD, Pedestrian.State.RAGDOLL]
@@ -1052,6 +1052,11 @@ func _trail_drop(pos: Vector3, size: float) -> void:
 	_put(m, (hit["position"] as Vector3) + normal * (0.011 + _rng.randf() * 0.004), surface_basis(normal, _rng.randf() * TAU), d * 0.5, d, 0.1)
 
 
+## Wo der Körper wirklich ist: Solange er fällt, bleibt der Knoten der Figur dort stehen, wo sie stand (Auftrag 65: die Lache lag daneben).
+static func _lies_at(ped: Pedestrian) -> Vector3:
+	return ped._hips_world() if ped.state == Pedestrian.State.RAGDOLL else ped.global_position
+
+
 ## Legt eine Lache unter die Figur oder lässt die vorhandene weiter wachsen (Toter: größerer Endradius).
 func _feed_puddle(v: Dictionary, ped: Pedestrian) -> void:
 	var want_r := (GoreBalance.PUDDLE_R_DEAD if ped.dead else GoreBalance.PUDDLE_R_WOUNDED) * _size_scale()
@@ -1062,7 +1067,7 @@ func _feed_puddle(v: Dictionary, ped: Pedestrian) -> void:
 	if m == null and bool(v.get("puddled", false)):
 		return                                      # eine Lache je Opfer; ist sie verblasst, kommt keine neue
 	if m == null:
-		var hit := _ray_down(ped.global_position + Vector3(0, 0.6, 0), 3.0)
+		var hit := _ray_down(_lies_at(ped) + Vector3(0, 0.6, 0), 3.0)
 		if hit.is_empty():
 			return
 		var normal: Vector3 = hit["normal"]

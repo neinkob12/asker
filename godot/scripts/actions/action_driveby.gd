@@ -16,8 +16,8 @@ var last_origin := Vector3.ZERO
 var last_spread := 0.0
 var rng := RandomNumberGenerator.new()
 var test_fire := false            # Prüfhaken: gilt als „Maustaste gedrückt“
-var _flash: OmniLight3D = null
-var _flash_t := 0.0
+var _flash: MuzzleFx = null
+var _flash_id := ""
 var _flash_parent: Node = null
 
 
@@ -101,10 +101,10 @@ func fire() -> Dictionary:
 		shots += 1
 		last_dir = dir
 		last_origin = origin
-		sys.player.recoil_off = 0.0
-		_flash_now(origin)
+		_jolt(veh)
+		_flash_now(origin, dir)
 		if ActionsBalance.DRIVEBY_CASING:
-			Sfx.play_at("click", origin + Vector3(0, -0.3, 0), -12.0)
+			_drop_casing(origin, veh)
 		Events.send("driveby_shot", {"pos": origin, "dir": dir, "weapon": String(armory.get("current")), "spread": last_spread})
 	return res
 
@@ -118,28 +118,56 @@ func _spread(dir: Vector3, deg: float) -> Vector3:
 	return (dir + (right * cos(rot) + upv * sin(rot)) * tan(ang)).normalized()
 
 
-func _flash_now(origin: Vector3) -> void:
+## Mündungsfeuer am Fenster, dieselben Bilder wie zu Fuß, nur größer (die Kamera steht hinter dem Wagen).
+func _flash_now(origin: Vector3, dir: Vector3) -> void:
 	var v := sys.game.get("current_vehicle") as Node3D
 	if v == null:
 		return
-	if _flash == null or not is_instance_valid(_flash) or _flash_parent != v:
-		_flash = OmniLight3D.new()
-		_flash.omni_range = 5.0
-		_flash.light_energy = 3.0
-		_flash.light_color = Color(1.0, 0.82, 0.55)
-		_flash.shadow_enabled = false
-		v.add_child(_flash)
+	var id := String(armory.get("current"))
+	if _flash == null or not is_instance_valid(_flash) or _flash_parent != v or _flash_id != id:
+		if _flash != null and is_instance_valid(_flash):
+			_flash.queue_free()
+		_flash = MuzzleFx.create(id)
 		_flash_parent = v
-	_flash.global_position = origin
-	_flash.visible = true
-	_flash_t = 0.05
+		_flash_id = id
+		if _flash == null:
+			return
+		v.add_child(_flash)
+	_flash.look_at_from_position(origin + dir * 0.35, origin + dir * 2.0, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	_flash.scale = Vector3.ONE * 1.9
+	_flash.fire()
+
+
+## Der Schuss rüttelt an der Kamera hinter dem Wagen (Pausenmenü „Rückstoß“ und „Kamerabewegung“ gelten auch hier).
+func _jolt(veh: Variant) -> void:
+	sys.player.gun_recoil.clear()
+	var much := float(ActionsBalance.DRIVEBY_JOLT.get(String(armory.get("current")), 0.1)) * GunRecoil.strength() * HandMotion.amount()
+	if veh is Vehicle:
+		(veh as Vehicle).shake = minf(maxf((veh as Vehicle).shake, 0.0) + much, 0.4)
+
+
+## Die Hülse fällt neben dem Wagen auf die Straße.
+func _drop_casing(origin: Vector3, veh: Variant) -> void:
+	var side := -(veh as Node3D).global_basis.x if veh is Node3D else Vector3.LEFT
+	var at := origin + side * rng.randf_range(0.4, 0.9) + Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
+	var y := GunFx.floor_below(sys.player.get_world_3d(), at, 4.0)
+	if y < -1.0e5:
+		return
+	at.y = y
+	var turn := Basis(Vector3.UP, rng.randf() * TAU)
+	var sound: Object = armory.get("audio")
+	var sound_id := sound.get_instance_id() if sound != null else 0
+	sys.get_tree().create_timer(0.42, false).timeout.connect(func() -> void:
+		if GunFx.current != null:
+			GunFx.current.casing(Transform3D(turn * Basis(Vector3.RIGHT, PI * 0.5), at), false)
+		var out := instance_from_id(sound_id) if sound_id != 0 else null
+		if out != null:
+			out.call("casing", at, false))
 
 
 func tick(delta: float) -> void:
-	if _flash_t > 0.0:
-		_flash_t -= delta
-		if _flash_t <= 0.0 and _flash != null and is_instance_valid(_flash):
-			_flash.visible = false
+	if _flash != null and is_instance_valid(_flash):
+		_flash.step(delta)
 	if armory == null or not ActionsBalance.DRIVEBY_ENABLED or not in_car() or GameState.down or sys.game.menus.is_open() or sys.game.busy_scene:
 		return
 	var p: Player = sys.player

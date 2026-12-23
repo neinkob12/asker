@@ -4,19 +4,27 @@ extends RefCounted
 ## (Nicken, Gieren, Rollen).
 ##
 ##   lag, lag_max    Grad Nachlauf je rad/s Drehung und Grenze; `freq` Tempo der Feder (kleiner = schwerer); `step` Ausschlag je Schritt
-##   kick_p, kick_r  Stoß je Schuss (m/s, Grad/s), `kick_side` Streuung (Gieren, Rollen), `kick_freq`/`kick_zeta` Feder dazu
-##   after_*         der träge zweite Stoß in den Arm; `cam` Anteil des Kamerastoßes; `cycle` Verschluss: Halt hinten, Weg nach vorn (s)
+##   kick_freq, kick_zeta  Feder der Stöße beim Hantieren (Magazin, Pumpe, Ziehen)
 ##   run             Haltung beim Rennen; `pump` Ausschlag je Schritt darin; `holster`, `mid` Weg beim Ziehen
 ##   reload          Haltungen beim Nachladen über die Ladezeit (Schrot: eine feste Haltung, solange geladen wird)
 ##   mag             Zeiten des Magazinwechsels (Anteile, fehlt = Konstanten in `HandMotion`), `mag_axis` Richtung aus dem Schacht
 const LONG_HOLSTER := {"p": Vector3(0.34, -0.62, -0.2), "a": Vector3(-58, 26, 22)}
 const MELEE_HOLSTER := {"p": Vector3(0.36, -0.82, -0.3), "d": Vector3(-0.3, 0.5, -0.8), "e": Vector3(0.0, -0.8, -0.5)}
 const MELEE_MID := {"p": Vector3(0.35, -0.5, -0.4), "d": Vector3(0.0, 0.8, -0.6), "e": Vector3(0.0, -0.6, -0.8)}
+## Rückstoß in der Hand, nach echten Verhältnissen (docs/waffen.md, „Schussgefühl“): Der Stoß ist in etwa 30 ms da, danach drückt der
+## Arm die Waffe ohne Nachfedern zurück. `p` weitester Weg (m: rechts, hoch, zurück), `r` weitester Winkel (Grad: Nicken, Gieren, Rollen),
+## `var` Streuung von Gieren und Rollen (Grad), `rise` und `back` Tempo von Anstieg und Rückweg (1/s), `dip` so viel senkt der Arm danach
+## zu weit (Grad), `cam` Stoß am Kopf (Grad), `cycle` Verschluss: Halt hinten, Weg nach vorn (s).
+const SHOT := {
+	"pistol": {"p": Vector3(0.0, 0.007, 0.021), "r": Vector3(6.2, 0.9, 0.9), "var": Vector2(0.9, 1.0), "rise": 72.0, "back": 9.5, "dip": 1.3, "cam": 0.16, "cycle": Vector2(0.016, 0.034)},
+	"revolver": {"p": Vector3(0.0, 0.014, 0.034), "r": Vector3(12.0, 0.7, 1.0), "var": Vector2(1.2, 1.5), "rise": 56.0, "back": 7.0, "dip": 2.0, "cam": 0.36, "cycle": Vector2(0.03, 0.055)},
+	"smg": {"p": Vector3(0.0, 0.002, 0.012), "r": Vector3(1.15, -0.12, 0.15), "var": Vector2(0.4, 0.6), "rise": 120.0, "back": 14.0, "dip": 0.0, "cam": 0.09, "cycle": Vector2(0.018, 0.03)},
+	"shotgun": {"p": Vector3(0.0, 0.01, 0.054), "r": Vector3(6.6, 0.4, 0.8), "var": Vector2(0.6, 1.0), "rise": 50.0, "back": 6.5, "dip": 1.2, "cam": 0.6, "cycle": Vector2(0.03, 0.055)},
+}
 const WEAPONS := {
 	"pistol": {
 		"lag": 2.3, "lag_max": 7.0, "freq": 12.0, "step": 1.0,
-		"kick_p": Vector3(0.0, 0.32, 2.5), "kick_r": Vector3(430, 0, 0), "kick_side": Vector2(70, 130), "kick_freq": 25.0, "kick_zeta": 0.5,
-		"after_p": Vector3(0.0, 0.1, 0.16), "after_r": Vector3(38, 0, 0), "after_freq": 9.0,
+		"kick_freq": 25.0, "kick_zeta": 0.5,
 		"run": {"p": Vector3(0.21, -0.255, -0.4), "a": Vector3(-24, 30, 16)}, "pump": Vector3(0.012, 0.022, 0.045),
 		"holster": {"p": Vector3(0.32, -0.62, -0.2), "a": Vector3(-72, -8, 6)}, "mid": {"p": Vector3(0.27, -0.33, -0.33), "a": Vector3(-34, 6, 20)},
 		"reload": [
@@ -30,9 +38,8 @@ const WEAPONS := {
 	},
 	# schwer und beidhändig: springt hoch, kommt langsam zurück
 	"revolver": {
-		"lag": 2.7, "lag_max": 7.5, "freq": 10.5, "step": 1.1, "cam": 1.7,
-		"kick_p": Vector3(0.0, 0.55, 3.4), "kick_r": Vector3(700, 0, 0), "kick_side": Vector2(90, 170), "kick_freq": 19.0, "kick_zeta": 0.46,
-		"after_p": Vector3(0.0, 0.2, 0.3), "after_r": Vector3(85, 0, 0), "after_freq": 7.5,
+		"lag": 2.7, "lag_max": 7.5, "freq": 10.5, "step": 1.1, 
+		"kick_freq": 19.0, "kick_zeta": 0.46,
 		"run": {"p": Vector3(0.12, -0.29, -0.4), "a": Vector3(-26, 24, 10)}, "pump": Vector3(0.012, 0.02, 0.03),
 		"holster": {"p": Vector3(0.32, -0.62, -0.2), "a": Vector3(-72, -8, 6)}, "mid": {"p": Vector3(0.24, -0.34, -0.33), "a": Vector3(-34, 6, 16)},
 		"reload": [
@@ -45,11 +52,10 @@ const WEAPONS := {
 			{"t": 0.75, "p": Vector3(0.12, -0.16, -0.44), "a": Vector3(8, 16, 12)},
 			{"t": 1.0, "p": Vector3(0.11, -0.19, -0.44), "a": Vector3(3, 6, 2)}],
 	},
-	# leicht je Schuss, im Dauerfeuer drückt es stetig nach hinten und oben
+	# schwer und an der Schulter: jeder Schuss nur ein kurzer Ruck, im Dauerfeuer ein Rütteln
 	"smg": {
-		"lag": 2.6, "lag_max": 7.0, "freq": 10.0, "step": 1.1, "cam": 0.3, "cycle": Vector2(0.012, 0.04),
-		"kick_p": Vector3(0.0, 0.05, 1.15), "kick_r": Vector3(120, 0, 0), "kick_side": Vector2(75, 90), "kick_freq": 27.0, "kick_zeta": 0.5,
-		"after_p": Vector3(0.0, 0.015, 0.1), "after_r": Vector3(9, 0, 0), "after_freq": 8.0,
+		"lag": 2.6, "lag_max": 7.0, "freq": 10.0, "step": 1.1, 
+		"kick_freq": 27.0, "kick_zeta": 0.5,
 		"run": {"p": Vector3(0.2, -0.28, -0.36), "a": Vector3(2, 50, -4)}, "pump": Vector3(0.012, 0.018, 0.024),
 		"holster": LONG_HOLSTER, "mid": {"p": Vector3(0.26, -0.36, -0.33), "a": Vector3(-30, 28, 16)},
 		"mag": {"drop": 0.1, "seen": 0.15, "near": 0.35, "in": 0.44, "on": 0.6, "back": 0.68, "go": 0.705, "away": 0.9}, "mag_axis": Vector3(0.0, -0.9945, 0.105),
@@ -64,27 +70,26 @@ const WEAPONS := {
 	},
 	# lang und schwer: Der Stoß geht in die Schulter, die Mündung steigt träge
 	"shotgun": {
-		"lag": 3.1, "lag_max": 8.0, "freq": 8.0, "step": 1.25, "cam": 2.4,
-		"kick_p": Vector3(0.0, 0.4, 4.0), "kick_r": Vector3(430, 0, 0), "kick_side": Vector2(60, 120), "kick_freq": 17.0, "kick_zeta": 0.52,
-		"after_p": Vector3(0.0, 0.16, 0.42), "after_r": Vector3(95, 0, 0), "after_freq": 6.5,
+		"lag": 3.1, "lag_max": 8.0, "freq": 8.0, "step": 1.25, 
+		"kick_freq": 17.0, "kick_zeta": 0.52,
 		"run": {"p": Vector3(0.21, -0.29, -0.35), "a": Vector3(6, 52, -6)}, "pump": Vector3(0.012, 0.016, 0.022),
 		"holster": LONG_HOLSTER, "mid": {"p": Vector3(0.26, -0.37, -0.33), "a": Vector3(-26, 30, 16)},
 		"reload": [{"t": 0.0, "p": Vector3(0.17, -0.2, -0.4), "a": Vector3(16, 26, -34)}, {"t": 1.0, "p": Vector3(0.17, -0.2, -0.4), "a": Vector3(16, 26, -34)}],
 	},
 	# Nahkampf: nur Haltung, Gewicht und Weg beim Ziehen, die Hiebe stehen in `HandSwing`
-	"bat": {"lag": 3.0, "lag_max": 9.0, "freq": 8.5, "step": 1.25, "kick_p": Vector3.ZERO, "kick_r": Vector3.ZERO, "kick_side": Vector2.ZERO, "kick_freq": 18.0, "kick_zeta": 0.5,
-		"after_p": Vector3.ZERO, "after_r": Vector3.ZERO, "after_freq": 8.0, "pump": Vector3(0.014, 0.02, 0.03),
+	"bat": {"lag": 3.0, "lag_max": 9.0, "freq": 8.5, "step": 1.25, "kick_freq": 18.0, "kick_zeta": 0.5,
+		"pump": Vector3(0.014, 0.02, 0.03),
 		"run": {"p": Vector3(0.31, -0.39, -0.4), "d": Vector3(0.2, 0.8, 0.56), "e": Vector3(0.09, 0.56, -0.82)}, "holster": MELEE_HOLSTER, "mid": MELEE_MID},
-	"knife": {"lag": 1.8, "lag_max": 6.0, "freq": 14.0, "step": 0.9, "kick_p": Vector3.ZERO, "kick_r": Vector3.ZERO, "kick_side": Vector2.ZERO, "kick_freq": 18.0, "kick_zeta": 0.5,
-		"after_p": Vector3.ZERO, "after_r": Vector3.ZERO, "after_freq": 8.0, "pump": Vector3(0.014, 0.02, 0.03),
+	"knife": {"lag": 1.8, "lag_max": 6.0, "freq": 14.0, "step": 0.9, "kick_freq": 18.0, "kick_zeta": 0.5,
+		"pump": Vector3(0.014, 0.02, 0.03),
 		"run": {"p": Vector3(0.25, -0.38, -0.42), "d": Vector3(-0.35, 0.55, -0.76), "e": Vector3(0.0, -0.8, -0.6)}, "holster": MELEE_HOLSTER, "mid": MELEE_MID},
-	"crowbar": {"lag": 2.7, "lag_max": 8.5, "freq": 9.5, "step": 1.15, "kick_p": Vector3.ZERO, "kick_r": Vector3.ZERO, "kick_side": Vector2.ZERO, "kick_freq": 18.0, "kick_zeta": 0.5,
-		"after_p": Vector3.ZERO, "after_r": Vector3.ZERO, "after_freq": 8.0, "pump": Vector3(0.014, 0.02, 0.03),
+	"crowbar": {"lag": 2.7, "lag_max": 8.5, "freq": 9.5, "step": 1.15, "kick_freq": 18.0, "kick_zeta": 0.5,
+		"pump": Vector3(0.014, 0.02, 0.03),
 		"run": {"p": Vector3(0.29, -0.37, -0.42), "d": Vector3(0.05, 0.9, 0.42), "e": Vector3(0.0, 0.42, -0.9)}, "holster": MELEE_HOLSTER, "mid": MELEE_MID},
-	"plank": {"lag": 3.2, "lag_max": 9.5, "freq": 7.8, "step": 1.3, "kick_p": Vector3.ZERO, "kick_r": Vector3.ZERO, "kick_side": Vector2.ZERO, "kick_freq": 18.0, "kick_zeta": 0.5,
-		"after_p": Vector3.ZERO, "after_r": Vector3.ZERO, "after_freq": 8.0, "pump": Vector3(0.014, 0.02, 0.03),
+	"plank": {"lag": 3.2, "lag_max": 9.5, "freq": 7.8, "step": 1.3, "kick_freq": 18.0, "kick_zeta": 0.5,
+		"pump": Vector3(0.014, 0.02, 0.03),
 		"run": {"p": Vector3(0.31, -0.39, -0.4), "d": Vector3(0.2, 0.8, 0.56), "e": Vector3(0.09, 0.56, -0.82)}, "holster": MELEE_HOLSTER, "mid": MELEE_MID},
-	"broken_bottle": {"lag": 1.9, "lag_max": 6.0, "freq": 13.5, "step": 0.9, "kick_p": Vector3.ZERO, "kick_r": Vector3.ZERO, "kick_side": Vector2.ZERO, "kick_freq": 18.0, "kick_zeta": 0.5,
-		"after_p": Vector3.ZERO, "after_r": Vector3.ZERO, "after_freq": 8.0, "pump": Vector3(0.014, 0.02, 0.03),
+	"broken_bottle": {"lag": 1.9, "lag_max": 6.0, "freq": 13.5, "step": 0.9, "kick_freq": 18.0, "kick_zeta": 0.5,
+		"pump": Vector3(0.014, 0.02, 0.03),
 		"run": {"p": Vector3(0.25, -0.38, -0.42), "d": Vector3(-0.35, 0.55, -0.76), "e": Vector3(0.0, -0.8, -0.6)}, "holster": MELEE_HOLSTER, "mid": MELEE_MID},
 }

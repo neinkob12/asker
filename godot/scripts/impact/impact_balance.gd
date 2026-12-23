@@ -32,7 +32,7 @@ const HIT_COOLDOWN := 1.4                # derselbe Passant wird vom selben Ziel
 # --- Maße und Vorausschau ---
 const PED_RADIUS := 0.32                 # Passant als Kreis in der Draufsicht
 const PLAYER_RADIUS := 0.45              # der Spieler zu Fuß (Kapsel) gegen die Bahn
-const LOOKAHEAD_S := 0.12                # Sekunden, die das Auto vorausschaut (kommt der Passant in den Kasten, bevor die Physik ihn rammt)
+const LOOKAHEAD_S := 0.12                # Verkehr und Bahn: so weit voraus (Sekunden) wird genauer hingesehen
 const LOOKAHEAD_MAX := 1.4               # …aber höchstens so viele Meter
 const NEAR_RANGE := 8.0                  # nur Passanten so nah am Auto werden geprüft
 const HEIGHT_RANGE := 1.6                # höchstens so weit über oder unter dem Auto
@@ -48,15 +48,22 @@ const GHOST_SPEED_REACH := 0.25          # …plus so viele Meter je m/s Tempo n
 const GHOST_REACH_MAX := 2.5
 const GHOST_RELEASE_EXTRA := 0.4         # erst so viel weiter weg wird die Kapsel wieder eingeschaltet (verhindert Flackern)
 
-# --- Wurf und Mitnehmen ---
-const LAUNCH_FORWARD := 0.85             # Anteil des Autotempos, mit dem der Körper nach vorn fliegt (Ragdoll begrenzt auf 7 m/s)
-const LAUNCH_UP_BASE := 1.8              # Wurf nach oben (m/s): BASE + Tempo * PER_MS, höchstens MAX
-const LAUNCH_UP_PER_MS := 0.28
-const LAUNCH_UP_MAX := 5.2
-const CARRY_TIME := 0.28                 # so lange rutscht der Körper auf der Haube mit (Sekunden)
-const CARRY_FOLLOW := 0.95               # Anteil des Autotempos, dem Hüfte, Brust und Kopf dabei folgen
-const CARRY_GRIP := 0.7                  # wie fest die Körper je Bild an das Tempo des Autos gezogen werden (0 nichts, 1 sofort)
-const CARRY_BONES := ["DEF-hips", "DEF-spine.002", "DEF-head"]
+# --- Zusammenstoß (Auftrag 65): Der Körper prallt wirklich vom Blech ab (`impact_plate.gd`), hier steht nur, wie der Stoß beginnt ---
+const NUDGE_MAX := 2.2                   # darunter (m/s) schiebt der Wagen den Menschen nur vor sich her, er stolpert, fällt aber nicht
+const TOUCH_RADIUS := 0.17               # so dick ist der Körper von vorn (m): erst wenn das Blech ihn berührt, beginnt der Stoß
+const TOUCH_SIDE := 0.24                 # …und so breit (halbe Schultern); weiter außen geht der Wagen vorbei
+const LEG_FOLLOW := 0.95                 # was unter der Haubenkante liegt, hat sofort fast das Tempo des Wagens
+const TORSO_FOLLOW := 0.48               # der Oberkörper bleibt zurück (Trägheit) und schlägt auf die Haube
+const FLAT_FOLLOW := 0.88                # hohe Front (Bus, Transporter, Bahn): der ganze Körper wird auf einmal weggestoßen
+const HIP_LIFT := 0.26                   # die Haubenkante hebt die Hüfte an (Anteil des Tempos) …
+const LEG_LIFT := 0.07                   # … die Füße weniger, sonst schlagen die Beine wie Stöcke hoch
+const CAP_FACTOR := 1.05                 # schneller als der Wagen wird kein Körperteil (mal Tempo)
+const CAP_MIN := 4.6
+const GRAZE_SPIN := 1.1                  # Streifschuss an der Ecke: Drehung um die Hochachse (rad/s je m/s)
+const SLIDE_OFF := 5.0                   # wer auf der Haube liegen bleibt, rutscht zur näheren Seite herunter (m/s²)
+const SLIDE_OFF_AFTER := 0.45            # …nach dieser Zeit (s)
+const PLATE_TIME := 3.0                  # so lange nach dem letzten Treffer bleibt das Blech am Wagen
+const GLASS_FROM := 5.5                  # Kopf oder Brust auf der Scheibe: ab diesem Tempo springt sie (m/s)
 const TRAM_LATERAL_MARGIN := 0.12        # Bahn: Passanten erst so weit neben dem Wagenkasten (Wartende stehen mind. 1,7 m von der Achse)
 const TRAM_MIN_HALF_WIDTH := 1.3         # Bahn: halbe Breite des Kastens mindestens so viel (Meter)
 const TRAM_OVERRUN_REPEAT := 0.8         # Bahn über einem Liegenden: höchstens alle so viele Sekunden Schaden, Blut und Ton
@@ -64,21 +71,22 @@ const TRAM_SIDE_THROW := 0.8             # Bahn: Wurf zur Seite (Anteil), neben 
 
 # --- Rückwirkung auf das Fahrzeug ---
 const PED_MASS := 80.0                   # kg; das Auto verliert Tempo nach Massenverhältnis (mal CAR_DRAG_FACTOR)
-const CAR_DRAG_FACTOR := 1.6             # größer = der Aufprall bremst das Auto spürbarer
+const CAR_DRAG_FACTOR := 1.0             # größer = der Aufprall bremst das Auto spürbarer
 const CAR_DAMAGE_MIN_SPEED := 4.0        # ab so viel m/s Annäherungstempo gibt es eine Delle (`Vehicle.apply_damage`)
 const CAR_DAMAGE_PER_MS := 1.4           # Schaden am Auto je m/s darüber
 const CAR_SHAKE := 0.35                  # Kamerawackeln beim Aufprall (0 bis 1)
 
 # --- Überrollen ---
 const AXLE_FRAC := 0.30                  # Achsen liegen bei ± so viel mal Autolänge von der Mitte
+const OVERRUN_HEIGHT := 0.6              # wer höher liegt (auf der Haube, in der Luft), wird nicht überrollt
 const OVERRUN_MIN_SPEED := 0.9           # langsamer überrollt nichts
 const OVERRUN_DAMAGE_BASE := 14.0        # Schaden je Achse: BASE + Tempo * PER_MS
 const OVERRUN_DAMAGE_PER_MS := 2.5
 const OVERRUN_BUMP := 0.45               # Stoß nach oben auf das Auto je Achse (m/s Geschwindigkeitsänderung)
 const OVERRUN_SHAKE := 0.2
-const OVERRUN_SLIDE := 0.35              # eine Leiche rutscht je Achse so viele Meter mit
+const OVERRUN_DRAG := 0.65               # so viel vom Tempo des Wagens bekommt, was unter einem Rad liegt (höchstens OVERRUN_DRAG_MAX m/s)
+const OVERRUN_DRAG_MAX := 4.0
 const OVERRUN_WHEEL_OFFSET := 0.7       # seitlicher Abstand der Räder von der Mitte, an dem der Stoß nach oben am Auto ansetzt (Meter)
-const OVERRUN_PUSH := 1.4                # Ragdoll: Stoß in Fahrtrichtung und nach unten (m/s)
 const OVERRUN_BLOOD := 0.55              # Blutmenge je Achse (1 = ein Treffer)
 
 # --- Umgebung ---

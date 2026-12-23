@@ -85,6 +85,12 @@ func clear_area() -> void:
 			pp.global_position = ahead(90.0, 90.0)
 
 
+## Gezeichnete Mitte eines Körperteils: Seit Auftrag 65 trifft man, was man sieht; eine feste Höhe geht bei kleinen Leuten über den Kopf.
+func part_pos(p, group: int) -> Vector3:
+	var h: Dictionary = BodyHit.hulls(p.look)[group * BodyHit.SLICES + 1]
+	return p.skeleton.global_transform * BodyHit.pose(p.skeleton)[group] * (h["mid"] as Vector3)
+
+
 func aim_dir(target: Vector3) -> Vector3:
 	return (target - main.player.camera.global_position).normalized()
 
@@ -192,7 +198,7 @@ func _initialize() -> void:
 	await frames(4)
 	face_ped(t3)
 	armory.cooldown = 0.0
-	var rk = armory.try_fire(aim_dir(t3.global_position + Vector3(0, 1.62, 0)))
+	var rk = armory.try_fire(aim_dir(part_pos(t3, 4)))
 	await frames(3)
 	ok(bool(rk.get("killed", false)) or t3.dead, "Kopfschuss tötet")
 	var waited = 0
@@ -399,7 +405,7 @@ func _initialize() -> void:
 	face_ped(cop)
 	armory.draw()
 	armory.cooldown = 0.0
-	var rc = armory.try_fire(aim_dir(cop.global_position + Vector3(0, 1.62, 0)))
+	var rc = armory.try_fire(aim_dir(part_pos(cop, 4)))
 	await frames(3)
 	# Mit Schutzweste überlebt er den Kopfschuss der Pistole, fällt aber um und gilt als gefällt
 	ok(String(rc.get("kind", "")) == "ped" and cop.shot_down and (cop.dead or cop.stay_down), "ein getroffener Beamter fällt (%s, Gesundheit %.0f)" % [String(rc.get("kind", "")), cop.health])

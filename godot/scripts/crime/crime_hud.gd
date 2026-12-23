@@ -47,6 +47,10 @@ var _bar_key := ""
 var _ticks: Array[ColorRect] = []
 var _marker: Control
 var _marker_t := 0.0
+var _marker_big := false
+var _kick := 0.0                          # Fadenkreuz nach einem Schuss (Punkte)
+const MARKER_HIT := 0.26
+const MARKER_KILL := 0.45
 var _edge := 0.0
 var _gap := 10.0
 var blood_on := true
@@ -121,13 +125,10 @@ func _build_reticle() -> void:
 	reticle.add_child(_marker)
 	for k in 4:
 		var m := ColorRect.new()
-		m.size = Vector2(9, 2)
-		m.pivot_offset = Vector2(4.5, 1)
-		m.position = Vector2(-4.5, -1)
+		m.size = Vector2(11, 2.6)
+		m.pivot_offset = m.size * 0.5
 		m.rotation = deg_to_rad(45.0 + 90.0 * k)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var off := Vector2.from_angle(deg_to_rad(45.0 + 90.0 * k)) * 9.0
-		m.position += off
 		_marker.add_child(m)
 	_layout_reticle()
 
@@ -308,7 +309,7 @@ func set_reticle(on: bool, spread := 0.3, style := "cross") -> void:
 		var dot := hud.crosshair.get_child(0) as Control
 		if dot != null:
 			dot.visible = not on
-	_gap = lerpf(4.0, 22.0, clampf(spread, 0.0, 1.0))
+	_gap = lerpf(4.0, 22.0, clampf(spread, 0.0, 1.0)) + _kick
 	_layout_reticle()
 
 
@@ -326,10 +327,31 @@ func hurt_from(world: Vector3, strength := 1.0) -> void:
 
 ## Trefferanzeige: weiß bei Treffer, rot bei einem Toten.
 func hit_marker(kill: bool) -> void:
-	_marker_t = 0.18
+	_marker_big = kill or (_marker_big and _marker_t > 0.0)          # ein Toter bleibt rot, auch wenn die Salve weitergeht
+	_marker_t = MARKER_KILL if _marker_big else MARKER_HIT
 	_marker.visible = true
 	for m in _marker.get_children():
-		(m as ColorRect).color = Color(1, 0.25, 0.2, 0.95) if kill else Color(1, 1, 1, 0.9)
+		(m as ColorRect).color = UiStyle.DANGER if _marker_big else UiStyle.WHITE
+	_step_marker(0.0)
+
+
+## Die vier Striche springen nach außen und ziehen sich zusammen, dann verblassen sie.
+func _step_marker(delta: float) -> void:
+	_marker_t -= delta
+	_marker.visible = _marker_t > 0.0
+	if not _marker.visible:
+		return
+	var u := 1.0 - _marker_t / (MARKER_KILL if _marker_big else MARKER_HIT)
+	var out := lerpf(17.0, 10.0, 1.0 - pow(1.0 - minf(u * 2.4, 1.0), 3.0)) * (1.25 if _marker_big else 1.0)
+	_marker.modulate.a = 1.0 - smoothstep(0.55, 1.0, u)
+	for k in _marker.get_child_count():
+		var m := _marker.get_child(k) as ColorRect
+		m.position = -m.pivot_offset + Vector2.from_angle(m.rotation) * out
+
+
+## Ein Schuss reißt das Fadenkreuz auf (`strength` 1 = Pistole), es schließt sich schnell wieder.
+func kick_reticle(strength: float) -> void:
+	_kick = minf(_kick + 9.0 * strength, 22.0)
 
 
 func edge_amount() -> float:
@@ -350,9 +372,9 @@ func _process(delta: float) -> void:
 		edge_mat.set_shader_parameter("amount", _edge)
 	edge_rect.visible = _edge > 0.01 and blood_on
 	if _marker_t > 0.0:
-		_marker_t -= delta
-		if _marker_t <= 0.0:
-			_marker.visible = false
+		_step_marker(delta)
+	if _kick > 0.0:
+		_kick = _kick * exp(-11.0 * delta) if _kick > 0.1 else 0.0
 
 
 ## Magazin groß, Reserve klein daneben; der Text kommt aus `ammo_label` („12 / 36“).

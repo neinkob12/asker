@@ -8,8 +8,15 @@ extends RefCounted
 
 const LAYER_BODY := 16
 const MASK_BODY := 1 | 16
+const FEET := ["DEF-foot.L", "DEF-foot.R"]
+const TOES := ["DEF-toe.L", "DEF-toe.R"]
+const FOOT_META := [&"bend_l", &"bend_r"]
+const TOE_LENGTH := 0.07        # von den Zehen bis zur Schuhspitze
+const SOLE := 0.03
 const MAX_LIN := 7.0
 const MAX_ANG := 14.0
+const STIR_MAX := 3.8               # so schnell (m/s) wird das getroffene Körperteil eines Liegenden höchstens
+const STIR_SPIN := 14.0             # Drehung je Hebel (1/m²)
 const TENSION_TIME := 0.8
 const START_OVERLAP_TIME := 0.5     # so lange stoßen sich Teile nicht ab, die beim Start schon ineinander stecken
 
@@ -184,7 +191,15 @@ static func bone_world(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone:
 			var base := pb.global_transform * pb.body_offset.affine_inverse()
 			base.basis = base.basis.orthonormalized()
 			# Der Körper sitzt in der Lage des Knochens (Skelettraum gedreht um die Ruhelage): Pose = Körper * Ruhe-Abstand
-			return base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(idx))
+			var at := base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(idx))
+			for f in 2:
+				if sim.has_meta(FOOT_META[f]):
+					var foot := skeleton.find_bone(FEET[f])
+					if idx == foot or skeleton.get_bone_parent(idx) == foot:      # Fuß und Zehen: am Knöchel gebeugt (`_lay_feet`)
+						var fw := base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(foot))
+						var bent := Transform3D(fw.basis * Basis(sim.get_meta(FOOT_META[f]) as Quaternion), fw.origin)
+						return bent * (fw.affine_inverse() * at)
+			return at
 		j = skeleton.get_bone_parent(j)
 	return skeleton.global_transform * skeleton.get_bone_global_pose(idx)
 
@@ -224,6 +239,13 @@ static func flexion(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, pb_bone:
 ## Startet die Simulation. `prev` sind die Weltlagen der Knochen vor `dt` Sekunden (aus `pose_of`), daraus kommen
 ## die Geschwindigkeiten der Körper. `base` kommt auf alle dazu.
 static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dictionary, dt: float, base: Vector3) -> void:
+	sim.set_meta(&"mode", "")
+	for m in FOOT_META:
+		if sim.has_meta(m):
+			sim.remove_meta(m)
+	for pb in bodies(sim):
+		pb.friction = 0.9
+		pb.collision_mask = MASK_BODY if self_collide else 1
 	var now := pose_of(sim, skeleton)
 	# Scharnier: Grenzen um die Beugung der Startpose verschieben (Winkel zählen ab Start)
 	for pb in bodies(sim):
@@ -268,6 +290,41 @@ static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dict
 		pb.angular_damp = 14.0
 		pb.linear_damp = 0.15
 	_start_exceptions(sim, now)
+
+
+## Ein Liegender wird angestoßen (Auftrag 65: Schuss, Stich, Tritt, Wurf): Der Körper zum Knochen `bone` bekommt den Impuls (N·s) am Punkt
+## `at`, die Gelenke geben ihn weiter. Ein leichtes Glied wird höchstens `STIR_MAX` m/s schnell (es reißt nichts ab).
+static func nudge(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone: String, impulse: Vector3, at: Vector3) -> void:
+	var j := skeleton.find_bone(bone)
+	var pb: PhysicalBone3D = null
+	while j >= 0 and pb == null:
+		pb = body(sim, skeleton.get_bone_name(j))
+		j = skeleton.get_bone_parent(j)
+	if pb == null or not impulse.is_finite() or not at.is_finite():
+		return
+	var v := (impulse / minf(pb.mass, 12.0)).limit_length(STIR_MAX if pb.mass > 3.0 else STIR_MAX * 0.6)       # ein Arm zuckt, er schlägt nicht herum
+	pb.linear_velocity = (pb.linear_velocity + v).limit_length(MAX_LIN)
+	pb.angular_velocity = (pb.angular_velocity + (at - pb.global_position).limit_length(0.3).cross(v) * STIR_SPIN).limit_length(MAX_ANG)
+	if String(sim.get_meta(&"mode", "")) == "stir":
+		sim.set_meta("age", 0.0)
+
+
+## Vom Wagen erfasst (Auftrag 65): Der Körper ist ab jetzt schlaff, prallt vom Blech ab (`plate` = dessen Ebene) und rutscht mit der Reibung
+## von Stoff auf Asphalt aus. `cap` begrenzt jedes Teil (m/s), damit niemand schneller wird als der Wagen.
+static func fling(sim: PhysicalBoneSimulator3D, cap: float, plate: int) -> void:
+	sim.set_meta(&"mode", "flung")
+	sim.set_meta(&"cap", cap)
+	sim.set_meta(&"slow", 0.0)
+	sim.set_meta("age", 0.0)
+	for pb in bodies(sim):
+		pb.friction = PhysicsBalance.FLUNG_FRICTION
+		pb.collision_mask |= plate
+
+
+## Unter den Wagen geraten: Das Blech schiebt ihn nicht mehr.
+static func free_of(sim: PhysicalBoneSimulator3D, plate: int) -> void:
+	for pb in bodies(sim):
+		pb.collision_mask &= ~plate
 
 
 ## Ein Treffer an einer Stelle: bewegt vor allem den Oberkörper, Kopf und Hüfte folgen etwas.
@@ -385,11 +442,127 @@ static func _segment_distance(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3
 	return (p1 + d1 * s).distance_to(p2 + d2 * t)
 
 
+## Schlaffe Körper (Auftrag 65). `stir`: ein Liegender wurde angestoßen, kaum Spannung, nach einer halben Sekunde kommt er zur Ruhe.
+## `flung`: vom Auto geworfen, die Luft bremst ihn nicht, am Boden bremst die Reibung; erst wenn er langsam ist, kommt er zur Ruhe.
+static func _update_loose(sim: PhysicalBoneSimulator3D, delta: float, age: float, mode: String) -> void:
+	var calm := age - 0.45
+	var cap := MAX_LIN
+	var spin := MAX_ANG
+	var hold := 0.0                                  # 1 = noch ganz in Fahrt
+	if mode == "flung":
+		var hips := body(sim, "DEF-hips")
+		var slow := float(sim.get_meta(&"slow", 0.0))
+		slow = slow + delta if hips.linear_velocity.length() < PhysicsBalance.FLUNG_SLOW else maxf(0.0, slow - delta * 2.0)
+		sim.set_meta(&"slow", slow)
+		calm = slow - 0.1
+		# Solange der Oberkörper noch aufrecht ist (er kam zum Sitzen), bleibt der Körper schlaff und kippt um, statt so zu erstarren
+		if body(sim, "DEF-spine.002").global_position.y - hips.global_position.y > 0.12 and age < PhysicsBalance.FLUNG_MAX_TIME - 1.5:
+			calm = -1.0
+			if slow > 0.1:                                # zur Seite, dorthin, wohin er schon neigt: nach vorn säße er nur zusammengeklappt da
+				var across := body(sim, "DEF-thigh.L").global_position - body(sim, "DEF-thigh.R").global_position
+				across.y = 0.0
+				across = across.normalized()
+				if across.dot(body(sim, "DEF-head").global_position - hips.global_position) < 0.0:
+					across = -across
+				for bn in ["DEF-spine.002", "DEF-head"]:
+					body(sim, bn).linear_velocity += across * 5.0 * delta
+		cap = float(sim.get_meta(&"cap", MAX_LIN))
+		spin = PhysicsBalance.FLUNG_SPIN
+		hold = 1.0 - clampf(age / PhysicsBalance.FLUNG_BRACE, 0.0, 1.0)
+	var c := clampf(calm / 0.7, 0.0, 1.0)
+	for pb in bodies(sim):
+		pb.angular_damp = lerpf(lerpf(1.4 if mode == "flung" else 2.2, 9.0, hold), 14.0, c)
+		pb.linear_damp = lerpf(0.05, 4.0, c)
+		if pb.linear_velocity.length() > cap:
+			pb.linear_velocity = pb.linear_velocity.limit_length(cap)
+		if pb.angular_velocity.length() > spin:
+			pb.angular_velocity = pb.angular_velocity.limit_length(spin)
+		if c >= 1.0 and pb.linear_velocity.length() < PhysicsBalance.RAGDOLL_REST_LIN and pb.angular_velocity.length() < 0.5:
+			pb.linear_velocity = Vector3.ZERO
+			pb.angular_velocity = Vector3.ZERO
+	_keep_above_ground(sim, delta)
+	_lay_feet(sim, delta)
+	_drop_shins(sim, delta, age)
+	if age > START_OVERLAP_TIME:
+		_end_overlap(sim)
+
+
+static func _end_overlap(sim: PhysicalBoneSimulator3D) -> void:
+	if not sim.has_meta("temp_exceptions"):
+		return
+	for pair in sim.get_meta("temp_exceptions"):
+		var a: PhysicalBone3D = pair[0]
+		var b: PhysicalBone3D = pair[1]
+		a.remove_collision_exception_with(b)
+		b.remove_collision_exception_with(a)
+	sim.remove_meta("temp_exceptions")
+
+
+## Auf dem Bauch bleibt ein gebeugter Unterschenkel sonst senkrecht in der Luft stehen: Er kippt um, vom Gesäß weg.
+static func _drop_shins(sim: PhysicalBoneSimulator3D, delta: float, age: float) -> void:
+	var up := false
+	if age > 0.7:
+		var hips := body(sim, "DEF-hips").global_position
+		for side in ["L", "R"]:
+			var shin := body(sim, "DEF-shin." + side)
+			var knee := (shin.global_transform * shin.body_offset.affine_inverse()).origin
+			var lift := (shin.global_position.y - knee.y) / maxf(0.05, shin.global_position.distance_to(knee))
+			if lift > 0.45 and knee.y < hips.y + 0.2:
+				up = true
+				var out := knee - hips
+				out.y = 0.0
+				shin.angular_damp = 2.0
+				shin.linear_damp = 0.1
+				shin.linear_velocity += (out.normalized() * 9.0 + Vector3(0, -3.0, 0)) * delta
+	sim.set_meta(&"shin_up", up)
+
+
+## Die Füße haben keinen eigenen Körper. Liegt jemand auf dem Bauch, zeigten die Spitzen sonst senkrecht in den Boden: Der Knöchel gibt nach,
+## bis der Schuh flach aufliegt.
+static func _lay_feet(sim: PhysicalBoneSimulator3D, delta: float) -> void:
+	var skeleton := sim.get_parent() as Skeleton3D
+	if skeleton == null or not sim.is_inside_tree():
+		return
+	for f in 2:
+		var foot := skeleton.find_bone(FEET[f])
+		var toe := skeleton.find_bone(TOES[f])
+		if foot < 0 or toe < 0:
+			continue
+		var had: Quaternion = sim.get_meta(FOOT_META[f], Quaternion.IDENTITY)
+		sim.set_meta(FOOT_META[f], Quaternion.IDENTITY)
+		var at := bone_world(sim, skeleton, FEET[f])
+		var tip := bone_world(sim, skeleton, TOES[f]).origin
+		sim.set_meta(FOOT_META[f], had)
+		tip += (tip - at.origin).normalized() * TOE_LENGTH
+		var goal := Quaternion.IDENTITY
+		var hit := sim.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at.origin + Vector3(0, 0.25, 0), at.origin - Vector3(0, 0.4, 0), 1))
+		if not hit.is_empty():
+			var long := tip - at.origin
+			var low: float = (hit["position"] as Vector3).y + SOLE - at.origin.y       # tiefer darf die Spitze nicht, gemessen ab dem Knöchel
+			if long.y < low:
+				var shin := bone_world(sim, skeleton, "DEF-shin.L" if f == 0 else "DEF-shin.R").origin
+				var along := at.origin - shin
+				var flat := Vector3(long.x, 0, long.z) / long.length() + Vector3(along.x, 0, along.z).normalized() * 0.35
+				if flat.length() > 0.02:
+					low = clampf(low, -long.length() * 0.99, long.length() * 0.5)
+					var want := flat.normalized() * sqrt(long.length_squared() - low * low) + Vector3(0, low, 0)
+					var turn := Quaternion(long.normalized(), want.normalized())
+					var b := at.basis.orthonormalized().get_rotation_quaternion()
+					goal = b.inverse() * turn * b
+		var now := had.slerp(goal, clampf(delta * 14.0, 0.0, 1.0)).normalized()
+		sim.set_meta(FOOT_META[f], now)
+		skeleton.set_bone_pose_rotation(foot, skeleton.get_bone_rest(foot).basis.get_rotation_quaternion() * now)
+
+
 ## Jede Physik-Runde aufrufen: Spannung lässt nach, Geschwindigkeiten werden begrenzt, Überlappungs-Ausnahmen fallen weg.
 static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 	var age: float = float(sim.get_meta("age", 0.0)) + delta
 	sim.set_meta("age", age)
 	var k := clampf(age / TENSION_TIME, 0.0, 1.0)
+	var mode := String(sim.get_meta(&"mode", ""))
+	if mode != "":
+		_update_loose(sim, delta, age, mode)
+		return
 	for pb in bodies(sim):
 		var kind := _kind(pb)
 		var strong := kind == "leg" or kind == "torso"     # Beine und Rumpf halten länger gegen
@@ -410,17 +583,16 @@ static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 			pb.linear_velocity = Vector3.ZERO
 			pb.angular_velocity = Vector3.ZERO
 	_keep_above_ground(sim, delta)
-	if age > START_OVERLAP_TIME and sim.has_meta("temp_exceptions"):
-		for pair in sim.get_meta("temp_exceptions"):
-			var a: PhysicalBone3D = pair[0]
-			var b: PhysicalBone3D = pair[1]
-			a.remove_collision_exception_with(b)
-			b.remove_collision_exception_with(a)
-		sim.remove_meta("temp_exceptions")
+	_lay_feet(sim, delta)
+	_drop_shins(sim, delta, age)
+	if age > START_OVERLAP_TIME:
+		_end_overlap(sim)
 
 
 ## Ruhe: alle Körper langsam.
 static func at_rest(sim: PhysicalBoneSimulator3D) -> bool:
+	if sim.get_meta(&"shin_up", false):
+		return false
 	for pb in bodies(sim):
 		if pb.linear_velocity.length() > 0.25 or pb.angular_velocity.length() > 1.2:
 			return false
@@ -473,10 +645,10 @@ static func apply_impact(ped: Variant, impulse: Vector3, point: Vector3) -> bool
 	if sim == null or not ped.has_method("start_ragdoll"):
 		return false
 	var v := impulse.limit_length(PhysicsBalance.RAGDOLL_IMPACT_MAX)
+	if ped.has_method("wake_body"):
+		ped.call("wake_body")                           # Liegende und Tote (Auftrag 65): nimmt den Stoß an, sonst nichts
 	var running := int(ped.get("state")) == 2          # Pedestrian.State.RAGDOLL
 	if not running:
-		if bool(ped.get("dead")) and int(ped.get("state")) == 12:
-			return false                                # DEAD (kein zweites Mal)
 		ped.call("start_ragdoll", v * 0.6)
 	var age: float = float(sim.get_meta("age", 0.0))
 	sim.set_meta("impact_cap", v.length() * 1.15)

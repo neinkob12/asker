@@ -98,11 +98,10 @@ const WALL_OPEN_SPEED := 3.0        # so schnell (m/s) wird der gemerkte Wandabs
 const DRAW_TIME := 0.3
 const AIM_RATE := 7.0
 const RECOIL_DECAY := 9.0
-const FLASH_TIME := 0.06
-const FLASH_SCALE := 2.1             # Größe des Mündungsfeuers = Wert der Waffe (`flash`) mal dieser Faktor (in m)
-const SHELL_POOL := 8
-const SHELL_LIFE := 0.9
-const SHELL_GRAVITY := 9.0
+const SHELL_POOL := 16               # so viele Hülsen fliegen höchstens zugleich (die MP wirft 13 je Sekunde)
+const SHELL_LIFE := 1.2
+const SHELL_GRAVITY := 9.8
+const SHELL_SIZE := 1.25             # etwas größer als echt, sonst sieht man sie im Flug nicht
 const SHELL_SEED := 5501
 
 # --- Hiebe (Schläger, Messer) ---
@@ -151,7 +150,7 @@ const HOLDS := ["pistol", "two_hand", "melee_swing", "knife", "melee_one"]     #
 const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_hand", "shotgun": "two_hand", "bat": "melee_swing", "knife": "knife", "plank": "melee_swing", "crowbar": "melee_one", "broken_bottle": "melee_one"}
 
 ## Je Waffe: `scale` (Maßstab im Arm), `kick_deg` (Kippen beim Schuss), `slide_back` (beweglicher Teil beim Schuss, m),
-## `eject` ("fire", "pump", "reload", ""), `flash` (Größe des Mündungsfeuers), `reach` (Abstand der Spitze von der Kamera in der
+## `eject` ("fire", "pump", "reload", ""), `reach` (Abstand der Spitze von der Kamera in der
 ## Hüfthaltung, m: so weit rückt die Waffe vor einer Wand zurück), `reload` ("mag", "cylinder", "shells", ""), `pump_delay` (nur Pumpe).
 ## Lage im Bild, von der Waffe aus gedacht (die Hände ergeben sich aus den Griffen): `hip` = Ort des Griffs `p` und Winkel `a`
 ## (Nicken hoch, Gieren nach links, Kanten nach links, Grad) aus der Hüfte; `aim` = Tiefe `z` und Winkel beim Zielen, quer und
@@ -159,27 +158,27 @@ const DEFAULT_HOLD := {"pistol": "pistol", "revolver": "pistol", "smg": "two_han
 ## Griffe (`GRIPS`): `r` rechte Hand, `l` linke Hand (fehlt = einhändig, die Linke bleibt unten), `l_reload` = Griff der Linken
 ## nur beim Nachladen. Kleine Pistole einhändig, alles Größere beidhändig (Wunsch des Spielers, 20.12.2026).
 const WEAPONS := {
-	"pistol": {"reach": 0.74, "scale": 1.3, "kick_deg": 9.0, "slide_back": 0.034, "eject": "fire", "flash": 0.05, "ads_y": -0.012, "reload": "mag",
+	"pistol": {"reach": 0.74, "scale": 1.3, "kick_deg": 9.0, "slide_back": 0.034, "eject": "fire", "ads_y": -0.012, "reload": "mag",
 		"hip": {"p": Vector3(0.17, -0.19, -0.46), "a": Vector3(2, 4, 8)}, "aim": {"z": -0.5, "a": Vector3(0, 0, 0)},
 		"r": "pistol_r", "l_reload": "mag_l", "l_mag": "mag_hold", "l_rack": "slide_l"},
-	"revolver": {"reach": 0.78, "scale": 1.3, "kick_deg": 13.0, "slide_back": 0.0, "eject": "reload", "flash": 0.07, "ads_y": -0.012, "reload": "cylinder",
+	"revolver": {"reach": 0.78, "scale": 1.3, "kick_deg": 13.0, "slide_back": 0.0, "eject": "reload", "ads_y": -0.012, "reload": "cylinder",
 		"hip": {"p": Vector3(0.11, -0.2, -0.44), "a": Vector3(2, 5, 0)}, "aim": {"z": -0.55, "a": Vector3(0, 0, 0)},
 		"r": "revolver_r", "l": "revolver_l", "l_open": "cyl_open_l", "l_eject": "cyl_eject_l", "l_load": "cyl_load_l"},
-	"smg": {"reach": 0.9, "scale": 1.25, "kick_deg": 5.0, "slide_back": 0.03, "eject": "fire", "flash": 0.055, "ads_y": -0.042, "reload": "mag",
+	"smg": {"reach": 0.9, "scale": 1.25, "kick_deg": 5.0, "slide_back": 0.03, "eject": "fire", "ads_y": -0.042, "reload": "mag",
 		"hip": {"p": Vector3(0.16, -0.22, -0.42), "a": Vector3(2, 6, 6)}, "aim": {"z": -0.34, "a": Vector3(0, 0, 0)},
 		"r": "smg_r", "l": "smg_l", "l_mag": "smg_mag_l", "l_rack": "smg_bolt_l"},
-	"shotgun": {"reach": 1.15, "scale": 1.1, "kick_deg": 12.0, "slide_back": 0.075, "eject": "pump", "flash": 0.09, "ads_y": -0.026, "reload": "shells", "pump_delay": 0.32,
+	"shotgun": {"reach": 1.15, "scale": 1.1, "kick_deg": 12.0, "slide_back": 0.075, "eject": "pump", "ads_y": -0.026, "reload": "shells", "pump_delay": 0.32,
 		"hip": {"p": Vector3(0.17, -0.24, -0.42), "a": Vector3(3, 7, 8)}, "aim": {"z": -0.4, "a": Vector3(0, 0, 0)},
 		"r": "shotgun_r", "l": "shotgun_l", "l_shell": "shell_l"},
-	"bat": {"reach": 0.66, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+	"bat": {"reach": 0.66, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "bat_r", "l": "bat_l"},
-	"knife": {"reach": 0.64, "scale": 1.25, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+	"knife": {"reach": 0.64, "scale": 1.25, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "knife_r"},
-	"crowbar": {"reach": 0.78, "scale": 1.1, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+	"crowbar": {"reach": 0.78, "scale": 1.1, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "crowbar_r"},
-	"plank": {"reach": 0.68, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+	"plank": {"reach": 0.68, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "plank_r", "l": "plank_l"},
-	"broken_bottle": {"reach": 0.62, "scale": 1.15, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "flash": 0.0, "ads_y": 0.0, "reload": "",
+	"broken_bottle": {"reach": 0.62, "scale": 1.15, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "broken_bottle_r"},
 }
 
