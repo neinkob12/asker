@@ -34,6 +34,10 @@ func setup(g: Node) -> void:
 	for m in CarFx.warm_meshes():
 		StreamWarmup.add_mesh(m)
 	StreamWarmup.add_material(CarFx.char_material())
+	StreamWarmup.add_material(CarGlass.shard_material())
+	StreamWarmup.add_material(CarGlass.pane_material())
+	StreamWarmup.add_material(CarWheel.blur_material())
+	CarWheel.warm()
 	_build_hud()
 
 
@@ -111,7 +115,7 @@ func _on_shot(d: Dictionary) -> void:
 	var amount: float = float(B.WEAPON.get(String(d.get("weapon", "")), B.WEAPON_DEFAULT)) * float(d.get("scale", 1.0))
 	var local := node.to_local(d["pos"])
 	amount *= B.FRONT_FACTOR if _in_engine(node, kind, local) else B.BODY_FACTOR
-	if node is Vehicle and not (node as Vehicle).has_exploded:
+	if node is Vehicle and not (node as Vehicle).has_exploded and not CarFx.glass_shot(node as Vehicle, d["pos"], d["dir"]):      # Glas: Loch statt Beule
 		(node as Vehicle).apply_damage(minf(amount * B.DENT_SHARE, maxf(96.0 - (node as Vehicle).damage, 0.0)), local)
 	hurt_engine(node, amount, "player")
 

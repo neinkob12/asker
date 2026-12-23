@@ -31,14 +31,13 @@ var _far: MeshInstance3D
 var transit: Node3D                       # begehbarer Bus (transit_vehicle.gd, Auftrag 56), sonst null
 var _door_t := 0.0
 var _door_target := 0.0
-var _wheels: Array = []                   # {node, radius}
+var _wheels: Array = []                   # {node: CarWheel, steer}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
 var _last_two_speed := 0.0               # Tempo im vorigen Bild (Ausrollen erkennen)
 var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
-var _spin := 0.0
 var _steer := 0.0
 var _sign_key := ""
 var _last_hazard := false
@@ -178,13 +177,11 @@ func _build_car() -> void:
 	_paint_surfaces(body, veh.paint)
 	_near.add_child(body)
 	for w in info["wheels"]:
-		var holder := Node3D.new()
-		holder.position = w["pos"]
-		var mi := MeshInstance3D.new()
-		mi.mesh = w["mesh"]
-		holder.add_child(mi)
-		_near.add_child(holder)
-		_wheels.append({"node": holder, "radius": maxf(float(w["radius"]), 0.2)})
+		var wheel := CarWheel.new()
+		_near.add_child(wheel)
+		wheel.setup(w)
+		wheel.position = w["pos"]
+		_wheels.append({"node": wheel, "steer": bool(w["steer"])})
 	_mid = MeshInstance3D.new()
 	_mid.mesh = CarModels.merged(veh.model)
 	_paint_surfaces(_mid, veh.paint)
@@ -365,10 +362,16 @@ func _update_transit(delta: float) -> void:
 		night = float(system.game.day_night.night)
 	if _sign_key != "%s:%d" % [veh.line_id, veh.next_stop]:
 		update_signs()
-	var turn := angle_difference(atan2(-veh.show_dir_from.x, -veh.show_dir_from.y), atan2(-veh.show_dir_to.x, -veh.show_dir_to.y))
-	if veh.speed > 0.5:
-		_steer = lerpf(_steer, clampf(atan(turn / (B.STEP * veh.speed) * 5.88), -0.7, 0.7), clampf(delta * 6.0, 0.0, 1.0))
+	_steer_from_path(delta, 5.88)
 	transit.update_visual(cam.global_position, night, veh.braking or veh.state != "drive", delta, _steer)
+
+
+## Lenkwinkel aus der Drehung des Wagens (`wheelbase` = Radstand in m).
+func _steer_from_path(delta: float, wheelbase := 2.6) -> void:
+	if veh.speed <= 0.5:
+		return
+	var turn := angle_difference(atan2(-veh.show_dir_from.x, -veh.show_dir_from.y), atan2(-veh.show_dir_to.x, -veh.show_dir_to.y))
+	_steer = lerpf(_steer, clampf(atan(turn / (B.STEP * veh.speed) * wheelbase), -0.7, 0.7), clampf(delta * 6.0, 0.0, 1.0))
 
 
 ## Räder drehen, Lichter schalten (nur Bild; vom System jedes Bild gerufen).
@@ -376,9 +379,10 @@ func update_visual(delta: float, blink_on: bool) -> void:
 	if _emergency != null:
 		_emergency.tick(delta)
 	if _near != null and lod == 0:
-		_spin += veh.speed * delta
+		_steer_from_path(delta)
 		for w in _wheels:
-			(w["node"] as Node3D).rotation.x = -_spin / float(w["radius"])
+			var wheel := w["node"] as CarWheel
+			wheel.turn(veh.speed / wheel.radius, delta, _steer if w["steer"] else 0.0)
 	if _two != null and lod <= 1:
 		# Auftrag 55 (riders3): getreten wird nur bei Fahrt ohne Bremsen und ohne Ausrollen; im Stand steht die Kurbel
 		var pedal: bool = veh.speed > B.BIKE_PEDAL_MIN_SPEED and not veh.braking and veh.speed >= _last_two_speed - 0.01

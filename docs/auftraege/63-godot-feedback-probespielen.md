@@ -108,3 +108,10 @@ weggestoßen, Straßenschilder hatten gar keinen Körper und haben jetzt einen. 
 *Poller vor dem Tor:* Die Reihe fehlte in den Daten und steht jetzt. *Nicht nachgestellt:* dass ein Auto durch eine Laterne fährt; im alten Stand hatten alle 520 Laternen einen Körper.
 *Offen:* Im Kampf weichen Leute den Dingen nicht aus; Verkehrsautos stoßen nichts auf dem Gehweg um; abgebrochene Masten stehen nach dem Laden wieder.
 Gesehen nur als Standbilder, Klang und Fahrgefühl des Mopeds hat niemand gehört oder gefahren.
+
+**Session C „Autos“ (Themen 4 und 8, 23.12.2026).** *Räder:* Das gezeichnete Rad hing am drehenden Physikrad und war um den Federweg verschoben, die Verschiebung drehte sich mit
+(34 bis 56 mm bei allen elf Modellen). Jetzt hängt es am Auto (`car_wheel.gd`), die Nabe wandert noch 0,1 bis 0,4 mm; bei Tempo verwischt die Felge, die Wagen des Verkehrs lenken vorn mit.
+Busse und Zweiräder saßen schon mittig, sie haben keine verwischte Felge. *Scheiben:* jede für sich (`car_glass.gd`, `autoglas.gdshader`): Spinnennetz, Schussloch, Bröckeln, Splitter im Rahmen,
+Krümel auf der Straße, dahinter ein gerechneter Innenraum; die Fläche bleibt immer deckend. *Schwarze Rechtecke:* Die Haube riss beim Hochbiegen die obere Hälfte von Grill und Scheinwerfern mit,
+sie knickt jetzt nur noch selbst; Kennzeichen bleiben in einem Stück. Prüfung `check_car_looks`, Bilder `film_car.gd`. Offen: Parkende Autos und der Verkehr zeigen bei Schüssen keine Risse, Räder des
+Verkehrs stehen ab 30 m, nachts ist der Innenraum sehr dunkel, Splitter wirken aus der Nähe etwas regelmäßig. Gesehen nur auf Einzelbildern und Bildfolgen, nicht im laufenden Spiel.

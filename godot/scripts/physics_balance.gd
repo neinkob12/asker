@@ -114,9 +114,13 @@ const PART_DOOR_IMPACT := 12.0         # Tür (Seitenaufprall)
 const PART_KICK := 4.0                 # Geschwindigkeit (m/s), mit der ein Teil wegfliegt, dazu die Wagengeschwindigkeit
 
 const GLASS_ENABLED := true
-const GLASS_CRACK_IMPACT := 7.0        # Scheiben bekommen Sprünge (milchig)
-const GLASS_BREAK_IMPACT := 12.0       # Scheiben fallen heraus, Splitter fliegen
-const GLASS_SHARDS := 22               # Splitter je Bruch
+const GLASS_CRACK_IMPACT := 7.0        # die nächste Scheibe reißt (Frontscheibe) oder krümelt
+const GLASS_BREAK_IMPACT := 12.0       # Seiten- und Heckscheiben in Reichweite fallen heraus
+const GLASS_TEAR_IMPACT := 18.0        # die Frontscheibe reißt auf (Loch im Netz)
+const GLASS_REACH := 1.45              # so weit vom Treffer brechen Scheiben bei `GLASS_BREAK_IMPACT` (m) ...
+const GLASS_REACH_PER_MS := 0.14       # ... und je m/s darüber weiter
+const GLASS_SHOTS_OPEN := 3            # so viele Einschüsse hält eine Seiten- oder Heckscheibe höchstens aus
+const GLASS_SHARDS := 70               # Krümel in der Luft je Scheibe, höchstens
 
 const TIRE_BURST_ENABLED := true
 const TIRE_BURST_IMPACT := 14.0        # ab hier kann ein Reifen platzen (Seite des Aufpralls)

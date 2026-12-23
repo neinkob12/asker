@@ -37,51 +37,187 @@ static func part_count() -> int:
 	return n
 
 
-# --- Glas ---
+# --- Glas (Auftrag 63: jede Scheibe für sich, `car_glass.gd`) ---
 
+const PILES_MAX := 14               # Häufchen Glaskrümel auf der Straße, das älteste wandert weiter
+static var _piles: Array = []
+static var _pile_i := 0
+
+
+## Unfall: Die Frontscheibe reißt vom Treffer aus, mit mehr Wucht kommen weitere Sterne dazu, bis sie aufreißt; die anderen Scheiben krümeln
+## und fallen heraus, je härter der Stoß, desto weiter weg vom Treffer.
 static func glass_crash(v: Vehicle, impact: float, local_pt: Vector3) -> void:
-	if impact >= PhysicsBalance.GLASS_BREAK_IMPACT and v.glass_level < 2:
-		v.glass_level = 2
-		v.car_damage.set_glass_state(2)
-		shards(v, local_pt + Vector3(0, 0.9, 0), PhysicsBalance.GLASS_SHARDS)
-	elif impact >= PhysicsBalance.GLASS_CRACK_IMPACT and v.glass_level < 1:
-		v.glass_level = 1
-		v.car_damage.set_glass_state(1)
-		shards(v, local_pt + Vector3(0, 0.9, 0), int(PhysicsBalance.GLASS_SHARDS / 3.0))
+	if impact < PhysicsBalance.GLASS_CRACK_IMPACT:
+		return
+	var g := v.car_damage.glass
+	var list := g.by_distance(local_pt + Vector3(0, 0.35, 0))
+	if list.is_empty():
+		return
+	var over := impact - PhysicsBalance.GLASS_BREAK_IMPACT
+	var reach := PhysicsBalance.GLASS_REACH + maxf(over, 0.0) * PhysicsBalance.GLASS_REACH_PER_MS
+	for k in list.size():
+		var d: float = list[k][0]
+		var p: int = list[k][1]
+		var at: Vector3 = list[k][2]
+		if g.laminated(p):
+			if k > 0 and (over < 0.0 or d > reach + 0.6):
+				continue
+			g.hit(p, at.lerp(g.center(p), v._rng.randf_range(0.2, 0.6)), 0.4 + clampf(impact - 7.0, 0.0, 12.0) * 0.045, false)
+			if over >= 0.0:
+				g.hit(p, g.center(p) + Vector3(v._rng.randf_range(-0.45, 0.45), 0.05, 0.0), 0.45, false)
+			if impact >= PhysicsBalance.GLASS_TEAR_IMPACT:
+				g.open(p)
+				crumbs(v, p, 10)
+		elif over >= 0.0 and (k == 0 or d < reach):
+			if g.open(p):
+				crumbs(v, p)
+		elif k == 0:
+			g.hit(p, at, 0.3, false)
+	show_glass(v)
+	Sfx.play_at("hit", v.global_position + Vector3.UP, -2.0)
 
 
-## Splitter: ein kurzer Stoß kleiner heller Plättchen, die fallen und verschwinden.
-static func shards(v: Vehicle, local_pt: Vector3, amount: int) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = maxi(amount, 4)
-	p.lifetime = 1.1
-	p.explosiveness = 1.0
-	p.local_coords = false
-	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 5.0
-	p.gravity = Vector3(0, -9.8, 0)
-	p.angular_velocity_min = -540.0
-	p.angular_velocity_max = 540.0
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.05, 0.05)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.78, 0.9, 0.95, 0.9)
-	mat.emission_enabled = true
-	mat.emission = Color(0.6, 0.75, 0.85)
-	mat.emission_energy_multiplier = 0.5
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	quad.material = mat
-	p.mesh = quad
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder(v).add_child(p)
-	p.global_position = v.to_global(local_pt)
-	p.emitting = true
-	v.get_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)
-	Sfx.play_at("hit", p.global_position, -2.0)
+## Ein Schuss (Weltkoordinaten): Trifft er eine Scheibe, bekommt sie ein Loch. Einscheibenglas fällt nach `GLASS_SHOTS_OPEN` Treffern heraus.
+static func glass_shot(v: Vehicle, pos: Vector3, dir: Vector3) -> bool:
+	var g := v.car_damage.glass
+	var inv := v.body_mi.global_transform.affine_inverse()
+	var d := (inv.basis * dir).normalized()
+	var h := g.ray(inv * pos - d * 1.5, d)
+	if h.is_empty():
+		return false
+	var p: int = h["pane"]
+	g.hit(p, h["point"], 0.26, true)
+	if not g.laminated(p) and g.shots_in(p) >= PhysicsBalance.GLASS_SHOTS_OPEN and g.open(p):
+		crumbs(v, p)
+	else:
+		crumbs(v, p, 5, h["point"])
+	show_glass(v)
+	return true
+
+
+## Etwas Schweres fliegt gegen das Auto: Die nächste Scheibe reißt (Frontscheibe) oder fällt heraus.
+static func glass_thrown(v: Vehicle, pos: Vector3) -> void:
+	var g := v.car_damage.glass
+	var list := g.by_distance(v.body_mi.global_transform.affine_inverse() * pos)
+	if list.is_empty() or float(list[0][0]) > 0.6:
+		return
+	var p: int = list[0][1]
+	if g.laminated(p):
+		g.hit(p, list[0][2], 0.55, false)
+		crumbs(v, p, 5, list[0][2])
+	elif g.open(p):
+		crumbs(v, p)
+	show_glass(v)
+
+
+static func show_glass(v: Vehicle) -> void:
+	v.glass_level = maxi(v.glass_level, v.car_damage.glass.level())
+	v.car_damage.rebuild()
+	v.body_mi.mesh = v.car_damage.mesh
+
+
+## Glaskrümel: Würfelchen rieseln aus der Scheibe `p`; fällt sie ganz heraus (`amount` 0), bleibt ein Häufchen auf der Straße liegen.
+static func crumbs(v: Vehicle, p: int, amount := 0, at := Vector3.INF) -> void:
+	if not v.is_inside_tree():
+		return
+	var e: Dictionary = v.car_damage.glass.layout["panes"][p]
+	var mid: Vector3 = e["center"] if at == Vector3.INF else at
+	var basis := v.body_mi.global_transform.basis
+	var c := CPUParticles3D.new()
+	c.one_shot = true
+	c.explosiveness = 0.92
+	c.amount = amount if amount > 0 else clampi(int(float(e["area"]) * 140.0), 24, PhysicsBalance.GLASS_SHARDS)
+	c.lifetime = 0.9
+	c.local_coords = false
+	c.mesh = crumb_mesh()
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	var half := 0.03 if amount > 0 else minf(sqrt(float(e["area"])) * 0.5, 0.6)
+	c.emission_box_extents = Vector3(half, half * 0.6, 0.02)
+	c.direction = Vector3(0, 0.25, 1)
+	c.spread = 38.0
+	c.initial_velocity_min = 0.4
+	c.initial_velocity_max = 2.4
+	c.gravity = Vector3(0, -9.8, 0)
+	c.particle_flag_rotate_y = true
+	c.angular_velocity_min = -500.0
+	c.angular_velocity_max = 500.0
+	c.scale_amount_min = 0.7
+	c.scale_amount_max = 1.6
+	holder(v).add_child(c)
+	var out_dir := (basis * (e["normal"] as Vector3)).normalized()
+	var side := Vector3.UP.cross(out_dir).normalized()
+	if side == Vector3.ZERO:
+		side = basis.x
+	c.global_transform = Transform3D(Basis(side, out_dir.cross(side), out_dir), v.body_mi.global_transform * mid)
+	c.emitting = true
+	v.get_tree().create_timer(c.lifetime + 0.4).timeout.connect(c.queue_free)
+	if amount == 0:
+		var foot := v.body_mi.global_transform * mid + out_dir * 0.35
+		_drop_pile(v, foot, v.linear_velocity * 0.25)
+
+
+static func _drop_pile(v: Vehicle, from: Vector3, slip: Vector3) -> void:
+	var to := from + Vector3(slip.x, 0.0, slip.z)
+	var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.3, to + Vector3.DOWN * 4.0, 1, [v.get_rid()])
+	var hit := v.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+		return
+	_piles = _piles.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree())
+	var m: MeshInstance3D
+	if _piles.size() < PILES_MAX:
+		m = MeshInstance3D.new()
+		m.name = "Glaskruemel"
+		m.mesh = pile_mesh()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 35.0
+		holder(v).add_child(m)
+		_piles.append(m)
+	else:
+		_pile_i = (_pile_i + 1) % _piles.size()
+		m = _piles[_pile_i]
+	m.global_transform = Transform3D(Basis(Vector3.UP, v._rng.randf() * TAU).scaled(Vector3.ONE * v._rng.randf_range(0.85, 1.25)), hit["position"])
+
+
+static var _crumb: BoxMesh
+static func crumb_mesh() -> BoxMesh:
+	if _crumb == null:
+		_crumb = BoxMesh.new()
+		_crumb.size = Vector3(0.012, 0.009, 0.011)
+		_crumb.material = crumb_material()
+	return _crumb
+
+
+static var _crumb_mat: StandardMaterial3D
+static func crumb_material() -> StandardMaterial3D:
+	if _crumb_mat == null:
+		_crumb_mat = StandardMaterial3D.new()
+		_crumb_mat.albedo_color = Color(0.62, 0.74, 0.72)
+		_crumb_mat.roughness = 0.12
+		_crumb_mat.metallic_specular = 0.9
+	return _crumb_mat
+
+
+## Ein Häufchen Krümel als ein Mesh: dicht in der Mitte, verstreut am Rand.
+static var _pile: ArrayMesh
+static func pile_mesh() -> ArrayMesh:
+	if _pile != null:
+		return _pile
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 631
+	var cube := BoxMesh.new()
+	cube.size = Vector3(0.013, 0.009, 0.012)
+	for i in 150:
+		var r := absf(rng.randfn(0.0, 0.24))
+		var a := rng.randf() * TAU
+		var k := rng.randf_range(0.6, 1.6)
+		var b := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))).scaled(Vector3.ONE * k)
+		st.append_from(cube, 0, Transform3D(b, Vector3(cos(a) * r, 0.006, sin(a) * r * 0.7)))
+	st.set_material(crumb_material())
+	_pile = st.commit()
+	return _pile
 
 
 # --- Teile ---
@@ -204,7 +340,7 @@ static func burst_tire(v: Vehicle, idx: int) -> void:
 	if idx < 0 or idx >= v.wheels.size() or v.wheel_flat[idx]:
 		return
 	v.wheel_flat[idx] = true
-	(v._wheel_mi[idx] as MeshInstance3D).scale = Vector3(1.0, PhysicsBalance.TIRE_FLAT_SQUASH, 1.0)
+	v.wheel_views[idx].squash(PhysicsBalance.TIRE_FLAT_SQUASH)
 	v.wheels[idx].suspension_stiffness *= 0.78
 	Sfx.play_at("thud", v.wheels[idx].global_position, 3.0)
 	Events.send("tire_burst", {"vehicle": v, "wheel": idx, "pos": v.wheels[idx].global_position})
@@ -268,7 +404,7 @@ static func fx_mesh(kind: String) -> Mesh:
 
 
 static func warm_meshes() -> Array:
-	return [fx_mesh("flame"), fx_mesh("smoke"), fx_mesh("spark"), fx_mesh("chunk")]
+	return [fx_mesh("flame"), fx_mesh("smoke"), fx_mesh("spark"), fx_mesh("chunk"), crumb_mesh(), pile_mesh()]
 
 
 static func _curve(pts: Array) -> Curve:
@@ -428,7 +564,7 @@ static func explode(v: Vehicle) -> void:
 	char_car(v)
 	for i in v.wheels.size():                         # Reifen sind weg, das Wrack liegt tief
 		v.wheel_flat[i] = true
-		(v._wheel_mi[i] as MeshInstance3D).scale = Vector3(0.9, PhysicsBalance.TIRE_FLAT_SQUASH, 0.9)
+		v.wheel_views[i].squash(PhysicsBalance.TIRE_FLAT_SQUASH, 0.9)
 	for kind in ["bumper_f", "door_l", "door_r"]:
 		if not v.lost_parts.has(kind):
 			var part := drop_part(v, kind, 18.0)
