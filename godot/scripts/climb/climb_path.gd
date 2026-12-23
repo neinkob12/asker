@@ -69,7 +69,7 @@ func _plan_up(h: float, to_edge: float, y1: float, v0: float, slow: float) -> vo
 		_feet = [[0.0, 0.0], [0.2, 0.0], [0.62, h * 0.9], [0.78, h + 0.02], [1.0, y1]]
 		var lock := maxf(h + 0.72, EYE - 0.22)                 # Arme durchgedrückt, Hüfte an der Kante
 		_eye = [[0.0, EYE], [0.2, EYE - 0.24], [0.5, lock], [0.68, maxf(h + 0.95, lock + 0.05)], [0.9, h + EYE - 0.07], [1.0, y1 + EYE]]
-		_nod = [[0.0, 0.0], [0.2, 0.9], [0.5, 1.0], [0.72, 0.55], [1.0, 0.0]]
+		_nod = [[0.0, 0.0], [0.28, 0.95], [0.5, 1.0], [0.74, 0.55], [1.0, 0.0]]
 		_roll = [[0.0, 0.0], [0.2, -0.25], [0.52, 1.0], [0.74, -0.7], [1.0, 0.0]]
 	else:
 		time = (B.HIGH_TIME + B.HIGH_TIME_PER_M * (h - 1.8)) * slow
