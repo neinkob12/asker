@@ -457,7 +457,7 @@ func s_tram_ped() -> void:
 	# Wartende Fahrgäste am Bahnsteig nehmen sonst der Bahn den Passanten weg (sie hält schon vor dem ersten): sie gehen für den Test
 	for other in get_nodes_in_group("pedestrians"):
 		var o3 := other as Node3D
-		if o3 != null and o3.global_position.distance_to(sp) < 45.0:
+		if o3 != null and o3.global_position.distance_to(sp) < 90.0:
 			o3.queue_free()
 	await frames(3)
 	var ped = spawn_ped(Vector3(sp.x, sp.y + 0.1, sp.z))
