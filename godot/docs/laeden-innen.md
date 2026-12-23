@@ -69,3 +69,21 @@ return {…, "counter": reg, …}
 Die Platte der Theke liegt auf 1,0 m (`ShopModels.TOP`).
 
 Ansehen: `tools/shot_shops.gd -- --aus=<Ordner> --modelle=kasse,hocker` (Einzelteile) oder `--raeume=doener --blicke=tuer,links,kasse` (Aufruf im Kopf der Datei).
+
+## Boden, Wände, Decke
+
+`m.shell(root, w, d, h, style, rng)` statt `RoomKit.shell` (Shader `shop_shell.gdshader`): echte Fliesen, Dielen, Putz, Kunststein und Deckenplatten in Metern, mit Laufspur
+von der Tür zur Theke, Schmutz in den Ecken und Flecken an der Decke (Stärke über `m.worn`, vorher setzen). `style` hat `floor`, `wall`, `ceil` (`art` 0 Putz, 1 Fliesen,
+2 Dielen, 3 Kunststein, 4 Deckenplatten; `farbe1`, `farbe2`, `fuge`, `mass`, an der Wand `sockel_art`, `sockel_h`, `sockel1` …), `trim` und `weg`. Beispiele: `kinds/doener.gd`, `kneipe.gd`.
+Jeder Raum würfelt über `rng` mindestens drei Farbstimmungen, damit zwei Läden derselben Art verschieden aussehen.
+
+## Nichts darf schweben
+
+Rückmeldung des Spielers vom 23.12.2026: Ständer ohne Kontakt, Kabel, die nichts berühren, Balken in der Luft. Dafür gibt es zwei Prüfungen, beide nach jeder Änderung an Modell oder Raum:
+
+- `cd tools && python3 check_shop_joints.py essen|handel [modell …]` zerlegt jedes Modell in Einzelteile und meldet, was nichts berührt (ab 1,6 mm Luft), mit Lage und Lücke.
+  Unveränderte Modelle kommen aus einem Zwischenspeicher; der erste Lauf dauert Minuten.
+- `tools/check_shop_models.gd [-- --raeume=a,b]` (headless, Sekunden): Maße bekannter Dinge, Dreiecke je Modell (8.000, ganze Möbel ab 0,9 m mit Ware 13.000) und Raum (260.000), höchstens 14 Lampen,
+  und für jedes aufgestellte Stück: Steht es auf dem Boden, liegt es auf etwas, hängt es an Wand oder Decke?
+
+Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite). Neue Modelle deshalb immer auch von der Seite und von unten ansehen (`shot_shops.gd --modelle=… --x=1.4 --y=-0.3`).

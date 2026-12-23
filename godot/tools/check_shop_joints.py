@@ -5,14 +5,20 @@ Teil hängen oder auf dem Boden stehen (bei `ground`). Was übrig bleibt, wird m
 
   python3 tools/check_shop_joints.py [essen|handel] [modell …]
 """
+import hashlib
 import importlib
 import multiprocessing
+import os
+import pickle
 import sys
+import tempfile
 
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+CACHE = os.path.join(tempfile.gettempdir(), "laden_fugen")
+RULES = open(__file__, "rb").read()
 TOL = 0.0016            # so viel Luft (m) sieht niemand
 
 
@@ -144,11 +150,31 @@ def _inside(pt, t):
     return bool(_cut(np.tile(pt, (len(t), 1)), np.tile(far, (len(t), 1)), t).sum() % 2)
 
 
+def cached(p):
+    """Unveränderte Modelle nicht noch einmal rechnen (Zwischenspeicher im Temp-Ordner, Schlüssel = Netz und dieses Skript)."""
+    h = hashlib.sha1(RULES)
+    h.update(str(p.ground).encode())
+    for items in p.parts.values():
+        for it in items:
+            h.update(np.round(np.asarray(it[0], float), 6).tobytes())
+            h.update(np.asarray(it[2]).tobytes())
+    f = os.path.join(CACHE, h.hexdigest())
+    if os.path.exists(f):
+        with open(f, "rb") as q:
+            return pickle.load(q)
+    out = loose(p)
+    os.makedirs(CACHE, exist_ok=True)
+    with open(f + ".%d" % os.getpid(), "wb") as q:
+        pickle.dump(out, q)
+    os.replace(f + ".%d" % os.getpid(), f)
+    return out
+
+
 def job(a):
     mod, k = a
     fn = getattr(MODS[mod], "BUILD", None) or MODS[mod].ALL
     p = fn[k]()
-    return [(q.name, loose(q)) for q in (p if isinstance(p, (list, tuple)) else [p])]
+    return [(q.name, cached(q)) for q in (p if isinstance(p, (list, tuple)) else [p])]
 
 
 MODS = {}

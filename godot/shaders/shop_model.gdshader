@@ -91,7 +91,7 @@ void fragment() {
 		c *= 1.0 - 0.16 * clamp(finger, 0.0, 1.0);
 		// Schmutz und Fett: große Flecken, wo das Modell es vorsieht
 		float fein = fett > 0.1 ? spuren_an(v_ort, v_wand, 0.31).b : s.b;
-		float dreck = smoothstep(0.62, 0.0, s.b * 0.6 + fein * 0.4) * spuren * (0.08 + fett * 0.8) * nah;
+		float dreck = smoothstep(0.62, 0.0, s.b * 0.6 + fein * 0.4) * spuren * (0.07 + fett * 0.36) * nah;
 		c = mix(c, c * vec3(0.55, 0.43, 0.29), clamp(dreck, 0.0, 0.85));
 		rau = mix(rau, 0.35, clamp(dreck, 0.0, 1.0) * fett * 0.8);
 	}

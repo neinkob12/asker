@@ -87,7 +87,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("plakat_0%d" % (2 + v), Vector3(w * 0.5 - 0.01, 1.85, 2.2), -PI * 0.5)
 	m.put("uhr_1", Vector3(w * 0.5 - 0.01, 2.35, 1.3), -PI * 0.5)
 	m.put("feuerloescher", Vector3(w * 0.5 - 0.02, 0.9, 1.25), -PI * 0.5)
-	RoomProps.title_sign(root, b, title, Vector3(w * 0.5 - 0.05, 2.45, 0.35), accent, 1.7, -PI * 0.5)
+	RetailProps.title(root, m, title, Vector3(w * 0.5 - 0.01, 2.45, 0.35), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "blech", -PI * 0.5, 1.7)
 	# Licht
 	m.lamp(root, "lampe_roehre", Vector3(-1.2, h - 0.01, -2.3), Color(1.0, 0.92, 0.78), 1.0, 5.5)
 	m.lamp(root, "lampe_roehre", Vector3(1.4, h - 0.01, -2.3), Color(1.0, 0.92, 0.78), 0.0)
