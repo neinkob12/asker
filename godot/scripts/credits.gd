@@ -6,6 +6,8 @@ extends RefCounted
 
 const CC_BY := ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]
 const CC0 := ["CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"]
+const CC_BY_SA := ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.de"]
+const DL_ZERO := ["Datenlizenz Deutschland Zero 2.0", "https://www.govdata.de/dl-de/zero-2-0"]
 const OFL := ["SIL Open Font License 1.1", "https://openfontlicense.org/"]
 
 ## [Überschrift, Einträge]; Eintrag: what, by, use, src (Quelle), lic [Name, Link], must
@@ -27,6 +29,12 @@ const GROUPS := [
 			"src": "https://www.openstreetmap.org/copyright", "lic": ["Open Database License (ODbL) 1.0", "https://opendatacommons.org/licenses/odbl/1-0/"], "must": true},
 		{"what": "Overture Maps", "by": "Overture Maps Foundation", "use": "Aufbereitung der Kartendaten", "src": "https://overturemaps.org",
 			"lic": ["Quellen und Lizenzen", "https://docs.overturemaps.org/attribution/"], "must": true},
+		{"what": "Gebäudemodelle LoD2 und Gebäudereferenzen", "by": "Geobasis NRW", "use": "Traufhöhe, Firsthöhe und Dachform der Häuser, Hausnummern",
+			"src": "https://www.bezreg-koeln.nrw.de/geobasis-nrw", "lic": DL_ZERO, "must": false},
+		{"what": "Straßenfotos", "by": "die Mitwirkenden von Panoramax", "use": "nur angesehen: Vorlage für Häuser und Straßen, kein Bild steckt im Spiel",
+			"src": "https://panoramax.fr", "lic": CC_BY_SA, "must": true},
+		{"what": "Hausfotos aus Köln-Neustadt-Süd (Wikimedia Commons)", "by": "GeorgDerReisende", "use": "nur angesehen: Farbe, Material und Aufbau einzelner Häuser, kein Bild steckt im Spiel",
+			"src": "https://commons.wikimedia.org/wiki/User:GeorgDerReisende", "lic": CC_BY_SA, "must": true},
 	]],
 	["Schrift", [
 		{"what": "Barlow", "by": "The Barlow Project Authors", "use": "Schrift aller Anzeigen, unverändert", "src": "https://github.com/jpt/barlow", "lic": OFL, "must": true},

@@ -642,6 +642,10 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66 (Godot: Häuser nach Fotos und amtlichen Maßen, 23.12.2026, `docs/auftraege/66-godot-strassenfotos.md`, `godot/docs/strassenfotos.md`): Freie Quellen statt Google (Geobasis NRW LoD2, OSM, Panoramax,
+Wikimedia Commons). `photo_index.py` (wo gibt es Fotos, für jeden Ausschnitt), `house_facts.py` und `street_facts.py` schreiben Steckbriefe nach `tools/kiez/`, jede Angabe mit Sicherheit und Quelle; auf Fotos Gesehenes kommt von
+Hand in `suedstadt-gesehen.json`. `house_known.py` baut danach, **bisher nur die Probe** (`STREETS`, 89 Häuser an Merowinger- und Bonner Straße; `None` = ganze Karte, erst nach dem Ja des Spielers). Dafür genügt
+`build_facades.py --alles` und `--import`. **Fotos nur ansehen, nie ins Repo, nie als Textur;** Läden, Namen und Werbung bleiben erfunden. Hausnummern an Koordinaten prüfen: Auf Fotos verwechselt man leicht die Nachbarn.
 
 ## Architektur in Kürze
 

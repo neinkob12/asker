@@ -46,6 +46,18 @@ const VIEWS := {
 	"nah": [Vector3(-103.0, 1.65, 169.6), Vector3(-99.8, 2.2, 166.9)],                # zwei Meter vor der Wand
 	"hof": [Vector3(-60.0, 24.0, 150.0), Vector3(-90.0, 4.0, 120.0)],                 # Rückseiten und Brandwände von oben
 	"hofost": [Vector3(225.0, 24.0, 110.0), Vector3(190.0, 4.0, 85.0)],
+	# Auftrag 66: Häuser nach Fotos und amtlichen Maßen (docs/strassenfotos.md)
+	"foto20": [Vector3(-195.4, 1.65, 160.2), Vector3(-200.0, 8.6, 146.0)],              # Merowingerstraße 20 und 18 von gegenüber
+	"foto22": [Vector3(-223.5, 1.65, 167.6), Vector3(-205.0, 8.4, 148.5)],              # Merowingerstraße 24, 22, 20, 18
+	"foto50": [Vector3(-324.5, 1.65, 204.0), Vector3(-336.0, 8.2, 188.0)],              # Merowingerstraße 50, 48, 46
+	"foto33": [Vector3(-140.5, 1.65, 137.5), Vector3(-152.0, 7.2, 153.0)],              # Merowingerstraße 33, Ecke Elsaßstraße
+	"foto12": [Vector3(-130.5, 1.65, 136.5), Vector3(-141.5, 8.4, 125.5)],              # Merowingerstraße 14, 12, 10
+	"foto29": [Vector3(-119.0, 1.65, 123.5), Vector3(-113.0, 8.2, 139.0)],              # Merowingerstraße 31, 29, 27
+	"foto26": [Vector3(-240.0, 1.65, 172.5), Vector3(-223.0, 8.2, 153.0)],              # Merowingerstraße 28, 26, 24, 22
+	"merozeile": [Vector3(-160.0, 1.7, 143.5), Vector3(-230.0, 9.0, 163.0)],
+	"bonnerzeile": [Vector3(13.0, 1.7, 122.0), Vector3(8.0, 9.0, 190.0)],
+	"bonnersued": [Vector3(38.0, 1.7, 256.0), Vector3(36.0, 9.0, 320.0)],
+	"probedach": [Vector3(-150.0, 50.0, 215.0), Vector3(-215.0, 5.0, 150.0)],
 	"dachost": [Vector3(420.0, 45.0, 170.0), Vector3(560.0, 0.0, 30.0)],
 }
 const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"], "nachtregen": [22.5, "rain"]}

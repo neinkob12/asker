@@ -909,11 +909,12 @@ def plan_house(item, part, index, houses, number):
 
 def add_mansard(roof_b, h, instances):
     """Steile Dachfläche zwischen Traufe und dem nach innen versetzten Umriss, Gauben über den Straßenwänden. Gibt die Höhe oben zurück."""
-    low, high = h.eave + 0.05, h.eave + 0.05 + MANSARD_RISE
+    low, high = h.eave + 0.05, h.eave + 0.05 + getattr(h, "mansard_rise", MANSARD_RISE)
+    inset = getattr(h, "mansard_inset", MANSARD_INSET)      # beides nur bei Häusern mit Steckbrief (house_known.py)
     outer = h.part.exterior
     for piece in polygons(h.part.difference(h.mansard)):
         verts, idx = triangulate(piece)
-        pos = np.array([world(x, y, low if outer.distance(Point(x, y)) < MANSARD_INSET * 0.5 else high) for x, y in verts], np.float32)
+        pos = np.array([world(x, y, low if outer.distance(Point(x, y)) < inset * 0.5 else high) for x, y in verts], np.float32)
         for t in idx.reshape(-1, 3):
             a, b, c = pos[t]
             n = np.cross(b - a, c - a)
