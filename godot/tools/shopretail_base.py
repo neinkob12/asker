@@ -578,7 +578,7 @@ def gondel(name, h, n, tief=0.42, farbe="#e6e4dc"):
         p.b("matt", 0, 0.28 + i * 0.1, 0.0214, w - 0.10, 0.004, 0.0004, mix(farbe, "#000000", 0.35), n=0)
     for s in (-1, 1):
         p.b("altblech", s * (w / 2 - 0.012), 0.15, 0.022, 0.024, h - 0.15, 0.030, mix(farbe, "#000000", 0.12), bevel=0.003)
-        for i in range(int(h / 0.12)):
+        for i in range(int((h - 0.24) / 0.12)):
             p.b("matt", s * (w / 2 - 0.012), 0.22 + i * 0.12, 0.0373, 0.005, 0.03, 0.0004, "#1f2224", n=0)
     p.marks["boden0"] = (0, 0.172, tief / 2)
     gap = (h - 0.17) / n
@@ -839,6 +839,30 @@ def kleinkram():
     return out
 
 
+def ladenschilder():
+    """Schild mit dem Namen des Ladens über der Theke (die Schrift setzt der Raum): Mitte im Ursprung, 2,2 x 0,46 m, Fläche färbbar."""
+    out = []
+    p = wall("ladenschild_holz", worn=0.8, ao=0.08)                               # lackiertes Brett in profiliertem Holzrahmen
+    p.tint = True
+    p.box("lackholz", (0, 0, 0.012), (2.12, 0.40, 0.020), "#e0e0e0", bevel=0)
+    p.tint = False
+    for s in (-1, 1):
+        p.box("nussbaum", (0, s * 0.215, 0.018), (2.20, 0.040, 0.034), "#6a4326", bevel=0.008, n=2)
+        p.box("nussbaum", (s * 1.08, 0, 0.018), (0.040, 0.40, 0.034), "#6a4326", bevel=0.008, n=2)
+        p.box("messing", (0, s * 0.178, 0.0232), (2.02, 0.005, 0.002), "#c09a4a", bevel=0, n=0)
+        p.box("messing", (s * 1.008, 0, 0.0232), (0.005, 0.356, 0.002), "#c09a4a", bevel=0, n=0)
+    out.append(p)
+    p = wall("ladenschild_blech", worn=0.6, ao=0.08)                              # gekantetes Blech auf Abstandshaltern
+    p.tint = True
+    p.box("blech", (0, 0, 0.034), (2.20, 0.42, 0.028), "#e4e4e4", bevel=0.007, n=2)
+    p.tint = False
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.lathe("stahl", [(0.0, 0.0), (0.012, 0.0), (0.012, 0.052), (0.008, 0.055), (0, 0.055)], "#b8bcc0", at=(sx * 1.05, sy * 0.165, 0), turn=rot(0, 90, 0), seg=12)
+    out.append(p)
+    return out
+
+
 ALL = [
     lambda: leuchttafel("tafel_doener", ["menu_doener0", "menu_doener1", "menu_doener2"]),
     lambda: leuchttafel("tafel_imbiss", ["menu_imbiss0", "menu_imbiss1", "menu_doener2"]),
@@ -862,5 +886,5 @@ ALL = [
              regal_holz("regal_hell", 1.0, 1.9, 5, farbe=OAK, mat="eiche", krone=False), regal_holz("regal_hell_halb", 1.0, 1.05, 3, farbe=OAK, mat="eiche", krone=False)],
     regal_metall, lambda: [gondel("gondel", 1.5, 4), gondel("gondel_hoch", 2.1, 6), gondel("gondel_tief", 1.2, 3)],
     lambda: [wandbord("wandbord"), wandbord("wandbord_dunkel", farbe=WALNUT, mat="nussbaum"), wandbord("wandbord_kurz", w=0.6)],
-    pflanzen, kleinkram,
+    pflanzen, kleinkram, ladenschilder,
 ]

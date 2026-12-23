@@ -88,6 +88,17 @@ def spines():
         put("spine%02d" % i, a.out().rotate(-90, expand=True))                      # Kopf oben, liest sich von oben nach unten
 
 
+def seiten():
+    """Schnitt eines Buchblocks: feine, ungleiche Linien längs."""
+    r = random.Random(77)
+    a = Art(256, 96, "#e9dcbd", 3)
+    y = 0.0
+    while y < 96:
+        a.rect(0, y, 256, y + r.uniform(0.5, 1.4), mix("#e9dcbd", r.choice(["#b39c6c", "#cdbb90", "#fbf4e0", "#9a8458"]), r.uniform(0.3, 0.8)))
+        y += r.uniform(1.4, 3.2)
+    put("seiten", a)
+
+
 def covers():
     for i in range(28):
         r = random.Random(3000 + i)
@@ -568,7 +579,7 @@ def screens():
     for i in range(6):
         a = Art(120, 250, "#000000", i)
         landscape(a, (0, 0, 120, 250), ["berge", "meer", "nacht", "wueste", "wald", "rhein"][i], i + 30)
-        a.text(60, 48, ["9:41", "10:08", "23:15", "14:20", "7:30", "18:55"][i], "m", 40, "#ffffff", "mm")
+        a.text(60, 48, ["9:36", "10:08", "23:15", "14:20", "7:30", "18:55"][i], "m", 40, "#ffffff", "mm")
         for q in range(8):
             a.rect(12 + q % 4 * 26, 150 + q // 4 * 28 if q < 4 else 212, 30 + q % 4 * 26, 168 + q // 4 * 28 if q < 4 else 230, ["#e8503a", "#3a9ae8", "#48b858", "#f0b030", "#9a5ae0", "#e85a9a", "#30b8b0", "#888c94"][q], 5)
         put("handy%d" % i, a)
@@ -703,7 +714,7 @@ def signs():
 
 # ------------------------------------------------------------------------------------------------ Bogen
 
-ALL = [spines, covers, papers, packs, boards, posters, screens, signs]
+ALL = [spines, seiten, covers, papers, packs, boards, posters, screens, signs]
 
 
 if __name__ == "__main__":
