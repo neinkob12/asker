@@ -31,7 +31,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var cz := -0.5
 	var top := ShopModels.TOP
 	# Theke
-	m.counter(Vector3(-0.2, 0.0, cz), 2.4, "holz", lead, "nuss")
+	m.counter(Vector3(-0.2, 0.0, cz), 2.4, "holz", lead.lightened(0.22), "nuss")
 	var reg := Vector3(0.2, top, cz)                       # links davon steht der Mitarbeiter, vor ihm bleibt die Platte frei
 	m.register(reg, 0.0, 1.0)
 	m.put("feuerzeug_box", Vector3(0.8, top, cz + 0.2), -0.12)
@@ -46,7 +46,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("tabakregal", Vector3(tx, 1.0, back))
 	for q in 2:
 		m.put("kiste_bier" if q == 0 else "kiste_mate", Vector3(tx - 0.24 + q * 0.46, 0.0, back + 0.19), rng.randf_range(-0.06, 0.06), {"solid": true})
-	m.put("kiste_bier", Vector3(tx + 0.22, 0.2405, back + 0.19), 0.05)                 # im Rand der unteren Kiste
+	m.put("kiste_bier", Vector3(tx + 0.22, 0.2262, back + 0.19), 0.05)                 # im Rand der unteren Kiste
 	var spirits: Array = [["reihe_schnaps", "reihe_schnaps_b", "reihe_wein"], ["reihe_wein_b", "reihe_wein", "reihe_schnaps"], ["reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
 		["reihe_keks", "reihe_packungen", "reihe_suppe"], ["reihe_wasser", "reihe_mate", "reihe_limo"]]
 	for s: float in [-1.0, 1.0]:
@@ -79,6 +79,9 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.8, 0.62), PI * 0.5, {"roll": 0.05})
 	else:
 		m.put("pinnwand", Vector3(right - 0.004, 1.9, 1.0), -PI * 0.5)
+		m.put("plakat_08", Vector3(left + 0.004, 1.85, 0.1), PI * 0.5, {"roll": 0.02})
+		m.put("plakat_%02d" % [9, 10, 7][v], Vector3(left + 0.004, 1.8, 0.72), PI * 0.5, {"roll": -0.03})
+		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.6, -0.42), PI * 0.5, {"roll": 0.07})
 		m.put("kalender", Vector3(left + 0.004, 1.9, -0.95), PI * 0.5)
 	for i in 2:
 		m.put("aufkleber_%d" % ((i * 2 + v) % 6), Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})

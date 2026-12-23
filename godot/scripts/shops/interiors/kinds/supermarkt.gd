@@ -7,7 +7,7 @@ extends RefCounted
 const DRY := [["reihe_packungen", "reihe_muesli", "reihe_suppe", "reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
 	["reihe_chips", "reihe_keks", "reihe_chips_b", "reihe_muesli", "reihe_brot"],
 	["reihe_saft", "reihe_wasser", "reihe_wein", "reihe_wein_b", "reihe_limo", "reihe_mate", "reihe_dosen_c"]]
-const STACK := ["reihe_joghurt", "reihe_kaese", "reihe_wurst", "reihe_eier", "reihe_dosen", "reihe_dosen_b", "reihe_dosen_c"]   # vorn oben eben
+const STACK := ["reihe_joghurt", "reihe_ayran", "reihe_kaese", "reihe_wurst", "reihe_eier", "reihe_dosen", "reihe_dosen_b", "reihe_dosen_c"]   # vorn oben eben
 const COLD := [["reihe_milch", "reihe_saft", "reihe_eier"], ["reihe_joghurt", "reihe_milch", "reihe_ayran", "reihe_saft"], ["reihe_limo", "reihe_joghurt", "reihe_saft", "reihe_ayran"],
 	["reihe_wurst", "reihe_milch", "reihe_kaese", "reihe_joghurt"], ["reihe_joghurt", "reihe_wurst", "reihe_saft", "reihe_kaese"]]
 
@@ -23,6 +23,7 @@ static func shelf_row(m: ShopModels, goods: Array, at: Vector3, width: float, de
 	# Aus ein paar Zusammenstellungen die, die das Fach am besten füllt; der Rest verteilt sich als Luft zwischen den Bündeln
 	var best: Array = []
 	var best_len := 0.0
+	var best_points := 0.0
 	for t in 6:
 		var pick: Array = []
 		var used := 0.0
@@ -40,9 +41,14 @@ static func shelf_row(m: ShopModels, goods: Array, at: Vector3, width: float, de
 			twice += 1
 			if twice % 2 == 0 or need > 0.42:                   # breite Bündel nur einmal, sonst steht ein ganzes Fach voll mit einer Sorte
 				k += 1
-		if used > best_len:
+		var kinds := {}
+		for key: String in pick:
+			kinds[key] = true
+		var points := used + 0.14 * kinds.size()                 # lieber drei Sorten mit etwas Luft als ein Fach voll mit einer
+		if points > best_points:
 			best = pick
 			best_len = used
+			best_points = points
 	var air := maxf(width - best_len, 0.0) / float(best.size())
 	var x := -width * 0.5 + air * 0.5
 	for key: String in best:
@@ -184,8 +190,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for x: float in [-3.05, -0.2, 2.75]:
 		for i in 6:
 			m.put("lampe_roehre", Vector3(x, h - 0.01, -3.15 + i * 1.245), PI * 0.5, {"shadow": false})
-	for at: Vector3 in [Vector3(-0.2, h - 0.35, -2.4), Vector3(-2.2, h - 0.35, 1.7), Vector3(2.6, h - 0.35, 0.6)]:
-		RoomKit.lamp(root, at, cool, 2.9, 9.5)
+	for at: Vector3 in [Vector3(-0.2, h - 0.8, -2.3), Vector3(-2.2, h - 0.8, 2.1), Vector3(2.6, h - 0.8, 0.4)]:
+		RoomKit.lamp(root, at, cool, 2.3, 9.5)
 	m.lamp(root, "lampe_schirm", Vector3(1.66, h, 1.95), Color(1.0, 0.76, 0.46), 1.3, 4.2, {"tint": lead})
 	m.commit(root)
 	b.commit(root)

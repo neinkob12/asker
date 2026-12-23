@@ -44,7 +44,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var cz := -1.1
 	var top := ShopModels.TOP
 	# Theke mit allem, was klein und teuer ist
-	m.counter(Vector3(-0.3, 0.0, cz), 2.4, "lack", lead, "dunkel")
+	m.counter(Vector3(-0.3, 0.0, cz), 2.4, "lack", lead.lightened(0.12), "nuss")
 	var reg := Vector3(0.05, top, cz)                       # links davon steht der Mitarbeiter, vor ihm bleibt die Platte frei
 	m.register(reg, 0.0, 1.0)
 	m.put("riegel_reihe", Vector3(0.66, top, cz + 0.17), 0.03)
@@ -59,7 +59,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("tabakregal", Vector3(-0.3, 1.0, back))
 	m.put("kiste_mate", Vector3(-0.54, 0, back + 0.17), 0.05, {"solid": true})
 	m.put("kiste_bier", Vector3(-0.08, 0, back + 0.17), -0.04, {"solid": true})
-	m.put("kiste_bier", Vector3(-0.09, 0.2405, back + 0.17), 0.06)
+	m.put("kiste_bier", Vector3(-0.09, 0.2262, back + 0.17), 0.06)
 	var bar: Array = [["reihe_schnaps", "reihe_schnaps_b"], ["reihe_schnaps_b", "reihe_wein"], ["reihe_wein", "reihe_wein_b"], ["reihe_mate", "reihe_limo"], ["reihe_wasser", "reihe_saft"]]
 	for x: float in [-1.34, 0.72]:
 		RoomSupermarkt.stocked(m, "regal_holz", Vector3(x, 0, back + 0.002), 0.0, bar, rng)
