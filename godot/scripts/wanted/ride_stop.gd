@@ -300,7 +300,8 @@ func _tick_op(delta: float) -> void:
 			var inside := false
 			for c in _cops:
 				inside = inside or c["mode"] == "in"
-			if (not inside and _clock - _phase_at > B.RIDE_BOARD_WAIT) or _clock - _op_at > B.RIDE_OP_MAX:
+			var wait: float = B.RIDE_BOARD_WAIT_TRAM if _v.kind == "tram" else B.RIDE_BOARD_WAIT
+			if (not inside and _clock - _phase_at > wait) or _clock - _op_at > B.RIDE_OP_MAX:
 				_give_up()
 		"lead":
 			_hold_open()
@@ -427,7 +428,8 @@ func _tick_cops(delta: float) -> void:
 			_walk_inside(c, o, i, delta)
 
 
-## Draußen zur Tür. Bahnsteige liegen nicht im Navigationsnetz: Auf den letzten Metern (oder wenn er feststeckt) geht er geradeaus.
+## Draußen zur Tür. Auf den letzten Metern geht er geradeaus, aber erst, wenn er auf der Höhe der Tür steht: Auf den Bahnsteig (0,60 m)
+## führt der Weg im Navigationsnetz über Rampe oder Stufen.
 func _walk_to_door(c: Dictionary, o: Pedestrian, i: int, delta: float) -> void:
 	var side := float(_v.door_side)
 	var z := float(_v.lay["doors"][_door])
@@ -436,12 +438,15 @@ func _walk_to_door(c: Dictionary, o: Pedestrian, i: int, delta: float) -> void:
 	c["still"] = float(c["still"]) + delta if o.global_position.distance_to(c["last"]) < 0.4 * delta else 0.0
 	c["last"] = o.global_position
 	var free: bool = i == 0 or _cops[0]["mode"] != "walk" or d > 2.2
-	if (d < 0.8 or (d < 2.6 and float(c["still"]) > 1.5)) and free and _held():
+	# hinter dem Bahnsteig auf der Straße: die Kante hoch (0,60 m), statt außen herum zur Rampe
+	var below: bool = _v.kind == "tram" and d < 3.6 and _ground(at) - o.global_position.y > 0.25 and _v.to_lane(o.global_position, _v.phys).x * side > 0.0
+	if (d < 0.8 or below or (d < 2.6 and float(c["still"]) > 1.5)) and free and _held():
 		_go_in(c, o)
 		return
 	if _clock >= float(c["go"]):
 		c["go"] = _clock + 0.6
-		if d < 7.0:
+		var level: bool = absf(o.global_position.y - _ground(at)) < 0.25
+		if d < 7.0 and (level or below or _v.kind == "bus"):
 			o.walk_path(PackedVector3Array([at]), Balance.COP_CHASE_SPEED * 0.8)
 		else:
 			o.go_to(NavPoints.closest_any((w._patrol() as Patrol).nav_map, at), Balance.COP_CHASE_SPEED)
@@ -451,7 +456,8 @@ func _go_in(c: Dictionary, o: Pedestrian) -> void:
 	c["mode"] = "in"
 	c["lp"] = _v.to_lane(o.global_position, _v.phys)
 	c["yaw"] = o.look_yaw
-	c["path"] = [Vector3(0.0, 0.0, float(_v.lay["doors"][_door]))]
+	var z := float(_v.lay["doors"][_door])
+	c["path"] = [Vector3(float(_v.door_side) * (float(_v.lay["hw"]) + 0.55), 0.0, z), Vector3(0.0, 0.0, z)]
 	o.stand_still(false)
 	o._clear_act()
 	o.model.position = Vector3.ZERO
