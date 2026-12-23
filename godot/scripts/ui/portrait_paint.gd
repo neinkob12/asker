@@ -9,9 +9,6 @@ const C := Vector2(100, 92)
 const LINE := Color(0.12, 0.06, 0.1)
 const RIM := Color(1.0, 0.62, 0.36)                     # Abendlicht von links
 const SHADE := Color(0.66, 0.55, 0.72)                  # Schatten: dunkler und kühler
-## Hintergrund je Stimmung (oben, unten)
-const BACK := [[Color(0.62, 0.1, 0.2), Color(0.24, 0.05, 0.16)], [Color(0.72, 0.3, 0.24), Color(0.28, 0.1, 0.24)], [Color(0.45, 0.3, 0.62), Color(0.18, 0.11, 0.32)],
-	[Color(0.95, 0.47, 0.42), Color(0.42, 0.18, 0.48)], [Color(1.0, 0.62, 0.36), Color(0.78, 0.25, 0.5)]]
 ## je Stimmung: Braue innen (+ tief), Braue außen, Auge offen, Unterlid, Mundwinkel (+ hoch), Mund offen, Mundbreite, Kopf neigen
 const MOODS := [[6.5, -3.0, 0.72, 0.28, -5.5, 0.55, 0.92, 0.03], [3.2, -0.5, 0.8, 0.12, -3.2, 0.0, 0.95, 0.015], [0.0, 0.0, 0.95, 0.0, 0.3, 0.0, 1.0, 0.0],
 	[-1.2, 0.6, 0.95, 0.14, 4.4, 0.0, 1.12, -0.02], [-2.6, 1.5, 0.86, 0.34, 7.0, 0.85, 1.22, -0.045]]
@@ -86,8 +83,9 @@ static func paint(ci: CanvasItem, look: Dictionary, mood := 2.0, blink := 0.0, t
 static func background(ci: CanvasItem, mood: float, r: Rect2) -> void:
 	var a := clampi(floori(mood), 0, 4)
 	var b := mini(a + 1, 4)
-	var top: Color = (BACK[a][0] as Color).lerp(BACK[b][0], mood - a)
-	var low: Color = (BACK[a][1] as Color).lerp(BACK[b][1], mood - a)
+	var back := UiStyle.MOOD_BACK
+	var top: Color = (back[a][0] as Color).lerp(back[b][0], mood - a)
+	var low: Color = (back[a][1] as Color).lerp(back[b][1], mood - a)
 	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([top, top, low, low]))
 	# schräge Lichtbahnen
 	for i in 3:

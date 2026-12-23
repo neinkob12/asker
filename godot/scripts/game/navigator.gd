@@ -59,7 +59,7 @@ func clear_waypoint() -> void:
 
 
 func color() -> Color:
-	return UiStyle.PINK if kind == "waypoint" else UiStyle.MISSION
+	return UiStyle.ROUTE if kind == "waypoint" else UiStyle.MISSION
 
 
 func _goal(me: Vector2) -> Dictionary:

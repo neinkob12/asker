@@ -1,12 +1,13 @@
 class_name Glass
 extends RefCounted
 ## Bausteine für Fenster und Knöpfe (Menüs, Läden, Testmenü …). Seit Auftrag 56 (Strang hud) im Stil der neuen Anzeige: kantige Flächen
-## in Nachtviolett mit einer Linie in der Akzentfarbe, Knöpfe mit einer feinen Linie, die beim Zeigen hell werden, Schrift Barlow. Der Name „Glas“ ist
+## im Dunkelton mit einer Linie in der Akzentfarbe, Knöpfe mit einer feinen Linie, die beim Zeigen hell werden, Schrift Barlow. Der Name „Glas“ ist
 ## geblieben, weil viele Teile ihn nutzen. Farben und Schriften kommen aus `UiStyle` (scripts/ui/ui_style.gd).
 
-const BG := Color(0.055, 0.035, 0.085, 0.66)
-const BG_STRONG := Color(0.055, 0.035, 0.085, 0.94)
 const EDGE := Color(1, 1, 1, 0.12)
+# Alles aus `UiStyle`, hier nur unter den alten Namen
+const BG := Color(UiStyle.INK, 0.66)
+const BG_STRONG := Color(UiStyle.INK, 0.94)
 const TEXT := UiStyle.WHITE
 const DIM := UiStyle.DIM
 const MONEY_DIRTY := UiStyle.DIRTY
@@ -14,7 +15,7 @@ const MONEY_CLEAN := UiStyle.CLEAN
 const GOODS := UiStyle.GOODS
 const JOINT := UiStyle.JOINT
 const DANGER := UiStyle.DANGER
-const ACCENT := Color(0.55, 0.74, 1.0)
+const ACCENT := UiStyle.INFO
 
 
 ## Fläche ohne Rundung (`radius` bleibt als Angabe erhalten, zählt aber nicht mehr); starke Flächen (Fenster) tragen oben eine Linie.
@@ -24,7 +25,7 @@ static func style(color: Color = BG, _radius := 12, margin := 12) -> StyleBoxFla
 	s.set_corner_radius_all(0)
 	if color.a >= 0.8 and color.get_luminance() < 0.15:
 		s.border_width_top = 3
-		s.border_color = UiStyle.PINK
+		s.border_color = UiStyle.ACCENT
 		s.shadow_color = Color(0, 0, 0, 0.45)
 		s.shadow_size = 18
 	s.content_margin_left = margin
@@ -56,12 +57,12 @@ static func button(text: String, size := 17) -> Button:
 	b.add_theme_font_size_override("font_size", size + 1)
 	b.add_theme_color_override("font_color", TEXT)
 	b.add_theme_color_override("font_hover_color", UiStyle.INK)
-	b.add_theme_color_override("font_pressed_color", UiStyle.INK)
-	b.add_theme_color_override("font_hover_pressed_color", UiStyle.INK)
+	b.add_theme_color_override("font_pressed_color", UiStyle.on(UiStyle.FILL))
+	b.add_theme_color_override("font_hover_pressed_color", UiStyle.on(UiStyle.FILL))
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
 	b.add_theme_stylebox_override("normal", _button_rest())
 	b.add_theme_stylebox_override("hover", style(UiStyle.WHITE, 0, 14))
-	b.add_theme_stylebox_override("pressed", style(UiStyle.ORANGE, 0, 14))
+	b.add_theme_stylebox_override("pressed", style(UiStyle.FILL, 0, 14))
 	b.add_theme_stylebox_override("disabled", style(Color(1, 1, 1, 0.03), 0, 14))
 	b.custom_minimum_size = Vector2(0, 38)
 	return b

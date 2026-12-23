@@ -23,7 +23,7 @@ func _init(text: String, k: String, width: float) -> void:
 	add_theme_constant_override("separation", 10)
 	var mark := Mark.new(icon_for(text, k), UiStyle.KIND_COLORS.get(k, UiStyle.WHITE))
 	add_child(mark)
-	var l := UiStyle.text(text, 19, UiStyle.WHITE if k != "loss" else Color(1.0, 0.72, 0.68), UiStyle.F.BOLD)
+	var l := UiStyle.text(text, 19, UiStyle.WHITE if k != "loss" else UiStyle.LOSS, UiStyle.F.BOLD)
 	l.name = "Text"
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(minf(UiStyle.text_width(text, 19, UiStyle.F.BOLD) + 6.0, width - 40.0), 0)
@@ -52,7 +52,7 @@ class Message extends HBoxContainer:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_theme_constant_override("separation", 11)
 		if look.is_empty():
-			var m := Mark.new("phone", UiStyle.ORANGE)
+			var m := Mark.new("phone", UiStyle.SECOND)
 			m.custom_minimum_size = Vector2(34, 40)
 			m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			add_child(m)
@@ -65,7 +65,7 @@ class Message extends HBoxContainer:
 		var head := HBoxContainer.new()
 		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		head.add_theme_constant_override("separation", 8)
-		head.add_child(UiStyle.text(title, 18, UiStyle.ORANGE, UiStyle.F.BOLD))
+		head.add_child(UiStyle.text(title, 18, UiStyle.SECOND, UiStyle.F.BOLD))
 		var cap := Control.new()
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cap.custom_minimum_size = Vector2(20, 20)

@@ -79,7 +79,7 @@ func update_view(force := false) -> void:
 	if view.size != px:
 		view.size = px
 	var scale_px := float(px.x) / size.x
-	view.set_route(nav.line if nav != null else PackedVector2Array(), 5.0 / px_per_meter(), nav.color() if nav != null else UiStyle.PINK)
+	view.set_route(nav.line if nav != null else PackedVector2Array(), 5.0 / px_per_meter(), nav.color() if nav != null else UiStyle.ROUTE)
 	view.set_view(Vector2(p.x, p.z), px_per_meter() * scale_px, MapMath.map_rotation(yaw), Vector2(px) * PLAYER_AT)
 	draws += 1
 	queue_redraw()
@@ -195,8 +195,8 @@ func _draw_frame() -> void:
 	if wanted > 0:
 		# weiches Blaulicht: links blau, rechts rot, im Wechsel
 		var s := sin(_t * 7.0)
-		var blue := Color(0.15, 0.4, 1.0, 0.12 + 0.34 * maxf(s, 0.0))
-		var red := Color(1.0, 0.12, 0.16, 0.12 + 0.34 * maxf(-s, 0.0))
+		var blue := Color(UiStyle.LIGHT_BLUE, 0.12 + 0.34 * maxf(s, 0.0))
+		var red := Color(UiStyle.LIGHT_RED, 0.12 + 0.34 * maxf(-s, 0.0))
 		var w := size.x * 0.42
 		var c := CUT
 		draw_polygon(PackedVector2Array([Vector2(0, c), Vector2(c, 0), Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)]),

@@ -401,7 +401,7 @@ class AmmoView extends Control:
 		HudIcons.draw_weapon(self, weapon, Rect2(size.x - w, 0, w, size.y - 4), UiStyle.WHITE)
 
 
-## Ein Platz der Leiste: Ziffer und Silhouette, der gewählte hell mit einem Strich in den Abendfarben.
+## Ein Platz der Leiste: Ziffer und Silhouette, der gewählte hell mit einem Strich im Verlauf von Petrol zu Messing.
 class WeaponSlot extends Control:
 	var id := ""
 	var number := 0
@@ -424,7 +424,7 @@ class WeaponSlot extends Control:
 		if selected:
 			for i in 12:
 				var w := (size.x - 14.0) / 12.0
-				draw_rect(Rect2(12 + i * w, 39, w + 0.5, 3), UiStyle.sunset(i / 11.0))
+				draw_rect(Rect2(12 + i * w, 39, w + 0.5, 3), UiStyle.ramp(i / 11.0))
 
 
 ## Rote Bögen um die Bildmitte: aus welcher Richtung der Treffer kam.
