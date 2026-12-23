@@ -19,3 +19,15 @@ Regeln:
   und erfundenen Marken, keine Logos.
 - Raummaße, Türen und Gehwege im Raum gehören Auftrag 62 (`room_plan.gd`, `shop_room.gd`, `kit.gd`, `batch.gd`).
 - Bis zu drei Räume stehen gleichzeitig: wenige Materialien, gleiche Dinge gebündelt, ferne Stufen, Bau auf mehrere Bilder verteilt.
+
+## Materialien und Gebrauchsspuren (Nachtrag des Spielers)
+
+„Die Kasse soll aus Metall sein, der Rest Holz … überall ein bisschen Versehrung, dass man sieht, dass das nicht perfekt neu gebaut ist, sondern ein
+echtes Feeling hat. GTA 6 Vibes.“
+
+- Alles hat echte Materialien mit Farbe, Rauheit, Metall und Normalen: gebürstetes Metall, Holz mit Maserung, Kunststoff, Glas, Stoff, Leder, Fliesen, Papier. Nichts bleibt einfarbig.
+- Gebrauchsspuren dort, wo sie wirklich entstehen: blanke Griffe und Kanten, Kratzer auf der Theke, abgestoßene Ecken, Fingerabdrücke auf Glas, Fett und Ruß an Grill
+  und Fritteuse, Kalk, Kaffeeringe, vergilbter Kunststoff, Laufspuren am Boden, schiefe Aufkleber, Klebereste, ausgefranste Zettel, eine flackernde oder dunkle Röhre.
+- Je nach Laden verschieden stark: Kneipe, Döner, Späti, Waschsalon deutlich; Apotheke, Bank, Optiker nur leicht. Je Laden fest gewürfelt, nie überall gleich.
+- Die gemeinsame Textur (Materialien und Spuren, `assets/shops/`) und der Shader kommen von Session 1, Etiketten und Tafeln in den Bögen der jeweiligen Session.
+  Quellen: Poly Haven (CC0) wie in `docs/grafik.md`, sonst selbst gezeichnet.
