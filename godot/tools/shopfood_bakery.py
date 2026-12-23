@@ -487,7 +487,7 @@ def pretzel(p, c=(0, 0, 0), turn=None, n=44, sides=7, tone=1.0, salt=30, s=1.0):
     rng = seed(p.name + str(c) + "salz")
     for _ in range(salt):
         k = int(rng.integers(3, n - 3))
-        o = path[k] + up[k] * rr[k] * 0.80 + side[k] * rr[k] * rng.uniform(-0.45, 0.45)
+        o = path[k] + up[k] * rr[k] * 0.77 + side[k] * rr[k] * rng.uniform(-0.45, 0.45)
         r = rng.uniform(0.0011, 0.0019) * s
         pts = (np.array([(-r, 0, -r), (r, 0, -r * 0.8), (0, 0, r), (0, r * 1.7, 0)]) @ rot(rng.uniform(0, 360)).T + o) @ T.T + c
         m = pts.mean(axis=0)
@@ -754,7 +754,7 @@ def korb(p, w, d, h, liner="#e9e2d2", color="#b98a4e", c=(0, 0, 0), e=0.45):
     loft(p, "geflecht", [row(0.80, 0.0), row(0.84, 0.012), row(0.93, h * 0.55), row(1.0, h)], srgb(color))
     for y, k, r in ((h, 1.0, 0.009), (0.008, 0.83, 0.006)):
         q = row(k, y)
-        p.tube("geflecht", np.vstack([q, q[:2]]), r, mix(color, "#000000", 0.12), sides=6, cap=False)
+        p.tube("geflecht", np.vstack([q, q[:2]]), r, mix(color, "#000000", 0.12), sides=4 if r < 0.008 else 5, cap=False)
     rng = seed(p.name + "tuch")
     wav = np.column_stack([np.zeros(n), 0.004 * np.sin(np.arange(n) * 1.9) + rng.uniform(-0.003, 0.003, n), np.zeros(n)])
     out = row(1.0, h + 0.006, 0.013) + wav * 1.5
@@ -768,8 +768,9 @@ def korb(p, w, d, h, liner="#e9e2d2", color="#b98a4e", c=(0, 0, 0), e=0.45):
     return c[1] + deep
 
 
-def haufen(p, kinds, area, y0, layers, step, put, c=(0, 0, 0), jitter=0.007, dy=0.036, holes=()):
-    """Legt Stücke in versetzten Lagen: `layers` = Reihen je Lage (nx, nz)."""
+def haufen(p, kinds, area, y0, layers, step, put, c=(0, 0, 0), jitter=0.007, size=(0.088, 0.046), holes=()):
+    """Legt Stücke in versetzten Lagen (`layers` = Reihen je Lage) und lässt jedes auf die darunter sinken. `size` = Durchmesser, Höhe."""
+    done = []
     rng = seed(p.name + "haufen")
     i = 0
     for l, (nx, nz) in enumerate(layers):
@@ -782,7 +783,13 @@ def haufen(p, kinds, area, y0, layers, step, put, c=(0, 0, 0), jitter=0.007, dy=
                 z = (iz - (nz - 1) / 2) * step[1] + rng.uniform(-1, 1) * jitter
                 x, z = np.clip(x, -area[0] / 2, area[0] / 2), np.clip(z, -area[1] / 2, area[1] / 2)
                 t = rot(rng.uniform(0, 360), rng.uniform(-9, 9), rng.uniform(-9, 9)) if l else rot(rng.uniform(0, 360))
-                put(kinds[int(rng.integers(len(kinds)))], (c[0] + x, y0 + l * dy + rng.uniform(0, 0.003), c[2] + z), t, rng.uniform(0.86, 1.08), str(i))
+                y = y0
+                for qx, qy, qz in done:
+                    far = math.hypot(x - qx, z - qz) / size[0]
+                    if far < 1 and l:
+                        y = max(y, qy + size[1] * math.sqrt(1 - far * far) - 0.005)
+                done.append((x, y, z))
+                put(kinds[int(rng.integers(len(kinds)))], (c[0] + x, y, c[2] + z), t, rng.uniform(0.86, 1.08), str(i))
 
 
 def koerbe():
@@ -791,12 +798,12 @@ def koerbe():
         p = Shop(n, ao=0.06)
         y = korb(p, 0.46, 0.34, 0.13, liner="#e9e2d2" if n != "korb_koerner" else "#a34c3a")
         p.wear = 0.0
-        haufen(p, kinds, (0.33, 0.22), y + 0.004, layers, (0.104, 0.090), lambda k, q, t, g, m: roll(p, k, q, t, g, m, seg=9), dy=0.040, holes=(3, 8, 10) if "halb" in n else ())
+        haufen(p, kinds, (0.33, 0.22), y - 0.002, layers, (0.104, 0.090), lambda k, q, t, g, m: roll(p, k, q, t, g, m, seg=9), holes=(3, 8, 10) if "halb" in n else ())
         out.append(p)
     p = Shop("korb_kaesebroetchen", ao=0.06)
     y = korb(p, 0.42, 0.32, 0.10, liner="#d9d2c0", color="#8c5f34")
     p.wear = 0.0
-    haufen(p, ("k",), (0.28, 0.19), y + 0.004, ((3, 2), (2, 2), (1, 1)), (0.112, 0.094), lambda k, q, t, g, m: roll(p, k, q, t, g, m, seg=10), dy=0.042)
+    haufen(p, ("k",), (0.28, 0.19), y - 0.002, ((3, 2), (2, 2), (1, 1)), (0.112, 0.094), lambda k, q, t, g, m: roll(p, k, q, t, g, m, seg=10), size=(0.098, 0.048))
     out.append(p)
     p = Shop("korb_brezeln", ao=0.06)
     y = korb(p, 0.46, 0.36, 0.09, liner="#e4dccb")
@@ -804,7 +811,7 @@ def koerbe():
     rng = seed("brezeln")
     for i, (x, z, l, yaw, tilt) in enumerate(((-0.095, 0.06, 0, 10, 0), (0.09, 0.055, 0, -20, 0), (-0.09, -0.075, 0, 200, 0), (0.095, -0.08, 0, 165, 0), (0.0, 0.0, 1, 40, 6), (-0.10, 0.02, 1.2, 95, -10),
                                               (0.11, 0.01, 1.1, -70, 9), (0.02, 0.05, 2.2, 0, 14))):
-        pretzel(p, (x, y + 0.004 + l * 0.030, z), rot(yaw, tilt), n=26, sides=5, tone=rng.uniform(0.85, 1.12), salt=9)
+        pretzel(p, (x, y - 0.002 + l * 0.025, z), rot(yaw, tilt), n=22, sides=4, tone=rng.uniform(0.85, 1.12), salt=6)
     out.append(p)
     for n, fn in (("blech_croissants", None), ("blech_schnecken", None), ("blech_belegte", None), ("blech_donuts", None)):
         p = Shop(n, ao=0.05)
@@ -817,7 +824,7 @@ def koerbe():
             for i in range(9):
                 x, z = -0.135 + 0.135 * (i % 3), -0.095 + 0.09 * (i // 3)
                 if i != 5:
-                    crois(p, (x + rng.uniform(-0.005, 0.005), g, z), rot(rng.uniform(-14, 14)), fine=False, sides=7, tone=rng.uniform(0.86, 1.08), s=0.92)
+                    crois(p, (x + rng.uniform(-0.005, 0.005), g, z), rot(rng.uniform(-14, 14)), fine=False, sides=6, tone=rng.uniform(0.86, 1.08), s=0.92)
             for k in range(14):
                 p.blob("lack", (rng.uniform(0.04, 0.19), g, rng.uniform(-0.03, 0.06)), (0.003, 0.0012, 0.002), "#d9a04c", seg=5, rings=3, name=str(k))
         elif "schneck" in n:
@@ -854,7 +861,7 @@ def koerbe():
         t = rot(-th, 0, 0) @ rot(0, 0, 90 - lean) @ rot(0, rng.uniform(0, 360))
         up = t @ np.array([1.0, 0, 0])
         L = rng.uniform(0.60, 0.72)
-        baguette(p, np.array([x, 0.29, z]) + up * L / 2, t, rng.uniform(0.86, 1.06), str(i), length=L, seg=12)
+        baguette(p, np.array([x, 0.264, z]) + up * L / 2, t, rng.uniform(0.86, 1.06), str(i), length=L, seg=12)
     p.solid((0, 0.30, 0), (0.36, 0.60, 0.36))
     out.append(p)
     return out
@@ -887,7 +894,7 @@ def _brotregal(name, rows, signs):
         base = np.array([0, y, 0.20])
         p.tint = True
         for k in range(7):                                      # Stäbe längs
-            p.box("eiche", base + t @ np.array([0, 0, -0.165 + k * 0.055]), (0.952, 0.014, 0.036), "#efefef", n=0, turn=t)
+            p.box("eiche", base + t @ np.array([0, 0, -0.165 + k * 0.0573]), (0.952, 0.014, 0.036), "#efefef", n=0, turn=t)
         p.box("eiche", base + t @ np.array([0, 0.018, 0.196]), (0.952, 0.055, 0.014), "#ffffff", bevel=0.004, turn=t)
         p.tint = False
         if signs:
@@ -899,7 +906,7 @@ def _brotregal(name, rows, signs):
                     p.label(f"brotschild_{k}", q + t @ np.array([0, 0, 0.0018]), (0.15, 0.040), turn=t)
         if i > 0:                                               # Licht unter dem Boden darüber
             p.glow = 2.6
-            p.box("licht", base + t @ np.array([0, -0.014, 0.150]), (0.93, 0.006, 0.016), "#ffd9a0", n=0, turn=t)
+            p.box("licht", base + t @ np.array([0, -0.0095, 0.115]), (0.93, 0.006, 0.016), "#ffd9a0", n=0, turn=t)
             p.glow = 0.0
         rng = seed(name + str(i))
         p.wear = 0.0
@@ -984,7 +991,7 @@ def _vitrine(name, fill=None):
             p.box("alu", (x, y, z), (0.51, 0.022, 0.014), "#a9adb0", n=0)
         p.alpha = 0.08
         p.box("glas", (x, 0.88, z), (0.47, 0.70, 0.004), "#d5e6e2", n=0)
-        p.box("gummi", (x + 0.20, 0.90, z - 0.010), (0.020, 0.12, 0.008), "#17181a", bevel=0.003)
+        p.box("gummi", (x + 0.20, 0.90, z - 0.005), (0.020, 0.12, 0.008), "#17181a", bevel=0.003)
     for y in (0.503, 1.257):
         p.box("alu", (0, y, -0.327), (1.0, 0.016, 0.044), "#8f9396", n=0)
     # Gebogene Frontscheibe
@@ -997,7 +1004,9 @@ def _vitrine(name, fill=None):
         p.marks[f"boden{k + 1}"] = (0, y, 0.03 - 0.02 * k)
     if fill:
         p.wear = 0.0
+        p.glow = 0.16                                            # Licht der Leisten auf der Ware
         fill(p, seed(name))
+        p.glow = 0.0
     p.solid((0, 0.65, 0.02), (1.0, 1.30, 0.74))
     return p
 
@@ -1019,7 +1028,7 @@ def _fuell_torten(p, rng):
     y = 0.507
     for x, kind, a in ((-0.33, "sahne", 80), (0.0, "kirsch", 60), (0.33, "obst", 95)):
         p.lathe("keramik", [(0.07, 0), (0.05, 0.008), (0.152, 0.018), (0.156, 0.022), (0, 0.022)], PORZELLAN, seg=18, center=(x, y, 0.08))
-        cake(p, kind, (x, y + 0.022, 0.08), a0=a, a1=a + (250 if kind != "obst" else 300), seg=20, deco=8, r=0.135)
+        cake(p, kind, (x, y + 0.022, 0.08), a0=a, a1=a + (250 if kind != "obst" else 300), seg=18, deco=6, r=0.135)
     y = 0.779
     p.lathe("keramik", [(0.06, 0), (0.045, 0.008), (0.140, 0.016), (0.143, 0.020), (0, 0.020)], PORZELLAN, seg=20, center=(-0.32, y, 0.05))
     cake(p, "kaese", (-0.32, y + 0.020, 0.05), a0=100, a1=310, seg=22, r=0.128)
@@ -1034,7 +1043,7 @@ def _fuell_torten(p, rng):
     top = _platte(p, (-0.22, y, 0.02), 0.46, 0.24)
     for i in range(10):
         if i not in (3, 8):
-            cupcake(p, (-0.40 + 0.090 * (i % 5), top, -0.03 + 0.10 * (i // 5)), "muffin" if i % 5 < 3 else "muffin_hell", "#6b4a34" if i % 5 < 3 else "#e8dcc6", seg=9)
+            cupcake(p, (-0.40 + 0.090 * (i % 5), top, -0.03 + 0.10 * (i // 5)), "muffin" if i % 5 < 3 else "muffin_hell", "#6b4a34" if i % 5 < 3 else "#e8dcc6", seg=8)
     top = _platte(p, (0.27, y, 0.02), 0.38, 0.24)
     for i in range(6):
         if i != 2:
@@ -1055,7 +1064,7 @@ def _fuell_snacks(p, rng):
     top = _platte(p, (0.24, y, 0.03), 0.46, 0.32)
     for i in range(6):
         if i != 1:
-            crois(p, (0.095 + 0.150 * (i % 3), top, -0.045 + 0.13 * (i // 3)), rot(rng.uniform(-15, 15)), fine=False, sides=7, tone=rng.uniform(0.88, 1.08), s=0.95)
+            crois(p, (0.095 + 0.150 * (i % 3), top, -0.045 + 0.13 * (i // 3)), rot(rng.uniform(-15, 15)), fine=False, sides=6, tone=rng.uniform(0.88, 1.08), s=0.95)
     y = 1.029
     top = _platte(p, (-0.02, y, 0.0), 0.90, 0.26)
     for i in range(12):
@@ -1133,8 +1142,8 @@ def backofen():
         for x in (-0.345, 0.345):
             p.box("stahl", (x, y, 0), (0.02, 0.012, 0.62), "#8b9094", n=0)
         if y != 0.30:
-            p.box("eisen", (0, y + 0.012, 0.0), (0.66, 0.012, 0.58), "#3c3e41", n=0)
-            p.box("eisen", (0, y + 0.020, 0.29), (0.66, 0.022, 0.008), "#45474a", n=0)
+            p.box("eisen", (0, y + 0.012, 0.0), (0.676, 0.012, 0.58), "#3c3e41", n=0)
+            p.box("eisen", (0, y + 0.020, 0.29), (0.676, 0.022, 0.008), "#45474a", n=0)
     for lvl, y0 in enumerate((0.52, 1.14)):
         H = 0.60
         t = 0.045
@@ -1153,11 +1162,13 @@ def backofen():
         p.glow = 3.4
         p.box("licht", (W / 2 - 0.09, y0 + 0.27, 0.28), (0.012, 0.36, 0.012), "#ffb45e", n=0)
         p.glow = 2.2
-        p.box("licht", (0, y0 + H - 0.115, -0.1), (0.56, 0.006, 0.012), "#ff7a2c", n=0)
+        p.box("licht", (0, y0 + H - 0.1125, -0.1), (0.56, 0.006, 0.012), "#ff7a2c", n=0)
         p.glow = 0.0
         w0 = p.wear
         for k, y in enumerate((y0 + 0.12, y0 + 0.28)):
             p.box("eisen", (0, y, 0.0), (0.62, 0.010, 0.56), "#4a4745", n=0)
+            for x in (-0.320, 0.320):                            # Auflage an den Seiten
+                p.box("stahl", (x, y - 0.008, 0.0), (0.032, 0.010, 0.60), "#5a4a3c", n=0)
             p.wear = 0.0
             rng = seed(f"ofen{lvl}{k}")
             for i in range(10):
@@ -1187,7 +1198,7 @@ def backofen():
         for k in range(3):
             q = (0.04 + k * 0.10, y0 + 0.545, D / 2 + 0.010)
             p.lathe("plastik", [(0.026, 0), (0.024, 0.016), (0, 0.018)], "#2b2d31", seg=12, axis="z", center=q)
-            p.box("lack", (q[0], q[1] + 0.012, q[2] + 0.0205), (0.003, 0.016, 0.002), "#e8e4d8", n=0)
+            p.box("lack", (q[0], q[1] + 0.012, q[2] + 0.0172), (0.003, 0.016, 0.002), "#e8e4d8", n=0)
         for k in range(5):
             p.box("matt", (-0.345, y0 + 0.53 + k * 0.010, D / 2 + 0.001), (0.06, 0.004, 0.003), "#0c0d0e", n=0)
     # Dampfhaube obenauf
@@ -1197,7 +1208,7 @@ def backofen():
     p.place()
     p.lathe("alu", [(0.085, 1.91), (0.085, 2.35)], "#8d9195", seg=16)
     for y in (1.96, 2.15, 2.34):
-        p.lathe("alu", [(0.089, y - 0.008), (0.091, y), (0.089, y + 0.008)], "#7a7e82", seg=16)
+        p.lathe("alu", [(0.0845, y - 0.008), (0.091, y), (0.0845, y + 0.008)], "#7a7e82", seg=16)
     p.solid((0, 0.95, 0.01), (0.82, 1.90, 0.76))
     return p
 
@@ -1209,10 +1220,10 @@ def tueten():
     p.box("eiche", (0, 0.10, -0.092), (0.24, 0.18, 0.016), "#8a5d35", bevel=0.004)
     rng = seed("tueten")
     for k in range(9):
-        t = rot(rng.uniform(-2, 2), -16)
-        c = np.array([rng.uniform(-0.004, 0.004), 0.135 + rng.uniform(-0.004, 0.006), -0.060 + k * 0.012])
-        p.box("papier", c, (0.17, 0.24, 0.005), mix("#c99c66", "#000000", 0.04 * (k % 3)), n=0, turn=t)
-    p.label("brottuete", c + t @ np.array([0, 0, 0.0028]), (0.168, 0.238), turn=t)
+        t = rot(rng.uniform(-0.6, 0.6), -16)
+        c = np.array([rng.uniform(-0.004, 0.004), 0.135 + rng.uniform(-0.004, 0.006), -0.060 + k * 0.0105])
+        p.box("papier", c, (0.17, 0.24, 0.0105), mix("#c99c66", "#000000", 0.04 * (k % 3)), n=0, turn=t)
+    p.label("brottuete", c + t @ np.array([0, 0, 0.0055]), (0.168, 0.238), turn=t)
     p.rod("messing", (-0.12, 0.05, 0.062), (0.12, 0.05, 0.062), 0.004, MESSING, sides=6)
     for x in (-0.115, 0.115):
         p.rod("messing", (x, 0.012, 0.062), (x, 0.05, 0.062), 0.004, MESSING, sides=6, cap=False)
@@ -1233,7 +1244,7 @@ def tueten():
     fold = np.where(np.arange(n) % 2 == 0, 1.0, 0.95)
     rows = [np.column_stack([sx * 0.085 * k * fold, np.full(n, y) + 0.006 * np.sin(np.arange(n) * 2.1) * (y > 0.2), sz * 0.05 * k * fold]) for y, k in ((0, 0.97), (0.10, 1.0), (0.21, 0.98), (0.26, 1.02))]
     loft(p, "papier", rows, srgb("#c99c66"))
-    p.label("brottuete", (0, 0.125, 0.0515), (0.15, 0.20))
+    p.label("brottuete", (0, 0.125, 0.0503), (0.15, 0.20))
     baguette(p, (0.03, 0.18, 0.0), rot(20, 0, 82), 1.0, "x", length=0.36)
     baguette(p, (-0.03, 0.17, 0.0), rot(-10, 0, 97), 0.95, "y", length=0.36)
     out.append(p)
@@ -1257,8 +1268,11 @@ def cup(p, c, r=0.040, h=0.062, col=PORZELLAN, seg=16, fill="crema", yaw=0.0, wi
     prof = [(f * 0.80, 0), (f * 0.86, 0.004), (f, 0.006), (r * 0.90, h * 0.42), (r, h * 0.97), (r - 0.0015, h), (r - 0.004, h * 0.97), (r * 0.86, h * 0.5), (f * 0.8, 0.012), (0, 0.010)]
     if fill:
         prof = prof[:7] + [(r - 0.006, h * 0.80)]
+    elif seg < 14:                                               # in Stapeln und auf Regalen: einfacher
+        prof, seg = [(f * 0.82, 0), (f, 0.005), (r * 0.90, h * 0.42), (r, h), (r - 0.004, h * 0.97), (f * 0.8, 0.012), (0, 0.010)], min(seg, 11)
     p.lathe("keramik", prof, col, seg=seg, center=c, crease=60)
-    henkel(p, c, r * 0.93, h * 0.24, h * 0.82, 0.021, col, yaw=yaw)
+    low = seg < 14 and not fill
+    henkel(p, c, r * 0.93, h * 0.24, h * 0.82, 0.021, col, yaw=yaw, sides=4 if low else 6, n=5 if low else 8)
     if fill:
         kaffee(p, c, r - 0.0052, h * 0.82, fill)
 
@@ -1309,7 +1323,7 @@ def geschirr():
     out.append(p)
     p = Shop("untertassen_stapel", ao=0.03)
     for k in range(9):
-        saucer(p, (0.0012 * (k % 3), k * 0.0085, 0.001 * (k % 2)), 0.074, seg=16)
+        saucer(p, (0.0012 * (k % 3), k * 0.0068, 0.001 * (k % 2)), 0.074, seg=16)
     out.append(p)
     p = Shop("milchkaennchen", ao=0.03)
     p.wear = 0.67
@@ -1343,7 +1357,7 @@ def geschirr():
         p.place()
     out.append(p)
     p = Shop("wasserglas", ao=0.03)
-    p.alpha = 0.12
+    p.alpha = 0.09
     prof = [(0.028, 0), (0.030, 0.004), (0.034, 0.105)]
     p.lathe("glas", prof, "#dceff0", seg=16)
     p.lathe("glas", [(r - 0.002, y + 0.004) for r, y in prof][::-1], "#dceff0", seg=16)
@@ -1351,8 +1365,8 @@ def geschirr():
     p.lathe("glas", [(0.028, 0.008), (0.0305, 0.062), (0, 0.062)], "#bfe0e4", seg=14)
     out.append(p)
     p = Shop("zuckerstreuer", ao=0.03)
-    p.lathe("feucht", [(0.028, 0.003), (0.030, 0.010), (0.031, 0.066), (0.015, 0.072), (0, 0.075)], "#fbfaf5", seg=14)
-    p.alpha = 0.16
+    p.lathe("matt", [(0.028, 0.003), (0.030, 0.010), (0.031, 0.066), (0.015, 0.072), (0, 0.075)], "#fbfaf5", seg=14)
+    p.alpha = 0.07
     p.lathe("glas", [(0.031, 0), (0.034, 0.004), (0.034, 0.092), (0.030, 0.104)], "#e2f0ee", seg=16)
     p.wear = 0.67
     p.lathe("chrom", [(0.0325, 0.100), (0.0335, 0.103), (0.0335, 0.118), (0.026, 0.130), (0.010, 0.135), (0.007, 0.135)], "#c6cacc", seg=18)
@@ -1377,7 +1391,7 @@ def geschirr():
         q = (x, 0.020, 0)
         body = [(0.030, 0), (0.0345, 0.004), (0.0345, 0.185), (0.026, 0.212), (0.0135, 0.236), (0.0135, 0.262)]
         p.lathe("feucht", [(0.029, 0.003), (0.0315, 0.006), (0.0315, full), (0, full)], c, seg=14, center=q)
-        p.alpha = 0.16
+        p.alpha = 0.07
         p.lathe("glas", body, "#e6efe8", seg=16, center=q)
         p.wrap(f"sirup_{k}", 0.0349, 0.045, 0.145, arc=(-100, 100), seg=12, center=q)
         p.lathe("plastik", [(0.015, 0.258), (0.015, 0.284), (0.006, 0.288), (0.0045, 0.318), (0.010, 0.320), (0.010, 0.330), (0, 0.331)], "#1d1e20" if k % 2 else "#e8e4da", seg=12, center=q)
@@ -1400,13 +1414,14 @@ def geschirr():
     p.wear = 0.0
     for k in range(20):
         th, l = rng.uniform(0, 6.28), k // 4
-        q = (0.032 * math.cos(th + k * 1.6), 0.018 + l * 0.034 + rng.uniform(0, 0.012), 0.032 * math.sin(th + k * 1.6))
+        q = (0.032 * math.cos(th + k * 1.6), 0.014 + l * 0.031 + rng.uniform(0, 0.010), 0.032 * math.sin(th + k * 1.6))
         p.place(q, rot(rng.uniform(0, 360), rng.uniform(15, 80)))
         p.lathe("essen", [(0.025, 0), (0.028, 0.004), (0.024, 0.009), (0, 0.010)], "#c98f4a" if k % 3 else "#5b3419", seg=9)
         p.lathe("essen", [(0, 0), (0.025, 0)], "#a8713a" if k % 3 else "#4b2a14", seg=9)
         p.place()
     p.wear = 0.33
     p.alpha = 0.10
+    p.lathe("glas", [(0.066, 0.006), (0, 0.006)], "#dcece8", seg=20)
     p.lathe("glas", [(0.066, 0), (0.072, 0.006), (0.074, 0.12), (0.070, 0.185), (0.056, 0.205)], "#dcece8", seg=20)
     p.lathe("nussbaum", [(0.057, 0.203), (0.061, 0.205), (0.061, 0.222), (0.056, 0.227), (0, 0.227)], "#6b452a", seg=20)
     p.lathe("nussbaum", [(0.008, 0.226), (0.014, 0.240), (0.010, 0.250), (0, 0.252)], "#6b452a", seg=12)
@@ -1415,11 +1430,11 @@ def geschirr():
     q = (-0.052, 0, 0.02)
     p.lathe("papier", [(0.029, 0), (0.0405, 0.112)], "#f3efe6", seg=18, center=q)
     p.wrap("becher_togo", 0.0318, 0.026, 0.084, seg=18, center=q, r1=0.0378)
-    p.lathe("plastik", [(0.043, 0.108), (0.0435, 0.113), (0.041, 0.116), (0.040, 0.124), (0.036, 0.126), (0.034, 0.120), (0, 0.120)], "#1d1e20", seg=18, center=q)
+    p.lathe("plastik", [(0.0395, 0.1085), (0.043, 0.108), (0.0435, 0.113), (0.041, 0.116), (0.040, 0.124), (0.036, 0.126), (0.034, 0.120), (0, 0.120)], "#1d1e20", seg=18, center=q)
     q = (0.045, 0, -0.005)
     for k in range(9):
         y = k * 0.013
-        p.lathe("papier", [(0.0425, y), (0.0425, y + 0.006), (0.0405, y + 0.007), (0.0395, y + 0.0165)], "#f3efe6" if k % 2 else "#e4ddcf", seg=16, center=q)
+        p.lathe("papier", [(0.0388, y + 0.0005), (0.0425, y), (0.0425, y + 0.006), (0.0405, y + 0.007), (0.0395, y + 0.0165)], "#f3efe6" if k % 2 else "#e4ddcf", seg=16, center=q)
     y = 8 * 0.013 + 0.007
     p.lathe("papier", [(0.0405, y), (0.029, y + 0.106), (0.028, y + 0.104), (0, y + 0.103)], "#f3efe6", seg=16, center=q)
     p.wrap("becher_togo", 0.0382, y + 0.026, y + 0.080, seg=16, center=q, r1=0.0322)
@@ -1438,7 +1453,7 @@ def bohnentuete(p, c, k, yaw=0.0):
     pinch = 1 - 0.28 * np.exp(-((np.abs(sz)) / 0.35) ** 2) * (np.abs(sx) > 0.9)
     bg = ("#22201e", "#b5533a", "#d8c7a4")[k]
     rows = [np.column_stack([sx * w / 2 * (pinch if y > 0.03 else 1), np.full(n, y), sz * d / 2]) @ rot(yaw).T + np.asarray(c, float)
-            for y, w, d in ((0.0, 0.094, 0.062), (0.03, 0.098, 0.066), (0.13, 0.098, 0.064), (0.185, 0.097, 0.030), (0.205, 0.098, 0.010))]
+            for y, w, d in ((0.0, 0.094, 0.062), (0.03, 0.098, 0.066), (0.148, 0.098, 0.066), (0.185, 0.097, 0.030), (0.205, 0.098, 0.010))]
     loft(p, "papier", rows, srgb(bg), caps=(False, True))
     p.label(f"bohnentuete_{k}", np.asarray(c, float) + rot(yaw) @ np.array([0, 0.078, 0.0338]), (0.086, 0.122), turn=rot(yaw))
     p.box("papier", np.asarray(c, float) + rot(yaw) @ np.array([0, 0.196, 0.009]), (0.099, 0.022, 0.008), mix(bg, "#000000", 0.15), n=0, turn=rot(yaw, -10))
@@ -1526,7 +1541,7 @@ def siebtraeger():
         old = (p.at, p.turn)
         p.place(on(s * 0.325, -0.004, 0.0), face)
         p.lathe("chrom", [(0.010, 0), (0.010, 0.012)], "#b9bdc0", seg=10, axis="z")
-        p.lathe("nussbaum", [(0.020, 0.010), (0.025, 0.013), (0.025, 0.030), (0.020, 0.035), (0, 0.036)], "#5d3921", seg=14, axis="z")
+        p.lathe("nussbaum", [(0.008, 0.010), (0.020, 0.010), (0.025, 0.013), (0.025, 0.030), (0.020, 0.035), (0, 0.036)], "#5d3921", seg=14, axis="z")
         p.at, p.turn = old
     p.tube("chrom", curve([(0, 0.300, 0.110), (0, 0.262, 0.158), (0, 0.225, 0.162)], 7), 0.0065, "#c9ccce", sides=8)
     # Gestell oben mit Tassen
@@ -1583,9 +1598,9 @@ def kaffeemuehle():
     lay = [(0.045, 0.322), (0.050, 0.345), (0.086, 0.410), (0.088, 0.500)]
     p.lathe("feucht", [(0.047, 0.335), (0.082, 0.408), (0.084, 0.448)], "#2c170c", seg=18, center=(0, 0, -0.030))
     pie(p, "feucht", (0, 0.448, -0.030), 0.084, 0, 360, seg=18, cell="bohnen")
-    p.alpha = 0.16
+    p.alpha = 0.07
     p.lathe("glas", lay, "#e6ddcf", seg=20, center=(0, 0, -0.030))
-    p.lathe("plastik", [(0.090, 0.498), (0.091, 0.506), (0.084, 0.516), (0.020, 0.522), (0.014, 0.534), (0, 0.535)], "#1b1c1f", seg=20, center=(0, 0, -0.030))
+    p.lathe("plastik", [(0.0865, 0.499), (0.090, 0.498), (0.091, 0.506), (0.084, 0.516), (0.020, 0.522), (0.014, 0.534), (0, 0.535)], "#1b1c1f", seg=20, center=(0, 0, -0.030))
     # Tamper daneben in der Mulde
     q = (0.055, 0.044, 0.125)
     p.lathe("chrom", [(0.0, 0.0), (0.028, 0.0), (0.028, 0.008), (0.012, 0.014), (0.010, 0.024)], "#c3c7ca", seg=16, center=q)
@@ -1607,15 +1622,15 @@ def filterkaffee():
         p.lathe("plastik", [(0.060, 0.272), (0.064, 0.280), (0.064, 0.318), (0.050, 0.330), (0.034, 0.332), (0.034, 0.344), (0, 0.346)], "#17181a", seg=22, center=q)
         p.box("plastik", (x, 0.322, 0.035), (0.052, 0.034, 0.075), "#17181a", bevel=0.010, n=2)
         p.tube("plastik", [(x, 0.310, 0.062), (x, 0.285, 0.070), (x, 0.262, 0.070)], 0.0085, "#17181a", sides=8)
-        p.tube("stahl", curve([(x - 0.070, 0.300, -0.045), (x - 0.072, 0.385, -0.060), (x, 0.420, -0.070), (x + 0.072, 0.385, -0.060), (x + 0.070, 0.300, -0.045)], 13), 0.004, "#b9bdc0", sides=6)
+        p.tube("stahl", curve([(x - 0.063, 0.300, -0.045), (x - 0.072, 0.385, -0.060), (x, 0.420, -0.070), (x + 0.072, 0.385, -0.060), (x + 0.063, 0.300, -0.045)], 13), 0.004, "#b9bdc0", sides=6)
         p.label(f"bohnentuete_{1 + i}", (x, 0.150, 0.0345), (0.070, 0.099))
     # Stäbchenbecher, Zucker, Milch
     q = (0.155, 0.020, -0.06)
-    p.lathe("keramik", [(0.034, 0), (0.038, 0.004), (0.040, 0.095), (0.037, 0.095), (0.035, 0.03)], "#3f5a4c", seg=16, center=q)
+    p.lathe("keramik", [(0.034, 0), (0.038, 0.004), (0.040, 0.095), (0.037, 0.095), (0.035, 0.03), (0, 0.028)], "#3f5a4c", seg=16, center=q)
     rng = seed("stab")
     for k in range(13):
         a, l = rng.uniform(0, 6.28), rng.uniform(0.012, 0.028)
-        p.rod("kiefer", (q[0] + 0.010 * math.cos(a), 0.04, q[2] + 0.010 * math.sin(a)), (q[0] + l * math.cos(a), 0.165 + rng.uniform(-0.006, 0.010), q[2] + l * math.sin(a)), 0.0026, "#d6b27c", sides=4)
+        p.rod("kiefer", (q[0] + 0.010 * math.cos(a), 0.046, q[2] + 0.010 * math.sin(a)), (q[0] + l * math.cos(a), 0.165 + rng.uniform(-0.006, 0.010), q[2] + l * math.sin(a)), 0.0026, "#d6b27c", sides=4)
     q = (0.25, 0.020, -0.065)
     p.box("eiche", (q[0], 0.050, q[2]), (0.085, 0.060, 0.12), "#8a5d35", bevel=0.004)
     for k in range(16):
@@ -1644,7 +1659,7 @@ def bohnensack():
     up, low = row(0.205, 0.495, 1), row(0.182, 0.40, 1)
     pos = np.vstack([up, low])
     p.add("stoff", pos, pos * (-1, 0, -1), [t for k in range(n) for t in ((k, (k + 1) % n, n + (k + 1) % n), (k, n + (k + 1) % n, n + k))], "#8f7346")
-    pts = np.vstack([[(0, 0.455, 0)], low * (0.55, 1, 0.55) + (0, 0.042, 0), low + (0, 0.012, 0)])
+    pts = np.vstack([[(0, 0.455, 0)], low * (0.55, 1, 0.55) + (0, 0.042, 0), low * (1.025, 1, 1.025) + (0, 0.012, 0)])
     layer, u0, v0, uw, vh = shopkit.SHEET.rect("bohnen")
     uv = np.column_stack([0.5 + pts[:, 0] / 0.42, 0.5 + pts[:, 2] / 0.42]) * (uw, vh) + (u0, v0)
     tri = [(0, k + 1, (k + 1) % n + 1) for k in range(n)] + [t for k in range(n) for t in ((1 + k, 1 + n + k, 1 + n + (k + 1) % n), (1 + k, 1 + n + (k + 1) % n, 1 + (k + 1) % n))]
@@ -1654,12 +1669,12 @@ def bohnensack():
     b = np.linspace(math.pi / 2 + 0.62, math.pi / 2 - 0.62, m)
     pos, uv = [], []
     for j, (r, y) in enumerate(((0.212, 0.09), (0.219, 0.16), (0.212, 0.25), (0.200, 0.32))):
-        q = r * (1 + 0.05 * np.sin(3 * b + ph[0] + y * 4) + 0.04 * np.sin(5 * b + ph[1] - y * 6) + 0.025 * np.sin(9 * b + ph[2])) + 0.004
+        q = r * (1 + 0.05 * np.sin(3 * b + ph[0] + y * 4) + 0.04 * np.sin(5 * b + ph[1] - y * 6) + 0.025 * np.sin(9 * b + ph[2])) + 0.002
         pos += list(np.column_stack([q * np.cos(b) * 1.08, np.full(m, y), q * np.sin(b) * 0.92]))
         uv += [(u0 + uw * k / (m - 1), v0 + vh * (1 - (y - 0.09) / 0.23)) for k in range(m)]
     pos = np.array(pos)
     p.add("bild", pos, pos * (1, 0, 1), [t for j in range(3) for k in range(m - 1) for t in ((j * m + k, j * m + k + 1, (j + 1) * m + k + 1), (j * m + k, (j + 1) * m + k + 1, (j + 1) * m + k))], (0.92, 0.88, 0.8), uv=uv, layer=layer)
-    p.lathe("stahl", [(0.030, -0.02), (0.034, 0.03)], "#a9adb0", seg=12, axis="x", center=(0.05, 0.47, -0.02))                          # Schaufel
+    p.lathe("stahl", [(0.030, -0.02), (0.034, 0.03), (0, 0.032)], "#a9adb0", seg=12, axis="x", center=(0.05, 0.47, -0.02))                          # Schaufel
     p.rod("eiche", (0.075, 0.475, -0.02), (0.165, 0.515, -0.02), 0.010, "#8a5d35", sides=8)
     p.solid((0, 0.25, 0), (0.42, 0.50, 0.38))
     return p
@@ -1673,7 +1688,7 @@ def _buffet(name, top="nussbaum", doors=True, sink=False):
     p.tint = True
     p.glow = 0.045
     if doors:
-        p.box("eiche", (0, 0.48, D / 2 - 0.012), (1.0, 0.78, D - 0.024), "#6f6f6f", n=0)
+        p.box("eiche", (0, 0.48, D / 2 - 0.0075), (1.0, 0.78, D - 0.015), "#6f6f6f", n=0)
         for x in (-0.25, 0.25):
             p.box("eiche", (x, 0.48, D - 0.008), (0.490, 0.765, 0.016), "#f0f0f0", bevel=0.004)
     else:                                                        # offene Fächer
@@ -1695,14 +1710,14 @@ def _buffet(name, top="nussbaum", doors=True, sink=False):
     return p
 
 
-def rueckbuffet():
-    out = [_buffet("rueckbuffet")]
-    p = _buffet("rueckbuffet_offen", doors=False)                # Geschirr und Vorräte in den Fächern
+def cafe_buffet():
+    out = [_buffet("cafe_buffet")]
+    p = _buffet("cafe_buffet_offen", doors=False)                # Geschirr und Vorräte in den Fächern
     p.wear = 0.33
     for k in range(3):
         x = -0.40 + k * 0.15
         for i in range(6 - k * 2):
-            teller(p, (x, 0.492 + i * 0.011, 0.27), 0.068, seg=14)
+            teller(p, (x, 0.492 + i * 0.0075, 0.27), 0.068, seg=11)
     for k in range(6):
         cup(p, (0.09 + 0.125 * (k % 3) + 0.02, 0.492, 0.32 - 0.13 * (k // 3)), 0.041, 0.062, seg=11, fill=None, yaw=-40 + 50 * k)
         if k in (0, 2, 5):
@@ -1725,10 +1740,10 @@ def rueckbuffet():
     pos = np.vstack([row(1.0, 0.906), row(0.94, 0.74)])
     p.add("stahl", pos, (pos - (-0.12, 0, 0.25)) * (-1, 0, -1), [t for k in range(n) for t in ((k, (k + 1) % n, n + (k + 1) % n), (k, n + (k + 1) % n, n + k))], "#8b8f93")
     p.add("stahl", np.vstack([[(-0.12, 0.738, 0.25)], row(0.94, 0.74)]), [(0, 1, 0)] * (n + 1), [(0, k + 1, (k + 1) % n + 1) for k in range(n)], "#7d8184")
-    p.lathe("chrom", [(0.024, 0.741), (0.022, 0.744), (0, 0.742)], "#5a5d60", seg=14, center=(-0.12, 0, 0.25))
+    p.lathe("chrom", [(0.024, 0.738), (0.022, 0.742), (0, 0.740)], "#5a5d60", seg=14, center=(-0.12, 0, 0.25))
     for k in range(7):                                           # Abtropfrillen
         p.box("stahl", (0.19 + k * 0.042, 0.9112, 0.25), (0.010, 0.004, 0.30), "#b4b8bb", n=0)
-    p.lathe("chrom", [(0.030, 0.910), (0.028, 0.922), (0.017, 0.930), (0.016, 1.02)], "#c3c7ca", seg=16, center=(-0.12, 0, 0.055))
+    p.lathe("chrom", [(0.030, 0.910), (0.028, 0.922), (0.017, 0.930), (0.016, 1.02), (0.009, 1.022)], "#c3c7ca", seg=16, center=(-0.12, 0, 0.055))
     p.tube("chrom", curve([(-0.12, 1.00, 0.055), (-0.12, 1.16, 0.055), (-0.12, 1.24, 0.110), (-0.12, 1.225, 0.185), (-0.12, 1.165, 0.205)], 14), 0.0105, "#c3c7ca", sides=10)
     p.rod("chrom", (-0.105, 0.985, 0.055), (-0.045, 1.010, 0.062), 0.0055, "#c3c7ca", sides=8)
     p.lathe("plastik", [(0.026, 0.910), (0.028, 0.914), (0.028, 1.02), (0.012, 1.04), (0.012, 1.06), (0, 1.061)], "#d8b23c", seg=14, center=(-0.40, 0, 0.08))         # Spülmittel
@@ -1749,14 +1764,15 @@ def rueckbuffet():
         for x in (-0.45, 0.45):
             p.rod("eisen", (x, y - 0.018, 0.010), (x, y - 0.018, 0.200), 0.007, "#1d1e20", sides=6)
             p.rod("eisen", (x, y - 0.17, 0.010), (x, y - 0.022, 0.190), 0.006, "#1d1e20", sides=6)
-            p.box("eisen", (x, y - 0.09, 0.005), (0.026, 0.19, 0.008), "#1d1e20", n=0)
+            if i == 0:                                           # durchgehende Schiene an der Wand
+                p.box("eisen", (x, 0.12, 0.004), (0.026, 0.62, 0.008), "#1d1e20", n=0)
     y = 0.016
     for k in range(4):                                           # unten: Gläser mit Bohnen und Tee
         q = (-0.52 + 0.145 * k, y, 0.115 + rng.uniform(-0.008, 0.008))
         full = (0.13, 0.075, 0.15, 0.10)[k]
         p.lathe("feucht", [(0.050, 0.004), (0.053, 0.010), (0.053, full)], ("#2c170c", "#7a4a26", "#1f3a26", "#2c170c")[k], seg=14, center=q)
         pie(p, "feucht", (q[0], y + full, q[2]), 0.053, 0, 360, seg=14, cell="bohnen", color=((1, 1, 1), (1.0, 0.95, 0.9), (0.45, 0.75, 0.45), (1, 1, 1))[k])
-        p.alpha = 0.12
+        p.alpha = 0.06
         p.lathe("glas", [(0.053, 0), (0.057, 0.005), (0.057, 0.165), (0.048, 0.182)], "#dcece8", seg=16, center=q)
         p.lathe("nussbaum", [(0.049, 0.180), (0.052, 0.182), (0.052, 0.198), (0, 0.200)], "#6b452a", seg=16, center=q)
     x = 0.08
@@ -1767,10 +1783,10 @@ def rueckbuffet():
         cup(p, (-0.52 + 0.108 * k, y, 0.12), 0.042, 0.080, col=("#3f5a4c", PORZELLAN, "#b5533a", PORZELLAN, "#c9a24a")[k], seg=13, fill=None, yaw=rng.uniform(-60, 30), wide=0.84)
     for k in range(6):                                           # Trinkgläser in zwei Reihen
         q = (0.10 + 0.085 * (k % 3), y, 0.075 + 0.085 * (k // 3))
-        p.alpha = 0.14
+        p.alpha = 0.09
         prof = [(0.028, 0), (0.030, 0.004), (0.035, 0.120)]
         p.lathe("glas", prof, "#dceff0", seg=12, center=q)
-        p.lathe("glas", [(r - 0.002, yy + 0.004) for r, yy in prof][::-1], "#dceff0", seg=12, center=q)
+        p.lathe("glas", [(r - 0.0013, yy + 0.0012) for r, yy in prof][::-1], "#dceff0", seg=12, center=q)
     for k in range(5):                                           # Buch und Dose
         p.box("papier", (0.40 + 0.034 * k, y + 0.095 - 0.008 * (k % 2), 0.10), (0.030, 0.19 - 0.016 * (k % 2), 0.14), ("#7a2f24", "#2f4a5a", "#c9a24a", "#3f5a4c", "#8a6a4a")[k], n=0, turn=rot(0, 0, -7 if k == 4 else 0))
     out.append(p)
@@ -1778,4 +1794,4 @@ def rueckbuffet():
 
 
 BUILD = [brote, broetchen, brezel, croissant, suesses, belegtes_broetchen, torten, koerbe, brotregal, kuchenvitrine, brotschneidemaschine, backofen, tueten,
-         geschirr, siebtraeger, kaffeemuehle, filterkaffee, bohnensack, rueckbuffet]
+         geschirr, siebtraeger, kaffeemuehle, filterkaffee, bohnensack, cafe_buffet]
