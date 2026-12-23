@@ -6,10 +6,12 @@ assets/shops/handel.glb, handel.json, handel.jpg. Danach `godot --headless --pat
 import importlib
 import os
 
+import numpy as np
+
 import shopkit
 from shopretail_kit import make_sheet
 
-MODULES = ["shopretail_base", "shopretail_buch", "shopretail_pflege", "shopretail_mode", "shopretail_dienst", "shopretail_technik", "shopretail_garten"]
+MODULES = ["shopretail_base", "shopretail_buch", "shopretail_pflege", "shopretail_amt", "shopretail_mode", "shopretail_dienst", "shopretail_technik", "shopretail_garten"]
 
 
 BUILDERS = []
@@ -25,7 +27,19 @@ class Job:
         return BUILDERS[self.k]()
 
 
+def sparsam():
+    """Farben, Normalen, Bildlagen und Punkte auf sinnvolle Stufen runden: Das Modell sieht gleich aus, die Datei packt git viel kleiner."""
+    voll = shopkit.Primitive
+
+    def rund(mat, pos, idx, nrm, col, uv, uv2):
+        r = lambda a, n: np.round(np.asarray(a, np.float64) * n) / n
+        return voll(mat, r(pos, 8192), idx, r(nrm, 64), r(col, 256), r(uv, 8192), uv2)
+
+    shopkit.Primitive = rund
+
+
 def main():
+    sparsam()
     builders = BUILDERS
     for m in MODULES:
         if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m + ".py")):
