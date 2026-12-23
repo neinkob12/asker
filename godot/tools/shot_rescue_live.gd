@@ -9,6 +9,8 @@ var opts := {}
 
 
 func _shot(path: String) -> void:
+	if DisplayServer.get_name() == "headless":                # nur der Ablauf, ohne Bilder
+		return
 	RenderingServer.render_loop_enabled = true
 	for i in 2:
 		await process_frame
@@ -27,7 +29,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,crime,wanted,carfire,figures,shops", "nopatrol": "1"}
+	main.args = {"systems": "traffic,crime,wanted,carfire,figures,shops,obstacles", "nopatrol": "1"}
 	root.add_child(main)
 	RenderingServer.render_loop_enabled = false
 	while not main.game_ready:
@@ -100,6 +102,11 @@ func _initialize() -> void:
 			print("%s %.0f s %s" % [job.plan, job.time, job.phase()])
 			await _shot("%s/%s_%02d.jpg" % [out, what, n])
 			n += 1
+	if job != null and job.aborted != "":
+		for a in job.crew:
+			var inv: Transform3D = (job.car_xf.call() as Transform3D).affine_inverse()
+			print("  %s bei %.1v, Ziel %.1v, %s, hing an %s, %.1f s geschoben, Schritt %.1f s, fällig %.1f s, Welt %.1v" % [a.role, inv * a.ped.global_position, inv * (a.goal.get("at", Vector3.ZERO) as Vector3), a.step(), a.blocker, a._shoved, a.t, a._due, a.ped.global_position])
+		print("  ", job.missed_steps)
 	print("Ende: ", job.plan if job != null else "kein Einsatz", " ", job.aborted if job != null else "")
 	quit()
 

@@ -26,6 +26,9 @@ var _last_pos := Vector3.ZERO
 var _done_work := 0.0
 var _sides := {}                          # Hand -> Griffname dieses Schritts
 var _lost := false
+var _near := INF                          # so nah war sie dem nächsten Wegpunkt schon, und seit wann nicht näher (pendelt sonst in einer Ecke)
+var _near_i := -1
+var _near_t := 0.0
 var _shoved := 0.0                       # s, die sie sich in diesem Schritt durch etwas schieben musste
 var _dodge := 0.0                        # s, die er noch zur Seite ausweicht
 var _dodge_dir := Vector3.ZERO
@@ -157,10 +160,11 @@ func drive(o: Object, delta: float) -> bool:
 		"go":
 			if s.get("pass", false) and job.flat(ped.global_position, goal["at"]) < 0.4:
 				there = true
-			if there or t > B.GO_TIMEOUT + _due or _shoved > B.STUCK_GIVE_UP:
+			var far_off: bool = job.flat(ped.global_position, goal["at"]) > B.LOST     # noch weit weg: länger durchdrängeln, statt den Einsatz abzubrechen
+			if there or t > B.GO_TIMEOUT + _due or _shoved > (B.STUCK_FAR if far_off else B.STUCK_GIVE_UP):
 				if not there:
 					job.missed(self)
-					if job.flat(ped.global_position, goal["at"]) > B.LOST:      # von hier aus kann er nichts tun, was richtig aussähe
+					if far_off:                                          # von hier aus kann er nichts tun, was richtig aussähe
 						job.abort("weg")
 						return true
 				_next()
@@ -399,6 +403,7 @@ func _beside(it: Node3D) -> Dictionary:
 func _plan_way() -> void:
 	_way = job.route(ped.global_position, goal["at"])
 	_way_i = 0
+	_near_i = -1
 
 
 ## Wer einem Gerät folgt, schaut es an, geht aber oft schräg oder rückwärts: Die Beine drehen sich in die Gehrichtung, rückwärts gibt es eine
@@ -463,7 +468,8 @@ func _move(delta: float, follow: bool) -> bool:
 	var last := next == at
 	if not last or d > 1.4:
 		dir = WalkBlocks.steer(ped, dir, next)
-		if stuck > 0.4 and _dodge <= 0.0:                         # etwas steht im Weg: daran entlang, erst zur näheren Seite, dann zur anderen
+		_progress(delta, next)
+		if stuck > 0.4 and _dodge <= 0.0 and _ghost <= 0.0:                         # etwas steht im Weg: daran entlang, erst zur näheren Seite, dann zur anderen
 			_dodge_dir = _along(dir)
 			_dodge = 0.6 if _dodge_dir != Vector3.ZERO else 0.0
 		if _dodge > 0.0:
@@ -471,7 +477,7 @@ func _move(delta: float, follow: bool) -> bool:
 			dir = _dodge_dir
 		ped._steer(dir * pace, B.ACCEL, delta, pace < FiguresBalance.JOG_FROM)
 		_watch(delta, pace)
-		_slide(delta, Vector3(ped.velocity.x, 0, ped.velocity.z))
+		_slide(delta, Vector3(ped.velocity.x, 0, ped.velocity.z), dir * pace)
 		return false
 	var v := dir * minf(pace, sqrt(2.0 * 2.2 * maxf(d - 0.02, 0.0)) + 0.08)
 	var cur := Vector3(ped.velocity.x, 0, ped.velocity.z).move_toward(v, 9.0 * delta)
@@ -483,8 +489,7 @@ func _move(delta: float, follow: bool) -> bool:
 
 ## Richtung an dem entlang, was die Figur gerade berührt (null: sie berührt nichts)
 func _along(dir: Vector3) -> Vector3:
-	for h in ped.get_slide_collision_count():
-		var n := ped.get_slide_collision(h).get_normal()
+	for n: Vector3 in _wall_normals():
 		if n.y > 0.7:
 			continue
 		n = Vector3(n.x, 0, n.z).normalized()
@@ -492,6 +497,32 @@ func _along(dir: Vector3) -> Vector3:
 		_dodge_side = -_dodge_side
 		return (side * (signf(side.dot(dir)) if absf(side.dot(dir)) > 0.05 else 1.0) * _dodge_side + n * 0.3).normalized()
 	return Vector3.ZERO
+
+
+## Woran sie gerade stößt: Richtung weg davon. Die Liste der Berührungen nennt nach dem Stehenbleiben oft nur noch den Boden.
+func _wall_normals() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for h in ped.get_slide_collision_count():
+		out.append(ped.get_slide_collision(h).get_normal())
+	if ped.is_on_wall():
+		out.append(ped.get_wall_normal())
+	return out
+
+
+## Kommt sie dem nächsten Wegpunkt eine Weile nicht näher, geht sie geradewegs durch, was dort steht.
+func _progress(delta: float, next: Vector3) -> void:
+	var d: float = job.flat(ped.global_position, next)
+	if _near_i != _way_i or d < _near - 0.3:
+		_near_i = _way_i
+		_near = d
+		_near_t = 0.0
+		return
+	_near_t += delta
+	if _near_t > B.NO_PROGRESS:
+		_near_t = 0.0
+		_near = d
+		_dodge = 0.0
+		_ghost = 0.9
 
 
 func _watch(delta: float, wanted: float) -> void:
@@ -503,7 +534,9 @@ func _watch(delta: float, wanted: float) -> void:
 		stuck = maxf(stuck - delta * 2.0, 0.0)
 
 
-func _slide(delta: float, v: Vector3) -> void:
+## `wanted`: wohin und wie schnell sie will. Nach einem Anstoß ist `v` fast null; die Bordsteinhilfe braucht das gewollte Tempo,
+## sonst bleibt die Figur vor jedem Bordstein stehen.
+func _slide(delta: float, v: Vector3, wanted := Vector3.ZERO) -> void:
 	ped.velocity.x = v.x
 	ped.velocity.z = v.z
 	if stuck > B.STUCK_TIME and _ghost <= 0.0:
@@ -518,7 +551,7 @@ func _slide(delta: float, v: Vector3) -> void:
 			v = on.normalized() * 0.8
 	if _ghost > 0.0 and v.length() > 0.1:                          # hängt fest: ein Stück durch, statt für immer davorzustehen
 		_ghost -= delta
-		if _ghost <= 0.0 and _shoved < B.STUCK_GIVE_UP * 3.0 and not job.stand_free(ped.global_position):
+		if _ghost <= 0.0 and _shoved < B.STUCK_FAR and not job.stand_free(ped.global_position):
 			_ghost = 0.15                                          # noch mittendrin
 		var p := ped.global_position + v * delta
 		var floor_y: float = ped._ground_y(p)
@@ -533,6 +566,6 @@ func _slide(delta: float, v: Vector3) -> void:
 		ped._apply_gravity(delta)
 		var was := ped.global_position
 		ped._slide()
-		ped._curb_help(was, v, delta)
+		ped._curb_help(was, wanted if wanted != Vector3.ZERO else v, delta)
 	ped.speed_now = Vector2(ped.velocity.x, ped.velocity.z).length()
 	ped._set_move_anim(ped.speed_now)

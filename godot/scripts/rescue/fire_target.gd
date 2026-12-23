@@ -3,6 +3,7 @@ extends RefCounted
 ## brennendes Fahrzeug nach alter Art (`burning`, `_extinguish`). Für das zweite zählt diese Klasse das Löschmittel selbst mit.
 
 const FLAMES := 60.0                       # Löschpunkte bis die Flammen aus sind (Größe 1), wie bei `Blaze`
+const OLD_BLAST := 9.0                     # m: Gefahr um ein brennendes Auto ohne `Blaze`
 const COLD := 100.0                        # und bis es kalt ist
 
 var node: Node3D                           # `Blaze` oder Fahrzeug
@@ -55,6 +56,8 @@ func radius() -> float:
 
 ## So weit muss man wegbleiben, solange noch etwas hochgehen kann
 func keep_off() -> float:
+	if valid() and not blaze and node.get("has_exploded") == false and node.get("burning") == true:
+		return OLD_BLAST                          # Auto nach alter Art: Der Knall kommt immer
 	if not valid() or not blaze or not node.has_method("explodes_in") or not node.has_method("danger_distance"):
 		return 0.0
 	return float(node.call("danger_distance")) if is_finite(float(node.call("explodes_in"))) else 0.0
