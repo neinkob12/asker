@@ -47,7 +47,9 @@ def verges(data, blocks, houses, keep_out):
     pick = lambda shape: unary_union([g for g in getattr(shape, "geoms", [shape]) if g.intersects(near)]).intersection(near)
     blocks, houses, foot, ways, keep_out = pick(blocks), pick(houses), pick(foot), pick(ways), pick(keep_out)
     free = blocks.difference(houses.buffer(2.6)).difference(keep_out).difference(ways)
+    floor = blocks.difference(houses.buffer(0.4)).difference(keep_out)       # hier darf der Weg hinter dem Streifen liegen
     shapely.prepare(free)
+    shapely.prepare(floor)
     wheels = unary_union([l.buffer(r["width"] / 2, cap_style="flat") for r, l in drive if l.intersects(near)])
     for shape in (foot, wheels, houses, keep_out):
         shapely.prepare(shape)
@@ -82,9 +84,15 @@ def verges(data, blocks, houses, keep_out):
                 across = LineString([(x + nx * (hw + 0.5), y + ny * (hw + 0.5)), (x + nx * (hw + MEDIAN_MAX), y + ny * (hw + MEDIAN_MAX))]).intersection(wheels)
                 median = not across.is_empty and across.distance(Point(x + nx * hw, y + ny * hw)) < MEDIAN_MAX
                 wide = min(v["wide"], 99.0) if not median else across.distance(Point(x + nx * hw, y + ny * hw)) / 2 + 0.05
-                strip = quad(line, s - 0.05, s + STEP + 0.05, side, hw + RIM, hw + max(wide, RIM + 0.3))
-                room = strip if median else quad(line, s, s + STEP, side, hw + RIM, hw + wide + v["path"])
-                if wide < 0.9 or side_road(x + nx * hw, y + ny * hw, name) or not free.contains(room.buffer(-0.06)):
+                strip = None
+                for w in ([wide] if median else [wide, wide * 0.72, wide * 0.5]):        # ein Weg im Pflaster: der Streifen wird schmaler
+                    if w < 0.9:
+                        continue
+                    q = quad(line, s - 0.05, s + STEP + 0.05, side, hw + RIM, hw + w)
+                    if free.contains(q.buffer(-0.06)) and (median or floor.contains(quad(line, s, s + STEP, side, hw + RIM, hw + w + v["path"] - 0.4))):
+                        strip, wide = q, w
+                        break
+                if strip is None or side_road(x + nx * hw, y + ny * hw, name):
                     s += STEP / 2
                     run = 0.0
                     continue

@@ -200,6 +200,7 @@ class Spots:
     def __init__(self, placement, walkable, zones, roadside, houses, foot):
         self.walk = walkable
         self.zones, self.road, self.houses, self.foot = zones, roadside, houses, foot
+        self.rails = placement["_rails"]                   # Gleiskörper: lange Dinge ragen sonst mit der Ecke hinein
         shapely.prepare(self.walk)
         self.grid = {}
         for p in placement["props"]:
@@ -220,7 +221,7 @@ class Spots:
     def ok(self, x, y, r, gap=0.12, pass_by=1.6, deep=None):
         """`deep`: halbe Tiefe quer zum Bordstein, wenn das Ding länger als tief ist (Bank)."""
         p = Point(x, y)
-        if not self.walk.contains(p.buffer(min(r, deep or r))) or not self.clear(x, y, r + gap) or self.zones.blocked(x, y, r) or self.foot.distance(p) < r + 1.5:
+        if not self.walk.contains(p.buffer(min(r, deep or r))) or not self.clear(x, y, r + gap) or self.zones.blocked(x, y, r) or self.foot.distance(p) < r + 1.5 or self.rails.distance(p) < r + 0.15:
             return False
         return max(p.distance(self.road), p.distance(self.houses)) - (deep or r) >= pass_by
 

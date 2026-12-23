@@ -51,6 +51,7 @@ from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, str
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
 import street_dress  # noqa: E402
+import verges  # noqa: E402
 from stops import STOPS  # noqa: E402
 import home_yard  # noqa: E402
 
@@ -1475,6 +1476,8 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                    "height": tall,
                                    "yaw": round(tree_rng.uniform(0, 6.283), 2)})
 
+    placement["trees"] += [t for t in BUILD_EXTRAS["verge_trees"] if all(math.hypot(t["x"] - a, t["y"] - b) > 2.6 for a, b in lamp_points)
+                           and all(math.hypot(t["x"] - o["x"], t["y"] - o["y"]) > 5.0 for o in placement["trees"])]
     placement["trees"] += [t for t in bay_trees if all(math.hypot(t["x"] - o["x"], t["y"] - o["y"]) > 5.5 for o in placement["trees"])]
     extra = more_trees(data, roads, buildings_u, walk, [(t["x"], t["y"]) for t in placement["trees"]], lamp_points)
     placement["trees"] += extra
@@ -1556,8 +1559,9 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     road_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads if r["class"] in VEHICLE_CLASSES]
                          + [r.buffer(BED_HALF, cap_style="flat") for r in rails] + bays["polys"])
     placement["_taken"] = stops["taken"]
+    placement["_rails"] = unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails])
     dcounts = street_dress.dress(placement, data, walkable, zones, road_u, buildings_u, parking_sides)
-    placement.pop("_taken")
+    placement.pop("_taken"), placement.pop("_rails")
     print("  Straßen eingerichtet: " + ", ".join(f"{k} {v}" for k, v in sorted(dcounts.items())))
     # Regeln: nichts in Türzonen, der Gehweg bleibt neben jedem Ding mindestens 1,5 m frei (zones.py).
     carriage_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads
@@ -1605,6 +1609,12 @@ def main():
     print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
     data["green"] += riverside.lawns(data, AREA, to_poly)          # Wiesenstreifen am Rhein
+    # Grasstreifen und Baumreihen am Ufer (verges.py)
+    strips, BUILD_EXTRAS["verge_trees"] = verges.verges(
+        data, unary_union([to_poly(b) for b in data["blocks"]]).intersection(BOUNDS.buffer(-3, join_style="mitre")), unary_union([to_poly(b) for b in data["buildings"]]),
+        unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(3.4) for r in data["roads"] if r["class"] == "rail"]
+                    + [Point(s["at"]).buffer(46.0) for s in STOPS] + [Point(244.0, 102.0).buffer(22.0)]))
+    data["green"] += strips
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
     # Rampen und Stufen der Bahnsteige reichen auf den Gehweg, aber nie in ein Haus

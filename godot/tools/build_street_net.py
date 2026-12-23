@@ -33,7 +33,9 @@ CROSS_GAP = 9.0            # näher beieinander liegt kein zweiter Übergang
 ISLAND_MIN = 60.0
 FILL_EVERY = 45.0          # an Straßen ohne Übergang in der Nähe kommt alle so viele Meter einer dazu
 BIG_PROPS = {"glasscont": 1.0, "cabinet": 0.5, "bollard": 0.12, "lantern": 0.12, "bin240": 0.4, "mailbox": 0.3, "planter": 0.6,
-             "planter2": 0.6, "hydrant": 0.2, "planterbox": 0.55, "ticket": 0.3, "column": 0.75, "bench": 0.6}
+             "planter2": 0.6, "hydrant": 0.2, "planterbox": 0.55, "column": 0.75}
+BOLLARDS_NEAR = 110.0      # Poller schneiden das Netz nur am Platz: 900 kleine Löcher in der ganzen Stadt machten es beim Start zu langsam,
+                           # um einzelne Pfosten geht WalkBlocks (scripts/obstacles) herum
 
 
 def ring(r):
@@ -108,7 +110,8 @@ def main():
                         + [Point(m[0], m[1]).buffer(0.15, quad_segs=1) for m in placement["stops"]["masts"]])
     # Lücken unter 2 m zwischen parkenden Autos sind zu: da passt niemand sicher durch, und das Netz bleibt klein
     cars = unary_union([bw.car_rect(c) for c in placement["cars"]]).buffer(1.0, join_style="mitre").buffer(-1.0, join_style="mitre")
-    props = unary_union([Point(p["x"], p["y"]).buffer(BIG_PROPS[p["model"]], quad_segs=1) for p in placement["props"] if p["model"] in BIG_PROPS])
+    big = [p for p in placement["props"] if p["model"] in BIG_PROPS and (p["model"] != "bollard" or math.hypot(p["x"] + 16, p["y"] + 30) < BOLLARDS_NEAR)]
+    props = unary_union([Point(p["x"], p["y"]).buffer(BIG_PROPS[p["model"]], quad_segs=1) for p in big])
     ways = streets.union(rails).buffer(0.6).buffer(-0.6)
     whole = walkable.union(ways).buffer(0.3).buffer(-0.3).intersection(area).difference(solid)
     walk = walkable.intersection(area).difference(tracks).buffer(0.01).buffer(-MARGIN, join_style="mitre").simplify(SIMPLE)
@@ -116,7 +119,7 @@ def main():
     free = whole.difference(cars).difference(props).buffer(-MARGIN, join_style="mitre").simplify(SIMPLE)
     free = unary_union(polys(free))
     # Das Vereinfachen kann eine Kante bis an einen Pfosten rücken: Wo das passiert ist, den Abstand wieder ausschneiden
-    posts = [(Point(o["x"], o["y"]), BIG_PROPS[o["model"]]) for o in placement["props"] if o["model"] in BIG_PROPS]
+    posts = [(Point(o["x"], o["y"]), BIG_PROPS[o["model"]]) for o in big]
     posts += [(Point(t["x"], t["y"]), 0.3) for t in placement["trees"]] + [(Point(m[0], m[1]), 0.15) for m in placement["stops"]["masts"]]
     both = walk.union(free)
     shapely.prepare(both)
