@@ -455,7 +455,8 @@ func _physics_process(delta: float) -> void:
 func _slide_off(delta: float, throttle: float) -> void:
 	var up := global_transform.basis.y.y
 	var hangs := _touches_car and (contacts < 4 or up < PhysicsBalance.PERCH_LEVEL)
-	if not hangs or absf(throttle) < 0.3 or up < 0.3:
+	# seitlich gekippt hilft kein Schub nach oben, er würde das Auto eher umwerfen
+	if not hangs or absf(throttle) < 0.3 or up < 0.3 or absf(global_transform.basis.x.y) > PhysicsBalance.PERCH_ROLL:
 		_perched_t = maxf(_perched_t - delta * 2.0, 0.0)
 		return
 	if _perched_t < PhysicsBalance.PERCH_WAIT and linear_velocity.length() > 0.6:

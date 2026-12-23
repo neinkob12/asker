@@ -177,6 +177,7 @@ const FALL_DIZZY_TIME := 2.5
 
 # Auf einem anderen Auto festgefahren (`Vehicle._slide_off`)
 const PERCH_LEVEL := 0.985           # flacher als das (Aufwärtsachse, etwa 10 Grad) gilt als schräg
+const PERCH_ROLL := 0.3              # stärker zur Seite geneigt (Sinus, etwa 17 Grad) hilft sie nicht
 const PERCH_WAIT := 0.5              # Sekunden mit Gas im Stand, bis die Hilfe greift
 const PERCH_SPEED := 2.5             # m/s, schneller schiebt sie nicht
 const PERCH_PUSH := 9.0              # m/s² in Fahrtrichtung
