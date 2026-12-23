@@ -19,8 +19,8 @@ const CURVE := 8
 const TOP := 0.1465                         # Oberseite im Mittel: 6 mm über dem Belag, damit nichts flimmert
 const WIDTH := 0.152
 const GAP := 0.004                          # halbe Fuge
-const CHIP_SHARE := 0.13                    # Anteil der Steine mit ausgebrochener Ecke, ...
-const NICK_SHARE := 0.05                    # ... mit einer Kerbe in der Mitte ...
+const CHIP_SHARE := 0.2                    # Anteil der Steine mit ausgebrochener Ecke, ...
+const NICK_SHARE := 0.1                    # ... mit einer Kerbe in der Mitte ...
 const WORN_SHARE := 0.12                    # ... und rund gefahrener Kante
 const GUTTER_WIDTH := 0.34
 
@@ -196,8 +196,8 @@ class Builder:
 		var ton := rng.randf()
 		var moos := clampf(rng.randf_range(-0.5, 1.0), 0.0, 1.0)
 		var lawn := (marks & CurbStones.LAWN) != 0
-		var high := (0.2165 if lawn else CurbStones.TOP) + rng.randf_range(-0.0025, 0.004)
-		var tilt := rng.randf_range(-0.002, 0.002)
+		var high := (0.2165 if lawn else CurbStones.TOP) + rng.randf_range(-0.0025, 0.005) + (rng.randf_range(0.004, 0.009) if rng.randf() < 0.1 and not lawn else 0.0)
+		var tilt := rng.randf_range(-0.0025, 0.0025)
 		var push := rng.randf_range(-0.003, 0.004) if not lawn else 0.012
 		var r := 0.012 if lawn else rng.randf_range(0.02, 0.032)
 		if not lawn and rng.randf() < CurbStones.WORN_SHARE:
@@ -210,7 +210,7 @@ class Builder:
 		var dice2 := rng.randf()
 		if free and dice2 < CurbStones.CHIP_SHARE:
 			var c := rng.randf_range(0.06, 0.2) / ln
-			var deep := rng.randf_range(0.02, 0.055)
+			var deep := rng.randf_range(0.02, 0.065)
 			cuts = [[0.0, deep], [c * 0.55, deep * rng.randf_range(0.6, 0.95)], [c, 0.0], [1.0, 0.0]]
 			if rng.randf() < 0.5:
 				cuts = [[0.0, 0.0], [1.0 - c, 0.0], [1.0 - c * 0.55, cuts[1][1]], [1.0, deep]]
@@ -218,6 +218,8 @@ class Builder:
 			var m := rng.randf_range(0.25, 0.7)
 			var w := rng.randf_range(0.03, 0.09) / ln
 			cuts = [[0.0, 0.0], [m - w, 0.0], [m, rng.randf_range(0.015, 0.035)], [m + w * 0.8, 0.0], [1.0, 0.0]]
+		if ln > 0.3 and not lawn:
+			cuts = _rough(cuts, ln)
 		var fuge := CurbStones.GAP / ln
 		var start := pos.size()
 		for q: Array in cuts:
@@ -251,17 +253,17 @@ class Builder:
 		_faces(start, cuts.size(), line.size())
 		# Mörtel in den Fugen, etwas zurückgesetzt
 		start = pos.size()
-		var bed := PackedVector2Array([Vector2(-CurbStones.WIDTH - 0.006, high - 0.02), Vector2(-0.05, high - 0.024), Vector2(-0.034, -0.02)])
+		var bed := PackedVector2Array([Vector2(-CurbStones.WIDTH - 0.006, high - 0.02), Vector2(-0.05, high - 0.024), Vector2(-0.034, 0.03), Vector2(-0.006, -0.02)])
 		for t: float in [0.0, 1.0]:
 			var at := a.lerp(b, t)
 			var n := na.lerp(nb, t)
-			for i in 3:
+			for i in 4:
 				pos.append(Vector3(at.x + n.x * bed[i].x, bed[i].y, at.y + n.y * bed[i].x))
 				nor.append(Vector3(0, 1, 0) if i < 2 else Vector3(n.x, 0, n.y).normalized())
 				col.append(Color(1.0, ton, 0.0, moos))
 				uv.append(Vector2(t * ln, 0.0))
 				uv2.append(info)
-		_faces(start, 2, 3)
+		_faces(start, 2, 4)
 		if (marks & CurbStones.GUTTER) != 0:
 			start = pos.size()
 			for t: float in [0.0, 1.0]:
@@ -274,6 +276,72 @@ class Builder:
 					uv.append(Vector2(t * ln, w))
 					uv2.append(info)
 			_faces(start, 2, 2)
+
+		_growth(a, b, na, nb, marks, moos, info, high)
+
+	## Kleine Abplatzer und Unebenheiten zwischen den großen Brüchen: Keine Kante läuft schnurgerade.
+	func _rough(cuts: Array, ln: float) -> Array:
+		var out: Array = []
+		for i in cuts.size():
+			var q: Array = cuts[i]
+			out.append([q[0], maxf(float(q[1]), 0.001 + 0.004 * rng.randf())])
+			if i == cuts.size() - 1:
+				break
+			var span: float = (float(cuts[i + 1][0]) - float(q[0])) * ln
+			var n := int(span / 0.2)
+			for k in n:
+				var t := (k + rng.randf_range(0.25, 0.75)) / n
+				var deep := 0.001 + 0.006 * rng.randf() * rng.randf()
+				if rng.randf() < 0.22:
+					deep = rng.randf_range(0.008, 0.022)
+				deep = maxf(deep, 0.0)
+				out.append([lerpf(q[0], cuts[i + 1][0], t), lerpf(q[1], cuts[i + 1][1], t) + deep])
+		return out
+
+	## Was in den Fugen und am Fuß der Kante hängen bleibt: Grasbüschel, Laub, an manchen Stellen mehr, an anderen nichts.
+	func _growth(a: Vector2, b: Vector2, na: Vector2, nb: Vector2, marks: int, moos: float, info: Vector2, high: float) -> void:
+		var gutter := (marks & CurbStones.GUTTER) != 0
+		if rng.randf() < 0.06 + 0.6 * moos * moos:
+			for k in rng.randi_range(6, 14):                              # Halme: aus der Fuge oben, meist am Fuß
+				var foot := rng.randf() < 0.75
+				var at := a + na * (rng.randf_range(0.004, 0.02) if foot else -rng.randf_range(0.0, 0.12))
+				at += (b - a).normalized() * rng.randf_range(-0.035, 0.035) * (2.0 if foot else 0.2)
+				var lean := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.01, 0.04)
+				if foot and lean.dot(na) < 0.0:
+					lean = -lean
+				_blade(at, 0.005 if foot else high - 0.015, lean, rng.randf_range(0.03, 0.085))
+		if gutter and rng.randf() < 0.4:
+			for k in rng.randi_range(1, 6):                              # Laub und Papierchen
+				var t := rng.randf()
+				var at := a.lerp(b, t) + na.lerp(nb, t) * (0.02 + 0.2 * rng.randf() * rng.randf())
+				var x := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.014, 0.028)
+				var y := x.orthogonal() * 0.62
+				_piece([at - x, at - y, at + x, at + y], 0.019 + rng.randf() * 0.006, Vector2(-2.0, rng.randf()), Color(0, rng.randf(), 0, 0))
+
+	func _piece(c: Array, y: float, info: Vector2, tint: Color) -> void:
+		var start := pos.size()
+		var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for i in 4:
+			pos.append(Vector3(c[i].x, y + (0.006 if info.x == -2.0 and i % 2 == 0 else 0.0), c[i].y))
+			nor.append(Vector3.UP)
+			col.append(tint)
+			uv.append(uvs[i])
+			uv2.append(info)
+		var up: bool = (c[1] - c[0]).cross(c[2] - c[0]) < 0.0
+		idx.append_array([start, start + 2, start + 1, start, start + 3, start + 2] if up else [start, start + 1, start + 2, start, start + 2, start + 3])
+
+	func _blade(at: Vector2, y: float, lean: Vector2, tall: float) -> void:
+		var side := lean.orthogonal().normalized() * 0.0036
+		var start := pos.size()
+		var tone := rng.randf()
+		var tip := at + lean
+		for v: Vector3 in [Vector3(at.x - side.x, y, at.y - side.y), Vector3(at.x + side.x, y, at.y + side.y), Vector3(tip.x, y + tall, tip.y)]:
+			pos.append(v)
+			nor.append(Vector3(lean.x, 0.05, lean.y).normalized())
+			col.append(Color(0, tone, 0, 0))
+			uv.append(Vector2(0, (v.y - y) / tall))
+			uv2.append(Vector2(-1, 0))
+		idx.append_array([start, start + 1, start + 2, start, start + 2, start + 1])
 
 	## Flächen zwischen aufeinanderfolgenden Querschnitten mit je `n` Punkten (hinten nach vorn), Vorderseite nach oben bzw. zur Fahrbahn.
 	func _faces(start: int, sections: int, n: int) -> void:

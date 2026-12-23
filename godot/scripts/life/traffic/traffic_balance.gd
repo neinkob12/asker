@@ -204,7 +204,7 @@ const PAINTS := [
 # --- Fahrdienste (Auftrag 66, `hail_brand.gd`, `ride_hail.gd`)
 const HAIL_DWELL := 9.0                    # s, so lange steht der Wagen am Rand, wenn niemand trödelt
 const HAIL_BLINK := 14.0                   # m vor dem Halt gehen die Warnblinker an
-const HAIL_PULL := 20.0                    # m vor dem Halt zieht er nach rechts
+const HAIL_PULL := 34.0                    # m vor dem Halt zieht er nach rechts
 const HAIL_KERB := 0.1                     # so weit darf er dabei über seinen Streifen hinaus (m)
 const TAXI_PAINT := Color(0.93, 0.78, 0.18)
 const BUS_PAINT := Color(0.85, 0.86, 0.88)

@@ -17,6 +17,8 @@ const AHEAD := 44.0                       # so weit voraus wird ein Platz gesuch
 const EDGE := 9.0                         # Abstand zu Kreuzungen (m)
 const WALK_MAX := 4.6                     # so weit darf der Bordstein vom Wagen weg sein (m)
 const WALK := 1.5
+const STRAIGHT := 7.0                     # so lang fährt er am Ende geradeaus, sonst steht er schräg (m)
+const KERB_FREE := 0.12                   # so weit bleibt jede Ecke vom Bordstein weg (m)
 const PATIENCE := 11.0                    # s bis zur Tür, sonst fährt er ohne den Gast
 const TURN := 1.15                        # s: hinsetzen (mit den Beinen draußen), dann hineindrehen
 const SWING := 0.6
@@ -35,6 +37,7 @@ var _t := 0.0
 var _next: Dictionary = {}                # Fahrzeug-Kennung -> frühester nächster Halt (Zeit der Simulation)
 var _aboard: Dictionary = {}              # Fahrzeug-Kennung -> Fahrgäste
 var _serial := 0
+var _lat := 0.0
 
 
 func setup(sys: Node) -> void:
@@ -103,10 +106,11 @@ func try_stop(v: TrafficVeh) -> bool:
 		var far := p.distance_to(sim.viewer)
 		if not force_near and (far > NEAR or (side == "in" and far < UNSEEN and system.call("_in_view", p))):
 			continue
-		var spot := _kerb_at(v, lane, s)
+		var spot := _kerb_at(v, lane, s, v.lat + maxf(0.0, minf(s - v.s, B.HAIL_PULL) - STRAIGHT) * B.LAT_SLOPE * 0.6)
 		if spot == Vector3.INF:
 			continue
 		v.hail_stop = v.rs + (s - v.s) + v.hl
+		v.hail_lat = _lat
 		_next[v.id] = sim.time + lerpf(REST.x, REST.y, float(hash([v.seed_value, int(sim.time)]) & 1023) / 1023.0)
 		var ride := {"id": v.id, "veh": v, "kind": side, "phase": "come", "t": 0.0, "ped": null, "spot": spot, "door": null}
 		if side == "in":
@@ -132,14 +136,19 @@ static func _in_zone(net: TrafficNet, lane: int, s: float, hl: float) -> bool:
 	return false
 
 
-## Standplatz des Fahrgasts am Bordstein neben der hinteren Tür, oder INF: zu weit weg, oder es steht etwas dazwischen.
-func _kerb_at(v: TrafficVeh, lane: int, s: float) -> Vector3:
+## Standplatz des Fahrgasts am Bordstein neben der hinteren Tür, oder INF: zu weit weg, oder es steht etwas dazwischen. `reach` = so weit
+## nach rechts kommt der Wagen bis dorthin; er soll schon wieder gerade stehen.
+func _kerb_at(v: TrafficVeh, lane: int, s: float, reach := INF) -> Vector3:
 	var net: TrafficNet = system.sim.net
 	var dir := net.dir_at(lane, s)
 	var right := TrafficNet.right_of(dir)
-	var lat: float = system.sim.pursuit.lat_range(v, lane, B.HAIL_KERB, false).y
-	var door := net.pos_at(lane, s) + right * lat - dir * _door_z(v)
+	var lat := minf(system.sim.pursuit.lat_range(v, lane, B.HAIL_KERB, false).y, reach)
 	var space: PhysicsDirectSpaceState3D = system.get_world_3d().direct_space_state
+	lat = _clear_lat(space, v, net.pos_at(lane, s), dir, right, lat)
+	if lat < 0.0:
+		return Vector3.INF
+	_lat = lat
+	var door := net.pos_at(lane, s) + right * lat - dir * _door_z(v)
 	var base := _y(space, door)
 	if base == INF:
 		return Vector3.INF
@@ -170,6 +179,23 @@ func _kerb_at(v: TrafficVeh, lane: int, s: float) -> Vector3:
 		if not ("veh" in hit["collider"]):
 			return Vector3.INF
 	return Vector3(at.x, y1 + 0.02, at.y)
+
+
+## Wie weit rechts der Wagen dort stehen kann, ohne mit einer Ecke auf den Bordstein zu geraten (in Kurven weniger als an der Wagenmitte), oder -1.
+func _clear_lat(space: PhysicsDirectSpaceState3D, v: TrafficVeh, mid: Vector2, dir: Vector2, right: Vector2, most: float) -> float:
+	var base := _y(space, mid)
+	var lat := most
+	while lat >= 0.0:
+		var free := true
+		for k: float in [1.0, 0.5, 0.0, -0.5, -1.0]:
+			var y := _y(space, mid + dir * v.hl * k + right * (lat + v.hw + KERB_FREE))
+			if y == INF or y > base + 0.07:
+				free = false
+				break
+		if free:
+			return lat
+		lat -= 0.12
+	return -1.0
 
 
 func _y(space: PhysicsDirectSpaceState3D, p: Vector2) -> float:

@@ -1,5 +1,5 @@
 // Bordsteine, Mörtel und Rinne in der Nähe (Auftrag 66, scripts/curb_stones.gd). COLOR: r = Art (0 Stein, 0.5 Rinne, 1 Mörtel), g = Ton des Steins,
-// b = Bruchfläche, a = Moos und Schmutz. UV: x = Meter entlang, y = Meter über das Profil (Rinne: Meter von der Kante weg). UV2: Länge des Steins, Würfel.
+// b = Bruchfläche, a = Moos und Schmutz. UV2.x unter 0: Beiwerk (-1 Halm, -2 Laub). UV: x = Meter entlang, y = Meter über das Profil (Rinne: Meter von der Kante weg). UV2: Länge des Steins, Würfel.
 shader_type spatial;
 render_mode cull_back;
 
@@ -17,6 +17,18 @@ varying vec3 v_world;
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
+
+// Oberfläche aus einer Höhe in Metern (auch an der senkrechten Seite): Neigung der Normalen über die Ableitungen im Bild
+vec3 relief(vec3 pos, vec3 n, float h) {
+	vec3 dx = dFdx(pos);
+	vec3 dy = dFdy(pos);
+	vec3 r1 = cross(dy, n);
+	vec3 r2 = cross(n, dx);
+	float det = dot(dx, r1);
+	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+	return normalize(max(abs(det), 1e-9) * n - g);
+}
+
 
 void fragment() {
 	// weicher Wechsel zur einfachen Kante der Ferne (Gegenstück in ground.gdshaderinc)
@@ -36,12 +48,21 @@ void fragment() {
 	vec3 albedo;
 	float rough;
 	vec2 nrm = vec2(0.0);
-	if (COLOR.r < 0.25) {
+	float h = 0.0;                      // Höhe der Oberfläche (m) für `relief`
+	float korn = 1.0 - smoothstep(0.0012, 0.005, px);
+	if (UV2.x < -1.5) {
+		vec3 laub = mix(mix(vec3(0.16, 0.085, 0.03), vec3(0.21, 0.15, 0.045), step(0.4, COLOR.g)), vec3(0.085, 0.09, 0.035), step(0.8, COLOR.g));
+		albedo = laub * (0.7 + 0.5 * fein);
+		rough = 0.8;
+	} else if (UV2.x < -0.5) {
+		albedo = mix(vec3(0.05, 0.075, 0.022), mix(vec3(0.11, 0.16, 0.045), vec3(0.2, 0.18, 0.08), step(0.7, COLOR.g)), UV.y);
+		rough = 0.85;
+	} else if (COLOR.r < 0.25) {
 		vec2 uv = vec2(UV.x, UV.y) + seed * 7.0;
 		vec3 c = mat_farbe(uv / 0.8, M_ASPHALT);
 		vec3 s = mat_flaeche(uv / 0.8, M_ASPHALT);
 		// Basalt, Granit und ausgetauschter Beton durcheinander
-		vec3 base = mix(vec3(0.225, 0.222, 0.215), vec3(0.37, 0.355, 0.33), COLOR.g);
+		vec3 base = mix(vec3(0.185, 0.183, 0.18), vec3(0.32, 0.308, 0.288), COLOR.g);
 		base = mix(base, vec3(0.15, 0.152, 0.158), step(0.93, fract(seed * 7.31)));
 		albedo = base * mix(vec3(1.0), c, 0.9);
 		// Schmutz von unten, Reifenabrieb in halber Höhe, dunkle Fuge zum Nachbarn
@@ -53,6 +74,31 @@ void fragment() {
 		float rand = min(UV.x, UV2.x - UV.x) + (n2 - 0.5) * 0.008;
 		albedo *= mix(1.0, mix(0.5, 1.0, smoothstep(0.0, 0.014, rand)), nah);
 		albedo *= 0.86 + 0.28 * n1;
+		// Körnung des Granits: dunkler Glimmer, heller Feldspat; dazu Stockhammer-Dellen, Poren und auf manchem Stein ein Haarriss
+		vec2 fl = vec2(UV.x + seed * 13.0, UV.y);
+		float g1 = vnoise(fl * 420.0);
+		float g2 = vnoise(fl * 230.0 + 9.0);
+		albedo *= mix(1.0, (1.0 - 0.55 * smoothstep(0.66, 0.82, g1)) * (1.0 + 0.45 * smoothstep(0.68, 0.85, g2)), korn);
+		float dellen = vnoise(fl * 75.0) * 0.6 + vnoise(fl * 150.0) * 0.4;
+		float poren = smoothstep(0.74, 0.86, vnoise(fl * 48.0 + 5.0));
+		float narbe = smoothstep(0.7, 0.8, vnoise(fl * 13.0 + 3.0)) * smoothstep(0.35, 0.65, dellen);
+		h = dellen * 0.0016 - poren * 0.0009 - narbe * 0.0018;
+		albedo *= 1.0 - (0.16 * poren + 0.14 * narbe) * nah;
+		albedo *= mix(1.0, 0.8 + 0.4 * dellen, nah);
+		float risslage = UV2.x * (0.25 + 0.5 * fract(seed * 5.77)) + (vnoise(vec2(UV.y * 22.0, seed * 50.0)) - 0.5) * 0.07 + (vnoise(vec2(UV.y * 90.0, seed * 31.0)) - 0.5) * 0.012;
+		float riss = step(0.88, fract(seed * 3.91)) * (1.0 - smoothstep(0.0008, 0.0022 + px * 0.7, abs(UV.x - risslage))) * nah;
+		albedo *= 1.0 - 0.75 * riss;
+		h -= riss * 0.003;
+		// Ablauffahnen an der Vorderseite, schwarzer Gummi an der Oberkante, Flechten und Kaugummi obenauf
+		float fahne = smoothstep(0.5, 0.8, vnoise(vec2(UV.x * 26.0 + seed * 9.0, hoch * 3.0)));
+		albedo *= 1.0 - 0.28 * fahne * front;
+		float gummi = smoothstep(0.55, 0.72, vnoise(vec2(p.x * 0.8, p.y * 0.8) + 21.0)) * smoothstep(0.42, 0.62, vnoise(vec2(UV.x * 9.0, UV.y * 75.0)))
+				* smoothstep(0.07, 0.1, hoch) * smoothstep(0.1, 0.13, UV.y);
+		albedo = mix(albedo, vec3(0.03), gummi * 0.55);
+		float flechte = smoothstep(0.80, 0.86, vnoise(fl * 27.0 + 40.0) * 0.8 + 0.2 * g2) * (1.0 - front) * step(0.35, COLOR.g);
+		albedo = mix(albedo, mix(vec3(0.42, 0.42, 0.34), vec3(0.36, 0.3, 0.08), step(0.75, fract(seed * 9.3))), flechte * 0.6);
+		float gum = step(0.86, hash21(floor(fl * 5.0))) * (1.0 - front) * (1.0 - smoothstep(0.009, 0.012, length((fract(fl * 5.0) - 0.5) / 5.0)));
+		albedo = mix(albedo, vec3(0.06, 0.058, 0.056), gum * 0.75);
 		// Bruch: helles, raues Korn
 		albedo = mix(albedo, base * c * 1.22, COLOR.b * 0.8);
 		// Moos sitzt an den Fugen und unten
@@ -77,10 +123,14 @@ void fragment() {
 		stein *= mix(vec3(1.0), mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.88), hash21(id + 7.0)), 0.8);
 		stein *= mix(1.0, mix(0.62, 1.05, smoothstep(0.0, 0.045, d)), nah);        // gewölbte Köpfe
 		float fuge = smoothstep(0.004, 0.012 + px, d);
+		h = smoothstep(0.0, 0.03, d) * 0.014 + vnoise(p * 60.0) * 0.004 + vnoise(p * 150.0) * 0.0015 + (hash21(id + 11.0) - 0.5) * 0.002;
+		stein *= mix(1.0, (0.78 + 0.44 * vnoise(p * 55.0)) * (1.0 - 0.45 * smoothstep(0.66, 0.82, vnoise(p * 400.0))), korn);
+		float sandig = smoothstep(0.35, 0.75, n1 * 0.6 + n2 * 0.4) * (1.0 - smoothstep(0.03, 0.2, quer));
 		vec3 sand = mix(vec3(0.052, 0.047, 0.039), vec3(0.05, 0.062, 0.026), moos * smoothstep(0.4, 0.7, n2 * 0.6 + fein * 0.4));
 		albedo = mix(sand, stein, mix(0.85, fuge, nah));
 		// Sand und Laubstaub sammeln sich am Fuß des Bordsteins
-		albedo = mix(albedo, vec3(0.07, 0.062, 0.05) * (0.7 + 0.6 * n2), (1.0 - smoothstep(0.0, 0.05 + 0.09 * n1, quer)) * 0.75);
+		albedo = mix(albedo, vec3(0.07, 0.062, 0.05) * (0.7 + 0.6 * n2), max((1.0 - smoothstep(0.0, 0.05 + 0.09 * n1, quer)) * 0.75, sandig * 0.8));
+		h *= 1.0 - 0.7 * sandig;
 		rough = mix(0.95, 0.78, fuge);
 		nrm = s.xy * 0.9 * nah + (vec2(hash21(id + 3.0), hash21(id + 5.0)) - 0.5) * 0.16 * nah;
 		// Übergang: Der Asphalt läuft unregelmäßig in die äußere Reihe
@@ -100,8 +150,11 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.35, 0.8, film);
-	if (ng.y > 0.7) {
+	if (h != 0.0 || COLOR.r > 0.25) {
+		NORMAL = relief(VERTEX, NORMAL, h * nah);
+	}
+	if (ng.y > 0.7 && UV2.x > 0.0) {
 		vec2 kipp = clamp(nrm, vec2(-0.6), vec2(0.6));
-		NORMAL = normalize((VIEW_MATRIX * vec4(ng + vec3(kipp.x, 0.0, -kipp.y), 0.0)).xyz);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(kipp.x, 0.0, -kipp.y, 0.0)).xyz * 0.6);
 	}
 }

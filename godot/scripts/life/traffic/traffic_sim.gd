@@ -1447,7 +1447,7 @@ func _lat_aim(v: TrafficVeh) -> float:
 	var arc := net.is_arc[v.lane]
 	var g := home_lat(v)
 	if v.hail_stop >= 0.0 and v.hail_stop - v.front() < B.HAIL_PULL and not arc:
-		g = pursuit.lat_range(v, v.lane, B.HAIL_KERB, false).y       # Fahrdienst: heran an den Rand
+		g = minf(pursuit.lat_range(v, v.lane, B.HAIL_KERB, false).y, v.hail_lat)       # Fahrdienst: heran an den Rand
 	if (v.em_yield or v.horn_left > 0.0 and v.kerbs.is_empty()) and not arc:
 		g = maxf(g, pursuit.lat_range(v, v.lane, B.YIELD_KERB, false).y)      # Platz machen (nur auf geraden Spuren)
 	return g

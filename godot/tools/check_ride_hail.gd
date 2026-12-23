@@ -119,6 +119,8 @@ func _ride(kind: String) -> void:
 		var widest := 0.0
 		var seen := {}
 		var off := 0.0
+		var kerb := 9.0
+		var skew := 90.0
 		var jump := 0.0
 		var last := Vector3.INF
 		var stood := Vector2.INF
@@ -133,6 +135,8 @@ func _ride(kind: String) -> void:
 				if stood == Vector2.INF:
 					stood = v.pos
 					off = v.lat
+					kerb = _corners(v)
+					skew = rad_to_deg(absf(v.dir.angle_to(sys.sim.net.dir_at(v.lane, v.s))))
 				jump = maxf(jump, stood.distance_to(v.pos))
 			if is_instance_valid(r["ped"]):
 				var p: Vector3 = (r["ped"] as Node3D).global_position
@@ -150,12 +154,24 @@ func _ride(kind: String) -> void:
 		ok(jump < 0.15, "%s: nichts springt, der Wagen steht still (%.2f m)" % [what, jump])
 		ok(off > -0.05, "%s: rechts herangefahren (%.2f m aus der Mitte)" % [what, off])
 		ok(int(seen.get("walk", 0)) + int(seen.get("sit", 0)) + int(seen.get("stand", 0)) > 30, "%s: zu sehen, nicht nur gezählt" % what)
+		ok(kerb < 0.07, "%s: kein Rad und keine Ecke steht auf dem Bordstein (%.2f m, Versatz %.2f von %.2f, Drehung %.1f°)" % [what, kerb, off, v.hail_lat, skew])
+		ok(skew < 3.0, "%s: der Wagen steht gerade (%.1f°)" % [what, skew])
 		var from := v.pos
 		await _wait(60 * 6)
 		ok(v.pos.distance_to(from) > 3.0 or not sys.sim.vehicles.has(v) or v.block_kind != "", "%s: fährt danach weiter (%.0f m, %s)" % [what, v.pos.distance_to(from), v.block_kind])
 		ok(not v.hazard and not v.pax_hold and v.hail_stop < 0.0 or sys.hail.rides.any(func(q: Dictionary) -> bool: return q["veh"] == v), "%s: Warnblinker aus, nichts hält ihn fest" % what)
 		return
 	ok(false, "%s: kein Halt gelungen (%d Versuche, %s)" % [kind, tries, sys.hail.stats])
+
+
+## Größter Höhenunterschied unter den Ecken des stehenden Wagens gegenüber seiner Mitte.
+func _corners(v: TrafficVeh) -> float:
+	var space: PhysicsDirectSpaceState3D = sys.get_world_3d().direct_space_state
+	var out := 0.0
+	for k: float in [1.0, 0.0, -1.0]:
+		for side: float in [1.0, -1.0]:
+			out = maxf(out, sys.hail._y(space, v.pos + v.dir * v.hl * k + TrafficNet.right_of(v.dir) * v.hw * side) - sys.hail._y(space, v.pos))
+	return out
 
 
 func _steal() -> void:

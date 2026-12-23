@@ -14,8 +14,9 @@ Rückmeldung des Spielers: Bordsteine schnurgerade, ohne Fugen und Schäden, die
 **In der Ferne bleibt alles einfach.** Die glatte Kante in `ground.glb` ist weiter da: für den Blick aus der Ferne, die Kollision, das Wegenetz, `FindsGround` und die Spuren. Fehlt
 `curbs.bin`, steht die Grafik auf „niedrig“ oder „alt“ oder läuft das Spiel mit `-- --steine=0`, sieht man überall nur sie.
 
-Was ein Stein bekommt, steht als Regel in `CurbStones.Builder`: Länge um 1 m (in Kurven kürzer), gerundete Kante, bis zu 6 mm Höhenunterschied, 13 % mit ausgebrochener Ecke, 5 % mit Kerbe,
-12 % rund gefahren. Gewürfelt wird fest aus der Lage, der Stein sieht also immer gleich aus.
+Was ein Stein bekommt, steht als Regel in `CurbStones.Builder`: Länge um 1 m (in Kurven kürzer), gerundete Kante, bis zu 14 mm Höhenunterschied, 20 % mit ausgebrochener Ecke, 10 % mit Kerbe, kleine Abplatzer überall,
+12 % rund gefahren. In moosigen Fugen wächst Gras, in der Rinne liegt Laub (`_growth`). Körnung, Dellen, Haarrisse, Gummiabrieb,
+Flechten und Sand malt der Shader, die Unebenheiten kippen dort die Normale (`relief`). Gewürfelt wird fest aus der Lage, der Stein sieht also immer gleich aus.
 
 **Was sich an der Form des Bodens ändert:** nur der Grundriss an Ecken (Radius 0,5 m, an Inseln nach ihrer Breite bis 1 m). Höhe (0,14 m), Machart der Kollision und Wegenetz bleiben.
 

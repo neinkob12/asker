@@ -130,10 +130,13 @@ func _meshes() -> void:
 		if c > most:
 			most = c
 			worst = k
-		for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
-			if not v.is_finite() or v.y < -0.05:
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var info: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		for i in at.size():
+			if not at[i].is_finite() or at[i].y < -0.05 or at[i].y > 0.35:
 				bad += 1
-			high = maxf(high, v.y)
+			if info[i].x > 0.0:                           # Stein; Halme und Laub (unter 0) dürfen darüber hinausragen
+				high = maxf(high, at[i].y)
 		for v: Vector3 in a[Mesh.ARRAY_NORMAL]:
 			if not v.is_finite() or absf(v.length() - 1.0) > 0.05:
 				bad += 1
