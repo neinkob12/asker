@@ -101,6 +101,15 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 
 (je Session ein Absatz)
 
+
+**D „Verkehr“ (23.12.2026, Themen 9 und 5):** Autos fahren weiche Bögen, die Hinterachse läuft nach, statt dass sich der Wagen auf der Stelle
+dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
+Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
+Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen:
+Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
+Spielgefühl hat niemand live erlebt.
+
 **B „Zweiräder und Hindernisse“** (`godot/docs/hindernisse.md`, Prüfung `check_obstacles`): Neues System `obstacles`.
 *Klauen:* Alle abgestellten Räder, E-Roller und Mopeds am Straßenrand waren nur feste Bilder. Jetzt steht „E … klauen“ da, E steigt auf, Zeugen melden den Diebstahl; das Moped ist als neue Art
 fahrbar (45 km/h). Fahrer im Verkehr holt E herunter, ohne genaues Zielen. *Nichts ist Luft:* Räder und Mopeds fallen vor dem Auto um und fliegen weg, Container und Gitter werden
@@ -129,6 +138,7 @@ Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite u
 zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen:
 Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
 Spielgefühl hat niemand live erlebt.
+
 
 **Session C „Autos“ (Themen 4 und 8, 23.12.2026).** *Räder:* Das gezeichnete Rad hing am drehenden Physikrad und war um den Federweg verschoben, die Verschiebung drehte sich mit
 (34 bis 56 mm bei allen elf Modellen). Jetzt hängt es am Auto (`car_wheel.gd`), die Nabe wandert noch 0,1 bis 0,4 mm; bei Tempo verwischt die Felge, die Wagen des Verkehrs lenken vorn mit.

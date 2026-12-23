@@ -21,7 +21,7 @@ func setup(sys: Node) -> void:
 	system = sys
 	name = "Hupe"
 	_rng.seed = 6301
-	Controls.add_key(ACT, KEY_B, "B  Hupen (im Auto und auf dem Motorrad)", true)
+	Controls.add_key(ACT, KEY_B, "B  Hupen (Auto, Motorrad, Moped)", true)
 	Events.on("horn", _on_horn)
 	_player_sound = AudioStreamPlayer3D.new()
 	_player_sound.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
@@ -47,7 +47,7 @@ func own_vehicle() -> Node3D:
 	if cv != null and is_instance_valid(cv):
 		return null if bool((cv as Node3D).get("wrecked")) else cv as Node3D
 	var riding: Variant = system.game.get("riding")
-	if riding != null and riding.get("mounted") != null and String(riding.mounted.get("kind")) == "motorbike":
+	if riding != null and riding.get("mounted") != null and String(riding.mounted.get("kind")) in ["motorbike", "moped"]:
 		return riding.mounted as Node3D
 	return null
 
