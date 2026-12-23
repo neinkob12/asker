@@ -228,6 +228,10 @@ func part_overrun() -> void:
 	# Ein Toter wird auch überrollt, ohne Schaden, aber mit Blut und Rutschen
 	ped.die(Vector3(0, 0, -1))
 	await frames(4)
+	for i in 240:                      # der Körper rutscht je nach Zufall noch aus, erst dann liegt er
+		if ped.state == PedClass.State.DEAD:
+			break
+		await physics_frame
 	ok(ped.dead and ped.state == PedClass.State.DEAD, "Vorbereitung: er ist tot (Zustand %d)" % ped.state)
 	var p0: Vector3 = ped.global_position
 	var lay: Vector3 = ped._hips_world()

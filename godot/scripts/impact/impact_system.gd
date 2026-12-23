@@ -77,12 +77,18 @@ func _physics_process(delta: float) -> void:
 	var slow := _slow_t >= B.TRAFFIC_EVERY
 	if slow:
 		_slow_t = 0.0
-	if not need_car and not slow and _near.is_empty():
+	var ride: Object = game.get("riding")
+	var bike: TwoWheeler = ride.get("mounted") if ride != null else null
+	if bike != null and bike.speed < B.MIN_SPEED:
+		bike = null
+	if not need_car and bike == null and not slow and _near.is_empty():
 		return
 	_gather()
 	if need_car:
 		_ghost_rising(car)
 		_check_player_car(car)
+	elif bike != null:
+		_check_player_bike(bike)
 	if slow:
 		if B.TRAFFIC_ENABLED:
 			_check_traffic(true)
@@ -529,7 +535,7 @@ func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: fl
 	var stage := stage_of(eff)
 	var res := {"ped": ped, "by": by, "speed": closing, "damage": 0.0, "killed": false, "stage": stage, "pos": p, "dir": dir,
 			"overrun": false}
-	if stage != "shove" and closing < B.NUDGE_MAX and kind == "car":
+	if stage != "shove" and closing < B.NUDGE_MAX and (kind == "car" or TwoWheeler.SPECS.has(kind)):
 		stage = "shove"
 		res["stage"] = stage
 	if stage == "shove":
@@ -590,6 +596,29 @@ func _fling(ped: Pedestrian, car: Node3D, dir: Vector3, speed: float, kind: Stri
 		pb.linear_velocity = base * (1.0 - f) + dir * speed * f + Vector3(0.0, lift, 0.0)
 		pb.angular_velocity += Vector3(0.0, -graze * speed * B.GRAZE_SPIN, 0.0)
 	_carry.append({"ped": ped, "car": car.get_instance_id() if car != null else 0, "speed": speed, "glass": false, "on": 0.0, "side": signf(off) if absf(off) > 0.08 else (1.0 if _rng.randf() < 0.5 else -1.0)})
+
+
+## Eigener Sturz vom Zweirad: Die Maschine bleibt hängen, der Fahrer fliegt mit seinem Tempo weiter, über den Lenker, gegen die Wand, auf
+## oder über das Auto, und purzelt auf der Straße aus.
+func _tumble(ped: Pedestrian, dir: Vector3, speed: float, crash: Dictionary) -> void:
+	var ground := ped.global_position.y
+	var backwards := bool(crash.get("back", false))
+	ped.start_ragdoll((dir * speed).limit_length(5.0))
+	var into: Node3D = crash["into"] if crash.get("into") is Node3D else null
+	var car := into if into != null and (_model_of(into) != "" or into.is_in_group("traffic_vehicles") or into.is_in_group("vehicles")) else null
+	if car != null:
+		_plate_for(car, "bus" if _model_of(car) == "" else "car")
+	Ragdoll.fling(ped.ragdoll, maxf(speed * B.CAP_FACTOR, B.CAP_MIN), (Plate.LAYER if car != null else 0) | FindsChunks.STREET_LAYER)
+	var up := minf(B.TUMBLE_LIFT.x + speed * B.TUMBLE_LIFT.y, B.TUMBLE_LIFT_MAX) * (0.3 if backwards else 1.0)
+	var turn := Vector3.UP.cross(dir) * minf(speed * B.TUMBLE_SPIN, B.TUMBLE_SPIN_MAX) * (-0.5 if backwards else 1.0)
+	turn += Vector3.UP * minf(speed * B.TUMBLE_TWIST, B.TUMBLE_TWIST_MAX) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	var mid := Vector3(ped.global_position.x, ground + 0.95, ped.global_position.z)
+	for pb in Ragdoll.bodies(ped.ragdoll):
+		# Der ganze Körper dreht sich als ein Stück um die Hüfte: oben schneller als die Maschine, die Beine bleiben zurück
+		pb.linear_velocity = dir * speed * B.TUMBLE_KEEP + Vector3(0.0, up, 0.0) + turn.cross(pb.global_position - mid)
+		pb.angular_velocity = turn
+	if car != null:
+		_carry.append({"ped": ped, "car": car.get_instance_id(), "speed": speed, "glass": false, "on": 0.0, "side": 1.0 if _rng.randf() < 0.5 else -1.0})
 
 
 ## Modellname eines Autos (Spieler oder Verkehr), "" beim Bus und bei Unbekanntem.
@@ -731,7 +760,7 @@ func _nudge_player(dir: Vector3, speed: float, dmg: float) -> void:
 
 ## Der Stoß: Der Spieler bekommt seinen Körper und dieselbe Physik wie jeder Passant, das Zweirad fliegt für sich weiter. Der Schaden wird
 ## genau einmal gebucht. `car` null: kein Blech, der Stoß trifft den ganzen Körper.
-func _throw_player(dir: Vector3, speed: float, kind: String, car: Node3D, off: float, dmg: float, own := false) -> void:
+func _throw_player(dir: Vector3, speed: float, kind: String, car: Node3D, off: float, dmg: float, own := false, crash := {}) -> void:
 	var player := game.get("player") as Node3D
 	var ped: Pedestrian = you.get("body") if player_is_down() else null
 	var lie := lerpf(B.PLAYER_LIE.x, B.PLAYER_LIE.y, clampf((speed - B.PLAYER_FALL_FROM) / 13.0, 0.0, 1.0))
@@ -749,15 +778,25 @@ func _throw_player(dir: Vector3, speed: float, kind: String, car: Node3D, off: f
 			var tilted := w.model.global_transform            # samt Neigung und Nicken: das Rad fliegt so weiter, wie es gerade steht
 			riding.call("eject")
 			var push := dir * speed * (0.35 if own else 0.8)
+			if own and Vector3(crash["normal"]) != Vector3.ZERO:          # prallt zurück und rutscht am Hindernis entlang
+				var n := Vector3(crash["normal"])
+				mine = Vector3.ZERO
+				push = (dir * speed).slide(n) * B.TUMBLE_BIKE.x - n * (dir * speed).dot(n) * B.TUMBLE_BIKE.y
 			var handler := get_tree().get_first_node_in_group("riders_handler")
 			if handler != null and handler.has_method("drop_bike"):
-				handler.call("drop_bike", w, tilted, mine * (0.4 if own else 1.0), push)
+				var left: RigidBody3D = handler.call("drop_bike", w, tilted, mine * (0.4 if own else 1.0), push)
+				left.set("tips", true)                              # niemand hält sie mehr
+				if own and not bool(crash["back"]):                 # vorn steht sie, hinten kommt sie hoch
+					left.angular_velocity += Vector3.UP.cross(dir) * minf(speed * B.TUMBLE_BIKE_SPIN, 3.2)
 			else:
 				w.tip_over(1.0 if dir.dot(w.global_transform.basis.x) < 0.0 else -1.0)
 				w.skid(mine * 0.6 + push)
-		ped = you.call("begin", pose, eye, mine, lie)
+		ped = you.call("begin", pose, eye, dir * speed if own else mine, lie)
 	stats["player_hits"] += 1
-	_fling(ped, car, dir, speed, kind, off)
+	if own:
+		_tumble(ped, dir, speed, crash)
+	else:
+		_fling(ped, car, dir, speed, kind, off)
 	GameState.hurt(dmg)
 	if GameState.down:
 		ped.dead = true
@@ -789,28 +828,100 @@ func _overrun_player(by: String, dir: Vector3, speed: float, dmg: float) -> void
 
 ## Der Spieler stürzt ohne fremdes Fahrzeug: gegen die Wand, im Drift, nach hinten vom Hinterrad. `vel` nimmt der Körper mit, `hard` ist das
 ## Tempo, das den Schaden macht. Gibt false zurück, wenn das gerade nicht geht (dann gilt das alte Absteigen).
-func player_crashes(vel: Vector3, hard: float) -> bool:
+## `into`: das Hindernis, `normal` seine Richtung (waagerecht, zum Fahrer). `why` "loop" = nach hinten übergeschlagen.
+func player_crashes(vel: Vector3, hard: float, into: Object = null, normal := Vector3.ZERO, why := "") -> bool:
 	if not can_throw_player():
 		return false
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var dir := flat.normalized() if flat.length() > 0.3 else -(game.get("player") as Node3D).global_transform.basis.z
-	_throw_player(dir, clampf(maxf(flat.length(), hard * 0.45), 1.5, 14.0), "own", null, 0.0, player_damage(hard) * B.PLAYER_CRASH_SHARE, true)
+	_throw_player(dir, clampf(maxf(flat.length(), hard * 0.45), 1.5, 34.0), "own", null, 0.0, player_damage(hard) * B.PLAYER_CRASH_SHARE, true,
+			{"into": into, "normal": normal, "back": why == "loop"})
 	return true
 
 
-## Der Spieler fährt mit einem Zweirad jemanden an (`Riding._on_crashed`). `target` ist ein Passant oder ein Fahrer im Verkehr. Gibt zurück,
+## Das Zweirad des Spielers und die Leute (Auftrag 66): dieselbe Regel wie beim Auto. Getroffen wird, wen Lenker oder Vorderrad berührt, bei
+## jedem Tempo; Liegende werden überrollt. Bis dahin hing alles an einem harten, geraden Zusammenstoß der Kollision.
+func _check_player_bike(w: TwoWheeler) -> void:
+	var dir := w.travel_dir()
+	dir.y = 0.0
+	dir = dir.normalized()
+	var fwd := -w.global_transform.basis.z
+	var right := w.global_transform.basis.x
+	var look := w.speed * get_physics_process_delta_time() * 1.2
+	var hw := float((w.spec["grip"] as Vector3).x) + B.BIKE_BAR + B.TOUCH_SIDE
+	var half := float(w.spec.get("half_length", 0.86 if w.kind == "bike" else 0.62))
+	for i in _peds.size():
+		var rel: Vector3 = _pos[i] - w.global_position
+		if rel.length_squared() > 16.0 + look * look or absf(rel.y) > B.HEIGHT_RANGE:
+			continue
+		var lz := rel.dot(fwd)
+		var lx := rel.dot(right)
+		if _down[i]:
+			if B.OVERRUN_ENABLED and rel.y < B.OVERRUN_HEIGHT and absf(lx) < B.BIKE_WHEEL_SIDE:
+				_roll_over(_peds[i], _pos[i], w, lz, lx, dir)
+				if not w.mounted:
+					return
+			continue
+		if _is_busy_falling(_peds[i]) or absf(lx) > hw or lz < 0.0 or lz > half + B.PED_RADIUS + 0.04 + look:
+			continue
+		if bike_meets(_peds[i], w, lx / hw) and not w.mounted:
+			return
+
+
+## Ein Zweirad des Spielers trifft `ped` (`off` −1 bis 1: wie weit außen). Der Getroffene bekommt den Stoß nach Masse und Tempo, der Fahrer
+## verliert Tempo, schlingert oder stürzt. false: hier war nichts zu tun.
+func bike_meets(ped: Pedestrian, w: TwoWheeler, off := 0.0) -> bool:
+	if ped.is_protected():
+		return false
+	if _clock < float(_cool.get(ped.get_instance_id(), 0.0)):
+		return true
+	var dir := w.travel_dir()
+	dir.y = 0.0
+	dir = dir.normalized()
+	var run := w.hit_velocity if w.hit_velocity.length() > w.speed else dir * w.speed
+	w.hit_velocity = Vector3.ZERO
+	var closing := (run - Vector3(ped.velocity.x, 0.0, ped.velocity.z)).dot(dir)
+	if closing < B.MIN_SPEED:
+		return false
+	var res := _hit_ped(ped, ped.global_position, "player", dir, closing, w.kind, w.global_position, null, off)
+	if res.is_empty():
+		return true
+	if res["stage"] == "shove":
+		_nudge(ped, dir, closing, w.global_transform.basis.x * signf(off if off != 0.0 else 1.0))
+		return true
+	stats["player_bike"] = int(stats.get("player_bike", 0)) + 1
+	var lost := closing * (1.0 - float(B.KIND_FACTOR.get(w.kind, 0.6))) * (1.0 - 0.45 * absf(off))
+	var steady := float(B.BIKE_UPRIGHT[w.kind]) * (B.BIKE_UNSTEADY if w.wheelie.up() or w.drift.active() else 1.0)
+	if lost <= steady or not can_throw_player():
+		w.speed = maxf(run.length() - lost, 0.0)
+		w.wheelie.wobble = maxf(w.wheelie.wobble, clampf(lost / steady, 0.25, 1.0))
+		return true
+	player_crashes(run * (1.0 - lost / maxf(closing, 0.1) * 0.6), lost + 2.0)
+	return true
+
+
+func _roll_over(ped: Pedestrian, p: Vector3, w: TwoWheeler, lz: float, lx: float, dir: Vector3) -> void:
+	var before: int = stats["overruns"]
+	_track_overrun(ped, p, lz, lx, float(w.spec["wheelbase"]) * 0.5, "player", dir, w.speed, w, float(B.BIKE_OVERRUN_WEIGHT[w.kind]))
+	if int(stats["overruns"]) == before:
+		return
+	if w.speed > float(B.BIKE_OVERRUN_FALL[w.kind]) and can_throw_player():
+		player_crashes(dir * w.speed * 0.85, w.speed * 0.6 + 1.5)
+		return
+	w.speed *= 0.9
+	w.velocity.y = B.BIKE_OVERRUN_HOP
+	w.kick = B.BIKE_OVERRUN_HOP
+	w.wheelie.wobble = maxf(w.wheelie.wobble, 0.4)
+
+
+## Der Spieler fährt mit einem Zweirad gegen einen anderen Fahrer (`Riding._on_crashed`, `target` aus dem Verkehr). Gibt zurück,
 ## wie viel Tempo die Maschine dabei verliert (m/s); unter 0: niemand wurde getroffen.
 func bike_hits(target: Node3D, w: TwoWheeler, speed: float) -> float:
 	var dir := w.travel_dir()
 	dir.y = 0.0
 	dir = dir.normalized()
 	var share := float(B.KIND_FACTOR.get(w.kind, 0.6))
-	if target is Pedestrian:
-		if (target as Pedestrian).is_protected():
-			return -1.0
-		_gather()
-		_hit_ped(target as Pedestrian, target.global_position, "player", dir, speed, w.kind, w.global_position)
-	elif target.has_method("has_rider") and target.has_rider():
+	if target.has_method("has_rider") and target.has_rider():
 		var handler := get_tree().get_first_node_in_group("riders_handler")
 		if handler == null:
 			return -1.0
@@ -899,7 +1010,7 @@ func _scare(pos: Vector3, victim: Pedestrian) -> void:
 
 ## Liegt jemand im Fußabdruck des Autos: beim Überfahren jeder Achse (Vorzeichenwechsel des Abstands) wird überrollt.
 func _track_overrun(ped: Pedestrian, p: Vector3, lz: float, lx: float, ax: float, by: String, dir: Vector3, speed: float,
-		car: Node3D) -> void:
+		car: Node3D, weight := 1.0) -> void:
 	var key := ped.get_instance_id()
 	var st: Dictionary = _over.get(key, {})
 	if st.is_empty() or _clock - float(st["t"]) > 0.3:
@@ -914,14 +1025,14 @@ func _track_overrun(ped: Pedestrian, p: Vector3, lz: float, lx: float, ax: float
 		if not bool(st[flag]) and (prev - at) * (lz - at) <= 0.0 and absf(prev - lz) > 0.0001:
 			st[flag] = true
 			var local := Vector3(signf(lx) * B.OVERRUN_WHEEL_OFFSET, 0.0, -at)
-			_overrun(ped, p, by, dir, speed, car as RigidBody3D, local)
+			_overrun(ped, p, by, dir, speed, car as RigidBody3D, local, weight)
 			if car.get("shake") != null:
 				car.set("shake", clampf(float(car.get("shake")) + B.OVERRUN_SHAKE, 0.0, 1.0))
 
 
 ## Eine Achse (oder ein Drehgestell) rollt über `ped`: Schaden, Blut, Stoß, Leiche rutscht, das Auto holpert.
-func _overrun(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, speed: float, bump: RigidBody3D, bump_local: Vector3) -> void:
-	var dmg := (B.OVERRUN_DAMAGE_BASE + speed * B.OVERRUN_DAMAGE_PER_MS) * _rng.randf_range(B.DAMAGE_JITTER.x, B.DAMAGE_JITTER.y)
+func _overrun(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, speed: float, bump: RigidBody3D, bump_local: Vector3, weight := 1.0) -> void:
+	var dmg := weight * (B.OVERRUN_DAMAGE_BASE + speed * B.OVERRUN_DAMAGE_PER_MS) * _rng.randf_range(B.DAMAGE_JITTER.x, B.DAMAGE_JITTER.y)
 	var was_dead := ped.dead or ped.state == Pedestrian.State.DEAD
 	var died := false
 	if not was_dead:

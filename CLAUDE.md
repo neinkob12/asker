@@ -666,6 +666,8 @@ Tüte im Wind (`WindBag`) fliegt nur bei trockenem Wind. Offen: nur Standbilder 
 Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
 einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
 (`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
+Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()`). Liegende Zweiräder hebt man erst auf (`riders/bike_lift.gd`, hängt an `Riding._take`; wer jemanden sofort draufsetzen will, ruft
+`mount`). Stürze (`player_crashes` → `_tumble`) rechnen mit dem Tempo **vor** dem Aufprall (`hit_velocity`), Leute vor dem Zweirad prüft `_check_player_bike` wie beim Auto. Prüfung `check_bikes`, Filme `film_crash.gd`, `film_lift.gd`.
 
 ## Architektur in Kürze
 

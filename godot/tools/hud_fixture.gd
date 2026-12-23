@@ -3,7 +3,7 @@ extends Node3D
 ## Stellvertreter-Spiel, dazu die Zustände, die `shot_hud.gd` fotografiert und `check_hud.gd` ausmisst. Erst zur Laufzeit laden
 ## (`load("res://tools/hud_fixture.gd")`), sonst fehlen die Autoloads.
 
-const STATES := ["ruhe", "alles", "meldungen", "geld", "waffe", "wechsel", "messer", "treffer", "kasse", "auftrag", "ziel", "erledigt", "untertitel", "auto", "auto_kaputt", "rad", "wheelie",
+const STATES := ["ruhe", "alles", "meldungen", "geld", "waffe", "wechsel", "messer", "treffer", "kasse", "auftrag", "ziel", "erledigt", "untertitel", "auto", "auto_kaputt", "rad", "roller", "roller_leer", "wheelie",
 	"fahndung3", "fahndung5", "auto_fahndung", "boden", "verhaftet", "gestorben", "hinweis", "taste", "wurf", "tragen", "nachricht", "handy", "wegpunkt", "auswahl", "auswahl_joint", "karte", "karte_nah", "pause", "tasten"]
 const MENU_STATES := ["karte", "karte_nah", "pause", "tasten"]
 
@@ -381,6 +381,12 @@ func apply(name: String) -> void:
 		"rad":
 			mode = "bike"
 			hud.set_speed("Gang 3/5   21 km/h")
+		"roller":
+			mode = "bike"
+			hud.set_speed("Akku 62   20 km/h")
+		"roller_leer":
+			mode = "bike"
+			hud.set_speed("Akku 0   4 km/h")
 		"wheelie":
 			mode = "bike"
 			hud.set_speed("Gang 3/5   21 km/h")
