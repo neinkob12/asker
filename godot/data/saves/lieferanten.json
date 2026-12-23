@@ -15,9 +15,9 @@
 		"title": "Mehrere Lieferanten"
 	},
 	"pos": [
-		-62.550000000000004,
+		-62.410000000000004,
 		0.14,
-		-219.11
+		-219.12
 	],
 	"regulars": {
 		"12": 4,
@@ -74,11 +74,11 @@
 				"completed": 0.0,
 				"offers": [
 					{
-						"by": "pfoertner",
+						"by": "linden",
 						"cid": -1.0,
 						"from": "",
-						"id": "deal_job_112",
-						"item": "Rucksack",
+						"id": "deal_job_17",
+						"item": "Sporttasche",
 						"kind": "meet",
 						"own": false,
 						"pay": 20.0,
@@ -88,48 +88,48 @@
 						"time": 0.0,
 						"title": "Jemanden kennenlernen",
 						"to": "",
-						"until": 81.32499999999888,
+						"until": 83.19999999999891,
 						"via": ""
 					},
 					{
-						"by": "hein",
+						"by": "pfoertner",
 						"cid": -1.0,
-						"from": "job_metzer",
-						"id": "deal_job_116",
-						"item": "Rucksack",
+						"from": "job_bottmuehle",
+						"id": "deal_job_18",
+						"item": "Päckchen",
 						"kind": "smuggle",
 						"own": false,
-						"pay": 170.0,
+						"pay": 230.0,
 						"sum": 0.0,
 						"supplier": "",
-						"text": "Eine Tasche muss von der Metzer Straße zu der Bonner Straße. Auf dem geraden Weg steht eine Streife, und die Tasche riecht. Geh drum herum, bleib unauffällig.",
+						"text": "Eine Tasche muss von der Bottmühle zu der Metzer Straße. Auf dem geraden Weg steht eine Streife, und die Tasche riecht. Geh drum herum, bleib unauffällig.",
 						"time": 0.0,
 						"title": "An der Kontrolle vorbei",
-						"to": "job_bonner",
-						"until": 71.52943058013773,
+						"to": "job_metzer",
+						"until": 67.9444229125964,
 						"via": ""
 					},
 					{
-						"by": "hein",
-						"cid": 11.0,
-						"from": "",
-						"id": "deal_job_121",
-						"item": "Rucksack",
-						"kind": "debt",
+						"by": "pfoertner",
+						"cid": -1.0,
+						"from": "job_bottmuehle",
+						"id": "deal_job_20",
+						"item": "Karton",
+						"kind": "deliver",
 						"own": false,
-						"pay": 85.0,
-						"sum": 210.0,
+						"pay": 130.0,
+						"sum": 0.0,
 						"supplier": "",
-						"text": "Emre schuldet mir 210 € und geht mir aus dem Weg. Steht oft bei der Volksgartenstraße. Ein Gespräch wäre gut, wie, ist deine Sache. 40 Prozent sind für dich.",
-						"time": 0.0,
-						"title": "Schulden eintreiben",
-						"to": "job_volksgarten",
-						"until": 68.9975406646714,
+						"text": "Hol das Ding bei der Bottmühle ab und bring es zu der Metzer Straße. Frag nicht, was drin ist. Es eilt.",
+						"time": 265.0,
+						"title": "Eilsendung",
+						"to": "job_metzer",
+						"until": 68.55635566711297,
 						"via": ""
 					}
 				],
-				"rng": "-2059316770452092372",
-				"serial": 121.0
+				"rng": "-2284348637735561329",
+				"serial": 20.0
 			},
 			"market": {
 				"heat": {
@@ -2205,13 +2205,15 @@
 					"capacity": 1500.0,
 					"items": {},
 					"name": "Versteck in der Wohnung",
-					"x": -180.8664093017578,
-					"z": 89.59012603759766
+					"x": -166.8148956298828,
+					"z": 74.28652954101563
 				}
 			}
 		},
 		"feel": {
 			"first_day": {
+				"gifts": 0,
+				"hot": false,
 				"told": 10
 			},
 			"sound": {
@@ -2229,6 +2231,7 @@
 			"day": 2,
 			"lighter": false,
 			"pfand": [],
+			"ridden": [],
 			"stubs": 0,
 			"taken": [],
 			"wallet": 0
@@ -2291,18 +2294,12 @@
 			"run_over": 0
 		},
 		"wanted": {
-			"description": {
-				"color_name": "",
-				"key": "foot",
-				"model": "",
-				"on_foot": true,
-				"text": "zu Fuß"
-			},
+			"description": {},
 			"heat": 5.4,
 			"last_known": [
-				-62.55099868774414,
-				0.14078135788440704,
-				-219.10699462890625
+				0.0,
+				0.0,
+				0.0
 			],
 			"stats": {
 				"arrests": 0,
@@ -2311,6 +2308,7 @@
 				"calls_aborted": 0,
 				"cars_arrived": 0,
 				"cars_sent": 0,
+				"cops_down": 0,
 				"covered": 0,
 				"ems_sent": 0,
 				"fires_out": 0,
@@ -2318,7 +2316,8 @@
 				"officers_out": 0,
 				"removed": 0,
 				"reports": 0,
-				"revived": 0
+				"revived": 0,
+				"waves": 0
 			}
 		},
 		"world": {
@@ -2326,6 +2325,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						27.98,
 						0.15,
@@ -2336,6 +2337,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						28.9,
 						0.15,
@@ -2346,6 +2349,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						81.7,
 						0.15,
@@ -2356,6 +2361,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						82.43,
 						0.15,
@@ -2366,6 +2373,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						57.98,
 						0.15,
@@ -2376,6 +2385,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						57.25,
 						0.15,
@@ -2386,6 +2397,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						54.370000000000005,
 						0.15,
@@ -2396,6 +2409,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						55.31,
 						0.15,
@@ -2406,6 +2421,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						284.31,
 						0.15,
@@ -2416,12 +2433,98 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						95.21,
 						0.15,
 						-282.12
 					],
 					"yaw": -1.496
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-263.36,
+						0.15,
+						-282.52
+					],
+					"yaw": 2.903
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-400.14,
+						0.15,
+						157.45000000000002
+					],
+					"yaw": -0.638
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-323.58,
+						0.15,
+						-318.97
+					],
+					"yaw": -1.801
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-481.9,
+						0.15,
+						244.78
+					],
+					"yaw": -2.121
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "8c120d",
+					"pos": [
+						29.82,
+						0.15,
+						-43.98
+					],
+					"yaw": -2.887
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "171a1f",
+					"pos": [
+						83.15,
+						0.15,
+						190.63
+					],
+					"yaw": 2.443
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "294d3d",
+					"pos": [
+						56.52,
+						0.15,
+						215.61
+					],
+					"yaw": 2.445
 				}
 			],
 			"chasing": false,
@@ -2541,5 +2644,5 @@
 	"version": 2,
 	"weekday": 6,
 	"world_seed": 250,
-	"yaw": -0.3783920109272003
+	"yaw": -0.3669475317001343
 }

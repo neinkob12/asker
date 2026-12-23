@@ -77,8 +77,8 @@ Sägezahn durch zwei Formanten, fallende Tonhöhe, drei Stimmen tief/mittel/hoch
   am getroffenen Teil in Trefferrichtung (`Ragdoll.nudge`), Wunde und Blut sitzen dort. Danach schläft er wieder ein und kostet nichts.
 - Tote sterben kein zweites Mal: keine zweite Meldung, kein zweiter Eintrag.
 - Wecken ist unsichtbar (kein Sprung): Dafür rechnet `_bake` ohne die Größe der Figur; vorher schrumpften kleine Leute beim Hinlegen um 6 cm.
-- Jeder bleibt so liegen, wie er gefallen ist. Nur wer lehnt, im Boden steckt oder zusammengeklappt ist (`LyingCheck.is_natural`), wird in eine
-  gelegte Haltung geblendet. Die Knöchel geben nach (`_lay_feet`), damit die Schuhspitzen nicht im Boden stecken.
+- Jeder bleibt so liegen, wie er gefallen ist, auch an eine Wand gelehnt oder in der Ecke zusammengesackt. Nur wer im Boden steckt oder in der
+  Luft hängt (`LyingCheck.can_stay`), wird in eine gelegte Haltung geblendet. Prüfung `check_lying` (mit `--fixed-fps 60`). Die Knöchel geben nach (`_lay_feet`), damit die Schuhspitzen nicht im Boden stecken.
 - Mit Blut „aus“ bleibt die Bewegung, nur das Rot fehlt.
 
 ## Ereignisse (Hänge für andere Systeme)

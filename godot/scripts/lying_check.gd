@@ -75,7 +75,7 @@ static func _floor(sim: Node3D, p: Vector3) -> float:
 
 
 ## Natürlich liegen geblieben (Auftrag 65): Er lehnt nicht aufrecht und steckt nicht im Boden; gemessen am Boden unter jedem Körperteil,
-## gekrümmte Beine und verdrehte Arme sind erlaubt. Nur wer das verfehlt, wird in eine gelegte Pose gezogen.
+## gekrümmte Beine und verdrehte Arme sind erlaubt. Maß für Prüfungen auf freiem Platz; ob jemand liegen bleibt, entscheidet `can_stay`.
 static func is_natural(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bool:
 	_sim = sim
 	for b in ["DEF-hips", "DEF-head", "DEF-spine.002", "DEF-foot.L", "DEF-foot.R"]:
@@ -88,3 +88,19 @@ static func is_natural(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bo
 	# Zusammengeklappt (Kopf auf den Knien) liegt niemand natürlich da
 	var feet := (_w(skeleton, "DEF-foot.L") + _w(skeleton, "DEF-foot.R")) * 0.5
 	return _w(skeleton, "DEF-head").distance_to(feet) > 0.85
+
+
+## Darf er genau so liegen bleiben? Ja, solange er irgendwo aufliegt und nirgends im Boden steckt. Wer an einer Wand zusammengesackt ist, sitzt
+## oder lehnt eben (Rückmeldung des Spielers: Tote wurden nachträglich gerade hingelegt).
+static func can_stay(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bool:
+	_sim = sim
+	var nearest := INF
+	for b in ["DEF-hips", "DEF-head", "DEF-spine.002", "DEF-foot.L", "DEF-foot.R"]:
+		var p := _w(skeleton, b)
+		var y := _floor(sim, p)
+		if y == INF:
+			continue
+		if p.y - y < -0.12:
+			return false
+		nearest = minf(nearest, p.y - y)
+	return nearest < 0.45 or nearest == INF

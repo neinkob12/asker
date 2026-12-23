@@ -599,6 +599,13 @@ static func at_rest(sim: PhysicalBoneSimulator3D) -> bool:
 	return true
 
 
+## Nimmt einem ausgerasteten Körper das Tempo, damit er von dort weiterfällt.
+static func calm_down(sim: PhysicalBoneSimulator3D) -> void:
+	for pb in bodies(sim):
+		pb.linear_velocity = pb.linear_velocity.limit_length(2.0)
+		pb.angular_velocity = pb.angular_velocity.limit_length(3.0)
+
+
 static func max_speed(sim: PhysicalBoneSimulator3D) -> float:
 	var m := 0.0
 	for pb in bodies(sim):

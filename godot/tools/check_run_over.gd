@@ -237,6 +237,13 @@ func _judge_pole(kind: String, speed: float, off: float, car: Node3D, vmin: floa
 	if not masts.broken.is_empty():
 		var e: Dictionary = masts.broken[0]
 		await frames(90)
+		# Nach 120 km/h kullert ein abgerissener Eimer manchmal noch: gemessen wird, wenn er liegt (höchstens 4 s)
+		for k in 150:
+			if not (e["body"] is RigidBody3D):
+				break                              # nur geknickt: das Oberteil hängt fest am Stumpf
+			if (e["body"] as RigidBody3D).linear_velocity.length() < 0.15 and (e["body"] as RigidBody3D).angular_velocity.length() < 0.3:
+				break
+			await physics_frame
 		got = e["stage"]
 		stump = (e["stump"].get_node("Bild") as MeshInstance3D).mesh.get_aabb().end.y
 		lies = rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1)))
