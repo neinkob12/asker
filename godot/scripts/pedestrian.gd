@@ -1755,9 +1755,17 @@ func _do_ragdoll(delta: float) -> void:
 		ragdoll_rest_time += delta
 	else:
 		ragdoll_rest_time = 0.0
+	if blown and not ragdoll.has_meta(&"calmed"):
+		# Einmal darf er sich fangen: Tempo raus und weiterfallen, statt ihn aus dem Flug in eine Pose zu ziehen
+		ragdoll.set_meta(&"calmed", true)
+		Ragdoll.calm_down(ragdoll)
+		return
 	if not blown and ragdoll_rest_time < 0.25 and state_time < max_time:
 		return
-	var clean := not blown and LyingCheck.is_natural(ragdoll, skeleton)       # so, wie er gefallen ist: gekreuzte Beine sind kein Fehler
+	# Jeder bleibt liegen, wie er gefallen ist, auch an die Wand gelehnt oder zusammengesackt. Gelegt wird nur, wer im Boden steckt oder in
+	# der Luft hängt.
+	var clean := not blown and LyingCheck.can_stay(ragdoll, skeleton)
+	ragdoll.remove_meta(&"calmed")
 	var lain := lay_since
 	lay_since = -1.0
 	if crawl_pending and not dead and not blown:

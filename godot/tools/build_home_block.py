@@ -737,7 +737,8 @@ def yard(m, rng):
     brick_side(m, (ax, 0, az), (1, 0, 1), (-1, 0, 1), ln, eave, [0.902], ROT, open_ground=(0,), seed=0.2)
     brick_side(m, (W, 0, bz), (0, 0, 1), (-1, 0, 0), 5.5 - bz, eave, [(3.35 - bz, 1.4)], ROT, open_ground=(0,), seed=0.45)
     m.cyl((W - 0.05, GROUND, bz + 0.1), (W - 0.05, eave, bz + 0.1), 0.03, LACK, (0.4, 0.32, 0.28), 6)
-    brick_side(m, (W, 0, 5.5), (1, 0, 0), (0, 0, 1), 26.4 - W, eave, [1.8], BRAUN, ZIEGEL_ALT, base=False, blind=[(0, 0)], seed=0.7)
+    brick_side(m, (W, 0, 5.5), (1, 0, 0), (0, 0, 1), 26.4 - W, eave, [1.8], BRAUN, ZIEGEL_ALT, base=False, blind=[(0, 0)], seed=0.7,
+               holes=[box(-0.1, -0.1, 26.5 - W, 3.62)])          # unten liegt hier das Bad, die Wand beginnt über dem Garagendach
     # Rückseite zum Lichthof (dort kommt niemand hin)
     brick_side(m, (26.4, 0, 5.5), (0, 0, -1), (1, 0, 0), 5.22, eave, [1.6, 3.9], ROT, base=False, seed=0.8)
     brick_side(m, (26.4, 0, 0.28), (1, 0, 0), (0, 0, 1), 5.0, eave, [2.5], ROT, base=False, seed=0.45)
@@ -993,6 +994,35 @@ def yard_things(m, rng):
         bin240(m, -1.05 + 0.08 * (z - 10), z, (-1, 0.05), gelb)
 
 
+# Innenräume der Wohnung (x von, x bis, z von, z bis, Höhe): Zimmer vor der Schräge, Küche, Bad, Treppenhaus
+ROOMS = [("Zimmer", 21.5, 25.9, -3.9, -0.4, 3.2), ("Küche", 23.25, 25.9, 1.35, 4.45, 3.0), ("Bad", 23.25, 25.9, 4.8, 6.25, 2.4), ("Treppenhaus", 17.5, 20.8, -5.8, -0.4, 3.4)]
+
+
+def check_rooms(parts):
+    """Nichts vom Haus darf in der Wohnung stehen (eine Ziegelwand lief einmal mitten durchs Bad)."""
+    bad = {}
+    for name, m in parts:
+        tri = np.asarray(m.pos)[np.asarray(m.idx).reshape(-1, 3)]
+        for room, x0, x1, z0, z1, h in ROOMS:
+            lo, hi = np.array([x0, 0.3, z0]), np.array([x1, h, z1])
+            for t in tri[(tri.min(1) < hi).all(1) & (tri.max(1) > lo).all(1)]:
+                poly = list(t)
+                for ax in range(3):
+                    for lim, sg in ((lo[ax], 1), (hi[ax], -1)):
+                        new = []
+                        for a, b in zip(poly, poly[1:] + poly[:1]):
+                            da, db = sg * (a[ax] - lim), sg * (b[ax] - lim)
+                            if da >= 0:
+                                new.append(a)
+                            if da * db < 0:
+                                new.append(a + (b - a) * (da / (da - db)))
+                        poly = new
+                if len(poly) > 2:
+                    bad[(name, room)] = bad.get((name, room), 0) + 1
+    if bad:
+        raise SystemExit(f"Hausteile stehen in der Wohnung: {bad}")
+
+
 def write(parts):
     f = io.BytesIO()
     f.write(struct.pack("<I", len(parts)))
@@ -1018,7 +1048,9 @@ def main():
     front_house(front, rng)
     yard(hof, rng)
     yard_things(dinge, rng)
-    write([("vorderhaus", front), ("hof", hof), ("dinge", dinge)])
+    parts = [("vorderhaus", front), ("hof", hof), ("dinge", dinge)]
+    check_rooms(parts)
+    write(parts)
 
 
 if __name__ == "__main__":
