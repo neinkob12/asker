@@ -48,7 +48,7 @@ func _ready() -> void:
 
 ## Flamme: ein Tropfen, unten bläulich, in der Mitte hell, oben orange (25 mm hoch).
 static func _drop_mesh() -> ArrayMesh:
-	var rings := [[0.0, 0.0012, Color(0.1, 0.2, 0.9, 0.35)], [0.004, 0.0034, Color(0.5, 0.4, 0.6, 0.55)], [0.010, 0.0042, Color(1.0, 0.86, 0.5, 0.95)], [0.017, 0.0027, Color(1.0, 0.62, 0.15, 0.85)], [0.026, 0.0002, Color(1.0, 0.35, 0.05, 0.2)]]
+	var rings := [[0.0, 0.0012, Color(0.1, 0.2, 0.9, 0.35)], [0.004, 0.0034, Color(0.5, 0.4, 0.6, 0.55)], [0.010, 0.0042, Color(1.0, 0.72, 0.3, 0.92)], [0.017, 0.0027, Color(1.0, 0.5, 0.1, 0.85)], [0.026, 0.0002, Color(1.0, 0.35, 0.05, 0.2)]]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in rings.size() - 1:
@@ -73,10 +73,10 @@ func set_flame(at: Vector3, size: float, ember: float) -> void:
 		var flick := 1.0 + 0.12 * sin(_time * 31.0) + 0.07 * sin(_time * 53.0)
 		_flame.global_transform = Transform3D(Basis(Vector3.BACK, 0.09 * sin(_time * 17.0)).scaled(Vector3(1, flick, 1) * size), at)
 		_light.global_position = at + Vector3(0, 0.05, 0)
-		_light.light_energy = 0.16 * size * flick
+		_light.light_energy = 0.05 * size * flick
 	elif ember > 0.4 and get_parent() is Hands:
 		_light.global_position = (get_parent() as Hands).smoke.ember() + (get_parent() as Hands).global_basis.orthonormalized() * Vector3(-0.07, -0.02, 0.06)      # neben der Glut: Der Rauchfaden darüber bleibt grau
-		_light.light_energy = 0.07 * ember
+		_light.light_energy = 0.03 * ember
 
 
 func _bit(at: Vector3, v: Vector3, size: float, col: Color, left: float, bright: bool) -> void:
