@@ -7,9 +7,9 @@ extends Node3D
 ## Je Waffe: `star`, `tongue` (m), `light` (Stärke), `time` (s), `smoke` (Deckkraft), `heat` je Schuss (ab 0,5 raucht der Lauf nach)
 const DATA := {
 	"pistol": {"star": 0.32, "tongue": 0.42, "light": 5.5, "time": 0.034, "smoke": 0.3, "heat": 0.17},
-	"revolver": {"star": 0.4, "tongue": 0.46, "light": 9.0, "time": 0.045, "smoke": 0.45, "heat": 0.7},
-	"smg": {"star": 0.36, "tongue": 0.5, "light": 6.0, "time": 0.026, "smoke": 0.24, "heat": 0.09},
-	"shotgun": {"star": 0.52, "tongue": 0.6, "light": 11.0, "time": 0.05, "smoke": 0.55, "heat": 0.9},
+	"revolver": {"star": 0.52, "tongue": 0.62, "light": 9.0, "time": 0.045, "smoke": 0.45, "heat": 0.7},
+	"smg": {"star": 0.44, "tongue": 0.6, "light": 6.0, "time": 0.026, "smoke": 0.24, "heat": 0.09},
+	"shotgun": {"star": 1.0, "tongue": 1.25, "light": 11.0, "time": 0.05, "smoke": 0.55, "heat": 0.9},
 }
 const HEAT_LOSS := 0.42                  # so schnell (je Sekunde) kühlt der Lauf ab
 const WISP := 0.055                      # Abstand (s) der Ballen beim Nachrauchen
@@ -44,7 +44,7 @@ static func _fire_mat(glow: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX       # addiert verschwände das Orange vor hellem Himmel
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_texture = preload("res://assets/fx/feuer.png")
 	m.albedo_color = Color(glow, glow, glow)
@@ -55,8 +55,8 @@ static func _fire_mat(glow: float) -> StandardMaterial3D:
 
 func _build() -> void:
 	_rng.randomize()
-	_star_mat = _fire_mat(1.25)
-	_tongue_mat = _fire_mat(1.3)
+	_star_mat = _fire_mat(1.5)
+	_tongue_mat = _fire_mat(1.5)
 	var quad := QuadMesh.new()
 	_star = _add(quad, _star_mat)
 	for i in 2:
@@ -67,6 +67,7 @@ func _build() -> void:
 		_light.omni_range = 11.0
 		_light.omni_attenuation = 1.4
 		_light.shadow_enabled = false
+		_light.light_cull_mask = 0xFFFFF & ~GunFx.PUFF_LAYER       # der eigene Rauch würde sonst zum weißen Punkt
 		_light.position = Vector3(0, 0.03, -0.12)
 		add_child(_light)
 
@@ -105,8 +106,8 @@ func fire() -> void:
 	var fx := GunFx.current
 	if fx != null and is_inside_tree():
 		var ahead := -global_basis.z.normalized()
-		var tone := Color(0.72, 0.71, 0.7, float(_d["smoke"]) * _rng.randf_range(0.8, 1.2))
-		fx.puff(global_position + ahead * 0.06, ahead * _rng.randf_range(1.2, 2.6) + Vector3(0, 0.25, 0), 0.05, 0.3 + float(_d["star"]) * 0.7, _rng.randf_range(0.5, 0.9), tone)
+		var tone := Color(0.5, 0.49, 0.48, float(_d["smoke"]) * _rng.randf_range(0.8, 1.2))
+		fx.puff(global_position + ahead * (0.06 + float(_d["tongue"]) * 0.3), ahead * _rng.randf_range(1.2, 2.6) + Vector3(0, 0.25, 0), 0.13, 0.32 + float(_d["star"]) * 0.7, _rng.randf_range(0.5, 0.9), tone)
 
 
 ## Leuchtet es gerade?
@@ -127,6 +128,6 @@ func step(delta: float) -> void:
 		_wisp += delta
 		while _wisp >= WISP:
 			_wisp -= WISP
-			GunFx.current.puff(global_position, Vector3(_rng.randf_range(-0.06, 0.06), 0.34, _rng.randf_range(-0.06, 0.06)), 0.012, 0.11, 0.8,
-				Color(0.8, 0.8, 0.8, 0.34 * clampf(heat, 0.0, 1.0)))
+			GunFx.current.puff(global_position, Vector3(_rng.randf_range(-0.06, 0.06), _rng.randf_range(0.22, 0.4), _rng.randf_range(-0.06, 0.06)), 0.03, 0.17, 0.9,
+				Color(0.55, 0.55, 0.55, 0.2 * clampf(heat, 0.0, 1.0)))
 	heat = maxf(heat - HEAT_LOSS * delta, 0.0)

@@ -578,13 +578,13 @@ static func _screen_texture() -> ImageTexture:
 	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
 	for y in h:
 		var t := float(y) / float(h - 1)
-		var base := Color(0.16, 0.3, 0.52).lerp(Color(0.05, 0.1, 0.22), t)
+		var base := Color(0.07, 0.36, 0.35).lerp(Color(0.03, 0.08, 0.09), t)
 		for x in w:
 			img.set_pixel(x, y, base)
 	for bar in [[6, 14, 0.9], [10, 20, 0.6], [14, 17, 0.6], [30, 20, 0.35], [34, 14, 0.35], [38, 20, 0.35]]:
 		for y in range(int(bar[0]), int(bar[0]) + 2):
 			for x in range(2, 2 + int(bar[1])):
-				img.set_pixel(x, y, Color(0.8, 0.88, 1.0) * float(bar[2]))
+				img.set_pixel(x, y, Color(0.9, 0.78, 0.6) * float(bar[2]))
 	return ImageTexture.create_from_image(img)
 
 

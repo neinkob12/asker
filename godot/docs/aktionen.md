@@ -79,7 +79,7 @@ schlägt zu (`PICK_NOTICED_FIGHT` 40 %, sonst weg), und die Polizei kann es sehe
 
 **Schießen aus dem Auto.** Im Auto (nicht auf Rad und Roller) bleibt eine erlaubte Fernwaffe in der Hand. Der Schuss geht von der Mündung
 am linken Fenster (`DRIVEBY_ORIGIN`) zu dem Punkt, den die Kamera ansieht, mit mehr Streuung als zu Fuß (`DRIVEBY_SPREAD` 2,6° plus 0,12°
-je m/s Tempo, höchstens 9°). Zu sehen sind nur Mündungsfeuer und der Ton, keine Hand; unten in der Bildmitte steht die Zeile „Fenster: Linke Maustaste schießt · R lädt nach · Q steckt weg“. Der Strahl geht durch das eigene Auto (`Armory.shot_exclude`). Schrotflinte, Schläger und Messer stecken beim
+je m/s Tempo, höchstens 9°). Zu sehen sind Mündungsfeuer mit Rauch, fallende Hülsen und ein Ruck des Wagens (`DRIVEBY_JOLT`), keine Hand; unten in der Bildmitte steht die Zeile „Fenster: Linke Maustaste schießt · R lädt nach · Q steckt weg“. Der Strahl geht durch das eigene Auto (`Armory.shot_exclude`). Schrotflinte, Schläger und Messer stecken beim
 Einsteigen weg. Das Arsenal meldet den Schuss wie jeden anderen (`weapon_fired`, `crime`): Zeugen, Panik und Polizei reagieren wie gewohnt.
 
 **Werfen.** Flaschen und Dosen liegen vereinzelt vor Kneipen, Kiosken und Spätis (fest aus `THROW_LOT_SEED`, höchstens `THROW_LOT_MAX`,

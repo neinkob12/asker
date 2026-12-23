@@ -27,7 +27,7 @@ Die Hände wissen nichts von anderen Systemen: Wer sie benutzt, ruft die Schnitt
 | `set_weapon(id, hold := "")` | Waffe in die Hand (`""`, `"fists"` oder unbekannt = wegstecken, die Waffe wandert erst aus dem Bild). `hold` aus dem Aufruf, sonst `WeaponDefs.get_def(id)["hold"]`, sonst `HandsBalance.DEFAULT_HOLD`: `"pistol"` einhändig mit Stützhand, `"two_hand"` Langwaffe, `"melee_swing"` Schläger, `"knife"` Messer |
 | `set_gun(on)` | alter Aufruf, `true` zieht die Pistole |
 | `set_aim(a)` / `set_ads(a)` | Zielen 0..1 (Mündung wandert in die Bildmitte, `ads_y` je Waffe) |
-| `fire_kick(distance := 0.05)` | Rückstoß, Schlitten oder Verschluss, Hammer, Mündungsfeuer (Billboard und Licht, `MUZZLE_LIGHT`), Hülse (`SHELLS`) |
+| `fire_kick(distance := 0.05)` | Rückstoß, Schlitten oder Verschluss, Hammer, Mündungsfeuer (`MuzzleFx`, Licht mit `MUZZLE_LIGHT`), Hülse (`SHELLS`) |
 | `set_reload(p)` | Nachladen 0..1 (`-1` = aus): Magazinwechsel, Trommel auf, Patronen einlegen, Repetieren |
 | `swing(kind := "")` | Hieb mit Schläger oder Messer, gibt die Dauer zurück; Signal `swing_hit(kind)` genau einmal mitten im Hieb, `swing_finished(kind)` am Ende |
 | `start_handover(dauer, ware)`, `start_joint(dauer)` | offene Hand mit Ware oder Geld, Joint mit Glut |
@@ -403,7 +403,7 @@ Bild: `tools/shot_hands.gd -- <Ordner> --nah --only=...` zeigt die rechte Hand g
 `SUPPORT_TRACKING`, `NEAR_FADE`, `LANDING`: `false` schaltet die Neuerung ab, der Rest läuft weiter. Dazu `LOOK` (Aussehen), Fingerwinkel,
 Zittern (`TREMOR_AMP`, `TREMOR_ROT`, `TREMOR_RATE`, Schwelle der Gesundheit), Landestoß (`LAND_*`), Wandschutz (`WALL_*`), Handy
 (`PHONE_*`), die Tabelle `WEAPONS` (Maßstab, Lage in der Faust, Gierwinkel in der Hüfte, Rückstoß, Schlittenweg, Auswurf,
-Mündungsfeuer, Zielhöhe, Nachladeart, Stützhand), `FLASH_SCALE` (Größe des Feuers) und die Hieb-Schlüssel `BAT_KEYS`, `KNIFE_KEYS` mit `SWING_TIMES` und
+Zielhöhe, Nachladeart, Stützhand; das Mündungsfeuer steht in `MuzzleFx.DATA`) und die Hieb-Schlüssel `BAT_KEYS`, `KNIFE_KEYS` mit `SWING_TIMES` und
 `SWING_HIT_AT`.
 
 Würfe (Hülsenflug) kommen aus einem eigenen `RandomNumberGenerator` mit festem Seed, nie aus dem Spielzufall.
@@ -411,7 +411,7 @@ Würfe (Hülsenflug) kommen aus einem eigenen `RandomNumberGenerator` mit festem
 ## Kosten
 
 `update_motion` braucht je Aufruf etwa 20 µs ohne Waffe und 55 bis 85 µs mit Waffe (Messung im Hintergrundlauf, 2000 Aufrufe), die Hände
-zusammen etwa 8 400 Dreiecke und 46 Knoten, die Waffe ein Mesh je Teil. Hülsen (8) und Mündungsfeuer sind gedeckelte Pools.
+zusammen etwa 8 400 Dreiecke und 46 Knoten, die Waffe ein Mesh je Teil. Hülsen (16, sie fliegen in der Welt und melden `shell_landed`) und Mündungsfeuer sind gedeckelte Pools.
 
 ## Prüfen und Bilder
 
@@ -429,7 +429,7 @@ Haltungen im Bildskript: `rest, guard, block, punch, punchl, handover, cash, joi
 gun_reload, gun_reload2, revolver, revolver_aim, shotgun, shotgun_aim, smg, smg_aim, bat, bat_wind, bat_mid0, bat_mid1, bat_mid15,
 bat_hit, bat_mid2, bat_swing, bat_follow, bat_back, knife, knife_stab, sleeves_up`. Hilfslinien und Blicke um den Gegenstand: siehe „Griffe“.
 Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlaufrichtung), Haltungen ohne ungültige Zahlen und ohne
-offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 8), Mündungsfeuer, Wandschutz,
+offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
 ## Offen

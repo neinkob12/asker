@@ -317,11 +317,11 @@ def handyglas(_):
 
 
 def bildschirm(_):
-    """Startbildschirm: Uhr, zwei Nachrichten, Symbole. Gemalt für 0,083 x 0,181 m, im Feld gestaucht."""
+    """Startbildschirm: Uhr, zwei Nachrichten, Symbole, in den Farben der Anzeige (Petrol und Messing, `ui_style.gd`). Gemalt für 0,083 x 0,181 m, im Feld gestaucht."""
     w, h = 560, 1220
     im = Image.new("RGB", (w, h))
     t = np.linspace(0, 1, h)[:, None, None]
-    top, mid, bot = (np.array(c, np.float32) for c in ((26, 20, 60), (120, 44, 92), (232, 120, 70)))
+    top, mid, bot = (np.array(c, np.float32) for c in ((7, 20, 22), (18, 92, 90), (199, 159, 110)))
     g = np.where(t < 0.6, top + (mid - top) * t / 0.6, mid + (bot - mid) * (t - 0.6) / 0.4)
     im = Image.fromarray(np.broadcast_to(g, (h, w, 3)).astype(np.uint8))
     d = ImageDraw.Draw(im, "RGBA")
@@ -331,7 +331,7 @@ def bildschirm(_):
     while x < w:
         b = int(r.integers(46, 90))
         y = h - int(r.integers(190, 330))
-        d.polygon([(x, h), (x, y), (x + b / 2, y - int(r.integers(10, 46))), (x + b, y), (x + b, h)], fill=(30, 14, 40, 255))
+        d.polygon([(x, h), (x, y), (x + b / 2, y - int(r.integers(10, 46))), (x + b, y), (x + b, h)], fill=(8, 26, 29, 255))
         for k in range(3):
             if r.random() < 0.6:
                 d.rectangle([x + 12, y + 20 + k * 40, x + 24, y + 38 + k * 40], fill=(255, 196, 110, 255))
@@ -345,14 +345,14 @@ def bildschirm(_):
     d.ellipse([w / 2 - 15, 27, w / 2 + 15, 57], fill=(0, 0, 0, 255))
     d.text((w / 2, 200), "21:47", font=font("Condensed-Bold", 190), fill=white, anchor="mm")
     d.text((w / 2, 312), "Freitag, Südstadt", font=font("SemiCondensed-Medium", 42), fill=(255, 255, 255, 235), anchor="mm")
-    for i, (name, msg, col) in enumerate([("Hein", "Komm ens vorbei.", (255, 176, 60)), ("Kunde, Eck", "Bes du noch do?", (96, 214, 130))]):
+    for i, (name, msg, col) in enumerate([("Hein", "Komm ens vorbei.", (199, 159, 110)), ("Kunde, Eck", "Bes du noch do?", (157, 186, 182))]):
         y = 400 + i * 150
-        d.rounded_rectangle([28, y, w - 28, y + 130], 30, fill=(18, 12, 30, 205))
+        d.rounded_rectangle([28, y, w - 28, y + 130], 30, fill=(7, 20, 22, 212))
         d.ellipse([50, y + 28, 124, y + 102], fill=col + (255,))
-        d.text((87, y + 65), name[0], font=font("Condensed-Bold", 50), fill=(20, 12, 26, 255), anchor="mm")
+        d.text((87, y + 65), name[0], font=font("Condensed-Bold", 50), fill=(7, 20, 22, 255), anchor="mm")
         d.text((146, y + 42), name, font=font("SemiCondensed-SemiBold", 40), fill=white, anchor="lm")
         d.text((146, y + 90), msg, font=font("SemiCondensed-Medium", 38), fill=(255, 255, 255, 225), anchor="lm")
-    for i, col in enumerate([(80, 200, 120), (70, 140, 250), (250, 160, 50), (236, 84, 104)]):
+    for i, col in enumerate([(26, 163, 159), (15, 106, 105), (199, 159, 110), (36, 73, 74)]):
         x0 = 44 + i * 122
         d.rounded_rectangle([x0, h - 170, x0 + 100, h - 70], 26, fill=col + (255,))
         cx, cy = x0 + 50, h - 120
@@ -617,9 +617,16 @@ def main():
     cache = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--cache=")), "/tmp/ph")
     os.makedirs(cache, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
+    # `--nur=bildschirm` malt nur dieses Feld neu und lässt die anderen Byte für Byte stehen (braucht dann auch keinen Download)
+    only = next((a.split("=", 1)[1].split(",") for a in sys.argv[1:] if a.startswith("--nur=")), [])
     color = np.zeros((S * 6, S * 4, 3), np.float32)
     surface = np.zeros((S * 6, S * 4, 3), np.float32)
+    if only:
+        color, surface = (np.asarray(Image.open(os.path.join(OUT, n + ".png")).convert("RGB"), np.float32) / 255 for n in ("farbe", "flaeche"))
+        color, surface = color.copy(), surface.copy()
     for i, name in enumerate(NAMES):
+        if only and name not in only:
+            continue
         c, f = globals()[name](cache)
         y, x = i // 4 * S, i % 4 * S
         color[y:y + S, x:x + S] = c

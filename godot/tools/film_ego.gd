@@ -22,6 +22,7 @@ const SCENES := {
 	"revolver": {"titel": "Revolver", "sek": 10.6, "do": [[0.2, "waffe", "revolver"], [1.2, "schuss"], [2.0, "schuss"], [2.8, "nachladen", 3.1], [6.2, "taste", "move_forward"], [6.2, "taste", "sprint"], [8.0, "los", "sprint"], [8.0, "los", "move_forward"], [8.4, "ziel", 1.0], [9.0, "schuss"], [9.8, "ziel", 0.0]]},
 	"mp": {"titel": "Maschinenpistole", "sek": 10.0, "do": [[0.2, "waffe", "smg"], [1.0, "salve", 12], [2.4, "nachladen", 2.1], [4.9, "taste", "move_forward"], [4.9, "taste", "sprint"], [6.8, "los", "sprint"], [6.8, "los", "move_forward"], [7.2, "ziel", 1.0], [7.8, "salve", 8], [8.8, "ziel", 0.0]]},
 	"schrot": {"titel": "Schrotflinte", "sek": 11.0, "do": [[0.2, "waffe", "shotgun"], [1.0, "schuss"], [2.0, "schuss"], [3.2, "patronen", 3], [5.5, "taste", "move_forward"], [5.5, "taste", "sprint"], [7.4, "los", "sprint"], [7.4, "los", "move_forward"], [8.0, "ziel", 1.0], [8.6, "schuss"], [10.0, "ziel", 0.0]]},
+	"wand": {"titel": "Einschläge", "sek": 2.2, "do": [[0.0, "waffe", "smg"], [0.3, "blick", 72.0, 0.0, 0.5], [1.0, "salve", 8]]},
 	"schlaeger": {"titel": "Schläger", "sek": 8.0, "do": [[0.2, "waffe", "bat"], [1.00, "hieb"], [1.72, "hieb"], [2.44, "hieb"], [3.76, "sack", 1.15], [3.86, "hieb"], [4.58, "hieb"], [5.56, "sack", 0.0], [5.66, "taste", "move_forward"], [5.66, "taste", "sprint"], [7.36, "los", "sprint"], [7.36, "los", "move_forward"]]},
 	"messer": {"titel": "Messer", "sek": 7.0, "do": [[0.2, "waffe", "knife"], [1.00, "hieb"], [1.40, "hieb"], [1.80, "hieb"], [2.80, "sack", 1.15], [2.90, "hieb"], [3.30, "hieb"], [4.60, "sack", 0.0], [4.70, "taste", "move_forward"], [4.70, "taste", "sprint"], [6.40, "los", "sprint"], [6.40, "los", "move_forward"]]},
 	"eisen": {"titel": "Brechstange", "sek": 7.0, "do": [[0.2, "waffe", "crowbar"], [1.00, "hieb"], [1.58, "hieb"], [2.76, "sack", 1.15], [2.86, "hieb"], [3.44, "hieb"], [4.56, "sack", 0.0], [4.66, "taste", "move_forward"], [4.66, "taste", "sprint"], [6.36, "los", "sprint"], [6.36, "los", "move_forward"]]},
@@ -315,7 +316,7 @@ func _record(name: String, style: String, out: String) -> String:
 		await process_frame
 	var todo: Array = (sc["do"] as Array).duplicate()
 	var sheet := _opt("bogen", "")
-	var span := PackedFloat32Array([0.0, float(sc["sek"]), 1.0 / 60.0])
+	var span := PackedFloat32Array([0.0, float(_opt("sek", str(sc["sek"]))), 1.0 / 60.0])   # `--sek=2.6` kürzt den Film
 	if sheet != "":
 		var p := sheet.split(",")
 		span = PackedFloat32Array([float(p[0]), float(p[1]), float(p[2])])
