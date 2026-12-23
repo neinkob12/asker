@@ -560,8 +560,8 @@ func _tick_house(delta: float) -> void:
 
 ## Welche Läden brauchen gerade einen Raum, und wie viel davon (docs/laeden.md, „Welche Räume da sind“)? `_wanted`: [ShopRoom, mit Leuten?].
 func _pick_rooms(dt: float) -> void:
-	var on := RoomPlan.on()
 	var at: Vector3 = game.player.global_position
+	var on := RoomPlan.on() and not WorldDepth.is_below(at)          # aus der U-Bahn sieht niemand in einen Laden
 	var speed := at.distance_to(_last_at) / maxf(dt, 0.01)
 	_last_at = at
 	var cam := get_viewport().get_camera_3d()

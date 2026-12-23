@@ -9,6 +9,7 @@ extends RefCounted
 const FILE := "res://data/shop_rooms.json"
 const BODY_TOP := 0.25                    # so viel höher als die Decke ist das Haus für den Raum ausgespart
 
+static var old_way := OS.get_cmdline_user_args().has("--laeden=alt")          # überall Taste E (auch die Prüfungen der alten Art setzen das)
 static var holes := true                   # stehen gerade die neuen Häuser (mit Öffnungen)? Setzt `Fassaden`; hier bewusst ohne dessen Namen,
 										   # sonst hinge RoomKit an der ganzen Welt und kein Prüfskript könnte Räume bauen
 static var wall := 0.2                     # Dicke der Vorderwand
@@ -18,7 +19,7 @@ static var _read := false
 
 
 static func on() -> bool:
-	return not OS.get_cmdline_user_args().has("--laeden=alt") and holes and not all().is_empty()
+	return not old_way and holes and not all().is_empty()
 
 
 static func all() -> Dictionary:
@@ -97,7 +98,7 @@ static func outline(plan: Dictionary, front := 0.0) -> PackedVector2Array:
 ## Pläne, deren Raum in diesem Grundriss (flache Liste x, y … in Datenkoordinaten) liegt.
 static func in_ring(ring: Array) -> Array:
 	var out := []
-	if OS.get_cmdline_user_args().has("--laeden=alt"):
+	if old_way:
 		return out
 	if ring.is_empty():
 		return out

@@ -117,7 +117,9 @@ Ziel: Tür geht auf, wenn man davorsteht, man läuft hinein, durchs Fenster sieh
 - Probe: Büdchen und zwei Läden am Platz, dann alle betretbaren. Danach Wohnung und Hausflure.
 
 **Stand 23.12.2026:** Schritt 1 (Probe) ist gebaut: Kiosk Nr. 9, Bäckerei Nr. 14 und Café Nr. 26 am Platz (`godot/docs/laeden.md`, „Läden ohne
-Ladebild“, Prüfung `check_shop_doors`). Schritt 2 (alle betretbaren Läden) wartet auf das Ja des Spielers.
+Ladebild“, Prüfung `check_shop_doors`). Schritt 2 nach dem Ja des Spielers: 114 von
+119 betretbaren Läden stehen im Haus, bis 100 m alle; fünf bleiben bei E (Haus zu klein). Nicht betretbar bleiben bis 100 m zwei Metzger, zwei Reisebüros
+und die Bühne, weil keine Raumart passt. Offen: keine Bildrate mit echter Grafikkarte gemessen, alles nur an Standbildern und Zahlen beurteilt.
 
 ## Reihenfolge
 

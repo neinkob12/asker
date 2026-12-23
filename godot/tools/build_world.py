@@ -132,8 +132,18 @@ class Bucket:
             color = np.concatenate([np.asarray(c, np.float32).reshape(len(p), -1) for c, p in zip(cols, self.pos)])
         uv = np.concatenate(self.uv) if all(u is not None for u in self.uv) else None
         uv2 = np.concatenate(self.uv2) if all(u is not None for u in self.uv2) else None
-        return Primitive(self.material, np.concatenate(self.pos), np.concatenate(self.idx), np.concatenate(self.nrm),
+        pos = np.concatenate(self.pos)
+        return Primitive(self.material, pos, no_slivers(pos, np.concatenate(self.idx)), np.concatenate(self.nrm),
                          color, uv, uv2)
+
+
+def no_slivers(pos, idx, least=0.001):
+    """Dreiecke, die dünner als 1 mm sind, weglassen: Fast genau von der Kante gesehen liefern sie beim Zeichnen ungültige Werte, und das
+    Leuchten macht daraus einen weißen Ball (Türspalt der Korea-Küche, Auftrag 62)."""
+    tri = idx.reshape(-1, 3)
+    a, b, c = (pos[tri[:, k]].astype(np.float64) for k in range(3))
+    longest = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0)
+    return tri[np.linalg.norm(np.cross(b - a, c - a), axis=1) > least * np.maximum(longest, 1e-6)].reshape(-1)
 
 
 def polygons(geom):

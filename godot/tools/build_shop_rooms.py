@@ -26,6 +26,7 @@ WALL = 0.2               # Vorderwand des Raums
 SIDE = 0.1               # Seiten- und Rückwand
 HOLE_TOP = HEAD + 0.05   # Oberkante der Öffnung in der Hauswand
 SLACK = 0.12             # so viel darf eine Seitenwand in die Brandmauer ragen (m)
+CLEAR = 0.02             # Abstand der Innenseite zu jeder Hauswand
 DOOR_SIDE = 0.12         # so viel Wand bleibt mindestens neben der Tür
 STEP = 0.1
 
@@ -125,10 +126,15 @@ def plan():
         free = house.buffer(SLACK, join_style="mitre")
         others = [b for b in done if b.intersects(free)] + [p.difference(own[key].buffer(0.02)).buffer(-0.02) for k, p in own.items() if k != key and k not in {r["id"] for r in rooms} and p.intersects(free)]
         blocked = unary_union(others) if others else Polygon()
+        near = [h.buffer(CLEAR, join_style="mitre") for h in houses if h is not house and h.distance(mouth) < 14.0]
         best = None
         for cost, a, b, d, inside in candidates(kind, dx, dw, spans, dx - KINDS[kind][3], dx + KINDS[kind][3]):
             body = strip(there, a - SIDE, b + SIDE, -(WALL + d + SIDE))
             if body.difference(free).area > 0.02 or body.intersection(blocked).area > 0.02:
+                continue
+            # Innen gar nichts: Schon 1 cm Hauswand stünde als heller Streifen im Raum
+            inner = strip(there, a, b, -(WALL + d), -WALL)
+            if inner.difference(house.buffer(-CLEAR)).area > 0.001 or any(inner.intersects(h) for h in near):
                 continue
             best = (cost, a, b, d, inside, body)
             break

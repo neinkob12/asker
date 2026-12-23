@@ -3152,10 +3152,11 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "18",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "cafe"
   },
   {
    "id": "imferkulum-23-club",
@@ -3299,10 +3300,11 @@
     "bg": "#f0dcd8",
     "text": "#5a2f3c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "6",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "friseur"
   },
   {
    "id": "imferkulum-9-club",
@@ -4048,10 +4050,11 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "12",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "cafe"
   },
   {
    "id": "kartaeuserwall-13-mode",
@@ -4195,10 +4198,11 @@
     "bg": "#a8a59c",
     "text": "#26262a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "7",
-   "sure": "gesichert"
+   "sure": "gesichert",
+   "interior": "kneipe"
   },
   {
    "id": "kurfuerstenstr-1-restaurant",
@@ -6117,10 +6121,11 @@
     "bg": "#b5562a",
     "text": "#fbe9c0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "10",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "kneipe"
   },
   {
    "id": "severinstr-11-metzger",
@@ -6201,10 +6206,11 @@
     "bg": "#7a5a44",
     "text": "#f3f2de"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "16",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "drogerie"
   },
   {
    "id": "severinstr-19-eis",
@@ -6222,10 +6228,11 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "19",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "cafe"
   },
   {
    "id": "severinstr-2-feinkost",
@@ -6243,10 +6250,11 @@
     "bg": "#6b4030",
     "text": "#f4f0e8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "2",
-   "sure": "gut"
+   "sure": "gut",
+   "interior": "spaeti"
   },
   {
    "id": "severinstr-20-metzger",
@@ -6432,10 +6440,11 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "3",
-   "sure": "mittel"
+   "sure": "mittel",
+   "interior": "kneipe"
   },
   {
    "id": "severinstr-31-drogerie",

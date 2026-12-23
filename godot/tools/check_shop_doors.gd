@@ -364,7 +364,7 @@ func part_street() -> void:
 	await frames(30)
 	ok(life.rain_fx.active, "vom Laden aus sieht man den Regen draußen")
 	var b: PackedVector4Array = life.rain_fx.mat.get_shader_parameter("room_b")
-	ok(b.size() == 3 and b[0].x > 1.0, "im Raum fällt keiner (Aussparung %s)" % (b[0] if b.size() > 0 else null))
+	ok(b.size() == 6 and b[0].x > 1.0, "im Raum fällt keiner (Aussparung %s)" % (b[0] if b.size() > 0 else null))
 	life.set_weather("clear")
 	# Nachts zu
 	stand_before(id, 4.0)

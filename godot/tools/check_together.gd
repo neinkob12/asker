@@ -117,7 +117,8 @@ func _initialize() -> void:
 		ok(game_sys.player_pos().distance_to(shop.door_pos) < 0.1, "auf der Karte steht der Spieler an der Ladentür")
 		if clerk != null:
 			var pl: Node3D = main.player
-			pl.global_position = clerk.global_position + Vector3(0.0, 0.1, 3.2)
+			var turn: Basis = shops.rooms[shop.shop_id].global_basis if shops.in_house() else Basis.IDENTITY        # Räume im Haus sind gedreht
+			pl.global_position = clerk.global_position + turn * Vector3(0.0, 0.1, 3.2)
 			pl.velocity = Vector3.ZERO
 			await frames(6)
 			look_at_point(clerk.global_position + Vector3(0.0, 1.35, 0.0))
@@ -142,7 +143,7 @@ func _initialize() -> void:
 			# Die Beute liegt auf dem Tresen (Auftrag rob2): erst hingehen, dann steckt der Spieler sie ein
 			ok(crime.robbery.pile != null, "die Kassenkraft hat die Beute auf den Tresen gelegt")
 			if crime.robbery.pile != null:
-				main.player.global_position = crime.robbery.pile.global_position + Vector3(0.0, 0.1, 1.2)
+				main.player.global_position = crime.robbery.pile.global_position + (shops.rooms[shop.shop_id].global_basis if shops.in_house() else Basis.IDENTITY) * Vector3(0.0, 0.1, 1.2)
 				await frames(6)
 			var got: float = GS.dirty - dirty0
 			ok(got >= float(range_v[0]) and got <= float(range_v[1]), "Beute als Schwarzgeld (%.0f €)" % got)

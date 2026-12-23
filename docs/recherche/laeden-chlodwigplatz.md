@@ -156,10 +156,10 @@ Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfr
 | Hirschgäßchen 4 |  | Blumenladen | Blumen Flotte |  | 8 m | gut |
 | Hirschgäßchen 4 |  | Modegeschäft | Kleiderschrank Nordlicht |  | 2 m | gut |
 | Im Ferkulum 4 |  | Bank | Kreditinstitut Klüngel | ja | 2 m | gut |
-| Im Ferkulum 6 |  | Kosmetikstudio | Kosmetikstudio am Kranen |  | 2 m | gut |
+| Im Ferkulum 6 |  | Kosmetikstudio | Kosmetikstudio am Kranen | ja | 2 m | gut |
 | Im Ferkulum 9 |  | Club | Bühne am Turm |  | 1 m | gut |
 | Im Ferkulum 10 |  | Bar | Weinstube Bär | ja | 3 m | gut |
-| Im Ferkulum 18 |  | Restaurant | Essen am Markt |  | 3 m | gut |
+| Im Ferkulum 18 |  | Restaurant | Essen am Markt | ja | 3 m | gut |
 | Im Ferkulum 23 |  | Club | Bühne an der Rampe |  | 2 m | gut |
 | Im Ferkulum 26 |  | Friseur | Schnittstelle am Eck | ja | 2 m | gut |
 | Im Ferkulum 30 |  | Bar | Bar Höttche | ja | 2 m | gut |
@@ -199,8 +199,8 @@ Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfr
 | Kartäuserhof 50 |  | Gemischtwaren | Krimskrams an der Linde |  | 2 m | gut |
 | Kartäuserwall 1 | Torburg | Kneipe | Kneipe Zur Zugbrücke | ja | 2 m | gesichert |
 | Kartäuserwall 3 | Headlounge | Friseur | Friseur Wirbelwind | ja | 3 m | gesichert |
-| Kartäuserwall 7 | Ecco (7–11) | Restaurant | Gasthaus Tellerrand |  | 6 m | gesichert |
-| Kartäuserwall 12 |  | Restaurant | Küche am Markt |  | 2 m | gut |
+| Kartäuserwall 7 | Ecco (7–11) | Restaurant | Gasthaus Tellerrand | ja | 6 m | gesichert |
+| Kartäuserwall 12 |  | Restaurant | Küche am Markt | ja | 2 m | gut |
 | Kartäuserwall 13 |  | Modegeschäft | Boutique an der Fähre | ja | 3 m | gut |
 | Kartäuserwall 18 |  | Gemischtwaren | Allerlei Brücke |  | 2 m | gut |
 | Kartäuserwall 20 |  | Club | Club Blaue |  | 7 m | gut |
@@ -296,18 +296,18 @@ Stand der Zuordnung (von `build_shops.py` geschrieben): 379 Läden an Straßenfr
 | Severinskirchplatz 12 |  | Fahrradladen | Speiche Rheinblick | ja | 2 m | gut |
 | Severinsmühlengasse 1 |  | Club | Club Schnelle |  | 3 m | gut |
 | Severinsmühlengasse 5 |  | Buchladen | Buchhandlung Bunte |  | 2 m | gut |
-| Severinstr. 2 | Südländische Feinkost | Feinkost | Feinkost Olivenkorb |  | 14 m | gut |
-| Severinstr. 3 | Das Wurstamt (seit Mai 2026, vorher Tapas) | Restaurant | Wirtschaft Pellkopp |  | 2 m | mittel |
+| Severinstr. 2 | Südländische Feinkost | Feinkost | Feinkost Olivenkorb | ja | 14 m | gut |
+| Severinstr. 3 | Das Wurstamt (seit Mai 2026, vorher Tapas) | Restaurant | Wirtschaft Pellkopp | ja | 2 m | mittel |
 | Severinstr. 5 | Bäckerei Brochmann | Bäckerei | Bäckerei Röggelche | ja | 2 m | gesichert |
 | Severinstr. 7 | EuroShop | Sonderposten | Sonderposten Pfennigfuchser | ja | 2 m | gut |
 | Severinstr. 8 | Kiosk | Kiosk | Kiosk Kurzstopp | ja | 3 m | geraten |
 | Severinstr. 9 | Florist | Blumenladen | Blumen Blütenstaub | ja | 2 m | geraten |
-| Severinstr. 10 | Casita Mexicana | Restaurant | Cantina Kaktusfeige |  | 2 m | gut |
+| Severinstr. 10 | Casita Mexicana | Restaurant | Cantina Kaktusfeige | ja | 2 m | gut |
 | Severinstr. 11 | Wild und Geflügel | Metzgerei | Wildhandlung Fasanenfeder |  | 2 m | gut |
 | Severinstr. 13 | Metzgerei | Metzgerei | Metzgerei Rollbraten |  | 2 m | mittel |
 | Severinstr. 14 | Sanitätshaus | Sanitätshaus | Sanitätshaus Rückenwind | ja | 3 m | gut |
-| Severinstr. 16 | Reformhaus Bacher | Reformhaus | Reformhaus Haferkorn |  | 2 m | gut |
-| Severinstr. 19 | Eismanufaktur und Eiscafé | Eisdiele | Eismanufaktur Cremoso |  | 2 m | gut |
+| Severinstr. 16 | Reformhaus Bacher | Reformhaus | Reformhaus Haferkorn | ja | 2 m | gut |
+| Severinstr. 19 | Eismanufaktur und Eiscafé | Eisdiele | Eismanufaktur Cremoso | ja | 2 m | gut |
 | Severinstr. 20 | Natur-Metzgerei Hennes | Metzgerei | Natur-Metzgerei Weideglück |  | 2 m | gut |
 | Severinstr. 21 | Hutgeschäft Diefenthal | Modegeschäft | Hutmacherei Krempe | ja | 2 m | gut |
 | Severinstr. 22 | Helenmode | Modegeschäft | Damenmode Knopfloch | ja | 3 m | gut |
