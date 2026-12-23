@@ -6,7 +6,7 @@ extends RefCounted
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(7.0)
-	var d := 9.0
+	var d := RoomKit.depth(9.0)
 	var h := 3.0
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -24,7 +24,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		"trim": Color("#2f1c11"), "weg": -1.1}, rng)
 	var st := []
 	var sp := []
-	var cz := -2.55
+	var cz := RoomKit.from_back(-2.55, 9.0)
 	var back := -d * 0.5
 	var long := w - 0.95
 	var cx := -w * 0.5 + long * 0.5
@@ -64,8 +64,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomKit.lamp(root, Vector3(cx + 0.4, 2.1, cz + 0.35), Color(1.0, 0.8, 0.5), 1.3, 5.6)
 	m.lamp(root, "lampe_billard", Vector3(cx + 1.0, h, cz + 0.15), Color(1.0, 0.8, 0.5), 0.0)
 	# Tische links und rechts, die Mitte bleibt frei
+	var aside := w * 0.5 - 1.0
+	if RoomKit.door_x() + 0.95 > aside:
+		aside = minf(aside, RoomKit.door_x() - 0.95)                # Tür am Rand: die Tische daneben, zur Mitte hin
 	for i in 4:
-		var at := Vector3((-w * 0.5 + 1.0) if i < 2 else (w * 0.5 - 1.0), 0, 1.0 + (i % 2) * 2.3)
+		var at := Vector3((-w * 0.5 + 1.0) if i < 2 else aside, 0, 1.0 + (i % 2) * 2.3)
 		m.put("tisch_holz", at, PI * 0.5, {"solid": true})
 		for s: float in [-1.0, 1.0]:
 			m.put("stuhl_holz", at + Vector3(rng.randf_range(-0.05, 0.05), 0, s * 0.74), (PI if s > 0.0 else 0.0) + rng.randf_range(-0.2, 0.2), {"solid": true})

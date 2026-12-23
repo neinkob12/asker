@@ -9,7 +9,7 @@ const ROWS := {0: ["klingelreihe", "lichtreihe", "klingelreihe", "oelreihe"], 2:
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.8)
-	var d := 6.4
+	var d := RoomKit.depth(6.4)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -35,7 +35,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		var z := -1.0 + i
 		var kind: String = kinds[(i + v) % 3]
 		m.put(kind, Vector3(-w / 2.0 + (1.02 if kind != "rad_kind" else 0.86), 0.0, z), PI / 2.0, {"tint": PAINT[(c0 + i * 2) % PAINT.size()], "solid": true})
-		sp.append({"pos": Vector3(-0.8, 0.0, z), "yaw": -PI / 2.0, "act": "browse"})
+		sp.append({"pos": Vector3(maxf(-0.8, left + 2.25), 0.0, z), "yaw": -PI / 2.0, "act": "browse"})
 	for i in 2:
 		var z := -0.75 + i * 1.95
 		m.put("radhaken", Vector3(left, 2.24 if i == 0 else 2.18, z - 0.02), PI / 2.0)
@@ -43,7 +43,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put("rad_diamant" if i == 0 else "rad_holland", Vector3(left + 0.32, 1.46, z), 0.0 if i == 0 else PI, {"tint": PAINT[(c0 + 1 + i * 2) % PAINT.size()], "shadow": false})
 
 	# Theke
-	var cz := -2.2
+	var cz := RoomKit.from_back(-2.2, 6.4)
 	var reg := m.counter(Vector3(-0.4, 0.0, cz), 2.2, "holz", Color(0.44, 0.33, 0.22), "holz")
 	m.register(reg)
 	m.put("werkbank_kram", Vector3(-0.72, 1.0, cz - 0.08), 0.3, {"scale": 0.8})
@@ -78,7 +78,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("schlosswand", Vector3(right, 2.0, 1.35), -PI / 2.0)
 
 	# Helmständer
-	var hp := Vector3(1.2, 0.0, 1.8)
+	var hp := Vector3(minf(1.2, RoomKit.door_x() - 0.85) if RoomKit.door_x() > 0.4 else 1.2, 0.0, 1.8)
 	m.put("helmstaender", hp, 0.0, {"solid": true})
 	for i in 12:
 		var ring := i / 4

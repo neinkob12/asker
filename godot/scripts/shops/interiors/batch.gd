@@ -394,6 +394,14 @@ static func shape_of(dims: Variant) -> Shape3D:
 func commit(parent: Node3D) -> MeshInstance3D:
 	var mi: MeshInstance3D = null
 	if _pos.size() > 0:
+		if RoomKit.flipped():                  # Kleinkram ohne Schrift: wirklich gespiegelt
+			for i in _pos.size():
+				_pos[i].x = -_pos[i].x
+				_nor[i].x = -_nor[i].x
+			for i in range(0, _idx.size(), 3):
+				var k := _idx[i]
+				_idx[i] = _idx[i + 1]
+				_idx[i + 1] = k
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = _pos
@@ -410,7 +418,8 @@ func commit(parent: Node3D) -> MeshInstance3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 	if not RoomKit.plan.is_empty():
-		RoomKit.solids.append_array(_solids)             # Auftrag 62: Körper entstehen im Hauptthread (ShopRoom)
+		for s: Array in _solids:
+			RoomKit.add_solid(s[0], s[1])                    # Auftrag 62: Körper entstehen im Hauptthread (ShopRoom)
 	elif not _solids.is_empty():
 		var body := parent.get_node_or_null("Fest") as StaticBody3D
 		if body == null:

@@ -7,7 +7,7 @@ extends RefCounted
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.6)
-	var d := 6.6
+	var d := RoomKit.depth(6.6)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -25,9 +25,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		"trim": panel.darkened(0.2)}, rng)
 	var st := []
 	var sp := []
-	var cz := -1.65
+	var cz := RoomKit.from_back(-1.65, 6.6)
 	var back := -d * 0.5
 	var side := -1.0 if rng.randf() < 0.5 else 1.0               # Sesselecke links (-1) oder rechts (+1), Selbstbedienung gegenüber
+	if absf(RoomKit.door_x()) > 0.4:
+		side = -signf(RoomKit.door_x())                            # Tür am Rand: die Sessel gegenüber
 	var left := -w * 0.5
 	var right := w * 0.5
 	var top := ShopModels.TOP

@@ -8,7 +8,7 @@ const LAUNDRY := [Color(0.72, 0.24, 0.2), Color(0.24, 0.38, 0.62), Color(0.84, 0
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(6.0)
-	var d := 8.0
+	var d := RoomKit.depth(8.0)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -58,7 +58,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("waeschekorb", Vector3(1.0, 1.83, back + 0.42), 0.1, {"tint": Color(0.86, 0.84, 0.78)})
 
 	# Theke mit Wechselgeld und Waschpulver
-	var cz := 1.4
+	var cz := RoomKit.from_back(1.4, 8.0)
 	var reg := m.counter(Vector3(1.2, 0.0, cz), 1.8, "lack", [Color(0.24, 0.42, 0.52), Color(0.4, 0.48, 0.32), Color(0.55, 0.3, 0.3)][v], "stein")
 	m.register(reg)
 	m.put("wechsler", Vector3(0.52, 1.0, cz - 0.04))

@@ -38,7 +38,12 @@ var rooms := {}                           # Auftrag 62: shop_id -> ShopRoom, die
 var _in_house := false                    # der Spieler ist in so einem Raum (und nicht in einem alten weit draußen)
 var _strollers: Array = []                # Kunden, die auf die Straße hinausgegangen sind
 var _room_t := 0.0
-var _shown := {}                          # shop_id -> war der Raum zuletzt da?
+var _shown := {}                          # shop_id -> 0 gemalte Auslage, 1 man sieht hinein, 2 man kann hinein
+var _doors := {}                          # shop_id -> Tür (Welt)
+var _wanted: Array = []                   # Räume, an denen gebaut werden darf: [ShopRoom, mit Leuten?], der wichtigste zuerst
+var _active: Array = []
+var _last_at := Vector3.ZERO
+var _entering: ShopRoom = null            # wird gerade ohne Laufen betreten: Der Raum bleibt
 var _buy_buttons: Array = []              # [Button, Ware] im offenen Kauf-Fenster
 
 
@@ -77,8 +82,9 @@ func has_house(p: ShopPlace) -> bool:
 	return p != null and rooms.has(p.shop_id) and RoomPlan.on()
 
 
+## Steht hinter der Front gerade ein echter Raum, in den man schauen kann?
 func room_ready(id: String) -> bool:
-	return rooms.has(id) and (rooms[id] as ShopRoom).is_up()
+	return rooms.has(id) and (rooms[id] as ShopRoom).is_shown()
 
 
 func shop_by_id(id: String) -> Node:
@@ -205,6 +211,7 @@ func settle_position() -> void:
 	var p: ShopPlace = _by_id[id]
 	if has_house(p) and open_now(p):
 		(rooms[id] as ShopRoom).build_now()
+		_pick_rooms(1.0)
 		await get_tree().physics_frame
 		_tick_threshold()
 		return
@@ -487,6 +494,7 @@ func _build_house_rooms() -> void:
 		rooms[id] = r
 		add_child(r)
 		r.setup(self, game, _by_id[id], RoomPlan.of(id))
+		_doors[id] = r.door_at()
 	# Sonne, Mond und Laternen scheinen nicht durch die Hauswand auf Boden und Regale
 	for l: Variant in [game.get("sun"), game.get("moon")] + (game.day_night.lamp_lights as Array):
 		if l is Light3D:
@@ -533,43 +541,84 @@ func _add_house_nav() -> void:
 func _tick_house(delta: float) -> void:
 	if rooms.is_empty() or game == null or game.player == null:
 		return
-	var on := RoomPlan.on()
 	_tick_threshold()
 	if _in_house:
 		_tick_closing(delta)
+	_room_t -= delta
+	if _room_t <= 0.0:
+		_pick_rooms(ShopBalance.HOUSE_TICK - _room_t)
+		_room_t = ShopBalance.HOUSE_TICK
+		_tick_strollers()
 	# höchstens ein Schritt je Bild, der nächste Laden zuerst
+	for e: Array in _wanted:
+		var r: ShopRoom = e[0]
+		if r.advance(e[1]):
+			break
+	for r: ShopRoom in _active:
+		_sync_front(r)
+
+
+## Welche Läden brauchen gerade einen Raum, und wie viel davon (docs/laeden.md, „Welche Räume da sind“)? `_wanted`: [ShopRoom, mit Leuten?].
+func _pick_rooms(dt: float) -> void:
+	var on := RoomPlan.on()
 	var at: Vector3 = game.player.global_position
+	var speed := at.distance_to(_last_at) / maxf(dt, 0.01)
+	_last_at = at
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else at
+	var look := -cam.global_basis.z if cam != null else Vector3.ZERO
 	var list: Array = []
 	for id: String in rooms:
 		var r: ShopRoom = rooms[id]
-		var d := r.door_at().distance_to(at)
-		var inside := _in_house and _current == r.place
-		var want := on and (inside or (d < (ShopBalance.HOUSE_BUILD if r.step == ShopRoom.Step.EMPTY else ShopBalance.HOUSE_FREE) and open_now(r.place)))
+		var door: Vector3 = _doors[id]
+		var there := r.step != ShopRoom.Step.EMPTY
+		var d := door.distance_to(at)
+		if d > ShopBalance.HOUSE_FREE and not there:
+			continue
+		var inside := r == _entering or (_in_house and _current == r.place)
+		var want := inside or (on and d < (ShopBalance.HOUSE_FREE if there else ShopBalance.HOUSE_BUILD) and open_now(r.place))
+		if want and not there and not inside:
+			want = speed < ShopBalance.HOUSE_SPEED and (d < ShopBalance.HOUSE_BEHIND or r.global_basis.z.dot(eye - door) > 0.5)
 		if want:
-			list.append([d, r])
-		elif r.step != ShopRoom.Step.EMPTY and not (inside or r.holds(at, 0.6)):
+			var turned := look.dot(door - eye) < 0.0 and d > ShopBalance.HOUSE_BEHIND         # hinter dem Rücken: später
+			list.append([-1.0 if inside else d * (1.6 if turned else 1.0), r, d, inside])
+		elif there and not r.holds(at, 0.6):
 			r.free_room()
 	list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-	var worked := false
+	_wanted.clear()
+	_active.clear()
+	var live := 0
 	for i in list.size():
 		var r: ShopRoom = list[i][1]
-		if i >= ShopBalance.HOUSE_MAX:
-			if r.step != ShopRoom.Step.EMPTY and not r.holds(at, 0.6):
+		var inside: bool = list[i][3] or r.holds(at, 0.6)
+		if i >= ShopBalance.HOUSE_MAX and not inside:
+			if r.step != ShopRoom.Step.EMPTY:
 				r.free_room()
-		elif not worked and r.step != ShopRoom.Step.READY:
-			worked = true
-			r.advance()
-	_room_t -= delta
-	if _room_t <= 0.0:
-		_room_t = 0.4
-		for id: String in rooms:
-			var shown: bool = (rooms[id] as ShopRoom).is_up()
-			if front != null and _shown.get(id, false) != shown:
-				_shown[id] = shown
-				front.update_all()
-				front.finish()
-			_place_solid(_by_id[id], not (on and (rooms[id] as ShopRoom).is_up()))
-		_tick_strollers()
+			continue
+		var d := float(list[i][2])
+		var full := inside or (live < ShopBalance.HOUSE_LIVE_MAX and (d < ShopBalance.HOUSE_LIVE or (d < ShopBalance.HOUSE_LIVE_FREE and r.is_up())))
+		if full:
+			live += 1
+		elif r.step > ShopRoom.Step.VIEW:
+			r.settle_down()
+		_wanted.append([r, full])
+		_active.append(r)
+	for id: String in _shown:                        # gerade weggeräumt
+		if _shown[id] != 0 and not _active.has(rooms[id]):
+			_sync_front(rooms[id])
+
+
+## Ladenfront und Türkörper richten sich nach dem Raum: Die gemalte Auslage weicht, sobald man hineinschauen kann, der Körper vor der Tür,
+## sobald man hindurchgehen kann.
+func _sync_front(r: ShopRoom) -> void:
+	var id := r.place.shop_id
+	var now := int(r.is_shown()) + int(r.is_up())
+	if int(_shown.get(id, 0)) == now:
+		return
+	_shown[id] = now
+	if front != null:
+		front.show_inner(id, not r.is_shown())
+	_place_solid(r.place, not (r.is_up() and RoomPlan.on()))
 
 
 ## Der ansprechbare Körper vor der Tür steht nur, solange man nicht hindurch kann (zu, oder die alte Art mit Taste E).
@@ -595,8 +644,7 @@ func _tick_threshold() -> void:
 		return
 	if _current != null or game.player_mode() != "":
 		return
-	for id: String in rooms:
-		var r: ShopRoom = rooms[id]
+	for r: ShopRoom in _active:
 		if r.is_up() and r.holds(at, -0.15):
 			_come_in(r)
 			return
@@ -605,7 +653,7 @@ func _tick_threshold() -> void:
 func _come_in(r: ShopRoom) -> void:
 	_current = r.place
 	_in_house = true
-	_room = r.root
+	_room = r.life
 	_room_info = r.info
 	customers = r.customers
 	theft = r.theft
@@ -632,6 +680,7 @@ func _leave_house(p: ShopPlace) -> void:
 func _enter_house(p: ShopPlace) -> void:
 	_busy = true
 	var r: ShopRoom = rooms[p.shop_id]
+	_entering = r
 	r.build_now()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -641,6 +690,7 @@ func _enter_house(p: ShopPlace) -> void:
 	game.player.pitch = 0.0
 	game.player.head.rotation.x = 0.0
 	_busy = false
+	_entering = null
 	_come_in(r)
 
 

@@ -28,8 +28,8 @@ static func _between(x: float) -> float:
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 9.0
-	var d := 7.6
+	var w := RoomKit.width(9.0)
+	var d := RoomKit.depth(7.6)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -49,7 +49,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var sp := []
 	var flip := -1.0 if rng.randf() < 0.5 else 1.0        # Brotseite rechts (1) oder links (-1), das Café liegt gegenüber
 	var cx := flip * 1.3
-	var cz := -1.35
+	var cz := RoomKit.from_back(-1.35, 7.6)
 	var back := -d * 0.5
 	var top := ShopModels.TOP
 	# Theke: drei Vitrinen, dann die Platte mit Körben und Kasse; von links nach rechts, damit die Kasse immer rechts steht

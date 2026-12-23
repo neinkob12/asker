@@ -15,6 +15,7 @@ extends SceneTree
 ##   regen     Gewitter am Platz (Bild: `--bild`), dazu `trocken` zum Vergleich an derselben Stelle
 ##   nacht     23 Uhr am Platz, `tag` wieder 13 Uhr (danach gilt `--stunde`)
 ##   fahrt     Betrachter mit 90 km/h quer durch die alte Karte (gleicher Weg in jedem Stand), `fahrtgross` durch die ganze neue
+##   bummel, vorbei  zu Fuß bzw. im Auto an den Läden am Platz entlang (Räume im Haus entstehen, Auftrag 62)
 ##   laden     zwölf Läden betreten und verlassen (Größtwert = Bild, in dem der Raum entsteht)
 ##   rhein     am Rheinufer stehen (nur große Karte)
 ## Ausgabe: Tabelle mit Mittel, 95-, 99-%-Wert und Größtwert der Bilddauer in ms, dazu Physik-Paare, aktive Körper und Figuren.
@@ -29,7 +30,7 @@ var _star := 0                            # laufende Lage „sternN“
 var _gpu_sum := 0.0
 var _path: Array = []                     # Lage „fahrt“: Wegpunkte des Betrachters
 var _path_i := 0
-const RIDE_STEP := 25.0 / 60.0            # 90 km/h bei 60 Bildern je Sekunde
+var ride_step := 25.0 / 60.0            # 90 km/h bei 60 Bildern je Sekunde
 var _pm                                   # PersonModel (erst zur Laufzeit geladen)
 
 
@@ -105,6 +106,12 @@ func _initialize() -> void:
 			"fahrtgross":
 				await _ride(lage, [Vector3(-4, 0, 31), Vector3(-453, 0, -262), Vector3(-473, 0, 210), Vector3(35, 0, 270), Vector3(521, 0, -205), Vector3(-4, 0, 31)])
 				continue
+			"bummel", "vorbei":              # an den Läden rund um den Platz entlang: zu Fuß (5 m/s), im Auto (15 m/s)
+				var was := ride_step
+				ride_step = (5.0 if lage == "bummel" else 15.0) / 60.0
+				await _ride(lage, [Vector3(1, 0, -15), Vector3(5, 0, 10), Vector3(10, 0, 40), Vector3(13, 0, 55), Vector3(-22, 0, 58), Vector3(-28, 0, 25), Vector3(-29, 0, -50)])
+				ride_step = was
+				continue
 			"laden":
 				await _shops(lage)
 				continue
@@ -164,7 +171,7 @@ func _ride(lage: String, path: Array) -> void:
 		total += (path[i] as Vector3).distance_to(path[i + 1])
 	_path = path
 	_path_i = 0
-	await _measure(lage, int(total / RIDE_STEP))
+	await _measure(lage, int(total / ride_step))
 	_path = []
 	pl.global_position = main.spawn_point
 	pl.set_physics_process(true)
@@ -181,11 +188,11 @@ func _tick_ride() -> void:
 	var from := pl.global_position
 	from.y = 1.0
 	var d := from.distance_to(to)
-	if d <= RIDE_STEP:
+	if d <= ride_step:
 		pl.global_position = to
 		_path_i += 1
 		return
-	pl.global_position = from + (to - from) * (RIDE_STEP / d)
+	pl.global_position = from + (to - from) * (ride_step / d)
 	pl.rotation.y = atan2(-(to.x - from.x), -(to.z - from.z))
 
 

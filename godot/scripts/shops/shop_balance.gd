@@ -126,9 +126,16 @@ const GRID_BODY := 0.5                      # so breit ist ein Körper beim Test
 const SPOT_PATH_CLEAR := 0.95                 # Kunden stehen nie näher als so viel am freien Weg zur Kasse (m)
 
 # Läden ohne Ladebild (Auftrag 62, Teil B)
-const HOUSE_BUILD := 24.0                   # so nah an der Tür beginnt der Raum zu entstehen (m)
-const HOUSE_FREE := 34.0                    # so weit weg wird er wieder weggeräumt
-const HOUSE_MAX := 3                        # höchstens so viele Räume zugleich
+const HOUSE_BUILD := 26.0                   # so nah an der Tür entsteht der Raum zum Hineinschauen: Möbel und Licht, noch keine Leute (m)
+const HOUSE_FREE := 36.0                    # so weit weg wird er wieder weggeräumt
+const HOUSE_MAX := 6                        # höchstens so viele Räume zugleich
+const HOUSE_LIVE := 15.0                    # so nah kommen Verkäufer, Kunden, Körper und Regale dazu
+const HOUSE_LIVE_FREE := 30.0               # so weit weg gehen sie wieder
+const HOUSE_LIVE_MAX := 3                   # höchstens so viele Läden mit Leuten zugleich
+const HOUSE_BEHIND := 7.0                   # Läden, deren Front man von hier gar nicht sieht, entstehen erst so nah (m)
+const HOUSE_SPEED := 9.0                    # schneller als das (m/s) vorbei: Die gemalte Auslage reicht
+const HOUSE_TICK := 0.25                    # so oft wird neu entschieden (s)
+const HOUSE_LAMP_NEAR := 13.0               # bis hier leuchten alle Lampen eines Raums (zur Kamera), dann blenden sie aus bis auf eine
 const HOUSE_OUT := 1.3                      # so weit vor der Innenseite der Vorderwand endet der Weg hinaus (m)
 const HOUSE_SHOT_RANGE := 14.0              # Schüsse so nah an der Raummitte erschrecken die Kunden (m)
 const DOOR_OPEN_AT := 2.0                   # so nah an der Tür geht sie auf (m)

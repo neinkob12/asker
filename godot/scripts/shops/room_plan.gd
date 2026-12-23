@@ -46,7 +46,7 @@ static func door(plan: Dictionary, out := 0.0) -> Vector3:
 	return Vector3(float(plan["door_x"]), 0.0, float(plan["d"]) * 0.5 + out)
 
 
-## Wo im Raum gegangen wird: von vor der Tür gerade hinein, dann quer vor die Theke (die Räume halten diesen Weg frei). Rechtecke in
+## Wo im Raum gegangen wird (`lane_x`: so weit ist der Querweg frei, gemessen von tools/plan_shops.gd --eintragen): von vor der Tür gerade hinein, dann quer vor die Theke (die Räume halten diesen Weg frei). Rechtecke in
 ## Raumkoordinaten (x, z), die sich an ganzen Kanten berühren.
 const NAV_OUT := 0.75
 const NAV_HALF := 0.45
@@ -60,8 +60,9 @@ static func nav_rects(plan: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	out.append(Rect2(dx - NAV_HALF, lane + NAV_HALF, 2.0 * NAV_HALF, top - lane - NAV_HALF))
 	out.append(Rect2(dx - NAV_HALF, lane - NAV_HALF, 2.0 * NAV_HALF, 2.0 * NAV_HALF))
-	var left := maxf(-hx, float(plan["lane_x"][0]))
-	var right := minf(hx, float(plan["lane_x"][1]))
+	var lane_x: Array = plan.get("lane_x", [-NAV_HALF, NAV_HALF])
+	var left := maxf(-hx, minf(float(lane_x[0]), dx - NAV_HALF))
+	var right := minf(hx, maxf(float(lane_x[1]), dx + NAV_HALF))
 	if left < dx - NAV_HALF - 0.1:
 		out.append(Rect2(left, lane - NAV_HALF, dx - NAV_HALF - left, 2.0 * NAV_HALF))
 	if right > dx + NAV_HALF + 0.1:

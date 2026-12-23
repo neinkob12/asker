@@ -6,7 +6,7 @@ extends RefCounted
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.6)
-	var d := 6.2
+	var d := RoomKit.depth(6.2)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -22,13 +22,13 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.corners(w, d, h)
 	var st := []
 	var sp := []
-	var cz := -2.0
+	var cz := RoomKit.from_back(-2.0, 6.2)
 	var back := -d / 2.0 + 0.005
 	var left := -w / 2.0 + 0.005
 	var right := w / 2.0 - 0.005
 
 	# Theke links hinten mit Tragetaschen; dahinter Bord mit Taschen
-	var reg := m.counter(Vector3(-1.2, 0.0, cz), 2.2, "latten", Color(0.5, 0.38, 0.28), "dunkel")
+	var reg := m.counter(Vector3(maxf(-1.2, left + 1.15), 0.0, cz), 2.2, "latten", Color(0.5, 0.38, 0.28), "dunkel")
 	m.register(reg)
 	m.put("tragetaschen", Vector3(-1.82, 1.0, cz - 0.02), 0.15)
 	m.put("pullistapel_%d" % (rng.randi() % 5), Vector3(-1.25, 1.0, cz + 0.02), 0.1, {"scale": 0.92})
@@ -55,7 +55,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("guertelstange", Vector3(right, 1.75, 2.42), -PI / 2.0)
 
 	# Tisch mit Pullovern und Mützen
-	var t := Vector3(-1.32, 0.0, 0.25)
+	var aside := RoomKit.door_x() < -0.4                     # Tür links: der Tisch rückt in die Mitte
+	var t := Vector3(0.3 if aside else -1.32, 0.0, 0.25)
 	m.put("buechertisch", t, 0.0, {"solid": true})
 	m.push(t, 0.0)
 	var top := RetailProps.mark("buechertisch", "oben").y
@@ -78,7 +79,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("hocker", Vector3(right - 1.42, 0.0, -0.72), 0.5, {"scale": 0.95, "solid": true})
 
 	# Vorn: Puppen und Spiegel
-	m.put("puppe_%d" % (rng.randi() % 2), Vector3(-1.05, 0.0, 2.45), 0.35, {"solid": true})
+	m.put("puppe_%d" % (rng.randi() % 2), Vector3(RoomKit.door_x() + 0.95 if aside else -1.05, 0.0, 2.45), 0.35, {"solid": true})
 	m.put("puppe_%d" % (2 + rng.randi() % 2), Vector3(1.12, 0.0, 2.5), -0.35, {"solid": true})
 	m.put("spiegel_gross", Vector3(left, 0.0, 2.56), PI / 2.0, {"solid": true})
 	m.put("pflanze_palme", Vector3(right - 0.35, 0.0, 2.72), 0.6, {"scale": 0.7})
@@ -89,4 +90,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_schiene", Vector3([-1.2, 0.9, 0.0][i], h, [-0.9, -0.6, 1.7][i]), Rooms.WARM, 0.85, 5.5, {}, [0.0, 0.0, 0.0][i])
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(-1.4, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(reg.x - 0.85, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}
