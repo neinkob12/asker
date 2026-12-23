@@ -1757,8 +1757,7 @@ func _do_ragdoll(delta: float) -> void:
 		ragdoll_rest_time = 0.0
 	if not blown and ragdoll_rest_time < 0.25 and state_time < max_time:
 		return
-	var clean := not blown and (LyingCheck.is_natural(ragdoll, skeleton) if mode != "" else LyingCheck.is_clean(ragdoll, skeleton, global_position.y) \
-			or (not LyingCheck.is_level(ragdoll, skeleton) and LyingCheck.is_natural(ragdoll, skeleton)))
+	var clean := not blown and LyingCheck.is_natural(ragdoll, skeleton)       # so, wie er gefallen ist: gekreuzte Beine sind kein Fehler
 	var lain := lay_since
 	lay_since = -1.0
 	if crawl_pending and not dead and not blown:
@@ -2395,6 +2394,17 @@ func _tick_settle(delta: float) -> void:
 			blend.amount = 0.0
 			blend.snapshot.clear()
 			settling = false
+			if not crawling and (state == State.KO or state == State.DEAD):       # liegt: Lage in die Knochen, das Skelett ruht (wie `_freeze_pose`)
+				var pose: Array[Transform3D] = []
+				BodyHit.drawn(skeleton, func() -> void:
+					for i in skeleton.get_bone_count():
+						pose.append(skeleton.get_bone_global_pose(i)))
+				blend.snapshot = pose
+				blend.seq = []
+				blend.seq_time = -1.0
+				blend.amount = 1.0
+				_bake(pose)
+				frozen = true
 
 
 ## Trefferzone: "head", "torso" (auch die Arme) oder "legs", aus dem Körperteil, das der Stelle am nächsten ist (Auftrag 65). Ohne Skelett

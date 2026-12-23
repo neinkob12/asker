@@ -74,19 +74,6 @@ static func _floor(sim: Node3D, p: Vector3) -> float:
 	return INF if hit.is_empty() else (hit["position"] as Vector3).y
 
 
-## Liegt er auf ebenem Boden (nicht über Bordstein oder Stufen)?
-static func is_level(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bool:
-	_sim = sim
-	var lo := INF
-	var hi := -INF
-	for b in ["DEF-hips", "DEF-head", "DEF-foot.L", "DEF-foot.R"]:
-		var y := _floor(sim, _w(skeleton, b))
-		if y < INF:
-			lo = minf(lo, y)
-			hi = maxf(hi, y)
-	return hi - lo < 0.05
-
-
 ## Natürlich liegen geblieben (Auftrag 65): Er lehnt nicht aufrecht und steckt nicht im Boden; gemessen am Boden unter jedem Körperteil,
 ## gekrümmte Beine und verdrehte Arme sind erlaubt. Nur wer das verfehlt, wird in eine gelegte Pose gezogen.
 static func is_natural(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bool:

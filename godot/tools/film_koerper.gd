@@ -215,7 +215,7 @@ func _flaechen() -> void:
 					if q.x < img.get_width() and q.y < img.get_height():
 						img.set_pixelv(q, img.get_pixelv(q).lerp(col, 0.55))
 				hold[hit["part"]] = true
-		print(k, " ", hold.keys())
+		print("Haltung ", k, ": ", hold.keys(), " Füße %.2f / %.2f m" % [Lab.bone(p, "DEF-foot.L").y, Lab.bone(p, "DEF-foot.R").y])
 		shots.append(img)
 	await _sheet("flaechen", 4)
 

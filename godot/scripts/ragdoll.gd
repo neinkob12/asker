@@ -8,6 +8,11 @@ extends RefCounted
 
 const LAYER_BODY := 16
 const MASK_BODY := 1 | 16
+const FEET := ["DEF-foot.L", "DEF-foot.R"]
+const TOES := ["DEF-toe.L", "DEF-toe.R"]
+const FOOT_META := [&"bend_l", &"bend_r"]
+const TOE_LENGTH := 0.07        # von den Zehen bis zur Schuhspitze
+const SOLE := 0.03
 const MAX_LIN := 7.0
 const MAX_ANG := 14.0
 const STIR_MAX := 3.8               # so schnell (m/s) wird das getroffene Körperteil eines Liegenden höchstens
@@ -186,7 +191,15 @@ static func bone_world(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone:
 			var base := pb.global_transform * pb.body_offset.affine_inverse()
 			base.basis = base.basis.orthonormalized()
 			# Der Körper sitzt in der Lage des Knochens (Skelettraum gedreht um die Ruhelage): Pose = Körper * Ruhe-Abstand
-			return base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(idx))
+			var at := base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(idx))
+			for f in 2:
+				if sim.has_meta(FOOT_META[f]):
+					var foot := skeleton.find_bone(FEET[f])
+					if idx == foot or skeleton.get_bone_parent(idx) == foot:      # Fuß und Zehen: am Knöchel gebeugt (`_lay_feet`)
+						var fw := base * (skeleton.get_bone_global_rest(j).affine_inverse() * skeleton.get_bone_global_rest(foot))
+						var bent := Transform3D(fw.basis * Basis(sim.get_meta(FOOT_META[f]) as Quaternion), fw.origin)
+						return bent * (fw.affine_inverse() * at)
+			return at
 		j = skeleton.get_bone_parent(j)
 	return skeleton.global_transform * skeleton.get_bone_global_pose(idx)
 
@@ -227,6 +240,9 @@ static func flexion(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, pb_bone:
 ## die Geschwindigkeiten der Körper. `base` kommt auf alle dazu.
 static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dictionary, dt: float, base: Vector3) -> void:
 	sim.set_meta(&"mode", "")
+	for m in FOOT_META:
+		if sim.has_meta(m):
+			sim.remove_meta(m)
 	for pb in bodies(sim):
 		pb.friction = 0.9
 		pb.collision_mask = MASK_BODY if self_collide else 1
@@ -286,7 +302,7 @@ static func nudge(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone: Stri
 		j = skeleton.get_bone_parent(j)
 	if pb == null or not impulse.is_finite() or not at.is_finite():
 		return
-	var v := (impulse / minf(pb.mass, 12.0)).limit_length(STIR_MAX)
+	var v := (impulse / minf(pb.mass, 12.0)).limit_length(STIR_MAX if pb.mass > 3.0 else STIR_MAX * 0.6)       # ein Arm zuckt, er schlägt nicht herum
 	pb.linear_velocity = (pb.linear_velocity + v).limit_length(MAX_LIN)
 	pb.angular_velocity = (pb.angular_velocity + (at - pb.global_position).limit_length(0.3).cross(v) * STIR_SPIN).limit_length(MAX_ANG)
 	if String(sim.get_meta(&"mode", "")) == "stir":
@@ -465,6 +481,8 @@ static func _update_loose(sim: PhysicalBoneSimulator3D, delta: float, age: float
 			pb.linear_velocity = Vector3.ZERO
 			pb.angular_velocity = Vector3.ZERO
 	_keep_above_ground(sim, delta)
+	_lay_feet(sim, delta)
+	_drop_shins(sim, delta, age)
 	if age > START_OVERLAP_TIME:
 		_end_overlap(sim)
 
@@ -478,6 +496,62 @@ static func _end_overlap(sim: PhysicalBoneSimulator3D) -> void:
 		a.remove_collision_exception_with(b)
 		b.remove_collision_exception_with(a)
 	sim.remove_meta("temp_exceptions")
+
+
+## Auf dem Bauch bleibt ein gebeugter Unterschenkel sonst senkrecht in der Luft stehen: Er kippt um, vom Gesäß weg.
+static func _drop_shins(sim: PhysicalBoneSimulator3D, delta: float, age: float) -> void:
+	var up := false
+	if age > 0.7:
+		var hips := body(sim, "DEF-hips").global_position
+		for side in ["L", "R"]:
+			var shin := body(sim, "DEF-shin." + side)
+			var knee := (shin.global_transform * shin.body_offset.affine_inverse()).origin
+			var lift := (shin.global_position.y - knee.y) / maxf(0.05, shin.global_position.distance_to(knee))
+			if lift > 0.45 and knee.y < hips.y + 0.2:
+				up = true
+				var out := knee - hips
+				out.y = 0.0
+				shin.angular_damp = 2.0
+				shin.linear_damp = 0.1
+				shin.linear_velocity += (out.normalized() * 9.0 + Vector3(0, -3.0, 0)) * delta
+	sim.set_meta(&"shin_up", up)
+
+
+## Die Füße haben keinen eigenen Körper. Liegt jemand auf dem Bauch, zeigten die Spitzen sonst senkrecht in den Boden: Der Knöchel gibt nach,
+## bis der Schuh flach aufliegt.
+static func _lay_feet(sim: PhysicalBoneSimulator3D, delta: float) -> void:
+	var skeleton := sim.get_parent() as Skeleton3D
+	if skeleton == null or not sim.is_inside_tree():
+		return
+	for f in 2:
+		var foot := skeleton.find_bone(FEET[f])
+		var toe := skeleton.find_bone(TOES[f])
+		if foot < 0 or toe < 0:
+			continue
+		var had: Quaternion = sim.get_meta(FOOT_META[f], Quaternion.IDENTITY)
+		sim.set_meta(FOOT_META[f], Quaternion.IDENTITY)
+		var at := bone_world(sim, skeleton, FEET[f])
+		var tip := bone_world(sim, skeleton, TOES[f]).origin
+		sim.set_meta(FOOT_META[f], had)
+		tip += (tip - at.origin).normalized() * TOE_LENGTH
+		var goal := Quaternion.IDENTITY
+		var hit := sim.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at.origin + Vector3(0, 0.25, 0), at.origin - Vector3(0, 0.4, 0), 1))
+		if not hit.is_empty():
+			var long := tip - at.origin
+			var low: float = (hit["position"] as Vector3).y + SOLE - at.origin.y       # tiefer darf die Spitze nicht, gemessen ab dem Knöchel
+			if long.y < low:
+				var shin := bone_world(sim, skeleton, "DEF-shin.L" if f == 0 else "DEF-shin.R").origin
+				var along := at.origin - shin
+				var flat := Vector3(long.x, 0, long.z) / long.length() + Vector3(along.x, 0, along.z).normalized() * 0.35
+				if flat.length() > 0.02:
+					low = clampf(low, -long.length() * 0.99, long.length() * 0.5)
+					var want := flat.normalized() * sqrt(long.length_squared() - low * low) + Vector3(0, low, 0)
+					var turn := Quaternion(long.normalized(), want.normalized())
+					var b := at.basis.orthonormalized().get_rotation_quaternion()
+					goal = b.inverse() * turn * b
+		var now := had.slerp(goal, clampf(delta * 14.0, 0.0, 1.0)).normalized()
+		sim.set_meta(FOOT_META[f], now)
+		skeleton.set_bone_pose_rotation(foot, skeleton.get_bone_rest(foot).basis.get_rotation_quaternion() * now)
 
 
 ## Jede Physik-Runde aufrufen: Spannung lässt nach, Geschwindigkeiten werden begrenzt, Überlappungs-Ausnahmen fallen weg.
@@ -509,12 +583,16 @@ static func update(sim: PhysicalBoneSimulator3D, delta: float) -> void:
 			pb.linear_velocity = Vector3.ZERO
 			pb.angular_velocity = Vector3.ZERO
 	_keep_above_ground(sim, delta)
+	_lay_feet(sim, delta)
+	_drop_shins(sim, delta, age)
 	if age > START_OVERLAP_TIME:
 		_end_overlap(sim)
 
 
 ## Ruhe: alle Körper langsam.
 static func at_rest(sim: PhysicalBoneSimulator3D) -> bool:
+	if sim.get_meta(&"shin_up", false):
+		return false
 	for pb in bodies(sim):
 		if pb.linear_velocity.length() > 0.25 or pb.angular_velocity.length() > 1.2:
 			return false
