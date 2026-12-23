@@ -636,6 +636,10 @@ Auftrag 65, Session E „Bahn und Straßendinge“ (23.12.2026, `godot/docs/hind
 `check_run_over`. Unter Jolt reicht eine passende Maske: Ein leichter Körper mit Maske 4 stößt das Auto, auch wenn dessen Maske ihn nicht kennt. Leertaste auf dem Zweirad = Hinterradbremse mit Drift und Burnout (`riders/bike_drift.gd`,
 `skid_fx.gd`, Prüfung `check_drift`); die Fahrtrichtung ist `TwoWheeler.travel_dir()`, nicht die Nase. Innenraum von Bahn und Bus aus gemeinsamen Teilen, Prüfung `check_transit_inside`.
 Bilder ohne Stadt: `shot_wreck.gd`, `film_drift.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.
+Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straßen einrichten“): Loser Müll auf ein Viertel, dafür Tonnen und Container mit Säcken. Alle Straßen eingerichtet nach
+Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
+Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
+(`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
 
 ## Architektur in Kürze
 

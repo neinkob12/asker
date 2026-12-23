@@ -57,6 +57,7 @@ func _initialize() -> void:
 		await part_pick()
 		await part_rewards()
 		await part_bodies()
+		await part_bins()
 		await part_day()
 		await part_save()
 		part_cheats()
@@ -377,6 +378,43 @@ func part_bodies() -> void:
 		await physics_frame
 		n = maxi(n, bd.bodies.size())
 	ok(n <= B.BODY_MAX, "nie mehr als %d Körper (%d)" % [B.BODY_MAX, n])
+
+
+## Auftrag 65: Volle Tonnen und Container stehen still; bekommen sie einen Stoß vom Auto, kippen Säcke heraus und liegen auf der Straße.
+func part_bins() -> void:
+	print("Tonnen umfahren")
+	var bd = sys.bodies
+	bd.set_physics_process(false)
+	bd.reset()
+	var at: Vector3 = main.player.global_position + Vector3(0, 0, 3)
+	for key: String in bd.SPILL:
+		var want: int = (bd.SPILL[key][1] as Array).size()
+		at.y = sys.ground.height(at.x, at.z)
+		var b = bd.spawn(sys.chunks.cell_of(at) if sys.chunks.has_method("cell_of") else Vector2i(floori(at.x / 32.0), floori(at.z / 32.0)), {"id": "", "key": key, "xf": Transform3D(Basis.IDENTITY, at), "gone": true})
+		var full: Mesh = b.get_node("Bild").mesh
+		b.sleeping = false
+		for i in 40:
+			await physics_frame
+			bd._watch(1.0 / 60.0)
+		ok(bd.bodies.size() == 1 and b.global_position.distance_to(at) < 0.15, "%s steht still und behält die Säcke" % key)
+		b.linear_velocity = Vector3(5.0, 1.0, 0)
+		b.angular_velocity = Vector3(0, 0, -4.0)
+		for i in 90:
+			await physics_frame
+			bd._watch(1.0 / 60.0)
+		var low := 1e6
+		var far := 0
+		for e in bd.bodies:
+			var p: Vector3 = e["body"].global_position
+			low = minf(low, p.y - sys.ground.height(p.x, p.z))
+			if e["body"] != b and p.distance_to(b.global_position) > 0.4:
+				far += 1
+		ok(bd.bodies.size() == 1 + want and far >= want - 1, "… nach dem Stoß liegen %d Dinge daneben (%d weiter als 40 cm)" % [bd.bodies.size() - 1, far])
+		ok(low > -0.1, "… nichts fällt durch den Boden (%.2f m)" % low)
+		ok(b.get_node("Bild").mesh != full, "… und die Tonne ist leer")
+		bd.reset()
+		await frames(2)
+	bd.set_physics_process(true)
 
 
 func part_day() -> void:

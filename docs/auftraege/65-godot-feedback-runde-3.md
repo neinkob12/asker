@@ -147,3 +147,10 @@ klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/marke
   (ruhig 17,1 statt 17,7 ms, Stau 16,4 statt 18,0), rund 12 MB mehr Speicher. An Bord der Bahn mehr: im Gang 161 000 statt 47 000 Dreiecke, 43 statt 38 Aufrufe.
 - **Nur gemessen, nicht gesehen:** alles im laufenden Spiel und in der Stadt, Bildrate, Klang (Quietschen, Bruch), der Wechsel der Innenraum-Stufen in Bewegung.
 - **Offen:** Stehende Fahrgäste greifen nicht an die Stange. Das Auto hat selbst noch keine Bremsspur (`SkidFx.mark` ginge).
+
+**D „Stadt“ (Themen 9 bis 11, 23.12.2026).** *Müll:* loser Müll auf rund ein Viertel, dafür Tonnen und Container mit Säcken, die sich umfahren lassen; Müllhaufen an Hauswänden von 259 auf 57.
+*Bildfehler:* Spiegelschrift auf Aufstelltafeln und Spalt am Erker behoben. *Ganze Karte:* Straße für Straße vermessen (`measure_streets.py`), danach nach Regeln eingerichtet (`street_dress.py`,
+`verges.py`): Parkbuchten, Bügel, Bänke, Pflanzkästen, Schilder, Markierungen, Bäume, Allee und Grünstreifen am Rheinufer. *Quellen:* Overture und OpenStreetMap für Lage und Breite; neun Fotos von
+Panoramax (CC BY-SA 4.0), nur für das Ufer angesehen, nichts übernommen. Was auf den Straßen steht, ist erfunden nach Regeln, kein Abbild.
+*Offen:* nur Standbilder gesehen, keine Bildrate (Rechenzeit je Bild liegt im Rauschen des alten Stands, Speicher rund 3 % mehr). Kartäuserwall wirkt an der großen Hoffläche weiter kahl. Echte Fotos
+brächten am meisten für Bonner Straße und Karolingerring (dort gab es keine) sowie Kartäuserwall und Merowingerstraße. Begrünte Fassaden und die grüne Mittelpromenade südlich der Mainzer Straße (am Kartenrand) fehlen noch.

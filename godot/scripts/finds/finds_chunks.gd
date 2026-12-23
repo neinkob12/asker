@@ -20,7 +20,9 @@ const REACTIVE := {"sack_black0": "sack", "sack_black1": "sack", "sack_blue": "s
 		"bottle_pet": "bottle", "news_ball": "can"}
 
 ## Feste Dinge und welcher Anteil ihrer Hülle zählt
-const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "container_green": Vector3.ONE, "switchbox": Vector3.ONE,
+const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "container_green": Vector3.ONE, "container_full0": Vector3(1, 0.8, 0.9), "container_full1": Vector3(1, 0.65, 0.8),
+		"bin_shut0": Vector3.ONE, "bin_shut1": Vector3.ONE, "bin_shut2": Vector3.ONE, "bin_full0": Vector3(1, 0.85, 0.9), "bin_full1": Vector3(1, 0.85, 0.9),
+		"bin_full2": Vector3(1, 0.7, 0.75), "switchbox": Vector3.ONE,
 		"moped": Vector3(0.95, 0.9, 0.6), "chairs_red": Vector3(0.95, 1, 0.9), "parasol_shut": Vector3(0.3, 1, 0.3), "barrier": Vector3(1, 1, 0.4),
 		"sofa": Vector3(1, 0.9, 1), "mattress": Vector3(1, 1, 0.8), "shelf": Vector3(0.9, 1, 0.8), "cart": Vector3(0.9, 1, 0.9), "chalkboard": Vector3(0.9, 1, 0.7),
 		"bike_black": Vector3(0.9, 0.95, 0.35), "bike_blue": Vector3(0.9, 0.95, 0.35), "bike_green": Vector3(0.9, 0.95, 0.35), "bike_ochre": Vector3(0.9, 0.95, 0.35),
@@ -29,7 +31,8 @@ const SOLID := {"container_blue": Vector3.ONE, "container_black": Vector3.ONE, "
 const TWO := {"bike_black": ["bike", Color(0.15, 0.157, 0.172)], "bike_blue": ["bike", Color(0.21, 0.345, 0.47)], "bike_green": ["bike", Color(0.28, 0.385, 0.26)],
 		"bike_ochre": ["bike", Color(0.77, 0.57, 0.2)], "bike_rent": ["bike", Color(0.91, 0.91, 0.9)], "escooter": ["scooter", Color(0, 0, 0, 0)], "moped": ["moped", Color(0, 0, 0, 0)]}
 ## Was ein Auto wegschiebt oder umwirft; der Schaltkasten ist angeschraubt
-const KNOCK := {"container_blue": "container", "container_black": "container", "container_green": "container", "barrier": "barrier", "sofa": "sofa",
+const KNOCK := {"container_blue": "container", "container_black": "container", "container_green": "container", "container_full0": "container", "container_full1": "container",
+		"bin_shut0": "bin", "bin_shut1": "bin", "bin_shut2": "bin", "bin_full0": "bin", "bin_full1": "bin", "bin_full2": "bin", "barrier": "barrier", "sofa": "sofa",
 		"mattress": "mattress", "shelf": "shelf", "cart": "cart", "chairs_red": "chairs", "chalkboard": "board", "parasol_shut": "parasol"}
 ## Ebene der festen Dinge am Straßenrand (zusätzlich zu 32): Fahrräder des Spielers sehen sie, Dosen und Säcke (nur 32) nicht
 const STREET_LAYER := 128

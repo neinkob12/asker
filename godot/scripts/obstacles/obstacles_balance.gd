@@ -26,6 +26,13 @@ const BREAK := {
 			"cut": 0.14, "jag": 0.018, "cables": 0, "joint": [0.05, 0.32], "spill": [["can1_lie", 2], ["bottle_brown_lie", 1], ["news_ball", 2], ["cup_lie", 2], ["flyer1", 4]]},
 	"sign": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 12.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
+	# Verkehrsschilder (Stadt)
+	"sign_round": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
+			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
+	"sign_square": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
+			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
+	"sign_triangle": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
+			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
 }
 ## Hält immer: Poller, Hydrant, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Baum.
 const BREAK_FRAMES := 2.6                # so viele Physikschritte vor der Berührung bricht er (sonst stünde das Auto schon)
@@ -50,7 +57,7 @@ const WRECK_SPEED := 3.0                 # m/s: ab hier geht ein Rad oder Roller
 const WRECK_MAX := 10                    # so viele Wracks zugleich
 const WRECK_KEEP := 25.0                 # m: näher am Spieler wird keines weggeräumt, solange nicht zu viele da sind
 ## Was platt wird, wenn ein Fahrzeug darüberrollt: Anteil der Höhe, der bleibt. Alles andere wird nur geschoben.
-const FLAT := {"chair": 0.3, "table": 0.3, "veh_bike": 0.4, "cone": 0.35, "aframe": 0.25, "crate": 0.45, "fruitcrate": 0.4, "bin240": 0.55, "barrier": 0.4,
+const FLAT := {"chair": 0.3, "table": 0.3, "veh_bike": 0.4, "cone": 0.35, "aframe": 0.25, "crate": 0.45, "fruitcrate": 0.4, "bin240": 0.55, "bin": 0.55, "barrier": 0.4,
 		"shelf": 0.3, "cart": 0.45, "chairs": 0.45, "board": 0.3, "parasol": 0.5, "carton": 0.25}
 ## Behälter kippen und verlieren ihren Inhalt: Art -> [Netz des Kleinlebens, Anzahl]. Neue Arten nur hier eintragen.
 const SPILL := {"bin240": [["sack_black0", 1], ["sack_small", 2]]}
