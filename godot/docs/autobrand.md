@@ -161,3 +161,8 @@ VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24
 Die Klänge sind gerechnet und gemessen, nicht gehört. Bewegung und Bild sind nur als Bildfolgen gesehen, keine echte Bildrate. Zweiräder, Bahn und Häuser brennen nicht,
 Schaufenster und Hausfenster halten der Druckwelle stand, Autos des fahrenden Verkehrs bekommen keine kaputten Scheiben.
 Das eigene ausgebrannte Auto kommt aus dem Spielstand als kaltes Gerippe zurück, abgerissene Teile nicht.
+
+## Wrack weg, während es noch geschnitten wird
+
+`CarWreck` und `BusWreck` schneiden im Hilfsfaden. Wird ein Wrack vorher weggeräumt, löscht es sich dort selbst und wartete auf den eigenen Auftrag: Der Faden blieb für immer stehen, danach das Spiel. Deshalb beim
+Löschen immer `PoolWait.on_delete(task)`, nie `PoolWait.done`.

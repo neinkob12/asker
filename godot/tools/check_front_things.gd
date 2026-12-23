@@ -355,7 +355,10 @@ func _knall() -> void:
 	main.player.global_position = at + Vector3(0, 0.3, 34.0)
 	await frames(20)
 	ok(not p["hidden"], "aus 34 m ist der Schirm nur Bild")
-	load("res://scripts/car_fx.gd").blast(main.world, at + Vector3(2.0, 0.3, 0.6), 7.0)
+	var src := Node3D.new()                 # wie ein explodierendes Auto, 2 m vor der Karosserie
+	main.world.add_child(src)
+	src.global_position = at + Vector3(3.0, 0.3, 0.6)
+	load("res://scripts/carfire/blast.gd").run(src, src.global_position, AABB(Vector3(-1, -0.5, -2), Vector3(2, 1.4, 4)))
 	await frames(90)
 	var b: Variant = null
 	for e: Dictionary in things.loose:
