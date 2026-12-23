@@ -668,7 +668,6 @@ func _roll(v: TrafficVeh, from: Vector2, was: Vector2) -> void:
 		v.dir = was.rotated(clampf(turn, -way * 0.25, way * 0.25))
 	else:
 		v.dir = (v.pos - from + was * v.arm).normalized()
-	v.steer = lerpf(v.steer, clampf(atan(was.angle_to(v.dir) / maxf(way, 0.01) * v.arm * 1.8), -0.6, 0.6) if way > 0.004 else v.steer, 0.35)
 
 
 ## Seitenversatz des Busses zum Bordstein an der jetzigen Stelle: (Versatz nach rechts, Steigung je Meter). Auftrag 56.
