@@ -88,7 +88,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_kugel", e[0], Rooms.WARM, e[1], 5.0)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.8, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.8, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
 
 
 ## Pflegeregal an der Wand: vier Borde aus dunklem Holz mit fertigen Reihen.

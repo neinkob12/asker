@@ -106,4 +106,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			m.lamp(root, "lampe_roehre", p, Rooms.COOL, 1.5 if (ix + iz) % 2 == 0 else 0.0, 6.5, {}, PI / 2.0)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(1.2, 0.0, cz - 0.95), "clerk_yaw": PI}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(1.2, 0.0, cz - 0.95), "clerk_yaw": PI}

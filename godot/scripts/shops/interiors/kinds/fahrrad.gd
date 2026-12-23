@@ -100,7 +100,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_roehre", Vector3(0.0, h, -d / 3.0 + i * d / 3.0), Color(1.0, 0.95, 0.86), 1.5, 6.5, {}, 0.0)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-0.6, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(-0.6, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
 
 
 ## Metallregal mit fertigen Reihen, unten Schläuche und Flickzeug.
