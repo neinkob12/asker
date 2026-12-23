@@ -129,9 +129,10 @@ def loose(p):
     size = {g: (hi[m].max(0) - lo[m].min(0)).sum() + 0.001 * len(m) for g, m in groups.items()}
     main = max(size, key=size.get)
     out = []
+    steht = p.ground or abs(lo[:, 1].min()) < 0.002          # Warenreihen haben keinen Bodenschatten, stehen aber auf dem Regalboden (y = 0)
     for g, m in groups.items():
         a, b = lo[m].min(0), hi[m].max(0)
-        if g == main or (p.ground and a[1] < 0.004):
+        if g == main or (steht and a[1] < 0.004):
             continue
         body = np.concatenate([ps[i] for i in m])
         inside = [k for k in range(n) if root(k) != g and (lo[k] <= a).all() and (hi[k] >= b).all() and len(ps[k]) >= 12 and _inside(body.mean((0, 1)), ps[k])]

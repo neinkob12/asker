@@ -160,7 +160,7 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 		if REACTIVE.has(key):
 			movable.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone})
 		elif SOLID.has(key):
-			standing.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone, "shape": null})
+			standing.append({"id": id, "key": key, "xf": xf, "home": it[1], "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone, "shape": null})
 		var v: PackedVector3Array = back * xf * (part["pos"] as PackedVector3Array)
 		if gone:
 			v.fill(Vector3.ZERO)
@@ -192,6 +192,7 @@ func _install(c: Vector2i, d: Dictionary, slow := false) -> void:
 	var solid := _solid_body(d["standing"], d["origin"])
 	if solid != null:
 		add_child(solid)
+	_place_mopeds(d["standing"])
 	cells[c] = {"day": d["day"], "solid": solid, "nodes": nodes, "movable": d["movable"], "standing": d["standing"], "loot": d["loot"], "items": d["items"], "origin": d["origin"]}
 	stats["cells"] = cells.size()
 	stats["items"] += (d["items"] as Array).size()
@@ -260,6 +261,21 @@ func _solid_body(standing: Array, origin: Vector3) -> StaticBody3D:
 	return body
 
 
+## Motorroller sind eigene Netze (`FindsModels.moped_node`), mit derselben Sichtweite wie das Große der Zelle.
+func _place_mopeds(standing: Array) -> void:
+	for m: Dictionary in standing:
+		if m["key"] != "moped" or M.moped_mesh == null:
+			continue
+		m["color"] = M.moped_color((m["home"] as Transform3D).origin)
+		var n := M.moped_node(m["color"])
+		n.transform = (m["xf"] as Transform3D) * M.MOPED_TURN
+		n.visible = not m["gone"]
+		n.visibility_range_end = B.VIEW_BIG + B.CELL * 0.5
+		n.visibility_range_end_margin = B.VIEW_FADE
+		add_child(n)
+		m["node"] = n
+
+
 func _free_cell(c: Vector2i) -> void:
 	staged = staged.filter(func(w: Array) -> bool: return w[0] != c)
 	var e: Dictionary = cells[c]
@@ -269,6 +285,9 @@ func _free_cell(c: Vector2i) -> void:
 			(n as Node).queue_free()
 	if e["solid"] != null:
 		(e["solid"] as Node).queue_free()
+	for m: Dictionary in e["standing"]:
+		if m.has("node"):
+			(m["node"] as Node).queue_free()
 	stats["items"] -= (e["items"] as Array).size()
 	cells.erase(c)
 	stats["cells"] = cells.size()
@@ -290,6 +309,8 @@ func hide_item(c: Vector2i, m: Dictionary) -> void:
 	moved[m["id"]] = null
 	if m.get("shape") != null:
 		(m["shape"] as CollisionShape3D).disabled = true
+	if m.has("node"):
+		(m["node"] as Node3D).visible = false
 	var v := PackedVector3Array()
 	v.resize((M.parts[m["key"]]["pos"] as PackedVector3Array).size())
 	_write(c, m, v)
@@ -304,6 +325,9 @@ func move_item(c: Vector2i, id: String, xf: Transform3D) -> void:
 		if m["id"] == id:
 			m["gone"] = false
 			m["xf"] = xf
+			if m.has("node"):
+				(m["node"] as Node3D).transform = xf * M.MOPED_TURN
+				(m["node"] as Node3D).visible = true
 			if m.get("shape") != null:
 				var cs: CollisionShape3D = m["shape"]
 				cs.transform = Transform3D(xf.basis.orthonormalized(), xf * (M.parts[m["key"]]["aabb"] as AABB).get_center() - (cells[c]["origin"] as Vector3))

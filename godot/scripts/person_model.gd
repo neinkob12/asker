@@ -118,7 +118,7 @@ static func _shifted(idx: PackedInt32Array, base: int) -> PackedInt32Array:
 
 
 ## Namen der Teile einer Person für eine Detailstufe: 0 nah, 1 mittel ("@1", ausgedünnt aus denselben Formen), 2 fern ("@2", eigene
-## einfache Formen, ohne Bart, Brille und Schal).
+## einfache Formen, ohne Bart, Brille, Schal und Beiwerk).
 static func part_names(look: Dictionary, lod := 0) -> Array:
 	var names: Array = PersonLook.part_list(look)
 	if lod == 0:
@@ -126,7 +126,7 @@ static func part_names(look: Dictionary, lod := 0) -> Array:
 	var out := []
 	for n in names:
 		var s := String(n)
-		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s.begins_with("acc_scarf")):
+		if lod == 2 and (s.begins_with("beard_") or s.begins_with("glasses_") or s.begins_with("acc_scarf") or s.begins_with("extra_")):
 			continue
 		out.append(s + "@%d" % lod)
 	return out
@@ -189,6 +189,12 @@ static func prepare(look: Dictionary, lod: int) -> void:
 	_make_mesh(look, lod)
 
 
+## Ort und Richtung des Namensschilds an einem Teil: [x, y, z, nx, ny, nz] in der Ruhelage, sonst leer (Auftrag 64).
+static func tag_of(part_name: String) -> Array:
+	_load_lib()
+	return _index.get(part_name, {}).get("tag", [])
+
+
 ## Dreiecke eines Meshes (mit oder ohne Index).
 static func triangles(mesh: ArrayMesh) -> int:
 	var arrays := mesh.surface_get_arrays(0)
@@ -217,6 +223,9 @@ static func make_material(look: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("lift", FiguresBalance.NIGHT_LIFT * night)
 	m.set_shader_parameter("wet", wetness)
 	m.set_shader_parameter("smooth_amount", FiguresBalance.SMOOTH_AMOUNT)
+	var work: Dictionary = look.get("work", {})          # Auftrag 64: Flecken, Mehl, Tattoos der Mitarbeiter (`ClerkLook`)
+	for k: String in work:
+		m.set_shader_parameter(k, work[k])
 	_mats.append(weakref(m))
 	if _mats.size() > FiguresBalance.MAX_FIGURES * 4:
 		_prune_mats()          # ohne das System `figures` ruft niemand `set_environment`: die Liste würde mit jeder neuen Figur wachsen

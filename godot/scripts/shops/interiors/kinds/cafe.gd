@@ -83,7 +83,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	b.cyl(0.06, 0.06, 0.08, Vector3(-0.1, 1.07, cz + 0.28), Color(0.85, 0.82, 0.78), 0.0, 7)         # Zuckerdose
 	# Rückwand: Kreidetafel mit Schrift und Zeichnung, Regal mit Tassen und Kaffeebohnengläsern
 	RoomProps.board(b, Vector3(-0.4, 1.95, -d / 2.0 + 0.04), 0.0, Vector2(2.6, 1.05), Color(0.1, 0.13, 0.12), Color(0.82, 0.72, 0.55))
-	RoomKit.text(root, "Kaffee  3,20\nKuchen  4,20\nMilchkaffee  3,80", Vector3(-0.4, 1.95, -d / 2.0 + 0.08), 0.0, 0.0042, Color(0.95, 0.95, 0.9), 44)
+	RoomKit.text(root, "Kaffee  3,20\nKuchen  4,20\nMilchkaffee  3,80", Vector3(-0.75, 1.98, -d / 2.0 + 0.08), 0.0, 0.0042, Color(0.95, 0.95, 0.9), 44)
 	for i in 3:
 		b.box(Vector3(0.012, 0.3 - i * 0.05, 0.01), Vector3(0.6 + i * 0.1, 1.95, -d / 2.0 + 0.075), Color(0.95, 0.95, 0.9), 0.0, false)
 	b.sphere(0.12, Vector3(0.75, 2.12, -d / 2.0 + 0.075), Color(0.95, 0.95, 0.9), Vector3(1, 0.5, 0.05), 0.0, 7, 3)

@@ -22,6 +22,8 @@ def leuchttafel(name, cells, w=0.98, h=0.64, glow=0.85):
     for i, c in enumerate(cells):
         x = (i - (n - 1) / 2) * (w + 0.015)
         p.box("lack", (x, 0, 0.035), (w, h, 0.05), "#26282b", bevel=0.006)
+        if i:                                                 # Verbindungslasche zum Nachbarkasten
+            p.box("eisen", (x - w / 2 - 0.0075, 0, 0.03), (0.05, 0.10, 0.012), "#55585b", bevel=0)
         for sx in (-1, 1):
             p.box("stahl", (x + sx * (w / 2 - 0.009), 0, 0.062), (0.018, h, 0.008), "#a9adb1", bevel=0.002)
             p.box("stahl", (x, sx * (h / 2 - 0.009), 0.062), (w, 0.018, 0.008), "#a9adb1", bevel=0.002)
@@ -53,7 +55,7 @@ def aufsteller(cell):
     """Klappaufsteller mit Kreidetafel auf beiden Seiten."""
     p = R("aufsteller_" + cell, worn=0.8)
     for yaw in (0, 180):
-        p.place((0, 0, 0), rot(yaw) @ rot(0, -9))
+        p.place((0, -0.0345, 0), rot(yaw) @ rot(0, -9))
         z = 0.16
         p.box("matt", (0, 0.56, z), (0.52, 0.78, 0.012), "#22282a", n=0)
         p.label("kreide_" + cell, (0, 0.56, z + 0.0065), (0.50, 0.68))
@@ -63,8 +65,8 @@ def aufsteller(cell):
             p.box("altholz", (0, y, z), (0.52, 0.045, 0.022), "#74513a", bevel=0.005)
     p.place()
     for s in (-1, 1):
-        p.lathe("messing", [(0.008, 0), (0.008, 0.05), (0, 0.05)], "#a88a4a", seg=8, axis="x", center=(s * 0.2 - 0.025, 1.012, 0))
-        p.tube("eisen", [(s * 0.29, 0.42, 0.09), (s * 0.292, 0.36, 0.0), (s * 0.29, 0.42, -0.09)], 0.002, "#8a8c8e", sides=4)
+        p.lathe("messing", [(0.008, 0), (0.008, 0.05), (0, 0.05)], "#a88a4a", seg=8, axis="x", center=(s * 0.2 - 0.025, 0.978, 0))
+        p.tube("eisen", [(s * 0.29, 0.385, 0.09), (s * 0.292, 0.325, 0.0), (s * 0.29, 0.385, -0.09)], 0.002, "#8a8c8e", sides=4)
     p.solid((0, 0.5, 0), (0.58, 1.0, 0.4))
     return p
 
@@ -91,7 +93,7 @@ def haengeschild(cell, w=0.62):
         p.label("schild_" + cell, tuple(rot(yaw) @ (0, 0, 0.0108) + (0, y, 0)), (w - 0.012, h - 0.012), turn=rot(yaw))
     for s in (-1, 1):
         p.tube("stahl", [(s * w * 0.4, y + h / 2, 0), (s * w * 0.4, 0, 0)], 0.0016, "#8d9093", sides=4)
-        p.lathe("stahl", [(0.012, -0.012), (0.014, 0)], "#8d9093", seg=8, center=(s * w * 0.4, 0, 0))
+        p.lathe("stahl", [(0, -0.013), (0.012, -0.012), (0.014, 0)], "#8d9093", seg=8, center=(s * w * 0.4, 0, 0))
     return p
 
 
@@ -211,7 +213,7 @@ def bildschirm(i, w=1.0):
     p.glow = 2.0
     p.box("licht", (w * 0.45, -h / 2 + 0.006, 0.0695), (0.006, 0.003, 0.001), "#ff3a2a", n=0)
     p.glow = 0.0
-    p.tube("gummi", [(0.05, -h / 2 + 0.02, 0.03), (0.06, -h / 2 - 0.12, 0.012), (0.055, -h / 2 - 0.35, 0.008)], 0.004, "#141414", sides=5)
+    p.tube("gummi", [(0.05, -h / 2 + 0.02, 0.045), (0.06, -h / 2 - 0.12, 0.012), (0.055, -h / 2 - 0.35, 0.008)], 0.004, "#141414", sides=5)
     return p
 
 
@@ -241,9 +243,9 @@ def stuhl_holz():
     p = R("stuhl_holz", worn=0.9)
     p.tint = True
     c = "#8a5a36"
-    p.lathe("eiche", [(0.17, 0.445), (0.205, 0.447), (0.212, 0.458), (0.205, 0.47), (0.17, 0.472)], c, seg=28)
+    p.lathe("eiche", [(0.171, 0.462), (0.17, 0.445), (0.205, 0.447), (0.212, 0.458), (0.205, 0.47), (0.17, 0.472), (0.171, 0.460)], c, seg=28)
     p.tint = False
-    p.sheet_y("geflecht", 0.172, 0.462, "#d9b980")
+    p.lathe("geflecht", [(0, 0.452), (0.1715, 0.452), (0.1715, 0.462), (0, 0.4615)], "#d9b980", seg=28)
     p.tint = True
     pts = [(-0.175, 0.0, -0.215), (-0.170, 0.25, -0.185), (-0.165, 0.46, -0.165), (-0.172, 0.66, -0.205), (-0.150, 0.80, -0.240), (-0.08, 0.875, -0.257), (0.0, 0.892, -0.262)]
     pts += [(-x, y, z) for x, y, z in reversed(pts[:-1])]
@@ -252,7 +254,7 @@ def stuhl_holz():
     p.tube("nussbaum", smooth(inner, 3), 0.0105, c, sides=7)
     for s in (-1, 1):
         p.tube("nussbaum", smooth([(s * 0.15, 0.45, 0.12), (s * 0.165, 0.25, 0.15), (s * 0.185, 0.0, 0.185)], 3), [0.017] * 4 + [0.014] * 3, c, sides=8)
-    ring = [(0.168 * math.sin(a * math.pi / 10), 0.235, 0.168 * math.cos(a * math.pi / 10)) for a in range(21)]
+    ring = [(0.206 * math.sin(a * math.pi / 10), 0.235, 0.206 * math.cos(a * math.pi / 10)) for a in range(21)]
     p.tube("nussbaum", ring, 0.0085, c, sides=6, cap=False)
     p.solid((0, 0.45, -0.02), (0.42, 0.9, 0.46))
     return p
@@ -371,7 +373,7 @@ def polster(p, c, size, color, mat="altleder", dent=0.012, seg=5, r=0.03, turn=N
 def hocker():
     """Dreibeiniger Holzhocker."""
     p = R("hocker", worn=1.0)
-    p.lathe("eiche", [(0.155, 0.43), (0.168, 0.437), (0.168, 0.455), (0.158, 0.463), (0.10, 0.458), (0, 0.456)], "#a67a4c", seg=24)
+    p.lathe("eiche", [(0, 0.43), (0.155, 0.43), (0.168, 0.437), (0.168, 0.455), (0.158, 0.463), (0.10, 0.458), (0, 0.456)], "#a67a4c", seg=24)
     for k in range(3):
         a = math.radians(k * 120 + 30)
         s, c = math.sin(a), math.cos(a)
@@ -392,12 +394,12 @@ def barhocker(polst):
             p.tube("chrom", [(0.02 * math.sin(math.radians(a)), 0.27, 0.0), (0.15 * math.sin(math.radians(a)), 0.27, 0.05 + 0.15 * math.cos(math.radians(a)))], 0.007, "#c4c8cb", sides=6)
         p.tint = True
         c = "#8a2a26"
-        p.lathe("altleder", [(0.15, 0.68), (0.180, 0.69), (0.190, 0.715), (0.186, 0.74), (0.165, 0.757), (0.11, 0.757), (0, 0.748)], c, seg=28)
+        p.lathe("altleder", [(0, 0.678), (0.15, 0.68), (0.180, 0.69), (0.190, 0.715), (0.186, 0.74), (0.165, 0.757), (0.11, 0.757), (0, 0.748)], c, seg=28)
         p.tint = False
         p.lathe("chrom", [(0.182, 0.692), (0.193, 0.697), (0.193, 0.712), (0.187, 0.715)], "#c4c8cb", seg=28)
         p.lathe("altleder", [(0.013, 0.7495), (0.011, 0.753), (0, 0.754)], "#5c1c19", seg=10)
     else:
-        p.lathe("eiche", [(0.15, 0.725), (0.165, 0.732), (0.165, 0.75), (0.155, 0.758), (0.09, 0.752), (0, 0.75)], "#9a6e44", seg=24)
+        p.lathe("eiche", [(0, 0.725), (0.15, 0.725), (0.165, 0.732), (0.165, 0.75), (0.155, 0.758), (0.09, 0.752), (0, 0.75)], "#9a6e44", seg=24)
         p.legs4("nussbaum", 0.18, 0.18, 0.735, 0.016, "#7c5534", splay=0.07)
         for y, f in ((0.20, 0.052), (0.42, 0.032)):
             e = 0.09 + f
@@ -426,7 +428,7 @@ def sessel():
     for s in (-1, 1):
         for k in range(9):
             a = math.radians(-60 + k * 37)
-            p.lathe("messing", [(0.006, 0), (0.004, 0.003), (0, 0.004)], "#b8954a", seg=6, axis="z", center=(s * 0.345 + 0.062 * math.sin(a), 0.52 + 0.062 * math.cos(a), 0.375))
+            p.lathe("messing", [(0.006, 0), (0.004, 0.003), (0, 0.004)], "#b8954a", seg=6, axis="z", center=(s * 0.345 + 0.062 * math.sin(a), 0.52 + 0.062 * math.cos(a), 0.368))
         for z in (0.29, -0.30):
             p.lathe("nussbaum", [(0.014, 0), (0.02, 0.05), (0.028, 0.10), (0.028, 0.16)], "#4a2e1c", seg=10, center=(s * 0.30, 0, z))
     p.solid((0, 0.45, -0.02), (0.84, 0.9, 0.80))
@@ -465,7 +467,9 @@ def bank_holz():
         for z in (-0.12, 0.12):
             p.box("altholz", (s * 0.5, 0.213, z), (0.05, 0.426, 0.05), "#8a6038", bevel=0.006)
         p.box("altholz", (s * 0.5, 0.40, 0), (0.04, 0.05, 0.34), "#8a6038", bevel=0.005)
-    p.box("altholz", (0, 0.12, 0), (0.96, 0.04, 0.03), "#8a6038", bevel=0.005)
+    p.box("altholz", (0, 0.12, 0), (0.99, 0.04, 0.03), "#8a6038", bevel=0.005)
+    for s in (-1, 1):
+        p.box("altholz", (s * 0.5, 0.12, 0), (0.035, 0.05, 0.20), "#8a6038", bevel=0.004)
     for s in (-1, 1):
         for i in range(4):
             p.lathe("stahl", [(0.006, 0), (0.004, 0.002), (0, 0.0022)], "#77797c", seg=6, center=(s * 0.5, 0.454, -0.135 + i * 0.09))
@@ -661,7 +665,7 @@ def pflanzen():
     for i in range(22):
         a, y = i * 2.4, 0.42 + i * 0.043
         l = r.uniform(0.17, 0.25)
-        p.blade((math.sin(a) * 0.012, y, math.cos(a) * 0.012), (math.sin(a) * l, y + 0.08, math.cos(a) * l), 0.088, "#3a6638" if i < 19 else "#7a9a4a", bend=0.05)
+        p.blade((0.02 * math.sin((y - 0.24) * 2.0) * 0.5, y, 0.005), (math.sin(a) * l, y + 0.08, math.cos(a) * l), 0.088, "#3a6638" if i < 19 else "#7a9a4a", bend=0.05)
     p.solid((0, 0.4, 0), (0.32, 0.8, 0.32))
     out.append(p)
     p = R("pflanze_klein", worn=0)
@@ -745,15 +749,16 @@ def kleinkram():
     out.append(p)
     p = R("schirmstaender", worn=0.6)
     p.lathe("altblech", [(0.11, 0), (0.115, 0.008), (0.12, 0.50), (0.125, 0.505), (0.115, 0.508), (0.112, 0.48)], "#3f5a4a", seg=20)
-    p.sheet_y("matt", 0.112, 0.06, "#15181a", seg=14)
+    p.lathe("matt", [(0.113, 0.058), (0.113, 0.062), (0, 0.062)], "#15181a", seg=20)
     for i, (a, c) in enumerate(((0.4, "#24262c"), (2.6, "#8a2a2a"), (4.4, "#31506a"))):
         s, k = math.sin(a), math.cos(a)
-        p.tube("stoff", [(s * 0.02, 0.07, k * 0.02), (s * 0.06, 0.45, k * 0.06), (s * 0.075, 0.68, k * 0.075)], [0.008, 0.024, 0.020], c, sides=8)
-        p.tube("nussbaum" if i != 1 else "plastik", smooth([(s * 0.075, 0.68, k * 0.075), (s * 0.085, 0.80, k * 0.085), (s * 0.11, 0.835, k * 0.11), (s * 0.135, 0.80, k * 0.135)], 3), 0.009, "#6a4428" if i != 1 else "#1c1c1e", sides=7)
+        p.tube("stoff", [(s * 0.02, 0.055, k * 0.02), (s * 0.080, 0.45, k * 0.080), (s * 0.095, 0.68, k * 0.095)], [0.008, 0.024, 0.020], c, sides=8)
+        p.tube("nussbaum" if i != 1 else "plastik", smooth([(s * 0.095, 0.68, k * 0.095), (s * 0.085, 0.80, k * 0.085), (s * 0.11, 0.835, k * 0.11), (s * 0.135, 0.80, k * 0.135)], 3), 0.009, "#6a4428" if i != 1 else "#1c1c1e", sides=7)
     p.solid((0, 0.3, 0), (0.25, 0.6, 0.25))
     out.append(p)
     p = wall("feuerloescher", worn=0.4)
     p.box("lack", (0, 0, 0.004), (0.10, 0.12, 0.008), "#b02018", bevel=0.002)
+    p.box("lack", (0, 0, 0.012), (0.05, 0.05, 0.02), "#b02018", bevel=0)
     p.lathe("lack", [(0.0, -0.33), (0.05, -0.33), (0.062, -0.32), (0.064, -0.31), (0.064, 0.02), (0.050, 0.055), (0.022, 0.075), (0.022, 0.09)], "#c0241c", seg=20, center=(0, 0, 0.078))
     p.box("lack", (0, -0.16, 0.1425), (0.07, 0.12, 0.002), "#efe9dc", n=0)
     p.box("matt", (0, -0.13, 0.1438), (0.05, 0.02, 0.001), "#b02018", n=0)
@@ -776,7 +781,7 @@ def kleinkram():
     for y in (0.16, 0.64):
         p.tube("altlack", [(-0.49, y, 0.085), (0.49, y, 0.085)], 0.022, "#ddd8c8", sides=10)
     p.tube("altlack", [(0.49, 0.16, 0.085), (0.55, 0.16, 0.085), (0.55, 0.0, 0.085)], 0.011, "#ddd8c8", sides=8)
-    p.lathe("plastik", [(0.018, 0), (0.022, 0.01), (0.022, 0.05), (0.016, 0.06), (0, 0.06)], "#eeeae0", seg=14, axis="x", center=(0.50, 0.64, 0.085))
+    p.lathe("plastik", [(0.018, 0), (0.022, 0.01), (0.022, 0.05), (0.016, 0.06), (0, 0.06)], "#eeeae0", seg=14, axis="x", center=(0.488, 0.64, 0.085))
     p.solid((0, 0.36, 0.08), (1.05, 0.72, 0.16))
     out.append(p)
     p = wall("kamera", worn=0)                           # Überwachungskamera an der Wand
@@ -812,17 +817,17 @@ def kleinkram():
     p = R("korb", worn=0.3)                              # Einkaufskörbe, gestapelt
     p.tint = True
     for k in range(5):
-        y = 0.02 + k * 0.045
+        y = -0.01 + k * 0.045
         for s in (-1, 1):
             p.box("plastik", (s * 0.205, y + 0.11, 0), (0.006, 0.20, 0.28), "#a8342a", bevel=0.002, turn=rot(0, 0, -5 * s))
             p.box("plastik", (0, y + 0.11, s * 0.145), (0.40, 0.20, 0.006), "#a8342a", bevel=0.002, turn=rot(0, 5 * s))
             p.box("plastik", (s * 0.218, y + 0.212, 0), (0.02, 0.014, 0.32), "#a8342a", bevel=0.004)
             p.box("plastik", (0, y + 0.212, s * 0.157), (0.44, 0.014, 0.02), "#a8342a", bevel=0.004)
-    p.box("plastik", (0, 0.205, 0), (0.38, 0.006, 0.27), "#8a2a22", n=0)
+    p.box("plastik", (0, 0.175, 0), (0.38, 0.006, 0.27), "#8a2a22", n=0)
     p.tint = False
     for s in (-1, 1):
-        p.tube("stahl", smooth([(-0.19, 0.42, s * 0.06), (-0.12, 0.425, s * 0.14), (0.12, 0.425, s * 0.14), (0.19, 0.42, s * 0.06)], 3), 0.004, "#b0b3b6", sides=6)
-    p.solid((0, 0.21, 0), (0.44, 0.42, 0.32))
+        p.tube("stahl", smooth([(-0.218, 0.386, s * 0.06), (-0.12, 0.395, s * 0.14), (0.12, 0.395, s * 0.14), (0.218, 0.386, s * 0.06)], 3), 0.004, "#b0b3b6", sides=6)
+    p.solid((0, 0.2, 0), (0.44, 0.40, 0.32))
     out.append(p)
     p = R("teppich", worn=0, ao=0)                       # abgetretener Läufer 1,6 x 1,0
     p.tint = True
