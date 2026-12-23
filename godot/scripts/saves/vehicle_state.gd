@@ -44,6 +44,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 		return null
 	var p := Vector3(float(a[0]), float(a[1]), float(a[2]))
 	var v: Vehicle = game.spawn_vehicle(model, Color.from_string(String(e.get("paint", "888888")), Color.GRAY), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p))
+	var home: Node = game.systems.get("home")
+	CarSpot.settle(v, home.call("yard_spots", v) if home != null and home.has_method("yard_spots") else ([] as Array[Transform3D]))
 	v.set_meta("stolen_from", String(e.get("from", "own")))
 	HailBrand.apply_to(v, String(e.get("hail", "")))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)

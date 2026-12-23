@@ -671,6 +671,8 @@ Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
+**Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
+Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
 
 ## Architektur in Kürze
 
