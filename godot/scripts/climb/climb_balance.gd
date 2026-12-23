@@ -29,6 +29,14 @@ const NAV_REACH := 1.7                    # so nah muss hinter dem Hindernis beg
 const VAULT_MIN_SPEED := 3.3              # drüberschwingen aus dem Stand
 const VAULT_TIME := 0.55                  # so lange dauert es mindestens, auch aus dem Rennen (0,3 s war dem Spieler zu schnell)
 const VAULT_SLOWEST := 2.2                # m/s: langsamer wird es über der Hand nicht
+const VAULT_FALL := 1.5                   # m/s: so schnell sinken die Augen im Augenblick der Landung
+
+# Landung: So stark geht man in die Knie (m/s der Federung in `player.gd`) und nickt der Kopf (Grad/s), je nach Höhe des Hindernisses
+const LAND_DIP := [2.2, 3.4]              # bei 0,5 m und ab 1,1 m
+const LAND_NOD := [70.0, 125.0]
+const TOP_DIP := 1.1                      # oben angekommen: nur ein sanftes Nachgeben
+const TOP_NOD := 22.0
+const LAND_SPRING := [15.0, 0.5]          # Federung des Kopfes: Tempo (1/s) und Dämpfung
 const VAULT_KEEP := 0.88                  # so viel Tempo nimmt man mit hinaus
 const MANTLE_TIME := 0.95                 # bei 1 m Höhe
 const MANTLE_TIME_PER_M := 0.35

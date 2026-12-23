@@ -66,10 +66,10 @@ func _plan_vault(h: float, to_edge: float, y1: float, v0: float) -> void:
 	var u_mid := clampf((t1 + t2) / time, u_edge + 0.05, 0.88)
 	_along = [[0.0, 0.0, v0 * time], [u_edge, to_edge, slowest * time], [u_mid, past, slowest * time], [1.0, _len, out * time]]
 	_feet = [[0.0, 0.0], [u_edge, h * 0.75], [u_mid, h + 0.04], [1.0, y1]]
-	# Der Rumpf sinkt auf die Hand und kippt darüber: die Augen kommen nur wenig hoch, die Beine schwingen unter dem Körper durch
-	var over := maxf(h + 0.7, EYE - 0.16)
-	_eye = [[0.0, EYE], [u_edge * 0.6, minf(EYE - 0.16, h + 0.56) if h > 0.8 else EYE - 0.24], [u_mid, over], [1.0, y1 + EYE - 0.05]]
-	_nod = [[0.0, 0.0], [u_edge * 0.8, 1.0], [lerpf(u_edge, u_mid, 0.6), 0.9], [1.0, 0.25]]
+	# Der Rumpf sinkt auf die Hand, drückt sich hoch und fällt dahinter sichtbar hinunter (die Landung federt `ClimbSystem._touch_down`)
+	var over := maxf(h + 0.84, EYE + 0.02)
+	_eye = [[0.0, EYE], [u_edge * 0.6, minf(EYE - 0.16, h + 0.56) if h > 0.8 else EYE - 0.24], [u_mid, over], [1.0, y1 + EYE - 0.05, -B.VAULT_FALL * time]]
+	_nod = [[0.0, 0.0], [u_edge * 0.8, 1.0], [lerpf(u_edge, u_mid, 0.4), 0.9], [1.0, 0.15]]
 	_roll = [[0.0, 0.0], [u_edge, 0.75], [u_mid, 1.0], [1.0, 0.2]]
 
 

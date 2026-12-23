@@ -25,6 +25,9 @@ var _shift := Vector3.ZERO               # Rest eines Versatzes der Kamera nach 
 var _nod := 0.0                          # Kopfneigung und Rollen (rad); klingen nach dem Klettern aus
 var _roll := 0.0
 var _landed := [false, false]
+var _fall_from := 0.0                    # hinter einem hohen Hindernis losgelassen: Höhe, bis der Boden kommt (0 = nichts offen)
+var _bow := 0.0                          # Nicken der Landung (Grad) und sein Tempo
+var _bow_v := 0.0
 var _gone := [false, false]              # Hand liegt schon hinter den Augen und ist losgelassen
 var _said := {}
 var _net_was := true
@@ -72,6 +75,8 @@ func grounded() -> bool:
 func _process(delta: float) -> void:
 	if not B.enabled or player == null or not player.active:
 		return
+	if _fall_from > 0.0 and not active() and player.is_on_floor() and player.velocity.y > -0.5:      # im Bild des Loslassens gilt noch der alte Bodenkontakt
+		_touch_down(_fall_from)
 	# Autos in Reichweite bekommen ihre genauere Form, bevor jemand hinaufwill (neue Formen gelten erst im nächsten Schritt der Physik)
 	_refine_t -= delta
 	if _refine_t <= 0.0:
@@ -201,6 +206,7 @@ func begin(p: Dictionary, delta := 1.0 / 60.0) -> bool:
 	_net(false)
 	_hint_done()
 	stats[path.kind] += 1
+	_fall_from = 0.0
 	Sfx.play("cloth", -6.0)
 	Events.send("climb_started", {"kind": path.kind, "height": p["height"], "body": _body})
 	_advance(delta)                                # noch in diesem Schritt los, sonst steht man aus dem Rennen einen Schritt lang still
@@ -383,6 +389,7 @@ func _foot_sound() -> void:
 func _finish() -> void:
 	var p := path
 	var over := bool(p.plan["over"]) or p.kind == "vault"
+	player.landing_dip = -p.drop_at(1.0)              # was dem Blick zum Stehen noch fehlt, holt die Federung auf: kein Sprung nach oben
 	_end()
 	player.velocity = p.exit_velocity
 	var wish: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -390,12 +397,29 @@ func _finish() -> void:
 		player.velocity = (player.global_basis * Vector3(wish.x, 0, wish.y)).normalized() * 2.2
 	var land: Vector3 = p.plan["land"]
 	if player.global_position.y - land.y > 0.12:
-		player.velocity.y = -1.0                        # der Rest ist ein normaler Fall mit normaler Landung
+		player.velocity.y = -1.5                        # der Rest ist ein normaler Fall, die Landung kommt mit dem Boden
+		_fall_from = float(p.plan["height"])
+	elif over:
+		_touch_down(float(p.plan["height"]))
 	else:
-		player.landing_vel = -1.1 if over else -0.6
-		Sfx.play("land", -7.0 if over else -11.0)
+		player.landing_vel = -B.TOP_DIP
+		Sfx.play("land", -11.0)
+		_bow_v -= B.TOP_NOD
 	_take_back()
 	Events.send("climb_ended", {"kind": p.kind, "done": true, "why": ""})
+
+
+## Beide Füße wieder am Boden: in die Knie, der Kopf nickt nach, die Hände sacken durch, man hört es.
+func _touch_down(height: float) -> void:
+	_fall_from = 0.0
+	var k := clampf((height - 0.5) / 0.6, 0.0, 1.0)
+	player.landing_vel = minf(player.landing_vel, -lerpf(B.LAND_DIP[0], B.LAND_DIP[1], k))
+	Sfx.play("land", lerpf(-4.0, -1.0, k))
+	Sfx.step(player.global_position, true)
+	var motion: Variant = player.hands.motion
+	if motion != null:
+		motion.land(lerpf(0.35, 0.6, k))
+	_bow_v -= lerpf(B.LAND_NOD[0], B.LAND_NOD[1], k)
 
 
 func _end() -> void:
@@ -454,6 +478,11 @@ func eye_drop() -> float:
 
 ## Nach allem, was die Kamera sonst bewegt: Kopfneigung, Rest eines Versatzes, und die Hände noch einmal genau auf ihre Punkte.
 func after_camera(camera: Camera3D) -> void:
+	if absf(_bow) + absf(_bow_v) > 0.01:
+		var b := HandFight.spring(Vector3(_bow, 0, 0), Vector3(_bow_v, 0, 0), Vector3.ZERO, B.LAND_SPRING[0], B.LAND_SPRING[1], player.get_physics_process_delta_time())
+		_bow = (b[0] as Vector3).x
+		_bow_v = (b[1] as Vector3).x
+		camera.rotation.x += deg_to_rad(_bow) * HandMotion.amount()
 	if _shift != Vector3.ZERO:
 		camera.global_position += _shift
 	if not active():

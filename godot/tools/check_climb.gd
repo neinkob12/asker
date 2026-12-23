@@ -116,8 +116,23 @@ func _measure(name: String) -> Dictionary:
 	for k: String in sc["tasten"]:
 		Input.action_release(k)
 	Input.action_release("jump")
-	for i in int(0.5 / dt):
+	# die Landung: wie tief geht der Blick unter Augenhöhe, wie weit nickt er, in welchem Augenblick
+	m["dip"] = 0.0
+	m["nod"] = 0.0
+	var trace := ""
+	for i in int(0.7 / dt):
 		await process_frame
+		if pl.is_on_floor():
+			var low: float = 1.68 - (pl.camera.global_position.y - pl.global_position.y)
+			var tip: float = rad_to_deg(pl.pitch) - rad_to_deg(pl.camera.global_rotation.x)
+			if low > float(m["dip"]):
+				m["dip"] = low
+				m["dip_at"] = i * dt
+			m["nod"] = maxf(m["nod"], tip)
+			if i % 3 == 0:
+				trace += " %.0f/%.1f" % [low * 100.0, tip]
+	if _opt("landung", "") != "":
+		print("    Landung %s (cm tiefer/Grad):%s" % [name, trace])
 	m["feet"] = pl.global_position
 	m["floor"] = pl.is_on_floor()
 	m["free"] = ClimbProbe.fits(pl.get_world_3d().direct_space_state, pl.global_position, [pl.get_rid()])
@@ -142,6 +157,9 @@ func _part_raum() -> void:
 		ok(int(m["in_wall"]) == 0, "%s: Kamera nie im Hindernis" % name)
 		# bei 45 Bildern fallen auf manches Bild zwei Schritte der Physik, wie beim Rennen auch
 		ok(float(m["jump"]) < 9.5 * (1.34 if "45" == _opt("bilder-je-s", "60") else 1.0) and float(m["turn"]) < 260.0, "%s: Kamera ohne Sprung" % name)
+		print("    Landung: %.0f cm tiefer nach %.2f s, %.1f° Nicken" % [float(m["dip"]) * 100.0, m.get("dip_at", 0.0), m["nod"]])
+		var down := name.begins_with("gelaender") or name == "zaun"
+		ok(float(m["dip"]) > (0.1 if down else 0.02) and float(m["dip"]) < 0.3 and float(m["nod"]) > (2.0 if down else 0.4), "%s: man merkt das Aufkommen im Bild" % name)
 		if name == "gelaender":
 			ok(float(m["time"]) > 0.5 and float(m["time"]) < 0.65, "%s: nicht zu schnell, man sieht die Hand (%.2f s)" % [name, m["time"]])
 			ok(float(m["speed_out"]) > float(m["speed_in"]) * 0.8 and float(m["speed_min"]) > 2.0, "%s: nimmt das Tempo mit, bleibt über der Hand nicht hängen" % name)
