@@ -11,16 +11,28 @@ Beulen) bleiben in `Balance.CAR_*`.
 | --- | --- |
 | `scripts/vehicle.gd` | Fahrmodell, Getriebe, Haftung, Stabilisator, Unfall (`take_hit`), Brand und Explosion (Zustand des Autos) |
 | `scripts/car_fx.gd` | Unfallfolgen als statische Helfer: Teile (Pool), Glas, Reifen, Feuer, Druckwelle, Tunnelblick |
-| `scripts/car_damage.gd` | Karosserie: Beulen, Haube, Glas-Zustand (`set_glass_state`), Lücken für Teile (`lose_part`), Verkohlen (`char_all`) |
+| `scripts/car_damage.gd` | Karosserie: Beulen, Haube, Kennzeichen, Lücken für Teile (`lose_part`), Verkohlen (`char_all`) |
+| `scripts/car_glass.gd`, `shaders/autoglas.gdshader` | Scheiben eines Autos, jede für sich: Risse, Löcher, Bröckeln, Splitter im Rahmen, Innenraum |
+| `scripts/car_wheel.gd`, `shaders/felge.gdshader` | ein gezeichnetes Rad: lenken, drehen, platt, verwischte Felge bei Tempo (Spielerauto und Verkehr) |
 | `scripts/phys_props.gd` | Gegenstände: Schlaf, Tempogrenze, Rückholen aus dem Boden, parkende Autos ruckeln |
 | `scripts/ragdoll.gd` | Gelenke, Ruhe, Boden, **`apply_impact`** |
 | `scripts/fall_damage.gd` | Sturzschaden des Spielers (Aufruf in `Player` beim Landen) |
 | `scripts/phys_budget.gd` | zählt alle aktiven Zusatzkörper (`PHYS_BUDGET`), F3 zeigt „Physik n/150“ |
 | `scripts/physics_cheats.gd` | Testmenü-Gruppe „Physik“ |
+| `tools/check_car_looks.gd` | Prüfung Räder, Verkehr, Blech, Scheiben (`--nur=raeder,verkehr,blech,scheiben`), Bilder und Film: `tools/film_car.gd` |
 | `tools/check_physics_plus.gd` | Prüfung (ohne Bild, ohne Welt-Aufbau, etwa 80 s) |
 
 Das `glass.gd` aus der Aufgabe ist die Glas-**Oberfläche** (Look „Glas“ der Anzeige), nicht das Autoglas; das Autoglas sitzt in
-`car_damage.gd` (`set_glass_state`) und `car_fx.gd` (`glass_crash`, `shards`).
+`car_glass.gd` (Zustand und Netz) und `car_fx.gd` (`glass_crash`, `glass_shot`, `glass_thrown`: wer wann was abbekommt).
+
+## Räder (Auftrag 63)
+
+* **Warum sie eierten:** Das gezeichnete Rad hing am `VehicleWheel3D`, das sich selbst dreht, und war um den Federweg nach oben verschoben. Die Verschiebung drehte sich
+  mit: Die Nabe lief im Kreis (gemessen 34 bis 56 mm bei allen elf Modellen). Die Netze selbst sitzen auf der Nabe (0,00 mm). Jetzt hängt das Bild (`CarWheel`) am Auto, das
+  Physikrad liefert nur Lage und Drehzahl. Wandern der Nabe längs: 0,1 bis 0,4 mm.
+* Aufbau `CarWheel`: Nabe → `steer_node` → `spin_node` (Netz) und `disc` (Scheibe mit den gemittelten Farben der Felge, je Ring einmal aus dem Netz gerechnet). Ab mittlerem
+  Tempo blendet die Scheibe ein; ein Bild dreht das Netz nie um mehr als einen Bruchteil der Speichenteilung, sonst liefe das Rad scheinbar rückwärts.
+* Die Wagen des Verkehrs nehmen dasselbe Rad und lenken vorn mit (`TrafficBody._steer_from_path`). Ab 30 m sind die Räder ins Modell gebacken und stehen.
 
 ## Fahrverhalten
 
@@ -84,7 +96,13 @@ Prüfung: `godot --headless --path godot --fixed-fps 60 --script tools/check_aut
 * **Beulen** wie bisher (`CarDamage.dent`), dazu Lücken, wo Teile fehlen (`lose_part`).
 * **Teile:** `CarFx.drop_part` erzeugt einen `RigidBody3D` (Ebene 32, Gruppe `car_parts`); höchstens `PARTS_MAX`, das älteste verschwindet zuerst,
   jedes nach `PART_LIFE` Sekunden (schrumpft weg). Ereignis `car_part_lost`.
-* **Glas:** zwei Stufen (milchig, heraus) am eigenen Glas-Material des Autos, Splitter als Partikel.
+* **Haube** (Auftrag 63): `_buckle` knickt sie wie ein Zelt, fest an Scharnier, Vorderkante und Kotflügeln. Vorher drehte sich alles oberhalb der halben Höhe mit hoch, auch
+  Grill und Scheinwerfer: schwarze Rechtecke über der Haube. **Kennzeichen** folgen als Ganzes (ihre Lagen liegen 1 mm übereinander) und gehen mit der Stoßstange ab.
+* **Glas** (Auftrag 63, `CarGlass`): Jede Scheibe hat ihren Stand (`WHOLE`, `CRAZED`, `OPEN`). Die Frontscheibe ist Verbundglas: Spinnennetz vom Treffer aus, bei schwerem Aufprall ein
+  Loch mit milchigem Rand; ein Schuss macht ein rundes Loch mit kurzen Rissen, erst mehrere brechen sie auf. Seiten- und Heckscheiben krümeln und fallen heraus, es bleiben Splitter im
+  Rahmen und Krümel auf der Straße (höchstens 14 Haufen). **Die Fläche bleibt immer deckend:** Wo Glas fehlt, rechnet der Shader den Innenraum selbst (Armaturenbrett, Lenkrad, Sitze,
+  gegenüberliegende Fenster). `glass_level` (0 bis 2) ist weiter der gröbste Stand; Spielstände merken sich jede Scheibe (`panes`), alte laden über die Stufe.
+  Schwellen in `physics_balance.gd` (`GLASS_*`). Grenze: Nur echte `Vehicle` haben das, parkende Autos und der Verkehr zeigen bei Schüssen keine Risse.
 * **Reifen:** `wheel_flat[i]`: Haftung × `TIRE_FLAT_GRIP`, zusätzliche Bremse, niedrigeres Rad im Bild, ein platter Vorderreifen zieht
   das Lenkrad zur Seite (Prüfung: 9 m Abweichung nach 3 s bei 40 km/h gegen 0). Ereignis `tire_burst`. Deterministisch gewürfelt (`_rng` je Auto).
 * **Brand und Explosion** (`FIRE_*`, `EXPLODE_*`): Bei 100 Schaden ist das Auto ein Wrack (`wrecked`, Motor tot). Nach `FIRE_DELAY` brennt es
