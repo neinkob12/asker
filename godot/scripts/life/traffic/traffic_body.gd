@@ -91,12 +91,27 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 	sync_to_physics = true
 	add_to_group("traffic_vehicles")
 	var height: float = HEIGHTS.get(v.model, 1.6)
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(v.hw * 2.0, height, v.hl * 2.0)
-	cs.shape = box
-	cs.position.y = height * 0.5
-	add_child(cs)
+	var shapes: Array = CarOutline.shapes(v.model, height) if v.kind not in B.TWO_WHEELERS else []
+	for shape: ConvexPolygonShape3D in shapes:       # das gezeichnete Blech (Auftrag 66, docs/kontakt.md)
+		var part := CollisionShape3D.new()
+		part.shape = shape
+		add_child(part)
+	if v.kind in B.TWO_WHEELERS:
+		# Rad und Mensch, beide etwas schmaler als gezeichnet: Der Stoß (`TrafficSystem._touches_rider`) kommt so immer vor dem Körper,
+		# und das Auto bleibt an niemandem hängen
+		for e: Array in [[Vector3(0.12, 0.8, v.hl * 1.8), Vector3(0, 0.45, 0)], [Vector3(0.4, minf(height, 1.7) - 0.8, 0.5), Vector3(0, (minf(height, 1.7) + 0.8) * 0.5, 0.1)]]:
+			var part := CollisionShape3D.new()
+			part.shape = BoxShape3D.new()
+			(part.shape as BoxShape3D).size = e[0]
+			part.position = e[1]
+			add_child(part)
+	elif shapes.is_empty():
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(v.hw * 2.0, height, v.hl * 2.0)
+		cs.shape = box
+		cs.position.y = height * 0.5
+		add_child(cs)
 	match v.kind:
 		"bike", "scooter", "motorbike":
 			_build_two_wheeler()

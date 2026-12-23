@@ -519,9 +519,10 @@ func _room(body: StaticBody3D, dir: Vector3) -> float:
 	var cs := body.get_child(0) as CollisionShape3D
 	var q := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = (cs.shape as BoxShape3D).size * Vector3(0.94, 0.5, 0.98)
+	var form := cs.shape.get_debug_mesh().get_aabb()          # Kasten um den Umriss des geparkten Autos (Auftrag 66)
+	box.size = form.size * Vector3(0.94, 0.5, 0.98)
 	q.shape = box
-	q.transform = cs.global_transform.translated(Vector3(0, 0.12, 0))
+	q.transform = cs.global_transform * Transform3D(Basis.IDENTITY, form.get_center() + Vector3(0, 0.12, 0))
 	q.motion = dir * (FeelBalance.PUSH_REACH + 0.25)
 	q.collision_mask = 0xFFFFFFFF & ~FeelBalance.TOUCH_LAYER
 	q.exclude = [body.get_rid()]
