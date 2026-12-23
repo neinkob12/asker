@@ -113,7 +113,7 @@ func advance(full := true) -> bool:
 		Step.RAW:
 			if not WorkerThreadPool.is_task_completed(_task):
 				return true
-			WorkerThreadPool.wait_for_task_completion(_task)
+			PoolWait.done(_task)
 			_task = -1
 			root = _made["root"]
 			info = _made["info"]
@@ -167,7 +167,7 @@ func advance(full := true) -> bool:
 func build_now() -> void:
 	while step != Step.READY:
 		if step == Step.RAW:
-			_finish_task()
+			PoolWait.done(_task)
 			_task = -1
 			root = _made["root"]
 			info = _made["info"]
@@ -177,16 +177,7 @@ func build_now() -> void:
 			advance()
 
 
-## Auf den Thread warten, ohne sich festzufahren: Netze und Texturen legt er über den RenderingServer an, und der arbeitet solche Aufträge
-## im Hauptthread ab. Wer hier einfach nur wartet, wartet ewig (nur mit echtem Bild, headless fällt es nicht auf).
-func _finish_task() -> void:
-	while not WorkerThreadPool.is_task_completed(_task):
-		RenderingServer.force_sync()
-		OS.delay_usec(200)
-	WorkerThreadPool.wait_for_task_completion(_task)
-
-
-## Dasselbe für das Schloss der Raumbauer, vom Hauptthread aus.
+## Auf das Schloss der Raumbauer warten, vom Hauptthread aus, ohne sich festzufahren (wie `PoolWait`).
 static func lock_builder() -> void:
 	while not RoomKit.lock.try_lock():
 		RenderingServer.force_sync()
@@ -256,7 +247,7 @@ func free_room() -> void:
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return                          # noch im Rohbau: `ShopSystem` fragt im nächsten Bild wieder
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 		root = _made["root"]
 	_end_life()
@@ -276,7 +267,7 @@ func free_room() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		_finish_task()
+		PoolWait.done(_task)
 		_task = -1
 		if _made.has("root"):
 			(_made["root"] as Node).free()

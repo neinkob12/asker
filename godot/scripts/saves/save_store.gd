@@ -54,7 +54,7 @@ static func write_later(path: String, data: Dictionary, picture: Image = null) -
 ## Wartet auf ein laufendes Schreiben (vor jedem Lesen, Schreiben und Beenden).
 static func finish() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 
 

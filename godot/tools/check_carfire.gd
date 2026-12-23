@@ -181,12 +181,14 @@ func _test_own() -> void:
 		var c = _car("klein", _spot(7))
 		await physics_frame
 		_far_player(_spot(7) + Vector3(d, 0.2, 0))
+		gs.down = false                    # 2,5 m sind seit Auftrag 66 tödlich
 		gs.health = 100.0
 		c._explode()
 		dmg.append(100.0 - gs.health)
 		c.queue_free()
 		await _wait(0.2)
 	ok(dmg[0] > dmg[1] and dmg[1] > 0.0 and dmg[2] < 1.0, "Druckwelle zu Fuß: 2,5 m %.0f, 5 m %.0f, 8 m %.0f Schaden" % dmg)
+	gs.down = false
 	gs.health = 100.0
 	var v = _car("coupe", _spot(3))
 	main.enter_vehicle(v)

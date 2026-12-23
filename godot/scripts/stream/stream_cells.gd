@@ -39,6 +39,7 @@ var _prev_frame_view := Vector3.ZERO     # Betrachter im Bild davor (Sprungerken
 
 func _init() -> void:
 	name = "Streaming"
+	add_to_group("stream_cells")
 	process_priority = -100              # vor allem anderen: ein Sprung (Versetzen) wird im selben Bild bedient
 
 
@@ -110,6 +111,21 @@ func _build_lazy(c: Dictionary, deadline: int) -> bool:
 ## bauen kostete eine halbe Sekunde beim Laden und 6 000 Knoten). `build` legt sie an und meldet sie mit `add_shape` in derselben Zelle.
 func add_lazy_shapes(pos: Vector3, build: Callable) -> void:
 	(_cell(key_of(pos))["lazy_col"] as Array).append(build)
+
+
+## Macht die Zellen im Umkreis `reach` um `at` sofort fest, auch fern vom Betrachter (`CarSpot`: Steht dort ein Haus?). Der nächste Durchgang
+## schaltet ferne Zellen von selbst wieder ab.
+func ensure_solid(at: Vector3, reach: float) -> void:
+	var a := key_of(at - Vector3(reach, 0.0, reach))
+	var b := key_of(at + Vector3(reach, 0.0, reach))
+	for x in range(a.x, b.x + 1):
+		for z in range(a.y, b.y + 1):
+			var c: Dictionary = cells.get(Vector2i(x, z), {})
+			if c.is_empty():
+				continue
+			_build_lazy_shapes(c)
+			if not c["col_on"]:
+				_set_col(c, true)
 
 
 func _build_lazy_shapes(c: Dictionary) -> void:
