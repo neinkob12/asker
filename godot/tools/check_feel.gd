@@ -299,6 +299,7 @@ func part_touch() -> void:
 	Input.action_press("move_forward")
 	await secs(0.3)
 	Input.action_release("move_forward")
+	await secs(0.6)
 	ok(t.sitting.is_empty() and pl.sit_drop == 0.0 and not seat["taken"], "Loslaufen steht auf")
 	var target: Dictionary = t.taxi_targets()[1]
 	var cost: float = t.fare(target["pos"])

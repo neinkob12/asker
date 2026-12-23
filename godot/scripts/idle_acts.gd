@@ -31,6 +31,10 @@ const ARM_POSES := {
 	"umbrella": {"anchor": "DEF-head", "at": Vector3(0.22, -0.16, 0.14), "pole": Vector3(0.9, -0.6, -0.3)},
 	"gesture_a": {"anchor": "DEF-spine.003", "at": Vector3(0.14, -0.10, 0.28), "pole": Vector3(0.6, -1.0, 0.1), "wobble": Vector3(0.05, 0.04, 0.05), "freq": 1.6},
 	"gesture_b": {"anchor": "DEF-spine.003", "at": Vector3(0.10, -0.15, 0.26), "pole": Vector3(0.6, -1.0, 0.1), "wobble": Vector3(0.04, 0.05, 0.03), "freq": 1.2},
+	# Auftrag 63: Fäuste oben (Deckung) und Ausholen neben der Schulter
+	"guard_main": {"anchor": "DEF-head", "at": Vector3(0.10, -0.10, 0.21), "pole": Vector3(0.45, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5},
+	"guard_off": {"anchor": "DEF-head", "at": Vector3(0.08, -0.13, 0.30), "pole": Vector3(0.45, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5},
+	"windup": {"anchor": "DEF-spine.003", "at": Vector3(0.30, 0.08, -0.12), "pole": Vector3(0.8, -0.3, -1.0)},
 }
 
 ## Zeitvertreibe im Stehen.

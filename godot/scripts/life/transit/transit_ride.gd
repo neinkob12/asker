@@ -27,6 +27,8 @@ var _yaw := 0.0
 var _set_pos := Vector3.ZERO            # so stand der Spieler zuletzt: weicht er ab, hat ihn jemand versetzt
 var _on_floor := true
 var _glide: Array = []                  # Zielpunkte (Gang), zu denen der Spieler von selbst geht (E-Einstieg, Hinsetzen)
+var _sit_k := 0.0                       # 0 steht .. 1 sitzt; daraus Augenhöhe und Höhe auf erhöhten Plätzen (Auftrag 63)
+var _sit_raise := 0.0                   # so viel höher liegt der Platz, auf dem er sitzt oder gerade aufsteht
 var _look_yaw := INF                    # Blickrichtung im Wagen, zu der beim Hinsetzen gedreht wird
 var _out_y := INF                       # Höhe draußen vor der Tür
 var _still := 0.0                       # so lange steht der Wagen schon außerhalb eines Halts
@@ -131,6 +133,8 @@ func _enter(v: Node3D, q: Vector3) -> void:
 	vel = b.inverse() * player.velocity
 	seat = -1
 	_glide = []
+	_sit_k = 0.0
+	_sit_raise = 0.0
 	_look_yaw = INF
 	_out_y = q.y
 	_told = ""
@@ -197,6 +201,7 @@ func move(p: CharacterBody3D, delta: float, wish: Vector3, speed: float, acting:
 	_lp_prev = lp
 	var b: Basis = v.frame_at(lp.z, v.phys).basis
 	var w := b.inverse() * wish
+	_ease_sit(delta)
 	if seat >= 0:
 		_sit(delta, w.length() > 0.5 and acting)
 	elif not _glide.is_empty():
@@ -289,6 +294,7 @@ func _floor(lay: Dictionary, delta: float) -> void:
 		fl = lerpf(fl, _out_y, smoothstep(hw - 0.05, hw + 0.35, ax))
 	elif ax < float(lay["inner"]) - 0.3:
 		_out_y = INF
+	fl += _raise()                       # steht gerade von einem erhöhten Platz auf
 	var top: float = float(lay["ceil"]) - B.RIDE_HEAD
 	if lp.y > top and vel.y > 0.0:
 		lp.y = maxf(top, fl)
@@ -329,24 +335,37 @@ func _step_glide(delta: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ Sitzen
 
+## Hinsetzen und Aufstehen auf einer Kurve (Auftrag 63): weich los, weich an. Vorher blieb `sit_drop` nach dem Aufstehen stehen, der Spieler
+## war 47 cm zu klein, bis er den Wagen verließ.
+func _ease_sit(delta: float) -> void:
+	_sit_k = move_toward(_sit_k, 1.0 if seat >= 0 else 0.0, delta / B.RIDE_SIT_TIME)
+	player.sit_drop = B.RIDE_SIT_DROP * smoothstep(0.0, 1.0, _sit_k)
+
+
+## Höhe der Füße über dem Wagenboden, solange er sitzt oder aufsteht (Rückbank im Bus).
+func _raise() -> float:
+	return _sit_raise * smoothstep(0.0, 1.0, _sit_k)
+
+
 func _sit(delta: float, wants_up: bool) -> void:
 	var s: Array = vehicle.lay["seats"][seat]
-	var goal := Vector3(float(s[0]), float(vehicle.lay["floor"]) + float(s[3]), float(s[1]) - 0.10 * float(s[2]))
+	var goal := Vector2(float(s[0]), float(s[1]) - 0.10 * float(s[2]))
 	vel = Vector3.ZERO
-	lp = lp.move_toward(goal, 2.4 * delta)
-	player.sit_drop = move_toward(player.sit_drop, B.RIDE_SIT_DROP, 1.4 * delta)
+	var at := Vector2(lp.x, lp.z).move_toward(goal, 2.4 * delta)
+	lp = Vector3(at.x, float(vehicle.lay["floor"]) + _raise(), at.y)
 	if _look_yaw != INF:
 		var now: float = wrapf(player.rotation.y - vehicle.yaw_at(lp.z, vehicle.draw), -PI, PI)
 		var d := angle_difference(now, _look_yaw)
 		player.rotate_y(clampf(d, -4.0 * delta, 4.0 * delta))
 		if absf(d) < 0.03:
 			_look_yaw = INF
-	if wants_up and player.sit_drop >= B.RIDE_SIT_DROP * 0.9:
+	if wants_up and _sit_k >= 0.9:
 		stand_up()
 
 
 func sit_down(i: int) -> void:
 	seat = i
+	_sit_raise = float(vehicle.lay["seats"][i][3])
 	_look_yaw = 0.0 if float(vehicle.lay["seats"][i][2]) > 0.0 else PI
 	if vehicle.riders != null:
 		vehicle.riders.player_spot = i
@@ -452,6 +471,7 @@ func leave(step_out: bool) -> void:
 	seat = -1
 	_glide = []
 	_look_yaw = INF
+	_sit_k = 0.0
 	player.ride = null
 	player.sit_drop = 0.0
 	player.collision_layer = 2
