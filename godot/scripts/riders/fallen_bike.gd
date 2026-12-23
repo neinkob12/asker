@@ -27,6 +27,7 @@ var spin := 0.0                         # Raddrehung (rad/s), klingt ab
 var side := 1.0                         # Seite, auf die es gekippt ist (+1: rechte Seite oben)
 var is_settled := false
 var tips := false                       # ein angestoßenes Rad: kippt von selbst um
+var wrecked := false                    # von einem Auto zerstört (`RunOver`, Auftrag 65): bleibt Wrack, niemand steigt mehr auf
 var parked := false                     # steht noch schlafend an seinem Platz und wartet auf den Stoß eines Autos (`stand`)
 var rest_time := 0.0
 var _wheel_r := 0.34
@@ -138,7 +139,8 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_at("thud", global_position, clampf(-14.0 + dv * 1.4, -14.0, -3.0))
 	if (rest_time >= RidersBalance.BIKE_SETTLE_TIME and age > 0.5) or age >= RidersBalance.BIKE_MAX_AGE:
 		is_settled = true
-		settled.emit(self)
+		if not wrecked:
+			settled.emit(self)
 
 
 func _process(delta: float) -> void:
@@ -153,6 +155,8 @@ func _process(delta: float) -> void:
 
 ## Für die Verkehrsrechnung: ein Hindernis, solange das Rad auf der Fahrbahn liegt.
 func obstacle_info() -> Dictionary:
+	if wrecked:
+		return {}
 	var f := -global_transform.basis.z
 	var d := Vector2(f.x, f.z)
 	if d.length() < 0.01:

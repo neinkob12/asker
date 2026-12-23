@@ -99,6 +99,7 @@ var stuck_time := 0.0                   # so lange drückt das Rad schon gegen e
 var _wall_normal := Vector3.ZERO        # waagerechte Normale der letzten Berührung
 var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
 var yaw_rate := 0.0
+var _down_ms := 0                       # seit wann es liegt (Uhr der Engine)
 var skid_velocity := Vector3.ZERO       # rutscht ohne Fahrer weiter (nach einem Sturz, `skid`), klingt von selbst ab
 var skid_spin := 0.0                    # Raddrehung beim Rutschen (rad/s), klingt ab
 var _shape_upper: CollisionShape3D      # stehende Kapsel (der Fahrer darüber)
@@ -433,6 +434,7 @@ func tip_over(side: float) -> void:
 	tw.tween_property(model, "rotation:z", side * LAY_ANGLE, 0.25)
 	tw.parallel().tween_property(model, "position:y", 0.12, 0.25)
 	fallen = 1.0
+	_down_ms = Time.get_ticks_msec()
 	add_to_group("road_obstacles")
 	_lying_shape(true)
 
@@ -452,6 +454,7 @@ func lay_down(side: float) -> void:
 	model.rotation.z = side * LAY_ANGLE
 	model.position.y = 0.12
 	fallen = 1.0
+	_down_ms = Time.get_ticks_msec()
 	add_to_group("road_obstacles")
 	_lying_shape(true)
 
@@ -482,9 +485,10 @@ func clear_rider() -> void:
 	ride_pose = null
 
 
-## Für die Verkehrsrechnung: Ein liegendes Rad auf der Fahrbahn ist ein Hindernis (leer, wenn es steht oder gefahren wird).
+## Für die Verkehrsrechnung: Ein liegendes Rad auf der Fahrbahn ist ein Hindernis (leer, wenn es steht oder gefahren wird). Nach
+## `LIE_BLOCKS` Sekunden verliert der Verkehr die Geduld und fährt darüber (`RunOver` macht daraus ein Wrack, Auftrag 65).
 func obstacle_info() -> Dictionary:
-	if fallen <= 0.0 or mounted:
+	if fallen <= 0.0 or mounted or Time.get_ticks_msec() - _down_ms > int(ObstaclesBalance.LIE_BLOCKS * 1000.0):
 		return {}
 	var f := -global_transform.basis.z
 	var d := Vector2(f.x, f.z)

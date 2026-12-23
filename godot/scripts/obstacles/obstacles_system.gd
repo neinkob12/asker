@@ -3,10 +3,11 @@ extends Node
 ## System „Hindernisse“ (Auftrag 63, docs/hindernisse.md): Nichts am Straßenrand ist Luft.
 ##   1. Abgestellte Räder, Roller und Mopeds des Kleinlebens lassen sich klauen (`Riding.parked`: `nearest`, `take`).
 ##   2. Vor dem Auto des Spielers werden Räder, Container, Gitter und Gerümpel zu Körpern: Sie fallen um und fliegen weg.
-##   3. Laternen, Abfalleimer und Briefkästen halten ein langsames Auto auf und brechen bei hohem Tempo ab; Poller, Bäume und Bänke nie.
+##   3. Laternen, Schilder, Abfalleimer und Briefkästen verbiegen, knicken oder reißen je nach Tempo (`ObstaclePoles`); Poller, Bäume, Bänke nie.
+##      Leichtes geht unter Fahrzeugen kaputt und hält keines auf (`RunOver`, Auftrag 65).
 ##   4. Leute gehen um alles herum (`WalkBlocks`, gefragt von `Pedestrian`).
 ## Redet mit den anderen nur über `game.systems`, Gruppen und Ereignisse; fehlt das Kleinleben, gilt der Rest trotzdem.
-##   Ereignis `pole_broken` {kind, pos, speed}   ein Mast ist abgebrochen
+##   Ereignis `pole_broken` {kind, pos, speed, stage}   ein Mast ist geknickt oder abgerissen
 
 const B := preload("res://scripts/obstacles/obstacles_balance.gd")
 
@@ -14,11 +15,14 @@ var game: Node
 var enabled := false
 var chunks: FindsChunks
 var loose: Array = []                    # {what: "find" oder "own", bike: FallenBike, cell, m, w: TwoWheeler, home: Transform3D}
-var broken: Array = []                   # {pole, body, t, undo: Array}
-var poles := {}                          # Vector2i -> Array[{kind, pos, xf, r}]
-var stats := {"stolen": 0, "loosened": 0, "put_back": 0, "broken": 0}
+var fx: WreckFx
+var masts: ObstaclePoles
+var run_over: RunOver
+var broken: Array:                       # geknickte und abgerissene Masten {pole, body, t, stage, …}
+	get:
+		return masts.broken if masts != null else []
+var stats := {"stolen": 0, "loosened": 0, "put_back": 0}
 var _walk_t := 0.0
-var _mend_t := 0.0
 var _heavy: Array = []                   # bewegliche Möbel der Welt, die noch Bild sind (Tonnen, Kübel): Einträge von `PhysProps`
 
 
@@ -32,6 +36,17 @@ func setup(g: Node) -> void:
 		return
 	enabled = true
 	add_to_group("obstacles_handler")
+	fx = WreckFx.new()
+	fx.name = "Truemmer"
+	add_child(fx)
+	masts = ObstaclePoles.new()
+	masts.name = "Masten"
+	add_child(masts)
+	masts.setup(g, fx)
+	run_over = RunOver.new()
+	run_over.name = "Ueberfahren"
+	add_child(run_over)
+	run_over.setup(g, self)
 	_add_world()
 	var riding: Node = g.get("riding")
 	if riding != null:
@@ -51,8 +66,9 @@ func _on_game_loaded(_d: Dictionary) -> void:
 		if is_instance_valid(e["bike"]):
 			(e["bike"] as Node).queue_free()
 	loose.clear()
-	for i in range(broken.size() - 1, -1, -1):
-		mend(i)
+	masts.mend_all()
+	run_over.clear()
+	fx.clear()
 
 
 func _exit_tree() -> void:
@@ -96,28 +112,17 @@ func _add_world() -> void:
 		else:
 			list.append(WalkBlocks.from_box(xf, boxes[kind]))
 		if B.BREAK.has(kind):
-			_add_pole({"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false})
+			masts.add({"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false})
 	for e: Array in world.get("placement").get("solids", []):
 		var post := WorldBuilder.sign_post(e)
 		if post == Vector3.INF:
 			continue
 		list.append(PackedFloat32Array([post.x, post.z, post.x, post.z, 0.08]))
-		_add_pole({"kind": "sign", "pos": post, "xf": Transform3D(Basis.IDENTITY, post), "r": float(B.BREAK["sign"]["r"]), "down": false})
+		masts.add({"kind": "sign", "pos": post, "xf": Transform3D(Basis.IDENTITY, post), "r": float(B.BREAK["sign"]["r"]), "down": false})
 	for t: Dictionary in world.get("placement")["trees"]:
 		var at := WorldBuilder.at(t["x"], t["y"], 0.0)
 		list.append(PackedFloat32Array([at.x, at.z, at.x, at.z, 0.35]))
 	WalkBlocks.put("welt", list)
-
-
-func _add_pole(p: Dictionary) -> void:
-	var k := _pole_cell(p["pos"])
-	if not poles.has(k):
-		poles[k] = []
-	(poles[k] as Array).append(p)
-
-
-static func _pole_cell(p: Vector3) -> Vector2i:
-	return Vector2i(floori(p.x / 16.0), floori(p.z / 16.0))
 
 
 func _on_cell_ready(c: Vector2i) -> void:
@@ -223,19 +228,14 @@ func _physics_process(delta: float) -> void:
 	var car := game.current_vehicle as RigidBody3D
 	if car != null and is_instance_valid(car):
 		_before_car(car, delta)
+		masts.press(car, delta)
+	run_over.tick(car if car != null and is_instance_valid(car) else null, delta)
 	_watch_loose(car)
+	masts.tick(delta)
 	_walk_t -= delta
 	if _walk_t <= 0.0:
 		_walk_t = B.WALK_TICK
 		_moving_blocks()
-	if not broken.is_empty():
-		_mend_t -= delta
-		for e in broken:
-			e["t"] += delta
-			_tip(e, delta)
-		if _mend_t <= 0.0:
-			_mend_t = 2.0
-			_mend()
 
 
 func _before_car(car: RigidBody3D, delta: float) -> void:
@@ -252,14 +252,12 @@ func _before_car(car: RigidBody3D, delta: float) -> void:
 	var along := fz * size.z * 0.5 + fx * size.x * 0.5
 	var across := fz * size.x * 0.5 + fx * size.z * 0.5
 	_loosen(at, dir, along + maxf(B.LOOSE_NEAR, speed * B.LOOSE_LEAD), along + B.LOOSE_NEAR, across + B.LOOSE_SIDE)
-	_break_poles(car, at, dir, speed, along, across, delta)
+	masts.before_car(car, at, dir, speed, along, across, delta)
 
 
 ## Räder und Gerümpel, die das Auto gleich trifft, werden Körper.
 func _loosen(at: Vector3, dir: Vector3, ahead: float, back: float, side: float) -> void:
-	if loose.size() >= B.LOOSE_MAX:
-		return
-	if chunks != null:
+	if chunks != null and loose.size() < B.LOOSE_MAX:
 		for c in _cells_near(at, ahead + 1.5):
 			for m: Dictionary in chunks.cells[c]["standing"]:
 				if m["gone"] or not _in_lane((m["xf"] as Transform3D).origin, at, dir, ahead, back, side + 0.7):
@@ -296,7 +294,7 @@ func _loosen_own(w: TwoWheeler) -> void:
 	var h := get_tree().get_first_node_in_group("riders_handler")
 	if h != null and h.has_method("forget"):
 		h.call("forget", w)                    # sonst räumt es das Rad weg, während es hier im Körper steckt
-	if not w.is_physics_processing() or w.skid_velocity.length() > 0.2:
+	if w.mounted or loose.size() >= B.LOOSE_MAX * 2:
 		return
 	_stand(w, {"what": "own", "home": w.global_transform, "side": signf(w.model.rotation.z) if w.fallen > 0.0 else 0.0})
 
@@ -338,6 +336,13 @@ func _loosen_heavy(c: Vector2i, m: Dictionary) -> void:
 
 ## Unberührt und das Auto ist weg: wieder Bild (bzw. wieder ein Rad, auf das man steigt).
 func _watch_loose(car: Node3D) -> void:
+	if car != null and is_instance_valid(car):
+		# Ein Rad unter oder am Auto bleibt Körper, bis der Wagen weg ist: Als festes Rad spränge er davon in die Luft oder hinge fest
+		for n in get_tree().get_nodes_in_group("fallen_bikes"):
+			var f := n as FallenBike
+			if f != null and not f.parked and f.global_position.distance_to(car.global_position) < 3.5:
+				f.age = minf(f.age, RidersBalance.BIKE_MAX_AGE - 1.0)
+				f.rest_time = 0.0
 	for i in range(loose.size() - 1, -1, -1):
 		var e: Dictionary = loose[i]
 		var raw: Variant = e["bike"]
@@ -346,10 +351,6 @@ func _watch_loose(car: Node3D) -> void:
 			continue
 		var b: FallenBike = raw
 		if not b.parked:
-			# ein Rad unter oder am Auto bleibt Körper, bis der Wagen weg ist: Als festes Rad spränge er davon in die Luft
-			if car != null and is_instance_valid(car) and b.global_position.distance_to(car.global_position) < 3.5:
-				b.age = minf(b.age, RidersBalance.BIKE_MAX_AGE - 1.0)
-				b.rest_time = 0.0
 			continue
 		if car != null and is_instance_valid(car) and b.global_position.distance_to(car.global_position) < B.LOOSE_BACK:
 			continue
@@ -390,265 +391,8 @@ func _on_settled(b: FallenBike) -> void:
 		two.remove_meta("own")                 # umgefahren ist noch nicht gestohlen
 
 
-# ====================================================================================================== Masten
-
-func _break_poles(car: RigidBody3D, at: Vector3, dir: Vector3, speed: float, along: float, across: float, delta: float) -> void:
-	if speed < 5.0:
-		return
-	var reach := along + speed * delta * B.BREAK_FRAMES
-	var here := _pole_cell(at)
-	for x in range(here.x - 1, here.x + 2):
-		for z in range(here.y - 1, here.y + 2):
-			for p: Dictionary in poles.get(Vector2i(x, z), []):
-				if p["down"] or speed < float(B.BREAK[p["kind"]]["speed"]):
-					continue
-				var to: Vector3 = p["pos"] - at
-				if absf(to.y) > 1.6:
-					continue
-				var l := to.x * dir.x + to.z * dir.z
-				var q := absf(to.x * dir.z - to.z * dir.x)
-				if l > 0.0 and l < reach + float(p["r"]) and q < across + float(p["r"]) - 0.03:
-					break_pole(p, dir * speed, car)
-
-
-## Solange er nach dem Abbrechen noch aufrecht ist, zieht ihn sein Gewicht zur Seite.
-func _tip(e: Dictionary, delta: float) -> void:
-	if e["body"] == null or not is_instance_valid(e["body"]) or float(e["t"]) > 6.0:
-		return
-	var body: RigidBody3D = e["body"]
-	if body.global_transform.basis.y.y < 0.75:
-		return
-	var turn := Vector3.UP.cross(body.get_meta("fall", Vector3.RIGHT))
-	if body.angular_velocity.dot(turn) < 3.0:
-		body.sleeping = false
-		body.angular_velocity += turn * 24.0 * delta
-
-
-## Der Mast bricht am Fuß ab: Bild und Kollision des festen verschwinden, ein Körper kippt weg, das Licht geht aus.
-func break_pole(p: Dictionary, vel: Vector3, car: RigidBody3D = null) -> RigidBody3D:
-	var spec: Dictionary = B.BREAK[p["kind"]]
-	var undo: Array = []
-	var mesh := _hide_static(p, undo)
-	if mesh == null:
-		return null
-	p["down"] = true
-	stats["broken"] += 1
-	var body := PhysProps.PropBody.new()
-	body.name = "Mast_%s" % p["kind"]
-	body.kind = "pole"
-	body.mass = spec["mass"]
-	body.collision_layer = PhysProps.LAYER
-	body.collision_mask = 1 | 4 | PhysProps.LAYER
-	body.contact_monitor = true
-	body.max_contacts_reported = 3
-	body.continuous_cd = true
-	body.linear_damp = 0.25
-	body.angular_damp = 0.5
-	var box := mesh.get_aabb()
-	body.height = box.size.y
-	var cs := CollisionShape3D.new()
-	if p["kind"] == "lantern":
-		var cyl := CapsuleShape3D.new()                    # runder Fuß: abgebrochen bleibt er nicht stehen
-		cyl.radius = 0.1
-		cyl.height = box.size.y - 0.04
-		cs.shape = cyl
-		cs.position = Vector3(0, box.size.y * 0.5, 0)
-		var head := CollisionShape3D.new()                 # der Ausleger: so rollt der liegende Mast nicht davon
-		var hb := BoxShape3D.new()
-		hb.size = Vector3(0.24, 0.2, 0.9)
-		head.shape = hb
-		head.position = WorldBuilder.LAMP_HEAD + Vector3(0, 0.1, -0.35)
-		body.add_child(head)
-	elif p["kind"] == "sign":
-		var rod := CapsuleShape3D.new()
-		rod.radius = 0.06
-		rod.height = box.size.y
-		cs.shape = rod
-		cs.position = Vector3(0, box.size.y * 0.5, 0)
-	else:
-		var b := BoxShape3D.new()
-		b.size = box.size * Vector3(0.9, 0.97, 0.9)
-		cs.shape = b
-		cs.position = box.get_center()
-	body.add_child(cs)
-	var com := Vector3(0, box.size.y * 0.42, 0)
-	body.com = com
-	body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	body.center_of_mass = com
-	var mi := MeshInstance3D.new()
-	mi.name = "Bild"
-	mi.mesh = mesh
-	body.add_child(mi)
-	body.add_to_group("physprops")
-	add_child(body)
-	body.global_transform = Transform3D((p["xf"] as Transform3D).basis, (p["xf"] as Transform3D).origin + Vector3(0, 0.03, 0))
-	# Er wird nach vorn und zur Seite des Wagens geschleudert und kippt dorthin um, nicht auf das Dach
-	var push := Vector3(vel.x, 0.0, vel.z) * B.BREAK_PUSH
-	var ahead := push.normalized()
-	var across := ahead.cross(Vector3.UP)
-	if car != null and across.dot((p["pos"] as Vector3) - car.global_position) < 0.0:
-		across = -across
-	body.linear_velocity = push * 0.8 + across * minf(push.length() * 0.25, 3.0) + Vector3(0, 0.5 + push.length() * 0.04, 0)
-	body.angular_velocity = Vector3.UP.cross((ahead * 0.5 + across).normalized()) * minf(1.0 + push.length() * 0.12, 2.6)
-	body.set_meta("fall", (ahead * 0.5 + across).normalized())
-	if car != null:
-		var before := car.linear_velocity
-		car.linear_velocity = Vector3(before.x * float(spec["keep"]), before.y, before.z * float(spec["keep"]))
-		var hurt := Vector2(vel.x, vel.z).length() * float(spec["hurt"])
-		if car.has_method("_deferred_hit"):
-			car.call_deferred("_deferred_hit", hurt, p["pos"] + Vector3(0, 0.5, 0), body.get_instance_id())
-	Sfx.play_at("thud", p["pos"], 0.0)
-	broken.append({"pole": p, "body": body, "t": 0.0, "undo": undo})
-	Events.send("pole_broken", {"kind": p["kind"], "pos": p["pos"], "speed": Vector2(vel.x, vel.z).length()})
-	return body
-
-
-## Blendet den festen Mast aus. In `undo` stehen die Handgriffe, die ihn zurückholen. Gibt sein Netz zurück.
-func _hide_static(p: Dictionary, undo: Array) -> Mesh:
-	var world: Node = game.get("world")
-	var root: Node = world.get_node_or_null("Props")
-	if root == null:
-		return null
-	var pos: Vector3 = p["pos"]
-	if p["kind"] == "sign":
-		var piece := _cut_sign(world.get_node_or_null("Strassenschilder"), pos, undo)
-		if piece != null:
-			_sink_collider(world.get_node_or_null("SquareSolids"), pos, undo)
-		return piece
-	var ck := StreamCells.key_of(pos, StreamBalance.CELL)
-	var mmi := root.get_node_or_null("%s_%d_%d" % [p["kind"], ck.x, ck.y]) as MultiMeshInstance3D
-	if mmi == null:
-		return null
-	var mesh := mmi.multimesh.mesh
-	_zero_instance(mmi.multimesh, pos, 0.05, undo)
-	_sink_collider(root.get_node_or_null("PropColliders"), pos, undo)
-	if p["kind"] == "lantern":
-		var head: Vector3 = (p["xf"] as Transform3D) * WorldBuilder.LAMP_HEAD
-		for ch in root.get_children():
-			if ch is MultiMeshInstance3D and String(ch.name).contains("LampGlow"):
-				_zero_instance((ch as MultiMeshInstance3D).multimesh, head, 0.1, undo)
-		var budget: Object = (game.get("world") as Node).get("lamp_budget")
-		if budget != null:
-			for l: Dictionary in budget.get("lamps"):
-				var lp: Vector3 = l["pos"]
-				if Vector2(lp.x - head.x, lp.z - head.z).length() < 0.1:
-					l["pos"] = lp + Vector3(0, 5000.0, 0)          # das Budget gibt das Licht einer anderen Laterne
-					var light: OmniLight3D = l["light"]
-					light.position.y -= 50.0
-					undo.append(func() -> void:
-						l["pos"] = lp
-						if is_instance_valid(light):
-							light.position.y += 50.0)
-					break
-	return mesh
-
-
-## Die feste Form am Fuß `pos` aus dem Weg. Der Streamer schaltet Formen an und aus; versenkt bleibt sie in jedem Fall harmlos.
-static func _sink_collider(cols: Node, pos: Vector3, undo: Array) -> void:
-	if cols == null:
-		return
-	for body in cols.get_children():
-		for ch in body.get_children():
-			var cs := ch as CollisionShape3D
-			if cs == null or cs.shape is ConvexPolygonShape3D or Vector2(cs.global_position.x - pos.x, cs.global_position.z - pos.z).length() > 0.06:
-				continue
-			var at := cs.position
-			cs.position.y -= 60.0
-			undo.append(func() -> void:
-				if is_instance_valid(cs):
-					cs.position = at)
-			return
-
-
-## Schneidet ein Straßenschild aus dem gemeinsamen Netz seiner Zelle (Ursprung des Stücks = Fuß des Pfostens).
-func _cut_sign(signs: Node, pos: Vector3, undo: Array) -> Mesh:
-	if signs == null:
-		return null
-	for ch in signs.get_children():
-		var mi := ch as MeshInstance3D
-		if mi == null or not (mi.global_transform * mi.mesh.get_aabb()).grow(0.1).has_point(pos + Vector3(0, 1.0, 0)):
-			continue
-		var out := ArrayMesh.new()
-		var rest := ArrayMesh.new()
-		for s in mi.mesh.get_surface_count():
-			var a := mi.mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = mi.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
-			var mine := PackedInt32Array()
-			var other := PackedInt32Array()
-			for t in range(0, idx.size(), 3):
-				var c := (v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0
-				if Vector2(c.x - pos.x, c.z - pos.z).length() < B.SIGN_REACH:
-					mine.append_array(idx.slice(t, t + 3))
-				else:
-					other.append_array(idx.slice(t, t + 3))
-			if not mine.is_empty():
-				var b := a.duplicate()
-				b[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -pos) * v
-				b[Mesh.ARRAY_INDEX] = mine
-				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _compact(b))
-				out.surface_set_material(out.get_surface_count() - 1, mi.material_override)
-			if not other.is_empty():
-				a[Mesh.ARRAY_INDEX] = other
-				rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		if out.get_surface_count() == 0:
-			continue
-		var was := mi.mesh
-		mi.mesh = rest
-		undo.append(func() -> void:
-			if is_instance_valid(mi):
-				mi.mesh = was)
-		return out
-	return null
-
-
-## Nur die benutzten Ecken behalten (sonst wäre die Hülle des Stücks so groß wie die ganze Zelle).
-static func _compact(a: Array) -> Array:
-	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
-		if a[k] == null or a[k].size() != n:
-			continue
-		var src: Variant = a[k]
-		var dst: Variant = src.slice(0, 0)
-		for i in idx:
-			dst.append(src[i])
-		out[k] = dst
-	return out
-
-
-static func _zero_instance(mm: MultiMesh, pos: Vector3, near: float, undo: Array) -> void:
-	for i in mm.instance_count:
-		var t := mm.get_instance_transform(i)
-		if Vector2(t.origin.x - pos.x, t.origin.z - pos.z).length() < near:
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
-			undo.append(func() -> void: mm.set_instance_transform(i, t))
-			return
-
-
-## Weit weg und lange her: Die Stadt hat den Mast repariert.
-func _mend() -> void:
-	var me: Vector3 = game.player_pos()
-	for i in range(broken.size() - 1, -1, -1):
-		var e: Dictionary = broken[i]
-		var d := me.distance_to(e["pole"]["pos"])
-		if is_instance_valid(e["body"]) and (e["body"] as Node3D).global_position.y < -5.0:
-			(e["body"] as Node).queue_free()
-			e["body"] = null
-		if d > B.MEND_DIST and (float(e["t"]) > B.MEND_AFTER or broken.size() > B.BREAK_MAX):
-			mend(i)
-
-
 func mend(i: int) -> void:
-	var e: Dictionary = broken[i]
-	for f: Callable in e["undo"]:
-		f.call()
-	if e["body"] != null and is_instance_valid(e["body"]):
-		(e["body"] as Node).queue_free()
-	e["pole"]["down"] = false
-	broken.remove_at(i)
+	masts.mend(i)
 
 
 # ====================================================================================================== Raster der Leute
@@ -686,6 +430,9 @@ func _moving_blocks() -> void:
 		var b := n as FallenBike
 		if b != null:
 			list.append(_bike_block(b.global_position, b.global_transform.basis.z, 0.8, not b.parked))
+	for r: Dictionary in masts.ridges():
+		if me.distance_squared_to(r["a"]) < far:
+			list.append(PackedFloat32Array([r["a"].x, r["a"].z, r["b"].x, r["b"].z, 0.15]))
 	WalkBlocks.set_moving(list)
 
 
@@ -713,7 +460,7 @@ static func _body_box(rb: RigidBody3D) -> AABB:
 func where_is(home: Vector3) -> Vector3:
 	for e in broken:
 		if (e["pole"]["pos"] as Vector3).distance_to(home) < 0.3 and is_instance_valid(e["body"]):
-			return (e["body"] as Node3D).global_position
+			return (e["body"] as Node3D).global_transform * (e["box"] as AABB).get_center()
 	for g: String in ["physprops", "twowheelers"]:
 		for n in get_tree().get_nodes_in_group(g):
 			var holder: Node = (n as FallenBike).two if n is FallenBike else n
