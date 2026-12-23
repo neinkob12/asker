@@ -49,8 +49,10 @@ const SPRAY_POWER := 6.0                 # Punkte je Sekunde und Kopf am Rohr (S
 const EXT_POWER := 8.0
 const EXT_TOTAL := 80.0
 const EXT_RANGE := 2.6
+const DOUSE_TIMEOUT := 70.0               # s: länger löscht niemand an einem Feuer
 const JET_SPEED := 15.0
-const CONES := 3
+const JET_REACH := 15.0                  # m: weiter trägt der Strahl nicht sicher
+const ROLL_RATE := 2.4                   # m Schlauch je Sekunde beim Einrollen
 
 # --- Wann und wie (`WantedSystem._start_job`) ---
 const ENABLED := true                      # false: der alte kurze Ablauf ohne Geräte

@@ -4,18 +4,20 @@ extends RefCounted
 ##
 ## `PLANS`:  Aufgabe -> Phasen der Reihe nach. Eine Phase ist fertig, wenn beide Rollen (`a`, `b`) ihre Schritte erledigt haben.
 ## Schritt:  {"do": Art, …}. Arten:
-##   go    hingehen: `at` Platz (`SPOTS`), `pace` "run" oder "walk", `pass` = nur vorbei, ohne stehen zu bleiben
+##   go    hingehen: `at` Platz (`SPOTS`), `pace` "run", "walk" oder "pull" (mit Schlauch), `pass` = nur vorbei, ohne stehen zu bleiben
 ##   move  ein Ding bewegen, Hände dabei am Ding: `thing`, `to` (0..1), `time`
 ##   hold  dem Partner helfen, bis das Ding dort ist: `thing`, `to`
 ##   act   Handgriff: `time`, dazu `clip` (Aufnahme) und `hands`
 ##   press Druckmassage: `time`
 ##   take  Gerät nehmen: `prop`, `slot` ("L", "R", "back")        put  Gerät abstellen: `prop`, `at` (Platz aus `PLACES`)
+##   douse löschen, bis das Feuer aus ist: `tool` "water" oder "powder"          help  dem Partner am Rohr helfen
 ##   call  Ereignis im Einsatz: `what` (siehe `RescueJob._call`)
 ## Dazu bei jedem Schritt: `stance` "stand" (Standard) oder "kneel", `follow` Platz, mit dem die Figur mitgeht, `hands` {Hand: Griff aus `GRIPS`}, Hand
 ## "L", "R", "near" (die dem Griff nähere) oder "both" ("_l"/"_r" wird angehängt), `scrub` {Aufnahme: Ding} (Aufnahme folgt dem Ding), `clip`.
 
 ## Platz: [Bezug, Ort, Blick in Grad (0 = +Z des Bezugs)]. Bezüge: rear (Heck), side (Geräteraum rechts am Löschfahrzeug), cab, door_l, door_r, pat (Verletzter, Kopf −Z),
-## work (wie pat, x zeigt immer weg von der Trage), bed (Trage, Kopfende −Z), bed_m (wie bed, x zeigt weg vom Verletzten), sheet (Kante der Decke), fire.
+## work (wie pat, x zeigt immer weg von der Trage), bed (Trage, Kopfende −Z), bed_m (wie bed, x zeigt weg vom Verletzten), sheet (Kante der Decke),
+## atk (Stand am Rohr, +Z zum Feuer), coil (Platz zum Einrollen), zone (hinter dem Wagen).
 const SPOTS := {
 	"door_l": ["door_l", Vector3(0.5, 0, 0.5), 180.0],
 	"door_r": ["door_r", Vector3(-0.5, 0, 0.5), 180.0],
@@ -38,6 +40,16 @@ const SPOTS := {
 	"lead_foot": ["bed_m", Vector3(0.6, 0, 0.72), 0.0],
 	"lead_head": ["bed_m", Vector3(0.6, 0, -0.72), 180.0],
 	"slide_help": ["bed_m", Vector3(0.62, 0, 0.55), 180.0],
+	"rear_in": ["rear", Vector3(0.0, 0, 0.42), 180.0],
+	"nozzle_in": ["rear", Vector3(0.3, 0, 0.32), 180.0],
+	"coil_in": ["rear", Vector3(-0.35, 0, 0.4), 180.0],
+	"side_in": ["side", Vector3(0, 0, 0.62), 180.0],
+	"side_wait": ["side", Vector3(-0.95, 0, 0.75), 180.0],
+	"atk": ["atk", Vector3.ZERO, 0.0],
+	"atk_b": ["atk", Vector3(0.12, 0, -0.86), 0.0],
+	"coil": ["coil", Vector3(0, 0, 0.5), 180.0],
+	"cone_0": ["zone", Vector3(-1.0, 0, 2.95), 0.0],
+	"cone_1": ["zone", Vector3(0.9, 0, 3.55), 0.0],
 	"strap": ["bed_m", Vector3(0.62, 0, -0.1), -90.0],
 }
 
@@ -65,11 +77,12 @@ const GRIPS := {
 	"elbow": ["bone:DEF-forearm.near", Vector3.ZERO, "side"],
 	"sheet": ["sheet", "near", "handle"],
 	"belt_l": ["bed", Vector3(0, 0.36, -0.3), "flat"], "belt_r": ["bed", Vector3(0, 0.36, 0.2), "flat"],
-	"nozzle": ["prop:Strahlrohr", "griff", "fist"], "nozzle2": ["prop:Strahlrohr", "zweite_hand", "under"],
-	"hose_l": ["hose", Vector3(0, 0, 0.25), "pole"], "hose_r": ["hose", Vector3(0, 0, -0.15), "pole"],
-	"shutter": ["shutter", Vector3.ZERO, "under"], "shutter_top": ["shutter", Vector3(0, 0.03, 0.02), "handle"],
-	"coil_l": ["coil", Vector3(-0.1, 0, 0), "side"], "coil_r": ["coil", Vector3(0.1, 0, 0), "side"],
-	"ext": ["prop:Loescher", "griff", "handle"], "ext_nozzle": ["prop:Loescher_Duese", "griff", "fist"],
+	# Feuerwehr: die Orte rechnet `RescueFire.grip`
+	"shutter_rear_l": ["fire", Vector3.ZERO, ""], "shutter_rear_r": ["fire", Vector3.ZERO, ""],
+	"shutter_side_l": ["fire", Vector3.ZERO, ""], "shutter_side_r": ["fire", Vector3.ZERO, ""],
+	"own_nozzle": ["fire", Vector3.ZERO, ""], "nozzle_l": ["fire", Vector3.ZERO, ""], "own_duese": ["fire", Vector3.ZERO, ""],
+	"hose_l": ["fire", Vector3.ZERO, ""], "hose_r": ["fire", Vector3.ZERO, ""],
+	"coil_l": ["fire", Vector3.ZERO, ""], "coil_r": ["fire", Vector3.ZERO, ""],
 }
 
 ## Wo Gerät abgestellt wird: [Bezug, Ort, Drehung in Grad]
@@ -78,7 +91,11 @@ const PLACES := {
 	"by_head": ["work", Vector3(-0.55, 0, -1.15), 60.0],
 	"bay_l": ["rear", Vector3(-0.58, 0.66, -0.35), 0.0],
 	"bay_r": ["rear", Vector3(0.6, 0.66, -0.35), 0.0],
-	"cone_0": ["zone", Vector3(-1.0, 0, 3.4), 0.0], "cone_1": ["zone", Vector3(0.1, 0, 4.0), 0.0], "cone_2": ["zone", Vector3(1.2, 0, 3.4), 0.0],
+	"cone_0": ["zone", Vector3(-1.1, 0, 3.4), 0.0], "cone_1": ["zone", Vector3(0.8, 0, 4.0), 0.0],
+	"box_cone_0": ["side", Vector3(-0.2, 1.06, -0.24), 0.0], "box_cone_1": ["side", Vector3(0.2, 1.06, -0.24), 0.0],
+	"box_nozzle": ["rear", Vector3(0.44, 1.24, -0.45), 180.0], "box_coil": ["rear", Vector3(-0.3, 1.36, -0.42), 0.0],
+	"box_ext": ["side", Vector3(0.18, 1.01, -0.2), 0.0],
+	"hose_end": ["atk", Vector3(0.3, 0.02, 0.35), 180.0],
 }
 
 const PHASES := {
@@ -162,6 +179,46 @@ const PHASES := {
 		"a": [{"do": "call", "what": "sheet"}, {"do": "go", "at": "sheet_l"}, {"do": "move", "thing": "sheet", "to": 1.0, "time": 3.4, "follow": "sheet_l", "hands": {"near": "sheet"}}],
 		"b": [{"do": "go", "at": "sheet_r"}, {"do": "hold", "thing": "sheet", "to": 1.0, "follow": "sheet_r", "hands": {"near": "sheet"}}, {"do": "call", "what": "covered"}],
 	},
+	# ------------------------------------------------------------------------------------------------ Feuerwehr
+	"shutters": {
+		"a": [{"do": "go", "at": "rear_in", "pace": "run"}, {"do": "move", "thing": "shutter_rear", "to": 1.0, "time": 1.3, "hands": {"both": "shutter_rear"}}],
+		"b": [{"do": "go", "at": "side_in", "pace": "run"}, {"do": "move", "thing": "shutter_side", "to": 1.0, "time": 1.3, "hands": {"both": "shutter_side"}}],
+	},
+	"attack": {
+		"a": [{"do": "go", "at": "nozzle_in"}, {"do": "take", "prop": "Strahlrohr", "slot": "R"}, {"do": "call", "what": "hose_on"}, {"do": "go", "at": "atk", "pace": "pull"},
+			{"do": "douse", "tool": "water", "clip": "Brace_Stance", "hands": {"R": "own_nozzle", "L": "nozzle_l"}}],
+		"b": [{"do": "take", "prop": "Kegel_0", "slot": "R"}, {"do": "take", "prop": "Kegel_1", "slot": "L"}, {"do": "go", "at": "cone_0"}, {"do": "put", "prop": "Kegel_0", "at": "cone_0"},
+			{"do": "go", "at": "cone_1"}, {"do": "put", "prop": "Kegel_1", "at": "cone_1"}, {"do": "go", "at": "atk_b", "pace": "run"},
+			{"do": "help", "clip": "Brace_Stance", "hands": {"both": "hose"}}],
+	},
+	"clear": {
+		"a": [{"do": "put", "prop": "Strahlrohr", "at": "hose_end"}, {"do": "call", "what": "nozzle_down"}, {"do": "go", "at": "coil"}, {"do": "call", "what": "coil_on"},
+			{"do": "move", "thing": "roll", "to": 1.0, "clip": "Crank", "hands": {"both": "coil"}}, {"do": "take", "prop": "Schlauchrolle", "slot": "R"},
+			{"do": "call", "what": "coil_off"}, {"do": "go", "at": "coil_in"}, {"do": "put", "prop": "Schlauchrolle", "at": "box_coil"}],
+		"b": [{"do": "act", "time": 1.0}, {"do": "go", "at": "cone_1"}, {"do": "take", "prop": "Kegel_1", "slot": "L"}, {"do": "go", "at": "cone_0"}, {"do": "take", "prop": "Kegel_0", "slot": "R"},
+			{"do": "go", "at": "side_in"}, {"do": "put", "prop": "Kegel_1", "at": "box_cone_1"}, {"do": "put", "prop": "Kegel_0", "at": "box_cone_0"}],
+	},
+	"shut": {
+		"a": [{"do": "go", "at": "rear_in"}, {"do": "move", "thing": "shutter_rear", "to": 0.0, "time": 1.2, "hands": {"both": "shutter_rear"}}],
+		"b": [{"do": "move", "thing": "shutter_side", "to": 0.0, "time": 1.2, "hands": {"both": "shutter_side"}}],
+	},
+	"ext_open": {
+		"a": [{"do": "go", "at": "side_in", "pace": "run"}, {"do": "move", "thing": "shutter_side", "to": 1.0, "time": 1.3, "hands": {"both": "shutter_side"}},
+			{"do": "take", "prop": "Loescher", "slot": "R"}, {"do": "call", "what": "ext_on"}, {"do": "go", "at": "atk", "pace": "run"},
+			{"do": "douse", "tool": "powder", "hands": {"L": "own_duese"}}, {"do": "act", "time": 0.8}, {"do": "call", "what": "ext_off"}],
+		"b": [{"do": "go", "at": "side_wait", "pace": "run"}, {"do": "hold", "thing": "shutter_side", "to": 1.0}, {"do": "act", "time": 2.2}, {"do": "go", "at": "side_in"},
+			{"do": "take", "prop": "Kegel_0", "slot": "R"}, {"do": "take", "prop": "Kegel_1", "slot": "L"}, {"do": "go", "at": "cone_0"},
+			{"do": "put", "prop": "Kegel_0", "at": "cone_0"}, {"do": "go", "at": "cone_1"}, {"do": "put", "prop": "Kegel_1", "at": "cone_1"}],
+	},
+	"ext_back": {
+		"a": [{"do": "go", "at": "side_in"}, {"do": "put", "prop": "Loescher", "at": "box_ext"}, {"do": "go", "at": "side_wait"}],
+		"b": [{"do": "take", "prop": "Kegel_1", "slot": "L"}, {"do": "go", "at": "cone_0"}, {"do": "take", "prop": "Kegel_0", "slot": "R"}],
+	},
+	"ext_close": {
+		"a": [{"do": "hold", "thing": "shutter_side", "to": 0.0}],
+		"b": [{"do": "go", "at": "side_in"}, {"do": "put", "prop": "Kegel_1", "at": "box_cone_1"}, {"do": "put", "prop": "Kegel_0", "at": "box_cone_0"},
+			{"do": "move", "thing": "shutter_side", "to": 0.0, "time": 1.2, "hands": {"both": "shutter_side"}}],
+	},
 	"board": {"a": [{"do": "go", "at": "cab_l"}], "b": [{"do": "go", "at": "cab_r"}]},
 }
 
@@ -170,6 +227,8 @@ const PLANS := {
 	"transport": ["open", "bags", "reach", "examine", "bandage", "pack", "stow", "unload", "push_there", "lower", "lift", "strap", "raise", "push_back", "load", "close", "board"],
 	"revive": ["open", "bags", "reach", "examine", "revive", "pack", "stow", "unload", "push_there", "lower", "lift", "strap", "raise", "push_back", "load", "close", "board"],
 	"cover": ["open", "bags", "reach", "examine", "cover", "pack", "stow", "close", "board"],
+	"hose": ["shutters", "attack", "clear", "shut", "board"],
+	"extinguisher": ["ext_open", "ext_back", "ext_close", "board"],
 	"collect": ["open", "unload", "push_there", "lower", "lift", "strap", "raise", "push_back", "load", "close", "board"],
 }
 ## Aufgaben, die eine Trage brauchen (Platz hinter dem Wagen und ein Weg bis zum Verletzten), und was sonst getan wird

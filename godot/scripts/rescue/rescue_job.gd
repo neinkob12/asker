@@ -46,7 +46,8 @@ var _zone: Zone
 var _press_t := 0.0
 var _bed_xf := Transform3D.IDENTITY
 var _bed_from := Transform3D.IDENTITY
-var _sheet: MeshInstance3D
+var _sheet: Node3D
+var _sheet_given := false
 var _bandage: Node3D
 var _pads: Array[Node3D] = []
 
@@ -62,7 +63,7 @@ func setup(o: Dictionary) -> void:
 	_model = o.get("model", "")
 	car = RescueCar.new()
 	car.setup(_model, hl)
-	for k in ["door_l", "door_r", "slide", "way", "low", "lift", "lay", "sheet", "awake", "crouch", "shutter", "hose", "roll"]:
+	for k in ["door_l", "door_r", "slide", "way", "low", "lift", "lay", "sheet", "awake", "crouch", "shutter_rear", "shutter_side", "roll", "fire"]:
 		things[k] = 0.0
 	if o.get("patient") != null:
 		patient = RescuePatient.new()
@@ -70,6 +71,15 @@ func setup(o: Dictionary) -> void:
 		_pat = _lying_frame()
 		if not (patient.ped.wound_parts as Array).is_empty():
 			wound_at = _wound_bone(String(patient.ped.wound_parts[0]))
+	if o.get("sheet") != null and is_instance_valid(o["sheet"]):     # Abholen: Das Tuch liegt schon und kommt mit auf die Trage
+		_sheet = o["sheet"]
+		_sheet_given = true
+		things["sheet"] = 1.0
+	if plan == "collect" and patient != null:
+		patient.lay(1.0)                                   # nach dem kurzen Ablauf liegt er noch, wie er gefallen ist
+		_pat = patient.frame()
+		if _sheet is RescueCloth:
+			(_sheet as RescueCloth).drape(RescueCloth.bones_of(patient.ped, _pat))
 	_attach_car()
 	if kind == "ems":
 		for p: Array in [["Defi", "bay_l"], ["Rucksack", "bay_r"]]:
@@ -79,6 +89,15 @@ func setup(o: Dictionary) -> void:
 		_place_bed()
 		if Tasks.NEEDS_BED.has(plan) and not _plan_bed():
 			plan = Tasks.NEEDS_BED[plan]
+	if kind == "fire":
+		fire = RescueFire.new()
+		fire.setup(self, o["fire"])
+		if fire.target.size() <= 0.5 and fire.place(true):
+			plan = "extinguisher"
+		elif not fire.place(false):
+			plan = ""
+		for p: Array in ([["Loescher", "box_ext"]] if plan == "extinguisher" else [["Strahlrohr", "box_nozzle"]]) + [["Kegel_0", "box_cone_0"], ["Kegel_1", "box_cone_1"]]:
+			_make_prop(p[0], place(p[1]))
 	_zone = Zone.new()
 	_zone.job = self
 	world.add_child(_zone)
@@ -194,6 +213,8 @@ func advance(thing: String, to: float, secs: float, delta: float) -> void:
 	if thing == "way":
 		_advance_way(to, delta)
 		return
+	if thing == "roll":
+		secs = clampf(fire.full / B.ROLL_RATE, 3.0, 12.0)
 	var key := "t_" + thing
 	if not things.has(key):
 		things[key] = 0.0
@@ -224,6 +245,14 @@ func _set_thing(thing: String, v: float) -> void:
 	match thing:
 		"door_l", "door_r":
 			car.set_open(thing, v)
+		"shutter_rear", "shutter_side":
+			car.set_open(thing, v)
+			for n: String in props:                          # was im Fach liegt, sieht man erst, wenn es offen ist
+				var p := prop(n)
+				if p != null and not p.visible and v > 0.03:
+					p.visible = true
+		"roll":
+			fire.thing(thing, v)
 		"lay":
 			if patient != null:
 				patient.lay(v)
@@ -239,9 +268,11 @@ func _tick_things(delta: float) -> void:
 		_place_bed()
 		stretcher.roll()
 		_place_patient()
-	if value("awake") > 0.0 and value("awake") < 1.0:
+	if patient != null and value("awake") > 0.0 and value("awake") < 1.0:
 		var up: bool = not is_instance_valid(patient.ped) or not (patient.ped.state in [Pedestrian.State.KO, Pedestrian.State.GETUP])
 		things["awake"] = 1.0 if up else 0.5
+	if patient == null:
+		return
 	if value("lift") <= 0.0 and phase() == "lift":
 		things["crouch"] = move_toward(value("crouch"), 1.0, delta * 1.2) if _all_at_goal() else value("crouch")
 	elif phase() != "lift":
@@ -349,7 +380,7 @@ func grip(n: String, who: RescueActor) -> Dictionary:
 	elif f == "sheet":
 		var fr := frame("sheet")
 		var sx := signf((fr.affine_inverse() * who.ped.global_position).x)
-		at = fr * Vector3(0.34 * sx, 0.34, 0)
+		at = fr * Vector3(0.34 * sx, RescueCloth.HOLD, 0)
 	elif f in ["door_l", "door_r"]:
 		at = frame(f) * _door_grip(f)
 	elif f in ["bed", "bed_m"]:
@@ -375,8 +406,8 @@ func place(n: String) -> Transform3D:
 	var p: Vector3 = s[1]
 	p.x *= m
 	var at := f * p
-	if s[0] != "rear":
-		at.y = _ground(at)
+	if p.y < 0.3:
+		at.y = _ground(at) + p.y
 	return Transform3D(Basis(Vector3.UP, f.basis.get_euler().y + deg_to_rad(float(s[2])) * m), at)
 
 
@@ -388,8 +419,13 @@ func _ground(p: Vector3) -> float:
 
 # --- Gerät ----------------------------------------------------------------------------------------------------------------
 
+## "Kegel_1" ist der zweite Kegel: Modell und Griffpunkte heißen "Kegel"
+static func model_of(n: String) -> String:
+	return n.get_slice("_", 0) if n.begins_with("Kegel") else n
+
+
 func _make_prop(n: String, xf: Transform3D) -> Node3D:
-	var p := Kit.make(n)
+	var p := Kit.make(model_of(n))
 	world.add_child(p)
 	p.global_transform = xf
 	p.visible = not xf.origin.y > 0.4 or car.any_open()
@@ -403,11 +439,11 @@ func prop(n: String) -> Node3D:
 
 
 func prop_grip(n: String) -> Vector3:
-	return Kit.point(n, "griff", Vector3(0, 0.3, 0))
+	return Kit.point(model_of(n), "griff", Vector3(0, 0.2, 0) if n == "Schlauchrolle" else Vector3(0, 0.3, 0))
 
 
 func prop_turn(n: String) -> Basis:
-	return Basis(Vector3.UP, PI * 0.5) if n in ["Rucksack", "Defi"] else Basis.IDENTITY
+	return {"Rucksack": Basis(Vector3.UP, PI * 0.5), "Defi": Basis(Vector3.UP, PI * 0.5), "Strahlrohr": Basis(Vector3.UP, PI)}.get(n, Basis.IDENTITY)
 
 
 func lifted(n: String) -> void:
@@ -454,10 +490,10 @@ func call_event(what: String, who: RescueActor) -> void:
 				m.queue_free()
 				props.erase("Beutel")
 		"straps":
-			stretcher.belt(true, not patient.dead)
+			stretcher.belt(true, null if patient.dead else patient.ped)
 			_drop_extras()
 		"sheet":
-			_sheet = Kit.make("Tuch")
+			_sheet = RescueCloth.over(patient.ped, frame("pat"), 0.0)
 			world.add_child(_sheet)
 			_lay_sheet()
 		"wake":
@@ -486,13 +522,12 @@ func _drop_extras() -> void:
 
 ## Tuch über den Toten: Die Kante wandert von den Füßen zum Kopf
 func _sheet_edge() -> float:
-	return lerpf(1.0, -0.95, value("sheet"))
+	return (_sheet as RescueCloth).edge(value("sheet")) if _sheet is RescueCloth else 1.0
 
 
 func _lay_sheet() -> void:
-	var f := frame("pat")
-	var v := maxf(value("sheet"), 0.02)
-	_sheet.global_transform = Transform3D(f.basis * Basis.from_scale(Vector3(1, 1, v)), f * Vector3(0, 0.0, 1.0 - v))
+	_sheet.global_transform = frame("pat")
+	(_sheet as RescueCloth).spread(value("sheet"))
 
 
 func take_sheet() -> Node3D:
@@ -770,6 +805,8 @@ func abort(why: String) -> void:
 			var f := _bed_from if _bed_from != Transform3D.IDENTITY else patient.frame()
 			f.origin.y = _ground(f.origin)
 			patient.put(f)
+			if _sheet != null and is_instance_valid(_sheet):
+				_lay_sheet()
 		patient.ped.remove_meta("ems_done")
 		patient.release()
 	_clean(true)
@@ -792,14 +829,16 @@ func _clean(keep: bool) -> void:
 	var left: Array = props.values()
 	if stretcher != null:
 		left.append(stretcher)
-	if keep and _sheet != null:
+	if keep and _sheet_given:
+		_sheet = null
+	if _sheet != null:
 		left.append(_sheet)
 	for n: Variant in left:
 		if n == null or not is_instance_valid(n):
 			continue
 		var node := n as Node3D
 		var out := node.visible and node.global_position.y < 0.5 and flat(node.global_position, frame("rear").origin) > 0.9
-		if keep and out:
+		if keep and (out or (fire != null and flat(node.global_position, frame("side").origin) > 1.2 and node.visible and node.global_position.y < 0.5)):
 			node.get_tree().create_timer(B.LOOSE_KEEP).timeout.connect(node.queue_free)
 		else:
 			node.queue_free()

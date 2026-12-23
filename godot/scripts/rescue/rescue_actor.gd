@@ -93,7 +93,7 @@ func _next() -> void:
 	var s := step()
 	if s["do"] == "go":
 		goal = job.spot(s["at"])
-		pace = B.PACE_RUN if s.get("pace", "walk") == "run" else B.PACE_WALK
+		pace = {"run": B.PACE_RUN, "pull": 1.9}.get(s.get("pace", "walk"), B.PACE_WALK)
 		if job.flat(ped.global_position, goal["at"]) < 0.3 and stance != "stand":
 			_next()                                             # kniet schon dort
 			return
@@ -144,10 +144,20 @@ func drive(o: Object, delta: float) -> bool:
 				_next()
 		"take", "put":
 			_carry(s)
+		"douse", "help":
+			_grip(s)
+			_clip(s)
+			var over: bool = t > 3.0 and job.value("fire") >= 1.0
+			if s["do"] == "douse":
+				over = job.fire.spray(self, String(s["tool"]), delta)
+			elif _hands_on():
+				job.fire.help(self)
+			if over or t > B.DOUSE_TIMEOUT:
+				_next()
 		"call":
 			job.call_event(String(s["what"]), self)
 			_next()
-	if s == step() and t > B.STEP_TIMEOUT + float(s.get("time", 0.0)) and s["do"] != "go" and s["do"] != "hold":
+	if s == step() and t > B.STEP_TIMEOUT + float(s.get("time", 0.0)) and not s["do"] in ["go", "hold", "douse", "help"] and s.get("thing", "") != "roll":
 		job.misses += 1
 		if s["do"] == "move":
 			job.force(String(s["thing"]), float(s["to"]))
@@ -212,7 +222,7 @@ func _grip(s: Dictionary) -> void:
 		if _sides.is_empty():
 			_sides["-"] = ""
 	for h: String in ["L", "R"]:
-		if not _sides.has(h) or pose.carry.has(h):
+		if not _sides.has(h) or (pose.carry.has(h) and not String(_sides[h]).begins_with("own_")):
 			pose.free_hand(h)
 			continue
 		var g: Dictionary = job.grip(_sides[h], self)

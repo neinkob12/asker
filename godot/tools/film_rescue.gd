@@ -20,12 +20,24 @@ func _initialize() -> void:
 
 
 func _run(plan: String) -> void:
+	if plan in ["hose", "extinguisher"]:
+		var truck: Dictionary = lab.truck("firetruck", Vector3.ZERO, 0.0)
+		var team: Array = lab.crew("crew_fire", [Vector3(-1.9, 0, -1.6), Vector3(1.9, 0, -1.6)])
+		var spot := Vector3(float(o("x", "3.0")), 0, float(o("z", "15.0")))
+		var f: Node3D = lab.wreck(spot) if plan == "hose" else lab.small_fire(spot)
+		cam.make_current()
+		await _film(lab.start(truck, team, plan, null, {"kind": "fire", "fire": f}), plan)
+		return
 	var car: Dictionary = lab.truck("rettungswagen", Vector3.ZERO, 0.0)
 	var people: Array = lab.crew("crew_ems", [Vector3(-1.7, 0, -1.4), Vector3(1.7, 0, -1.4)])
 	var pat = await lab.fallen(Vector3(float(o("x", "4.0")), 0, float(o("z", "7.5"))), deg_to_rad(float(o("quer", "70"))), "dead" if plan in ["cover", "collect"] else "hurt", int(o("seed", "9107")))
 	cam.make_current()
 	var j = lab.start(car, people, plan, pat)
 	print("Plan ", j.plan, " Seite ", j.side, " Weg ", j._way_len)
+	await _film(j, plan)
+
+
+func _film(j, plan: String) -> void:
 	RenderingServer.render_loop_enabled = false
 	var every := float(o("takt", "1.0"))
 	var only: Array = Array(o("phase", "").split(",", false))
@@ -62,6 +74,8 @@ func _run(plan: String) -> void:
 	await _sheet("%s%s_%02d" % [plan, o("name", ""), page], int(o("spalten", "4")))
 	print("Ende nach %.1f s, Abbruch '%s', Aussetzer %d, geschoben %.1f s" % [j.time, j.aborted, j.misses, j.pushed])
 	print("Griffe ", j.grips)
+	if j.fire != null:
+		print("Gelöscht mit %.0f Punkten, Strahl im Ziel %.1f s, aus: %s" % [j.fire.sprayed, j.fire.landed, j.fire.target.is_out()])
 	for a in j.crew:
 		for l in a.log:
 			if l[1] > 4.0:

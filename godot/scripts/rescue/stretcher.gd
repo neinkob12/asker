@@ -37,15 +37,23 @@ func _init() -> void:
 	_straps = Kit.make("Trage_Gurte")
 	_straps.visible = false
 	_bed.add_child(_straps)
-	_blanket = Kit.make("Trage_Decke")
-	_blanket.visible = false
-	_bed.add_child(_blanket)
 	pose()
 
 
-func belt(on: bool, blanket: bool) -> void:
+## Gurte, dazu für einen Lebenden (`covered`) die Decke von der Brust bis zu den Füßen
+func belt(on: bool, covered: Pedestrian) -> void:
 	_straps.visible = on
-	_blanket.visible = on and blanket
+	if on and covered != null and _blanket == null:
+		var c := RescueCloth.new()
+		c.half = 0.33
+		c.z0 = -0.36
+		c.z1 = 0.98
+		c.floor_y = top + 0.004
+		c.paint(Color(0.55, 0.16, 0.13))
+		_bed.add_child(c)
+		c.drape(RescueCloth.bones_of(covered, _bed.global_transform))
+		c.spread(1.0)
+		_blanket = c
 
 
 ## Bett- und Beinhöhe übernehmen

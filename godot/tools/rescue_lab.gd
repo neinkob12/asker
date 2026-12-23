@@ -69,6 +69,10 @@ func start(car: Dictionary, people: Array, plan: String, patient = null, more :=
 	var node: Node3D = car["node"]
 	var o := {"kind": "ems", "world": game, "car_xf": func() -> Transform3D: return node.global_transform, "car_node": func() -> Node3D: return node,
 			"model": car["model"], "hl": car["hl"], "hw": car["hw"], "plan": plan, "crew": people, "patient": patient}
+	if plan == "collect":
+		var sheet: Node3D = load("res://scripts/rescue/rescue_cloth.gd").over(patient, Transform3D(Basis(Vector3.UP, patient.look_yaw), patient.global_position))
+		game.add_child(sheet)
+		o["sheet"] = sheet
 	o.merge(more, true)
 	j.happened.connect(_happened)
 	j.setup(o)
@@ -90,3 +94,65 @@ func _happened(what: String, j) -> void:
 func tick(delta: float) -> void:
 	for j in jobs:
 		j.tick(delta)
+
+
+## Brennendes Ding nach der alten Art (`burning`, `_extinguish`): ein Autowrack als Kasten
+class Wreck extends StaticBody3D:
+	var burning := true
+	var _fire_t := 5.0
+	func _extinguish() -> void:
+		burning = false
+
+
+## Feuer nach der Schnittstelle in `docs/autobrand.md` (Gruppe `fires`), zum Prüfen ohne das System `carfire`
+class TestBlaze extends Node3D:
+	var power := 1.0
+	var heat := 1.0
+	var state := "burning"
+	var size := 1.0
+	var radius := 1.6
+	var owner_node: Node3D
+	var points := 0.0
+	var kinds := {}
+	func _ready() -> void:
+		add_to_group("fires")
+		get_node("/root/Events").on("fire_douse", _on_douse)
+	func _exit_tree() -> void:
+		get_node("/root/Events").off("fire_douse", _on_douse)
+	func aim_point() -> Vector3:
+		return global_position + Vector3(0, 0.5 * size, 0)
+	func safe_distance() -> float:
+		return radius + 2.0
+	func danger_distance() -> float:
+		return 9.0
+	func explodes_in() -> float:
+		return INF
+	func _on_douse(d: Dictionary) -> void:
+		if (d["pos"] as Vector3).distance_to(aim_point()) > float(d["radius"]) + radius:
+			return
+		points += float(d["amount"])
+		kinds[d["kind"]] = true
+		state = "out" if points >= 100.0 * size else ("smoldering" if points >= 60.0 * size else "burning")
+
+
+func wreck(at: Vector3, yaw := 0.6) -> Node3D:
+	var b := Wreck.new()
+	b.collision_layer = 4
+	_box(b, Vector3(1.8, 1.4, 4.2), Vector3(0, 0.7, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = CarModels.merged("kombi")
+	mi.material_override = StandardMaterial3D.new()
+	(mi.material_override as StandardMaterial3D).albedo_color = Color(0.07, 0.065, 0.06)
+	b.add_child(mi)
+	game.add_child(b)
+	b.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	return b
+
+
+func small_fire(at: Vector3, size := 0.3) -> Node3D:
+	var f := TestBlaze.new()
+	f.size = size
+	f.radius = 0.5
+	game.add_child(f)
+	f.global_position = at
+	return f
