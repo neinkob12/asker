@@ -28,7 +28,7 @@ func _ready() -> void:
 	top_level = true
 	_smoke = CarFx.make_smoke(self, Vector3.ZERO)
 	_smoke.name = "Reifenrauch"
-	_smoke.amount = 26
+	_smoke.amount = 52
 	_smoke.lifetime = 1.3
 	_smoke.color = Color(0.86, 0.87, 0.9, 0.34)
 	_smoke.color_ramp = null
@@ -62,9 +62,9 @@ func follow(w: TwoWheeler, delta: float, sound: bool) -> void:
 	if w != null and w.is_on_floor():
 		k = w.drift.slip(w.speed)
 	if k > 0.05:
-		var back := float(w.spec["wheelbase"]) * 0.5
+		var back := w.wheel_r.position.z if w.wheel_r != null else float(w.spec["wheelbase"]) * 0.5
 		var at := w.global_transform * Vector3(0.0, 0.0, back)
-		mark(at, float(WIDTH[w.kind]) * (1.0 + absf(sin(w.drift.angle)) * 0.8), k)
+		mark(at, float(WIDTH[w.kind]) * (1.0 + absf(sin(w.drift.angle)) * 0.35), k)
 		_smoke.global_position = at + Vector3(0, 0.08, 0)
 		_player.global_position = at
 	else:

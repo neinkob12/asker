@@ -371,7 +371,9 @@ func step(delta: float) -> void:
 	# Neigung: Fliehkraft gegen Schwerkraft
 	var tilt_max := float(spec.get("tilt_max", 0.4))
 	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * float(spec.get("tilt", 0.6)), -tilt_max, tilt_max)
-	lean_target = clampf(lean_target + clampf(drift.angle * 1.6, -1.0, 1.0) * float(drift.spec["lean"]), -tilt_max - 0.12, tilt_max + 0.12)
+	if drift.active():
+		var most := lerpf(tilt_max, minf(tilt_max, 0.6), clampf(absf(drift.angle) * 3.0, 0.0, 1.0))      # im Drift aufrechter als in der tiefen Kurve
+		lean_target = clampf(lean_target + clampf(drift.angle * 1.6, -1.0, 1.0) * float(drift.spec["lean"]), -most, most)
 	lean = lerpf(lean, lean_target, clampf(delta * 6.0, 0.0, 1.0))
 	model.rotation.z = lean
 	# Bewegung

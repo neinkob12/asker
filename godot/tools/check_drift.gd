@@ -1,4 +1,5 @@
 extends SceneTree
+## `--spiel=1`: im ganzen Spiel mit den echten Tasten (aufsteigen, W und Leertaste, absteigen; Klettern bleibt aus).
 ## Handbremse der Zweiräder (Auftrag 65): Messreihe Tempo × Lenkung auf einer leeren Fläche. Driftwinkel, Bremsweg, Zeit bis zum
 ## Fangen, dieselbe Reihe bei 30, 60 und 144 Physikschritten je Sekunde; Burnout, Sturz nur bei Übertreibung, Bordstein, Fahrrad, E-Roller.
 ##   godot --headless --path godot --script tools/check_drift.gd [-- --tabelle=1]
@@ -18,6 +19,11 @@ func ok(cond: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	if "--spiel=1" in OS.get_cmdline_user_args():
+		await _in_game()
+		print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+		quit(1 if failures > 0 else 0)
+		return
 	await process_frame
 	TW = load("res://scripts/two_wheeler.gd")
 	_box(Vector3(0, -0.5, 0), Vector3(900, 1, 900))
@@ -238,3 +244,50 @@ func _special() -> void:
 	await _run(w, 1.5, func() -> void: fx.follow(w, 1.0 / 60.0, false))
 	ok(not fx._smoke.emitting, "nach dem Fangen kein Rauch mehr")
 	w.free()
+
+
+## Mit den echten Tasten im ganzen Spiel: Die Leertaste gehört auf dem Motorrad der Handbremse, nicht dem Klettern oder Springen.
+func _in_game() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://check_drift.json"
+	gs.autosave_enabled = false
+	gs.delete_save()
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"systems": "riders,climb,obstacles", "nocustomers": "1", "nopatrol": "1", "hour": "13"}
+	root.add_child(main)
+	var n := 0
+	while not main.game_ready and n < 900:
+		await physics_frame
+		n += 1
+	var r: Node = main.riding
+	var w: Node3D = null
+	for x: Node3D in r.wheelers:
+		if x.kind == "motorbike":
+			w = x
+	ok(w != null, "Motorrad am Start")
+	if w == null:
+		return
+	r.mount(w)
+	for i in 10:
+		await physics_frame
+	Input.action_press("jump")
+	Input.action_press("move_forward")
+	for i in 45:
+		await physics_frame
+	ok(r.mounted == w and w.drift.burning and r.skid._smoke.emitting, "Leertaste und W im Stand: Burnout mit Rauch")
+	ok(not main.systems["climb"].active(), "Klettern bleibt aus")
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	for i in 20:
+		await physics_frame
+	Input.action_press("jump")
+	for i in 20:
+		await physics_frame
+	r.dismount()
+	await physics_frame
+	ok(w.drift.angle == 0.0 and w.drift.hold == 0.0 and not w.input_hand, "nach dem Absteigen ist die Handbremse los")
+	Input.action_release("jump")
+	for i in 30:
+		await physics_frame
+	ok(not r.skid._smoke.emitting and not r.skid._player.playing, "danach weder Rauch noch Ton")
+	gs.delete_save()
