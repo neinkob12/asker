@@ -61,7 +61,7 @@ Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, T
 Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
 
 **Kasse:** 300 bis 1000 € je Laden und Tag (`Robbery.loot_for`, fest aus Laden und Tag, Spanne je Ladenart in `CrimeBalance.LOOT`). Wie das
-Geld auf die Theke kommt, steht unter „Der Verkäufer leert die Kasse“. Es liegt als Bündel da (`pile`), der Spieler nimmt es mit der freien Hand,
+Geld auf die Theke kommt, steht unter „Der Verkäufer leert die Kasse“. Es liegt als Haufen da (`pile`), der Spieler nimmt es mit der freien Hand,
 sobald er höchstens `TILL_PICK_RANGE` 2,5 m davor steht; nach `TILL_PILE_LIFETIME` 60 s ist es weg. Bei einem Abbruch bleibt liegen, was schon liegt.
 
 **Polizei:** Verbrechen (`CRIMES`): Schuss 60 gesehen / 45 gehört (≤ 45 m), Mord 100/70 (≤ 60 m), Überfall 100, Autodiebstahl 45,
@@ -75,22 +75,31 @@ Umkreis von 45 m als Besitzer auf den Spieler zu (`confront`).
 
 ## Der Verkäufer leert die Kasse (Auftrag 66)
 
-Zielst du auf ihn, zuckt er zusammen, reißt die Hände hoch und zittert. Er geht mit erhobenen Händen selbst zur Kasse, drückt sie auf (die Lade
-springt heraus), holt Bündel für Bündel heraus und legt sie vor dich auf die Theke. Danach nimmt er die Hände wieder hoch und duckt sich.
+Zielst du auf ihn, gerät er in Panik: Er zuckt zusammen, reißt die Hände vor das Gesicht, macht sich klein und zittert. Er hastet einmal zur Kasse,
+haut neben die Taste, trifft sie, greift mit beiden Händen in die Lade, rafft **alle Scheine auf einmal** heraus und wirft sie als wirren Haufen
+auf die Theke (zwei verliert er unterwegs). Dann schiebt er dir den Haufen hin, weicht zurück und bleibt mit den Händen vor dem Gesicht stehen, solange du
+ihn bedrohst. Steht er an der Kasse, dauert das 3 bis 4 s.
+
+**Die Angst ist aufgenommen** (`PanicPose`, `scripts/crime/panic_pose.gd`, Daten `data/angst.json`): sieben Aufnahmen von Schauspielern aus „Emotional
+body motion data“ (CC BY 4.0), gebaut mit `tools/build_panic.py`. `HandsUp` legt sie über **jeden** Bedrohten (`up` sechs Arten, `duck` eine), welche Art, steht je Person fest.
+Während der Handgriffe geht der Körper nur teilweise mit (`amount_want`), die Hände führt `HoldupAct`; `cower(s, zeit)` gibt eine Hand an die Angst zurück.
+Alle Arten nebeneinander: `film_robbery.gd --szene=angst [--art=duck] [--blick=seite]`.
 
 | Datei | Aufgabe |
 | --- | --- |
 | `scripts/crime/holdup_act.gd` (`HoldupAct`) | gemeinsames Handwerk: Handgriffe der Reihe nach (`beat`), Hände auf Bahnen zu Zielen (`reach`, Arme per IK), Rumpf beugt sich nur so weit wie nötig, Zittern, Atem, Ducken, kleine Seitschritte, Fallenlassen |
 | `scripts/crime/till_act.gd` (`TillAct`) | der Ablauf an der Kasse |
 | `scripts/crime/till_drawer.gd` (`TillDrawer`) | die Lade mit Fächern |
+| `scripts/crime/cash_heap.gd` (`CashHeap`) | die losen, geknickten Scheine: in der Lade, als Knäuel in den Händen (`clutch`), als Haufen (`spill`), verlorene (`lose`), zusammengerafft vom Spieler (`gather`) |
 | `scripts/shops/interiors/till_spot.gd` (`TillSpot`) | findet beim Bau eines Raums Kasse und freie Ablage daneben; Meta `till` am Verkäufer |
 | `scripts/hand_take.gd` (`HandTake`) | deine freie Hand nimmt ein Ding aus der Welt (`Hands.take_thing`) |
 
-* **Charakter** (fest je Person, `TillAct.temper_of`): ängstlich 42 % (schnell), ruhig 32 %, trotzig 14 % (bleibt erst stehen), Alarmdrücker 12 % (greift unter die Theke:
+* **Charakter** (fest je Person, `TillAct.temper_of`): ängstlich 42 % (schnell), ruhig 32 %, trotzig 14 % (ist erst 0,8 s starr vor Schreck), Alarmdrücker 12 % (greift unter die Theke:
   Ereignis `alarm` mit `silent`, im Laden hört man nichts).
 * **Druck:** Wegsehen lässt ihn zögern (`ROBBERY_HESITATE`), ein Warnschuss oder Schlag macht ihn schneller. Schießt die Polizei, duckt er sich und es ist vorbei.
 * **Neue Theke oder Kasse:** Steht das Kassenmodell über `ShopModels.put` da, findet `TillSpot` sie von selbst. Danach `check_robbery --nur=raeume` laufen lassen.
 * **Neuer Ablauf:** Von `HoldupAct` erben, in `beat` sagen, was geschieht. `ped.holdup` führt die Figur, solange sie bedroht ist; verlässt sie den Zustand, endet alles von selbst.
+* Schneller als `WALK_SPEED` 1,7 m/s nicht: Dazwischen (2,0 bis 2,6) mischen sich Gehen und Joggen, und die Füße rutschen (gemessen).
 * Drehen nur mit `_turn` (einmal je Bild), sonst rutschen die Füße unter 60 Bildern je Sekunde.
 
 Prüfung: `check_robbery.gd` (`--nur=raeume|ablauf|weite|strasse`, `--teil=1/3`, mit `--fixed-fps 30`, `45` und `60`): Hand höchstens 30 mm neben Lade, Geld und Theke

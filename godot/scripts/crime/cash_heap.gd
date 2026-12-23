@@ -162,7 +162,7 @@ static func add_note(st: SurfaceTool, col: Color, kind: int, xf: Transform3D) ->
 	var bend := r.randf_range(3.0, 9.0) * (1.0 if kind % 2 == 0 else -1.0) if kind > 0 else 0.6
 	var fold := r.randf_range(-0.02, 0.02)
 	var steep := r.randf_range(0.35, 0.75) if kind > 0 else 0.0
-	var wrinkle := 0.0085 if kind >= KINDS - 2 else (0.0018 if kind > 0 else 0.0003)
+	var wrinkle := 0.0048 if kind >= KINDS - 2 else (0.0018 if kind > 0 else 0.0003)
 	var shrink := 0.80 if kind >= KINDS - 2 else 1.0
 	var grid: Array[Vector3] = []
 	for j in nz + 1:
@@ -174,11 +174,11 @@ static func add_note(st: SurfaceTool, col: Color, kind: int, xf: Transform3D) ->
 	for j in nz:
 		for i in nx:
 			# Rand hell, Bild in der Mitte, Zahlenfeld dunkel: aus der Nähe ein Schein, erfunden
-			var c := col.lightened(0.16)
+			var c := col.lightened(0.08)
 			if i in [0, nx - 1] or j in [0, nz - 1]:
-				c = col.lightened(0.42)
+				c = col.lightened(0.30)
 			elif j in [6, 7, 8]:
-				c = col.lightened(0.58)
+				c = col.lightened(0.42)
 			elif j == 1 and i < 3:
 				c = col.darkened(0.42)
 			elif j in [3, 4]:

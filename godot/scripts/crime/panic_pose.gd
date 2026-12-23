@@ -22,6 +22,7 @@ var fear := 1.0
 var lean := 0.0                        # so weit beugt ihn die Angst gerade (rad)
 var _clip := {}
 var _mirror := false
+var _low := 0.12                       # tiefer als so weit über der Schulter (Anteil der Armlänge) sinken die Hände kaum
 var _t := 0.0
 var _life := 0.0
 var _from := PackedFloat32Array()
@@ -50,7 +51,8 @@ func start(mode: String, seed_value: int, fresh: bool) -> void:
 		return
 	var h := absi(hash("%d|angst" % seed_value))
 	_clip = all[h % all.size()]
-	_mirror = (h / 64) % 2 == 1
+	_low = 0.12 if mode == "up" else -0.3
+	_mirror = (h >> 6) % 2 == 1
 	_life = float(h % 97) * 0.13
 	_t = 0.0
 	amount = 1.0
@@ -125,6 +127,7 @@ func apply(sk: Skeleton3D, w: float, delta: float, legs: Callable) -> void:
 		var el := sk.get_bone_global_pose(fore).origin
 		var long := sh.distance_to(el) + el.distance_to(sk.get_bone_global_pose(hand).origin)
 		var wrist := Vector3(v[at] * m, v[at + 1] + LIFT, v[at + 2])
+		wrist.y = maxf(wrist.y, _low + 0.10 * (wrist.y - _low))     # leere Hände, gut zu sehen
 		wrist.z = maxf(wrist.z, 0.17)                        # schützt nach vorn, nie hinter dem Kopf
 		var elbow := Vector3(v[at + 3] * m, v[at + 4], v[at + 5])
 		var ph := _life * 49.0 + sg
