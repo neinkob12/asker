@@ -90,7 +90,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 2:
 		m.put("bild_%d" % ((i * 2 + v + 1) % 8), Vector3(-w * 0.5 + 0.01, 1.8, 0.75 + i * 1.85), PI * 0.5)
 	m.put("bild_%d" % ((v + 5) % 8), Vector3(w * 0.5 - 0.01, 1.8, 1.6), -PI * 0.5)
-	RoomProps.title_sign(root, b, title, Vector3(w * 0.5 - 0.05, 2.35, -0.3), accent, 2.0, -PI * 0.5)
+	RetailProps.title(root, m, title, Vector3(w * 0.5 - 0.01, 2.35, -0.3), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "holz", -PI * 0.5, 2.0)
 	# Laternen: zwei Reihen, nur drei davon mit echtem Licht
 	for i in 6:
 		var lx := lerpf(-w * 0.5 + 0.85, w * 0.5 - 1.5, (i % 3) / 2.0)
