@@ -512,7 +512,7 @@ def suesswarenstaender():
 
 def zeitungsstaender():
     """Zeitungen und Hefte in vier Stufen, 0,92 breit, 1,52 hoch, Kopf mit „Presse“."""
-    p = Shop("zeitungsstaender", ao=0.18)
+    p = Shop("zeitungswand", ao=0.18)
     p.wear = 0.67
     c = "#2c2f33"
     side = Polygon([(-0.21, 0), (0.24, 0), (0.24, 0.24), (-0.05, 1.34), (-0.21, 1.34)])
