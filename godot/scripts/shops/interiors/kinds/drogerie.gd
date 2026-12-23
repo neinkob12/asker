@@ -94,7 +94,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("lippenstifte", Vector3(mx - 0.32, desk, back + 0.26), 0.1)
 	m.put("nagellack", Vector3(mx + 0.3, desk, back + 0.27), -0.12)
 	m.put("hocker", Vector3(mx + 0.05, 0.0, back + 0.85), 0.3, {"solid": true})
-	m.put("plakat_%02d" % (6 + v), Vector3(side * (w / 2.0 - 0.75), 1.6, back))
+	m.put("plakat_%02d" % [6, 4, 11][v], Vector3(side * (w / 2.0 - 0.75), 1.6, back))
 	m.put("schild_personal", Vector3(side * (w / 2.0 - 0.75), 2.25, back))
 	m.put("uhr_0", Vector3(side * wx, 2.45, -2.9), -side * PI / 2.0)
 
