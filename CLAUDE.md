@@ -648,6 +648,8 @@ Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_p
 (auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
 Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()`). Liegende Zweiräder hebt man erst auf (`riders/bike_lift.gd`, hängt an `Riding._take`; wer jemanden sofort draufsetzen will, ruft
 `mount`). Stürze (`player_crashes` → `_tumble`) rechnen mit dem Tempo **vor** dem Aufprall (`hit_velocity`), Leute vor dem Zweirad prüft `_check_player_bike` wie beim Auto. Prüfung `check_bikes`, Filme `film_crash.gd`, `film_lift.gd`.
+**Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
+Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
 
 ## Architektur in Kürze
 

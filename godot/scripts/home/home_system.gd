@@ -848,6 +848,15 @@ func _clear_yard_cars() -> void:
 			car.queue_free()
 
 
+## Stellplätze im Hof für ein Auto, das auf dem Grundstück gespeichert war und dort nicht mehr stehen kann (`CarSpot`); für andere leer.
+func yard_spots(v: Vehicle) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if root != null and in_lot(to_local(v.global_position)):
+		for s: Vector2 in B.YARD_CARS:
+			out.append(root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s.x, HomeBuilder.GROUND, s.y)))
+	return out
+
+
 func _place_cars() -> void:
 	var list := cars
 	cars = []
@@ -860,6 +869,7 @@ func _place_cars() -> void:
 			continue
 		var xf := root.global_transform * Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p)
 		var v: Vehicle = game.spawn_vehicle(String(e["model"]), Color.from_string(String(e.get("paint", "888888")), Color.GRAY), xf)
+		CarSpot.settle(v, yard_spots(v))
 		v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 95.0)
 		v.set_meta("stolen_from", "own")
 
