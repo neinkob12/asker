@@ -221,7 +221,7 @@ static func _plain(color: Color, rough: float, glow := 0.0) -> StandardMaterial3
 
 static func _spark_mesh() -> Mesh:
 	var b := BoxMesh.new()
-	b.size = Vector3(0.012, 0.09, 0.012)
+	b.size = Vector3(0.007, 0.06, 0.007)
 	b.material = _plain(Color(1.6, 1.4, 1.0), 1.0, 1.0)
 	return b
 
