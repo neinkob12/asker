@@ -9,6 +9,28 @@ var failures := 0
 var hz := 60.0
 
 
+## Eine Bahn, wie `impact` sie sieht: ein Wagenteil, fährt geradeaus nach −Z.
+class Zug extends Node3D:
+	var speed := 8.0
+	var parts: Array = []
+	var train := {"s": 0.0, "id": 7}
+	var track: RefCounted = Gleis.new()
+
+	func _init() -> void:
+		var b := Node3D.new()
+		add_child(b)
+		parts = [{"body": b, "len": 24.0, "half_w": 1.3}]
+		add_to_group("trams")
+
+	func _physics_process(dt: float) -> void:
+		global_position.z -= speed * dt
+
+
+class Gleis extends RefCounted:
+	func dir_at(_s: float) -> Vector3:
+		return Vector3(0, 0, -1)
+
+
 func ok(cond: bool, what: String) -> void:
 	checks += 1
 	if not cond:
@@ -138,6 +160,36 @@ func _special() -> void:
 	second.pos = Vector2(80, 80)
 	await _until_up()
 	ok(is_equal_approx(lab.gs.health, after) and (lab.gs.down or lab.player.active), "danach kein weiterer Schaden")
+	# Die Bahn: im Stehen, auf dem Zweirad und im Liegen
+	for kind: String in ["", "bike", "motorbike"]:
+		var w0 = await _fresh(kind)
+		var zug := Zug.new()
+		zug.position = Vector3(0, 0, 15.0)
+		root.add_child(zug)
+		var n: int = lab.impact.stats["player_hits"]
+		for i in 60:
+			await physics_frame
+			if you.active():
+				break
+		var who := "zu Fuß" if kind == "" else kind
+		ok(you.active() and lab.riding.mounted == null, "Bahn mit 29 km/h trifft ihn %s: er fliegt" % who)
+		var h1: float = lab.gs.health
+		ok(h1 < 100.0 and int(lab.impact.stats["player_hits"]) - n <= 1, "Bahn %s: einmal Schaden (Gesundheit %.0f)" % [who, h1])
+		zug.queue_free()
+		await _until_up()
+		ok(lab.gs.down or (lab.player.active and lab.player.global_position.y > -0.1), "Bahn %s: danach steht er oder ist tot" % who)
+		if is_instance_valid(w0) and w0 != null and lab.riding.wheelers.has(w0):
+			lab.riding.release(w0)
+	await _fresh()
+	lab.traffic_vehicle("car", "klein", Vector3(0, 0, 4.5), 30.0 / 3.6)
+	await ticks(110)
+	ok(you.active() and not lab.gs.down, "er liegt im Gleis und lebt")
+	var over := Zug.new()
+	over.position = you.hips() * Vector3(1, 0, 1) + Vector3(0, 0, 18.0)
+	root.add_child(over)
+	await ticks(80)
+	ok(lab.gs.down and you.active(), "die Bahn überrollt den Liegenden: tot, er bleibt liegen")
+	over.queue_free()
 	# Tod im Flug, dann Joint
 	await _fresh("scooter")
 	lab.traffic_vehicle("car", "klein", Vector3(0, 0, 8.0), 80.0 / 3.6)
