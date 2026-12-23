@@ -135,6 +135,8 @@ static func _build_key_poses(skeleton: Skeleton3D, player: AnimationPlayer) -> D
 	var belly := rigid(base, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(90.0)), Vector3.ZERO))
 	rotate_subtree(skeleton, belly, "DEF-upper_arm.L", Vector3.UP, deg_to_rad(14.0))
 	rotate_subtree(skeleton, belly, "DEF-upper_arm.R", Vector3.UP, deg_to_rad(-14.0))
+	for foot in ["DEF-foot.L", "DEF-foot.R"]:
+		rotate_subtree(skeleton, belly, foot, Vector3.RIGHT, deg_to_rad(66.0))      # Fußrücken auf dem Boden, sonst stecken die Spitzen darin
 	keys["belly"] = to_locals(skeleton, pin_hips(skeleton, belly, LYING_HIPS_BELLY))
 	# Sitzen: Beine nach vorn gestreckt, Oberkörper aufrecht
 	var sit := base.duplicate()

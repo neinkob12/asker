@@ -627,6 +627,7 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 	var dir := Vector3(fwd.x, 0.15, fwd.z).normalized()
 	var shooter := player.global_position
 	var alive_before := not ped.dead
+	var lay := Shot.is_downed(ped)
 	var impulse := float(m.get("impulse", 3.0)) * power
 	out["kind"] = "ped"
 	out["ped"] = ped
@@ -647,18 +648,22 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 		if knocks_out:
 			ped.stay_down = true                   # bewusstlos statt aufstehen: bleibt liegen, bis das K.O. endet
 			out["stunned"] = true
+		ped.touch_point = pos
 		ped.take_hit(dir, dmg, shooter)
 		if impulse > 0.0:
 			if ped.state == Pedestrian.State.STAGGER:
 				ped.stagger_vel = Vector3(dir.x, 0.0, dir.z) * impulse
-			elif ped.state == Pedestrian.State.RAGDOLL:
+			elif ped.state == Pedestrian.State.RAGDOLL and not lay:
 				Ragdoll.push(ped.ragdoll, dir, impulse)
-	if gore != null and float(out["damage"]) > 0.0:
+	if gore != null and (float(out["damage"]) > 0.0 or lay):
 		var n := Vector3(-fwd.x, 0.1, -fwd.z).normalized()
 		Shot.bleed_on_hit(gore, ped, pos, dir, n, float(out["damage"]), bool(out["killed"]))
 	if audio != null:
 		audio.melee_hit("stab" if bleeds else "body", pos)
 	var stab := bleeds
+	if not alive_before:                          # ein Toter: keine zweite Meldung, niemand erschrickt noch einmal (Auftrag 65)
+		Events.send("melee_hit", {"target": ped, "weapon": current, "pos": pos, "damage": 0.0, "zone": zone, "killed": false, "stunned": false})
+		return
 	Events.send("crime", {"kind": String(def.get("crime", "assault")), "pos": shooter, "severity": ArmsBalance.MELEE_SEVERITY_STAB if stab else ArmsBalance.MELEE_SEVERITY})
 	if bool(out["killed"]):
 		Events.send("crime", {"kind": "kill", "pos": ped.global_position, "severity": 100})

@@ -230,6 +230,7 @@ func part_overrun() -> void:
 	await frames(4)
 	ok(ped.dead and ped.state == PedClass.State.DEAD, "Vorbereitung: er ist tot (Zustand %d)" % ped.state)
 	var p0: Vector3 = ped.global_position
+	var lay: Vector3 = ped._hips_world()
 	var car2 = car
 	car2.global_position = FLAT + Vector3(0, 0.4, p0.z - FLAT.z + 12.0)
 	car2.linear_velocity = Vector3.ZERO
@@ -242,7 +243,7 @@ func part_overrun() -> void:
 		if car2.global_position.z < p0.z - 12.0:
 			break
 	ok(int(sys.stats["overruns"]) - o1 == 2, "auch ein Toter wird von beiden Achsen überrollt (%d)" % (int(sys.stats["overruns"]) - o1))
-	ok(ped.global_position.distance_to(p0) > 0.3, "die Leiche rutscht mit (%.2f m)" % ped.global_position.distance_to(p0))
+	ok(ped._hips_world().distance_to(lay) > 0.3, "die Leiche rutscht mit (%.2f m)" % ped._hips_world().distance_to(lay))      # der Körper, nicht der Knoten: der folgt erst, wenn er wieder liegt
 	ok(ped.state == PedClass.State.DEAD and ped.health <= 0.0, "er bleibt tot, nichts wird zerstückelt (Zustand %d)" % ped.state)
 	ok("overrun" in sys._audio.played, "Ton: Überrollen (overrun) gespielt")
 	ped.queue_free()

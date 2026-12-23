@@ -528,7 +528,10 @@ func _on_trade_finished(session: TradeSession, ped: Node3D) -> void:
 
 func _on_punch_hit(target: Node3D, dir: Vector3) -> void:
 	var ped := target as Pedestrian
+	var corpse := ped.dead
 	ped.take_hit(dir, Balance.PUNCH_DAMAGE * player.fist_mult, player.global_position)
+	if corpse:                                    # ein Toter: gibt nach, aber nichts wird noch einmal gemeldet (Auftrag 65)
+		return
 	if patrol != null and not ped.has_meta("started_it"):         # wer angegriffen wird, darf sich wehren (Auftrag 63)
 		patrol.on_fight(player.global_position)
 	Events.send("punch_hit", {"target": ped, "dir": dir, "pos": player.global_position})

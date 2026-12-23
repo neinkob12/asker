@@ -386,6 +386,11 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 	var q := PhysicsRayQueryParameters3D.create(from, to, 8 | 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
+	if hit.is_empty() or not (hit["collider"] as Node).is_in_group("pedestrians"):
+		var low := Shot.lying_target(get_tree(), from, fwd, Balance.PUNCH_REACH)       # Tritt auf einen Liegenden (Auftrag 65)
+		if not low.is_empty():
+			(low["ped"] as Pedestrian).touch_point = low["pos"]
+			hit = {"collider": low["ped"]}
 	if hit.is_empty():
 		var sq := PhysicsShapeQueryParameters3D.new()
 		var sph := SphereShape3D.new()

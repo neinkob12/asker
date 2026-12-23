@@ -71,7 +71,10 @@ func shoot(ped, y: float, lateral := 0.0, dmg := 28.0) -> Dictionary:
 	var dir: Vector3 = (ped.global_position - pl.global_position)
 	dir.y = 0.0
 	dir = dir.normalized()
-	var hit_pos: Vector3 = ped.global_position + Vector3(0, y, 0) - dir * 0.2 + pl.global_transform.basis.x * lateral
+	# Seit Auftrag 65 zählt das gezeichnete Körperteil, nicht die Höhe an der Kapsel: Kopf, Brust, Oberarm oder Oberschenkel
+	var group := 4 if y > 1.5 else (11 if y < 0.8 else (8 if lateral != 0.0 else 2))
+	var hit_pos: Vector3 = ped.skeleton.global_transform * BodyHit.pose(ped.skeleton, ped.ragdoll if ped.state == PedClass.State.RAGDOLL else null)[group] \
+			* (BodyHit.hulls(ped.look)[group * BodyHit.SLICES + 1]["mid"] as Vector3)
 	var def: Dictionary = WeaponDefs.get_def("pistol").duplicate()
 	def["damage"] = dmg
 	var hit := {"collider": ped, "position": hit_pos, "normal": -dir}

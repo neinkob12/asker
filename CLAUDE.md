@@ -622,6 +622,9 @@ Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null
 Rückstoß erhöht, lässt `check_arms_all` laufen** (sonst schießt Dauerfeuer über alle Köpfe). Prüfung `check_gunfeel`, Filme `film_ego.gd` (`--sek=`, `--material=`), im Spiel `shot_gunfeel.gd`. Ein Feld des
 Sammelbilds der Gegenstände einzeln neu malen: `build_item_textures.py --nur=bildschirm`. Offen: Klänge hat niemand gehört, Bewegung nur als Bildfolge gesehen.
 Zweite Runde (Wunsch des Spielers: echt statt Spielhalle): Stoß je Waffe in `HandMotionData.SHOT` (steil hoch, ohne Nachfedern zurück), Feuer nur ein Bild lang und addiert, kein Stern, kein Zoom, wenig Kamera. **Nicht wieder aufdrehen**, `check_gunfeel` hat Obergrenzen.
+Auftrag 65, Session „Körper“ (23.12.2026, `godot/docs/impact.md` „Anfahren“, `blut.md` „Liegende und Tote“, `waffen.md` „Trefferflächen“): Schüsse, Stiche und Schläge fragen `BodyHit` (Hüllen um das gezeichnete Netz, in
+jeder Haltung), nie eine Kapsel oder feste Höhe; **nach neuen Personen-Netzen `tools/build_hit_hulls.gd` laufen lassen**. Liegende weckt `Pedestrian.wake_body`/`stir`. Anfahren rechnet ein unsichtbarer Stoßkörper in Wagenform
+(`impact_plate.gd`, Ebene 64), nicht ein fester Schubs. Prüfungen `check_body_hits`, `check_koerper` (`--fixed-fps 60`, `--nur=wurf|liegen`), Filme `film_koerper.gd` (`--mode=auto|rollen|schuss|treppe|flaechen`). Offen: nur Bildfolgen gesehen.
 
 ## Architektur in Kürze
 
