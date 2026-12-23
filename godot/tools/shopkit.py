@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+import re
 import urllib.request
 import zlib
 
@@ -152,6 +153,12 @@ def _relief(h, k):
 
 
 def _array_import(path, rows, high=True):
+    if os.path.exists(path + ".import"):                                # mehr Bildreihen: Angabe nachziehen, sonst liegen alle Bilder falsch
+        text = open(path + ".import").read()
+        new = re.sub(r"slices/vertical=\d+", f"slices/vertical={rows}", text)
+        if new != text:
+            with open(path + ".import", "w") as f:
+                f.write(new)
     if not os.path.exists(path + ".import"):
         with open(path + ".import", "w") as f:
             f.write("[remap]\n\nimporter=\"2d_array_texture\"\ntype=\"CompressedTexture2DArray\"\n\n[params]\n\ncompress/mode=2\n"
