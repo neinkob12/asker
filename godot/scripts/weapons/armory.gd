@@ -50,6 +50,7 @@ var trigger_override := false      # Prüfskripte: der Abzug bleibt gedrückt (D
 var _event_gate := -10.0           # Dauerfeuer meldet Schüsse nur alle `AUTO_EVENT_INTERVAL` Sekunden
 var _shot_clock := -10.0           # Zeitpunkt des letzten Schusses (die Streuung klingt erst danach ab)
 var phone_open := false            # Auftrag 56: das Handy ist auf, Ziffern und Q gehören ihm
+var knife: KnifeWork                # Auftrag 66: Stechen, Zielen und Werfen mit dem Messer
 var _gate_weapon := ""             # …und nur für dieselbe Waffe (ein Wechsel meldet den ersten Schuss sofort)
 
 
@@ -61,6 +62,10 @@ func setup(g: Node, p: Player, h: Hands) -> void:
 	player = p
 	hands = h
 	rng.seed = CrimeBalance.WEAPON_SEED
+	knife = KnifeWork.new()
+	knife.name = "Messer"
+	add_child(knife)
+	knife.setup(self)
 
 
 func reset() -> void:
@@ -82,6 +87,8 @@ func reset() -> void:
 	_charge = 0.0
 	_bleeders.clear()
 	_later.clear()
+	if knife != null:
+		knife.reset()
 	_gate_weapon = ""
 	rng.seed = CrimeBalance.WEAPON_SEED
 
@@ -204,6 +211,7 @@ func draw(id := "") -> bool:
 	var def := current_def()
 	player.weapon_drawn = WeaponDefs.is_ranged(id)
 	player.melee_drawn = WeaponDefs.is_melee(id)
+	player.throw_drawn = id == WeaponDefs.KNIFE and KnifeBalance.THROW_ENABLED
 	player.fist_mult = WeaponDefs.fist_mult(id)
 	player.aim_fov = float(def.get("aim_fov", Player.BASE_FOV))
 	_show_in_hands(id)
@@ -223,6 +231,7 @@ func holster() -> void:
 	current = WeaponDefs.FISTS
 	player.weapon_drawn = false
 	player.melee_drawn = false
+	player.throw_drawn = false
 	player.fist_mult = 1.0
 	player.aiming = false
 	_show_in_hands("")
@@ -281,6 +290,8 @@ func _show_in_hands(id: String) -> void:
 
 
 func _cancel_actions() -> void:
+	if knife != null:
+		knife.cancel()
 	reload_left = 0.0
 	bloom = 0.0
 	_abort_charge()
@@ -527,6 +538,14 @@ func wear_down(id: String) -> bool:
 	return true
 
 
+## Die Waffe ist weg (geworfen). Die leere Hand schwingt noch aus, danach ruft `KnifeWork` `holster`.
+func lose(id: String) -> void:
+	owned.erase(id)
+	wear.erase(id)
+	if last_used == id:
+		last_used = _first_owned() if _first_owned() != "" else WeaponDefs.PISTOL
+
+
 func melee_state() -> String:
 	return _melee_state
 
@@ -548,6 +567,10 @@ func try_melee(charge := 0.0, instant := false, dir_override := Vector3.ZERO) ->
 	_melee_state = "swing"
 	_strike_left = float(m.get("windup", 0.2))
 	cooldown = float(m.get("cooldown", 0.6))
+	if not instant and current == WeaponDefs.KNIFE and knife.begin_stab():
+		_strike_left = HandStab.HIT                 # nah genug an jemandem: ein Stich in die Stelle, auf die man schaut
+		cooldown = HandStab.AGAIN + 0.02
+		return {}
 	_swing_effects(m)
 	if instant:
 		_melee_state = ""
@@ -620,7 +643,7 @@ func resolve_melee(charge := 0.0, dir_override := Vector3.ZERO) -> Dictionary:
 	return out
 
 
-func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary, power: float, fwd: Vector3) -> void:
+func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary, power: float, fwd: Vector3, quiet := false) -> void:
 	var ped: Pedestrian = tgt["ped"]
 	var pos: Vector3 = tgt["pos"]
 	var zone := ped.zone_of(pos)
@@ -657,7 +680,10 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 				Ragdoll.push(ped.ragdoll, dir, impulse)
 	if gore != null and (float(out["damage"]) > 0.0 or lay):
 		var n := Vector3(-fwd.x, 0.1, -fwd.z).normalized()
-		Shot.bleed_on_hit(gore, ped, pos, dir, n, float(out["damage"]), bool(out["killed"]))
+		if bool(out.get("stab", false)):
+			knife.bleed(ped, pos, n, bool(out["killed"]))          # die Klinge steckt: wenig, es läuft herunter statt zu spritzen
+		else:
+			Shot.bleed_on_hit(gore, ped, pos, dir, n, float(out["damage"]), bool(out["killed"]))
 	if audio != null:
 		audio.melee_hit("stab" if bleeds else "body", pos)
 	var stab := bleeds
@@ -669,7 +695,10 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 		Events.send("crime", {"kind": "kill", "pos": ped.global_position, "severity": 100})
 	Events.send("melee_hit", {"target": ped, "weapon": current, "pos": pos, "damage": out["damage"], "zone": zone, "killed": out["killed"], "stunned": out["stunned"]})
 	if ArmsBalance.MELEE_PANIC_ENABLED:
-		_scare_witnesses(ped, shooter, float(m.get("witness_radius", 0.0)))
+		if quiet:
+			knife.scare_quiet(ped, shooter)
+		else:
+			_scare_witnesses(ped, shooter, float(m.get("witness_radius", 0.0)))
 
 
 ## Zeugen eines Nahkampftreffers (kein Knall, aber man sieht es): Passanten im Umkreis rennen weg, je weiter, desto später.
@@ -780,8 +809,10 @@ func _physics_process(delta: float) -> void:
 		if _strike_left <= 0.0:
 			_melee_state = ""
 			if melee_drawn():
-				var out := resolve_melee(_strike_charge)
-				if String(out.get("kind", "none")) != "none":
+				var out := resolve_melee(_strike_charge) if not knife.stabbing else knife.resolve_stab()
+				if knife.stabbing:
+					knife.stabbing = false
+				elif String(out.get("kind", "none")) != "none":
 					if hands.has_method("swing_landed"):
 						hands.call("swing_landed", float(out.get("power", 1.0)))      # Auftrag 56: Halt und Rückprall im Trefferbild
 					wear_down(current)
@@ -817,6 +848,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _melee_input(delta: float, captured: bool) -> void:
+	if knife.input(captured):
+		return
 	if not captured:
 		_abort_charge()
 		return
@@ -860,10 +893,11 @@ func save() -> Dictionary:
 	var a := {}
 	for id in ammo:
 		a[id] = {"mag": int(ammo[id]["mag"])}
-	return {"owned": owned.keys(), "ammo": a, "reserves": reserves.duplicate(), "last": last_used, "wear": wear.duplicate()}
+	return {"owned": owned.keys(), "ammo": a, "reserves": reserves.duplicate(), "last": last_used, "wear": wear.duplicate(), "knives": knife.save()}
 
 
 func load_data(d: Dictionary) -> void:
+	knife.load_data(d.get("knives", []))
 	owned.clear()
 	ammo.clear()
 	reserves.clear()

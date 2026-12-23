@@ -173,7 +173,7 @@ const WEAPONS := {
 	"bat": {"reach": 0.66, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "bat_r", "l": "bat_l"},
 	"knife": {"reach": 0.64, "scale": 1.25, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
-		"r": "knife_r"},
+		"r": "knife_r", "r_stab": "knife_stab_r"},
 	"crowbar": {"reach": 0.78, "scale": 1.1, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
 		"r": "crowbar_r"},
 	"plank": {"reach": 0.68, "scale": 1.0, "kick_deg": 0.0, "slide_back": 0.0, "eject": "", "ads_y": 0.0, "reload": "",
@@ -226,6 +226,8 @@ const GRIPS := {
 	"bat_l": {"hand": 0, "axis": Vector3(0, -1, 0), "side": Vector3(-1, 0, 0), "lean": 30.0, "palm": Vector3(0.064, -0.042, -0.075), "at": Vector3(0, 0.028, 0),
 		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.072, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
 	"knife_r": {"x": Vector3(0, -0.94, -0.342), "z": Vector3(-0.2, -0.342, 0.92), "palm": Vector3(-0.064, -0.044, -0.075), "at": Vector3(0, 0.076, 0),
+		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.076, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"knife_stab_r": {"x": Vector3(0, -0.64, -0.77), "z": Vector3(-0.2, -0.77, 0.6), "palm": Vector3(-0.064, -0.044, -0.075), "at": Vector3(0, 0.072, 0),      # Stich: Klinge in Verlängerung des Unterarms
 		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.076, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
 	"crowbar_r": {"x": Vector3(0, -0.94, -0.342), "z": Vector3(-0.2, -0.342, 0.92), "palm": Vector3(-0.064, -0.043, -0.075), "at": Vector3(0, 0.07, 0),
 		"thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.04, -0.074, -0.085), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},

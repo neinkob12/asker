@@ -151,6 +151,7 @@ var _shock_v := Vector3.ZERO
 var _cam_v := Vector3.ZERO
 var _cam_shock := Vector3.ZERO
 var _cam_shock_v := Vector3.ZERO
+var stab := HandStab.new(self)       # Auftrag 66: Stechen und Werfen mit dem Messer
 var _cam_follow := Vector3.ZERO
 var _cam_p := Vector3.ZERO
 var _cam_pv := Vector3.ZERO
@@ -168,7 +169,7 @@ var free_view := false               # Bildskripte stellen Maßstab und Drehung 
 var sway_rot := Vector3.ZERO         # Nachlaufen der Hände beim Umsehen (Grad)
 var _sway_v := Vector3.ZERO
 ## Griffe einer Waffe in `HandsBalance.WEAPONS`: Schlüssel, Hand
-const GRIP_KEYS := [["r", 1], ["l", 0], ["l_reload", 0], ["l_mag", 0], ["l_rack", 0], ["l_open", 0], ["l_eject", 0], ["l_load", 0], ["l_shell", 0]]
+const GRIP_KEYS := [["r", 1], ["r_stab", 1], ["l", 0], ["l_reload", 0], ["l_mag", 0], ["l_rack", 0], ["l_open", 0], ["l_eject", 0], ["l_load", 0], ["l_shell", 0]]
 const CYL_HOME := Vector3(0, 0.0725, -0.07)      # Trommel im Rahmen (Raum der Waffe)
 const GRAB_SEEN := 0.45              # Anteil des Griffs in die Tasche, ab dem das neue Ding in der Hand zu sehen ist
 var motion: HandMotion               # neue Bewegung (Auftrag 59, `--anim=neu`), null = wie bisher
@@ -997,6 +998,8 @@ func _remove_weapon() -> void:
 	_parts.clear()
 	_marks.clear()
 	_wp = {}
+	stab.cancel()
+	stab.gone = false
 	var cut_swing := swing_t >= 0.0
 	var cut_kind := swing_kind
 	weapon_id = ""
@@ -1221,6 +1224,9 @@ func set_reload(progress: float) -> void:
 func swing(_kind := "") -> float:
 	if weapon_id == "" or weapon_hold == "pistol" or weapon_hold == "two_hand" or (swing_t >= 0.0 and swing_t < HandsBalance.SWING_AGAIN):
 		return 0.0
+	if stab.throw_t >= 0.0:
+		return 0.0
+	stab.t = -1.0
 	if swing_t >= 0.0:
 		_cancel_swing()                   # der Nachschwung ist fast vorbei: Der nächste Hieb setzt dort an
 	# die Bewegung gehört zur Waffe in der Hand: eine andere `kind` ändert daran nichts, das Signal meldet die wirkliche Art
@@ -1234,8 +1240,7 @@ func swing(_kind := "") -> float:
 	_swing_emit = false
 	_stop_left = 0.0
 	# Der Hieb beginnt dort, wo die Waffe gerade im Bild ist (Ruhe, halb ausgeholt, noch im Nachschwung)
-	var hand := Transform3D(_arm_basis(cur_r[1]), cur_p[1])
-	_swing_from = hand * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+	_swing_from = weapon_now()
 	if motion != null:
 		motion.swing_start(k)
 	return float((HandsBalance.SWING_TIMES as Dictionary)[k])
@@ -1783,6 +1788,7 @@ func _swing_hit_at() -> float:
 
 
 func _step_swing(delta: float) -> void:
+	stab.step(delta)
 	if swing_t < 0.0:
 		return
 	if _stop_left > 0.0:
@@ -1959,13 +1965,37 @@ static func _key_pose(keys: Array, t: float) -> Dictionary:
 ## Lage der Waffe im Raum der rechten Hand: Kehrwert des Griffs (`HandsBalance.GRIPS`), dazu der Maßstab der Waffe.
 func _mount_xf() -> Transform3D:
 	var s := float(_wp.get("scale", 1.0))
-	var inv := _hand_in_item(String(_wp.get("r", "")), s).affine_inverse()
+	var inv := _hold_r().affine_inverse()
 	return Transform3D(inv.basis.scaled(Vector3.ONE * s), inv.origin)
 
 
 ## Lage der Waffe im Raum der Hände (ohne Maßstab), von der Waffe aus gedacht: Hüfte oder Visier, Rückstoß, Nachladen, Hieb,
 ## Ziehen und Wandschutz. Die Hände ergeben sich daraus über ihre Griffe (`_weapon_pose`).
 func _weapon_frame() -> Transform3D:
+	var w := _weapon_base()
+	return stab.frame(w) if stab.active() or stab.raise > 0.0 else w
+
+
+## Wo die Waffe gerade gezeichnet ist (Raum der Hände, ohne Maßstab): von hier setzt die nächste Bewegung an.
+func weapon_now() -> Transform3D:
+	return Transform3D(_arm_basis(cur_r[1]), cur_p[1]) * _hold_r().affine_inverse()
+
+
+## Rechte Hand im Raum der Waffe. Beim Stich dreht sich das Messer in der Hand nach vorn, bis die Klinge den Unterarm verlängert.
+func _hold_r() -> Transform3D:
+	var s := float(_wp.get("scale", 1.0))
+	var a := _hand_in_item(String(_wp.get("r", "")), s)
+	if stab.sabre <= 0.0 or not _wp.has("r_stab"):
+		return a
+	return HandStab._mix(a, _hand_in_item(String(_wp["r_stab"]), s), stab.sabre)
+
+
+## Spitze der Waffe im Raum der Waffe (m, mit Maßstab).
+func weapon_tip() -> Vector3:
+	return (_marks.get("Muzzle", Vector3(0, 0.268, 0)) as Vector3) * float(_wp.get("scale", 1.0))
+
+
+func _weapon_base() -> Transform3D:
 	var wp := _wp
 	var dr := 1.0 - _draw_cur
 	var eased := dr * dr * (3.0 - 2.0 * dr)
@@ -2055,7 +2085,12 @@ func _weapon_pose(i: int) -> Dictionary:
 	var wp := _wp
 	var w := _weapon_frame()
 	if i == 1:
-		return _hand_at(w, String(wp.get("r", "")), 1)
+		if stab.sabre <= 0.0 and not stab.gone:
+			return _hand_at(w, String(wp.get("r", "")), 1)
+		var h := w * _hold_r()
+		var key := String(wp.get("r_stab" if stab.sabre > 0.5 else "r", ""))
+		var j := _grip_of(key, 1) if not stab.gone else HandGrip.from_curl(PackedFloat32Array([0.32, 0.38, 0.42, 0.46, 0.25]))       # geworfen: Die Hand ist offen
+		return {"p": h.origin, "r": _euler_deg(h.basis), "f": PackedFloat32Array([0.9, 0.9, 0.9, 0.9, 0.6]), "s": 0.0, "j": j, "ik": 1.0, "g": key}
 	# die freie Linke: unter dem Bild, beim Messer als lockere Deckung; sie weicht beim Ziehen und vor der Wand mit
 	var dr := 1.0 - _draw_cur
 	var eased := dr * dr * (3.0 - 2.0 * dr)
@@ -2188,7 +2223,7 @@ func _place(i: int, pose: Dictionary, delta: float) -> void:
 
 
 func _blend(delta: float) -> void:
-	var swinging := swing_t >= 0.0
+	var swinging := swing_t >= 0.0 or stab.active()
 	var armed := mode == Mode.GUN and weapon_id != ""
 	var rate := HandsBalance.BLEND_RATE
 	if mode == Mode.BLOCK:
@@ -2468,7 +2503,7 @@ static func _tube_mesh(thick: float, segs: int) -> ArrayMesh:
 ## Waffe: Lage in der Hand und bewegliche Teile (Schlitten/Verschluss, Hammer, Trommel, Pumpe, Magazin).
 ## Waffe im Raum der Hände, so wie sie gerade in der rechten Hand liegt (ohne Maßstab).
 func _held_xf() -> Transform3D:
-	return Transform3D(arms[1].basis.orthonormalized(), arms[1].position) * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+	return Transform3D(arms[1].basis.orthonormalized(), arms[1].position) * _hold_r().affine_inverse()
 
 
 func _apply_weapon_pose() -> void:
@@ -2476,7 +2511,7 @@ func _apply_weapon_pose() -> void:
 		return
 	var xf := _mount_xf()
 	weapon_mount.transform = xf
-	weapon_node.visible = mode == Mode.GUN and (gun_drawn or _holstering)
+	weapon_node.visible = mode == Mode.GUN and (gun_drawn or _holstering) and not stab.gone
 	if _moves_new():
 		weapon_node.visible = weapon_node.visible and _draw_cur > 0.12       # erst greifen, dann ziehen
 	var back := float(_wp.get("slide_back", 0.0))

@@ -69,6 +69,7 @@ var load_look := 1.0
 var load_sprint := true
 var load_guard := 0.0
 var load_guard_hit := Callable()
+var throw_drawn := false     # Auftrag 66: Messer in der Hand, die rechte Maustaste zielt zum Werfen statt zu decken
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var ride: Object = null       # Auftrag 56: `TransitRide`, solange der Spieler in Bahn oder Bus mitfährt
@@ -216,8 +217,8 @@ func _physics_process(delta: float) -> void:
 	# Fäuste (mit gezogener Waffe: rechte Maustaste zielt, linke schießt `Armory`)
 	punch_cooldown -= delta
 	var block_held := acting and Input.is_action_pressed("block") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	blocking = block_held and not weapon_drawn
-	aiming = block_held and weapon_drawn
+	blocking = block_held and not weapon_drawn and not throw_drawn
+	aiming = block_held and (weapon_drawn or throw_drawn)
 	if acting and not weapon_drawn and not melee_drawn and not attack_hooked and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
