@@ -203,6 +203,7 @@ var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Po
 var hands_layer: HandsUp
 var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
 var steps := PedSteps.new()             # Loslaufen, Anhalten, Drehen aus Aufnahmen (Auftrag 59)
+var climber: Object = null              # führt die Figur über ein Hindernis (System `climb`, `ClimbPeople.drive`)
 var foot_lock: PedFeet                       # hält die Füße am Boden (nur nah)
 var tripped := false                    # gestolpert und gefallen: steht sicher auf und rennt weiter
 var figure_life: Node                   # PersonLife (Auftrag 55, Strang figures): Haltung, Augen, Begegnungen
@@ -404,7 +405,7 @@ func _physics_process(delta: float) -> void:
 	state_time += delta
 	if detail < 2:
 		_footsteps()
-	match state:
+	match state if climber == null or not climber.drive(self, delta) else -1:      # -1: klettert gerade (`ClimbPeople`)
 		State.PAUSE:
 			_do_pause(delta)
 		State.WANDER:
@@ -490,8 +491,13 @@ func _physics_process(delta: float) -> void:
 ## würden mitgeschleift. Das Modell bleibt deshalb bis zum nächsten Bild dort, wo seine Haltung gerechnet wurde (höchstens ein paar cm).
 func _hold_model(fresh: bool) -> void:
 	if _lag != Vector3.ZERO:
-		if model.position.is_equal_approx(_lag_at):        # sonst hat inzwischen jemand das Modell selbst gesetzt
-			model.position -= _lag
+		# Sonst hat inzwischen jemand das Modell selbst gesetzt. Die Höhe zählt für sich: Das Hinken stellt sie auf 0, und der Rest
+		# des Versatzes blieb dann für immer stehen (auf Treppen und beim Klettern lief das Modell seinem Körper davon).
+		if is_equal_approx(model.position.x, _lag_at.x) and is_equal_approx(model.position.z, _lag_at.z):
+			model.position.x -= _lag.x
+			model.position.z -= _lag.z
+		if is_equal_approx(model.position.y, _lag_at.y):
+			model.position.y -= _lag.y
 		_lag = Vector3.ZERO
 	if fresh:
 		_vis_pos = global_position

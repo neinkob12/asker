@@ -3,7 +3,7 @@ extends "res://tools/film_climb.gd"
 ##   godot --headless --fixed-fps 60 --path godot --script tools/check_climb.gd -- --nur=raum      (auch mit --fixed-fps 30 und 45)
 ##   godot --headless --fixed-fps 60 --path godot --script tools/check_climb.gd -- --nur=grenzen
 ##   godot --headless --fixed-fps 60 --path godot --script tools/check_climb.gd -- --nur=welt       (ganze Stadt: Bahnsteige, Autos, Häuser)
-##   … --nur=leute                                                                                (Verfolger und Fliehende, falls vorhanden)
+## Kletternde Verfolger und Fliehende prüft `check_climb_people.gd`.
 ## raum: jede Art mit echten Tasten; Kamera ohne Sprung und nie im Hindernis, Hände bleiben auf der Kante, Tempo beim Drüberschwingen.
 ## grenzen: zu hoch, kein Platz oben, Dach, bewegt sich, verschwindet, Treffer, Weg versperrt, schwere und leichte Dinge.
 

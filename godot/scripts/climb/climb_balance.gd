@@ -45,6 +45,21 @@ const NOD_UP := 11.0                      # beim Hängen schaut man zur Kante hi
 const NOD_VAULT := 18.0                   # beim Drüberschwingen kürzer, dafür mehr
 const NOD := 19.0                         # höchstens so weit nickt der Blick zu den Händen
 const LOOK_DOWN := {"vault": 34.0, "mantle": 32.0, "high": 26.0}      # dorthin geht der Blick (wer schon hinunterschaut, nickt weniger)
+const LOOK_LOW := 8.0                     # Grad: so viel tiefer bei ganz niedrigen Kanten (Bahnsteig)
 const ROLL := {"vault": 5.5, "mantle": 2.2, "high": 2.6}
 const HINT := "Leertaste vor Mauern, Autos und Geländern: klettern"
 const HELP := "Leertaste   vor einem Hindernis: drüberschwingen, hochdrücken, hochziehen (auch im Sprung)"
+
+# --- Verfolger und Fliehende (`ClimbPeople`) ---
+const PEOPLE := true
+const PEOPLE_MAX := 4                       # so viele klettern höchstens gleichzeitig
+const PEOPLE_MAX_HEIGHT := 1.5              # m: höher klettern sie nicht (niedrige und mittlere Hindernisse)
+const PEOPLE_EVERY := 0.3                   # s: so oft schaut jemand in Eile, ob es geradeaus kürzer geht
+const PEOPLE_AHEAD := 5.0                   # m: so weit voraus
+const PEOPLE_HURRY := 2.8                   # m/s: Wer langsamer geht, klettert nicht
+const PEOPLE_COST := 2.5                    # m: So viel länger muss der Weg außen herum sein
+const PEOPLE_JUMP := 0.06                   # s: so früh vor dem Punkt geht es los
+const PEOPLE_GO := 0.92                     # Anteil der Bewegung, ab dem er oben schon weiterläuft
+const PEOPLE_GO_SPEED := 1.4                # m/s dabei
+const PEOPLE_PULL := 0.22                   # m: so weit geht der Körper höchstens zur Hand hin
+const PEOPLE_VAULT_SLOW := 1.5               # so viel länger als beim Spieler dauert das Drüberschwingen

@@ -45,6 +45,9 @@ func setup(g: Node) -> void:
 		return
 	player.climb = self
 	Controls.add_help(B.HELP)
+	npcs = ClimbPeople.new()
+	npcs.setup(g)
+	add_child(npcs)
 	var cfg := ConfigFile.new()
 	_hint_seen = cfg.load(FILE) == OK and bool(cfg.get_value("klettern", "hinweis", false))
 
@@ -462,9 +465,11 @@ func after_camera(camera: Camera3D) -> void:
 			camera.rotation.z += _roll
 		return
 	var g := HandMotion.amount()
-	var want := -float(B.LOOK_DOWN[path.kind])
+	# je niedriger die Kante, desto weiter unten liegen die Hände
+	var low := B.LOOK_LOW * clampf((0.95 - float(path.plan["height"])) / 0.35, 0.0, 1.0) if path.kind == "mantle" else 0.0
+	var want := -float(B.LOOK_DOWN[path.kind]) - low
 	var k := path.nod_at(u)
-	var most: float = B.NOD_VAULT if path.kind == "vault" else B.NOD
+	var most: float = B.NOD_VAULT if path.kind == "vault" else B.NOD + low
 	var nod := clampf(want - rad_to_deg(player.pitch), -most, 0.0) * maxf(k, 0.0)
 	nod += clampf(B.NOD_UP - rad_to_deg(player.pitch), 0.0, B.NOD_UP) * maxf(-k, 0.0)
 	var side := -1.0 if path.lead == 0 else 1.0
