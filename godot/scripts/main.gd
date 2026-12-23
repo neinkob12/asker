@@ -850,7 +850,17 @@ func exit_vehicle() -> void:
 	var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0, 1, 0), pos + Vector3(0, 1, 0), 1)
 	if not space.intersect_ray(q).is_empty():
 		pos = v.global_transform * right
-	player.global_position = pos + Vector3(0, 0.3, 0)
+	pos += Vector3(0, 0.3, 0)
+	# Auftrag 63: gleich auf den Boden. Vorher fiel er einen halben Meter, und die Kamera sackte beim Aufkommen ein
+	var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos + Vector3(0, -1.2, 0), 1)
+	down.exclude = [v.get_rid()]
+	var ground := space.intersect_ray(down)
+	if not ground.is_empty():
+		pos.y = float(ground["position"].y) + 0.02
+		player.was_on_floor = true
+		player.landing_dip = 0.0
+		player.landing_vel = 0.0
+	player.global_position = pos
 	player.rotation.y = v.rotation.y
 	player.set_active(true)
 	Events.send("vehicle_exited", {"vehicle": v, "pos": player.global_position})

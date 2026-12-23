@@ -213,3 +213,28 @@ steht, wartet niemand mehr. Rettungsgasse, Gegenspur, Gleise, Zurücksetzen und 
 
 Grenzen: In engen Straßen mit Gegenverkehr und auf der Bonner Straße stehen Streifen weiter oft (um 50 % bei Stern 3 und 5); sperrt das Auto des
 Spielers eine schmale Straße, ist sie wirklich zu. Wie die Sirenen klingen, hat niemand gehört, nur gemessen.
+
+## Im Bus und in der Bahn (Auftrag 63, Thema 6)
+
+Vorher liefen die Beamten auf den Wagen zu, stellten sich mit Abstand davor und zielten; der Bus stand in der Prüfung 87 s vor 14 Beamten. Kamen sie nah
+genug, gab es eine Festnahme durch die Wagenwand. Jetzt führt `scripts/wanted/ride_stop.gd` (Knoten „Fahrgast“, `patrol.cabin`) die Beamten, solange der
+Spieler an Bord ist:
+
+- **Sie wissen es**, wenn dich in den letzten 3 s vor dem Einsteigen jemand gesehen hat, wenn ein Beamter dich aus höchstens 8 m durch die Scheibe erkennt
+  (1,2 s freier Blick) oder wenn der Wagen vor einer Straßensperre steht. Eine Meldung sagt dir das. Der Bus hält an der nächsten geraden Stelle, die Bahn am
+  nächsten Bahnsteig, aber erst, wenn Beamte in der Nähe sind. Die Türen gehen auf, zwei Beamte steigen durch eine Tür ein, die übrigen warten neben den
+  Türen. Greifen sie zu, hast du noch gut eine Sekunde; dann führen sie dich hinaus und nehmen dich fest. Durch eine andere Tür kannst du fliehen.
+- **Sie wissen es nicht:** Sie suchen dort, wo du zuletzt gesehen wurdest. Wer im Fahrschlauch steht (30 m vor dem Wagen), geht auf den Gehweg. Ein
+  Einsatzwagen im Weg sammelt nach 4 s Stillstand seine Leute ein und fährt spätestens nach 12 s weg.
+- **Nie endlos:** Steigt 13 s lang niemand ein, fährt der Wagen weiter (nächster Versuch frühestens nach 25 s), höchstens 45 s Halt insgesamt. Ohne Beamte in
+  der Nähe haben sie den Wagen nach 60 s verloren.
+
+Durch die Wagenwand gibt es keine Festnahme und keine Schüsse mehr. Beamte im Wagen sind dieselben Figuren; ihre Physik ruht so lange, `ride_stop` setzt sie in
+den Koordinaten des Gangs und nimmt sie aus der Gruppe `pedestrians` (sonst bremst der Bus vor den Leuten, die in ihm stehen). Werte: `RIDE_*` in
+`wanted_balance.gd`, `RIDE_STOP_ENABLED := false` stellt den alten Stand her. Im Verkehr gibt es dafür `TrafficVeh.stop_order` und `extra_stop` (Halt außer der
+Reihe, zählt nicht als Haltestelle). Prüfung: `tools/check_police_bus.gd` (`--nur=unwissend,imweg,sperre,bus,flucht,bahn,bahnflucht,allein`), Bilder
+`tools/film_police_bus.gd`.
+
+**Linie des Einsatzzugs:** Sie stand manchmal krumm (`check_emergency` schwankte). Ursachen: ein Passant auf dem Platz oder Auslagen vor einem Laden, die nicht im
+Wegenetz stehen; der Beamte wartete daneben. Jetzt weicht die Linie versperrten Stellen aus (`TEAM_LINE_FREE`), der Erste geht auf den hintersten Platz, Passanten
+werden weggeschickt, und wer trotzdem hängt, bleibt dort stehen. `tools/measure_line.gd` misst das an 200 Orten der Karte.

@@ -70,7 +70,8 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
 | `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
 | `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
-| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted`, `check_chase`, `check_emergency` |
+| `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted`, `check_chase`, `check_emergency`, `check_police_bus` |
+| `brawl` | `scripts/brawl/` | Schlägerei: Umstehende mischen sich ein, Leute suchen Streit (der Kampf selbst steckt in `pedestrian.gd`) | `docs/schlaegerei.md` | `check_brawl` |
 | `deal` | `scripts/deal/` | Handel: acht Sorten, sechs Lieferanten, Verhandeln, Handy mit Bestellungen, Ecken mit eigenem Preis, Ablagen, kleine Aufträge, Lager-Schnittstelle | `docs/handel.md` | `check_deal` |
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
