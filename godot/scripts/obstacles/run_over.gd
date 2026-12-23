@@ -402,10 +402,16 @@ func _traffic() -> void:
 			var q: float = off.cross(v.dir)
 			if absf(l) > v.hl + 0.4 + v.speed * 0.1 or absf(q) > v.hw + 0.25:
 				continue
-			if n is TwoWheeler:
-				ob._loosen_own(n)                    # liegt fest auf der Straße: wird Körper, beim nächsten Takt trifft ihn der Wagen
-				break
 			var b := n as RigidBody3D
+			if n is TwoWheeler:
+				if absf(v.speed) < B.WRECK_SPEED:
+					break                            # er rollt noch aus oder steht davor
+				var had: int = ob.loose.size()
+				ob._loosen_own(n)                    # lag fest auf der Straße: wird Körper und gleich getroffen
+				if ob.loose.size() <= had:
+					break
+				b = ob.loose[-1]["bike"]
+				l = maxf(absf(l), v.hl) * signf(v.speed)
 			var vel := Vector3(v.dir.x, 0, v.dir.y) * float(v.speed)
 			if absf(l) < v.hl - 0.4:
 				_under(b)

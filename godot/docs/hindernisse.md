@@ -1,7 +1,7 @@
 # Hindernisse (Auftrag 63, System `obstacles`)
 
 Nichts am Straßenrand ist Luft: Abgestellte Räder, E-Roller und Mopeds lassen sich klauen und fahren, vor dem Auto fallen sie um und fliegen weg,
-Laternen halten ein langsames Auto auf und brechen bei hohem Tempo ab, und Leute gehen um alles herum.
+Leichtes geht unter dem Auto kaputt und hält es nie auf, Laternen und Schilder verbiegen, knicken oder reißen je nach Tempo, und Leute gehen um alles herum.
 
 `-- --obstacles=0` schaltet das System ab.
 
@@ -11,13 +11,13 @@ Ebenen: 1 = feste Welt, 32 = bewegliche Gegenstände, 128 = Festes aus dem Klein
 
 | Ding | Ebene | Auto des Spielers | Spieler, Rad | Leute |
 |---|---|---|---|---|
-| Laterne | 1 | hält bis 32 km/h auf, darüber bricht sie ab | fest | gehen herum |
-| Abfalleimer | 1 | bricht ab 20 km/h | fest | gehen herum |
-| Briefkasten | 1 | bricht ab 29 km/h | fest | gehen herum |
-| Straßenschild | 1 (vorher ohne Körper) | knickt ab 18 km/h | fest | gehen herum |
+| Laterne | 1 | unter 32 km/h Delle und schief, darüber Knick, schnell reißt sie ab | fest | gehen herum |
+| Abfalleimer | 1 | knickt, schnell reißt er ab, Müll fällt heraus | fest | gehen herum |
+| Briefkasten | 1 | Delle, Knick oder Abriss, Briefe fallen heraus | fest | gehen herum |
+| Straßenschild | 1 (vorher ohne Körper) | knickt immer, schnell reißt es ab | fest | gehen herum |
 | Poller, Bank, Fahrradbügel, Hydrant, Schaltkasten, Glascontainer, Baum | 1 | immer fest | fest | gehen herum |
 | Mülltonne, Blumenkübel | 32 | werden weggestoßen | verschiebbar | gehen herum |
-| Fahrrad, E-Roller, Moped am Rand | 32 + 128 | fallen um und fliegen weg | fest, mit **E** zu klauen | gehen herum |
+| Fahrrad, E-Roller, Moped am Rand | 32 + 128 | gehen kaputt und werden überrollt | fest, mit **E** zu klauen | gehen herum |
 | Container, Absperrgitter, Sofa, Regal, Einkaufswagen und ähnliches | 32 + 128 | werden weggestoßen | fest | gehen herum |
 
 Verkehrsautos fahren auf ihren Spuren und weichen nur dem aus, was auf der Fahrbahn liegt (`road_obstacles`); an Dingen auf dem Gehweg kommen sie nicht vorbei.
@@ -38,8 +38,31 @@ Fahren und dasselbe noch einmal als ein Netz (`parked`) für den Straßenrand. A
 
 * Räder am Rand sind feste Bilder. Kommt das Auto des Spielers nah (`LOOSE_LEAD`), wird ein schlafender Körper daraus (`FallenBike.stand`). Blieb er unberührt,
   wird er 9 m hinter dem Auto wieder zum Bild. Umgefallene Räder kann man aufheben.
-* Masten: `BREAK` in `obstacles_balance.gd` nennt Tempo, Gewicht und wie viel Tempo bleibt. Kurz vor der Berührung verschwindet der feste Mast, ein Körper kippt weg, das Licht geht aus
-  und der Wagen bekommt Schaden (Ereignis `pole_broken`). Weit weg (150 m) und nach zweieinhalb Minuten steht er wieder. Abgebrochene Masten stehen nicht im Spielstand.
+* Alles Weitere steht im nächsten Abschnitt.
+
+## Kaputt (Auftrag 65)
+
+Regel: **Leichtes hält kein Auto auf.** Räder, Roller, Möbel, Tonnen liegen auf Ebene 32, die ein Auto nicht sieht. Es kann daran weder springen noch sich verdrehen noch hängen.
+Was der Fahrer merkt, rechnet das Spiel aus Gewicht und Tempo: etwas Tempo weg, kleine Delle, Ton, Funken und ein Ruck je Achse (`Vehicle.jolt`, bewegt nur das Bild).
+
+| Datei (`scripts/obstacles/`) | Aufgabe |
+|---|---|
+| `run_over.gd` | Leichtes vor und unter Fahrzeugen: treffen, Wrack, platt, Behälter öffnen, Ruck je Achse; dasselbe für Verkehr, Bus und Polizei |
+| `poles.gd` | Masten: Delle (`bump`), Knick (`kink`), Abriss (`break_pole`), langsam umdrücken (`press`), wieder aufstellen (`mend`) |
+| `wreck_mesh.gd` | Netze schneiden: gezackter Bruchrand, Kabel, Knick, Delle, verbogene Rahmen. Entsteht aus dem heilen Modell, es gibt keine zweiten Modelle |
+| `wreck_fx.gd` | Funken, Kurzschluss, Scherben, Müll und Briefe, Töne (`assets/audio/wreck/`, gebaut mit `tools/build_wreck_audio.py`) |
+
+* **Räder und Roller:** ab `WRECK_SPEED` (3 m/s) ein Wrack: Vorderrad ab, Gabel und Rahmen verbogen. Es klappt in Fahrtrichtung um und wird flach überrollt. Ein Wrack kann niemand mehr
+  aufheben. Räder mit Fahrer im Verkehr fallen schon kurz vor der Berührung (`_check_rams`, `RAM_LIGHT`); vorher hielt ihr fester Kasten den Wagen fest oder warf ihn hoch.
+* **Masten:** `BREAK` nennt je Art die Tempi `dent`, `kink` und `tear`. Es bleibt immer ein Stumpf, bei Laternen mit Kabeln. Beim Knick hängt der Mast am Stumpf und liegt als Hindernis da,
+  Autos rumpeln darüber (`ridges`). Das Licht flackert und geht aus, das Lampenglas splittert. Ereignis `pole_broken` mit `stage`. Nach zweieinhalb Minuten oder 150 m weit weg steht er wieder.
+* **Verkehr** wartet `LIE_BLOCKS` (5 s) vor einem liegenden Rad, dann fährt er darüber.
+
+**Neue Dinge anmelden** (nur Daten in `obstacles_balance.gd`): `FLAT` = Art und Resthöhe, wenn ein Auto darüber rollt; `SPILL` = Behälter und was herausfällt (Teile aus
+`finds.glb`); `BREAK` = etwas Festes mit Fuß im Boden. Der Name ist die `kind` des Körpers (`PhysProps.PropBody`).
+
+Prüfung `tools/check_run_over.gd` (18 Arten, 10 bis 120 km/h, mittig und in der Radspur, `--was=`, `--tempo=`, `--wagen=`; `--was=verkehr` für Autos des Verkehrs). Bilder in Sekunden ohne die Stadt:
+`tools/shot_wreck.gd -- --out=<Ordner> --was=lantern,scooter --kmh=15,40,80`.
 
 ## Leute gehen außen herum
 

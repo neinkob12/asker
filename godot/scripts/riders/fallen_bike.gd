@@ -155,8 +155,8 @@ func _process(delta: float) -> void:
 
 ## Für die Verkehrsrechnung: ein Hindernis, solange das Rad auf der Fahrbahn liegt.
 func obstacle_info() -> Dictionary:
-	if wrecked:
-		return {}
+	if wrecked or age > ObstaclesBalance.LIE_BLOCKS:
+		return {}                               # nach ein paar Sekunden fährt der Verkehr darüber (`RunOver`)
 	var f := -global_transform.basis.z
 	var d := Vector2(f.x, f.z)
 	if d.length() < 0.01:

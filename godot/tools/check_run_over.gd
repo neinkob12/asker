@@ -2,6 +2,7 @@ extends SceneTree
 ## Leichte Dinge halten kein Auto auf (Auftrag 65, docs/hindernisse.md): fährt auf einer ebenen Bahn mit gehaltenem Gas über E-Roller, Räder,
 ## Mopeds, Stühle, Eimer und Schilder, frontal, mit der Ecke und in der Radspur, stehend und liegend, und misst Springen, Drehen und Hängen.
 ##   godot --headless --path godot --fixed-fps 60 --script tools/check_run_over.gd -- [--was=scooter,bike] [--tempo=10,30,50,80,120] [--wagen=van] [--nur_messen] [--spur]
+##   … --was=verkehr   derselbe Kram auf der Fahrbahn vor Autos des Verkehrs: Nach ein paar Sekunden Geduld fahren sie darüber
 ## Ausgang 1 bei Fehlern.
 
 const DECK := 70.0                      # m über der Stadt: eine leere, ebene Bahn
@@ -48,6 +49,11 @@ func _initialize() -> void:
 		n += 1
 	main.day_night.running = false
 	traffic = main.systems["traffic"]
+	if String(opts.get("was", "")) == "verkehr":
+		await _check_traffic()
+		print("\n%d Prüfungen, %d Fehler" % [checks, failures])
+		quit(1 if failures > 0 else 0)
+		return
 	traffic.set_process(false)              # der Verkehr steht still; nur das Rammen rechnet die Prüfung selbst (`_check_rams`)
 	traffic.set_physics_process(false)
 	for b in traffic.bodies.values():
@@ -239,3 +245,58 @@ func _judge_pole(kind: String, speed: float, off: float, car: Node3D, vmin: floa
 	var stays := want == "bent" or (stump > 0.04 and stump < 0.8 and lies > 55.0)
 	ok(got == want and past and stays and yaw < (20.0 if flat else 10.0) and tilt < 6.0, "%-8s %3.0f km/h %s  %s, Stumpf %.2f m, liegt bei %3.0f°, Wagen %.1f m dahinter, kleinstes Tempo %3.0f %%, Drehung %.1f°, Neigung %.1f°, Schaden %.0f%s"
 			% [kind, speed * 3.6, "mittig  " if off == 0.0 else "Radspur ", got, stump, lies, where, 100.0 * vmin / speed, yaw, tilt, car.damage, ", Reifen platt" if flat else ""])
+
+
+## Vor drei fahrende Autos des Verkehrs kommt etwas Leichtes auf die Spur. Keines bleibt länger als 20 s davor hängen.
+func _check_traffic() -> void:
+	main.player.global_position = Vector3(12, 0.3, 130)
+	await frames(240)
+	var ro: Node = main.systems["obstacles"].run_over
+	var tries := {}
+	var queue := ["scooter_liegt", "gestuerzt", "chair", "bin240"]
+	while not queue.is_empty():
+		var kind: String = queue.pop_front()
+		tries[kind] = int(tries.get(kind, 0)) + 1
+		var pick = null
+		for i in 1200:
+			for b in traffic.bodies.values():
+				if is_instance_valid(b) and b.veh != null and b.veh.hl > 1.5 and b.veh.speed > 5.0 and b.global_position.distance_to(main.player.global_position) < 40.0:
+					var d0: Vector2 = b.veh.dir
+					await frames(20)
+					if is_instance_valid(b) and b.veh.dir.dot(d0) > 0.9995 and b.veh.speed > 5.0:
+						pick = b
+					break
+			if pick != null:
+				break
+			await physics_frame
+		if pick == null:
+			ok(false, "%s: kein fahrendes Auto in der Nähe gefunden" % kind)
+			continue
+		var veh = pick.veh
+		var at := Vector3(veh.pos.x + veh.dir.x * 9.0, 0.02, veh.pos.y + veh.dir.y * 9.0)
+		var before: int = ro.stats["hits"]
+		var thing: Node = _thing(kind, at)
+		var t := 0.0
+		var past := -1.0
+		var near := 99.0
+		while t < 25.0:
+			await physics_frame
+			t += 1.0 / 60.0
+			near = minf(near, veh.pos.distance_to(Vector2(at.x, at.z)))
+			if opts.has("spur") and int(t * 60.0) % 20 == 0:
+				var o: Vector2 = Vector2(at.x, at.z) - veh.pos
+				print("    t %.1f längs %.1f quer %.1f Tempo %.1f" % [t, o.dot(veh.dir), o.cross(veh.dir), veh.speed], " Ding ", thing.global_position - at if is_instance_valid(thing) else null, " Art ", thing.get("fallen") if is_instance_valid(thing) else null, " ", main.riding.wheelers.size(), " ", ro._traffic_t, " Spieler ", pick.global_position.distance_to(main.player.global_position), " ", pick.global_position.distance_to(Vector3(veh.pos.x, 0, veh.pos.y)))
+			if not is_instance_valid(pick) or veh.pos.distance_to(Vector2(at.x, at.z)) > 22.0:
+				past = t
+				break
+		if past > 0.0 and near > 0.9 and tries[kind] < 10:
+			queue.push_front(kind)                    # der Wagen ist vorher abgebogen: noch einmal
+		else:
+			ok(past > 0.0 and past < 20.0 and ro.stats["hits"] > before, "%-14s vor %s: weiter nach %.1f s, kleinster Abstand %.1f m, überfahren %d" % [kind, String(veh.kind), past, near, ro.stats["hits"] - before])
+		if is_instance_valid(thing):
+			if thing is TwoWheeler and thing in main.riding.wheelers:
+				main.riding.release(thing)
+			else:
+				thing.queue_free()
+		ro.clear()
+		await frames(30)
