@@ -509,10 +509,10 @@ def food(a, kind, cx, cy, r, seed=0):
             a.rect(cx - r * 0.22, cy - r * 0.85, cx + r * 0.22, cy - r * 0.55, "#fdf9ec", r * 0.05)
             a.rect(cx - r * 0.15, cy - r * 0.5, cx - r * 0.1, cy + r * 0.75, "#fbe49a")
         elif kind == "dose":
-            a.grad("#7a1a1a", "#d8473a", (cx - r * 0.34, cy - r * 0.7, cx, cy + r * 0.85), True)
-            a.grad("#d8473a", "#5f1414", (cx, cy - r * 0.7, cx + r * 0.34, cy + r * 0.85), True)
+            a.grad("#0a4a52", "#12907f", (cx - r * 0.34, cy - r * 0.7, cx, cy + r * 0.85), True)
+            a.grad("#12907f", "#083a41", (cx, cy - r * 0.7, cx + r * 0.34, cy + r * 0.85), True)
             a.oval(cx, cy - r * 0.7, r * 0.34, r * 0.1, "#c9ccd0")
-            a.text(cx, cy + r * 0.05, "Kola", "pacifico", r * 0.4, "#ffffff", "mm", r * 0.6)
+            a.text(cx, cy + r * 0.05, "Klüngel", "lobster", r * 0.4, "#ffe27a", "mm", r * 0.6)
         else:
             a.rect(cx - r * 0.28, cy - r * 0.7, cx + r * 0.28, cy + r * 0.85, "#f4f4ef" if kind == "ayran" else "#d8932a", r * 0.08)
             a.rect(cx - r * 0.28, cy - r * 0.75, cx + r * 0.28, cy - r * 0.6, "#2f7dbd", r * 0.03)

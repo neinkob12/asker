@@ -613,6 +613,10 @@ Auftrag 64 (Godot: Läden von innen, 23.12.2026, `docs/auftraege/64-godot-laeden
 (`put`, `counter`, `register`, `shell`, `lamp`) setzt Stücke aus `assets/shops/essen.glb` (`tools/build_shop_food.py`, Teile `shopfood_*.py`) und `handel.glb`, Baukasten `tools/shopkit.py`, danach `--import`. Modellnamen
 müssen über beide Dateien eindeutig sein. **Nach jeder Änderung an Modell oder Raum** `tools/check_shop_joints.py essen|handel` (lose Teile im Modell) und `check_shop_models` (nichts schwebt, Maße, Budget) laufen lassen und das
 Stück von der Seite ansehen. Ansehen mit `shot_shops.gd` (ohne Stadt) und `shot_shop_live.gd` (im Spiel). Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laeden-innen.md`, `laeden-mitarbeiter.md`): Zwölf Räume (Apotheke bis Waschsalon) und Mitarbeiter, Tafeln, Möbel für alle Läden neu.
+Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
+aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
+Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
 
 ## Architektur in Kürze
 

@@ -118,6 +118,7 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _phase_t := 0.0
 var _act_t := 0.0
+var _top := COUNTER_TOP                  # Oberkante der Theke in diesem Raum
 var _rest := 1.0
 var _near := false
 var _turned := false
@@ -164,6 +165,8 @@ func _setup(info: Dictionary) -> void:
 		info["clerk"] = at
 		ped.position = Vector3(at.x, ped.position.y, at.z)
 	place = Transform3D(Basis.IDENTITY, at)
+	if reg.y > 0.85 and reg.y < 1.2:
+		_top = reg.y                                # der Kassenplatz liegt auf der Platte
 	edge = reg.z - at.z - COUNTER_HALF
 	var side := reg.x - at.x
 	if absf(side) < 0.34:
@@ -192,7 +195,7 @@ func _setup(info: Dictionary) -> void:
 		bench = MeshInstance3D.new()
 		bench.name = "Arbeitsplatz"
 		bench.mesh = ClerkProps.mesh(kind)
-		bench.position = at + Vector3(float(_spec().get("bench_x", 0.0)), COUNTER_TOP, edge + 0.20)
+		bench.position = at + Vector3(float(_spec().get("bench_x", 0.0)), _top, edge + 0.20)
 		bench.visibility_range_end = 16.0
 		_room.add_child(bench)
 	_prepare_fingers(sk)
@@ -429,11 +432,11 @@ func _wield(side: String, tip: Vector3, dir: Vector3, far: float, up: Vector3) -
 ## Beide Hände flach auf der Platte.
 func _rest_hand(side: String, x: float, z := 0.03) -> void:
 	var s := -1.0 if side == "R" else 1.0
-	_aim(side, Vector3(s * x, COUNTER_TOP + 0.052, edge + z), Vector3(s * 0.14, -0.10, 1.0), Vector3(0, -1, 0.0), "flat")
+	_aim(side, Vector3(s * x, _top + 0.052, edge + z), Vector3(s * 0.14, -0.10, 1.0), Vector3(0, -1, 0.0), "flat")
 
 
 func _targets(t: float) -> void:
-	var top := COUNTER_TOP
+	var top := _top
 	var e := edge
 	_twist = 0.0
 	match act:
@@ -607,7 +610,7 @@ func _arms(sk: Skeleton3D, delta: float) -> void:
 		var x := (px - yy * px.dot(yy)).normalized() * sg           # Handfläche: −X rechts, +X links
 		var want := Basis(x, yy, x.cross(yy)).orthonormalized().get_rotation_quaternion()
 		# flache Hände liegen auf der Platte auf (sie sinken, bis eine Fingerspitze anliegt), die übrigen weichen ihr nur aus
-		var flat: bool = phase == Phase.WORK and act != "stock" and h["grip"] == "flat" and float((goal["at"] as Vector3).y) < COUNTER_TOP + 0.06 and _phase_t > 0.7
+		var flat: bool = phase == Phase.WORK and act != "stock" and h["grip"] == "flat" and float((goal["at"] as Vector3).y) < _top + 0.06 and _phase_t > 0.7
 		h["lift"] = move_toward(float(h.get("lift", 0.0)), 0.0, 0.0 if flat else delta * 0.1)
 		_place(sk, s, hand, want)
 		_fingers(sk, s, h, k)
@@ -639,7 +642,7 @@ func _sunk(sk: Skeleton3D, s: String, back: Transform3D) -> float:
 		var g := sk.get_bone_global_pose(_bone(sk, f + s))
 		var p: Vector3 = back * (g.origin + g.basis.y.normalized() * float(TIPS[f]))
 		# vor der Kante steigt die Grenze schräg an, sonst springt die Hand beim Hinübergreifen
-		deep = maxf(deep, COUNTER_TOP + 0.007 - maxf(0.0, edge - 0.01 - p.z) * 2.5 - p.y)
+		deep = maxf(deep, _top + 0.007 - maxf(0.0, edge - 0.01 - p.z) * 2.5 - p.y)
 	return minf(deep, 0.12)
 
 
