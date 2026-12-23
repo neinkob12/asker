@@ -86,3 +86,9 @@ steht noch aus.
 
 **Offen:** Die 130 Absenkungen aus `build_world.py` liegen fast alle unsichtbar im Gehweg, die wenigen sichtbaren wirken aufgesetzt; richtig abgesenkte Stellen ändern Kollision und Wegenetz und sind deshalb nicht gebaut. Der Grundriss an Ecken
 ändert sich durch die Rundung um wenige Zentimeter bis Dezimeter (Höhe und Machart der Kollision bleiben). Gesehen wurden nur Standbilder, Klang und Bildrate hat niemand geprüft.
+
+**Geprüft** (mit neu gebautem Boden, der nicht eingecheckt ist): `check_world`, `check_streets.py`, `check_crossing`, `check_driving`, `check_finds`, `check_riders`, `check_buses`, `check_carfire`, `check_saves`, `check_systems`, `check_together`, neu
+`check_curbs` (22) und `check_ride_hail` (40) ohne Fehler. `check_traffic` hat einen Fehler in der Zeitprüfung (unter 1,5 ms je Bild), der alte Stand auf demselben Rechner auch. `check_life` schwankt bei „Knoten nach zehn Wechseln“: zuletzt
+fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingecheckten Stand (alter Boden, ohne `curbs.bin`) liefen `check_together`, `check_buses`, `check_riders`, `check_systems` und `check_ride_hail` noch einmal ohne Fehler.
+
+**Rechenzeit** (`perf_stress.gd`, alt gegen neu zugleich gemessen, Mittel je Bild): ruhig 12,1 → 11,7 ms, Menge 17,7 → 18,4 ms, Fahrt 11,5 → 11,3 ms, also im Rahmen der Streuung. Dreiecke im Bild plus 1 bis 9 % (`census.gd`). Das sagt nichts über die Bildrate.
