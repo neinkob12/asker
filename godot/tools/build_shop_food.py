@@ -18,7 +18,7 @@ PARTS = ["shopfood_base", "shopfood_goods", "shopfood_cool", "shopfood_doener", 
 
 
 def main():
-    sheet = Sheet(8)
+    sheet = Sheet(16)
     build = []
     here = os.path.dirname(os.path.abspath(__file__))
     for name in PARTS:
