@@ -98,4 +98,6 @@ static func is_natural(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D) -> bo
 			continue
 		if p.y - y > 0.55 or p.y - y < -0.12:
 			return false
-	return true
+	# Zusammengeklappt (Kopf auf den Knien) liegt niemand natürlich da
+	var feet := (_w(skeleton, "DEF-foot.L") + _w(skeleton, "DEF-foot.R")) * 0.5
+	return _w(skeleton, "DEF-head").distance_to(feet) > 0.85

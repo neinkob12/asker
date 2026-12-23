@@ -979,7 +979,7 @@ func _hit_lying(direction: Vector3, damage: float) -> void:
 			bone = near["bone"]
 	else:
 		at = _hips_world()
-	stir(bone, _lying_push(direction) * clampf(damage * 0.8, 14.0, 34.0), at)
+	stir(bone, _lying_push(direction) * clampf(damage * 1.6, 30.0, 60.0), at)
 	Sfx.play_at("hit", at, -5.0)
 
 

@@ -112,6 +112,12 @@ func car(model: String, at: Vector3, speed: float, paint := Color(0.72, 0.12, 0.
 	return v
 
 
+## Hält das Tempo, ohne der Federung ins Handwerk zu pfuschen (jeden Schritt gesetztes Tempo drückt den Wagen in den Boden).
+static func keep(v, speed: float) -> void:
+	if absf(-v.linear_velocity.z - speed) > speed * 0.02 + 0.05 or absf(v.linear_velocity.x) > 0.1:
+		v.linear_velocity = Vector3(0, v.linear_velocity.y, -speed)
+
+
 static func hips(p) -> Vector3:
 	return bone(p, "DEF-hips")
 

@@ -115,7 +115,7 @@ func _auto(model: String, kmh: float, off: float) -> void:
 	var v0 := kmh / 3.6
 	var p = lab.ped(Vector3(off, 0, 0), deg_to_rad(float(o("dreh", "90"))), int(o("seed", "9100")))
 	var half: float = -(CarProfile.of(model)["box"] as AABB).position.z
-	var c = lab.car(model, Vector3(0, 0.05, half + 0.3 + v0 * 0.55), v0)
+	var c = lab.car(model, Vector3(0, 0.05, half + 0.3 + v0 * 0.9), v0)
 	cam.make_current()
 	var every := int(o("jedes", "4"))
 	var n := int(o("bilder", "16"))
@@ -125,7 +125,7 @@ func _auto(model: String, kmh: float, off: float) -> void:
 		if hit < 0 and p.state != p.State.STAND:
 			hit = i
 		if hit < 0:
-			c.linear_velocity = Vector3(0, c.linear_velocity.y, -v0)
+			Lab.keep(c, v0)
 		elif opts.has("bremse"):
 			c.test_input = Vector2(-1.0 if c.linear_velocity.length() > 0.6 else 0.0, 0)
 		await physics_frame
@@ -162,7 +162,7 @@ func _rollen(model: String, kmh: float, off: float) -> void:
 	var i := 0
 	while shots.size() < int(o("bilder", "16")):
 		if i < 30:
-			c.linear_velocity = Vector3(0, c.linear_velocity.y, -v0)
+			Lab.keep(c, v0)
 		await physics_frame
 		i += 1
 		if i % every == 0:

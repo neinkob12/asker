@@ -1,4 +1,4 @@
-extends Node
+extends Node3D
 ## System „Wucht“ (Auftrag 55, Strang `impact`): Autos und die Bahn fahren Passanten um und über sie.
 ## `main.gd` lädt es über `SYSTEMS` und ruft `setup(game)`. Aufbau, Stellwerte und Grenzen: docs/impact.md.
 ##
@@ -9,6 +9,7 @@ extends Node
 ## Das System kennt andere Systeme nur über Gruppen, Ereignisse und `has_method`; es läuft auch allein.
 
 const B = preload("res://scripts/impact/impact_balance.gd")
+const Plate = preload("res://scripts/impact/impact_plate.gd")
 
 var game: Node
 var stats := {"hits": 0, "kills": 0, "overruns": 0, "player_car": 0, "traffic": 0, "tram": 0, "player_tram": 0}
@@ -20,7 +21,9 @@ var _slow_t := 0.0
 var _player_tram_cd := 0.0
 var _cool: Dictionary = {}                 # Instanz-ID des Passanten -> Zeit, bis er wieder getroffen werden kann
 var _over: Dictionary = {}                 # Instanz-ID -> {lz, t, f, r}: Stand beim Überrollen (Achsen schon überfahren?)
-var _carry: Array = []                     # {ped, vel, up, left}: Körper, die noch auf der Haube mitrutschen
+var _carry: Array = []                     # {ped, car, glass}: Körper, die gerade vom Blech abprallen
+var _plates: Dictionary = {}               # Instanz-ID des Fahrzeugs -> Blech (`impact_plate.gd`)
+var _near: Array = []                      # Verkehr dicht vor jemandem: wird jeden Schritt geprüft statt alle `TRAFFIC_EVERY`
 var _peds: Array = []                      # Passanten dieses Bildes
 var _pos: Array = []                       # ihre Lage (Hüfte bei Liegenden)
 var _down: Array = []                      # liegt (Ragdoll, K.O., tot)?
@@ -55,6 +58,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_player_tram_cd = maxf(0.0, _player_tram_cd - delta)
 	_step_carry()
+	_step_plates(delta)
 	var car := game.get("current_vehicle") as Node3D
 	var need_car := B.PLAYER_CAR_ENABLED and car != null
 	if car == null and not _ghosts.is_empty():
@@ -65,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	var slow := _slow_t >= B.TRAFFIC_EVERY
 	if slow:
 		_slow_t = 0.0
-	if not need_car and not slow:
+	if not need_car and not slow and _near.is_empty():
 		return
 	_gather()
 	if need_car:
@@ -73,10 +77,12 @@ func _physics_process(delta: float) -> void:
 		_check_player_car(car)
 	if slow:
 		if B.TRAFFIC_ENABLED:
-			_check_traffic()
+			_check_traffic(true)
 		if B.TRAM_ENABLED:
 			_check_trams()
 		_prune()
+	elif not _near.is_empty() and B.TRAFFIC_ENABLED:
+		_check_traffic(false)
 
 
 ## Das Auto des Spielers soll über Liegende fahren können, nicht an den (stehengebliebenen) Körpern der Ragdolls anstoßen:
@@ -233,9 +239,9 @@ func _check_player_car(car: Node3D) -> void:
 	right = right.normalized()
 	var dir := hv / speed
 	var forward_moving := hv.dot(fwd) >= 0.0
-	var look := minf(speed * B.LOOKAHEAD_S, B.LOOKAHEAD_MAX)
-	var hw := size.x * 0.5 + B.PED_RADIUS
-	var hl := size.z * 0.5 + B.PED_RADIUS
+	var look := speed * get_physics_process_delta_time() * 1.2       # genau der Weg bis zum nächsten Schritt: getroffen wird, wer berührt wird
+	var hw := size.x * 0.5 + B.TOUCH_SIDE
+	var hl := size.z * 0.5 + B.TOUCH_RADIUS
 	var ax := size.z * B.AXLE_FRAC
 	for i in _peds.size():
 		var ped: Pedestrian = _peds[i]
@@ -246,7 +252,7 @@ func _check_player_car(car: Node3D) -> void:
 		var lz := rel.dot(fwd)
 		var lx := rel.dot(right)
 		if _down[i]:
-			if B.OVERRUN_ENABLED and speed >= B.OVERRUN_MIN_SPEED and absf(lx) < size.x * 0.5 + 0.1 and absf(lz) < size.z * 0.5:
+			if B.OVERRUN_ENABLED and rel.y < B.OVERRUN_HEIGHT and speed >= B.OVERRUN_MIN_SPEED and absf(lx) < size.x * 0.5 + 0.1 and absf(lz) < size.z * 0.5:
 				_track_overrun(ped, p, lz, lx, ax, "player", dir, speed, car)
 			continue
 		if _is_busy_falling(ped) or absf(lx) > hw:
@@ -258,15 +264,17 @@ func _check_player_car(car: Node3D) -> void:
 		var closing := (hv - Vector3(ped.velocity.x, 0.0, ped.velocity.z)).dot(dir)
 		if closing < B.MIN_SPEED:
 			continue
-		var res := _hit_ped(ped, p, "player", dir, closing, "car", car.global_position)
+		if closing < B.NUDGE_MAX:
+			_nudge(ped, dir, closing, right * signf(lx))
+		var res := _hit_ped(ped, p, "player", dir, closing, "car", car.global_position, car, lx / hw)
 		if res.is_empty():
 			continue
 		stats["player_car"] += 1
-		_hit_car_back(car, size, forward_moving, closing, res)
+		_hit_car_back(car, size, forward_moving, closing, res, lx)
 
 
 ## Rückwirkung auf das Auto: Tempo nach Massenverhältnis, Delle vorn (oder hinten), Wackeln.
-func _hit_car_back(car: Node3D, size: Vector3, forward_moving: bool, closing: float, res: Dictionary) -> void:
+func _hit_car_back(car: Node3D, size: Vector3, forward_moving: bool, closing: float, res: Dictionary, lx := 0.0) -> void:
 	if str(res.get("stage", "")) == "shove":
 		return
 	var dir := Vector3(res["dir"])
@@ -275,7 +283,7 @@ func _hit_car_back(car: Node3D, size: Vector3, forward_moving: bool, closing: fl
 	if car.has_method("apply_damage") and closing > B.CAR_DAMAGE_MIN_SPEED:
 		var amount := (closing - B.CAR_DAMAGE_MIN_SPEED) * B.CAR_DAMAGE_PER_MS
 		var z := -size.z * 0.5 if forward_moving else size.z * 0.5
-		car.call("apply_damage", amount, Vector3(0.0, 0.6, z))
+		car.call("apply_damage", amount, Vector3(clampf(lx, -size.x * 0.42, size.x * 0.42), 0.6, z))
 	var shake: Variant = car.get("shake")
 	if shake != null:
 		car.set("shake", clampf(float(shake) + B.CAR_SHAKE, 0.0, 1.0))
@@ -283,7 +291,8 @@ func _hit_car_back(car: Node3D, size: Vector3, forward_moving: bool, closing: fl
 
 # ====================================================================================================== Verkehr
 
-func _check_traffic() -> void:
+## `wide` alle `TRAFFIC_EVERY` Sekunden über alle Fahrzeuge; dazwischen jeden Schritt nur die, vor denen gleich jemand steht (`_near`).
+func _check_traffic(wide: bool) -> void:
 	var traffic := _system("traffic")
 	if traffic == null or _peds.is_empty():
 		return
@@ -292,7 +301,10 @@ func _check_traffic() -> void:
 		return
 	var viewer: Vector3 = game.call("player_pos") if game.has_method("player_pos") else Vector3.ZERO
 	var range_sq := B.TRAFFIC_RANGE * B.TRAFFIC_RANGE
-	for v in (sim.get("vehicles") as Array):
+	var list: Array = (sim.get("vehicles") as Array) if wide else _near.filter(func(v: Variant) -> bool: return v != null and (sim.get("vehicles") as Array).has(v))
+	var near: Array = []
+	var dt := get_physics_process_delta_time()
+	for v in list:
 		var kind := str(v.kind)
 		if (kind != "car" and kind != "bus") or float(v.speed) < B.TRAFFIC_MIN_SPEED or str(v.state) != "drive":
 			continue
@@ -303,8 +315,12 @@ func _check_traffic() -> void:
 		var vspeed := float(v.speed)
 		var perp := Vector2(-vdir.y, vdir.x)
 		var look := minf(vspeed * maxf(B.LOOKAHEAD_S, B.TRAFFIC_EVERY * 1.5), B.LOOKAHEAD_MAX)
-		var hw := float(v.hw) + B.PED_RADIUS
-		var hl := float(v.hl) + B.PED_RADIUS
+		var hw := float(v.hw) + B.TOUCH_SIDE
+		var hl := float(v.hl) + B.TOUCH_RADIUS
+		var touch := vspeed * dt * 1.2
+		var node := v.get("node") as Node3D
+		if node != null:
+			vpos = Vector2(node.global_position.x, node.global_position.z)        # gezeichnet wird er etwas hinter der Rechnung
 		for i in _peds.size():
 			if _down[i]:
 				continue
@@ -318,18 +334,23 @@ func _check_traffic() -> void:
 			var ped: Pedestrian = _peds[i]
 			if _is_busy_falling(ped):
 				continue
+			if not near.has(v):
+				near.append(v)
+			if lon > hl + touch:
+				continue
 			var closing := vspeed - Vector2(ped.velocity.x, ped.velocity.z).dot(vdir)
 			if closing < B.MIN_SPEED:
 				continue
 			var dir3 := Vector3(vdir.x, 0.0, vdir.y)
 			var src := Vector3(vpos.x, pp.y, vpos.y)
-			var res := _hit_ped(ped, pp, "traffic", dir3, closing, kind, src)
+			var res := _hit_ped(ped, pp, "traffic", dir3, closing, kind, src, node, d.dot(perp) / hw)
 			if res.is_empty():
 				continue
 			stats["traffic"] += 1
 			if traffic.has_method("hit_stop"):
 				traffic.call("hit_stop", v, B.TRAFFIC_HOLD, B.TRAFFIC_HORN)
 			break
+	_near = near
 
 
 # ====================================================================================================== Bahn
@@ -475,7 +496,7 @@ static func damage_of(eff: float) -> float:
 
 ## Ein Passant wird von einem Fahrzeug getroffen. `dir` ist die Richtung der Wucht (waagerecht, Länge 1), `closing` das
 ## Annäherungstempo, `kind` "car", "bus" oder "tram". Gibt leer zurück, wenn der Passant gerade nicht trefferbar ist.
-func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: float, kind: String, src_pos: Vector3) -> Dictionary:
+func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: float, kind: String, src_pos: Vector3, car: Node3D = null, off := 0.0) -> Dictionary:
 	var id := ped.get_instance_id()
 	if _clock < float(_cool.get(id, 0.0)):
 		return {}
@@ -484,6 +505,9 @@ func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: fl
 	var stage := stage_of(eff)
 	var res := {"ped": ped, "by": by, "speed": closing, "damage": 0.0, "killed": false, "stage": stage, "pos": p, "dir": dir,
 			"overrun": false}
+	if stage != "shove" and closing < B.NUDGE_MAX and kind == "car":
+		stage = "shove"
+		res["stage"] = stage
 	if stage == "shove":
 		ped.panic(src_pos)
 		last_hit = res
@@ -494,14 +518,12 @@ func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: fl
 	ped.health -= dmg
 	var killed := ped.health <= 0.0
 	res["killed"] = killed
-	var side := dir.cross(Vector3.UP).normalized() * (1.0 if _rng.randf() < 0.5 else -1.0)
 	ped.collision_layer = 0                    # die Kapsel des Getroffenen ist sofort weg: das Auto prallt nicht an ihr ab
 	if stage == "stumble" and not killed:
 		ped.call("_begin_stagger", dir)
+		ped.stagger_vel = dir * closing                 # so schnell schiebt ihn der Wagen, er kommt nicht durch ihn hindurch
 	else:
-		var launch := _launch_velocity(dir, eff, kind)
-		ped.start_ragdoll(launch + side * 0.3)
-		_carry.append({"ped": ped, "vel": Vector3(dir.x, 0.0, dir.z) * closing * B.CARRY_FOLLOW, "up": launch.y, "left": B.CARRY_TIME})
+		_fling(ped, car, dir, closing, kind, off)
 		if killed:
 			_mark_dead(ped)
 		elif dmg >= health_max * B.HARD_STAYS_DOWN_FROM:
@@ -516,11 +538,87 @@ func _hit_ped(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, closing: fl
 	return res
 
 
-## Anfangsgeschwindigkeit des Körpers beim Wurf: nach vorn mit Anteil am Tempo, nach oben nach Tempo (Ragdoll begrenzt auf 7 m/s).
-static func _launch_velocity(dir: Vector3, eff: float, _kind: String) -> Vector3:
-	var up := minf(B.LAUNCH_UP_BASE + eff * B.LAUNCH_UP_PER_MS, B.LAUNCH_UP_MAX)
-	var fwd := Vector3(dir.x, 0.0, dir.z).normalized() * eff * B.LAUNCH_FORWARD
-	return fwd + Vector3(0.0, up, 0.0)
+## Der Stoß beginnt: Die Figur wird schlaff, die Beine (unter der Haubenkante) bekommen fast das Tempo des Wagens, der Oberkörper bleibt
+## zurück. Alles Weitere macht die Physik: Er wickelt sich auf die Haube, schlägt auf die Scheibe, fliegt übers Dach oder nach vorn. Eine
+## hohe Front (Bus, Transporter, Bahn) stößt den ganzen Körper auf einmal weg. `off` −1 bis 1: wie weit außen er getroffen wurde.
+func _fling(ped: Pedestrian, car: Node3D, dir: Vector3, speed: float, kind: String, off: float) -> void:
+	var base := Vector3(ped.velocity.x, 0.0, ped.velocity.z)
+	var ground := ped.global_position.y
+	ped.start_ragdoll(base.limit_length(5.0))
+	var model := _model_of(car)
+	var edge := 9.0
+	if car != null and kind != "tram":
+		var plate := _plate_for(car, kind, dir * speed)
+		var forward := dir.dot(-car.global_transform.basis.z) >= 0.0
+		edge = Plate.edge_of(model, plate.get_meta("half"), forward)
+	var stops := kind != "car" or not car is RigidBody3D         # der Verkehr bremst aus: er schiebt nicht nach, also zählt der erste Stoß
+	Ragdoll.fling(ped.ragdoll, maxf(speed * B.CAP_FACTOR, B.CAP_MIN), Plate.LAYER if car != null else 0)
+	var graze := signf(off) * smoothstep(0.55, 1.0, absf(off))
+	for pb in Ragdoll.bodies(ped.ragdoll):
+		var h := pb.global_position.y - ground
+		var f := lerpf(B.LEG_FOLLOW, B.TORSO_FOLLOW, clampf((h - edge + 0.1) / 0.45, 0.0, 1.0))
+		if edge > 1.25:
+			f = B.FLAT_FOLLOW
+		elif stops:
+			f = maxf(f, 0.72)
+		f *= 1.0 - 0.45 * absf(graze)
+		var lift := lerpf(B.LEG_LIFT, B.HIP_LIFT, clampf(h / 0.8, 0.0, 1.0)) * speed * clampf((edge + 0.5 - h) / 0.3, 0.0, 1.0) if edge <= 1.25 else 0.0
+		pb.linear_velocity = base * (1.0 - f) + dir * speed * f + Vector3(0.0, lift, 0.0)
+		pb.angular_velocity += Vector3(0.0, -graze * speed * B.GRAZE_SPIN, 0.0)
+	_carry.append({"ped": ped, "car": car.get_instance_id() if car != null else 0, "speed": speed, "glass": false, "on": 0.0, "side": signf(off) if absf(off) > 0.08 else (1.0 if _rng.randf() < 0.5 else -1.0)})
+
+
+## Modellname eines Autos (Spieler oder Verkehr), "" beim Bus und bei Unbekanntem.
+static func _model_of(car: Node3D) -> String:
+	if car == null:
+		return ""
+	var m: Variant = car.get("model_name")
+	return String(m) if m != null else CarProfile.model_of(car)
+
+
+func _plate_for(car: Node3D, kind: String, push := Vector3.ZERO) -> AnimatableBody3D:
+	var id := car.get_instance_id()
+	var p: AnimatableBody3D = _plates.get(id) if is_instance_valid(_plates.get(id)) else null
+	if p == null:
+		var half := Vector3(0.95, 0.75, 2.1)
+		var veh: Variant = car.get("veh")
+		if veh is Object:
+			half = Vector3(float(veh.get("hw")), 1.45 if kind == "bus" else 0.75, float(veh.get("hl")))
+		elif car.get("size") is Vector3:
+			half = (car.get("size") as Vector3) * 0.5
+		p = Plate.create(car, _model_of(car), half)
+		p.set_meta("half", half)
+		# Schon am richtigen Ort in den Baum: Sonst „fährt“ der Stoßkörper im ersten Schritt vom Ursprung dorthin und schlägt alles nieder
+		p.transform = global_transform.affine_inverse() * car.global_transform.orthonormalized() * (p.get("offset") as Transform3D)
+		add_child(p)
+		_plates[id] = p
+	p.set("left", B.PLATE_TIME)
+	var vel: Vector3 = (car as RigidBody3D).linear_velocity if car is RigidBody3D else push
+	p.call("follow", vel, Vector3.ZERO, get_physics_process_delta_time())     # gleich mit dem Tempo des Wagens, sonst steht im ersten Schritt eine Wand da
+	return p
+
+
+func _step_plates(dt: float) -> void:
+	for id: int in _plates.keys():
+		var p: Variant = _plates[id]
+		var car: Variant = instance_from_id(id)
+		if not is_instance_valid(p):
+			_plates.erase(id)
+			continue
+		p.left -= dt
+		if car == null or not (car as Node).is_inside_tree() or (car as Node).is_queued_for_deletion() or p.left <= 0.0:
+			_plates.erase(id)
+			(p as Node).queue_free()
+			continue
+		if car is RigidBody3D:
+			p.follow((car as RigidBody3D).linear_velocity, (car as RigidBody3D).angular_velocity, dt)
+		else:
+			p.follow(Vector3.ZERO, Vector3.ZERO, dt)
+
+
+## Langsamer Wagen: Er schiebt den Menschen vor sich her und zur Seite, statt durch ihn hindurchzufahren.
+func _nudge(ped: Pedestrian, dir: Vector3, speed: float, side: Vector3) -> void:
+	ped.move_and_collide((dir * speed * 1.15 + side * 0.6) * get_physics_process_delta_time())
 
 
 func _mark_dead(ped: Pedestrian) -> void:
@@ -610,10 +708,7 @@ func _overrun(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, speed: floa
 			ped.die(dir)
 			ped.stay_down = true
 	var d3 := Vector3(dir.x, 0.0, dir.z)
-	if ped.state == Pedestrian.State.RAGDOLL and ped.ragdoll != null:
-		Ragdoll.push(ped.ragdoll, Vector3(d3.x, -0.5, d3.z), B.OVERRUN_PUSH)
-	else:
-		ped.global_position += d3 * B.OVERRUN_SLIDE
+	_drag(ped, d3, speed, bump, bump_local)
 	if bump != null and speed >= 1.0:
 		bump.apply_impulse(Vector3(0.0, bump.mass * B.OVERRUN_BUMP, 0.0), bump.global_transform.basis * bump_local)
 	stats["overruns"] += 1
@@ -631,31 +726,66 @@ func _overrun(ped: Pedestrian, p: Vector3, by: String, dir: Vector3, speed: floa
 		_scare(p, ped)
 
 
-# ====================================================================================================== Mitnehmen auf der Haube
+# ====================================================================================================== Auf dem Blech
 
+## Wer gerade vom Wagen abprallt: Kopf oder Brust auf der Scheibe lässt sie springen; wer unter den Wagen gerät, wird nicht mehr geschoben.
 func _step_carry() -> void:
 	if _carry.is_empty():
 		return
 	var keep: Array = []
-	var dt := get_physics_process_delta_time()
 	for c in _carry:
 		var ped: Pedestrian = c["ped"] if is_instance_valid(c["ped"]) else null
-		if ped == null or ped.state != Pedestrian.State.RAGDOLL or ped.ragdoll == null:
+		var car := instance_from_id(int(c["car"])) as Node3D if int(c["car"]) != 0 else null
+		if ped == null or ped.state != Pedestrian.State.RAGDOLL or ped.ragdoll == null or car == null or not car.is_inside_tree():
 			continue
-		c["left"] = float(c["left"]) - dt
-		if float(c["left"]) <= 0.0:
+		var plate: Variant = _plates.get(int(c["car"]))
+		if not is_instance_valid(plate):
 			continue
-		var first: bool = not c.has("started")
-		c["started"] = true
-		for bn in B.CARRY_BONES:
-			var pb := Ragdoll.body(ped.ragdoll, bn)
-			if pb == null:
-				continue
-			var v := pb.linear_velocity
-			var target: Vector3 = c["vel"]
-			pb.linear_velocity = Vector3(lerpf(v.x, target.x, B.CARRY_GRIP), float(c["up"]) if first else v.y, lerpf(v.z, target.z, B.CARRY_GRIP))
+		plate.left = B.PLATE_TIME
+		var inv := car.global_transform.affine_inverse()
+		var hips := inv * (ped.call("_hips_world") as Vector3)
+		var half: Vector3 = plate.get_meta("half")
+		if hips.length() > half.z + 14.0:
+			continue
+		if hips.y < 0.32 and absf(hips.x) < half.x and absf(hips.z) < half.z - 0.25:
+			Ragdoll.free_of(ped.ragdoll, Plate.LAYER)
+			continue
+		if hips.y > 0.7 and absf(hips.x) < half.x + 0.1 and absf(hips.z) < half.z + 0.3:         # liegt auf dem Wagen
+			c["on"] = float(c["on"]) + get_physics_process_delta_time()
+			if float(c["on"]) > B.SLIDE_OFF_AFTER:
+				var off_dir := car.global_transform.basis.x * (float(c["side"]) if absf(hips.x) < 0.15 else signf(hips.x))
+				for pb in Ragdoll.bodies(ped.ragdoll):
+					pb.linear_velocity += off_dir * B.SLIDE_OFF * get_physics_process_delta_time()
+		if not bool(c["glass"]) and car is Vehicle and float(c["speed"]) >= B.GLASS_FROM:
+			var v := car as Vehicle
+			for bn in ["DEF-head", "DEF-spine.002"]:
+				var at := inv * Ragdoll.bone_world(ped.ragdoll, ped.skeleton, bn).origin
+				if at.y > Plate.edge_of(v.model_name, half) + 0.12 and at.y < 1.75 and absf(at.z) < half.z * 0.6:
+					c["glass"] = true
+					CarFx.glass_crash(v, minf(float(c["speed"]) * 0.85, PhysicsBalance.GLASS_BREAK_IMPACT - 0.1), at)      # nur die Scheibe, auf der er liegt
+					v.apply_damage(float(c["speed"]) * 0.35, at)
+					_sound("body_hit_hard", car.to_global(at), B.SOUND_BODY_DB)
+					break
 		keep.append(c)
 	_carry = keep
+
+
+## Ein Rad geht über den Liegenden: Was darunter liegt, wird mitgezogen und verdreht, der Rest kommt über die Gelenke nach.
+func _drag(ped: Pedestrian, dir: Vector3, speed: float, car: Node3D, wheel: Vector3) -> void:
+	if not ped.wake_body():
+		return
+	Ragdoll.free_of(ped.ragdoll, Plate.LAYER)
+	var pull := minf(speed * B.OVERRUN_DRAG, B.OVERRUN_DRAG_MAX)
+	var at := car.global_transform * wheel if car != null else Vector3.ZERO
+	var across := dir.cross(Vector3.UP)
+	for pb in Ragdoll.bodies(ped.ragdoll):
+		var near := 1.0
+		if car != null:
+			near = clampf(1.25 - absf((pb.global_position - at).dot(across)) / 0.7, 0.55, 1.0)
+		pb.linear_velocity += dir * pull * near + Vector3(0.0, 0.35 * near, 0.0)
+		pb.angular_velocity += across * -pull * 1.6 * near
+	ped.ragdoll.set_meta("age", 0.0)
+	ped.state_time = minf(ped.state_time, 0.4)
 
 
 # ====================================================================================================== Testmenü

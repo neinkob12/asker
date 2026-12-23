@@ -227,6 +227,9 @@ static func flexion(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, pb_bone:
 ## die Geschwindigkeiten der Körper. `base` kommt auf alle dazu.
 static func start(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, prev: Dictionary, dt: float, base: Vector3) -> void:
 	sim.set_meta(&"mode", "")
+	for pb in bodies(sim):
+		pb.friction = 0.9
+		pb.collision_mask = MASK_BODY if self_collide else 1
 	var now := pose_of(sim, skeleton)
 	# Scharnier: Grenzen um die Beugung der Startpose verschieben (Winkel zählen ab Start)
 	for pb in bodies(sim):
@@ -288,6 +291,24 @@ static func nudge(sim: PhysicalBoneSimulator3D, skeleton: Skeleton3D, bone: Stri
 	pb.angular_velocity = (pb.angular_velocity + (at - pb.global_position).limit_length(0.3).cross(v) * STIR_SPIN).limit_length(MAX_ANG)
 	if String(sim.get_meta(&"mode", "")) == "stir":
 		sim.set_meta("age", 0.0)
+
+
+## Vom Wagen erfasst (Auftrag 65): Der Körper ist ab jetzt schlaff, prallt vom Blech ab (`plate` = dessen Ebene) und rutscht mit der Reibung
+## von Stoff auf Asphalt aus. `cap` begrenzt jedes Teil (m/s), damit niemand schneller wird als der Wagen.
+static func fling(sim: PhysicalBoneSimulator3D, cap: float, plate: int) -> void:
+	sim.set_meta(&"mode", "flung")
+	sim.set_meta(&"cap", cap)
+	sim.set_meta(&"slow", 0.0)
+	sim.set_meta("age", 0.0)
+	for pb in bodies(sim):
+		pb.friction = PhysicsBalance.FLUNG_FRICTION
+		pb.collision_mask |= plate
+
+
+## Unter den Wagen geraten: Das Blech schiebt ihn nicht mehr.
+static func free_of(sim: PhysicalBoneSimulator3D, plate: int) -> void:
+	for pb in bodies(sim):
+		pb.collision_mask &= ~plate
 
 
 ## Ein Treffer an einer Stelle: bewegt vor allem den Oberkörper, Kopf und Hüfte folgen etwas.
@@ -418,12 +439,23 @@ static func _update_loose(sim: PhysicalBoneSimulator3D, delta: float, age: float
 		slow = slow + delta if hips.linear_velocity.length() < PhysicsBalance.FLUNG_SLOW else maxf(0.0, slow - delta * 2.0)
 		sim.set_meta(&"slow", slow)
 		calm = slow - 0.1
+		# Solange der Oberkörper noch aufrecht ist (er kam zum Sitzen), bleibt der Körper schlaff und kippt um, statt so zu erstarren
+		if body(sim, "DEF-spine.002").global_position.y - hips.global_position.y > 0.12 and age < PhysicsBalance.FLUNG_MAX_TIME - 1.5:
+			calm = -1.0
+			if slow > 0.1:                                # zur Seite, dorthin, wohin er schon neigt: nach vorn säße er nur zusammengeklappt da
+				var across := body(sim, "DEF-thigh.L").global_position - body(sim, "DEF-thigh.R").global_position
+				across.y = 0.0
+				across = across.normalized()
+				if across.dot(body(sim, "DEF-head").global_position - hips.global_position) < 0.0:
+					across = -across
+				for bn in ["DEF-spine.002", "DEF-head"]:
+					body(sim, bn).linear_velocity += across * 5.0 * delta
 		cap = float(sim.get_meta(&"cap", MAX_LIN))
 		spin = PhysicsBalance.FLUNG_SPIN
 		hold = 1.0 - clampf(age / PhysicsBalance.FLUNG_BRACE, 0.0, 1.0)
 	var c := clampf(calm / 0.7, 0.0, 1.0)
 	for pb in bodies(sim):
-		pb.angular_damp = lerpf(lerpf(2.2, 9.0, hold), 14.0, c)
+		pb.angular_damp = lerpf(lerpf(1.4 if mode == "flung" else 2.2, 9.0, hold), 14.0, c)
 		pb.linear_damp = lerpf(0.05, 4.0, c)
 		if pb.linear_velocity.length() > cap:
 			pb.linear_velocity = pb.linear_velocity.limit_length(cap)
