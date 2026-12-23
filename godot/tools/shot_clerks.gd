@@ -4,6 +4,7 @@ extends SceneTree
 ##   --raeume=doener,cafe   welche Räume (Standard: alle)       --samen=1      andere Läden der Art      --je=1  Läden je Raum
 ##   --blick=vorn|seite|nah|kopf|hand|oben|hinten   Kamera          --akt=wipe     diesen Handgriff erzwingen
 ##   --t=4  Sekunden warten     --bilder=6 --takt=0.4  mehrere Zeitpunkte als Streifen (nur ein Raum)     --ohne=theke
+##   --ort=laden   in den echten Räumen: ein Bild je Raum neben dem angegebenen Pfad (…_kneipe.png), --tag=1 mit Tageslicht
 
 var top_y := 1.07
 
@@ -61,6 +62,10 @@ func _run() -> void:
 	var cam := Camera3D.new()
 	cam.current = true
 	root.add_child(cam)
+	if _arg("ort", "") == "laden":
+		await _in_shops(rooms, out, view, cam, figure, work)
+		quit()
+		return
 	var n := rooms.size() * each
 	var per_row := mini(n, 11)
 	var clerks: Array = []
@@ -134,6 +139,52 @@ func _run() -> void:
 	strip.save_png(out)
 	print("Bild ", out)
 	quit()
+
+
+## Jeder Raum einmal mit seinem Mitarbeiter, gesehen von einem Kunden vor der Theke.
+func _in_shops(rooms: Array, out: String, view: String, cam: Camera3D, figure: GDScript, work: GDScript) -> void:
+	var day := _arg("tag", "1") == "1"
+	for n in root.find_children("*", "DirectionalLight3D", true, false):
+		n.queue_free()
+	for we in root.find_children("*", "WorldEnvironment", true, false):
+		var env: Environment = we.environment
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.62, 0.6, 0.58) if day else Color(0.3, 0.4, 0.66)
+		env.ambient_light_energy = 0.85 if day else 0.34
+	RoomKit.light_factor = ShopBalance.LIGHT_DAY if day else 1.0
+	RoomKit.daylight = 1.0 if day else 0.0
+	for interior: String in rooms:
+		var id := "%s_%s_0" % [interior, _arg("samen", "1")]
+		var room := Node3D.new()
+		root.add_child(room)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(id)
+		var accent := Color(0.75, 0.2, 0.16)
+		var info: Dictionary = Rooms.build(interior, room, "Vorschau", rng, accent)
+		var c = figure.new()
+		room.add_child(c)
+		c.setup(7000 + (hash(id) & 0xFFFF), ClerkLook.outfit(interior, id, accent), "dealer")
+		c.position = (info["clerk"] as Vector3) + Vector3(0, 0.05, 0)
+		c.stand_still(false)
+		c.look_yaw = 0.0
+		c.stand_yaw = 0.0
+		c.stand_timer = 1.0e9
+		c.model.rotation.y = -c.rotation.y
+		c.begin_act("idle")
+		c.act_time = 1.0e9
+		var w = work.attach(c, interior, info)
+		w.force = _arg("akt", "")
+		var at: Vector3 = info["clerk"]
+		cam.fov = 50.0
+		cam.look_at_from_position(at + Vector3(0.55, 1.68, 2.15), at + Vector3(0.05, 1.18, 0.1))
+		if view == "oben":
+			cam.look_at_from_position(at + Vector3(-0.25, 2.5, -0.05), at + Vector3(0, 1.07, 0.5))
+		await _wait(float(_arg("t", "4")))
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.replace(".png", "_%s.png" % interior))
+		print("Bild ", interior, " ", w.act)
+		room.queue_free()
+		await process_frame
 
 
 ## Wartet Spielzeit ab (die Software-Grafik ist langsam: in Physikschritten gezählt, nicht in Bildern).
