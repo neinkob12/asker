@@ -11,9 +11,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
 	m.worn = 0.6
-	var v := rng.randi() % 3
-	var wall: Color = [Color("#c9a672"), Color("#3f7a6a"), Color("#97604a")][v]
-	var wood := Color("#7a4a2c")
+	var v := rng.randi() % 4
+	var wall: Color = [Color("#c9a672"), Color("#3f7a6a"), Color("#97604a"), Color("#c9c0ab")][v]
+	var wood: Color = [Color("#7a4a2c"), Color("#4c3022"), Color("#a27444")][rng.randi() % 3]
+	var deco := rng.randi() % 8
+	var paper: Color = [Color("#d92c1a"), Color("#d92c1a"), Color("#e6d3a4")][rng.randi() % 3]
 	m.shell(root, w, d, h, {
 		"floor": {"art": 2, "farbe1": Color("#8a6040"), "farbe2": Color("#a0714c"), "mass": Vector2(1.6, 0.14), "rau": 0.42},
 		"wall": {"art": 0, "farbe1": wall, "farbe2": wall.darkened(0.3), "sockel_art": 2, "sockel_h": 1.1, "sockel1": wood, "sockel2": wood.lightened(0.06),
@@ -88,15 +90,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("pflanze_palme", Vector3(w * 0.5 - 0.42, 0, d * 0.5 - 0.45), 0.4, {"solid": true})
 	m.put("pflanze_bogenhanf", Vector3(-w * 0.5 + 0.32, 0, d * 0.5 - 0.32), 0.4, {"solid": true})
 	for i in 2:
-		m.put("bild_%d" % ((i * 2 + v + 1) % 8), Vector3(-w * 0.5 + 0.01, 1.8, 0.75 + i * 1.85), PI * 0.5)
-	m.put("bild_%d" % ((v + 5) % 8), Vector3(w * 0.5 - 0.01, 1.8, 1.6), -PI * 0.5)
+		m.put("bild_%d" % ((i * 2 + deco + 1) % 8), Vector3(-w * 0.5 + 0.01, 1.8, 0.75 + i * 1.85), PI * 0.5)
+	m.put("bild_%d" % ((deco + 5) % 8), Vector3(w * 0.5 - 0.01, 1.8, 1.6), -PI * 0.5)
 	RetailProps.title(root, m, title, Vector3(w * 0.5 - 0.01, 2.35, -0.3), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "holz", -PI * 0.5, 2.0)
 	# Laternen: zwei Reihen, nur drei davon mit echtem Licht
 	for i in 6:
 		var lx := lerpf(-w * 0.5 + 0.85, w * 0.5 - 1.5, (i % 3) / 2.0)
 		var lz := 2.4 if i < 3 else 0.3
 		var on := i in [0, 2, 4]
-		m.lamp(root, "lampe_laterne", Vector3(lx, h, lz), Color(1.0, 0.72, 0.48), 1.9 if on else 0.0, 6.0, {"tint": Color("#d92c1a") if i % 4 != 3 else Color("#e08a2a")})
+		m.lamp(root, "lampe_laterne", Vector3(lx, h, lz), Color(1.0, 0.72, 0.48), 1.9 if on else 0.0, 6.0, {"tint": paper if i % 4 != 3 else Color("#e08a2a")})
 	m.lamp(root, "lampe_schiene", Vector3(-0.6, h - 0.01, -2.0), Color(1.0, 0.86, 0.66), 1.5, 6.0)
 	m.commit(root)
 	b.commit(root)
