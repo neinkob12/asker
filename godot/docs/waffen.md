@@ -92,10 +92,11 @@ Teilschritte von 1/240 s) und ist damit bei 30, 60 und 144 Bildern je Sekunde gl
     2 cm, Revolver 12° und 3,5 cm, Schrotflinte 6,5° und 5,5 cm (Schulter), MP 1° und 1 cm. `check_gunfeel` hält Unter- und Obergrenzen.
   * Der Schlitten ist nach 50 ms wieder vorn. Der Blick selbst wackelt kaum, das Bild zoomt nicht.
   * Kupfergeschosse schlagen aus Blech fast keine Funken, Putz gibt eine handgroße Staubwolke.
-  * Winkel und Wege sind geschätzt (leichte Waffe, schwerer Arm), gemessene Winkel waren nicht zu finden; belegt sind Dauer des Feuers und die 18 ms bis
-    zur höchsten Mündung (Patent zu Bewegungssensoren am Handgelenk).
+  * Winkel und Wege sind geschätzt (leichte Waffe, schwerer Arm), gemessene Winkel waren nicht zu finden; belegt sind Dauer des Feuers und Zeitfolge:
+    stärkster Druck nach etwa 14 ms, Hub nach etwa 18 ms, das Handgelenk selbst steigt kaum (Loeffler 2014, PLOS ONE, Sensoren am Handgelenk).
 * **Fertige Animationen** aus dem Netz geprüft: Die Pistole von DJMaesen (OpenGameArt, CC BY 4.0) kippt 13° nach unten, federt über eine Sekunde nach, ihr
-  Schlitten braucht 130 ms. Nichts davon ist übernommen.
+  Schlitten braucht 130 ms. Nichts davon ist übernommen. Pakete auf itch.io
+  ließen sich nicht laden (Sperre gegen automatische Abrufe).
 * **Gegenhalten:** Zieht der Spieler die Maus gegen den Rückstoß, verbraucht das zuerst den Weg des Rückstoßes (`counter`). Danach sinkt der Blick nicht unter das Ziel.
 * **Pausenmenü „Rückstoß“:** sanft, normal, stark (`user://rueckstoss.cfg`). Die Kamerabewegung der Hände folgt mit.
 * **Hülsen** fliegen in der Welt, nicht an der Kamera, schlagen hörbar auf und bleiben liegen (die letzten 48).
