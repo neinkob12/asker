@@ -14,6 +14,17 @@ const STYLES := {
 	"modell": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 10,
 		"flat": true, "toon": 0.0, "gloss": 0.0, "nails": 0.0, "crease": 0.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true,
 		"thumb_fist": [8.0, 10.0, 10.0, -20.0, -25.0, -20.0]},
+	# Vorschläge aus Auftrag 66 (`tools/build_hands_fine.py`), der Spieler wählt: gleiche Gelenke, also passen alle Griffe.
+	# `file` sind die Daten in `data/`, `tailored` der Ärmel mit Falten und Bündchen statt des glatten Rohrs, ohne rotes Armband.
+	"glatt": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 20,
+		"flat": false, "toon": 0.0, "gloss": 0.45, "nails": 1.0, "crease": 1.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true, "file": "hand_glatt", "tailored": true, "dist_max": 38.0,
+		"thumb_fist": [55.5, -5.0, -5.0, -8.5, -22.0, -12.0, 44.5]},
+	"natur": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 20,
+		"flat": false, "toon": 0.0, "gloss": 0.45, "nails": 1.0, "crease": 1.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true, "file": "hand_natur", "tailored": true, "dist_max": 38.0,
+		"thumb_fist": [35.0, -5.0, -5.0, -23.0, -7.0, -1.5, 45.0]},
+	"kante": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 14,
+		"flat": true, "toon": 0.0, "gloss": 0.0, "nails": 1.0, "crease": 1.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true, "file": "hand_kante", "tailored": true, "dist_max": 38.0,
+		"thumb_fist": [35.0, -5.0, -5.0, -23.0, -7.0, -1.5, 45.0]},
 }
 
 static var id := "modell"
@@ -36,6 +47,14 @@ static func f(key: String) -> float:
 
 static func flag(key: String) -> bool:
 	return bool((STYLES[id] as Dictionary).get(key, false))
+
+
+static func num(key: String, fallback: float) -> float:
+	return float((STYLES[id] as Dictionary).get(key, fallback))
+
+
+static func text(key: String, fallback: String) -> String:
+	return String((STYLES[id] as Dictionary).get(key, fallback))
 
 
 static func i(key: String) -> int:

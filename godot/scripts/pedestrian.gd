@@ -81,6 +81,9 @@ const FALL_LOST := -6.0                 # m/s: so schnell fällt niemand vom Bor
 const FALL_EVERY := 20                  # Schritte: die Suche nach der Straße ist weit draußen teuer
 const FALL_DEEP := -1.5                 # m: darunter liegt keine Straße
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
+var _vis_yaw := 0.0
+var _lag_yaw := 0.0
+var _lag_yaw_at := 0.0
 var _vis_frame := -1
 var _vis_pos := Vector3.ZERO             # dort wurde die Haltung zuletzt gerechnet (siehe `_hold_model`)
 var _lag := Vector3.ZERO
@@ -200,8 +203,7 @@ var last_zone := ""                     # Zone des letzten Schusstreffers: "head
 var threat_mode := "up"                 # "up" Hände hoch, "duck" ducken (solange State.THREAT)
 var threat_left := 0.0
 var threat_from := Vector3.ZERO
-var wallet_t := -1.0                    # >= 0: die Figur greift nach der Geldbörse (Sekunden seit Beginn), Auftrag rob2
-var wallet_prop: MeshInstance3D = null
+var holdup: HoldupAct = null            # Überfall: führt die Figur, solange sie bedroht ist (Kasse leeren, Geldbörse herausholen)
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
 var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
@@ -334,6 +336,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	main_right = rng.randf() < 0.88
 	layers.main_right = main_right
 	hands_layer.main_right = main_right
+	hands_layer.seed_value = int(rng.seed)
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
 	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)
@@ -393,7 +396,12 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 	var diff := wrapf(yaw - look_yaw, -PI, PI)
 	var step := clampf(diff * clampf(delta * 9.0, 0.0, 1.0), -rate * delta, rate * delta)
 	look_yaw += step
-	model.rotation.y = look_yaw - rotation.y
+	face(look_yaw)
+
+
+## Das Modell schaut in Weltrichtung `yaw`. Immer hierüber: In einem Ladenraum ist schon der Elternknoten gedreht (Haus schräg zur Karte).
+func face(yaw: float) -> void:
+	model.rotation.y = yaw - global_rotation.y
 
 
 func _physics_process(delta: float) -> void:
@@ -487,7 +495,6 @@ func _physics_process(delta: float) -> void:
 	elif foot_lock != null and on_feet() and cam_dist < FiguresBalance.STEPS_RANGE:
 		_hold_model(false)
 	_update_gun(delta)
-	_update_wallet(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
@@ -507,9 +514,19 @@ func _hold_model(fresh: bool) -> void:
 		if is_equal_approx(model.position.y, _lag_at.y):
 			model.position.y -= _lag.y
 		_lag = Vector3.ZERO
+	if _lag_yaw != 0.0:
+		if is_equal_approx(model.rotation.y, _lag_yaw_at):
+			model.rotation.y += _lag_yaw
+		_lag_yaw = 0.0
 	if fresh:
 		_vis_pos = global_position
+		_vis_yaw = model.rotation.y
 		return
+	var ahead := wrapf(model.rotation.y - _vis_yaw, -PI, PI)      # ebenso die Drehung, sonst dreht der stehende Fuß mit (Auftrag 66)
+	if ahead != 0.0 and absf(ahead) < 0.5:
+		_lag_yaw = ahead
+		model.rotation.y -= ahead
+		_lag_yaw_at = model.rotation.y
 	var back := _vis_pos - global_position
 	if back.length_squared() < 0.04:
 		_lag = global_basis.inverse() * back
@@ -1872,7 +1889,7 @@ func _align_to_lying() -> bool:
 	global_position = Vector3(hips.x, _ground_y(hips), hips.z)
 	rotation.y = 0.0
 	look_yaw = yaw
-	model.rotation.y = yaw
+	face(yaw)
 	return face_up
 
 
@@ -2596,44 +2613,6 @@ func die(direction: Vector3) -> void:
 			_begin_stagger(direction)
 
 
-## Geldbörse (rob2, Ausrauben auf der Straße): Die Figur greift in die Jacke, zieht eine Geldbörse heraus und hält sie hin.
-## `ActionRob` ruft `begin_wallet` beim Start und `end_wallet` am Ende; hier nur die Zeit und das Requisit.
-func begin_wallet() -> void:
-	wallet_t = 0.0
-
-
-func end_wallet() -> void:
-	wallet_t = -1.0
-	if wallet_prop != null:
-		wallet_prop.visible = false
-	if layers != null:
-		layers.set_arm("off", "")
-
-
-func _build_wallet() -> void:
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.02, 0.085)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.32, 0.2, 0.12)       # Leder, dunkelbraun
-	wallet_prop = ItemView.create("boerse", box, mat)      # Auftrag 58
-	wallet_prop.position = Vector3(-0.2, 1.05, 0.25)
-	add_child(wallet_prop)
-	wallet_prop.visible = false
-
-
-func _update_wallet(delta: float) -> void:
-	if wallet_t < 0.0:
-		return
-	wallet_t += delta
-	if wallet_prop == null:
-		_build_wallet()
-	# Erst in die Jacke greifen (Hand unten, Pose „pocket“), dann die Geldbörse vorzeigen; danach frei
-	var reaching := wallet_t < CrimeBalance.WALLET_REACH_TIME
-	if layers != null:
-		layers.set_arm("off", "pocket" if reaching else "")
-	wallet_prop.visible = wallet_t >= CrimeBalance.WALLET_REACH_TIME * 0.6 and state != State.KO and not dead
-
-
 ## Bedroht (jemand zielt auf ihn): Hände hoch oder ducken; Verkäufer (Gruppe `clerks`) bleiben so stehen, bis `release_threat`
 ## kommt. Alle anderen laufen nach ein paar Sekunden weg. Polizisten, Hein und der Waffenhändler lassen sich nicht bedrohen.
 func threaten(from_pos: Vector3) -> void:
@@ -2667,6 +2646,9 @@ func release_threat() -> void:
 
 
 func _do_threat(delta: float) -> void:
+	if holdup != null and holdup.on:
+		holdup.drive(delta)
+		return
 	velocity.x = move_toward(velocity.x, 0, 12 * delta)
 	velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
@@ -2753,6 +2735,8 @@ func _update_hands_layer(delta: float, live: bool) -> void:
 			hands_layer.hold_side = hold_side
 	hands_layer.set_want(want)
 	hands_layer.step(delta)
+	if holdup != null:
+		holdup.step(delta, live)
 	hands_layer.active = live and hands_layer.weight > 0.002
 
 
@@ -3088,7 +3072,7 @@ func _begin_crawl() -> void:
 		away = Vector3.BACK.rotated(Vector3.UP, look_yaw)
 	crawl_dir = away.normalized()
 	look_yaw = atan2(crawl_dir.x, crawl_dir.z)           # Kopf nach +Z des Modells: die Bauchlage
-	model.rotation.y = look_yaw
+	face(look_yaw)
 	Ragdoll.stop(ragdoll)
 	var inv := skeleton.global_transform.affine_inverse()
 	blend.snapshot.clear()

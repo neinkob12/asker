@@ -12,6 +12,7 @@ signal quit_requested
 const KEYS_TEXT := "W A S D   Gehen, Umsehen mit der Maus\nUmschalt   Rennen        Leertaste   Springen (Auto und Motorrad: Handbremse)\nE   Ansprechen, Einsteigen, Aussteigen (das Nächste im Blick)\nE   Fahrrad oder E-Roller: Auf- und Absteigen (W Gas, S bremsen, A D lenken, Leertaste Hinterrad blockieren)\nLinke Maustaste   Schlagen        Rechte Maustaste   Deckung\nJ   Joint rauchen (wenn du am Boden liegst)\nEnter   Aufgeben (wenn du am Boden liegst)\nEsc   Pause        F9   Neues Spiel\nN   Tageszeit weiter        T   Uhr anhalten\nH   Tastenhilfe        F3   Bilder pro Sekunde        F5   Notfall-Reset"
 
 const HUD_SIZES := [1.0, 1.15, 0.85]
+const SWITCHES_PER_COLUMN := 10
 const COLUMN := 300.0             # Breite einer Spalte im Pausenmenü
 
 var player: Player
@@ -255,9 +256,16 @@ func open_pause() -> void:
 	right.add_theme_constant_override("separation", 2)
 	columns.add_child(right)
 	right.add_child(UiStyle.text("EINSTELLUNGEN", 17, UiStyle.DIM, UiStyle.F.NUM_MEDIUM))
-	for sw in _make_switches():
+	var grid := GridContainer.new()                     # viele Schalter: zwei Spalten, sonst ragt die Liste aus kleinen Fenstern
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 2)
+	right.add_child(grid)
+	var switches := _make_switches()
+	grid.columns = 2 if switches.size() > SWITCHES_PER_COLUMN else 1
+	for sw in switches:
 		(sw as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
-		right.add_child(sw as Button)
+		(sw as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(sw as Button)
 	if build_stamp != "":
 		v.add_child(gap.duplicate())
 		v.add_child(UiStyle.text("Stand %s" % build_stamp, 14, UiStyle.DIM))

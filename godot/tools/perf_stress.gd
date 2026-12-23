@@ -9,6 +9,7 @@ extends SceneTree
 ##   menge     40 Passanten stehen dicht um den Spieler (Ausweichen, Blicke, Animationen)
 ##   schuesse  danach 25 von ihnen tot oder angeschossen (Ragdolls, Blut, Flucht der anderen)
 ##   crash     ein Auto fährt mit 70 km/h in die Menge und gegen eine Wand
+##   feuer     drei Autos am Platz brennen, explodieren und zerfallen (15 s, Auftrag 66)
 ##   stau      alle Fahrzeuge in 60 m stehen (Verkehr hält an)
 ##   stern1 … stern5   Fahndungsstufe: Streifen, Wagen, Sperren, Verstärkung treffen ein (Auftrag 56; `--polizei_frames=1500`)
 ##   rettung   ein Verletzter: Rettungswagen kommt, Sanitäter steigen aus
@@ -81,6 +82,10 @@ func _initialize() -> void:
 				_crash()
 			"stau":
 				_jam()
+			"feuer":
+				await _fires()
+				await _measure(lage, 900)
+				continue
 			"stern1", "stern2", "stern3", "stern4", "stern5":
 				await _calm_police()
 				_star = int(lage.right(1))
@@ -289,6 +294,21 @@ func _crash() -> void:
 		(best as RigidBody3D).linear_velocity = -best.global_transform.basis.z * 19.0
 	elif best.has_method("set") and "velocity" in best:
 		best.set("velocity", -best.global_transform.basis.z * 19.0)
+
+
+func _fires() -> void:
+	var at := _player().global_position
+	var mine: Array = []
+	for i in 3:
+		var v = load("res://scripts/vehicle.gd").new()
+		v.setup(["limousine", "suv", "klein"][i], Color(0.2, 0.3, 0.5))
+		main.get("vehicles").add_child(v)
+		v.global_position = at + Vector3(9.0 + i * 5.0, 0.6, -8.0 + i * 7.0)
+		mine.append(v)
+	for i in 30:
+		await physics_frame
+	for v in mine:
+		v.ignite(true)
 
 
 func _jam() -> void:

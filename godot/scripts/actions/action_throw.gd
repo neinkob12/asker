@@ -50,7 +50,8 @@ func reset() -> void:
 	stop_charge()
 	_refresh_held()
 	for n in sys.get_tree().get_nodes_in_group("found_weapons"):
-		n.queue_free()
+		if not n.is_in_group("thrown_knives"):       # geworfene Messer räumt `KnifeWork` auf (Auftrag 66)
+			n.queue_free()
 	for n in sys.get_tree().get_nodes_in_group("throwables"):
 		n.queue_free()
 	lots_spawned = 0
@@ -400,7 +401,10 @@ func take_found(f: FoundWeapon) -> bool:
 	if not bool(d.get("taken", false)):
 		return false
 	Sfx.play("cloth", -5.0)
-	found_taken.append(f.spot)
+	if f.spot != "":
+		found_taken.append(f.spot)            # ein geworfenes Messer (Auftrag 66) hat keine Fundstelle
+	if f.has_method("pull_out"):
+		f.call("pull_out")
 	f.queue_free()
 	return true
 

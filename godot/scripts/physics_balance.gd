@@ -107,7 +107,7 @@ const SEVERITY_TOTAL := 24.0           # Totalschaden (Aufprall)
 const WRECK_DAMAGE := 100.0            # Schaden, ab dem das Auto Wrack ist
 
 const PARTS_ENABLED := true
-const PARTS_MAX := 14                  # so viele abgefallene Teile gleichzeitig in der ganzen Welt (ältestes verschwindet zuerst)
+const PARTS_MAX := 30                  # so viele abgefallene Teile gleichzeitig in der ganzen Welt (ältestes verschwindet zuerst)
 const PART_LIFE := 22.0                # Sekunden bis ein Teil verschwindet
 const PART_BUMPER_IMPACT := 7.5        # Aufprall (m/s), ab dem die Stoßstange abfällt
 const PART_DOOR_IMPACT := 12.0         # Tür (Seitenaufprall)
@@ -130,17 +130,14 @@ const TIRE_FLAT_DRAG := 0.012          # zusätzliche Bremskraft je kg
 const TIRE_FLAT_PULL := 0.05           # Lenkversatz (rad), mit dem ein platter Vorderreifen das Auto zur Seite zieht
 const TIRE_FLAT_SQUASH := 0.78         # Höhe des platten Rades (Anteil, nur Bild)
 
+## Druckwelle, Hitze und Löschen: `scripts/carfire/fire_balance.gd` (Auftrag 66).
 const FIRE_ENABLED := true
 const FIRE_DELAY := 3.5                # Sekunden vom Totalschaden bis es brennt
 const EXPLODE_DELAY := 8.0             # Sekunden Brand bis zur Explosion
 const EXPLODE_WARN := 3.0              # so lange vorher zischt es und die Flammen schlagen hoch (Auftrag 56)
-const EXPLODE_CHANCE := 0.8            # wie viele Unfall-Wracks wirklich explodieren (fest gewürfelt); zerschossene Motoren immer
 const FIRE_LIGHTS_MAX := 2             # so viele Brände haben gleichzeitig echtes Licht (Auftrag 56)
-const EXPLODE_RADIUS := 7.0            # m, Druckwelle
 const EXPLODE_IMPULSE := 9.0           # m/s, Geschwindigkeitsänderung für leichte Körper am Rand der Nähe
-const EXPLODE_PED_DAMAGE := 60.0       # Schaden für Passanten in der Nähe (fällt nach außen ab)
-const EXPLODE_DRIVER_DAMAGE := 80.0    # Schaden für den Fahrer, wenn er noch drinsitzt
-const EXPLODE_PLAYER_DAMAGE := 85.0    # Schaden für den Spieler zu Fuß in der Nähe (fällt ab)
+const EXPLODE_DRIVER_DAMAGE := 200.0   # Schaden für den Fahrer, wenn er noch drinsitzt
 const FIRE_BURN_TIME := 25.0           # Sekunden, die das Wrack nach der Explosion weiter brennt
 const FIRE_DRIVER_DAMAGE_PER_S := 3.0  # Schaden je Sekunde im brennenden Auto (mit dem Knall zusammen tödlich)
 

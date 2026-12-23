@@ -73,6 +73,23 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 
 ## Berichte
 
+### Session G „Messer und Arme“ (23.12.2026, Zweig `claude/f66-messer-arme`)
+
+**Fertig: Messer.** Nah dran sticht die linke Maustaste in den Körperteil im Blick (Klinge dringt ein, bleibt kurz, kommt heraus, Opfer reagiert dort), mehrere Stiche hintereinander, von hinten leise. Rechts halten zielt mit Bogen, links wirft: Drehung im Flug,
+steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt es auf. Fahndung und Zeugen laufen wie bei anderen Waffen.
+
+**Wartet auf den Spieler: Arme.** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
+
+**Gesehen:** Bildfolgen von Stich (Tag, Nacht, Bauch, von hinten) und Wurf auf Person, Holz, Stein und Reifen, ohne die Stadt; Standbilder der Arme. **Nur gemessen:** Verhalten bei 30, 45 und 60 Bildern, Fahndung, Zeugen, Spielstand, Blutstufe „aus“.
+**Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
+
+**Prüfungen ohne Fehler:** `check_knife`, `check_hands` und `check_ego` in beiden Bewegungsstilen, `check_arms`, `check_arms_all`, `check_arms_edge`, `check_actions`, `check_crime`, `check_gore`, `check_body_hits`, `check_items`, `check_melee_feel`, `check_melee_game`,
+`check_gunfeel`, `check_systems`, `check_together`, `load_all`. Mit den Vorschlägen meldet `check_hands` bei `natur` drei Fehler (falsch herum liegende Dreiecke, zu viele Dreiecke je Hand) und bei `kante` einen; `glatt` ist fehlerfrei.
+
+**Fertig: Joint rauchen** (Nachtrag, Rückmeldung *„Die Animation vom Joint rauchen ist noch schlecht und muss auch überarbeitet werden.“*). Beide Hände, Feuerzeug mit Funken und Flamme, drei Züge mit auflodernder Glut, Ausatmen, Asche, Wegschnippen; der Joint wird
+kürzer. Im Stehen 7,35 s, am Boden 3,4 s mit einem Zug. Gehen geht dabei, Waffe, Schlag, Deckung oder Treffer brechen ab. Die Heilung ist zusammen gleich groß und kommt Zug für Zug. Leichter Rausch im Bild, im Pausenmenü abschaltbar. Die Kippe (U) nutzt denselben Ablauf.
+Freie Aufnahmen: Aus der Ego-Sicht fand sich nichts unter CC0 oder CC BY, die Bewegung ist selbst gebaut. **Passanten sind unverändert**, sie rauchen schon mit eigenen Haltungen, Glut und Wölkchen.
+**Gesehen:** Bildfolgen ohne die Stadt, Tag und Nacht, im Stehen und mit dem Ablauf für den Boden (dort aber mit aufrechter Kamera). **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate, Rausch im Bild.
 ### Session H „Bordsteine, Straßen, Fahrdienste“ (23.12.2026)
 
 **Gemacht:** Bordsteine in der Nähe aus einzelnen Steinen mit Fugen, Rundung, Höhenunterschieden, Abplatzern, Rissen, Moos, Gras und Laub, dazu eine zweireihige Rinne mit Teernaht; Ecken und Inseln haben einen Radius, kleine Inseln keine
@@ -86,9 +103,51 @@ Bordsteine freigegeben, die Texturen an der Seitenfläche aber noch beanstandet.
 
 **Offen:** Die 130 Absenkungen aus `build_world.py` liegen fast alle unsichtbar im Gehweg, die wenigen sichtbaren wirken aufgesetzt; richtig abgesenkte Stellen ändern Kollision und Wegenetz und sind deshalb nicht gebaut. Der Grundriss an Ecken
 ändert sich durch die Rundung um wenige Zentimeter bis Dezimeter (Höhe und Machart der Kollision bleiben). Gesehen wurden nur Standbilder, Klang und Bildrate hat niemand geprüft.
+**Gesehen:** Bildfolgen ohne die Stadt bei Tag und Nacht, dazu Standbilder am Platz im Stehen, mit Rausch im Bild und vom Boden aus. **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate.
+Beobachtet, nicht geändert: `tools/check_extra.gd` lässt sich schon länger nicht mehr übersetzen (`GameState` in `safety_net.gd` fehlt dort); beim Aufstehen bläst die Unschärfe helle Lampen zu weißen Bällen auf.
 
 **Geprüft** (mit neu gebautem Boden, der nicht eingecheckt ist): `check_world`, `check_streets.py`, `check_crossing`, `check_driving`, `check_finds`, `check_riders`, `check_buses`, `check_carfire`, `check_saves`, `check_systems`, `check_together`, neu
 `check_curbs` (22) und `check_ride_hail` (40) ohne Fehler. `check_traffic` hat einen Fehler in der Zeitprüfung (unter 1,5 ms je Bild), der alte Stand auf demselben Rechner auch. `check_life` schwankt bei „Knoten nach zehn Wechseln“: zuletzt
 fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingecheckten Stand (alter Boden, ohne `curbs.bin`) liefen `check_together`, `check_buses`, `check_riders`, `check_systems` und `check_ride_hail` noch einmal ohne Fehler.
 
 **Rechenzeit** (`perf_stress.gd`, alt gegen neu zugleich gemessen, Mittel je Bild): ruhig 12,1 → 11,7 ms, Menge 17,7 → 18,4 ms, Fahrt 11,5 → 11,3 ms, also im Rahmen der Streuung. Dreiecke im Bild plus 1 bis 9 % (`census.gd`). Das sagt nichts über die Bildrate.
+### F „Kontakt“ (Zweig `claude/f66-kontakt`, 23.12.2026)
+
+**Behoben**
+- *Räder fallen ohne Berührung um:* Vorher in 64 von 64 Vorbeifahrten. Jetzt zählt nur das gezeichnete Blech (ohne Spiegel). 724 Vorbeifahrten mit elf Spielerautos, Bus, Löschfahrzeug und Verkehr: keins fällt unberührt, keins bleibt
+  trotz Berührung stehen.
+- *Immer der gleiche Schaden:* Je Stelle, Richtung und Tempo eine eigene Folge (Lenker schief, Achter, geknickte Gabel, krummer Rahmen, Laufrad ab und rollt weg, in zwei Teilen), dazu Sattel, Klingel, Kette. Beim Rad 23 deutlich
+  verschiedene Ergebnisse aus 30 Treffern. Gilt auch für E-Roller, Mofa und Motorrad.
+- *Räder steckten im Boden* (auf den Bildern gefunden, alter Fehler beim Hinfallen und neuer beim Verbiegen): werden herausgehoben, die Prüfung misst es jetzt mit.
+- *Dach im Hof Elsaßstraße* (Rückmeldung zwischendurch): Das weiße Haus hinter den Tonnen trägt jetzt, dazu Vordach, Garagendach und ein Mauerstück.
+- Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
+
+**Offen**
+- Personen trifft noch das alte Rechteck in `scripts/impact/` (Session C); die Umrisse liegen bereit.
+- `check_poles --teil=verkehr` ist rot, auf `main` ebenfalls (dort 6 Stellen, hier 4): Verkehr und Streifen fahren an einigen Stellen über Poller, ein Bus durch einen Baum bei (24,9, 98,6).
+- `check_traffic` „unter 1,5 ms je Bild“ ist hier und auf `main` rot (Rechner).
+- Im Hof bleiben 33 von 2147 kleinen Trittflächen ohne Körper (Grenze der Prüfung: 2 %).
+- Der Aufprall selbst kostet einmalig 9 bis 25 ms im Hauptfaden.
+
+**Gesehen:** Schäden an Rad, E-Roller und Motorrad als Standbilder, der Aufprall bei 45 km/h als Bildfolge, beides auf leerer Fläche. **Nur gemessen:** Vorbeifahrten, Mofa, Hof, Verkehr. Niemand hat es live gespielt, keine Bildrate, Klang nicht gehört.
+Rechenzeit vorher und nachher gleich (`perf_stress`, ruhig 9,2 und 10,2 ms vorher, 9,9 und 9,6 ms nachher).
+### D. Feuer und Explosionen (Zweig `claude/f66-feuer`)
+
+**Behoben**
+- Feuer ist jetzt eine eigene Gefahr mit Ort und Größe: Spieler und Leute nehmen Schaden nach Abstand (mitten drin 24 je Sekunde, ab 1,9 m neben dem Rand nichts). Kleidung fängt Feuer, Leute rennen brennend los und wälzen sich.
+- Jedes brennende Auto explodiert, ob geparkt, im Verkehr, nach einem Unfall oder im Einsatz. Vorher rauchten Unfallwagen manchmal nur, und ab vier Bränden zündete das nächste nie.
+- Direkt daneben ist der Knall tödlich, weiter weg wirft er um und verletzt, eine Wand hält neun Zehntel ab. Ins brennende Auto und ins Wrack kann niemand einsteigen. Beamte treten vorher zurück.
+- Das Auto brennt sichtbar ab: Der Lack verkohlt vom Motorraum nach hinten, Scheiben und Reifen platzen nacheinander, die Haube springt auf, das Dach sackt ein.
+- Es kracht viermal in rund vier Sekunden, und das Modell zerfällt dabei in Haube, Türen, Dach, Klappe, Stoßstangen, Räder, Motor und Sitz. Übrig bleibt ein Gerippe. Beim Bus reißen Dach- und Seitenfelder ab.
+- Flammen, Feuerball und Qualm kommen aus einer eigenen Gassimulation statt aus leuchtenden Kugeln.
+- Nebenbei: abgerissene Teile lösten beim Wechsel von Tag und Nacht Skriptfehler aus (`main.gd`).
+
+**Gesehen** (nur Bildfolgen, keine laufende Bewegung, keine Bildrate): Brand bei Tag und Nacht, von nah und oben, Knall mit Leuten und Wand, Zerfall, Gerippe von allen Seiten, Bus, brennende Person, Bildrand, Brand in der Stadt.
+**Nur gemessen:** Schaden, Deckung, Löschen, Abstand der Beamten, alle Automodelle zerlegt (`check_fire`), Rechenzeit (drei Brände mit Knall: rund 1,5 ms je Bild mehr als die ruhige Lage, vorher rund 1 ms; längstes Bild beim Knall 72 ms, vorher 98 ms). Klänge hat niemand gehört.
+
+**Prüfungen:** `check_fire` (neu), `check_carfire`, `check_physics_plus`, `check_riders`, `check_carjack`, `check_koerper`, `check_car_looks`, `check_body_hits`, `check_mocap`, `check_steps`, `check_saves`, `check_systems`, `check_together` ohne Fehler.
+Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m daneben), `check_wanted` (Streife sucht am letzten Ort), zeitweise `check_impact` („er ist tot“) und `check_emergency` (Sirene, Linie der Beamten je nach Standort).
+
+**Offen:** Schaufenster und Hausfenster halten der Druckwelle stand, Autos des fahrenden Verkehrs bekommen keine kaputten Scheiben. Zweiräder brennen nicht. Echte Fotos brennender Autos konnte ich nicht ansehen (Bildseiten gesperrt), das Aussehen kommt aus der Simulation.
+
+**Für andere Sessions:** Löschen nur über `fire_douse` (Beschreibung in `godot/docs/autobrand.md`), weitere Druckwellen eines Autos heißen `vehicle_blast`. Kinder von `main.vehicles` sind nicht nur `Vehicle`.

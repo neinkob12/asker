@@ -161,7 +161,7 @@ func _steer(err: float, delta: float, top: float) -> void:
 
 func _set_yaw(yaw: float) -> void:
 	ped.look_yaw = yaw
-	ped.model.rotation.y = yaw - ped.rotation.y
+	ped.face(yaw)
 
 
 # --- Loslaufen -----------------------------------------------------------------------------------------------------------
