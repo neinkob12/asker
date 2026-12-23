@@ -243,10 +243,13 @@ Regeln, die Zeit gekostet haben:
 
 Gemessen (headless, nur Rechenzeit des Hauptfadens, keine Bildrate): `perf_stress --lagen=bummel,vorbei` führt an den Läden am Platz entlang.
 
-| ms je Bild (Mittel / p95 / größter) | alte Art | mit Räumen |
+| ms je Bild | alte Art | mit Räumen |
 |---|---|---|
-| `bummel`, 5 m/s | 5,0 / 11,7 / 20,5 | 4,8 / 11,2 / 19,1 |
-| `vorbei`, 15 m/s | 5,0 / 11,5 / 19,1 | 5,5 / 13,3 / 19,4 |
+| `bummel`, 5 m/s, vier Läufe: Mittel | 5,8 / 5,9 / 5,2 / 5,3 | 8,0 / 7,9 / 5,7 / 5,6 |
+| `bummel`: größter Wert | 24 bis 30 | 26 bis 37 |
+| `vorbei`, 15 m/s, ein Lauf: Mittel, größter Wert | 6,8 und 25,8 | 6,5 und 25,0 |
+
+Langsam vorbeigehen kostet also etwas mehr, meist rund 0,4 ms, in zwei Läufen rund 2 ms (Ursache der Streuung nicht untersucht).
 
 `census` am Punkt „Laeden am Platz“: 26 statt 8 Lichter an, 0,92 statt 0,77 Mio. Dreiecke im Bild, 224 Knoten mehr, Zeichenaufrufe gleich. Der längste
 Bauschritt ist der Verkäufer (6 bis 9 ms). Was das eine Grafikkarte kostet, hat niemand gemessen.
