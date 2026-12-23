@@ -290,6 +290,14 @@ static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
 	var world_dir := (v.global_transform.basis * out_dir).normalized()
 	body.linear_velocity = v.linear_velocity * 0.7 + world_dir * PhysicsBalance.PART_KICK * clampf(impact / 12.0, 0.6, 1.6)
 	body.angular_velocity = Vector3(v._rng.randf_range(-4.0, 4.0), v._rng.randf_range(-4.0, 4.0), v._rng.randf_range(-4.0, 4.0))
+	keep_part(body, PhysicsBalance.PART_LIFE)
+	Sfx.play_at("thud", body.global_position, 0.0)
+	Events.send("car_part_lost", {"vehicle": v, "kind": kind, "pos": body.global_position})
+	return body
+
+
+## Buch über die losen Teile: Sind es zu viele, verschwindet das älteste; nach `life` Sekunden jedes.
+static func keep_part(body: RigidBody3D, life: float) -> void:
 	parts.append(body)
 	while parts.size() > PhysicsBalance.PARTS_MAX or PhysBudget.over_budget():
 		var old: Variant = parts.pop_front()
@@ -297,10 +305,7 @@ static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
 			(old as Node).queue_free()
 		if parts.is_empty():
 			break
-	v.get_tree().create_timer(PhysicsBalance.PART_LIFE).timeout.connect(expire_part.bind(body))
-	Sfx.play_at("thud", body.global_position, 0.0)
-	Events.send("car_part_lost", {"vehicle": v, "kind": kind, "pos": body.global_position})
-	return body
+	body.get_tree().create_timer(life).timeout.connect(expire_part.bind(body))
 
 
 static func expire_part(body) -> void:
@@ -356,22 +361,43 @@ static var _fire_lights: Array = []
 static var _boom_i := 0
 
 
-static func _soft_texture() -> GradientTexture2D:
-	var tex := GradientTexture2D.new()
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	tex.width = 64
-	tex.height = 64
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.add_point(0.45, Color(1, 1, 1, 0.75))
-	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
-	tex.gradient = g
-	return tex
+static var _noise: NoiseTexture2D
+## Kachelndes Rauschen für Flammen, Rauch und Flimmern.
+static func fire_noise() -> NoiseTexture2D:
+	if _noise == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.seed = 11
+		n.frequency = 0.022
+		n.fractal_octaves = 4
+		_noise = NoiseTexture2D.new()
+		_noise.width = 128
+		_noise.height = 128
+		_noise.seamless = true
+		_noise.generate_mipmaps = true
+		_noise.noise = n
+	return _noise
 
 
-## Die vier Partikel-Meshes: "flame" (hell, addiert), "smoke" (deckend), "spark" (kleiner heller Strich), "chunk" (Blechstück).
+## Bilderbogen aus der Gassimulation (`tools/sim_fire.py`): "flamme", "knall", "qualm".
+static func _sheet_mat(file: String, sheet: String, values := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % file)
+	m.set_shader_parameter("sheet", load("res://assets/fire/%s.png" % sheet))
+	for k: String in values:
+		m.set_shader_parameter(k, values[k])
+	return m
+
+
+static func _shader_mat(file: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % file)
+	m.set_shader_parameter("noise", fire_noise())
+	return m
+
+
+## Die Partikel-Meshes: "flame" (Zunge, steht auf ihrem Fuß), "smoke" (Rauchballen), "soot" (Rauch über Flammen, unten angeglüht),
+## "ball" (Feuerball der Explosion), "spark" (kleiner heller Strich), "chunk" (Blechstück).
 static func fx_mesh(kind: String) -> Mesh:
 	if _fx_mesh.has(kind):
 		return _fx_mesh[kind]
@@ -383,20 +409,31 @@ static func fx_mesh(kind: String) -> Mesh:
 		mat.albedo_color = Color(0.06, 0.055, 0.05)
 		mat.roughness = 0.9
 		mesh = box
+	elif kind != "spark":
+		var q := QuadMesh.new()
+		match kind:                                      # Maße wie das Gitter der Simulation (m); die Karten stehen auf ihrem Fuß
+			"flame":
+				q.size = Vector2(2.8, 4.2)
+				q.center_offset = Vector3(0, 1.95, 0)
+				q.material = _sheet_mat("fire", "flamme")
+			"ball":
+				q.size = Vector2(10.0, 9.0)
+				q.center_offset = Vector3(0, 4.3, 0)
+				q.material = _sheet_mat("fire", "knall", {"once": 1.0})
+			_:
+				q.size = Vector2(1.3, 1.3)
+				q.material = _sheet_mat("fire_smoke", "qualm", {"ember": 1.0 if kind == "soot" else 0.0})
+		_fx_mesh[kind] = q
+		return q
 	else:
 		var quad := QuadMesh.new()
-		quad.size = {"flame": Vector2(0.7, 0.7), "smoke": Vector2(0.7, 0.7), "spark": Vector2(0.05, 0.05)}[kind]
+		quad.size = Vector2(0.05, 0.05)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.vertex_color_use_as_albedo = true
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.billboard_keep_scale = true
-		if kind != "smoke":
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		if kind != "spark":
-			mat.proximity_fade_enabled = true             # weicher Übergang zu Boden und Blech statt einer harten Kante
-			mat.proximity_fade_distance = 0.5
-			mat.albedo_texture = _soft_texture()
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		mesh = quad
 	mesh.material = mat
 	_fx_mesh[kind] = mesh
@@ -404,7 +441,7 @@ static func fx_mesh(kind: String) -> Mesh:
 
 
 static func warm_meshes() -> Array:
-	return [fx_mesh("flame"), fx_mesh("smoke"), fx_mesh("spark"), fx_mesh("chunk"), crumb_mesh(), pile_mesh()]
+	return [fx_mesh("flame"), fx_mesh("smoke"), fx_mesh("soot"), fx_mesh("ball"), fx_mesh("spark"), fx_mesh("chunk"), crumb_mesh(), pile_mesh()]
 
 
 static func _curve(pts: Array) -> Curve:
@@ -432,6 +469,8 @@ static func _emitter(kind: String, amount: int, life: float) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.angle_min = -180.0
 	p.angle_max = 180.0
+	p.anim_offset_min = 0.0                            # Zufall je Teilchen für die Shader (INSTANCE_CUSTOM.z)
+	p.anim_offset_max = 1.0
 	return p
 
 
@@ -456,32 +495,101 @@ static func make_smoke(parent: Node3D, pos: Vector3) -> CPUParticles3D:
 
 ## 1 = heller Dampf, 2 = dunkler Rauch, 3 = schwarze Säule über den Flammen.
 static func smoke_stage(s: CPUParticles3D, stage: int) -> void:
-	var c: Color = [Color(0.85, 0.85, 0.86, 0.5), Color(0.85, 0.85, 0.86, 0.5), Color(0.13, 0.125, 0.12, 0.72), Color(0.045, 0.042, 0.04, 0.8)][stage]
-	s.amount = [18, 18, 26, 34][stage]
-	s.lifetime = [2.0, 2.0, 2.6, 4.0][stage]
-	s.scale_amount_min = [0.6, 0.6, 0.8, 1.0][stage]
-	s.scale_amount_max = [1.1, 1.1, 1.4, 1.7][stage]
-	s.color_ramp = _ramp([[0.0, Color(c, 0.0)], [0.12, c], [0.6, Color(c, c.a * 0.6)], [1.0, Color(c, 0.0)]])
+	var c: Color = [Color(0.85, 0.85, 0.86, 0.5), Color(0.85, 0.85, 0.86, 0.5), Color(0.13, 0.125, 0.12, 0.72), Color(0.03, 0.028, 0.027, 0.95)][stage]
+	s.amount = [18, 18, 26, 44][stage]
+	s.lifetime = [2.0, 2.0, 2.6, 4.6][stage]
+	s.scale_amount_min = [0.6, 0.6, 0.8, 1.3][stage]
+	s.scale_amount_max = [1.1, 1.1, 1.4, 2.2][stage]
+	s.color_ramp = _ramp([[0.0, Color(c, 0.0)], [0.12, c], [0.55, Color(c, c.a * (0.8 if stage == 3 else 0.6))], [1.0, Color(c, 0.0)]])
+	s.mesh = fx_mesh("soot" if stage == 3 else "smoke")
 	s.emitting = true
 
 
-## Flammen. `extent` ist die halbe Fläche, aus der es brennt (Motorraum), `size` die Größe der Zungen.
+## Flammenzungen. `extent` ist die halbe Fläche, aus der es brennt (Motorraum), `size` die Größe der Zungen.
 static func make_flames(parent: Node3D, pos: Vector3, extent: Vector3, size := 1.0) -> CPUParticles3D:
-	var f := _emitter("flame", 34, 0.75)
+	var area := clampf(extent.x * extent.z * 4.0, 0.4, 5.0)
+	var f := _emitter("flame", int(4.0 + area * 1.6), 1.5)      # wenige große Karten: Jede zeigt schon eine ganze Flamme
 	f.name = "Flammen"
 	f.position = pos
-	f.spread = 9.0
+	f.spread = 10.0
+	f.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	f.emission_box_extents = extent
-	f.initial_velocity_min = 1.0 * size
-	f.initial_velocity_max = 2.5 * size
-	f.gravity = Vector3(0.2, 1.8, 0.1)
-	f.scale_amount_min = 0.7 * size
-	f.scale_amount_max = 1.35 * size
-	f.scale_amount_curve = _curve([Vector2(0, 0.55), Vector2(0.2, 1.0), Vector2(1, 0.12)])
-	f.color_ramp = _ramp([[0.0, Color(1.0, 0.82, 0.38, 0.0)], [0.08, Color(1.0, 0.72, 0.25, 0.75)], [0.45, Color(1.0, 0.36, 0.05, 0.6)], [1.0, Color(0.5, 0.05, 0.0, 0.0)]])
+	f.initial_velocity_min = 0.0
+	f.initial_velocity_max = 0.15 * size
+	f.gravity = Vector3.ZERO
+	f.lifetime_randomness = 0.3
+	f.scale_amount_min = 0.55 * size
+	f.scale_amount_max = 0.95 * size
+	f.preprocess = 1.0
 	parent.add_child(f)
 	return f
+
+
+## Glut und Funken, die aus dem Feuer aufsteigen.
+static func make_embers(parent: Node3D, size := 1.0) -> CPUParticles3D:
+	var e := _emitter("spark", int(16 * size), 1.7)
+	e.name = "Funken"
+	e.spread = 32.0
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	e.emission_box_extents = Vector3(0.6, 0.2, 0.9) * size
+	e.initial_velocity_min = 1.2
+	e.initial_velocity_max = 3.4
+	e.gravity = Vector3(0.5, 0.9, 0.2)
+	e.damping_min = 0.3
+	e.damping_max = 1.0
+	e.lifetime_randomness = 0.6
+	e.scale_amount_min = 0.35
+	e.scale_amount_max = 0.9
+	e.color_ramp = _ramp([[0.0, Color(1.0, 0.8, 0.4, 1.0)], [0.5, Color(1.0, 0.4, 0.08, 1.0)], [1.0, Color(0.6, 0.08, 0.0, 0.0)]])
+	parent.add_child(e)
+	return e
+
+
+## Weißer Dampf, solange gelöscht wird.
+static func make_steam(parent: Node3D, half: Vector3) -> CPUParticles3D:
+	var s := _emitter("smoke", 22, 2.0)
+	s.name = "Dampf"
+	s.spread = 40.0
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	s.emission_box_extents = half * 0.8
+	s.initial_velocity_min = 0.8
+	s.initial_velocity_max = 2.2
+	s.gravity = Vector3(0.4, 1.1, 0.1)
+	s.scale_amount_min = 1.0
+	s.scale_amount_max = 1.9
+	s.scale_amount_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.4)])
+	s.color_ramp = _ramp([[0.0, Color(0.9, 0.91, 0.93, 0.0)], [0.15, Color(0.9, 0.91, 0.93, 0.5)], [1.0, Color(0.9, 0.91, 0.93, 0.0)]])
+	s.emitting = false
+	parent.add_child(s)
+	return s
+
+
+static var _haze_mat: ShaderMaterial
+static func haze_material() -> ShaderMaterial:
+	if _haze_mat == null:
+		_haze_mat = _shader_mat("fire_haze")
+	return _haze_mat
+
+
+## Haut aus Ruß und Glut für ein brennendes Fahrzeug; `source` = Brandherd im Raum des Netzes. `reach` stellt, wer sie anlegt.
+static func burn_skin(source: Vector3) -> ShaderMaterial:
+	var m := _shader_mat("car_burn")
+	m.set_shader_parameter("source", source)
+	return m
+
+
+## Flirrende Luft über dem Feuer.
+static func make_haze(parent: Node3D, half: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Flimmern"
+	var q := QuadMesh.new()
+	q.size = Vector2(clampf(half * 2.2, 1.8, 6.0), 3.2)
+	q.material = haze_material()
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 ## Flackerlicht, wenn noch eines frei ist (sonst null: Der Brand leuchtet dann nur durch seine Flammen).
@@ -491,7 +599,7 @@ static func make_fire_light(parent: Node3D, pos: Vector3) -> OmniLight3D:
 		return null
 	var light := OmniLight3D.new()
 	light.position = pos
-	light.light_color = Color(1.0, 0.5, 0.18)
+	light.light_color = Color(1.0, 0.56, 0.2)
 	light.omni_range = 9.0
 	light.light_energy = 2.2
 	light.shadow_enabled = false
@@ -535,18 +643,46 @@ static func hiss(parent: Node3D, pos: Vector3) -> void:
 		p.play()
 
 
-## Flammen und Feuerschein am Auto: vorn aus dem Motorraum.
-static func make_fire(v: Vehicle) -> Dictionary:
-	var pos := Vector3(0, v.car_damage.hood_y + 0.02, (v.car_damage.hood_back_z - v.size.z * 0.5) * 0.5)
-	var extent := Vector3(v.size.x * 0.3, 0.04, absf(v.car_damage.hood_back_z + v.size.z * 0.5) * 0.3)
-	if v.smoke == null:
-		v._make_smoke()
-	smoke_stage(v.smoke, 3)
-	return {"flames": make_flames(v, pos, extent), "light": make_fire_light(v, pos + Vector3(0, 0.8, 0)), "sound": make_fire_sound(v, pos)}
+## Brand am Auto: erst schlagen Flammen vorn aus dem Motorraum, dann brennt es in der Kabine, zuletzt hinten und unter dem Wagen.
+static func make_fire(v: Vehicle) -> Blaze:
+	var cd := v.car_damage
+	var front := -v.size.z * 0.5
+	var cabin := cd.hood_back_z
+	var w := v.size.x * 0.5
+	var top := cd.base_y + v.size.y
+	if v.smoke != null:
+		v.smoke.emitting = false                         # ab jetzt raucht das Feuer
+	var low := Vector3(-w, 0.0, front)
+	return Blaze.start(v, [
+		{"pos": Vector3(0, cd.hood_y - 0.08, (cabin + front) * 0.5), "extent": Vector3(w * 0.62, 0.04, absf(cabin - front) * 0.32), "size": 1.15,
+				"zone": AABB(low, Vector3(w * 2.0, cd.hood_y + 0.5, absf(cabin - front) + 0.5))},
+		{"pos": Vector3(0, lerpf(cd.hood_y, top, 0.45), cabin + v.size.z * 0.2), "extent": Vector3(w * 0.75, 0.15, v.size.z * 0.14), "size": 1.0, "after": 3.0,
+				"zone": AABB(low, Vector3(w * 2.0, top, v.size.z * 0.75))},
+		{"pos": Vector3(0, 0.3, v.size.z * 0.18), "extent": Vector3(w * 1.02, 0.05, v.size.z * 0.3), "size": 0.8, "after": 5.0,
+				"zone": AABB(low, Vector3(w * 2.0, top, v.size.z))}],
+		Vector3(0, top, cabin + 0.4))
+
+
+## Ruß auf dem Lack, solange es brennt (`k` 0..1); ein eigenes Netz darüber, das Material des Autos bleibt.
+static func soot(mi: MeshInstance3D, k: float) -> void:
+	var m := mi.material_overlay as StandardMaterial3D
+	if k <= 0.0:
+		mi.material_overlay = null
+		return
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 1.0
+		m.metallic_specular = 0.1
+		m.grow = true                         # ein Hauch über dem Lack, sonst flimmern beide Flächen
+		m.grow_amount = 0.006
+		mi.material_overlay = m
+	m.albedo_color = Color(0.02, 0.017, 0.015, clampf(sqrt(maxf(k, 0.0)) * 1.1, 0.0, 0.97))
 
 
 ## Das Auto ist ausgebrannt: Ruß statt Lack, dunkle Löcher statt Scheiben und Lampen.
 static func char_car(v: Vehicle) -> void:
+	soot(v.body_mi, 0.0)
 	v.glass_level = 2
 	v.car_damage.set_glass_state(2)
 	v.car_damage.char_all(char_material(), hole_material())
@@ -557,21 +693,18 @@ static func char_car(v: Vehicle) -> void:
 	v._update_lights(0.0, 0.0)
 
 
-## Explosion eines Autos: Bild und Klang, das Wrack wird schwarz und hebt ab, Teile fliegen, dann die Druckwelle.
+## Explosion eines Autos: Aus der Karosserie werden Gerippe und Einzelteile, dann kracht es mehrmals (`CarWreck`, Ablauf in `wreck_balance.gd`).
 static func explode(v: Vehicle) -> void:
-	var pos := v.global_position + Vector3(0, 0.8, 0)
-	boom(holder(v), pos, 1.0)
+	var w: CarWreck = v.burn.wreck if v.burn != null else null
+	if w == null:
+		w = CarWreck.new(v)
 	char_car(v)
 	for i in v.wheels.size():                         # Reifen sind weg, das Wrack liegt tief
 		v.wheel_flat[i] = true
 		v.wheel_views[i].squash(PhysicsBalance.TIRE_FLAT_SQUASH, 0.9)
-	for kind in ["bumper_f", "door_l", "door_r"]:
-		if not v.lost_parts.has(kind):
-			var part := drop_part(v, kind, 18.0)
-			((part.get_child(1) as MeshInstance3D).mesh as BoxMesh).material = char_material()
-	v.apply_central_impulse(Vector3.UP * v.mass * 3.4)
-	v.apply_torque_impulse(Vector3(v._rng.randf_range(-1.0, 1.0), v._rng.randf_range(-0.4, 0.4), v._rng.randf_range(-1.0, 1.0)) * v.mass * 1.1)
-	blast(v, pos, PhysicsBalance.EXPLODE_RADIUS, 1.0, v.driven)
+	v.wreck = w
+	w.strip(v)
+	w.advance(v, 0.0)
 
 
 ## Dunkles Loch, wo Scheiben und Lampen waren.
@@ -594,11 +727,11 @@ static func char_material() -> StandardMaterial3D:
 		noise.fractal_octaves = 4
 		var img := noise.get_seamless_image(64, 64)
 		img.convert(Image.FORMAT_RGB8)
-		var soot := Color(0.055, 0.052, 0.05)
+		var soot_c := Color(0.055, 0.052, 0.05)
 		var rust := Color(0.15, 0.1, 0.072)
 		for y in 64:
 			for x in 64:
-				img.set_pixel(x, y, soot.lerp(rust, smoothstep(0.3, 0.95, img.get_pixel(x, y).r)))
+				img.set_pixel(x, y, soot_c.lerp(rust, smoothstep(0.3, 0.95, img.get_pixel(x, y).r)))
 		img.generate_mipmaps()
 		_char_mat = StandardMaterial3D.new()
 		_char_mat.albedo_texture = ImageTexture.create_from_image(img)
@@ -613,27 +746,23 @@ static func char_material() -> StandardMaterial3D:
 static func boom(host: Node, pos: Vector3, scale: float) -> void:
 	var tree := host.get_tree()
 	var all: Array = []
-	var ball := _emitter("flame", int(60 * scale), 1.1)
-	ball.spread = 100.0
-	ball.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	ball.emission_sphere_radius = 1.1 * scale
-	ball.initial_velocity_min = 2.0 * scale
-	ball.initial_velocity_max = 8.5 * scale
-	ball.gravity = Vector3(0, 9.0, 0)
-	ball.damping_min = 6.0
-	ball.damping_max = 11.0
-	ball.scale_amount_min = 2.6 * scale
-	ball.scale_amount_max = 5.4 * scale
-	ball.scale_amount_curve = _curve([Vector2(0, 0.4), Vector2(0.25, 1.0), Vector2(1, 0.7)])
-	ball.color_ramp = _ramp([[0.0, Color(1.0, 0.85, 0.5, 0.75)], [0.15, Color(1.0, 0.5, 0.12, 0.42)], [0.55, Color(0.85, 0.2, 0.02, 0.32)], [1.0, Color(0.2, 0.02, 0.0, 0.0)]])
+	var ball := _emitter("ball", 2, 64.0 / 24.0)            # die Simulation läuft mit 24 Bildern je Sekunde
+	ball.spread = 90.0
+	ball.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	ball.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ball.emission_box_extents = Vector3(0.9, 0.0, 0.9) * scale
+	ball.initial_velocity_max = 0.4 * scale
+	ball.gravity = Vector3(0.12, 0, 0.05)
+	ball.scale_amount_min = 0.75 * scale
+	ball.scale_amount_max = 1.1 * scale
 	all.append(ball)
-	var cloud := _emitter("smoke", int(30 * scale), 4.2)
+	var cloud := _emitter("smoke", maxi(int(30 * scale), 2), 4.2)
 	cloud.spread = 70.0
 	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	cloud.emission_sphere_radius = 0.9 * scale
 	cloud.initial_velocity_min = 1.5 * scale
 	cloud.initial_velocity_max = 6.0 * scale
-	cloud.gravity = Vector3(0.3, 1.3, 0.1)
+	cloud.gravity = Vector3(0.3, 1.9, 0.1)
 	cloud.damping_min = 1.6
 	cloud.damping_max = 3.0
 	cloud.angular_velocity_min = -25.0
@@ -641,18 +770,18 @@ static func boom(host: Node, pos: Vector3, scale: float) -> void:
 	cloud.scale_amount_min = 1.8 * scale
 	cloud.scale_amount_max = 3.2 * scale
 	cloud.scale_amount_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.0)])
-	cloud.color_ramp = _ramp([[0.0, Color(0.1, 0.06, 0.03, 0.0)], [0.08, Color(0.07, 0.05, 0.04, 0.85)], [0.5, Color(0.06, 0.055, 0.05, 0.6)], [1.0, Color(0.08, 0.08, 0.08, 0.0)]])
+	cloud.color_ramp = _ramp([[0.0, Color(0.1, 0.06, 0.03, 0.0)], [0.14, Color(0.07, 0.05, 0.04, 0.0)], [0.35, Color(0.055, 0.05, 0.047, 0.75)], [0.6, Color(0.06, 0.055, 0.05, 0.6)], [1.0, Color(0.08, 0.08, 0.08, 0.0)]])
 	all.append(cloud)
-	var sparks := _emitter("spark", int(60 * scale), 1.3)
+	var sparks := _emitter("spark", maxi(int(60 * scale), 2), 1.3)
 	sparks.spread = 85.0
 	sparks.initial_velocity_min = 6.0
 	sparks.initial_velocity_max = 17.0
 	sparks.gravity = Vector3(0, -14.0, 0)
-	sparks.scale_amount_min = 0.8
-	sparks.scale_amount_max = 2.0
+	sparks.scale_amount_min = 0.35
+	sparks.scale_amount_max = 0.9
 	sparks.color_ramp = _ramp([[0.0, Color(1.0, 0.9, 0.5, 1.0)], [0.7, Color(1.0, 0.45, 0.1, 0.9)], [1.0, Color(0.6, 0.1, 0.0, 0.0)]])
 	all.append(sparks)
-	var chunks := _emitter("chunk", int(16 * scale), 1.6)
+	var chunks := _emitter("chunk", maxi(int(16 * scale), 2), 1.6)
 	chunks.spread = 75.0
 	chunks.initial_velocity_min = 5.0
 	chunks.initial_velocity_max = 12.0
@@ -667,13 +796,13 @@ static func boom(host: Node, pos: Vector3, scale: float) -> void:
 		p.one_shot = true
 		p.explosiveness = 0.96
 		host.add_child(p)
-		p.global_position = pos + Vector3(0, 0.7 * scale if p == ball or p == cloud else 0.0, 0)
+		p.global_position = pos + Vector3(0, (-0.7 if p == ball else (0.7 * scale if p == cloud else 0.0)), 0)
 		p.emitting = true
 		tree.create_timer(p.lifetime * 2.0 + 0.5).timeout.connect(p.queue_free)
 	var flash := OmniLight3D.new()
 	flash.light_color = Color(1.0, 0.68, 0.32)
 	flash.omni_range = 26.0
-	flash.light_energy = 16.0
+	flash.light_energy = 16.0 * minf(scale, 1.2)
 	flash.shadow_enabled = false
 	host.add_child(flash)
 	flash.global_position = pos + Vector3(0, 1.0, 0)
@@ -684,54 +813,10 @@ static func boom(host: Node, pos: Vector3, scale: float) -> void:
 	var snd := _player(host, "explosion_%d" % (_boom_i % 2), 30.0, 420.0)
 	if snd != null:
 		snd.global_position = pos
-		snd.volume_db = 4.0
+		snd.volume_db = 4.0 + 14.0 * (minf(scale, 1.0) - 1.0)
+		snd.pitch_scale = clampf(1.0 / sqrt(maxf(scale, 0.2)), 0.85, 1.5)      # kleine Knalle klingen heller
 		snd.finished.connect(snd.queue_free)
 		snd.play()
-
-
-## Druckwelle: Passanten werden verletzt oder erschrecken, leichte Körper und Autos fliegen, der Spieler zu Fuß bekommt Schaden.
-## Autos in der Nähe nehmen über das Ereignis `vehicle_exploded` Schaden am Motor (System `carfire`, Kettenreaktion).
-static func blast(src: Node3D, pos: Vector3, r: float, power := 1.0, player_inside := false) -> void:
-	var tree := src.get_tree()
-	for n in tree.get_nodes_in_group("pedestrians"):
-		var p := n as Node3D
-		if p == null:
-			continue
-		var d := p.global_position.distance_to(pos)
-		var dir := (p.global_position - pos)
-		dir.y = 0.0
-		dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
-		if d < r and p.has_method("take_hit"):
-			var fall := 1.0 - d / r
-			p.call("take_hit", dir, (PhysicsBalance.EXPLODE_PED_DAMAGE * fall + 8.0) * power, pos)
-		elif d < r * 3.0 and p.has_method("panic"):
-			p.call("panic", pos)
-	for n in tree.get_nodes_in_group("physprops"):
-		var b := n as RigidBody3D
-		if b == null:
-			continue
-		var d := b.global_position.distance_to(pos)
-		if d < r * 1.3:
-			var dir := (b.global_position - pos).normalized()
-			b.sleeping = false
-			b.apply_central_impulse((dir + Vector3(0, 0.5, 0)).normalized() * b.mass * PhysicsBalance.EXPLODE_IMPULSE * (1.0 - d / (r * 1.3)))
-	for n in tree.get_nodes_in_group("vehicles"):
-		var other := n as RigidBody3D
-		if other == null or other == src:
-			continue
-		var d := other.global_position.distance_to(pos)
-		if d < r:
-			var dir := (other.global_position - pos).normalized()
-			other.apply_central_impulse((dir + Vector3(0, 0.3, 0)).normalized() * other.mass * 2.0 * (1.0 - d / r))
-	for n in tree.get_nodes_in_group("car_parts"):
-		var b := n as RigidBody3D
-		if b != null and b.global_position.distance_to(pos) < r:
-			b.apply_central_impulse(((b.global_position - pos).normalized() + Vector3(0, 0.4, 0)) * b.mass * 5.0)
-	var player := tree.get_first_node_in_group("player")
-	if player != null and not player_inside and player is Node3D:
-		var d := (player as Node3D).global_position.distance_to(pos)
-		if d < r and player.has_method("take_damage"):
-			player.call("take_damage", (PhysicsBalance.EXPLODE_PLAYER_DAMAGE * (1.0 - d / r) + 5.0) * power, pos)
 
 
 # --- Tunnelblick ---

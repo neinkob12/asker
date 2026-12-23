@@ -796,7 +796,7 @@ func _on_request_enter(collider: Node) -> void:
 	var gone: Array[RID] = []          # Auftrag 56: die Kulisse, die gerade verschwindet, zählt nicht als Boden unter dem neuen Auto
 	if collider is CollisionObject3D and not collider is Vehicle:
 		gone.append((collider as CollisionObject3D).get_rid())
-	if collider is Vehicle and (collider as Vehicle).has_exploded:      # Auftrag 56: ausgebranntes Wrack
+	if collider is Vehicle and not (collider as Vehicle).enterable():      # Auftrag 66: brennt oder ist ein Wrack
 		hud.toast("Da fährt nichts mehr.", "info")
 		return
 	if collider.has_meta("parked_car"):

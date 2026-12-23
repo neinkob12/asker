@@ -3,6 +3,7 @@ extends StaticBody3D
 ## Straße (Gruppe `road_obstacles`). Dieselben Felder wie `Vehicle` (`burning`, `has_exploded`, `fire_left`, `_extinguish`), damit
 ## Feuerwehr, Anzeige und Kettenreaktion beide gleich behandeln.
 
+const W := preload("res://scripts/carfire/wreck_balance.gd")
 const B := preload("res://scripts/carfire/carfire_balance.gd")
 
 var burning := false
@@ -12,13 +13,13 @@ var driven := false
 var model_name := "bus_solo"
 var hl := 6.0
 var hw := 1.3
+var fire: Blaze
 var _t := 0.0
 var _warned := false
 var _mesh: MeshInstance3D
-var _flames: Array = []
-var _smoke: CPUParticles3D
-var _light: OmniLight3D
-var _sound: AudioStreamPlayer3D
+var _skin: ShaderMaterial
+var _blast := 0                         # die Knalle nacheinander (Ablauf wie beim Auto, `WreckBalance.BLASTS`)
+var _since := 0.0
 
 
 func setup(info: Dictionary) -> void:
@@ -49,13 +50,9 @@ func ignite(_sure := true) -> void:
 	if burning or has_exploded:
 		return
 	burning = true
-	var back := Vector3(0, 1.5, hl - 0.25)
-	_flames.append(CarFx.make_flames(self, back, Vector3(hw * 0.7, 0.4, 0.2), 1.5))
-	_flames.append(CarFx.make_flames(self, Vector3(0, 2.9, hl * 0.5), Vector3(hw * 0.6, 0.05, hl * 0.35), 1.5))
-	_smoke = CarFx.make_smoke(self, Vector3(0, 3.1, hl * 0.6))
-	CarFx.smoke_stage(_smoke, 3)
-	_light = CarFx.make_fire_light(self, back + Vector3(0, 0.8, 0.8))
-	_sound = CarFx.make_fire_sound(self, back)
+	_skin = CarFx.burn_skin(Vector3(0, 1.4, hl * 0.85))
+	_mesh.material_overlay = _skin
+	_make_fire()
 	Events.send("vehicle_burning", {"vehicle": self, "pos": global_position})
 
 
@@ -64,17 +61,26 @@ func fire_left() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if has_exploded:
+		_since += delta
+		while _blast < W.BLASTS.size() and _since >= float(W.BLASTS[_blast]["after"]):
+			if _blast > 0:                          # der erste ist `_explode`
+				var b: Dictionary = W.BLASTS[_blast]
+				CarFx.boom(get_parent(), global_transform * Vector3(0, 1.4, -hl * 0.7 * float(b["z"])), float(b["size"]) * B.BUS_SCALE)
+			_blast += 1
 	if not burning:
 		return
-	_t += delta
-	if _light != null:
-		_light.light_energy = 2.6 + sin(_t * 17.0) * 0.5 + sin(_t * 9.3) * 0.4
-	if has_exploded:
-		if _t > PhysicsBalance.EXPLODE_DELAY * 1.4 + PhysicsBalance.FIRE_BURN_TIME:
-			_extinguish()
+	if fire == null or not is_instance_valid(fire) or fire.state == "out":      # gelöscht oder ausgebrannt
+		_extinguish()
 		return
+	if has_exploded:
+		return
+	if fire.fuse_runs():
+		_t += delta
+		_skin.set_shader_parameter("reach", CarBurn.reach_at(_t / (PhysicsBalance.EXPLODE_DELAY * 1.4)) * hl * 2.0)
 	if fire_left() < PhysicsBalance.EXPLODE_WARN and not _warned:
 		_warned = true
+		fire.flare()
 		CarFx.hiss(self, Vector3(0, 1.5, hl * 0.8))
 		Events.send("vehicle_fire_warning", {"vehicle": self, "pos": global_position, "left": fire_left()})
 	if fire_left() <= 0.0:
@@ -87,23 +93,35 @@ func _explode() -> void:
 	var pos := global_transform * Vector3(0, 1.4, hl * 0.35)
 	CarFx.boom(get_parent(), pos, B.BUS_SCALE)
 	_mesh.material_override = CarFx.char_material()
+	_mesh.material_overlay = null
 	_mesh.rotation.z = 0.02
 	_mesh.position.y = -0.14                     # Reifen sind weg
-	CarFx.blast(self, pos, B.BUS_RADIUS, 1.2)
-	Events.send("vehicle_exploded", {"vehicle": self, "pos": pos, "scale": B.BUS_SCALE})
+	var box := AABB(Vector3(-hw, 0.0, -hl), Vector3(hw * 2.0, 2.9, hl * 2.0))
+	Blast.run(self, pos, box, B.BUS_BLAST)
+	burning = true
+	if fire == null or not is_instance_valid(fire) or fire.state == "out":
+		_make_fire()
+	fire.after_blast(PhysicsBalance.FIRE_BURN_TIME)
+	Events.send("vehicle_exploded", {"vehicle": self, "pos": pos, "scale": B.BUS_SCALE, "blast": B.BUS_BLAST, "box": box})
 
 
 func _extinguish() -> void:
 	burning = false
-	for f in _flames:
-		(f as CPUParticles3D).emitting = false
-	if _smoke != null:
-		CarFx.smoke_stage(_smoke, 2)
-	if _light != null:
-		_light.visible = false
-	if _sound != null:
-		_sound.queue_free()
-		_sound = null
+	if _skin != null:
+		_skin.set_shader_parameter("hot", 0.0)
+	if fire != null and is_instance_valid(fire):
+		fire.kill()
+
+
+## Heckmotor zuerst, dann das Dach, dann der ganze Innenraum.
+func _make_fire() -> void:
+	var top := 2.9
+	fire = Blaze.start(self, [
+		{"pos": Vector3(0, 1.4, hl - 0.2), "extent": Vector3(hw * 0.7, 0.4, 0.25), "size": 1.5, "zone": AABB(Vector3(-hw, 0, hl - 2.0), Vector3(hw * 2.0, top, 2.4))},
+		{"pos": Vector3(0, 2.7, hl * 0.5), "extent": Vector3(hw * 0.7, 0.08, hl * 0.35), "size": 1.5, "after": 2.0, "zone": AABB(Vector3(-hw, 0, 0), Vector3(hw * 2.0, top, hl))},
+		{"pos": Vector3(0, 1.7, -hl * 0.35), "extent": Vector3(hw * 1.0, 0.3, hl * 0.4), "size": 1.4, "after": 5.0, "zone": AABB(Vector3(-hw, 0, -hl), Vector3(hw * 2.0, top, hl * 2.0))}],
+		Vector3(0, 3.0, hl * 0.5), 1.8)
+	fire.fuse = fire_left
 
 
 func obstacle_info() -> Dictionary:
