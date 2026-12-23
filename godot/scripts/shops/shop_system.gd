@@ -391,7 +391,7 @@ func _build_room(p: ShopPlace) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(p.shop_id)
 	var accent := Color(String(p.kind_def["sign"]["bg"]))
-	RoomKit.lock.lock()                      # baut gerade ein Thread einen Raum im Haus, wartet dieser hier hinter dem Schwarzbild
+	ShopRoom.lock_builder()                      # baut gerade ein Thread einen Raum im Haus, wartet dieser hier hinter dem Schwarzbild
 	RoomKit.light_factor = _lamp_factor()
 	RoomKit.daylight = _daylight()
 	_room_info = Rooms.build(ShopKinds.interior(p.data, p.kind_def), _room, p.title, rng, accent)
@@ -418,12 +418,16 @@ func _build_room(p: ShopPlace) -> void:
 	_refresh_basket_hud()
 
 
+func clerk_seed(p: ShopPlace) -> int:
+	return 7000 + (hash(p.shop_id) & 0xFFFF)
+
+
 func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	p.counter_pos = room.global_transform * (info["counter"] as Vector3)
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	room.add_child(clerk)
-	clerk.setup(7000 + (hash(p.shop_id) & 0xFFFF), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
+	clerk.setup(clerk_seed(p), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)
@@ -465,6 +469,7 @@ func make_life(p: ShopPlace, room: Node3D, info: Dictionary, grid: ShopGrid) -> 
 # --- Läden ohne Ladebild (Auftrag 62, Teil B) ---
 
 func _build_house_rooms() -> void:
+	Mats.shader("flat")                     # im Hauptthread geladen, die Räume baut ein anderer (siehe RoomKit)
 	for id: String in RoomPlan.all():
 		if not _by_id.has(id):
 			continue
