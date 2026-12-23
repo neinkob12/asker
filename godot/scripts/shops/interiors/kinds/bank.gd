@@ -32,7 +32,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("schalterscheibe", Vector3(1.05, 1.0, cz + 0.18))
 	m.put("geldzaehler", Vector3(0.42, 1.0, cz - 0.12), PI)
 	m.put("geldzaehler", Vector3(-1.5, 1.0, cz - 0.12), PI - 0.3)
-	m.put("prospektstaender", Vector3(0.0, 0.0, cz + 0.62), 0.0, {"scale": Vector3(1, 0.86, 0.9), "solid": true})
+	m.put("prospektstaender", Vector3(left, 0.0, -0.45), PI / 2.0, {"scale": Vector3(1, 0.86, 0.9), "solid": true})
 
 	# Hinten: Tresortür, daneben Schließfächer
 	m.put("tresortuer", Vector3(0.0, 1.25, back))
@@ -53,9 +53,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("wartebank", Vector3(left + 0.32, 0.0, 2.05), PI / 2.0, {"tint": tone.lerp(Color.WHITE, 0.4), "solid": true})
 	m.put("bild_%d" % (v * 2), Vector3(left, 1.8, 2.05), PI / 2.0)
 	m.put("ticketsaeule", Vector3(right - 0.9, 0.0, 2.45), -0.5, {"solid": true})
-	m.put("absperrung", Vector3(1.0, 0.0, 0.1), PI / 2.0, {"tint": tone.lerp(Color.WHITE, 0.35), "scale": Vector3(0.9, 1, 1), "solid": true})
+	m.put("absperrung", Vector3(-1.05, 0.0, 0.95), PI / 2.0, {"tint": tone.lerp(Color.WHITE, 0.35), "scale": Vector3(0.9, 1, 1), "solid": true})
 	m.put("pflanze_palme", Vector3(right - 0.42, 0.0, -0.62), 0.4, {"scale": 0.85})
-	m.put("pflanze_gummibaum", Vector3(left + 0.38, 0.0, -0.55), 1.2)
 	m.put("haenge_beratung", Vector3(-1.05, h, cz + 0.45))
 	m.put("haenge_kasse", Vector3(1.05, h, cz + 0.45))
 	for i in 2:
