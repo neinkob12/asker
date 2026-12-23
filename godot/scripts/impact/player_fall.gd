@@ -180,9 +180,9 @@ func _pick_dir(eye: Transform3D, vel: Vector3) -> Vector3:
 	return best
 
 
-func _free(from: Vector3, d: Vector3, far: float) -> float:
+func _free(from: Vector3, d: Vector3, far: float, mask := 1 | 4) -> float:
 	var to := from + d * far + Vector3(0, B.CAM_RISE, 0)
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1 | 4))
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))
 	return far if hit.is_empty() else maxf((hit["position"] as Vector3).distance_to(from) - 0.25, 0.4)
 
 
@@ -423,7 +423,8 @@ func _step_cam(delta: float, h: Vector3) -> void:
 	var d := _dir.rotated(Vector3.UP, _orbit.x)
 	var far := B.CAM_DIST + 0.7 * calm
 	var free := _free(_center, d, far)
-	_dist = minf(lerpf(_dist, free, 1.0 - exp(-5.0 * delta)), free)
+	# Wände schieben die Kamera sofort heran, Autos nur weich: Eines, das zwischen beiden durchfährt, risse sie sonst in einem Bild nach vorn
+	_dist = minf(lerpf(_dist, free, 1.0 - exp(-(5.0 if free > _dist else 11.0) * delta)), _free(_center, d, far, 1))
 	var pos := _center + d * _dist + Vector3(0, (B.CAM_RISE + _orbit.y * 2.0) * _dist / far, 0)
 	var floor_y := player.global_position.y + 0.25
 	pos.y = maxf(pos.y, floor_y)
