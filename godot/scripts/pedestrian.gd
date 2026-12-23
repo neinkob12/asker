@@ -335,6 +335,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	main_right = rng.randf() < 0.88
 	layers.main_right = main_right
 	hands_layer.main_right = main_right
+	hands_layer.seed_value = int(rng.seed)
 	layers.phase = rng.randf() * TAU
 	walk_call = role == "civil" and rng.randf() < IdleActs.WALK_CALL_SHARE
 	figure_life = PersonLife.attach(self)      # Auftrag 55: nach allem anderen (liest main_right, Ebenen und Aussehen)

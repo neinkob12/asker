@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 ## treffen, der Rumpf beugt sich nur so weit, wie die Arme es brauchen, dazu Zittern, Atem und Ducken. `TillAct` (Verkäufer) und `PurseAct`
 ## (Passant) sagen, was der Reihe nach geschieht (`beat`), der Rest steht hier.
 ##
+## Darunter liegt die aufgenommene Angst (`PanicPose` in `HandsUp`): Das Ziel "under" gibt eine Hand an sie zurück.
 ## Schicht am Skelett nach `HandsUp`, vor `PedFeet`. Solange `ped.holdup` gesetzt ist und die Figur bedroht ist, führt `drive` sie auch
 ## (Schritte, Drehen). Verlässt sie den Zustand (Treffer, Tod, Flucht), endet alles von selbst (`step`).
 ## Achsen des Skeletts: Y oben, die Figur schaut nach +Z, ihre linke Seite liegt bei +X. Griffpunkte in Metern.
@@ -11,12 +12,14 @@ extends SkeletonModifier3D
 const SIDES := ["R", "L"]
 const LEAN_MAX := 0.85                 # rad: weiter beugt sich niemand über die Theke
 const STOOP_MAX := 0.12                # rad: so krumm darf er von sich aus stehen
-const LEAN_RATE := 2.6                 # rad/s
+const LEAN_RATE := 4.2                 # rad/s
 const SPINE := [["DEF-spine.001", 0.45], ["DEF-spine.002", 0.35], ["DEF-spine.003", 0.20]]
 const SIDE_STEP := 0.80                # m/s seitwärts: dabei setzen die Füße hastiger nach (`PedFeet.hurry`)
 const HURRY := 1.7
 const LAYER_IN := 6.0                  # 1/s: so schnell übernimmt die Schicht
 const LAYER_OUT := 3.0
+
+const LOOSE := ["head", "under"]     # Ziele, für die er sich nicht beugt
 
 var ped: Pedestrian
 var fear := 1.0                        # 0 ruhig .. 1 außer sich: Zittern und Atem
@@ -187,10 +190,13 @@ func fingers(s: String, grip: String) -> void:
 	(_hand[s] as Dictionary)["grip"] = grip
 
 
-func hands_up(s: String, time: float, low := 0.0) -> void:
-	var sg := _sg(s)
-	reach(s, {"space": "head", "at": Vector3(sg * (0.25 + low * 0.04), 0.13 - low * 0.22, 0.15), "y": Vector3(sg * 0.14, 1.0, 0.10 + low * 0.3),
-			"palm": Vector3(-sg * 0.10, -0.05, 1.0), "grip": "flat"}, time)
+## Die Hand gehört wieder der Angst: schützend vor Brust und Gesicht.
+func cower(s: String, time: float) -> void:
+	reach(s, {"space": "under", "at": Vector3.ZERO, "y": Vector3.UP, "palm": Vector3.BACK, "grip": "flat"}, time)
+
+
+func panic() -> PanicPose:
+	return ped.hands_layer.panic
 
 
 static func _sg(s: String) -> float:
@@ -243,6 +249,8 @@ func _goal_xf(sk: Skeleton3D, s: String, goal: Dictionary) -> Transform3D:
 			at = inv * at
 			y = inv.basis * y
 			palm = inv.basis * palm
+		"under":
+			return sk.get_bone_global_pose(_bone(sk, "DEF-hand." + s)).orthonormalized()
 		"head":
 			at += sk.get_bone_global_pose(_bone(sk, "DEF-head")).origin
 	var b := _frame(y, palm, s)
@@ -288,7 +296,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var h: Dictionary = _hand[s]
 		if not h.has("goal"):
 			continue
-		if String((h["goal"] as Dictionary).get("space", "")) == "head":
+		if String((h["goal"] as Dictionary).get("space", "")) in LOOSE:
 			goals[s] = _goal_xf(sk, s, h["goal"])         # der Kopf ist mit dem Rumpf gewandert
 		_arm(sk, s, h, goals[s], delta)
 	_fresh = false
@@ -301,15 +309,17 @@ func _bend(sk: Skeleton3D, goals: Dictionary, delta: float) -> void:
 	var pivot := sk.get_bone_global_pose(low).origin
 	# Wer von sich aus gebeugt steht (Alte, Müde), richtet sich vor der Waffe auf
 	var line := sk.get_bone_global_pose(_bone(sk, "DEF-neck")).origin - pivot
-	var stoop := atan2(line.z, line.y) - STOOP_MAX
+	var stoop := atan2(line.z, line.y) - STOOP_MAX - maxf(panic().lean, 0.0)
 	if stoop > 0.0:
 		var g0 := sk.get_bone_global_pose(low)
 		g0.basis = Basis(Vector3.RIGHT, -stoop * weight) * g0.basis
 		sk.set_bone_global_pose(low, g0)
 	var need := 0.0
 	var turn := 0.0
+	var both := 0.0
+	var arms: Array = []                             # [Schulter, Ziel, Armlänge]
 	for s: String in goals:
-		if String((_hand[s]["goal"] as Dictionary).get("space", "")) == "head":
+		if String((_hand[s]["goal"] as Dictionary).get("space", "")) in LOOSE:
 			continue
 		var sh := sk.get_bone_global_pose(_bone(sk, "DEF-upper_arm." + s)).origin
 		var el := sk.get_bone_global_pose(_bone(sk, "DEF-forearm." + s)).origin
@@ -317,9 +327,14 @@ func _bend(sk: Skeleton3D, goals: Dictionary, delta: float) -> void:
 		var most := sh.distance_to(el) + el.distance_to(wr) - 0.02
 		var at: Vector3 = (goals[s] as Transform3D).origin
 		var flat := atan2(at.x - pivot.x, maxf(at.z - pivot.z, 0.15))
+		both += flat
+		arms.append([sh, at, most])
 		turn = clampf((flat - _sg(s) * 0.25) * 0.5 - _sg(s) * 0.35 * smoothstep(most * 0.9, most * 1.35, sh.distance_to(at)), -0.55, 0.55)      # weit weg: Schulter vor
+	if arms.size() == 2:                             # beide Hände am selben Ding: gerade davor
+		turn = clampf(both * 0.35, -0.55, 0.55)
+	for e: Array in arms:
 		var a := 0.0
-		while a < LEAN_MAX and (pivot + Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, a * 0.85) * (sh - pivot)).distance_to(at) > most:
+		while a < LEAN_MAX and (pivot + Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, a * 0.85) * ((e[0] as Vector3) - pivot)).distance_to(e[1]) > float(e[2]):
 			a += 0.04
 		need = maxf(need, a)
 	if _fresh:
@@ -327,7 +342,7 @@ func _bend(sk: Skeleton3D, goals: Dictionary, delta: float) -> void:
 	_lean = move_toward(_lean, need, LEAN_RATE * delta * maxf(pace, 0.3))
 	jerk = move_toward(jerk, 0.0, delta * 2.4)
 	_nod = lerpf(_nod, nod_want, 1.0 - exp(-delta * 7.0))
-	_twist = lerpf(_twist, turn, 1.0 - exp(-delta * 6.0))
+	_twist = lerpf(_twist, turn, 1.0 - exp(-delta * 9.0))
 	var breath := sin(_t * TAU * lerpf(0.45, 1.15, fear)) * lerpf(0.004, 0.016, fear)
 	var shiver := (sin(_t * 61.0) + sin(_t * 47.0 + 1.3)) * 0.0035 * fear
 	for pair: Array in SPINE:
@@ -358,13 +373,26 @@ func _arm(sk: Skeleton3D, s: String, h: Dictionary, goal: Transform3D, delta: fl
 	var ph := _t * 52.0 + (0.0 if s == "R" else 2.1)
 	at += Vector3(sin(ph) + 0.5 * sin(ph * 0.61), sin(ph * 0.83 + 1.0) * 0.8, sin(ph * 1.13)) * amp
 	q = Quaternion(Vector3(0.3, 0.2, 1.0).normalized(), sin(ph * 0.9 + 0.7) * amp * 7.0) * q
-	var end := LimbIK.reach(sk, _bone(sk, "DEF-upper_arm." + s), _bone(sk, "DEF-forearm." + s), hand, at, Vector3(_sg(s) * 0.85, -0.9, -0.35), weight)
+	var pole := Vector3(_sg(s) * 0.85, -0.9, -0.35)
+	if String((h["goal"] as Dictionary).get("space", "")) == "under":
+		if u >= 1.0 and weight >= 1.0:                             # ganz bei der Angst: nichts zu rechnen
+			misses[s] = 0.0
+			_shown[s] = sk.get_bone_global_pose(hand)
+			_curl(sk, s, h, delta)
+			return
+		var sh := sk.get_bone_global_pose(_bone(sk, "DEF-upper_arm." + s)).origin
+		pole = pole.lerp((sk.get_bone_global_pose(_bone(sk, "DEF-forearm." + s)).origin - sh).normalized(), k)
+	var end := LimbIK.reach(sk, _bone(sk, "DEF-upper_arm." + s), _bone(sk, "DEF-forearm." + s), hand, at, pole, weight)
 	misses[s] = end.distance_to(at)
 	var g := sk.get_bone_global_pose(hand)
 	var sc := g.basis.get_scale()
 	g.basis = Basis(g.basis.orthonormalized().get_rotation_quaternion().slerp(q, weight)).scaled_local(sc)
 	sk.set_bone_global_pose(hand, g)
 	_shown[s] = g
+	_curl(sk, s, h, delta)
+
+
+func _curl(sk: Skeleton3D, s: String, h: Dictionary, delta: float) -> void:
 	var want: Dictionary = _curls[String(h["grip"]) + s]
 	if not h.has("q"):
 		h["q"] = want.duplicate()

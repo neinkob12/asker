@@ -71,6 +71,8 @@ func _process(delta: float) -> void:
 	else:
 		thing.global_transform = hold
 		thing.visible = t < BACK - 0.05
+	if thing is CashHeap:                                  # ein Haufen loser Scheine: zusammenraffen
+		(thing as CashHeap).gather(smoothstep(0.3, 1.0, t / OUT))
 	if t >= BACK:
 		_end()
 

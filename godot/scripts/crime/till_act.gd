@@ -1,32 +1,35 @@
 class_name TillAct
 extends HoldupAct
-## Der überfallene Verkäufer (docs/ueberfaelle.md, „Kasse leeren“): erschrickt, geht mit erhobenen Händen an die Kasse, drückt sie auf,
-## greift mehrmals hinein, legt Bündel für Bündel auf die Theke und nimmt die Hände wieder hoch. `Robbery` gibt den Takt (`pace`), Warnschüsse
-## und Abbruch; Lade und Geld hängen am Raum. Ohne Kasse (Prüfungen, fremde Läden) bleibt es bei Schreck und erhobenen Händen.
+## Der überfallene Verkäufer (docs/ueberfaelle.md, „Kasse leeren“): in Panik. Er hastet an die Kasse, haut daneben und noch einmal auf die
+## Taste, rafft mit beiden Händen alle Scheine auf einmal heraus, wirft sie dir als wirren Haufen auf die Theke, schiebt ihn hin und weicht
+## mit den Händen vor dem Gesicht zurück. Er will es nur hinter sich haben. `Robbery` gibt den Takt (`pace`), Warnschüsse und Abbruch; Lade
+## und Geld hängen am Raum. Ohne Kasse (Prüfungen, fremde Läden) bleibt es bei der Angst.
 
 enum Step { SHOCK, WALK, PLACE, TILL, DONE }
 
-const NOTE := Vector3(0.070, 0.012, 0.126)           # ein Bündel, liegend
 const STAND := 0.68                                  # m hinter der Mitte der Kasse
-const WALK_SPEED := 1.4
+const WALK_SPEED := 1.7
 const WALK_MAX := 9.0
 const SIDE_MAX := 1.9
 const BRAKE := 0.50                                  # so weit vor dem Platz hält er an, den Rest machen kleine Schritte
-const FEAR := {"timid": 1.0, "calm": 0.45, "stubborn": 0.35, "alarm": 0.6}
+const HASTE := 1.05                                  # m/s: hastige Seitschritte hinter der Theke
+const FREEZE := 0.8                                  # s: "stubborn" ist erst starr vor Schreck
+const BACK_OFF := 0.16                               # m: so weit weicht er danach zurück
+const FEAR := {"timid": 1.0, "calm": 0.8, "stubborn": 0.9, "alarm": 0.85}
 const SPEED := {"timid": 1.06, "calm": 1.0, "stubborn": 0.98, "alarm": 1.02}
 
-signal placed(count: int, total: int)
+signal placed(count: int, total: int)                # der Haufen liegt auf der Theke
 signal opened
 signal knob                                          # hat unter der Theke gedrückt
 signal finished
 
 var temper := "calm"                                 # timid, calm, stubborn, alarm
 var now := Step.SHOCK
-var bundles := 4
+var bundles := 16                                    # Scheine
 var laid := 0
-var pressed := false                                 # stubborn: hat nachgegeben
+var pressed := false                                 # stubborn: hat sich gefangen
 var drawer: TillDrawer
-var pile: Node3D                                     # das Geld auf der Theke (Kinder: Bündel)
+var pile: CashHeap                                   # das Geld auf der Theke (Kinder: Scheine)
 var till := Transform3D.IDENTITY                     # Kasse in der Welt, −Z = Bedienseite
 var pad := Vector3.ZERO                              # Mitte der Ablage, Oberkante der Platte (Raum der Kasse)
 var pad_half := Vector2(0.15, 0.08)
@@ -36,17 +39,16 @@ var path := PackedVector3Array()
 var walked := 0.0
 var has_till := false
 var jumped := false                                  # musste an die Kasse gesetzt werden (Weg versperrt)
-var grabs: Array = []                                # Abstand Hand–Bündel beim Zugreifen und Ablegen in m (Prüfung)
+var grabs: Array = []                                # so weit lagen die Hände beim Zugreifen und Ablegen daneben, in m (Prüfung)
 var _take := "R"
 var _other := "L"
-var _held: Node3D = null
-var _rel := Transform3D.IDENTITY
-var _easing: Array = []                              # [Bündel, von, bis, t]
 var _stall := 0.0
 var _blocked := 0.0
 var _braking := false
 var _boost := 0.0
+var _back := 0.0
 var _seed := 0
+var _length := 1.0
 
 
 ## Fester Charakter dieser Person.
@@ -64,7 +66,7 @@ func begin(p: Pedestrian, spot: Dictionary, room: Node3D, grid: ShopGrid, count:
 	_seed = int(p.rng.seed)
 	temper = temper_of(_seed)
 	fear = FEAR[temper]
-	bundles = clampi(count, 1, 8)
+	bundles = clampi(count, 1, 26)
 	pressed = temper != "stubborn"
 	_boost = 0.0
 	if not spot.is_empty() and room != null:
@@ -73,10 +75,11 @@ func begin(p: Pedestrian, spot: Dictionary, room: Node3D, grid: ShopGrid, count:
 		drawer = TillDrawer.create(String(spot["kind"]))
 		room.add_child(drawer)
 		drawer.global_transform = till
-		pile = Node3D.new()
+		pile = CashHeap.new()
 		pile.name = "Geld"
 		room.add_child(pile)
 		pile.global_transform = till * Transform3D(Basis.IDENTITY, pad)
+		pile.fill(bundles, _seed, drawer.tray, TillDrawer.slot, pad_half)
 		_plan_path(room, grid)
 	_shock()
 
@@ -137,12 +140,9 @@ func _plan_path(room: Node3D, grid: ShopGrid) -> void:
 
 func _shock() -> void:
 	now = Step.SHOCK
-	beat(0.20, func() -> void:
-		jerk = 1.0
-		crouch_want = 0.22
-		hands_up("R", 0.26)
-		hands_up("L", 0.30))
-	beat(0.42, func() -> void: crouch_want = 0.0)
+	cower("R", 0.15)
+	cower("L", 0.15)
+	beat(0.38, func() -> void: jerk = 0.7)
 	beat(0.0, func() -> void: now = Step.WALK if has_till else Step.DONE)
 
 
@@ -152,12 +152,22 @@ func warn_shot() -> void:
 	crouch = maxf(crouch, 0.25)
 	fear = 1.0
 	pressed = true
-	_boost = minf(_boost + 0.35, 0.5)
+	_boost = minf(_boost + 0.6, 0.7)
 
 
 ## Taktgeber des Überfalls: 1 = normal, 0 = erstarrt (der Spieler schaut weg).
 func set_rate(rate: float) -> void:
-	pace = clampf(rate * float(SPEED[temper]) * (1.0 + _boost), 0.0, 1.7)
+	pace = clampf(rate * float(SPEED[temper]) * (1.0 + _boost), 0.0, 1.9)
+
+
+## 0..1: wie weit die Kasse geleert ist.
+func progress() -> float:
+	if now < Step.TILL:
+		return 0.0
+	var rest := maxf(_left, 0.0)
+	for b: Array in _beats:
+		rest += float(b[0])
+	return clampf(1.0 - rest / _length, 0.0, 1.0)
 
 
 func drive(delta: float) -> void:
@@ -168,7 +178,7 @@ func drive(delta: float) -> void:
 			_run_beats(dt)
 			if not pressed:                                  # sturer Kopf: bleibt erst einmal stehen und schaut dich an
 				_stall += dt
-				if _stall > 1.5:
+				if _stall > FREEZE:
 					pressed = true
 				_stand(delta, ped.yaw_to(ped.threat_from))
 				return
@@ -182,7 +192,7 @@ func drive(delta: float) -> void:
 			if pace < 0.35:
 				_stand(delta, stand_yaw)
 				return
-			var there := _shuffle(stand, stand_yaw, delta, SIDE_STEP * maxf(pace, 0.5))
+			var there := _shuffle(stand, stand_yaw, delta, HASTE * maxf(pace, 0.5))
 			if not there and Vector2(ped.velocity.x, ped.velocity.z).length() < 0.05:
 				_blocked += delta                        # kommt nicht näher heran: von hier aus greifen
 			if (there and absf(wrapf(stand_yaw - ped.look_yaw, -PI, PI)) < 0.12) or walked > WALK_MAX or _blocked > 0.5:
@@ -192,7 +202,13 @@ func drive(delta: float) -> void:
 			_shuffle(stand, stand_yaw, delta, 0.3)
 		_:
 			_run_beats(dt)
-			_stand(delta, ped.yaw_to(ped.threat_from) if not has_till else stand_yaw + clampf(wrapf(ped.yaw_to(ped.threat_from) - stand_yaw, -PI, PI), -0.6, 0.6))
+			var yaw := ped.yaw_to(ped.threat_from) if not has_till else stand_yaw + clampf(wrapf(ped.yaw_to(ped.threat_from) - stand_yaw, -PI, PI), -0.6, 0.6)
+			if now == Step.DONE:
+				_back += delta
+			if has_till and _back > 0.0 and _back < 0.6:                     # weg von der Theke
+				_shuffle(stand - till.basis.z * BACK_OFF, yaw, delta, 0.5)
+			else:
+				_stand(delta, yaw)
 
 
 func _go(delta: float) -> void:
@@ -209,7 +225,7 @@ func _go(delta: float) -> void:
 		if path.size() == 1 or far < 0.5:
 			now = Step.PLACE
 		else:
-			_shuffle(path[0], stand_yaw, delta, SIDE_STEP * maxf(pace, 0.6))
+			_shuffle(path[0], stand_yaw, delta, HASTE * maxf(pace, 0.6))
 	elif far < BRAKE or walked > WALK_MAX:
 		_braking = true
 	else:
@@ -226,33 +242,53 @@ func _arrive() -> void:
 	now = Step.TILL
 	_beats.clear()
 	_left = 0.0
-	for i in bundles:
-		var b := HoldupAct.thing("geldhand", Vector3(NOTE.x, NOTE.z, NOTE.y), Color(0.36, 0.52, 0.34), drawer.tray)
-		b.transform = TillDrawer.slot(i) * _flat()
-	if temper == "alarm":
-		beat(0.46, func() -> void:                           # die Hand verschwindet kurz unter der Theke
-			reach(_other, _at_till(Vector3(-signf(_side()) * 0.36 + _stand_x(), -0.20, -0.42), Vector3(0, -0.1, 1), Vector3(0, 1, 0), "point", "palm"), 0.42))
-		beat(0.16, func() -> void: knob.emit())
-	beat(0.40, func() -> void:
+	panic().amount_want = 0.35                               # die Arbeit zwingt ihn über die Kasse, das Zittern bleibt
+	var sd := _side()
+	var key := Vector3(sd * 0.05, 0.075, TillDrawer.FRONT - 0.006)
+	beat(0.20, func() -> void:                                # haut daneben …
 		nod_want = 0.32
-		reach(_take, _at_till(Vector3(signf(_side()) * 0.05, 0.075, TillDrawer.FRONT - 0.006), Vector3(0, -0.45, 1), Vector3(0, -1, 0.0), "point", "tip"), 0.38))
-	beat(0.10)
-	beat(0.24, func() -> void:
+		reach(_take, _at_till(key + Vector3(sd * 0.045, 0.030, -0.012), Vector3(0, -0.45, 1), Vector3(0, -1, 0.0), "point", "tip"), 0.19)
+		if temper != "alarm":
+			reach(_other, _over(_other, 0.17, 0.27), 0.22)
+		else:                                                    # eine Hand verschwindet kurz unter der Theke
+			reach(_other, _at_till(Vector3(-signf(sd) * 0.36 + _stand_x(), -0.20, -0.42), Vector3(0, -0.1, 1), Vector3(0, 1, 0), "point", "palm"), 0.30))
+	beat(0.10, func() -> void: reach(_take, _at_till(key + Vector3(sd * 0.02, 0.03, -0.07), Vector3(0, -0.45, 1), Vector3(0, -1, 0.0), "point", "tip"), 0.09))
+	beat(0.12, func() -> void: reach(_take, _at_till(key, Vector3(0, -0.45, 1), Vector3(0, -1, 0.0), "point", "tip"), 0.11))
+	if temper == "alarm":
+		beat(0.03, func() -> void: knob.emit())
+	beat(0.17, func() -> void:                                # … und noch einmal: Sie springt auf, beide Hände hinein
 		drawer.open()
 		opened.emit()
-		reach(_take, _at_till(Vector3(signf(_side()) * 0.09, 0.20, -0.50), Vector3(0, -0.5, 1), Vector3(0, -1, -0.5), "soft", "palm"), 0.22)
-		hands_up(_other, 0.5, 0.5))
-	for i in range(bundles - 1, -1, -1):
-		_bundle(i, bundles - 1 - i)
-	beat(0.55, func() -> void:
+		reach(_take, _over(_take, 0.17, 0.27), 0.16)
+		reach(_other, _over(_other, 0.17, 0.27), 0.20))
+	beat(0.24, func() -> void: _both(0.150, 0.112, 0.22))
+	beat(0.20, func() -> void: _both(0.068, 0.108, 0.19))     # alles zusammenscharren
+	beat(0.09, func() -> void: _both(0.082, 0.112, 0.08))
+	beat(0.13, func() -> void:
+		_grab_all()
+		_both(GRIP, 0.112, 0.12))
+	beat(0.30, func() -> void:                                # in einem Zug hinüber
+		reach(_take, _drop_at(_take, 0.0), 0.29, 0.07)
+		reach(_other, _drop_at(_other, 0.0), 0.29, 0.07))
+	beat(0.11, func() -> void:
+		_dump()
+		reach(_take, _drop_at(_take, 0.05), 0.10)
+		reach(_other, _drop_at(_other, 0.05), 0.10))
+	beat(0.16, func() -> void:                                # schiebt ihn dir hin
 		nod_want = 0.0
-		hands_up(_take, 0.5)
-		hands_up(_other, 0.4)
+		reach(_take, _shove(), 0.15)
+		cower(_other, 0.26))
+	beat(0.30, func() -> void:
+		cower(_take, 0.28)
+		panic().amount_want = 1.0
+		panic().flinch()
 		finished.emit())
 	beat(0.0, func() -> void:
 		now = Step.DONE
-		done = true
-		crouch_want = 0.45 if temper != "calm" else 0.18)
+		done = true)
+	_length = 0.0
+	for b: Array in _beats:
+		_length += float(b[0])
 
 
 func _side() -> float:
@@ -263,94 +299,93 @@ func _stand_x() -> float:
 	return (till.affine_inverse() * stand).x
 
 
-## Ein Bündel aus Fach `i` holen und als `n`-tes ablegen.
-func _bundle(i: int, n: int) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = hash("%d|buendel|%d" % [_seed, i])
-	var from := TillDrawer.slot(i)
-	from.origin.z -= TillDrawer.OUT
-	var to := _place(n, r)
-	var note := drawer.tray.get_child(1 + i) as Node3D
-	beat(0.33, func() -> void: reach(_take, _grab(from, 0.0), 0.32, 0.045))
-	if (n == 0 or r.randf() < fear * 0.35) and n < 3:        # fahrig: greift daneben und noch einmal nach
-		beat(0.13, func() -> void: reach(_take, _grab(from.translated(Vector3(0.012, 0.018, -0.016)), 0.0), 0.12))
-		beat(0.13, func() -> void: reach(_take, _grab(from, 0.0), 0.12))
-	beat(0.09, func() -> void: fingers(_take, "glass"))
-	beat(0.38, func() -> void:
-		_hold(note)
-		reach(_take, _grab(to, 1.0), 0.37, 0.10))
-	beat(0.06, func() -> void: _lay(note, to, n))
+# --- Beide Hände am Geld ---------------------------------------------------------------------------------------------------------------
+
+const GRIP := 0.058                                  # halber Abstand der Handflächen am Knäuel
+const DROP := 0.125                                  # so hoch über der Platte lassen die Hände los
+const HEART := Vector3(0, -0.022, 0.03)              # Mitte des Knäuels, von der Mitte zwischen den Handflächen aus
 
 
-func _place(n: int, r: RandomNumberGenerator) -> Transform3D:
-	var cols := 3 if pad_half.x > 0.12 else 2
-	var x := (float(n % cols) - (cols - 1) * 0.5) * (0.088 if cols == 3 else 0.074)
-	return Transform3D(Basis(Vector3.UP, r.randf_range(-0.16, 0.16)), pad + Vector3(x, NOTE.y * (0.5 + float(n / cols)), r.randf_range(-0.010, 0.010)))
+## Hand `s` seitlich an etwas: `at` = Mitte (Raum der Kasse), `wide` = halber Abstand der Hände. Finger nach vorn unten, Flächen zueinander.
+func _beside(s: String, at: Vector3, wide: float) -> Dictionary:
+	var g := _sg(s)
+	return {"space": "world", "at": till * (at + Vector3(g * wide, 0, 0)), "y": till.basis * Vector3(-g * 0.12, -0.55, 0.80), "palm": till.basis * Vector3(-g, -0.25, 0.05),
+			"ref": "palm", "grip": "claw", "shake": 0.7}
 
 
-## `geldhand` steht im Modell; so liegt es, lange Seite nach vorn.
-static func _flat() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO)
+func _over(s: String, wide: float, high: float) -> Dictionary:
+	return _beside(s, Vector3(clampf(_stand_x() * 0.4, -0.16, 0.16), high, _tray_z()), wide)      # seitlich zur Kasse: näher bei sich
 
 
-## Hand über einem liegenden Bündel (Lage im Raum der Kasse): Finger von oben an die lange Seite, Daumen gegenüber.
-func _grab(note: Transform3D, _w: float) -> Dictionary:
-	var g := till * note
-	return {"space": "world", "at": g * Vector3(_side() * -0.018, 0.004, -0.018), "y": g.basis * Vector3(0, -0.72, 0.62), "palm": g.basis * Vector3(_side() * -0.25, -0.62, -0.72),
-			"ref": "tips", "grip": "claw", "shake": 0.45}
+func _tray_z() -> float:
+	return TillDrawer.FRONT + 0.075 - TillDrawer.OUT
+
+
+func _both(wide: float, high: float, time: float) -> void:
+	for s: String in SIDES:
+		reach(s, _over(s, wide, high), time)
+
+
+## Hier lässt er los: über der Ablage, ein Stück näher bei sich.
+func _drop_at(s: String, open: float) -> Dictionary:
+	return _beside(s, pad + Vector3(0, DROP, -0.05 - clampf(0.98 - ped.model.scale.y, 0.0, 0.15) * 0.6), GRIP + open)
+
+
+func _shove() -> Dictionary:
+	return _at_till(pad + Vector3(_side() * 0.02, 0.060, -0.055), Vector3(-_side() * 0.25, 0.30, 0.9), Vector3(0, -0.75, 0.65), "soft", "palm")
+
+
+func _palms() -> Vector3:
+	var mid := Vector3.ZERO
+	for s: String in SIDES:
+		mid += hand_world(s) * (_offset(ped.skeleton, "palm", "claw", s) * ped.skeleton.global_transform.basis.get_scale().x) * 0.5
+	return mid
+
+
+func _knot() -> Transform3D:
+	return Transform3D(till.basis, _palms() + till.basis * HEART)
+
+
+## Wie weit die Hände neben ihrem Ziel sind (Prüfung).
+func _note_miss() -> void:
+	grabs.append(maxf(float(misses.get("L", 0.0)), float(misses.get("R", 0.0))))
+
+
+func _grab_all() -> void:
+	_note_miss()
+	pile.clutch(_knot(), 0.13)
+
+
+func _dump() -> void:
+	_note_miss()
+	var space := ped.get_world_3d().direct_space_state
+	var ground := ped.global_position.y
+	pile.lose(2 if bundles > 8 else 0, drawer, func(at: Vector3) -> float:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.02, 0), at + Vector3(0, -2.0, 0), 1))
+		return (hit["position"] as Vector3).y if not hit.is_empty() else ground)
+	pile.spill()
+	laid = bundles
+	placed.emit(laid, bundles)
 
 
 func _at_till(at: Vector3, y: Vector3, palm: Vector3, grip: String, ref: String) -> Dictionary:
 	return {"space": "world", "at": till * at, "y": till.basis * y, "palm": till.basis * palm, "ref": ref, "grip": grip, "shake": 0.5}
 
 
-func _hold(note: Node3D) -> void:
-	if not is_instance_valid(note):
-		return
-	grabs.append(_gap(note.global_transform))
-	_rel = hand_world(_take).affine_inverse() * note.global_transform
-	_held = note
-
-
-func _gap(note: Transform3D) -> float:
-	return tips_world(_take).distance_to(note * Vector3(_side() * -0.018, 0.018, 0.004))
-
-
-func _lay(note: Node3D, to: Transform3D, n: int) -> void:
-	_held = null
-	fingers(_take, "claw")
-	if not is_instance_valid(note) or not is_instance_valid(pile):
-		return
-	var goal := till * to * _flat()
-	grabs.append(note.global_position.distance_to(goal.origin))
-	note.reparent(pile)
-	_easing.append([note, note.global_transform, goal, 0.0])
-	laid = n + 1
-	placed.emit(laid, bundles)
-
-
 func _props(_sk: Skeleton3D) -> void:
-	if is_instance_valid(_held):
-		_held.global_transform = hand_world(_take) * _rel
+	if is_instance_valid(pile) and pile.held:
+		pile.frame = _knot()
 
 
-func _process(delta: float) -> void:
-	for e: Array in _easing:
-		if is_instance_valid(e[0]):
-			e[3] = minf(float(e[3]) + delta / 0.09, 1.0)
-			(e[0] as Node3D).global_transform = (e[1] as Transform3D).interpolate_with(e[2], float(e[3]))
-	_easing = _easing.filter(func(e: Array) -> bool: return float(e[3]) < 1.0)
-
-
+## Mitten im Griff ist Schluss: Was er in den Händen hat, fällt herunter.
 func cancel() -> void:
 	if not on:
 		return
 	super()
-	for e: Array in _easing:
-		if is_instance_valid(e[0]):
-			(e[0] as Node3D).global_transform = e[2]
-	_easing.clear()
-	if is_instance_valid(_held) and _held.is_inside_tree():
-		_held.reparent(_held.get_parent().get_parent().get_parent())       # aus der Lade in den Raum
-		HoldupAct.let_fall(_held, Vector3(NOTE.x, NOTE.z, NOTE.y), Vector3(0, 0.4, 0))
-	_held = null
+	panic().amount_want = 1.0
+	if is_instance_valid(pile) and pile.held and pile.is_inside_tree():
+		pile.held = false
+		for n: MeshInstance3D in pile.notes:
+			n.reparent(pile.get_parent())
+			HoldupAct.let_fall(n, Vector3(CashHeap.SIZE.x, 0.01, CashHeap.SIZE.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)))
+		pile.notes.clear()

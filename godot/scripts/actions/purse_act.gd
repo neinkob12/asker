@@ -1,8 +1,8 @@
 class_name PurseAct
 extends HoldupAct
-## Ausgeraubt auf der Straße (docs/aktionen.md, „Ausrauben“): Hände hoch, eine Hand langsam zur Tasche, Geldbörse heraus, aufklappen, Scheine
-## herausziehen und hinhalten. Wie jemand reagiert (`plan`), steht je Person fest:
-##   notes  zieht die Scheine heraus und reicht sie dir      whole  reicht dir gleich die ganze Börse (auch, wer eine Hand voll hat)
+## Ausgeraubt auf der Straße (docs/aktionen.md, „Ausrauben“): in Panik. Die Hand fährt in die Tasche, rutscht ab, reißt die Geldbörse heraus,
+## die andere zerrt alle Scheine auf einmal heraus und streckt sie dir hin, das Gesicht abgewandt. Wie jemand reagiert (`plan`), steht je Person fest:
+##   notes  reißt alle Scheine heraus und streckt sie dir hin      whole  reicht dir gleich die ganze Börse (auch, wer eine Hand voll hat)
 ##   throw  wirft sie dir vor die Füße                       fight  greift nach der Tasche und geht dann auf dich los
 ## Danach steckt er die Börse wieder ein oder lässt sie fallen. `ActionRob` gibt den Takt und nimmt, was hingehalten wird (`offered`).
 
@@ -31,7 +31,6 @@ var _wallet: Node3D = null
 var _boost := 0.0
 var _base := 1.0
 static var _open_mesh: ArrayMesh
-static var _notes_mesh: ArrayMesh
 
 
 static func plan_of(seed_value: int, resists: bool, full_hand: bool) -> String:
@@ -56,7 +55,7 @@ func begin(p: Pedestrian, resists: bool, seconds: float) -> void:
 	var carry := String(p.look.get("carry", ""))
 	plan = plan_of(s, resists, carry != "")
 	drops = _roll(s, "boerse_fallen") < 0.5
-	fear = lerpf(0.45, 1.0, _roll(s, "boerse_angst"))
+	fear = lerpf(0.75, 1.0, _roll(s, "boerse_angst"))
 	p.threat_mode = "up"
 	from = "jacke" if String(p.look.get("top", "")) in PersonLook.COVERING and _roll(s, "boerse_ort") < 0.7 else "hose"
 	_t_hand = "R" if p.main_right else "L"
@@ -91,15 +90,15 @@ func _write() -> void:
 	var g := _sg(_t_hand)
 	var o := _sg(_o_hand)
 	var spot: Array = SPOTS[from]
-	beat(0.34, func() -> void:
-		jerk = 0.8
-		hands_up(_t_hand, 0.3)
-		hands_up(_o_hand, 0.3))
-	beat(0.62, func() -> void:
-		nod_want = 0.12
-		hands_up(_o_hand, 0.5, 0.35)
-		reach(_t_hand, _body(spot[0], spot[1], spot[2], "soft", "palm"), 0.60))
-	beat(0.16, func() -> void: reach(_t_hand, _body((spot[0] as Vector3) + Vector3(0, -0.03, 0.0), spot[1], spot[2], "claw", "palm"), 0.14))
+	cower(_t_hand, 0.12)
+	cower(_o_hand, 0.12)
+	beat(0.14, func() -> void: jerk = 0.7)
+	beat(0.30, func() -> void:                                # fährt in die Tasche, rutscht ab …
+		panic().amount_want = 0.6
+		nod_want = 0.22
+		reach(_t_hand, _body((spot[0] as Vector3) + Vector3(0.012, 0.035, 0.02), spot[1], spot[2], "soft", "palm"), 0.28))
+	beat(0.10, func() -> void: reach(_t_hand, _body((spot[0] as Vector3) + Vector3(0.02, 0.055, 0.035), spot[1], spot[2], "soft", "palm"), 0.10))
+	beat(0.13, func() -> void: reach(_t_hand, _body((spot[0] as Vector3) + Vector3(0, -0.03, 0.0), spot[1], spot[2], "claw", "palm"), 0.12))
 	if plan == "fight":
 		beat(0.30, func() -> void:
 			fear = 0.2
@@ -107,38 +106,43 @@ func _write() -> void:
 			crouch_want = 0.3)
 		beat(0.0, _finish)
 		return
-	var show := Vector3(0.09, 1.235, 0.33)
-	beat(0.46, func() -> void:
+	var show := Vector3(0.07, 1.20, 0.31)
+	beat(0.24, func() -> void:
 		_wallet = _give(_t_hand, _make_wallet(), _wallet_in_hand(_t_hand))
 		pulled.emit("wallet")
-		reach(_t_hand, _body(show, Vector3(-0.30, 0.45, 0.85), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.44, 0.03))
+		reach(_t_hand, _body(show, Vector3(-0.30, 0.45, 0.85), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.23, 0.03))
 	match plan:
 		"throw":
 			beat(0.22, func() -> void: reach(_t_hand, _body(Vector3(0.17, 1.25, 0.20), Vector3(-0.1, 0.6, 0.8), Vector3(-0.9, 0.2, -0.2), "pinch", "tips"), 0.20))
 			beat(0.13, func() -> void: reach(_t_hand, _body(Vector3(0.12, 1.02, 0.52), Vector3(-0.05, -0.1, 1.0), Vector3(-0.7, -0.7, 0.0), "pinch", "tips"), 0.13))
 			beat(0.05, _throw)
 		"whole":
-			beat(0.40, func() -> void:
-				nod_want = -0.12
-				reach(_t_hand, _body(Vector3(0.06, 1.32, 0.60), Vector3(-0.12, 0.80, 0.62), Vector3(-0.42, 0.50, -0.72), "pinch", "tips"), 0.38))
-			beat(0.14, func() -> void: thing_out = _wallet)
+			beat(0.26, func() -> void: _thrust(_t_hand, 0.25))
+			beat(0.16, func() -> void: thing_out = _wallet)
 		_:
-			beat(0.34, func() -> void:
-				nod_want = 0.26
-				reach(_o_hand, _body(show * Vector3(g * o, 1, 1) + Vector3(0, 0.055, 0.045), Vector3(-0.72, -0.40, 0.45), Vector3(-0.35, -0.85, -0.25), "claw", "tips"), 0.33))
-			beat(0.10, func() -> void:
+			beat(0.17, func() -> void:
+				nod_want = 0.28
+				reach(_o_hand, _body(show * Vector3(g * o, 1, 1) + Vector3(0, 0.055, 0.045), Vector3(-0.72, -0.40, 0.45), Vector3(-0.35, -0.85, -0.25), "claw", "tips"), 0.165))
+			beat(0.07, func() -> void:
 				_open_wallet()
 				fingers(_o_hand, "pinch"))
-			beat(0.30, func() -> void:
+			beat(0.13, func() -> void:                             # alles auf einmal heraus
 				thing_out = _give(_o_hand, _make_notes(), _notes_in_hand(_o_hand))
 				pulled.emit("notes")
-				reach(_o_hand, _body(Vector3(0.09, 1.37, 0.38), Vector3(-0.35, 0.35, 0.85), Vector3(-0.85, -0.3, -0.2), "pinch", "tips"), 0.29))
-			beat(0.40, func() -> void:
-				nod_want = -0.12
-				reach(_o_hand, _body(Vector3(0.05, 1.33, 0.60), Vector3(-0.12, 0.80, 0.62), Vector3(-0.42, 0.50, -0.72), "pinch", "tips"), 0.38)
-				reach(_t_hand, _body(Vector3(0.17, 1.17, 0.26), Vector3(-0.30, 0.55, 0.8), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.38))
-			beat(0.14)
+				reach(_o_hand, _body(Vector3(0.10, 1.36, 0.30), Vector3(-0.35, 0.35, 0.85), Vector3(-0.85, -0.3, -0.2), "pinch", "tips"), 0.13))
+			beat(0.26, func() -> void:
+				_thrust(_o_hand, 0.25)
+				reach(_t_hand, _body(Vector3(0.10, 1.40, 0.24), Vector3(-0.30, 0.75, 0.5), Vector3(-0.95, 0.10, -0.25), "pinch", "tips"), 0.25))
+			beat(0.16)
 	beat(0.0, _finish)
+
+
+## Nimm! Der Arm schnellt vor, das Gesicht dreht sich weg, die Knie geben nach.
+func _thrust(s: String, time: float) -> void:
+	nod_want = 0.10
+	panic().amount_want = 1.0
+	panic().avert_want = _sg(s) * 0.55
+	reach(s, _body(Vector3(0.05, 1.27, 0.63), Vector3(-0.12, 0.62, 0.78), Vector3(-0.42, 0.55, -0.66), "pinch", "tips"), time)
 
 
 func _finish() -> void:
@@ -148,7 +152,7 @@ func _finish() -> void:
 
 ## Ort und Richtungen gelten für die linke Hand (+X), `reach` spiegelt sie für die rechte.
 func _body(at: Vector3, y: Vector3, palm: Vector3, grip: String, ref: String) -> Dictionary:
-	return {"space": "body", "at": at, "y": y, "palm": palm, "grip": grip, "ref": ref, "shake": 0.6}
+	return {"space": "body", "at": at, "y": y, "palm": palm, "grip": grip, "ref": ref, "shake": 1.0}
 
 
 func reach(s: String, goal: Dictionary, time: float, arc := 0.0) -> void:
@@ -216,7 +220,7 @@ func _open_wallet() -> void:
 func _make_notes() -> Node3D:
 	var m := MeshInstance3D.new()
 	m.name = "Scheine"
-	m.mesh = notes_mesh()
+	m.mesh = CashHeap.bunch_mesh()
 	_parent().add_child(m)
 	light_up(m)
 	return m
@@ -259,6 +263,7 @@ func cancel() -> void:
 	if not on:
 		return
 	super()
+	panic().avert_want = 0.0
 	for s: String in _in_hand.keys():
 		var v: Variant = (_in_hand[s] as Array)[0]
 		if not is_instance_valid(v):
@@ -289,32 +294,8 @@ static func open_mesh() -> ArrayMesh:
 			ClerkProps._box(st, Vector3(0.112, 0.0012, 0.070), Vector3(0, 0, 0.040) + turn * Vector3(0, -s * 0.0022, -0.040), LEATHER.lightened(0.12), turn)
 		ClerkProps._box(st, Vector3(0.120, 0.012, 0.007), Vector3(0, 0, 0.0405), LEATHER.darkened(0.15))
 		for i in 2:
-			ClerkProps._box(st, Vector3(0.104, 0.0007, 0.060), Vector3(0.002, 0.004 - i * 0.004, -0.030), NOTE_COLORS[i], Basis(Vector3.RIGHT, 0.10 - 0.2 * i))
+			ClerkProps._box(st, Vector3(0.104, 0.0007, 0.060), Vector3(0.002, 0.004 - i * 0.004, -0.030), CashHeap.COLORS[i], Basis(Vector3.RIGHT, 0.10 - 0.2 * i))
 		st.generate_normals()
 		st.set_material(ClerkProps._material(false))
 		_open_mesh = st.commit()
 	return _open_mesh
-
-
-const NOTE_COLORS := [Color(0.80, 0.55, 0.36), Color(0.45, 0.57, 0.70), Color(0.74, 0.46, 0.42)]
-
-
-## Drei Scheine, leicht aufgefächert, lange Seite entlang Z.
-static func notes_mesh() -> ArrayMesh:
-	if _notes_mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 3:
-			var turn := Basis(Vector3.UP, (i - 1) * 0.16)
-			var at := Vector3(0, 0, 0.055) + turn * Vector3(0, (i - 1) * 0.0016, -0.062)
-			var col: Color = NOTE_COLORS[i]
-			ClerkProps._box(st, Vector3(0.068, 0.0008, 0.130), at, col.lightened(0.12), turn)
-			for s: float in [1.0, -1.0]:                      # helles Feld, Bild und Zahlenfeld wie auf einem Schein
-				var up := at + turn * Vector3(0, s * 0.00055, 0)
-				ClerkProps._box(st, Vector3(0.056, 0.0003, 0.040), up + turn * Vector3(0, 0, 0.040), col.lightened(0.55), turn)
-				ClerkProps._box(st, Vector3(0.050, 0.0003, 0.050), up + turn * Vector3(0, 0, -0.016), col.lightened(0.22), turn)
-				ClerkProps._box(st, Vector3(0.020, 0.0003, 0.012), up + turn * Vector3(-0.018, 0, -0.055), col.darkened(0.45), turn)
-		st.generate_normals()
-		st.set_material(ClerkProps._material(false))
-		_notes_mesh = st.commit()
-	return _notes_mesh

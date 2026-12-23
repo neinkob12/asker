@@ -37,9 +37,41 @@ func _run() -> void:
 	_cam.make_current()
 	if _opt("szene", "laden") == "strasse":
 		await _street()
+	elif _opt("szene", "") == "angst":
+		await _fear()
 	else:
 		await _shop()
 	quit()
+
+
+## Alle aufgenommenen Arten von Angst nebeneinander, wie sie jeder Bedrohte zeigt. --art=up|duck  --blick=vorn|seite
+func _fear() -> void:
+	var mode := _opt("art", "up")
+	var all: Array = (load("res://scripts/crime/panic_pose.gd") as GDScript).clips(mode)
+	var people: Array = []
+	var stage: GDScript = load("res://tools/robbery_stage.gd")
+	var side := _opt("blick", "vorn") == "seite"
+	for i in all.size():
+		var st: RefCounted = stage.street(self, [11, 3, 12, 21, 14, 27, 5][i])
+		if i > 0:
+			st.room.get_child(1).free()                       # ein Licht reicht
+		st.clerk.global_position = Vector3(0.0, 0.02, -i * 1.05) if side else Vector3((i - (all.size() - 1) * 0.5) * 1.05, 0.02, 0)
+		people.append(st.clerk)
+	_cam.fov = 19.0
+	_cam.position = Vector3(8.0, 1.3, -(all.size() - 1) * 0.525) if side else Vector3(0, 1.4, 8.0)
+	_cam.look_at(Vector3(0, 0.95, -(all.size() - 1) * 0.525) if side else Vector3(0, 0.95, 0))
+	for i in 30:
+		await process_frame
+	for i in all.size():
+		var p: Node3D = people[i]
+		p.threaten(p.global_position + Vector3(0, 0, 4))
+		p.threat_mode = mode
+		await physics_frame
+		await process_frame
+		p.hands_layer.panic._clip = all[i]
+		p.hands_layer.panic._mirror = false
+	print(all.map(func(c: Dictionary) -> String: return c["name"]))
+	await _film(_opt("name", "angst_" + mode), func() -> void: pass)
 
 
 func _film(name_of: String, aim: Callable) -> void:

@@ -3,8 +3,8 @@ extends Node
 ## Laden überfallen (Auftrag 54). Der Verkäufer (Gruppe `clerks`, Meta `shop`) hebt die Hände, sobald die gezogene Waffe auf
 ## ihn zeigt; hält der Spieler sie `ROBBERY_AIM_HOLD` lang drauf, beginnt der Überfall: ein Balken „Kasse wird geleert“ läuft
 ## `ROBBERY_TIME` Sekunden, nach `ROBBERY_ALARM_DELAY` löst der Verkäufer den Alarm aus. Am Ende kommt die Beute als Schwarzgeld.
-## Kasse: `TillAct` führt den Verkäufer an die Kasse, er drückt sie auf und legt die Beute (300 bis 1000 € je Laden und Tag) Bündel für
-## Bündel auf die Theke; der Spieler steckt sie ein, wenn er nah genug steht (`pile`). Schaut er weg, zögert der Verkäufer; nach
+## Kasse: `TillAct` führt den Verkäufer in Panik an die Kasse, er rafft die Beute (300 bis 1000 € je Laden und Tag) auf einmal heraus und
+## wirft sie als Haufen auf die Theke; der Spieler steckt sie ein, wenn er nah genug steht (`pile`). Schaut er weg, zögert der Verkäufer; nach
 ## `ROBBERY_LOOK_AWAY` (Waffe weg oder zu weit: `ROBBERY_GRACE`) ist es vorbei, was schon liegt, bleibt liegen. Danach ist der Laden gesperrt.
 ## Die Läden kommen aus der Absprache `shops` (Knoten in Gruppe `shops`: shop_id, kind, title, door_pos, counter_pos, clerk,
 ## is_open()), das System `shops` ist nicht nötig. Ereignisse: robbery_started, robbery_finished, alarm, crime (robbery).
@@ -172,7 +172,7 @@ func _start_act() -> void:
 	var room := clerk.get_parent() as Node3D
 	var grid: Variant = clerk.get_meta("grid", null)
 	act = TillAct.new()
-	act.begin(clerk, spot, room, grid as ShopGrid if grid is ShopGrid else null, clampi(2 + int(ceil(loot / 350.0)), 3, 5))
+	act.begin(clerk, spot, room, grid as ShopGrid if grid is ShopGrid else null, clampi(11 + int(loot / 75.0), 12, 24))
 	if act.has_till:
 		pile = act.pile
 		pile_amount = 0.0
@@ -183,8 +183,8 @@ func _start_act() -> void:
 		_noise("till", act.till.origin)
 		GameState.toast.emit("Die Kasse ist offen: Hol dir das Geld vom Tresen.", "info"))
 	act.knob.connect(_silent_alarm)
-	_speak("Nicht schießen! Ich mach ja schon!" if act.temper == "timid" else ("Ruhig. Ganz ruhig. Du kriegst das Geld." if act.temper == "calm" \
-			else ("Du machst einen Fehler, weißt du das?" if act.temper == "stubborn" else "Okay, okay … ich geh zur Kasse.")))
+	_speak({"timid": "Bitte nicht schießen! Bitte!", "calm": "Okay, okay! Nimm alles, nur nicht schießen!", "stubborn": "Oh Gott … oh Gott …",
+			"alarm": "Ja! Ja, ich mach schon!"}[act.temper])
 
 
 func _speak(text: String) -> void:
@@ -206,9 +206,11 @@ func _silent_alarm() -> void:
 	Events.send("alarm", {"pos": _door(), "shop": shop, "silent": true})
 
 
-func _drop_act() -> void:
+## `end`: der Überfall ist aus. Wer fertig ist, bleibt noch in seiner Angst stehen, bis `release_threat` kommt.
+func _drop_act(end := false) -> void:
 	if is_instance_valid(act):
-		act.cancel()
+		if not (end and act.done):
+			act.cancel()
 		if is_instance_valid(act.drawer):
 			var did := act.drawer.get_instance_id()
 			get_tree().create_timer(CrimeBalance.TILL_PILE_LIFETIME).timeout.connect(func() -> void:
@@ -229,7 +231,7 @@ func _player_pos() -> Vector3:
 
 func progress() -> float:
 	if is_instance_valid(act) and act.has_till:      # der Balken zeigt, wie weit die Kasse geleert ist
-		return clampf(0.12 + 0.86 * float(act.laid) / float(act.bundles), 0.0, 1.0) if act.now >= TillAct.Step.TILL else clampf(t * 0.04, 0.0, 0.12)
+		return 0.12 + 0.88 * act.progress() if act.now >= TillAct.Step.TILL else clampf(t * 0.04, 0.0, 0.12)
 	return clampf(t / CrimeBalance.ROBBERY_TIME, 0.0, 1.0)
 
 
@@ -417,7 +419,7 @@ func abort() -> void:
 
 func _end() -> void:
 	active = false
-	_drop_act()
+	_drop_act(true)
 	_pile_t = 0.0
 	hud_ui.set_robbery(false)
 	var c := clerk
