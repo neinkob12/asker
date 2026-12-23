@@ -136,7 +136,11 @@ func load_net(path := PATH) -> bool:
 		for k in range(0, t.size(), 2):
 			ta.append(Vector2(float(t[k]), float(t[k + 1])))
 		tracks.append(ta)
+	for i in count:                     # geradeaus über die Kreuzung bleiben Räder am Rand, statt zur Mitte und zurück zu schwenken (Auftrag 63)
+		if is_arc[i] and source[i] >= 0 and not next[i].is_empty() and absf(dir_at(i, 0.0).angle_to(dir_at(i, length[i]))) < 0.5:
+			bike_side[i] = minf(bike_side[source[i]], bike_side[next[i][0]])
 	_make_probes()
+	_make_profiles()
 	ok = true
 	return true
 
@@ -216,6 +220,33 @@ func dir_at(lane: int, s: float) -> Vector2:
 		var p: PackedVector2Array = pts[lane]
 		d = p[p.size() - 1] - p[0]
 	return d.normalized()
+
+
+## Kurventempo mit Bremsweg (Auftrag 63): je Spur und Meter das Tempo, bei dem eine bequeme Bremsung für den Rest der Spur noch reicht.
+## Drei Sätze: Bus (ruhiger, stehende Fahrgäste), Pkw und Zweiräder, Einsatzfahrzeuge.
+const PROFILE_BRAKE := [1.5, 2.3, 4.0]
+const PROFILE_FACTOR := [0.85, 1.0, 1.1]
+var _profile := [[], [], []]
+
+
+func _make_profiles() -> void:
+	for kind in 3:
+		var brake: float = PROFILE_BRAKE[kind]
+		for i in count:
+			var lim: PackedFloat32Array = limit[i].duplicate()
+			var n := lim.size()
+			for k in range(n - 1, -1, -1):
+				lim[k] *= PROFILE_FACTOR[kind]
+				if k < n - 1:
+					var ds := 1.0 if k < n - 2 else maxf(length[i] - float(n - 2), 0.0)       # das letzte Stück ist kürzer als ein Meter
+					lim[k] = minf(lim[k], sqrt(lim[k + 1] * lim[k + 1] + 2.0 * brake * ds))
+			_profile[kind].append(lim)
+
+
+func profile_at(kind: int, lane: int, s: float) -> float:
+	var lim: PackedFloat32Array = _profile[kind][lane]
+	var i := clampi(int(s), 0, lim.size() - 2)
+	return lerpf(lim[i], lim[i + 1], clampf(s - float(i), 0.0, 1.0))
 
 
 func limit_at(lane: int, s: float) -> float:

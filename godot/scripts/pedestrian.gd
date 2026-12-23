@@ -755,7 +755,7 @@ func _do_cross(delta: float) -> void:
 				Crossings.active.stats["done"] += 1
 				_leave_cross()
 				return
-			var v := way.normalized() * ActorBalance.CROSS_SPEED * (1.0 - 0.4 * limp)
+			var v := way.normalized() * maxf(ActorBalance.CROSS_SPEED, float(cross.get("hurry", 0.0))) * (1.0 - 0.4 * limp)
 			_steer(v, 6.0, delta, false)
 			_apply_gravity(delta)
 			var was := global_position
@@ -1093,6 +1093,43 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 	state = State.ORDER
 	state_time = 0.0
 	wander_time = 0.0
+
+
+## Auftrag 63, Hupe: einem Wagen bei `from` mit Fahrtrichtung `dir` Platz machen; `half` = so weit neben seiner Mitte ist Platz genug.
+## Wer steht oder schlendert, geht zur näheren freien Seite ("aside"), wer schon quert oder ein Ziel hat, geht schneller ("hurry"). "" = nein.
+func make_way(from: Vector3, dir: Vector3, half: float, speed: float) -> String:
+	if state == State.WANDER and cross.get("phase", "") == "over":
+		cross["hurry"] = speed
+		return "hurry"
+	if state == State.ORDER:
+		order_speed = maxf(order_speed, speed)
+		return "hurry"
+	if state not in [State.WANDER, State.PAUSE, State.STAND]:
+		return ""
+	var side := dir.cross(Vector3.UP).normalized()
+	var off := (global_position - from).dot(side)
+	var map := get_world_3d().navigation_map
+	var space := get_world_3d().direct_space_state
+	var best := Vector3.INF
+	var best_cost := INF
+	for sg: float in [1.0, -1.0]:
+		for more: float in [0.85, 1.7, 3.0]:                 # `go_to` hält bis zu 0,8 m vor dem Ziel
+			var q := NavPoints.closest_any(map, global_position + side * (sg * (half + more) - off))
+			var at := (q - from).dot(side)
+			if absf(at) < half:
+				continue
+			var cost := _flat_dist(q, global_position) + (0.0 if NavPoints.on_walk(q) else 1.5)      # lieber auf den Gehweg
+			if not _ray(space, global_position + Vector3(0, 0.6, 0), q + Vector3(0, 0.6, 0)).is_empty():
+				cost += 5.0                    # parkendes Auto oder Wand dazwischen
+			if cost < best_cost and cost < 11.0:
+				best_cost = cost
+				best = q
+	if best == Vector3.INF:
+		return ""
+	cross = {}
+	_set_walk_call(false)
+	go_to(best, speed)
+	return "aside"
 
 
 ## Auf einem vorgegebenen Weg gehen (Punkt für Punkt, ohne Navigationsnetz; für Flächen, die nicht im Netz liegen, etwa Bahnsteige).

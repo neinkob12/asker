@@ -20,6 +20,7 @@ const REMARK_CAR_RANGE := 13.0           # im Auto weiter
 const REMARK_PERSON_COOLDOWN := 75.0     # dieselbe Person sagt frühestens dann wieder etwas
 const REACT_DELAY := [0.35, 1.1]         # auf einen Anlass hin (Schlag, Unfall)
 const REACT_COOLDOWN := 6.0              # nicht auf jeden Schlag ein Spruch
+const HORN_SCOLD := 0.4                    # so oft schimpft jemand, wenn der Spieler hupt
 const GUN_SCARE_RANGE := 9.0             # wer so nah eine gezogene Waffe sieht, läuft (einer je Sekunde)
 const FILM_MAX := 2                      # so viele filmen gleichzeitig
 const FILM_RANGE := [5.0, 20.0]

@@ -34,6 +34,7 @@ var bodies_dropped := 0                  # wie oft ein ferner Körper freigegebe
 var body_streaming := true             # Körper nur nahe am Betrachter (Auftrag 55, Teil B; Prüfungen können es abschalten)
 var sirens: TrafficSirens                 # alle Sirenen in einem Takt (Auftrag 56)
 var stolen: TrafficStolen                 # vom Spieler geklaute Einsatzwagen (Auftrag 56)
+var horn: TrafficHorn                     # Hupe (Auftrag 63)
 var held_drivers: Dictionary = {}         # Fahrzeug-Kennung -> Pedestrian: unter Waffengewalt ausgestiegen, das Auto steht noch (Auftrag 55)
 
 var _root: Node3D
@@ -103,6 +104,9 @@ func setup(g: Node) -> void:
 	stolen = TrafficStolen.new()
 	add_child(stolen)
 	stolen.setup(self)
+	horn = TrafficHorn.new()
+	add_child(horn)
+	horn.setup(self)
 	enabled = true
 	print("Verkehr: %d Spuren, %d Fahrzeuge am Start (Seed %d)" % [net.count, sim.vehicles.size(), seed_value])
 
@@ -1012,19 +1016,27 @@ func door_sound(body: TrafficBody, opening: bool) -> void:
 	_door_player.play()
 
 
+func horn_streams() -> Array:
+	return _horn_streams
+
+
 func _honk(v: TrafficVeh) -> void:
-	if _horns.is_empty() or _horn_streams.is_empty() or v.node == null or not is_instance_valid(v.node):
+	if v.node == null or not is_instance_valid(v.node):
 		return
 	stats["honks"] += 1
-	var h: AudioStreamPlayer3D = _horns[0]
-	if h.playing:
-		h = _horns[1]
-		if h.playing:
-			return
-	h.stream = _horn_streams[2] if (v.kind == "bus" and _horn_streams.size() > 2) else _horn_streams[_rng.randi() % mini(2, _horn_streams.size())]
-	h.global_position = (v.node as Node3D).global_position + Vector3(0, 1.0, 0)
-	h.play()
+	var at := (v.node as Node3D).global_position
+	var h: AudioStreamPlayer3D = null
+	for p in _horns:
+		if h == null and not p.playing:
+			h = p
+	if h != null and not _horn_streams.is_empty():
+		h.stream = _horn_streams[2] if (v.kind == "bus" and _horn_streams.size() > 2) else _horn_streams[_rng.randi() % mini(2, _horn_streams.size())]
+		h.global_position = at + Vector3(0, 1.0, 0)
+		h.play()
 	Events.send("traffic_honk", {"vehicle_kind": v.kind})
+	# Auftrag 63: dieselbe Wirkung wie beim Spieler (Leute und Autos davor)
+	Events.send("horn", {"pos": at, "dir": Vector3(v.dir.x, 0.0, v.dir.y), "hl": v.hl, "hw": v.hw, "speed": v.speed,
+			"who": "bus" if v.kind == "bus" else "traffic", "id": v.id})
 
 
 # ====================================================================================================== Speichern
