@@ -41,21 +41,36 @@ func _init(p: Dictionary, feet: Vector3, velocity: Vector3, slow := 1.0) -> void
 		_plan_up(h, to_edge, y1, v0, slow)
 
 
+## Anlauf, Gewicht auf die Hand (dort wird man langsamer), drüber, wieder Tempo. Wie langsam es über der Hand wird, folgt aus der Dauer:
+## Ein Mensch braucht dafür gut eine halbe Sekunde, auch aus dem Rennen.
 func _plan_vault(h: float, to_edge: float, y1: float, v0: float) -> void:
 	var v := clampf(v0, B.VAULT_MIN_SPEED, 7.4)
 	var ramp := 0.12 if v0 < v - 0.3 else 0.0             # aus dem Stand: kurzer Anlauf
-	time = _len / v + ramp
-	exit_velocity = _way * maxf(v * 0.96, 3.0) if v0 > 1.0 else _way * 2.2
-	var depth := float(plan["depth"])
-	var u_edge := clampf((to_edge / v + ramp) / time, 0.08, 0.8)
-	var u_mid := clampf(((to_edge + depth * 0.5) / v + ramp) / time, u_edge + 0.05, 0.85)
-	_along = [[0.0, 0.0, v0 * time], [u_edge, to_edge, v * time], [1.0, _len, v * time]]
+	var out := maxf(v * B.VAULT_KEEP, 2.6)
+	var past := minf(to_edge + float(plan["depth"]) * 0.5 + 0.12, lerpf(to_edge, _len, 0.6))      # hier ist der Körper über der Hand hinweg
+	var slowest := B.VAULT_SLOWEST
+	var t1 := 0.0
+	var t2 := 0.0
+	var t3 := 0.0
+	for i in 24:
+		var mid := lerpf(v, slowest, i / 23.0)
+		t1 = to_edge / lerpf(v, mid, 0.6) + ramp
+		t2 = (past - to_edge) / mid
+		t3 = (_len - past) / lerpf(mid, out, 0.4)
+		time = t1 + t2 + t3
+		if time >= B.VAULT_TIME:
+			slowest = mid
+			break
+	exit_velocity = _way * (out if v0 > 1.0 else 2.2)
+	var u_edge := clampf(t1 / time, 0.08, 0.8)
+	var u_mid := clampf((t1 + t2) / time, u_edge + 0.05, 0.88)
+	_along = [[0.0, 0.0, v0 * time], [u_edge, to_edge, slowest * time], [u_mid, past, slowest * time], [1.0, _len, out * time]]
 	_feet = [[0.0, 0.0], [u_edge, h * 0.75], [u_mid, h + 0.04], [1.0, y1]]
-	# Der Rumpf kippt über die Hand: die Augen kommen nur wenig hoch, die Beine schwingen unter dem Körper durch
+	# Der Rumpf sinkt auf die Hand und kippt darüber: die Augen kommen nur wenig hoch, die Beine schwingen unter dem Körper durch
 	var over := maxf(h + 0.7, EYE - 0.16)
 	_eye = [[0.0, EYE], [u_edge * 0.6, minf(EYE - 0.16, h + 0.56) if h > 0.8 else EYE - 0.24], [u_mid, over], [1.0, y1 + EYE - 0.05]]
-	_nod = [[0.0, 0.0], [lerpf(u_edge, u_mid, 0.4), 1.0], [1.0, 0.45]]
-	_roll = [[0.0, 0.0], [u_edge, 0.55], [lerpf(u_edge, u_mid, 0.7), 1.0], [1.0, 0.4]]
+	_nod = [[0.0, 0.0], [u_edge * 0.8, 1.0], [lerpf(u_edge, u_mid, 0.6), 0.9], [1.0, 0.25]]
+	_roll = [[0.0, 0.0], [u_edge, 0.75], [u_mid, 1.0], [1.0, 0.2]]
 
 
 func _plan_up(h: float, to_edge: float, y1: float, v0: float, slow: float) -> void:
@@ -151,7 +166,7 @@ func hand_times(i: int) -> Array:
 			return []
 		var e := float(_along[1][0])
 		var m := float(_feet[2][0])
-		return [0.0, maxf(e * 0.5, 0.08), lerpf(e, m, 0.5), m + (1.0 - m) * 0.45]
+		return [0.0, maxf(e * 0.5, 0.08), lerpf(e, m, 0.85), m + (1.0 - m) * 0.45]
 	if kind == "mantle":
 		return [0.02, 0.2, 0.7 if i == 1 else 0.76, 0.9 if i == 1 else 0.95]
 	return [0.04, 0.23, 0.8 if i == 1 else 0.84, 0.94 if i == 1 else 0.98]

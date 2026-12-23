@@ -8,7 +8,7 @@ Wunsch des Spielers: über mittelhohe Sachen klettern und sich hochdrücken, mit
 
 | Art | Höhe | Bewegung | Dauer |
 |---|---|---|---|
-| `vault` | 0,5 bis 1,18 m, schmal (Geländer, niedrige Mauer) | eine Hand abstützen, drüberschwingen, Tempo bleibt | 0,3 bis 0,5 s |
+| `vault` | 0,5 bis 1,18 m, schmal (Geländer, niedrige Mauer) | eine Hand abstützen (dabei kurz langsamer), drüberschwingen, fast das ganze Tempo mitnehmen | 0,55 bis 0,65 s |
 | `mantle` | 0,5 bis 1,5 m (Bahnsteig, Motorhaube, Autodach, Kiste) | beide Hände auf die Kante, hochdrücken, Knie nach, stehen | 0,8 bis 1,1 s |
 | `high` | bis 2,25 m (Mauer, Zaun, Transporter) | anspringen, hängen, hochziehen, hochdrücken | 1,5 bis 1,8 s |
 

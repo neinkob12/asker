@@ -27,6 +27,9 @@ const NAV_REACH := 1.7                    # so nah muss hinter dem Hindernis beg
 
 # Tempo
 const VAULT_MIN_SPEED := 3.3              # drüberschwingen aus dem Stand
+const VAULT_TIME := 0.55                  # so lange dauert es mindestens, auch aus dem Rennen (0,3 s war dem Spieler zu schnell)
+const VAULT_SLOWEST := 2.2                # m/s: langsamer wird es über der Hand nicht
+const VAULT_KEEP := 0.88                  # so viel Tempo nimmt man mit hinaus
 const MANTLE_TIME := 0.95                 # bei 1 m Höhe
 const MANTLE_TIME_PER_M := 0.35
 const HIGH_TIME := 1.5                    # bei 1,8 m
@@ -42,11 +45,11 @@ const LOOK_YAW := 55.0                    # weiter dreht sich der Kopf beim Klet
 
 # Kamera
 const NOD_UP := 11.0                      # beim Hängen schaut man zur Kante hinauf
-const NOD_VAULT := 18.0                   # beim Drüberschwingen kürzer, dafür mehr
+const NOD_VAULT := 23.0                   # beim Drüberschwingen kürzer, dafür mehr
 const NOD := 19.0                         # höchstens so weit nickt der Blick zu den Händen
-const LOOK_DOWN := {"vault": 34.0, "mantle": 32.0, "high": 26.0}      # dorthin geht der Blick (wer schon hinunterschaut, nickt weniger)
+const LOOK_DOWN := {"vault": 38.0, "mantle": 32.0, "high": 26.0}      # dorthin geht der Blick (wer schon hinunterschaut, nickt weniger)
 const LOOK_LOW := 8.0                     # Grad: so viel tiefer bei ganz niedrigen Kanten (Bahnsteig)
-const ROLL := {"vault": 5.5, "mantle": 2.2, "high": 2.6}
+const ROLL := {"vault": 7.0, "mantle": 2.2, "high": 2.6}
 const HINT := "Leertaste vor Mauern, Autos und Geländern: klettern"
 const HELP := "Leertaste   vor einem Hindernis: drüberschwingen, hochdrücken, hochziehen (auch im Sprung)"
 
@@ -62,4 +65,4 @@ const PEOPLE_JUMP := 0.06                   # s: so früh vor dem Punkt geht es 
 const PEOPLE_GO := 0.92                     # Anteil der Bewegung, ab dem er oben schon weiterläuft
 const PEOPLE_GO_SPEED := 1.4                # m/s dabei
 const PEOPLE_PULL := 0.22                   # m: so weit geht der Körper höchstens zur Hand hin
-const PEOPLE_VAULT_SLOW := 1.5               # so viel länger als beim Spieler dauert das Drüberschwingen
+const PEOPLE_VAULT_SLOW := 1.24              # so viel länger als beim Spieler dauert das Drüberschwingen

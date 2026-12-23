@@ -153,7 +153,7 @@ func hand_times(i: int) -> Array:
 			return []
 		var e := float(path._along[1][0])
 		var m := float(path._feet[2][0])
-		return [0.0, e * 0.7, lerpf(e, m, 0.9), m + (1.0 - m) * 0.5]
+		return [0.0, e * 0.8, lerpf(e, m, 0.7), m + (1.0 - m) * 0.5]
 	return [0.02, 0.2, 0.6 if i == _lead else 0.55, 0.8 if i == _lead else 0.75]
 
 

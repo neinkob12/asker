@@ -143,7 +143,8 @@ func _part_raum() -> void:
 		# bei 45 Bildern fallen auf manches Bild zwei Schritte der Physik, wie beim Rennen auch
 		ok(float(m["jump"]) < 9.5 * (1.34 if "45" == _opt("bilder-je-s", "60") else 1.0) and float(m["turn"]) < 260.0, "%s: Kamera ohne Sprung" % name)
 		if name == "gelaender":
-			ok(float(m["speed_min"]) > float(m["speed_in"]) * 0.88 and float(m["speed_out"]) > float(m["speed_in"]) * 0.88, "gelaender: kein Tempo verloren")
+			ok(float(m["time"]) > 0.5 and float(m["time"]) < 0.65, "%s: nicht zu schnell, man sieht die Hand (%.2f s)" % [name, m["time"]])
+			ok(float(m["speed_out"]) > float(m["speed_in"]) * 0.8 and float(m["speed_min"]) > 2.0, "%s: nimmt das Tempo mit, bleibt über der Hand nicht hängen" % name)
 
 
 # ------------------------------------------------------------------------------------------------------------ Grenzen
