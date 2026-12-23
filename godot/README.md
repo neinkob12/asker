@@ -17,7 +17,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 |---|---|
 | W A S D, Maus | Gehen, Umsehen (die Maus wird eingefangen) |
 | Shift | Rennen |
-| Leertaste | Springen (im Auto: Handbremse) |
+| Leertaste | Springen, vor einem Hindernis klettern (im Auto: Handbremse) |
 | Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
 | Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
 | Q, R | Waffe ziehen und wegstecken, nachladen (die Waffen gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
@@ -77,6 +77,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
 | `obstacles` | `scripts/obstacles/` | Nichts ist Luft: Räder, Roller und Mopeds klauen, Autos werfen sie um, Laternen brechen ab, Leute gehen außen herum | `docs/hindernisse.md` | `check_obstacles` |
+| `climb` | `scripts/climb/` | Klettern: über Geländer schwingen, auf Bahnsteige und Autos hochdrücken, an Mauern hochziehen; Verfolger und Fliehende klettern hinterher | `docs/klettern.md` | `check_climb`, `check_climb_people` |
 | `feel` | `scripts/feel/` | Spielgefühl: Mission „Erster Tag“, Sprüche und Filmen, Zufallsereignisse mit Eingriff, Dinge zum Anfassen, Kamerafahrt, Klangbett, Musik bei Fahndung | `docs/gefuehl.md` | `check_feel` |
 | `transit` | `scripts/life/transit/` | In Bahn und Bus einsteigen, mitfahren, sitzen, aussteigen | `docs/bahn.md` | `check_transit`, `check_transit_ride` |
 | `home` | `scripts/home/` | Eigene Wohnung mit Tor, Hof, Lager, Küche, Bad und Bett | `docs/wohnung.md` | `check_home` |

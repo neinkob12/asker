@@ -594,6 +594,9 @@ Session D „Verkehr“ (`godot/docs/verkehr.md`): Bögen aus `tools/lane_curves
 dreht, lässt `check_driving`, `check_traffic`, `check_buses` und `check_horn` laufen. Hupen ist das Ereignis `horn` (B im Auto, auch Verkehr und Bus).
 Session E davon (Polizei und Leute): Sitzt der Spieler in Bus oder Bahn, führt `scripts/wanted/ride_stop.gd` (`patrol.cabin`) die Beamten (einsteigen und herausholen, oder draußen suchen und Platz machen;
 `godot/docs/fahndung.md`). Schlägereien: System `brawl`, Werte `FIGHT_*` in `balance.gd` (`godot/docs/schlaegerei.md`). Eigene Optionen für Film- und Prüfskripte nie `--pause` nennen: Das hält das Spiel an.
+Klettern (23.12.2026, `godot/docs/klettern.md`): System `climb`, Leertaste vor einem Hindernis (drüberschwingen, hochdrücken, hochziehen); Beamte, Schläger und Fliehende
+steigen über alles bis 1,5 m hinterher (`climb_people.gd`, Haltung `climb_pose.gd` aus der gemessenen Kante, keine Aufnahme). Hände heftet man mit `Hands.pin` an die Welt.
+Wer eine Figur kurz selbst führen will, setzt `Pedestrian.climber`. Prüfungen `check_climb` und `check_climb_people` (auch bei 30 und 45 Bildern), Filme `film_climb.gd`, `film_climb_people.gd`.
 Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-und-tueren.md`, `godot/docs/ubahn.md`): System `underground`, Station „Südtor“ am
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt

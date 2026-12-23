@@ -197,7 +197,7 @@ Urteil nach Ansehen der Bildfolgen (nicht im laufenden Spiel auf einer echten Gr
 
 | Clip | Quelle | Schrittlänge | Wofür | Urteil |
 |---|---|---|---|---|
-| `ClimbUp_1m_RM` | UAL 2, `ClimbUp_1m_RM` | – | klettert auf etwa 1 m | braucht Nacharbeit: Höhe muss genau passen |
+| `ClimbUp_1m_RM` | UAL 2, `ClimbUp_1m_RM` | – | klettert auf etwa 1 m | braucht Nacharbeit: Höhe muss genau passen; Figuren klettern deshalb ohne Aufnahme (`docs/klettern.md`) |
 | `Consume` | UAL 2, `Consume` | – | trinkt oder isst | gut |
 | `Farm_Harvest` | UAL 2, `Farm_Harvest` | – | bückt sich, sammelt auf | gut |
 | `Hit_Knockback` | UAL 2, `Hit_Knockback` | – | wird umgeworfen | braucht Nacharbeit: fliegt wie im Comic, für starke Treffer |

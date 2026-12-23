@@ -260,7 +260,7 @@ func _run(o: Pedestrian, c: Dictionary, delta: float) -> bool:
 	var pose := ClimbPose.new()
 	pose.name = "ClimbPose"
 	o.skeleton.add_child(pose)
-	pose.start(path, o.get_instance_id() / 7 % 2)
+	pose.start(path, (o.get_instance_id() >> 5) & 1)
 	for i in 2:
 		pose.feet_from[i] = o.skeleton.global_transform * o.skeleton.get_bone_global_pose(o.skeleton.find_bone("DEF-foot." + "LR"[i])).origin
 		pose.feet_from[i].y = o.global_position.y
