@@ -79,13 +79,23 @@ Teilschritte von 1/240 s) und ist damit bei 30, 60 und 144 Bildern je Sekunde gl
 
 | Datei | Aufgabe |
 |---|---|
-| `scripts/weapons/gun_recoil.gd` (`GunRecoil`) | Rückstoß im Blick: `DATA` je Waffe (Stoß je Schuss, erster Schuss, Obergrenze, Seite, Wandern, Halten, Rückweg, Ruck im Bildwinkel). Der Blick wandert wirklich, also wandern auch die Kugeln |
-| `scripts/hand_motion_data.gd` (`kick_*`, `after_*`, `cycle`, `cam`) | Stoß in Hand und Arm, Verschluss, kurzer Kameraruck (`haende.md`) |
-| `scripts/weapons/muzzle_fx.gd` (`MuzzleFx`) | Mündungsfeuer: Stern und Zunge, jedes Mal ein anderes Bild, Licht auf Hände und Umgebung, Rauch; ein heißer Lauf raucht nach |
+| `scripts/weapons/gun_recoil.gd` (`GunRecoil`) | Rückstoß im Blick: `DATA` je Waffe (Stoß je Schuss, erster Schuss, Obergrenze, Seite, Wandern, Halten, Rückweg). Der Blick wandert wirklich, also wandern auch die Kugeln |
+| `scripts/hand_motion_data.gd` (`SHOT`) | Stoß in Hand und Arm, Verschluss, kleiner Stoß am Kopf (`haende.md`) |
+| `scripts/weapons/muzzle_fx.gd` (`MuzzleFx`) | Mündungsfeuer: kleiner Gasball und kurzer Strahl, ein Bild lang, jedes Mal anders hell, wird addiert (am Tag fast unsichtbar, nachts deutlich); dünner Rauch, ein heißer Lauf raucht nach |
 | `scripts/weapons/gun_fx.gd` (`GunFx`) | Rauch, Staub, Splitter, Funken, Löcher und liegende Hülsen in sechs `MultiMesh` (höchstens sechs Zeichenaufrufe, beim Schießen entsteht kein Knoten) |
 | `scripts/weapons/shot_surface.gd` (`ShotSurface.of(hit)`) | Material eines Treffers: `stone`, `asphalt`, `metal`, `glass`, `wood`, `earth`, `plastic`; Fenster der Häuser aus der Wandtafel |
 | `scripts/weapons/gun_place.gd` (`GunPlace.at`) | Ort des Halls: Straße, Gasse, Raum, Station (sieben Strahlen, das Ergebnis wird gemerkt) |
 
+* **Maßstab ist die echte Waffe** (Wunsch des Spielers vom 23.12.2026: „deutlich weniger“, „keine Pistole sprengt sich vorne weg“):
+  * Das Feuer dauert in Wirklichkeit ein bis zwei Tausendstel Sekunden, also steht es höchstens ein Bild. **Kein Stern, keine langen Zungen.**
+  * Die Mündung ist nach rund 30 ms ganz oben und geht in etwa einer Viertelsekunde ohne Nachfedern zurück. Weitester Weg je Schuss: Pistole 6° und
+    2 cm, Revolver 12° und 3,5 cm, Schrotflinte 6,5° und 5,5 cm (Schulter), MP 1° und 1 cm. `check_gunfeel` hält Unter- und Obergrenzen.
+  * Der Schlitten ist nach 50 ms wieder vorn. Der Blick selbst wackelt kaum, das Bild zoomt nicht.
+  * Kupfergeschosse schlagen aus Blech fast keine Funken, Putz gibt eine handgroße Staubwolke.
+  * Winkel und Wege sind geschätzt (leichte Waffe, schwerer Arm), gemessene Winkel waren nicht zu finden; belegt sind Dauer des Feuers und die 18 ms bis
+    zur höchsten Mündung (Patent zu Bewegungssensoren am Handgelenk).
+* **Fertige Animationen** aus dem Netz geprüft: Die Pistole von DJMaesen (OpenGameArt, CC BY 4.0) kippt 13° nach unten, federt über eine Sekunde nach, ihr
+  Schlitten braucht 130 ms. Nichts davon ist übernommen.
 * **Gegenhalten:** Zieht der Spieler die Maus gegen den Rückstoß, verbraucht das zuerst den Weg des Rückstoßes (`counter`). Danach sinkt der Blick nicht unter das Ziel.
 * **Pausenmenü „Rückstoß“:** sanft, normal, stark (`user://rueckstoss.cfg`). Die Kamerabewegung der Hände folgt mit.
 * **Hülsen** fliegen in der Welt, nicht an der Kamera, schlagen hörbar auf und bleiben liegen (die letzten 48).

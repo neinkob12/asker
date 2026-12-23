@@ -14,11 +14,12 @@ const PUNCH_DECAY := 13.0                # so schnell (1/s) ist der Stoß im Bil
 
 ## Je Waffe, Grad: `up` je Schuss (der erste ist `first`-mal so stark), `top` weiter geht es kaum, `side` zufällig, `drift` Wandern im
 ## Dauerfeuer, `hold` so lange bleibt der Weg nach dem letzten Schuss (s), `back` Rückweg (1/s), `punch` Stoß im Bildwinkel.
+## `punch` ist seit dem Umbau auf Echtheit aus: Das Auge zoomt beim Schuss nicht.
 const DATA := {
-	"smg": {"up": 0.7, "first": 1.7, "top": 4.4, "side": 0.26, "drift": 0.4, "hold": 0.11, "back": 5.0, "punch": 0.5},
-	"pistol": {"up": 2.1, "first": 1.0, "top": 9.0, "side": 0.42, "drift": 0.15, "hold": 0.07, "back": 8.0, "punch": 1.3},
-	"revolver": {"up": 5.6, "first": 1.0, "top": 14.0, "side": 0.8, "drift": 0.0, "hold": 0.08, "back": 6.0, "punch": 3.2},
-	"shotgun": {"up": 7.4, "first": 1.0, "top": 15.0, "side": 1.1, "drift": 0.0, "hold": 0.09, "back": 5.0, "punch": 4.4},
+	"smg": {"up": 0.42, "first": 1.3, "top": 3.0, "side": 0.12, "drift": 0.16, "hold": 0.1, "back": 4.5, "punch": 0.0},
+	"pistol": {"up": 0.8, "first": 1.0, "top": 4.5, "side": 0.22, "drift": 0.05, "hold": 0.06, "back": 6.5, "punch": 0.0},
+	"revolver": {"up": 2.0, "first": 1.0, "top": 7.0, "side": 0.4, "drift": 0.0, "hold": 0.07, "back": 5.0, "punch": 0.0},
+	"shotgun": {"up": 3.0, "first": 1.0, "top": 7.0, "side": 0.45, "drift": 0.0, "hold": 0.08, "back": 4.5, "punch": 0.0},
 }
 const AIMED := 0.72                      # so viel davon bleibt mit der Waffe am Auge
 

@@ -59,7 +59,7 @@ func recoil() -> void:
 		ok(absf((b[4] as Vector2).length()) < 0.05, "%s: der Blick ist wieder am Ziel (%.3f°)" % [id, (b[4] as Vector2).length()])
 	var s := [_salvo(script, "smg", 8, 0.1, 30), _salvo(script, "smg", 8, 0.1, 60), _salvo(script, "smg", 8, 0.1, 120)]
 	ok((s[0][2] as Vector2).distance_to(s[1][2]) < 0.5 and (s[1][2] as Vector2).distance_to(s[2][2]) < 0.5, "MP, Salve: gleich weit gewandert (%.2f / %.2f / %.2f°)" % [s[0][2].x, s[1][2].x, s[2][2].x])
-	ok(float(s[1][2].x) > 2.5 and float(s[1][2].x) < 4.5, "MP wandert im Dauerfeuer sichtbar nach oben, aber nicht über alle Köpfe (%.1f°)" % s[1][2].x)
+	ok(float(s[1][2].x) > 1.2 and float(s[1][2].x) < 3.0, "MP wandert im Dauerfeuer spürbar nach oben, aber nicht über alle Köpfe (%.1f°)" % s[1][2].x)
 	var r: Object = script.new()
 	for i in 10:
 		r.call("fire", "smg")
@@ -88,7 +88,7 @@ func flash() -> void:
 		var looks := {}
 		for shot in 12:
 			f.call("fire")
-			looks[(f.get("_star") as Node3D).transform] = true
+			looks[(f.get("_ball") as Node3D).transform] = true
 			var first := true
 			var steps := roundi(0.075 * fps)
 			for k in steps:
@@ -111,17 +111,32 @@ func hand() -> void:
 	hands.set("variation", false)
 	cam.add_child(hands)
 	await process_frame
-	for w in [["smg", 0.02], ["pistol", 0.03], ["revolver", 0.05], ["shotgun", 0.06]]:
+	# [Waffe, Weg zurück von, bis (m), höchster Winkel (Grad)]: spürbar, aber nicht weiter als eine echte Waffe (docs/waffen.md)
+	for w in [["smg", 0.006, 0.02, 2.0], ["pistol", 0.014, 0.03, 8.0], ["revolver", 0.024, 0.045, 14.5], ["shotgun", 0.035, 0.07, 8.0]]:
 		hands.call("set_weapon", w[0])
 		for k in 90:
 			hands.call("update_motion", 1.0 / 60.0, 0.0, 0.0, false)
 		var rest: Vector3 = (hands.get("cur_p") as Array)[1]
 		var most := 0.0
+		var angle := 0.0
+		var when := 0
+		var late := 0.0
+		var motion: Object = hands.get("motion")
 		hands.call("fire_kick", 0.05)
-		for k in 20:
+		for k in 60:
 			hands.call("update_motion", 1.0 / 60.0, 0.0, 0.0, false)
 			most = maxf(most, ((hands.get("cur_p") as Array)[1] as Vector3).z - rest.z)
-		ok(most > float(w[1]), "%s drückt die Hand zurück (%.1f cm)" % [w[0], most * 100.0])
+			var a: float = ((motion.get("_s") as Dictionary)["shot_r"][0] as Vector3).x + ((motion.get("_s") as Dictionary)["dip_r"][0] as Vector3).x
+			if a > angle:
+				angle = a
+				when = k + 1
+			if k >= 30:
+				late = maxf(late, absf(a))
+		ok(most > float(w[1]) and most < float(w[2]), "%s drückt die Hand zurück, in echtem Maß (%.1f cm)" % [w[0], most * 100.0])
+		ok(angle > 0.4 and angle < float(w[3]) and when <= 4, "%s: Mündung steigt %.1f°, höchster Punkt nach %d Bildern" % [w[0], angle, when])
+		ok(late < 0.25 * angle, "%s: nach einer halben Sekunde ruhig, kein Nachfedern (%.2f°)" % [w[0], late])
+	for k in 150:                                    # die letzte Hülse der Schrotflinte erst ausfliegen lassen
+		hands.call("update_motion", 1.0 / 60.0, 0.0, 0.0, false)
 	hands.call("dry_fire")
 	hands.call("update_motion", 1.0 / 60.0, 0.0, 0.0, false)
 	ok(int(hands.get("shells_live")) == 0, "Leeres Magazin: keine Hülse")

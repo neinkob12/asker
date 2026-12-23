@@ -621,6 +621,7 @@ Auftrag 65, Session B „Waffen“ (23.12.2026, `godot/docs/waffen.md`, „Schus
 Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null sein), Material eines Treffers `ShotSurface.of(hit)`, Hall je Ort `GunPlace`. Der Blick wandert wirklich, also auch die Kugeln: **Wer den
 Rückstoß erhöht, lässt `check_arms_all` laufen** (sonst schießt Dauerfeuer über alle Köpfe). Prüfung `check_gunfeel`, Filme `film_ego.gd` (`--sek=`, `--material=`), im Spiel `shot_gunfeel.gd`. Ein Feld des
 Sammelbilds der Gegenstände einzeln neu malen: `build_item_textures.py --nur=bildschirm`. Offen: Klänge hat niemand gehört, Bewegung nur als Bildfolge gesehen.
+Zweite Runde (Wunsch des Spielers: echt statt Spielhalle): Stoß je Waffe in `HandMotionData.SHOT` (steil hoch, ohne Nachfedern zurück), Feuer nur ein Bild lang und addiert, kein Stern, kein Zoom, wenig Kamera. **Nicht wieder aufdrehen**, `check_gunfeel` hat Obergrenzen.
 
 ## Architektur in Kürze
 

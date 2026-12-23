@@ -107,6 +107,11 @@ Tonmessung: 71 Waffenklänge ohne Mangel. `check_hands` misst auch Zeit und riss
 
 **Last (alt gegen neu, Rechenzeit je Bild ohne Grafikkarte):** ruhig 13,0 / 12,6 ms, Schüsse in die Menge 20,4 / 20,3 ms; Zeichenaufrufe am Platz geschätzt 1592 / 1591. Alle Teilchen zugleich kosten 0,3 ms.
 
+**Zweite Runde (Rückmeldung des Spielers: „zu sehr Game-artig“, „deutlich weniger“):** Freie Animationen gesucht und eine ausgemessen (DJMaesen, CC BY 4.0):
+13° nach unten, federt über eine Sekunde nach, Schlitten 130 ms; nicht übernommen. Stattdessen nach echten Verhältnissen gebaut: Stoß in 30 ms, ruhig zurück, Feuer ein
+Bild lang als kleiner Gasblitz statt Stern, Kamera fast ruhig, kein Zoom, weniger Rauch, Staub und Funken. Die Grenzen in `check_gunfeel` sind dafür neu gesetzt
+(früher Mindestwege, jetzt Unter- und Obergrenzen).
+
 **Fremde Dateien, klein:** `scripts/main.gd` (eine Zeile für das Pausenmenü), `scripts/actions/action_driveby.gd` und `actions_balance.gd` (Schießen aus dem Auto).
 
 **Offen, nur gemessen:** Aus dem Auto verdeckt beim Blick nach vorn die Karosserie einen Teil des Feuers. Die Klänge hat niemand gehört (nur Lautstärke, Höhen und Bass, Unterschied der Fassungen). Bewegung nur als Bildfolge gesehen, keine Bildrate gemessen.

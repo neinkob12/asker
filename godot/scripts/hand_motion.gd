@@ -15,6 +15,7 @@ static var _on := -1
 const PATH := "user://bewegung.cfg"
 
 const WEAPONS := HandMotionData.WEAPONS
+const SHOT := HandMotionData.SHOT
 ## Nachladen mit Magazin (Anteile der Ladezeit)
 const MAG_DROP := 0.13                   # altes Magazin fällt frei heraus
 const MAG_SEEN := 0.17                   # die Linke hat das neue in der Hand
@@ -29,8 +30,8 @@ const BELT := Vector3(-0.1, -0.56, -0.24)         # dort holt die Linke das Maga
 
 const RUN_SPEED := Vector2(5.2, 6.8)     # m/s: ab hier senkt sich die Waffe, dort ist sie unten
 const READY_AFTER_SHOT := 0.55           # so lange bleibt sie nach einem Schuss im Rennen oben (s)
-const SLIDE_HOLD := 0.03                 # Schlitten: so lange ganz hinten (s) …
-const SLIDE_HOME := 0.055                # … so lange braucht er nach vorn
+const DIP_FREQ := 8.0                    # Tempo (1/s), mit dem der Arm nach dem Schuss etwas zu tief geht und wiederkommt
+const CAM_FREQ := 19.0
 const AIM_STILL := 0.22                  # Anteil von Nachlauf, Schritten und Atem, der im Visier bleibt
 const MAG_LIFE := 0.8
 const HAMMER_AT := 0.3                    # s nach dem Schuss (Klang `cock_time` 0,32)
@@ -82,7 +83,7 @@ func _init(owner = null) -> void:
 	loading = HandReload.new(owner, self)
 	daily = HandDaily.new(owner)
 	_rng.seed = 5907
-	for k in ["lag_p", "lag_r", "walk_p", "walk_r", "kick_p", "kick_r", "after_p", "after_r", "body_p", "cam_p", "cam_r", "cam_kick"]:
+	for k in ["lag_p", "lag_r", "walk_p", "walk_r", "kick_p", "kick_r", "shot_p", "shot_r", "dip_r", "body_p", "cam_p", "cam_r", "cam_kick"]:
 		_s[k] = [Vector3.ZERO, Vector3.ZERO]
 
 
@@ -201,8 +202,10 @@ func step(dt: float, speed: float, bob: float, look: Vector2, vel: Vector3, wp: 
 	_spring("body_p", Vector3(0.0, clampf(-vel.y * 0.005, -0.03, 0.035), 0.0), 10.0, 0.6, dt)
 	_spring("kick_p", Vector3.ZERO, float(d["kick_freq"]), float(d["kick_zeta"]) + 0.08, dt)
 	_spring("kick_r", Vector3.ZERO, float(d["kick_freq"]), float(d["kick_zeta"]), dt)
-	_spring("after_p", Vector3.ZERO, float(d["after_freq"]), 0.7, dt)
-	_spring("after_r", Vector3.ZERO, float(d["after_freq"]), 0.7, dt)
+	var shot: Dictionary = SHOT.get(hands.weapon_id, SHOT["pistol"])
+	_ease("shot_p", float(shot["back"]), float(shot["rise"]), dt)
+	_ease("shot_r", float(shot["back"]), float(shot["rise"]), dt)
+	_spring("dip_r", Vector3.ZERO, DIP_FREQ, 1.0, dt)
 	_breath = fmod(_breath + dt * lerpf(0.26, 0.55, pace), 1.0)
 	_step_draw(d)
 	_step_reload(dt, wp)
@@ -235,18 +238,35 @@ func land(strength: float) -> void:
 	_push("cam_kick", Vector3(-24.0, 0.0, 9.0 * foot) * strength * amount())
 
 
+## Ein Schuss: Die Waffe stößt in die Hand und kippt um das Handgelenk, der Arm drückt sie ruhig zurück. Kein Nachfedern.
 func fire() -> void:
-	var d: Dictionary = WEAPONS.get(hands.weapon_id, WEAPONS["pistol"])
 	since_shot = 0.0
-	var f := lerpf(1.0, 0.62, aim)
-	var s: Vector2 = d["kick_side"]
-	var turn := Vector3(0.0, _rng.randf_range(-1.0, 1.0) * s.x, _rng.randf_range(-0.4, 1.0) * s.y)
-	_push("kick_p", (d["kick_p"] as Vector3) * lerpf(1.0, 0.8, aim) * _rng.randf_range(0.9, 1.1))
-	_push("kick_r", ((d["kick_r"] as Vector3) * _rng.randf_range(0.88, 1.12) + turn) * f)
-	_push("after_p", (d["after_p"] as Vector3) * f)
-	_push("after_r", (d["after_r"] as Vector3) * f)
-	var roll := _rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
-	_push("cam_kick", Vector3(15.0, _rng.randf_range(-9.0, 9.0), roll * 26.0) * amount() * GunRecoil.strength() * float(d.get("cam", 1.0)))
+	if not SHOT.has(hands.weapon_id):
+		return
+	var d: Dictionary = SHOT[hands.weapon_id]
+	var k := lerpf(1.0, 0.85, aim) * _rng.randf_range(0.86, 1.14)
+	var s: Vector2 = d["var"]
+	var gain := _gain(float(d["back"]), float(d["rise"]))
+	_push("shot_p", (d["p"] as Vector3) * k * gain)
+	_push("shot_r", ((d["r"] as Vector3) + Vector3(0.0, _rng.randf_range(-1.0, 1.0) * s.x, _rng.randf_range(-1.0, 1.0) * s.y)) * k * gain)
+	_push("dip_r", Vector3(-float(d["dip"]) * k * DIP_FREQ * exp(1.0), 0.0, 0.0))
+	var cam := float(d["cam"]) * amount() * GunRecoil.strength() * CAM_FREQ * 1.83      # 1,83: Die Feder (0,5) erreicht `cam` als weitesten Weg
+	_push("cam_kick", Vector3(1.0, _rng.randf_range(-0.25, 0.25), _rng.randf_range(-0.4, 0.4)) * cam)
+
+
+## Anstoß, mit dem `_ease` genau 1 weit kommt (steil mit `rise`, zurück mit `back`)
+static func _gain(back: float, rise: float) -> float:
+	var top := log(rise / back) / (rise - back)
+	return (rise - back) / (exp(-back * top) - exp(-rise * top))
+
+
+## Stoß, der steil ansteigt und ohne Überschwingen zurückgeht (überdämpfte Feder, geschlossene Formel: gleich bei jeder Bildrate)
+func _ease(key: String, back: float, rise: float, dt: float) -> void:
+	var x: Vector3 = _s[key][0]
+	var v: Vector3 = _s[key][1]
+	var slow := (v + x * rise) * exp(-back * dt) / (rise - back)
+	var fast := (v + x * back) * exp(-rise * dt) / (rise - back)
+	_s[key] = [slow - fast, fast * rise - slow * back]
 
 
 ## Getroffen: Der Kopf wird vom Angreifer weg gestoßen. `from` = Richtung zum Angreifer im Raum der Kamera.
@@ -288,7 +308,7 @@ func _step_reload(dt: float, wp: Dictionary) -> void:
 		_push("kick_p", Vector3(0.05, 0.62, 0.0))
 		_push("kick_r", Vector3(150.0, 0.0, -60.0))
 	if was < tm("on") + 0.02 and reload_t >= tm("on") + 0.02:
-		_push("after_p", Vector3(0.0, 0.0, 0.14))
+		_push("kick_p", Vector3(0.0, 0.0, 0.35))
 	if was < tm("go") and reload_t >= tm("go"):
 		_push("kick_p", Vector3(0.0, -0.1, -0.7))
 		_push("kick_r", Vector3(-170.0, 20.0, 0.0))
@@ -333,7 +353,7 @@ func _step_camera(dt: float, bob: float, pace: float, vel: Vector3, still: float
 	var lean := clampf(-vel.x / 7.4, -1.0, 1.0) * 0.7
 	var tilt := Vector3(-0.25 * (1.0 - rise) + clampf(vel.y * 0.1, -0.7, 0.5) * (0.0 if ground else 1.0), foot * 0.12, -foot * 0.28 * rise)
 	var r := _spring("cam_r", tilt * g + Vector3(0, 0, lean * amount() * still), 14.0, 1.0, dt)
-	var k := _spring("cam_kick", Vector3.ZERO, 19.0, 0.5, dt)
+	var k := _spring("cam_kick", Vector3.ZERO, CAM_FREQ, 0.5, dt)
 	cam_pos = p
 	cam_rot = r + k
 
@@ -459,9 +479,9 @@ func weapon_frame(hip: Transform3D, ads: Transform3D) -> Transform3D:
 	var b := smoothstep(0.0, 0.36, _breath) * (1.0 - smoothstep(0.42, 0.9, _breath))
 	var drift := Vector3(_noise(0.0), _noise(17.0), _noise(41.0))
 	var p := (_val("lag_p") + _val("walk_p") + _val("body_p") + Vector3(0.0, 0.0055 * b, 0.0015 * b) + drift * 0.0016) * still
-	p += _val("kick_p") + _val("after_p")
+	p += _val("kick_p") + _val("shot_p")
 	var r: Vector3 = (_val("lag_r") + _val("walk_r") + Vector3(0.55 * b, 0.0, 0.3 * b) + Vector3(drift.z, drift.x, drift.y) * 0.4) * still
-	r += _val("kick_r") + _val("after_r")
+	r += _val("kick_r") + _val("shot_r") + _val("dip_r")
 	w.origin += p
 	w.basis = Basis.from_euler(r * (PI / 180.0)) * w.basis
 	return w
@@ -560,7 +580,7 @@ func hammer() -> float:
 ## Weg des Schlittens nach hinten (m, Raum der Waffe)
 func slide(back: float) -> float:
 	var z := 0.0
-	var c: Vector2 = (WEAPONS.get(hands.weapon_id, WEAPONS["pistol"]) as Dictionary).get("cycle", Vector2(SLIDE_HOLD, SLIDE_HOME))
+	var c: Vector2 = (SHOT.get(hands.weapon_id, SHOT["pistol"]) as Dictionary)["cycle"]
 	if since_shot < c.x:
 		z = back
 	elif since_shot < c.x + c.y:

@@ -3,7 +3,7 @@
 
   python3 godot/tools/build_gun_fx.py        # danach einmal --import
 
-assets/fx/feuer.png   4 × 2 Felder: oben vier Sterne (von hinten gesehen), unten vier Zungen (von der Seite, Mündung links)
+assets/fx/feuer.png   4 × 2 Felder: oben vier Gasbälle (von hinten gesehen), unten vier Strahlen (von der Seite, Mündung links); wird addiert
 assets/fx/rauch.png   2 × 2 Felder: vier weiche Ballen
 assets/fx/loch.png    4 × 2 Felder: Putz, Blech, Glas, Holz, je zwei Fassungen
 """
@@ -32,40 +32,47 @@ def smooth(a, b, x):
 
 
 def fire_rgb(heat):
-    """heat 0..1: außen dunkles Orange, innen fast weiß"""
-    keys = np.array([[0.55, 0.13, 0.02], [1.0, 0.42, 0.08], [1.0, 0.74, 0.3], [1.0, 0.95, 0.78]])
+    """heat 0..1: außen dunkles Rotorange, innen hellgelb. Das Bild wird addiert, dunkel heißt also durchsichtig."""
+    keys = np.array([[0.20, 0.07, 0.02], [0.68, 0.32, 0.10], [1.0, 0.64, 0.28], [1.0, 0.90, 0.66]])
     f = np.clip(heat, 0, 1) * 3
     i = np.clip(f.astype(int), 0, 2)
     t = (f - i)[..., None]
     return keys[i] * (1 - t) + keys[i + 1] * t
 
 
-def star(k):
+def cloud(r, x, y, n, spread, size):
+    """zerrissene Gaswolke aus weichen Flecken"""
+    v = np.zeros_like(x)
+    for _ in range(n):
+        a, d = r.uniform(0, 2 * np.pi), r.uniform(0, spread)
+        s = r.uniform(*size)
+        v += np.exp(-(((x - d * np.cos(a)) ** 2 + (y - d * np.sin(a)) ** 2) / s ** 2)) * r.uniform(0.3, 0.8)
+    return v * (0.35 + 1.1 * noise(r, 6) * (0.5 + noise(r, 13)))
+
+
+def soft(a):
+    """leicht verwischt: Ein Gasblitz hat keine scharfen Kanten"""
+    return np.dstack([np.asarray(Image.fromarray((np.clip(a[..., c], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255 for c in range(4)])
+
+
+def ball(k):
     r = np.random.default_rng(650 + k)
     x, y = grid()
-    rad, ang = np.hypot(x, y), np.arctan2(y, x)
-    reach = np.full_like(rad, 0.2)
-    n = [5, 3, 6, 4][k]
-    for j in range(n):
-        a = j / n * 2 * np.pi + r.uniform(-0.35, 0.35)
-        d = np.abs(np.angle(np.exp(1j * (ang - a))))
-        reach = np.maximum(reach, r.uniform(0.45, 0.98) * np.exp(-(d / r.uniform(0.18, 0.4)) ** 2))
-    reach *= 0.82 + 0.36 * noise(r, 9)
-    heat = np.clip(1 - rad / np.maximum(reach, 0.02), 0, 1)
-    core = np.clip(1 - rad / 0.24, 0, 1)
-    v = np.clip(heat ** 0.8 + core, 0, 1)
-    return np.dstack([fire_rgb(v * 1.05), smooth(0.0, 0.35, v)])
+    rad = np.hypot(x, y)
+    core = np.exp(-(((x - r.uniform(-0.1, 0.1)) ** 2 + (y - r.uniform(-0.1, 0.1)) ** 2) / 0.16 ** 2))
+    v = np.clip(cloud(r, x, y, 7, 0.4, (0.16, 0.34)) * 0.55 + core, 0, 1) * smooth(0.98, 0.45, rad)
+    return np.dstack([fire_rgb(v), smooth(0.0, 0.6, v)])
 
 
-def tongue(k):
+def jet(k):
     r = np.random.default_rng(690 + k)
     x, y = grid()
     u = (x + 1) / 2                                   # 0 an der Mündung, 1 Spitze
-    ln = r.uniform(0.7, 0.97)
-    w = 0.42 * np.sin(np.pi * np.clip(u / ln, 0, 1) ** 0.55) * (1 - 0.35 * u) + 0.05
-    bend = (noise(r, 4) - 0.5) * 0.35 * u
-    v = np.clip(1 - np.abs(y + bend) / np.maximum(w * (0.7 + 0.6 * noise(r, 7)), 0.02), 0, 1) * smooth(ln, ln * 0.6, u) * smooth(0, 0.05, u)
-    return np.dstack([fire_rgb(v * (1.15 - 0.4 * u)), smooth(0.0, 0.4, v)])
+    root = np.exp(-((u / 0.16) ** 2 + (y / 0.13) ** 2))              # heller Kern direkt vor dem Lauf
+    mid = r.uniform(0.42, 0.56)                                       # dahinter eine Lücke, dann die matte Gaswolke
+    v = cloud(r, (u - mid) / 0.42, y / 0.5, 8, 0.55, (0.2, 0.42)) * 0.5
+    v = np.clip(root + v * smooth(0.1, 0.3, u), 0, 1) * smooth(1.0, 0.75, u) * smooth(1.0, 0.6, np.abs(y))
+    return np.dstack([fire_rgb(v), smooth(0.0, 0.6, v)])
 
 
 def puff(k):
@@ -134,6 +141,6 @@ def save(name, rows):
     im.save(OUT / name, optimize=True)
 
 
-save("feuer.png", [[star(k) for k in range(4)], [tongue(k) for k in range(4)]])
+save("feuer.png", [[soft(ball(k)) for k in range(4)], [soft(jet(k)) for k in range(4)]])
 save("rauch.png", [[puff(0), puff(1)], [puff(2), puff(3)]])
 save("loch.png", [[hole(k, 0) for k in range(4)], [hole(k, 1) for k in range(4)]])

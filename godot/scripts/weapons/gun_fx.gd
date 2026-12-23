@@ -16,12 +16,12 @@ const PUFF_LAYER := 1 << 19               # Rauch liegt auf einer eigenen Zeiche
 ## Je Material: `dust` Farbe, `puffs` Zahl, `size` Größe (m), `chips` Zahl, `chip` Farbe, `sparks` Zahl, `hole` Spalte im Bild (−1 = keins),
 ## `hole_size` (m), `sound` Klang (`CrimeAudio.impact`)
 const LOOK := {
-	"stone": {"dust": Color(0.5, 0.46, 0.4, 0.62), "puffs": 5, "size": 0.5, "chips": 9, "chip": Color(0.66, 0.61, 0.54), "sparks": 0, "hole": 0, "hole_size": 0.13, "sound": "world"},
-	"asphalt": {"dust": Color(0.4, 0.4, 0.4, 0.6), "puffs": 4, "size": 0.38, "chips": 6, "chip": Color(0.17, 0.17, 0.18), "sparks": 4, "hole": 0, "hole_size": 0.1, "sound": "asphalt"},
-	"metal": {"dust": Color(0.5, 0.5, 0.5, 0.3), "puffs": 2, "size": 0.24, "chips": 1, "chip": Color(0.4, 0.42, 0.44), "sparks": 13, "hole": 1, "hole_size": 0.075, "sound": "metal"},
-	"glass": {"dust": Color(0.6, 0.66, 0.68, 0.35), "puffs": 3, "size": 0.3, "chips": 18, "chip": Color(0.8, 0.93, 0.95), "sparks": 0, "hole": 2, "hole_size": 0.4, "sound": "glass"},
-	"wood": {"dust": Color(0.62, 0.5, 0.36, 0.5), "puffs": 3, "size": 0.32, "chips": 12, "chip": Color(0.72, 0.54, 0.33), "sparks": 0, "hole": 3, "hole_size": 0.12, "sound": "wood"},
-	"earth": {"dust": Color(0.33, 0.26, 0.18, 0.75), "puffs": 4, "size": 0.3, "chips": 10, "chip": Color(0.2, 0.15, 0.09), "sparks": 0, "hole": -1, "hole_size": 0.0, "sound": "earth"},
+	"stone": {"dust": Color(0.5, 0.46, 0.4, 0.5), "puffs": 4, "size": 0.26, "chips": 7, "chip": Color(0.66, 0.61, 0.54), "sparks": 0, "hole": 0, "hole_size": 0.09, "sound": "world"},
+	"asphalt": {"dust": Color(0.4, 0.4, 0.4, 0.45), "puffs": 3, "size": 0.2, "chips": 5, "chip": Color(0.17, 0.17, 0.18), "sparks": 1, "hole": 0, "hole_size": 0.08, "sound": "asphalt"},
+	"metal": {"dust": Color(0.5, 0.5, 0.5, 0.22), "puffs": 1, "size": 0.14, "chips": 1, "chip": Color(0.4, 0.42, 0.44), "sparks": 3, "hole": 1, "hole_size": 0.075, "sound": "metal"},
+	"glass": {"dust": Color(0.6, 0.66, 0.68, 0.3), "puffs": 2, "size": 0.18, "chips": 14, "chip": Color(0.8, 0.93, 0.95), "sparks": 0, "hole": 2, "hole_size": 0.4, "sound": "glass"},
+	"wood": {"dust": Color(0.62, 0.5, 0.36, 0.4), "puffs": 2, "size": 0.18, "chips": 8, "chip": Color(0.72, 0.54, 0.33), "sparks": 0, "hole": 3, "hole_size": 0.12, "sound": "wood"},
+	"earth": {"dust": Color(0.33, 0.26, 0.18, 0.65), "puffs": 3, "size": 0.22, "chips": 10, "chip": Color(0.2, 0.15, 0.09), "sparks": 0, "hole": -1, "hole_size": 0.0, "sound": "earth"},
 	"plastic": {"dust": Color(0.6, 0.6, 0.6, 0.35), "puffs": 2, "size": 0.18, "chips": 6, "chip": Color(0.4, 0.42, 0.42), "sparks": 0, "hole": -1, "hole_size": 0.0, "sound": "world"},
 }
 
@@ -138,7 +138,7 @@ func impact(kind: String, pos: Vector3, normal: Vector3, dir: Vector3, force := 
 			"spin": _rng.randf_range(8.0, 26.0), "floor": _floor(pos, normal, i), "life": _rng.randf_range(0.7, 1.3), "color": c})
 	for i in int(look["sparks"]):
 		_put("spark", {"p": pos + normal * 0.01, "v": (out + _ball() * 0.8) * _rng.randf_range(3.0, 9.0) * force, "life": _rng.randf_range(0.16, 0.42),
-			"color": Color(2.0, 0.75, 0.14) if _rng.randf() < 0.6 else Color(2.2, 1.35, 0.4)})
+			"color": Color(1.5, 0.6, 0.14) if _rng.randf() < 0.6 else Color(1.7, 1.0, 0.35)})
 	if hole and int(look["hole"]) >= 0:
 		_hole(int(look["hole"]), pos, normal, float(look["hole_size"]) * _rng.randf_range(0.85, 1.2) * lerpf(1.0, force, 0.4))
 
