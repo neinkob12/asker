@@ -11,13 +11,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
 	m.worn = 0.85
-	var v := rng.randi() % 3
-	var tile: Color = [Color("#8c2a20"), Color("#1f5a5c"), Color("#b98a3a")][v]
-	var cream := Color("#e6dcc6")
+	var v := rng.randi() % 4
+	var tile: Color = [Color("#8c2a20"), Color("#1f5a5c"), Color("#b98a3a"), Color("#3f5a34")][v]
+	var cream: Color = [Color("#e6dcc6"), Color("#e2c79a"), Color("#cfd3c4")][rng.randi() % 3]
+	var fl: Array = [["#6e4a38", "#7f5a45", "#2c211b", 0.0], ["#8f8a80", "#9c968b", "#4d4942", 0.0], ["#cfc6b2", "#4a3f38", "#5b544a", 1.0]][rng.randi() % 3]
+	var subway := rng.randf() < 0.6                              # Fliesen im Verband oder quadratisch
 	m.shell(root, w, d, h, {
-		"floor": {"art": 1, "farbe1": Color("#6e4a38"), "farbe2": Color("#7f5a45"), "fuge": Color("#2c211b"), "mass": Vector2(0.3, 0.3), "rau": 0.38},
-		"wall": {"art": 0, "farbe1": cream, "farbe2": Color("#cdbd9c"), "sockel_art": 1, "sockel_h": 1.5, "sockel1": Color("#e9e4d6"), "sockel2": Color("#dcd5c2"),
-			"sockel_fuge": Color("#b3a992"), "sockel_mass": Vector2(0.15, 0.075), "sockel_rau": 0.16, "fett": 0.8},
+		"floor": {"art": 1, "farbe1": Color(fl[0]), "farbe2": Color(fl[1]), "fuge": Color(fl[2]), "schach": fl[3], "mass": Vector2(0.3, 0.3), "rau": 0.38},
+		"wall": {"art": 0, "farbe1": cream, "farbe2": cream.darkened(0.14), "sockel_art": 1, "sockel_h": 1.5, "sockel1": Color("#e9e4d6"), "sockel2": Color("#dcd5c2"),
+			"sockel_fuge": Color("#b3a992"), "sockel_mass": Vector2(0.15, 0.075) if subway else Vector2(0.15, 0.15), "sockel_reihe": 0.5 if subway else 0.0, "sockel_rau": 0.16, "fett": 0.8},
 		"ceil": {"art": 4, "farbe1": Color("#cfc8b6"), "farbe2": Color("#c4bca8"), "fuge": Color("#8b8474"), "mass": Vector2(0.62, 0.62)},
 		"trim": Color("#4a3428"), "weg": 0.0}, rng)
 	var st := []
@@ -75,6 +77,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		_high_table(m, b, tp, rng)
 		sp.append({"pos": tp + Vector3(0.62 if i == 0 else -0.62, 0, 0), "yaw": -PI / 2.0 if i == 0 else PI / 2.0, "act": "browse"})
 	m.put("muelleimer", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
+	# Wandschmuck wechselt von Laden zu Laden
+	var deco := rng.randi() % 8
+	m.put("bild_%d" % deco, Vector3(w * 0.5 - 0.01, 2.05, 0.35), -PI * 0.5)
+	m.put("uhr_%d" % (deco % 4), Vector3(w * 0.5 - 0.01, 2.2, 1.35), -PI * 0.5)
+	if rng.randf() < 0.5:
+		m.put("plakat_%02d" % (rng.randi() % 12), Vector3(left + 0.01, 1.85, 2.05), PI * 0.5)
 	# Tafel und Licht
 	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), h - 0.57, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
 	RetailProps.title(root, m, title, Vector3(-w * 0.5 + 0.01, 2.38, 0.95), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "blech", PI * 0.5, 1.9)

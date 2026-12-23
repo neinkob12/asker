@@ -11,9 +11,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
 	m.worn = 1.0
-	var v := rng.randi() % 3
-	var upper: Color = [Color("#a3854c"), Color("#4c5a3a"), Color("#7a3a2a")][v]
-	var panel := Color("#5a3520")
+	var v := rng.randi() % 4
+	var upper: Color = [Color("#a3854c"), Color("#4c5a3a"), Color("#7a3a2a"), Color("#3c5262")][v]
+	var panel: Color = [Color("#5a3520"), Color("#6e4a2a"), Color("#3e281b")][rng.randi() % 3]
+	var shade: Color = [Color("#2f5a3a"), Color("#7a2a1e"), Color("#a97a2c")][rng.randi() % 3]
+	var deco := rng.randi() % 8
 	m.shell(root, w, d, h, {
 		"floor": {"art": 2, "farbe1": Color("#6a4a30"), "farbe2": Color("#80593a"), "mass": Vector2(2.2, 0.16), "rau": 0.45},
 		"wall": {"art": 0, "farbe1": upper, "farbe2": upper.darkened(0.35), "sockel_art": 2, "sockel_h": 1.3, "sockel1": panel, "sockel2": panel.lightened(0.05),
@@ -71,8 +73,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		_beer(m, at + Vector3(0.16, 0.75, 0.3), rng, i != 2)
 		_beer(m, at + Vector3(-0.14, 0.75, -0.32), rng, i == 1)
 		m.put("deckel_stapel", at + Vector3(-0.2, 0.75, 0.05), 0.5)
-		m.lamp(root, "lampe_schirm", at + Vector3(0, h, 0), Color(1.0, 0.68, 0.38), 1.05, 4.4, {"tint": Color("#2f5a3a")})
-	m.lamp(root, "lampe_schirm", Vector3(0, h, -0.1), Color(1.0, 0.7, 0.4), 0.95, 5.0, {"tint": Color("#2f5a3a")})
+		m.lamp(root, "lampe_schirm", at + Vector3(0, h, 0), Color(1.0, 0.68, 0.38), 1.05, 4.4, {"tint": shade})
+	m.lamp(root, "lampe_schirm", Vector3(0, h, -0.1), Color(1.0, 0.7, 0.4), 0.95, 5.0, {"tint": shade})
 	# Wände
 	m.put("musikbox", Vector3(-w * 0.5 + 0.3, 0, -0.55), PI * 0.5, {"solid": true})
 	RoomKit.lamp(root, Vector3(-w * 0.5 + 1.1, 1.1, -0.55), Color(1.0, 0.5, 0.35), 0.45, 2.2)
@@ -81,8 +83,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("dartscheibe", Vector3(-w * 0.5 + 0.01, 1.73, 0.55), PI * 0.5)
 	m.put("garderobe", Vector3(w * 0.5 - 0.01, 1.75, 0.35 + 1.9), -PI * 0.5)
 	for i in 3:
-		m.put("bild_%d" % ((i * 2 + v) % 8), Vector3(-w * 0.5 + 0.01, 1.85, 1.55 + i * 0.95), PI * 0.5)
-	m.put("plakat_0%d" % (5 + v), Vector3(w * 0.5 - 0.01, 1.9, 3.5), -PI * 0.5)
+		m.put("bild_%d" % ((i * 2 + deco) % 8), Vector3(-w * 0.5 + 0.01, 1.85, 1.55 + i * 0.95), PI * 0.5)
+	m.put("plakat_%02d" % ((deco * 5 + 1) % 12), Vector3(w * 0.5 - 0.01, 1.9, 3.5), -PI * 0.5)
 	m.put("uhr_2", Vector3(w * 0.5 - 0.01, 2.35, -0.8), -PI * 0.5)
 	m.put("schirmstaender", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
 	RetailProps.title(root, m, title, Vector3(-w * 0.5 + 0.01, 2.5, 2.4), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "holz", PI * 0.5, 2.4)

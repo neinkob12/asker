@@ -1,46 +1,8 @@
 class_name RoomCafe
 extends RefCounted
-## Café: Siebträgermaschine mit Mühle, Kuchenvitrine, Kreidetafel, Hängelampen, Pflanzen, Bilder, Sofaecke mit Couchtisch,
-## runde Tische mit Zuckerstreuer und Speisekartenständer, Bücherregal.
-
-
-static func _cup(b: RoomBatch, pos: Vector3, col := Color(0.95, 0.94, 0.9)) -> void:
-	b.cyl(0.04, 0.03, 0.065, pos, col, 0.0, 7)
-	b.cyl(0.036, 0.036, 0.004, pos + Vector3(0, 0.062, 0), Color(0.3, 0.17, 0.1), 0.0, 7)
-	b.box(Vector3(0.02, 0.02, 0.012), pos + Vector3(0.05, 0.035, 0), col, 0.0, false)
-
-
-static func _espresso_machine(b: RoomBatch, pos: Vector3) -> void:
-	var chrome := Color(0.78, 0.8, 0.83)
-	b.box(Vector3(0.8, 0.42, 0.5), pos + Vector3(0, 0.25, 0), chrome, 0.0, false)
-	b.box(Vector3(0.8, 0.04, 0.5), pos + Vector3(0, 0.48, 0), Color(0.2, 0.2, 0.22))
-	b.box(Vector3(0.82, 0.06, 0.52), pos + Vector3(0, 0.03, 0), Color(0.15, 0.15, 0.17), 0.0, false)
-	for i in 2:
-		var x := -0.2 + i * 0.4
-		b.box(Vector3(0.1, 0.07, 0.1), pos + Vector3(x, 0.15, 0.27), Color(0.12, 0.12, 0.13))           # Brühgruppe
-		b.box(Vector3(0.04, 0.035, 0.18), pos + Vector3(x, 0.14, 0.38), Color(0.1, 0.1, 0.1))            # Siebträgergriff
-		b.box(Vector3(0.05, 0.04, 0.03), pos + Vector3(x, 0.3, 0.27), Color(0.3, 0.95, 0.45), 1.5)
-		b.box(Vector3(0.05, 0.05, 0.03), pos + Vector3(x - 0.1, 0.34, 0.27), chrome.darkened(0.3))
-	b.cyl(0.01, 0.01, 0.2, pos + Vector3(0.35, 0.05, 0.2), chrome.darkened(0.15), 0.0, 5)               # Dampflanze
-	b.cyl(0.04, 0.04, 0.02, pos + Vector3(0.0, 0.5, 0.0), chrome, 0.0, 8)
-	for i in 4:
-		_cup(b, pos + Vector3(-0.25 + i * 0.1, 0.5, -0.05))                                              # Tassen oben
-	b.sphere(0.035, pos + Vector3(0.0, 0.34, 0.26), Color(0.95, 0.9, 0.8), Vector3(1, 1, 0.4), 0.0, 6, 3)   # Manometer
-
-
-static func _sofa(b: RoomBatch, pos: Vector3, yaw: float, col: Color) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(1.9, 0.4, 0.85), Vector3(0, 0.2, 0), col.darkened(0.2), 0.0, false)
-	b.solid(Vector3(1.9, 0.8, 0.85), Vector3(0, 0.4, 0))
-	b.box(Vector3(1.7, 0.14, 0.7), Vector3(0, 0.47, 0.05), col)
-	b.box(Vector3(1.9, 0.45, 0.2), Vector3(0, 0.62, -0.33), col.darkened(0.1))
-	b.box(Vector3(0.2, 0.28, 0.85), Vector3(-0.85, 0.54, 0), col.darkened(0.12))
-	b.box(Vector3(0.2, 0.28, 0.85), Vector3(0.85, 0.54, 0), col.darkened(0.12))
-	b.box(Vector3(0.38, 0.38, 0.1), Vector3(-0.45, 0.68, -0.18), Color(0.92, 0.78, 0.35))
-	b.box(Vector3(0.36, 0.36, 0.1), Vector3(0.45, 0.66, -0.17), Color(0.9, 0.9, 0.86))
-	for sx in [-0.8, 0.8]:
-		b.box(Vector3(0.06, 0.1, 0.06), Vector3(sx, 0.0, 0.3), Color(0.2, 0.14, 0.1), 0.0, false)
-	b.pop()
+## Café (Auftrag 64): hinter der Theke das Rückbuffet mit Siebträger, Mühle und Wandbrettern voller Bohnen und Tassen, links die Kuchenvitrine,
+## auf der Platte Kuchenglocke und Sirup. Dielen, dunkle Vertäfelung, eine Sesselecke mit Teppich und Bücherregal, runde Tische am Fenster.
+## Warenfächer: Kaffee und Milchkaffee (Selbstbedienung), Kuchenstück (Vitrine), belegtes Brötchen (Blech auf der Theke).
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
@@ -48,100 +10,138 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var d := 6.6
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
+	var m := ShopModels.new(b)
+	m.worn = 0.55
 	var v := rng.randi() % 3
-	var wall_c: Color = [Color(0.84, 0.78, 0.66), Color(0.74, 0.8, 0.72), Color(0.86, 0.76, 0.72)][v]
-	var stripe: Color = [Color(0.78, 0.7, 0.57), Color(0.66, 0.74, 0.64), Color(0.78, 0.66, 0.62)][v]
-	var sofa_c: Color = [Color(0.2, 0.5, 0.5), Color(0.6, 0.35, 0.25), Color(0.35, 0.4, 0.6)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [2, Color(0.5, 0.36, 0.25), Color(0.4, 0.28, 0.2), Color(0.15, 0.1, 0.08), 0.15],
-		"wall": [12, wall_c, stripe, Color(0.35, 0.26, 0.2), 0.14, 0.95],
-		"ceil": Color(0.9, 0.88, 0.84), "trim": Color(0.35, 0.26, 0.2)}, rng)
-	var cz := -1.8
-	var m := -1.0 if rng.randf() < 0.5 else 1.0        # Sofaecke links (-1) oder rechts (+1), die Tische und das Regal auf der anderen Seite
-	var reg := RoomProps.counter(b, Vector3(-0.4, 0.0, cz), 3.4, Color(0.3, 0.2, 0.14), Color(0.88, 0.85, 0.8))
-	_espresso_machine(b, Vector3(-1.4, 1.07, cz - 0.05))
-	# Kaffeemühle, Kuchenvitrine mit drei Etagen
-	b.cyl(0.07, 0.05, 0.22, Vector3(-0.7, 1.07, cz - 0.1), Color(0.15, 0.15, 0.17), 0.0, 8)
-	b.cyl(0.08, 0.1, 0.18, Vector3(-0.7, 1.3, cz - 0.1), Color(0.5, 0.3, 0.15), 0.0, 8, false)
-	b.cyl(0.02, 0.02, 0.1, Vector3(-0.7, 1.07, cz + 0.1), Color(0.8, 0.8, 0.8), 0.0, 5)
-	var vx := 0.55
-	for sx in [-0.55, 0.55]:
-		for sz in [-0.2, 0.2]:
-			b.box(Vector3(0.03, 0.62, 0.03), Vector3(vx + sx, 1.38, cz + sz), Color(0.78, 0.8, 0.84))
-	for k in 3:
-		b.box(Vector3(1.1, 0.02, 0.42), Vector3(vx, 1.15 + k * 0.2, cz), Color(0.9, 0.95, 0.97), 0.25 if k < 2 else 0.5)
-		for i in 4:
-			if k < 2:
-				var c: Color = [Color(0.95, 0.88, 0.7), Color(0.42, 0.24, 0.15), Color(0.95, 0.6, 0.65), Color(0.9, 0.75, 0.3)][(i + k) % 4]
-				b.cyl(0.08, 0.08, 0.07, Vector3(vx - 0.4 + i * 0.27, 1.16 + k * 0.2, cz), c, 0.0, 7)
-				b.sphere(0.014, Vector3(vx - 0.4 + i * 0.27, 1.25 + k * 0.2, cz), Color(0.8, 0.1, 0.12), Vector3.ONE, 0.0, 5, 3)
-	b.box(Vector3(1.12, 0.03, 0.44), Vector3(vx, 1.07 + 0.03, cz), Color(0.82, 0.84, 0.86))
-	b.box(Vector3(1.12, 0.03, 0.44), Vector3(vx, 1.72, cz), Color(0.82, 0.84, 0.86))
-	for i in 3:
-		b.box(Vector3(0.08, 0.06, 0.01), Vector3(vx - 0.35 + i * 0.35, 1.1, cz + 0.23), Color(0.97, 0.95, 0.88))
-	_cup(b, Vector3(1.0, 1.07, cz + 0.3))
-	b.cyl(0.06, 0.06, 0.08, Vector3(-0.1, 1.07, cz + 0.28), Color(0.85, 0.82, 0.78), 0.0, 7)         # Zuckerdose
-	# Rückwand: Kreidetafel mit Schrift und Zeichnung, Regal mit Tassen und Kaffeebohnengläsern
-	RoomProps.board(b, Vector3(-0.4, 1.95, -d / 2.0 + 0.04), 0.0, Vector2(2.6, 1.05), Color(0.1, 0.13, 0.12), Color(0.82, 0.72, 0.55))
-	RoomKit.text(root, "Kaffee  3,20\nKuchen  4,20\nMilchkaffee  3,80", Vector3(-0.75, 1.98, -d / 2.0 + 0.08), 0.0, 0.0042, Color(0.95, 0.95, 0.9), 44)
-	for i in 3:
-		b.box(Vector3(0.012, 0.3 - i * 0.05, 0.01), Vector3(0.6 + i * 0.1, 1.95, -d / 2.0 + 0.075), Color(0.95, 0.95, 0.9), 0.0, false)
-	b.sphere(0.12, Vector3(0.75, 2.12, -d / 2.0 + 0.075), Color(0.95, 0.95, 0.9), Vector3(1, 0.5, 0.05), 0.0, 7, 3)
-	b.box(Vector3(1.6, 0.04, 0.22), Vector3(2.0, 1.6, -d / 2.0 + 0.12), Color(0.35, 0.24, 0.16), 0.0, false)
-	for i in 4:
-		RoomProps.jar(b, Vector3(1.4 + i * 0.22, 1.62, -d / 2.0 + 0.12), 0.07, 0.2, Color(0.35, 0.2, 0.1))
-	b.box(Vector3(1.6, 0.04, 0.22), Vector3(2.0, 2.0, -d / 2.0 + 0.12), Color(0.35, 0.24, 0.16), 0.0, false)
-	for i in 6:
-		_cup(b, Vector3(1.3 + i * 0.12, 2.02, -d / 2.0 + 0.12), [Color(0.95, 0.94, 0.9), Color(0.3, 0.5, 0.55), Color(0.85, 0.5, 0.35)][i % 3])
-	# Sofaecke links mit Couchtisch, Stehlampe, Bildern
-	_sofa(b, Vector3(m * (w / 2.0 - 0.5), 0.0, 1.3), -m * PI / 2.0, sofa_c)
-	RoomProps.table(b, Vector3(m * 1.45, 0.0, 1.3), Vector2(0.9, 0.55), Color(0.55, 0.38, 0.22))
-	b.box(Vector3(0.3, 0.03, 0.2), Vector3(m * 1.5, 0.775, 1.25), Color(0.7, 0.3, 0.3))
-	b.box(Vector3(0.28, 0.03, 0.2), Vector3(m * 1.5, 0.805, 1.25), Color(0.3, 0.45, 0.65))
-	_cup(b, Vector3(m * 1.3, 0.77, 1.4))
-	b.cyl(0.02, 0.02, 1.5, Vector3(m * 2.35, 0.0, 2.7), Color(0.2, 0.2, 0.22), 0.0, 5)
-	b.cyl(0.12, 0.12, 0.02, Vector3(m * 2.35, 0.0, 2.7), Color(0.2, 0.2, 0.22), 0.0, 8)
-	b.cyl(0.18, 0.1, 0.24, Vector3(m * 2.35, 1.4, 2.7), Color(0.95, 0.85, 0.65), 0.8, 8, false)
-	RoomKit.lamp(root, Vector3(m * 2.3, 1.5, 2.6), Color(1.0, 0.8, 0.5), 0.8, 3.5)
-	RoomProps.picture(b, Vector3(m * (w / 2.0 - 0.04), 1.8, 0.2), -m * PI / 2.0, Vector2(0.7, 0.9), rng)
-	RoomProps.picture(b, Vector3(m * (w / 2.0 - 0.04), 1.8, 1.3), -m * PI / 2.0, Vector2(0.9, 0.6), rng)
-	RoomProps.picture(b, Vector3(m * (w / 2.0 - 0.04), 1.8, 2.3), -m * PI / 2.0, Vector2(0.6, 0.6), rng)
-	# Tische rechts: runde Platte, Zuckerstreuer, Kartenständer, Vase
+	var wall: Color = [Color("#c9b58f"), Color("#8f9c86"), Color("#cba97f")][v]
+	var panel: Color = [Color("#7a5236"), Color("#6a4c37"), Color("#74503a")][v]
+	var front: Color = [Color("#4a6e63"), Color("#8a5438"), Color("#4a6b7a")][v]
+	var wood := Color("#8a5d3a")
+	m.shell(root, w, d, h, {
+		"floor": {"art": 2, "farbe1": Color("#a8774c"), "farbe2": Color("#8a5e3a"), "fuge": Color("#2c1b11"), "mass": Vector2(1.8, 0.13), "rau": 0.46},
+		"wall": {"art": 0, "farbe1": wall, "farbe2": wall.darkened(0.16), "sockel_art": 2, "sockel_h": 1.1, "sockel1": panel, "sockel2": panel.lightened(0.07),
+			"sockel_fuge": panel.darkened(0.55), "sockel_mass": Vector2(1.1, 0.11), "sockel_rau": 0.4},
+		"ceil": {"art": 0, "farbe1": Color("#d9ccb2"), "farbe2": Color("#c9ba9c")},
+		"trim": panel.darkened(0.2)}, rng)
+	var st := []
+	var sp := []
+	var cz := -1.65
+	var back := -d * 0.5
+	var side := -1.0 if rng.randf() < 0.5 else 1.0               # Sesselecke links (-1) oder rechts (+1), Selbstbedienung gegenüber
+	var left := -w * 0.5
+	var right := w * 0.5
+	var top := ShopModels.TOP
+	# Theke: Vitrine links, Platte mit Glocke, Sirup und Kasse
+	var end := minf(right - 0.8, 2.3)
+	var x0 := left + 0.03
+	var glass := 2 if end - x0 > 4.7 else 1
+	for i in glass:
+		RoomBaeckerei.vitrine(m, Vector3(x0 + 0.5 + i, 0, cz), i * 2, front, rng)
+	RoomProps2.station(st, Vector3(x0 + 0.5, 0, cz), 0.0, 0.40, 0.8, 0.6, 2, 0.82)
+	x0 += glass
+	m.put("vitrine_seite", Vector3(x0, 0, cz), 0.0, {"tint": front})
+	var length := end - x0 - 0.02
+	var reg := m.counter(Vector3(x0 + 0.02 + length * 0.5, 0, cz), length, "latten", front, "nuss")
+	m.register(reg, 0.0, 1.0)
+	m.put("blech_belegte", Vector3(x0 + 0.32, top, cz + 0.17), 0.04)
+	RoomProps2.station(st, Vector3(x0 + 0.32, 0, cz), 0.0, 0.42, 0.46, 0.35, 3, 1.06)
+	m.put("kuchenglocke", Vector3(x0 + 0.82, top, cz + 0.12), rng.randf() * TAU)
+	m.put("siruppflaschen", Vector3(x0 + 0.34, top, cz - 0.24), PI + 0.05)
+	if reg.x - x0 > 1.75:
+		m.put("keksglas", Vector3(x0 + 1.17, top, cz + 0.2), 0.2)
+	m.put("trinkgeldglas", reg + Vector3(-0.33, 0, 0.24), 0.4)
+	m.put("serviettenhalter", Vector3(x0 + 0.92, top, cz - 0.2), 0.3)
+	RoomProps2.spot(sp, Vector3(x0 - 0.45, 0, cz), 0.0, 0.42, 0.75)
+	# Rückbuffet: Spüle, Siebträger mit der Arbeitsseite zur Kundschaft, offene Fächer
+	var units := maxi(int((end - left - 0.1) / 1.0), 3)
+	var bx := left + 0.06
+	for i in units:
+		var key := "spuelbecken_theke" if i == 0 else ("cafe_buffet_offen" if i == units - 1 else "cafe_buffet")
+		m.put(key, Vector3(bx + 0.5 + i, 0, back + 0.01), 0.0, {"tint": front.lightened(0.06), "solid": true})
+	var mx := bx + 1.52
+	m.put("siebtraeger", Vector3(mx, 0.91, back + 0.27), 0.0, {"scale": 0.95})
+	m.put("kaffeemuehle", Vector3(mx + 0.55, 0.91, back + 0.2), 0.12)
+	m.put("milchkaennchen", Vector3(mx + 0.74, 0.91, back + 0.36), 0.9)
+	m.put("tassen_stapel", Vector3(bx + units - 0.72, 0.91, back + 0.18), 0.5)
+	m.put("untertassen_stapel", Vector3(bx + units - 0.3, 0.91, back + 0.2), 0.0)
+	m.put("milchkaennchen", Vector3(bx + units - 0.45, 0.91, back + 0.36), 2.4, {"scale": 0.85})
+	m.put("bohnensack", Vector3(minf(bx + units + 0.36, right - 0.3), 0, back + 0.32), -0.2, {"solid": true})
+	# Wand dahinter: Bretter und beleuchtete Tafel
+	m.put("rueckwand_cafe", Vector3(bx + 0.68, 1.52, back + 0.002))
+	RoomBaeckerei.menu_board(m, b, "tafel_cafe", Vector3(bx + 1.92, 1.95, back + 0.005))
+	m.put("rueckwand_cafe", Vector3(bx + 3.1, 1.52, back + 0.002))
+	RoomProps.title_sign(root, b, title, Vector3(bx + 1.92, 2.83, back + 0.05), accent, 2.6)
+	# Kaffee zum Selberzapfen an der Wand gegenüber der Sesselecke
+	var sx := -side * (w * 0.5 - 0.01)
+	var yaw := side * PI * 0.5
+	var kz := 0.6
+	m.put("cafe_buffet_offen", Vector3(sx, 0, kz), yaw, {"tint": wood, "solid": true})
+	m.put("filterkaffee", Vector3(sx + side * 0.22, 0.91, kz + 0.12 * side), yaw)
+	m.put("to_go_becher", Vector3(sx + side * 0.2, 0.91, kz + 0.38), yaw + 0.2)
+	m.put("zuckerstreuer", Vector3(sx + side * 0.3, 0.91, kz - 0.4), 0.5)
+	m.put("kreide_cafe", Vector3(sx, 1.85, kz), yaw)
 	for i in 2:
-		var p := Vector3(-m * 2.0, 0.0, 0.2 + i * 1.7)
-		RoomProps.table(b, p, Vector2(0.85, 0.85), Color(0.8, 0.72, 0.58), false, true)
-		RoomProps.chair(b, p + Vector3(-0.6, 0, 0), PI / 2.0, Color(0.32, 0.4, 0.3))
-		RoomProps.chair(b, p + Vector3(0.6, 0, 0), -PI / 2.0, Color(0.32, 0.4, 0.3))
-		RoomProps.chair(b, p + Vector3(0, 0, 0.6), PI, Color(0.32, 0.4, 0.3))
-		b.cyl(0.02, 0.02, 0.09, p + Vector3(-0.1, 0.77, 0.05), Color(0.85, 0.85, 0.88), 0.0, 5)
-		b.box(Vector3(0.1, 0.12, 0.04), p + Vector3(0.12, 0.835, -0.1), Color(0.55, 0.35, 0.2))
-		b.cyl(0.035, 0.03, 0.1, p + Vector3(0.0, 0.77, 0.0), Color(0.35, 0.5, 0.65), 0.0, 6)
-		b.sphere(0.04, p + Vector3(0.0, 0.9, 0.0), [Color(0.9, 0.4, 0.5), Color(0.95, 0.8, 0.3)][i], Vector3.ONE, 0.0, 5, 3)
-		_cup(b, p + Vector3(0.2, 0.77, 0.15))
-	# Bücherregal rechts
-	b.push(Vector3(-m * (w / 2.0 - 0.2), 0.0, -0.9), m * PI / 2.0)
-	b.box(Vector3(1.0, 1.8, 0.3), Vector3(0, 0.9, 0), Color(0.4, 0.28, 0.18), 0.0, false)
-	b.solid(Vector3(1.0, 1.8, 0.3), Vector3(0, 0.9, 0))
-	for r in 4:
-		b.box(Vector3(0.94, 0.02, 0.28), Vector3(0, 0.15 + r * 0.42, 0.01), Color(0.3, 0.2, 0.13))
-		for i in 8:
-			b.box(Vector3(0.05, rng.randf_range(0.22, 0.34), 0.2), Vector3(-0.4 + i * 0.1, 0.17 + r * 0.42 + 0.14, 0.05), Color(rng.randf_range(0.2, 0.85), rng.randf_range(0.2, 0.7), rng.randf_range(0.2, 0.7)), 0.0, false)
-	b.pop()
-	# Pflanzen: eine große, zwei hängende
-	RoomProps.plant(b, Vector3(-m * 2.4, 0.0, 3.0), rng, true)
+		RoomProps2.station(st, Vector3(sx, 0, kz + (-0.24 if i == 0 else 0.24)), yaw, 0.5, 0.46, 0.5, i, 1.12)
+	RoomProps2.spot(sp, Vector3(sx, 0, kz), yaw, 0.48, 0.8)
+	# Runder Tisch am Fenster
+	var table := Vector3(-side * (w * 0.5 - 0.78), 0, 2.35)
+	RoomBaeckerei.table_top(m, table, 0.748, "tisch_rund", rng)
+	for s: float in [-1.0, 1.0]:
+		m.put("stuhl_holz", table + Vector3(0, 0, s * rng.randf_range(0.5, 0.58)), (0.0 if s < 0.0 else PI) + rng.randf_range(-0.2, 0.2), {"solid": true})
+	sp.append({"pos": table + Vector3(0, 0, -0.55), "yaw": 0.0, "act": "sit"})
+	# Sesselecke mit Teppich, Wandbord voller Bücher und Pflanzen
+	var corner := Vector3(side * (w * 0.5 - 0.72), 0, 1.5)
+	m.put("teppich", corner + Vector3(0, 0.001, 0), PI * 0.5, {"shadow": false, "scale": 1.1})
+	_low_table(m, b, corner + Vector3(side * 0.1, 0.009, 0), rng)
+	m.put("sessel", corner + Vector3(side * 0.1, 0.009, -0.84), side * -0.2, {"solid": true, "tint": front.lightened(0.12)})
+	m.put("sessel", corner + Vector3(side * 0.1, 0.009, 0.84), PI + side * 0.2, {"solid": true, "tint": front.lightened(0.12)})
+	sp.append({"pos": corner + Vector3(side * 0.1, 0, 0.82), "yaw": PI, "act": "sit"})
+	_books(m, b, Vector3(side * (w * 0.5 - 0.01), 1.5, 1.5), -side * PI * 0.5, rng)
 	for i in 2:
-		var p := Vector3(m * 2.45 - i * m * 4.9, 2.1, -0.6 + i * 2.8)
-		b.box(Vector3(0.01, h - p.y, 0.01), Vector3(p.x, (h + p.y) / 2.0, p.z), Color(0.2, 0.15, 0.1), 0.0, false)
-		b.cyl(0.13, 0.08, 0.14, p, Color(0.6, 0.4, 0.28), 0.0, 7)
-		for k in 4:
-			b.box(Vector3(0.025, 0.4, 0.025), p + Vector3(cos(k * 1.6) * 0.1, -0.2, sin(k * 1.6) * 0.1), Color(0.25, 0.55, 0.28), 0.0, false)
-		b.sphere(0.14, p + Vector3(0, 0.12, 0), Color(0.28, 0.58, 0.3), Vector3(1, 0.7, 1), 0.0, 6, 3)
-	RoomProps.title_sign(root, b, title, Vector3(-0.4, 2.72, -d / 2.0 + 0.05), accent, 2.4)
-	RoomProps.clock(b, Vector3(-m * (w / 2.0 - 0.03), 2.4, 1.6), m * PI / 2.0, 0.2)
-	# Hängelampen
+		m.put("bild_%d" % ((v * 2 + i * 3 + rng.randi() % 3) % 8), Vector3(side * (w * 0.5 - 0.002), 1.75, 0.35 + i * 2.25), -side * PI * 0.5, {"scale": 0.9})
+	m.put("bild_%d" % (rng.randi() % 8), Vector3(sx, 1.8, 2.35), yaw)
+	m.put("uhr_%d" % (rng.randi() % 4), Vector3(sx, 2.35, 1.35), yaw)
+	m.put("pflanze_gross", Vector3(-side * (w * 0.5 - 0.42), 0, d * 0.5 - 0.4), rng.randf() * TAU, {"scale": 0.8, "solid": true})
+	m.put("pflanze_gummibaum", Vector3(side * (w * 0.5 - 0.32), 0, d * 0.5 - 0.38), rng.randf() * TAU, {"solid": true})
+	m.put("pflanze_haenge", Vector3(side * (w * 0.5 - 0.35), h, -0.75), rng.randf() * TAU, {"shadow": false, "scale": 0.8})
+	m.put("fussmatte", Vector3(float(RoomKit.plan.get("door_x", 0.0)), 0.0, d * 0.5 - 0.55), 0.0, {"scale": 0.9})
+	# Licht: Kugeln über der Theke, Schirme über den Tischen
+	var ends := end - 0.3 - x0
 	for i in 3:
-		var p := Vector3(-1.4 + i * 1.5, h - 0.8, -0.3 + (i % 2) * 1.6)
-		RoomProps.pendant(b, p, h, Color(0.9, 0.78, 0.5), 0.17, 1.4, Color(1.0, 0.85, 0.6))
-		RoomKit.lamp(root, p - Vector3(0, 0.25, 0), Rooms.WARM, 1.0, 5.5)
+		m.lamp(root, "lampe_kugel", Vector3(x0 + 0.2 + ends * 0.5 * i, h, cz + 0.12), Rooms.WARM, 1.2 if i == 1 else 0.0, 5.5, {"shadow": false})
+	m.lamp(root, "lampe_schirm", Vector3(corner.x + side * 0.1, h, corner.z), Color(1.0, 0.76, 0.48), 1.1, 4.8, {"tint": front, "shadow": false})
+	m.lamp(root, "lampe_schirm", Vector3(table.x, h, table.z), Color(1.0, 0.78, 0.5), 1.1, 4.8, {"tint": front, "shadow": false})
+	RoomKit.lamp(root, Vector3(mx, 1.95, back + 0.85), Color(1.0, 0.82, 0.58), 0.6, 2.8)
+	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.1, 0.0, cz - 0.95), "clerk_yaw": PI}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.38, 0.0, cz - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}
+
+
+## Niedriger Tisch der Sesselecke: gestauchter runder Tisch mit Büchern und Tasse.
+static func _low_table(m: ShopModels, b: RoomBatch, at: Vector3, rng: RandomNumberGenerator) -> void:
+	m.put("tisch_rund", at, 0.0, {"scale": Vector3(0.95, 0.66, 0.95), "solid": true})
+	var y := Vector3(0, 0.748 * 0.66, 0)
+	m.put(["tasse_latte", "tasse_leer"][rng.randi() % 2], at + y + Vector3(0.1, 0, 0.14), rng.randf() * TAU)
+	m.put("wasserglas", at + y + Vector3(0.19, 0, -0.06), 0.0)
+	RoomBaeckerei.papers(b, at + y + Vector3(-0.12, 0, -0.08), rng)
+
+
+## Wandbord mit Büchern, Kaktus und Kerze; die Bücher sind gewürfelt.
+static func _books(m: ShopModels, b: RoomBatch, at: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
+	m.put("wandbord_dunkel", at, yaw)
+	m.push(at, yaw)
+	m.put("pflanze_klein", Vector3(0.36, 0, 0.12), rng.randf() * TAU, {"scale": 0.9})
+	m.put("bohnentuete_a", Vector3(-0.42, 0, 0.12), 0.15)
+	m.pop()
+	b.push(at, yaw)
+	var x := -0.33
+	while x < 0.2:
+		var t := rng.randf_range(0.02, 0.042)
+		var s := Vector3(t, rng.randf_range(0.17, 0.25), rng.randf_range(0.13, 0.17))
+		var c: Color = [Color("#7a2f24"), Color("#2f4a5a"), Color("#c0a060"), Color("#3f5a4c"), Color("#8a6a4a"), Color("#d8cdb4"), Color("#4a3f5a")][rng.randi() % 7]
+		b.box(s, Vector3(x + t * 0.5, s.y * 0.5, 0.115), c, 0.0, false)
+		b.box(Vector3(t * 0.7, 0.012, 0.001), Vector3(x + t * 0.5, s.y * 0.78, 0.1155 + s.z * 0.5), c.lightened(0.45), 0.0, false)
+		x += t + 0.0015
+		if rng.randf() < 0.08:
+			x += 0.07
+	b.pop()
