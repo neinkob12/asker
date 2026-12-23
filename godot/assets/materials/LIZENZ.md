@@ -20,3 +20,4 @@ Rauheit; mit `tools/build_materials.py` auf gleichen Mittelwert gebracht und in 
 | 12 | [`grey_roof_tiles_02`](https://polyhaven.com/a/grey_roof_tiles_02) | Rob Tuytel | Schiefer |
 | 13 | [`clay_roof_tiles_02`](https://polyhaven.com/a/clay_roof_tiles_02) | Amal Kumar | Dachziegel |
 | 14 | [`weathered_brown_planks`](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | Holz, Giebelverschlag |
+| 15 | [`granite_tile_03`](https://polyhaven.com/a/granite_tile_03), [`rough_concrete`](https://polyhaven.com/a/rough_concrete) | Charlotte Baglioni; Dimitrios Savva | Granit der Bordsteine (Korn aus der ersten, Relief aus der zweiten Karte) |

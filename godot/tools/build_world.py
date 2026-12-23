@@ -54,6 +54,7 @@ import street_dress  # noqa: E402
 import verges  # noqa: E402
 from stops import STOPS  # noqa: E402
 import home_yard  # noqa: E402
+import curbs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_ASSETS = ROOT / "godot/assets/world"
@@ -408,6 +409,7 @@ def build_ground(data, plaza, bounds):
     BUILD_EXTRAS["bays"] = bays
     bay_area = unary_union(bays["polys"])
     blocks = blocks.difference(bay_area)
+    blocks = curbs.round_corners(blocks, bounds.buffer(-1.0, join_style="mitre"))      # Auftrag 66: Ecken und Inseln mit Radius
     walk = blocks.difference(track)
     lawn_area = walk.intersection(green)
     paving = walk.difference(green)
@@ -427,11 +429,13 @@ def build_ground(data, plaza, bounds):
     track_ballast = track.difference(island).difference(crossings)
     track_paved = track.difference(island).intersection(crossings)
     holes = square.stair_holes().union(water)
+    kerb_top = curbs.band(unary_union([paving, lawn_area]).buffer(0.001).buffer(-0.001), paving)      # Auftrag 66: dort liegt der Bordstein
     for i, j, cell in cells():
         # Fahrbahn: ein Quad je Kachel auf Höhe 0, am Rhein bis zur Kaimauer
         flat_top(bucket(i, j, asphalt), cell.difference(holes), 0.0, 1.0)
-        flat_top(bucket(i, j, sidewalk), paving.difference(dark).intersection(cell), CURB)
-        flat_top(bucket(i, j, slabs_m), dark_paving.intersection(cell), CURB)
+        flat_top(bucket(i, j, sidewalk), paving.difference(dark).difference(kerb_top).intersection(cell), CURB)
+        flat_top(bucket(i, j, slabs_m), dark_paving.difference(kerb_top).intersection(cell), CURB)
+        flat_top(bucket(i, j, curb), kerb_top.intersection(cell), CURB)
         flat_top(bucket(i, j, lawn), lawn_area.intersection(cell), CURB + 0.02)
         flat_top(bucket(i, j, trackbed), track_paved.intersection(cell), TRACK_H)
         flat_top(bucket(i, j, ballast_m), track_ballast.intersection(cell), TRACK_H)
@@ -481,7 +485,7 @@ def build_ground(data, plaza, bounds):
             wall_ring(inner_lawn, CURB + 0.02, top_h, inward=True)
 
     # Rinne: ein dunkler Streifen von 42 cm an jedem Bordstein (Entwässerung), flach auf der Fahrbahn.
-    gutter_zone = raised.buffer(GUTTER).difference(raised).difference(track.buffer(0.05)).intersection(bounds).difference(water).difference(square.stair_holes())
+    gutter_zone = curbs.mainland(raised).buffer(GUTTER).difference(raised).difference(track.buffer(0.05)).intersection(bounds).difference(water).difference(square.stair_holes())
     # Am Kreisel statt der Rinne ein Band aus Großpflaster (1,1 m), innen um die Insel und außen am Platz
     ring = Point(*square.ISLAND).buffer(square.RING_R)
     setts = raised.buffer(1.1).difference(raised).difference(track.buffer(0.05)).intersection(ring).intersection(bounds)
@@ -653,7 +657,8 @@ def build_ground(data, plaza, bounds):
     middle = Polygon([at(9.0, -3.2), at(9.0, 3.2), at(54.0, 3.2), at(54.0, -3.2)])
     spots = unary_union([Point(x, y).buffer(3.1, 10) for x, y in plane_trees(data, plaza)])
     cobbles = middle.union(spots).intersection(paving).union(church_square.intersection(paving).intersection(lawn_free(lawn_area)))
-    inlay = wide.intersection(paving).difference(cobbles)
+    cobbles = cobbles.difference(kerb_top)
+    inlay = wide.intersection(paving).difference(cobbles).difference(kerb_top)
     for i, j, cell in cells():
         flat_top(bucket(i, j, plaza_mat), inlay.intersection(cell), CURB + INLAY_H)
         flat_top(bucket(i, j, cobbles_m), cobbles.intersection(cell), CURB + INLAY_H)

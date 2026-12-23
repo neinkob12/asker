@@ -648,6 +648,12 @@ func _sunk(sk: Skeleton3D, s: String, back: Transform3D) -> float:
 
 ## Rechnet je Griff die Drehung jedes Fingerglieds einmal vor (lokal, gegen die Ruhelage).
 func _prepare_fingers(sk: Skeleton3D) -> void:
+	_curls = finger_table(sk)
+
+
+## Griff + Seite -> {Fingerknochen: Drehung}, für dieses Skelett gerechnet (auch für den Überfall, `HoldupAct`).
+static func finger_table(sk: Skeleton3D) -> Dictionary:
+	var table := {}
 	for s: String in SIDES:
 		var sg := 1.0 if s == "R" else -1.0
 		var hand := sk.get_bone_global_rest(sk.find_bone("DEF-hand." + s)).basis.orthonormalized()
@@ -670,7 +676,8 @@ func _prepare_fingers(sk: Skeleton3D) -> void:
 					now = Quaternion(rest.y.normalized(), goal) * rest.get_rotation_quaternion()
 				out[b] = above.inverse() * now
 				above = now
-			_curls[g + s] = out
+			table[g + s] = out
+	return table
 
 
 func _fingers(sk: Skeleton3D, s: String, h: Dictionary, k: float) -> void:

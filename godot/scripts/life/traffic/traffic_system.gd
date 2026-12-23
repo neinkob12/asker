@@ -17,9 +17,9 @@ const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers
 const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
 const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
 const HIT_COOLDOWN := 1.2
-const RAM_LIGHT := 0.8                    # dasselbe für Räder und Roller: Sie halten nie ein Auto auf (Auftrag 65)
+static var RAM_LIGHT := ContactRules.from("car", "rider", "throw")    # Räder und Roller halten nie ein Auto auf (Auftrag 65)
 const RAM_LOOK := 2.6                     # so viele Physikschritte vor der Berührung fallen sie
-const RAM_SPEED := 4.5                    # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
+static var RAM_SPEED := ContactRules.from("car", "car", "dent")       # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
 const DRIVER_ATTACK_SHARE := 0.62         # so viele Fahrer gehen auf den Dieb los, der Rest flucht und rennt
 const SEEN_RANGE := 130.0                  # m
 const REFRESH_TRAM := 1.0
@@ -30,6 +30,7 @@ var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
 var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
+var hail: RideHail                        # Fahrdienste mit Fahrgästen (Auftrag 66)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
 var bodies_dropped := 0                  # wie oft ein ferner Körper freigegeben wurde (Zählwerk)
@@ -99,6 +100,10 @@ func setup(g: Node) -> void:
 	bus_pax.name = "Busgaeste"
 	add_child(bus_pax)
 	bus_pax.setup(self)
+	hail = RideHail.new()
+	hail.name = "Fahrdienste"
+	add_child(hail)
+	hail.setup(self)
 	sim.seen_fn = _in_view
 	sirens = TrafficSirens.new()
 	add_child(sirens)
@@ -459,6 +464,21 @@ func hit_stop(v: TrafficVeh, hold := 6.0, honk := true) -> void:
 		_honk(v)
 
 
+## Wie `hit_stop`, aber glaubhaft (Auftrag 66): Der Fahrer macht eine Vollbremsung mit `decel` (m/s²) und steht erst dann.
+func brake_hit(v: TrafficVeh, hold := 6.0, honk := true, decel := 8.5) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	if v.state != "drive" or v.speed < 0.3:
+		hit_stop(v, hold, honk)
+		return
+	v.halt = decel
+	v.halt_hold = hold
+	v.hazard = true
+	_hazard_until[v] = sim.time + hold + v.speed / decel
+	if honk:
+		_honk(v)
+
+
 func _release_hazards() -> void:
 	for v in _hazard_until.keys():
 		if sim.time >= float(_hazard_until[v]):
@@ -526,14 +546,31 @@ func _check_contacts() -> void:
 			return
 		pl_pos = pl.global_position
 	var me := Vector2(pl_pos.x, pl_pos.z)
-	for v: TrafficVeh in sim.vehicles:
+	var impact: Node = get_tree().get_first_node_in_group("impact_player") if is_inside_tree() else null
+	var down: bool = impact != null and impact.player_is_down()
+	for v: TrafficVeh in sim.vehicles.duplicate():
 		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > 100.0:
 			continue
+		if down and v.halt > 0.0:
+			continue                             # der ihn gerade getroffen hat, bremst schon: kein zweiter Treffer
 		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, me, pl_dir, pl_hl, 0.35) > 0.05:
 			continue
 		if now < float(_hit_cd.get(v.id, 0.0)):
 			continue
 		_hit_cd[v.id] = now + HIT_COOLDOWN
+		# Auftrag 66: derselbe Stoß wie bei jedem Passanten, der Wagen bremst glaubhaft; ohne das System `impact` bleibt es beim Alten
+		if impact != null and (down or impact.can_throw_player()):
+			var dir3 := Vector3(v.dir.x, 0.0, v.dir.y)
+			var was := v.speed
+			var res: Dictionary = impact.vehicle_hits_player({"vel": dir3 * v.speed, "pos": Vector3(v.pos.x, pl_pos.y, v.pos.y), "dir": dir3,
+					"hl": v.hl, "hw": v.hw, "kind": v.kind, "car": v.node})
+			if not res.is_empty():
+				if str(res["stage"]) == "none":
+					continue
+				_after_player_hit(v, str(res["stage"]))
+				stats["run_over"] += 1
+				Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": was, "damage": res["damage"], "stage": res["stage"]})
+				continue
 		var amount := clampf(v.speed * HIT_DAMAGE_PER_MS, 8.0, 80.0)
 		var pl_node: Node = game.get("player")
 		if pl_node != null and pl_node.has_method("take_damage"):
@@ -545,6 +582,19 @@ func _check_contacts() -> void:
 		v.speed = 0.0
 		stats["run_over"] += 1
 		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": hit_speed, "damage": amount})
+
+
+## Wer den Spieler getroffen hat: Autos bremsen voll und warten, ein Rad- oder Rollerfahrer stürzt selbst.
+func _after_player_hit(v: TrafficVeh, stage: String) -> void:
+	if v.kind in B.TWO_WHEELERS and stage == "fall" and bodies.has(v.id):
+		var riders := get_tree().get_first_node_in_group("riders_handler")
+		if riders != null:
+			riders.knock_off(bodies[v.id], {"cause": "crash", "impulse": Vector3(v.dir.x, 0.0, v.dir.y) * -0.3 * v.speed})
+			return
+	if stage == "nudge":
+		v.speed *= 0.4
+		return
+	brake_hit(v, ImpactBalance.PLAYER_HOLD if not v.is_emergency() else 1.0, not v.is_emergency(), ImpactBalance.BRAKE)
 
 
 ## Das Spielerauto rammt Verkehr: wer hart getroffen wird, bleibt mit Warnblinker stehen, der Fahrer steigt aus.
@@ -566,6 +616,8 @@ func _check_rams(cv: Node3D) -> void:
 		var light: bool = v.kind in B.TWO_WHEELERS
 		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, pp, pd, size.z * 0.5, size.x * 0.5) > (maxf(0.15, look) if light else 0.15):
 			continue
+		if light and not _touches_rider(cv, v, get_physics_process_delta_time() * 1.5):
+			continue                             # knapp vorbei ist vorbei (Auftrag 66, docs/kontakt.md)
 		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
 		if rel.length() < (RAM_LIGHT if light else RAM_SPEED):
 			continue
@@ -591,6 +643,17 @@ func _check_rams(cv: Node3D) -> void:
 			_driver_out(v, true)
 
 
+## Berührt das Blech des Spielerautos auf dem nächsten Stück Weg wirklich das Zweirad oder den, der darauf sitzt?
+func _touches_rider(cv: Node3D, v: TrafficVeh, ahead: float) -> bool:
+	var model := String(cv.get("model_name")) if cv.get("model_name") != null else ""
+	if CarOutline.bands(model).is_empty() or not bodies.has(v.id) or bodies[v.id]._two == null:
+		return true                              # keine genaue Form: der grobe Kasten entscheidet
+	var body: TrafficBody = bodies[v.id]
+	var at: Transform3D = body.global_transform
+	var then := Transform3D(at.basis, at.origin + Vector3(v.dir.x, 0.0, v.dir.y) * v.speed * ahead)
+	return not ContactShape.touch(model, cv.global_transform, ContactShape.ahead(cv, ahead), ContactShape.of(body._two, true), at, then).is_empty()
+
+
 # ====================================================================================================== Fahrer und Diebstahl
 
 ## Der Spieler nimmt ein Auto (`TrafficCarBody.hijack`): Wagen aus dem Verkehr, Fahrer steigt aus.
@@ -601,7 +664,7 @@ func take_over(body: TrafficBody) -> Dictionary:
 	var xf := body.global_transform
 	var info := {
 		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
-		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew,
+		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew, "hail": v.hail,
 	}
 	if v.is_emergency():
 		_crew_out(v, "theft", xf)
@@ -629,7 +692,7 @@ func burn_out(body: TrafficBody) -> Dictionary:
 	if v == null or not sim.vehicles.has(v):
 		return {}
 	var info := {
-		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw,
+		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw, "hail": v.hail,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
 	held_drivers.erase(v.id)

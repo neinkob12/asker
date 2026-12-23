@@ -221,6 +221,7 @@ func _ignite(rec: Dictionary) -> void:
 				target = bus
 			else:
 				target = game.spawn_vehicle(info["model"], info["paint"], info["transform"], info["velocity"], gone)
+				HailBrand.apply_to(target, String(info.get("hail", "")))      # Auftrag 66
 	fires.append({"node": target, "by": rec["by"], "blast": -1.0})
 	target.call("ignite", true)
 

@@ -84,7 +84,11 @@ static func _cut(kind: String, mesh: Mesh) -> Dictionary:
 # ====================================================================================================== Vor dem Auto
 
 func before_car(car: RigidBody3D, at: Vector3, dir: Vector3, speed: float, along: float, across: float, delta: float) -> void:
+	# Gemessen wird am gezeichneten Umriss (Auftrag 66, docs/kontakt.md): Wer knapp vorbeifährt, lässt den Pfosten stehen
 	var reach := along + speed * delta * B.BREAK_FRAMES
+	var hull := CarOutline.hull(String(car.get("model_name")), 0.3, 1.4)
+	var inv := car.global_transform.affine_inverse()
+	var way := inv.basis * (dir * speed * delta * B.BREAK_FRAMES)
 	var here := cell(at)
 	var now := Time.get_ticks_msec()
 	for x in range(here.x - 1, here.x + 2):
@@ -99,6 +103,10 @@ func before_car(car: RigidBody3D, at: Vector3, dir: Vector3, speed: float, along
 				var q := absf(to.x * dir.z - to.z * dir.x)
 				if l <= 0.0 or l >= reach + float(p["r"]) or q >= across + float(p["r"]) - 0.03:
 					continue
+				if hull.size() >= 3:
+					var a := inv * (p["pos"] as Vector3)
+					if ContactShape.post_gap(hull, Vector2(a.x, a.z), Vector2(a.x - way.x, a.z - way.z), float(p["r"])) > -0.01:
+						continue
 				var spec: Dictionary = B.BREAK[p["kind"]]
 				if speed >= float(spec["tear"]):
 					break_pole(p, dir * speed, car)

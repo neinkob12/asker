@@ -57,6 +57,7 @@ func _initialize() -> void:
 		await part_pick()
 		await part_rewards()
 		await part_bodies()
+		part_bag()
 		await part_bins()
 		await part_day()
 		await part_save()
@@ -381,6 +382,55 @@ func part_bodies() -> void:
 
 
 ## Auftrag 65: Volle Tonnen und Container stehen still; bekommen sie einen Stoß vom Auto, kippen Säcke heraus und liegen auf der Straße.
+## Auftrag 66: Die gestreifte Tüte fliegt selten und nur bei Wind, und sie ist eine Folie, kein Klumpen.
+func part_bag() -> void:
+	print("Tüte im Wind")
+	var b = sys.bodies
+	ok(b.bags.size() == 1, "höchstens eine Tüte")
+	var bag: Dictionary = b.bags[0]
+	var box: AABB = bag["node"].mesh.get_aabb()
+	ok(box.size.z < 0.01 and box.size.x > 0.25, "dünne Folie (%.2f x %.2f x %.3f m)" % [box.size.x, box.size.y, box.size.z])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 66
+	var share := {}
+	for w: Array in [["klar", 0.12, 0.0], ["bewölkt", 0.3, 0.0], ["Sturm, trocken", 0.85, 0.0], ["Regen", 0.45, 0.9]]:
+		var turn := WindBag.Turn.new()
+		var t := 0.0
+		var flights := 0
+		for i in 36000:                                   # eine Stunde in Zehntelsekunden
+			turn.step(0.1, w[1], w[2], rng)
+			if turn.active:
+				t += 0.1
+				if turn.left <= 0.0:
+					turn.finish(rng)
+					flights += 1
+		share[w[0]] = t / 3600.0
+		print("         %s: %d Flüge je Stunde, %.0f %% der Zeit" % [w[0], flights, t / 36.0])
+	ok(share["klar"] == 0.0 and share["Regen"] == 0.0, "bei Windstille und Nässe keine Tüte")
+	ok(share["bewölkt"] > 0.03 and share["bewölkt"] < 0.2, "bei etwas Wind selten")
+	ok(share["Sturm, trocken"] > share["bewölkt"] and share["Sturm, trocken"] < 0.5, "bei starkem Wind öfter, nie ständig")
+	var wind: float = b.wind
+	var wet: float = b.wet
+	b.wind = 0.6
+	b.wet = 0.0
+	bag["turn"].active = true
+	bag["turn"].left = 30.0
+	bag["placed"] = false
+	var top := 0.0
+	var bad := false
+	for i in 900:
+		b.wind = 0.6
+		b.wet = 0.0
+		b._fly(main.player.global_position, 1.0 / 30.0)
+		if bag["placed"]:
+			var p: Vector3 = bag["node"].global_position
+			bad = bad or not p.is_finite() or not bag["node"].quaternion.is_finite()
+			top = maxf(top, p.y - float(bag.get("floor", p.y)))
+	ok(not bad and top > 0.3 and top < 12.0, "sie hebt ab (%.1f m hoch) und bleibt im Rahmen" % top)
+	b.wind = wind
+	b.wet = wet
+
+
 func part_bins() -> void:
 	print("Tonnen umfahren")
 	var bd = sys.bodies

@@ -205,6 +205,9 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 		_:
 			v.model = _pick_model()
 			v.paint = B.TAXI_PAINT if v.model == "taxi" else B.PAINTS[rng.randi() % B.PAINTS.size()]
+			v.hail = HailBrand.pick(v.seed_value, v.model)      # Fahrdienst (Auftrag 66), fest aus dem Samen
+			if v.hail != "":
+				v.paint = HailBrand.paint_of(v.hail)
 			v.accel = B.ACCEL
 			v.comfort = B.COMFORT
 	var dims: Array = B.DIMS[v.model]
@@ -1051,6 +1054,21 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	if v.state == "wreck":
 		v.speed = 0.0
 		v.wreck_age += dt
+		v.hail_stop = -1.0
+		return
+	if v.halt > 0.0:                         # jemanden angefahren: voll bremsen, dann stehen bleiben (Auftrag 66)
+		v.braking = true
+		v.speed = move_toward(v.speed, 0.0, v.halt * dt)
+		if v.speed > 0.02:
+			_move(v, dt)
+			return
+		v.halt = 0.0
+		v.speed = 0.0
+		if v.state == "drive":
+			v.state = "dwell"
+			v.dwell = v.halt_hold
+			v.dwell_total = 0.0
+			v.next_stop -= 1
 		return
 	if v.state == "dwell":
 		v.speed = 0.0
@@ -1060,7 +1078,10 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.dwell -= dt
 		if v.dwell <= 0.0:
 			v.state = "drive"
-			if v.extra_stop:
+			if v.hail_stop >= 0.0:
+				v.hail_stop = -1.0               # Fahrdienst: Gast ist drin oder draußen, weiter
+				v.hazard = false
+			elif v.extra_stop:
 				v.extra_stop = false             # Polizeikontrolle (Auftrag 63): die Haltestelle kommt erst noch
 			else:
 				v.next_stop += 1
@@ -1257,6 +1278,26 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				return
 		else:
 			v.next_stop += 1
+	# --- Fahrdienst (Auftrag 66): rechts heranfahren und mit Warnblinker halten
+	if v.hail_stop >= 0.0:
+		var hd := v.hail_stop - fr
+		if hd < -3.0:
+			v.hail_stop = -1.0                       # abgedrängt und vorbeigefahren: dann eben beim nächsten Mal
+		else:
+			var vh := _stop_speed(maxf(hd, 0.0), v.comfort)
+			if vh < vt:
+				vt = vh
+				limit_kind = "stop"
+			if hd < B.HAIL_BLINK:
+				v.hazard = true
+			if hd < 0.6 and v.speed < 0.4:
+				v.state = "dwell"
+				v.dwell = B.HAIL_DWELL
+				v.dwell_total = v.dwell
+				v.pax_extra = 0.0
+				v.speed = 0.0
+				stats["hail_stops"] = int(stats.get("hail_stops", 0)) + 1
+				return
 	# --- Hindernisse
 	var ob_kind := 0.0
 	if not obstacles.is_empty() and not v.siren and not v.passing:      # die anderen beiden sehen Hindernisse im Seitenplan
@@ -1283,7 +1324,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		pursuit.steer_civil(v, dt)
 	elif not v.siren:
 		var fixed := (parked_car and v.speed < 1.0) or (limit_kind == "vehicle" and lead != null and lead_gap < 12.0 \
-				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
+				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.state == "dwell" and lead.hail != "" or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
 				or (v.blocked_by != 0 and v.still > 2.0)            # Körper an Körper (in der Kreuzung): seitlich daran vorbei
 		if fixed and v.speed < 1.5 and v.state == "drive":
 			v.held_up += dt
@@ -1419,6 +1460,8 @@ func _lat_aim(v: TrafficVeh) -> float:
 		return v.lat
 	var arc := net.is_arc[v.lane]
 	var g := home_lat(v)
+	if v.hail_stop >= 0.0 and v.hail_stop - v.front() < B.HAIL_PULL and not arc:
+		g = minf(pursuit.lat_range(v, v.lane, B.HAIL_KERB, false).y, v.hail_lat)       # Fahrdienst: heran an den Rand
 	if (v.em_yield or v.horn_left > 0.0 and v.kerbs.is_empty()) and not arc:
 		g = maxf(g, pursuit.lat_range(v, v.lane, B.YIELD_KERB, false).y)      # Platz machen (nur auf geraden Spuren)
 	return g

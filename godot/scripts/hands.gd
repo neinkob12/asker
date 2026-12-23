@@ -22,6 +22,7 @@ const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag 
 const SPREAD_DIR := [1.0, 0.35, -0.35, -1.0]
 
 var mode := Mode.REST
+var taker: HandTake = null
 var arms: Array[Node3D] = []           # 0 links, 1 rechts
 var tubes: Array = [null, null]        # Skelett des biegsamen Oberarms je Hand
 var upper_len: Array = [HandsBalance.UPPER_LEN, HandsBalance.UPPER_LEN]     # Länge des Oberarms je Hand (vor dem Maßstab)
@@ -1355,6 +1356,14 @@ func start_handover(duration: float, goods := true, sort := "") -> void:
 func _on_used(what: Node) -> void:
 	if motion != null and not (is_instance_valid(what) and what is CharacterBody3D):
 		motion.daily.reach()
+
+
+## Geld vom Tresen, Scheine oder Geldbörse aus einer fremden Hand nehmen (`HandTake`): Das Ding gehört ab jetzt der Hand.
+func take_thing(what: Node3D) -> void:
+	if taker == null:
+		taker = HandTake.new(self)
+		add_child(taker)
+	taker.take(what)
 
 
 func start_joint(duration: float) -> void:

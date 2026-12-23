@@ -21,6 +21,8 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		out["siren_kind"] = String(v.get_meta("emergency_kind"))
 		var u := _stolen_unit(game, v)
 		out["light"] = not u.is_empty() and bool(u["veh"].siren)
+	if v.has_meta("hail"):
+		out["hail"] = String(v.get_meta("hail"))             # Fahrdienst (Auftrag 66)
 	return out
 
 
@@ -43,6 +45,7 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	var p := Vector3(float(a[0]), float(a[1]), float(a[2]))
 	var v: Vehicle = game.spawn_vehicle(model, Color.from_string(String(e.get("paint", "888888")), Color.GRAY), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p))
 	v.set_meta("stolen_from", String(e.get("from", "own")))
+	HailBrand.apply_to(v, String(e.get("hail", "")))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)
 	v.damage_front = clampf(float(e.get("front", v.damage)), 0.0, 100.0)
 	v.damage_rear = clampf(float(e.get("rear", 0.0)), 0.0, 100.0)

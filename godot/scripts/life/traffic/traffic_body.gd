@@ -35,6 +35,7 @@ var _wheels: Array = []                   # {node: CarWheel, steer}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
+const BIKE_LOOKS := ["", "korb", "miet", "sport", "", "weide", "sport"]          # Ausführungen der Räder im Verkehr, fest aus dem Samen
 var _last_two_speed := 0.0               # Tempo im vorigen Bild (Ausrollen erkennen)
 var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
@@ -91,12 +92,27 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 	sync_to_physics = true
 	add_to_group("traffic_vehicles")
 	var height: float = HEIGHTS.get(v.model, 1.6)
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(v.hw * 2.0, height, v.hl * 2.0)
-	cs.shape = box
-	cs.position.y = height * 0.5
-	add_child(cs)
+	var shapes: Array = CarOutline.shapes(v.model, height) if v.kind not in B.TWO_WHEELERS else []
+	for shape: ConvexPolygonShape3D in shapes:       # das gezeichnete Blech (Auftrag 66, docs/kontakt.md)
+		var part := CollisionShape3D.new()
+		part.shape = shape
+		add_child(part)
+	if v.kind in B.TWO_WHEELERS:
+		# Rad und Mensch, beide etwas schmaler als gezeichnet: Der Stoß (`TrafficSystem._touches_rider`) kommt so immer vor dem Körper,
+		# und das Auto bleibt an niemandem hängen
+		for e: Array in [[Vector3(0.12, 0.8, v.hl * 1.8), Vector3(0, 0.45, 0)], [Vector3(0.4, minf(height, 1.7) - 0.8, 0.5), Vector3(0, (minf(height, 1.7) + 0.8) * 0.5, 0.1)]]:
+			var part := CollisionShape3D.new()
+			part.shape = BoxShape3D.new()
+			(part.shape as BoxShape3D).size = e[0]
+			part.position = e[1]
+			add_child(part)
+	elif shapes.is_empty():
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(v.hw * 2.0, height, v.hl * 2.0)
+		cs.shape = box
+		cs.position.y = height * 0.5
+		add_child(cs)
 	match v.kind:
 		"bike", "scooter", "motorbike":
 			_build_two_wheeler()
@@ -118,7 +134,9 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 func _build_two_wheeler() -> void:
 	_two = TwoWheeler.new()
 	add_child(_two)
-	_two.setup(veh.kind, Color(0, 0, 0, 0) if veh.kind == "scooter" else veh.paint)
+	var look := String(BIKE_LOOKS[absi(veh.seed_value) % BIKE_LOOKS.size()]) if veh.kind == "bike" else ""
+	var paint := TwoWheeler.RENT_PAINT if look == "miet" else veh.paint
+	_two.setup(veh.kind, Color(0, 0, 0, 0) if veh.kind == "scooter" else paint, look)
 	# Nur als Darstellung: keine Kollision, nicht zum Aufsteigen anbieten
 	_two.collision_layer = 0
 	_two.collision_mask = 0
@@ -168,13 +186,23 @@ func door_open() -> float:
 	return smoothstep(0.0, 1.0, _door_t)
 
 
+## Lack des Verkehrsautos; ein Fahrdienst (Auftrag 66) trägt seine Folie darin.
+func _paint_car(mi: MeshInstance3D) -> void:
+	if veh.hail == "":
+		_paint_surfaces(mi, veh.paint)
+		return
+	for s in mi.mesh.get_surface_count():
+		if mi.mesh.surface_get_material(s) is ShaderMaterial:
+			mi.set_surface_override_material(s, HailBrand.material(veh.hail, veh.model))
+
+
 func _build_car() -> void:
 	var info := CarModels.parts(veh.model)
 	_near = Node3D.new()
 	add_child(_near)
 	var body := MeshInstance3D.new()
 	body.mesh = info["body"]
-	_paint_surfaces(body, veh.paint)
+	_paint_car(body)
 	_near.add_child(body)
 	for w in info["wheels"]:
 		var wheel := CarWheel.new()
@@ -184,12 +212,14 @@ func _build_car() -> void:
 		_wheels.append({"node": wheel, "steer": bool(w["steer"])})
 	_mid = MeshInstance3D.new()
 	_mid.mesh = CarModels.merged(veh.model)
-	_paint_surfaces(_mid, veh.paint)
+	_paint_car(_mid)
 	add_child(_mid)
 	_far = MeshInstance3D.new()
 	_far.mesh = CarModels.far(veh.model)
-	_paint_surfaces(_far, veh.paint)
+	_paint_car(_far)
 	add_child(_far)
+	if veh.hail != "":
+		add_child(HailBrand.sign_node(veh.hail, veh.model))
 
 
 func _build_signals() -> void:

@@ -85,6 +85,8 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
   Fahrertür aus (neuer `Pedestrian` in `game.peds`). Ereignis `traffic_driver_out {driver, pos, model, …}` (mit dem System `carjack` entscheidet dieses, siehe `autoraub.md`; die folgende Regel gilt ohne). Der Fahrer geht auf den Dieb los
   (`DRIVER_ATTACK_SHARE`, über `driver.confront(player_pos, fights)`, wenn es die Methode gibt, sonst `temper`/`State.FIGHT`)
   oder flucht und rennt weg. Busse, Räder und Roller haben kein `hijack`.
+* Die Körper der Autos, Busse und Einsatzwagen folgen dem gezeichneten Umriss, Radfahrer haben zwei schmale Kästen (Rad und Person). Ob ein Radfahrer getroffen ist, entscheidet
+  `_touches_rider` mit demselben Umriss; die Tempi stehen in `ContactRules` (`docs/kontakt.md`).
 * Rammt das Spielerauto ein Fahrzeug hart (`RAM_SPEED`), bleibt es mit Warnblinker stehen (`sim.wreck`) und der Fahrer steigt
   aus (`traffic_rammed`). Nach `WRECK_REMOVE` Sekunden außer Sicht verschwindet es.
 * Wird der Spieler zu Fuß oder auf dem Rad von einem Fahrzeug über `HIT_SPEED` getroffen: `player.take_damage(amount, from_pos)`,
@@ -292,3 +294,7 @@ Stück bis zu 105 s (vorher bis 120 s, erlaubt sind 75), diese eine Prüfung war
 
 Prüfung `check_horn` (mit `-- --stumm` dieselben Szenen ohne Hupe: alle bleiben stehen). Bilder: `tools/film_traffic.gd`
 (`--szene=kurve`, `--szene=hupe`).
+
+## Fahrdienste (Auftrag 66)
+
+Manche Autos sind „Rüber“ oder „Flitz“ (`TrafficVeh.hail`), halten am Rand (`hail_stop`, `HAIL_*`) und lassen Fahrgäste ein- und aussteigen: `fahrdienste.md`.
