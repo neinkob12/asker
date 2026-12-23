@@ -30,6 +30,7 @@ import people_hair as hair  # noqa: E402
 import people_hand as hand  # noqa: E402
 import people_head as head  # noqa: E402
 import people_refine as refine  # noqa: E402
+import people_work as work  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GODOT = os.path.dirname(HERE)
@@ -47,7 +48,9 @@ LOD_MIN_BOX = 0.045
 SLOTS = ["skin", "hair", "top", "top2", "bottom", "shoes", "sole", "eyewhite", "iris", "lip", "frame", "hat", "hat2",
          "brow", "stubble", "bottom2", "lens", "badge",
          # Auftrag 55 (figures): neue Plätze nur hinten dran
-         "layer", "layer2", "acc", "acc2", "metal"]
+         "layer", "layer2", "acc", "acc2", "metal",
+         # Auftrag 64 (Mitarbeiter): Namensschild und Knöpfe, sein Streifen und Stifte
+         "tag", "tag2"]
 SLOT = {n: i for i, n in enumerate(SLOTS)}
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -248,6 +251,7 @@ class Part:
         self.inward = set()   # Bänder, deren Vorderseite nach innen zeigt
         self.grps = {}   # Fläche -> Kennung des Bands
         self.refs = {}   # Fläche -> Bezugspunkt (die Normale zeigt von ihm weg)
+        self.hard = None # harte Teile (Auftrag 64, people_work.Hard), kommen erst nach der Verfeinerung dazu
 
     def vert(self, p, wf, slot, shade=1.0, aux=(0.0, 1.0), rest=False):
         """`wf`: Gewichte als dict oder Funktion des Ortes. `rest`: Punkt steht schon in der Ruhelage (Hände)."""
@@ -476,6 +480,52 @@ KNIT = {"top_sweater", "top_hoodie", "top_bomber", "under_sweater", "bottom_jogg
 HAIR_HATS = ("hood_up", "scarf")
 
 
+NEAR["extra"], MID["extra"] = (1.6, 460), (0.5, 90)      # Auftrag 64
+refine.CLOTH.update(work.CLOTH)
+
+
+def work_jobs():
+    """Arbeitskleidung der Mitarbeiter (Auftrag 64): steht hinter allen anderen Teilen in der Datei."""
+    for b in body.BUILDS:
+        for art, kinds in (("top", work.TOPS), ("under", work.UNDERS), ("layer", work.LAYERS), ("extra", work.EXTRAS)):
+            for kind in kinds:
+                yield ("work", (art, (kind,), b))
+    for kind in work.HATS:
+        yield ("head", ("hat", kind))
+
+
+def run_work(job):
+    """Wie `run_body`, dazu die harten Teile. Beiwerk gibt es nur nah und mittel."""
+    art, args, bname = job
+    B = dict(body.BUILDS[bname])
+    res = []
+    for far in (False, True):
+        if far and art == "extra":
+            break
+        LOD[0] = far
+        P = Part("_".join((art,) + args + (bname,)))
+        P.hard = work.Hard(SLOT, BONE_INDEX)
+        if art == "extra":
+            work.build_extra(P, args[0], B, far)
+        elif art == "layer":
+            work.build_layer(P, args[0], B, far)
+        else:
+            work.build_top(P, args[0], B, far, art == "under")
+        LOD[0] = False
+        if far:
+            F = P.finish()
+            F["det"] = np.zeros(len(F["pos"]))
+            res.append((P.name + "@2", F))
+        else:
+            out = refine.build(P.coarse(), args[0] if art != "extra" else "", HANG_ALL, (NEAR[art], MID[art]))
+            for i, d in enumerate(out):
+                d = work.joined(d, P.hard, i)
+                if i == 0 and P.hard.tag:
+                    d["tag"] = P.hard.tag
+                res.append((P.name + ("@%d" % i if i else ""), d))
+    return res
+
+
 def body_jobs():
     for b in body.BUILDS:
         for t in SKIN_TOPS:
@@ -562,7 +612,7 @@ def run_head(job):
         elif art == "hair":
             d = hair.build_hair(kind[:-2] if kind.endswith("_h") else kind, lv, kind.endswith("_h"))
         else:
-            d = {"hat": hair.build_hat, "beard": hair.build_beard, "glasses": hair.build_glasses}[art](kind, lv)
+            d = {"hat": work.build_hat if kind in work.HATS else hair.build_hat, "beard": hair.build_beard, "glasses": hair.build_glasses}[art](kind, lv)
         d = {k: np.asarray(v) for k, v in d.items()}
         n = len(d["pos"])
         if art == "hair" or (art == "hat" and kind in HAIR_HATS) or (art == "beard" and kind == "long"):
@@ -601,7 +651,7 @@ def run_hand(bname):
 
 
 def run(job):
-    return {"body": run_body, "head": run_head, "shoes": run_shoes, "hand": run_hand}[job[0]](job[1])
+    return {"work": run_work, "body": run_body, "head": run_head, "shoes": run_shoes, "hand": run_hand}[job[0]](job[1])
 
 
 def all_jobs():
@@ -641,23 +691,47 @@ def pack(d):
                      uv2.astype("<f4").tobytes(), idx.astype("<i4").tobytes()))
 
 
-def main():
-    index = {}
-    blob = bytearray()
+def make_all(jobs, workers=None):
     done = {}
-    with multiprocessing.get_context("fork").Pool(os.cpu_count()) as pool:
-        for i, res in enumerate(pool.imap(run, all_jobs(), chunksize=1)):
+    with multiprocessing.get_context("fork").Pool(workers or os.cpu_count()) as pool:
+        for i, res in enumerate(pool.imap(run, jobs, chunksize=1)):
             for name, d in res:
                 done[name] = d
             if i % 50 == 0:
                 print("…", i, res[0][0], flush=True)
+    return done
+
+
+def append(index, blob, done):
+    """Hängt die Teile hinten an: erst alle nahen, dann mittel, dann fern."""
     for name in [n for s in ("", "@1", "@2") for n in done if n[-2:] == s or (not s and "@" not in n)]:
         d = done[name]
         e = dict(off=len(blob), v=len(d["pos"]), t=np.asarray(d["idx"]).size // 3)
         if "with" in d:
             e["with"] = [d["with"]]
+        if "tag" in d:
+            e["tag"] = d["tag"]
         blob += pack(d)
         index[name] = e
+
+
+def main():
+    """`--arbeit` baut nur die Arbeitskleidung (people_work.py) neu; alle anderen Teile bleiben, wie sie in der Datei stehen."""
+    index = {}
+    blob = bytearray()
+    extra = list(work_jobs())
+    if "--arbeit" in sys.argv:
+        old = json.load(open(os.path.join(OUT, "parts.json")))
+        raw = gzip.decompress(open(os.path.join(OUT, "parts.bin"), "rb").read())
+        ours = lambda n: any(n.split("@")[0].startswith(p) for p in ["%s_%s_" % (a, k) for a, ks in (("top", work.TOPS), ("under", work.UNDERS), ("layer", work.LAYERS), ("extra", work.EXTRAS)) for k in ks] + ["hat_" + k for k in work.HATS])
+        index = {n: e for n, e in old["parts"].items() if not ours(n)}
+        # die alten Teile stehen am Stück vorn, die Arbeitskleidung dahinter
+        end = min([e["off"] for n, e in old["parts"].items() if ours(n)] + [len(raw)])
+        assert all(e["off"] < end for e in index.values())
+        blob += raw[:end]
+    else:
+        append(index, blob, make_all(all_jobs()))
+    append(index, blob, make_all(extra, 2 if "--arbeit" in sys.argv else None))
     os.makedirs(OUT, exist_ok=True)
     # gepackt (mtime 0: gleiche Teile geben dieselben Bytes); Godot packt die Datei beim ersten Zugriff aus
     packed = gzip.compress(bytes(blob), 9, mtime=0)
@@ -665,7 +739,7 @@ def main():
     json.dump(dict(size=len(blob), uv=True, bones=BONES, slots=SLOTS, parts=index), open(os.path.join(OUT, "parts.json"), "w"), indent=0)
     print("Teile:", len(index), "Dreiecke gesamt:", sum(e["t"] for e in index.values()), "Bytes:", len(blob), "gepackt:", len(packed))
     for n in ("skin_long_long_m_norm", "skin_none_short_m_norm", "hand_m_norm", "top_tee_m_norm", "top_hoodie_m_norm", "top_coat_f_norm", "bottom_jeans_m_norm", "shoes_sneakers", "head_m",
-              "hair_long", "layer_jacket_m_norm", "layer_puffer_m_norm", "under_tee_m_norm", "acc_backpack_m_norm"):
+              "hair_long", "layer_kittel_m_norm", "layer_bib_f_norm", "top_chef_m_norm", "extra_tie_m_norm", "layer_jacket_m_norm", "layer_puffer_m_norm", "under_tee_m_norm", "acc_backpack_m_norm"):
         print(" ", n, [index[n + s]["t"] for s in ("", "@1", "@2") if n + s in index], "Dreiecke")
 
 

@@ -346,6 +346,7 @@ class Shell:
         self.C = Cols(far)
         self.shade = shade
         self.over = over
+        self.wide = False          # Auftrag 64: weit offene Kittel lassen auch die Spalte neben der Mitte frei
 
     def v(self, p, w, shade=1.0, slot=None):
         return self.P.vert(p, w, slot or self.slot, shade * self.shade)
@@ -387,7 +388,7 @@ class Shell:
         ring = self.C.torso() if not split else self.C.skirt()
         for n, s in ring:
             ang = self.C.ang[n]
-            if gap and n == "F0":
+            if gap and (n == "F0" or (n == "G0" and self.wide)):
                 continue
             yy = y + tilt * math.cos(math.radians(ang))
             p = body_point(self.B, yy, ang, off + grow, drape)

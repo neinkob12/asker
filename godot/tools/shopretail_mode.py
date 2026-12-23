@@ -49,8 +49,8 @@ def koerper(profil, n=14, falten=0.0, phase=0.0, vorn=0.0):
 
 
 def buegel(p, holz="#b98d5c"):
-    p.tube("eiche", smooth([(-0.205, -0.062, 0), (-0.10, -0.018, 0), (0, 0.0, 0), (0.10, -0.018, 0), (0.205, -0.062, 0)], 2), 0.007, holz, sides=5)
-    p.tube("chrom", smooth([(0, 0.0, 0), (0, 0.045, 0), (0.018, 0.062, 0), (0.022, 0.085, 0), (0, 0.103, 0), (-0.018, 0.092, 0)], 1), 0.0022, "#c9ced2", sides=4)
+    p.tube("eiche", smooth([(-0.205, -0.062, 0), (-0.10, -0.018, 0), (0, 0.0, 0), (0.10, -0.018, 0), (0.205, -0.062, 0)], 1), 0.007, holz, sides=4)
+    p.tube("chrom", smooth([(0, 0.0, 0), (0, 0.045, 0), (0.018, 0.062, 0), (0.022, 0.085, 0), (0, 0.103, 0), (-0.018, 0.092, 0)], 1), 0.0022, "#c9ced2", sides=3)
 
 
 STOFF = {"pulli": "strick", "hemd": "stoff_fein", "jacke": "jeans", "kleid": "stoff_fein", "mantel": "stoff"}
@@ -68,29 +68,29 @@ def kleid(p, art, farbe, rng, mit_buegel=True):
         prof = [(-0.005, 0.07, 0.02, 0), (-0.06, 0.175, t, 0), (-0.22, 0.165, t, 0.2), (-0.38, 0.140, t, 0.4), (-0.66, 0.20, t * 1.3, 0.8), (-lang, 0.27, t * 1.6, 1.0)]
     else:
         prof = [(-0.002, 0.072, 0.024, 0), (-0.055, 0.205, t * 0.8, 0), (-0.13, 0.215, t, 0.2), (-lang * 0.55, 0.205, t * 1.05, 0.5), (-lang + 0.03, 0.222, t * 1.2, 0.8), (-lang, 0.208 if art in ("pulli", "jacke") else 0.224, t, 0.8)]
-    loft(p, mat, koerper(prof, 12, 0.28, ph), farbe, (False, True))
+    loft(p, mat, koerper(prof, 10, 0.28, ph), farbe, (False, True))
     if art != "kleid":
         ende = (0.30, -0.56 if art != "hemd" else -0.58, 0.0)
         for s in (-1, 1):
-            p.tube(mat, [(s * 0.185, -0.055, 0), (s * 0.245, -0.20, 0.006), (s * 0.268, -0.38, 0.012), (s * ende[0] * 0.92, ende[1], 0.004)], [0.040, 0.044, 0.038, 0.030], farbe, sides=6)
+            p.tube(mat, [(s * 0.185, -0.055, 0), (s * 0.245, -0.20, 0.006), (s * 0.268, -0.38, 0.012), (s * ende[0] * 0.92, ende[1], 0.004)], [0.040, 0.044, 0.038, 0.030], farbe, sides=5)
             if art == "pulli":
                 p.tube(mat, [(s * 0.2745, -0.545, 0.004), (s * 0.279, -0.60, 0.003)], 0.027, mix(farbe, "#000000", 0.25), sides=6)
     dunkel, hell = mix(farbe, "#000000", 0.35), mix(farbe, "#ffffff", 0.35)
     if art == "pulli":                                        # Kapuze und Bauchtasche
         p.blob(mat, (0, -0.018, -0.030), (0.095, 0.060, 0.040), farbe, seg=8, rings=5)
-        p.b(mat, 0, -lang + 0.05, t * 1.12, 0.24, 0.16, 0.010, mix(farbe, "#000000", 0.08), bevel=0.004)
+        p.b(mat, 0, -lang + 0.05, t * 1.12, 0.24, 0.16, 0.014, mix(farbe, "#000000", 0.08), bevel=0)
         for s in (-1, 1):
             p.rod("stoff_fein", (s * 0.035, -0.05, t + 0.002), (s * 0.04, -0.20, t + 0.006), 0.0028, "#ece8dc", sides=4)
     elif art in ("hemd", "mantel", "jacke"):
         p.b(mat, 0, -lang + 0.02, t * 1.08, 0.022, lang - 0.10, 0.006, mix(farbe, "#000000", 0.12), n=0)
-        for i in range(5):
-            p.lathe("plastik" if art == "hemd" else "messing", [(0.006, 0), (0.006, 0.002), (0, 0.003)], hell if art == "hemd" else "#c9a052", at=(0, -0.13 - i * (lang - 0.22) / 4.5, t * 1.08 + 0.003), turn=rot(0, 90, 0), seg=6)
+        for i in range(4):
+            p.lathe("plastik" if art == "hemd" else "messing", [(0.006, 0), (0.006, 0.002), (0, 0.003)], hell if art == "hemd" else "#c9a052", at=(0, -0.13 - i * (lang - 0.22) / 4.5, t * 1.08 + 0.003), turn=rot(0, 90, 0), seg=5)
         for s in (-1, 1):                                     # Kragen, Brusttaschen
-            p.box(mat, (s * 0.045, -0.040, t * 0.9), (0.075, 0.045 if art == "hemd" else 0.07, 0.008), mix(farbe, "#ffffff", 0.06), bevel=0.002, turn=rot(0, -12, s * -28))
+            p.box(mat, (s * 0.045, -0.040, t * 0.9), (0.075, 0.045 if art == "hemd" else 0.07, 0.008), mix(farbe, "#ffffff", 0.06), bevel=0, turn=rot(0, -12, s * -28))
             if art == "jacke":
-                p.b(mat, s * 0.105, -0.27, t * 1.10, 0.10, 0.10, 0.006, mix(farbe, "#ffffff", 0.05), bevel=0.002)
+                p.b(mat, s * 0.105, -0.27, t * 0.98, 0.10, 0.10, 0.012, mix(farbe, "#ffffff", 0.05), bevel=0)
     if mit_buegel and rng.random() < 0.5:                     # Preisanhänger
-        p.box("papier", (0.12, -0.30, t * 1.2 + 0.004), (0.035, 0.055, 0.001), "#f1ecdd", bevel=0, turn=rot(0, 0, float(rng.uniform(-14, 14))))
+        p.box("papier", (0.12, -0.30, t * (0.72 if art == "kleid" else 1.0)), (0.035, 0.055, 0.001), "#f1ecdd", bevel=0, turn=rot(0, 0, float(rng.uniform(-14, 14))))
 
 
 SETS = [("pulli", [0, 2, 3, 1, 7, 5]), ("hemd", [9, 2, 10, 7, 0, 4]), ("jacke", [0, 9, 4, 8, 11, 6]), ("kleid", [1, 5, 9, 6, 10, 3])]
@@ -128,7 +128,7 @@ def stangen():
     p.rod("eisen", (-0.53, 0, 0.20), (0.53, 0, 0.20), 0.011, "#2a2b2d", sides=8)
     rng = seed("wandstange")
     for i, (art, f) in enumerate((("jacke", 0), ("hemd", 2), ("mantel", 8))):
-        p.place((-0.33 + i * 0.33, -0.095, 0.14 + 0.035 * (i % 2)), rot(float(rng.uniform(-5, 5))))
+        p.place((-0.33 + i * 0.33, -0.093, 0.198), rot(float(rng.uniform(-5, 5))))
         kleid(p, art, FARBEN[f], rng)
         p.place()
     out.append(p)
@@ -199,7 +199,7 @@ def schuh(p, art, farbe, sohle, at, dy=0.0):
     from shapely.geometry import Polygon
     um = Polygon([(w, z) for z, w in q] + [(-w, z) for z, w in reversed(q)])
     p.place(np.asarray(at, float), rot(dy) @ rot(0, -90))
-    p.plate("gummi", Polygon([(x, -z) for x, z in um.exterior.coords]), 0.0, 0.024 if art == "turn" else 0.014, sohle, bevel=0.0, crease=50)
+    p.plate("gummi", Polygon([(x, -z) for x, z in um.exterior.coords]), 0.0, 0.024 if art == "turn" else 0.021, sohle, bevel=0.0, crease=50)
     p.place(at, rot(dy))
     if art == "stiefel":
         loft(p, mat, [[(0.036 * math.cos(a) * k, y, -0.062 + 0.056 * math.sin(a) * k) for a in np.linspace(0, math.tau, 10, endpoint=False)] for y, k in ((0.07, 1.0), (0.14, 1.0), (0.21, 1.08), (0.212, 0.9))], farbe)
@@ -255,12 +255,12 @@ def tasche(p, art, farbe, at, dy=0.0):
     elif art == 1:                                            # Umhängetasche mit Klappe
         p.rbox("leder", (0, 0.085, 0), (0.24, 0.17, 0.075), farbe, bevel=0.022, n=2)
         p.rbox("leder", (0, 0.115, 0.006), (0.244, 0.116, 0.075), mix(farbe, "#ffffff", 0.07), bevel=0.020, n=2)
-        p.lathe("messing", [(0.012, 0), (0.012, 0.004), (0, 0.006)], "#c9a052", at=(0, 0.078, 0.043), turn=rot(0, 90, 0), seg=10)
+        p.lathe("messing", [(0.012, 0), (0.012, 0.004), (0, 0.006)], "#c9a052", at=(0, 0.078, 0.041), turn=rot(0, 90, 0), seg=10)
         p.tube("leder", smooth([(-0.12, 0.13, 0), (-0.10, 0.24, 0.0), (0, 0.275, -0.01), (0.10, 0.24, 0), (0.12, 0.13, 0)], 3), 0.006, dunkel, sides=5)
     else:                                                     # Rucksack
         loft(p, "stoff", koerper([(0.0, 0.115, 0.060, 0), (0.02, 0.135, 0.075, 0), (0.18, 0.130, 0.070, 0), (0.27, 0.105, 0.052, 0), (0.305, 0.05, 0.02, 0)], 14), farbe, (True, True))
         p.rbox("stoff", (0, 0.095, 0.074), (0.18, 0.12, 0.040), mix(farbe, "#000000", 0.14), bevel=0.016, n=2)
-        p.b("messing", 0, 0.150, 0.0955, 0.15, 0.004, 0.002, "#c9a052", n=0)
+        p.b("messing", 0, 0.150, 0.0915, 0.15, 0.004, 0.002, "#c9a052", n=0)
         p.tube("stoff", smooth([(-0.03, 0.295, -0.02), (0, 0.335, -0.02), (0.03, 0.295, -0.02)], 3), 0.006, dunkel, sides=5)
     p.place()
 
@@ -276,7 +276,7 @@ def zubehoer():
     p = R("muetzenreihe", ground=False, ao=0.03, worn=0.2, grime=0.0)     # Mützen auf kleinen Köpfen
     for i in range(5):
         x, c = -0.37 + i * 0.185, FARBEN[[1, 0, 5, 7, 3][i]]
-        p.lathe("eiche", [(0.045, 0), (0.045, 0.010), (0.014, 0.014), (0.014, 0.05)], "#b98d5c", seg=10, center=(x, 0, 0.16))
+        p.lathe("eiche", [(0.045, 0), (0.045, 0.010), (0.014, 0.014), (0.014, 0.045), (0.079, 0.052)], "#b98d5c", seg=10, center=(x, 0, 0.16))
         p.lathe("strick", [(0.078, 0.045), (0.084, 0.05), (0.084, 0.095), (0.080, 0.10), (0.078, 0.13), (0.058, 0.170), (0.025, 0.190), (0, 0.192)], c, seg=14, center=(x, 0, 0.16))
         if i % 2 == 0:
             p.blob("strick", (x, 0.205, 0.16), (0.026, 0.024, 0.026), mix(c, "#ffffff", 0.45), seg=8, rings=5)
@@ -292,8 +292,8 @@ def zubehoer():
             z = 0.062
             p.b("papier", x, y - 0.045, z + 0.012, 0.080, 0.052, 0.0016, "#f1ecdd", n=0)
             p.b("matt", x, y - 0.026, z + 0.0131, 0.050, 0.008, 0.0004, f, n=0)
-            p.rbox("strick", (x, y - 0.120, z), (0.072, 0.165, 0.020), f, bevel=0.008, n=1)
-            p.rbox("strick", (x + 0.014, y - 0.205, z), (0.096, 0.050, 0.020), mix(f, "#ffffff", 0.25), bevel=0.008, n=1)
+            p.rbox("strick", (x, y - 0.120, z), (0.072, 0.165, 0.020), f, bevel=0.004, n=0)
+            p.rbox("strick", (x + 0.014, y - 0.205, z), (0.096, 0.050, 0.020), mix(f, "#ffffff", 0.25), bevel=0.004, n=0)
             for k in range(2 if r % 2 else 0):
                 p.b("strick", x, y - 0.100 - k * 0.03, z + 0.0102, 0.0715, 0.010, 0.0006, mix(f, "#ffffff", 0.6), n=0)
     p.solid((0, 0.75, 0.04), (1.0, 1.5, 0.08))
@@ -355,7 +355,7 @@ def puppe(name, oben, farbe, hose, hfarbe, pose):
             p.tube("lack", pts, dick(0.045, 0.023), haut, sides=9)
         else:
             p.tube(mat, pts, dick(0.060, 0.038), farbe, sides=9)
-        p.blob("lack", (hand[0], hand[1] - 0.055, hand[2] + 0.02), (0.022, 0.058, 0.032), haut, seg=8, rings=6)
+        p.blob("lack", (hand[0], hand[1] - 0.045, hand[2] + 0.012), (0.022, 0.058, 0.032), haut, seg=8, rings=6)
     if oben in ("jacke", "hemd"):
         p.b(mat, 0, 0.92, 0.116, 0.024, 0.50, 0.012, mix(farbe, "#000000", 0.12), n=0)
         for i in range(5):
@@ -365,8 +365,8 @@ def puppe(name, oben, farbe, hose, hfarbe, pose):
     if oben == "pulli":
         p.blob(mat, (0, 1.485, -0.055), (0.115, 0.065, 0.065), farbe, seg=12, rings=6)
         p.rbox(mat, (0, 1.02, 0.112), (0.23, 0.15, 0.022), mix(farbe, "#000000", 0.08), bevel=0.008, n=1)
-    p.lathe("lack", [(0.054, 1.44), (0.047, 1.50), (0.050, 1.55)], haut, seg=16)
-    p.lathe("lack", [(0.0, 1.515), (0.030, 1.520), (0.050, 1.538), (0.064, 1.572), (0.073, 1.618), (0.077, 1.664), (0.075, 1.708), (0.066, 1.745), (0.049, 1.772), (0.026, 1.788), (0, 1.792)], haut, seg=20, crease=60)
+    p.lathe("lack", [(0.168, 1.405), (0.100, 1.432), (0.054, 1.45), (0.047, 1.50), (0.050, 1.55)], haut, seg=16)
+    p.lathe("lack", [(0.0, 1.500), (0.030, 1.505), (0.050, 1.538), (0.064, 1.572), (0.073, 1.618), (0.077, 1.664), (0.075, 1.708), (0.066, 1.745), (0.049, 1.772), (0.026, 1.788), (0, 1.792)], haut, seg=20, crease=60)
     p.solid((0, 0.9, 0), (0.42, 1.8, 0.32))
     return p
 
@@ -385,6 +385,7 @@ def kabine():
         p.b("messing", s * (w / 2 - 0.02), 0, d - 0.05, 0.030, 0.06, 0.030, "#c0985a", n=0)
         p.b("messing", s * (w / 2 - 0.02), 0, 0.08, 0.030, 0.06, 0.030, "#c0985a", n=0)
     p.rod("messing", (-w / 2 + 0.04, h - 0.06, d - 0.06), (w / 2 - 0.04, h - 0.06, d - 0.06), 0.013, "#c0985a", sides=10)
+    p.b("nussbaum", 0, 0.06, 0.005, w - 0.06, h - 0.06, 0.010, "#6e4a30", bevel=0)
     n, x0, x1 = 34, -w / 2 + 0.05, 0.10                                      # Vorhang, zu zwei Dritteln zugezogen
     p.tint = True
     for o in (1, -1):
@@ -393,7 +394,7 @@ def kabine():
             t = i / n
             x = x0 + (x1 - x0) * t
             a = t * 7 * math.tau
-            for y, k in ((0.10, 1.25), (1.1, 1.0), (h - 0.10, 0.7)):
+            for y, k in ((0.10, 1.25), (1.1, 1.0), (h - 0.072, 0.4)):
                 pos.append((x, y, d - 0.06 + 0.030 * k * math.sin(a) + o * 0.001))
                 g = 0.030 * k * math.cos(a) * 7 * math.tau / (x1 - x0)
                 nn = np.array((-g, 0, 1.0))
@@ -409,7 +410,7 @@ def kabine():
         x = x0 + (x1 - x0) * (i + 0.25) / 7.4
         p.lathe("messing", [(0.016, -0.002), (0.019, 0), (0.016, 0.002), (0.016, -0.002)], "#c0985a", at=(min(x, x1), h - 0.062, d - 0.06), turn=rot(90, 90, 0), seg=10)
     for x in (-0.25, 0.0, 0.25):                                               # Haken hinten
-        p.b("messing", x, 1.60, 0.004, 0.022, 0.05, 0.006, "#c0985a", bevel=0.002)
+        p.b("messing", x, 1.60, 0.011, 0.022, 0.05, 0.006, "#c0985a", bevel=0.002)
         p.tube("messing", smooth([(x, 1.615, 0.008), (x, 1.60, 0.045), (x, 1.63, 0.060)], 3), 0.0055, "#c0985a", sides=6)
     p.place((0.25, 1.52, 0.055), rot(0))
     kleid(p, "hemd", "#5a8aa8", seed("kabine"))

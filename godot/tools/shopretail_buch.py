@@ -135,6 +135,7 @@ def reihen():
                     p.label("cover%02d" % ((j * 5 + i) % 28), (0, h / 2, 0.0006), (w, h))
         p.place()
         p.b("eiche", 0, 0, 0.108, 0.93, 0.022, 0.010, OAK, bevel=0.002)
+        p.b("eiche", 0, 0, 0.06, 0.93, 0.004, 0.10, OAK, n=0)
         out.append(p)
     return out
 
@@ -358,7 +359,7 @@ def leseecke():
     p.marks["licht"] = (0, 1.36, 0)
     out.append(p)
     p = R("globus", worn=0.7, ao=0.05)
-    p.lathe("nussbaum", [(0.085, 0), (0.085, 0.010), (0.06, 0.022), (0.016, 0.034), (0.012, 0.075), (0, 0.075)], "#5a3a22", seg=18)
+    p.lathe("nussbaum", [(0.085, 0), (0.085, 0.010), (0.06, 0.022), (0.016, 0.034), (0.012, 0.082), (0, 0.082)], "#5a3a22", seg=18)
     p.place((0, 0.215, 0), dreh(0, 0, 0.40))
     rng = seed("globus")
     n, m = 18, 30

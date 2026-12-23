@@ -15,7 +15,7 @@ STAHL = "#b9bec2"
 def glasform(art):
     """Umriss eines Brillenglases (rechts), Mitte bei x = 0,033."""
     if art == 0:                                              # rund
-        return Point(0, 0).buffer(0.0225, 4)
+        return Point(0, 0).buffer(0.0225, 3)
     if art == 1:                                              # eckig
         return box(-0.021, -0.012, 0.021, 0.014).buffer(0.005, 1)
     if art == 2:                                              # Panto
@@ -38,14 +38,14 @@ def brille(p, art, farbe, sonne=False, metall=False, at=(0, 0, 0), turn=None):
     if ring.geom_type != "Polygon":
         ring = max(ring.geoms, key=lambda q: q.area)
     mat = "messing" if metall and farbe.startswith("#c") else ("stahl" if metall else "plastik")
-    p.plate(mat, ring.simplify(0.0007), -0.0015, 0.0018 if metall else 0.0035, farbe, bevel=0.0)
+    p.plate(mat, ring.simplify(0.0011), -0.0015, 0.0018 if metall else 0.0035, farbe, bevel=0.0)
     for s in (r, l):
         if sonne:
-            p.sheet("feucht", s.simplify(0.0012), 0.0006, sonne)
+            p.sheet("feucht", s.simplify(0.002), 0.0006, sonne)
         else:
             a = p.alpha
             p.alpha = 0.22
-            p.sheet("glas", s.simplify(0.0012), 0.0006, "#e4f2f6")
+            p.sheet("glas", s.simplify(0.002), 0.0006, "#e4f2f6")
             p.alpha = a
     x1 = r.bounds[2] + dick
     for s in (-1, 1):
@@ -94,7 +94,7 @@ def brillen():
                 if rng.random() < 0.06:
                     continue
                 x = -0.375 + i * 0.1875
-                p.b("plastik", x, y + 0.008, 0.115, 0.026, 0.026, 0.050, "#f1f1ee", bevel=0.003)      # Nasenbock
+                p.b("plastik", x, y + 0.008, 0.115, 0.026, 0.026, 0.050, "#f1f1ee", bevel=0)      # Nasenbock
                 eine(p, rng, (x, y + 0.021, 0.152), rot(float(rng.uniform(-6, 6))), sonne)
         p.solid((0, 1.0, 0.1), (1.0, 2.05, 0.2))
         out.append(p)
@@ -102,8 +102,8 @@ def brillen():
     rng = seed("saeule")
     p.lathe("blech", [(0.23, 0), (0.23, 0.018), (0.215, 0.026), (0.03, 0.030)], "#e8e8e6", seg=28)
     p.lathe("stahl", [(0.022, 0.03), (0.022, 0.42)], STAHL, seg=12)
-    p.b("plastik", 0, 0.40, 0, 0.26, 1.18, 0.26, "#f1f1ee", bevel=0.012, n=2)
-    p.lathe("blech", [(0.19, 1.58), (0.19, 1.60), (0, 1.605)], "#e8e8e6", seg=24)
+    p.b("plastik", 0, 0.40, 0, 0.26, 1.185, 0.26, "#f1f1ee", bevel=0.012, n=2)
+    p.lathe("blech", [(0, 1.58), (0.19, 1.58), (0.19, 1.60), (0, 1.605)], "#e8e8e6", seg=24)
     p.b("blech", 0, 1.60, 0, 0.30, 0.15, 0.02, "#24506a", bevel=0.004)
     for f in range(4):
         t = rot(f * 90)
@@ -111,7 +111,7 @@ def brillen():
             y = 0.50 + r * 0.215
             c = t @ np.array((0, y, 0.150))
             p.place(tuple(c), t)
-            p.b("plastik", 0, 0.018, -0.008, 0.022, 0.016, 0.040, "#d9dad8", bevel=0.002)
+            p.b("plastik", 0, 0.018, -0.008, 0.022, 0.016, 0.060, "#d9dad8", bevel=0)
             p.place()
             eine(p, rng, tuple(t @ np.array((0, y + 0.004, 0.172))), t @ rot(0, -6))
     p.solid((0, 0.8, 0), (0.42, 1.6, 0.42))
@@ -161,7 +161,7 @@ def optik():
     p = R("messgeraet", worn=0.25, grime=0.0, ao=0.12)                    # Tisch mit Augenmessgerät: Kinnstütze, Optik, Bildschirm
     p.b("lackholz", 0, 0.70, 0, 0.70, 0.030, 0.48, "#ecebe6", bevel=0.008, n=2)
     p.lathe("stahl", [(0.040, 0.05), (0.040, 0.40), (0.030, 0.41), (0.030, 0.70)], STAHL, seg=18)
-    p.b("blech", 0, 0.02, 0, 0.50, 0.035, 0.40, "#d4d7d8", bevel=0.012, n=2)
+    p.b("blech", 0, 0.0, 0, 0.50, 0.055, 0.40, "#d4d7d8", bevel=0.012, n=2)
     p.b("plastik", 0, 0.73, -0.02, 0.26, 0.055, 0.34, "#e9ebec", bevel=0.012, n=2)
     p.rbox("plastik", (0, 0.93, -0.03), (0.24, 0.26, 0.30), "#f0f1f1", bevel=0.045, n=3)
     p.b("plastik", 0, 0.785, -0.03, 0.10, 0.03, 0.10, "#3a4248", bevel=0.006)
@@ -176,7 +176,7 @@ def optik():
     p.glow = 0.0
     p.place()
     for s in (-1, 1):                                                      # Gestell für Kinn und Stirn
-        p.rod("stahl", (s * 0.12, 0.74, 0.20), (s * 0.12, 1.12, 0.20), 0.007, STAHL, sides=8)
+        p.rod("stahl", (s * 0.12, 0.715, 0.20), (s * 0.12, 1.12, 0.20), 0.007, STAHL, sides=8)
     p.rbox("plastik", (0, 0.845, 0.20), (0.24, 0.018, 0.020), "#e9ebec", bevel=0.005)
     p.rbox("gummi", (0, 0.862, 0.205), (0.075, 0.020, 0.045), "#e6e2d8", bevel=0.008, n=2)
     p.tube("plastik", smooth([(-0.12, 1.12, 0.20), (-0.06, 1.13, 0.175), (0.06, 1.13, 0.175), (0.12, 1.12, 0.20)], 3), 0.012, "#e9ebec", sides=8)
@@ -269,7 +269,7 @@ def bank():
     out.append(p)
     p = R("tresortuer", ground=False, ao=0.10, worn=0.45, grime=0.08)                # Mitte bei y = 0, Durchmesser 1,7 m
     zz = rot(0, 90, 0)
-    p.lathe("stahl", [(0.93, 0.0), (0.93, 0.05), (0.90, 0.07), (0.80, 0.07), (0.78, 0.03)], "#9ba1a6", turn=zz, seg=48)
+    p.lathe("stahl", [(0.93, 0.0), (0.93, 0.05), (0.90, 0.07), (0.80, 0.07), (0.765, 0.03)], "#9ba1a6", turn=zz, seg=48)
     p.lathe("stahl", [(0.77, 0.02), (0.77, 0.13), (0.74, 0.16), (0.66, 0.16), (0.64, 0.145), (0.40, 0.145), (0.38, 0.165), (0.0, 0.165)], STAHL, turn=zz, seg=48)
     for k in range(24):
         a = k * math.pi / 12
@@ -341,7 +341,7 @@ def bank():
     p.glow = 0.9
     p.label("nummer", (0, 0.19, 0.0505), (0.17, 0.085))
     p.glow = 0.4
-    p.lathe("plastik", [(0.040, 0), (0.040, 0.006), (0.034, 0.010), (0, 0.011)], "#2e9a52", at=(0, 0.09, 0.049), turn=rot(0, 90, 0), seg=20)
+    p.lathe("plastik", [(0.040, 0), (0.040, 0.006), (0.034, 0.010), (0, 0.011)], "#2e9a52", at=(0, 0.09, 0.0425), turn=rot(0, 90, 0), seg=20)
     p.glow = 0.0
     p.b("matt", 0, 0.018, 0.0502, 0.09, 0.006, 0.001, "#0c0d0e", n=0)
     p.b("papier", 0, -0.012, 0.055, 0.058, 0.036, 0.0006, "#f2f0e8", n=0)

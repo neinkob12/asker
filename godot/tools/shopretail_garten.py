@@ -170,8 +170,8 @@ def straeusse():
 def topfpflanze(p, art, x, z, topffarbe, rng, y=0.0):
     r, h = 0.058, 0.10
     c = (x, y, z)
-    p.lathe("terrakotta" if topffarbe == "ton" else "keramik", [(r * 0.70, 0.0), (r * 0.93, h * 0.74), (r * 1.06, h * 0.75), (r * 1.08, h), (r * 0.95, h), (r * 0.92, h * 0.88)], "#b06a44" if topffarbe == "ton" else topffarbe, seg=14, center=c)
-    p.lathe("karton", [(r * 0.93, h * 0.9), (0, h * 0.92)], "#33261b", seg=10, center=c)
+    p.lathe("terrakotta" if topffarbe == "ton" else "keramik", [(r * 0.70, 0.0), (r * 0.93, h * 0.74), (r * 1.06, h * 0.75), (r * 1.08, h), (r * 0.95, h), (r * 0.90, h * 0.86)], "#b06a44" if topffarbe == "ton" else topffarbe, seg=14, center=c)
+    p.lathe("karton", [(r * 0.94, h * 0.86), (r * 0.94, h * 0.9), (0, h * 0.92)], "#33261b", seg=10, center=c)
     p.place(c)
     if art == "veilchen":
         for i in range(10):
@@ -180,6 +180,7 @@ def topfpflanze(p, art, x, z, topffarbe, rng, y=0.0):
         p.place()
         for i in range(7):
             a, q = i * 2.4, 0.012 + 0.010 * (i % 4)
+            p.rod("blatt", (x, y + h * 0.9, z), (x + q * math.cos(a) * 1.4, y + h + 0.045 + 0.008 * (i % 2), z + q * math.sin(a) * 1.4), 0.0018, GRUEN[1], sides=3)
             bluete(p, "margerite", ["#6a4a9a", "#8a5ab0"][i % 2], (x + q * math.cos(a) * 1.4, y + h + 0.045 + 0.008 * (i % 2), z + q * math.sin(a) * 1.4), (0.6 * math.cos(a), 1, 0.6 * math.sin(a)), 0.8)
     elif art == "orchidee":
         for i in range(5):
@@ -216,6 +217,7 @@ def topfpflanze(p, art, x, z, topffarbe, rng, y=0.0):
         f = ["#d8502c", "#e0a030", "#c83a5a"][int(rng.integers(0, 3))]
         for i in range(12):
             a, q = i * 2.4, 0.055 * math.sqrt((i + 0.5) / 12)
+            p.rod("blatt", (0, h * 0.9, 0), (q * math.cos(a), h + 0.093 - 5 * q * q, q * math.sin(a)), 0.0018, GRUEN[1], sides=3)
             p.blob("blatt", (q * math.cos(a), h + 0.095 - 5 * q * q, q * math.sin(a)), (0.015, 0.009, 0.015), mix(f, "#ffffff", 0.14 * (i % 2)), seg=6, rings=3)
     p.place()
 
@@ -237,7 +239,7 @@ def toepfe():
     p = R("tontoepfe", ao=0.08, worn=0.8, grime=0.12)                                  # ineinander gestapelt, einer liegt
     for i in range(5):
         p.lathe("terrakotta", [(0.075, 0.0), (0.10, 0.135), (0.114, 0.137), (0.116, 0.18), (0.103, 0.18), (0.098, 0.155)], ["#b06a44", "#a8623e", "#b87450"][i % 3], seg=18, center=(0, i * 0.052, 0))
-    p.sheet_y("matt", 0.10, 0.35, "#2a1a10", seg=14)
+    p.lathe("matt", [(0.105, 0.345), (0.10, 0.35), (0, 0.35)], "#2a1a10", seg=14)
     p.lathe("terrakotta", [(0, 0.004), (0.050, 0.0), (0.070, 0.09), (0.080, 0.092), (0.082, 0.125), (0.072, 0.125), (0.066, 0.09), (0.046, 0.01), (0, 0.012)], "#b06a44", seg=16, at=(0.17, 0.081, 0.10), turn=dreh(math.pi / 2 - 0.03, 0.8, 0))
     p.solid((0, 0.2, 0), (0.24, 0.4, 0.24))
     out.append(p)
@@ -252,7 +254,7 @@ def laden():
         y, z = 0.62 - i * 0.24, 0.13 + i * 0.25
         for k in range(2):
             p.b("altholz", 0, y - 0.028, z - 0.063 + k * 0.126, w, 0.028, 0.120, ["#8a6a48", "#7d5f40"][(i + k) % 2], bevel=0.004)
-        p.b("altholz", 0, y - 0.105, z + 0.118, w - 0.02, 0.075, 0.018, "#6f5438", bevel=0.003)
+        p.b("altholz", 0, y - 0.105, z + 0.114, w - 0.02, 0.079, 0.018, "#6f5438", bevel=0.003)
         p.marks["stufe%d" % i] = (0, y, z)
     for s in (-1, 1):
         x = s * (w / 2 - 0.04)
@@ -304,14 +306,14 @@ def laden():
     for i, c in enumerate(("#a83040", "#e6dcc4", "#4a6a54", "#d8a0ac", "#c9a052", "#3a4a6a")):
         x = -0.185 + i * 0.074
         for q in (-1, 1):
-            p.lathe("karton", [(0.056, 0), (0.056, 0.002), (0.008, 0.002)], "#e8e0d0", at=(x + q * 0.026, 0.135, 0), turn=rot(0, 0, -90 * q), seg=16)
+            p.lathe("karton", [(0.056, 0), (0.056, 0.002), (0.006, 0.002)], "#e8e0d0", at=(x + q * 0.026, 0.135, 0), turn=rot(0, 0, -90 * q), seg=16)
         p.lathe("stoff_fein", [(0.046 - 0.004 * (i % 3), -0.025), (0.046 - 0.004 * (i % 3), 0.025)], c, at=(x, 0.135, 0), turn=rot(0, 0, 90), seg=16)
         p.box("stoff_fein", (x, 0.09, 0.046 - 0.004 * (i % 3)), (0.040, 0.10, 0.0012), c, bevel=0)
     out.append(p)
     p = R("papierabroller", worn=0.6, ao=0.06, grime=0.05)                              # Packpapier an Abreißkante, 0,6 m
     for s in (-1, 1):
         p.b("eisen", s * 0.32, 0, 0, 0.010, 0.17, 0.14, "#2a2b2d", bevel=0.002)
-    p.lathe("karton", [(0.0, -0.30), (0.062, -0.30), (0.062, 0.30), (0, 0.30)], "#c9a884", at=(0, 0.095, 0), turn=rot(0, 0, 90), seg=22)
+    p.lathe("karton", [(0.0, -0.318), (0.012, -0.318), (0.012, -0.30), (0.062, -0.30), (0.062, 0.30), (0.012, 0.30), (0.012, 0.318), (0, 0.318)], "#c9a884", at=(0, 0.095, 0), turn=rot(0, 0, 90), seg=22)
     p.b("eisen", 0, 0.018, 0.078, 0.63, 0.006, 0.020, "#2a2b2d", bevel=0.001)
     p.box("karton", (0, 0.024, 0.15), (0.595, 0.0012, 0.17), "#c9a884", bevel=0)
     p.box("karton", (0, 0.045, 0.064), (0.595, 0.055, 0.0012), "#c9a884", bevel=0)

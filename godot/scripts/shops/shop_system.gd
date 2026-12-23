@@ -427,7 +427,8 @@ func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	room.add_child(clerk)
-	clerk.setup(clerk_seed(p), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
+	var kind := ShopKinds.interior(p.data, p.kind_def)
+	clerk.setup(clerk_seed(p), ClerkLook.outfit(kind, p.shop_id, Color(String(p.kind_def["sign"]["bg"]))), "dealer")     # Auftrag 64: Kleidung je Laden, Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)
@@ -443,6 +444,7 @@ func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	clerk.begin_act("idle")
 	clerk.act_time = 1.0e9                  # der Verkäufer bleibt bei „stehen und schauen“ (kein Rauchen im Laden)
 	p.clerk = clerk
+	ClerkWork.attach(clerk, kind, info)     # Auftrag 64: Handgriffe hinter der Theke
 
 
 func make_shelves(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
