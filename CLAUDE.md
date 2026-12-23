@@ -617,6 +617,11 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 65, Session E „Bahn und Straßendinge“ (23.12.2026, `godot/docs/hindernisse.md` „Kaputt“, `zweiraeder.md` „Handbremse“, `bahn.md`): Leichte Dinge halten nie ein Auto auf, sie werden zu Wracks und
+überrollt (`scripts/obstacles/run_over.gd`), Masten bekommen Delle, Knick oder Abriss mit Stumpf und Kabeln (`poles.gd`). **Neue Arten sind nur Daten** (`BREAK`, `FLAT`, `SPILL` in `obstacles_balance.gd`), danach
+`check_run_over`. Unter Jolt reicht eine passende Maske: Ein leichter Körper mit Maske 4 stößt das Auto, auch wenn dessen Maske ihn nicht kennt. Leertaste auf dem Zweirad = Hinterradbremse mit Drift und Burnout (`riders/bike_drift.gd`,
+`skid_fx.gd`, Prüfung `check_drift`); die Fahrtrichtung ist `TwoWheeler.travel_dir()`, nicht die Nase. Innenraum von Bahn und Bus aus gemeinsamen Teilen, Prüfung `check_transit_inside`.
+Bilder ohne Stadt: `shot_wreck.gd`, `film_drift.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 
