@@ -13,6 +13,7 @@ Alles selbst synthetisiert (numpy), feste Samen je Klang. Danach einmal `godot -
   buzz_0..2     Kabel am Stumpf: kurzer Funken
   crunch_0..2   Roller oder Rad unter dem Auto: Kunststoff und Rohr brechen
   scrape_0..1   Metall schrammt über Asphalt
+  skid_loop     Reifen quietscht (Handbremse der Zweiräder, `SkidFx`): Schleife ohne Naht
 """
 import os
 
@@ -108,8 +109,26 @@ def scrape(i):
     return x + 0.25 * np.sin(2 * np.pi * (1500 + 180 * i) * t) * np.clip(wob, 0, 1.5) * env(t, 0.03, 0.2)
 
 
+def skid_loop():
+    """Gummi auf Asphalt: raues Rauschen und ein paar eng verstimmte, flatternde Töne. Alles aus ganzen Schwingungen, damit die Schleife schließt."""
+    sec = 1.6
+    r, t = rng_for("skid"), tvec(sec)
+    n = len(t)
+    f = np.fft.rfftfreq(n, t[1])
+    shape = np.exp(-((f - 1050) / 420) ** 2) + 0.35 * np.exp(-((f - 2300) / 700) ** 2) + 0.25 * (f > 200) * (f < 5200)
+    x = np.fft.irfft(shape * np.exp(1j * r.uniform(0, 6.28, len(f))), n)
+    x /= np.abs(x).max()
+    for hz, amp, wob, depth in ((880, 0.34, 9, 1.6), (911, 0.28, 13, 1.2), (1325, 0.16, 7, 2.0), (1790, 0.09, 17, 1.0)):
+        k = round(hz * sec) / sec
+        w = round(wob * sec) / sec
+        x += amp * np.sin(2 * np.pi * k * t + depth * np.sin(2 * np.pi * w * t + r.uniform(0, 6.28)))
+    flutter = 1 + 0.18 * np.sin(2 * np.pi * round(23 * sec) / sec * t)
+    return x * flutter
+
+
 if __name__ == "__main__":
     for fn, n, db in ((snap, 2, -2), (creak, 2, -5), (clang, 3, -4), (dent, 2, -5), (glass, 2, -5), (buzz, 3, -8), (crunch, 3, -3), (scrape, 2, -9)):
         for i in range(n):
             write_wav("%s_%d" % (fn.__name__, i), normalize(fade_out(fn(i)), db))
+    write_wav("skid_loop", normalize(skid_loop(), -6))
     print("fertig:", base.OUT)

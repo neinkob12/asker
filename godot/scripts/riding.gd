@@ -41,6 +41,7 @@ var _blend_from := Vector3.ZERO
 var _hum: AudioStreamPlayer
 var _hum_kind := ""
 var _wheeler_root: Node3D
+var skid: SkidFx                         # Bremsspur, Reifenrauch, Quietschen
 
 
 func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Node) -> void:
@@ -60,6 +61,9 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 	cam.near = 0.08
 	cam.far = 900.0
 	_rig.add_child(cam)
+	skid = SkidFx.new()
+	skid.name = "Bremsspuren"
+	add_child(skid)
 	_spawn_from_world()
 	# Gänge des Fahrrads (riders2): Mausrad, Bild hoch/runter oder C/X
 	if RidersBalance.GEARS_ON:
@@ -430,11 +434,11 @@ func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
 	if mounted != w:
 		return
 	if collider is Node and (collider as Node).is_in_group("pedestrians") and collider.has_method("take_hit"):
-		var dir := -w.global_transform.basis.z
+		var dir := w.travel_dir()
 		dir.y = 0.2
 		collider.take_hit(dir.normalized(), clampf(w.speed * 1.8, 6.0, 45.0) if w.kind == "motorbike" else 6.0, w.global_position)
 	var side := 1.0 if w.lean >= 0.0 else -1.0
-	var run := -w.global_transform.basis.z * w.speed * 0.6          # das Rad rutscht noch ein Stück (Auftrag 55)
+	var run := w.travel_dir() * w.speed * 0.6          # das Rad rutscht noch ein Stück (Auftrag 55)
 	dismount(STAND_UP_TIME)
 	w.tip_over(side)
 	w.skid(run)
@@ -481,7 +485,10 @@ func _physics_process(delta: float) -> void:
 		w.input_throttle = 0.0 if blocked else Input.get_axis("move_back", "move_forward")
 		w.input_steer = 0.0 if blocked else Input.get_axis("move_right", "move_left")
 		w.input_boost = (not blocked) and Input.is_action_pressed("sprint")
+		w.input_hand = (not blocked) and Input.is_action_pressed("jump")
 		w.step(delta)
+		if skid != null:
+			skid.follow(w if mounted == w else null, delta, Sfx.enabled)
 		if mounted == w:
 			player.global_position = w.global_position        # Spielstand, Streife und Kunden sehen den Spieler am Fahrzeug
 			player.rotation.y = w.rotation.y
@@ -490,6 +497,8 @@ func _physics_process(delta: float) -> void:
 			_update_squeal(w, delta)
 		hint = ""
 		return
+	if skid != null:
+		skid.follow(null, delta, Sfx.enabled)
 	# zu Fuß: in der Nähe eines Zweirads den Hinweis zeigen (nur, wenn nichts anderes anvisiert ist)
 	hint = ""
 	if player != null and player.active and player.can_act() and player.focus_target == null and not main.menus.is_open():
@@ -649,7 +658,8 @@ func _place_camera(delta: float) -> void:
 	_orbit_idle += delta
 	if _orbit_idle > 1.5:
 		_cam_orbit = _cam_orbit.lerp(Vector2.ZERO, clampf(delta * 2.5, 0.0, 1.0))
-	_cam_yaw = lerp_angle(_cam_yaw, w.rotation.y, clampf(delta * (4.0 if w.speed > 0.5 else 1.2), 0.0, 1.0))
+	# Im Drift sieht die Kamera eher dorthin, wohin es geht: Man sieht die Maschine quer stehen und weiß trotzdem, wo man landet
+	_cam_yaw = lerp_angle(_cam_yaw, w.rotation.y - w.drift.angle * 0.65, clampf(delta * (4.0 if w.speed > 0.5 else 1.2), 0.0, 1.0))
 	var yaw := _cam_yaw + _cam_orbit.x
 	var pitch := 0.2 + _cam_orbit.y
 	var target := w.global_position + Vector3(0, CAM_HEIGHT, 0)
@@ -711,6 +721,8 @@ func _update_hum(w: TwoWheeler) -> void:
 			low = top
 		_hum.pitch_scale = lerpf(_hum.pitch_scale, 0.95 + clampf(rpm, 0.0, 1.0) * 1.55, 0.18)
 		_hum.volume_db = lerpf(_hum.volume_db, -21.0 + 5.0 * maxf(w.input_throttle, 0.0) + 3.0 * clampf(rpm, 0.0, 1.0), 0.25)
+		if w.drift.spin > 5.0:                 # durchdrehendes Rad: der Motor dreht hoch
+			_hum.pitch_scale = lerpf(_hum.pitch_scale, 2.5, 0.15)
 	elif w.kind == "scooter":
 		_hum.volume_db = lerpf(-46.0, -24.0, k) if w.speed > 0.05 else -60.0
 		_hum.pitch_scale = 0.7 + k * 1.1

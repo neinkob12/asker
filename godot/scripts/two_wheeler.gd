@@ -93,6 +93,10 @@ var fallen := 0.0                       # 0 steht, 1 liegt auf der Seite (nach e
 var input_throttle := 0.0
 var input_steer := 0.0                  # positiv = links
 var input_boost := false
+var input_hand := false                 # Leertaste: Hinterradbremse (nur der Spieler, `BikeDrift`)
+var drift: BikeDrift
+var _foot_out := Vector2.ZERO           # Fuß raus im Drift, links und rechts (0 .. 1)
+var _foot_rest: Array[Vector3] = []
 var gear := DEFAULT_GEAR                # 1 bis GEARS.size() (nur Fahrrad)
 var back := 0.0                         # Rückwärtstempo (m/s, ≥ 0): S im Stand schiebt das Rad rückwärts aus der Berührung
 var stuck_time := 0.0                   # so lange drückt das Rad schon gegen etwas, ohne voranzukommen (s)
@@ -118,6 +122,7 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	kind = kind_name
 	paint_color = color if color.a > 0.0 else PAINT[kind_name]
 	spec = SPECS[kind_name]
+	drift = BikeDrift.new(kind_name)
 	name = "%s" % spec["title"]
 	add_to_group("twowheelers")
 	collision_layer = 4
@@ -296,6 +301,8 @@ func set_mounted(on: bool) -> void:
 		stand.visible = not on
 	back = 0.0
 	stuck_time = 0.0
+	input_hand = false
+	drift.reset()
 	if rider != null:
 		rider.visible = on
 	if on:
@@ -312,7 +319,8 @@ func set_mounted(on: bool) -> void:
 func step(delta: float) -> void:
 	var max_v: float = gear_max_speed()
 	var thr := input_throttle
-	if thr > 0.0:
+	var hand := input_hand and BikeDrift.ENABLED
+	if thr > 0.0 and not hand:
 		var a: float = spec["boost_accel"] if input_boost else spec["accel"]
 		if has_gears():
 			a *= float(GEARS[gear - 1]["accel"])
@@ -324,10 +332,12 @@ func step(delta: float) -> void:
 		speed = move_toward(speed, 0.0, (float(spec["coast"]) + float(spec["drag"]) * speed * speed) * delta)
 	if thr < 0.0:
 		speed = move_toward(speed, 0.0, float(spec["brake"]) * -thr * delta)
+	if drift.active() or hand:
+		speed = move_toward(speed, 0.0, drift.drag(thr) * delta)
 	speed = maxf(speed, 0.0)
 	# Rückwärts (riders2): S im Stand schiebt das Rad langsam zurück, so kommt man von Pfosten und Wänden los
 	if RidersBalance.UNSTICK_ON:
-		if thr < 0.0 and speed < 0.3:
+		if thr < 0.0 and speed < 0.3 and not hand:
 			back = move_toward(back, RidersBalance.BACK_SPEED, 5.0 * delta)
 		else:
 			back = move_toward(back, 0.0, 8.0 * delta)
@@ -348,14 +358,24 @@ func step(delta: float) -> void:
 				tang = -tang
 			# Drehrichtung: Vorwärts f soll sich zu tang drehen (links = positiv um Y)
 			yaw_rate += pivot * signf(f.cross(tang).y)
-	rotate_y(yaw_rate * delta)
+	# Handbremse: Weg und Blick laufen auseinander (`BikeDrift`)
+	if drift.active() or hand:
+		var was := drift.angle
+		yaw_rate = drift.step(delta, hand, input_steer, thr, speed, yaw_rate) / delta
+		rotate_y(yaw_rate * delta + drift.angle - was)
+		if drift.falls(speed):
+			crashed.emit(speed, null)
+			return
+	else:
+		rotate_y(yaw_rate * delta)
 	# Neigung: Fliehkraft gegen Schwerkraft
 	var tilt_max := float(spec.get("tilt_max", 0.4))
 	var lean_target := clampf(atan(speed * yaw_rate / 9.81) * float(spec.get("tilt", 0.6)), -tilt_max, tilt_max)
+	lean_target = clampf(lean_target + clampf(drift.angle * 1.6, -1.0, 1.0) * float(drift.spec["lean"]), -tilt_max - 0.12, tilt_max + 0.12)
 	lean = lerpf(lean, lean_target, clampf(delta * 6.0, 0.0, 1.0))
 	model.rotation.z = lean
 	# Bewegung
-	var fwd := -global_transform.basis.z
+	var fwd := travel_dir()
 	velocity.x = fwd.x * (speed - back)
 	velocity.z = fwd.z * (speed - back)
 	if not is_on_floor():
@@ -368,7 +388,7 @@ func step(delta: float) -> void:
 	move_and_slide()
 	distance += Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	# Hindernisse bremsen: das echte Tempo nach vorn begrenzt das Fahrtempo
-	var real_fwd := (-global_transform.basis.z).dot(Vector3(get_real_velocity().x, 0, get_real_velocity().z))
+	var real_fwd := travel_dir().dot(Vector3(get_real_velocity().x, 0, get_real_velocity().z))
 	if back > 0.0:
 		back = minf(back, maxf(-real_fwd, 0.0))
 	elif real_fwd < speed:
@@ -396,6 +416,12 @@ func step(delta: float) -> void:
 	_animate(delta)
 
 
+## Wohin es fährt (waagerecht): im Drift nicht dorthin, wohin die Nase zeigt.
+func travel_dir() -> Vector3:
+	var f := -global_transform.basis.z
+	return f.rotated(Vector3.UP, -drift.angle) if drift.angle != 0.0 else f
+
+
 func _try_step(motion: Vector3) -> void:
 	if not is_on_floor() or motion.length() < 0.0005:
 		return
@@ -414,17 +440,42 @@ func _try_step(motion: Vector3) -> void:
 func _animate(delta: float) -> void:
 	var r: float = spec["wheel_r"]
 	if wheel_r != null:
-		wheel_r.rotation.x -= speed / r * delta
+		wheel_r.rotation.x -= (speed / r * (1.0 - drift.hold) + drift.spin) * delta
 	if wheel_f != null:
-		wheel_f.rotation.x -= speed / r * delta
+		wheel_f.rotation.x -= speed / r * cos(drift.angle) * delta
 	if fork != null:
-		fork.basis = Basis(_axis, steer * 0.9)
+		# Im Drift zeigt das Vorderrad dorthin, wohin es geht: der Lenker steht gegen die Kurve
+		var k := clampf(absf(drift.angle) * 4.0, 0.0, 1.0)
+		fork.basis = Basis(_axis, lerpf(steer * 0.9, clampf(-drift.angle * 0.85 + input_steer * 0.08, -0.62, 0.62), k))
+	_animate_foot(delta)
 	if crank != null and gear_development() > 0.0:
 		# Freilauf: rollt das Rad aus (kein Treten), stehen die Pedale; sonst folgt die Kurbel dem Tempo und dem Gang
 		var pedalling := input_throttle > 0.0 or not has_gears()
 		var cadence := TAU * cadence_at(speed) if pedalling else 0.0
 		_crank_angle -= cadence * delta
 		crank.rotation.x = _crank_angle
+
+
+## Fuß raus: Im Drift und beim Burnout geht der Fuß auf der Innenseite von der Raste und streift knapp über den Boden.
+func _animate_foot(delta: float) -> void:
+	if not drift.spec["foot"] or foot_l == null:
+		return
+	if _foot_rest.is_empty():
+		_foot_rest = [foot_l.position, foot_r.position]
+	var a := drift.angle
+	var want := Vector2(smoothstep(0.14, 0.34, a), smoothstep(0.14, 0.34, -a))
+	if drift.burning and speed < 0.8:
+		want = Vector2.ONE                     # im Stand stehen beide Füße am Boden
+	_foot_out = _foot_out.move_toward(want, delta * 4.5)
+	if _foot_out == Vector2.ZERO and foot_l.position == _foot_rest[0] and foot_r.position == _foot_rest[1]:
+		return
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var k := smoothstep(0.0, 1.0, _foot_out.x if i == 0 else _foot_out.y)
+		var lift := 0.02 if drift.burning else 0.05
+		var ground := model.to_local(global_transform * Vector3(side * (0.42 if drift.burning else 0.5), lift, 0.0 if drift.burning else -0.22))
+		var m := foot_l if i == 0 else foot_r
+		m.position = _foot_rest[i].lerp(ground, k) + Vector3(0, 0.08 * sin(k * PI), 0)
 
 
 ## Nach einem Sturz: das Fahrzeug liegt kurz auf der Seite (nur Bild). Liegt es, ist es für den Verkehr ein Hindernis
@@ -540,6 +591,7 @@ func settle() -> void:
 	speed = 0.0
 	steer = 0.0
 	lean = 0.0
+	drift.reset()
 	velocity = Vector3.ZERO
 	move_and_collide(Vector3(0, -0.6, 0))
 	if fork != null:

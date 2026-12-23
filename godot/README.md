@@ -17,7 +17,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 |---|---|
 | W A S D, Maus | Gehen, Umsehen (die Maus wird eingefangen) |
 | Shift | Rennen |
-| Leertaste | Springen, vor einem Hindernis klettern (im Auto: Handbremse) |
+| Leertaste | Springen, vor einem Hindernis klettern (im Auto: Handbremse; auf dem Zweirad: Hinterrad blockieren, driften; im Stand mit W: Burnout) |
 | Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
 | Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
 | Q, R | Waffe ziehen und wegstecken, nachladen (die Waffen gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
