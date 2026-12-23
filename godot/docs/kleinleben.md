@@ -69,7 +69,8 @@ kommt am selben Tag nicht wieder. Geld ist Schwarzgeld. Ereignisse: `find_picked
 Kommt der Spieler (zu Fuß 3,2 m, im Auto 5 m) nah heran, wird aus einem Sack, Karton, einer Dose oder Flasche im Netz ein Körper
 (`PhysProps.PropBody`), höchstens 14 zugleich und nur im Budget von `PhysBudget`. Dosen und Flaschen tritt man im Laufen weg, Säcke
 platzen bei harten Stößen. Weit weg und ruhig wandert das Ding an seiner neuen Stelle zurück ins Netz. Container, Räder und Kästen
-sind fest: ein `StaticBody3D` je Zelle auf der Ebene der beweglichen Dinge (32), also ein Hindernis für Spieler und Autos, nicht für Passanten.
+sind fest: ein `StaticBody3D` je Zelle auf den Ebenen 32 und 128 (Liste `standing` der Zelle). Vor dem Auto des Spielers werden sie zu Körpern, Räder,
+E-Roller und Mopeds kann man klauen, Leute gehen außen herum: `docs/hindernisse.md` (Auftrag 63).
 
 ## Leistung
 

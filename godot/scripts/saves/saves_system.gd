@@ -123,7 +123,7 @@ func capture() -> Dictionary:
 				out["seat_index"] = (out["bikes"] as Array).size()
 			var p := w.global_position
 			(out["bikes"] as Array).append({"kind": w.kind, "pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
-					"yaw": snappedf(w.rotation.y, 0.001), "lies": signf(w.model.rotation.z) if w.fallen > 0.0 else 0.0, "paint": w.paint_color.to_html(false)})
+					"yaw": snappedf(w.rotation.y, 0.001), "lies": signf(w.model.rotation.z) if w.fallen > 0.0 else 0.0, "paint": w.paint_color.to_html(false), "own": w.has_meta("own")})
 	for i in _parked.size():
 		if not is_instance_valid(_parked[i]) or (_parked[i] as Node).is_queued_for_deletion():
 			(out["taken"] as Array).append(i)
@@ -219,6 +219,8 @@ func _make_bike(e: Variant) -> TwoWheeler:
 	var a: Array = e["pos"]
 	var w: TwoWheeler = game.riding._make_wheeler(String(e["kind"]), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), Vector3(float(a[0]), float(a[1]), float(a[2]))),
 			Color.from_string(String(e.get("paint", "")), Color(0, 0, 0, 0)))
+	if bool(e.get("own", false)):
+		w.set_meta("own", true)
 	if float(e.get("lies", 0.0)) != 0.0:
 		w.lay_down(signf(float(e["lies"])))
 	return w
