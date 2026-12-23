@@ -73,7 +73,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var q := side
 	for i in 2:
 		m.put("stuhl_schale", Vector3(q * (-1.15 - i * 0.55), 0.0, 0.32), rng.randf_range(-0.06, 0.06), {"tint": tile.lerp(Color.WHITE, 0.35), "solid": true})
-	m.put("plakat_%02d" % (v * 3), Vector3(q * -1.4, 1.65, 0.0))
+	m.put("plakat_%02d" % (3 + v % 2), Vector3(q * -1.4, 1.65, 0.0))
 	m.put("uhr_0", Vector3(q * -0.15, 2.35, 0.0))
 	m.put("schild_diskret", Vector3(q * 0.75, 1.75, 0.0))
 	m.pop()

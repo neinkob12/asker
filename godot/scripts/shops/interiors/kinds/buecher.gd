@@ -110,7 +110,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("buchreihe_3", Vector3(0.35, 1.95, back + 0.12), 0.0, {"shadow": false})
 	m.put("kreide_buch", Vector3(-0.55, 1.75, back), 0.0, {"scale": 0.8})
 	m.put("uhr_1", Vector3(1.35, 2.05, back))
-	m.put("plakat_%02d" % (4 + v), Vector3(1.85, 1.75, back), 0.0)
+	m.put("plakat_10", Vector3(1.85, 1.75, back), 0.0)
 	m.put("pflanze_haenge", Vector3(right - 0.4, h, -0.9))
 	m.put("pflanze_gummibaum", Vector3(right - 0.3, 0.0, 2.72) if RoomKit.plan.is_empty() else Vector3(right - 0.3, 0.0, 1.55), 0.8, {"scale": 0.8})
 	RetailProps.title(root, m, title, Vector3(0.35, 2.68, back), accent.darkened(0.35).lerp(Color(0.24, 0.12, 0.08), 0.4))
