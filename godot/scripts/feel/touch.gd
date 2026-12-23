@@ -225,7 +225,7 @@ func taxi_targets() -> Array:
 	var out: Array = [{"id": "platz", "name": "Büdchen am Chlodwigplatz", "pos": game.respawn_point}]
 	var home: Variant = game.systems.get("home")
 	if home != null:
-		out.append({"id": "zuhause", "name": "Nach Hause, Elsaßstraße", "pos": home.to_world(Vector3(float(home.home["gate_x"]) - 3.0, 0.0, 2.6))})
+		out.append({"id": "zuhause", "name": "Nach Hause, Elsaßstraße", "pos": home.to_world(Vector3(float(home.home["gate_x"]) - 3.0, 0.0, home.foot_z()))})
 	out.append({"id": "bonner", "name": "Bonner Straße, Süden", "pos": Vector3(27.0, 0.0, 180.0)})
 	out.append({"id": "ubier", "name": "Alteburger Straße", "pos": Vector3(160.0, 0.0, 146.0)})
 	return out

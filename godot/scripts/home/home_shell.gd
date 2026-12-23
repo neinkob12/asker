@@ -3,7 +3,7 @@ extends RefCounted
 ## Sammelt Wände, Böden und Decken mit Mustern (shaders/home_surface.gdshader) in ein Netz: ein Draw Call für die ganze Wohnung.
 ## Dazu Wände mit Öffnungen und die passende Kollision. Auftrag 56, Strang `wohnung`.
 
-enum P { PLASTER, CHECKER, PLANKS, TILES, STONE, SOCKEL, PAVING, CONCRETE }
+enum P { PLASTER, CHECKER, PLANKS, TILES, STONE, SOCKEL, PAVING, CONCRETE, TERRAZZO }
 
 static var _mat: ShaderMaterial
 

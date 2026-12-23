@@ -368,14 +368,14 @@ func part_company() -> void:
 		await secs(0.5)
 		t += 0.5
 	ok(int(c.stats["brought"]) > 0, "Leere Straße: nach %.1f s kommt jemand um die Ecke" % t)
-	pl.global_position = home.to_world(Vector3(-20.0, 0.3, 2.6))
+	pl.global_position = home.to_world(Vector3(-20.0, 0.3, 6.2))
 	pl.rotation.y = home.yaw_to(Vector2(-1.0, 0.0))
 	t = 0.0
 	while c.neighbour == null and t < 12.0:
 		await secs(0.5)
 		t += 0.5
 	var there: Node3D = c.neighbour
-	ok(there != null and there.global_position.distance_to(home.to_world(Vector3(0, 0, 4))) < 9.0, "Im Hof steht jemand aus der Nachbarschaft")
+	ok(there != null and there.global_position.distance_to(home.to_world(Vector3(4, 0, 9))) < 11.0, "Im Hof steht jemand aus der Nachbarschaft")
 	ok(main.peds.peds.size() + main.peds.pool.size() == before, "Es sind nicht mehr Figuren geworden (%d)" % before)
 	if there == null:
 		return

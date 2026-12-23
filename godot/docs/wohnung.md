@@ -1,7 +1,9 @@
 # Die eigene Wohnung (Auftrag 56, Strang `wohnung`)
 
-Der Spieler hat von Anfang an eine Wohnung in der Elsaßstraße: großes silbernes Tor, Hinterhof, Haustür links, im Flur rechts die
-unterste Wohnung mit Zimmer, kleiner Küche und winzigem Bad. Man läuft hinein, es gibt kein Ladebild und keinen Teleport.
+Der Spieler hat von Anfang an eine Wohnung in der Elsaßstraße: Altbau mit Erker und Laden an der Straße, blaues Tor, gelbe Durchfahrt,
+Hinterhof zwischen Ziegelhäusern, Treppenhaus hinten links, darin im Erdgeschoss rechts die Wohnung (Zimmer, Küche, Bad). Seit dem 23.12.2026
+ist der ganze Block nach einem Video des Spielers gebaut. Man läuft hinein, es gibt kein Ladebild und keinen Teleport. Das Video ist nur
+Vorlage: Personen, Namen, Nummern und Ladenname daraus stehen nirgends, der Laden im Vorderhaus ist erfunden.
 Die Hausnummer ist erfunden und steht nur in `HomeBalance.HOUSE_NUMBER`.
 
 ## Dateien
@@ -10,7 +12,8 @@ Die Hausnummer ist erfunden und steht nur in `HomeBalance.HOUSE_NUMBER`.
 | --- | --- |
 | `scripts/home/home_system.gd` | System `home`: Laden nach Bedarf, Türen und Tor, alles Benutzbare, Schlafen, Spielstart, Autos im Hof, Spielstand, Testmenü |
 | `scripts/home/home_balance.gd` | alle Stellwerte (Maße, Abstände, Schlaf, Kleidung, Lager) |
-| `scripts/home/home_builder.gd` | Tor, Mauer, Hofteile (`outside`, steht immer), Hülle der Räume (`shell`, `trim`, `windows`) |
+| `scripts/home/home_builder.gd` | Tor, Körper und Türen (`outside`, steht immer), Hülle der Räume (`shell`, `trim`, `windows`) |
+| `scripts/home/home_block.gd`, `shaders/home_block.gdshader`, `data/home_block.bin` | der Häuserblock (Vorderhaus, Hof, Räder, Garagen), gebaut mit `tools/build_home_block.py` |
 | `scripts/home/home_rooms.gd` | Einrichtung; `SPOTS` = benutzbare Dinge mit Größe und Ort |
 | `scripts/home/home_shell.gd`, `shaders/home_surface.gdshader` | Wände, Böden, Decken mit Mustern (Schachbrett, Dielen, Fliesen, Ölsockel, Pflaster) in einem Netz |
 | `scripts/home/home_door.gd`, `home_spot.gd` | Drehtür, benutzbares Ding |
@@ -18,20 +21,27 @@ Die Hausnummer ist erfunden und steht nur in `HomeBalance.HOUSE_NUMBER`.
 | `scripts/home/home_pc.gd`, `home_audio.gd` | Computer-Fenster, Klänge |
 | `tools/home_yard.py` | der Teil im Weltbau: Baulücke, Einfahrt, Öffnungen in der Hofwand |
 | `tools/build_home_audio.py` | baut die Klänge in `assets/audio/home` |
-| `tools/check_home.gd`, `perf_home.gd`, `shot_home.gd` | Prüfung, Messung, Bilder |
+| `tools/check_home.gd`, `perf_home.gd`, `shot_home.gd` | Prüfung (`--nur=weg,tuer,auto,…`), Messung, Bilder im Spiel |
+| `tools/shot_block.gd` | Bilder von Block und Wohnung ohne Stadt (schnell) |
 
 ## Maße
 
 Alles rechnet in **lokalen Metern** des Hauses: Ursprung an der Hofecke, x am Haus entlang vom Tor weg, z in den Hof (Haus bei z < 0).
-Die Lage schreibt `home_yard.clear` als `placement["home"]`. Das Tor liegt bei x −16,6, die Öffnung ist 5,1 m breit (Flügel 1,5 m und
-3,6 m), bis zur Haustür läuft man rund 16 m. Räume und Öffnungen stehen in `home_balance.gd` und `home_yard.OPENINGS` und müssen
+Die Lage schreibt `home_yard.clear` als `placement["home"]`. Das Tor liegt bei x −16,85, die Durchfahrt reicht bis x −5,6, der Hof bis
+x 21, die Haustür liegt bei x 19,25; vom Tor läuft man rund 36 m. Räume stehen in `home_balance.gd`, Öffnungen in `home_yard.OPENINGS`, beides muss
 zueinander passen.
+
+**Grundriss der Wohnung:** Wohnungstür → Zimmer (Fenster zum Hof), in der Wand gegenüber den Fenstern die Tür zur Küche. Küchentür und
+Badtür liegen sich **parallel gegenüber** (Angabe des Spielers): links die Zeile, rechts Kühlschrank, Fenster und Tisch, geradeaus das Bad.
+Küche und Bad sind in eigenen Maßen gezeichnet und um 90° gedreht eingesetzt (`HomeRooms.at_kitchen`). Zwischen offener Tür, Tisch und
+Zeile bleiben überall mindestens 80 cm frei, sonst bleibt der Spieler (68 cm breit) hängen; `check_home --nur=weg` läuft alles ab.
 
 ## Weltbau
 
-`build_world.py` rechnet weiter alle Häuser (gleiche Würfe, gleiche Nummern) und lässt die zwei Hausteile der Baulücke erst beim Schreiben weg
-(`home_yard.is_removed`; ihr Eintrag in `footprints` ist leer). Die Hofwand des Hauses wird im Erdgeschoss in Stücken um echte Öffnungen
-gebaut (`wall_pieces`). `clear` räumt Einfahrt und Hof (Autos, Bäume, Kleinkram, Türen), am Bordstein entsteht eine Absenkung. Nach
+`build_world.py` rechnet weiter alle Häuser (gleiche Würfe, gleiche Nummern) und lässt die Hausteile aus `home_yard.BLOCK` erst beim Schreiben weg
+(`home_yard.is_removed`, auch für `build_facades.py`); ihr Grundriss für Kollision und Karte wird um Durchfahrt, Hof und Wohnung beschnitten
+(`footprint`). **Fehlt ein Hausteil in `BLOCK`, steht im Hof eine unsichtbare Wand.** `clear` räumt Einfahrt, Hof und die alte Front (Autos, Bäume,
+Türen, Schilder), am Bordstein entsteht eine Absenkung. Kleinkram und Kritzeleien hält `FindsGround.closed` aus Einfahrt und Hof heraus. Nach
 Änderungen gilt die Reihenfolge aus `karte.md`.
 
 ## Türen und Tor
@@ -72,7 +82,7 @@ Hinein: `game_ready`, `player_bloody`, `wanted_level`, `cheats_collect`. Abschni
 
 ## Leistung
 
-Weit weg stehen nur Tor, Mauer, Hofteile und drei Türen. Ab `BUILD_DIST` füllt ein Thread die Zahlenlisten der Räume, danach entsteht je Bild ein
+Weit weg stehen nur Block, Tor und drei Türen. Ab `BUILD_DIST` füllt ein Thread die Zahlenlisten der Räume, danach entsteht je Bild ein
 Netz. Die Räume sind nur nahe sichtbar, Lampen brennen erst ab `LIGHT_DIST`, zwei davon werfen Schatten (Zimmer, Küche). Gemessen mit
 `tools/perf_home.gd`:
 
@@ -82,7 +92,7 @@ Netz. Die Räume sind nur nahe sichtbar, Lampen brennen erst ab `LIGHT_DIST`, zw
 | Anmarsch, Räume entstehen | 0,04 ms | 1,1 ms |
 | im Zimmer | 0,03 ms | 0,4 ms |
 
-Räume: 30 Netze, rund 9600 Dreiecke; draußen 6 Netze. Das ist die Rechenzeit des Systems ohne Grafikkarte, gemessen auf einem Rechner,
+Der Block hat rund 102 000 Dreiecke in drei Netzen. Das ist die Rechenzeit des Systems ohne Grafikkarte, gemessen auf einem Rechner,
 auf dem andere Läufe mitliefen.
 
 ## Grenzen

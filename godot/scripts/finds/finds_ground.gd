@@ -16,6 +16,7 @@ var curbs := {}                          # Zelle -> Array von [Ort (Vector3, Kan
 var walls := {}                          # Zelle -> Array von [Ort am Boden, Normale nach außen, Kante-Nr, Lauf entlang]
 var curb_near := {}                      # 4-m-Fach -> true (Bordstein in der Nähe)
 var edges: Array = []                    # Hauskanten: [Anfang, Richtung, Länge, Normale, belegte Strecken]
+var _home := PackedVector2Array()       # Einfahrt und Hof der eigenen Wohnung
 var solids := {}                         # 8-m-Fach -> Array von PackedVector2Array (Grundrisse)
 var taken := {}                          # 2-m-Fach -> Array von [x, z, Radius]
 var doors := {}                          # 8-m-Fach -> Array von Vector2
@@ -158,6 +159,7 @@ static func _poly(flat: Array) -> PackedVector2Array:
 
 
 func _index_solids() -> void:
+	_index_home()
 	for f in placement.get("footprints", []):
 		var p := _poly(f)
 		if p.size() >= 3:
@@ -179,6 +181,25 @@ func inside(x: float, z: float) -> bool:
 		if Geometry2D.is_point_in_polygon(p, poly):
 			return true
 	return false
+
+
+## Wie `inside`, dazu Einfahrt, Durchfahrt und Hof der eigenen Wohnung: Dort legt der Plan nichts hin (sonst steht ein Rad im Weg des Autos), auch keine Kritzeleien an die Wände.
+func closed(x: float, z: float) -> bool:
+	return _home.size() >= 3 and Geometry2D.is_point_in_polygon(Vector2(x, z), _home) or inside(x, z)
+
+
+## Hof und Einfahrt in Karten-Lage; `ax` ist die Achse am Haus entlang, z läuft vom Haus in den Hof (tools/home_yard.py).
+func _index_home() -> void:
+	var h: Dictionary = placement.get("home", {})
+	if h.is_empty():
+		return
+	var o := Vector2(float(h["x"]), float(h["y"]))
+	var ax := Vector2(float(h["ax"][0]), float(h["ax"][1]))
+	var az := Vector2(ax.y, -ax.x)
+	var x1 := float(h["garage"][1])
+	for c: Vector2 in [Vector2(-21.5, 4.4), Vector2(-17.9, 4.4), Vector2(-17.9, 0.0), Vector2(x1, 0.0), Vector2(x1, float(h["lot"][1])), Vector2(-5.6, float(h["lot"][1])), Vector2(-5.6, 9.2), Vector2(-21.5, 9.2)]:
+		var q := o + ax * c.x + az * c.y
+		_home.append(Vector2(q.x, -q.y))
 
 
 func take(x: float, z: float, r: float) -> void:
@@ -387,7 +408,7 @@ func _find_walls() -> void:
 				if absf(p.x) > bounds - 2.0 or absf(p.y) > bounds - 2.0 or not near_curb(p.x, p.y, 2):
 					continue
 				var o := p + n * 0.35
-				if inside(o.x, o.y) or inside(p.x + n.x * 1.1, p.y + n.y * 1.1):
+				if closed(o.x, o.y) or inside(p.x + n.x * 1.1, p.y + n.y * 1.1):
 					continue
 				var g := ground(o.x, o.y)
 				if g[1] != "sidewalk" and g[1] != "plaza":

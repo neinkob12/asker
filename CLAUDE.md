@@ -617,6 +617,9 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Startzuhause neu (Godot, 23.12.2026, `godot/docs/wohnung.md`): Der ganze Häuserblock mit Vorderhaus, Durchfahrt, Hof, Treppenhaus und Wohnung ist nach einem Video des Spielers gebaut
+(`tools/build_home_block.py` → `data/home_block.bin`, Einrichtung `home_rooms.gd`, Grundriss `home_balance.gd`; Küchentür und Badtür liegen sich parallel gegenüber). Hausnummer und Laden sind erfunden,
+aus dem Video steht nichts Persönliches im Repo. Hausteile des Blocks stehen in `home_yard.BLOCK`: Fehlt dort einer, steht im Hof eine unsichtbare Wand. Schnelle Bilder ohne Stadt mit `shot_block.gd`.
 
 ## Architektur in Kürze
 

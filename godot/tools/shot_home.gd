@@ -5,26 +5,34 @@ extends SceneTree
 ## Je Bild: [Name, Ort lokal, Blickziel lokal, Uhrzeit, Zustand]; Zustand: "auf" (Tor offen), "auto" (Wagen im Hof), "pc", "dunkel".
 
 const SHOTS := [
-	["tor", Vector3(-22.0, 0.14, 0.5), Vector3(-16.6, 1.4, 4.2), 13.0, ""],
-	["tor_nah", Vector3(-18.8, 0.14, 2.2), Vector3(-16.6, 1.5, 2.6), 16.0, ""],
-	["tor_auf", Vector3(-21.0, 0.14, 4.4), Vector3(-10.0, 1.2, 4.4), 13.0, "auf"],
-	["hof_tag", Vector3(-13.5, 0.14, 4.2), Vector3(3.0, 1.2, 2.2), 13.0, "auto"],
-	["hof_tonnen", Vector3(-5.0, 0.14, 3.6), Vector3(-10.0, 0.8, 8.4), 13.0, ""],
-	["hof_hinten", Vector3(-1.0, 0.14, 4.6), Vector3(8.0, 1.0, 0.6), 13.0, ""],
-	["hof_nacht", Vector3(-9.5, 0.14, 4.4), Vector3(4.0, 1.3, 0.5), 23.0, ""],
-	["flur", Vector3(1.75, 0.16, -0.75), Vector3(1.7, 1.2, -4.0), 13.0, "tuer"],
-	["eingang", Vector3(2.75, 0.16, -4.0), Vector3(4.6, 1.2, -3.7), 13.0, ""],
-	["zimmer", Vector3(4.85, 0.16, -3.85), Vector3(8.3, 0.9, -1.8), 13.0, ""],
-	["zimmer_bett", Vector3(5.2, 0.16, -1.0), Vector3(8.3, 0.7, -4.3), 13.0, ""],
-	["zimmer_schrank", Vector3(8.0, 0.16, -3.0), Vector3(5.0, 0.9, -3.4), 13.0, ""],
-	["zimmer_nacht", Vector3(4.85, 0.16, -3.85), Vector3(8.3, 0.9, -1.8), 23.0, ""],
-	["zimmer_dunkel", Vector3(4.85, 0.16, -3.85), Vector3(8.3, 0.9, -1.8), 23.0, "dunkel"],
-	["kueche", Vector3(3.15, 0.16, -3.3), Vector3(3.5, 0.8, -1.6), 13.0, ""],
-	["kueche_rechts", Vector3(2.75, 0.16, -1.75), Vector3(4.2, 0.9, -2.6), 13.0, ""],
-	["bad", Vector3(3.3, 0.16, -1.3), Vector3(2.5, 1.05, -0.55), 13.0, ""],
-	["bad_dusche", Vector3(2.8, 0.16, -0.55), Vector3(4.2, 1.2, -0.75), 13.0, ""],
-	["pc", Vector3(7.3, 0.16, -2.1), Vector3(8.6, 1.0, -2.1), 13.0, "pc"],
-	["bettmenue", Vector3(6.4, 0.16, -3.0), Vector3(8.0, 0.6, -4.1), 13.0, "bett"],
+	["strasse", Vector3(-27.0, 0.14, 1.0), Vector3(-17.0, 5.2, 5.0), 13.0, ""],
+	["tor", Vector3(-22.5, 0.14, 8.6), Vector3(-17.0, 2.4, 4.6), 13.0, ""],
+	["laden", Vector3(-20.6, 0.14, 3.4), Vector3(-17.0, 2.0, 3.6), 13.0, ""],
+	["tor_auf", Vector3(-20.4, 0.14, 6.6), Vector3(-10.0, 1.5, 6.8), 13.0, "auf"],
+	["durchfahrt", Vector3(-14.8, 0.14, 7.0), Vector3(-5.0, 1.5, 6.6), 13.0, ""],
+	["hof_tag", Vector3(-4.8, 0.14, 6.9), Vector3(14.0, 3.4, 5.6), 13.0, ""],
+	["hof_auto", Vector3(1.0, 0.14, 4.4), Vector3(12.0, 1.8, 8.0), 13.0, "auto"],
+	["hof_tonnen", Vector3(2.0, 0.14, 7.0), Vector3(-4.5, 1.3, 12.5), 13.0, ""],
+	["hof_hinten", Vector3(12.0, 0.14, 6.4), Vector3(21.0, 2.6, 4.6), 13.0, ""],
+	["hof_nacht", Vector3(8.0, 0.14, 7.0), Vector3(20.0, 2.2, 2.6), 23.0, ""],
+	["eingang", Vector3(17.6, 0.14, 4.6), Vector3(19.4, 1.6, 0.0), 13.0, "tuer"],
+	["flur", Vector3(19.4, 0.16, -0.75), Vector3(19.6, 1.4, -4.5), 13.0, "tuer"],
+	["wohnungstuer", Vector3(19.0, 0.16, -1.9), Vector3(21.2, 1.3, -1.4), 13.0, ""],
+	["zimmer", Vector3(21.8, 0.16, -1.4), Vector3(24.0, 1.1, 3.6), 13.0, ""],
+	["zimmer_schrank", Vector3(23.4, 0.16, 2.2), Vector3(23.1, 1.4, -2.6), 13.0, ""],
+	["zimmer_nacht", Vector3(21.8, 0.16, -1.4), Vector3(24.0, 1.1, 3.6), 23.0, ""],
+	["zimmer_dunkel", Vector3(21.8, 0.16, -1.4), Vector3(24.0, 1.1, 3.6), 23.0, "dunkel"],
+	["kueche", Vector3(25.35, 0.16, -1.52), Vector3(27.9, 1.1, -0.82), 13.0, ""],
+	["kueche_zeile", Vector3(25.8, 0.16, -1.17), Vector3(27.1, 1.2, -2.62), 13.0, ""],
+	["kueche_bad", Vector3(25.7, 0.16, -1.62), Vector3(28.55, 1.2, -1.22), 13.0, ""],
+	["kueche_fenster", Vector3(27.8, 0.16, -1.92), Vector3(26.2, 1.2, -0.22), 13.0, ""],
+	["kueche_tuer", Vector3(28.1, 0.16, -1.52), Vector3(25.2, 1.3, -1.52), 13.0, ""],
+	["bad_spiegel", Vector3(28.8, 0.16, -1.17), Vector3(30.3, 1.25, -1.22), 13.0, ""],
+	["bad_zurueck", Vector3(29.8, 0.16, -1.22), Vector3(28.7, 1.0, -0.72), 13.0, ""],
+	["bad", Vector3(28.75, 0.16, -1.32), Vector3(30.2, 1.0, -0.52), 13.0, ""],
+	["bad_dusche", Vector3(29.3, 0.16, -0.52), Vector3(29.65, 0.9, -2.52), 13.0, ""],
+	["pc", Vector3(23.6, 0.16, 1.6), Vector3(24.8, 1.0, 2.1), 13.0, "pc"],
+	["bettmenue", Vector3(22.95, 0.16, 3.2), Vector3(24.0, 0.6, 4.4), 13.0, "bett"],
 ]
 
 
@@ -73,7 +81,7 @@ func run() -> void:
 		sys.house_door.set_open(mode == "tuer", true)
 		sys.lights_on["room"] = mode != "dunkel"
 		if mode == "auto" and sys.yard_vehicles().is_empty():
-			main.spawn_vehicle("kombi", Color(0.12, 0.2, 0.35), sys.root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-9.0, 0.14, 6.0)))
+			main.spawn_vehicle("kombi", Color(0.12, 0.2, 0.35), sys.root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.0, 0.14, 8.4)))
 		for i in 5:
 			await physics_frame
 		if mode == "pc":

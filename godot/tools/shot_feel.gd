@@ -6,9 +6,9 @@ extends SceneTree
 ## Eine Station: Ort (x, z), Blickpunkt (x, y, z), Stunde. `home:` heißt: Ort im Plan der Wohnung.
 
 const STATIONS := {
-	"zimmer_morgen": {"home": [5.0, 0.0, -3.9], "look_home": [7.6, 1.0, -2.6], "hour": 8.2},
-	"zimmer_nacht": {"home": [5.0, 0.0, -3.9], "look_home": [7.6, 1.0, -2.6], "hour": 23.5},
-	"hof_nacht": {"home": [-6.0, 0.0, 3.0], "look_home": [2.0, 1.5, 0.0], "hour": 23.5},
+	"zimmer_morgen": {"home": [21.8, 0.0, -1.4], "look_home": [24.0, 1.1, 3.6], "hour": 8.2},
+	"zimmer_nacht": {"home": [21.8, 0.0, -1.4], "look_home": [24.0, 1.1, 3.6], "hour": 23.5},
+	"hof_nacht": {"home": [8.0, 0.0, 7.0], "look_home": [20.0, 2.0, 2.6], "hour": 23.5},
 	"platz_mittag": {"at": [-4.0, 31.0], "look": [-14.0, 3.0, -20.0], "hour": 13.0},
 	"platz_golden": {"at": [-4.0, 31.0], "look": [-60.0, 6.0, 20.0], "hour": 17.4},
 	"platz_abend": {"at": [-4.0, 31.0], "look": [-14.0, 3.0, -20.0], "hour": 19.5},

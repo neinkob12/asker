@@ -18,7 +18,7 @@ func run() -> void:
 		await process_frame
 	var sys: Node = main.systems["home"]
 	sys.set_process(false)
-	for part: Array in [["Stadt (weit weg)", null], ["Anmarsch, Räume entstehen", Vector3(-20.0, 0.3, 2.6)], ["im Zimmer", Vector3(6.0, 0.3, -3.2)]]:
+	for part: Array in [["Stadt (weit weg)", null], ["Anmarsch, Räume entstehen", Vector3(-20.0, 0.3, 6.2)], ["im Zimmer", Vector3(22.8, 0.3, -0.8)]]:
 		if part[1] != null:
 			sys.put_player(part[1], Vector2(1, 0))
 		var sum := 0

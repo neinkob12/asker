@@ -96,8 +96,18 @@ func walk(target: Vector2, reach := 0.3, limit := 9.0) -> bool:
 	Input.action_release("move_forward")
 	await frames(2)
 	if not good:
-		print("         stecken geblieben bei ", sys.to_local(pl.global_position), " auf dem Weg nach ", target)
+		print("         stecken geblieben bei ", sys.to_local(pl.global_position), " auf dem Weg nach ", target, " an ", touching())
 	return good
+
+
+## Was den Spieler gerade berührt (für die Fehlersuche)
+func touching() -> Array:
+	var out := []
+	for i in pl.get_slide_collision_count():
+		var c: KinematicCollision3D = pl.get_slide_collision(i)
+		if absf(c.get_normal().y) < 0.7:
+			out.append("%s (%s)" % [c.get_collider().name if c.get_collider() != null else "?", sys.to_local(c.get_position())])
+	return out
 
 
 ## Schaut auf ein Ding und drückt E darauf (über den Strahl des Spielers).
@@ -122,45 +132,52 @@ func wait_door(door: Node, limit := 8.0) -> void:
 
 func part_walk() -> void:
 	var gx: float = sys.home["gate_x"]
-	sys.put_player(Vector3(gx - 3.0, 0.3, 2.6), Vector2(1, 0))
+	var fz: float = sys.foot_z()
+	sys.put_player(Vector3(gx - 3.0, 0.3, fz), Vector2(1, 0))
 	pl.input_enabled = true
 	await frames(20)
-	await walk(Vector2(gx - 1.2, 2.6))
-	await walk(Vector2(gx + 1.0, 2.6), 0.3, 1.2)
+	await walk(Vector2(gx - 1.2, fz))
+	await walk(Vector2(gx + 1.0, fz), 0.3, 1.2)
 	ok(sys.to_local(pl.global_position).x < gx, "Das geschlossene Tor hält auf")
-	var h := await use(Vector3(gx, 1.2, 2.7))
+	var h := await use(Vector3(gx, 1.2, fz + 0.1))
 	ok(h.contains("Tor öffnen"), "Hinweis am Tor: „%s“" % h)
 	await wait_door(sys.foot)
 	ok(sys.foot.is_open and not sys.wide.is_open, "Nur die Türe im Tor ist offen")
-	ok(await walk(Vector2(gx + 2.0, 2.6)), "Durch die Türe im Tor gelaufen")
+	ok(await walk(Vector2(gx + 2.0, fz + 0.2)), "Durch die Türe im Tor gelaufen")
 	var start: Vector3 = pl.global_position
-	ok(await walk(Vector2(-1.0, 2.4), 0.3, 12.0), "Durch die Einfahrt in den Hof gelaufen")
+	ok(await walk(Vector2(-4.0, 6.6), 0.3, 12.0), "Durch die Einfahrt in den Hof gelaufen")
+	ok(await walk(Vector2(10.0, 6.0), 0.3, 12.0) and await walk(Vector2(18.3, 2.8), 0.3, 9.0), "Quer über den Hof")
 	var n := 0
 	while sys.state != "ready" and n < 400:
 		await physics_frame
 		n += 1
 	ok(sys.state == "ready", "Die Räume sind gebaut (%d Bilder gewartet)" % n)
-	ok(await walk(Vector2(1.62, 0.9)), "Vor der Haustür")
+	ok(await walk(Vector2(19.25, 0.9)), "Vor der Haustür")
 	print("         Weg vom Tor bis zur Haustür: %.1f m" % start.distance_to(pl.global_position))
 	ok(start.distance_to(pl.global_position) >= 10.0, "Man läuft mindestens 10 m durch den Hof")
-	h = await use(Vector3(1.62, 1.2, -0.1))
+	h = await use(sys.B.HOUSE_DOOR_AT)
 	ok(h.contains("Haustür"), "Hinweis an der Haustür: „%s“" % h)
 	await wait_door(sys.house_door)
-	ok(await walk(Vector2(1.65, -1.2)), "In den Flur gelaufen")
-	ok(await walk(Vector2(1.72, -3.7)), "Bis zur Wohnungstür rechts")
-	h = await use(Vector3(2.33, 1.2, -3.67))
+	ok(await walk(Vector2(19.25, -1.4)), "Ins Treppenhaus gelaufen")
+	ok(await walk(Vector2(20.3, -1.58)), "Bis zur Wohnungstür rechts")
+	h = await use(sys.B.FLAT_DOOR_AT)
 	ok(h.contains("Wohnungstür"), "Hinweis an der Wohnungstür: „%s“" % h)
 	await wait_door(sys.flat_door)
-	ok(await walk(Vector2(3.15, -3.7)), "In der Wohnung")
+	ok(await walk(Vector2(22.4, -1.5)), "In der Wohnung")
 	await secs(0.3)
 	ok(sys.inside and EV.count("home_entered") > 0, "Die Wohnung ist betreten (Ereignis home_entered)")
-	ok(await walk(Vector2(3.15, -2.3)), "Küche: beim Reinkommen rechts")
-	ok(await walk(Vector2(3.12, -0.8)), "Bad: geradeaus durch die Küche")
-	ok(await walk(Vector2(3.15, -2.3)) and await walk(Vector2(3.4, -3.75)), "Zurück durch die Küche")
-	ok(await walk(Vector2(5.6, -3.6)), "Ins Zimmer")
-	ok(await walk(Vector2(6.6, -3.0)) and await walk(Vector2(7.3, -2.7)), "Durchs Zimmer bis vor Bett und Schreibtisch")
-	ok(await walk(Vector2(5.9, -3.1)) and await walk(Vector2(5.0, -3.75)) and await walk(Vector2(3.4, -3.7)) and await walk(Vector2(1.75, -3.7)) and await walk(Vector2(1.65, -1.0))
-			and await walk(Vector2(1.62, 1.4)) and await walk(Vector2(-1.0, 2.6)) and await walk(Vector2(gx + 2.0, 2.6), 0.3, 12.0) and await walk(Vector2(gx - 1.5, 2.6)), "Den ganzen Weg zurück auf die Straße")
+	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(22.95, 3.2)), "Durchs Zimmer bis vor Bett und Schreibtisch")
+	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(24.3, -1.55)), "Vor die Küchentür")
+	ok(sys.kitchen_door.is_open, "Sie steht offen wie im Alltag")
+	ok(await walk(Vector2(25.9, -1.55)) and await walk(Vector2(26.6, -1.6)), "Küche: durch die Tür, links die Zeile, rechts das Fenster")
+	ok(await walk(Vector2(27.9, -1.5)), "Geradeaus bis vor die Badtür gegenüber")
+	h = await use(Vector3(28.6, 1.2, -1.1))
+	ok(h.contains("Badtür"), "Hinweis an der Badtür: „%s“" % h)
+	await wait_door(sys.bath_door)
+	ok(await walk(Vector2(29.3, -1.2)), "Im Bad, geradeaus das Waschbecken")
+	ok(await walk(Vector2(27.9, -1.5)) and await walk(Vector2(26.6, -1.6)) and await walk(Vector2(25.9, -1.55)) and await walk(Vector2(24.3, -1.55)), "Zurück durch die Küche")
+	ok(await walk(Vector2(22.4, -1.58)) and await walk(Vector2(20.3, -1.58)) and await walk(Vector2(19.25, -1.2)) and await walk(Vector2(19.25, 1.3)) and await walk(Vector2(18.3, 2.8))
+			and await walk(Vector2(10.0, 6.0), 0.3, 12.0) and await walk(Vector2(-4.0, 6.4), 0.3, 12.0) and await walk(Vector2(gx + 2.0, fz + 0.2), 0.3, 12.0) and await walk(Vector2(gx - 1.5, fz)), "Den ganzen Weg zurück auf die Straße")
 	await secs(0.3)
 	ok(not sys.inside and EV.count("home_left") > 0, "Die Wohnung ist verlassen (Ereignis home_left)")
 
@@ -168,8 +185,8 @@ func part_walk() -> void:
 func part_doors() -> void:
 	sys.build_now()
 	var gx: float = sys.home["gate_x"]
-	for e: Array in [[sys.foot, Vector2(gx, 2.6), Vector2(1, 0)], [sys.wide, Vector2(gx, 5.2), Vector2(1, 0)], [sys.house_door, Vector2(1.62, -0.12), Vector2(0, 1)],
-			[sys.flat_door, Vector2(2.33, -3.67), Vector2(1, 0)], [sys.bath_door, Vector2(3.12, -1.4), Vector2(0, 1)]]:
+	for e: Array in [[sys.foot, Vector2(gx, sys.foot_z()), Vector2(1, 0)], [sys.wide, Vector2(gx, 7.45), Vector2(1, 0)], [sys.house_door, Vector2(19.25, -0.4), Vector2(0, 1)],
+			[sys.flat_door, Vector2(21.36, -1.58), Vector2(1, 0)], [sys.kitchen_door, Vector2(25.18, -1.55), Vector2(1, 0)], [sys.bath_door, Vector2(28.62, -1.24), Vector2(1, 0)]]:
 		var door: Node = e[0]
 		var stuck := 0
 		# An neun Stellen rund um die Tür stehen, sie auf- und zuwerfen, danach wegkommen
@@ -197,7 +214,7 @@ func part_doors() -> void:
 					stuck += 1
 					print("         fest bei ", sys.to_local(p0), " gestellt ", c, " Tür ", door.angle)
 		ok(stuck == 0, "%s klemmt niemanden ein (%d von 9 Stellungen fest)" % [door.title, stuck])
-		sys.put_player(Vector3(-4.0, 0.3, 3.0), Vector2(1, 0))
+		sys.put_player(Vector3(8.0, 0.3, 6.0), Vector2(1, 0))
 		await frames(2)
 		door.set_open(false, true)
 		await frames(3)
@@ -209,7 +226,7 @@ func part_doors() -> void:
 		ok(opened and not door.is_open and not door._shape.disabled, "%s geht ganz auf und wieder zu und ist dann fest" % door.title)
 	# Steht jemand in der Tür, fällt sie nicht zu
 	sys.house_door.set_open(true, true)
-	sys.put_player(Vector3(1.62, 0.2, -0.3), Vector2(0, 1))
+	sys.put_player(Vector3(19.25, 0.2, -0.55), Vector2(0, 1))
 	await frames(5)
 	sys.house_door.set_open(false)
 	await frames(120)
@@ -242,7 +259,7 @@ func part_car() -> void:
 	sys.set_gate(false)
 	await wait_door(sys.wide)
 	for model: String in ["kombi", "van"]:
-		var xf: Transform3D = sys.root.global_transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(gx - 5.6, 0.14, 4.4))
+		var xf: Transform3D = sys.root.global_transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(gx - 5.6, 0.14, 6.8))
 		var v: Node = main.spawn_vehicle(model, Color(0.2, 0.3, 0.5), xf)
 		await frames(50)
 		main.enter_vehicle(v)
@@ -251,15 +268,15 @@ func part_car() -> void:
 		await frames(30)
 		ok(sys.wide.want_open, "%s: Das Tor geht vor dem Auto von selbst auf" % model)
 		await wait_door(sys.wide)
-		var good := await _drive(v, Vector2(gx + 3.0, 4.4), 14.0)
+		var good := await _drive(v, Vector2(gx + 3.0, 6.8), 14.0)
 		if not good:
 			steer_sign = -steer_sign
 			v.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.3, 0))
 			v.linear_velocity = Vector3.ZERO
 			await frames(30)
-			good = await _drive(v, Vector2(gx + 3.0, 4.4), 14.0)
+			good = await _drive(v, Vector2(gx + 3.0, 6.8), 14.0)
 		ok(good, "%s passt durchs Tor" % model)
-		ok(await _drive(v, Vector2(-7.0, 4.2), 14.0), "%s steht im Hof" % model)
+		ok(await _drive(v, Vector2(-7.5, 6.8), 14.0) and await _drive(v, Vector2(2.0, 6.6), 14.0), "%s steht im Hof" % model)
 		v.test_brake = 1.0
 		await frames(90)
 		ok(v.damage - before < 1.0, "%s: ohne Schramme (Schaden %.1f)" % [model, v.damage - before])
@@ -273,7 +290,7 @@ func part_car() -> void:
 			v.queue_free()
 			await frames(3)
 	# Tor fällt nach der Durchfahrt wieder zu
-	sys.put_player(Vector3(8.0, 0.3, 3.0), Vector2(1, 0))
+	sys.put_player(Vector3(18.0, 0.3, 6.0), Vector2(1, 0))
 	await secs(8.0)
 	ok(not sys.wide.want_open, "Das Tor geht nach der Durchfahrt wieder zu")
 
@@ -285,13 +302,13 @@ func part_nav() -> void:
 	var gx: float = sys.home["gate_x"]
 	var street: Vector3 = NavigationServer3D.map_get_closest_point(map, sys.to_world(Vector3(gx - 1.3, 0.14, -14.0)))
 	# Die Karte wird nebenher neu gebaut (async): warten, bis der Hof dazugehört
-	var yard: Vector3 = sys.to_world(Vector3(4.0, 0.16, 3.0))
+	var yard: Vector3 = sys.to_world(Vector3(8.0, 0.16, 6.0))
 	var n := 0
 	while NavigationServer3D.map_get_closest_point(map, yard).distance_to(yard) > 0.5 and n < 1500:
 		await physics_frame
 		n += 1
 	print("         Hof steht nach %d Bildern in der Karte" % n)
-	for e: Array in [["Hof", Vector3(4.0, 0.16, 3.0)], ["Flur", Vector3(1.65, 0.16, -2.0)], ["Zimmer", Vector3(6.4, 0.16, -3.2)], ["Küche", Vector3(3.1, 0.16, -2.2)], ["Bad", Vector3(3.15, 0.16, -0.8)]]:
+	for e: Array in [["Hof", Vector3(8.0, 0.16, 6.0)], ["Treppenhaus", Vector3(19.25, 0.16, -2.0)], ["Zimmer", Vector3(22.7, 0.16, 1.5)], ["Küche", Vector3(27.0, 0.16, -1.6)], ["Bad", Vector3(29.2, 0.16, -1.4)]]:
 		var goal: Vector3 = sys.to_world(e[1])
 		var path := NavigationServer3D.map_get_path(map, street, goal, true)
 		var d := path[path.size() - 1].distance_to(goal) if path.size() > 0 else 99.0
@@ -308,13 +325,13 @@ func part_things() -> void:
 	ok(deal.stashes.has("home"), "Das Versteck ist angemeldet")
 	ok(deal.stash_put("home", sort, 30) == 30 and GS.grams_of(sort) == 10, "30 g ins Versteck gelegt")
 	ok(deal.stash_take("home", sort, 10) == 10, "10 g wieder herausgenommen")
-	sys.put_player(Vector3(5.6, 0.2, -3.6), Vector2(0, -1))
+	sys.put_player(Vector3(23.2, 0.2, -1.3), Vector2(0, -1))
 	await frames(4)
-	var h := await use(Vector3(5.3, 1.2, -4.5))
+	var h := await use(Vector3(23.2, 1.2, -2.1))
 	ok(h.contains("Versteck") and main.menus.is_open(), "Am Schrank öffnet E das Lager („%s“)" % h)
 	main.menus.close()
-	for e: Array in [["Bett", Vector2(7.0, -3.05), Vector3(7.7, 0.6, -4.0)], ["Computer", Vector2(7.35, -2.7), Vector3(8.5, 0.9, -2.2)], ["Klamotten", Vector2(5.7, -2.9), Vector3(5.0, 0.4, -2.1)],
-			["Waffenkiste", Vector2(6.3, -3.5), Vector3(6.5, 0.45, -4.5)]]:
+	for e: Array in [["Bett", Vector2(23.2, 3.0), Vector3(24.0, 0.6, 4.3)], ["Computer", Vector2(23.4, 1.9), Vector3(24.7, 0.95, 2.15)], ["Klamotten", Vector2(22.9, 2.2), Vector3(21.95, 0.25, 2.7)],
+			["Waffenkiste", Vector2(22.4, 3.9), Vector3(21.95, 0.45, 4.95)]]:
 		sys.put_player(Vector3(e[1].x, 0.2, e[1].y), Vector2(1, 0))
 		await frames(4)
 		h = await use(e[2])
@@ -332,9 +349,9 @@ func part_things() -> void:
 	sys.set_music(-1)
 	# Kühlschrank, Pfand, Licht, Waschbecken
 	GS.health = 40.0
-	sys.put_player(Vector3(3.2, 0.2, -2.7), Vector2(1, 0))
+	sys.put_player(Vector3(25.95, 0.2, -1.4), Vector2(0, 1))
 	await frames(4)
-	h = await use(Vector3(4.0, 1.0, -2.74))
+	h = await use(Vector3(25.65, 1.0, -0.65))
 	ok(h.contains("Kühlschrank") and GS.health > 60.0, "Kühlschrank gibt Gesundheit (%d)" % int(GS.health))
 	sys.eat()
 	sys.eat()
@@ -343,14 +360,14 @@ func part_things() -> void:
 	ok(sys.meals_left() == 3, "Am nächsten Tag ist wieder etwas da")
 	var finds: Node = main.systems.get("finds")
 	var n: int = finds.pfand.size()
-	sys.put_player(Vector3(5.9, 0.2, -1.9), Vector2(0, 1))
+	sys.put_player(Vector3(22.7, 0.2, 0.9), Vector2(-1, 0))
 	await frames(4)
-	h = await use(Vector3(5.93, 0.35, -0.4))
+	h = await use(Vector3(21.6, 0.3, 0.62))
 	ok(h.contains("Pfandflasche") and finds.pfand.size() == n + 1, "Pfandflasche eingesammelt („%s“)" % h)
 	ok(not sys.take_bottle(sys.bottles_taken[0]), "Dieselbe Flasche gibt es nicht zweimal")
-	sys.put_player(Vector3(5.3, 0.2, -3.3), Vector2(-1, 0))
+	sys.put_player(Vector3(22.4, 0.2, -0.6), Vector2(-1, 0))
 	await frames(4)
-	h = await use(Vector3(4.51, 1.3, -3.12))
+	h = await use(Vector3(21.42, 1.3, -0.85))
 	if h == "":
 		print("         Blick trifft: ", pl.ray.get_collider(), " von ", sys.to_local(pl.global_position), " Menü: ", main.menus.kind, " Eingabe: ", pl.input_enabled)
 	ok(h.contains("Licht") and not sys.lights_on["room"] and not sys._lights["room"][0].visible, "Lichtschalter macht das Zimmer dunkel („%s“)" % h)
@@ -370,10 +387,10 @@ func part_things() -> void:
 	# Dusche und Kleidung
 	EV.send("player_bloody", {"amount": 1.0})
 	ok(sys.bloody, "Blut an den Klamotten gemerkt")
-	sys.put_player(Vector3(3.2, 0.2, -0.8), Vector2(1, 0))
+	sys.put_player(Vector3(29.4, 0.2, -1.35), Vector2(0, -1))
 	await frames(4)
-	h = await use(Vector3(4.34, 1.3, -0.8))
-	ok(h.contains("Duschen"), "Dusche von der Tür aus erreichbar („%s“)" % h)
+	h = await use(Vector3(29.45, 1.35, -2.8))
+	ok(h.contains("Duschen"), "Dusche vom Waschbecken aus erreichbar („%s“)" % h)
 	await secs(3.4)
 	ok(not sys.bloody and pl.input_enabled and not sys.busy, "Nach der Dusche ist das Blut ab")
 	await sys.change("schwarz")
@@ -393,7 +410,7 @@ func part_sleep() -> void:
 	ok(GS.has_save() and pl.input_enabled, "Gespeichert, die Steuerung ist zurück")
 	await secs(2.8)
 	ok(sys.in_flat(sys.to_local(pl.global_position)) and pl.down_t < 0.05, "Steht neben dem Bett")
-	ok(await walk(Vector2(6.4, -3.0)), "und kann loslaufen")
+	ok(await walk(Vector2(22.8, 1.4)), "und kann loslaufen")
 
 
 func part_wanted() -> void:
@@ -430,7 +447,7 @@ func part_wanted() -> void:
 	main.patrol.chasing = true
 	var cop: Node = main.patrol.officers[0]
 	main.patrol.search_left = 30.0
-	cop.global_position = sys.to_world(Vector3(1.62, 0.2, 0.7))
+	cop.global_position = sys.to_world(Vector3(19.25, 0.2, 0.9))
 	await frames(12)
 	ok(sys.house_door.want_open, "Ein Beamter auf deiner Spur macht sich die Haustür auf")
 	main.patrol.reset()
@@ -446,7 +463,7 @@ func part_save() -> void:
 	for v: Node in sys.yard_vehicles():
 		v.queue_free()
 	await frames(3)
-	main.spawn_vehicle("limousine", Color(0.6, 0.1, 0.1), sys.root.global_transform * Transform3D(Basis(Vector3.UP, 0.4), Vector3(-9.0, 0.14, 4.5)))
+	main.spawn_vehicle("limousine", Color(0.6, 0.1, 0.1), sys.root.global_transform * Transform3D(Basis(Vector3.UP, 0.4), Vector3(8.0, 0.14, 8.0)))
 	await frames(40)
 	var where: Vector3 = sys.to_local(pl.global_position)
 	main.systems["deal"].stash_put("home", String(GS.stock.keys()[0]), 5)
@@ -459,7 +476,7 @@ func part_save() -> void:
 	ok(pl.global_position.y > 0.0 and pl.is_on_floor(), "auf festem Boden (Räume sofort gebaut: %s)" % sys.state)
 	ok(sys.outfit == "regen" and not sys.lights_on["kitchen"] and sys.station == 2 and int(sys.rack["bat"]["wear"]) == 2, "Outfit, Licht, Musik und Waffenkiste sind geblieben")
 	var cars: Array = sys.yard_vehicles()
-	ok(cars.size() == 1 and cars[0].model_name == "limousine" and sys.to_local(cars[0].global_position).distance_to(Vector3(-9.0, 0.3, 4.5)) < 1.0, "Der Wagen steht wieder im Hof (%d)" % cars.size())
+	ok(cars.size() == 1 and cars[0].model_name == "limousine" and sys.to_local(cars[0].global_position).distance_to(Vector3(8.0, 0.3, 8.0)) < 1.0, "Der Wagen steht wieder im Hof (%d)" % cars.size())
 	ok(not main.systems["deal"].stash_items("home").is_empty(), "Die Ware liegt noch im Versteck")
 
 
@@ -471,9 +488,9 @@ func part_start() -> void:
 	ok(absf(GS.hour - 8.0) < 0.2 and pl.down_t > 0.4, "morgens, liegend (%s)" % GS.clock_text())
 	await secs(4.6)
 	ok(pl.input_enabled and pl.down_t < 0.05 and main.hud.fade_rect.color.a < 0.05, "Aufgestanden, Blende weg, Steuerung da")
-	ok(await walk(Vector2(6.4, -3.0)) and await walk(Vector2(5.0, -3.75)) and await walk(Vector2(3.6, -3.75)), "Vom Bett bis zur Wohnungstür")
+	ok(await walk(Vector2(22.9, 1.2)) and await walk(Vector2(22.7, -1.0)) and await walk(Vector2(22.3, -1.58)), "Vom Bett bis zur Wohnungstür")
 	# Aufgeben und Festnahme
-	sys.put_player(Vector3(-30.0, 0.3, 3.0), Vector2(1, 0))
+	sys.put_player(Vector3(-30.0, 0.3, 6.0), Vector2(1, 0))
 	pl.global_position = main.spawn_point
 	await frames(10)
 	GS.hurt(999.0)

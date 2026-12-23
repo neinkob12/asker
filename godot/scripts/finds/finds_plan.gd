@@ -174,7 +174,7 @@ class Sheet:
 
 
 func _free(s: Sheet, x: float, z: float, r: float, big: bool) -> bool:
-	if ground.is_taken(x, z, r) or FindsGround._hits(s.used, x, z, r) or ground.inside(x, z):
+	if ground.is_taken(x, z, r) or FindsGround._hits(s.used, x, z, r) or ground.closed(x, z):
 		return false
 	if ground.track_near(x, z, B.TRACK_CLEAR + r):
 		return false
@@ -193,7 +193,7 @@ func put(s: Sheet, key: String, x: float, z: float, yaw: float, r := 0.06, road 
 	if layer != M.LAYER_DECAL:
 		if not _free(s, x, z, r, big):
 			return false
-	elif ground.track_near(x, z, B.TRACK_CLEAR) or ground.inside(x, z):
+	elif ground.track_near(x, z, B.TRACK_CLEAR) or ground.closed(x, z):
 		return false
 	var g := ground.ground(x, z)
 	var kind: String = g[1]
@@ -858,7 +858,7 @@ func _drop(s: Sheet, kind: String, model: String, cent: int, x: float, z: float,
 	var g := ground.ground(x, z)
 	if float(g[0]) < -1.0 or String(g[1]) in ["asphalt", "marking", "curb", "", "trackbed", "rail", "groove"]:
 		return
-	if ground.is_taken(x, z, 0.02) or FindsGround._hits(s.used, x, z, 0.04) or ground.inside(x, z) or ground.track_near(x, z, B.TRACK_CLEAR):
+	if ground.is_taken(x, z, 0.02) or FindsGround._hits(s.used, x, z, 0.04) or ground.closed(x, z) or ground.track_near(x, z, B.TRACK_CLEAR):
 		return
 	_use(s, x, z, 0.05)
 	s.loot.append({"kind": kind, "model": model, "cent": cent, "pos": Vector3(x, float(g[0]) + 0.004, z), "yaw": yaw})

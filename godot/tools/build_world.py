@@ -570,7 +570,7 @@ def build_ground(data, plaza, bounds):
     ramps = 0
     # Auftrag 56 (`wohnung`): breite Absenkung vor dem Tor zum Hinterhof, nur auf der Torseite (home_yard.py)
     elsass = [(r, ln_) for r, ln_ in road_lines if r.get("name") == "Elsaßstraße"]
-    gate_road = min(elsass, key=lambda e: e[1].distance(Point(home_yard.to_data(home_yard.GATE_X, -4.4))))
+    gate_road = min(elsass, key=lambda e: e[1].distance(Point(home_yard.to_data(home_yard.GATE_X, -6.8))))
     zebra_spots.append((*home_yard.driveway(gate_road[1]), gate_road[0]["width"] / 2 - 0.35, home_yard.DRIVE_HALF))
     for hx_, hy_, vx, vy, half, *drive in zebra_spots:
         for sgn in ((1,) if drive else (-1, 1)):
@@ -1034,22 +1034,9 @@ def build_buildings(data, skip_names, plan_only=False, without=None):
                     street = h.fronts.get(k) if ri == 0 else None
                     fronts_here = cover.get((number, k), []) if ri == 0 else []
                     seed = wall_seed(h.seed, False)
-                    home_wall = home_yard.wall_pieces(p, q, ln) if home_yard.is_house(part) else None
-                    if home_wall is None:
-                        wall_b.add(verts, tri, n3, col=col,
-                                   uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                                   uv2=[(style + seed, round(ln, 3))] * 4)
-                    else:
-                        assert abs(tp - tq) < 1e-6, "Hofwand der Wohnung ist keine Traufwand"
-                        # Hofwand der Wohnung: Erdgeschoss in Stücken um echte Öffnungen (Wandlänge 1 = der Shader malt keine Fenster)
-                        ends = [t for t0, t1, _, _ in home_wall for t in (t0, t1)]
-                        far = (max(ends), ln) if min(ends) < 0.1 else (0.0, min(ends))
-                        full = round(ln, 3)
-                        for t0, t1, h0, h1, wl in [(*w_, 1.0) for w_ in home_wall] + [
-                                (0.0, ln, home_yard.FLOOR_TOP, tp, full), (*far, 0.0, home_yard.FLOOR_TOP, full)]:
-                            a_, b_ = [(p[0] + dx * t / ln, p[1] + dy * t / ln) for t in (t0, t1)]
-                            wall_b.add([world(*a_, h0), world(*b_, h0), world(*b_, h1), world(*a_, h1)], tri, n3, col=col,
-                                       uv=[(t0, h0), (t1, h0), (t1, h1), (t0, h1)], uv2=[(style + seed, wl)] * 4)
+                    wall_b.add(verts, tri, n3, col=col,
+                               uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
+                               uv2=[(style + seed, round(ln, 3))] * 4)
                     # Echte Geometrie nur an freien Außenwänden
                     if ri == 0 and ln >= 1.8 and (street is not None or exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny)):
                         out_g = (nx, -ny)

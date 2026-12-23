@@ -272,8 +272,8 @@ func _count(status: String) -> int:
 
 func _make_bewaffnet() -> void:
 	trade(85, 70, func() -> bool: return hour_in(18.0, 21.0) and GS.dirty > 1500.0 and GS.total_grams() >= 40 and dry(), 400)
-	await place(home.to_world(Vector3(-6.0, 0.2, 2.2)), home.yaw_to(Vector2(-0.8, 0.6)))
-	yard_car("coupe", Color(0.42, 0.03, 0.05), -9.0, 4.4)
+	await place(home.to_world(Vector3(5.0, 0.2, 5.0)), home.yaw_to(Vector2(0.8, 0.6)))
+	yard_car("coupe", Color(0.42, 0.03, 0.05), 9.0, 8.4)
 	give([["pistol", 12, 48], ["shotgun", 6, 18], ["smg", 30, 90], ["bat", -1, 0], ["knife", -1, 0]])
 	outfit("schwarz")
 	store({"Gras": 120, "Hopfengold": 60})
@@ -367,10 +367,10 @@ func _make_boss() -> void:
 		GS.stock[s] = 25
 	for c in ["3", "7", "12", "18", "21"]:
 		GS.regulars[c] = Balance.TRUST_MAX
-	await place(home.to_world(Vector3(6.0, home.B.FLOOR_Y + 0.02, -3.3)), home.yaw_to(Vector2(1, 0.6)))
-	yard_car("coupe", Color(0.75, 0.55, 0.08), -9.0, 4.4)
-	yard_car("suv", Color(0.03, 0.03, 0.035), -3.4, 6.6)
-	yard_car("kompakt", Color(0.1, 0.16, 0.42), -3.4, 3.2)
+	await place(home.to_world(Vector3(22.6, home.B.FLOOR_Y + 0.02, -1.0)), home.yaw_to(Vector2(0.45, 1)))
+	yard_car("coupe", Color(0.75, 0.55, 0.08), 9.0, 8.6)
+	yard_car("suv", Color(0.03, 0.03, 0.035), 3.0, 8.6)
+	yard_car("kompakt", Color(0.1, 0.16, 0.42), 3.0, 4.6)
 	give([["pistol", 12, 96], ["revolver", 6, 36], ["shotgun", 6, 30], ["smg", 30, 180], ["bat", -1, 0], ["knife", -1, 0], ["crowbar", -1, 0], ["knuckles", -1, 0], ["plank", -1, 0]])
 	outfit("trainer")
 	var full := {}

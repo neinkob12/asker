@@ -17,6 +17,7 @@ var foot: HomeDoor                        # Torflügel für Fußgänger
 var wide: HomeDoor                        # breiter Torflügel (öffnet beide)
 var house_door: HomeDoor
 var flat_door: HomeDoor
+var kitchen_door: HomeDoor
 var bath_door: HomeDoor
 var state := "none"                       # none, thread, parts, ready
 var inside := false                       # Spieler ist in der Wohnung
@@ -40,6 +41,7 @@ var station := -1                         # Musik am Computer (−1 = aus)
 var cars: Array = []                      # Autos im Hof (geladen, noch nicht aufgestellt)
 
 var _yard_lights: Array = []
+var _drive_lights: Array = []              # in der Durchfahrt brennt immer Licht
 var _lights := {}                         # Raum -> Array von Lampen
 var _shades := {}                         # Raum -> [Leuchte an, Leuchte aus]
 var _task := -1
@@ -49,7 +51,7 @@ var _tick := 0.0
 var _gate_t := 0.0
 var _gate_auto := false
 var _bottles: Array = []
-var _probe: ReflectionProbe
+var _probes: Array[ReflectionProbe] = []
 var _music: AudioStreamPlayer3D
 var _stack_mesh: MeshInstance3D
 var _drops: CPUParticles3D
@@ -75,6 +77,7 @@ func setup(g: Node) -> void:
 	RoomBatch.material()                    # beim Laden, damit es später im Anmarsch nicht hakt
 	HomeShell.material()
 	_yard_lights = o["lights"]
+	_drive_lights = o["always"]
 	for m: Node in root.find_children("*", "MeshInstance3D", true, false):
 		if (m as MeshInstance3D).visibility_range_end <= 0.0:
 			(m as MeshInstance3D).visibility_range_end = B.OUTSIDE_REACH
@@ -85,7 +88,7 @@ func setup(g: Node) -> void:
 			HomeAudio.play_at(foot, "gate_shut", -5.0))
 	HomeNav.build(root, home, game.peds.region.get_world_3d().navigation_map)
 	_doors = [foot, wide, house_door]
-	Events.send("marker_add", {"id": "home", "pos": to_world(Vector3(float(home["gate_x"]) - 1.2, 0.15, 4.0)), "label": B.MARKER_LABEL, "kind": "home"})
+	Events.send("marker_add", {"id": "home", "pos": to_world(Vector3(float(home["gate_x"]) - 1.2, 0.15, _gate_mid())), "label": B.MARKER_LABEL, "kind": "home"})
 	Events.on("game_ready", _on_game_ready)
 	Events.on("player_bloody", _on_bloody)
 	Events.on("wanted_level", _on_level)
@@ -123,21 +126,35 @@ func yaw_to(dir: Vector2) -> float:
 	return atan2(-d.x, -d.z)
 
 
+func _gate_mid() -> float:
+	return (float(home["gate"][0]) + float(home["gate"][1])) * 0.5
+
+
+## Mitte des Flügels für Fußgänger (z).
+func foot_z() -> float:
+	return float(home["gate"][0]) + 0.09 + HomeBuilder.FOOT_LEAF * 0.5
+
+
 static func in_flat(p: Vector3) -> bool:
-	return p.x > B.HALL_X + 0.1 and p.x < 9.0 and p.z > -5.0 and p.z < -0.2 and p.y > -0.5 and p.y < B.FLAT_H
+	return p.x > B.FLAT_X0 - 0.1 and p.x < B.END_X + 0.2 and p.z > B.KITCHEN_Z0 - 0.1 and p.z < B.ROOM_Z1 + 0.1 and p.y > -0.5 and p.y < B.FLAT_H
 
 
+## Durchfahrt, Hof oder offene Garage.
 func in_lot(p: Vector3) -> bool:
-	return p.x > float(home["gate_x"]) and p.x < 16.6 and p.z > 0.0 and p.z < float(home["lot"][1]) and p.y > -1.0 and p.y < 4.0
+	if p.x < float(home["gate_x"]) or p.y < -1.0 or p.y > 4.0:
+		return false
+	if p.x > B.YARD_END:
+		return p.x < B.PARK_X.y and p.z > B.GARAGE_Z.x and p.z < B.GARAGE_Z.y
+	return p.z > 0.0 and p.z < float(home["lot"][1])
 
 
 ## Aufwachen: neben dem Bett, Blick ins Zimmer.
 func wake_place() -> Vector3:
-	return to_world(Vector3(7.55, B.FLOOR_Y + 0.02, -2.98))
+	return to_world(Vector3(22.95, B.FLOOR_Y + 0.02, 3.2))
 
 
 func wake_yaw() -> float:
-	return yaw_to(Vector2(-0.8, 0.75))
+	return yaw_to(Vector2(0.12, -1.0))
 
 
 ## Beginnt das Spiel hier? Prüfskripte (die Hauptszene hängt dort nicht als `current_scene`) und Bilder starten weiter am Platz.
@@ -166,7 +183,7 @@ func _process(delta: float) -> void:
 	_tick = 0.1
 	var pp: Vector3 = game.player_pos()
 	var p := to_local(pp)
-	var d := Vector2(maxf(absf(p.x - 2.0) - 8.0, 0.0), maxf(absf(p.z) - 4.0, 0.0)).length()
+	var d := flat_dist(p)
 	_stream(d)
 	_tick_lights(d)
 	if d > B.FREE_DIST:
@@ -174,6 +191,11 @@ func _process(delta: float) -> void:
 	_tick_inside(p)
 	_tick_gate(p, 0.1)
 	_tick_officers()
+
+
+## Abstand zu Treppenhaus und Wohnung (0 = drin).
+static func flat_dist(p: Vector3) -> float:
+	return Vector2(maxf(absf(p.x - B.CENTRE.x) - B.HALF.x, 0.0), maxf(absf(p.z - B.CENTRE.y) - B.HALF.y, 0.0)).length()
 
 
 func _stream(d: float) -> void:
@@ -199,14 +221,13 @@ func _fill() -> void:
 	var sh := HomeShell.new()
 	HomeBuilder.shell(sh, home)
 	_made["shell"] = sh
-	for key: String in ["trim", "room", "kitchen", "bath", "entry"]:
+	for key: String in ["trim", "room", "kitchen", "bath"]:
 		var b := RoomBatch.new()
 		match key:
 			"trim": HomeBuilder.trim(b, home)
 			"room": HomeRooms.room(b)
 			"kitchen": HomeRooms.kitchen(b)
 			"bath": HomeRooms.bath(b)
-			"entry": HomeRooms.entry(b)
 		_made[key] = b
 
 
@@ -248,7 +269,6 @@ func _plan_steps() -> void:
 		func() -> void: HomeBuilder.batch_node(_made["room"], rooms, "Zimmer"),
 		func() -> void: HomeBuilder.batch_node(_made["kitchen"], rooms, "Kueche"),
 		func() -> void: HomeBuilder.batch_node(_made["bath"], rooms, "Bad"),
-		func() -> void: HomeBuilder.batch_node(_made["entry"], rooms, "Eingang"),
 		func() -> void:
 			HomeBuilder.windows(rooms, _made["trim"], home)
 			HomeBuilder.batch_node(_made["trim"], rooms, "Leisten"),
@@ -264,6 +284,7 @@ func _plan_steps() -> void:
 func _free_rooms() -> void:
 	_doors = [foot, wide, house_door]
 	flat_door = null
+	kitchen_door = null
 	bath_door = null
 	_lights.clear()
 	_shades.clear()
@@ -271,7 +292,7 @@ func _free_rooms() -> void:
 	_music = null
 	_drops = null
 	_stack_mesh = null
-	_probe = null
+	_probes.clear()
 	rooms.queue_free()
 	rooms = null
 	state = "none"
@@ -280,23 +301,12 @@ func _free_rooms() -> void:
 
 
 func _make_doors() -> void:
-	flat_door = HomeDoor.new()
-	flat_door.name = "Wohnungstuer"
-	flat_door.title = "Wohnungstür"
-	flat_door.position = Vector3(B.FLAT_X0 - 0.03, B.FLOOR_Y + 0.01, -4.09)
-	flat_door.rotation.y = -PI * 0.5
-	rooms.add_child(flat_door)
-	flat_door.build(0.84, 2.0, 1.0, -92.0)
-	HomeBuilder.door_blade(flat_door, Color(0.38, 0.25, 0.16))
-	bath_door = HomeDoor.new()
-	bath_door.name = "Badtuer"
-	bath_door.title = "Tür"
-	bath_door.position = Vector3(2.75, B.FLOOR_Y + 0.01, B.KITCHEN_Z0 + 0.03)
-	rooms.add_child(bath_door)
-	bath_door.build(0.74, 1.97, 1.0, 92.0)               # schwingt in die Küche: im Bad ist kein Platz
-	HomeBuilder.door_blade(bath_door, Color(0.86, 0.84, 0.77))
-	bath_door.set_open(true, true)
-	_doors = [foot, wide, house_door, flat_door, bath_door]
+	var d := HomeBuilder.inner_doors(rooms)
+	flat_door = d["flat"]
+	kitchen_door = d["kitchen"]
+	bath_door = d["bath"]
+	kitchen_door.set_open(true, true)
+	_doors = [foot, wide, house_door, flat_door, kitchen_door, bath_door]
 
 
 func _make_spots() -> void:
@@ -319,49 +329,15 @@ func _make_spots() -> void:
 		HomeSpot.make(rooms, "Spot_" + id, e[0], e[1], table[id][0], table[id][1])
 
 
-func _lamp(pos: Vector3, color: Color, energy: float, reach: float, shadow: bool) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.position = pos
-	l.light_color = color
-	l.light_energy = energy
-	l.omni_range = reach
-	l.shadow_enabled = shadow
-	l.shadow_bias = 0.08
-	l.shadow_normal_bias = 2.0
-	l.visible = false
-	rooms.add_child(l)
-	return l
-
-
 func _make_lights() -> void:
-	var warm := Color(1.0, 0.78, 0.52)
-	_lights = {
-		"room": [_lamp(Vector3(6.6, 2.26, -2.6), warm, 1.35, 6.5, true), _lamp(Vector3(8.62, 1.0, -3.0), Color(1.0, 0.7, 0.4), 0.45, 2.4, false)],
-		"screen": [_lamp(Vector3(8.2, 1.25, -2.1), Color(0.45, 0.6, 1.0), 0.35, 2.2, false)],
-		"kitchen": [_lamp(Vector3(3.3, 2.3, -2.25), Color(1.0, 0.88, 0.7), 0.75, 4.2, true)],
-		"bath": [_lamp(Vector3(3.05, 2.2, -0.75), Color(1.0, 0.92, 0.8), 0.5, 1.9, false)],
-		"entry": [_lamp(Vector3(3.4, 2.2, -4.0), warm, 0.6, 2.2, false)],
-		"hall": [_lamp(Vector3(1.5, 3.1, -2.3), Color(1.0, 0.85, 0.6), 0.9, 4.0, false)],
-	}
+	_lights = HomeRooms.lamps(rooms)
 	for key: String in ["room", "kitchen", "bath"]:
 		_shades[key] = []
 		for on: bool in [true, false]:
 			var b := RoomBatch.new()
 			HomeRooms.shade(b, key, on)
 			_shades[key].append(HomeBuilder.batch_node(b, rooms, "Leuchte_%s_%s" % [key, "an" if on else "aus"], false))
-	# Drinnen gilt nicht das Licht des Himmels: eine Sonde mit eigener, dunkler Grundhelligkeit
-	_probe = ReflectionProbe.new()
-	_probe.size = Vector3(9.0, 4.2, 4.96)
-	_probe.position = Vector3(4.6, 1.95, -2.62)
-	_probe.interior = true
-	_probe.enable_shadows = false
-	_probe.cull_mask = 0
-	_probe.intensity = 0.0
-	_probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	_probe.ambient_color = Color(0.75, 0.72, 0.68)
-	_probe.ambient_color_energy = 0.2
-	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	rooms.add_child(_probe)
+	_probes = HomeRooms.probes(rooms)
 	_tick_lights(0.0)
 
 
@@ -371,6 +347,9 @@ func _tick_lights(d: float) -> void:
 	for l: OmniLight3D in _yard_lights:
 		l.visible = yard_on
 		l.light_energy = 1.5 * smoothstep(0.25, 0.8, night)
+	for l: OmniLight3D in _drive_lights:
+		l.visible = d < B.YARD_LIGHT_DIST
+		l.light_energy = 0.8
 	if _lights.is_empty():
 		return
 	var near := d < B.LIGHT_DIST
@@ -381,8 +360,8 @@ func _tick_lights(d: float) -> void:
 		if _shades.has(key):
 			(_shades[key][0] as Node3D).visible = bool(lights_on.get(key, true))
 			(_shades[key][1] as Node3D).visible = not bool(lights_on.get(key, true))
-	if _probe != null:
-		_probe.ambient_color_energy = lerpf(0.34, 0.13, night)
+	for p in _probes:
+		p.ambient_color_energy = lerpf(0.34, 0.13, night)
 
 
 func switch_light(key: String) -> void:
@@ -446,7 +425,7 @@ func _tick_officers() -> void:
 		if not is_instance_valid(c) or c.dead:
 			continue
 		var q := to_local(c.global_position)
-		if q.x < float(home["gate_x"]) - 3.0 or q.x > 16.0 or q.z < -5.5 or q.z > 10.0:
+		if q.x < float(home["gate_x"]) - 3.0 or q.x > 28.5 or q.z < -6.2 or q.z > 14.0:
 			continue
 		for door in _doors:
 			if door == wide or door.want_open:
@@ -529,7 +508,7 @@ func _on_game_ready(_d: Dictionary) -> void:
 			begin_at_home()
 	_place_cars()
 	var pd := to_local(game.player_pos())
-	if Vector2(pd.x - 4.0, pd.z).length() < B.SHOW_DIST:
+	if flat_dist(pd) < B.SHOW_DIST:
 		build_now()
 
 
@@ -727,7 +706,7 @@ func _water(on: bool) -> void:
 		return
 	if _drops == null:
 		_drops = CPUParticles3D.new()
-		_drops.position = Vector3(4.12, B.FLOOR_Y + 2.03, -0.62)
+		_drops.position = HomeRooms.at_kitchen(Vector3(25.5, B.FLOOR_Y + 1.94, -4.75))
 		_drops.amount = 70
 		_drops.lifetime = 0.55
 		_drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -817,7 +796,7 @@ func set_music(n: int) -> void:
 		return
 	if _music == null:
 		_music = AudioStreamPlayer3D.new()
-		_music.position = Vector3(8.6, 1.1, -2.1)
+		_music.position = Vector3(24.9, 1.1, 2.15)
 		_music.unit_size = 3.0
 		_music.max_distance = 18.0
 		_music.volume_db = -9.0
@@ -963,7 +942,7 @@ func _on_cheats(d: Dictionary) -> void:
 		go_inside()
 		return "Zu Hause")
 	add.call(g, "Vor das Tor", func() -> String:
-		put_player(Vector3(float(home["gate_x"]) - 2.2, 0.16, 4.0), Vector2(1, 0))
+		put_player(Vector3(float(home["gate_x"]) - 2.2, 0.16, _gate_mid()), Vector2(1, 0))
 		return "Vor dem Tor")
 	add.call(g, "Tor auf oder zu", func() -> String:
 		set_gate(not wide.want_open)
@@ -981,7 +960,7 @@ func _on_cheats(d: Dictionary) -> void:
 		_apply_outfit()
 		return "Outfit: %s" % B.OUTFITS[i][1], true)
 	add.call(g, "Auto in den Hof stellen", func() -> String:
-		var xf := root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-9.0, HomeBuilder.GROUND, 4.4))
+		var xf := root.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.0, HomeBuilder.GROUND, 8.4))
 		game.spawn_vehicle("kombi", Color(0.12, 0.2, 0.35), xf)
 		return "Steht im Hof")
 	add.call(g, "Kühlschrank und Pfandflaschen auffüllen", func() -> String:
@@ -991,7 +970,7 @@ func _on_cheats(d: Dictionary) -> void:
 		return "Aufgefüllt", true)
 	var place: Variant = d.get("place")
 	if place is Callable:
-		(place as Callable).call("Wohnung", to_world(Vector3(float(home["gate_x"]) - 2.2, 0.16, 4.0)))
+		(place as Callable).call("Wohnung", to_world(Vector3(float(home["gate_x"]) - 2.2, 0.16, _gate_mid())))
 
 
 func put_player(local: Vector3, dir: Vector2) -> void:
@@ -1007,4 +986,4 @@ func put_player(local: Vector3, dir: Vector2) -> void:
 
 func go_inside() -> void:
 	build_now()
-	put_player(Vector3(6.0, B.FLOOR_Y + 0.02, -3.3), Vector2(1, 0.6))
+	put_player(Vector3(22.6, B.FLOOR_Y + 0.02, -1.0), Vector2(0.45, 1))
