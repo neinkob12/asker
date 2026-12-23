@@ -1695,8 +1695,8 @@ def _buffet(name, top="nussbaum", doors=True, sink=False):
     return p
 
 
-def rueckbuffet():
-    out = [_buffet("rueckbuffet")]
+def cafe_buffet():
+    out = [_buffet("cafe_buffet")]
     p = _buffet("rueckbuffet_offen", doors=False)                # Geschirr und Vorräte in den Fächern
     p.wear = 0.33
     for k in range(3):
@@ -1778,4 +1778,4 @@ def rueckbuffet():
 
 
 BUILD = [brote, broetchen, brezel, croissant, suesses, belegtes_broetchen, torten, koerbe, brotregal, kuchenvitrine, brotschneidemaschine, backofen, tueten,
-         geschirr, siebtraeger, kaffeemuehle, filterkaffee, bohnensack, rueckbuffet]
+         geschirr, siebtraeger, kaffeemuehle, filterkaffee, bohnensack, cafe_buffet]
