@@ -8,7 +8,6 @@ extends RefCounted
 ##   audit.problems                  # alle Funde als Text
 
 const STUCK_SECONDS := 60.0         # so lange darf eine Figur im selben Zwischenzustand bleiben (Spielsekunden)
-const Y_MIN := -3.0                 # tiefer ist unter dem Boden
 const Y_MAX := 90.0                 # höher ist im Himmel
 ## Gruppen mit beweglichen Knoten, deren Lage endlich sein muss.
 const MOVERS := ["pedestrians", "vehicles", "traffic_vehicles", "trams", "twowheelers", "fallen_bikes", "physprops", "officers",
@@ -75,7 +74,7 @@ func _check_pos(label: String, what: String, p: Vector3, key: String, ground := 
 		near = Vector2(d.x, d.z).length() < NEAR_RANGE
 	if not near:
 		return
-	if ground and p.y < Y_MIN:
+	if ground and p.y < WorldDepth.fall_limit(p):        # in der U-Bahn-Station liegt der Boden tiefer
 		report("under:%s:%s" % [what, key], "%s: %s liegt unter dem Boden (y %.1f, x %.0f z %.0f)" % [label, what, p.y, p.x, p.z])
 	elif p.y > Y_MAX:
 		report("sky:%s:%s" % [what, key], "%s: %s ist im Himmel (y %.1f)" % [label, what, p.y])

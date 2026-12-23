@@ -88,6 +88,11 @@ Anteil `TEMPER_FIGHT`: messen, was nach einem Schlag wirklich passiert (100 Leut
 kommt heran, schlägt mit Vorwarnung, trifft und nimmt Leben; Freunde und manche Umstehende mischen sich ein, ein paar legen von sich aus Streit an (anrempeln, pöbeln). Gegen
 Schusswaffen fliehen fast alle. Wer verliert, gibt auf oder läuft weg. Der Spieler kann blocken und ausweichen wie bisher.
 
+## Dazu gefunden beim Zusammenführen (23.12.2026)
+- **Session A:** In der U-Bahn-Station bleibt ab und zu jemand hängen und wird dann freigelassen (`check_underground`, „niemand kommt vom Weg ab“, schwankt).
+- **Session B:** Das Prüfauto fährt durch die Poller vor dem Severinstor (`check_drive`, BOLLARD_ROUTE), sie sollen sperren.
+- **Session E:** Beamte stehen am Einsatzort manchmal in einer Linie (`check_emergency`, schwankt).
+
 ## Zusammenführen
 
 Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Läden zum Reingehen (Auftrag 62, Teil B) kommt danach, auf das Wort des Spielers.
