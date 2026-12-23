@@ -47,10 +47,10 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps2.station(st, Vector3(x0 + 0.32, 0, cz), 0.0, 0.42, 0.46, 0.35, 3, 1.06)
 	m.put("kuchenglocke", Vector3(x0 + 0.82, top, cz + 0.12), rng.randf() * TAU)
 	m.put("siruppflaschen", Vector3(x0 + 0.34, top, cz - 0.24), PI + 0.05)
-	if reg.x - x0 > 1.75:
+	if reg.x - x0 > 2.0:                                       # vor dem Mitarbeiter bleiben 40 cm frei
 		m.put("keksglas", Vector3(x0 + 1.17, top, cz + 0.2), 0.2)
-	m.put("trinkgeldglas", reg + Vector3(-0.33, 0, 0.24), 0.4)
-	m.put("serviettenhalter", Vector3(x0 + 0.92, top, cz - 0.2), 0.3)
+	m.put("trinkgeldglas", reg + Vector3(-0.26, 0, 0.28), 0.4)
+	m.put("serviettenhalter", Vector3(x0 + 0.84, top, cz - 0.22), 0.3)
 	RoomProps2.spot(sp, Vector3(x0 - 0.45, 0, cz), 0.0, 0.42, 0.75)
 	# Rückbuffet: Spüle, Siebträger mit der Arbeitsseite zur Kundschaft, offene Fächer
 	var units := maxi(int((end - left - 0.1) / 1.0), 3)
@@ -89,12 +89,14 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for s: float in [-1.0, 1.0]:
 		m.put("stuhl_holz", table + Vector3(0, 0, s * rng.randf_range(0.5, 0.58)), (0.0 if s < 0.0 else PI) + rng.randf_range(-0.2, 0.2), {"solid": true})
 	sp.append({"pos": table + Vector3(0, 0, -0.55), "yaw": 0.0, "act": "sit"})
+	# Leder je Laden: Cognac, Flaschengrün oder Rostrot (über 1 angegeben, das Modell dunkelt die Farbe mit seinem eigenen Ton ab)
+	var leather: Color = [Color(2.2, 1.25, 0.6), Color(0.72, 1.3, 0.86), Color(2.05, 0.82, 0.55)][rng.randi() % 3]
 	# Sesselecke mit Teppich, Wandbord voller Bücher und Pflanzen
 	var corner := Vector3(side * (w * 0.5 - 0.72), 0, 1.5)
 	m.put("teppich", corner + Vector3(0, 0.001, 0), PI * 0.5, {"shadow": false, "scale": 1.1})
 	_low_table(m, b, corner + Vector3(side * 0.1, 0.009, 0), rng)
-	m.put("sessel", corner + Vector3(side * 0.1, 0.009, -0.84), side * -0.2, {"solid": true, "tint": front.lightened(0.12)})
-	m.put("sessel", corner + Vector3(side * 0.1, 0.009, 0.84), PI + side * 0.2, {"solid": true, "tint": front.lightened(0.12)})
+	m.put("sessel", corner + Vector3(side * 0.1, 0.009, -0.84), side * -0.2, {"solid": true, "tint": leather})
+	m.put("sessel", corner + Vector3(side * 0.1, 0.009, 0.84), PI + side * 0.2, {"solid": true, "tint": leather})
 	sp.append({"pos": corner + Vector3(side * 0.1, 0, 0.82), "yaw": PI, "act": "sit"})
 	_books(m, b, Vector3(side * (w * 0.5 - 0.01), 1.5, 1.5), -side * PI * 0.5, rng)
 	for i in 2:
@@ -109,12 +111,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var ends := end - 0.3 - x0
 	for i in 3:
 		m.lamp(root, "lampe_kugel", Vector3(x0 + 0.2 + ends * 0.5 * i, h, cz + 0.12), Rooms.WARM, 1.2 if i == 1 else 0.0, 5.5, {"shadow": false})
-	m.lamp(root, "lampe_schirm", Vector3(corner.x + side * 0.1, h, corner.z), Color(1.0, 0.76, 0.48), 1.1, 4.8, {"tint": front, "shadow": false})
+	m.lamp(root, "lampe_schirm", Vector3(corner.x + side * 0.1, h, corner.z), Color(1.0, 0.80, 0.56), 1.9, 5.2, {"tint": front, "shadow": false})
 	m.lamp(root, "lampe_schirm", Vector3(table.x, h, table.z), Color(1.0, 0.78, 0.5), 1.1, 4.8, {"tint": front, "shadow": false})
 	RoomKit.lamp(root, Vector3(mx, 1.95, back + 0.85), Color(1.0, 0.82, 0.58), 0.6, 2.8)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.38, 0.0, cz - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.56, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
 
 
 ## Niedriger Tisch der Sesselecke: gestauchter runder Tisch mit Büchern und Tasse.
