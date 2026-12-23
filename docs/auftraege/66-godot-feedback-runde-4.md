@@ -80,7 +80,7 @@ Rinne mehr; Asphaltrisse feiner und seltener (`godot/docs/bordsteine.md`). Fahrd
 (`godot/docs/fahrdienste.md`). Tüte im Wind als dünne Folie, höchstens eine, nur bei trockenem Wind (`godot/docs/kleinleben.md`).
 
 **Meinung des Spielers zu den ersten Bildern:** „schon besser, aber denen fehlt noch ein bisschen das Detail.“ Daraufhin Körnung, Dellen, Haarrisse, Gummiabrieb, Flechten, Kaugummi, Gras und Laub ergänzt. Danach hat er die
-Bordsteine freigegeben, die Texturen an der Seitenfläche aber noch beanstandet. Die Steine haben jetzt echten Granit (freies Feld 15 im Sammelbild der Materialien); **der Weltbau wartet auf sein Ja zu diesen Bildern.**
+Bordsteine freigegeben, die Texturen an der Seitenfläche aber noch beanstandet. Die Steine haben jetzt echten Granit (freies Feld 15 im Sammelbild der Materialien); **damit hat er sie am 23.12.2026 für die ganze Karte freigegeben.** Zu sehen sind sie nach dem nächsten Weltbau (Session B).
 
 **Für Session B (Welt bauen):** `tools/build_world.py` rundet jetzt selbst. Danach, vor dem `--import`: `python3 godot/tools/curbs.py` (braucht scipy) und `data/curbs.bin` mit `ground.glb` zusammen einchecken. Ohne die Datei sieht alles aus wie bisher.
 
