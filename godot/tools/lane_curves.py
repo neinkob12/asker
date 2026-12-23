@@ -16,6 +16,7 @@ FLAT = 0.10                 # wie stark die Krümmung selbst zählt (gegen ihre 
 KERB_GAP = 0.18             # so weit bleibt die Karosserie vom Bordstein weg
 CAR_GAP = 0.45              # ... und von einem parkenden Auto
 HL, HW = 2.37, 0.99         # halbe Länge und Breite des größten häufigen Pkw
+VAN = (2.74, 1.1)           # der längste Pkw-artige (Lieferwagen); eng wird es mit ihm zuerst
 AXLE = 0.58                 # Hinterachse: so weit hinter der Mitte, als Anteil der halben Länge (auch in traffic_balance.gd)
 
 
@@ -68,9 +69,10 @@ class Walls:
     """Kanten, von denen die Karosserie wegbleibt, im Raster gesucht."""
     CELL = 12.0
 
-    def __init__(self, kerbs, cars):
+    def __init__(self, kerbs, cars, kerb_gap=KERB_GAP, car_gap=CAR_GAP):
         self.seg = np.vstack([kerbs, cars])
-        self.gap = np.concatenate([np.full(len(kerbs), KERB_GAP), np.full(len(cars), CAR_GAP)])
+        self.car_gap = car_gap
+        self.gap = np.concatenate([np.full(len(kerbs), kerb_gap), np.full(len(cars), car_gap)])
         self.cells = {}
         for i, s in enumerate(self.seg):
             for cx in range(math.floor((min(s[0], s[2]) - 1) / self.CELL), math.floor((max(s[0], s[2]) + 1) / self.CELL) + 1):
@@ -133,7 +135,7 @@ def body_clearance(pts, dirs, walls, hl=HL, hw=HW):
     return room.reshape(len(pts), -1), away.reshape(len(pts), -1, 2)
 
 
-def best_bend(a, da, b, db, walls, seed):
+def best_bend(a, da, b, db, walls, seed, size=(HL, HW)):
     """Der weiteste Bogen: Wo eine Hausecke eng steht, ist ein später Beginn besser als ein früher (sonst legt sich die Linie wie eine Schnur
     um den Bordstein und knickt dort). Probiert deshalb mehrere Längen der geraden Stücke und nimmt den mit dem größten Radius."""
     a, da, b, db = (np.array(v, float) for v in (a, da, b, db))
@@ -155,7 +157,7 @@ def best_bend(a, da, b, db, walls, seed):
             p = a + da * la
             t = np.linspace(0, 1, 13)[:, None]
             start = (1 - t) ** 2 * a2 + 2 * t * (1 - t) * p + t ** 2 * b2
-        pts, key = soft_bend(a2, da, b2, db, walls, start)
+        pts, key = soft_bend(a2, da, b2, db, walls, start, size)
         key += 0.0015 * abs(ca - cb)
         if best_key is None or key < best_key:
             lead = [a[None]] if ca > 0.0 else []
@@ -180,7 +182,7 @@ def rounded(line, rounds=1):
     return p
 
 
-def soft_bend(a, da, b, db, walls, seed):
+def soft_bend(a, da, b, db, walls, seed, size=(HL, HW)):
     """Weicher Bogen von `a` (Richtung `da`) nach `b` (Richtung `db`) und seine Note (kleiner ist besser: 1/Radius und Strafe für zu
     wenig Abstand). `seed`: grober Bogen, von dem aus gerechnet wird."""
     a, da, b, db = (np.array(v, float) for v in (a, da, b, db))
@@ -230,8 +232,8 @@ def soft_bend(a, da, b, db, walls, seed):
         pts = pts.copy()
         pts[0], pts[1], pts[n - 1], pts[n] = fixed[0], fixed[1], fixed[n - 1], fixed[n]
         pts[2:n - 1, 0], pts[2:n - 1, 1] = x[:m], x[m:]
-        dirs = headings(pts, da)
-        room, away = body_clearance(pts, dirs, walls)
+        dirs = headings(pts, da, size[0] * AXLE)
+        room, away = body_clearance(pts, dirs, walls, *size)
         worst = room.min()
         tight = 1.0 / min_radius(pts)
         key = max(0.0, -worst - 0.02) * 3.0 + tight
@@ -248,6 +250,21 @@ def soft_bend(a, da, b, db, walls, seed):
         # alte Regeln verblassen, damit sich der Bogen von einer Kante wieder lösen kann
         rules = [(p, d, c, w * 0.8) for p, d, c, w in rules if w > 0.05 and float(pts[p] @ d) < c + 0.06] + new
     return best, best_key
+
+
+def parked_room(before, line, after, walls):
+    """Luft (m) des Lieferwagens zu den parkenden Autos auf dem Bogen `line` samt den ersten Metern danach; negativ = er streift eines."""
+    q = np.vstack([np.asarray(before, float), np.asarray(line, float)[1:], np.asarray(after, float)[1:]])
+    c = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+    keep = np.concatenate([[True], np.diff(c) > 1e-6])
+    q, c = q[keep], c[keep]
+    s = np.arange(0.0, c[-1], 0.2)
+    q = np.stack([np.interp(s, c, q[:, k]) for k in (0, 1)], 1)
+    d = q[1] - q[0]
+    seg, gap = walls.near(q)
+    cars = Walls.__new__(Walls)
+    cars.near = lambda _pts: (seg[gap == walls.car_gap], np.zeros(int((gap == walls.car_gap).sum())))
+    return float(body_clearance(q, headings(q, d / np.hypot(*d), VAN[0] * AXLE), cars, *VAN)[0].min())
 
 
 def min_radius(pts):

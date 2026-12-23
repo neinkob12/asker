@@ -313,6 +313,23 @@ def soft_bend(job):
     return dedupe([float(v) for v in lc.rounded(bend).reshape(-1)])
 
 
+TIGHT = -0.1            # so weit darf der Lieferwagen auf dem Papier in einen Parker ragen (m); darunter biegt dort niemand ab
+
+
+def drop_tight(lanes, targets, curves):
+    """Spitze Abzweige, an deren Ende ein Lieferwagen einen Parker streifen würde, fallen weg, wenn es an beiden Enden andere Wege gibt."""
+    for (i, j), curve in curves.items():
+        a, b = lanes[i].poly, lanes[j].poly
+        before = [a.at(a.length - 1.5)[:2], a.at(a.length)[:2]]
+        after = [b.at(s)[:2] for s in (0.0, 2.0, 4.0, 7.0) if s < b.length]
+        room = lc.parked_room(before, np.array(curve).reshape(-1, 2), after, WALLS)
+        if room < TIGHT:
+            others = len(targets[i]) > 1 and sum(j in t for t in targets) > 1
+            print(f"Bogen {lanes[i].id} nach {lanes[j].id}: Lieferwagen {-room:.2f} m im Parker" + (", fällt weg" if others else ", bleibt (einziger Weg)"))
+            if others:
+                targets[i] = [t for t in targets[i] if t != j]
+
+
 WALLS = None            # Kanten für `soft_bend` (in jedem Prozess einmal)
 
 
@@ -466,6 +483,7 @@ def build(data, placement):
     jobs = {(i, j): lanes[i].poly.at(lanes[i].poly.length) + lanes[j].poly.at(0) for i in range(road_count) for j in targets[i]}
     with multiprocessing.get_context("fork").Pool() as pool:                # die Bögen hängen nicht voneinander ab
         curves = dict(zip(jobs, pool.map(soft_bend, jobs.values(), 8)))
+    drop_tight(lanes, targets, curves)
     for i in range(road_count):
         lane = lanes[i]
         ex, ey, edx, edy = lane.poly.at(lane.poly.length)
