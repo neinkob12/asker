@@ -131,3 +131,19 @@ Die Körper der Getroffenen gehören Session A.
 kannte. Jetzt 14 Lagestufen als Tabelle, eine Obergrenze für alle Einsatzwagen, Abfahren bei sinkender Lage, Ersatz in Wellen, Tote und Wracks sofort von beiden
 Karten. Werte vorher und nachher in `godot/docs/fahndung.md`, „Lagestufen“. Neu: `check_wanted_stages`, `measure_wanted`, `film_wanted`. Fremde Dateien,
 klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/markers.gd` und `game/big_map.gd` (Tote). Gesehen nur als Standbilder.
+### Session E: Bahn und Straßendinge (Themen 12 bis 15), 23.12.2026
+
+- **E-Roller und Leichtes (13):** Räder, Roller, Mopeds, Stühle, Tonnen halten kein Auto mehr auf: Sie klappen um, werden zum Wrack und überrollt (`obstacles/run_over.gd`). Ursache des Hängens: Unter Jolt reicht
+  eine passende Maske, der Roller stieß das Auto. Auch der Verkehr wartet nur 5 s vor einem liegenden Rad und fährt dann darüber.
+- **Laternen, Schilder, Eimer, Briefkästen (14):** Delle, Knick oder Abriss je Tempo, immer mit Stumpf (Laterne: Kabel, Funken, Licht flackert aus), Inhalt fällt heraus, Delle am Auto (`poles.gd`, `wreck_mesh.gd`, `wreck_fx.gd`).
+- **Handbremse am Motorrad (15, Nachtrag des Spielers):** Leertaste = Drift, Gegenlenken, Burnout, Spur, Rauch, Quietschen (`riders/bike_drift.gd`, `skid_fx.gd`). Moped schwächer, Fahrrad kurze Spur, E-Roller bremst nur.
+- **Bahn und Bus innen (12):** neuer Innenraum aus gemeinsamen Teilen in drei Stufen nach Abstand (`tools/transit_inside.py`, `godot/docs/bahn.md`).
+- **Für D:** neue Arten (Tonnen, Rollcontainer) nur in `BREAK`, `FLAT`, `SPILL` (`obstacles_balance.gd`) eintragen.
+- **Neue Prüfungen:** `check_run_over`, `check_drift` (auch `--spiel=1`), `check_transit_inside`; `check_sit` nur mit `--fixed-fps 60`. `check_traffic` überschreitet die Zeitgrenze von 1,5 ms hier auch im alten Stand
+  (1,9 ms neu, 2,1 ms alt). Im Verkehrsteil von `check_poles` stand in einem von zwei Läufen ein Streifenwagen in einem E-Roller, in zwei Läufen des alten Stands nicht.
+- `check_obstacles`: Das Rad `veh_bike` lehnt 0,5 m vor einer Hauswand, die den Wagen hält; die Grenze „Ding hat sich bewegt“ richtet sich dort jetzt nach dem Platz bis zur Wand (sonst unverändert 0,3 m).
+- `check_drive`: 190 Strecken, 0 Fehler. An 61 Stellen bleibt das Testauto stehen, im alten Stand an denselben: meist geparkte Autos am Fahrbahnrand, sonst Hauswände und Kartenrand (die Prüfung nennt sie jetzt).
+- **Leistung** (`census`, `perf_stress`, ohne Grafikkarte): Dreiecke und Zeichenaufrufe an den Standorten gleich (Elsaßstraße 0,74 statt 0,75 Mio., 1042 statt 1045), Rechenzeit je Bild im Rahmen der Schwankung
+  (ruhig 17,1 statt 17,7 ms, Stau 16,4 statt 18,0), rund 12 MB mehr Speicher. An Bord der Bahn mehr: im Gang 161 000 statt 47 000 Dreiecke, 43 statt 38 Aufrufe.
+- **Nur gemessen, nicht gesehen:** alles im laufenden Spiel und in der Stadt, Bildrate, Klang (Quietschen, Bruch), der Wechsel der Innenraum-Stufen in Bewegung.
+- **Offen:** Stehende Fahrgäste greifen nicht an die Stange. Das Auto hat selbst noch keine Bremsspur (`SkidFx.mark` ginge).

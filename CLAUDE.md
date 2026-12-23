@@ -628,6 +628,11 @@ jeder Haltung), nie eine Kapsel oder feste Höhe; **nach neuen Personen-Netzen `
 Auftrag 65, Session C „Polizei“ (Godot, 23.12.2026, `godot/docs/fahndung.md`, „Lagestufen“): Hinter den fünf Sternen liegen 14 Lagestufen (`WantedBalance.STAGES`), nur daraus folgt, was kommt:
 `cars` ist die eine Obergrenze für Streifen, Mannschaftswagen, Sperren und Rettung zusammen. **Wer Einsatzwagen losschickt, fragt `police_budget()`** und legt nichts oben drauf. `Patrol.all_cops()` enthält keine Gefallenen
 (`Patrol.is_fallen`, eigene Liste `fallen`, Signal `officer_down`). Nach Änderungen `check_wanted_stages` (mit `--fixed-fps 60`), `check_wanted`, `check_emergency`; den Verlauf je Sekunde zeigt `measure_wanted.gd`.
+Auftrag 65, Session E „Bahn und Straßendinge“ (23.12.2026, `godot/docs/hindernisse.md` „Kaputt“, `zweiraeder.md` „Handbremse“, `bahn.md`): Leichte Dinge halten nie ein Auto auf, sie werden zu Wracks und
+überrollt (`scripts/obstacles/run_over.gd`), Masten bekommen Delle, Knick oder Abriss mit Stumpf und Kabeln (`poles.gd`). **Neue Arten sind nur Daten** (`BREAK`, `FLAT`, `SPILL` in `obstacles_balance.gd`), danach
+`check_run_over`. Unter Jolt reicht eine passende Maske: Ein leichter Körper mit Maske 4 stößt das Auto, auch wenn dessen Maske ihn nicht kennt. Leertaste auf dem Zweirad = Hinterradbremse mit Drift und Burnout (`riders/bike_drift.gd`,
+`skid_fx.gd`, Prüfung `check_drift`); die Fahrtrichtung ist `TwoWheeler.travel_dir()`, nicht die Nase. Innenraum von Bahn und Bus aus gemeinsamen Teilen, Prüfung `check_transit_inside`.
+Bilder ohne Stadt: `shot_wreck.gd`, `film_drift.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 

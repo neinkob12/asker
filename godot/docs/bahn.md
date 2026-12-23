@@ -25,6 +25,7 @@ steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tr
 | `tools/shot_stops.gd` | Bilder von Haltestelle, Bahn und Tafel ohne die Stadt, in Sekunden (`--halte=1 --blicke=kante,tafel,… [--nacht=1]`) |
 | `tools/check_transit_ride.gd` | Prüfung Einsteigen und Mitfahren, Bahn und Bus (`--nur=bahn\|bus\|rand\|faelle\|halte\|bord`) |
 | `tools/shot_transit_ride.gd` | Bilder vom Mitfahren im echten Spiel |
+| `tools/transit_inside.py`, `tools/transit_bilder.py` | genauer Innenraum und seine Bilder → `assets/vehicles/transit_innen.glb`, `.jpg` |
 | `tools/shot_transit.gd` | Bilder von Bahn und Bus ohne die Stadt (Türen, innen, Nacht, Vollwerbung) |
 
 Die Simulation läuft in den festen Physikschritten (1/60 s). Die Körper der Wagenteile folgen dem Stand je Schritt, die Bilder
@@ -179,7 +180,53 @@ erfundene Sprüche: `WRAP_EVERY`, `WRAP_TEXTS`).
   (Wand mit Fenstern in Gummi, gewölbte Front `Front`, Türöffnung, Türblatt, Sitz, Stange, Dachgerät, Rad), alles auf `car_kit.py`. Maße, Türen,
   Sitze und Layout sind unverändert. Eine Fläche `transit_body` je Knoten; das Alpha der Eckfarbe sagt dem Shader, was leuchtet. Wer die Front
   ändert, lässt hinter den Schriften (`_build_signs`) die Fläche knapp dahinter. Erst mit `--ziel=ORDNER` bauen und ansehen, dann ohne.
-  Dreiecke nah: Bahnkopf rund 8800, Mittelteil 2200, Bus 7300 (dazu je Rad 420), je Türblatt 160.
+  Dreiecke nah: Bahnkopf rund 8800, Mittelteil 2200, Bus 7300 (dazu je Rad 420), je Türblatt rund 330. Seit dem neuen Innenraum (nächster Abschnitt)
+  liegt alles Innere im eigenen Knoten `Mitte` derselben Datei.
+
+## Innenraum (23.12.2026, `tools/transit_inside.py`, `transit_inside.gdshader`)
+
+Rückmeldung des Spielers: Innen sah die Bahn schlechter aus als die übrigen Modelle. Jetzt gelten dort dieselben Mittel wie in den Läden
+(`tools/shopkit.py`: gemeinsame Oberflächen mit Relief, gerechnete Verdeckung je Ecke, Gebrauchsspuren, aber geputzt), für Bahn und Bus aus
+denselben Bausteinen: Sitzschalen mit Polster, Stangen mit Tellern und Schellen, Halteschlaufen, Haltewunschtaster, Entwerter, Fenster mit Gummi
+und Kippklappe, Nothammer, Notruf, Nothahn, Heizleiste, Türkasten mit Linienplan und Türlicht, geriffelte Trittkante mit gelber Nase, dunkler
+Türbereich, Decke mit Lichtband, Klappen, Lüftung, Lautsprecher und Kamera, Werbung in der Deckenrundung, Portal am Gelenk mit Aushang,
+Feuerlöscher und Mülleimer, Wellenbalg mit Riffelblech, Fahrerraum mit Pult, Bildschirmen, Hebel und Sitz, im Bus Zahltisch und Lenkrad.
+
+**Drei Stufen**, umgeschaltet in `transit_vehicle.gd`:
+
+| Abstand | was gezeichnet wird |
+| --- | --- |
+| an Bord bis `INNER_RANGE` (13 m je Fahrzeugteil), draußen bis `INNER_RANGE_OUT` (8 m) | Kasten (`Body`) und der genaue Innenraum (`transit_innen.glb`, wirft keinen Schatten); der einfache (`Mitte`) wirft nur noch dessen Schatten |
+| bis `NEAR_LOD` (48 m) | ein Netz aus `Body` und `Mitte` (`Models.whole`), so viele Aufrufe wie früher |
+| dahinter | `Far` wie bisher |
+
+- **Woher die Plätze kommen:** `transit_kit.py` führt beim Bauen Protokoll (`Skin.note`: Wand, Tür, Sitz, Stange, Windfang …), und
+  `transit_inside.py` setzt das ausgearbeitete Stück genau dorthin. Wer einen Sitz verschiebt, ändert nur `build_transit.py`; Layout, einfacher
+  und genauer Innenraum wandern zusammen. Rote Polster sind die Vorrangplätze gleich hinter einer Tür (`cush`).
+- **Bauen:** `python3 tools/build_transit.py`, danach `--import`. Es schreibt auch `transit_innen.glb` und `transit_innen.jpg` (vier Felder: zwei
+  kachelbare Sitzstoffe, zwei Felder mit Aushängen, Schildern und Anzeigen aus `tools/transit_bilder.py`). `transit_innen.glb.import` braucht
+  `force_disable_compression`, weil UV2 eine gepackte Zahl trägt. Alle Bilder sind gezeichnet und erfunden, Halte nur Alter Hafen, Hafenring,
+  Südtor, Torwall.
+- **Shader:** wie `shop_model.gdshader`, aber die Spuren hängen am Fahrzeug (sonst schwämmen sie beim Fahren), das Licht der zwei Lichtbänder ist
+  gerechnet (`baender`, nachts stärker), der Gelenkboden knickt mit (`kink`). Kennzeichen 128 in UV2.x: an Leuchtendem Türlicht (`door`), sonst Fahrerraum.
+- **Kosten** (`shot_transit.gd`, ganzes Bild samt Schattenlauf). Auf mittlere Entfernung und weit weg bleibt es bei den alten Aufrufen.
+
+| Blick | Dreiecke vorher → nachher | Zeichenaufrufe |
+| --- | --- | --- |
+| Bahn, im Gang nach hinten (ganzer Zug mit zwei Gelenken im Bild) | 46 600 → 161 300 | 38 → 43 |
+| Bahn, im Gang nach vorn | 19 700 → 69 400 | 23 → 24 |
+| Bahn, im Mittelteil | 44 900 → 106 200 | 39 → 44 |
+| Bus, im Gang | 18 600 → 61 600 | 13 → 14 |
+| Bahn von draußen, ganz im Bild | 32 800 → 35 100 | 30 → 30 |
+| Bus von draußen, ganz im Bild | 19 500 → 20 400 | 16 → 16 |
+
+  Der genaue Innenraum allein: Bahnkopf 52 200, Mittelteil 11 600, Bus 45 400, Balg 1 000 Dreiecke, je eine Fläche und ein Material für alles.
+
+- **Prüfen:** `tools/check_transit_inside.gd` misst am fertigen Netz: Polster auf 0,46 m und Lehne an jedem Sitz des Layouts, Stange in Reichweite
+  jedes Stehplatzes, Türen und Gang frei, jedes Hindernis sichtbar, nichts schwebt (jedes Stück berührt ein anderes), Budget, Umschalten der Stufen.
+  Ansehen: `shot_transit.gd -- --reihe=<Datei> --bild=<Ordner>` rendert viele Kameras in einem Lauf.
+- **Grenzen:** Stehende Fahrgäste lassen die Arme hängen, niemand greift wirklich an die Stange. Der Wechsel zwischen genauem und einfachem Innenraum
+  ist an Bord im hinteren Wagenteil zu sehen, wenn man darauf achtet. Die Bildschirme im Pult sind gemalt und zeigen immer dasselbe.
 
 ## Mitfahren (`scripts/life/transit/transit_ride.gd`, System `transit`)
 
@@ -213,6 +260,8 @@ Bild hängt. Die Polizei holt dich mit `escort(tür)` heraus (docs/fahndung.md, 
 `timeout 280 godot --headless --path godot --script tools/check_tram.gd` (immer mit `export XDG_DATA_HOME=/tmp/godot-xdg-<name>`).
 Prüft Gleisdaten, 15 Minuten Betrieb im Zeitraffer (54 000 Schritte in unter 10 s), Tafel gegen echte Ankünfte, dichten Verkehr,
 Hindernisse (Auto, Spieler, Passant, Sprung vor den Zug), `blocked_in`, `tracks`, `--tram=0`.
+
+`tools/check_transit_inside.gd` prüft den Innenraum (Abschnitt „Innenraum“).
 
 `tools/check_stops.gd` (Auftrag 63) misst alle acht Bahnsteige: Höhe der Kante, Wagenboden, ebene Übergänge, Stufen und Rampen mit den echten
 Tasten, Sprung aus dem Gleis, Wegenetz und eine Person mit Ziel, Tafeln gegen die Simulation. Die vier Teile (`--nur=`) laufen auch nebeneinander.

@@ -3,6 +3,8 @@ extends RefCounted
 
 # --- Bild
 const NEAR_LOD := 48.0                 # bis hierher Innenraum, Glas und einzelne Türen, dahinter die grobe Stufe
+const INNER_RANGE := 13.0             # an Bord: so nah an einem Fahrzeugteil (m) zeigt es den genauen Innenraum (transit_innen.glb), dahinter den einfachen
+const INNER_RANGE_OUT := 8.0          # dasselbe von draußen, durch die getönten Scheiben
 const LIGHT_RANGE := 14.0              # Innenlicht (eine Lampe je Fahrzeug) nur so nah
 const DRIVER_RANGE := 26.0             # Person am Steuer nur so nah
 const SIGN_RANGE := 45.0               # Zielanzeigen lesbar bis hierher
