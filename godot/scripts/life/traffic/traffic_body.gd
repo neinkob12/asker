@@ -13,7 +13,7 @@ const TransitRiders := preload("res://scripts/life/transit/transit_riders.gd")
 const TransitB := preload("res://scripts/life/transit/transit_balance.gd")
 const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
-const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7,
+const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7, "rettungswagen": 2.75,
 	"minivan": 1.78, "bike": 1.75, "scooter": 1.75, "motorbike": 1.7}
 
 static var _paint_cache: Dictionary = {}

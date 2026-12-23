@@ -11,11 +11,17 @@ const OFL := ["SIL Open Font License 1.1", "https://openfontlicense.org/"]
 ## [Überschrift, Einträge]; Eintrag: what, by, use, src (Quelle), lic [Name, Link], must
 const GROUPS := [
 	["Bewegungen", [
-		{"what": "100STYLE Dataset", "by": "Ian Mason", "use": "Gehen, Joggen und Stehen der Leute, rudernde Arme auf der Flucht. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, zu Schleifen geschlossen.",
+		{"what": "100STYLE Dataset", "by": "Ian Mason", "use": "Gehen, Joggen und Stehen der Leute, rudernde Arme auf der Flucht, Schieben, Ziehen und Zeichen der Einsatzkräfte. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, zu Schleifen geschlossen.",
 			"src": "https://zenodo.org/records/8127870", "lic": CC_BY, "must": true},
 		{"what": "Environment-aware Motion Matching (Datensatz)", "by": "Jose Luis Ponton, Sheldon Andrews, Carlos Andújar, Nuria Pelechano",
 			"use": "Loslaufen, Anhalten und Umdrehen der Leute. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, Füße geheftet.",
 			"src": "https://zenodo.org/records/17220516", "lic": CC_BY, "must": true},
+		{"what": "AndyData-lab-onePerson", "by": "Pauline Maurice, Adrien Malaisé, Serena Ivaldi, Olivier Rochel, Clélie Amiot, Nicolas Paris, Guy-Junior Richard, Lars Fritzsche",
+			"use": "Knien, Hocken, Heben und Überkopfarbeit bei Rettungsdienst und Feuerwehr. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, Füße und Knie geheftet.",
+			"src": "https://zenodo.org/records/3254403", "lic": CC_BY, "must": true},
+		{"what": "AndyData-lab-onePersonWithShoes", "by": "Adrien Malaisé, Pauline Maurice, Francis Colas, Olivier Rochel, Serena Ivaldi",
+			"use": "Vorbeugen und Aufheben bei Rettungsdienst und Feuerwehr. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, Füße geheftet.",
+			"src": "https://zenodo.org/records/1472122", "lic": CC_BY, "must": true},
 		{"what": "Constructing predictive models of human running (Messdaten)", "by": "Horst-Moritz Maus, Shai Revzen, John Guckenheimer, Christian Ludwig, Johann Reger, Andre Seyfarth",
 			"use": "Rennen der Leute, aus Messpunkten echter Läufer berechnet und für schnelles Rennen angepasst",
 			"src": "https://zenodo.org/records/4969580", "lic": CC0, "must": false},

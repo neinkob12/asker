@@ -537,6 +537,7 @@ func _check_ems_more() -> void:
 	var dead_ped = w.spawn_injured_near(player_pos())
 	ok(dead_ped != null, "noch ein Passant für den Toten")
 	if dead_ped != null:
+		w.collect_dead = false                 # hier der kurze Weg (Spieler weit weg); das Abholen mit dem Wagen prüft `check_rescue`
 		dead_ped.die(Vector3.FORWARD)
 		await frames(60)
 		w.report_injured(dead_ped, 0.0)

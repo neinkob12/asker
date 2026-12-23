@@ -1,0 +1,61 @@
+extends RefCounted
+## Zahlen des Rettungsdienstes und der Feuerwehr bei der Arbeit (Auftrag 66, `docs/rettung.md`). Wann ein Wagen kommt, steht in `WantedBalance`.
+
+const FULL_RANGE := 95.0                 # m bis zum Spieler: so nah wird alles gezeigt, dahinter gilt der kurze Ablauf ohne Geräte
+const PACE_RUN := 3.0                    # m/s: hin zum Verletzten
+const PACE_WALK := 1.5                   # m/s: mit Gerät in der Hand
+const PACE_FOLLOW := 2.4                 # m/s: höchstens, wenn jemand einem Gerät folgt (Trage, Tür)
+const ACCEL := 5.0
+const ARRIVE := 0.05                     # m
+const ARRIVE_YAW := 0.07                 # rad
+const TURN := 3.6                        # rad/s
+const GO_TIMEOUT := 16.0                 # s je Weg, danach geht es dort weiter, wo die Figur steht
+const STEP_TIMEOUT := 14.0               # s je Schritt (über seine eigene Dauer hinaus)
+const SYNC_TIMEOUT := 25.0               # s: so lange wartet einer auf den anderen
+const JOB_TIMEOUT := 260.0               # s: dann wird aufgeräumt, egal wo sie stehen
+const STUCK_TIME := 1.6                  # s ohne Fortschritt: ein Stück ohne Kollision weiter
+const CAR_GAP := 0.42                    # m Abstand zum eigenen Wagen beim Herumgehen
+
+const REACH_TIME := 0.34                 # s: so lange greift eine Hand hin
+const CONTACT := 0.045                   # m: näher als das gilt als „hat es in der Hand“
+const FADE := 0.28                       # s Übergang zwischen zwei Aufnahmen
+const HELP_BEND := 0.95                  # rad: so weit beugt sich der Rücken höchstens zum Ziel
+const HELP_SHIFT := 0.34                 # m: so weit geht die Hüfte höchstens mit
+
+const DOOR_ANGLE := 1.75                 # rad: Hecktür ganz auf
+const BED_HIGH := 0.94                   # m: Liegefläche der ausgeklappten Trage, gleich hoch wie im Wagen
+const BED_LOW := 0.4                     # m: abgesenkt neben dem Verletzten
+const LEG_HALF := 0.65                   # halbe Länge der Scherenbeine
+const LEG_FOLDED := 0.12                 # rad: eingeklappt
+const BED_SIDE := 0.82                   # m von der Mitte des Verletzten bis zur Mitte der Trage
+const BED_HALF := Vector2(0.32, 1.05)    # halbe Breite und Länge für die Platzprüfung
+const BED_SPEED := 1.35                  # m/s leer
+const BED_SPEED_LOADED := 1.1
+const BED_TURN := 1.1                    # rad/s: so schnell schwenkt sie höchstens
+const BED_OUT := 2.35                    # m hinter dem Heck: hier steht sie, wenn sie draußen ist (Mitte)
+const BED_ROOM_BACK := 3.9               # m hinter dem Heck, die frei sein müssen
+
+const SPOT_MAX_AWAY := 45.0              # m vom Wagen: weiter schieben sie keine Trage
+const LOOSE_KEEP := 40.0                 # s: so lange bleibt liegen gelassenes Gerät (Trage, Rucksack) nach einem Abbruch
+const PRESS_RATE := 1.85                 # Druckmassagen je Sekunde (rund 110 je Minute)
+const PRESS_DEPTH := 0.05
+
+# Feuerwehr
+const HOSE_RADIUS := 0.032
+const HOSE_STEP := 0.45                  # m Abstand der Stützpunkte
+const HOSE_MAX := 28.0                   # m
+const SPRAY_RANGE := 7.0                 # m: aus dieser Entfernung wird gelöscht (mindestens `safe_distance` des Feuers)
+const SPRAY_POWER := 6.0                 # Punkte je Sekunde und Kopf am Rohr (Session D: 12 für ein Rohr zu zweit)
+const EXT_POWER := 8.0
+const EXT_TOTAL := 80.0
+const EXT_RANGE := 2.6
+const JET_SPEED := 15.0
+const CONES := 3
+
+# --- Wann und wie (`WantedSystem._start_job`) ---
+const ENABLED := true                      # false: der alte kurze Ablauf ohne Geräte
+const REVIVE_BELOW := 0.1                  # Anteil der Gesundheit: darunter Wiederbelebung
+const LEVEL_MAX := 1.5                     # m über oder unter der Straße: weiter weg (U-Bahn, Dächer) nur der kurze Ablauf
+const TRIES_MAX := 3                       # so oft kommt nach einem Abbruch noch ein Wagen
+const RETRY_AFTER := 20.0                  # s bis dahin
+const COLLECT_WAIT := 90.0                 # s: kommt so lange kein Wagen zum Abholen, verschwindet der Tote wie früher
