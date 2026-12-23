@@ -7,6 +7,9 @@ var id := 0
 var kind := "car"                  # "car", "bus", "bike", "scooter", "motorbike", "police", "ambulance", "fire" (Einsatzfahrzeuge, Auftrag 55)
 var model := "klein"
 var paint := Color.GRAY
+var hail := ""                      # Fahrdienst („rueber“, „flitz“, Auftrag 66), leer = keiner
+var hail_stop := -1.0              # hier hält er am Rand (Front, im Wegmaß), -1 = kein Halt (setzt `ride_hail.gd`)
+var hail_lat := INF                          # so weit rechts darf er dort höchstens stehen (m, gemessen von `RideHail`)
 var seed_value := 0
 var gear := 0                       # Gang des Radfahrers im Verkehr (2 bis 4), 0 = keiner (Auftrag 55, riders3)
 var hl := 2.0                      # halbe Länge, halbe Breite der Standfläche
@@ -54,6 +57,8 @@ var in_zone := false
 var age := 0.0
 var wreck_age := 0.0
 var from_edge := false             # kam am Kartenrand herein (zählt beim Verlassen als „durchquert“)
+var halt := 0.0                    # > 0: Vollbremsung nach einem Treffer mit so viel m/s² (Auftrag 66), danach wartet es `halt_hold` Sekunden
+var halt_hold := 0.0
 var dwell := 0.0
 var dwell_total := 0.0             # Standzeit an dieser Haltestelle insgesamt (Türen: Auftrag 56)
 var pax_aboard := 0                # Fahrgäste an Bord (Auftrag 56)

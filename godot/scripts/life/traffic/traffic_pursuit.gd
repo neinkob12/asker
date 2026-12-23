@@ -456,6 +456,7 @@ func _set_route(v: TrafficVeh, out: Array[int], s: float) -> void:
 	v.ri = 0
 	v.rs = s
 	v.next_stop = 0
+	v.hail_stop = -1.0                                     # der Halt galt für den alten Weg (Auftrag 66)
 	v.wait = 0.0
 
 

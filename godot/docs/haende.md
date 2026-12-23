@@ -432,6 +432,36 @@ Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlauf
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
+## Vorschläge für neue Arme (Auftrag 66, wartet auf die Wahl des Spielers)
+
+Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
+
+| Stil | Was es ist | Dreiecke je Hand |
+| --- | --- | --- |
+| `glatt` | heutige Hand, verfeinert und geglättet, mit Nägeln (am Daumen fehlt er) | 3088 |
+| `natur` | Hand und Unterarm aus dem Grundkörper von MakeHuman (CC0), Gelenk für Gelenk auf die heutigen Gelenke gelegt | 3892 |
+| `kante` | dieselbe Form auf wenige Flächen vereinfacht | 1306 |
+
+Alle drei haben Ärmel mit Falten und Bündchen, kein rotes Armband und einen Daumen, der über der Faust liegt (`thumb_fist`, siebter Wert = Rollen). Griffe und Namen bleiben gleich, der Griffrechner nimmt die Dicke der Glieder aus der Datei (`radii`).
+Gebaut mit `tools/build_hands_fine.py` (für `natur` und `kante` mit `--mh=<Ordner>` der MakeHuman-Dateien, die noch nicht im Repo liegen).
+**Vor dem Einbau noch zu tun:** Griffe je Waffe im gewählten Stil prüfen (der Abschnitt in `check_hands` misst nur `modell`), bei `natur` 4 und bei `kante` 2 falsch herum liegende Dreiecke beheben, `natur` unter die Grenze der Prüfung bringen,
+Oberarm und Ellbogen anpassen, Uhrband (am Bündchen schaut Haut durch).
+
+## Rauchen (Auftrag 66)
+
+Joint (Auswahlrad, J am Boden) und Kippe (U) laufen über `HandSmoke` (`scripts/hand_smoke.gd`), gestartet mit `Hands.start_smoke("stand" | "down", haze)`. Freie Aufnahmen aus der Ego-Sicht
+gab es nicht, die Bewegung ist deshalb selbst gebaut.
+
+- **Ablauf im Stehen (7,35 s):** Joint aus der Tasche, zum Mund, linke Hand mit Feuerzeug, zwei Funken, Flamme an der Spitze, drei Züge (Glut lodert auf, danach Ausatmen), Asche abstreifen, wegschnippen.
+  Am Boden (3,4 s): anzünden, ein Zug, weg. Zeiten in `PLANS`, Bahnen aus wenigen Haltungen in `_build_tracks`.
+- **Vom Gegenstand aus gedacht:** Die Bahnen geben an, wo Mundstück und Flamme im Bild sind; Hände folgen aus den Griffen `joint` und `lighter` (`_pose_of` rechnet die Streckung des Handbilds mit).
+- **Wirkung:** Wer heilen will, hört auf `dragged(Zug, von)`. Das Rad verteilt `JOINT_HEAL` so auf die Züge; am Boden heilt weiter `revive_with_joint` sofort, die Kippe nie.
+- **Abbruch:** `is_busy()` ist beim Rauchen falsch, also geht alles andere vor: Waffe, Schlag, Deckung, Tragen, Klettern, Auto und Treffer rufen `stop_smoke()`. Ein brennender Joint fällt dann zu Boden.
+- **Bild und Ton** in `SmokeFx`: Flamme, Schein, Funken, Asche, höchstens sechs Kippen am Boden (glimmen 5 s, weg nach 25 s). Rauch kommt aus `GunFx.puff`. Klänge aus `tools/build_smoke_audio.py`.
+- **Rausch im Bild** (`SmokeHaze`): leicht satter, wärmer, dunklere Ränder, kaum merkliches Atmen, klingt in 22 s ab. Pausenmenü „Rausch im Bild“ schaltet ihn aus.
+- Haut dünnt beim Rauchen erst dichter vor der Kamera aus (`Hands.show_close`), sonst wären die Finger am Mund durchsichtig.
+- Ansehen: `film_ego.gd -- --nur=rauchen` und `rauchen_boden`. Prüfen: `check_ego` (Mund, Flamme, Finger, Sprünge, Abbruch) und `check_smoke` (Heilung, Treffer, Boden im Spiel).
+
 ## Offen
 
 * Händewechsel (Waffe oder Ware in die andere Hand legen) fehlt, die Arme sind nicht spiegelbildlich (Uhr links, Ring und Armband

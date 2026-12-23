@@ -170,20 +170,12 @@ func setup(model: String, paint: Color) -> void:
 	mi.mesh = car_damage.mesh
 	add_child(mi)
 	body_mi = mi
-	# Kollision: Unterbau und Kabine
-	var lower := CollisionShape3D.new()
-	var lb := BoxShape3D.new()
-	lb.size = Vector3(size.x * 0.98, 0.62, size.z * 0.98)
-	lower.shape = lb
-	lower.position = Vector3(0, 0.2 + 0.62 * 0.5 + 0.1, 0)
-	add_child(lower)
-	var cabin := CollisionShape3D.new()
-	var cb := BoxShape3D.new()
-	var roof_y := maxf(aabb.end.y - 0.03, 1.05)          # Auftrag 56: bis zum echten Dach (vorher fehlte die Bodenfreiheit)
-	cb.size = Vector3(size.x * 0.8, roof_y - 0.9, size.z * 0.5)
-	cabin.shape = cb
-	cabin.position = Vector3(0, 0.9 + (roof_y - 0.9) * 0.5, size.z * 0.05)
-	add_child(cabin)
+	# Kollision: Rumpf und Aufbau mit dem gezeichneten Umriss, runde Ecken und ohne Spiegel (Auftrag 66, docs/kontakt.md)
+	var roof_y := maxf(aabb.end.y - 0.03, 1.05)          # Auftrag 56: bis zum echten Dach
+	for shape: ConvexPolygonShape3D in CarOutline.shapes(model, roof_y):
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		add_child(cs)
 	# Räder. Achsen zuerst: Die Vorderachse trägt weniger oder mehr als die Hintere, danach richtet sich, wie weit ihre Feder im Stand
 	# einsinkt. Der obere Federpunkt sitzt genau so, dass das stehende Auto auf ebenem Boden waagerecht auf y = 0 liegt (Auftrag 56).
 	var fz := 0.0

@@ -123,6 +123,7 @@ const FRONT_LIGHT_MAX := 6                  # höchstens so viele Eingangslichte
 # Wege im Raum (kein Navigationsnetz): Raster für den Verkäufer und die Kunden
 const GRID_CELL := 0.3                      # Zellgröße (m)
 const GRID_BODY := 0.5                      # so breit ist ein Körper beim Test auf Möbel (m)
+const GRID_AROUND := 0.8                    # so weit machen Wege der Kunden einen Bogen um den Spieler (m, Mitte zu Mitte)
 const SPOT_PATH_CLEAR := 0.95                 # Kunden stehen nie näher als so viel am freien Weg zur Kasse (m)
 
 # Läden ohne Ladebild (Auftrag 62, Teil B)

@@ -238,7 +238,9 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 			[Vector3(21.05, 0, 8.3), Vector3(21.35, 3.75, 8.5)], [Vector3(26.6, 0, 8.3), Vector3(27.0, 3.75, 11.3)], [Vector3(21.35, 2.7, 8.3), Vector3(26.6, 3.75, 11.3)],
 			[Vector3(21.05, 2.45, 8.5), Vector3(21.35, 3.75, 10.7)],
 			# Wand und weißer Bau hinter den Containern
-			[Vector3(-5.6, 0, 14.15), Vector3(-1.4, 3.2, 14.5)],
+			[Vector3(-5.6, 0, 14.15), Vector3(-1.4, 3.2, 19.0)],
+			# altes Mauerstück links, Dach der Garage über dem Bad (`check_yard_solid`)
+			[Vector3(-5.6, 0, -0.1), Vector3(0.02, 4.22, 0.12)], [Vector3(B.WING_X, 3.3, 5.5), Vector3(27.0, 3.67, 6.65)],
 			# Räder, Tonnen, Container
 			[Vector3(0.9, 0, 0.3), Vector3(11.6, 1.0, 1.55)], [Vector3(21.1, 0, 2.3), Vector3(22.65, 1.0, 5.25)], [Vector3(16.7, 0, 0.3), Vector3(17.35, 1.0, 1.7)],
 			[Vector3(-5.3, 0, 0.35), Vector3(-2.6, 1.2, 1.08)], [Vector3(-5.4, 0, 12.8), Vector3(-0.85, 1.5, 13.9)], [Vector3(-1.45, 0, 10.05), Vector3(-0.6, 1.2, 11.95)],
@@ -248,6 +250,8 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 			# Nachbarräume
 			[Vector3(21.4, 0, -6.0), Vector3(26.4, 14.2, -4.2)]]:
 		HomeShell.solid(fixed, s[0], s[1])
+	# Vordach aus Blech vor den beiden Garagen rechts: fällt zum Hof hin ab
+	HomeShell.solid(fixed, Vector3(-3.2, -0.06, -0.59), Vector3(3.2, 0.0, 0.59), Transform3D(Basis(Vector3.RIGHT, -atan2(0.27, 1.15)), Vector3(4.9, 2.815, 13.325)))
 	HomeShell.solid(fixed, Vector3(B.BATH_X0, B.BATH_H, B.KITCHEN_Z0), Vector3(B.END_X, B.FLAT_H, B.KITCHEN_Z1), B.FLAT)
 	var slant := slant_frame()          # Ecke an der Schräge: Boden, Decke und die Wand darüber
 	HomeShell.solid(fixed, Vector3(0, -0.1, -1.1), Vector3(B.SLANT_LEN, Y, 0.3), slant)

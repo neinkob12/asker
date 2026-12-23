@@ -31,6 +31,8 @@ const SCENES := {
 	"alltag": {"titel": "Handy, Übergabe, Geld, Joint, Zugreifen", "sek": 12.6, "do": [
 		[0.4, "handy", true], [2.0, "handy", false], [2.8, "geben", 1.5, true], [5.0, "geben", 0.5, false], [6.2, "joint", 3.2],
 		[10.2, "greifen"], [11.0, "waffe", "pistol"], [11.8, "greifen"]]},
+	"rauchen": {"titel": "Joint rauchen", "sek": 7.8, "do": [[0.2, "rauchen", "stand"]]},
+	"rauchen_boden": {"titel": "Joint am Boden", "sek": 3.9, "do": [[0.2, "rauchen", "down"]]},
 	"wurf": {"titel": "Flasche werfen", "sek": 8.6, "do": [
 		[0.0, "flasche", 3], [1.0, "halten"], [1.85, "lassen"], [3.4, "halten"], [3.5, "lassen"], [5.0, "halten"], [5.6, "ablegen"], [6.2, "flasche", 1], [6.8, "halten"], [7.5, "lassen"]]},
 	"ziegel": {"titel": "Ziegel werfen, mit Waffe greifen", "sek": 6.6, "do": [
@@ -266,6 +268,8 @@ func _do(e: Array) -> void:
 			h.start_handover(e[2], e[3])
 		"joint":
 			h.start_joint(e[2])
+		"rauchen":
+			h.start_smoke(e[2])
 		"greifen":
 			h.motion.daily.reach() if h.motion != null else null
 		"hieb":

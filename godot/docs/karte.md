@@ -17,6 +17,7 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 
 `python3 tools/build_world.py`, `build_occluders.py` (Verdeckung, siehe `leistung.md`, Teil F), `build_lanes.py`, `build_tram.py`, `build_map.py`, `build_map_vector.py`, dann `godot --headless --import` und
 `tools/build_street_net.py`, `tools/bake_navmesh.gd` (in dieser Reihenfolge; `build_shops.py` danach, wenn sich Türen geändert haben).
+**Bordsteine:** `python3 tools/curbs.py` nach `build_world.py` und vor dem `--import` (schreibt `data/curbs.bin`, gehört zu genau diesem Boden, `bordsteine.md`).
 
 - `kiez_data.py`: Quelle und `AREA`. Dieselben Grenzen stehen in `scripts/world_area.gd`; `check_map` vergleicht alle Stellen.
 - `houses.py`: Aussehen der Häuser nach Straße, `HAND` für einzelne Häuser am Platz, der Severinstraße und der Merowingerstraße nach Fotos.

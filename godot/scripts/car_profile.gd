@@ -106,14 +106,22 @@ static func refine(body: Object) -> bool:
 	var first: CollisionShape3D = null
 	for c in (body as Node).get_children():
 		if c is CollisionShape3D:
-			first = c
-			break
+			if first == null:
+				first = c
+			else:
+				c.queue_free()                    # der Aufbau in einem Stück: Haube und Dach kommen jetzt einzeln
 	if first == null:
 		return false
 	var n := 0
 	for b: Array in boxes(model):
-		var shape := BoxShape3D.new()
-		shape.size = b[1]
+		var shape: Shape3D
+		var trunk: Shape3D = CarOutline.trunk(model, (b[0] as Vector3).y + (b[1] as Vector3).y * 0.5) if n == 0 else null
+		if trunk != null:
+			shape = trunk                         # der Rumpf behält seine runden Ecken
+			b[0] = Vector3.ZERO
+		else:
+			shape = BoxShape3D.new()
+			(shape as BoxShape3D).size = b[1]
 		var cs := first
 		if n > 0:
 			cs = CollisionShape3D.new()

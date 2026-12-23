@@ -147,7 +147,8 @@ const DEFS := {
 	},
 	"knife": {
 		"short": "Messer", "name": "Messer", "ranged": false, "hold": "knife", "silent": true,
-		"blurb": "Kurz, leise, schnell. Wer gestochen wird, blutet noch beim Weglaufen.",
+		"blurb": "Kurz, leise, schnell. Aus der Nähe ein Stich, aus der Ferne ein Wurf. Wer gestochen wird, blutet noch beim Weglaufen.",
+		"aim_fov": 64.0,
 		"damage": 22.0, "zones": {"head": 2.2, "torso": 1.0, "legs": 0.5},
 		"melee": {
 			"reach": 1.6, "arc_deg": 30.0, "windup": 0.1, "cooldown": 0.38,

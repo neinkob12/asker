@@ -55,17 +55,14 @@ dann Flucht; Verletzte fliehen mit 55 % Tempo, Beintreffer unter 50 % Gesundheit
 Fußabdrücke (56), Wundmasken (64); alle Zahlen in `gore_balance.gd`. Wer nach einem Treffer unter 80 % Gesundheit liegt, blutet
 (0,45 Gesundheit je Sekunde), Beintreffer humpeln oder kriechen, Armtreffer lassen das Handy fallen (siehe `docs/blut.md`).
 
-**Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 s, Alarm nach 2,5 s, 0,7 s Wegsehen erlaubt. Abbruch: Fortschritt × 50 % der
-Beute, unter 25 % Fortschritt nichts. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute bis rob2 (€, Schwarzgeld; seitdem gilt die Kasse unten): Kiosk 180–320,
+**Überfall:** Reichweite 9 m, Blickwinkel 28°, Dauer 7 bis 9 s (Trotzige länger, dazu der Fußweg), Alarm nach 2,5 s. Wegsehen: bis 3 s
+(`ROBBERY_LOOK_AWAY`), ist die Waffe weg oder der Spieler zu weit, 0,7 s. Sperre 6 Spielstunden nach Erfolg, 2 nach Abbruch. Beute bis rob2 (€, Schwarzgeld; seitdem gilt die Kasse unten): Kiosk 180–320,
 Späti 220–380, Supermarkt 380–650, Apotheke 260–460, Elektro 300–520, Tabak 200–340, Kneipe 160–300, Imbiss 100–210,
 Bäckerei 90–180, Café 90–190, Friseur 80–160, Kleidung 150–300, sonst 150–300. Nie: Bank, Sparkasse, Post, Heins Büdchen.
 
-**Kasse (Strang rob2):** Nach dem Zielen geht der Verkäufer zu Fuß zur Kasse (`counter_pos`, Weg ohne Navigationsnetz), öffnet sie
-(`TILL_OPEN_TIME` 1,4 s) und legt die Beute auf den Tresen: 300 bis 1000 € je Laden und Tag (`Robbery.loot_for`, fest aus Laden
-und Tag, Spanne je Ladenart in `CrimeBalance.LOOT`). Das Geld liegt als grüner Quader auf dem Tresen (`pile`), der Spieler steckt es
-ein, sobald er höchstens `TILL_PICK_RANGE` 2,5 m davor steht; nach `TILL_PILE_LIFETIME` 60 s ist es weg. Kein Geld bei Abbruch vor
-dem Öffnen. Während die Kassenkraft geht und die Kasse öffnet, hat der Blick 16° mehr Spielraum (`ROBBERY_AIM_MOVING`). Prüfung:
-`tools/check_till.gd` (Spanne je Ladenart), `tools/check_shops2.gd` (Ablauf mit Tresor).
+**Kasse:** 300 bis 1000 € je Laden und Tag (`Robbery.loot_for`, fest aus Laden und Tag, Spanne je Ladenart in `CrimeBalance.LOOT`). Wie das
+Geld auf die Theke kommt, steht unter „Der Verkäufer leert die Kasse“. Es liegt als Haufen da (`pile`), der Spieler nimmt es mit der freien Hand,
+sobald er höchstens `TILL_PICK_RANGE` 2,5 m davor steht; nach `TILL_PILE_LIFETIME` 60 s ist es weg. Bei einem Abbruch bleibt liegen, was schon liegt.
 
 **Polizei:** Verbrechen (`CRIMES`): Schuss 60 gesehen / 45 gehört (≤ 45 m), Mord 100/70 (≤ 60 m), Überfall 100, Autodiebstahl 45,
 Schlägerei 35 Aufmerksamkeit. Gezogene Waffe in Sicht: +25 je Sekunde. Danach 14 s feindlich, Alarm 90 s. Beamte bleiben ≤ 12 m
@@ -75,6 +72,39 @@ stehen, rufen, zielen 1,3 s, schießen alle 1,15 s auf höchstens 30 m. Schaden 
 
 **Autodiebstahl:** beim ersten Nehmen eines geparkten oder fahrenden Autos `crime`/`car_theft`; mit 50 % rennt ein Passant im
 Umkreis von 45 m als Besitzer auf den Spieler zu (`confront`).
+
+## Der Verkäufer leert die Kasse (Auftrag 66)
+
+Zielst du auf ihn, gerät er in Panik: Er zuckt zusammen, reißt die Hände vor das Gesicht, macht sich klein und zittert. Er hastet einmal zur Kasse,
+haut neben die Taste, trifft sie, greift mit beiden Händen in die Lade, rafft **alle Scheine auf einmal** heraus und wirft sie als wirren Haufen
+auf die Theke (zwei verliert er unterwegs). Dann schiebt er dir den Haufen hin, weicht zurück und bleibt mit den Händen vor dem Gesicht stehen, solange du
+ihn bedrohst. Steht er an der Kasse, dauert das 3 bis 4 s.
+
+**Die Angst ist aufgenommen** (`PanicPose`, `scripts/crime/panic_pose.gd`, Daten `data/angst.json`): sieben Aufnahmen von Schauspielern aus „Emotional
+body motion data“ (CC BY 4.0), gebaut mit `tools/build_panic.py`. `HandsUp` legt sie über **jeden** Bedrohten (`up` sechs Arten, `duck` eine), welche Art, steht je Person fest.
+Während der Handgriffe geht der Körper nur teilweise mit (`amount_want`), die Hände führt `HoldupAct`; `cower(s, zeit)` gibt eine Hand an die Angst zurück.
+Alle Arten nebeneinander: `film_robbery.gd --szene=angst [--art=duck] [--blick=seite]`.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `scripts/crime/holdup_act.gd` (`HoldupAct`) | gemeinsames Handwerk: Handgriffe der Reihe nach (`beat`), Hände auf Bahnen zu Zielen (`reach`, Arme per IK), Rumpf beugt sich nur so weit wie nötig, Zittern, Atem, Ducken, kleine Seitschritte, Fallenlassen |
+| `scripts/crime/till_act.gd` (`TillAct`) | der Ablauf an der Kasse |
+| `scripts/crime/till_drawer.gd` (`TillDrawer`) | die Lade mit Fächern |
+| `scripts/crime/cash_heap.gd` (`CashHeap`) | die losen, geknickten Scheine: in der Lade, als Knäuel in den Händen (`clutch`), als Haufen (`spill`), verlorene (`lose`), zusammengerafft vom Spieler (`gather`) |
+| `scripts/shops/interiors/till_spot.gd` (`TillSpot`) | findet beim Bau eines Raums Kasse und freie Ablage daneben; Meta `till` am Verkäufer |
+| `scripts/hand_take.gd` (`HandTake`) | deine freie Hand nimmt ein Ding aus der Welt (`Hands.take_thing`) |
+
+* **Charakter** (fest je Person, `TillAct.temper_of`): ängstlich 42 % (schnell), ruhig 32 %, trotzig 14 % (ist erst 0,8 s starr vor Schreck), Alarmdrücker 12 % (greift unter die Theke:
+  Ereignis `alarm` mit `silent`, im Laden hört man nichts).
+* **Druck:** Wegsehen lässt ihn zögern (`ROBBERY_HESITATE`), ein Warnschuss oder Schlag macht ihn schneller. Schießt die Polizei, duckt er sich und es ist vorbei.
+* **Neue Theke oder Kasse:** Steht das Kassenmodell über `ShopModels.put` da, findet `TillSpot` sie von selbst. Danach `check_robbery --nur=raeume` laufen lassen.
+* **Neuer Ablauf:** Von `HoldupAct` erben, in `beat` sagen, was geschieht. `ped.holdup` führt die Figur, solange sie bedroht ist; verlässt sie den Zustand, endet alles von selbst.
+* Schneller als `WALK_SPEED` 1,7 m/s nicht: Dazwischen (2,0 bis 2,6) mischen sich Gehen und Joggen, und die Füße rutschen (gemessen).
+* Drehen nur mit `_turn` (einmal je Bild), sonst rutschen die Füße unter 60 Bildern je Sekunde.
+
+Prüfung: `check_robbery.gd` (`--nur=raeume|ablauf|weite|strasse`, `--teil=1/3`, mit `--fixed-fps 30`, `45` und `60`): Hand höchstens 30 mm neben Lade, Geld und Theke
+(verschiedene Körpergrößen 40 mm), Füße, Zeit, Abbruch zu jedem Zeitpunkt. Filme ohne Stadt: `film_robbery.gd` (`--laden=`, `--blick=`, `--hand=pistol`),
+im laufenden Spiel `film_robbery_live.gd`.
 
 ## Die Pistole in der Hand (`hands.gd`)
 
@@ -151,6 +181,7 @@ Aufgeben steckt die Waffe weg, ein laufender Überfall bricht ab und die Streife
 
 ## Bekannte Grenzen
 
+* Überfall: nur als Bildfolgen ohne Stadt gesehen, Klang von Lade und Scheinen nicht gehört. Beugt er sich weit, blitzt an der Schulter kurz Haut durchs Hemd. Die vier Banken haben keine Kasse.
 * Kein Deckungssystem, kein Schießen aus dem Auto, keine Zeugen und Fahndungsstufen, kein Banküberfall.
 * Verkäufer rennen nie weg, auch nicht, wenn die Polizei schießt; Umstehende reagieren nur auf Schüsse, nicht aufs bloße Ziehen
   aus der Ferne (Zielen aus ≤ 11 m schon).

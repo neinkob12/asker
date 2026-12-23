@@ -52,7 +52,7 @@ static func pose(sk: Skeleton3D, side: int, a: PackedFloat32Array) -> void:
 static func from_curl(f: PackedFloat32Array, spread := 0.0) -> PackedFloat32Array:
 	var a := PackedFloat32Array()
 	a.resize(SIZE)
-	var maxes := [HandsBalance.PROX_MAX, HandsBalance.MID_MAX, HandsBalance.DIST_MAX]
+	var maxes := [HandsBalance.PROX_MAX, HandsBalance.MID_MAX, HandStyle.num("dist_max", HandsBalance.DIST_MAX)]
 	var cas_k := [1.0, 1.2, 0.6]
 	for fi in 4:
 		var c := f[fi]
@@ -68,7 +68,7 @@ static func from_curl(f: PackedFloat32Array, spread := 0.0) -> PackedFloat32Arra
 	a[THUMB_YAW] = lerpf(HandsBalance.THUMB_OPEN_YAW, float(tf[3]), tc)
 	a[THUMB_YAW + 1] = tc * float(tf[4])
 	a[THUMB_YAW + 2] = tc * float(tf[5])
-	a[THUMB_ROLL] = 0.0
+	a[THUMB_ROLL] = tc * float(tf[6]) if tf.size() > 6 else 0.0
 	return a
 
 
@@ -161,7 +161,7 @@ static func _radii(c: int) -> Array:
 	if c == 4:
 		return THUMB_R
 	if HandStyle.flag("asset"):
-		return FINGER_R[c]
+		return FINGER_R[c] if HandMesh.asset_radii(c).is_empty() else HandMesh.asset_radii(c)
 	var r := HandMesh.finger_r(c)
 	return [r, r * 0.95, r * 0.85]
 

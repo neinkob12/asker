@@ -77,6 +77,9 @@ platzen bei harten Stößen. Weit weg und ruhig wandert das Ding an seiner neuen
 sind fest: ein `StaticBody3D` je Zelle auf den Ebenen 32 und 128 (Liste `standing` der Zelle). Vor dem Auto des Spielers werden sie zu Körpern, Räder,
 E-Roller und Mopeds kann man klauen, Leute gehen außen herum: `docs/hindernisse.md` (Auftrag 63).
 
+**Tüte im Wind (Auftrag 66):** höchstens eine, als dünne Folie mit zwei Henkeln, die der Wind aufbläst und flattern lässt (`wind_bag.gd`, `wind_bag.gdshader`). `WindBag.Turn` entscheidet, wann: erst ab
+Wind 0,28 und trocken, 25 bis 45 s unterwegs, danach 2,5 bis 7 Minuten Pause (bei Sturm kürzer). Bei klarem Wetter und bei Regen fliegt keine. Bilder: `tools/film_bag.gd`.
+
 ## Leistung
 
 Je Zelle höchstens drei Netze (Großes mit Schatten, Kleines, Auflagen) mit einem gemeinsamen Atlas, also höchstens drei Draw Calls je

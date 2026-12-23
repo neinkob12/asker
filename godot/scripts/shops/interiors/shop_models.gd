@@ -184,6 +184,7 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 	var xf := _xf * Transform3D(basis, pos)
 	if not RoomKit.plan.is_empty() and _in_the_way(key, xf, opt.get("solid", false)):
 		return
+	TillSpot.note(key, xf)
 	var tint: Color = opt.get("tint", Color(0, 0, 0, 0))
 	if float(opt.get("spin", 0.0)) != 0.0:
 		_spins.append([key, xf, float(opt["spin"]), tint])

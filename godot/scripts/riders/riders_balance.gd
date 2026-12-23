@@ -71,6 +71,7 @@ const START_DELAY_FRAMES := 2          # Physikbilder zwischen dem Entstehen des
 
 # --- Vom Spielerauto gerammt ---
 const RAM_DAMAGE_PER_MS := 3.4         # Schaden je m/s Annäherungstempo (8 m/s etwa 27, ab 16 m/s tot)
+const RAM_HANDOVER_FROM := 4.0         # ab diesem Tempo rechnet `impact` den Stoß wie bei einem Fußgänger (Auftrag 66); darunter kippt er nur um
 const RAM_PUSH := 0.7                  # Anteil des Autotempos, den der Fahrer als Wurf mitbekommt
 const RAM_MAX_PUSH := 10.0             # m/s, damit die Ragdoll nicht „ausrastet“ (Grenze `Pedestrian.BLOWN_SPEED`)
 const RAM_KILL_DAMAGE := 50.0          # ab diesem Schaden stirbt der Fahrer (16 m/s Annäherung und mehr)

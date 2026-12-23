@@ -217,7 +217,19 @@ func part_real_traffic() -> void:
 	ok(got, "das Auto trifft den Passanten (echtes Fahrzeug der Verkehrsrechnung)")
 	if got:
 		ok(str(sys.last_hit["by"]) == "traffic", "Quelle `traffic`")
-		ok(v.speed == 0.0 and v.hazard, "das Auto steht, Warnblinker an")
+		# Auftrag 66: Es bremst glaubhaft, statt im selben Bild zu stehen. Geprüft: Warnblinker sofort, Verzögerung höchstens 10 m/s², Halt binnen 2 s
+		ok(v.hazard and v.speed < 10.0, "das Auto bremst sofort, Warnblinker an")
+		var ticks := 0
+		var log := [v.speed]
+		while v.speed > 0.0 and ticks < 120:
+			await physics_frame
+			ticks += 1
+			log.append(v.speed)
+		var hard := 0.0
+		for i in range(12, log.size()):                 # über je 0,2 s: Der Verkehr rechnet in gröberen Schritten als die Physik
+			hard = maxf(hard, (log[i - 12] - log[i]) * 5.0)
+		ok(v.speed == 0.0 and v.hazard and ticks < 120, "nach %.2f s steht es, Warnblinker an" % (ticks / 60.0))
+		ok(hard < 10.0 and ticks > 30, "die Bremsung ist glaubhaft (höchstens %.1f m/s²)" % hard)
 		ok(traffic.sim.overlaps() == 0, "keine Überlappung im Verkehr (%d)" % traffic.sim.overlaps())
 	await frames(60 * 8)
 	ok(v.state == "drive" or v.state == "wreck", "nach der Haltezeit ist es nicht mehr hängen geblieben (%s)" % str(v.state))

@@ -52,8 +52,8 @@ Was der Fahrer merkt, rechnet das Spiel aus Gewicht und Tempo: etwas Tempo weg, 
 | `wreck_mesh.gd` | Netze schneiden: gezackter Bruchrand, Kabel, Knick, Delle, verbogene Rahmen. Entsteht aus dem heilen Modell, es gibt keine zweiten Modelle |
 | `wreck_fx.gd` | Funken, Kurzschluss, Scherben, Müll und Briefe, Töne (`assets/audio/wreck/`, gebaut mit `tools/build_wreck_audio.py`) |
 
-* **Räder und Roller:** ab `WRECK_SPEED` (3 m/s) ein Wrack: Vorderrad ab, Gabel und Rahmen verbogen. Es klappt in Fahrtrichtung um und wird flach überrollt. Ein Wrack kann niemand mehr
-  aufheben. Räder mit Fahrer im Verkehr fallen schon kurz vor der Berührung (`_check_rams`, `RAM_LIGHT`); vorher hielt ihr fester Kasten den Wagen fest oder warf ihn hoch.
+* **Räder und Roller** (seit Auftrag 66): Treffer nur, wenn das gezeichnete Blech das Rad berührt, danach je nach Tempo, Stelle und Richtung ein anderer Schaden: `docs/kontakt.md`. Ab `WRECK_SPEED`
+  (3 m/s) ist es ein Wrack, das niemand mehr aufheben kann. Räder mit Fahrer im Verkehr wirft `_check_rams` ab, ebenfalls erst bei Berührung.
 * **Masten:** `BREAK` nennt je Art die Tempi `dent`, `kink` und `tear`. Es bleibt immer ein Stumpf, bei Laternen mit Kabeln. Beim Knick hängt der Mast am Stumpf und liegt als Hindernis da,
   Autos rumpeln darüber (`ridges`). Das Licht flackert und geht aus, das Lampenglas splittert. Ereignis `pole_broken` mit `stage`. Nach zweieinhalb Minuten oder 150 m weit weg steht er wieder.
 * **Verkehr** wartet `LIE_BLOCKS` (5 s) vor einem liegenden Rad, dann fährt er darüber.
