@@ -16,10 +16,15 @@ uniform float scale = 0.3;      // Kachelbreite, Brettbreite, Streifenbreite in 
 uniform float trim_h = 1.2;     // Höhe der Wandverkleidung
 uniform float roughness = 0.8;
 
+instance uniform vec4 room_at = vec4(0.0);      // Lage (xyz) und Drehung eines Raums, der im Haus steht (Auftrag 62): Muster folgen dem Raum
+
 varying vec3 v_world;
 
 void vertex() {
-	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - room_at.xyz;
+	float cs = cos(room_at.w);
+	float sn = sin(room_at.w);
+	v_world.xz = vec2(cs * v_world.x - sn * v_world.z, sn * v_world.x + cs * v_world.z);
 }
 
 void fragment() {

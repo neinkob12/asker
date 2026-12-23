@@ -23,7 +23,7 @@ static func _magazines(b: RoomBatch, pos: Vector3, yaw: float, rng: RandomNumber
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 3.8
+	var w := RoomKit.width(3.8)
 	var d := 4.0
 	var h := 2.8
 	var b := RoomBatch.new()
@@ -50,7 +50,13 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var sp: Array = []
 	RoomProps2.station(st, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.8, 1.4, 1, 1.0)
 	RoomProps2.spot(sp, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.7)
-	RoomProps.chest_freezer(b, Vector3(-w / 2.0 + 0.5, 0.0, 0.75), PI / 2.0, 1.2, rng, [Color(0.9, 0.4, 0.5), Color(0.95, 0.85, 0.4), Color(0.45, 0.7, 0.9), Color(0.6, 0.4, 0.25)])
+	if not RoomKit.plan.is_empty():
+		# im echten Haus liegt die Tür links: die Eistruhe steht rechts, die Ständer am Fenster
+		lx = 0.95
+		lz = 1.55
+		pz = 1.5
+	var px := 1.45 if RoomKit.plan.is_empty() else 0.3
+	RoomProps.chest_freezer(b, Vector3(-w / 2.0 + 0.5, 0.0, 0.75) if RoomKit.plan.is_empty() else Vector3(w / 2.0 - 0.5, 0.0, 0.95), PI / 2.0 if RoomKit.plan.is_empty() else -PI / 2.0, 1.2, rng, [Color(0.9, 0.4, 0.5), Color(0.95, 0.85, 0.4), Color(0.45, 0.7, 0.9), Color(0.6, 0.4, 0.25)])
 	# Zeitschriftenwand links hinten
 	_magazines(b, Vector3(-w / 2.0 + 0.08, 0.0, -0.9), PI / 2.0, rng)
 	# Chipstüten am Streifen neben der Kühlung
@@ -79,12 +85,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		b.box(Vector3(0.1, 0.12, 0.06), Vector3(lx - 0.12 + i * 0.12, 1.1, lz), Color(0.95, 0.93, 0.8))
 	RoomKit.text(root, "Tippschein", Vector3(lx, 1.2, lz + 0.05), 0.0, 0.0028, Color(0.95, 0.9, 0.5), 40)
 	# Postkartenständer (Drehständer)
-	b.cyl(0.015, 0.015, 1.35, Vector3(1.45, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 5)
-	b.cyl(0.14, 0.14, 0.03, Vector3(1.45, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 8)
+	b.cyl(0.015, 0.015, 1.35, Vector3(px, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 5)
+	b.cyl(0.14, 0.14, 0.03, Vector3(px, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 8)
 	for r in 3:
 		for i in 4:
 			var a := TAU * float(i) / 4.0 + r * 0.4
-			b.push(Vector3(1.45 + cos(a) * 0.1, 0.8 + r * 0.22, pz + sin(a) * 0.1), -a + PI / 2.0)
+			b.push(Vector3(px + cos(a) * 0.1, 0.8 + r * 0.22, pz + sin(a) * 0.1), -a + PI / 2.0)
 			b.box(Vector3(0.12, 0.17, 0.01), Vector3.ZERO, Color(rng.randf_range(0.3, 0.9), rng.randf_range(0.4, 0.9), rng.randf_range(0.4, 0.9)), 0.0, false)
 			b.pop()
 	RoomProps.title_sign(root, b, title, Vector3(-0.2, 2.45, -d / 2.0 + 0.05), accent, 2.6)

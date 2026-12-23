@@ -62,6 +62,11 @@ func _initialize() -> void:
 		if fronts != null:
 			fronts.call("load_near", cam.global_position)
 		var shops: Node = main.systems.get("shops")
+		if shops != null and shops.get("rooms") is Dictionary:
+			# Läden im Haus (Auftrag 62): Ihr Raum entsteht erst, wenn jemand davor steht. Hier sofort, jedes Bild kostet ohne Grafikkarte
+			for r: Node in shops.rooms.values():
+				if RoomPlan.on() and shops.open_now(r.place) and r.door_at().distance_to(cam.global_position) < ShopBalance.HOUSE_BUILD:
+					r.build_now()
 		if shops != null and shops.get("front") != null:
 			shops.front.update_all()
 			shops.front.finish()

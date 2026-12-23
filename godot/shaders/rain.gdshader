@@ -20,7 +20,25 @@ uniform vec4 lamps[6];                                 // nächste Laternen: Ort
 uniform vec3 lamp_tint : source_color = vec3(1.0, 0.78, 0.5);
 uniform float lamp_range = 8.0;
 
+uniform vec4 room_a[3];                                // Läden im Haus: Mitte (xyz) und Drehung (Auftrag 62, Teil B)
+uniform vec4 room_b[3];                                // halbe Breite, z hinten, z vorn (Hauswand), Höhe (0 = kein Raum)
+
 varying flat vec4 v_col;
+
+// Fällt der Tropfen in einem Laden? Dann ist da ein Dach.
+bool im_raum(vec3 p) {
+	for (int i = 0; i < 3; i++) {
+		vec3 q = p - room_a[i].xyz;
+		float cs = cos(room_a[i].w);
+		float sn = sin(room_a[i].w);
+		float x = cs * q.x - sn * q.z;
+		float z = sn * q.x + cs * q.z;
+		if (abs(x) < room_b[i].x && z > room_b[i].y && z < room_b[i].z && q.y < room_b[i].w + 0.4) {
+			return true;
+		}
+	}
+	return false;
+}
 
 void vertex() {
 	vec3 r = VERTEX;
@@ -52,7 +70,7 @@ void vertex() {
 			glow += lamps[i].w * k * k;
 		}
 		glow = min(glow, 1.4);
-		v_col = vec4(tint * brightness + lamp_tint * glow, min(a * (1.0 + glow * 0.8), 0.85));
+		v_col = vec4(tint * brightness + lamp_tint * glow, im_raum(p) ? 0.0 : min(a * (1.0 + glow * 0.8), 0.85));
 		VERTEX = p;
 	}
 }

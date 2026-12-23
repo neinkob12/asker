@@ -36,7 +36,7 @@ static func _cake(b: RoomBatch, pos: Vector3, rng: RandomNumberGenerator) -> voi
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 5.6
+	var w := RoomKit.width(5.6)
 	var d := 5.8
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()

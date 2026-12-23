@@ -568,8 +568,8 @@ func _on_phone_closed(_d: Dictionary) -> void:
 		hud.shift_by(0.0)
 
 
-func _on_shop_entered(_d: Dictionary) -> void:
-	_in_shop = true
+func _on_shop_entered(d: Dictionary) -> void:
+	_in_shop = not d.has("house")            # Auftrag 62: Ein Laden mit offener Tür ist kein Versteck, die Polizei kommt hinterher
 
 
 ## Auftrag 56 (`home`): Schlafen, Duschen, Umziehen ohne Sichtkontakt lassen die Fahndung abkühlen.
