@@ -9,11 +9,13 @@ var _origin := Vector2.ZERO               # Raumkoordinate der Zelle (0, 0)
 var _built := false
 var _w := 0.0
 var _d := 0.0
+var xf := Transform3D.IDENTITY            # Raum → Welt
 
 
-func _init(w: float, d: float) -> void:
+func _init(w: float, d: float, room_xf := Transform3D(Basis.IDENTITY, ShopBalance.ROOM_ORIGIN)) -> void:
 	_w = w
 	_d = d
+	xf = room_xf
 
 
 func _cell(p: Vector3) -> Vector2i:
@@ -44,7 +46,7 @@ func build(space: PhysicsDirectSpaceState3D) -> void:
 			var p := _center(c)
 			var q := PhysicsShapeQueryParameters3D.new()
 			q.shape = box
-			q.transform = Transform3D(Basis(), ShopBalance.ROOM_ORIGIN + Vector3(p.x, 0.95, p.z))
+			q.transform = xf * Transform3D(Basis(), Vector3(p.x, 0.95, p.z))
 			q.collision_mask = 1
 			if not space.intersect_shape(q, 1).is_empty():
 				_astar.set_point_solid(c, true)
@@ -77,7 +79,7 @@ func free_near(space: PhysicsDirectSpaceState3D, p: Vector3) -> Vector3:
 	return Vector3(q.x, p.y, q.z)
 
 
-## Weg von `a` nach `b` (Raumkoordinaten, y egal) als Weltpunkte; leer, wenn keiner da ist. Das Ende ist `b` selbst.
+## Weg von `a` nach `b` (Raumkoordinaten) als Weltpunkte in der Welthöhe `y`; leer, wenn keiner da ist. Das Ende ist `b` selbst.
 func path(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, y: float) -> PackedVector3Array:
 	build(space)
 	var out := PackedVector3Array()
@@ -99,6 +101,11 @@ func path(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, y: float) ->
 		return out
 	for i in range(1, ids.size()):
 		var p := _center(ids[i])
-		out.append(ShopBalance.ROOM_ORIGIN + Vector3(p.x, y, p.z))
-	out.append(ShopBalance.ROOM_ORIGIN + Vector3(b.x, y, b.z))
+		out.append(_at(p, y))
+	out.append(_at(b, y))
 	return out
+
+
+func _at(p: Vector3, y: float) -> Vector3:
+	var q := xf * p
+	return Vector3(q.x, y, q.z)

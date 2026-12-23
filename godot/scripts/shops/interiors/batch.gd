@@ -371,16 +371,23 @@ func wedge(size: Vector3, pos: Vector3, color: Color, glow := 0.0) -> void:
 
 ## Fester Quader (Kollision) um die Mitte `pos`, mit der aktuellen Verschiebung und Drehung.
 func solid(size: Vector3, pos: Vector3) -> void:
-	var sh := BoxShape3D.new()
-	sh.size = size
-	_solids.append([sh, Transform3D(_xf.basis, _xf * pos)])
+	_solids.append([size, Transform3D(_xf.basis, _xf * pos)])
 
 
 func solid_cyl(radius: float, height: float, pos: Vector3) -> void:
-	var sh := CylinderShape3D.new()
-	sh.radius = radius
-	sh.height = height
-	_solids.append([sh, Transform3D(_xf.basis, _xf * pos)])
+	_solids.append([Vector2(radius, height), Transform3D(_xf.basis, _xf * pos)])
+
+
+## Vector3 = Kasten, Vector2 = Zylinder (Radius, Höhe).
+static func shape_of(dims: Variant) -> Shape3D:
+	if dims is Vector3:
+		var box_shape := BoxShape3D.new()
+		box_shape.size = dims
+		return box_shape
+	var cyl_shape := CylinderShape3D.new()
+	cyl_shape.radius = (dims as Vector2).x
+	cyl_shape.height = (dims as Vector2).y
+	return cyl_shape
 
 
 ## Netz und Kollision in den Raum hängen. Gibt das Netz zurück (oder null, wenn nichts gesammelt wurde).
@@ -402,7 +409,9 @@ func commit(parent: Node3D) -> MeshInstance3D:
 		mi.layers = LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
-	if not _solids.is_empty():
+	if not RoomKit.plan.is_empty():
+		RoomKit.solids.append_array(_solids)             # Auftrag 62: Körper entstehen im Hauptthread (ShopRoom)
+	elif not _solids.is_empty():
 		var body := parent.get_node_or_null("Fest") as StaticBody3D
 		if body == null:
 			body = StaticBody3D.new()
@@ -412,7 +421,7 @@ func commit(parent: Node3D) -> MeshInstance3D:
 			parent.add_child(body)
 		for s in _solids:
 			var cs := CollisionShape3D.new()
-			cs.shape = s[0]
+			cs.shape = shape_of(s[0])
 			cs.transform = s[1]
 			body.add_child(cs)
 	_built = true

@@ -112,7 +112,17 @@ func _add_building_solids() -> void:
 		var rings: Array = by_cell[key]
 		var at_cell := Vector3((key.x + 0.5) * StreamBalance.CELL, 0.0, (key.y + 0.5) * StreamBalance.CELL)
 		stream.add_lazy_shapes(at_cell, func() -> void:
-			var body := Solids.prisms(rings, 0.0, 14.0, "Zelle_%d_%d" % [key.x, key.y])
+			var body := Solids.prisms(rings.filter(func(r: Array) -> bool: return RoomPlan.in_ring(r).is_empty()), 0.0, 14.0, "Zelle_%d_%d" % [key.x, key.y])
+			for r: Array in rings:                     # Läden mit echtem Raum (Auftrag 62): unten bleibt die Stelle frei
+				var plans := RoomPlan.in_ring(r)
+				if plans.is_empty():
+					continue
+				var cut := RoomPlan.cut(r, plans)
+				for part: Node in [Solids.prisms(cut[0], 0.0, cut[1], "Unten"), Solids.prisms([r], cut[1], 14.0 - float(cut[1]), "Oben")]:
+					for cs in part.get_children():
+						part.remove_child(cs)
+						body.add_child(cs)
+					part.free()
 			for cs in body.get_children():
 				stream.add_shape(cs as CollisionShape3D, at_cell)
 			holder.add_child(body))

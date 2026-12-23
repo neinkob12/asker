@@ -11,6 +11,7 @@ Skript an den fertigen Häusern (assets/world/buildings.glb), auch Höfe ohne Ha
 Datei: uint32 Eckenzahl, uint32 Indexzahl, float32 x y z je Ecke, uint32 je Index (Godot-Koordinaten).
 """
 import json
+import math
 import pathlib
 import struct
 
@@ -95,6 +96,16 @@ def polygons(g):
     return [p for p in getattr(g, "geoms", [g]) if isinstance(p, Polygon)]
 
 
+def shop_rooms():
+    """Räume aus data/shop_rooms.json mit 60 cm Luft, zur Straße hin offen (x, z)."""
+    path = ROOT / "data/shop_rooms.json"
+    out = []
+    for r in json.loads(path.read_text(encoding="utf-8"))["rooms"] if path.exists() else []:
+        c, s, x1, z0, z1 = math.cos(r["yaw"]), math.sin(r["yaw"]), r["w"] / 2 + 0.6, -r["d"] / 2 - 0.6, r["d"] / 2 + 2.0
+        out.append(Polygon([(r["x"] + c * x + s * z, r["z"] - s * x + c * z) for x, z in ((-x1, z0), (x1, z0), (x1, z1), (-x1, z1))]))
+    return out
+
+
 def main():
     build([ROOT / "assets/world/buildings.glb"], ROOT / "data/occluders.bin")
 
@@ -127,6 +138,7 @@ def build(paths, out):
             continue
         houses.append((poly, float(y[~gap].min()) - SLACK))
     void = unary_union(holes)
+    rooms = unary_union(shop_rooms()) if "neu" in out.name else Polygon()
     verts, index = [], []
 
     def quad(a, b, y0, y1):
@@ -139,6 +151,8 @@ def build(paths, out):
     for level in LAYERS:
         area = unary_union([p.buffer(0.06, join_style="mitre") for p, h in houses if h >= level])
         area = area.buffer(-0.06 - INSET, join_style="mitre").difference(void).simplify(0.45)
+        if level == LAYERS[0]:              # Läden mit echtem Raum (Auftrag 62): unten bleibt die Stelle bis zur Straße frei
+            area = area.difference(rooms)
         shapes.append([p for p in polygons(area) if p.area >= MIN_AREA])
     for k, level in enumerate(LAYERS):
         above = unary_union(shapes[k + 1]) if k + 1 < len(LAYERS) else Polygon()

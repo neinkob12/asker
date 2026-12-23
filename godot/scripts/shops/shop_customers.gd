@@ -27,6 +27,10 @@ var _weapon_seen := 0.0
 var _poll := 0.0
 var _populate_in := -1                    # Physik-Schritte bis zum Aufstellen der Kunden (-1: nichts offen)
 var grid: ShopGrid = null                 # Wege im Raum (kommt vom ShopSystem)
+var xf := Transform3D(Basis.IDENTITY, ShopBalance.ROOM_ORIGIN)      # Raum → Welt
+var yaw := 0.0                        # Drehung des Raums
+var in_house := false                 # Auftrag 62: der Raum liegt wirklich im Haus, hinter der Tür ist die Straße
+var _spawn_todo: Array = []           # [Nummer, Platz]: noch aufzustellende Kunden (im Haus einer je Bild)
 var fled_total := 0                   # wie viele Kunden seit dem Aufbau geflohen sind (Prüfskripte)
 
 
@@ -37,12 +41,24 @@ func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk:
 	room = r
 	info = room_info
 	_clerk = clerk
+	xf = r.global_transform
+	yaw = r.global_rotation.y
+	in_house = info.has("door_x")
 	_rng.seed = hash(String(p.get("shop_id")) + "|schau")
 	_clerk_turn_in = _rng.randf_range(ShopBalance.CLERK_TURN_EVERY.x, ShopBalance.CLERK_TURN_EVERY.y)
 	_face_clerk_to_door()
 	Events.on("weapon_fired", _on_weapon_fired)
 	if ShopBalance.CUSTOMERS_ENABLED:
 		_populate_in = 2                    # erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie)
+
+
+func to_room(p: Vector3) -> Vector3:
+	return xf.affine_inverse() * p
+
+
+## Punkt auf der Türlinie, `out` Meter weiter draußen (negativ: drinnen).
+func door_at(out := 0.0) -> Vector3:
+	return xf * Vector3(float(info.get("door_x", 0.0)), 0.0, float(info["d"]) / 2.0 + out)
 
 
 func _exit_tree() -> void:
@@ -127,7 +143,7 @@ func _spots(want: int) -> Array:
 func _spot_ok(p: Vector3, w: float, d: float) -> bool:
 	if absf(p.x) > w / 2.0 - 0.45 or p.z > d / 2.0 - 0.8 or p.z < -d / 2.0 + 0.45:
 		return false
-	var spawn := Vector2(0.0, d / 2.0 - 1.4)
+	var spawn := Vector2(float(info.get("door_x", 0.0)), d / 2.0 - 1.4)
 	var reg: Vector3 = info["counter"]
 	var goal := Vector2(reg.x, reg.z + 1.05)
 	var pt := Vector2(p.x, p.z)
@@ -159,7 +175,7 @@ func _free_spots(w: float, d: float) -> Array:
 			if absf(z - reg.z) > 0.9 and z > reg.z - 0.2 or z > reg.z + 0.2:
 				var q := PhysicsShapeQueryParameters3D.new()
 				q.shape = cap
-				q.transform = Transform3D(Basis(), ShopBalance.ROOM_ORIGIN + p + Vector3(0, 0.1 + 0.85, 0))
+				q.transform = xf * Transform3D(Basis(), p + Vector3(0, 0.1 + 0.85, 0))
 				q.collision_mask = 1
 				if space.intersect_shape(q, 1).is_empty() and absf(x - reg.x) > 0.8:
 					list.append({"pos": p, "yaw": 0.0, "act": "browse"})
@@ -176,44 +192,53 @@ func _populate() -> void:
 		return
 	var spots := _spots(n)
 	for i in mini(n, spots.size()):
-		var s: Dictionary = spots[i]
-		var ped := Pedestrian.new()
-		ped.name = "Kunde_%d" % i
-		room.add_child(ped)
-		ped.setup(8000 + ((hash(id) + i * 977) & 0xFFFF), {}, "customer")
-		ped.remove_from_group("pedestrians")
-		ped.add_to_group("shoppers")
-		ped.set_meta("shop", shop)
-		ped.player_ref = game.player
-		var p := s["pos"] as Vector3
-		ped.global_position = ShopBalance.ROOM_ORIGIN + p + Vector3(0, 0.08, 0)
-		var act := String(s.get("act", "browse"))
-		var rec := {"ped": ped, "state": "browse", "t": _rng.randf_range(ShopBalance.BROWSE_MOVE_EVERY.x, ShopBalance.BROWSE_MOVE_EVERY.y), "spot": s, "act": act}
-		match act:
-			"queue":
-				# schaut zur Kasse: Blick zur Theke
-				ped.look_yaw = ped.yaw_to(ShopBalance.ROOM_ORIGIN + (info["counter"] as Vector3))
-				ped.stand_still(false)
-				ped.begin_act("nervous" if i % 2 == 0 else "phone")
-			"chair":
-				# setzt sich auf den Stuhl (eigener Sitzplatz im Raum, wie bei den Bänken der Welt)
-				var cy := float(s.get("yaw", 0.0))
-				var fw := Vector3(sin(cy), 0.0, cos(cy))
-				ped.look_yaw = cy
-				ped.global_position = ShopBalance.ROOM_ORIGIN + p + fw * 0.5 + Vector3(0, 0.08, 0)
-				ped.stand_still(false)
-				ped.seat = {"pos": ShopBalance.ROOM_ORIGIN + p + fw * 0.02 + Vector3(0.0, 0.5, 0.0), "front": fw, "face": cy, "taken": true}
-				ped.act_pending = "sit"
-				rec["state"] = "seated"
-			_:
-				ped.look_yaw = float(s.get("yaw", 0.0))
-				ped.stand_still(false)
-				ped.begin_act(["look", "idle", "phone"][i % 3])
-		ped.act_time = 1.0e9                 # bleibt bei seiner Beschäftigung (kein Rauchen und Lehnen im Laden)
-		ped.stand_yaw = ped.look_yaw
-		ped.model.rotation.y = ped.look_yaw - ped.rotation.y
-		ped.curious = true
-		customers.append(rec)
+		_spawn_todo.append([i, spots[i]])
+	while not _spawn_todo.is_empty() and not in_house:
+		_spawn_next()
+
+
+func _spawn_next() -> void:
+	var id := String(shop.get("shop_id"))
+	var job: Array = _spawn_todo.pop_front()
+	var i := int(job[0])
+	var s: Dictionary = job[1]
+	var ped := Pedestrian.new()
+	ped.name = "Kunde_%d" % i
+	room.add_child(ped)
+	ped.setup(8000 + ((hash(id) + i * 977) & 0xFFFF), {}, "customer")
+	ped.remove_from_group("pedestrians")
+	ped.add_to_group("shoppers")
+	ped.set_meta("shop", shop)
+	ped.player_ref = game.player
+	var p := s["pos"] as Vector3
+	ped.global_position = xf * (p + Vector3(0, 0.08, 0))
+	var act := String(s.get("act", "browse"))
+	var rec := {"ped": ped, "state": "browse", "t": _rng.randf_range(ShopBalance.BROWSE_MOVE_EVERY.x, ShopBalance.BROWSE_MOVE_EVERY.y), "spot": s, "act": act}
+	match act:
+		"queue":
+			# schaut zur Kasse: Blick zur Theke
+			ped.look_yaw = ped.yaw_to(xf * (info["counter"] as Vector3))
+			ped.stand_still(false)
+			ped.begin_act("nervous" if i % 2 == 0 else "phone")
+		"chair":
+			# setzt sich auf den Stuhl (eigener Sitzplatz im Raum, wie bei den Bänken der Welt)
+			var cy := float(s.get("yaw", 0.0)) + yaw
+			var fw := Vector3(sin(cy), 0.0, cos(cy))
+			ped.look_yaw = cy
+			ped.global_position = xf * p + fw * 0.5 + Vector3(0, 0.08, 0)
+			ped.stand_still(false)
+			ped.seat = {"pos": xf * p + fw * 0.02 + Vector3(0.0, 0.5, 0.0), "front": fw, "face": cy, "taken": true}
+			ped.act_pending = "sit"
+			rec["state"] = "seated"
+		_:
+			ped.look_yaw = float(s.get("yaw", 0.0)) + yaw
+			ped.stand_still(false)
+			ped.begin_act(["look", "idle", "phone"][i % 3])
+	ped.act_time = 1.0e9                 # bleibt bei seiner Beschäftigung (kein Rauchen und Lehnen im Laden)
+	ped.stand_yaw = ped.look_yaw
+	ped.model.rotation.y = ped.look_yaw - ped.rotation.y
+	ped.curious = true
+	customers.append(rec)
 
 
 # --- Verkäufer: Blick ---
@@ -221,8 +246,7 @@ func _populate() -> void:
 func _face_clerk_to_door() -> void:
 	if _clerk == null or not is_instance_valid(_clerk):
 		return
-	var door := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.0, float(info["d"]) / 2.0)
-	_clerk_face_yaw = _clerk.yaw_to(door)
+	_clerk_face_yaw = _clerk.yaw_to(door_at())
 	_clerk.look_yaw = _clerk_face_yaw
 	_clerk.stand_yaw = _clerk_face_yaw
 	_clerk.stand_timer = 99999.0
@@ -259,6 +283,8 @@ func _physics_process(delta: float) -> void:
 		_populate_in -= 1
 		if _populate_in < 0 and is_instance_valid(room) and room.is_inside_tree():
 			_populate()
+	elif not _spawn_todo.is_empty():
+		_spawn_next()
 	if _clerk != null and is_instance_valid(_clerk) and not _clerk.dead and _clerk.state == Pedestrian.State.STAND and not system.call("clerk_busy"):
 		_tick_clerk_turn(delta)
 	_poll -= delta
@@ -306,7 +332,9 @@ func _tick_customer(rec: Dictionary, delta: float) -> void:
 				_flee(rec)
 		"fled":
 			# Die Tür hat einen Körper (Ausgang): wer nahe genug heran ist, gilt als hinaus, statt bis zum Ablauf des Weges davorzustehen.
-			if ped.visible and Vector2(ped.global_position.x - ShopBalance.ROOM_ORIGIN.x, ped.global_position.z - ShopBalance.ROOM_ORIGIN.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 0.6)) < ShopBalance.FLEE_EXIT_DIST:
+			if in_house and to_room(ped.global_position).z > float(info["d"]) / 2.0 + 0.6:
+				_to_street(rec)
+			elif not in_house and ped.visible and _flat(ped.global_position, door_at(-0.6)) < ShopBalance.FLEE_EXIT_DIST:
 				_leave_room(ped)
 			elif ped.visible:
 				# Bleibt er an einer Möbelkante hängen, ist er nach kurzer Zeit weg (statt bis zum Ablauf des Weges dort zu stehen).
@@ -318,7 +346,12 @@ func _tick_customer(rec: Dictionary, delta: float) -> void:
 				else:
 					rec["stuck"] = float(rec.get("stuck", 0.0)) + delta
 					if float(rec["stuck"]) > ShopBalance.FLEE_STUCK_TIME:
-						_leave_room(ped)
+						if in_house:
+							# sichtbar verschwinden soll niemand: neuer Weg von der nächsten freien Stelle
+							rec["stuck"] = 0.0
+							_walk_out(rec, ped, ped.order_speed)
+						else:
+							_leave_room(ped)
 		"browse", "seated":
 			# Wer getroffen wurde (Schlag, Stoß), bekommt von der Figur selbst eine Flucht über das Navigationsnetz der Stadt; das gibt es im Raum
 			# nicht, er liefe gegen die Wand. Stattdessen rennt er auf unserem Raster zur Tür.
@@ -345,11 +378,11 @@ func _wander(rec: Dictionary) -> void:
 		return
 	var ped: Variant = rec["ped"]
 	var pick: Dictionary = pool[_rng.randi() % pool.size()]
-	var target := ShopBalance.ROOM_ORIGIN + (pick["pos"] as Vector3)
+	var target := xf * (pick["pos"] as Vector3)
 	for o in customers:
 		if o != rec and is_instance_valid(o["ped"]) and (o["ped"] as Node3D).global_position.distance_to(target) < 0.9:
 			return
-	if Vector2(target.x - ShopBalance.ROOM_ORIGIN.x, target.z).distance_to(Vector2(0.0, float(info["d"]) / 2.0 - 1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
+	if _flat(target, door_at(-1.4)) < ShopBalance.SPOT_MIN_DIST_SPAWN:
 		return
 	rec["spot"] = pick
 	ped.walk_path(_route(ped, target), 1.1)
@@ -361,7 +394,7 @@ func _wander(rec: Dictionary) -> void:
 func _route(ped: Node3D, world: Vector3) -> PackedVector3Array:
 	var pts := PackedVector3Array()
 	if grid != null:
-		pts = grid.path(ped.get_world_3d().direct_space_state, ped.global_position - ShopBalance.ROOM_ORIGIN, world - ShopBalance.ROOM_ORIGIN, world.y)
+		pts = grid.path(ped.get_world_3d().direct_space_state, to_room(ped.global_position), to_room(world), world.y)
 	if pts.is_empty():
 		pts = PackedVector3Array([world])
 	return pts
@@ -372,7 +405,7 @@ func _on_arrived(rec: Dictionary) -> void:
 	if not is_instance_valid(ped) or String(rec["state"]) != "browse":
 		return
 	var s: Dictionary = rec["spot"]
-	ped.look_yaw = float(s.get("yaw", ped.look_yaw))
+	ped.look_yaw = float(s["yaw"]) + yaw if s.has("yaw") else ped.look_yaw
 	ped.stand_yaw = ped.look_yaw
 	ped.begin_act("look")
 	ped.act_time = 1.0e9
@@ -384,7 +417,7 @@ func _on_weapon_fired(d: Dictionary) -> void:
 	if room == null or not is_instance_valid(room):
 		return
 	var pos: Vector3 = d.get("pos", Vector3.ZERO)
-	if pos.distance_to(ShopBalance.ROOM_ORIGIN) > 30.0:
+	if pos.distance_to(xf.origin) > (ShopBalance.HOUSE_SHOT_RANGE if in_house else 30.0):
 		return
 	for rec in customers:
 		if String(rec["state"]) in ["browse", "seated"]:
@@ -458,18 +491,39 @@ func _flee(rec: Dictionary, speed := ShopBalance.FLEE_SPEED) -> void:
 		fled_total += 1
 	if from_chair and grid != null:
 		# Der Stuhl steht oft dicht an Wand und Spiegel: wer aufsteht, würde dort feststecken. Er geht von der nächsten freien Stelle los.
-		var free := grid.free_near(ped.get_world_3d().direct_space_state, ped.global_position - ShopBalance.ROOM_ORIGIN)
-		ped.global_position = ShopBalance.ROOM_ORIGIN + Vector3(free.x, 0.08, free.z)
-	var d := float(info["d"])
-	var door_in := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 - 0.6)
-	var door_out := ShopBalance.ROOM_ORIGIN + Vector3(0.0, 0.08, d / 2.0 + 1.2)
+		_to_free(ped)
 	ped.release_threat()
-	var route := _route(ped, door_in)
-	route.append(door_out)
-	ped.walk_path(route, speed)
+	_walk_out(rec, ped, speed)
+	if in_house:
+		return                               # draußen übernimmt `_to_street`
 	ped.arrived.connect(func() -> void:
 		if is_instance_valid(ped):
 			_leave_room(ped), CONNECT_ONE_SHOT)
+
+
+func _to_free(ped: Node3D) -> void:
+	var free := xf * grid.free_near(ped.get_world_3d().direct_space_state, to_room(ped.global_position))
+	ped.global_position = Vector3(free.x, xf.origin.y + 0.08, free.z)
+
+
+## Auf unserem Raster zur Tür und gerade hinaus.
+func _walk_out(_rec: Dictionary, ped: Pedestrian, speed: float) -> void:
+	var up := Vector3(0, 0.08, 0)
+	var route := _route(ped, door_at(-0.6) + up)
+	route.append(door_at(ShopBalance.HOUSE_OUT if in_house else 1.2) + up)
+	ped.walk_path(route, speed)
+
+
+## Draußen gehört der Kunde zur Straße: Er geht seiner Wege und verschwindet erst, wenn ihn niemand sieht.
+func _to_street(rec: Dictionary) -> void:
+	var ped: Pedestrian = rec["ped"]
+	customers.erase.call_deferred(rec)
+	customer_left.emit(ped)
+	system.call("adopt_stroller", ped)
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 ## Der Kunde ist zur Tür hinaus: unsichtbar, ohne Körper, kein Takt mehr (einmal melden).

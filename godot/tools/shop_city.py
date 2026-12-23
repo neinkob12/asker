@@ -20,8 +20,9 @@ from shapely.geometry import Point, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.strtree import STRtree
 
+from build_shop_rooms import open_keys
 from check_placement import CAR_SIZE, POLES, RADIUS
-from shop_fronts import CELL, DATA, DEPTH, far_front, far_umbrella, front, gate, joined, load_fronts, outside, rgb, write
+from shop_fronts import CELL, DATA, DEPTH, Mesh, far_front, far_umbrella, front, gate, joined, load_fronts, outside, rgb, write
 from zones import WALK_MIN, DoorZones
 
 WALKABLE = DATA.parent / "assets" / "world" / "walkable.glb"
@@ -87,6 +88,7 @@ def main(placement=None) -> dict:
     placement = placement or json.loads((DATA / "placement.json").read_text())
     specs = {f["key"]: f for f in load_fronts()}
     pave = Pavement(placement)
+    rooms = open_keys()                 # Läden mit echtem Raum im Haus (Auftrag 62, tools/build_shop_rooms.py)
     placed, far, items, tables = [], [], [], []
     count = {"Auslage": [0, 0], "Tische und Schirme": [0, 0]}
     for s in placement["shop_slots"]:
@@ -101,7 +103,8 @@ def main(placement=None) -> dict:
         door_x = None if s["side"] else s["door_x"]
         if s["side"]:
             f = {**f, "blade": None, "goods": [g for g in f["goods"] if g in ("fruit", "crates", "flowers")], **({} if s["street"] == "Chlodwigplatz" and s.get("turn") != 2 else {"umbrella": None, "tables": None})}
-        m, _ = front(f, w, door_x)
+        inner = Mesh() if s["key"] in rooms and not s["side"] else None
+        m, _ = front(f, w, door_x, inner)
         placed.append((m, x, z, yaw, cell))
         fm = far_front(f, w, door_x)
         goods, out = outside(f, w, door_x)
@@ -123,7 +126,7 @@ def main(placement=None) -> dict:
                     far_umbrella(fm, lx, lz, rgb(f["umbrella"][0]))
         far.append((fm, x, z, yaw, cell))
         items.append({"key": s["key"] + (("-seite-" + s["corner"] + ("2" if s.get("turn") == 2 else "")) if s["side"] else ""), "shop": s["key"], "kind": f["kind"], "x": round(x, 3), "z": round(z, 3),
-                      "yaw": yaw, "w": w, "door_x": s["door_x"], "gate": gate(f, w, door_x), "goods": joined(keep)})
+                      "yaw": yaw, "w": w, "door_x": s["door_x"], "gate": gate(f, w, door_x), "goods": joined(keep), **({"inner": inner} if inner else {})})
     info = write(OUT, placed, items, far, tables)
     info["fronten"] = len(items)
     print("Ladenfronten der Stadt:", info, {k: f"{v[1]} von {sum(v)} passen" for k, v in count.items()})

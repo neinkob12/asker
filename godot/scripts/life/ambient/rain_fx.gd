@@ -18,6 +18,7 @@ var _slant := Vector2(99.0, 0.0)
 var _bright := -1.0
 var _lamp_t := 0.0
 var _lamp_last := PackedVector4Array()
+var _rooms_last := PackedVector4Array()
 
 
 func setup() -> void:
@@ -112,6 +113,32 @@ func update(rain: float, wind: float, cam: Vector3, indoor: bool, night := 0.0, 
 	if _lamp_t <= 0.0:
 		_lamp_t = B.RAIN_LAMP_TICK
 		_update_lamps(cam, night, lights)
+		_update_rooms(cam)
+
+
+## Die nächsten Läden, deren Raum im Haus steht: Dort fällt kein Regen, davor schon.
+func _update_rooms(cam: Vector3) -> void:
+	var near: Array = []
+	if RoomPlan.on():
+		for id: String in RoomPlan.all():
+			var plan := RoomPlan.of(id)
+			var o := RoomPlan.xf(plan).origin
+			if o.distance_to(cam) < B.RAIN_AREA + 10.0:
+				near.append([o.distance_to(cam), plan, o])
+	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+	var a := PackedVector4Array()
+	var b := PackedVector4Array()
+	a.resize(3)
+	b.resize(3)
+	for i in mini(near.size(), 3):
+		var plan: Dictionary = near[i][1]
+		var o: Vector3 = near[i][2]
+		a[i] = Vector4(o.x, o.y, o.z, float(plan["yaw"]))
+		b[i] = Vector4(float(plan["w"]) * 0.5 + 0.1, -float(plan["d"]) * 0.5 - 0.3, float(plan["d"]) * 0.5 + RoomPlan.wall + 0.24, float(plan["h"]))
+	if a != _rooms_last:
+		_rooms_last = a
+		_param("room_a", a)
+		_param("room_b", b)
 
 
 ## Die nächsten Laternen, die wirklich brennen (alle `RAIN_LAMP_TICK` Sekunden).
