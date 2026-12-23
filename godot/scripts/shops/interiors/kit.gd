@@ -16,6 +16,7 @@ static var light_factor := 1.0
 ## Tageslicht draußen, 0 Nacht bis 1 Tag. Das ShopSystem setzt es vor dem Bauen (wie light_factor): Es bestimmt, wie das
 ## Schaufenster aussieht (heller Himmel oder dunkelblau mit Laternenschimmer) und wie viel Licht hereinfällt.
 static var daylight := 0.0
+## Shader hier nur mit `preload`: Räume im Haus baut ein Thread, und `load` eines Shaders wartet dort auf den Hauptthread.
 ## Auftrag 62: Plan des Raums, der gerade an seiner echten Stelle gebaut wird (`RoomPlan.of`), leer = alte Art. Dann passt sich die Hülle an
 ## (Breite, Tür, Öffnungen der Fenster), und die Körper sammeln sich in `solids`, denn gebaut wird in einem Thread.
 static var plan := {}:
@@ -60,7 +61,7 @@ static func surface(pattern: int, c1: Color, c2 := Color(0.5, 0.5, 0.5), c3 := C
 	var key := "s|%d|%s|%s|%s|%s|%s|%s" % [pattern, c1.to_html(), c2.to_html(), c3.to_html(), size, trim_h, rough]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/room_surface.gdshader")
+		m.shader = preload("res://shaders/room_surface.gdshader")
 		m.set_shader_parameter("pattern", pattern)
 		m.set_shader_parameter("c1", c1)
 		m.set_shader_parameter("c2", c2)
@@ -179,7 +180,9 @@ static func _shell_in_house(parent: Node3D, b: RoomBatch, w: float, d: float, h:
 	var full := w + 2.0 * t
 	var len_z := d + t + v
 	var mid_z := (v - t) * 0.5
-	box(parent, Vector3(full, 0.2, len_z), Vector3(0, -0.1, mid_z), f, true)
+	# Man sieht den Boden 3 cm höher, als man darauf geht: Das Pflaster läuft unter den Häusern weiter, bis zu 2,5 cm hoch, und schiene sonst durch
+	box(parent, Vector3(full, 0.2, len_z), Vector3(0, -0.07, mid_z), f)
+	solids.append([Vector3(full, 0.2, len_z), Transform3D(Basis.IDENTITY, Vector3(0, -0.1, mid_z))])
 	box(parent, Vector3(full, t, len_z), Vector3(0, h + t * 0.5, mid_z), cl, true)
 	box(parent, Vector3(full, h, t), Vector3(0, h * 0.5, -d * 0.5 - t * 0.5), wl, true)
 	for s: float in [-1.0, 1.0]:
@@ -206,7 +209,7 @@ static func _shell_in_house(parent: Node3D, b: RoomBatch, w: float, d: float, h:
 			glass(parent, Vector3(x1 - x0, head - sill - 0.02, 0.02), Vector3((x0 + x1) * 0.5, (sill + head) * 0.5 + 0.01, d * 0.5 + v + GLASS_OUT))
 		x = maxf(x, x1)
 	_trim(b, w, d, h, sk)
-	b.box(Vector3(float(plan["door_w"]) - 0.1, 0.02, 0.7), RoomPlan.door(plan, -0.42) + Vector3(0, 0.01, 0), Color(0.2, 0.2, 0.22), 0.0, false)   # Fußmatte
+	b.box(Vector3(float(plan["door_w"]) - 0.1, 0.02, 0.7), RoomPlan.door(plan, -0.42) + Vector3(0, 0.032, 0), Color(0.2, 0.2, 0.22), 0.0, false)   # Fußmatte
 
 
 const GLASS_OUT := 0.06                    # so weit vor der Hauswand sitzt die Scheibe (die Ladenfront steht 24 cm davor)
@@ -231,7 +234,7 @@ static func glass(parent: Node3D, size: Vector3, pos: Vector3, collide := true) 
 static func glass_material() -> ShaderMaterial:
 	if not _mats.has("scheibe"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/shop_glass.gdshader")
+		m.shader = preload("res://shaders/shop_glass.gdshader")
 		_mats["scheibe"] = m
 	return _mats["scheibe"]
 
@@ -274,7 +277,7 @@ static func windows(parent: Node3D, b: RoomBatch, w: float, d: float, h: float, 
 	for side in [-1.0, 1.0]:
 		var cx: float = side * (x0 + x1) / 2.0
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/room_window.gdshader")
+		m.shader = preload("res://shaders/room_window.gdshader")
 		m.set_shader_parameter("daylight", daylight)
 		m.set_shader_parameter("seed", seed_base + (3.0 if side > 0.0 else 0.0))
 		var pane := MeshInstance3D.new()

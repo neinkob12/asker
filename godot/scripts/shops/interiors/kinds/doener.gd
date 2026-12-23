@@ -1,49 +1,103 @@
 class_name RoomDoener
 extends RefCounted
-## Döner-Imbiss: Drehspieß hinter der Theke, Salat- und Soßen-Auslage, Fladenbrot, Getränkekühlschrank, Menütafel mit Bildern,
-## Stehtische, Sitzecke am Fenster. Warenfächer: Kühlschrank (Ayran), Chips-Ständer.
+## Döner-Imbiss (Auftrag 64): links der Drehspieß vor glühendem Grill, rechts die Salattheke mit gebogener Scheibe, dahinter die Edelstahlküche mit
+## Fritteuse, Brot und Kontaktgrill unter der Dunsthaube. Vorn Stehtische und der Getränkekühlschrank. Warenfächer: Kühlschrank (Ayran), Chips.
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 4.6
+	var w := RoomKit.width(4.6)
 	var d := 5.4
 	var h := 2.9
 	var b := RoomBatch.new()
+	var m := ShopModels.new(b)
+	m.worn = 0.85
 	var v := rng.randi() % 3
-	var tile: Color = [Color(0.9, 0.82, 0.62), Color(0.35, 0.55, 0.6), Color(0.85, 0.45, 0.3)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [1, Color(0.5, 0.35, 0.28), Color(0.62, 0.45, 0.35), Color(0.3, 0.2, 0.15), 0.3],
-		"wall": [10, Color(0.92, 0.88, 0.8), tile, Color(0.55, 0.5, 0.42), 0.15, 1.1],
-		"ceil": [7, Color(0.92, 0.9, 0.84), Color.WHITE, Color(0.6, 0.55, 0.5), 0.6]}, rng)
+	var tile: Color = [Color("#8c2a20"), Color("#1f5a5c"), Color("#b98a3a")][v]
+	var cream := Color("#e6dcc6")
+	m.shell(root, w, d, h, {
+		"floor": {"art": 1, "farbe1": Color("#6e4a38"), "farbe2": Color("#7f5a45"), "fuge": Color("#2c211b"), "mass": Vector2(0.3, 0.3), "rau": 0.38},
+		"wall": {"art": 0, "farbe1": cream, "farbe2": Color("#cdbd9c"), "sockel_art": 1, "sockel_h": 1.5, "sockel1": Color("#e9e4d6"), "sockel2": Color("#dcd5c2"),
+			"sockel_fuge": Color("#b3a992"), "sockel_mass": Vector2(0.15, 0.075), "sockel_rau": 0.16, "fett": 0.8},
+		"ceil": {"art": 4, "farbe1": Color("#cfc8b6"), "farbe2": Color("#c4bca8"), "fuge": Color("#8b8474"), "mass": Vector2(0.62, 0.62)},
+		"trim": Color("#4a3428"), "weg": 0.0}, rng)
 	var st := []
 	var sp := []
-	var cz := -0.9
-	var pal := RoomProps.PRODUCTS
-	var reg := RoomProps.counter(b, Vector3(0.2, 0.0, cz), 3.0, Color(0.55, 0.3, 0.2), Color(0.82, 0.78, 0.72))
-	# Spieß und Grill hinter der Theke, Salatauslage (Wannen) obenauf
-	RoomProps2.doner_spit(b, Vector3(-0.9, 0.9, cz - 0.85))
-	for i in 5:
-		var c: Color = [Color(0.55, 0.8, 0.35), Color(0.9, 0.3, 0.25), Color(0.95, 0.9, 0.7), Color(0.6, 0.35, 0.6), Color(0.9, 0.6, 0.2)][i]
-		b.box(Vector3(0.2, 0.08, 0.3), Vector3(0.25 + i * 0.22, 1.1, cz + 0.05), Color(0.78, 0.8, 0.83), 0.0, false)
-		b.box(Vector3(0.17, 0.02, 0.26), Vector3(0.25 + i * 0.22, 1.15, cz + 0.05), c, 0.0, false)
-	b.box(Vector3(1.4, 0.03, 0.4), Vector3(0.7, 1.3, cz + 0.05), Color(0.8, 0.9, 0.95), 0.3, false)    # Sneeze-Guard
-	# Kühlschrank links (Fach Ayran/Getränke), Chips-Ständer
-	RoomProps.fridge(b, Vector3(-w / 2.0 + 0.4, 0.0, 1.0), PI / 2.0, 0.9, 1.9, rng, pal, Color(0.85, 0.87, 0.9), 4)
-	RoomProps2.station(st, Vector3(-w / 2.0 + 0.4, 0.0, 1.0), PI / 2.0, 0.32, 0.9, 1.4, 3, 1.0)
-	RoomProps2.spot(sp, Vector3(-w / 2.0 + 0.4, 0.0, 1.0), PI / 2.0, 0.32, 0.8)
-	RoomProps2.shelf(b, st, sp, Vector3(w / 2.0 - 0.3, 0.0, 1.9), -PI / 2.0, Vector3(1.0, 1.4, 0.3), 4, rng, pal, "packs", 2, true)
-	# Menütafel mit Bildern
-	RoomProps.menu_board(root, b, Vector3(0.2, 2.2, -d / 2.0 + 0.05), ["Döner  6,00", "Dürüm  7,00", "Pommes  3,50", "Ayran  2,00"], 0.0, Vector2(2.2, 0.9), Color(0.14, 0.1, 0.08), Color(0.8, 0.6, 0.2), Color(1.0, 0.9, 0.6))
-	# Stehtische mit Hockern
+	var cz := -0.95
+	var back := -d * 0.5
+	var left := -w * 0.5
+	# Theke: Kasse links neben dem Spieß, rechts die Salattheke bis an die Wand
+	var salad_x := w * 0.5 - 0.72
+	var len := w - 1.44 - 0.62
+	var cx := salad_x - 0.7 - len * 0.5
+	m.counter(Vector3(cx, 0, cz), len, "kachel", tile, "stein")
+	m.put("salattheke", Vector3(salad_x, 0, cz), 0.0, {"tint": tile, "solid": true})
+	var reg := Vector3(cx + len * 0.5 - 0.42, ShopModels.TOP, cz)
+	m.register(reg, 0.0, 1.0)
+	m.put("sossen", Vector3(salad_x + 0.45, 1.307, cz - 0.05), 0.05)
+	m.put("doener_fertig", Vector3(salad_x - 0.1, 1.307, cz - 0.02), 0.3)
+	m.put("servietten", Vector3(cx - len * 0.5 + 0.18, ShopModels.TOP, cz + 0.2), 0.2)
+	m.put("trinkgeldglas", reg + Vector3(-0.42, 0, 0.18), 0.4)
+	m.put("karte_hand", reg + Vector3(-0.62, 0, 0.24), 0.15)
+	# Küchenzeile an der Rückwand: Spieß, Brot, Fritteuse, Spüle
+	var kz := back + 0.33
+	var x := left + 0.62
+	m.put("unterschrank", Vector3(x, 0, kz), 0.0, {"solid": true})
+	var grill := Vector3(x + 0.02, 0.9, kz - 0.02)
+	m.put("doener_grill", grill)
+	m.put("doener_fleisch", grill + Vector3(0, 0.105, 0.03), 0.0, {"spin": 0.045})
+	m.put("fleischschale", grill + Vector3(0.0, 0.055, 0.02), 0.1, {"scale": 0.9, "shadow": false})
+	m.put("doener_messer", Vector3(x + 0.44, 0.9, kz + 0.2), 1.2)
+	RoomKit.lamp(root, grill + Vector3(0.0, 0.55, 0.42), Color(1.0, 0.45, 0.16), 0.5, 2.6)
+	x += 1.0
+	m.put("arbeitstisch", Vector3(x, 0, kz), 0.0, {"solid": true})
+	m.put("kontaktgrill", Vector3(x - 0.22, 0.903, kz - 0.02), 0.0)
+	m.put("fladen_stapel", Vector3(x + 0.26, 0.903, kz - 0.06), 0.4)
+	m.put("fladenbrot", Vector3(x + 0.1, 0.903, kz + 0.2), 1.1, {"scale": 0.95})
+	m.put("kanister", Vector3(x - 0.3, 0.252, kz), 0.2)
+	m.put("kanister", Vector3(x - 0.05, 0.252, kz + 0.05), -0.4)
+	m.put("fladen_stapel", Vector3(x + 0.28, 0.252, kz), 1.4, {"scale": 0.95})
+	x += 0.82
+	m.put("fritteuse", Vector3(x, 0, kz), 0.0, {"solid": true})
+	x += 0.82
+	if x + 0.5 < w * 0.5:
+		m.put("spuelbecken", Vector3(x, 0, kz), 0.0, {"solid": true})
+		m.put("papierhandtuch", Vector3(x + 0.1, 1.62, back + 0.005))
+	m.put("dunsthaube", Vector3(left + 1.75, 1.98, back + 0.01), 0.0, {"scale": Vector3(1.6, 1, 1)})
+	m.put("bord_stahl", Vector3(w * 0.5 - 0.55, 1.75, back + 0.01))
+	m.put("gewuerze", Vector3(w * 0.5 - 0.75, 1.75, back + 0.16), 0.1)
+	m.put("folie_spender", Vector3(w * 0.5 - 0.35, 1.75, back + 0.16), -0.1)
+	# Gastraum: Kühlschrank links, Stehtische rechts an der Wand entlang
+	var fz := 0.95
+	_fridge(m, b, st, sp, Vector3(left + 0.4, 0, fz), PI * 0.5, rng)
+	RoomProps2.shelf(b, st, sp, Vector3(w * 0.5 - 0.3, 0.0, 1.9), -PI / 2.0, Vector3(1.0, 1.4, 0.3), 4, rng, RoomProps.PRODUCTS, "packs", 2, true)
 	for i in 2:
-		var tp := Vector3(-1.0, 0.0, 0.6 + i * 1.4)
-		RoomProps.table(b, tp, Vector2(0.6, 0.6), Color(0.65, 0.55, 0.4), true, true)
-		RoomProps.stool(b, tp + Vector3(0.0, 0, 0.5), Color(0.7, 0.2, 0.15))
-		sp.append({"pos": tp + Vector3(0.5, 0, 0), "yaw": -PI / 2.0, "act": "browse"})
-	RoomProps.title_sign(root, b, title, Vector3(0.2, 2.7, -d / 2.0 + 0.05), accent, 2.4)
-	RoomProps.clock(b, Vector3(w / 2.0 - 0.03, 2.4, 2.2), -PI / 2.0, 0.17)
-	var p := Vector3(0.0, h - 0.04, 0.3)
-	RoomProps.ceiling_light(b, p, Color(1.0, 0.95, 0.85))
-	RoomKit.lamp(root, p - Vector3(0, 0.3, 0), Rooms.WARM, 1.3, 6.5)
+		var tp := Vector3(left + 0.5, 0.0, 2.05) if i == 0 else Vector3(w * 0.5 - 0.5, 0.0, 0.75)
+		_high_table(m, b, tp, rng)
+		sp.append({"pos": tp + Vector3(0.62 if i == 0 else -0.62, 0, 0), "yaw": -PI / 2.0 if i == 0 else PI / 2.0, "act": "browse"})
+	m.put("muelleimer", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
+	# Tafel und Licht
+	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), 2.36, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
+	RoomProps.title_sign(root, b, title, Vector3(-w * 0.5 + 0.05, 2.38, 0.95), accent, 1.9, PI * 0.5)
+	m.lamp(root, "lampe_roehre", Vector3(0, h - 0.01, -1.35), Color(1.0, 0.93, 0.8), 1.0, 5.0)
+	m.lamp(root, "lampe_schirm", Vector3(left + 0.75, h, 1.6), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
+	m.lamp(root, "lampe_schirm", Vector3(w * 0.5 - 0.6, h, 0.75), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
+	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.2, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(cx + 0.1, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}
+
+
+static func _fridge(m: ShopModels, b: RoomBatch, st: Array, sp: Array, at: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
+	if ShopModels.has("kuehlschrank_getraenke"):
+		m.put("kuehlschrank_getraenke", at, yaw, {"solid": true})
+	else:
+		RoomProps.fridge(b, at, yaw, 0.7, 1.9, rng, RoomProps.PRODUCTS, Color(0.85, 0.87, 0.9), 4)
+	RoomProps2.station(st, at, yaw, 0.36, 0.7, 1.4, 3, 1.0)
+	RoomProps2.spot(sp, at, yaw, 0.36, 0.8)
+
+
+static func _high_table(m: ShopModels, b: RoomBatch, at: Vector3, rng: RandomNumberGenerator) -> void:
+	if ShopModels.has("stehtisch"):
+		m.put("stehtisch", at, 0.0, {"solid": true})
+	else:
+		RoomProps.table(b, at, Vector2(0.6, 0.6), Color(0.45, 0.33, 0.22), true, true)
+	m.put("pommes_schale" if rng.randf() < 0.6 else "servietten", at + Vector3(0.05, 1.08, 0.08), rng.randf() * TAU, {"shadow": false})

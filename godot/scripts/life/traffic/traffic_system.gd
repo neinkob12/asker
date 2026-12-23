@@ -442,7 +442,7 @@ func _handle_events() -> void:
 
 ## Ein Fahrzeug hat jemanden getroffen (Auftrag 55, System `impact`): Es steht sofort, Warnblinker, hupt, der Fahrer bleibt
 ## sitzen, nach `hold` Sekunden fährt es weiter. Aufruf nur von außen; die Rechnung selbst kennt keinen Treffer.
-func hit_stop(v: TrafficVeh, hold := 6.0, horn := true) -> void:
+func hit_stop(v: TrafficVeh, hold := 6.0, honk := true) -> void:
 	if not enabled or v == null or not sim.vehicles.has(v):
 		return
 	v.speed = 0.0
@@ -453,7 +453,7 @@ func hit_stop(v: TrafficVeh, hold := 6.0, horn := true) -> void:
 		v.next_stop -= 1                   # das Ende des Wartens zählt eine Haltestelle weiter, hier war keine
 	v.hazard = true
 	_hazard_until[v] = sim.time + hold
-	if horn:
+	if honk:
 		_honk(v)
 
 

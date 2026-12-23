@@ -10,6 +10,7 @@ uniform sampler2D spuren_bild : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform float spuren : hint_range(0.0, 1.0) = 0.5;                            // wie abgenutzt der Laden ist
 
 vec3 aus_srgb(vec3 c) {
+	c = clamp(c, 0.0, 1.0);                 // schmale Dreiecke rechnen über den Rand hinaus: pow(negativ) wäre NaN und leuchtet weiß
 	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
 }
 
