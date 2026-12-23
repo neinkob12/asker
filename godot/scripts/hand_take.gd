@@ -14,7 +14,6 @@ var thing: Node3D = null
 var side := 0
 var t := -1.0
 var _from := Transform3D.IDENTITY
-var _rel := Transform3D.IDENTITY
 var _free := false
 
 
