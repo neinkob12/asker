@@ -245,7 +245,8 @@ func fire() -> void:
 	_push("kick_r", ((d["kick_r"] as Vector3) * _rng.randf_range(0.88, 1.12) + turn) * f)
 	_push("after_p", (d["after_p"] as Vector3) * f)
 	_push("after_r", (d["after_r"] as Vector3) * f)
-	_push("cam_kick", Vector3(6.0, _rng.randf_range(-7.0, 7.0), _rng.randf_range(-1.0, 1.0) * 16.0) * amount() * float(d.get("cam", 1.0)))
+	var roll := _rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	_push("cam_kick", Vector3(15.0, _rng.randf_range(-9.0, 9.0), roll * 26.0) * amount() * GunRecoil.strength() * float(d.get("cam", 1.0)))
 
 
 ## Getroffen: Der Kopf wird vom Angreifer weg gestoßen. `from` = Richtung zum Angreifer im Raum der Kamera.

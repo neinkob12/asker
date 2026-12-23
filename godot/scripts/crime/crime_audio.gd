@@ -5,12 +5,18 @@ extends Node
 ## `played` merkt sich die letzten Klangnamen (für Prüfskripte); fehlt eine Datei, bleibt der Klang still, ohne Fehler.
 
 const DIR := "res://assets/audio/crime/"
-const POOL := 10
+const POOL := 22                          # die MP braucht im Dauerfeuer rund zwölf zugleich (Knall, Einschlag, Hülse)
 const FILES := {
-	"pistol": ["pistol_0", "pistol_1", "pistol_2"],
-	"revolver": ["revolver_0", "revolver_1", "revolver_2"],
-	"shotgun": ["shotgun_0", "shotgun_1", "shotgun_2"],
-	"smg": ["smg_0", "smg_1", "smg_2"],
+	"pistol": ["pistol_0", "pistol_1", "pistol_2", "pistol_3", "pistol_4"],
+	"revolver": ["revolver_0", "revolver_1", "revolver_2", "revolver_3", "revolver_4"],
+	"shotgun": ["shotgun_0", "shotgun_1", "shotgun_2", "shotgun_3", "shotgun_4"],
+	"smg": ["smg_0", "smg_1", "smg_2", "smg_3", "smg_4", "smg_5"],
+	"tail_street": ["tail_street_0", "tail_street_1"],
+	"tail_alley": ["tail_alley_0", "tail_alley_1"],
+	"tail_room": ["tail_room_0", "tail_room_1"],
+	"tail_station": ["tail_station_0", "tail_station_1"],
+	"casing": ["casing_0", "casing_1", "casing_2", "casing_3"],
+	"casing_shot": ["casing_shot_0", "casing_shot_1"],
 	"pump": ["pump"],
 	"hammer": ["hammer"],
 	"shell": ["shell"],
@@ -27,7 +33,11 @@ const FILES := {
 	"stab": ["stab_0", "stab_1"],
 	"dry": ["dry"],
 	"impact_world": ["impact_world_0", "impact_world_1", "impact_world_2"],
-	"impact_metal": ["impact_metal_0", "impact_metal_1"],
+	"impact_metal": ["impact_metal_0", "impact_metal_1", "impact_metal_2"],
+	"impact_glass": ["impact_glass_0", "impact_glass_1", "impact_glass_2"],
+	"impact_wood": ["impact_wood_0", "impact_wood_1"],
+	"impact_earth": ["impact_earth_0", "impact_earth_1"],
+	"impact_asphalt": ["impact_asphalt_0", "impact_asphalt_1"],
 	"alarm": ["alarm"],
 }
 
@@ -37,6 +47,10 @@ var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _last := {}
+var place := "street"                      # wo der letzte Hall herkam (`GunPlace`)
+var _tail_at := -1000
+var _place_at := -10000
+var _place_pos := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -83,13 +97,34 @@ func play(key: String, pos: Vector3, volume_db := 0.0, unit_size := 14.0) -> voi
 
 
 ## Lautstärke und Hörweite (unit_size) je Waffe: Schrot und Revolver tragen weiter als die Maschinenpistole.
-const SHOT_LOOK := {"pistol": [1.0, 22.0], "revolver": [2.0, 30.0], "shotgun": [3.0, 36.0], "smg": [0.0, 20.0]}
+const SHOT_LOOK := {"pistol": [1.0, 22.0], "revolver": [2.0, 30.0], "shotgun": [3.0, 36.0], "smg": [-3.0, 20.0]}
 
 
 ## Schuss einer Waffe (`sound` = Klangfamilie aus `WeaponDefs`).
 func shot(sound: String, pos: Vector3) -> void:
 	var look: Array = SHOT_LOOK.get(sound, [1.0, 22.0])
 	play(sound, pos, float(look[0]), float(look[1]))
+	_tail(sound, pos)
+
+
+## Der Hall nach dem Knall hängt vom Ort ab: offene Straße, Gasse, Raum oder U-Bahn. Im Dauerfeuer kommt er höchstens alle 0,22 s,
+## sonst wird er ein Brei.
+func _tail(sound: String, pos: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _tail_at < 220 or not is_inside_tree():
+		return
+	_tail_at = now
+	if now - _place_at > 700 or pos.distance_to(_place_pos) > 4.0:
+		place = GunPlace.at(get_viewport().world_3d, pos)
+		_place_at = now
+		_place_pos = pos
+	var look: Array = SHOT_LOOK.get(sound, [1.0, 22.0])
+	play("tail_" + place, pos, float(look[0]) - 6.0, float(look[1]) * 1.3)
+
+
+## Eine Hülse schlägt auf (`red` = Schrot).
+func casing(pos: Vector3, red := false) -> void:
+	play("casing_shot" if red else "casing", pos, -9.0, 3.0)
 
 
 ## Nachladen; `kind` ist der Klang aus `WeaponDefs` (`reload`, `reload_revolver`, `reload_smg`, `shell`).
@@ -120,9 +155,9 @@ func dry(pos: Vector3) -> void:
 	play("dry", pos, -2.0, 6.0)
 
 
-## Einschlag: "world" (Wand, Boden), "metal" (Auto).
+## Einschlag: "world" (Wand, Boden), "metal" (Auto), "glass", "wood", "earth", "asphalt".
 func impact(kind: String, pos: Vector3) -> void:
-	play("impact_metal" if kind == "metal" else "impact_world", pos, -4.0, 8.0)
+	play("impact_" + kind if FILES.has("impact_" + kind) else "impact_world", pos, -4.0, 8.0)
 
 
 func alarm(pos: Vector3) -> void:

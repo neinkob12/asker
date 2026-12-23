@@ -324,6 +324,7 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 		cooldown = 0.3
 		if audio != null:
 			audio.dry(from)
+		hands.dry_fire()
 		if reserve() > 0:
 			start_reload()
 		return {}
@@ -334,7 +335,7 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 	var pellets := int(def.get("pellets", 1)) if ArmsBalance.PELLETS_ENABLED else 1
 	var space := player.get_world_3d().direct_space_state
 	var shooter := player.global_position
-	var out := {"kind": "none", "pos": Vector3.ZERO, "ped": null, "zone": "", "killed": false, "damage": 0.0, "pellets": pellets, "hits": 0, "peds": []}
+	var out := {"kind": "none", "pos": Vector3.ZERO, "ped": null, "zone": "", "killed": false, "damage": 0.0, "pellets": pellets, "hits": 0, "peds": [], "surface": "stone"}
 	var killed_peds: Array = []
 	for i in pellets:
 		var dir := base_dir if pellets == 1 else _pellet_dir(base_dir, def)
@@ -348,17 +349,14 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 			_knock_back(hit_ped as Pedestrian, base_dir, from, def)
 	# Wirkung am Spieler: Rückstoß, Mündungsfeuer, Knall
 	hands.fire_kick(float(def.get("recoil_kick", 0.05)))
-	player.kick_recoil(float(def.get("recoil_pitch_deg", 1.5)) * (0.7 if player.aiming else 1.0))
-	if WeaponDefs.is_auto(current) and ArmsBalance.AUTO_FIRE_ENABLED:
+	player.gun_recoil.fire(current, player.aiming)
+	if def.has("spread_gain"):
 		bloom = minf(bloom + float(def.get("spread_gain", 0.0)), float(def.get("spread_gain_max", 0.0)))
 		_shot_clock = _clock
 	if audio != null:
 		audio.shot(String(def.get("sound", "pistol")), from)
-		match String(out["kind"]):
-			"world", "prop":
-				audio.impact("world", out["pos"])
-			"vehicle":
-				audio.impact("metal", out["pos"])
+		if String(out["kind"]) in ["world", "prop", "vehicle"]:
+			audio.impact(String((GunFx.LOOK.get(out["surface"], GunFx.LOOK["stone"]) as Dictionary)["sound"]), out["pos"])
 		if def.has("pump_time"):
 			_play_later(float(def["pump_time"]), "pump", from)
 		if def.has("cock_time"):
@@ -378,6 +376,7 @@ func _merge_hit(out: Dictionary, r: Dictionary, killed_peds: Array) -> void:
 	if int(rank[kind]) > int(rank[String(out["kind"])]):
 		out["kind"] = kind
 		out["pos"] = r["pos"]
+		out["surface"] = r.get("surface", "stone")
 	if kind == "ped":
 		out["damage"] = float(out["damage"]) + float(r["damage"])
 		if out["ped"] == null:

@@ -44,11 +44,11 @@ const PICK_NOTICED_FIGHT := 0.4          # Anteil der Bemerkenden, die zurücksc
 # --- 3. Schießen aus dem Auto ---
 const DRIVEBY_SPREAD := 2.6              # Grad Streuung zusätzlich im Auto (größer = ungenauer)
 const DRIVEBY_SPEED_SPREAD := 0.12       # Grad je m/s Fahrtempo dazu
-const DRIVEBY_RECOIL := 0.35             # Anteil des Kamerasprungs der Waffe im Auto (kein Kameraruck)
+const DRIVEBY_JOLT := {"pistol": 0.14, "revolver": 0.3, "smg": 0.085}      # so sehr rüttelt ein Schuss an der Kamera (`Vehicle.shake`)
 const DRIVEBY_MAX_SPREAD := 9.0          # Obergrenze der Streuung
 const DRIVEBY_ALLOWED := ["pistol", "revolver", "smg"]   # Schrotflinte und Nahkampfwaffen gehen im Auto nicht
 const DRIVEBY_ORIGIN := Vector3(-0.55, 1.15, -0.2)       # Mündungsort im Auto (links, Fensterhöhe; Koordinaten des Wagens)
-const DRIVEBY_CASING := true             # Hülse fällt klingelnd (nur Ton)
+const DRIVEBY_CASING := true             # Hülse fällt klingelnd neben den Wagen
 
 # --- 4. Gegenstände werfen ---
 const THROW_MAX_ITEMS := 14              # so viele Wurfdinge gleichzeitig in der Welt (Deckel)

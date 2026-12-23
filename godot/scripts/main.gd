@@ -136,6 +136,7 @@ func _ready() -> void:
 	graphics.setup(self)
 	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
+	GunRecoil.setup(self)                        # Auftrag 65: „Rückstoß“
 	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"

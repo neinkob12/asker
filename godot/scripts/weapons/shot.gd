@@ -36,7 +36,7 @@ static func ped_of(node: Node) -> Pedestrian:
 ## "prop" oder "world". `gore` darf null sein (dann ohne Blut, Löcher und Funken). `scale` skaliert den Schaden (Schrot auf
 ## Entfernung, Maschinenpistole in der Ferne).
 static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: Vector3, gore: Gore, scale := 1.0) -> Dictionary:
-	var out := {"kind": "none", "pos": Vector3.ZERO, "normal": Vector3.UP, "ped": null, "zone": "", "killed": false, "damage": 0.0}
+	var out := {"kind": "none", "pos": Vector3.ZERO, "normal": Vector3.UP, "ped": null, "zone": "", "killed": false, "damage": 0.0, "surface": "stone"}
 	if hit.is_empty():
 		return out
 	var col := hit["collider"] as Node
@@ -79,6 +79,7 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 			return out
 	var w := apply_world(hit, dir, def, gore, scale, true)
 	out["kind"] = w["kind"]
+	out["surface"] = w["surface"]
 	return out
 
 
@@ -95,40 +96,46 @@ static func bleed_on_hit(gore: Gore, ped: Pedestrian, pos: Vector3, dir: Vector3
 
 
 ## Treffer auf alles außer Passanten: Autos, Gegenstände, Welt. `holes` = Einschussloch in der Welt (Schlag und Stich lassen
-## nur Staub). Gibt {kind: "vehicle"|"prop"|"world"} zurück.
+## nur Staub). Gibt {kind: "vehicle"|"prop"|"world", surface: Material nach `ShotSurface`} zurück.
 static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Gore, scale := 1.0, holes := true) -> Dictionary:
 	var col := hit["collider"] as Node
 	var pos: Vector3 = hit["position"]
-	var normal: Vector3 = hit["normal"]
 	# Auftrag 56: das System `carfire` rechnet den Motorschaden für alle Autos (auch geparkte und im Verkehr) und setzt `claimed`
 	var shot := {"node": col, "pos": pos, "dir": dir, "weapon": String(def.get("short", "")), "scale": scale, "holes": holes, "claimed": false}
 	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks"):
 		Events.send("vehicle_shot", shot)
-	if bool(shot["claimed"]):
-		if gore != null:
-			gore.sparks(pos, normal)
-		return {"kind": "vehicle"}
-	if col is Vehicle:
+	var out := {"kind": "vehicle", "surface": ShotSurface.of(hit)}
+	if bool(shot["claimed"]) or col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or col.has_meta("parked_car"):
+		_show(out["surface"], hit, dir, gore, scale, false)
+	elif col is Vehicle:
 		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)) * scale, (col as Vehicle).to_local(pos))
-		if gore != null:
-			gore.sparks(pos, normal)
-		return {"kind": "vehicle"}
-	if col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or col.has_meta("parked_car"):
-		if gore != null:
-			gore.sparks(pos, normal)
-		return {"kind": "vehicle"}
-	if col is RigidBody3D and col.is_in_group("physprops"):
+		_show(out["surface"], hit, dir, gore, scale, false)
+	elif col is RigidBody3D and col.is_in_group("physprops"):
 		var rb := col as RigidBody3D
 		PhysProps.kick(rb, pos, dir)
 		rb.apply_impulse(dir.normalized() * float(def.get("prop_impulse", 3.0)) * scale, pos - rb.global_position)
-		if gore != null:
-			gore.dust(pos, normal)
-		return {"kind": "prop"}
-	if gore != null:
-		if holes:
+		_show(out["surface"], hit, dir, gore, scale, false)
+		out["kind"] = "prop"
+	else:
+		_show(out["surface"], hit, dir, gore, scale, holes)
+		out["kind"] = "world"
+	return out
+
+
+## Einschlag zeigen: je Material Staub, Splitter, Funken und Loch (`GunFx`); ohne das System wie früher über `Gore`.
+static func _show(kind: String, hit: Dictionary, dir: Vector3, gore: Gore, scale: float, hole: bool) -> void:
+	if gore == null:
+		return
+	var pos: Vector3 = hit["position"]
+	var normal: Vector3 = hit["normal"]
+	if GunFx.current != null:
+		GunFx.current.impact(kind, pos, normal, dir.normalized(), clampf(scale, 0.5, 1.4), hole)
+	elif kind == "metal":
+		gore.sparks(pos, normal)
+	else:
+		if hole:
 			gore.hole(pos, normal)
 		gore.dust(pos, normal)
-	return {"kind": "world"}
 
 
 ## Zustände, in denen ein Passant schon am Boden ist: ihn schlägt man nicht noch einmal (kein Nachtreten).

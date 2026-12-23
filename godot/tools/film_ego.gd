@@ -60,6 +60,7 @@ class Stage:
 var stage: Stage
 var pl                                  # Player (erst zur Laufzeit geladen: braucht Autoloads)
 var act
+var fx                                  # `GunFx`: Rauch, Staub, Hülsen
 var bag: Node3D
 var bag_v := 0.0
 var bag_a := 0.0
@@ -195,6 +196,8 @@ func _setup(style: String) -> void:
 	root.add_child(stage)
 	_room(_opt("licht", "tag") == "nacht")
 	_build_bag()
+	fx = (load("res://scripts/weapons/gun_fx.gd") as GDScript).new()
+	stage.add_child(fx)
 	pl = (load("res://scripts/player.gd") as GDScript).new()
 	stage.player = pl
 	pl.position = Vector3(0, 0.05, 0)
@@ -226,7 +229,16 @@ func _setup(style: String) -> void:
 func _fire() -> void:
 	var d: Dictionary = (load("res://scripts/weapons/weapon_defs.gd") as GDScript).call("get_def", pl.hands.weapon_id)
 	pl.hands.fire_kick(float(d.get("recoil_kick", 0.055)))
-	pl.kick_recoil(float(d.get("recoil_pitch_deg", 1.7)) * (0.7 if pl.aiming else 1.0))
+	# Einschlag wie im Spiel; `--material=metal` zeigt ein anderes Material als Putz
+	var cam: Camera3D = pl.camera
+	var dir := -cam.global_basis.z
+	var kind := _opt("material", "stone")
+	for i in int(d.get("pellets", 1)):
+		var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * tan(deg_to_rad(float(d.get("pellet_spread_deg", 1.0))))
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + (dir + off * 0.6) * 70.0, 1))
+		if not hit.is_empty() and i % 3 == 0:
+			fx.call("impact", kind, hit["position"], hit["normal"], dir)
+	pl.gun_recoil.fire(pl.hands.weapon_id, pl.aiming)
 
 
 func _do(e: Array) -> void:

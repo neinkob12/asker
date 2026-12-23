@@ -21,7 +21,6 @@ const STRIDE_WALK := 1.5           # Auftrag 59 (`--anim=neu`): Meter je Schritt
 const STRIDE_SPRINT := 2.3         # … und im Sprint (3,2 Schritte/s)
 const BASE_FOV := 78.0
 const AIM_FOV_RATE := 11.0          # wie schnell der Blickwinkel beim Zielen nachläuft
-const RECOIL_RETURN := 7.0          # Kamerasprung des Schusses klingt mit dieser Rate ab (1/s)
 
 var head: Node3D
 var camera: Camera3D
@@ -76,7 +75,8 @@ var ride: Object = null       # Auftrag 56: `TransitRide`, solange der Spieler i
 var climb: Object = null           # Haken des Systems `climb`: entscheidet bei der Leertaste zuerst und führt den Spieler, solange `climbing` gilt
 var climbing := false
 var sit_drop := 0.0           # so viel tiefer liegen die Augen im Sitzen (setzt `TransitRide`)
-var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
+var gun_recoil := GunRecoil.new()       # Rückstoß im Blick (Auftrag 65)
+var _punch_shown := 0.0
 
 
 func _ready() -> void:
@@ -133,9 +133,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active or not input_enabled or GameState.down:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.screen_relative.x * MOUSE_SENS * load_look)
-		pitch = clampf(pitch - event.screen_relative.y * MOUSE_SENS * load_look, deg_to_rad(-88), deg_to_rad(88))
-		head.rotation.x = pitch
+		# Wer gegen den Rückstoß hält, verbraucht ihn: Der Rest dreht den Blick
+		var move := gun_recoil.counter(Vector2(-event.screen_relative.y, -event.screen_relative.x) * rad_to_deg(MOUSE_SENS * load_look))
+		rotate_y(deg_to_rad(move.y))
+		pitch = clampf(pitch + deg_to_rad(move.x), deg_to_rad(-88), deg_to_rad(88))
+		_place_head()
 
 
 func can_act() -> bool:
@@ -219,9 +221,10 @@ func _physics_process(delta: float) -> void:
 	if acting and not weapon_drawn and not melee_drawn and not attack_hooked and Input.is_action_just_pressed("attack") and punch_cooldown <= 0.0 and not blocking \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hands.is_busy():
 		_punch()
-	recoil_off = move_toward(recoil_off, 0.0, absf(recoil_off) * RECOIL_RETURN * delta + 0.0004)
-	head.rotation.x = pitch + recoil_off
-	camera.fov = lerpf(camera.fov, aim_fov if aiming else BASE_FOV, clampf(delta * AIM_FOV_RATE, 0.0, 1.0))
+	gun_recoil.step(delta)
+	_place_head()
+	camera.fov = lerpf(camera.fov - _punch_shown, aim_fov if aiming else BASE_FOV, clampf(delta * AIM_FOV_RATE, 0.0, 1.0)) + gun_recoil.punch
+	_punch_shown = gun_recoil.punch
 	hands.set_aim(1.0 if aiming else 0.0)
 	_step_punch(delta)
 	hands.update_motion(delta, moving, bob_t, blocking)
@@ -438,9 +441,13 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 	Sfx.play("hit", -2.0)
 
 
-## Kamerasprung eines Schusses (Grad nach oben); die Mausrichtung bleibt, der Sprung klingt wieder ab.
+## Kamerasprung eines Hiebs (Grad nach oben); die Mausrichtung bleibt, der Sprung klingt wieder ab. Schüsse gehen über `gun_recoil.fire`.
 func kick_recoil(degrees: float) -> void:
-	recoil_off += deg_to_rad(degrees)
+	gun_recoil.kick(degrees)
+
+
+func _place_head() -> void:
+	head.rotation = Vector3(clampf(pitch + deg_to_rad(gun_recoil.pitch), deg_to_rad(-89), deg_to_rad(89)), deg_to_rad(gun_recoil.yaw), 0.0)
 
 
 func begin_stand_up(time: float) -> void:

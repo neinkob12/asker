@@ -32,6 +32,10 @@ func setup(g: Node) -> void:
 	gore = Gore.new()
 	gore.name = "Blut"
 	add_child(gore)
+	var fx := GunFx.new()
+	fx.name = "Schussbild"
+	add_child(fx)
+	ShotSurface.prepare()
 	armory = Armory.new()
 	armory.name = "Waffen"
 	add_child(armory)
@@ -58,6 +62,7 @@ func setup(g: Node) -> void:
 	_wire_input()
 	_wire_events()
 	armory.fired.connect(_on_armory_hit)
+	game.player.hands.shell_landed.connect(audio.casing)
 	armory.swung.connect(_on_armory_hit)
 	GameState.register_section("crime", _save, _load, _reset)
 	if game.args.has("pistol"):
@@ -185,6 +190,7 @@ func _on_blood_burst(d: Dictionary) -> void:
 func _on_armory_hit(result: Dictionary) -> void:
 	if String(result.get("kind", "")) == "ped":
 		hud_ui.hit_marker(bool(result.get("killed", false)))
+	hud_ui.kick_reticle(float({"smg": 0.35, "revolver": 1.8, "shotgun": 2.0}.get(armory.current, 1.0)))
 
 
 ## Testmenü (scripts/cheats): jede Waffe samt Munition als Knopf (eine Reihe je Munitionsart), dazu der Weg zum

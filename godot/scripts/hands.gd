@@ -89,14 +89,13 @@ var wall_amount := 0.0              # 0..1: wie dicht vor einer Wand die Hände 
 var wall_dist := 99.0               # gemerkter Abstand zur Wand vor der Kamera (m), 99 = keine in Reichweite
 var land_amount := 0.0              # Landestoß, fällt von selbst
 var strain := 0.0                   # von außen: Anstrengung/Angst 0..1 (zusätzlich zur Gesundheit)
-var muzzle_flash: Node3D            # Mündungsfeuer an der Mündung der Waffe
+var muzzle_flash: MuzzleFx          # Mündungsfeuer an der Mündung der Waffe
 var shells_live := 0
+signal shell_landed(pos: Vector3, red: bool)      # eine Hülse schlägt auf dem Boden auf (Ton in `Armory`)
 
 var _wp: Dictionary = {}            # Daten der Waffe aus `HandsBalance.WEAPONS`
 var _parts: Dictionary = {}         # bewegliche Teile des Modells: Slide, Hammer, Cylinder, Pump, Bolt, Mag
 var _marks: Dictionary = {}         # Marker: Muzzle, Grip, Support, EjectPort (im Waffen-Raum, als Vektoren)
-var _flash_t := 0.0
-var _flash_light: OmniLight3D
 var _draw_cur := 0.0                # 0 weggesteckt (unter dem Bild), 1 in der Hand
 var _holstering := false
 var _aim_cur := 0.0
@@ -108,6 +107,8 @@ var _rng := RandomNumberGenerator.new()
 var _shell_nodes: Array[MeshInstance3D] = []
 var _shell_vel: Array[Vector3] = []
 var _shell_spin: Array[Vector3] = []
+var _shell_floor: Array[float] = []
+var _shell_hops: Array[int] = []
 var _shell_age: Array[float] = []
 var _shell_next := 0
 var _glow_mat: StandardMaterial3D
@@ -116,7 +117,6 @@ var _skin_material: ShaderMaterial
 var _was_floor := true
 var _fall_speed := 0.0
 var _player_body: Node
-static var _flash_tex: ImageTexture
 
 # Tragen (Auftrag 56): Etwas liegt in einer Hand (klein, hängt an der Hand) oder in beiden (groß, die Hände folgen dem Ding)
 var carry_key := ""                  # "" = nichts, sonst die Art des Dings
@@ -994,7 +994,6 @@ func _remove_weapon() -> void:
 			weapon_mount.remove_child(weapon_node)
 	weapon_node = null
 	muzzle_flash = null
-	_flash_light = null
 	_parts.clear()
 	_marks.clear()
 	_wp = {}
@@ -1064,57 +1063,11 @@ func _install_weapon(id: String, hold: String) -> bool:
 
 func _make_flash() -> void:
 	muzzle_flash = null
-	_flash_light = null
-	var size := float(_wp.get("flash", 0.0))
-	if size <= 0.0 or weapon_node == null:
-		return
-	var muzzle := weapon_node.find_child("Muzzle", true, false) as Node3D
-	if muzzle == null:
-		return
-	if _flash_tex == null:
-		_flash_tex = _make_flash_texture()
-	var f := Node3D.new()
-	f.name = "Flash"
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.0, 1.0)
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fmat.albedo_texture = _flash_tex
-	fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	fmat.no_depth_test = false
-	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var fm := _mi(f, qm, fmat, "Star")
-	fm.scale = Vector3.ONE * size * HandsBalance.FLASH_SCALE
-	fm.position = Vector3(0, 0, -size * 0.6)
-	if HandsBalance.MUZZLE_LIGHT:
-		var li := OmniLight3D.new()
-		li.light_color = Color(1.0, 0.82, 0.55)
-		li.light_energy = 5.0
-		li.omni_range = 9.0
-		li.shadow_enabled = false
-		f.add_child(li)
-		_flash_light = li
-	f.visible = false
-	muzzle.add_child(f)
-	muzzle_flash = f
-
-
-static func _make_flash_texture() -> ImageTexture:
-	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
-	for y in 48:
-		for x in 48:
-			var dx := (float(x) - 23.5) / 24.0
-			var dy := (float(y) - 23.5) / 24.0
-			var r := sqrt(dx * dx + dy * dy)
-			var a := atan2(dy, dx)
-			var spike := 0.45 + 0.55 * pow(absf(cos(a * 3.0)), 5.0)
-			var v := clampf(1.0 - r / spike, 0.0, 1.0)
-			v *= v
-			var core := clampf(1.0 - r / 0.3, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 0.72 + 0.25 * core, 0.3 + 0.6 * core, clampf(v + core, 0.0, 1.0)))
-	return ImageTexture.create_from_image(img)
+	var muzzle := weapon_node.find_child("Muzzle", true, false) as Node3D if weapon_node != null else null
+	if muzzle != null:
+		muzzle_flash = MuzzleFx.create(weapon_id)
+		if muzzle_flash != null:
+			muzzle.add_child(muzzle_flash)
 
 
 func _build_shell_pool() -> void:
@@ -1125,6 +1078,9 @@ func _build_shell_pool() -> void:
 		_shell_nodes.append(mi)
 		_shell_vel.append(Vector3.ZERO)
 		_shell_spin.append(Vector3.ZERO)
+		_shell_floor.append(-1.0e6)
+		_shell_hops.append(0)
+		mi.top_level = true                # Hülsen fliegen in der Welt, nicht mit dem Kopf
 		_shell_age.append(0.0)
 
 
@@ -1152,28 +1108,29 @@ func _shell_look(mi: MeshInstance3D) -> void:
 ## Lässt eine Hülse aus dem Auswurf springen (rechts, hoch und etwas nach hinten, wie ein Teilchen, gedeckelt durch den Pool).
 ## `kick` (Raum der Waffe, m/s) ersetzt den Auswurf nach rechts.
 func eject_shell(kick := Vector3.ZERO) -> void:
-	if not HandsBalance.SHELLS or weapon_node == null or _shell_nodes.is_empty() or not is_inside_tree() or not weapon_node.is_inside_tree():
+	if not HandsBalance.SHELLS or weapon_node == null or _shell_nodes.is_empty() or not is_visible_in_tree() or not weapon_node.is_inside_tree():
 		return
 	var port := weapon_node.find_child("EjectPort", true, false) as Node3D
 	if port == null:
 		return
 	var k := _shell_next
 	_shell_next = (_shell_next + 1) % _shell_nodes.size()
-	var origin := to_local(port.global_position)
-	var right := to_local(port.global_position + port.global_basis.x) - origin
-	var up := to_local(port.global_position + port.global_basis.y) - origin
-	var back := to_local(port.global_position + port.global_basis.z) - origin
+	var b := port.global_basis.orthonormalized()
 	var node := _shell_nodes[k]
 	if _moves_new():
 		motion.loading.dress(node, weapon_id)
-	node.position = origin
-	node.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0)
+	node.global_transform = Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5 + _rng.randf_range(-0.3, 0.3)).scaled(Vector3.ONE * HandsBalance.SHELL_SIZE), port.global_position)
 	node.visible = true
-	_shell_vel[k] = right * _rng.randf_range(1.5, 2.3) + up * _rng.randf_range(1.0, 1.8) + back * _rng.randf_range(0.3, 0.8)
+	var v := Vector3(_rng.randf_range(1.7, 2.7), _rng.randf_range(1.2, 2.1), _rng.randf_range(0.2, 0.9))
 	if kick != Vector3.ZERO:
-		_shell_vel[k] = (right * kick.x + up * kick.y + back * kick.z) * _rng.randf_range(0.6, 1.2) + right * _rng.randf_range(-0.2, 0.2)
-	_shell_spin[k] = Vector3(_rng.randf_range(-14, 14), _rng.randf_range(-14, 14), _rng.randf_range(-14, 14))
+		v = kick * _rng.randf_range(0.6, 1.2) + Vector3(_rng.randf_range(-0.2, 0.2), 0, 0)
+	_shell_vel[k] = b * v
+	if _player_body != null and is_instance_valid(_player_body):
+		_shell_vel[k] += _player_body.get("velocity") as Vector3
+	_shell_spin[k] = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 22.0
 	_shell_age[k] = 0.0
+	_shell_hops[k] = 0
+	_shell_floor[k] = GunFx.floor_below(get_world_3d(), port.global_position + _shell_vel[k] * 0.3, 3.0)
 
 
 func _step_shells(delta: float) -> void:
@@ -1184,13 +1141,35 @@ func _step_shells(delta: float) -> void:
 			continue
 		_shell_age[k] += delta
 		if _shell_age[k] > HandsBalance.SHELL_LIFE:
-			node.visible = false
+			_rest_shell(k)
 			continue
 		live += 1
-		_shell_vel[k].y -= HandsBalance.SHELL_GRAVITY * delta
-		node.position += _shell_vel[k] * delta
-		node.rotation += _shell_spin[k] * delta
+		var v := _shell_vel[k]
+		node.global_position += v * delta - Vector3(0, 0.5 * HandsBalance.SHELL_GRAVITY * delta * delta, 0)
+		v.y -= HandsBalance.SHELL_GRAVITY * delta
+		var spin := _shell_spin[k]
+		if spin.length() > 0.1:
+			node.global_basis = Basis(spin.normalized(), spin.length() * delta) * node.global_basis
+		if node.global_position.y < _shell_floor[k] + 0.008 and v.y < 0.0:
+			node.global_position.y = _shell_floor[k] + 0.008
+			if _shell_hops[k] == 0:
+				shell_landed.emit(node.global_position, node.has_meta("rot"))
+			_shell_hops[k] += 1
+			v = Vector3(v.x * 0.45 + _rng.randf_range(-0.3, 0.3), -v.y * 0.34, v.z * 0.45 + _rng.randf_range(-0.3, 0.3))
+			_shell_spin[k] = spin * 0.6
+			if _shell_hops[k] >= 3 or v.y < 0.35:
+				_rest_shell(k)
+				live -= 1
+		_shell_vel[k] = v
 	shells_live = live
+
+
+## Hülse aus der Luft nehmen; liegt sie am Boden, bleibt dort eine liegen (`GunFx`).
+func _rest_shell(k: int) -> void:
+	var node := _shell_nodes[k]
+	node.visible = false
+	if _shell_hops[k] > 0 and GunFx.current != null:
+		GunFx.current.casing(Transform3D(node.global_basis, Vector3(node.global_position.x, _shell_floor[k], node.global_position.z)), node.has_meta("rot"))
 
 
 ## Zielen (1) oder aus der Hüfte (0).
@@ -1207,14 +1186,10 @@ func set_ads(amount: float) -> void:
 func fire_kick(distance := 0.05) -> void:
 	recoil = 1.0
 	recoil_dist = clampf(distance, 0.0, 0.3) if is_finite(distance) else 0.05      # NaN würde die Hände für immer verschwinden lassen
-	_flash_t = HandsBalance.FLASH_TIME
 	if motion != null:
 		motion.fire()
-	if muzzle_flash != null:
-		muzzle_flash.visible = true
-		(muzzle_flash.get_child(0) as Node3D).rotation.z = _rng.randf() * TAU
-	if _flash_light != null:
-		_flash_light.visible = true
+	if muzzle_flash != null and is_visible_in_tree():      # im Auto zeigt `ActionDriveBy` das Feuer am Fenster
+		muzzle_flash.fire()
 	match String(_wp.get("eject", "")):
 		"fire":
 			eject_shell()
@@ -1222,6 +1197,12 @@ func fire_kick(distance := 0.05) -> void:
 			_rack_wait = float(_wp.get("pump_delay", 0.3))
 	if _wp.get("reload", "") == "cylinder":
 		_cyl_angle += 60.0
+
+
+## Leeres Magazin: Der Finger zieht durch, die Waffe ruckt nur ein wenig.
+func dry_fire() -> void:
+	if motion != null:
+		motion.push("kick_r", Vector3(-38, 14, 0))
 
 
 ## Fortschritt des Nachladens 0..1 (Waffe kippt, Hand wandert nach unten); −1 = nicht am Nachladen.
@@ -1633,13 +1614,8 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		mode = Mode.REST
 	recoil = move_toward(recoil, 0.0, delta * HandsBalance.RECOIL_DECAY)
 	_aim_cur = move_toward(_aim_cur, aim_amount if mode == Mode.GUN else 0.0, delta * HandsBalance.AIM_RATE)
-	if _flash_t > 0.0:
-		_flash_t -= delta
-		if _flash_t <= 0.0:
-			if muzzle_flash != null:
-				muzzle_flash.visible = false
-			if _flash_light != null:
-				_flash_light.visible = false
+	if muzzle_flash != null:
+		muzzle_flash.step(delta)
 	_step_swing(delta)
 	_step_rack(delta)
 	land_amount = move_toward(land_amount, 0.0, delta * HandsBalance.LAND_RECOVER)
