@@ -92,6 +92,7 @@ const HORN_REACH := 14.0                   # so weit vor der Stoßstange wirkt s
 const HORN_REACH_TIME := 1.6               # … der Weg in so vielen Sekunden
 const HORN_REACH_MAX := 26.0
 const HORN_SIDE := 0.9                     # so weit neben dem Wagen steht jemand noch im Weg
+const HORN_LEVEL := 0.45                   # wer so viel höher steht (Bahnsteig, Treppe), ist nicht im Weg
 const HORN_CLEAR := 0.75                   # so viel Luft hat er danach
 const HORN_STARTLE := 14.0                 # wer daneben steht, zuckt so weit weg noch zusammen
 const HORN_STARTLE_SIDE := 5.0

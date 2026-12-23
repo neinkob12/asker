@@ -796,14 +796,14 @@ func _add_transit() -> void:
 		bmi.add_child(body)
 
 
-## Beschriftung der Tafeln an der Haltestelle (Daten placement["stops"]["boards"], erfundene Namen, ohne Logo): Plakat im
+## Beschriftung der Tafeln an der Haltestelle (Daten placement["stops"]["boards"], echte Haltestellennamen, ohne Logo): Plakat im
 ## Wartehäuschen, Haltestellenname unter dem Schild, Abfahrtstafel mit zwei Zeilen. Je Tafel zwei Seiten.
-const STOP_NAME := "Südtor"
+const STOP_NAME := "Chlodwigplatz"
 const BOARD_TEXT := {
 	"ad": {"text": "KAISER\nKühl & frisch\nseit 1893", "size": 44, "color": Color(0.42, 0.08, 0.06), "w": 0.95, "emit": 0.0},
 	"stopname": {"text": STOP_NAME, "size": 30, "color": Color(0.06, 0.32, 0.16), "w": 0.5, "emit": 0.0},
 	"shelter": {"text": STOP_NAME, "size": 60, "color": Color(0.95, 0.95, 0.92), "w": 2.5, "emit": 0.5},
-	"screen": {"text": "5  Südtor      2 min\n11 Markt      6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
+	"screen": {"text": "15 Chorweiler  2 min\n16 Niehl       6 min", "size": 26, "color": Color(1.0, 0.6, 0.12), "w": 0.8, "emit": 0.7},
 }
 
 

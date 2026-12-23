@@ -646,6 +646,9 @@ Auftrag 66, Session H „Bordsteine und Fahrdienste“ (23.12.2026, `godot/docs/
 und für Kollision und Wegenetz bleibt die einfache Kante in `ground.glb`. **`tools/curbs.py` läuft nach `build_world.py` und vor `--import`, `curbs.bin` gehört zu genau einem Boden** (`check_curbs`). Im Verkehr fahren die
 erfundenen Fahrdienste „Rüber“ und „Flitz“: Marken sind Daten in `HailBrand.BRANDS`, die Folie sitzt im Lack-Shader, der Halt ist `TrafficVeh.hail_stop`, die Fahrgäste führt `RideHail` (`check_ride_hail`, `--fixed-fps 60`). Die
 Tüte im Wind (`WindBag`) fliegt nur bei trockenem Wind. Offen: nur Standbilder gesehen, keine Bildrate, Klang nicht gehört.
+Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
+einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
+(`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
 
 ## Architektur in Kürze
 

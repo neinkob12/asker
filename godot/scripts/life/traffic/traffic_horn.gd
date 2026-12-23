@@ -93,7 +93,7 @@ func _on_horn(d: Dictionary) -> void:
 	var side := dir.cross(Vector3.UP).normalized()
 	for n in get_tree().get_nodes_in_group("pedestrians"):
 		var ped := n as Pedestrian
-		if ped == null or not ped.visible or WorldDepth.apart(ped.global_position, pos):
+		if ped == null or not ped.visible or WorldDepth.apart(ped.global_position, pos) or ped.global_position.y > pos.y + B.HORN_LEVEL:
 			continue
 		var rel := ped.global_position - pos
 		var ahead := rel.dot(dir)

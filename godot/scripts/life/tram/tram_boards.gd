@@ -1,6 +1,7 @@
 extends Node3D
 ## Abfahrtstafeln an den Bahnsteigen (Auftrag 63): eine je Bahnsteig, quer über dem Bahnsteig, damit man sie von beiden Seiten schon aus
-## der Ferne lesen kann. Gelbe Schrift auf Schwarz: Linie, Ziel, Minuten der nächsten Bahnen, „Sofort“, wenn eine einfährt oder dasteht.
+## der Ferne lesen kann. Weiße Schrift auf blauen Zeilen (nach Fotos des Spielers): oben Tag und Uhr, je Bahn Linie,
+## Ziel und Minuten („Sofort“, wenn eine einfährt oder dasteht), unten eine Laufzeile.
 ##
 ## Den Platz hält die Welt frei (placement["stops"]["displays"]: [x, z, Richtung x, Richtung z, Oberkante], tools/stops.py), gebaut wird
 ## alles hier; wie hoch der Bahnsteig wirklich liegt, misst ein Strahl. Woher die Zeiten kommen, sagt `rows_of` (tram_system.gd, aus der
@@ -13,6 +14,8 @@ var updates := 0                        # wie oft Zeiten geholt wurden (Prüfung
 
 var _night := -1.0
 var _t := 0.0
+var _screen: StandardMaterial3D
+var _news := 0
 
 
 func setup(displays: Array, rails: Array) -> void:
@@ -41,6 +44,15 @@ func setup(displays: Array, rails: Array) -> void:
 			face.set_meta("line", _column(face, font, x0, HORIZONTAL_ALIGNMENT_LEFT))
 			face.set_meta("dest", _column(face, font, x0 + B.BOARD_DEST_AT, HORIZONTAL_ALIGNMENT_LEFT))
 			face.set_meta("time", _column(face, font, -x0, HORIZONTAL_ALIGNMENT_RIGHT))
+			var inner := B.BOARD_SIZE.y - 0.08
+			for part in [["head", inner * 0.5 - B.BOARD_HEAD * 0.5], ["foot", -inner * 0.5 + B.BOARD_FOOT * 0.5]]:
+				var l := _column(face, font, x0, HORIZONTAL_ALIGNMENT_LEFT)
+				l.pixel_size = B.BOARD_LETTER * 0.72 / float(B.BOARD_FONT_SIZE)
+				l.position.y = part[1]
+				face.set_meta(part[0], l)
+			(face.get_meta("line") as Label3D).modulate = B.BOARD_LINE_COLOR
+			(face.get_meta("line") as Label3D).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			(face.get_meta("line") as Label3D).position.x = x0 + B.BOARD_CHIP * 0.5 - 0.02
 			faces.append(face)
 		var place := _place(pos, rails)
 		boards.append({"node": node, "faces": faces, "track": place.x, "stop": place.y, "key": "", "level": false, "pos": pos})
@@ -72,12 +84,12 @@ func _column(face: Node3D, font: Font, x: float, align: HorizontalAlignment) -> 
 	l.font_size = B.BOARD_FONT_SIZE
 	l.pixel_size = B.BOARD_LETTER / float(B.BOARD_FONT_SIZE)
 	l.outline_size = 0
-	l.line_spacing = B.BOARD_LINE_SPACING
+	l.line_spacing = B.BOARD_ROW / l.pixel_size - font.get_height(B.BOARD_FONT_SIZE)      # eine Zeile je blauem Streifen
 	l.modulate = B.BOARD_COLOR
 	l.shaded = false
 	l.double_sided = false
 	l.horizontal_alignment = align
-	l.position.x = x
+	l.position = Vector3(x, (B.BOARD_FOOT - B.BOARD_HEAD) * 0.5, 0.0)
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.visibility_range_end = B.BOARD_RANGE
@@ -91,9 +103,9 @@ func _case_mesh() -> ArrayMesh:
 	steel.albedo_color = Color(0.13, 0.14, 0.16)
 	steel.metallic = 0.3
 	steel.roughness = 0.55
-	var screen := StandardMaterial3D.new()
-	screen.albedo_color = Color(0.008, 0.008, 0.01)
-	screen.roughness = 0.35
+	_screen = StandardMaterial3D.new()
+	_screen.albedo_texture = _screen_image()
+	_screen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var sz: Vector3 = B.BOARD_SIZE
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -117,9 +129,26 @@ func _case_mesh() -> ArrayMesh:
 	var mesh := body.commit()
 	var front := SurfaceTool.new()
 	front.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(front, Vector3(sz.x - 0.08, sz.y - 0.08, sz.z + 0.006), Vector3(B.BOARD_SHIFT, B.BOARD_HEIGHT, 0))
-	front.set_material(screen)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(sz.x - 0.08, sz.y - 0.08)
+	for turn in [0.0, PI]:
+		front.append_from(quad, 0, Transform3D(Basis(Vector3.UP, turn), Vector3(B.BOARD_SHIFT, B.BOARD_HEIGHT, (sz.z * 0.5 + 0.003) * (1.0 if turn == 0.0 else -1.0))))
+	front.set_material(_screen)
 	return front.commit(mesh)
+
+
+## Hintergrund der Anzeige: dunkle Kopf- und Fußzeile, dazwischen blaue Streifen im Wechsel mit einem weißen Feld für die Linie.
+func _screen_image() -> ImageTexture:
+	var w: float = B.BOARD_SIZE.x - 0.08
+	var px := 200.0                                     # Bildpunkte je Meter
+	var img := Image.create(roundi(w * px), roundi((B.BOARD_SIZE.y - 0.08) * px), true, Image.FORMAT_RGB8)
+	img.fill(B.BOARD_BAND[0])
+	for k in B.BOARD_ROWS:
+		var y := roundi((B.BOARD_HEAD + B.BOARD_ROW * k) * px)
+		img.fill_rect(Rect2i(0, y, img.get_width(), roundi(B.BOARD_ROW * px)), B.BOARD_BAND[(k + 1) % 2])
+		img.fill_rect(Rect2i(roundi(0.03 * px), y + 3, roundi(B.BOARD_CHIP * px), roundi(B.BOARD_ROW * px) - 6), Color(0.93, 0.94, 0.96))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _box(st: SurfaceTool, size: Vector3, at: Vector3) -> void:
@@ -159,21 +188,30 @@ func _level(b: Dictionary) -> void:
 
 
 ## Jede Sekunde vom System: Zeiten der nahen Tafeln. `rows_of(track, stop)` gibt [[Linie, Ziel, Sekunden], …].
-func refresh(cam: Vector3, rows_of: Callable, night: float) -> void:
+func refresh(cam: Vector3, rows_of: Callable, night: float, clock := "") -> void:
 	if absf(night - _night) > 0.02:
 		_night = night
 		var c: Color = B.BOARD_COLOR * lerpf(1.0, B.BOARD_NIGHT_GAIN, night)      # nachts heller als Weiß: Der Schein (Glow) greift
 		c.a = 1.0
 		for b in boards:
 			for f: Node3D in b["faces"]:
-				for m in ["line", "dest", "time"]:
+				for m in ["head", "dest", "time", "foot"]:
 					(f.get_meta(m) as Label3D).modulate = c
+	_news = (_news + 3) % B.BOARD_NEWS.length()
+	var news := (B.BOARD_NEWS + B.BOARD_NEWS).substr(_news, B.BOARD_NEWS_WIDTH)
+	var font := load(B.BOARD_FONT) as Font
+	var room: float = (B.BOARD_SIZE.x - 0.18) / (B.BOARD_LETTER * 0.72) * B.BOARD_FONT_SIZE
+	while font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, B.BOARD_FONT_SIZE).x > room:
+		news = news.left(-1)
 	for b in boards:
 		if (b["pos"] as Vector3).distance_to(cam) > B.BOARD_RANGE + 10.0:
 			continue
 		if not b["level"]:
 			_level(b)
 		updates += 1
+		for f: Node3D in b["faces"]:
+			(f.get_meta("head") as Label3D).text = clock
+			(f.get_meta("foot") as Label3D).text = news
 		show_rows(b, rows_of.call(int(b["track"]), int(b["stop"])))
 
 
@@ -204,7 +242,7 @@ func show_rows(b: Dictionary, rows: Array) -> void:
 static func minutes_label(seconds: float) -> String:
 	if seconds < B.BOARD_NOW:
 		return "Sofort"
-	return "%d min" % int(ceil(seconds / 60.0))
+	return "%d Min" % int(ceil(seconds / 60.0))
 
 
 ## Nur die Seite zeichnen, die zur Kamera zeigt.
