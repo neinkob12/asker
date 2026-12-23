@@ -186,6 +186,14 @@ func world() -> void:
 	fx.call("_process", 0.02)
 	ok(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) == nodes, "84 Einschläge legen keinen Knoten an")
 	ok(int(fx.call("live")) <= 272 and int((fx.get("stats") as Dictionary)["holes"]) == 60, "Teilchen gedeckelt (%d), Löcher auf fünf Materialien" % int(fx.call("live")))
+	var times: Array[int] = []
+	for i in 21:
+		var t0 := Time.get_ticks_usec()
+		fx.call("_process", 0.0)
+		times.append(Time.get_ticks_usec() - t0)
+	times.sort()
+	print("    volle Vorräte kosten je Bild %.2f ms" % (times[10] / 1000.0))
+	ok(times[10] < 3000, "Teilchen bleiben billig, auch wenn alle Vorräte voll sind")
 	for i in 100:
 		fx.call("_process", 0.02)
 	ok(int(fx.call("live")) == 0, "Nach zwei Sekunden ist alles verflogen")
