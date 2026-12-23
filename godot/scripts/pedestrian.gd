@@ -1734,7 +1734,7 @@ func stir(bone: String, impulse: Vector3, at: Vector3) -> void:
 func _bake(pose: Array[Transform3D]) -> void:
 	for i in pose.size():
 		var up := skeleton.get_bone_parent(i)
-		var l := pose[i] if up < 0 else pose[up].affine_inverse() * pose[i]
+		var l := pose[i] if up < 0 else pose[up].orthonormalized().affine_inverse() * pose[i]      # ohne die Größe der Figur, sonst schrumpfen kleine Leute beim Hinlegen
 		skeleton.set_bone_pose_position(i, l.origin)
 		skeleton.set_bone_pose_rotation(i, l.basis.get_rotation_quaternion())
 

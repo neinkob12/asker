@@ -44,6 +44,39 @@ func _wurf() -> void:
 		for t in o("tempo", "7,12,30,50").split(","):
 			for q in o("quer", "0,0.7").split(","):
 				await _fall(m, float(t), float(q))
+	if not opts.has("modell"):
+		for t: float in [20.0, 40.0]:
+			await _bus(t)
+
+
+func _bus(kmh: float) -> void:
+	var v0 := kmh / 3.6
+	var p = lab.ped(Vector3.ZERO, PI * 0.5, 9300)
+	var b = lab.bus(Vector3(0, 0, 6.5 + v0 * 0.5), v0)
+	var hit := -1
+	var top := 0.0
+	var inside := 0
+	for i in 600:
+		await physics_frame
+		if hit < 0 and p.state != p.State.STAND:
+			hit = i
+		if hit >= 0:
+			var h: Vector3 = Lab.hips(p)
+			top = maxf(top, h.y)
+			if h.z > b.pos.y - b.hl + 0.15 and h.y > 0.35:
+				inside += 1
+			if i > hit + 30 and p.state != p.State.RAGDOLL:
+				break
+	var w := -Lab.hips(p).z
+	print("  bus    %3d km/h: Weite %.1f m, Hüfte bis %.2f m, %d Bilder im Bus, Zustand %d" % [int(kmh), w, top, inside, p.state])
+	ok(hit >= 0, "Bus %d km/h trifft" % int(kmh))
+	ok(top < 1.35, "eine hohe Front stößt um, sie lädt nicht auf (Hüfte %.2f m)" % top)
+	ok(inside < 3, "er steckt nicht in der Front (%d Bilder)" % inside)
+	ok(w > v0 * 0.25 and w < v0 * v0 * 0.13 + 2.0, "Weite passt zum Tempo (%.1f m)" % w)
+	lab.traffic.sim.vehicles.clear()
+	b.node.queue_free()
+	p.queue_free()
+	await physics_frame
 
 
 func _fall(model: String, kmh: float, off: float) -> void:
@@ -153,23 +186,20 @@ func _liegen() -> void:
 		var part: String = hit["bone"]
 		var tip: String = {"DEF-thigh.L": "DEF-shin.L", "DEF-thigh.R": "DEF-shin.R"}.get(part, part)       # der Oberschenkel dreht um die Hüfte: das Knie zählt
 		var p0: Vector3 = Lab.bone(p, tip)
+		p.wake_body()                              # erst nur wecken: Das darf man nicht sehen
+		var jump := 0.0
+		for b2 in names:
+			jump = maxf(jump, (Lab.bone(p, b2) - (before[b2] as Vector3)).length())
 		var res: Dictionary = ShotC.apply(hit, dir, Defs.get_def("pistol"), from, lab.gore)
 		ok(not bool(res.get("killed", true)), "  kein zweiter Tod")
 		var far := 0.0
-		var jump := 0.0
 		for i in 240:
 			await physics_frame
-			if i == 0:
-				for b2 in names:
-					if o("spur", "0") == "1":
-						print("      ", b2, " ", Lab.bone(p, b2) - (before[b2] as Vector3))
-					if b2 != part and b2 != bn:
-						jump = maxf(jump, (Lab.bone(p, b2) - (before[b2] as Vector3)).length())
 			far = maxf(far, (Lab.bone(p, tip) - p0).length())
 			if i > 20 and p.state == p.State.DEAD:
 				break
 		ok(far > 0.03 and far < 0.8, "  %s bewegt sich spürbar (%.0f cm)" % [part, far * 100.0])
-		ok(jump < 0.06, "  der Rest macht beim Wecken keinen Satz (%.1f cm)" % (jump * 100.0))
+		ok(jump < 0.02, "  der Rest macht beim Wecken keinen Satz (%.1f cm)" % (jump * 100.0))
 		ok(p.state == p.State.DEAD and not p.ragdoll.is_simulating_physics(), "  danach ist wieder Ruhe")
 	ok(EV.count("crime") == 0, "Schüsse auf einen Toten sind keine neue Tat (%d Meldungen)" % EV.count("crime"))
 	var kicked: Vector3 = Lab.hips(p)

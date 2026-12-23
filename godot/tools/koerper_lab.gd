@@ -13,7 +13,38 @@ class Game extends Node3D:
 		return "car" if current_vehicle != null else ""
 
 
+## Attrappe des Verkehrs: fährt gerade in −Z, hält nach dem Treffer sofort an (wie `hit_stop` im Spiel).
+class Veh:
+	var pos := Vector2.ZERO
+	var dir := Vector2(0, -1)
+	var hl := 6.0
+	var hw := 1.27
+	var speed := 0.0
+	var kind := "bus"
+	var state := "drive"
+	var node: Node3D
+
+class Sim:
+	var vehicles: Array = []
+
+class Traffic extends Node:
+	var sim := Sim.new()
+	var enabled := true
+	var stopped := 0
+	func hit_stop(v, _hold := 6.0, _honk := true) -> void:
+		stopped += 1
+		v.speed = 0.0
+	func _physics_process(dt: float) -> void:
+		for v in sim.vehicles:
+			v.pos += v.dir * v.speed * dt
+			v.node.global_position = Vector3(v.pos.x, 0.0, v.pos.y)
+
+class BusBody extends Node3D:
+	var veh: Veh
+
+
 var tree: SceneTree
+var traffic: Traffic
 var game: Game
 var impact: Node
 var gore: Node
@@ -116,6 +147,30 @@ func car(model: String, at: Vector3, speed: float, paint := Color(0.72, 0.12, 0.
 static func keep(v, speed: float) -> void:
 	if absf(-v.linear_velocity.z - speed) > speed * 0.02 + 0.05 or absf(v.linear_velocity.x) > 0.1:
 		v.linear_velocity = Vector3(0, v.linear_velocity.y, -speed)
+
+
+## Bus der Verkehrs-Rechnung (Kasten, 12 × 2,5 × 2,9 m) mit `speed` m/s in −Z.
+func bus(at: Vector3, speed: float) -> Veh:
+	if traffic == null:
+		traffic = Traffic.new()
+		game.add_child(traffic)
+		game.systems["traffic"] = traffic
+	var v := Veh.new()
+	v.pos = Vector2(at.x, at.z)
+	v.speed = speed
+	var b := BusBody.new()
+	b.veh = v
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(v.hw * 2.0, 2.6, v.hl * 2.0)
+	mi.mesh = bm
+	mi.position.y = 1.6
+	b.add_child(mi)
+	game.add_child(b)
+	b.global_position = at
+	v.node = b
+	traffic.sim.vehicles.append(v)
+	return v
 
 
 static func hips(p) -> Vector3:
