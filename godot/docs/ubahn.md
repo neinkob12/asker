@@ -1,8 +1,8 @@
-# U-Bahn: Station „Südtor“ (Auftrag 62, Teil A, Schritt 1)
+# U-Bahn: Station „Chlodwigplatz“ (Auftrag 62, Teil A, Schritt 1)
 
 Am Chlodwigplatz geht man die Treppe hinunter und steht in der U-Bahn: ohne Taste, ohne Ladebild. Halle unter dem Kreisel (−5,2 m), darunter ein
 Mittelbahnsteig von 98 m zwischen zwei Röhren (−14,6 m), zwei Rolltreppenblöcke mit fester Treppe, ein Aufzug. Züge fahren noch nicht.
-Das System heißt `underground` (`scripts/underground/`). Name, Linien, Ziele und Werbung sind erfunden, es gibt kein echtes Logo.
+Das System heißt `underground` (`scripts/underground/`). Die Haltestellen heißen wie in echt, Werbung ist erfunden, es gibt kein echtes Logo.
 
 ## Aufbau
 

@@ -17,7 +17,7 @@ const WRAP_TEXTS := ["Büdchen Köbes · bis spät offen", "Südtor-Kiosk · Kaf
 # --- Linien der Busse: Ziel und Halte auf den Anzeigen (erfunden; die Kennungen kommen aus lanes.json)
 const BUS_DESTS := {"31": "Kiesgrube", "33": "Marktplatz", "36": "Villenring", "42": "Hafentor"}
 const BUS_DEST_OTHER := "Stadtmitte"
-const BUS_STOP_NAMES := ["Südtor", "Torwall", "Volksgartenring", "Rheinpark", "Alter Hafen"]
+const BUS_STOP_NAMES := ["Chlodwigplatz", "Severinskirche", "Ubierring", "Rheinauhafen", "Ulrepforte"]
 
 # --- Fahrgäste an Bord (transit_riders.gd)
 const RIDER_RANGE := 26.0              # Figuren nur, wenn die Kamera so nah am Fahrzeug ist
