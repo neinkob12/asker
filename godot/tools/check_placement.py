@@ -55,7 +55,8 @@ def check(placement, data, walk, track, building_polys, to_poly):
     btree = STRtree(building_polys)
     stops = placement.get("stops", {})
     platforms = [Polygon(list(zip(p[0::2], p[1::2]))) for p in stops.get("platforms", [])]
-    plat_u = unary_union(platforms) if platforms else Polygon()
+    aprons = [Polygon(list(zip(p[0::2], p[1::2]))) for p in stops.get("aprons", [])]      # Rampen und Stufen
+    plat_u = unary_union(platforms + aprons) if platforms else Polygon()
     problems: dict[str, list] = {}
 
     def bad(rule, text):

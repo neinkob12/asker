@@ -63,5 +63,6 @@ Auf den Treppen sind beide da. Zahlen: Auftragsblatt 62.
 
 ## Maße für den Zug (Schritt 2)
 
-Gleisachse ±(Bahnsteigkante + 1,62 m), Schienenoberkante 0,3 m unter dem Bahnsteig (= Wagenboden der Stadtbahn), Fahrdraht liegt, Tunnel gehen
+Gleisachse ±(Bahnsteigkante + 1,62 m), Schienenoberkante 0,555 m unter dem Bahnsteig (seit Auftrag 63, passend zum
+höheren Wagenboden der Stadtbahn, `docs/bahn.md`), Fahrdraht liegt, Tunnel gehen
 hinter den Mündern 40 m weiter. Alle Lagen stehen in `data/underground/suedtor.json` (`frame`, `levels`, `nodes`).

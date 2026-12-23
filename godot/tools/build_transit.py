@@ -47,6 +47,24 @@ BUS = Spec(hw=1.275, inner=1.19, floor=0.33, ceil=2.52, skirt=0.24, belt=1.02, w
            door_w=1.24, door_top=2.30, wall_top=2.60, tuck=0.05, apron=False, win_lo=0.035, win_hi=0.05, win_r=0.06, win_seg=1)
 
 
+# Der Bahnsteig liegt 0,60 m über der Fahrbahn (tools/stops.py, PLATFORM_TOP), also sitzt der ganze Aufbau der Bahn LIFT höher, als er
+# gezeichnet ist (Auftrag 63). Schürze und Bug werden dafür nach unten länger, Fahrwerke und Fahrdraht bleiben, wo sie sind.
+LIFT = 0.30
+LIFT_FROM, WIRE_TOP = 3.5, 5.46      # ab hier steht nur noch der Stromabnehmer: er wird flacher, bis er am Draht wieder passt
+
+
+def raised(m, under=None):
+    """Hebt ein fertiges Netz der Bahn um LIFT an; `under` (Fahrwerke) kommt unverändert dazu."""
+    for s in m.mats.values():
+        for k, p in enumerate(s["pos"]):
+            up = np.interp(p[..., 1], (TRAM.skirt, TRAM.floor, LIFT_FROM, WIRE_TOP), (0.0, LIFT, LIFT, 0.0))
+            s["pos"][k] = np.stack([p[..., 0], p[..., 1] + up, p[..., 2]], axis=-1)      # neue Felder: manche teilen sich mehrere Netze
+    for s in under.mats.values() if under is not None else ():
+        for p, n, c in zip(s["pos"], s["nrm"], s["col"]):
+            m.raw(s["m"], p, n, c)
+    return m
+
+
 def poly(*pts, r=0.0):
     return rounded(pts, r) if r else Polygon(pts)
 
@@ -183,14 +201,15 @@ def tram_cab(far=False):
         m.box(side * (sp.hw - 0.012), side * (sp.hw + 0.0065), 1.90, 2.14, z0 + 2.24, z0 + 3.24, BLACK)
     fit.doors += [d1, d2]
     shell(m, sp, zn, ze, far, gaps=((zn, z0 + 3.0), (z0 + 5.4, z0 + 6.4), (z0 + 8.2, z0 + 9.2), (z0 + 11.2, ze)))
-    bogie(m, z0 + 3.25, far)
+    under = Skin()
+    bogie(under, z0 + 3.25, far)
     # Dachgeräte: Klima mit Lüftern, Umrichter, Kabelkanal
     roof_unit(m, sp, 0.80, z0 + 3.0, z0 + 5.4, 0.32, UNIT, 3, True, far)
     roof_unit(m, sp, 0.66, z0 + 6.4, z0 + 8.2, 0.24, UNIT2, 0, True, far)
     roof_unit(m, sp, 0.80, z0 + 9.2, z0 + 11.2, 0.30, UNIT, 2, True, far)
     if far:
         end_ring(m, sp, ze, 1)
-        return m, fit
+        return raised(m, under), fit
     m.box(-0.86, -0.70, sp.roof - 0.02, sp.roof + 0.10, z0 + 5.4, z0 + 9.2, STEEL, ("-y",))
     m.tube([(0.5, sp.roof + 0.06, z0 + 8.1), (0.62, sp.roof + 0.07, z0 + 8.7), (0.5, sp.roof + 0.06, z0 + 9.3)], 0.03, DARK, 6, False, 3)
     m.add(turned([(0, 0.05), (0.05, 0.04), (0.16, 0.022), (0.17, 0.0)], (0.35, sp.roof, z0 + 2.45), (0, 1, 0), 8), DARK, 50)     # Antenne
@@ -216,7 +235,7 @@ def tram_cab(far=False):
     m.soft(0.60, 0.72, sp.floor + 0.95, sp.floor + 1.17, d2 + w - 0.02, d2 + w + 0.03, I_YEL, 0.02, 2)
     for x, d in ((-0.95, 10.8), (-0.95, 11.5), (0.0, 11.2), (0.0, 7.1), (0.0, 8.6), (-0.4, 5.3), (0.5, 5.6), (0.0, 3.4), (-0.5, 9.6), (0.4, 9.9)):
         fit.stands.append((x, z0 + d))
-    return m, fit
+    return raised(m, under), fit
 
 
 def end_ring(m, sp, z, side):
@@ -268,7 +287,8 @@ def tram_mid(far=False):
         if not far:
             seams(m, sp, side, -ze + 0.04, ze - 0.04, (0.55,), (-0.5, 0.5))
     shell(m, sp, -ze, ze, far)
-    bogie(m, 0.0, far)
+    under = Skin()
+    bogie(under, 0.0, far)
     yb, ytop = sp.roof + 0.26, 5.46
     for sx in (-1, 1):
         m.box(sx * 0.46, sx * 0.54, yb - 0.03, yb + 0.03, -1.4, 1.2, DARK)
@@ -301,13 +321,13 @@ def tram_mid(far=False):
     end_ring(m, sp, ze, 1)
     end_ring(m, sp, -ze, -1)
     if far:
-        return m, fit
+        return raised(m, under), fit
     for side in (-1, 1):
         row(m, fit, sp, side, -0.72, -1, I_CUSH2)
         row(m, fit, sp, side, 0.72, 1, I_CUSH)
         rail(m, sp, side * 0.52, -ze + 0.1, ze - 0.1, straps=False)
     fit.stands.append((0.0, 0.0))
-    return m, fit
+    return raised(m, under), fit
 
 
 def bellows():
@@ -344,7 +364,7 @@ def bellows():
     m.panel(disc.difference(disc.buffer(-0.03)), lambda u, v: (u, f + 0.003, v), (0, 1, 0), I_YEL)
     m.panel(disc.buffer(-0.03), lambda u, v: (u, f + 0.002, v), (0, 1, 0), I_SHELL)
     m.face([(-1.36, f - 0.012, -L), (1.36, f - 0.012, -L), (1.36, f - 0.012, L), (-1.36, f - 0.012, L)], (0, 1, 0), I_DARK, BLACK)
-    return m
+    return raised(m)
 
 
 # ----------------------------------------------------------------------------------------------- Bus
@@ -634,8 +654,9 @@ def merge(parts):
     return out
 
 
-def base(sp):
-    return {"hw": sp.hw, "inner": sp.inner, "floor": sp.floor, "ceil": sp.ceil, "door_w": sp.door_w, "door_top": sp.door_top}
+def base(sp, up=0.0):
+    return {"hw": sp.hw, "inner": sp.inner, "floor": round(sp.floor + up, 3), "ceil": round(sp.ceil + up, 3), "door_w": sp.door_w,
+            "door_top": round(sp.door_top + up, 3)}
 
 
 def write(name, near, far=None, shut=None, node="Body"):
@@ -656,14 +677,14 @@ def main():
     cab, cab_fit = tram_cab()
     mid, mid_fit = tram_mid()
     b, bus_fit = bus()
-    write("tram_nf_cab", cab, tram_cab(True)[0], (shut_doors(TRAM, -1, cab_fit.doors), shut_doors(TRAM, 1, cab_fit.doors)))
-    write("tram_nf_mid", mid, tram_mid(True)[0], (shut_doors(TRAM, -1, mid_fit.doors), shut_doors(TRAM, 1, mid_fit.doors)))
+    write("tram_nf_cab", cab, tram_cab(True)[0], (raised(shut_doors(TRAM, -1, cab_fit.doors)), raised(shut_doors(TRAM, 1, cab_fit.doors))))
+    write("tram_nf_mid", mid, tram_mid(True)[0], (raised(shut_doors(TRAM, -1, mid_fit.doors)), raised(shut_doors(TRAM, 1, mid_fit.doors))))
     write("bus_solo", b, bus(True)[0], (Skin(), shut_doors(BUS, 1, bus_fit.doors)))
-    write("transit_leaf_tram", single_leaf(TRAM))
+    write("transit_leaf_tram", raised(single_leaf(TRAM)))
     write("transit_leaf_bus", single_leaf(BUS))
     write("transit_bellows", bellows())
     write("transit_wheel", bus_wheel(WHEEL_R))
-    t = base(TRAM)
+    t = base(TRAM, LIFT)
     t["len"] = round(2 * CAB_LEN + MID_LEN, 3)
     t["parts"] = [{"model": "tram_nf_cab", "front": 0.0, "len": CAB_LEN, "flip": False},
                   {"model": "tram_nf_mid", "front": CAB_LEN, "len": MID_LEN, "flip": False},
@@ -678,7 +699,7 @@ def main():
         for side in (-1, 1):
             t["solids"].append([min(side * 0.96, side * 1.4), max(side * 0.96, side * 1.4), round(j - BELLOW - 0.02, 3), round(j + BELLOW + 0.02, 3)])
     t["driver"] = [0.0, 1.12]
-    t["side_sign"] = [2.74, 2.02]
+    t["side_sign"] = [2.74, round(2.02 + LIFT, 2)]
     bb = base(BUS)
     bb["len"] = BUS_LEN
     bb["parts"] = [{"model": "bus_solo", "front": 0.0, "len": BUS_LEN, "flip": False}]

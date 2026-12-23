@@ -100,3 +100,15 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 ## Berichte
 
 (je Session ein Absatz)
+
+**A „Haltestellen“ (23.12.2026).** *Gleisbett:* Der Bahnsteig liegt jetzt 0,60 m über der Straße, die Kante gemessen 0,61 bis 0,62 m über dem Boden im
+Gleis (vorher 0,28 m). Das Gleis blieb auf Straßenhöhe, Kreisel und Übergänge sind eben. An den Enden Rampen, hinten Stufen, sonst Geländer; der
+Wagenkasten der Bahn sitzt 0,30 m höher, der Einstieg ist eben (5 mm). Aus dem Gleis kommt man mit einem Sprung oder über die Rampe, Leute mit Ziel
+finden über Rampe und Stufen hinauf. *Tafeln:* je Bahnsteig eine, von beiden Seiten lesbar, gelb auf Schwarz, drei Bahnen aus der laufenden
+Simulation, „Sofort“ bei der Einfahrt, nachts heller; ferne Tafeln rechnen nicht. *U-Bahn:* Leute blieben aus zwei Gründen hängen. Oben liegen die
+zwei Rolltreppenblöcke nur vier Meter auseinander, jeder Dritte nahm die Rolltreppe des falschen Blocks und wollte durch die Wand; und Wartende
+suchten sich eine Bank, auch die auf dem Platz 14 m über ihnen. In drei Läufen zu je 170 Sekunden (je rund 25 Leute) wurde danach niemand mehr
+befreit, vorher 7 bis 13. Dazu verkeilte sich der Spieler dort in der Rinne zwischen Bahnsteig und Schiene. *Fremde Dateien, klein:* `player.gd`
+(`_try_step`: An einer zu hohen Kante wippte man auf und ab und der Sprung ging verloren), `seats.gd`, `touch.gd`, `first_day.gd`.
+*Offen:* An Standbildern ohne die Stadt beurteilt, nicht im laufenden Spiel; wer am Haupthalt quer über beide Gleise will, läuft außen herum
+(wie vorher). Neue Prüfung `check_stops`, Beschreibung `godot/docs/bahn.md`, Abschnitt „Bahnsteige und Tafeln“.

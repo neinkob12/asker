@@ -115,7 +115,7 @@ func set_wrap(text: String) -> void:
 		_param(n["far"], "wrap", 1.0)
 	for i in [0, _nodes.size() - 1]:
 		for side in [-1.0, 1.0]:
-			var l := _label(_nodes[i]["holder"], Vector3(side * (float(lay["hw"]) + 0.008), 0.72, 7.48 - _half(i)), side * PI * 0.5, 0.30)
+			var l := _label(_nodes[i]["holder"], Vector3(side * (float(lay["hw"]) + 0.008), 1.02, 7.48 - _half(i)), side * PI * 0.5, 0.30)
 			l.modulate = Color(0.95, 0.75, 0.15)
 			l.shaded = true
 			l.text = text
@@ -361,7 +361,7 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 		if want:
 			_light.light_energy = 0.9 * night
 			var lp := to_lane(cam, draw)
-			_light.global_position = to_world(Vector3(0.0, 2.1, clampf(lp.z, 4.0, float(lay["len"]) - 4.0)), draw)
+			_light.global_position = to_world(Vector3(0.0, 2.4, clampf(lp.z, 4.0, float(lay["len"]) - 4.0)), draw)
 	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit:
 		_add_driver()
 	if riders != null:
@@ -427,7 +427,7 @@ func _build_signs() -> void:
 	if kind == "tram":
 		for e in [0, n - 1]:
 			var h: Node3D = _nodes[e]["holder"]
-			_signs.append(_label(h, Vector3(0, 2.31, -h0 + 0.385), PI, 0.26, -0.305))
+			_signs.append(_label(h, Vector3(0, 2.61, -h0 + 0.385), PI, 0.26, -0.305))
 			for side in [-1.0, 1.0]:
 				_signs.append(_label(h, Vector3(side * (hw + 0.012), sy, sd - h0), side * PI * 0.5, 0.15))
 			var l := _label(h, Vector3(0, float(lay["floor"]) + 1.93, -h0 + 2.12 + 0.06), 0.0, 0.10)

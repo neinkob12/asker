@@ -102,7 +102,7 @@ def main():
     streets = unary_union([ln.buffer(r["width"] / 2 + 0.4) for r, ln in lines if r["class"] in bw.VEHICLE_CLASSES])
     area = box(*bw.AREA).buffer(-1.0)
     solid = unary_union([ring(r) for r in placement["footprints"] if len(r) >= 6] + [ring(s[0]) for s in placement["solids"]]
-                        + [ring(p).buffer(0.1) for p in placement["stops"]["platforms"]] + [ring(p) for p in placement["stops"]["solids"]]
+                        + [ring(p).buffer(0.1) for p in placement["stops"]["platforms"] + placement["stops"].get("aprons", [])] + [ring(p) for p in placement["stops"]["solids"]]
                         + [ring(w) for w in placement["water"]]
                         + [Point(t["x"], t["y"]).buffer(0.3, quad_segs=1) for t in placement["trees"]]
                         + [Point(m[0], m[1]).buffer(0.15, quad_segs=1) for m in placement["stops"]["masts"]])
@@ -132,6 +132,11 @@ def main():
     rest = unary_union([p for p in polys(strip) if p.area > 0.5]).union(walk)
     found = crossings(lines, ways, walk, free, rails)
     cross = unary_union([LineString([c["a"], c["b"]]).buffer(CROSS_HALF, cap_style="flat") for c in found])
+    # Bahnsteige (Auftrag 63): Plattform, Rampen und Stufen gehören zu den Übergängen (Ebene 2): Wer ein Ziel hat, verfolgt oder flieht,
+    # kommt hinauf, geschlendert wird dort nicht. Verbunden sind sie nur an den Rampenfüßen und Stufen, nie über die Kante.
+    deck = decks(placement["stops"], walk)
+    cross = cross.union(deck)
+    rest = rest.union(deck)
     shapes = [walk, cross, rails.simplify(SIMPLE), rest]
     # Kachel für Kachel: kleine Flächen ohne Löcher, und jede Fläche wird nur mit dem verglichen, was in ihrer Kachel liegt
     grid = [LineString([(x, bw.AREA[1]), (x, bw.AREA[3])]) for x in steps(bw.AREA[0], bw.AREA[2])]
@@ -175,6 +180,33 @@ def main():
     (ROOT / "data/crossings.json").write_text(json.dumps({"felder": ["ax", "az", "bx", "bz", "Fahrbahn", "Gleise"], "crossings": rows},
                                                           ensure_ascii=False, separators=(",", ":")))
     print(f"  Übergänge: {len(rows)}, davon über Gleise {sum(r[5] for r in rows)}")
+
+
+def decks(stops, walk):
+    """Begehbare Fläche der Bahnsteige, eingerückt um den Körper, ohne Wartehäuschen, Automaten und Masten."""
+    things = unary_union([ring(s) for s in stops["solids"]]).buffer(MARGIN, join_style="mitre")
+    masts = unary_union([Point(m[0], m[1]).buffer(0.1 + MARGIN, quad_segs=1) for m in stops["masts"]])
+    flats = [ring(p) for p in stops["platforms"]]
+    out = []
+    for k, flat in enumerate(flats):
+        parts = [ring(a) for a in stops["aprons"] if ring(a).distance(flat) < 0.05]
+        whole = unary_union([flat] + parts).buffer(0.03).buffer(-0.03)
+        inner = [whole.buffer(-MARGIN, join_style="mitre")]
+        for a in parts:                        # über den Fuß der Rampe und die unterste Stufe hinaus bis ins Netz des Gehwegs
+            c = a.centroid
+            box_ = a.minimum_rotated_rectangle
+            cs = list(box_.exterior.coords)
+            mids = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, math.hypot(q[0] - p[0], q[1] - p[1])) for p, q in zip(cs, cs[1:])]
+            mx, my, width = max(mids, key=lambda m: flat.distance(Point(m[0], m[1])))      # Kante gegenüber dem Bahnsteig
+            dx, dy = mx - c.x, my - c.y
+            ln = math.hypot(dx, dy)
+            dx, dy = dx / ln, dy / ln
+            half = width / 2 - MARGIN
+            if half > 0.1:
+                out.append(LineString([(mx - dx * (ln + MARGIN), my - dy * (ln + MARGIN)), (mx + dx * (MARGIN + 0.5), my + dy * (MARGIN + 0.5))])
+                           .buffer(half, cap_style="flat"))
+        out += inner
+    return unary_union([p for p in polys(unary_union(out).difference(things).difference(masts).difference(walk)) if p.area > 0.3])
 
 
 def walk_union(triangles):

@@ -268,7 +268,9 @@ func _try_step(motion: Vector3) -> void:
 	if test_move(t, Vector3(0, STEP_HEIGHT, 0)):
 		return
 	var up := t.translated(Vector3(0, STEP_HEIGHT, 0))
-	if test_move(up, motion.normalized() * maxf(motion.length(), 0.06)):
+	# Oben müssen 20 cm Platz sein (Auftrag 63): Mit 6 cm passte die runde Kapsel auch vor einer zu hohen Kante, sprang an der
+	# Bahnsteigkante auf und ab und verschluckte dabei den Sprung.
+	if test_move(up, motion.normalized() * maxf(motion.length(), 0.2)):
 		return
 	global_position.y += STEP_HEIGHT
 

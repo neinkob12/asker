@@ -236,7 +236,7 @@ func _part_tram() -> void:
 	ok(got and ride.vehicle == v and main.player_mode() == "ride", "der Spieler geht zu Fuß durch die Tür (Modus %s)" % main.player_mode())
 	if not got:
 		return
-	ok(before != Vector3.ZERO and absf(player.global_position.y - (v.to_world(Vector3(0, 0.3, ride.lp.z), v.phys) as Vector3).y) < 0.05, "er steht auf dem Wagenboden (%.2f m)" % ride.lp.y)
+	ok(before != Vector3.ZERO and absf(player.global_position.y - (v.to_world(Vector3(0, float(v.lay["floor"]), ride.lp.z), v.phys) as Vector3).y) < 0.05, "er steht auf dem Wagenboden (%.2f m)" % ride.lp.y)
 	ok(player.collision_mask == 0 and not main.safety.enabled, "Kollision und Sicherheitsnetz ruhen an Bord")
 	await wait(0.4)
 	_reset_measure()
@@ -254,7 +254,7 @@ func _part_tram() -> void:
 	var there := await walk_lane([Vector3(0, 0, 9.62), Vector3(0, 0, 14.5), Vector3(0, 0, 19.38), Vector3(0, 0, 25.0)], 6.0)
 	ok(there and trn.v > 2.0, "läuft im fahrenden Zug (%.1f m/s) durch beide Gelenke nach hinten (d = %.1f)" % [trn.v, ride.lp.z if ride.vehicle != null else -1.0])
 	ok(worst_gap < 0.001 and worst_step < 0.12, "dabei Abweichung vom Boden höchstens %.4f m, größter Schritt %.3f m je Physikschritt (%.3f m je Bild)" % [worst_gap, worst_step, worst_jump])
-	ok(min_y > 0.25 and max_y < 0.36, "nie durch den Boden (Höhe %.3f bis %.3f m)" % [min_y, max_y])
+	ok(min_y > float(v.lay["floor"]) - 0.05 and max_y < float(v.lay["floor"]) + 0.06, "nie durch den Boden (Höhe %.3f bis %.3f m)" % [min_y, max_y])
 	# gegen Wand und Sitze laufen
 	player.rotation.y = v.yaw_at(ride.lp.z, v.phys) - PI * 0.5
 	press("move_forward")

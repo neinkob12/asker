@@ -15,6 +15,7 @@ const Sim = preload("res://scripts/life/tram/tram_sim.gd")
 const Track = preload("res://scripts/life/tram/tram_track.gd")
 const View = preload("res://scripts/life/tram/tram_view.gd")
 const Passengers = preload("res://scripts/life/tram/tram_passengers.gd")
+const Boards = preload("res://scripts/life/tram/tram_boards.gd")
 const TB = preload("res://scripts/life/transit/transit_balance.gd")
 const Models = preload("res://scripts/life/transit/transit_models.gd")
 
@@ -24,7 +25,8 @@ var scan_enabled := true                # Hindernis-Abfragen (Prüfskripte schal
 var sim
 var rails: Array = []                   # Gleise (tram_track.gd)
 var views := {}                         # Zug-Kennung -> View
-var boards: Array = []                  # {label: Label3D, track: int}
+var boards: Array = []                  # Tafeln je Bahnsteig: {node, faces, track, stop, …} (tram_boards.gd)
+var board_view
 var stats := {"steps": 0, "cost_us": 0, "cost_max_us": 0, "scans": 0, "scan_cost_us": 0, "pushes": 0, "bells": 0}
 var _scan_t := {}                       # Zug-Kennung -> Sekunden seit der letzten Abfrage
 var _obs := {}                          # Zug-Kennung -> {"s": Strecke, "until": Zeit}
@@ -102,7 +104,7 @@ func setup(g: Node) -> void:
 	_query.collide_with_areas = false
 	_remove_standing_tram()
 	_predict_all()
-	_find_boards()
+	_build_boards()
 	_update_boards()
 	enabled = true
 	Events.on("tram_crash", _on_crash)
@@ -123,25 +125,16 @@ func _remove_standing_tram() -> void:
 		node.queue_free()
 
 
-func _find_boards() -> void:
-	boards.clear()
-	for n in game.world.find_children("*", "Label3D", true, false):
-		var lbl := n as Label3D
-		if lbl.text.begins_with(B.BOARD_PREFIX):
-			var best := 0
-			var best_d := INF
-			for i in rails.size():
-				var pr: Vector3 = rails[i].project(lbl.global_position, 40.0)
-				if absf(pr.y) < best_d:
-					best_d = absf(pr.y)
-					best = i
-			var s_b: float = rails[best].project(lbl.global_position, 40.0).x
-			var stop := 0
-			for k in rails[best].stops.size():
-				var st: Dictionary = rails[best].stops[k]
-				if absf(s_b - (float(st["a"]) + float(st["b"])) * 0.5) < absf(s_b - (float(rails[best].stops[stop]["a"]) + float(rails[best].stops[stop]["b"])) * 0.5):
-					stop = k
-			boards.append({"label": lbl, "track": best, "stop": stop})
+## Die Tafeln an den Bahnsteigen (`tram_boards.gd`), wo die Welt Platz für sie hält.
+func _build_boards() -> void:
+	board_view = Boards.new()
+	board_view.name = "Abfahrtstafeln"
+	add_child(board_view)
+	var stops: Dictionary = game.world.placement.get("stops", {})
+	board_view.setup(stops.get("displays", []), rails)
+	boards = board_view.boards
+	if not (stops.get("displays", []) as Array).is_empty():
+		Boards.build_stair_ramps(self, stops.get("stairs", []), WorldBuilder.CURB, float(stops["displays"][0][4]))
 
 
 func _is_night_hour() -> bool:
@@ -518,12 +511,6 @@ func upcoming(track: int, count: int, stop := -1) -> Array:
 	return out.slice(0, count)
 
 
-static func minutes_label(seconds: float) -> String:
-	if seconds < 30.0:
-		return "sofort"
-	return "%d min" % int(ceil(seconds / 60.0))
-
-
 func _board_rows(track: int, stop: int) -> Array:
 	var rows := []
 	for e in upcoming(track, B.BOARD_ROWS, stop):
@@ -535,17 +522,8 @@ func _board_rows(track: int, stop: int) -> Array:
 func _update_boards() -> void:
 	for i in rails.size():
 		last_board_rows[i] = _board_rows(i, rails[i].main_stop)
-	for b in boards:
-		var lbl: Label3D = b["label"]
-		if not is_instance_valid(lbl):
-			continue
-		var tk := int(b["track"])
-		var lines := PackedStringArray()
-		for r in (last_board_rows[tk] if int(b["stop"]) == rails[tk].main_stop else _board_rows(tk, int(b["stop"]))):
-			lines.append("%s %s %s" % [(r[0] as String).rpad(2), (r[1] as String).rpad(11), minutes_label(float(r[2]))])
-		if lines.is_empty():
-			lines.append("kein Betrieb")
-		lbl.text = "\n".join(lines)
+	var cam := get_viewport().get_camera_3d()
+	board_view.refresh(cam.global_position if cam != null else game.player.global_position, _board_rows, _night_amount())
 
 
 ## Wenden am Kartenrand (Auftrag 56, nur unter der Abblende von `TransitRide`): Der Zug kommt auf dem Gleis zurück, dessen Anfang seinem

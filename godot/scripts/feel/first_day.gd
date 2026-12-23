@@ -254,7 +254,7 @@ func nearest_stop() -> Variant:
 				var s := (float(stop["a"]) + float(stop["b"])) * 0.5
 				var d: Vector3 = rail.dir_at(s)
 				# auf den Bahnsteig, neben das Wartehäuschen in der Mitte
-				var p: Vector3 = rail.pos_at(s) + Vector3(-d.z, 0.0, d.x) * float(stop["side"]) * 2.5 + d.normalized() * 11.0 + Vector3(0, 0.28, 0)
+				var p: Vector3 = rail.pos_at(s) + Vector3(-d.z, 0.0, d.x) * float(stop["side"]) * 2.5 + d.normalized() * 11.0 + Vector3(0, 0.60, 0)
 				if best == null or here.distance_to(p) < here.distance_to(best):
 					best = p
 		return best)

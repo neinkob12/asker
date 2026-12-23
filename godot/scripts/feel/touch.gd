@@ -20,7 +20,7 @@ const RADII := {"klingel": 0.3, "papierkorb": 0.55, "tonne": 0.68, "hydrant": 0.
 const BODY_BUTTON_KEY := KEY_U
 const RADIO_SOUNDS := ["radio_beat", "radio_talk", "radio_classic"]
 
-const STOP_TOP := 0.28                    # Oberkante der Bahnsteige (tools/stops.py, PLATFORM_TOP)
+const STOP_TOP := 0.60                    # Oberkante der Bahnsteige (tools/stops.py, PLATFORM_TOP)
 
 var sys: Node
 var game: Node
