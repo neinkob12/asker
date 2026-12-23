@@ -73,6 +73,8 @@ var load_guard_hit := Callable()
 var aiming := false           # rechte Maustaste mit gezogener Waffe
 var aim_fov := 62.0           # Blickwinkel beim Zielen (setzt die Waffe)
 var ride: Object = null       # Auftrag 56: `TransitRide`, solange der Spieler in Bahn oder Bus mitfährt
+var climb: Object = null           # Haken des Systems `climb`: entscheidet bei der Leertaste zuerst und führt den Spieler, solange `climbing` gilt
+var climbing := false
 var sit_drop := 0.0           # so viel tiefer liegen die Augen im Sitzen (setzt `TransitRide`)
 var recoil_off := 0.0         # Kamerasprung nach oben, fällt von selbst zurück
 
@@ -137,7 +139,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func can_act() -> bool:
-	return active and input_enabled and not GameState.down and standing_up <= 0.0
+	return active and input_enabled and not GameState.down and standing_up <= 0.0 and not climbing
 
 
 func _physics_process(delta: float) -> void:
@@ -156,13 +158,15 @@ func _physics_process(delta: float) -> void:
 	speed *= load_speed
 	if GameState.dizzy_left > 0.0:
 		speed *= Balance.DIZZY_SPEED
-	if ride != null:
+	if climb != null and climb.step(delta, wish):
+		pass                                             # klettert (System `climb`): Es setzt Füße, Augen und Hände selbst
+	elif ride != null:
 		ride.move(self, delta, wish, speed, acting)      # Auftrag 56: an Bord von Bahn oder Bus rechnet `TransitRide` im Gang des Wagens
 	else:
 		_walk(delta, wish, speed, acting)
-	var grounded := is_on_floor() if ride == null else bool(ride.grounded())
+	var grounded := false if climbing else is_on_floor() if ride == null else bool(ride.grounded())
 	if grounded and not was_on_floor:
-		landing_vel = clampf(last_fall_speed * 0.45, -4.5, 0.0)
+		landing_vel = minf(landing_vel, clampf(last_fall_speed * 0.45, -4.5, 0.0))      # nach dem Klettern federt `ClimbSystem` schon
 		FallDamage.landed(self, last_fall_speed)         # Auftrag 55: Sturzschaden ab 3 m Fallhöhe
 		if last_fall_speed < -3.0:
 			Sfx.play("land", clampf((last_fall_speed + 3.0) * 0.8, -6.0, 0.0))
@@ -196,7 +200,7 @@ func _physics_process(delta: float) -> void:
 	var bobv := sin(bob_t) * 0.028 * clampf(moving / SPRINT_SPEED, 0, 1)
 	if hands.motion != null:
 		bobv = 0.0                     # der Gang der Kamera kommt aus `HandMotion` (über `hands.cam_pos`)
-	head.position.y = eye - sit_drop * (1.0 - down_t) + landing_dip + (bobv if down_t < 0.1 else 0.0)
+	head.position.y = eye - (climb.eye_drop() if climbing else 0.0) - sit_drop * (1.0 - down_t) + landing_dip + (bobv if down_t < 0.1 else 0.0)
 	camera.rotation.z = lerpf(0.0, deg_to_rad(68.0), smoothstep(0.0, 1.0, down_t)) + sway
 	if hands.motion != null:
 		damage_shake = 0.0             # Treffer stoßen den Kopf vom Angreifer weg (`take_damage`)
@@ -224,6 +228,8 @@ func _physics_process(delta: float) -> void:
 	# Der Körper geht mit in Schlag, Treffer und Ausweichen (Auftrag 56): die Hände rechnen das, hier kommt es auf die Kamera
 	camera.rotation += hands.cam_rot * (PI / 180.0)
 	camera.position = hands.cam_pos
+	if climb != null:
+		climb.after_camera(camera)
 	_update_focus()
 	if global_position.y < minf(-15.0, WorldDepth.fall_limit(global_position) - 1.0):         # U-Bahn liegt tiefer (Auftrag 62)
 		global_position = Vector3(0, 2, 0)
