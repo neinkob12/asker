@@ -21,6 +21,9 @@ const VARIANTS := {
 	"cash": ["handleCoins", "handleCoins2"],
 	"buy": ["handleCoins2"],
 	"alert": ["alert"],
+	"hand_metal": ["climb/hand_metal_0", "climb/hand_metal_1", "climb/hand_metal_2"],
+	"hand_stone": ["climb/hand_stone_0", "climb/hand_stone_1", "climb/hand_stone_2"],
+	"effort": ["climb/effort_0", "climb/effort_1", "climb/effort_2"],
 	"click": ["click"],
 	"deny": ["deny"],
 }
@@ -29,6 +32,7 @@ const TUNING := {
 	"punch": [0.0, 0.07, 1.5], "hit": [0.0, 0.06, 1.5], "whoosh": [-4.0, 0.10, 2.0], "block": [-2.0, 0.06, 1.5],
 	"land": [-3.0, 0.05, 1.5], "thud": [-4.0, 0.06, 1.5], "cloth": [-6.0, 0.08, 2.0], "cash": [-2.0, 0.03, 1.0],
 	"buy": [-2.0, 0.03, 1.0], "alert": [0.0, 0.0, 0.0], "click": [0.0, 0.03, 1.0], "deny": [0.0, 0.0, 0.0],
+	"hand_metal": [-2.0, 0.07, 1.5], "hand_stone": [-2.0, 0.07, 1.5], "effort": [-6.0, 0.05, 1.5],
 }
 const CELL := 1.0                 # Raster für die Untergrundsuche in Metern
 const NPC_STEP_RANGE := 16.0      # weiter weg hört man Passanten nicht
