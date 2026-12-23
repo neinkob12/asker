@@ -31,7 +31,7 @@ func _init(v: Vehicle) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 
 
 static func material() -> ShaderMaterial:
@@ -246,7 +246,7 @@ func _engine(b: Array, size: Vector3) -> void:
 
 func _finish() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 
 

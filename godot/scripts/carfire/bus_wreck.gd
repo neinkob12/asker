@@ -24,7 +24,7 @@ func _init(mesh: Mesh, hl: float, hw: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 
 
 func _part(c: Vector3) -> String:
@@ -153,7 +153,7 @@ func _ribs(b: Array) -> void:
 ## Tauscht das Netz des Busses gegen Gerippe und lose Bleche.
 func strip(mi: MeshInstance3D, paint: Color) -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolWait.done(_task)
 		_task = -1
 	for kind: String in _out:
 		var mesh := ArrayMesh.new()
