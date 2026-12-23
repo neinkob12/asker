@@ -41,7 +41,7 @@ static func _arm_w0(z: float) -> float:
 			var p0: Array = prof[k]
 			var p1: Array = prof[k + 1]
 			if z <= float(p1[0]):
-				return lerpf(float(p0[1]), float(p1[1]), clampf((z - float(p0[0])) / (float(p1[0]) - float(p0[0])), 0.0, 1.0)) + 0.002
+				return lerpf(float(p0[1]), float(p1[1]), clampf((z - float(p0[0])) / (float(p1[0]) - float(p0[0])), 0.0, 1.0)) + (0.0045 if HandStyle.flag("tailored") else 0.002)
 		return float((prof[prof.size() - 1] as Array)[1]) + 0.002
 	for i in FOREARM_W.size() - 1:
 		var a: Array = FOREARM_W[i]
@@ -71,9 +71,15 @@ static var _asset := {}
 
 
 static func asset() -> Dictionary:
-	if _asset.is_empty():
-		_asset = JSON.parse_string(FileAccess.get_file_as_string("res://data/hand_arm.json"))
-	return _asset
+	var file := HandStyle.text("file", "hand_arm")
+	if not _asset.has(file):
+		_asset[file] = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % file))
+	return _asset[file]
+
+
+## Halbe Dicke der Glieder einer Kette, wenn das Modell eigene Maße mitbringt, sonst leer (dann gelten `HandGrip.FINGER_R`).
+static func asset_radii(c: int) -> Array:
+	return (asset()["radii"] as Array)[c] if HandStyle.flag("asset") and asset().has("radii") else []
 
 
 ## Punkt `k` (0 bis 2 Gelenke, 3 Spitze) der Kette `c` (0 bis 3 Finger, 4 Daumen) im Raum der Hand, für die linke Hand gespiegelt.
@@ -109,6 +115,8 @@ static func finger_len(i: int) -> Array:
 
 
 static func finger_r(i: int) -> float:
+	if not asset_radii(i).is_empty():
+		return float(asset_radii(i)[0])
 	return float(FINGER_R[i]) * (1.45 if HandStyle.flag("asset") else HandStyle.f("thick"))
 
 
@@ -273,6 +281,7 @@ static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 	var ns: Array = d["n"]
 	var bs: Array = d["b"]
 	var ws: Array = d["w"]
+	var cs: Array = d.get("c", [])                 # feinere Hände: Abdunklung in Falten und Nagelmaske
 	for k in vs.size():
 		var v: Array = vs[k]
 		var n: Array = ns[k]
@@ -292,7 +301,7 @@ static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 		while b.size() < 4:
 			b.append(0)
 			w.append(0.0)
-		_push_skin(out, Vector3(float(v[0]) * sx, float(v[1]), float(v[2])), Vector3(float(n[0]) * sx, float(n[1]), float(n[2])), Color(1, 1, 1, 0), b, w)
+		_push_skin(out, Vector3(float(v[0]) * sx, float(v[1]), float(v[2])), Vector3(float(n[0]) * sx, float(n[1]), float(n[2])), _asset_color(cs, k, n), b, w)
 	var idx: Array = d["i"]
 	for t in range(0, idx.size(), 3):
 		out["i"].append(int(idx[t]))
@@ -310,6 +319,15 @@ static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	m.custom_aabb = AABB(Vector3(-0.16, -0.16, -0.34), Vector3(0.32, 0.32, 0.82))
 	return m
+
+
+static func _asset_color(cs: Array, k: int, n: Array) -> Color:
+	if cs.is_empty():
+		return Color(1, 1, 1, 0)
+	var c: Array = cs[k]
+	var s := float(c[0])
+	var inner := clampf(-float(n[1]), 0.0, 1.0)        # Innenseite etwas rosiger, Falten rötlich statt grau
+	return Color(s, s * lerpf(1.0, 0.95, maxf(inner, (1.0 - s) * 2.0)), s * lerpf(1.0, 0.92, maxf(inner, (1.0 - s) * 2.0)), float(c[1]))
 
 
 static func finger_origin(i: int, sx: float) -> Vector3:
@@ -483,6 +501,8 @@ static func forearm(tattoo := false) -> ArrayMesh:
 ## Ärmel (ohne Cache: hängt von der Farbe ab). `kind` "jacket" oder "hoodie"; `z0` Beginn (Handgelenkseite, 0.04 = lang,
 ## größere Werte = hochgekrempelt). Enthält Saum, Falten und die Kuppe am Ellbogen.
 static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) -> ArrayMesh:
+	if HandStyle.flag("tailored"):
+		return _sleeve_folds(kind, sleeve_col, cuff_col, z0)
 	var hoodie := kind == "hoodie"
 	var clear := (0.0155 if hoodie else 0.0105) * HandStyle.f("arm")
 	var secs: Array = []
@@ -538,15 +558,94 @@ static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) 
 	return kit.to_mesh()
 
 
+## Ärmel mit echten Falten (Auftrag 66): Der Stoff liegt am Bündchen an, staut sich davor in schrägen Wülsten, läuft in der Mitte fast
+## glatt und knautscht in der Armbeuge wieder. Die Falten sind Form, nicht nur Farbe; jede liegt nur halb um den Arm.
+static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) -> ArrayMesh:
+	var hoodie := kind == "hoodie"
+	var clear := 0.0125 if hoodie else 0.0085
+	var segs := HandStyle.i("asegs")
+	var folds: Array = []                              # {z, a (Mitte am Umfang), tilt, h, w}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6607
+	for k in 7:
+		folds.append({"z": z0 + 0.05 + 0.0185 * k, "a": 2.4 * k + 0.6, "tilt": rng.randf_range(-0.016, 0.016), "h": (0.0062 if hoodie else 0.005) * (1.0 - 0.1 * k), "w": 0.0085})
+	for k in 6:
+		folds.append({"z": 0.235 + 0.021 * k, "a": 2.6 * k + 1.9, "tilt": rng.randf_range(-0.02, 0.02), "h": 0.0032 + 0.0006 * k, "w": 0.0105})
+	var zs: Array = []
+	var cuff := 0.036 if hoodie else 0.03
+	for q in [[-0.004, -0.9], [0.0, 0.35], [0.003, 0.62], [cuff - 0.003, 0.72], [cuff, 0.5], [cuff + 0.004, 0.85]]:
+		zs.append([z0 + float(q[0]), float(q[1])])
+	var z := z0 + cuff + 0.011
+	while z < 0.352:
+		zs.append([z, 1.0])
+		z += 0.0085 if segs > 16 else 0.013
+	zs.append([0.36, 1.0])
+	zs.append([0.38, 0.9])
+	var vs: Array = []
+	var hs: Array = []
+	for q in zs:
+		var row: Array = []
+		var hrow: Array = []
+		var zf := float(q[0])
+		var body := zf > z0 + cuff + 0.002
+		for j in segs:
+			var a := TAU * j / segs
+			var h := 0.0
+			if body:
+				for f: Dictionary in folds:
+					var da := wrapf(a - float(f["a"]), -PI, PI)
+					var around := maxf(cos(da * 0.62), 0.0) if absf(da) < 2.4 else 0.0
+					var dz := (zf - float(f["z"]) - float(f["tilt"]) * sin(da)) / float(f["w"])
+					h += float(f["h"]) * around * (exp(-dz * dz) - 0.45 * exp(-pow(dz - 1.35, 2.0)))
+			var hang := 0.0035 * smoothstep(0.1, 0.24, zf) * maxf(-sin(a), 0.0)       # unten hängt der Stoff etwas
+			var r := _arm_w(minf(zf, 0.375)) + clear * float(q[1]) + h + hang
+			# leicht flach wie der Unterarm selbst
+			row.append(Vector3(cos(a) * r, sin(a) * r * 0.86, zf))
+			hrow.append(h)
+		vs.append(row)
+		hs.append(hrow)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in zs.size():
+		var zf := float(zs[r][0])
+		var in_cuff := zf < z0 + cuff - 0.001
+		for j in segs:
+			var c := cuff_col if in_cuff else sleeve_col
+			var s := 1.0
+			if in_cuff:
+				s = 0.9 if j % 2 == 0 else 1.0                          # Rippen
+			else:
+				s = clampf(0.9 + float(hs[r][j]) * 34.0, 0.62, 1.06)     # Täler dunkler
+				if zf < z0 + cuff + 0.006:
+					s = 0.68                                          # Schatten in der Naht
+				elif j == int(segs * 0.75):
+					s *= 0.84                                         # Naht unten am Arm
+			st.set_color(Color(c.r * s, c.g * s, c.b * s, 1.0))
+			st.add_vertex(vs[r][j])
+	for r in zs.size() - 1:
+		for j in segs:
+			var a0 := r * segs + j
+			var a1 := r * segs + (j + 1) % segs
+			for q in [a0, a0 + segs, a1, a1, a0 + segs, a1 + segs]:
+				st.add_index(q)
+	st.generate_normals()
+	return st.commit()
+
+
+## Höhe zu Breite des Handgelenks: die Hände nach echter Anatomie sind dort runder.
+static func _wrist_flat() -> float:
+	return 0.82 if HandStyle.text("file", "") in ["hand_natur", "hand_kante"] else 0.6
+
+
 ## Uhr am Handgelenk (Band, Gehäuse, Zifferblatt mit Leuchtzeichen); Ursprung wie die Hand, Band bei z = 0.03.
 static func watch(strap: Color, case_col: Color) -> ArrayMesh:
 	var kit := ModelKit.new()
 	var secs: Array = []
 	for z in [0.0175, 0.019, 0.046, 0.0475]:
 		var w := _arm_w(float(z)) + (0.0008 if (float(z) < 0.018 or float(z) > 0.047) else 0.0022)
-		secs.append(_sec(float(z), w, 0.6, 0.6, 2.3))
+		secs.append(_sec(float(z), w, _wrist_flat(), _wrist_flat(), 2.3))
 	kit.tube(secs, 14, func(_p: Vector3, _n: Vector3) -> Color: return strap)
-	var top := _arm_w(0.03) * 0.6 + 0.0022
+	var top := _arm_w(0.03) * _wrist_flat() + 0.0022
 	kit.box(Vector3(0, top + 0.0032, 0.0325), Vector3(0.034, 0.0075, 0.036), case_col, 0.0022)
 	kit.cyl(Vector3(0, top + 0.0073, 0.0325), 1, 0.0138, 0.0016, Color(0.05, 0.06, 0.08, ModelKit.POLY), 14)
 	kit.box(Vector3(0.0, top + 0.0083, 0.0325), Vector3(0.0016, 0.0008, 0.011), Color(0.8, 0.85, 0.8, ModelKit.POLY), 0.0)     # Zeiger

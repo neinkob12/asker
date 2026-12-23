@@ -402,13 +402,12 @@ func pay(amount: float) -> bool:
 
 
 func smoke() -> bool:
-	if cigs <= 0 or not game.player.can_act() or game.menus.is_open() or game.busy_scene or game.player_mode() != "" or game.player.weapon_drawn or game.player.hands.is_busy():
+	if cigs <= 0 or not game.player.can_act() or game.menus.is_open() or game.busy_scene or game.player_mode() != "" or game.player.weapon_drawn or game.player.hands.is_busy() or game.player.hands.smoke.active():
 		if cigs <= 0 and game.player_mode() == "" and not game.menus.is_open():
 			game.hud.toast("Keine Kippen. Die gibt es am Automaten.", "info")
 		return false
 	cigs -= 1
-	sys.sound_here("lighter")
-	game.player.hands.start_joint(3.2)
+	game.player.hands.start_smoke("stand", false)          # Auftrag 66: Feuerzeug, Zug und Ausatmen kommen von dort
 	if sys.stars() == 0:
 		GameState.set_attention(maxf(GameState.attention - FeelBalance.CIG_CALM, 0.0))
 	sys.used("kippe")

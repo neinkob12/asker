@@ -199,7 +199,7 @@ static func _at(keys: Array, t: float) -> Array:
 
 ## Der Spieler hat etwas benutzt: Eine freie Hand greift kurz danach. Läuft nebenher und wartet auf nichts.
 func reach() -> void:
-	if hands.is_busy() or hands.punch_t >= 0.0 or hands.swing_t >= 0.0 or hands.blocking or hands.reload_progress >= 0.0 or hands.carry_key != "":
+	if hands.is_busy() or hands.smoke.active() or hands.punch_t >= 0.0 or hands.swing_t >= 0.0 or hands.blocking or hands.reload_progress >= 0.0 or hands.carry_key != "":
 		return
 	if hands.gun_drawn and not (hands._one_handed() or hands.weapon_hold == "pistol") or hands.aim_amount > 0.1:
 		return

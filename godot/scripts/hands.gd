@@ -70,6 +70,8 @@ var bob := 0.0
 var prop_cash: Node3D
 var prop_goods: Node3D
 var prop_joint: Node3D
+var prop_lighter: Node3D             # Feuerzeug in der linken Hand (Auftrag 66)
+var joint_body: Node3D               # Papier und Glut: Ursprung am Mundstück, wird beim Rauchen kürzer
 var prop_phone: Node3D
 var joint_glow: MeshInstance3D
 var punched_at := 0.0        # Zeit des Treffers im Schlag (0..1), für den Spieler
@@ -152,6 +154,8 @@ var _shock_v := Vector3.ZERO
 var _cam_v := Vector3.ZERO
 var _cam_shock := Vector3.ZERO
 var _cam_shock_v := Vector3.ZERO
+var stab := HandStab.new(self)       # Auftrag 66: Stechen und Werfen mit dem Messer
+var smoke := HandSmoke.new(self)     # Auftrag 66: Joint oder Kippe rauchen
 var _cam_follow := Vector3.ZERO
 var _cam_p := Vector3.ZERO
 var _cam_pv := Vector3.ZERO
@@ -169,7 +173,7 @@ var free_view := false               # Bildskripte stellen Maßstab und Drehung 
 var sway_rot := Vector3.ZERO         # Nachlaufen der Hände beim Umsehen (Grad)
 var _sway_v := Vector3.ZERO
 ## Griffe einer Waffe in `HandsBalance.WEAPONS`: Schlüssel, Hand
-const GRIP_KEYS := [["r", 1], ["l", 0], ["l_reload", 0], ["l_mag", 0], ["l_rack", 0], ["l_open", 0], ["l_eject", 0], ["l_load", 0], ["l_shell", 0]]
+const GRIP_KEYS := [["r", 1], ["r_stab", 1], ["l", 0], ["l_reload", 0], ["l_mag", 0], ["l_rack", 0], ["l_open", 0], ["l_eject", 0], ["l_load", 0], ["l_shell", 0]]
 const CYL_HOME := Vector3(0, 0.0725, -0.07)      # Trommel im Rahmen (Raum der Waffe)
 const GRAB_SEEN := 0.45              # Anteil des Griffs in die Tasche, ab dem das neue Ding in der Hand zu sehen ist
 var motion: HandMotion               # neue Bewegung (Auftrag 59, `--anim=neu`), null = wie bisher
@@ -179,6 +183,9 @@ var _look_rate := Vector2.ZERO       # Drehrate der Kamera (rad/s: Nicken, Giere
 
 func _ready() -> void:
 	add_to_group(ItemLook.GROUP)
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			stop_smoke())                  # Auto, Bahnsitz …: Hände weg, Joint weg
 	_rng.seed = HandsBalance.SHELL_SEED
 	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
@@ -257,7 +264,7 @@ func warm_grips() -> void:
 	_wp = keep_wp
 	_marks = keep_marks
 	for key in prop_shapes.keys():
-		_grip_of(String(key), 1)
+		_grip_of(String(key), int(grip_data(String(key)).get("hand", 1)))
 	GripStore.save()
 
 
@@ -337,6 +344,13 @@ func _fade(m: ShaderMaterial) -> void:
 		m.set_shader_parameter("fade_far", HandsBalance.FADE_FAR)
 
 
+## Beim Rauchen ist die Hand am Mund: Dort soll sie zu sehen sein und nicht ausdünnen (nur Haut, der Ärmel bleibt beim Alten).
+func show_close(on: bool) -> void:
+	if _skin_material != null and HandsBalance.NEAR_FADE:
+		_skin_material.set_shader_parameter("fade_near", 0.06 if on else HandsBalance.FADE_NEAR)
+		_skin_material.set_shader_parameter("fade_far", 0.066 if on else HandsBalance.FADE_FAR)
+
+
 func _skin_mat() -> ShaderMaterial:
 	if _skin_material == null:
 		var m := ShaderMaterial.new()
@@ -349,7 +363,7 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("flat_shade", 1.0 if HandStyle.flag("flat") else 0.0)
 		m.set_shader_parameter("toon", HandStyle.f("toon"))
 		m.set_shader_parameter("gloss", HandStyle.f("gloss"))
-		m.set_shader_parameter("facet", 1.0 if HandStyle.flag("asset") else 0.0)
+		m.set_shader_parameter("facet", (1.0 if HandStyle.flag("flat") else 0.35) if HandStyle.flag("asset") else 0.0)
 		_fade(m)
 		_skin_material = m
 	return _skin_material
@@ -473,12 +487,11 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		ring.position = Vector3(0, 0, -float(HandMesh.finger_len(2)[0]) * 0.46)
 	if side == 0 and bool(look.get("watch", true)) and HandsBalance.SHOW_WATCH:
 		_mi(fore, HandMesh.watch(Color(0.07, 0.07, 0.08, ModelKit.POLY), Color(0.55, 0.56, 0.58, ModelKit.METAL)), _gun_mat(), "Watch")
-	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET:
+	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET and not HandStyle.flag("tailored"):
 		_mi(fore, HandMesh.bracelet(Color(0.55, 0.12, 0.1, ModelKit.POLY), Color(0.88, 0.84, 0.7, ModelKit.POLY)), _gun_mat(), "Bracelet")
 	if side == 1:
 		# Requisiten der rechten Hand: Geldscheine, Tütchen, Joint, Handy; dazu der Halter für die Waffe. Jedes Requisit liegt so in
 		# der Hand, wie sein Griff es sagt (`HandsBalance.GRIPS`), und merkt sich seine Formen für den Griff-Rechner.
-		prop_shapes.clear()
 		# Geldscheine: gefaltetes Bündel, hochkant (X quer, Y hoch, Z dick), eine Banderole
 		prop_cash = _prop("cash")
 		_box(prop_cash, Vector3(0.066, 0.124, 0.011), Vector3.ZERO, Color(0.42, 0.55, 0.38))
@@ -498,14 +511,21 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		arm.add_child(prop_goods)
 		# Joint: Länge entlang Z, das Mundstück bei +Z, die Glut bei −Z
 		prop_joint = _prop("joint")
-		var paper := _cyl(prop_joint, 0.0052, 0.0072, 0.092, Vector3.ZERO, Color(0.92, 0.9, 0.84), 6)
+		joint_body = Node3D.new()
+		joint_body.position.z = HandSmoke.HALF
+		prop_joint.add_child(joint_body)
+		var paper := _cyl(joint_body, 0.0052, 0.0072, 0.092, Vector3(0, 0, -HandSmoke.HALF), Color(0.92, 0.9, 0.84), 6)
 		if ItemLook.on:
 			paper.rotation = Vector3.ZERO
 			ItemLook.dress(paper, "joint", true)
-		joint_glow = _cyl(prop_joint, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05), Color(1.0, 0.5, 0.15), 6)
+			var pm := (paper.material_override as ShaderMaterial).duplicate() as ShaderMaterial      # so nah am Auge wäre das helle Papier überstrahlt
+			pm.set_shader_parameter("lift", 0.03)
+			pm.set_shader_parameter("daempfen", 0.5)
+			paper.material_override = pm
+		joint_glow = _cyl(joint_body, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05 - HandSmoke.HALF), Color(1.0, 0.5, 0.15), 6)
 		if ItemLook.on:                              # Glut an der Spitze statt eines Rings davor
-			joint_glow.position.z = -0.0425
-			joint_glow.scale = Vector3(0.93, 0.6, 0.93)
+			joint_glow.position.z = -0.0425 - HandSmoke.HALF
+			joint_glow.scale = Vector3(1.03, 1.0, 1.03)
 		prop_shapes["joint"] = [{"k": "rod", "a": Vector3(0, 0, -0.054), "b": Vector3(0, 0, 0.046), "ra": 0.0072, "rb": 0.0052}]
 		arm.add_child(prop_joint)
 		if HandsBalance.SHOW_PHONE:
@@ -514,7 +534,23 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		weapon_mount = Node3D.new()
 		weapon_mount.name = "WeaponMount"
 		arm.add_child(weapon_mount)
+	else:
+		prop_shapes.clear()                      # die Linke wird zuerst gebaut
+		prop_lighter = _build_lighter()
+		arm.add_child(prop_lighter)
 	return arm
+
+
+## Feuerzeug (Auftrag 66): Körper, Metallkappe, Rad und Drücker; oben ist +Y, dort steht die Flamme.
+func _build_lighter() -> Node3D:
+	var n := _prop("lighter")
+	_box(n, Vector3(0.023, 0.058, 0.011), Vector3.ZERO, Color(0.12, 0.42, 0.43))
+	_box(n, Vector3(0.021, 0.011, 0.0112), Vector3(0, 0.0345, 0), Color(0.72, 0.72, 0.74))
+	var wheel := _cyl(n, 0.0042, 0.0042, 0.007, Vector3(0.0, 0.0405, 0.003), Color(0.34, 0.34, 0.36), 8)
+	wheel.rotation = Vector3(0, 0, PI * 0.5)
+	_box(n, Vector3(0.009, 0.004, 0.0085), Vector3(-0.0085, 0.0395, 0.001), Color(0.75, 0.2, 0.13))
+	prop_shapes["lighter"] = [{"k": "box", "xf": Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0)), "h": Vector3(0.0115, 0.034, 0.0056)}]
+	return n
 
 
 ## Leerer Knoten für ein Requisit der rechten Hand, schon an seinem Platz in der Hand (aus dem Griff gleichen Namens).
@@ -809,7 +845,7 @@ func grip_shapes(key: String, side: int) -> Array:
 		var to_left := inv * _hand_in_item(rkey, s)
 		for c in 4:
 			var pts := HandGrip.chain_points(skeletons[1], c)
-			var radii: Array = HandGrip.FINGER_R[c]
+			var radii: Array = HandGrip.FINGER_R[c] if HandMesh.asset_radii(c).is_empty() else HandMesh.asset_radii(c)
 			for l in 3:
 				shapes.append(HandGrip.rod(to_left * pts[l], to_left * pts[l + 1], float(radii[l])))
 	return shapes
@@ -818,6 +854,7 @@ func grip_shapes(key: String, side: int) -> Array:
 ## Alles, was die rechte Hand sonst noch hält, weglegen (Handy, Joint, Ware, Geld): Wer etwas Neues in die Hand nimmt, lässt das
 ## Alte nicht sichtbar zurück (sonst blieb z. B. der Joint nach dem Ziehen einer Waffe für immer im Bild).
 func _clear_props() -> void:
+	smoke.stop()
 	phone_hold = false
 	phone_left = 0.0
 	handover_left = 0.0
@@ -835,6 +872,7 @@ func _clear_props() -> void:
 ## macht einen schweren Schlag wuchtiger, `depth` ist die Tiefe des Ziels vor der Kamera (m, 0 = aus den Daten). Gibt die Dauer
 ## zurück (0 = geht gerade nicht). Das Signal `strike_contact` kommt genau im Trefferbild.
 func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
+	stop_smoke()                          # wer zuschlägt, lässt den Joint fallen
 	if mode == Mode.PHONE:
 		stop_phone()                      # wer zuschlägt, steckt das Handy weg
 	if motion != null:
@@ -998,6 +1036,8 @@ func _remove_weapon() -> void:
 	_parts.clear()
 	_marks.clear()
 	_wp = {}
+	stab.cancel()
+	stab.gone = false
 	var cut_swing := swing_t >= 0.0
 	var cut_kind := swing_kind
 	weapon_id = ""
@@ -1222,6 +1262,9 @@ func set_reload(progress: float) -> void:
 func swing(_kind := "") -> float:
 	if weapon_id == "" or weapon_hold == "pistol" or weapon_hold == "two_hand" or (swing_t >= 0.0 and swing_t < HandsBalance.SWING_AGAIN):
 		return 0.0
+	if stab.throw_t >= 0.0:
+		return 0.0
+	stab.t = -1.0
 	if swing_t >= 0.0:
 		_cancel_swing()                   # der Nachschwung ist fast vorbei: Der nächste Hieb setzt dort an
 	# die Bewegung gehört zur Waffe in der Hand: eine andere `kind` ändert daran nichts, das Signal meldet die wirkliche Art
@@ -1235,8 +1278,7 @@ func swing(_kind := "") -> float:
 	_swing_emit = false
 	_stop_left = 0.0
 	# Der Hieb beginnt dort, wo die Waffe gerade im Bild ist (Ruhe, halb ausgeholt, noch im Nachschwung)
-	var hand := Transform3D(_arm_basis(cur_r[1]), cur_p[1])
-	_swing_from = hand * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+	_swing_from = weapon_now()
 	if motion != null:
 		motion.swing_start(k)
 	return float((HandsBalance.SWING_TIMES as Dictionary)[k])
@@ -1306,6 +1348,27 @@ func start_joint(duration: float) -> void:
 		motion.daily.start("joint", duration)
 
 
+## Rauchen mit allem Drum und Dran (Auftrag 66): `which` "stand" oder "down" (am Boden, kürzer), `haze` mit Wirkung im Bild. Gibt die Dauer
+## zurück (0 = geht nicht). Die Hände gelten dabei als frei (`is_busy` ist falsch): Alles andere bricht es ab.
+func start_smoke(which := "stand", haze := true) -> float:
+	if arms.size() < 2 or prop_joint == null or prop_lighter == null:
+		return 0.0
+	_clear_props()
+	punch_t = -1.0
+	mode = Mode.JOINT
+	joint_left = smoke.start(which, haze)
+	return joint_left
+
+
+func stop_smoke() -> void:
+	if not smoke.active():
+		return
+	smoke.stop()
+	joint_left = 0.0
+	if mode == Mode.JOINT:
+		mode = Mode.REST
+
+
 ## Handy in die offene Hand nehmen (nur ohne Waffe). `duration` 0 = bleibt, bis `stop_phone` kommt. Gibt zurück, ob es geklappt hat.
 func start_phone(duration := 0.0) -> bool:
 	if not HandsBalance.SHOW_PHONE or prop_phone == null or gun_drawn or _holstering or is_busy():
@@ -1340,6 +1403,7 @@ func stop_phone() -> void:
 func start_carry(key: String, node: Node3D, raw: Array, grips: Dictionary, held := {}, frame := Callable()) -> bool:
 	if arms.size() < 2 or is_busy():
 		return false
+	stop_smoke()
 	stop_carry()
 	carry_key = key
 	carry_two = grips.has("l")
@@ -1393,6 +1457,7 @@ func stop_carry() -> void:
 func pin(i: int, pose: Dictionary, w: float, leaving := false) -> void:
 	if arms.size() < 2:
 		return
+	stop_smoke()
 	if pins[i] == null:
 		pins[i] = {"from": {"p": cur_p[i], "r": cur_r[i], "j": (cur_j[i] as PackedFloat32Array).duplicate(), "e": cur_e[i], "el": cur_el[i], "ik": cur_ik[i]}}
 		punch_t = -1.0
@@ -1560,7 +1625,7 @@ func _set_fist(id: String) -> void:
 
 
 func is_busy() -> bool:
-	return mode == Mode.HANDOVER or mode == Mode.JOINT or mode == Mode.PHONE
+	return mode == Mode.HANDOVER or (mode == Mode.JOINT and not smoke.active()) or mode == Mode.PHONE
 
 
 func update_motion(delta: float, move_speed: float, bob_phase: float, block_held: bool) -> void:
@@ -1575,6 +1640,11 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 	walk_amount = lerpf(walk_amount, clampf(move_speed / 7.0, 0.0, 1.0), clampf(delta * 6.0, 0.0, 1.0))
 	bob = bob_phase
 	blocking = block_held
+	if smoke.active():
+		if blocking or mode != Mode.JOINT:
+			stop_smoke()
+		else:
+			smoke.step(delta)
 	if mode == Mode.HANDOVER:
 		handover_left -= delta
 		if handover_left <= 0.0:
@@ -1588,6 +1658,7 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		if joint_left <= 0.0:
 			mode = Mode.REST
 			prop_joint.visible = false
+			smoke.stop()
 			if motion != null:
 				motion.daily.leave()
 	elif mode == Mode.PHONE:
@@ -1792,6 +1863,7 @@ func _swing_hit_at() -> float:
 
 
 func _step_swing(delta: float) -> void:
+	stab.step(delta)
 	if swing_t < 0.0:
 		return
 	if _stop_left > 0.0:
@@ -1968,13 +2040,37 @@ static func _key_pose(keys: Array, t: float) -> Dictionary:
 ## Lage der Waffe im Raum der rechten Hand: Kehrwert des Griffs (`HandsBalance.GRIPS`), dazu der Maßstab der Waffe.
 func _mount_xf() -> Transform3D:
 	var s := float(_wp.get("scale", 1.0))
-	var inv := _hand_in_item(String(_wp.get("r", "")), s).affine_inverse()
+	var inv := _hold_r().affine_inverse()
 	return Transform3D(inv.basis.scaled(Vector3.ONE * s), inv.origin)
 
 
 ## Lage der Waffe im Raum der Hände (ohne Maßstab), von der Waffe aus gedacht: Hüfte oder Visier, Rückstoß, Nachladen, Hieb,
 ## Ziehen und Wandschutz. Die Hände ergeben sich daraus über ihre Griffe (`_weapon_pose`).
 func _weapon_frame() -> Transform3D:
+	var w := _weapon_base()
+	return stab.frame(w) if stab.active() or stab.raise > 0.0 else w
+
+
+## Wo die Waffe gerade gezeichnet ist (Raum der Hände, ohne Maßstab): von hier setzt die nächste Bewegung an.
+func weapon_now() -> Transform3D:
+	return Transform3D(_arm_basis(cur_r[1]), cur_p[1]) * _hold_r().affine_inverse()
+
+
+## Rechte Hand im Raum der Waffe. Beim Stich dreht sich das Messer in der Hand nach vorn, bis die Klinge den Unterarm verlängert.
+func _hold_r() -> Transform3D:
+	var s := float(_wp.get("scale", 1.0))
+	var a := _hand_in_item(String(_wp.get("r", "")), s)
+	if stab.sabre <= 0.0 or not _wp.has("r_stab"):
+		return a
+	return HandStab._mix(a, _hand_in_item(String(_wp["r_stab"]), s), stab.sabre)
+
+
+## Spitze der Waffe im Raum der Waffe (m, mit Maßstab).
+func weapon_tip() -> Vector3:
+	return (_marks.get("Muzzle", Vector3(0, 0.268, 0)) as Vector3) * float(_wp.get("scale", 1.0))
+
+
+func _weapon_base() -> Transform3D:
 	var wp := _wp
 	var dr := 1.0 - _draw_cur
 	var eased := dr * dr * (3.0 - 2.0 * dr)
@@ -2064,7 +2160,12 @@ func _weapon_pose(i: int) -> Dictionary:
 	var wp := _wp
 	var w := _weapon_frame()
 	if i == 1:
-		return _hand_at(w, String(wp.get("r", "")), 1)
+		if stab.sabre <= 0.0 and not stab.gone:
+			return _hand_at(w, String(wp.get("r", "")), 1)
+		var h := w * _hold_r()
+		var key := String(wp.get("r_stab" if stab.sabre > 0.5 else "r", ""))
+		var j := _grip_of(key, 1) if not stab.gone else HandGrip.from_curl(PackedFloat32Array([0.32, 0.38, 0.42, 0.46, 0.25]))       # geworfen: Die Hand ist offen
+		return {"p": h.origin, "r": _euler_deg(h.basis), "f": PackedFloat32Array([0.9, 0.9, 0.9, 0.9, 0.6]), "s": 0.0, "j": j, "ik": 1.0, "g": key}
 	# die freie Linke: unter dem Bild, beim Messer als lockere Deckung; sie weicht beim Ziehen und vor der Wand mit
 	var dr := 1.0 - _draw_cur
 	var eased := dr * dr * (3.0 - 2.0 * dr)
@@ -2197,7 +2298,7 @@ func _place(i: int, pose: Dictionary, delta: float) -> void:
 
 
 func _blend(delta: float) -> void:
-	var swinging := swing_t >= 0.0
+	var swinging := swing_t >= 0.0 or stab.active()
 	var armed := mode == Mode.GUN and weapon_id != ""
 	var rate := HandsBalance.BLEND_RATE
 	if mode == Mode.BLOCK:
@@ -2214,6 +2315,11 @@ func _blend(delta: float) -> void:
 		if punch_t >= 0.0 and _strike_on and mode != Mode.GUN and (i == punch_side or both):
 			_strike_hand(i, delta)
 			continue
+		if motion != null and smoke.active():
+			var sp := smoke.pose(i)
+			if not sp.is_empty():
+				_place(i, sp, delta)
+				continue
 		if i == 1 and motion != null and motion.daily.active():
 			_place(1, motion.daily.pose(), delta)
 			continue
@@ -2338,6 +2444,8 @@ func _apply() -> void:
 		HandGrip.pose(skeletons[i], i, a)
 		_solve_arm(i)
 	_apply_weapon_pose()
+	if joint_glow != null:
+		joint_glow.visible = not smoke.active() or smoke.lit          # vor dem Anzünden glimmt nichts
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:
 			_glow_mat = StandardMaterial3D.new()
@@ -2349,6 +2457,10 @@ func _apply() -> void:
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
 		if motion != null:                     # beim Ziehen glimmt er auf
 			_glow_mat.emission_energy_multiplier = lerpf(0.7, 3.4, motion.daily.glow) + sin(sway_t * 11.0) * 0.15
+			if smoke.active():                 # Auftrag 66: tiefes Orange, das beim Zug auflodert, sonst dunkel verascht
+				_glow_mat.albedo_color = Color(0.42, 0.2, 0.12).lerp(Color(1.0, 0.36, 0.06), smoke.glow)
+				_glow_mat.emission = Color(1.0, 0.24, 0.03)
+				_glow_mat.emission_energy_multiplier = lerpf(0.25, 1.7, smoke.glow) + sin(sway_t * 11.0) * 0.08
 
 
 ## Gelenke des Arms `i` im Raum der Hände: [Schulter, Ellbogen, Handgelenk] (Prüf- und Bildskripte).
@@ -2477,7 +2589,7 @@ static func _tube_mesh(thick: float, segs: int) -> ArrayMesh:
 ## Waffe: Lage in der Hand und bewegliche Teile (Schlitten/Verschluss, Hammer, Trommel, Pumpe, Magazin).
 ## Waffe im Raum der Hände, so wie sie gerade in der rechten Hand liegt (ohne Maßstab).
 func _held_xf() -> Transform3D:
-	return Transform3D(arms[1].basis.orthonormalized(), arms[1].position) * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+	return Transform3D(arms[1].basis.orthonormalized(), arms[1].position) * _hold_r().affine_inverse()
 
 
 func _apply_weapon_pose() -> void:
@@ -2485,7 +2597,7 @@ func _apply_weapon_pose() -> void:
 		return
 	var xf := _mount_xf()
 	weapon_mount.transform = xf
-	weapon_node.visible = mode == Mode.GUN and (gun_drawn or _holstering)
+	weapon_node.visible = mode == Mode.GUN and (gun_drawn or _holstering) and not stab.gone
 	if _moves_new():
 		weapon_node.visible = weapon_node.visible and _draw_cur > 0.12       # erst greifen, dann ziehen
 	var back := float(_wp.get("slide_back", 0.0))

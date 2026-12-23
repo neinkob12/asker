@@ -654,6 +654,11 @@ Auftrag 66, Session C „Wheelies und Anfahren“ (23.12.2026, `godot/docs/impac
 Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_player`: `vehicle_hits_player`, `player_crashes`), nie einen eigenen Schubs; der fliegende Körper ist `impact.you`. Strg = Wheelie
 (`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
 (auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
+Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waffen.md` „Messer“, `haende.md` „Vorschläge für neue Arme“): Links sticht das Messer in den Körperteil im Blick (bis 1,6 m, sonst Schnitt), rechts halten und links wirft es, E hebt es auf
+(`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
+Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
+braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 
 ## Architektur in Kürze
 

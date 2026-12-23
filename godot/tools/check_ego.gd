@@ -10,6 +10,7 @@ var hands: Hands
 var cam: Camera3D
 var bob := 0.0
 var jump := 0.0                      # größter Weg einer Hand in einem Bild (m)
+var blocked := false                 # Deckung gehalten
 var turn := 0.0                      # größte Drehung (Grad)
 
 
@@ -26,7 +27,7 @@ func _step(n: int, speed := 0.0) -> void:
 			bob += DT * speed / 1.8 * TAU
 		var p := [hands.arms[0].position, hands.arms[1].position]
 		var q := [hands.arms[0].quaternion, hands.arms[1].quaternion]
-		hands.update_motion(DT, speed, bob, false)
+		hands.update_motion(DT, speed, bob, blocked)
 		for i in 2:
 			jump = maxf(jump, (hands.arms[i].position - (p[i] as Vector3)).length())
 			turn = maxf(turn, rad_to_deg((q[i] as Quaternion).angle_to(hands.arms[i].quaternion)))
@@ -258,6 +259,7 @@ func _initialize() -> void:
 	ok(hands.prop_joint.visible and hands.motion.daily.glow > 0.8, "Joint: glimmt beim Zug")
 	_step(120)
 	ok(not hands.prop_joint.visible, "Joint ist weg")
+	_smoke_all()
 	hands.start_phone()
 	_step(30)
 	hands.punch(1)
@@ -294,3 +296,104 @@ func _initialize() -> void:
 	ok(hands.motion.sane() and hands.arms[1].position.is_finite(), "NaN in einer Feder heilt")
 	print("%d Prüfungen, %d Fehler" % [checks, errors])
 	quit(1 if errors > 0 else 0)
+
+
+## Rauchen (Auftrag 66): Mundstück am Mund, Flamme an der Spitze, Finger am Joint, kein Sprung, Züge, Kürzer-Werden, Abbruch.
+func _smoke_all() -> void:
+	print("== Rauchen")
+	for which: String in ["stand", "down"]:
+		hands.set_weapon("")
+		_step(60)
+		var drags: Array[int] = []
+		var ends: Array[bool] = []
+		var on_drag := func(n: int, _of: int) -> void: drags.append(n)
+		var on_end := func(full: bool) -> void: ends.append(full)
+		hands.smoke.dragged.connect(on_drag)
+		hands.smoke.ended.connect(on_end)
+		_fresh()
+		var len := hands.start_smoke(which)
+		ok(len > 0.0 and not hands.is_busy(), "%s: dauert %.1f s, Hände gelten als frei" % [which, len])
+		var plan: Dictionary = hands.smoke.plan
+		var mouth := 0.0
+		var flame := 0.0
+		var lift := INF
+		var touch := {0: 99, 1: 99}
+		var deep := {0: 0.0, 1: 0.0}
+		var wrist := 0.0
+		var size0 := hands.to_local(hands.smoke.mouthpiece()).distance_to(hands.to_local(hands.smoke.ember()))
+		var size1 := size0
+		var flames := 0
+		for k in int(len / DT) + 3:
+			_step(1)
+			var t := hands.smoke.t
+			if t < 0.0:
+				break
+			for d: Array in plan["drags"]:
+				if t > float(d[0]) + 0.03 and t < float(d[1]) - 0.03:
+					mouth = maxf(mouth, cam.to_local(hands.smoke.mouthpiece()).distance_to(HandSmoke.MOUTH))
+			if hands.smoke.flame > 0.9:
+				flames += 1
+				flame = maxf(flame, hands.smoke._flame_foot().distance_to(hands.smoke.ember()))
+			if t > float(plan["mouth"]) and t < float(plan["flick"]) - 0.25:
+				size1 = hands.to_local(hands.smoke.mouthpiece()).distance_to(hands.to_local(hands.smoke.ember()))
+				lift = minf(lift, -cam.to_local(hands.smoke.ember()).z)
+				if k % 6 == 0:
+					wrist = maxf(wrist, maxf(hands.wrist_over[0], hands.wrist_over[1]))
+					for r: Dictionary in hands.grip_report():
+						if int(r["hand"]) == 1 or (t > float(plan["light"]) and t < float(plan["drags"][0][0])):
+							touch[int(r["hand"])] = mini(touch[int(r["hand"])], int(r["touching"]))
+							deep[int(r["hand"])] = maxf(deep[int(r["hand"])], float(r["depth_mm"]))
+		hands.smoke.dragged.disconnect(on_drag)
+		hands.smoke.ended.disconnect(on_end)
+		ok(mouth < 0.01, "%s: Mundstück bei jedem Zug am Mund (%.1f mm daneben)" % [which, mouth * 1000.0])
+		ok(flames > 10 and flame < 0.022, "%s: Flamme steht an der Spitze (%.0f mm, %d Bilder)" % [which, flame * 1000.0, flames])
+		var gaps := _joint_gaps()
+		ok(gaps[0] < 4.0 and gaps[1] < 4.0 and gaps[0] > -4.0 and gaps[1] > -4.0 and deep[1] <= 8.0, "%s: Joint klemmt zwischen Zeige- und Mittelfinger (Abstand %.1f und %.1f mm)" % [which, gaps[0], gaps[1]])
+		ok(touch[0] >= 3 and touch[0] < 99 and deep[0] <= 9.0, "%s: Faust hält das Feuerzeug (%d Kuppen, höchstens %.1f mm eingedrückt)" % [which, touch[0], deep[0]])
+		ok(wrist < 12.0, "%s: Handgelenke im Kegel (%.0f° darüber)" % [which, wrist])
+		ok(jump < 0.1 and turn < 30.0, "%s: kein Sprung (%.0f mm, %.0f° je Bild)" % [which, jump * 1000.0, turn])
+		ok(size1 < size0 * 0.65, "%s: Joint wird kürzer (%.0f auf %.0f mm)" % [which, size0 * 1000.0, size1 * 1000.0])
+		ok(lift > 0.12, "%s: Glut bleibt weg von der Kamera (%.2f m)" % [which, lift])
+		ok(drags.size() == (plan["drags"] as Array).size() and ends == [true], "%s: %d Züge, sauber zu Ende" % [which, drags.size()])
+		_step(5)
+		ok(hands.mode == Hands.Mode.REST and not hands.prop_joint.visible and not hands.prop_lighter.visible, "%s: danach sind beide Hände leer" % which)
+	for how: String in ["Waffe", "Schlag", "Deckung", "Treffer"]:
+		hands.set_weapon("")
+		_step(40)
+		var over: Array[bool] = []
+		var cb := func(full: bool) -> void: over.append(full)
+		hands.smoke.ended.connect(cb)
+		hands.start_smoke("stand")
+		_step(170)
+		_fresh()
+		match how:
+			"Waffe":
+				hands.set_weapon("pistol")
+			"Schlag":
+				hands.punch(1)
+			"Deckung":
+				blocked = true
+			"Treffer":
+				hands.stop_smoke()
+		_step(20)
+		ok(over == [false] and not hands.smoke.active() and not hands.prop_joint.visible and not hands.prop_lighter.visible, "%s bricht ab" % how)
+		ok(hands.arms[1].position.is_finite() and jump < 0.16, "%s: Hand springt nicht (%.0f mm je Bild)" % [how, jump * 1000.0])
+		blocked = false
+		hands.smoke.ended.disconnect(cb)
+		_step(40)
+	hands.set_weapon("")
+	_step(40)
+
+
+## Abstand von Zeige- und Mittelfinger zum Joint (mm, minus = Haut eingedrückt): Er wird mit den Seiten der Finger gehalten, nicht mit den Kuppen.
+func _joint_gaps() -> Array[float]:
+	var out: Array[float] = []
+	var shapes := hands.grip_shapes("joint", 1)
+	for f in 2:
+		var pts := HandGrip.chain_at(hands.skeletons[1], 1, f, hands._grip_of("joint", 1))
+		var near := INF
+		for l in 3:
+			for q in 9:
+				near = minf(near, HandGrip.nearest(shapes, pts[l].lerp(pts[l + 1], q / 8.0)) - float(HandGrip._radii(f)[l]))
+		out.append(near * 1000.0)
+	return out

@@ -137,6 +137,7 @@ func _ready() -> void:
 	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
 	GunRecoil.setup(self)                        # Auftrag 65: „Rückstoß“
+	SmokeHaze.setup(self)                        # Auftrag 66: „Rausch im Bild“
 	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“
 	safety = SafetyNet.new()
 	safety.name = "Sicherheitsnetz"
@@ -553,8 +554,7 @@ func _do_joint() -> void:
 		hud.toast("Kein Joint mehr.", "warn")
 		return
 	GameState.revive_with_joint()
-	player.begin_stand_up(2.2)
-	player.hands.start_joint(1.9)
+	player.begin_stand_up(player.hands.start_smoke("down"))          # Auftrag 66: anzünden, ein Zug, dann ist man wieder da
 	hud.show_down(false, false, 0, 0.0)
 
 
