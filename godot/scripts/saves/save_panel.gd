@@ -89,7 +89,7 @@ func _heading(text: String, sub: String) -> void:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 26)
 		v.add_child(gap)
-	v.add_child(UiStyle.text(text, 20, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+	v.add_child(UiStyle.text(text, 20, UiStyle.SECOND, UiStyle.F.NUM_MEDIUM))
 	if sub != "":
 		v.add_child(UiStyle.text(sub, 16, UiStyle.DIM))
 	list.add_child(v)

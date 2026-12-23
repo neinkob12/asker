@@ -26,7 +26,7 @@ static func build(system: Node, marker_layer: Markers) -> Control:
 	var title := UiStyle.text("KÖLNER SÜDSTADT", 38, UiStyle.WHITE, UiStyle.F.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	var where := UiStyle.text("", 20, UiStyle.ORANGE, UiStyle.F.BOLD)
+	var where := UiStyle.text("", 20, UiStyle.SECOND, UiStyle.F.BOLD)
 	where.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(where)
 	box.add_child(head)
@@ -271,8 +271,8 @@ func _draw_streets(taken: Array) -> void:
 		taken.append(r)
 		draw_set_transform(p, ang, Vector2.ONE)
 		var at := Vector2(-w * 0.5, fs * 0.36)
-		draw_string_outline(f, at, String(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(MapView.LAND, 0.95))
-		draw_string(f, at, String(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiStyle.WHITE if int(l[4]) < 2 else Color(0.93, 0.89, 1.0, 0.85))
+		draw_string_outline(f, at, String(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(UiStyle.MAP["land"], 0.95))
+		draw_string(f, at, String(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiStyle.WHITE if int(l[4]) < 2 else UiStyle.DIM)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

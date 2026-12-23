@@ -7,8 +7,6 @@ extends CanvasLayer
 ## die das System ihr gibt (`set_state`).
 
 const B := preload("res://scripts/wanted/wanted_balance.gd")
-const GOLD := Color(1.0, 0.82, 0.25)
-const RED := Color(1.0, 0.3, 0.25)
 const TEXT_HOLD := 4.0                  # so lange steht der Text nach einem Wechsel der Lage
 const DIM := Color(1, 1, 1, 0.42)
 
@@ -88,7 +86,7 @@ func set_state(new_level: int, is_seen: bool, is_searching: bool) -> void:
 		_arrow.queue_redraw()
 		return
 	for i in 5:
-		_stars[i].modulate = GOLD if i < level else DIM
+		_stars[i].modulate = UiStyle.MISSION if i < level else DIM
 		_stars[i].lit = i < level
 		if i < level and i >= old:
 			_stars[i].pop()
@@ -118,12 +116,12 @@ func _process(delta: float) -> void:
 		# erkannt: die Sterne leuchten im Wechsel gold und weiß
 		var k := absf(sin(_t * 6.0))
 		for i in level:
-			_stars[i].modulate = GOLD.lerp(Color.WHITE, k * 0.75)
+			_stars[i].modulate = UiStyle.MISSION.lerp(Color.WHITE, k * 0.75)
 	elif searching:
 		# niemand sieht ihn: sie blinken langsam aus
 		var k := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * 3.6))
 		for i in level:
-			_stars[i].modulate = Color(GOLD, k)
+			_stars[i].modulate = Color(UiStyle.MISSION, k)
 	_text_left = maxf(_text_left - delta, 0.0)
 	_text.modulate.a = clampf(_text_left * 2.0, 0.0, 1.0)
 	_arrow.queue_redraw()

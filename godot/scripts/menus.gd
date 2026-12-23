@@ -231,7 +231,7 @@ func open_pause() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.add_child(UiStyle.text("PAUSE", 72, UiStyle.WHITE, UiStyle.F.TITLE))
-	v.add_child(UiStyle.text("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 18, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+	v.add_child(UiStyle.text("%s, %s" % [GameState.weekday_text(), GameState.clock_text()], 18, UiStyle.SECOND, UiStyle.F.NUM_MEDIUM))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 22)
 	v.add_child(gap)

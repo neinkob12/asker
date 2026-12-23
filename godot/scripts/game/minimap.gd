@@ -61,6 +61,12 @@ func _process(delta: float) -> void:
 		update_view()
 
 
+## Nach dem Wechsel der Farbwelt.
+func look_changed() -> void:
+	if sys != null:
+		update_view(true)
+
+
 func px_per_meter() -> float:
 	return size.x / view_meters
 
@@ -79,7 +85,7 @@ func update_view(force := false) -> void:
 	if view.size != px:
 		view.size = px
 	var scale_px := float(px.x) / size.x
-	view.set_route(nav.line if nav != null else PackedVector2Array(), 5.0 / px_per_meter(), nav.color() if nav != null else UiStyle.PINK)
+	view.set_route(nav.line if nav != null else PackedVector2Array(), 5.0 / px_per_meter(), nav.color() if nav != null else UiStyle.ROUTE)
 	view.set_view(Vector2(p.x, p.z), px_per_meter() * scale_px, MapMath.map_rotation(yaw), Vector2(px) * PLAYER_AT)
 	draws += 1
 	queue_redraw()

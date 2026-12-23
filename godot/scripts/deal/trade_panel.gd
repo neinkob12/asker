@@ -39,7 +39,7 @@ func _ready() -> void:
 	var names := DealUi.vbox(0)
 	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	names.add_child(UiStyle.text(String(s.customer["name"]), 44, UiStyle.WHITE, UiStyle.F.TITLE))
-	names.add_child(UiStyle.text(String(type["name"]), 18, UiStyle.ORANGE, UiStyle.F.BOLD))
+	names.add_child(UiStyle.text(String(type["name"]), 18, UiStyle.SECOND, UiStyle.F.BOLD))
 	var trust := int(s.customer["trust"])
 	if trust >= 2:
 		var gap := Control.new()

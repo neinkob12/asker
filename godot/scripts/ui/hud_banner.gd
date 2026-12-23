@@ -1,13 +1,11 @@
 class_name HudBanner
 extends Control
 ## Ereignis-Band über die ganze Breite (Auftrag 56, Strang hud): Auftrag beginnt, Auftrag erledigt, verhaftet, gestorben. Ein dunkler,
-## seitlich auslaufender Streifen mit dünnen Linien in den Abendfarben, darauf ein großer kursiver Titel, darunter eine Zeile.
+## seitlich auslaufender Streifen mit dünnen Linien im Verlauf der Farbwelt, darauf ein großer kursiver Titel, darunter eine Zeile.
 ## Nacheinander gemeldete Ereignisse warten.
 
 const HEIGHT := 168.0
-const STYLES := {
-	"start": [UiStyle.MISSION, 0.5], "success": [UiStyle.MISSION, 0.62], "fail": [UiStyle.DANGER, 0.66], "arrest": [UiStyle.LAW, 0.75], "death": [UiStyle.DANGER, 0.75],
-}
+const STRENGTH := {"start": 0.5, "success": 0.62, "fail": 0.66, "arrest": 0.75, "death": 0.75}
 
 var title := ""
 var sub := ""
@@ -48,9 +46,8 @@ func play(style: String, big: String, line := "", extra := "", hold := 3.4) -> v
 		_queue.append([style, big, line, extra, hold])
 		return
 	_busy = true
-	var s: Array = STYLES.get(style, STYLES["start"])
-	accent = s[0]
-	strength = s[1]
+	accent = UiStyle.LAW if style == "arrest" else (UiStyle.DANGER if style in ["fail", "death"] else UiStyle.MISSION)
+	strength = STRENGTH.get(style, STRENGTH["start"])
 	title = big.to_upper()
 	sub = line
 	detail = extra
@@ -96,13 +93,13 @@ func _draw() -> void:
 		var x1 := w * 0.34 if side == 0 else w * 0.66
 		draw_polygon(PackedVector2Array([Vector2(x0, top), Vector2(x1, top), Vector2(x1, top + h), Vector2(x0, top + h)]), PackedColorArray([none, dark, dark, none]))
 	draw_rect(Rect2(w * 0.34, top, w * 0.32, h), dark)
-	# Linien oben und unten: Verlauf der Abendfarben, bei Gefahr und Polizei die Farbe des Ereignisses
+	# Linien oben und unten: Verlauf der Farbwelt, bei Gefahr und Polizei die Farbe des Ereignisses
 	var span := w * 0.36 * progress
 	for y in [top, top + h - 2.0]:
 		for i in 24:
 			var a := float(i) / 24.0
 			var b := float(i + 1) / 24.0
-			var col := (UiStyle.sunset(a) if accent == UiStyle.MISSION else accent)
+			var col := (UiStyle.ramp(a) if accent == UiStyle.MISSION else accent)
 			col.a = sin(a * PI) * 0.95 + 0.05
 			draw_rect(Rect2(c - span + a * span * 2.0, y, (b - a) * span * 2.0 + 0.5, 2.0), col)
 	if progress < 0.3:

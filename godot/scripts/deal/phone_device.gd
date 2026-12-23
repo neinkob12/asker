@@ -32,7 +32,7 @@ func _init() -> void:
 	m.content_margin_bottom = BEZEL + FOOT
 	add_theme_stylebox_override("panel", m)
 	_body = StyleBoxFlat.new()
-	_body.bg_color = Color("3b3742")
+	_body.bg_color = UiStyle.CASE
 	_body.set_corner_radius_all(int(RADIUS))
 	_body.corner_detail = 16
 	_body.shadow_color = Color(0, 0, 0, 0.55)
@@ -42,7 +42,7 @@ func _init() -> void:
 	_edge.set_corner_radius_all(int(RADIUS))
 	_edge.corner_detail = 16
 	_edge.set_border_width_all(2)
-	_edge.border_color = Color("8d8794")
+	_edge.border_color = UiStyle.CASE_EDGE
 	_frame = StyleBoxFlat.new()                       # schwarzer Rand um das Glas
 	_frame.draw_center = false
 	_frame.set_corner_radius_all(int(RADIUS - 2))
@@ -54,10 +54,10 @@ func _init() -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	for b: Array in [[-3.0, 130.0, 34.0], [-3.0, 184.0, 62.0], [-3.0, 256.0, 62.0], [size.x - 1.0, 196.0, 92.0]]:        # Tasten an den Seiten
-		draw_rect(Rect2(b[0], b[1], 4.0, b[2]), Color("26232b"))
-		draw_rect(Rect2(b[0] + (0.0 if float(b[0]) < 0.0 else 3.0), b[1], 1.0, b[2]), Color("77717e"))
+		draw_rect(Rect2(b[0], b[1], 4.0, b[2]), UiStyle.CASE.darkened(0.35))
+		draw_rect(Rect2(b[0] + (0.0 if float(b[0]) < 0.0 else 3.0), b[1], 1.0, b[2]), UiStyle.CASE_EDGE.darkened(0.15))
 	draw_style_box(_body, r)
-	# Glas: Verlauf von Nachtviolett nach fast Schwarz, oben ein Hauch Abendrot
+	# Glas: dunkel, oben ein Schein in der Farbwelt
 	var glass := r.grow(-BEZEL + 2.0)
 	var rad := RADIUS - BEZEL + 2.0
 	var pts := PackedVector2Array()
@@ -65,11 +65,11 @@ func _draw() -> void:
 			[Vector2(glass.end.x - rad, glass.end.y - rad), 0.0], [Vector2(glass.position.x + rad, glass.end.y - rad), PI * 0.5]]:
 		for i in 11:
 			pts.append((c[0] as Vector2) + Vector2.from_angle(float(c[1]) + PI * 0.5 * i / 10.0) * rad)
-	draw_colored_polygon(pts, Color("120d1b"))
+	draw_colored_polygon(pts, UiStyle.GLASS)
 	var top := PackedVector2Array([glass.position + Vector2(0, rad), Vector2(glass.end.x, glass.position.y + rad), Vector2(glass.end.x, glass.position.y + 250), glass.position + Vector2(0, 250)])
-	var warm := Color("3a1d3d")
+	var warm := UiStyle.GLOW
 	draw_colored_polygon(_cap(glass, rad), warm)
-	draw_polygon(top, PackedColorArray([warm, warm, Color("120d1b"), Color("120d1b")]))
+	draw_polygon(top, PackedColorArray([warm, warm, UiStyle.GLASS, UiStyle.GLASS]))
 	draw_style_box(_frame, r.grow(-2.0))
 	draw_style_box(_edge, r)
 	# Statuszeile
@@ -147,7 +147,7 @@ class AppButton extends Button:
 			s.set_border_width_all(2)
 			s.border_color = UiStyle.WHITE
 		draw_style_box(s, Rect2(c - Vector2(24, 24), Vector2(48, 48)))
-		HudIcons.draw(self, icon_name, c, 30.0, UiStyle.INK if active or hot else Color(1, 1, 1, 0.92), 0.0)
+		HudIcons.draw(self, icon_name, c, 30.0, UiStyle.on(tone) if active or hot else Color(1, 1, 1, 0.92), 0.0)
 		UiStyle.draw_text(self, Vector2(c.x, 66), title, 15, UiStyle.WHITE if active else UiStyle.DIM, UiStyle.F.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		if badge > 0:
 			draw_circle(c + Vector2(21, -18), 10.5, UiStyle.DANGER, true, -1.0, true)

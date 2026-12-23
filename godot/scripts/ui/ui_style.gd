@@ -12,31 +12,114 @@ const FILES := {
 	F.NUM_MEDIUM: "BarlowCondensed-SemiBold.ttf", F.TITLE: "BarlowCondensed-ExtraBoldItalic.ttf",
 }
 
-# Farben: Bedeutung zuerst, die Abendfarben (Pink, Orange, Violett) nur als Akzent
-const WHITE := Color(1.0, 0.985, 0.96)
-const DIM := Color(0.93, 0.9, 0.93, 0.86)
+# Farben: Die Werte stehen als Farbwelten in `UiPalettes`, hier liegt die gewählte. Nie einen Farbwert in eine Anzeige schreiben, immer eine
+# dieser Rollen nehmen (Bedeutung der Rollen: scripts/ui/ui_palettes.gd). Gewechselt wird nur über `UiLook`.
+static var palette := ""
+static var WHITE: Color
+static var DIM: Color
+static var INK: Color                                    # Dunkelton
+static var SHADE: Color                                  # Rand und Schatten hinter Schrift und Symbolen
+static var ACCENT: Color
+static var SECOND: Color                                 # Zweitton für Schrift
+static var INFO: Color
+static var FILL: Color                                   # Hauptknopf, Zähler
+static var ROUTE: Color                                  # Weg und Wegpunkt
+static var CLEAN: Color                                  # sauberes Geld
+static var DIRTY: Color                                  # Schwarzgeld
+static var GOODS: Color
+static var JOINT: Color
+static var DANGER: Color
+static var LAW: Color                                    # Polizei
+static var MISSION: Color
+static var HEALTH: Color
+static var ARMOR: Color
+static var STAMINA: Color
+static var FIRE: Color                                   # Brand und Restzeit
+static var NOTE: Color                                   # freundlicher Hinweis im Text
+static var LOSS: Color                                   # Schrift einer schlechten Mitteilung
+static var BUBBLE: Color                                 # eigene Sprechblase im Handy
+static var BUBBLE_IN: Color
+static var SPOT: Color                                   # Scheibe hinter einem Symbol
+static var GLASS: Color                                  # Glas des Handys
+static var GLOW: Color                                   # Schein oben im Glas
+static var CASE: Color
+static var CASE_EDGE: Color
+static var TRACK: Color                                  # leerer Teil eines Balkens
+static var RAMP: Array
+static var MAP: Dictionary                               # Ebenen der Karte
+static var APPS: Dictionary                              # App im Handy -> Farbe
+static var MARKERS: Dictionary                           # Art des Markers -> Farbe
+static var KIND_COLORS: Dictionary                       # Art der Mitteilung -> Farbe
 const FAINT := Color(1, 1, 1, 0.28)
-const INK := Color(0.055, 0.035, 0.085)                  # Nachtviolett, fast schwarz
-const PINK := Color(1.0, 0.27, 0.53)
-const ORANGE := Color(1.0, 0.56, 0.24)
-const VIOLET := Color(0.5, 0.3, 0.95)
-const CLEAN := Color(0.56, 0.93, 0.62)                   # sauberes Geld
-const DIRTY := Color(1.0, 0.77, 0.32)                    # Schwarzgeld
-const GOODS := Color(0.74, 0.92, 0.42)
-const JOINT := Color(0.98, 0.76, 0.56)
-const DANGER := Color(1.0, 0.27, 0.24)
-const LAW := Color(0.36, 0.64, 1.0)                      # Polizei
-const MISSION := Color(1.0, 0.83, 0.3)
-const HEALTH := Color(0.5, 0.86, 0.5)
-const ARMOR := Color(0.45, 0.72, 1.0)
-const STAMINA := Color(1.0, 0.86, 0.5)
-const TRACK := Color(0.04, 0.02, 0.07, 0.62)
 
 const MARGIN := 38.0                                     # Abstand aller Anzeigen vom Bildrand
-const KIND_COLORS := {"gain": CLEAN, "loss": DANGER, "warn": DIRTY, "info": WHITE}
 
 static var _fonts := {}
 static var _scrims := {}
+
+
+static func _static_init() -> void:
+	apply_palette(UiPalettes.DEFAULT)
+
+
+## Legt eine Farbwelt an. Schon gebaute Anzeigen färbt `UiLook.repaint` um.
+static func apply_palette(id: String) -> void:
+	var p := UiPalettes.full(id)
+	palette = id
+	WHITE = p["WHITE"]
+	DIM = p["DIM"]
+	INK = p["INK"]
+	SHADE = p["SHADE"]
+	ACCENT = p["ACCENT"]
+	SECOND = p["SECOND"]
+	INFO = p["INFO"]
+	FILL = p["FILL"]
+	ROUTE = p["ROUTE"]
+	CLEAN = p["CLEAN"]
+	DIRTY = p["DIRTY"]
+	GOODS = p["GOODS"]
+	JOINT = p["JOINT"]
+	DANGER = p["DANGER"]
+	LAW = p["LAW"]
+	MISSION = p["MISSION"]
+	HEALTH = p["HEALTH"]
+	ARMOR = p["ARMOR"]
+	STAMINA = p["STAMINA"]
+	FIRE = p["FIRE"]
+	NOTE = p["NOTE"]
+	LOSS = p["LOSS"]
+	BUBBLE = p["BUBBLE"]
+	BUBBLE_IN = p["BUBBLE_IN"]
+	SPOT = p["SPOT"]
+	GLASS = p["GLASS"]
+	GLOW = p["GLOW"]
+	CASE = p["CASE"]
+	CASE_EDGE = p["CASE_EDGE"]
+	TRACK = Color(INK.darkened(0.2), 0.62) if id != UiPalettes.DEFAULT else Color(0.04, 0.02, 0.07, 0.62)
+	RAMP = p["RAMP"]
+	MAP = p["MAP"]
+	APPS = p["APPS"]
+	MARKERS = {"mission": MISSION, "shop": p["SHOP"], "police": LAW, "info": p["PEOPLE"], "waypoint": ROUTE, "customer": p["CUSTOMER"],
+			"supplier": p["SUPPLIER"], "drop": p["DROP"], "home": p["HOME"]}
+	KIND_COLORS = {"gain": CLEAN, "loss": DANGER, "warn": DIRTY, "info": WHITE}
+	_scrims.clear()
+
+
+## Schriftfarbe, die auf der Fläche `fill` besser lesbar ist: der Dunkelton oder Weiß.
+static func on(fill: Color) -> Color:
+	return INK if contrast(fill, INK) >= contrast(fill, WHITE) else WHITE
+
+
+## Kontrast zweier deckender Farben nach WCAG (1 bis 21).
+static func contrast(a: Color, b: Color) -> float:
+	var la := _luminance(a)
+	var lb := _luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+static func _luminance(c: Color) -> float:
+	var l := c.srgb_to_linear()
+	return l.r * 0.2126 + l.g * 0.7152 + l.b * 0.0722
 
 
 static func font(which: F) -> Font:
@@ -54,8 +137,8 @@ static func apply(l: Control, size: int, color: Color, which: F = F.TEXT) -> voi
 	l.add_theme_font_override("font", font(which))
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0.03, 0.01, 0.05, 0.5))
-	l.add_theme_color_override("font_outline_color", Color(0.03, 0.01, 0.05, 0.72))
+	l.add_theme_color_override("font_shadow_color", Color(SHADE, 0.5))
+	l.add_theme_color_override("font_outline_color", Color(SHADE, 0.72))
 	l.add_theme_constant_override("outline_size", clampi(int(size * 0.2), 3, 8))
 	l.add_theme_constant_override("shadow_offset_x", 1)
 	l.add_theme_constant_override("shadow_offset_y", 2)
@@ -79,8 +162,9 @@ static func draw_text(ci: CanvasItem, at: Vector2, content: String, size: int, c
 		at.x -= w * (0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else 1.0)
 		align = HORIZONTAL_ALIGNMENT_LEFT
 	var o := clampi(int(size * 0.24), 3, 9)
-	ci.draw_string_outline(f, at + Vector2(1, 2), content, align, width, size, o, Color(0.03, 0.01, 0.05, 0.5 * a))
-	ci.draw_string_outline(f, at, content, align, width, size, maxi(o - 1, 2), Color(0.03, 0.01, 0.05, 0.72 * a))
+	if color.get_luminance() > 0.25:                             # dunkle Schrift steht auf einer hellen Fläche und braucht keinen Rand
+		ci.draw_string_outline(f, at + Vector2(1, 2), content, align, width, size, o, Color(SHADE, 0.5 * a))
+		ci.draw_string_outline(f, at, content, align, width, size, maxi(o - 1, 2), Color(SHADE, 0.72 * a))
 	ci.draw_string(f, at, content, align, width, size, color)
 
 
@@ -90,6 +174,13 @@ static func text_width(content: String, size: int, which: F = F.TEXT) -> float:
 
 ## Weicher dunkler Verlauf hinter Text: "left" (links dunkel), "right", "center" (Mitte dunkel, Ränder klar).
 static func scrim(kind := "left", strength := 0.55) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = scrim_texture(kind, strength)
+	s.set_meta("scrim", [kind, strength])                 # zum Umfärben beim Wechsel der Farbwelt
+	return s
+
+
+static func scrim_texture(kind: String, strength: float) -> Texture2D:
 	var key := "%s%.2f" % [kind, strength]
 	if not _scrims.has(key):
 		var g := Gradient.new()
@@ -111,14 +202,15 @@ static func scrim(kind := "left", strength := 0.55) -> StyleBoxTexture:
 		t.height = 4
 		t.fill_to = Vector2(1, 0)
 		_scrims[key] = t
-	var s := StyleBoxTexture.new()
-	s.texture = _scrims[key]
-	return s
+	return _scrims[key]
 
 
-## Die Abendfarben als Verlauf (0 violett, 0.5 pink, 1 orange).
-static func sunset(t: float) -> Color:
-	return VIOLET.lerp(PINK, clampf(t * 2.0, 0.0, 1.0)) if t < 0.5 else PINK.lerp(ORANGE, clampf(t * 2.0 - 1.0, 0.0, 1.0))
+## Verlauf der Farbwelt von links (0) nach rechts (1): Tacho, Linien am Band.
+static func ramp(t: float) -> Color:
+	var a: Color = RAMP[0]
+	var b: Color = RAMP[1]
+	var c: Color = RAMP[2]
+	return a.lerp(b, clampf(t * 2.0, 0.0, 1.0)) if t < 0.5 else b.lerp(c, clampf(t * 2.0 - 1.0, 0.0, 1.0))
 
 
 ## Schräger Balken (Parallelogramm) mit Füllung `frac`; `slant` ist der Versatz der Oberkante in Pixeln.
