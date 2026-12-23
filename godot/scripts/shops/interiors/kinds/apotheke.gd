@@ -37,8 +37,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("spuckschutz", Vector3(0.1, 1.0, cz + 0.2), 0.0, {"shadow": false})
 	m.put("reihe_riegel", Vector3(-0.9, 1.0, cz + 0.16), 0.0, {"scale": Vector3(0.62, 1, 1)})
 	st.append({"pos": Vector3(-0.9, 1.1, cz + 0.36), "yaw": 0.0, "size": Vector2(0.6, 0.3), "ware": 4})
-	m.put("blutdruck", Vector3(-0.35, 1.0, cz - 0.12), 0.3)
-	m.put("schachteln", Vector3(0.12, 1.0, cz - 0.1), 0.6)
+	m.put("blutdruck", Vector3(-0.45, 1.0, cz - 0.12), 0.3)
+	m.put("schachteln", Vector3(0.5, 1.0, cz + 0.02), 0.6)
 
 	# Rückwand: Schubladen, darauf Standgefäße und Mörser, darüber das Kreuz und der Name
 	var cols := 4
@@ -62,7 +62,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		RetailProps.rack(m, "gondel_hoch", at, yaw, rows, rng, {"tint": Color(0.93, 0.95, 0.94)})
 		m.put(["regalkopf_gesund", "regalkopf_pflege"][i], at + Vector3(0, ShopModels.size_of("gondel_hoch").end.y, 0), yaw, {"tint": tile.darkened(0.45)})
 		RoomProps2.station(st, at, yaw, 0.44, 1.0, 1.7, i, 1.0)
-		RoomProps2.spot(sp, at, yaw, 0.44, 0.62)
+		RoomProps2.spot(sp, at + Vector3(0, 0, -0.42 if i == 0 else 0.42), yaw, 0.44, 0.62)      # neben der Mitte: das Fach bleibt erreichbar
 	var low := Vector3(-side * wx, 0.0, 0.15)
 	RetailProps.rack(m, "gondel", low, -yaw, [BODY, MED, MED, BODY], rng, {"tint": Color(0.93, 0.95, 0.94)})
 	RoomProps2.station(st, low, -yaw, 0.44, 1.0, 1.3, 3, 0.8)
