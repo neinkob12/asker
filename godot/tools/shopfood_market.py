@@ -284,7 +284,7 @@ def kassenband():
     p.glow = 0.045
     p.tint = True
     for k in range(3):
-        p.box("lack", (-0.765 + k * 0.765, 0.43, 0.265), (0.757, 0.64, 0.022), "#7a241c", n=0)
+        p.box("lack", (-0.765 + k * 0.765, 0.43, 0.265), (0.757, 0.64, 0.022), "#e6e2da", n=0)
     p.tint = False
     p.box("blech", (-1.1505, 0.43, 0), (0.022, 0.66, 0.55), "#3a3d41", n=0)
     p.box("blech", (1.1505, 0.43, 0), (0.022, 0.66, 0.55), "#3a3d41", n=0)
@@ -512,7 +512,7 @@ def suesswarenstaender():
 
 def zeitungsstaender():
     """Zeitungen und Hefte in vier Stufen, 0,92 breit, 1,52 hoch, Kopf mit „Presse“."""
-    p = Shop("zeitungsstaender", ao=0.18)
+    p = Shop("zeitungswand", ao=0.18)
     p.wear = 0.67
     c = "#2c2f33"
     side = Polygon([(-0.21, 0), (0.24, 0), (0.24, 0.24), (-0.05, 1.34), (-0.21, 1.34)])

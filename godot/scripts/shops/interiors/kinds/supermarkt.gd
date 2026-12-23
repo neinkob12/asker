@@ -7,9 +7,9 @@ extends RefCounted
 const DRY := [["reihe_packungen", "reihe_muesli", "reihe_suppe", "reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
 	["reihe_chips", "reihe_keks", "reihe_chips_b", "reihe_muesli", "reihe_brot"],
 	["reihe_saft", "reihe_wasser", "reihe_wein", "reihe_wein_b", "reihe_limo", "reihe_mate", "reihe_dosen_c"]]
-const STACK := ["reihe_joghurt", "reihe_kaese", "reihe_wurst", "reihe_eier", "reihe_dosen", "reihe_dosen_b", "reihe_dosen_c"]   # vorn oben eben
-const COLD := [["reihe_milch", "reihe_saft", "reihe_eier"], ["reihe_joghurt", "reihe_milch", "reihe_ayran"], ["reihe_joghurt", "reihe_ayran", "reihe_kaese"],
-	["reihe_kaese", "reihe_wurst"], ["reihe_wurst", "reihe_kaese", "reihe_joghurt"]]
+const STACK := ["reihe_joghurt", "reihe_ayran", "reihe_kaese", "reihe_wurst", "reihe_eier", "reihe_dosen", "reihe_dosen_b", "reihe_dosen_c"]   # vorn oben eben
+const COLD := [["reihe_milch", "reihe_saft", "reihe_eier"], ["reihe_joghurt", "reihe_milch", "reihe_ayran", "reihe_saft"], ["reihe_limo", "reihe_joghurt", "reihe_saft", "reihe_ayran"],
+	["reihe_wurst", "reihe_milch", "reihe_kaese", "reihe_joghurt"], ["reihe_joghurt", "reihe_wurst", "reihe_saft", "reihe_kaese"]]
 
 
 ## Ein Fach füllen: Bündel aus `goods` dicht nebeneinander, vorn bündig. `at` = Mitte der vorderen Kante der Stellfläche in den Koordinaten von
@@ -23,6 +23,7 @@ static func shelf_row(m: ShopModels, goods: Array, at: Vector3, width: float, de
 	# Aus ein paar Zusammenstellungen die, die das Fach am besten füllt; der Rest verteilt sich als Luft zwischen den Bündeln
 	var best: Array = []
 	var best_len := 0.0
+	var best_points := 0.0
 	for t in 6:
 		var pick: Array = []
 		var used := 0.0
@@ -38,11 +39,16 @@ static func shelf_row(m: ShopModels, goods: Array, at: Vector3, width: float, de
 			pick.append(key)
 			used += need
 			twice += 1
-			if twice % 2 == 0:
+			if twice % 2 == 0 or need > 0.42:                   # breite Bündel nur einmal, sonst steht ein ganzes Fach voll mit einer Sorte
 				k += 1
-		if used > best_len:
+		var kinds := {}
+		for key: String in pick:
+			kinds[key] = true
+		var points := used + 0.14 * kinds.size()                 # lieber drei Sorten mit etwas Luft als ein Fach voll mit einer
+		if points > best_points:
 			best = pick
 			best_len = used
+			best_points = points
 	var air := maxf(width - best_len, 0.0) / float(best.size())
 	var x := -width * 0.5 + air * 0.5
 	for key: String in best:
@@ -90,8 +96,7 @@ static func cold_wall(m: ShopModels, pos: Vector3, yaw: float, n: int, tint: Col
 		for s in 5:
 			var a: Array = ShopModels.info("kuehlregal")["marks"]["boden%d" % (s + 1)]
 			var front := 0.385 + float(a[2]) + 0.10
-			var goods: Array = COLD[s] if s != 2 or i % 2 == 0 else ["reihe_saft", "reihe_ayran", "reihe_limo"]
-			shelf_row(m, goods, Vector3(x, float(a[1]), front + (0.17 if s == 0 else 0.0)), 0.95, 0.26, 0.29, rng)
+			shelf_row(m, COLD[s], Vector3(x, float(a[1]), front + (0.17 if s == 0 else 0.0)), 0.95, 0.26, 0.29, rng)
 	m.put("kuehlregal_ende", Vector3(float(n) * 0.5, 0, 0.385), 0.0, {"tint": tint, "solid": true})
 	m.put("kuehlregal_ende", Vector3(-float(n) * 0.5 - 0.034, 0, 0.385), 0.0, {"tint": tint, "solid": true})
 	m.pop()
@@ -107,9 +112,9 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var v := rng.randi() % 3
 	var lead: Color = [Color("#8c2a20"), Color("#2c6a48"), Color("#234f7d")][v]
 	m.shell(root, w, d, h, {
-		"floor": {"art": 1, "farbe1": Color("#8f8a7d"), "farbe2": Color("#837e71"), "fuge": Color("#67645c"), "mass": Vector2(0.6, 0.6), "rau": 0.24},
-		"wall": {"art": 0, "farbe1": Color("#c2b9a4"), "farbe2": Color("#aba18b"), "sockel_art": 0, "sockel_h": 1.05, "sockel1": lead.darkened(0.25), "sockel2": lead.darkened(0.38), "fett": 0.3},
-		"ceil": {"art": 4, "farbe1": Color("#8f8f8a"), "farbe2": Color("#868680"), "fuge": Color("#4c4c49"), "mass": Vector2(0.62, 0.62)},
+		"floor": {"art": 1, "farbe1": Color("#a9a8a2"), "farbe2": Color("#9d9c96"), "fuge": Color("#67645c"), "mass": Vector2(0.6, 0.6), "rau": 0.24},
+		"wall": {"art": 0, "farbe1": Color("#dfe0dc"), "farbe2": Color("#d2d4d0"), "sockel_art": 0, "sockel_h": 1.05, "sockel1": lead.darkened(0.25), "sockel2": lead.darkened(0.38), "fett": 0.12},
+		"ceil": {"art": 4, "farbe1": Color("#d9dbda"), "farbe2": Color("#cfd1d0"), "fuge": Color("#85888a"), "mass": Vector2(0.62, 0.62)},
 		"trim": Color("#3a3c3e"), "weg": 1.9}, rng)
 	var st: Array = []
 	var sp: Array = []
@@ -162,7 +167,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var pad: Array = ShopModels.info("kassenband")["marks"]["kasse"]
 	m.put("kasse", till + Vector3(float(pad[0]), float(pad[1]), float(pad[2])))
 	m.put("suesswarenstaender", Vector3(left + 0.19, 0, 2.62), PI * 0.5, {"solid": true})
-	m.put("zeitungsstaender", Vector3(left + 0.23, 0, 3.52), PI * 0.5, {"solid": true})
+	m.put("zeitungswand", Vector3(left + 0.23, 0, 3.52), PI * 0.5, {"solid": true})
 	m.put("tabakregal", Vector3(left, 1.12, 0.95), PI * 0.5)
 	m.put("muelleimer", Vector3(-0.98, 0, 1.3), 0.0, {"solid": true})
 	m.put("aufsteller_baecker", Vector3(-1.15, -ShopModels.size_of("aufsteller_baecker").position.y, d * 0.5 - 0.42), PI, {"solid": true})
@@ -180,12 +185,14 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	b.box(Vector3(w - 0.1, 0.06, 0.012), Vector3(0, 1.075, back + 0.007), lead)              # Zierleiste, je Laden eine andere Farbe
 	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(left + 0.007, 1.075, 0), lead)
 	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(right - 0.007, 1.075, 0), lead)
-	# Licht: kühle Röhren über den Gängen, eine warme Lampe über der Obstinsel, die Kühlwand leuchtet selbst
-	var cool := Color(0.95, 0.97, 0.94)
-	for i in 6:
-		var at := Vector3([-3.05, -0.2, 2.75][i % 3], h - 0.01, -2.3 if i < 3 else 2.9)
-		m.lamp(root, "lampe_roehre", at, cool, 1.7 if i % 2 == 1 else 0.0, 7.5, {}, PI * 0.5)
+	# Licht: drei durchgehende Bänder aus Röhren, kaltweiß; nur drei davon leuchten wirklich. Dazu eine warme Lampe über der Obstinsel.
+	var cool := Color(0.90, 0.96, 1.0)
+	for x: float in [-3.05, -0.2, 2.75]:
+		for i in 6:
+			m.put("lampe_roehre", Vector3(x, h - 0.01, -3.15 + i * 1.245), PI * 0.5, {"shadow": false})
+	for at: Vector3 in [Vector3(-0.2, h - 0.8, -2.3), Vector3(-2.2, h - 0.8, 2.1), Vector3(2.6, h - 0.8, 0.4)]:
+		RoomKit.lamp(root, at, cool, 2.3, 9.5)
 	m.lamp(root, "lampe_schirm", Vector3(1.66, h, 1.95), Color(1.0, 0.76, 0.46), 1.3, 4.2, {"tint": lead})
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(-2.1, 0.0, 0.8), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(-2.1, 0.0, till.z - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}

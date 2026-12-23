@@ -63,12 +63,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var length := cx + 2.6 - x0
 	var reg := m.counter(Vector3(x0 + length * 0.5, 0, cz), length, "holz", front, "nuss")
 	m.register(reg, 0.0, 1.0)
-	m.put("korb_kaesebroetchen", Vector3(x0 + 0.28, top, cz + 0.16), 0.05)
-	m.put("korb_brezeln", Vector3(x0 + 0.8, top, cz + 0.15), -0.06)
+	m.put("korb_kaesebroetchen", Vector3(x0 + 0.26, top, cz + 0.16), 0.05)
+	m.put("korb_brezeln", Vector3(x0 + 0.76, top, cz + 0.15), -0.06)
 	m.put("tuetenstapel", Vector3(x0 + 0.3, top, cz - 0.2), PI + 0.1, {"scale": 0.9})
-	m.put("trinkgeldglas", reg + Vector3(-0.32, 0, 0.22), 0.4)
-	RoomProps2.station(st, Vector3(x0 + 0.28, 0, cz), 0.0, 0.42, 0.44, 0.35, 0, 1.08)
-	RoomProps2.station(st, Vector3(x0 + 0.8, 0, cz), 0.0, 0.42, 0.46, 0.35, 1, 1.08)
+	m.put("trinkgeldglas", reg + Vector3(-0.26, 0, 0.28), 0.4)
+	RoomProps2.station(st, Vector3(x0 + 0.26, 0, cz), 0.0, 0.42, 0.44, 0.35, 0, 1.08)
+	RoomProps2.station(st, Vector3(x0 + 0.76, 0, cz), 0.0, 0.42, 0.46, 0.35, 1, 1.08)
 	# Rückwand Brotseite: Backofen in der Ecke, vier Regale
 	var oven := Vector3(flip * 4.03, 0, back + 0.36)
 	m.put("backofen", oven, 0.0, {"solid": true})
@@ -101,7 +101,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		if i != 1:
 			m.put("bild_%d" % ((i * 3 + v) % 8), Vector3(-flip * (w * 0.5 - 0.002), 1.75, z), yaw)
 	# Tische am Fenster auf der Brotseite
-	for p: Vector3 in [Vector3(flip * 2.9, 0, 2.35)]:
+	# und einer frei im Raum, mit Abstand zum Weg von der Tür zur Kasse
+	for p: Vector3 in [Vector3(flip * 2.9, 0, 2.35), Vector3(flip * -1.55, 0, 1.05)]:
 		RoomBaeckerei.table_top(m, p, 0.748, "tisch_rund", rng)
 		var a := rng.randf_range(-0.4, 0.4)
 		for s: float in [0.0, PI]:
@@ -109,6 +110,13 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			m.put("stuhl_bistro", p + o, atan2(-o.x, -o.z) + rng.randf_range(-0.15, 0.15), {"solid": true})
 			if s == 0.0:
 				sp.append({"pos": p + o, "yaw": atan2(-o.x, -o.z), "act": "sit"})
+	# Tortentisch in der Mitte: Glocke auf Fuß, Stapel Teller, Servietten; daneben ein großer Gummibaum
+	var show := Vector3(flip * 1.5, 0, 1.3)
+	m.put("tisch_klein", show, rng.randf_range(-0.08, 0.08), {"solid": true})
+	m.put("kuchenglocke", show + Vector3(-0.1, 0.75, -0.08), rng.randf() * TAU)
+	m.put("untertassen_stapel", show + Vector3(0.2, 0.75, 0.14), rng.randf() * TAU)
+	m.put("korb_kaesebroetchen" if v == 1 else "tuetenstapel", show + Vector3(-0.04, 0.75, 0.21), rng.randf_range(-0.1, 0.1), {"scale": 0.7})
+	m.put("pflanze_gummibaum", show + Vector3(flip * 0.66, 0, 0.0), rng.randf() * TAU, {"scale": 1.2, "solid": true})
 	# Selbstbedienung an der Brotseite, Wandbord darüber
 	var sx := flip * (w * 0.5 - 0.01)
 	var kz := 0.05
@@ -120,7 +128,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps2.spot(sp, Vector3(sx, 0, kz), -yaw, 0.48, 0.8)
 	m.put("wandbord", Vector3(sx, 1.6, 1.6), -yaw)
 	for i in 4:
-		m.put(["bohnentuete_a", "becher", "bohnentuete_b", "bohnentuete_c"][i], Vector3(sx - flip * 0.13, 1.6, 1.28 + i * 0.21), -yaw + rng.randf_range(-0.2, 0.2), {"scale": 0.9})
+		m.put(["bohnentuete_a", "wasserglas", "bohnentuete_b", "bohnentuete_c"][i], Vector3(sx - flip * 0.13, 1.6, 1.28 + i * 0.21), -yaw + rng.randf_range(-0.2, 0.2), {"scale": 0.9})
 	m.put("uhr_%d" % (rng.randi() % 4), Vector3(sx, 2.35, 2.55), -yaw, {"scale": 1.2})
 	m.put("pflanze_gummibaum", Vector3(flip * (w * 0.5 - 0.4), 0, d * 0.5 - 0.45), rng.randf() * TAU, {"solid": true})
 	m.put("muelleimer", Vector3(sx - flip * 0.2, 0, kz + 0.72), 0.2, {"solid": true})
@@ -134,7 +142,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 3:
 		m.lamp(root, "lampe_birne", Vector3(_between(bx + flip * 0.62), h, -0.95 + i * 1.42), Color(1.0, 0.78, 0.5), 1.4 if i == 1 else 0.0, 5.5, {"shadow": false})
 	m.lamp(root, "lampe_schirm", Vector3(_between(flip * 2.9), h, 2.3), Color(1.0, 0.78, 0.5), 1.2, 5.5, {"tint": front, "shadow": false})
-	m.put("aufsteller_baecker", Vector3(flip * -1.35, -0.03, 2.95), PI + flip * 0.35, {"solid": true})
+	m.put("aufsteller_baecker", Vector3(flip * -1.35, 0.0, 2.95), PI + flip * 0.35, {"solid": true})
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.38, 0.0, cz - 0.8), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.56, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}

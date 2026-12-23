@@ -43,14 +43,14 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var reg := m.counter(Vector3(x0 + 0.02 + length * 0.5, 0, cz), length, "holz", front, "holz")
 	m.register(reg, 0.0, 1.0 if end - reg.x > 0.44 else -1.0)
 	var top := ShopModels.TOP
-	m.put("korb_kaesebroetchen", Vector3(x0 + 0.3, top, cz + 0.16), 0.06)
-	m.put("korb_brezeln", Vector3(x0 + 0.82, top, cz + 0.15), -0.05)
-	m.put(["preis_00", "preis_03", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.3, top, cz + 0.37), 0.0)
-	m.put(["preis_11", "preis_18", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.82, top, cz + 0.375), 0.05)
+	m.put("korb_kaesebroetchen", Vector3(x0 + 0.27, top, cz + 0.16), 0.06)
+	m.put("korb_brezeln", Vector3(x0 + 0.77, top, cz + 0.15), -0.05)
+	m.put(["preis_00", "preis_03", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.27, top, cz + 0.37), 0.0)
+	m.put(["preis_11", "preis_18", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.77, top, cz + 0.375), 0.05)
 	m.put("tuetenstapel", Vector3(x0 + 0.35, top, cz - 0.2), PI - 0.1, {"scale": 0.9})
-	m.put("trinkgeldglas", reg + Vector3(-0.32, 0, 0.22), 0.4)
-	RoomProps2.station(st, Vector3(x0 + 0.3, 0, cz), 0.0, 0.42, 0.44, 0.35, 0, 1.08)
-	RoomProps2.station(st, Vector3(x0 + 0.82, 0, cz), 0.0, 0.42, 0.46, 0.35, 1, 1.08)
+	m.put("trinkgeldglas", reg + Vector3(-0.26, 0, 0.28), 0.4)
+	RoomProps2.station(st, Vector3(x0 + 0.27, 0, cz), 0.0, 0.42, 0.44, 0.35, 0, 1.08)
+	RoomProps2.station(st, Vector3(x0 + 0.77, 0, cz), 0.0, 0.42, 0.46, 0.35, 1, 1.08)
 	RoomProps2.station(st, Vector3(snack, 0, cz), 0.0, 0.40, 0.8, 0.6, 2, 0.82)
 	RoomProps2.spot(sp, Vector3(x0 - 1.4, 0, cz), 0.0, 0.40, 0.75)
 	# Rückwand von links: Brotregale, Arbeitsplatz mit Schneidemaschine, Backofen
@@ -102,7 +102,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.lamp(root, "lampe_korb", Vector3(right - 0.75, h, 1.5), Rooms.WARM, 1.1, 5.5)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.38, 0.0, cz - 0.85), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.56, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
 
 
 ## Ein Meter Kuchenvitrine: `kind` 0 Torten, 1 Blechkuchen und Belegtes, 2 selbst bestückt (gewürfelt).

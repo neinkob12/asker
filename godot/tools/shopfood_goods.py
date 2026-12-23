@@ -1295,9 +1295,9 @@ def reihe_brot():
     return p
 
 
-def reihe_riegel():
+def riegel_reihe():
     """Aufsteller mit drei Fächern Riegel, für Kasse und Theke."""
-    p = Shop("reihe_riegel", ao=0.1)
+    p = Shop("riegel_reihe", ao=0.1)
     rng = seed("riegelkiste")
     for k, cell in enumerate(("riegel_a", "riegel_b", "riegel_c")):
         x = (k - 1) * 0.136
@@ -1315,4 +1315,4 @@ def reihe_riegel():
     return p
 
 
-BUILD = [functools.partial(item, n, 2) for n in GOODS] + [kiste_bier, kiste_obst, reihe_brot, reihe_riegel] + [functools.partial(reihe, k) for k in ROWS]
+BUILD = [functools.partial(item, n, 2) for n in GOODS] + [kiste_bier, kiste_obst, reihe_brot, riegel_reihe] + [functools.partial(reihe, k) for k in ROWS]
