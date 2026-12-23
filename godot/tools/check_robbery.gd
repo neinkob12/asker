@@ -100,7 +100,7 @@ func _rooms() -> void:
 		if float(r["deep"]) > 0.03:
 			why.append("Hand %d mm in der Theke" % int(float(r["deep"]) * 1000.0))
 		if int(r["laid"]) != 5:
-			why.append("%d von 5 Bündeln" % r["laid"])
+			why.append("%d von 5 Scheinen" % r["laid"])
 		if float(r["time"]) > TIME_MAX:
 			why.append("braucht %.1f s" % r["time"])
 		ok(why.is_empty(), "%s (%s)" % [shop["id"], kind], ", ".join(why) if not why.is_empty() else "%.1f s, Weg %.1f s, Hand %d mm, Füße %.1f cm" % [r["time"], r["walked"],
@@ -130,7 +130,7 @@ func _rob(st: RefCounted, temper: String, count: int, limit := 14.0) -> Dictiona
 			continue
 		var had := float(probe.get("slip", 0.0))
 		_slide(probe)
-		if _opt("laden", "") != "" and float(probe.get("slip", 0.0)) - had > 0.004:
+		if (_opt("laden", "") != "" or OS.has_environment("SLIP")) and float(probe.get("slip", 0.0)) - had > 0.004:
 			print("    %.2f s rutscht %.1f mm, Schritt %d, %s, Tempo %.2f" % [time, (float(probe["slip"]) - had) * 1000.0, act.now, ped.steps.kind, Vector2(ped.velocity.x, ped.velocity.z).length()])
 		if not is_instance_valid(act):
 			break
@@ -150,7 +150,7 @@ func _rob(st: RefCounted, temper: String, count: int, limit := 14.0) -> Dictiona
 		r["step"] = act.now
 		r["grabs"] = act.grabs
 	if _opt("laden", "") != "":
-		print("  Abstand des Ziels vom Arm am Ende ", act.misses if is_instance_valid(act) else {}, " steht ", ped.global_position, " soll ", act.stand, " Rumpf ", act._lean)
+		print("  Abstand des Ziels vom Arm am Ende ", act.misses if is_instance_valid(act) else {}, " steht ", ped.global_position, " soll ", act.stand, " Rumpf ", act._lean, " Ablage ", act.pad, act.pad_half, " steht (Kasse) ", (act.till as Transform3D).affine_inverse() * act.stand)
 	r["time"] = time
 	r["slip"] = float(probe.get("slip", 0.0))
 	return r
@@ -240,7 +240,7 @@ func _course() -> void:
 			a.warn_shot()
 		a.set_rate(1.0))
 	var hit := await _timed(home, func(a: Node, t: float) -> void:
-		if absf(t - 3.0) < 0.5 / _fps():
+		if absf(t - 1.4) < 0.5 / _fps():
 			a.ped.take_hit(Vector3(0, 0, -1), 15.0, Vector3.ZERO)
 		a.set_rate(1.0))
 	ok(hit < plain - 0.2, "Ein Schlag treibt ihn an, er macht weiter", "%.1f statt %.1f s" % [hit, plain])
@@ -249,10 +249,10 @@ func _course() -> void:
 
 	# Abbruch zu jeder Zeit: nichts bleibt in der Luft, die Figur ist frei
 	for what: String in ["tot", "umgehauen", "waffe weg", "geht"]:
-		for at: float in [0.3, 1.6, 2.6, 3.1, 3.6]:
+		for at: float in [0.3, 1.1, 1.5, 1.9, 2.1, 2.3, 2.6, 3.2]:
 			var st := _stage(home, 14)
 			await _frames(0.6)
-			var act: Node = st.rob(st.customer(), "calm", 4)
+			var act: Node = st.rob(st.customer(), "calm", 17)
 			await _frames(at)
 			var p: Node3D = st.clerk
 			var laid: int = act.laid
@@ -271,11 +271,11 @@ func _course() -> void:
 			for v: Node in st.room.find_children("Ding*", "", true, false):
 				if v.get_parent() == p.skeleton:
 					loose += 1
-			ok(p.holdup == null and loose == 0 and st.room.find_child("Geld", true, false).get_child_count() == laid and absf(float(p.foot_lock.hurry) - 1.0) < 0.01,
-					"Abbruch „%s“ nach %.1f s" % [what, at], "%d Bündel liegen, %d gefallen" % [laid, _count(st.room, "Gefallen")])
+			ok(p.holdup == null and loose == 0 and st.room.find_child("Geld", true, false).get_child_count() == (laid - 2 if laid > 0 else 0) and absf(float(p.foot_lock.hurry) - 1.0) < 0.01,
+					"Abbruch „%s“ nach %.1f s" % [what, at], "%d Scheine abgelegt, %d gefallen" % [laid, _count(st.room, "Gefallen")])
 			st.clear()
 			await process_frame
-	for at: float in [0.4, 2.7, 3.4]:                        # Laden weggeräumt
+	for at: float in [0.4, 1.9, 2.4]:                        # Laden weggeräumt
 		var st := _stage(home, 14)
 		await _frames(0.6)
 		var act: Node = st.rob(st.customer(), "calm", 4)
@@ -379,7 +379,7 @@ func _street() -> void:
 				var good: bool = act.done and miss <= MISS_MAX and gap < 0.06 and float(probe.get("slip", 0.0)) <= SLIP_MAX and (got != null) == (plan != "fight")
 				if plan in ["notes", "whole"]:
 					good = good and reach_of > 0.35
-				ok(good and absf(t - 3.4) < 0.4, "%s aus %s, Person %d" % [plan, spot, body], "%.1f s, Hand %d mm, Füße %.1f cm, reicht %.2f m vor" % [t, int(miss * 1000.0), float(probe.get("slip", 0.0)) * 100.0, reach_of])
+				ok(good and absf(t - ActionsBalance.ROB_TIME) < 0.3, "%s aus %s, Person %d" % [plan, spot, body], "%.1f s, Hand %d mm, Füße %.1f cm, reicht %.2f m vor" % [t, int(miss * 1000.0), float(probe.get("slip", 0.0)) * 100.0, reach_of])
 				if got != null and not got is RigidBody3D:
 					got.queue_free()
 				st.clerk._begin_flee()
@@ -392,7 +392,7 @@ func _street() -> void:
 					ok(false, "danach ist nichts mehr in der Hand", "%d" % held)
 				st.clear()
 				await process_frame
-	for at: float in [0.3, 1.0, 1.7, 2.3, 2.9]:
+	for at: float in [0.3, 0.7, 1.0, 1.3, 1.6]:
 		for what: String in ["tot", "treffer", "waffe weg", "gelöscht"]:
 			var st: RefCounted = stage.street(self, 11)
 			await _frames(0.6)

@@ -82,7 +82,7 @@ static func street(t: SceneTree, seed_value: int, extra := {}) -> RefCounted:
 	return s
 
 
-func hold_up(from: Vector3, plan := "", spot := "", seconds := 3.4) -> PurseAct:
+func hold_up(from: Vector3, plan := "", spot := "", seconds := ActionsBalance.ROB_TIME) -> PurseAct:
 	clerk.threaten(from)
 	var a := PurseAct.new()
 	a.force_plan = plan
@@ -103,7 +103,7 @@ func _floor() -> void:
 
 
 ## Der Überfall beginnt. `from` = Ort des Spielers (Raum).
-func rob(from: Vector3, temper := "", count := 4) -> TillAct:
+func rob(from: Vector3, temper := "", count := 16) -> TillAct:
 	clerk.threaten(from)
 	act = TillAct.new()
 	act.begin(clerk, info["till"], room, grid, count)
