@@ -766,6 +766,7 @@ func spawn_reinforcements() -> int:
 ## Ein Einstiegspunkt der Verstärkung, `REINFORCE_EDGE` um den Spieler herum (Auftrag 56: die Karte ist zu groß für den Rand).
 func _edge_point() -> Vector3:
 	var p := _player_pos()
+	p.y = maxf(p.y, 0.15)                  # steht der Spieler in der U-Bahn, kommt die Verstärkung oben an (Auftrag 62)
 	var best := Vector3.ZERO
 	var best_d := -1.0
 	var start := cop_rng.randf() * TAU
@@ -795,6 +796,7 @@ func add_officer_at(pos: Vector3, hold := false, limit := 99, kind := "beamter")
 	if nav_map == RID() or all_cops().size() >= limit:
 		return null
 	_wanted_serial += 1
+	pos.y = maxf(pos.y, 0.15)              # auch wenn der Spieler in der U-Bahn steht (Auftrag 62)
 	var p := NavPoints.closest(nav_map, pos)
 	var o := _spawn_officer(9300 + _wanted_serial, p, "Wache%d" % _wanted_serial, kind)
 	reinforcements.append(o)

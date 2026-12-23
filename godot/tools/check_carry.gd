@@ -342,7 +342,7 @@ func _run() -> void:
 	await frames(30)
 	ok(th.charging and th.arc.visible and pl.hands.carry_charge > 0.4, "Ziegel: ausgeholt, Bahn sichtbar")
 	act.test_attack = false
-	await frames(2)
+	await frames(2 if pl.hands.motion == null else 14)              # Auftrag 59: Loslassen erst im Wurfbild (0,14 s)
 	ok(th.last_thrown != null and is_instance_valid(th.last_thrown) and th.last_thrown.kind == "brick" and th.carried.is_empty(), "Ziegel fliegt beim Loslassen")
 	act.test_captured = false
 

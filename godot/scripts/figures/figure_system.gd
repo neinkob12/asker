@@ -106,7 +106,7 @@ func _on_fired(d: Dictionary) -> void:
 			continue
 		if ped.global_position.distance_to(pos) > reach:
 			continue
-		ped.figure_life.startle_now()
+		ped.figure_life.startle_now(pos)
 		startled_total += 1
 
 

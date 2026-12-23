@@ -26,7 +26,8 @@ KIT = Material("square_kit", (1, 1, 1, 1), roughness=0.85)
 GLASS = Material("glass", (0.05, 0.09, 0.1, 1), roughness=0.12)
 PANE = Material("pane", (0.035, 0.06, 0.07, 0.5), roughness=0.1, blend=True, double_sided=True)
 
-# Treppen zur U-Bahn: Anfang (oben) und Ende (unten) der Mittellinie, Breite. Unten geschlossen, nur Kulisse.
+# Treppen zur U-Bahn: Anfang (oben) und Ende (unten) der Mittellinie, Breite. Seit Auftrag 62 offen: Hier entstehen nur Loch, Brüstung und
+# Schild; Stufen, Wände und alles darunter baut tools/underground_suedtor.py.
 STAIRS = [
     ((13.4, -131.0), (10.9, -117.5), 2.6),          # Bonner Straße, östlicher Gehweg
     ((-23.4, -106.6), (-14.4, -112.1), 2.6),        # Südwestecke zur Merowingerstraße
@@ -35,6 +36,8 @@ STAIRS = [
 ULRE_WALL = (-464.0, 247.2, 55.8)
 ULRE_HALF = 7.35
 PAVILION = {"x": -4.6, "y": -61.6, "w": 4.4, "l": 6.6}
+LIFT = {"u": -1.45, "w": 2.3, "l": 2.1}                 # Aufzugschacht im Pavillon (u zählt nach Süden zur Tür), Breite quer, Länge
+LIFT_AXIS = 12.4                                        # Achse des Platzes in Grad (placement["plaza"]["axis"]), für den Schacht vor dem Weltbau
 
 
 def lin(rgb, a=1.0):
@@ -84,8 +87,14 @@ def stair_frames():
     return out
 
 
+def lift_hole(grow=0.0):
+    f = pavilion_frame(LIFT_AXIS)
+    return f.rect(LIFT["u"] - LIFT["l"] / 2 - grow, LIFT["u"] + LIFT["l"] / 2 + grow, -LIFT["w"] / 2 - grow, LIFT["w"] / 2 + grow)
+
+
 def stair_holes():
-    return unary_union([f.rect(0.0, ln, -w / 2, w / 2) for f, ln, w in stair_frames()])
+    """Öffnungen im Boden: Treppen und Aufzugschacht der U-Bahn."""
+    return unary_union([f.rect(0.0, ln, -w / 2, w / 2) for f, ln, w in stair_frames()] + [lift_hole()])
 
 
 def stair_blocks():
@@ -104,42 +113,28 @@ def pavilion_poly(axis_deg):
 def build_stairs(solids):
     s = Soup()
     for f, ln, w in stair_frames():
-        depth = 3.4
-        steps = 17
-        run = ln - 0.9
-        for k in range(steps):
-            top = CURB - (k + 1) * depth / steps
-            u0 = 0.15 + k * run / steps
-            f.box(s, KIT, u0 + run / steps / 2, top - 0.25, 0.0, (run / steps, 0.25, w), lin((158, 154, 146)) if k % 2 == 0 else lin((136, 132, 126)))
         for side in (-1, 1):
-            f.box(s, KIT, ln / 2, CURB - depth - 0.2, side * (w / 2 - 0.05), (ln, depth + 0.2, 0.1), lin((142, 138, 132)))    # Wangen
-            f.box(s, KIT, ln / 2, CURB, side * (w / 2 + 0.12), (ln + 0.5, 0.24, 0.26), PALE)                            # Sockel
-            f.box(s, KIT, ln / 2, CURB + 1.22, side * (w / 2 + 0.12), (ln + 0.5, 0.06, 0.08), RAIL)                    # Handlauf
+            v = side * (w / 2 + 0.12)
+            f.box(s, KIT, ln / 2, CURB, v, (ln + 0.5, 0.24, 0.26), PALE)                            # Sockel
+            f.box(s, KIT, ln / 2, CURB + 1.22, v, (ln + 0.5, 0.06, 0.08), RAIL)                     # Handlauf
             n = max(2, int(ln // 1.7))
             for m in range(n + 1):
-                f.box(s, KIT, m * ln / n, CURB + 0.24, side * (w / 2 + 0.12), (0.06, 1.0, 0.06), RAIL)
-            a, b = f.p3(0, CURB + 0.28, side * (w / 2 + 0.12)), f.p3(ln, CURB + 0.28, side * (w / 2 + 0.12))
-            c, d = f.p3(ln, CURB + 1.2, side * (w / 2 + 0.12)), f.p3(0, CURB + 1.2, side * (w / 2 + 0.12))
+                f.box(s, KIT, m * ln / n, CURB + 0.24, v, (0.06, 1.0, 0.06), RAIL)
+            a, b = f.p3(0, CURB + 0.28, v), f.p3(ln, CURB + 0.28, v)
+            c, d = f.p3(ln, CURB + 1.2, v), f.p3(0, CURB + 1.2, v)
             s.quad(PANE, a, b, c, d)
-            rail = f.rect(-0.25, ln + 0.25, side * (w / 2 + 0.12) - 0.14, side * (w / 2 + 0.12) + 0.14)
-            solids.append([ring_of(rail), CURB, 1.3])
-        # Stirnseite über dem unteren Ende und geschlossenes Rollgitter; oben eine Kette als Absperrung
+            solids.append([ring_of(f.rect(-0.25, ln + 0.25, v - 0.14, v + 0.14)), CURB, 1.3])
+        # Stirnseite über dem unteren Ende
         f.box(s, KIT, ln + 0.05, CURB, 0.0, (0.26, 0.24, w + 0.5), PALE)
         f.box(s, KIT, ln + 0.05, CURB + 1.22, 0.0, (0.08, 0.06, w + 0.4), RAIL)
         a, b = f.p3(ln + 0.05, CURB + 0.28, -w / 2), f.p3(ln + 0.05, CURB + 0.28, w / 2)
         c, d = f.p3(ln + 0.05, CURB + 1.2, w / 2), f.p3(ln + 0.05, CURB + 1.2, -w / 2)
         s.quad(PANE, a, b, c, d)
-        f.box(s, KIT, ln - 0.1, CURB - depth, 0.0, (0.12, depth, w), DARK)
-        for k in range(9):
-            f.box(s, KIT, ln - 0.18, CURB - depth + 0.15 + k * 0.32, 0.0, (0.05, 0.05, w - 0.2), RAIL)
-        f.box(s, KIT, 0.0, CURB + 0.95, 0.0, (0.07, 0.08, w + 0.3), lin((190, 40, 36)))                                # Absperrbalken
-        f.box(s, KIT, 0.0, CURB + 0.5, 0.0, (0.07, 0.08, w + 0.3), lin((220, 218, 210)))
+        solids.append([ring_of(f.rect(ln, ln + 0.18, -w / 2 - 0.25, w / 2 + 0.25)), CURB, 1.3])
         # blaues Schild mit weißem U auf einem Mast
         post = (-0.1, w / 2 + 0.45)
         f.box(s, KIT, post[0], CURB, post[1], (0.09, 3.0, 0.09), DARK)
         _u_sign(s, f, post[0], CURB + 3.0, post[1], 0.8)
-        # Kein Weg hinein: ein hoher unsichtbarer Block über der ganzen Öffnung (auch gegen Darüberspringen)
-        solids.append([ring_of(f.rect(-0.1, ln + 0.18, -w / 2, w / 2)), CURB - 0.1, 2.6])
     return Node("stairs", s.primitives())
 
 
@@ -153,34 +148,58 @@ def _u_sign(s, f, u, h, v, size):
 
 
 def build_pavilion(axis_deg, solids):
+    """Glaspavillon über dem Aufzug: offene Tür zum Kreisel (u = +hl), Vorraum, hinten der Schacht (Kabine und Türen: scripts/underground)."""
+    assert abs(axis_deg - LIFT_AXIS) < 0.05, "LIFT_AXIS nachziehen"
     s = Soup()
     f = pavilion_frame(axis_deg)
     hl, hw = PAVILION["l"] / 2, PAVILION["w"] / 2
-    f.box(s, KIT, 0, CURB, 0, (2 * hl, 0.16, 2 * hw), lin((120, 120, 118)))
-    # Getönte Scheiben, dahinter der Aufzugschacht und eine Bank: man sieht hinein
-    f.box(s, PANE, 0, CURB + 0.16, 0, (2 * hl - 0.16, 2.75, 2 * hw - 0.16), None)
-    f.box(s, KIT, 0.9, CURB + 0.16, 0, (2.3, 2.75, 2.2), lin((96, 100, 104)))
-    f.box(s, KIT, 0.9, CURB + 0.3, 0, (2.4, 2.1, 1.3), STEEL)
-    f.box(s, KIT, -2.0, CURB + 0.5, 0, (0.4, 0.08, 2.6), WOOD)
-    f.box(s, KIT, -2.0, CURB + 0.16, 0, (0.3, 0.34, 0.2), DARK)
-    for u in np.linspace(-hl + 0.06, hl - 0.06, 6):
+    door, su, sl, sw = 0.95, LIFT["u"], LIFT["l"] / 2, LIFT["w"] / 2
+    # Boden rund um den Schacht, bündig mit dem Pflaster
+    floor = lin((120, 120, 118))
+    for u0, u1, v0, v1 in ((su + sl, hl, -hw, hw), (-hl, su - sl, -hw, hw), (su - sl, su + sl, -hw, -sw), (su - sl, su + sl, sw, hw)):
+        f.box(s, KIT, (u0 + u1) / 2, CURB - 0.1, (v0 + v1) / 2, (u1 - u0, 0.13, v1 - v0), floor)
+    def pane(u0, v0, u1, v1, h0=CURB + 0.06, h1=CURB + 2.9):
+        s.quad(PANE, f.p3(u0, h0, v0), f.p3(u1, h0, v1), f.p3(u1, h1, v1), f.p3(u0, h1, v0))
+    def wall(u0, u1, v0, v1, h=2.95):
+        solids.append([ring_of(f.rect(u0, u1, v0, v1)), CURB - 0.05, h])
+    e = 0.06
+    for v in (-hw + e, hw - e):
+        pane(-hl, v, hl, v)
+        wall(-hl, hl, v - 0.05, v + 0.05)
+    pane(-hl + e, -hw, -hl + e, hw)
+    wall(-hl, -hl + 0.12, -hw, hw)
+    for v0, v1 in ((-hw, -door), (door, hw)):
+        pane(hl - e, v0, hl - e, v1)
+        wall(hl - 0.12, hl, v0, v1)
+    pane(hl - e, -door, hl - e, door, CURB + 2.35)
+    for u in np.linspace(-hl + e, hl - e, 6):
         for v in (-hw + 0.05, hw - 0.05):
-            f.box(s, KIT, u, CURB + 0.16, v, (0.09, 2.8, 0.09), STEEL)
-    for v in np.linspace(-hw + 0.06, hw - 0.06, 4):
-        for u in (-hl + 0.05, hl - 0.05):
-            f.box(s, KIT, u, CURB + 0.16, v, (0.09, 2.8, 0.09), STEEL)
+            f.box(s, KIT, u, CURB, v, (0.09, 2.96, 0.09), STEEL)
+    for u, v in [(-hl + 0.05, k) for k in (-0.75, 0.75)] + [(hl - 0.05, -door), (hl - 0.05, door)]:
+        f.box(s, KIT, u, CURB, v, (0.09, 2.96, 0.09), STEEL)
+    f.box(s, KIT, hl - 0.05, CURB + 2.3, 0, (0.09, 0.08, 2 * door), STEEL)
+    # Schacht: Rahmen und Seiten aus Glas, Tür zum Vorraum bleibt frei
+    for u in (su - sl - 0.05, su + sl + 0.05):
+        for v in (-sw - 0.05, sw + 0.05):
+            f.box(s, KIT, u, CURB, v, (0.1, 2.96, 0.1), DARK)
+    f.box(s, KIT, su + sl + 0.05, CURB + 2.25, 0, (0.1, 0.71, 2 * sw), DARK)
+    for v in (-sw - 0.05, sw + 0.05):
+        pane(su - sl, v, su + sl, v)
+        wall(su - sl, su + sl, v - 0.05, v + 0.05)
+    pane(su - sl - 0.05, -sw, su - sl - 0.05, sw)
+    wall(su - sl - 0.1, su - sl, -sw, sw)
+    for v0, v1 in ((-sw, -0.6), (0.6, sw)):
+        f.box(s, KIT, su + sl + 0.05, CURB, (v0 + v1) / 2, (0.08, 2.3, v1 - v0), STEEL)
+        wall(su + sl, su + sl + 0.1, v0, v1)
     # flaches Dach mit hellem Lamellenrand
     f.box(s, KIT, 0, CURB + 2.95, 0, (2 * hl + 0.7, 0.12, 2 * hw + 0.7), DARK)
     for k in range(4):
         grow = 0.62 - 0.05 * k
         f.box(s, KIT, 0, CURB + 3.07 + k * 0.13, 0, (2 * hl + grow, 0.08, 2 * hw + grow), PALE)
     f.box(s, KIT, 0, CURB + 3.55, 0, (2 * hl + 0.3, 0.1, 2 * hw + 0.3), lin((120, 122, 124)))
-    # Aufzugtür zum Kreisel, U-Schild
-    f.box(s, KIT, hl - 0.02, CURB + 0.16, 0.0, (0.06, 2.3, 1.5), STEEL)
-    f.box(s, GLASS, hl + 0.02, CURB + 0.3, 0.0, (0.06, 2.05, 1.2), None)
+    solids.append([ring_of(f.rect(-hl - 0.3, hl + 0.3, -hw - 0.3, hw + 0.3)), CURB + 2.95, 0.7])
     _u_sign(s, f, hl + 0.3, CURB + 3.05, hw - 0.6, 0.85)
     _u_sign(s, f, -hl - 0.3, CURB + 3.05, -hw + 0.6, 0.85)
-    solids.append([ring_of(pavilion_poly(axis_deg)), 0.0, 3.8])
     return Node("pavilion", s.primitives())
 
 

@@ -719,7 +719,7 @@ func _check_input_flow() -> void:
 	await frames(20)
 	var charging: bool = th.charging
 	Input.action_release("attack")
-	await frames(3)
+	await frames(3 if pl.hands.motion == null else 14)             # Auftrag 59: Das Ding verlässt die Hand im Bild des Loslassens (0,14 s), nicht beim Tastendruck
 	ok(charging, "mit Ding in der Hand holt die Maustaste aus (Balken Wurf)")
 	ok(th.thrown_total == thrown0 + 1 and not th.has_item(), "losgelassen: das Ding fliegt")
 	await frames(30)

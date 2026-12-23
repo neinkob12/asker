@@ -82,7 +82,8 @@ static func _pick(rng: RandomNumberGenerator, list: Array):
 ## Würfelt ein Aussehen. `role` bestimmt feste Anteile (Uniform, Hein, Verkäufer, Fahrer, Arbeiter).
 static func roll(seed_value: int, role := "civil") -> Dictionary:
 	var bare := role == "officer_team"         # Einsatzzug (Auftrag 56): Uniform ohne Mütze, den Helm setzt `team_kit.gd` auf
-	var out_role := "officer" if bare else role
+	var crew := role == "crew_ems" or role == "crew_fire"      # Rettung und Feuerwehr: Kleidung wie die Arbeiter, Warnweste am Körper
+	var out_role := "officer" if bare else ("worker" if crew else role)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var look := {}
@@ -333,6 +334,18 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 		if not (hair in HAIR_UNDER_HAT):
 			hair = "short" if not female else "ponytail"
 		grime = rng.randf_range(0.55, 0.9)
+	if crew:
+		var fire := role == "crew_fire"
+		hat = "hardhat" if fire else ""
+		hat_c = Color(0.80, 0.82, 0.74)
+		layer_c = Color(0.80, 0.12, 0.08) if fire else Color(0.96, 0.42, 0.05)
+		top = "sweater"
+		top_c = Color(0.10, 0.12, 0.17) if fire else Color(0.88, 0.89, 0.90)
+		top2_c = _tone(top_c, 0.8)
+		bottom = "cargo"
+		bot_c = Color(0.10, 0.12, 0.17) if fire else Color(0.70, 0.14, 0.09)
+		shoe_c = Color(0.06, 0.06, 0.07)
+		grime = 0.1
 	look["hair"] = hair
 	look["hat"] = hat
 	look["beard"] = beard

@@ -8,7 +8,7 @@ extends Node
 signal rescued(reason: String)
 
 const STUCK_TIME := 1.5
-const FALL_Y := -3.0
+const FALL_Y := WorldDepth.FALL
 const SAFE_EVERY := 0.5            # alle 0,5 s prüfen, ob der Platz rundum frei ist
 const SAFE_KEEP := 40              # so viele sichere Punkte merken (20 s)
 const SAFE_MIN_DIST := 3.0         # beim Zurücksetzen mindestens so weit weg vom Festhängeort
@@ -46,7 +46,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var pos: Vector3 = player.global_position
 	# Unter den Boden gefallen
-	if pos.y < FALL_Y:
+	if pos.y < WorldDepth.fall_limit(pos):            # in der U-Bahn liegt der Boden tiefer (Auftrag 62)
 		rescue("fall")
 		return
 	# Sichere Punkte merken
@@ -181,7 +181,7 @@ func free_directions() -> int:
 func pick_target() -> Vector3:
 	var here: Vector3 = player.global_position
 	for i in range(safe_points.size() - 1, -1, -1):
-		if Vector2(safe_points[i].x - here.x, safe_points[i].z - here.z).length() >= SAFE_MIN_DIST and safe_points[i].y > FALL_Y + 1.0:
+		if Vector2(safe_points[i].x - here.x, safe_points[i].z - here.z).length() >= SAFE_MIN_DIST and safe_points[i].y > WorldDepth.fall_limit(safe_points[i]) + 1.0:
 			return safe_points[i]
 	return fallback
 

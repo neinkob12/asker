@@ -108,6 +108,8 @@ func _gather() -> void:
 				continue
 			if grp == "clerks" and p.is_in_group("pedestrians"):
 				continue
+			if WorldDepth.is_below(p.global_position):          # unter der Straße fährt nichts (Auftrag 62)
+				continue
 			var down := _is_down(p)
 			_peds.append(p)
 			_down.append(down)

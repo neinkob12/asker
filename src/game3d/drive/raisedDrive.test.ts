@@ -38,7 +38,8 @@ interface Trace {
   y: number;
 }
 
-describe('Fahren über Erhöhungen', () => {
+// Rechnet lange (bis 5 s auf dem Prüfrechner von GitHub), deshalb mehr Zeit als üblich
+describe('Fahren über Erhöhungen', { timeout: 60000 }, () => {
   let world: HeadlessWorld;
 
   beforeAll(() => {

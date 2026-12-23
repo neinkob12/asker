@@ -37,6 +37,7 @@ var sip_timer := 6.0
 var sipping := false
 var eyes_on := false
 var greets_total := 0                    # für die Prüfung
+var _shielding := false                  # Arme sind gerade vor dem Gesicht
 var startles_total := 0
 var last_gaze_set := Vector2(9.0, 9.0)
 var eye_node: GeometryInstance3D
@@ -127,6 +128,13 @@ func step(delta: float) -> void:
 	pose.weight_shift = float(style["lean_side"]) * sin(t * 0.35 + float(style["phase"])) * (1.0 - walk_amt) if st == S.STAND or st == S.PAUSE else 0.0
 	startle = move_toward(startle, 0.0, delta / FiguresBalance.STARTLE_TIME)
 	pose.startle = startle
+	if ped.foot_lock != null:                      # Auftrag 59: in die Knie, Rücken rund, Arme vor das Gesicht
+		ped.foot_lock.flinch = PoseLib.smooth01(minf((1.0 - startle) * 3.5, 1.0)) * PoseLib.smooth01(minf(startle * 1.8, 1.0)) if startle > 0.0 else 0.0
+		if _shielding and (startle < 0.3 or st == S.FLEE):
+			_shielding = false
+			for which in ["main", "off"]:
+				if String(ped.layers.arm_want[which]) == "flinch":
+					ped.layers.set_arm(which, "")
 	if nod_t >= 0.0:
 		nod_t += delta
 		var k := nod_t / FiguresBalance.NOD_TIME
@@ -297,9 +305,18 @@ func nod_back(from_pos: Vector3) -> void:
 
 
 ## Schreck: Schultern hoch, Kopf zurück, Lidschlag (laute Geräusche in der Nähe).
-func startle_now() -> void:
+func startle_now(from := Vector3.INF) -> void:
 	startle = 1.0
 	startles_total += 1
+	if ped.foot_lock == null or not ped.on_feet() or not (ped.state in [S.WANDER, S.PAUSE, S.STAND]):
+		return
+	_shielding = true
+	for which in ["main", "off"]:
+		if String(ped.layers.arm_want[which]) == "":
+			ped.layers.set_arm(which, "flinch")
+	if from != Vector3.INF:                   # Kopf herum zum Knall
+		ped.glance_yaw = clampf(wrapf(ped.yaw_to(from) - ped.look_yaw, -PI, PI), -1.2, 1.2)
+		ped.glance_timer = 0.8
 
 
 # --- Gegenstände ---------------------------------------------------------------------------------------------------------

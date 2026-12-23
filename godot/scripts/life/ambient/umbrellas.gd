@@ -88,8 +88,9 @@ func tick(rain: float, dt: float) -> void:
 		if not is_instance_valid(ped) or ped.model == null:
 			continue
 		var dist := Vector2(ped.global_position.x - origin.x, ped.global_position.z - origin.z).length()
-		_umbrella_for(ped, dist, raining)
-		_hurry_for(ped, rain)
+		var below := WorldDepth.is_below(ped.global_position)          # unten in der Station bleibt es trocken (Auftrag 62)
+		_umbrella_for(ped, dist, raining and not below)
+		_hurry_for(ped, 0.0 if below else rain)
 	_shelter_pass(origin, rain)
 	_cleanup()
 
@@ -193,7 +194,7 @@ func _shelter_pass(origin: Vector3, rain: float) -> void:
 	for ped in _all_peds():
 		if sheltering.size() >= B.SHELTER_MAX:
 			break
-		if not is_instance_valid(ped) or sheltering.has(ped) or not _fit(ped):
+		if not is_instance_valid(ped) or sheltering.has(ped) or not _fit(ped) or WorldDepth.is_below(ped.global_position):
 			continue
 		# nur wer gerade geht oder wartet (nicht sitzt, nicht angesprochen wird, nichts anderes tut)
 		if int(ped.state) != Pedestrian.State.WANDER and int(ped.state) != Pedestrian.State.PAUSE:

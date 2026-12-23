@@ -76,6 +76,8 @@ func _physics_process(delta: float) -> void:
 
 ## Ein Übergang in der Nähe von `pos`: {"i", "from", "to", "road", "rail"} oder leer. `last` (Nummer) kommt nicht gleich wieder dran.
 func near(pos: Vector3, last: int, rng: RandomNumberGenerator) -> Dictionary:
+	if WorldDepth.is_below(pos):
+		return {}
 	var found: Array = []
 	var r := ActorBalance.CROSS_NEAR
 	for cx in range(floori((pos.x - r) / CELL), floori((pos.x + r) / CELL) + 1):
@@ -169,6 +171,8 @@ func near_rail(p: Vector3) -> bool:
 
 ## Muss jemand mit Ziel, der in Richtung `dir` geht, jetzt vor dem Gleis warten? Wer schon darauf steht, geht weiter.
 func rail_wait(pos: Vector3, dir: Vector3) -> bool:
+	if WorldDepth.is_below(pos):
+		return false                 # unter der Straße (Auftrag 62)
 	var ahead := pos + dir * 1.3
 	if not near_rail(ahead):
 		return false

@@ -17,6 +17,8 @@ const STEP_HEIGHT := 0.38
 const MOUSE_SENS := 0.0022
 const STEP_LENGTH := 0.85        # Meter je Schritt (Ton), beim Sprinten länger (STEP_LENGTH_SPRINT)
 const STEP_LENGTH_SPRINT := 1.35
+const STRIDE_WALK := 1.5           # Auftrag 59 (`--anim=neu`): Meter je Schritt bei Gehtempo (2,8 Schritte/s) …
+const STRIDE_SPRINT := 2.3         # … und im Sprint (3,2 Schritte/s)
 const BASE_FOV := 78.0
 const AIM_FOV_RATE := 11.0          # wie schnell der Blickwinkel beim Zielen nachläuft
 const RECOIL_RETURN := 7.0          # Kamerasprung des Schusses klingt mit dieser Rate ab (1/s)
@@ -170,7 +172,13 @@ func _physics_process(delta: float) -> void:
 	landing_vel += (-90.0 * landing_dip - 13.0 * landing_vel) * delta
 	landing_dip += landing_vel * delta
 	var moving := Vector2(velocity.x, velocity.z).length()
-	if grounded and moving > 0.5:
+	if grounded and moving > 0.5 and hands.motion != null:
+		# Auftrag 59: ein Umlauf der Phase = ein Schritt. Bild, Hände und Ton gehen im selben Takt
+		var before := floori(bob_t / TAU - 0.75)
+		bob_t += delta * moving / lerpf(STRIDE_WALK, STRIDE_SPRINT, clampf((moving - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED), 0.0, 1.0)) * TAU
+		if floori(bob_t / TAU - 0.75) != before:
+			Sfx.step(global_position, sprint)
+	elif grounded and moving > 0.5:
 		bob_t += delta * (moving * 1.55)
 		step_dist += moving * delta
 		if step_dist >= (STEP_LENGTH_SPRINT if sprint else STEP_LENGTH):
@@ -186,9 +194,14 @@ func _physics_process(delta: float) -> void:
 	if GameState.dizzy_left > 0.0:
 		sway = sin(Time.get_ticks_msec() * 0.003) * 0.03 * clampf(GameState.dizzy_left / 2.0, 0.0, 1.0)
 	var bobv := sin(bob_t) * 0.028 * clampf(moving / SPRINT_SPEED, 0, 1)
+	if hands.motion != null:
+		bobv = 0.0                     # der Gang der Kamera kommt aus `HandMotion` (über `hands.cam_pos`)
 	head.position.y = eye - sit_drop * (1.0 - down_t) + landing_dip + (bobv if down_t < 0.1 else 0.0)
 	camera.rotation.z = lerpf(0.0, deg_to_rad(68.0), smoothstep(0.0, 1.0, down_t)) + sway
-	if damage_shake > 0.0:
+	if hands.motion != null:
+		damage_shake = 0.0             # Treffer stoßen den Kopf vom Angreifer weg (`take_damage`)
+		camera.rotation.x = 0.0
+	elif damage_shake > 0.0:
 		damage_shake = maxf(damage_shake - delta * 3.0, 0.0)
 		camera.rotation.x = sin(Time.get_ticks_msec() * 0.05) * 0.03 * damage_shake
 	else:
@@ -212,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	camera.rotation += hands.cam_rot * (PI / 180.0)
 	camera.position = hands.cam_pos
 	_update_focus()
-	if global_position.y < -15.0:
+	if global_position.y < minf(-15.0, WorldDepth.fall_limit(global_position) - 1.0):         # U-Bahn liegt tiefer (Auftrag 62)
 		global_position = Vector3(0, 2, 0)
 
 
@@ -412,6 +425,8 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 			hands.block_hit(clampf(amount / Balance.PED_PUNCH_DAMAGE, 0.4, 1.6))
 	GameState.hurt(a)
 	damage_shake = 1.0
+	if hands.motion != null:
+		hands.motion.hurt((from_pos - global_position) * global_basis, clampf(a / Balance.PED_PUNCH_DAMAGE, 0.4, 1.3))
 	Sfx.play("hit", -2.0)
 
 

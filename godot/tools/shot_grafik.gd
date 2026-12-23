@@ -22,6 +22,7 @@ const VIEWS := {
 	"dach": [Vector3(20.0, 45.0, 150.0), Vector3(-130.0, 0.0, 20.0)],
 	"haus": [Vector3(-26.0, 1.7, -56.5), Vector3(-35.0, 6.6, -60.0)],                 # Auftrag 61: ein Haus von gegenüber
 	"severinhoch": [Vector3(-27.5, 1.65, -46.0), Vector3(-37.0, 9.0, -92.0)],
+	"torburg": [Vector3(3.0, 1.7, -13.0), Vector3(-6.5, 2.5, -21.0)],                  # Straßenschilder am Severinstor
 	"elsassprobe": [Vector3(-88.0, 1.65, 181.5), Vector3(-160.0, 9.5, 137.0)],
 	"elsasshaus": [Vector3(-113.5, 1.7, 171.5), Vector3(-105.0, 6.4, 161.5)],
 	"nah": [Vector3(-103.0, 1.65, 169.6), Vector3(-99.8, 2.2, 166.9)],                # zwei Meter vor der Wand

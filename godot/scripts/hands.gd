@@ -52,6 +52,7 @@ var windup := 0.0                    # 0..1: wie weit der Schläger ausholt (`se
 var cam_rot := Vector3.ZERO          # Kamerabewegung aus Schlag, Treffer, Ausweichen: Nicken, Gieren, Rollen (Grad), der Spieler legt sie auf
 var cam_pos := Vector3.ZERO          # dazu Versatz der Kamera (m)
 var guard_time := 0.0
+var carry_mass := 0.4                 # Gewicht des getragenen Dings (kg), nur fürs Bild
 var handover_left := 0.0
 var joint_left := 0.0
 var phone_left := 0.0
@@ -164,6 +165,13 @@ var _look_seen := false
 var free_view := false               # Bildskripte stellen Maßstab und Drehung der Hände selbst ein (dann kein Nachlaufen)
 var sway_rot := Vector3.ZERO         # Nachlaufen der Hände beim Umsehen (Grad)
 var _sway_v := Vector3.ZERO
+## Griffe einer Waffe in `HandsBalance.WEAPONS`: Schlüssel, Hand
+const GRIP_KEYS := [["r", 1], ["l", 0], ["l_reload", 0], ["l_mag", 0], ["l_rack", 0], ["l_open", 0], ["l_eject", 0], ["l_load", 0], ["l_shell", 0]]
+const CYL_HOME := Vector3(0, 0.0725, -0.07)      # Trommel im Rahmen (Raum der Waffe)
+const GRAB_SEEN := 0.45              # Anteil des Griffs in die Tasche, ab dem das neue Ding in der Hand zu sehen ist
+var motion: HandMotion               # neue Bewegung (Auftrag 59, `--anim=neu`), null = wie bisher
+var free_p: Array = [Vector3.ZERO, Vector3.ZERO]      # was Schritte und Atem gerade auf die leere Hand legen (Prüfskripte)
+var _look_rate := Vector2.ZERO       # Drehrate der Kamera (rad/s: Nicken, Gieren)
 
 
 func _ready() -> void:
@@ -171,6 +179,9 @@ func _ready() -> void:
 	_rng.seed = HandsBalance.SHELL_SEED
 	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
+	if HandMotion.enabled():
+		motion = HandMotion.new(self)
+	HandFight.neu = motion != null
 	# Größe im Bild: quer und hoch strecken, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur für die Hände
 	# (der übliche Kniff in Ego-Spielen), ohne zweite Kamera; Haltungen, Wandschutz und Ausblenden rechnen weiter in echten Metern.
 	scale = Vector3(HandStyle.f("view"), HandStyle.f("view"), 1.0)
@@ -224,7 +235,7 @@ func warm_grips() -> void:
 	for id in (HandsBalance.WEAPONS as Dictionary).keys():
 		var wp: Dictionary = HandsBalance.WEAPONS[id]
 		var open := false
-		for hand_key in [["r", 1], ["l", 0], ["l_reload", 0]]:
+		for hand_key in GRIP_KEYS:
 			if wp.has(hand_key[0]) and not _grip_cache.has("%s:%d:%s" % [wp[hand_key[0]], hand_key[1], HandStyle.id]):
 				open = true
 		if not open or not WeaponModels.has(String(id)):
@@ -235,7 +246,7 @@ func warm_grips() -> void:
 		_wp = wp
 		_marks = _marks_of(node)             # die Stützhand sitzt am Marker `Support`
 		weapon_node = node                   # nur zum Messen der Formen, hängt nie im Baum
-		for hand_key in [["r", 1], ["l", 0], ["l_reload", 0]]:
+		for hand_key in GRIP_KEYS:
 			if wp.has(hand_key[0]):
 				_grip_of(String(wp[hand_key[0]]), int(hand_key[1]))
 		weapon_node = null
@@ -640,7 +651,11 @@ func _stance(i: int, as_mode := -1) -> Dictionary:
 		var k: Vector3 = g["k"]
 		# Deckung federt im Stand: beide Fäuste kreisen klein und versetzt, wie bei jemandem, der auf den Ballen steht
 		var ph := sway_t * HandsBalance.GUARD_BOUNCE_RATE
-		k += Vector3(sin(ph + i * 0.7) * 0.4, sin(ph * 2.0 + i * 1.1), 0.0) * HandsBalance.GUARD_BOUNCE
+		k += Vector3(sin(ph + i * 0.7) * 0.4, sin(ph * 2.0 + i * 1.1), 0.0) * HandsBalance.GUARD_BOUNCE if motion == null else motion.guard_offset(i)
+		if motion != null and punch_t >= 0.0 and _strike_on and i != punch_side:
+			# Gegenzug: Beim Ausholen kommt die andere Faust vor, mit dem Schlag reißt der Körper sie zurück (und aus dem Weg der Schlagfaust)
+			var turn := HandFight.body(punch_kind, punch_t * HandFight.length(punch_kind, false), _strike_landed)
+			k += Vector3(0.09 if i == 1 else -0.09, -0.05, 0.13) * minf(turn, 1.0) if turn > 0.0 else Vector3(-0.01 if i == 1 else 0.01, 0.0, 0.07) * turn
 		if punch_t >= 0.0 and i != punch_side:
 			k += HandFight.COVER * Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)      # die andere Faust bleibt am Kinn
 		g["k"] = k
@@ -804,6 +819,8 @@ func _clear_props() -> void:
 	phone_left = 0.0
 	handover_left = 0.0
 	joint_left = 0.0
+	if motion != null:
+		motion.daily.stop()
 	for p in [prop_phone, prop_cash, prop_goods, prop_joint]:
 		if p != null:
 			(p as Node3D).visible = false
@@ -817,6 +834,8 @@ func _clear_props() -> void:
 func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
 	if mode == Mode.PHONE:
 		stop_phone()                      # wer zuschlägt, steckt das Handy weg
+	if motion != null:
+		motion.daily.stop()
 	if mode == Mode.HANDOVER or mode == Mode.JOINT or arms.size() < 2:
 		return 0.0
 	punch_t = 0.0
@@ -826,10 +845,20 @@ func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
 	punch_depth = _safe_depth(depth)
 	_vary = HandFight.vary(_vary_rng if variation else null)
 	punch_len = HandFight.length(punch_kind, false) / float(_vary["speed"])
-	guard_time = GUARD_HOLD
+	guard_time = GUARD_HOLD if not _throws_new() else 0.0
 	_strike_on = false
 	_stop_left = 0.0
 	return punch_len
+
+
+## Läuft gerade ein Wurf nach der neuen Art (Auftrag 59)?
+func _throws_new() -> bool:
+	return motion != null and punch_t >= 0.0 and punch_kind == "throw"
+
+
+## Ding noch in der Wurfhand? (bis zum Trefferbild, dann übernimmt `ActionThrow`)
+func _throw_holds() -> bool:
+	return _throws_new() and not _strike_sent and carry_key != "" and not carry_two
 
 
 static func _default_kind(side: int) -> String:
@@ -843,7 +872,7 @@ func shove() -> float:
 
 ## Tiefe des Trefferpunkts: nie in eine Wand hinein, die schon vor der Kamera steht.
 func _safe_depth(depth: float) -> float:
-	var d := depth if is_finite(depth) and depth > 0.0 else -float(((HandFight.data(punch_kind)["keys"] as Dictionary)["hit"] as Dictionary)["k"].z)
+	var d := depth if is_finite(depth) and depth > 0.0 else HandFight.hit_depth(punch_kind)
 	if wall_dist < 90.0:
 		d = minf(d, wall_dist - HandsBalance.WALL_MARGIN * 0.5)
 	return clampf(d, HandFight.DEPTH_MIN, HandFight.DEPTH_MAX)
@@ -937,6 +966,8 @@ func set_weapon(id: String, hold := "") -> void:
 	mode = Mode.GUN
 	punch_t = -1.0
 	_holstering = false
+	if motion != null:
+		motion.bump()
 
 
 ## Einhändige Nahkampfwaffe: Die freie Linke hält die Deckung.
@@ -1014,7 +1045,7 @@ func _install_weapon(id: String, hold: String) -> bool:
 	_marks = _marks_of(node)
 	_make_flash()
 	weapon_mount.transform = _mount_xf()
-	for hand_key in [["r", 1], ["l", 0], ["l_reload", 0]]:
+	for hand_key in GRIP_KEYS:
 		if _wp.has(hand_key[0]):
 			_grip_of(String(_wp[hand_key[0]]), int(hand_key[1]))      # jetzt rechnen: alle Teile stehen in Ruhe
 	recoil = 0.0
@@ -1117,7 +1148,8 @@ func _shell_look(mi: MeshInstance3D) -> void:
 
 
 ## Lässt eine Hülse aus dem Auswurf springen (rechts, hoch und etwas nach hinten, wie ein Teilchen, gedeckelt durch den Pool).
-func eject_shell() -> void:
+## `kick` (Raum der Waffe, m/s) ersetzt den Auswurf nach rechts.
+func eject_shell(kick := Vector3.ZERO) -> void:
 	if not HandsBalance.SHELLS or weapon_node == null or _shell_nodes.is_empty() or not is_inside_tree() or not weapon_node.is_inside_tree():
 		return
 	var port := weapon_node.find_child("EjectPort", true, false) as Node3D
@@ -1130,10 +1162,14 @@ func eject_shell() -> void:
 	var up := to_local(port.global_position + port.global_basis.y) - origin
 	var back := to_local(port.global_position + port.global_basis.z) - origin
 	var node := _shell_nodes[k]
+	if _moves_new():
+		motion.loading.dress(node, weapon_id)
 	node.position = origin
 	node.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0)
 	node.visible = true
 	_shell_vel[k] = right * _rng.randf_range(1.5, 2.3) + up * _rng.randf_range(1.0, 1.8) + back * _rng.randf_range(0.3, 0.8)
+	if kick != Vector3.ZERO:
+		_shell_vel[k] = (right * kick.x + up * kick.y + back * kick.z) * _rng.randf_range(0.6, 1.2) + right * _rng.randf_range(-0.2, 0.2)
 	_shell_spin[k] = Vector3(_rng.randf_range(-14, 14), _rng.randf_range(-14, 14), _rng.randf_range(-14, 14))
 	_shell_age[k] = 0.0
 
@@ -1170,6 +1206,8 @@ func fire_kick(distance := 0.05) -> void:
 	recoil = 1.0
 	recoil_dist = clampf(distance, 0.0, 0.3) if is_finite(distance) else 0.05      # NaN würde die Hände für immer verschwinden lassen
 	_flash_t = HandsBalance.FLASH_TIME
+	if motion != null:
+		motion.fire()
 	if muzzle_flash != null:
 		muzzle_flash.visible = true
 		(muzzle_flash.get_child(0) as Node3D).rotation.z = _rng.randf() * TAU
@@ -1189,7 +1227,7 @@ func set_reload(progress: float) -> void:
 	var was := reload_progress
 	reload_progress = progress if is_finite(progress) else -1.0
 	progress = reload_progress
-	if progress >= 0.0 and was < 0.0 and String(_wp.get("reload", "")) == "cylinder" and HandsBalance.SHELLS:
+	if progress >= 0.0 and was < 0.0 and String(_wp.get("reload", "")) == "cylinder" and HandsBalance.SHELLS and not _moves_new():
 		# beim Öffnen der Trommel fallen die Hülsen heraus
 		for k in 3:
 			eject_shell()
@@ -1215,6 +1253,8 @@ func swing(_kind := "") -> float:
 	# Der Hieb beginnt dort, wo die Waffe gerade im Bild ist (Ruhe, halb ausgeholt, noch im Nachschwung)
 	var hand := Transform3D(_arm_basis(cur_r[1]), cur_p[1])
 	_swing_from = hand * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+	if motion != null:
+		motion.swing_start(k)
 	return float((HandsBalance.SWING_TIMES as Dictionary)[k])
 
 
@@ -1237,6 +1277,8 @@ func set_strain(amount: float) -> void:
 ## Landestoß: die Hände sinken kurz und kippen (`amount` 0..1). Wird auch von selbst erkannt, wenn der Spieler landet.
 func land_kick(amount := 1.0) -> void:
 	if HandsBalance.LANDING and is_finite(amount):
+		if motion != null:
+			motion.land(clampf(amount, 0.0, 1.0))
 		land_amount = maxf(land_amount, clampf(amount, 0.0, 1.0))
 
 
@@ -1251,6 +1293,14 @@ func start_handover(duration: float, goods := true, sort := "") -> void:
 	handover_left = duration
 	prop_goods.visible = goods
 	prop_cash.visible = not goods
+	if motion != null:
+		motion.daily.start("goods" if goods else "cash", duration)
+
+
+## Der Spieler hat etwas benutzt (Signal `interact`): Die freie Hand greift danach.
+func _on_used(what: Node) -> void:
+	if motion != null and not (is_instance_valid(what) and what is CharacterBody3D):
+		motion.daily.reach()
 
 
 func start_joint(duration: float) -> void:
@@ -1260,6 +1310,8 @@ func start_joint(duration: float) -> void:
 	mode = Mode.JOINT
 	joint_left = duration
 	prop_joint.visible = true
+	if motion != null:
+		motion.daily.start("joint", duration)
 
 
 ## Handy in die offene Hand nehmen (nur ohne Waffe). `duration` 0 = bleibt, bis `stop_phone` kommt. Gibt zurück, ob es geklappt hat.
@@ -1272,6 +1324,8 @@ func start_phone(duration := 0.0) -> bool:
 	phone_left = duration
 	prop_phone.visible = true
 	punch_t = -1.0
+	if motion != null:
+		motion.daily.start("phone", duration)
 	return true
 
 
@@ -1282,6 +1336,8 @@ func stop_phone() -> void:
 		prop_phone.visible = false
 	if mode == Mode.PHONE:
 		mode = Mode.REST
+		if motion != null:
+			motion.daily.leave()
 
 
 # --- Tragen (Auftrag 56) ---
@@ -1357,9 +1413,14 @@ func carry_frame_now() -> void:
 func _carry_pose(i: int) -> Dictionary:
 	if not carry_two:
 		if i == 0:
-			return _fist_pose(_stance(0, Mode.BLOCK if blocking else Mode.REST))
+			var free := _fist_pose(_stance(0, Mode.BLOCK if blocking else Mode.REST))
+			if motion != null and carry_charge > 0.0:
+				free = _mix(free, _fist_pose(HandFight.resolve(HandFight.THROW_AIM, 0)), smoothstep(0.0, 0.8, carry_charge))    # die freie Hand zeigt zum Ziel
+			return free
 		var ps: Dictionary = _carry_grips["held"]
 		var c := smoothstep(0.0, 1.0, carry_charge)
+		if motion != null:
+			return _held_new(ps, c)
 		# Ausholen: Die Hand geht neben den Kopf zurück, das Ding kippt nach hinten
 		var pb := Basis(Vector3.RIGHT, deg_to_rad(HandsBalance.CARRY_COCK_TILT * c)) * _melee_basis(ps["d"], ps["e"])
 		var at := from_cam((ps["p"] as Vector3) + HandsBalance.CARRY_COCK * c)
@@ -1380,6 +1441,31 @@ func _carry_pose(i: int) -> Dictionary:
 		pose = _mix(_carry_from[i], pose, smoothstep(0.0, 1.0, carry_grab))
 		pose["g"] = k2
 		pose["exact"] = true
+	return pose
+
+
+## Kleines Ding in der Hand, neue Bewegung: aus der Tasche geholt, getragen, zum Wurf neben den Kopf genommen (`c` 0..1).
+func _held_new(ps: Dictionary, c: float) -> Dictionary:
+	var up := smoothstep(GRAB_SEEN, 1.0, carry_grab)
+	var pb := Basis(Vector3.RIGHT, deg_to_rad(-30.0 * (1.0 - up))) * _melee_basis(ps["d"], ps["e"])
+	var at := from_cam(ps["p"])
+	var heavy := clampf((carry_mass - 0.4) / 1.0, 0.0, 1.0)          # Flasche 0, Ziegel 1
+	at += Vector3(0.06, -0.52, 0.14) * (1.0 - up) + Vector3(0.0, -0.035, 0.02) * heavy
+	var key := _carry_grip_key(1)
+	var h := Transform3D(pb, at) * _hand_in_item(key, 1.0)
+	var pose := {"p": h.origin, "r": _euler_deg(h.basis), "f": PackedFloat32Array([0.5, 0.5, 0.5, 0.5, 0.5]), "s": 0.0, "j": _grip_of(key, 1), "ik": 1.0, "g": key}
+	if c > 0.0:
+		var ch := HandFight.arm(HandFight.THROW_COCK)
+		var cock := _fist_pose(ch)
+		var w := c * up
+		var grip: PackedFloat32Array = pose["j"]
+		pose = _mix(pose, cock, w)
+		pose["j"] = grip
+		pose["g"] = key
+		pose["e"] = cock["e"]
+		pose["sh"] = rest_shoulder(1).lerp(cock["sh"], w)
+		pose["p"] = (pose["p"] as Vector3) + Vector3(0.05, 0.0, 0.02) * sin(PI * w)      # im Bogen außen herum
+		pose["p"] = (pose["p"] as Vector3) + Vector3(0.02, -0.075, 0.03) * heavy * w      # Schweres liegt tiefer auf der Schulter
 	return pose
 
 
@@ -1424,11 +1510,15 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 			mode = Mode.REST
 			prop_goods.visible = false
 			prop_cash.visible = false
+			if motion != null:
+				motion.daily.leave()
 	elif mode == Mode.JOINT:
 		joint_left -= delta
 		if joint_left <= 0.0:
 			mode = Mode.REST
 			prop_joint.visible = false
+			if motion != null:
+				motion.daily.leave()
 	elif mode == Mode.PHONE:
 		if not phone_hold:
 			phone_left -= delta
@@ -1442,13 +1532,15 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		if blocking and punch_t < 0.0:
 			mode = Mode.BLOCK                # ein begonnener Schlag läuft zu Ende, dann geht die Deckung hoch
 		elif punch_t >= 0.0 or guard_time > 0.0 or charge > 0.0:
-			mode = Mode.GUARD
+			mode = Mode.GUARD if not _throws_new() else Mode.REST
 		else:
 			mode = Mode.REST
 	if guard_time > 0.0 and punch_t < 0.0 and charge <= 0.0 and not blocking:
 		guard_time -= delta
 	if carry_node != null and is_instance_valid(carry_node):
-		carry_node.visible = mode == Mode.CARRY
+		carry_node.visible = mode == Mode.CARRY or _throw_holds()
+		if motion != null and not carry_two and mode == Mode.CARRY and carry_grab < GRAB_SEEN:
+			carry_node.visible = false           # erst greift die Hand in die Tasche
 	carry_frame_now()
 	var contact := _step_strike(delta)
 	if mode != Mode.GUN and gun_drawn and not is_busy():
@@ -1473,8 +1565,9 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 	_watch_landing()
 	_watch_wall(delta)
 	_step_shells(delta)
-	_step_body(delta)
 	_step_sway(delta)
+	_step_motion(delta, move_speed)
+	_step_body(delta)
 	_blend(delta)
 	_heal()
 	_apply()
@@ -1485,6 +1578,30 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		_swing_emit = false
 		if swing_t >= 0.0:
 			swing_hit.emit(swing_kind)
+
+
+## Neue Bewegung (Auftrag 59) ein Bild weiter rechnen.
+func _step_motion(delta: float, move_speed: float) -> void:
+	if motion == null:
+		return
+	var vel := Vector3.ZERO
+	if _player_body != null and is_instance_valid(_player_body):
+		vel = (_player_body.get("velocity") as Vector3) * (_player_body as Node3D).global_basis
+		motion.ground = _was_floor
+	motion.step(delta, move_speed, bob, _look_rate, vel, _wp)
+	if not motion.sane():
+		motion = HandMotion.new(self)
+	motion.daily.step(delta)
+
+
+## Bewegt sich die Waffe in der Hand schon nach der neuen Art?
+func _moves_new() -> bool:
+	return motion != null and motion.handles(weapon_id)
+
+
+## Anteil des Visiers, der gerade im Bild gilt.
+func _aim_shown() -> float:
+	return motion.aim_shown() if _moves_new() else _aim_cur
 
 
 ## Schlag weiterlaufen lassen. Gibt `true` in dem Schritt zurück, in dem das Trefferbild erreicht ist (die Zeit bleibt genau dort stehen).
@@ -1533,6 +1650,8 @@ func _step_body(delta: float) -> void:
 		target = HandFight.cam_target(punch_kind, punch_side, b)
 		tp.z = -HandsBalance.CAM_PUSH * clampf(b, -0.4, 1.4)
 		tp.y = -HandFight.dip(punch_kind, b)
+		if motion != null:
+			tp.x = 0.03 * b * (1.0 if punch_side == 0 else -1.0)      # Gewicht geht vom einen auf den anderen Fuß
 	elif swing_t >= 0.0:
 		var cam: Dictionary = HandsBalance.SWING_CAM[swing_kind]
 		var hit := _swing_hit_at()
@@ -1540,6 +1659,13 @@ func _step_body(delta: float) -> void:
 			target = (cam["wind"] as Vector3).lerp(cam["hit"], smoothstep(0.3, 1.0, swing_t / hit))
 		else:
 			target = (cam["hit"] as Vector3) * (1.0 if _swing_landed else 1.4) * (1.0 - smoothstep(hit, 1.0, swing_t))
+		if _moves_new():                       # der Rumpf dreht zuerst und nimmt den Kopf mit, das Gewicht geht nach vorn
+			var into := smoothstep(0.35, 1.0, swing_t / hit) * (1.0 - smoothstep(hit, 0.95, swing_t))
+			target *= Vector3(1.4, 1.7, 1.4) * (Vector3(1, -1, -1) if motion.path == "back" else Vector3.ONE)
+			tp = Vector3(0.0, -0.012, -HandsBalance.CAM_PUSH) * into
+	elif motion != null and carry_charge > 0.0 and not carry_two:
+		target = Vector3(0.6, -1.8, 0.9) * smoothstep(0.0, 1.0, carry_charge)
+		tp = Vector3(0.012, 0.0, 0.025) * smoothstep(0.0, 1.0, carry_charge)
 	elif _charge_cur > 0.0:
 		target = ((HandFight.data("heavy")["cam"] as Dictionary)["wind"] as Vector3) * smoothstep(0.0, 1.0, _charge_cur)
 		tp.z = 0.02 * _charge_cur
@@ -1563,6 +1689,11 @@ func _step_body(delta: float) -> void:
 	_shock_v = a[1]
 	cam_rot = _cam_follow + (_cam_shock if HandsBalance.CAM_FEEL else Vector3.ZERO)
 	cam_pos = _cam_p
+	if motion != null:
+		cam_rot *= HandMotion.amount()
+		cam_pos *= HandMotion.amount()
+		cam_rot += motion.cam_rot
+		cam_pos += motion.cam_pos
 
 
 ## Trägheit: Beim Umsehen laufen die Hände der Kamera nach und schwingen aus, beim Seitwärtsgehen neigen sie sich leicht.
@@ -1574,6 +1705,7 @@ func _step_sway(delta: float) -> void:
 		if _look_seen:
 			var e := (_look_prev.inverse() * now).get_euler()
 			var rate := Vector2(e.x, e.y) / delta                   # rad/s: Nicken, Gieren
+			_look_rate = rate.limit_length(12.0)
 			var lim := HandsBalance.SWAY_MAX
 			target.x = clampf(-rate.x * HandsBalance.SWAY_GAIN, -lim, lim)
 			target.y = clampf(-rate.y * HandsBalance.SWAY_GAIN, -lim, lim)
@@ -1607,6 +1739,8 @@ func _step_swing(delta: float) -> void:
 		swing_t = _swing_hit_at()          # das Trefferbild steht genau in diesem Bild, danach wird der Treffer gemeldet
 	if swing_t >= 1.0:
 		var k := swing_kind
+		if _moves_new():
+			motion.swing_done()
 		swing_t = -1.0
 		swing_finished.emit(k)
 
@@ -1620,7 +1754,8 @@ func _step_rack(delta: float) -> void:
 	if _rack_t >= 0.0:
 		var before := _rack_t
 		_rack_t += delta / 0.4
-		if before < 0.5 and _rack_t >= 0.5:
+		var out_at := 0.3 if _moves_new() else 0.5       # die Hülse fliegt, wenn die Pumpe hinten anschlägt
+		if before < out_at and _rack_t >= out_at:
 			eject_shell()
 		if _rack_t >= 1.0:
 			_rack_t = -1.0
@@ -1791,6 +1926,11 @@ func _weapon_frame() -> Transform3D:
 			# beim Zielen liegt die Mündung in der Bildmitte (x = 0, Höhe `ads_y`)
 			var m: Vector3 = ab * ((_marks["Muzzle"] as Vector3) * float(wp.get("scale", 1.0)))
 			ap = Vector3(-m.x, float(wp.get("ads_y", -0.02)) - m.y, float(aim["z"]))
+		if _moves_new():
+			w = motion.weapon_frame(Transform3D(hb, hp), Transform3D(ab, ap))
+			w.origin += Vector3(0.0, -HandsBalance.WALL_DROP * wall, back)
+			w.basis = Basis(Vector3.RIGHT, deg_to_rad(HandsBalance.WALL_TILT * wall)) * w.basis
+			return w
 		w = Transform3D(hb.slerp(ab, _aim_cur), hp.lerp(ap, _aim_cur))
 		w.origin.z += recoil_dist * recoil
 		var pitch := float(wp.get("kick_deg", 9.0)) * recoil
@@ -1801,6 +1941,11 @@ func _weapon_frame() -> Transform3D:
 			pitch += 22.0 * rw
 			w.basis = w.basis * Basis(Vector3(0, 0, 1), deg_to_rad(-16.0 * rw))
 		w.basis = Basis(Vector3.RIGHT, deg_to_rad(pitch)) * w.basis
+	elif _moves_new() and HandSwing.has(weapon_id):
+		w = motion.melee_frame()
+		w.origin += Vector3(0.0, -HandsBalance.WALL_DROP * wall, back)
+		w.basis = Basis(Vector3.RIGHT, deg_to_rad(HandsBalance.WALL_TILT * wall)) * w.basis
+		return w
 	else:
 		# Schläger und Messer: Schlüssel (Ruhe, Ausholen, Hieb)
 		var keys: Array = (HandsBalance.MELEE_KEYS as Dictionary).get(weapon_id, HandsBalance.KNIFE_KEYS)
@@ -1864,6 +2009,20 @@ func _weapon_pose(i: int) -> Dictionary:
 	var drop := Vector3(0.0, -0.34 * eased - HandsBalance.WALL_DROP * wall_amount, 0.12 * eased + HandsBalance.WALL_PULL_BACK * wall_amount)
 	idle["p"] = (idle["p"] as Vector3) + drop
 	idle["e"] = (idle["e"] as Vector3) + drop
+	if _moves_new() and String(wp.get("l", "")) != "":
+		var sup := Vector3.ZERO
+		if _parts.has("Pump"):
+			sup = (_parts["Pump"] as Node3D).position - ((_parts["Pump"] as Node3D).get_meta("rest") as Vector3)
+		# Ziehen: Die Rechte holt die Waffe hoch, die Linke greift erst unterwegs dazu
+		var both := _mix(idle, _hand_at(w, String(wp["l"]), 0, sup), smoothstep(0.35, 0.9, _draw_cur))
+		both["g"] = String(wp["l"])
+		return motion.left_pose(w, both, wp)
+	if _moves_new():
+		if motion.run > 0.001:                        # Rennen: Der freie Arm pumpt mit, wie ohne Waffe
+			idle = _mix(idle, _fist_pose(_stance(0, Mode.REST)), motion.run)
+		if _one_handed():
+			idle = motion.free_left(idle)
+		return motion.left_pose(w, idle, wp)
 	var lkey := String(wp.get("l", ""))
 	var t := clampf(reload_progress, 0.0, 1.0) if reload_progress >= 0.0 else -1.0
 	var kind := String(wp.get("reload", ""))
@@ -1914,12 +2073,15 @@ func _snap(i: int, pose: Dictionary) -> void:
 ## dort, wo die Hand gerade ist; der Abstand zur Deckung klingt vor dem Treffer ab.
 func _strike_hand(i: int, delta: float) -> void:
 	var t := punch_t * HandFight.length(punch_kind, false)
-	var home := HandFight.resolve(HandFight.GUARD, i)
+	var home := HandFight.resolve(HandFight.REST if _throws_new() else HandFight.GUARD, i)       # nach dem Wurf fällt die Hand herunter, zum nächsten Ding
 	var res := HandFight.strike_pose(punch_kind, i, t, _strike_landed, punch_depth, home, rest_shoulder(i), _vary)
 	if punch_power > 0.0:
 		res["s"] = float(res["s"]) + 0.08 * punch_power * (1.0 if t >= HandFight.hit_time(punch_kind) * 0.5 else 0.0) * (float(res["s"]) - 1.0) / 0.28
 	res["k"] = (res["k"] as Vector3) + _shock
 	var pose := _fist_pose(res)
+	var holds := i == 1 and _throw_holds()
+	if holds:
+		pose["j"] = _grip_of(_carry_grip_key(1), 1)       # bis zum Loslassen bleibt die Hand am Ding
 	var from: Dictionary = _strike_from[i]
 	var at: Array = HandFight.data(punch_kind)["at"]
 	var w := 1.0 - smoothstep(0.0, minf(maxf(float(at[0]), 0.1), float(at[1]) * 0.7), t)
@@ -1952,6 +2114,22 @@ func _mix_fingers(i: int, f: PackedFloat32Array, tj: PackedFloat32Array, spread:
 	cur_j[i] = cj
 
 
+## Hand nach der neuen Bewegung setzen: Die Bahn gilt genau (Federn und Übergänge stecken schon darin), nur die Finger schließen sich weich.
+func _place(i: int, pose: Dictionary, delta: float) -> void:
+	var xf := motion.settle(i, pose["p"], _arm_basis(pose["r"]), cur_p[i], _arm_basis(cur_r[i]))
+	var k := 1.0 - exp(-delta * 20.0)
+	cur_p[i] = xf.origin
+	cur_r[i] = _euler_deg(xf.basis)
+	cur_e[i] = (cur_e[i] as Vector3).lerp(pose.get("e", cur_e[i]), k)
+	cur_el[i] = lerpf(cur_el[i], float(pose.get("el", 0.0)), k)
+	cur_s[i] = lerpf(cur_s[i], float(pose.get("sc", 1.0)), k)
+	cur_sh[i] = (cur_sh[i] as Vector3).lerp(pose.get("sh", rest_shoulder(i)), k)
+	cur_ik[i] = lerpf(cur_ik[i], float(pose.get("ik", 0.0)), k)
+	grip_key[i] = String(pose.get("g", ""))
+	_mix_fingers(i, pose["f"], pose["j"], float(pose["s"]), k)
+	cur_grip[i] = lerpf(cur_grip[i], 0.0 if bool(pose.get("fist", false)) else 1.0, k)
+
+
 func _blend(delta: float) -> void:
 	var swinging := swing_t >= 0.0
 	var armed := mode == Mode.GUN and weapon_id != ""
@@ -1968,15 +2146,26 @@ func _blend(delta: float) -> void:
 		if punch_t >= 0.0 and _strike_on and mode != Mode.GUN and (i == punch_side or both):
 			_strike_hand(i, delta)
 			continue
+		if i == 1 and motion != null and motion.daily.active():
+			_place(1, motion.daily.pose(), delta)
+			continue
 		var pose := _weapon_pose(i) if armed else _pose_for(i)
+		var grabs := motion != null and motion.daily.reaching(i)
+		if grabs:
+			pose = motion.daily.reach_pose(i, pose)
+		if armed and _moves_new():
+			_place(i, pose, delta)
+			continue
 		var ki := k
 		if swinging and armed and _one_handed() and i == 0:
 			ki = 1.0 - exp(-delta * HandsBalance.BLEND_RATE_FIGHT)       # die freie Hand folgt weich
+		if grabs:
+			ki = 1.0 - exp(-delta * 26.0)
 		var p: Vector3 = pose["p"]
 		var r: Vector3 = pose["r"]
 		var e: Vector3 = pose.get("e", cur_e[i])
 		var off := Vector3.ZERO
-		if not swinging:
+		if not swinging and motion == null:
 			# Atmen und Gehen: eine liegende Acht im Takt der Schritte. Mit Waffe bewegen sich beide Hände zusammen (sonst rutscht die
 			# Stützhand am Griff), leere Hände gegengleich.
 			var ph := 0.0 if armed else float(i) * PI
@@ -1985,7 +2174,7 @@ func _blend(delta: float) -> void:
 			off.x = sin(bob + ph) * HandsBalance.WALK_SWING.x * amp
 			off.y -= absf(sin(bob + ph * 0.5)) * HandsBalance.WALK_SWING.y * amp
 			off.z = cos(bob * 2.0) * HandsBalance.WALK_SWING.z * amp
-		if land_amount > 0.0:
+		if land_amount > 0.0 and motion == null:
 			off.y -= HandsBalance.LAND_DIP * land_amount
 			off.z += HandsBalance.LAND_DIP * 0.4 * land_amount
 			r.x += HandsBalance.LAND_TILT * land_amount
@@ -2047,7 +2236,7 @@ func _apply() -> void:
 	# Stil mit Streckung: beim Zielen wandert die Anhebung so, dass die Mündung wieder genau auf Zielhöhe (`ads_y`) liegt
 	var view := HandStyle.f("view")
 	if view != 1.0:
-		position.y = lerpf(HandStyle.f("lift"), float(_wp.get("ads_y", 0.0)) * (1.0 - view), _aim_cur)
+		position.y = lerpf(HandStyle.f("lift"), float(_wp.get("ads_y", 0.0)) * (1.0 - view), _aim_shown())
 	if HandsBalance.LOOK_SWAY and not free_view:
 		basis = Basis.from_euler(sway_rot * (PI / 180.0)) * Basis.from_scale(Vector3(view, view, 1.0))
 	var trem := tremor_amount()
@@ -2055,10 +2244,17 @@ func _apply() -> void:
 		var arm := arms[i]
 		var jp := Vector3.ZERO
 		var jr := Vector3.ZERO
+		free_p[i] = Vector3.ZERO
 		if trem > 0.0:
 			var tt := sway_t * HandsBalance.TREMOR_RATE + float(i) * 2.1
 			jp = Vector3(sin(tt) + 0.6 * sin(tt * 2.3), cos(tt * 1.17), sin(tt * 0.81)) * HandsBalance.TREMOR_AMP * trem
 			jr = Vector3(cos(tt * 1.3), sin(tt * 0.9), sin(tt * 1.9)) * HandsBalance.TREMOR_ROT * trem
+		if motion != null and mode != Mode.GUN and not (mode == Mode.CARRY and carry_two) and not (_strike_on and i == punch_side):
+			var fo := motion.free_offset(i)
+			var calm := 0.35 if mode == Mode.PHONE else 1.0
+			free_p[i] = (fo[0] as Vector3) * calm
+			jp += free_p[i]
+			jr += (fo[1] as Vector3) * calm
 		arm.position = cur_p[i] + jp
 		arm.basis = _arm_basis(cur_r[i] + jr).scaled(Vector3.ONE * HandsBalance.ARM_SCALE * float(cur_s[i]))     # `basis` setzt auch den Maßstab
 		# Finger: Gelenkwinkel der Haltung; offene Finger sind nie ganz still, eine Hand am Griff hält still
@@ -2080,6 +2276,8 @@ func _apply() -> void:
 		if joint_glow.material_override != _glow_mat:
 			joint_glow.material_override = _glow_mat       # auch nach `set_look` (die Arme wurden neu gebaut)
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
+		if motion != null:                     # beim Ziehen glimmt er auf
+			_glow_mat.emission_energy_multiplier = lerpf(0.7, 3.4, motion.daily.glow) + sin(sway_t * 11.0) * 0.15
 
 
 ## Gelenke des Arms `i` im Raum der Hände: [Schulter, Ellbogen, Handgelenk] (Prüf- und Bildskripte).
@@ -2206,12 +2404,19 @@ static func _tube_mesh(thick: float, segs: int) -> ArrayMesh:
 
 
 ## Waffe: Lage in der Hand und bewegliche Teile (Schlitten/Verschluss, Hammer, Trommel, Pumpe, Magazin).
+## Waffe im Raum der Hände, so wie sie gerade in der rechten Hand liegt (ohne Maßstab).
+func _held_xf() -> Transform3D:
+	return Transform3D(arms[1].basis.orthonormalized(), arms[1].position) * _hand_in_item(String(_wp.get("r", "")), float(_wp.get("scale", 1.0))).affine_inverse()
+
+
 func _apply_weapon_pose() -> void:
 	if weapon_node == null or weapon_mount == null:
 		return
 	var xf := _mount_xf()
 	weapon_mount.transform = xf
 	weapon_node.visible = mode == Mode.GUN and (gun_drawn or _holstering)
+	if _moves_new():
+		weapon_node.visible = weapon_node.visible and _draw_cur > 0.12       # erst greifen, dann ziehen
 	var back := float(_wp.get("slide_back", 0.0))
 	var t := clampf(reload_progress, 0.0, 1.0) if reload_progress >= 0.0 else -1.0
 	var kind := String(_wp.get("reload", ""))
@@ -2228,6 +2433,8 @@ func _apply_weapon_pose() -> void:
 			mag_y = -0.16 * (1.0 - smoothstep(0.55, 0.8, t))  # das neue kommt von unten
 		if t > 0.82 and t < 0.96:
 			slide_z = maxf(slide_z, back * sin((t - 0.82) / 0.14 * PI))   # repetieren
+	if _moves_new():
+		slide_z = motion.slide(back)
 	if _parts.has("Slide"):
 		var sl := _parts["Slide"] as Node3D
 		var rest: Vector3 = sl.get_meta("rest")
@@ -2239,17 +2446,30 @@ func _apply_weapon_pose() -> void:
 		var mg := _parts["Mag"] as Node3D
 		mg.position = (mg.get_meta("rest") as Vector3) + Vector3(0, mag_y, 0)
 		mg.visible = mag_on
+		if _moves_new():
+			var off := motion.mag_xf(_held_xf(), Transform3D(arms[0].basis.orthonormalized(), arms[0].position), _wp)
+			mg.transform = off * Transform3D(Basis.IDENTITY, mg.get_meta("rest"))
+			mg.visible = motion.mag_visible()
+	if _moves_new() and motion.loading.loader != null:
+		motion.loading.place(_held_xf(), Transform3D(arms[0].basis.orthonormalized(), arms[0].position), _wp, motion.reload_t, kind)
 	if _parts.has("Hammer"):
 		var hm := _parts["Hammer"] as Node3D
-		hm.rotation.x = deg_to_rad(-38.0) * (1.0 - clampf(recoil * 2.0, 0.0, 1.0))
+		var cocked := 1.0 - clampf(recoil * 2.0, 0.0, 1.0)
+		if _moves_new():
+			cocked = motion.hammer()
+		hm.rotation.x = deg_to_rad(-38.0) * cocked
 	if _parts.has("Cylinder"):
 		var cy := _parts["Cylinder"] as Node3D
 		var open := 0.0
 		if t >= 0.0 and kind == "cylinder":
 			open = smoothstep(0.1, 0.24, t) * (1.0 - smoothstep(0.7, 0.84, t))
 		cy.rotation.z = lerp_angle(cy.rotation.z, deg_to_rad(_cyl_angle), 0.45)
-		cy.position.x = -0.038 * open
-		cy.rotation.y = deg_to_rad(-34.0) * open
+		if _moves_new():
+			cy.position = CYL_HOME + HandReload.CYL_SWING * motion.loading.cylinder_open(motion.reload_t)
+			cy.rotation.y = 0.0
+		else:
+			cy.position.x = -0.038 * open
+			cy.rotation.y = deg_to_rad(-34.0) * open
 	if _parts.has("Pump"):
 		var pu := _parts["Pump"] as Node3D
 		var pz := 0.0
@@ -2257,6 +2477,8 @@ func _apply_weapon_pose() -> void:
 			pz = back * sin(clampf(_rack_t, 0.0, 1.0) * PI)       # Pumpe zurück und wieder vor
 		if t >= 0.82 and t < 0.97 and kind == "shells":
 			pz = back * sin((t - 0.82) / 0.15 * PI)
+		if _moves_new():
+			pz = back * motion.pump_path(_rack_t)
 		pu.position = (pu.get_meta("rest") as Vector3) + Vector3(0, 0, pz)
 		if _parts.has("Bolt"):
 			var b2 := _parts["Bolt"] as Node3D

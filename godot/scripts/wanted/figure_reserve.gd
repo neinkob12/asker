@@ -63,7 +63,7 @@ func _build(kind: String, seed_value: int) -> Pedestrian:
 	o.name = "%s%d" % [kind.capitalize(), seed_value]
 	(k["parent"] as Node).add_child(o)
 	var outfit := String(k["outfit"])
-	o.setup(seed_value, {"outfit": outfit}, "officer" if outfit == "officer_team" else outfit)
+	o.setup(seed_value, {"outfit": outfit}, "officer" if outfit == "officer_team" else ("civil" if outfit.begins_with("crew_") else outfit))
 	(k["dress"] as Callable).call(o)
 	o.set_meta("reserve", kind)
 	built += 1

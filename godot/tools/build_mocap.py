@@ -77,6 +77,8 @@ def build(job):
     info.update({"loop": kind != "once", "length": body.n / FPS, "source": f, "contact": {s: [int(x) for x in con[s]] for s in con}})
     if kind not in ("gait", "runner"):
         info.pop("stride", None)
+    if kind in ("once", "gait", "runner"):
+        info["stance"] = mc.stance(body)
     if "travel" in info:
         info["travel"] = np.round(info["travel"], 4).tolist()
     return name, info, {"rot": rot, "hips": hips}
@@ -127,13 +129,18 @@ def main():
             clips.append((name, info, data))
             print("%-22s %-20s %5.2f s%s  Bilder %s" % (name, info["source"], info["length"], "".join(
                 "  %s %.2f" % (k, info[k]) for k in ("stride", "speed", "cadence", "duty", "turn", "cost", "drop", "close") if k in info), info["frames"]))
+    by = {n: i for n, i, _ in clips}
+    for name, info, _ in clips:                    # an welcher Stelle des Doppelschritts steht die Figur in jedem Bild?
+        ref = by.get(ms.PHASE_OF.get(ms.CLIPS[name].get("pace", "")))
+        if "travel" in info and ref is not None:
+            info["phase"] = mc.phases(info["stance"], ref["stance"], max(1, round(ref["length"])))
     if not only:
         clips += quaternius(CACHE)
     tmp = os.path.join(CACHE, "mocap_raw")
     head, off = [], 0
     with open(tmp + ".bin", "wb") as f:
         for name, info, data in clips:
-            e = {"name": name, **{k: v for k, v in info.items() if k in ("loop", "length", "source", "stride", "travel", "closed", "contact")}, "tracks": []}
+            e = {"name": name, **{k: v for k, v in info.items() if k in ("loop", "length", "source", "stride", "travel", "closed", "contact", "phase")}, "tracks": []}
             for n, q in list(data["rot"].items()) + [("hips", data["hips"])]:
                 b = np.asarray(q, "<f4")
                 e["tracks"].append([n, off, len(b)])

@@ -213,6 +213,7 @@ func _cam_pos() -> Vector3:
 func _process(delta: float) -> void:
 	if not enabled or game == null:
 		return
+	var under := WorldDepth.is_below(_cam_pos())             # in der U-Bahn regnet es nicht (Auftrag 62)
 	_event_cd = maxf(0.0, _event_cd - delta)
 	if model != null:
 		model.step(GameState.day, GameState.hour, delta)
@@ -221,10 +222,10 @@ func _process(delta: float) -> void:
 			dn.weather = model.sky_values()
 		var rain := float(model.values["rain"])
 		if rain_fx != null:
-			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor, float(dn.night) if dn != null else 0.0,
+			rain_fx.update(rain, model.wind_gust, _cam_pos(), indoor or under, float(dn.night) if dn != null else 0.0,
 					dn.lamp_lights if dn != null else [], delta)
 		if sound != null:
-			var muffle := B.MUFFLE_INDOOR_DB if indoor else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)
+			var muffle := B.MUFFLE_INDOOR_DB if indoor or under else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)
 			sound.set_rain(rain, muffle)
 			sound.set_wind(model.wind_gust if B.WIND_ENABLED else 0.0, muffle)
 		if umbrellas != null:

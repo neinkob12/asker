@@ -107,11 +107,75 @@ static func ready_for(map: RID) -> bool:
 
 ## Liegt `p` auf dem Gehweg-Netz?
 static func on_walk(p: Vector3) -> bool:
+	if _is_under(p):
+		return true
 	var q := Vector2(p.x, p.z)
 	for i in (_fine.get(Vector2i(floori(p.x / FINE), floori(p.z / FINE)), PackedInt32Array()) as PackedInt32Array):
 		if Geometry2D.point_is_inside_triangle(q, Vector2(_tris[i * 3].x, _tris[i * 3].z), Vector2(_tris[i * 3 + 1].x, _tris[i * 3 + 1].z), Vector2(_tris[i * 3 + 2].x, _tris[i * 3 + 2].z)):
 			return true
 	return false
+
+
+## Wegenetz der U-Bahn-Station (Auftrag 62): eigene Dreiecke mit Höhe. Wer unten ist, sucht dort, nicht auf dem Gehweg über ihm.
+static var _under_tris := PackedVector3Array()
+static var _under_fine := {}
+
+
+static func setup_under(mesh: NavigationMesh) -> void:
+	_under_tris = PackedVector3Array()
+	_under_fine = {}
+	if mesh == null:
+		return
+	var v := mesh.get_vertices()
+	for i in mesh.get_polygon_count():
+		var poly := mesh.get_polygon(i)
+		for k in range(1, poly.size() - 1):
+			_enter(_under_fine, floori(_under_tris.size() / 3.0), v[poly[0]], v[poly[k]], v[poly[k + 1]])
+			_under_tris.append_array([v[poly[0]], v[poly[k]], v[poly[k + 1]]])
+
+
+## Der nächste Punkt auf dem Netz der Station (Höhe zählt doppelt, damit die Halle nicht den Bahnsteig darunter liefert).
+static func under_point(p: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var best_d := INF
+	for r: int in [1, 3]:
+		var cx := floori(p.x / FINE)
+		var cz := floori(p.z / FINE)
+		for fx in range(cx - r, cx + r + 1):
+			for fz in range(cz - r, cz + r + 1):
+				for i in (_under_fine.get(Vector2i(fx, fz), PackedInt32Array()) as PackedInt32Array):
+					var q := Triangle.closest(p, _under_tris[i * 3], _under_tris[i * 3 + 1], _under_tris[i * 3 + 2])
+					var d := Vector2(q.x - p.x, q.z - p.z).length_squared() + 4.0 * (q.y - p.y) * (q.y - p.y)
+					if d < best_d:
+						best_d = d
+						best = q
+		if best != Vector3.INF:
+			break
+	return best
+
+
+static func _is_under(p: Vector3) -> bool:
+	return p.y < WorldDepth.BELOW and not _under_tris.is_empty() and WorldDepth.over_station(p)
+
+
+## Nächster Punkt eines Dreiecks in der Ebene, mit der Höhe des Dreiecks dort.
+class Triangle:
+	static func closest(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+		var q := Vector2(p.x, p.z)
+		var a2 := Vector2(a.x, a.z)
+		var b2 := Vector2(b.x, b.z)
+		var c2 := Vector2(c.x, c.z)
+		if not Geometry2D.point_is_inside_triangle(q, a2, b2, c2):
+			var best := q
+			var best_d := INF
+			for e: Array in [[a2, b2], [b2, c2], [c2, a2]]:
+				var s := Geometry2D.get_closest_point_to_segment(q, e[0], e[1])
+				if s.distance_squared_to(q) < best_d:
+					best_d = s.distance_squared_to(q)
+					best = s
+			q = best
+		var n := (b - a).cross(c - a)
+		return Vector3(q.x, a.y - (n.x * (q.x - a.x) + n.z * (q.y - a.z)) / n.y if absf(n.y) > 1e-6 else a.y, q.y)
 
 
 ## Gleichverteilter Punkt auf dem Netz (Ebene 1) der Karte `map`.
@@ -163,6 +227,8 @@ static func random_point_near(map: RID, centre: Vector3, r0: float, r1: float) -
 ## liegt: Der Server geht bei jedem Aufruf alle Flächen der Karte durch (auf der großen Karte über 1 ms), hier sind es die paar Dreiecke
 ## der Nachbarschaft. Die Höhe von `p` zählt nicht mit (das Netz hat nur eine Ebene).
 static func closest(map: RID, p: Vector3) -> Vector3:
+	if _is_under(p):
+		return under_point(p)
 	if not ready_for(map):
 		return NavigationServer3D.map_get_closest_point(map, p)
 	var q := _near(_tris, _fine, p)
@@ -171,6 +237,8 @@ static func closest(map: RID, p: Vector3) -> Vector3:
 
 ## Wie `closest`, aber auch auf Fahrbahn, Übergängen und Gleisen: für alle, die ein Ziel haben (Polizei, Verfolger, Rettungsdienst).
 static func closest_any(map: RID, p: Vector3) -> Vector3:
+	if _is_under(p):
+		return under_point(p)
 	if not ready_for(map) or _any_fine.is_empty():
 		return NavigationServer3D.map_get_closest_point(map, p)
 	var q := _near(_any_tris, _any_fine, p)
