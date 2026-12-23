@@ -49,7 +49,8 @@ void fragment() {
 	float rough;
 	vec2 nrm = vec2(0.0);
 	float h = 0.0;                      // Höhe der Oberfläche (m) für `relief`
-	float korn = 1.0 - smoothstep(0.0012, 0.005, px);
+	vec2 gran = vec2(0.0);
+	vec2 neig = vec2(0.0);              // Neigung aus der Granitkarte, gilt auf jeder Seite des Steins
 	if (UV2.x < -1.5) {
 		vec3 laub = mix(mix(vec3(0.16, 0.085, 0.03), vec3(0.21, 0.15, 0.045), step(0.4, COLOR.g)), vec3(0.085, 0.09, 0.035), step(0.8, COLOR.g));
 		albedo = laub * (0.7 + 0.5 * fein);
@@ -58,54 +59,57 @@ void fragment() {
 		albedo = mix(vec3(0.05, 0.075, 0.022), mix(vec3(0.11, 0.16, 0.045), vec3(0.2, 0.18, 0.08), step(0.7, COLOR.g)), UV.y);
 		rough = 0.85;
 	} else if (COLOR.r < 0.25) {
-		vec2 uv = vec2(UV.x, UV.y) + seed * 7.0;
-		vec3 c = mat_farbe(uv / 0.8, M_ASPHALT);
-		vec3 s = mat_flaeche(uv / 0.8, M_ASPHALT);
-		// Basalt, Granit und ausgetauschter Beton durcheinander
-		vec3 base = mix(vec3(0.185, 0.183, 0.18), vec3(0.32, 0.308, 0.288), COLOR.g);
-		base = mix(base, vec3(0.15, 0.152, 0.158), step(0.93, fract(seed * 7.31)));
-		albedo = base * mix(vec3(1.0), c, 0.9);
-		// Schmutz von unten, Reifenabrieb in halber Höhe, dunkle Fuge zum Nachbarn
+		// Granit aus dem Sammelbild (1 m je Feld): jeder Stein ein eigener Ausschnitt, dazu dieselbe Karte gröber, damit auch aus ein paar
+		// Metern noch Zeichnung zu sehen ist
+		gran = vec2(UV.x, -UV.y) + vec2(seed * 7.3, seed * 3.1);
+		vec3 c = mat_farbe(gran * 1.7, M_GRANIT);
+		c = mix(vec3(1.0), c, 0.85);
+		vec3 grob = mat_farbe(gran * 0.6 + 0.37, M_GRANIT);
+		vec3 s = mat_flaeche(gran * 1.7, M_GRANIT);
+		float korn = clamp(1.0 + (dot(c, vec3(0.3333)) - 1.0) * 1.2, 0.0, 2.5);
 		float hoch = v_world.y;
 		float front = 1.0 - smoothstep(0.3, 0.8, ng.y);
-		albedo *= mix(1.0, mix(0.5, 1.0, smoothstep(-0.01, 0.05 + 0.05 * n2, hoch)), front);
-		float abrieb = front * smoothstep(0.62, 0.8, vnoise(vec2(UV.x * 2.3 + seed * 40.0, hoch * 60.0)) * 0.75 + n2 * 0.25);
-		albedo *= 1.0 - 0.16 * abrieb;
+		// Granit in drei Tönen, dazu einzelne Steine aus Basalt
+		vec3 base = mix(vec3(0.135, 0.138, 0.142), vec3(0.235, 0.236, 0.236), COLOR.g);
+		base = mix(base, vec3(0.095, 0.098, 0.105), step(0.93, fract(seed * 7.31)));
+		base *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), step(0.6, fract(seed * 5.13)));
+		albedo = base * c * mix(1.0, dot(grob, vec3(0.3333)), 0.22);
+		// oben glatt gelaufen, die Seite bleibt rau und dunkler im Korn
+		albedo = mix(albedo, albedo * mix(vec3(1.0), c, 0.15), front);
+		// Schmutz an der Seite: feuchter Saum am Fuß, Spritzer vom Rinnstein, die im Korn sitzen bleiben, Ablauffahnen
+		float saum = 1.0 - smoothstep(0.004, 0.03 + 0.045 * n2, hoch);
+		float spritz = (1.0 - smoothstep(0.03, 0.135, hoch + 0.05 * (n1 - 0.5))) * smoothstep(1.35, 0.75, korn);
+		albedo = mix(albedo, vec3(0.055, 0.049, 0.041) * (0.7 + 0.5 * korn), front * max(saum * 0.9, spritz * 0.75));
+		float fahne = smoothstep(0.55, 0.8, vnoise(vec2(UV.x * 21.0 + seed * 9.0, hoch * 2.0))) * smoothstep(0.0, 0.05, UV2.x - UV.x);
+		albedo *= 1.0 - 0.32 * fahne * front;
+		// Reifen streifen waagerecht: dunkler Gummi in langen Strichen, im Korn unterbrochen
+		float strich = vnoise(vec2(UV.x * 2.2 + seed * 40.0, hoch * 85.0));
+		float gummi = smoothstep(0.58, 0.75, strich) * smoothstep(0.35, 0.6, vnoise(p * 0.7 + 21.0)) * smoothstep(0.035, 0.06, hoch) * smoothstep(0.75, 1.15, korn);
+		albedo = mix(albedo, vec3(0.032), front * gummi * 0.75);
+		// helle Schrammen von Felgen
+		float felge = smoothstep(0.93, 0.965, vnoise(vec2(UV.x * 3.1 + seed * 17.0, hoch * 230.0 + UV.x * 6.0))) * step(0.55, fract(seed * 2.77)) * nah;
+		albedo = mix(albedo, base * 2.0, front * felge * 0.6);
+		// Kante abgestoßen: heller, wo die Rundung beginnt
+		float grat = smoothstep(0.25, 0.5, ng.y) * (1.0 - smoothstep(0.7, 0.95, ng.y));
+		albedo *= 1.0 + 0.22 * grat * smoothstep(0.35, 0.7, n2);
 		float rand = min(UV.x, UV2.x - UV.x) + (n2 - 0.5) * 0.008;
 		albedo *= mix(1.0, mix(0.5, 1.0, smoothstep(0.0, 0.014, rand)), nah);
-		albedo *= 0.86 + 0.28 * n1;
-		// Körnung des Granits: dunkler Glimmer, heller Feldspat; dazu Stockhammer-Dellen, Poren und auf manchem Stein ein Haarriss
-		vec2 fl = vec2(UV.x + seed * 13.0, UV.y);
-		float g1 = vnoise(fl * 420.0);
-		float g2 = vnoise(fl * 230.0 + 9.0);
-		albedo *= mix(1.0, (1.0 - 0.55 * smoothstep(0.66, 0.82, g1)) * (1.0 + 0.45 * smoothstep(0.68, 0.85, g2)), korn);
-		float dellen = vnoise(fl * 75.0) * 0.6 + vnoise(fl * 150.0) * 0.4;
-		float poren = smoothstep(0.74, 0.86, vnoise(fl * 48.0 + 5.0));
-		float narbe = smoothstep(0.7, 0.8, vnoise(fl * 13.0 + 3.0)) * smoothstep(0.35, 0.65, dellen);
-		h = dellen * 0.0016 - poren * 0.0009 - narbe * 0.0018;
-		albedo *= 1.0 - (0.16 * poren + 0.14 * narbe) * nah;
-		albedo *= mix(1.0, 0.8 + 0.4 * dellen, nah);
+		albedo *= 0.88 + 0.24 * n1;
 		float risslage = UV2.x * (0.25 + 0.5 * fract(seed * 5.77)) + (vnoise(vec2(UV.y * 22.0, seed * 50.0)) - 0.5) * 0.07 + (vnoise(vec2(UV.y * 90.0, seed * 31.0)) - 0.5) * 0.012;
-		float riss = step(0.88, fract(seed * 3.91)) * (1.0 - smoothstep(0.0008, 0.0022 + px * 0.7, abs(UV.x - risslage))) * nah;
-		albedo *= 1.0 - 0.75 * riss;
-		h -= riss * 0.003;
-		// Ablauffahnen an der Vorderseite, schwarzer Gummi an der Oberkante, Flechten und Kaugummi obenauf
-		float fahne = smoothstep(0.5, 0.8, vnoise(vec2(UV.x * 26.0 + seed * 9.0, hoch * 3.0)));
-		albedo *= 1.0 - 0.28 * fahne * front;
-		float gummi = smoothstep(0.55, 0.72, vnoise(vec2(p.x * 0.8, p.y * 0.8) + 21.0)) * smoothstep(0.42, 0.62, vnoise(vec2(UV.x * 9.0, UV.y * 75.0)))
-				* smoothstep(0.07, 0.1, hoch) * smoothstep(0.1, 0.13, UV.y);
-		albedo = mix(albedo, vec3(0.03), gummi * 0.55);
-		float flechte = smoothstep(0.80, 0.86, vnoise(fl * 27.0 + 40.0) * 0.8 + 0.2 * g2) * (1.0 - front) * step(0.35, COLOR.g);
-		albedo = mix(albedo, mix(vec3(0.42, 0.42, 0.34), vec3(0.36, 0.3, 0.08), step(0.75, fract(seed * 9.3))), flechte * 0.6);
+		float riss = step(0.88, fract(seed * 3.91)) * (1.0 - smoothstep(0.0006, 0.0018 + px * 0.6, abs(UV.x - risslage))) * nah;
+		albedo *= 1.0 - 0.7 * riss;
+		vec2 fl = vec2(UV.x + seed * 13.0, UV.y);
+		float flechte = smoothstep(0.80, 0.86, vnoise(fl * 27.0 + 40.0) * 0.8 + 0.12 * korn) * (1.0 - front) * step(0.35, COLOR.g);
+		albedo = mix(albedo, mix(vec3(0.42, 0.42, 0.34), vec3(0.36, 0.3, 0.08), step(0.75, fract(seed * 9.3))), flechte * 0.5);
 		float gum = step(0.86, hash21(floor(fl * 5.0))) * (1.0 - front) * (1.0 - smoothstep(0.009, 0.012, length((fract(fl * 5.0) - 0.5) / 5.0)));
 		albedo = mix(albedo, vec3(0.06, 0.058, 0.056), gum * 0.75);
 		// Bruch: helles, raues Korn
-		albedo = mix(albedo, base * c * 1.22, COLOR.b * 0.8);
-		// Moos sitzt an den Fugen und unten
-		float gruen = moos * smoothstep(0.62, 0.95, n2 * 0.55 + fein * 0.45 + 0.45 * (1.0 - smoothstep(0.0, 0.05, rand)) + 0.25 * (1.0 - smoothstep(0.0, 0.05, hoch)));
+		albedo = mix(albedo, base * c * 1.3, COLOR.b * 0.8);
+		// Moos sitzt an den Fugen und unten, zuerst in den Tiefen des Korns
+		float gruen = moos * smoothstep(0.62, 0.95, n2 * 0.55 + 0.45 * smoothstep(1.3, 0.6, korn) + 0.45 * (1.0 - smoothstep(0.0, 0.05, rand)) + 0.25 * (1.0 - smoothstep(0.0, 0.05, hoch)));
 		albedo = mix(albedo, vec3(0.062, 0.078, 0.03) * (0.7 + 0.6 * n2), gruen * 0.8);
 		rough = mix(clamp(s.z, 0.6, 1.0), 0.95, max(COLOR.b, gruen));
-		nrm = s.xy * (1.0 + COLOR.b * 1.5) * nah;
+		neig = s.xy * mix(0.4, 0.85, max(front, COLOR.b)) * (1.0 - 0.5 * gruen);
 	} else if (COLOR.r < 0.75) {
 		// Rinne: zwei Reihen Großpflaster längs zur Kante, zum Asphalt hin ausgefranst und halb zugeteert
 		float quer = UV.y;
@@ -123,8 +127,8 @@ void fragment() {
 		stein *= mix(vec3(1.0), mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.88), hash21(id + 7.0)), 0.8);
 		stein *= mix(1.0, mix(0.62, 1.05, smoothstep(0.0, 0.045, d)), nah);        // gewölbte Köpfe
 		float fuge = smoothstep(0.004, 0.012 + px, d);
-		h = smoothstep(0.0, 0.03, d) * 0.014 + vnoise(p * 60.0) * 0.004 + vnoise(p * 150.0) * 0.0015 + (hash21(id + 11.0) - 0.5) * 0.002;
-		stein *= mix(1.0, (0.78 + 0.44 * vnoise(p * 55.0)) * (1.0 - 0.45 * smoothstep(0.66, 0.82, vnoise(p * 400.0))), korn);
+		h = smoothstep(0.0, 0.03, d) * 0.008 + vnoise(p * 60.0) * 0.004 + vnoise(p * 150.0) * 0.0015 + (hash21(id + 11.0) - 0.5) * 0.002;
+		stein *= mix(1.0, (0.78 + 0.44 * vnoise(p * 55.0)) * (1.0 - 0.45 * smoothstep(0.66, 0.82, vnoise(p * 400.0))), 1.0 - smoothstep(0.0012, 0.005, px));
 		float sandig = smoothstep(0.35, 0.75, n1 * 0.6 + n2 * 0.4) * (1.0 - smoothstep(0.03, 0.2, quer));
 		vec3 sand = mix(vec3(0.052, 0.047, 0.039), vec3(0.05, 0.062, 0.026), moos * smoothstep(0.4, 0.7, n2 * 0.6 + fein * 0.4));
 		albedo = mix(sand, stein, mix(0.85, fuge, nah));
@@ -150,10 +154,12 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.35, 0.8, film);
-	if (h != 0.0 || COLOR.r > 0.25) {
+	if (COLOR.r < 0.25 && UV2.x > 0.0) {
+		NORMAL = mat_kippen(NORMAL, VERTEX, vec2(gran.x, -gran.y), neig * (1.0 - 0.5 * film));
+	} else {
 		NORMAL = relief(VERTEX, NORMAL, h * nah);
 	}
-	if (ng.y > 0.7 && UV2.x > 0.0) {
+	if (ng.y > 0.7 && UV2.x > 0.0 && COLOR.r > 0.25) {
 		vec2 kipp = clamp(nrm, vec2(-0.6), vec2(0.6));
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(kipp.x, 0.0, -kipp.y, 0.0)).xyz * 0.6);
 	}
