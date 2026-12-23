@@ -14,6 +14,7 @@ signal swing_finished(kind: String)
 ## Wer den Treffer auswertet, tut es hier und meldet mit `strike_landed` zurück, dass getroffen wurde (Halt, Rückprall, Kamerastoß).
 signal strike_contact(kind: String, side: int, power: float)
 
+const PIN_ARC := 0.05                # so hoch schwingt die Hand auf dem Weg zur Kante (m)
 enum Mode { REST, GUARD, BLOCK, HANDOVER, JOINT, GUN, PHONE, CARRY }
 
 const GUARD_HOLD := 2.2        # so lange bleiben die Fäuste nach einem Schlag oben
@@ -123,6 +124,7 @@ var carry_two := false
 var carry_node: Node3D               # Bild des Dings (Kind der rechten Hand bzw. der Hände)
 var carry_grab := 0.0                # 0..1: wie weit die Hände am Ding sind (beim Hochheben)
 var carry_charge := 0.0              # 0..1: Ausholen zum Wurf
+var pins: Array = [null, null]       # Hände, die an einem Ort der Welt liegen (Klettern): {pose, w, from, out}, siehe `pin`
 var carry_frame := Callable()        # beidhändig: `() -> Transform3D`, Lage des Dings in der Welt
 var _carry_raw: Array = []
 var _carry_grips: Dictionary = {}    # Griffe des Getragenen (wie `HandsBalance.GRIPS`, unter eigenen Schlüsseln)
@@ -1394,6 +1396,85 @@ func stop_carry() -> void:
 		mode = Mode.REST
 
 
+# --- Hände an einem festen Ort der Welt (Klettern) ---
+
+## Hand `i` liegt mit dem Punkt `palm` (Raum der Hand) auf `at` (Welt), gedreht wie `basis` (Welt), Finger `j` (Gelenkwinkel). `w` 0..1 blendet
+## aus der Haltung von eben hinein und beim Loslassen (`leaving`) in die Ruhehaltung hinaus. Gilt, bis `unpin` kommt.
+func pin(i: int, pose: Dictionary, w: float, leaving := false) -> void:
+	if arms.size() < 2:
+		return
+	if pins[i] == null:
+		pins[i] = {"from": {"p": cur_p[i], "r": cur_r[i], "j": (cur_j[i] as PackedFloat32Array).duplicate(), "e": cur_e[i], "el": cur_el[i], "ik": cur_ik[i]}}
+		punch_t = -1.0
+		_strike_on = false
+		guard_time = 0.0
+	var d: Dictionary = pins[i]
+	d["pose"] = pose
+	d["w"] = w
+	if leaving and not d.has("out"):
+		d["out"] = true
+		d["from"] = _pose_for(i)
+
+
+func unpin(i: int) -> void:
+	pins[i] = null
+
+
+## Der Ort liegt neben oder hinter den Augen: Die Hand ist schon aus dem Bild und kommt in Ruhe von unten zurück, statt den Arm hindurchzuziehen.
+func pin_passed(i: int) -> bool:
+	if pins[i] == null or float((pins[i] as Dictionary)["w"]) < 0.5:
+		return false
+	var at: Vector3 = global_transform.affine_inverse() * (((pins[i] as Dictionary)["pose"] as Dictionary)["at"] as Vector3)
+	return at.z > -0.24 and at.y < -0.3
+
+
+func drop_pin(i: int) -> void:
+	pins[i] = null
+	var rest := _pose_for(i)
+	cur_p[i] = (rest["p"] as Vector3) + Vector3(0.0, -0.3, 0.1)
+	cur_r[i] = rest["r"]
+	cur_j[i] = (rest["j"] as PackedFloat32Array).duplicate()
+	cur_e[i] = rest.get("e", cur_e[i])
+	cur_ik[i] = 0.0
+	cur_grip[i] = 0.0
+
+
+## Noch einmal genau ausrichten, nachdem sich die Kamera in diesem Schritt weiterbewegt hat.
+func repin() -> void:
+	if arms.size() == 2 and (pins[0] != null or pins[1] != null):
+		_apply()
+
+
+func _place_pin(i: int) -> void:
+	var d: Dictionary = pins[i]
+	var pose: Dictionary = d["pose"]
+	var from: Dictionary = d["from"]
+	var w := float(d["w"])
+	var inv := global_transform.affine_inverse()
+	# Drehung ohne die Streckung des Bildes, der Berührpunkt genau
+	var hb := global_transform.basis.orthonormalized().inverse() * (pose["basis"] as Basis)
+	var at: Vector3 = inv * (pose["at"] as Vector3)
+	if not at.is_finite():
+		return
+	var p := at - hb * (pose["palm"] as Vector3)
+	var fp: Vector3 = from["p"]
+	cur_p[i] = fp.lerp(p, w) + Vector3(0.0, PIN_ARC * sin(PI * w), 0.0)
+	cur_r[i] = _euler_deg(Basis(_arm_basis(from["r"]).get_rotation_quaternion().slerp(hb.get_rotation_quaternion(), w)))
+	cur_e[i] = from.get("e", cur_e[i])
+	cur_el[i] = float(from.get("el", 0.0)) * (1.0 - w)
+	cur_ik[i] = lerpf(float(from.get("ik", 0.0)), 1.0, minf(w * 2.0, 1.0))
+	cur_sh[i] = rest_shoulder(i)
+	cur_s[i] = 1.0
+	cur_grip[i] = w
+	grip_key[i] = ""
+	var ja: PackedFloat32Array = from["j"]
+	var jb: PackedFloat32Array = pose["j"]
+	var j := jb.duplicate()
+	for q in j.size():
+		j[q] = lerpf(ja[q], jb[q], w)
+	cur_j[i] = j
+
+
 func _carry_grip_key(side: int) -> String:
 	return "carry_%s_%s" % [carry_key, "l" if side == 0 else "r"]
 
@@ -2143,6 +2224,8 @@ func _blend(delta: float) -> void:
 		k = 1.0                         # Hieb: Die Schlüssel gelten genau, der Übergang steckt schon in der Bahn (`_weapon_frame`)
 	var both := punch_t >= 0.0 and bool(HandFight.data(punch_kind).get("both", false))
 	for i in 2:
+		if pins[i] != null and float((pins[i] as Dictionary)["w"]) > 0.0:
+			continue                    # liegt auf einer Kante: `_apply` rechnet sie aus der Lage der Kamera
 		if punch_t >= 0.0 and _strike_on and mode != Mode.GUN and (i == punch_side or both):
 			_strike_hand(i, delta)
 			continue
@@ -2242,6 +2325,9 @@ func _apply() -> void:
 	var trem := tremor_amount()
 	for i in 2:
 		var arm := arms[i]
+		var held_fast: bool = pins[i] != null and float((pins[i] as Dictionary)["w"]) > 0.0
+		if held_fast:
+			_place_pin(i)
 		var jp := Vector3.ZERO
 		var jr := Vector3.ZERO
 		free_p[i] = Vector3.ZERO
@@ -2249,7 +2335,7 @@ func _apply() -> void:
 			var tt := sway_t * HandsBalance.TREMOR_RATE + float(i) * 2.1
 			jp = Vector3(sin(tt) + 0.6 * sin(tt * 2.3), cos(tt * 1.17), sin(tt * 0.81)) * HandsBalance.TREMOR_AMP * trem
 			jr = Vector3(cos(tt * 1.3), sin(tt * 0.9), sin(tt * 1.9)) * HandsBalance.TREMOR_ROT * trem
-		if motion != null and mode != Mode.GUN and not (mode == Mode.CARRY and carry_two) and not (_strike_on and i == punch_side):
+		if motion != null and not held_fast and mode != Mode.GUN and not (mode == Mode.CARRY and carry_two) and not (_strike_on and i == punch_side):
 			var fo := motion.free_offset(i)
 			var calm := 0.35 if mode == Mode.PHONE else 1.0
 			free_p[i] = (fo[0] as Vector3) * calm
