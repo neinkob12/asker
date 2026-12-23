@@ -465,7 +465,7 @@ static func _shapes(body: Node3D, kind: String, box: AABB, cut: float) -> void:
 		head.shape = hb
 		head.position = WorldBuilder.LAMP_HEAD + Vector3(0, 0.1, -0.35)
 		body.add_child(head)
-	elif kind == "sign":
+	elif kind.begins_with("sign"):
 		var rod := CapsuleShape3D.new()
 		rod.radius = 0.06
 		rod.height = h
