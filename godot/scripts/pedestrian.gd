@@ -11,6 +11,7 @@ signal shot_taken(from_pos: Vector3)   # von einer Schusswaffe getroffen (Auftra
 enum State { WANDER, PAUSE, RAGDOLL, GETUP, KO, FLEE, STAND, ORDER, FIGHT, STAGGER, SIT, THREAT, DEAD, AIM }
 
 const WALK_SPEED := 1.3
+const RAIL_TRIES := 8                   # so viele Plätze sucht, wessen Weg am Gleis endet (`_keep_off_rail`)
 const BLOWN_SPEED := 14.0               # darüber ist die Physik außer Kontrolle
 const RAGDOLL_MAX_TIME := 3.0           # spätestens dann ist Ruhe (Pose wird festgehalten)
 const STAGGER_TIME := 0.22              # so lange taumelt die Figur, bevor sie fällt
@@ -589,6 +590,7 @@ func _do_pause(delta: float) -> void:
 		if _begin_cross():
 			return
 		_pick_target(rng.randf_range(15.0, 45.0))
+		_keep_off_rail()
 		state = State.WANDER
 		state_time = 0.0
 		wander_time = 0.0
@@ -700,6 +702,24 @@ func _flee_goal(map: RID, dist: float) -> Vector3:
 	return best
 
 
+## Endet der Spaziergang zu nah am Gleis (Ecke einer Insel im Gehwegnetz, dahinter geht es nur über die Straße), streifte ihn dort die
+## Bahn: lieber ein Platz in der Nähe mit Abstand zum Gleis. Findet er keinen, bleibt er, wo er ist.
+func _keep_off_rail() -> void:
+	var guard := Crossings.active
+	var map := get_world_3d().navigation_map
+	if guard == null or role != "civil" or detail >= 2 or not NavPoints.ready_for(map) or not guard.in_clearance(agent.get_final_position()):
+		return
+	for k in RAIL_TRIES:
+		var p := NavPoints.closest(map, global_position + Vector3(rng.randf_range(2.0, 9.0), 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU))
+		if guard.in_clearance(p):
+			continue
+		agent.target_position = p
+		if _flat_dist(agent.get_final_position(), p) < 0.6:
+			return
+	if not guard.in_clearance(global_position):
+		agent.target_position = global_position
+
+
 ## Auftrag 56: ab und zu zum nächsten Übergang und hinüber (Anteil `ActorBalance.CROSS_SHARE`).
 func _begin_cross() -> bool:
 	if role != "civil" or Crossings.active == null or rng.randf() >= ActorBalance.CROSS_SHARE:
@@ -740,10 +760,19 @@ func _do_cross(delta: float) -> void:
 			elif state != State.WANDER:
 				cross = {}                            # kommt nicht hin: weiter wie sonst
 		"wait":
-			steps.halt(6.0, delta, 0.5)
-			_apply_gravity(delta)
-			_slide()
-			speed_now = _slowing(5.0, delta)
+			# Zu nah am Gleis hielte die Bahn für ihn, und er wartet auf die Bahn: zurück an den Rand
+			var back := from - global_position
+			back.y = 0.0
+			if back.length() > 0.25 and Crossings.active.in_clearance(global_position):
+				_steer(back.normalized() * 0.9, 5.0, delta, true)
+				_apply_gravity(delta)
+				_slide()
+				speed_now = Vector2(velocity.x, velocity.z).length()
+			else:
+				steps.halt(6.0, delta, 0.5)
+				_apply_gravity(delta)
+				_slide()
+				speed_now = _slowing(5.0, delta)
 			_set_move_anim(speed_now)
 			_face(yaw_to(to), delta, 5.0)
 			glance_timer = 1.0
