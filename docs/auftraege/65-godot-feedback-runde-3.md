@@ -1,0 +1,90 @@
+# Auftrag 65 (Godot): dritte Rückmeldung vom Probespielen, fünf Sessions (23.12.2026)
+
+Der Spieler hat den Stand vom 23.12.2026 gespielt. Lob: „Gefällt mir wirklich alles, was du gekocht hast.“ Seine Worte stehen kursiv. Beschleunigung der
+Autos bleibt ausdrücklich, wie sie ist (*„Beschleunigen ist gut“*).
+
+## Regeln für alle fünf
+
+- **Zuerst lesen:** `CLAUDE.md` (Abschnitte Godot), `godot/README.md`, diesen Plan und die genannten Beschreibungen unter `godot/docs/`.
+- **Höchstens zwei Subagents je Session**, nur wenn sie Zeit sparen; Opus, mittlerer Aufwand.
+- **Erst nachstellen und messen oder filmen**, dann ändern, dann dasselbe noch einmal zeigen. Bewegung immer als Film oder Bildfolge ansehen, nie nur Zahlen.
+- Beim eigenen Thema bleiben. Dateien anderer Sessions (Tabelle) nur anfassen, wenn es nicht anders geht, dann klein, und im PR nennen.
+- **Nur Session D baut die Welt neu** (`placement.json`, `assets/world/`, Wegenetz, Fassaden). `tools/check_placement.py` baut ebenfalls die Welt: nur D.
+- Läuft auf „hoch“ genauso flüssig wie vorher: `tools/census.gd` und `tools/perf_stress.gd` vorher und nachher. Nie eine Bildrate behaupten.
+- Namen und Marken erfunden, keine Logos, keine echten Personen. Low-Poly-Stil bleibt. Fremdes Material in `scripts/credits.gd` und `assets/LIZENZ.md`.
+- Prüfungen: `load_all -d`, `check_systems`, `check_together`, die des eigenen Systems und eine neue für den eigenen Fall. Keine Prüfung lockern.
+  Höchstens drei bis vier Läufe ohne Bild nebeneinander, mit der ganzen Stadt im Bild höchstens zwei (je rund 5 GB).
+- Schwankt schon länger: `check_obstacles` (bike_*), `check_crossing`, `check_shops` (Bauzeit), `check_emergency`, `check_carjack_curb`, `check_scenarios`,
+  `check_rest`, `check_chase`, `check_monkey`, `check_riders`, `check_traffic` (Zeitgrenze). Rot auf `main` ist nicht dein Fehler, aber vergleichen.
+- Am Ende: Beschreibung unter `godot/docs/` nachziehen, kurzer Absatz in `CLAUDE.md`, Bericht unten, Commit, Push auf den eigenen Zweig, Draft-PR gegen `main`,
+  Meldung an die Hauptsession: was behoben ist, was offen ist, was nur gemessen und nicht gesehen wurde. **Nicht selbst mergen.**
+
+## Aufteilung
+
+| Session | Themen | Zweig | Hauptdateien |
+|---|---|---|---|
+| A „Körper“ | 1 Tote reagieren, 2 Anfahren, 3 Trefferflächen | `claude/f65-koerper` | `ragdoll.gd`, `pedestrian.gd`, `scripts/impact/`, `scripts/crime/gore*.gd`, `wound_site.gd` |
+| B „Waffen“ | 4 Schießgefühl, 5 Handy-Hintergrund | `claude/f65-waffen` | `scripts/hand*.gd`, `scripts/weapons/`, Schützenseite in `crime_system.gd`, `player.gd` (Kamera), Waffentöne |
+| C „Polizei“ | 6 interne Stufen, 7 Nachschub, 8 Minikarte | `claude/f65-polizei` | `scripts/wanted/`, `patrol.gd`, `scripts/game/minimap.gd` |
+| D „Stadt“ | 9 Müll, 10 ganze Karte wie der Platz, 11 zwei Bildfehler | `claude/f65-stadt` | Welt-Werkzeuge in `tools/`, `clutter.py`, `scripts/finds/`, `data/`, `assets/world/` |
+| E „Bahn und Straßendinge“ | 12 Bahn innen, 13 E-Roller, 14 Laternen | `claude/f65-bahn-dinge` | `tools/build_transit.py`, `transit_kit.py`, `scripts/life/transit/`, `scripts/obstacles/`, `two_wheeler.gd` |
+
+## A „Körper“
+
+**1 Tote reagieren.** *„Sobald die einmal tot sind, kann man nicht mehr wirklich auf die einschießen oder einstechen. Die liegen da ein bisschen dumm rum.“* Ein liegender Körper (tot,
+bewusstlos, gestürzt) nimmt Schüsse, Stiche, Hiebe, Tritte und Würfe an: Stoß am getroffenen Körperteil in Trefferrichtung, Wunde an der richtigen Stelle, Blut nach der eingestellten
+Stufe (auch „aus“ muss gut aussehen), Ton. Autos, Bahn und Räder rollen spürbar darüber und verschieben ihn. Er liegt natürlich: folgt Bordstein und Treppe, keine starren oder
+durchgestreckten Haltungen, nichts steckt im Boden. Kein zweiter Kill und keine zweite Meldung für einen Toten. Körper schlafen in Ruhe und kosten dann nichts.
+**2 Anfahren.** *„Wie man Leute anfährt, macht von der Physik noch keinen Sinn. Die fliegen einfach so weg.“* Tempo, Höhe und Bauform des Autos entscheiden: langsam = stolpern oder umgestoßen, mittel = Beine weg, auf
+die Haube, seitlich oder nach vorn herunter, schnell = über Dach oder nach vorn, dann rollen und rutschen mit Reibung. Hohe Wagen (Bus, Van) stoßen um statt aufzuladen. Streifschuss
+dreht. Richtwerte: Der Körper wird nie schneller als das Auto, fliegt nicht wie ein Ball hoch, Wurfweite passt grob zu bekannten Unfallwerten (30 km/h rund 5 bis 8 m, 50 km/h rund 13 bis 18 m,
+Quelle selbst prüfen). Das Auto spürt es (kleiner Ruck, Delle, Scheibe). Gemessen als Tabelle über Tempo × Wagenart × Trefferpunkt und als Film angesehen.
+**3 Trefferflächen.** *„Auch Hitboxen musst du nochmal überarbeiten.“* Trefferflächen je Körperteil hängen an den Knochen und passen in jeder Haltung (stehen, rennen, sitzen, ducken, klettern, liegen) und
+jeder Statur zum gezeichneten Körper; Kopf, Rumpf, Arme, Beine zählen verschieden. Schüsse neben dem Körper treffen nicht, Schüsse auf sichtbare Haut treffen immer. Nahkampf ebenso.
+Auch Fahrer hinter der Scheibe und Leute auf Rädern. Prüfung: Strahlenraster gegen das gezeichnete Netz, Abweichung als Zahl vorher und nachher, dazu ein Bild mit sichtbaren Flächen.
+
+## B „Waffen“
+
+**4 Schießgefühl.** *„Die Schießanimationen, besonders bei der Minigun, sehen noch nicht realistisch genug aus. Da müsste man Feedback bekommen, dass die Waffe auch schießt. Ich brauche irgendeinen Pushback.“* Mit
+„Minigun“ ist die MP gemeint (eine Minigun gibt es nicht). Für jede Schusswaffe eigene Wucht: Waffe stößt in die Hand zurück und steigt, Arme federn, Kamera bekommt einen kurzen Ruck und wandert bei
+Dauerfeuer nach oben und leicht seitlich, erholt sich danach; Streuung wächst und fällt. Verschluss läuft sichtbar, Hülsen fliegen und klingen, Mündungsfeuer je Schuss anders mit Licht auf Umgebung
+und Händen, Rauch nach langem Feuer, Leerklick. Einschläge je Material (Putz, Blech, Glas, Holz, Asphalt) mit Staub oder Funken. Ton mit Wumms, kein gleicher Klang zweimal, Hall in Gasse und Innenraum anders. Fadenkreuz geht auf,
+klares Trefferzeichen. Stärke des Wackelns im Pausenmenü einstellbar. Auch beim Schießen aus dem Auto. Bei 30, 60 und 144 Bildern je Sekunde gleich. Zuerst die MP, als Film vorher und nachher, dann die übrigen.
+Nachlade-Zeiten und Töne nur zusammen ändern (`haende.md`), `check_hands` und `check_ego` laufen lassen. Was der Treffer am Körper macht, gehört A.
+**5 Handy.** Das Handy in der Hand (`assets/items/`, `build_item_textures.py`) zeigt noch ein lila-pinkes Bild: auf Petrol mit Messing wie `ui_style.gd`.
+
+## C „Polizei“
+
+**6 Interne Stufen.** *„Es kommen schon bei 2 Sternen manchmal 5, 6 Wägen. Mach ein Subsystem mit mehr internen Stufen als 5. Der Spieler kriegt nur 1 bis 5 angezeigt, aber intern wird je nachdem, wie schlimm es ist, mehr Polizei
+geschickt.“* Zuerst herausfinden, woher die vielen Wagen bei 2 Sternen kommen (`CARS_BY_LEVEL` sagt 1; also Funkruf, Meldungen, normale Streifen, Sperren, abziehende Wagen?). Dann eine feine Lagestufe (Vorschlag 12 bis 15,
+als Datentabelle) aus Tat, Opfern, toten Beamten, Dauer und Waffe; daraus die Sterne und genau **eine** Obergrenze für alle Einsatzwagen in der Nähe. Richtwerte: 1 Stern Fußstreife, höchstens 1 Wagen; 2 Sterne 1 bis 2; 3 Sterne 3 bis 4; 4 Sterne 5 bis 6
+mit einem Mannschaftswagen; 5 Sterne 7 bis 9 mit zwei bis drei. Anfahrt gestaffelt, aus verschiedenen Richtungen, ohne Stau.
+**7 Nachschub.** *„Wenn man Polizei umbringt, müssen neue Mannschaftswägen kommen, das darf nicht sofort aufhören. Dann muss das zu einem noch höheren Fall werden.“* Jeder tote Beamte hebt die Lage deutlich; ausgefallene Beamte und Wagen werden ersetzt, in Wellen
+mit kurzer Atempause, solange du gesehen wirst. Leere und zerstörte Wagen zählen nicht mehr als Einsatz, sonst kommt kein Nachschub. Entkommen bleibt möglich und fühlt sich verdient an. Obergrenze der Figuren wegen der Leistung halten: alte Wagen und Tote weit weg räumen.
+**8 Minikarte.** *„Tote Cops sind noch auf der Minimap verzeichnet.“* Tote und bewusstlose Beamte, zerstörte und verlassene Wagen verschwinden sofort von Minikarte und großer Karte. Auch andere Punkte (Kunden, Kontakte) darauf prüfen.
+
+## D „Stadt“
+
+**9 Müll.** *„Die Stadt ist ein bisschen zu sehr zugemüllt an manchen Stellen. Dann eher eine Mülltonne, in der Müllsäcke drin sind, die man umfahren kann. Das ist noch ein bisschen übertrieben.“* Loser Müll auf rund ein Viertel, nur noch an glaubwürdigen Stellen (Büdchen, Haltestelle,
+Container), nie als Teppich an Ecken. Stattdessen einzelne Tonnen und Rollcontainer mit sichtbaren Säcken darin, die beim Anfahren kippen und Säcke verlieren (Körper und Bruch über `obstacles`, mit E absprechen). Münzen und Fundstücke aus `finds` bleiben erreichbar. Zählung vorher und nachher.
+**10 Ganze Karte wie der Platz.** *„Ich würde mir wünschen, dass du die gesamte Map nochmal so aufbaust wie Richtung Chlodwigplatz … damit es wirklich so aussieht, ohne dass ich das händisch abfotografieren muss.“* Zuerst messen, was der Platz und die Severinstraße haben und der Rest nicht (Fronten, Möbel, Bäume,
+Beläge, Markierungen, Schilder, Eckhäuser, Grün, Höfe), je Straße als Tabelle und Bild. Dann Straße für Straße angleichen, die wichtigsten zuerst: Bonner Straße, Karolingerring und Ubierring, Merowinger- und Elsaßstraße, Alteburger Straße, Rheinufer, danach die Nebenstraßen. Alles als Daten und Regeln, nicht von Hand
+verstreut. Nach jedem Abschnitt Vorher-nachher-Bild auf Augenhöhe.
+Quellen: Overture und OpenStreetMap wie bisher. **Google Street View nicht:** Googles Bedingungen verbieten nach unserem Stand, daraus Daten oder 3D-Modelle abzuleiten. Freie Alternativen (Straßenfotos von Panoramax, Mapillary, Wikimedia Commons;
+Gebäude und Luftbilder von Geobasis NRW) nur, wenn das Netz sie zulässt, und nur mit geprüfter Lizenz. Fotos sind reine Vorlage: nie als Textur, nie ins Repo, keine Personen, Kennzeichen oder echten Ladennamen übernehmen. Ist eine Quelle gesperrt, nicht umgehen, sondern melden und mit den vorhandenen Daten weitermachen.
+Reihenfolge beim Bauen steht in `CLAUDE.md`. Dateigröße im Blick behalten: erzeugte Dateien nur am Ende eines Abschnitts committen.
+**11 Zwei Bildfehler.** Aufstelltafeln vor Kneipen („Hück“) zeigen auf einer Seite Spiegelschrift. In der Severinstraße (Bild `haus_tag` aus `shot_grafik.gd`) ist neben einem Erker ein schmaler Spalt, durch den man den Himmel sieht: Ursache suchen, alle Erker prüfen.
+
+## E „Bahn und Straßendinge“
+
+**12 Bahn innen.** *„Das Model von innen von der Bahn muss nochmal überarbeitet werden, das sieht noch ein bisschen schlecht aus im Gegensatz zu all unseren anderen 3D-Models.“* Innenraum neu auf dem Stand der Läden (`laeden-innen.md`): Sitze mit Schale und Polster, Stangen mit Rundung und Schellen, Halteschlaufen, Türen mit Dichtung und Taster,
+Decke mit Lichtband und Klappen, Boden mit Struktur und Kanten, Gelenk mit Balg, Anzeigen, Entwerter, Mülleimer, Aushänge (erfunden), Fahrerkabine. Echte Materialien, benutzt, aber geputzt. Der Bus bekommt dieselben Teile. Sitzplätze, Türmaße, Einstiegshöhe und Fahrgäste müssen weiter passen (`check_transit`,
+`check_transit_ride`, `check_stops`, `check_sit`). Bilder aus Sicht eines Stehenden und Sitzenden.
+**13 E-Roller.** *„Man buggt, wenn man gegen zum Beispiel einen E-Scooter fährt auf der Straße, der müsste kaputt gehen, da müsste man drüber fahren können.“* Nachstellen bei 10 bis 120 km/h, frontal, seitlich, liegend. Leichte Dinge (E-Roller, Rad, Mofa, Schild, Eimer, Stuhl) dürfen ein Auto nie aufhalten, anheben oder einklemmen:
+Sie gehen kaputt (Teile, Funken, verbogen), das Auto fährt mit kleinem Ruck darüber oder schiebt sie weg. Auch für Verkehr, Polizei und Bus. Der Wagen darf dabei nicht springen, sich nicht drehen und nicht hängen: als Prüfung.
+**14 Laternen.** *„Straßenlaternen dürfen nicht einfach aus dem Boden rauskommen, sondern müssen wirklich demoliert werden.“* Je nach Tempo: angestoßen = Delle und schief, mittel = Mast knickt am Fuß und hängt am Stumpf, schnell = reißt über dem Fuß ab. Immer bleiben Fuß und gezackter Stumpf mit Kabeln stehen, das Licht flackert und
+geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine passende Delle. Umgestürzte Masten liegen als Hindernis da und man kommt mit dem Auto drüber oder dran vorbei. Schilder, Briefkästen und Eimer nach demselben Muster (verbiegen, reißen, Inhalt fällt heraus).
+
+## Berichte
+
+(Jede Session trägt hier einen kurzen Absatz ein.)
