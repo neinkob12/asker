@@ -139,3 +139,4 @@ const VISITOR_RANGE := 16.0                 # so nah an der Tür muss er gerade 
 const VISITOR_MAX := 2
 const STROLLER_FAR := 45.0                  # Kunden, die hinausgegangen sind, verschwinden ungesehen oder so weit weg (m)
 const CLOSING_LAST := 30.0                  # so lange redet der Verkäufer nach Ladenschluss auf dich ein, dann stehst du draußen
+const HOUSE_LIGHT_NIGHT := 2.4              # abends heller als die alten Räume: Man sieht hinein, daneben leuchten die Nachbarn

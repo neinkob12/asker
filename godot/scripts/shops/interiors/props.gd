@@ -387,7 +387,8 @@ static func title_sign(root: Node3D, b: RoomBatch, title: String, pos: Vector3, 
 	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, 0.2, 0.035), accent.lightened(0.2), 0.3, false)
 	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, -0.2, 0.035), accent.lightened(0.2), 0.3, false)
 	b.pop()
-	RoomKit.text(root, title, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, 0.0065, Color(0.97, 0.93, 0.82), 54)
+	var long := ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x      # lange Namen kleiner, sonst ragen sie über das Schild
+	RoomKit.text(root, title, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, minf(0.0065, (width - 0.2) / maxf(long, 1.0)), Color(0.97, 0.93, 0.82), 54)
 
 
 ## Tafel mit Preisen (Schrift als Label3D).

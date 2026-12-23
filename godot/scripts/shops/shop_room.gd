@@ -25,9 +25,11 @@ var door_open := 0.0                       # 0 zu bis 1 offen
 var visitors: Array = []                   # [{ped, state, t, spot}]: Passanten, die gerade hineingehen
 var visits := 0                            # wie viele schon drin waren (Prüfskript)
 var build_ms := 0.0                        # der längste Schritt im Hauptthread (Prüfskript)
+var step_ms := {}                          # je Schritt (Prüfskript)
 var _task := -1
 var _made: Dictionary = {}                 # Ergebnis des Threads: {"root", "info", "solids"}
 var _plug: StaticBody3D
+var _door_sound: AudioStreamPlayer3D
 var _leaves: Array = []                    # Türblätter: [Knoten, Richtung, Schiebetür?]
 var _lamps: Array = []
 var _hand_light := false
@@ -46,6 +48,13 @@ func setup(sys: Node, g: Node, p: ShopPlace, room_plan: Dictionary) -> void:
 	transform = RoomPlan.xf(plan)
 	_inv = transform.affine_inverse()
 	_rng.seed = hash(p.shop_id + "|besuch")
+	_door_sound = AudioStreamPlayer3D.new()
+	_door_sound.stream = load("res://assets/audio/home/door_0.wav")
+	_door_sound.volume_db = -8.0
+	_door_sound.bus = "Effects" if AudioServer.get_bus_index("Effects") != -1 else "Master"
+	_door_sound.max_distance = 14.0
+	_door_sound.position = RoomPlan.door(plan, 0.2) + Vector3(0, 1.2, 0)
+	add_child(_door_sound)
 	_plug = StaticBody3D.new()
 	_plug.name = "Stopfen"
 	var cs := CollisionShape3D.new()
@@ -86,6 +95,7 @@ func advance() -> bool:
 	if step == Step.READY:
 		return false
 	var t0 := Time.get_ticks_usec()
+	var was: String = Step.keys()[step]
 	match step:
 		Step.EMPTY:
 			_task = WorkerThreadPool.add_task(_make, false, "Laden %s" % place.shop_id)
@@ -123,7 +133,9 @@ func advance() -> bool:
 			theft = made[1]
 			_visit_in = _rng.randf_range(ShopBalance.VISITOR_EVERY.x, ShopBalance.VISITOR_EVERY.y) * 0.5
 			step = Step.READY
-	build_ms = maxf(build_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	build_ms = maxf(build_ms, ms)
+	step_ms[was] = maxf(float(step_ms.get(was, 0.0)), ms)
 	return step != Step.READY
 
 
@@ -131,7 +143,7 @@ func advance() -> bool:
 func build_now() -> void:
 	while step != Step.READY:
 		if step == Step.RAW:
-			WorkerThreadPool.wait_for_task_completion(_task)
+			_finish_task()
 			_task = -1
 			root = _made["root"]
 			info = _made["info"]
@@ -139,6 +151,22 @@ func build_now() -> void:
 			step = Step.MESH
 		else:
 			advance()
+
+
+## Auf den Thread warten, ohne sich festzufahren: Netze und Texturen legt er über den RenderingServer an, und der arbeitet solche Aufträge
+## im Hauptthread ab. Wer hier einfach nur wartet, wartet ewig (nur mit echtem Bild, headless fällt es nicht auf).
+func _finish_task() -> void:
+	while not WorkerThreadPool.is_task_completed(_task):
+		RenderingServer.force_sync()
+		OS.delay_usec(200)
+	WorkerThreadPool.wait_for_task_completion(_task)
+
+
+## Dasselbe für das Schloss der Raumbauer, vom Hauptthread aus.
+static func lock_builder() -> void:
+	while not RoomKit.lock.try_lock():
+		RenderingServer.force_sync()
+		OS.delay_usec(200)
 
 
 ## Läuft im Thread: Der Raum entsteht außerhalb der Szene.
@@ -175,6 +203,8 @@ func _mount_bodies() -> void:
 
 func free_room() -> void:
 	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return                          # noch im Rohbau: `ShopSystem` fragt im nächsten Bild wieder
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		root = _made["root"]
@@ -202,7 +232,7 @@ func free_room() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		_finish_task()
 		_task = -1
 		if _made.has("root"):
 			(_made["root"] as Node).free()
@@ -252,7 +282,7 @@ func _tick_door(delta: float) -> void:
 	var before := door_open
 	door_open = move_toward(door_open, want, ShopBalance.DOOR_SPEED * delta)
 	if before == 0.0 and door_open > 0.0:
-		Sfx.play_at("cloth", door_at(0.2) + Vector3(0, 1.2, 0), -10.0)
+		_door_sound.play()
 	if before == door_open:
 		return
 	var k := smoothstep(0.0, 1.0, door_open)
@@ -272,8 +302,11 @@ func _callers() -> Array:
 	for rec: Dictionary in (customers.customers if customers != null else []):
 		if is_instance_valid(rec["ped"]) and (rec["ped"] as Pedestrian).state == Pedestrian.State.ORDER:
 			out.append((rec["ped"] as Node3D).global_position)
-	for p: Pedestrian in _near:
-		if is_instance_valid(p) and (p.role != "civil" or p.state in [Pedestrian.State.ORDER, Pedestrian.State.FLEE]):
+	for n: Variant in _near:                       # bis zum nächsten Umsehen kann jemand gelöscht sein
+		if not is_instance_valid(n):
+			continue
+		var p := n as Pedestrian
+		if p.role != "civil" or p.state in [Pedestrian.State.ORDER, Pedestrian.State.FLEE]:
 			out.append(p.global_position)
 	return out
 
@@ -308,6 +341,7 @@ func _find_lamps(n: Node) -> void:
 
 func _tick_lamps() -> void:
 	var f: float = system.call("_lamp_factor")
+	f *= lerpf(ShopBalance.HOUSE_LIGHT_NIGHT, 1.0, float(system.call("_daylight")))
 	var here: bool = system.call("current_shop") == place
 	for l: OmniLight3D in _lamps:
 		var e := float(l.get_meta("base", l.light_energy)) * f
