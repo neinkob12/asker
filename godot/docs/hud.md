@@ -24,6 +24,7 @@ die Anzeige von GTA 6 ist Stand Dezember 2026 nichts offiziell bestätigt; wir r
 | oben rechts | Sterne, darunter Geld mit +/−, Ware, Joints, Aufmerksamkeit | bei Fahndung bzw. Änderung | `scripts/wanted/wanted_hud.gd`, `hud_money.gd`, `hud_count.gd` |
 | unten rechts | Waffe mit Munition (die alte Leiste entfällt, solange `WheelBalance.ENABLED` gilt) | 6 s nach Ziehen, Schuss, Nachladen; beim Zielen | `scripts/crime/crime_hud.gd` |
 | unten rechts | Tacho mit Gang und Motorwarnung (gelb: beschädigt, rot blinkend: brennt) | im Fahrzeug, die Waffe rückt darüber | `scripts/ui/hud_speedo.gd` |
+| im Tacho links | Akku mit Prozent, rot unter 15 % | auf dem E-Roller | `scripts/ui/hud_speedo.gd` |
 | über dem Tacho | Wheelie: Winkel, Zeit, Strecke, Bestwert | auf dem Hinterrad, danach kurz | `scripts/ui/hud_wheelie.gd` |
 | unten Mitte | Ziel des Auftrags mit farbigen Wörtern, Zähler, Untertitel | neues Ziel 9 s, Zähler bleibt | `scripts/game/objective_panel.gd` |
 | Mitte | Taste am Gegenstand, Balken (Kasse, Ausrauben), Fadenkreuz | nach Bedarf | `scripts/ui/ui_prompt.gd`, `ui_progress.gd` |

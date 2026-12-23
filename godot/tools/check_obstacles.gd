@@ -457,9 +457,12 @@ func _steal() -> void:
 		if main.riding.mounted != null:
 			await press("interact")
 		ok(main.riding.mounted == null, "%-16s abgestiegen" % kind)
-		pl.global_position = w.global_position + w.global_transform.basis.x * 1.2
-		pl.rotation.y = atan2(-(w.global_position - pl.global_position).x, -(w.global_position - pl.global_position).z)
-		await frames(8)
+		for side: float in [1.2, -1.2, 0.8, -0.8]:      # steht dort ein fremdes Rad näher: von der anderen Seite
+			pl.global_position = w.global_position + w.global_transform.basis.x * side
+			pl.rotation.y = atan2(-(w.global_position - pl.global_position).x, -(w.global_position - pl.global_position).z)
+			await frames(8)
+			if main.riding.reachable().get("node") == w:
+				break
 		ok(main.riding.hint == "E  Aufsteigen", "%-16s gehört jetzt dir: „%s“" % [kind, main.riding.hint])
 		main.riding.release(w)
 	# Spielstand: Was geklaut ist, steht nach dem Laden nicht noch einmal am alten Platz
@@ -528,10 +531,23 @@ func _steal_moving(crimes: Array) -> void:
 				if to.length() > 1.4:
 					pl.global_position += Vector3(to.x, 0, to.z).normalized() * 0.06       # hingehen
 				pl.rotation.y = atan2(-to.x, -to.z)
-				if String(main.riding.hint).contains("Aufsteigen"):
+				if String(main.riding.hint).contains("aufheben"):              # Auftrag 66: liegt es, hebt man es erst auf
 					done = true
 					await press("interact")
-					ok(main.riding.mounted != null and main.riding.mounted.kind == got, "%-16s fahrend: nach %.1f s selbst aufgestiegen" % [kind, i / 60.0])
+					ok(main.riding.mounted == null and main.riding.lift.active(), "%-16s fahrend: wird erst aufgehoben" % kind)
+					for ped in main.peds.get_children():      # ein Schlag des Fahrers bräche das Aufheben ab (`check_bikes`): hier geht es ums Klauen
+						if ped is Node3D and (ped as Node3D).global_position.distance_to(pl.global_position) < 12.0 and ped.has_method("die"):
+							ped.queue_free()
+					var hits: String = "Stürze %s, Gesundheit %s" % [main.systems["impact"].stats["player_hits"], root.get_node("GameState").health]
+					tr.set_physics_process(false)             # er steht mitten auf der Fahrbahn: solange hält der Verkehr
+					for k in 300:
+						if main.riding.mounted != null:
+							break
+						if k % 60 == 59 and not main.riding.lift.active() and String(main.riding.hint).contains("aufheben"):
+							await press("interact")      # mitten auf der Fahrbahn angestoßen: noch einmal zugreifen
+						await physics_frame
+					tr.set_physics_process(true)
+					ok(main.riding.mounted != null and main.riding.mounted.kind == got, "%-16s fahrend: nach %.1f s selbst aufgestiegen (%s, %s statt %s)" % [kind, i / 60.0, str(main.riding.lift.stats), main.riding.mounted.kind if main.riding.mounted != null else hits, got])
 					break
 			break
 		ok(done, "%-16s fahrend geklaut" % kind)

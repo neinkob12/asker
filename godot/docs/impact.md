@@ -108,7 +108,16 @@ Gemessen mit demselben Kleinwagen, frontal, ein Lauf je Zelle (`measure_hits.gd`
 Höhe der Hüfte im Flug: 0,9 bis 1,1 m bei 15 und 30 km/h, 1,2 bis 1,4 m bei 50, 1,8 bis 2,2 m bei 80. Der Schaden der Passanten streut um 15 %: 30 km/h liegt nahe an der
 Grenze (55), darum stirbt mal einer und mal nicht.
 
-**Prüfen:** `check_player_hit.gd` (mit `--fixed-fps 60`, auch 30 und 45), messen `measure_hits.gd`, ansehen `film_hits.gd`, Prüfstand ohne Stadt `hit_lab.gd`.
+### Eigener Sturz und Leute umfahren
+
+* **Sturz vom Zweirad** (`player_crashes` → `_tumble`): Vorher blieb der Fahrer stehen, als wäre er abgestiegen. Jetzt bleibt die Maschine am Hindernis hängen und fällt um, der Fahrer fliegt mit seinem
+  Tempo weiter und dreht sich dabei als ganzer Körper um die Hüfte (`TUMBLE_*`): gegen die Wand, auf oder über das Auto (Stoßkörper in Wagenform), über die Stufe und dann über die Straße.
+  Entscheidend ist das Tempo **vor** dem Aufprall (`TwoWheeler.hit_velocity`), nicht der Rest danach. Moped mit 45 km/h über eine Stufe: 13,5 m, Motorrad mit 60: 22 m.
+* **Leute umfahren** (`_check_player_bike` → `bike_meets`): Der Spieler auf dem Zweirad wird wie das Auto in jedem Schritt mit der ganzen Breite des Lenkers geprüft. Vorher zählte nur ein Zusammenstoß der
+  Körper, darum fuhr das Moped durch Leute hindurch. Schaden nach Masse (`KIND_FACTOR`); wer liegt, wird überrollt (`_roll_over`, `BIKE_OVERRUN_*`).
+* **Bleibt der Fahrer oben?** `BIKE_UPRIGHT` je Art (m/s): Fahrrad und E-Roller stürzen bei einem schnellen Treffer mitten auf die Person, Moped und Motorrad fahren weiter und schlingern.
+
+**Prüfen:** `check_bikes.gd` (`--teil=sturz|leute`), `check_player_hit.gd` (mit `--fixed-fps 60`, auch 30 und 45), messen `measure_hits.gd`, ansehen `film_hits.gd`, Prüfstand ohne Stadt `hit_lab.gd`.
 
 ## Folgen
 

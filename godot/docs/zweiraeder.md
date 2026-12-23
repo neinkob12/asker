@@ -12,7 +12,7 @@ als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad triff
 | Schlagen | linke Maustaste auf den Fahrer | 70 % werfen ihn ab (`PUNCH_KNOCKDOWN_CHANCE`), sonst wackelt er und wird langsamer |
 | Erschießen | Pistole auf den Fahrer | Kopf ×2,6, Rumpf ×1, Rad unten: fällt zu 80 %, kaum Schaden; Blut wie bei Passanten; Tod = Verbrechen `kill` |
 | Rammen | Spielerauto trifft ein Zweirad (ab `RAM_SPEED` des Verkehrs) | Fahrer fliegt mit dem Schwung des Autos; ab 16 m/s Annäherung tot |
-| Rad aufheben | zum liegenden Rad gehen, **E** („E  Aufsteigen“) | wie bei jedem Rad: es richtet sich auf, der Spieler sitzt darauf |
+| Aufheben | zu einer liegenden Maschine gehen, **E** („E  Moped aufheben“) | hinhocken, greifen, hochdrücken, aufsteigen; siehe „Aufheben“ |
 | Selbst vom Auto getroffen | auf dem Rad, ein Auto rammt (ab 4 m/s) | Spieler fliegt wie ein Fußgänger, liegt, steht auf (`impact.md`, „Der Spieler fliegt“) |
 | Wheelie | **Strg** halten, Gas dosieren, A und D | siehe unten |
 
@@ -66,6 +66,31 @@ Abgestellte Räder, E-Roller, Mopeds und Motorräder klauen („E  … klauen“
 * **Rechnung:** `scripts/riders/bike_wheelie.gd` (Werte je Art in `KINDS`, feste kleine Schritte: 30 bis 144 Hz gleich). Gedreht wird um die Hinterachse (`TwoWheeler._pose_model`).
 * **Anzeige und Bestwerte:** `wheelie_show.gd`, `ui/hud_wheelie.gd` (Zeit, Strecke, Winkel mit Marke des Gleichgewichts), je Art im Spielstand (`wheelie`).
 * **Prüfen:** `tools/check_wheelie.gd`, ansehen mit `tools/film_wheelie.gd` (`--art=`, `--was=gut|sturz|stoppie|seite`, `--sicht=spiel|seite`).
+
+## Tempo und Akku (Auftrag 66)
+
+| Art | Spitze, nur mit W | bei 5 % Steigung |
+| --- | --- | --- |
+| Fahrrad | 25,0 km/h (24,5 nach 6,2 s) | 25,0 |
+| E-Roller | 21,0 km/h | 21,0 |
+| Moped | 44,9 km/h | 44,9 |
+| Motorrad | 114,7 km/h | 114,7 |
+
+* **Gänge:** Wer aufs Fahrrad steigt, fährt mit Automatik (`auto_gear`); vorher blieb es im dritten Gang bei 19 km/h hängen. Wer selbst schaltet (C und X, Mausrad), behält seinen Gang bis zum nächsten Aufsteigen.
+* **Akku:** Jeder E-Roller hat eine feste Ladung aus seinem Standort (20 bis 95 %, `BATTERY_START`), voll reicht er 2,6 km (`BATTERY_RANGE`). Unter 15 % wird er langsamer, leer rollt er aus. Danach
+  schiebt ihn nur noch der Fuß mit 4 km/h. Anzeige links neben dem Tacho, zwei Meldungen (fast leer, leer), Ladung im Spielstand (`charge`). Aufladen gibt es nicht: anderen Roller nehmen.
+
+## Aufheben (Auftrag 66)
+
+Eine liegende Maschine besteigt man nicht mehr direkt. `scripts/riders/bike_lift.gd` (`BikeLift`, Kind von `Riding`) führt den Spieler: Er tritt an die Seite mit Lenker und Sattel (von hinten geht er
+herum), hockt sich hin, greift (Hände über `Hands.pin`), drückt sie hoch und steigt auf.
+
+* **E-Roller mit einer Hand:** Liegend ragt ein Lenkerende nach oben, dort fasst er zu (`_one_hand`), zieht den Roller im Bogen hoch, dreht sich dabei mit (`_turned`) und steht am Ende neben dem
+  Trittbrett hinter dem Lenker, bereit zum Aufsteigen. Liegt er andersherum, ist es die linke Hand. Die Hand bleibt die ganze Zeit an derselben Stelle des Griffs.
+* **Dauer** mit Hinhocken, ohne den Weg dorthin: E-Roller 1,4 s, Fahrrad 1,5 s, Moped 2,1 s, Motorrad 2,9 s (`KINDS`). Moped und Motorrad sacken unterwegs einmal nach.
+* **Abbruch** mit S oder durch einen Treffer: Sie fällt zurück. Eine gezogene Waffe kommt vorher weg. Wen man eben vom Rad geholt hat, der schlägt zurück: erst wehren, dann aufheben. Ist an der Seite kein Platz (Wand), hebt er sie von da auf, wo er steht, ohne sichtbare Hände.
+* **Gilt überall von selbst:** `Riding._take` ist der einzige Weg zum Aufsteigen mit E, auch für abgestellte und gestürzte Maschinen. `Riding.mount` (Prüfungen, Spielstand, Testmenü) steigt weiter sofort auf.
+* **Prüfen:** `tools/check_bikes.gd` (`--teil=tempo|akku|sturz|leute|heben`, auch bei 30 und 45 Bildern), messen `measure_bikes.gd`, ansehen `film_lift.gd` und `film_crash.gd`.
 
 ## Ausführungen des Fahrrads
 

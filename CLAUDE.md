@@ -646,6 +646,8 @@ Auftrag 66, Session C „Wheelies und Anfahren“ (23.12.2026, `godot/docs/impac
 Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_player`: `vehicle_hits_player`, `player_crashes`), nie einen eigenen Schubs; der fliegende Körper ist `impact.you`. Strg = Wheelie
 (`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
 (auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
+Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()`). Liegende Zweiräder hebt man erst auf (`riders/bike_lift.gd`, hängt an `Riding._take`; wer jemanden sofort draufsetzen will, ruft
+`mount`). Stürze (`player_crashes` → `_tumble`) rechnen mit dem Tempo **vor** dem Aufprall (`hit_velocity`), Leute vor dem Zweirad prüft `_check_player_bike` wie beim Auto. Prüfung `check_bikes`, Filme `film_crash.gd`, `film_lift.gd`.
 
 ## Architektur in Kürze
 

@@ -127,9 +127,27 @@ const PLAYER_DAMAGE_BASE := 5.0          # Schaden (Gesundheit 100) = BASE + PER
 const PLAYER_DAMAGE_PER_V2 := 0.37
 const PLAYER_SIDE := 0.35                # Streift ihn nur die Flanke eines Wagens, zählt so viel vom Tempo
 const PLAYER_CRASH_SHARE := 0.6          # eigener Sturz (Wand, Überschlag): Anteil der Schadenskurve
+## Eigener Sturz: Der Fahrer behält sein Tempo, die Beine hängen am Lenker nach, er überschlägt sich nach vorn
+const TUMBLE_KEEP := 0.88                # so viel vom Tempo behält die Hüfte beim Aufprall
+const TUMBLE_LIFT := Vector2(1.0, 0.17)  # Hub (m/s) fest und je m/s Tempo
+const TUMBLE_LIFT_MAX := 3.8
+const TUMBLE_SPIN := 0.62                # Drehung nach vorn (rad/s je m/s)
+const TUMBLE_SPIN_MAX := 8.0
+const TUMBLE_TWIST := 0.26               # dazu quer drehen, dann rollt er über die Straße, statt auf dem Bauch zu rutschen (rad/s je m/s)
+const TUMBLE_TWIST_MAX := 3.4
+const TUMBLE_BIKE := Vector2(0.6, 0.22)  # die Maschine: Anteil am Hindernis entlang, Anteil zurück
+const TUMBLE_BIKE_SPIN := 0.28            # …und hinten hochkommen (rad/s je m/s)
 const PLAYER_LIE := Vector2(0.25, 2.2)   # so lange bleibt er liegen (s), von leichtem Sturz bis zu 60 km/h
 const LIE_MAX := 9.0                     # spätestens nach so viel Sekunden steht er auf
-const BIKE_UPRIGHT := 2.2                # Motorrad und Moped bleiben nach einem Treffer auf den Rädern, wenn sie höchstens so viel Tempo verlieren (m/s)
+## Zweirad trifft jemanden (Auftrag 66): Wer höchstens so viel Tempo verliert (m/s), bleibt auf den Rädern, sonst stürzt der Fahrer.
+## Der Verlust folgt aus der Masse (`KIND_FACTOR`): Moped und Motorrad fahren Leute um, Rad und E-Roller nur langsam.
+const BIKE_UPRIGHT := {"bike": 2.2, "scooter": 1.7, "moped": 4.2, "motorbike": 5.0}
+const BIKE_UNSTEADY := 0.6               # …auf einem Rad oder im Drift nur dieser Anteil davon
+const BIKE_BAR := 0.06                   # so weit steht der Lenker über die Griffe hinaus (m)
+const BIKE_WHEEL_SIDE := 0.3             # so weit neben der Spur liegt jemand noch unter den Rädern (m)
+const BIKE_OVERRUN_FALL := {"bike": 6.0, "scooter": 3.6, "moped": 14.0, "motorbike": 24.0}      # ab diesem Tempo wirft ein Liegender den Fahrer ab (m/s)
+const BIKE_OVERRUN_WEIGHT := {"bike": 0.25, "scooter": 0.25, "moped": 0.4, "motorbike": 0.6}      # Schaden je Rad, gemessen am Auto
+const BIKE_OVERRUN_HOP := 1.3            # Hüpfer je Rad über einen Liegenden (m/s)
 const BRAKE := 8.5                       # Vollbremsung eines Wagens im Verkehr nach einem Treffer (m/s²)
 const PLAYER_HOLD := 3.0                 # so lange bleibt er danach stehen (s)
 
