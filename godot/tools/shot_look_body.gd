@@ -3,7 +3,7 @@ extends "res://tools/ui_input_checks.gd"
 
 const TIMES := {"tag": [13.0, false], "nacht": [23.0, false], "regen": [22.0, true]}
 const WALK := [Vector3(-25.0, 0.2, -42.0), Vector3(-34.5, 2.6, -104.0)]
-const ROAD := [Vector3(30.0, 0.2, 73.0), Vector3(-30.0, 1.6, 79.0)]
+const ROAD := [Vector3(30.0, 0.2, 69.6), Vector3(-30.0, 1.6, 74.5)]
 
 var _time := "tag"
 var _back: TextureRect

@@ -55,7 +55,7 @@ const DATA := {
 	"rhein": {
 		"name": "Rhein", "tag": "B", "why": "Tiefes Petrol wie der Fluss und die Kacheln der Kneipe, dazu das Messing vom Zapfhahn.",
 		"ACCENT": Color("127f7c"), "SECOND": Color("cfb285"), "INFO": Color("8fc4be"), "INK": Color("071416"),
-		"FILL": Color("cfb285"), "ROUTE": Color("35c9c0"), "RAMP": [Color("0d5f60"), Color("1fa39d"), Color("cfb285")],
+		"FILL": Color("cfb285"), "ROUTE": Color("35c9c0"), "RAMP": [Color("16787a"), Color("1fa39d"), Color("cfb285")],
 		"DROP": Color("d3e3df"), "PEOPLE": Color("b9cfca"), "SUPPLIER": Color("b9cfca"), "CUSTOMER": Color("f0a868"),
 		"BUBBLE": Color("0f6a69"), "BUBBLE_IN": Color("1f3032"), "SPOT": Color("24494a"), "GLASS": Color("08161a"), "GLOW": Color("10393b"),
 		"APPS": {"messages": Color("2bb3ac"), "contacts": Color("cfb285"), "suppliers": Color("bdeb6b"), "jobs": Color("ffd34d"), "map": Color("8fc4be")},
@@ -65,7 +65,7 @@ const DATA := {
 	"kupfer": {
 		"name": "Kupferdach", "tag": "C", "why": "Blankes Kupfer und die grüne Patina der alten Dächer.",
 		"ACCENT": Color("d8976a"), "SECOND": Color("a3cfc6"), "INFO": Color("a3cfc6"), "INK": Color("0c1312"),
-		"FILL": Color("d8976a"), "ROUTE": Color("e8a071"), "RAMP": [Color("8a5232"), Color("d8976a"), Color("a3cfc6")],
+		"FILL": Color("d8976a"), "ROUTE": Color("e8a071"), "RAMP": [Color("a5653f"), Color("d8976a"), Color("a3cfc6")],
 		"DANGER": Color("ff3030"), "PEOPLE": Color("c3d3cc"), "SUPPLIER": Color("c3d3cc"), "CUSTOMER": Color("f3c9a5"),
 		"BUBBLE": Color("80492b"), "BUBBLE_IN": Color("26312f"), "SPOT": Color("38504b"), "GLASS": Color("0d1514"), "GLOW": Color("1f3a36"),
 		"APPS": {"messages": Color("d8976a"), "contacts": Color("a3cfc6"), "suppliers": Color("bdeb6b"), "jobs": Color("ffd34d"), "map": Color("f3c9a5")},
@@ -75,7 +75,7 @@ const DATA := {
 	"ziegel": {
 		"name": "Ziegel", "tag": "D", "why": "Der dunkle Backstein der Altbauten und Kreide auf der Kneipentafel.",
 		"ACCENT": Color("a94431"), "SECOND": Color("eadccb"), "INFO": Color("c9b8a6"), "INK": Color("130d0b"),
-		"FILL": Color("eadccb"), "ROUTE": Color("e2694c"), "RAMP": [Color("6f2b1f"), Color("a94431"), Color("eadccb")],
+		"FILL": Color("eadccb"), "ROUTE": Color("e2694c"), "RAMP": [Color("973a29"), Color("a94431"), Color("eadccb")],
 		"DANGER": Color("ff4a55"), "PEOPLE": Color("c4cbd0"), "SUPPLIER": Color("c4cbd0"), "CUSTOMER": Color("f0b080"),
 		"BUBBLE": Color("84382a"), "BUBBLE_IN": Color("332925"), "SPOT": Color("553c33"), "GLASS": Color("150f0d"), "GLOW": Color("3d2019"),
 		"APPS": {"messages": Color("d9674f"), "contacts": Color("eadccb"), "suppliers": Color("bdeb6b"), "jobs": Color("ffd34d"), "map": Color("c9b8a6")},

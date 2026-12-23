@@ -95,6 +95,15 @@ static func repaint(n: Node, swap: Dictionary) -> void:
 				(box as StyleBoxTexture).texture = UiStyle.scrim_texture(box.get_meta("scrim")[0], box.get_meta("scrim")[1])
 		if filled and c is Button:                       # Hauptknopf: Schrift nach der neuen Fläche
 			c.add_theme_color_override("font_color", UiStyle.on((c.get_theme_stylebox("normal") as StyleBoxFlat).bg_color))
+	if n is RichTextLabel and (n as RichTextLabel).bbcode_enabled:          # farbige Wörter (Untertitel, Auftragszeile)
+		var rich := n as RichTextLabel
+		var parts := rich.text.split("[color=#")
+		for i in range(1, parts.size()):
+			var was := Color.html(parts[i].left(6))
+			if swap.has(_key(was)):
+				parts[i] = (swap[_key(was)] as Color).to_html(false) + parts[i].substr(6)
+		if parts.size() > 1:
+			rich.text = "[color=#".join(parts)
 	if n is CanvasItem:
 		for name: String in OWN:
 			var v: Variant = n.get(name)

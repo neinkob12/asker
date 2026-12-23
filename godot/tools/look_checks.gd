@@ -186,6 +186,8 @@ static func _seen(n: Node, out: Array, path := "") -> void:
 		for k: String in UiLook.OWN:
 			if n.get(k) is Color:
 				out.append("%s .%s %s" % [path, k, (n.get(k) as Color).to_html()])
+	if n is RichTextLabel and (n as RichTextLabel).text.contains("[color="):
+		out.append("%s text %s" % [path, (n as RichTextLabel).text])
 	if n is MapView:
 		out.append("%s .route_color %s" % [path, (n as MapView).route_color.to_html()])
 	for c in n.get_children(true):
@@ -230,14 +232,14 @@ func _picture(state: String, start: String, end: String) -> Array:
 
 func _switching() -> void:
 	await _pause_fits()
-	for pair: Array in [["alles", "rhein"], ["pause", "laterne"], ["handy", "ziegel"], ["auftrag", "emaille"], ["tasten", "kupfer"], ["fahndung3", "rhein"], ["karte", "laterne"]]:
+	for pair: Array in [["alles", "rhein"], ["pause", "laterne"], ["handy", "ziegel"], ["auftrag", "emaille"], ["tasten", "kupfer"], ["fahndung3", "rhein"], ["karte", "laterne"], ["untertitel", "kupfer"]]:
 		for dir: Array in [[UiPalettes.DEFAULT, pair[1]], [pair[1], UiPalettes.DEFAULT]]:
 			var live: Array = await _picture(pair[0], dir[0], dir[1])
 			var fresh: Array = await _picture(pair[0], dir[1], dir[1])
 			var wrong := []
 			for i in mini(live.size(), fresh.size()):
 				if live[i] != fresh[i]:
-					wrong.append("%s statt %s" % [live[i], String(fresh[i]).get_slice(" ", 2)])
+					wrong.append("%s statt %s" % [live[i], String(fresh[i]).get_slice(" ", 2) if not String(fresh[i]).contains(" text ") else fresh[i]])
 			ok(live.size() == fresh.size() and live.size() > 20 and wrong.is_empty(), "%s, %s auf %s: %d Farben wie neu gebaut" % [pair[0], dir[0], dir[1], live.size()])
 			for w: String in wrong.slice(0, 6):
 				print("         ", w)
