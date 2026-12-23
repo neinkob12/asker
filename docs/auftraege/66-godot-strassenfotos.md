@@ -20,7 +20,15 @@ Google Street View bleibt außen vor, auch „aus dem Gedächtnis“. Mehr dazu 
 
 ## Ergebnis der Prüfungen, ganze Karte (23.12.2026)
 
-ERGEBNIS
+Fehlerfrei: `check_facades --alle`, `check_fronts`, `check_world`, `check_streets.py`, `check_finds`, `check_home`, `check_shop_models`, `check_shop_doors` (Standard und `--nur=alle`, alle 114 Läden), `check_stops`,
+`check_tram`, `check_poles`, `check_driving`, `check_buses`, `check_systems`, `check_together`. `check_crossing --only=walk` mit dem Stau-Fix aus `main` zweimal fehlerfrei (vorher schwankten alter und neuer Stand gleich stark).
+
+Nicht sauber:
+
+- `check_obstacles --teil=auto` meldet einmal „bike_green ist umgefallen (34°)“: Das Rad lehnt nach dem Stoß an einem festen Ding daneben und kann nicht ganz kippen; einzeln geprüft (`--art=bike_green`) ist es in Ordnung.
+- `check_traffic` liegt auf diesem Rechner über der Grenze von 1,5 ms je Bild (1,56 ms), der alte Stand ebenso (2,1 ms).
+
+Nebenbei behoben: Schatten unter Fundstücken konnten über einer Bordsteinkante schweben (`finds_plan.gd`), Altbauten hatten vereinzelt Fensterbänder der Nachkriegszeit (`facade_plan.py`).
 
 ## Ergebnis der Prüfungen, Probe (23.12.2026)
 

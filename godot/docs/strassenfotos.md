@@ -83,7 +83,9 @@ Nach neuen Straßendaten muss die ganze Welt neu gebaut werden, nach neuen Hausd
 
 ## Geprüft und gemessen (23.12.2026)
 
-MESSUNG
+Ganze Karte gegen den Stand der Probe, Rechenzeit je Bild ohne Grafikkarte (ms, Mittel, vorher zwei Läufe): ruhig 10,4 und 9,6 vorher, 10,0 im ersten Lauf nachher; menge 16,7 und 15,1 vorher, 16,1 nachher; fahrt 11,0 und 10,1 vorher,
+10,5 nachher. Das liegt in der Schwankung. `census.gd` schätzt an zehn Standorten 0,1 bis 1,3 Mio. Dreiecke im Bild (vorher 0,1 bis 1,2) und bis zu 200 Zeichenaufrufe mehr (Straße mit Läden 1691 statt 1495), am Platz 1748 statt 1623.
+Eine Bildrate hat niemand gemessen.
 
 **Probe:**
 
