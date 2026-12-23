@@ -66,7 +66,7 @@ static func build() -> Control:
 	v.add_child(_line("Danke an alle, deren Arbeit in diesem Spiel steckt.", 18, UiStyle.DIM))
 	for g in GROUPS:
 		v.add_child(_gap(16))
-		v.add_child(UiStyle.text(String(g[0]).to_upper(), 17, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM))
+		v.add_child(UiStyle.text(String(g[0]).to_upper(), 17, UiStyle.SECOND, UiStyle.F.NUM_MEDIUM))
 		for e in g[1]:
 			v.add_child(_gap(6))
 			v.add_child(_line("%s, %s" % [e["what"], e["by"]], 21, UiStyle.WHITE))

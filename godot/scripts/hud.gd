@@ -336,8 +336,8 @@ static func rich(size: int) -> RichTextLabel:
 	r.add_theme_font_override("normal_font", UiStyle.font(UiStyle.F.BOLD))
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_color_override("default_color", UiStyle.WHITE)
-	r.add_theme_color_override("font_shadow_color", Color(0.03, 0.01, 0.05, 0.5))
-	r.add_theme_color_override("font_outline_color", Color(0.03, 0.01, 0.05, 0.72))
+	r.add_theme_color_override("font_shadow_color", Color(UiStyle.SHADE, 0.5))
+	r.add_theme_color_override("font_outline_color", Color(UiStyle.SHADE, 0.72))
 	r.add_theme_constant_override("outline_size", 5)
 	r.add_theme_constant_override("shadow_offset_x", 1)
 	r.add_theme_constant_override("shadow_offset_y", 2)
@@ -357,7 +357,7 @@ func _build_tip() -> void:
 	s.content_margin_bottom = 12
 	tip_panel.add_theme_stylebox_override("panel", s)
 	var v := _column(2)
-	tip_count = UiStyle.text("", 15, UiStyle.ORANGE, UiStyle.F.NUM_MEDIUM)
+	tip_count = UiStyle.text("", 15, UiStyle.SECOND, UiStyle.F.NUM_MEDIUM)
 	tip_label = UiStyle.text("", 21, UiStyle.WHITE, UiStyle.F.BOLD)
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_label.custom_minimum_size = Vector2(360, 0)
@@ -595,7 +595,7 @@ func _toast_life(t: Control, hold := 4.2) -> void:
 
 ## Untertitel unten in der Mitte: wer spricht (farbig), was gesagt wird.
 func show_subtitle(speaker: String, text: String, seconds := 0.0) -> void:
-	var name_part := "[color=#%s]%s:[/color] " % [UiStyle.ORANGE.to_html(false), speaker.replace("[", "[lb]")] if speaker != "" else ""
+	var name_part := "[color=#%s]%s:[/color] " % [UiStyle.SECOND.to_html(false), speaker.replace("[", "[lb]")] if speaker != "" else ""
 	subtitle.text = "[center]%s%s[/center]" % [name_part, text.replace("[", "[lb]")]
 	subtitle.visible = true
 	subtitle.modulate.a = 1.0

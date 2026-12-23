@@ -54,7 +54,7 @@ static func draw(ci: CanvasItem, name: String, center: Vector2, size: float, col
 		return
 	var src := region(name)
 	if shadow > 0.0:
-		var dark := Color(0.03, 0.01, 0.05, shadow * color.a)
+		var dark := Color(UiStyle.SHADE, shadow * color.a)
 		var o := maxf(size * 0.055, 1.0)
 		for d in [Vector2(-o, 0), Vector2(o, 0), Vector2(0, -o), Vector2(0, o * 1.7)]:
 			ci.draw_texture_rect_region(_tex, Rect2(center - Vector2(size, size) * 0.5 + d, Vector2(size, size)), src, dark)
@@ -121,20 +121,20 @@ static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
 
 
 ## Zeichnet die Silhouette in die Fläche `r` (passt sie ein), mit dunklem Rand. Gibt false zurück, wenn es kein Modell gibt.
-static func draw_weapon(ci: CanvasItem, id: String, r: Rect2, color: Color = Color.WHITE, tilt := 0.0) -> bool:
-	return draw_shape(ci, shape(id), r, color, tilt)
+static func draw_weapon(ci: CanvasItem, id: String, r: Rect2, color: Color = Color.WHITE, tilt := 0.0, shadow := 0.5) -> bool:
+	return draw_shape(ci, shape(id), r, color, tilt, shadow)
 
 
-static func draw_shape(ci: CanvasItem, s: Dictionary, r: Rect2, color: Color, tilt := 0.0) -> bool:
+static func draw_shape(ci: CanvasItem, s: Dictionary, r: Rect2, color: Color, tilt := 0.0, shadow := 0.5) -> bool:
 	if s.is_empty():
 		return false
 	var sz: Vector2 = s["size"]
 	var k := minf(r.size.x / sz.x, r.size.y / maxf(sz.y, 0.001))
 	var c := r.get_center()
-	var dark := Color(0.03, 0.01, 0.05, 0.5 * color.a)
+	var dark := Color(UiStyle.SHADE, shadow * color.a)
 	var tex := _bake(s)
 	var box := Rect2(-Vector2(0.52, 0.52 * BAKE.y / BAKE.x), Vector2(1.04, 1.04 * BAKE.y / BAKE.x))
-	for d in [Vector2(-1.6, 0), Vector2(1.6, 0), Vector2(0, -1.6), Vector2(0, 2.6)]:
+	for d: Vector2 in [Vector2(-1.6, 0), Vector2(1.6, 0), Vector2(0, -1.6), Vector2(0, 2.6)] if shadow > 0.0 else []:
 		ci.draw_set_transform_matrix(Transform2D(tilt, Vector2(k, k), 0.0, c + d))
 		ci.draw_texture_rect(tex, box, false, dark)
 	ci.draw_set_transform_matrix(Transform2D(tilt, Vector2(k, k), 0.0, c))

@@ -24,7 +24,7 @@ static func build_log(sys: Node) -> Control:
 		v.add_child(Glass.label("Keine. Sprich Leute an, die auf der Karte markiert sind.", 15, Glass.DIM))
 	else:
 		var def: Dictionary = sys.defs[cur["id"]]
-		var t := Glass.label(String(def["title"]), 21, GameBalance.COLORS["mission"])
+		var t := Glass.label(String(def["title"]), 21, UiStyle.MISSION)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(t)
 		if String(def.get("giver", "")) != "":
@@ -144,7 +144,7 @@ static func build_offer(sys: Node, def: Dictionary) -> Control:
 	if bool(def.get("demo", false)):
 		head.add_child(Glass.label("VORFÜHRUNG", 11, Glass.DIM))
 	v.add_child(head)
-	var title := Glass.label(String(def["title"]), 27, GameBalance.COLORS["mission"])
+	var title := Glass.label(String(def["title"]), 27, UiStyle.MISSION)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(title)
 	var text := Glass.label(String(def.get("offer_text", "")), 17)

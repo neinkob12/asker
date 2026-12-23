@@ -5,7 +5,6 @@ extends CanvasLayer
 ## Nur Anzeige: gelesen wird aus `sys.orders`, `sys.market`, `sys.jobs`, `Suppliers`; geändert über deren Methoden.
 
 const APPS := [["messages", "Chats", "talk"], ["contacts", "Leute", "person"], ["suppliers", "Ware", "leaf"], ["jobs", "Jobs", "mission"], ["map", "Karte", "waypoint"]]
-const TONES := {"messages": Color("ff8f3d"), "contacts": Color("b48cff"), "suppliers": Color("bdeb6b"), "jobs": Color("ffd34d"), "map": Color("ff5a92")}
 const TITLES := {"messages": "Nachrichten", "contacts": "Kontakte", "suppliers": "Lieferanten", "jobs": "Aufträge", "map": "Karte"}
 const WIDTH := 420.0
 const INNER := 382.0
@@ -66,7 +65,7 @@ func _ready() -> void:
 	v.add_child(DealUi.rule())
 	var tabs := DealUi.hbox(2)
 	for a in APPS:
-		var b := PhoneDevice.AppButton.new(String(a[2]), String(a[1]), TONES[a[0]])
+		var b := PhoneDevice.AppButton.new(String(a[2]), String(a[1]), UiStyle.APPS[a[0]])
 		b.pressed.connect(func() -> void:
 			Sfx.play("click", -4.0)
 			show_app(String(a[0])))
@@ -274,7 +273,7 @@ func _row(title: String, side: String, sub: String, cb: Callable, dot := Color(0
 		v.add_child(s)
 	h.add_child(DealUi.wide(v))
 	if side != "":
-		var sl := UiStyle.text(side, 16, UiStyle.ORANGE if badge > 0 else UiStyle.DIM, UiStyle.F.BOLD)
+		var sl := UiStyle.text(side, 16, UiStyle.SECOND if badge > 0 else UiStyle.DIM, UiStyle.F.BOLD)
 		h.add_child(sl)
 	if badge > 0:
 		h.add_child(Badge.new(badge))
@@ -289,7 +288,7 @@ func _symbol(icon: String, size_: float) -> Control:
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
-		c.draw_circle(c.size * 0.5, size_ * 0.5, Color("4a3358"), true, -1.0, true)
+		c.draw_circle(c.size * 0.5, size_ * 0.5, UiStyle.SPOT, true, -1.0, true)
 		HudIcons.draw(c, icon, c.size * 0.5, size_ * 0.6, UiStyle.WHITE, 0.0))
 	return c
 
@@ -304,8 +303,8 @@ class Badge extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		draw_circle(size * 0.5, 11, UiStyle.ORANGE, true, -1.0, true)
-		draw_string(UiStyle.font(UiStyle.F.NUM), Vector2(size.x * 0.5 - UiStyle.text_width(str(n), 16, UiStyle.F.NUM) * 0.5, size.y * 0.5 + 5.6), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiStyle.INK)
+		draw_circle(size * 0.5, 11, UiStyle.FILL, true, -1.0, true)
+		draw_string(UiStyle.font(UiStyle.F.NUM), Vector2(size.x * 0.5 - UiStyle.text_width(str(n), 16, UiStyle.F.NUM) * 0.5, size.y * 0.5 + 5.6), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiStyle.on(UiStyle.FILL))
 
 
 ## Aussehen zu einem Gespräch ("c:5" Kunde, "s:hein" Lieferant), {} für Hinweise.
@@ -339,7 +338,7 @@ func _text(t: String, size := 14, color: Color = Glass.DIM, width := INNER - 30.
 
 
 func _heading(t: String) -> void:
-	_body.add_child(UiStyle.text(t, 17, UiStyle.ORANGE, UiStyle.F.BOLD))
+	_body.add_child(UiStyle.text(t, 17, UiStyle.SECOND, UiStyle.F.BOLD))
 
 
 # --- Seiten ---
@@ -368,7 +367,7 @@ func render() -> void:
 		(_tabs[k] as PhoneDevice.AppButton).badge = n
 		(_tabs[k] as PhoneDevice.AppButton).active = k == app
 	if sys.has_charger and sys.battery <= 0.0 and app in ["suppliers", "jobs"]:
-		_body.add_child(_text("Akku leer. Nur Chats, Leute und Karte gehen noch. Lade das Handy zu Hause auf.", 16, Color(1.0, 0.68, 0.42)))
+		_body.add_child(_text("Akku leer. Nur Chats, Leute und Karte gehen noch. Lade das Handy zu Hause auf.", 16, UiStyle.NOTE))
 		return
 	match app:
 		"messages":
@@ -474,7 +473,7 @@ func _thread(key: String) -> void:
 
 func _bubble(t: String, me: bool) -> void:
 	var p := PanelContainer.new()
-	var st := DealUi.fill(Color("6a3fc4") if me else Color("332a40"), Color(0, 0, 0, 0), 0, 14.0)
+	var st := DealUi.fill(UiStyle.BUBBLE if me else UiStyle.BUBBLE_IN, Color(0, 0, 0, 0), 0, 14.0)
 	st.set_corner_radius_all(16)
 	st.corner_radius_bottom_right = 4 if me else 16
 	st.corner_radius_bottom_left = 16 if me else 4
@@ -504,7 +503,7 @@ func _order_card(o: Dictionary) -> void:
 	v.add_child(_text("%s\n%s, %d m von hier" % [DealOrders.meet_of(o)[0], DealOrders.window_text(o), int(d / 10.0) * 10], 14))
 	var have := GameState.grams_of(String(o["sort"]))
 	if have < int(o["grams"]):
-		v.add_child(_text("Du hast %d g davon dabei." % have, 14, Color(1.0, 0.68, 0.42)))
+		v.add_child(_text("Du hast %d g davon dabei." % have, 14, UiStyle.NOTE))
 	_foot.add_child(p)
 
 
@@ -627,7 +626,7 @@ func _contact(cid: int) -> void:
 	head.add_child(face)
 	var about := DealUi.vbox(2)
 	about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	about.add_child(UiStyle.text(String(type["name"]), 21, UiStyle.ORANGE, UiStyle.F.BOLD))
+	about.add_child(UiStyle.text(String(type["name"]), 21, UiStyle.SECOND, UiStyle.F.BOLD))
 	about.add_child(_text(String(type["about"]), 16, UiStyle.WHITE, INNER - 140.0))
 	head.add_child(about)
 	_body.add_child(head)
@@ -657,7 +656,7 @@ func _contact(cid: int) -> void:
 		_body.add_child(_text("%d Geschäfte, zusammen %s. Zuletzt %d g %s." % [int(past["n"]), Glass.euro(float(past["sum"])), int(past["grams"]), past["sort"]], 15))
 	var d: Dictionary = sys.orders.debt_of(cid)
 	if not d.is_empty():
-		_body.add_child(_text("Schuldet dir %s." % Glass.euro(float(d["sum"])), 15, Color(1.0, 0.68, 0.42)))
+		_body.add_child(_text("Schuldet dir %s." % Glass.euro(float(d["sum"])), 15, UiStyle.NOTE))
 	if sys.orders.threads.has("c:%d" % cid):
 		_foot.add_child(_btn("Nachrichten", func() -> void:
 			app = "messages"
@@ -721,7 +720,7 @@ func _jobs() -> void:
 			sys.abort_job()
 			render(), 14, 30))
 	if _notice != "":
-		_body.add_child(_text(_notice, 15, Color(1.0, 0.68, 0.42)))
+		_body.add_child(_text(_notice, 15, UiStyle.NOTE))
 	_heading("Angebote")
 	if sys.jobs.offers.is_empty():
 		_body.add_child(_text("Gerade nichts. Schau später noch mal rein.", 15))
@@ -770,7 +769,7 @@ func _map() -> void:
 
 
 static func _index_color(idx: float) -> Color:
-	return Color(0.95, 0.5, 0.36).lerp(Glass.MONEY_CLEAN, clampf((idx + 0.15) / 0.35, 0.0, 1.0))
+	return UiStyle.LOW_PRICE.lerp(Glass.MONEY_CLEAN, clampf((idx + 0.15) / 0.35, 0.0, 1.0))
 
 
 ## Kleine Karte: Ecken in der Farbe ihres Preises, Lieferanten, Bestellungen, Ablagen, der Spieler.

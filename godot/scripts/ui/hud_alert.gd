@@ -60,11 +60,11 @@ func area() -> Rect2:
 func _draw() -> void:
 	var w := _width()
 	var x := -w * 0.5
-	HudIcons.draw(self, icon, Vector2(x + 16.0, 24.0), 36.0, UiStyle.ORANGE if _beat == 0 else UiStyle.DANGER)
+	HudIcons.draw(self, icon, Vector2(x + 16.0, 24.0), 36.0, UiStyle.FIRE if _beat == 0 else UiStyle.DANGER)
 	x += 44.0
 	UiStyle.draw_text(self, Vector2(x, 39.0), title.to_upper(), TITLE, UiStyle.WHITE, UiStyle.F.TITLE)
 	if seconds >= 0:
-		UiStyle.draw_text(self, Vector2(w * 0.5, 39.0), str(seconds), 48, UiStyle.DANGER if seconds <= 3 else UiStyle.ORANGE, UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_RIGHT)
+		UiStyle.draw_text(self, Vector2(w * 0.5, 39.0), str(seconds), 48, UiStyle.DANGER if seconds <= 3 else UiStyle.FIRE, UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_RIGHT)
 	if key_text != "":
 		var parts := key_text.split("  ", false, 1)
 		var kw := maxf(UiPrompt.CAP, UiStyle.text_width(parts[0], 17, UiStyle.F.NUM) + 14.0)

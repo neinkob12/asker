@@ -6,8 +6,8 @@ Alles, was über dem Spielbild liegt. Drei Regeln:
    (Pause, Karte, Laden) und beim Band für Ereignisse.
 2. **Wenig dauerhaft.** Immer zu sehen sind nur Karte, Gesundheit, Ausdauer und Uhr. Alles andere kommt bei einer Änderung und blendet aus.
    **Z halten** zeigt alles.
-3. **Farbe hat Bedeutung.** Grün ist sauberes Geld und Gesundheit, Gelb Schwarzgeld und Auftrag, Blau die Polizei, Rot Gefahr. Die
-   Abendfarben (Violett, Pink, Orange) sind nur Akzent: gewählte Waffe, Tacho, Rad, Wegpunkt, Linie am Fensterrand.
+3. **Farbe hat Bedeutung.** Grün ist sauberes Geld und Gesundheit, Gelb Schwarzgeld und Auftrag, Blau die Polizei, Rot Gefahr. Der
+   Akzent, Petrol und Messing (Abschnitt „Farben“), ist nur Schmuck und Auswahl: gewählte Waffe, Tacho, Rad, Wegpunkt, Linie am Fensterrand.
 
 Grafik, Symbole und Formen sind eigene Arbeit, die Schrift ist Barlow (OFL, `assets/LIZENZ.md`). Vorbild war die Aufteilung großer
 Gangsterspiele (Karte mit Balken unten links, Sterne und Geld oben rechts, Waffe rechts, Auftragszeile unten), keine ihrer Grafiken. Über
@@ -62,6 +62,25 @@ rechts. Knöpfe (`Glass.button`) sind Schrift mit einer feinen Linie und werden 
 - Ein Marker nimmt mit `icon` ein eigenes Symbol (Namen in `data/hud_icons.json`):
   `Events.send("marker_add", {"id": …, "pos": …, "label": …, "kind": "shop", "icon": "coffee"})`.
 
+## Farben
+
+**Petrol und Messing** (vom Spieler am 23.12.2026 gewählt, statt Pink und Lila): dunkles Blaugrün wie der Rhein und die Kacheln der Kneipe, dazu
+das Messing vom Zapfhahn.
+
+| Rolle | Farbe | Wo |
+|---|---|---|
+| `ACCENT` | Petrol `127f7c` | gewähltes Fach, Linie am Fensterrand, gedrückter Knopf |
+| `ROUTE` | helles Petrol `1aa39f` | Weg und Wegpunkt |
+| `SECOND`, `FILL` | Messing `c79f6e` | Uhrzeit, Namen, Überschriften, Hauptknopf |
+| `INFO` | Graugrün `9dbab6` | Regler, Reiter, Rubriken |
+| `INK` | Tiefgrün `071416` | Fenster, Schatten |
+
+- **Eine Quelle:** `scripts/ui/ui_style.gd`. Alle Anzeigen, `Glass`, Karten, Handy und Menüs lesen daraus. **Nie einen Farbwert in eine Anzeige
+  schreiben**, sondern eine Rolle nehmen (`ACCENT`, `SECOND`, `INFO`, `INK`, `FILL`, `ROUTE`, `RAMP`, `MAP`, `APPS`, `MARKERS` und die
+  Bedeutungsfarben). Schrift auf einer Fläche wählt `UiStyle.on(flaeche)`.
+- **Bedeutung geht vor:** Petrol ist dunkler und blauer als das Grün des Geldes und grüner als das Polizeiblau; Messing ist brauner als das Gelb
+  von Schwarzgeld und Auftrag. Die Abstände misst `check_look`, auch für Farbfehlsichtige.
+
 ## Auswahlrad
 
 **Tab halten** öffnet das Rad, das Spiel läuft mit 15 % Tempo. Die Maus wählt das Fach, das Mausrad blättert, Loslassen nimmt. **Tab kurz**
@@ -98,7 +117,7 @@ Statuszeile (`PhoneDevice`), seine Karte dieselbe wie unten links. `Hud.message(
 
 | Klasse | Wofür |
 |---|---|
-| `UiStyle` | Farben, Schriften, `text()`, `draw_text()`, `draw_bar()`, `colorize()` |
+| `UiStyle` | Farben (Rollen), Schriften, `text()`, `draw_text()`, `draw_bar()`, `colorize()` |
 | `HudIcons` | Symbole und Silhouetten: `draw(self, "leaf", mitte, 32, farbe)` |
 | `HudFade` | einblenden mit `poke()`, von selbst ausblenden |
 | `UiPrompt` | „E  Ansprechen“ mit gezeichneter Taste |
@@ -120,10 +139,13 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
 
 - `tools/check_hud.gd`: in 35 Zuständen und sieben Auflösungen (960 × 540 bis 3840 × 2160, auch 21:9) überlappt nichts und nichts ragt aus
   dem Bild; dazu Wege, Wegpunkt, Mitteilungen, Geldzähler und Rad. Dauert Sekunden, ohne die Stadt.
+- `tools/check_look.gd`: Farben (Kontrast, Abstand von Petrol und Messing zu den Bedeutungsfarben, auch farbfehlsichtig, kein Pink oder Lila mehr) und
+  das Rad (Fläche je Fach, Symbol frei im Fach, passt ins Fenster). Dauert Sekunden.
 - `tools/check_ui_input.gd`: drückt im laufenden Spiel echte Tasten und Maustasten (Rad, Handy, Karte, Menüs, Handel, im Auto, im
   Einsatzwagen, beim Sterben) und prüft danach Mausfang, Zeit und Blick. Braucht ein Fenster (`xvfb-run`), rund acht Minuten auf
   Software-Grafik; mit `--out=` entstehen dabei die Bilder `spiel_*.jpg`.
 - `tools/shot_hud.gd`: dieselben Zustände als Bilder über einem Spielbild (`--bg`). Ein neuer Zustand kommt in `tools/hud_fixture.gd`.
+- `tools/shot_look.gd`: dieselbe Szene aus dem Spiel bei Tag, Nacht und Regen (auch Hauptmenü).
 - `tools/perf_hud.gd`: Zeichenaufrufe und Zeit. Vorher und nachher auf demselben Rechner (Software-Grafik, 1080p):
 
   | Lage | Zeichenaufrufe | Dreiecke | Zeichnen auf der CPU |
@@ -132,5 +154,6 @@ Größe auf 85, 100 oder 115 %. Weil das Fenster skaliert, rechnen Kameras mit `
   | läuft | 42 → 40 | 2412 → 867 | 0,31 → 0,25 ms |
   | alles eingeblendet | 98 → 100 | 6843 → 942 | 0,37 → 0,33 ms |
 
+  Offenes Rad (1600 × 900): 158 → 144 Zeichenaufrufe, gleich viele Dreiecke (Ränder als ein Netz).
   Dazu die Karte, 31 Zeichenaufrufe je Neuzeichnung, nur wenn sie sich bewegt. Auf einer echten Grafikkarte nicht gemessen.
 - Bilder: `docs/bilder/hud/`; `spiel_*.jpg` sind aus dem laufenden Spiel, die übrigen aus `shot_hud.gd` und `shot_deal.gd`.

@@ -594,6 +594,10 @@ Session D „Verkehr“ (`godot/docs/verkehr.md`): Bögen aus `tools/lane_curves
 dreht, lässt `check_driving`, `check_traffic`, `check_buses` und `check_horn` laufen. Hupen ist das Ereignis `horn` (B im Auto, auch Verkehr und Bus).
 Session E davon (Polizei und Leute): Sitzt der Spieler in Bus oder Bahn, führt `scripts/wanted/ride_stop.gd` (`patrol.cabin`) die Beamten (einsteigen und herausholen, oder draußen suchen und Platz machen;
 `godot/docs/fahndung.md`). Schlägereien: System `brawl`, Werte `FIGHT_*` in `balance.gd` (`godot/docs/schlaegerei.md`). Eigene Optionen für Film- und Prüfskripte nie `--pause` nennen: Das hält das Spiel an.
+Eigener Look (Godot, 23.12.2026, `godot/docs/hud.md`, „Farben“): Statt Pink und Lila gilt überall **Petrol mit Messing** (Wahl des Spielers), das Auswahlrad bleibt der
+Torturm. Einzige Quelle ist `scripts/ui/ui_style.gd`: **Keine Farbe direkt in eine Anzeige schreiben**, immer eine Rolle nehmen (`ACCENT`, `SECOND`, `INFO`, `ROUTE`,
+`MARKERS` …; `PINK`, `ORANGE`, `VIOLET`, `sunset` und `GameBalance.COLORS` gibt es nicht mehr), Schrift auf Flächen mit `UiStyle.on(…)`. Prüfung `check_look`, Bilder
+`shot_look.gd` (höchstens zwei Läufe zugleich, je rund 5 GB Speicher).
 Klettern (23.12.2026, `godot/docs/klettern.md`): System `climb`, Leertaste vor einem Hindernis (drüberschwingen, hochdrücken, hochziehen); Beamte, Schläger und Fliehende
 steigen über alles bis 1,5 m hinterher (`climb_people.gd`, Haltung `climb_pose.gd` aus der gemessenen Kante, keine Aufnahme). Hände heftet man mit `Hands.pin` an die Welt.
 Wer eine Figur kurz selbst führen will, setzt `Pedestrian.climber`. Prüfungen `check_climb` und `check_climb_people` (auch bei 30 und 45 Bildern), Filme `film_climb.gd`, `film_climb_people.gd`.

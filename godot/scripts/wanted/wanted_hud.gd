@@ -7,9 +7,8 @@ extends CanvasLayer
 ## die das System ihr gibt (`set_state`).
 
 const B := preload("res://scripts/wanted/wanted_balance.gd")
-const GOLD := Color(1.0, 0.82, 0.25)
-const RED := Color(1.0, 0.3, 0.25)
 const TEXT_HOLD := 4.0                  # so lange steht der Text nach einem Wechsel der Lage
+const GOLD := UiStyle.MISSION
 const DIM := Color(1, 1, 1, 0.42)
 
 var level := 0

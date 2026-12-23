@@ -1,7 +1,7 @@
 class_name HudSpeedo
 extends Control
 ## Tacho unten rechts (Auftrag 56, Strang hud), nur im Fahrzeug: große Zahl, darunter ein schmaler Balken aus schrägen Strichen in den
-## Abendfarben, daneben der Gang (Fahrrad). Motor-Zeichen gelb und rot nach Schaden, Flamme bei Brand.
+## Farben des Verlaufs, daneben der Gang (Fahrrad). Motor-Zeichen gelb und rot nach Schaden, Flamme bei Brand.
 
 const TICKS := 30
 const TOP_KMH := 150.0
@@ -40,7 +40,7 @@ func _draw() -> void:
 	var lit := clampf(kmh / top, 0.0, 1.0) * TICKS
 	for i in TICKS:
 		var r := Rect2(i * w, 78, w - 3.0, 10)
-		var c := UiStyle.sunset(float(i) / (TICKS - 1)) if i < lit else UiStyle.TRACK
+		var c := UiStyle.ramp(float(i) / (TICKS - 1)) if i < lit else UiStyle.TRACK
 		draw_colored_polygon(UiStyle.slab(r, 3.0), c)
 	var x := 14.0
 	if damage > 0.3 or burning:
@@ -49,4 +49,4 @@ func _draw() -> void:
 			HudIcons.draw(self, "engine", Vector2(x, 54), 28.0, c)
 		x += 36.0
 	if burning and blink:
-		HudIcons.draw(self, "fire", Vector2(x, 52), 28.0, UiStyle.ORANGE)
+		HudIcons.draw(self, "fire", Vector2(x, 52), 28.0, UiStyle.FIRE)
