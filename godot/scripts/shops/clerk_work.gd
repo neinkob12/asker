@@ -21,8 +21,10 @@ const COUNTER_HALF := 0.425             # halbe Tiefe der Platte
 const STAND_OFF := 0.75                 # so weit hinter der Thekenmitte steht er
 const RAISE_TIME := 0.5
 const LOWER_TIME := 0.5
+const BACK_TIME := 0.55                 # erst von der Platte vor den Bauch, dann sinken
 const DROP_TIME := 0.12                 # Hände frei, wenn es ernst wird
 const NOD_COOL := 25.0
+const HAND_SPEED := 1.5                 # m/s, schneller greift er nicht hinüber
 const SIDES := ["R", "L"]
 const READY := Vector3(0.23, 1.13, 0.13)          # außen, oben, vorn: vor dem Bauch, vor der Thekenkante
 
@@ -30,7 +32,7 @@ const READY := Vector3(0.23, 1.13, 0.13)          # außen, oben, vorn: vor dem 
 const ACTS := {
 	"wipe": {"t": Vector2(6.0, 11.0), "lean": 0.17, "R": "cloth", "L": "", "eyes": 0.6},
 	"lean": {"t": Vector2(8.0, 16.0), "lean": 0.13, "R": "", "L": "", "eyes": 0.0},
-	"cross": {"t": Vector2(8.0, 15.0), "lean": -0.02, "R": "", "L": "", "eyes": 0.0},
+	"cross": {"t": Vector2(8.0, 15.0), "lean": -0.06, "R": "", "L": "", "eyes": 0.0},
 	"cut": {"t": Vector2(9.0, 16.0), "lean": 0.16, "R": "knife", "L": "", "eyes": 0.85},
 	"polish": {"t": Vector2(9.0, 15.0), "lean": 0.0, "R": "cloth", "L": "glass", "eyes": 0.5},
 	"specs": {"t": Vector2(8.0, 13.0), "lean": 0.02, "R": "cloth", "L": "specs", "eyes": 0.7},
@@ -85,12 +87,16 @@ const GRIPS := {
 
 ## Daumen je Griff: Richtung seiner drei Glieder in der Hand (zur Handfläche, zu den Fingern, vom kleinen Finger weg); fehlt = Ruhelage
 const THUMBS := {
+	"flat": [Vector3(0.10, 0.72, 0.69), Vector3(0.02, 0.84, 0.54), Vector3(-0.02, 0.90, 0.43)],
 	"claw": [Vector3(0.35, 0.72, 0.60), Vector3(0.45, 0.85, 0.28), Vector3(0.45, 0.88, 0.10)],
 	"fist": [Vector3(0.62, 0.66, 0.30), Vector3(0.62, 0.52, -0.58), Vector3(0.18, 0.30, -0.93)],
 	"glass": [Vector3(0.62, 0.60, 0.50), Vector3(0.78, 0.60, 0.18), Vector3(0.62, 0.78, 0.0)],
 	"point": [Vector3(0.60, 0.70, 0.36), Vector3(0.62, 0.62, -0.48), Vector3(0.30, 0.45, -0.84)],
 	"pinch": [Vector3(0.55, 0.74, 0.36), Vector3(0.52, 0.85, -0.06), Vector3(0.28, 0.95, -0.15)],
 }
+
+## Knochen, deren Spitze nicht in die Platte darf, und ihre Länge (m)
+const TIPS := {"DEF-hand.": 0.0, "DEF-f_index.03.": 0.02, "DEF-f_middle.03.": 0.02, "DEF-f_ring.03.": 0.02, "DEF-f_pinky.03.": 0.018, "DEF-thumb.03.": 0.022}
 
 var ped: Pedestrian
 var interior := ""
@@ -118,6 +124,7 @@ var _turned := false
 var _lean := 0.0
 var _twist := 0.0
 var _crossed := false
+var _small := false                      # verschränkte Arme lägen bei ihm auf Höhe der Platte
 var _tool := {}                          # Seite -> MeshInstance3D
 var _tool_kind := {"R": "", "L": ""}
 var _hand := {}                          # Seite -> {at, y, palm, grip, q: {Knochen: Quaternion}}
@@ -189,6 +196,7 @@ func _setup(info: Dictionary) -> void:
 		bench.visibility_range_end = 16.0
 		_room.add_child(bench)
 	_prepare_fingers(sk)
+	_small = (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("DEF-upper_arm.L"))).origin.y - ped.global_position.y < 1.41
 	_rest = _rng.randf_range(0.3, 1.6)
 
 
@@ -233,9 +241,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		if weight > 0.0:
 			_arms(sk, delta)
 		return
+	ped.idle_var_target = 0.0          # die redende Standanimation wedelt vor dem Bauch und träfe die Theke
+	ped.idle_var_timer = 3.0
 	_watch_door(delta)
 	_step(delta, near)
-	if weight > 0.0 or absf(_lean) > 0.001:
+	if weight > 0.0 or act != "" or absf(_lean) > 0.001:
 		_body(sk, delta)
 		_arms(sk, delta)
 	_look(sk, delta)
@@ -308,8 +318,8 @@ func _step(delta: float, near: bool) -> void:
 		Phase.LOWER:
 			if act != "cross":
 				# erst zurück vor den Bauch, dann sinken
-				weight = 1.0 - smoothstep(0.0, 1.0, (_phase_t - 0.32) / LOWER_TIME)
-			if _phase_t >= 0.32 + LOWER_TIME:
+				weight = 1.0 - smoothstep(0.0, 1.0, (_phase_t - BACK_TIME) / LOWER_TIME)
+			if _phase_t >= BACK_TIME + LOWER_TIME:
 				acts_done += 1
 				_rest = _rng.randf_range(0.5, 2.6)
 				act = ""
@@ -326,7 +336,7 @@ func _enter(p: Phase) -> void:
 
 func _choose() -> String:
 	if force != "":
-		return force
+		return "lean" if force == "cross" and _small else force
 	var table: Dictionary = _spec()["acts"]
 	var talk := _player_dist() < 2.4
 	var total := 0.0
@@ -335,6 +345,8 @@ func _choose() -> String:
 		var w: float = table[a]
 		if talk:
 			w *= 3.0 if a == "lean" or a == "type" else (0.2 if a == "cross" else 0.7)
+		if a == "cross" and _small:
+			w = 0.0
 		ws[a] = w
 		total += w
 	var r := _rng.randf() * total
@@ -430,8 +442,11 @@ func _targets(t: float) -> void:
 			var slow := 0.5 + 0.5 * sin(t * 0.55)
 			var x := -0.08 + 0.17 * sin(t * 2.1) * (0.45 + 0.55 * slow)
 			var z := e + 0.05 + 0.028 * sin(t * 4.2 + 0.7)
+			if bench != null:          # neben dem Brett oder Formular, nicht hindurch
+				x = -0.36 + 0.055 * sin(t * 2.1)
+				z += 0.03 * sin(t * 1.05)
 			_aim("R", Vector3(x, top + 0.056, z), Vector3(0.16 - x * 0.5, -0.12, 1.0), Vector3(0, -1, 0), "flat")
-			_rest_hand("L", 0.25, 0.01)
+			_rest_hand("L", 0.25 if bench == null else 0.31, 0.01)
 			_twist = x * 0.35
 		"cut":
 			var burst := smoothstep(-0.25, 0.15, sin(t * 1.05))
@@ -561,12 +576,16 @@ func _arms(sk: Skeleton3D, delta: float) -> void:
 		var y: Vector3
 		var palm: Vector3
 		if phase == Phase.WORK and not goal.is_empty():
-			at = to_sk * (goal["at"] as Vector3)
+			# von oben auf die Platte, nicht durch die Kante
+			var over := 0.07 * (1.0 - smoothstep(0.25, 0.9, _phase_t)) if act != "stock" else 0.0
+			at = to_sk * ((goal["at"] as Vector3) + Vector3(0, over, 0))
 			y = (to_sk.basis * (goal["y"] as Vector3)).normalized()
 			palm = (to_sk.basis * (goal["palm"] as Vector3)).normalized()
 		else:
 			# vor dem Bauch, im Raum des Körpers (er kann sich gerade drehen)
 			at = Vector3(sg * READY.x, READY.y, READY.z)
+			if phase == Phase.LOWER:          # dicht am Körper sinken, sonst schwingt der Unterarm in die Kante
+				at.z -= 0.12 * smoothstep(0.0, BACK_TIME * 0.7, _phase_t)
 			y = Vector3(-sg * 0.45, 0.10, 0.88).normalized()
 			palm = Vector3(-sg * 0.45, -0.85, -0.2).normalized()
 		if h.is_empty():
@@ -577,24 +596,51 @@ func _arms(sk: Skeleton3D, delta: float) -> void:
 		# weich hinterher: beim Wechsel langsam, in der Arbeit straff
 		var rate := lerpf(5.0, 16.0, smoothstep(0.2, 1.0, _phase_t)) if phase == Phase.WORK else 9.0
 		var k := 1.0 - exp(-delta * rate)
-		h["at"] = (h["at"] as Vector3).lerp(at, k)
+		h["at"] = (h["at"] as Vector3) + ((at - (h["at"] as Vector3)) * k).limit_length(HAND_SPEED * delta)
 		h["y"] = (h["y"] as Vector3).slerp(y, k).normalized()
 		h["palm"] = (h["palm"] as Vector3).lerp(palm, k).normalized()
 		if phase == Phase.WORK and goal.has("grip"):
 			h["grip"] = goal["grip"]
 		var hand := _bone(sk, "DEF-hand." + s)
-		LimbIK.reach(sk, _bone(sk, "DEF-upper_arm." + s), _bone(sk, "DEF-forearm." + s), hand, h["at"], Vector3(sg * 0.75, -1.0, -0.35), weight)
-		var g := sk.get_bone_global_pose(hand)
 		var yy: Vector3 = h["y"]
 		var px: Vector3 = h["palm"]
 		var x := (px - yy * px.dot(yy)).normalized() * sg           # Handfläche: −X rechts, +X links
 		var want := Basis(x, yy, x.cross(yy)).orthonormalized().get_rotation_quaternion()
-		var sc := g.basis.get_scale()
-		var now := g.basis.orthonormalized().get_rotation_quaternion()
-		g.basis = Basis(now.slerp(want, weight)).scaled_local(sc)
-		sk.set_bone_global_pose(hand, g)
+		# flache Hände liegen auf der Platte auf (sie sinken, bis eine Fingerspitze anliegt), die übrigen weichen ihr nur aus
+		var flat: bool = phase == Phase.WORK and act != "stock" and h["grip"] == "flat" and float((goal["at"] as Vector3).y) < COUNTER_TOP + 0.06 and _phase_t > 0.7
+		h["lift"] = move_toward(float(h.get("lift", 0.0)), 0.0, 0.0 if flat else delta * 0.1)
+		_place(sk, s, hand, want)
 		_fingers(sk, s, h, k)
+		# Kleine Leute reichen nicht ganz hin, große drücken durch: Sinkt eine Fingerspitze in die Platte, kommt die ganze Hand hoch
+		if act != "stock" and weight >= 0.99:
+			var pen := _sunk(sk, s, to_sk.affine_inverse())
+			if pen > 0.0 or flat:
+				h["lift"] = maxf(float(h["lift"]) + clampf(pen, -0.12 * delta, 1.55 * delta), -0.05)
+				_place(sk, s, hand, want)
 	last_ms = (Time.get_ticks_usec() - began) * 0.001
+
+
+## Arm zum Ziel, Hand in ihre Richtung.
+func _place(sk: Skeleton3D, s: String, hand: int, want: Quaternion) -> void:
+	var h: Dictionary = _hand[s]
+	var at: Vector3 = h["at"]
+	at.y += float(h["lift"])
+	LimbIK.reach(sk, _bone(sk, "DEF-upper_arm." + s), _bone(sk, "DEF-forearm." + s), hand, at, Vector3((-1.0 if s == "R" else 1.0) * 0.75, -1.0, -0.35), weight)
+	var g := sk.get_bone_global_pose(hand)
+	var sc := g.basis.get_scale()
+	g.basis = Basis(g.basis.orthonormalized().get_rotation_quaternion().slerp(want, weight)).scaled_local(sc)
+	sk.set_bone_global_pose(hand, g)
+
+
+## Wie tief steckt die Hand in der Platte (m)? Gemessen an Handgelenk und Fingerspitzen, nur was über der Theke liegt. Negativ: so weit ist sie weg.
+func _sunk(sk: Skeleton3D, s: String, back: Transform3D) -> float:
+	var deep := -0.10
+	for f: String in TIPS:
+		var g := sk.get_bone_global_pose(_bone(sk, f + s))
+		var p: Vector3 = back * (g.origin + g.basis.y.normalized() * float(TIPS[f]))
+		# vor der Kante steigt die Grenze schräg an, sonst springt die Hand beim Hinübergreifen
+		deep = maxf(deep, COUNTER_TOP + 0.007 - maxf(0.0, edge - 0.01 - p.z) * 2.5 - p.y)
+	return minf(deep, 0.12)
 
 
 ## Rechnet je Griff die Drehung jedes Fingerglieds einmal vor (lokal, gegen die Ruhelage).

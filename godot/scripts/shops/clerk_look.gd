@@ -12,14 +12,14 @@ const DENIM := Color(0.17, 0.22, 0.32)
 const LEATHER := Color(0.30, 0.18, 0.10)
 const NONE := Color(0, 0, 0, 0)
 
+## Gebrauchsspuren insgesamt: Die Leute arbeiten in den Sachen, die Sachen sind aber gewaschen (Rückmeldung des Spielers: maßvoll).
+const WEAR := 0.4
+
 ## Kleidung je Raum. Listen sind Auswahl (je Laden ein Wurf), `~accent` steht für die Farbe des Ladenschilds.
 ##  sets   Oberteil und Ebene: [Oberteil, Farbe, Kragen, Ebene, Farbe, Besatz]
 ##  hats   Kopfbedeckungen ("" = keine), hat_c Farben
 ##  extras Beiwerk mit Wahrscheinlichkeit: {Name: Anteil}
 ##  stain  Flecken (Farbe, Alpha = Stärke), dust Wischer und Staub
-## Gebrauchsspuren insgesamt: Die Leute arbeiten in den Sachen, die Sachen sind aber gewaschen (Rückmeldung des Spielers: maßvoll).
-const WEAR := 0.4
-
 const ROOMS := {
 	"baeckerei": {"sets": [["rolled", WHITE, WHITE, "bib", Color(0.33, 0.20, 0.13), Color(0.24, 0.14, 0.09)], ["polo", CREAM, Color(0.42, 0.25, 0.15), "half", Color(0.36, 0.22, 0.14), Color(0.28, 0.17, 0.11)],
 			["rolled", CREAM, CREAM, "bib", Color(0.80, 0.76, 0.66), Color(0.42, 0.25, 0.15)]],
@@ -135,6 +135,10 @@ static func make(interior: String, shop_id: String, accent := Color(0.62, 0.14, 
 			extras.append(e)
 	if "tie" in extras and (female or clothes[0] != "shirt"):
 		extras.erase("tie")
+	if interior == "bank" and String(look["layer"]) == "" and not "tie" in extras:          # ohne Krawatte dann im Blazer
+		look["layer"] = "blazer"
+		cols["layer"] = _color(spec["sets"][0][4], acc)
+		cols["layer2"] = _color(spec["sets"][0][5], acc)
 	look["extras"] = extras
 	cols["acc2"] = LEATHER
 	if "tie" in extras:
