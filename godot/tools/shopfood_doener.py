@@ -76,14 +76,19 @@ def heap(p, c, size, base, bits, name, h=0.03, n=(8, 6), count=40, bit=(0.016, 0
     # Stücke: gewölbte Streifen aus zwei Vierecken
     for _ in range(count):
         u, v = rng.uniform(-0.86, 0.86), rng.uniform(-0.84, 0.84)
-        y = hh[int((v + 1) / 2 * nz + 0.5), int((u + 1) / 2 * nx + 0.5)]
+        fx, fz = (u + 1) / 2 * nx, (v + 1) / 2 * nz
+        ix, iz = int(fx), int(fz)
+        fx, fz = fx - ix, fz - iz
+        y = (hh[iz, ix] * (1 - fx) + hh[iz, ix + 1] * fx) * (1 - fz) + (hh[iz + 1, ix] * (1 - fx) + hh[iz + 1, ix + 1] * fx) * fz
+        low = min(hh[iz, ix], hh[iz, ix + 1], hh[iz + 1, ix], hh[iz + 1, ix + 1])           # nie über der geteilten Fläche schweben
+        y = low + 0.45 * (y - low) - 0.002
         yaw, tilt = rng.uniform(0, 360), rng.uniform(-28, 28)
         t = rot(yaw, tilt)
         L, up, B = bit[0] * rng.uniform(0.7, 1.3), bit[1], bit[2]
         k = curl * L
         q = np.array([(-L / 2, 0, -B / 2), (-L / 2, 0, B / 2), (0, k * 0.5, -B / 2), (0, k * 0.5, B / 2), (L / 2, 0, -B / 2), (L / 2, 0, B / 2)], float)
         nn = np.array([(-0.5, 1, 0), (-0.5, 1, 0), (0, 1, 0), (0, 1, 0), (0.5, 1, 0), (0.5, 1, 0)], float)
-        q += (0, up, 0)
+        q += (0, up * 0.3, 0)
         cc = bits[int(rng.integers(len(bits)))]
         p.add(mat, q @ t.T + np.asarray(c, float) + (u * w / 2, y, v * d / 2), nn @ t.T, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], np.clip(np.array(srgb(cc)) * rng.uniform(0.8, 1.15), 0, 1))
 
@@ -202,17 +207,17 @@ def doener_grill():
         p.label("glut", (0, y, -0.1805), (0.258, 0.15))
         p.glow = 0.0
         for j in range(7):                                                             # Schutzgitter
-            p.rod("eisen", (-0.135 + j * 0.045, y - 0.082, -0.172), (-0.135 + j * 0.045, y + 0.082, -0.172), 0.0022, "#4a3a30", sides=5, cap=False)
+            p.rod("eisen", (-0.135 + j * 0.045, y - 0.082, -0.180), (-0.135 + j * 0.045, y + 0.082, -0.180), 0.0022, "#4a3a30", sides=5, cap=False)
         for j in (-0.05, 0.05):
-            p.rod("eisen", (-0.145, y + j, -0.172), (0.145, y + j, -0.172), 0.0022, "#4a3a30", sides=5, cap=False)
+            p.rod("eisen", (-0.145, y + j, -0.180), (0.145, y + j, -0.180), 0.0022, "#4a3a30", sides=5, cap=False)
     # Seitenflügel, nach vorn geöffnet
     for s in (-1, 1):
         p.place((s * 0.18, 0, -0.2), rot(s * -38))
         p.box("stahl", (s * 0.075, 0.50, 0.0), (0.15, 0.80, 0.008), "#a7a49c", bevel=0.003)
         p.place()
     # Galgen mit Motor
-    p.box("stahl", (0, 0.955, -0.10), (0.07, 0.05, 0.31), STEEL, bevel=0.008)
-    p.box("lack", (0, 1.0, 0.03), (0.13, 0.085, 0.13), "#3b3f44", bevel=0.012, n=2)
+    p.box("stahl", (0, 0.942, -0.10), (0.07, 0.06, 0.31), STEEL, bevel=0.008)
+    p.box("lack", (0, 1.0, 0.03), (0.13, 0.09, 0.13), "#3b3f44", bevel=0.012, n=2)
     p.lathe("chrom", [(0.02, 0.93), (0.02, 0.96)], "#c9cdd0", seg=12, center=(0, 0, 0.03))
     # Knebel und Zündung vorn an der Wanne
     for k in range(4):
@@ -363,17 +368,17 @@ def _fladen(p, c, r, k):
     rng = seed("fladen%d" % k)
     seg, rings = 26, 6
     pos, col, tri = [], [], []
-    for j in range(rings + 1):
-        q = j / rings
+    for j in range(rings + 2):
+        q = min(j / rings, 1.0) if j <= rings else 0.94
         for i in range(seg):
             a = 2 * math.pi * i / seg
             rr = r * q * (1 + 0.02 * math.sin(3 * a + k))
             x, z = rr * math.sin(a), rr * math.cos(a)
             dent = 0.004 * (math.cos(x * 95) * math.cos(z * 95)) if q < 0.85 else 0.0
             y = 0.028 * (1 - q ** 5) + dent * (q < 0.9) + 0.004
-            pos.append((x, y if j < rings else 0.008, z))
+            pos.append((x, y if j < rings else (0.012 if j == rings else 0.0), z))
             col.append(mix("#c98a43", "#f0cd8c", 0.5 + dent * 110) if q < 0.95 else srgb("#d8a45c"))
-    for j in range(rings):
+    for j in range(rings + 1):
         for i in range(seg):
             a, b = j * seg + i, j * seg + (i + 1) % seg
             tri += [(a, a + seg, b + seg), (a, b + seg, b)]
@@ -386,14 +391,14 @@ def _fladen(p, c, r, k):
     p.add("essen", pos + np.asarray(c, float), nrm, tri, np.array(col))
     for _ in range(22):
         a, q = rng.uniform(0, 6.28), rng.uniform(0.1, 0.8) * r
-        p.rbox("essen", (c[0] + q * math.sin(a), c[1] + 0.034, c[2] + q * math.cos(a)), (0.005, 0.002, 0.003), "#f6e7c4", n=0, turn=rot(rng.uniform(0, 180)))
+        p.rbox("essen", (c[0] + q * math.sin(a), c[1] + 0.0312 - 0.028 * (q / r) ** 5, c[2] + q * math.cos(a)), (0.005, 0.002, 0.003), "#f6e7c4", n=0, turn=rot(rng.uniform(0, 180)))
 
 
 def fladen_stapel():
     p = Shop("fladen_stapel", ao=0.06)
     rng = seed("stapel")
     for k in range(6):
-        _fladen(p, (rng.uniform(-0.012, 0.012), k * 0.033, rng.uniform(-0.012, 0.012)), 0.148 + 0.004 * (k % 2), k)
+        _fladen(p, (rng.uniform(-0.012, 0.012), k * 0.0212, rng.uniform(-0.012, 0.012)), 0.148 + 0.004 * (k % 2), k)
     return p
 
 
@@ -401,10 +406,10 @@ def doener_fertig():
     """Ein Döner im Papier, steht schräg angelehnt oder liegt: gefülltes Viertel, Öffnung nach oben."""
     p = Shop("doener_fertig", ao=0.04)
     rng = seed("fertig")
-    out = Polygon([(-0.082, 0.085), (0.082, 0.085), (0.052, 0.018), (0.0, 0.0), (-0.052, 0.018)]).buffer(0.008, quad_segs=2)
+    out = Polygon([(-0.082, 0.085), (0.082, 0.085), (0.048, 0.016), (-0.048, 0.016)]).buffer(0.008, quad_segs=2)
     p.plate("essen", out, -0.034, -0.012, "#d9a55e", bevel=0.006)
     p.plate("essen", out, 0.012, 0.034, "#d9a55e", bevel=0.006)
-    low = Polygon([(-0.076, 0.055), (0.076, 0.055), (0.052, 0.016), (0, -0.004), (-0.052, 0.016)]).buffer(0.012, quad_segs=2)
+    low = Polygon([(-0.076, 0.055), (0.076, 0.055), (0.046, 0.012), (-0.046, 0.012)]).buffer(0.012, quad_segs=2)
     p.plate("papier", low, -0.04, 0.04, "#efe9dc", bevel=0.008)
     p.label("doener_papier", (0, 0.034, 0.0405), (0.075, 0.05))
     cols = ["#8fbb55", "#b97a48", "#d63a24", "#eceed2", "#7c2f6c", "#9a5a30", "#c9dca0"]
@@ -425,6 +430,9 @@ def kontaktgrill():
     for x in (-0.17, 0.17):
         for z in (-0.14, 0.14):
             p.lathe("gummi", [(0.018, 0), (0.018, 0.022)], "#111111", seg=8, center=(x, 0, z))
+    for x in (-0.196, 0.196):                                             # Scharnierböcke
+        p.box("stahl", (x, 0.145, -0.145), (0.02, 0.11, 0.06), STEEL_DARK, bevel=0.004)
+    p.rod("chrom", (-0.2, 0.165, -0.14), (0.2, 0.165, -0.14), 0.007, "#c9cdd0")
     p.place((0, 0.135, -0.15), rot(0, -24))
     p.box("stahl", (0, 0.045, 0.15), (0.38, 0.05, 0.29), STEEL, bevel=0.012, n=2)
     p.box("eisen", (0, 0.016, 0.15), (0.36, 0.012, 0.27), "#1d1c1b", bevel=0.003)
@@ -460,10 +468,10 @@ def gewuerze():
     for k, c in enumerate(("#a5301c", "#d9b98c", "#3f4a22")):
         x = -0.08 + k * 0.08
         p.alpha = 0.28
-        p.lathe("glas", [(0.026, 0.004), (0.027, 0.085)], "#dfe9e6", seg=14, center=(x, 0, 0))
-        p.lathe("essen", [(0.0245, 0.004), (0.0245, 0.05 + 0.012 * k), (0, 0.056 + 0.012 * k)], c, seg=12, center=(x, 0, 0))
-        p.lathe("chrom", [(0.029, 0.082), (0.029, 0.1), (0.02, 0.112), (0, 0.115)], "#c5c9cc", seg=14, center=(x, 0, 0))
-    p.label("gewuerz", (-0.08, 0.04, 0.0285), (0.036, 0.022))
+        p.lathe("glas", [(0, 0.001), (0.026, 0.001), (0.027, 0.085)], "#dfe9e6", seg=14, center=(x, 0, 0))
+        p.lathe("essen", [(0.0258, 0.002), (0.0262, 0.05 + 0.012 * k), (0, 0.056 + 0.012 * k)], c, seg=12, center=(x, 0, 0))
+        p.lathe("chrom", [(0.0265, 0.083), (0.029, 0.082), (0.029, 0.1), (0.02, 0.112), (0, 0.115)], "#c5c9cc", seg=14, center=(x, 0, 0))
+    p.wrap("gewuerz", 0.0275, 0.024, 0.052, arc=(-60, 60), seg=6, center=(-0.08, 0, 0))
     return p
 
 
@@ -524,14 +532,14 @@ def dunsthaube():
         p.plate("stahl", side, s * W / 2 - 0.006, s * W / 2 + 0.006, "#b9bec2")
     p.place()
     p.box("stahl", (0, 0.066, 0.783), (W + 0.01, 0.13, 0.014), "#cfd3d6", bevel=0.005)
-    p.box("matt", (0, 0.10, 0.38), (W - 0.03, 0.01, 0.72), "#1b1a19", n=0)
+    p.box("matt", (0, 0.10, 0.385), (W - 0.004, 0.012, 0.77), "#1b1a19", n=0)
     for k in range(3):                                                    # Fettfilter
         x = -0.45 + k * 0.45
         p.box("alu", (x, 0.085, 0.36), (0.42, 0.02, 0.40), "#8d8a82", bevel=0.003)
         for j in range(6):
             p.box("matt", (x, 0.0735, 0.20 + j * 0.064), (0.38, 0.003, 0.022), "#24201c", n=0)
     p.glow = 3.4
-    p.box("licht", (0, 0.082, 0.68), (0.9, 0.012, 0.05), "#fff0d0", n=0)
+    p.box("licht", (0, 0.089, 0.68), (0.9, 0.012, 0.05), "#fff0d0", n=0)
     p.glow = 0.0
     p.lathe("alu", [(0.13, 0.42), (0.13, 1.2)], "#a9aeb3", seg=18, center=(0, 0, 0.2))
     for y in (0.6, 0.78, 0.96):
@@ -567,7 +575,7 @@ def fritteuse():
         p.tube("chrom", [(x, y, 0.16), (x, y + 0.05, 0.22), (x, y + 0.07, 0.30)], 0.006, "#c9cdd0", sides=6)
         p.rod("plastik", (x, y + 0.066, 0.29), (x, y + 0.095, 0.40), 0.013, "#1a1a1b", sides=8)
         if s > 0:
-            pommes(p, (x, y - 0.03, 0.01), (0.19, 0.28), 60, "korb")
+            pommes(p, (x, y - 0.03, 0.01), (0.19, 0.28), 90, "korb")
         p.lathe("plastik", [(0.024, 0), (0.024, 0.014), (0.016, 0.022), (0, 0.024)], "#1a1b1d", seg=14, axis="z", center=(x, 0.76, 0.29))
         p.glow = 2.5
         p.lathe("licht", [(0.006, 0), (0, 0.004)], "#ff9a3a" if s > 0 else "#4dff70", seg=8, axis="z", center=(x + 0.05, 0.775, 0.29))
@@ -583,9 +591,9 @@ def pommes(p, c, size, count, name):
     p.box("essen", (c[0], c[1] - 0.004, c[2]), (size[0] * 0.74, 0.014, size[1] * 0.76), "#b9801f", n=0)
     for _ in range(count):
         x, z = rng.normal(0, size[0] * 0.23), rng.normal(0, size[1] * 0.23)
-        x, z = float(np.clip(x, -size[0] * 0.44, size[0] * 0.44)), float(np.clip(z, -size[1] * 0.44, size[1] * 0.44))
+        x, z = float(np.clip(x, -size[0] * 0.36, size[0] * 0.36)), float(np.clip(z, -size[1] * 0.38, size[1] * 0.38))
         top = 0.03 * (1 - (2 * x / size[0]) ** 2) * (1 - (2 * z / size[1]) ** 2)
-        p.rbox("essen", (c[0] + x, c[1] + 0.008 + top * rng.uniform(0.3, 1.1), c[2] + z), (rng.uniform(0.04, 0.07), 0.009, 0.009), mix("#e8b13c", "#f6d272", rng.random()), n=0,
+        p.rbox("essen", (c[0] + x, c[1] + 0.006 + top * rng.uniform(0.05, 0.55), c[2] + z), (rng.uniform(0.04, 0.07), 0.009, 0.009), mix("#e8b13c", "#f6d272", rng.random()), n=0,
                turn=rot(rng.uniform(0, 180), 0, rng.uniform(-24, 24)))
 
 
@@ -600,14 +608,14 @@ def pommes_schale():
         tri = [q for i in range(m) for q in ((i, (i + 1) % m, m + (i + 1) % m), (i, m + (i + 1) % m, m + i))]
         p.add("papier", pos, nrm, tri, "#f1ebdd")
     pommes(p, (0, 0.03, 0), (0.115, 0.165), 46, "schale")
-    p.blob("feucht", (0.02, 0.066, 0.05), (0.026, 0.01, 0.022), "#f6efd8", rough=0.2, seg=9, rings=5)
-    p.blob("feucht", (-0.022, 0.066, 0.045), (0.022, 0.009, 0.02), "#b5281a", rough=0.2, seg=9, rings=5)
+    p.blob("feucht", (0.02, 0.054, 0.045), (0.026, 0.01, 0.022), "#f6efd8", rough=0.2, seg=9, rings=5)
+    p.blob("feucht", (-0.022, 0.054, 0.04), (0.022, 0.009, 0.02), "#b5281a", rough=0.2, seg=9, rings=5)
     return p
 
 
-def wandbord():
+def bord_stahl():
     """Edelstahl-Wandbord 1 m (Ursprung: Oberkante hinten an der Wand)."""
-    p = Shop("wandbord", ground=False, ao=0.12)
+    p = Shop("bord_stahl", ground=False, ao=0.12)
     p.wear, p.fett = 0.67, 0.67
     p.box("stahl", (0, -0.012, 0.15), (1.0, 0.024, 0.30), "#b9bec2", bevel=0.005)
     for x in (-0.4, 0.4):
@@ -636,7 +644,7 @@ def spuelbecken():
     p.rod("chrom", (-0.12, 0.9, -0.23), (-0.12, 0.95, -0.23), 0.012, "#cfd3d6")
     p.rod("chrom", (-0.12, 0.95, -0.23), (-0.06, 0.975, -0.2), 0.006, "#cfd3d6")
     for k in range(5):                                                    # Teller zum Abtropfen
-        p.lathe("keramik", [(0, 0), (0.06, 0.002), (0.1, 0.016), (0.102, 0.018), (0.06, 0.008), (0, 0.006)], "#f1efe8", seg=18, center=(0.27, 0.905 + k * 0.012, 0.02))
+        p.lathe("keramik", [(0, 0), (0.06, 0.002), (0.1, 0.016), (0.102, 0.018), (0.06, 0.008), (0, 0.006)], "#f1efe8", seg=18, center=(0.27, 0.9015 + k * 0.0065, 0.02))
     p.solid((0, 0.45, 0), (1.0, 0.9, 0.62))
     return p
 
@@ -655,16 +663,6 @@ def papierhandtuch():
     p.box("plastik", (0, 0, 0.06), (0.26, 0.34, 0.12), "#e6e8ea", bevel=0.02, n=2)
     p.box("matt", (0, -0.171, 0.06), (0.2, 0.002, 0.05), "#17181a", n=0)
     p.box("papier", (0.0, -0.20, 0.06), (0.19, 0.07, 0.003), "#fbfaf5", n=0)
-    return p
-
-
-def muelleimer():
-    p = Shop("muelleimer", ao=0.12)
-    p.wear, p.fett = 0.67, 0.67
-    p.lathe("stahl", [(0, 0), (0.16, 0), (0.165, 0.02), (0.165, 0.56), (0.17, 0.57), (0.17, 0.6), (0.15, 0.66), (0.09, 0.70), (0.088, 0.695)], STEEL_DARK, seg=26)
-    p.lathe("gummi", [(0.169, 0.0), (0.171, 0.03), (0.166, 0.035)], "#17181a", seg=26)
-    p.lathe("matt", [(0.09, 0.692), (0, 0.69)], "#0a0a0a", seg=16)
-    p.solid((0, 0.35, 0), (0.32, 0.7, 0.32))
     return p
 
 
@@ -697,4 +695,4 @@ def karte_hand():
 
 
 BUILD = [doener_fleisch, doener_grill, doener_messer, fleischschale, salattheke, sossen, fladenbrot, fladen_stapel, doener_fertig, kontaktgrill, folie_spender, gewuerze,
-         trinkgeldglas, arbeitstisch, unterschrank, dunsthaube, fritteuse, pommes_schale, wandbord, spuelbecken, kanister, papierhandtuch, muelleimer, fussmatte, servietten, karte_hand]
+         trinkgeldglas, arbeitstisch, unterschrank, dunsthaube, fritteuse, pommes_schale, bord_stahl, spuelbecken, kanister, papierhandtuch, fussmatte, servietten, karte_hand]
