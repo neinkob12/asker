@@ -18,6 +18,7 @@ var loose: Array = []                    # {what: "find" oder "own", bike: Falle
 var fx: WreckFx
 var masts: ObstaclePoles
 var run_over: RunOver
+var fronts: FrontThings                  # Schirme, Ständer und Säcke vor den Läden (Auftrag 66)
 var broken: Array:                       # geknickte und abgerissene Masten {pole, body, t, stage, …}
 	get:
 		return masts.broken if masts != null else []
@@ -47,6 +48,10 @@ func setup(g: Node) -> void:
 	run_over.name = "Ueberfahren"
 	add_child(run_over)
 	run_over.setup(g, self)
+	fronts = FrontThings.new()
+	fronts.name = "VorDenLaeden"
+	add_child(fronts)
+	fronts.setup(g, self)
 	_add_world()
 	var riding: Node = g.get("riding")
 	if riding != null:
@@ -68,6 +73,7 @@ func _on_game_loaded(_d: Dictionary) -> void:
 	loose.clear()
 	masts.mend_all()
 	run_over.clear()
+	fronts.clear()
 	fx.clear()
 
 

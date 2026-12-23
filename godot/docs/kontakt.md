@@ -46,6 +46,24 @@ Nach dem Verbiegen bekommt der Körper die Form der verbogenen Teile (`refit`). 
 
 Ereignis `bike_damaged {bike, kind, damage, stage, speed, pos}` für andere Systeme.
 
+## Vor den Läden
+
+Sonnenschirme, Aufsteller, Kleiderständer, Blumenregale, Obstauslagen, Säcke und Kartons stehen als Bild im Netz der Straße (`shop_fronts.bin`, `Shopfront`).
+Erst wenn der Spieler oder ein Fahrzeug nahe kommt (`STAND_REACH`, `STAND_LOOKAHEAD`), macht `FrontThings` (`scripts/obstacles/front_things.gd`) sie zu beweglichen Körpern und nimmt sie
+aus dem Netz. Unberührte werden wieder zum Bild; Umgefahrenes bleibt bis `STAND_DROP` liegen und steht jenseits von `STAND_MEND` wieder da.
+
+- **Schirm** (`parasol.gd`): Fuß, Mast und Dach sind eigene Teile. Berührbar sind nur Fuß und Mast, unter dem Dach ist Platz. Angerempelt federt der Mast rund 3° und beruhigt sich.
+  Von Auto, Zweirad oder Explosion getroffen gilt je Tempo eine Stufe aus `PARASOL_STAGES`: gekippt, geknickt, abgerissen (Fuß bleibt), zerlegt (auch das Dach ist ab). Der Stoff schlägt dabei zusammen.
+  Fährt ein Rad darüber, bricht der Betonfuß ab, platt wird nur der Rest.
+  Schiebt ihn etwas anderes (ein Tisch vor der Stoßstange), kippt er genauso; aufrecht rutscht er höchstens 0,3 s mit.
+- **Ständer**: eine Zeile je Art in `STANDS` (Kasten, Masse, Fuß, Kisten). Von der Obstauslage fliegen die Kisten einzeln davon. Mehrere Ständer vor einem Laden sind getrennt.
+- **Zweirad des Spielers**: Leichteres wird weggestoßen und kostet Tempo, ab `RIDER_FALLS` (14 kg) stürzt man oberhalb des Sturztempos.
+- **Tische und Stühle** (`PhysProps`): Bei einem Temposprung zählt der Takt sofort, und wer angefahren kommt, bekommt sie auch über dem Körper-Budget als Körper. Vorher blieb der erste Tisch sonst eine Mauer.
+- **Explosion**: `CarFx.blast` weckt alles im Umkreis, auch weit weg vom Spieler.
+
+Neue Auslage in `tools/shop_fronts.py`? Ihr Kasten braucht eine Zeile in `STANDS` und einen Anteil in `FLAT`, sonst wird `check_contacts --nur=tabelle` rot. Dieselbe Prüfung meldet jedes Ding ohne Körper, das
+keinen Grund dafür hat (`BODYLESS`), und alles, was im Netz auf dem Gehweg steht und zu keinem bekannten Stück gehört. Heizpilze, Markisenständer und Absperrungen vor Läden gibt es in den Daten nicht.
+
 ## Prüfen
 
 ```
@@ -57,3 +75,5 @@ xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 480x300 --
 
 `luft` fährt jedes Modell mit gemessenem Abstand (+10, +5, −3, −8 cm …) an Rad und Roller vorbei. Der Abstand kommt aus einer eigenen, feineren Messung, nicht aus der Rechnung, die geprüft wird. Das Auto läuft dabei auf einer Schiene; seine
 Höhe wird festgehalten, sonst sackt es ab und fährt mit einer anderen Stelle vorbei. `check_bike_wrecks` wartet in echter Zeit auf die Helfer, sonst misst es Räder, die noch gar nicht verbogen sind.
+
+Vor den Läden: `check_front_things` (`--nur=finden,auto,rad,fuss,knall,laden`, `--was=schirm,board,…`). Bilder: `shot_wreck.gd --was=parasol,parasol_zu,clothes,fruit,…` ohne Stadt, `shot_terrace_hit.gd` an einer echten Terrasse.

@@ -645,6 +645,8 @@ Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen 
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
+Vor den Läden (Nachtrag): Schirme, Auslagen, Säcke und Kartons sind Bild im Netz und werden in der Nähe zu Körpern (`obstacles/front_things.gd`, Schirm `parasol.gd`). **Eine neue Auslage braucht eine Zeile in `STANDS` und `FLAT`** (`obstacles_balance.gd`), sonst wird
+`check_contacts` rot. Prüfung `check_front_things`, Bilder `shot_wreck.gd --was=parasol,…` und in der Stadt `shot_terrace_hit.gd`.
 
 ## Architektur in Kürze
 

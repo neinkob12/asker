@@ -82,6 +82,9 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
   verschiedene Ergebnisse aus 30 Treffern. Gilt auch für E-Roller, Mofa und Motorrad.
 - *Räder steckten im Boden* (auf den Bildern gefunden, alter Fehler beim Hinfallen und neuer beim Verbiegen): werden herausgehoben, die Prüfung misst es jetzt mit.
 - *Dach im Hof Elsaßstraße* (Rückmeldung zwischendurch): Das weiße Haus hinter den Tonnen trägt jetzt, dazu Vordach, Garagendach und ein Mauerstück.
+- *Schirme vor den Läden* (Nachtrag): Alle 33 Sonnenschirme sind jetzt umfahrbar. Sie wackeln beim Anrempeln, kippen, knicken, reißen vom Fuß ab oder verlieren das Dach, je nach Tempo; auch bei einer Explosion und mit dem Zweirad.
+  Dazu alle Auslagen (Tafeln, Kleider, Blumen, Obst, Zeitungen, Grabbelkisten), Müllsäcke und Kartons, die bisher feste Mauern waren. `check_contacts` meldet jetzt jedes Ding vor einem Laden ohne Körper und ohne Grund.
+- *Tische als Mauer:* Kam ein Wagen sehr plötzlich oder war das Körper-Budget voll, blieb der erste Tisch fest (`check_terrace` war deshalb auch auf dem alten Stand rot). Behoben.
 - Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
 
 **Offen**

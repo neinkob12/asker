@@ -706,6 +706,7 @@ static func blast(src: Node3D, pos: Vector3, r: float, power := 1.0, player_insi
 			p.call("take_hit", dir, (PhysicsBalance.EXPLODE_PED_DAMAGE * fall + 8.0) * power, pos)
 		elif d < r * 3.0 and p.has_method("panic"):
 			p.call("panic", pos)
+	tree.call_group("front_things", "wake_near", pos, r * 1.3)      # Auftrag 66: was vor den Läden steht, wird erst jetzt Körper
 	for n in tree.get_nodes_in_group("physprops"):
 		var b := n as RigidBody3D
 		if b == null:
@@ -715,6 +716,8 @@ static func blast(src: Node3D, pos: Vector3, r: float, power := 1.0, player_insi
 			var dir := (b.global_position - pos).normalized()
 			b.sleeping = false
 			b.apply_central_impulse((dir + Vector3(0, 0.5, 0)).normalized() * b.mass * PhysicsBalance.EXPLODE_IMPULSE * (1.0 - d / (r * 1.3)))
+			if b.has_method("blasted"):
+				b.call("blasted", dir, (1.0 - d / (r * 1.3)) * power)
 	for n in tree.get_nodes_in_group("vehicles"):
 		var other := n as RigidBody3D
 		if other == null or other == src:
