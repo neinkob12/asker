@@ -54,8 +54,8 @@ func _plan_vault(h: float, to_edge: float, y1: float, v0: float) -> void:
 	# Der Rumpf kippt über die Hand: die Augen kommen nur wenig hoch, die Beine schwingen unter dem Körper durch
 	var over := maxf(h + 0.7, EYE - 0.16)
 	_eye = [[0.0, EYE], [u_edge * 0.6, minf(EYE - 0.16, h + 0.56) if h > 0.8 else EYE - 0.24], [u_mid, over], [1.0, y1 + EYE - 0.05]]
-	_nod = [[0.0, 0.0], [u_edge * 0.62, 1.0], [u_mid, 0.95], [u_mid + (1.0 - u_mid) * 0.45, 0.25], [1.0, 0.0]]
-	_roll = [[0.0, 0.0], [u_edge, 0.55], [u_mid, 1.0], [1.0, 0.0]]
+	_nod = [[0.0, 0.0], [lerpf(u_edge, u_mid, 0.4), 1.0], [1.0, 0.45]]
+	_roll = [[0.0, 0.0], [u_edge, 0.55], [lerpf(u_edge, u_mid, 0.7), 1.0], [1.0, 0.4]]
 
 
 func _plan_up(h: float, to_edge: float, y1: float, v0: float, slow: float) -> void:

@@ -22,7 +22,8 @@ var _known: Array[RID] = []             # Körper, die beim Losklettern schon am
 var _health := 0.0
 var _hold := {}                          # was vorher in der Hand war
 var _shift := Vector3.ZERO               # Rest eines Versatzes der Kamera nach einem Abbruch (Welt)
-var _nod := 0.0
+var _nod := 0.0                          # Kopfneigung und Rollen (rad); klingen nach dem Klettern aus
+var _roll := 0.0
 var _landed := [false, false]
 var _gone := [false, false]              # Hand liegt schon hinter den Augen und ist losgelassen
 var _said := {}
@@ -166,10 +167,10 @@ func step(delta: float, wish: Vector3) -> bool:
 		return false
 	if not fresh and String(p["kind"]) == "vault" and player.velocity.y > 1.0 and float(p["height"]) < 0.45:
 		return false                              # der Sprung trägt schon darüber
-	return begin(p)
+	return begin(p, delta)
 
 
-func begin(p: Dictionary) -> bool:
+func begin(p: Dictionary, delta := 1.0 / 60.0) -> bool:
 	var slow := 1.0
 	var act: Variant = game.systems.get("actions")
 	var cost := float(B.STAMINA[p["kind"]])
@@ -191,7 +192,6 @@ func begin(p: Dictionary) -> bool:
 	_gone = [false, false]
 	_said = {}
 	last_why = ""
-	_nod = 0.0
 	player.climbing = true
 	player.last_fall_speed = 0.0
 	_stow()
@@ -200,6 +200,7 @@ func begin(p: Dictionary) -> bool:
 	stats[path.kind] += 1
 	Sfx.play("cloth", -6.0)
 	Events.send("climb_started", {"kind": path.kind, "height": p["height"], "body": _body})
+	_advance(delta)                                # noch in diesem Schritt los, sonst steht man aus dem Rennen einen Schritt lang still
 	return true
 
 
@@ -453,6 +454,12 @@ func after_camera(camera: Camera3D) -> void:
 	if _shift != Vector3.ZERO:
 		camera.global_position += _shift
 	if not active():
+		if absf(_nod) + absf(_roll) > 0.0005:
+			var keep := exp(-player.get_physics_process_delta_time() * 9.0)
+			_nod *= keep
+			_roll *= keep
+			camera.rotation.x += _nod
+			camera.rotation.z += _roll
 		return
 	var g := HandMotion.amount()
 	var want := -float(B.LOOK_DOWN[path.kind])
@@ -461,6 +468,8 @@ func after_camera(camera: Camera3D) -> void:
 	var nod := clampf(want - rad_to_deg(player.pitch), -most, 0.0) * maxf(k, 0.0)
 	nod += clampf(B.NOD_UP - rad_to_deg(player.pitch), 0.0, B.NOD_UP) * maxf(-k, 0.0)
 	var side := -1.0 if path.lead == 0 else 1.0
-	camera.rotation.x += deg_to_rad(nod) * g
-	camera.rotation.z += deg_to_rad(float(B.ROLL[path.kind]) * path.roll_at(u) * -side) * g
+	_nod = deg_to_rad(nod) * g
+	_roll = deg_to_rad(float(B.ROLL[path.kind]) * path.roll_at(u) * -side) * g
+	camera.rotation.x += _nod
+	camera.rotation.z += _roll
 	player.hands.repin()

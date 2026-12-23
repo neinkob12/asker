@@ -42,7 +42,7 @@ const LOOK_YAW := 55.0                    # weiter dreht sich der Kopf beim Klet
 
 # Kamera
 const NOD_UP := 11.0                      # beim Hängen schaut man zur Kante hinauf
-const NOD_VAULT := 25.0                   # beim Drüberschwingen kürzer, dafür mehr
+const NOD_VAULT := 18.0                   # beim Drüberschwingen kürzer, dafür mehr
 const NOD := 19.0                         # höchstens so weit nickt der Blick zu den Händen
 const LOOK_DOWN := {"vault": 34.0, "mantle": 32.0, "high": 26.0}      # dorthin geht der Blick (wer schon hinunterschaut, nickt weniger)
 const ROLL := {"vault": 5.5, "mantle": 2.2, "high": 2.6}

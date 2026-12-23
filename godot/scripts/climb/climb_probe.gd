@@ -103,9 +103,15 @@ static func _near_nav(p: Vector3, map: RID, reach: float) -> bool:
 	return Vector2(c.x - p.x, c.z - p.z).length() < reach and absf(c.y - p.y) < 1.0
 
 
-## Liegt über dem Punkt ein Dach (8 m)?
+## Ist der Punkt drinnen: ein Dach darüber (8 m) und ringsum Wände? Ein Wartehäuschen oder eine Markise ist an den Seiten offen.
 static func _roofed(space: PhysicsDirectSpaceState3D, p: Vector3, skip: Array[RID]) -> bool:
-	return not _ray(space, p + Vector3(0, 0.3, 0), p + Vector3(0, 8.0, 0), skip).is_empty()
+	if _ray(space, p + Vector3(0, 0.3, 0), p + Vector3(0, 8.0, 0), skip).is_empty():
+		return false
+	var open := 0
+	var eye := p + Vector3(0, 1.3, 0)
+	for i in 8:
+		open += int(_ray(space, eye, eye + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 6.0, skip).is_empty())
+	return open < 2
 
 
 ## `feet` Füße, `dir` waagerechte Richtung, `opts`: skip (Array[RID]), speed, air, ground (Höhe des Absprungs), map (Navigationskarte),

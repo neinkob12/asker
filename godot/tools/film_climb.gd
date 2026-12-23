@@ -9,7 +9,7 @@ extends "res://tools/film_ego.gd"
 
 const CLIMBS := {
 	# Titel, Dauer, Abstand beim Start, Rennen, Zeit der Leertaste, Hindernis
-	"gelaender": {"titel": "Geländer, aus dem Rennen", "sek": 2.4, "ab": 6.2, "tasten": ["move_forward", "sprint"], "sprung": 0.95},
+	"gelaender": {"titel": "Geländer, aus dem Rennen", "sek": 2.4, "ab": 6.2, "tasten": ["move_forward", "sprint"], "sprung": 0.7},
 	"gelaender_stand": {"titel": "Geländer, aus dem Stand", "sek": 2.2, "ab": 0.75, "tasten": [], "sprung": 0.5},
 	"kiste": {"titel": "Kiste", "sek": 2.4, "ab": 3.0, "tasten": ["move_forward"], "sprung": 0.62},
 	"bahnsteig": {"titel": "Bahnsteig", "sek": 2.4, "ab": 2.4, "tasten": ["move_forward"], "sprung": 0.55},
