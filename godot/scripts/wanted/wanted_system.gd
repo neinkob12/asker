@@ -783,19 +783,19 @@ func _on_duty() -> int:
 	return units.filter(_is_on_duty).size()
 
 
-## Rettung und Feuerwehr, die gerade da sind oder kommen: Sie zählen in die Obergrenze der Lagestufe.
+## Rettung und Feuerwehr, die gerade da sind oder kommen.
 func _rescue_out() -> int:
 	return _count_crew_units("ems") + _count_crew_units("fire")
 
 
-## Rettung und Feuerwehr in der Nähe, auch auf dem Heimweg (höchstens `HOME_WAIT` lang, dann hält keiner mehr den nächsten auf).
+## Rettung und Feuerwehr, die kommen, da sind oder noch in der Nähe heimfahren: Sie zählen in die Obergrenze, und erst wenn sie weg
+## sind, kommt der nächste Rettungswagen.
 func _rescue_near() -> int:
 	var n := 0
 	for u in units:
 		if not (String(u["role"]) in ["ems", "fire"]):
 			continue
-		if String(u["state"]) != "leaving" or _clock - float(u.get("left_t", -99.0)) < B.HOME_WAIT \
-				and _flat(Vector3(u["veh"].pos.x, 0.0, u["veh"].pos.y), _player_pos()) < B.HOME_NEAR:
+		if String(u["state"]) != "leaving" or _flat(Vector3(u["veh"].pos.x, 0.0, u["veh"].pos.y), _player_pos()) < B.HOME_NEAR:
 			n += 1
 	return n
 
@@ -803,7 +803,7 @@ func _rescue_near() -> int:
 ## So viele Polizeiwagen dürfen gerade im Einsatz sein.
 func police_budget() -> int:
 	var cap := int(rule()["cars"])
-	return 0 if cap == 0 else maxi(cap - _rescue_out(), 1)
+	return 0 if cap == 0 else maxi(cap - _rescue_near(), 1)
 
 
 ## Ersatz für Ausfälle kommt in Wellen: erst die Atempause der Lagestufe, dann alle fehlenden Wagen, einer nach dem anderen, und nur,
@@ -975,6 +975,10 @@ const GONE_STATES := ["leaving", "boarding", "empty"]
 ## Der Wagen fährt heim. Sind seine Beamten draußen, steigen sie erst ein (Auftrag 56: vorher fuhr er leer davon).
 func _release_unit(u: Dictionary) -> void:
 	if String(u["state"]) in GONE_STATES:
+		return
+	if String(u["state"]) == "resume":           # sie steigen gerade ein, um hinterherzufahren: einsteigen ja, aber dann heim
+		u["resume"] = false
+		u["state"] = "boarding"
 		return
 	if String(u["state"]) == "arrived" and _begin_boarding(u, false):
 		return
