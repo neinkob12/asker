@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from shopretail_dock import Angedockt
 from shopretail_kit import R, arc3, disc, mix, rot, rrect, seed
 
 OAK, WALNUT, BLACK, STEEL = "#b98d5c", "#6a4630", "#1d1e20", "#b9bdc1"
@@ -390,7 +391,7 @@ def barhocker(polst):
     p = R("barhocker" if polst else "barhocker_holz", worn=0.9)
     if polst:
         p.lathe("chrom", [(0.21, 0), (0.21, 0.006), (0.19, 0.014), (0.05, 0.03), (0.028, 0.045), (0.028, 0.40), (0.02, 0.41), (0.02, 0.68)], "#c4c8cb", seg=28)
-        ring = np.linspace(2 * math.pi, 0, 9)                 # Fußring rundum geschlossen, vier Speichen zur Säule
+        ring = np.linspace(0, 2 * math.pi, 9)                 # Fußring rundum geschlossen, vier Speichen zur Säule
         p.lathe("chrom", [(0.17 + 0.010 * math.cos(t), 0.27 + 0.010 * math.sin(t)) for t in ring], "#c4c8cb", seg=28)
         for a in (0, 90, 180, 270):
             s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
@@ -899,3 +900,5 @@ ALL = [
     lambda: [wandbord("wandbord"), wandbord("wandbord_dunkel", farbe=WALNUT, mat="nussbaum"), wandbord("wandbord_kurz", w=0.6)],
     pflanzen, kleinkram, ladenschilder,
 ]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

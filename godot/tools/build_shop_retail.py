@@ -96,7 +96,7 @@ def main():
     builders = BUILDERS
     for m in MODULES:
         if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m + ".py")):
-            builders += importlib.import_module(m).ALL
+            builders += importlib.import_module(m).BUILD
     sheet = make_sheet()
     imp = os.path.join(shopkit.OUT, "handel.jpg.import")
     rows = -(-len(sheet.pages) // shopkit.COLS)

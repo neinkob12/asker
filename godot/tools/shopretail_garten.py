@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 from shopretail_base import smooth, topf
+from shopretail_dock import Angedockt
 from shopretail_kit import R, dreh, mix, rot, seed
 from shopretail_mode import loft
 
@@ -353,3 +354,5 @@ def laden():
 
 
 ALL = [schnittblumen, straeusse, toepfe, laden]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

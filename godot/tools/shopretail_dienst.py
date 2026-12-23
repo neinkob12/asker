@@ -7,6 +7,7 @@ from shapely.ops import unary_union
 
 import shopkit
 from shopretail_base import OAK, WALNUT, polster, smooth, wall
+from shopretail_dock import Angedockt
 from shopretail_kit import R, disc, dreh, mix, rot, rrect, seed
 
 WEISS, CHROM, STAHL = "#e2e2dc", "#b4b9bd", "#a9aeb2"
@@ -881,3 +882,5 @@ def kehren():
 
 
 ALL = [waschmaschine, trommelwaesche, trockner, nummern, waesche, automaten, wasch_technik, frisierstuhl, spiegelplatz, friseur_klein, haarpflege, kehren]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

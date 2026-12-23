@@ -117,7 +117,8 @@ Heizung bekommen deshalb eigene, kleine Werte (`p.wear`, `p.fett`), den Rest ste
 **Regeln für einen neuen Raum:** Kunden stehen neben der Mitte eines Fachs, sonst verdecken sie es dem Spieler. Auf der Theke bleiben vor dem Mitarbeiter 40 cm frei, dort liegt seine
 Arbeit. Der Raum nennt seine Deckenhöhe als `"h"`.
 
-**Prüfungen:** `check_shop_retail.gd` (Maße, nichts schwebt, Budget, Warenfächer vor einem Möbel, Bauzeit; `-- --raeume=bank`), `check_shop_joints.py handel` (lose Teile in einem Modell).
+**Prüfungen:** `check_shop_retail.gd` (Maße, nichts schwebt, Budget, Warenfächer vor einem Möbel, Bauzeit; `-- --raeume=bank`), `check_shop_joints.py handel` (lose Teile in einem Modell, muss 0 melden).
+**Lose Teile:** `shopretail_dock.py` rückt beim Bauen alles an, was höchstens 26 mm neben seinem Nachbarn hängt (Modelle in `MODELLE`, neue dort eintragen), Ware im Aktionskorb fällt nach unten.
 
 ### Vorher und nachher
 
@@ -128,7 +129,7 @@ nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zus
 | --- | --- | --- | --- |
 | apotheke | 11 → 15 | 13.896 → 55.292 | 17,9 → 18,7 |
 | bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 16,0 |
-| blumen | 12 → 17 | 77.534 → 144.986 | 89,7 → 37,0 |
+| blumen | 12 → 17 | 77.534 → 144.695 | 89,7 → 37,0 |
 | buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 22,8 |
 | drogerie | 18 → 25 | 67.988 → 152.508 | 95,2 → 31,3 |
 | elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 30,6 |
@@ -141,9 +142,8 @@ nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zus
 
 **Sparen ohne sichtbaren Verlust:** `build_shop_retail.py` wirft bei Regalware, Regalen, Blumeneimern und Sträußen alle Dreiecke weg, die niemand sehen kann (`unsichtbar`: Strahlen aus allen möglichen
 Blickrichtungen, auch von oben, weil man klettern kann). Neue Ware für Regale bekommt einen Namen aus `VORN`, von allen Seiten Sichtbares einen aus `RUNDUM`. Gestapelte Schachteln
-bleiben ganz, sonst blitzen die Fugen. Fingergroße Deckel und Pumpen haben keine Fasen. Drogerie: 225.593 auf 152.508 Dreiecke, Blumen: 185.610 auf 144.986.
+bleiben ganz, sonst blitzen die Fugen. Fingergroße Deckel und Pumpen haben keine Fasen. Drogerie: 225.593 auf 152.508 Dreiecke, Blumen: 185.610 auf 144.695.
 
 Die Dreiecke steigen deutlich, die Draw Calls kaum: Gleiche Teile liegen in einem Netz, aus der Ferne nimmt der Lader die einfache Stufe.
 
-**Offen:** Alles ist nur an Standbildern beurteilt. Die Spiegel beim Friseur zeigen ein festes, unscharfes Bild statt einer echten Spiegelung. Einzelne Blätter und Blüten in Sträußen und
-Töpfen haben ein paar Millimeter Luft zum Stiel (`check_shop_joints.py` nennt sie), das sieht man im Raum nicht.
+**Offen:** Alles ist nur an Standbildern beurteilt. Die Spiegel beim Friseur zeigen ein festes, unscharfes Bild statt einer echten Spiegelung.

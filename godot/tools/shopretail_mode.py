@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+from shopretail_dock import Angedockt
 from shopretail_amt import spiegelflaeche
 from shopretail_base import smooth
 from shopretail_kit import R, dreh, mix, rot, seed
@@ -276,7 +277,7 @@ def zubehoer():
     p = R("muetzenreihe", ground=False, ao=0.03, worn=0.2, grime=0.0)     # Mützen auf kleinen Köpfen
     for i in range(5):
         x, c = -0.37 + i * 0.185, FARBEN[[1, 0, 5, 7, 3][i]]
-        p.lathe("eiche", [(0.045, 0), (0.045, 0.010), (0.014, 0.014), (0.014, 0.045), (0.079, 0.052)], "#b98d5c", seg=10, center=(x, 0, 0.16))
+        p.lathe("eiche", [(0.045, 0), (0.045, 0.010), (0.014, 0.014), (0.014, 0.045), (0.0835, 0.055)], "#b98d5c", seg=14, center=(x, 0, 0.16))
         p.lathe("strick", [(0.078, 0.045), (0.084, 0.05), (0.084, 0.095), (0.080, 0.10), (0.078, 0.13), (0.058, 0.170), (0.025, 0.190), (0, 0.192)], c, seg=14, center=(x, 0, 0.16))
         if i % 2 == 0:
             p.blob("strick", (x, 0.205, 0.16), (0.026, 0.024, 0.026), mix(c, "#ffffff", 0.45), seg=8, rings=5)
@@ -437,3 +438,5 @@ def kabine():
 
 
 ALL = [stangen, stapel, schuhe, zubehoer, puppen, kabine]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

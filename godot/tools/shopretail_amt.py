@@ -6,6 +6,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from shopretail_base import smooth
+from shopretail_dock import Angedockt
 from shopretail_kit import R, dreh, mix, rot, seed
 
 STAHL = "#b9bec2"
@@ -375,3 +376,5 @@ def bank():
 
 
 ALL = [brillen, optik, bank]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

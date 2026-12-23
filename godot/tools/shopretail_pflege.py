@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 import shopkit
+from shopretail_dock import Angedockt
 from shopretail_kit import R, dreh, mix, rot, seed
 from shopretail_base import smooth
 
@@ -450,16 +451,26 @@ def drogerie():
                 x = -w / 2 + 0.09 + i * 0.148 + float(rng.uniform(-0.02, 0.02))
                 z = -d / 2 + 0.12 + j * 0.19 + float(rng.uniform(-0.02, 0.02))
                 p.place((x, h0 + 0.03 + lage * 0.075 + float(rng.uniform(0, 0.02)), z), rot(float(rng.uniform(0, 360)), -90 + float(rng.uniform(-22, 22)), 0) @ rot(0, 0, float(rng.uniform(-14, 14))))
+                vor = {m: len(v) for m, v in p.parts.items()}
                 if lage == 2:
                     pflege(p, k, 0, 0, True)
                 elif i in (0, 5) or j in (0, 2):
                     pflege(p, k, 0, 0, False)
+                neu = [(m, q) for m, v in p.parts.items() for q in range(vor.get(m, 0), len(v))]
+                if neu:                                                             # nichts ragt durch das Gitter
+                    alle = np.concatenate([p.parts[m][q][0] for m, q in neu])
+                    innen = np.array((w / 2 - 0.006, 9.0, d / 2 - 0.006))
+                    v = np.maximum(0, -innen - alle.min(axis=0)) - np.maximum(0, alle.max(axis=0) - innen)
+                    for m, q in neu:
+                        p.parts[m][q] = (p.parts[m][q][0] + v,) + tuple(p.parts[m][q][1:])
     p.place()
-    p.b("papier", 0, h0 + 0.02, d / 2 + 0.010, 0.44, 0.17, 0.003, "#c8281e", n=0)
-    p.label("schild_sale", (0, h0 + 0.105, d / 2 + 0.0135), (0.42, 0.117))
+    p.b("papier", 0, h0 + 0.02, d / 2 + 0.0055, 0.44, 0.17, 0.003, "#c8281e", n=0)
+    p.label("schild_sale", (0, h0 + 0.105, d / 2 + 0.0082), (0.42, 0.117))
     p.solid((0, 0.4, 0), (w, 0.8, d))
     out.append(p)
     return out
 
 
 ALL = [medreihen, pflegereihen, schubladenwand, kreuz, geraete, kopfschilder, drogerie]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

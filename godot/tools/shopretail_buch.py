@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 import shopkit
+from shopretail_dock import Angedockt
 from shopretail_kit import R, dreh, mix, seed
 from shopretail_base import OAK, WALNUT, regal_holz, smooth
 
@@ -355,7 +356,10 @@ def leseecke():
     p.glow = 0.6
     p.lathe("stoff", [(0.134, 1.52), (0.203, 1.24)], "#ffe9c0", seg=24)
     p.glow = 0.0
-    p.lathe("messing", [(0.206, 1.236), (0.209, 1.240), (0.206, 1.246)], "#a87a36", seg=24)
+    p.lathe("messing", [(0.206, 1.236), (0.209, 1.240), (0.206, 1.246), (0.204, 1.241)], "#a87a36", seg=24)
+    for a in range(3):                                                              # drei Streben halten den Schirm
+        t = a * math.tau / 3
+        p.rod("messing", (0, 1.39, 0), (0.158 * math.cos(t), 1.43, 0.158 * math.sin(t)), 0.003, "#a87a36", sides=5)
     p.marks["licht"] = (0, 1.36, 0)
     out.append(p)
     p = R("globus", worn=0.7, ao=0.05)
@@ -408,3 +412,5 @@ def leseecke():
 
 
 ALL = [reihen, stapel, einzeln, buchregal, leiter, buechertisch, staender, leseecke]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py

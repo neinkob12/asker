@@ -7,6 +7,7 @@ from shapely.ops import unary_union
 
 import shopkit
 from shopretail_base import OAK, WALNUT, smooth, wall
+from shopretail_dock import Angedockt
 from shopretail_dienst import CHROM, STAHL, flasche, gefaltet, knopf, netz, rolle, shopkit_poly
 from shopretail_kit import R, disc, dreh, mix, rot, rrect, seed
 
@@ -1332,3 +1333,5 @@ def hausrat():
 
 
 ALL = [raeder, werkstatt, zubehoer, vorfuehrtisch, handys, geraete, huellen_kabel, reparatur, hausreihen, hausrat]
+
+BUILD = [Angedockt(f) for f in ALL]                              # rückt lose Teile an, siehe shopretail_dock.py
