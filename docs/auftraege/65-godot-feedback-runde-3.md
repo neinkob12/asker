@@ -99,10 +99,15 @@ Das Handy-Bild ist Petrol mit Messing. Beschreibung: `godot/docs/waffen.md`, „
 **Beim Prüfen gefunden und behoben:** Der erste Entwurf der MP wanderte bis 10° hoch und schoss im Dauerfeuer über alle Köpfe (`check_arms_all`), jetzt höchstens 4,4°.
 Das Mündungslicht ließ bei Tag ganze Fassaden flackern, jetzt weniger als halb so stark.
 
-**Prüfungen:** neu `check_gunfeel` (41/0: gleich bei 30, 60 und 144 Bildern, Gegenhalten, Feuer, Hülsen, Materialien, Hall, Klänge). In `check_soundtest` stehen die Maße des neuen
+**Prüfungen:** neu `check_gunfeel` (42/0: gleich bei 30, 60 und 144 Bildern, Gegenhalten, Feuer, Hülsen, Materialien, Hall, Klänge). In `check_soundtest` stehen die Maße des neuen
 Pistolenknalls (0,42 s, −1,6 dB, enger gefasst als vorher). `check_climb` braucht `--fixed-fps 60`, sonst meldet es 23 Fehler, auch im alten Stand.
+Ohne Fehler: `load_all` (356 Skripte), `hands` 449, `ego` 158, `arms` 192, `arms_edge` 75, `arms_all` 15, `crime` 72, `gore` 103, `carfire` 31, `items`, `actions` 133, `actions_edge` 44, `systems` 24,
+`together` 60, `figures` 76, `impact` 81, `wanted` 79, `police2` 52, `cheats` 49, `hud` 72, `look` 32, `graphics` 24, `feel` 73, `saves` 126, `soundtest` 28, `events` 5, `freed`, `climb` 149, `brawl` in vier Teilen (20).
+Tonmessung: 71 Waffenklänge ohne Mangel. `check_hands` misst auch Zeit und riss unter voller Last einmal 1 ms, allein ist es sauber.
+
+**Last (alt gegen neu, Rechenzeit je Bild ohne Grafikkarte):** ruhig 13,0 / 12,6 ms, Schüsse in die Menge 20,4 / 20,3 ms; Zeichenaufrufe am Platz geschätzt 1592 / 1591. Alle Teilchen zugleich kosten 0,3 ms.
 
 **Fremde Dateien, klein:** `scripts/main.gd` (eine Zeile für das Pausenmenü), `scripts/actions/action_driveby.gd` und `actions_balance.gd` (Schießen aus dem Auto).
 
-**Offen, nur gemessen:** Die Klänge hat niemand gehört (nur Lautstärke, Höhen und Bass, Unterschied der Fassungen). Bewegung nur als Bildfolge gesehen, keine Bildrate gemessen.
+**Offen, nur gemessen:** Aus dem Auto verdeckt beim Blick nach vorn die Karosserie einen Teil des Feuers. Die Klänge hat niemand gehört (nur Lautstärke, Höhen und Bass, Unterschied der Fassungen). Bewegung nur als Bildfolge gesehen, keine Bildrate gemessen.
 Die Körper der Getroffenen gehören Session A.
