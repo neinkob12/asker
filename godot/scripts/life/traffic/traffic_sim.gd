@@ -508,7 +508,7 @@ func resume_emergency(v: TrafficVeh, target: Vector2) -> bool:
 ## Schickt ein Einsatzfahrzeug (`police`, `ambulance`, `fire`) von einer Einfahrt am Kartenrand zum Punkt `target` (x, z): Es
 ## fährt mit Sonderrecht über das Spurnetz, hält mit der Mitte an der nächsten Straßenstelle und wartet dort (`arrived`), bis
 ## `release_emergency` es zurückschickt. Gibt null zurück, wenn es keinen Weg oder keinen Platz gibt. `opts`: `job` (Kennung),
-## `stop` (false = nur durchfahren), `away` (Mindestabstand des Einstiegs vom Betrachter, Standard `SPAWN_AWAY`).
+## `stop` (false = nur durchfahren), `avoid`/`avoid_cost` (Richtungen, die Umweg kosten), `away` (Mindestabstand des Einstiegs vom Betrachter, Standard `SPAWN_AWAY`).
 func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficVeh:
 	var roads := net.road_lanes()
 	if roads.is_empty() or net.sources.is_empty():
@@ -533,6 +533,11 @@ func spawn_emergency(kind_name: String, target: Vector2, opts := {}) -> TrafficV
 			var pl: int = net.probe_lane[i]
 			if to_target[pl] < INF and pl != tl and net.probe_s[i] < net.length[pl] - net.hold[pl] - 9.0:
 				cands.append([to_target[pl] - net.probe_s[i], pl, net.probe_s[i]])
+	# Auftrag 65: Wagen eines Einsatzes kommen aus verschiedenen Richtungen (`avoid`: Richtungen der letzten vom Ziel aus)
+	for bearing: Vector2 in opts.get("avoid", []):
+		for c in cands:
+			if bearing.dot((net.pos_at(c[1], c[2]) - target).normalized()) > 0.7:
+				c[0] = float(c[0]) + float(opts.get("avoid_cost", 0.0))
 	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	cands.resize(mini(cands.size(), 14))
 	# Ausfahrt hinter dem Ziel

@@ -20,7 +20,8 @@ var enabled := false
 var hud: WantedHud
 var ride_stop: Node = null                 # Polizei gegen Fahrgast in Bus und Bahn (Auftrag 63)
 var heat := 0.0                           # Fahndungswert (0 bis HEAT_MAX); die Stufe ergibt sich aus `STAR_AT`
-var level := 0
+var level := 0                            # Sterne (0 bis 5)
+var stage := 0                            # Lagestufe (0 bis 14, `WantedBalance.STAGES`): bestimmt, wer kommt (Auftrag 65)
 var last_known := Vector3.ZERO            # wo der Täter zuletzt gesehen oder gemeldet wurde
 var description := {}                     # Täterbeschreibung: {key, on_foot, model, color_name, text}
 var witnesses: Array = []                 # laufende Anrufe: {ped, kind, pos, left, desc}
@@ -31,6 +32,7 @@ var seen_override := -1                   # Prüfungen: -1 echt, 0 nie gesehen, 
 var stats := {
 	"calls": 0, "calls_aborted": 0, "reports": 0, "cars_sent": 0, "cars_arrived": 0, "blocks": 0, "officers_out": 0,
 	"ems_sent": 0, "revived": 0, "covered": 0, "removed": 0, "fires_out": 0, "level_max": 0, "arrests": 0,
+	"cops_down": 0, "waves": 0,
 }
 
 var _rng := RandomNumberGenerator.new()
@@ -47,7 +49,15 @@ var _resp_t := 0.0
 var _ems_t := 0.0
 var _unknown_seen := 0.0
 var _serial := 0
-var _radio_until := -1.0                  # bis zu dieser Zeit gilt ein Funkruf (zusätzliche Wagen, Strang police3)
+var _radio_until := -1.0                  # bis zu dieser Zeit gilt ein Funkruf (Strang police3)
+var _wave_left := 0                       # so viele Wagen dürfen in dieser Welle noch losfahren (Auftrag 65)
+var _wave_at := -1.0                      # dann fährt der Ersatz für Ausfälle los (-1: niemand fehlt)
+var _surplus_at := -1.0
+var _case := 0                            # laufende Nummer der Taten: Mehrere Zeugen melden denselben Fall
+var _known_cases := {}
+var _counted_at := {}                     # Art der Tat -> wann sie zuletzt zählte (`repeat`)
+var _robbery_t := -99.0
+var _bearings: Array[Vector2] = []        # Richtungen, aus denen die letzten Wagen kamen
 var _rails: Array = []                    # Gleise der Stadtbahn (je ein PackedVector3Array), einmal gelesen
 var _rails_read := false
 var _search_pos_last := Vector3(1.0e6, 0.0, 1.0e6)
@@ -67,6 +77,8 @@ func setup(g: Node) -> void:
 		hud.setup(game.player.camera)
 	if game.get("patrol") != null:
 		game.patrol.keep_fn = func() -> bool: return level > 0
+		game.patrol.rule_fn = _patrol_rule
+		game.patrol.officer_down.connect(_on_officer_down)
 		_setup_reserve(game.patrol.reserve)
 		if B.RIDE_STOP_ENABLED:
 			ride_stop = RideStop.new()
@@ -75,6 +87,7 @@ func setup(g: Node) -> void:
 			ride_stop.setup(self)
 			game.patrol.cabin = ride_stop
 	Events.on("crime", _on_crime)
+	Events.on("alarm", _on_alarm)
 	Events.on("carjack_police_called", _on_carjack_call)
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("traffic_crew_out", _on_crew_out)
@@ -122,6 +135,7 @@ func _crew_home(u: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	Events.off("crime", _on_crime)
+	Events.off("alarm", _on_alarm)
 	Events.off("carjack_police_called", _on_carjack_call)
 	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("traffic_crew_out", _on_crew_out)
@@ -226,6 +240,24 @@ static func level_for(h: float) -> int:
 	return n
 
 
+## Lagestufe zu einem Wert (0 bis 14).
+static func stage_for(h: float) -> int:
+	var n := 0
+	for i in range(1, B.STAGES.size()):
+		if h >= float(B.STAGES[i]["from"]):
+			n = i
+	return n
+
+
+func rule() -> Dictionary:
+	return B.STAGES[stage]
+
+
+## Was die Streife wissen muss: so viele Beamte höchstens auf den Beinen, so lange Pause zwischen zwei Trupps zu Fuß.
+func _patrol_rule() -> Dictionary:
+	return {} if level <= 0 else {"limit": int(rule()["officers"]), "pause": float(rule()["pause"])}
+
+
 # ====================================================================================================== Zeugen
 
 ## Wer könnte dieses Verbrechen an `pos` sehen? Abstand, Blickrichtung (Kegel), freie Sichtlinie; nächste zuerst.
@@ -274,25 +306,37 @@ func _on_crime(d: Dictionary) -> void:
 	var kind := String(d.get("kind", ""))
 	var pos: Vector3 = d.get("pos", Vector3.ZERO)
 	var rule: Dictionary = B.CRIMES.get(kind, {})
-	var points := float(rule.get("points", B.DEFAULT_POINTS))
+	if float(d.get("severity", 100.0)) < float(rule.get("severity", 0.0)):
+		return
+	if kind == "robbery":
+		_robbery_t = _clock
+	_case += 1
 	# Sieht eine Streife es selbst, zählt es sofort
 	var patrol := _patrol()
-	if patrol != null and patrol.enabled and patrol.seen_by_any(pos) != null:
+	# Ein Toter weit vor dir zählt auch dann sofort, wenn sie dich dabei sehen (vorher blieb es bei „Schüsse“)
+	if patrol != null and patrol.enabled and (patrol.seen_by_any(pos) != null or kind == "kill" and _cops_see()):
 		_note_crime_place(pos)
 		_remember_player()
-		_add_heat(points * B.SEEN_BY_COP_FACTOR)
-	if B.RADIO_ENABLED and (kind == "shot" or kind == "kill") and patrol != null and patrol.enabled:
+		_known_cases[_case] = true
+		_count_crime(kind, B.SEEN_BY_COP_FACTOR)
+	if B.RADIO_ENABLED and kind in ["shot", "shot_loud", "kill"] and _clock >= _radio_until and patrol != null and patrol.enabled:
 		for c in patrol.all_cops():
-			if _flat(c.global_position, pos) <= B.RADIO_RANGE:
+			if patrol._active(c) and _flat(c.global_position, pos) <= B.RADIO_RANGE:
 				_radio_until = _clock + B.RADIO_STAY
 				_next_car_at = minf(_next_car_at, _clock + B.RADIO_DELAY)
+				_wave_left = maxi(_wave_left, B.RADIO_EXTRA_CARS)
 				_resp_t = 0.0
 				break
 	if not B.WITNESSES_ENABLED or rule.is_empty():
 		return
 	var n := 0
 	for ped in find_witnesses(pos):
-		if witnesses.size() >= B.WITNESS_MAX or n >= B.WITNESS_PER_CRIME:
+		if n >= B.WITNESS_PER_CRIME:
+			break
+		if _upgrade_call(ped, kind, pos):
+			n += 1
+			continue
+		if witnesses.size() >= B.WITNESS_MAX:
 			break
 		if _is_witness(ped) or _clock < float(_cooldown.get(ped.get_instance_id(), -99.0)):
 			continue
@@ -300,9 +344,22 @@ func _on_crime(d: Dictionary) -> void:
 		n += 1
 
 
+## Wer schon anruft und jetzt Schlimmeres sieht, meldet das Schlimmere (erst der Schuss, dann der Tote). Der Anruf dauert nicht länger.
+func _upgrade_call(ped: Pedestrian, kind: String, pos: Vector3) -> bool:
+	for w in witnesses:
+		if w["ped"] == ped:
+			if float((B.CRIMES[kind] as Dictionary)["points"]) <= float((B.CRIMES.get(w["kind"], {}) as Dictionary).get("points", 0.0)):
+				return false
+			w["kind"] = kind
+			w["pos"] = pos
+			w["case"] = _case
+			return true
+	return false
+
+
 func _begin_call(ped: Pedestrian, kind: String, pos: Vector3) -> void:
 	var total := _rng.randf_range(B.WITNESS_CALL_MIN, B.WITNESS_CALL_MAX)
-	witnesses.append({"ped": ped, "kind": kind, "pos": pos, "left": total, "total": total, "desc": signature()})
+	witnesses.append({"ped": ped, "kind": kind, "pos": pos, "left": total, "total": total, "desc": signature(), "case": _case})
 	_cooldown[ped.get_instance_id()] = _clock + B.WITNESS_COOLDOWN + total
 	stats["calls"] += 1
 	if ped.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND]:
@@ -335,6 +392,34 @@ func _tick_witnesses(delta: float) -> void:
 			_report(w)
 
 
+## Eine Tat ist bei der Polizei bekannt: Der Wert steigt um ihre Punkte und liegt danach mindestens auf ihrem `floor`.
+func _count_crime(kind: String, factor: float) -> void:
+	var rule: Dictionary = B.CRIMES.get(kind, {})
+	var points := float(rule.get("points", B.DEFAULT_POINTS))
+	if rule.has("repeat") and _clock - float(_counted_at.get(kind, -99.0)) < B.REPEAT_WINDOW:
+		points = float(rule["repeat"])
+	_counted_at[kind] = _clock
+	set_heat(maxf(heat + points * factor, float(rule.get("floor", 0.0))))
+
+
+## Ein Beamter ist gefallen (tot, bewusstlos oder schwer verletzt). Das geht sofort über Funk, auch ohne Zeugen.
+func _on_officer_down(o: Pedestrian) -> void:
+	if not enabled:
+		return
+	stats["cops_down"] = int(stats["cops_down"]) + 1
+	if _flat(o.global_position, _player_pos()) > B.RADIO_RANGE * 1.5:
+		return                                   # weit weg vom Spieler: Das war er nicht
+	_remember_player()
+	_last_seen_t = _clock
+	set_heat(maxf(heat + B.COP_DOWN_POINTS, B.COP_DOWN_FLOOR))
+
+
+func _on_alarm(_d: Dictionary) -> void:
+	if enabled and _clock - _robbery_t < 60.0:
+		_note_crime_place(_player_pos())
+		set_heat(maxf(heat, B.ROBBERY_ALARM_FLOOR))
+
+
 ## Der Anruf ist durch: Wert und Aufmerksamkeit steigen, die Streife sucht am Ort, die Täterbeschreibung steht.
 func _report(w: Dictionary) -> void:
 	var kind := String(w["kind"])
@@ -346,9 +431,14 @@ func _report(w: Dictionary) -> void:
 		if _clock - t <= 20.0:
 			recent += 1
 	_report_times = _report_times.filter(func(t: float) -> bool: return _clock - t <= 20.0)
-	var points := float(rule.get("points", B.DEFAULT_POINTS)) * (1.0 + B.REPORT_BONUS * float(maxi(recent - 1, 0)))
 	_note_crime_place(pos)
-	_add_heat(points)
+	# Auftrag 65: Zwei Zeugen derselben Tat machen daraus nicht zwei Taten, jede weitere Meldung zählt nur einen Zuschlag
+	var known := _known_cases.has(w.get("case", -1))
+	_known_cases[w.get("case", -1)] = true
+	if known:
+		_add_heat(float(rule.get("points", B.DEFAULT_POINTS)) * B.REPORT_BONUS)
+	else:
+		_count_crime(kind, 1.0 + B.REPORT_BONUS * float(maxi(recent - 1, 0)))
 	GameState.set_attention(maxf(GameState.attention, minf(float(rule.get("attention", 30.0)), B.REPORT_ATTENTION_MAX)))
 	_set_description(w["desc"])
 	stats["reports"] += 1
@@ -500,6 +590,14 @@ func set_level(n: int) -> void:
 func _update_level() -> void:
 	var old := level
 	level = level_for(heat)
+	var was := stage
+	stage = stage_for(heat)
+	if stage > was:
+		# Eine schlimmere Lage: was jetzt fehlt, fährt ohne Atempause los
+		_wave_left = maxi(int(rule()["cars"]) - _on_duty(), 0)
+		_wave_at = -1.0
+		if int(B.STAGES[was]["cars"]) == 0:
+			_next_car_at = _clock + B.FIRST_CAR_DELAY
 	_sync_hud()
 	if level == old:
 		return
@@ -507,7 +605,7 @@ func _update_level() -> void:
 	Events.send("wanted_level", {"level": level, "old": old})
 	if level > old:
 		_toast("Fahndungsstufe %d" % level)
-		_next_car_at = _clock + B.FIRST_CAR_DELAY
+		_next_car_at = minf(_next_car_at, _clock + B.FIRST_CAR_DELAY) if _next_car_at > _clock else _clock + B.FIRST_CAR_DELAY
 		if old == 0:
 			_search_here()
 	elif level == 0:
@@ -528,6 +626,9 @@ func clear(why := "") -> void:
 	description = {}
 	var old := level
 	level = 0
+	stage = 0
+	_wave_left = 0
+	_wave_at = -1.0
 	witnesses.clear()
 	_sync_hud()
 	if old > 0:
@@ -599,7 +700,7 @@ func _cops_see() -> bool:
 
 
 func _tick_level(delta: float) -> void:
-	var attn_heat := GameState.attention * B.ATTENTION_TO_HEAT
+	var attn_heat := minf(GameState.attention * B.ATTENTION_TO_HEAT, B.ATTENTION_HEAT_MAX)
 	if attn_heat > heat:
 		heat = minf(attn_heat, B.HEAT_MAX)
 	var saw := _cops_see()
@@ -621,6 +722,10 @@ func _tick_level(delta: float) -> void:
 			_set_description(signature())
 		last_known = _player_pos()
 		_last_seen_t = _clock
+		if level >= B.SEEN_RAISE_LEVEL:
+			# Dauer: Je länger es geht, desto mehr schicken sie, aber dein Stern bleibt derselbe
+			var top := (float(B.STAR_AT[level]) if level < 5 else B.HEAT_MAX) - 0.5
+			heat = maxf(heat, minf(heat + B.DURATION_RISE * delta, top))
 		if level >= B.SEEN_RAISE_LEVEL and GameState.attention < B.ATTENTION_ON_SIGHT:
 			GameState.set_attention(B.ATTENTION_ON_SIGHT)
 	elif heat > 0.0 and _clock - _last_seen_t > B.LOST_SIGHT_GRACE:
@@ -664,34 +769,126 @@ func _tick_response(delta: float) -> void:
 			patrol.hostile_left = maxf(patrol.hostile_left, B.HOSTILE_REFRESH)
 	if not B.CARS_ENABLED or _traffic() == null:
 		return
-	var want_cars := int(B.CARS_BY_LEVEL[clampi(level, 0, 5)])
-	if want_cars > 0 and _clock < _radio_until:
-		want_cars += B.RADIO_EXTRA_CARS
-	if _count_units("patrol") < mini(want_cars, B.CARS_MAX) and _clock >= _next_car_at:
-		_next_car_at = _clock + B.CAR_INTERVAL
-		if dispatch_patrol_car(_surround_target()).is_empty():
-			_next_car_at = _clock + 1.5     # Einfahrt gerade zugestellt: bald noch einmal versuchen
-	var want_blocks := int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)])
-	if _count_units("block") < want_blocks and _clock >= _next_block_at:
+	_tick_waves()
+	_send_cars()
+	_send_home_surplus()
+
+
+## Zählt dieser Wagen zum Einsatz? Nicht, wer heimfährt, leer steht oder zerstört ist: Dafür kommt Ersatz.
+func _is_on_duty(u: Dictionary) -> bool:
+	return String(u["role"]) in ["patrol", "block"] and not (String(u["state"]) in GONE_STATES) and not u.has("wrecked")
+
+
+func _on_duty() -> int:
+	return units.filter(_is_on_duty).size()
+
+
+## Rettung und Feuerwehr, die gerade da sind oder kommen: Sie zählen in die Obergrenze der Lagestufe.
+func _rescue_out() -> int:
+	return _count_crew_units("ems") + _count_crew_units("fire")
+
+
+## Rettung und Feuerwehr in der Nähe, auch auf dem Heimweg (höchstens `HOME_WAIT` lang, dann hält keiner mehr den nächsten auf).
+func _rescue_near() -> int:
+	var n := 0
+	for u in units:
+		if not (String(u["role"]) in ["ems", "fire"]):
+			continue
+		if String(u["state"]) != "leaving" or _clock - float(u.get("left_t", -99.0)) < B.HOME_WAIT \
+				and _flat(Vector3(u["veh"].pos.x, 0.0, u["veh"].pos.y), _player_pos()) < B.HOME_NEAR:
+			n += 1
+	return n
+
+
+## So viele Polizeiwagen dürfen gerade im Einsatz sein.
+func police_budget() -> int:
+	var cap := int(rule()["cars"])
+	return 0 if cap == 0 else maxi(cap - _rescue_out(), 1)
+
+
+## Ersatz für Ausfälle kommt in Wellen: erst die Atempause der Lagestufe, dann alle fehlenden Wagen, einer nach dem anderen, und nur,
+## solange sie wissen, wo du bist. Die ersten Wagen einer schlimmeren Lage fahren ohne Pause (`_update_level`).
+func _tick_waves() -> void:
+	var missing := police_budget() - _on_duty()
+	if missing <= 0:
+		_wave_left = 0
+		_wave_at = -1.0
+		return
+	if _wave_left > 0:
+		return
+	if _wave_at < 0.0:
+		_wave_at = _clock + float(rule()["pause"])
+	elif _clock >= _wave_at and _clock - _last_seen_t < B.WAVE_SEEN:
+		_wave_left = missing
+		_wave_at = -1.0
+		stats["waves"] = int(stats["waves"]) + 1
+		if level >= 3:
+			_toast("Neue Einheiten sind unterwegs.")
+
+
+func _send_cars() -> void:
+	if _wave_left <= 0 or _on_duty() >= police_budget() or _on_duty() + _homebound_near() >= int(rule()["cars"]) + 1:
+		return
+	var blocks := mini(int(rule()["blocks"]), police_budget() - 1)
+	if _count_units("block") < blocks and _clock >= _next_block_at:
 		_next_block_at = _clock + B.CAR_INTERVAL
 		if dispatch_block().is_empty():
 			_next_block_at = _clock + 1.5
-	# Sinkt die Stufe, fahren Wagen und Sperren nach einer Weile ab
-	for u in units:
-		var role := String(u["role"])
-		if (role == "patrol" and int(B.CARS_BY_LEVEL[clampi(level, 0, 5)]) == 0) or (role == "block" and int(B.BLOCKS_BY_LEVEL[clampi(level, 0, 5)]) == 0):
-			if float(u.get("low_since", -1.0)) < 0.0:
-				u["low_since"] = _clock
-			elif _clock - float(u["low_since"]) > B.CAR_LEAVE_AFTER and not (String(u["state"]) in GONE_STATES):
-				_release_unit(u)
 		else:
-			u["low_since"] = -1.0
+			_wave_left -= 1
+			return
+	if _count_units("patrol") < police_budget() - blocks and _clock >= _next_car_at:
+		_next_car_at = _clock + float(rule()["every"])
+		if dispatch_patrol_car(_surround_target()).is_empty():
+			_next_car_at = _clock + 1.5     # Einfahrt gerade zugestellt: bald noch einmal versuchen
+		else:
+			_wave_left -= 1
+
+
+## Wer gerade erst heimfährt und noch in der Nähe ist, hält neue Wagen auf (sonst stauen sie sich vor Ort).
+func _homebound_near() -> int:
+	var n := 0
+	for u in units:
+		if String(u["state"]) == "leaving" and _clock - float(u.get("left_t", -99.0)) < B.HOME_WAIT and u["veh"] != null \
+				and _flat(Vector3(u["veh"].pos.x, 0.0, u["veh"].pos.y), _player_pos()) < B.HOME_NEAR:
+			n += 1
+	return n
+
+
+## Sinkt die Lage, fahren überzählige Wagen ab: erst Sperren und Mannschaftswagen, die es auf dieser Stufe nicht gibt, dann wer noch
+## unterwegs ist, dann der am weitesten entfernte. Vorher blieben alle, bis die Stufe gar keine Wagen mehr kannte (bei 2 Sternen sechs).
+func _send_home_surplus() -> void:
+	var duty := units.filter(_is_on_duty)
+	var blocks := _count_units("block") - int(rule()["blocks"])
+	var teams := _count_teams() - int(rule()["teams"])
+	if duty.size() <= police_budget() and blocks <= 0 and teams <= 0:
+		_surplus_at = -1.0
+		return
+	if _surplus_at < 0.0:
+		_surplus_at = _clock + B.SURPLUS_DELAY
+	if _clock < _surplus_at:
+		return
+	_surplus_at = _clock + B.SURPLUS_EVERY
+	var best: Dictionary = {}
+	var best_score := -INF
+	for u in duty:
+		var score := _flat(Vector3(u["veh"].pos.x, 0.0, u["veh"].pos.y), _player_pos()) * 0.001
+		if blocks > 0 and String(u["role"]) == "block":
+			score += 100.0
+		if teams > 0 and bool(u.get("team", false)):
+			score += 50.0
+		if String(u["state"]) == "going":
+			score += 10.0
+		if score > best_score:
+			best_score = score
+			best = u
+	_release_unit(best)
 
 
 func _count_units(role: String) -> int:
 	var n := 0
 	for u in units:
-		if String(u["role"]) == role and not (String(u["state"]) in GONE_STATES):
+		if String(u["role"]) == role and _is_on_duty(u):
 			n += 1
 	return n
 
@@ -699,7 +896,7 @@ func _count_units(role: String) -> int:
 func _count_teams() -> int:
 	var n := 0
 	for u in units:
-		if bool(u.get("team", false)) and String(u["state"]) in ["going", "arrived", "resume"]:
+		if bool(u.get("team", false)) and _is_on_duty(u):
 			n += 1
 	return n
 
@@ -719,10 +916,13 @@ func dispatch_patrol_car(target: Vector3, team := false) -> Dictionary:
 	if traffic == null or not B.CARS_ENABLED:
 		return {}
 	_serial += 1
-	var want_team := _count_teams() < int(B.TEAMS_BY_LEVEL[clampi(level, 0, 5)])
-	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial, "team": team or want_team})
+	var want_team := _count_teams() < int(rule()["teams"])
+	var v: TrafficVeh = traffic.emergency_dispatch("police", target, {"job": _serial, "team": team or want_team, "avoid": _bearings, "avoid_cost": B.DIRECTION_COST})
 	if v == null:
 		return {}
+	_bearings.append((v.pos - Vector2(target.x, target.z)).normalized())
+	if _bearings.size() > 3:
+		_bearings.pop_front()
 	var u := {"role": "patrol", "team": v.model == TrafficBalance.TEAM_MODEL, "veh": v, "state": "going", "t0": _clock, "target": target, "officers": [], "low_since": -1.0}
 	units.append(u)
 	stats["cars_sent"] += 1
@@ -787,6 +987,7 @@ func _drive_home(u: Dictionary) -> void:
 		(u["veh"] as TrafficVeh).door_open = false
 		traffic.emergency_release(u["veh"])
 	u["state"] = "leaving"
+	u["left_t"] = _clock
 
 
 ## Die Beamten dieses Wagens laufen zurück und steigen ein; danach fährt er heim oder (`resume`) dem Gesuchten hinterher. Gibt false
@@ -818,9 +1019,32 @@ func _leave_empty(u: Dictionary) -> void:
 	u["state"] = "empty"
 	u["empty_t"] = _clock
 	(u["veh"] as TrafficVeh).horn = false
+	_drop_marker(u)
+
+
+## Der Wagen steht sofort nicht mehr auf Minikarte und großer Karte (Auftrag 65).
+func _drop_marker(u: Dictionary) -> void:
 	if u.has("marker"):
 		Events.send("marker_remove", {"id": u["marker"]})
 		u.erase("marker")
+
+
+## Steht von den Beamten dieses Wagens noch einer auf den Beinen (oder kann wieder aufstehen)?
+func _has_living_crew(u: Dictionary) -> bool:
+	for o in u["officers"]:
+		if is_instance_valid(o) and not Patrol.is_fallen(o):
+			return true
+	return false
+
+
+## Leere Wagen und Wracks am Einsatzort: Mehr als `EMPTY_MAX` räumt jemand ab, sobald du nicht hinsiehst (die ältesten zuerst).
+func _clear_empties(traffic: Node) -> void:
+	var list := units.filter(func(u: Dictionary) -> bool: return String(u["state"]) == "empty" or u.has("wrecked"))
+	for i in maxi(list.size() - B.EMPTY_MAX, 0):
+		var v: TrafficVeh = list[i]["veh"]
+		if v != null and v.node != null and traffic.sim.vehicles.has(v) and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) > B.EMPTY_FAR \
+				and not bool(traffic.sim.seen_fn.call(v.pos)):
+			traffic.sim.remove_vehicle(v, "abandoned")
 
 
 func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
@@ -907,6 +1131,16 @@ func _unit_gone(u: Dictionary) -> void:
 		(blanket as Node).queue_free()
 
 
+var _tow_at := 0.0
+
+
+## Wer heimfährt und außer Sicht ist, muss nicht erst bis zum Kartenrand: Sonst sammeln sie sich vor Ort.
+func _vanish_home(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
+	if _clock - float(u.get("left_t", _clock)) > B.HOME_UNSEEN and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) > B.HOME_FAR \
+			and not bool(traffic.sim.seen_fn.call(v.pos)):
+		traffic.sim.remove_vehicle(v, "home")
+
+
 func _tick_units(delta: float) -> void:
 	var traffic := _traffic()
 	for u in units.duplicate():
@@ -919,6 +1153,9 @@ func _tick_units(delta: float) -> void:
 			_tick_police_unit(u, v, traffic)
 		else:
 			_tick_crew_unit(u, v, traffic, delta)
+	if traffic != null and _clock >= _tow_at:
+		_tow_at = _clock + 2.0
+		_clear_empties(traffic)
 
 
 func _door_pos(v: TrafficVeh, k := 0) -> Vector3:
@@ -932,6 +1169,15 @@ func _door_pos(v: TrafficVeh, k := 0) -> Vector3:
 func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 	var st := String(u["state"])
 	var role := String(u["role"])
+	if v.state == "wreck" and v.hazard and not u.has("wrecked"):
+		# zerstört: sofort von der Karte, und Ersatz darf kommen
+		u["wrecked"] = true
+		_drop_marker(u)
+		if level > 0 and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) < B.RADIO_RANGE:
+			_add_heat(B.CAR_DOWN_POINTS)
+	if st == "leaving":
+		_vanish_home(u, v, traffic)
+		return
 	_tick_exits(u, v)
 	if st == "boarding" or st == "resume":
 		if role == "block":
@@ -959,6 +1205,9 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 			if role == "block":
 				traffic.emergency_block(v)
 			_unload_officers(u, v)
+	if st == "arrived" and v.crew <= 0 and (u.get("exits", []) as Array).is_empty() and not _has_living_crew(u):
+		_leave_empty(u)                          # alle gefallen: Der Wagen zählt nicht mehr, sonst käme kein Ersatz (Auftrag 65)
+		return
 	if role == "patrol" and B.RAM_ENABLED and (st == "going" or st == "arrived"):
 		_try_ram(u, v)
 	if st == "arrived" and role == "patrol" and u.has("cover_until") and _clock >= float(u["cover_until"]):
@@ -967,14 +1216,15 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 			var cop: Pedestrian = u["officers"][i]
 			if is_instance_valid(cop) and not (_patrol() != null and _patrol().chasing):
 				cop.go_to(_nav_point(_advance_point(i)), Balance.COP_PATROL_SPEED * 2.2)
+	var hot := level > 0 and _clock - _last_seen_t < B.WAVE_SEEN      # solange sie dich sehen, fährt niemand ab, nur um ersetzt zu werden
 	if st == "arrived":
 		if role == "block":
 			traffic.keep_block(v)
-			if _clock - float(u["arr_t"]) > B.BLOCK_STAY:
+			if not hot and _clock - float(u["arr_t"]) > B.BLOCK_STAY:
 				_release_unit(u)
-		elif _clock - float(u["arr_t"]) > B.CAR_STAY:
+		elif not hot and _clock - float(u["arr_t"]) > B.CAR_STAY:
 			_release_unit(u)
-		elif level > 0 and _clock - float(u["arr_t"]) > B.RESUME_AFTER and (u.get("exits", []) as Array).is_empty() \
+		elif level > 0 and _clock - float(u["arr_t"]) > B.RESUME_AFTER and ((u.get("exits", []) as Array).is_empty() or u.has("full")) \
 				and _flat(Vector3(v.pos.x, 0.0, v.pos.y), last_known) > B.RESUME_DISTANCE \
 				and _flat(Vector3(v.pos.x, 0.0, v.pos.y), _player_pos()) > B.RESUME_DISTANCE:
 			_begin_boarding(u, true)
@@ -1077,26 +1327,31 @@ func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
 	for e in pending:
 		if _clock < float(e["at"]):
 			rest.append(e)
+		elif not _step_out(u, v, int(e["k"])):
+			e["at"] = _clock + 1.0               # kein Platz mehr auf der Straße: Er bleibt sitzen und rückt nach, sobald einer fehlt (Auftrag 65)
+			u["full"] = true
+			rest.append(e)
 		else:
-			_step_out(u, v, int(e["k"]))
+			u.erase("full")
 	u["exits"] = rest
 
 
-func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
+## Der Beamte `k` steigt aus. Gibt false zurück, wenn er warten muss (genug Beamte draußen, Einsatzzug noch nicht nachgebaut).
+func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> bool:
 	var patrol := _patrol()
 	if patrol == null or not patrol.enabled:
-		return
+		return true
 	if v.crew <= 0:
-		return
+		return true
 	var seat := Vector3(v.pos.x, 0.0, v.pos.y)
 	var team := bool(u.get("team", false))
 	if team:
 		seat = _slide_door(v)
 	if team and patrol.reserve.stock("einsatzzug") == 0:
-		return                                   # der zweite Einsatzzug bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel)
-	var o := patrol.add_officer_at(seat, String(u["role"]) == "block", B.TEAM_LIMIT if team else B.OFFICERS_MAX, "einsatzzug" if team else "beamter")
+		return false                             # der zweite Einsatzzug bleibt im Wagen, solange der erste draußen ist (kein Neubau im Spiel)
+	var o := patrol.add_officer_at(seat, String(u["role"]) == "block", mini(int(rule()["officers"]), B.TEAM_LIMIT if team else B.OFFICERS_MAX), "einsatzzug" if team else "beamter")
 	if o == null:
-		return
+		return false
 	v.crew -= 1
 	u["officers"].append(o)
 	stats["officers_out"] += 1
@@ -1104,9 +1359,9 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
 		if u.has("line_until"):
 			o.set_meta("line", _line_point(u, v, k))
 			o.go_to(o.get_meta("line"), 2.6)
-		return
+		return true
 	if patrol.chasing:
-		return                                   # die Jagd übernimmt (add_officer_at setzt den Weg)
+		return true                              # die Jagd übernimmt (add_officer_at setzt den Weg)
 	var goal := _door_pos(v, k)
 	if String(u["role"]) == "patrol" and B.COVER_ENABLED and level >= B.COVER_FROM_LEVEL:
 		var cp := cover_point(seat, v, k)
@@ -1114,6 +1369,7 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> void:
 			goal = cp
 			u["cover_until"] = _clock + B.COVER_HOLD
 	o.go_to(_nav_point(goal), B.EXIT_WALK)
+	return true
 
 
 ## Vor der Schiebetür des Mannschaftswagens (rechte Seite).
@@ -1273,6 +1529,9 @@ func _tick_incidents() -> void:
 	for inc in incidents.duplicate():
 		var target: Variant = inc["target"]
 		if not is_instance_valid(target):
+			var left: Variant = inc.get("blanket")          # die Decke eines weggeräumten Toten blieb sonst liegen (Auftrag 65)
+			if left != null and is_instance_valid(left):
+				(left as Node).queue_free()
 			incidents.erase(inc)
 			continue
 		var st := String(inc["state"])
@@ -1288,6 +1547,10 @@ func _tick_incidents() -> void:
 				continue
 			if _count_crew_units(kind) >= (B.EMS_MAX if kind == "ems" else B.FIRE_TRUCKS_MAX):
 				continue
+			if _rescue_near() >= B.EMS_MAX:
+				continue                         # die vorigen sind noch nicht weg (vorher standen im Dauerkampf bis zu elf da)
+			if level > 0 and level <= 3 and _rescue_out() >= 1:
+				continue                         # während einer kleinen Fahndung nur ein Wagen auf einmal (Auftrag 65)
 			_send_crew_unit(inc, kind, traffic)
 		elif st == "covered":
 			_tick_covered(inc)
@@ -1365,6 +1628,9 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 				_crew_home(u)
 				traffic.emergency_release(v)
 				u["state"] = "leaving"
+				u["left_t"] = _clock
+		"leaving":
+			_vanish_home(u, v, traffic)
 
 
 func _crew_return(u: Dictionary) -> void:
@@ -1521,10 +1787,11 @@ func _police_points() -> Array:
 	var patrol := _patrol()
 	if patrol != null:
 		for o in patrol.all_cops():
-			out.append(o.global_position)
+			if patrol._active(o):
+				out.append(o.global_position)
 	for u in units:
 		var v: TrafficVeh = u["veh"]
-		if v != null and String(u["role"]) in ["patrol", "block"]:
+		if v != null and _is_on_duty(u):
 			out.append(Vector3(v.pos.x, 0.0, v.pos.y))
 	return out
 
@@ -1535,7 +1802,7 @@ func _on_cheats_collect(d: Dictionary) -> void:
 	var add: Callable = d.get("add", Callable())
 	if not add.is_valid() or not enabled:
 		return
-	for n in [0, 1, 3, 5]:
+	for n in range(0, 6):
 		var lv: int = n
 		add.call("Fahndung", "Fahndung %d" % lv, func() -> String:
 			set_level(lv)
@@ -1609,7 +1876,11 @@ func _load(d: Dictionary) -> void:
 	for k in stats:
 		stats[k] = int(st.get(k, stats[k]))
 	heat = clampf(float(d.get("heat", 0.0)), 0.0, B.HEAT_MAX)
-	level = level_for(heat)
+	level = level_for(heat)                  # alte Stände kennen nur den Wert: Sterne und Lagestufe folgen daraus
+	stage = stage_for(heat)
+	_wave_left = int(rule()["cars"])
+	_wave_at = -1.0
+	_next_car_at = _clock + B.FIRST_CAR_DELAY
 	_last_seen_t = _clock
 
 
@@ -1618,6 +1889,13 @@ func _reset() -> void:
 		ride_stop.stop()
 	heat = 0.0
 	level = 0
+	stage = 0
+	_wave_left = 0
+	_wave_at = -1.0
+	_known_cases.clear()
+	_counted_at.clear()
+	_robbery_t = -99.0
+	_bearings.clear()
 	description = {}
 	witnesses.clear()
 	for u in units.duplicate():

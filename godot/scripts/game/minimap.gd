@@ -71,7 +71,7 @@ func update_view(force := false) -> void:
 	var yaw: float = sys.player_yaw()
 	var k := get_viewport().get_screen_transform().get_scale().x if is_inside_tree() else 1.0
 	var px := Vector2i((size * maxf(k, 0.5)).ceil())
-	var busy := wanted > 0 or not get_tree().get_nodes_in_group("officers").is_empty()
+	var busy := wanted > 0 or not shown_officers(get_tree()).is_empty()
 	var key := "%s%.1f %.1f %.3f %.1f %s %d %d" % ["u" if WorldDepth.is_below(p) else "", p.x, p.z, yaw, view_meters, px, nav.line.size() if nav != null else 0, int(_t * 12.0) if busy else int(_t * 2.0)]
 	if key == _last and not force:
 		return
@@ -130,8 +130,7 @@ func _draw() -> void:
 	var np: Vector2 = place(north, center)["pos"]
 	# Polizei: Kegel unter den Symbolen
 	var cops: Array = []
-	for o in get_tree().get_nodes_in_group("officers"):
-		var n := o as Node3D
+	for n: Node3D in shown_officers(get_tree()):
 		var v := MapMath.to_view(n.global_position, player, yaw, ppm, center)
 		var at := place(v, center)
 		if at["inside"] or wanted > 0:
@@ -168,6 +167,16 @@ func _draw() -> void:
 				Color(UiStyle.INK, 0.82))
 		UiStyle.draw_text(self, Vector2(size.x - 14, size.y - 7), MapMath.distance_text(nav.distance), 19, nav.color().lightened(0.25), UiStyle.F.NUM, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_frame()
+
+
+## Beamte, die auf eine Karte gehören: Tote, Bewusstlose und Schwerverletzte verschwinden im selben Augenblick (Auftrag 65).
+static func shown_officers(tree: SceneTree) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for o in tree.get_nodes_in_group("officers"):
+		var p := o as Pedestrian
+		if p == null or (p.visible and not Patrol.is_fallen(p)):
+			out.append(o as Node3D)
+	return out
 
 
 func _dot(p: Vector2, c: Color) -> void:
