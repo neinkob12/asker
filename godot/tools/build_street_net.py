@@ -133,7 +133,8 @@ def main():
     strip = free.intersection(ways.buffer(MARGIN + 0.25, join_style="mitre")).difference(walk)
     strip = strip.buffer(-0.12, join_style="mitre").buffer(0.17, join_style="mitre").intersection(free.union(walk))
     rest = unary_union([p for p in polys(strip) if p.area > 0.5]).union(walk)
-    found = crossings(lines, ways, walk, free, rails)
+    found = crossings(lines, ways, walk, free, rails, STRtree(
+        [Point(p["x"], p["y"]) for p in placement["props"] if p["model"] not in ("manhole", "drain")]))
     cross = unary_union([LineString([c["a"], c["b"]]).buffer(CROSS_HALF, cap_style="flat") for c in found])
     # Bahnsteige (Auftrag 63): Plattform, Rampen und Stufen gehören zu den Übergängen (Ebene 2): Wer ein Ziel hat, verfolgt oder flieht,
     # kommt hinauf, geschlendert wird dort nicht. Verbunden sind sie nur an den Rampenfüßen und Stufen, nie über die Kante.
@@ -219,7 +220,7 @@ def walk_union(triangles):
     return unary_union([shapely.set_precision(t, 0.001) for t in tris]).buffer(0.01, join_style="mitre").buffer(-0.01, join_style="mitre")
 
 
-def crossings(lines, ways, walk, free, rails):
+def crossings(lines, ways, walk, free, rails, things):
     """Übergänge: wo ein Fußweg der Karte Fahrbahn oder Gleise quert; dazu gerade hinüber, wo sonst weit und breit keiner ist."""
     out = []
     # Kein Übergang auf eine winzige Insel (Streifen neben einem Bahnsteig): wer dort ankommt, käme nicht weiter
@@ -234,7 +235,11 @@ def crossings(lines, ways, walk, free, rails):
     shapely.prepare(room)
     carriage = unary_union([ln.buffer(r["width"] / 2 - 0.2, cap_style="flat") for r, ln in lines if r["class"] in bw.VEHICLE_CLASSES])
 
-    def add(ax, ay, dx, dy, half):
+    def clear(a, b):
+        """Steht nichts im Weg, auch kein Poller, der im Netz kein Loch hat?"""
+        return not len(things.query(LineString([a, b]).buffer(0.75), predicate="intersects"))
+
+    def add(ax, ay, dx, dy, half, strict=False):
         """Gerade durch (ax, ay) in Richtung (dx, dy): das Stück zwischen den beiden nächsten Gehwegen."""
         def reach(ex, ey):
             ends = []
@@ -249,13 +254,16 @@ def crossings(lines, ways, walk, free, rails):
         # Schräge Fußwege: lieber auf dem kürzesten Weg hinüber
         for k in range(18):
             other = reach(math.cos(math.pi * k / 18), math.sin(math.pi * k / 18))
-            if other and room.contains(LineString(other)) and (best is None or math.dist(*other) < 0.75 * math.dist(*best)):
+            if other and room.contains(LineString(other)) and (best is None or not clear(*best) or math.dist(*other) < 0.75 * math.dist(*best)) \
+                    and (clear(*other) or best is None):
                 best = other
         if best is None:
             return False
         a, b = best
         seg = LineString([a, b])
         if not CROSS_MIN < seg.length < CROSS_MAX or not room.contains(seg):
+            return False
+        if strict and not clear(a, b):
             return False
         mid = seg.interpolate(0.5, normalized=True)
         if seg.length > ROAD_MAX and not seg.intersects(rails):
@@ -285,7 +293,7 @@ def crossings(lines, ways, walk, free, rails):
             p, q = ln.interpolate(s), ln.interpolate(s + 0.5)
             if all(p.distance(o["seg"]) > FILL_EVERY for o in out):
                 d = math.hypot(q.x - p.x, q.y - p.y) or 1.0
-                add(p.x, p.y, -(q.y - p.y) / d, (q.x - p.x) / d, 18.0)
+                add(p.x, p.y, -(q.y - p.y) / d, (q.x - p.x) / d, 18.0, True)
             s += 3.0
     return out
 

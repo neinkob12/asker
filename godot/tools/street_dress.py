@@ -23,6 +23,12 @@ from shapely.strtree import STRtree
 DRIVE = ("primary", "secondary", "tertiary", "residential", "living_street")
 PLAZA = (-16.2, -30.0)          # hier und in der Severinstraße ist alles schon gesetzt
 PLAZA_R = 78.0
+ROUND = (3.0, -92.0)            # der Kreisel daneben: Wer dort neuen Möbeln ausweicht, gerät an die Bordsteinkante und wird angefahren
+ROUND_R = 62.0
+
+
+def at_plaza(x, y):
+    return math.hypot(x - PLAZA[0], y - PLAZA[1]) < PLAZA_R or math.hypot(x - ROUND[0], y - ROUND[1]) < ROUND_R
 
 # Stück je 100 m Straße (beide Seiten zusammen)
 PROFILES = {
@@ -258,7 +264,7 @@ def dress(placement, data, walkable, zones, roadside, houses, sides_of):
             step, off, reach = (0.95, 1.05, 0.95) if across else (2.0, 0.5, 0.4)
             m = n if across else 2
             pts = [edge(r, line, s + k * step, side, off) for k in range(m)] if s + m * step < line.length - 3 else [None]
-            if any(p is None for p in pts):
+            if any(p is None or at_plaza(p[0], p[1]) for p in pts):
                 continue
             if any(math.hypot(p[0] - q[0], p[1] - q[1]) < 0.88 for i, p in enumerate(pts) for q in pts[:i]):
                 continue                                  # in einer Kurve rücken sie zu eng zusammen
@@ -300,7 +306,7 @@ def dress(placement, data, walkable, zones, roadside, houses, sides_of):
                             break
                         at -= line.length
                     x, y, _, _ = frame(line, at)
-                    if math.hypot(x - PLAZA[0], y - PLAZA[1]) < PLAZA_R or at < 4 or at > line.length - 4:
+                    if at_plaza(x, y) or at < 4 or at > line.length - 4:
                         continue
                     if make(r, line, at, rng.choice((1, -1)), rng):
                         break
@@ -325,7 +331,7 @@ def _signs(net, streets, edge, spots, put, sides_of, bays):
                 step = 1.0 if side > 0 else -1.0
                 for k in range(8):
                     e = edge(r, line, s + step * k, side, 0.38)
-                    if e and spots.ok(e[0], e[1], 0.12, 0.3, 1.2):
+                    if e and not at_plaza(e[0], e[1]) and spots.ok(e[0], e[1], 0.12, 0.3, 1.2):
                         parked = parked or len(bays.query(Point(e[0], e[1]).buffer(26.0), predicate="intersects")) > 0
                         drive = 1.0 if r.get("oneway") else side        # so fährt man auf dieser Seite, das Schild schaut entgegen
                         ux, uy = e[2] * side, e[3] * side
@@ -341,7 +347,7 @@ def _signs(net, streets, edge, spots, put, sides_of, bays):
                     continue
                 for k in range(8):
                     e = edge(r, line, end - d * (5.0 + k), d, 0.38)
-                    if e and spots.ok(e[0], e[1], 0.12, 0.3, 1.2):
+                    if e and not at_plaza(e[0], e[1]) and spots.ok(e[0], e[1], 0.12, 0.3, 1.2):
                         put("sign_triangle", e[0], e[1], math.atan2(-e[3], -e[2]))
                         break
 
@@ -357,7 +363,7 @@ def _corners(net, spots, put, counts):
     for key in sorted(seen):
         roads = seen[key]
         prof = [profile(r) for r, _ in roads if profile(r)]
-        if len(roads) < 3 or not prof or math.hypot(key[0] - PLAZA[0], key[1] - PLAZA[1]) < PLAZA_R:
+        if len(roads) < 3 or not prof or at_plaza(*key):
             continue
         rng = seed_of("ecke", *key)
         share = max(PROFILES[p]["ecke"] for p in prof)

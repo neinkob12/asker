@@ -74,6 +74,12 @@ def main():
     check(count.get("bollard", 0) <= BOLLARDS_MAX, f"{count.get('bollard', 0)} Poller, höchstens {BOLLARDS_MAX}")
     sacks = sum(1 for i in pl["shopfront"]["items"] if pl["shopfront"]["kinds"][i[0]] == "trashbags")
     check(sacks <= 90, f"{sacks} Müllhaufen an Hauswänden, höchstens 90")
+    # Übergänge (Spielachsen: z = -y) bleiben frei; einer war schon vorher von einem Eimer verstellt
+    crossings = json.loads((ms.DATA / "crossings.json").read_text(encoding="utf-8"))["crossings"]
+    ptree = STRtree([Point(p["x"], p["y"]) for p in props])
+    shut = [(round(a), round(-b)) for a, b, c, d, *_ in crossings if len(ptree.query(LineString([(a, -b), (c, -d)]).buffer(0.75, cap_style="flat"), predicate="intersects"))]
+    check(len(shut) <= 3, f"{len(shut)} Übergänge verstellt: {shut[:8]}")
+    check(len(crossings) >= 200, f"nur {len(crossings)} Übergänge")
     print(f"check_streets: {good + bad} Prüfungen, {bad} Fehler")
     return 1 if bad else 0
 
