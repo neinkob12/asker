@@ -985,7 +985,7 @@ def paprika(p, l, at=(0, 0, 0), turn=None, a="#c4201a"):
 def zwiebel(p, l, at=(0, 0, 0), turn=None):
     pr = [(0, 0.002), (0.012, 0), (0.030, 0.014), (0.035, 0.030), (0.029, 0.046), (0.012, 0.058), (0.005, 0.070), (0.006, 0.078), (0, 0.076)]
     if l < 2:
-        pr = [(0, 0), (0.030, 0.012), (0.035, 0.030), (0.012, 0.058), (0, 0.074)]
+        pr = [(0, 0), (0.027, 0.008), (0.036, 0.028), (0.028, 0.047), (0.008, 0.056), (0.005, 0.070), (0, 0.071)]
     round_body(p, "lack", pr, {2: 18, 1: 9, 0: 7}[l], "#b8772e", 0, 0, 0.03, at, turn, lambda h, w: mix(mix("#a8641f", "#d69a48", 0.5 + 0.5 * math.sin(9 * w)), "#e6c184", 0.6 * max(0, h - 0.6)))
 
 
@@ -1121,7 +1121,10 @@ def chips(p, l, cell):
 
 
 def riegel(p, l, cell):
-    pillow(p, cell, 0.125, 0.04, 0.019, 6 if l == 2 else 2, 5 if l == 2 else 3, seam=0.004, back=l == 2, at=(0, 0.0095, 0.02), turn=rot(0, -90))
+    if l == 2:
+        pillow(p, cell, 0.125, 0.04, 0.019, 6, 5, seam=0.004, at=(0, 0.0095, 0.02), turn=rot(0, -90))
+    else:
+        pillow(p, cell, 0.125, 0.04, 0.018, 2, 4, seam=0.004, at=(0, 0.0095, 0.02), turn=rot(0, -90))
 
 
 @functools.lru_cache(maxsize=None)
@@ -1129,6 +1132,11 @@ def item(name, lvl):
     p = Shop(name, ao=0.1)
     p.wear = 0.0
     GOODS[name](p, lvl)
+    low = min(it[0][:, 1].min() for v in p.parts.values() for it in v)
+    if lvl and abs(low) > 0.0004:                                   # steht genau auf y = 0
+        for v in p.parts.values():
+            for it in v:
+                it[0][:, 1] -= low
     return p
 
 
@@ -1168,7 +1176,7 @@ def _upper(q, y):
     return out
 
 
-def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten"):
+def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten", lvl=1):
     p = Shop(name, ao=0.15)
     p.wear = 0.67
     w, h, d = 0.40, 0.225, 0.30
@@ -1185,7 +1193,7 @@ def kasten(name, goods, color="#8e2a26", gaps=(), label="w_kasten"):
     for x in range(5):
         for z in range(4):
             if (x, z) not in gaps:
-                q = _upper(item(goods[(x * 3 + z) % len(goods)], 1), 0.15)
+                q = _upper(item(goods[(x * 3 + z) % len(goods)], lvl), 0.15)
                 p.include(q, (-0.182 + 0.364 * (x + 0.5) / 5, 0.016, -0.132 + 0.264 * (z + 0.5) / 4), rot(float(rng.uniform(0, 360))))
     p.solid((0, 0.14, 0), (w, 0.28, d))
     return p
@@ -1303,7 +1311,7 @@ def reihe_riegel():
         p.label("w_" + cell, (x, 0.076, -0.0825), (0.120, 0.037))
         for z in range(4):
             for y in range(2 if (k, z) != (1, 3) else 1):
-                p.include(item(cell, 1), (x + float(rng.uniform(-0.002, 0.002)), 0.006 + y * 0.018, -0.060 + z * 0.040), rot(float(rng.uniform(-3, 3))))
+                p.include(item(cell, 1), (x + float(rng.uniform(-0.002, 0.002)), 0.006 + y * 0.0175, -0.060 + z * 0.040), rot(float(rng.uniform(-3, 3))))
     return p
 
 
