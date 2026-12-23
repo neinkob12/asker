@@ -9,6 +9,7 @@ render_mode cull_back;
 
 uniform float lift = 0.0;                                   // Eigenhelligkeit in der Hand: nachts bleibt der Gegenstand lesbar
 uniform vec4 faerbung : source_color = vec4(1.0);           // Glas der einfachen Flasche (weiße Ecken auf dem Feld Gummi), Ware im Tütchen
+uniform float daempfen = 1.0;                               // dunkler für helle Dinge ganz dicht am Auge (Papier des Joints)
 uniform float mal = 1.0;                                    // Kachelung
 
 void fragment() {
@@ -24,6 +25,7 @@ void fragment() {
 	if (ware || (feld == G_GUMMI && COLOR.r > 0.99)) {
 		c *= faerbung.rgb;
 	}
+	c *= daempfen;
 	float metall = feld == G_STAHL || feld == G_KLINGE ? 1.0 : (feld == G_KRONKORKEN || feld == G_DOSE ? 0.35 : 0.0);
 	if (probe_guete == 0) {
 		ALBEDO = c * zu;

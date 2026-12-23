@@ -427,6 +427,7 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 func take_damage(amount: float, from_pos: Vector3) -> void:
 	if GameState.down or invuln_left > 0.0:
 		return
+	hands.stop_smoke()                       # Auftrag 66: Ein Treffer schlägt ihm den Joint aus der Hand
 	var a := amount
 	if blocking or load_guard > 0.0:
 		var to_att := from_pos - global_position

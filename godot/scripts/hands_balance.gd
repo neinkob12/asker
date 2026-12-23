@@ -249,9 +249,12 @@ const GRIPS := {
 	"cash": {"ix": Vector3(0, 1, 0), "iy": Vector3(0, 0, -1), "palm": Vector3(-0.067, -0.012, -0.157), "at": Vector3(0, 0, 0),
 		"fingers": [{"fixed": true, "from": Vector3(40, 60, 35)}, {"fixed": true, "from": Vector3(55, 70, 40)}, {"fixed": true, "from": Vector3(65, 80, 45)}, {"fixed": true, "from": Vector3(70, 85, 50)}],
 		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0, -0.056, 0.0056), "bend": Vector2(8, 14), "yaw": Vector2(0, 0), "on_fingers": false}},
-	"joint": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, 1), "palm": Vector3(-0.03, 0.02, -0.152), "at": Vector3(0, 0, 0),
+	"joint": {"ix": Vector3(1, 0, 0), "iy": Vector3(0, 0, 1), "palm": Vector3(-0.035, 0.02, -0.152), "at": Vector3(0, 0, 0.016),
 		"fingers": [{"fixed": true, "from": Vector3(12, 18, 10)}, {"fixed": true, "from": Vector3(14, 20, 12)}, {"fixed": true, "from": Vector3(60, 75, 45)}, {"fixed": true, "from": Vector3(65, 80, 50)}],
 		"thumb": {"base": Vector3(30, -5, 0), "fixed": true, "from": Vector3(30, 20, 25)}},
+	# Feuerzeug in der linken Faust, Daumen oben am Rad (Auftrag 66)
+	"lighter": {"hand": 0, "axis": Vector3(0, -1, 0), "side": Vector3(-1, 0, 0), "lean": 15.0, "palm": Vector3(0.04, -0.035, -0.1), "at": Vector3(0, 0.004, 0),
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.002, 0.041, 0.004), "bend": Vector2(10, 25), "yaw": Vector2(0, 0)}},
 }
 
 ## Requisiten im Bild, vom Gegenstand aus gedacht: Ort `p` im Kamerabild (m) und Winkel `a` (Nicken, Gieren, Rollen, Grad).

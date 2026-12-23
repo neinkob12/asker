@@ -85,3 +85,8 @@ steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt 
 
 **Prüfungen ohne Fehler:** `check_knife`, `check_hands` und `check_ego` in beiden Bewegungsstilen, `check_arms`, `check_arms_all`, `check_arms_edge`, `check_actions`, `check_crime`, `check_gore`, `check_body_hits`, `check_items`, `check_melee_feel`, `check_melee_game`,
 `check_gunfeel`, `check_systems`, `check_together`, `load_all`. Mit den Vorschlägen meldet `check_hands` bei `natur` drei Fehler (falsch herum liegende Dreiecke, zu viele Dreiecke je Hand) und bei `kante` einen; `glatt` ist fehlerfrei.
+
+**Fertig: Joint rauchen** (Nachtrag, Rückmeldung *„Die Animation vom Joint rauchen ist noch schlecht und muss auch überarbeitet werden.“*). Beide Hände, Feuerzeug mit Funken und Flamme, drei Züge mit auflodernder Glut, Ausatmen, Asche, Wegschnippen; der Joint wird
+kürzer. Im Stehen 7,35 s, am Boden 3,4 s mit einem Zug. Gehen geht dabei, Waffe, Schlag, Deckung oder Treffer brechen ab. Die Heilung ist zusammen gleich groß und kommt Zug für Zug. Leichter Rausch im Bild, im Pausenmenü abschaltbar. Die Kippe (U) nutzt denselben Ablauf.
+Freie Aufnahmen: Aus der Ego-Sicht fand sich nichts unter CC0 oder CC BY, die Bewegung ist selbst gebaut. **Passanten sind unverändert**, sie rauchen schon mit eigenen Haltungen, Glut und Wölkchen.
+**Gesehen:** Bildfolgen ohne die Stadt, Tag und Nacht, im Stehen und mit dem Ablauf für den Boden (dort aber mit aufrechter Kamera). **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate, Rausch im Bild.

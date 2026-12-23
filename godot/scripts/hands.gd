@@ -69,6 +69,8 @@ var bob := 0.0
 var prop_cash: Node3D
 var prop_goods: Node3D
 var prop_joint: Node3D
+var prop_lighter: Node3D             # Feuerzeug in der linken Hand (Auftrag 66)
+var joint_body: Node3D               # Papier und Glut: Ursprung am Mundstück, wird beim Rauchen kürzer
 var prop_phone: Node3D
 var joint_glow: MeshInstance3D
 var punched_at := 0.0        # Zeit des Treffers im Schlag (0..1), für den Spieler
@@ -152,6 +154,7 @@ var _cam_v := Vector3.ZERO
 var _cam_shock := Vector3.ZERO
 var _cam_shock_v := Vector3.ZERO
 var stab := HandStab.new(self)       # Auftrag 66: Stechen und Werfen mit dem Messer
+var smoke := HandSmoke.new(self)     # Auftrag 66: Joint oder Kippe rauchen
 var _cam_follow := Vector3.ZERO
 var _cam_p := Vector3.ZERO
 var _cam_pv := Vector3.ZERO
@@ -179,6 +182,9 @@ var _look_rate := Vector2.ZERO       # Drehrate der Kamera (rad/s: Nicken, Giere
 
 func _ready() -> void:
 	add_to_group(ItemLook.GROUP)
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			stop_smoke())                  # Auto, Bahnsitz …: Hände weg, Joint weg
 	_rng.seed = HandsBalance.SHELL_SEED
 	_vary_rng.randomize()                  # nur Bild: kein Schlag gleicht dem letzten
 	HandStyle.from_args()
@@ -257,7 +263,7 @@ func warm_grips() -> void:
 	_wp = keep_wp
 	_marks = keep_marks
 	for key in prop_shapes.keys():
-		_grip_of(String(key), 1)
+		_grip_of(String(key), int(grip_data(String(key)).get("hand", 1)))
 	GripStore.save()
 
 
@@ -335,6 +341,13 @@ func _fade(m: ShaderMaterial) -> void:
 	if HandsBalance.NEAR_FADE:
 		m.set_shader_parameter("fade_near", HandsBalance.FADE_NEAR)
 		m.set_shader_parameter("fade_far", HandsBalance.FADE_FAR)
+
+
+## Beim Rauchen ist die Hand am Mund: Dort soll sie zu sehen sein und nicht ausdünnen (nur Haut, der Ärmel bleibt beim Alten).
+func show_close(on: bool) -> void:
+	if _skin_material != null and HandsBalance.NEAR_FADE:
+		_skin_material.set_shader_parameter("fade_near", 0.06 if on else HandsBalance.FADE_NEAR)
+		_skin_material.set_shader_parameter("fade_far", 0.066 if on else HandsBalance.FADE_FAR)
 
 
 func _skin_mat() -> ShaderMaterial:
@@ -478,7 +491,6 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 	if side == 1:
 		# Requisiten der rechten Hand: Geldscheine, Tütchen, Joint, Handy; dazu der Halter für die Waffe. Jedes Requisit liegt so in
 		# der Hand, wie sein Griff es sagt (`HandsBalance.GRIPS`), und merkt sich seine Formen für den Griff-Rechner.
-		prop_shapes.clear()
 		# Geldscheine: gefaltetes Bündel, hochkant (X quer, Y hoch, Z dick), eine Banderole
 		prop_cash = _prop("cash")
 		_box(prop_cash, Vector3(0.066, 0.124, 0.011), Vector3.ZERO, Color(0.42, 0.55, 0.38))
@@ -498,14 +510,21 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		arm.add_child(prop_goods)
 		# Joint: Länge entlang Z, das Mundstück bei +Z, die Glut bei −Z
 		prop_joint = _prop("joint")
-		var paper := _cyl(prop_joint, 0.0052, 0.0072, 0.092, Vector3.ZERO, Color(0.92, 0.9, 0.84), 6)
+		joint_body = Node3D.new()
+		joint_body.position.z = HandSmoke.HALF
+		prop_joint.add_child(joint_body)
+		var paper := _cyl(joint_body, 0.0052, 0.0072, 0.092, Vector3(0, 0, -HandSmoke.HALF), Color(0.92, 0.9, 0.84), 6)
 		if ItemLook.on:
 			paper.rotation = Vector3.ZERO
 			ItemLook.dress(paper, "joint", true)
-		joint_glow = _cyl(prop_joint, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05), Color(1.0, 0.5, 0.15), 6)
+			var pm := (paper.material_override as ShaderMaterial).duplicate() as ShaderMaterial      # so nah am Auge wäre das helle Papier überstrahlt
+			pm.set_shader_parameter("lift", 0.03)
+			pm.set_shader_parameter("daempfen", 0.5)
+			paper.material_override = pm
+		joint_glow = _cyl(joint_body, 0.0076, 0.0076, 0.012, Vector3(0, 0, -0.05 - HandSmoke.HALF), Color(1.0, 0.5, 0.15), 6)
 		if ItemLook.on:                              # Glut an der Spitze statt eines Rings davor
-			joint_glow.position.z = -0.0425
-			joint_glow.scale = Vector3(0.93, 0.6, 0.93)
+			joint_glow.position.z = -0.0425 - HandSmoke.HALF
+			joint_glow.scale = Vector3(1.03, 1.0, 1.03)
 		prop_shapes["joint"] = [{"k": "rod", "a": Vector3(0, 0, -0.054), "b": Vector3(0, 0, 0.046), "ra": 0.0072, "rb": 0.0052}]
 		arm.add_child(prop_joint)
 		if HandsBalance.SHOW_PHONE:
@@ -514,7 +533,23 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		weapon_mount = Node3D.new()
 		weapon_mount.name = "WeaponMount"
 		arm.add_child(weapon_mount)
+	else:
+		prop_shapes.clear()                      # die Linke wird zuerst gebaut
+		prop_lighter = _build_lighter()
+		arm.add_child(prop_lighter)
 	return arm
+
+
+## Feuerzeug (Auftrag 66): Körper, Metallkappe, Rad und Drücker; oben ist +Y, dort steht die Flamme.
+func _build_lighter() -> Node3D:
+	var n := _prop("lighter")
+	_box(n, Vector3(0.023, 0.058, 0.011), Vector3.ZERO, Color(0.12, 0.42, 0.43))
+	_box(n, Vector3(0.021, 0.011, 0.0112), Vector3(0, 0.0345, 0), Color(0.72, 0.72, 0.74))
+	var wheel := _cyl(n, 0.0042, 0.0042, 0.007, Vector3(0.0, 0.0405, 0.003), Color(0.34, 0.34, 0.36), 8)
+	wheel.rotation = Vector3(0, 0, PI * 0.5)
+	_box(n, Vector3(0.009, 0.004, 0.0085), Vector3(-0.0085, 0.0395, 0.001), Color(0.75, 0.2, 0.13))
+	prop_shapes["lighter"] = [{"k": "box", "xf": Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0)), "h": Vector3(0.0115, 0.034, 0.0056)}]
+	return n
 
 
 ## Leerer Knoten für ein Requisit der rechten Hand, schon an seinem Platz in der Hand (aus dem Griff gleichen Namens).
@@ -818,6 +853,7 @@ func grip_shapes(key: String, side: int) -> Array:
 ## Alles, was die rechte Hand sonst noch hält, weglegen (Handy, Joint, Ware, Geld): Wer etwas Neues in die Hand nimmt, lässt das
 ## Alte nicht sichtbar zurück (sonst blieb z. B. der Joint nach dem Ziehen einer Waffe für immer im Bild).
 func _clear_props() -> void:
+	smoke.stop()
 	phone_hold = false
 	phone_left = 0.0
 	handover_left = 0.0
@@ -835,6 +871,7 @@ func _clear_props() -> void:
 ## macht einen schweren Schlag wuchtiger, `depth` ist die Tiefe des Ziels vor der Kamera (m, 0 = aus den Daten). Gibt die Dauer
 ## zurück (0 = geht gerade nicht). Das Signal `strike_contact` kommt genau im Trefferbild.
 func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
+	stop_smoke()                          # wer zuschlägt, lässt den Joint fallen
 	if mode == Mode.PHONE:
 		stop_phone()                      # wer zuschlägt, steckt das Handy weg
 	if motion != null:
@@ -1302,6 +1339,27 @@ func start_joint(duration: float) -> void:
 		motion.daily.start("joint", duration)
 
 
+## Rauchen mit allem Drum und Dran (Auftrag 66): `which` "stand" oder "down" (am Boden, kürzer), `haze` mit Wirkung im Bild. Gibt die Dauer
+## zurück (0 = geht nicht). Die Hände gelten dabei als frei (`is_busy` ist falsch): Alles andere bricht es ab.
+func start_smoke(which := "stand", haze := true) -> float:
+	if arms.size() < 2 or prop_joint == null or prop_lighter == null:
+		return 0.0
+	_clear_props()
+	punch_t = -1.0
+	mode = Mode.JOINT
+	joint_left = smoke.start(which, haze)
+	return joint_left
+
+
+func stop_smoke() -> void:
+	if not smoke.active():
+		return
+	smoke.stop()
+	joint_left = 0.0
+	if mode == Mode.JOINT:
+		mode = Mode.REST
+
+
 ## Handy in die offene Hand nehmen (nur ohne Waffe). `duration` 0 = bleibt, bis `stop_phone` kommt. Gibt zurück, ob es geklappt hat.
 func start_phone(duration := 0.0) -> bool:
 	if not HandsBalance.SHOW_PHONE or prop_phone == null or gun_drawn or _holstering or is_busy():
@@ -1336,6 +1394,7 @@ func stop_phone() -> void:
 func start_carry(key: String, node: Node3D, raw: Array, grips: Dictionary, held := {}, frame := Callable()) -> bool:
 	if arms.size() < 2 or is_busy():
 		return false
+	stop_smoke()
 	stop_carry()
 	carry_key = key
 	carry_two = grips.has("l")
@@ -1389,6 +1448,7 @@ func stop_carry() -> void:
 func pin(i: int, pose: Dictionary, w: float, leaving := false) -> void:
 	if arms.size() < 2:
 		return
+	stop_smoke()
 	if pins[i] == null:
 		pins[i] = {"from": {"p": cur_p[i], "r": cur_r[i], "j": (cur_j[i] as PackedFloat32Array).duplicate(), "e": cur_e[i], "el": cur_el[i], "ik": cur_ik[i]}}
 		punch_t = -1.0
@@ -1556,7 +1616,7 @@ func _set_fist(id: String) -> void:
 
 
 func is_busy() -> bool:
-	return mode == Mode.HANDOVER or mode == Mode.JOINT or mode == Mode.PHONE
+	return mode == Mode.HANDOVER or (mode == Mode.JOINT and not smoke.active()) or mode == Mode.PHONE
 
 
 func update_motion(delta: float, move_speed: float, bob_phase: float, block_held: bool) -> void:
@@ -1571,6 +1631,11 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 	walk_amount = lerpf(walk_amount, clampf(move_speed / 7.0, 0.0, 1.0), clampf(delta * 6.0, 0.0, 1.0))
 	bob = bob_phase
 	blocking = block_held
+	if smoke.active():
+		if blocking or mode != Mode.JOINT:
+			stop_smoke()
+		else:
+			smoke.step(delta)
 	if mode == Mode.HANDOVER:
 		handover_left -= delta
 		if handover_left <= 0.0:
@@ -1584,6 +1649,7 @@ func update_motion(delta: float, move_speed: float, bob_phase: float, block_held
 		if joint_left <= 0.0:
 			mode = Mode.REST
 			prop_joint.visible = false
+			smoke.stop()
 			if motion != null:
 				motion.daily.leave()
 	elif mode == Mode.PHONE:
@@ -2240,6 +2306,11 @@ func _blend(delta: float) -> void:
 		if punch_t >= 0.0 and _strike_on and mode != Mode.GUN and (i == punch_side or both):
 			_strike_hand(i, delta)
 			continue
+		if motion != null and smoke.active():
+			var sp := smoke.pose(i)
+			if not sp.is_empty():
+				_place(i, sp, delta)
+				continue
 		if i == 1 and motion != null and motion.daily.active():
 			_place(1, motion.daily.pose(), delta)
 			continue
@@ -2364,6 +2435,8 @@ func _apply() -> void:
 		HandGrip.pose(skeletons[i], i, a)
 		_solve_arm(i)
 	_apply_weapon_pose()
+	if joint_glow != null:
+		joint_glow.visible = not smoke.active() or smoke.lit          # vor dem Anzünden glimmt nichts
 	if prop_joint != null and prop_joint.visible and joint_glow != null:
 		if _glow_mat == null:
 			_glow_mat = StandardMaterial3D.new()
@@ -2375,6 +2448,10 @@ func _apply() -> void:
 		_glow_mat.emission_energy_multiplier = 2.0 + sin(sway_t * 5.0) * 0.8
 		if motion != null:                     # beim Ziehen glimmt er auf
 			_glow_mat.emission_energy_multiplier = lerpf(0.7, 3.4, motion.daily.glow) + sin(sway_t * 11.0) * 0.15
+			if smoke.active():                 # Auftrag 66: tiefes Orange, das beim Zug auflodert, sonst dunkel verascht
+				_glow_mat.albedo_color = Color(0.42, 0.2, 0.12).lerp(Color(1.0, 0.36, 0.06), smoke.glow)
+				_glow_mat.emission = Color(1.0, 0.24, 0.03)
+				_glow_mat.emission_energy_multiplier = lerpf(0.25, 1.7, smoke.glow) + sin(sway_t * 11.0) * 0.08
 
 
 ## Gelenke des Arms `i` im Raum der Hände: [Schulter, Ellbogen, Handgelenk] (Prüf- und Bildskripte).
