@@ -3,7 +3,7 @@ extends Node
 ## und im Hof der Wohnung steht eine Person aus der Nachbarschaft. Es entsteht niemand neu: Übernommen wird immer ein ferner Passant, den
 ## gerade keiner sieht, und nach dem Verlassen des Hofs geht er wieder unter die Leute. `rec` und Pool bleiben, wie sie sind.
 
-const YARD := [Vector3(-4.4, 0.0, 9.0), Vector3(-2.4, 0.0, 10.6), Vector3(6.5, 0.0, 9.6), Vector3(12.0, 0.0, 9.0)]     # lokale Plätze im Hof, abseits des Wegs vom Tor zur Haustür
+const YARD := [Vector3(-3.4, 0.0, 9.2), Vector3(0.6, 0.0, 10.8), Vector3(6.5, 0.0, 9.6), Vector3(12.0, 0.0, 9.0)]     # lokale Plätze im Hof, abseits des Wegs vom Tor zur Haustür
 
 var sys: Node
 var game: Node
