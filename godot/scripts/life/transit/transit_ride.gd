@@ -441,6 +441,20 @@ func use(_p: Node) -> void:
 		sit_down(i)
 
 
+## Die Polizei führt den Spieler zur Tür `k` hinaus (Auftrag 63): Er steht auf, geht durch den Gang und steigt aus.
+func escort(k: int) -> void:
+	if vehicle == null:
+		return
+	if seat >= 0:
+		stand_up()
+	else:
+		_glide = [Vector3(0.0, 0.0, lp.z)]
+	var side := float(vehicle.door_side)
+	var z := float(vehicle.lay["doors"][k])
+	_glide.append(Vector3(0.0, 0.0, z))
+	_glide.append(Vector3(side * (float(vehicle.lay["hw"]) + 0.95), 0.0, z))
+
+
 func _can_force() -> bool:
 	return _still > B.RIDE_FORCE_AFTER and absf(lp.x) > 0.35 and vehicle.door_at(lp.z, 0.1) >= 0
 

@@ -78,6 +78,7 @@ const TEAM_LIMIT := 19                   # Obergrenze aller Beamten, solange ein
 const TEAM_HEALTH := 1.35                # Helm, Weste und Schild: so viel mehr als ein Beamter
 const TEAM_LINE_AHEAD := 5.0             # so weit vor dem Wagen (zum Täter hin) steht die Linie (Meter)
 const TEAM_LINE_STEP := 1.25             # Abstand der Leute in der Linie
+const TEAM_LINE_FREE := true             # Auftrag 63: die Linie weicht versperrten Plätzen aus (false: wie vorher)
 const TEAM_LINE_TIME := 22.0             # so lange hält sie, dann rücken sie vor (Sekunden)
 const TEAM_EXIT_STAGGER := 0.6           # einer nach dem anderen
 # Wieder einsteigen (Auftrag 56): Ist der Gesuchte weg, steigen die Beamten ein und fahren hinterher; ohne Beamte bleibt der Wagen leer stehen
@@ -132,6 +133,23 @@ const KEEP_DISTANCE_ENABLED := true      # feindliche Beamte halten Abstand stat
 const KEEP_DISTANCE := 8.0               # so nah kommt ein feindlicher Beamte dem Spieler (Meter, flach); darin zielt er
 const SPREAD_ENABLED := true             # die Beamten eines Wagens bekommen je eigene Deckung und Vorrückpunkt (false: alle auf einen Punkt)
 const SPREAD_STEP := 2.2                 # Abstand zwischen zwei Beamten eines Wagens beim Vorrücken (Meter, seitlich)
+
+# --- Der Gesuchte sitzt in Bus oder Bahn (Auftrag 63, `ride_stop.gd`) ---
+const RIDE_STOP_ENABLED := true          # false: wie vorher (Beamte stellen sich um den Wagen und niemand kommt weiter)
+const RIDE_SEEN_BEFORE := 3.0            # wer dich so kurz vor dem Einsteigen gesehen hat, weiß, wo du sitzt (Sekunden)
+const RIDE_PEEK_RANGE := 8.0             # so nah sieht ein Beamter durch die Scheibe (Meter)
+const RIDE_PEEK_TIME := 1.2              # so lange muss er hinschauen, bis er dich erkennt
+const RIDE_FORCE_RANGE := 45.0           # erst wenn so nah Beamte oder ihr Wagen sind, wird der Bus angehalten
+const RIDE_FORGET := 60.0                # so lange ohne Beamte in der Nähe, dann haben sie den Wagen verloren
+const RIDE_BOARD_WAIT := 13.0            # so lange wartet der stehende Wagen auf Beamte, dann fährt er weiter
+const RIDE_RETRY := 25.0                 # frühestens so lange danach wird er noch einmal angehalten
+const RIDE_OP_MAX := 45.0                # nie länger als das steht der Wagen insgesamt
+const RIDE_WALK := 1.6                   # Gehtempo der Beamten im Gang (m/s)
+const RIDE_GRAB_DIST := 1.05             # so nah greifen sie zu
+const RIDE_GRAB_TIME := 1.1              # so lange hast du dann noch Zeit wegzukommen
+const RIDE_KEEP_CLEAR := 30.0            # so weit vor dem Wagen gehen Beamte von der Fahrbahn
+const RIDE_CAR_MOVE := 4.0               # steht ein Einsatzwagen im Weg, steigen seine Leute nach so vielen Sekunden Stillstand ein
+const RIDE_CAR_FORCE := 12.0             # und spätestens dann fährt er weg
 
 # --- Rettungsdienst ---
 const EMS_DELAY_MIN := 6.0               # so lange nach dem Unfall, bis ein Wagen losfährt (Sekunden, gewürfelt)
