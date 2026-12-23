@@ -9,7 +9,7 @@ extends Node3D
 ## Was im Raum geschieht (Kunden, Diebstahl, Kauf), machen dieselben Klassen wie in den alten Räumen; `ShopSystem` merkt, wann der Spieler
 ## über die Schwelle tritt.
 
-enum Step { EMPTY, RAW, MESH, BODY, CLERK, SHELVES, LIFE, READY }
+enum Step { EMPTY, RAW, MESH, BODY, CLERK_BODY, CLERK, SHELVES, LIFE, READY }
 
 var system: Node
 var game: Node
@@ -25,6 +25,7 @@ var door_open := 0.0                       # 0 zu bis 1 offen
 var visitors: Array = []                   # [{ped, state, t, spot}]: Passanten, die gerade hineingehen
 var visits := 0                            # wie viele schon drin waren (Prüfskript)
 var build_ms := 0.0                        # der längste Schritt im Hauptthread (Prüfskript)
+var _body_stage := 0
 var step_ms := {}                          # je Schritt (Prüfskript)
 var _task := -1
 var _made: Dictionary = {}                 # Ergebnis des Threads: {"root", "info", "solids"}
@@ -119,7 +120,13 @@ func advance() -> bool:
 			_mount_bodies()
 			_plug.process_mode = Node.PROCESS_MODE_DISABLED      # vor den Leuten: Er drückte sie sonst durch die Rückwand
 			grid = ShopGrid.new(float(info["w"]), float(info["d"]), transform)
-			step = Step.CLERK
+			step = Step.CLERK_BODY
+			_body_stage = 0
+		Step.CLERK_BODY:
+			PersonModel.prepare(PersonLook.roll(system.call("clerk_seed", place), "clerk"), _body_stage)      # der Körper in drei Stufen, je Bild eine
+			_body_stage += 1
+			if _body_stage == 3:
+				step = Step.CLERK
 		Step.CLERK:
 			system.call("make_clerk", place, root, info)
 			step = Step.SHELVES
