@@ -51,6 +51,7 @@ const GARAGE_Z := Vector2(8.5, 10.7)
 # --- Wege und Griffe, die auch Prüfskripte und Missionen brauchen (x, z), vom Bett zur Straße ---
 const WAY_ROOM: Array[Vector2] = [Vector2(23.5, -1.6), Vector2(22.4, -1.42)]
 const WAY_HALL: Array[Vector2] = [Vector2(20.1, -1.42), Vector2(19.25, -1.4)]
+const YARD_CARS: Array[Vector2] = [Vector2(9.0, 8.5), Vector2(3.0, 8.6), Vector2(3.0, 4.6), Vector2(9.0, 4.6), Vector2(15.0, 8.5), Vector2(9.0, 11.6)]      # Stellplätze im Hof (Mitte des Autos)
 const WAY_YARD: Array[Vector2] = [Vector2(19.25, 1.3), Vector2(18.3, 2.8), Vector2(10.0, 6.0), Vector2(-4.0, 6.3)]
 const FLAT_DOOR_AT := Vector3(21.36, 1.2, -1.42)
 const HOUSE_DOOR_AT := Vector3(19.25, 1.2, -0.4)

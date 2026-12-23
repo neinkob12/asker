@@ -671,6 +671,13 @@ Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
+**Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
+Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
+Auftrag 66, Session D „Feuer“ (23.12.2026, `godot/docs/autobrand.md`): Feuer ist ein eigener Knoten `Blaze` (Gruppe `fires`) mit Schaden nach Abstand; gelöscht wird nur über das Ereignis `fire_douse`. Autos brennen in 8 s
+sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein Gerippe (`CarWreck`, Bus `BusWreck`). **Ablauf und Teile sind Daten in `wreck_balance.gd`**, Schaden in `fire_balance.gd`; nach einem neuen Automodell
+`check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
+Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
+ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`.
 
 ## Architektur in Kürze
 
