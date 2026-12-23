@@ -642,6 +642,9 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waffen.md` „Messer“, `haende.md` „Vorschläge für neue Arme“): Links sticht das Messer in den Körperteil im Blick (bis 1,6 m, sonst Schnitt), rechts halten und links wirft es, E hebt es auf
+(`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
+Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 
 ## Architektur in Kürze
 

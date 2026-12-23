@@ -349,7 +349,7 @@ func _skin_mat() -> ShaderMaterial:
 		m.set_shader_parameter("flat_shade", 1.0 if HandStyle.flag("flat") else 0.0)
 		m.set_shader_parameter("toon", HandStyle.f("toon"))
 		m.set_shader_parameter("gloss", HandStyle.f("gloss"))
-		m.set_shader_parameter("facet", 1.0 if HandStyle.flag("asset") else 0.0)
+		m.set_shader_parameter("facet", (1.0 if HandStyle.flag("flat") else 0.35) if HandStyle.flag("asset") else 0.0)
 		_fade(m)
 		_skin_material = m
 	return _skin_material
@@ -473,7 +473,7 @@ func _build_arm(side: int, sleeve_mesh: ArrayMesh) -> Node3D:
 		ring.position = Vector3(0, 0, -float(HandMesh.finger_len(2)[0]) * 0.46)
 	if side == 0 and bool(look.get("watch", true)) and HandsBalance.SHOW_WATCH:
 		_mi(fore, HandMesh.watch(Color(0.07, 0.07, 0.08, ModelKit.POLY), Color(0.55, 0.56, 0.58, ModelKit.METAL)), _gun_mat(), "Watch")
-	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET:
+	if side == 1 and bool(look.get("bracelet", true)) and HandsBalance.SHOW_BRACELET and not HandStyle.flag("tailored"):
 		_mi(fore, HandMesh.bracelet(Color(0.55, 0.12, 0.1, ModelKit.POLY), Color(0.88, 0.84, 0.7, ModelKit.POLY)), _gun_mat(), "Bracelet")
 	if side == 1:
 		# Requisiten der rechten Hand: Geldscheine, Tütchen, Joint, Handy; dazu der Halter für die Waffe. Jedes Requisit liegt so in
@@ -809,7 +809,7 @@ func grip_shapes(key: String, side: int) -> Array:
 		var to_left := inv * _hand_in_item(rkey, s)
 		for c in 4:
 			var pts := HandGrip.chain_points(skeletons[1], c)
-			var radii: Array = HandGrip.FINGER_R[c]
+			var radii: Array = HandGrip.FINGER_R[c] if HandMesh.asset_radii(c).is_empty() else HandMesh.asset_radii(c)
 			for l in 3:
 				shapes.append(HandGrip.rod(to_left * pts[l], to_left * pts[l + 1], float(radii[l])))
 	return shapes

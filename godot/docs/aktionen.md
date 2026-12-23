@@ -54,6 +54,7 @@ an geschützten Figuren (Hein); Waffe im Auto steckt bei `--actions=0` weg wie v
 | Linke Maustaste im Auto | Schuss aus dem Fenster in Blickrichtung (Maschinenpistole: halten), R lädt nach |
 | E vor einem Ding (Flasche, Dose, Stein, Ziegel) | aufheben, es sitzt in der Hand; liegen mehrere Dinge da, nimmt E das, worauf man schaut (`aimed`), auch wenn ein anderes näher liegt |
 | Linke Maustaste halten und loslassen mit Ding in der Hand | werfen (Wurfkraft nach Haltedauer) |
+| Rechte Maustaste halten, dann links, mit gezogenem Messer | Messer werfen; E hebt es wieder auf (`waffen.md`, „Messer“) |
 | G | Ding in der Hand vor die Füße legen |
 | Linke Maustaste halten (ohne Ding, ohne Waffe) | schwerer Schlag, Kraft steigt von `HEAVY_MIN_HOLD` bis `HEAVY_MAX_HOLD`; ein Tipp schlägt beim Loslassen wie bisher zu |
 | A oder D zweimal tippen, oder Alt + Richtung | Ausweichschritt (`DODGE_DISTANCE`), unverwundbar `DODGE_INVULN` |

@@ -432,6 +432,21 @@ Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlauf
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
+## Vorschläge für neue Arme (Auftrag 66, wartet auf die Wahl des Spielers)
+
+Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
+
+| Stil | Was es ist | Dreiecke je Hand |
+| --- | --- | --- |
+| `glatt` | heutige Hand, verfeinert und geglättet, mit Nägeln (am Daumen fehlt er) | 3088 |
+| `natur` | Hand und Unterarm aus dem Grundkörper von MakeHuman (CC0), Gelenk für Gelenk auf die heutigen Gelenke gelegt | 3892 |
+| `kante` | dieselbe Form auf wenige Flächen vereinfacht | 1306 |
+
+Alle drei haben Ärmel mit Falten und Bündchen, kein rotes Armband und einen Daumen, der über der Faust liegt (`thumb_fist`, siebter Wert = Rollen). Griffe und Namen bleiben gleich, der Griffrechner nimmt die Dicke der Glieder aus der Datei (`radii`).
+Gebaut mit `tools/build_hands_fine.py` (für `natur` und `kante` mit `--mh=<Ordner>` der MakeHuman-Dateien, die noch nicht im Repo liegen).
+**Vor dem Einbau noch zu tun:** Griffe je Waffe im gewählten Stil prüfen (der Abschnitt in `check_hands` misst nur `modell`), bei `natur` 4 und bei `kante` 2 falsch herum liegende Dreiecke beheben, `natur` unter die Grenze der Prüfung bringen,
+Oberarm und Ellbogen anpassen, Uhrband (am Bündchen schaut Haut durch).
+
 ## Offen
 
 * Händewechsel (Waffe oder Ware in die andere Hand legen) fehlt, die Arme sind nicht spiegelbildlich (Uhr links, Ring und Armband

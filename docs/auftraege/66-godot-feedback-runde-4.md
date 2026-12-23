@@ -72,3 +72,16 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 *„Hier fliegt so eine rote Tüte rum, was ist das?“* Das ist die rot-weiß gestreifte Kiosktüte im Wind (`finds`, `BAGS`): Sie soll als dünne, flatternde Tüte erkennbar sein und nur selten bei Wind auftauchen.
 
 ## Berichte
+
+### Session G „Messer und Arme“ (23.12.2026, Zweig `claude/f66-messer-arme`)
+
+**Fertig: Messer.** Nah dran sticht die linke Maustaste in den Körperteil im Blick (Klinge dringt ein, bleibt kurz, kommt heraus, Opfer reagiert dort), mehrere Stiche hintereinander, von hinten leise. Rechts halten zielt mit Bogen, links wirft: Drehung im Flug,
+steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt es auf. Fahndung und Zeugen laufen wie bei anderen Waffen.
+
+**Wartet auf den Spieler: Arme.** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
+
+**Gesehen:** Bildfolgen von Stich (Tag, Nacht, Bauch, von hinten) und Wurf auf Person, Holz, Stein und Reifen, ohne die Stadt; Standbilder der Arme. **Nur gemessen:** Verhalten bei 30, 45 und 60 Bildern, Fahndung, Zeugen, Spielstand, Blutstufe „aus“.
+**Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
+
+**Prüfungen ohne Fehler:** `check_knife`, `check_hands` und `check_ego` in beiden Bewegungsstilen, `check_arms`, `check_arms_all`, `check_arms_edge`, `check_actions`, `check_crime`, `check_gore`, `check_body_hits`, `check_items`, `check_melee_feel`, `check_melee_game`,
+`check_gunfeel`, `check_systems`, `check_together`, `load_all`. Mit den Vorschlägen meldet `check_hands` bei `natur` drei Fehler (falsch herum liegende Dreiecke, zu viele Dreiecke je Hand) und bei `kante` einen; `glatt` ist fehlerfrei.
