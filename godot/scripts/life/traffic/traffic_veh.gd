@@ -12,7 +12,6 @@ var gear := 0                       # Gang des Radfahrers im Verkehr (2 bis 4), 
 var hl := 2.0                      # halbe Länge, halbe Breite der Standfläche
 var hw := 0.95
 var arm := 1.16                     # Hinterachse so weit hinter der Mitte (Auftrag 63): ihr rollt die Richtung nach
-var steer := 0.0                   # Lenkeinschlag der Vorderräder (rad, rechts positiv), nur fürs Bild
 var accel := 2.2
 var comfort := 3.2
 var brake := 7.5                   # größte Verzögerung dieses Fahrzeugs (m/s²)

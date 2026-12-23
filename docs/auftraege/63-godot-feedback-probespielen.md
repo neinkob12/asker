@@ -105,6 +105,13 @@ Die Hauptsession führt zusammen: B, C, E, D, zuletzt A (baut die Welt neu). Lä
 dreht, und rücken ohne Sprung zur Seite. Gierruck der Autos 32 auf 4,5 rad/s², Querbeschleunigung 5,2 auf 2,7 m/s² (99,9 % aller Schritte),
 Abbiegen 12 auf 16 km/h. Bögen aus `tools/lane_curves.py`, fünf spitze Abzweige ohne Platz fallen weg, Tempo aus einem Bremsprofil. B hupt im
 Auto (Ereignis `horn`, auch von Verkehr und Bus): Leute im Weg gehen zur Seite und dann weiter, Autos davor rücken auf, fahren los oder setzen
-zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen: Die
-Vorderräder im Verkehr lenken im Bild nicht (`traffic_body.gd`, Session C); mehrere Busse können sich weiter verklemmen. Klang und
+zurück, Beamte bleiben. Neue Prüfungen `check_driving`, `check_horn`, Bilder `film_traffic.gd`, Einzelheiten in `godot/docs/verkehr.md`. Offen:
+Mehrere Busse können sich weiter verklemmen, eine Streife steht in `check_chase` bis zu 105 s (vorher bis 120 s, erlaubt sind 75). Klang und
 Spielgefühl hat niemand live erlebt.
+
+**Session C „Autos“ (Themen 4 und 8, 23.12.2026).** *Räder:* Das gezeichnete Rad hing am drehenden Physikrad und war um den Federweg verschoben, die Verschiebung drehte sich mit
+(34 bis 56 mm bei allen elf Modellen). Jetzt hängt es am Auto (`car_wheel.gd`), die Nabe wandert noch 0,1 bis 0,4 mm; bei Tempo verwischt die Felge, die Wagen des Verkehrs lenken vorn mit.
+Busse und Zweiräder saßen schon mittig, sie haben keine verwischte Felge. *Scheiben:* jede für sich (`car_glass.gd`, `autoglas.gdshader`): Spinnennetz, Schussloch, Bröckeln, Splitter im Rahmen,
+Krümel auf der Straße, dahinter ein gerechneter Innenraum; die Fläche bleibt immer deckend. *Schwarze Rechtecke:* Die Haube riss beim Hochbiegen die obere Hälfte von Grill und Scheinwerfern mit,
+sie knickt jetzt nur noch selbst; Kennzeichen bleiben in einem Stück. Prüfung `check_car_looks`, Bilder `film_car.gd`. Offen: Parkende Autos und der Verkehr zeigen bei Schüssen keine Risse, Räder des
+Verkehrs stehen ab 30 m, nachts ist der Innenraum sehr dunkel, Splitter wirken aus der Nähe etwas regelmäßig. Gesehen nur auf Einzelbildern und Bildfolgen, nicht im laufenden Spiel.

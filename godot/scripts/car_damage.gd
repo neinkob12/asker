@@ -23,14 +23,45 @@ var _bend_rear := 0.0
 var _bend_side := 1.0        # welche Seite der Stoßstange hängt (−1 links, 1 rechts)
 var _rear_side := 1.0
 var _max_dent := 0.5
-var glass_material: StandardMaterial3D        # eigene Kopie je Auto, damit Sprünge nur dieses Auto betreffen
-var _glass_base := Color(1, 1, 1, 1)
+var glass := CarGlass.new()                   # Zustand jeder Scheibe (Auftrag 63)
+var _charred := false
 var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
 var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
 
 static var _source_cache := {}
+static var _plate_cache := {}
+var _plates: Array = []                       # Kennzeichen vorn und hinten (AABB): bleiben beim Beulen in einem Stück
+const PLATE_COLORS := [Color(0.80, 0.80, 0.76), Color(0.01, 0.05, 0.35)]       # wie in `tools/build_cars.py`
+
+
+## Wo die Kennzeichen sitzen (nach der Farbe im Modell). Ohne das zerriss jede Beule das Schild: Die Zeichen liegen nur 1 mm davor.
+static func _plates_of(src: ArrayMesh) -> Array:
+	var key := src.get_instance_id()
+	if _plate_cache.has(key):
+		return _plate_cache[key]
+	var out: Array = []
+	for s in src.get_surface_count():
+		if src.surface_get_name(s) != "plastic":
+			continue
+		var arr := _source_arrays(src, s)
+		if arr[Mesh.ARRAY_COLOR] == null:
+			continue
+		var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var found := [null, null]
+		for i in cols.size():
+			var c := cols[i]
+			for want: Color in PLATE_COLORS:
+				if absf(c.r - want.r) + absf(c.g - want.g) + absf(c.b - want.b) < 0.03:
+					var k := 0 if verts[i].z < 0.0 else 1
+					found[k] = AABB(verts[i], Vector3.ZERO) if found[k] == null else (found[k] as AABB).expand(verts[i])
+		for b: Variant in found:
+			if b != null and (b as AABB).size.x < 0.8:
+				out.append(AABB((b as AABB).position - Vector3(0.022, 0.02, 0.03), (b as AABB).size + Vector3(0.044, 0.04, 0.06)))
+	_plate_cache[key] = out
+	return out
 
 
 ## Auftrag 56 (`tempo`): Mesh-Felder eines Automodells nur einmal lesen. `surface_get_arrays` holt sie von der Grafikkarte zurück, und die
@@ -47,6 +78,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	_paint_color = paint
 	base_y = aabb.position.y
 	_max_dent = Balance.CAR_DENT_MAX
+	_plates = _plates_of(src)
 	var glass_min_z := 1e9
 	var glass_max_z := -1e9
 	for s in src.get_surface_count():
@@ -81,10 +113,6 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
 			_paints.append(m)
 			arrays[Mesh.ARRAY_COLOR] = _colors_of(arrays)
-		elif name == "glass" and m is StandardMaterial3D:
-			m = (m as StandardMaterial3D).duplicate()
-			glass_material = m as StandardMaterial3D
-			_glass_base = glass_material.albedo_color
 		elif name == "light_rear" and m is StandardMaterial3D:
 			m = (m as StandardMaterial3D).duplicate()
 			rear_material = m as StandardMaterial3D
@@ -99,6 +127,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	if glass_min_z > 1e8:
 		glass_min_z = -size.z * 0.15
 		glass_max_z = size.z * 0.3
+	glass.setup(src, base_y)
 	hood_back_z = glass_min_z - 0.03
 	trunk_front_z = glass_max_z + 0.03
 	hood_y = base_y + size.y * 0.42
@@ -117,9 +146,11 @@ func rebuild() -> void:
 	if _bend_rear > 0.001:
 		rear_lim = minf(trunk_front_z, size.z * 0.5 - 0.42)
 	var any_lost := not _lost.is_empty()
+	var shards: Array = []
 	for sf in _surfaces:
 		var arrays: Array = sf["arrays"]
 		var cur: PackedVector3Array = sf["cur"]
+		var mat: Material = sf["mat"]
 		var shaped: PackedVector3Array
 		if any_lost:
 			shaped = PackedVector3Array()
@@ -133,15 +164,55 @@ func rebuild() -> void:
 					var v := cur[i]
 					if v.z < front_lim or v.z > rear_lim:
 						shaped[i] = _bent_core(v)
+		if sf["name"] == "plastic" and (front_lim > -INF or rear_lim < INF or any_lost):
+			_plates_stiff(sf, shaped)
 		arrays[Mesh.ARRAY_VERTEX] = shaped
 		if sf["mat"] is ShaderMaterial and arrays[Mesh.ARRAY_COLOR] != null and _paints.has(sf["mat"]):
 			arrays[Mesh.ARRAY_COLOR] = _worn_colors(sf, shaped)
+		if sf["name"] == "glass" and glass.damaged() and not _charred:
+			mat = glass.material
+			arrays[Mesh.ARRAY_TEX_UV] = glass.layout["uv"]
+			arrays[Mesh.ARRAY_TEX_UV2] = glass.layout["uv2"]
+			shards = glass.shard_arrays(shaped)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var s := out.get_surface_count() - 1
 		out.surface_set_name(s, sf["name"])
-		if sf["mat"] != null:
-			out.surface_set_material(s, sf["mat"])
+		if mat != null:
+			out.surface_set_material(s, mat)
+	if not shards.is_empty():
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shards)
+		out.surface_set_name(out.get_surface_count() - 1, "splitter")
+		out.surface_set_material(out.get_surface_count() - 1, CarGlass.shard_material())
 	mesh = out
+
+
+## Kennzeichen beim Biegen: Halter, Schild und Zeichen liegen nur einen Millimeter übereinander. Jeder Punkt für sich gebogen, stachen die
+## Lagen durcheinander (zerfetztes Schild). Darum folgt das ganze Schild seinen beiden Enden. Ist die Stoßstange ab, ist es mit weg.
+func _plates_stiff(sf: Dictionary, shaped: PackedVector3Array) -> void:
+	var orig: PackedVector3Array = sf["orig"]
+	var cur: PackedVector3Array = sf["cur"]
+	if not sf.has("plates"):
+		var lists: Array = []
+		for plate: AABB in _plates:
+			var list := PackedInt32Array()
+			for i in orig.size():
+				if plate.has_point(orig[i]):
+					list.append(i)
+			lists.append(list)
+		sf["plates"] = lists
+	for k in _plates.size():
+		var list: PackedInt32Array = sf["plates"][k]
+		if list.is_empty():
+			continue
+		var plate: AABB = _plates[k]
+		var c := plate.get_center()
+		var gone := _lost.has("bumper_f" if c.z < 0.0 else "bumper_r") and c.y < base_y + size.y * 0.4
+		var moved := cur[list[0]] - orig[list[0]]
+		var half := Vector3(plate.size.x * 0.5, 0, 0)
+		var left := _bent(c - half + moved) - (c - half)
+		var right := _bent(c + half + moved) - (c + half)
+		for i in list:
+			shaped[i] = c if gone else orig[i] + left.lerp(right, (orig[i].x - plate.position.x) / plate.size.x)
 
 
 static func _colors_of(arrays: Array) -> PackedColorArray:
@@ -178,6 +249,9 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) 
 	var radius := 0.55 + amount * 0.016
 	var depth := minf(amount * 0.0065, _max_dent)
 	var dir := local_dir.normalized()
+	var shifts: Array = []
+	for plate: AABB in _plates:
+		shifts.append(_plate_shift(plate, local_point, dir, radius, depth))
 	for sf in _surfaces:
 		var cur: PackedVector3Array = sf["cur"]
 		var orig: PackedVector3Array = sf["orig"]
@@ -185,16 +259,21 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) 
 		var box: AABB = sf.get("box", AABB())
 		if box.size != Vector3.ZERO and not box.grow(radius + _max_dent).has_point(local_point):
 			continue
+		var stiff: Array = _plates if String(sf["name"]) in ["plastic", "metal"] else []
 		for i in cur.size():
-			var v := cur[i]
-			var d := v.distance_to(local_point)
-			if d >= radius:
-				continue
-			var f := 1.0 - d / radius
-			f = f * f * (3.0 - 2.0 * f)
-			var h := _wave(orig[i])
-			var move := dir * depth * f + Vector3(h.x, h.y * 0.5, h.z) * depth * 0.28 * f
-			var nv := v + move
+			var nv := cur[i]
+			var whole := -1
+			for k in stiff.size():
+				if (stiff[k] as AABB).has_point(orig[i]):
+					whole = k
+					break
+			if whole >= 0:                            # Kennzeichen: alle Punkte gleich weit, verschoben, nie zerrissen
+				nv += shifts[whole]
+			else:
+				var d := nv.distance_to(local_point)
+				if d >= radius:
+					continue
+				nv += _dent_move(orig[i], d, dir, radius, depth)
 			# nie weiter als _max_dent vom Original entfernt
 			var off := nv - orig[i]
 			if off.length() > _max_dent:
@@ -203,6 +282,34 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) 
 		sf["cur"] = cur
 	if now:
 		rebuild()
+
+
+## Verschiebung eines Punktes im Abstand `d` vom Treffer.
+static func _dent_move(at: Vector3, d: float, dir: Vector3, radius: float, depth: float) -> Vector3:
+	var f := maxf(1.0 - d / radius, 0.0)
+	f = f * f * (3.0 - 2.0 * f)
+	var h := _wave(at)
+	return dir * depth * f + Vector3(h.x, h.y * 0.5, h.z) * depth * 0.28 * f
+
+
+## So weit rückt ein Kennzeichen: wie die Stelle seiner Fläche, die am wenigsten nachgibt (sonst stäche dort das Blech hindurch), und eine
+## Spur weniger, denn zwischen den Messpunkten wellt sich das Blech.
+static func _plate_shift(plate: AABB, local_point: Vector3, dir: Vector3, radius: float, depth: float) -> Vector3:
+	var c := plate.get_center()
+	var way := signf(c.z)
+	var best := Vector3.ZERO
+	var out := -INF
+	var hit := false
+	for x: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+		for y: float in [-0.5, 0.0, 0.5]:
+			var q := c + Vector3(x * plate.size.x, y * plate.size.y, 0.0)
+			var d := q.distance_to(local_point)
+			hit = hit or d < radius
+			var m := _dent_move(q, d, dir, radius, depth)
+			if m.z * way > out:
+				out = m.z * way
+				best = m
+	return best + Vector3(0, 0, way * 0.008) if hit else Vector3.ZERO
 
 
 ## Größte Verschiebung eines Punktes gegenüber dem heilen Auto (m), ohne Biegen von Haube und Stoßstange.
@@ -229,6 +336,7 @@ func max_shown_displacement() -> float:
 
 ## Alles wieder heil.
 func reset() -> void:
+	glass.clear()
 	for sf in _surfaces:
 		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
 	_bend_front = 0.0
@@ -249,96 +357,19 @@ func set_bend(front: float, rear: float, side: float) -> void:
 	rebuild()
 
 
-## Glas: 0 heil, 1 gesprungen, 2 zerstört. **Die Scheiben bleiben undurchsichtig und dunkel** (Rückmeldung des Spielers, mehrfach):
-## Sprünge sind helle Risse auf dunklem Grund (Textur mit Dreifach-Projektion, braucht keine UV), nie durchsichtig, nie milchig weiß.
+## Alle Scheiben auf einen Stand: 0 heil, 1 gesprungen, 2 zerstört (Spielstände ohne einzelne Scheiben, Explosion). Danach zeigt `mesh` den neuen
+## Stand. Einzelne Treffer: `glass.hit`, `glass.open`, dann `rebuild`. Die Fläche bleibt in jedem Zustand deckend.
 func set_glass_state(level: int) -> void:
-	if glass_material == null:
-		return
-	var gm := glass_material
-	gm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	match level:
-		0:
-			gm.albedo_color = _glass_base
-			gm.albedo_texture = null
-			gm.uv1_triplanar = false
-			gm.roughness = 0.1
-		1:
-			_apply_cracks(gm, false)
-			gm.roughness = 0.45
-		_:
-			_apply_cracks(gm, true)
-			gm.roughness = 0.8
-
-
-func _apply_cracks(gm: StandardMaterial3D, dense: bool) -> void:
-	gm.albedo_color = Color.WHITE
-	gm.albedo_texture = _crack_texture(dense)
-	gm.uv1_triplanar = true
-	gm.uv1_world_triplanar = false
-	gm.uv1_scale = Vector3(0.7, 0.7, 0.7)         # eine Wiederholung etwa alle 1,4 m (Wagenkoordinaten)
-
-
-static var _crack_cache: Dictionary = {}
-
-
-## Dunkle Scheibe mit hellen Rissen (Spinnennetz um zwei bis drei Einschlagpunkte); fest aus einem Schlüssel gewürfelt, nur einmal gebaut.
-static func _crack_texture(dense: bool) -> ImageTexture:
-	if _crack_cache.has(dense):
-		return _crack_cache[dense]
-	var edge := 256
-	var base := Color(0.045, 0.05, 0.058) if dense else Color(0.13, 0.15, 0.17)
-	var line := Color(0.46, 0.5, 0.55) if dense else Color(0.68, 0.73, 0.78)
-	var img := Image.create(edge, edge, false, Image.FORMAT_RGBA8)
-	img.fill(base)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 90417 if dense else 51233
-	var centers := 3 if dense else 2
-	for _c in centers:
-		var cx := rng.randf_range(0.2, 0.8) * edge
-		var cy := rng.randf_range(0.2, 0.8) * edge
-		var rays := rng.randi_range(10, 14) if dense else rng.randi_range(6, 9)
-		for r in rays:
-			var ang := TAU * (float(r) + rng.randf_range(-0.3, 0.3)) / float(rays)
-			var length := rng.randf_range(0.22, 0.55) * edge
-			var x := cx
-			var y := cy
-			var steps := 6
-			for st in steps:
-				var a := ang + rng.randf_range(-0.22, 0.22)
-				var nx := x + cos(a) * length / float(steps)
-				var ny := y + sin(a) * length / float(steps)
-				_crack_line(img, x, y, nx, ny, line)
-				x = nx
-				y = ny
-		# ein bis zwei Ringe um den Einschlag
-		for ring in (3 if dense else 2):
-			var rad := (0.07 + 0.07 * float(ring)) * edge
-			var seg := 14
-			var px := cx + rad
-			var py := cy
-			for k in range(1, seg + 1):
-				var a2 := TAU * float(k) / float(seg)
-				var rr := rad * rng.randf_range(0.85, 1.12)
-				var qx := cx + cos(a2) * rr
-				var qy := cy + sin(a2) * rr
-				if rng.randf() < 0.8:
-					_crack_line(img, px, py, qx, qy, line)
-				px = qx
-				py = qy
-	var tex := ImageTexture.create_from_image(img)
-	_crack_cache[dense] = tex
-	return tex
-
-
-## Linie in das Bild (die Textur wiederholt sich: Koordinaten laufen um).
-static func _crack_line(img: Image, x0: float, y0: float, x1: float, y1: float, col: Color) -> void:
-	var w := img.get_width()
-	var n := maxi(1, int(maxf(absf(x1 - x0), absf(y1 - y0))))
-	for i in n + 1:
-		var t := float(i) / float(n)
-		var px := posmod(int(round(lerpf(x0, x1, t))), w)
-		var py := posmod(int(round(lerpf(y0, y1, t))), w)
-		img.set_pixel(px, py, col)
+	glass.clear()
+	for p in glass.pane_count():
+		var c := glass.center(p)
+		if glass.laminated(p) and level > 0:
+			glass.hit(p, c + Vector3(-0.32, 0.04, 0.0), 0.45 + 0.25 * level, false)
+			if level > 1:
+				glass.hit(p, c + Vector3(0.38, -0.08, 0.0), 0.5, false)
+		elif level > 1:
+			glass.open(p)
+	rebuild()
 
 
 ## Ein Teil ist abgefallen: Die Karosserie bekommt dort eine glatte Lücke (Stoßstange flach abgeschnitten, Tür eingedrückt).
@@ -353,6 +384,7 @@ func has_lost(kind: String) -> bool:
 
 ## Ausgebrannt: jede Fläche bekommt Ruß statt Lack, Lampen und Glas; wo Scheiben waren, sind dunkle Löcher.
 func char_all(soot: Material, hole: Material) -> void:
+	_charred = true
 	for sf in _surfaces:
 		sf["mat"] = hole if sf["name"] in ["glass", "light_front", "light_rear"] else soot
 	rebuild()
@@ -387,37 +419,41 @@ func _gaps(v: Vector3) -> Vector3:
 
 func _bent_core(v: Vector3) -> Vector3:
 	var p := v
+	# Haube und Heckklappe knicken in der Mitte hoch wie ein Zelt; an Scharnier, Vorderkante und Kotflügeln bleiben sie fest. (Auftrag 63: Vorher
+	# drehte sich alles oberhalb von `hood_y` hoch, auch die obere Hälfte von Grill und Scheinwerfern: schwarze Flächen, einen halben Meter hoch.)
+	var low := base_y + size.y * 0.42
 	if _bend_front > 0.001:
-		# Haube: biegt sich ab der Windschutzscheibe nach oben, je weiter vorn, desto stärker
-		if p.z < hood_back_z and p.y > hood_y:
-			var w := clampf((hood_back_z - p.z) / 0.9, 0.0, 1.0)
-			var ang := _bend_front * 0.5 * w
-			var rz := p.z - hood_back_z
-			var ry := p.y - hood_y
-			p.y = hood_y + ry * cos(ang) - rz * sin(ang)
-			p.z = hood_back_z + ry * sin(ang) + rz * cos(ang)
+		p = _buckle(p, _bend_front, hood_back_z, -1.0, hood_y)
 		# Stoßstange: tief unten und ganz vorn, ein Ende sinkt, das Ganze rückt etwas zur Seite
 		var front_z := -size.z * 0.5
-		if p.z < front_z + 0.42 and p.y < base_y + size.y * 0.42:
+		if p.z < front_z + 0.42 and p.y < low:
 			var along := clampf(p.x * _bend_side / (size.x * 0.4) * 0.5 + 0.5, 0.0, 1.0)
-			var ends := clampf((front_z + 0.42 - p.z) / 0.42, 0.0, 1.0)
+			var ends := clampf((front_z + 0.42 - p.z) / 0.42, 0.0, 1.0) * smoothstep(low, low - 0.2, p.y)
 			p.y -= 0.17 * _bend_front * along * along * ends
 			p.x += 0.05 * _bend_front * _bend_side * ends
 			p.z += 0.06 * _bend_front * along * ends
 	if _bend_rear > 0.001:
-		if p.z > trunk_front_z and p.y > trunk_y:
-			var w2 := clampf((p.z - trunk_front_z) / 0.7, 0.0, 1.0)
-			var ang2 := _bend_rear * 0.45 * w2
-			var rz2 := p.z - trunk_front_z
-			var ry2 := p.y - trunk_y
-			p.y = trunk_y + ry2 * cos(ang2) + rz2 * sin(ang2)
-			p.z = trunk_front_z - ry2 * sin(ang2) + rz2 * cos(ang2)
+		p = _buckle(p, _bend_rear, trunk_front_z, 1.0, trunk_y)
 		var rear_z := size.z * 0.5
-		if p.z > rear_z - 0.42 and p.y < base_y + size.y * 0.42:
+		if p.z > rear_z - 0.42 and p.y < low:
 			var along2 := clampf(p.x * _rear_side / (size.x * 0.4) * 0.5 + 0.5, 0.0, 1.0)
-			var ends2 := clampf((p.z - (rear_z - 0.42)) / 0.42, 0.0, 1.0)
+			var ends2 := clampf((p.z - (rear_z - 0.42)) / 0.42, 0.0, 1.0) * smoothstep(low, low - 0.2, p.y)
 			p.y -= 0.17 * _bend_rear * along2 * along2 * ends2
 			p.x += 0.05 * _bend_rear * _rear_side * ends2
+	return p
+
+
+## Knick einer Klappe zwischen Scharnier (`hinge`) und Wagenende (`dir` −1 vorn, 1 hinten): stetig, am Rand null.
+func _buckle(p: Vector3, amount: float, hinge: float, dir: float, y0: float) -> Vector3:
+	var t := (p.z - hinge) * dir / maxf(size.z * 0.5 - hinge * dir, 0.2)
+	if t <= 0.0 or p.y <= y0:
+		return p
+	t = minf(t, 1.0)
+	var up := smoothstep(y0, y0 + 0.16, p.y)
+	var ridge := pow(sin(PI * pow(t, 0.85)), 1.5)
+	var across := 1.0 - smoothstep(0.26, 0.44, absf(p.x) / size.x)
+	p.y += amount * 0.20 * ridge * across * up
+	p.z -= dir * amount * 0.07 * t * up
 	return p
 
 

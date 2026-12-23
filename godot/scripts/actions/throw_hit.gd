@@ -97,9 +97,8 @@ static func hit_vehicle(v: Node3D, item: String, damage: float, cracks: bool, po
 	var local := v.to_local(pos)
 	if v.has_method("apply_damage"):
 		v.call("apply_damage", damage, local)
-	var cd: Variant = v.get("car_damage")
-	if cracks and local.y > 0.8 and cd != null and (cd as Object).has_method("set_glass_state"):
-		(cd as Object).call("set_glass_state", 1)
+	if cracks and local.y > 0.8 and v is Vehicle:
+		CarFx.glass_thrown(v as Vehicle, pos)
 	Events.send("throwable_hit", {"vehicle": v, "kind": item, "pos": pos, "speed": speed, "window": local.y > 0.8, "damage": damage})
 
 

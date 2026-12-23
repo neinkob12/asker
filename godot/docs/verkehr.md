@@ -275,8 +275,8 @@ Rückmeldung nach dem Probespielen: eckige Kurven, Autos springen rechts auf die
   vorgerechnet (Bus, Auto, Einsatzwagen). Die Wagen bremsen spät und gleichmäßig und beschleunigen im Bogen schon wieder.
 * **Reihum** (`_someone_waits_longer`): Wer an einer kreuzenden Linie länger als `TURN_PATIENCE` steht, kommt zuerst dran.
 
-Grenzen: Die Vorderräder der Autos im Verkehr lenken im Bild nicht (`TrafficVeh.steer` ist gerechnet, `traffic_body.gd` nutzt es noch nicht).
-Klemmen sich mehrere Busse, löst das wie bisher erst das Aufräumen außer Sicht.
+Grenzen: Klemmen sich mehrere Busse, löst das wie bisher erst das Aufräumen außer Sicht. In `check_chase` (`--only=stand`) steht eine Streife am
+Stück bis zu 105 s (vorher bis 120 s, erlaubt sind 75), diese eine Prüfung war schon vorher rot.
 
 ## Hupe (Auftrag 63)
 
