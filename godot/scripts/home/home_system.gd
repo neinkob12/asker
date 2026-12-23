@@ -100,7 +100,7 @@ func setup(g: Node) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Threads.join(_task)
 		_task = -1
 	for e: Array in [["game_ready", _on_game_ready], ["player_bloody", _on_bloody], ["wanted_level", _on_level], ["cheats_collect", _on_cheats]]:
 		Events.off(e[0], e[1])
@@ -241,7 +241,7 @@ func _step_build() -> void:
 	if state == "thread":
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Threads.join(_task)
 		_task = -1
 		_plan_steps()
 		state = "parts"
@@ -257,7 +257,7 @@ func build_now() -> void:
 	if state == "none":
 		_begin()
 	if state == "thread":
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Threads.join(_task)
 		_task = -1
 		_plan_steps()
 		state = "parts"

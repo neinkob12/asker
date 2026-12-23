@@ -77,3 +77,6 @@ xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 480x300 --
 Höhe wird festgehalten, sonst sackt es ab und fährt mit einer anderen Stelle vorbei. `check_bike_wrecks` wartet in echter Zeit auf die Helfer, sonst misst es Räder, die noch gar nicht verbogen sind.
 
 Vor den Läden: `check_front_things` (`--nur=finden,auto,rad,fuss,knall,laden`, `--was=schirm,board,…`). Bilder: `shot_wreck.gd --was=parasol,parasol_zu,clothes,fruit,…` ohne Stadt, `shot_terrace_hit.gd` an einer echten Terrasse.
+
+Kosten (headless gemessen, keine Bildrate): ein Takt ohne etwas in Reichweite 0,12 ms, sieben Mal je Sekunde; einen Schirm wecken 1 bis 2 ms, unter Last bis 11 ms. Offen: Beim Wecken wird der Stoff eine Spur heller, weil der
+Schatten der fernen Stufe dann fehlt.

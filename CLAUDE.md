@@ -673,6 +673,7 @@ Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`)
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
 Vor den Läden (Nachtrag): Schirme, Auslagen, Säcke und Kartons sind Bild im Netz und werden in der Nähe zu Körpern (`obstacles/front_things.gd`, Schirm `parasol.gd`). **Eine neue Auslage braucht eine Zeile in `STANDS` und `FLAT`** (`obstacles_balance.gd`), sonst wird
 `check_contacts` rot. Prüfung `check_front_things`, Bilder `shot_wreck.gd --was=parasol,…` und in der Stadt `shot_terrace_hit.gd`.
+**Auf einen Thread wartet der Hauptthread nur mit `Threads.join(task)`** (`scripts/threads.gd`), nie mit `wait_for_task_completion`: Sonst friert das Spiel ein, sobald in der Schlange davor ein Laden gebaut wird.
 
 ## Architektur in Kürze
 

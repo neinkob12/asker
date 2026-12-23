@@ -308,7 +308,11 @@ func _rad() -> void:
 			ok(rad_to_deg(acos(clampf(b.global_basis.y.y, -1, 1))) > 45.0 or b.global_position.distance_to(Vector3(0, DECK, 0)) > 0.4, "  … und es liegt oder ist weggestoßen")
 		if riding.mounted != null:
 			riding.dismount(0.0)
-		riding.release(w)
+		if is_instance_valid(w) and w in riding.wheelers:        # nach dem Sturz gehört es dem liegenden Rad
+			riding.release(w)
+		for f in get_nodes_in_group("fallen_bikes"):
+			if f.global_position.y > DECK - 10.0:
+				f.queue_free()
 		b.queue_free()
 		things.clear()
 		await frames(5)
@@ -389,6 +393,10 @@ func _laden() -> void:
 	ok(stuck.is_empty(), "alle %d Schirme werden in Reichweite Körper (nicht: %s)" % [shops.parasols.size(), str(stuck)])
 	ok(fell.is_empty(), "keiner rührt sich, wenn er aufwacht (%s)" % str(fell))
 	print("  aufwecken kostet höchstens %.1f ms" % worst)
+	var t1 := Time.get_ticks_usec()
+	for i in 100:
+		things.wake(Vector3(0, 0.2, 60), 2.8, false, false)
+	print("  ein Takt ohne etwas in Reichweite: %.3f ms" % ((Time.get_ticks_usec() - t1) / 100000.0))
 	await frames(60)
 	main.player.global_position = Vector3(400, 0.3, 400)
 	await frames(60)

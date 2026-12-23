@@ -126,7 +126,7 @@ func flush(radius := B.LOAD_RADIUS) -> void:
 	while not staged.is_empty():
 		_stage()
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		Threads.join(pending[c]["task"])
 		if int(pending[c]["day"]) == day:
 			_install(c, pending[c]["out"])
 	pending.clear()
@@ -351,7 +351,7 @@ func set_day(new_day: int, new_weekday: int) -> void:
 ## Alles weg und neu (Neues Spiel, Laden eines Spielstands, Prüfungen).
 func rebuild() -> void:
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		Threads.join(pending[c]["task"])
 	pending.clear()
 	for c in cells.keys():
 		_free_cell(c)
@@ -359,5 +359,5 @@ func rebuild() -> void:
 
 func _exit_tree() -> void:
 	for c in pending.keys():
-		WorkerThreadPool.wait_for_task_completion(pending[c]["task"])
+		Threads.join(pending[c]["task"])
 	pending.clear()

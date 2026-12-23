@@ -180,10 +180,7 @@ func build_now() -> void:
 ## Auf den Thread warten, ohne sich festzufahren: Netze und Texturen legt er über den RenderingServer an, und der arbeitet solche Aufträge
 ## im Hauptthread ab. Wer hier einfach nur wartet, wartet ewig (nur mit echtem Bild, headless fällt es nicht auf).
 func _finish_task() -> void:
-	while not WorkerThreadPool.is_task_completed(_task):
-		RenderingServer.force_sync()
-		OS.delay_usec(200)
-	WorkerThreadPool.wait_for_task_completion(_task)
+	Threads.join(_task)
 
 
 ## Dasselbe für das Schloss der Raumbauer, vom Hauptthread aus.

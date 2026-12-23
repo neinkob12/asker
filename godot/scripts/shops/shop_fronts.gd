@@ -136,7 +136,7 @@ func _step(c: Dictionary) -> void:
 		_hide_parasols(c)
 		return
 	if int(c["task"]) >= 0:
-		WorkerThreadPool.wait_for_task_completion(int(c["task"]))
+		Threads.join(int(c["task"]))
 		c["task"] = -1
 	if (c["ready"] as Dictionary).is_empty():
 		_load_near(c)
@@ -175,7 +175,7 @@ func _finish(c: Dictionary) -> void:
 func _exit_tree() -> void:
 	for c in cells:
 		if int(c["task"]) >= 0:
-			WorkerThreadPool.wait_for_task_completion(int(c["task"]))
+			Threads.join(int(c["task"]))
 			c["task"] = -1
 
 

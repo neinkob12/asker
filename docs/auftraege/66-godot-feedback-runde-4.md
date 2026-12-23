@@ -123,6 +123,7 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
 - *Schirme vor den Läden* (Nachtrag): Alle 33 Sonnenschirme sind jetzt umfahrbar. Sie wackeln beim Anrempeln, kippen, knicken, reißen vom Fuß ab oder verlieren das Dach, je nach Tempo; auch bei einer Explosion und mit dem Zweirad.
   Dazu alle Auslagen (Tafeln, Kleider, Blumen, Obst, Zeitungen, Grabbelkisten), Müllsäcke und Kartons, die bisher feste Mauern waren. `check_contacts` meldet jetzt jedes Ding vor einem Laden ohne Körper und ohne Grund.
 - *Tische als Mauer:* Kam ein Wagen sehr plötzlich oder war das Körper-Budget voll, blieb der erste Tisch fest (`check_terrace` war deshalb auch auf dem alten Stand rot). Behoben.
+- *Einfrieren beim Warten auf Threads* (beim Prüfen gefunden): Der Hauptthread konnte beim Beenden oder Neuladen ewig warten. Behoben über `scripts/threads.gd`.
 - Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
 
 **Offen**
