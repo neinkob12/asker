@@ -6,10 +6,10 @@ extends SceneTree
 
 const SLOW := 5.0                    # m/s: langsames Auto (18 km/h)
 const FAST := 17.0                   # m/s: schnelles Auto (61 km/h)
-const WORLD_KINDS := ["lantern", "litter", "bollard", "bench", "bikestand", "bin240", "hydrant", "mailbox", "veh_bike", "planter", "planter2", "cabinet", "glasscont", "tree", "sign"]
+const WORLD_KINDS := ["lantern", "litter", "bollard", "bench", "bikestand", "bin240", "hydrant", "mailbox", "veh_bike", "planter", "planter2", "cabinet", "glasscont", "tree", "sign", "planterbox", "ticket", "column", "sign_round", "sign_square"]
 const FINDS_KINDS := ["bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped", "container_blue", "container_black", "container_green", "container_full0", "container_full1", "bin_shut0", "bin_full0", "bin_full1", "switchbox", "barrier", "sofa"]
 ## Was stehen bleibt, auch wenn das Auto schnell ist; alles andere darf umfallen oder abbrechen
-const FIXED := ["bollard", "bench", "bikestand", "hydrant", "cabinet", "glasscont", "tree"]
+const FIXED := ["bollard", "bench", "bikestand", "hydrant", "cabinet", "glasscont", "tree", "planterbox", "ticket", "column"]
 
 var main: Node
 var opts := {}
@@ -226,6 +226,9 @@ func _cars() -> void:
 			var p: Array = await find_place(kind, run, 1.25, 0.0 if kind in FIXED else 5.0)
 			if p.is_empty():
 				p = await find_place(kind, run, 1.0)
+			if p.is_empty():                        # Tonnen stehen an der Hauswand: kurzer, schmaler Anlauf (Auftrag 65)
+				run = 3.0
+				p = await find_place(kind, run, 0.95)
 			if p.is_empty():
 				print("  ?      %-16s kein Ort mit freier Anfahrt" % kind)
 				continue

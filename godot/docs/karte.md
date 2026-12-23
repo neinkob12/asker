@@ -49,6 +49,12 @@ Breite der Straßen sind echt (Overture), was darauf steht, folgt Regeln. Werte 
 - **Markierungen** (`marks`): Querstriche der Parkplätze, Wartelinien vor Hauptstraßen, „30“ in Einfahrten.
 - **Bäume** auch in Seitenstraßen (`STREET_TREES`). Müllhaufen an Hauswänden: jedes 25. statt jedes fünfte Haus ohne Laden.
 
+- **Rheinufer** (`tools/verges.py`): Grasstreifen am Bordstein, grüner Mittelstreifen und Bäume alle 7,5 bis 8 m, dahinter der Weg und eine zweite
+  Reihe. Vorlage waren neun freie Straßenfotos (Panoramax, CC BY-SA 4.0), nur angesehen: nichts davon ist im Repo oder als Textur im Spiel.
+- **Wegenetz**: Poller schneiden das Netz der Leute nur am Platz (`BOLLARDS_NEAR` in `build_street_net.py`), sonst weicht `WalkBlocks` aus. Mit 900
+  kleinen Löchern mehr war das Netz beim Start zu spät fertig, und niemand fand in den ersten Sekunden einen Weg. Größe im Blick behalten: rund
+  16.000 Flächen sind in Ordnung, 20.000 waren zu viel.
+
 `python3 tools/measure_streets.py` zählt je Straße und 100 m, was dasteht. `python3 tools/check_streets.py` prüft die Mindestwerte der wichtigen
 Straßen und dass nichts in einer Bucht oder auf der Fahrbahn steht. Beide lesen nur.
 
