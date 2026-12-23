@@ -537,7 +537,7 @@ mit Hof und Lager, `wohnung.md`), `feel` (Zufallsereignisse, Dinge zum Benutzen,
 Kästen, `hud.md`) und `saves` (**immer der letzte Eintrag**; Hauptmenü, Ladeseite, elf Testspielstände in `data/saves/`, neu mit `tools/build_saves.gd`,
 `spielstaende.md`). Dazu: Einsatzwagen und Mannschaftswagen, Autobrand und Explosion (`autobrand.md`), Tragen und Werfen von Möbeln, Bahn und Bus zum
 Mitfahren, Figuren mit richtigem Körper, Grafikstufen und Verdeckung (`leistung.md`).
-Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
+Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `curbs.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
 `build_map_vector.py`, `build_street_net.py`, `--import`, `bake_navmesh.gd`, `build_shops.py`, `--import` (erzeugte Dateien nie von Hand mischen, sondern neu bauen).
 Zuhörer in `Events` und Abschnitte in `GameState` hängen an der Kennung ihres Besitzers: **Auf `Callable.is_valid()` ist bei Lambdas mit gelöschtem
 Besitzer kein Verlass** (Absturz mit Signal 11), ebenso stürzt ein Methodenaufruf auf eine freigegebene Figur ab (`check_events`, `check_freed`).

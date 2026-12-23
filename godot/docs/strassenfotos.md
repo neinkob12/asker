@@ -79,7 +79,7 @@ Zeigt ein Foto nur einen Teil eines Hauses, steht `teil: true` dabei: Dann gilt 
 - **Dinge**: Laternen, Bügel, Bänke, Parkautomaten, Papierkörbe, Briefkästen und Litfaßsäulen stehen zuerst an ihrer kartierten Stelle (höchstens 4 m verschoben), danach füllen die Regeln Lücken.
 - **Radstreifen** sind markiert, wo sie kartiert sind. Severinstraße und Chlodwigplatz (`KEEP`) bleiben, wie sie nach den Vorgaben des Spielers gebaut wurden.
 
-Nach neuen Straßendaten muss die ganze Welt neu gebaut werden, nach neuen Hausdaten genügen `house_facts.py`, `build_facades.py --alles`, `build_occluders.py` und `--import`.
+Nach neuen Straßendaten muss die ganze Welt neu gebaut werden (mit `curbs.py` nach `build_world.py`), nach neuen Hausdaten genügen `house_facts.py`, `build_facades.py --alles`, `build_occluders.py` und `--import`.
 
 ## Geprüft und gemessen (23.12.2026)
 
