@@ -124,3 +124,7 @@ Die Körper der Getroffenen gehören Session A.
 - *Gesehen* (Bildfolgen): 30 km/h seitlich, 50 km/h Van und Kleinwagen, 60 km/h übers Dach, Überrollen, Treppe, Schüsse auf Tote mit und ohne Blut, Trefferflächen in vier Haltungen. *Nur gemessen:* Bus, Bahn, Verkehr, Stich, Tritt, Wurf, Ton.
 - *Offen:* In Autos sitzt keine gezeichnete Figur, also auch keine Trefferfläche hinter der Scheibe. Einmal stürzte ein Prüflauf mit Signal 11 ab, in allen späteren Läufen nicht wieder; Ursache unbekannt.
 - *Kleine Eingriffe in fremde Dateien:* `weapons/shot.gd` und `weapons/armory.gd`, `player.gd` (nur Faustschlag), `main.gd`, `riders_system.gd`.
+**Session C „Polizei“ (23.12.2026, Themen 6 bis 8):** Fertig. Ursache der Wagen bei 2 Sternen: Sie fuhren erst ab, wenn die neue Stufe gar keine Wagen mehr
+kannte. Jetzt 14 Lagestufen als Tabelle, eine Obergrenze für alle Einsatzwagen, Abfahren bei sinkender Lage, Ersatz in Wellen, Tote und Wracks sofort von beiden
+Karten. Werte vorher und nachher in `godot/docs/fahndung.md`, „Lagestufen“. Neu: `check_wanted_stages`, `measure_wanted`, `film_wanted`. Fremde Dateien,
+klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/markers.gd` und `game/big_map.gd` (Tote). Gesehen nur als Standbilder.

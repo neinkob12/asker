@@ -210,8 +210,7 @@ func _draw() -> void:
 		MapDraw.marker(self, "shop", p, 8.5, MapDraw.icon_of(m))
 		if zoom > GameBalance.BIGMAP_LABEL_PX * 1.9:
 			_label(p + Vector2(13, 6), String(m["label"]), 16, UiStyle.DIM, taken)
-	for o in get_tree().get_nodes_in_group("officers"):
-		var n := o as Node3D
+	for n: Node3D in Minimap.shown_officers(get_tree()):
 		var p := to_map(Vector2(n.global_position.x, n.global_position.z))
 		var look: Variant = n.get("look_yaw")
 		if look != null:
