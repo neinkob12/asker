@@ -103,7 +103,8 @@ var _torque_now := 0.7
 var _hand_amt := 0.0
 var _roll_free := 0.0               # Sekunden ohne Stabilisator nach einem Gewaltstoß
 var _brake_in := 0.0
-var _wheel_mi: Array = []
+var wheel_views: Array[CarWheel] = []        # die Räder im Bild
+var _wheel_rate: Array[float] = [0.0, 0.0, 0.0, 0.0]     # Drehtempo je Rad (rad/s, positiv = vorwärts)
 var _wheel_ground: Array[float] = [1.0, 1.0, 1.0, 1.0]   # geglättete Haftung je Rad (Prüfzahlen)
 
 # --- Unfallfolgen (Auftrag 55) ---
@@ -127,6 +128,7 @@ var _rng := RandomNumberGenerator.new()
 var _cam_kick := 0.0
 var _tunnel_t := 0.0
 static var _serial := 0
+const WHEEL_SIGN := -1.0             # Vorzeichen von `VehicleWheel3D.get_rpm`: vorwärts = negativ (gemessen, `check_car_looks`)
 
 
 func setup(model: String, paint: Color) -> void:
@@ -148,6 +150,7 @@ func setup(model: String, paint: Color) -> void:
 	# wie einen unendlich schweren Körper weg (Rückmeldung des Spielers). Treffer, Schieben und Überrollen rechnet das System `impact`
 	# aus dem Tempo (Massenverhältnis, Impuls aufs Auto); ohne `impact` fährt das Auto durch Passanten.
 	collision_mask = 1 | 4 | 16
+	continuous_cd = true        # Auftrag 63: Bei 100 km/h springt der Wagen 46 cm je Schritt, mit der Ecke rutschte er sonst durch Laternen und Masten
 	contact_monitor = true
 	max_contacts_reported = 6
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -220,13 +223,14 @@ func setup(model: String, paint: Color) -> void:
 		var attach_y: float = float(w["radius"]) + PhysicsBalance.SUSP_REST - sag
 		_attach.append(attach_y)
 		wheel.position = Vector3(w["pos"].x, attach_y, w["pos"].z)
-		var wm := MeshInstance3D.new()
-		wm.mesh = w["mesh"]
-		wheel.add_child(wm)
 		add_child(wheel)
 		wheels.append(wheel)
 		wheel_specs.append(w)
-		_wheel_mi.append(wm)
+		var shown := CarWheel.new()               # das Rad im Bild hängt am Auto, nicht am drehenden Physik-Rad (Auftrag 63)
+		add_child(shown)
+		shown.setup(w)
+		shown.position = wheel.position
+		wheel_views.append(shown)
 	# Scheinwerfer
 	for sx in [-0.62, 0.62]:
 		var l := SpotLight3D.new()
@@ -331,6 +335,7 @@ func place(xf: Transform3D, vel := Vector3.ZERO, ignore: Array[RID] = []) -> boo
 	global_transform = pose
 	for i in wheels.size():                        # nur das Bild bis zum ersten Physik-Schritt: Räder stehen gleich auf dem Boden
 		wheels[i].position.y = _attach[i] - gaps[i]
+		wheel_views[i].position = wheels[i].position
 	# Im allerersten Schritt kennen die Räder den Boden noch nicht (Federn ohne Kraft): Das eine Bild freien Fall hebt dieser Schubs auf.
 	linear_velocity += Vector3.UP * GRAVITY / float(Engine.physics_ticks_per_second)
 	return true
@@ -384,6 +389,12 @@ func _update_brake_light() -> void:
 
 func forward_speed() -> float:
 	return -global_transform.basis.z.dot(linear_velocity)
+
+
+## Räder drehen im Takt der Bilder, nicht der Physik: Bei 144 Bildern je Sekunde stünden sie sonst zwischen zwei Schritten.
+func _process(delta: float) -> void:
+	for i in wheel_views.size():
+		wheel_views[i].turn(_wheel_rate[i], delta, steering if wheel_specs[i]["steer"] else 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -692,7 +703,8 @@ func _update_wheels(delta: float, live: bool) -> void:
 		_wheel_ground[i] = g
 		# Rad im Bild genau auf den Boden heben (siehe `_ray_gain`)
 		var pressed := maxf(PhysicsBalance.SUSP_REST - (_attach[i] - w.position.y), 0.0) if w.is_in_contact() else 0.0
-		(_wheel_mi[i] as MeshInstance3D).position.y = pressed * w.wheel_radius / (PhysicsBalance.SUSP_REST + w.wheel_radius)
+		wheel_views[i].position = w.position + Vector3(0, pressed * w.wheel_radius / (PhysicsBalance.SUSP_REST + w.wheel_radius), 0)
+		_wheel_rate[i] = WHEEL_SIGN * w.get_rpm() * TAU / 60.0
 		w.wheel_friction_slip = clampf(PhysicsBalance.GRIP_BASE * g, 0.35, 4.6)
 		w.brake = br
 		if slip_f > PhysicsBalance.SLIP_FULL * 0.9 or slip_r > PhysicsBalance.SLIP_FULL * 0.9:
@@ -962,7 +974,7 @@ func repair() -> void:
 	for i in wheels.size():
 		if wheel_flat[i]:
 			wheel_flat[i] = false
-			(_wheel_mi[i] as MeshInstance3D).scale = Vector3.ONE
+			wheel_views[i].squash(1.0)
 			wheels[i].suspension_stiffness = _stiff
 
 

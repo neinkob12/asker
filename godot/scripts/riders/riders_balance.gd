@@ -13,7 +13,8 @@ const RAM_ON := true                   # das Spielerauto wirft Fahrer ab
 const PLAYER_THROWN_ON := true         # ein Verkehrsauto wirft den Spieler vom Rad
 
 # --- Vom Rad holen ---
-const PULL_RANGE := 3.4                # so nah muss der Spieler sein (der Blickstrahl ist 3,2 m lang)
+const PULL_RANGE := 3.8                # so nah muss der Spieler sein (der Blickstrahl ist 3,2 m lang)
+const REACH_CONE := 0.45               # ohne genau zu zielen: so weit darf der Fahrer neben der Blickrichtung sein (Kosinus, Auftrag 63)
 const PULL_SPEED_BOOST := 1.0          # Wucht: so viel m/s schiebt der Zug den Fahrer vom Spieler weg
 const PULL_DAMAGE := 6.0               # Schaden durch das Herunterziehen
 const FALL_DAMAGE_PER_MS := 1.6        # Sturzschaden je m/s Tempo des Rades (Rad 5 m/s etwa 8)
@@ -38,6 +39,7 @@ const RIDER_LEG_COLLAPSE := 0.5        # unter diesem Anteil der Gesundheit nach
 const BIKE_MASS := 14.0                # kg
 const SCOOTER_MASS := 16.0
 const MOTORBIKE_MASS := 180.0
+const MOPED_MASS := 95.0
 const BIKE_FRICTION := 0.85
 const BIKE_BOUNCE := 0.12
 const BIKE_LINEAR_DAMP := 0.35         # bremst das Rutschen (größer: bleibt früher liegen)

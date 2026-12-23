@@ -15,6 +15,8 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		"rear": snappedf(v.damage_rear, 0.1), "pull": snappedf(v.pull, 0.01), "glass": v.glass_level, "wrecked": v.wrecked,
 		"lost": v.lost_parts.keys(), "flat": flat_wheels(v), "from": String(v.get_meta("stolen_from", "own")),
 	}
+	if v.glass_level > 0:
+		out["panes"] = v.car_damage.glass.capture()
 	if v.has_meta("emergency_kind"):
 		out["siren_kind"] = String(v.get_meta("emergency_kind"))
 		var u := _stolen_unit(game, v)
@@ -48,7 +50,11 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	_dents(v)
 	v.glass_level = clampi(int(e.get("glass", 0)), 0, 2)
 	if v.glass_level > 0:
-		v.car_damage.set_glass_state(v.glass_level)
+		if e.get("panes") is Dictionary:
+			v.car_damage.glass.restore(e["panes"])
+			v.car_damage.rebuild()
+		else:
+			v.car_damage.set_glass_state(v.glass_level)            # alte Stände kennen nur die Stufe
 	for kind: Variant in (e["lost"] if e.get("lost") is Array else []):
 		if String(str(kind)) in ["bumper_f", "bumper_r", "door_l", "door_r"]:
 			v.lost_parts[String(kind)] = true
@@ -58,7 +64,7 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 		var w := int(i)
 		if w >= 0 and w < v.wheels.size() and not v.wheel_flat[w]:      # wie `CarFx.burst_tire`, ohne Knall
 			v.wheel_flat[w] = true
-			(v._wheel_mi[w] as MeshInstance3D).scale = Vector3(1.0, PhysicsBalance.TIRE_FLAT_SQUASH, 1.0)
+			v.wheel_views[w].squash(PhysicsBalance.TIRE_FLAT_SQUASH)
 			v.wheels[w].suspension_stiffness *= 0.78
 	if bool(e.get("wrecked", false)):
 		v.wrecked = true                                 # Totalschaden, aber er brennt nicht noch einmal

@@ -162,7 +162,7 @@ func _check_riding() -> void:
 		var home := w.global_transform
 		_stand_near(w, 1.2)
 		await t.wait(0.3)
-		t.ok(rd.hint == "E  Aufsteigen", "%s: in der Nähe steht der Hinweis „E Aufsteigen“" % w.spec["title"])
+		t.ok(rd.hint == "E  %s klauen" % w.spec["title"], "%s: in der Nähe steht der Hinweis „E … klauen“" % w.spec["title"])
 		await t.press("interact")
 		await t.wait(0.2)
 		t.ok(rd.mounted == w and not pl.active and w.rider != null and w.rider.visible, "%s: E steigt auf, Fahrer sichtbar, Spieler zu Fuß aus" % w.spec["title"])

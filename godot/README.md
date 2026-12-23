@@ -76,6 +76,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
+| `obstacles` | `scripts/obstacles/` | Nichts ist Luft: Räder, Roller und Mopeds klauen, Autos werfen sie um, Laternen brechen ab, Leute gehen außen herum | `docs/hindernisse.md` | `check_obstacles` |
 | `feel` | `scripts/feel/` | Spielgefühl: Mission „Erster Tag“, Sprüche und Filmen, Zufallsereignisse mit Eingriff, Dinge zum Anfassen, Kamerafahrt, Klangbett, Musik bei Fahndung | `docs/gefuehl.md` | `check_feel` |
 | `transit` | `scripts/life/transit/` | In Bahn und Bus einsteigen, mitfahren, sitzen, aussteigen | `docs/bahn.md` | `check_transit`, `check_transit_ride` |
 | `home` | `scripts/home/` | Eigene Wohnung mit Tor, Hof, Lager, Küche, Bad und Bett | `docs/wohnung.md` | `check_home` |

@@ -57,6 +57,28 @@ func hint_for(body: Node, player: Node) -> String:
 	return "E  Runterziehen"
 
 
+## Der Fahrer, den der Spieler gerade greifen kann, ohne ihn genau anzusehen (Auftrag 63): Ein Rad fährt in einer halben Sekunde vorbei, der
+## Blickstrahl trifft es kaum.
+func rider_in_reach(player: Node3D) -> Node:
+	if not enabled:
+		return null
+	var fwd := -player.global_transform.basis.z
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var best: Node = null
+	var best_d := B.PULL_RANGE
+	for n in get_tree().get_nodes_in_group("traffic_vehicles"):
+		var body := n as Node3D
+		if body == null or body.global_position.distance_squared_to(player.global_position) > 64.0 or not _can_pull(body, player):
+			continue
+		var to := body.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d < best_d and (d < 1.0 or fwd.dot(to / d) > B.REACH_CONE):
+			best_d = d
+			best = body
+	return best
+
+
 func _can_pull(body: Node, player: Node) -> bool:
 	if body == null or not is_instance_valid(body) or not body.has_method("has_rider") or not body.has_rider():
 		return false
@@ -360,6 +382,7 @@ func _on_bike_settled(bike: FallenBike) -> void:
 	if riding == null or not riding.has_method("adopt"):
 		two.queue_free()
 		return
+	two.set_meta("own", true)              # der Überfall auf den Fahrer ist schon gemeldet
 	riding.call("adopt", two, t, side)
 	landed.append({"two": two, "t": 0.0})
 	stats["bikes_landed"] += 1
@@ -429,6 +452,13 @@ func _cleanup() -> void:
 		riders.erase(oldest)
 		if is_instance_valid(op):
 			(op as Node).queue_free()
+
+
+## Dieses Rad verwaltet gerade jemand anderes (`ObstaclesSystem`): nicht mehr wegräumen.
+func forget(two: TwoWheeler) -> void:
+	for l in landed.duplicate():
+		if is_instance_valid(l["two"]) and l["two"] == two:
+			landed.erase(l)
 
 
 func _free_landed(l: Dictionary) -> void:

@@ -879,6 +879,7 @@ func _do_move(delta: float, speed: float) -> void:
 	to.y = 0
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
+	dir = WalkBlocks.steer(self, dir, next)          # um Tonnen, Räder und Masten herum (Auftrag 63)
 	var target_vel := _avoid(dir * sp)
 	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
 		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
@@ -1208,6 +1209,7 @@ func _do_order(delta: float) -> void:
 		arrived.emit()
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
+	dir = WalkBlocks.steer(self, dir, next)
 	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
 	if not own and _must_wait(dir, delta):
 		tv = Vector3.ZERO                    # am Bordstein oder vor dem Gleis (Auftrag 56)
