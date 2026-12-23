@@ -9,7 +9,8 @@
 //   Haar   Alpha = Dichte (1 geschlossen, 0 ausgefranst), detail = Ort quer zur Strähne in Metern
 //   Stoff  Blau = Art (0 glatt, 0,5 Jeans, 1 Rippstrick), detail = Ort quer zur Rippe in Metern
 // Plätze (Reihenfolge wie PersonLook.SLOTS): 0 skin, 1 hair, 2 top, 3 top2, 4 bottom, 5 shoes, 6 sole, 7 eyewhite, 8 iris, 9 lip,
-// 10 frame, 11 hat, 12 hat2, 13 brow, 14 stubble, 15 bottom2, 16 lens, 17 badge, 18 layer, 19 layer2, 20 acc, 21 acc2, 22 metal.
+// 10 frame, 11 hat, 12 hat2, 13 brow, 14 stubble, 15 bottom2, 16 lens, 17 badge, 18 layer, 19 layer2, 20 acc, 21 acc2, 22 metal,
+// 23 tag, 24 tag2 (Namensschild, Knöpfe und Stifte der Mitarbeiter: glatter Kunststoff).
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
@@ -18,6 +19,11 @@ uniform float lift = 0.0;            // nachts etwas aufhellen, damit Gesichter 
 uniform float wet = 0.0;             // 0 trocken .. 1 nass (Stoff dunkler und glänzender)
 uniform float wrinkle = 0.3;         // Alter der Haut: 0 glatt .. 1 faltig
 uniform float grime = 0.0;           // Schmutz an Knien, Ellbogen, Saum und Schuhen
+// Spuren der Arbeit (Auftrag 64, nur Mitarbeiter; 0 = aus, Passanten bleiben wie bisher)
+uniform vec4 stain_color : source_color = vec4(0.05, 0.045, 0.04, 0.0);      // Flecken auf der Vorderseite, Alpha = Stärke
+uniform vec4 dust_color : source_color = vec4(0.93, 0.90, 0.84, 0.0);        // Wischer und Staub (Mehl, Erde, abgewischte Hände)
+uniform float stain_seed = 0.0;
+uniform float ink = 0.0;             // Tattoos auf den Unterarmen
 uniform float smooth_amount = 1.0;   // 0 = ganz flach schattiert (alter Stil), 1 = weiche Normalen aus dem Baukasten
 // Wunden (gehört Strang gore): je Eintrag xyz = Ort in der Ruhelage des Modells, w = Radius in Metern (0 = aus)
 uniform vec4 wounds[8];
@@ -254,10 +260,38 @@ void fragment() {
 			float worn = smoothstep(0.0, 0.075, rest.z + 0.015) * smoothstep(0.38, 0.60, rest.y) * smoothstep(0.92, 0.74, rest.y) * smoothstep(0.085, 0.0, abs(abs(rest.x) - 0.10));
 			c = mix(c, c * 1.35 + vec3(0.035, 0.04, 0.045), denim * worn * (0.45 + 0.4 * fold));
 		}
+	} else if (s == 23 || s == 24) {
+		rough = 0.34;
+		spec = 0.45;
 	} else if (s == 5 || s == 6) {
 		rough = s == 6 ? 0.9 : 0.52;
 		spec = 0.32;
 		c *= 1.0 - 0.12 * (vnoise(rest * 95.0) - 0.5);
+	}
+
+	// Spuren der Arbeit: Spritzer und Tropfen vorn am Bauch, Wischer an der Hüfte, wo man die Hände abstreift
+	if (stain_color.a + dust_color.a > 0.01 && is_cloth) {
+		vec3 q = rest + vec3(stain_seed * 3.7, stain_seed * 1.3, 0.0);
+		float front = smoothstep(0.02, 0.07, rest.z) * smoothstep(1.42, 1.20, rest.y) * smoothstep(0.50, 0.72, rest.y) * step(abs(rest.x), 0.26);
+		float cuffs = smoothstep(0.44, 0.50, abs(rest.x)) * step(1.30, rest.y);
+		float where = max(front, cuffs * 0.55);
+		float big = smoothstep(0.66, 0.74, vnoise(q * 21.0) * 0.75 + vnoise(q * 63.0) * 0.25);
+		float drops = smoothstep(0.80, 0.86, vnoise(q * 74.0));
+		float ring = big * (0.72 + 0.28 * vnoise(q * 160.0));
+		float st = clamp(ring + 0.85 * drops, 0.0, 1.0) * where * stain_color.a;
+		c = mix(c, stain_color.rgb * (0.8 + 0.4 * vnoise(q * 40.0)), st);
+		rough = mix(rough, 0.62, st);
+		float wipe = smoothstep(0.42, 0.80, vnoise(vec3(q.x * 46.0, q.y * 9.0, q.z * 20.0))) * (0.55 + 0.45 * vnoise(q * 130.0));
+		float hip = smoothstep(0.16, 0.05, abs(rest.y - 0.96)) * smoothstep(0.04, 0.10, abs(rest.x)) * smoothstep(-0.02, 0.05, rest.z);
+		c = mix(c, dust_color.rgb, clamp(wipe * (0.95 * hip + 0.40 * front + 0.5 * cuffs), 0.0, 0.85) * dust_color.a);
+	}
+	if (ink > 0.01 && s == 0 && abs(rest.x) > 0.33 && abs(rest.x) < 0.655 && rest.y > 1.2) {
+		// Tattoos: verwaschene blauschwarze Formen auf dem Unterarm, keine lesbaren Zeichen
+		vec3 q = vec3(rest.x * 24.0 + stain_seed, rest.y * 34.0, rest.z * 34.0);
+		float a1 = abs(vnoise(q) - 0.5);
+		float lines = smoothstep(0.055, 0.025, a1) + 0.55 * smoothstep(0.60, 0.68, vnoise(q * 0.7 + 9.0));
+		float ends = smoothstep(0.33, 0.37, abs(rest.x)) * smoothstep(0.655, 0.62, abs(rest.x));
+		c = mix(c, vec3(0.055, 0.07, 0.085), clamp(lines, 0.0, 1.0) * ends * ink * 0.72);
 	}
 
 	// Schmutz: Knie, Ellbogen, Saum der Hose, Schuhe

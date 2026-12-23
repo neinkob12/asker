@@ -77,7 +77,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("muelleimer", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
 	# Tafel und Licht
 	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), h - 0.57, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
-	RoomProps.title_sign(root, b, title, Vector3(-w * 0.5 + 0.05, 2.38, 0.95), accent, 1.9, PI * 0.5)
+	RetailProps.title(root, m, title, Vector3(-w * 0.5 + 0.01, 2.38, 0.95), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "blech", PI * 0.5, 1.9)
 	m.lamp(root, "lampe_roehre", Vector3(0, h - 0.01, -1.35), Color(1.0, 0.93, 0.8), 1.0, 5.0)
 	m.lamp(root, "lampe_schirm", Vector3(left + 0.75, h, 1.6), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
 	m.lamp(root, "lampe_schirm", Vector3(w * 0.5 - 0.6, h, 0.75), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
