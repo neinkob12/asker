@@ -159,6 +159,16 @@ func _on_rammed(d: Dictionary) -> void:
 		return
 	var vel: Vector3 = d.get("velocity", Vector3.ZERO)
 	var spd := float(d.get("speed", vel.length()))
+	# Auftrag 66: Wer fährt, bekommt genau denselben Stoß wie jemand, der steht (System `impact`); hier kommt er nur vom Rad
+	var impact := get_tree().get_first_node_in_group("impact_player")
+	if impact != null and spd >= B.RAM_HANDOVER_FROM:
+		var r := knock_off(body, {"impulse": (Vector3(vel.x, 0.0, vel.z) * B.RAM_PUSH).limit_length(B.RAM_MAX_PUSH), "cause": "ram", "handover": true})
+		if bool(r["ok"]):
+			var hit: Dictionary = impact.call("car_hits_rider", r["ped"], game.get("current_vehicle"), vel, spd)
+			r["dead"] = bool(hit.get("killed", false))
+			stats["rammed"] += 1
+			d["handled"] = true
+		return
 	var dmg := clampf(spd * B.RAM_DAMAGE_PER_MS, 8.0, 90.0)
 	var push := Vector3(vel.x, 0.0, vel.z) * B.RAM_PUSH
 	push = push.limit_length(B.RAM_MAX_PUSH)
@@ -196,6 +206,7 @@ func knock_off(body: Node, opt: Dictionary = {}) -> Dictionary:
 	var two: TwoWheeler = body.call("take_two")
 	if two == null:
 		return res
+	var seat := SeatPose.take(two)              # so saß er eben noch (Auftrag 66): genau so beginnt sein Sturz
 	# Der sitzende Fahrer verschwindet sofort vom Rad: Es gibt nur eine Figur, die Ragdoll des Passanten (kein Doppel-Fahrer)
 	if two.rider != null:
 		two.rider.visible = false
@@ -216,7 +227,7 @@ func knock_off(body: Node, opt: Dictionary = {}) -> Dictionary:
 	# das Rad
 	var bike := FallenBike.new()
 	_bike_parent().add_child(bike)
-	bike.setup(two, kind, Transform3D(Basis(xf.basis), xf.origin), vel + push * 0.4, side)
+	bike.setup(two, kind, Transform3D(xf.basis.orthonormalized(), xf.origin), vel + push * 0.4, side)
 	bike.settled.connect(_on_bike_settled)
 	bikes.append(bike)
 	stats["bikes_down"] += 1
@@ -247,13 +258,43 @@ func knock_off(body: Node, opt: Dictionary = {}) -> Dictionary:
 				or ped.health < Balance.PED_HEALTH * 0.15:
 			ped.stay_down = true
 	var launch := vel * B.LAUNCH_KEEP_SPEED + push + Vector3(0, B.LAUNCH_UP, 0)
-	riders.append({"ped": ped, "phase": "delay", "t": 0.0, "delay": B.START_DELAY_FRAMES, "punched": bool(opt.get("punched", false)),
+	var seated := SeatPose.give(ped, seat)
+	var handover := bool(opt.get("handover", false))
+	if handover:                                # den Stoß und den Schaden rechnet gleich `impact`, wie bei jedem Fußgänger
+		ped.health = Balance.PED_HEALTH
+		ped.velocity = vel
+		ped.visible = true
+	elif seated:
+		ped.start_ragdoll(launch)
+		ped.visible = true
+	riders.append({"ped": ped, "phase": "down" if seated or handover else "delay", "t": 0.0, "delay": B.START_DELAY_FRAMES, "punched": bool(opt.get("punched", false)),
 			"reaction": "", "react_t": 0.0, "dead_t": 0.0, "launch": launch, "dir": push})
 	Sfx.play_at(B.SOUND_FALL, xf.origin, -4.0)
 	res = {"ok": true, "ped": ped, "bike": bike, "dead": kill}
 	Events.send("rider_knocked_off", {"rider": ped, "bike": bike, "cause": cause, "dead": kill, "pos": xf.origin})
 	_trim()
 	return res
+
+
+## Das Zweirad des Spielers fliegt ohne ihn weiter (Auftrag 66): derselbe Starrkörper wie bei jedem anderen Fahrer. `vel` eigenes Tempo,
+## `push` der Stoß. Liegt es, kann er es wieder aufheben.
+func drop_bike(two: TwoWheeler, xf: Transform3D, vel: Vector3, push: Vector3) -> Node:
+	var riding: Object = game.get("riding")
+	two.clear_rider()
+	if riding != null and riding.has_method("lend"):
+		riding.call("lend", two)
+	two.set_physics_process(false)
+	two.set_process(false)
+	two.collision_layer = 0
+	two.collision_mask = 0
+	two.remove_from_group("twowheelers")
+	two.model.transform = Transform3D.IDENTITY
+	var bike := FallenBike.new()
+	_bike_parent().add_child(bike)
+	bike.setup(two, two.kind, Transform3D(Basis(xf.basis), xf.origin), vel + push, 1.0 if push.dot(xf.basis.x) < 0.0 else -1.0)
+	bike.settled.connect(_on_bike_settled)
+	bikes.append(bike)
+	return bike
 
 
 func _bike_parent() -> Node:

@@ -455,10 +455,11 @@ func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	clerk.global_position = room.global_transform * ((info["clerk"] as Vector3) + Vector3(0, 0.08, 0))
 	clerk.look_yaw = float(info["clerk_yaw"]) + room.global_rotation.y
 	clerk.stand_still(false)
-	clerk.model.rotation.y = clerk.look_yaw - clerk.rotation.y
+	clerk.face(clerk.look_yaw)
 	clerk.begin_act("idle")
 	clerk.act_time = 1.0e9                  # der Verkäufer bleibt bei „stehen und schauen“ (kein Rauchen im Laden)
 	p.clerk = clerk
+	clerk.set_meta("till", info.get("till", {}))      # Überfall: wo die Kasse steht (`TillSpot`, Raumkoordinaten)
 	ClerkWork.attach(clerk, kind, info)     # Auftrag 64: Handgriffe hinter der Theke
 
 
@@ -475,6 +476,8 @@ func make_life(p: ShopPlace, room: Node3D, info: Dictionary, grid: ShopGrid) -> 
 	c.grid = grid
 	room.add_child(c)
 	c.setup(self, game, p, room, info, p.clerk as Pedestrian)
+	if p.clerk is Pedestrian:
+		(p.clerk as Pedestrian).set_meta("grid", grid)
 	var t := ShopTheft.new()
 	t.name = "Diebstahl"
 	t.grid = grid

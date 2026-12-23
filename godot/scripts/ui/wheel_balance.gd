@@ -8,8 +8,7 @@ const TIME_SCALE := 0.15                 # so langsam läuft das Spiel bei offen
 const SLOW_TICKS := 240                  # Physikschritte je Spielsekunde in der Zeitlupe (sonst ruckelt sie), danach wieder der alte Wert
 const DEAD_ZONE := 34.0                  # so weit muss die Maus aus der Mitte, bis ein Fach gewählt ist (Punkte)
 const REACH := 120.0                     # weiter läuft der unsichtbare Zeiger nicht hinaus (kleiner = schnellerer Wechsel auf die andere Seite)
-const SMOKE_SECONDS := 1.9               # Dauer der Handbewegung beim Joint
-const JOINT_HEAL := 35.0                 # Gesundheit für einen Joint im Stehen
+const JOINT_HEAL := 35.0                 # Gesundheit für einen Joint im Stehen, verteilt auf die Züge
 
 ## Die Fächer im Uhrzeigersinn, das erste oben.
 const GROUPS := [

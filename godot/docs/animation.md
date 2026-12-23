@@ -269,6 +269,10 @@ Schrittlänge von `Run` gerechnet wird. Mit den Aufnahmen (Standard) ist beides 
 
 ## Quellen und Lizenzen
 
+Angst vor der Waffe (`data/angst.json`, Auftrag 66): **Emotional body motion data**, Jung Myeongul, Cho Youngwug, Kim Jejoong, Kim Hyungsook, Kim Kwanguk (Kenny), CC BY 4.0,
+`zenodo.org/records/10052504`. Nur Messpunkte (19 Gelenke), deshalb keine Clips in `mocap.res`, sondern Haltungswerte, die `PanicPose` per IK auf jede Figur legt. Im Datensatz sind
+linker und rechter Arm vertauscht benannt; `tools/build_panic.py` richtet das.
+
 100STYLE (Ian Mason) und EMM („Environment-aware Motion Matching“, Ponton, Andrews, Andújar, Pelechano) stehen unter **CC BY 4.0**: Die Nennung unter
 „Mitwirkende“ und in `assets/LIZENZ.md` ist Pflicht, auch der Hinweis auf die Bearbeitung. Quaternius und die Läufer sind CC0. Nicht erlaubt: Bandai Namco, LAFAN1,
 BONES-SEED, Mixamo (Gründe im Auftragsblatt 59).

@@ -75,6 +75,7 @@ func setup(g: Node) -> void:
 		player.attack_hooked = false
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("game_ready", _on_game_ready)
+	Events.on("weapon_fired", rob.on_shot)
 	Events.on("wheel_collect", _on_wheel_collect)
 	GameState.register_section(SAVE_ID, Callable(self, "_save_section"), Callable(self, "_load_section"), Callable(self, "_reset_section"))
 	GameState.new_game_started.connect(_reset_section)
@@ -86,6 +87,7 @@ func setup(g: Node) -> void:
 func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("game_ready", _on_game_ready)
+	Events.off("weapon_fired", rob.on_shot)
 	Events.off("wheel_collect", _on_wheel_collect)
 	if GameState.new_game_started.is_connected(_reset_section):
 		GameState.new_game_started.disconnect(_reset_section)

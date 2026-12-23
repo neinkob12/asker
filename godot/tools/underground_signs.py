@@ -93,9 +93,9 @@ def net_plan(d, w, h, _):
     d.rectangle((0, 0, w, h), fill=(240, 240, 234))
     d.rectangle((0, 0, w, h * 0.1), fill=BLUE)
     text(d, (w / 2, h * 0.05), "Liniennetz", font("sans", int(h * 0.055)), WHITE)
-    lines = [((196, 44, 40), [(0.12, 0.3), (0.35, 0.3), (0.55, 0.5), (0.55, 0.9)], ["Alter Hafen", "Hafenring", "Südtor", "Rheinpark"]),
-             ((40, 120, 62), [(0.1, 0.75), (0.4, 0.75), (0.6, 0.55), (0.92, 0.55)], ["Ziegelei", "Volksgartenring", "", "Torwall"]),
-             ((222, 150, 30), [(0.88, 0.2), (0.7, 0.36), (0.55, 0.5), (0.3, 0.92)], ["Brückenplatz", "Obermarkt", "", "Wiesental"])]
+    lines = [((222, 150, 30), [(0.84, 0.5), (0.84, 0.86)], ["", "Schönhauser Straße"]),
+             ((40, 120, 62), [(0.08, 0.26), (0.28, 0.38), (0.5, 0.5), (0.84, 0.5)], ["Eifelstraße", "Ulrepforte", "", "Ubierring"]),
+             ((196, 44, 40), [(0.5, 0.2), (0.5, 0.35), (0.5, 0.5), (0.5, 0.7)], ["Severinstraße", "Kartäuserhof", "Chlodwigplatz", "Bonner Wall"])]
     for c, pts, names in lines:
         q = [(x * w, y * h) for x, y in pts]
         d.line(q, fill=c, width=int(w * 0.018), joint="curve")
@@ -117,7 +117,7 @@ def area_plan(d, w, h, _):
     d.ellipse((w * .4, h * .46, w * .54, h * .6), fill=(250, 250, 246), outline=(180, 190, 150), width=8)
     d.ellipse((w * .45, h * .51, w * .49, h * .55), fill=(200, 40, 36))
     d.rectangle((0, 0, w, h * 0.1), fill=PETROL)
-    text(d, (w / 2, h * 0.05), "Umgebung Südtor", font("sans", int(h * 0.055)), WHITE)
+    text(d, (w / 2, h * 0.05), "Umgebung Chlodwigplatz", font("sans", int(h * 0.055)), WHITE)
 
 
 def ad(bg, title, sub, fg=WHITE, face="round", shape=None):
@@ -198,7 +198,7 @@ def wall_name(d, w, h, _):
     """Namensschild an der Röhre: rotes Feld, darunter weiße Zeilen mit den Ausgängen."""
     d.rectangle((0, 0, w, h), fill=(240, 240, 236))
     d.rectangle((0, 0, w, h * .56), fill=(196, 30, 32))
-    text(d, (w * .05, h * .28), "Südtor", font("sans", int(h * .4)), WHITE, "lm")
+    text(d, (w * .05, h * .28), "Chlodwigplatz", font("sans", int(h * .34)), WHITE, "lm")
     for y, s in ((.68, "Ausgang Bonner Straße"), (.87, "Ausgang Merowingerstraße")):
         text(d, (w * .13, h * y), s, font("condensed", int(h * .13)), INK, "lm")
         d.polygon([(w * .05, h * y), (w * .085, h * (y - .05)), (w * .085, h * (y + .05))], fill=INK)
@@ -223,7 +223,7 @@ def entrance(d, w, h, _):
     d.line([(m + s * .3, m + s * .18), (m + s * .3, m + s * .58)], fill=WHITE, width=b)
     d.line([(m + s * .7, m + s * .18), (m + s * .7, m + s * .58)], fill=WHITE, width=b)
     d.arc((m + s * .3 - b / 2, m + s * .34, m + s * .7 + b / 2, m + s * .84), 0, 180, fill=WHITE, width=b)
-    text(d, (m * 1.6 + s, h / 2), "Südtor", font("sans", int(h * .42)), INK, "lm")
+    text(d, (m * 1.6 + s, h / 2), "Chlodwigplatz", font("sans", int(h * .42)), INK, "lm")
     x = w - m - s
     d.ellipse((x, m, x + s, m + s), fill=(200, 30, 34))
     d.ellipse((x + s * .13, m + s * .13, x + s * .87, m + s * .87), fill=(240, 240, 236))
@@ -257,7 +257,7 @@ def notice(d, w, h, _):
 
 def build(path):
     a = Atlas()
-    a.add("name", 1024, 176, plate("Südtor"))
+    a.add("name", 1024, 176, plate("Chlodwigplatz"))
     a.add("weg_bonner", 1024, 128, way("Ausgang Bonner Straße", "hoch"))
     a.add("weg_mero", 1024, 128, way("Ausgang Merowingerstraße", "hoch"))
     a.add("weg_gleis", 1024, 128, way("Gleis 1 und 2", "runter"))

@@ -642,6 +642,32 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
+einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
+(`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
+Auftrag 66, Session A (Godot: Überfall, 23.12.2026, `docs/auftraege/66-godot-ueberfall.md`, `godot/docs/ueberfaelle.md` „Der Verkäufer leert die Kasse“, `aktionen.md` „Ausrauben“): `HoldupAct` führt Überfallene
+(`beat`, `reach` mit IK), `TillAct` rafft alle Scheine auf einmal heraus (`CashHeap`), `PurseAct` streckt das Geld sofort hin, jeder Bedrohte zeigt aufgenommene Angst (`PanicPose`, `data/angst.json`), `Hands.take_thing` nimmt, was daliegt oder hingehalten wird. Kasse und Ablage findet `TillSpot` beim Bau des Raums:
+**nach Änderungen an Theke, Kasse oder Verkäufer `check_robbery` laufen lassen** (`--nur=raeume --teil=1/3`, `ablauf`, `weite`, `strasse`, auch mit 30 und 45 Bildern). Drehen in solchen Abläufen einmal je Bild (`_turn`), sonst rutschen die Füße.
+**Ein Figurenmodell dreht man nur mit `Pedestrian.face(yaw)`** (Weltwinkel), nie über `model.rotation.y`: Im Ladenraum ist schon der Elternknoten gedreht.
+Bilder ohne Stadt: `film_robbery.gd`, im Spiel: `film_robbery_live.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Auftrag 66, Session C „Wheelies und Anfahren“ (23.12.2026, `godot/docs/impact.md` „Der Spieler fliegt“, `zweiraeder.md`): Spieler und Passanten bekommen denselben Stoß, ob zu Fuß oder auf dem
+Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_player`: `vehicle_hits_player`, `player_crashes`), nie einen eigenen Schubs; der fliegende Körper ist `impact.you`. Strg = Wheelie
+(`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
+(auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
+Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waffen.md` „Messer“, `haende.md` „Vorschläge für neue Arme“): Links sticht das Messer in den Körperteil im Blick (bis 1,6 m, sonst Schnitt), rechts halten und links wirft es, E hebt es auf
+(`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
+Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
+braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Auftrag 66, Session H „Bordsteine und Fahrdienste“ (23.12.2026, `godot/docs/bordsteine.md`, `fahrdienste.md`): Nah am Betrachter besteht die Bordsteinkante aus einzelnen Steinen (`CurbStones` aus `data/curbs.bin`), fern
+und für Kollision und Wegenetz bleibt die einfache Kante in `ground.glb`. **`tools/curbs.py` läuft nach `build_world.py` und vor `--import`, `curbs.bin` gehört zu genau einem Boden** (`check_curbs`). Im Verkehr fahren die
+erfundenen Fahrdienste „Rüber“ und „Flitz“: Marken sind Daten in `HailBrand.BRANDS`, die Folie sitzt im Lack-Shader, der Halt ist `TrafficVeh.hail_stop`, die Fahrgäste führt `RideHail` (`check_ride_hail`, `--fixed-fps 60`). Die
+Tüte im Wind (`WindBag`) fliegt nur bei trockenem Wind. Offen: nur Standbilder gesehen, keine Bildrate, Klang nicht gehört.
+Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
+einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
+(`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
+Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()`). Liegende Zweiräder hebt man erst auf (`riders/bike_lift.gd`, hängt an `Riding._take`; wer jemanden sofort draufsetzen will, ruft
+`mount`). Stürze (`player_crashes` → `_tumble`) rechnen mit dem Tempo **vor** dem Aufprall (`hit_velocity`), Leute vor dem Zweirad prüft `_check_player_bike` wie beim Auto. Prüfung `check_bikes`, Filme `film_crash.gd`, `film_lift.gd`.
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.

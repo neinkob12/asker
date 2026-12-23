@@ -16,6 +16,9 @@ const GROUPS := [
 		{"what": "Environment-aware Motion Matching (Datensatz)", "by": "Jose Luis Ponton, Sheldon Andrews, Carlos Andújar, Nuria Pelechano",
 			"use": "Loslaufen, Anhalten und Umdrehen der Leute. Die Aufnahmen wurden angepasst: auf unsere Figuren übertragen, gekürzt, Füße geheftet.",
 			"src": "https://zenodo.org/records/17220516", "lic": CC_BY, "must": true},
+		{"what": "Emotional body motion data", "by": "Jung Myeongul, Cho Youngwug, Kim Jejoong, Kim Hyungsook, Kim Kwanguk (Kenny)",
+			"use": "Angst der Leute vor einer Waffe. Die Aufnahmen wurden angepasst: ausgewählt, in Haltungen umgerechnet, geglättet, zu Schleifen geschlossen.",
+			"src": "https://zenodo.org/records/10052504", "lic": CC_BY, "must": true},
 		{"what": "Constructing predictive models of human running (Messdaten)", "by": "Horst-Moritz Maus, Shai Revzen, John Guckenheimer, Christian Ludwig, Johann Reger, Andre Seyfarth",
 			"use": "Rennen der Leute, aus Messpunkten echter Läufer berechnet und für schnelles Rennen angepasst",
 			"src": "https://zenodo.org/records/4969580", "lic": CC0, "must": false},
@@ -39,6 +42,7 @@ const GROUPS := [
 		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder, Möbel und Theken in den Läden", "src": "https://polyhaven.com", "lic": CC0, "must": false},
 		{"what": "Texturen", "by": "ambientCG", "use": "Kunststoff und Metall in den Läden", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
+		{"what": "MakeHuman Grundkörper", "by": "MakeHuman Team", "use": "Vorlage für neue Arme und Hände", "src": "http://www.makehumancommunity.org", "lic": CC0, "must": false},
 		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
 	]],
 	["Technik", [

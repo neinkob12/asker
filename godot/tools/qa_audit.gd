@@ -130,7 +130,9 @@ func scan(label: String) -> void:
 	if main.current_vehicle == null and main.player != null and not main.player.active and not GS.down and not main.busy_scene \
 			and main.riding != null and main.riding.mounted == null:
 		var sh: Node = main.systems.get("shops")
-		if sh == null or sh.current_shop() == null:
+		var hit: Node = main.systems.get("impact")
+		var falls: bool = hit != null and hit.you != null and hit.you.active() and hit.you.time < 20.0          # Auftrag 66: umgefahren, liegt und steht wieder auf
+		if (sh == null or sh.current_shop() == null) and not falls:
 			report("player_inactive:%s" % label, "%s: Spieler ist ausgeschaltet, obwohl er weder im Auto noch auf dem Rad sitzt" % label)
 
 

@@ -294,3 +294,7 @@ Stück bis zu 105 s (vorher bis 120 s, erlaubt sind 75), diese eine Prüfung war
 
 Prüfung `check_horn` (mit `-- --stumm` dieselben Szenen ohne Hupe: alle bleiben stehen). Bilder: `tools/film_traffic.gd`
 (`--szene=kurve`, `--szene=hupe`).
+
+## Fahrdienste (Auftrag 66)
+
+Manche Autos sind „Rüber“ oder „Flitz“ (`TrafficVeh.hail`), halten am Rand (`hail_stop`, `HAIL_*`) und lassen Fahrgäste ein- und aussteigen: `fahrdienste.md`.

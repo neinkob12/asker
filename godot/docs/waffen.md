@@ -28,7 +28,7 @@ Schrot aus 3 m tötet sicher. Ein Beintreffer des Revolvers tötet nicht gleich 
 * **1–6** wählt die Waffe (erneut drücken steckt sie weg), **Mausrad** wechselt durch die Waffen im Besitz, **Q** zieht die zuletzt
   benutzte oder steckt weg. Nach jedem Wechsel gilt eine kurze Pause (`SWITCH_COOLDOWN` 0,25 s).
 * **Linke Maustaste:** Fernwaffe schießt (MP im Dauerfeuer, solange gehalten); Nahkampfwaffe holt aus (halten) und schlägt beim Loslassen.
-  **Rechte Maustaste:** zielen (Fernwaffen, jede mit eigenem Zoom `aim_fov`). Mit Nahkampfwaffe bleibt die rechte Taste Deckung,
+  **Rechte Maustaste:** zielen (Fernwaffen, jede mit eigenem Zoom `aim_fov`). Mit Nahkampfwaffe bleibt die rechte Taste Deckung (außer beim Messer: dort zielt sie zum Werfen, siehe „Messer“),
   der Faustschlag ist gesperrt (`player.melee_drawn`).
 * **R** lädt nach. Pistole, Revolver und MP laden das Magazin auf einmal (Rest aus der Reserve), die Schrotflinte **einzeln**: ein
   Schuss bricht das Nachladen ab, die bisher geladenen Patronen bleiben.
@@ -125,6 +125,18 @@ Teilschritte von 1/240 s) und ist damit bei 30, 60 und 144 Bildern je Sekunde gl
 * **Pause und Menü:** Ein Menü hält das Spiel an; wer gerade ausholt, holt danach nicht weiter aus (kein verspäteter Schlag, `NOTIFICATION_PAUSED`).
   Dasselbe gilt für eine Blende (Ladentür) und eine freie Maus.
 * Treffer auf Auto, Gegenstand oder Wand: Schlaggeräusch, kleiner Stoß auf Gegenstände (`MELEE_PROP_SPEED`), nie ein Einschussloch.
+
+## Messer (Auftrag 66: zustechen und werfen)
+
+* **Stechen:** Linke Maustaste, wenn jemand im Blick und bis 1,6 m nah ist (`KnifeBalance.REACH`, Entfernung bis zur Haut aus `BodyHit`). Die Klinge geht genau dort hinein, wo der Blick
+  liegt (Tiefe je Körperteil `DEPTH`), bleibt kurz stecken und kommt wieder heraus; das Opfer reagiert an dieser Stelle. Ist niemand nah genug, schneidet das Messer wie bisher.
+* **Leise von hinten:** Im Rücken (±60°) mit `BACK_POWER`; nur wer bis 7 m nah ist und hinsieht, erschrickt. Getroffene rufen 6 s nicht. Tat und Zeugen laufen über dieselben Ereignisse wie bei anderen Waffen.
+* **Werfen:** Rechte Maustaste halten hebt das Messer und zeigt den Bogen, dann links werfen. Es dreht sich im Flug (`TURN`), steckt in Körper, Holz, Erde, Kunststoff und Reifen (Reifen verliert Luft), prallt von
+  Stein und Blech ab und liegt danach da. **E** hebt es auf, auch aus Körpern. Steckt es in jemandem, der weiterläuft, fällt es nach 9 bis 15 s heraus. Geworfene Messer stehen im Spielstand (`knives`).
+* **Wo:** Ablauf `weapons/knife.gd` (`KnifeWork`), Werte `knife_balance.gd`, fliegendes Messer `thrown_knife.gd`, Bewegung der Hand `hand_stab.gd` (`HandStab`), Griff `knife_stab_r` in `HandsBalance.GRIPS`.
+  `STAB_ENABLED` und `THROW_ENABLED` schalten beides einzeln ab.
+* **Prüfen und ansehen:** `check_knife` (mit `--fixed-fps 30`, `45` und `60`), Bildfolgen `film_knife.gd` (`--mode=stich|ruecken|wurf|holz|stein|reifen`).
+* **Offen:** nur Bildfolgen ohne die Stadt gesehen, Klang nicht gehört, Blutstufe „aus“ nur durch die Prüfung belegt.
 
 ## Verbrechen und Panik
 

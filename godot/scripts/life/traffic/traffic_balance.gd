@@ -92,6 +92,7 @@ const HORN_REACH := 14.0                   # so weit vor der Stoßstange wirkt s
 const HORN_REACH_TIME := 1.6               # … der Weg in so vielen Sekunden
 const HORN_REACH_MAX := 26.0
 const HORN_SIDE := 0.9                     # so weit neben dem Wagen steht jemand noch im Weg
+const HORN_LEVEL := 0.45                   # wer so viel höher steht (Bahnsteig, Treppe), ist nicht im Weg
 const HORN_CLEAR := 0.75                   # so viel Luft hat er danach
 const HORN_STARTLE := 14.0                 # wer daneben steht, zuckt so weit weg noch zusammen
 const HORN_STARTLE_SIDE := 5.0
@@ -201,5 +202,10 @@ const PAINTS := [
 	Color(0.78, 0.714, 0.541), Color(0.227, 0.247, 0.275), Color(0.082, 0.09, 0.102), Color(0.847, 0.847, 0.831),
 	Color(0.353, 0.141, 0.188), Color(0.165, 0.353, 0.541),
 ]
+# --- Fahrdienste (Auftrag 66, `hail_brand.gd`, `ride_hail.gd`)
+const HAIL_DWELL := 9.0                    # s, so lange steht der Wagen am Rand, wenn niemand trödelt
+const HAIL_BLINK := 14.0                   # m vor dem Halt gehen die Warnblinker an
+const HAIL_PULL := 34.0                    # m vor dem Halt zieht er nach rechts
+const HAIL_KERB := 0.1                     # so weit darf er dabei über seinen Streifen hinaus (m)
 const TAXI_PAINT := Color(0.93, 0.78, 0.18)
 const BUS_PAINT := Color(0.85, 0.86, 0.88)

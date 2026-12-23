@@ -251,18 +251,32 @@ func _take_throwable(t: Node, kind: String) -> void:
 		(t.carried as Array).append(kind)
 
 
-## Joint im Stehen rauchen: kostet einen, bringt Gesundheit.
+## Joint im Stehen rauchen: kostet einen, jeder Zug bringt seinen Teil der Gesundheit. Wer abbricht, bekommt nur die Züge, die er getan hat.
 func smoke() -> bool:
-	if GameState.joints <= 0 or GameState.down:
+	if GameState.joints <= 0 or GameState.down or game.player.hands.smoke.active():
 		return false
 	var a := armory()
 	if a != null:
 		a.holster()
 	GameState.joints -= 1
-	GameState.heal(WheelBalance.JOINT_HEAL)
-	game.player.hands.start_joint(WheelBalance.SMOKE_SECONDS)
+	var hands: Hands = game.player.hands
+	if not hands.smoke.dragged.is_connected(_on_drag):
+		hands.smoke.dragged.connect(_on_drag)
+		hands.smoke.ended.connect(func(_complete: bool) -> void: _healing = false)
+	if hands.start_smoke("stand") > 0.0:
+		_healing = true
+	else:
+		GameState.heal(WheelBalance.JOINT_HEAL)
 	Events.send("joint_smoked", {"pos": game.player_pos()})
 	return true
+
+
+var _healing := false                    # Der laufende Joint kam aus dem Rad (Kippe und Joint am Boden heilen hier nicht)
+
+
+func _on_drag(_number: int, total: int) -> void:
+	if _healing and game.player.hands.smoke.haze and not GameState.down:
+		GameState.heal(WheelBalance.JOINT_HEAL / total)
 
 
 # --- Auswahl ---

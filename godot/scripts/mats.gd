@@ -37,12 +37,21 @@ static func roof() -> ShaderMaterial:
 static func ground(kind_name: String) -> ShaderMaterial:
 	if not _ground.has(kind_name):
 		var m := ShaderMaterial.new()
-		m.shader = shader("ground_marking" if kind_name == "marking" else "ground")     # Auftrag 56: nur Striche brauchen Alpha
+		m.shader = shader({"marking": "ground_marking", "curb": "ground_edge", "gutter": "ground_edge"}.get(kind_name, "ground"))     # nur Striche brauchen Alpha
 		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
 		if kind_name == "marking":
 			m.render_priority = 1
 		_ground[kind_name] = m
 	return _ground[kind_name]
+
+
+## Einzelne Bordsteine in der Nähe (Auftrag 66, `CurbStones`). Steht bei den Böden, damit Nässe und Pfützen auch hier ankommen.
+static func curb_stone() -> ShaderMaterial:
+	if not _ground.has("curb_stone"):
+		var m := ShaderMaterial.new()
+		m.shader = shader("curb_stone")
+		_ground["curb_stone"] = m
+	return _ground["curb_stone"]
 
 
 ## Material für einen Teil eines Welt-Meshes anhand seines Namens aus der GLB-Datei.

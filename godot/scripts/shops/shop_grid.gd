@@ -80,8 +80,28 @@ func free_near(space: PhysicsDirectSpaceState3D, p: Vector3) -> Vector3:
 
 
 ## Weg von `a` nach `b` (Raumkoordinaten) als Weltpunkte in der Welthöhe `y`; leer, wenn keiner da ist. Das Ende ist `b` selbst.
-func path(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, y: float) -> PackedVector3Array:
+## `around` (Raumkoordinaten): jemand, um den der Weg einen Bogen macht, solange es einen anderen gibt (der Spieler, wenn Kunden fliehen).
+func path(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, y: float, around := Vector3.INF) -> PackedVector3Array:
 	build(space)
+	_weigh(around, 40.0)
+	var out := _find(a, b, y)
+	_weigh(around, 1.0)
+	return out
+
+
+func _weigh(around: Vector3, weight: float) -> void:
+	if not around.is_finite():
+		return
+	var mid := _cell(around)
+	var n := int(ceil(ShopBalance.GRID_AROUND / ShopBalance.GRID_CELL))
+	for dx in range(-n, n + 1):
+		for dz in range(-n, n + 1):
+			var c := Vector2i(mid.x + dx, mid.y + dz)
+			if _astar.region.has_point(c) and Vector2(dx, dz).length() * ShopBalance.GRID_CELL <= ShopBalance.GRID_AROUND:
+				_astar.set_point_weight_scale(c, weight)
+
+
+func _find(a: Vector3, b: Vector3, y: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	# Wo einer steht oder hin will, ist frei (auch wenn die Möbel dicht stehen): die Zellen rundum öffnen wir kurz.
 	var opened: Array = []

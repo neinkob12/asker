@@ -19,7 +19,7 @@ const SPECS := {
 		"grip": Vector3(0.26, 0.955, -0.385), "pedal": 0.17, "pedal_y": 0.011, "axis": Vector3(0, 0.22, 0.05),
 	},
 	"scooter": {
-		"title": "E-Roller", "node": "2", "max_speed": 20.0 / 3.6, "accel": 3.0, "boost_accel": 3.0, "coast": 1.1, "drag": 0.06,
+		"title": "E-Roller", "node": "2", "max_speed": 21.0 / 3.6, "accel": 3.0, "boost_accel": 3.0, "coast": 1.1, "drag": 0.06,
 		"brake": 6.5, "wheelbase": 0.91, "wheel_r": 0.11, "max_steer": 0.45, "cadence": 0.0,
 		"seat": Vector3(0, 1.0, 0.12), "lean_deg": 20.0,
 		"hip_lift": 0.0,
@@ -57,6 +57,17 @@ const GEARS := [
 	{"dev": 8.6, "kmh": 37.0, "accel": 0.5},
 ]
 const DEFAULT_GEAR := 2              # Zählung ab 1
+## Automatik (Auftrag 66): Wer nicht schaltet, kommt trotzdem auf 25 km/h. Sie schaltet bis Gang 3, darüber nur der Spieler.
+const AUTO_TOP := 3
+const AUTO_UP := 0.84                # Anteil am Höchsttempo des Gangs, ab dem sie hochschaltet
+const AUTO_DOWN := 0.62              # …und am Höchsttempo des Gangs darunter, unter dem sie zurückschaltet
+const AUTO_WAIT := 6.0               # so lange (s) gilt der Gang, den der Spieler gewählt hat
+## Akku der E-Roller (Auftrag 66)
+const BATTERY_RANGE := 2600.0        # m mit vollem Akku
+const BATTERY_START := Vector2(0.2, 0.95)      # Ladung, mit der er in der Stadt steht (fest je Roller)
+const BATTERY_WEAK := 0.15           # darunter wird er langsamer
+const BATTERY_CRAWL := 8.0 / 3.6     # …bis auf dieses Tempo, dann ist er leer
+const KICK_SPEED := 4.0 / 3.6        # leer: mit dem Fuß geschoben
 const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Passant stürzt der Fahrer
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
@@ -64,6 +75,9 @@ const MASK := 1 | 4 | 8 | 128        # Welt, Fahrzeuge, Leute, Festes am Straße
 const SCENE_PATH := "res://assets/vehicles/two_wheelers.glb"
 ## Lack ohne eigene Angabe (Material „paint“ des Modells; im Verkehr und im Spielstand steht die Farbe am Fahrzeug)
 const PAINT := {"bike": Color(0.16, 0.38, 0.54), "scooter": Color(0.86, 0.86, 0.84), "motorbike": Color(0.55, 0.07, 0.05), "moped": Color(0.38, 0.54, 0.59)}
+## Ausführungen des Fahrrads mit eigenem Rahmen und eigener Gabel (Wurzel „bike_<look>“ im Modell): Drahtkorb, Weidenkorb, Mietrad mit roter Kiste, Sportrad
+const LOOKS := ["korb", "weide", "miet", "sport"]
+const RENT_PAINT := Color(0.91, 0.91, 0.9)
 const LAY_ANGLE := 1.35              # Neigung des liegenden Fahrzeugs (rad)
 
 static var _scenes: Dictionary = {}
@@ -72,6 +86,7 @@ static var _paints: Dictionary = {}
 var kind := "bike"
 var spec: Dictionary
 var paint_color := Color.WHITE
+var look := ""                          # Ausführung aus `LOOKS`, leer = das schlichte Rad
 var model: Node3D                       # alles Sichtbare; neigt sich in Kurven
 var wheel_f: Node3D
 var wheel_r: Node3D
@@ -94,10 +109,22 @@ var input_throttle := 0.0
 var input_steer := 0.0                  # positiv = links
 var input_boost := false
 var input_hand := false                 # Leertaste: Hinterradbremse (nur der Spieler, `BikeDrift`)
+var input_wheelie := false              # Strg: aufs Hinterrad (nur der Spieler, `BikeWheelie`)
 var drift: BikeDrift
+var wheelie: BikeWheelie
+var _spin_f := 0.0                      # Tempo des Vorderrads: in der Luft dreht es nur aus
 var _foot_out := Vector2.ZERO           # Fuß raus im Drift, links und rechts (0 .. 1)
 var _foot_rest: Array[Vector3] = []
-var gear := DEFAULT_GEAR                # 1 bis GEARS.size() (nur Fahrrad)
+var gear := DEFAULT_GEAR:               # 1 bis GEARS.size() (nur Fahrrad); wer ihn setzt, schaltet die Automatik ab
+	set(v):
+		gear = v
+		auto_gear = false
+var auto_gear := false                  # schaltet selbst (nur der Spieler, `Riding.mount`)
+var _auto_wait := 0.0
+var charge := -1.0                      # Akku 0 .. 1 (nur E-Roller); unter 0: noch nicht festgelegt (`battery`)
+var hit_velocity := Vector3.ZERO        # Tempo unmittelbar vor dem letzten Aufprall (waagerecht)
+var kick := 0.0                         # nur im nächsten Schritt: Stoß nach oben (über einen Liegenden, m/s)
+var hit_normal := Vector3.ZERO          # …und die Richtung, aus der das Hindernis drückt
 var back := 0.0                         # Rückwärtstempo (m/s, ≥ 0): S im Stand schiebt das Rad rückwärts aus der Berührung
 var stuck_time := 0.0                   # so lange drückt das Rad schon gegen etwas, ohne voranzukommen (s)
 var _wall_normal := Vector3.ZERO        # waagerechte Normale der letzten Berührung
@@ -118,11 +145,13 @@ static func _load_scene(path: String) -> PackedScene:
 
 
 ## `color`: Lack; ohne Angabe die Farbe der Art aus `PAINT`.
-func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
+func setup(kind_name: String, color: Color = Color(0, 0, 0, 0), look_name := "") -> void:
 	kind = kind_name
+	look = look_name if kind == "bike" and LOOKS.has(look_name) else ""
 	paint_color = color if color.a > 0.0 else PAINT[kind_name]
 	spec = SPECS[kind_name]
 	drift = BikeDrift.new(kind_name)
+	wheelie = BikeWheelie.new(kind_name)
 	name = "%s" % spec["title"]
 	add_to_group("twowheelers")
 	collision_layer = 4
@@ -152,12 +181,15 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 	add_child(model)
 	var scene := _load_scene(String(spec.get("scene", SCENE_PATH))).instantiate() as Node3D
 	var src := scene.get_node(String(spec.get("root", "bike" if kind == "bike" else "escooter"))) as Node3D
+	var own: Node3D = scene.get_node_or_null("bike_" + look) as Node3D if look != "" else null
 	var suffix: String = spec["node"]
 	for part in ["Frame", "WheelF", "WheelR", "Fork", "Crank", "Stand"]:
-		var n := src.get_node_or_null(part + suffix) as MeshInstance3D
+		var n := _find_part(own, part)
+		if n == null:
+			n = src.get_node_or_null(part + suffix) as MeshInstance3D
 		if n == null:
 			continue
-		src.remove_child(n)
+		n.get_parent().remove_child(n)
 		n.owner = null          # sonst meldet die Engine einen widersprüchlichen Besitzer (Szenenwurzel „two_wheelers“)
 		n.mesh = _fix_mesh(n.mesh as ArrayMesh)
 		_apply_paint(n)
@@ -171,6 +203,16 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0)) -> void:
 		wheel_f.transform = fork.transform.affine_inverse() * wf_xf
 	_axis = (spec["axis"] as Vector3).normalized()
 	_make_markers()
+
+
+## Teil einer Ausführung. Godot hängt an doppelte Knotennamen eine Zahl an („Frame3“).
+static func _find_part(from: Node3D, part: String) -> MeshInstance3D:
+	if from == null:
+		return null
+	for c in from.get_children():
+		if String(c.name).rstrip("0123456789") == part:
+			return c as MeshInstance3D
+	return null
 
 
 func _take_part(part: String, n: MeshInstance3D) -> void:
@@ -271,12 +313,48 @@ func has_gears() -> bool:
 ## Schaltet um `d` Gänge (±1) und gibt den neuen Gang zurück (am Ende der Reihe bleibt er).
 func shift_gear(d: int) -> int:
 	if has_gears():
+		var was_auto := auto_gear or _auto_wait > 0.0
 		gear = clampi(gear + d, 1, GEARS.size())
+		_auto_wait = AUTO_WAIT if was_auto else 0.0
 	return gear
+
+
+func _shift_auto(delta: float) -> void:
+	if _auto_wait > 0.0:
+		_auto_wait -= delta
+		if _auto_wait > 0.0:
+			return
+		auto_gear = true
+	if not auto_gear or not has_gears():
+		return
+	var g := gear
+	if gear < AUTO_TOP and speed > gear_max_speed() * AUTO_UP:
+		g = gear + 1
+	elif gear > 1 and speed < float(GEARS[gear - 2]["kmh"]) / 3.6 * AUTO_DOWN:
+		g = gear - 1
+	if g != gear:
+		gear = g
+		auto_gear = true
+
+
+func has_battery() -> bool:
+	return kind == "scooter"
+
+
+## Ladung 0 bis 1. Beim ersten Mal steht sie fest nach dem Ort, an dem der Roller gerade ist.
+func battery() -> float:
+	if not has_battery():
+		return 1.0
+	if charge < 0.0:
+		var h := absi(hash(Vector2i(roundi(global_position.x), roundi(global_position.z))))
+		charge = lerpf(BATTERY_START.x, BATTERY_START.y, float(h % 1000) / 999.0)
+	return charge
 
 
 ## Höchsttempo (m/s) im aktuellen Gang (ohne Umschalt-Kraft).
 func gear_max_speed() -> float:
+	if has_battery() and charge >= 0.0 and charge < BATTERY_WEAK:
+		return lerpf(BATTERY_CRAWL, float(spec["max_speed"]), charge / BATTERY_WEAK) if charge > 0.0 else KICK_SPEED
 	if not has_gears():
 		return float(spec["max_speed"])
 	return float(GEARS[gear - 1]["kmh"]) / 3.6
@@ -302,7 +380,11 @@ func set_mounted(on: bool) -> void:
 	back = 0.0
 	stuck_time = 0.0
 	input_hand = false
+	input_wheelie = false
 	drift.reset()
+	wheelie.reset()
+	model.rotation.x = 0.0
+	model.position = Vector3.ZERO
 	if rider != null:
 		rider.visible = on
 	if on:
@@ -317,17 +399,34 @@ func set_mounted(on: bool) -> void:
 
 ## Ein Schritt Fahren (aufgerufen von `Riding` in jedem Physikbild, solange jemand fährt).
 func step(delta: float) -> void:
+	_shift_auto(delta)
+	hit_velocity = Vector3.ZERO
 	var max_v: float = gear_max_speed()
 	var thr := input_throttle
+	# Aufs Hinterrad (Auftrag 66): im Drift nicht; die Handbremse holt das Vorderrad herunter, statt den Drift zu beginnen
 	var hand := input_hand and BikeDrift.ENABLED
+	if BikeWheelie.ENABLED and (wheelie.active() or input_wheelie):
+		var brake_down := hand and wheelie.up()
+		wheelie.step(delta, input_wheelie and not drift.active() and not hand, input_steer, -1.0 if brake_down else thr, speed, maxf(max_v, float(spec["max_speed"]) * 1.3 if kind == "bike" else 0.0), is_on_floor())
+		if brake_down:
+			hand = false
+			speed = move_toward(speed, 0.0, 3.0 * delta)
+		if wheelie.failed != "":
+			_pose_model()
+			crashed.emit(speed, null)
+			return
+	elif not input_wheelie:
+		wheelie.step(delta, false, 0.0, 0.0, speed, max_v, is_on_floor())
 	if thr > 0.0 and not hand:
 		var a: float = spec["boost_accel"] if input_boost else spec["accel"]
 		if has_gears():
 			a *= float(GEARS[gear - 1]["accel"])
 		var cap_v := max_v * (1.12 if input_boost and kind == "bike" else 1.0)
 		speed += a * thr * maxf(1.0 - pow(speed / cap_v, 3.0), 0.0) * delta
-		if speed > cap_v:
+		if speed > cap_v and not (has_battery() and charge < BATTERY_WEAK):          # leer: Er rollt aus, statt zu bremsen
 			speed = move_toward(speed, cap_v, 4.0 * delta)
+		if has_battery():
+			charge = maxf(battery() - speed * delta / BATTERY_RANGE, 0.0)
 	if thr <= 0.0 or speed > max_v * 1.12:
 		speed = move_toward(speed, 0.0, (float(spec["coast"]) + float(spec["drag"]) * speed * speed) * delta)
 	if thr < 0.0:
@@ -345,6 +444,10 @@ func step(delta: float) -> void:
 	var target := input_steer * float(spec["max_steer"]) / (1.0 + speed * speed * 0.035)
 	steer = move_toward(steer, target, delta * (3.2 if absf(target) > absf(steer) else 4.5))
 	yaw_rate = (speed - back) * tan(steer) / float(spec["wheelbase"])
+	if wheelie.up():                            # nur das Hinterrad führt: weniger Lenkung, die Schräglage zieht es zur Seite
+		yaw_rate = yaw_rate * lerpf(1.0, float(wheelie.spec["hold_turn"]), wheelie.share()) + wheelie.tip * BikeWheelie.TIP_TURN * wheelie.share()
+	elif wheelie.wobble > 0.0:                  # nach hartem Aufsetzen schlingert der Lenker
+		yaw_rate += sin(wheelie.wobble * 26.0) * wheelie.wobble * 0.9
 	# Festgefahren (riders2): Das Rad dreht sich über das Vorderrad weg, auch ohne Tempo; ohne Lenkeingabe von selbst an der
 	# Wand entlang. Nie ohne Berührung, sonst hätte das Rad im Stand eine Drehung.
 	if RidersBalance.UNSTICK_ON and stuck_time > RidersBalance.STUCK_AFTER and back < 0.1:
@@ -375,7 +478,7 @@ func step(delta: float) -> void:
 		var most := lerpf(tilt_max, minf(tilt_max, 0.6), clampf(absf(drift.angle) * 3.0, 0.0, 1.0))      # im Drift aufrechter als in der tiefen Kurve
 		lean_target = clampf(lean_target + clampf(drift.angle * 1.6, -1.0, 1.0) * float(drift.spec["lean"]), -most, most)
 	lean = lerpf(lean, lean_target, clampf(delta * 6.0, 0.0, 1.0))
-	model.rotation.z = lean
+	_pose_model()
 	# Bewegung
 	var fwd := travel_dir()
 	velocity.x = fwd.x * (speed - back)
@@ -384,6 +487,9 @@ func step(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = maxf(velocity.y, -1.0)
+	if wheelie.hop > 0.0 or kick > 0.0:
+		velocity.y = maxf(wheelie.hop, kick)
+		kick = 0.0
 	_try_step(Vector3(velocity.x, 0, velocity.z) * delta)
 	var before := Vector3(velocity.x, 0, velocity.z)
 	var from := global_position
@@ -413,9 +519,29 @@ func step(delta: float) -> void:
 			continue
 		var impact := -before.dot(Vector3(n.x, 0, n.z).normalized())
 		if impact > CRASH_SPEED:
+			hit_velocity = before
+			hit_normal = Vector3(n.x, 0.0, n.z).normalized()
 			crashed.emit(impact, c.get_collider())
 			return
 	_animate(delta)
+
+
+## Neigung und Nicken des Modells. Auf dem Hinterrad dreht es sich um dessen Achse (der Reifen bleibt am Boden), im Stoppie um die vordere.
+func _pose_model() -> void:
+	var a := wheelie.angle + wheelie.dip
+	if a == 0.0 and wheelie.tip == 0.0 and wheelie.wobble == 0.0:
+		if model.rotation.x != 0.0:
+			model.rotation.x = 0.0
+			model.position = Vector3.ZERO
+		model.rotation.z = lean
+		return
+	var side := lerpf(lean, wheelie.tip, smoothstep(0.0, 0.25, wheelie.angle)) + sin(wheelie.wobble * 22.0) * wheelie.wobble * 0.09
+	var axle := Vector3(0.0, float(spec["wheel_r"]), wheel_r.position.z if wheel_r != null else 0.5)
+	if wheelie.angle < 0.0:
+		axle.z -= float(spec["wheelbase"])
+	var tilt := Basis(Vector3.RIGHT, a)
+	var roll := Basis(Vector3.BACK, side)
+	model.transform = Transform3D(roll * tilt, roll * (axle - tilt * axle))
 
 
 ## Wohin es fährt (waagerecht): im Drift nicht dorthin, wohin die Nase zeigt.
@@ -442,9 +568,10 @@ func _try_step(motion: Vector3) -> void:
 func _animate(delta: float) -> void:
 	var r: float = spec["wheel_r"]
 	if wheel_r != null:
-		wheel_r.rotation.x -= (speed / r * (1.0 - drift.hold) + drift.spin) * delta
+		wheel_r.rotation.x -= (speed / r * (1.0 - drift.hold) * (1.0 if wheelie.angle >= 0.0 else 0.3) + drift.spin) * delta
 	if wheel_f != null:
-		wheel_f.rotation.x -= speed / r * cos(drift.angle) * delta
+		_spin_f = speed * cos(drift.angle) if not wheelie.up() else move_toward(_spin_f, 0.0, 1.2 * delta)
+		wheel_f.rotation.x -= _spin_f / r * delta
 	if fork != null:
 		# Im Drift zeigt das Vorderrad dorthin, wohin es geht: der Lenker steht gegen die Kurve
 		var k := clampf(absf(drift.angle) * 4.0, 0.0, 1.0)
@@ -496,6 +623,14 @@ func stand_up() -> void:
 	var tw := create_tween()
 	tw.tween_property(model, "rotation:z", 0.0, 0.3)
 	tw.parallel().tween_property(model, "position:y", 0.0, 0.3)
+	fallen = 0.0
+	skid_velocity = Vector3.ZERO
+	remove_from_group("road_obstacles")
+	_lying_shape(false)
+
+
+## Es steht wieder (`BikeLift` hat es aufgerichtet).
+func set_upright() -> void:
 	fallen = 0.0
 	skid_velocity = Vector3.ZERO
 	remove_from_group("road_obstacles")
@@ -594,6 +729,9 @@ func settle() -> void:
 	steer = 0.0
 	lean = 0.0
 	drift.reset()
+	wheelie.reset()
+	model.rotation.x = 0.0
+	model.position = Vector3.ZERO
 	velocity = Vector3.ZERO
 	move_and_collide(Vector3(0, -0.6, 0))
 	if fork != null:

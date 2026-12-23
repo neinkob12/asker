@@ -472,7 +472,9 @@ func set_speed(text: String) -> void:
 	var parts := text.split("   ")
 	var num := parts[parts.size() - 1]
 	speedo.kmh = int(num)
-	speedo.gear = parts[0].trim_prefix("Gang ") if parts.size() > 1 else ""
+	var extra := parts[0] if parts.size() > 1 else ""
+	speedo.gear = extra.trim_prefix("Gang ") if extra.begins_with("Gang ") else ""
+	speedo.battery = float(extra.trim_prefix("Akku ")) / 100.0 if extra.begins_with("Akku ") else -1.0
 
 
 ## Ausdauer 0 bis 1 (Balken neben der Gesundheit).
@@ -507,9 +509,12 @@ func vehicle_mode() -> String:
 	return String(_host.call("player_mode")) if _host != null and _host.has_method("player_mode") else ""
 
 
+var right_extra := 0.0                   # was gerade noch über dem Tacho steht (Hinterrad-Anzeige, Auftrag 66)
+
+
 ## So hoch liegt über dem unteren Rand, was unten rechts schon belegt ist (die Waffe setzt sich darüber).
 func right_lift() -> float:
-	return UiStyle.MARGIN + (speedo.size.y + 6.0 if speedo.visible else 0.0)
+	return UiStyle.MARGIN + (speedo.size.y + 6.0 if speedo.visible else 0.0) + right_extra
 
 
 ## Mitteilung über der Karte. Reine Geldbeträge zeigt der Geldzähler oben rechts, Gesagtes („Name: „…““) steht als Untertitel.
