@@ -277,7 +277,7 @@ class Builder:
 					uv2.append(info)
 			_faces(start, 2, 2)
 
-		_growth(a, b, na, nb, marks, moos, info, high)
+		_growth(a, b, na, nb, marks, moos, high)
 
 	## Kleine Abplatzer und Unebenheiten zwischen den großen Brüchen: Keine Kante läuft schnurgerade.
 	func _rough(cuts: Array, ln: float) -> Array:
@@ -288,7 +288,7 @@ class Builder:
 			if i == cuts.size() - 1:
 				break
 			var span: float = (float(cuts[i + 1][0]) - float(q[0])) * ln
-			var n := int(span / 0.2)
+			var n := floori(span / 0.2)
 			for k in n:
 				var t := (k + rng.randf_range(0.25, 0.75)) / n
 				var deep := 0.001 + 0.006 * rng.randf() * rng.randf()
@@ -299,7 +299,7 @@ class Builder:
 		return out
 
 	## Was in den Fugen und am Fuß der Kante hängen bleibt: Grasbüschel, Laub, an manchen Stellen mehr, an anderen nichts.
-	func _growth(a: Vector2, b: Vector2, na: Vector2, nb: Vector2, marks: int, moos: float, info: Vector2, high: float) -> void:
+	func _growth(a: Vector2, b: Vector2, na: Vector2, nb: Vector2, marks: int, moos: float, high: float) -> void:
 		var gutter := (marks & CurbStones.GUTTER) != 0
 		if rng.randf() < 0.06 + 0.6 * moos * moos:
 			for k in rng.randi_range(6, 14):                              # Halme: aus der Fuge oben, meist am Fuß
