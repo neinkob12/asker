@@ -154,3 +154,7 @@ klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/marke
 Panoramax (CC BY-SA 4.0), nur für das Ufer angesehen, nichts übernommen. Was auf den Straßen steht, ist erfunden nach Regeln, kein Abbild.
 *Offen:* nur Standbilder gesehen, keine Bildrate (Rechenzeit je Bild liegt im Rauschen des alten Stands, Speicher rund 3 % mehr). Kartäuserwall wirkt an der großen Hoffläche weiter kahl. Echte Fotos
 brächten am meisten für Bonner Straße und Karolingerring (dort gab es keine) sowie Kartäuserwall und Merowingerstraße. Begrünte Fassaden und die grüne Mittelpromenade südlich der Mainzer Straße (am Kartenrand) fehlen noch.
+Der Karolingerring sieht auf Augenhöhe fast aus wie vorher (dort lassen Gleise, Terrassen und vorhandene Bäume wenig Platz).
+*Prüfungen:* 215 Übergänge, einer verstellt (vorher 15 von 217; prüft jetzt `check_streets`). `check_crossing` bleibt wacklig: alter Stand und Stadt-Zweig je sechs Läufe unter gleicher Last mit je einem
+Angefahrenen, „kein Stau“ aber dreimal statt einmal rot; auf `main` (mit allen Sessions) in drei Läufen drei Angefahrene am Platz. Ob das Zufall ist, ist nicht geklärt. `check_traffic` „unter 1,5 ms je Bild“ ist alt wie neu rot.
+Nicht geprüft: Pflanzkasten bei Tempo 60 und Litfaßsäule mit Auto (der Prüfwagen kam nicht an).

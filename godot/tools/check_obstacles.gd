@@ -510,8 +510,13 @@ func _steal_moving(crimes: Array) -> void:
 					break
 			if not saw:
 				continue
+			# Fährt gerade noch jemand vorbei, holt E den Nächsten herunter: gemessen wird, ob genau einer sein Rad verliert
+			var near: Array = tr.bodies.values().filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.has_method("has_rider") and b.has_rider() and b.global_position.distance_to(pl.global_position) < 8.0)
+			var kinds := near.map(func(b: Node) -> String: return String(b.veh.kind))
 			await press("interact", 2)
-			ok(is_instance_valid(body) == false or not body.has_rider(), "%-16s fahrend: E holt den Fahrer herunter" % kind)
+			var lost: Array = range(near.size()).filter(func(k: int) -> bool: return not is_instance_valid(near[k]) or not near[k].has_rider())
+			var got: String = kinds[lost[0]] if lost.size() == 1 else ""
+			ok(lost.size() == 1, "%-16s fahrend: E holt den Fahrer herunter" % kind)
 			ok(crimes.has("assault"), "%-16s fahrend: Überfall gemeldet" % kind)
 			for i in 240:
 				await physics_frame
@@ -526,7 +531,7 @@ func _steal_moving(crimes: Array) -> void:
 				if String(main.riding.hint).contains("Aufsteigen"):
 					done = true
 					await press("interact")
-					ok(main.riding.mounted != null and main.riding.mounted.kind == kind, "%-16s fahrend: nach %.1f s selbst aufgestiegen" % [kind, i / 60.0])
+					ok(main.riding.mounted != null and main.riding.mounted.kind == got, "%-16s fahrend: nach %.1f s selbst aufgestiegen" % [kind, i / 60.0])
 					break
 			break
 		ok(done, "%-16s fahrend geklaut" % kind)

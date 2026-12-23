@@ -1,5 +1,5 @@
 {
-	"attention": 6.0,
+	"attention": 5.625,
 	"clean": 120.0,
 	"day": 1,
 	"dirty": 413.0,
@@ -16,7 +16,7 @@
 	},
 	"pos": [
 		-4.0,
-		0.19,
+		0.14,
 		27.0
 	],
 	"regulars": {
@@ -74,8 +74,8 @@
 						"by": "hein",
 						"cid": -1.0,
 						"from": "",
-						"id": "deal_job_104",
-						"item": "Päckchen",
+						"id": "deal_job_8",
+						"item": "Karton",
 						"kind": "meet",
 						"own": false,
 						"pay": 20.0,
@@ -89,44 +89,44 @@
 						"via": ""
 					},
 					{
-						"by": "mirella",
+						"by": "hein",
 						"cid": -1.0,
 						"from": "job_hafen",
-						"id": "deal_job_108",
+						"id": "deal_job_15",
 						"item": "Sporttasche",
 						"kind": "pickup",
 						"own": false,
-						"pay": 150.0,
+						"pay": 185.0,
 						"sum": 0.0,
 						"supplier": "",
-						"text": "Zwei Sachen sind stehen geblieben: eine bei der Agrippinawerft, eine bei der Teutoburger Straße. Beides soll zu der Bottmühle.",
-						"time": 205.0,
+						"text": "Zwei Sachen sind stehen geblieben: eine bei der Agrippinawerft, eine bei dem Ubierring. Beides soll zu der Darmstädter Straße.",
+						"time": 255.0,
 						"title": "Sammeltour",
-						"to": "job_bottmuehle",
-						"until": 43.18063182830768,
-						"via": "job_teutoburger"
+						"to": "job_darmstaedter",
+						"until": 42.71652336120565,
+						"via": "job_ubierring"
 					},
 					{
 						"by": "mirella",
-						"cid": -1.0,
-						"from": "job_bottmuehle",
-						"id": "deal_job_109",
-						"item": "Sporttasche",
-						"kind": "deliver",
+						"cid": 12.0,
+						"from": "",
+						"id": "deal_job_16",
+						"item": "Koffer",
+						"kind": "debt",
 						"own": false,
-						"pay": 80.0,
-						"sum": 0.0,
+						"pay": 50.0,
+						"sum": 130.0,
 						"supplier": "",
-						"text": "Hol das Ding bei der Bottmühle ab und bring es zu der Bonner Straße. Frag nicht, was drin ist. Es eilt.",
-						"time": 155.0,
-						"title": "Eilsendung",
-						"to": "job_bonner",
-						"until": 43.97352714538532,
+						"text": "Pascal schuldet mir 130 € und geht mir aus dem Weg. Steht oft bei der Loreleystraße. Ein Gespräch wäre gut, wie, ist deine Sache. 40 Prozent sind für dich.",
+						"time": 0.0,
+						"title": "Schulden eintreiben",
+						"to": "job_lorelei",
+						"until": 51.185756874083665,
 						"via": ""
 					}
 				],
-				"rng": "3333757500149856477",
-				"serial": 109.0
+				"rng": "7134107342444978244",
+				"serial": 16.0
 			},
 			"market": {
 				"heat": {
@@ -978,13 +978,15 @@
 					"capacity": 1500.0,
 					"items": {},
 					"name": "Versteck in der Wohnung",
-					"x": -180.8664093017578,
-					"z": 89.59012603759766
+					"x": -166.8148956298828,
+					"z": 74.28652954101563
 				}
 			}
 		},
 		"feel": {
 			"first_day": {
+				"gifts": 0,
+				"hot": false,
 				"told": 10
 			},
 			"sound": {
@@ -1002,6 +1004,7 @@
 			"day": 1,
 			"lighter": false,
 			"pfand": [],
+			"ridden": [],
 			"stubs": 0,
 			"taken": [],
 			"wallet": 0
@@ -1064,18 +1067,12 @@
 			"run_over": 0
 		},
 		"wanted": {
-			"description": {
-				"color_name": "",
-				"key": "foot",
-				"model": "",
-				"on_foot": true,
-				"text": "zu Fuß"
-			},
+			"description": {},
 			"heat": 5.4,
 			"last_known": [
-				-4.0,
-				0.14078183472156525,
-				27.0
+				0.0,
+				0.0,
+				0.0
 			],
 			"stats": {
 				"arrests": 0,
@@ -1084,6 +1081,7 @@
 				"calls_aborted": 0,
 				"cars_arrived": 0,
 				"cars_sent": 0,
+				"cops_down": 0,
 				"covered": 0,
 				"ems_sent": 0,
 				"fires_out": 0,
@@ -1091,7 +1089,8 @@
 				"officers_out": 0,
 				"removed": 0,
 				"reports": 0,
-				"revived": 0
+				"revived": 0,
+				"waves": 0
 			}
 		},
 		"world": {
@@ -1099,6 +1098,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						27.98,
 						0.15,
@@ -1109,6 +1110,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						28.9,
 						0.15,
@@ -1119,6 +1122,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						81.7,
 						0.15,
@@ -1129,6 +1134,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						82.43,
 						0.15,
@@ -1139,6 +1146,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						57.98,
 						0.15,
@@ -1149,6 +1158,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						57.25,
 						0.15,
@@ -1159,6 +1170,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						54.370000000000005,
 						0.15,
@@ -1169,6 +1182,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						55.31,
 						0.15,
@@ -1179,6 +1194,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						284.31,
 						0.15,
@@ -1189,12 +1206,98 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						95.21,
 						0.15,
 						-282.12
 					],
 					"yaw": -1.496
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-263.36,
+						0.15,
+						-282.52
+					],
+					"yaw": 2.903
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-400.14,
+						0.15,
+						157.45000000000002
+					],
+					"yaw": -0.638
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-323.58,
+						0.15,
+						-318.97
+					],
+					"yaw": -1.801
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-481.9,
+						0.15,
+						244.78
+					],
+					"yaw": -2.121
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "8c120d",
+					"pos": [
+						29.82,
+						0.15,
+						-43.98
+					],
+					"yaw": -2.887
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "171a1f",
+					"pos": [
+						83.15,
+						0.15,
+						190.63
+					],
+					"yaw": 2.443
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "294d3d",
+					"pos": [
+						56.52,
+						0.15,
+						215.61
+					],
+					"yaw": 2.445
 				}
 			],
 			"chasing": false,
@@ -1307,5 +1410,5 @@
 	"version": 2,
 	"weekday": 5,
 	"world_seed": 11,
-	"yaw": -0.01666512371394074
+	"yaw": -0.016665125265717506
 }
