@@ -199,8 +199,7 @@ var last_zone := ""                     # Zone des letzten Schusstreffers: "head
 var threat_mode := "up"                 # "up" Hände hoch, "duck" ducken (solange State.THREAT)
 var threat_left := 0.0
 var threat_from := Vector3.ZERO
-var wallet_t := -1.0                    # >= 0: die Figur greift nach der Geldbörse (Sekunden seit Beginn), Auftrag rob2
-var wallet_prop: MeshInstance3D = null
+var holdup: HoldupAct = null            # Überfall: führt die Figur, solange sie bedroht ist (Kasse leeren, Geldbörse herausholen)
 var aim_target := Vector3.ZERO          # State.AIM: dorthin zielt die Figur (Polizei)
 var hands_layer: HandsUp
 var motion := PedMotion.new()           # Clips, Takt der Schritte und Flucht (Auftrag 56, Strang figuren)
@@ -486,7 +485,6 @@ func _physics_process(delta: float) -> void:
 	elif foot_lock != null and on_feet() and cam_dist < FiguresBalance.STEPS_RANGE:
 		_hold_model(false)
 	_update_gun(delta)
-	_update_wallet(delta)
 	if phone != null:
 		var want := 1.0 if (phone_mode and state == State.STAND) else 0.0
 		phone.amount = move_toward(phone.amount, want, delta * 3.0)
@@ -2559,44 +2557,6 @@ func die(direction: Vector3) -> void:
 			_begin_stagger(direction)
 
 
-## Geldbörse (rob2, Ausrauben auf der Straße): Die Figur greift in die Jacke, zieht eine Geldbörse heraus und hält sie hin.
-## `ActionRob` ruft `begin_wallet` beim Start und `end_wallet` am Ende; hier nur die Zeit und das Requisit.
-func begin_wallet() -> void:
-	wallet_t = 0.0
-
-
-func end_wallet() -> void:
-	wallet_t = -1.0
-	if wallet_prop != null:
-		wallet_prop.visible = false
-	if layers != null:
-		layers.set_arm("off", "")
-
-
-func _build_wallet() -> void:
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.02, 0.085)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.32, 0.2, 0.12)       # Leder, dunkelbraun
-	wallet_prop = ItemView.create("boerse", box, mat)      # Auftrag 58
-	wallet_prop.position = Vector3(-0.2, 1.05, 0.25)
-	add_child(wallet_prop)
-	wallet_prop.visible = false
-
-
-func _update_wallet(delta: float) -> void:
-	if wallet_t < 0.0:
-		return
-	wallet_t += delta
-	if wallet_prop == null:
-		_build_wallet()
-	# Erst in die Jacke greifen (Hand unten, Pose „pocket“), dann die Geldbörse vorzeigen; danach frei
-	var reaching := wallet_t < CrimeBalance.WALLET_REACH_TIME
-	if layers != null:
-		layers.set_arm("off", "pocket" if reaching else "")
-	wallet_prop.visible = wallet_t >= CrimeBalance.WALLET_REACH_TIME * 0.6 and state != State.KO and not dead
-
-
 ## Bedroht (jemand zielt auf ihn): Hände hoch oder ducken; Verkäufer (Gruppe `clerks`) bleiben so stehen, bis `release_threat`
 ## kommt. Alle anderen laufen nach ein paar Sekunden weg. Polizisten, Hein und der Waffenhändler lassen sich nicht bedrohen.
 func threaten(from_pos: Vector3) -> void:
@@ -2630,6 +2590,9 @@ func release_threat() -> void:
 
 
 func _do_threat(delta: float) -> void:
+	if holdup != null and holdup.on:
+		holdup.drive(delta)
+		return
 	velocity.x = move_toward(velocity.x, 0, 12 * delta)
 	velocity.z = move_toward(velocity.z, 0, 12 * delta)
 	_apply_gravity(delta)
@@ -2716,6 +2679,8 @@ func _update_hands_layer(delta: float, live: bool) -> void:
 			hands_layer.hold_side = hold_side
 	hands_layer.set_want(want)
 	hands_layer.step(delta)
+	if holdup != null:
+		holdup.step(delta, live)
 	hands_layer.active = live and hands_layer.weight > 0.002
 
 

@@ -642,6 +642,10 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66 (Godot: Überfall, 23.12.2026, `docs/auftraege/66-godot-ueberfall.md`, `godot/docs/ueberfaelle.md` „Der Verkäufer leert die Kasse“, `aktionen.md` „Ausrauben“): `HoldupAct` führt Überfallene
+(`beat`, `reach` mit IK), `TillAct` leert die Kasse Bündel für Bündel, `PurseAct` holt die Geldbörse heraus, `Hands.take_thing` nimmt, was daliegt oder hingehalten wird. Kasse und Ablage findet `TillSpot` beim Bau des Raums:
+**nach Änderungen an Theke, Kasse oder Verkäufer `check_robbery` laufen lassen** (`--nur=raeume --teil=1/3`, `ablauf`, `weite`, `strasse`, auch mit 30 und 45 Bildern). Drehen in solchen Abläufen einmal je Bild (`_turn`), sonst rutschen die Füße.
+Bilder ohne Stadt: `film_robbery.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 
 ## Architektur in Kürze
 

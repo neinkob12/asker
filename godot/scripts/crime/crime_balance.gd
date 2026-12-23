@@ -40,11 +40,14 @@ const BODY_BLOOD_SIZE := 1.1             # Fleck unter einem Toten (m)
 
 # --- Überfall ---
 const ROBBERY_RANGE := 9.0               # so nah am Verkäufer
-const ROBBERY_TIME := 7.0                # so lange dauert das Leeren der Kasse
+const ROBBERY_TIME := 8.0                # so lange dauert das Leeren der Kasse höchstens, wenn der Verkäufer schon hinter der Theke steht
 const ROBBERY_ALARM_DELAY := 2.5         # nach so vielen Sekunden löst der Verkäufer den Alarm aus
 const ROBBERY_AIM_ANGLE := 28.0          # Grad: so weit darf der Blick vom Verkäufer abweichen
 const ROBBERY_AIM_MOVING := 16.0         # Grad mehr Spielraum, solange die Kassenkraft zur Kasse geht oder sie öffnet
-const ROBBERY_GRACE := 0.7               # so lange darf man wegsehen, ehe es abbricht
+const ROBBERY_GRACE := 0.7               # Waffe weg oder zu weit fort: nach so vielen Sekunden ist der Überfall vorbei
+const ROBBERY_LOOK_AWAY := 3.0           # mit der Waffe in der Hand darf man so lange wegsehen, der Verkäufer zögert nur
+const ROBBERY_HESITATE := 0.18           # Tempo des Verkäufers, solange man wegsieht
+const ROBBERY_SHOT_RANGE := 14.0         # so nah gilt ein Schuss dem Laden (Warnschuss, Polizei)
 const ROBBERY_PARTIAL := 0.5             # Abbruch: Anteil der Beute, die schon im Beutel ist (mal Fortschritt)
 const ROBBERY_PARTIAL_MIN := 0.25        # unter diesem Fortschritt gibt es gar nichts
 const LOCKOUT_HOURS := 6.0               # Spielstunden, bis derselbe Laden wieder ausgeraubt werden kann
