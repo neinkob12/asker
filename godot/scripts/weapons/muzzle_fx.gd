@@ -6,10 +6,10 @@ extends Node3D
 
 ## Je Waffe: `star`, `tongue` (m), `light` (Stärke), `time` (s), `smoke` (Deckkraft), `heat` je Schuss (ab 0,5 raucht der Lauf nach)
 const DATA := {
-	"pistol": {"star": 0.32, "tongue": 0.42, "light": 5.5, "time": 0.034, "smoke": 0.3, "heat": 0.17},
-	"revolver": {"star": 0.52, "tongue": 0.62, "light": 9.0, "time": 0.045, "smoke": 0.45, "heat": 0.7},
-	"smg": {"star": 0.44, "tongue": 0.6, "light": 6.0, "time": 0.026, "smoke": 0.24, "heat": 0.09},
-	"shotgun": {"star": 1.0, "tongue": 1.25, "light": 11.0, "time": 0.05, "smoke": 0.55, "heat": 0.9},
+	"pistol": {"star": 0.32, "tongue": 0.42, "light": 2.6, "time": 0.034, "smoke": 0.3, "heat": 0.17},
+	"revolver": {"star": 0.52, "tongue": 0.62, "light": 4.0, "time": 0.045, "smoke": 0.45, "heat": 0.7},
+	"smg": {"star": 0.44, "tongue": 0.6, "light": 2.4, "time": 0.026, "smoke": 0.24, "heat": 0.09},
+	"shotgun": {"star": 1.0, "tongue": 1.25, "light": 5.0, "time": 0.05, "smoke": 0.55, "heat": 0.9},
 }
 const HEAT_LOSS := 0.42                  # so schnell (je Sekunde) kühlt der Lauf ab
 const WISP := 0.055                      # Abstand (s) der Ballen beim Nachrauchen
@@ -64,7 +64,7 @@ func _build() -> void:
 	if HandsBalance.MUZZLE_LIGHT:
 		_light = OmniLight3D.new()
 		_light.light_color = Color(1.0, 0.76, 0.46)
-		_light.omni_range = 11.0
+		_light.omni_range = 9.0
 		_light.omni_attenuation = 1.4
 		_light.shadow_enabled = false
 		_light.light_cull_mask = 0xFFFFF & ~GunFx.PUFF_LAYER       # der eigene Rauch würde sonst zum weißen Punkt

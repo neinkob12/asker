@@ -59,7 +59,7 @@ func recoil() -> void:
 		ok(absf((b[4] as Vector2).length()) < 0.05, "%s: der Blick ist wieder am Ziel (%.3f°)" % [id, (b[4] as Vector2).length()])
 	var s := [_salvo(script, "smg", 8, 0.1, 30), _salvo(script, "smg", 8, 0.1, 60), _salvo(script, "smg", 8, 0.1, 120)]
 	ok((s[0][2] as Vector2).distance_to(s[1][2]) < 0.5 and (s[1][2] as Vector2).distance_to(s[2][2]) < 0.5, "MP, Salve: gleich weit gewandert (%.2f / %.2f / %.2f°)" % [s[0][2].x, s[1][2].x, s[2][2].x])
-	ok(float(s[1][2].x) > 3.5 and float(s[1][2].x) < 10.0, "MP wandert im Dauerfeuer deutlich nach oben (%.1f°)" % s[1][2].x)
+	ok(float(s[1][2].x) > 2.5 and float(s[1][2].x) < 4.5, "MP wandert im Dauerfeuer sichtbar nach oben, aber nicht über alle Köpfe (%.1f°)" % s[1][2].x)
 	var r: Object = script.new()
 	for i in 10:
 		r.call("fire", "smg")

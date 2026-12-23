@@ -88,3 +88,21 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 ## Berichte
 
 (Jede Session trägt hier einen kurzen Absatz ein.)
+
+### B „Waffen“ (Themen 4 und 5)
+
+**Stand:** Schießen drückt jetzt. MP, Pistole, Revolver und Schrotflinte haben eigenen Rückstoß in Hand, Arm und Blick (Pausenmenü „Rückstoß“: sanft,
+normal, stark), ein Mündungsfeuer, das jedes Mal anders aussieht, Rauch, fallende und liegende Hülsen, Einschläge je Material mit Staub, Splittern oder Funken,
+neue Knalle (fünf bis sechs Fassungen) mit Hall für Straße, Gasse, Raum und Station, ein stoßendes Fadenkreuz und ein klares Trefferzeichen; auch aus dem Auto.
+Das Handy-Bild ist Petrol mit Messing. Beschreibung: `godot/docs/waffen.md`, „Schussgefühl“.
+
+**Beim Prüfen gefunden und behoben:** Der erste Entwurf der MP wanderte bis 10° hoch und schoss im Dauerfeuer über alle Köpfe (`check_arms_all`), jetzt höchstens 4,4°.
+Das Mündungslicht ließ bei Tag ganze Fassaden flackern, jetzt weniger als halb so stark.
+
+**Prüfungen:** neu `check_gunfeel` (41/0: gleich bei 30, 60 und 144 Bildern, Gegenhalten, Feuer, Hülsen, Materialien, Hall, Klänge). In `check_soundtest` stehen die Maße des neuen
+Pistolenknalls (0,42 s, −1,6 dB, enger gefasst als vorher). `check_climb` braucht `--fixed-fps 60`, sonst meldet es 23 Fehler, auch im alten Stand.
+
+**Fremde Dateien, klein:** `scripts/main.gd` (eine Zeile für das Pausenmenü), `scripts/actions/action_driveby.gd` und `actions_balance.gd` (Schießen aus dem Auto).
+
+**Offen, nur gemessen:** Die Klänge hat niemand gehört (nur Lautstärke, Höhen und Bass, Unterschied der Fassungen). Bewegung nur als Bildfolge gesehen, keine Bildrate gemessen.
+Die Körper der Getroffenen gehören Session A.

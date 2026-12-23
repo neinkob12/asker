@@ -617,6 +617,10 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 65, Session B „Waffen“ (23.12.2026, `godot/docs/waffen.md`, „Schussgefühl“): Rückstoß im Blick in `GunRecoil` (Werte je Waffe in `DATA`, Pausenmenü „Rückstoß“), Mündungsfeuer `MuzzleFx`,
+Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null sein), Material eines Treffers `ShotSurface.of(hit)`, Hall je Ort `GunPlace`. Der Blick wandert wirklich, also auch die Kugeln: **Wer den
+Rückstoß erhöht, lässt `check_arms_all` laufen** (sonst schießt Dauerfeuer über alle Köpfe). Prüfung `check_gunfeel`, Filme `film_ego.gd` (`--sek=`, `--material=`), im Spiel `shot_gunfeel.gd`. Ein Feld des
+Sammelbilds der Gegenstände einzeln neu malen: `build_item_textures.py --nur=bildschirm`. Offen: Klänge hat niemand gehört, Bewegung nur als Bildfolge gesehen.
 
 ## Architektur in Kürze
 

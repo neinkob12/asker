@@ -105,6 +105,8 @@ func _car(crime: Node) -> void:
 	await _run_frames(5)
 	main.enter_vehicle(v)
 	await _run_frames(5)
+	crime.armory.reset()                         # volles Magazin
+	crime.armory.give("smg", 30, 200)
 	crime.armory.draw("smg")
 	await _run_frames(60)
 	var act: Node = main.systems["actions"]
