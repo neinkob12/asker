@@ -144,8 +144,8 @@ def folds(kind, r, hang):
         a = np.arctan2(r[:, 0], z + 0.03)
         h += 0.011 * ss(0.90, 0.60, y) * ridge(a * 9.0 + 0.8 * np.sin(y * 9), 1.1)
     # Knopfleiste, Reißverschluss und Taschenkanten liegen glatt
-    h *= 1 - on_body * (z > 0.0) * (1 - ss(0.025, 0.075, x)) * (kind in ("jacket", "puffer", "shirt", "bomber", "police", "vest", "coat"))
-    if kind == "coat":
+    h *= 1 - on_body * (z > 0.0) * (1 - ss(0.025, 0.075, x)) * (kind in ("jacket", "puffer", "shirt", "bomber", "police", "vest", "coat", "polo", "rolled", "kittel", "blazer"))
+    if kind in ("coat", "kittel"):
         a = np.arctan2(r[:, 0], z + 0.03)
         h += 0.008 * ss(0.95, 0.65, y) * ridge(a * 6.0 + 0.6, 1.1)
     return h
