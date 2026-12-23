@@ -56,6 +56,7 @@ static func switch_palette(tree: SceneTree, id: String) -> void:
 			swap[_key(before[role])] = after[role]
 	for layer in tree.root.find_children("*", "CanvasLayer", true, false):
 		repaint(layer, swap)
+	HudPortrait.recolor()
 	tree.call_group("ui_look", "look_changed")
 
 

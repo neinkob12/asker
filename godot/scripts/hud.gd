@@ -448,6 +448,11 @@ func refresh() -> void:
 	Glass.set_bar_color(attention_bar, col)
 
 
+## Neue Farbwelt: gemischte Farben (Balken der Aufmerksamkeit) neu rechnen, auch in der Pause.
+func look_changed() -> void:
+	refresh()
+
+
 func set_clock(text: String) -> void:
 	if clock_label.text != text:
 		clock_label.text = text

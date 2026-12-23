@@ -48,6 +48,10 @@ static var TRACK: Color                                  # leerer Teil eines Bal
 static var RAMP: Array
 static var MAP: Dictionary                               # Ebenen der Karte
 static var APPS: Dictionary                              # App im Handy -> Farbe
+const LIGHT_BLUE := Color(0.15, 0.4, 1.0)               # Blaulicht um die Minikarte: Lichtfarben, in jeder Farbwelt gleich
+const LIGHT_RED := Color(1.0, 0.12, 0.16)
+const LOW_PRICE := Color(0.95, 0.5, 0.36)               # Ecke zahlt schlecht (Handy)
+static var MOOD_BACK: Array
 static var MARKERS: Dictionary                           # Art des Markers -> Farbe
 static var KIND_COLORS: Dictionary                       # Art der Mitteilung -> Farbe
 const FAINT := Color(1, 1, 1, 0.28)
@@ -102,6 +106,15 @@ static func apply_palette(id: String) -> void:
 	MARKERS = {"mission": MISSION, "shop": p["SHOP"], "police": LAW, "info": p["PEOPLE"], "waypoint": ROUTE, "customer": p["CUSTOMER"],
 			"supplier": p["SUPPLIER"], "drop": p["DROP"], "home": p["HOME"]}
 	KIND_COLORS = {"gain": CLEAN, "loss": DANGER, "warn": DIRTY, "info": WHITE}
+	# Hintergrund der Brustbilder je Stimmung (sauer bis bestens: oben, unten)
+	if id == UiPalettes.DEFAULT:
+		MOOD_BACK = [[Color(0.62, 0.1, 0.2), Color(0.24, 0.05, 0.16)], [Color(0.72, 0.3, 0.24), Color(0.28, 0.1, 0.24)],
+				[Color(0.45, 0.3, 0.62), Color(0.18, 0.11, 0.32)], [Color(0.95, 0.47, 0.42), Color(0.42, 0.18, 0.48)], [Color(1.0, 0.62, 0.36), Color(0.78, 0.25, 0.5)]]
+	else:
+		var calm := INK.lerp(SECOND, 0.4)
+		var warm: Color = (RAMP[1] as Color).lerp(INK, 0.15)
+		MOOD_BACK = [[DANGER.lerp(INK, 0.42), DANGER.lerp(INK, 0.8)], [DANGER.lerp(calm, 0.6), INK.lerp(calm, 0.3)], [calm, INK.lerp(calm, 0.35)],
+				[calm.lerp(warm, 0.6), INK.lerp(warm, 0.35)], [(RAMP[1] as Color).lerp(RAMP[2], 0.35), (RAMP[0] as Color).lerp(INK, 0.2)]]
 	_scrims.clear()
 
 

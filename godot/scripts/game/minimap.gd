@@ -201,8 +201,8 @@ func _draw_frame() -> void:
 	if wanted > 0:
 		# weiches Blaulicht: links blau, rechts rot, im Wechsel
 		var s := sin(_t * 7.0)
-		var blue := Color(0.15, 0.4, 1.0, 0.12 + 0.34 * maxf(s, 0.0))
-		var red := Color(1.0, 0.12, 0.16, 0.12 + 0.34 * maxf(-s, 0.0))
+		var blue := Color(UiStyle.LIGHT_BLUE, 0.12 + 0.34 * maxf(s, 0.0))
+		var red := Color(UiStyle.LIGHT_RED, 0.12 + 0.34 * maxf(-s, 0.0))
 		var w := size.x * 0.42
 		var c := CUT
 		draw_polygon(PackedVector2Array([Vector2(0, c), Vector2(c, 0), Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)]),

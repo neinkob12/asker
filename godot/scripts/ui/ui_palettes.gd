@@ -105,7 +105,8 @@ static func full(id: String) -> Dictionary:
 	out.merge(DATA[id] if DATA.has(id) else DATA[DEFAULT], true)
 	# Jede Rolle bekommt eine eigene Zahl: Gleiche Farben weichen um 1/255 im Blau ab (unsichtbar). So weiß `UiLook.repaint` bei einem
 	# schon gebauten Text, welche Rolle er hat.
-	var used := {}
+	# Reines Weiß und Schwarz bleiben frei, die stehen auch als feste Farben in Abdunklung und Blende.
+	var used := {Color.WHITE.to_rgba32(): true, Color.BLACK.to_rgba32(): true}
 	for k: String in out:
 		if out[k] is Color:
 			var c: Color = out[k]

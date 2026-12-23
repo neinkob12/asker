@@ -13,16 +13,18 @@ func _init() -> void:
 
 
 ## Rand in Richtung `d` neben der Fachmitte: dort verlässt der Strahl den Kreis um das Glas.
-func _rim(d: float) -> float:
+## Bei weniger Fächern (im Auto) zieht sich die Wölbung in die Breite, sonst blieben große Lücken.
+func _rim(d: float, half: float) -> float:
+	d = maxf(absf(d) - maxf(half - PI / 7.0 + GAP, 0.0), 0.0)
 	var s := SEAT * sin(d)
 	return SEAT * cos(d) + sqrt(maxf(BULGE * BULGE - s * s, 0.0))
 
 
 func outline(mid: float, half: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for i in 29:
-		var d := -half + 2.0 * half * i / 28.0
-		out.append(Vector2.from_angle(mid + d) * _rim(d))
+	for i in 41:
+		var d := -half + 2.0 * half * i / 40.0
+		out.append(Vector2.from_angle(mid + d) * _rim(d, half))
 	return _close(out, mid, half)
 
 
@@ -31,7 +33,7 @@ func decor(mid: float, half: float) -> Array:
 	var lip := PackedVector2Array()                                      # umgebördelter Rand des Tabletts
 	for i in 25:
 		var d := lerpf(-half, half, (i + 2.0) / 28.0)
-		lip.append(Vector2.from_angle(mid + d) * (_rim(d) - 7.0))
+		lip.append(Vector2.from_angle(mid + d) * (_rim(d, half) - 7.0))
 	return [arc(at, GLASS, 0.0, TAU, 48), arc(at, GLASS + 4.0, 0.0, TAU, 48),      # Glas in seiner Mulde
 			arc(at, GLASS - 5.0, -2.75, -1.75, 12), lip]                         # Glanz, immer von links oben
 

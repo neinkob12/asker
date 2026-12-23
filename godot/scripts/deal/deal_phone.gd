@@ -769,7 +769,7 @@ func _map() -> void:
 
 
 static func _index_color(idx: float) -> Color:
-	return Color(0.95, 0.5, 0.36).lerp(Glass.MONEY_CLEAN, clampf((idx + 0.15) / 0.35, 0.0, 1.0))
+	return UiStyle.LOW_PRICE.lerp(Glass.MONEY_CLEAN, clampf((idx + 0.15) / 0.35, 0.0, 1.0))
 
 
 ## Kleine Karte: Ecken in der Farbe ihres Preises, Lieferanten, Bestellungen, Ablagen, der Spieler.

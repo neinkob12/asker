@@ -119,6 +119,23 @@ static func texture_of(person: Dictionary, m: int) -> Texture2D:
 	return (vp as SubViewport).get_texture()
 
 
+## Neue Farbwelt: die geteilten Bilder einmal neu malen.
+static func recolor() -> void:
+	for vp: Variant in _cache.values():
+		if is_instance_valid(vp):
+			_repaint(vp)
+
+
+static func _repaint(vp: SubViewport) -> void:
+	(vp.get_child(0) as Canvas).queue_redraw()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func look_changed() -> void:
+	if live and _vp != null:
+		_repaint(_vp)
+
+
 func _draw() -> void:
 	var tex: Texture2D = _vp.get_texture() if live and _vp != null else texture_of(look, mood)
 	var r := Rect2(Vector2.ZERO, size)
