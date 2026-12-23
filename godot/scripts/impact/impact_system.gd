@@ -778,11 +778,14 @@ func _drag(ped: Pedestrian, dir: Vector3, speed: float, car: Node3D, wheel: Vect
 	var pull := minf(speed * B.OVERRUN_DRAG, B.OVERRUN_DRAG_MAX)
 	var at := car.global_transform * wheel if car != null else Vector3.ZERO
 	var across := dir.cross(Vector3.UP)
+	var mid: Vector3 = ped.call("_hips_world")
+	var twist := clampf((mid - at).dot(across), -0.6, 0.6) * pull * 1.6 if car != null else 0.0
 	for pb in Ragdoll.bodies(ped.ragdoll):
 		var near := 1.0
 		if car != null:
 			near = clampf(1.25 - absf((pb.global_position - at).dot(across)) / 0.7, 0.55, 1.0)
-		pb.linear_velocity += dir * pull * near + Vector3(0.0, 0.35 * near, 0.0)
+		var turn := Vector3.UP.cross(pb.global_position - mid) * twist        # das Rad fasst nur eine Seite: Er dreht sich dabei
+		pb.linear_velocity += dir * pull * near + turn + Vector3(0.0, 0.35 * near, 0.0)
 		pb.angular_velocity += across * -pull * 1.6 * near
 	ped.ragdoll.set_meta("age", 0.0)
 	ped.state_time = minf(ped.state_time, 0.4)

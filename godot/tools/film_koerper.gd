@@ -37,6 +37,8 @@ func _initialize() -> void:
 			await _rollen(o("modell", "klein"), float(o("tempo", "20")), float(o("quer", "0.6")))
 		"schuss":
 			await _schuss()
+		"flaechen":
+			await _flaechen()
 		"treppe":
 			await _treppe()
 	quit()
@@ -166,9 +168,56 @@ func _rollen(model: String, kmh: float, off: float) -> void:
 		await physics_frame
 		i += 1
 		if i % every == 0:
-			_view(Vector3(at.x, 0, at.z - 0.5), 4.6, 1.0, deg_to_rad(float(o("winkel", "0"))))
+			_view(Vector3(at.x, 0, Lab.hips(p).z if i > 90 else at.z - 0.5), 4.6, 1.4, deg_to_rad(float(o("winkel", "0"))))
 			await _snap()
 	await _sheet("rollen_%s_%d" % [model, int(kmh)])
+
+
+## Links das Bild, rechts dasselbe mit den Trefferflächen: Jeder Bildpunkt fragt `BodyHit`, was ein Schuss dorthin träfe.
+func _flaechen() -> void:
+	var look_at := {"steht": Vector3(0, 0, 0), "rennt": Vector3(6, 0, 0), "liegt": Vector3(12, 0, 0), "sitzt": Vector3(18, 0, 0)}
+	var colors := {"head": Color(1, 0.25, 0.2), "torso": Color(1, 0.75, 0.15), "legs": Color(0.2, 0.6, 1.0), "arm": Color(0.3, 0.9, 0.4)}
+	var peds := {}
+	for k in look_at:
+		peds[k] = lab.ped(look_at[k], 0.7, 9100 + peds.size() * 3)
+	peds["liegt"].take_shot(Vector3(0.3, 0, -1).normalized(), 500.0, Vector3(12, 1.5, 4), Vector3(12, 1.3, 0))
+	for i in 240:
+		await physics_frame
+	for pair in [["sitzt", "Sitting_Idle"], ["rennt", "Sprint"]]:
+		var q = peds[pair[0]]
+		q.anim_tree.active = false
+		q.set_physics_process(false)
+		q.anim_player.play(pair[1])
+	for i in 14:
+		await physics_frame
+	for k in look_at:
+		var p = peds[k]
+		var c: Vector3 = Lab.hips(p)
+		cam.global_position = c + Vector3(1.1, 0.9 if k == "liegt" else 0.35, 2.2)
+		cam.reset_physics_interpolation()
+		cam.look_at(c + Vector3(0, -0.05, 0))
+		cam.fov = 50.0
+		p.anim_player.speed_scale = 0.0
+		await process_frame
+		await _snap()
+		var img: Image = shots[shots.size() - 1].duplicate()
+		img.convert(Image.FORMAT_RGB8)
+		var hold: Dictionary = {}
+		for y in range(0, img.get_height(), 2):
+			for x in range(0, img.get_width(), 2):
+				var from := cam.project_ray_origin(Vector2(x, y))
+				var hit: Dictionary = BodyHit.ray(p.skeleton, p.look, from, from + cam.project_ray_normal(Vector2(x, y)) * 6.0)
+				if hit.is_empty():
+					continue
+				var col: Color = colors["arm" if hit["part"] == "arm" else hit["zone"]]
+				for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+					var q: Vector2i = Vector2i(x, y) + (d as Vector2i)
+					if q.x < img.get_width() and q.y < img.get_height():
+						img.set_pixelv(q, img.get_pixelv(q).lerp(col, 0.55))
+				hold[hit["part"]] = true
+		print(k, " ", hold.keys())
+		shots.append(img)
+	await _sheet("flaechen", 4)
 
 
 func _schuss() -> void:
