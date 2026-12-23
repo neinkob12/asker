@@ -1,6 +1,6 @@
 extends SceneTree
 ## Ein echter Überfall im laufenden Spiel als Bildfolge (docs/ueberfaelle.md): Stadt, Raum im Haus, Zielen, Kasse, Geld nehmen. Dazu die Kernwerte als Text.
-##   xvfb-run -a godot --path godot --rendering-driver vulkan --fixed-fps 60 --resolution 960x540 --script tools/film_robbery_live.gd -- --out=/abs/ordner [--laden=id] [--dichte=36] [--sek=11]
+##   xvfb-run -a godot --path godot --rendering-driver vulkan --fixed-fps 60 --resolution 960x540 --script tools/film_robbery_live.gd -- --out=/abs/ordner [--laden=id] [--dichte=36] [--sek=11] [--ab=0]
 ## Die ganze Stadt lädt mit (rund 5 GB). Gezeichnet wird nur, was gespeichert wird.
 
 func _arg(key: String, fallback: String) -> String:
@@ -65,7 +65,7 @@ func _initialize() -> void:
 		if began < 0 and crime.robbery.active:
 			began = f
 			print("Überfall läuft ab ", f / 60.0, " s, Kasse: ", crime.robbery.act.has_till, ", Charakter ", crime.robbery.act.temper)
-		if f % every == 0 and DisplayServer.get_name() != "headless":
+		if f % every == 0 and f >= int(float(_arg("ab", "0")) * 60.0) and DisplayServer.get_name() != "headless":
 			RenderingServer.render_loop_enabled = true
 			await process_frame
 			await RenderingServer.frame_post_draw

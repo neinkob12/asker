@@ -80,6 +80,9 @@ const FALL_LOST := -6.0                 # m/s: so schnell fällt niemand vom Bor
 const FALL_EVERY := 20                  # Schritte: die Suche nach der Straße ist weit draußen teuer
 const FALL_DEEP := -1.5                 # m: darunter liegt keine Straße
 var _vis_acc := 0.0                      # Zeit seit der letzten Optik-Rechnung (siehe `_physics_process`)
+var _vis_yaw := 0.0
+var _lag_yaw := 0.0
+var _lag_yaw_at := 0.0
 var _vis_frame := -1
 var _vis_pos := Vector3.ZERO             # dort wurde die Haltung zuletzt gerechnet (siehe `_hold_model`)
 var _lag := Vector3.ZERO
@@ -391,7 +394,12 @@ func _turn_to(yaw: float, delta: float, rate := MAX_TURN_RATE) -> void:
 	var diff := wrapf(yaw - look_yaw, -PI, PI)
 	var step := clampf(diff * clampf(delta * 9.0, 0.0, 1.0), -rate * delta, rate * delta)
 	look_yaw += step
-	model.rotation.y = look_yaw - rotation.y
+	face(look_yaw)
+
+
+## Das Modell schaut in Weltrichtung `yaw`. Immer hierüber: In einem Ladenraum ist schon der Elternknoten gedreht (Haus schräg zur Karte).
+func face(yaw: float) -> void:
+	model.rotation.y = yaw - global_rotation.y
 
 
 func _physics_process(delta: float) -> void:
@@ -504,9 +512,19 @@ func _hold_model(fresh: bool) -> void:
 		if is_equal_approx(model.position.y, _lag_at.y):
 			model.position.y -= _lag.y
 		_lag = Vector3.ZERO
+	if _lag_yaw != 0.0:
+		if is_equal_approx(model.rotation.y, _lag_yaw_at):
+			model.rotation.y += _lag_yaw
+		_lag_yaw = 0.0
 	if fresh:
 		_vis_pos = global_position
+		_vis_yaw = model.rotation.y
 		return
+	var ahead := wrapf(model.rotation.y - _vis_yaw, -PI, PI)      # ebenso die Drehung, sonst dreht der stehende Fuß mit (Auftrag 66)
+	if ahead != 0.0 and absf(ahead) < 0.5:
+		_lag_yaw = ahead
+		model.rotation.y -= ahead
+		_lag_yaw_at = model.rotation.y
 	var back := _vis_pos - global_position
 	if back.length_squared() < 0.04:
 		_lag = global_basis.inverse() * back
@@ -1833,7 +1851,7 @@ func _align_to_lying() -> bool:
 	global_position = Vector3(hips.x, _ground_y(hips), hips.z)
 	rotation.y = 0.0
 	look_yaw = yaw
-	model.rotation.y = yaw
+	face(yaw)
 	return face_up
 
 
@@ -3016,7 +3034,7 @@ func _begin_crawl() -> void:
 		away = Vector3.BACK.rotated(Vector3.UP, look_yaw)
 	crawl_dir = away.normalized()
 	look_yaw = atan2(crawl_dir.x, crawl_dir.z)           # Kopf nach +Z des Modells: die Bauchlage
-	model.rotation.y = look_yaw
+	face(look_yaw)
 	Ragdoll.stop(ragdoll)
 	var inv := skeleton.global_transform.affine_inverse()
 	blend.snapshot.clear()

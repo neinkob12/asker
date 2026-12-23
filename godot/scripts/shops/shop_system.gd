@@ -455,7 +455,7 @@ func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	clerk.global_position = room.global_transform * ((info["clerk"] as Vector3) + Vector3(0, 0.08, 0))
 	clerk.look_yaw = float(info["clerk_yaw"]) + room.global_rotation.y
 	clerk.stand_still(false)
-	clerk.model.rotation.y = clerk.look_yaw - clerk.rotation.y
+	clerk.face(clerk.look_yaw)
 	clerk.begin_act("idle")
 	clerk.act_time = 1.0e9                  # der Verkäufer bleibt bei „stehen und schauen“ (kein Rauchen im Laden)
 	p.clerk = clerk

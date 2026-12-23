@@ -242,7 +242,7 @@ func _spawn_next() -> void:
 			ped.begin_act(["look", "idle", "phone"][i % 3])
 	ped.act_time = 1.0e9                 # bleibt bei seiner Beschäftigung (kein Rauchen und Lehnen im Laden)
 	ped.stand_yaw = ped.look_yaw
-	ped.model.rotation.y = ped.look_yaw - ped.rotation.y
+	ped.face(ped.look_yaw)
 	ped.curious = true
 	customers.append(rec)
 
@@ -256,7 +256,7 @@ func _face_clerk_to_door() -> void:
 	_clerk.look_yaw = _clerk_face_yaw
 	_clerk.stand_yaw = _clerk_face_yaw
 	_clerk.stand_timer = 99999.0
-	_clerk.model.rotation.y = _clerk.look_yaw - _clerk.rotation.y
+	_clerk.face(_clerk.look_yaw)
 
 
 ## Schaut der Verkäufer gerade (Kegel 100°, Reichweite, freie Sichtlinie) auf `pos`?
