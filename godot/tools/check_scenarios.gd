@@ -461,6 +461,7 @@ func s_tram_ped() -> void:
 			o3.queue_free()
 	await frames(3)
 	var ped = spawn_ped(Vector3(sp.x, sp.y + 0.1, sp.z))
+	ped.stand_timer = 60.0      # sonst geht er nach 2 bis 4 s weiter, die Bahn kommt nach 2,5 s
 	var trn = tram.spawn_test_train(0, s0, 8.0)
 	trn.served = true
 	var n0 := hits()
