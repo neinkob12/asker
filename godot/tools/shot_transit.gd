@@ -6,6 +6,8 @@ extends SceneTree
 ## --was=tram|bus, --blick=front|seite|tuer|heck|innen|innen2|sitz|gelenk|oben|bahnsteig|foto2|foto12, --auf=0..1 (Türen), --nacht=1,
 ## --kurve=<rad je Teil>, --fern=1 (grobe Stufe), --werbung=1 (Vollwerbung), --cam=x,y,z --ziel=x,y,z (Weltpunkte; die Nase steht im
 ## Ursprung, Fahrt nach −z), --leute=1 (Fahrgäste an Bord)
+##
+## --reihe=<Datei>: viele Kameras in einem Lauf, je Zeile „name x,y,z x,y,z [Blickwinkel]“ (Ort, Ziel); --bild ist dann ein Ordner.
 
 const Vehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
 const Models := preload("res://scripts/life/transit/transit_models.gd")
@@ -142,13 +144,25 @@ func _run() -> void:
 	if _arg("cam", "") != "":
 		cam.position = _vec(_arg("cam", ""))
 		cam.look_at(_vec(_arg("ziel", "0,1,5")))
-	for i in (6 if _arg("leute", "0") == "0" else 24):
-		await process_frame
-		for v in wagons:
-			v.update_visual(cam.position, 1.0 if night else 0.0, false, 0.016 if _arg("leute", "0") == "0" else 0.08, 0.0, _arg("fern", "0") == "1")
-			v.set_doors(open, 1, open > 0.0 and open < 1.0)
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(_arg("bild", "/tmp/x.png"))
-	print("Dreiecke: ", root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
-		" Zeichenaufrufe: ", root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
+	var series := [["", cam.position, Vector3.INF, 75.0]]
+	if _arg("reihe", "") != "":
+		series.clear()
+		for l in FileAccess.get_file_as_string(_arg("reihe", "")).split("\n", false):
+			var p := l.split(" ", false)
+			series.append([p[0], _vec(p[1]), _vec(p[2]), float(p[3]) if p.size() > 3 else 75.0])
+	for e in series:
+		cam.position = e[1]
+		cam.fov = e[3]
+		if e[2] != Vector3.INF:
+			cam.look_at(e[2])
+		for i in ((6 if e == series[0] else 2) if _arg("leute", "0") == "0" else 24):
+			await process_frame
+			for v in wagons:
+				v.update_visual(cam.position, 1.0 if night else 0.0, false, 0.016 if _arg("leute", "0") == "0" else 0.08, 0.0, _arg("fern", "0") == "1")
+				v.set_doors(open, 1, open > 0.0 and open < 1.0)
+		await RenderingServer.frame_post_draw
+		var out := _arg("bild", "/tmp/x.png")
+		root.get_texture().get_image().save_png(out if e[0] == "" else out.path_join(e[0] + ".png"))
+		print(e[0], " Dreiecke: ", root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+			" Zeichenaufrufe: ", root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
 	quit(0)
