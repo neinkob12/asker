@@ -794,10 +794,12 @@ def wein(p, l, color, label, foil, fy, fill):
 
 
 def can(p, l, cell, r=0.033, h=0.115):
-    seg = {2: 20, 1: 10, 0: 6}[l]
+    seg = {2: 20, 1: 8, 0: 6}[l]
     if l < 2:
-        p.wrap(cell, r, 0.003, h - 0.01, seg=seg)
-        p.lathe("alu", [(r, h - 0.01), (r - 0.0055, h), (0, h - 0.004)] if l else [(r, h - 0.01), (0, h - 0.002)], "#cdd0d2", seg=seg)
+        p.wrap(cell, r, 0.007 if l else 0.0, h - (0.01 if l else 0.002), seg=seg)
+        if l:
+            p.lathe("alu", [(r - 0.0055, 0), (r, 0.007)], "#b4b8bb", seg=seg)
+        p.lathe("alu", [(r, h - 0.01), (r - 0.0055, h), (0, h - 0.004)] if l else [(r, h - 0.002), (0, h - 0.002)], "#cdd0d2", seg=seg)
         return
     p.lathe("alu", [(0.024, 0), (r, 0.009)], "#c3c7ca", seg=seg)
     p.wrap(cell, r, 0.009, h - 0.012, seg=seg)
@@ -873,7 +875,7 @@ def eier(p, l):
     p.box("karton", (0, 0.020, 0), (0.25, 0.040, 0.10), "#b9b4a4", bevel=0.008 if l == 2 else 0, n=1 if l == 2 else 0, taper=(1.04, 1.06))
     p.box("karton", (0, 0.0535, 0), (0.252, 0.028, 0.102), "#c6c1b0", bevel=0.010 if l == 2 else 0, n=1 if l == 2 else 0, taper=(0.97, 0.92))
     p.label("w_eier", (0, 0.0678, 0), (0.17, 0.0756), turn=rot(0, -90))
-    p.label("w_eier", (0, 0.026, 0.0545), (0.10, 0.028), turn=rot(0, 2))
+    p.label("w_eier", (0, 0.022, 0.0520), (0.10, 0.026), turn=rot(0, 4.3))
 
 
 def brot(p, l):
@@ -1245,10 +1247,10 @@ ROWS = {
     "reihe_packungen": (["packung_nudeln"], 3, 0.150, 0.068, 4, (), 0),
     "reihe_muesli": (["packung_muesli"], 2, 0.194, 0.066, 2, (), 0),
     "reihe_suppe": (["packung_suppe"], 3, 0.138, 0.034, 3, (2,), 0),
-    "reihe_keks": (["packung_keks"], 2, 0.205, 0.058, 3, (), 0.088),
+    "reihe_keks": (["packung_keks"], 2, 0.205, 0.058, 3, (), 0.086),
     "reihe_glaeser": (["glas_gurken"], 4, 0.0900, 0.09, 8, (), 0),
-    "reihe_konserven": (["dose_konserve_a"], 4, 0.0790, 0.08, 12, (), 0.108),
-    "reihe_konserven_b": (["dose_konserve_b", "dose_konserve_a"], 4, 0.0790, 0.08, 12, (2,), 0.108),
+    "reihe_konserven": (["dose_konserve_a"], 4, 0.0790, 0.08, 12, (), 0.106),
+    "reihe_konserven_b": (["dose_konserve_b", "dose_konserve_a"], 4, 0.0790, 0.08, 12, (2,), 0.106),
     "reihe_milch": (["tetra_milch"], 4, 0.0945, 0.068, 2, (), 0),
     "reihe_saft": (["tetra_saft"], 4, 0.0945, 0.068, 2, (1,), 0),
     "reihe_joghurt": (["joghurt"], 5, 0.0720, 0.073, 12, (), 0.067),
@@ -1281,7 +1283,7 @@ def reihe_brot():
     rng = seed("reihe_brot")
     for lay, n in ((0, 3), (1, 2)):
         for i in range(n):
-            p.include(item("brot_verpackt", 1), ((i - (n - 1) / 2) * 0.122, lay * 0.103, float(rng.uniform(-0.01, 0.01))), rot(-90 + float(rng.uniform(-4, 4))))
+            p.include(item("brot_verpackt", 1), ((i - (n - 1) / 2) * 0.122, lay * 0.099, float(rng.uniform(-0.01, 0.01))), rot(-90 + float(rng.uniform(-4, 4))))
     return p
 
 

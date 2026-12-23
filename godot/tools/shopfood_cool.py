@@ -10,7 +10,7 @@ from shapely.geometry import Polygon
 from shopkit import Shop, arc3, mix, rot, rrect, seed
 from shopfood_goods import Pen, item, pillow
 
-WHITE = "#e9ecee"
+WHITE = "#cfd4d6"
 STEEL = "#c9ced2"
 
 
@@ -111,7 +111,7 @@ def grille(p, x0, x1, y0, y1, z, n, color="#0c0d0e", bar="#2a2d30"):
         p.box("blech", ((x0 + x1) / 2, y, z), (x1 - x0, (y1 - y0) / n * 0.42, 0.010), bar, n=0, turn=rot(0, 25))
 
 
-SHELVES = [0.165, 0.485, 0.805, 1.125, 1.445]
+SHELVES = [0.143, 0.485, 0.805, 1.125, 1.445]
 
 
 def _schrank(name, body, trim, head, fill, side=None):
@@ -127,7 +127,7 @@ def _schrank(name, body, trim, head, fill, side=None):
             p.lathe("gummi", [(0.018, 0), (0.018, 0.02), (0.012, 0.03)], "#151515", seg=8, center=(x * 1.6, 0, z))
     p.glow = 0.045
     for s in (-1, 1):
-        p.box("blech", (s * (w / 2 - 0.015), 1.0 + 0.0125, (zf + zb) / 2), (0.03, h - 0.025, zf - zb), body, bevel=0.007, n=2)
+        p.box("blech", (s * (w / 2 - 0.015), 1.0 + 0.0125, (zf + zb) / 2), (0.03, h - 0.025, zf - zb), body, bevel=0.007)
     p.box("blech", (0, 1.0125, zb + 0.0125), (w - 0.05, h - 0.03, 0.025), mix(body, "#000000", 0.3), n=0)
     p.box("blech", (0, h - 0.0125, (zf + zb) / 2), (w - 0.05, 0.025, zf - zb - 0.004), body, n=0)
     p.glow = 0.0
@@ -138,24 +138,24 @@ def _schrank(name, body, trim, head, fill, side=None):
     p.box("blech", (0, 0.078, zf - 0.03), (w - 0.06, 0.106, 0.02), mix(body, "#000000", 0.25), n=0)
     grille(p, -0.27, 0.27, 0.036, 0.122, zf - 0.012, 7)
     # Innenraum
-    p.glow = 0.55
-    inner = "#dfe8ec"
+    p.glow = 0.16
+    inner = "#a9b6bc"
     p.box("plastik", (0, 0.945, zb + 0.03), (w - 0.06, 1.63, 0.01), inner, n=0)
     for s in (-1, 1):
         p.box("plastik", (s * (w / 2 - 0.033), 0.945, (zf + zb) / 2 + 0.01), (0.006, 1.63, zf - zb - 0.06), inner, n=0)
     p.box("plastik", (0, 0.135, (zf + zb) / 2), (w - 0.06, 0.012, zf - zb - 0.05), "#c6cfd4", n=0)
     p.box("plastik", (0, 1.757, (zf + zb) / 2), (w - 0.06, 0.012, zf - zb - 0.05), inner, n=0)
-    p.glow = 3.0
+    p.glow = 1.6
     for s in (-1, 1):                                               # Leuchtstreifen hinter dem Rahmen
-        p.box("licht", (s * (w / 2 - 0.045), 0.945, zf - 0.025), (0.012, 1.55, 0.014), "#f2fbff", n=0)
+        p.box("licht", (s * (w / 2 - 0.041), 0.945, zf - 0.025), (0.012, 1.55, 0.014), "#f2fbff", n=0)
     p.glow = 0.0
     # Böden: Gitter mit Preisschiene
     zs0, zs1 = zb + 0.05, zf - 0.05
     for k, y in enumerate(SHELVES):
         if k:
-            p.glow = 0.25
-            p.box("lack", (0, y - 0.006, (zs0 + zs1) / 2), (w - 0.08, 0.006, zs1 - zs0), "#cfd6da", n=0)
-            p.glow = 0.4
+            p.glow = 0.08
+            p.box("lack", (0, y - 0.006, (zs0 + zs1) / 2), (w - 0.068, 0.006, zs1 - zs0), "#9aa3a8", n=0)
+            p.glow = 0.1
             p.box("plastik", (0, y - 0.010, zs1 + 0.004), (w - 0.10, 0.030, 0.006), "#e9ecee", n=0)
             p.label("k_preise", (0, y - 0.010, zs1 + 0.0078), (w - 0.10, 0.026))
             p.glow = 0.0
@@ -165,21 +165,20 @@ def _schrank(name, body, trim, head, fill, side=None):
         for i in range(n):
             g = goods[i * len(goods) // n]
             deep = {"dose": 0.07, "beche": 0.08, "tetra": 0.07}.get(g[:4] if g[:4] == "dose" else g[:5], 0.078)
-            tall = 0.1155 if g.startswith("dose") else 0.0975
+            tall = 0.1128 if g.startswith("dose") else 0.0945
             for row in range(2):
                 for q in range(lay):
-                    if row == 0 and i in gap and q == lay - 1:
-                        continue
+                    if (row == 0 and i in gap and q == lay - 1) or (row and ((i + k) % 3 or n == 8) and i not in gap):
+                        continue                                    # hinten steht nur, was man zwischen den vorderen sieht
                     at = (-(w - 0.10) / 2 + step * (i + 0.5) + float(rng.uniform(-0.003, 0.003)), y - 0.002 + q * tall, zs1 - 0.055 - row * deep + float(rng.uniform(-0.006, 0.006)))
-                    lit(p, item(g, 1 if row == 0 or (i in gap and q == lay - 1) else 0), at, rot(float(rng.uniform(-16, 16))), 0.42 if row == 0 else 0.2)
+                    lit(p, item(g, 1 if row == 0 or (i in gap and q == lay - 1) else 0), at, rot(float(rng.uniform(-16, 16))), 0.13 if row == 0 else 0.05)
     # Tür: Rahmen, Dichtung, Scheibe, Griff, Scharniere
     y0, y1 = 0.145, 1.755
     zd = zf + 0.022
-    p.box("gummi", (0, (y0 + y1) / 2, zf + 0.003), (w - 0.012, y1 - y0 - 0.01, 0.0), "#101113", n=0)
     fw = 0.045
     p.wear = 0.67
     for s in (-1, 1):
-        p.box("alu", (s * (w / 2 - fw / 2), (y0 + y1) / 2, zd), (fw, y1 - y0, 0.034), trim, bevel=0.007, n=2)
+        p.box("alu", (s * (w / 2 - fw / 2), (y0 + y1) / 2, zd), (fw, y1 - y0, 0.034), trim, bevel=0.007)
         p.box("gummi", (s * (w / 2 - fw / 2 - 0.004), (y0 + y1) / 2, zf + 0.002), (fw - 0.006, y1 - y0 - 0.01, 0.012), "#101113", n=0)
         p.box("gummi", (s * (w / 2 - fw - 0.002), (y0 + y1) / 2, zd + 0.008), (0.006, y1 - y0 - 2 * fw, 0.006), "#101113", n=0)
     for y in (y0 + fw / 2, y1 - fw / 2):
@@ -187,9 +186,9 @@ def _schrank(name, body, trim, head, fill, side=None):
         p.box("gummi", (0, y, zf + 0.002), (w - 2 * fw, fw - 0.006, 0.012), "#101113", n=0)
     hx = -w / 2 + fw / 2
     p.fett = 1.0
-    p.tube("chrom", [(hx, 0.80, zd + 0.016), (hx, 0.80, zd + 0.045), (hx, 0.83, zd + 0.058), (hx, 1.27, zd + 0.058), (hx, 1.30, zd + 0.045), (hx, 1.30, zd + 0.016)], 0.0095, "#b9bdc0", sides=8)
+    p.tube("chrom", [(hx, 0.80, zd + 0.016), (hx, 0.80, zd + 0.045), (hx, 0.83, zd + 0.058), (hx, 1.27, zd + 0.058), (hx, 1.30, zd + 0.045), (hx, 1.30, zd + 0.016)], 0.0095, "#b9bdc0", sides=6)
     for y in (0.80, 1.30):
-        p.lathe("chrom", [(0.017, 0), (0.017, 0.004), (0.011, 0.007)], "#b9bdc0", seg=12, axis="z", center=(hx, y, zd + 0.016))
+        p.lathe("chrom", [(0.017, 0), (0.017, 0.004), (0.011, 0.007)], "#b9bdc0", seg=8, axis="z", center=(hx, y, zd + 0.016))
     p.fett = 0.33
     for y in (y0 + 0.03, y1 - 0.03):
         p.lathe("chrom", [(0, -0.03), (0.009, -0.03), (0.009, 0.03), (0, 0.03)], "#8d9195", seg=8, center=(w / 2 - 0.004, y, zd - 0.012))
@@ -202,7 +201,7 @@ def _schrank(name, body, trim, head, fill, side=None):
     p.box("blech", (0, 1.9925, zd - 0.004), (w, 0.015, 0.05), trim, bevel=0.003)
     for s in (-1, 1):
         p.box("blech", (s * (w / 2 - 0.0075), 1.880, zd - 0.004), (0.015, 0.21, 0.05), trim, bevel=0.003)
-    p.glow = 1.25
+    p.glow = 0.55
     p.label(head, (0, 1.880, zd + 0.010), (w - 0.03, 0.21))
     p.glow = 0.0
     p.box("lack", (0.22, 0.079, zf + 0.0), (0.055, 0.03, 0.012), "#15171a", bevel=0.003)
@@ -220,7 +219,7 @@ def kuehlschrank_getraenke():
 
 
 def kuehlschrank_getraenke_b():
-    return _schrank("kuehlschrank_getraenke_b", "#e4e8ea", "#c3c8cc", "k_kopf_b", [
+    return _schrank("kuehlschrank_getraenke_b", "#c8cdcf", "#9da3a7", "k_kopf_b", [
         (["flasche_wasser"], 6, 1, ()), (["flasche_bier_b"], 7, 1, (2, 3)), (["flasche_bier_a"], 7, 1, (6,)),
         (["flasche_bier_a", "flasche_mate"], 7, 1, (0,)), (["dose_b", "becher_ayran"], 7, 2, (5,))])
 
@@ -234,7 +233,7 @@ def kuehlregal():
     # Wanne vorn: Sockel, Gitter, Stoßleiste
     p.box("matt", (0, 0.03, 0.0), (1.0, 0.06, 0.66), "#131416", n=0)
     p.glow = 0.045
-    extrude(p, "blech", [(zb, 0.06), (0.38, 0.06), (zf, 0.10), (zf, 0.40), (0.405, 0.425), (0.375, 0.425), (0.375, 0.30), (zb, 0.30)], -0.5, 0.5, "#dfe3e5", crease=50)
+    extrude(p, "blech", [(zb, 0.06), (0.38, 0.06), (zf, 0.10), (zf, 0.40), (0.405, 0.425), (0.375, 0.425), (0.375, 0.30), (zb, 0.30)], -0.5, 0.5, "#c6cbcd", crease=50)
     p.glow = 0.0
     p.wear = 1.0
     extrude(p, "gummi", [(zf - 0.002, 0.225), (zf + 0.022, 0.232), (zf + 0.026, 0.25), (zf + 0.022, 0.268), (zf - 0.002, 0.275)], -0.5, 0.5, "#2b2e31", crease=60)
@@ -242,8 +241,8 @@ def kuehlregal():
     grille(p, -0.46, 0.46, 0.115, 0.185, zf + 0.002, 5, bar="#a9afb3")
     p.box("alu", (0, 0.427, 0.390), (1.0, 0.006, 0.034), "#b9bec2", bevel=0.002)
     # Rückwand mit Luftschlitzen, leuchtet schwach im Licht der Blende
-    p.glow = 0.30
-    p.box("lack", (0, 1.13, zb + 0.05), (1.0, 1.66, 0.012), "#dce4e8", n=0)
+    p.glow = 0.10
+    p.box("lack", (0, 1.13, zb + 0.05), (1.0, 1.66, 0.012), "#aab4b9", n=0)
     p.glow = 0.0
     for y in (0.58, 0.92, 1.24, 1.56):
         for k in range(3):
@@ -253,10 +252,14 @@ def kuehlregal():
     p.glow = 0.0
     # Böden mit Konsolen und Preisschienen; unten tief, oben flacher
     p.marks["boden1"] = (0, 0.352, 0.09)
-    p.box("lack", (0, 0.343, 0.03), (0.998, 0.016, 0.68), "#e3e7e9", n=0)
+    p.glow = 0.045
+    p.box("lack", (0, 0.343, 0.032), (0.998, 0.016, 0.69), "#a9b1b5", n=0)
+    p.glow = 0.0
     for k, (y, depth) in enumerate(((0.74, 0.46), (1.06, 0.43), (1.36, 0.40), (1.64, 0.36))):
         z1 = zb + 0.056 + depth
-        p.box("lack", (0, y - 0.010, zb + 0.056 + depth / 2), (0.996, 0.018, depth), "#e3e7e9", bevel=0.003)
+        p.glow = 0.045
+        p.box("lack", (0, y - 0.010, zb + 0.056 + depth / 2), (0.996, 0.018, depth), "#a9b1b5", n=0)
+        p.glow = 0.0
         for s in (-1, 1):
             extrude(p, "blech", [(zb + 0.056, y - 0.019), (z1 - 0.03, y - 0.019), (z1 - 0.05, y - 0.032), (zb + 0.056, y - 0.10)], s * 0.488 - 0.004, s * 0.488 + 0.004, "#b9bec2")
         p.box("plastik", (0, y - 0.012, z1 + 0.004), (0.996, 0.042, 0.007), "#f0f2f3", bevel=0.0015, turn=rot(0, -12))
@@ -264,7 +267,7 @@ def kuehlregal():
         p.marks[f"boden{k + 2}"] = (0, y, z1 - 0.115)
     # Haube: Blende, Leuchte darunter, Luftauslass
     p.glow = 0.045
-    extrude(p, "blech", [(zb, 1.86), (0.25, 1.86), (0.27, 1.875), (0.27, 1.985), (0.255, 2.0), (zb, 2.0)], -0.5, 0.5, "#eceff0", crease=50)
+    extrude(p, "blech", [(zb, 1.86), (0.25, 1.86), (0.27, 1.875), (0.27, 1.985), (0.255, 2.0), (zb, 2.0)], -0.5, 0.5, "#cdd1d3", crease=50)
     p.glow = 0.0
     p.tint = True
     p.glow = 0.06
@@ -285,7 +288,7 @@ def kuehlregal_ende():
     p = Shop("kuehlregal_ende", ao=0.0)
     p.wear = 0.67
     prof = Polygon([(-0.38, 0.02), (0.40, 0.02), (0.44, 0.06), (0.44, 0.41), (0.40, 0.46), (0.17, 0.52), (0.10, 0.62), (0.10, 1.66), (0.14, 1.78), (0.28, 1.85), (0.29, 1.98), (0.27, 2.01), (-0.38, 2.01)]).buffer(-0.01).buffer(0.01, quad_segs=2)
-    extrude(p, "blech", prof, 0.0, 0.034, "#d5dadd", bevel=0.005)
+    extrude(p, "blech", prof, 0.0, 0.034, "#bdc3c6", bevel=0.005)
     p.tint = True
     p.box("lack", (0.0355, 1.93, -0.045), (0.004, 0.085, 0.64), "#ffffff", n=0)
     p.tint = False
@@ -311,13 +314,13 @@ def kuehltruhe():
     hole = rrect(w - 0.12, d - 0.12, 0.03, q=3)
     p.place((0, 0, 0), rot(0, -90))                                 # Umriss in x/−z, Höhe nach oben
     p.glow = 0.045
-    p.plate("blech", ring, 0.07, h, WHITE, side="#eef1f2", bevel=0.006)
+    p.plate("blech", ring, 0.07, h, WHITE, side="#d2d6d7", bevel=0.006)
     p.glow = 0.0
     p.plate("plastik", ring.buffer(0.008).difference(hole), h, h + 0.045, "#6e777d", bevel=0.008)
     p.place()
     # Innenraum: helle Wände, vereiste Kante, Ware bis knapp unter den Rand
     top = h + 0.0455
-    p.glow = 0.4
+    p.glow = 0.12
     p.box("lack", (0, h + 0.002, 0), (w - 0.13, 0.004, d - 0.13), "#dfeaf0", n=0)
     p.glow = 0.0
     p.glow = 0.0
@@ -338,10 +341,10 @@ def kuehltruhe():
         for r in range(3):
             for s in (0, 1):
                 a = float(rng.uniform(-9, 9))
-                lit(p, q, (x - 0.043 + s * 0.086 + float(rng.uniform(-0.004, 0.004)), h + 0.012 + 0.012 * (r % 2) + float(rng.uniform(0, 0.006)), -0.085 + r * 0.165 + float(rng.uniform(-0.01, 0.01)) - 0.0),
-                    rot(a) @ rot(0, -90 + float(rng.uniform(2, 9))), 0.32)
+                lit(p, q, (x - 0.043 + s * 0.086 + float(rng.uniform(-0.004, 0.004)), h + 0.004 + float(rng.uniform(0, 0.002)), -0.085 + r * 0.165 + float(rng.uniform(-0.01, 0.01)) - 0.0),
+                    rot(a) @ rot(0, -90 + float(rng.uniform(-2, 2))), 0.12)
         if col < 5:                                                 # Drahtteiler
-            p.rod("chrom", (x + 0.095, h + 0.034, -0.26), (x + 0.095, h + 0.034, 0.26), 0.0028, "#c3c7ca", sides=4, cap=False)
+            p.tube("chrom", [(x + 0.095, h, -0.255), (x + 0.095, h + 0.036, -0.25), (x + 0.095, h + 0.036, 0.25), (x + 0.095, h, 0.255)], 0.0028, "#c3c7ca", sides=4, cap=False)
     # Schiebescheiben: zwei flache Bögen in Schienen
     for s in (-1, 1):
         lift = 0.012 if s > 0 else 0.0
