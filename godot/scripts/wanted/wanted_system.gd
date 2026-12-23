@@ -305,8 +305,8 @@ func _on_crime(d: Dictionary) -> void:
 		return
 	var kind := String(d.get("kind", ""))
 	var pos: Vector3 = d.get("pos", Vector3.ZERO)
-	var rule: Dictionary = B.CRIMES.get(kind, {})
-	if float(d.get("severity", 100.0)) < float(rule.get("severity", 0.0)):
+	var crime: Dictionary = B.CRIMES.get(kind, {})
+	if float(d.get("severity", 100.0)) < float(crime.get("severity", 0.0)):
 		return
 	if kind == "robbery":
 		_robbery_t = _clock
@@ -327,7 +327,7 @@ func _on_crime(d: Dictionary) -> void:
 				_wave_left = maxi(_wave_left, B.RADIO_EXTRA_CARS)
 				_resp_t = 0.0
 				break
-	if not B.WITNESSES_ENABLED or rule.is_empty():
+	if not B.WITNESSES_ENABLED or crime.is_empty():
 		return
 	var n := 0
 	for ped in find_witnesses(pos):
@@ -394,12 +394,12 @@ func _tick_witnesses(delta: float) -> void:
 
 ## Eine Tat ist bei der Polizei bekannt: Der Wert steigt um ihre Punkte und liegt danach mindestens auf ihrem `floor`.
 func _count_crime(kind: String, factor: float) -> void:
-	var rule: Dictionary = B.CRIMES.get(kind, {})
-	var points := float(rule.get("points", B.DEFAULT_POINTS))
-	if rule.has("repeat") and _clock - float(_counted_at.get(kind, -99.0)) < B.REPEAT_WINDOW:
-		points = float(rule["repeat"])
+	var crime: Dictionary = B.CRIMES.get(kind, {})
+	var points := float(crime.get("points", B.DEFAULT_POINTS))
+	if crime.has("repeat") and _clock - float(_counted_at.get(kind, -99.0)) < B.REPEAT_WINDOW:
+		points = float(crime["repeat"])
 	_counted_at[kind] = _clock
-	set_heat(maxf(heat + points * factor, float(rule.get("floor", 0.0))))
+	set_heat(maxf(heat + points * factor, float(crime.get("floor", 0.0))))
 
 
 ## Ein Beamter ist gefallen (tot, bewusstlos oder schwer verletzt). Das geht sofort über Funk, auch ohne Zeugen.
@@ -424,7 +424,7 @@ func _on_alarm(_d: Dictionary) -> void:
 func _report(w: Dictionary) -> void:
 	var kind := String(w["kind"])
 	var pos: Vector3 = w["pos"]
-	var rule: Dictionary = B.CRIMES.get(kind, {})
+	var crime: Dictionary = B.CRIMES.get(kind, {})
 	_report_times.append(_clock)
 	var recent := 0
 	for t in _report_times:
@@ -436,13 +436,13 @@ func _report(w: Dictionary) -> void:
 	var known := _known_cases.has(w.get("case", -1))
 	_known_cases[w.get("case", -1)] = true
 	if known:
-		_add_heat(float(rule.get("points", B.DEFAULT_POINTS)) * B.REPORT_BONUS)
+		_add_heat(float(crime.get("points", B.DEFAULT_POINTS)) * B.REPORT_BONUS)
 	else:
 		_count_crime(kind, 1.0 + B.REPORT_BONUS * float(maxi(recent - 1, 0)))
-	GameState.set_attention(maxf(GameState.attention, minf(float(rule.get("attention", 30.0)), B.REPORT_ATTENTION_MAX)))
+	GameState.set_attention(maxf(GameState.attention, minf(float(crime.get("attention", 30.0)), B.REPORT_ATTENTION_MAX)))
 	_set_description(w["desc"])
 	stats["reports"] += 1
-	_toast("Jemand hat die Polizei gerufen: %s." % String(rule.get("text", "Verbrechen")))
+	_toast("Jemand hat die Polizei gerufen: %s." % String(crime.get("text", "Verbrechen")))
 	Events.send("wanted_reported", {"pos": pos, "kind": kind, "ped": w["ped"]})
 	if level > 0:
 		_search_here()
@@ -829,7 +829,7 @@ func _tick_waves() -> void:
 func _send_cars() -> void:
 	if _wave_left <= 0 or _on_duty() >= police_budget() or _on_duty() + _homebound_near() >= int(rule()["cars"]) + 1:
 		return
-	var blocks := mini(int(rule()["blocks"]), police_budget() - 1)
+	var blocks := mini(int(rule()["blocks"]), int(police_budget() * B.BLOCK_SHARE))
 	if _count_units("block") < blocks and _clock >= _next_block_at:
 		_next_block_at = _clock + B.CAR_INTERVAL
 		if dispatch_block().is_empty():
@@ -1553,8 +1553,8 @@ func _tick_incidents() -> void:
 				continue
 			if _rescue_near() >= B.EMS_MAX:
 				continue                         # die vorigen sind noch nicht weg (vorher standen im Dauerkampf bis zu elf da)
-			if level > 0 and level <= 3 and _rescue_out() >= 1:
-				continue                         # während einer kleinen Fahndung nur ein Wagen auf einmal (Auftrag 65)
+			if level > 0 and level < 5 and _rescue_out() >= 1:
+				continue                         # während einer Fahndung nur ein Wagen auf einmal, sonst fehlt der Platz für die Streifen (Auftrag 65)
 			_send_crew_unit(inc, kind, traffic)
 		elif st == "covered":
 			_tick_covered(inc)

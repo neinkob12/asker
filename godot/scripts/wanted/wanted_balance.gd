@@ -100,6 +100,7 @@ const STAGES := [
 	{"from": 166.0, "star": 5, "cars": 9, "blocks": 3, "teams": 3, "officers": 19, "every": 3.0, "pause": 12.0},
 	{"from": 184.0, "star": 5, "cars": 9, "blocks": 2, "teams": 3, "officers": 19, "every": 3.0, "pause": 10.0},
 ]
+const BLOCK_SHARE := 0.5                 # höchstens dieser Anteil der Plätze sind Sperren (auch wenn Rettungswagen Plätze belegen)
 const SURPLUS_DELAY := 4.0               # sinkt die Lage, fahren überzählige Wagen nach so langer Zeit ab, einer nach dem anderen
 const SURPLUS_EVERY := 2.0
 const WAVE_SEEN := 20.0                  # Ersatz kommt nur, wenn sie dich in den letzten so vielen Sekunden gesehen haben (sonst kannst du entkommen)
