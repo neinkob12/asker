@@ -360,6 +360,7 @@ def leseecke():
     out.append(p)
     p = R("globus", worn=0.7, ao=0.05)
     p.lathe("nussbaum", [(0.085, 0), (0.085, 0.010), (0.06, 0.022), (0.016, 0.034), (0.012, 0.082), (0, 0.082)], "#5a3a22", seg=18)
+    p.rod("messing", (0, 0.078, 0), (0.054, 0.088, 0), 0.006, "#a87a36", sides=6)
     p.place((0, 0.215, 0), dreh(0, 0, 0.40))
     rng = seed("globus")
     n, m = 18, 30

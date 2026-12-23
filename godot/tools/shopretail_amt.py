@@ -38,10 +38,10 @@ def brille(p, art, farbe, sonne=False, metall=False, at=(0, 0, 0), turn=None):
     if ring.geom_type != "Polygon":
         ring = max(ring.geoms, key=lambda q: q.area)
     mat = "messing" if metall and farbe.startswith("#c") else ("stahl" if metall else "plastik")
-    p.plate(mat, ring.simplify(0.0011), -0.0015, 0.0018 if metall else 0.0035, farbe, bevel=0.0)
+    p.plate(mat, ring.simplify(0.0016), -0.0015, 0.0018 if metall else 0.0035, farbe, bevel=0.0)
     for s in (r, l):
         if sonne:
-            p.sheet("feucht", s.simplify(0.002), 0.0006, sonne)
+            p.sheet("feucht", s.simplify(0.0035), 0.0006, sonne)
         else:
             a = p.alpha
             p.alpha = 0.22

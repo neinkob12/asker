@@ -49,7 +49,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var care := Vector3(right, 0.0, -0.1)
 	RetailProps.rack(m, "regal_hell_halb", care, -PI / 2.0, [["putztuecher"], ["etuireihe"], ["putztuecher", "etuireihe"]], rng)
 	m.push(care, -PI / 2.0)
-	var top := ShopModels.size_of("regal_hell_halb").end.y
+	var top := RetailProps.mark("regal_hell_halb", "boden3").y
 	m.put("brille_1", Vector3(-0.3, top, 0.16), 0.3)
 	m.put("brillenetui_1", Vector3(-0.05, top, 0.15), -0.2)
 	m.put("pflanze_klein", Vector3(0.33, top, 0.16), 0.0)
@@ -78,4 +78,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_feld", Vector3(0.0, h, -1.0 + i * 2.0), Color(1.0, 0.95, 0.88), 0.95, 5.5)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}

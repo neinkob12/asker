@@ -86,4 +86,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_feld", Vector3(0.0, h, -1.1 + i * 2.3), Color(0.97, 0.99, 1.0), 1.0, 5.5)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.7), "clerk_yaw": PI, "stations": st, "spots": sp}

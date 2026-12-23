@@ -97,6 +97,7 @@ func _room(kind: String, sd: int) -> void:
 	for n in node.get_children():                       # die Decke liegt oft tiefer als die Raumhülle
 		if n is MeshInstance3D and (n as MeshInstance3D).material_override != null and (n as MeshInstance3D).material_override.resource_name == "huelle_ceil":
 			h = minf(h, ((n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()).position.y)
+	h = float(info.get("h", h))                         # Räume mit der Hülle aus RoomKit nennen ihre Deckenhöhe selbst
 	var boxes: Array[AABB] = []
 	for p: Array in puts:
 		boxes.append((p[1] as Transform3D) * ShopModels.size_of(p[0]))

@@ -62,9 +62,9 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		for q in 3:
 			var x := -0.31 + q * 0.31
 			if q == 1 and i == 1:
-				m.put("globus", Vector3(x, 1.10, 0.16), 0.4)
+				m.put("globus", Vector3(x, 1.088, 0.16), 0.4)
 			else:
-				m.put("buch_staender_%d" % ((i * 3 + q + v) % 8), Vector3(x, 1.10, 0.17), rng.randf_range(-0.12, 0.12))
+				m.put("buch_staender_%d" % ((i * 3 + q + v) % 8), Vector3(x, 1.088, 0.17), rng.randf_range(-0.12, 0.12))
 		m.put("bild_%d" % ((i * 3 + v) % 8), Vector3(0, 1.85, 0.0))
 		m.pop()
 	RoomProps2.station(st, Vector3(right, 0.0, 0.45), -PI / 2.0, 0.34, 1.6, 1.2, 2, 0.9)
@@ -118,4 +118,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.lamp(root, "lampe_schirm", Vector3(-0.6 + i * 1.4, h, -0.6 + i * 1.7), Rooms.WARM, 1.0, 5.5, {"tint": Color(0.12, 0.27, 0.2)})
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.62), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.0, 0.0, cz - 0.62), "clerk_yaw": PI, "stations": st, "spots": sp}

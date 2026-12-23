@@ -74,7 +74,7 @@ def strauch(p, art, farben, n, r0, y0, h, spreiz, rng, gruen=1.0, s=1.0):
         fuss = np.array((r0 * 0.7 * q * math.cos(a), y0, r0 * 0.7 * q * math.sin(a)))
         kopf = np.array((spreiz * q * math.cos(a), y0 + h * (1.0 - 0.30 * q * q) + float(rng.uniform(-0.02, 0.02)), spreiz * q * math.sin(a)))
         d = kopf - fuss
-        p.rod("blatt", tuple(fuss), tuple(kopf - d * 0.03), 0.0026, GRUEN[i % 4], sides=3)
+        p.rod("blatt", tuple(fuss), tuple(kopf + d / np.linalg.norm(d) * 0.004), 0.0026, GRUEN[i % 4], sides=3)
         f = farben[int(rng.integers(0, len(farben)))]
         nach = d / np.linalg.norm(d) + np.array((0.5 * q * math.cos(a), 0, 0.5 * q * math.sin(a)))
         bluete(p, art, mix(f, "#ffffff", float(rng.uniform(0, 0.12))), kopf, nach, s * float(rng.uniform(0.9, 1.1)), float(rng.uniform(0, 360)))
@@ -148,7 +148,7 @@ def strauss(p, art, farben, papier, rng, gemischt=()):
         bluete(p, k, farben[i % len(farben)], kopf, nach, 0.75 if k == "sonne" else 1.12, float(rng.uniform(0, 360)))
     for i in range(10):
         a = i * math.tau / 10 + 0.3
-        p.blade((0.06 * math.cos(a), 0.27, 0.06 * math.sin(a)), (0.155 * math.cos(a), 0.385 + 0.02 * (i % 2), 0.155 * math.sin(a)), 0.04, GRUEN[i % 4], bend=0.02, fold=0.14, rows=3)
+        p.blade((0.06 * math.cos(a), 0.25, 0.06 * math.sin(a)), (0.155 * math.cos(a), 0.385 + 0.02 * (i % 2), 0.155 * math.sin(a)), 0.04, GRUEN[i % 4], bend=0.02, fold=0.14, rows=3)
 
 
 def straeusse():
@@ -170,7 +170,7 @@ def straeusse():
 def topfpflanze(p, art, x, z, topffarbe, rng, y=0.0):
     r, h = 0.058, 0.10
     c = (x, y, z)
-    p.lathe("terrakotta" if topffarbe == "ton" else "keramik", [(r * 0.70, 0.0), (r * 0.93, h * 0.74), (r * 1.06, h * 0.75), (r * 1.08, h), (r * 0.95, h), (r * 0.90, h * 0.86)], "#b06a44" if topffarbe == "ton" else topffarbe, seg=14, center=c)
+    p.lathe("matt" if topffarbe == "ton" else "keramik", [(r * 0.70, 0.0), (r * 0.93, h * 0.74), (r * 1.06, h * 0.75), (r * 1.08, h), (r * 0.95, h), (r * 0.90, h * 0.86)], "#b06a44" if topffarbe == "ton" else topffarbe, seg=14, center=c)
     p.lathe("karton", [(r * 0.94, h * 0.86), (r * 0.94, h * 0.9), (0, h * 0.92)], "#33261b", seg=10, center=c)
     p.place(c)
     if art == "veilchen":

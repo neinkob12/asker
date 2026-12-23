@@ -68,7 +68,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 				RetailProps.rack(m, "gondel", Vector3(gx, 0.0, 0.25 + q), yaw, _rows(goods[f], 4), rng, {"tint": PALE})
 			RoomProps2.station(st, Vector3(gx, 0.0, 0.75), yaw, 0.44, 2.0, 1.25, int(wares[f]), 0.8)
 			RoomProps2.spot(sp, Vector3(gx, 0.0, 0.75), yaw, 0.44, 0.5)
-		m.put("schild_sale", Vector3(gx, 1.15, 1.78), 0.0, {"shadow": false})
+		m.put("schild_sale", Vector3(gx, 1.15, 1.752), 0.0, {"shadow": false, "scale": 0.8})
 		m.put(["haenge_pflege", "haenge_gesund"][c], Vector3(gx, h, 0.75))
 
 	# Kasse mit Laufband, davor Riegel
@@ -114,4 +114,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 				m.put("lampe_feld", at)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(0.75, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.75, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}

@@ -181,7 +181,7 @@ def schubladenwand():
             raus = 0.05 if (r, c) in ((3, 1), (7, 3)) else 0.0                      # zwei stehen einen Spalt offen
             z = d - 0.010 + raus
             p.tint = True
-            p.b("lackholz", x, y, z - raus / 2, cw - 0.010, rh - 0.010, 0.020 + raus, "#fbfbfb", bevel=0.004, n=1)
+            p.b("lackholz", x, y, z - raus / 2, cw - 0.010, rh - 0.010, 0.020 + raus, "#fbfbfb", bevel=0)
             p.tint = False
             p.b("emaille", x, y + rh * 0.56, z + 0.0095, 0.088, 0.034, 0.003, "#f4f1e6", bevel=0, n=0)
             p.b("matt", x, y + rh * 0.56 + 0.013, z + 0.0126, float(rng.uniform(0.04, 0.070)), 0.0055, 0.0003, "#3b4046", n=0)
