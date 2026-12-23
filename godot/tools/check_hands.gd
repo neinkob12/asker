@@ -17,6 +17,9 @@ const PARTS := {"pistol": ["Slide", "Mag"], "revolver": ["Cylinder", "Hammer"], 
 const LENGTH := {"pistol": [0.15, 0.24], "revolver": [0.17, 0.27], "shotgun": [0.85, 1.15], "smg": [0.4, 0.65], "bat": [0.75, 0.95], "knife": [0.2, 0.34], "crowbar": [0.5, 0.7], "plank": [0.85, 1.1], "broken_bottle": [0.2, 0.3], "knuckles": [0.09, 0.15]}
 const TRI_BUDGET_HANDS := 24000
 const NODE_BUDGET_ARM := 40
+## Stil `echt` (Auftrag 66): 31.478 Dreiecke je Hand mit Unterarm. Ein bewusst höheres Budget nur für diesen Stil, die anderen behalten ihres.
+const TRI_BUDGET_REAL := 86000
+const TRI_REAL_HAND := 32000
 
 
 func ok(cond: bool, what: String) -> void:
@@ -59,9 +62,9 @@ const GRIP_INDEX_MISS_MAX := 4.0     # mm für den Zeigefinger am Abzug
 
 func _check_grips() -> void:
 	print("== Griffe: Finger am Gegenstand, nichts steckt drin, Handgelenk im Kegel")
-	if HandStyle.id != "modell":
-		# Griffe und Waffenmaße sind auf die Modell-Hand abgestimmt; der alte Stil hat andere Fingerlängen und fällt hier durch
-		print("  ---    Stil %s: Die Griffe sind nur auf den Stil modell abgestimmt, dieser Abschnitt entfällt" % HandStyle.id)
+	if HandStyle.id != "modell" and HandStyle.id != "echt":
+		# Griffe sind auf die Modell-Hand und (mit `REAL_GRIPS`) auf die echte Hand abgestimmt; der alte Stil hat andere Fingerlängen und fällt hier durch
+		print("  ---    Stil %s: Die Griffe sind nur auf die Stile modell und echt abgestimmt, dieser Abschnitt entfällt" % HandStyle.id)
 		return
 	for gc in GRIP_CASES:
 		hands.set_weapon("")
@@ -93,12 +96,15 @@ func _check_grips() -> void:
 			var side_name := "links" if i == 0 else "rechts"
 			var need := int((gc["touch"] as Array)[i])
 			ok(int(gr["touching"]) >= need, "%s %s: %d Kuppen liegen an (mindestens %d)" % [name, side_name, gr["touching"], need])
-			ok(float(gr["depth_mm"]) <= float((gc["deep"] as Array)[i]), "%s %s: Haut steckt höchstens %.0f mm im Gegenstand (%.1f)" % [name, side_name, (gc["deep"] as Array)[i], gr["depth_mm"]])
+			var deep := float((gc["deep"] as Array)[i])
+			if HandStyle.flag("real") and String(gc.get("weapon", "")) in ["pistol", "smg"]:
+				deep = 21.0                      # die Hautfalte zwischen Daumen und Zeigefinger liegt um den Griffrücken (gemessen 19.5 und 20.0, Auftrag 66)
+			ok(float(gr["depth_mm"]) <= deep, "%s %s: Haut steckt höchstens %.0f mm im Gegenstand (%.1f, Knochen %d)" % [name, side_name, deep, gr["depth_mm"], gr["bone"]])
 			var miss: PackedFloat32Array = gr["miss"]
 			var worst := 0.0
 			for m in miss:
 				worst = maxf(worst, m * 1000.0)
-			ok(worst <= GRIP_MISS_MAX, "%s %s: jede Kuppe mit Ziel trifft es auf %.0f mm (%.1f)" % [name, side_name, GRIP_MISS_MAX, worst])
+			ok(worst <= GRIP_MISS_MAX, "%s %s: jede Kuppe mit Ziel trifft es auf %.0f mm (%.1f, je Finger %s)" % [name, side_name, GRIP_MISS_MAX, worst, Array(miss).map(func(m: float) -> int: return roundi(m * 1000.0))])
 			if i == 1 and gc.has("weapon") and String(gc["weapon"]) in ["pistol", "revolver", "smg", "shotgun"]:
 				ok(miss.size() > 0 and miss[0] >= 0.0 and miss[0] * 1000.0 <= GRIP_INDEX_MISS_MAX, "%s: Zeigefinger liegt am Abzug (%.1f mm daneben)" % [name, miss[0] * 1000.0 if miss.size() > 0 else -1.0])
 			var an: PackedFloat32Array = gr["angles"]
@@ -291,7 +297,8 @@ func _run() -> void:
 				count += 1
 		ok(count <= NODE_BUDGET_ARM, "Arm %s: %d Knoten (Budget %d)" % ["links" if side == 0 else "rechts", count, NODE_BUDGET_ARM])
 	var htris := _tri_count(hands)
-	ok(htris <= TRI_BUDGET_HANDS, "beide Hände: %d Dreiecke (Budget %d)" % [htris, TRI_BUDGET_HANDS])
+	var budget := TRI_BUDGET_REAL if HandStyle.flag("real") else TRI_BUDGET_HANDS
+	ok(htris <= budget, "beide Hände: %d Dreiecke (Budget %d)" % [htris, budget])
 	var mats := {}
 	for n in hands.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -306,7 +313,7 @@ func _run() -> void:
 		ok(sk != null and sk.get_bone_count() == HandMesh.bone_count(), "Hand %d: Skelett mit %d Knochen" % [side, HandMesh.bone_count()])
 		var hand_mi := hands.arms[side].find_child("Hand", true, false) as MeshInstance3D
 		var skin_tris := floori(hand_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3.0)
-		ok(skin_tris >= (300 if HandStyle.flag("asset") else 700) and skin_tris <= 3200, "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
+		ok(skin_tris >= (300 if HandStyle.flag("asset") else 700) and skin_tris <= (TRI_REAL_HAND if HandStyle.flag("real") else 3200), "Hand %d: %d Dreiecke in einem Mesh (Haut samt Unterarm)" % [side, skin_tris])
 		var arr := hand_mi.mesh.surface_get_arrays(0)
 		var wb: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var bad_w := 0

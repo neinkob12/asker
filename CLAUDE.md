@@ -645,6 +645,8 @@ Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen 
 Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waffen.md` „Messer“, `haende.md` „Vorschläge für neue Arme“): Links sticht das Messer in den Körperteil im Blick (bis 1,6 m, sonst Schnitt), rechts halten und links wirft es, E hebt es auf
 (`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
 Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Echte Hände (Auftrag 66, `godot/docs/haende.md` „Echte Hände“): Stil `echt` (`-- --haende=echt`) mit eigenem Skelett in echten Maßen und gemalter Haut, Standard erst nach dem Ja des Spielers. Bauen mit `tools/build_hands_real.py`, danach `--import`. **Ein neuer Griff in `GRIPS` braucht für diesen Stil
+einen Blick**: Werte suchen mit `tools/tune_grips.gd`, eintragen in `REAL_GRIPS`, ansehen, dann `check_hands -- --haende=echt`. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
 Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
 braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 

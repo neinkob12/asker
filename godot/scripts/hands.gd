@@ -129,6 +129,7 @@ var carry_charge := 0.0              # 0..1: Ausholen zum Wurf
 var pins: Array = [null, null]       # Hände, die an einem Ort der Welt liegen (Klettern): {pose, w, from, out}, siehe `pin`
 var carry_frame := Callable()        # beidhändig: `() -> Transform3D`, Lage des Dings in der Welt
 var _carry_raw: Array = []
+static var _real_grips: Dictionary = {}
 var _carry_grips: Dictionary = {}    # Griffe des Getragenen (wie `HandsBalance.GRIPS`, unter eigenen Schlüsseln)
 var _carry_from: Array = [{}, {}]    # Haltung beider Hände beim Zugreifen
 var _carry_xf := Transform3D.IDENTITY   # Lage des Dings im Raum der Hände
@@ -353,8 +354,20 @@ func show_close(on: bool) -> void:
 func _skin_mat() -> ShaderMaterial:
 	if _skin_material == null:
 		var m := ShaderMaterial.new()
-		m.shader = Mats.shader("hand_skin")
 		var skin: Color = look["skin"]
+		if HandStyle.flag("real"):
+			m.shader = Mats.shader("hand_echt")
+			for t: String in {"farbe": 0, "normalen": 0, "orm": 0}:
+				m.set_shader_parameter(t, load("res://assets/hands/haut_%s.webp" % ("normal" if t == "normalen" else t)))
+			var a := skin.srgb_to_linear()
+			var b := HandsBalance.REAL_SKIN.srgb_to_linear()
+			m.set_shader_parameter("ton", Vector3(a.r / b.r, a.g / b.g, a.b / b.b))
+			m.set_shader_parameter("lift", HandsBalance.HAND_LIFT * 0.6)
+			m.set_shader_parameter("direct_cap", HandsBalance.HAND_SUN_CAP)
+			_fade(m)
+			_skin_material = m
+			return m
+		m.shader = Mats.shader("hand_skin")
 		m.set_shader_parameter("albedo", skin)
 		m.set_shader_parameter("nail", skin.lerp(Color(0.97, 0.76, 0.74), 0.55))
 		m.set_shader_parameter("lift", HandsBalance.HAND_LIFT)
@@ -370,7 +383,7 @@ func _skin_mat() -> ShaderMaterial:
 
 func _cloth_mat(col := Color.WHITE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = Mats.shader("hand")
+	m.shader = Mats.shader("hand_stoff" if HandStyle.flag("real") else "hand")
 	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("lift", HandsBalance.CLOTH_LIFT)
 	m.set_shader_parameter("smooth_normals", 0.0 if HandStyle.flag("flat") else 1.0)
@@ -724,7 +737,21 @@ func _stance(i: int, as_mode := -1) -> Dictionary:
 func grip_data(key: String) -> Dictionary:
 	if _carry_grips.has(key):
 		return _carry_grips[key]
+	if HandStyle.flag("real") and (HandsBalance.REAL_GRIPS as Dictionary).has(key):
+		if not _real_grips.has(key):
+			var g: Dictionary = ((HandsBalance.GRIPS as Dictionary).get(key, {}) as Dictionary).duplicate(true)
+			g.merge((HandsBalance.REAL_GRIPS as Dictionary)[key] as Dictionary, true)
+			g["real"] = true                    # Punkte stehen schon in den Maßen der echten Hand
+			_real_grips[key] = g
+		return _real_grips[key]
 	return (HandsBalance.GRIPS as Dictionary).get(key, {})
+
+
+## Der Punkt der Hand, der am Gegenstand liegt (im Stil `echt` umgerechnet oder eigens angegeben).
+func _palm_of(g: Dictionary) -> Vector3:
+	if HandStyle.flag("real") and g.has("real_palm"):
+		return g["real_palm"]
+	return g["palm"] if g.has("real") else HandsBalance.real_palm(g["palm"])
 
 
 ## Lage der Hand im Raum des Gegenstands (in echten Metern, `s` ist der Maßstab des Gegenstands): Achsen der Hand `x` und `z`,
@@ -758,7 +785,7 @@ func _hand_in_item(key: String, s: float, extra := Vector3.ZERO) -> Transform3D:
 	var at: Vector3 = g["at"]
 	if g.has("mark"):
 		at += _marks.get(String(g["mark"]), Vector3.ZERO)
-	return Transform3D(b, (at + extra) * s - b * (g["palm"] as Vector3))
+	return Transform3D(b, (at + extra) * s - b * _palm_of(g))
 
 
 ## Die Gelenkwinkel eines Griffs (einmal gerechnet, dann gemerkt): Die Finger schließen sich um die Formen des Gegenstands.
@@ -806,6 +833,8 @@ func _grip_spec(key: String, g: Dictionary, side: int) -> Dictionary:
 	elif spec.has("thumb") and (spec["thumb"] as Dictionary).has("tip_hand"):
 		# Zielpunkt schon im Raum der Hand (rechte Hand; für die linke gespiegelt): der Daumen legt sich über die Finger
 		var th: Vector3 = (spec["thumb"] as Dictionary)["tip_hand"]
+		if not g.has("real"):
+			th = HandsBalance.real_palm(th)
 		(spec["thumb"] as Dictionary)["tip"] = Vector3(th.x * (-1.0 if side == 0 else 1.0), th.y, th.z)
 	return spec
 

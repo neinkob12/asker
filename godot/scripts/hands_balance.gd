@@ -187,6 +187,47 @@ const WEAPONS := {
 ## Hand (m, im Raum der Hand: Finger nach −Z, Handfläche nach −Y) liegt auf dem Punkt `at` des Gegenstands (in dessen Maßen;
 ## mit `mark` zählt `at` ab diesem Marker des Modells). `fingers` und `thumb` gehen an den Griff-Rechner (`HandGrip.solve`),
 ## der die Finger schließt, bis sie anliegen; `skip` sind Teile des Modells, an denen die Finger nicht hängen bleiben sollen.
+## Hautton, mit dem die Textur der echten Hand gemalt ist; der Ton des Looks wird darauf bezogen.
+const REAL_SKIN := Color(0.785, 0.565, 0.435)
+
+
+## Punkt der alten Hand (96 mm breit) auf der echten (71 mm breit, kürzere Mittelhand). Nur im Stil `echt`, sonst unverändert.
+static func real_palm(p: Vector3) -> Vector3:
+	if not HandStyle.flag("real"):
+		return p
+	if p.y < -0.035 and absf(p.x) > 0.04:          # Stiel quer durch die Faust: liegt an den Fingerwurzeln
+		if p.y < -0.052:                             # dicke Dinge (Dose): mittig in der Hand, an den Knöcheln
+			return Vector3(p.x * 0.1, p.y - 0.002, p.z * 1.18)
+		return Vector3(p.x * 0.45, p.y - 0.002, p.z * 1.05)
+	var z := p.z * 0.81 if p.z > -0.108 else -0.0875 + (p.z + 0.108) * 0.88
+	return Vector3(p.x * 0.74, p.y, z)
+
+
+## Feinwerte der Griffe für die echte Hand (Stil `echt`), gesucht mit `tools/tune_grips.gd`: ersetzen je Griff einzelne Angaben aus `GRIPS`.
+const REAL_GRIPS := {
+	"goods": {"palm": Vector3(-0.0620, -0.0260, -0.1250), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.004, -0.021, 0.0105), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
+	"cash": {"palm": Vector3(-0.0580, -0.0260, -0.1500), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.004, -0.045, 0.0056), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
+	"phone": {"palm": Vector3(-0.0440, -0.0500, -0.1150),
+		"fingers": [{"tip": Vector3(-0.0260, 0.0080, -0.0040)}, {"tip": Vector3(-0.0450, -0.0217, 0.0030)}, {"tip": Vector3(-0.0450, -0.0560, 0.0030)}, {"tip": Vector3(-0.0430, -0.0820, 0.0)}],
+		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0080, -0.0500, 0.0055), "bend": Vector2(-4, -10), "yaw": Vector2(-12, -18)}},
+	"broken_bottle_r": {"palm": Vector3(-0.0288, -0.0440, -0.0928), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0196, -0.0740, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"knife_stab_r": {"x": Vector3(0, -0.6, -0.8), "z": Vector3(-0.2, -0.8, 0.57), "palm": Vector3(-0.0160, -0.0520, -0.0787), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0296, -0.0740, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"lighter": {"palm": Vector3(0.0056, -0.0430, -0.0890), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0140, 0.0490, 0.0080), "bend": Vector2(10, 25), "yaw": Vector2(0, 0)}},
+	"joint": {"palm": Vector3(-0.0299, -0.0020, -0.1462)},
+	"bat_l": {"palm": Vector3(0.0208, -0.0440, -0.0948), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0720, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"plank_r": {"palm": Vector3(-0.0368, -0.0470, -0.0939), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0156, -0.0680, -0.0729), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"plank_l": {"palm": Vector3(0.0448, -0.0450, -0.0999), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0156, -0.0640, -0.0749), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"pistol_r": {"fingers": [{"tip": Vector3(-0.004, 0.031, -0.059)}, {"from": Vector3(42, 50, 25)}], "palm": Vector3(-0.0328, -0.0195, -0.0440), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0210, 0.03, -0.0250), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"revolver_r": {"palm": Vector3(-0.0348, -0.0260, -0.0405), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0280, 0.0320, -0.0220), "bend": Vector2(5, 45), "yaw": Vector2(0, 0), "deep": true}},
+	"knife_r": {"palm": Vector3(-0.0254, -0.0480, -0.0807), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0760, -0.0769), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"shotgun_r": {"palm": Vector3(-0.0388, -0.0380, -0.0485), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0240, 0.0540, -0.0160), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"shotgun_l": {"palm": Vector3(0.0060, -0.0430, -0.0689), "thumb": {"base": Vector3(38, 10, 0), "tip": Vector3(-0.03, 0.0240, -0.0460), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"crowbar_r": {"palm": Vector3(-0.0294, -0.0430, -0.0808), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0196, -0.07, -0.0769), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"smg_r": {"palm": Vector3(-0.0428, -0.0175, -0.0520), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0280, 0.0660, -0.0120), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
+	"bat_r": {"palm": Vector3(-0.0314, -0.0380, -0.0848), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0720, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+}
+
+
 const GRIPS := {
 	"pistol_r": {"x": Vector3(0, -0.995, 0.1), "z": Vector3(0.0, 0.1, 0.995), "palm": Vector3(-0.047, -0.022, -0.05), "at": Vector3(0.004, 0.035, 0.016),
 		"fingers": [{"tip": Vector3(-0.004, 0.031, -0.059)}],

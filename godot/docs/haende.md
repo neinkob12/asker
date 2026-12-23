@@ -432,7 +432,20 @@ Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlauf
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
-## Vorschläge für neue Arme (Auftrag 66, wartet auf die Wahl des Spielers)
+## Echte Hände (Auftrag 66, Stil `echt`, wartet auf das Ja des Spielers)
+
+Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„sehen irgendwie nicht aus wie Hände“*). Ansehen mit `-- --haende=echt`, Bild `bilder/haende-echt.jpg`. Standard bleibt `modell`.
+
+- **Warum die alten Hände falsch wirkten:** Alle hingen am ersten Skelett: Mittelhand 96 mm breit, vier fast gleich lange Finger. Der Stil `echt` hat eigene Gelenke in echten Maßen (Hand rund 20 cm lang, Finger verschieden lang) und nimmt die Form eines von Hand
+  geformten Körpers (Blender Studio, „Human Base Meshes“, CC0): Hand und Unterarm bis zum Ellbogen in einem Stück, 31.478 Dreiecke je Arm.
+- **Haut:** Farbe, Relief und Rauheit als Texturen (`assets/hands/haut_*.webp`), gerechnet, ohne Fotos: Falten an den Gelenken, Handlinien, Adern, Poren, Nägel. Shader `hand_echt.gdshader`: Rot läuft weiter in den Schatten als Blau, `direct_cap` und nahes Ausblenden wie bisher.
+  Der Hautton des Looks (`look["skin"]`) färbt die Textur (Bezug `HandsBalance.REAL_SKIN`).
+- **Jacke und Uhr:** `hand_stoff.gdshader` rechnet Gewebe und Strickbündchen; das Muster wird weich, bevor es flimmert. Uhr mit Zifferblatt und Zeigern (`HandMesh._real_watch`).
+- **Bauen:** `tools/build_hands_real.py` (rund 45 s, Quelle `tools/hands_src/hand_real.npz`), dann `--import`.
+- **Griffe:** Namen und Angaben in `GRIPS` bleiben. `HandsBalance.real_palm` rechnet Punkte der alten Hand um, `REAL_GRIPS` ersetzt einzelne Werte (Getragenes: `real_palm` in `CarryBalance.GRIPS`). Gesucht werden sie mit `tools/tune_grips.gd -- --griffe=knife_r,…`, danach **immer
+  ansehen** (`shot_hands.gd --blicke=g_links,g_vorn --solo`). `check_hands -- --haende=echt` misst alle Griffe mit; nur dieser Stil hat ein höheres Dreiecks-Budget und bei Pistole und MP 21 statt 18 mm für die Hautfalte zwischen Daumen und Zeigefinger.
+
+## Erste Vorschläge für neue Arme (Auftrag 66, dem Spieler gefiel keiner)
 
 Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
 
