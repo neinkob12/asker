@@ -112,3 +112,10 @@ befreit, vorher 7 bis 13. Dazu verkeilte sich der Spieler dort in der Rinne zwis
 (`_try_step`: An einer zu hohen Kante wippte man auf und ab und der Sprung ging verloren), `seats.gd`, `touch.gd`, `first_day.gd`.
 *Offen:* An Standbildern ohne die Stadt beurteilt, nicht im laufenden Spiel; wer am Haupthalt quer über beide Gleise will, läuft außen herum
 (wie vorher). Neue Prüfung `check_stops`, Beschreibung `godot/docs/bahn.md`, Abschnitt „Bahnsteige und Tafeln“.
+
+**Session C „Autos“ (Themen 4 und 8, 23.12.2026).** *Räder:* Das gezeichnete Rad hing am drehenden Physikrad und war um den Federweg verschoben, die Verschiebung drehte sich mit
+(34 bis 56 mm bei allen elf Modellen). Jetzt hängt es am Auto (`car_wheel.gd`), die Nabe wandert noch 0,1 bis 0,4 mm; bei Tempo verwischt die Felge, die Wagen des Verkehrs lenken vorn mit.
+Busse und Zweiräder saßen schon mittig, sie haben keine verwischte Felge. *Scheiben:* jede für sich (`car_glass.gd`, `autoglas.gdshader`): Spinnennetz, Schussloch, Bröckeln, Splitter im Rahmen,
+Krümel auf der Straße, dahinter ein gerechneter Innenraum; die Fläche bleibt immer deckend. *Schwarze Rechtecke:* Die Haube riss beim Hochbiegen die obere Hälfte von Grill und Scheinwerfern mit,
+sie knickt jetzt nur noch selbst; Kennzeichen bleiben in einem Stück. Prüfung `check_car_looks`, Bilder `film_car.gd`. Offen: Parkende Autos und der Verkehr zeigen bei Schüssen keine Risse, Räder des
+Verkehrs stehen ab 30 m, nachts ist der Innenraum sehr dunkel, Splitter wirken aus der Nähe etwas regelmäßig. Gesehen nur auf Einzelbildern und Bildfolgen, nicht im laufenden Spiel.
