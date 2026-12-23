@@ -116,6 +116,9 @@ Ziel: Tür geht auf, wenn man davorsteht, man läuft hinein, durchs Fenster sieh
 - Passanten, Polizei und Kugeln kommen durch die Tür. Nachts ist sie zu.
 - Probe: Büdchen und zwei Läden am Platz, dann alle betretbaren. Danach Wohnung und Hausflure.
 
+**Stand 23.12.2026:** Schritt 1 (Probe) ist gebaut: Kiosk Nr. 9, Bäckerei Nr. 14 und Café Nr. 26 am Platz (`godot/docs/laeden.md`, „Läden ohne
+Ladebild“, Prüfung `check_shop_doors`). Schritt 2 (alle betretbaren Läden) wartet auf das Ja des Spielers.
+
 ## Reihenfolge
 
 | Teil | darf anfangen |

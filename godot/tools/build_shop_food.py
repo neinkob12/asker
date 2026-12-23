@@ -14,11 +14,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shopkit import Sheet, write_all  # noqa: E402
 
-PARTS = ["shopfood_base", "shopfood_goods", "shopfood_cool", "shopfood_doener", "shopfood_bakery", "shopfood_bar", "shopfood_market"]
+PARTS = ["shopfood_base", "shopfood_goods", "shopfood_cool", "shopfood_doener", "shopfood_kitchen", "shopfood_bakery", "shopfood_bar", "shopfood_market"]
 
 
 def main():
-    sheet = Sheet(8)
+    sheet = Sheet(16)
     build = []
     here = os.path.dirname(os.path.abspath(__file__))
     for name in PARTS:

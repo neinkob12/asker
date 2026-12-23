@@ -72,8 +72,8 @@ def rad(art):
     sr = {"diamant": vec(0, 0.80, -0.255), "holland": vec(0, 0.76, -0.25), "kind": vec(0, 0.50, -0.155)}[art]       # Sattelrohr oben
     so = {"diamant": vec(0, 0.86, 0.330), "holland": vec(0, 0.90, 0.335), "kind": vec(0, 0.62, 0.215)}[art]         # Steuerrohr oben
     su = {"diamant": vec(0, 0.715, 0.385), "holland": vec(0, 0.70, 0.40), "kind": vec(0, 0.46, 0.265)}[art]
-    laufrad(p, r, zh, r, 0.017 if art == "diamant" else 0.022, 18 if kind else 28, flanke="#a9825a" if art == "diamant" else ("#e4ddcb" if holl else None), seg=26 if kind else 30)
-    laufrad(p, r, zv, r, 0.017 if art == "diamant" else 0.022, 18 if kind else 28, flanke="#a9825a" if art == "diamant" else ("#e4ddcb" if holl else None), seg=26 if kind else 30)
+    laufrad(p, r, zh, r, 0.017 if art == "diamant" else 0.022, 18 if kind else 24, flanke="#a9825a" if art == "diamant" else ("#e4ddcb" if holl else None), seg=26 if kind else 30)
+    laufrad(p, r, zv, r, 0.017 if art == "diamant" else 0.022, 18 if kind else 24, flanke="#a9825a" if art == "diamant" else ("#e4ddcb" if holl else None), seg=26 if kind else 30)
     ah, av = vec(0, r, zh), vec(0, r, zv)
     p.tint = True
     k = 1.15 if holl else 1.0
@@ -92,6 +92,7 @@ def rad(art):
     p.box("lack", tuple(su + vec(0, -0.030, 0.010)), (0.075, 0.022, 0.030), "#ffffff", bevel=0.007)
     p.tint = False
     p.lathe("chrom", [(0.021, -0.036), (0.021, 0.036), (0, 0.036)], CHROM, at=tuple(tl), turn=rot(0, 0, 90), seg=12)
+    p.tube("stahl", [tuple(tl + vec(-0.060, 0, 0)), tuple(tl + vec(0.060, 0, 0))], 0.008, "#8e9397", sides=6)
     p.lathe("chrom", [(0, -0.036), (0.021, -0.036)], CHROM, at=tuple(tl), turn=rot(0, 0, 90), seg=12)
     for e in (su, so):                                            # Steuersatz
         d = (so - su) / np.linalg.norm(so - su)
@@ -141,7 +142,7 @@ def rad(art):
         d_ = (a - e) / np.linalg.norm(a - e)
         L = 0.105 if not kind else 0.085
         for q in range(4):
-            p.tube("leder" if not kind else "gummi", [tuple(e + d_ * L * q / 4), tuple(e + d_ * L * (q + 0.88) / 4)], 0.0160 - 0.001 * (q % 2), gc, sides=8, cap=q == 0)
+            p.tube("leder" if not kind else "gummi", [tuple(e + d_ * L * q / 4), tuple(e + d_ * L * (q + 0.88) / 4)], 0.0160 - 0.001 * (q % 2), gc, sides=8, cap=q == 0 or art == "diamant")
         h = e + d_ * (L + 0.018)
         s = 1 if e[0] > 0 else -1
         p.box("alu", tuple(h + vec(0, 0.004, 0.0)), (0.022, 0.026, 0.026), "#2a2c2f", bevel=0.005)
@@ -153,10 +154,17 @@ def rad(art):
         seil(p, weg, 0.0024, "#18191b", sides=4)
     # Bremsen: Zangen über den Reifen
     for z, oben in ((zv, su), (zh, sr)):
-        q = vec(0, 2 * r - 0.022, z + (-0.035 if z > 0 else 0.055))
+        hub = vec(0, r, z)
+        krone = su + vec(0, -0.030, 0.030) if z > 0 else hub + (sr - hub) * 0.9
+        e = (krone - hub) / np.linalg.norm(krone - hub)            # von der Nabe zu Gabelkrone bzw. Sattelstreben
+        q = hub + e * (r + (0.030 if holl or kind else 0.022))
+        p.tube("alu", [tuple(q + vec(-0.036, 0, 0)), tuple(q + vec(0.036, 0, 0))], 0.006, "#9da2a6", sides=6)
+        if z > 0:
+            p.tube("alu", [tuple(q), tuple(su + vec(0, -0.030, 0.010))], 0.006, "#9da2a6", sides=6)
+        tief = r + 0.026 - 2 * (0.017 if art == "diamant" else 0.022)
         for s in (-1, 1):
-            p.tube("alu", smooth([tuple(q + vec(s * 0.006, 0.045, 0)), tuple(q + vec(s * 0.034, 0.030, 0)), tuple(q + vec(s * 0.030, -0.022, 0))], 2), 0.0055, "#9da2a6", sides=6, flat=0.7)
-            p.box("gummi", tuple(q + vec(s * 0.020, -0.026, 0)), (0.012, 0.012, 0.050), "#26282a", bevel=0.003)
+            p.tube("alu", smooth([tuple(q + vec(s * 0.006, 0, 0)), tuple(q + vec(s * 0.035, 0, 0) - e * 0.012), tuple(hub + e * (tief + 0.004) + vec(s * 0.029, 0, 0))], 2), 0.0055, "#9da2a6", sides=6, flat=0.7)
+            p.box("gummi", tuple(hub + e * tief + vec(s * 0.020, 0, 0)), (0.014, 0.012, 0.050), "#26282a", bevel=0.003, turn=rot(0, math.degrees(math.atan2(e[2], e[1]))))
     # Antrieb: Kettenblatt mit Armen, Ritzel, Kette, Kurbeln, Pedale (rechts = −x, weil vorn +z)
     X = -0.046
     kb, rz = (0.082, 0.036) if not kind else (0.062, 0.034)
@@ -187,6 +195,7 @@ def rad(art):
         c1 = c0 + vec(s * 0.012, math.sin(a) * -kl, math.cos(a) * kl)
         p.tube("alu", [tuple(c0), tuple(c1)], [0.012, 0.008], "#a4a9ad", sides=6, flat=0.7)
         m = c1 + vec(s * 0.052, 0, 0)
+        p.tube("stahl", [tuple(c1), tuple(m)], 0.005, "#8e9397", sides=5)
         p.box("gummi", tuple(m), (0.085, 0.020, 0.062), "#26282a", bevel=0.005)
         p.box("plastik", tuple(m + vec(0, 0, 0.0315)), (0.045, 0.010, 0.002), "#e08a2a", n=0)
     # Schutzbleche, Gepäckträger, Licht, Klingel, Ständer
@@ -219,7 +228,7 @@ def rad(art):
         p.lathe("chrom", [(0.0, -0.035), (0.018, -0.030), (0.032, -0.006), (0.034, 0.012), (0.030, 0.014)], CHROM, seg=16, axis="z", center=tuple(lz))
         p.sheet("plastik", disc(0.030, 14, (lz[0], lz[1])), lz[2] + 0.0125, "#e8ecee")
     kq = g[1][1]
-    p.lathe("chrom", [(0.022, 0), (0.022, 0.006), (0.015, 0.016), (0, 0.020)], CHROM, seg=12, center=tuple(kq + vec(-0.035, 0.012, 0.0)))
+    p.lathe("chrom", [(0.022, 0), (0.022, 0.006), (0.015, 0.016), (0, 0.020)], CHROM, seg=12, center=tuple(kq + vec(-0.035, 0.0075, 0.0)))
     if holl:                                                      # Mittelständer, ausgeklappt
         for s in (-1, 1):
             p.tube("stahl", [(s * 0.02, tl[1] - 0.02, tl[2] - 0.06), (s * 0.11, 0.004, tl[2] - 0.13)], 0.008, STAHL, sides=6)
@@ -249,21 +258,21 @@ def werkstatt():
         p.lathe("gummi", [(0.024, 0), (0.024, 0.016), (0.016, 0.024)], GUMMI, seg=10, center=(0.42 * math.sin(a), 0, 0.42 * math.cos(a)))
     p.tube("lack", [(0, 0.06, 0), (0, 0.80, 0)], 0.024, "#26384a", sides=12)
     p.tube("chrom", [(0, 0.80, 0), (0, 1.30, 0)], 0.018, CHROM, sides=10)
-    p.lathe("plastik", [(0.032, 0.76), (0.034, 0.77), (0.034, 0.83), (0.026, 0.84)], "#1d1e20", seg=12)
+    p.lathe("plastik", [(0.022, 0.758), (0.032, 0.76), (0.034, 0.77), (0.034, 0.83), (0.026, 0.84), (0.016, 0.842)], "#1d1e20", seg=12)
     p.tube("lack", [(-0.05, 1.28, 0), (0.17, 1.28, 0)], 0.022, "#26384a", sides=10)
     for s in (-1, 1):
         p.box("lack", (0.215, 1.28 + s * 0.030, 0), (0.095, 0.022, 0.050), "#26384a", bevel=0.006)
         p.box("gummi", (0.220, 1.28 + s * 0.016, 0), (0.080, 0.010, 0.046), "#8a2a22", bevel=0.002)
-    p.tube("stahl", [(0.17, 1.33, 0.0), (0.17, 1.36, 0.0), (0.17, 1.36, 0.10)], 0.007, CHROM, sides=6)
+    p.tube("stahl", [(0.17, 1.29, 0.0), (0.17, 1.36, 0.0), (0.17, 1.36, 0.10)], 0.007, CHROM, sides=6)
     p.lathe("plastik", [(0.0, 1.075), (0.115, 1.075), (0.125, 1.09), (0.118, 1.09), (0.110, 1.083), (0, 1.083)], "#33373b", seg=16, center=(-0.02, -0.12, 0.13))
     for k in range(5):
-        p.tube("stahl", [(-0.08 + 0.028 * k, 0.972, 0.07 + 0.01 * (k % 2)), (-0.07 + 0.028 * k, 0.972, 0.17 + 0.02 * (k % 3))], 0.004, ["#c84a2a", STAHL][k % 2], sides=5)
+        p.tube("stahl", [(-0.08 + 0.028 * k, 0.9665, 0.07 + 0.01 * (k % 2)), (-0.07 + 0.028 * k, 0.9665, 0.17 + 0.02 * (k % 3))], 0.004, ["#c84a2a", STAHL][k % 2], sides=5)
     p.solid((0, 0.6, 0), (0.30, 1.2, 0.30))
     out.append(p)
     p = R("werkbank", worn=0.95, grime=0.22, ao=0.2, split=0.45)                   # 1,8 x 0,66 x 0,9 m, dicke Buchenplatte, Schubladenblock rechts
     w, d, h = 1.8, 0.66, 0.90
     for k in range(4):
-        p.b("altholz", 0, h - 0.055, -d / 2 + (k + 0.5) * d / 4, w, 0.055, d / 4 - 0.002, mix("#b08a5c", "#7a5a38", 0.16 * (k * 3 % 4)), bevel=0.004)
+        p.b("altholz", 0, h - 0.055, -d / 2 + (k + 0.5) * d / 4, w, 0.055, d / 4 - 0.0006, mix("#b08a5c", "#7a5a38", 0.16 * (k * 3 % 4)), bevel=0.004)
     for x in (-w / 2 + 0.08, w / 2 - 0.60):
         for z in (-1, 1):
             p.b("altholz", x, 0, z * (d / 2 - 0.08), 0.085, h - 0.055, 0.085, "#8a6a44", bevel=0.006)
@@ -328,7 +337,15 @@ def werkstatt():
         y = 0.34
         p.lathe("plastik", [(0, y + 0.0), (0.010, y - 0.004), (0.0135, y - 0.03), (0.0115, y - 0.06), (0.0135, y - 0.09), (0.008, y - 0.10)][::-1], ["#d8a020", "#c8402a", "#2a6a9a"][k % 3], seg=8, center=(x, 0, z + 0.008))
         p.tube("chrom", [(x, y - 0.10, z + 0.008), (x, y - 0.20 - 0.012 * (k % 3), z + 0.008)], 0.0032, CHROM, sides=5)
-    p.box("stahl", (0.565, 0.232, z + 0.006), (0.50, 0.012, 0.034), "#8a8e92", n=0)
+    p.box("stahl", (0.565, 0.2365, z + 0.001), (0.50, 0.012, 0.044), "#8a8e92", n=0)
+
+    def stift(x, y, bis=0.046):
+        p.tube("stahl", [(x, y, 0.022), (x, y, bis)], 0.0030, "#6f7478", sides=3)
+    for x, y in [(-0.80, 0.010), (-0.62, 0.0), (-0.44, -0.012), (-0.276, -0.034), (0.20, 0.0), (0.50, 0.0), (0.16, -0.02), (0.72, -0.02), (0.72, -0.055)] + [(-0.13 + k * 0.034 + 0.012, -0.02) for k in range(6)] + [(x, 0.30) for x in (-0.10, 0.0, 0.105, 0.21)] + [(x + s * 0.006, 0.31) for x in (-0.10, 0.0, 0.105, 0.21) for s in (-1, 1)]:
+        stift(x, y)
+    for k in range(9):
+        a = 0.022 - k * 0.0013
+        stift(-0.80 + k * 0.066, 0.36 - a * 0.22, 0.042)
     p.tube("eiche", [(-0.80, 0.0, z), (-0.80, -0.30, z)], [0.011, 0.014], "#b98d5c", sides=8, flat=0.75)            # Hammer
     p.box("eisen", (-0.80, 0.008, z), (0.115, 0.030, 0.028), "#5a5e62", bevel=0.004)
     p.tube("eiche", [(-0.62, -0.02, z), (-0.62, -0.30, z)], [0.011, 0.014], "#b98d5c", sides=8, flat=0.75)          # Gummihammer
@@ -378,6 +395,14 @@ def werkstatt():
         p.tube("stahl", smooth([(s * 0.12, 0.0, 0.01), (s * 0.13, -0.005, 0.12), (s * 0.13, 0.0, 0.30), (s * 0.13, 0.035, 0.335)], 2), 0.010, "#3a3d40", sides=8)
     p.tube("stahl", [(-0.13, 0, 0.012), (0.13, 0, 0.012)], 0.010, "#3a3d40", sides=6)
     out.append(p)
+    p = wall("radschiene", worn=0.6)                                                # Rinne auf zwei Konsolen, darin stehen die Räder; Oberkante y = 0, 1,72 m
+    for s in (-1, 1):
+        p.box("stahl", (s * 0.52, -0.07, 0.005), (0.06, 0.16, 0.010), "#3a3d40", bevel=0.003)
+        p.box("stahl", (s * 0.52, -0.024, 0.185), (0.035, 0.022, 0.37), "#3a3d40", bevel=0.003)
+        p.tube("stahl", [(s * 0.52, -0.13, 0.010), (s * 0.52, -0.030, 0.25)], 0.008, "#3a3d40", sides=6)
+        p.box("stahl", (0, 0.004, 0.32 + s * 0.030), (1.72, 0.034, 0.004), "#6f7478", n=0)
+    p.box("stahl", (0, -0.010, 0.32), (1.72, 0.008, 0.062), "#6f7478", n=0)
+    out.append(p)
     p = R("radstaender", worn=0.6, grime=0.1, ao=0.0)                               # Bügel am Boden für ein Vorderrad
     for s in (-1, 1):
         p.tube("stahl", smooth([(s * 0.035, 0.010, -0.24), (s * 0.035, 0.25, -0.12), (s * 0.035, 0.30, 0.0), (s * 0.035, 0.25, 0.12), (s * 0.035, 0.010, 0.24)], 2), 0.008, "#8e9397", sides=6)
@@ -397,18 +422,20 @@ def werkstatt():
     c = "#b8392c"
     p.lathe("altlack", [(0, -0.30), (0.09, -0.292), (0.125, -0.25), (0.125, 0.25), (0.09, 0.292), (0, 0.30)], c, axis="x", seg=20, center=(0, 0.21, 0))
     p.b("eisen", -0.02, 0.33, 0, 0.34, 0.016, 0.20, "#2b2d30", bevel=0.003)
-    p.lathe("alu", [(0, -0.12), (0.060, -0.118), (0.070, -0.10), (0.070, 0.06), (0.055, 0.08), (0, 0.082)], "#6f7478", axis="x", seg=14, center=(-0.05, 0.42, 0))
+    p.lathe("alu", [(0, -0.12), (0.060, -0.118), (0.070, -0.10), (0.070, 0.06), (0.055, 0.08), (0, 0.082)], "#6f7478", axis="x", seg=14, center=(-0.05, 0.4125, 0))
     for k in range(6):
         p.box("alu", (0.095 + k * 0.012, 0.44, 0), (0.005, 0.17, 0.115), "#7d8286", n=0)
-    p.b("eisen", 0.125, 0.35, 0, 0.085, 0.17, 0.085, "#3a3d40", bevel=0.006)
+    p.b("eisen", 0.125, 0.344, 0, 0.085, 0.176, 0.085, "#3a3d40", bevel=0.006)
     for s in (-1, 1):
         p.lathe("gummi", [(0, -0.018), (0.060, -0.018), (0.080, -0.013), (0.080, 0.013), (0.060, 0.018), (0, 0.018)], GUMMI, axis="z", seg=16, center=(-0.20, 0.08, s * 0.145))
         p.b("eisen", 0.20, 0, s * 0.07, 0.03, 0.12, 0.03, "#2b2d30", bevel=0.004)
     p.tube("eisen", smooth([(0.24, 0.24, -0.08), (0.36, 0.42, -0.08), (0.37, 0.45, 0), (0.36, 0.42, 0.08), (0.24, 0.24, 0.08)], 3), 0.010, "#2b2d30", sides=8)
+    p.tube("stahl", [(0.10, 0.336, 0.09), (0.236, 0.336, 0.09)], 0.008, "#8a8e92", sides=6)
     for x in (0.03, 0.09):
+        p.tube("stahl", [(x + 0.13, 0.334, 0.088), (x + 0.13, 0.332, 0.1163)], 0.007, "#8a8e92", sides=6)
         p.lathe("chrom", [(0.022, 0), (0.022, 0.016), (0, 0.016)], "#2a2d30", seg=12, axis="z", center=(x + 0.13, 0.33, 0.10))
         p.sheet("papier", disc(0.018, 12, (x + 0.13, 0.33)), 0.1168, "#f0ece0")
-    seil(p, [(-0.10 + 0.15 * math.cos(a), 0.012 + 0.0012 * a, 0.30 + 0.11 * math.sin(a)) for a in np.linspace(0, 17, 40)] + [(0.10, 0.10, 0.20), (0.18, 0.30, 0.13)], 0.0065, "#d8a020", sides=5, n=1)
+    seil(p, [(-0.10 + 0.15 * math.cos(a), 0.012 + 0.0012 * a, 0.30 + 0.11 * math.sin(a)) for a in np.linspace(0, 17, 40)] + [(0.10, 0.10, 0.20), (0.13, 0.28, 0.13), (0.115, 0.334, 0.092)], 0.0065, "#d8a020", sides=5, n=1)
     p.solid((0, 0.26, 0), (0.62, 0.52, 0.34))
     out.append(p)
     for i in range(2):                                            # Ölfleck: flache dunkle Lachen, unregelmäßig
@@ -431,7 +458,7 @@ def werkstatt():
     r = seed("schrauben")
     for k in range(12):
         x, z_ = float(r.normal(-0.05, 0.022)), float(r.normal(0.12, 0.022))
-        p.box("stahl", (x, 0.011, z_), (0.004, 0.004, 0.016), STAHL, n=0, turn=rot(float(r.uniform(0, 180))))
+        p.box("stahl", (x, 0.0078, z_), (0.004, 0.004, 0.016), STAHL, n=0, turn=rot(float(r.uniform(0, 180))))
     out.append(p)
     return out
 
@@ -496,16 +523,17 @@ def zubehoer():
     p = R("helmstaender", worn=0.5, grime=0.08, ao=0.12)                            # Säule mit drei Kränzen zu je vier Tellern; marks: Lage der Helme
     p.lathe("lack", [(0.24, 0), (0.24, 0.012), (0.20, 0.022), (0.030, 0.030)], "#26282b", seg=24)
     p.tube("chrom", [(0, 0.02, 0), (0, 1.72, 0)], 0.017, CHROM, sides=12)
-    p.lathe("plastik", [(0.026, 1.70), (0.028, 1.73), (0.016, 1.75), (0, 1.752)], "#26282b", seg=12)
+    p.lathe("plastik", [(0.0160, 1.699), (0.026, 1.70), (0.028, 1.73), (0.016, 1.75), (0, 1.752)], "#26282b", seg=12)
     n = 0
     for k, y in enumerate((0.52, 0.92, 1.32)):
         p.lathe("lack", [(0.030, y - 0.02), (0.030, y + 0.02), (0.017, y + 0.02)], "#26282b", seg=12)
         for q in range(4):
             a = math.pi / 2 * q + 0.785 * (k % 2)
             x, z = 0.20 * math.sin(a), 0.20 * math.cos(a)
-            p.tube("lack", smooth([(0, y, 0), (x * 0.7, y, z * 0.7), (x, y + 0.03, z), (x, y + 0.095, z)], 2), 0.007, "#26282b", sides=6)
-            p.lathe("plastik", [(0.0, y + 0.108), (0.045, y + 0.100), (0.060, y + 0.080)][::-1], "#3a3d40", seg=12, center=(x, 0, z))
-            p.marks["helm%d" % n] = (x, y + 0.045, z)
+            p.tube("lack", smooth([(0, y, 0), (x * 0.7, y, z * 0.7), (x, y + 0.03, z), (x, y + 0.27, z)], 2), 0.007, "#26282b", sides=6)
+            p.lathe("plastik", [(0.0, y + 0.288), (0.045, y + 0.278), (0.068, y + 0.250), (0.0, y + 0.245)][::-1], "#3a3d40", seg=12, center=(x, 0, z))
+            p.lathe("plastik", [(0.0, y + 0.041), (0.030, y + 0.041), (0.032, y + 0.036), (0.0, y + 0.030)][::-1], "#3a3d40", seg=10, center=(x, 0, z))      # hier liegt der Kinnriemen
+            p.marks["helm%d" % n] = (x, y + 0.135, z)
             n += 1
     p.solid((0, 0.85, 0), (0.55, 1.7, 0.55))
     out.append(p)
@@ -530,7 +558,7 @@ def zubehoer():
         x = -0.41 + k * 0.1025
         p.b("karton", x, 0, 0.10, 0.075, 0.035, 0.075, ["#c8402a", "#2a5a7a", "#e0b040"][k // 3], n=0)
         c, m = (("#c9cdd0", "chrom"), ("#c8a050", "messing"), ("#2a2d30", "lack"))[k // 3]
-        p.lathe(m, [(0.029, 0.045), (0.031, 0.050), (0.027, 0.066), (0.015, 0.076), (0.004, 0.078), (0.004, 0.083), (0, 0.084)], c, seg=14, center=(x, 0, 0.10))
+        p.lathe(m, [(0.020, 0.046), (0.029, 0.045), (0.031, 0.050), (0.027, 0.066), (0.015, 0.076), (0.004, 0.078), (0.004, 0.083), (0, 0.084)], c, seg=14, center=(x, 0, 0.10))
         p.lathe("plastik", [(0.021, 0.035), (0.021, 0.048)], "#1c1d1f", seg=10, center=(x, 0, 0.10))
         p.box("chrom", (x + 0.030, 0.046, 0.115), (0.020, 0.005, 0.010), CHROM, n=0)
         if k % 3 != 1:
@@ -567,14 +595,14 @@ def zubehoer():
         p.tube("stahl", smooth([(x, 0.315, 0.015), (x, 0.31, 0.09), (x, 0.33, 0.10)], 2), 0.004, CHROM, sides=5)
         if k % 2 == 0:
             c = ["#e0a020", "#c8402a", "#2a5a8a"][k // 2]
-            p.tube("gummi", smooth([(x - 0.055, 0.09, 0.06), (x - 0.055, 0.25, 0.06), (x - 0.035, 0.305, 0.06), (x, 0.322, 0.06), (x + 0.035, 0.305, 0.06), (x + 0.055, 0.25, 0.06), (x + 0.055, 0.09, 0.06)], 2), 0.009, "#1f2022", sides=7)
+            p.tube("gummi", smooth([(x - 0.055, 0.09, 0.06), (x - 0.055, 0.25, 0.06), (x - 0.035, 0.305, 0.06), (x, 0.318, 0.06), (x + 0.035, 0.305, 0.06), (x + 0.055, 0.25, 0.06), (x + 0.055, 0.09, 0.06)], 2), 0.009, "#1f2022", sides=7)
             p.tube("lack", [(x - 0.088, 0.085, 0.06), (x + 0.088, 0.085, 0.06)], 0.017, c, sides=10)
             p.lathe("chrom", [(0.010, 0), (0.010, 0.003), (0, 0.003)], CHROM, axis="z", seg=10, center=(x, 0.085, 0.076))
         else:
             for q in range(18):
                 t = -1.45 + 5.99 * q / 17
-                a = (x + 0.070 * math.cos(t), 0.235 + 0.092 * math.sin(t), 0.055)
-                b = (x + 0.070 * math.cos(t + 0.35), 0.235 + 0.092 * math.sin(t + 0.35), 0.055)
+                a = (x + 0.070 * math.cos(t), 0.231 + 0.092 * math.sin(t), 0.055)
+                b = (x + 0.070 * math.cos(t + 0.35), 0.231 + 0.092 * math.sin(t + 0.35), 0.055)
                 p.tube("stoff" if k == 3 else "stahl", [a, b], 0.011 if q % 2 else 0.009, "#24303c" if k == 3 else "#7d8286", sides=5)
             p.box("lack", (x, 0.132, 0.060), (0.075, 0.040, 0.028), "#2a2c2f", bevel=0.006)
     out.append(p)
@@ -600,7 +628,7 @@ def vorfuehrtisch():
         b = [0.20, 0.16, 0.24][k % 3]
         for z in (0.12, -0.13):
             for q in range(1 + (k * 5 + int(z > 0)) % 3):
-                p.pack_box(["box01", "box02", "box04", "box00"][(k + (z < 0)) % 4], (x + b / 2, 0.174 + 0.055 + q * 0.112, z + float(r.uniform(-0.01, 0.01))), (b - 0.01, 0.11, 0.20))
+                p.pack_box(["box01", "box02", "box04", "box00"][(k + (z < 0)) % 4], (x + b / 2, 0.174 + 0.055 + q * 0.110, z + float(r.uniform(-0.01, 0.01))), (b - 0.01, 0.11, 0.20))
         x += b
         k += 1
     p.solid((0, h / 2, 0), (w, h, d))
@@ -633,10 +661,10 @@ def handys():
     for i in range(6):                                            # Handy im Halter mit Spiralkabel und Preisschild
         p = R("handy_halter_%d" % i, worn=0.15, grime=0.02, ao=0.10)
         p.lathe("alu", [(0.036, 0), (0.036, 0.008), (0.033, 0.011), (0, 0.011)], "#c2c6c9", seg=18)
-        p.tube("alu", [(0, 0.01, 0), (0, 0.075, -0.004)], 0.007, "#b0b5b9", sides=8)
+        p.tube("alu", [(0, 0.01, 0), (0, 0.075, -0.002), (0, 0.090, 0.001)], 0.007, "#b0b5b9", sides=8)
         p.box("alu", (0, 0.085, 0.0), (0.046, 0.055, 0.008), "#b0b5b9", bevel=0.002, turn=rot(0, -18))
-        telefon(p, "handy%d" % i, (0, 0.108, 0.013), rot(0, -18), rand=["#1d1f22", "#b9bcc0", "#3a4a5e", "#c8b49a", "#1d1f22", "#5a2a34"][i])
-        weg = smooth([(0.0, 0.075, -0.012), (0.012, 0.045, -0.035), (0.020, 0.010, -0.060), (0.014, 0.006, -0.10), (0.0, 0.006, -0.15)], 9)
+        telefon(p, "handy%d" % i, (0, 0.1045, 0.0023), rot(0, -18), rand=["#1d1f22", "#b9bcc0", "#3a4a5e", "#c8b49a", "#1d1f22", "#5a2a34"][i])
+        weg = smooth([(0.0, 0.075, -0.008), (0.012, 0.045, -0.035), (0.020, 0.010, -0.060), (0.014, 0.006, -0.10), (0.0, 0.006, -0.15)], 9)
         p.tube("gummi", [(q[0] + 0.0045 * math.cos(k * 1.25), q[1] + 0.0045 * max(0.0, math.sin(k * 1.25)), q[2]) for k, q in enumerate(weg)], 0.0014, "#26282b", sides=3)
         karte(p, "preis%02d" % ((i * 5 + 3) % 24), (0.062, 0.017, 0.012), (0.046, 0.030), rot(-10, -24))
         out.append(p)
@@ -685,7 +713,7 @@ def geraete():
         p.b("matt", 0.03 + q * 0.010, 0.0515, 0, 0.004, 0.0008, 0.12, "#4a4a48", n=0)
     p.lathe("plastik", [(0.012, 0.0515), (0.012, 0.0535), (0, 0.0535)], "#24272c", seg=12, center=(-0.12, 0, 0.06))
     for x, z, t, c in ((0.20, 0.03, 0.3, "#24272c"), (0.12, 0.17, -0.35, "#c05a3a")):
-        alt = lage(p, (x, 0.026, z), dreh(0, t, 0))
+        alt = lage(p, (x, 0.0195, z), dreh(0, t, 0))
         p.box("plastik", (0, 0, 0), (0.105, 0.030, 0.052), c, bevel=0.012, n=2)
         for s in (-1, 1):
             p.tube("plastik", [(s * 0.040, 0.002, 0.004), (s * 0.058, -0.004, 0.045), (s * 0.060, -0.008, 0.066)], [0.018, 0.015, 0.011], c, sides=9)
@@ -842,7 +870,7 @@ def reparatur():
     for k in range(5):                                                                # Feinschrauber im Ständer
         x = 0.15 + k * 0.022
         p.tube("chrom", [(x, 0.030, -0.12), (x, 0.055, -0.12)], 0.0015, CHROM, sides=4)
-        p.lathe("alu", [(0.005, 0.055), (0.0055, 0.06), (0.0055, 0.115), (0.007, 0.117), (0.007, 0.122), (0, 0.123)], ["#c8402a", "#2f5a8a", "#c8a030", "#3a7a4a", "#26282b"][k], seg=8, center=(x, 0, -0.12))
+        p.lathe("alu", [(0.001, 0.054), (0.005, 0.055), (0.0055, 0.06), (0.0055, 0.115), (0.007, 0.117), (0.007, 0.122), (0, 0.123)], ["#c8402a", "#2f5a8a", "#c8a030", "#3a7a4a", "#26282b"][k], seg=8, center=(x, 0, -0.12))
     p.b("plastik", 0.194, 0.004, -0.12, 0.13, 0.030, 0.035, "#26282b", bevel=0.004)
     p.lathe("chrom", [(0, 0.005), (0.036, 0.005), (0.042, 0.016), (0.039, 0.016), (0.034, 0.008), (0, 0.008)], CHROM, seg=18, center=(0.17, 0, 0.07))
     r = seed("magnet")
@@ -891,7 +919,7 @@ def schuessel(p, x, y, z, r, h, color, innen="#efece4", seg=16, voll=True):
 
 
 def becher(p, x, y, z, color, turn=0.6, r=0.040, h=0.092, innen="#efece4", seg=12):
-    p.lathe("keramik", [(r * 0.85, 0), (r, h * 0.08), (r, h), (r * 0.90, h), (r * 0.86, h * 0.25)], color, seg=seg, center=(x, y, z))
+    p.lathe("keramik", [(r * 0.93, 0), (r, h * 0.08), (r, h), (r * 0.90, h), (r * 0.86, h * 0.25)], color, seg=seg, center=(x, y, z))
     c, s = math.sin(turn), math.cos(turn)
     p.tube("keramik", [(x + c * r * 0.95, y + h * 0.80, z + s * r * 0.95), (x + c * r * 1.65, y + h * 0.72, z + s * r * 1.65), (x + c * r * 1.65, y + h * 0.36, z + s * r * 1.65), (x + c * r * 0.95, y + h * 0.22, z + s * r * 0.95)], 0.0055, color, sides=3, cap=False)
 
@@ -902,7 +930,8 @@ def topf(p, x, y, z, r, h, color="#b4b9bd", mat="chrom", deckel=True, turn=0.0, 
     for q in (-1, 1):
         a = vec(x + q * c * r, y + h * 0.78, z - q * s * r)
         o, t = vec(q * c, 0, -q * s), vec(s, 0, c)
-        p.tube("plastik" if mat == "chrom" else mat, [tuple(a + t * 0.035), tuple(a + t * 0.030 + o * 0.028), tuple(a - t * 0.030 + o * 0.028), tuple(a - t * 0.035)], 0.007, "#1d1e20" if mat == "chrom" else color, sides=6)
+        i = o * (r - math.sqrt(r * r - 0.035 ** 2) + 0.004)       # Enden bis an die runde Wand
+        p.tube("plastik" if mat == "chrom" else mat, [tuple(a + t * 0.035 - i), tuple(a + t * 0.030 + o * 0.028), tuple(a - t * 0.030 + o * 0.028), tuple(a - t * 0.035 - i)], 0.007, "#1d1e20" if mat == "chrom" else color, sides=6)
     if deckel:
         p.lathe(mat, [(r * 1.03, h), (r * 1.03, h + 0.006), (r * 0.75, h + 0.022), (r * 0.12, h + 0.032), (0, h + 0.033)], color, seg=seg, center=(x, y, z), crease=60)
         p.lathe("plastik", [(0.007, h + 0.032), (0.007, h + 0.042), (0.019, h + 0.046), (0.019, h + 0.056), (0, h + 0.058)], "#1d1e20", seg=10, center=(x, y, z))
@@ -912,7 +941,7 @@ def pfanne(p, r, color="#26282b", griff="#1d1e20", innen="#3a3c3f", seg=22):
     """Pfanne liegend, Ursprung Mitte unten, Griff nach +z."""
     p.lathe("eisen", [(0, 0), (r * 0.80, 0), (r * 0.86, 0.004), (r, 0.042), (r * 0.985, 0.045), (r * 0.80, 0.007), (0, 0.007)], color, seg=seg)
     p.tube("plastik", [(0, 0.036, r * 0.98), (0, 0.048, r + 0.05), (0, 0.062, r + 0.19)], [0.008, 0.011, 0.012], griff, sides=8, flat=0.7)
-    p.lathe("chrom", [(0.013, 0), (0.013, 0.012)], CHROM, axis="z", seg=8, center=(0, 0.040, r))
+    p.lathe("chrom", [(0.005, 0), (0.013, 0), (0.013, 0.012), (0.005, 0.012)], CHROM, axis="z", seg=8, center=(0, 0.040, r))
 
 
 def kerze(p, x, y, z, r, h, color, brennt=False, seg=12):
@@ -955,14 +984,17 @@ def hausreihen():
             c2 = mix(c, ["#3f6f86", "#c25a44", "#6f8f6a", "#3f6f86"][k], 0.0 if q % 2 else 0.25)
             if q == n - 1:
                 teller(p, x, q * 0.0085, 0.225, 0.095, None, c2)
+                p.lathe("keramik", [(0.0545, q * 0.0085 - 0.0085), (0.053, q * 0.0085 + 0.001)], c2, seg=14, center=(x, 0, 0.225))
             else:
-                p.lathe("keramik", [(0.055, q * 0.0085), (0.095, q * 0.0085 + 0.018), (0.090, q * 0.0085 + 0.020)], c2, seg=14, center=(x, 0, 0.225))
+                p.lathe("keramik", ([(0.0552, q * 0.0085 - 0.0084)] if q else []) + [(0.055, q * 0.0085), (0.095, q * 0.0085 + 0.018), (0.090, q * 0.0085 + 0.020)], c2, seg=14, center=(x, 0, 0.225))
     p = neu("schuesseln")
     for k in range(5):
         x = -0.365 + k * 0.183
         c = HB[(k * 3 + 1) % 8]
         for q in range(4 - k % 2):
             schuessel(p, x, q * 0.030, 0.20, 0.080, 0.070, mix(c, "#ffffff", 0.08 * q), seg=12, voll=q == 3 - k % 2)
+            if q:                                                 # Innenwand der Schüssel darunter
+                p.lathe("keramik", [(0.0785, q * 0.030 + 0.0385), (0.066, q * 0.030 + 0.004), (0.0385, q * 0.030 + 0.0045)], "#d8d2c4", seg=12, center=(x, 0, 0.20))
         if k % 2 == 0:
             schuessel(p, x + 0.09, 0, 0.07, 0.060, 0.055, HB[(k + 4) % 8], seg=12)
     p = neu("becher")
@@ -970,7 +1002,7 @@ def hausreihen():
         for z in (0.24, 0.13):
             becher(p, -0.41 + k * 0.103, 0, z, HB[(k // 3 * 3 + (z < 0.2)) % 8], 0.6 + 0.3 * (k % 3), seg=10)
         if k % 3 != 1:
-            becher(p, -0.41 + k * 0.103, 0.093, 0.13, HB[(k // 3 * 3 + 1) % 8], 0.9, seg=10)
+            becher(p, -0.41 + k * 0.103, 0.0915, 0.13, HB[(k // 3 * 3 + 1) % 8], 0.9, seg=10)
     p = neu("glaeser")
     p.alpha = 0.26
     for k in range(10):
@@ -984,7 +1016,7 @@ def hausreihen():
                 pr = [(0.036, 0.004), (0.038, 0.085), (0.036, 0.085)]
             p.lathe("glas", pr, ["#cfe6ea", "#dfecea", "#e8d9b0"][art], seg=12, center=(x, 0, z), crease=60)
             if art != 1:
-                p.lathe("glas", [(0.030, 0.0), (0.030, 0.008), (0, 0.008)], "#b8d4d8", seg=10, center=(x, 0, z))
+                p.lathe("glas", [(pr[0][0] * 0.99, 0.0), (pr[0][0] * 0.99, 0.008), (0, 0.008)], "#b8d4d8", seg=10, center=(x, 0, z))
     p.alpha = 0.18
     for k in range(3):
         p.pack_box("haus2", (-0.30 + k * 0.30, 0.09, 0.045), (0.26, 0.18, 0.075))
@@ -1006,7 +1038,7 @@ def hausreihen():
         r, h = 0.056, [0.17, 0.14, 0.19, 0.12][i]
         c = ["#8a5236", "#3a7494", "#b8553a", "#54784e"][i]
         p.lathe("emaille", [(r, 0), (r, h)], c, seg=18, center=(x, 0, 0.18))
-        p.lathe("emaille", [(r * 1.03, h), (r * 1.03, h + 0.022), (r * 0.95, h + 0.028), (0.012, h + 0.030), (0.010, h + 0.040), (0.013, h + 0.048), (0, h + 0.050)], mix(c, "#ffffff", 0.2), seg=18, center=(x, 0, 0.18))
+        p.lathe("emaille", [(r * 0.98, h - 0.0005), (r * 1.03, h), (r * 1.03, h + 0.022), (r * 0.95, h + 0.028), (0.012, h + 0.030), (0.010, h + 0.040), (0.013, h + 0.048), (0, h + 0.050)], mix(c, "#ffffff", 0.2), seg=18, center=(x, 0, 0.18))
         q = [(x + (r + 0.0006) * math.sin(a), 0, 0.18 + (r + 0.0006) * math.cos(a)) for a in np.linspace(-0.9, 0.9, 7)]
         for s in range(6):
             a0, a1 = q[s], q[s + 1]
@@ -1029,16 +1061,16 @@ def hausreihen():
     p = neu("werkzeug")                                           # Hämmer, Zangen, Rollen, Schraubenkartons
     for k in range(3):
         p.pack_box("haus6", (-0.40 + k * 0.105, 0.04, 0.23), (0.10, 0.078, 0.10))
-        p.pack_box("haus6", (-0.40 + k * 0.105, 0.12, 0.23), (0.10, 0.078, 0.10))
+        p.pack_box("haus6", (-0.40 + k * 0.105, 0.118, 0.23), (0.10, 0.078, 0.10))
     for k in range(4):                                            # Hämmer im Eimer
         a = k * 1.57 + 0.3
-        p.tube("eiche", [(0.02 + 0.02 * math.sin(a), 0.03, 0.18 + 0.02 * math.cos(a)), (0.02 + 0.055 * math.sin(a), 0.26, 0.18 + 0.055 * math.cos(a))], 0.010, "#c39a66", sides=6)
+        p.tube("eiche", [(0.02 + 0.02 * math.sin(a), 0.018, 0.18 + 0.02 * math.cos(a)), (0.02 + 0.055 * math.sin(a), 0.26, 0.18 + 0.055 * math.cos(a))], 0.010, "#c39a66", sides=6)
         p.box("eisen", (0.02 + 0.057 * math.sin(a), 0.265, 0.18 + 0.057 * math.cos(a)), (0.075, 0.022, 0.022), "#4a4d50", bevel=0.003, turn=rot(math.degrees(a) + 40))
-    p.lathe("emaille", [(0.062, 0), (0.080, 0.15), (0.084, 0.152), (0.076, 0.15), (0.060, 0.02)], "#3f6f86", seg=16, center=(0.02, 0, 0.18))
+    p.lathe("emaille", [(0.062, 0), (0.080, 0.15), (0.084, 0.152), (0.076, 0.15), (0.060, 0.02), (0, 0.02)], "#3f6f86", seg=16, center=(0.02, 0, 0.18))
     for k in range(6):                                            # Klebeband, Schnur
         c = ["#c8a878", "#8a8e92", "#b8503c"][k % 3]
         for q in range(3):
-            p.lathe("plastik", [(0.026, q * 0.034), (0.044, q * 0.034), (0.044, q * 0.034 + 0.032), (0.026, q * 0.034 + 0.032), (0.026, q * 0.034)], c if q % 2 == 0 else mix(c, "#000000", 0.2), seg=12, center=(0.19 + (k % 3) * 0.10, 0, 0.25 - (k // 3) * 0.10))
+            p.lathe("plastik", [(0.026, q * 0.032), (0.044, q * 0.032), (0.044, q * 0.032 + 0.032), (0.026, q * 0.032 + 0.032), (0.026, q * 0.032)], c if q % 2 == 0 else mix(c, "#000000", 0.2), seg=12, center=(0.19 + (k % 3) * 0.10, 0, 0.25 - (k // 3) * 0.10))
     p = neu("vasen")
     for k, (x, r, h, c) in enumerate(((-0.38, 0.055, 0.22, 1), (-0.24, 0.070, 0.14, 4), (-0.09, 0.045, 0.24, 0), (0.05, 0.065, 0.17, 7), (0.20, 0.050, 0.23, 3), (0.34, 0.070, 0.13, 2))):
         pr = [[(0.6, 0), (0.95, 0.2), (1, 0.4), (0.5, 0.8), (0.45, 0.9), (0.6, 1), (0.5, 1), (0.36, 0.9)], [(0.5, 0), (1, 0.35), (0.9, 0.7), (0.5, 0.92), (0.55, 1), (0.45, 1), (0.4, 0.9)], [(0.8, 0), (1, 0.05), (0.9, 0.95), (0.95, 1), (0.8, 1), (0.75, 0.9)]][k % 3]
@@ -1049,11 +1081,12 @@ def hausreihen():
         w, d, h = 0.21, 0.26, 0.10
         for sx, sz, l, t in ((0, 1, w, 0), (0, -1, w, 0), (1, 0, d, 90), (-1, 0, d, 90)):
             for y in range(3):
-                p.box("geflecht", (x + sx * w / 2, 0.018 + y * 0.034, 0.18 + sz * d / 2), (l, 0.030, 0.008), ["#b98d5a", "#a87c4a"][y % 2], n=0, turn=rot(t))
+                p.box("geflecht", (x + sx * w / 2, 0.018 + y * 0.034, 0.18 + sz * d / 2), (l, 0.0345, 0.008), ["#b98d5a", "#a87c4a"][y % 2], n=0, turn=rot(t))
         p.b("geflecht", x, 0.0, 0.18, w, 0.006, d, "#a87c4a", n=0)
+        p.b("matt", x, 0.004, 0.18, w - 0.006, [0.079, 0.066, 0.062, 0.066][k], d - 0.006, ["#a88a60", "#a8944a", "#8a6a44", "#6a6258"][k], n=0)      # Füllung, die Stücke liegen obenauf
         r = seed("korb%d" % k)
         for q in range(10):
-            xx, zz, yy, t = x + float(r.uniform(-0.075, 0.075)), 0.18 + float(r.uniform(-0.10, 0.10)), 0.075 + float(r.uniform(0, 0.035)), float(r.uniform(0, 180))
+            xx, zz, yy, t = x + float(r.uniform(-0.075, 0.075)), 0.18 + float(r.uniform(-0.10, 0.10)), 0.075 + 0.7 * float(r.uniform(0, 0.035)), float(r.uniform(0, 180))
             if k == 0:
                 p.box("kiefer", (xx, yy, zz), (0.013, 0.012, 0.075), ["#d9b98a", "#c25a44", "#3f6f86"][q % 3], n=0, turn=rot(t, 12))
             elif k == 1:
@@ -1087,8 +1120,8 @@ def hausrat():
             for k, (x, z) in enumerate(((-0.40, 0.17), (0.0, 0.17), (0.40, 0.17))):
                 p.b("stoff", x, 0, z, 0.36, 0.004, 0.27, ["#c9b48e", "#7f9a98", "#c9b48e"][k], bevel=0.001)
                 teller(p, x, 0.004, z, 0.118, None, "#e8e4d8")
-                teller(p, x, 0.014, z, 0.088, None, ["#3f6f86", "#c25a44", "#6f8f6a"][k])
-                schuessel(p, x, 0.022, z, 0.062, 0.050, "#e8e4d8", seg=14)
+                teller(p, x, 0.0105, z, 0.088, None, ["#3f6f86", "#c25a44", "#6f8f6a"][k])
+                schuessel(p, x, 0.0170, z, 0.062, 0.050, "#e8e4d8", seg=14)
                 for s, h in ((-1, "g"), (1, "m")):
                     p.b("chrom", x + s * 0.145, 0.0045, z, 0.010, 0.003, 0.17, CHROM, bevel=0.001)
                     p.b("chrom", x + s * 0.145, 0.0045, z - 0.085, 0.020, 0.003, 0.055, CHROM, bevel=0.001)
@@ -1111,7 +1144,7 @@ def hausrat():
             p.b("eiche", 0.34, 0, 0.19, 0.36, 0.022, 0.23, "#b98a58", bevel=0.007, n=2)
             p.b("chrom", 0.32, 0.022, 0.19, 0.19, 0.003, 0.030, CHROM, bevel=0.001)
             p.b("plastik", 0.46, 0.020, 0.19, 0.10, 0.018, 0.024, "#1d1e20", bevel=0.005)
-            p.lathe("keramik", [(0.050, 0), (0.055, 0.01), (0.055, 0.14), (0.050, 0.14), (0.048, 0.03)], "#d9d2c0", seg=16, center=(0.50, 0, -0.18))
+            p.lathe("keramik", [(0.050, 0), (0.055, 0.01), (0.055, 0.14), (0.050, 0.14), (0.048, 0.03), (0, 0.03)], "#d9d2c0", seg=16, center=(0.50, 0, -0.18))
             for k in range(7):                                    # Kochlöffel
                 a = k * 0.9
                 q0, q1 = vec(0.50 + 0.01 * math.sin(a), 0.03, -0.18 + 0.01 * math.cos(a)), vec(0.50 + 0.065 * math.sin(a), 0.27 + 0.02 * (k % 3), -0.18 + 0.065 * math.cos(a))
@@ -1133,7 +1166,7 @@ def hausrat():
                     a = q * 0.7
                     l = 0.30 + 0.04 * (q % 3)
                     b_ = vec(x + 0.13 * math.sin(a), h + l * 0.85, -0.18 + 0.13 * math.cos(a))
-                    p.tube("matt", [(x, h - 0.05, -0.18), (x + 0.04 * math.sin(a), h + l * 0.45, -0.18 + 0.04 * math.cos(a)), tuple(b_)], 0.0018, "#b89a62", sides=3)
+                    p.tube("matt", [(x + r * 0.31 * math.sin(a), h * 0.93, -0.18 + r * 0.31 * math.cos(a)), (x + 0.04 * math.sin(a), h + l * 0.45, -0.18 + 0.04 * math.cos(a)), tuple(b_)], 0.0018, "#b89a62", sides=3)
                     p.blob("matt", tuple(b_), (0.008, 0.045, 0.008), "#d0b47c", 0.1, "g%d%d" % (k, q), 5, 5, turn=rot(math.degrees(a), 18))
             p.lathe("geflecht", [(0.10, 0.004), (0.13, 0.05), (0.135, 0.055), (0.125, 0.05), (0.095, 0.010), (0, 0.010)], "#b98d5a", seg=18, center=(0.0, 0, 0.24))
             for q in range(6):
@@ -1157,7 +1190,7 @@ def hausrat():
         y = 0.152 + (0.17 if k == 1 else 0.18 if k == 4 else 0)
         for s in (0, 180):
             alt = lage(p, (0, 0, 0), rot(s))
-            p.pack_box(c, (x if s == 0 else -x, y + hh / 2, 0.16), (b_, hh - 0.002, 0.26))
+            p.pack_box(c, (x if s == 0 else -x, y + hh / 2, 0.16), (b_, hh, 0.26))
             p.place(*alt)
     p.solid((0, h / 2, 0), (w, h, d))
     out.append(p)
@@ -1168,9 +1201,11 @@ def hausrat():
             c2 = mix(c, "#ffffff", 0.10 * (q % 2)) if m == "blech" else ["#b8503c", "#d9a944", "#3f6f86", "#6f8f6a"][(q + (n == 1) * 2) % 4]
             if q == n - 1:
                 p.lathe(m, [(0.098, y), (0.138, y + 0.24), (0.144, y + 0.242), (0.144, y + 0.254), (0.134, y + 0.252), (0.095, y + 0.012), (0, y + 0.012)], c2, seg=18, center=(x, 0, z))
-                p.tube("stahl", smooth([(x - 0.142, y + 0.235, z), (x - 0.12, y + 0.20, z + 0.09), (x, y + 0.17, z + 0.150), (x + 0.12, y + 0.20, z + 0.09), (x + 0.142, y + 0.235, z)], 3), 0.0028, STAHL, sides=4)
+                if q:
+                    p.lathe(m, [(0.130, y + 0.1965), (0.1343, y + 0.1970)], c2, seg=18, center=(x, 0, z))
+                p.tube("stahl", smooth([(x - 0.1385, y + 0.235, z), (x - 0.12, y + 0.20, z + 0.09), (x, y + 0.17, z + 0.150), (x + 0.12, y + 0.20, z + 0.09), (x + 0.1385, y + 0.235, z)], 3), 0.0028, STAHL, sides=4)
             else:
-                p.lathe(m, [(0.098, y) if q == 0 else (0.128, y + 0.18), (0.138, y + 0.24), (0.144, y + 0.242), (0.144, y + 0.254), (0.134, y + 0.252)], c2, seg=18, center=(x, 0, z))
+                p.lathe(m, [(0.098, y) if q == 0 else (0.1337, y + 0.1965), (0.138, y + 0.24), (0.144, y + 0.242), (0.144, y + 0.254), (0.134, y + 0.252)], c2, seg=18, center=(x, 0, z))
     p.solid((0, 0.22, 0.08), (0.62, 0.44, 0.56))
     out.append(p)
     p = R("besenstaender", worn=0.4, grime=0.08, ao=0.14)                            # Tonne mit Besen, Schrubbern, Moppstielen
@@ -1178,7 +1213,7 @@ def hausrat():
     r = seed("besen")
     for k in range(8):
         a = k * 0.785 + 0.2
-        q0, q1 = vec(0.06 * math.sin(a), 0.06, 0.06 * math.cos(a)), vec(0.20 * math.sin(a), 1.16 + 0.05 * (k % 3), 0.20 * math.cos(a))
+        q0, q1 = vec(0.06 * math.sin(a), 0.049, 0.06 * math.cos(a)), vec(0.20 * math.sin(a), 1.16 + 0.05 * (k % 3), 0.20 * math.cos(a))
         p.tube("eiche" if k % 3 else "stahl", [tuple(q0), tuple(q1)], 0.011, ["#8a8e92", "#c39a66", "#b8503c"][k % 3], sides=7)
         alt = lage(p, q1, rot(math.degrees(a) + 90, 0) @ rot(0, 0, 0))
         c = [HB[0], "#b98d5c", HB[1], HB[2]][k % 4]
@@ -1195,7 +1230,7 @@ def hausrat():
             p.tube("stahl", [(x, 0.01, s * 0.26), (x, 0.88, -s * 0.24)], 0.009, c, sides=6)
             p.lathe("gummi", [(0.012, 0), (0.012, 0.02)], "#33363a", seg=6, center=(x, 0, s * 0.26))
         p.tube("stahl", [(-0.42, 0.88, s * 0.24), (0.42, 0.88, s * 0.24)], 0.009, c, sides=6)
-        p.tube("stahl", [(-0.42, 0.25, s * 0.145), (0.42, 0.25, s * 0.145)], 0.006, c, sides=5)
+        p.tube("stahl", [(-0.42, 0.25, s * 0.122), (0.42, 0.25, s * 0.122)], 0.006, c, sides=5)
     for x in (-0.42, 0.42):
         p.tube("stahl", [(x, 0.90, -0.27), (x, 0.90, 0.27)], 0.008, c, sides=6)
     for k in range(9):
@@ -1225,8 +1260,8 @@ def hausrat():
             z = -d / 2 + k * d / 10
             p.tube("stahl", [(s * w / 2, 0.10, z), (s * w / 2, h, z)], 0.003, c, sides=4)
         for z in (-1, 1):
-            rolle(p, (s * (w / 2 - 0.03), 0, z * (d / 2 - 0.03)), 0.036, s + z)
-    p.b("karton", 0, 0.36, 0, w - 0.03, 0.10, d - 0.03, "#a98458", n=0)
+            rolle(p, (s * (w / 2 - 0.006), 0, z * (d / 2 - 0.006)), 0.036, s + z)
+    p.b("karton", 0, 0.36, 0, w - 0.005, 0.10, d - 0.005, "#a98458", n=0)
     r = seed("grabbel")
     for k in range(46):
         x, z = float(r.uniform(-0.38, 0.38)), float(r.uniform(-0.23, 0.23))
@@ -1275,16 +1310,16 @@ def hausrat():
         p.place(*alt)
         p.tube("eisen", smooth([(x, 0.012, 0.055), (x, 0.010, 0.075), (x, -0.03, 0.078), (x, -0.06, 0.082)], 2), 0.0028, "#2b2d30", sides=4)
     for k, x in enumerate((0.40, 0.49, 0.58, 0.67)):
-        p.tube("chrom", [(x, 0.0, 0.070), (x, -0.27, 0.070)], 0.0045, CHROM, sides=6, flat=0.6)
+        p.tube("chrom", [(x, 0.004, 0.066), (x, -0.27, 0.070)], 0.0045, CHROM, sides=6, flat=0.6)
         if k % 2 == 0:
-            p.lathe("eisen", [(0.040, 0.0), (0.030, -0.028), (0, -0.040)], "#8a8f93", seg=14, at=(x, -0.29, 0.085), turn=rot(0, 60), crease=70)
+            p.lathe("eisen", [(0.040, 0.0), (0.030, -0.028), (0, -0.040)], "#8a8f93", seg=14, at=(x, -0.290, 0.0895), turn=rot(0, 60), crease=70)
         else:
             p.b("eisen", x, -0.36, 0.070, 0.070, 0.095, 0.003, "#8a8f93", n=0)
     out.append(p)
     p = R("lampenschirm_bunt", ground=False, worn=0.2, grime=0.03, ao=0.0)            # Hängelampe, färbbarer Schirm, Ursprung an der Decke
     p.lathe("messing", [(0, -0.026), (0.030, -0.024), (0.045, -0.004), (0.045, 0.0)], "#b8924c", seg=14)
     p.tube("stoff", [(0, -0.02, 0), (0, -0.52, 0)], 0.003, "#4a3a2c", sides=5)
-    p.lathe("messing", [(0.018, -0.58), (0.020, -0.53), (0.008, -0.515)], "#b8924c", seg=12)
+    p.lathe("messing", [(0.018, -0.58), (0.020, -0.53), (0.008, -0.515), (0.0025, -0.513)], "#b8924c", seg=12)
     p.tint = True
     p.lathe("emaille", [(0.150, -0.70), (0.146, -0.685), (0.105, -0.62), (0.050, -0.575), (0.018, -0.565)], "#ffffff", seg=16, crease=70)
     p.tint = False

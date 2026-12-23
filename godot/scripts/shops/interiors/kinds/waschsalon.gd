@@ -33,7 +33,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		var z := -2.8 + (i % 5) * 0.72
 		m.push(Vector3(left if on_left else right, 0.0, z), PI / 2.0 if on_left else -PI / 2.0)
 		m.put("waschmaschine", Vector3(0, 0, 0.04), 0.0, {"solid": true})
-		m.put("nummer_%d" % i, Vector3(0.26, 0.79, 0.742))
+		m.put("schild_nr_%d" % i, Vector3(0.26, 0.79, 0.742))
 		if i == broken:
 			m.put("schild_defekt", Vector3(0.0, 0.62, 0.785), 0.0, {"scale": 0.62, "roll": 0.07, "tilt": -0.08})
 		elif rng.randf() < 0.6:
@@ -53,7 +53,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		for q in 2:
 			m.put("trockner", Vector3(x, q * 0.915, back + 0.12), 0.0, {"solid": true, "shadow": q == 0})
 			if rng.randf() < 0.45:
-				m.put("trommelwaesche_%d" % (rng.randi() % 2), Vector3(x, q * 0.915 - 0.06, back + 0.05), 0.0, {"tint": LAUNDRY[rng.randi() % LAUNDRY.size()], "shadow": false})
+				m.put("trommelwaesche_%d" % (rng.randi() % 2), Vector3(x, q * 0.915 - 0.085, back + 0.05), 0.0, {"tint": LAUNDRY[rng.randi() % LAUNDRY.size()], "shadow": false})
 		m.put("abluftrohr", Vector3(x, 1.83, back + 0.28), 0.0, {"scale": Vector3(1, (h - 1.83) / 1.1, 1)})
 	m.put("waeschekorb", Vector3(1.0, 1.83, back + 0.42), 0.1, {"tint": Color(0.86, 0.84, 0.78)})
 
@@ -64,7 +64,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("wechsler", Vector3(0.52, 1.0, cz - 0.04))
 	m.put("waschpulver", Vector3(0.84, 1.0, cz - 0.13), 0.15)
 	m.put("weichspueler", Vector3(0.99, 1.0, cz - 0.16), -0.2)
-	m.put("schild_kasse", Vector3(1.2, 0.72, cz + 0.36))
+	m.put("schild_kasse", Vector3(1.2, 0.72, cz + 0.318))
 
 	# Falttisch mit Wäsche, Körbe, Wagen
 	var t := Vector3(-1.05, 0.0, -0.55)
@@ -99,11 +99,16 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("uhr_2", Vector3(right, 2.45, -1.5), -PI / 2.0)
 	m.put("feuerloescher", Vector3(left, 1.5, 2.45), PI / 2.0)
 	m.put("kamera", Vector3(right, 2.75, 3.2), -PI / 2.0)
-	RetailProps.title(root, m, title, Vector3(-1.95 if w > 5.9 else -1.6, 2.6, back + 0.02), accent.darkened(0.15), Color(0.95, 0.94, 0.88), "blech", 0.0, 1.3)
+	RetailProps.title(root, m, title, Vector3(-2.02 if w > 5.9 else -1.8, 2.62, back + 0.02), accent.darkened(0.15), Color(0.95, 0.94, 0.88), "blech", 0.0, 1.7)
+	var name_label: Label3D = root.get_child(-1)                # zwei Wörter untereinander, lange Namen bleiben auf dem Schild
+	name_label.text = title.replace(" ", "\n") if title.count(" ") == 1 else title
+	name_label.line_spacing = -14.0
+	var name_size := ThemeDB.fallback_font.get_multiline_string_size(name_label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, name_label.font_size)
+	name_label.pixel_size = minf(0.0065, minf(1.5 / name_size.x, 0.4 / name_size.y))
 	for iz in 3:
 		for ix in 2:
 			var p := Vector3((ix - 0.5) * w * 0.5, h, -d / 3.0 + iz * d / 3.0)
 			m.lamp(root, "lampe_roehre", p, Rooms.COOL, 1.5 if (ix + iz) % 2 == 0 else 0.0, 6.5, {}, PI / 2.0)
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(1.2, 0.0, cz - 0.95), "clerk_yaw": PI}
+	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(1.2, 0.0, cz - 0.95), "clerk_yaw": PI, "stations": [], "spots": []}

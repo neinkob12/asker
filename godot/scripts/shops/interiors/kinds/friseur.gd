@@ -82,9 +82,11 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("frisurbild_%d" % ((5 + v) % 6), Vector3(left, 1.65, 2.3), PI / 2.0, {"scale": 1.1})
 	m.put("barbierstange", Vector3(-0.32, 1.72, back))
 	m.put("uhr_3", Vector3(right, 2.2, 2.35), -PI / 2.0)
-	RetailProps.title(root, m, title, Vector3(0.9, 2.55, back + 0.02), Color(0.16, 0.12, 0.1), Color(0.95, 0.85, 0.62), "holz", 0.0, 2.0)
+	RetailProps.title(root, m, title, Vector3(0.9, 2.55, back + 0.02), Color(0.16, 0.12, 0.1), Color(0.95, 0.85, 0.62), "holz", 0.0, 2.2)
+	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
+	name_label.pixel_size = minf(name_label.pixel_size, 1.95 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
-	for e: Array in [[Vector3(-w / 2.0 + 1.0, h, -1.0), 1.3], [Vector3(-w / 2.0 + 1.0, h, 1.1), 1.2], [Vector3(1.0, h, cz + 0.05), 0.9], [Vector3(1.0, h, 1.4), 1.0]]:
+	for e: Array in [[Vector3(-w / 2.0 + 1.0, h, -1.0), 1.3], [Vector3(-w / 2.0 + 1.0, h, 1.1), 1.2], [Vector3(w / 2.0 - 0.45, h, cz + 0.05), 0.9], [Vector3(1.0, h, 1.4), 1.0]]:
 		m.lamp(root, "lampe_kugel", e[0], Rooms.WARM, e[1], 5.0)
 	m.commit(root)
 	b.commit(root)

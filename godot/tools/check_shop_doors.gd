@@ -137,6 +137,7 @@ func part_walk() -> void:
 		var before: int = int(Engine.get_physics_frames())
 		var built := await wait_for(func() -> bool: return r.is_up(), 400)
 		ok(built, "%s: Raum steht nach %d Bildern, längster Schritt %.1f ms" % [id, int(Engine.get_physics_frames()) - before, r.build_ms])
+		print("    Schritte (ms): ", r.step_ms)
 		await frames(30)
 		ok(r.door_open < 0.01, "%s: aus 6 m ist die Tür zu" % id)
 		ok(sys.current_shop() == null, "%s: draußen ist man nicht im Laden" % id)

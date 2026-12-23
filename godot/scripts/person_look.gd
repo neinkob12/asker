@@ -9,7 +9,11 @@ extends RefCounted
 ## Bärte, Brillen, Kopfbedeckungen, Jacken, Schals, Taschen und Schuhe. Alles gewürfelt wie bisher mit eigenem Zufallsgenerator.
 
 const SLOTS := ["skin", "hair", "top", "top2", "bottom", "shoes", "sole", "eyewhite", "iris", "lip", "frame", "hat", "hat2",
-		"brow", "stubble", "bottom2", "lens", "badge", "layer", "layer2", "acc", "acc2", "metal"]
+		"brow", "stubble", "bottom2", "lens", "badge", "layer", "layer2", "acc", "acc2", "metal",
+		"tag", "tag2"]          # Auftrag 64: Namensschild und Knöpfe der Mitarbeiter, sein Streifen
+
+const TAG_WHITE := Color(0.90, 0.89, 0.86)
+const TAG_STRIPE := Color(0.20, 0.30, 0.45)
 
 const SKINS := [Color(0.95, 0.79, 0.67), Color(0.90, 0.72, 0.58), Color(0.82, 0.62, 0.47), Color(0.68, 0.48, 0.34),
 		Color(0.53, 0.37, 0.26), Color(0.40, 0.28, 0.20), Color(0.97, 0.84, 0.74)]
@@ -373,6 +377,7 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 		"bottom2": _tone(bot_c, 1.35) if bot_c.get_luminance() < 0.3 else _tone(bot_c, 0.7), "lens": Color(0.04, 0.04, 0.06),
 		"badge": Color(0.72, 0.72, 0.74),
 		"layer": layer_c, "layer2": layer2_c, "acc": acc_c, "acc2": acc2_c, "metal": Color(0.66, 0.67, 0.70),
+		"tag": TAG_WHITE, "tag2": TAG_STRIPE,
 	}
 	if out_role == "officer":
 		cols["hat2"] = Color(0.03, 0.04, 0.09)
@@ -388,7 +393,9 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 
 
 ## Oberteile und Hosen, unter denen Haut zu sehen ist (Auftrag 56): Haut gibt es nur dort, wo kein Stoff liegt.
-const SKIN_TOP := {"tee": "short", "tank": "none"}
+const SKIN_TOP := {"tee": "short", "tank": "none", "polo": "short", "rolled": "short", "chef": "short"}
+## Offene oder geschlossene Jacken: darunter liegt nur ein Einsatz im Ausschnitt statt des ganzen Oberteils
+const COVERING := ["jacket", "puffer", "kittel", "blazer"]
 const SKIN_LEGS := {"shorts": "short", "skirt": "knee"}
 
 
@@ -397,7 +404,7 @@ const SKIN_LEGS := {"shorts": "short", "skirt": "knee"}
 static func part_list(look: Dictionary) -> Array:
 	var b: String = look["build"]
 	var layer: String = look["layer"]
-	var covered := layer == "jacket" or layer == "puffer"
+	var covered := layer in COVERING
 	var skin_top: String = "long" if covered else String(SKIN_TOP.get(look["top"], "long"))
 	var names := ["skin_%s_%s_%s" % [skin_top, SKIN_LEGS.get(look["bottom"], "long"), b], "head_" + String(look["face"]),
 			"%s_%s_%s" % ["under" if covered else "top", look["top"], b], "bottom_%s_%s" % [look["bottom"], b], "shoes_" + String(look["shoes"])]
@@ -418,6 +425,8 @@ static func part_list(look: Dictionary) -> Array:
 		names.append("acc_scarf_" + b)
 	if look["bag"] != "":
 		names.append("acc_%s_%s" % [look["bag"], b])
+	for e: String in look.get("extras", []):      # Auftrag 64: Beiwerk der Mitarbeiter (Krawatte, Maßband, Geschirrtuch, Köcher)
+		names.append("extra_%s_%s" % [e, b])
 	return names
 
 

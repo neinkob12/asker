@@ -29,8 +29,10 @@ Marke `own`, steht im Spielstand). Beim ersten Aufsteigen gehen die Ereignisse `
 wie einen kleinen Autodiebstahl. Fahrer im Verkehr: „E  Runterziehen“ kommt jetzt schon, wenn man in ihre Richtung steht, genau zielen muss man nicht mehr. Aufs Rad kann man, sobald
 es nur noch langsam rutscht.
 
-Moped: Art `moped` in `TwoWheeler.SPECS`, 45 km/h. `MopedModel` zerlegt das Modell des Kleinlebens in Rahmen, Räder und Lenker. **Wer `new("moped")` in
-`tools/build_finds.py` umbaut, zieht die Reihenfolge der Dreiecke in `moped_model.gd` nach.**
+Moped: Art `moped` in `TwoWheeler.SPECS`, 45 km/h. Das Modell baut `tools/build_moped.py` (`assets/vehicles/moped.glb`): Teile zum
+Fahren und dasselbe noch einmal als ein Netz (`parked`) für den Straßenrand. Abgestellte Roller stehen als eigene Netze neben dem Netz der Zelle
+(`FindsModels.moped_node`), der Lack (sechs Farben) kommt fest aus dem Ort und bleibt beim Aufsteigen. **Achsen, Griffe, Trittbrett und Sitz stehen in
+`build_moped.py` und in `TwoWheeler.SPECS`: immer beide ändern**, danach `--import`. Bilder in Sekunden: `tools/shot_moped.gd` (`--fahrer=1`).
 
 ## Umfahren
 

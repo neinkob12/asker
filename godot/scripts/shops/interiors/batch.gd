@@ -26,7 +26,7 @@ var _built := false
 static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
-		_material.shader = load("res://shaders/room_batch.gdshader")
+		_material.shader = preload("res://shaders/room_batch.gdshader")
 	return _material
 
 

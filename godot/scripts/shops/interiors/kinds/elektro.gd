@@ -30,7 +30,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var reg := m.counter(Vector3(0.6, 0.0, cz), 2.6, "lack", [Color(0.2, 0.24, 0.28), Color(0.62, 0.6, 0.55), Color(0.22, 0.3, 0.26)][v], "holz")
 	m.register(reg)
 	m.put("reparaturplatz", Vector3(-0.2, 1.0, cz + 0.02), 0.0)
-	m.put("schild_reparatur", Vector3(-0.1, 0.72, cz + 0.36))
+	m.put("schild_reparatur", Vector3(-0.1, 0.72, cz + 0.318))
 	m.put("handy_halter_%d" % (rng.randi() % 6), Vector3(0.62, 1.0, cz + 0.12))
 	m.put("laptop_1", Vector3(0.95, 1.0, cz - 0.08), PI)
 
@@ -39,8 +39,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		var x := -0.42 + i * 1.02
 		RetailProps.rack(m, "regal_hell", Vector3(x, 0.0, back), 0.0, [["elektroreihe"], ["elektroreihe"], ["elektroreihe"], [["kameras", "funkbox", "kameras"][i]], [["funkbox", "elektroreihe", "elektroreihe"][i]]], rng)
 		m.put("leuchtband", Vector3(x, 2.02, back))
-		m.put("lautsprecher", Vector3(x - 0.28, 1.9, back + 0.16), 0.08)
-		m.put("lautsprecher", Vector3(x + 0.28, 1.9, back + 0.16), -0.08)
+		m.put("lautsprecher", Vector3(x - 0.28, 1.888, back + 0.16), 0.08)
+		m.put("lautsprecher", Vector3(x + 0.28, 1.888, back + 0.16), -0.08)
 
 	# Linke Wand: Hüllen, dann Kabel und Kopfhörer
 	for i in 2:
@@ -79,11 +79,13 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 3:
 		m.put("tvwand", Vector3(right, 1.86, -0.4 + i * 1.2), -PI / 2.0, {"scale": Vector3(1, 1.1, 1)})
 	for i in 3:
-		m.put("bildschirm_%d" % ((i + v) % 4), Vector3(right - 0.032, 2.14, -0.4 + i * 1.2), -PI / 2.0, {"scale": 1.06})
+		m.put("bildschirm_%d" % ((i + v) % 4), Vector3(right - 0.02, 2.14, -0.4 + i * 1.2), -PI / 2.0, {"scale": 1.06})
 	m.put("pflanze_bogenhanf", Vector3(-w / 2.0 + 0.32, 0.0, -2.1))
 	m.put("feuerloescher", Vector3(right, 1.1, -1.05), -PI / 2.0)
 	m.put("haenge_beratung", Vector3(0.9, h, 0.35), 0.0)
 	RetailProps.title(root, m, title, Vector3(0.6, 2.62, back + 0.02), acc.darkened(0.25), Color(0.95, 0.95, 0.92), "blech", 0.0, 2.4)
+	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
+	name_label.pixel_size = minf(name_label.pixel_size, 2.15 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
 	for i in 2:
 		for q in 2:

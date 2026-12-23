@@ -78,13 +78,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.register(reg)
 	m.put("riegelauslage", Vector3(-0.35, 1.0, cz + 0.12))
 	m.put("handtuchstapel", Vector3(-0.92, 1.0, cz), 0.25, {"scale": 0.9})
-	m.put("schild_kasse", Vector3(0.0, 0.72, cz + 0.36))
+	m.put("schild_kasse", Vector3(0.0, 0.72, cz + 0.32))
 	st.append({"pos": Vector3(-0.35, 1.2, cz + 0.44), "yaw": 0.0, "size": Vector2(0.6, 0.35), "ware": 3})
 	for i in 3:
 		RetailProps.rack(m, "regal_holz_halb", Vector3(-1.02 + i * 1.02, 0.0, back), 0.0, [["hausreihe_kartons"], ["hausreihe_kartons"], ["hausreihe_kartons"], [["hausreihe_dosen", "hausreihe_kartons", "hausreihe_vasen"][i]]], rng)
 	m.put("pfannenwand", Vector3(-0.72, 2.2, back))
 	m.put("kreide_haushalt", Vector3(0.75, 1.86, back))
 	RetailProps.title(root, m, title, Vector3(0.0, 2.74, back + 0.02), Color(0.3, 0.17, 0.12), Color(0.96, 0.88, 0.68), "holz", 0.0, 2.6)
+	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
+	name_label.pixel_size = minf(name_label.pixel_size, 2.3 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
 	# Vorn: Grabbelkorb und die großen Sachen
 	var side := -1.0 if rng.randf() < 0.5 else 1.0

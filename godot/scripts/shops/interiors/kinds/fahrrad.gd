@@ -39,15 +39,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 2:
 		var z := -0.75 + i * 1.95
 		m.put("radhaken", Vector3(left, 2.24 if i == 0 else 2.18, z - 0.02), PI / 2.0)
+		m.put("radschiene", Vector3(left, 1.466, z), PI / 2.0)
 		m.put("rad_diamant" if i == 0 else "rad_holland", Vector3(left + 0.32, 1.46, z), 0.0 if i == 0 else PI, {"tint": PAINT[(c0 + 1 + i * 2) % PAINT.size()], "shadow": false})
 
 	# Theke
 	var cz := -2.2
 	var reg := m.counter(Vector3(-0.4, 0.0, cz), 2.2, "holz", Color(0.44, 0.33, 0.22), "holz")
 	m.register(reg)
-	m.put("helm_1", Vector3(-1.22, 1.0, cz - 0.06), 0.5, {"tint": PAINT[(c0 + 3) % PAINT.size()]})
 	m.put("werkbank_kram", Vector3(-0.72, 1.0, cz - 0.08), 0.3, {"scale": 0.8})
-	m.put("schild_reparatur", Vector3(-0.4, 0.72, cz + 0.36))
+	m.put("schild_reparatur", Vector3(-0.4, 0.72, cz + 0.326))
 
 	# Rückwand: Laufräder und Reifen über der Theke
 	for i in 4:
@@ -83,8 +83,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 12:
 		var ring := i / 4
 		var a := PI / 2.0 * (i % 4) + 0.785 * (ring % 2)
-		var at := hp + Vector3(0.2 * sin(a), 0.565 + ring * 0.4, 0.2 * cos(a))
-		m.put("helm_%d" % (0 if ring != 1 else 1), at, a, {"tint": PAINT[(i * 3 + c0) % PAINT.size()], "scale": 1.0 if ring > 0 else 0.86})
+		var at := hp + Vector3(0.2 * sin(a), 0.655 + ring * 0.4, 0.2 * cos(a))
+		m.put("helm_%d" % (0 if ring != 1 else 1), at, a, {"tint": PAINT[(i * 3 + c0) % PAINT.size()]})
 	RoomProps2.station(st, hp, 0.0, 0.25, 0.6, 1.6, 1)
 	RoomProps2.spot(sp, hp, 0.0, 0.25, 0.6)
 
@@ -95,6 +95,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("feuerloescher", Vector3(right, 1.2, -1.95), -PI / 2.0)
 	m.put("muelleimer", Vector3(0.62, 0.0, back + 0.28), 0.0, {"solid": true})
 	RetailProps.title(root, m, title, Vector3(-1.2, 2.62, back + 0.02), acc.darkened(0.25), Color(0.94, 0.9, 0.78), "blech", 0.0, 2.2)
+	var name_label: Label3D = root.get_child(-1)                # lange Namen bleiben auf dem Schild
+	name_label.pixel_size = minf(name_label.pixel_size, 1.95 / ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.font_size).x)
 
 	for i in 3:
 		m.lamp(root, "lampe_roehre", Vector3(0.0, h, -d / 3.0 + i * d / 3.0), Color(1.0, 0.95, 0.86), 1.5, 6.5, {}, 0.0)

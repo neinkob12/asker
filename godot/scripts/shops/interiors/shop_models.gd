@@ -129,7 +129,7 @@ static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.resource_name = "laden_" + key
-		m.shader = load("res://shaders/shop_model_glas.gdshader" if glass else "res://shaders/shop_model.gdshader")
+		m.shader = preload("res://shaders/shop_model_glas.gdshader") if glass else preload("res://shaders/shop_model.gdshader")
 		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
 		if not glass:
 			m.set_shader_parameter("bilder", load(DIR + src + ".jpg"))
@@ -144,7 +144,7 @@ static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial
 static func _shadow_material() -> ShaderMaterial:
 	if not _mats.has("schatten"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/shop_shadow.gdshader")
+		m.shader = preload("res://shaders/shop_shadow.gdshader")
 		m.render_priority = -1
 		_mats["schatten"] = m
 	return _mats["schatten"]
@@ -159,6 +159,10 @@ func push(pos: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 
 func pop() -> void:
 	_xf = _stack.pop_back()
+
+
+## Prüfungen legen hier ein Feld ab und bekommen von `commit` alle Lagen: [Modell, Transform3D]. Im Spiel immer null.
+static var protocol: Variant = null
 
 
 ## Stellt ein Modell auf. `opt`: tint (Color), scale (float oder Vector3), solid (bool, Kollision aus dem Modell), shadow (false = keiner),
@@ -255,6 +259,12 @@ func _strip(edge: Vector3, along: Vector3, inward: Vector3, length: float, reach
 
 ## Hängt alles in den Raum. Muss vor `RoomBatch.commit` kommen (die Körper stehen im Batch).
 func commit(parent: Node3D) -> void:
+	if protocol != null:                              # nur Prüfung: wo steht welches Modell?
+		for key: String in _puts:
+			for x: Transform3D in _puts[key][0]:
+				protocol.append([key, x])
+		for q: Array in _spins:
+			protocol.append([q[0], q[1]])
 	var near := {}                                   # Quelle|Glas -> Weld
 	var far := {}
 	for key: String in _puts:
@@ -444,6 +454,41 @@ func _commit_shadows(parent: Node3D) -> void:
 	parent.add_child(mi)
 	_shade.clear()
 	_strips.clear()
+
+
+# ------------------------------------------------------------------------------------------------ Hülle
+
+## Boden, Wände und Decke mit echten Fliesen, Dielen oder Putz (shaders/shop_shell.gdshader) statt der einfachen Muster. Baut `RoomKit.shell` und
+## tauscht nur die Materialien. `style`: floor, wall, ceil = Dictionary mit den Uniformen des Shaders (art, farbe1, farbe2, fuge, mass, reihe, rau,
+## sockel_…); trim = Farbe der Leisten; weg = Querweg z der Laufspur (Standard Mitte). Vorher `worn` setzen. Ruft auch `corners`.
+func shell(root: Node3D, w: float, d: float, h: float, style: Dictionary, rng: RandomNumberGenerator) -> void:
+	var wall: Dictionary = style["wall"]
+	var trim: Color = style.get("trim", (wall["farbe1"] as Color).darkened(0.45))
+	RoomKit.shell(root, _batch, w, d, h, {"floor": [0, Color.GRAY], "wall": [0, Color.GRAY], "ceil": [0, Color.GRAY], "trim": trim}, rng)
+	var door := Vector2(float(RoomKit.plan.get("door_x", 0.0)), d * 0.5)
+	var mats := {}
+	for part: String in ["floor", "wall", "ceil"]:
+		var m := ShaderMaterial.new()
+		m.resource_name = "huelle_" + part
+		m.shader = preload("res://shaders/shop_shell.gdshader")
+		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
+		m.set_shader_parameter("oberflaechen", load(DIR + "oberflaechen.jpg"))
+		m.set_shader_parameter("putz", load("res://assets/materials/farbe.jpg"))
+		m.set_shader_parameter("putz_relief", load("res://assets/materials/flaeche.jpg"))
+		for key: String in style[part]:
+			m.set_shader_parameter(key, style[part][key])
+		if part == "floor":
+			m.set_shader_parameter("weg", Vector4(door.x, door.y, float(style.get("weg", RoomKit.plan.get("lane_z", 0.0))), 1.0))
+		mats[part] = m
+	var old: Shader = RoomKit.surface(0, Color.GRAY).shader
+	for n in root.get_children():
+		var mi := n as MeshInstance3D
+		if mi == null or not mi.material_override is ShaderMaterial or (mi.material_override as ShaderMaterial).shader != old:
+			continue
+		mi.material_override = mats["floor" if mi.position.y < 0.0 else ("ceil" if mi.position.y > h else "wall")]
+		mi.set_instance_shader_parameter("versatz", mi.position)
+		mi.set_instance_shader_parameter("spuren", worn)
+	corners(w, d, h)
 
 
 # ------------------------------------------------------------------------------------------------ Fertige Bausteine

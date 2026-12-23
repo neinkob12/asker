@@ -387,10 +387,14 @@ static func title_sign(root: Node3D, b: RoomBatch, title: String, pos: Vector3, 
 	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, 0.2, 0.035), accent.lightened(0.2), 0.3, false)
 	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, -0.2, 0.035), accent.lightened(0.2), 0.3, false)
 	b.pop()
-	RoomKit.text(root, title, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, 0.0065, Color(0.97, 0.93, 0.82), 54)
+	var long := ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x      # lange Namen kleiner, sonst ragen sie über das Schild
+	RoomKit.text(root, title, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, minf(0.0065, (width - 0.2) / maxf(long, 1.0)), Color(0.97, 0.93, 0.82), 54)
 
 
 ## Tafel mit Preisen (Schrift als Label3D).
 static func menu_board(root: Node3D, b: RoomBatch, pos: Vector3, lines: Array, yaw := 0.0, size := Vector2(1.6, 1.0), face := Color(0.1, 0.12, 0.1), frame := Color(0.5, 0.35, 0.2), ink := Color(0.92, 0.92, 0.85)) -> void:
 	board(b, pos, yaw, size, face, frame)
-	RoomKit.text(root, "\n".join(lines), pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, 0.0042, ink, 40)
+	var all := "\n".join(lines)
+	var need := ThemeDB.fallback_font.get_multiline_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)      # zu viel Text: kleiner, nicht über den Rand
+	var pixel := minf(0.0042, minf((size.x - 0.2) / maxf(need.x, 1.0), (size.y - 0.14) / maxf(need.y, 1.0)))
+	RoomKit.text(root, all, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, pixel, ink, 40)

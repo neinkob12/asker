@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+import re
 import urllib.request
 import zlib
 
@@ -34,22 +35,23 @@ CELL = 1024
 COLS = 4
 MEAN = 0.5                      # linearer Mittelwert der Oberflächen-Felder (Farbe der Ecke * Feld / MEAN)
 SURFACES = 16                   # so viele Felder sind Oberflächen (gemeinsam, oberflaechen*.jpg), danach kommen eigene Bilder je Quelle
-# Feld: Name bei Poly Haven (CC0) oder gerechnet
-BASE = ["glatt", "oak_veneer_01", "black_walnut_veneer_01", "gebuerstet", "marmor", "terrazzo", "gewebe", "leather_white",
-        "geflecht", "wood_table_worn", "karton", "granit", "plywood", "strick", "narbung", "kruste"]
+# Feld: Name bei Poly Haven oder ambientCG (beide CC0, ambientCG = große Anfangsbuchstaben) oder gerechnet
+BASE = ["Plastic013A", "oak_veneer_01", "black_walnut_veneer_01", "Metal009", "marmor", "terrazzo", "gewebe", "leather_white",
+        "geflecht", "wood_table_worn", "karton", "granit", "plywood", "strick", "Plastic018A", "kruste"]
 # Poly Haven: Buntheit, Kontrast, Maserung im Foto senkrecht (dann drehen), Stärke des Reliefs
-HAVEN = {"oak_veneer_01": (0.7, 0.65, True, 1.0), "black_walnut_veneer_01": (0.9, 1.5, False, 1.0), "leather_white": (0.2, 2.2, False, 1.0),
+HAVEN = {"Plastic013A": (0.0, 1.0, False, 0.2), "Metal009": (0.0, 1.3, False, 1.0), "Plastic018A": (0.0, 1.0, False, 1.0),
+         "oak_veneer_01": (0.7, 0.65, True, 1.0), "black_walnut_veneer_01": (0.9, 1.5, False, 1.0), "leather_white": (0.2, 2.2, False, 1.0),
          "wood_table_worn": (0.8, 0.8, False, 1.0), "plywood": (0.7, 1.0, False, 1.0)}
 # Gerechnet: Stärke des Reliefs aus der Höhe (Steigung), Schwankung der Rauheit
-RELIEF = {"glatt": (0.5, 0.25), "gebuerstet": (1.2, 0.5), "marmor": (0.0, 0.2), "terrazzo": (0.0, 0.2), "gewebe": (4.0, 0.1), "geflecht": (7.0, 0.3),
-          "karton": (1.0, 0.1), "granit": (0.0, 0.2), "strick": (5.0, 0.1), "narbung": (0.45, 0.12), "kruste": (5.0, 0.5)}
+RELIEF = {"marmor": (0.0, 0.2), "terrazzo": (0.0, 0.2), "gewebe": (4.0, 0.1), "geflecht": (7.0, 0.3),
+          "karton": (1.0, 0.1), "granit": (0.0, 0.2), "strick": (5.0, 0.1), "kruste": (5.0, 0.5)}
 
 # Material: Feld, Rauheit, Metall, Meter je Kachel, Maserung (0 = egal, 1 = längs der langen Achse der Form)
 MATS = {
-    "lack": (0, 0.32, 0, 1.0, 0), "matt": (14, 0.75, 0, 0.25, 0), "plastik": (14, 0.42, 0, 0.16, 0), "plastik_alt": (14, 0.6, 0, 0.16, 0), "gummi": (14, 0.9, 0, 0.16, 0),
+    "lack": (0, 0.32, 0, 1.0, 0), "matt": (14, 0.75, 0, 0.6, 0), "plastik": (14, 0.42, 0, 0.4, 0), "plastik_alt": (14, 0.6, 0, 0.4, 0), "gummi": (14, 0.9, 0, 0.4, 0),
     "keramik": (0, 0.14, 0, 1.0, 0), "emaille": (0, 0.2, 0, 1.0, 0), "papier": (10, 0.9, 0, 0.9, 0), "karton": (10, 0.92, 0, 0.5, 0),
     "eiche": (1, 0.5, 0, 1.1, 1), "nussbaum": (2, 0.42, 0, 1.1, 1), "altholz": (9, 0.7, 0, 1.0, 1), "kiefer": (12, 0.65, 0, 1.0, 1), "lackholz": (12, 0.42, 0, 1.6, 1),
-    "stahl": (3, 0.34, 1, 0.8, 1), "chrom": (0, 0.12, 1, 1.0, 0), "messing": (3, 0.24, 1, 1.2, 1), "alu": (3, 0.42, 1, 0.6, 1), "eisen": (14, 0.55, 1, 0.3, 0),
+    "stahl": (3, 0.34, 1, 0.8, 1), "chrom": (0, 0.12, 1, 1.0, 0), "messing": (0, 0.26, 1, 1.0, 0), "alu": (3, 0.42, 1, 0.6, 1), "eisen": (14, 0.55, 1, 0.3, 0),
     "blech": (14, 0.38, 0, 0.3, 0),                                  # pulverbeschichtet: Farbe über Metall
     "marmor": (4, 0.2, 0, 1.4, 0), "terrazzo": (5, 0.3, 0, 1.0, 0), "granit": (11, 0.25, 0, 0.8, 0), "terrakotta": (15, 0.85, 0, 0.6, 0),
     "stoff": (6, 0.95, 0, 0.5, 0), "stoff_fein": (6, 0.92, 0, 0.22, 0), "strick": (13, 0.95, 0, 0.3, 0), "jeans": (6, 0.9, 0, 0.16, 0),
@@ -105,7 +107,26 @@ def tile_noise(n, freq, rng, octaves=4):
     return out / total
 
 
+def _ambient(name, cache="/tmp/ph"):
+    """Farbe, (1, Rauheit, 0) und Normale einer Oberfläche von ambientCG (CC0)."""
+    import zipfile
+    os.makedirs(cache, exist_ok=True)
+    path = os.path.join(cache, name + ".zip")
+    if not os.path.exists(path):
+        with urllib.request.urlopen(urllib.request.Request(f"https://ambientcg.com/get?file={name}_1K-JPG.zip", headers={"User-Agent": "asset-fetch/1.0"}), timeout=60) as r, open(path, "wb") as f:
+            f.write(r.read())
+    out = []
+    with zipfile.ZipFile(path) as z:
+        for kind in ("Color", "Roughness", "NormalGL"):
+            im = Image.open(io.BytesIO(z.read(f"{name}_1K-JPG_{kind}.jpg"))).convert("RGB").resize((CELL, CELL), Image.LANCZOS)
+            out.append(np.asarray(im, np.float64) / 255.0)
+    out[1] = np.stack([np.ones((CELL, CELL)), out[1][..., 0], np.zeros((CELL, CELL))], axis=-1)
+    return out
+
+
 def _haven(name, cache="/tmp/ph"):
+    if name[0].isupper():
+        return _ambient(name, cache)
     os.makedirs(cache, exist_ok=True)
     out = []
     for kind in ("diff", "arm", "nor_gl"):
@@ -132,6 +153,12 @@ def _relief(h, k):
 
 
 def _array_import(path, rows, high=True):
+    if os.path.exists(path + ".import"):                                # mehr Bildreihen: Angabe nachziehen, sonst liegen alle Bilder falsch
+        text = open(path + ".import").read()
+        new = re.sub(r"slices/vertical=\d+", f"slices/vertical={rows}", text)
+        if new != text:
+            with open(path + ".import", "w") as f:
+                f.write(new)
     if not os.path.exists(path + ".import"):
         with open(path + ".import", "w") as f:
             f.write("[remap]\n\nimporter=\"2d_array_texture\"\ntype=\"CompressedTexture2DArray\"\n\n[params]\n\ncompress/mode=2\n"
@@ -149,15 +176,7 @@ def surfaces():
     for name in BASE:
         rng = seed(name)
         h = None
-        if name == "glatt":                                 # Lack: Wolken, im Relief eine feine Orangenhaut
-            f = 1.0 + (tile_noise(CELL, 6, rng, 6) - 0.5)[..., None] * 0.12 * np.ones(3)
-            h = tile_noise(CELL, 90, rng, 2)
-        elif name == "narbung":                             # genarbter Kunststoff, Pulverlack, Gussteile
-            h = np.zeros((CELL, CELL))                      # Körnung feiner als ein Millimeter: aus der Nähe matt, von weitem ganz ruhig
-            for k, amp in ((512, 0.6), (256, 0.4)):
-                h += amp * tile_noise(CELL, k, rng, 1)
-            f = (1.0 + (h - 0.5) * 0.05 + (tile_noise(CELL, 4, rng, 4) - 0.5) * 0.10)[..., None] * np.ones(3)
-        elif name == "kruste":                              # Brot, Fleisch, Ton: Poren und Flecken
+        if name == "kruste":                              # Brot, Fleisch, Ton: Poren und Flecken
             h = tile_noise(CELL, 18, rng, 6)
             pore = np.clip((0.40 - tile_noise(CELL, 60, rng, 3)) * 8, 0, 1)
             blotch = tile_noise(CELL, 7, rng, 5)
@@ -169,8 +188,6 @@ def surfaces():
             u, v = x * k % 1.0, (y * k + 0.5 * np.abs(((x * k) % 1.0) - 0.5) * 2) % 1.0
             h = np.sin(np.pi * v) * (0.35 + 0.65 * np.sin(np.pi * ((u * 2) % 1.0)))
             f = (0.45 + 0.8 * h + (tile_noise(CELL, 128, rng, 2) - 0.5) * 0.35)[..., None] * np.ones(3)
-        elif name == "gebuerstet":
-            f = 1.0 + ((tile_noise(CELL, (3, 256), rng, 3) - 0.5) * 0.30 + (tile_noise(CELL, 5, rng, 4) - 0.5) * 0.16)[..., None] * np.ones(3)
         elif name == "karton":
             f = 1.0 + ((tile_noise(CELL, (160, 40), rng, 3) - 0.5) * 0.22 + (tile_noise(CELL, 7, rng, 4) - 0.5) * 0.14)[..., None] * np.ones(3)
         elif name == "marmor":
@@ -211,8 +228,8 @@ def surfaces():
             f = (0.18 + 1.15 * body * strand)[..., None] * (1 + (tile_noise(CELL, 24, rng, 2) - 0.5)[..., None] * 0.35) * np.ones(3)
         else:
             diff, arm, nor = _haven(name)
-            chroma, contrast, turned, _k = HAVEN[name]
-            nor = nor * 2 - 1
+            chroma, contrast, turned, strength = HAVEN[name]
+            nor = (nor * 2 - 1) * (strength, strength, 1.0)
             if turned:                                      # Maserung waagerecht wie bei den übrigen
                 diff, arm = diff.transpose(1, 0, 2), arm.transpose(1, 0, 2)
                 nor = nor.transpose(1, 0, 2)

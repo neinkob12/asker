@@ -20,6 +20,9 @@ static func rack(m: ShopModels, key: String, pos: Vector3, yaw: float, rows: Arr
 		var list: Array = rows[i]
 		if not list.is_empty():
 			m.put(list[rng.randi() % list.size()], board(key, i), 0.0, {"shadow": false})
+			var edge := mark(key, "kante%d" % i)
+			if edge != Vector3.ZERO:                          # Ladenregal: Preisleiste an der Bodenkante
+				m.put("schiene_%d" % (rng.randi() % 6), edge, 0.0, {"shadow": false})
 	m.pop()
 
 
