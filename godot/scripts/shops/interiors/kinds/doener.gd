@@ -63,7 +63,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put("spuelbecken", Vector3(x, 0, kz), 0.0, {"solid": true})
 		m.put("papierhandtuch", Vector3(x + 0.1, 1.62, back + 0.005))
 	m.put("dunsthaube", Vector3(left + 1.75, 1.98, back + 0.01), 0.0, {"scale": Vector3(1.6, 1, 1)})
-	m.put("wandbord", Vector3(w * 0.5 - 0.55, 1.75, back + 0.01))
+	m.put("bord_stahl", Vector3(w * 0.5 - 0.55, 1.75, back + 0.01))
 	m.put("gewuerze", Vector3(w * 0.5 - 0.75, 1.75, back + 0.16), 0.1)
 	m.put("folie_spender", Vector3(w * 0.5 - 0.35, 1.75, back + 0.16), -0.1)
 	# Gastraum: Kühlschrank links, Stehtische rechts an der Wand entlang
@@ -76,12 +76,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		sp.append({"pos": tp + Vector3(0.62 if i == 0 else -0.62, 0, 0), "yaw": -PI / 2.0 if i == 0 else PI / 2.0, "act": "browse"})
 	m.put("muelleimer", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
 	# Tafel und Licht
-	if ShopModels.has("tafel_menue_doener"):
-		for k in 2:
-			m.put("tafel_menue_doener", Vector3(-0.35 + k * 1.3, 2.35, cz - 0.05), 0.0)
-	else:
-		RoomProps.menu_board(root, b, Vector3(w * 0.5 - 0.85, 2.35, back + 0.05), ["Döner  6,00", "Dürüm  7,00", "Pommes  3,50", "Ayran  2,00"], 0.0, Vector2(1.6, 0.8), Color(0.14, 0.1, 0.08), Color(0.8, 0.6, 0.2), Color(1.0, 0.9, 0.6))
-	RoomProps.title_sign(root, b, title, Vector3(-w * 0.5 + 1.75, 2.62, back + 1.05), accent, 2.2)
+	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), 2.36, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
+	RoomProps.title_sign(root, b, title, Vector3(-w * 0.5 + 0.05, 2.38, 0.95), accent, 1.9, PI * 0.5)
 	m.lamp(root, "lampe_roehre", Vector3(0, h - 0.01, -1.35), Color(1.0, 0.93, 0.8), 1.0, 5.0)
 	m.lamp(root, "lampe_schirm", Vector3(left + 0.75, h, 1.6), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
 	m.lamp(root, "lampe_schirm", Vector3(w * 0.5 - 0.6, h, 0.75), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})

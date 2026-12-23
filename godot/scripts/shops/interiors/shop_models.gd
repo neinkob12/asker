@@ -129,7 +129,7 @@ static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.resource_name = "laden_" + key
-		m.shader = load("res://shaders/shop_model_glas.gdshader" if glass else "res://shaders/shop_model.gdshader")
+		m.shader = preload("res://shaders/shop_model_glas.gdshader") if glass else preload("res://shaders/shop_model.gdshader")
 		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
 		if not glass:
 			m.set_shader_parameter("bilder", load(DIR + src + ".jpg"))
@@ -144,7 +144,7 @@ static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial
 static func _shadow_material() -> ShaderMaterial:
 	if not _mats.has("schatten"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/shop_shadow.gdshader")
+		m.shader = preload("res://shaders/shop_shadow.gdshader")
 		m.render_priority = -1
 		_mats["schatten"] = m
 	return _mats["schatten"]
@@ -460,7 +460,7 @@ func shell(root: Node3D, w: float, d: float, h: float, style: Dictionary, rng: R
 	for part: String in ["floor", "wall", "ceil"]:
 		var m := ShaderMaterial.new()
 		m.resource_name = "huelle_" + part
-		m.shader = load("res://shaders/shop_shell.gdshader")
+		m.shader = preload("res://shaders/shop_shell.gdshader")
 		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
 		m.set_shader_parameter("oberflaechen", load(DIR + "oberflaechen.jpg"))
 		m.set_shader_parameter("putz", load("res://assets/materials/farbe.jpg"))
