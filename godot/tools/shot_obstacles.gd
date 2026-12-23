@@ -14,7 +14,7 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": String(opts.get("systems", "finds,riders,obstacles")), "nocustomers": "1", "nopatrol": "1", "new": "1", "stern": "0"}
+	main.args = {"systems": String(opts.get("systems", "finds,riders,obstacles")), "grafik": String(opts.get("grafik", "hoch")), "nocustomers": "1", "nopatrol": "1", "new": "1", "stern": "0"}
 	root.add_child(main)
 	var guard := 0
 	RenderingServer.render_loop_enabled = false
@@ -223,6 +223,7 @@ func _masten() -> void:
 					p["shot"] = true
 					main.player.global_position = at - d * 14.0 + Vector3(0, 0.3, 0)
 					await _frames(30)
+					print("Ort ", at, " ", Time.get_ticks_msec())
 					if _free_way(at) == Vector3.ZERO:
 						continue
 					done = true
@@ -238,7 +239,8 @@ func _film(at: Vector3, d: Vector3, speed: float, label: String, car = null) -> 
 	var s := d.cross(Vector3.UP)
 	_look(at + s * 8.0 - d * 4.0 + Vector3(0, 2.8, 0), at + d * 2.5 + Vector3(0, 1.5, 0))
 	var step := int(opts.get("schritt", "9"))
-	var strip := Image.create(960 * 3, 540 * 3, false, Image.FORMAT_RGB8)
+	var size := root.size
+	var strip := Image.create(size.x * 3, size.y * 3, false, Image.FORMAT_RGB8)
 	var start := false
 	RenderingServer.render_loop_enabled = false
 	var k := 0
@@ -252,10 +254,11 @@ func _film(at: Vector3, d: Vector3, speed: float, label: String, car = null) -> 
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			RenderingServer.render_loop_enabled = false
+			print("  ", k, " ", Time.get_ticks_msec())
 			var img := root.get_texture().get_image()
 			img.convert(Image.FORMAT_RGB8)
-			img.resize(960, 540)
-			strip.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(960 * (k % 3), 540 * (k / 3)))
+			img.resize(size.x, size.y)
+			strip.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(size.x * (k % 3), size.y * (k / 3)))
 			k += 1
 			if k == 9:
 				break

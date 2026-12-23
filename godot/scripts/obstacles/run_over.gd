@@ -109,7 +109,7 @@ func _player_car(car: RigidBody3D, delta: float) -> void:
 		if absf(l.y) > 1.7 or absf(l.x) > size.x * 0.5 + r + look.x or absf(l.z) > size.z * 0.5 + r + look.z:
 			continue
 		var inside := absf(l.x) < size.x * 0.5 - 0.05 and absf(l.z) < size.z * 0.5 - 0.3
-		if not inside and rel.length() > 0.6 and rel.dot(car.global_transform.basis * Vector3(l.x, 0, l.z)) > 0.0 and Time.get_ticks_msec() - int(body.get_meta("hit_ms", -9999)) > 700:
+		if not inside and rel.length() > 0.6 and rel.dot(car.global_transform.basis * Vector3(l.x, 0, l.z)) > 0.0 and Engine.get_physics_frames() - int(body.get_meta("hit_at", -999)) > 42:
 			_strike(body, v, rel.length(), absf(l.x) / (size.x * 0.5), signf(l.x) * car.global_transform.basis.x, car)
 		if inside:
 			_under(body)
@@ -117,7 +117,7 @@ func _player_car(car: RigidBody3D, delta: float) -> void:
 
 ## Ein Fahrzeug trifft das Ding. `off`: 0 = mittig vor dem Bug, 1 = an der Ecke. `side`: nach außen. `car` nur beim Auto des Spielers.
 func _strike(b: RigidBody3D, vel: Vector3, speed: float, off: float, side: Vector3, car: RigidBody3D) -> void:
-	b.set_meta("hit_ms", Time.get_ticks_msec())
+	b.set_meta("hit_at", Engine.get_physics_frames())
 	b.sleeping = false
 	stats["hits"] += 1
 	var at := _center(b)
@@ -128,6 +128,12 @@ func _strike(b: RigidBody3D, vel: Vector3, speed: float, off: float, side: Vecto
 			_wreck(f, vel)
 		var share := 0.5 if off < 0.75 else 0.85
 		f.linear_velocity = vel * (share if speed > 3.0 else 1.15) + side * (0.4 if off < 0.75 else 1.5 + speed * 0.12) + Vector3(0, minf(0.25 + speed * 0.05, 1.4) if off >= 0.75 else 0.2, 0)
+		# es klappt schnell flach, sonst ragt es beim Überfahren durch Blech und Türen
+		if speed > 1.5 and f.global_transform.basis.y.y > 0.3:
+			var ax := f.global_transform.basis.z
+			var turn := signf(Vector3.UP.cross(vel).dot(ax)) if absf(vel.normalized().dot(ax)) < 0.95 else -signf(f.global_transform.basis.x.y + 0.001)
+			f.angular_velocity = ax * turn * clampf(4.0 + speed * 0.55, 5.0, 14.0)
+			f.side = -turn
 		f.angular_velocity += Vector3.UP * _rng.randf_range(-2.0, 2.0) * minf(speed * 0.2, 2.0)
 	else:
 		_spill(b, vel, speed)
@@ -308,7 +314,7 @@ func _loose_wheel(two: TwoWheeler, vel: Vector3) -> void:
 	b.global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, 0.05, 0))
 	w.transform = Transform3D(Basis.from_scale(Vector3(1.0, 0.92, 1.04)), Vector3.ZERO)
 	b.add_child(w)
-	b.linear_velocity = vel * _rng.randf_range(0.7, 1.0) + Vector3(_rng.randf_range(-1.5, 1.5), 1.2 + vel.length() * 0.05, _rng.randf_range(-1.5, 1.5))
+	b.linear_velocity = vel * _rng.randf_range(1.0, 1.25) + Vector3(_rng.randf_range(-1.5, 1.5), 1.2 + vel.length() * 0.05, _rng.randf_range(-1.5, 1.5))
 	b.angular_velocity = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-4, 4), _rng.randf_range(-6, 6))
 	wrecks.append({"body": b, "t": 0.0})
 
@@ -403,7 +409,7 @@ func _traffic() -> void:
 			var vel := Vector3(v.dir.x, 0, v.dir.y) * float(v.speed)
 			if absf(l) < v.hl - 0.4:
 				_under(b)
-			elif l * v.speed > 0.0 and Time.get_ticks_msec() - int(b.get_meta("hit_ms", -9999)) > 700:
+			elif l * v.speed > 0.0 and Engine.get_physics_frames() - int(b.get_meta("hit_at", -999)) > 42:
 				_strike(b, vel, absf(v.speed), absf(q) / v.hw, Vector3(v.dir.y, 0, -v.dir.x) * signf(q), null)
 			break
 
