@@ -93,7 +93,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("uhr_%d" % (rng.randi() % 4), Vector3(right - 0.002, 2.25, 0.1), -PI * 0.5)
 	m.put("wandbord", Vector3(right - 0.002, 1.62, 0.1), -PI * 0.5)
 	m.put("keksglas", Vector3(right - 0.13, 1.62, -0.2), 0.3)
-	m.put("tuete_gefuellt", Vector3(right - 0.13, 1.634, 0.08), -PI * 0.5 + 0.2)
+	m.put("tuete_gefuellt", Vector3(right - 0.13, 1.62, 0.08), -PI * 0.5 + 0.2)
 	m.put("pflanze_klein", Vector3(right - 0.13, 1.62, 0.38), 0.4, {"scale": 0.85})
 	m.put("fussmatte", Vector3(float(RoomKit.plan.get("door_x", 0.0)), 0.0, d * 0.5 - 0.55), 0.0)
 	# Licht: warm über Theke und Raum, die Regale und Vitrinen leuchten selbst

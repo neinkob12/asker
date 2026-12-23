@@ -487,7 +487,7 @@ def pretzel(p, c=(0, 0, 0), turn=None, n=44, sides=7, tone=1.0, salt=30, s=1.0):
     rng = seed(p.name + str(c) + "salz")
     for _ in range(salt):
         k = int(rng.integers(3, n - 3))
-        o = path[k] + up[k] * rr[k] * 0.77 + side[k] * rr[k] * rng.uniform(-0.45, 0.45)
+        o = path[k] + up[k] * rr[k] * 0.70 + side[k] * rr[k] * rng.uniform(-0.45, 0.45)
         r = rng.uniform(0.0011, 0.0019) * s
         pts = (np.array([(-r, 0, -r), (r, 0, -r * 0.8), (0, 0, r), (0, r * 1.7, 0)]) @ rot(rng.uniform(0, 360)).T + o) @ T.T + c
         m = pts.mean(axis=0)
@@ -1151,7 +1151,7 @@ def backofen():
         p.box("stahl", (0, y0 + t / 2, 0), (W, t, D), c, bevel=0.006)
         p.box("stahl", (0, y0 + H - 0.055, 0), (W, 0.11, D), c, bevel=0.006)
         for x in (-W / 2 + 0.03, W / 2 - 0.03):
-            p.box("stahl", (x, y0 + H / 2, 0), (0.06, H - 0.01, D), c, bevel=0.006)
+            p.box("stahl", (x, y0 + H / 2, 0), (0.06, H - 0.01, D - 0.002), c, n=0)
         p.box("eisen", (0, y0 + H / 2, -D / 2 + 0.02), (W - 0.1, H - 0.1, 0.02), "#241a14", n=0)
         # Garraum: glühend
         p.glow = 0.55
@@ -1175,7 +1175,7 @@ def backofen():
                 x, z = -0.24 + 0.12 * (i % 5), 0.05 + 0.13 * (i // 5)
                 if (lvl, k) == (1, 0):
                     if i % 5 < 4:
-                        crois(p, (x + 0.06, y + 0.005, z), rot(rng.uniform(-10, 10)), fine=False, sides=5, s=0.72)
+                        crois(p, (x + 0.06, y + 0.005, z), rot(rng.uniform(-10, 10)), fine=False, sides=4, s=0.72)
                 else:
                     roll(p, "ab"[lvl], (x, y + 0.005, z), rot(rng.uniform(0, 360)), 1.0, str(i), seg=8, rings=2)
             p.wear = w0
@@ -1245,8 +1245,8 @@ def tueten():
     rows = [np.column_stack([sx * 0.085 * k * fold, np.full(n, y) + 0.006 * np.sin(np.arange(n) * 2.1) * (y > 0.2), sz * 0.05 * k * fold]) for y, k in ((0, 0.97), (0.10, 1.0), (0.21, 0.98), (0.26, 1.02))]
     loft(p, "papier", rows, srgb("#c99c66"))
     p.label("brottuete", (0, 0.125, 0.0503), (0.15, 0.20))
-    baguette(p, (0.03, 0.18, 0.0), rot(20, 0, 82), 1.0, "x", length=0.36)
-    baguette(p, (-0.03, 0.17, 0.0), rot(-10, 0, 97), 0.95, "y", length=0.36)
+    baguette(p, (0.03, 0.195, 0.0), rot(20, 0, 82), 1.0, "x", length=0.36)
+    baguette(p, (-0.03, 0.188, 0.0), rot(-10, 0, 97), 0.95, "y", length=0.36)
     out.append(p)
     return out
 
@@ -1465,11 +1465,11 @@ def _siebtraeger_griff(p, c, yaw=0.0, drip=True):
     """Siebträger: Ring, Holzgriff nach +z, doppelter Auslauf."""
     old = (p.at, p.turn)
     p.place(np.asarray(c, float), rot(yaw))
-    p.lathe("chrom", [(0.026, -0.030), (0.034, -0.022), (0.036, 0.0), (0.039, 0.002), (0.039, 0.010), (0.034, 0.012)], "#b9bdc0", seg=18)
-    p.lathe("chrom", [(0, -0.031), (0.026, -0.030)][::-1], "#8d9194", seg=18)
+    p.lathe("chrom", [(0.026, -0.030), (0.034, -0.022), (0.036, 0.0), (0.039, 0.002), (0.039, 0.010), (0.034, 0.012)], "#b9bdc0", seg=14)
+    p.lathe("chrom", [(0, -0.031), (0.026, -0.030)][::-1], "#8d9194", seg=14)
     p.tube("chrom", [(0, -0.008, 0.034), (0, -0.012, 0.060), (0, -0.017, 0.080)], [0.0075, 0.0065, 0.0085], "#b9bdc0", sides=8)
     p.tube("nussbaum", curve([(0, -0.016, 0.078), (0, -0.020, 0.100), (0, -0.026, 0.140), (0, -0.031, 0.172), (0, -0.032, 0.180)], 9),
-           [0.0095, 0.012, 0.0135, 0.0125, 0.0115, 0.012, 0.0135, 0.013, 0.007], "#7a4a2a", sides=10)
+           [0.0095, 0.012, 0.0135, 0.0125, 0.0115, 0.012, 0.0135, 0.013, 0.007], "#7a4a2a", sides=8)
     if drip:
         p.lathe("chrom", [(0.006, -0.044), (0.0085, -0.030)], "#b9bdc0", seg=10)
         for s in (-1, 1):
@@ -1489,15 +1489,15 @@ def siebtraeger():
     p.box("stahl", (0, 0.078, 0.0), (W, 0.072, 0.50), dark, bevel=0.010, n=2)
     p.box("stahl", (0, 0.122, 0.135), (W - 0.03, 0.018, 0.235), "#8b8f93", bevel=0.004)          # Tropfschale mit Gitter
     p.box("matt", (0, 0.1315, 0.135), (W - 0.06, 0.002, 0.205), "#0c0d0e", n=0)
-    for k in range(27):
-        p.box("chrom", (-0.338 + k * 0.026, 0.1345, 0.135), (0.007, 0.005, 0.205), "#c3c7ca", n=0)
+    for k in range(23):
+        p.box("chrom", (-0.341 + k * 0.031, 0.1345, 0.135), (0.007, 0.005, 0.205), "#c3c7ca", n=0)
     for z in (0.06, 0.21):
         p.box("chrom", (0, 0.1325, z), (W - 0.06, 0.004, 0.006), "#c3c7ca", n=0)
     # Rückwand und Kopf als Profil, Wangen aus Nussbaum mit Messingkante
     back = Polygon([(-0.235, 0.11), (0.005, 0.11), (0.005, 0.285), (0.150, 0.300), (0.172, 0.325), (0.120, 0.425), (0.095, 0.440), (-0.235, 0.440)])
     p.place((0, 0, 0), rot(-90))
     p.plate("stahl", back.buffer(-0.008).buffer(0.008, quad_segs=2), -W / 2 + 0.018, W / 2 - 0.018, "#3a3d41", bevel=0.0)
-    cheek = Polygon([(-0.250, 0.045), (0.255, 0.045), (0.262, 0.125), (0.060, 0.150), (0.052, 0.262), (0.180, 0.292), (0.192, 0.330), (0.132, 0.442), (0.100, 0.458), (-0.250, 0.458)]).buffer(-0.018).buffer(0.018, quad_segs=3)
+    cheek = Polygon([(-0.250, 0.045), (0.255, 0.045), (0.262, 0.125), (0.060, 0.150), (0.052, 0.262), (0.180, 0.292), (0.192, 0.330), (0.132, 0.442), (0.100, 0.458), (-0.250, 0.458)]).buffer(-0.018).buffer(0.018, quad_segs=2)
     for x in (-W / 2, W / 2 - 0.02):
         p.plate("nussbaum", cheek, x, x + 0.02, "#6d432a", bevel=0.004, crease=40)
     p.place()
@@ -1515,7 +1515,7 @@ def siebtraeger():
     for x in (-0.048, 0.048):
         old = (p.at, p.turn)
         p.place(on(x, 0.004, 0.0), face)
-        p.lathe("chrom", [(0.036, 0), (0.037, 0.010), (0.034, 0.013), (0.032, 0.011)], "#c3c7ca", seg=22, axis="z")
+        p.lathe("chrom", [(0.036, 0), (0.037, 0.010), (0.034, 0.013), (0.032, 0.011)], "#c3c7ca", seg=16, axis="z")
         p.label("manometer", (0, 0, 0.0105), (0.062, 0.062), inset=0.0)
         p.alpha = 0.06
         p.lathe("glas", [(0.033, 0.012), (0.015, 0.0145), (0, 0.015)], "#ffffff", seg=16, axis="z")
@@ -1529,7 +1529,7 @@ def siebtraeger():
     # Brühgruppen
     for x in (-0.18, 0.18):
         q = (x, 0, 0.125)
-        p.lathe("chrom", [(0.030, 0.232), (0.044, 0.236), (0.046, 0.244), (0.046, 0.262), (0.040, 0.270), (0.040, 0.300)], "#c3c7ca", seg=22, center=q)
+        p.lathe("chrom", [(0.030, 0.232), (0.044, 0.236), (0.046, 0.244), (0.046, 0.262), (0.040, 0.270), (0.040, 0.300)], "#c3c7ca", seg=16, center=q)
         p.lathe("eisen", [(0, 0.234), (0.030, 0.232)][::-1], "#4a3a2c", seg=16, center=q)
     _siebtraeger_griff(p, (-0.18, 0.228, 0.125), yaw=8)
     _siebtraeger_griff(p, (0.18, 0.228, 0.125), yaw=-24)
@@ -1559,7 +1559,7 @@ def siebtraeger():
         if i in (4, 9):
             continue
         cup(p, (x, y + 0.007, z), 0.038, 0.056, seg=11, fill=None, yaw=rng.uniform(-80, 80))
-        if i in (1, 6, 7, 8):
+        if i in (1, 7, 8):
             cup(p, (x + 0.001, y + 0.045, z), 0.038, 0.056, seg=11, fill=None, yaw=rng.uniform(-80, 80))
     # Zwei Tassen unter der linken Gruppe, Kännchen rechts
     for x in (-0.222, -0.138):
