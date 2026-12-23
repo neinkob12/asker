@@ -130,7 +130,7 @@
 "tris": 316
 },
 "dunsthaube": {
-"far": 145,
+"far": 110,
 "marks": {
 "licht": [
 0.0,
@@ -148,7 +148,7 @@
 0.0,
 -0.0
 ],
-"tris": 1692
+"tris": 996
 },
 "fladen_stapel": {
 "far": 344,
@@ -811,7 +811,7 @@
 "tris": 876
 },
 "spuelbecken": {
-"far": 208,
+"far": 232,
 "foot": [
 -0.488,
 -0.288,
@@ -839,7 +839,7 @@
 0.62
 ]
 ],
-"tris": 2203
+"tris": 2251
 },
 "theke_ende": {
 "far": 48,
