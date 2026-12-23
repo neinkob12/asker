@@ -218,6 +218,11 @@ func _falls_apart() -> void:
 		far = maxf(far, Vector2(b.global_position.x, b.global_position.z).length())
 		low = minf(low, b.global_position.y)
 	ok(far > 3.0 and far < 30.0 and low > -0.3, "Teile fliegen bis %.0f m weit und liegen auf dem Boden (tiefste Mitte %.2f m)" % [far, low])
+	var stray: Array = v.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+		return m.is_visible_in_tree() and m.mesh != null and m != v.body_mi and not v.wheel_views.any(func(w: Node3D) -> bool: return w == m or w.is_ancestor_of(m)) \
+				and not (v.fire != null and v.fire.is_ancestor_of(m)))
+	ok(stray.is_empty(), "am Gerippe hängt nichts in der Luft %s" % [stray])
+	ok(v.fire.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.material_override == null), "das Feuer selbst verkohlt nicht")
 	v.car_damage.dent(Vector3.ZERO, Vector3.DOWN, 40.0)
 	ok(v.car_damage.mesh == v.car_damage.shell, "eine Beule holt die Karosserie nicht zurück")
 	ok(not v.enterable(), "ins Wrack kann niemand einsteigen")

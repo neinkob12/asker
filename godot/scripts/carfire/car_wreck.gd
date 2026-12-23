@@ -12,6 +12,7 @@ static var _fires: Array = []
 var _task := -1
 var _in := {}
 var _out := {}                           # {kind: {arrays, mid, size}}, "shell" ist das Gerippe
+var _hidden: Array = []                  # Kennzeichen, Lampen, Dachbalken: hingen an Blech, das weg ist
 var _held := {}                          # Teile, die noch am Auto hängen: kind -> MeshInstance3D
 var _blast := 0
 var _since := 0.0
@@ -275,6 +276,11 @@ func strip(v: Vehicle) -> void:
 	_open = true
 	_finish()
 	v.body_mi.material_overlay = null
+	for mi: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false):
+		if mi != v.body_mi and mi.visible and not v.wheel_views.any(func(w: Node3D) -> bool: return w == mi or w.is_ancestor_of(mi)) \
+				and not (v.fire != null and is_instance_valid(v.fire) and v.fire.is_ancestor_of(mi)):
+			mi.visible = false
+			_hidden.append(mi)
 	v.car_damage.shell = _shell_mesh()
 	v.body_mi.mesh = v.car_damage.shell
 	dress(v.body_mi, Vector3.ZERO, v.paint_color)
@@ -433,6 +439,10 @@ func undo(v: Vehicle) -> void:
 	for kind: String in _held:
 		(_held[kind] as Node).queue_free()
 	_held.clear()
+	for mi: Variant in _hidden:
+		if is_instance_valid(mi):
+			(mi as MeshInstance3D).visible = true
+	_hidden.clear()
 	for i in v.wheels.size():
 		v.wheel_views[i].visible = true
 		v.wheels[i].wheel_radius = v.wheel_specs[i]["radius"]

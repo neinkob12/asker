@@ -72,3 +72,24 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 *„Hier fliegt so eine rote Tüte rum, was ist das?“* Das ist die rot-weiß gestreifte Kiosktüte im Wind (`finds`, `BAGS`): Sie soll als dünne, flatternde Tüte erkennbar sein und nur selten bei Wind auftauchen.
 
 ## Berichte
+
+### D. Feuer und Explosionen (Zweig `claude/f66-feuer`)
+
+**Behoben**
+- Feuer ist jetzt eine eigene Gefahr mit Ort und Größe: Spieler und Leute nehmen Schaden nach Abstand (mitten drin 24 je Sekunde, ab 1,9 m neben dem Rand nichts). Kleidung fängt Feuer, Leute rennen brennend los und wälzen sich.
+- Jedes brennende Auto explodiert, ob geparkt, im Verkehr, nach einem Unfall oder im Einsatz. Vorher rauchten Unfallwagen manchmal nur, und ab vier Bränden zündete das nächste nie.
+- Direkt daneben ist der Knall tödlich, weiter weg wirft er um und verletzt, eine Wand hält neun Zehntel ab. Ins brennende Auto und ins Wrack kann niemand einsteigen. Beamte treten vorher zurück.
+- Das Auto brennt sichtbar ab: Der Lack verkohlt vom Motorraum nach hinten, Scheiben und Reifen platzen nacheinander, die Haube springt auf, das Dach sackt ein.
+- Es kracht viermal in rund vier Sekunden, und das Modell zerfällt dabei in Haube, Türen, Dach, Klappe, Stoßstangen, Räder, Motor und Sitz. Übrig bleibt ein Gerippe. Beim Bus reißen Dach- und Seitenfelder ab.
+- Flammen, Feuerball und Qualm kommen aus einer eigenen Gassimulation statt aus leuchtenden Kugeln.
+- Nebenbei: abgerissene Teile lösten beim Wechsel von Tag und Nacht Skriptfehler aus (`main.gd`).
+
+**Gesehen** (nur Bildfolgen, keine laufende Bewegung, keine Bildrate): Brand bei Tag und Nacht, von nah und oben, Knall mit Leuten und Wand, Zerfall, Gerippe von allen Seiten, Bus, brennende Person, Bildrand, Brand in der Stadt.
+**Nur gemessen:** Schaden, Deckung, Löschen, Abstand der Beamten, alle Automodelle zerlegt (`check_fire`), Rechenzeit (drei Brände mit Knall: rund 1,5 ms je Bild mehr als die ruhige Lage, vorher rund 1 ms; längstes Bild beim Knall 72 ms, vorher 98 ms). Klänge hat niemand gehört.
+
+**Prüfungen:** `check_fire` (neu), `check_carfire`, `check_physics_plus`, `check_riders`, `check_carjack`, `check_koerper`, `check_car_looks`, `check_body_hits`, `check_mocap`, `check_steps`, `check_saves`, `check_systems`, `check_together` ohne Fehler.
+Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m daneben), `check_wanted` (Streife sucht am letzten Ort), zeitweise `check_impact` („er ist tot“) und `check_emergency` (Sirene, Linie der Beamten je nach Standort).
+
+**Offen:** Schaufenster und Hausfenster halten der Druckwelle stand, Autos des fahrenden Verkehrs bekommen keine kaputten Scheiben. Zweiräder brennen nicht. Echte Fotos brennender Autos konnte ich nicht ansehen (Bildseiten gesperrt), das Aussehen kommt aus der Simulation.
+
+**Für andere Sessions:** Löschen nur über `fire_douse` (Beschreibung in `godot/docs/autobrand.md`), weitere Druckwellen eines Autos heißen `vehicle_blast`. Kinder von `main.vehicles` sind nicht nur `Vehicle`.

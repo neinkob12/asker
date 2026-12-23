@@ -23,6 +23,7 @@ func _snap() -> void:
 	var img := root.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	shots.append(img)
+	print("Bild ", shots.size())
 
 
 func _initialize() -> void:
@@ -60,7 +61,9 @@ func _initialize() -> void:
 		await _go(s)
 		gs.health = 100.0
 		await _snap()
-	while not v.has_exploded:
+	var left := 900
+	while not v.has_exploded and left > 0:
+		left -= 1
 		await _go(1)
 	for s: int in [6, 14, 24, 16, 30, 60, 180, 240]:
 		await _go(s)

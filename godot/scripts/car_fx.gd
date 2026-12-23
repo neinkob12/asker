@@ -689,7 +689,7 @@ static func char_car(v: Vehicle) -> void:
 	v.car_damage.char_all(char_material(), hole_material())
 	v.body_mi.mesh = v.car_damage.mesh
 	for mi in v.find_children("*", "MeshInstance3D", true, false):      # Lack, Glas, Lampen, Kennzeichen: alles verkohlt
-		if (mi as MeshInstance3D).mesh != null and mi != v.body_mi:
+		if (mi as MeshInstance3D).mesh != null and mi != v.body_mi and not (v.fire != null and is_instance_valid(v.fire) and v.fire.is_ancestor_of(mi)):
 			(mi as MeshInstance3D).material_override = char_material()
 	v._update_lights(0.0, 0.0)
 
